@@ -1,0 +1,89 @@
+import { describe, expect, it } from "vitest";
+
+import type { Decision, Recording, SessionEvent } from "@os-playground/session";
+
+import { runReplay } from "./replay";
+import type { RunContext } from "./run";
+
+const recording: Recording = {
+    header: { kind: "header", version: 1, prompt: "README 고쳐 줘", model: "m", recordedAt: "2026-11-04T00:00:00.000Z", sdkVersion: "0.3.318" },
+    entries: [
+        { kind: "event", at: 0, event: { kind: "user.said", text: "README 고쳐 줘" } },
+        { kind: "event", at: 10, event: { kind: "tool.called", toolUseId: "t1", name: "Edit", input: {} }, raw: { type: "assistant" } },
+        { kind: "event", at: 20, event: { kind: "permission.asked", requestId: "p1", toolUseId: "t1", toolName: "Edit", input: {} } },
+        { kind: "event", at: 30, event: { kind: "permission.answered", requestId: "p1", decision: "allow" } },
+        { kind: "event", at: 40, event: { kind: "tool.returned", toolUseId: "t1", output: "ok", isError: false } },
+    ],
+};
+
+const collect = (decision: Decision): { readonly context: RunContext; readonly events: Array<SessionEvent>; readonly raws: Array<unknown>; readonly asked: Array<string> } =>
+{
+    const events: Array<SessionEvent> = [];
+    const raws: Array<unknown> = [];
+    const asked: Array<string> = [];
+
+    return {
+        events,
+        raws,
+        asked,
+        context: {
+            prompt: "README 고쳐 줘",
+            cwd: "/w",
+            emit: (event, raw) =>
+            {
+                events.push(event);
+                raws.push(raw);
+            },
+            ask: async (requestId) =>
+            {
+                asked.push(requestId);
+
+                return decision;
+            },
+            signal: new AbortController().signal,
+        },
+    };
+};
+
+describe("녹취 재생", () =>
+{
+    it("사람의 첫 말은 다시 내지 않는다. 세션을 여는 쪽이 이미 냈다", async () =>
+    {
+        const run = collect("allow");
+
+        await runReplay(run.context, recording, 0);
+
+        expect(run.events.filter((event) => event.kind === "user.said")).toEqual([]);
+    });
+
+    it("승인은 녹취의 답을 쓰지 않고 지금 사람에게 물어 그 답을 낸다", async () =>
+    {
+        const run = collect("deny");
+
+        await runReplay(run.context, recording, 0);
+
+        expect(run.asked).toEqual(["p1"]);
+        expect(run.events.filter((event) => event.kind === "permission.answered")).toEqual([{ kind: "permission.answered", requestId: "p1", decision: "deny" }]);
+    });
+
+    it("나머지 사건은 녹취의 차례 그대로 내고 원래의 SDK 메시지도 함께 넘긴다", async () =>
+    {
+        const run = collect("allow");
+
+        await runReplay(run.context, recording, 0);
+
+        expect(run.events.map((event) => event.kind)).toEqual(["tool.called", "permission.asked", "permission.answered", "tool.returned"]);
+        expect(run.raws[0]).toEqual({ type: "assistant" });
+    });
+
+    it("멈추라는 신호가 오면 남은 사건을 내지 않는다", async () =>
+    {
+        const run = collect("allow");
+        const abort = new AbortController();
+
+        abort.abort();
+        await runReplay({ ...run.context, signal: abort.signal }, recording, 0);
+
+        expect(run.events).toEqual([]);
+    });
+});

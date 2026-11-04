@@ -1,0 +1,15 @@
+import type { Decision, SessionEvent } from "@os-playground/session";
+
+/**
+ * 실물 세션과 녹취 재생이 함께 따르는 모양. 둘 다 사건을 `emit` 으로 내고, 승인이 필요하면 `ask` 로 사람의 답을 기다린다.
+ *
+ * ⚠ 사람의 첫 말(`user.said`)은 여기서 내지 않는다. 세션을 여는 쪽(`sessions.ts`)이 어느 길이든 같은 자리에서 낸다.
+ */
+export interface RunContext
+{
+    readonly prompt: string;
+    readonly cwd: string;
+    readonly emit: (event: SessionEvent, raw?: unknown) => void;
+    readonly ask: (requestId: string) => Promise<Decision>;
+    readonly signal: AbortSignal;
+}

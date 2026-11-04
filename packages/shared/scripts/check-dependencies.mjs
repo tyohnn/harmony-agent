@@ -32,6 +32,7 @@ export const LAYER = {
     "@os-playground/shared": "shared",
     "@os-playground/ui": "ui",
     "@os-playground/session": "domain",
+    "@os-playground/kernel": "adapter",
     "@os-playground/blocks": "blocks",
 };
 

@@ -1,0 +1,53 @@
+import { setTimeout as sleep } from "node:timers/promises";
+
+import type { Recording } from "@os-playground/session";
+
+import type { RunContext } from "./run";
+
+/**
+ * 녹취를 다시 낸다. 실물 세션과 같은 사건을 같은 차례로 내므로 창과 테스트는 둘을 가리지 않는다.
+ *
+ * ⚠ **승인은 녹취의 답을 쓰지 않고 지금 사람에게 묻는다.** 녹취의 `permission.answered` 는 건너뛰고, 물음을 낸 뒤 사람의
+ *    답을 기다려 그 답을 낸다. 그래서 재생으로도 승인 단추의 길을 잴 수 있다. 녹취와 다르게 답하면 그 뒤의 사건은 녹취를
+ *    뜬 날의 답을 따른다. 갈래마다 다른 녹취를 떠야 하는 까닭이다.
+ * ⚠ 사건 사이의 간격은 녹취의 간격을 `speed` 로 나누고 한 번에 250ms 를 넘지 않게 한다. `speed` 가 0 이면 기다리지 않는다.
+ */
+const MAX_GAP_MS = 250;
+
+export const runReplay = async (context: RunContext, recording: Recording, speed: number): Promise<void> =>
+{
+    let previous = 0;
+
+    for (const entry of recording.entries)
+    {
+        if (context.signal.aborted)
+        {
+            return;
+        }
+
+        const gap = speed === 0 ? 0 : Math.min((entry.at - previous) / speed, MAX_GAP_MS);
+
+        previous = entry.at;
+
+        if (gap > 0)
+        {
+            await sleep(gap);
+        }
+
+        const event = entry.event;
+
+        if (event.kind === "user.said" || event.kind === "permission.answered")
+        {
+            continue;
+        }
+
+        context.emit(event, entry.raw);
+
+        if (event.kind === "permission.asked")
+        {
+            const decision = await context.ask(event.requestId);
+
+            context.emit({ kind: "permission.answered", requestId: event.requestId, decision });
+        }
+    }
+};
