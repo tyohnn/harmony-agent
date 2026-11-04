@@ -38,9 +38,13 @@
 | 자리 | 무엇 |
 |---|---|
 | `apps/shell` | 사람이 보는 창. Next 16 · React 19 · tyohnn loam. 포트 3800, e2e 3801 |
+| `packages/session` | 도메인. 세션의 사건(Effect Schema) · 녹취의 형식 · 사건을 화면 상태로 접는 순수 함수 |
+| `packages/kernel` | 어댑터. Agent SDK 로 실물 세션을 돌리거나 녹취를 재생하고, 도는 세션의 장부를 갖는다 |
 | `packages/ui` | tyohnn 에서 받은 컴포넌트와 3층 CSS. 손으로 고치지 않고 다시 받습니다 |
 | `packages/blocks` | ui 를 조합한 화면 형태(앱 셸 · 대화 · 도구 호출 · 입력칸 등). 규약은 그 폴더의 `CLAUDE.md` |
 | `packages/shared` | 도메인이 아닌 공용 모듈과 저장소 검사 스크립트 |
+| `examples/sample-project` | 에이전트가 손댈 본보기 저장소. 세션마다 임시 폴더에 복사되어 제 git 저장소로 선다 |
+| `recordings/` | 실물 세션의 녹취(JSONL). 커밋한다. 재생과 테스트의 재료다 |
 
 - 의존은 한 방향입니다. 앱 → 어댑터 · 도메인 → `core` · `shared`, 블록 → `ui` · `shared`. 층은
   `packages/shared/scripts/check-dependencies.mjs` 의 `LAYER` 표가 정하고, 새 패키지는 그 표에 줄을 더하는 것이 첫 작업입니다.
@@ -50,7 +54,8 @@
 
 ```
 npx -y npm@11.6.2 install
-npm run dev                                   # 창(3800)
+npm run dev                                   # 창(3800). 커널은 녹취를 재생한다
+KERNEL_MODE=real npm run dev                  # 실물 세션. 열쇠는 ANTHROPIC_API_KEY, 없으면 AI_GATEWAY_API_KEY
 npx turbo typecheck lint test
 PLAYWRIGHT_CHROMIUM_PATH=/opt/pw-browsers/chromium npm run e2e -w @os-playground/shell
 ```
