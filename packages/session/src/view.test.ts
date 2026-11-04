@@ -92,6 +92,28 @@ describe("세션 화면 상태", () =>
         expect(view.result).toEqual({ isError: false, costUsd: 0.12, durationMs: 9000, turns: 3, inputTokens: 130, outputTokens: 5 });
     });
 
+    it("끝난 세션에 이어 말하면 다시 돌고, 결과는 마지막 차례의 것으로 바뀐다", () =>
+    {
+        const first = { kind: "session.finished", subtype: "success", isError: false, costUsd: 0.1, durationMs: 1000, turns: 2, usage } as const;
+        const view = fold([started, said, first, { kind: "user.said", text: "커밋해 줘" }]);
+
+        expect(view.status).toBe("running");
+        expect(view.turns.filter((turn) => turn.kind === "said")).toHaveLength(2);
+
+        const again = fold([started, said, first, { kind: "user.said", text: "커밋해 줘" }, { ...first, turns: 3, costUsd: 0.05 }]);
+
+        expect(again.status).toBe("finished");
+        expect(again.result?.turns).toBe(3);
+    });
+
+    it("실패한 차례 뒤에 이어 말하면 지난 실패의 까닭을 지운다", () =>
+    {
+        const view = fold([said, { kind: "session.failed", message: "녹취와 다른 말이에요" }, { kind: "user.said", text: "다시" }]);
+
+        expect(view.status).toBe("running");
+        expect(view.error).toBeUndefined();
+    });
+
     it("결과 없이 끝나면 실패이고 까닭을 남긴다", () =>
     {
         const view = fold([said, { kind: "session.failed", message: "녹취가 없어요" }]);

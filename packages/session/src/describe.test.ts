@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { approvalItems, approvalTitle, describeCall } from "./describe";
+import { approvalItems, approvalTitle, describeCall, eventDetail } from "./describe";
 
 describe("도구 호출의 한 줄", () =>
 {
@@ -36,5 +36,20 @@ describe("승인의 칸", () =>
             { label: "지울 글", value: "instal" },
             { label: "넣을 글", value: "install" },
         ]);
+    });
+});
+
+describe("사건 곁칸의 한 줄", () =>
+{
+    it("훅은 그 훅의 이름을, 도구는 도구의 한 줄을 붙인다", () =>
+    {
+        expect(eventDetail({ kind: "hook", name: "PreToolUse", input: {} })).toBe("PreToolUse");
+        expect(eventDetail({ kind: "tool.called", toolUseId: "t", name: "Read", input: { file_path: "/w/README.md" } })).toBe("Read(README.md)");
+    });
+
+    it("긴 글은 줄바꿈을 접고 줄인다", () =>
+    {
+        expect(eventDetail({ kind: "assistant.text", messageId: "m", index: 0, text: "가\n나" })).toBe("가 나");
+        expect(eventDetail({ kind: "user.said", text: "가".repeat(60) })).toHaveLength(48);
     });
 });

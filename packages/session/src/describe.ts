@@ -1,3 +1,5 @@
+import type { SessionEvent } from "./events";
+
 /**
  * 도구 호출을 사람이 읽는 한 줄로 옮긴다. 클로드 코드가 `Read(README.md)` 처럼 도구 이름과 대상을 함께 보이는 것을 따른다.
  *
@@ -86,3 +88,37 @@ export const approvalItems = (input: Readonly<Record<string, unknown>>): Readonl
 
         return [{ label, value: key === "file_path" ? basename(value) : short(value, 200) }];
     });
+
+const flat = (text: string): string => text.replace(/\s+/g, " ");
+
+/**
+ * 사건 곁칸의 한 줄. 개발 도구라 사건의 이름(`kind`)을 그대로 보이고, 옆에 무엇에 대한 사건인지 짧게 붙인다.
+ */
+export const eventDetail = (event: SessionEvent): string =>
+{
+    switch (event.kind)
+    {
+        case "session.started":
+            return `${event.model} · 도구 ${event.tools.length}개`;
+        case "user.said":
+        case "assistant.text":
+        case "assistant.delta":
+            return short(flat(event.text), 48);
+        case "tool.called":
+            return describeCall(event.name, event.input);
+        case "tool.returned":
+            return event.isError ? "오류" : short(flat(event.output), 48);
+        case "permission.asked":
+            return describeCall(event.toolName, event.input);
+        case "permission.answered":
+            return event.decision === "allow" ? "승인" : "거부";
+        case "hook":
+            return event.name;
+        case "sdk.other":
+            return event.subtype === undefined ? event.type : `${event.type} · ${event.subtype}`;
+        case "session.finished":
+            return `${event.turns}턴 · ${event.costUsd.toFixed(3)} USD`;
+        case "session.failed":
+            return short(event.message, 48);
+    }
+};

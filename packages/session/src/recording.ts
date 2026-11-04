@@ -29,6 +29,8 @@ export const RecordingHeader = Schema.Struct({
     model: Schema.String,
     recordedAt: Schema.String,
     sdkVersion: Schema.String,
+    /** 이 세션이 실물로 돌았는지 녹취를 재생했는지. 세션 기록(`.sessions/log`)에만 적는다 */
+    mode: Schema.optionalKey(Schema.Literals(["real", "replay"])),
 });
 
 export type RecordingHeader = typeof RecordingHeader.Type;
@@ -94,3 +96,38 @@ export const decodeRecording = (text: string, places: Places): RecordingResult =
 
 /** 녹취와 지금 보낸 말이 같은 말인지. 앞뒤 공백만 무시한다 */
 export const samePrompt = (header: RecordingHeader, prompt: string): boolean => header.prompt.trim() === prompt.trim();
+
+/** 녹취의 한 차례. 사람이 한 말과 그 말에 이어진 사건들이다 */
+export interface RecordedTurn
+{
+    readonly said: string;
+    readonly entries: ReadonlyArray<RecordingEntry>;
+}
+
+/**
+ * 녹취를 사람의 말마다 차례로 자른다. 이어가기를 재생할 때 차례 하나씩 낸다.
+ *
+ * ⚠ 첫 말보다 앞에 적힌 사건이 있으면 첫 차례에 붙인다. 첫 말은 녹취의 머리에도 있다.
+ */
+export const splitTurns = (recording: Recording): ReadonlyArray<RecordedTurn> =>
+{
+    const turns: Array<{ said: string; entries: Array<RecordingEntry> }> = [];
+
+    for (const entry of recording.entries)
+    {
+        if (entry.event.kind === "user.said")
+        {
+            turns.push({ said: entry.event.text, entries: [] });
+            continue;
+        }
+
+        if (turns.length === 0)
+        {
+            turns.push({ said: recording.header.prompt, entries: [] });
+        }
+
+        turns.at(-1)?.entries.push(entry);
+    }
+
+    return turns;
+};

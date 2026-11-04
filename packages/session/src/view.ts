@@ -6,6 +6,8 @@ import type { Decision, SessionEvent } from "./events";
  * ⚠ **순수 함수다.** 같은 사건을 같은 차례로 넣으면 늘 같은 상태가 나온다. 그래서 녹취 하나로 화면의 모든 갈래를
  *    브라우저 없이 잴 수 있다.
  * ⚠ 하위 에이전트의 메시지는 아직 그리지 않는다. 커널이 최상위 대화의 사건만 낸다.
+ * ⚠ **`session.finished` 는 한 차례의 끝이다.** 사람이 이어 말하면(`user.said`) 세션이 다시 돌고, 지난 차례의 실패 까닭은 지운다.
+ *    결과(`result`)는 마지막 차례의 것이다.
  */
 export type CallStatus = "running" | "awaiting_approval" | "succeeded" | "rejected" | "failed";
 
@@ -128,7 +130,15 @@ export const reduce = (view: SessionView, event: SessionEvent): SessionView =>
         case "session.started":
             return { ...view, status: "running", sessionId: event.sessionId, model: event.model };
         case "user.said":
-            return { ...view, turns: [...view.turns, { kind: "said", id: `said:${view.turns.length}`, text: event.text }] };
+        {
+            const { error: _error, ...rest } = view;
+
+            return {
+                ...rest,
+                status: view.status === "starting" ? "starting" : "running",
+                turns: [...view.turns, { kind: "said", id: `said:${view.turns.length}`, text: event.text }],
+            };
+        }
         case "assistant.delta":
             return streamed(view, event);
         case "assistant.text":

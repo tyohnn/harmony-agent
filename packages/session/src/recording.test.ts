@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { CWD, decodeRecording, encodeLine, ROOT, type RecordingEntry, type RecordingHeader } from "./recording";
+import { CWD, decodeRecording, encodeLine, ROOT, splitTurns, type RecordingEntry, type RecordingHeader } from "./recording";
 
 const header: RecordingHeader = { kind: "header", version: 1, prompt: "README 고쳐 줘", model: "m", recordedAt: "2026-11-04T00:00:00.000Z", sdkVersion: "0.3.318" };
 const entry = (cwd: string, root: string): RecordingEntry => ({
@@ -58,5 +58,23 @@ describe("녹취", () =>
         const text = [encodeLine(header, places), JSON.stringify({ kind: "event", at: 1, event: { kind: "unknown" } })].join("\n");
 
         expect(decodeRecording(text, places)).toEqual({ ok: false, reason: "2째 줄을 읽지 못했어요" });
+    });
+
+    it("사람의 말마다 차례로 자르고, 말은 다음 차례에 넣지 않는다", () =>
+    {
+        const event = (text: string): RecordingEntry => ({ kind: "event", at: 0, event: { kind: "assistant.text", messageId: text, index: 0, text } });
+        const turns = splitTurns({
+            header,
+            entries: [
+                { kind: "event", at: 0, event: { kind: "user.said", text: "README 고쳐 줘" } },
+                event("a"),
+                { kind: "event", at: 0, event: { kind: "user.said", text: "커밋해 줘" } },
+                event("b"),
+                event("c"),
+            ],
+        });
+
+        expect(turns.map((turn) => turn.said)).toEqual(["README 고쳐 줘", "커밋해 줘"]);
+        expect(turns.map((turn) => turn.entries.length)).toEqual([1, 2]);
     });
 });
