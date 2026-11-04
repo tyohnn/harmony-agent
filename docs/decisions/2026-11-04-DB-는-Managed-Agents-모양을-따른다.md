@@ -47,3 +47,11 @@ Managed Agents 는 클라우드 샌드박스에 저장소를 `/mnt/memory/<이�
 - **로그인**: 5단계 계획의 「Supabase Auth 의 로컬 계정 하나」는 Auth 서버가 있어야 한다. 그때까지 창은 로컬 테넌트 하나로 돈다.
 - **vault · deployment**: 자격 증명은 7단계(App SDK), 예약 실행은 8단계(깨우기)에서 같은 모양으로 들인다.
 - **스킬**: 정의의 칸과 표에는 있지만 SDK 에 넘기지 않는다. 실물 녹취로 확인한 뒤에 넘긴다.
+
+## 덧붙임: 정의의 칸과 인스턴스의 이름(같은 날 밤)
+
+- 정의의 칸은 Managed Agents 의 요청 본문 그대로(snake_case)로 바꿨다. 도구는 `agent_toolset_20260401` · `mcp_toolset` · `custom`,
+  권한은 `default_config` · `configs` 의 `enabled` 와 `permission_policy`, 그리고 `skills` · `multiagent` 다. Console 의 「원본」과
+  같은 모양을 보이고, 나중에 Managed Agents 로 옮길 때 고치지 않고 넘기려는 것이다.
+- 인스턴스는 Console 의 「배포」와 같은 일을 한다고 보고 화면에서는 「배포」라고 부른다(사람의 요청). 칸도 배포의 것(고정 버전 ·
+  초기 메시지 · 예산 · 일정)을 더했다. 코드와 표의 이름은 설계 노트의 인스턴스로 둔다.
