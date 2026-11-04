@@ -17,10 +17,13 @@ export {
     sessionFiles,
     sessionSummary,
     setSessionFlags,
+    startInstanceSession,
     startSession,
     subscribe,
     unqueue,
 } from "./sessions";
+export { agentVersions, createAgent, getAgent, getInstance, hire, instanceMemory, listAgents, listInstances, updateAgent } from "./sessions";
+export type { InstanceMemory } from "./sessions";
 export type { Capabilities, OutgoingMessage, SendResult, SessionSummary, StartedSession, StartOptions } from "./sessions";
 export { coordinatorLines, createProject, getProject, listProjects, projectThreads, tellCoordinator, updateProject } from "./projects";
 export type { CoordinatorLine, Project, ProjectMessage } from "./projects";

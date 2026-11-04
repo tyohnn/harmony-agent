@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import type { SessionRecord } from "@os-playground/agents";
+import type { AgentConfig, Instance, MemoryStore, SessionRecord } from "@os-playground/agents";
 import type { Attachment, Decision, Places, RecordingEntry, SessionEvent, TimedEvent, TurnOptions } from "@os-playground/session";
 
 import { readConfig, type KernelConfig, type KernelMode } from "./config";
@@ -40,6 +40,31 @@ export interface TurnHandle
     interrupt: () => Promise<void>;
 }
 
+export interface InstanceBinding
+{
+    readonly record: Instance;
+    readonly definition?: AgentConfig;
+    readonly memory?: MemoryStore;
+}
+
+/** 세션이 묶인 인스턴스와 그 세션이 고정한 정의의 버전을 장부에서 읽는다 */
+export const bindingOf = async (config: KernelConfig, record: Pick<SessionRecord, "instanceId" | "agentId" | "agentVersion">): Promise<InstanceBinding | undefined> =>
+{
+    const instance = record.instanceId === undefined ? undefined : await config.store.getInstance(config.tenantId, record.instanceId);
+
+    if (instance === undefined)
+    {
+        return undefined;
+    }
+
+    const [version, memory] = await Promise.all([
+        record.agentVersion === undefined ? undefined : config.store.getAgentVersion(config.tenantId, record.agentId ?? instance.agentId, record.agentVersion),
+        config.store.getMemoryStore(config.tenantId, instance.memoryStoreId),
+    ]);
+
+    return { record: instance, ...(version === undefined ? {} : { definition: version.config }), ...(memory === undefined ? {} : { memory }) };
+};
+
 export interface LiveSession
 {
     readonly id: string;
@@ -48,6 +73,8 @@ export interface LiveSession
     readonly places: Places;
     /** 인스턴스의 홈 폴더에서 일하는지. 홈 폴더는 세션마다 새로 펼치지 않는다 */
     readonly home?: boolean;
+    /** 인스턴스로 연 세션의 인스턴스 · 고정한 정의의 버전 · 메모리 저장소 */
+    readonly instance?: InstanceBinding;
     readonly startedAt: number;
     readonly events: Array<TimedEvent>;
     readonly listeners: Set<Listener>;
@@ -160,7 +187,7 @@ export const loadSession = async (id: string, config: KernelConfig): Promise<Liv
         return undefined;
     }
 
-    const [entries, places] = await Promise.all([config.store.readEvents(id), placesOf(config, record)]);
+    const [entries, places, instance] = await Promise.all([config.store.readEvents(id), placesOf(config, record), bindingOf(config, record)]);
     // ⚠ 기다리는 동안 다른 요청이 먼저 세웠으면 그것을 쓴다. 둘을 세우면 사건이 두 갈래로 흐른다
     const raced = live().get(id);
 
@@ -175,6 +202,7 @@ export const loadSession = async (id: string, config: KernelConfig): Promise<Liv
         prompt: record.header.prompt,
         places,
         home: record.instanceId !== undefined,
+        ...(instance === undefined ? {} : { instance }),
         startedAt: Date.parse(record.header.recordedAt),
         events: entries.map((entry) => ({ at: entry.at, event: entry.event })),
         listeners: new Set(),

@@ -5,9 +5,10 @@ import { splitTurns, type TurnOptions } from "@os-playground/session";
 import { saveAttachments, type Upload } from "./attachments";
 import { workspaceChanges } from "./changes";
 import { ensureTenant, readConfig, type KernelConfig, type KernelMode } from "./config";
+import { definitionOptions, pullMemory, pushMemory } from "./instances";
 import { runReal } from "./real";
 import { findRecording, openRecorder } from "./recordings";
-import { contextOf, live, loadSession, persister, placesOf, sdkVersion, type LiveSession, type PreparedMessage, type QueuedItem } from "./registry";
+import { bindingOf, contextOf, live, loadSession, persister, placesOf, sdkVersion, type LiveSession, type PreparedMessage, type QueuedItem } from "./registry";
 import { runReplay } from "./replay";
 import type { RunContext } from "./run";
 import { prepareWorkspace } from "./workspace";
@@ -20,6 +21,8 @@ import { prepareWorkspace } from "./workspace";
  *    이 창은 차례마다 SDK 를 새로 여는 구조라 끼워 넣지 못한다. 그 차이는 `docs/findings.md` 에 적었다.
  * ⚠ 멈추면 기다리던 승인을 거부로 풀고, 그 차례가 끝난 뒤 `turn.interrupted` 를 낸다.
  * ⚠ 실물 차례가 끝나면 작업 폴더의 바뀐 파일을 `files.changed` 로 낸다. 재생은 녹취에 적힌 것을 그대로 낸다.
+ * ⚠ **인스턴스로 연 세션은 차례 앞뒤로 메모리를 맞춘다.** 앞에서 저장소의 메모리를 홈에 펼치고, 뒤에서 바뀐 파일을 그 세션의
+ *    판으로 적은 뒤 `memory.written` 을 낸다(`instances.ts`). 실물 차례에는 고정한 정의의 버전을 SDK 선택으로 옮겨 넘긴다.
  */
 export interface OutgoingMessage
 {
@@ -94,8 +97,15 @@ const runTurn = (session: LiveSession, config: KernelConfig, message: PreparedMe
         ...(message.excerpts.length === 0 ? {} : { excerpts: message.excerpts }),
     });
 
+    const instance = session.instance;
+
     const run = async (): Promise<void> =>
     {
+        if (instance !== undefined)
+        {
+            await pullMemory(instance.record, config);
+        }
+
         if (session.mode === "replay")
         {
             await replayTurn(session, config, context, index);
@@ -122,6 +132,7 @@ const runTurn = (session: LiveSession, config: KernelConfig, message: PreparedMe
             ...(message.options === undefined ? {} : { options: message.options }),
             attachments: message.attachments,
             excerpts: message.excerpts,
+            ...(instance?.definition === undefined ? {} : { definition: definitionOptions(instance.definition, instance.memory) }),
             onInterrupt: (interrupt) =>
             {
                 handle.interrupt = async () =>
@@ -134,8 +145,24 @@ const runTurn = (session: LiveSession, config: KernelConfig, message: PreparedMe
         emitChanges(context);
     };
 
+    const syncMemory = async (): Promise<void> =>
+    {
+        if (instance === undefined)
+        {
+            return;
+        }
+
+        const paths = await pushMemory(instance.record, session.id, config).catch(() => []);
+
+        if (paths.length > 0)
+        {
+            context.emit({ kind: "memory.written", paths: [...paths] });
+        }
+    };
+
     void run()
         .catch((error: unknown) => context.emit({ kind: "session.failed", message: error instanceof Error ? error.message : String(error) }))
+        .then(syncMemory)
         .finally(() =>
         {
             if (abort.signal.aborted)
@@ -178,7 +205,7 @@ export const startSession = async (message: OutgoingMessage, config: KernelConfi
     await ensureTenant(config);
 
     const record = await config.store.createSession({ id, tenantId: config.tenantId, header: { ...header, mode: config.mode }, createdAt: now.toISOString(), ...options });
-    const places = await placesOf(config, record);
+    const [places, instance] = await Promise.all([placesOf(config, record), bindingOf(config, record)]);
 
     if (record.instanceId === undefined)
     {
@@ -191,6 +218,7 @@ export const startSession = async (message: OutgoingMessage, config: KernelConfi
         prompt: message.text,
         places,
         home: record.instanceId !== undefined,
+        ...(instance === undefined ? {} : { instance }),
         startedAt: now.getTime(),
         events: [],
         listeners: new Set(),
@@ -205,6 +233,17 @@ export const startSession = async (message: OutgoingMessage, config: KernelConfi
     runTurn(session, config, prepare(session, message));
 
     return { id, mode: config.mode };
+};
+
+/** 인스턴스로 세션을 연다. 그 정의의 지금 버전을 세션에 고정한다. 없는 인스턴스면 `undefined` */
+export const startInstanceSession = async (instanceId: string, message: OutgoingMessage, config: KernelConfig = readConfig(), options: Pick<StartOptions, "projectId"> = {}): Promise<StartedSession | undefined> =>
+{
+    const instance = await config.store.getInstance(config.tenantId, instanceId);
+    const agent = instance === undefined ? undefined : await config.store.getAgent(config.tenantId, instance.agentId);
+
+    return instance === undefined || agent === undefined
+        ? undefined
+        : startSession(message, config, { ...options, instanceId, agentId: agent.id, agentVersion: agent.version });
 };
 
 export type SendResult = "sent" | "queued" | "missing";

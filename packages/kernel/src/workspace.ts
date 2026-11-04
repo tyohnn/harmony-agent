@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { appendFileSync, cpSync, existsSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 
 /**
  * 세션마다 본보기 저장소를 새로 복사해 작업 폴더로 준다. 에이전트가 고친 것이 본보기를 더럽히지 않는다.
@@ -25,22 +25,23 @@ const git = (cwd: string, args: ReadonlyArray<string>): void =>
     execFileSync("git", ["-c", "user.name=OS Playground", "-c", "user.email=playground@localhost", ...args], { cwd, stdio: "ignore" });
 };
 
-/** 작업 폴더를 마련한다. 이미 있으면 그대로 쓴다 */
-export const prepareWorkspace = (root: string, id: string): string =>
+/** 폴더에 본보기 저장소를 펼치고 제 git 저장소로 만든다. `ignored` 는 git 이 보지 않을 자리다 */
+export const seedFolder = (root: string, dir: string, ignored: ReadonlyArray<string> = []): string =>
 {
-    const cwd = workspacePath(id);
-
-    if (existsSync(cwd))
+    if (existsSync(dir))
     {
-        return cwd;
+        return dir;
     }
 
-    mkdirSync(workspacesDir(), { recursive: true });
-    cpSync(join(root, SAMPLE_PROJECT), cwd, { recursive: true });
-    git(cwd, ["init", "-q", "-b", "main"]);
-    appendFileSync(join(cwd, ".git", "info", "exclude"), "\n.attachments/\n");
-    git(cwd, ["add", "-A"]);
-    git(cwd, ["commit", "-q", "-m", "본보기 저장소"]);
+    mkdirSync(dirname(dir), { recursive: true });
+    cpSync(join(root, SAMPLE_PROJECT), dir, { recursive: true });
+    git(dir, ["init", "-q", "-b", "main"]);
+    appendFileSync(join(dir, ".git", "info", "exclude"), ["", ".attachments/", ...ignored, ""].join("\n"));
+    git(dir, ["add", "-A"]);
+    git(dir, ["commit", "-q", "-m", "본보기 저장소"]);
 
-    return cwd;
+    return dir;
 };
+
+/** 세션의 작업 폴더를 마련한다. 이미 있으면 그대로 쓴다 */
+export const prepareWorkspace = (root: string, id: string): string => seedFolder(root, workspacePath(id));

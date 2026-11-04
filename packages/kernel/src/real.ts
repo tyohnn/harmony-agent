@@ -5,6 +5,7 @@ import { effortOf, modelOf, modeOf, type Attachment, type TurnOptions } from "@o
 
 import { composePrompt, imageBlocks } from "./attachments";
 import type { KernelConfig } from "./config";
+import type { DefinitionOptions } from "./instances";
 import { createNormalizer } from "./normalize";
 import type { RunContext } from "./run";
 
@@ -30,6 +31,8 @@ export interface RealTurn
     readonly options?: TurnOptions;
     readonly attachments: ReadonlyArray<Attachment>;
     readonly excerpts: ReadonlyArray<string>;
+    /** 인스턴스로 연 세션이면 그 정의의 버전을 옮긴 선택(시스템 프롬프트 · 도구 · MCP · 훅) */
+    readonly definition?: DefinitionOptions;
     /** 차례를 멈추는 손잡이를 넘겨받는다. 사람이 멈춤 단추를 누르면 부른다 */
     readonly onInterrupt: (interrupt: () => Promise<void>) => void;
 }
@@ -82,6 +85,8 @@ export const runReal = async (context: RunContext, config: KernelConfig, turn: R
     const abortController = new AbortController();
     const normalize = createNormalizer();
     const chosen = sdkOptions(config, turn.options);
+    const definition = turn.definition;
+    const settings = { ...(chosen.settings ?? {}), ...(definition === undefined || Object.keys(definition.hooks).length === 0 ? {} : { hooks: { ...definition.hooks } }) };
     let finished = false;
 
     const hooks = Object.fromEntries(OBSERVED.map((name): [HookEvent, HookCallbackMatcher[]] => [name, [{
@@ -103,8 +108,11 @@ export const runReal = async (context: RunContext, config: KernelConfig, turn: R
             abortController,
             permissionMode: chosen.permissionMode,
             ...(chosen.permissionMode === "bypassPermissions" ? { allowDangerouslySkipPermissions: true } : {}),
-            ...(chosen.settings === undefined ? {} : { settings: chosen.settings }),
-            systemPrompt: { type: "preset", preset: "claude_code" },
+            ...(Object.keys(settings).length === 0 ? {} : { settings }),
+            systemPrompt: { type: "preset", preset: "claude_code", ...(definition === undefined || definition.appendSystemPrompt === "" ? {} : { append: definition.appendSystemPrompt }) },
+            ...(definition === undefined || definition.allowedTools.length === 0 ? {} : { allowedTools: [...definition.allowedTools] }),
+            ...(definition === undefined || definition.disallowedTools.length === 0 ? {} : { disallowedTools: [...definition.disallowedTools] }),
+            ...(definition === undefined || Object.keys(definition.mcpServers).length === 0 ? {} : { mcpServers: { ...definition.mcpServers } }),
             // ⚠ 사람의 `~/.claude` 설정은 읽지 않는다. 작업 폴더의 CLAUDE.md 와 `.claude/settings.json` 만 읽는다
             settingSources: ["project"],
             includePartialMessages: true,
