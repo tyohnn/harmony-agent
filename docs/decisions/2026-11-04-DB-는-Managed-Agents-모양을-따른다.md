@@ -1,0 +1,48 @@
+# DB 는 Managed Agents 모양을 따른다
+
+- 날짜: 2026-11-04
+- 근거: 계획 페이지의 댓글(「DB 구조 및 데이터 모델 짤때는 anthropic management api를 참고하고 활용하기. 그게 딱 우리가 원하는 에이전트 부분임」)
+- 자리: `supabase/migrations/20261104000001_os_schema.sql` · `packages/agents` · `packages/store`
+
+## 무엇을 정했나
+
+4단계의 표와 5단계의 정의 · 인스턴스를 Anthropic Managed Agents API 의 객체 모양으로 짓는다. 이름과 칸을 그대로 빌리고,
+실행이 Anthropic 의 컨테이너가 아니라 Agent SDK(클로드 코드)라서 생기는 차이만 우리가 더한다.
+
+| 우리 표 | Managed Agents | 빌린 규칙 |
+|---|---|---|
+| `agent` · `agent_version` | Agent 와 그 버전 | 바꾸면 버전이 1 부터 차례로 오르고 지난 버전은 고치지 않는다. 바뀐 것이 없는 고침은 지금 버전을 돌려준다. 버전을 주고 고치면 어긋날 때 거절한다 |
+| `environment` | Environment | 작업 폴더의 틀이다. 표만 세우고 아직 커널이 읽지 않는다(본보기 저장소 하나) |
+| `session` · `session_event` | Session 과 사건 | 세션은 정의의 버전을 고정한다. 사건은 덧붙이기만 한다 |
+| `memory_store` · `memory` · `memory_version` | Memory store · Memory · Memory version | 바꿀 때마다 불변 판이 쌓이고 누가 바꿨는지(세션 · 사람)를 적는다. 파일 하나는 100KB 까지다 |
+
+우리가 더한 것은 넷이다.
+
+- **tenant · member**: Managed Agents 의 워크스페이스 자리다. 모든 표가 `tenant_id` 를 갖고, 자식 표는 (부모 번호, `tenant_id`)
+  복합 키로 부모를 가리켜 다른 테넌트의 부모에 매달리지 못한다. RLS 는 멤버만 자기 테넌트의 행을 읽게 한다.
+- **instance**: 고용이다. 정의 하나에 자기 홈 폴더와 메모리 저장소를 붙인다. Managed Agents 에는 이 객체가 없고, 「에이전트
+  설정 하나를 여럿이 쓰고 메모리 저장소를 사람마다 따로 붙이는」 방식이 같은 일을 한다. 설계 노트의 정의와 인스턴스가
+  이 모양이라 표로 세웠다.
+- **project · project_message**: 스레드 여럿과 코디네이터에게 한 말이다.
+- **훅**: 정의의 칸에 Agent SDK 훅(사건 · 명령)을 더했다. 권한 방식(`auto` · `default` 등)도 같은 까닭으로 더했다.
+
+## 메모리를 세션에 붙이는 법
+
+Managed Agents 는 클라우드 샌드박스에 저장소를 `/mnt/memory/<이름>/` 으로 붙이고, 자체 호스팅 샌드박스에서는 저장소를
+내려받아 주기적으로 맞춘다. 우리 실행은 사람의 컴퓨터에서 도는 클로드 코드라 자체 호스팅 쪽을 따른다. 차례를 시작할 때
+저장소를 인스턴스 홈의 `.memory/<이름>/` 에 펼치고(어긋나면 저장소가 이긴다), 차례가 끝나면 바뀐 파일을 그 세션의 판으로
+적는다. 시스템 프롬프트에는 Managed Agents 처럼 그 자리를 알리는 짧은 글을 붙인다.
+
+## 로컬에서 재는 법
+
+도커 없이 잰다. `scripts/db-local.sh` 가 Postgres 16 클러스터를 `.sessions/pg` 에 띄우고, Supabase 에 이미 있는 것(역할 셋과
+`auth.uid()`)만 흉내 내는 받침(`supabase/local/supabase-stub.sql`)을 깐 뒤 마이그레이션을 적용한다. 계약 테스트와 e2e 가
+`DATABASE_URL` 로 그 클러스터를 쓴다.
+
+## 아직 하지 않은 것
+
+- **원격 Supabase 프로젝트**: 계획은 서울 리전에 프로젝트 하나를 새로 두는 것이다. 원격 DB 에 쓰는 일은 사람의 확인을 받는
+  규약이라 만들지 않았다. 마이그레이션은 Supabase 에 그대로 적용할 수 있게 썼다(받침 파일은 적용하지 않는다).
+- **로그인**: 5단계 계획의 「Supabase Auth 의 로컬 계정 하나」는 Auth 서버가 있어야 한다. 그때까지 창은 로컬 테넌트 하나로 돈다.
+- **vault · deployment**: 자격 증명은 7단계(App SDK), 예약 실행은 8단계(깨우기)에서 같은 모양으로 들인다.
+- **스킬**: 정의의 칸과 표에는 있지만 SDK 에 넘기지 않는다. 실물 녹취로 확인한 뒤에 넘긴다.

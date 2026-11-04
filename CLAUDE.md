@@ -40,7 +40,10 @@
 |---|---|
 | `apps/shell` | 사람이 보는 창. Next 16 · React 19 · tyohnn loam. 포트 3800, e2e 3801 |
 | `packages/session` | 도메인. 세션의 사건(Effect Schema) · 녹취의 형식 · 사건을 화면 상태로 접는 순수 함수 |
-| `packages/kernel` | 어댑터. Agent SDK 로 실물 세션을 돌리거나 녹취를 재생하고, 도는 세션의 장부를 갖는다 |
+| `packages/kernel` | 어댑터. Agent SDK 로 실물 세션을 돌리거나 녹취를 재생하고, 장부의 포트로 세션 · 인스턴스를 읽고 쓴다 |
+| `packages/agents` | 도메인. 정의 · 인스턴스 · 메모리와 장부의 포트 · 계약 테스트. 모양은 Managed Agents API 를 따른다 |
+| `packages/store` | 어댑터. 파일 장부와 Postgres 장부 |
+| `supabase/migrations` | `os` 스키마의 표 · RLS. 로컬은 `scripts/db-local.sh` 가 도커 없이 Postgres 16 에 적용한다 |
 | `packages/ui` | tyohnn 에서 받은 컴포넌트와 3층 CSS. 손으로 고치지 않고 다시 받습니다 |
 | `packages/blocks` | ui 를 조합한 화면 형태(앱 셸 · 대화 · 도구 호출 · 입력칸 등). 규약은 그 폴더의 `CLAUDE.md` |
 | `packages/shared` | 도메인이 아닌 공용 모듈과 저장소 검사 스크립트 |
@@ -59,13 +62,15 @@ npm run dev                                   # 창(3800). 커널은 녹취를 �
 KERNEL_MODE=real npm run dev                  # 실물 세션. 열쇠는 CLAUDE_API_KEY → ANTHROPIC_API_KEY → AI_GATEWAY_API_KEY
 npx turbo typecheck lint test
 PLAYWRIGHT_CHROMIUM_PATH=/opt/pw-browsers/chromium npm run e2e -w @os-playground/shell
+scripts/db-local.sh                           # 로컬 Postgres 를 띄우고 마이그레이션을 적용한 뒤 DATABASE_URL 을 찍는다
+DATABASE_URL=… npx turbo test                 # Postgres 장부의 계약과 RLS 까지 잰다. 창과 e2e 도 같은 변수로 Postgres 위에서 돈다
 ```
 
 ## 로컬 스택
 
-Supabase 는 4단계에서 처음 씁니다. 그 전에는 도커가 필요 없습니다. 포트는 **5442x** 입니다(API 54421 · DB 54422).
-이웃 저장소의 스택과 겹치지 않게 고른 대역입니다(resolv-ai 5432x · genwood 5434x · hathway 5436x · agent-campus 5438x ·
-scaffold 5440x).
+4단계부터 DB 를 씁니다. 도커 없이 `scripts/db-local.sh` 가 Postgres 16 클러스터를 `.sessions/pg` 에 띄우고 포트는 **5442x** 의
+DB 자리(54422)입니다. 이웃 저장소의 스택과 겹치지 않게 고른 대역입니다(resolv-ai 5432x · genwood 5434x · hathway 5436x ·
+agent-campus 5438x · scaffold 5440x). `DATABASE_URL` 이 없으면 창은 파일 장부(`.sessions/ledger`)로 돕니다.
 
 ## 하지 않는 것
 

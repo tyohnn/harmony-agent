@@ -10,8 +10,9 @@
 | `/sessions` | 새 세션. 첫 말을 보내면 세션을 열고 그 세션의 화면으로 간다 |
 | `/sessions/[id]` | 세션 하나. 사건을 받아 `fold` 로 접어 대화로 그리고, 머리의 단추로 오른쪽 곁칸을 위아래로 나눠 연다 |
 | `/projects` · `/projects/[id]` | 프로젝트 목록과 프로젝트 하나. 코디네이터의 대화와 스레드 칸 |
-| `/artifacts` · `/scheduled` · `/customize` | 실물 사이드바의 자리만 세운 빈 화면 |
-| `GET` · `POST /api/sessions` | 세션 목록(`?project=` · `?archived=1`)과 첫 말로 세션 열기 |
+| `/customize` | 사용자 지정 › 에이전트. 정의를 만들고 고치고(버전이 쌓인다) 고용하며, 인스턴스의 메모리를 본다 |
+| `/scheduled` | 실물 사이드바의 자리만 세운 빈 화면 |
+| `GET` · `POST /api/sessions` | 세션 목록(`?project=` · `?archived=1`)과 첫 말로 세션 열기. `instanceId` 를 주면 그 인스턴스로 연다 |
 | `GET` · `PATCH` · `DELETE /api/sessions/[id]` | 세션의 요약, 이름 · 보관 · 고정 바꾸기, 지우기 |
 | `POST /api/sessions/[id]/messages` | 이어 말한다. 도는 차례가 있으면 대기열에 서고 `202 · queued` 다 |
 | `POST /api/sessions/[id]/interrupt` | 도는 차례를 멈춘다 |
@@ -21,6 +22,8 @@
 | `GET /api/sessions/[id]/files` · `files/content` · `files/raw` | 작업 폴더의 나무, 파일의 글, 그림의 바이트 |
 | `GET /api/capabilities` | 입력칸의 슬래시 명령과 커넥터 |
 | `/api/projects` · `/api/projects/[id]` · `/api/projects/[id]/messages` | 프로젝트 목록 · 만들기, 프로젝트와 스레드와 코디네이터의 줄, 코디네이터에게 말하기 |
+| `/api/agents` · `/api/agents/[id]` · `/api/agents/[id]/instances` | 정의 목록 · 만들기, 정의와 버전 내력과 인스턴스 · 고치기(새 버전, 어긋나면 409), 고용 |
+| `/api/instances` · `/api/instances/[id]/memory` | 고용한 인스턴스(새 세션의 「누구에게」), 인스턴스의 메모리와 판 |
 
 주소는 `src/lib/paths.ts` 한 곳에서 만듭니다. 사이드바 메뉴의 정본도 그 파일의 `navigation` 입니다.
 
@@ -36,7 +39,8 @@
 
 ## 지키는 것
 
-- 로그인이 없습니다. 0~3단계는 한 사람이 자기 컴퓨터에서 쓰는 창이고, 테넌트와 로그인은 4단계에서 들어옵니다.
+- 로그인이 없습니다. 창은 로컬 테넌트 하나로 돌고, 로그인은 Supabase Auth 를 붙일 때 들어옵니다.
+- 서버가 뜰 때 `src/instrumentation.ts` 가 커널에 장부를 넣습니다. `DATABASE_URL` 이 있으면 Postgres, 없으면 `.sessions/ledger` 입니다.
 - ⚠ **화면의 글과 자리는 실물 앱의 화면 사진을 따릅니다.** 사진으로 확인하지 못한 글은 `docs/findings.md` 에 추측으로 적습니다.
 - 셸의 생김새는 `@os-playground/blocks/app-shell` 이 갖고 `layout="full"` 입니다. 화면마다 제 머리를 갖고 사이드바
   여닫기 단추도 그 머리에 둡니다. 대화와 곁칸은 `ChatSplit` 으로 나눕니다.

@@ -4,26 +4,29 @@ Agent SDK 어댑터입니다. 실물 세션과 녹취 재생이 같은 사건(`@
 
 | 파일 | 맡는 것 |
 |---|---|
-| `config.ts` | 환경 변수(`KERNEL_MODE` · `KERNEL_MODEL` · `KERNEL_REPLAY_SPEED` · 열쇠)와 SDK 에 넘길 환경. 열쇠는 `CLAUDE_API_KEY` 를 먼저 쓴다 |
+| `config.ts` | 환경 변수(`KERNEL_MODE` · `KERNEL_MODEL` · `KERNEL_REPLAY_SPEED` · 열쇠)와 SDK 에 넘길 환경, 그리고 장부(`installStore` 로 넣고, 안 넣으면 메모리 장부). 열쇠는 `CLAUDE_API_KEY` 를 먼저 쓴다 |
 | `real.ts` | `query()` 로 실물 세션을 돌린다. 승인은 `canUseTool`, 훅은 SDK 의 `HOOK_EVENTS` 를 모두 듣는다. 이어 갈 때는 `resume` |
 | `normalize.ts` | SDK 메시지를 사건으로 옮긴다. 문맥 크기는 흐름의 `message_start` 에서 잰다 |
 | `replay.ts` | 녹취의 한 차례를 다시 낸다. 승인은 지금 사람에게 묻는다 |
 | `run.ts` | 실물과 재생이 함께 따르는 모양(`emit` · `ask`) |
 | `recordings.ts` | `recordings/` 의 녹취를 찾고 새 녹취를 연다 |
-| `logs.ts` | 세션 기록(`.sessions/log/<id>.jsonl`). 모든 세션의 사건을 녹취와 같은 형식으로 남기고 목록을 읽는다 |
-| `meta.ts` | 세션의 꼬리표(`.sessions/meta/<id>.json`). 사람이 바꾼 이름 · 보관 · 고정 · 속한 프로젝트 |
-| `workspace.ts` | 본보기 저장소를 임시 폴더에 복사하고 git 저장소로 만든다 |
+| `workspace.ts` | 본보기 저장소를 폴더에 펼치고 git 저장소로 만든다(세션의 임시 폴더 · 인스턴스의 홈) |
 | `attachments.ts` | 말에 붙인 파일을 작업 폴더의 `.attachments/` 에 두고, 그림은 모델에 그림으로 보낸다 |
 | `changes.ts` | 작업 폴더에서 바뀐 파일(첫 커밋과 견준다)과 패치 |
 | `files.ts` | 작업 폴더의 파일 나무와 내용. 작업 폴더 밖은 읽지 않는다 |
-| `registry.ts` | 세션의 장부. 도는 세션 · 대기열 · 구독 · 승인의 답. 메모리에 없으면 세션 기록에서 다시 세운다 |
+| `registry.ts` | 도는 세션 · 대기열 · 구독 · 승인의 답. 사건을 낸 차례대로 장부에 덧붙이고, 메모리에 없으면 장부에서 다시 세운다 |
 | `turns.ts` | 차례. 열기 · 이어 말하기 · 대기열 · 멈춤 · 지금 보내기 |
 | `catalog.ts` | 세션의 목록과 꼬리표 바꾸기 · 지우기, 작업 폴더의 파일, 입력칸이 쓸 능력(슬래시 명령 · 커넥터) |
-| `projects.ts` | 프로젝트(`.sessions/projects/<id>.json`)와 규칙으로 도는 코디네이터 v0 |
-| `sessions.ts` | 위 넷(`registry` · `turns` · `catalog`)을 모아 내보낸다 |
+| `instances.ts` | 정의 만들기 · 고치기, 고용(홈 폴더 · 메모리 저장소), 메모리 맞추기(차례 앞에 펼치고 뒤에 적기), 정의를 SDK 선택으로 옮기기 |
+| `projects.ts` | 프로젝트와 규칙으로 도는 코디네이터 v0 |
+| `sessions.ts` | `registry` · `turns` · `catalog` · `instances` 를 모아 내보낸다 |
 
 ## 지키는 것
 
+- ⚠ **세션 · 사건 · 프로젝트 · 정의 · 인스턴스는 장부(`config.store`)에 둔다.** 커널은 장부의 포트만 알고 어댑터를 부르지
+  않는다(어댑터끼리는 부르지 못한다). 창이 서버를 띄울 때 `installStore` 로 파일이나 Postgres 장부를 넣는다.
+- ⚠ **인스턴스로 연 세션은 홈 폴더(`~/.os-playground/homes`, 테스트는 `KERNEL_HOMES`)에서 일하고 정의의 버전을 고정한다.**
+  차례 앞뒤로 메모리를 맞추고, 실물 차례에는 정의를 SDK 선택으로 옮긴다(`instances.ts`).
 - ⚠ **작업 폴더는 저장소 밖이다.** 저장소 안에 두면 에이전트가 이 저장소의 CLAUDE.md 를 읽고 git 뿌리가 이 저장소가 된다.
 - ⚠ **SDK 에 넘기는 환경을 새로 짠다.** 바깥 클로드 코드 세션의 `CLAUDE*` · `ANTHROPIC_*` 를 걷고, `CLAUDE_CONFIG_DIR` 을
   `.sessions/.claude` 로 돌린다. 사람의 `~/.claude` 설정은 읽지 않는다(`settingSources: ["project"]`).
