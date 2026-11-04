@@ -2,23 +2,24 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 
-import { Command, CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@os-playground/ui/components/command";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@os-playground/ui/components/collapsible";
 import { SidebarGroupLabel, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@os-playground/ui/components/sidebar";
-import { Briefcase, ChevronDown, Clock, Copy, Folder, Layers, Plus, Search } from "@os-playground/ui/icons";
+import { Briefcase, ChevronDown, Clock, Folder, Layers, Plus, Search } from "@os-playground/ui/icons";
 
+import { SearchDialog } from "@/components/search/SearchDialog";
 import { paths, projectIdOf, sessionIdOf } from "@/lib/paths";
+import type { SearchItem } from "@/lib/search";
 
 /**
  * 사이드바. 실물 클로드 코드 앱의 사이드바를 따른다(화면 사진, 2026-11-04).
  *
- * 위: 새로 만들기 · 검색 · 프로젝트(베타) · 아티팩트 · 예약됨 · 사용자 지정
+ * 위: 새로 만들기 · 검색 · 프로젝트(베타) · 예약됨 · 사용자 지정. 실물의 「아티팩트」는 이 창에서 뺐다(사람의 요청).
  * 가운데: 고정됨 ▾(고정한 프로젝트와 세션) · 최근 항목 ▾(프로젝트에 속하지 않은 세션)
  *
  * ⚠ 주소가 바뀔 때마다 목록을 다시 읽는다. 새 세션을 열면 그 세션의 화면으로 옮겨 가므로, 그때 다시 읽으면 방금 연 세션이 선다.
- * ⚠ 검색(⌘K)은 세션과 프로젝트의 이름에서 찾는다.
+ * ⚠ 검색(⌘K)은 세션과 프로젝트의 이름에서 찾는다. 창의 모양과 열쇠는 `SearchDialog` 가 갖는다.
  */
 interface Summary
 {
@@ -26,6 +27,7 @@ interface Summary
     readonly title: string;
     readonly projectId?: string;
     readonly pinned: boolean;
+    readonly updatedAt?: string;
 }
 
 interface ProjectSummary
@@ -33,6 +35,7 @@ interface ProjectSummary
     readonly id: string;
     readonly name: string;
     readonly pinned: boolean;
+    readonly createdAt?: string;
 }
 
 const isSummary = (value: unknown): value is Summary =>
@@ -57,7 +60,6 @@ const readList = async <T,>(url: string, guard: (value: unknown) => value is T):
 
 const TOP = [
     { label: "프로젝트", note: "베타", href: paths.projects(), icon: Layers },
-    { label: "아티팩트", href: paths.artifacts(), icon: Copy },
     { label: "예약됨", href: paths.scheduled(), icon: Clock },
     { label: "사용자 지정", href: paths.customize(), icon: Briefcase },
 ] as const;
@@ -80,10 +82,10 @@ function Section({ label, children }: { readonly label: string; readonly childre
 export function SessionNav()
 {
     const pathname = usePathname();
-    const router = useRouter();
     const [sessions, setSessions] = useState<ReadonlyArray<Summary>>([]);
     const [projects, setProjects] = useState<ReadonlyArray<ProjectSummary>>([]);
     const [searching, setSearching] = useState(false);
+    const [reload, setReload] = useState(0);
 
     useEffect(() =>
     {
@@ -102,7 +104,7 @@ export function SessionNav()
         {
             current = false;
         };
-    }, [pathname]);
+    }, [pathname, reload]);
 
     useEffect(() =>
     {
@@ -125,6 +127,10 @@ export function SessionNav()
     const pinnedProjects = projects.filter((project) => project.pinned);
     const pinnedSessions = sessions.filter((session) => session.pinned);
     const recent = sessions.filter((session) => !session.pinned && session.projectId === undefined);
+    const searchItems: ReadonlyArray<SearchItem> = [
+        ...sessions.map((session) => ({ kind: "session" as const, id: session.id, title: session.title, pinned: session.pinned, at: session.updatedAt ?? "" })),
+        ...projects.map((project) => ({ kind: "project" as const, id: project.id, title: project.name, pinned: project.pinned, at: project.createdAt ?? "" })),
+    ].sort((left, right) => right.at.localeCompare(left.at)).map(({ at: _at, ...item }) => item);
 
     return (
         <>
@@ -188,28 +194,7 @@ export function SessionNav()
                     </Section>
                 )}
 
-            <CommandDialog open={searching} onOpenChange={setSearching} title="검색">
-                <Command>
-                    <CommandInput placeholder="세션과 프로젝트 찾기" />
-                    <CommandList>
-                        <CommandEmpty>찾는 것이 없어요.</CommandEmpty>
-                        {projects.length === 0
-                            ? null
-                            : (
-                                <CommandGroup heading="프로젝트">
-                                    {projects.map((project) => (
-                                        <CommandItem key={project.id} value={`프로젝트 ${project.name} ${project.id}`} onSelect={() => { setSearching(false); router.push(paths.project(project.id)); }}>{project.name}</CommandItem>
-                                    ))}
-                                </CommandGroup>
-                            )}
-                        <CommandGroup heading="세션">
-                            {sessions.map((session) => (
-                                <CommandItem key={session.id} value={`${session.title} ${session.id}`} onSelect={() => { setSearching(false); router.push(paths.session(session.id)); }}>{session.title}</CommandItem>
-                            ))}
-                        </CommandGroup>
-                    </CommandList>
-                </Command>
-            </CommandDialog>
+            <SearchDialog open={searching} onOpenChange={setSearching} items={searchItems} onChanged={() => setReload((count) => count + 1)} />
         </>
     );
 }

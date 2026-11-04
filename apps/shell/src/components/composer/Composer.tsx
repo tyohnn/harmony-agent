@@ -38,6 +38,8 @@ export interface ComposerProps
     readonly onSubmit: (draft: { readonly text: string; readonly uploads: ReadonlyArray<Upload> }, how: "send" | "queue") => Promise<boolean>;
     readonly onInterrupt?: () => void;
     readonly autoFocus?: boolean;
+    /** 처음 입력칸에 담아 둘 글. 검색 창의 「작성」(Tab)이 찾던 글을 넘긴다 */
+    readonly initialText?: string;
 }
 
 interface Attached
@@ -50,7 +52,7 @@ interface Attached
 export function Composer(props: ComposerProps)
 {
     const { busy, options, excerpts, slashCommands } = props;
-    const [text, setText] = useState("");
+    const [text, setText] = useState(props.initialText ?? "");
     const [attached, setAttached] = useState<ReadonlyArray<Attached>>([]);
     const [sending, setSending] = useState(false);
     const [notice, setNotice] = useState<string | null>(null);

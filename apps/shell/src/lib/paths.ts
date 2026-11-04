@@ -12,7 +12,6 @@ export const paths = {
     session: (id: string): string => `/sessions/${enc(id)}`,
     projects: (): string => "/projects",
     project: (id: string): string => `/projects/${enc(id)}`,
-    artifacts: (): string => "/artifacts",
     scheduled: (): string => "/scheduled",
     customize: (): string => "/customize",
     /** 새 세션을 열고 목록을 읽는 창구 */
