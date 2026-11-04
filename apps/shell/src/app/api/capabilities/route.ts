@@ -7,5 +7,5 @@ export async function GET(): Promise<Response>
 {
     await connection();
 
-    return Response.json(capabilities());
+    return Response.json(await capabilities());
 }

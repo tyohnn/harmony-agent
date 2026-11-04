@@ -10,7 +10,7 @@ export async function GET(): Promise<Response>
 {
     await connection();
 
-    return Response.json(listProjects().map(({ messages: _messages, ...project }) => project));
+    return Response.json((await listProjects()).map(({ messages: _messages, ...project }) => project));
 }
 
 export async function POST(request: Request): Promise<Response>
@@ -22,5 +22,5 @@ export async function POST(request: Request): Promise<Response>
         return Response.json({ error: "프로젝트 이름을 적어 주세요." }, { status: 400 });
     }
 
-    return Response.json(createProject(body.value.name), { status: 201 });
+    return Response.json(await createProject(body.value.name), { status: 201 });
 }

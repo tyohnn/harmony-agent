@@ -12,14 +12,14 @@ export async function GET(_request: Request, { params }: Params): Promise<Respon
 {
     await connection();
 
-    const project = getProject((await params).id);
+    const project = await getProject((await params).id);
 
     if (project === undefined)
     {
         return Response.json({ error: "프로젝트가 없어요." }, { status: 404 });
     }
 
-    const threads = projectThreads(project.id);
+    const threads = await projectThreads(project.id);
 
     return Response.json({ project, threads, lines: coordinatorLines(project, threads) });
 }
@@ -33,7 +33,7 @@ export async function PATCH(request: Request, { params }: Params): Promise<Respo
         return Response.json({ error: "고칠 것의 모양이 맞지 않아요." }, { status: 400 });
     }
 
-    const project = updateProject((await params).id, body.value);
+    const project = await updateProject((await params).id, body.value);
 
     return project === undefined ? Response.json({ error: "프로젝트가 없어요." }, { status: 404 }) : Response.json(project);
 }

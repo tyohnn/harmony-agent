@@ -12,7 +12,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         return Response.json({ error: "보낼 말을 적어 주세요." }, { status: 400 });
     }
 
-    const threadId = tellCoordinator((await params).id, toOutgoing(body));
+    const threadId = await tellCoordinator((await params).id, toOutgoing(body));
 
     return threadId === undefined ? Response.json({ error: "프로젝트가 없어요." }, { status: 404 }) : Response.json({ threadId }, { status: 201 });
 }

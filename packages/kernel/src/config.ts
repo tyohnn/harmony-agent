@@ -1,6 +1,8 @@
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 
+import { memoryStore, type Store, type Tenant } from "@os-playground/agents";
+
 /**
  * 커널이 환경 변수에서 읽는 설정.
  *
@@ -26,6 +28,10 @@ export type KeyRoute = "anthropic" | "gateway" | "none";
 
 export interface KernelConfig
 {
+    /** 세션 · 사건 · 프로젝트 · 정의 · 인스턴스 · 메모리를 두는 장부. 창이 띄울 때 `installStore` 로 넣는다 */
+    readonly store: Store;
+    /** 이 창이 일하는 테넌트. 로그인이 들어오기 전에는 로컬 테넌트 하나다 */
+    readonly tenantId: string;
     readonly mode: KernelMode;
     readonly root: string;
     readonly model: string;
@@ -93,6 +99,40 @@ const keyEnv = (route: KeyRoute, env: NodeJS.ProcessEnv): Record<string, string>
     }
 };
 
+/** 로그인이 들어오기 전(5단계)의 테넌트 하나 */
+export const LOCAL_TENANT: Tenant = { id: "00000000-0000-4000-8000-000000000001", name: "로컬" };
+
+interface Ledger
+{
+    readonly store: Store;
+    readonly tenant: Tenant;
+}
+
+// ⚠ `globalThis` 에 둔다. `next dev` 가 모듈을 다시 읽어도 같은 장부를 쓴다
+const holder = globalThis as typeof globalThis & { osPlaygroundLedger?: Ledger };
+
+/**
+ * 커널이 쓸 장부를 넣는다. 창은 서버가 뜰 때 한 번 부른다(`apps/shell/src/instrumentation.ts`). 테넌트의 행을 먼저 세운다.
+ *
+ * ⚠ 넣지 않으면 메모리 장부로 돈다. 테스트는 그대로 쓰고, 서버가 다시 뜨면 비는 것을 받아들인다.
+ */
+export const installStore = async (store: Store, tenant: Tenant = LOCAL_TENANT): Promise<void> =>
+{
+    await store.ensureTenant(tenant);
+    holder.osPlaygroundLedger = { store, tenant };
+};
+
+const ledger = (): Ledger =>
+{
+    holder.osPlaygroundLedger ??= { store: memoryStore(), tenant: LOCAL_TENANT };
+
+    return holder.osPlaygroundLedger;
+};
+
+/** 장부에 이 창의 테넌트가 서 있게 한다. 메모리 장부를 쓰다가 다른 장부로 바꾼 뒤에도 안전하게 부른다 */
+export const ensureTenant = async (config: KernelConfig): Promise<void> =>
+    config.store.ensureTenant({ id: config.tenantId, name: config.tenantId === LOCAL_TENANT.id ? LOCAL_TENANT.name : config.tenantId });
+
 export const readConfig = (env: NodeJS.ProcessEnv = process.env, cwd: string = process.cwd()): KernelConfig =>
 {
     const root = findRoot(cwd);
@@ -100,7 +140,11 @@ export const readConfig = (env: NodeJS.ProcessEnv = process.env, cwd: string = p
     const inherited = Object.fromEntries(Object.entries(env).filter(([name]) => !INHERITED.test(name)));
     const speed = Number(env.KERNEL_REPLAY_SPEED ?? "4");
 
+    const { store, tenant } = ledger();
+
     return {
+        store,
+        tenantId: tenant.id,
         mode: env.KERNEL_MODE === "real" ? "real" : "replay",
         root,
         model: (env.KERNEL_MODEL ?? "") === "" ? DEFAULT_MODEL[route] : (env.KERNEL_MODEL ?? ""),

@@ -4,12 +4,10 @@ import { splitTurns, type TurnOptions } from "@os-playground/session";
 
 import { saveAttachments, type Upload } from "./attachments";
 import { workspaceChanges } from "./changes";
-import { readConfig, type KernelConfig, type KernelMode } from "./config";
-import { openLog } from "./logs";
-import { writeMeta, type SessionMeta } from "./meta";
+import { ensureTenant, readConfig, type KernelConfig, type KernelMode } from "./config";
 import { runReal } from "./real";
 import { findRecording, openRecorder } from "./recordings";
-import { contextOf, loadSession, sdkVersion, store, type LiveSession, type PreparedMessage, type QueuedItem } from "./registry";
+import { contextOf, live, loadSession, persister, placesOf, sdkVersion, type LiveSession, type PreparedMessage, type QueuedItem } from "./registry";
 import { runReplay } from "./replay";
 import type { RunContext } from "./run";
 import { prepareWorkspace } from "./workspace";
@@ -112,7 +110,10 @@ const runTurn = (session: LiveSession, config: KernelConfig, message: PreparedMe
             return;
         }
 
-        prepareWorkspace(config.root, session.id);
+        if (!session.home)
+        {
+            prepareWorkspace(config.root, session.id);
+        }
 
         const resume = sdkSessionOf(session);
 
@@ -159,32 +160,48 @@ export interface StartedSession
     readonly mode: KernelMode;
 }
 
-export const startSession = (message: OutgoingMessage, config: KernelConfig = readConfig(), meta: SessionMeta = {}): StartedSession =>
+/** 세션을 어디에 묶어 여는지. 프로젝트의 스레드로, 또는 인스턴스로(그 정의의 버전을 고정해) 연다 */
+export interface StartOptions
+{
+    readonly projectId?: string;
+    readonly instanceId?: string;
+    readonly agentId?: string;
+    readonly agentVersion?: number;
+}
+
+export const startSession = async (message: OutgoingMessage, config: KernelConfig = readConfig(), options: StartOptions = {}): Promise<StartedSession> =>
 {
     const id = randomUUID();
-    const places = { cwd: prepareWorkspace(config.root, id), root: config.root };
     const now = new Date();
     const header = { kind: "header", version: 1, prompt: message.text, model: config.model, recordedAt: now.toISOString(), sdkVersion: sdkVersion(config.root) } as const;
+
+    await ensureTenant(config);
+
+    const record = await config.store.createSession({ id, tenantId: config.tenantId, header: { ...header, mode: config.mode }, createdAt: now.toISOString(), ...options });
+    const places = await placesOf(config, record);
+
+    if (record.instanceId === undefined)
+    {
+        prepareWorkspace(config.root, id);
+    }
+
     const session: LiveSession = {
         id,
         mode: config.mode,
         prompt: message.text,
         places,
+        home: record.instanceId !== undefined,
         startedAt: now.getTime(),
         events: [],
         listeners: new Set(),
         pending: new Map(),
-        log: openLog(places, id, { ...header, mode: config.mode }),
+        persisted: Promise.resolve(),
+        persist: persister(config, id, () => live().get(id)),
         ...(config.mode === "real" ? { record: openRecorder(header, places, now) } : {}),
         queue: [],
     };
 
-    if (Object.keys(meta).length > 0)
-    {
-        writeMeta(config.root, id, meta);
-    }
-
-    store().set(id, session);
+    live().set(id, session);
     runTurn(session, config, prepare(session, message));
 
     return { id, mode: config.mode };
@@ -193,9 +210,9 @@ export const startSession = (message: OutgoingMessage, config: KernelConfig = re
 export type SendResult = "sent" | "queued" | "missing";
 
 /** 세션에 이어 말한다. 도는 차례가 있으면 대기열에 세운다 */
-export const sendMessage = (id: string, message: OutgoingMessage, config: KernelConfig = readConfig()): SendResult =>
+export const sendMessage = async (id: string, message: OutgoingMessage, config: KernelConfig = readConfig()): Promise<SendResult> =>
 {
-    const session = loadSession(id, config);
+    const session = await loadSession(id, config);
 
     if (session === undefined)
     {
@@ -229,7 +246,7 @@ export const sendMessage = (id: string, message: OutgoingMessage, config: Kernel
 /** 도는 차례를 멈춘다. 도는 차례가 없으면 `false` */
 export const interruptSession = async (id: string): Promise<boolean> =>
 {
-    const turn = store().get(id)?.turn;
+    const turn = live().get(id)?.turn;
 
     if (turn === undefined)
     {
@@ -244,7 +261,7 @@ export const interruptSession = async (id: string): Promise<boolean> =>
 /** 대기열에서 말을 뺀다 */
 export const unqueue = (id: string, queueId: string): boolean =>
 {
-    const session = store().get(id);
+    const session = live().get(id);
     const index = session?.queue.findIndex((item) => item.queueId === queueId) ?? -1;
 
     if (session === undefined || index === -1)
@@ -261,7 +278,7 @@ export const unqueue = (id: string, queueId: string): boolean =>
 /** 대기열의 말을 맨 앞으로 옮기고 도는 차례를 멈춰 바로 보낸다 */
 export const sendNow = async (id: string, queueId: string): Promise<boolean> =>
 {
-    const session = store().get(id);
+    const session = live().get(id);
     const index = session?.queue.findIndex((item) => item.queueId === queueId) ?? -1;
 
     if (session === undefined || index === -1)

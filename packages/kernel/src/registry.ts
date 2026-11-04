@@ -1,19 +1,21 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
+import type { SessionRecord } from "@os-playground/agents";
 import type { Attachment, Decision, Places, RecordingEntry, SessionEvent, TimedEvent, TurnOptions } from "@os-playground/session";
 
 import { readConfig, type KernelConfig, type KernelMode } from "./config";
-import { hasLog, openLog, readLog } from "./logs";
 import type { RunContext } from "./run";
 import { workspacePath } from "./workspace";
 
 /**
- * 세션의 장부. 도는 세션은 프로세스의 메모리에, 지난 사건은 세션 기록(`logs.ts`)에 둔다.
+ * 도는 세션의 자리. 도는 세션은 프로세스의 메모리에, 세션과 지난 사건은 장부(`config.store`)에 둔다.
  *
- * ⚠ 서버가 다시 뜨면 메모리는 비고, 세션을 처음 찾을 때 기록에서 다시 세운다. 그래서 지난 세션도 열어 보고 이어 말할 수 있다.
+ * ⚠ 서버가 다시 뜨면 메모리는 비고, 세션을 처음 찾을 때 장부에서 다시 세운다. 그래서 지난 세션도 열어 보고 이어 말할 수 있다.
  * ⚠ `globalThis` 에 둔다. `next dev` 가 모듈을 다시 읽어도 도는 세션을 잃지 않는다.
- * ⚠ 실물 세션의 녹취(`recordings/`)는 이 프로세스에서 연 세션만 적는다. 서버가 다시 뜬 뒤 이어 간 차례는 세션 기록에만 남는다.
+ * ⚠ **사건은 낸 차례대로 장부에 덧붙인다.** 덧붙이기는 세션마다 한 줄로 이어 기다리므로(`persisted`) 차례가 섞이지 않는다.
+ *    장부에 쓰지 못하면 화면은 그대로 흐르고 실패는 로그로만 남는다.
+ * ⚠ 실물 세션의 녹취(`recordings/`)는 이 프로세스에서 연 세션만 적는다. 서버가 다시 뜬 뒤 이어 간 차례는 장부에만 남는다.
  */
 export type Listener = (timed: TimedEvent, index: number) => void;
 
@@ -44,11 +46,15 @@ export interface LiveSession
     readonly mode: KernelMode;
     readonly prompt: string;
     readonly places: Places;
+    /** 인스턴스의 홈 폴더에서 일하는지. 홈 폴더는 세션마다 새로 펼치지 않는다 */
+    readonly home?: boolean;
     readonly startedAt: number;
     readonly events: Array<TimedEvent>;
     readonly listeners: Set<Listener>;
     readonly pending: Map<string, (decision: Decision) => void>;
-    readonly log: (entry: RecordingEntry) => void;
+    /** 장부에 덧붙이는 사슬. 테스트와 지우기가 이것을 기다린다 */
+    persisted: Promise<void>;
+    readonly persist: (entry: RecordingEntry) => void;
     readonly record?: (entry: RecordingEntry) => void;
     readonly queue: Array<QueuedItem>;
     turn?: TurnHandle;
@@ -56,15 +62,33 @@ export interface LiveSession
 
 const holder = globalThis as typeof globalThis & { osPlaygroundSessions?: Map<string, LiveSession> };
 
-export const store = (): Map<string, LiveSession> =>
+export const live = (): Map<string, LiveSession> =>
 {
     holder.osPlaygroundSessions ??= new Map();
 
     return holder.osPlaygroundSessions;
 };
 
-/** 테스트가 서버의 재시작을 흉내 낸다. 메모리의 세션을 모두 잊는다 */
-export const forgetSessions = (): void => store().clear();
+/** 테스트가 서버의 재시작을 흉내 낸다. 메모리의 세션을 모두 잊는다(장부는 남는다) */
+export const forgetSessions = (): void => live().clear();
+
+/** 이 세션의 사건이 장부에 다 덧붙을 때까지 기다린다 */
+export const flushSession = async (id: string): Promise<void> => live().get(id)?.persisted;
+
+/** 장부에 사건을 차례대로 덧붙이는 함수를 만든다. 만든 함수는 `session.persisted` 사슬을 늘린다 */
+export const persister = (config: KernelConfig, id: string, chain: () => LiveSession | undefined) => (entry: RecordingEntry): void =>
+{
+    const session = chain();
+
+    if (session === undefined)
+    {
+        return;
+    }
+
+    session.persisted = session.persisted
+        .then(() => config.store.appendEvent(id, entry, new Date().toISOString()))
+        .catch((error: unknown) => console.error(`[kernel] 사건을 장부에 쓰지 못했어요(${id})`, error));
+};
 
 export const sdkVersion = (root: string): string =>
 {
@@ -73,7 +97,13 @@ export const sdkVersion = (root: string): string =>
     return typeof manifest === "object" && manifest !== null && "version" in manifest && typeof manifest.version === "string" ? manifest.version : "unknown";
 };
 
-export const placesOf = (config: KernelConfig, id: string): Places => ({ cwd: workspacePath(id), root: config.root });
+/** 세션의 작업 폴더. 인스턴스로 연 세션은 그 인스턴스의 홈 폴더에서, 아니면 세션마다 펼친 임시 폴더에서 일한다 */
+export const placesOf = async (config: KernelConfig, record: Pick<SessionRecord, "id" | "instanceId">): Promise<Places> =>
+{
+    const instance = record.instanceId === undefined ? undefined : await config.store.getInstance(config.tenantId, record.instanceId);
+
+    return { cwd: instance?.home ?? workspacePath(record.id), root: config.root };
+};
 
 export const emitter = (session: LiveSession) => (event: SessionEvent, raw?: unknown): void =>
 {
@@ -81,7 +111,7 @@ export const emitter = (session: LiveSession) => (event: SessionEvent, raw?: unk
     const entry: RecordingEntry = { kind: "event", at: timed.at, event, ...(raw === undefined ? {} : { raw }) };
 
     session.events.push(timed);
-    session.log(entry);
+    session.persist(entry);
     session.record?.(entry);
 
     for (const listener of session.listeners)
@@ -113,54 +143,65 @@ export const contextOf = (session: LiveSession, prompt: string, signal: AbortSig
     signal,
 });
 
-/** 메모리에 있으면 그것을, 없으면 세션 기록에서 다시 세운다 */
-export const loadSession = (id: string, config: KernelConfig): LiveSession | undefined =>
+/** 메모리에 있으면 그것을, 없으면 장부에서 다시 세운다. 이 테넌트의 세션이 아니면 없는 것으로 답한다 */
+export const loadSession = async (id: string, config: KernelConfig): Promise<LiveSession | undefined> =>
 {
-    const live = store().get(id);
+    const found = live().get(id);
 
-    if (live !== undefined || !hasLog(config.root, id))
+    if (found !== undefined)
     {
-        return live;
+        return found;
     }
 
-    const places = placesOf(config, id);
-    const recording = readLog(places, id);
+    const record = await config.store.getSession(config.tenantId, id);
 
-    if (recording === undefined)
+    if (record === undefined)
     {
         return undefined;
     }
 
+    const [entries, places] = await Promise.all([config.store.readEvents(id), placesOf(config, record)]);
+    // ⚠ 기다리는 동안 다른 요청이 먼저 세웠으면 그것을 쓴다. 둘을 세우면 사건이 두 갈래로 흐른다
+    const raced = live().get(id);
+
+    if (raced !== undefined)
+    {
+        return raced;
+    }
+
     const session: LiveSession = {
         id,
-        mode: recording.header.mode ?? config.mode,
-        prompt: recording.header.prompt,
+        mode: record.header.mode ?? config.mode,
+        prompt: record.header.prompt,
         places,
-        startedAt: Date.parse(recording.header.recordedAt),
-        events: recording.entries.map((entry) => ({ at: entry.at, event: entry.event })),
+        home: record.instanceId !== undefined,
+        startedAt: Date.parse(record.header.recordedAt),
+        events: entries.map((entry) => ({ at: entry.at, event: entry.event })),
         listeners: new Set(),
         pending: new Map(),
-        log: openLog(places, id, recording.header),
+        persisted: Promise.resolve(),
+        persist: persister(config, id, () => live().get(id)),
         queue: [],
     };
 
-    store().set(id, session);
+    live().set(id, session);
 
     return session;
 };
 
 /**
  * 사건을 구독한다. `from` 번째부터 쌓인 사건을 먼저 넘기고 그다음부터 새 사건을 넘긴다. 돌려준 함수로 구독을 끊는다.
+ * 세션이 없으면 `undefined` 다.
  *
  * ⚠ 차례가 끝나도(`session.finished`) 구독은 이어진다. 사람이 이어 말하면 그 차례의 사건이 같은 구독으로 온다.
  */
-export const subscribe = (id: string, from: number, listener: Listener, config: KernelConfig = readConfig()): (() => void) =>
+export const subscribe = async (id: string, from: number, listener: Listener, config: KernelConfig = readConfig()): Promise<(() => void) | undefined> =>
 {
-    const session = loadSession(id, config);
+    const session = await loadSession(id, config);
 
     if (session === undefined)
     {
-        return () => undefined;
+        return undefined;
     }
 
     session.events.slice(from).forEach((timed, offset) => listener(timed, from + offset));
@@ -172,7 +213,7 @@ export const subscribe = (id: string, from: number, listener: Listener, config: 
 /** 승인의 답을 넘긴다. 기다리는 물음이 없으면 `false` */
 export const answer = (id: string, requestId: string, decision: Decision): boolean =>
 {
-    const session = store().get(id);
+    const session = live().get(id);
     const resolve = session?.pending.get(requestId);
 
     if (session === undefined || resolve === undefined)

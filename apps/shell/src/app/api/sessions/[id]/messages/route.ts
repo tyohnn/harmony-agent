@@ -13,7 +13,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         return Response.json({ error: "보낼 말을 적어 주세요." }, { status: 400 });
     }
 
-    const result = sendMessage(id, toOutgoing(body));
+    const result = await sendMessage(id, toOutgoing(body));
 
     return result === "missing" ? Response.json({ error: "세션이 없어요." }, { status: 404 }) : Response.json({ result }, { status: 202 });
 }

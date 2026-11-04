@@ -16,7 +16,7 @@ export async function GET(_request: Request, { params }: Params): Promise<Respon
 {
     await connection();
 
-    const summary = sessionSummary((await params).id);
+    const summary = await sessionSummary((await params).id);
 
     return summary === undefined ? Response.json({ error: "세션이 없어요." }, { status: 404 }) : Response.json(summary);
 }
@@ -31,8 +31,8 @@ export async function PATCH(request: Request, { params }: Params): Promise<Respo
         return Response.json({ error: "고칠 것의 모양이 맞지 않아요." }, { status: 400 });
     }
 
-    const renamed = body.value.title === undefined || renameSession(id, body.value.title);
-    const flagged = (body.value.archived === undefined && body.value.pinned === undefined) || setSessionFlags(id, {
+    const renamed = body.value.title === undefined || await renameSession(id, body.value.title);
+    const flagged = (body.value.archived === undefined && body.value.pinned === undefined) || await setSessionFlags(id, {
         ...(body.value.archived === undefined ? {} : { archived: body.value.archived }),
         ...(body.value.pinned === undefined ? {} : { pinned: body.value.pinned }),
     });
@@ -42,5 +42,5 @@ export async function PATCH(request: Request, { params }: Params): Promise<Respo
 
 export async function DELETE(_request: Request, { params }: Params): Promise<Response>
 {
-    return deleteSession((await params).id) ? new Response(null, { status: 204 }) : Response.json({ error: "세션이 없어요." }, { status: 404 });
+    return await deleteSession((await params).id) ? new Response(null, { status: 204 }) : Response.json({ error: "세션이 없어요." }, { status: 404 });
 }

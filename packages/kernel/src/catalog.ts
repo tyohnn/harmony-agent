@@ -1,21 +1,21 @@
 import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
-import { decodeRecording, fold, type SessionStatus } from "@os-playground/session";
+import type { SessionRecord } from "@os-playground/agents";
+import { decodeRecording, fold, type SessionEvent, type SessionStatus } from "@os-playground/session";
 
 import { readConfig, type KernelConfig } from "./config";
 import { fileTree, insideWorkspace, readWorkspaceFile, type FileNode, type FileRead } from "./files";
-import { hasLog, logsDir, readLog } from "./logs";
-import { readMeta, removeMeta, writeMeta } from "./meta";
 import { recordingsDir } from "./recordings";
-import { loadSession, placesOf, store } from "./registry";
+import { live, loadSession, placesOf } from "./registry";
+import { workspacePath } from "./workspace";
 
 /**
  * 세션의 목록과 꼬리표, 작업 폴더의 파일, 입력칸이 쓸 능력(슬래시 명령 · 커넥터).
  *
- * ⚠ 목록은 세션 기록을 모두 읽어 접는다(`fold`). 마지막 상태와 마지막 답이 목록의 두 번째 줄이 된다. 세션이 많아지면 4단계의
- *    DB 가 이 일을 맡는다.
- * ⚠ 보관한 세션은 목록에서 뺀다. 지우면 기록 · 꼬리표 · 작업 폴더를 함께 지운다.
+ * ⚠ 목록의 행은 장부의 세션이고, 상태와 둘째 줄(마지막 답이나 실패의 까닭)은 그 세션의 사건을 접어(`fold`) 얻는다.
+ *    도는 세션은 메모리의 사건을, 아니면 장부의 사건을 읽는다.
+ * ⚠ 보관한 세션은 목록에서 뺀다. 지우면 장부의 세션과 사건, 그리고 임시 작업 폴더를 함께 지운다(인스턴스의 홈 폴더는 남긴다).
  */
 export interface SessionSummary
 {
@@ -27,109 +27,107 @@ export interface SessionSummary
     /** 마지막 답이나 실패의 까닭. 스레드 칸의 둘째 줄이다 */
     readonly summary: string;
     readonly projectId?: string;
+    readonly instanceId?: string;
     readonly pinned: boolean;
     readonly archived: boolean;
 }
 
-const summarize = (config: KernelConfig, id: string): SessionSummary | undefined =>
+const eventsOf = async (config: KernelConfig, id: string): Promise<ReadonlyArray<SessionEvent>> =>
 {
-    const recording = readLog(placesOf(config, id), id);
+    const found = live().get(id);
 
-    if (recording === undefined)
-    {
-        return undefined;
-    }
+    return found === undefined ? (await config.store.readEvents(id)).map((entry) => entry.event) : found.events.map((timed) => timed.event);
+};
 
-    const live = store().get(id);
-    const events = live === undefined ? recording.entries.map((entry) => entry.event) : live.events.map((timed) => timed.event);
-    const view = fold(events);
-    const meta = readMeta(config.root, id);
+const summarize = async (config: KernelConfig, record: SessionRecord): Promise<SessionSummary> =>
+{
+    const view = fold(await eventsOf(config, record.id));
     const lastReply = [...view.turns].reverse().find((turn) => turn.kind === "replied");
-    const lastAt = live?.events.at(-1)?.at ?? recording.entries.at(-1)?.at ?? 0;
 
     return {
-        id,
-        title: meta.title ?? recording.header.prompt,
-        startedAt: recording.header.recordedAt,
-        updatedAt: new Date(Date.parse(recording.header.recordedAt) + lastAt).toISOString(),
+        id: record.id,
+        title: record.title ?? record.header.prompt,
+        startedAt: record.header.recordedAt,
+        updatedAt: record.updatedAt,
         status: view.status,
         summary: view.error ?? (lastReply?.kind === "replied" ? lastReply.text.split("\n")[0] ?? "" : ""),
-        ...(meta.projectId === undefined ? {} : { projectId: meta.projectId }),
-        pinned: meta.pinned === true,
-        archived: meta.archived === true,
+        ...(record.projectId === undefined ? {} : { projectId: record.projectId }),
+        ...(record.instanceId === undefined ? {} : { instanceId: record.instanceId }),
+        pinned: record.pinned,
+        archived: record.archived,
     };
 };
 
-export const listSessions = (config: KernelConfig = readConfig(), options: { readonly archived?: boolean } = {}): ReadonlyArray<SessionSummary> =>
-{
-    if (!existsSync(logsDir(config.root)))
-    {
-        return [];
-    }
+export const listSessions = async (config: KernelConfig = readConfig(), options: { readonly archived?: boolean; readonly projectId?: string; readonly instanceId?: string } = {}): Promise<ReadonlyArray<SessionSummary>> =>
+    Promise.all((await config.store.listSessions(config.tenantId, options)).map((record) => summarize(config, record)));
 
-    return readdirSync(logsDir(config.root))
-        .filter((name) => name.endsWith(".jsonl"))
-        .map((name) => name.slice(0, -".jsonl".length))
-        .flatMap((id) => summarize(config, id) ?? [])
-        .filter((summary) => summary.archived === (options.archived === true))
-        .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+export const hasSession = async (id: string, config: KernelConfig = readConfig()): Promise<boolean> => (await loadSession(id, config)) !== undefined;
+
+export const sessionSummary = async (id: string, config: KernelConfig = readConfig()): Promise<SessionSummary | undefined> =>
+{
+    const record = await config.store.getSession(config.tenantId, id);
+
+    return record === undefined ? undefined : summarize(config, record);
 };
 
-export const hasSession = (id: string, config: KernelConfig = readConfig()): boolean => loadSession(id, config) !== undefined;
+export const renameSession = async (id: string, title: string, config: KernelConfig = readConfig()): Promise<boolean> =>
+    title.trim() !== "" && (await config.store.updateSession(config.tenantId, id, { title: title.trim() }, new Date().toISOString())) !== undefined;
 
-export const sessionSummary = (id: string, config: KernelConfig = readConfig()): SessionSummary | undefined =>
-    hasLog(config.root, id) ? summarize(config, id) : undefined;
+export const setSessionFlags = async (id: string, flags: { readonly archived?: boolean; readonly pinned?: boolean }, config: KernelConfig = readConfig()): Promise<boolean> =>
+    (await config.store.updateSession(config.tenantId, id, flags, new Date().toISOString())) !== undefined;
 
-export const renameSession = (id: string, title: string, config: KernelConfig = readConfig()): boolean =>
+/** 세션을 지운다. 도는 차례가 있으면 멈추고, 장부의 세션과 사건과 임시 작업 폴더를 지운다 */
+export const deleteSession = async (id: string, config: KernelConfig = readConfig()): Promise<boolean> =>
 {
-    if (!hasLog(config.root, id) || title.trim() === "")
-    {
-        return false;
-    }
+    const record = await config.store.getSession(config.tenantId, id);
 
-    writeMeta(config.root, id, { title: title.trim() });
-
-    return true;
-};
-
-export const setSessionFlags = (id: string, flags: { readonly archived?: boolean; readonly pinned?: boolean }, config: KernelConfig = readConfig()): boolean =>
-{
-    if (!hasLog(config.root, id))
+    if (record === undefined)
     {
         return false;
     }
 
-    writeMeta(config.root, id, flags);
+    const running = live().get(id);
 
-    return true;
-};
+    running?.turn?.abort.abort();
+    await running?.persisted;
+    live().delete(id);
 
-/** 세션을 지운다. 도는 차례가 있으면 멈추고, 기록 · 꼬리표 · 작업 폴더를 지운다 */
-export const deleteSession = (id: string, config: KernelConfig = readConfig()): boolean =>
-{
-    if (!hasLog(config.root, id))
+    if (record.instanceId === undefined)
     {
-        return false;
+        rmSync(workspacePath(id), { recursive: true, force: true });
     }
 
-    store().get(id)?.turn?.abort.abort();
-    store().delete(id);
-    rmSync(join(logsDir(config.root), `${id}.jsonl`), { force: true });
-    removeMeta(config.root, id);
-    rmSync(placesOf(config, id).cwd, { recursive: true, force: true });
-
-    return true;
+    return config.store.deleteSession(config.tenantId, id);
 };
 
-export const sessionFiles = (id: string, config: KernelConfig = readConfig()): ReadonlyArray<FileNode> =>
-    hasLog(config.root, id) ? fileTree(placesOf(config, id).cwd) : [];
+const cwdOf = async (id: string, config: KernelConfig): Promise<string | undefined> =>
+{
+    const record = await config.store.getSession(config.tenantId, id);
 
-export const readSessionFile = (id: string, path: string, config: KernelConfig = readConfig()): FileRead =>
-    hasLog(config.root, id) ? readWorkspaceFile(placesOf(config, id).cwd, path) : { ok: false, reason: "missing" };
+    return record === undefined ? undefined : (await placesOf(config, record)).cwd;
+};
+
+export const sessionFiles = async (id: string, config: KernelConfig = readConfig()): Promise<ReadonlyArray<FileNode>> =>
+{
+    const cwd = await cwdOf(id, config);
+
+    return cwd === undefined ? [] : fileTree(cwd);
+};
+
+export const readSessionFile = async (id: string, path: string, config: KernelConfig = readConfig()): Promise<FileRead> =>
+{
+    const cwd = await cwdOf(id, config);
+
+    return cwd === undefined ? { ok: false, reason: "missing" } : readWorkspaceFile(cwd, path);
+};
 
 /** 작업 폴더 안의 파일이면 그 절대 경로를, 아니면 `undefined` 를 돌려준다. 그림을 바이트로 낼 때 쓴다 */
-export const sessionFilePath = (id: string, path: string, config: KernelConfig = readConfig()): string | undefined =>
-    hasLog(config.root, id) ? insideWorkspace(placesOf(config, id).cwd, path) : undefined;
+export const sessionFilePath = async (id: string, path: string, config: KernelConfig = readConfig()): Promise<string | undefined> =>
+{
+    const cwd = await cwdOf(id, config);
+
+    return cwd === undefined ? undefined : insideWorkspace(cwd, path);
+};
 
 export interface Capabilities
 {
@@ -137,29 +135,39 @@ export interface Capabilities
     readonly mcpServers: ReadonlyArray<{ readonly name: string; readonly status: string }>;
 }
 
-/**
- * 입력칸의 슬래시 명령과 커넥터. 세션을 열기 전에도 보여야 해서 가장 늦은 세션 기록 · 녹취의 `session.started` 에서 읽는다.
- *
- * ⚠ 아직 세션을 한 번도 열지 않았으면 빈 목록이다.
- */
-export const capabilities = (config: KernelConfig = readConfig()): Capabilities =>
+const startedOf = (events: ReadonlyArray<SessionEvent>): Capabilities | undefined =>
 {
+    const started = events.flatMap((event) => (event.kind === "session.started" && event.slashCommands !== undefined ? [event] : [])).at(-1);
+
+    return started === undefined ? undefined : { slashCommands: started.slashCommands ?? [], mcpServers: started.mcpServers ?? [] };
+};
+
+/**
+ * 입력칸의 슬래시 명령과 커넥터. 세션을 열기 전에도 보여야 해서 가장 최근 세션의 `session.started` 에서 읽고, 그것이 없으면
+ * 가장 늦은 녹취에서 읽는다.
+ *
+ * ⚠ 세션도 녹취도 없으면 빈 목록이다.
+ */
+export const capabilities = async (config: KernelConfig = readConfig()): Promise<Capabilities> =>
+{
+    const latest = (await config.store.listSessions(config.tenantId))[0];
+    const fromSession = latest === undefined ? undefined : startedOf(await eventsOf(config, latest.id));
+
+    if (fromSession !== undefined)
+    {
+        return fromSession;
+    }
+
+    const dir = recordingsDir(config.root);
     const places = { cwd: "/", root: config.root };
-    const files = [logsDir(config.root), recordingsDir(config.root)]
-        .filter((dir) => existsSync(dir))
-        .flatMap((dir) => readdirSync(dir).filter((name) => name.endsWith(".jsonl")).map((name) => join(dir, name)));
-    const started = files
-        .flatMap((file) =>
+    const recordings = (existsSync(dir) ? readdirSync(dir).filter((name) => name.endsWith(".jsonl")) : [])
+        .flatMap((name) =>
         {
-            const result = decodeRecording(readFileSync(file, "utf8"), places);
+            const result = decodeRecording(readFileSync(join(dir, name), "utf8"), places);
 
             return result.ok ? [result.recording] : [];
         })
-        .sort((a, b) => b.header.recordedAt.localeCompare(a.header.recordedAt))
-        .flatMap((recording) => recording.entries.flatMap((entry) => (entry.event.kind === "session.started" && entry.event.slashCommands !== undefined ? [entry.event] : [])).slice(-1));
-    const latest = started[0];
+        .sort((a, b) => b.header.recordedAt.localeCompare(a.header.recordedAt));
 
-    return latest === undefined || latest.kind !== "session.started"
-        ? { slashCommands: [], mcpServers: [] }
-        : { slashCommands: latest.slashCommands ?? [], mcpServers: latest.mcpServers ?? [] };
+    return recordings.map((recording) => startedOf(recording.entries.map((entry) => entry.event))).find((found) => found !== undefined) ?? { slashCommands: [], mcpServers: [] };
 };

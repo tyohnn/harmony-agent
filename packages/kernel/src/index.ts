@@ -1,4 +1,4 @@
-export { readConfig } from "./config";
+export { installStore, LOCAL_TENANT, readConfig } from "./config";
 export type { KernelConfig, KernelMode } from "./config";
 export type { Upload } from "./attachments";
 export type { FileNode, FileRead } from "./files";
@@ -21,6 +21,6 @@ export {
     subscribe,
     unqueue,
 } from "./sessions";
-export type { Capabilities, OutgoingMessage, SendResult, SessionSummary, StartedSession } from "./sessions";
+export type { Capabilities, OutgoingMessage, SendResult, SessionSummary, StartedSession, StartOptions } from "./sessions";
 export { coordinatorLines, createProject, getProject, listProjects, projectThreads, tellCoordinator, updateProject } from "./projects";
 export type { CoordinatorLine, Project, ProjectMessage } from "./projects";

@@ -46,36 +46,36 @@ const summary = (over: Partial<SessionSummary>): SessionSummary => ({
 
 describe("프로젝트", () =>
 {
-    it("새 프로젝트는 고정된 채로 서고 목록은 늦게 만든 것부터다", () =>
+    it("새 프로젝트는 고정된 채로 서고 목록은 늦게 만든 것부터다", async () =>
     {
-        createProject("첫째", config, new Date("2026-11-04T00:00:00Z"));
-        createProject("둘째", config, new Date("2026-11-04T01:00:00Z"));
+        await createProject("첫째", config, new Date("2026-11-04T00:00:00Z"));
+        await createProject("둘째", config, new Date("2026-11-04T01:00:00Z"));
 
-        expect(listProjects(config).map((project) => [project.name, project.pinned])).toEqual([["둘째", true], ["첫째", true]]);
+        expect((await listProjects(config)).map((project) => [project.name, project.pinned])).toEqual([["둘째", true], ["첫째", true]]);
     });
 
-    it("이름을 바꾸고 고정을 풀 수 있고, 없는 프로젝트는 바꾸지 않는다", () =>
+    it("이름을 바꾸고 고정을 풀 수 있고, 없는 프로젝트는 바꾸지 않는다", async () =>
     {
-        const project = createProject("셋째", config);
+        const project = await createProject("셋째", config);
 
-        expect(updateProject(project.id, { name: " 넷째 ", pinned: false }, config)).toMatchObject({ name: "넷째", pinned: false });
-        expect(updateProject("00000000-0000-0000-0000-000000000000", { pinned: true }, config)).toBeUndefined();
+        expect(await updateProject(project.id, { name: " 넷째 ", pinned: false }, config)).toMatchObject({ name: "넷째", pinned: false });
+        expect(await updateProject("00000000-0000-0000-0000-000000000000", { pinned: true }, config)).toBeUndefined();
     });
 
-    it("코디네이터에게 말하면 그 말로 프로젝트의 스레드가 열리고, 말과 스레드가 프로젝트에 남는다", () =>
+    it("코디네이터에게 말하면 그 말로 프로젝트의 스레드가 열리고, 말과 스레드가 프로젝트에 남는다", async () =>
     {
-        const project = createProject("README 손보기", config);
-        const threadId = tellCoordinator(project.id, { text: "README 의 오타를 고쳐 줘" }, config);
+        const project = await createProject("README 손보기", config);
+        const threadId = await tellCoordinator(project.id, { text: "README 의 오타를 고쳐 줘" }, config);
 
         expect(threadId).toBeDefined();
-        expect(getProject(project.id, config)?.messages).toMatchObject([{ text: "README 의 오타를 고쳐 줘", threadId }]);
-        expect(projectThreads(project.id, config).map((thread) => thread.id)).toEqual([threadId]);
+        expect((await getProject(project.id, config))?.messages).toMatchObject([{ text: "README 의 오타를 고쳐 줘", threadId }]);
+        expect((await projectThreads(project.id, config)).map((thread) => thread.id)).toEqual([threadId]);
     });
 });
 
 describe("코디네이터의 대화", () =>
 {
-    const project: Project = { id: "p", name: "p", createdAt: "2026-11-04T00:00:00.000Z", pinned: true, messages: [{ text: "고쳐 줘", threadId: "a", at: "2026-11-04T00:00:01.000Z" }] };
+    const project: Project = { id: "p", tenantId: "t", name: "p", createdAt: "2026-11-04T00:00:00.000Z", pinned: true, messages: [{ text: "고쳐 줘", threadId: "a", at: "2026-11-04T00:00:01.000Z" }] };
 
     it("사람의 말과 스레드의 소식을 시각 차례로 늘어놓고, 도는 중인 스레드는 소식이 없다", () =>
     {

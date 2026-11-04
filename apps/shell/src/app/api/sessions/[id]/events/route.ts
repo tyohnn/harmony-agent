@@ -16,7 +16,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
 {
     const { id } = await params;
 
-    if (!hasSession(id))
+    if (!(await hasSession(id)))
     {
         return new Response("세션이 없어요.", { status: 404 });
     }
@@ -43,11 +43,20 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
                 controller.close();
             };
 
-            stop = subscribe(id, from, (timed, index) =>
+            // ⚠ 세션은 위에서 확인했으므로 구독은 늘 선다. 구독이 서기 전에 끊기면 선 뒤에 바로 끊는다
+            void subscribe(id, from, (timed, index) =>
             {
                 if (!closed)
                 {
                     controller.enqueue(line(timed, index));
+                }
+            }).then((unsubscribe) =>
+            {
+                stop = unsubscribe ?? (() => undefined);
+
+                if (closed)
+                {
+                    stop();
                 }
             });
             ping = setInterval(() => controller.enqueue(encoder.encode(": ping\n\n")), PING_MS);

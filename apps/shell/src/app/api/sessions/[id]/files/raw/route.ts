@@ -10,7 +10,7 @@ const TYPES: Readonly<Record<string, string>> = { png: "image/png", jpg: "image/
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }): Promise<Response>
 {
     const path = new URL(request.url).searchParams.get("path") ?? "";
-    const full = sessionFilePath((await params).id, path);
+    const full = await sessionFilePath((await params).id, path);
 
     if (full === undefined)
     {

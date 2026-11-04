@@ -1,117 +1,53 @@
 import { randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+
+import type { Project } from "@os-playground/agents";
 
 import { listSessions, type SessionSummary } from "./catalog";
-import { readConfig, type KernelConfig } from "./config";
+import { ensureTenant, readConfig, type KernelConfig } from "./config";
 import { startSession, type OutgoingMessage } from "./turns";
 
 /**
  * 프로젝트. 세션(스레드) 여럿을 묶고, 코디네이터가 스레드를 열고 그 소식을 모아 보고한다(설계 노트 항목 7).
  *
  * ⚠ **코디네이터는 아직 규칙으로 돈다(v0).** 사람이 코디네이터에게 말하면 그 말을 위임장으로 삼아 프로젝트의 스레드를 하나 연다.
- *    스레드가 승인을 기다리거나 끝나거나 멈추면 코디네이터의 대화에 보고가 선다(`coordinatorReports`). 누구에게 맡길지 정하는
+ *    스레드가 승인을 기다리거나 끝나거나 멈추면 코디네이터의 대화에 보고가 선다(`coordinatorLines`). 누구에게 맡길지 정하는
  *    모델 코디네이터는 실물 열쇠로 녹취를 뜬 뒤에 들인다.
- * ⚠ 프로젝트는 `.sessions/projects/<번호>.json` 에 둔다. 4단계에서 DB 의 표가 된다.
+ * ⚠ 프로젝트와 코디네이터에게 한 말은 장부(`os.project` · `os.project_message`)에 둔다.
  */
-export interface ProjectMessage
+export type { Project, ProjectMessage } from "@os-playground/agents";
+
+export const getProject = async (id: string, config: KernelConfig = readConfig()): Promise<Project | undefined> => config.store.getProject(config.tenantId, id);
+
+export const listProjects = async (config: KernelConfig = readConfig()): Promise<ReadonlyArray<Project>> => config.store.listProjects(config.tenantId);
+
+export const createProject = async (name: string, config: KernelConfig = readConfig(), now: Date = new Date()): Promise<Project> =>
 {
-    readonly text: string;
-    readonly threadId: string;
-    readonly at: string;
-}
+    await ensureTenant(config);
 
-export interface Project
-{
-    readonly id: string;
-    readonly name: string;
-    readonly createdAt: string;
-    readonly pinned: boolean;
-    readonly messages: ReadonlyArray<ProjectMessage>;
-}
-
-const dir = (root: string): string => join(root, ".sessions", "projects");
-
-const file = (root: string, id: string): string => join(dir(root), `${id}.json`);
-
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
-
-const parse = (text: string): Project | undefined =>
-{
-    try
-    {
-        const value: unknown = JSON.parse(text);
-
-        if (!isRecord(value) || typeof value.id !== "string" || typeof value.name !== "string" || typeof value.createdAt !== "string")
-        {
-            return undefined;
-        }
-
-        const messages = Array.isArray(value.messages)
-            ? value.messages.flatMap((message): ReadonlyArray<ProjectMessage> =>
-                isRecord(message) && typeof message.text === "string" && typeof message.threadId === "string" && typeof message.at === "string"
-                    ? [{ text: message.text, threadId: message.threadId, at: message.at }]
-                    : [])
-            : [];
-
-        return { id: value.id, name: value.name, createdAt: value.createdAt, pinned: value.pinned === true, messages };
-    }
-    catch
-    {
-        return undefined;
-    }
+    return config.store.createProject(config.tenantId, { id: randomUUID(), name: name.trim(), createdAt: now.toISOString(), pinned: true });
 };
 
-const write = (root: string, project: Project): Project =>
-{
-    mkdirSync(dir(root), { recursive: true });
-    writeFileSync(file(root, project.id), `${JSON.stringify(project, null, 2)}\n`);
-
-    return project;
-};
-
-export const getProject = (id: string, config: KernelConfig = readConfig()): Project | undefined =>
-    /^[0-9a-f-]{36}$/.test(id) && existsSync(file(config.root, id)) ? parse(readFileSync(file(config.root, id), "utf8")) : undefined;
-
-export const listProjects = (config: KernelConfig = readConfig()): ReadonlyArray<Project> =>
-    existsSync(dir(config.root))
-        ? readdirSync(dir(config.root))
-            .filter((name) => name.endsWith(".json"))
-            .flatMap((name) => parse(readFileSync(join(dir(config.root), name), "utf8")) ?? [])
-            .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-        : [];
-
-export const createProject = (name: string, config: KernelConfig = readConfig(), now: Date = new Date()): Project =>
-    write(config.root, { id: randomUUID(), name: name.trim(), createdAt: now.toISOString(), pinned: true, messages: [] });
-
-export const updateProject = (id: string, change: { readonly name?: string; readonly pinned?: boolean }, config: KernelConfig = readConfig()): Project | undefined =>
-{
-    const project = getProject(id, config);
-
-    return project === undefined
-        ? undefined
-        : write(config.root, { ...project, ...(change.name === undefined ? {} : { name: change.name.trim() }), ...(change.pinned === undefined ? {} : { pinned: change.pinned }) });
-};
+export const updateProject = async (id: string, change: { readonly name?: string; readonly pinned?: boolean }, config: KernelConfig = readConfig()): Promise<Project | undefined> =>
+    config.store.updateProject(config.tenantId, id, { ...(change.name === undefined ? {} : { name: change.name.trim() }), ...(change.pinned === undefined ? {} : { pinned: change.pinned }) });
 
 /** 코디네이터에게 말한다. 그 말로 프로젝트의 스레드를 하나 열고, 말과 스레드를 프로젝트에 적는다 */
-export const tellCoordinator = (id: string, message: OutgoingMessage, config: KernelConfig = readConfig(), now: Date = new Date()): string | undefined =>
+export const tellCoordinator = async (id: string, message: OutgoingMessage, config: KernelConfig = readConfig(), now: Date = new Date()): Promise<string | undefined> =>
 {
-    const project = getProject(id, config);
+    const project = await getProject(id, config);
 
     if (project === undefined)
     {
         return undefined;
     }
 
-    const started = startSession(message, config, { projectId: id });
+    const started = await startSession(message, config, { projectId: id });
 
-    write(config.root, { ...project, messages: [...project.messages, { text: message.text, threadId: started.id, at: now.toISOString() }] });
+    await config.store.addProjectMessage(config.tenantId, id, { text: message.text, threadId: started.id, at: now.toISOString() });
 
     return started.id;
 };
 
-export const projectThreads = (id: string, config: KernelConfig = readConfig()): ReadonlyArray<SessionSummary> =>
-    listSessions(config).filter((session) => session.projectId === id);
+export const projectThreads = async (id: string, config: KernelConfig = readConfig()): Promise<ReadonlyArray<SessionSummary>> => listSessions(config, { projectId: id });
 
 /** 코디네이터의 대화 한 줄. 사람이 한 말이거나 스레드의 소식이다 */
 export type CoordinatorLine =
