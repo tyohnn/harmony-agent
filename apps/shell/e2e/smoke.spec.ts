@@ -13,7 +13,7 @@ test.describe("창", () =>
 
         await expect(page).toHaveURL(/\/sessions$/);
 
-        for (const label of ["새로 만들기", "검색", "프로젝트", "예약됨", "사용자 지정"])
+        for (const label of ["새로 만들기", "검색", "프로젝트", "예약됨", "에이전트"])
         {
             await expect(page.getByRole("button", { name: label }).or(page.getByRole("link", { name: label }))).toBeVisible();
         }

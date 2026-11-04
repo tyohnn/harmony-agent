@@ -1,76 +1,111 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { approveAll, composer, README } from "./helpers";
+import { approveAll, README } from "./helpers";
 
 /**
- * 정의와 인스턴스(5단계). 사용자 지정에서 정의를 만들고 고치고 고용하며, 인스턴스로 세션을 연다.
+ * 에이전트(정의)와 배포(인스턴스). Console 의 에이전트 화면을 따른 만들기 · 상세 · 구성 · 배포를 잰다.
  *
- * ⚠ 기억이 인스턴스마다 따로 쌓이는지는 커널 테스트(`packages/kernel/src/instances.test.ts`)가 잰다. 녹취 재생은 파일을 쓰지 않는다.
+ * ⚠ 기억이 배포마다 따로 쌓이는지는 커널 테스트(`packages/kernel/src/instances.test.ts`)가 잰다. 녹취 재생은 파일을 쓰지 않는다.
  */
-const createAgent = async (page: Page, name: string): Promise<void> =>
+const fromBlank = async (page: Page): Promise<string> =>
 {
-    await page.goto("/customize");
-    await page.getByRole("textbox", { name: "새 에이전트 이름" }).fill(name);
-    await page.getByRole("button", { name: "만들기" }).click();
-    await expect(page.getByRole("button", { name: "새 버전으로 저장" })).toBeVisible();
+    await page.goto("/agents/new");
+    await page.getByRole("button", { name: "빈 에이전트에서 시작하세요" }).click();
+    await expect(page).toHaveURL(/\/agents\/[0-9a-f-]{36}$/);
+
+    return new URL(page.url()).pathname;
 };
 
-test.describe("정의와 인스턴스", () =>
+const rename = async (page: Page, name: string): Promise<void> =>
 {
-    test("정의를 고치면 버전이 하나씩 쌓이고, 바뀐 것이 없는 저장은 버전을 그대로 둔다", async ({ page }) =>
+    await page.getByRole("region", { name: "일반" }).getByRole("textbox").first().fill(name);
+    await page.getByRole("button", { name: "새 버전으로 저장" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "새 버전으로 저장했어요" })).toBeVisible();
+};
+
+test.describe("에이전트", () =>
+{
+    test("사이드바의 에이전트에서 만들기로 가면 설명 칸과 템플릿이 서고, 템플릿으로 만들면 그 도구 권한으로 상세가 열린다", async ({ page }) =>
     {
-        await createAgent(page, `리뷰어 ${Date.now()}`);
+        await page.goto("/sessions");
+        await page.getByRole("link", { name: "에이전트" }).click();
+        await expect(page).toHaveURL(/\/agents$/);
+        await page.getByRole("link", { name: "만들기", exact: true }).click();
 
-        await page.getByRole("textbox", { name: /시스템 프롬프트/ }).fill("고치기 전에 늘 테스트부터 돌려요.");
-        await page.getByRole("button", { name: "새 버전으로 저장" }).click();
-        await expect(page.getByRole("status")).toHaveText("새 버전으로 저장했어요 · v2");
+        await expect(page.getByRole("heading", { name: "무엇을 만들고 싶으신가요?" })).toBeVisible();
+        await expect(page.getByRole("textbox", { name: "에이전트 설명" })).toBeVisible();
+        await page.getByRole("list", { name: "템플릿" }).getByRole("button", { name: /코드 리뷰어/ }).click();
 
-        await page.getByRole("button", { name: "새 버전으로 저장" }).click();
-        await expect(page.getByRole("status")).toHaveText("바뀐 것이 없어 버전을 그대로 두었어요.");
-
-        const versions = page.getByRole("region", { name: "버전" });
-
-        await expect(versions.getByRole("listitem")).toHaveCount(2);
-        await expect(versions.getByRole("listitem").first()).toContainText("v2");
-        await expect(versions.getByRole("listitem").first()).toContainText("고치기 전에 늘 테스트부터 돌려요.");
+        await expect(page).toHaveURL(/\/agents\/[0-9a-f-]{36}$/);
+        await expect(page.getByRole("tab")).toHaveText(["구성", "세션", "배포", "관찰 가능성"]);
+        await expect(page.getByRole("radiogroup", { name: "read 권한" }).getByRole("radio", { name: "늘 허용" })).toHaveAttribute("aria-checked", "true");
+        await expect(page.getByRole("radiogroup", { name: "write 권한" }).getByRole("radio", { name: "끄기" })).toHaveAttribute("aria-checked", "true");
+        await expect(page.getByRole("radiogroup", { name: "bash 권한" }).getByRole("radio", { name: "늘 묻기" })).toHaveAttribute("aria-checked", "true");
     });
 
-    test("같은 정의로 둘을 고용하면 홈이 따로 서고, 「새 세션」은 그 인스턴스의 홈에서 정의의 버전을 고정해 연다", async ({ page }) =>
+    test("구성을 고치면 저장 줄이 서고 저장하면 새 버전이 쌓이며, 지난 버전은 읽기만 하고 원본은 Managed Agents 의 모양이다", async ({ page }) =>
+    {
+        await fromBlank(page);
+
+        await page.getByRole("radiogroup", { name: "bash 권한" }).getByRole("radio", { name: "늘 묻기" }).click();
+        await page.getByRole("button", { name: "MCP 서버 추가" }).click();
+        await page.getByRole("textbox", { name: "MCP 서버 이름" }).fill("linear");
+        await page.getByRole("textbox", { name: "MCP 서버 주소" }).fill("https://mcp.linear.app/mcp");
+        await page.getByRole("button", { name: "추가", exact: true }).click();
+        await expect(page.getByRole("button", { name: "linear 도구 권한" })).toHaveText(/늘 묻기/);
+        await page.getByRole("region", { name: "멀티에이전트" }).getByText("Workflows").click();
+
+        await expect(page.locator('[data-slot="save-bar"]')).toBeVisible();
+        await page.getByRole("button", { name: "새 버전으로 저장" }).click();
+        await expect(page.getByRole("status").filter({ hasText: "새 버전으로 저장했어요 · v2" })).toBeVisible();
+        await expect(page.locator('[data-slot="save-bar"]')).toHaveCount(0);
+
+        await page.getByRole("button", { name: "원본" }).click();
+        await expect(page.locator("pre, code").filter({ hasText: "agent_toolset_20260401" }).first()).toBeVisible();
+        await expect(page.locator("pre, code").filter({ hasText: "multiagent_20261001" }).first()).toBeVisible();
+        await expect(page.locator("pre, code").filter({ hasText: "mcp_toolset" }).first()).toBeVisible();
+
+        await page.getByRole("button", { name: "렌더링됨" }).click();
+        await page.getByRole("combobox", { name: "버전" }).selectOption("1");
+        await expect(page.getByRole("status").filter({ hasText: "지난 버전(v1)을 보고 있어요" })).toBeVisible();
+        await expect(page.getByRole("radiogroup", { name: "bash 권한" }).getByRole("radio", { name: "자동" })).toHaveAttribute("aria-checked", "true");
+    });
+
+    test("같은 에이전트를 둘 배포하면 홈이 따로 서고, 「지금 실행」은 초기 메시지로 그 배포의 세션을 연다", async ({ page }) =>
     {
         const stamp = Date.now();
+        const path = await fromBlank(page);
 
-        await createAgent(page, `비서 ${stamp}`);
+        await rename(page, `정리 ${stamp}`);
 
-        for (const name of [`하나 ${stamp}`, `둘 ${stamp}`])
+        for (const [name, message] of [[`하나 ${stamp}`, README], [`둘 ${stamp}`, ""]] as const)
         {
-            await page.getByRole("textbox", { name: "인스턴스 이름" }).fill(name);
-            await page.getByRole("button", { name: "고용" }).click();
-            await expect(page.getByRole("region", { name: "인스턴스" }).getByText(name, { exact: true })).toBeVisible();
+            await page.goto(`${path}/deploy`);
+            await expect(page.getByRole("heading", { name: "배포 만들기" })).toBeVisible();
+            await page.getByRole("textbox", { name: "배포 이름" }).fill(name);
+            await page.getByRole("textbox", { name: "초기 메시지" }).fill(message);
+            await page.getByRole("button", { name: "배포 만들기" }).click();
+            await expect(page).toHaveURL(new RegExp(`${path}$`));
         }
 
-        const rows = page.getByRole("region", { name: "인스턴스" }).getByRole("listitem");
-        const homes = await rows.locator(".font-mono").allTextContents();
+        await page.getByRole("tab", { name: "배포" }).click();
 
-        expect(new Set(homes).size).toBe(2);
+        const deployments = page.getByRole("list", { name: "배포" }).getByRole("listitem");
 
-        await rows.filter({ hasText: `하나 ${stamp}` }).getByRole("button", { name: "메모리" }).click();
-        await expect(rows.filter({ hasText: `하나 ${stamp}` }).getByText("아직 적은 기억이 없어요", { exact: false })).toBeVisible();
+        await expect(deployments).toHaveCount(2);
+        expect(new Set(await deployments.locator(".font-mono").allTextContents()).size).toBe(2);
+        await expect(deployments.filter({ hasText: `둘 ${stamp}` }).getByRole("button", { name: "지금 실행" })).toBeDisabled();
 
-        await rows.filter({ hasText: `하나 ${stamp}` }).getByRole("link", { name: "새 세션" }).click();
-        await expect(page).toHaveURL(/\/sessions\?instance=/);
-        await expect(page.getByText(`「하나 ${stamp}」의 홈 폴더에서 일해요`, { exact: false })).toBeVisible();
-
-        await composer(page).fill(README);
-        await composer(page).press("Enter");
+        await deployments.filter({ hasText: `하나 ${stamp}` }).getByRole("button", { name: "지금 실행" }).click();
         await expect(page).toHaveURL(/\/sessions\/[0-9a-f-]{36}$/);
-        await expect(page.locator('[data-slot="session-header"]')).toContainText(`하나 ${stamp} · v1`);
+        await expect(page.locator('[data-slot="session-header"]')).toContainText(`하나 ${stamp} · v2`);
         await approveAll(page, 1);
 
-        await page.getByRole("button", { name: "세션 정보" }).click();
-
-        const info = page.getByRole("region", { name: "세션 정보" });
-
-        await expect(info.getByText(`하나 ${stamp}의 홈`)).toBeVisible();
-        await expect(info.getByRole("button", { name: /메모리/ })).toContainText("0개");
+        await page.goto(path);
+        await page.getByRole("button", { name: "세션 시작" }).click();
+        await expect(page.getByRole("menuitem", { name: `둘 ${stamp}` })).toBeVisible();
+        await page.keyboard.press("Escape");
+        await page.getByRole("tab", { name: "세션" }).click();
+        await expect(page.getByRole("list", { name: "세션" })).toContainText(`하나 ${stamp} · v2`);
     });
 });
