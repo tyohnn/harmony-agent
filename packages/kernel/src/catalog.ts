@@ -28,6 +28,8 @@ export interface SessionSummary
     readonly summary: string;
     readonly projectId?: string;
     readonly instanceId?: string;
+    /** 인스턴스로 연 세션이 고정한 정의의 버전 */
+    readonly agentVersion?: number;
     readonly pinned: boolean;
     readonly archived: boolean;
 }
@@ -53,6 +55,7 @@ const summarize = async (config: KernelConfig, record: SessionRecord): Promise<S
         summary: view.error ?? (lastReply?.kind === "replied" ? lastReply.text.split("\n")[0] ?? "" : ""),
         ...(record.projectId === undefined ? {} : { projectId: record.projectId }),
         ...(record.instanceId === undefined ? {} : { instanceId: record.instanceId }),
+        ...(record.agentVersion === undefined ? {} : { agentVersion: record.agentVersion }),
         pinned: record.pinned,
         archived: record.archived,
     };
