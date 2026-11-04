@@ -37,6 +37,16 @@ describe("커널 설정", () =>
         expect(config.sdkEnv).not.toHaveProperty("ANTHROPIC_BASE_URL");
     });
 
+    it("CLAUDE_API_KEY 가 있으면 ANTHROPIC_API_KEY 와 게이트웨이보다 먼저 쓰고, SDK 에는 ANTHROPIC_API_KEY 로 넘긴다", () =>
+    {
+        const config = readConfig({ ...base, CLAUDE_API_KEY: "sk-claude", ANTHROPIC_API_KEY: "sk-ant", AI_GATEWAY_API_KEY: "gw" }, "/");
+
+        expect(config.route).toBe("anthropic");
+        expect(config.sdkEnv).toMatchObject({ ANTHROPIC_API_KEY: "sk-claude" });
+        expect(config.sdkEnv).not.toHaveProperty("CLAUDE_API_KEY");
+        expect(config.sdkEnv).not.toHaveProperty("ANTHROPIC_AUTH_TOKEN");
+    });
+
     it("Console 열쇠가 없고 게이트웨이 열쇠가 있으면 게이트웨이를 지나고, 빈 ANTHROPIC_API_KEY 를 함께 넘긴다", () =>
     {
         const config = readConfig({ ...base, AI_GATEWAY_API_KEY: "gw" }, "/");

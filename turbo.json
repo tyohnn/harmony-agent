@@ -15,6 +15,7 @@
     ],
     "globalPassThroughEnv": [
         // 실물 세션을 여는 열쇠. 없으면 커널은 녹취 재생으로만 돈다
+        "CLAUDE_API_KEY",
         "ANTHROPIC_API_KEY",
         "ANTHROPIC_AUTH_TOKEN",
         "ANTHROPIC_BASE_URL",

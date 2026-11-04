@@ -4,7 +4,7 @@ Agent SDK 어댑터입니다. 실물 세션과 녹취 재생이 같은 사건(`@
 
 | 파일 | 맡는 것 |
 |---|---|
-| `config.ts` | 환경 변수(`KERNEL_MODE` · `KERNEL_MODEL` · `KERNEL_REPLAY_SPEED` · 열쇠)와 SDK 에 넘길 환경 |
+| `config.ts` | 환경 변수(`KERNEL_MODE` · `KERNEL_MODEL` · `KERNEL_REPLAY_SPEED` · 열쇠)와 SDK 에 넘길 환경. 열쇠는 `CLAUDE_API_KEY` 를 먼저 쓴다 |
 | `real.ts` | `query()` 로 실물 세션을 돌린다. 승인은 `canUseTool`, 훅은 SDK 의 `HOOK_EVENTS` 를 모두 듣는다. 이어 갈 때는 `resume` |
 | `normalize.ts` | SDK 메시지를 사건으로 옮긴다 |
 | `replay.ts` | 녹취의 한 차례를 다시 낸다. 승인은 지금 사람에게 묻는다 |

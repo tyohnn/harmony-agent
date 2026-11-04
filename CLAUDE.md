@@ -56,7 +56,7 @@
 ```
 npx -y npm@11.6.2 install
 npm run dev                                   # 창(3800). 커널은 녹취를 재생한다
-KERNEL_MODE=real npm run dev                  # 실물 세션. 열쇠는 ANTHROPIC_API_KEY, 없으면 AI_GATEWAY_API_KEY
+KERNEL_MODE=real npm run dev                  # 실물 세션. 열쇠는 CLAUDE_API_KEY → ANTHROPIC_API_KEY → AI_GATEWAY_API_KEY
 npx turbo typecheck lint test
 PLAYWRIGHT_CHROMIUM_PATH=/opt/pw-browsers/chromium npm run e2e -w @os-playground/shell
 ```
