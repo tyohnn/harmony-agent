@@ -5,7 +5,7 @@
 이 저장소는 디자인 시스템을 **직접 소유하지 않습니다.** 3층 CSS 의 값과 규칙은
 [tyohnn](https://github.com/tyohnn/ui) 이 갖고, 우리는 그중 하나를 입습니다. 지금 입은 것은
 **loam**(정원의 밤 같은 어두운 톤)입니다. 검은 바닥 위에 판이 한 단씩 밝게 뜨고, 조용한 면은 흰색의 얇은
-베일로 쌓으며, 1차 단추는 흰 알약이고 신호색은 세이지 하나입니다. 두 앱(`apps/web` · `apps/agent`)이 같은 것을
+베일로 쌓으며, 1차 단추는 흰 알약이고 신호색은 세이지 하나입니다. 창(`apps/shell`)이 이것을
 입습니다.
 
 스캐폴드의 기본값일 뿐입니다. 새 제품에서는 첫날 `tyohnn use <system>` 으로 갈아입는 것이 보통이고, 아래
@@ -71,11 +71,10 @@ CLI 는 자기가 쓴 파일의 해시를 `tyohnn.json` 에 적어 둡니다. �
 ## 룩을 바꾸는 방법
 
 ```
-tyohnn use <system> --app apps/web       # 시스템을 간다. 밀도 · 형태 · 모션까지. TSX 는 그대로
-tyohnn use <system> --app apps/agent
-tyohnn theme <name> --app apps/web        # 색만 간다. 시스템은 그대로
-tyohnn fonts --sans <id> --app apps/web
-tyohnn icons <library> --app apps/web
+tyohnn use <system> --app apps/shell     # 시스템을 간다. 밀도 · 형태 · 모션까지. TSX 는 그대로
+tyohnn theme <name> --app apps/shell      # 색만 간다. 시스템은 그대로
+tyohnn fonts --sans <id> --app apps/shell
+tyohnn icons <library> --app apps/shell
 tyohnn list                               # 고를 수 있는 시스템·색·아이콘·글꼴
 ```
 
@@ -116,7 +115,7 @@ cache」 경고를 남기는데, 원천이 캐시가 아니라 로컬 체크아�
 (서버 · 토큰 · 식별자 · 준비 중)은 화면에 세우지 않습니다.
 
 ```
-node .claude/skills/ux-writing/scripts/scan-copy.mjs apps/web/src apps/agent/src packages/blocks/src
+node .claude/skills/ux-writing/scripts/scan-copy.mjs apps/shell/src packages/blocks/src
 ```
 
 글자로 드러나는 어긋남(합쇼체 · 과도한 경어 · 수동형 · 개발의 말 · 「취소」 버튼)을 잡습니다.
