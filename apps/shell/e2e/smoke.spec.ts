@@ -13,11 +13,12 @@ test.describe("창", () =>
 
         await expect(page).toHaveURL(/\/sessions$/);
 
-        for (const label of ["새로 만들기", "검색", "프로젝트", "아티팩트", "예약됨", "사용자 지정"])
+        for (const label of ["새로 만들기", "검색", "프로젝트", "예약됨", "사용자 지정"])
         {
             await expect(page.getByRole("button", { name: label }).or(page.getByRole("link", { name: label }))).toBeVisible();
         }
 
+        await expect(page.getByRole("link", { name: "아티팩트" })).toHaveCount(0);
         await expect(composer(page)).toHaveAttribute("placeholder", IDLE);
         await expect(page.getByRole("button", { name: "모델과 노력" })).toHaveText(/Opus 5\.5\s*중간/);
         await expect(page.getByRole("button", { name: "권한 방식" })).toHaveText("자동");
@@ -54,5 +55,35 @@ test.describe("창", () =>
         await page.keyboard.press("Escape");
         await composer(page).fill("/rev");
         await expect(page.getByRole("listbox", { name: "슬래시 명령" }).getByRole("option").first()).toContainText("review");
+    });
+
+    test("검색 창은 유형 탭 · 최근 항목 · 작업 · 열쇠 안내를 보이고, ← → 로 유형을 바꾸며, Tab 은 적던 글을 들고 새 세션으로 간다", async ({ page }) =>
+    {
+        await page.goto("/sessions");
+        await page.getByRole("button", { name: "검색" }).click();
+
+        const dialog = page.getByRole("dialog");
+        const tabs = dialog.getByRole("tablist", { name: "유형" });
+
+        await expect(tabs.getByRole("tab")).toHaveText(["전체", "채팅", "프로젝트", "세션", "작업", "예약됨"]);
+        await expect(dialog.getByText("새 세션", { exact: true })).toBeVisible();
+        await expect(dialog.getByText("새 프로젝트", { exact: true })).toBeVisible();
+        for (const hint of ["닫기 Esc", "유형 변경 ←→", "필터 /", "작업 ⌥↵", "작성 Tab"])
+        {
+            await expect(dialog.locator('[data-slot="search-keys"]')).toContainText(hint);
+        }
+
+        await page.keyboard.press("ArrowRight");
+        await expect(tabs.getByRole("tab", { name: "채팅" })).toHaveAttribute("aria-selected", "true");
+        await expect(dialog.getByText("새 세션", { exact: true })).toHaveCount(0);
+        await page.keyboard.press("ArrowLeft");
+        await expect(tabs.getByRole("tab", { name: "전체" })).toHaveAttribute("aria-selected", "true");
+
+        await dialog.getByRole("combobox", { name: "검색" }).fill("검색에서 쓰던 말");
+        await page.keyboard.press("Tab");
+
+        await expect(dialog).toHaveCount(0);
+        await expect(page).toHaveURL(/\/sessions$/);
+        await expect(composer(page)).toHaveValue("검색에서 쓰던 말");
     });
 });

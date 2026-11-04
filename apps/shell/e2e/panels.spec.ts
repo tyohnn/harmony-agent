@@ -24,7 +24,6 @@ test.describe("머리와 곁칸", () =>
         await info.getByRole("button", { name: /컨텍스트/ }).click();
         await expect(info.getByText("마지막 차례 · 5턴 · 16.8초 · $0.078")).toBeVisible();
         await expect(files.getByText("열린 파일이 여기에 표시됩니다")).toBeVisible();
-        await expect(page.getByRole("region", { name: "아티팩트" }).getByText("이 세션에서 게시된 아티팩트가 여기에 표시됩니다.")).toBeVisible();
 
         await files.getByRole("button", { name: "README.md" }).click();
         await expect(files).toContainText("# 할일 메모");
@@ -34,15 +33,38 @@ test.describe("머리와 곁칸", () =>
         await expect(files.getByRole("button", { name: "package.json" })).toHaveCount(0);
     });
 
-    test("「더 보기」의 사건과 훅을 열면 오간 사건과 훅이 시각과 함께 선다", async ({ page }) =>
+    test("「더 보기」는 백그라운드 작업과 계획을 체크로 켜고 끄며, 계획 곁칸은 작업 목록을 보인다", async ({ page }) =>
     {
         await send(page, README);
         await approveAll(page, 1);
 
         await page.getByRole("button", { name: "더 보기" }).click();
+        await expect(page.getByRole("menuitemcheckbox")).toHaveText([/백그라운드 작업/, /계획/]);
+        await page.getByRole("menuitemcheckbox", { name: /계획/ }).click();
+        await page.keyboard.press("Escape");
+
+        const plan = page.getByRole("region", { name: "계획" });
+
+        await expect(plan.getByText("작업", { exact: true })).toBeVisible();
+        await expect(plan.getByText("에이전트가 작업 목록을 만들면 여기에 표시돼요.")).toBeVisible();
+
+        await page.getByRole("button", { name: "더 보기" }).click();
+        await expect(page.getByRole("menuitemcheckbox", { name: /계획/ })).toHaveAttribute("aria-checked", "true");
+        await page.getByRole("menuitemcheckbox", { name: /백그라운드 작업/ }).click();
+        await page.keyboard.press("Escape");
+        await expect(page.getByRole("region", { name: "백그라운드 작업" }).getByText("돌고 있는 백그라운드 작업이 없어요.")).toBeVisible();
+    });
+
+    test("제목 메뉴의 트랜스크립트 보기 › 사건과 훅을 열면 오간 사건과 훅이 시각과 함께 선다", async ({ page }) =>
+    {
+        await send(page, README);
+        await approveAll(page, 1);
+
+        await page.getByRole("button", { name: "세션 메뉴" }).click();
+        await page.getByRole("menuitem", { name: "트랜스크립트 보기" }).hover();
         await page.getByRole("menuitem", { name: "사건과 훅" }).click();
 
-        const log = page.getByRole("region", { name: "사건" });
+        const log = page.getByRole("region", { name: "사건", exact: true });
 
         await expect(log.getByText(/^사건 \d+개 · 훅 \d+번 · 글 조각 \d+개$/)).toBeVisible();
         await expect(log.locator('li[data-kind="hook"]').filter({ hasText: "PreToolUse" }).first()).toBeVisible();
