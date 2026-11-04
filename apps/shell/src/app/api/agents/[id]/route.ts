@@ -1,0 +1,50 @@
+import { connection } from "next/server";
+import { Option, Schema } from "effect";
+
+import { AgentConfig } from "@os-playground/agents";
+import { agentVersions, getAgent, listInstances, updateAgent } from "@os-playground/kernel";
+
+/**
+ * 정의 하나. 지금 설정 · 버전의 내력 · 고용한 인스턴스를 함께 준다. 고치면 새 버전이 선다.
+ *
+ * ⚠ 고칠 때 `version` 을 주면 지금 버전과 다를 때 409 로 거절한다(누가 먼저 고쳤다). 바뀐 것이 없으면 지금 버전을 그대로 준다.
+ */
+type Params = { params: Promise<{ id: string }> };
+
+const Patch = Schema.Struct({ config: AgentConfig, version: Schema.optionalKey(Schema.Number) });
+
+export async function GET(_request: Request, { params }: Params): Promise<Response>
+{
+    await connection();
+
+    const { id } = await params;
+    const agent = await getAgent(id);
+
+    if (agent === undefined)
+    {
+        return Response.json({ error: "정의가 없어요." }, { status: 404 });
+    }
+
+    const [versions, instances] = await Promise.all([agentVersions(id), listInstances(undefined, id)]);
+
+    return Response.json({ agent, versions, instances });
+}
+
+export async function PATCH(request: Request, { params }: Params): Promise<Response>
+{
+    const body = Schema.decodeUnknownOption(Patch)(await request.json().catch(() => null));
+
+    if (Option.isNone(body) || body.value.config.name.trim() === "")
+    {
+        return Response.json({ error: "정의의 모양이 맞지 않아요." }, { status: 400 });
+    }
+
+    const updated = await updateAgent((await params).id, { ...body.value.config, name: body.value.config.name.trim() }, body.value.version);
+
+    if (updated === "conflict")
+    {
+        return Response.json({ error: "그사이 다른 곳에서 고쳤어요. 새로 읽고 다시 고쳐 주세요." }, { status: 409 });
+    }
+
+    return updated === undefined ? Response.json({ error: "정의가 없어요." }, { status: 404 }) : Response.json(updated);
+}

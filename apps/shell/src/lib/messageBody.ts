@@ -14,6 +14,8 @@ export const MessageBody = Schema.Struct({
     uploads: Schema.optionalKey(Schema.Array(Schema.Struct({ name: Schema.String, mediaType: Schema.String, data: Schema.String }))),
     excerpts: Schema.optionalKey(Schema.Array(Schema.String)),
     projectId: Schema.optionalKey(Schema.String),
+    /** 인스턴스로 열 때 그 인스턴스. 그 정의의 지금 버전을 세션에 고정한다 */
+    instanceId: Schema.optionalKey(Schema.String),
 });
 
 export type MessageBody = typeof MessageBody.Type;

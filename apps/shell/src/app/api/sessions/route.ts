@@ -1,6 +1,6 @@
 import { connection } from "next/server";
 
-import { listSessions, startSession } from "@os-playground/kernel";
+import { listSessions, startInstanceSession, startSession } from "@os-playground/kernel";
 
 import { readMessage, toOutgoing } from "@/lib/messageBody";
 
@@ -29,5 +29,14 @@ export async function POST(request: Request): Promise<Response>
         return Response.json({ error: "보낼 말을 적어 주세요." }, { status: 400 });
     }
 
-    return Response.json(await startSession(toOutgoing(body), undefined, body.projectId === undefined ? {} : { projectId: body.projectId }), { status: 201 });
+    const scope = body.projectId === undefined ? {} : { projectId: body.projectId };
+
+    if (body.instanceId === undefined)
+    {
+        return Response.json(await startSession(toOutgoing(body), undefined, scope), { status: 201 });
+    }
+
+    const started = await startInstanceSession(body.instanceId, toOutgoing(body), undefined, scope);
+
+    return started === undefined ? Response.json({ error: "그 인스턴스가 없어요." }, { status: 404 }) : Response.json(started, { status: 201 });
 }

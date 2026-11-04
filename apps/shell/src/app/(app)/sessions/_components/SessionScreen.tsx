@@ -15,6 +15,7 @@ import { RightPanels, type PanelSpec } from "@/components/panels/RightPanels";
 import { SessionHeader, type PanelKey } from "@/components/session/SessionHeader";
 import { storedOptions, storeOptions, useCapabilities } from "@/components/session/useCapabilities";
 import { Transcript } from "@/components/transcript/Transcript";
+import { instanceMemory } from "@/lib/agentsApi";
 import { paths } from "@/lib/paths";
 import * as api from "@/lib/sessionApi";
 import { useSessionEvents } from "@/lib/useSessionEvents";
@@ -44,6 +45,7 @@ export function SessionScreen({ params }: { readonly params: Promise<{ id: strin
     const [focus, setFocus] = useState<string | null>(null);
     const [openFile, setOpenFile] = useState<string | null>(null);
     const [title, setTitle] = useState<string | null>(null);
+    const [instance, setInstance] = useState<{ readonly id: string; readonly note: string } | null>(null);
     const busy = isBusy(view);
 
     useEffect(() =>
@@ -58,7 +60,18 @@ export function SessionScreen({ params }: { readonly params: Promise<{ id: strin
     {
         void fetch(paths.sessionApi(id))
             .then(async (response) => (response.ok ? ((await response.json()) as unknown) : null))
-            .then((body) => setTitle(typeof body === "object" && body !== null && "title" in body && typeof body.title === "string" ? body.title : null))
+            .then(async (body) =>
+            {
+                setTitle(typeof body === "object" && body !== null && "title" in body && typeof body.title === "string" ? body.title : null);
+
+                if (typeof body === "object" && body !== null && "instanceId" in body && typeof body.instanceId === "string")
+                {
+                    const version = "agentVersion" in body && typeof body.agentVersion === "number" ? ` · v${body.agentVersion}` : "";
+                    const memory = await instanceMemory(body.instanceId);
+
+                    setInstance({ id: body.instanceId, note: `${memory?.instance.name ?? "인스턴스"}${version}` });
+                }
+            })
             .catch(() => undefined);
     }, [id]);
 
@@ -101,7 +114,7 @@ export function SessionScreen({ params }: { readonly params: Promise<{ id: strin
     };
 
     const panels: ReadonlyArray<PanelSpec> = [
-        ...(open.has("info") ? [{ key: "info", title: "세션 정보", body: <InfoPanel view={view} onOpenFile={(path: string) => { setOpenFile(path); show("files"); }} /> }] : []),
+        ...(open.has("info") ? [{ key: "info", title: "세션 정보", body: <InfoPanel view={view} {...(instance === null ? {} : { instanceId: instance.id })} onOpenFile={(path: string) => { setOpenFile(path); show("files"); }} /> }] : []),
         ...(open.has("changes") ? [{ key: "changes", title: "변경 사항", body: <ChangesPanel files={lastChanges?.kind === "changes" ? lastChanges.files : []} patch={lastChanges?.kind === "changes" ? lastChanges.patch : ""} focus={focus} /> }] : []),
         ...(open.has("files") ? [{ key: "files", title: "파일", body: <FilesPanel sessionId={id} openPath={openFile} onOpen={setOpenFile} /> }] : []),
         ...(open.has("background") ? [{ key: "background", title: "백그라운드 작업", body: <BackgroundPanel tasks={view.background} /> }] : []),
@@ -116,6 +129,7 @@ export function SessionScreen({ params }: { readonly params: Promise<{ id: strin
         <div className="flex h-full min-h-0 flex-col">
             <SessionHeader
                 title={title ?? first?.text ?? "세션"}
+                {...(instance === null ? {} : { note: instance.note })}
                 open={open}
                 backgroundCount={view.background.length}
                 onToggle={toggle}

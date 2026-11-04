@@ -1,3 +1,6 @@
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
 import { defineConfig, devices } from "@playwright/test";
 
 /**
@@ -41,6 +44,7 @@ export default defineConfig({
         url: URL,
         reuseExistingServer: !process.env.CI,
         timeout: 180_000,
-        env: { KERNEL_MODE: "replay", KERNEL_REPLAY_SPEED: "0" },
+        // ⚠ 인스턴스의 홈 폴더는 임시 폴더에 둔다. 기본값(~/.os-playground/homes)에 e2e 의 인스턴스가 쌓이지 않게 한다
+        env: { KERNEL_MODE: "replay", KERNEL_REPLAY_SPEED: "0", KERNEL_HOMES: join(tmpdir(), "os-playground-e2e", "homes") },
     },
 });

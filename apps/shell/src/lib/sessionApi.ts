@@ -23,6 +23,7 @@ export interface OutgoingDraft
     readonly uploads: ReadonlyArray<Upload>;
     readonly excerpts: ReadonlyArray<string>;
     readonly projectId?: string;
+    readonly instanceId?: string;
 }
 
 const send = async (url: string, method: string, body?: unknown): Promise<Response | undefined> =>

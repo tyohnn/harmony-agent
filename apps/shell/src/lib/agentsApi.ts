@@ -1,0 +1,98 @@
+import { Option, Schema } from "effect";
+
+import { AgentConfig } from "@os-playground/agents";
+
+import { paths } from "./paths";
+
+/**
+ * 정의 · 인스턴스 · 메모리 창구를 부르는 함수들. 받은 JSON 은 Schema 로 읽고, 모양이 다르면 없는 것으로 친다.
+ */
+export const AgentRow = Schema.Struct({ id: Schema.String, version: Schema.Number, config: AgentConfig, updatedAt: Schema.String, instances: Schema.Number });
+
+export type AgentRow = typeof AgentRow.Type;
+
+const Version = Schema.Struct({ version: Schema.Number, createdAt: Schema.String, config: AgentConfig });
+
+const InstanceRow = Schema.Struct({ id: Schema.String, name: Schema.String, home: Schema.String, hiredAt: Schema.String });
+
+export const AgentDetail = Schema.Struct({
+    agent: Schema.Struct({ id: Schema.String, version: Schema.Number, config: AgentConfig }),
+    versions: Schema.Array(Version),
+    instances: Schema.Array(InstanceRow),
+});
+
+export type AgentDetail = typeof AgentDetail.Type;
+
+export const InstanceChoice = Schema.Struct({
+    id: Schema.String,
+    name: Schema.String,
+    agentName: Schema.String,
+    version: Schema.Number,
+    model: Schema.String,
+    effort: Schema.optionalKey(Schema.String),
+    mode: Schema.optionalKey(Schema.String),
+});
+
+export type InstanceChoice = typeof InstanceChoice.Type;
+
+export const MemoryView = Schema.Struct({
+    instance: Schema.Struct({ id: Schema.String, name: Schema.String, home: Schema.String }),
+    store: Schema.Struct({ name: Schema.String }),
+    memories: Schema.Array(Schema.Struct({ path: Schema.String, content: Schema.String, updatedAt: Schema.String })),
+    versions: Schema.Array(Schema.Struct({ path: Schema.String, operation: Schema.String, actor: Schema.String, createdAt: Schema.String })),
+});
+
+export type MemoryView = typeof MemoryView.Type;
+
+const read = async <A, I>(schema: Schema.Codec<A, I>, url: string, init?: RequestInit): Promise<A | undefined> =>
+{
+    try
+    {
+        const response = await fetch(url, init);
+
+        if (!response.ok)
+        {
+            return undefined;
+        }
+
+        const decoded = Schema.decodeUnknownOption(schema)(await response.json());
+
+        return Option.isSome(decoded) ? decoded.value : undefined;
+    }
+    catch
+    {
+        return undefined;
+    }
+};
+
+const json = (method: string, body: unknown): RequestInit => ({ method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+
+export const listAgents = async (): Promise<ReadonlyArray<AgentRow>> => (await read(Schema.Array(AgentRow), paths.agentsApi())) ?? [];
+
+export const agentDetail = (id: string): Promise<AgentDetail | undefined> => read(AgentDetail, paths.agentApi(id));
+
+export const createAgent = (config: AgentConfig): Promise<{ readonly id: string } | undefined> =>
+    read(Schema.Struct({ id: Schema.String }), paths.agentsApi(), json("POST", config));
+
+export type SaveResult = { readonly kind: "saved"; readonly version: number } | { readonly kind: "conflict" } | { readonly kind: "failed" };
+
+export const saveAgent = async (id: string, config: AgentConfig, version: number): Promise<SaveResult> =>
+{
+    const response = await fetch(paths.agentApi(id), json("PATCH", { config, version })).catch(() => undefined);
+
+    if (response?.status === 409)
+    {
+        return { kind: "conflict" };
+    }
+
+    const decoded = response?.ok === true ? Schema.decodeUnknownOption(Schema.Struct({ version: Schema.Number }))(await response.json()) : Option.none();
+
+    return Option.isSome(decoded) ? { kind: "saved", version: decoded.value.version } : { kind: "failed" };
+};
+
+export const hireInstance = (agentId: string, name: string): Promise<{ readonly id: string } | undefined> =>
+    read(Schema.Struct({ id: Schema.String }), paths.hireApi(agentId), json("POST", { name }));
+
+export const listInstances = async (): Promise<ReadonlyArray<InstanceChoice>> => (await read(Schema.Array(InstanceChoice), paths.instancesApi())) ?? [];
+
+export const instanceMemory = (id: string): Promise<MemoryView | undefined> => read(MemoryView, paths.instanceMemoryApi(id));

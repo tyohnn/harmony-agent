@@ -32,6 +32,13 @@ export const paths = {
     capabilitiesApi: (): string => "/api/capabilities",
     projectsApi: (): string => "/api/projects",
     projectApi: (id: string): string => `/api/projects/${enc(id)}`,
+    /** 이 인스턴스로 새 세션을 여는 주소 */
+    sessionsAs: (instanceId: string): string => `/sessions?instance=${enc(instanceId)}`,
+    agentsApi: (): string => "/api/agents",
+    agentApi: (id: string): string => `/api/agents/${enc(id)}`,
+    hireApi: (id: string): string => `/api/agents/${enc(id)}/instances`,
+    instancesApi: (): string => "/api/instances",
+    instanceMemoryApi: (id: string): string => `/api/instances/${enc(id)}/memory`,
 };
 
 /** 세션 화면의 주소에서 세션 번호를 꺼낸다. 세션 화면이 아니면 `undefined` */
