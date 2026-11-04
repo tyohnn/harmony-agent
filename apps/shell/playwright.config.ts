@@ -35,10 +35,12 @@ export default defineConfig({
 
     projects: [{ name: "chromium", use: chromium }],
 
+    // ⚠ 커널은 녹취를 재생한다. 사건 사이를 기다리지 않게 속도를 0 으로 둔다. 실물 모델을 부르는 e2e 는 두지 않는다
     webServer: {
         command: `npm run build && npx next start -p ${PORT}`,
         url: URL,
         reuseExistingServer: !process.env.CI,
         timeout: 180_000,
+        env: { KERNEL_MODE: "replay", KERNEL_REPLAY_SPEED: "0" },
     },
 });

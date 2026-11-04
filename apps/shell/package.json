@@ -15,10 +15,13 @@
     "dependencies": {
         "@base-ui/react": "1.8.0",
         "@os-playground/blocks": "*",
+        "@os-playground/kernel": "*",
+        "@os-playground/session": "*",
         "@os-playground/shared": "*",
         "@os-playground/ui": "*",
         "class-variance-authority": "0.7.1",
         "cn": "0.2.5",
+        "effect": "4.0.0-rc.112",
         "next": "16.3.4",
         "pretendard": "1.3.9",
         "react": "19.3.0",

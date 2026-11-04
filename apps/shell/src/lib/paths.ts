@@ -10,6 +10,12 @@ export const paths = {
     home: (): string => "/sessions",
     sessions: (): string => "/sessions",
     session: (id: string): string => `/sessions/${encodeURIComponent(id)}`,
+    /** 새 세션을 여는 창구 */
+    sessionsApi: (): string => "/api/sessions",
+    /** 세션의 사건이 흘러나오는 창구(SSE) */
+    eventsApi: (id: string): string => `/api/sessions/${encodeURIComponent(id)}/events`,
+    /** 승인의 답을 넘기는 창구 */
+    permissionsApi: (id: string): string => `/api/sessions/${encodeURIComponent(id)}/permissions`,
 };
 
 /**
