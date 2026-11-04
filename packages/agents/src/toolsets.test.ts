@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { blankConfig } from "./definition";
-import { fromDescription, mcpChoice, toolChoice, withAgentToolset, withAllTools, withMcpChoice, withMcpServer, withoutAgentToolset, withoutMcpServer, withToolChoice } from "./toolsets";
+import { customTools, fromDescription, mcpChoice, multiagentFlags, toolChoice, withAgentToolset, withAllTools, withCustomTool, withMcpChoice, withMcpServer, withMultiagent, withoutAgentToolset, withoutCustomTool, withoutMcpServer, withoutSkill, withSkill, withToolChoice } from "./toolsets";
 
 describe("도구 권한", () =>
 {
@@ -75,5 +75,37 @@ describe("설명으로 짓는 초안", () =>
 
         expect(draft).toMatchObject({ name: "코드를 리뷰하는 에이전트", description: "코드를 리뷰하는 에이전트. 바꾼 이유를 늘 묻는다", system: "코드를 리뷰하는 에이전트. 바꾼 이유를 늘 묻는다" });
         expect(fromDescription("가".repeat(40)).name).toHaveLength(30);
+    });
+});
+
+describe("커스텀 도구 · 스킬 · 멀티에이전트", () =>
+{
+    it("커스텀 도구는 같은 이름이면 바꾸고, 빼면 그 도구만 빠진다", () =>
+    {
+        const tool = { name: "get_weather", description: "도시의 날씨", input_schema: { type: "object", properties: { city: { type: "string" } } } };
+        const added = withCustomTool(withCustomTool(blankConfig("가"), tool), { ...tool, description: "도시의 지금 날씨" });
+
+        expect(customTools(added)).toEqual([{ type: "custom", ...tool, description: "도시의 지금 날씨" }]);
+        expect(customTools(withoutCustomTool(added, "get_weather"))).toEqual([]);
+        expect(withoutCustomTool(added, "get_weather").tools).toHaveLength(1);
+    });
+
+    it("스킬은 같은 번호를 두 번 더하지 않고, 빼면 그 스킬만 빠진다", () =>
+    {
+        const skill = { type: "anthropic" as const, skill_id: "xlsx" };
+        const added = withSkill(withSkill(blankConfig("가"), skill), skill);
+
+        expect(added.skills).toEqual([skill]);
+        expect(withoutSkill(added, "xlsx").skills).toEqual([]);
+    });
+
+    it("멀티에이전트는 하나라도 켜면 세 칸을 모두 적고(끈 것은 끔으로), 셋 다 끄면 칸을 지운다", () =>
+    {
+        const on = withMultiagent(blankConfig("가"), { workflows: true, subagents: false, advisor: true });
+
+        expect(on.multiagent).toEqual({ type: "multiagent_20261001", workflows: { type: "enabled" }, subagents: { type: "disabled" }, advisor: { type: "enabled", model: "claude-fable-5-1" } });
+        expect(multiagentFlags(on)).toEqual({ workflows: true, subagents: false, advisor: true });
+        expect(withMultiagent(on, { workflows: false, subagents: true, advisor: false }).multiagent?.subagents).toEqual({ type: "enabled", predefined_agents: [{ type: "self" }] });
+        expect("multiagent" in withMultiagent(on, { workflows: false, subagents: false, advisor: false })).toBe(false);
     });
 });

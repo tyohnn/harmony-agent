@@ -1,7 +1,7 @@
-export { AGENT_TOOLSET, AgentConfig, AgentToolset, blankConfig, decodeAgentConfig, McpServer, McpToolset, PermissionMode, PermissionPolicy, sameConfig, updateOutcome } from "./definition";
+export { AGENT_TOOLSET, AgentConfig, AgentToolset, blankConfig, CustomTool, decodeAgentConfig, McpServer, McpToolset, Multiagent, PermissionMode, PermissionPolicy, sameConfig, updateOutcome } from "./definition";
 export type { Agent, AgentVersion, UpdateOutcome } from "./definition";
-export { agentToolset, BUILTIN_TOOLS, fromDescription, mcpChoice, mcpToolset, TOOL_CHOICES, toolChoice, withAgentToolset, withAllTools, withMcpChoice, withMcpServer, withoutAgentToolset, withoutMcpServer, withToolChoice } from "./toolsets";
-export type { ToolChoice } from "./toolsets";
+export { ADVISOR_MODEL, agentToolset, BUILTIN_TOOLS, customTools, fromDescription, mcpChoice, mcpToolset, multiagentFlags, TOOL_CHOICES, toolChoice, withAgentToolset, withAllTools, withCustomTool, withMcpChoice, withMcpServer, withMultiagent, withoutAgentToolset, withoutCustomTool, withoutMcpServer, withoutSkill, withSkill, withToolChoice } from "./toolsets";
+export type { MultiagentFlags, ToolChoice } from "./toolsets";
 export { fitsMemory, MEMORY_DIR, MEMORY_LIMIT, memoryNote, validMemoryPath } from "./memory";
 export type { Memory, MemoryActor, MemoryStore, MemoryVersion } from "./memory";
 export { emptyLedger, memoryStore } from "./memory-store";

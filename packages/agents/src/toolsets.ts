@@ -1,4 +1,4 @@
-import { AGENT_TOOLSET, blankConfig, type AgentConfig, type AgentToolset, type McpToolset, type PermissionPolicy } from "./definition";
+import { AGENT_TOOLSET, blankConfig, type AgentConfig, type AgentToolset, type CustomTool, type McpToolset, type PermissionPolicy } from "./definition";
 
 /**
  * 도구 권한을 읽고 바꾸는 순수 함수. Console 의 도구 권한 줄(⚡ 자동 · ✓ 늘 허용 · ✋ 늘 묻기 · ⊗ 끄기)이 이것을 부른다.
@@ -29,6 +29,8 @@ export const BUILTIN_TOOLS = [
 ] as const;
 
 type Toolset = AgentToolset | McpToolset;
+
+type AnyTool = AgentConfig["tools"][number];
 
 const choiceOf = (enabled: boolean | undefined, policy: PermissionPolicy | undefined, fallback: PermissionPolicy["type"]): ToolChoice =>
     enabled === false ? "off" : (policy?.type ?? fallback);
@@ -63,10 +65,10 @@ export const toolChoice = (config: AgentConfig, name: string): ToolChoice =>
     return toolset === undefined ? "off" : toolChoiceIn(toolset, name, "always_allow");
 };
 
-const replaceTool = (config: AgentConfig, match: (tool: Toolset) => boolean, next: Toolset): AgentConfig =>
+const replaceTool = (config: AgentConfig, match: (tool: AnyTool) => boolean, next: AnyTool): AgentConfig =>
     ({ ...config, tools: config.tools.some(match) ? config.tools.map((tool) => (match(tool) ? next : tool)) : [...config.tools, next] });
 
-const isAgentToolset = (tool: Toolset): boolean => tool.type === AGENT_TOOLSET;
+const isAgentToolset = (tool: AnyTool): boolean => tool.type === AGENT_TOOLSET;
 
 export const withToolChoice = (config: AgentConfig, name: string, choice: ToolChoice): AgentConfig =>
     replaceTool(config, isAgentToolset, withConfig(agentToolset(config) ?? { type: AGENT_TOOLSET }, name, choice));
@@ -91,7 +93,7 @@ export const mcpChoice = (config: AgentConfig, server: string): ToolChoice =>
 
 export const withMcpChoice = (config: AgentConfig, server: string, choice: ToolChoice): AgentConfig =>
 {
-    const isServer = (tool: Toolset): boolean => tool.type === "mcp_toolset" && tool.mcp_server_name === server;
+    const isServer = (tool: AnyTool): boolean => tool.type === "mcp_toolset" && tool.mcp_server_name === server;
     const current = mcpToolset(config, server) ?? { type: "mcp_toolset", mcp_server_name: server };
 
     return replaceTool(config, isServer, { ...current, default_config: asConfig(choice) });
@@ -124,4 +126,61 @@ export const fromDescription = (text: string, model?: string): AgentConfig =>
     const name = first.length > 30 ? `${first.slice(0, 29)}…` : first;
 
     return { ...blankConfig(name === "" ? "새 에이전트" : name, model), description: trimmed, system: trimmed };
+};
+
+export const customTools = (config: AgentConfig): ReadonlyArray<CustomTool> => config.tools.filter((tool): tool is CustomTool => tool.type === "custom");
+
+/** 커스텀 도구를 더한다. 같은 이름이 있으면 바꾼다 */
+export const withCustomTool = (config: AgentConfig, tool: Omit<CustomTool, "type">): AgentConfig =>
+    replaceTool(config, (other) => other.type === "custom" && other.name === tool.name, { type: "custom", ...tool });
+
+export const withoutCustomTool = (config: AgentConfig, name: string): AgentConfig =>
+    ({ ...config, tools: config.tools.filter((tool) => tool.type !== "custom" || tool.name !== name) });
+
+/** 스킬을 더한다. 같은 스킬이 있으면 그대로 둔다 */
+export const withSkill = (config: AgentConfig, skill: AgentConfig["skills"][number]): AgentConfig =>
+    config.skills.some((other) => other.skill_id === skill.skill_id) ? config : { ...config, skills: [...config.skills, skill] };
+
+export const withoutSkill = (config: AgentConfig, skillId: string): AgentConfig => ({ ...config, skills: config.skills.filter((skill) => skill.skill_id !== skillId) });
+
+/**
+ * 멀티에이전트의 세 칸. Console 의 체크박스(Workflows · Subagents · 어드바이저)와 같다.
+ *
+ * ⚠ 하나라도 켜면 `multiagent_20261001` 을 두고 세 칸을 모두 적는다. Managed Agents 는 적지 않은 칸을 기본값(워크플로 ·
+ *    서브에이전트는 켬)으로 채우므로, 끈 것도 끔으로 적어야 Console 의 체크와 같아진다. 셋 다 끄면 칸을 지운다.
+ * ⚠ 서브에이전트를 켜면 명단은 자기 자신 하나(`{type: "self"}`)로, 어드바이저는 가장 센 모델로 시작한다.
+ */
+export interface MultiagentFlags
+{
+    readonly workflows: boolean;
+    readonly subagents: boolean;
+    readonly advisor: boolean;
+}
+
+export const ADVISOR_MODEL = "claude-fable-5-1";
+
+export const multiagentFlags = (config: AgentConfig): MultiagentFlags => ({
+    workflows: config.multiagent?.workflows?.type === "enabled",
+    subagents: config.multiagent?.subagents?.type === "enabled",
+    advisor: config.multiagent?.advisor?.type === "enabled",
+});
+
+export const withMultiagent = (config: AgentConfig, flags: MultiagentFlags): AgentConfig =>
+{
+    const { multiagent: previous, ...rest } = config;
+
+    if (!flags.workflows && !flags.subagents && !flags.advisor)
+    {
+        return rest;
+    }
+
+    return {
+        ...rest,
+        multiagent: {
+            type: "multiagent_20261001",
+            workflows: { type: flags.workflows ? "enabled" : "disabled" },
+            subagents: flags.subagents ? { type: "enabled", predefined_agents: previous?.subagents?.predefined_agents ?? [{ type: "self" }] } : { type: "disabled" },
+            advisor: flags.advisor ? { type: "enabled", model: previous?.advisor?.model ?? ADVISOR_MODEL } : { type: "disabled" },
+        },
+    };
 };

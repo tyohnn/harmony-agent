@@ -8,6 +8,7 @@ import { Schema } from "effect";
  *    - 도구: `agent_toolset_20260401`(기본 제공 도구 여덟) · `mcp_toolset`(MCP 서버 하나의 도구). 도구마다 `enabled` 와
  *      `permission_policy`(`always_allow` · `always_ask` · `auto`)를 `default_config` 와 `configs` 로 준다.
  *    - MCP 서버: `{ type: "url", name, url }`. 자격 증명은 정의에 두지 않는다(Managed Agents 의 vault 자리, 7단계).
+ *    - 커스텀 도구 · 스킬 · 멀티에이전트도 Managed Agents 의 칸 그대로다. 이 창의 실행(클로드 코드)에는 아직 넘기지 않는다.
  * ⚠ **우리가 더한 칸은 둘이다.** Agent SDK 의 권한 방식(`permission_mode`)과 훅(`hooks`). 실행이 Anthropic 컨테이너가 아니라
  *    클로드 코드이기 때문이다.
  * ⚠ **바꾸면 새 버전이 선다.** 버전은 1 부터 차례로 붙고, 지난 버전은 고치지 않는다. 아무것도 바뀌지 않은 고침은 지금 버전을
@@ -40,20 +41,46 @@ export const McpToolset = Schema.Struct({
 
 export type McpToolset = typeof McpToolset.Type;
 
+/** 커스텀 도구. 모델이 부르면 앱이 실행하고 결과를 돌려준다(Managed Agents 의 `user.custom_tool_result`) */
+export const CustomTool = Schema.Struct({
+    type: Schema.Literal("custom"),
+    name: Schema.String,
+    description: Schema.String,
+    input_schema: Schema.Record(Schema.String, Schema.Unknown),
+});
+
+export type CustomTool = typeof CustomTool.Type;
+
 export const McpServer = Schema.Struct({ type: Schema.Literal("url"), name: Schema.String, url: Schema.String });
 
 export type McpServer = typeof McpServer.Type;
 
 export const PermissionMode = Schema.Literals(["auto", "default", "acceptEdits", "plan", "bypassPermissions"]);
 
+const Switch = Schema.Struct({ type: Schema.Literals(["enabled", "disabled"]) });
+
+/** 멀티에이전트(`multiagent_20261001`). 워크플로 · 서브에이전트 · 어드바이저를 켜고 끈다 */
+export const Multiagent = Schema.Struct({
+    type: Schema.Literal("multiagent_20261001"),
+    workflows: Schema.optionalKey(Switch),
+    subagents: Schema.optionalKey(Schema.Struct({
+        type: Schema.Literals(["enabled", "disabled"]),
+        predefined_agents: Schema.optionalKey(Schema.Array(Schema.Union([Schema.String, Schema.Struct({ type: Schema.Literal("self") })]))),
+    })),
+    advisor: Schema.optionalKey(Schema.Struct({ type: Schema.Literals(["enabled", "disabled"]), model: Schema.optionalKey(Schema.String) })),
+});
+
+export type Multiagent = typeof Multiagent.Type;
+
 export const AgentConfig = Schema.Struct({
     name: Schema.String,
     description: Schema.optionalKey(Schema.String),
     model: Schema.Struct({ id: Schema.String, effort: Schema.optionalKey(Schema.String) }),
     system: Schema.optionalKey(Schema.String),
-    tools: Schema.Array(Schema.Union([AgentToolset, McpToolset])),
+    tools: Schema.Array(Schema.Union([AgentToolset, McpToolset, CustomTool])),
     mcp_servers: Schema.Array(McpServer),
-    skills: Schema.Array(Schema.Struct({ skill_id: Schema.String })),
+    skills: Schema.Array(Schema.Struct({ type: Schema.Literals(["anthropic", "custom"]), skill_id: Schema.String, version: Schema.optionalKey(Schema.String) })),
+    multiagent: Schema.optionalKey(Multiagent),
     /** Agent SDK 의 권한 방식. 비우면 입력칸에서 고른 것을 쓴다 */
     permission_mode: Schema.optionalKey(PermissionMode),
     /** Agent SDK 훅. 사건 이름과 부를 명령 */

@@ -60,11 +60,23 @@ export interface Project
     readonly messages: ReadonlyArray<ProjectMessage>;
 }
 
+/**
+ * 인스턴스(고용). 화면에서는 Managed Agents 처럼 「배포」라고 부른다(사람의 요청). 칸도 배포의 것을 따른다: 에이전트와 고정한
+ * 버전(없으면 최신) · 초기 메시지 · 예산 · 일정(cron). 여기에 우리 것인 홈 폴더와 메모리 저장소를 더한다.
+ */
 export interface Instance
 {
     readonly id: string;
     readonly tenantId: string;
     readonly agentId: string;
+    /** 고정한 정의의 버전. 없으면 세션을 열 때의 최신 버전을 쓴다 */
+    readonly agentVersion?: number;
+    /** 실행마다 에이전트에게 보내는 첫 말(Managed Agents 의 initial_events 의 user.message) */
+    readonly initialMessage?: string;
+    /** 한 세션의 예산(달러). 넘으면 세션을 멈춘다 */
+    readonly budgetUsd?: number;
+    /** 일정 실행. 8단계(깨우기)에서 돈다 */
+    readonly schedule?: { readonly type: "cron"; readonly expression: string; readonly timezone: string };
     readonly name: string;
     /** 인스턴스의 홈 폴더. 세션마다 새로 펼치지 않고 같은 폴더에서 일한다 */
     readonly home: string;

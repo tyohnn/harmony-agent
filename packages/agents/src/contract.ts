@@ -160,6 +160,21 @@ export const storeContract = (name: string, make: () => Promise<Store>): void =>
             expect(await store.getInstance(B, first?.id ?? "")).toBeUndefined();
         });
 
+        it("배포는 고정한 버전 · 초기 메시지 · 예산 · 일정을 그대로 돌려주고, 적지 않은 칸은 비워 둔다", async () =>
+        {
+            const store = await ready();
+            const agent = await store.createAgent(A, { id: id(), config: blankConfig("정리"), now: "2026-11-04T01:00:00.000Z" });
+            const memory = async (name: string): Promise<string> => (await store.createMemoryStore(A, { id: id(), name, createdAt: "2026-11-04T01:00:00.000Z" })).id;
+            const full = await store.hire(A, {
+                id: id(), agentId: agent.id, name: "매일 정리", home: "/homes/9", memoryStoreId: await memory("매일"), hiredAt: "2026-11-04T01:00:00.000Z",
+                agentVersion: 1, initialMessage: "오늘의 할 일을 정리해 줘", budgetUsd: 2.5, schedule: { type: "cron", expression: "0 9 * * 1-5", timezone: "Asia/Seoul" },
+            });
+            const bare = await store.hire(A, { id: id(), agentId: agent.id, name: "손으로", home: "/homes/10", memoryStoreId: await memory("손"), hiredAt: "2026-11-04T01:00:00.000Z" });
+
+            expect(await store.getInstance(A, full?.id ?? "")).toMatchObject({ agentVersion: 1, initialMessage: "오늘의 할 일을 정리해 줘", budgetUsd: 2.5, schedule: { type: "cron", expression: "0 9 * * 1-5", timezone: "Asia/Seoul" } });
+            expect(Object.keys(await store.getInstance(A, bare?.id ?? "") ?? {}).filter((key) => ["agentVersion", "initialMessage", "budgetUsd", "schedule"].includes(key))).toEqual([]);
+        });
+
         it("메모리를 쓰고 고치고 지울 때마다 판이 쌓이고, 바뀐 것이 없는 쓰기는 판을 쌓지 않으며, 지운 메모리는 목록에서 빠진다", async () =>
         {
             const store = await ready();
