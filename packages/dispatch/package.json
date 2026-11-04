@@ -1,0 +1,29 @@
+{
+    "name": "@os-playground/dispatch",
+    "version": "0.0.1",
+    "private": true,
+    "//": "발송기. 커밋 뒤에 밖으로 나가는 것(메일 · 메신저 글 · 웹훅 · 에이전트 호출)을 봉투 하나로 적고, 집고 미루고 닫는 기계다. 도메인을 모른다. 봉투를 어떻게 보낼지는 종류마다 그 도메인의 처리기가 정하고, 이 패키지는 상태 전이와 재시도와 임대와 죽은 봉투 요약을 갖는다. 런타임 의존은 effect 뿐이다.",
+    "exports": {
+        "./invariants": "./src/invariants.ts",
+        "./domain/*": "./src/domain/*.ts",
+        "./ports/*": "./src/ports/*.ts",
+        "./usecases/*": "./src/usecases/*.ts",
+        "./testing/*": "./src/testing/*.ts"
+    },
+    "scripts": {
+        "typecheck": "tsc --noEmit",
+        "lint": "eslint src",
+        "test": "vitest run",
+        "test:watch": "vitest"
+    },
+    "dependencies": {
+        "@os-playground/core": "*",
+        "@os-playground/shared": "*",
+        "effect": "4.0.0-rc.112"
+    },
+    "devDependencies": {
+        "@effect/vitest": "4.0.0-rc.112",
+        "typescript": "5.9.3",
+        "vitest": "4.1.11"
+    }
+}

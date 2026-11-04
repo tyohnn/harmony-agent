@@ -1,0 +1,35 @@
+{
+    "apps/agent/e2e/access.spec.ts": {
+        "tests": 3
+    },
+    "apps/agent/e2e/chat.spec.ts": {
+        "tests": 4
+    },
+    "apps/agent/e2e/smoke.spec.ts": {
+        "tests": 3
+    },
+    "apps/web/e2e/access.spec.ts": {
+        "tests": 7
+    },
+    "apps/web/e2e/home.spec.ts": {
+        "tests": 3
+    },
+    "apps/web/e2e/mcp.spec.ts": {
+        "tests": 2
+    },
+    "apps/web/e2e/notes.spec.ts": {
+        "tests": 8
+    },
+    "apps/web/e2e/shell.spec.ts": {
+        "tests": 3
+    },
+    "apps/web/e2e/site.spec.ts": {
+        "tests": 11
+    },
+    "apps/web/e2e/smoke.spec.ts": {
+        "tests": 3
+    },
+    "apps/web/e2e/team.spec.ts": {
+        "tests": 8
+    }
+}

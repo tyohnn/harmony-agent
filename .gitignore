@@ -1,0 +1,74 @@
+# See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
+
+# dependencies
+node_modules
+/.pnp
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/plugins
+!.yarn/releases
+!.yarn/versions
+
+# testing
+/coverage
+
+# next.js
+.next/
+out/
+.turbo/
+
+# production
+/build
+
+# misc
+.DS_Store
+*.pem
+.mcp.json
+.claude/settings.local.json
+.claude/worktrees/
+
+# debug
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# env files (can opt-in for committing if needed)
+.env*
+!.env.example
+
+# vercel
+.vercel
+
+# typescript
+*.tsbuildinfo
+next-env.d.ts
+.idea/
+
+# dev server logs
+dev.log
+
+# playwright
+test-results/
+playwright-report/
+blob-report/
+.playwright/
+
+# supabase 로컬 스택 (CLI 생성)
+supabase/.branches
+supabase/.temp
+supabase/.env
+
+
+
+# Workflow DevKit 로컬 백엔드와 빌드가 만드는 경로
+.workflow-data/
+apps/*/src/app/.well-known/workflow/
+
+# agentic e2e (e2e runner): 보고서 · 기록 · 영상은 버리고, 되풀이 녹화(.e2e/cache)만 남긴다
+**/.e2e/*
+!**/.e2e/cache/
+
+# pr:check 의 상태와 결과(scripts/pr-check.mjs)
+.pr-check

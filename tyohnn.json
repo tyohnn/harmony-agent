@@ -1,0 +1,1033 @@
+{
+    "version": 1,
+    "source": {
+        "commit": "ea3e35c9457150484ff9f9f4ad7e1009e0c0c2f2",
+        "kind": "github",
+        "ref": "main",
+        "repo": "tyohnn/ui"
+    },
+    "project": "monorepo",
+    "packageManager": "npm",
+    "ui": {
+        "path": "packages/ui",
+        "importBase": "@os-playground/ui",
+        "systems": [
+            "loam"
+        ],
+        "icons": [
+            "hugeicons"
+        ],
+        "locale": "ko",
+        "blocks": true
+    },
+    "apps": {
+        "apps/agent": {
+            "framework": "next",
+            "system": "loam",
+            "icons": "hugeicons",
+            "fonts": {
+                "sans": "geist",
+                "heading": "inherit",
+                "mono": "geist-mono",
+                "hangulFallback": "pretendard"
+            },
+            "mode": "dark",
+            "css": "apps/agent/src/app/globals.css"
+        },
+        "apps/web": {
+            "framework": "next",
+            "system": "loam",
+            "icons": "hugeicons",
+            "fonts": {
+                "sans": "geist",
+                "heading": "inherit",
+                "mono": "geist-mono",
+                "hangulFallback": "pretendard"
+            },
+            "mode": "dark",
+            "css": "apps/web/src/app/globals.css"
+        }
+    },
+    "packages": {
+        "apps/agent/package.json": [
+            "pretendard"
+        ],
+        "apps/web/package.json": [
+            "pretendard"
+        ],
+        "packages/ui/package.json": [
+            "@hugeicons/core-free-icons",
+            "@hugeicons/react"
+        ]
+    },
+    "files": {
+        "packages/ui/src/blocks/action-item-list.tsx": {
+            "from": "registry/blocks/action-item-list.tsx",
+            "hash": "sha256-37d27f851aa1081c"
+        },
+        "packages/ui/src/blocks/activity-bars.tsx": {
+            "from": "registry/blocks/activity-bars.tsx",
+            "hash": "sha256-a3f25cb35e46c8cc"
+        },
+        "packages/ui/src/blocks/activity-feed.tsx": {
+            "from": "registry/blocks/activity-feed.tsx",
+            "hash": "sha256-fe6807ed9302880b"
+        },
+        "packages/ui/src/blocks/agenda.tsx": {
+            "from": "registry/blocks/agenda.tsx",
+            "hash": "sha256-482cc8c87d8e4820"
+        },
+        "packages/ui/src/blocks/article-heading.tsx": {
+            "from": "registry/blocks/article-heading.tsx",
+            "hash": "sha256-3c739cfd076e5087"
+        },
+        "packages/ui/src/blocks/attachment-list.tsx": {
+            "from": "registry/blocks/attachment-list.tsx",
+            "hash": "sha256-c9a69a953623b44f"
+        },
+        "packages/ui/src/blocks/avatar-stack.tsx": {
+            "from": "registry/blocks/avatar-stack.tsx",
+            "hash": "sha256-4ba1e1aaa79be4f9"
+        },
+        "packages/ui/src/blocks/byline.tsx": {
+            "from": "registry/blocks/byline.tsx",
+            "hash": "sha256-98d2b72daf6e412c"
+        },
+        "packages/ui/src/blocks/calendar-toolbar.tsx": {
+            "from": "registry/blocks/calendar-toolbar.tsx",
+            "hash": "sha256-4e622f8ec902426a"
+        },
+        "packages/ui/src/blocks/callout-list.tsx": {
+            "from": "registry/blocks/callout-list.tsx",
+            "hash": "sha256-ce6ef931073ef233"
+        },
+        "packages/ui/src/blocks/card-toolbar.tsx": {
+            "from": "registry/blocks/card-toolbar.tsx",
+            "hash": "sha256-c7bafb10d721e686"
+        },
+        "packages/ui/src/blocks/category-bar-chart.tsx": {
+            "from": "registry/blocks/category-bar-chart.tsx",
+            "hash": "sha256-b9ec7ef62696f460"
+        },
+        "packages/ui/src/blocks/chat-notice.tsx": {
+            "from": "registry/blocks/chat-notice.tsx",
+            "hash": "sha256-1f0a6c522fe758d7"
+        },
+        "packages/ui/src/blocks/chat-prompt.tsx": {
+            "from": "registry/blocks/chat-prompt.tsx",
+            "hash": "sha256-71f82092562ced0d"
+        },
+        "packages/ui/src/blocks/chat-reply.tsx": {
+            "from": "registry/blocks/chat-reply.tsx",
+            "hash": "sha256-969e8ae84953dd9f"
+        },
+        "packages/ui/src/blocks/checkbox-matrix.tsx": {
+            "from": "registry/blocks/checkbox-matrix.tsx",
+            "hash": "sha256-c4c2e68141c09209"
+        },
+        "packages/ui/src/blocks/checklist.tsx": {
+            "from": "registry/blocks/checklist.tsx",
+            "hash": "sha256-5ae05d67ef510561"
+        },
+        "packages/ui/src/blocks/code-block.tsx": {
+            "from": "registry/blocks/code-block.tsx",
+            "hash": "sha256-9f0042518fa13469"
+        },
+        "packages/ui/src/blocks/code-tabs.tsx": {
+            "from": "registry/blocks/code-tabs.tsx",
+            "hash": "sha256-9eafd25b2a9580ef"
+        },
+        "packages/ui/src/blocks/collapsed-thread.tsx": {
+            "from": "registry/blocks/collapsed-thread.tsx",
+            "hash": "sha256-804cb5c85f6fa0c3"
+        },
+        "packages/ui/src/blocks/comment-thread.tsx": {
+            "from": "registry/blocks/comment-thread.tsx",
+            "hash": "sha256-fc78144dd2ba44e7"
+        },
+        "packages/ui/src/blocks/compact-select.tsx": {
+            "from": "registry/blocks/compact-select.tsx",
+            "hash": "sha256-9d57980421013966"
+        },
+        "packages/ui/src/blocks/contact-options.tsx": {
+            "from": "registry/blocks/contact-options.tsx",
+            "hash": "sha256-44e20835c70b186f"
+        },
+        "packages/ui/src/blocks/data-table-card.tsx": {
+            "from": "registry/blocks/data-table-card.tsx",
+            "hash": "sha256-58cbf12c63dbda8e"
+        },
+        "packages/ui/src/blocks/data-table.tsx": {
+            "from": "registry/blocks/data-table.tsx",
+            "hash": "sha256-459976ecca8d075e"
+        },
+        "packages/ui/src/blocks/definition-list.tsx": {
+            "from": "registry/blocks/definition-list.tsx",
+            "hash": "sha256-40a132ac47e8e06c"
+        },
+        "packages/ui/src/blocks/detail-heading.tsx": {
+            "from": "registry/blocks/detail-heading.tsx",
+            "hash": "sha256-543284970f5914d0"
+        },
+        "packages/ui/src/blocks/detail-sections.tsx": {
+            "from": "registry/blocks/detail-sections.tsx",
+            "hash": "sha256-24779eeb74c20911"
+        },
+        "packages/ui/src/blocks/diff-file.tsx": {
+            "from": "registry/blocks/diff-file.tsx",
+            "hash": "sha256-71f86ace207a0e73"
+        },
+        "packages/ui/src/blocks/diff-stat.tsx": {
+            "from": "registry/blocks/diff-stat.tsx",
+            "hash": "sha256-a994f6d437109dc1"
+        },
+        "packages/ui/src/blocks/diff-view.tsx": {
+            "from": "registry/blocks/diff-view.tsx",
+            "hash": "sha256-d5aabcbde175f7c8"
+        },
+        "packages/ui/src/blocks/document-title.tsx": {
+            "from": "registry/blocks/document-title.tsx",
+            "hash": "sha256-51fbbc136b595fa7"
+        },
+        "packages/ui/src/blocks/endpoint-header.tsx": {
+            "from": "registry/blocks/endpoint-header.tsx",
+            "hash": "sha256-f42f1e94ee6347c0"
+        },
+        "packages/ui/src/blocks/field-panel.tsx": {
+            "from": "registry/blocks/field-panel.tsx",
+            "hash": "sha256-02ad766e426d4344"
+        },
+        "packages/ui/src/blocks/figure-row.tsx": {
+            "from": "registry/blocks/figure-row.tsx",
+            "hash": "sha256-677fb5b4722ac812"
+        },
+        "packages/ui/src/blocks/file-tiles.tsx": {
+            "from": "registry/blocks/file-tiles.tsx",
+            "hash": "sha256-fcef8d3476c73ae3"
+        },
+        "packages/ui/src/blocks/filter-bar.tsx": {
+            "from": "registry/blocks/filter-bar.tsx",
+            "hash": "sha256-d3767fa972cbe0cc"
+        },
+        "packages/ui/src/blocks/form-footer.tsx": {
+            "from": "registry/blocks/form-footer.tsx",
+            "hash": "sha256-7dea67033822806d"
+        },
+        "packages/ui/src/blocks/hint-field.tsx": {
+            "from": "registry/blocks/hint-field.tsx",
+            "hash": "sha256-8486c173a2a83aac"
+        },
+        "packages/ui/src/blocks/icon-meta.tsx": {
+            "from": "registry/blocks/icon-meta.tsx",
+            "hash": "sha256-9d27d529104c0d0b"
+        },
+        "packages/ui/src/blocks/icon-note.tsx": {
+            "from": "registry/blocks/icon-note.tsx",
+            "hash": "sha256-8e04672e44ca4a5e"
+        },
+        "packages/ui/src/blocks/icon-toolbar.tsx": {
+            "from": "registry/blocks/icon-toolbar.tsx",
+            "hash": "sha256-d1234fe1100ebd1d"
+        },
+        "packages/ui/src/blocks/info-card.tsx": {
+            "from": "registry/blocks/info-card.tsx",
+            "hash": "sha256-74e0c82c4fdf35c4"
+        },
+        "packages/ui/src/blocks/inline-facts.tsx": {
+            "from": "registry/blocks/inline-facts.tsx",
+            "hash": "sha256-8410d745064c1ede"
+        },
+        "packages/ui/src/blocks/kanban-board.tsx": {
+            "from": "registry/blocks/kanban-board.tsx",
+            "hash": "sha256-6287d68249491d43"
+        },
+        "packages/ui/src/blocks/kanban-card.tsx": {
+            "from": "registry/blocks/kanban-card.tsx",
+            "hash": "sha256-17f210a4ba713119"
+        },
+        "packages/ui/src/blocks/lib/bands.ts": {
+            "from": "registry/blocks/lib/bands.ts",
+            "hash": "sha256-846318bc76bc266f"
+        },
+        "packages/ui/src/blocks/lib/chart.ts": {
+            "from": "registry/blocks/lib/chart.ts",
+            "hash": "sha256-f786b892de3b6027"
+        },
+        "packages/ui/src/blocks/lib/copy.ts": {
+            "from": "registry/blocks/lib/copy.ts",
+            "hash": "sha256-fd991968f246e60c"
+        },
+        "packages/ui/src/blocks/lib/frame.ts": {
+            "from": "registry/blocks/lib/frame.ts",
+            "hash": "sha256-d9371484f77c1479"
+        },
+        "packages/ui/src/blocks/lib/text.ts": {
+            "from": "registry/blocks/lib/text.ts",
+            "hash": "sha256-79c61c4417766ee0"
+        },
+        "packages/ui/src/blocks/link-item-list.tsx": {
+            "from": "registry/blocks/link-item-list.tsx",
+            "hash": "sha256-c10a63b8d7757223"
+        },
+        "packages/ui/src/blocks/list-card.tsx": {
+            "from": "registry/blocks/list-card.tsx",
+            "hash": "sha256-601a1776b1e3eaa2"
+        },
+        "packages/ui/src/blocks/mail-header.tsx": {
+            "from": "registry/blocks/mail-header.tsx",
+            "hash": "sha256-cba9c43c49eb74e4"
+        },
+        "packages/ui/src/blocks/metric-cards.tsx": {
+            "from": "registry/blocks/metric-cards.tsx",
+            "hash": "sha256-c1c58a0832bfc469"
+        },
+        "packages/ui/src/blocks/on-this-page.tsx": {
+            "from": "registry/blocks/on-this-page.tsx",
+            "hash": "sha256-c6d50972e58014e7"
+        },
+        "packages/ui/src/blocks/page-bar.tsx": {
+            "from": "registry/blocks/page-bar.tsx",
+            "hash": "sha256-a6940e15733e9679"
+        },
+        "packages/ui/src/blocks/page-heading.tsx": {
+            "from": "registry/blocks/page-heading.tsx",
+            "hash": "sha256-a5823c375c69ace6"
+        },
+        "packages/ui/src/blocks/page-split.tsx": {
+            "from": "registry/blocks/page-split.tsx",
+            "hash": "sha256-214b2d1369490c7c"
+        },
+        "packages/ui/src/blocks/page-tabs.tsx": {
+            "from": "registry/blocks/page-tabs.tsx",
+            "hash": "sha256-f271c395524fbbad"
+        },
+        "packages/ui/src/blocks/page.tsx": {
+            "from": "registry/blocks/page.tsx",
+            "hash": "sha256-0c96f52d3ec97f50"
+        },
+        "packages/ui/src/blocks/pager-cards.tsx": {
+            "from": "registry/blocks/pager-cards.tsx",
+            "hash": "sha256-2b1aa8e84c29727b"
+        },
+        "packages/ui/src/blocks/parameter-table.tsx": {
+            "from": "registry/blocks/parameter-table.tsx",
+            "hash": "sha256-ecbde1ae27bc37d5"
+        },
+        "packages/ui/src/blocks/pending.tsx": {
+            "from": "registry/blocks/pending.tsx",
+            "hash": "sha256-3d4f4ed8bd516a0b"
+        },
+        "packages/ui/src/blocks/person.tsx": {
+            "from": "registry/blocks/person.tsx",
+            "hash": "sha256-f3a87d8a2340bdad"
+        },
+        "packages/ui/src/blocks/prompt-input.tsx": {
+            "from": "registry/blocks/prompt-input.tsx",
+            "hash": "sha256-a1162e0f7124e4f4"
+        },
+        "packages/ui/src/blocks/property-list.tsx": {
+            "from": "registry/blocks/property-list.tsx",
+            "hash": "sha256-d543930a43d3cd78"
+        },
+        "packages/ui/src/blocks/prose.tsx": {
+            "from": "registry/blocks/prose.tsx",
+            "hash": "sha256-f9b6e9d6f5c030a7"
+        },
+        "packages/ui/src/blocks/radio-cards.tsx": {
+            "from": "registry/blocks/radio-cards.tsx",
+            "hash": "sha256-df9f22604d3a967f"
+        },
+        "packages/ui/src/blocks/record-heading.tsx": {
+            "from": "registry/blocks/record-heading.tsx",
+            "hash": "sha256-576b154ba0ae635e"
+        },
+        "packages/ui/src/blocks/ref-chip.tsx": {
+            "from": "registry/blocks/ref-chip.tsx",
+            "hash": "sha256-a64ca751c5d11820"
+        },
+        "packages/ui/src/blocks/reply-composer.tsx": {
+            "from": "registry/blocks/reply-composer.tsx",
+            "hash": "sha256-5960b9e2ab3a7e19"
+        },
+        "packages/ui/src/blocks/row-menu.tsx": {
+            "from": "registry/blocks/row-menu.tsx",
+            "hash": "sha256-c261fb9d30ac1edb"
+        },
+        "packages/ui/src/blocks/rule-steps.tsx": {
+            "from": "registry/blocks/rule-steps.tsx",
+            "hash": "sha256-9e46c70412f31860"
+        },
+        "packages/ui/src/blocks/search-hero.tsx": {
+            "from": "registry/blocks/search-hero.tsx",
+            "hash": "sha256-34fbcdcef182b210"
+        },
+        "packages/ui/src/blocks/section-card.tsx": {
+            "from": "registry/blocks/section-card.tsx",
+            "hash": "sha256-cdd8df632e5ad72f"
+        },
+        "packages/ui/src/blocks/section-heading.tsx": {
+            "from": "registry/blocks/section-heading.tsx",
+            "hash": "sha256-37568ad6b4236d6b"
+        },
+        "packages/ui/src/blocks/section-title.tsx": {
+            "from": "registry/blocks/section-title.tsx",
+            "hash": "sha256-e79b696a27dce100"
+        },
+        "packages/ui/src/blocks/segment-meter.tsx": {
+            "from": "registry/blocks/segment-meter.tsx",
+            "hash": "sha256-0ee0568f9fad9b78"
+        },
+        "packages/ui/src/blocks/segmented-control.tsx": {
+            "from": "registry/blocks/segmented-control.tsx",
+            "hash": "sha256-9ba3996d3dc605b1"
+        },
+        "packages/ui/src/blocks/select-field.tsx": {
+            "from": "registry/blocks/select-field.tsx",
+            "hash": "sha256-d0100af74f4bc53e"
+        },
+        "packages/ui/src/blocks/service-status.tsx": {
+            "from": "registry/blocks/service-status.tsx",
+            "hash": "sha256-b78a86f22b0f4873"
+        },
+        "packages/ui/src/blocks/settings-section.tsx": {
+            "from": "registry/blocks/settings-section.tsx",
+            "hash": "sha256-844247bee7a0a0b4"
+        },
+        "packages/ui/src/blocks/share-meter.tsx": {
+            "from": "registry/blocks/share-meter.tsx",
+            "hash": "sha256-7ed5da88f1a4885a"
+        },
+        "packages/ui/src/blocks/slider-field.tsx": {
+            "from": "registry/blocks/slider-field.tsx",
+            "hash": "sha256-c0e165100a541a7e"
+        },
+        "packages/ui/src/blocks/stat-cards.tsx": {
+            "from": "registry/blocks/stat-cards.tsx",
+            "hash": "sha256-1c31a753e61f75ec"
+        },
+        "packages/ui/src/blocks/status-line.tsx": {
+            "from": "registry/blocks/status-line.tsx",
+            "hash": "sha256-4a1c6b872e0b6539"
+        },
+        "packages/ui/src/blocks/step-list.tsx": {
+            "from": "registry/blocks/step-list.tsx",
+            "hash": "sha256-a6760bfecc56485d"
+        },
+        "packages/ui/src/blocks/summary-bar.tsx": {
+            "from": "registry/blocks/summary-bar.tsx",
+            "hash": "sha256-481e4e1284f2d6df"
+        },
+        "packages/ui/src/blocks/switch-field.tsx": {
+            "from": "registry/blocks/switch-field.tsx",
+            "hash": "sha256-85b39d26fb01b2c8"
+        },
+        "packages/ui/src/blocks/switch-row.tsx": {
+            "from": "registry/blocks/switch-row.tsx",
+            "hash": "sha256-dd205531a83cf7e2"
+        },
+        "packages/ui/src/blocks/tab-card.tsx": {
+            "from": "registry/blocks/tab-card.tsx",
+            "hash": "sha256-0ef36f1f5360cc01"
+        },
+        "packages/ui/src/blocks/table-frame.tsx": {
+            "from": "registry/blocks/table-frame.tsx",
+            "hash": "sha256-4fc82f8d7211547c"
+        },
+        "packages/ui/src/blocks/table-search.tsx": {
+            "from": "registry/blocks/table-search.tsx",
+            "hash": "sha256-a6ced7c294d3f605"
+        },
+        "packages/ui/src/blocks/task-list.tsx": {
+            "from": "registry/blocks/task-list.tsx",
+            "hash": "sha256-383b35cf0cb28809"
+        },
+        "packages/ui/src/blocks/ticket-list.tsx": {
+            "from": "registry/blocks/ticket-list.tsx",
+            "hash": "sha256-14ae731018c4ca8c"
+        },
+        "packages/ui/src/blocks/timeline-bars.tsx": {
+            "from": "registry/blocks/timeline-bars.tsx",
+            "hash": "sha256-a9e892f5292be0f7"
+        },
+        "packages/ui/src/blocks/tone-dot.tsx": {
+            "from": "registry/blocks/tone-dot.tsx",
+            "hash": "sha256-31433d7a8d5ea2fc"
+        },
+        "packages/ui/src/blocks/topic-cards.tsx": {
+            "from": "registry/blocks/topic-cards.tsx",
+            "hash": "sha256-6ccccd9eb535be59"
+        },
+        "packages/ui/src/blocks/trend-area-chart.tsx": {
+            "from": "registry/blocks/trend-area-chart.tsx",
+            "hash": "sha256-8c30fa333a98e67f"
+        },
+        "packages/ui/src/blocks/two-line-label.tsx": {
+            "from": "registry/blocks/two-line-label.tsx",
+            "hash": "sha256-6cb90b4adff850af"
+        },
+        "packages/ui/src/blocks/usage-meter.tsx": {
+            "from": "registry/blocks/usage-meter.tsx",
+            "hash": "sha256-bf4f4a3fc4d02c1b"
+        },
+        "packages/ui/src/blocks/week-view.tsx": {
+            "from": "registry/blocks/week-view.tsx",
+            "hash": "sha256-442e9ee54b5467ca"
+        },
+        "packages/ui/src/components/accordion.tsx": {
+            "from": "registry/ui/components/accordion.tsx",
+            "hash": "sha256-7c5a655fae6f2469"
+        },
+        "packages/ui/src/components/alert-dialog.tsx": {
+            "from": "registry/ui/components/alert-dialog.tsx",
+            "hash": "sha256-c699a64de9a9871f"
+        },
+        "packages/ui/src/components/alert.tsx": {
+            "from": "registry/ui/components/alert.tsx",
+            "hash": "sha256-639c846b57885d8a"
+        },
+        "packages/ui/src/components/aspect-ratio.tsx": {
+            "from": "registry/ui/components/aspect-ratio.tsx",
+            "hash": "sha256-16a03b9c5f44b2a2"
+        },
+        "packages/ui/src/components/attachment.tsx": {
+            "from": "registry/ui/components/attachment.tsx",
+            "hash": "sha256-a45d3cf0f1086191"
+        },
+        "packages/ui/src/components/avatar.tsx": {
+            "from": "registry/ui/components/avatar.tsx",
+            "hash": "sha256-a9b3c857517e6c55"
+        },
+        "packages/ui/src/components/badge.tsx": {
+            "from": "registry/ui/components/badge.tsx",
+            "hash": "sha256-cad65ac68df79093"
+        },
+        "packages/ui/src/components/breadcrumb.tsx": {
+            "from": "registry/ui/components/breadcrumb.tsx",
+            "hash": "sha256-e94e6ea860d93403"
+        },
+        "packages/ui/src/components/bubble.tsx": {
+            "from": "registry/ui/components/bubble.tsx",
+            "hash": "sha256-7b997c07146c49b4"
+        },
+        "packages/ui/src/components/button-group.tsx": {
+            "from": "registry/ui/components/button-group.tsx",
+            "hash": "sha256-6e5ea4817083fb31"
+        },
+        "packages/ui/src/components/button.tsx": {
+            "from": "registry/ui/components/button.tsx",
+            "hash": "sha256-74f982d7ad7a764e"
+        },
+        "packages/ui/src/components/calendar.tsx": {
+            "from": "registry/ui/components/calendar.tsx",
+            "hash": "sha256-d50e3298161a6714"
+        },
+        "packages/ui/src/components/card.tsx": {
+            "from": "registry/ui/components/card.tsx",
+            "hash": "sha256-0d525c03e086b004"
+        },
+        "packages/ui/src/components/carousel.tsx": {
+            "from": "registry/ui/components/carousel.tsx",
+            "hash": "sha256-c2c93da52af501af"
+        },
+        "packages/ui/src/components/chart.tsx": {
+            "from": "registry/ui/components/chart.tsx",
+            "hash": "sha256-dc5174ad1fb0bff2"
+        },
+        "packages/ui/src/components/checkbox.tsx": {
+            "from": "registry/ui/components/checkbox.tsx",
+            "hash": "sha256-40ba1e96ac3e9cb6"
+        },
+        "packages/ui/src/components/collapsible.tsx": {
+            "from": "registry/ui/components/collapsible.tsx",
+            "hash": "sha256-ead4349ff7b01d69"
+        },
+        "packages/ui/src/components/combobox.tsx": {
+            "from": "registry/ui/components/combobox.tsx",
+            "hash": "sha256-fcc8e312f4d7948b"
+        },
+        "packages/ui/src/components/command.tsx": {
+            "from": "registry/ui/components/command.tsx",
+            "hash": "sha256-92e424f1031a160d"
+        },
+        "packages/ui/src/components/context-menu.tsx": {
+            "from": "registry/ui/components/context-menu.tsx",
+            "hash": "sha256-ae43169d8c22df04"
+        },
+        "packages/ui/src/components/dialog.tsx": {
+            "from": "registry/ui/components/dialog.tsx",
+            "hash": "sha256-83fc7a8edc7c3e7b"
+        },
+        "packages/ui/src/components/direction.tsx": {
+            "from": "registry/ui/components/direction.tsx",
+            "hash": "sha256-661ff5b9c0dc26ed"
+        },
+        "packages/ui/src/components/drawer.tsx": {
+            "from": "registry/ui/components/drawer.tsx",
+            "hash": "sha256-7180299dff3cc165"
+        },
+        "packages/ui/src/components/dropdown-menu.tsx": {
+            "from": "registry/ui/components/dropdown-menu.tsx",
+            "hash": "sha256-97a062d4ce89811c"
+        },
+        "packages/ui/src/components/empty.tsx": {
+            "from": "registry/ui/components/empty.tsx",
+            "hash": "sha256-05c419160ac02269"
+        },
+        "packages/ui/src/components/field.tsx": {
+            "from": "registry/ui/components/field.tsx",
+            "hash": "sha256-07e88477359b6635"
+        },
+        "packages/ui/src/components/hover-card.tsx": {
+            "from": "registry/ui/components/hover-card.tsx",
+            "hash": "sha256-9c1412f06a968da1"
+        },
+        "packages/ui/src/components/input-group.tsx": {
+            "from": "registry/ui/components/input-group.tsx",
+            "hash": "sha256-e45a8f8315656fb6"
+        },
+        "packages/ui/src/components/input-otp.tsx": {
+            "from": "registry/ui/components/input-otp.tsx",
+            "hash": "sha256-e4a57fb7fe24969f"
+        },
+        "packages/ui/src/components/input.tsx": {
+            "from": "registry/ui/components/input.tsx",
+            "hash": "sha256-00213ec177e4556e"
+        },
+        "packages/ui/src/components/item.tsx": {
+            "from": "registry/ui/components/item.tsx",
+            "hash": "sha256-de6ccd31c67c9f36"
+        },
+        "packages/ui/src/components/kbd.tsx": {
+            "from": "registry/ui/components/kbd.tsx",
+            "hash": "sha256-f04fe8ce9c10023f"
+        },
+        "packages/ui/src/components/label.tsx": {
+            "from": "registry/ui/components/label.tsx",
+            "hash": "sha256-d11f6ddea1304473"
+        },
+        "packages/ui/src/components/marker.tsx": {
+            "from": "registry/ui/components/marker.tsx",
+            "hash": "sha256-f7daf3c6f9ae5eee"
+        },
+        "packages/ui/src/components/menubar.tsx": {
+            "from": "registry/ui/components/menubar.tsx",
+            "hash": "sha256-2c38dbdfc27af162"
+        },
+        "packages/ui/src/components/message-scroller.tsx": {
+            "from": "registry/ui/components/message-scroller.tsx",
+            "hash": "sha256-16445bb24262b1f3"
+        },
+        "packages/ui/src/components/message.tsx": {
+            "from": "registry/ui/components/message.tsx",
+            "hash": "sha256-b57f3c9921ceb069"
+        },
+        "packages/ui/src/components/native-select.tsx": {
+            "from": "registry/ui/components/native-select.tsx",
+            "hash": "sha256-b619abe37b6be899"
+        },
+        "packages/ui/src/components/navigation-menu.tsx": {
+            "from": "registry/ui/components/navigation-menu.tsx",
+            "hash": "sha256-416e3b669064756f"
+        },
+        "packages/ui/src/components/pagination.tsx": {
+            "from": "registry/ui/components/pagination.tsx",
+            "hash": "sha256-267df27cbd1c48f7"
+        },
+        "packages/ui/src/components/popover.tsx": {
+            "from": "registry/ui/components/popover.tsx",
+            "hash": "sha256-935bab728b60fd86"
+        },
+        "packages/ui/src/components/progress.tsx": {
+            "from": "registry/ui/components/progress.tsx",
+            "hash": "sha256-00afc4c7f319f5f5"
+        },
+        "packages/ui/src/components/questionnaire.tsx": {
+            "from": "registry/ui/components/questionnaire.tsx",
+            "hash": "sha256-f905179e21022cb0"
+        },
+        "packages/ui/src/components/radio-group.tsx": {
+            "from": "registry/ui/components/radio-group.tsx",
+            "hash": "sha256-c27fecb49f924d32"
+        },
+        "packages/ui/src/components/resizable.tsx": {
+            "from": "registry/ui/components/resizable.tsx",
+            "hash": "sha256-7971b48619d5e322"
+        },
+        "packages/ui/src/components/scroll-area.tsx": {
+            "from": "registry/ui/components/scroll-area.tsx",
+            "hash": "sha256-214525d7c69e2fae"
+        },
+        "packages/ui/src/components/select.tsx": {
+            "from": "registry/ui/components/select.tsx",
+            "hash": "sha256-17f236c5b7e1a62b"
+        },
+        "packages/ui/src/components/separator.tsx": {
+            "from": "registry/ui/components/separator.tsx",
+            "hash": "sha256-ee31a3c71de44146"
+        },
+        "packages/ui/src/components/sheet.tsx": {
+            "from": "registry/ui/components/sheet.tsx",
+            "hash": "sha256-1ec632e58eb30ba1"
+        },
+        "packages/ui/src/components/sidebar.tsx": {
+            "from": "registry/ui/components/sidebar.tsx",
+            "hash": "sha256-4a79c76df3c54efd"
+        },
+        "packages/ui/src/components/skeleton.tsx": {
+            "from": "registry/ui/components/skeleton.tsx",
+            "hash": "sha256-8fcbad84e494a754"
+        },
+        "packages/ui/src/components/slider.tsx": {
+            "from": "registry/ui/components/slider.tsx",
+            "hash": "sha256-0255828e9c447758"
+        },
+        "packages/ui/src/components/spinner.tsx": {
+            "from": "registry/ui/components/spinner.tsx",
+            "hash": "sha256-77f7352c04d9a988"
+        },
+        "packages/ui/src/components/switch.tsx": {
+            "from": "registry/ui/components/switch.tsx",
+            "hash": "sha256-87aaf20b3209fabb"
+        },
+        "packages/ui/src/components/table.tsx": {
+            "from": "registry/ui/components/table.tsx",
+            "hash": "sha256-6074a5f8d01e7788"
+        },
+        "packages/ui/src/components/tabs.tsx": {
+            "from": "registry/ui/components/tabs.tsx",
+            "hash": "sha256-1eda25325a7aae91"
+        },
+        "packages/ui/src/components/textarea.tsx": {
+            "from": "registry/ui/components/textarea.tsx",
+            "hash": "sha256-8f527c89dec40a9b"
+        },
+        "packages/ui/src/components/toast.tsx": {
+            "from": "registry/ui/components/toast.tsx",
+            "hash": "sha256-c336f156ea33a4af"
+        },
+        "packages/ui/src/components/toggle-group.tsx": {
+            "from": "registry/ui/components/toggle-group.tsx",
+            "hash": "sha256-257bc8b784ebc3f7"
+        },
+        "packages/ui/src/components/toggle.tsx": {
+            "from": "registry/ui/components/toggle.tsx",
+            "hash": "sha256-b53df3a8d6ad7ae3"
+        },
+        "packages/ui/src/components/tooltip.tsx": {
+            "from": "registry/ui/components/tooltip.tsx",
+            "hash": "sha256-dc5ec917d8276af9"
+        },
+        "packages/ui/src/hooks/use-mobile.ts": {
+            "from": "registry/ui/hooks/use-mobile.ts",
+            "hash": "sha256-ad0936f84f1df79d"
+        },
+        "packages/ui/src/icons/check.ts": {
+            "from": "generated:icons/check.ts",
+            "hash": "sha256-f4074c057103869e"
+        },
+        "packages/ui/src/icons/index.ts": {
+            "from": "generated:icons/index.ts",
+            "hash": "sha256-8531e38cf9a6c57c"
+        },
+        "packages/ui/src/icons/libraries/hugeicons.tsx": {
+            "from": "registry/ui/icons/libraries/hugeicons.tsx",
+            "hash": "sha256-4ceadf7e3017f60d"
+        },
+        "packages/ui/src/icons/names.ts": {
+            "from": "registry/ui/icons/names.ts",
+            "hash": "sha256-01e629dcc0983e45"
+        },
+        "packages/ui/src/lib/utils.ts": {
+            "from": "registry/ui/lib/utils.ts",
+            "hash": "sha256-14300d758170c270"
+        },
+        "packages/ui/src/strings/index.ts": {
+            "from": "generated:strings/index.ts",
+            "hash": "sha256-8b4454abe83a10f1"
+        },
+        "packages/ui/src/strings/locales/ko.ts": {
+            "from": "registry/ui/strings/locales/ko.ts",
+            "hash": "sha256-60a94e444d374cf9"
+        },
+        "packages/ui/src/strings/names.ts": {
+            "from": "registry/ui/strings/names.ts",
+            "hash": "sha256-4dcbc25a3208f8c4"
+        },
+        "packages/ui/src/systems/loam/components/_control-family.css": {
+            "from": "registry/systems/loam/styles/components/_control-family.css",
+            "hash": "sha256-7fc6c90c6a17f54b"
+        },
+        "packages/ui/src/systems/loam/components/_menu-family.css": {
+            "from": "registry/systems/loam/styles/components/_menu-family.css",
+            "hash": "sha256-ab9ec3976c837f54"
+        },
+        "packages/ui/src/systems/loam/components/_shared.css": {
+            "from": "registry/systems/loam/styles/components/_shared.css",
+            "hash": "sha256-5ebb7256ac3b1dfd"
+        },
+        "packages/ui/src/systems/loam/components/_surface-family.css": {
+            "from": "registry/systems/loam/styles/components/_surface-family.css",
+            "hash": "sha256-32107b77d1d8120b"
+        },
+        "packages/ui/src/systems/loam/components/accordion.css": {
+            "from": "registry/systems/loam/styles/components/accordion.css",
+            "hash": "sha256-9a1faeb8bc8ba9f0"
+        },
+        "packages/ui/src/systems/loam/components/alert-dialog.css": {
+            "from": "registry/systems/loam/styles/components/alert-dialog.css",
+            "hash": "sha256-9fe09038beb97aaa"
+        },
+        "packages/ui/src/systems/loam/components/alert.css": {
+            "from": "registry/systems/loam/styles/components/alert.css",
+            "hash": "sha256-acde8abf46352bd9"
+        },
+        "packages/ui/src/systems/loam/components/attachment.css": {
+            "from": "registry/systems/loam/styles/components/attachment.css",
+            "hash": "sha256-7dc3d24cf739d662"
+        },
+        "packages/ui/src/systems/loam/components/avatar.css": {
+            "from": "registry/systems/loam/styles/components/avatar.css",
+            "hash": "sha256-51a4f4db0de61660"
+        },
+        "packages/ui/src/systems/loam/components/badge.css": {
+            "from": "registry/systems/loam/styles/components/badge.css",
+            "hash": "sha256-d20ad4d7ce40ce54"
+        },
+        "packages/ui/src/systems/loam/components/breadcrumb.css": {
+            "from": "registry/systems/loam/styles/components/breadcrumb.css",
+            "hash": "sha256-220820ccbd6b9266"
+        },
+        "packages/ui/src/systems/loam/components/bubble.css": {
+            "from": "registry/systems/loam/styles/components/bubble.css",
+            "hash": "sha256-9f688465e98f70fc"
+        },
+        "packages/ui/src/systems/loam/components/button-group.css": {
+            "from": "registry/systems/loam/styles/components/button-group.css",
+            "hash": "sha256-459346f8a0073bd6"
+        },
+        "packages/ui/src/systems/loam/components/button.css": {
+            "from": "registry/systems/loam/styles/components/button.css",
+            "hash": "sha256-d7589d4757441bea"
+        },
+        "packages/ui/src/systems/loam/components/calendar.css": {
+            "from": "registry/systems/loam/styles/components/calendar.css",
+            "hash": "sha256-f94887abbb7da8d9"
+        },
+        "packages/ui/src/systems/loam/components/card.css": {
+            "from": "registry/systems/loam/styles/components/card.css",
+            "hash": "sha256-253122d6ede72d77"
+        },
+        "packages/ui/src/systems/loam/components/carousel.css": {
+            "from": "registry/systems/loam/styles/components/carousel.css",
+            "hash": "sha256-6fcafec417b00cfe"
+        },
+        "packages/ui/src/systems/loam/components/chart.css": {
+            "from": "registry/systems/loam/styles/components/chart.css",
+            "hash": "sha256-4c6a79c699cc5e65"
+        },
+        "packages/ui/src/systems/loam/components/checkbox.css": {
+            "from": "registry/systems/loam/styles/components/checkbox.css",
+            "hash": "sha256-aec25c5a49dfaf21"
+        },
+        "packages/ui/src/systems/loam/components/combobox.css": {
+            "from": "registry/systems/loam/styles/components/combobox.css",
+            "hash": "sha256-8dd09839fc80dabb"
+        },
+        "packages/ui/src/systems/loam/components/command.css": {
+            "from": "registry/systems/loam/styles/components/command.css",
+            "hash": "sha256-010540637f421606"
+        },
+        "packages/ui/src/systems/loam/components/context-menu.css": {
+            "from": "registry/systems/loam/styles/components/context-menu.css",
+            "hash": "sha256-9c2e140b27f181cf"
+        },
+        "packages/ui/src/systems/loam/components/dialog.css": {
+            "from": "registry/systems/loam/styles/components/dialog.css",
+            "hash": "sha256-6290a6f43d337644"
+        },
+        "packages/ui/src/systems/loam/components/drawer.css": {
+            "from": "registry/systems/loam/styles/components/drawer.css",
+            "hash": "sha256-d6f5ca9bd5862cbd"
+        },
+        "packages/ui/src/systems/loam/components/dropdown-menu.css": {
+            "from": "registry/systems/loam/styles/components/dropdown-menu.css",
+            "hash": "sha256-3ed2e99e55680196"
+        },
+        "packages/ui/src/systems/loam/components/empty.css": {
+            "from": "registry/systems/loam/styles/components/empty.css",
+            "hash": "sha256-15bfae8f3fc83eaa"
+        },
+        "packages/ui/src/systems/loam/components/field.css": {
+            "from": "registry/systems/loam/styles/components/field.css",
+            "hash": "sha256-0d4b54590131cb91"
+        },
+        "packages/ui/src/systems/loam/components/hover-card.css": {
+            "from": "registry/systems/loam/styles/components/hover-card.css",
+            "hash": "sha256-c6ff22072d823456"
+        },
+        "packages/ui/src/systems/loam/components/input-group.css": {
+            "from": "registry/systems/loam/styles/components/input-group.css",
+            "hash": "sha256-d71994c034239a64"
+        },
+        "packages/ui/src/systems/loam/components/input-otp.css": {
+            "from": "registry/systems/loam/styles/components/input-otp.css",
+            "hash": "sha256-0ec531f70cffe675"
+        },
+        "packages/ui/src/systems/loam/components/input.css": {
+            "from": "registry/systems/loam/styles/components/input.css",
+            "hash": "sha256-3c6401fb91bb1683"
+        },
+        "packages/ui/src/systems/loam/components/item.css": {
+            "from": "registry/systems/loam/styles/components/item.css",
+            "hash": "sha256-6acca73b0eceff7e"
+        },
+        "packages/ui/src/systems/loam/components/kbd.css": {
+            "from": "registry/systems/loam/styles/components/kbd.css",
+            "hash": "sha256-861fb20c3b0cc357"
+        },
+        "packages/ui/src/systems/loam/components/label.css": {
+            "from": "registry/systems/loam/styles/components/label.css",
+            "hash": "sha256-393294913e77375d"
+        },
+        "packages/ui/src/systems/loam/components/marker.css": {
+            "from": "registry/systems/loam/styles/components/marker.css",
+            "hash": "sha256-8d4b8eed9235adc6"
+        },
+        "packages/ui/src/systems/loam/components/menubar.css": {
+            "from": "registry/systems/loam/styles/components/menubar.css",
+            "hash": "sha256-32c169c3994fc338"
+        },
+        "packages/ui/src/systems/loam/components/message-scroller.css": {
+            "from": "registry/systems/loam/styles/components/message-scroller.css",
+            "hash": "sha256-814373c53aa161c2"
+        },
+        "packages/ui/src/systems/loam/components/message.css": {
+            "from": "registry/systems/loam/styles/components/message.css",
+            "hash": "sha256-8614e0f9ef57bd55"
+        },
+        "packages/ui/src/systems/loam/components/native-select.css": {
+            "from": "registry/systems/loam/styles/components/native-select.css",
+            "hash": "sha256-a1df81cd81bf3ac0"
+        },
+        "packages/ui/src/systems/loam/components/navigation-menu.css": {
+            "from": "registry/systems/loam/styles/components/navigation-menu.css",
+            "hash": "sha256-de3b90a8cd5df0c6"
+        },
+        "packages/ui/src/systems/loam/components/pagination.css": {
+            "from": "registry/systems/loam/styles/components/pagination.css",
+            "hash": "sha256-73d18bc9dd7183ba"
+        },
+        "packages/ui/src/systems/loam/components/popover.css": {
+            "from": "registry/systems/loam/styles/components/popover.css",
+            "hash": "sha256-6232755ae99ef7b8"
+        },
+        "packages/ui/src/systems/loam/components/progress.css": {
+            "from": "registry/systems/loam/styles/components/progress.css",
+            "hash": "sha256-5c6f24e7c525f74c"
+        },
+        "packages/ui/src/systems/loam/components/questionnaire.css": {
+            "from": "registry/systems/loam/styles/components/questionnaire.css",
+            "hash": "sha256-a9b3254633fb59c1"
+        },
+        "packages/ui/src/systems/loam/components/radio-group.css": {
+            "from": "registry/systems/loam/styles/components/radio-group.css",
+            "hash": "sha256-66d6a4ae80854283"
+        },
+        "packages/ui/src/systems/loam/components/resizable.css": {
+            "from": "registry/systems/loam/styles/components/resizable.css",
+            "hash": "sha256-02ae0c3641ad7e4c"
+        },
+        "packages/ui/src/systems/loam/components/scroll-area.css": {
+            "from": "registry/systems/loam/styles/components/scroll-area.css",
+            "hash": "sha256-b5ec2e417af21b42"
+        },
+        "packages/ui/src/systems/loam/components/select.css": {
+            "from": "registry/systems/loam/styles/components/select.css",
+            "hash": "sha256-f15bd810681a8110"
+        },
+        "packages/ui/src/systems/loam/components/separator.css": {
+            "from": "registry/systems/loam/styles/components/separator.css",
+            "hash": "sha256-c11e162be0228b2f"
+        },
+        "packages/ui/src/systems/loam/components/sheet.css": {
+            "from": "registry/systems/loam/styles/components/sheet.css",
+            "hash": "sha256-2d4c4e2280386719"
+        },
+        "packages/ui/src/systems/loam/components/sidebar.css": {
+            "from": "registry/systems/loam/styles/components/sidebar.css",
+            "hash": "sha256-adb6f670f403df34"
+        },
+        "packages/ui/src/systems/loam/components/skeleton.css": {
+            "from": "registry/systems/loam/styles/components/skeleton.css",
+            "hash": "sha256-7912b07aec063cb5"
+        },
+        "packages/ui/src/systems/loam/components/slider.css": {
+            "from": "registry/systems/loam/styles/components/slider.css",
+            "hash": "sha256-571f4d671f9719a6"
+        },
+        "packages/ui/src/systems/loam/components/switch.css": {
+            "from": "registry/systems/loam/styles/components/switch.css",
+            "hash": "sha256-2b5776722a0776a6"
+        },
+        "packages/ui/src/systems/loam/components/table.css": {
+            "from": "registry/systems/loam/styles/components/table.css",
+            "hash": "sha256-6ced74c71bbe254d"
+        },
+        "packages/ui/src/systems/loam/components/tabs.css": {
+            "from": "registry/systems/loam/styles/components/tabs.css",
+            "hash": "sha256-642c25e123967275"
+        },
+        "packages/ui/src/systems/loam/components/textarea.css": {
+            "from": "registry/systems/loam/styles/components/textarea.css",
+            "hash": "sha256-c45bf7a4232f70e4"
+        },
+        "packages/ui/src/systems/loam/components/toast.css": {
+            "from": "registry/systems/loam/styles/components/toast.css",
+            "hash": "sha256-32e080a3de80b81d"
+        },
+        "packages/ui/src/systems/loam/components/toggle-group.css": {
+            "from": "registry/systems/loam/styles/components/toggle-group.css",
+            "hash": "sha256-bdb6d188bc234c1a"
+        },
+        "packages/ui/src/systems/loam/components/toggle.css": {
+            "from": "registry/systems/loam/styles/components/toggle.css",
+            "hash": "sha256-51753a0373e3b382"
+        },
+        "packages/ui/src/systems/loam/components/tooltip.css": {
+            "from": "registry/systems/loam/styles/components/tooltip.css",
+            "hash": "sha256-533d9cae068af998"
+        },
+        "packages/ui/src/systems/loam/DESIGN.md": {
+            "from": "registry/systems/loam/DESIGN.md",
+            "hash": "sha256-fcf2e4ad5fe5ee8c"
+        },
+        "packages/ui/src/systems/loam/globals.css": {
+            "from": "registry/systems/loam/styles/globals.css",
+            "hash": "sha256-429bbb6bb7039fcc"
+        },
+        "packages/ui/src/systems/loam/style.css": {
+            "from": "registry/systems/loam/styles/style.css",
+            "hash": "sha256-7d31f1fb38434827"
+        },
+        "packages/ui/src/systems/loam/system.json": {
+            "from": "registry/systems/loam/system.json",
+            "hash": "sha256-755c5320a00de748"
+        },
+        "packages/ui/src/systems/loam/theme.css": {
+            "from": "registry/systems/loam/styles/theme.css",
+            "hash": "sha256-b37bdf4c760d6eba"
+        },
+        "packages/ui/src/systems/loam/tokens.css": {
+            "from": "registry/systems/loam/styles/tokens.css",
+            "hash": "sha256-c12b67bf8339d4da"
+        },
+        "packages/ui/src/systems/loam/typeset-preset.css": {
+            "from": "registry/systems/loam/styles/typeset-preset.css",
+            "hash": "sha256-e4f6489b6a35c031"
+        },
+        "packages/ui/src/systems/loam/typeset.css": {
+            "from": "registry/systems/loam/styles/typeset.css",
+            "hash": "sha256-e0d7ceaf20105858"
+        }
+    }
+}

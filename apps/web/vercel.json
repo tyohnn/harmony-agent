@@ -1,0 +1,8 @@
+{
+    "$schema": "https://openapi.vercel.sh/vercel.json",
+    "buildCommand": "turbo build --filter=@os-playground/web",
+    "outputDirectory": ".next",
+    "ignoreCommand": "sh ../../scripts/vercel-ignore-build.sh @os-playground/web",
+    "regions": ["icn1"],
+    "crons": [{ "path": "/api/toss/renew", "schedule": "0 18 * * *" }]
+}
