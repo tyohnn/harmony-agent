@@ -22,3 +22,5 @@ export {
     unqueue,
 } from "./sessions";
 export type { Capabilities, OutgoingMessage, SendResult, SessionSummary, StartedSession } from "./sessions";
+export { coordinatorLines, createProject, getProject, listProjects, projectThreads, tellCoordinator, updateProject } from "./projects";
+export type { CoordinatorLine, Project, ProjectMessage } from "./projects";
