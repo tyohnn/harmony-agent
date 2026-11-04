@@ -3,12 +3,14 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
+import type { SDKMessage } from "@anthropic-ai/claude-agent-sdk";
 import { afterAll, describe, expect, it } from "vitest";
 
 import { composePrompt, imageBlocks, saveAttachments } from "./attachments";
 import { parseNumstat, workspaceChanges } from "./changes";
 import { readConfig } from "./config";
 import { insideWorkspace, readWorkspaceFile } from "./files";
+import { createNormalizer } from "./normalize";
 import { sdkOptions } from "./real";
 
 const scratch = mkdtempSync(join(tmpdir(), "kernel-helpers-"));
@@ -95,5 +97,32 @@ describe("입력칸에서 고른 것", () =>
     {
         expect(sdkOptions(direct, undefined)).toEqual({ model: "claude-opus-5-5", effort: "medium", permissionMode: "auto" });
         expect(sdkOptions(direct, { mode: "default", effort: "max", ultracode: true })).toMatchObject({ permissionMode: "default", effort: "max", settings: { ultracode: true } });
+    });
+});
+
+describe("SDK 메시지 옮기기", () =>
+{
+    it("background_tasks_changed 는 활동이 아닌 작업(ambient)을 뺀 목록 전체로 옮긴다", () =>
+    {
+        const normalize = createNormalizer();
+        const message = {
+            type: "system",
+            subtype: "background_tasks_changed",
+            tasks: [
+                { task_id: "b1", task_type: "local_bash", description: "Start dev server" },
+                { task_id: "b2", task_type: "local_agent", description: "Explore repo", subagent_type: "Explore" },
+                { task_id: "b3", task_type: "monitor", description: "watch", ambient: true },
+            ],
+            uuid: "00000000-0000-0000-0000-000000000000",
+            session_id: "s1",
+        } satisfies SDKMessage;
+
+        expect(normalize(message)).toEqual([{
+            kind: "tasks.background",
+            tasks: [
+                { id: "b1", type: "local_bash", description: "Start dev server" },
+                { id: "b2", type: "local_agent", description: "Explore repo", subagentType: "Explore" },
+            ],
+        }]);
     });
 });

@@ -59,7 +59,17 @@ export const createNormalizer = (): Normalizer =>
                         slashCommands: message.slash_commands,
                         mcpServers: message.mcp_servers.map((server) => ({ name: server.name, status: server.status })),
                     }]
-                    : [other(message)];
+                    : message.subtype === "background_tasks_changed"
+                        ? [{
+                            kind: "tasks.background",
+                            tasks: message.tasks.filter((task) => task.ambient !== true).map((task) => ({
+                                id: task.task_id,
+                                type: task.task_type,
+                                description: task.description,
+                                ...(task.subagent_type === undefined ? {} : { subagentType: task.subagent_type }),
+                            })),
+                        }]
+                        : [other(message)];
             case "stream_event":
             {
                 if (message.parent_tool_use_id !== null)
