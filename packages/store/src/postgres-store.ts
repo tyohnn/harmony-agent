@@ -60,6 +60,10 @@ interface InstanceRow
     id: string;
     tenant_id: string;
     agent_id: string;
+    agent_version: number | null;
+    initial_message: string | null;
+    budget_usd: string | null;
+    schedule: Instance["schedule"] | null;
     name: string;
     home: string;
     memory_store_id: string;
@@ -115,7 +119,20 @@ const toAgent = (row: AgentRow): Agent => ({ id: row.id, tenantId: row.tenant_id
 
 const toVersion = (row: VersionRow): AgentVersion => ({ agentId: row.agent_id, version: row.version, config: row.config, createdAt: iso(row.created_at) });
 
-const toInstance = (row: InstanceRow): Instance => ({ id: row.id, tenantId: row.tenant_id, agentId: row.agent_id, name: row.name, home: row.home, memoryStoreId: row.memory_store_id, hiredAt: iso(row.hired_at) });
+const toInstance = (row: InstanceRow): Instance => ({
+    id: row.id,
+    tenantId: row.tenant_id,
+    agentId: row.agent_id,
+    name: row.name,
+    home: row.home,
+    memoryStoreId: row.memory_store_id,
+    hiredAt: iso(row.hired_at),
+    ...(row.agent_version === null ? {} : { agentVersion: row.agent_version }),
+    ...(row.initial_message === null ? {} : { initialMessage: row.initial_message }),
+    // ⚠ numeric 은 글로 온다. 돈은 소수 넷째 자리까지 둔다
+    ...(row.budget_usd === null ? {} : { budgetUsd: Number(row.budget_usd) }),
+    ...(row.schedule === null ? {} : { schedule: row.schedule }),
+});
 
 const toMemoryStore = (row: MemoryStoreRow): MemoryStore => ({ id: row.id, tenantId: row.tenant_id, name: row.name, createdAt: iso(row.created_at), ...(row.description === null ? {} : { description: row.description }) });
 
@@ -321,11 +338,11 @@ export const postgresStore = (connectionString: string): PostgresStore =>
         hire: async (tenantId, instance) =>
         {
             const [row] = await rows<InstanceRow>(
-                `insert into os.instance (id, tenant_id, agent_id, name, home, memory_store_id, hired_at)
-                 select $1, $2, $3, $4, $5, $6, $7
+                `insert into os.instance (id, tenant_id, agent_id, name, home, memory_store_id, hired_at, agent_version, initial_message, budget_usd, schedule)
+                 select $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11
                  where exists (select 1 from os.agent where tenant_id = $2 and id = $3) and exists (select 1 from os.memory_store where tenant_id = $2 and id = $6)
                  returning *`,
-                [instance.id, tenantId, instance.agentId, instance.name, instance.home, instance.memoryStoreId, instance.hiredAt],
+                [instance.id, tenantId, instance.agentId, instance.name, instance.home, instance.memoryStoreId, instance.hiredAt, instance.agentVersion ?? null, instance.initialMessage ?? null, instance.budgetUsd ?? null, instance.schedule === undefined ? null : JSON.stringify(instance.schedule)],
             );
 
             return row === undefined ? undefined : toInstance(row);
