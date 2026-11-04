@@ -59,11 +59,11 @@ const reportText = (thread: SessionSummary): string | undefined =>
     switch (thread.status)
     {
         case "waiting":
-            return "가 승인을 기다려요. 스레드에서 「허용」이 보이면 눌러 주세요.";
+            return " 스레드가 승인을 기다려요. 스레드에서 「허용」이 보이면 눌러 주세요.";
         case "finished":
-            return thread.summary === "" ? "가 끝났어요." : `가 끝났어요. ${thread.summary}`;
+            return thread.summary === "" ? " 스레드가 끝났어요." : ` 스레드가 끝났어요. ${thread.summary}`;
         case "failed":
-            return thread.summary === "" ? "가 멈췄어요." : `가 멈췄어요. ${thread.summary}`;
+            return thread.summary === "" ? " 스레드가 멈췄어요." : ` 스레드가 멈췄어요. ${thread.summary}`;
         case "starting":
         case "running":
             return undefined;
@@ -74,6 +74,7 @@ const reportText = (thread: SessionSummary): string | undefined =>
  * 코디네이터의 대화. 사람이 한 말과 스레드마다의 마지막 소식을 시각 차례로 늘어놓는다.
  *
  * ⚠ 스레드마다 지금 상태의 소식 하나만 선다. 도는 중인 스레드는 소식이 없다.
+ * ⚠ 소식의 글은 스레드 이름 뒤에 붙는다. 이름이 어떤 글자로 끝나도 조사가 맞도록 「스레드가」로 잇는다(화면은 이름을 「」로 감싼다).
  */
 export const coordinatorLines = (project: Project, threads: ReadonlyArray<SessionSummary>): ReadonlyArray<CoordinatorLine> =>
 {

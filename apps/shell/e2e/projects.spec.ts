@@ -24,14 +24,14 @@ test.describe("프로젝트", () =>
         const coordinator = page.getByLabel("코디네이터");
 
         await expect(threads.getByText("내 답변 대기 중 · 1")).toBeVisible({ timeout: 15_000 });
-        await expect(coordinator.getByText("가 승인을 기다려요", { exact: false })).toBeVisible();
+        await expect(coordinator.getByText("스레드가 승인을 기다려요", { exact: false })).toBeVisible();
 
-        await coordinator.getByRole("link", { name: README }).click();
+        await coordinator.getByRole("link", { name: `「${README}」` }).click();
         await expect(page).toHaveURL(/\/sessions\/[0-9a-f-]{36}$/);
         await page.getByRole("button", { name: "허용", exact: true }).click();
         await expect(page.getByText("의 오타를 고쳤습니다", { exact: false })).toBeVisible();
 
         await page.goBack();
-        await expect(coordinator.getByText("가 끝났어요", { exact: false })).toBeVisible({ timeout: 15_000 });
+        await expect(coordinator.getByText("스레드가 끝났어요", { exact: false })).toBeVisible({ timeout: 15_000 });
     });
 });

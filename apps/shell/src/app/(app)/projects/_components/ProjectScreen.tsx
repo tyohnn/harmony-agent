@@ -161,7 +161,7 @@ export function ProjectScreen({ params }: { readonly params: Promise<{ id: strin
                                 : (
                                     <p data-slot="report" className="leading-7">
                                         <span aria-hidden className={line.status === "failed" ? "mr-1 text-destructive" : "mr-1 text-warning"}>{line.status === "failed" ? "✕" : "◐"}</span>
-                                        <Link href={paths.session(line.threadId)} className="text-primary hover:underline">{line.title}</Link>
+                                        <Link href={paths.session(line.threadId)} className="text-primary hover:underline">「{line.title}」</Link>
                                         {line.text}
                                     </p>
                                 )}
