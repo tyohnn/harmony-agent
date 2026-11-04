@@ -187,6 +187,16 @@ describe("세션 화면 상태", () =>
         expect(view.todos).toEqual([{ content: "README 고치기", status: "in_progress", activeForm: "README 고치는 중" }]);
     });
 
+    it("백그라운드 작업은 SDK 가 보낸 목록으로 통째로 바뀌고, 차례가 끝나면 비운다", () =>
+    {
+        const shell = { id: "b1", type: "local_bash", description: "Start dev server" };
+        const agent = { id: "b2", type: "local_agent", description: "Explore repo", subagentType: "Explore" };
+        const running = fold([started, said, { kind: "tasks.background", tasks: [shell, agent] }, { kind: "tasks.background", tasks: [agent] }]);
+
+        expect(running.background).toEqual([agent]);
+        expect(fold([started, said, { kind: "tasks.background", tasks: [shell] }, { kind: "session.finished", subtype: "success", isError: false, costUsd: 0, durationMs: 1, turns: 1, usage, result: "끝" }]).background).toEqual([]);
+    });
+
     it("보낸 말에 붙인 것(고른 모델 · 발췌 · 첨부)은 그 말의 줄과 다음 입력칸의 기본값에 남는다", () =>
     {
         const attachment = { kind: "image", name: "a.png", mediaType: "image/png", size: 10, path: ".attachments/a.png" } as const;

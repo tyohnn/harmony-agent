@@ -114,6 +114,8 @@ export const eventDetail = (event: SessionEvent): string =>
             return event.queueId;
         case "context.measured":
             return `${event.tokens.toLocaleString("en-US")} 토큰`;
+        case "tasks.background":
+            return event.tasks.map((task) => task.description).join(", ") || "없음";
         case "files.changed":
             return `파일 ${event.files.length}개`;
         case "turn.interrupted":

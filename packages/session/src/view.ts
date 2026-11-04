@@ -1,4 +1,5 @@
 import type { Attachment, ChangedFile, Decision, SessionEvent, TurnOptions } from "./events";
+import { nextTodos, type Todo } from "./tasks";
 
 /**
  * 사건을 화면 상태로 접는다. 창은 받은 사건을 차례대로 이 함수에 넣고, 나온 상태만 그린다.
@@ -65,13 +66,8 @@ export interface QueuedMessage
     readonly attachments: ReadonlyArray<Attachment>;
 }
 
-/** 에이전트의 할 일(TodoWrite 의 마지막 입력) */
-export interface Todo
-{
-    readonly content: string;
-    readonly status: string;
-    readonly activeForm?: string;
-}
+
+export type BackgroundTask = Extract<SessionEvent, { kind: "tasks.background" }>["tasks"][number];
 
 export interface SessionView
 {
@@ -82,6 +78,8 @@ export interface SessionView
     readonly queue: ReadonlyArray<QueuedMessage>;
     readonly hooks: ReadonlyArray<string>;
     readonly todos: ReadonlyArray<Todo>;
+    /** 살아 있는 백그라운드 작업. SDK 가 목록 전체를 보내 오면 통째로 바꾼다 */
+    readonly background: ReadonlyArray<BackgroundTask>;
     readonly slashCommands: ReadonlyArray<string>;
     readonly mcpServers: ReadonlyArray<{ readonly name: string; readonly status: string }>;
     /** 사람이 마지막으로 보낸 말에 고른 것. 입력칸이 다음 말의 기본값으로 쓴다 */
@@ -92,7 +90,7 @@ export interface SessionView
     readonly error?: string;
 }
 
-export const initialView: SessionView = { status: "starting", turns: [], queue: [], hooks: [], todos: [], slashCommands: [], mcpServers: [] };
+export const initialView: SessionView = { status: "starting", turns: [], queue: [], hooks: [], todos: [], background: [], slashCommands: [], mcpServers: [] };
 
 const replyId = (messageId: string, index: number): string => `${messageId}:${index}`;
 
@@ -158,24 +156,6 @@ const returned = (call: Call, output: string, isError: boolean): Call =>
     return { ...call, output, status: isError ? "failed" : "succeeded" };
 };
 
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
-
-/** TodoWrite 의 입력에서 할 일을 꺼낸다. 모양이 다른 줄은 건너뛴다 */
-export const todosOf = (input: Readonly<Record<string, unknown>>): ReadonlyArray<Todo> =>
-{
-    const todos = input["todos"];
-
-    if (!Array.isArray(todos))
-    {
-        return [];
-    }
-
-    return todos.flatMap((todo): ReadonlyArray<Todo> =>
-        isRecord(todo) && typeof todo.content === "string" && typeof todo.status === "string"
-            ? [{ content: todo.content, status: todo.status, ...(typeof todo.activeForm === "string" ? { activeForm: todo.activeForm } : {}) }]
-            : []);
-};
-
 const said = (view: SessionView, event: Extract<SessionEvent, { kind: "user.said" }>): SessionView =>
 {
     const { error: _error, ...rest } = view;
@@ -235,11 +215,13 @@ export const reduce = (view: SessionView, event: SessionEvent): SessionView =>
             return completed(view, event);
         case "context.measured":
             return { ...view, contextTokens: event.tokens };
+        case "tasks.background":
+            return { ...view, background: event.tasks };
         case "tool.called":
         {
             const next = called(view, { id: event.toolUseId, name: event.name, input: event.input, status: "running" });
 
-            return event.name === "TodoWrite" ? { ...next, todos: todosOf(event.input) } : next;
+            return { ...next, todos: nextTodos(view.todos, event.name, event.input) };
         }
         case "tool.returned":
             return setCall(view, event.toolUseId, (call) => returned(call, event.output, event.isError));
@@ -279,8 +261,10 @@ export const reduce = (view: SessionView, event: SessionEvent): SessionView =>
             return { ...view, status: "finished", turns: [...withdrawn, { kind: "notice", id: `notice:${view.turns.length}`, text: "멈췄어요" }] };
         }
         case "session.finished":
+            // 이 창은 차례마다 SDK 를 새로 열어서, 차례가 끝나면 그 프로세스가 띄운 백그라운드 작업도 함께 끝난다고 본다(추측)
             return {
                 ...view,
+                background: [],
                 status: event.isError ? "failed" : "finished",
                 result: {
                     isError: event.isError,

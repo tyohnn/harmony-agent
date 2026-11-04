@@ -109,6 +109,19 @@ export const SessionEvent = Schema.Union([
         kind: Schema.Literal("context.measured"),
         tokens: Schema.Number,
     }),
+    /**
+     * 살아 있는 백그라운드 작업이 바뀌었다(SDK 의 `background_tasks_changed`). 목록 전체가 오고, 받으면 통째로 바꾼다.
+     * 활동이 아닌 작업(`ambient`)은 어댑터가 뺀다.
+     */
+    Schema.Struct({
+        kind: Schema.Literal("tasks.background"),
+        tasks: Schema.Array(Schema.Struct({
+            id: Schema.String,
+            type: Schema.String,
+            description: Schema.String,
+            subagentType: Schema.optionalKey(Schema.String),
+        })),
+    }),
     Schema.Struct({
         kind: Schema.Literal("tool.called"),
         toolUseId: Schema.String,
