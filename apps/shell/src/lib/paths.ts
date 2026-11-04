@@ -4,19 +4,39 @@
  * ⚠ **절대 경로를 문자열로 박지 않는다.** 주소 형태가 바뀌는 날 전수 검사를 하게 되고, 하나를 빠뜨리면
  *    그 링크만 조용히 깨진다. 메뉴와 리다이렉트가 조립하는 고리가 모두 이 헬퍼를 지난다.
  */
+const enc = encodeURIComponent;
+
 export const paths = {
     home: (): string => "/sessions",
     sessions: (): string => "/sessions",
-    session: (id: string): string => `/sessions/${encodeURIComponent(id)}`,
-    /** 새 세션을 여는 창구 */
-    sessionsApi: (): string => "/api/sessions",
+    session: (id: string): string => `/sessions/${enc(id)}`,
+    projects: (): string => "/projects",
+    project: (id: string): string => `/projects/${enc(id)}`,
+    artifacts: (): string => "/artifacts",
+    scheduled: (): string => "/scheduled",
+    customize: (): string => "/customize",
+    /** 새 세션을 열고 목록을 읽는 창구 */
+    sessionsApi: (project?: string): string => (project === undefined ? "/api/sessions" : `/api/sessions?project=${enc(project)}`),
+    /** 세션 하나의 꼬리표(이름 · 보관 · 고정 · 지우기) */
+    sessionApi: (id: string): string => `/api/sessions/${enc(id)}`,
     /** 세션의 사건이 흘러나오는 창구(SSE) */
-    eventsApi: (id: string): string => `/api/sessions/${encodeURIComponent(id)}/events`,
+    eventsApi: (id: string): string => `/api/sessions/${enc(id)}/events`,
     /** 승인의 답을 넘기는 창구 */
-    permissionsApi: (id: string): string => `/api/sessions/${encodeURIComponent(id)}/permissions`,
+    permissionsApi: (id: string): string => `/api/sessions/${enc(id)}/permissions`,
     /** 세션에 이어 말하는 창구 */
-    messagesApi: (id: string): string => `/api/sessions/${encodeURIComponent(id)}/messages`,
+    messagesApi: (id: string): string => `/api/sessions/${enc(id)}/messages`,
+    interruptApi: (id: string): string => `/api/sessions/${enc(id)}/interrupt`,
+    queueApi: (id: string, queueId: string): string => `/api/sessions/${enc(id)}/queue/${enc(queueId)}`,
+    filesApi: (id: string): string => `/api/sessions/${enc(id)}/files`,
+    fileContentApi: (id: string, path: string): string => `/api/sessions/${enc(id)}/files/content?path=${enc(path)}`,
+    fileRawApi: (id: string, path: string): string => `/api/sessions/${enc(id)}/files/raw?path=${enc(path)}`,
+    capabilitiesApi: (): string => "/api/capabilities",
+    projectsApi: (): string => "/api/projects",
+    projectApi: (id: string): string => `/api/projects/${enc(id)}`,
 };
 
 /** 세션 화면의 주소에서 세션 번호를 꺼낸다. 세션 화면이 아니면 `undefined` */
 export const sessionIdOf = (pathname: string): string | undefined => /^\/sessions\/([^/]+)$/.exec(pathname)?.[1];
+
+/** 프로젝트 화면의 주소에서 프로젝트 번호를 꺼낸다 */
+export const projectIdOf = (pathname: string): string | undefined => /^\/projects\/([^/]+)$/.exec(pathname)?.[1];

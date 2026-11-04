@@ -1,110 +1,191 @@
 "use client";
 
-import { use, useMemo, useState } from "react";
+import { use, useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 
-import { ChatPane, ChatRail, ChatSplit } from "@os-playground/blocks/chat-shell";
-import { Conversation } from "@os-playground/blocks/conversation";
-import { PromptInput } from "@os-playground/blocks/prompt-input";
-import { Button } from "@os-playground/ui/components/button";
-import { SidebarTrigger } from "@os-playground/ui/components/sidebar";
-import { fold, type Decision } from "@os-playground/session";
+import { ChatSplit } from "@os-playground/blocks/chat-shell";
+import { fold, isBusy, type Decision, type TurnOptions } from "@os-playground/session";
 
-import { resultLine, statusNote, toConversation } from "@/lib/conversation";
+import { Composer } from "@/components/composer/Composer";
+import { ChangesPanel } from "@/components/panels/ChangesPanel";
+import { FilesPanel } from "@/components/panels/FilesPanel";
+import { InfoPanel } from "@/components/panels/InfoPanel";
+import { RightPanels, type PanelSpec } from "@/components/panels/RightPanels";
+import { SessionHeader, type PanelKey } from "@/components/session/SessionHeader";
+import { storedOptions, storeOptions, useCapabilities } from "@/components/session/useCapabilities";
+import { Transcript } from "@/components/transcript/Transcript";
 import { paths } from "@/lib/paths";
+import * as api from "@/lib/sessionApi";
 import { useSessionEvents } from "@/lib/useSessionEvents";
 
 import { EventLog } from "./EventLog";
 
 /**
- * 세션 하나. 사건을 받아 화면 상태로 접고 대화 블록으로 그린다. 차례가 끝나면 아래 칸에서 이어 말한다.
+ * 세션 하나. 실물 클로드 코드 앱의 세션 화면을 따른다: 머리 · 대화 · 입력칸, 그리고 오른쪽에 나뉘어 서는 곁칸들.
  *
- * ⚠ 승인의 답을 보낸 뒤에는 다음 사건이 올 때까지 단추를 잠근다. 같은 물음에 두 번 답하면 서버가 둘째를 404 로 버린다.
- * ⚠ 이어 말하는 칸은 차례가 도는 동안 잠근다. 서버도 도는 차례가 있으면 409 로 답한다.
- * ⚠ 사건 곁칸(`EventLog`)은 머리의 단추로 연다. 개발 도구라 처음에는 닫아 둔다.
- * ⚠ **기둥에 `h-full` 을 준다.** 곁칸을 열면 기둥이 너비 손잡이의 칸 안에 서는데, 그 칸은 높이를 묶지 않아 대화가 길면 아래의
- *    입력칸이 화면 밖으로 밀렸다(2026-11-04 화면 사진).
+ * ⚠ 사건을 받아 `fold` 로 접고 그 상태만 그린다. 세션의 규칙은 `packages/session` 에 있다.
+ * ⚠ 도는 동안 보낸 말은 대기열에 선다. 대기열의 말은 「지금 보내기」로 바로 보내거나 뺄 수 있다.
+ * ⚠ 답의 글을 골라 「답글」을 누르면 입력칸에 발췌로 붙는다. 보낼 때 그 발췌가 함께 간다.
  */
-const post = async (url: string, body: unknown): Promise<Response> =>
-    await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
-
 export function SessionScreen({ params }: { readonly params: Promise<{ id: string }> })
 {
     const { id } = use(params);
+    const router = useRouter();
     const { events, lost } = useSessionEvents(id);
     const view = useMemo(() => fold(events.map((timed) => timed.event)), [events]);
+    const capabilities = useCapabilities();
+    const [options, setOptions] = useState<TurnOptions>(storedOptions);
+    const [touched, setTouched] = useState(false);
+    const [excerpts, setExcerpts] = useState<ReadonlyArray<string>>([]);
     const [answering, setAnswering] = useState(false);
-    const [sending, setSending] = useState(false);
-    const [draft, setDraft] = useState("");
     const [failure, setFailure] = useState<string | null>(null);
-    const [panel, setPanel] = useState(false);
+    const [open, setOpen] = useState<ReadonlySet<PanelKey>>(new Set());
+    const [focus, setFocus] = useState<string | null>(null);
+    const [openFile, setOpenFile] = useState<string | null>(null);
+    const [title, setTitle] = useState<string | null>(null);
+    const busy = isBusy(view);
 
-    const respond = (requestId: string, decision: Decision): void =>
+    useEffect(() =>
+    {
+        if (!touched && view.lastOptions !== undefined)
+        {
+            setOptions((current) => ({ ...current, ...view.lastOptions }));
+        }
+    }, [touched, view.lastOptions]);
+
+    useEffect(() =>
+    {
+        void fetch(paths.sessionApi(id))
+            .then(async (response) => (response.ok ? ((await response.json()) as unknown) : null))
+            .then((body) => setTitle(typeof body === "object" && body !== null && "title" in body && typeof body.title === "string" ? body.title : null))
+            .catch(() => undefined);
+    }, [id]);
+
+    const lastSaidAt = [...events].reverse().find((timed) => timed.event.kind === "user.said")?.at;
+    const lastAt = events.at(-1)?.at;
+    const [runningSince, setRunningSince] = useState<number | undefined>(undefined);
+
+    // ⚠ 도는 중 표시의 시작 시각은 이 브라우저의 시계로 고친다. 사건의 `at` 은 서버가 세션을 연 때부터 잰 ms 다
+    useEffect(() =>
+    {
+        setRunningSince(lastSaidAt === undefined ? undefined : Date.now() - ((lastAt ?? lastSaidAt) - lastSaidAt));
+    }, [lastSaidAt]);
+    const lastChanges = [...view.turns].reverse().find((turn) => turn.kind === "changes");
+
+    const toggle = (panel: PanelKey): void =>
+    {
+        setOpen((current) =>
+        {
+            const next = new Set(current);
+
+            if (next.has(panel))
+            {
+                next.delete(panel);
+            }
+            else
+            {
+                next.add(panel);
+
+                if (panel === "files")
+                {
+                    next.add("artifacts");
+                }
+            }
+
+            return next;
+        });
+    };
+
+    const show = (panel: PanelKey): void => setOpen((current) => new Set([...current, panel]));
+
+    const answer = (requestId: string, decision: Decision): void =>
     {
         setAnswering(true);
-        setFailure(null);
-
-        void post(paths.permissionsApi(id), { requestId, decision })
-            .then((response) => setFailure(response.ok ? null : "답을 넘기지 못했어요. 이미 답한 물음일 수 있어요."))
-            .catch(() => setFailure("답을 넘기지 못했어요. 창의 서버가 떠 있는지 확인해 주세요."))
-            .finally(() => setAnswering(false));
+        void api.answerPermission(id, requestId, decision).then((ok) => setFailure(ok ? null : "답을 넘기지 못했어요. 이미 답한 물음일 수 있어요.")).finally(() => setAnswering(false));
     };
 
-    const busy = view.status === "starting" || view.status === "running" || view.status === "waiting";
+    const panels: ReadonlyArray<PanelSpec> = [
+        ...(open.has("info") ? [{ key: "info", title: "세션 정보", body: <InfoPanel view={view} onOpenFile={(path: string) => { setOpenFile(path); show("files"); }} /> }] : []),
+        ...(open.has("changes") ? [{ key: "changes", title: "변경 사항", body: <ChangesPanel files={lastChanges?.kind === "changes" ? lastChanges.files : []} patch={lastChanges?.kind === "changes" ? lastChanges.patch : ""} focus={focus} /> }] : []),
+        ...(open.has("files") ? [{ key: "files", title: "파일", body: <FilesPanel sessionId={id} openPath={openFile} onOpen={setOpenFile} /> }] : []),
+        ...(open.has("artifacts") ? [{ key: "artifacts", title: "아티팩트", body: <p className="p-6 text-center text-[length:var(--ui-text-sm)] text-muted-foreground">이 세션에서 게시된 아티팩트가 여기에 표시됩니다.</p> }] : []),
+        ...(open.has("events") ? [{ key: "events", title: `사건 ${events.length}`, body: <div className="px-3"><EventLog events={events} /></div> }] : []),
+    ];
 
-    const send = (): void =>
-    {
-        const text = draft.trim();
-
-        if (text === "" || busy || sending)
-        {
-            return;
-        }
-
-        setSending(true);
-        setFailure(null);
-
-        void post(paths.messagesApi(id), { text })
-            .then((response) =>
-            {
-                if (response.ok)
-                {
-                    setDraft("");
-
-                    return;
-                }
-
-                setFailure(response.status === 409 ? "도는 차례가 끝난 뒤에 보내 주세요." : "말을 보내지 못했어요. 다시 보내 주세요.");
-            })
-            .catch(() => setFailure("말을 보내지 못했어요. 창의 서버가 떠 있는지 확인해 주세요."))
-            .finally(() => setSending(false));
-    };
-
-    const turns = toConversation(view, respond, answering);
     const first = view.turns.find((turn) => turn.kind === "said");
-    const summary = resultLine(view);
     const problem = lost ? "세션을 찾을 수 없어요. 새 세션을 열어 주세요." : (view.error ?? failure);
 
     const pane = (
-        <ChatPane
-            title={first?.text ?? "세션"}
-            lead={<SidebarTrigger className="-ml-1 text-muted-foreground" aria-label="메뉴 열고 닫기" />}
-            note={statusNote(view)}
-            actions={(
-                <Button variant="ghost" size="sm" aria-pressed={panel} onClick={() => setPanel((open) => !open)}>
-                    사건 {events.length}
-                </Button>
-            )}
-            scroll={false}
-            className="h-full"
-        >
-            <Conversation turns={turns} className="min-h-0" contentClassName="mx-auto w-full max-w-3xl px-4 py-6" />
-            <div className="mx-auto flex w-full max-w-3xl flex-col gap-2 px-4 pb-4">
+        <div className="flex h-full min-h-0 flex-col">
+            <SessionHeader
+                title={title ?? first?.text ?? "세션"}
+                open={open}
+                onToggle={toggle}
+                onRename={async (name) =>
+                {
+                    const ok = await api.patchSession(id, { title: name });
+
+                    if (ok)
+                    {
+                        setTitle(name.trim());
+                    }
+
+                    return ok;
+                }}
+                onArchive={() => void api.patchSession(id, { archived: true }).then(() => router.push(paths.sessions()))}
+                onDelete={() => void api.deleteSession(id).then(() => router.push(paths.sessions()))}
+            />
+            <Transcript
+                view={view}
+                {...(busy && runningSince !== undefined ? { runningSince } : {})}
+                actions={{
+                    answer,
+                    answering,
+                    openChanges: (path) =>
+                    {
+                        setFocus(path ?? null);
+                        show("changes");
+                    },
+                    sendNow: (queueId) => void api.sendQueuedNow(id, queueId),
+                    removeQueued: (queueId) => void api.removeQueued(id, queueId),
+                    reply: (excerpt) => setExcerpts((current) => [...current, excerpt]),
+                    sessionFile: (path) => paths.fileRawApi(id, path),
+                }}
+            />
+            <div className="mx-auto flex w-full max-w-3xl flex-col gap-2 px-4 pb-3">
                 {problem === null ? null : <p role="alert" className="text-[length:var(--ui-text-xs)] text-destructive">{problem}</p>}
-                {summary === undefined ? null : <p className="text-[length:var(--ui-text-xs)] text-muted-foreground">{summary}</p>}
-                <PromptInput value={draft} onValueChange={setDraft} onSubmit={send} disabled={busy || sending || lost} rows={2} placeholder="이어서 말하기" />
+                <Composer
+                    busy={busy}
+                    options={options}
+                    onOptionsChange={(next) =>
+                    {
+                        setTouched(true);
+                        setOptions(next);
+                        storeOptions(next);
+                    }}
+                    excerpts={excerpts}
+                    onExcerptsChange={setExcerpts}
+                    slashCommands={view.slashCommands.length > 0 ? view.slashCommands : capabilities.slashCommands}
+                    connectors={view.mcpServers}
+                    {...(view.contextTokens === undefined ? {} : { contextTokens: view.contextTokens })}
+                    onInterrupt={() => void api.interrupt(id)}
+                    onSubmit={async (draft) =>
+                    {
+                        setFailure(null);
+
+                        const result = await api.sendMessage(id, { text: draft.text, uploads: draft.uploads, excerpts, options });
+
+                        if (result === undefined)
+                        {
+                            setFailure("말을 보내지 못했어요. 다시 보내 주세요.");
+                        }
+
+                        return result !== undefined;
+                    }}
+                />
             </div>
-        </ChatPane>
+        </div>
     );
 
-    return <ChatSplit pane={pane} {...(panel ? { side: <ChatRail><EventLog events={events} /></ChatRail> } : {})} />;
+    return <ChatSplit pane={pane} {...(panels.length === 0 ? {} : { side: <RightPanels panels={panels} onClose={(key) => toggle(key as PanelKey)} />, defaultWidth: 520 })} />;
 }

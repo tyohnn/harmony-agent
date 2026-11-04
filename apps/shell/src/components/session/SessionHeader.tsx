@@ -1,0 +1,182 @@
+"use client";
+
+import { useState, type KeyboardEvent, type ReactNode } from "react";
+
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from "@os-playground/ui/components/alert-dialog";
+import { Button } from "@os-playground/ui/components/button";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@os-playground/ui/components/dialog";
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuSeparator,
+    DropdownMenuShortcut,
+    DropdownMenuSub,
+    DropdownMenuSubContent,
+    DropdownMenuSubTrigger,
+    DropdownMenuTrigger,
+} from "@os-playground/ui/components/dropdown-menu";
+import { Input } from "@os-playground/ui/components/input";
+import { SidebarTrigger } from "@os-playground/ui/components/sidebar";
+import { ChevronDown, FileText, Folder, List, MoreHorizontal, Share } from "@os-playground/ui/icons";
+
+/**
+ * 세션의 머리. 왼쪽에 제목과 메뉴, 오른쪽에 곁칸 단추 셋과 「…」 와 「공유」가 선다(실물 앱의 화면 사진).
+ *
+ * 제목 메뉴: 다음에서 열기 ▸ · 이름 변경 R · 링크 복사 C · 트랜스크립트 보기 ▸ · 클라우드 환경 편집 · 보관 A · 삭제 D.
+ *
+ * ⚠ 메뉴가 열린 동안 R · C · A · D 를 누르면 그 일을 한다. 실물 메뉴가 그 열쇠를 적어 둔다.
+ * ⚠ 「다음에서 열기」와 「클라우드 환경 편집」은 이 창에 아직 갈 곳이 없어 잠가 둔다.
+ */
+export type PanelKey = "info" | "changes" | "files" | "artifacts" | "events";
+
+export interface SessionHeaderProps
+{
+    readonly title: string;
+    readonly note?: string;
+    readonly open: ReadonlySet<PanelKey>;
+    readonly onToggle: (panel: PanelKey) => void;
+    readonly onRename: (title: string) => Promise<boolean>;
+    readonly onArchive: () => void;
+    readonly onDelete: () => void;
+    readonly extra?: ReactNode;
+}
+
+function IconToggle({ label, active, onClick, children }: { readonly label: string; readonly active: boolean; readonly onClick: () => void; readonly children: ReactNode })
+{
+    return (
+        <Button variant={active ? "secondary" : "ghost"} size="icon-sm" aria-label={label} aria-pressed={active} onClick={onClick}>
+            {children}
+        </Button>
+    );
+}
+
+export function SessionHeader(props: SessionHeaderProps)
+{
+    const [renaming, setRenaming] = useState(false);
+    const [name, setName] = useState(props.title);
+    const [deleting, setDeleting] = useState(false);
+    const [copied, setCopied] = useState(false);
+    const [menu, setMenu] = useState(false);
+
+    const copyLink = (): void =>
+    {
+        void navigator.clipboard?.writeText(window.location.href).then(() =>
+        {
+            setCopied(true);
+            setTimeout(() => setCopied(false), 1800);
+        }).catch(() => undefined);
+    };
+
+    const startRename = (): void =>
+    {
+        setName(props.title);
+        setRenaming(true);
+    };
+
+    const shortcut = (event: KeyboardEvent): void =>
+    {
+        const actions: Readonly<Record<string, () => void>> = { r: startRename, c: copyLink, a: props.onArchive, d: () => setDeleting(true) };
+        const action = actions[event.key.toLowerCase()];
+
+        if (action !== undefined && !event.metaKey && !event.ctrlKey)
+        {
+            event.preventDefault();
+            setMenu(false);
+            action();
+        }
+    };
+
+    return (
+        <div data-slot="session-header" className="flex h-12 shrink-0 items-center gap-1 px-3">
+            <SidebarTrigger className="-ml-1 text-muted-foreground" aria-label="메뉴 열고 닫기" />
+            <DropdownMenu open={menu} onOpenChange={setMenu}>
+                <DropdownMenuTrigger render={<Button variant="ghost" size="sm" className="min-w-0 gap-1 font-medium" aria-label="세션 메뉴" />}>
+                    <span className="truncate">{props.title}</span>
+                    <ChevronDown className="shrink-0" aria-hidden />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start" className="min-w-56" onKeyDown={shortcut}>
+                    <DropdownMenuSub>
+                        <DropdownMenuSubTrigger>다음에서 열기</DropdownMenuSubTrigger>
+                        <DropdownMenuSubContent>
+                            <DropdownMenuItem disabled>VS Code</DropdownMenuItem>
+                            <DropdownMenuItem disabled>터미널</DropdownMenuItem>
+                        </DropdownMenuSubContent>
+                    </DropdownMenuSub>
+                    <DropdownMenuItem onClick={startRename}>이름 변경<DropdownMenuShortcut>R</DropdownMenuShortcut></DropdownMenuItem>
+                    <DropdownMenuItem onClick={copyLink}>링크 복사<DropdownMenuShortcut>C</DropdownMenuShortcut></DropdownMenuItem>
+                    <DropdownMenuSub>
+                        <DropdownMenuSubTrigger>트랜스크립트 보기</DropdownMenuSubTrigger>
+                        <DropdownMenuSubContent>
+                            <DropdownMenuItem onClick={() => props.onToggle("events")}>사건과 훅</DropdownMenuItem>
+                        </DropdownMenuSubContent>
+                    </DropdownMenuSub>
+                    <DropdownMenuItem disabled>클라우드 환경 편집</DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem onClick={props.onArchive}>보관<DropdownMenuShortcut>A</DropdownMenuShortcut></DropdownMenuItem>
+                    <DropdownMenuItem variant="destructive" onClick={() => setDeleting(true)}>삭제<DropdownMenuShortcut>D</DropdownMenuShortcut></DropdownMenuItem>
+                </DropdownMenuContent>
+            </DropdownMenu>
+            {props.note === undefined ? null : <span className="shrink-0 text-[length:var(--ui-text-xs)] text-muted-foreground">{props.note}</span>}
+            <div className="ml-auto flex shrink-0 items-center gap-1">
+                {props.extra}
+                <IconToggle label="세션 정보" active={props.open.has("info")} onClick={() => props.onToggle("info")}><List aria-hidden /></IconToggle>
+                <IconToggle label="변경 사항" active={props.open.has("changes")} onClick={() => props.onToggle("changes")}><FileText aria-hidden /></IconToggle>
+                <IconToggle label="파일" active={props.open.has("files")} onClick={() => props.onToggle("files")}><Folder aria-hidden /></IconToggle>
+                <DropdownMenu>
+                    <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label="더 보기" />}><MoreHorizontal aria-hidden /></DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                        <DropdownMenuItem onClick={() => props.onToggle("artifacts")}>아티팩트</DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => props.onToggle("events")}>사건과 훅</DropdownMenuItem>
+                    </DropdownMenuContent>
+                </DropdownMenu>
+                <Button variant="ghost" size="sm" onClick={copyLink}>
+                    <Share data-icon="inline-start" aria-hidden />
+                    {copied ? "링크를 복사했어요" : "공유"}
+                </Button>
+            </div>
+
+            <Dialog open={renaming} onOpenChange={setRenaming}>
+                <DialogContent>
+                    <DialogHeader><DialogTitle>이름 변경</DialogTitle></DialogHeader>
+                    <form
+                        className="flex flex-col gap-4"
+                        onSubmit={(event) =>
+                        {
+                            event.preventDefault();
+                            void props.onRename(name).then((ok) => ok && setRenaming(false));
+                        }}
+                    >
+                        <Input aria-label="세션 이름" value={name} autoFocus onChange={(event) => setName(event.target.value)} />
+                        <DialogFooter>
+                            <Button type="button" variant="ghost" onClick={() => setRenaming(false)}>취소</Button>
+                            <Button type="submit" disabled={name.trim() === ""}>바꾸기</Button>
+                        </DialogFooter>
+                    </form>
+                </DialogContent>
+            </Dialog>
+
+            <AlertDialog open={deleting} onOpenChange={setDeleting}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>세션을 삭제할까요?</AlertDialogTitle>
+                        <AlertDialogDescription>대화 기록과 작업 폴더가 함께 지워져요. 되돌릴 수 없어요.</AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>취소</AlertDialogCancel>
+                        <AlertDialogAction variant="destructive" onClick={props.onDelete}>삭제</AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+        </div>
+    );
+}
