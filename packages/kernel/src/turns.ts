@@ -133,6 +133,7 @@ const runTurn = (session: LiveSession, config: KernelConfig, message: PreparedMe
             attachments: message.attachments,
             excerpts: message.excerpts,
             ...(instance?.definition === undefined ? {} : { definition: definitionOptions(instance.definition, instance.memory) }),
+            ...(instance?.record.budgetUsd === undefined ? {} : { budgetUsd: instance.record.budgetUsd }),
             onInterrupt: (interrupt) =>
             {
                 handle.interrupt = async () =>
@@ -243,7 +244,15 @@ export const startInstanceSession = async (instanceId: string, message: Outgoing
 
     return instance === undefined || agent === undefined
         ? undefined
-        : startSession(message, config, { ...options, instanceId, agentId: agent.id, agentVersion: agent.version });
+        : startSession(message, config, { ...options, instanceId, agentId: agent.id, agentVersion: instance.agentVersion ?? agent.version });
+};
+
+/** 배포를 지금 실행한다(Console 의 「지금 실행」). 초기 메시지로 세션을 연다. 초기 메시지가 없거나 배포가 없으면 `undefined` */
+export const runDeployment = async (instanceId: string, config: KernelConfig = readConfig()): Promise<StartedSession | undefined> =>
+{
+    const instance = await config.store.getInstance(config.tenantId, instanceId);
+
+    return instance?.initialMessage === undefined ? undefined : startInstanceSession(instanceId, { text: instance.initialMessage }, config);
 };
 
 export type SendResult = "sent" | "queued" | "missing";

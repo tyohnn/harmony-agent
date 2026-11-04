@@ -33,6 +33,8 @@ export interface RealTurn
     readonly excerpts: ReadonlyArray<string>;
     /** 인스턴스로 연 세션이면 그 정의의 버전을 옮긴 선택(시스템 프롬프트 · 도구 · MCP · 훅) */
     readonly definition?: DefinitionOptions;
+    /** 배포의 예산(달러). SDK 의 `maxBudgetUsd` 로 넘겨 넘으면 세션이 멈춘다 */
+    readonly budgetUsd?: number;
     /** 차례를 멈추는 손잡이를 넘겨받는다. 사람이 멈춤 단추를 누르면 부른다 */
     readonly onInterrupt: (interrupt: () => Promise<void>) => void;
 }
@@ -120,6 +122,7 @@ export const runReal = async (context: RunContext, config: KernelConfig, turn: R
             ...(definition === undefined || definition.allowedTools.length === 0 ? {} : { allowedTools: [...definition.allowedTools] }),
             ...(definition === undefined || definition.disallowedTools.length === 0 ? {} : { disallowedTools: [...definition.disallowedTools] }),
             ...(definition === undefined || Object.keys(definition.mcpServers).length === 0 ? {} : { mcpServers: { ...definition.mcpServers } }),
+            ...(turn.budgetUsd === undefined ? {} : { maxBudgetUsd: turn.budgetUsd }),
             // ⚠ 사람의 `~/.claude` 설정은 읽지 않는다. 작업 폴더의 CLAUDE.md 와 `.claude/settings.json` 만 읽는다
             settingSources: ["project"],
             includePartialMessages: true,

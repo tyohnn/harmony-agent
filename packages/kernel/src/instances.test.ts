@@ -9,7 +9,7 @@ import { encodeLine, type RecordingEntry, type SessionEvent } from "@os-playgrou
 
 import { readConfig, type KernelConfig } from "./config";
 import { createAgent, definitionOptions, hire, instanceMemory, memoryDirOf, mustAsk, updateAgent } from "./instances";
-import { answer, flushSession, forgetSessions, startInstanceSession, subscribe } from "./sessions";
+import { answer, flushSession, forgetSessions, runDeployment, startInstanceSession, subscribe } from "./sessions";
 
 /**
  * 정의와 인스턴스(5단계). 녹취 재생으로 차례를 돌리고, 차례 동안 홈의 메모리 폴더에 적는 것으로 에이전트의 기록을 흉내 낸다.
@@ -116,21 +116,21 @@ describe("정의와 인스턴스", () =>
     it("같은 정의로 둘을 고용하면 홈 폴더와 메모리 저장소가 따로 서고, 홈에는 본보기 저장소와 메모리 폴더가 펼쳐진다", async () =>
     {
         const agent = await createAgent(blankConfig("비서"), config);
-        const first = await hire(agent.id, "비서 하나", config);
-        const second = await hire(agent.id, "비서 둘", config);
+        const first = await hire(agent.id, { name: "비서 하나" }, config);
+        const second = await hire(agent.id, { name: "비서 둘" }, config);
         const memoryOf = async (id: string) => (await instanceMemory(id, config))?.store;
 
         expect(first?.home).not.toBe(second?.home);
         expect(first?.memoryStoreId).not.toBe(second?.memoryStoreId);
         expect(readFileSync(join(first?.home ?? "", "README.md"), "utf8")).toBe("# 본보기\n");
         expect(existsSync(memoryDirOf(first?.home ?? "", { name: (await memoryOf(first?.id ?? ""))?.name ?? "" }))).toBe(true);
-        expect(await hire("00000000-0000-4000-8000-000000000000", "없는 정의", config)).toBeUndefined();
+        expect(await hire("00000000-0000-4000-8000-000000000000", { name: "없는 정의" }, config)).toBeUndefined();
     });
 
     it("인스턴스로 연 세션은 그 홈에서 일하고 그때의 정의 버전을 고정하며, 정의를 고친 뒤에 연 세션만 새 버전을 쓴다", async () =>
     {
         const agent = await createAgent(blankConfig("리뷰어"), config);
-        const instance = await hire(agent.id, "리뷰어", config);
+        const instance = await hire(agent.id, { name: "리뷰어" }, config);
         const before = await run(instance?.id ?? "");
 
         await updateAgent(agent.id, { ...blankConfig("리뷰어"), system: "꼼꼼히 봐요." }, undefined, config);
@@ -143,11 +143,25 @@ describe("정의와 인스턴스", () =>
         expect((await config.store.getSession(config.tenantId, after.id))?.agentVersion).toBe(2);
     });
 
+    it("배포가 버전을 고정하면 정의를 고친 뒤에도 그 버전으로 열고, 지금 실행은 초기 메시지로 세션을 연다", async () =>
+    {
+        const agent = await createAgent(blankConfig("정리"), config);
+
+        await updateAgent(agent.id, { ...blankConfig("정리"), system: "두 번째" }, undefined, config);
+
+        const pinned = await hire(agent.id, { name: "정리 v1", agentVersion: 1, initialMessage: "기억해 줘" }, config);
+        const started = await runDeployment(pinned?.id ?? "", config);
+
+        expect((await config.store.getSession(config.tenantId, started?.id ?? ""))).toMatchObject({ agentVersion: 1, header: { prompt: "기억해 줘" } });
+        expect(await hire(agent.id, { name: "없는 버전", agentVersion: 9 }, config)).toBeUndefined();
+        expect(await runDeployment((await hire(agent.id, { name: "말 없음" }, config))?.id ?? "", config)).toBeUndefined();
+    });
+
     it("차례 동안 홈의 메모리 폴더에 적은 것은 그 인스턴스의 저장소에만 그 세션의 판으로 쌓이고, 「메모리에 적었어요」가 선다", async () =>
     {
         const agent = await createAgent(blankConfig("비서"), config);
-        const first = await hire(agent.id, "비서 셋", config);
-        const second = await hire(agent.id, "비서 넷", config);
+        const first = await hire(agent.id, { name: "비서 셋" }, config);
+        const second = await hire(agent.id, { name: "비서 넷" }, config);
         const store = (await instanceMemory(first?.id ?? "", config))?.store;
         const session = await run(first?.id ?? "", (home) => writeFileSync(join(memoryDirOf(home, { name: store?.name ?? "" }), "user.md"), "사용자는 짧은 답을 좋아한다"));
 
@@ -163,7 +177,7 @@ describe("정의와 인스턴스", () =>
     it("차례를 시작할 때 저장소의 메모리를 홈에 펼치고, 홈에만 있던 파일은 저장소에 맞춰 지운다", async () =>
     {
         const agent = await createAgent(blankConfig("비서"), config);
-        const instance = await hire(agent.id, "비서 다섯", config);
+        const instance = await hire(agent.id, { name: "비서 다섯" }, config);
         const memory = await instanceMemory(instance?.id ?? "", config);
         const dir = memoryDirOf(instance?.home ?? "", { name: memory?.store.name ?? "" });
 

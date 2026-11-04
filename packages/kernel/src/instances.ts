@@ -42,24 +42,49 @@ export const getAgent = async (id: string, config: KernelConfig = readConfig()):
 
 export const agentVersions = async (id: string, config: KernelConfig = readConfig()): Promise<ReadonlyArray<AgentVersion>> => config.store.listAgentVersions(config.tenantId, id);
 
-/** 고용한다. 메모리 저장소와 홈 폴더를 새로 세우고 인스턴스를 장부에 적는다. 없는 정의면 `undefined` */
-export const hire = async (agentId: string, name: string, config: KernelConfig = readConfig(), now: Date = new Date()): Promise<Instance | undefined> =>
+/** 배포를 만들 때 사람이 고르는 것. 화면의 「배포 만들기」 폼의 칸이다 */
+export interface DeploymentSpec
+{
+    readonly name: string;
+    readonly agentVersion?: number;
+    readonly initialMessage?: string;
+    readonly budgetUsd?: number;
+    readonly schedule?: Instance["schedule"];
+}
+
+/**
+ * 고용한다(화면에서는 「배포 만들기」). 메모리 저장소와 홈 폴더를 새로 세우고 인스턴스를 장부에 적는다.
+ * 없는 정의나 없는 버전을 고르면 `undefined` 다.
+ */
+export const hire = async (agentId: string, spec: DeploymentSpec, config: KernelConfig = readConfig(), now: Date = new Date()): Promise<Instance | undefined> =>
 {
     const agent = await config.store.getAgent(config.tenantId, agentId);
+    const pinned = spec.agentVersion === undefined ? undefined : await config.store.getAgentVersion(config.tenantId, agentId, spec.agentVersion);
 
-    if (agent === undefined || name.trim() === "")
+    if (agent === undefined || spec.name.trim() === "" || (spec.agentVersion !== undefined && pinned === undefined))
     {
         return undefined;
     }
 
     const id = randomUUID();
     const home = join(homesDir(), id);
-    const memory = await config.store.createMemoryStore(config.tenantId, { id: randomUUID(), name: storeName(name), description: `「${name.trim()}」(${agent.config.name})의 기억`, createdAt: now.toISOString() });
+    const memory = await config.store.createMemoryStore(config.tenantId, { id: randomUUID(), name: storeName(spec.name), description: `「${spec.name.trim()}」(${agent.config.name})의 기억`, createdAt: now.toISOString() });
 
     seedFolder(config.root, home, [`${MEMORY_DIR}/`]);
     mkdirSync(memoryDirOf(home, memory), { recursive: true });
 
-    return config.store.hire(config.tenantId, { id, agentId, name: name.trim(), home, memoryStoreId: memory.id, hiredAt: now.toISOString() });
+    return config.store.hire(config.tenantId, {
+        id,
+        agentId,
+        name: spec.name.trim(),
+        home,
+        memoryStoreId: memory.id,
+        hiredAt: now.toISOString(),
+        ...(spec.agentVersion === undefined ? {} : { agentVersion: spec.agentVersion }),
+        ...(spec.initialMessage === undefined || spec.initialMessage.trim() === "" ? {} : { initialMessage: spec.initialMessage.trim() }),
+        ...(spec.budgetUsd === undefined ? {} : { budgetUsd: spec.budgetUsd }),
+        ...(spec.schedule === undefined ? {} : { schedule: spec.schedule }),
+    });
 };
 
 export const listInstances = async (config: KernelConfig = readConfig(), agentId?: string): Promise<ReadonlyArray<Instance>> => config.store.listInstances(config.tenantId, agentId);
