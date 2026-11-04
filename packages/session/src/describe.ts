@@ -101,9 +101,18 @@ export const eventDetail = (event: SessionEvent): string =>
         case "session.started":
             return `${event.model} · 도구 ${event.tools.length}개`;
         case "user.said":
+        case "user.queued":
         case "assistant.text":
         case "assistant.delta":
             return short(flat(event.text), 48);
+        case "user.unqueued":
+            return event.queueId;
+        case "context.measured":
+            return `${event.tokens.toLocaleString("en-US")} 토큰`;
+        case "files.changed":
+            return `파일 ${event.files.length}개`;
+        case "turn.interrupted":
+            return "멈춤";
         case "tool.called":
             return describeCall(event.name, event.input);
         case "tool.returned":
@@ -111,7 +120,7 @@ export const eventDetail = (event: SessionEvent): string =>
         case "permission.asked":
             return describeCall(event.toolName, event.input);
         case "permission.answered":
-            return event.decision === "allow" ? "승인" : "거부";
+            return event.decision === "deny" ? "거부" : event.decision === "always" ? "항상 허용" : "승인";
         case "hook":
             return event.name;
         case "sdk.other":

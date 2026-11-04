@@ -7,7 +7,9 @@ import type { SessionEvent } from "@os-playground/session";
  * ⚠ **최상위 대화만 옮긴다.** 하위 에이전트의 메시지(`parent_tool_use_id` 가 있는 것)는 `sdk.other` 로 남긴다.
  * ⚠ 흘러나오는 조각은 글(`text_delta`)만 옮긴다. 메시지 번호는 조각에 없고 `message_start` 에만 있어서, 지금 흐르는
  *    메시지의 번호를 이 함수가 기억한다. 그래서 세션마다 `createNormalizer()` 로 새로 만든다.
- * ⚠ 사건으로 옮기지 않는 조각(`message_start` · `content_block_start` 등)은 빈 배열을 돌려준다. 녹취에도 남지 않는다.
+ * ⚠ 사건으로 옮기지 않는 조각(`content_block_start` 등)은 빈 배열을 돌려준다. 녹취에도 남지 않는다.
+ * ⚠ **문맥의 크기는 `message_start` 의 사용량에서 읽는다.** 완성된 메시지(`assistant`)의 사용량은 AI Gateway 를 지나면 0 으로
+ *    온다(2026-11-04 녹취). 흐름의 첫 조각은 모델 호출마다 하나씩 오고 입력과 캐시의 토큰을 함께 싣는다.
  */
 type Normalizer = (message: SDKMessage) => ReadonlyArray<SessionEvent>;
 
@@ -54,6 +56,8 @@ export const createNormalizer = (): Normalizer =>
                         cwd: message.cwd,
                         tools: message.tools,
                         permissionMode: message.permissionMode,
+                        slashCommands: message.slash_commands,
+                        mcpServers: message.mcp_servers.map((server) => ({ name: server.name, status: server.status })),
                     }]
                     : [other(message)];
             case "stream_event":
@@ -67,9 +71,12 @@ export const createNormalizer = (): Normalizer =>
 
                 if (event.type === "message_start")
                 {
+                    const usage = event.message.usage;
+                    const tokens = usage.input_tokens + (usage.cache_read_input_tokens ?? 0) + (usage.cache_creation_input_tokens ?? 0);
+
                     streaming = event.message.id;
 
-                    return [];
+                    return tokens > 0 ? [{ kind: "context.measured", tokens }] : [];
                 }
 
                 if (event.type === "content_block_delta" && event.delta.type === "text_delta" && streaming !== "")

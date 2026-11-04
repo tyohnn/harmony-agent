@@ -129,4 +129,70 @@ describe("세션 화면 상태", () =>
         expect(view.hooks).toEqual(["SessionStart", "UserPromptSubmit"]);
         expect(view.turns.map((turn) => turn.kind)).toEqual(["said"]);
     });
+
+    it("도는 동안 보낸 말은 대기열에 서고, 그 말을 보내면 대기열에서 빠지며, 사람이 빼면 사라진다", () =>
+    {
+        const queued = fold([started, said, { kind: "user.queued", queueId: "q1", text: "커밋해 줘" }, { kind: "user.queued", queueId: "q2", text: "푸시해 줘" }]);
+
+        expect(queued.queue.map((item) => item.text)).toEqual(["커밋해 줘", "푸시해 줘"]);
+
+        const sent = fold([started, said, { kind: "user.queued", queueId: "q1", text: "커밋해 줘" }, { kind: "user.said", text: "커밋해 줘", queueId: "q1" }]);
+
+        expect(sent.queue).toEqual([]);
+        expect(sent.turns.filter((turn) => turn.kind === "said")).toHaveLength(2);
+
+        const removed = fold([started, said, { kind: "user.queued", queueId: "q1", text: "커밋해 줘" }, { kind: "user.unqueued", queueId: "q1" }]);
+
+        expect(removed.queue).toEqual([]);
+    });
+
+    it("멈추면 쉬는 상태가 되고, 기다리던 승인을 거두며, 돌던 도구는 실패로 남고 「멈췄어요」 한 줄이 선다", () =>
+    {
+        const view = fold([started, said, edit, asked, { kind: "turn.interrupted" }]);
+
+        expect(view.status).toBe("finished");
+        expect(pendingApproval(view)).toBeUndefined();
+        expect(view.turns.flatMap((turn) => (turn.kind === "calls" ? turn.calls : []))[0]?.status).toBe("failed");
+        expect(view.turns.at(-1)).toEqual({ kind: "notice", id: "notice:3", text: "멈췄어요" });
+    });
+
+    it("항상 허용으로 답하면 승인처럼 도구가 다시 돈다", () =>
+    {
+        const view = fold([started, said, edit, { ...asked, canAlwaysAllow: true }, { kind: "permission.answered", requestId: "p1", decision: "always" }]);
+
+        expect(view.turns.flatMap((turn) => (turn.kind === "calls" ? turn.calls : []))[0]?.status).toBe("running");
+        expect(view.turns.find((turn) => turn.kind === "approval")).toMatchObject({ canAlwaysAllow: true, decision: "always" });
+    });
+
+    it("차례가 끝나며 바뀐 파일이 있으면 바뀐 파일 카드가 서고, 없으면 서지 않는다", () =>
+    {
+        const files = [{ path: "README.md", added: 3, removed: 1 }];
+        const view = fold([started, said, { kind: "files.changed", files, patch: "diff" }]);
+
+        expect(view.turns.at(-1)).toEqual({ kind: "changes", id: "changes:1", files, patch: "diff" });
+        expect(fold([started, said, { kind: "files.changed", files: [], patch: "" }]).turns.map((turn) => turn.kind)).toEqual(["said"]);
+    });
+
+    it("문맥의 크기는 마지막 모델 호출의 것이고, 할 일은 TodoWrite 의 마지막 입력이다", () =>
+    {
+        const todos = { todos: [{ content: "README 고치기", status: "in_progress", activeForm: "README 고치는 중" }, { content: 3 }] };
+        const view = fold([
+            started,
+            { kind: "context.measured", tokens: 1200 },
+            { kind: "context.measured", tokens: 5400 },
+            { kind: "tool.called", toolUseId: "t9", name: "TodoWrite", input: todos },
+        ]);
+
+        expect(view.contextTokens).toBe(5400);
+        expect(view.todos).toEqual([{ content: "README 고치기", status: "in_progress", activeForm: "README 고치는 중" }]);
+    });
+
+    it("보낸 말에 붙인 것(고른 모델 · 발췌 · 첨부)은 그 말의 줄과 다음 입력칸의 기본값에 남는다", () =>
+    {
+        const attachment = { kind: "image", name: "a.png", mediaType: "image/png", size: 10, path: ".attachments/a.png" } as const;
+        const view = fold([started, { kind: "user.said", text: "이것 봐 줘", options: { model: "haiku-5.5", effort: "low" }, excerpts: ["앞선 답"], attachments: [attachment] }]);
+
+        expect(view.turns[0]).toMatchObject({ kind: "said", excerpts: ["앞선 답"], attachments: [attachment] });
+        expect(view.lastOptions).toEqual({ model: "haiku-5.5", effort: "low" });
+    });
 });

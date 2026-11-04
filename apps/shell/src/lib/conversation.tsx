@@ -51,6 +51,9 @@ export const toConversation = (
                         onReject: () => respond(turn.requestId, "deny"),
                         pending: answering,
                     }];
+            case "changes":
+            case "notice":
+                return [];
         }
     });
 

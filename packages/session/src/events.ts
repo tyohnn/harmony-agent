@@ -6,7 +6,8 @@ import { Schema } from "effect";
  * ⚠ **SDK 의 메시지를 그대로 쓰지 않는다.** SDK 의 메시지는 판이 오를 때마다 칸이 늘고 이름이 바뀐다. 창과 녹취가
  *    그 모양에 기대면 판을 올릴 때마다 녹취를 다시 떠야 한다. 커널이 SDK 의 메시지를 이 사건으로 옮기고, 원래의 메시지는
  *    녹취의 `raw` 칸에 함께 적어 둔다.
- * ⚠ 칸을 고치면 녹취를 읽지 못하게 된다. 칸을 더할 때는 `optionalKey` 로 더해 지난 녹취도 읽히게 한다.
+ * ⚠ 칸을 고치면 녹취를 읽지 못하게 된다. 칸을 더할 때는 `optionalKey` 로 더해 지난 녹취도 읽히게 한다. 사건의 종류를 더하는
+ *    것은 괜찮다. 지난 녹취에 그 종류가 없을 뿐이다.
  */
 const Usage = Schema.Struct({
     input: Schema.Number,
@@ -17,9 +18,47 @@ const Usage = Schema.Struct({
 
 const ToolInput = Schema.Record(Schema.String, Schema.Unknown);
 
-export const Decision = Schema.Literals(["allow", "deny"]);
+/** 승인의 답. `always` 는 이 세션에서 같은 일을 다시 묻지 않게 한다(SDK 의 `updatedPermissions`) */
+export const Decision = Schema.Literals(["allow", "always", "deny"]);
 
 export type Decision = typeof Decision.Type;
+
+/** 사람이 말을 보낼 때 입력칸에서 고른 것. 실물 세션은 이 값으로 그 차례의 SDK 를 연다 */
+export const TurnOptions = Schema.Struct({
+    model: Schema.optionalKey(Schema.String),
+    effort: Schema.optionalKey(Schema.String),
+    mode: Schema.optionalKey(Schema.String),
+    ultracode: Schema.optionalKey(Schema.Boolean),
+});
+
+export type TurnOptions = typeof TurnOptions.Type;
+
+/** 말에 붙인 파일. 바이트는 작업 폴더에 두고 사건에는 이름과 자리만 적는다 */
+export const Attachment = Schema.Struct({
+    kind: Schema.Literals(["image", "file"]),
+    name: Schema.String,
+    mediaType: Schema.String,
+    size: Schema.Number,
+    path: Schema.String,
+});
+
+export type Attachment = typeof Attachment.Type;
+
+/** 사람의 말에 함께 실리는 것. 보낸 말(`user.said`)과 대기열의 말(`user.queued`)이 같은 칸을 갖는다 */
+const MessageParts = {
+    options: Schema.optionalKey(TurnOptions),
+    attachments: Schema.optionalKey(Schema.Array(Attachment)),
+    /** 앞선 답에서 골라 답글로 단 글(발췌) */
+    excerpts: Schema.optionalKey(Schema.Array(Schema.String)),
+} as const;
+
+const ChangedFile = Schema.Struct({
+    path: Schema.String,
+    added: Schema.Number,
+    removed: Schema.Number,
+});
+
+export type ChangedFile = typeof ChangedFile.Type;
 
 export const SessionEvent = Schema.Union([
     /** SDK 가 세션을 열었다. 모델과 도구 목록은 SDK 가 알려 준 그대로다 */
@@ -30,10 +69,27 @@ export const SessionEvent = Schema.Union([
         cwd: Schema.String,
         tools: Schema.Array(Schema.String),
         permissionMode: Schema.String,
+        slashCommands: Schema.optionalKey(Schema.Array(Schema.String)),
+        mcpServers: Schema.optionalKey(Schema.Array(Schema.Struct({ name: Schema.String, status: Schema.String }))),
     }),
+    /** 사람이 말했다. 대기열에서 꺼낸 말이면 `queueId` 가 그 자리를 가리킨다 */
     Schema.Struct({
         kind: Schema.Literal("user.said"),
         text: Schema.String,
+        queueId: Schema.optionalKey(Schema.String),
+        ...MessageParts,
+    }),
+    /** 차례가 도는 동안 보낸 말. 차례가 끝나면 차례대로 `user.said` 가 된다 */
+    Schema.Struct({
+        kind: Schema.Literal("user.queued"),
+        queueId: Schema.String,
+        text: Schema.String,
+        ...MessageParts,
+    }),
+    /** 사람이 대기열에서 뺀 말 */
+    Schema.Struct({
+        kind: Schema.Literal("user.unqueued"),
+        queueId: Schema.String,
     }),
     /** 답의 글이 흘러나오는 조각. 같은 `messageId` · `index` 의 `assistant.text` 가 오면 그것이 정본이다 */
     Schema.Struct({
@@ -47,6 +103,11 @@ export const SessionEvent = Schema.Union([
         messageId: Schema.String,
         index: Schema.Number,
         text: Schema.String,
+    }),
+    /** 모델 호출 한 번이 읽은 문맥의 크기(입력 · 캐시에서 읽은 것 · 캐시에 쓴 것의 합) */
+    Schema.Struct({
+        kind: Schema.Literal("context.measured"),
+        tokens: Schema.Number,
     }),
     Schema.Struct({
         kind: Schema.Literal("tool.called"),
@@ -67,6 +128,8 @@ export const SessionEvent = Schema.Union([
         toolUseId: Schema.String,
         toolName: Schema.String,
         input: ToolInput,
+        /** SDK 가 「다시 묻지 않기」에 쓸 규칙(`suggestions`)을 함께 주었다 */
+        canAlwaysAllow: Schema.optionalKey(Schema.Boolean),
     }),
     Schema.Struct({
         kind: Schema.Literal("permission.answered"),
@@ -79,6 +142,25 @@ export const SessionEvent = Schema.Union([
         name: Schema.String,
         input: Schema.Unknown,
     }),
+    /**
+     * 화면이 쓰지 않는 SDK 메시지(상태 · 재시도 · 하위 에이전트의 말 등). 녹취의 `raw` 에 원래 메시지가 남는다.
+     * 흘러나오는 조각 중 글이 아닌 것은 너무 많아 이것으로도 적지 않는다.
+     */
+    Schema.Struct({
+        kind: Schema.Literal("sdk.other"),
+        type: Schema.String,
+        subtype: Schema.optionalKey(Schema.String),
+    }),
+    /** 차례가 끝난 뒤 작업 폴더에서 바뀐 파일. 처음 복사한 본보기와 견준다. `patch` 는 길면 잘린다 */
+    Schema.Struct({
+        kind: Schema.Literal("files.changed"),
+        files: Schema.Array(ChangedFile),
+        patch: Schema.String,
+    }),
+    /** 사람이 차례를 멈췄다 */
+    Schema.Struct({
+        kind: Schema.Literal("turn.interrupted"),
+    }),
     Schema.Struct({
         kind: Schema.Literal("session.finished"),
         subtype: Schema.String,
@@ -89,16 +171,7 @@ export const SessionEvent = Schema.Union([
         usage: Usage,
         result: Schema.optionalKey(Schema.String),
     }),
-    /**
-     * 화면이 쓰지 않는 SDK 메시지(상태 · 재시도 · 하위 에이전트의 말 등). 녹취의 `raw` 에 원래 메시지가 남는다.
-     * 흘러나오는 조각 중 글이 아닌 것은 너무 많아 이것으로도 적지 않는다.
-     */
-    Schema.Struct({
-        kind: Schema.Literal("sdk.other"),
-        type: Schema.String,
-        subtype: Schema.optionalKey(Schema.String),
-    }),
-    /** 세션이 결과 없이 끝났다. SDK 를 띄우지 못했거나 녹취가 없을 때 온다 */
+    /** 차례가 결과 없이 끝났다. SDK 를 띄우지 못했거나 녹취가 없을 때 온다 */
     Schema.Struct({
         kind: Schema.Literal("session.failed"),
         message: Schema.String,

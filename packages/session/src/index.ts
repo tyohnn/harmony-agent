@@ -1,7 +1,10 @@
-export { Decision, SessionEvent, TimedEvent } from "./events";
+export { Attachment, Decision, SessionEvent, TimedEvent, TurnOptions } from "./events";
+export type { ChangedFile } from "./events";
 export { approvalItems, approvalTitle, callTarget, describeCall, eventDetail, formatInput } from "./describe";
 export type { ApprovalItem } from "./describe";
+export { DEFAULT_EFFORT, DEFAULT_MODE, DEFAULT_MODEL, EFFORTS, effortOf, modeOf, MODELS, modelById, modelOf, MODES } from "./models";
+export type { EffortChoice, ModeChoice, ModelChoice } from "./models";
 export { CWD, decodeRecording, encodeLine, RecordingEntry, RecordingHeader, ROOT, samePrompt, splitTurns } from "./recording";
 export type { Places, RecordedTurn, Recording, RecordingResult } from "./recording";
-export { fold, initialView, pendingApproval, reduce } from "./view";
-export type { Call, CallStatus, SessionResult, SessionStatus, SessionView, Turn } from "./view";
+export { fold, initialView, isBusy, pendingApproval, reduce, todosOf } from "./view";
+export type { Call, CallStatus, QueuedMessage, SessionResult, SessionStatus, SessionView, Todo, Turn } from "./view";
