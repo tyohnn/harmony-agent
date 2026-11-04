@@ -10,10 +10,13 @@ const nextConfig: NextConfig =
         "@os-playground/blocks",
         "@os-playground/session",
         "@os-playground/kernel",
+        "@os-playground/agents",
+        "@os-playground/store",
     ],
 
     // ⚠ Agent SDK 는 묶지 않는다. 제 패키지 옆의 실행 파일(플랫폼별 패키지의 `claude`)을 찾아 띄우므로, 묶으면 그 경로를 잃는다
-    serverExternalPackages: ["@anthropic-ai/claude-agent-sdk"],
+    // ⚠ pg 도 묶지 않는다. 고르는 네이티브 모듈(pg-native)을 찾다가 빌드가 경고로 덮인다
+    serverExternalPackages: ["@anthropic-ai/claude-agent-sdk", "pg"],
 
     // ⚠ Cache Components 를 처음부터 켠다. 요청 데이터를 <Suspense> 밖에서 읽으면 빌드가 실패한다.
     cacheComponents: true,

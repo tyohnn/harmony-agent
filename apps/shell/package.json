@@ -14,10 +14,12 @@
     },
     "dependencies": {
         "@base-ui/react": "1.8.0",
+        "@os-playground/agents": "*",
         "@os-playground/blocks": "*",
         "@os-playground/kernel": "*",
         "@os-playground/session": "*",
         "@os-playground/shared": "*",
+        "@os-playground/store": "*",
         "@os-playground/ui": "*",
         "class-variance-authority": "0.7.1",
         "cn": "0.2.5",
