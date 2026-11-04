@@ -3,32 +3,59 @@ import { Schema } from "effect";
 /**
  * 정의. Managed Agents 의 Agent 처럼 버전이 쌓이는 설정이다(`POST /v1/agents` · `POST /v1/agents/{id}`).
  *
- * ⚠ **칸은 Managed Agents 의 것을 빌린다.** 이름 · 설명 · 모델(`{id, effort}`) · 시스템 프롬프트 · 도구와 권한 정책 ·
- *    MCP 서버 · 스킬. 여기에 Agent SDK 의 권한 방식과 훅을 더한다. 실행이 Anthropic 컨테이너가 아니라 클로드 코드이기 때문이다.
+ * ⚠ **칸의 이름과 모양은 Managed Agents 의 요청 본문 그대로다**(snake_case). Console 의 「원본」처럼 설정을 그대로 보이고,
+ *    나중에 Managed Agents 로 옮길 때 고치지 않고 넘기려는 것이다.
+ *    - 도구: `agent_toolset_20260401`(기본 제공 도구 여덟) · `mcp_toolset`(MCP 서버 하나의 도구). 도구마다 `enabled` 와
+ *      `permission_policy`(`always_allow` · `always_ask` · `auto`)를 `default_config` 와 `configs` 로 준다.
+ *    - MCP 서버: `{ type: "url", name, url }`. 자격 증명은 정의에 두지 않는다(Managed Agents 의 vault 자리, 7단계).
+ * ⚠ **우리가 더한 칸은 둘이다.** Agent SDK 의 권한 방식(`permission_mode`)과 훅(`hooks`). 실행이 Anthropic 컨테이너가 아니라
+ *    클로드 코드이기 때문이다.
  * ⚠ **바꾸면 새 버전이 선다.** 버전은 1 부터 차례로 붙고, 지난 버전은 고치지 않는다. 아무것도 바뀌지 않은 고침은 지금 버전을
  *    그대로 돌려준다. 고칠 때 버전을 주면 지금 버전과 다를 때 거절한다(낙관적 동시성).
- * ⚠ 도구의 권한 정책은 Managed Agents 의 `always_allow` · `always_ask` 에 `never` 를 더했다. 정책이 없는 도구는 권한 방식이 정한다.
  */
-export const ToolPolicy = Schema.Literals(["always_allow", "always_ask", "never"]);
+export const PermissionPolicy = Schema.Struct({ type: Schema.Literals(["always_allow", "always_ask", "auto"]) });
 
-export type ToolPolicy = typeof ToolPolicy.Type;
+export type PermissionPolicy = typeof PermissionPolicy.Type;
+
+const ToolDefault = Schema.Struct({ enabled: Schema.optionalKey(Schema.Boolean), permission_policy: Schema.optionalKey(PermissionPolicy) });
+
+const ToolConfig = Schema.Struct({ name: Schema.String, enabled: Schema.optionalKey(Schema.Boolean), permission_policy: Schema.optionalKey(PermissionPolicy) });
+
+export const AGENT_TOOLSET = "agent_toolset_20260401";
+
+export const AgentToolset = Schema.Struct({
+    type: Schema.Literal(AGENT_TOOLSET),
+    default_config: Schema.optionalKey(ToolDefault),
+    configs: Schema.optionalKey(Schema.Array(ToolConfig)),
+});
+
+export type AgentToolset = typeof AgentToolset.Type;
+
+export const McpToolset = Schema.Struct({
+    type: Schema.Literal("mcp_toolset"),
+    mcp_server_name: Schema.String,
+    default_config: Schema.optionalKey(ToolDefault),
+    configs: Schema.optionalKey(Schema.Array(ToolConfig)),
+});
+
+export type McpToolset = typeof McpToolset.Type;
+
+export const McpServer = Schema.Struct({ type: Schema.Literal("url"), name: Schema.String, url: Schema.String });
+
+export type McpServer = typeof McpServer.Type;
 
 export const PermissionMode = Schema.Literals(["auto", "default", "acceptEdits", "plan", "bypassPermissions"]);
-
-export const McpServer = Schema.Union([
-    Schema.Struct({ name: Schema.String, type: Schema.Literal("stdio"), command: Schema.String, args: Schema.optionalKey(Schema.Array(Schema.String)) }),
-    Schema.Struct({ name: Schema.String, type: Schema.Literal("http"), url: Schema.String }),
-]);
 
 export const AgentConfig = Schema.Struct({
     name: Schema.String,
     description: Schema.optionalKey(Schema.String),
     model: Schema.Struct({ id: Schema.String, effort: Schema.optionalKey(Schema.String) }),
     system: Schema.optionalKey(Schema.String),
-    tools: Schema.Array(Schema.Struct({ name: Schema.String, policy: ToolPolicy })),
-    permissionMode: Schema.optionalKey(PermissionMode),
-    mcpServers: Schema.Array(McpServer),
-    skills: Schema.Array(Schema.String),
+    tools: Schema.Array(Schema.Union([AgentToolset, McpToolset])),
+    mcp_servers: Schema.Array(McpServer),
+    skills: Schema.Array(Schema.Struct({ skill_id: Schema.String })),
+    /** Agent SDK 의 권한 방식. 비우면 입력칸에서 고른 것을 쓴다 */
+    permission_mode: Schema.optionalKey(PermissionMode),
     /** Agent SDK 훅. 사건 이름과 부를 명령 */
     hooks: Schema.Array(Schema.Struct({ event: Schema.String, command: Schema.String })),
 });
@@ -91,5 +118,19 @@ export const updateOutcome = (current: AgentVersion, next: AgentConfig, expected
     return sameConfig(current.config, next) ? { kind: "unchanged" } : { kind: "created", version: current.version + 1 };
 };
 
-/** 빈 정의. 모델만 고르면 클로드 코드의 기본 세션과 같다 */
-export const blankConfig = (name: string, model = "opus-5.5"): AgentConfig => ({ name, model: { id: model }, tools: [], mcpServers: [], skills: [], hooks: [] });
+/**
+ * 빈 정의. Console 의 「빈 에이전트에서 시작」과 같이 기본 제공 도구를 켜고 권한은 자동으로 두되, 웹 도구 둘은 끈다.
+ * Managed Agents 가 권하는 시작점이다(웹 도구는 필요할 때만 켠다).
+ */
+export const blankConfig = (name: string, model = "claude-opus-5-5"): AgentConfig => ({
+    name,
+    model: { id: model },
+    tools: [{
+        type: AGENT_TOOLSET,
+        default_config: { enabled: true, permission_policy: { type: "auto" } },
+        configs: [{ name: "web_fetch", enabled: false }, { name: "web_search", enabled: false }],
+    }],
+    mcp_servers: [],
+    skills: [],
+    hooks: [],
+});

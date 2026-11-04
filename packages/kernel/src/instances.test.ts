@@ -4,11 +4,11 @@ import { join } from "node:path";
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { blankConfig } from "@os-playground/agents";
+import { blankConfig, withMcpChoice, withMcpServer, withoutAgentToolset, withToolChoice } from "@os-playground/agents";
 import { encodeLine, type RecordingEntry, type SessionEvent } from "@os-playground/session";
 
 import { readConfig, type KernelConfig } from "./config";
-import { createAgent, definitionOptions, hire, instanceMemory, memoryDirOf, updateAgent } from "./instances";
+import { createAgent, definitionOptions, hire, instanceMemory, memoryDirOf, mustAsk, updateAgent } from "./instances";
 import { answer, flushSession, forgetSessions, startInstanceSession, subscribe } from "./sessions";
 
 /**
@@ -177,20 +177,25 @@ describe("정의와 인스턴스", () =>
         });
     });
 
-    it("정의의 버전은 SDK 선택으로 옮겨진다: 프롬프트 뒤에 메모리의 자리, 도구 정책, MCP, 훅", () =>
+    it("정의의 버전은 SDK 선택으로 옮겨진다: 프롬프트 뒤에 메모리의 자리, 기본 제공 도구와 MCP 의 권한, 훅", () =>
     {
-        const options = definitionOptions({
-            ...blankConfig("리뷰어"),
-            system: "꼼꼼히 봐요.",
-            tools: [{ name: "Read", policy: "always_allow" }, { name: "Bash", policy: "never" }, { name: "Edit", policy: "always_ask" }],
-            mcpServers: [{ name: "docs", type: "http", url: "https://example.com/mcp" }],
-            hooks: [{ event: "PostToolUse", command: "echo done" }],
-        }, { name: "리뷰어" });
+        const base = withMcpServer(withMcpServer({ ...blankConfig("리뷰어"), system: "꼼꼼히 봐요.", hooks: [{ event: "PostToolUse", command: "echo done" }] }, { name: "docs", url: "https://example.com/mcp" }), { name: "linear", url: "https://mcp.linear.app/mcp" });
+        const definition = withMcpChoice(withToolChoice(withToolChoice(withToolChoice(base, "read", "always_allow"), "bash", "always_ask"), "edit", "off"), "linear", "always_allow");
+        const options = definitionOptions(definition, { name: "리뷰어" });
 
         expect(options.appendSystemPrompt).toMatch(/^꼼꼼히 봐요\.\n\n메모리 저장소 「리뷰어」가 작업 폴더의 \.memory\/리뷰어\/ 에 있습니다/);
-        expect(options.allowedTools).toEqual(["Read"]);
-        expect(options.disallowedTools).toEqual(["Bash"]);
-        expect(options.mcpServers).toEqual({ docs: { type: "http", url: "https://example.com/mcp" } });
+        expect(options.allowedTools).toEqual(["Read", "mcp__linear"]);
+        expect(options.disallowedTools).toEqual(["Edit", "WebFetch", "WebSearch"]);
+        expect(options.alwaysAsk).toEqual(["Bash", "mcp__docs__"]);
+        expect(options.mcpServers).toEqual({ docs: { type: "http", url: "https://example.com/mcp" }, linear: { type: "http", url: "https://mcp.linear.app/mcp" } });
         expect(options.hooks).toEqual({ PostToolUse: [{ hooks: [{ type: "command", command: "echo done" }] }] });
+    });
+
+    it("늘 묻는 도구는 이름이 같거나, MCP 서버 줄이면 그 서버의 도구 모두다. 기본 제공 도구 묶음을 빼면 여덟을 모두 끈다", () =>
+    {
+        expect(mustAsk(["Bash", "mcp__docs__"], "Bash")).toBe(true);
+        expect(mustAsk(["Bash", "mcp__docs__"], "mcp__docs__search")).toBe(true);
+        expect(mustAsk(["Bash", "mcp__docs__"], "mcp__linear__list")).toBe(false);
+        expect(definitionOptions(withoutAgentToolset(blankConfig("가")), undefined).disallowedTools).toHaveLength(8);
     });
 });

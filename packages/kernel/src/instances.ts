@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, wri
 import { homedir } from "node:os";
 import { dirname, join, relative, sep } from "node:path";
 
-import { fitsMemory, MEMORY_DIR, memoryNote, validMemoryPath, type Agent, type AgentConfig, type AgentVersion, type Instance, type MemoryStore } from "@os-playground/agents";
+import { BUILTIN_TOOLS, fitsMemory, mcpChoice, MEMORY_DIR, memoryNote, toolChoice, validMemoryPath, type Agent, type AgentConfig, type AgentVersion, type Instance, type MemoryStore, type ToolChoice } from "@os-playground/agents";
 
 import { ensureTenant, readConfig, type KernelConfig } from "./config";
 import { seedFolder } from "./workspace";
@@ -156,8 +156,11 @@ export const pushMemory = async (instance: Instance, sessionId: string, config: 
  * 정의의 버전을 Agent SDK 의 선택으로 옮긴다.
  *
  * - 시스템 프롬프트: 클로드 코드의 기본 프롬프트 뒤에 정의의 프롬프트와 메모리 저장소의 자리를 덧붙인다.
- * - 도구: `always_allow` 는 묻지 않고(`allowedTools`), `never` 는 쓰지 못한다(`disallowedTools`). `always_ask` 는 권한 방식이 정한다.
- * - MCP 서버 · 훅: SDK 의 `mcpServers` 와 세션 설정의 `hooks` 로 넘긴다.
+ * - 기본 제공 도구(`agent_toolset_20260401`): Managed Agents 의 이름을 클로드 코드의 도구로 옮긴다(bash → Bash 등).
+ *   늘 허용은 `allowedTools`, 끄기는 `disallowedTools`, 늘 묻기는 PreToolUse 훅이 「묻기」로 돌려보낸다(`alwaysAsk`).
+ *   자동은 그대로 두어 클로드 코드의 권한 방식(「자동」이면 분류기)이 정한다. 묶음을 뺐으면 여덟을 모두 끈다.
+ * - MCP(`mcp_toolset`): 서버 하나의 도구 묶음은 `mcp__<서버>` 로, 도구 하나는 `mcp__<서버>__<도구>` 로 옮긴다. 서버는 HTTP 로 붙는다.
+ * - 훅: 세션 설정의 `hooks` 로 넘긴다.
  *
  * ⚠ 모델 · 노력 · 권한 방식은 정의가 기본값을 주고, 사람이 입력칸에서 고른 것이 이긴다(`NewSession` 이 정의의 값으로 채운다).
  * ⚠ 스킬은 장부에만 둔다. SDK 에 넘기는 일은 실물 녹취로 확인한 뒤에 한다.
@@ -167,14 +170,74 @@ export interface DefinitionOptions
     readonly appendSystemPrompt: string;
     readonly allowedTools: ReadonlyArray<string>;
     readonly disallowedTools: ReadonlyArray<string>;
-    readonly mcpServers: Readonly<Record<string, { type: "stdio"; command: string; args: Array<string> } | { type: "http"; url: string }>>;
+    /** 늘 묻는 도구. 이름 그대로이거나, `__` 로 끝나면 그 이름으로 시작하는 도구 모두다 */
+    readonly alwaysAsk: ReadonlyArray<string>;
+    readonly mcpServers: Readonly<Record<string, { type: "http"; url: string }>>;
     readonly hooks: Readonly<Record<string, Array<{ hooks: Array<{ type: "command"; command: string }> }>>>;
 }
 
-export const definitionOptions = (definition: AgentConfig, memory: Pick<MemoryStore, "name" | "description"> | undefined): DefinitionOptions => ({
-    appendSystemPrompt: [definition.system ?? "", memory === undefined ? "" : memoryNote(memory)].filter((part) => part.trim() !== "").join("\n\n"),
-    allowedTools: definition.tools.filter((tool) => tool.policy === "always_allow").map((tool) => tool.name),
-    disallowedTools: definition.tools.filter((tool) => tool.policy === "never").map((tool) => tool.name),
-    mcpServers: Object.fromEntries(definition.mcpServers.map((server) => [server.name, server.type === "stdio" ? { type: "stdio" as const, command: server.command, args: [...(server.args ?? [])] } : { type: "http" as const, url: server.url }])),
-    hooks: definition.hooks.reduce<Record<string, Array<{ hooks: Array<{ type: "command"; command: string }> }>>>((all, hook) => ({ ...all, [hook.event]: [...(all[hook.event] ?? []), { hooks: [{ type: "command", command: hook.command }] }] }), {}),
-});
+interface Placed
+{
+    readonly allowed: Array<string>;
+    readonly disallowed: Array<string>;
+    readonly ask: Array<string>;
+}
+
+const place = (into: Placed, name: string, choice: ToolChoice): void =>
+{
+    switch (choice)
+    {
+        case "always_allow":
+            into.allowed.push(name);
+            break;
+        case "off":
+            into.disallowed.push(name);
+            break;
+        case "always_ask":
+            into.ask.push(name);
+            break;
+        case "auto":
+            break;
+    }
+};
+
+export const definitionOptions = (definition: AgentConfig, memory: Pick<MemoryStore, "name" | "description"> | undefined): DefinitionOptions =>
+{
+    const placed: Placed = { allowed: [], disallowed: [], ask: [] };
+
+    for (const tool of BUILTIN_TOOLS)
+    {
+        place(placed, tool.sdk, toolChoice(definition, tool.name));
+    }
+
+    for (const toolset of definition.tools)
+    {
+        if (toolset.type !== "mcp_toolset")
+        {
+            continue;
+        }
+
+        const prefix = `mcp__${toolset.mcp_server_name}`;
+        const whole = mcpChoice(definition, toolset.mcp_server_name);
+
+        place(placed, whole === "always_ask" ? `${prefix}__` : prefix, whole);
+
+        for (const config of toolset.configs ?? [])
+        {
+            place(placed, `${prefix}__${config.name}`, config.enabled === false ? "off" : (config.permission_policy?.type ?? whole));
+        }
+    }
+
+    return {
+        appendSystemPrompt: [definition.system ?? "", memory === undefined ? "" : memoryNote(memory)].filter((part) => part.trim() !== "").join("\n\n"),
+        allowedTools: placed.allowed,
+        disallowedTools: placed.disallowed,
+        alwaysAsk: placed.ask,
+        mcpServers: Object.fromEntries(definition.mcp_servers.map((server) => [server.name, { type: "http" as const, url: server.url }])),
+        hooks: definition.hooks.reduce<Record<string, Array<{ hooks: Array<{ type: "command"; command: string }> }>>>((all, hook) => ({ ...all, [hook.event]: [...(all[hook.event] ?? []), { hooks: [{ type: "command", command: hook.command }] }] }), {}),
+    };
+};
+
+/** 늘 묻는 도구인지. 이름이 같거나, `__` 로 끝나는 줄이면 그 이름으로 시작하는지 본다 */
+export const mustAsk = (alwaysAsk: ReadonlyArray<string>, toolName: string): boolean =>
+    alwaysAsk.some((rule) => (rule.endsWith("__") ? toolName.startsWith(rule) : toolName === rule));

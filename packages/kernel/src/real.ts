@@ -5,7 +5,7 @@ import { effortOf, modelOf, modeOf, type Attachment, type TurnOptions } from "@o
 
 import { composePrompt, imageBlocks } from "./attachments";
 import type { KernelConfig } from "./config";
-import type { DefinitionOptions } from "./instances";
+import { mustAsk, type DefinitionOptions } from "./instances";
 import { createNormalizer } from "./normalize";
 import type { RunContext } from "./run";
 
@@ -89,10 +89,17 @@ export const runReal = async (context: RunContext, config: KernelConfig, turn: R
     const settings = { ...(chosen.settings ?? {}), ...(definition === undefined || Object.keys(definition.hooks).length === 0 ? {} : { hooks: { ...definition.hooks } }) };
     let finished = false;
 
+    // ⚠ 정의가 늘 묻기로 둔 도구는 PreToolUse 에서 「묻기」로 돌려보낸다. 권한 방식이 「자동」이어도 사람에게 묻는다
+    const alwaysAsk = definition?.alwaysAsk ?? [];
     const hooks = Object.fromEntries(OBSERVED.map((name): [HookEvent, HookCallbackMatcher[]] => [name, [{
         hooks: [async (input) =>
         {
             context.emit({ kind: "hook", name, input });
+
+            if (name === "PreToolUse" && "tool_name" in input && typeof input.tool_name === "string" && mustAsk(alwaysAsk, input.tool_name))
+            {
+                return { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "ask", permissionDecisionReason: "정의의 도구 정책이 늘 묻기예요." } };
+            }
 
             return {};
         }],

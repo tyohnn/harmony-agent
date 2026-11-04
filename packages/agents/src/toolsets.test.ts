@@ -1,0 +1,79 @@
+import { describe, expect, it } from "vitest";
+
+import { blankConfig } from "./definition";
+import { fromDescription, mcpChoice, toolChoice, withAgentToolset, withAllTools, withMcpChoice, withMcpServer, withoutAgentToolset, withoutMcpServer, withToolChoice } from "./toolsets";
+
+describe("도구 권한", () =>
+{
+    it("빈 정의는 기본 제공 도구를 자동으로 켜고 웹 도구 둘은 끈다", () =>
+    {
+        const config = blankConfig("리뷰어");
+
+        expect(toolChoice(config, "bash")).toBe("auto");
+        expect(toolChoice(config, "web_fetch")).toBe("off");
+        expect(toolChoice(config, "web_search")).toBe("off");
+    });
+
+    it("한 도구의 권한은 그 도구의 줄 → 기본값 → Managed Agents 의 기본값(늘 허용) 차례로 정한다", () =>
+    {
+        const bare = { ...blankConfig("가"), tools: [{ type: "agent_toolset_20260401" as const }] };
+
+        expect(toolChoice(bare, "read")).toBe("always_allow");
+        expect(toolChoice(withToolChoice(bare, "bash", "always_ask"), "bash")).toBe("always_ask");
+        expect(toolChoice(withToolChoice(bare, "bash", "always_ask"), "read")).toBe("always_allow");
+    });
+
+    it("도구 하나의 권한을 바꾸면 그 줄만 바뀌고, 모두 바꾸기는 도구마다의 줄을 지우고 기본값만 남긴다", () =>
+    {
+        const one = withToolChoice(blankConfig("가"), "web_fetch", "always_ask");
+
+        expect(toolChoice(one, "web_fetch")).toBe("always_ask");
+        expect(toolChoice(one, "web_search")).toBe("off");
+
+        const all = withAllTools(one, "always_allow");
+
+        expect(all.tools).toEqual([{ type: "agent_toolset_20260401", default_config: { enabled: true, permission_policy: { type: "always_allow" } } }]);
+        expect(toolChoice(withAllTools(one, "off"), "bash")).toBe("off");
+    });
+
+    it("기본 제공 도구 묶음을 빼면 모두 끈 것이고, 다시 더하면 빈 정의의 시작점으로 돌아간다", () =>
+    {
+        const without = withoutAgentToolset(blankConfig("가"));
+
+        expect(toolChoice(without, "read")).toBe("off");
+        expect(toolChoice(withAgentToolset(without), "read")).toBe("auto");
+    });
+});
+
+describe("MCP 서버", () =>
+{
+    it("MCP 서버를 더하면 그 서버의 도구 묶음이 늘 묻기로 서고, 권한을 바꾸면 그 서버의 기본값이 바뀐다", () =>
+    {
+        const added = withMcpServer(blankConfig("가"), { name: "sentry", url: "https://mcp.sentry.dev/mcp" });
+
+        expect(added.mcp_servers).toEqual([{ type: "url", name: "sentry", url: "https://mcp.sentry.dev/mcp" }]);
+        expect(mcpChoice(added, "sentry")).toBe("always_ask");
+        expect(mcpChoice(withMcpChoice(added, "sentry", "auto"), "sentry")).toBe("auto");
+    });
+
+    it("같은 이름으로 다시 더하면 주소만 바뀌고, 빼면 서버와 그 도구 묶음이 함께 빠진다", () =>
+    {
+        const once = withMcpServer(blankConfig("가"), { name: "linear", url: "https://a" });
+        const twice = withMcpServer(withMcpChoice(once, "linear", "always_allow"), { name: "linear", url: "https://b" });
+
+        expect(twice.mcp_servers).toEqual([{ type: "url", name: "linear", url: "https://b" }]);
+        expect(mcpChoice(twice, "linear")).toBe("always_allow");
+        expect(withoutMcpServer(twice, "linear")).toMatchObject({ mcp_servers: [], tools: [{ type: "agent_toolset_20260401" }] });
+    });
+});
+
+describe("설명으로 짓는 초안", () =>
+{
+    it("첫 문장이 이름이 되고, 설명 전체가 설명과 시스템 프롬프트로 간다", () =>
+    {
+        const draft = fromDescription("코드를 리뷰하는 에이전트. 바꾼 이유를 늘 묻는다");
+
+        expect(draft).toMatchObject({ name: "코드를 리뷰하는 에이전트", description: "코드를 리뷰하는 에이전트. 바꾼 이유를 늘 묻는다", system: "코드를 리뷰하는 에이전트. 바꾼 이유를 늘 묻는다" });
+        expect(fromDescription("가".repeat(40)).name).toHaveLength(30);
+    });
+});
