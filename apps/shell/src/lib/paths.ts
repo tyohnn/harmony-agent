@@ -13,7 +13,11 @@ export const paths = {
     projects: (): string => "/projects",
     project: (id: string): string => `/projects/${enc(id)}`,
     scheduled: (): string => "/scheduled",
-    customize: (): string => "/customize",
+    agents: (): string => "/agents",
+    newAgent: (): string => "/agents/new",
+    agent: (id: string): string => `/agents/${enc(id)}`,
+    /** 이 정의로 배포를 만드는 화면 */
+    deploy: (agentId: string): string => `/agents/${enc(agentId)}/deploy`,
     /** 새 세션을 열고 목록을 읽는 창구 */
     sessionsApi: (project?: string): string => (project === undefined ? "/api/sessions" : `/api/sessions?project=${enc(project)}`),
     /** 세션 하나의 꼬리표(이름 · 보관 · 고정 · 지우기) */
@@ -36,8 +40,10 @@ export const paths = {
     sessionsAs: (instanceId: string): string => `/sessions?instance=${enc(instanceId)}`,
     agentsApi: (): string => "/api/agents",
     agentApi: (id: string): string => `/api/agents/${enc(id)}`,
+    agentSessionsApi: (id: string): string => `/api/agents/${enc(id)}/sessions`,
     hireApi: (id: string): string => `/api/agents/${enc(id)}/instances`,
     instancesApi: (): string => "/api/instances",
+    runDeploymentApi: (id: string): string => `/api/deployments/${enc(id)}/run`,
     instanceMemoryApi: (id: string): string => `/api/instances/${enc(id)}/memory`,
 };
 

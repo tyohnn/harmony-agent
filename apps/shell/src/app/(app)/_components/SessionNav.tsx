@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@os-playground/ui/components/collapsible";
 import { SidebarGroupLabel, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@os-playground/ui/components/sidebar";
-import { Briefcase, ChevronDown, Clock, Folder, Layers, Plus, Search } from "@os-playground/ui/icons";
+import { Bot, ChevronDown, Clock, Folder, Layers, Plus, Search } from "@os-playground/ui/icons";
 
 import { SearchDialog } from "@/components/search/SearchDialog";
 import { paths, projectIdOf, sessionIdOf } from "@/lib/paths";
@@ -15,7 +15,8 @@ import type { SearchItem } from "@/lib/search";
 /**
  * 사이드바. 실물 클로드 코드 앱의 사이드바를 따른다(화면 사진, 2026-11-04).
  *
- * 위: 새로 만들기 · 검색 · 프로젝트(베타) · 예약됨 · 사용자 지정. 실물의 「아티팩트」는 이 창에서 뺐다(사람의 요청).
+ * 위: 새로 만들기 · 검색 · 프로젝트(베타) · 예약됨 · 에이전트. 실물의 「아티팩트」는 이 창에서 뺐고, 「사용자 지정」 자리는
+ *    정의와 인스턴스를 다루는 「에이전트」로 바꿨다(사람의 요청).
  * 가운데: 고정됨 ▾(고정한 프로젝트와 세션) · 최근 항목 ▾(프로젝트에 속하지 않은 세션)
  *
  * ⚠ 주소가 바뀔 때마다 목록을 다시 읽는다. 새 세션을 열면 그 세션의 화면으로 옮겨 가므로, 그때 다시 읽으면 방금 연 세션이 선다.
@@ -61,7 +62,7 @@ const readList = async <T,>(url: string, guard: (value: unknown) => value is T):
 const TOP = [
     { label: "프로젝트", note: "베타", href: paths.projects(), icon: Layers },
     { label: "예약됨", href: paths.scheduled(), icon: Clock },
-    { label: "사용자 지정", href: paths.customize(), icon: Briefcase },
+    { label: "에이전트", href: paths.agents(), icon: Bot },
 ] as const;
 
 function Section({ label, children }: { readonly label: string; readonly children: React.ReactNode })

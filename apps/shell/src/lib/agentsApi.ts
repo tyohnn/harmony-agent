@@ -13,10 +13,21 @@ export type AgentRow = typeof AgentRow.Type;
 
 const Version = Schema.Struct({ version: Schema.Number, createdAt: Schema.String, config: AgentConfig });
 
-const InstanceRow = Schema.Struct({ id: Schema.String, name: Schema.String, home: Schema.String, hiredAt: Schema.String });
+const InstanceRow = Schema.Struct({
+    id: Schema.String,
+    name: Schema.String,
+    home: Schema.String,
+    hiredAt: Schema.String,
+    agentVersion: Schema.optionalKey(Schema.Number),
+    initialMessage: Schema.optionalKey(Schema.String),
+    budgetUsd: Schema.optionalKey(Schema.Number),
+    schedule: Schema.optionalKey(Schema.Struct({ type: Schema.Literal("cron"), expression: Schema.String, timezone: Schema.String })),
+});
+
+export type DeploymentRow = typeof InstanceRow.Type;
 
 export const AgentDetail = Schema.Struct({
-    agent: Schema.Struct({ id: Schema.String, version: Schema.Number, config: AgentConfig }),
+    agent: Schema.Struct({ id: Schema.String, version: Schema.Number, config: AgentConfig, createdAt: Schema.String, updatedAt: Schema.String }),
     versions: Schema.Array(Version),
     instances: Schema.Array(InstanceRow),
 });
@@ -90,8 +101,35 @@ export const saveAgent = async (id: string, config: AgentConfig, version: number
     return Option.isSome(decoded) ? { kind: "saved", version: decoded.value.version } : { kind: "failed" };
 };
 
-export const hireInstance = (agentId: string, name: string): Promise<{ readonly id: string } | undefined> =>
-    read(Schema.Struct({ id: Schema.String }), paths.hireApi(agentId), json("POST", { name }));
+export interface DeploymentDraft
+{
+    readonly name: string;
+    readonly agentVersion?: number;
+    readonly initialMessage?: string;
+    readonly budgetUsd?: number;
+    readonly schedule?: { readonly type: "cron"; readonly expression: string; readonly timezone: string };
+}
+
+/** 배포를 만든다(코드 안에서는 고용 · 인스턴스) */
+export const createDeployment = (agentId: string, draft: DeploymentDraft): Promise<{ readonly id: string } | undefined> =>
+    read(Schema.Struct({ id: Schema.String }), paths.hireApi(agentId), json("POST", draft));
+
+/** 배포를 지금 실행한다. 연 세션의 번호를 돌려준다 */
+export const runDeployment = (id: string): Promise<{ readonly id: string } | undefined> =>
+    read(Schema.Struct({ id: Schema.String }), paths.runDeploymentApi(id), { method: "POST" });
+
+export const AgentSession = Schema.Struct({
+    id: Schema.String,
+    title: Schema.String,
+    status: Schema.String,
+    updatedAt: Schema.String,
+    instanceName: Schema.String,
+    agentVersion: Schema.optionalKey(Schema.Number),
+});
+
+export type AgentSession = typeof AgentSession.Type;
+
+export const agentSessions = async (id: string): Promise<ReadonlyArray<AgentSession>> => (await read(Schema.Array(AgentSession), paths.agentSessionsApi(id))) ?? [];
 
 export const listInstances = async (): Promise<ReadonlyArray<InstanceChoice>> => (await read(Schema.Array(InstanceChoice), paths.instancesApi())) ?? [];
 
