@@ -10,9 +10,7 @@ enabled = true
 port = 54421
 # Schemas to expose in your API. Tables, views and stored procedures in this schema will get API
 # endpoints. `public` and `graphql_public` schemas are included by default.
-# ⚠ org·notes·agent 는 **일부러 빠져 있다.** 앱은 PostgREST 를 지나지 않고 `pg` 로 직결하므로
-# (packages/adapters-postgres/src/connection.ts) Data API 에 낼 이유가 없고, 노출하지 않는 편이 접근 모델
-# ("권한 판정은 서버 액션 안의 도메인 함수")과 맞는다. 넣으면 HTTP 로 닿는 경로가 새로 생긴다.
+# ⚠ 도메인 스키마는 4단계에서 선다. 그때 Data API 에 낼지(창의 Realtime 구독)를 함께 정한다.
 # ⚠ 포트는 5442x 다. 다른 저장소의
 #    로컬 스택과 함께 떠 있어도 겹치지 않게 대역을 고른다.
 schemas = ["public", "graphql_public"]
@@ -69,12 +67,11 @@ schema_paths = []
 
 [db.seed]
 # If enabled, seeds the database after migrations during a db reset.
-enabled = true
+# ⚠ 시드가 아직 없다. 스키마는 DB 를 설계하는 4단계에서 처음 서고, 시드도 그때 함께 정한다
+enabled = false
 # Specifies an ordered list of seed files to load during db reset.
 # Supports glob patterns relative to supabase directory: "./seeds/*.sql"
-# ⚠ 차례가 뜻을 갖는다. `seed.sql` 이 테넌트와 계정을 먼저 세우고, `seeds/` 의 파일들은 그 고정 id 를
-#    가리키는 도메인 데이터를 심는다. 뒤엣것이 먼저 돌면 외래 키가 걸려 시드가 멈춘다.
-sql_paths = ["./seed.sql", "./seeds/*.sql"]
+sql_paths = []
 
 [db.network_restrictions]
 # Enable management of network restrictions.
@@ -162,7 +159,7 @@ max_indexes = 5
 enabled = true
 # The base URL of your website. Used as an allow-list for redirects and for constructing URLs used
 # in emails.
-# 이 저장소의 포트: apps/web=3800 · apps/agent=3810 (e2e 의 문을 연 둘째 서버는 3801 · 3811)
+# 이 저장소의 포트: apps/shell=3800 (e2e 3801). 로그인은 4단계에서 들어온다
 site_url = "http://127.0.0.1:3800"
 # The public URL that Auth serves on. Defaults to the API external URL with `/auth/v1` appended.
 # external_url = ""
@@ -173,8 +170,6 @@ site_url = "http://127.0.0.1:3800"
 additional_redirect_urls = [
   "http://127.0.0.1:3800",
   "http://127.0.0.1:3800/auth/callback",
-  "http://127.0.0.1:3810",
-  "http://127.0.0.1:3810/auth/callback",
 ]
 # How long tokens are valid for, in seconds. Defaults to 3600 (1 hour), maximum 604,800 (1 week).
 jwt_expiry = 3600

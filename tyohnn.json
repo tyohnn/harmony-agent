@@ -21,7 +21,7 @@
         "blocks": true
     },
     "apps": {
-        "apps/agent": {
+        "apps/shell": {
             "framework": "next",
             "system": "loam",
             "icons": "hugeicons",
@@ -32,27 +32,11 @@
                 "hangulFallback": "pretendard"
             },
             "mode": "dark",
-            "css": "apps/agent/src/app/globals.css"
-        },
-        "apps/web": {
-            "framework": "next",
-            "system": "loam",
-            "icons": "hugeicons",
-            "fonts": {
-                "sans": "geist",
-                "heading": "inherit",
-                "mono": "geist-mono",
-                "hangulFallback": "pretendard"
-            },
-            "mode": "dark",
-            "css": "apps/web/src/app/globals.css"
+            "css": "apps/shell/src/app/globals.css"
         }
     },
     "packages": {
-        "apps/agent/package.json": [
-            "pretendard"
-        ],
-        "apps/web/package.json": [
+        "apps/shell/package.json": [
             "pretendard"
         ],
         "packages/ui/package.json": [

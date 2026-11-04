@@ -7,23 +7,15 @@
     "types": "./src/index.ts",
     "exports": {
         ".": "./src/index.ts",
-        "./constants/*": "./src/constants/*.ts",
-        "./utils/*": "./src/utils/*.ts",
-        "./invariants/*": "./src/invariants/*.ts"
+        "./utils/*": "./src/utils/*.ts"
     },
     "scripts": {
         "typecheck": "tsc --noEmit",
         "lint": "eslint src",
-        "test": "vitest run --passWithNoTests && node --test scripts/*.test.mjs && node scripts/check-invariants.mjs && node scripts/check-comments.mjs && node scripts/check-migrations.mjs && node scripts/check-dependencies.mjs && node scripts/check-modules.mjs && node scripts/check-size.mjs && node scripts/check-two-tenant.mjs && node scripts/check-e2e.mjs && node scripts/check-claude-md.mjs",
+        "test": "vitest run --passWithNoTests && node --test scripts/*.test.mjs && node scripts/check-dependencies.mjs && node scripts/check-size.mjs && node scripts/check-claude-md.mjs",
         "test:watch": "vitest",
-        "check:invariants": "node scripts/check-invariants.mjs",
-        "check:comments": "node scripts/check-comments.mjs",
-        "check:migrations": "node scripts/check-migrations.mjs",
         "check:dependencies": "node scripts/check-dependencies.mjs",
-        "check:modules": "node scripts/check-modules.mjs",
         "check:size": "node scripts/check-size.mjs",
-        "check:two-tenant": "node scripts/check-two-tenant.mjs",
-        "check:e2e": "node scripts/check-e2e.mjs",
         "check:claude-md": "node scripts/check-claude-md.mjs"
     },
     "dependencies": {

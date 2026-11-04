@@ -5,8 +5,8 @@ import { fileURLToPath } from "node:url";
 /**
  * 워크스페이스 사이의 의존이 규약대로인지 본다.
  *
- * 의존 방향은 `docs/개발-방법론.md` 의 「패키지 구조와 의존 방향」 이 정본이고, 이 검사는 그 규약을
- * 문서가 아니라 `turbo test` 가 지키게 한다. 보는 것은 셋이다.
+ * 의존 방향은 루트 `CLAUDE.md` 「의존」이 정본이고, 이 검사는 그 규약을 문서가 아니라 `turbo test` 가
+ * 지키게 한다. 보는 것은 셋이다.
  *
  *   1. 선언하지 않은 import: 소스가 `@os-playground/*` 를 import 하는데 그 워크스페이스의 package.json 에 없다.
  *   2. 층을 거스르는 의존: 도메인이 앱이나 어댑터를 부르는 것처럼 아래 층이 위 층을 가리킨다.
@@ -30,16 +30,8 @@ const repoRoot = resolve(here, "../../..");
  */
 export const LAYER = {
     "@os-playground/shared": "shared",
-    "@os-playground/core": "core",
     "@os-playground/ui": "ui",
-    "@os-playground/access": "domain",
-    "@os-playground/notes": "domain",
-    "@os-playground/agents": "domain",
-    "@os-playground/dispatch": "domain",
-    "@os-playground/adapters-postgres": "adapter",
-    "@os-playground/adapters-storage": "adapter",
     "@os-playground/blocks": "blocks",
-    "@os-playground/monitoring": "monitoring",
 };
 
 /**
@@ -56,9 +48,7 @@ export const ALLOWED = {
     adapter: ["shared", "core", "domain"],
     blocks: ["shared", "ui"],
     tool: ["shared"],
-    // 감시 장치는 PostHog SDK 와 `@vercel/functions` 만 딛는다. 도메인을 모르고 앱만 부른다
-    monitoring: [],
-    app: ["shared", "ui", "core", "domain", "adapter", "blocks", "monitoring"],
+    app: ["shared", "ui", "core", "domain", "adapter", "blocks"],
 };
 
 /** 도메인과 core 가 dependencies 에 둘 수 있는 외부 패키지. 정본의 「effect 외 런타임 의존 금지」 다 */
@@ -71,7 +61,7 @@ const SHARED_FORBIDDEN = /^(react|react-dom|next|pg|@supabase\/.+)$/;
 const SOURCE_DIRS = ["src", "e2e", "scripts", "test"];
 const ROOT_CONFIG = /\.config\.(ts|mts|mjs|js)$/;
 const SOURCE_EXT = /\.(ts|tsx|mts|mjs|js|cjs)$/;
-const SKIP_DIRS = new Set(["node_modules", ".next", "dist", ".turbo", ".well-known"]);
+const SKIP_DIRS = new Set(["node_modules", ".next", "dist", ".turbo"]);
 
 /** 정적 import · export from · 동적 import · require · vi.mock 이 가리키는 워크스페이스 이름 */
 const IMPORT = /(?:\bfrom\s*|\bimport\s*\(?\s*|\brequire\s*\(\s*|\bvi\.mock\s*\(\s*)["'](@os-playground\/[a-z0-9-]+)(?:\/[^"']*)?["']/g;

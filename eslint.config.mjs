@@ -3,7 +3,7 @@
  * 어기면 사고가 나거나 규약이 무너지는 것만 넣는다.
  *
  *   npm run lint                                        # 저장소 전체(turbo lint)
- *   npx turbo lint --filter=@os-playground/web               # 한 곳만
+ *   npx turbo lint --filter=@os-playground/shell        # 한 곳만
  *   npx turbo lint --force -- --prune-suppressions      # 고쳐서 줄어든 장부를 깎는다
  *
  * ⚠ **이미 있던 위반은 워크스페이스마다 `eslint-suppressions.json` 이 들고 있다.** 규칙은 모두 오류이고, 그 장부에
@@ -51,10 +51,6 @@ const ICONS = {
     ],
     message: "아이콘은 `@os-playground/ui/icons` 의 의미 이름으로 부릅니다. 맞는 이름이 없으면 디자인 시스템에 이름을 더합니다.",
 };
-const ACCESS_TESTING = {
-    name: "@os-playground/access/testing",
-    message: "시험용 행위자는 실행 코드에서 부르지 않습니다. 테스트와 e2e 에서만 씁니다.",
-};
 const UNSTABLE_CACHE = {
     name: "next/cache",
     importNames: ["unstable_cache"],
@@ -75,8 +71,7 @@ export default tseslint.config(
             "**/dist/**",
             "**/.turbo/**",
             "**/next-env.d.ts",
-            "**/src/app/.well-known/**",
-            // tyohnn 이 내려준 원본이다. 손으로 고치지 않는 자리라 잴 것도 없다
+                // tyohnn 이 내려준 원본이다. 손으로 고치지 않는 자리라 잴 것도 없다
             "packages/ui/src/components/**",
             "packages/ui/src/blocks/**",
         ],
@@ -90,14 +85,14 @@ export default tseslint.config(
         plugins: { "@typescript-eslint": tseslint.plugin },
         linterOptions: { reportUnusedDisableDirectives: "error" },
         rules: {
-            // Effect.runPromise 를 await 없이 두면 실패가 아무 데도 닿지 않는다. 일부러 띄우는 자리는 `void` 를 붙인다
+            // Promise 를 await 없이 두면 실패가 아무 데도 닿지 않는다. 일부러 띄우는 자리는 `void` 를 붙인다
             "@typescript-eslint/no-floating-promises": ["error", { ignoreVoid: true }],
-            "no-restricted-imports": ["error", { paths: [ZOD, ACCESS_TESTING, UNSTABLE_CACHE], patterns: [ICONS, ZOD_SUBPATHS] }],
+            "no-restricted-imports": ["error", { paths: [ZOD, UNSTABLE_CACHE], patterns: [ICONS, ZOD_SUBPATHS] }],
         },
     },
     {
         // ⚠ 아래 예외 블록들보다 앞에 둔다. flat config 는 뒤 블록이 같은 규칙을 통째로 덮으므로, 뒤에 두면 ui 의
-        //    테스트에 아이콘 제한이, agent 훅의 테스트에 zod 제한이 다시 붙는다
+        //    테스트에 아이콘 제한이 다시 붙는다
         files: TESTS,
         rules: {
             "no-restricted-imports": ["error", { paths: [ZOD, UNSTABLE_CACHE], patterns: [ICONS, ZOD_SUBPATHS] }],
@@ -108,39 +103,35 @@ export default tseslint.config(
         // 이름이 없는 글리프를 같은 규격으로 그린다
         files: ["packages/ui/src/**", "packages/blocks/src/icons/**"],
         rules: {
-            "no-restricted-imports": ["error", { paths: [ZOD, ACCESS_TESTING, UNSTABLE_CACHE], patterns: [ZOD_SUBPATHS] }],
-        },
-    },
-    {
-        // 워크플로 런타임이 훅을 깨울 때 zod 스키마를 제 손으로 읽는다. 우리 검증이 아니라 런타임이 요구하는 모양이다
-        files: ["apps/agent/src/workflows/hooks/**"],
-        rules: {
-            "no-restricted-imports": ["error", { paths: [ACCESS_TESTING, UNSTABLE_CACHE], patterns: [ICONS] }],
+            "no-restricted-imports": ["error", { paths: [ZOD, UNSTABLE_CACHE], patterns: [ZOD_SUBPATHS] }],
         },
     },
     {
         files: ["{apps,packages}/*/src/app/**/*.{ts,tsx}"],
         rules: { "no-restricted-syntax": ["error", ROUTE_SEGMENT_CONFIG] },
     },
-    {
-        files: DOMAIN_SOURCE,
-        ignores: TESTS,
-        rules: {
-            "no-restricted-syntax": [
-                "error",
-                {
-                    selector: "ThrowStatement",
-                    message: "도메인 패키지는 던지지 않습니다. Effect.fail 이나 Result 로 돌려줍니다.",
-                },
-                {
-                    selector: "CallExpression[callee.object.name='Date'][callee.property.name='now']",
-                    message: "도메인 패키지는 시각을 직접 읽지 않습니다. 시각 포트나 인자로 받습니다.",
-                },
-                {
-                    selector: "NewExpression[callee.name='Date'][arguments.length=0]",
-                    message: "도메인 패키지는 시각을 직접 읽지 않습니다. 시각 포트나 인자로 받습니다.",
-                },
-            ],
+    // 도메인 패키지가 아직 없으면 이 블록을 두지 않는다. 빈 `files` 는 ESLint 가 설정 오류로 막는다
+    ...(DOMAIN_SOURCE.length === 0 ? [] : [
+        {
+            files: DOMAIN_SOURCE,
+            ignores: TESTS,
+            rules: {
+                "no-restricted-syntax": [
+                    "error",
+                    {
+                        selector: "ThrowStatement",
+                        message: "도메인 패키지는 던지지 않습니다. Effect.fail 이나 Result 로 돌려줍니다.",
+                    },
+                    {
+                        selector: "CallExpression[callee.object.name='Date'][callee.property.name='now']",
+                        message: "도메인 패키지는 시각을 직접 읽지 않습니다. 시각 포트나 인자로 받습니다.",
+                    },
+                    {
+                        selector: "NewExpression[callee.name='Date'][arguments.length=0]",
+                        message: "도메인 패키지는 시각을 직접 읽지 않습니다. 시각 포트나 인자로 받습니다.",
+                    },
+                ],
+            },
         },
-    },
+    ]),
 );
