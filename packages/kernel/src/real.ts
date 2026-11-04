@@ -1,29 +1,27 @@
 import { randomUUID } from "node:crypto";
 
-import { query, type HookCallbackMatcher, type HookEvent, type PermissionResult } from "@anthropic-ai/claude-agent-sdk";
+import { HOOK_EVENTS, query, type HookCallbackMatcher, type HookEvent, type PermissionResult } from "@anthropic-ai/claude-agent-sdk";
 
 import type { KernelConfig } from "./config";
 import { createNormalizer } from "./normalize";
 import type { RunContext } from "./run";
 
 /**
- * 훅 중에서 듣기만 하는 것. 이벤트를 적고 `{}` 를 돌려줘 SDK 의 기본 동작을 그대로 둔다.
+ * 훅은 SDK 가 아는 것을 모두 듣는다. 이벤트를 적고 `{}` 를 돌려줘 SDK 의 기본 동작을 그대로 둔다.
  *
- * ⚠ **빼 둔 훅이 있다.** `WorktreeCreate` · `WorktreeRemove` 는 훅이 기본 동작을 대신하고, `Elicitation` 계열은 답을
- *    돌려줘야 하며, `PermissionRequest` 는 `canUseTool` 보다 먼저 결정을 낼 수 있다. 빈 답을 돌려주면 동작이 바뀔 수 있어서
- *    2단계에서 하나씩 확인하고 들인다. `Setup` · `TeammateIdle` 은 이 창에서 일어나지 않는다.
+ * ⚠ **목록을 손으로 적지 않고 SDK 의 `HOOK_EVENTS` 에서 읽는다.** SDK 의 판을 올려 훅이 늘어도 빠지지 않는다.
+ * ⚠ **빼는 것은 훅이 기본 동작을 대신하는 둘뿐이다.** `WorktreeCreate` 는 훅이 작업 트리의 경로(`worktreePath`)를 돌려줘야 하고,
+ *    `WorktreeRemove` 는 훅이 지우는 일을 맡는다. 빈 답을 돌려주면 작업 트리가 서지 않는다. `PermissionRequest` ·
+ *    `Elicitation` · `Setup` 은 결정 칸이 모두 선택이라 빈 답이면 결정을 내리지 않고, 승인은 그대로 `canUseTool` 로 간다.
  */
-const OBSERVED: ReadonlyArray<HookEvent> = [
-    "SessionStart", "SessionEnd", "UserPromptSubmit", "UserPromptExpansion",
-    "PreToolUse", "PostToolUse", "PostToolUseFailure", "PostToolBatch", "PermissionDenied",
-    "Notification", "MessageDisplay", "Stop", "StopFailure", "SubagentStart", "SubagentStop",
-    "PreCompact", "PostCompact", "PreModelSwitch", "PostModelSwitch",
-    "TaskCreated", "TaskCompleted", "InstructionsLoaded", "ConfigChange", "CwdChanged", "FileChanged", "DirectoryAdded",
-];
+export const REPLACING: ReadonlySet<HookEvent> = new Set(["WorktreeCreate", "WorktreeRemove"]);
+
+export const OBSERVED: ReadonlyArray<HookEvent> = HOOK_EVENTS.filter((name) => !REPLACING.has(name));
 
 const DENIED = "사용자가 이 도구를 쓰지 않기로 했어요.";
 
-export const runReal = async (context: RunContext, config: KernelConfig): Promise<void> =>
+/** `resume` 에 SDK 의 세션 번호를 주면 그 세션의 대화를 이어 간다 */
+export const runReal = async (context: RunContext, config: KernelConfig, resume?: string): Promise<void> =>
 {
     const abortController = new AbortController();
     const normalize = createNormalizer();
@@ -54,6 +52,7 @@ export const runReal = async (context: RunContext, config: KernelConfig): Promis
             settingSources: ["project"],
             includePartialMessages: true,
             hooks,
+            ...(resume === undefined ? {} : { resume }),
             canUseTool: async (toolName, input, options): Promise<PermissionResult> =>
             {
                 const requestId = randomUUID();

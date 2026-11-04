@@ -8,5 +8,5 @@ import { AppShell } from "./_components/AppShell";
  */
 export default function AppLayout({ children }: { readonly children: React.ReactNode })
 {
-    return <AppShell user={null}>{children}</AppShell>;
+    return <AppShell>{children}</AppShell>;
 }

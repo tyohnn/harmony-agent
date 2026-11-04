@@ -1,4 +1,4 @@
-export { Decision, isTerminal, SessionEvent, TimedEvent } from "./events";
+export { Decision, SessionEvent, TimedEvent } from "./events";
 export { approvalItems, approvalTitle, callTarget, describeCall, eventDetail, formatInput } from "./describe";
 export type { ApprovalItem } from "./describe";
 export { CWD, decodeRecording, encodeLine, RecordingEntry, RecordingHeader, ROOT, samePrompt, splitTurns } from "./recording";

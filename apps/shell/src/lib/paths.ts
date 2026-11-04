@@ -1,5 +1,3 @@
-import { Terminal } from "@os-playground/ui/icons";
-
 /**
  * 라우트를 만드는 단 한 곳.
  *
@@ -16,14 +14,9 @@ export const paths = {
     eventsApi: (id: string): string => `/api/sessions/${encodeURIComponent(id)}/events`,
     /** 승인의 답을 넘기는 창구 */
     permissionsApi: (id: string): string => `/api/sessions/${encodeURIComponent(id)}/permissions`,
+    /** 세션에 이어 말하는 창구 */
+    messagesApi: (id: string): string => `/api/sessions/${encodeURIComponent(id)}/messages`,
 };
 
-/**
- * 사이드바의 메뉴. 서버와 클라이언트가 함께 읽는 순수 데이터다.
- *
- * ⚠ 요소(`<Link>`)로 빚는 일은 클라이언트 모듈(`(app)/_components/navGroups.tsx`)이 한다. 아이콘은
- *    컴포넌트 참조라 서버에서 요소로 만들어 넘기면 직렬화되지 않는다.
- */
-export const navigation = [
-    { label: "세션", href: paths.sessions(), match: "/sessions", icon: Terminal },
-] as const;
+/** 세션 화면의 주소에서 세션 번호를 꺼낸다. 세션 화면이 아니면 `undefined` */
+export const sessionIdOf = (pathname: string): string | undefined => /^\/sessions\/([^/]+)$/.exec(pathname)?.[1];

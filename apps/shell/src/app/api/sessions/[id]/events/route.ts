@@ -1,13 +1,14 @@
-import { hasSession, isFinished, subscribe } from "@os-playground/kernel";
-import { isTerminal, type TimedEvent } from "@os-playground/session";
+import { hasSession, subscribe } from "@os-playground/kernel";
+import type { TimedEvent } from "@os-playground/session";
 
 /**
  * 세션의 사건을 SSE 로 흘린다. 줄마다 `id` 에 사건의 차례를 적어, 끊겼다 다시 붙은 브라우저가 `Last-Event-ID` 다음부터 받는다.
  *
- * ⚠ **끝난 세션에 다시 붙으면 204 로 답한다.** 서버가 흐름을 닫아도 `EventSource` 는 제 손으로 다시 붙는데, 204 를 받아야
- *    그만둔다. 창은 끝을 알리는 사건을 받으면 먼저 닫지만, 닫기 전에 다시 붙는 경우를 여기서 막는다.
+ * ⚠ **차례가 끝나도 흐름을 닫지 않는다.** 사람이 이어 말하면 그 차례의 사건이 같은 흐름으로 온다. 흐름은 브라우저가 떠날 때 닫힌다.
+ * ⚠ 15초마다 빈 줄(`: ping`)을 보낸다. 오래 조용한 흐름을 중간의 프록시가 끊지 않게 한다.
  */
 const encoder = new TextEncoder();
+const PING_MS = 15_000;
 
 const line = (timed: TimedEvent, index: number): Uint8Array => encoder.encode(`id: ${index}\ndata: ${JSON.stringify(timed)}\n\n`);
 
@@ -22,13 +23,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
 
     const last = Number(request.headers.get("last-event-id") ?? "-1");
     const from = Number.isInteger(last) && last >= 0 ? last + 1 : 0;
-
-    if (isFinished(id) && from > 0)
-    {
-        return new Response(null, { status: 204 });
-    }
-
     let stop = (): void => undefined;
+    let ping: ReturnType<typeof setInterval> | undefined;
     let closed = false;
 
     const stream = new ReadableStream<Uint8Array>({
@@ -43,35 +39,25 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
 
                 closed = true;
                 stop();
+                clearInterval(ping);
                 controller.close();
             };
 
             stop = subscribe(id, from, (timed, index) =>
             {
-                if (closed)
+                if (!closed)
                 {
-                    return;
-                }
-
-                controller.enqueue(line(timed, index));
-
-                if (isTerminal(timed.event))
-                {
-                    close();
+                    controller.enqueue(line(timed, index));
                 }
             });
-
-            if (closed)
-            {
-                stop();
-            }
-
+            ping = setInterval(() => controller.enqueue(encoder.encode(": ping\n\n")), PING_MS);
             request.signal.addEventListener("abort", close);
         },
         cancel()
         {
             closed = true;
             stop();
+            clearInterval(ping);
         },
     });
 

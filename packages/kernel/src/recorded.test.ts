@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import type { SDKMessage } from "@anthropic-ai/claude-agent-sdk";
-import { decodeRecording, fold, type Recording } from "@os-playground/session";
+import { decodeRecording, fold, splitTurns, type Recording } from "@os-playground/session";
 
 import { findRoot } from "./config";
 import { createNormalizer } from "./normalize";
@@ -84,5 +84,30 @@ describe("실물 녹취 · README 의 오타를 고쳐 줘", () =>
 
         expect(recording.entries.some((entry) => entry.event.kind === "assistant.delta")).toBe(true);
         expect(replies.every((reply) => !reply.streaming)).toBe(true);
+    });
+});
+
+describe("실물 녹취 · 이어 말하기", () =>
+{
+    const recording = load("할 일을 지우는 remove 명령을 더해 줘");
+
+    it("두 차례로 잘리고, 둘째 차례의 말은 「README 에도 그 명령을 적어 줘」다", () =>
+    {
+        expect(splitTurns(recording).map((turn) => turn.said)).toEqual(["할 일을 지우는 remove 명령을 더해 줘", "README 에도 그 명령을 적어 줘"]);
+    });
+
+    it("이어 간 차례는 SDK 의 같은 세션을 이어 간다(resume)", () =>
+    {
+        const sessions = recording.entries.flatMap((entry) => (entry.event.kind === "session.started" ? [entry.event.sessionId] : []));
+
+        expect(sessions).toHaveLength(2);
+        expect(new Set(sessions).size).toBe(1);
+    });
+
+    it("SDK 가 아는 훅 중 이 세션에서 불린 것에는 승인을 묻는 훅(PermissionRequest)도 있다", () =>
+    {
+        const hooks = new Set(recording.entries.flatMap((entry) => (entry.event.kind === "hook" ? [entry.event.name] : [])));
+
+        expect([...hooks]).toEqual(expect.arrayContaining(["UserPromptSubmit", "PreToolUse", "PostToolUse", "PermissionRequest", "Stop"]));
     });
 });

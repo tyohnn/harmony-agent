@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { cpSync, mkdirSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -10,20 +10,30 @@ import { join } from "node:path";
  *    읽고, git 의 뿌리를 프로젝트로 삼아 기억을 둔다. 저장소 안의 `.sessions/` 에 두었더니 에이전트가 이 저장소의 CLAUDE.md 를
  *    읽고 `git rev-parse` 가 이 저장소를 가리켰다(2026-11-04 첫 녹취). 본보기는 남의 저장소처럼 따로 서야 한다.
  * ⚠ **작업 폴더를 제 git 저장소로 만든다.** 실제 프로젝트처럼 첫 커밋을 하나 둔다. 에이전트가 `git diff` 로 고친 것을 볼 수 있다.
+ * ⚠ 임시 폴더는 컴퓨터가 다시 켜지면 비워질 수 있다. 지난 세션을 이어 갈 때 폴더가 없으면 본보기를 다시 복사한다. 고친 것은
+ *    사라지지만 대화는 SDK 의 세션 기록이 기억한다.
  */
 export const SAMPLE_PROJECT = join("examples", "sample-project");
 
 export const workspacesDir = (env: NodeJS.ProcessEnv = process.env): string =>
     (env.KERNEL_WORKSPACES ?? "") === "" ? join(tmpdir(), "os-playground", "sessions") : (env.KERNEL_WORKSPACES ?? "");
 
+export const workspacePath = (id: string): string => join(workspacesDir(), id);
+
 const git = (cwd: string, args: ReadonlyArray<string>): void =>
 {
     execFileSync("git", ["-c", "user.name=OS Playground", "-c", "user.email=playground@localhost", ...args], { cwd, stdio: "ignore" });
 };
 
+/** 작업 폴더를 마련한다. 이미 있으면 그대로 쓴다 */
 export const prepareWorkspace = (root: string, id: string): string =>
 {
-    const cwd = join(workspacesDir(), id);
+    const cwd = workspacePath(id);
+
+    if (existsSync(cwd))
+    {
+        return cwd;
+    }
 
     mkdirSync(workspacesDir(), { recursive: true });
     cpSync(join(root, SAMPLE_PROJECT), cwd, { recursive: true });

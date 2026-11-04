@@ -51,7 +51,7 @@ describe("녹취 재생", () =>
     {
         const run = collect("allow");
 
-        await runReplay(run.context, recording, 0);
+        await runReplay(run.context, recording.entries, 0);
 
         expect(run.events.filter((event) => event.kind === "user.said")).toEqual([]);
     });
@@ -60,7 +60,7 @@ describe("녹취 재생", () =>
     {
         const run = collect("deny");
 
-        await runReplay(run.context, recording, 0);
+        await runReplay(run.context, recording.entries, 0);
 
         expect(run.asked).toEqual(["p1"]);
         expect(run.events.filter((event) => event.kind === "permission.answered")).toEqual([{ kind: "permission.answered", requestId: "p1", decision: "deny" }]);
@@ -70,7 +70,7 @@ describe("녹취 재생", () =>
     {
         const run = collect("allow");
 
-        await runReplay(run.context, recording, 0);
+        await runReplay(run.context, recording.entries, 0);
 
         expect(run.events.map((event) => event.kind)).toEqual(["tool.called", "permission.asked", "permission.answered", "tool.returned"]);
         expect(run.raws[0]).toEqual({ type: "assistant" });
@@ -82,7 +82,7 @@ describe("녹취 재생", () =>
         const abort = new AbortController();
 
         abort.abort();
-        await runReplay({ ...run.context, signal: abort.signal }, recording, 0);
+        await runReplay({ ...run.context, signal: abort.signal }, recording.entries, 0);
 
         expect(run.events).toEqual([]);
     });

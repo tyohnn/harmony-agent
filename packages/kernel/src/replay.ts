@@ -1,11 +1,11 @@
 import { setTimeout as sleep } from "node:timers/promises";
 
-import type { Recording } from "@os-playground/session";
+import type { RecordingEntry } from "@os-playground/session";
 
 import type { RunContext } from "./run";
 
 /**
- * 녹취를 다시 낸다. 실물 세션과 같은 사건을 같은 차례로 내므로 창과 테스트는 둘을 가리지 않는다.
+ * 녹취의 한 차례(`splitTurns`)를 다시 낸다. 실물 세션과 같은 사건을 같은 차례로 내므로 창과 테스트는 둘을 가리지 않는다.
  *
  * ⚠ **승인은 녹취의 답을 쓰지 않고 지금 사람에게 묻는다.** 녹취의 `permission.answered` 는 건너뛰고, 물음을 낸 뒤 사람의
  *    답을 기다려 그 답을 낸다. 그래서 재생으로도 승인 단추의 길을 잴 수 있다. 녹취와 다르게 답하면 그 뒤의 사건은 녹취를
@@ -14,11 +14,11 @@ import type { RunContext } from "./run";
  */
 const MAX_GAP_MS = 250;
 
-export const runReplay = async (context: RunContext, recording: Recording, speed: number): Promise<void> =>
+export const runReplay = async (context: RunContext, entries: ReadonlyArray<RecordingEntry>, speed: number): Promise<void> =>
 {
-    let previous = 0;
+    let previous = entries[0]?.at ?? 0;
 
-    for (const entry of recording.entries)
+    for (const entry of entries)
     {
         if (context.signal.aborted)
         {

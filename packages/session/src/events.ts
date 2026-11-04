@@ -114,6 +114,3 @@ export const TimedEvent = Schema.Struct({
 });
 
 export type TimedEvent = typeof TimedEvent.Type;
-
-export const isTerminal = (event: SessionEvent): boolean =>
-    event.kind === "session.finished" || event.kind === "session.failed";
