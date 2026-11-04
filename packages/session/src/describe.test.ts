@@ -37,6 +37,15 @@ describe("승인의 칸", () =>
             { label: "넣을 글", value: "install" },
         ]);
     });
+
+    it("full 이면 긴 명령과 파일의 경로를 자르지 않는다", () =>
+    {
+        const command = "x".repeat(300);
+
+        expect(approvalItems({ command }, { full: true })).toEqual([{ label: "명령", value: command }]);
+        expect(approvalItems({ file_path: "/w/src/index.js" }, { full: true })).toEqual([{ label: "파일", value: "/w/src/index.js" }]);
+        expect(approvalItems({ command })[0]?.value).toHaveLength(200);
+    });
 });
 
 describe("사건 곁칸의 한 줄", () =>

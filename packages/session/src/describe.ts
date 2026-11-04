@@ -59,7 +59,7 @@ export const approvalTitle = (toolName: string, input: Readonly<Record<string, u
 /**
  * 승인을 물을 때 함께 보일 칸. 무엇을 바꾸려는지 사람이 판단할 만큼만 보인다.
  *
- * ⚠ 긴 글은 앞의 200자만 보인다. 다 보려면 도구 호출 줄을 펼친다.
+ * ⚠ 긴 글은 앞의 200자만 보인다. `full` 이면 자르지 않는다. 승인 카드는 자르지 않고 줄을 바꿔 다 보인다(사람의 요청, 2026-11-04).
  */
 const APPROVAL_FIELDS: ReadonlyArray<readonly [string, string]> = [
     ["file_path", "파일"],
@@ -76,7 +76,7 @@ export interface ApprovalItem
     readonly value: string;
 }
 
-export const approvalItems = (input: Readonly<Record<string, unknown>>): ReadonlyArray<ApprovalItem> =>
+export const approvalItems = (input: Readonly<Record<string, unknown>>, options: { readonly full?: boolean } = {}): ReadonlyArray<ApprovalItem> =>
     APPROVAL_FIELDS.flatMap(([key, label]) =>
     {
         const value = input[key];
@@ -86,7 +86,12 @@ export const approvalItems = (input: Readonly<Record<string, unknown>>): Readonl
             return [];
         }
 
-        return [{ label, value: key === "file_path" ? basename(value) : short(value, 200) }];
+        if (key === "file_path")
+        {
+            return [{ label, value: options.full === true ? value : basename(value) }];
+        }
+
+        return [{ label, value: options.full === true ? value : short(value, 200) }];
     });
 
 const flat = (text: string): string => text.replace(/\s+/g, " ");
