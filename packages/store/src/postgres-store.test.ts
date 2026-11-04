@@ -6,7 +6,7 @@ import { storeContract } from "@os-playground/agents/contract";
 import { postgresStore, type PostgresStore } from "./postgres-store";
 
 /**
- * Postgres 장부의 계약과 RLS. `DATABASE_URL` 이 있을 때만 돈다(`scripts/db-local.sh` 가 로컬 클러스터를 띄우고 주소를 찍는다).
+ * Postgres 장부의 계약과 RLS(모두 거절). `DATABASE_URL` 이 있을 때만 돈다(`scripts/db-local.sh` 가 로컬 클러스터를 띄우고 주소를 찍는다).
  *
  * ⚠ 테스트마다 테넌트를 통째로 비운다. 다른 일에 쓰는 DB 를 가리키지 않는다.
  */
@@ -35,35 +35,48 @@ describe.skipIf(url === undefined)("Postgres", () =>
 {
     storeContract("Postgres", fresh);
 
-    it("RLS: 로그인한 사람은 자기가 멤버인 테넌트의 세션만 읽고, 쓰지는 못한다", async () =>
+    it("RLS 는 모두 거절한다: 로그인한 사람도 표를 직접 읽거나 쓰지 못하고, 권한을 실수로 주어도 행이 보이지 않는다", async () =>
     {
         const store = await fresh();
-        const mine = "00000000-0000-4000-8000-0000000000c1";
-        const theirs = "00000000-0000-4000-8000-0000000000c2";
+        const tenantId = "00000000-0000-4000-8000-0000000000c1";
         const me = "00000000-0000-4000-8000-0000000000d1";
-        const header = { kind: "header", version: 1, prompt: "p", model: "m", recordedAt: "2026-11-04T00:00:00.000Z", sdkVersion: "0" } as const;
 
-        await store.ensureTenant({ id: mine, name: "내 것" });
-        await store.ensureTenant({ id: theirs, name: "남의 것" });
-        await store.createSession({ id: crypto.randomUUID(), tenantId: mine, header, createdAt: "2026-11-04T00:00:00.000Z" });
-        await store.createSession({ id: crypto.randomUUID(), tenantId: theirs, header, createdAt: "2026-11-04T00:00:00.000Z" });
+        await store.ensureTenant({ id: tenantId, name: "내 것" });
+        await store.createSession({ id: crypto.randomUUID(), tenantId, header: { kind: "header", version: 1, prompt: "p", model: "m", recordedAt: "2026-11-04T00:00:00.000Z", sdkVersion: "0" }, createdAt: "2026-11-04T00:00:00.000Z" });
 
         const client = new pg.Client({ connectionString: url });
+        // ⚠ 거절된 질의는 트랜잭션을 깨므로 시도마다 트랜잭션을 새로 열고 되돌린다
+        const attempt = async (sql: string, grants: ReadonlyArray<string> = []): Promise<string> =>
+        {
+            await client.query("begin");
+
+            for (const grant of grants)
+            {
+                await client.query(grant);
+            }
+
+            await client.query("set local role authenticated");
+            await client.query("select set_config('request.jwt.claims', $1, true)", [JSON.stringify({ sub: me, role: "authenticated" })]);
+
+            const outcome = await client.query(sql).then((result) => `rows:${result.rowCount ?? 0}`, (error: Error) => error.message);
+
+            await client.query("rollback");
+
+            return outcome;
+        };
 
         await client.connect();
-        await client.query("insert into os.member (tenant_id, user_id) values ($1, $2)", [mine, me]);
-        await client.query("begin");
-        await client.query("set local role authenticated");
-        await client.query("select set_config('request.jwt.claims', $1, true)", [JSON.stringify({ sub: me, role: "authenticated" })]);
+        await client.query("insert into os.member (tenant_id, user_id) values ($1, $2)", [tenantId, me]);
 
-        const seen = await client.query<{ tenant_id: string }>("select tenant_id from os.session");
-        const write = await client.query("insert into os.session (id, tenant_id, header, created_at, updated_at) values (gen_random_uuid(), $1, '{}', now(), now())", [mine]).then(() => "written", (error: Error) => error.message);
+        const read = await attempt("select * from os.session");
+        const write = await attempt(`insert into os.session (id, tenant_id, header, created_at, updated_at) values (gen_random_uuid(), '${tenantId}', '{}', now(), now())`);
+        const granted = await attempt("select * from os.session", ["grant usage on schema os to authenticated", "grant select on os.session to authenticated"]);
 
-        await client.query("rollback");
         await client.end();
 
-        expect(seen.rows.map((row) => row.tenant_id)).toEqual([mine]);
+        expect(read).toMatch(/permission denied/);
         expect(write).toMatch(/permission denied/);
+        expect(granted).toBe("rows:0");
     });
 
     it("덧붙이기만 하는 표는 고치지 못한다", async () =>

@@ -5,9 +5,9 @@
 | 파일 | 맡는 것 |
 |---|---|
 | `file-store.ts` | 파일 장부. DB 없이 도는 개발용이다. 상태는 `ledger.json`, 사건은 `events/<세션>.jsonl` 에 둔다 |
-| `postgres-store.ts` | Postgres 장부(Supabase 의 `os` 스키마). 모든 질의가 `tenant_id` 로 좁힌다 |
+| `postgres-store.ts` | Postgres 장부(Supabase 의 `os` 스키마). RLS 는 모두 거절이라 이 서버만 읽고, 모든 질의가 `tenant_id` 로 좁힌다 |
 
 - ⚠ 창은 서버가 뜰 때 하나를 고른다. `DATABASE_URL` 이 있으면 Postgres, 없으면 저장소의 `.sessions/ledger`(`apps/shell/src/instrumentation.ts`).
-- ⚠ Postgres 계약 · RLS · 덧붙이기 전용 표의 테스트는 `DATABASE_URL` 이 있을 때만 돈다. 로컬 클러스터는 `scripts/db-local.sh` 가
+- ⚠ Postgres 계약 · RLS(모두 거절) · 덧붙이기 전용 표의 테스트는 `DATABASE_URL` 이 있을 때만 돈다. 로컬 클러스터는 `scripts/db-local.sh` 가
   띄우고 주소를 찍는다. 그 테스트는 테넌트를 통째로 비우므로 다른 일에 쓰는 DB 를 가리키지 않는다.
 - ⚠ 표를 바꾸면 `supabase/migrations/` 에 새 파일을 더한다. 지난 마이그레이션은 고치지 않는다.

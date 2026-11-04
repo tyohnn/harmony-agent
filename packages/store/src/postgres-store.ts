@@ -6,8 +6,8 @@ import type { RecordingEntry, RecordingHeader } from "@os-playground/session";
 /**
  * Postgres 장부(Supabase). 표는 `supabase/migrations/` 의 `os` 스키마다.
  *
- * ⚠ 커널은 RLS 를 지나지 않는 역할로 붙는다(Supabase 의 service_role, 로컬에서는 소유자). 그래서 **모든 질의가 tenant_id 로
- *    좁힌다.** RLS 는 브라우저(authenticated)가 표를 직접 읽을 때 같은 규칙을 한 번 더 지킨다.
+ * ⚠ 커널은 RLS 를 지나지 않는 역할로 붙는다(Supabase 의 service_role, 로컬에서는 소유자). RLS 는 모두 거절이라 표를 읽는 것은
+ *    이 서버뿐이고, **누가 무엇을 보는지는 여기서 정한다. 그래서 모든 질의가 tenant_id 로 좁힌다.**
  * ⚠ 여러 표를 함께 바꾸는 연산(정의 고침 · 메모리 쓰기)은 한 트랜잭션이고, 지금 행을 `for update` 로 잡는다.
  * ⚠ 시각은 ISO 문자열로 받아 timestamptz 로 쓰고, 읽을 때 다시 ISO 문자열로 돌린다.
  */

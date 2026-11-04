@@ -43,7 +43,7 @@
 | `packages/kernel` | 어댑터. Agent SDK 로 실물 세션을 돌리거나 녹취를 재생하고, 장부의 포트로 세션 · 인스턴스를 읽고 쓴다 |
 | `packages/agents` | 도메인. 정의 · 인스턴스 · 메모리와 장부의 포트 · 계약 테스트. 모양은 Managed Agents API 를 따른다 |
 | `packages/store` | 어댑터. 파일 장부와 Postgres 장부 |
-| `supabase/migrations` | `os` 스키마의 표 · RLS. 로컬은 `scripts/db-local.sh` 가 도커 없이 Postgres 16 에 적용한다 |
+| `supabase/migrations` | `os` 스키마의 표. RLS 는 모두 거절이고 서버만 읽는다. 로컬은 `scripts/db-local.sh` 가 도커 없이 Postgres 16 에 적용한다 |
 | `packages/ui` | tyohnn 에서 받은 컴포넌트와 3층 CSS. 손으로 고치지 않고 다시 받습니다 |
 | `packages/blocks` | ui 를 조합한 화면 형태(앱 셸 · 대화 · 도구 호출 · 입력칸 등). 규약은 그 폴더의 `CLAUDE.md` |
 | `packages/shared` | 도메인이 아닌 공용 모듈과 저장소 검사 스크립트 |
@@ -52,6 +52,7 @@
 
 - 의존은 한 방향입니다. 앱 → 어댑터 · 도메인 → `core` · `shared`, 블록 → `ui` · `shared`. 층은
   `packages/shared/scripts/check-dependencies.mjs` 의 `LAYER` 표가 정하고, 새 패키지는 그 표에 줄을 더하는 것이 첫 작업입니다.
+- ⚠ **RLS 는 모두 거절입니다.** 표는 서버(커널)만 읽고 쓰며, 누가 무엇을 보는지는 서버의 비즈니스 로직이 정합니다.
 - 도메인 패키지는 순수 함수만 두고 `effect` 밖의 런타임 의존을 넣지 않습니다. Agent SDK · `pg` 같은 바깥 것은 어댑터에 둡니다.
 
 ## 명령
