@@ -33,6 +33,8 @@ export const LAYER = {
     "@os-playground/ui": "ui",
     "@os-playground/session": "domain",
     "@os-playground/kernel": "adapter",
+    "@os-playground/agents": "domain",
+    "@os-playground/store": "adapter",
     "@os-playground/blocks": "blocks",
 };
 

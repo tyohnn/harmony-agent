@@ -1,0 +1,24 @@
+{
+    "name": "@os-playground/agents",
+    "version": "0.0.1",
+    "private": true,
+    "//": "정의(에이전트와 버전) · 인스턴스 · 메모리, 그리고 장부의 포트. 모양은 Managed Agents API 를 따른다. 규약은 CLAUDE.md.",
+    "type": "module",
+    "exports": {
+        ".": "./src/index.ts",
+        "./contract": "./src/contract.ts"
+    },
+    "scripts": {
+        "typecheck": "tsc --noEmit",
+        "lint": "eslint src",
+        "test": "vitest run"
+    },
+    "dependencies": {
+        "@os-playground/session": "*",
+        "effect": "4.0.0-rc.112"
+    },
+    "devDependencies": {
+        "typescript": "5.9.3",
+        "vitest": "4.1.11"
+    }
+}

@@ -1,0 +1,193 @@
+import { describe, expect, it } from "vitest";
+
+import type { RecordingEntry, RecordingHeader } from "@os-playground/session";
+
+import { blankConfig } from "./definition";
+import type { NewSession, Store } from "./store";
+
+/**
+ * 장부의 계약. 메모리 · 파일 · Postgres 구현이 같은 테스트 한 벌을 지난다. **테스트 이름이 장부의 규칙이다.**
+ *
+ * ⚠ 구현마다 빈 장부를 새로 만들어 넘긴다(`make`). 번호는 테스트마다 새로 지어 서로 섞이지 않게 한다.
+ */
+const A = "00000000-0000-4000-8000-00000000000a";
+const B = "00000000-0000-4000-8000-00000000000b";
+
+const id = (): string => crypto.randomUUID();
+
+const header = (prompt: string): RecordingHeader => ({ kind: "header", version: 1, prompt, model: "claude-opus-5-5", recordedAt: "2026-11-04T00:00:00.000Z", sdkVersion: "0.3.318", mode: "replay" });
+
+const session = (tenantId: string, prompt: string, at: string, extra: Partial<NewSession> = {}): NewSession =>
+    ({ id: id(), tenantId, header: header(prompt), createdAt: at, ...extra });
+
+const entry = (at: number, text: string): RecordingEntry => ({ kind: "event", at, event: { kind: "user.said", text } });
+
+export const storeContract = (name: string, make: () => Promise<Store>): void =>
+{
+    describe(`장부 계약 · ${name}`, () =>
+    {
+        const ready = async (): Promise<Store> =>
+        {
+            const store = await make();
+
+            await store.ensureTenant({ id: A, name: "가" });
+            await store.ensureTenant({ id: B, name: "나" });
+
+            return store;
+        };
+
+        it("연 세션은 그 테넌트에서만 읽히고, 다른 테넌트에는 없는 것으로 답한다", async () =>
+        {
+            const store = await ready();
+            const opened = await store.createSession(session(A, "README 고쳐 줘", "2026-11-04T01:00:00.000Z"));
+
+            expect(await store.getSession(A, opened.id)).toMatchObject({ id: opened.id, archived: false, pinned: false, header: { prompt: "README 고쳐 줘" } });
+            expect(await store.getSession(B, opened.id)).toBeUndefined();
+            expect((await store.listSessions(B)).map((row) => row.id)).not.toContain(opened.id);
+        });
+
+        it("목록은 최근에 바뀐 것이 앞이고, 보관한 세션은 보관 목록에만 서며, 프로젝트와 인스턴스로 좁힐 수 있다", async () =>
+        {
+            const store = await ready();
+            const projectId = (await store.createProject(A, { id: id(), name: "묶음", createdAt: "2026-11-04T00:00:00.000Z", pinned: false })).id;
+            const agent = await store.createAgent(A, { id: id(), config: blankConfig("비서"), now: "2026-11-04T00:00:00.000Z" });
+            const memory = await store.createMemoryStore(A, { id: id(), name: "비서", createdAt: "2026-11-04T00:00:00.000Z" });
+            const instanceId = (await store.hire(A, { id: id(), agentId: agent.id, name: "비서", home: "/homes/0", memoryStoreId: memory.id, hiredAt: "2026-11-04T00:00:00.000Z" }))?.id;
+            const older = await store.createSession(session(A, "먼저", "2026-11-04T01:00:00.000Z", { projectId }));
+            const newer = await store.createSession(session(A, "나중", "2026-11-04T02:00:00.000Z", { ...(instanceId === undefined ? {} : { instanceId }), agentId: agent.id, agentVersion: 1 }));
+            const archived = await store.createSession(session(A, "보관", "2026-11-04T03:00:00.000Z"));
+
+            await store.updateSession(A, archived.id, { archived: true }, "2026-11-04T03:30:00.000Z");
+
+            const ids = (await store.listSessions(A)).map((row) => row.id);
+
+            expect(ids.indexOf(newer.id)).toBeLessThan(ids.indexOf(older.id));
+            expect(ids).not.toContain(archived.id);
+            expect((await store.listSessions(A, { archived: true })).map((row) => row.id)).toEqual([archived.id]);
+            expect((await store.listSessions(A, { projectId })).map((row) => row.id)).toEqual([older.id]);
+            expect((await store.listSessions(A, instanceId === undefined ? {} : { instanceId })).map((row) => row.id)).toEqual([newer.id]);
+            expect(newer).toMatchObject({ agentId: agent.id, agentVersion: 1 });
+        });
+
+        it("꼬리표를 고치면 바뀐 시각도 바뀌고, 다른 테넌트의 세션은 고치지도 지우지도 못한다", async () =>
+        {
+            const store = await ready();
+            const opened = await store.createSession(session(A, "이름", "2026-11-04T01:00:00.000Z"));
+
+            expect(await store.updateSession(A, opened.id, { title: "README 손보기", pinned: true }, "2026-11-04T05:00:00.000Z"))
+                .toMatchObject({ title: "README 손보기", pinned: true, updatedAt: "2026-11-04T05:00:00.000Z" });
+            expect(await store.updateSession(B, opened.id, { title: "남의 것" }, "2026-11-04T06:00:00.000Z")).toBeUndefined();
+            expect(await store.deleteSession(B, opened.id)).toBe(false);
+            expect((await store.getSession(A, opened.id))?.title).toBe("README 손보기");
+        });
+
+        it("사건은 덧붙인 차례대로 읽히고, 덧붙이면 세션의 바뀐 시각이 함께 바뀐다", async () =>
+        {
+            const store = await ready();
+            const opened = await store.createSession(session(A, "차례", "2026-11-04T01:00:00.000Z"));
+
+            await store.appendEvent(opened.id, entry(1, "하나"), "2026-11-04T01:00:01.000Z");
+            await store.appendEvent(opened.id, entry(2, "둘"), "2026-11-04T01:00:02.000Z");
+            await store.appendEvent(opened.id, { kind: "event", at: 3, event: { kind: "context.measured", tokens: 10 }, raw: { type: "stream_event" } }, "2026-11-04T01:00:03.000Z");
+
+            expect(await store.readEvents(opened.id)).toEqual([entry(1, "하나"), entry(2, "둘"), { kind: "event", at: 3, event: { kind: "context.measured", tokens: 10 }, raw: { type: "stream_event" } }]);
+            expect((await store.getSession(A, opened.id))?.updatedAt).toBe("2026-11-04T01:00:03.000Z");
+        });
+
+        it("세션을 지우면 그 사건도 함께 지워진다", async () =>
+        {
+            const store = await ready();
+            const opened = await store.createSession(session(A, "지울 것", "2026-11-04T01:00:00.000Z"));
+
+            await store.appendEvent(opened.id, entry(1, "하나"), "2026-11-04T01:00:01.000Z");
+
+            expect(await store.deleteSession(A, opened.id)).toBe(true);
+            expect(await store.getSession(A, opened.id)).toBeUndefined();
+            expect(await store.readEvents(opened.id)).toEqual([]);
+        });
+
+        it("프로젝트에 한 말은 차례대로 쌓이고, 다른 테넌트에서는 그 프로젝트가 없다", async () =>
+        {
+            const store = await ready();
+            const project = await store.createProject(A, { id: id(), name: "할일 앱", createdAt: "2026-11-04T01:00:00.000Z", pinned: true });
+            const first = { text: "README 고쳐 줘", threadId: id(), at: "2026-11-04T01:01:00.000Z" };
+            const second = { text: "remove 더해 줘", threadId: id(), at: "2026-11-04T01:02:00.000Z" };
+
+            await store.addProjectMessage(A, project.id, first);
+            await store.addProjectMessage(A, project.id, second);
+
+            expect((await store.getProject(A, project.id))?.messages).toEqual([first, second]);
+            expect(await store.updateProject(A, project.id, { name: "할일", pinned: false })).toMatchObject({ name: "할일", pinned: false });
+            expect(await store.getProject(B, project.id)).toBeUndefined();
+            expect(await store.addProjectMessage(B, project.id, first)).toBeUndefined();
+            expect((await store.listProjects(B)).map((row) => row.id)).not.toContain(project.id);
+        });
+
+        it("정의를 만들면 버전 1 이고, 바꾸면 버전이 하나씩 오르며, 지난 버전은 그대로 남는다", async () =>
+        {
+            const store = await ready();
+            const created = await store.createAgent(A, { id: id(), config: blankConfig("리뷰어"), now: "2026-11-04T01:00:00.000Z" });
+            const changed = await store.updateAgent(A, created.id, { ...blankConfig("리뷰어"), system: "꼼꼼히 봐요." }, "2026-11-04T02:00:00.000Z");
+
+            expect(created.version).toBe(1);
+            expect(changed).toMatchObject({ version: 2, config: { system: "꼼꼼히 봐요." }, updatedAt: "2026-11-04T02:00:00.000Z" });
+            expect((await store.getAgentVersion(A, created.id, 1))?.config.system).toBeUndefined();
+            expect((await store.listAgentVersions(A, created.id)).map((version) => version.version)).toEqual([1, 2]);
+            expect(await store.getAgent(B, created.id)).toBeUndefined();
+        });
+
+        it("바뀐 것이 없는 고침은 지금 버전을 그대로 돌려주고, 버전이 어긋난 고침은 같은 설정이어도 거절한다", async () =>
+        {
+            const store = await ready();
+            const created = await store.createAgent(A, { id: id(), config: blankConfig("작성자"), now: "2026-11-04T01:00:00.000Z" });
+
+            expect(await store.updateAgent(A, created.id, blankConfig("작성자"), "2026-11-04T02:00:00.000Z")).toMatchObject({ version: 1 });
+            expect(await store.updateAgent(A, created.id, blankConfig("작성자"), "2026-11-04T02:00:00.000Z", 3)).toBe("conflict");
+            expect(await store.updateAgent(B, created.id, blankConfig("남의 것"), "2026-11-04T02:00:00.000Z")).toBeUndefined();
+        });
+
+        it("같은 정의로 둘을 고용하면 메모리 저장소가 따로 서고, 없는 정의나 남의 정의로는 고용하지 못한다", async () =>
+        {
+            const store = await ready();
+            const agent = await store.createAgent(A, { id: id(), config: blankConfig("비서"), now: "2026-11-04T01:00:00.000Z" });
+            const storeOf = async (name: string): Promise<string> => (await store.createMemoryStore(A, { id: id(), name, createdAt: "2026-11-04T01:00:00.000Z" })).id;
+            const first = await store.hire(A, { id: id(), agentId: agent.id, name: "비서 하나", home: "/homes/1", memoryStoreId: await storeOf("비서-하나"), hiredAt: "2026-11-04T01:00:00.000Z" });
+            const second = await store.hire(A, { id: id(), agentId: agent.id, name: "비서 둘", home: "/homes/2", memoryStoreId: await storeOf("비서-둘"), hiredAt: "2026-11-04T01:00:00.000Z" });
+
+            expect(first?.memoryStoreId).not.toBe(second?.memoryStoreId);
+            expect((await store.listInstances(A, agent.id)).map((instance) => instance.name).sort()).toEqual(["비서 둘", "비서 하나"]);
+            expect(await store.hire(B, { id: id(), agentId: agent.id, name: "남의 비서", home: "/homes/3", memoryStoreId: await storeOf("남"), hiredAt: "2026-11-04T01:00:00.000Z" })).toBeUndefined();
+            expect(await store.getInstance(B, first?.id ?? "")).toBeUndefined();
+        });
+
+        it("메모리를 쓰고 고치고 지울 때마다 판이 쌓이고, 바뀐 것이 없는 쓰기는 판을 쌓지 않으며, 지운 메모리는 목록에서 빠진다", async () =>
+        {
+            const store = await ready();
+            const memory = await store.createMemoryStore(A, { id: id(), name: "비서", createdAt: "2026-11-04T01:00:00.000Z" });
+            const actor = { type: "session_actor", sessionId: id() } as const;
+            const write = (content: string | null, now: string) => store.writeMemory(A, memory.id, { id: id(), path: "notes/user.md", content, actor, now });
+
+            expect(await write("첫 메모", "2026-11-04T01:00:00.000Z")).toMatchObject({ operation: "created", content: "첫 메모" });
+            expect(await write("첫 메모", "2026-11-04T01:01:00.000Z")).toBeUndefined();
+            expect(await write("고친 메모", "2026-11-04T01:02:00.000Z")).toMatchObject({ operation: "modified" });
+            expect(await store.listMemories(A, memory.id)).toEqual([{ storeId: memory.id, path: "notes/user.md", content: "고친 메모", updatedAt: "2026-11-04T01:02:00.000Z" }]);
+            expect(await write(null, "2026-11-04T01:03:00.000Z")).toMatchObject({ operation: "deleted", content: null });
+            expect(await store.listMemories(A, memory.id)).toEqual([]);
+            expect((await store.memoryVersions(A, memory.id, "notes/user.md")).map((version) => version.operation)).toEqual(["created", "modified", "deleted"]);
+        });
+
+        it("한 저장소의 메모리는 다른 저장소와 다른 테넌트에서 보이지 않는다", async () =>
+        {
+            const store = await ready();
+            const mine = await store.createMemoryStore(A, { id: id(), name: "하나", createdAt: "2026-11-04T01:00:00.000Z" });
+            const other = await store.createMemoryStore(A, { id: id(), name: "둘", createdAt: "2026-11-04T01:00:00.000Z" });
+
+            await store.writeMemory(A, mine.id, { id: id(), path: "a.md", content: "하나의 기억", actor: { type: "user_actor", userId: "u" }, now: "2026-11-04T01:00:00.000Z" });
+
+            expect(await store.listMemories(A, other.id)).toEqual([]);
+            expect(await store.listMemories(B, mine.id)).toEqual([]);
+            expect(await store.getMemoryStore(B, mine.id)).toBeUndefined();
+            expect(await store.writeMemory(B, mine.id, { id: id(), path: "a.md", content: "덮어쓰기", actor: { type: "user_actor", userId: "u" }, now: "2026-11-04T01:00:00.000Z" })).toBeUndefined();
+        });
+    });
+};
