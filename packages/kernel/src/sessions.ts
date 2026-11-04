@@ -4,5 +4,5 @@
 export { answer, forgetSessions, subscribe } from "./registry";
 export { interruptSession, sendMessage, sendNow, startSession, unqueue } from "./turns";
 export type { OutgoingMessage, SendResult, StartedSession } from "./turns";
-export { capabilities, deleteSession, hasSession, listSessions, readSessionFile, renameSession, sessionFiles, sessionSummary, setSessionFlags } from "./catalog";
+export { capabilities, deleteSession, hasSession, listSessions, readSessionFile, renameSession, sessionFilePath, sessionFiles, sessionSummary, setSessionFlags } from "./catalog";
 export type { Capabilities, SessionSummary } from "./catalog";

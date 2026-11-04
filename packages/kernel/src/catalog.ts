@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { decodeRecording, fold, type SessionStatus } from "@os-playground/session";
 
 import { readConfig, type KernelConfig } from "./config";
-import { fileTree, readWorkspaceFile, type FileNode, type FileRead } from "./files";
+import { fileTree, insideWorkspace, readWorkspaceFile, type FileNode, type FileRead } from "./files";
 import { hasLog, logsDir, readLog } from "./logs";
 import { readMeta, removeMeta, writeMeta } from "./meta";
 import { recordingsDir } from "./recordings";
@@ -126,6 +126,10 @@ export const sessionFiles = (id: string, config: KernelConfig = readConfig()): R
 
 export const readSessionFile = (id: string, path: string, config: KernelConfig = readConfig()): FileRead =>
     hasLog(config.root, id) ? readWorkspaceFile(placesOf(config, id).cwd, path) : { ok: false, reason: "missing" };
+
+/** 작업 폴더 안의 파일이면 그 절대 경로를, 아니면 `undefined` 를 돌려준다. 그림을 바이트로 낼 때 쓴다 */
+export const sessionFilePath = (id: string, path: string, config: KernelConfig = readConfig()): string | undefined =>
+    hasLog(config.root, id) ? insideWorkspace(placesOf(config, id).cwd, path) : undefined;
 
 export interface Capabilities
 {

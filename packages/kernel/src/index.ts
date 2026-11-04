@@ -13,6 +13,7 @@ export {
     renameSession,
     sendMessage,
     sendNow,
+    sessionFilePath,
     sessionFiles,
     sessionSummary,
     setSessionFlags,
