@@ -197,6 +197,13 @@ describe("세션 화면 상태", () =>
         expect(fold([started, said, { kind: "tasks.background", tasks: [shell] }, { kind: "session.finished", subtype: "success", isError: false, costUsd: 0, durationMs: 1, turns: 1, usage, result: "끝" }]).background).toEqual([]);
     });
 
+    it("인스턴스가 메모리에 적으면 대화에 무엇을 적었는지 알림이 선다", () =>
+    {
+        const view = fold([started, said, { kind: "memory.written", paths: ["notes/user.md", "todo.md"] }]);
+
+        expect(view.turns.at(-1)).toEqual({ kind: "notice", id: "memory:1", text: "메모리에 적었어요 · notes/user.md, todo.md" });
+    });
+
     it("보낸 말에 붙인 것(고른 모델 · 발췌 · 첨부)은 그 말의 줄과 다음 입력칸의 기본값에 남는다", () =>
     {
         const attachment = { kind: "image", name: "a.png", mediaType: "image/png", size: 10, path: ".attachments/a.png" } as const;

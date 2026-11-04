@@ -217,6 +217,8 @@ export const reduce = (view: SessionView, event: SessionEvent): SessionView =>
             return { ...view, contextTokens: event.tokens };
         case "tasks.background":
             return { ...view, background: event.tasks };
+        case "memory.written":
+            return { ...view, turns: [...view.turns, { kind: "notice", id: `memory:${view.turns.length}`, text: `메모리에 적었어요 · ${event.paths.join(", ")}` }] };
         case "tool.called":
         {
             const next = called(view, { id: event.toolUseId, name: event.name, input: event.input, status: "running" });

@@ -113,6 +113,11 @@ export const SessionEvent = Schema.Union([
      * 살아 있는 백그라운드 작업이 바뀌었다(SDK 의 `background_tasks_changed`). 목록 전체가 오고, 받으면 통째로 바꾼다.
      * 활동이 아닌 작업(`ambient`)은 어댑터가 뺀다.
      */
+    /** 인스턴스의 차례가 끝나고 홈에서 바뀐 메모리를 저장소에 적었다. 적은 경로들이다 */
+    Schema.Struct({
+        kind: Schema.Literal("memory.written"),
+        paths: Schema.Array(Schema.String),
+    }),
     Schema.Struct({
         kind: Schema.Literal("tasks.background"),
         tasks: Schema.Array(Schema.Struct({
