@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync } from "node:fs";
+import { appendFileSync, cpSync, existsSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -38,6 +38,7 @@ export const prepareWorkspace = (root: string, id: string): string =>
     mkdirSync(workspacesDir(), { recursive: true });
     cpSync(join(root, SAMPLE_PROJECT), cwd, { recursive: true });
     git(cwd, ["init", "-q", "-b", "main"]);
+    appendFileSync(join(cwd, ".git", "info", "exclude"), "\n.attachments/\n");
     git(cwd, ["add", "-A"]);
     git(cwd, ["commit", "-q", "-m", "본보기 저장소"]);
 

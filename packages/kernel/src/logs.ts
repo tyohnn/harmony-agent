@@ -1,4 +1,4 @@
-import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { decodeRecording, encodeLine, type Places, type Recording, type RecordingEntry, type RecordingHeader } from "@os-playground/session";
@@ -35,32 +35,4 @@ export const readLog = (places: Places, id: string): Recording | undefined =>
     const result = decodeRecording(readFileSync(logFile(places.root, id), "utf8"), places);
 
     return result.ok ? result.recording : undefined;
-};
-
-/** 세션 목록의 한 줄 */
-export interface SessionSummary
-{
-    readonly id: string;
-    readonly title: string;
-    readonly startedAt: string;
-}
-
-/** 기록이 있는 세션을 늦게 연 것부터 늘어놓는다. 읽지 못하는 기록은 건너뛴다 */
-export const listLogs = (root: string, places: (id: string) => Places): ReadonlyArray<SessionSummary> =>
-{
-    if (!existsSync(logsDir(root)))
-    {
-        return [];
-    }
-
-    return readdirSync(logsDir(root))
-        .filter((name) => name.endsWith(".jsonl"))
-        .map((name) => name.slice(0, -".jsonl".length))
-        .flatMap((id) =>
-        {
-            const header = readLog(places(id), id)?.header;
-
-            return header === undefined ? [] : [{ id, title: header.prompt, startedAt: header.recordedAt }];
-        })
-        .sort((a, b) => b.startedAt.localeCompare(a.startedAt));
 };

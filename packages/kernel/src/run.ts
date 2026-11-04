@@ -11,5 +11,6 @@ export interface RunContext
     readonly cwd: string;
     readonly emit: (event: SessionEvent, raw?: unknown) => void;
     readonly ask: (requestId: string) => Promise<Decision>;
+    /** 이 차례의 신호. 사람이 멈추면 선다 */
     readonly signal: AbortSignal;
 }

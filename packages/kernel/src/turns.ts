@@ -1,0 +1,282 @@
+import { randomUUID } from "node:crypto";
+
+import { splitTurns, type TurnOptions } from "@os-playground/session";
+
+import { saveAttachments, type Upload } from "./attachments";
+import { workspaceChanges } from "./changes";
+import { readConfig, type KernelConfig, type KernelMode } from "./config";
+import { openLog } from "./logs";
+import { writeMeta, type SessionMeta } from "./meta";
+import { runReal } from "./real";
+import { findRecording, openRecorder } from "./recordings";
+import { contextOf, loadSession, sdkVersion, store, type LiveSession, type PreparedMessage, type QueuedItem } from "./registry";
+import { runReplay } from "./replay";
+import type { RunContext } from "./run";
+import { prepareWorkspace } from "./workspace";
+
+/**
+ * 차례. 사람의 말 하나로 SDK 를(실물) 또는 녹취의 그 차례를(재생) 돌린다.
+ *
+ * ⚠ **한 세션에 차례는 하나씩만 돈다.** 도는 동안 보낸 말은 대기열에 서고, 차례가 끝나면 차례대로 보낸다.
+ * ⚠ **「지금 보내기」는 도는 차례를 멈추고 그 말을 바로 보낸다.** 실물 앱은 도는 차례에 말을 끼워 넣는데(SDK 의 흐름 입력),
+ *    이 창은 차례마다 SDK 를 새로 여는 구조라 끼워 넣지 못한다. 그 차이는 `docs/findings.md` 에 적었다.
+ * ⚠ 멈추면 기다리던 승인을 거부로 풀고, 그 차례가 끝난 뒤 `turn.interrupted` 를 낸다.
+ * ⚠ 실물 차례가 끝나면 작업 폴더의 바뀐 파일을 `files.changed` 로 낸다. 재생은 녹취에 적힌 것을 그대로 낸다.
+ */
+export interface OutgoingMessage
+{
+    readonly text: string;
+    readonly options?: TurnOptions;
+    readonly uploads?: ReadonlyArray<Upload>;
+    readonly excerpts?: ReadonlyArray<string>;
+}
+
+const prepare = (session: LiveSession, message: OutgoingMessage): PreparedMessage => ({
+    text: message.text,
+    ...(message.options === undefined ? {} : { options: message.options }),
+    attachments: saveAttachments(session.places.cwd, message.uploads ?? [], Date.now()),
+    excerpts: message.excerpts ?? [],
+});
+
+/** 이 세션에서 SDK 가 마지막으로 알려 준 세션 번호. 실물 세션을 이어 갈 때 `resume` 에 준다 */
+const sdkSessionOf = (session: LiveSession): string | undefined =>
+    session.events.map((timed) => timed.event).reduce<string | undefined>((found, event) => (event.kind === "session.started" ? event.sessionId : found), undefined);
+
+const replayTurn = async (session: LiveSession, config: KernelConfig, context: RunContext, index: number): Promise<void> =>
+{
+    const recording = findRecording(session.prompt, session.places);
+
+    if (recording === undefined)
+    {
+        context.emit({ kind: "session.failed", message: "이 말의 녹취가 없어요. 실물 모드(KERNEL_MODE=real)로 한 번 돌려 녹취를 남겨 주세요." });
+
+        return;
+    }
+
+    const turn = splitTurns(recording)[index];
+
+    if (turn === undefined || turn.said.trim() !== context.prompt.trim())
+    {
+        context.emit({ kind: "session.failed", message: turn === undefined ? "녹취가 여기서 끝나요. 이어 말한 차례는 실물 모드로 녹취를 남겨 주세요." : `녹취와 다른 말이에요. 녹취의 이번 차례는 「${turn.said}」예요.` });
+
+        return;
+    }
+
+    await runReplay(context, turn.entries, config.replaySpeed);
+};
+
+const emitChanges = (context: RunContext): void =>
+{
+    try
+    {
+        const changes = workspaceChanges(context.cwd);
+
+        context.emit({ kind: "files.changed", files: changes.files, patch: changes.patch });
+    }
+    catch
+    {
+        // git 을 읽지 못하면 바뀐 파일 카드만 서지 않는다
+    }
+};
+
+const runTurn = (session: LiveSession, config: KernelConfig, message: PreparedMessage, queueId?: string): void =>
+{
+    const abort = new AbortController();
+    const handle = { abort, interrupt: async (): Promise<void> => abort.abort() };
+    const context = contextOf(session, message.text, abort.signal);
+    const index = session.events.filter((timed) => timed.event.kind === "user.said").length;
+
+    session.turn = handle;
+    context.emit({
+        kind: "user.said",
+        text: message.text,
+        ...(queueId === undefined ? {} : { queueId }),
+        ...(message.options === undefined ? {} : { options: message.options }),
+        ...(message.attachments.length === 0 ? {} : { attachments: message.attachments }),
+        ...(message.excerpts.length === 0 ? {} : { excerpts: message.excerpts }),
+    });
+
+    const run = async (): Promise<void> =>
+    {
+        if (session.mode === "replay")
+        {
+            await replayTurn(session, config, context, index);
+
+            return;
+        }
+
+        if (config.route === "none")
+        {
+            context.emit({ kind: "session.failed", message: "실물 세션을 열 열쇠가 없어요. CLAUDE_API_KEY 를 넣어 주세요." });
+
+            return;
+        }
+
+        prepareWorkspace(config.root, session.id);
+
+        const resume = sdkSessionOf(session);
+
+        await runReal(context, config, {
+            ...(resume === undefined ? {} : { resume }),
+            ...(message.options === undefined ? {} : { options: message.options }),
+            attachments: message.attachments,
+            excerpts: message.excerpts,
+            onInterrupt: (interrupt) =>
+            {
+                handle.interrupt = async () =>
+                {
+                    abort.abort();
+                    await interrupt();
+                };
+            },
+        });
+        emitChanges(context);
+    };
+
+    void run()
+        .catch((error: unknown) => context.emit({ kind: "session.failed", message: error instanceof Error ? error.message : String(error) }))
+        .finally(() =>
+        {
+            if (abort.signal.aborted)
+            {
+                context.emit({ kind: "turn.interrupted" });
+            }
+
+            session.turn = undefined;
+
+            const next = session.queue.shift();
+
+            if (next !== undefined)
+            {
+                runTurn(session, config, next, next.queueId);
+            }
+        });
+};
+
+export interface StartedSession
+{
+    readonly id: string;
+    readonly mode: KernelMode;
+}
+
+export const startSession = (message: OutgoingMessage, config: KernelConfig = readConfig(), meta: SessionMeta = {}): StartedSession =>
+{
+    const id = randomUUID();
+    const places = { cwd: prepareWorkspace(config.root, id), root: config.root };
+    const now = new Date();
+    const header = { kind: "header", version: 1, prompt: message.text, model: config.model, recordedAt: now.toISOString(), sdkVersion: sdkVersion(config.root) } as const;
+    const session: LiveSession = {
+        id,
+        mode: config.mode,
+        prompt: message.text,
+        places,
+        startedAt: now.getTime(),
+        events: [],
+        listeners: new Set(),
+        pending: new Map(),
+        log: openLog(places, id, { ...header, mode: config.mode }),
+        ...(config.mode === "real" ? { record: openRecorder(header, places, now) } : {}),
+        queue: [],
+    };
+
+    if (Object.keys(meta).length > 0)
+    {
+        writeMeta(config.root, id, meta);
+    }
+
+    store().set(id, session);
+    runTurn(session, config, prepare(session, message));
+
+    return { id, mode: config.mode };
+};
+
+export type SendResult = "sent" | "queued" | "missing";
+
+/** 세션에 이어 말한다. 도는 차례가 있으면 대기열에 세운다 */
+export const sendMessage = (id: string, message: OutgoingMessage, config: KernelConfig = readConfig()): SendResult =>
+{
+    const session = loadSession(id, config);
+
+    if (session === undefined)
+    {
+        return "missing";
+    }
+
+    const prepared = prepare(session, message);
+
+    if (session.turn === undefined)
+    {
+        runTurn(session, config, prepared);
+
+        return "sent";
+    }
+
+    const item: QueuedItem = { ...prepared, queueId: randomUUID() };
+
+    session.queue.push(item);
+    contextOf(session, item.text, new AbortController().signal).emit({
+        kind: "user.queued",
+        queueId: item.queueId,
+        text: item.text,
+        ...(item.options === undefined ? {} : { options: item.options }),
+        ...(item.attachments.length === 0 ? {} : { attachments: item.attachments }),
+        ...(item.excerpts.length === 0 ? {} : { excerpts: item.excerpts }),
+    });
+
+    return "queued";
+};
+
+/** 도는 차례를 멈춘다. 도는 차례가 없으면 `false` */
+export const interruptSession = async (id: string): Promise<boolean> =>
+{
+    const turn = store().get(id)?.turn;
+
+    if (turn === undefined)
+    {
+        return false;
+    }
+
+    await turn.interrupt();
+
+    return true;
+};
+
+/** 대기열에서 말을 뺀다 */
+export const unqueue = (id: string, queueId: string): boolean =>
+{
+    const session = store().get(id);
+    const index = session?.queue.findIndex((item) => item.queueId === queueId) ?? -1;
+
+    if (session === undefined || index === -1)
+    {
+        return false;
+    }
+
+    session.queue.splice(index, 1);
+    contextOf(session, "", new AbortController().signal).emit({ kind: "user.unqueued", queueId });
+
+    return true;
+};
+
+/** 대기열의 말을 맨 앞으로 옮기고 도는 차례를 멈춰 바로 보낸다 */
+export const sendNow = async (id: string, queueId: string): Promise<boolean> =>
+{
+    const session = store().get(id);
+    const index = session?.queue.findIndex((item) => item.queueId === queueId) ?? -1;
+
+    if (session === undefined || index === -1)
+    {
+        return false;
+    }
+
+    const [item] = session.queue.splice(index, 1);
+
+    if (item !== undefined)
+    {
+        session.queue.unshift(item);
+    }
+
+    await interruptSession(id);
+
+    return true;
+};

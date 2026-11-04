@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { encodeLine, type RecordingEntry, type SessionEvent } from "@os-playground/session";
 
 import { readConfig, type KernelConfig } from "./config";
-import { answer, forgetSessions, listSessions, sendMessage, startSession, subscribe } from "./sessions";
+import { answer, deleteSession, forgetSessions, interruptSession, listSessions, renameSession, sendMessage, sendNow, setSessionFlags, startSession, subscribe, unqueue } from "./sessions";
 
 /**
  * 장부를 녹취 재생으로 끝까지 잰다. 임시 폴더에 저장소의 모양(turbo.json · 본보기 · 녹취)을 세우고 그 위에서 돈다.
@@ -102,7 +102,7 @@ describe("세션 장부 · 녹취 재생", () =>
 {
     it("첫 차례를 녹취대로 내고 승인을 기다렸다가, 답하면 그 차례를 마친다", async () =>
     {
-        const { id } = startSession("고쳐 줘", config);
+        const { id } = startSession({ text: "고쳐 줘" }, config);
         const run = watch(id);
 
         await run.until((event) => event.kind === "permission.asked");
@@ -115,7 +115,7 @@ describe("세션 장부 · 녹취 재생", () =>
 
     it("녹취의 경로는 이 세션의 작업 폴더로 되돌아온다", async () =>
     {
-        const { id } = startSession("고쳐 줘", config);
+        const { id } = startSession({ text: "고쳐 줘" }, config);
         const run = watch(id);
 
         await run.until((event) => event.kind === "tool.called");
@@ -125,46 +125,104 @@ describe("세션 장부 · 녹취 재생", () =>
         expect(called?.kind === "tool.called" && called.input).toEqual({ file_path: join(root, "workspaces", id, "README.md") });
     });
 
-    it("승인을 기다리는 동안에는 이어 말할 수 없다", async () =>
+    it("승인을 기다리는 동안 보낸 말은 대기열에 섰다가, 그 차례가 끝나면 다음 차례로 나간다", async () =>
     {
-        const { id } = startSession("고쳐 줘", config);
+        const { id } = startSession({ text: "고쳐 줘" }, config);
         const run = watch(id);
 
         await run.until((event) => event.kind === "permission.asked");
-        expect(sendMessage(id, "커밋해 줘", config)).toBe("busy");
+        expect(sendMessage(id, { text: "커밋해 줘" }, config)).toBe("queued");
+        expect(run.events.at(-1)).toMatchObject({ kind: "user.queued", text: "커밋해 줘" });
+
+        answer(id, requestOf(run.events), "allow");
+        await run.until((event) => event.kind === "session.finished", 2);
+
+        const said = run.events.filter((event) => event.kind === "user.said");
+
+        expect(said.map((event) => event.kind === "user.said" && event.text)).toEqual(["고쳐 줘", "커밋해 줘"]);
+        const queued = run.events.find((event) => event.kind === "user.queued");
+
+        expect(said[1]?.kind === "user.said" ? said[1].queueId : undefined).toBe(queued?.kind === "user.queued" ? queued.queueId : "없음");
+    });
+
+    it("멈추면 기다리던 승인을 거두고 「멈춤」을 내며, 그 뒤에도 이어 말할 수 있다", async () =>
+    {
+        const { id } = startSession({ text: "고쳐 줘" }, config);
+        const run = watch(id);
+
+        await run.until((event) => event.kind === "permission.asked");
+        expect(await interruptSession(id)).toBe(true);
+        await run.until((event) => event.kind === "turn.interrupted");
+
+        expect(run.events.some((event) => event.kind === "permission.answered")).toBe(false);
+        expect(await interruptSession(id)).toBe(false);
+        expect(sendMessage(id, { text: "커밋해 줘" }, config)).toBe("sent");
+    });
+
+    it("대기열의 말을 「지금 보내기」 하면 도는 차례를 멈추고 그 말을 바로 보낸다", async () =>
+    {
+        const { id } = startSession({ text: "고쳐 줘" }, config);
+        const run = watch(id);
+
+        await run.until((event) => event.kind === "permission.asked");
+        sendMessage(id, { text: "커밋해 줘" }, config);
+
+        const queued = run.events.at(-1);
+
+        expect(queued?.kind === "user.queued" && await sendNow(id, queued.queueId)).toBe(true);
+        await run.until((event) => event.kind === "user.said", 2);
+        expect(run.events.map((event) => event.kind)).toContain("turn.interrupted");
+    });
+
+    it("대기열에서 뺀 말은 나가지 않는다", async () =>
+    {
+        const { id } = startSession({ text: "고쳐 줘" }, config);
+        const run = watch(id);
+
+        await run.until((event) => event.kind === "permission.asked");
+        sendMessage(id, { text: "커밋해 줘" }, config);
+
+        const queued = run.events.at(-1);
+
+        expect(queued?.kind === "user.queued" && unqueue(id, queued.queueId)).toBe(true);
+        answer(id, requestOf(run.events), "allow");
+        await run.until((event) => event.kind === "session.finished");
+        await new Promise((resolve) => setTimeout(resolve, 30));
+        expect(run.events.filter((event) => event.kind === "user.said")).toHaveLength(1);
+        expect(run.events.map((event) => event.kind)).toContain("user.unqueued");
     });
 
     it("끝난 세션에 녹취의 다음 말로 이어 말하면 그 차례를 낸다", async () =>
     {
-        const { id } = startSession("고쳐 줘", config);
+        const { id } = startSession({ text: "고쳐 줘" }, config);
         const run = watch(id);
 
         await run.until((event) => event.kind === "permission.asked");
         answer(id, requestOf(run.events), "allow");
         await run.until((event) => event.kind === "session.finished");
 
-        expect(sendMessage(id, "커밋해 줘", config)).toBe("sent");
+        expect(sendMessage(id, { text: "커밋해 줘" }, config)).toBe("sent");
         await run.until((event) => event.kind === "session.finished", 2);
         expect(run.events.filter((event) => event.kind === "assistant.text")).toEqual([{ kind: "assistant.text", messageId: "m2", index: 0, text: "커밋했어요" }]);
     });
 
     it("녹취와 다른 말로 이어 말하면 그 차례만 실패하고, 녹취의 말이 무엇인지 알린다", async () =>
     {
-        const { id } = startSession("고쳐 줘", config);
+        const { id } = startSession({ text: "고쳐 줘" }, config);
         const run = watch(id);
 
         await run.until((event) => event.kind === "permission.asked");
         answer(id, requestOf(run.events), "allow");
         await run.until((event) => event.kind === "session.finished");
 
-        sendMessage(id, "다른 말", config);
+        sendMessage(id, { text: "다른 말" }, config);
         await run.until((event) => event.kind === "session.failed");
         expect(run.events.at(-1)).toEqual({ kind: "session.failed", message: "녹취와 다른 말이에요. 녹취의 이번 차례는 「커밋해 줘」예요." });
     });
 
     it("서버가 다시 떠도 세션 기록에서 목록과 지난 사건이 돌아오고, 이어 말할 수 있다", async () =>
     {
-        const { id } = startSession("고쳐 줘", config);
+        const { id } = startSession({ text: "고쳐 줘" }, config);
         const before = watch(id);
 
         await before.until((event) => event.kind === "permission.asked");
@@ -178,12 +236,32 @@ describe("세션 장부 · 녹취 재생", () =>
         const after = watch(id);
 
         expect(after.events).toEqual(before.events);
-        expect(sendMessage(id, "커밋해 줘", config)).toBe("sent");
+        expect(sendMessage(id, { text: "커밋해 줘" }, config)).toBe("sent");
         await after.until((event) => event.kind === "session.finished", 2);
+    });
+
+    it("이름을 바꾸면 목록에 바뀐 이름이 서고, 보관하면 목록에서 빠지며, 지우면 기록이 사라진다", async () =>
+    {
+        const { id } = startSession({ text: "고쳐 줘" }, config);
+        const run = watch(id);
+
+        await run.until((event) => event.kind === "permission.asked");
+
+        expect(renameSession(id, "README 손보기", config)).toBe(true);
+        expect(listSessions(config).find((summary) => summary.id === id)?.title).toBe("README 손보기");
+        expect(listSessions(config).find((summary) => summary.id === id)?.status).toBe("waiting");
+
+        setSessionFlags(id, { archived: true }, config);
+        expect(listSessions(config).some((summary) => summary.id === id)).toBe(false);
+        expect(listSessions(config, { archived: true }).some((summary) => summary.id === id)).toBe(true);
+
+        expect(deleteSession(id, config)).toBe(true);
+        expect(listSessions(config, { archived: true }).some((summary) => summary.id === id)).toBe(false);
+        expect(sendMessage(id, { text: "커밋해 줘" }, config)).toBe("missing");
     });
 
     it("없는 세션에는 이어 말할 수 없다", () =>
     {
-        expect(sendMessage("00000000-0000-0000-0000-000000000000", "안녕", config)).toBe("missing");
+        expect(sendMessage("00000000-0000-0000-0000-000000000000", { text: "안녕" }, config)).toBe("missing");
     });
 });

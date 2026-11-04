@@ -1,5 +1,23 @@
 export { readConfig } from "./config";
 export type { KernelConfig, KernelMode } from "./config";
-export type { SessionSummary } from "./logs";
-export { answer, hasSession, listSessions, sendMessage, startSession, subscribe } from "./sessions";
-export type { SendResult, StartedSession } from "./sessions";
+export type { Upload } from "./attachments";
+export type { FileNode, FileRead } from "./files";
+export {
+    answer,
+    capabilities,
+    deleteSession,
+    hasSession,
+    interruptSession,
+    listSessions,
+    readSessionFile,
+    renameSession,
+    sendMessage,
+    sendNow,
+    sessionFiles,
+    sessionSummary,
+    setSessionFlags,
+    startSession,
+    subscribe,
+    unqueue,
+} from "./sessions";
+export type { Capabilities, OutgoingMessage, SendResult, SessionSummary, StartedSession } from "./sessions";

@@ -1,7 +1,9 @@
 import { randomUUID } from "node:crypto";
 
-import { HOOK_EVENTS, query, type HookCallbackMatcher, type HookEvent, type PermissionResult } from "@anthropic-ai/claude-agent-sdk";
+import { HOOK_EVENTS, query, type HookCallbackMatcher, type HookEvent, type PermissionResult, type SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
+import { effortOf, modelOf, modeOf, type Attachment, type TurnOptions } from "@os-playground/session";
 
+import { composePrompt, imageBlocks } from "./attachments";
 import type { KernelConfig } from "./config";
 import { createNormalizer } from "./normalize";
 import type { RunContext } from "./run";
@@ -20,14 +22,67 @@ export const OBSERVED: ReadonlyArray<HookEvent> = HOOK_EVENTS.filter((name) => !
 
 const DENIED = "사용자가 이 도구를 쓰지 않기로 했어요.";
 
-/** `resume` 에 SDK 의 세션 번호를 주면 그 세션의 대화를 이어 간다 */
-export const runReal = async (context: RunContext, config: KernelConfig, resume?: string): Promise<void> =>
+/** 실물 차례 하나에 필요한 것 */
+export interface RealTurn
+{
+    /** SDK 의 세션 번호. 주면 그 세션의 대화를 이어 간다 */
+    readonly resume?: string;
+    readonly options?: TurnOptions;
+    readonly attachments: ReadonlyArray<Attachment>;
+    readonly excerpts: ReadonlyArray<string>;
+    /** 차례를 멈추는 손잡이를 넘겨받는다. 사람이 멈춤 단추를 누르면 부른다 */
+    readonly onInterrupt: (interrupt: () => Promise<void>) => void;
+}
+
+/**
+ * 입력칸에서 고른 것을 SDK 옵션으로 옮긴다.
+ *
+ * ⚠ 모델을 고르지 않았으면 `KERNEL_MODEL`(없으면 Opus 5.5)을 쓴다. 고른 모델은 열쇠의 길에 맞는 이름으로 넘긴다.
+ * ⚠ 권한 방식의 기본은 「자동」이다. 실물 앱이 「자동」으로 연다(화면 사진). 「모든 권한 허용」은 SDK 가 따로 동의를 요구한다.
+ * ⚠ Ultracode 는 SDK 의 세션 설정(`settings.ultracode`)으로 켠다.
+ */
+export const sdkOptions = (config: KernelConfig, options: TurnOptions | undefined): { model: string; effort: ReturnType<typeof effortOf>["key"]; permissionMode: ReturnType<typeof modeOf>["key"]; settings?: { ultracode: boolean } } =>
+{
+    const chosen = options?.model === undefined ? undefined : modelOf(options.model);
+
+    return {
+        model: chosen === undefined ? config.model : (config.route === "gateway" ? chosen.gatewayId : chosen.id),
+        effort: effortOf(options?.effort).key,
+        permissionMode: modeOf(options?.mode).key,
+        ...(options?.ultracode === true ? { settings: { ultracode: true } } : {}),
+    };
+};
+
+/** 그림이 있으면 SDK 의 흐름 입력(메시지 하나)으로, 없으면 글 그대로 넘긴다 */
+const promptOf = (context: RunContext, turn: RealTurn): string | AsyncIterable<SDKUserMessage> =>
+{
+    const text = composePrompt(context.prompt, turn.excerpts, turn.attachments);
+    const images = imageBlocks(context.cwd, turn.attachments);
+
+    if (images.length === 0)
+    {
+        return text;
+    }
+
+    const message: SDKUserMessage = {
+        type: "user",
+        message: { role: "user", content: [...images, { type: "text", text }] },
+        parent_tool_use_id: null,
+        origin: { kind: "human" },
+    };
+
+    return (async function* single(): AsyncGenerator<SDKUserMessage>
+    {
+        yield message;
+    })();
+};
+
+export const runReal = async (context: RunContext, config: KernelConfig, turn: RealTurn): Promise<void> =>
 {
     const abortController = new AbortController();
     const normalize = createNormalizer();
+    const chosen = sdkOptions(config, turn.options);
     let finished = false;
-
-    context.signal.addEventListener("abort", () => abortController.abort());
 
     const hooks = Object.fromEntries(OBSERVED.map((name): [HookEvent, HookCallbackMatcher[]] => [name, [{
         hooks: [async (input) =>
@@ -39,35 +94,54 @@ export const runReal = async (context: RunContext, config: KernelConfig, resume?
     }]]));
 
     const session = query({
-        prompt: context.prompt,
+        prompt: promptOf(context, turn),
         options: {
             cwd: context.cwd,
-            model: config.model,
+            model: chosen.model,
+            effort: chosen.effort,
             env: { ...config.sdkEnv },
             abortController,
-            // ⚠ 비우면 SDK 가 `auto`(분류기가 승인)로 시작한다. 클로드 코드처럼 사람에게 묻도록 `default` 를 준다
-            permissionMode: "default",
+            permissionMode: chosen.permissionMode,
+            ...(chosen.permissionMode === "bypassPermissions" ? { allowDangerouslySkipPermissions: true } : {}),
+            ...(chosen.settings === undefined ? {} : { settings: chosen.settings }),
             systemPrompt: { type: "preset", preset: "claude_code" },
             // ⚠ 사람의 `~/.claude` 설정은 읽지 않는다. 작업 폴더의 CLAUDE.md 와 `.claude/settings.json` 만 읽는다
             settingSources: ["project"],
             includePartialMessages: true,
             hooks,
-            ...(resume === undefined ? {} : { resume }),
+            ...(turn.resume === undefined ? {} : { resume: turn.resume }),
             canUseTool: async (toolName, input, options): Promise<PermissionResult> =>
             {
                 const requestId = randomUUID();
+                const suggestions = options.suggestions ?? [];
 
-                context.emit({ kind: "permission.asked", requestId, toolUseId: options.toolUseID, toolName, input });
+                context.emit({ kind: "permission.asked", requestId, toolUseId: options.toolUseID, toolName, input, canAlwaysAllow: suggestions.length > 0 });
 
                 const decision = await context.ask(requestId);
 
+                if (context.signal.aborted)
+                {
+                    return { behavior: "deny", message: DENIED, interrupt: true };
+                }
+
                 context.emit({ kind: "permission.answered", requestId, decision });
 
-                return decision === "allow"
-                    ? { behavior: "allow", updatedInput: input }
-                    : { behavior: "deny", message: DENIED };
+                switch (decision)
+                {
+                    case "allow":
+                        return { behavior: "allow", updatedInput: input };
+                    case "always":
+                        return { behavior: "allow", updatedInput: input, updatedPermissions: suggestions };
+                    case "deny":
+                        return { behavior: "deny", message: DENIED };
+                }
             },
         },
+    });
+
+    turn.onInterrupt(async () =>
+    {
+        await session.interrupt();
     });
 
     try
@@ -81,14 +155,14 @@ export const runReal = async (context: RunContext, config: KernelConfig, resume?
             }
         }
 
-        if (!finished)
+        if (!finished && !context.signal.aborted)
         {
             context.emit({ kind: "session.failed", message: "SDK 가 결과 없이 끝났어요." });
         }
     }
     catch (error)
     {
-        if (!finished)
+        if (!finished && !context.signal.aborted)
         {
             context.emit({ kind: "session.failed", message: error instanceof Error ? error.message : String(error) });
         }

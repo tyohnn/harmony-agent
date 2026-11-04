@@ -35,7 +35,7 @@ export function NewSession()
         void fetch(paths.sessionsApi(), {
             method: "POST",
             headers: { "content-type": "application/json" },
-            body: JSON.stringify({ prompt: text }),
+            body: JSON.stringify({ text }),
         })
             .then(async (response) =>
             {

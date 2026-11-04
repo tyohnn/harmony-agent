@@ -47,6 +47,11 @@ export const runReplay = async (context: RunContext, entries: ReadonlyArray<Reco
         {
             const decision = await context.ask(event.requestId);
 
+            if (context.signal.aborted)
+            {
+                return;
+            }
+
             context.emit({ kind: "permission.answered", requestId: event.requestId, decision });
         }
     }
