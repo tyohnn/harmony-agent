@@ -5,6 +5,7 @@ import { useRef, useState } from "react";
 import { ToolCalls } from "@os-playground/blocks/tool-calls";
 import type { ToolCall } from "@os-playground/blocks/tool-calls";
 import { Button } from "@os-playground/ui/components/button";
+import { Card } from "@os-playground/ui/components/card";
 import {
     MessageScroller,
     MessageScrollerButton,
@@ -14,9 +15,10 @@ import {
     MessageScrollerViewport,
 } from "@os-playground/ui/components/message-scroller";
 import { ArrowDown, Reply } from "@os-playground/ui/icons";
-import { describeCall, formatInput, type Call, type Decision, type SessionView } from "@os-playground/session";
+import { activityLabel, describeCall, formatInput, shownTodos, type Call, type Decision, type SessionView } from "@os-playground/session";
 
 import { Markdown } from "@/components/Markdown";
+import { TaskList } from "@/components/panels/PlanPanel";
 
 import { ApprovalCard, ChangesCard, QueuedTurn, RunningIndicator, SaidTurn } from "./turns";
 
@@ -25,6 +27,8 @@ import { ApprovalCard, ChangesCard, QueuedTurn, RunningIndicator, SaidTurn } fro
  *
  * ⚠ **답의 글을 고르면 「답글」 단추가 뜬다.** 누르면 고른 글이 입력칸에 「발췌」로 붙는다(실물 앱의 답글 달기).
  * ⚠ 대화는 제 안에서 구르고, 사람이 한 말이 한 차례의 닻이다(`Conversation` 블록과 같은 스크롤러).
+ * ⚠ 도는 동안 작업 목록이 있으면 도는 중 표시 바로 위에 작업 카드가 선다(화면 사진). 끝난 뒤에는 「계획」 곁칸에서 본다.
+ * ⚠ 도는 중 표시의 글은 도는 도구 호출의 설명이다(`activityLabel`).
  */
 export interface TranscriptActions
 {
@@ -118,10 +122,17 @@ export function Transcript({ view, runningSince, actions }: { readonly view: Ses
                                     <QueuedTurn queued={queued} onSendNow={() => actions.sendNow(queued.queueId)} onRemove={() => actions.removeQueued(queued.queueId)} />
                                 </MessageScrollerItem>
                             ))}
+                            {busy && shownTodos(view.todos).length > 0
+                                ? (
+                                    <MessageScrollerItem messageId="tasks">
+                                        <Card data-slot="tasks" className="px-4 py-3 text-[length:var(--ui-text-sm)]"><TaskList todos={view.todos} /></Card>
+                                    </MessageScrollerItem>
+                                )
+                                : null}
                             {busy && runningSince !== undefined
                                 ? (
                                     <MessageScrollerItem messageId="running">
-                                        <RunningIndicator since={runningSince} label={view.status === "waiting" ? "승인을 기다리는 중" : "생각 중"} />
+                                        <RunningIndicator since={runningSince} label={activityLabel(view)} />
                                     </MessageScrollerItem>
                                 )
                                 : null}

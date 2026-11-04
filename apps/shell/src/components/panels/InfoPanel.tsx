@@ -58,18 +58,6 @@ export function InfoPanel({ view, onOpenFile }: { readonly view: SessionView; re
             <Fold title="커넥터" value={`${view.mcpServers.length}개 연결됨`}>
                 {view.mcpServers.length === 0 ? <p>연결된 커넥터가 없어요.</p> : view.mcpServers.map((server) => <p key={server.name}>{server.name} · {server.status}</p>)}
             </Fold>
-            {view.todos.length === 0
-                ? null
-                : (
-                    <div className="flex flex-col gap-1 border-t border-border py-3">
-                        <span className="text-muted-foreground">할 일</span>
-                        {view.todos.map((todo, index) => (
-                            <span key={index} className={todo.status === "completed" ? "text-muted-foreground line-through" : ""}>
-                                {todo.status === "in_progress" ? "◐ " : todo.status === "completed" ? "● " : "○ "}{todo.content}
-                            </span>
-                        ))}
-                    </div>
-                )}
             <div className="flex flex-col gap-1 border-t border-border py-3">
                 <span className="text-muted-foreground">결과물</span>
                 {results.length === 0 ? <span className="text-muted-foreground">아직 결과물이 없어요.</span> : null}

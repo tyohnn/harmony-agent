@@ -16,6 +16,7 @@ import { Button } from "@os-playground/ui/components/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@os-playground/ui/components/dialog";
 import {
     DropdownMenu,
+    DropdownMenuCheckboxItem,
     DropdownMenuContent,
     DropdownMenuItem,
     DropdownMenuSeparator,
@@ -27,23 +28,27 @@ import {
 } from "@os-playground/ui/components/dropdown-menu";
 import { Input } from "@os-playground/ui/components/input";
 import { SidebarTrigger } from "@os-playground/ui/components/sidebar";
-import { ChevronDown, FileText, Folder, List, MoreHorizontal, Share } from "@os-playground/ui/icons";
+import { Activity, ChevronDown, FileText, Folder, List, ListOrdered, MoreHorizontal, Share } from "@os-playground/ui/icons";
 
 /**
  * 세션의 머리. 왼쪽에 제목과 메뉴, 오른쪽에 곁칸 단추 셋과 「…」 와 「공유」가 선다(실물 앱의 화면 사진).
  *
  * 제목 메뉴: 다음에서 열기 ▸ · 이름 변경 R · 링크 복사 C · 트랜스크립트 보기 ▸ · 클라우드 환경 편집 · 보관 A · 삭제 D.
  *
+ * 「…」 메뉴: 백그라운드 작업(살아 있는 수) · 계획. 켜 둔 곁칸에 ✓ 가 선다(화면 사진). 실물의 「아티팩트」는 이 창에서 뺐다(사람의 요청).
+ *
  * ⚠ 메뉴가 열린 동안 R · C · A · D 를 누르면 그 일을 한다. 실물 메뉴가 그 열쇠를 적어 둔다.
+ * ⚠ 사건 곁칸은 이 창의 개발 도구라 실물 메뉴에 없다. 제목 메뉴의 「트랜스크립트 보기」 아래에 둔다.
  * ⚠ 「다음에서 열기」와 「클라우드 환경 편집」은 이 창에 아직 갈 곳이 없어 잠가 둔다.
  */
-export type PanelKey = "info" | "changes" | "files" | "artifacts" | "events";
+export type PanelKey = "info" | "changes" | "files" | "background" | "plan" | "events";
 
 export interface SessionHeaderProps
 {
     readonly title: string;
     readonly note?: string;
     readonly open: ReadonlySet<PanelKey>;
+    readonly backgroundCount: number;
     readonly onToggle: (panel: PanelKey) => void;
     readonly onRename: (title: string) => Promise<boolean>;
     readonly onArchive: () => void;
@@ -134,9 +139,18 @@ export function SessionHeader(props: SessionHeaderProps)
                 <IconToggle label="파일" active={props.open.has("files")} onClick={() => props.onToggle("files")}><Folder aria-hidden /></IconToggle>
                 <DropdownMenu>
                     <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label="더 보기" />}><MoreHorizontal aria-hidden /></DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                        <DropdownMenuItem onClick={() => props.onToggle("artifacts")}>아티팩트</DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => props.onToggle("events")}>사건과 훅</DropdownMenuItem>
+                    <DropdownMenuContent align="end" className="min-w-56">
+                        <DropdownMenuCheckboxItem checked={props.open.has("background")} onCheckedChange={() => props.onToggle("background")}>
+                            <Activity aria-hidden />
+                            백그라운드 작업
+                            {props.backgroundCount > 0
+                                ? <span className="ml-auto rounded-full bg-muted px-1.5 text-[length:var(--ui-text-xs)] tabular-nums text-muted-foreground">{props.backgroundCount}</span>
+                                : null}
+                        </DropdownMenuCheckboxItem>
+                        <DropdownMenuCheckboxItem checked={props.open.has("plan")} onCheckedChange={() => props.onToggle("plan")}>
+                            <ListOrdered aria-hidden />
+                            계획
+                        </DropdownMenuCheckboxItem>
                     </DropdownMenuContent>
                 </DropdownMenu>
                 <Button variant="ghost" size="sm" onClick={copyLink}>

@@ -10,6 +10,7 @@ import { Composer } from "@/components/composer/Composer";
 import { ChangesPanel } from "@/components/panels/ChangesPanel";
 import { FilesPanel } from "@/components/panels/FilesPanel";
 import { InfoPanel } from "@/components/panels/InfoPanel";
+import { BackgroundPanel, PlanPanel } from "@/components/panels/PlanPanel";
 import { RightPanels, type PanelSpec } from "@/components/panels/RightPanels";
 import { SessionHeader, type PanelKey } from "@/components/session/SessionHeader";
 import { storedOptions, storeOptions, useCapabilities } from "@/components/session/useCapabilities";
@@ -85,11 +86,6 @@ export function SessionScreen({ params }: { readonly params: Promise<{ id: strin
             else
             {
                 next.add(panel);
-
-                if (panel === "files")
-                {
-                    next.add("artifacts");
-                }
             }
 
             return next;
@@ -108,7 +104,8 @@ export function SessionScreen({ params }: { readonly params: Promise<{ id: strin
         ...(open.has("info") ? [{ key: "info", title: "세션 정보", body: <InfoPanel view={view} onOpenFile={(path: string) => { setOpenFile(path); show("files"); }} /> }] : []),
         ...(open.has("changes") ? [{ key: "changes", title: "변경 사항", body: <ChangesPanel files={lastChanges?.kind === "changes" ? lastChanges.files : []} patch={lastChanges?.kind === "changes" ? lastChanges.patch : ""} focus={focus} /> }] : []),
         ...(open.has("files") ? [{ key: "files", title: "파일", body: <FilesPanel sessionId={id} openPath={openFile} onOpen={setOpenFile} /> }] : []),
-        ...(open.has("artifacts") ? [{ key: "artifacts", title: "아티팩트", body: <p className="p-6 text-center text-[length:var(--ui-text-sm)] text-muted-foreground">이 세션에서 게시된 아티팩트가 여기에 표시됩니다.</p> }] : []),
+        ...(open.has("background") ? [{ key: "background", title: "백그라운드 작업", body: <BackgroundPanel tasks={view.background} /> }] : []),
+        ...(open.has("plan") ? [{ key: "plan", title: "계획", body: <PlanPanel todos={view.todos} /> }] : []),
         ...(open.has("events") ? [{ key: "events", title: `사건 ${events.length}`, body: <div className="px-3"><EventLog events={events} /></div> }] : []),
     ];
 
@@ -120,6 +117,7 @@ export function SessionScreen({ params }: { readonly params: Promise<{ id: strin
             <SessionHeader
                 title={title ?? first?.text ?? "세션"}
                 open={open}
+                backgroundCount={view.background.length}
                 onToggle={toggle}
                 onRename={async (name) =>
                 {

@@ -7,7 +7,7 @@ import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@os-playgr
 import { ExternalLink, X } from "@os-playground/ui/icons";
 
 /**
- * 오른쪽 칸. 연 곁칸들이 위에서 아래로 나뉘어 선다(실물 앱의 화면 사진: 위에 「파일」, 아래에 「아티팩트」).
+ * 오른쪽 칸. 연 곁칸들이 위에서 아래로 나뉘어 선다(실물 앱의 화면 사진: 위에 연 곁칸, 아래에 「계획」).
  *
  * ⚠ 곁칸마다 머리(이름 · 크게 보기 · 닫기)를 갖는다. 크게 보기를 누르면 그 곁칸만 오른쪽 칸을 다 쓰고, 다시 누르면 돌아온다.
  * ⚠ 칸 사이의 손잡이로 높이를 나눈다. `react-resizable-panels` 4 판은 문자열을 백분율로 읽는다(`packages/blocks/CLAUDE.md`).
