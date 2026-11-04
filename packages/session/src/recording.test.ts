@@ -1,0 +1,62 @@
+import { describe, expect, it } from "vitest";
+
+import { CWD, decodeRecording, encodeLine, ROOT, type RecordingEntry, type RecordingHeader } from "./recording";
+
+const header: RecordingHeader = { kind: "header", version: 1, prompt: "README 고쳐 줘", model: "m", recordedAt: "2026-11-04T00:00:00.000Z", sdkVersion: "0.3.318" };
+const entry = (cwd: string, root: string): RecordingEntry => ({
+    kind: "event",
+    at: 120,
+    event: { kind: "tool.called", toolUseId: "t1", name: "Read", input: { file_path: `${cwd}/README.md` } },
+    raw: { cwd, transcript_path: `${root}/.sessions/.claude/projects/x.jsonl` },
+});
+
+describe("녹취", () =>
+{
+    it("작업 폴더와 저장소의 경로는 자리표시로 적고, 읽을 때 지금의 경로로 되돌린다", () =>
+    {
+        const recorded = { cwd: "/tmp/s/a", root: "/rec/repo" };
+        const text = [encodeLine(header, recorded), encodeLine(entry(recorded.cwd, recorded.root), recorded)].join("\n");
+
+        expect(text).toContain(`${CWD}/README.md`);
+        expect(text).toContain(`${ROOT}/.sessions`);
+        expect(text).not.toContain("/tmp/s/a");
+        expect(text).not.toContain("/rec/repo");
+
+        const read = decodeRecording(text, { cwd: "/tmp/s/b", root: "/live/repo" });
+
+        expect(read.ok && read.recording.entries[0]).toEqual(entry("/tmp/s/b", "/live/repo"));
+    });
+
+    it("작업 폴더가 저장소 안에 있어도 작업 폴더의 자리표시로 적는다", () =>
+    {
+        const places = { cwd: "/repo/.sessions/a", root: "/repo" };
+        const text = encodeLine(entry(places.cwd, places.root), places);
+
+        expect(text).toContain(`${CWD}/README.md`);
+        expect(text).not.toContain(`${ROOT}/.sessions/a/README.md`);
+    });
+
+    it("경로에 따옴표나 역슬래시가 있어도 JSON 이 깨지지 않는다", () =>
+    {
+        const odd = { cwd: String.raw`/tmp/a"b\c`, root: "/r" };
+        const text = [encodeLine(header, odd), encodeLine(entry(odd.cwd, odd.root), odd)].join("\n");
+        const read = decodeRecording(text, odd);
+
+        expect(read.ok && read.recording.entries[0]).toEqual(entry(odd.cwd, odd.root));
+    });
+
+    it("첫 줄이 머리가 아니면 읽지 않는다", () =>
+    {
+        const places = { cwd: "/w", root: "/r" };
+
+        expect(decodeRecording(encodeLine(entry("/w", "/r"), places), places)).toEqual({ ok: false, reason: "첫 줄이 녹취의 머리가 아니에요" });
+    });
+
+    it("모르는 사건이 든 줄이 있으면 몇째 줄인지 알린다", () =>
+    {
+        const places = { cwd: "/w", root: "/r" };
+        const text = [encodeLine(header, places), JSON.stringify({ kind: "event", at: 1, event: { kind: "unknown" } })].join("\n");
+
+        expect(decodeRecording(text, places)).toEqual({ ok: false, reason: "2째 줄을 읽지 못했어요" });
+    });
+});

@@ -31,6 +31,7 @@ const repoRoot = resolve(here, "../../..");
 export const LAYER = {
     "@os-playground/shared": "shared",
     "@os-playground/ui": "ui",
+    "@os-playground/session": "domain",
     "@os-playground/blocks": "blocks",
 };
 
