@@ -1,0 +1,12 @@
+{
+    "$schema": "https://turbo.build/schema.json",
+    "extends": ["//"],
+    "tasks": {
+        "test": {
+            // ⚠ turbo 는 적지 않은 환경 변수를 걸러 낸다. 여기 적지 않으면 `DATABASE_URL=… npx turbo test` 에서도
+            //    Postgres 계약 · RLS 테스트가 변수를 보지 못해 건너뛴 채 초록이 된다. 해시에도 들어가므로
+            //    변수가 있을 때와 없을 때의 결과를 캐시가 섞지 않는다
+            "env": ["DATABASE_URL"]
+        }
+    }
+}
