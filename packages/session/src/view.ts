@@ -260,13 +260,13 @@ export const reduce = (view: SessionView, event: SessionEvent): SessionView =>
                     ? { ...turn, calls: turn.calls.map((call) => (call.status === "running" || call.status === "awaiting_approval" ? { ...call, status: "failed" as const } : call)) }
                     : turn));
 
-            return { ...view, status: "finished", turns: [...withdrawn, { kind: "notice", id: `notice:${view.turns.length}`, text: "멈췄어요" }] };
+            return { ...view, status: "finished", background: [], turns: [...withdrawn, { kind: "notice", id: `notice:${view.turns.length}`, text: "멈췄어요" }] };
         }
         case "session.finished":
-            // 이 창은 차례마다 SDK 를 새로 열어서, 차례가 끝나면 그 프로세스가 띄운 백그라운드 작업도 함께 끝난다고 본다(추측)
+            // ⚠ 백그라운드 작업은 비우지 않는다. SDK 는 작업이 남으면 답을 끝낸 뒤에도 흐름을 열어 두고, 작업이 끝나면 빈 목록을
+            //    보낸 뒤 다시 깨어 답한다(2026-11-05 녹취). 그 다음 `session.finished` 의 비용은 같은 흐름의 누계다
             return {
                 ...view,
-                background: [],
                 status: event.isError ? "failed" : "finished",
                 result: {
                     isError: event.isError,
@@ -278,7 +278,7 @@ export const reduce = (view: SessionView, event: SessionEvent): SessionView =>
                 },
             };
         case "session.failed":
-            return { ...view, status: "failed", error: event.message };
+            return { ...view, status: "failed", background: [], error: event.message };
     }
 };
 

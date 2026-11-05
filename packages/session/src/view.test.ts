@@ -187,14 +187,24 @@ describe("세션 화면 상태", () =>
         expect(view.todos).toEqual([{ content: "README 고치기", status: "in_progress", activeForm: "README 고치는 중" }]);
     });
 
-    it("백그라운드 작업은 SDK 가 보낸 목록으로 통째로 바뀌고, 차례가 끝나면 비운다", () =>
+    it("백그라운드 작업은 SDK 가 보낸 목록으로 통째로 바뀐다", () =>
     {
         const shell = { id: "b1", type: "local_bash", description: "Start dev server" };
         const agent = { id: "b2", type: "local_agent", description: "Explore repo", subagentType: "Explore" };
         const running = fold([started, said, { kind: "tasks.background", tasks: [shell, agent] }, { kind: "tasks.background", tasks: [agent] }]);
 
         expect(running.background).toEqual([agent]);
-        expect(fold([started, said, { kind: "tasks.background", tasks: [shell] }, { kind: "session.finished", subtype: "success", isError: false, costUsd: 0, durationMs: 1, turns: 1, usage, result: "끝" }]).background).toEqual([]);
+    });
+
+    // 2026-11-05 녹취: 백그라운드 작업이 남으면 SDK 는 답을 끝낸 뒤에도 흐름을 닫지 않고, 작업이 끝나면 빈 목록을 보내고 다시 깨어 답한다
+    it("답이 끝나도 백그라운드 작업은 남고, 멈추거나 실패하면 비운다", () =>
+    {
+        const shell = { id: "b1", type: "local_bash", description: "Sleep 20 seconds" };
+        const finished = { kind: "session.finished", subtype: "success", isError: false, costUsd: 0, durationMs: 1, turns: 1, usage, result: "끝" } as const;
+
+        expect(fold([started, said, { kind: "tasks.background", tasks: [shell] }, finished]).background).toEqual([shell]);
+        expect(fold([started, said, { kind: "tasks.background", tasks: [shell] }, { kind: "turn.interrupted" }]).background).toEqual([]);
+        expect(fold([started, said, { kind: "tasks.background", tasks: [shell] }, { kind: "session.failed", message: "끊겼어요" }]).background).toEqual([]);
     });
 
     it("인스턴스가 메모리에 적으면 대화에 무엇을 적었는지 알림이 선다", () =>
