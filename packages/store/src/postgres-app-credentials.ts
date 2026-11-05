@@ -18,6 +18,7 @@ interface CredentialRow
 {
     tenant_id: string;
     app_id: string;
+    kind: "oauth" | "token";
     status: CredentialStatus;
     reason: ReconnectReason | null;
     issuer: string | null;
@@ -35,6 +36,7 @@ interface CredentialRow
 const toCredential = (row: CredentialRow): AppCredential => ({
     tenantId: row.tenant_id,
     appId: row.app_id,
+    ...(row.kind === "token" ? { kind: "token" as const } : {}),
     status: row.status,
     ...(row.reason === null ? {} : { reason: row.reason }),
     ...(row.issuer === null ? {} : { issuer: row.issuer }),
@@ -63,12 +65,12 @@ export const postgresAppCredentials = ({ rows, transaction }: Database): Pick<St
     saveAppCredential: async (tenantId, credential) =>
     {
         const [row] = await rows<CredentialRow>(
-            `insert into os.app_credential (tenant_id, app_id, status, reason, issuer, client_id, resource, scope, required_scope, expires_at, sealed, pending, created_at, updated_at)
-             values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $13)
+            `insert into os.app_credential (tenant_id, app_id, status, reason, issuer, client_id, resource, scope, required_scope, expires_at, sealed, pending, created_at, updated_at, kind)
+             values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $13, $14)
              on conflict (tenant_id, app_id) do update set
                  status = excluded.status, reason = excluded.reason, issuer = excluded.issuer, client_id = excluded.client_id,
                  resource = excluded.resource, scope = excluded.scope, required_scope = excluded.required_scope, expires_at = excluded.expires_at,
-                 sealed = excluded.sealed, pending = excluded.pending, updated_at = excluded.updated_at
+                 sealed = excluded.sealed, pending = excluded.pending, updated_at = excluded.updated_at, kind = excluded.kind
              returning *`,
             [
                 tenantId,
@@ -84,6 +86,7 @@ export const postgresAppCredentials = ({ rows, transaction }: Database): Pick<St
                 credential.sealed ?? null,
                 credential.pending ?? null,
                 credential.now,
+                credential.kind ?? "oauth",
             ],
         );
 

@@ -66,4 +66,21 @@ export const appInstallationContract = (ready: () => Promise<Store>, A: string, 
         expect((await store.getAppInstallation(A, "sample-todo"))?.manifest.name).toBe("가의 앱");
         expect((await store.getAppInstallation(B, "sample-todo"))?.manifest.name).toBe("나의 앱");
     });
+
+    it("설치의 출처(커넥터 · 스토어의 목록)를 받은 그대로 돌려주고, 다시 설치하면 받은 출처로 바꾸며 주지 않으면 사설 앱이다", async () =>
+    {
+        const store = await ready();
+        const fromConnector = await store.saveAppInstallation(A, { manifest: manifest("supabase"), source: { kind: "connector", connectorId: "conn_supabase", values: { project_ref: "abc" } }, now: "2026-11-05T01:00:00.000Z" });
+
+        expect(fromConnector.source).toEqual({ kind: "connector", connectorId: "conn_supabase", values: { project_ref: "abc" } });
+        expect((await store.getAppInstallation(A, "supabase"))?.source).toEqual(fromConnector.source);
+
+        const fromListing = await store.saveAppInstallation(A, { manifest: manifest("supabase"), source: { kind: "listing", listingId: "l1", versionId: "v2" }, now: "2026-11-05T02:00:00.000Z" });
+
+        expect(fromListing.source).toEqual({ kind: "listing", listingId: "l1", versionId: "v2" });
+
+        const pasted = await store.saveAppInstallation(A, { manifest: manifest("supabase"), now: "2026-11-05T03:00:00.000Z" });
+
+        expect(pasted).not.toHaveProperty("source");
+    });
 };

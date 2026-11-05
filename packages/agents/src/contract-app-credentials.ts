@@ -173,4 +173,17 @@ export const appCredentialContract = (ready: () => Promise<Store>, A: string, B:
         expect(await store.getAppCredential(A, "sample-todo")).toMatchObject({ status: "connected", clientId: "mine" });
         expect(await store.getAppCredential(B, "sample-todo")).toMatchObject({ status: "pending" });
     });
+
+    it("키를 넣은 자격 증명은 종류가 token 으로 돌아오고, 종류를 적지 않은 줄에는 종류 칸이 없다", async () =>
+    {
+        const store = await ready();
+        const token = await store.saveAppCredential(A, { appId: "linear", kind: "token", status: "connected", resource: "https://mcp.linear.app/mcp", sealed: SEALED, now: "2026-11-05T01:00:00.000Z" });
+
+        expect(token).toEqual({ tenantId: A, appId: "linear", kind: "token", status: "connected", resource: "https://mcp.linear.app/mcp", sealed: SEALED, createdAt: "2026-11-05T01:00:00.000Z", updatedAt: "2026-11-05T01:00:00.000Z" });
+        expect(await store.getAppCredential(A, "linear")).toEqual(token);
+
+        const oauth = await store.saveAppCredential(A, { appId: "linear", kind: "oauth", status: "connected", resource: "https://mcp.linear.app/mcp", sealed: SEALED, now: "2026-11-05T02:00:00.000Z" });
+
+        expect(oauth).not.toHaveProperty("kind");
+    });
 };

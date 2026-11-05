@@ -1,4 +1,4 @@
-import type { AppInstallation, AppManifest } from "@os-playground/apps";
+import type { AppInstallation, AppManifest, InstallationSource } from "@os-playground/apps";
 import type { Store } from "@os-playground/agents";
 
 import { iso, type Database } from "./postgres-db";
@@ -14,6 +14,7 @@ interface InstallationRow
     tenant_id: string;
     app_id: string;
     manifest: AppManifest;
+    source: InstallationSource | null;
     installed_at: Date;
     updated_at: Date;
 }
@@ -21,6 +22,7 @@ interface InstallationRow
 const toInstallation = (row: InstallationRow): AppInstallation => ({
     tenantId: row.tenant_id,
     manifest: row.manifest,
+    ...(row.source === null ? {} : { source: row.source }),
     installedAt: iso(row.installed_at),
     updatedAt: iso(row.updated_at),
 });
@@ -31,11 +33,11 @@ export const postgresAppInstallations = ({ rows }: Database): Pick<Store, Instal
     saveAppInstallation: async (tenantId, installation) =>
     {
         const [row] = await rows<InstallationRow>(
-            `insert into os.app_installation (tenant_id, app_id, manifest, installed_at, updated_at)
-             values ($1, $2, $3, $4, $4)
-             on conflict (tenant_id, app_id) do update set manifest = excluded.manifest, updated_at = excluded.updated_at
+            `insert into os.app_installation (tenant_id, app_id, manifest, source, installed_at, updated_at)
+             values ($1, $2, $3, $4, $5, $5)
+             on conflict (tenant_id, app_id) do update set manifest = excluded.manifest, source = excluded.source, updated_at = excluded.updated_at
              returning *`,
-            [tenantId, installation.manifest.id, JSON.stringify(installation.manifest), installation.now],
+            [tenantId, installation.manifest.id, JSON.stringify(installation.manifest), installation.source === undefined ? null : JSON.stringify(installation.source), installation.now],
         );
 
         if (row === undefined)

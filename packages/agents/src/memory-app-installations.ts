@@ -22,6 +22,7 @@ export const memoryAppInstallations = (state: LedgerState, save: () => void): Ap
         const record: AppInstallation = {
             tenantId,
             manifest: structuredClone(installation.manifest),
+            ...(installation.source === undefined ? {} : { source: structuredClone(installation.source) }),
             installedAt: state.appInstallations[key]?.installedAt ?? installation.now,
             updatedAt: installation.now,
         };
