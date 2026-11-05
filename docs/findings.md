@@ -190,7 +190,7 @@ Managed Agents 를 불러 보지는 않았습니다.
 | 나가는 웹훅의 서명과 재시도 | 그대로 |
 | 8단계의 배포 사건을 앱 웹훅으로 잇기 | 그대로 |
 | 화면이 부른 도구를 장부에 남기기 | 그대로. 파일만 `app.file` 사건으로 남는다 |
-| MCP 2026-07-28 의 상태 없는 프로토콜 | 7b-2 에서 커널의 클라이언트가 먼저 묻고 옛 서버로 돌아간다. 본보기 앱은 아직 2025-11-25 서버다 |
+| MCP 2026-07-28 의 상태 없는 프로토콜 | 7b-2 에서 커널의 클라이언트가 먼저 묻고 옛 서버로 돌아간다. 본보기 앱도 SDK 2.x 서버로 옮겨 2026-07-28 과 옛 판을 함께 받는다 |
 | `ui/resource-teardown` 의 답을 기다렸다가 내리기 | 그대로 |
 
 ## 7b-1: 화면을 ChatGPT · Claude 처럼
@@ -486,12 +486,34 @@ MCP 서버에 붙여 보지는 않았고, 본보기 앱이 문서의 모양대�
 | Agent SDK 0.3.318 은 `@modelcontextprotocol/sdk ^1.29.0` 을 피어 의존으로 둔다. 그래서 1.x 를 걷지 못한다 | 코드(`package.json`) |
 | 클로드 코드는 http MCP 서버가 401 을 주면 제 OAuth 흐름으로 「로그인 필요(needs-auth)」 상태가 된다 | 추측(세션 레일의 커넥터 상태 이름이 그 흐름을 가리킨다). 그래서 연결하지 않은 앱은 모델 길에 넘기지 않는다 |
 
+### 본보기 앱을 SDK 2.x 서버로 옮기며 확인한 것
+
+본보기 앱(`examples/sample-app/server.mjs`)을 `@modelcontextprotocol/sdk` 1.31.0 의 `Server` 와 `StreamableHTTPServerTransport` 에서
+`@modelcontextprotocol/server` 2.4.0 의 `Server` 와 `createMcpHandler` 로 옮겼습니다(2026-11-05). 도구 열 개와 그 `_meta`, 화면 틀 둘,
+`events/*`, `/secure/mcp` 는 그대로입니다. 본보기 앱을 띄워 커널과 같은 2.x 클라이언트(`versionNegotiation: { mode: "auto" }`)와 1.x
+클라이언트로 각각 불러 보았고, 창의 e2e 로도 쟀습니다.
+
+| 확인한 것 | 근거 |
+|---|---|
+| `createMcpHandler(공장)` 은 요청마다 시대를 고른다. `_meta` 에 판이 실린 요청은 2026-07-28 로, 판이 없는 요청(`initialize` 로 붙는 옛 클라이언트)은 기본값인 상태 없는 옛 길(`legacy: "stateless"`)로 답하고, 두 길이 같은 공장에서 서버를 세운다 | 코드(`createMcpHandler` 의 d.ts) · 실물에서 본 것 |
+| 옛 판도 함께 받는다. 1.x 클라이언트가 `initialize` 로 2025-11-25 에 붙어 도구 · 화면 틀 · `events/*` 를 모두 불렀다. 옛 길이 받는 판은 `SUPPORTED_PROTOCOL_VERSIONS` 의 2024-10-07 ~ 2025-11-25 다 | 실물에서 본 것 · 코드 |
+| `server/discover` 의 답에서 `supportedVersions` 는 `["2026-07-28"]` 하나뿐이다. 옛 판을 받는다는 사실은 알리지 않고, `initialize` 로 돌아온 요청을 옛 길이 받을 뿐이다 | 실물에서 본 것 |
+| 옛 길의 답은 JSON 이 아니라 SSE(`text/event-stream`)이고 GET 은 405 다. 1.x 서버는 `enableJsonResponse: true` 로 JSON 을 줬다. 옛 길의 전송은 `sessionIdGenerator: undefined` 만 넘겨 세우므로 고를 수 없다. 1.x · 2.x 클라이언트는 둘 다 받는다 | 코드(`legacy` 의 설명) · 실물에서 본 것 |
+| 사용자 정의 메서드는 `setRequestHandler(메서드, { params }, 처리기)` 의 세 인자 꼴로 건다. `params` 는 Standard Schema 여야 해서 모양을 묻지 않는 틀을 넘겼다. 새 시대의 답에는 SDK 가 `resultType: "complete"` 를 찍으므로 커널의 2.x 클라이언트가 `events/*` 의 답을 받는다. 옛 시대의 답에는 아무것도 더하지 않는다 | 코드(`Protocol.setRequestHandler`) · 실물에서 본 것 |
+| 처리기가 던진 `ProtocolError(번호, 글, 자료)` 는 두 시대 모두 같은 번호로 나간다. 명세의 몫이 아닌 -32015 · -32023 도 그대로다 | 코드(`encodeErrorCode`: 모르는 번호는 그대로 둔다) · 실물에서 본 것 |
+| 능력의 모르는 칸 `events` 는 새 시대의 `server/discover` 답과 옛 시대의 `initialize` 답에 그대로 실린다. 커널이 두 시대에서 원래 모양으로 읽는 칸이 사라지지 않는다 | 실물에서 본 것 |
+| 새 시대의 결과에는 SDK 가 `_meta["io.modelcontextprotocol/serverInfo"]` 를 늘 더하고, 목록 · 리소스 읽기 · `server/discover` 의 답에는 `ttlMs: 0` · `cacheScope: "private"` 를 채운다. 도구 결과에 앱이 적은 `_meta`(`sample-todo/size`)는 그대로 남는다 | 실물에서 본 것 |
+| 처리기의 둘째 인자가 1.x 의 `extra.requestInfo.headers`(node 의 머리 객체)에서 2.x 의 `ctx.http.req`(웹 표준 `Request`)로 바뀌었다. 요청의 `_meta` 는 `io.modelcontextprotocol/*` 칸만 걷히고 남으므로 화면 길의 열쇠(`os-playground/session`)는 두 시대 모두 `request.params._meta` 에서 읽고, 모델 길의 머리(`x-os-playground-*`)는 `ctx.http.req.headers` 에서 읽는다 | 코드(`ServerContext`) · 실물에서 본 것 |
+| 없는 리소스는 `ResourceNotFoundError` 로 -32602(자료 `{ uri }`)다. 1.x 에서 던지던 `Error` 는 -32603 이었다. 커널은 둘 다 화면 틀을 읽지 못한 것으로 본다 | 코드 · 실물에서 본 것 |
+| `createMcpHandler` 는 웹 표준 `fetch` 모양이고 node:http 어댑터(`@modelcontextprotocol/node`)는 저장소에 없다. 본보기 앱은 node 의 요청을 `Request` 로 옮기고 답을 흘려보낸다(`bridge.mjs`). `/secure/mcp` 의 문이 몸을 먼저 읽으므로 읽은 글을 다시 싣는다 | 코드 |
+| 창의 커널은 본보기 앱에 2026-07-28 로 붙는다. 화면 틀과 화면의 도구를 부르는 동안 본보기 앱이 센 새 시대의 수는 늘고 옛 시대의 수는 그대로다(`GET /protocols`) | e2e(`apps.spec.ts`) |
+
 ### 아직 하지 않은 것
 
 | 하지 않은 것 | 지금 |
 |---|---|
 | 지켜지는 앱을 실물 클로드 코드에 붙인 녹취 | 모델 길은 커널 테스트가 `mcpServers` 의 머리로 잰다. e2e 는 녹취를 재생해 모델 길이 서버를 부르지 않는다 |
-| 본보기 앱의 2026-07-28 | SDK 1.x 서버라 e2e 의 화면 길은 2025-11-25 로 붙는다. SDK 2.x 의 `createMcpHandler` 로 옮기면 두 시대를 함께 받는다 |
+| 2.x 로 옮긴 본보기 앱을 실물 클로드 코드로 부른 녹취 | 앱 녹취 `20261105-024210` 은 1.x 서버(JSON 답) 시절에 떴다. 클로드 코드가 어느 판으로 붙는지, 옛 길이면 SSE 답을 받는지는 1.x · 2.x 클라이언트로만 쟀다 |
 | 열쇠 돌리기 · 서버가 여럿일 때의 갱신 잠금 · 도는 차례 안에서 끝나는 토큰 | 결정 노트의 「아직 하지 않은 것」 |
 | 실물 인가 서버와의 상호 운용 | 시험용 인가 서버 둘로만 쟀다. OIDC 서버의 `application_type` 거절, 토큰 끝점의 `client_secret_*`, 돌리지 않는 갱신 토큰은 단위 테스트로만 잰다 |
 
