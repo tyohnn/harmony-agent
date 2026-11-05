@@ -12,7 +12,7 @@ import { listSpace, readDriveFile, writeDriveFile } from "./drive";
 import { createAgent, hire, updateAgent } from "./instances";
 import { openProject } from "./projects";
 import { forgetSessions } from "./registry";
-import { injectTemplate, openProjectFromTemplate, type Injection } from "./template-inject";
+import { injectTemplate, openProjectFromTemplate, previewInjection, type Injection } from "./template-inject";
 import { compareTemplateVersions, exportTeam, saveTemplate, teamTemplate, type SavedTemplate } from "./templates";
 import { addTeamMember, createTeam, setTeamLead } from "./teams";
 import { tick } from "./wake";
@@ -235,6 +235,19 @@ describe("다른 조직에 넣기", () =>
         expect(introductions[0]).toMatchObject({ role: "콘텐츠 기획자", line: "키워드로 이번 주의 글감과 브리프를 정하고 팀에 일을 나눈다" });
         expect(injected).toMatchObject({ files: ["브랜드-톤-가이드.md", "체크리스트/GEO-점검표.md"] });
         expect(world.openedInB).toEqual([0, 0, 0, 0, 0, 0, 0]);
+    });
+
+    it("넣기 전에 세운 계획은 넣은 결과와 같은 팀원 · 소개 · 빠진 앱을 보이고, 아무것도 만들지 않는다", async () =>
+    {
+        const before = await census(b);
+        const request = { templateId: world.templateId, version: 1, tenantId: B, values: VALUES, approvers: { marketer: MINJI }, by: B_OWNER, teamName: "다라 콘텐츠 팀" };
+        const preview = await previewInjection(request, a);
+
+        expect(preview).toMatchObject({ kind: "planned", team: { name: "다라 콘텐츠 팀" }, lead: "콘텐츠 기획자", missingApps: [{ appId: "search-console" }, { appId: "cms" }] });
+        expect(preview.kind === "planned" ? preview.introductions.map((row) => row.name) : []).toEqual(injected.kind === "injected" ? injected.introductions.map((row) => row.name) : ["넣지 못했다"]);
+        expect(await previewInjection({ ...request, values: {} }, a)).toMatchObject({ kind: "invalid", issues: [{ kind: "missing_value", at: "variables.company" }, { kind: "missing_value", at: "variables.site" }] });
+        expect(await previewInjection({ ...request, version: 9 }, a)).toEqual({ kind: "unknown_template" });
+        expect(await census(b)).toBe(before);
     });
 
     it("설치하지 않은 앱은 빠진 앱으로 알리고, 선언하지 않은 자리표시는 그대로 두고 알린다", () =>
