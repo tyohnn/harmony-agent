@@ -1,0 +1,149 @@
+import { expect, test, type Frame, type Locator, type Page } from "@playwright/test";
+
+import { idle, send, transcript } from "./helpers";
+import { SAMPLE_APP_URL } from "./ports";
+
+/**
+ * 7단계(App SDK v0)의 완료 조건. 본보기 앱「할 일 카드」를 설치하고, 그 앱을 부른 실물 녹취를 재생한다.
+ *
+ * ⚠ 본보기 앱은 Playwright 가 창과 함께 띄운다(`playwright.config.ts`). 앱 서버의 카드는 그 프로세스의 메모리에만 있어서,
+ *    녹취에서 모델이 만든 카드가 서버에 없을 수 있다. 화면은 도구의 답(녹취)으로 서고, 카드를 끝내는 도구는 없는 카드를 새로 세운다.
+ * ⚠ 화면이 다시 떴는지는 iframe 의 창에 표시를 남겨 두고 본다. 다시 뜨면 문서가 새로 서서 표시가 사라지고, 요소가 바뀌면 그 창을
+ *    더는 읽지 못한다.
+ * ⚠ 단언한 글과 수치는 앱 녹취 `recordings/20261105-024210.jsonl`(세 차례 중 앞의 둘)에서 왔다. 다시 뜨면 새 녹취에 맞춰 고친다.
+ * ⚠ 읽기 API 는 그 앱의 도구가 불린 차례만 돌려준다. 녹취의 둘째 차례(화면이 보낸 말)는 앱의 도구를 부르지 않아서, 앱이 읽은
+ *    마지막 사람의 말은 첫 말이다.
+ */
+const PROMPT = "할 일 카드 앱으로 「우유 사기」 카드를 만들고, 카드 목록도 보여 줘";
+const FOLLOW_UP = "남은 할 일을 한 줄로 정리해 줘";
+
+const MANIFEST = {
+    id: "sample-todo",
+    name: "할 일 카드",
+    server: { url: `${SAMPLE_APP_URL}/mcp` },
+    webhook: { url: `${SAMPLE_APP_URL}/webhooks`, events: ["session.started", "session.turn_finished", "app.tool_called", "session.ended"] },
+    permissions: ["conversation.read"],
+};
+
+type Marked = Window & { e2eMark?: string };
+
+const widgets = (page: Page): Locator => transcript(page).locator('[data-slot="app-widget"]');
+
+const frameOf = async (widget: Locator): Promise<Frame> =>
+{
+    const frame = await (await widget.locator("iframe").elementHandle())?.contentFrame();
+
+    if (frame === null || frame === undefined)
+    {
+        throw new Error("화면의 iframe 을 찾지 못했다");
+    }
+
+    return frame;
+};
+
+const mark = async (frame: Frame, value: string): Promise<void> =>
+{
+    await frame.evaluate((given) =>
+    {
+        (window as Marked).e2eMark = given;
+    }, value);
+};
+
+const markOf = async (frame: Frame): Promise<string | undefined> => frame.evaluate(() => (window as Marked).e2eMark);
+
+/** 「사건과 훅」 곁칸을 연다. 그 세션에 낸 사건이 줄마다 선다 */
+const openEventLog = async (page: Page): Promise<Locator> =>
+{
+    await page.getByRole("button", { name: "세션 메뉴" }).click();
+    await page.getByRole("menuitem", { name: "트랜스크립트 보기" }).hover();
+    await page.getByRole("menuitem", { name: "사건과 훅" }).click();
+
+    return page.getByRole("region", { name: "사건", exact: true });
+};
+
+test.describe("앱", () =>
+{
+    test.beforeAll(async ({ request }) =>
+    {
+        const installed = await request.post("/api/apps", { data: MANIFEST });
+
+        expect(installed.status()).toBe(201);
+    });
+
+    test("본보기 앱의 화면이 MCP Apps 와 window.openai 두 방식으로 대화 안에 서고, 화면의 단추가 도구를 부르고 말을 보내며, 상태를 저장해도 다시 뜨지 않고, 앱은 웹훅을 받는다", async ({ page, request }) =>
+    {
+        await send(page, PROMPT);
+        await idle(page);
+
+        const sessionId = new URL(page.url()).pathname.split("/").at(-1) ?? "";
+        const board = widgets(page).nth(0);
+        const list = widgets(page).nth(1);
+
+        // 두 방식: add_card 는 MCP Apps 의 틀(ui.resourceUri), list_cards 는 ChatGPT 의 틀(openai/outputTemplate)만 적었다
+        await expect(widgets(page)).toHaveCount(2);
+        await expect(board).toHaveAttribute("data-flavor", "mcp-app");
+        await expect(list).toHaveAttribute("data-flavor", "openai");
+
+        const boardView = board.locator("iframe").contentFrame();
+        const listView = list.locator("iframe").contentFrame();
+
+        await expect(boardView.locator("html")).toHaveAttribute("data-active", "mcp");
+        await expect(listView.locator("html")).toHaveAttribute("data-active", "openai");
+        await expect(boardView.getByRole("listitem").filter({ hasText: "우유 사기" })).toBeVisible();
+        await expect(listView.getByRole("listitem").filter({ hasText: "우유 사기" })).toBeVisible();
+
+        const boardFrame = await frameOf(board);
+        const listFrame = await frameOf(list);
+
+        await mark(boardFrame, "board");
+        await mark(listFrame, "list");
+
+        // 화면의 단추가 앱의 도구를 모델 없이 부르고 그 답을 그린다. 끝낸 카드는 화면 상태로 저장된다
+        const saved = page.waitForResponse((response) => response.url().includes("/widgets/") && response.request().postData()?.includes("\"state\"") === true);
+
+        await boardView.getByRole("listitem").filter({ hasText: "우유 사기" }).getByRole("button", { name: "끝내기" }).click();
+        await expect(boardView.getByRole("status")).toHaveText("「우유 사기」 카드를 끝냈어요.");
+        await expect(boardView.getByRole("listitem").filter({ hasText: "우유 사기" }).getByRole("button", { name: "끝냄" })).toBeDisabled();
+        expect((await saved).status()).toBe(204);
+
+        // 화면만 부르는 도구(visibility: app)가 창이 실어 준 열쇠로 읽기 API 를 불러 대화를 읽는다
+        await boardView.getByRole("button", { name: "대화 읽기" }).click();
+        await expect(boardView.getByRole("status")).toContainText(`· ${PROMPT}`);
+
+        // 저장한 상태가 장부를 지나 사건(app.state)으로 돌아와 대화를 다시 접어도 화면은 다시 뜨지 않는다
+        const log = await openEventLog(page);
+
+        await expect(log.locator('li[data-kind="app.state"]')).toHaveCount(1);
+        await expect(log.locator('li[data-kind="app.context"]')).toHaveCount(1);
+        expect(await markOf(boardFrame)).toBe("board");
+        expect(await markOf(listFrame)).toBe("list");
+
+        // window.openai 화면의 단추가 사람 대신 말을 보낸다. 새 차례의 사건이 와도 두 화면은 다시 뜨지 않는다
+        await listView.getByRole("button", { name: "정리 부탁하기" }).click();
+        await expect(listView.getByRole("status")).toHaveText("정리를 부탁했어요.");
+        await expect(transcript(page).getByText(FOLLOW_UP, { exact: true })).toBeVisible();
+        await idle(page);
+        expect(await markOf(boardFrame)).toBe("board");
+        expect(await markOf(listFrame)).toBe("list");
+        await expect(boardView.getByRole("listitem").filter({ hasText: "우유 사기" }).getByRole("button", { name: "끝냄" })).toBeDisabled();
+
+        // 크게 보기는 화면이 받는다고 적은 방식만 단추로 세운다(본보기 앱은 셋 다 적었다)
+        await boardView.getByRole("button", { name: "크게 보기" }).click();
+
+        const overlay = page.locator('[data-slot="app-widget-overlay"]');
+
+        await expect(overlay).toHaveAttribute("data-mode", "fullscreen");
+        await expect(overlay.getByRole("button", { name: "작은 창" })).toBeVisible();
+        await expect(overlay.getByRole("button", { name: "크게 보기" })).toHaveCount(0);
+        await overlay.getByRole("button", { name: "닫기" }).click();
+        await expect(overlay).toHaveCount(0);
+
+        // 앱은 장부에 사건이 적힐 때 번호와 종류만 실은 웹훅을 받고, 차례가 끝나면 읽기 API 로 대화를 읽는다
+        const counted = async (): Promise<{ counts: Record<string, number>; reads: number; scope: string | null; lastUser: string | null }> =>
+            (await request.get(`${SAMPLE_APP_URL}/events?session=${sessionId}`)).json();
+
+        await expect.poll(async () => (await counted()).counts).toEqual({ "session.started": 1, "app.tool_called": 2, "session.turn_finished": 2 });
+        await expect.poll(async () => (await counted()).reads).toBeGreaterThanOrEqual(2);
+        expect(await counted()).toMatchObject({ scope: "turns", lastUser: PROMPT });
+    });
+});
