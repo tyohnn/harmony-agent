@@ -111,11 +111,13 @@
 | 받아쓰기는 브라우저의 음성 인식(Web Speech API)이다 | 실물이 무엇을 쓰는지 모른다 |
 | 「설명으로 만들기」는 설명을 이름 · 설명 · 프롬프트로 옮길 뿐이다. Console 은 모델이 초안을 짓는다 | 실물 열쇠가 생기면 모델이 초안을 짓게 한다 |
 | MCP 서버의 「연결」(OAuth)과 자격 증명 보관소가 없다. 도구 수도 세지 않는다 | 7b(아래 「7b 로 미룬 것」) |
-| 앱 화면의 iframe 은 창과 같은 문서 안의 `srcdoc` 하나(`sandbox="allow-scripts allow-forms"`)다. MCP Apps 명세의 이중 iframe(다른 출처의 샌드박스 프록시)과 `ui.domain` · ChatGPT 의 `widgetDomain`, iframe 의 `allow` 권한이 없다 | 7b |
+| 앱 화면은 앱마다 다른 하위 도메인(`<이름>.sandbox.localhost`)의 샌드박스 프록시 안에 선다. Claude 는 `{hash}.claudemcpcontent.com`, ChatGPT 는 `web-sandbox.oaiusercontent.com` 이나 `ui.domain` 에서 지은 출처를 쓴다 | 7b-1 에서 지었다(아래 「7b-1」). 다른 브라우저가 `*.localhost` 를 푸는지는 재지 않았다 |
 | `window.openai.callTool` 의 답 모양이 OpenAI 문서에 없다. CallToolResult(`content` · `structuredContent` · `_meta`)에 글 블록을 이은 `result` 를 더해 돌려준다 | 추측. ChatGPT 에서 화면을 띄워 본 뒤 맞춘다 |
 | 앱 화면을 둘러싼 창의 글(「여기로 돌리기」 · 「크게 보는 중이에요」 · 「작은 창」)과, 크게 보기가 대화 칸만 덮고 입력칸은 남는 자리는 추측이다 | Claude 앱의 화면 사진을 받은 뒤 |
 | 대화 안의 화면과 크게 보기 · 작은 창 사이를 옮기면 iframe 이 다시 뜬다(저장한 상태로 다시 선다). 크게 보기와 작은 창 사이, 새 사건, 화면 상태 저장에는 다시 뜨지 않는다 | 실물이 옮길 때 다시 띄우는지 모른다 |
-| 화면을 내릴 때 `ui/resource-teardown` 을 보내지만 답을 기다리지 않는다. React 가 요소를 지우는 일을 늦출 수 없다 | 7b |
+| 화면을 내릴 때 `ui/resource-teardown` 을 보내지만 답을 기다리지 않는다. React 가 요소를 지우는 일을 늦출 수 없다 | 남은 일. 내릴 iframe 을 잠시 다른 층에 맡겨 두는 길이 있다 |
+| 앱 도구가 도는 동안과 끝난 뒤의 줄은 도구 설명의 `openai/toolInvocation/invoking` · `invoked` 글이다. Claude 앱이 이 글을 쓰는지는 모른다 | ChatGPT 의 문서를 따랐다. Claude 앱의 화면 사진을 받은 뒤 |
+| 모달(`requestModal`)은 대화 상자이고 제목은 앱의 이름이다. 파일 고르기(`selectFiles`)는 이 대화의 첨부에서 고른다 | 추측. ChatGPT 의 화면 사진이 없다 |
 | 읽기 API 는 그 앱의 도구가 불린 차례만 돌려준다. 그 앱의 화면이 보낸 말로 연 차례라도 앱의 도구를 부르지 않았으면 빠진다 | 사람의 말에 「화면이 보냈다」는 표시를 더할지 정한 뒤 |
 | 스킬 · 멀티에이전트 · 커스텀 도구는 정의에만 적고 클로드 코드 실행에는 넘기지 않는다 | 실물 녹취로 SDK 의 `skills` · `agents` · SDK MCP 도구를 확인한 뒤 |
 | 배포의 일정은 서버 안의 30초 시계가 깨우고, 예약 시각에 흔들림(jitter)을 두지 않는다. Managed Agents 는 간격의 15%(5초~9분)만큼 흔든다 | 배포할 때 Vercel Cron 이나 Workflow 로 바꾼다 |
@@ -170,24 +172,74 @@ Managed Agents 를 불러 보지는 않았습니다.
 
 ### 7b 로 미룬 것
 
+7b 는 둘로 나눴다. 화면을 ChatGPT · Claude 처럼 서게 하는 일은 7b-1(아래)이 했고, OAuth 2.1 과 MCP 2026-07-28 은 7b-2 가 맡는다.
+
 | 미룬 것 | 지금 |
 |---|---|
-| 원격 MCP 서버의 OAuth 2.1(연결 · 토큰 갱신 · 자격 증명 보관소) | 매니페스트의 서버 주소로 인증 없이 붙는다 |
-| 화면의 다른 출처. 이중 iframe 이나 다른 출처의 `allow-same-origin`, `ui.domain` · `widgetDomain`, iframe 의 `allow` 권한(카메라 · 클립보드 등) | 같은 문서 안의 `srcdoc` 하나다 |
-| ChatGPT 의 파일 API(`fileParams` · `uploadFile` · `selectFiles` · `getFileDownloadUrl`) | 흉내에 없다. 화면은 있는지 보고 쓴다 |
-| `requestModal` | 흉내에 없다 |
-| `widgetState.modelContent` 를 모델에 보이기 | 화면 상태는 화면을 다시 띄울 때만 쓰고 모델에 가지 않는다 |
-| 도구가 도는 동안의 글(`openai/toolInvocation/invoking` · `invoked`) | 쓰지 않는다. 앱의 도구 호출 줄은 다른 도구와 같은 모양이다 |
-| 넣은 값이 흘러드는 동안의 알림(`ui/notifications/tool-input-partial`) | 도구 호출이 끝난 뒤 넣은 값을 한 번에 보낸다 |
-| `resources/list` 와 리소스 틀(templates) | 도구가 가리킨 `ui://` 리소스만 읽는다 |
-| `tools/list` 의 여러 쪽(`nextCursor`) | 첫 쪽만 읽는다 |
-| 화면 틀 · 화면의 도구를 읽는 길의 고정된 8초 제한과 진행 알림 | 8초가 지나면 「앱에 닿지 않아요」로 끝난다 |
-| 읽기 API 토큰의 비밀이 서버를 다시 띄우면 바뀐다 | `KERNEL_APP_SECRET` 이 없으면 프로세스마다 새로 만든다. 앞서 준 토큰은 듣지 않는다 |
-| 나가는 웹훅의 서명과 재시도 | 서명 없이 한 번 보내고 3초 뒤 끊는다. 8단계가 들어오는 웹훅에 쓴 Standard Webhooks 를 그대로 쓰면 된다 |
-| 8단계의 배포 사건(`onDeploymentEvent`, `deployment.*` · `deployment_run.*`)을 앱 웹훅으로 잇기 | 갈고리는 있고 아직 듣는 쪽이 없다. 매니페스트의 웹훅 종류에 배포 사건을 더해야 한다 |
-| 화면이 부른 도구를 장부에 남기기 | 창의 API 가 앱 서버로 넘기기만 한다. 사건이 없어 읽기 API 와 웹훅에도 서지 않는다 |
-| MCP 2026-07-28 의 상태 없는 프로토콜 | 클라이언트는 부를 때마다 붙고 끊는다. 본보기 앱은 요청마다 서버를 세운다 |
-| `ui/resource-teardown` 의 답을 기다렸다가 내리기 | 보내고 바로 내린다 |
+| 원격 MCP 서버의 OAuth 2.1(연결 · 토큰 갱신 · 자격 증명 보관소) | 7b-2. 매니페스트의 서버 주소로 인증 없이 붙는다 |
+| 화면의 다른 출처 · `ui.domain` · `widgetDomain` · iframe 의 `allow` | 7b-1 에서 지었다 |
+| ChatGPT 의 파일 API(`fileParams` · `uploadFile` · `selectFiles` · `getFileDownloadUrl`) | 7b-1 에서 지었다 |
+| `requestModal` | 7b-1 에서 지었다 |
+| `widgetState.modelContent` 를 모델에 보이기 | 7b-1 에서 지었다. `imageIds` 는 번호만 글로 적고 그림은 보내지 않는다 |
+| 도구가 도는 동안의 글(`openai/toolInvocation/invoking` · `invoked`) | 7b-1 에서 지었다 |
+| 넣은 값이 흘러드는 동안의 알림(`ui/notifications/tool-input-partial`) | 7b-1 에서 지었다. 실물 녹취로는 아직 재지 않았다 |
+| `resources/list` 와 리소스 틀(templates) | 7b-1 에서 지었다 |
+| `tools/list` 의 여러 쪽(`nextCursor`) | 7b-1 에서 지었다 |
+| 화면 틀 · 화면의 도구를 읽는 길의 고정된 8초 제한과 진행 알림 | 7b-1 에서 지었다. 목록과 화면 틀은 8초 그대로다 |
+| 읽기 API 토큰의 비밀이 서버를 다시 띄우면 바뀐다 | 그대로. `KERNEL_APP_SECRET` 이 없으면 프로세스마다 새로 만든다. 7b-1 의 프록시 주소와 내려받기 주소도 같은 비밀에서 열쇠를 뽑는다 |
+| 나가는 웹훅의 서명과 재시도 | 그대로 |
+| 8단계의 배포 사건을 앱 웹훅으로 잇기 | 그대로 |
+| 화면이 부른 도구를 장부에 남기기 | 그대로. 파일만 `app.file` 사건으로 남는다 |
+| MCP 2026-07-28 의 상태 없는 프로토콜 | 7b-2 |
+| `ui/resource-teardown` 의 답을 기다렸다가 내리기 | 그대로 |
+
+## 7b-1: 화면을 ChatGPT · Claude 처럼
+
+ChatGPT 와 Claude 에 붙이던 앱이 고치지 않고 돌도록 화면의 호스트를 채웠습니다. 근거는 MCP Apps 명세 초안(`github.com/modelcontextprotocol/ext-apps`
+의 `specification/draft/apps.mdx` 와 참조 구현 `examples/basic-host`, `src/app-bridge.ts` · `src/app.ts`)과 OpenAI 문서
+(`developers.openai.com/plugins/reference.md` · `plugins/build/chatgpt-ui.md`)이고 모두 2026-11-05 에 읽었습니다. 실물 ChatGPT ·
+Claude 에 붙여 보지는 않았고 실물 녹취도 뜨지 않았습니다. 결정은
+`docs/decisions/2026-11-05-화면은-앱마다-다른-하위-도메인의-샌드박스-프록시에-선다.md` 에 있습니다.
+
+| 문서에서 확인한 것 | 근거 |
+|---|---|
+| 명세는 이제 이중 iframe 을 요구하지 않는다. 창과 화면의 출처가 다르고, 화면 iframe 에 `allow-scripts allow-same-origin` 을 주고, 창이 다스리는 서버가 CSP 를 HTTP 머리로 걸면 된다. 이중 iframe 의 `sandbox-proxy-ready` · `sandbox-resource-ready` 는 그 구조를 위해 잡아 둔 이름으로 남았다 | 문서(명세 「Rendering the MCP App」 · 「Reserved Messages」) |
+| `_meta.ui` 는 `resources/list` 의 줄에도, `resources/read` 의 답에도 적을 수 있고, 호스트는 둘 다 보되 읽은 답을 앞세운다 | 문서(명세 「Metadata Location」) |
+| `ui.permissions` 는 카메라 · 마이크 · 위치 · 클립보드 쓰기 넷이고 iframe 의 `allow` 로 옮긴다. 호스트는 준 권한을 `hostCapabilities.sandbox` 에 적는다 | 문서(명세, `buildAllowAttribute`) |
+| `ui.domain` 의 모양은 호스트가 정한다. Claude 는 `{hash}.claudemcpcontent.com`, ChatGPT 는 주소에서 지은 `www-example-com.oaiusercontent.com` 을 예로 든다. ChatGPT 의 기본 출처는 `https://web-sandbox.oaiusercontent.com` 이다 | 문서(명세 · OpenAI) |
+| `tool-input-partial` 은 0번 이상, `tool-input` 앞에만 보낸다. 닫히지 않은 JSON 을 닫아 읽은 값이고 화면은 미리 그리는 데만 쓴다. `tool-cancelled` 는 어떤 까닭으로든 도구가 끝나지 못하면 보낸다(MUST) | 문서(명세) |
+| ext-apps 의 `callServerTool` 은 `onprogress` 와 `resetTimeoutOnProgress` 를 켠다. 호스트가 진행을 보내면 화면의 기다림이 늘어난다 | 코드(`src/app.ts`) |
+| `openai/fileParams` 의 칸은 `{ download_url, file_id, mime_type?, file_name? }` 이고 ChatGPT 가 채운다. `getFileDownloadUrl` 은 잠깐 듣는 주소를 준다 | 문서(OpenAI 「File APIs」) |
+| 화면 상태를 `modelContent` · `privateContent` · `imageIds` 모양으로 저장하면 모델은 `modelContent` 와 그림 번호만 본다 | 문서(OpenAI 「Make images visible to the model」) |
+| `openai/widgetDescription` 은 화면이 뜰 때 모델에 보인다. `openai/toolInvocation/invoking` · `invoked` 는 64자까지다 | 문서(OpenAI) |
+| ChatGPT 는 도구 호출에 `openai/locale` · `openai/userAgent` 를 `_meta` 로 싣는다. 판정에는 쓰지 않는 힌트다 | 문서(OpenAI 「_meta fields the client provides」) |
+| `requestModal({ params, template })` 은 템플릿을 주지 않으면 지금 화면을 띄운다. 모달 안의 화면이 `view.params` 로 값을 받는지는 지금 문서에 없다 | 문서 · 추측(옛 문서의 `view: { mode, params }`) |
+| Chromium 은 `*.localhost` 를 제 컴퓨터로 풀고, 그 출처의 교차 사이트 iframe 은 (나뉜) localStorage 를 쓰며 창의 쿠키를 보지 못한다 | 시험(Playwright Chromium 1243) |
+
+그래서 이렇게 지었습니다.
+
+| 지은 것 | 자리 |
+|---|---|
+| 앱마다 다른 하위 도메인의 이중 iframe. 서버가 CSP 를 지어 서명한 프록시 주소를 주고, 프록시 응답의 머리에 `frame-ancestors` 와 함께 건다. 화면의 출처로 온 다른 요청은 404 다 | `widget-sandbox.ts` · `app/sandbox/route.ts` · `sandboxProxy.ts` · `next.config.ts` |
+| 앱이 적어도 창의 출처와 화면 출처들은 CSP 에 열지 않는다. 와일드카드는 맨 앞 이름 하나만 받는다 | `cspOf` 의 `CspGuard` |
+| 실물 차례가 앱 도구의 호출 블록이 흐르기 시작할 때 `app.call`, 넣은 값이 흐를 때 `app.input` 을 낸다. 창은 답을 기다리지 않고 화면을 띄워 `tool-input-partial` → `tool-input` → `tool-result` 를 보내고, 실패 · 거부 · 멈춤에는 `tool-cancelled` 를 보낸다 | `app-calls.ts` · `view.ts` · `frameSync.ts` |
+| 화면이 부른 도구는 NDJSON 으로 흘려 받아 진행을 건넨다. 앱이 알리지 않으면 10초마다 진행을 보낸다. 화면이 `notifications/cancelled` 를 보내거나 화면이 내려가면 끊는다. 기다림은 진행 없이 60초, 모두 10분이다 | `app-catalog.ts` · `widgetActions.ts` · `api/apps/[id]/tools` |
+| 화면의 `tools/list`(화면이 부를 수 있는 것만) · `resources/list` · `resources/templates/list` 를 그 앱 서버로 넘긴다. 커널은 모든 목록을 `nextCursor` 끝까지 읽는다 | `widget-calls.ts` · `api/apps/[id]/lists` |
+| 화면이 올린 파일은 세션의 `.attachments/` 에 두고 `app.file` 사건과 서버가 지은 번호를 남긴다. 내려받기 주소는 서버가 서명하고 5분 뒤에 끝난다. 파일 칸은 화면이 부르든 모델이 부르든 서버가 그 세션의 파일로 다시 채우고, 모르는 파일이면 부르지 않는다 | `app-files.ts` · `api/files/[fileId]` · `api/sessions/[id]/attachments` |
+| 화면 상태의 `modelContent` 는 다음 말 앞에 `<widget-state>` 틀로, `openai/widgetDescription` 은 PostToolUse 의 덧붙일 문맥으로 모델에 간다 | `view.ts` · `app-turn.ts` |
+| 화면이 부른 도구의 `_meta` 에 `openai/locale` · `openai/userAgent` 를 싣는다 | `widget-calls.ts` |
+
+| 아직 열린 것 | 까닭 |
+|---|---|
+| 모델이 부른 도구의 파일 칸은 PreToolUse 훅의 `updatedInput` 으로 고친다. 묻기 · 허용을 정하지 않은 `updatedInput` 을 SDK 가 따르는지 실물로 재지 않았다 | 추측. 따르지 않아도 모델이 지은 주소는 서명이 없어 받지 못한다(닫힌 쪽으로 실패한다) |
+| 모델이 부른 도구에는 `openai/locale` · `openai/userAgent` 를 싣지 못한다 | SDK 가 앱 서버를 바로 부른다. 머리(`x-os-playground-*`)로 줄 수는 있다 |
+| `app.call` · `app.input` 과 화면의 `tool-input-partial` 을 실물 녹취로 재지 않았다 | 녹취 `20261105-024210` 에는 그 사건이 없다. 재생은 7단계처럼 답이 온 뒤에 화면을 띄운다 |
+| `imageIds` 의 그림을 모델에 그림으로 보내기 · `ui/download-file` · `openai/widgetCSP.redirect_domains` · `requestCheckout` | 지은 것이 없다 |
+| 진행의 값은 앱이 보낸 값과 창이 보낸 값이 섞이면 줄어들 수 있다 | 앱이 첫 진행을 보내면 창의 진행은 멈춘다 |
+
+창의 e2e(`apps/shell/e2e/widgets.spec.ts`)가 다른 출처 · 저장소 · 쿠키 · Origin · 막는 길, 모달, 올린 파일과 내려받기 주소와 파일 칸, 끝난 줄의 글을 잽니다.
+`modelContent` 가 다음 말에 붙는 것과 `widgetDescription` · `tool-input-partial` 은 재생으로 보이지 않아 단위 테스트(`app-calls.test.ts` ·
+`app-view.test.ts` · `frameSync.test.ts`)가 잽니다.
 
 ## 8b: 앱 이벤트(MCP Events)
 
