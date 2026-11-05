@@ -1,6 +1,7 @@
 import { connectorKey, type Connector, type Publisher } from "@os-playground/apps";
 
 import type { LedgerState } from "./ledger";
+import { memoryAppStore, type AppStoreMethods } from "./memory-app-store";
 import type { MarketplaceStore } from "./store-marketplace";
 
 /**
@@ -11,7 +12,7 @@ import type { MarketplaceStore } from "./store-marketplace";
  */
 const byteOrder = (left: string, right: string): number => (left < right ? -1 : left > right ? 1 : 0);
 
-export const memoryMarketplace = (state: LedgerState, save: () => void): MarketplaceStore => ({
+const memoryConnectors = (state: LedgerState, save: () => void): Omit<MarketplaceStore, AppStoreMethods> => ({
     savePublisher: async (publisher) =>
     {
         const taken = Object.values(state.publishers).find((row) => row.userId === publisher.userId && row.id !== publisher.id);
@@ -132,4 +133,9 @@ export const memoryMarketplace = (state: LedgerState, save: () => void): Marketp
 
         return latest === undefined ? undefined : structuredClone(latest);
     },
+});
+
+export const memoryMarketplace = (state: LedgerState, save: () => void): MarketplaceStore => ({
+    ...memoryConnectors(state, save),
+    ...memoryAppStore(state, save),
 });

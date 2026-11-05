@@ -47,4 +47,4 @@ export { emptyLedger } from "./ledger";
 export type { LedgerHooks, LedgerState } from "./ledger";
 export { memoryStore } from "./memory-store";
 export type { EnvironmentPatch, Instance, InstancePatch, NewEnvironment, NewInstance, NewProject, NewSession, Project, ProjectMessage, SessionPatch, SessionRecord, Store, Tenant, TenantRow } from "./store";
-export type { ConnectorSave, MarketplaceStore, PublisherSave } from "./store-marketplace";
+export type { BundleSave, ConnectorSave, MarketplaceStore, PublisherSave } from "./store-marketplace";

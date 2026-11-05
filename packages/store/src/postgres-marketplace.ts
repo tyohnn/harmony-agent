@@ -1,6 +1,7 @@
 import { connectorKey, type Connector, type ConnectorAuth, type ConnectorScan, type ConnectorStatus, type Publisher, type UrlVariable } from "@os-playground/apps";
 import type { MarketplaceStore } from "@os-playground/agents";
 
+import { postgresAppStore } from "./postgres-app-store";
 import { iso, type Database } from "./postgres-db";
 
 /**
@@ -83,7 +84,7 @@ const uniqueViolation = (error: unknown): string | undefined =>
 
 const foreignKeyViolation = (error: unknown): boolean => typeof error === "object" && error !== null && "code" in error && error.code === "23503";
 
-export const postgresMarketplace = ({ rows }: Database): MarketplaceStore => ({
+const postgresConnectors = ({ rows }: Database): Omit<MarketplaceStore, keyof ReturnType<typeof postgresAppStore>> => ({
     savePublisher: async (publisher) =>
     {
         try
@@ -247,4 +248,9 @@ export const postgresMarketplace = ({ rows }: Database): MarketplaceStore => ({
 
         return row === undefined ? undefined : toScan(row);
     },
+});
+
+export const postgresMarketplace = (db: Database): MarketplaceStore => ({
+    ...postgresConnectors(db),
+    ...postgresAppStore(db),
 });

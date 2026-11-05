@@ -1,4 +1,21 @@
-import type { Connector, ConnectorOwner, ConnectorScan, NewConnector, NewPublisher, Publisher } from "@os-playground/apps";
+import type {
+    AppBundle,
+    AppListing,
+    AppSubmission,
+    AppVersion,
+    Connector,
+    ConnectorOwner,
+    ConnectorScan,
+    NewAppBundle,
+    NewAppListing,
+    NewAppSubmission,
+    NewAppVersion,
+    NewConnector,
+    NewPublisher,
+    Publisher,
+    ReviewEvent,
+    SubmissionStatus,
+} from "@os-playground/apps";
 
 /**
  * 장부의 포트 가운데 앱 스토어(7c)의 전역 표. 커넥터 · 개발자 프로필 · 스캔은 조직의 경계를 지나서 `tenantId` 를 받지 않는다
@@ -12,6 +29,8 @@ export type ConnectorSave =
     | { readonly ok: false; readonly reason: "url-taken" | "slug-taken" | "invalid-url" };
 
 export type PublisherSave = { readonly ok: true; readonly publisher: Publisher } | { readonly ok: false; readonly reason: "user-taken" };
+
+export type BundleSave = { readonly ok: true; readonly bundle: AppBundle } | { readonly ok: false; readonly reason: "app-id-taken" };
 
 export interface MarketplaceStore
 {
@@ -38,4 +57,38 @@ export interface MarketplaceStore
     addConnectorScan(scan: ConnectorScan): Promise<ConnectorScan | undefined>;
     /** 마지막 스캔. 같은 때면 나중에 덧붙인 것이다 */
     latestConnectorScan(connectorId: string): Promise<ConnectorScan | undefined>;
+
+    /** 앱 묶음을 적는다(7c-2). 앱 번호 하나에 하나이고, 다른 묶음이 그 번호를 들고 있으면 적지 않는다. 다시 적으면 그대로 둔다 */
+    saveBundle(bundle: NewAppBundle): Promise<BundleSave>;
+    getBundle(id: string): Promise<AppBundle | undefined>;
+    bundleByAppId(appId: string): Promise<AppBundle | undefined>;
+    /** 프로필의 묶음. 앱 번호의 바이트 차례다 */
+    listBundles(publisherId: string): Promise<ReadonlyArray<AppBundle>>;
+
+    /** 판을 덧붙인다. 같은 묶음에 같은 해시의 판이 있으면 적지 않고 그 판을 돌려준다(`created: false`). 없는 묶음이면 `undefined` 다 */
+    addVersion(version: NewAppVersion): Promise<{ readonly version: AppVersion; readonly created: boolean } | undefined>;
+    getVersion(id: string): Promise<AppVersion | undefined>;
+    /** 묶음의 판들. 최근 것이 앞이다 */
+    listVersions(bundleId: string): Promise<ReadonlyArray<AppVersion>>;
+
+    /** 제출을 적는다(7c-3). 번호마다 한 줄이고 판 하나에 하나다. 다시 적으면 만든 때는 두고 받은 칸으로 바꾼다 */
+    saveSubmission(submission: NewAppSubmission): Promise<AppSubmission>;
+    getSubmission(id: string): Promise<AppSubmission | undefined>;
+    submissionOfVersion(versionId: string): Promise<AppSubmission | undefined>;
+    /** 제출들. 묶음 · 상태로 좁히고 최근 것이 앞이다 */
+    listSubmissions(filter?: { readonly bundleId?: string; readonly statuses?: ReadonlyArray<SubmissionStatus> }): Promise<ReadonlyArray<AppSubmission>>;
+    /** 심사의 사건을 덧붙인다. 고치거나 지우는 연산은 없다 */
+    addReviewEvent(event: ReviewEvent): Promise<ReviewEvent>;
+    /** 제출 하나의 사건. 덧붙인 차례다 */
+    listReviewEvents(submissionId: string): Promise<ReadonlyArray<ReviewEvent>>;
+
+    /** 스토어의 목록을 적는다(7c-4). 묶음 하나에 하나이고, 다시 적으면 처음 게시한 때는 두고 판과 고친 때를 바꾼다 */
+    saveListing(listing: NewAppListing): Promise<AppListing>;
+    getListing(id: string): Promise<AppListing | undefined>;
+    listingBySlug(slug: string): Promise<AppListing | undefined>;
+    listingOfBundle(bundleId: string): Promise<AppListing | undefined>;
+    /** 게시된 목록. 처음 게시한 차례다 */
+    listListings(): Promise<ReadonlyArray<AppListing>>;
+    /** 그 목록으로 설치한 조직의 수 */
+    countListingInstalls(listingId: string): Promise<number>;
 }

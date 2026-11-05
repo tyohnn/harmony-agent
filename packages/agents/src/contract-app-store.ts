@@ -1,0 +1,155 @@
+import type { AppSubmission, BundleRead, NewAppSubmission, NewAppVersion } from "@os-playground/apps";
+import { expect, it } from "vitest";
+
+import type { Store } from "./store";
+
+/**
+ * 장부 계약 가운데 앱 묶음 · 판 · 제출 · 심사의 사건 · 스토어의 목록(7c-2 ~ 7c-4). `storeContract` 가 같은 묶음 안에서 부른다.
+ *
+ * ⚠ 전역 표라 테스트마다 앱 번호 · 프로필 · 해시를 새로 짓는다.
+ */
+const fresh = (): string => crypto.randomUUID();
+
+const read = (appId: string, extra: Partial<BundleRead> = {}): BundleRead => ({
+    appId,
+    version: "1.0.0",
+    displayName: "할 일 카드",
+    prompts: ["카드 만들어 줘"],
+    server: { name: "todo", url: "https://todo.example.com/mcp" },
+    permissions: ["conversation.read"],
+    webhookEvents: [],
+    skills: [{ name: "tidy", description: "정리해요.", path: "skills/tidy/SKILL.md" }],
+    ...extra,
+});
+
+const ready = async (make: () => Promise<Store>): Promise<{ readonly store: Store; readonly publisherId: string; readonly bundleId: string; readonly appId: string }> =>
+{
+    const store = await make();
+    const publisherId = fresh();
+    const appId = `a-${fresh().slice(0, 8)}`;
+    const bundleId = fresh();
+
+    await store.savePublisher({ id: publisherId, userId: fresh(), displayName: "개발자", now: "2026-11-05T00:00:00.000Z" });
+    await store.saveBundle({ id: bundleId, appId, publisherId, now: "2026-11-05T00:00:00.000Z" });
+
+    return { store, publisherId, bundleId, appId };
+};
+
+const version = (bundleId: string, appId: string, hash: string, now: string): NewAppVersion => ({
+    id: fresh(),
+    bundleId,
+    hash,
+    read: read(appId),
+    skillFiles: { "skills/tidy/SKILL.md": "---\nname: tidy\n---\n정리" },
+    connectorId: "conn_todo",
+    now,
+});
+
+const submission = (bundleId: string, versionId: string, publisherId: string, extra: Partial<NewAppSubmission> = {}): NewAppSubmission => ({
+    id: fresh(),
+    bundleId,
+    versionId,
+    publisherId,
+    status: "submitted",
+    review: { positive: [{ prompt: "카드 만들어 줘", tool: "add_card", expected: "카드가 선다" }], negative: [], releaseNotes: "첫 판" },
+    checks: [{ name: "domain", ok: true }],
+    needsReviewer: true,
+    now: "2026-11-05T01:00:00.000Z",
+    ...extra,
+});
+
+export const appStoreContract = (make: () => Promise<Store>): void =>
+{
+    it("앱 묶음은 앱 번호 하나에 하나이고, 다른 묶음이 그 번호를 들고 있으면 적지 않으며 프로필의 묶음은 앱 번호 차례다", async () =>
+    {
+        const { store, publisherId, bundleId, appId } = await ready(make);
+        const second = `${appId}-b`;
+
+        expect(await store.saveBundle({ id: fresh(), appId, publisherId: fresh(), now: "2026-11-05T01:00:00.000Z" })).toEqual({ ok: false, reason: "app-id-taken" });
+        expect(await store.saveBundle({ id: bundleId, appId, publisherId, now: "2026-11-05T02:00:00.000Z" })).toEqual({ ok: true, bundle: { id: bundleId, appId, publisherId, createdAt: "2026-11-05T00:00:00.000Z" } });
+        await store.saveBundle({ id: fresh(), appId: second, publisherId, now: "2026-11-05T01:00:00.000Z" });
+        expect((await store.bundleByAppId(appId))?.id).toBe(bundleId);
+        expect((await store.listBundles(publisherId)).map((row) => row.appId)).toEqual([appId, second]);
+    });
+
+    it("판은 덧붙이기만 하고, 같은 묶음에 같은 해시를 다시 올리면 같은 판을 돌려주며, 판들은 최근 것이 앞이다", async () =>
+    {
+        const { store, bundleId, appId } = await ready(make);
+        const first = version(bundleId, appId, "h1", "2026-11-05T01:00:00.000Z");
+        const added = await store.addVersion(first);
+        const { now: _now, ...fields } = first;
+
+        expect(added).toEqual({ version: { ...fields, createdAt: "2026-11-05T01:00:00.000Z" }, created: true });
+        expect(await store.addVersion({ ...version(bundleId, appId, "h1", "2026-11-05T02:00:00.000Z") })).toEqual({ version: { ...fields, createdAt: "2026-11-05T01:00:00.000Z" }, created: false });
+
+        const second = await store.addVersion(version(bundleId, appId, "h2", "2026-11-05T03:00:00.000Z"));
+
+        expect((await store.listVersions(bundleId)).map((row) => row.hash)).toEqual(["h2", "h1"]);
+        expect(await store.getVersion(second?.version.id ?? "")).toEqual(second?.version);
+        expect(await store.addVersion(version(fresh(), appId, "h3", "2026-11-05T03:00:00.000Z"))).toBeUndefined();
+    });
+
+    it("제출은 판 하나에 하나이고, 다시 적으면 만든 때는 두고 상태를 바꾸며, 묶음 · 상태로 좁혀 최근 것이 앞이다", async () =>
+    {
+        const { store, publisherId, bundleId, appId } = await ready(make);
+        const v1 = (await store.addVersion(version(bundleId, appId, "s1", "2026-11-05T01:00:00.000Z")))?.version.id ?? "";
+        const v2 = (await store.addVersion(version(bundleId, appId, "s2", "2026-11-05T02:00:00.000Z")))?.version.id ?? "";
+        const given = submission(bundleId, v1, publisherId, { sealedAccount: "v1.k.i.c" });
+        const saved = await store.saveSubmission(given);
+        const { now: _now, ...fields } = given;
+        const expected: AppSubmission = { ...fields, createdAt: "2026-11-05T01:00:00.000Z", updatedAt: "2026-11-05T01:00:00.000Z" };
+
+        expect(saved).toEqual(expected);
+
+        const approved = await store.saveSubmission({ ...given, status: "approved", now: "2026-11-05T03:00:00.000Z" });
+
+        expect(approved).toEqual({ ...expected, status: "approved", updatedAt: "2026-11-05T03:00:00.000Z" });
+        expect(await store.submissionOfVersion(v1)).toEqual(approved);
+
+        const later = await store.saveSubmission(submission(bundleId, v2, publisherId, { now: "2026-11-05T04:00:00.000Z" }));
+
+        expect((await store.listSubmissions({ bundleId })).map((row) => row.id)).toEqual([later.id, approved.id]);
+        expect((await store.listSubmissions({ bundleId, statuses: ["approved"] })).map((row) => row.id)).toEqual([approved.id]);
+    });
+
+    it("심사의 사건은 덧붙인 차례로 돌아온다", async () =>
+    {
+        const { store, publisherId, bundleId, appId } = await ready(make);
+        const versionId = (await store.addVersion(version(bundleId, appId, "e1", "2026-11-05T01:00:00.000Z")))?.version.id ?? "";
+        const given = await store.saveSubmission(submission(bundleId, versionId, publisherId));
+        const first = { submissionId: given.id, at: "2026-11-05T01:00:00.000Z", actor: { kind: "publisher" as const, userId: fresh() }, kind: "submitted" as const };
+        const note = { submissionId: given.id, at: "2026-11-05T01:00:01.000Z", actor: { kind: "agent" as const }, kind: "agent-note" as const, note: "첫 판이에요." };
+        const decided = { submissionId: given.id, at: "2026-11-05T02:00:00.000Z", actor: { kind: "reviewer" as const, userId: fresh() }, kind: "rejected" as const, note: "도구가 답하지 않아요." };
+
+        await store.addReviewEvent(first);
+        await store.addReviewEvent(note);
+        await store.addReviewEvent(decided);
+
+        expect(await store.listReviewEvents(given.id)).toEqual([first, note, decided]);
+        expect(await store.listReviewEvents(fresh())).toEqual([]);
+    });
+
+    it("스토어의 목록은 묶음 하나에 하나이고, 다시 게시하면 처음 게시한 때는 두고 판을 바꾸며, 그 목록으로 설치한 조직을 센다", async () =>
+    {
+        const { store, publisherId, bundleId, appId } = await ready(make);
+        const v1 = (await store.addVersion(version(bundleId, appId, "l1", "2026-11-05T01:00:00.000Z")))?.version.id ?? "";
+        const v2 = (await store.addVersion(version(bundleId, appId, "l2", "2026-11-05T02:00:00.000Z")))?.version.id ?? "";
+        const listing = await store.saveListing({ id: fresh(), bundleId, slug: appId, publisherId, versionId: v1, now: "2026-11-05T01:00:00.000Z" });
+
+        expect(listing).toMatchObject({ bundleId, slug: appId, versionId: v1, publishedAt: "2026-11-05T01:00:00.000Z", updatedAt: "2026-11-05T01:00:00.000Z" });
+
+        const again = await store.saveListing({ id: fresh(), bundleId, slug: appId, publisherId, versionId: v2, now: "2026-11-05T02:00:00.000Z" });
+
+        expect(again).toEqual({ ...listing, versionId: v2, updatedAt: "2026-11-05T02:00:00.000Z" });
+        expect(await store.listingBySlug(appId)).toEqual(again);
+        expect(await store.listingOfBundle(bundleId)).toEqual(again);
+        expect((await store.listListings()).map((row) => row.id)).toContain(listing.id);
+
+        const tenant = fresh();
+
+        await store.ensureTenant({ id: tenant, name: "설치한 조직" });
+        expect(await store.countListingInstalls(listing.id)).toBe(0);
+        await store.saveAppInstallation(tenant, { manifest: { id: appId, name: "할 일 카드", server: { url: "https://todo.example.com/mcp" }, permissions: [] }, source: { kind: "listing", listingId: listing.id, versionId: v2 }, now: "2026-11-05T03:00:00.000Z" });
+        expect(await store.countListingInstalls(listing.id)).toBe(1);
+    });
+};

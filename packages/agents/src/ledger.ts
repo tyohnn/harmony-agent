@@ -1,4 +1,4 @@
-import type { AppCall, AppCredential, AppGrant, AppInstallation, AppSubscription, AppWake, Connector, ConnectorScan, Publisher } from "@os-playground/apps";
+import type { AppBundle, AppCall, AppCredential, AppGrant, AppInstallation, AppListing, AppSubmission, AppSubscription, AppVersion, AppWake, Connector, ConnectorScan, Publisher, ReviewEvent } from "@os-playground/apps";
 import type { RecordingEntry } from "@os-playground/session";
 
 import type { ChannelMessage } from "./channel";
@@ -95,6 +95,13 @@ export interface LedgerState
     connectors: Record<string, Connector>;
     /** 커넥터 번호마다 스캔. 덧붙인 차례다 */
     connectorScans: Record<string, Array<ConnectorScan>>;
+    /** 번호마다 앱 묶음 · 판 · 제출 · 스토어의 목록(7c). 조직을 가리지 않는다 */
+    appBundles: Record<string, AppBundle>;
+    appVersions: Record<string, AppVersion>;
+    appSubmissions: Record<string, AppSubmission>;
+    /** 제출 번호마다 심사의 사건. 덧붙인 차례다 */
+    reviewEvents: Record<string, Array<ReviewEvent>>;
+    appListings: Record<string, AppListing>;
 }
 
 export interface LedgerHooks
@@ -138,6 +145,11 @@ export const emptyLedger = (): LedgerState => ({
     publishers: {},
     connectors: {},
     connectorScans: {},
+    appBundles: {},
+    appVersions: {},
+    appSubmissions: {},
+    reviewEvents: {},
+    appListings: {},
     environments: {},
     computers: {},
     localAccounts: {},
