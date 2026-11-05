@@ -4,7 +4,13 @@ Agent SDK 어댑터입니다. 실물 세션과 녹취 재생이 같은 사건(`@
 
 | 파일 | 맡는 것 |
 |---|---|
-| `config.ts` | 환경 변수(`KERNEL_MODE` · `KERNEL_MODEL` · `KERNEL_REPLAY_SPEED` · 열쇠)와 SDK 에 넘길 환경, 그리고 장부(`installStore` 로 넣고, 안 넣으면 메모리 장부). 열쇠는 `CLAUDE_API_KEY` 를 먼저 쓴다 |
+| `config.ts` | 프로세스의 설정(`kernelEnv`: 환경 변수 `KERNEL_MODE` · `KERNEL_MODEL` · `KERNEL_REPLAY_SPEED` · 열쇠, SDK 에 넘길 환경, 장부)과 한 번 부르는 설정(`kernelFor`: + 조직 · 부르는 쪽). 사람 없이 도는 길의 설정(`systemKernel` · 장부의 줄로 조직을 찾는 `kernelForRow` · 조직마다 도는 `eachTenant`), 부른 사람(`personOf`), 로컬 조직의 소유자(`localConfig`, 테스트). 장부는 `installStore` 로 넣고 안 넣으면 메모리 장부다 |
+| `auth/cookies.ts` | 세션 · 조직 쿠키의 이름과 `Set-Cookie` 글, 쿠키를 읽는 창(`CookieJar`). 프록시가 읽는 가벼운 하위 경로(`@os-playground/kernel/auth/cookies`)다 |
+| `auth/local.ts` · `password.ts` | 로컬 어댑터: 장부의 계정 · scrypt 해시 · HMAC 으로 서명한 httpOnly 세션 쿠키(7일). 비밀은 `AUTH_SECRET`, 개발에서만 `.sessions/auth.key` |
+| `auth/supabase.ts` | Supabase 어댑터: `@supabase/ssr` 의 세션 쿠키(`sb-<ref>-auth-token`, 나뉜 쿠키 · `base64-`)의 접근 토큰을 JWKS 로 확인한다(ES256 · RS256 · `iss` · `aud` · `role` · `exp` · `sub`). 원격에는 붙지 않고 단위 테스트로 잰다 |
+| `auth/gate.ts` | 인증 포트와 관문. 어댑터 고르기(`AUTH_ADAPTER`, Vercel 에서는 로컬 어댑터를 켜지 않는다) · 세션 → 조직 소속(`gate`, 도메인의 `admit`) · 조직 바꾸기(`chooseTenant`) · 들어가기와 나가기 · 서버가 뜰 때의 준비(`prepareAuth`) |
+| `auth/seed.ts` | 로컬 어댑터의 시드: Playground · 이웃 조직과 나 · 이웃 계정(비밀번호는 로컬 개발용) |
+| `people.ts` | 부른 사람의 소속(`membershipsOf`)과 그 조직의 사람(`listPeople`) |
 | `real.ts` | `query()` 로 실물 세션을 돌린다. 승인은 `canUseTool`, 훅은 SDK 의 `HOOK_EVENTS` 를 모두 듣는다. 이어 갈 때는 `resume`. 하위 에이전트의 글도 받는다(`forwardSubagentText`) |
 | `normalize.ts` | SDK 메시지를 사건으로 옮긴다. 하위 에이전트의 메시지는 `parentToolUseId` 를 붙여 옮기고, 작업 목록의 작업에는 `task_started` 에서 기억한 도구 호출의 번호를 붙인다. 문맥 크기는 최상위 흐름의 `message_start` 에서 잰다 |
 | `context-usage.ts` | 차례 끝에 SDK 에 물은 문맥의 항목별 크기(`getContextUsage()`)를 `context.usage` 로 옮긴다. `real.ts` 가 Stop 훅에서 묻는다 |
@@ -20,7 +26,7 @@ Agent SDK 어댑터입니다. 실물 세션과 녹취 재생이 같은 사건(`@
 | `running-tasks.ts` | 도는 실물 차례가 아는 작업. 곁칸 줄의 번호(작업 번호 · 띄운 도구 호출의 번호)로 SDK 의 작업 번호를 찾는다 |
 | `catalog.ts` | 세션의 목록과 꼬리표 바꾸기 · 지우기, 작업 폴더의 파일, 입력칸이 쓸 능력(슬래시 명령 · 커넥터) |
 | `instances.ts` | 정의 만들기 · 고치기, 고용(홈 폴더 · 메모리 저장소 · 고른 환경, 고용하면 컴퓨터가 선다), 메모리 맞추기(차례 앞에 펼치고 뒤에 적기), 정의를 SDK 선택으로 옮기기 |
-| `environments.ts` | 환경(13단계): 만들기 · 고치기(검사에 걸리면 고칠 곳) · 보관 · 지우기, 조직의 기본 환경(`defaultEnvironmentOf`, 처음 부를 때 선다), 배포의 환경 · 세션이 적을 환경 · 새 배포가 고를 수 있는지(`chooseEnvironment`) · 배포의 환경 바꾸기. 테넌트를 읽는 자리는 `tenantOf` 하나다 |
+| `environments.ts` | 환경(13단계): 만들기 · 고치기(검사에 걸리면 고칠 곳) · 보관 · 지우기, 조직의 기본 환경(`defaultEnvironmentOf`, 처음 부를 때 선다), 배포의 환경 · 세션이 적을 환경 · 새 배포가 고를 수 있는지(`chooseEnvironment`) · 배포의 환경 바꾸기 |
 | `computers.ts` | 배포의 컴퓨터. 어댑터의 포트(`ComputerHost`: `start` · `stop`)와 로컬 어댑터(홈 폴더 그대로, 설정은 기록만 하고 지키지 않는다), 세우기 · 이어 쓰기 · 새 설정으로 다시 띄우기(`startComputer`) · 멈추기 · 배포 화면이 보는 뜬 설정과 옛 설정(`computerView`) |
 | `projects.ts` | 프로젝트와 규칙으로 도는 코디네이터 v0. 팀과 함께 열기(`openProject`) · 초대 · 진행 담당 바꾸기 |
 | `teams.ts` | 팀 만들기(팀 공간이 함께 선다) · 팀원 더하고 빼기 · 팀장 |
@@ -44,7 +50,7 @@ Agent SDK 어댑터입니다. 실물 세션과 녹취 재생이 같은 사건(`@
 | `scheduler.ts` | 시계. 서버 안의 30초 시계(`startScheduler`, 로컬)와 배포한 서버의 창구가 부르는 시계 한 번(`tickClock`: 배포의 일정 → 채널의 하루, 이번에 잡은 실행의 수를 돌려준다) |
 | `hooks.ts` | 들어오는 웹훅의 Standard Webhooks 서명(`whsec_` 비밀 · `v1,` HMAC-SHA256 · 5분 · 시간이 일정한 견주기) |
 | `outbound.ts` | 밖으로 알리는 배포 사건의 갈고리(`onDeploymentEvent`). 보내는 일은 듣는 쪽이 한다 |
-| `apps.ts` | 설치한 앱(`.sessions/apps.json`, 테스트는 `KERNEL_APPS`)과 그 앱의 MCP 서버. 도구 목록 · 화면 틀 읽기(목록의 `_meta` 와 합친다) · 화면이 부른 도구 넘기기. 인증에서 막히면 `auth-required` · `needs-reconnect` · `insufficient-scope` 로 답한다 |
+| `apps.ts` | 조직마다 설치한 앱(로컬 조직은 `.sessions/apps.json`, 테스트는 `KERNEL_APPS`, 다른 조직은 그 옆의 `apps.<조직>.json`)과 그 앱의 MCP 서버. 도구 목록 · 화면 틀 읽기(목록의 `_meta` 와 합친다) · 화면이 부른 도구 넘기기. 인증에서 막히면 `auth-required` · `needs-reconnect` · `insufficient-scope` 로 답한다 |
 | `mcp-client.ts` | 앱 서버의 MCP 클라이언트(SDK 2.x). 2026-07-28 을 먼저 묻고 옛 서버에는 `initialize` 로 돌아가며, 금고의 토큰을 싣고 401 이면 한 번 갱신하고 403 이면 단계 올리기를 적는다. SDK 가 버리는 능력을 원래 모양으로 읽는다 |
 | `vault.ts` | 자격 증명 금고의 봉인(AES-256-GCM, `KERNEL_VAULT_KEY`, 문맥에 묶임). 열쇠가 없으면 개발에서만 `.sessions/vault.key` 를 만들고 프로덕션에서는 금고를 닫는다 |
 | `app-auth/discovery.ts` · `http.ts` | OAuth 발견(401 도전 → 보호 자원 → 인가 서버 메타데이터)과 인가 서버를 부르는 자리 |
@@ -68,6 +74,13 @@ Agent SDK 어댑터입니다. 실물 세션과 녹취 재생이 같은 사건(`@
 | `sessions.ts` | `registry` · `turns` · `catalog` · `instances` · `wake` 를 모아 내보낸다 |
 
 ## 지키는 것
+
+- ⚠ **커널 함수는 부르는 조직과 부르는 쪽을 담은 설정(`config`)을 늘 인자로 받는다. 기본값을 두지 않는다**(12단계). 창은 요청마다 관문이 세운
+  설정을 넘기고, 사람 없이 도는 길은 장부의 줄(`kernelForRow`) · 서명한 열쇠(`grantTenant`) · 조직 모두(`eachTenant`)로 시스템의 설정을 세운다.
+  모듈 스코프에 조직을 두지 않는다. 메모리의 세션을 번호로 찾을 때는 `liveIn` 으로 조직과 보기 판정을 함께 견준다
+  (`docs/decisions/2026-11-05-행위자는-요청마다-경계에서-넘기고-조직은-쿠키에-둔다.md`).
+- ⚠ **채널 · 스레드 · 세션을 볼 수 있는지는 도메인의 `canSeeChannel` · `canSeeSession` 이 판정한다.** 목록 · 상세 · 바꾸기가 모두 지나고, 다음 단계는
+  이 두 함수만 고친다.
 
 - ⚠ **세션 · 사건 · 프로젝트 · 정의 · 인스턴스 · 팀 · 드라이브는 장부(`config.store`)에 둔다.** 커널은 장부의 포트만 알고 어댑터를 부르지
   않는다(어댑터끼리는 부르지 못한다). 창이 서버를 띄울 때 `installStore` 로 파일이나 Postgres 장부를 넣는다.

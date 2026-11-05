@@ -7,6 +7,7 @@
 | 라우트 | 무엇 |
 |---|---|
 | `/` | `/sessions` 로 보낸다 |
+| `/login` · `/no-access` | 셸 밖의 자리. 로그인(이메일 · 비밀번호, 로컬 어댑터면 시드 계정마다 「…로 들어가기」, `?next=` 로 돌아간다)과 속한 조직이 없는 사람의 자리(로그아웃) |
 | `/sessions` | 새 세션. 첫 말을 보내면 세션을 열고 그 세션의 화면으로 간다 |
 | `/sessions/[id]` | 세션 하나. 사건을 받아 `fold` 로 접어 대화로 그리고, 머리의 단추로 오른쪽 곁칸을 위아래로 나눠 연다 |
 | `/teams/[id]` · `/projects/[id]` | 팀 채널(🔒)과 프로젝트 채널(#, 팀 없는 옛 프로젝트는 🔒). Slack 의 채널: 머리 · 탭(메시지 · 캔버스 · 파일 및 링크) · 메시지와 스레드 줄 · 입력칸, 누르면 오른쪽에 스레드 칸. `?thread=<메시지 번호>` 면 그 스레드 칸을 연 채로 연다 |
@@ -23,6 +24,8 @@
 | `/apps` | 설치한 앱과 매니페스트로 설치하기(청한 권한마다 켜고 끄는 동의를 지난다) · 권한 고치기와 최근에 한 일 · 지우기 |
 | `/inbox` | 조직의 받은편지함(앱의 알림 · 코디네이터의 보고). 보고에는 그 세션이 선 채널 · 스레드로 가는 「스레드 보기」 · 「채널 보기」가 붙는다. 사이드바에는 아직 자리가 없다 |
 | `/drive` · `/drive/teams/[id]` · `/drive/projects/[id]` | 조직 드라이브의 공용 · 팀 · 프로젝트 공간 |
+| `GET /api/auth` · `POST /api/auth/login` · `POST /api/auth/logout` | 어느 인증 어댑터인지(로컬이면 시드 계정), 들어가기(세션 쿠키를 싣고 조직 쿠키를 지운다, 401 · Supabase 어댑터면 501), 나가기 |
+| `GET /api/me` · `PUT /api/me/org` | 들어온 사람 · 지금 조직 · 속한 조직들(401 · 403 에 `reason`), 조직 바꾸기(구성원이 아닌 조직이면 403) |
 | `GET` · `POST /api/sessions` | 세션 목록(`?project=` · `?archived=1`)과 첫 말로 세션 열기. `instanceId` 를 주면 그 인스턴스로 연다 |
 | `GET` · `PATCH` · `DELETE /api/sessions/[id]` | 세션의 요약, 이름 · 보관 · 고정 바꾸기, 지우기 |
 | `POST /api/sessions/[id]/messages` | 이어 말한다. 도는 차례가 있으면 대기열에 서고 `202 · queued` 다 |
@@ -75,7 +78,7 @@
 
 | 자리 | 무엇 |
 |---|---|
-| `(app)/_components` | 셸. 조직 레일(`OrgRail`)과 겹으로 바뀌는 사이드바(`SideNav`: 맨 위 겹 `HomeLayer` · 들어간 겹 `DrillLayer`) |
+| `(app)/_components` | 셸. 관문(`Gate`, `<Suspense>` 안에서 세션 · 소속을 보고 `/login` · `/no-access` 로 보낸다), 조직 레일(`OrgRail`: 속한 조직들, 누르면 조직을 바꾸고 문서를 다시 읽는다)과 겹으로 바뀌는 사이드바(`SideNav`: 맨 위 겹 `HomeLayer` · 들어간 겹 `DrillLayer`), 계정 메뉴(조직 바꾸기 · 로그아웃) |
 | `(app)/teams/templates/_components` | 템플릿 목록 · 상세(탭마다 한 파일, 탭이 함께 쓰는 줄 상자 · 파일 편집기 · 일정 줄은 `TemplateParts`) · 넣기 마법사와 계획 보기(`PlanReview`) |
 | `src/components/config` | Console 모양 상세의 조각: 화면 틀(이동 경로 · 제목 · 번호 · 마지막 업데이트 · 만든 사람 · 단추, `DetailFrame`) · 「버전」과 「렌더링됨 · 원본」 줄(`VersionBar`) · 왼쪽 제목과 오른쪽 칸의 단락(`ConfigSection` · `ConfigField`). 에이전트 상세와 템플릿 상세가 함께 쓴다 |
 | `src/components/channel` | 채널 화면(`ChannelScreen`)과 그 조각: 머리와 탭 · 메시지 줄과 스레드 줄 · 서식 줄이 있는 입력칸 · 스레드 칸(그 세션의 대화를 `Transcript` 로 그린다) · 캔버스 탭(캔버스와 채널 요약 `.channel/요약.md` 를 오간다). 요약의 층(`.channel/`)은 본문의 파일 카드로 세우지 않는다 |
@@ -89,7 +92,14 @@
 
 ## 지키는 것
 
-- 로그인이 없습니다. 창은 로컬 테넌트 하나로 돌고, 로그인은 Supabase Auth 를 붙일 때 들어옵니다.
+- ⚠ **사람이 부르는 창구는 모두 `asPerson`(`src/app/api/_lib/kernel.ts`)으로 감쌉니다.** 관문이 세션 → 조직 소속을 판정하고(401 · 403), 받은 설정
+  (`kernel`)을 커널 함수마다 넘깁니다. 사람의 쿠키 없이 들어오는 창구(웹훅 · 앱 이벤트 · 앱 API · 내려받기 · CIMD · 시계)는 감싸지 않고 줄 · 서명이
+  조직을 정합니다. 새 창구를 더하면 둘 가운데 어느 쪽인지부터 정합니다
+  (`docs/decisions/2026-11-05-행위자는-요청마다-경계에서-넘기고-조직은-쿠키에-둔다.md`).
+- ⚠ **화면의 문은 셋입니다.** 프록시(`src/proxy.ts`)는 세션 쿠키가 있는지만 보고 `/login?next=` 로 보내며 창구 · 로그인 · 샌드박스 출처는 지나지
+  않습니다. 셸의 `Gate` 가 서명 · 소속을, 창구마다의 관문이 다시 같은 것을 봅니다. 조직은 쿠키(`os-org`)에 두고 주소에 두지 않습니다.
+- 인증 어댑터는 `AUTH_ADAPTER` 로 고릅니다(개발은 로컬, 프로덕션은 Supabase). 서버가 뜰 때 `instrumentation.ts` 가 로컬 어댑터면 시드(조직 둘 ·
+  계정 둘)를 세우므로 `npm run dev` 는 로그인 화면의 「나로 들어가기」로 바로 들어갑니다.
 - ⚠ **화면의 「배포」는 코드의 인스턴스(고용)입니다.** Managed Agents 의 배포처럼 버전 · 초기 메시지 · 예산 · 트리거를 갖고, 홈 폴더와 메모리를 더 갖습니다.
 - 서버가 뜰 때 `src/instrumentation.ts` 가 커널에 장부를 넣습니다. `DATABASE_URL` 이 있으면 Postgres, 없으면 `.sessions/ledger` 입니다.
 - ⚠ **배포의 일정은 같은 파일이 서버 안에서 30초마다 깨웁니다(로컬 개발용).** 배포한 서버는 함수가 잠들므로 Vercel Cron 이 매분
@@ -115,4 +125,6 @@
   본보기 앱(`examples/sample-app`)도 함께 띄우고, 그 포트는 `E2E_PORT` 에 19 를 더한 자리입니다(`e2e/ports.ts`). 금고의 열쇠는 e2e 만 쓰는
   고정 열쇠를 넘깁니다. OAuth e2e(`app-oauth.spec.ts`)는 앱 번호 `sample-todo` 를 지켜지는 자리로 다시 설치하므로, 다른 e2e 가 모두 끝난 뒤
   따로 선 프로젝트(`oauth`)로 돕니다. 시계 창구의 `CRON_SECRET` 도 e2e 만 쓰는 값을 넘깁니다(`e2e/secrets.ts`).
+  ⚠ e2e 는 로그인한 상태로 돕니다. 맨 앞의 `setup` 프로젝트(`e2e/auth.setup.ts`)가 「나」로 들어가 상태 파일을 두고 나머지가 그 상태로 돌며,
+  서버에는 `AUTH_ADAPTER=local` 과 e2e 만 쓰는 `AUTH_SECRET` 을 넘깁니다. 조직을 바꾸는 e2e 는 제 브라우저 문맥을 새로 엽니다(`orgs.spec.ts`).
   세션 기록은 실행마다 쌓이므로 단언은 그 테스트가 연 세션의 주소로 좁힙니다.
