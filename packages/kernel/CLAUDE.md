@@ -25,8 +25,9 @@ Agent SDK 어댑터입니다. 실물 세션과 녹취 재생이 같은 사건(`@
 | `attachments.ts` | 말에 붙인 파일을 작업 폴더의 `.attachments/` 에 두고, 그림은 모델에 그림으로 보낸다 |
 | `changes.ts` | 작업 폴더에서 바뀐 파일(첫 커밋과 견준다)과 패치 |
 | `files.ts` | 작업 폴더의 파일 나무와 내용. 작업 폴더 밖은 읽지 않는다 |
-| `registry.ts` | 도는 세션 · 대기열 · 구독 · 승인의 답. 사건을 낸 차례대로 장부에 덧붙이고, 메모리에 없으면 장부에서 다시 세운다. 메모리의 세션을 번호로 찾는 `liveIn` 은 조직과 보기 판정을 함께 견주고(명부를 읽느라 기다린다), 승인의 답(`answer`)은 그 차례를 시작한 사람(`starterOf`)만 넘긴다 |
+| `registry.ts` | 도는 세션 · 대기열 · 구독 · 승인의 답. 사건을 낸 차례대로 장부에 덧붙이고, 메모리에 없으면 장부에서 다시 세운다. 메모리의 세션을 번호로 찾는 `liveIn` 은 조직과 보기 판정을 함께 견주고(명부를 읽느라 기다린다), 승인의 답(`answer`)은 그 차례를 시작한 사람(`starterOf`: 창에서 보낸 이, 채널 세션이면 채널에 그 말을 남긴 사람)만 넘긴다 |
 | `turns.ts` | 차례. 열기 · 이어 말하기 · 대기열. 차례 없이 열기(`openInstanceSession`, 채널 세션이 알림을 먼저 받을 때). 창의 사람이 보낸 말에 보낸 이(`by`)를 싣는다. 코디네이터의 채널 세션은 차례가 끝나고 대기열이 비었으면 쌓인 스레드 끝 알림으로 한 번 더 깨운다(`wakeOnNotes`) |
+| `turn-options.ts` | 차례가 돌 모델 · 노력 · 권한 방식(`turnOptionsFor`). 깨운 차례는 그 세션의 지난 차례를 잇고, 없으면 실려 온 것, 그다음 배포의 정의(`definitionTurnOptions`, 모델은 목록의 열쇠로 옮긴다). 사람이 보낸 말은 사람이 고른 것이 먼저다 |
 | `turn-controls.ts` | 도는 차례의 손잡이: 멈추기(`interruptSession`) · 백그라운드 작업 하나 멈추기(`stopTask`) · 대기열에서 빼기(`unqueue`) · 지금 보내기(`sendNow`) |
 | `running-tasks.ts` | 도는 실물 차례가 아는 작업. 곁칸 줄의 번호(작업 번호 · 띄운 도구 호출의 번호)로 SDK 의 작업 번호를 찾는다 |
 | `catalog.ts` | 세션의 목록과 꼬리표 바꾸기 · 지우기, 작업 폴더의 파일, 입력칸이 쓸 능력(슬래시 명령 · 커넥터) |
@@ -45,11 +46,11 @@ Agent SDK 어댑터입니다. 실물 세션과 녹취 재생이 같은 사건(`@
 | `templates.ts` | 팀 템플릿. 팀을 뽑아 초안 만들기(`exportTeam`, 기억 · 프로젝트 파일 · 대화는 담지 않는다) · 버전으로 저장하기(`saveTemplate`) · 두 버전 견주기 |
 | `template-inject.ts` | 템플릿을 다른 조직에 넣기(`injectTemplate`: 도메인의 계획대로 팀 · 정의 · 배포 · 팀장 · 틀 · 승인자를 만들고 소개와 빠진 앱을 돌려준다), 넣기 전에 같은 계획만 세우기(`previewInjection`), 팀의 프로젝트 템플릿으로 프로젝트 열기(`openProjectFromTemplate`) |
 | `introductions.ts` | 넣은 팀원의 소개를 팀 채널 본문에 그 배포가 쓴 메시지로 올린다(`introduceMembers`). 받는 이를 고르지 않아 세션이 열리지 않고, 그 팀의 배포 팀원만 올린다 |
-| `drive.ts` | 서버의 드라이브 API. 읽을 수 있는 공간(`listSpaces`) · 공간의 파일 · 파일 읽기 · 새 판 쓰기 · 내력. 판정은 `canRead` · `canWrite` 이고, 세션과 그 세션에서 불린 앱(`app_actor`)은 그 배포의 자격으로 부르되 그 세션의 청중이 볼 수 있는 공간만 읽는다(12b). 앱이 쓴 판의 쓴 이는 앱이다 |
+| `drive.ts` | 서버의 드라이브 API. 읽을 수 있는 공간(`listSpaces`) · 공간의 파일 · 파일 읽기 · 새 판 쓰기 · 내력. 판정은 `canRead` · `canWrite` 이고, 세션과 그 세션에서 불린 앱(`app_actor`)은 그 배포의 자격으로 부르되 그 세션의 청중이 볼 수 있는 공간만 읽고(12b), 청중보다 넓은 공간에는 쓰지 않는다(`denied` · `wider`). 앱이 쓴 판의 쓴 이는 앱이다 |
 | `system-tools/registry.ts` | 시스템 도구의 장부. 도구 하나의 모양(이름 · 한국어 설명 · Effect Schema 입력 · 줄 대상(배포 모두 · 코디네이터 · 채널 스레드의 세션) · 읽기만 하는지 · 재생에서도 처리기를 다시 부르는지(`replays`) · 처리기)과 고르기(`toolsFor`) · 묻지 않을 도구(`autoAllowed`) · 모델이 보는 이름(`mcp__os__<묶음>_<동작>`). SDK 와 zod 를 모른다 |
 | `channel-thread.ts` | 스레드에 서는 코디네이터의 줄(`coordinatorReplies`). 채널 세션이 그 스레드에서 받은 말과 답을 스레드의 답하는 이 하나로 세우고, 세션 번호는 채널 세션이다 |
-| `system-tools/drive.ts` | 드라이브의 시스템 도구 넷(`drive.list` · `drive.read` · `drive.write` · `drive.history`). 세션의 자격으로 드라이브 API 를 부르고 없음 · 거절 · 어긋남 · 쓸 수 없음을 한국어로 알린다 |
-| `system-tools/channel.ts` | 채널의 시스템 도구 넷. 구성원이고 그 세션의 청중이 볼 수 있는 채널만 읽고 찾는 `channel.read`(채널 없이 부르면 그 채널의 목록) · `channel.search`(`reach` · `reachable`, 12b), 코디네이터만 받는 `thread.open`(본문에 `@팀원 제목` 을 남기고 위임장으로 스레드를 연다, 사슬을 센다) · `summary.update`(`.channel/요약.md` 를 고쳐 쓰고 어림 2천 토큰을 넘으면 거절한다) |
+| `system-tools/drive.ts` | 드라이브의 시스템 도구 넷(`drive.list` · `drive.read` · `drive.write` · `drive.history`). 세션의 자격으로 드라이브 API 를 부르고 없음 · 거절 · 청중보다 넓음(`WIDER_SPACE`) · 어긋남 · 쓸 수 없음을 한국어로 알린다 |
+| `system-tools/channel.ts` | 채널의 시스템 도구 넷. 구성원이고 그 세션의 청중이 볼 수 있는 채널만 읽고 찾는 `channel.read`(채널 없이 부르면 그 채널의 목록) · `channel.search`(`reach` · `reachable`, 12b), 코디네이터만 받는 `thread.open`(본문에 `@팀원 제목` 을 남기고 위임장으로 스레드를 연다, 사슬을 센다) · `summary.update`(`.channel/요약.md` 를 고쳐 쓰고 어림 2천 토큰을 넘으면 거절한다). 쓰는 도구는 지금 대화의 청중보다 넓은 채널을 거절한다(`widerThanAudience`). 거절 글은 역할 이름(`roleOf`: 팀장 · 진행 담당)으로 부른다 |
 | `system-tools/inbox.ts` | 받은편지함의 시스템 도구 `inbox.report`. 코디네이터(팀장 · 진행 담당)만 받고, `postToInbox` 로 그 배포가 보낸 보고를 올리며 그 세션이 선 채널 · 스레드(`channelOfSession`)를 싣는다. 제목 80자 · 본문 1000자는 처리기가 재고 해요체로 거절한다. 재생에서도 처리기를 다시 부른다(`replays`) |
 | `system-tools/relay.ts` | 말 전하기의 시스템 도구 둘. 코디네이터만 받는 `thread.send`(이미 있는 스레드의 그 에이전트 세션을 그 말로 잇는다, 받는 이를 비우면 마지막으로 연 다른 에이전트) · 채널 스레드의 에이전트가 쓰는 `coordinator.send`(코디네이터의 채널 세션에 보내고 답은 보낸 스레드에 선다, 재생에서도 처리기를 다시 부른다) |
 | `system-tools/relay-chain.ts` | 말 전하기의 사슬. 지금 차례를 연 말의 꼬리표로 사슬을 읽고(`turnChain`), 한 번 더 전해도 되는지 잰다(`relayOrStop`: 사람의 말 하나 뒤 세 번, 넘으면 해요체로 거절만 한다). 전한 말은 보낸 차례의 고른 것을 싣는다 |
@@ -83,7 +84,7 @@ Agent SDK 어댑터입니다. 실물 세션과 녹취 재생이 같은 사건(`@
 | `developer.ts` | 개발자 기록(`developerRecords`): 앱이 쓰인 세션을 지금의 동의 범위로, 사람과 에이전트를 앱마다 다른 가명으로, 도구 · API 의 쓰임새와 함께 |
 | `webhooks.ts` | 장부에 덧붙은 사건을 번호와 종류만 실은 웹훅으로 구독한 앱에 보낸다. 훅은 보내지 않는다 |
 | `widgets.ts` | 화면이 세션에 하는 일(말 보내기 · 문맥 붙이기 · 화면 상태). 어느 앱의 화면인지는 장부의 `app.widget` 이 정한다 |
-| `session-spec.ts` | 세션이 도는 설정(배포의 세션은 컴퓨터가 뜬 설정, 배포 없는 세션은 적은 환경이나 기본 환경). 세션 · 배포에 묶인 부름의 금고 줄(`withSessionCredentials` · `withDeploymentCredentials`), 세션을 열 때 머리에 남길 컴퓨터의 지문(`sessionSetting` · `specHash`), 곁칸의 환경 줄(`sessionEnvironment`) |
+| `session-spec.ts` | 세션이 도는 설정(배포의 세션은 컴퓨터가 뜬 설정, 배포 없는 세션은 적은 환경이나 기본 환경). 세션 기록의 환경도 컴퓨터가 뜬 환경이다(지워졌으면 배포의 환경). 세션 · 배포에 묶인 부름의 금고 줄(`withSessionCredentials` · `withDeploymentCredentials`), 세션을 열 때 머리에 남길 컴퓨터의 지문(`sessionSetting` · `specHash`), 곁칸의 환경 줄(`sessionEnvironment`) |
 | `sessions.ts` | `registry` · `turns` · `catalog` · `instances` · `wake` 를 모아 내보낸다 |
 
 ## 지키는 것
@@ -100,6 +101,9 @@ Agent SDK 어댑터입니다. 실물 세션과 녹취 재생이 같은 사건(`@
   (`docs/decisions/2026-11-05-조직은-사람이-세우고-초대는-이메일에-묶인-링크로-하며-뺀-사람은-다음-요청부터-막는다.md`).
 - ⚠ **에이전트는 그 대화를 보는 사람이 볼 수 없는 것을 꺼내지 않는다(12b).** 시스템 도구의 채널(`reach`) · 드라이브 API · 펼치는 기억이 그 세션의 청중
   (`audienceOf`)의 범위로 좁혀진다. 새로 무언가를 꺼내는 도구를 더하면 같은 범위(`rangeOfSession`)를 지나게 한다.
+- ⚠ **에이전트는 지금 대화의 청중보다 넓은 자리에 쓰지 않는다(12b 의 쓰기 쪽).** 비공개 채널의 차례는 그 채널에만, DM 은 어느 채널 · 공간에도 쓰지 않는다.
+  채널에 쓰는 도구는 `widerThanAudience` 를, 드라이브 쓰기는 드라이브 API 를 지난다(도메인의 `audience-write.ts`). 새로 쓰는 도구를 더하면 같은 판정을 지나게 한다.
+- ⚠ **깨운 차례는 그 세션이 쓰던 모델 · 노력 · 권한 방식을 잇는다**(`turn-options.ts`). 정한 것은 그 차례의 `user.said` 에 적는다.
 
 - ⚠ **세션 · 사건 · 프로젝트 · 정의 · 인스턴스 · 팀 · 드라이브는 장부(`config.store`)에 둔다.** 커널은 장부의 포트만 알고 어댑터를 부르지
   않는다(어댑터끼리는 부르지 못한다). 창이 서버를 띄울 때 `installStore` 로 파일이나 Postgres 장부를 넣는다.
@@ -150,7 +154,7 @@ Agent SDK 어댑터입니다. 실물 세션과 녹취 재생이 같은 사건(`@
   판정은 `app-api.ts` 의 `call` 한 곳을 지나고, 새 API 도 그 함수로 감싼다
   (`docs/decisions/2026-11-05-앱에게-더-주는-것은-설치할-때-동의받고-부를-때마다-판정한다.md`).
 - ⚠ **배포는 환경을 가리키고, 배포마다 컴퓨터 하나가 그 설정으로 뜬다.** 고용하면 세우고, 배포의 세션을 열 때 이어 쓰며(멈춰 있으면 뜬 설정 그대로),
-  보관하면 멈춘다. 세션은 돈 환경을 적고(배포 없는 세션은 기본 환경), 배포의 세션은 머리에 컴퓨터가 뜬 환경 · 설정의 지문 · 뜬 때를 남긴다.
+  보관하면 멈춘다. 세션은 실제로 돈 환경을 적고(배포의 세션은 컴퓨터가 뜬 환경, 배포 없는 세션은 기본 환경), 배포의 세션은 머리에 컴퓨터가 뜬 환경 · 설정의 지문 · 뜬 때를 남긴다.
   로컬 어댑터는 네트워크 · 패키지 · 자원 · 드라이브를 지키지 않는다(`docs/decisions/2026-11-05-환경은-Managed-Agents-모양을-따르고-배포가-가리킨다.md`).
 - ⚠ **환경의 금고 줄(「앱 자격 증명」)은 커널이 지킨다.** 세션 · 배포에 묶인 앱 서버 부름은 `withSessionCredentials` · `withDeploymentCredentials` 를
   지난 설정으로 부르고, 새 길을 더하면 같은 함수를 지나게 한다. 빠진 앱은 연결하지 않은 앱과 같은 길로 간다
