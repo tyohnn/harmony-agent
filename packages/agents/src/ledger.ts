@@ -1,4 +1,4 @@
-import type { AppCall, AppGrant, AppSubscription, AppWake } from "@os-playground/apps";
+import type { AppCall, AppCredential, AppGrant, AppSubscription, AppWake } from "@os-playground/apps";
 import type { RecordingEntry } from "@os-playground/session";
 
 import type { ChannelMessage } from "./channel";
@@ -67,6 +67,9 @@ export interface LedgerState
     notifications: Record<string, Notification>;
     /** 번호마다 앱이 청한 다시 깨우기 */
     appWakes: Record<string, AppWake>;
+
+    /** `<테넌트>/<앱>` 마다 앱의 자격 증명(7b-2). 토큰은 봉인한 글로만 둔다 */
+    appCredentials: Record<string, AppCredential>;
 }
 
 export interface LedgerHooks
@@ -105,6 +108,7 @@ export const emptyLedger = (): LedgerState => ({
     appCalls: [],
     notifications: {},
     appWakes: {},
+    appCredentials: {},
 });
 
 /** 표에서 번호로 찾되 그 테넌트의 행만 돌려준다. 다른 테넌트의 행은 없는 것으로 답한다 */

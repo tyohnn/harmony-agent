@@ -1,4 +1,4 @@
-import type { AppCall, AppGrant, AppSubscription, AppWake, AppWakeStatus, AuditedApi, NewAppCall, NewAppGrant, NewAppSubscription, NewAppWake } from "@os-playground/apps";
+import type { AppCall, AppCredential, AppGrant, AppSubscription, AppWake, AppWakeStatus, AuditedApi, NewAppCall, NewAppCredential, NewAppGrant, NewAppSubscription, NewAppWake } from "@os-playground/apps";
 import type { RecordingEntry, RecordingHeader } from "@os-playground/session";
 
 import type { ChannelMessage, ChannelScope } from "./channel";
@@ -267,6 +267,16 @@ export interface Store
     settleAppWake(tenantId: string, id: string, settled: { readonly status: Exclude<AppWakeStatus, "pending">; readonly runId?: string; readonly now: string }): Promise<AppWake | undefined>;
     /** 배포나 앱으로 좁히고, 때의 차례다 */
     listAppWakes(tenantId: string, filter?: { readonly deploymentId?: string; readonly appId?: string }): Promise<ReadonlyArray<AppWake>>;
+
+    /**
+     * 앱의 자격 증명 금고(7b-2). 테넌트 하나 · 앱 하나에 한 줄이다. 다시 적으면 만든 때는 두고 나머지 칸을 받은 대로 바꾸며, 받지 않은 칸은
+     * 비운다. 봉인한 글(`sealed` · `pending`)은 풀지 않고 받은 그대로 돌려준다
+     */
+    saveAppCredential(tenantId: string, credential: NewAppCredential): Promise<AppCredential>;
+    getAppCredential(tenantId: string, appId: string): Promise<AppCredential | undefined>;
+    /** 그 테넌트의 자격 증명. 앱 번호 차례다 */
+    listAppCredentials(tenantId: string): Promise<ReadonlyArray<AppCredential>>;
+    deleteAppCredential(tenantId: string, appId: string): Promise<boolean>;
 
     createMemoryStore(tenantId: string, store: { readonly id: string; readonly name: string; readonly description?: string; readonly createdAt: string }): Promise<MemoryStore>;
     getMemoryStore(tenantId: string, id: string): Promise<MemoryStore | undefined>;

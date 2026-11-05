@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { RecordingEntry, RecordingHeader } from "@os-playground/session";
 
 import { appAccessContract } from "./contract-app-access";
+import { appCredentialContract } from "./contract-app-credentials";
 import { appSubscriptionContract } from "./contract-app-subscriptions";
 import { channelContract } from "./contract-channels";
 import { deploymentContract } from "./contract-deployments";
@@ -221,5 +222,6 @@ export const storeContract = (name: string, make: () => Promise<Store>): void =>
         templateContract(ready, A, B);
         channelContract(ready, A, B);
         appAccessContract(ready, A, B);
+        appCredentialContract(ready, A, B);
     });
 };

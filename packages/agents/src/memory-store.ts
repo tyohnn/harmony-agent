@@ -5,6 +5,7 @@ import { emptyLedger, ofTenant, type LedgerHooks, type LedgerState } from "./led
 import type { MemoryStore, MemoryVersion } from "./memory";
 import type { DeploymentRun } from "./deployment";
 import { memoryAppAccess } from "./memory-app-access";
+import { memoryAppCredentials } from "./memory-app-credentials";
 import { memoryAppSubscriptions } from "./memory-app-subscriptions";
 import { memoryChannels } from "./memory-channels";
 import { memoryDeployments } from "./memory-deployments";
@@ -134,6 +135,7 @@ export const memoryStore = (state: LedgerState = emptyLedger(), hooks: LedgerHoo
         ...memoryChannels(state, save),
         ...memoryAppAccess(state, save),
         ...memoryInbox(state, save),
+        ...memoryAppCredentials(state, save),
 
         createAgent: async (tenantId, agent) =>
         {
