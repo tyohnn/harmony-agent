@@ -1,5 +1,9 @@
-import type { Attachment, ChangedFile, Decision, Relay, SessionEvent, SpeakerRef, TurnOptions } from "./events";
-import { nextTodos, type Todo } from "./tasks";
+import type { Decision, Relay, SessionEvent } from "./events";
+import { nextTodos } from "./tasks";
+import { initialView, type CallWidget, type CallApp, type Call, type AppContext, type RelayedBy, type Turn, type SessionView } from "./view-state";
+
+export { initialView } from "./view-state";
+export type { CallStatus, CallWidget, CallApp, Call, AppContext, RelayedBy, Turn, SessionStatus, SessionResult, QueuedMessage, BackgroundTask, ContextUsage, SessionView } from "./view-state";
 
 /**
  * 사건을 화면 상태로 접는다. 창은 받은 사건을 차례대로 이 함수에 넣고, 나온 상태만 그린다.
@@ -15,146 +19,6 @@ import { nextTodos, type Todo } from "./tasks";
  * ⚠ **에이전트가 전한 말(10c-4)은 보낸 에이전트의 이름을 달고 선다.** 말을 전하는 도구가 성공하면 그 호출 뒤에 「팀장에게 전했어요」
  *    한 줄이 선다. 받는 이의 이름은 도구의 답(`to`)에서 읽으므로 녹취를 재생해도 같은 줄이 선다.
  */
-export type CallStatus = "running" | "awaiting_approval" | "succeeded" | "rejected" | "failed";
-
-/** 도구 호출에 붙은 앱의 화면. 사건 `app.widget` 의 칸에, 화면이 저장한 상태를 더한 것이다 */
-export interface CallWidget
-{
-    readonly appId: string;
-    readonly tool: string;
-    readonly resourceUri: string;
-    readonly flavor: "mcp-app" | "openai";
-    readonly input: Readonly<Record<string, unknown>>;
-    readonly result: unknown;
-    readonly toolMeta?: unknown;
-    readonly state?: unknown;
-    /** 답을 기다리는 화면. 도구를 부르기 시작할 때(`app.call`) 서고, `app.widget` 이 오면 지운다 */
-    readonly pending?: true;
-    /** 기다리던 도구가 끝나지 못한 까닭. 화면에 `ui/notifications/tool-cancelled` 로 알린다 */
-    readonly cancelled?: string;
-}
-
-/** 앱의 도구 호출. 어느 앱의 어느 도구인지와 그 도구 설명의 `_meta` */
-export interface CallApp
-{
-    readonly appId: string;
-    readonly tool: string;
-    readonly toolMeta?: unknown;
-}
-
-export interface Call
-{
-    readonly id: string;
-    readonly name: string;
-    readonly input: Readonly<Record<string, unknown>>;
-    readonly status: CallStatus;
-    readonly output?: string;
-    readonly widget?: CallWidget;
-    readonly app?: CallApp;
-    /** 모델이 아직 넣은 값을 쓰는 중이다(`app.input`). `tool.called` 가 오면 지운다 */
-    readonly inputPartial?: true;
-}
-
-/**
- * 화면이 붙인 다음 차례의 문맥. 화면과 출처마다 마지막 것 하나다.
- * `source` 가 없으면 `ui/update-model-context` 의 문맥이고, `state` 면 화면 상태의 `modelContent`(ChatGPT)다.
- */
-export interface AppContext
-{
-    readonly appId: string;
-    readonly toolUseId: string;
-    readonly text: string;
-    readonly source?: "state";
-}
-
-/** 에이전트가 전한 말의 보낸 이. 사람의 말에는 없다 */
-export interface RelayedBy
-{
-    readonly name: string;
-    readonly via: Relay["via"];
-}
-
-export type Turn =
-    | {
-        readonly kind: "said";
-        readonly id: string;
-        readonly text: string;
-        readonly attachments: ReadonlyArray<Attachment>;
-        readonly excerpts: ReadonlyArray<string>;
-        readonly relay?: RelayedBy;
-        /** 창의 사람이 보낸 말이면 그 사람(12b) */
-        readonly by?: SpeakerRef;
-    }
-    | { readonly kind: "replied"; readonly id: string; readonly text: string; readonly streaming: boolean }
-    | { readonly kind: "calls"; readonly id: string; readonly calls: ReadonlyArray<Call> }
-    | {
-        readonly kind: "approval";
-        readonly id: string;
-        readonly requestId: string;
-        readonly toolUseId: string;
-        readonly toolName: string;
-        readonly input: Readonly<Record<string, unknown>>;
-        readonly canAlwaysAllow: boolean;
-        readonly decision?: Decision;
-        /** 그 차례를 시작한 사람(12b). 이 사람만 답한다. 사람 없이 시작한 차례면 없다 */
-        readonly startedBy?: SpeakerRef;
-    }
-    | { readonly kind: "changes"; readonly id: string; readonly files: ReadonlyArray<ChangedFile>; readonly patch: string }
-    | { readonly kind: "notice"; readonly id: string; readonly text: string };
-
-export type SessionStatus = "starting" | "running" | "waiting" | "finished" | "failed";
-
-export interface SessionResult
-{
-    readonly isError: boolean;
-    readonly costUsd: number;
-    readonly durationMs: number;
-    readonly turns: number;
-    readonly inputTokens: number;
-    readonly outputTokens: number;
-}
-
-/** 대기열의 말. 도는 차례가 끝나면 차례대로 보낸다 */
-export interface QueuedMessage
-{
-    readonly queueId: string;
-    readonly text: string;
-    readonly excerpts: ReadonlyArray<string>;
-    readonly attachments: ReadonlyArray<Attachment>;
-    readonly relay?: RelayedBy;
-}
-
-
-export type BackgroundTask = Extract<SessionEvent, { kind: "tasks.background" }>["tasks"][number];
-
-export type ContextUsage = Omit<Extract<SessionEvent, { kind: "context.usage" }>, "kind">;
-
-export interface SessionView
-{
-    readonly status: SessionStatus;
-    readonly sessionId?: string;
-    readonly model?: string;
-    readonly turns: ReadonlyArray<Turn>;
-    readonly queue: ReadonlyArray<QueuedMessage>;
-    readonly hooks: ReadonlyArray<string>;
-    readonly todos: ReadonlyArray<Todo>;
-    /** 살아 있는 백그라운드 작업. SDK 가 목록 전체를 보내 오면 통째로 바꾼다 */
-    readonly background: ReadonlyArray<BackgroundTask>;
-    readonly slashCommands: ReadonlyArray<string>;
-    readonly mcpServers: ReadonlyArray<{ readonly name: string; readonly status: string }>;
-    /** 사람이 마지막으로 보낸 말에 고른 것. 입력칸이 다음 말의 기본값으로 쓴다 */
-    readonly lastOptions?: TurnOptions;
-    /** 마지막 모델 호출이 읽은 문맥의 크기 */
-    readonly contextTokens?: number;
-    /** 마지막으로 잰 문맥의 항목별 크기. 차례가 끝날 때마다 새로 온다 */
-    readonly contextUsage?: ContextUsage;
-    /** 앱의 화면이 붙여 두고 아직 보내지 않은 문맥. 사람이 다음 말을 보내면 비운다 */
-    readonly appContext: ReadonlyArray<AppContext>;
-    readonly result?: SessionResult;
-    readonly error?: string;
-}
-
-export const initialView: SessionView = { status: "starting", turns: [], queue: [], hooks: [], todos: [], background: [], slashCommands: [], mcpServers: [], appContext: [] };
 
 const replyId = (messageId: string, index: number): string => `${messageId}:${index}`;
 
