@@ -38,6 +38,11 @@ export interface TurnHandle
 {
     readonly abort: AbortController;
     interrupt: () => Promise<void>;
+    /**
+     * 백그라운드 작업 하나를 멈춘다. 실물 차례가 SDK 의 흐름을 연 뒤에만 있다. 받은 번호(작업 번호 · 띄운 도구 호출의 번호)를
+     * 이 차례가 모르면 `false` 이고, SDK 가 거절하면 던진다.
+     */
+    stopTask?: (id: string) => Promise<boolean>;
 }
 
 export interface InstanceBinding

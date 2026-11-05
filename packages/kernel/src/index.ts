@@ -20,6 +20,7 @@ export {
     runDeployment,
     startInstanceSession,
     startSession,
+    stopTask,
     subscribe,
     unqueue,
 } from "./sessions";

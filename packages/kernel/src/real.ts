@@ -9,6 +9,7 @@ import { contextUsageEvent, measureContext } from "./context-usage";
 import { mustAsk, type DefinitionOptions } from "./instances";
 import { createNormalizer } from "./normalize";
 import type { RunContext } from "./run";
+import { runningTasks } from "./running-tasks";
 
 /**
  * 훅은 SDK 가 아는 것을 모두 듣는다. 이벤트를 적고 `{}` 를 돌려줘 SDK 의 기본 동작을 그대로 둔다.
@@ -59,6 +60,8 @@ export interface RealTurn
     readonly budgetUsd?: number;
     /** 차례를 멈추는 손잡이를 넘겨받는다. 사람이 멈춤 단추를 누르면 부른다 */
     readonly onInterrupt: (interrupt: () => Promise<void>) => void;
+    /** 백그라운드 작업 하나를 멈추는 손잡이를 넘겨받는다. 곁칸의 멈춤 단추가 부른다 */
+    readonly onStopTask?: (stop: (id: string) => Promise<boolean>) => void;
 }
 
 /**
@@ -108,6 +111,7 @@ export const runReal = async (context: RunContext, config: KernelConfig, turn: R
 {
     const abortController = new AbortController();
     const normalize = createNormalizer();
+    const tasks = runningTasks();
     const chosen = sdkOptions(config, turn.options);
     const definition = turn.definition;
     const settings = {
@@ -196,10 +200,27 @@ export const runReal = async (context: RunContext, config: KernelConfig, turn: R
         await session.interrupt();
     });
 
+    // ⚠ 이 차례가 아는 작업만 SDK 에 넘긴다. 모르는 번호를 넘기면 SDK 가 거절할 때까지 기다려야 한다
+    turn.onStopTask?.(async (id) =>
+    {
+        const taskId = tasks.resolve(id);
+
+        if (taskId === undefined)
+        {
+            return false;
+        }
+
+        await session.stopTask(taskId);
+
+        return true;
+    });
+
     try
     {
         for await (const message of session)
         {
+            tasks.observe(message);
+
             for (const event of normalize(message))
             {
                 finished = finished || event.kind === "session.finished";

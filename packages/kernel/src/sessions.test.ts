@@ -2,12 +2,13 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { encodeLine, type RecordingEntry, type SessionEvent } from "@os-playground/session";
 
 import { readConfig, type KernelConfig } from "./config";
-import { answer, deleteSession, flushSession, forgetSessions, interruptSession, listSessions, renameSession, sendMessage, sendNow, setSessionFlags, startSession, subscribe, unqueue } from "./sessions";
+import { live } from "./registry";
+import { answer, deleteSession, flushSession, forgetSessions, interruptSession, listSessions, renameSession, sendMessage, sendNow, setSessionFlags, startSession, stopTask, subscribe, unqueue } from "./sessions";
 
 /**
  * 장부를 녹취 재생으로 끝까지 잰다. 임시 폴더에 저장소의 모양(turbo.json · 본보기 · 녹취)을 세우고 그 위에서 돈다.
@@ -264,5 +265,77 @@ describe("세션 장부 · 녹취 재생", () =>
     it("없는 세션에는 이어 말할 수 없다", async () =>
     {
         expect(await sendMessage("00000000-0000-0000-0000-000000000000", { text: "안녕" }, config)).toBe("missing");
+    });
+});
+
+describe("세션 장부 · 백그라운드 작업 멈추기", () =>
+{
+    /** 실물 차례의 손잡이를 흉내 낸다. 재생 차례에는 SDK 의 흐름이 없어서 손잡이에 작업을 멈추는 함수가 없다 */
+    const withStopper = async (stop: (taskId: string) => Promise<boolean>): Promise<string> =>
+    {
+        const { id } = await startSession({ text: "고쳐 줘" }, config);
+        const run = await watch(id);
+
+        await run.until((event) => event.kind === "permission.asked");
+
+        const turn = live().get(id)?.turn;
+
+        if (turn !== undefined)
+        {
+            turn.stopTask = stop;
+        }
+
+        return id;
+    };
+
+    it("SDK 의 흐름이 없는 차례(재생)나 없는 세션의 작업은 멈추지 못한다", async () =>
+    {
+        const { id } = await startSession({ text: "고쳐 줘" }, config);
+        const run = await watch(id);
+
+        await run.until((event) => event.kind === "permission.asked");
+
+        expect(await stopTask(id, "b1")).toBe(false);
+        expect(await stopTask("00000000-0000-0000-0000-000000000000", "b1")).toBe(false);
+    });
+
+    it("도는 실물 차례가 아는 작업이면 SDK 에 작업 번호를 넘겨 멈추고 true, 모르는 작업이거나 SDK 가 거절하면 false 다", async () =>
+    {
+        const asked: Array<string> = [];
+        const id = await withStopper(async (taskId) =>
+        {
+            asked.push(taskId);
+
+            if (taskId === "broken")
+            {
+                throw new Error("No task found with ID: broken");
+            }
+
+            return taskId === "b1";
+        });
+
+        expect(await stopTask(id, "b1")).toBe(true);
+        expect(await stopTask(id, "b9")).toBe(false);
+        expect(await stopTask(id, "broken")).toBe(false);
+        expect(asked).toEqual(["b1", "b9", "broken"]);
+    });
+
+    it("SDK 가 답하지 않으면 5초 기다린 뒤 false 로 끝낸다", async () =>
+    {
+        const id = await withStopper(() => new Promise<boolean>(() => undefined));
+
+        vi.useFakeTimers();
+
+        try
+        {
+            const stopped = stopTask(id, "b1");
+
+            await vi.advanceTimersByTimeAsync(5000);
+            expect(await stopped).toBe(false);
+        }
+        finally
+        {
+            vi.useRealTimers();
+        }
     });
 });
