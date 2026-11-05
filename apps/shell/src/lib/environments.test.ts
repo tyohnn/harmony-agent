@@ -1,0 +1,48 @@
+import { describe, expect, it } from "vitest";
+
+import { blankEnvironmentDraft, defaultEnvironmentDraft } from "@os-playground/agents";
+
+import { computerLabel, draftOf, formOf, issuesAt, networkLabel, packagesLabel, parseList, partsLabel, vaultLabel } from "./environments";
+
+describe("환경 화면의 글", () =>
+{
+    it("네트워크는 제한 없음, 아무것도 허용하지 않은 제한, 허용한 것을 적은 제한으로 적는다", () =>
+    {
+        expect(networkLabel(defaultEnvironmentDraft().config)).toBe("제한 없음");
+        expect(networkLabel(blankEnvironmentDraft().config)).toBe("제한 · 허용한 곳 없음");
+        expect(networkLabel({ type: "cloud", networking: { type: "limited", allowed_hosts: ["a.com", "*.b.com"], allow_package_managers: true, allow_mcp_servers: true } })).toBe("제한 · 호스트 2개 · 패키지 관리자 · MCP 서버");
+    });
+
+    it("패키지는 관리자마다 개수를 적고, 없으면 없음이다", () =>
+    {
+        expect(packagesLabel({ pip: ["pandas", "numpy"], npm: ["express"], apt: [] })).toBe("npm 1 · pip 2");
+        expect(packagesLabel(undefined)).toBe("없음");
+    });
+
+    it("컴퓨터 칸은 자원 · 드라이브 · 금고 줄을 한 줄로 적는다", () =>
+    {
+        expect(computerLabel(defaultEnvironmentDraft().computer)).toBe("vCPU 2 · 메모리 4GB · 홈 · 팀 공간 · 프로젝트 공간 · 금고 모든 앱");
+        expect(vaultLabel({ type: "listed", app_ids: [] })).toBe("쓰지 않음");
+        expect(vaultLabel({ type: "listed", app_ids: ["sample-todo"] })).toBe("고른 앱 1개");
+    });
+
+    it("줄이나 쉼표로 적은 목록을 읽고, 고칠 곳은 그 자리의 문구만 한 번씩 준다", () =>
+    {
+        expect(parseList(" api.example.com\n\n*.example.org, registry.npmjs.org ")).toEqual(["api.example.com", "*.example.org", "registry.npmjs.org"]);
+        expect(issuesAt([{ kind: "invalid_host", at: "config.networking.allowed_hosts.0" }, { kind: "invalid_host", at: "config.networking.allowed_hosts.2" }, { kind: "empty_name", at: "name" }], "config.networking"))
+            .toEqual(["api.example.com이나 *.example.com처럼 호스트만 적어 주세요."]);
+        expect(partsLabel(["networking", "resources"])).toBe("네트워크 · 자원");
+    });
+
+    it("양식의 값은 초안과 오가고, 적은 글은 나눠서 옮기며 빈 패키지와 빈 설명은 뺀다", () =>
+    {
+        const form = { ...formOf(blankEnvironmentDraft()), name: "분석", description: " ", hosts: "api.example.com\n*.example.org", packageManagers: true, packages: { ...formOf(blankEnvironmentDraft()).packages, pip: "pandas, numpy" }, vcpus: 4, drives: ["home" as const], vault: "listed" as const, apps: ["sample-todo"] };
+
+        expect(draftOf(form)).toEqual({
+            name: "분석",
+            config: { type: "cloud", packages: { pip: ["pandas", "numpy"] }, networking: { type: "limited", allowed_hosts: ["api.example.com", "*.example.org"], allow_package_managers: true, allow_mcp_servers: false } },
+            computer: { resources: { vcpus: 4 }, drives: [{ type: "home", access: "read_write" }], app_credentials: { type: "listed", app_ids: ["sample-todo"] } },
+        });
+        expect(draftOf(formOf(defaultEnvironmentDraft()))).toEqual(defaultEnvironmentDraft());
+    });
+});

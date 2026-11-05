@@ -1,5 +1,5 @@
 import type { ChannelScope, SpaceScope } from "@os-playground/agents";
-import { Blocks, Bot, Folder, LayoutDashboard, Layers, MessageSquare, Plus, Rocket, Users } from "@os-playground/ui/icons";
+import { Blocks, Bot, Cpu, Folder, LayoutDashboard, Layers, MessageSquare, Plus, Rocket, Users } from "@os-playground/ui/icons";
 
 import { spaceParam } from "./drive";
 
@@ -51,6 +51,11 @@ export const paths = {
     deployments: (): string => "/agents/deployments",
     /** 이 정의로 배포를 만드는 화면 */
     deploy: (agentId: string): string => `/agents/${enc(agentId)}/deploy`,
+    /** 환경(Console 의 Environments): 목록 · 만들기 · 하나 · 고치기 */
+    environments: (): string => "/agents/environments",
+    newEnvironment: (): string => "/agents/environments/new",
+    environment: (id: string): string => `/agents/environments/${enc(id)}`,
+    editEnvironment: (id: string): string => `/agents/environments/${enc(id)}/edit`,
     /** 새 세션을 열고 목록을 읽는 창구 */
     sessionsApi: (project?: string): string => (project === undefined ? "/api/sessions" : `/api/sessions?project=${enc(project)}`),
     /** 세션 하나의 꼬리표(이름 · 보관 · 고정 · 지우기) */
@@ -92,6 +97,12 @@ export const paths = {
     /** 앱 하나의 구독(`PUT` 으로 구독하거나 바꾸고 `DELETE` 로 끊는다) */
     deploymentAppEventApi: (id: string, appId: string): string => `/api/deployments/${enc(id)}/app-events/${enc(appId)}`,
     instanceMemoryApi: (id: string): string => `/api/instances/${enc(id)}/memory`,
+    /** 환경의 목록과 만들기, 하나와 고치기 · 지우기, 보관하기 */
+    environmentsApi: (): string => "/api/environments",
+    environmentApi: (id: string): string => `/api/environments/${enc(id)}`,
+    environmentArchiveApi: (id: string): string => `/api/environments/${enc(id)}/archive`,
+    /** 배포의 컴퓨터: 지금 환경과 뜬 설정(`GET`), 새 설정으로 다시 띄우기(`POST`) */
+    deploymentComputerApi: (id: string): string => `/api/deployments/${enc(id)}/computer`,
     /** 설치한 앱의 목록과 설치 */
     appsApi: (): string => "/api/apps",
     /** 설치한 앱 하나와 지우기 */
@@ -185,6 +196,7 @@ export const navigation = {
         { label: "에이전트", href: paths.agents(), icon: Bot },
         { label: "세션", href: paths.agentSessions(), icon: MessageSquare },
         { label: "배포", href: paths.deployments(), icon: Rocket },
+        { label: "환경", href: paths.environments(), icon: Cpu },
     ],
     teams: [
         { label: "모든 팀", href: paths.teams(), icon: Users, exact: true },

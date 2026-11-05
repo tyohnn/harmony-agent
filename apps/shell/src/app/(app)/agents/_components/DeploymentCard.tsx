@@ -24,12 +24,13 @@ import { instanceMemory, runDeployment, setDeploymentStatus, type DeploymentRow,
 import { paths } from "@/lib/paths";
 
 import { AppEventsPanel } from "./AppEventsPanel";
+import { DeploymentComputer } from "./DeploymentComputer";
 import { nextRunAt, wallTime } from "./labels";
 import { RunHistory } from "./RunHistory";
 import { WebhookPanel } from "./WebhookPanel";
 
 /**
- * 배포 탭의 배포 하나. Console 의 배포처럼 이름 · 상태 · 고정 버전 · 트리거 · 예산과 다음 실행을 보이고, 「메모리」 · 「웹훅」 ·
+ * 배포 탭의 배포 하나. Console 의 배포처럼 이름 · 상태 · 고정 버전 · 트리거 · 예산과 다음 실행, 환경과 컴퓨터(`DeploymentComputer`)를 보이고, 「메모리」 · 「웹훅」 ·
  * 「앱 이벤트」 · 「실행 기록」을 펼치며, 「새 세션」 · 「일시 중지」(다시 시작) · 「지금 실행」 · 「보관」을 둔다.
  *
  * ⚠ 「지금 실행」은 초기 메시지로 세션을 열고 그 세션으로 간다. 초기 메시지가 없는 배포는 「새 세션」으로 말을 직접 적는다.
@@ -126,6 +127,7 @@ export function DeploymentCard({ deployment, onChange, onError }: { readonly dep
             {deployment.pausedReason?.type === "error" ? <p className="text-[length:var(--ui-text-sm)] text-destructive">{deployment.pausedReason.error.message}</p> : null}
             {deployment.initialMessage === undefined ? null : <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">초기 메시지 · {deployment.initialMessage}</p>}
             <p className="truncate font-mono text-[length:var(--ui-text-xs)] text-muted-foreground">{deployment.home}</p>
+            <DeploymentComputer deployment={deployment} onChange={onChange} />
             {panel === "memory" ? <Memory deploymentId={deployment.id} /> : null}
             {panel === "webhook" ? <WebhookPanel deployment={deployment} onChange={onChange} /> : null}
             {panel === "events" ? <AppEventsPanel deployment={deployment} /> : null}

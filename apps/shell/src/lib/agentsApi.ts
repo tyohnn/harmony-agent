@@ -29,6 +29,7 @@ const InstanceRow = Schema.Struct({
     ])),
     statusChangedAt: Schema.optionalKey(Schema.String),
     hookTarget: Schema.Literals(["new_session", "latest_session"]),
+    environmentId: Schema.optionalKey(Schema.String),
 });
 
 export type DeploymentRow = typeof InstanceRow.Type;
@@ -137,6 +138,7 @@ export interface DeploymentDraft
     readonly budgetUsd?: number;
     readonly schedule?: { readonly type: "cron"; readonly expression: string; readonly timezone: string };
     readonly hookTarget?: DeploymentRow["hookTarget"];
+    readonly environmentId?: string;
 }
 
 /** 배포를 만든다(코드 안에서는 고용 · 인스턴스) */

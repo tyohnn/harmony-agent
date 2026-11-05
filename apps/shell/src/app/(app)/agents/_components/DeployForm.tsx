@@ -14,6 +14,7 @@ import { Bot, Calendar, ExternalLink, MessageCircleQuestion } from "@os-playgrou
 import { validSchedule } from "@os-playground/agents";
 
 import { agentDetail, createDeployment, type AgentDetail } from "@/lib/agentsApi";
+import { listEnvironments, type EnvironmentRow } from "@/lib/environmentsApi";
 import { paths } from "@/lib/paths";
 
 import { nextRunAt, wallTime } from "./labels";
@@ -23,7 +24,8 @@ import { nextRunAt, wallTime } from "./labels";
  * 리소스(메모리 저장소 · 자격 증명 보관소), 아래의 「취소 · 배포 만들기」.
  *
  * ⚠ 배포는 코드 안의 인스턴스(고용)다. 만들면 홈 폴더와 메모리 저장소가 새로 선다.
- * ⚠ 환경은 본보기 저장소 하나뿐이다. 자격 증명 보관소는 7단계에서 세운다.
+ * ⚠ 환경은 보관하지 않은 것 가운데 고르고, 처음에는 조직의 기본 환경이 골라져 있다. 세션은 그 배포의 홈 폴더에 본보기 저장소를 펼쳐 일한다.
+ *    자격 증명 보관소는 7단계에서 세운다.
  * ⚠ 일정은 서버가 깨워 돌린다(8단계). 칸을 고칠 때마다 다음 실행을 그 시간대의 벽시계로 보이고, 읽지 못하는 일정은 만들지 않는다.
  *    웹훅은 트리거를 고르지 않아도 늘 열려 있고, 주소와 비밀은 배포를 만든 뒤 배포 탭의 「웹훅」에서 받는다.
  */
@@ -69,11 +71,20 @@ export function DeployForm({ params }: { readonly params: Promise<{ id: string }
     const [error, setError] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
     const [now, setNow] = useState(0);
+    const [environments, setEnvironments] = useState<ReadonlyArray<EnvironmentRow>>([]);
+    const [environmentId, setEnvironmentId] = useState("");
 
     useEffect(() =>
     {
         setNow(Date.now());
         void agentDetail(id).then(setDetail);
+        void listEnvironments().then((rows) =>
+        {
+            const usable = (rows ?? []).filter((row) => row.archivedAt === undefined);
+
+            setEnvironments(usable);
+            setEnvironmentId((current) => (current !== "" ? current : (usable.find((row) => row.isDefault) ?? usable[0])?.id ?? ""));
+        });
     }, [id]);
 
     if (detail === null || detail === undefined)
@@ -110,6 +121,7 @@ export function DeployForm({ params }: { readonly params: Promise<{ id: string }
                         ...(message.trim() === "" ? {} : { initialMessage: message.trim() }),
                         ...(budgetUsd === undefined ? {} : { budgetUsd }),
                         ...(trigger === "schedule" ? { schedule: { type: "cron" as const, expression: cron.trim(), timezone: timezone.trim() } } : {}),
+                        ...(environmentId === "" ? {} : { environmentId }),
                     }).then((created) =>
                     {
                         setBusy(false);
@@ -140,9 +152,9 @@ export function DeployForm({ params }: { readonly params: Promise<{ id: string }
                                 </NativeSelect>
                             </div>
                         </Field>
-                        <Field label="환경" hint="세션은 이 배포의 홈 폴더에 본보기 저장소를 펼쳐서 일해요.">
-                            <NativeSelect aria-label="환경" value="sample" disabled>
-                                <NativeSelectOption value="sample">본보기 저장소(할일 메모)</NativeSelectOption>
+                        <Field label="환경" aside={<Link href={paths.environments()} className="flex items-center gap-1 text-[length:var(--ui-text-sm)] text-primary hover:underline">환경 보기<ExternalLink className="size-3" aria-hidden /></Link>}>
+                            <NativeSelect aria-label="환경" value={environmentId} onChange={(event) => setEnvironmentId(event.target.value)}>
+                                {environments.map((environment) => <NativeSelectOption key={environment.id} value={environment.id}>{environment.name}</NativeSelectOption>)}
                             </NativeSelect>
                         </Field>
                         <Field label="초기 메시지" optional hint="「지금 실행」할 때마다 에이전트에게 보내요. 비우면 세션에서 말을 직접 적어요.">
