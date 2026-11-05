@@ -9,8 +9,7 @@ import { RELAY_LIMIT } from "./channel-relay";
  *   보는 도구.
  * - **다음 차례**: 지난 차례를 시작한 뒤 그 스레드의 다른 세션에 새로 온 말만 싣는다. 새 말이 없으면 브리핑을 붙이지 않는다.
  * - **코디네이터가 전한 말로 시작한 차례(10c-4)**: 누가 전했는지와 코디네이터에게 돌려줄 길, 사슬의 남은 횟수를 더한다.
- * - **코디네이터의 채널 세션(10c-4)**: `composeDayBriefing`. 첫 차례는 채널 · 캔버스 · 요약 · 그날 일지 · 받은 말, 다음 차례는
- *   받은 말만, 하루 끝 차례는 그날 일지를 싣는다.
+ * - **코디네이터의 채널 세션(10c-5)**: `channel-session-briefing.ts` 의 `composeChannelBriefing` 이 이 파일의 조각(채널 · 문서 · 일지 · 사슬)을 함께 쓴다.
  *
  * ⚠ **크기는 늘 상한 안이다(어림 4천 토큰).** 캔버스와 요약은 정한 몫만큼 자르고, 스레드는 뿌리 메시지를 늘 두고 최근 말부터 남은 몫을
  *    채운다. 자른 것은 브리핑 끝과 `cut` 에 적어 에이전트가 무엇을 더 꺼내야 하는지 안다.
@@ -294,26 +293,6 @@ export const composeBriefing = (input: BriefingInput): Briefing | undefined =>
 /** 그날 일지의 몫(어림 토큰). 넘으면 최근 줄을 남기고 앞선 줄을 자른다 */
 export const DIGEST_SHARE = 1_500;
 
-/** 코디네이터의 채널 세션이 받는 브리핑의 재료 */
-export interface DayBriefingInput
-{
-    readonly channel: BriefingChannel;
-    /** 코디네이터의 이름 */
-    readonly agent: string;
-    readonly day: string;
-    /** 그 세션의 첫 차례인가 */
-    readonly first: boolean;
-    /** 하루 끝 정리의 차례인가 */
-    readonly closing: boolean;
-    readonly canvas?: string;
-    readonly summary?: string;
-    /** 그날 일지의 글 */
-    readonly digest?: string;
-    /** 이번 차례가 스레드의 에이전트가 보낸 말로 시작했으면 그 꼬리표 */
-    readonly received?: ReceivedRelay;
-    readonly tools: ReadonlyArray<string>;
-}
-
 /** 그날 일지의 줄(`- ` 로 시작하는 줄)을 몫 안에서 최근 것부터 고른다 */
 export const digestSection = (day: string, digest: string | undefined): { readonly text: string; readonly cut: ReadonlyArray<string> } =>
 {
@@ -346,52 +325,4 @@ export const digestSection = (day: string, digest: string | undefined): { readon
         text: [title, ...(dropped > 0 ? [`- …(앞선 줄 ${dropped}개는 줄였다. mcp__os__drive_read 로 읽는다)`] : []), ...kept].join("\n"),
         cut: dropped > 0 ? [`그날 일지의 앞선 줄 ${dropped}개`] : [],
     };
-};
-
-/** 채널 세션이 받은 말: 보낸 이와 스레드, 되돌려 보낼 값, 사슬 */
-const receivedSection = (received: ReceivedRelay | undefined, channel: BriefingChannel): string =>
-{
-    if (received === undefined)
-    {
-        return "";
-    }
-
-    const thread = received.thread;
-
-    return [
-        "## 받은 말",
-        `- 보낸 이: ${received.from}(${thread === undefined ? "" : `스레드 「${thread.title}」, thread=${thread.messageId}, `}mcp__os__coordinator_send)`,
-        ...(thread === undefined ? [] : [`- 되돌려 보내기: mcp__os__thread_send 에 channel=${channel.key}, thread=${thread.messageId}, member=${received.from} 를 준다`]),
-        chainLine(received.hops),
-    ].join("\n");
-};
-
-/**
- * 코디네이터의 채널 세션에 붙일 브리핑(10c-4). 채널 세션은 채널마다 하루에 하나이고 그날 안에서는 같은 세션을 이어 간다.
- *
- * ⚠ 첫 차례만 채널 · 캔버스 · 요약 · 그날 일지를 싣는다. 다음 차례는 SDK 의 이어 가기로 앞선 차례를 이미 알므로 받은 말만 싣고,
- *    하루 끝 차례는 정리할 재료인 그날 일지를 다시 싣는다.
- */
-export const composeDayBriefing = (input: DayBriefingInput): Briefing =>
-{
-    const role = `너는 이 채널의 코디네이터 「${input.agent}」다. 스레드의 에이전트가 보낸 말을 받아 답을 돌려보내거나 다른 스레드에 전하고(mcp__os__thread_send), 새 일이면 스레드를 열고(mcp__os__thread_open), 사람이 알아야 할 것만 보고한다(mcp__os__inbox_report). 하루 끝에는 그날 일지를 읽고 채널 요약을 고친다.`;
-    const intro = input.closing
-        ? `채널 「${input.channel.name}」의 하루가 끝났다. 이 세션은 그 채널의 ${input.day} 채널 세션이다.`
-        : `이 세션은 채널 「${input.channel.name}」의 ${input.day} 채널 세션이다. 그날 안에서는 이 세션을 이어 간다.`;
-    const received = receivedSection(input.received, input.channel);
-    const digest = input.first || input.closing ? digestSection(input.day, input.digest) : { text: "", cut: [] };
-
-    if (!input.first)
-    {
-        const text = wrap([intro, digest.text, received], digest.cut);
-
-        return { mode: "day", text, tokens: roughTokens(text), cut: digest.cut };
-    }
-
-    const canvas = docSection("캔버스(캔버스.md)", input.canvas, CANVAS_SHARE, "캔버스");
-    const summary = docSection(`채널 요약(${SUMMARY_PATH})`, input.summary, SUMMARY_TOKEN_LIMIT, "채널 요약");
-    const cut = [...canvas.cut, ...summary.cut, ...digest.cut];
-    const text = wrap([intro, role, channelSection(input.channel), canvas.text, summary.text, digest.text, received, toolsNote(input.tools)], cut);
-
-    return { mode: "day", text, tokens: roughTokens(text), cut };
 };

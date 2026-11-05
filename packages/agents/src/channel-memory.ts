@@ -1,17 +1,16 @@
 import { Result, Schema } from "effect";
 
 import type { ChannelScope } from "./channel";
-import { validTimezone, type Schedule } from "./cron";
-import { validSchedule } from "./deployment";
+import { validTimezone } from "./cron";
 
 /**
  * 채널의 기억(10c). 채널 요약은 그 채널의 드라이브 공간(팀 채널은 팀 공간, 프로젝트 채널은 프로젝트 공간)의 `.channel/` 에 날짜별
  * 층을 더해 둔다(`docs/decisions/2026-11-05-시스템-도구는-SDK-의-프로세스-안-MCP-서버로-붙이고-채널-요약은-드라이브에-둔다.md` 3번).
  *
- * - `.channel/요약.md`: 늘 브리핑에 들어가는 지금 상태. 코디네이터만 `summary.update` 로 고쳐 쓰고, 2천 토큰쯤을 넘기면 거절한다.
- * - `.channel/요약/<날짜>.md`: 그날의 일지. 스레드의 차례가 끝날 때마다 커널이 한 줄을 덧붙이고, 하루 끝에 코디네이터의 채널 세션이
- *   읽고 요약을 고친다.
- * - `.channel/설정.json`: 하루 끝 정리의 때(8단계 일정의 모양)와 날짜를 셀 시간대.
+ * - `.channel/요약.md`: 지금 상태. 코디네이터만 `summary.update` 로 고쳐 쓰고, 2천 토큰쯤을 넘기면 거절한다. 하루 끝 정리는 없고(10c-5) 코디네이터가
+ *   평소 차례에서 채널의 상태가 바뀌었을 때 고친다.
+ * - `.channel/요약/<날짜>.md`: 그날의 일지(색인). 스레드가 끝날 때마다 커널이 한 줄을 덧붙인다.
+ * - `.channel/설정.json`: 일지의 날짜를 셀 시간대 하나(10c-5). 하루 끝 정리의 일정(`daily`)은 걷었고 옛 파일의 그 칸은 읽지 않는다.
  *
  * ⚠ 스레드 하나의 상세 파일(`.channel/스레드/`)은 두지 않는다(10c-4). 스레드의 상세는 장부의 메시지가 원본이고 `channel.read` 로 읽는다.
  *
@@ -188,26 +187,24 @@ export const localTime = (at: Date, timezone: string): string =>
     return `${String(Number(parts["hour"]) % 24).padStart(2, "0")}:${parts["minute"]}`;
 };
 
-/** 하루 한 번 코디네이터를 깨우는 일정의 기본값. 그 시간대의 하루가 끝나기 직전에 그날 일지를 정리한다 */
-export const DEFAULT_DAILY: Schedule = { expression: "50 23 * * *", timezone: "Asia/Seoul" };
+/** 일지의 날짜를 세는 시간대의 기본값 */
+export const DEFAULT_TIMEZONE = "Asia/Seoul";
 
-/** `.channel/설정.json` 의 모양. `daily` 가 `null` 이면 하루 한 번 깨우지 않는다 */
+/** `.channel/설정.json` 의 모양. 일지의 날짜를 셀 시간대 하나다. 옛 파일에 남은 다른 칸(하루 끝 정리의 `daily`)은 읽지 않는다 */
 export const ChannelSettings = Schema.Struct({
     timezone: Schema.optionalKey(Schema.String),
-    daily: Schema.optionalKey(Schema.NullOr(Schema.Struct({ expression: Schema.String, timezone: Schema.String }))),
 });
 
 export type ChannelSettings = typeof ChannelSettings.Type;
 
-/** 채널의 하루: 날짜를 셀 시간대와 하루 한 번 깨우는 일정. 설정을 읽지 못했으면 기본값으로 돌고 `issue` 에 까닭을 싣는다 */
+/** 채널의 하루: 일지의 날짜를 셀 시간대. 설정을 읽지 못했으면 기본값으로 돌고 `issue` 에 까닭을 싣는다 */
 export interface ChannelRhythm
 {
     readonly timezone: string;
-    readonly daily?: Schedule;
     readonly issue?: string;
 }
 
-const DEFAULT_RHYTHM: ChannelRhythm = { timezone: DEFAULT_DAILY.timezone, daily: DEFAULT_DAILY };
+const DEFAULT_RHYTHM: ChannelRhythm = { timezone: DEFAULT_TIMEZONE };
 
 const decodeSettings = Schema.decodeUnknownResult(ChannelSettings);
 
@@ -224,7 +221,7 @@ const parsed = (raw: string): unknown =>
 };
 
 /**
- * 설정 파일의 글로 채널의 하루를 정한다. 파일이 없으면 기본값(서울 · 밤 11시 50분)이다.
+ * 설정 파일의 글로 채널의 하루를 정한다. 파일이 없으면 기본값(서울)이다.
  *
  * ⚠ 틀린 설정은 기본값으로 돈다. 사람이 파일을 잘못 고쳤다고 일지가 멈추면 그날 일이 사라진다.
  */
@@ -242,15 +239,12 @@ export const rhythmOf = (raw: string | undefined): ChannelRhythm =>
         return { ...DEFAULT_RHYTHM, issue: "설정을 읽지 못해 기본값으로 돌아요." };
     }
 
-    const settings = decoded.success;
-    const daily = settings.daily;
+    const timezone = decoded.success.timezone;
 
-    if (daily !== undefined && daily !== null && !validSchedule(daily))
+    if (timezone !== undefined && !validTimezone(timezone))
     {
-        return { ...DEFAULT_RHYTHM, issue: "일정의 cron 이나 시간대가 틀려 기본값으로 돌아요." };
+        return { ...DEFAULT_RHYTHM, issue: "시간대가 틀려 기본값으로 돌아요." };
     }
 
-    const timezone = settings.timezone !== undefined && validTimezone(settings.timezone) ? settings.timezone : (daily?.timezone ?? DEFAULT_DAILY.timezone);
-
-    return daily === null ? { timezone } : { timezone, daily: daily ?? { ...DEFAULT_DAILY, timezone } };
+    return { timezone: timezone ?? DEFAULT_TIMEZONE };
 };

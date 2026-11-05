@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { BRIEFING_TOKEN_LIMIT } from "./channel-briefing";
+import { BRIEFING_TOKEN_LIMIT, DIGEST_SHARE } from "./channel-briefing";
 import { roughTokens } from "./channel-memory";
 import { composeChannelBriefing, type ChannelBriefingInput } from "./channel-session-briefing";
 
@@ -49,6 +49,20 @@ describe("채널 세션의 첫 차례와 압축 뒤 첫 차례", () =>
         expect(text).toContain("이 세션의 앞부분이 압축됐다");
         expect(text).toContain("## 채널 요약(.channel/요약.md)\n## 진행 중");
         expect(text).toContain("## 그날 일지(.channel/요약/2026-11-05.md)\n- 14:32");
+    });
+
+    it("최근 일지가 없으면 없다고 적고, 몫을 넘으면 최근 줄을 남기고 앞선 줄을 잘라 그 수를 적는다", () =>
+    {
+        const many = Array.from({ length: 200 }, (_, index) => `- 10:${String(index % 60).padStart(2, "0")} [${index}번째 스레드](/teams/t1?thread=m${index}) · 카피`).join("\n");
+        const empty = composeChannelBriefing(input({ refresh: "first", digest: { day: "2026-11-05", content: "# 2026-11-05 채널 일지\n" } })).text;
+        const crowded = composeChannelBriefing(input({ refresh: "first", digest: { day: "2026-11-05", content: many } }));
+
+        expect(empty).toContain("## 그날 일지(.channel/요약/2026-11-05.md)\n(아직 없다)");
+        expect(crowded.text).toContain("199번째 스레드");
+        expect(crowded.text).not.toContain("[0번째 스레드]");
+        expect(crowded.cut.find((each) => each.startsWith("그날 일지의 앞선 줄"))).toMatch(/^그날 일지의 앞선 줄 \d+개$/);
+        expect(roughTokens(crowded.text)).toBeLessThanOrEqual(BRIEFING_TOKEN_LIMIT);
+        expect(DIGEST_SHARE).toBeLessThan(BRIEFING_TOKEN_LIMIT);
     });
 
     it("다음 차례는 채널의 상태를 다시 싣지 않는다", () =>

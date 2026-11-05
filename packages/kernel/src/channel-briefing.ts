@@ -6,7 +6,7 @@ import { channelMarkOf } from "./channel-session";
 import type { KernelConfig } from "./config";
 
 /**
- * 채널 세션들의 차례에 붙일 브리핑을 모은다(10c). 글을 짜는 규칙은 도메인의 `composeBriefing` · `composeDayBriefing` 이 갖고, 여기서는
+ * 채널 세션들의 차례에 붙일 브리핑을 모은다(10c). 글을 짜는 규칙은 도메인의 `composeBriefing` · `composeChannelBriefing` 이 갖고, 여기서는
  * 장부와 채널 공간에서 재료를 읽어 넘긴다.
  *
  * - **스레드 세션**: 채널 · 캔버스 · 요약 · 스레드의 말 · 위임. 코디네이터가 전한 말(`thread.send` · `thread.open`)로 시작한 차례면
