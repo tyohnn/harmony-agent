@@ -1,10 +1,10 @@
-import type { DeploymentRun, DeploymentStatus, HookTarget, Instance, PausedReason, RunError, RunStatus, RunTrigger, Store } from "@os-playground/agents";
+import type { DeploymentRun, DeploymentStatus, HookTarget, Instance, PausedReason, RunError, RunSource, RunStatus, RunTrigger, Store } from "@os-playground/agents";
 
 import { iso, type Database } from "./postgres-db";
 
 /**
  * Postgres 장부의 배포(인스턴스) 질의. `postgres-store.ts` 가 같은 풀(`postgres-db.ts`)을 넘겨 이 메서드들을 장부에 펼친다.
- * 고용 · 상태(8단계) · 실행 기록 · 들어오는 웹훅의 비밀이 여기 있다.
+ * 고용 · 상태(8단계) · 실행 기록(앱 이벤트가 깨웠으면 그 앱과 사건, 8b) · 들어오는 웹훅의 비밀이 여기 있다.
  *
  * ⚠ 모든 질의가 tenant_id 로 좁힌다. RLS 는 모두 거절이라 누가 무엇을 보는지는 여기서 정한다.
  * ⚠ 같은 예약 시각 · 같은 웹훅 사건 번호의 실행은 부분 유일 색인이 한 번만 받는다(`on conflict do nothing`). 깨우는 쪽이 둘이어도
@@ -37,6 +37,7 @@ interface RunRow
     trigger: RunTrigger;
     scheduled_at: Date | null;
     event_id: string | null;
+    source: RunSource | null;
     status: RunStatus;
     session_id: string | null;
     error: RunError | null;
@@ -72,6 +73,7 @@ const toRun = (row: RunRow): DeploymentRun => ({
     startedAt: iso(row.started_at),
     ...(row.scheduled_at === null ? {} : { scheduledAt: iso(row.scheduled_at) }),
     ...(row.event_id === null ? {} : { eventId: row.event_id }),
+    ...(row.source === null ? {} : { source: row.source }),
     ...(row.session_id === null ? {} : { sessionId: row.session_id }),
     ...(row.error === null ? {} : { error: row.error }),
     ...(row.settled_at === null ? {} : { settledAt: iso(row.settled_at) }),
@@ -127,11 +129,11 @@ export const postgresInstances = ({ rows }: Database): Pick<Store, InstanceMetho
     startRun: async (tenantId, run) =>
     {
         const [row] = await rows<RunRow>(
-            `insert into os.deployment_run (id, tenant_id, deployment_id, trigger, scheduled_at, event_id, started_at)
-             select $1, $2, $3, $4, $5, $6, $7 where exists (select 1 from os.instance where tenant_id = $2 and id = $3)
+            `insert into os.deployment_run (id, tenant_id, deployment_id, trigger, scheduled_at, event_id, started_at, source)
+             select $1, $2, $3, $4, $5, $6, $7, $8 where exists (select 1 from os.instance where tenant_id = $2 and id = $3)
              on conflict do nothing
              returning *`,
-            [run.id, tenantId, run.deploymentId, run.trigger, run.scheduledAt ?? null, run.eventId ?? null, run.startedAt],
+            [run.id, tenantId, run.deploymentId, run.trigger, run.scheduledAt ?? null, run.eventId ?? null, run.startedAt, run.source === undefined ? null : JSON.stringify(run.source)],
         );
 
         return row === undefined ? undefined : toRun(row);

@@ -1,3 +1,5 @@
+import type { AppEventSource } from "@os-playground/apps";
+
 import { latestRunIn, parseCron, validTimezone, type Schedule } from "./cron";
 
 /**
@@ -31,6 +33,12 @@ export type RunTrigger = "schedule" | "webhook" | "manual";
 
 export type RunStatus = "started" | "succeeded" | "failed";
 
+/**
+ * 실행을 깨운 것이 설치한 앱의 MCP Events 일 때 그 앱과 사건(8b). 깨운 길은 웹훅(`webhook`)과 같아서 무엇이 보냈는지를 따로 둔다.
+ * 모양은 앱의 도메인(`@os-playground/apps` 의 `AppEventSource`)이 정한다.
+ */
+export type RunSource = AppEventSource;
+
 export interface DeploymentRun
 {
     readonly id: string;
@@ -41,6 +49,8 @@ export interface DeploymentRun
     readonly scheduledAt?: string;
     /** 웹훅이 깨운 실행의 사건 번호(`webhook-id`). 다시 보낸 같은 사건은 실행을 다시 잡지 않는다 */
     readonly eventId?: string;
+    /** 설치한 앱의 MCP Events 가 깨웠으면 그 앱과 사건. 배포의 들어오는 웹훅이 깨웠으면 없다 */
+    readonly source?: RunSource;
     readonly status: RunStatus;
     readonly sessionId?: string;
     readonly error?: RunError;
@@ -48,7 +58,7 @@ export interface DeploymentRun
     readonly settledAt?: string;
 }
 
-export type NewRun = Pick<DeploymentRun, "id" | "deploymentId" | "trigger" | "startedAt" | "scheduledAt" | "eventId">;
+export type NewRun = Pick<DeploymentRun, "id" | "deploymentId" | "trigger" | "startedAt" | "scheduledAt" | "eventId" | "source">;
 
 export type RunOutcome = { readonly sessionId: string } | { readonly error: RunError };
 

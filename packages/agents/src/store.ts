@@ -1,3 +1,4 @@
+import type { AppSubscription, NewAppSubscription } from "@os-playground/apps";
 import type { RecordingEntry, RecordingHeader } from "@os-playground/session";
 
 import type { Agent, AgentConfig, AgentVersion } from "./definition";
@@ -214,6 +215,16 @@ export interface Store
     /** 배포의 들어오는 웹훅 비밀을 정한다. 있으면 덮는다 */
     setHookSecret(tenantId: string, deploymentId: string, secret: string, now: string): Promise<boolean>;
     getHookSecret(tenantId: string, deploymentId: string): Promise<string | undefined>;
+
+    /**
+     * 앱이 배포를 깨우는 구독을 세운다(8b). 같은 앱 · 같은 배포의 구독이 있으면 번호와 만든 때는 두고 사건 이름 · 비밀 · 상태를
+     * 바꾼다. 그 테넌트에 없는 배포면 `undefined` 다
+     */
+    saveAppSubscription(tenantId: string, subscription: NewAppSubscription): Promise<AppSubscription | undefined>;
+    getAppSubscription(tenantId: string, id: string): Promise<AppSubscription | undefined>;
+    /** 구독의 목록. 앱이나 배포로 좁히고, 만든 차례다 */
+    listAppSubscriptions(tenantId: string, filter?: { readonly appId?: string; readonly deploymentId?: string }): Promise<ReadonlyArray<AppSubscription>>;
+    deleteAppSubscription(tenantId: string, id: string): Promise<boolean>;
 
     createMemoryStore(tenantId: string, store: { readonly id: string; readonly name: string; readonly description?: string; readonly createdAt: string }): Promise<MemoryStore>;
     getMemoryStore(tenantId: string, id: string): Promise<MemoryStore | undefined>;

@@ -1,3 +1,4 @@
+import type { AppSubscription } from "@os-playground/apps";
 import type { RecordingEntry } from "@os-playground/session";
 
 import type { Agent, AgentVersion } from "./definition";
@@ -52,6 +53,8 @@ export interface LedgerState
     templateVersions: Record<string, Array<TemplateVersion>>;
     /** 팀 번호마다 그 팀이 도는 템플릿 */
     teamTemplates: Record<string, TeamTemplate>;
+    /** 구독 번호마다 앱이 배포를 깨우는 MCP Events 구독(8b) */
+    appSubscriptions: Record<string, AppSubscription>;
 }
 
 export interface LedgerHooks
@@ -84,6 +87,7 @@ export const emptyLedger = (): LedgerState => ({
     templates: {},
     templateVersions: {},
     teamTemplates: {},
+    appSubscriptions: {},
 });
 
 /** 표에서 번호로 찾되 그 테넌트의 행만 돌려준다. 다른 테넌트의 행은 없는 것으로 답한다 */
