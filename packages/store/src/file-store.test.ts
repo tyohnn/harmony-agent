@@ -60,4 +60,16 @@ describe("파일 장부", () =>
 
         expect((await store.inviteToProject(tenantId, projectId, { type: "user", userId }, "2026-11-05T00:00:00.000Z"))?.invitees).toEqual([{ type: "user", userId, invitedAt: "2026-11-05T00:00:00.000Z" }]);
     });
+
+    it("8단계 전에 쓴 장부의 배포는 활성이고 웹훅이 오면 새 세션을 연다", async () =>
+    {
+        const dir = mkdtempSync(join(scratch, "upgrade-"));
+        const tenantId = "00000000-0000-4000-8000-0000000000ab";
+        const instance = { id: "22222222-2222-4222-8222-222222222222", tenantId, agentId: "a", name: "지난 배포", home: "/homes/old", memoryStoreId: "m", hiredAt: "2026-11-04T00:00:00.000Z" };
+
+        writeFileSync(join(dir, "ledger.json"), JSON.stringify({ tenants: {}, sessions: {}, projects: {}, agents: {}, versions: {}, instances: { [instance.id]: instance }, memoryStores: {}, memories: {}, memoryLog: {} }));
+
+        expect(await fileStore(dir).getInstance(tenantId, instance.id)).toMatchObject({ name: "지난 배포", status: "active", hookTarget: "new_session" });
+        expect(await fileStore(dir).listRuns(tenantId, instance.id)).toEqual([]);
+    });
 });

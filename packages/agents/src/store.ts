@@ -1,6 +1,7 @@
 import type { RecordingEntry, RecordingHeader } from "@os-playground/session";
 
 import type { Agent, AgentConfig, AgentVersion } from "./definition";
+import type { DeploymentRun, DeploymentStatus, HookTarget, NewRun, PausedReason, RunOutcome } from "./deployment";
 import type { DriveEntry, DriveFile, DriveSpace, FileAuthor, FileVersion, SpaceScope } from "./drive";
 import type { Memory, MemoryActor, MemoryStore, MemoryVersion } from "./memory";
 import type { Actor, Member, ProjectStaffing, Team } from "./team";
@@ -95,13 +96,31 @@ export interface Instance
     readonly initialMessage?: string;
     /** 한 세션의 예산(달러). 넘으면 세션을 멈춘다 */
     readonly budgetUsd?: number;
-    /** 일정 실행. 8단계(깨우기)에서 돈다 */
+    /** 일정 실행. IANA 시간대의 벽시계로 맞춘다(`cron.ts`) */
     readonly schedule?: { readonly type: "cron"; readonly expression: string; readonly timezone: string };
+    /** 처음에는 활성이다. 멈추면 일정과 웹훅이 깨우지 않고, 보관하면 더 바꾸지 못한다 */
+    readonly status: DeploymentStatus;
+    readonly pausedReason?: PausedReason;
+    /** 상태를 마지막으로 바꾼 때. 되살린 뒤에는 그다음 예약 시각부터 돈다 */
+    readonly statusChangedAt?: string;
+    /** 웹훅이 오면 새 세션을 열지, 마지막 세션에 이어 말할지 */
+    readonly hookTarget: HookTarget;
     readonly name: string;
     /** 인스턴스의 홈 폴더. 세션마다 새로 펼치지 않고 같은 폴더에서 일한다 */
     readonly home: string;
     readonly memoryStoreId: string;
     readonly hiredAt: string;
+}
+
+/** 고용할 때 받는 칸. 상태는 활성으로 서고, 웹훅은 고르지 않으면 새 세션을 연다 */
+export type NewInstance = Omit<Instance, "tenantId" | "status" | "pausedReason" | "statusChangedAt" | "hookTarget"> & { readonly hookTarget?: HookTarget };
+
+export interface InstancePatch
+{
+    readonly status?: DeploymentStatus;
+    /** `null` 이면 까닭을 지운다 */
+    readonly pausedReason?: PausedReason | null;
+    readonly hookTarget?: HookTarget;
 }
 
 export interface Store
@@ -167,9 +186,21 @@ export interface Store
     listAgents(tenantId: string): Promise<ReadonlyArray<Agent>>;
     listAgentVersions(tenantId: string, id: string): Promise<ReadonlyArray<AgentVersion>>;
 
-    hire(tenantId: string, instance: Omit<Instance, "tenantId">): Promise<Instance | undefined>;
+    hire(tenantId: string, instance: NewInstance): Promise<Instance | undefined>;
     getInstance(tenantId: string, id: string): Promise<Instance | undefined>;
     listInstances(tenantId: string, agentId?: string): Promise<ReadonlyArray<Instance>>;
+    /** 상태 · 까닭 · 웹훅이 이을 곳을 바꾼다. 상태를 주면 그 시각을 적는다. 보관한 배포는 바꾸지 않고 `archived` 를 돌려준다 */
+    updateInstance(tenantId: string, id: string, patch: InstancePatch, now: string): Promise<Instance | "archived" | undefined>;
+
+    /** 실행을 시작으로 잡는다. 같은 배포의 같은 예약 시각이나 같은 웹훅 사건 번호가 이미 있으면 잡지 않고 `undefined` 다 */
+    startRun(tenantId: string, run: NewRun): Promise<DeploymentRun | undefined>;
+    /** 시작한 실행을 세션 번호나 오류로 끝낸다. 이미 끝난 실행은 그대로 두고 `undefined` 다 */
+    settleRun(tenantId: string, id: string, outcome: RunOutcome, now: string): Promise<DeploymentRun | undefined>;
+    /** 한 배포의 실행 기록. 최근 것이 앞이다 */
+    listRuns(tenantId: string, deploymentId: string, limit?: number): Promise<ReadonlyArray<DeploymentRun>>;
+    /** 배포의 들어오는 웹훅 비밀을 정한다. 있으면 덮는다 */
+    setHookSecret(tenantId: string, deploymentId: string, secret: string, now: string): Promise<boolean>;
+    getHookSecret(tenantId: string, deploymentId: string): Promise<string | undefined>;
 
     createMemoryStore(tenantId: string, store: { readonly id: string; readonly name: string; readonly description?: string; readonly createdAt: string }): Promise<MemoryStore>;
     getMemoryStore(tenantId: string, id: string): Promise<MemoryStore | undefined>;

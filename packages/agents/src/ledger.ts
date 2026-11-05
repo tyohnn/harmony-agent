@@ -1,6 +1,7 @@
 import type { RecordingEntry } from "@os-playground/session";
 
 import type { Agent, AgentVersion } from "./definition";
+import type { DeploymentRun } from "./deployment";
 import type { DriveFile, DriveSpace, FileVersion } from "./drive";
 import type { Memory, MemoryStore, MemoryVersion } from "./memory";
 import type { Instance, Project, SessionRecord, Tenant } from "./store";
@@ -41,6 +42,10 @@ export interface LedgerState
     driveFiles: Record<string, Record<string, DriveFile>>;
     /** 공간마다 쌓인 판 */
     driveLog: Record<string, Array<FileVersion>>;
+    /** 배포의 실행 기록. 잡은 차례대로 쌓는다(8단계) */
+    runs: Array<DeploymentRun>;
+    /** 배포 번호마다 들어오는 웹훅의 비밀 */
+    hookSecrets: Record<string, { readonly tenantId: string; readonly secret: string; readonly createdAt: string }>;
 }
 
 export interface LedgerHooks
@@ -68,6 +73,8 @@ export const emptyLedger = (): LedgerState => ({
     spaces: {},
     driveFiles: {},
     driveLog: {},
+    runs: [],
+    hookSecrets: {},
 });
 
 /** 표에서 번호로 찾되 그 테넌트의 행만 돌려준다. 다른 테넌트의 행은 없는 것으로 답한다 */
