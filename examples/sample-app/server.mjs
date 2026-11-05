@@ -12,6 +12,7 @@
 // | `GET /subscriptions` | 이 앱을 구독한 콜백(번호 · 이름 · 주소). 비밀은 싣지 않는다 |
 // | `GET /origin` | 요청의 `Origin` 머리를 돌려준다. 화면이 제 출처로 요청을 보내는지 e2e 가 여기서 잰다(7b) |
 // | `GET /health` | 떠 있는지 |
+// | `POST /secure/mcp` · `/oauth/*` | OAuth 로 지켜지는 같은 MCP 서버와 그 시험용 인가 서버(7b-2, `oauth.mjs`). 토큰의 수명은 `SAMPLE_APP_TOKEN_TTL`(초) |
 //
 // ⚠ 화면 틀은 HTML 하나(`widget.html`)를 두 리소스로 낸다. MCP Apps 의 틀(`text/html;profile=mcp-app`)은 MCP Apps 다리로,
 //    ChatGPT 의 틀(`text/html+skybridge`)은 `window.openai` 로 움직이게 `data-api` 를 달리 적는다. 실제 앱은 하나만 골라도 된다.
@@ -36,6 +37,7 @@ import { CallToolRequestSchema, ListResourcesRequestSchema, ListToolsRequestSche
 
 import { appApi } from "./api.mjs";
 import { createEvents } from "./events.mjs";
+import { createOAuth } from "./oauth.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.SAMPLE_APP_PORT ?? "3820");
@@ -50,6 +52,7 @@ const SESSION_META = "os-playground/session";
 
 const cards = new Map();
 const events = createEvents();
+const oauth = createOAuth({ origin: `http://127.0.0.1:${PORT}`, tokenTtlSec: Number(process.env.SAMPLE_APP_TOKEN_TTL ?? "3600") });
 const sessions = new Map();
 let totalWebhooks = 0;
 
@@ -289,7 +292,7 @@ const mcpServer = () =>
     return server;
 };
 
-const readBody = async (request) =>
+const readText = async (request) =>
 {
     const chunks = [];
 
@@ -298,7 +301,12 @@ const readBody = async (request) =>
         chunks.push(chunk);
     }
 
-    const text = Buffer.concat(chunks).toString("utf8");
+    return Buffer.concat(chunks).toString("utf8");
+};
+
+const readBody = async (request) =>
+{
+    const text = await readText(request);
 
     return text === "" ? undefined : JSON.parse(text);
 };
@@ -334,6 +342,53 @@ const webhook = async (request, response) =>
     }
 };
 
+/** MCP 요청 하나. `events/*` 는 SDK 에 없어서 먼저 읽어 답하고, 나머지는 요청마다 세운 SDK 서버가 답한다 */
+const serveMcp = async (request, response, body) =>
+{
+    const answer = typeof body?.method === "string" && body.method.startsWith("events/") ? await events.handle(body.method, body.params) : undefined;
+
+    if (answer !== undefined)
+    {
+        json(response, 200, { jsonrpc: "2.0", id: body.id, ...answer });
+
+        return;
+    }
+
+    const server = mcpServer();
+    const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
+
+    response.on("close", () =>
+    {
+        void transport.close();
+        void server.close();
+    });
+    await server.connect(transport);
+    await transport.handleRequest(request, response, body);
+};
+
+/** OAuth 모듈이 돌려준 답을 보낸다 */
+const sendAnswer = (response, answer) =>
+{
+    if (answer.html !== undefined)
+    {
+        response.writeHead(answer.status, { "content-type": "text/html; charset=utf-8", ...(answer.headers ?? {}) });
+        response.end(answer.html);
+
+        return;
+    }
+
+    if (answer.body === undefined)
+    {
+        response.writeHead(answer.status, answer.headers ?? {});
+        response.end();
+
+        return;
+    }
+
+    response.writeHead(answer.status, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...(answer.headers ?? {}) });
+    response.end(JSON.stringify(answer.body));
+};
+
 const httpServer = createServer(async (request, response) =>
 {
     const url = new URL(request.url ?? "/", `http://${request.headers.host ?? "localhost"}`);
@@ -342,31 +397,38 @@ const httpServer = createServer(async (request, response) =>
     {
         if (url.pathname === "/mcp" && request.method === "POST")
         {
-            const body = await readBody(request);
-            const answer = typeof body?.method === "string" && body.method.startsWith("events/") ? await events.handle(body.method, body.params) : undefined;
-
-            if (answer !== undefined)
-            {
-                json(response, 200, { jsonrpc: "2.0", id: body.id, ...answer });
-
-                return;
-            }
-
-            const server = mcpServer();
-            const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
-
-            response.on("close", () =>
-            {
-                void transport.close();
-                void server.close();
-            });
-            await server.connect(transport);
-            await transport.handleRequest(request, response, body);
+            await serveMcp(request, response, await readBody(request));
 
             return;
         }
 
-        if (url.pathname === "/mcp")
+        if (url.pathname === "/secure/mcp" && request.method === "POST")
+        {
+            const body = await readBody(request);
+            const blocked = oauth.guard(request, body);
+
+            if (blocked !== undefined)
+            {
+                sendAnswer(response, blocked);
+
+                return;
+            }
+
+            await serveMcp(request, response, body);
+
+            return;
+        }
+
+        const answered = await oauth.handle(url, request, () => readText(request));
+
+        if (answered !== undefined)
+        {
+            sendAnswer(response, answered);
+
+            return;
+        }
+
+        if (url.pathname === "/mcp" || url.pathname === "/secure/mcp")
         {
             json(response, 405, { error: "POST 로만 받아요." });
 
