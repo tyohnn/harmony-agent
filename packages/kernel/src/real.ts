@@ -158,6 +158,8 @@ export const runReal = async (context: RunContext, config: KernelConfig, turn: R
             ...(turn.budgetUsd === undefined ? {} : { maxBudgetUsd: turn.budgetUsd }),
             settingSources: [...SETTING_SOURCES],
             includePartialMessages: true,
+            // 하위 에이전트의 글도 받는다. 끄면 SDK 는 하위 에이전트의 도구 호출과 결과만 보내 그 에이전트의 페이지에 답이 서지 않는다
+            forwardSubagentText: true,
             hooks,
             ...(turn.resume === undefined ? {} : { resume: turn.resume }),
             canUseTool: async (toolName, input, options): Promise<PermissionResult> =>

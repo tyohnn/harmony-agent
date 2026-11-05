@@ -4,9 +4,19 @@ import type { SessionEvent } from "@os-playground/session";
 /**
  * SDK 의 메시지를 세션의 사건으로 옮긴다.
  *
- * ⚠ **최상위 대화만 옮긴다.** 하위 에이전트의 메시지(`parent_tool_use_id` 가 있는 것)는 `sdk.other` 로 남긴다.
+ * ⚠ **하위 에이전트의 메시지도 최상위와 같은 사건으로 옮기고 `parentToolUseId` 를 붙인다.** SDK 는 하위 에이전트의 메시지에 그
+ *    에이전트를 부른 도구 호출의 번호(`parent_tool_use_id`)를 싣는다. 답 · 흐르는 글 · 도구 호출 · 도구 결과만 옮기고, 도구 결과가
+ *    없는 user 메시지(에이전트에게 건넨 말)는 `sdk.other` 로 남긴다. 최상위 메시지에는 그 칸을 넣지 않아 지난 녹취와 모양이 같다.
+ * ⚠ 하위 에이전트의 글은 `forwardSubagentText` 를 켜야 온다(`real.ts`). 끄면 SDK 는 하위 에이전트의 도구 호출과 결과만 보낸다.
  * ⚠ 흘러나오는 조각은 글(`text_delta`)만 옮긴다. 메시지 번호는 조각에 없고 `message_start` 에만 있어서, 지금 흐르는
- *    메시지의 번호를 이 함수가 기억한다. 그래서 세션마다 `createNormalizer()` 로 새로 만든다.
+ *    메시지의 번호를 이 함수가 기억한다. 하위 에이전트의 흐름은 최상위와 섞여 올 수 있으므로 부른 호출마다 따로 기억한다.
+ *    그래서 세션마다 `createNormalizer()` 로 새로 만든다. 다만 2026-11-05 녹취(`20261105-015309.jsonl`)에서는 하위 에이전트의
+ *    흐르는 조각이 하나도 오지 않았고 완성된 메시지만 왔다.
+ * ⚠ 문맥의 크기는 최상위의 모델 호출에서만 잰다. 하위 에이전트는 제 문맥을 따로 쓰므로 그 크기를 세션의 문맥으로 적으면 틀린다.
+ * ⚠ **작업 목록의 작업에 부른 도구 호출의 번호를 붙인다.** `background_tasks_changed` 의 작업은 부모의 작업 번호
+ *    (`parent_task_id`)만 싣고, 작업 번호와 도구 호출의 번호를 잇는 것은 `task_started` 다. 이 함수가 그것을 기억했다가 작업의
+ *    `toolUseId` 와 부모의 `parentToolUseId` 를 채운다. 백그라운드 작업은 목록에 먼저 서고 `task_started` 가 뒤에 오므로(2026-11-05
+ *    녹취 `20261105-002634.jsonl`) 처음 목록에는 그 작업의 `toolUseId` 가 없다.
  * ⚠ 사건으로 옮기지 않는 조각(`content_block_start` 등)은 빈 배열을 돌려준다. 녹취에도 남지 않는다.
  * ⚠ **문맥의 크기는 `message_start` 의 사용량에서 읽는다.** 완성된 메시지(`assistant`)의 사용량은 AI Gateway 를 지나면 0 으로
  *    온다(2026-11-04 녹취). 흐름의 첫 조각은 모델 호출마다 하나씩 오고 입력과 캐시의 토큰을 함께 싣는다.
@@ -39,15 +49,27 @@ const resultText = (content: unknown): string =>
         .join("\n");
 };
 
+/** 하위 에이전트의 메시지면 그 에이전트를 부른 도구 호출의 번호를 사건에 붙일 칸이다. 최상위면 칸을 넣지 않는다 */
+const parentOf = (parent: string | null): { parentToolUseId?: string } => (parent === null ? {} : { parentToolUseId: parent });
+
+/** 흐르는 메시지의 번호를 기억하는 자리. 최상위는 빈 글이다 */
+const TOP = "";
+
 export const createNormalizer = (): Normalizer =>
 {
-    let streaming = "";
+    const streaming = new Map<string, string>();
+    const launchedBy = new Map<string, string>();
 
     return (message) =>
     {
         switch (message.type)
         {
             case "system":
+                if ((message.subtype === "task_started" || message.subtype === "task_progress" || message.subtype === "task_notification") && message.tool_use_id !== undefined)
+                {
+                    launchedBy.set(message.task_id, message.tool_use_id);
+                }
+
                 return message.subtype === "init"
                     ? [{
                         kind: "session.started",
@@ -62,57 +84,61 @@ export const createNormalizer = (): Normalizer =>
                     : message.subtype === "background_tasks_changed"
                         ? [{
                             kind: "tasks.background",
-                            tasks: message.tasks.filter((task) => task.ambient !== true).map((task) => ({
-                                id: task.task_id,
-                                type: task.task_type,
-                                description: task.description,
-                                ...(task.subagent_type === undefined ? {} : { subagentType: task.subagent_type }),
-                            })),
+                            tasks: message.tasks.filter((task) => task.ambient !== true).map((task) =>
+                            {
+                                const toolUseId = launchedBy.get(task.task_id);
+                                const parentToolUseId = task.parent_task_id === undefined ? undefined : launchedBy.get(task.parent_task_id);
+
+                                return {
+                                    id: task.task_id,
+                                    type: task.task_type,
+                                    description: task.description,
+                                    ...(task.subagent_type === undefined ? {} : { subagentType: task.subagent_type }),
+                                    ...(toolUseId === undefined ? {} : { toolUseId }),
+                                    ...(task.parent_task_id === undefined ? {} : { parentTaskId: task.parent_task_id }),
+                                    ...(parentToolUseId === undefined ? {} : { parentToolUseId }),
+                                };
+                            }),
                         }]
                         : [other(message)];
             case "stream_event":
             {
-                if (message.parent_tool_use_id !== null)
-                {
-                    return [];
-                }
-
                 const event = message.event;
+                const key = message.parent_tool_use_id ?? TOP;
 
                 if (event.type === "message_start")
                 {
                     const usage = event.message.usage;
                     const tokens = usage.input_tokens + (usage.cache_read_input_tokens ?? 0) + (usage.cache_creation_input_tokens ?? 0);
 
-                    streaming = event.message.id;
+                    streaming.set(key, event.message.id);
 
-                    return tokens > 0 ? [{ kind: "context.measured", tokens }] : [];
+                    return tokens > 0 && key === TOP ? [{ kind: "context.measured", tokens }] : [];
                 }
 
-                if (event.type === "content_block_delta" && event.delta.type === "text_delta" && streaming !== "")
+                const messageId = streaming.get(key);
+
+                if (event.type === "content_block_delta" && event.delta.type === "text_delta" && messageId !== undefined && messageId !== "")
                 {
-                    return [{ kind: "assistant.delta", messageId: streaming, index: event.index, text: event.delta.text }];
+                    return [{ kind: "assistant.delta", messageId, index: event.index, text: event.delta.text, ...parentOf(message.parent_tool_use_id) }];
                 }
 
                 return [];
             }
             case "assistant":
             {
-                if (message.parent_tool_use_id !== null)
-                {
-                    return [other(message)];
-                }
+                const parent = parentOf(message.parent_tool_use_id);
 
                 return message.message.content.flatMap((block, index): ReadonlyArray<SessionEvent> =>
                 {
                     if (block.type === "text")
                     {
-                        return [{ kind: "assistant.text", messageId: message.message.id, index, text: block.text }];
+                        return [{ kind: "assistant.text", messageId: message.message.id, index, text: block.text, ...parent }];
                     }
 
                     if (block.type === "tool_use")
                     {
-                        return [{ kind: "tool.called", toolUseId: block.id, name: block.name, input: isRecord(block.input) ? block.input : {} }];
+                        return [{ kind: "tool.called", toolUseId: block.id, name: block.name, input: isRecord(block.input) ? block.input : {}, ...parent }];
                     }
 
                     return [];
@@ -122,14 +148,15 @@ export const createNormalizer = (): Normalizer =>
             {
                 const content = message.message.content;
 
-                if (message.parent_tool_use_id !== null || typeof content === "string")
+                if (typeof content === "string")
                 {
                     return [other(message)];
                 }
 
+                const parent = parentOf(message.parent_tool_use_id);
                 const results = content.flatMap((block): ReadonlyArray<SessionEvent> =>
                     block.type === "tool_result"
-                        ? [{ kind: "tool.returned", toolUseId: block.tool_use_id, output: resultText(block.content), isError: block.is_error === true }]
+                        ? [{ kind: "tool.returned", toolUseId: block.tool_use_id, output: resultText(block.content), isError: block.is_error === true, ...parent }]
                         : []);
 
                 return results.length === 0 ? [other(message)] : results;
