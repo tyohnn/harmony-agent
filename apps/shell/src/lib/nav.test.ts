@@ -16,6 +16,11 @@ describe("사이드바의 겹", () =>
         expect(layerOf("/teams/t-1")).toBe("home");
     });
 
+    it("템플릿 목록 · 템플릿 상세 · 넣기는 팀 겹이다", () =>
+    {
+        expect(["/teams/templates", "/teams/templates/tp-1", "/teams/templates/tp-1/inject"].map(layerOf)).toEqual(["teams", "teams", "teams"]);
+    });
+
     it("세션 · 프로젝트 채널은 맨 위 겹이고, 이름이 겹으로 시작하기만 하는 주소도 그렇다", () =>
     {
         expect(["/sessions", "/sessions/s-1", "/projects/p-1", "/agentsx", "/drivex"].map(layerOf)).toEqual(["home", "home", "home", "home", "home"]);
@@ -34,6 +39,7 @@ describe("채널의 주소", () =>
     {
         expect(channelOf("/teams")).toBeUndefined();
         expect(channelOf("/teams/t-1/settings")).toBeUndefined();
+        expect(channelOf("/teams/templates")).toBeUndefined();
         expect(channelOf("/sessions/s-1")).toBeUndefined();
     });
 });

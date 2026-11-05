@@ -1,5 +1,5 @@
 import type { SpaceScope } from "@os-playground/agents";
-import { Blocks, Bot, Folder, LayoutDashboard, MessageSquare, Plus, Rocket, Users } from "@os-playground/ui/icons";
+import { Blocks, Bot, Folder, LayoutDashboard, Layers, MessageSquare, Plus, Rocket, Users } from "@os-playground/ui/icons";
 
 import { spaceParam } from "./drive";
 
@@ -27,6 +27,12 @@ export const paths = {
     team: (id: string): string => `/teams/${enc(id)}`,
     /** 팀 설정(팀원 · 팀장 · 팀 공간) */
     teamSettings: (id: string): string => `/teams/${enc(id)}/settings`,
+    /** 팀 템플릿 목록 */
+    templates: (): string => "/teams/templates",
+    /** 팀 템플릿 하나(구성 · 팀원 · 일정 · 공간 틀 · 판 내력) */
+    template: (id: string): string => `/teams/templates/${enc(id)}`,
+    /** 템플릿을 조직에 넣는 마법사 */
+    injectTemplate: (id: string): string => `/teams/templates/${enc(id)}/inject`,
     /** 설치한 앱 */
     apps: (): string => "/apps",
     /** 조직 드라이브의 공용 공간 */
@@ -158,7 +164,10 @@ export const navigation = {
         { label: "세션", href: paths.agentSessions(), icon: MessageSquare },
         { label: "배포", href: paths.deployments(), icon: Rocket },
     ],
-    teams: [{ label: "모든 팀", href: paths.teams(), icon: Users, exact: true }],
+    teams: [
+        { label: "모든 팀", href: paths.teams(), icon: Users, exact: true },
+        { label: "템플릿", href: paths.templates(), icon: Layers },
+    ],
     apps: [{ label: "설치한 앱", href: paths.apps(), icon: Blocks, exact: true }],
     drive: [{ label: "공용", href: paths.drive(), icon: Folder, exact: true }],
 } as const satisfies {

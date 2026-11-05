@@ -4,7 +4,8 @@
  * (`docs/decisions/2026-11-05-사이드바는-조직-먼저-루트-메뉴와-팀-채널-DM-으로-짠다.md`).
  *
  * ⚠ 어느 겹을 보일지는 주소가 정한다. 「←」로 맨 위 겹을 잠시 볼 수 있지만, 주소가 바뀌면 다시 주소의 겹으로 돌아간다.
- * ⚠ 팀 채널(`/teams/<번호>`)과 프로젝트 채널(`/projects/<번호>`)은 맨 위 겹이다. 팀 목록과 팀 설정만 「팀」 겹이다.
+ * ⚠ 팀 채널(`/teams/<번호>`)과 프로젝트 채널(`/projects/<번호>`)은 맨 위 겹이다. 팀 목록 · 팀 설정 · 템플릿만 「팀」 겹이다.
+ * ⚠ `/teams/templates` 는 팀 채널이 아니다. 템플릿 목록이 팀 번호의 자리를 쓰므로 채널을 읽을 때 뺀다.
  */
 export type Root = "agents" | "teams" | "apps" | "drive";
 
@@ -17,7 +18,7 @@ export const layerOf = (pathname: string): Layer =>
         return "agents";
     }
 
-    if (/^\/teams(\/[^/]+\/settings)?\/?$/.test(pathname))
+    if (/^\/teams(\/[^/]+\/settings)?\/?$/.test(pathname) || /^\/teams\/templates(\/|$)/.test(pathname))
     {
         return "teams";
     }
@@ -41,7 +42,7 @@ export const channelOf = (pathname: string): ChannelRef | undefined =>
 {
     const match = /^\/(teams|projects)\/([^/]+)$/.exec(pathname);
 
-    return match === null ? undefined : { kind: match[1] === "teams" ? "team" : "project", id: decodeURIComponent(match[2]) };
+    return match === null || pathname === "/teams/templates" ? undefined : { kind: match[1] === "teams" ? "team" : "project", id: decodeURIComponent(match[2]) };
 };
 
 /** 메뉴 가운데 지금 주소의 것. 여럿이 맞으면 주소가 가장 긴 것이다(`/agents/new` 는 「에이전트」가 아니라 「만들기」) */
