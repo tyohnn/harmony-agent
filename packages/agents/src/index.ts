@@ -14,6 +14,12 @@ export { byteSize, canRead, canWrite, DRIVE_FILE_LIMIT, fitsDrive, readableSpace
 export type { DriveEntry, DriveFile, DriveSpace, FileAuthor, FileVersion, ReadableSpace, Roster } from "./drive";
 export { CHANNEL_MESSAGE_LIMIT, ChannelScope, channelAgents, coordinatedChannels, coordinatorOf, mentionOf, replyOf, routeOf, sameChannel, withoutMention } from "./channel";
 export type { Callable, ChannelMessage, Reply, Route, ThreadSession } from "./channel";
+export { appendDigest, digestEntry, digestIndexLine, threadDocument } from "./channel-digest";
+export type { DigestAppend, FinishedTurn, ThreadDocument, WrittenFile } from "./channel-digest";
+export { BRIEFING_TOKEN_LIMIT, CANVAS_SHARE, composeBriefing, LINE_LIMIT } from "./channel-briefing";
+export type { Briefing, BriefingChannel, BriefingInput, ThreadLine } from "./channel-briefing";
+export { CANVAS_PATH, CHANNEL_DIR, channelKey, channelOfKey, ChannelSettings, clipTokens, DEFAULT_DAILY, DIGEST_TOKEN_LIMIT, digestPath, fileSlug, localDay, localTime, rhythmOf, roughTokens, SETTINGS_PATH, SUMMARY_PATH, stripMentions, SUMMARY_TOKEN_LIMIT, summaryVerdict, THREAD_FILE_TOKEN_LIMIT, threadFilePath, threadTitle } from "./channel-memory";
+export type { ChannelRhythm, SummaryVerdict } from "./channel-memory";
 export { Actor, canCoordinate, isCoordinator, isParticipant, isTeamMember, planProject, sameActor } from "./team";
 export type { Invitee, Member, ProjectPlan, ProjectSpec, ProjectStaffing, Team, TeamMember } from "./team";
 export { ApprovalSlot, decodeTemplate, fitsKind, ProjectTemplate, RequiredApp, sameTemplate, SkeletonFile, Template, TemplateMember, templateOutcome, TemplateSchedule, TemplateVariable, validateTemplate, validVariableName, VariableKind } from "./template";

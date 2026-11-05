@@ -1,0 +1,130 @@
+import { describe, expect, it } from "vitest";
+
+import { BRIEFING_TOKEN_LIMIT, composeBriefing, type BriefingInput, type ThreadLine } from "./channel-briefing";
+import { roughTokens } from "./channel-memory";
+
+/**
+ * 스레드에서 멘션되거나 불린 에이전트가 받는 브리핑. 첫 차례에는 채널 · 캔버스 · 요약 · 위임 · 스레드의 지금까지 · 더 꺼내 보는
+ * 도구를, 다음 차례에는 지난 차례 뒤 다른 세션에 새로 온 말만 싣는다. 크기는 늘 상한 안이다.
+ *
+ * 마케팅팀 채널: 팀장(코디네이터) · 카피 · 조사. 민지가 본문에서 @조사 를 부른 스레드에 카피가 뒤에 불린다.
+ */
+const root: ThreadLine = { at: "2026-11-05T05:00:00.000Z", who: "민지", role: "root", text: "@조사 가을 캠핑 시장을 조사해 줘" };
+const research: ReadonlyArray<ThreadLine> = [
+    { at: "2026-11-05T05:01:00.000Z", who: "조사", role: "agent", text: "캠핑 인구는 늘고 있고 20대가 많아요.", sessionId: "s-research" },
+    { at: "2026-11-05T05:02:00.000Z", who: "민지", role: "human", text: "좋아, 카피 쪽에도 넘길게", sessionId: "s-research" },
+];
+
+const input = (extra: Partial<BriefingInput> = {}): BriefingInput => ({
+    channel: { key: "team:t1", name: "마케팅", kind: "team", members: ["팀장", "카피", "조사"], coordinator: "팀장" },
+    agent: "카피",
+    root,
+    lines: research,
+    canvas: "# 가을 캠페인\n목표: 20대 캠퍼",
+    summary: "## 진행 중\n- 시장 조사(조사)",
+    tools: ["mcp__os__drive_list", "mcp__os__drive_read", "mcp__os__drive_write", "mcp__os__channel_read", "mcp__os__channel_search"],
+    timezone: "Asia/Seoul",
+    ...extra,
+});
+
+describe("첫 차례의 브리핑", () =>
+{
+    it("채널 · 캔버스 · 채널 요약 · 스레드의 지금까지 · 더 꺼내 보는 도구를 차례대로 싣고 틀(<channel-briefing>)로 감싼다", () =>
+    {
+        const briefing = composeBriefing(input());
+        const text = briefing?.text ?? "";
+        const order = ["<channel-briefing>", "## 채널", "## 캔버스(캔버스.md)", "## 채널 요약(.channel/요약.md)", "## 스레드의 지금까지", "## 더 꺼내 보기", "</channel-briefing>"].map((mark) => text.indexOf(mark));
+
+        expect(briefing?.mode).toBe("first");
+        expect(order.every((at, index) => at >= 0 && (index === 0 || at > (order[index - 1] ?? 0)))).toBe(true);
+        expect(text).toContain("팀 「마케팅」의 채널이다(team:t1)");
+        expect(text).toContain("코디네이터: 팀장");
+        expect(text).toContain("목표: 20대 캠퍼");
+        expect(text).toContain("- 시장 조사(조사)");
+        expect(briefing?.cut).toEqual([]);
+    });
+
+    it("스레드의 지금까지는 멘션한 처음 말과 다른 세션의 답 · 사람의 말을 그 채널의 시간대로 적는다", () =>
+    {
+        const text = composeBriefing(input())?.text ?? "";
+
+        expect(text).toContain("- 11-05 14:00 민지(처음 말): @조사 가을 캠핑 시장을 조사해 줘");
+        expect(text).toContain("- 11-05 14:01 조사: 캠핑 인구는 늘고 있고 20대가 많아요.");
+        expect(text).toContain("- 11-05 14:02 민지(사람): 좋아, 카피 쪽에도 넘길게");
+    });
+
+    it("더 꺼내 보는 도구는 그 세션에 붙은 것만 모델이 보는 이름으로 적고, 쓰는 도구(drive_write)는 적지 않는다", () =>
+    {
+        const text = composeBriefing(input())?.text ?? "";
+
+        expect(text).toContain("- mcp__os__channel_read: 채널 본문과 스레드를 차례대로 읽는다");
+        expect(text).toContain("- mcp__os__channel_search");
+        expect(text).not.toContain("mcp__os__drive_write");
+        expect(text).not.toContain("mcp__os__summary_update");
+    });
+
+    it("코디네이터가 연 스레드면 위임을 알리고, 캔버스와 요약이 없으면 없다고 적는다", () =>
+    {
+        const text = composeBriefing(input({ delegatedBy: "팀장", canvas: undefined, summary: "  " }))?.text ?? "";
+
+        expect(text).toContain("코디네이터(팀장)가 이 스레드를 열어 일을 넘겼다. 첫 말이 위임장이다");
+        expect(text).toContain("## 캔버스(캔버스.md)\n(아직 없다)");
+        expect(text).toContain("## 채널 요약(.channel/요약.md)\n(아직 없다)");
+    });
+
+    it("캔버스는 600, 요약은 2천 토큰의 몫만큼 자르고, 자른 것을 브리핑 끝과 cut 에 적는다", () =>
+    {
+        const briefing = composeBriefing(input({ canvas: "캔".repeat(600), summary: "요".repeat(1_500) }));
+
+        expect(briefing?.cut).toEqual(["캔버스의 뒷부분(약 300토큰)", "채널 요약의 뒷부분(약 250토큰)"]);
+        expect(briefing?.text).toContain("(상한 때문에 줄인 것: 캔버스의 뒷부분(약 300토큰), 채널 요약의 뒷부분(약 250토큰))");
+    });
+
+    it("스레드가 길면 처음 말을 늘 두고 최근 말부터 남은 몫을 채우며, 줄인 앞선 말의 수와 읽는 도구를 알린다. 브리핑은 4천 토큰을 넘지 않는다", () =>
+    {
+        const many: ReadonlyArray<ThreadLine> = Array.from({ length: 60 }, (_, index) => ({
+            at: new Date(Date.parse("2026-11-05T06:00:00.000Z") + index * 60_000).toISOString(),
+            who: "조사",
+            role: "agent",
+            text: `${index}번째 답 ${"가".repeat(200)}`,
+            sessionId: "s-research",
+        }));
+        const briefing = composeBriefing(input({ lines: many, canvas: "캔".repeat(1_000), summary: "요".repeat(2_500) }));
+        const text = briefing?.text ?? "";
+
+        expect(roughTokens(text)).toBeLessThanOrEqual(BRIEFING_TOKEN_LIMIT);
+        expect(briefing?.tokens).toBe(roughTokens(text));
+        expect(text).toContain("민지(처음 말)");
+        expect(text).toContain("59번째 답");
+        expect(text).not.toContain("- 11-05 15:00 조사: 0번째 답");
+        expect(briefing?.cut.find((each) => each.startsWith("스레드의 앞선 말"))).toMatch(/^스레드의 앞선 말 \d+개$/);
+        expect(text).toContain("mcp__os__channel_read 로 읽는다");
+    });
+
+    it("말 하나가 길면 300 토큰에서 자르고 그 뒤를 줄였다고 적는다", () =>
+    {
+        const briefing = composeBriefing(input({ lines: [{ at: "2026-11-05T05:01:00.000Z", who: "조사", role: "agent", text: "가".repeat(500), sessionId: "s" }] }));
+
+        expect(briefing?.text).toContain("…(뒷부분 줄임)");
+        expect(briefing?.cut).toEqual(["긴 말 1개의 뒷부분"]);
+    });
+});
+
+describe("다음 차례의 브리핑(차이)", () =>
+{
+    it("지난 차례를 시작한 뒤 다른 세션에 새로 온 말만 싣는다. 스레드에 둘째로 불린 에이전트도 그 뒤의 말을 받는다", () =>
+    {
+        const briefing = composeBriefing(input({ since: "2026-11-05T05:01:30.000Z" }));
+
+        expect(briefing?.mode).toBe("delta");
+        expect(briefing?.text).toContain("지난 차례 뒤 이 스레드의 다른 세션에 새로 온 말이다.");
+        expect(briefing?.text).toContain("좋아, 카피 쪽에도 넘길게");
+        expect(briefing?.text).not.toContain("캠핑 인구는");
+        expect(briefing?.text).not.toContain("## 채널");
+    });
+
+    it("새로 온 말이 없으면 브리핑을 붙이지 않는다", () =>
+    {
+        expect(composeBriefing(input({ since: "2026-11-05T06:00:00.000Z" }))).toBeUndefined();
+    });
+});
