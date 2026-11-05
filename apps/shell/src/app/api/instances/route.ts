@@ -4,7 +4,7 @@ import { listAgents, listInstances } from "@os-playground/kernel";
 import { modelById } from "@os-playground/session";
 
 /**
- * 고용한 인스턴스의 목록. 새 세션의 「누구에게」 고르기가 읽는다.
+ * 고용한 인스턴스의 목록. 새 세션의 「누구에게」 고르기와 에이전트 › 배포 목록이 읽는다.
  *
  * ⚠ 줄마다 정의의 이름 · 지금 버전과, 입력칸의 기본값으로 쓸 모델 · 노력 · 권한 방식을 함께 준다. 정의의 모델은 API 의 모델
  *    번호(`claude-opus-5-5`)라 입력칸의 열쇠(`opus-5.5`)로 바꿔 준다.
@@ -27,6 +27,8 @@ export async function GET(): Promise<Response>
                 agentId: agent.id,
                 agentName: agent.config.name,
                 version: agent.version,
+                status: instance.status,
+                ...(instance.schedule === undefined ? {} : { schedule: instance.schedule }),
                 model: modelById(agent.config.model.id)?.key ?? agent.config.model.id,
                 ...(agent.config.model.effort === undefined ? {} : { effort: agent.config.model.effort }),
                 ...(agent.config.permission_mode === undefined ? {} : { mode: agent.config.permission_mode }),

@@ -1,6 +1,6 @@
 import { connection } from "next/server";
 
-import { getTeam, listProjects } from "@os-playground/kernel";
+import { getTeam, listProjects, LOCAL_USER } from "@os-playground/kernel";
 
 import { actorNames, leadName, named } from "../../_lib/people";
 
@@ -8,6 +8,7 @@ import { actorNames, leadName, named } from "../../_lib/people";
  * 팀 하나. 팀원(사람과 배포)의 이름 · 팀장 · 이 팀이 함께하는 프로젝트를 함께 준다.
  *
  * ⚠ 팀원은 들어온 차례이고, 팀장은 팀원 가운데 하나다. 프로젝트는 이 팀이 연 것만이 아니라 함께하는 것을 모두 준다.
+ * ⚠ 창의 사람(`me`)을 함께 준다. 화면이 「나」를 팀원으로 더할 때 쓴다. 로그인이 들어오면 세션의 사람이 된다.
  */
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }): Promise<Response>
 {
@@ -28,5 +29,6 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
         projects: projects
             .filter((project) => project.teamIds.includes(team.id))
             .map((project) => ({ id: project.id, name: project.name, createdAt: project.createdAt, origin: project.originTeamId === team.id })),
+        me: { type: "user", userId: LOCAL_USER.id, name: LOCAL_USER.name },
     });
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { elapsed, tokens, usageLine } from "./format";
+import { elapsed, statusWord, tokens, usageLine } from "./format";
 
 describe("화면의 수", () =>
 {
@@ -20,5 +20,10 @@ describe("화면의 수", () =>
     it("마지막 차례의 결과는 턴 · 초 · 달러를 한 줄로 적는다", () =>
     {
         expect(usageLine({ turns: 5, durationMs: 16_840, costUsd: 0.07812 })).toBe("5턴 · 16.8초 · $0.078");
+    });
+
+    it("세션 상태는 우리말 한두 마디로 적고, 모르는 상태는 비운다", () =>
+    {
+        expect(["starting", "running", "waiting", "finished", "failed", "모름"].map(statusWord)).toEqual(["도는 중", "도는 중", "승인 대기", "끝남", "멈춤", ""]);
     });
 });

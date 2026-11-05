@@ -58,8 +58,11 @@ export type AgentDetail = typeof AgentDetail.Type;
 export const InstanceChoice = Schema.Struct({
     id: Schema.String,
     name: Schema.String,
+    agentId: Schema.String,
     agentName: Schema.String,
     version: Schema.Number,
+    status: Schema.Literals(["active", "paused", "archived"]),
+    schedule: Schema.optionalKey(Schema.Struct({ type: Schema.Literal("cron"), expression: Schema.String, timezone: Schema.String })),
     model: Schema.String,
     effort: Schema.optionalKey(Schema.String),
     mode: Schema.optionalKey(Schema.String),

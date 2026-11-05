@@ -1,0 +1,118 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+
+import type { Actor } from "@os-playground/agents";
+import { EmptyState } from "@os-playground/blocks/empty-state";
+import { Badge } from "@os-playground/ui/components/badge";
+import { Button } from "@os-playground/ui/components/button";
+import { Card } from "@os-playground/ui/components/card";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@os-playground/ui/components/dropdown-menu";
+import { Account, Bot, UserPlus } from "@os-playground/ui/icons";
+
+import { listInstances, type InstanceChoice } from "@/lib/agentsApi";
+import { paths } from "@/lib/paths";
+import type { Sent } from "@/lib/request";
+import { actorKey, addMember, removeMember, setLead, type TeamDetail } from "@/lib/teamsApi";
+
+/**
+ * 팀 › 팀원 탭. 사람과 배포가 한 목록에 들어온 차례로 선다.
+ *
+ * ⚠ 팀원은 이미 있는 배포에서 고른다. 배포가 없으면 에이전트 화면에서 먼저 배포를 만든다.
+ * ⚠ 팀장은 배포 팀원 가운데 하나다. 팀장을 팀에서 빼면 팀장 자리가 빈다.
+ * ⚠ 사람은 지금 창의 사람(「나」) 하나다. 로그인이 들어오면 조직의 사람 목록에서 고른다.
+ */
+type Member = TeamDetail["members"][number];
+
+const actorOfMember = (member: Member): Actor => (member.type === "user" ? { type: "user", userId: member.userId } : { type: "instance", instanceId: member.instanceId });
+
+export function MembersTab({ detail, onChanged }: { readonly detail: TeamDetail; readonly onChanged: () => void })
+{
+    const router = useRouter();
+    const [deployments, setDeployments] = useState<ReadonlyArray<InstanceChoice>>([]);
+    const [error, setError] = useState<string | null>(null);
+
+    useEffect(() =>
+    {
+        void listInstances().then(setDeployments);
+    }, []);
+
+    const teamId = detail.team.id;
+    const me: Actor = { type: "user", userId: detail.me.userId };
+    const joined = new Set(detail.members.map((member) => actorKey(actorOfMember(member))));
+    const free = deployments.filter((deployment) => !joined.has(actorKey({ type: "instance", instanceId: deployment.id })));
+    const run = (action: Promise<Sent<unknown>>): void =>
+    {
+        setError(null);
+        void action.then((sent) =>
+        {
+            setError(sent.ok ? null : sent.error);
+            onChanged();
+        });
+    };
+
+    const add = (
+        <DropdownMenu>
+            <DropdownMenuTrigger render={<Button variant="outline" />}><UserPlus data-icon="inline-start" aria-hidden />팀원 더하기</DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="min-w-56">
+                {joined.has(actorKey(me))
+                    ? null
+                    : (
+                        <DropdownMenuGroup>
+                            <DropdownMenuLabel>사람</DropdownMenuLabel>
+                            <DropdownMenuItem onClick={() => run(addMember(teamId, me))}>나</DropdownMenuItem>
+                        </DropdownMenuGroup>
+                    )}
+                {joined.has(actorKey(me)) ? null : <DropdownMenuSeparator />}
+                <DropdownMenuGroup>
+                    <DropdownMenuLabel>배포</DropdownMenuLabel>
+                    {free.map((deployment) => (
+                        <DropdownMenuItem key={deployment.id} onClick={() => run(addMember(teamId, { type: "instance", instanceId: deployment.id }))}>
+                            <span className="truncate">{deployment.name}</span>
+                            <span className="ml-auto truncate text-muted-foreground">{deployment.agentName}</span>
+                        </DropdownMenuItem>
+                    ))}
+                    {free.length === 0 ? <DropdownMenuItem onClick={() => router.push(paths.agents())}>배포 만들러 가기</DropdownMenuItem> : null}
+                </DropdownMenuGroup>
+            </DropdownMenuContent>
+        </DropdownMenu>
+    );
+
+    return (
+        <div className="flex flex-col gap-4 py-6">
+            <div className="flex items-center gap-3">
+                <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">팀원은 팀 공간과 팀이 함께하는 프로젝트 공간을 볼 수 있어요. 팀 공간에는 사람과 팀장만 써요.</p>
+                <div className="ml-auto shrink-0">{add}</div>
+            </div>
+            {error === null ? null : <p role="alert" className="text-destructive">{error}</p>}
+            {detail.members.length === 0
+                ? <EmptyState title="아직 팀원이 없어요" description="배포를 팀원으로 더하고 그 가운데 하나를 팀장으로 정해 보세요." />
+                : (
+                    <ul aria-label="팀원" className="flex flex-col gap-2">
+                        {detail.members.map((member) =>
+                        {
+                            const lead = member.type === "instance" && member.instanceId === detail.team.leadInstanceId;
+
+                            return (
+                                <li key={actorKey(actorOfMember(member))}>
+                                    <Card className="flex-row items-center gap-3 px-4 py-3">
+                                        {member.type === "user" ? <Account className="size-5 text-muted-foreground" aria-hidden /> : <Bot className="size-5 text-muted-foreground" aria-hidden />}
+                                        <span className="font-medium">{member.name}</span>
+                                        <Badge variant="outline">{member.type === "user" ? "사람" : "배포"}</Badge>
+                                        {lead ? <Badge>팀장</Badge> : null}
+                                        <div className="ml-auto flex gap-1">
+                                            {member.type === "instance"
+                                                ? <Button variant="ghost" size="sm" onClick={() => run(setLead(teamId, lead ? null : member.instanceId))}>{lead ? "팀장에서 빼기" : "팀장으로 정하기"}</Button>
+                                                : null}
+                                            <Button variant="ghost" size="sm" onClick={() => run(removeMember(teamId, actorOfMember(member)))}>팀에서 빼기</Button>
+                                        </div>
+                                    </Card>
+                                </li>
+                            );
+                        })}
+                    </ul>
+                )}
+        </div>
+    );
+}

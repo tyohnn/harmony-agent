@@ -83,6 +83,8 @@ export const paths = {
     instanceMemoryApi: (id: string): string => `/api/instances/${enc(id)}/memory`,
     /** 설치한 앱의 목록과 설치 */
     appsApi: (): string => "/api/apps",
+    /** 설치한 앱 하나와 지우기 */
+    appApi: (appId: string): string => `/api/apps/${enc(appId)}`,
     /** 앱 서버의 화면 틀. 세션을 주면 그 세션을 읽는 열쇠를 함께 받는다 */
     appResourceApi: (appId: string, uri: string, sessionId: string): string => `/api/apps/${enc(appId)}/resource?uri=${enc(uri)}&session=${enc(sessionId)}`,
     /** 화면이 부른 도구를 그 앱 서버로 넘기는 창구 */
