@@ -412,6 +412,9 @@ const sendAnswer = (response, answer) =>
     response.end(JSON.stringify(answer.body));
 };
 
+/** 도메인 소유 확인의 토큰. 시험이 넣는다 */
+let challengeToken = "";
+
 const httpServer = createServer(async (request, response) =>
 {
     const url = new URL(request.url ?? "/", `http://${request.headers.host ?? "localhost"}`);
@@ -504,6 +507,24 @@ const httpServer = createServer(async (request, response) =>
         if (url.pathname === "/protocols" && request.method === "GET")
         {
             json(response, 200, protocols);
+
+            return;
+        }
+
+        // ⚠ 도메인 소유 확인(7c)의 도전. 시험이 `PUT /challenge` 로 토큰을 넣으면 `/.well-known/os-playground-challenge` 가 글 그대로 돌려준다.
+        //   실제 앱은 배포할 때 받은 토큰을 파일로 둔다. 이 서버는 루프백에서만 도는 본보기라 토큰을 바꾸는 자리를 연다
+        if (url.pathname === "/challenge" && request.method === "PUT")
+        {
+            challengeToken = (await readText(request)).trim();
+            json(response, 200, { ok: true });
+
+            return;
+        }
+
+        if (url.pathname === "/.well-known/os-playground-challenge" && request.method === "GET")
+        {
+            response.writeHead(challengeToken === "" ? 404 : 200, { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" });
+            response.end(challengeToken);
 
             return;
         }
