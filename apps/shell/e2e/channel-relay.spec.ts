@@ -30,6 +30,9 @@ const deploy = async (request: APIRequestContext, name: string): Promise<string>
 
 test.describe("말 전하기", () =>
 {
+    // ⚠ 채널의 하루는 채널의 시간대(기본 Asia/Seoul)로 센다. 브라우저가 UTC 로 돌면 UTC 15시부터 24시 사이에 그날 줄이 「오늘」이 아니게 선다
+    test.use({ timezoneId: "Asia/Seoul" });
+
     test("팀원이 스레드에서 팀장에게 전하면 그 스레드에 「팀장에게 전했어요」가 서고, 채널 머리의 「팀장의 하루」에서 연 채널 세션에 「카피가 전했어요」를 단 말과 다른 팀원에게 넘긴 줄이 선다", async ({ page, request }) =>
     {
         const stamp = Date.now();

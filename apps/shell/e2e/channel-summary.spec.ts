@@ -38,6 +38,9 @@ const seoulDay = (): string =>
 
 test.describe("채널의 하루", () =>
 {
+    // ⚠ 채널의 하루는 채널의 시간대(기본 Asia/Seoul)로 센다. 브라우저가 UTC 로 돌면 UTC 15시부터 24시 사이에 그날 줄이 「오늘」이 아니게 선다
+    test.use({ timezoneId: "Asia/Seoul" });
+
     test("팀원을 멘션하면 브리핑과 함께 스레드가 열리고, 끝나면 그날 일지에 한 줄만 서며, 하루를 닫으면 팀장의 그날 채널 세션이 요약을 고치는 녹취를 재생한다", async ({ page, request }) =>
     {
         const stamp = Date.now();
