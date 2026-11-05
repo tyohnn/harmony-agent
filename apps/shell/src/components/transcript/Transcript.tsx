@@ -16,6 +16,7 @@ import { currentActivity, planSnapshot, turnTokens, type Decision, type SessionV
 
 import { CallWidgets } from "@/components/apps/CallWidgets";
 import { Markdown } from "@/components/Markdown";
+import { approvalSide } from "@/lib/approvals";
 
 import { CallsGroup } from "./CallsGroup";
 import { ApprovalCard, BackgroundChip, ChangesCard, PlanCard, QueuedTurn, RunningIndicator, SaidTurn } from "./turns";
@@ -33,6 +34,8 @@ import { ApprovalCard, BackgroundChip, ChangesCard, PlanCard, QueuedTurn, Runnin
  *    작업과 진행 중인 작업만 보이고(`planSnapshot`), 목록 전체와 끝난 뒤의 목록은 「계획」 곁칸에서 본다.
  * ⚠ 도는 중 표시는 도는 도구의 설명과 걸린 시간, 또는 걸린 시간 · 토큰 · 생각 중이다(`currentActivity` · `turnTokens`).
  * ⚠ 대기열의 말은 도는 차례 뒤에 보낼 말이라 도는 중 표시 아래에 선다.
+ * ⚠ **승인 카드는 그 차례를 시작한 사람만 누른다(12b).** 남이 시작한 차례면 단추 없이 「… 님의 승인을 기다리고 있어요」로 선다
+ *    (`approvalSide`). 들어온 사람(`viewer`)을 모르는 동안은 단추를 잠근다.
  */
 export interface TranscriptActions
 {
@@ -55,9 +58,11 @@ interface Selection
     readonly left: number;
 }
 
-export function Transcript({ view, runningSince, background, actions }: {
+export function Transcript({ view, runningSince, background, actions, viewer }: {
     readonly view: SessionView;
     readonly runningSince?: number;
+    /** 들어온 사람의 번호. 승인 카드가 내가 시작한 차례인지 가린다 */
+    readonly viewer?: string;
     /** 이번 차례에 띄운 백그라운드 명령의 칩 글(`backgroundChip`). 비우면 칩이 서지 않는다 */
     readonly background?: string;
     readonly actions: TranscriptActions;
@@ -107,8 +112,9 @@ export function Transcript({ view, runningSince, background, actions }: {
                                                 toolName={turn.toolName}
                                                 input={turn.input}
                                                 canAlwaysAllow={turn.canAlwaysAllow}
-                                                pending={actions.answering.has(turn.requestId)}
+                                                pending={actions.answering.has(turn.requestId) || approvalSide(turn.startedBy, viewer) === "unknown"}
                                                 onAnswer={(decision) => actions.answer(turn.requestId, decision)}
+                                                {...(approvalSide(turn.startedBy, viewer) === "wait" && turn.startedBy !== undefined ? { waitingFor: turn.startedBy.name } : {})}
                                             />
                                         )
                                         : null}

@@ -24,6 +24,7 @@ import { backgroundChip } from "@/lib/background";
 import { paths } from "@/lib/paths";
 import * as api from "@/lib/sessionApi";
 import { useSessionEvents } from "@/lib/useSessionEvents";
+import { useViewer } from "@/lib/useViewer";
 
 import { EventLog } from "./EventLog";
 
@@ -44,6 +45,7 @@ export function SessionScreen({ params }: { readonly params: Promise<{ id: strin
     const { id } = use(params);
     const router = useRouter();
     const { events, lost } = useSessionEvents(id);
+    const viewer = useViewer();
     const view = useMemo(() => fold(events.map((timed) => timed.event)), [events]);
     const capabilities = useCapabilities();
     const [options, setOptions] = useState<TurnOptions>(storedOptions);
@@ -250,6 +252,7 @@ export function SessionScreen({ params }: { readonly params: Promise<{ id: strin
             <WidgetStage sessionId={id}>
                 <Transcript
                     view={view}
+                    {...(viewer === undefined ? {} : { viewer })}
                     {...(busy && runningSince !== undefined ? { runningSince } : {})}
                     {...(chip === undefined ? {} : { background: chip })}
                     actions={{

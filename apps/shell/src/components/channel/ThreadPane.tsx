@@ -14,6 +14,7 @@ import { statusWord } from "@/lib/format";
 import { paths } from "@/lib/paths";
 import * as api from "@/lib/sessionApi";
 import { useSessionEvents } from "@/lib/useSessionEvents";
+import { useViewer } from "@/lib/useViewer";
 
 import { ChannelComposer } from "./ChannelComposer";
 import { MessageBody } from "./MessageBody";
@@ -22,7 +23,7 @@ import { MessageBody } from "./MessageBody";
  * 스레드 칸. 채널 본문의 메시지 하나와 그 아래에서 답하는 에이전트의 세션을 오른쪽 칸에 연다(Slack 의 스레드).
  *
  * ⚠ **스레드의 답은 세션이다.** 세션은 (스레드, 에이전트)마다 하나이고, 칸은 고른 세션의 대화를 세션 화면과 같은 줄로 그린다.
- *    승인 카드도 여기서 답한다. 「세션 열기」는 곁칸까지 갖춘 세션 화면으로 간다.
+ *    승인 카드도 여기서 답한다. 남이 시작한 차례의 승인 카드는 기다리는 중으로만 선다(12b). 「세션 열기」는 곁칸까지 갖춘 세션 화면으로 간다.
  * ⚠ 에이전트가 둘 이상이면 머리의 이름으로 고른다. 처음에는 마지막으로 부른 에이전트다.
  * ⚠ 답을 보내면 부른 에이전트(없으면 마지막으로 부른 에이전트)의 세션으로 간다. 9단계에 코디네이터에게 한 옛 말에는 여기서 답하지
  *    않고 세션 화면에서 잇는다.
@@ -32,10 +33,12 @@ function ThreadTranscript({ sessionId }: { readonly sessionId: string })
     const { events } = useSessionEvents(sessionId);
     const view = useMemo(() => fold(events.map((timed) => timed.event)), [events]);
     const [answering, setAnswering] = useState<AnswerLocks>(new Set());
+    const viewer = useViewer();
 
     return (
         <Transcript
             view={view}
+            {...(viewer === undefined ? {} : { viewer })}
             actions={{
                 answer: (requestId: string, decision: Decision) =>
                 {

@@ -86,12 +86,14 @@ export function SaidTurn({ text, attachments, excerpts, relay, sessionFile }: {
     );
 }
 
-export function ApprovalCard({ toolName, input, canAlwaysAllow, pending, onAnswer }: {
+export function ApprovalCard({ toolName, input, canAlwaysAllow, pending, onAnswer, waitingFor }: {
     readonly toolName: string;
     readonly input: Readonly<Record<string, unknown>>;
     readonly canAlwaysAllow: boolean;
     readonly pending: boolean;
     readonly onAnswer: (decision: Decision) => void;
+    /** 남이 시작한 차례면 그 사람의 이름(12b). 단추 대신 기다리는 중으로 선다 */
+    readonly waitingFor?: string;
 })
 {
     const items = approvalItems(input, { full: true });
@@ -115,9 +117,15 @@ export function ApprovalCard({ toolName, input, canAlwaysAllow, pending, onAnswe
                     </dl>
                 )}
             <div className="flex flex-wrap items-center gap-2">
-                <Button size="sm" disabled={pending} onClick={() => onAnswer("allow")}>허용</Button>
-                {canAlwaysAllow ? <Button size="sm" variant="outline" disabled={pending} onClick={() => onAnswer("always")}>항상 허용</Button> : null}
-                <Button size="sm" variant="ghost" disabled={pending} onClick={() => onAnswer("deny")}>거부</Button>
+                {waitingFor === undefined
+                    ? (
+                        <>
+                            <Button size="sm" disabled={pending} onClick={() => onAnswer("allow")}>허용</Button>
+                            {canAlwaysAllow ? <Button size="sm" variant="outline" disabled={pending} onClick={() => onAnswer("always")}>항상 허용</Button> : null}
+                            <Button size="sm" variant="ghost" disabled={pending} onClick={() => onAnswer("deny")}>거부</Button>
+                        </>
+                    )
+                    : <p role="status" className="text-[length:var(--ui-text-sm)] text-muted-foreground">{waitingFor} 님의 승인을 기다리고 있어요.</p>}
                 <span className="ml-auto text-[length:var(--ui-text-xs)] text-muted-foreground">{toolName}</span>
             </div>
         </Card>
