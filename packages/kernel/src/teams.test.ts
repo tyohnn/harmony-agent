@@ -22,11 +22,11 @@ describe("팀", () =>
         expect(await config.store.listMembers(config.tenantId)).toEqual(expect.arrayContaining([expect.objectContaining({ userId: LOCAL_USER.id, role: "owner" })]));
     });
 
-    it("팀을 만들면 팀 공간이 함께 서고, 이름이 비면 만들지 않는다", async () =>
+    it("팀을 만들면 팀 공간이 함께 서고 만든 사람이 첫 팀원이며, 이름이 비면 만들지 않는다", async () =>
     {
         const team = await createTeam(" 마케팅 ", config);
 
-        expect(team).toMatchObject({ name: "마케팅", members: [] });
+        expect(team).toMatchObject({ name: "마케팅", visibility: "public", members: [{ type: "user", userId: LOCAL_USER.id }] });
         expect(await config.store.getSpace(config.tenantId, { kind: "team", teamId: team?.id ?? "" })).toBeDefined();
         expect(await createTeam("  ", config)).toBeUndefined();
         expect((await listTeams(config)).map((row) => row.name)).toContain("마케팅");

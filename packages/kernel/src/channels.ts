@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { canSeeChannel, CHANNEL_MESSAGE_LIMIT, channelAgents, channelKey, coordinatedChannels, coordinatorOf, replyOf, routeOf, type Actor, type Callable, type ChannelMessage, type ChannelScope, type Project, type Route } from "@os-playground/agents";
+import { canCallAgents, canSeeChannel, CHANNEL_MESSAGE_LIMIT, channelAgents, channelKey, coordinatedChannels, coordinatorOf, replyOf, routeOf, type Actor, type Callable, type ChannelMessage, type ChannelScope, type Project, type Route } from "@os-playground/agents";
 
 import { listSessions, type SessionSummary } from "./catalog";
 import { ensureTenant, personOf, type KernelConfig } from "./config";
@@ -82,6 +82,8 @@ interface Context
     readonly roster: ReadonlyArray<Callable>;
     readonly coordinator?: Callable;
     readonly names: ReadonlyMap<string, string>;
+    /** 부르는 쪽이 그 채널의 구성원이라 에이전트를 부를 수 있다(12b) */
+    readonly member: boolean;
 }
 
 /** 채널의 이름 · 구성원 · 코디네이터. 그 테넌트에 없는 팀이나 프로젝트면 `undefined` 다 */
@@ -122,7 +124,7 @@ const contextOf = async (channel: ChannelScope, config: KernelConfig): Promise<C
     const coordinatorId = coordinatorOf(channel, teams, project);
     const coordinator = roster.find((member) => member.instanceId === coordinatorId);
 
-    return { name, roster, names, ...(project === undefined ? {} : { project }), ...(coordinator === undefined ? {} : { coordinator }) };
+    return { name, roster, names, member: canCallAgents(config.principal, channel, people), ...(project === undefined ? {} : { project }), ...(coordinator === undefined ? {} : { coordinator }) };
 };
 
 const replyOfSession = (session: SessionSummary, names: ReadonlyMap<string, string>): ThreadReply => ({
@@ -185,6 +187,8 @@ export const channelFeed = async (channel: ChannelScope, config: KernelConfig): 
 
 export type Posted =
     | { readonly kind: "posted"; readonly id: string; readonly route: Route<Callable>["kind"]; readonly sessionId?: string }
+    /** 그 채널의 구성원이 아니다. 에이전트를 부르려면 들어와야 한다(12b) */
+    | { readonly kind: "not-member" }
     | { readonly kind: "missing" }
     | { readonly kind: "invalid" };
 
@@ -220,6 +224,12 @@ export const postToChannel = async (channel: ChannelScope, message: OutgoingMess
     await ensureTenant(config);
 
     const context = await contextOf(channel, config);
+
+    if (context?.member === false)
+    {
+        return { kind: "not-member" };
+    }
+
     const posted = context === undefined
         ? undefined
         : await config.store.addChannelMessage(config.tenantId, { id: randomUUID(), channel, author: { type: "user", userId: person.userId }, text: message.text.trim(), at: now.toISOString() });
@@ -246,7 +256,7 @@ export type Replied =
  * 스레드에 답한다. 부른 구성원의 세션을 잇거나 새로 열고, 아무도 부르지 않으면 그 스레드에서 마지막으로 부른 세션을 잇는다.
  * 없는 메시지면 `missing`, 받는 이가 없으면 `nobody` 다.
  */
-export const replyInThread = async (messageId: string, message: OutgoingMessage, config: KernelConfig): Promise<Replied> =>
+export const replyInThread = async (messageId: string, message: OutgoingMessage, config: KernelConfig): Promise<Replied | { readonly kind: "not-member" }> =>
 {
     if (!fits(message.text))
     {
@@ -259,6 +269,11 @@ export const replyInThread = async (messageId: string, message: OutgoingMessage,
     if (root === undefined || context === undefined)
     {
         return { kind: "missing" };
+    }
+
+    if (!context.member)
+    {
+        return { kind: "not-member" };
     }
 
     const sessions = [...await config.store.listSessions(config.tenantId, { threadIds: [messageId] })]

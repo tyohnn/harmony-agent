@@ -10,7 +10,8 @@ import { asPerson } from "../../../_lib/kernel";
  * 채널 하나(`/api/channels/team/<팀>` · `/api/channels/project/<프로젝트>`). 본문의 메시지와 메시지마다의 스레드를 읽고, 본문에 말을 남긴다.
  *
  * ⚠ 말을 남기면 받는 이(부른 에이전트 · 코디네이터)가 그 메시지 아래 스레드의 세션으로 받는다. 누가 받는지는 커널이 고른다.
- * ⚠ 없는 채널은 404 다.
+ * ⚠ 없는 채널과 볼 수 없는 비공개 채널은 404 다(12b). 구성원이 아니면 말을 남기지 못해 403 과 `reason: "not-member"` 다. 공개 채널이면
+ *    `POST …/join` 으로 들어온다.
  */
 const scopeOf = (kind: string, id: string): ChannelScope | undefined =>
     kind === "team" ? { kind: "team", teamId: id } : kind === "project" ? { kind: "project", projectId: id } : undefined;
@@ -47,6 +48,8 @@ export const POST = asPerson(async (request, { params }: { params: Promise<{ kin
             return Response.json(posted, { status: 201 });
         case "missing":
             return Response.json(MISSING, { status: 404 });
+        case "not-member":
+            return Response.json({ error: "채널에 참여하면 에이전트를 부를 수 있어요.", reason: "not-member" }, { status: 403 });
         case "invalid":
             return Response.json({ error: "보낼 말을 적어 주세요." }, { status: 400 });
     }

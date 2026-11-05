@@ -9,6 +9,7 @@ import { asPerson } from "../../../_lib/kernel";
  * 그 스레드에서 마지막으로 부른 세션을 잇는다.
  *
  * ⚠ 받는 이가 없는 스레드(팀장이 없는 팀 채널에서 아무도 부르지 않은 말)에 아무도 부르지 않고 답하면 409 다.
+ * ⚠ 그 채널의 구성원이 아니면 403 과 `reason: "not-member"` 다(12b).
  */
 export const POST = asPerson(async (request, { params }: { params: Promise<{ id: string }> }, kernel): Promise<Response> =>
 {
@@ -24,6 +25,8 @@ export const POST = asPerson(async (request, { params }: { params: Promise<{ id:
             return Response.json({ error: "받을 에이전트가 없어요. @로 에이전트를 불러 주세요." }, { status: 409 });
         case "missing":
             return Response.json({ error: "스레드가 없어요." }, { status: 404 });
+        case "not-member":
+            return Response.json({ error: "채널에 참여하면 답할 수 있어요.", reason: "not-member" }, { status: 403 });
         case "invalid":
             return Response.json({ error: "보낼 말을 적어 주세요." }, { status: 400 });
     }

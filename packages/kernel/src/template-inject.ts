@@ -154,7 +154,8 @@ export const injectTemplate = async (request: InjectionRequest, config: KernelCo
         return plan;
     }
 
-    const team = await createTeam(plan.team.name, target, now);
+    // ⚠ 넣는 사람은 팀원으로 세우지 않는다. 팀의 사람은 계획의 승인자다
+    const team = await createTeam(plan.team.name, target, now, { joinCreator: false });
 
     if (team === undefined)
     {

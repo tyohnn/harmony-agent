@@ -1,9 +1,11 @@
 import { randomUUID } from "node:crypto";
 
-import { canCoordinate, planProject, type Actor, type Project, type ProjectSpec } from "@os-playground/agents";
+import { canCoordinate, canSeeChannel, isParticipant, planProject, type Actor, type ChannelVisibility, type Project, type ProjectSpec } from "@os-playground/agents";
 
+import { rosterOf } from "./access";
 import { listSessions, type SessionSummary } from "./catalog";
-import { ensureTenant, type KernelConfig } from "./config";
+import { ensureTenant, personOf, type KernelConfig } from "./config";
+import { listTeams } from "./teams";
 import { startSession, type OutgoingMessage } from "./turns";
 
 /**
@@ -16,18 +18,41 @@ import { startSession, type OutgoingMessage } from "./turns";
  * ⚠ **10단계부터 프로젝트는 팀과 함께 연다(`openProject`).** 팀과 프로젝트는 여럿 대 여럿이고, 연 팀은 템플릿을 고를 출처로만
  *    적는다. 진행 담당은 고르지 않으면 연 팀의 팀장 에이전트이고, 참여한 이 가운데서 바꾼다. 팀 없이 여는 `createProject` 는
  *    9단계까지의 프로젝트와 같고 그대로 돈다.
+ * ⚠ **프로젝트 채널은 공개이거나 비공개다(12b).** 목록과 상세는 부르는 쪽이 볼 수 있는 프로젝트만 준다(`canSeeChannel`). 사람이 프로젝트를
+ *    열었는데 그 사람이 참여한 이가 아니면 따로 초대해 구성원으로 세운다. 채널에서 에이전트를 부르려면 구성원이어야 하기 때문이다.
  */
 export type { Project, ProjectMessage } from "@os-playground/agents";
 
-export const getProject = async (id: string, config: KernelConfig): Promise<Project | undefined> => config.store.getProject(config.tenantId, id);
+/** 부르는 쪽이 볼 수 있는 프로젝트. 최근에 연 것이 앞이다 */
+export const listProjects = async (config: KernelConfig): Promise<ReadonlyArray<Project>> =>
+{
+    const roster = await rosterOf(config);
 
-export const listProjects = async (config: KernelConfig): Promise<ReadonlyArray<Project>> => config.store.listProjects(config.tenantId);
+    return roster.projects.filter((project) => canSeeChannel(config.principal, { kind: "project", projectId: project.id }, roster));
+};
 
-export const createProject = async (name: string, config: KernelConfig, now: Date = new Date()): Promise<Project> =>
+/** 프로젝트 하나. 없거나 부르는 쪽이 볼 수 없는 프로젝트면 `undefined` 다(부재) */
+export const getProject = async (id: string, config: KernelConfig): Promise<Project | undefined> => (await listProjects(config)).find((project) => project.id === id);
+
+/** 연 사람이 참여한 이가 아니면 초대해 구성원으로 세운다. 사람 없이 열었으면 그대로다 */
+const withOpener = async (project: Project, config: KernelConfig, now: Date): Promise<Project> =>
+{
+    const person = personOf(config);
+    const opener: Actor | undefined = person === undefined ? undefined : { type: "user", userId: person.userId };
+
+    if (opener === undefined || isParticipant(project, await config.store.listTeams(config.tenantId), opener))
+    {
+        return project;
+    }
+
+    return (await config.store.inviteToProject(config.tenantId, project.id, opener, now.toISOString())) ?? project;
+};
+
+export const createProject = async (name: string, config: KernelConfig, now: Date = new Date(), visibility: ChannelVisibility = "public"): Promise<Project> =>
 {
     await ensureTenant(config);
 
-    const created = await config.store.createProject(config.tenantId, { id: randomUUID(), name: name.trim(), createdAt: now.toISOString(), pinned: true });
+    const created = await config.store.createProject(config.tenantId, { id: randomUUID(), name: name.trim(), createdAt: now.toISOString(), pinned: true, visibility });
 
     // ⚠ 팀 없는 프로젝트는 장부가 거절할 까닭이 없다. 그래도 비면 장부가 어긋난 것이라 조용히 넘기지 않는다
     if (created === undefined)
@@ -35,12 +60,14 @@ export const createProject = async (name: string, config: KernelConfig, now: Dat
         throw new Error("프로젝트를 만들지 못했어요");
     }
 
-    return created;
+    return withOpener(created, config, now);
 };
 
 export interface ProjectOpening extends ProjectSpec
 {
     readonly name: string;
+    /** 프로젝트 채널의 공개 여부. 고르지 않으면 공개다 */
+    readonly visibility?: ChannelVisibility;
 }
 
 export type OpenedProject =
@@ -56,7 +83,8 @@ export const openProject = async (spec: ProjectOpening, config: KernelConfig, no
 {
     await ensureTenant(config);
 
-    const plan = planProject(spec, await config.store.listTeams(config.tenantId));
+    // ⚠ 볼 수 없는 비공개 팀은 없는 팀이다
+    const plan = planProject(spec, await listTeams(config));
 
     if (plan.kind !== "planned")
     {
@@ -70,6 +98,7 @@ export const openProject = async (spec: ProjectOpening, config: KernelConfig, no
         pinned: true,
         teamIds: plan.teamIds,
         originTeamId: plan.originTeamId,
+        visibility: spec.visibility ?? "public",
         ...(plan.coordinator === undefined ? {} : { coordinator: plan.coordinator }),
     });
 
@@ -81,7 +110,7 @@ export const openProject = async (spec: ProjectOpening, config: KernelConfig, no
 
     await config.store.ensureSpace(config.tenantId, { id: randomUUID(), scope: { kind: "project", projectId: project.id }, createdAt: now.toISOString() });
 
-    return { kind: "opened", project };
+    return { kind: "opened", project: await withOpener(project, config, now) };
 };
 
 /** 조직의 사람이나 에이전트를 프로젝트에 따로 초대한다. 그 프로젝트 공간을 읽고 쓰게 되고, 진행 담당으로 고를 수 있다 */

@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
 
-import type { Actor, Team } from "@os-playground/agents";
+import { canSeeChannel, type Actor, type ChannelVisibility, type Team } from "@os-playground/agents";
 
-import { ensureTenant, type KernelConfig } from "./config";
+import { rosterOf } from "./access";
+import { ensureTenant, personOf, type KernelConfig } from "./config";
 
 /**
  * 팀(10단계). 팀은 조직의 사람과 고용한 에이전트(배포)가 함께 있는 상설 단위이고, 팀장 에이전트 하나와 팀 공간 하나를 둔다
@@ -12,15 +13,32 @@ import { ensureTenant, type KernelConfig } from "./config";
  * ⚠ 팀장은 그 팀의 에이전트 팀원 가운데 하나다. 팀원이 아닌 에이전트를 팀장으로 정하면 장부가 `undefined` 로 답하고,
  *    팀장을 팀에서 빼면 팀장 자리가 빈다.
  * ⚠ 누가 팀을 만들고 고칠 수 있는지는 아직 판정하지 않는다. 지금은 창의 사람(로컬 테넌트의 소유자) 하나만 부른다.
+ * ⚠ **팀 채널은 공개이거나 비공개다(12b).** 목록과 상세는 부르는 쪽이 볼 수 있는 팀만 준다(`canSeeChannel`). 비공개 팀은 구성원이 아닌
+ *    사람에게 없는 팀이다. 사람이 팀을 만들면 그 사람이 첫 팀원이 된다. 채널에서 에이전트를 부르려면 구성원이어야 하기 때문이다.
  */
 export type { Actor, Team } from "@os-playground/agents";
 
-export const listTeams = async (config: KernelConfig): Promise<ReadonlyArray<Team>> => config.store.listTeams(config.tenantId);
+/** 부르는 쪽이 볼 수 있는 팀. 만든 차례다 */
+export const listTeams = async (config: KernelConfig): Promise<ReadonlyArray<Team>> =>
+{
+    const roster = await rosterOf(config);
 
-export const getTeam = async (id: string, config: KernelConfig): Promise<Team | undefined> => config.store.getTeam(config.tenantId, id);
+    return roster.teams.filter((team) => canSeeChannel(config.principal, { kind: "team", teamId: team.id }, roster));
+};
 
-/** 팀을 만든다. 이름이 비면 만들지 않는다 */
-export const createTeam = async (name: string, config: KernelConfig, now: Date = new Date()): Promise<Team | undefined> =>
+/** 팀 하나. 없거나 부르는 쪽이 볼 수 없는 팀이면 `undefined` 다(부재) */
+export const getTeam = async (id: string, config: KernelConfig): Promise<Team | undefined> => (await listTeams(config)).find((team) => team.id === id);
+
+/** 팀을 만들 때 고르는 것. 공개 여부의 기본은 공개이고, 만든 사람을 첫 팀원으로 세우는 것이 기본이다 */
+export interface TeamOptions
+{
+    readonly visibility?: ChannelVisibility;
+    /** `false` 면 만든 사람을 팀원으로 세우지 않는다. 템플릿 넣기는 계획의 승인자와 팀원만 세운다 */
+    readonly joinCreator?: boolean;
+}
+
+/** 팀을 만든다. 이름이 비면 만들지 않는다. 공개 여부를 고르지 않으면 공개이고, 사람이 만들면 그 사람이 첫 팀원이다 */
+export const createTeam = async (name: string, config: KernelConfig, now: Date = new Date(), options: TeamOptions = {}): Promise<Team | undefined> =>
 {
     if (name.trim() === "")
     {
@@ -29,7 +47,9 @@ export const createTeam = async (name: string, config: KernelConfig, now: Date =
 
     await ensureTenant(config);
 
-    const team = await config.store.createTeam(config.tenantId, { id: randomUUID(), name: name.trim(), createdAt: now.toISOString() });
+    const created = await config.store.createTeam(config.tenantId, { id: randomUUID(), name: name.trim(), createdAt: now.toISOString(), visibility: options.visibility ?? "public" });
+    const person = options.joinCreator === false ? undefined : personOf(config);
+    const team = person === undefined ? created : (await config.store.addTeamMember(config.tenantId, created.id, { type: "user", userId: person.userId }, now.toISOString())) ?? created;
 
     await config.store.ensureSpace(config.tenantId, { id: randomUUID(), scope: { kind: "team", teamId: team.id }, createdAt: now.toISOString() });
 

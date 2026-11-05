@@ -4,7 +4,7 @@ export { authKind, chooseTenant, gate, kernelOf, prepareAuth, signIn, signOut } 
 export type { Authenticator, SignIn, TenantChoice } from "./auth/gate";
 export { hasSessionCookie, jarOf, LOCAL_SESSION_COOKIE, ORG_COOKIE, serializeCookie } from "./auth/cookies";
 export type { CookieJar, SetCookie } from "./auth/cookies";
-export { NEIGHBOR_TENANT, NEIGHBOR_USER, SEED_ACCOUNTS, SEED_PASSWORD } from "./auth/seed";
+export { COLLEAGUE_USER, NEIGHBOR_TENANT, NEIGHBOR_USER, SEED_ACCOUNTS, SEED_PASSWORD } from "./auth/seed";
 export type { Upload } from "./attachments";
 export type { FileNode, FileRead } from "./files";
 export {
@@ -50,6 +50,8 @@ export type { CoordinatorLine, OpenedProject, Project, ProjectMessage, ProjectOp
 export { callIntoThread, channelFeed, channelMessages, coordinatedBy, postToChannel, replyInThread, UNSTAFFED_NAME } from "./channels";
 export type { ChannelDaySession, ChannelFeed, ChannelMessage, ChannelPost, ChannelScope, Posted, Replied, ThreadReply } from "./channels";
 export { addTeamMember, createTeam, getTeam, listTeams, removeTeamMember, setTeamLead } from "./teams";
+export { channelStanding, joinChannel } from "./channel-access";
+export type { ChannelStanding, Joined } from "./channel-access";
 export type { Actor, Team } from "./teams";
 export { compareTemplateVersions, exportTeam, getTemplate, listTemplates, saveTemplate, teamTemplate, templateVersions } from "./templates";
 export type { SavedTemplate, TeamTemplate, Template, TemplateDiff, TemplateIssue, TemplateRecord, TemplateVersion } from "./templates";

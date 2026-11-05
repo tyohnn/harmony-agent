@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
 
-import type { NoticeSource, Notification } from "@os-playground/agents";
+import { canSeeChannel, canSeeSession, type NoticeSource, type Notification, type Roster } from "@os-playground/agents";
 import { readNotice, type NoticeInput } from "@os-playground/apps";
 
+import { rosterOf, seatOf } from "./access";
 import { ensureTenant, type KernelConfig } from "./config";
 
 /**
@@ -12,6 +13,8 @@ import { ensureTenant, type KernelConfig } from "./config";
  *    적는다. 에이전트의 보고에는 그 세션이 선 채널 · 스레드도 적는다. 판정(그 앱에 `notify` 권한이 있는지, 그 에이전트가 보고해도 되는지)은
  *    올리기 전에 부르는 쪽이 한다.
  * ⚠ 제목은 80자, 본문은 1000자까지다. 넘거나 제목이 비면 올리지 않고 까닭을 돌려준다.
+ * ⚠ **알림은 그 알림이 나온 대화를 볼 수 있는 사람에게만 선다(12b).** 비공개 채널의 코디네이터가 올린 보고나 남의 DM 에서 불린 앱의 알림이
+ *    조직 모두의 받은편지함으로 새지 않게 한다. 나온 세션이 있으면 그 세션을, 세션이 지워졌으면 적힌 채널을 판정하고, 둘 다 없으면 모두 본다.
  */
 export type InboxPost = { readonly ok: true; readonly notification: Notification } | { readonly ok: false; readonly reason: string };
 
@@ -38,10 +41,40 @@ export const postToInbox = async (notice: NoticeInput, source: NoticeSource, con
     return { ok: true, notification };
 };
 
-/** 받은편지함. 최근 것이 앞이다 */
-export const listInbox = async (config: KernelConfig, filter: { readonly unread?: boolean; readonly limit?: number } = {}): Promise<ReadonlyArray<Notification>> =>
-    config.store.listNotifications(config.tenantId, { limit: 100, ...filter });
+/** 부르는 쪽이 그 알림이 나온 대화를 보는가 */
+const seesSource = async (source: NoticeSource, roster: Roster, config: KernelConfig): Promise<boolean> =>
+{
+    const record = source.sessionId === undefined ? undefined : await config.store.getSession(config.tenantId, source.sessionId);
 
-/** 알림 하나를 읽음으로 적는다. 없는 알림은 `undefined` 다 */
+    if (record !== undefined)
+    {
+        return canSeeSession(config.principal, await seatOf(record, config), roster);
+    }
+
+    return source.type !== "session_actor" || source.channel === undefined || canSeeChannel(config.principal, source.channel, roster);
+};
+
+const visible = async (notifications: ReadonlyArray<Notification>, config: KernelConfig): Promise<ReadonlyArray<Notification>> =>
+{
+    if (config.principal.kind === "system" || notifications.length === 0)
+    {
+        return notifications;
+    }
+
+    const roster = await rosterOf(config);
+    const seen = await Promise.all(notifications.map((notification) => seesSource(notification.source, roster, config)));
+
+    return notifications.filter((_, index) => seen[index] === true);
+};
+
+/** 받은편지함. 최근 것이 앞이고, 부르는 쪽이 볼 수 있는 알림만 준다 */
+export const listInbox = async (config: KernelConfig, filter: { readonly unread?: boolean; readonly limit?: number } = {}): Promise<ReadonlyArray<Notification>> =>
+    visible(await config.store.listNotifications(config.tenantId, { limit: 100, ...filter }), config);
+
+/** 알림 하나를 읽음으로 적는다. 없거나 볼 수 없는 알림은 `undefined` 다 */
 export const readNotification = async (id: string, config: KernelConfig, now: Date = new Date()): Promise<Notification | undefined> =>
-    config.store.markNotificationRead(config.tenantId, id, now.toISOString());
+{
+    const found = (await listInbox(config, { limit: 1000 })).find((notification) => notification.id === id);
+
+    return found === undefined ? undefined : config.store.markNotificationRead(config.tenantId, id, now.toISOString());
+};
