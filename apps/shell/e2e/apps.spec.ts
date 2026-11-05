@@ -1,4 +1,4 @@
-import { expect, test, type Frame, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Frame, type FrameLocator, type Locator, type Page } from "@playwright/test";
 
 import { idle, send, transcript } from "./helpers";
 import { SAMPLE_APP_URL } from "./ports";
@@ -11,6 +11,7 @@ import { SAMPLE_APP_URL } from "./ports";
  * ⚠ 화면이 다시 떴는지는 iframe 의 창에 표시를 남겨 두고 본다. 다시 뜨면 문서가 새로 서서 표시가 사라지고, 요소가 바뀌면 그 창을
  *    더는 읽지 못한다.
  * ⚠ 단언한 글과 수치는 앱 녹취 `recordings/20261105-024210.jsonl`(세 차례 중 앞의 둘)에서 왔다. 다시 뜨면 새 녹취에 맞춰 고친다.
+ * ⚠ 화면은 다른 출처의 샌드박스 프록시 iframe 안의 안쪽 iframe 에 선다(7b). 화면의 문서는 두 겹 아래에 있다.
  * ⚠ 읽기 API 는 그 앱의 도구가 불린 차례만 돌려준다. 녹취의 둘째 차례(화면이 보낸 말)는 앱의 도구를 부르지 않아서, 앱이 읽은
  *    마지막 사람의 말은 첫 말이다.
  */
@@ -30,11 +31,15 @@ type Marked = Window & { e2eMark?: string };
 
 const widgets = (page: Page): Locator => transcript(page).locator('[data-slot="app-widget"]');
 
+/** 화면의 문서. 샌드박스 프록시(바깥 iframe) 안의 안쪽 iframe 이다 */
+const viewOf = (widget: Locator): FrameLocator => widget.locator("iframe").contentFrame().locator("iframe").contentFrame();
+
 const frameOf = async (widget: Locator): Promise<Frame> =>
 {
-    const frame = await (await widget.locator("iframe").elementHandle())?.contentFrame();
+    const proxy = await (await widget.locator("iframe").elementHandle())?.contentFrame();
+    const frame = proxy?.childFrames()[0];
 
-    if (frame === null || frame === undefined)
+    if (frame === undefined)
     {
         throw new Error("화면의 iframe 을 찾지 못했다");
     }
@@ -85,8 +90,8 @@ test.describe("앱", () =>
         await expect(board).toHaveAttribute("data-flavor", "mcp-app");
         await expect(list).toHaveAttribute("data-flavor", "openai");
 
-        const boardView = board.locator("iframe").contentFrame();
-        const listView = list.locator("iframe").contentFrame();
+        const boardView = viewOf(board);
+        const listView = viewOf(list);
 
         await expect(boardView.locator("html")).toHaveAttribute("data-active", "mcp");
         await expect(listView.locator("html")).toHaveAttribute("data-active", "openai");

@@ -1,0 +1,171 @@
+import { expect, test, type Frame, type FrameLocator, type Locator, type Page } from "@playwright/test";
+
+import { idle, send, transcript } from "./helpers";
+import { E2E_PORT, SAMPLE_APP_URL } from "./ports";
+
+/**
+ * 7b-1 의 화면: 다른 출처의 샌드박스, ChatGPT 의 모달 · 파일 API, 도구가 끝난 뒤의 글. 7단계와 같은 앱 녹취
+ * `recordings/20261105-024210.jsonl` 의 첫 차례를 재생한다.
+ *
+ * ⚠ 화면의 출처는 `<이름>.sandbox.localhost:<창의 포트>` 다. MCP Apps 틀은 `ui.domain` 을 적어 그 주소에서 지은 이름을, ChatGPT 틀은
+ *    적지 않아 앱 번호로 지은 이름(`app--sample-todo`)을 받는다.
+ * ⚠ 화면의 문서는 프록시(바깥 iframe) 안의 안쪽 iframe 이다.
+ */
+const PROMPT = "할 일 카드 앱으로 「우유 사기」 카드를 만들고, 카드 목록도 보여 줘";
+
+const MANIFEST = {
+    id: "sample-todo",
+    name: "할 일 카드",
+    server: { url: `${SAMPLE_APP_URL}/mcp` },
+    webhook: { url: `${SAMPLE_APP_URL}/webhooks`, events: ["session.started", "session.turn_finished", "app.tool_called", "session.ended"] },
+    permissions: ["conversation.read"],
+};
+
+const BOARD_ORIGIN = `http://sample-todo-example-com.sandbox.localhost:${E2E_PORT}`;
+const LIST_ORIGIN = `http://app--sample-todo.sandbox.localhost:${E2E_PORT}`;
+
+const widgets = (page: Page): Locator => transcript(page).locator('[data-slot="app-widget"]');
+
+const viewOf = (outer: Locator): FrameLocator => outer.locator("iframe").contentFrame().locator("iframe").contentFrame();
+
+const frameOf = async (widget: Locator): Promise<Frame> =>
+{
+    const frame = (await (await widget.locator("iframe").elementHandle())?.contentFrame())?.childFrames()[0];
+
+    if (frame === undefined)
+    {
+        throw new Error("화면의 iframe 을 찾지 못했다");
+    }
+
+    return frame;
+};
+
+/** 첫 말을 보내고 두 화면이 선 뒤의 세션 번호 */
+const open = async (page: Page): Promise<string> =>
+{
+    await send(page, PROMPT);
+    await idle(page);
+    await expect(widgets(page)).toHaveCount(2);
+    await expect(viewOf(widgets(page).nth(1)).getByRole("listitem").filter({ hasText: "우유 사기" })).toBeVisible();
+
+    return new URL(page.url()).pathname.split("/").at(-1) ?? "";
+};
+
+test.describe("앱 화면 7b", () =>
+{
+    test.beforeAll(async ({ request }) =>
+    {
+        expect((await request.post("/api/apps", { data: MANIFEST })).status()).toBe(201);
+    });
+
+    test("화면은 앱마다 다른 출처의 샌드박스 프록시 안에 서서 제 출처의 localStorage 를 쓰고, 제 출처로 요청을 보내며, 창의 쿠키와 문서와 API 에 닿지 못한다", async ({ page, request, baseURL }) =>
+    {
+        await page.context().addCookies([{ name: "host_secret", value: "1", url: baseURL ?? "" }]);
+        await open(page);
+
+        const board = widgets(page).nth(0);
+        const list = widgets(page).nth(1);
+
+        await expect(board.locator("iframe")).toHaveAttribute("src", new RegExp(`^${BOARD_ORIGIN.replace(/\./g, "\\.")}/sandbox\\?t=`));
+        await expect(list.locator("iframe")).toHaveAttribute("src", new RegExp(`^${LIST_ORIGIN.replace(/\./g, "\\.")}/sandbox\\?t=`));
+        await expect(board.locator("iframe")).toHaveAttribute("allow", "clipboard-write");
+
+        const view = await frameOf(board);
+
+        expect(await view.evaluate(() => window.location.origin)).toBe(BOARD_ORIGIN);
+        expect(await view.evaluate(() =>
+        {
+            window.localStorage.setItem("e2e", "저장했어요");
+
+            return window.localStorage.getItem("e2e");
+        })).toBe("저장했어요");
+        expect(await view.evaluate(() => document.cookie)).not.toContain("host_secret");
+        expect(await view.evaluate(() =>
+        {
+            try
+            {
+                return window.top?.document.title ?? "없음";
+            }
+            catch
+            {
+                return "막힘";
+            }
+        })).toBe("막힘");
+
+        // 화면이 보낸 요청에는 Origin: null 이 아니라 화면의 출처가 실린다
+        await viewOf(board).getByRole("button", { name: "출처 확인" }).click();
+        await expect(viewOf(board).getByRole("status")).toHaveText(`출처 · ${BOARD_ORIGIN}`);
+
+        // 다른 앱 · 다른 틀의 화면은 저장소를 나눠 쓰지 않는다
+        expect(await (await frameOf(list)).evaluate(() => window.localStorage.getItem("e2e"))).toBeNull();
+
+        // 화면의 출처로 온 요청은 창의 API 에 닿지 못하고, 창의 출처로 온 프록시 요청은 받지 않는다
+        expect((await request.get("/api/sessions", { headers: { host: `app--sample-todo.sandbox.localhost:${E2E_PORT}` } })).status()).toBe(404);
+        expect((await request.get("/sandbox")).status()).toBe(404);
+    });
+
+    test("window.openai.requestModal 이 대화 위에 같은 앱의 화면을 모달로 띄우고, 화면의 requestClose 와 창의 닫기 단추가 모달을 닫는다", async ({ page }) =>
+    {
+        await open(page);
+
+        const list = viewOf(widgets(page).nth(1));
+        const modal = page.locator('[data-slot="app-widget-modal"]');
+
+        await list.getByRole("button", { name: "자세히 보기" }).click();
+        await expect(modal).toBeVisible();
+
+        const inside = viewOf(modal);
+
+        await expect(inside.getByRole("heading")).toHaveText("자세히 보는 중이에요 · 우유 사기");
+        await inside.getByRole("button", { name: "닫기" }).click();
+        await expect(modal).toHaveCount(0);
+
+        await list.getByRole("button", { name: "자세히 보기" }).click();
+        await expect(modal).toBeVisible();
+        await modal.getByRole("button", { name: "닫기" }).last().click();
+        await expect(modal).toHaveCount(0);
+    });
+
+    test("화면이 올린 파일은 세션의 첨부에 서고, getFileDownloadUrl 의 주소는 서버가 서명해 짧게 살며, 파일 칸이 있는 도구는 서버가 채운 주소로 그 파일을 읽는다", async ({ page, request }) =>
+    {
+        const sessionId = await open(page);
+        const view = viewOf(widgets(page).nth(1));
+        const status = view.getByRole("status");
+
+        await view.locator("#upload").setInputFiles({ name: "memo.txt", mimeType: "text/plain", buffer: Buffer.from("우유 사기 메모") });
+        await expect(status).toHaveText("「memo.txt」 파일을 읽었어요 · 20바이트");
+
+        const fileId = (await status.getAttribute("data-file-id")) ?? "";
+        const url = (await status.getAttribute("data-download-url")) ?? "";
+
+        // 첨부: 작업 폴더의 .attachments/ 와 세션의 파일 목록에 선다
+        expect(JSON.stringify(await (await request.get(`/api/sessions/${sessionId}/files`)).json())).toMatch(/\.attachments\/[^"]*memo\.txt/);
+        expect((await (await request.get(`/api/sessions/${sessionId}/attachments`)).json()).files).toContainEqual(expect.objectContaining({ fileId, fileName: "memo.txt", mimeType: "text/plain", source: "widget" }));
+
+        // 서명한 주소는 내려받기로 열리고, 서명을 바꾸면 받지 못한다
+        expect(url).toContain(`/api/files/${fileId}?`);
+
+        const download = await request.get(url);
+
+        expect(download.status()).toBe(200);
+        expect(await download.text()).toBe("우유 사기 메모");
+        expect(download.headers()["content-disposition"]).toContain("attachment");
+
+        const forged = new URL(url);
+
+        forged.searchParams.set("signature", "forged");
+        expect((await request.get(forged.toString())).status()).toBe(403);
+        forged.searchParams.set("expires", "1");
+        expect((await request.get(forged.toString())).status()).toBe(403);
+    });
+
+    test("앱 도구가 끝난 줄은 도구 설명의 openai/toolInvocation/invoked 글로 선다", async ({ page }) =>
+    {
+        await open(page);
+
+        const group = transcript(page).locator('[data-slot="tool-calls"]').first();
+
+        await group.locator("button").first().click();
+        await expect(group.getByText("카드를 만들었어요", { exact: true })).toBeVisible();
+    });
+});
