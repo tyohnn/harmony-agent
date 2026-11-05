@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { decodeRecording, type SessionEvent } from "@os-playground/session";
+import { decodeRecording, type Recording, type SessionEvent } from "@os-playground/session";
 import { describe, expect, it } from "vitest";
 
 import { autoAllowedTools, callResultOf, widgetWatcher, withAppContext } from "./app-turn";
@@ -24,6 +24,27 @@ const sdkResult = (toolUseId: string) => ({
     parent_tool_use_id: null,
     tool_use_result: { content: "{\"cards\":[{\"id\":\"c1\"}]}", structuredContent: { cards: [{ id: "c1" }] }, _meta: { "sample-todo/size": 1 } },
 });
+
+/** 녹취 파일 하나를 읽는다. 같은 첫 말의 녹취가 여럿이라 이름으로 고른다 */
+const recordingFile = (name: string): Recording =>
+{
+    const root = findRoot(process.cwd());
+    const decoded = decodeRecording(readFileSync(join(root, "recordings", name), "utf8"), { cwd: "/tmp/os-playground/sessions/test", root });
+
+    if (!decoded.ok)
+    {
+        throw new Error(`녹취를 읽지 못했다: ${name}`);
+    }
+
+    return decoded.recording;
+};
+
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
+
+/** SDK 메시지의 `tool_result_meta` 에 적힌 허용의 까닭(`rule` · `classifier`)을 도구 호출 번호마다 모은다 */
+const permissionReasons = (raws: ReadonlyArray<unknown>): Record<string, unknown> => Object.fromEntries(raws.flatMap((raw) =>
+    (isRecord(raw) && Array.isArray(raw.tool_result_meta) ? raw.tool_result_meta : []).flatMap((item: unknown) =>
+        (isRecord(item) && typeof item.id === "string" && isRecord(item.permission_decision) ? [[item.id, item.permission_decision.reason_type]] : []))));
 
 describe("실물 차례의 앱 화면", () =>
 {
@@ -99,21 +120,32 @@ describe("실물 차례의 앱 화면", () =>
 
     it("앱 녹취(11-05)의 SDK 메시지로 화면을 다시 세우면 add_card 의 답에 앱이 실은 _meta 가 남는다", () =>
     {
-        const root = findRoot(process.cwd());
-        const decoded = decodeRecording(readFileSync(join(root, "recordings", "20261105-013642.jsonl"), "utf8"), { cwd: "/tmp/os-playground/sessions/test", root });
-
-        if (!decoded.ok)
-        {
-            throw new Error("녹취를 읽지 못했다");
-        }
-
+        const decoded = recordingFile("20261105-013642.jsonl");
         const meta = { ui: { resourceUri: "ui://sample-todo/board.html" } };
         const watch = widgetWatcher(new Map([["mcp__sample-todo__add_card", { appId: "sample-todo", tool: { name: "add_card", meta }, template: { uri: "ui://sample-todo/board.html", flavor: "mcp-app" as const } }]]));
-        const widgets = decoded.recording.entries
+        const widgets = decoded.entries
             .filter((entry) => entry.event.kind !== "app.widget")
             .flatMap((entry) => watch(entry.event, entry.raw));
 
         expect(widgets).toMatchObject([{ kind: "app.widget", tool: "add_card", result: { _meta: { "sample-todo/size": 2 }, structuredContent: { added: { title: "우유 사기" } } } }]);
+    });
+
+    it("앱 녹취(11-05, 세 차례)에서 읽기만 하는 도구는 규칙으로, 아닌 도구는 자동의 판정으로 허용되었고, 화면이 붙인 문맥은 셋째 차례의 모델 입력 앞에 갔다", () =>
+    {
+        const recording = recordingFile("20261105-024210.jsonl");
+        const events = recording.entries.map((entry) => entry.event);
+        const called = Object.fromEntries(events.flatMap((event) => (event.kind === "tool.called" ? [[event.toolUseId, event.name]] : [])));
+        const reasons = Object.entries(permissionReasons(recording.entries.map((entry) => entry.raw))).map(([id, reason]) => [called[id], reason]);
+        const prompts = events.flatMap((event) => (event.kind === "hook" && event.name === "UserPromptSubmit" && isRecord(event.input) ? [event.input.prompt] : []));
+
+        expect(reasons).toEqual([
+            ["mcp__sample-todo__add_card", "classifier"],
+            ["mcp__sample-todo__list_cards", "rule"],
+            ["mcp__sample-todo__list_cards", "rule"],
+        ]);
+        expect(events.flatMap((event) => (event.kind === "user.said" ? [event.text] : []))).toEqual(["할 일 카드 앱으로 「우유 사기」 카드를 만들고, 카드 목록도 보여 줘", "남은 할 일을 한 줄로 정리해 줘", "그럼 이제 남은 할 일이 뭐야?"]);
+        expect(prompts[2]).toBe("<app-context app=\"sample-todo\">\n사람이 할 일 카드에서 「우유 사기」 카드를 끝냈어요.\n</app-context>\n\n그럼 이제 남은 할 일이 뭐야?");
+        expect(events.find((event) => event.kind === "app.widget")).toMatchObject({ tool: "add_card", result: { _meta: { "sample-todo/size": 1 } } });
     });
 
     it("앱의 도구 중 readOnlyHint 가 참이고 모델이 보는 것만 묻지 않고, 나머지는 세션의 권한 방식과 정의의 도구 정책에 맡긴다", () =>
