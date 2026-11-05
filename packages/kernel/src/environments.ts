@@ -1,0 +1,139 @@
+import { randomUUID } from "node:crypto";
+
+import { defaultEnvironmentDraft, environmentIssues, type Environment, type EnvironmentDraft, type EnvironmentIssue, type Instance } from "@os-playground/agents";
+
+import { readConfig, type KernelConfig } from "./config";
+
+/**
+ * 환경(13단계 가운데 샌드박스 없이 하는 몫). Managed Agents 의 Environment 처럼 따로 있는 객체이고, 배포가 환경을 가리킨다. 세션은 그
+ * 세션이 돈 환경을 적는다: 배포가 연 세션은 그 배포의 환경을, 배포 없는 세션은 조직의 기본 환경을 적는다.
+ *
+ * ⚠ **이 파일과 `computers.ts` 가 테넌트를 읽는 자리는 `tenantOf` 하나다.** 12단계가 프로세스 전역 테넌트(`config.tenantId`)를 요청마다의
+ *    행위자로 옮길 때 여기만 고친다.
+ * ⚠ **기본 환경은 처음 부를 때 선다**(`defaultEnvironmentOf`). 조직을 세우는 자리(로컬 테넌트 · 템플릿을 넣는 조직)가 여럿이라 그 자리마다
+ *    부르지 않고, 기본 환경이 필요한 곳(배포 없는 세션 · 환경을 고르지 않은 고용 · 목록)에서 세운다. 장부가 조직마다 하나로 지킨다.
+ * ⚠ 검사(`environmentIssues`)에 걸리면 만들지도 고치지도 않고 고칠 곳을 돌려준다. Managed Agents 가 400 으로 막는 자리다.
+ * ⚠ 환경을 고쳐도 이미 떠 있는 컴퓨터는 그대로다. 옛 설정인지는 `computers.ts` 가 알린다.
+ */
+export const tenantOf = (config: KernelConfig): string => config.tenantId;
+
+/** 조직의 기본 환경. 없으면 이때 세운다 */
+export const defaultEnvironmentOf = async (config: KernelConfig = readConfig(), now: Date = new Date()): Promise<Environment> =>
+    (await config.store.defaultEnvironment(tenantOf(config)))
+    ?? config.store.ensureDefaultEnvironment(tenantOf(config), { ...defaultEnvironmentDraft(), id: randomUUID(), now: now.toISOString() });
+
+/** 조직의 환경. 기본 환경을 먼저 세우고, 만든 차례로 준다 */
+export const listEnvironments = async (config: KernelConfig = readConfig()): Promise<ReadonlyArray<Environment>> =>
+{
+    await defaultEnvironmentOf(config);
+
+    return config.store.listEnvironments(tenantOf(config));
+};
+
+export const getEnvironment = async (id: string, config: KernelConfig = readConfig()): Promise<Environment | undefined> => config.store.getEnvironment(tenantOf(config), id);
+
+/** 배포가 가리키는 환경. 비었으면(파일 장부의 옛 줄) 조직의 기본 환경이다 */
+export const environmentOfDeployment = async (deployment: Pick<Instance, "environmentId">, config: KernelConfig = readConfig()): Promise<Environment> =>
+    (deployment.environmentId === undefined ? undefined : await config.store.getEnvironment(tenantOf(config), deployment.environmentId)) ?? defaultEnvironmentOf(config);
+
+/** 세션이 적을 환경. 배포가 연 세션은 그 배포의 환경이고, 배포 없는 세션은 조직의 기본 환경이다 */
+export const environmentForSession = async (config: KernelConfig, instanceId?: string): Promise<string> =>
+{
+    const deployment = instanceId === undefined ? undefined : await config.store.getInstance(tenantOf(config), instanceId);
+
+    return deployment?.environmentId ?? (await defaultEnvironmentOf(config)).id;
+};
+
+/** 새 배포가 가리킬 수 있는 환경인지. 없거나 보관했으면 그 까닭이다 */
+export type EnvironmentChoice = { readonly kind: "usable"; readonly environment: Environment } | { readonly kind: "missing" } | { readonly kind: "archived" };
+
+export const chooseEnvironment = async (id: string | undefined, config: KernelConfig = readConfig()): Promise<EnvironmentChoice> =>
+{
+    const environment = id === undefined ? await defaultEnvironmentOf(config) : await config.store.getEnvironment(tenantOf(config), id);
+
+    if (environment === undefined)
+    {
+        return { kind: "missing" };
+    }
+
+    return environment.archivedAt === undefined ? { kind: "usable", environment } : { kind: "archived" };
+};
+
+export type EnvironmentWrite =
+    | { readonly kind: "saved"; readonly environment: Environment }
+    | { readonly kind: "invalid"; readonly issues: ReadonlyArray<EnvironmentIssue> };
+
+/** 이름과 설명의 앞뒤 빈칸을 걷는다. 빈 설명은 없는 설명이다 */
+const trimmed = (draft: EnvironmentDraft): EnvironmentDraft =>
+{
+    const { description, ...rest } = draft;
+    const text = description?.trim() ?? "";
+
+    return { ...rest, name: draft.name.trim(), ...(text === "" ? {} : { description: text }) };
+};
+
+/** 환경을 만든다. 검사에 걸리면 만들지 않고 고칠 곳을 돌려준다 */
+export const createEnvironment = async (draft: EnvironmentDraft, config: KernelConfig = readConfig(), now: Date = new Date()): Promise<EnvironmentWrite> =>
+{
+    const clean = trimmed(draft);
+    const issues = environmentIssues(clean);
+
+    if (issues.length > 0)
+    {
+        return { kind: "invalid", issues };
+    }
+
+    return { kind: "saved", environment: await config.store.createEnvironment(tenantOf(config), { ...clean, id: randomUUID(), now: now.toISOString() }) };
+};
+
+/**
+ * 환경을 고친다. 받은 초안 전체로 바꾸고, 설명을 비우면 지운다. 검사에 걸리면 고치지 않고 고칠 곳을, 보관한 환경이면 `archived` 를,
+ * 없는 환경이면 `undefined` 를 돌려준다.
+ *
+ * ⚠ 버전이 없어서 그 자리에서 바뀐다. 이 환경으로 떠 있는 컴퓨터는 옛 설정이 되고 화면이 알린다.
+ */
+export const updateEnvironment = async (id: string, draft: EnvironmentDraft, config: KernelConfig = readConfig(), now: Date = new Date()): Promise<EnvironmentWrite | "archived" | undefined> =>
+{
+    const clean = trimmed(draft);
+    const issues = environmentIssues(clean);
+
+    if (issues.length > 0)
+    {
+        return { kind: "invalid", issues };
+    }
+
+    const updated = await config.store.updateEnvironment(tenantOf(config), id, { name: clean.name, description: clean.description ?? null, config: clean.config, computer: clean.computer }, now.toISOString());
+
+    return updated === undefined || updated === "archived" ? updated : { kind: "saved", environment: updated };
+};
+
+/** 보관한다. 읽기만 하고 새 배포가 가리키지 못한다. 이미 가리키는 배포와 세션은 그대로 간다. 기본 환경은 `default` 다 */
+export const archiveEnvironment = async (id: string, config: KernelConfig = readConfig(), now: Date = new Date()): Promise<Environment | "default" | undefined> =>
+    config.store.archiveEnvironment(tenantOf(config), id, now.toISOString());
+
+/** 지운다. 가리키는 배포나 세션이 있으면 `in_use`, 기본 환경이면 `default` 다 */
+export const deleteEnvironment = async (id: string, config: KernelConfig = readConfig()): Promise<"deleted" | "in_use" | "default" | undefined> =>
+    config.store.deleteEnvironment(tenantOf(config), id);
+
+/** 이 환경을 가리키는 배포. 환경을 적지 않은 옛 배포는 기본 환경의 배포로 센다 */
+export const environmentDeployments = async (environment: Pick<Environment, "id" | "isDefault">, config: KernelConfig = readConfig()): Promise<ReadonlyArray<Instance>> =>
+    (await config.store.listInstances(tenantOf(config))).filter((deployment) => (deployment.environmentId === undefined ? environment.isDefault : deployment.environmentId === environment.id));
+
+export type DeploymentEnvironmentResult = Instance | "archived" | "environment_missing" | "environment_archived" | undefined;
+
+/**
+ * 배포가 가리키는 환경을 바꾼다. 보관한 배포는 `archived`, 없거나 보관한 환경은 그 까닭이다.
+ *
+ * ⚠ 떠 있는 컴퓨터는 바뀌지 않는다. 다시 띄우기 전까지 옛 환경으로 떠 있고, 화면이 알린다.
+ */
+export const setDeploymentEnvironment = async (id: string, environmentId: string, config: KernelConfig = readConfig(), now: Date = new Date()): Promise<DeploymentEnvironmentResult> =>
+{
+    const choice = await chooseEnvironment(environmentId, config);
+
+    if (choice.kind !== "usable")
+    {
+        return choice.kind === "missing" ? "environment_missing" : "environment_archived";
+    }
+
+    return config.store.updateInstance(tenantOf(config), id, { environmentId }, now.toISOString());
+};

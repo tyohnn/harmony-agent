@@ -29,6 +29,8 @@ export type { DeploymentSpec, InstanceMemory } from "./sessions";
 export { deploymentRuns, hookSecret, receiveHook, setDeploymentStatus, setHookTarget, tick, wakeByEvent } from "./sessions";
 export { startScheduler, tickClock } from "./scheduler";
 export type { ClockTick } from "./scheduler";
+export { archiveEnvironment, chooseEnvironment, createEnvironment, defaultEnvironmentOf, deleteEnvironment, environmentDeployments, getEnvironment, listEnvironments, setDeploymentEnvironment, updateEnvironment } from "./environments";
+export type { DeploymentEnvironmentResult, EnvironmentChoice, EnvironmentWrite } from "./environments";
 export { recordThreadTurn, tickChannelDays } from "./channel-wake";
 export type { EventResult, HookResult, StatusResult, WakeEvent } from "./sessions";
 export type { HookHeaders, HookVerdict } from "./hooks";

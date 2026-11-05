@@ -7,6 +7,7 @@ import { listApps } from "./apps";
 import { saveAttachments, type Upload } from "./attachments";
 import { workspaceChanges } from "./changes";
 import { ensureTenant, readConfig, type KernelConfig, type KernelMode } from "./config";
+import { environmentForSession } from "./environments";
 import { definitionOptions, pullMemory, pushMemory } from "./instances";
 import { runReal } from "./real";
 import { findRecording, openRecorder } from "./recordings";
@@ -32,6 +33,7 @@ import { prepareWorkspace } from "./workspace";
  *    모델 입력 앞에 붙인다. 사람의 말(`user.said`)은 그대로라 재생도 같은 말로 차례를 맞춘다.
  * ⚠ **배포가 연 세션의 실물 차례에는 시스템 도구의 `os` 서버를 붙인다**(`system-tools/turn.ts`). 배포 없이 연 세션에는 붙이지 않는다.
  *    재생 차례는 도구를 돌리지 않고, 재생에서도 도는 시스템 도구(`replays`, 받은편지함 보고)만 녹취의 입력으로 처리기를 다시 부른다.
+ * ⚠ **세션은 그 세션이 돈 환경을 적는다**(`environments.ts`). 배포가 연 세션은 그 배포의 환경을, 배포 없는 세션은 조직의 기본 환경을 적는다.
  * ⚠ **채널 스레드의 세션이면 차례마다 브리핑을 짓는다**(`channel-briefing.ts`). 첫 차례는 채널 · 캔버스 · 요약 · 스레드의 지금까지,
  *    다음 차례는 그 뒤 다른 세션에 새로 온 말이다. `channel.briefed` 로 남기고 실물 차례의 모델 입력 맨 앞에 붙인다.
  */
@@ -255,7 +257,8 @@ export const startSession = async (message: OutgoingMessage, config: KernelConfi
 
     await ensureTenant(config);
 
-    const record = await config.store.createSession({ id, tenantId: config.tenantId, header: { ...header, mode: config.mode }, createdAt: now.toISOString(), ...options });
+    const environmentId = await environmentForSession(config, options.instanceId);
+    const record = await config.store.createSession({ id, tenantId: config.tenantId, header: { ...header, mode: config.mode }, createdAt: now.toISOString(), ...options, environmentId });
     const [places, instance] = await Promise.all([placesOf(config, record), bindingOf(config, record)]);
 
     if (record.instanceId === undefined)
