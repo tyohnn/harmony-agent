@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { blankConfig, memoryStore, type OutboundEvent } from "@os-playground/agents";
 import { encodeLine, type RecordingEntry, type SessionEvent } from "@os-playground/session";
@@ -12,7 +12,7 @@ import { signHook } from "./hooks";
 import { createAgent, hire, type DeploymentSpec } from "./instances";
 import { onDeploymentEvent } from "./outbound";
 import { flushSession, forgetSessions, subscribe } from "./sessions";
-import { deploymentRuns, hookSecret, receiveHook, runDeployment, setDeploymentStatus, tick, wakeByEvent } from "./wake";
+import { deploymentRuns, hookSecret, receiveHook, runDeployment, setDeploymentStatus, startScheduler, tick, wakeByEvent } from "./wake";
 
 /**
  * 깨우기(8단계). 일정 하나와 웹훅 하나가 배포의 세션을 연다. 시계는 넣어 주고, 차례는 녹취 재생으로 돌려 실물 모델을 부르지 않는다.
@@ -281,5 +281,32 @@ describe("깨우기", () =>
 
         expect(await hire(agent.id, { name: "틀린 cron", schedule: { type: "cron", expression: "0 9 * *", timezone: "Asia/Seoul" } }, config, HIRED)).toBeUndefined();
         expect(await hire(agent.id, { name: "틀린 시간대", schedule: { type: "cron", expression: "0 9 * * *", timezone: "서울" } }, config, HIRED)).toBeUndefined();
+    });
+});
+
+describe("서버 안의 시계", () =>
+{
+    it("할 일을 차례로 부르고, 하나가 실패해도 다음 할 일을 부른다", async () =>
+    {
+        const calls: Array<string> = [];
+        const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
+        const stop = startScheduler({
+            intervalMs: 5,
+            jobs: [
+                async () =>
+                {
+                    calls.push("배포");
+                    throw new Error("일정을 읽지 못했다");
+                },
+                async () =>
+                {
+                    calls.push("채널");
+                },
+            ],
+        });
+
+        await vi.waitFor(() => expect(calls.slice(0, 4)).toEqual(["배포", "채널", "배포", "채널"]));
+        stop();
+        errors.mockRestore();
     });
 });

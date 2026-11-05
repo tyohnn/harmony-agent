@@ -26,7 +26,9 @@ export {
 } from "./sessions";
 export { agentVersions, createAgent, getAgent, getInstance, hire, instanceMemory, listAgents, listInstances, updateAgent } from "./sessions";
 export type { DeploymentSpec, InstanceMemory } from "./sessions";
-export { deploymentRuns, hookSecret, receiveHook, setDeploymentStatus, setHookTarget, startScheduler, tick, wakeByEvent } from "./sessions";
+export { deploymentRuns, hookSecret, receiveHook, setDeploymentStatus, setHookTarget, tick, wakeByEvent } from "./sessions";
+export { startScheduler } from "./scheduler";
+export { recordThreadTurn, tickChannelDays } from "./channel-wake";
 export type { EventResult, HookResult, StatusResult, WakeEvent } from "./sessions";
 export type { HookHeaders, HookVerdict } from "./hooks";
 export { signHook } from "./hooks";

@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import { appWakeEvent } from "@os-playground/apps";
+import type { TurnOptions } from "@os-playground/session";
 import { acceptsTrigger, announcesRun, dueAt, hookMessage, outboundEvent, pausesOn, runEventType, statusAfter, statusEventType, type DeploymentEventType, type DeploymentRun, type DeploymentStatus, type HookTarget, type Instance, type PausedReason, type RunError, type RunOutcome, type RunSource, type RunTrigger, type StatusAction } from "@os-playground/agents";
 
 import { detachAppEvents } from "./app-events";
@@ -255,6 +256,10 @@ export interface WakeEvent
     readonly target?: HookTarget;
     /** 설치한 앱이 깨웠으면 그 앱. MCP Events 의 사건이면 본문이 `app-event.json`, 앱이 청한 다시 깨우기면 `app-schedule.json` 으로 붙는다 */
     readonly source?: RunSource;
+    /** 본문을 붙일 첨부 파일의 이름(확장자 없이). 없으면 `webhook` 이고, 앱이 깨웠으면 `app-event` · `app-schedule` 다 */
+    readonly attachment?: string;
+    /** 깨운 차례의 모델 · 노력 · 권한 방식. 없으면 커널의 기본값이다 */
+    readonly options?: TurnOptions;
 }
 
 /**
@@ -279,11 +284,11 @@ export const wakeByEvent = async (deploymentId: string, event: WakeEvent, config
         return { kind: "inactive", status: deployment.status };
     }
 
-    const { parsed, uploads } = payloadOf(event.body, event.source === undefined ? "webhook" : event.source.type === "app_schedule" ? "app-schedule" : "app-event");
+    const { parsed, uploads } = payloadOf(event.body, event.attachment ?? (event.source === undefined ? "webhook" : event.source.type === "app_schedule" ? "app-schedule" : "app-event"));
     const text = event.text ?? hookMessage(deployment.initialMessage, parsed);
     const target = event.target ?? deployment.hookTarget;
     const keys = { eventId: event.id, ...(event.source === undefined ? {} : { source: event.source }) };
-    const run = await runOnce(deployment, "webhook", keys, async () => (text === undefined ? { error: MISSING_MESSAGE } : deliver(deployment, { text, uploads }, target, config)), config, now);
+    const run = await runOnce(deployment, "webhook", keys, async () => (text === undefined ? { error: MISSING_MESSAGE } : deliver(deployment, { text, uploads, ...(event.options === undefined ? {} : { options: event.options }) }, target, config)), config, now);
 
     return run === undefined ? { kind: "duplicate" } : { kind: "ran", run };
 };
@@ -342,13 +347,16 @@ export const deploymentRuns = async (id: string, config: KernelConfig = readConf
 const holder = globalThis as typeof globalThis & { osPlaygroundScheduler?: () => void };
 
 /**
- * 서버 안에서 일정을 깨운다. `intervalMs` 마다 `tick` 을 부르고, 앞의 깨우기가 아직 돌면 이번 것은 건너뛴다. 돌려준 함수로 멈춘다.
+ * 서버 안에서 일정을 깨운다. `intervalMs` 마다 할 일(`jobs`, 기본은 `tick` 하나)을 차례로 부르고, 앞의 깨우기가 아직 돌면 이번 것은
+ * 건너뛴다. 할 일 하나가 실패해도 다음 할 일은 돈다. 돌려준 함수로 멈춘다.
  *
  * ⚠ 로컬 개발용이다. 한 프로세스에 하나만 돈다(`globalThis`). 다시 부르면 앞의 것을 멈추고 새로 건다.
  */
-export const startScheduler = (options: { readonly intervalMs?: number } = {}): (() => void) =>
+export const startScheduler = (options: { readonly intervalMs?: number; readonly jobs?: ReadonlyArray<() => Promise<unknown>> } = {}): (() => void) =>
 {
     holder.osPlaygroundScheduler?.();
+
+    const jobs = options.jobs ?? [() => tick()];
 
     let running = false;
     const timer = setInterval(() =>
@@ -359,8 +367,7 @@ export const startScheduler = (options: { readonly intervalMs?: number } = {}): 
         }
 
         running = true;
-        void tick()
-            .catch((error: unknown) => console.error("[kernel] 일정을 깨우지 못했어요", error))
+        void jobs.reduce<Promise<unknown>>((previous, job) => previous.then(() => job()).catch((error: unknown) => console.error("[kernel] 일정을 깨우지 못했어요", error)), Promise.resolve())
             .finally(() =>
             {
                 running = false;

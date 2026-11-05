@@ -11,6 +11,7 @@ import { definitionOptions, pullMemory, pushMemory } from "./instances";
 import { runReal } from "./real";
 import { findRecording, openRecorder } from "./recordings";
 import { briefingFor } from "./channel-briefing";
+import { recordThreadTurn } from "./channel-wake";
 import { bindingOf, contextOf, live, loadSession, persister, placesOf, sdkVersion, type LiveSession, type PreparedMessage, type QueuedItem, type TurnHandle } from "./registry";
 import { runReplay } from "./replay";
 import type { RunContext } from "./run";
@@ -96,6 +97,7 @@ const runTurn = (session: LiveSession, config: KernelConfig, message: PreparedMe
     const context = contextOf(session, message.text, abort.signal);
     const index = session.events.filter((timed) => timed.event.kind === "user.said").length;
     const appContext = fold(session.events.map((timed) => timed.event)).appContext;
+    const start = session.events.length;
 
     session.turn = handle;
     context.emit({
@@ -193,9 +195,21 @@ const runTurn = (session: LiveSession, config: KernelConfig, message: PreparedMe
         }
     };
 
+    // ⚠ 채널 스레드의 차례가 답으로 끝나면 일지 · 스레드 파일을 쓰고 코디네이터를 깨운다. 실패해도 세션은 그대로 간다
+    const settleThread = async (): Promise<void> =>
+    {
+        if (abort.signal.aborted || !session.events.slice(start).some((timed) => timed.event.kind === "session.finished"))
+        {
+            return;
+        }
+
+        await recordThreadTurn(session.id, config).catch((error: unknown) => console.error(`[kernel] 채널 일지를 쓰지 못했어요(${session.id})`, error));
+    };
+
     void run()
         .catch((error: unknown) => context.emit({ kind: "session.failed", message: error instanceof Error ? error.message : String(error) }))
         .then(syncMemory)
+        .then(settleThread)
         .finally(() =>
         {
             if (abort.signal.aborted)
