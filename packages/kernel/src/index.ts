@@ -31,3 +31,5 @@ export { coordinatorLines, createProject, getProject, inviteToProject, listProje
 export type { CoordinatorLine, OpenedProject, Project, ProjectMessage, ProjectOpening } from "./projects";
 export { addTeamMember, createTeam, getTeam, listTeams, removeTeamMember, setTeamLead } from "./teams";
 export type { Actor, Team } from "./teams";
+export { driveFileHistory, listSpace, readDriveFile, writeDriveFile } from "./drive";
+export type { DriveCaller, DriveChange, DriveEntry, DriveFile, DriveWrite, FileVersion, SpaceScope } from "./drive";

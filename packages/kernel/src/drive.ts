@@ -1,0 +1,169 @@
+import { randomUUID } from "node:crypto";
+
+import { canRead, canWrite, fitsDrive, validDrivePath, type Actor, type DriveEntry, type DriveFile, type FileAuthor, type FileVersion, type Roster, type SpaceScope } from "@os-playground/agents";
+
+import { readConfig, type KernelConfig } from "./config";
+
+/**
+ * 서버의 드라이브 API(10단계). 조직 드라이브의 공간(공용 · 팀 · 프로젝트)을 나열하고, 파일을 읽고, 새 판을 쓰고, 내력을 본다
+ * (`docs/decisions/2026-11-05-앱의-데이터와-에이전트의-컴퓨터와-프로젝트-드라이브의-모양.md` 3 · 4번).
+ *
+ * ⚠ **쓰기는 모두 여기를 지난다.** 에이전트의 샌드박스에는 공간이 읽기 전용으로 붙고, 결과는 이 API 로 쓴다. 그래서 누가 무엇을
+ *    썼는지가 판에 남는다.
+ * ⚠ **판정은 도메인의 `canRead` · `canWrite` 하나다.** 이 파일은 부른 이를 판정받는 쪽(사람 · 배포)으로 옮기고, 판정에 쓸 명부를
+ *    장부에서 읽어 넘길 뿐이다. 세션은 그 세션을 연 배포의 자격으로 부르고, 배포 없이 연 세션은 아무 공간도 읽지 못한다.
+ * ⚠ **읽지 못하는 공간은 없는 것으로 답한다(`undefined`).** 읽을 수 있지만 쓰지 못하는 공간에만 쓰기를 거절한다(`denied`).
+ * ⚠ 공간은 처음 쓸 때 선다. 아직 아무도 쓰지 않은 공간은 빈 목록이다.
+ */
+export type { DriveEntry, DriveFile, FileVersion, SpaceScope } from "@os-playground/agents";
+
+/** 드라이브를 부른 이. 창의 사람이거나, 배포가 연 세션이다. 앱(`app_actor`)은 7단계의 `drive.*` 권한과 함께 들인다 */
+export type DriveCaller =
+    | { readonly type: "user_actor"; readonly userId: string }
+    | { readonly type: "session_actor"; readonly sessionId: string };
+
+export type DriveWrite =
+    | { readonly kind: "written"; readonly version: FileVersion }
+    | { readonly kind: "unchanged" }
+    | { readonly kind: "conflict" }
+    | { readonly kind: "invalid" }
+    | { readonly kind: "denied" };
+
+interface Caller
+{
+    readonly actor: Actor;
+    readonly author: FileAuthor;
+}
+
+/** 부른 이를 판정받는 쪽과 판에 적을 쓴 이로 옮긴다. 배포 없이 연 세션과 없는 세션은 `undefined` 다 */
+const resolve = async (by: DriveCaller, config: KernelConfig): Promise<Caller | undefined> =>
+{
+    if (by.type === "user_actor")
+    {
+        return { actor: { type: "user", userId: by.userId }, author: by };
+    }
+
+    const session = await config.store.getSession(config.tenantId, by.sessionId);
+
+    return session?.instanceId === undefined
+        ? undefined
+        : { actor: { type: "instance", instanceId: session.instanceId }, author: { type: "session_actor", sessionId: by.sessionId, instanceId: session.instanceId } };
+};
+
+/** 판정에 쓸 조직의 명부. 프로젝트 공간이면 그 프로젝트 하나만 싣는다 */
+const rosterFor = async (scope: SpaceScope, config: KernelConfig): Promise<Roster> =>
+{
+    const [members, instances, teams, project] = await Promise.all([
+        config.store.listMembers(config.tenantId),
+        config.store.listInstances(config.tenantId),
+        config.store.listTeams(config.tenantId),
+        scope.kind === "project" ? config.store.getProject(config.tenantId, scope.projectId) : Promise.resolve(undefined),
+    ]);
+
+    return { members, instanceIds: instances.map((instance) => instance.id), teams, projects: project === undefined ? [] : [project] };
+};
+
+interface Access
+{
+    readonly caller: Caller;
+    readonly writable: boolean;
+}
+
+/** 읽을 수 있으면 부른 이와 쓸 수 있는지를, 읽지 못하면 `undefined` 를 돌려준다 */
+const access = async (scope: SpaceScope, by: DriveCaller, config: KernelConfig): Promise<Access | undefined> =>
+{
+    const [caller, roster] = await Promise.all([resolve(by, config), rosterFor(scope, config)]);
+
+    return caller === undefined || !canRead(roster, caller.actor, scope) ? undefined : { caller, writable: canWrite(roster, caller.actor, scope) };
+};
+
+/** 공간의 지금 파일. 경로 차례이고 내용은 싣지 않는다 */
+export const listSpace = async (scope: SpaceScope, by: DriveCaller, config: KernelConfig = readConfig()): Promise<ReadonlyArray<DriveEntry> | undefined> =>
+{
+    if (await access(scope, by, config) === undefined)
+    {
+        return undefined;
+    }
+
+    const space = await config.store.getSpace(config.tenantId, scope);
+
+    return space === undefined ? [] : config.store.listDriveFiles(config.tenantId, space.id);
+};
+
+export const readDriveFile = async (scope: SpaceScope, path: string, by: DriveCaller, config: KernelConfig = readConfig()): Promise<DriveFile | undefined> =>
+{
+    const space = await access(scope, by, config) === undefined ? undefined : await config.store.getSpace(config.tenantId, scope);
+
+    return space === undefined ? undefined : config.store.readDriveFile(config.tenantId, space.id, path);
+};
+
+export const driveFileHistory = async (scope: SpaceScope, path: string, by: DriveCaller, config: KernelConfig = readConfig()): Promise<ReadonlyArray<FileVersion> | undefined> =>
+{
+    if (await access(scope, by, config) === undefined)
+    {
+        return undefined;
+    }
+
+    const space = await config.store.getSpace(config.tenantId, scope);
+
+    return space === undefined ? [] : config.store.driveFileVersions(config.tenantId, space.id, path);
+};
+
+/** 쓸 것. 내용이 `null` 이면 지운다. 기준 판을 주면 그 사이 남이 고친 파일은 덮지 않는다(처음 쓰는 파일은 0) */
+export interface DriveChange
+{
+    readonly path: string;
+    readonly content: string | null;
+    readonly baseVersion?: number;
+}
+
+/**
+ * 파일 하나를 새 판으로 쓴다. 읽지 못하는 공간은 `undefined`, 읽기만 하는 공간은 `denied`, 쓸 수 없는 경로나 1MB 를 넘는
+ * 내용은 `invalid` 다.
+ */
+export const writeDriveFile = async (scope: SpaceScope, change: DriveChange, by: DriveCaller, config: KernelConfig = readConfig(), now: Date = new Date()): Promise<DriveWrite | undefined> =>
+{
+    const granted = await access(scope, by, config);
+
+    if (granted === undefined)
+    {
+        return undefined;
+    }
+
+    if (!granted.writable)
+    {
+        return { kind: "denied" };
+    }
+
+    if (!validDrivePath(change.path) || (change.content !== null && !fitsDrive(change.content)))
+    {
+        return { kind: "invalid" };
+    }
+
+    const space = await config.store.ensureSpace(config.tenantId, { id: randomUUID(), scope, createdAt: now.toISOString() });
+
+    if (space === undefined)
+    {
+        return undefined;
+    }
+
+    const outcome = await config.store.writeDriveFile(config.tenantId, space.id, {
+        id: randomUUID(),
+        path: change.path,
+        content: change.content,
+        author: granted.caller.author,
+        now: now.toISOString(),
+        ...(change.baseVersion === undefined ? {} : { baseVersion: change.baseVersion }),
+    });
+
+    switch (outcome)
+    {
+        case undefined:
+            return undefined;
+        case "unchanged":
+        case "conflict":
+            return { kind: outcome };
+        default:
+            return { kind: "written", version: outcome };
+    }
+};
