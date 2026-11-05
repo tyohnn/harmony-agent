@@ -46,10 +46,10 @@ describe("채널의 주소", () =>
 
 describe("맨 위 겹의 묶음", () =>
 {
-    const teams = [{ id: "t-2", name: "콘텐츠" }, { id: "t-1", name: "디자인" }];
+    const teams = [{ id: "t-2", name: "콘텐츠" }, { id: "t-1", name: "디자인", visibility: "private" as const }];
     const projects = [
-        { id: "p-2", name: "나중 캠페인", pinned: false, teamIds: ["t-1", "t-2"] },
-        { id: "p-1", name: "가을 캠페인", pinned: false, teamIds: ["t-2", "t-gone"] },
+        { id: "p-2", name: "나중 캠페인", pinned: false, teamIds: ["t-1", "t-2"], visibility: "private" as const },
+        { id: "p-1", name: "가을 캠페인", pinned: false, teamIds: ["t-2", "t-gone"], visibility: "public" as const },
         { id: "p-3", name: "옛 프로젝트", pinned: true, teamIds: [] },
     ];
     const deployments = [{ id: "d-2", name: "리서처" }, { id: "d-1", name: "카피라이터" }];
@@ -64,9 +64,9 @@ describe("맨 위 겹의 묶음", () =>
     ];
     const sections = sidebarSections({ teams, projects, deployments, sessions });
 
-    it("팀은 팀마다 한 줄이고 이름 차례다", () =>
+    it("팀은 팀마다 한 줄이고 이름 차례이며, 비공개 팀은 닫힌 채널이다", () =>
     {
-        expect(sections.teams.map((team) => team.name)).toEqual(["디자인", "콘텐츠"]);
+        expect(sections.teams.map((team) => [team.name, team.closed])).toEqual([["디자인", true], ["콘텐츠", false]]);
     });
 
     it("채널은 고정한 것이 먼저, 그다음 이름 차례이고, 참여한 팀을 배지로 단다", () =>
@@ -75,10 +75,10 @@ describe("맨 위 겹의 묶음", () =>
         expect(sections.channels.find((channel) => channel.id === "p-2")?.teams.map((team) => team.name)).toEqual(["디자인", "콘텐츠"]);
     });
 
-    it("지운 팀은 배지에서 빠지고, 팀이 없는 옛 프로젝트는 닫힌 채널이다", () =>
+    it("지운 팀은 배지에서 빠지고, 비공개 프로젝트만 닫힌 채널이다. 공개 여부가 없는 옛 프로젝트는 공개다", () =>
     {
         expect(sections.channels.find((channel) => channel.id === "p-1")?.teams).toEqual([{ id: "t-2", name: "콘텐츠" }]);
-        expect(sections.channels.map((channel) => channel.closed)).toEqual([true, false, false]);
+        expect(sections.channels.map((channel) => channel.closed)).toEqual([false, false, true]);
     });
 
     it("배포마다 DM 한 줄이고, 프로젝트 밖에서 그 배포와 나눈 마지막 세션으로 간다", () =>

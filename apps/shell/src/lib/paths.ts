@@ -161,6 +161,7 @@ export const paths = {
     driveHistoryApi: (space: SpaceScope, path: string): string => `/api/drive/history?space=${enc(spaceParam(space))}&path=${enc(path)}`,
     /** 채널 하나의 본문과 스레드, 본문에 말 남기기 */
     channelApi: (kind: "team" | "project", id: string): string => `/api/channels/${kind}/${enc(id)}`,
+    channelJoinApi: (kind: "team" | "project", id: string): string => `/api/channels/${kind}/${enc(id)}/join`,
     /** 채널 스레드에 답하기. 번호는 스레드의 뿌리 메시지다 */
     threadMessagesApi: (messageId: string): string => `/api/threads/${enc(messageId)}/messages`,
     /** 템플릿 목록과 만들기(팀을 뽑거나 내용을 그대로) */

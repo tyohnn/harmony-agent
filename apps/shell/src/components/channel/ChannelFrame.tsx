@@ -13,7 +13,7 @@ import { Bell, Hash, Lock, Plus, Search, Star } from "@os-playground/ui/icons";
  * (메시지 · 캔버스 · 파일 및 링크 · 「+」), 그리고 고른 탭의 본문. 「팀장의 하루」(프로젝트 채널은 「진행 담당의 하루」)는 코디네이터의
  * 하루치 채널 세션을 여는 자리다(10c-4).
  *
- * ⚠ 팀 채널은 🔒(팀원만), 프로젝트 채널은 #(함께하는 팀 모두)이고, 팀 없이 연 옛 프로젝트는 🔒 다.
+ * ⚠ 공개 채널은 #, 비공개 채널은 🔒 다(12b). 팀 채널이든 프로젝트 채널이든 같다.
  * ⚠ ☆ 는 프로젝트 채널의 고정이다. 고정할 수 없는 채널(팀 채널)은 ☆ 를 꺼 둔다.
  * ⚠ 알림 · 채널 안 찾기 · 탭 더하기는 자리만 세웠다(꺼 둠). 쓸 수 있게 되면 켠다(`docs/findings.md`).
  */
@@ -36,7 +36,7 @@ function Idle({ label, children }: { readonly label: string; readonly children: 
 }
 
 export function ChannelFrame({ closed, name, starred, onStar, days, members, menu, tabs, value, onValueChange }: {
-    /** 🔒 로 선다(팀 채널 · 팀 없이 연 옛 프로젝트) */
+    /** 🔒 로 선다(비공개 채널) */
     readonly closed: boolean;
     readonly name: string;
     /** 고정 여부. `undefined` 면 ☆ 를 꺼 둔다 */

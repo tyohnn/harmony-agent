@@ -10,13 +10,14 @@ import { FileText, Folder, MessageCircle } from "@os-playground/ui/icons";
 import { DriveBrowser } from "@/components/drive/DriveBrowser";
 import { RightPanels } from "@/components/panels/RightPanels";
 import { storedOptions } from "@/components/session/useCapabilities";
-import { channelFeed, postToChannel, replyInThread, type ChannelFeed, type ChannelKind } from "@/lib/channelApi";
+import { channelFeed, joinChannel, postToChannel, replyInThread, type ChannelFeed, type ChannelKind } from "@/lib/channelApi";
 import { listSpace, type DriveEntry } from "@/lib/driveApi";
 
 import { CanvasTab } from "./CanvasTab";
 import { ChannelComposer } from "./ChannelComposer";
 import { ChannelFrame } from "./ChannelFrame";
 import { DaySessions } from "./DaySessions";
+import { JoinBar } from "./JoinBar";
 import { MessageList, type ChannelItem } from "./MessageList";
 import { ThreadPane } from "./ThreadPane";
 
@@ -33,13 +34,14 @@ import { ThreadPane } from "./ThreadPane";
  *    본문이 그 카드로 덮인다. 「파일 및 링크」와 캔버스 탭의 「요약」에서 본다.
  * ⚠ 코디네이터가 있으면 머리에 그 코디네이터의 채널 세션(10c-4, 채널마다 하루에 하나)을 여는 「팀장의 하루」 · 「진행 담당의 하루」가
  *    선다(`DaySessions`).
+ * ⚠ **채널은 공개이거나 비공개다(12b).** 머리의 #/🔒 는 서버가 준 공개 여부를 따른다. 들어온 사람이 구성원이 아니면 본문과 스레드의 입력칸
+ *    대신 「채널에 참여」 막대가 선다(`JoinBar`). 에이전트를 부르려면 구성원이어야 해서다.
  */
 const POLL_MS = 2000;
 
-export function ChannelScreen({ kind, id, closed, starred, onStar, members, menu, intro, system, onMissing }: {
+export function ChannelScreen({ kind, id, starred, onStar, members, menu, intro, system, onMissing, onJoined }: {
     readonly kind: ChannelKind;
     readonly id: string;
-    readonly closed: boolean;
     readonly starred?: boolean;
     readonly onStar?: () => void;
     readonly members: ReactNode;
@@ -50,6 +52,8 @@ export function ChannelScreen({ kind, id, closed, starred, onStar, members, menu
     readonly system: ReadonlyArray<ChannelItem>;
     /** 채널이 없을 때 그리는 것 */
     readonly onMissing: ReactNode;
+    /** 들어온 사람이 채널에 참여했다. 구성원 수 같은 머리의 것을 다시 읽는다 */
+    readonly onJoined?: () => void;
 })
 {
     const [feed, setFeed] = useState<ChannelFeed | undefined | null>(null);
@@ -88,10 +92,21 @@ export function ChannelScreen({ kind, id, closed, starred, onStar, members, menu
     ].sort((left, right) => left.at.localeCompare(right.at));
     const open = feed?.posts.find((post) => post.id === thread);
     const name = feed?.name ?? "";
+    const join = async (): Promise<boolean> =>
+    {
+        const sent = await joinChannel(kind, id);
+
+        setError(sent.ok ? null : sent.error);
+        load();
+        onJoined?.();
+
+        return sent.ok;
+    };
+    const blocked = feed === null || feed.member ? undefined : <JoinBar canJoin={feed.canJoin} onJoin={join} />;
 
     const pane = (
         <ChannelFrame
-            closed={closed}
+            closed={feed?.visibility === "private"}
             name={name}
             {...(starred === undefined ? {} : { starred })}
             {...(onStar === undefined ? {} : { onStar })}
@@ -123,7 +138,7 @@ export function ChannelScreen({ kind, id, closed, starred, onStar, members, menu
                             </div>
                             <div className="flex flex-col gap-1 px-5 pb-4">
                                 {error === null ? null : <p role="alert" className="text-[length:var(--ui-text-sm)] text-destructive">{error}</p>}
-                                <ChannelComposer
+                                {blocked ?? <ChannelComposer
                                     placeholder={`#${name}에 메시지 보내기`}
                                     names={names}
                                     onSubmit={async (text) =>
@@ -140,7 +155,7 @@ export function ChannelScreen({ kind, id, closed, starred, onStar, members, menu
 
                                         return sent.ok;
                                     }}
-                                />
+                                />}
                             </div>
                         </>
                     ),
@@ -174,6 +189,7 @@ export function ChannelScreen({ kind, id, closed, starred, onStar, members, menu
                                         key={open.id}
                                         post={open}
                                         names={names}
+                                        {...(blocked === undefined ? {} : { blocked })}
                                         onReply={async (text) =>
                                         {
                                             const sent = await replyInThread(open.id, text, storedOptions());

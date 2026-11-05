@@ -38,11 +38,19 @@ interface Named
     readonly name: string;
 }
 
+type Visibility = "public" | "private";
+
+interface TeamSummary extends Named
+{
+    readonly visibility?: Visibility;
+}
+
 interface ProjectSummary extends Named
 {
     readonly pinned: boolean;
     readonly teamIds: ReadonlyArray<string>;
     readonly createdAt?: string;
+    readonly visibility?: Visibility;
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
@@ -58,8 +66,13 @@ const isSummary = (value: unknown): value is Summary =>
 
 const isNamed = (value: unknown): value is Named => isRecord(value) && typeof value.id === "string" && typeof value.name === "string";
 
+const isVisibility = (value: unknown): boolean => value === undefined || value === "public" || value === "private";
+
+const isTeam = (value: unknown): value is TeamSummary => isNamed(value) && isRecord(value) && isVisibility(value.visibility);
+
 const isProject = (value: unknown): value is ProjectSummary =>
-    isNamed(value) && isRecord(value) && typeof value.pinned === "boolean" && Array.isArray(value.teamIds) && value.teamIds.every((id) => typeof id === "string") && optionalString(value.createdAt);
+    isNamed(value) && isRecord(value) && typeof value.pinned === "boolean" && Array.isArray(value.teamIds) && value.teamIds.every((id) => typeof id === "string") && optionalString(value.createdAt)
+    && isVisibility(value.visibility);
 
 const readList = async <T,>(url: string, guard: (value: unknown) => value is T): Promise<ReadonlyArray<T>> =>
 {
@@ -79,7 +92,7 @@ interface Lists
 {
     readonly sessions: ReadonlyArray<Summary>;
     readonly projects: ReadonlyArray<ProjectSummary>;
-    readonly teams: ReadonlyArray<Named>;
+    readonly teams: ReadonlyArray<TeamSummary>;
     readonly deployments: ReadonlyArray<Named>;
 }
 
@@ -101,7 +114,7 @@ export function SideNav()
         void Promise.all([
             readList(paths.sessionsApi(), isSummary),
             readList(paths.projectsApi(), isProject),
-            readList(paths.teamsApi(), isNamed),
+            readList(paths.teamsApi(), isTeam),
             readList(paths.instancesApi(), isNamed),
         ]).then(([sessions, projects, teams, deployments]) =>
         {

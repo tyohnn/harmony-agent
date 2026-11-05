@@ -49,6 +49,12 @@ export type DaySession = typeof DaySession.Type;
 
 export const ChannelFeed = Schema.Struct({
     name: Schema.String,
+    /** 채널의 공개 여부(12b) */
+    visibility: Schema.Literals(["public", "private"]),
+    /** 들어온 사람이 이 채널의 구성원이다. 구성원만 에이전트를 부른다 */
+    member: Schema.Boolean,
+    /** 공개 채널이고 아직 구성원이 아니라 한 번에 들어올 수 있다 */
+    canJoin: Schema.Boolean,
     /** 날짜가 늦은 것이 먼저다 */
     days: Schema.Array(DaySession),
     coordinator: Schema.optionalKey(Callable),
@@ -66,6 +72,11 @@ export const channelFeed = (kind: ChannelKind, id: string): Promise<Sent<Channel
 
 export const postToChannel = (kind: ChannelKind, id: string, text: string, options?: TurnOptions): Promise<Sent<typeof Posted.Type>> =>
     send(Posted, paths.channelApi(kind, id), json("POST", { text, ...(options === undefined ? {} : { options }) }));
+
+const Standing = Schema.Struct({ visibility: Schema.Literals(["public", "private"]), member: Schema.Boolean, canJoin: Schema.Boolean });
+
+/** 공개 채널에 들어온다. 들어온 뒤의 처지를 돌려준다 */
+export const joinChannel = (kind: ChannelKind, id: string): Promise<Sent<typeof Standing.Type>> => send(Standing, paths.channelJoinApi(kind, id), json("POST", {}));
 
 export const replyInThread = (messageId: string, text: string, options?: TurnOptions): Promise<Sent<typeof Replied.Type>> =>
     send(Replied, paths.threadMessagesApi(messageId), json("POST", { text, ...(options === undefined ? {} : { options }) }));

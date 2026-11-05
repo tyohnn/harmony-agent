@@ -25,7 +25,7 @@ export const GET = asPerson(async (_request, { params }: { params: Promise<{ id:
     const [projects, names] = await Promise.all([listProjects(kernel), actorNames(kernel)]);
 
     return Response.json({
-        team: { id: team.id, name: team.name, createdAt: team.createdAt, lead: leadName(team, names), ...(team.leadInstanceId === undefined ? {} : { leadInstanceId: team.leadInstanceId }) },
+        team: { id: team.id, name: team.name, createdAt: team.createdAt, visibility: team.visibility ?? "public", lead: leadName(team, names), ...(team.leadInstanceId === undefined ? {} : { leadInstanceId: team.leadInstanceId }) },
         members: team.members.map((member) => ({ ...named(member, names), joinedAt: member.joinedAt })),
         projects: projects
             .filter((project) => project.teamIds.includes(team.id))

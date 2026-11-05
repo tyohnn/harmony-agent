@@ -9,8 +9,9 @@ import { EmptyState } from "@os-playground/blocks/empty-state";
 import { Badge } from "@os-playground/ui/components/badge";
 import { Button } from "@os-playground/ui/components/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@os-playground/ui/components/tabs";
-import { Hash, Layers } from "@os-playground/ui/icons";
+import { Hash, Layers, Lock } from "@os-playground/ui/icons";
 
+import { visibilityHint } from "@/components/channel/VisibilityChoice";
 import { DriveBrowser } from "@/components/drive/DriveBrowser";
 import { ScreenFrame } from "@/components/screen/ScreenFrame";
 import { paths } from "@/lib/paths";
@@ -78,7 +79,7 @@ export function TeamSettings({ params }: { readonly params: Promise<{ id: string
 
     if (detail === undefined)
     {
-        return <ScreenFrame title="팀 설정"><EmptyState title="팀이 없어요" description="지워졌거나 다른 조직의 팀이에요." action={<Button render={<Link href={paths.teams()} />}>모든 팀 보기</Button>} /></ScreenFrame>;
+        return <ScreenFrame title="팀 설정"><EmptyState title="팀이 없어요" description="지워졌거나 볼 수 없는 팀이에요." action={<Button render={<Link href={paths.teams()} />}>모든 팀 보기</Button>} /></ScreenFrame>;
     }
 
     return (
@@ -107,6 +108,11 @@ export function TeamSettings({ params }: { readonly params: Promise<{ id: string
                         <Button variant="outline" size="sm" className="ml-auto" onClick={() => setFromTemplate(true)}>템플릿으로 프로젝트 열기</Button>
                     </div>
                 )}
+            <p data-slot="team-visibility" className="flex items-center gap-2 text-[length:var(--ui-text-sm)]">
+                {detail.team.visibility === "private" ? <Lock className="size-4 text-muted-foreground" aria-hidden /> : <Hash className="size-4 text-muted-foreground" aria-hidden />}
+                <span className="font-medium">{detail.team.visibility === "private" ? "비공개 채널" : "공개 채널"}</span>
+                <span className="text-muted-foreground">{visibilityHint(detail.team.visibility)}</span>
+            </p>
             <Tabs defaultValue="members" className="gap-4">
                 <TabsList variant="line">
                     <TabsTrigger value="members">팀원</TabsTrigger>

@@ -20,7 +20,7 @@ import { NavSection } from "./NavSection";
  * 있던 자리에 「팀」(팀마다 채널 하나) · 「채널」(프로젝트, 참여한 팀을 배지로) · 「다이렉트 메시지」(배포마다 한 줄, 맨 아래 접힌
  * 「최근 세션」)가 선다.
  *
- * ⚠ 채널은 참여한 팀이 있으면 #, 팀 없이 연 옛 프로젝트는 🔒 다(소유자와 초대한 이만 읽는다).
+ * ⚠ 채널은 공개면 #, 비공개면 🔒 다(12b). 비공개 팀은 이름 뒤에 🔒 를 단다. 목록에는 들어온 사람이 볼 수 있는 팀과 채널만 선다.
  * ⚠ 배포와의 DM 은 그 배포와 채널 밖에서 나눈 마지막 세션으로 가고, 세션이 없으면 그 배포로 새 세션을 연다. 「나」는 배포 없는 새 세션이다.
  * ⚠ 「최근 세션」은 접혀 선다. 지금 보는 세션이 그 안에 있으면 펴서 선다.
  */
@@ -87,6 +87,7 @@ export function HomeLayer({ pathname, current, activeSession, sections, onSearch
                         <SidebarMenuButton render={<Link href={paths.team(team.id)} />} isActive={current?.kind === "team" && current.id === team.id}>
                             <Initial name={team.name} />
                             <span className="truncate">{team.name}</span>
+                            {team.closed ? <Lock aria-label="비공개" className="ml-auto text-muted-foreground" /> : null}
                         </SidebarMenuButton>
                     </SidebarMenuItem>
                 ))}

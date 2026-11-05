@@ -21,7 +21,12 @@ export const actorOf = (actor: NamedActor): Actor => (actor.type === "user" ? { 
 
 export const actorKey = (actor: Actor): string => (actor.type === "user" ? `user:${actor.userId}` : `instance:${actor.instanceId}`);
 
-const TeamRow = Schema.Struct({ id: Schema.String, name: Schema.String, createdAt: Schema.String, members: Schema.Number, lead: Schema.NullOr(Schema.String) });
+/** 채널의 공개 여부(12b) */
+export const Visibility = Schema.Literals(["public", "private"]);
+
+export type Visibility = typeof Visibility.Type;
+
+const TeamRow = Schema.Struct({ id: Schema.String, name: Schema.String, createdAt: Schema.String, visibility: Visibility, members: Schema.Number, lead: Schema.NullOr(Schema.String) });
 
 export type TeamRow = typeof TeamRow.Type;
 
@@ -31,7 +36,7 @@ const TeamMemberRow = Schema.Union([
 ]);
 
 export const TeamDetail = Schema.Struct({
-    team: Schema.Struct({ id: Schema.String, name: Schema.String, createdAt: Schema.String, lead: Schema.NullOr(Schema.String), leadInstanceId: Schema.optionalKey(Schema.String) }),
+    team: Schema.Struct({ id: Schema.String, name: Schema.String, createdAt: Schema.String, visibility: Visibility, lead: Schema.NullOr(Schema.String), leadInstanceId: Schema.optionalKey(Schema.String) }),
     members: Schema.Array(TeamMemberRow),
     projects: Schema.Array(Schema.Struct({ id: Schema.String, name: Schema.String, createdAt: Schema.String, origin: Schema.Boolean })),
     /** 창의 사람. 팀원으로 더할 수 있는 사람이다 */
@@ -55,7 +60,7 @@ const Ok = Schema.Unknown;
 
 export const listTeams = async (): Promise<ReadonlyArray<TeamRow> | undefined> => read(Schema.Array(TeamRow), paths.teamsApi());
 
-export const createTeam = (name: string): Promise<Sent<{ readonly id: string }>> => send(Created, paths.teamsApi(), json("POST", { name }));
+export const createTeam = (name: string, visibility: Visibility = "public"): Promise<Sent<{ readonly id: string }>> => send(Created, paths.teamsApi(), json("POST", { name, visibility }));
 
 export const teamDetail = (id: string): Promise<Sent<TeamDetail>> => send(TeamDetail, paths.teamApi(id));
 
@@ -71,6 +76,7 @@ export interface ProjectDraft
     readonly originTeamId: string;
     readonly teamIds: ReadonlyArray<string>;
     readonly coordinator?: Actor;
+    readonly visibility?: Visibility;
 }
 
 /** 팀과 함께 프로젝트를 연다. 연 프로젝트의 번호를 돌려준다 */

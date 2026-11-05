@@ -57,10 +57,19 @@ interface Named
     readonly name: string;
 }
 
+/** 채널의 공개 여부(12b). 비공개 채널은 구성원만 보고 🔒 로 선다. 칸이 없으면 공개다 */
+export type Visibility = "public" | "private";
+
+export interface TeamLite extends Named
+{
+    readonly visibility?: Visibility;
+}
+
 export interface ProjectLite extends Named
 {
     readonly pinned: boolean;
     readonly teamIds: ReadonlyArray<string>;
+    readonly visibility?: Visibility;
 }
 
 export interface SessionLite
@@ -80,7 +89,7 @@ export interface SessionLite
 export interface ChannelRow extends Named
 {
     readonly pinned: boolean;
-    /** 참여한 팀이 없는 옛 프로젝트다. 소유자와 초대한 이만 읽어서 🔒 로 선다 */
+    /** 비공개 채널이다(12b). 구성원만 보고 🔒 로 선다 */
     readonly closed: boolean;
     readonly teams: ReadonlyArray<Named>;
 }
@@ -93,9 +102,15 @@ export interface DirectRow extends Named
     readonly waiting: boolean;
 }
 
+/** 「팀」 묶음의 한 줄. 비공개 팀은 🔒 를 단다 */
+export interface TeamRow extends Named
+{
+    readonly closed: boolean;
+}
+
 export interface SidebarSections
 {
-    readonly teams: ReadonlyArray<Named>;
+    readonly teams: ReadonlyArray<TeamRow>;
     readonly channels: ReadonlyArray<ChannelRow>;
     readonly directs: ReadonlyArray<DirectRow>;
     readonly recent: ReadonlyArray<SessionLite>;
@@ -111,9 +126,10 @@ const byName = (left: Named, right: Named): number => left.name.localeCompare(ri
  * ⚠ 채널의 스레드(프로젝트의 세션 · 뿌리 메시지가 있는 세션)와 코디네이터의 채널 세션은 그 채널의 것이라 DM 에도 최근 세션에도
  *    서지 않는다. 채널 세션은 채널 화면의 머리에서 연다.
  * ⚠ 이름을 찾지 못한 팀(지운 팀)은 배지에서 뺀다.
+ * ⚠ 받은 팀 · 프로젝트는 서버가 이미 부른 사람이 볼 수 있는 것만 준다(12b). 비공개 채널은 🔒 로 선다(`closed`).
  */
 export const sidebarSections = (input: {
-    readonly teams: ReadonlyArray<Named>;
+    readonly teams: ReadonlyArray<TeamLite>;
     readonly projects: ReadonlyArray<ProjectLite>;
     readonly deployments: ReadonlyArray<Named>;
     readonly sessions: ReadonlyArray<SessionLite>;
@@ -123,13 +139,13 @@ export const sidebarSections = (input: {
     const loose = input.sessions.filter((session) => session.projectId === undefined && session.threadId === undefined && session.channel === undefined);
 
     return {
-        teams: [...input.teams].sort(byName),
+        teams: [...input.teams].sort(byName).map((team) => ({ id: team.id, name: team.name, closed: team.visibility === "private" })),
         channels: input.projects
             .map((project) => ({
                 id: project.id,
                 name: project.name,
                 pinned: project.pinned,
-                closed: project.teamIds.length === 0,
+                closed: project.visibility === "private",
                 teams: project.teamIds.flatMap((id) =>
                 {
                     const name = teamName.get(id);

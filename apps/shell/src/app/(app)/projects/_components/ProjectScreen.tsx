@@ -17,7 +17,7 @@ import { projectStaffing, type Staffing } from "@/lib/teamsApi";
 import { participantCount, ProjectPeopleDialog } from "./ProjectPeople";
 
 /**
- * 프로젝트 채널. 함께하는 팀이 있으면 #, 팀 없이 연 옛 프로젝트는 🔒 다. 코디네이터는 진행 담당이고, 아무도 부르지 않은 말은 진행 담당이
+ * 프로젝트 채널. 공개면 #, 비공개면 🔒 다(12b). 코디네이터는 진행 담당이고, 아무도 부르지 않은 말은 진행 담당이
  * 스레드로 받는다. 에이전트 진행 담당이 없으면 9단계의 코디네이터 v0(배포 없는 세션)가 받는다.
  *
  * ⚠ ☆ 는 프로젝트의 고정이다. 고정한 채널은 사이드바의 「채널」 맨 앞에 선다.
@@ -62,7 +62,6 @@ export function ProjectScreen({ params }: { readonly params: Promise<{ id: strin
     }, [loadHeader, loadStaffing]);
 
     const count = staffing === null ? 0 : participantCount(staffing);
-    const closed = staffing !== null && staffing.teams.length === 0;
     const system: ReadonlyArray<ChannelItem> = header === undefined
         ? []
         : [{
@@ -77,7 +76,7 @@ export function ProjectScreen({ params }: { readonly params: Promise<{ id: strin
             <ChannelScreen
                 kind="project"
                 id={id}
-                closed={closed}
+                onJoined={loadStaffing}
                 {...(header === undefined ? {} : { starred: header.pinned, onStar: () => void fetch(paths.projectApi(id), json("PATCH", { pinned: !header.pinned })).then(loadHeader) })}
                 members={
                     <Button variant="ghost" size="sm" aria-label={`함께하는 이 ${count}명`} disabled={staffing === null} onClick={() => setPeople(true)}>
@@ -95,11 +94,11 @@ export function ProjectScreen({ params }: { readonly params: Promise<{ id: strin
                 }
                 intro={(feed) =>
                 {
-                    const Mark = closed ? Lock : Hash;
-
                     return (
                         <section aria-label="채널의 시작" className="flex flex-col gap-2 px-5 pt-8 pb-2">
-                            <h2 className="flex items-center gap-2 text-[length:var(--ui-text-2xl)] font-semibold"><Mark className="size-6 text-muted-foreground" aria-hidden />{feed.name}</h2>
+                            <h2 className="flex items-center gap-2 text-[length:var(--ui-text-2xl)] font-semibold">
+                                {feed.visibility === "private" ? <Lock className="size-6 text-muted-foreground" aria-label="비공개" /> : <Hash className="size-6 text-muted-foreground" aria-hidden />}{feed.name}
+                            </h2>
                             <p className="text-muted-foreground">
                                 {feed.coordinator === undefined ? "아무도 부르지 않은 말은 코디네이터가 스레드로 받아요." : `아무도 부르지 않은 말은 진행 담당(${feed.coordinator.name})에게 가요. 다른 에이전트는 @로 불러요.`}
                             </p>
@@ -107,7 +106,7 @@ export function ProjectScreen({ params }: { readonly params: Promise<{ id: strin
                     );
                 }}
                 system={system}
-                onMissing={<EmptyState className="h-full" title="프로젝트가 없어요" description="지워졌거나 다른 조직의 프로젝트예요." action={<Button render={<Link href={paths.projects()} />}>프로젝트 목록 보기</Button>} />}
+                onMissing={<EmptyState className="h-full" title="프로젝트가 없어요" description="지워졌거나 볼 수 없는 프로젝트예요." action={<Button render={<Link href={paths.projects()} />}>프로젝트 목록 보기</Button>} />}
             />
             {staffing === null ? null : <ProjectPeopleDialog projectId={id} staffing={staffing} open={people} onOpenChange={setPeople} onChanged={loadStaffing} />}
         </>

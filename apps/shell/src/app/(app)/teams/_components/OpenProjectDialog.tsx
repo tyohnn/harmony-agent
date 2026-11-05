@@ -10,8 +10,9 @@ import { Field, FieldLabel, FieldLegend, FieldSet } from "@os-playground/ui/comp
 import { Input } from "@os-playground/ui/components/input";
 import { NativeSelect, NativeSelectOption } from "@os-playground/ui/components/native-select";
 
+import { VisibilityChoice } from "@/components/channel/VisibilityChoice";
 import { paths } from "@/lib/paths";
-import { actorKey, listTeams, openProject, teamDetail, type TeamDetail, type TeamRow } from "@/lib/teamsApi";
+import { actorKey, listTeams, openProject, teamDetail, type TeamDetail, type TeamRow, type Visibility } from "@/lib/teamsApi";
 
 /**
  * 팀 › 프로젝트 열기. 이름 · 함께할 다른 팀 · 진행 담당을 고르고 열면 그 프로젝트의 화면으로 간다.
@@ -27,6 +28,7 @@ export function OpenProjectDialog({ team, open, onOpenChange }: { readonly team:
 {
     const router = useRouter();
     const [name, setName] = useState("");
+    const [visibility, setVisibility] = useState<Visibility>("public");
     const [others, setOthers] = useState<ReadonlyArray<TeamRow>>([]);
     const [rosters, setRosters] = useState<Readonly<Record<string, ReadonlyArray<Member>>>>({});
     const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
@@ -70,6 +72,7 @@ export function OpenProjectDialog({ team, open, onOpenChange }: { readonly team:
                             name,
                             originTeamId: team.team.id,
                             teamIds: [...picked],
+                            visibility,
                             ...(chosen === undefined ? {} : { coordinator: chosen.type === "user" ? { type: "user", userId: chosen.userId } : { type: "instance", instanceId: chosen.instanceId } }),
                         }).then((sent) =>
                         {
@@ -83,6 +86,7 @@ export function OpenProjectDialog({ team, open, onOpenChange }: { readonly team:
                         <FieldLabel htmlFor="project-name">이름</FieldLabel>
                         <Input id="project-name" placeholder="예: 11월 캠페인" value={name} autoFocus onChange={(event) => setName(event.target.value)} />
                     </Field>
+                    <VisibilityChoice value={visibility} onChange={setVisibility} />
                     {others.length === 0
                         ? null
                         : (

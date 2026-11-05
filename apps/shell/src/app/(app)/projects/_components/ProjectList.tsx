@@ -9,10 +9,13 @@ import { Input } from "@os-playground/ui/components/input";
 import { SidebarTrigger } from "@os-playground/ui/components/sidebar";
 import { Folder } from "@os-playground/ui/icons";
 
+import { VisibilityChoice } from "@/components/channel/VisibilityChoice";
 import { paths } from "@/lib/paths";
+import type { Visibility } from "@/lib/teamsApi";
 
 /**
- * 프로젝트 목록과 새 프로젝트. 프로젝트를 만들면 그 프로젝트의 코디네이터 화면으로 간다.
+ * 프로젝트 목록과 새 프로젝트. 프로젝트를 만들면 그 프로젝트의 코디네이터 화면으로 간다. 공개 범위는 기본이 공개이고(12b), 목록에는
+ * 들어온 사람이 볼 수 있는 프로젝트만 선다.
  */
 interface ProjectRow
 {
@@ -28,6 +31,7 @@ export function ProjectList()
     const router = useRouter();
     const [projects, setProjects] = useState<ReadonlyArray<ProjectRow>>([]);
     const [name, setName] = useState("");
+    const [visibility, setVisibility] = useState<Visibility>("public");
     const [error, setError] = useState<string | null>(null);
 
     useEffect(() =>
@@ -46,19 +50,22 @@ export function ProjectList()
             </div>
             <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-8">
                 <form
-                    className="flex gap-2"
+                    className="flex flex-col gap-2"
                     onSubmit={(event) =>
                     {
                         event.preventDefault();
                         setError(null);
-                        void fetch(paths.projectsApi(), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name }) })
+                        void fetch(paths.projectsApi(), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name, visibility }) })
                             .then(async (response) => (response.ok ? ((await response.json()) as unknown) : null))
                             .then((body) => (isRow(body) ? router.push(paths.project(body.id)) : setError("프로젝트를 만들지 못했어요.")))
                             .catch(() => setError("프로젝트를 만들지 못했어요."));
                     }}
                 >
-                    <Input aria-label="새 프로젝트 이름" placeholder="새 프로젝트 이름" value={name} onChange={(event) => setName(event.target.value)} />
-                    <Button type="submit" disabled={name.trim() === ""}>만들기</Button>
+                    <div className="flex gap-2">
+                        <Input aria-label="새 프로젝트 이름" placeholder="새 프로젝트 이름" value={name} onChange={(event) => setName(event.target.value)} />
+                        <Button type="submit" disabled={name.trim() === ""}>만들기</Button>
+                    </div>
+                    <VisibilityChoice value={visibility} onChange={setVisibility} />
                 </form>
                 {error === null ? null : <p role="alert" className="text-[length:var(--ui-text-sm)] text-destructive">{error}</p>}
                 {projects.length === 0
