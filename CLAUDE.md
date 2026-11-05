@@ -23,6 +23,7 @@
 | 8 깨우기 | cron 하나와 웹훅 하나가 인스턴스를 이어가기로 깨운다 | 「앱이 먼저 깨우기」 시연 |
 | 8b 앱 이벤트 | 설치한 앱의 MCP Events(웹훅 하나)를 배포마다 구독하고, 앱이 서명해 보낸 사건이 그 배포를 깨운다. 권한은 `agent.wake` | 본보기 앱의 `card.added` 가 배포의 세션을 연다 |
 | 9 앱에게 더 주기 | 앱이 열쇠로 배포의 메모리 · 드라이브 · 받은편지함 · 다시 깨우기를 부른다. 권한은 설치할 때 동의받고 부를 때마다 판정하며, 앱이 한 일은 장부에 남고 개발자 기록은 가명이다 | 동의를 골라 설치한 본보기 앱이 메모리와 프로젝트 드라이브에 쓰고, 거둔 권한은 해요체로 거절된다 |
+| 7b-2 앱 연결 | 원격 앱 서버를 OAuth 2.1 로 잇는다. 토큰은 금고에 봉인해 화면 길 · 모델 길에 싣고, 앱 서버와는 MCP 2026-07-28 을 먼저 묻는다 | 지켜지는 본보기 앱을 시험용 인가 서버로 연결하면 녹취의 화면과 화면의 도구가 돈다 |
 
 지금 어느 단계인지는 `git log` 의 맨 위 커밋이 말합니다.
 
@@ -43,7 +44,7 @@
 | `apps/shell` | 사람이 보는 창. Next 16 · React 19 · tyohnn loam. 포트 3800, e2e 3801 |
 | `packages/session` | 도메인. 세션의 사건(Effect Schema) · 녹취의 형식 · 사건을 화면 상태로 접는 순수 함수 |
 | `packages/kernel` | 어댑터. Agent SDK 로 실물 세션을 돌리거나 녹취를 재생하고, 장부의 포트로 세션 · 인스턴스를 읽고 쓴다 |
-| `packages/apps` | 도메인. 앱 매니페스트 · 동의와 권한마다의 API · 웹훅 · 읽기 범위 · 화면 틀 고르기 · 화면과 호스트 사이 다리 · MCP Events 구독 · 개발자 기록의 순수 규칙 |
+| `packages/apps` | 도메인. 앱 매니페스트 · 동의와 권한마다의 API · 웹훅 · 읽기 범위 · 화면 틀 고르기 · 화면과 호스트 사이 다리 · MCP Events 구독 · 개발자 기록 · OAuth 와 자격 증명 금고의 순수 규칙 |
 | `packages/agents` | 도메인. 정의 · 인스턴스 · 메모리와 장부의 포트 · 계약 테스트. 모양은 Managed Agents API 를 따른다 |
 | `packages/store` | 어댑터. 파일 장부와 Postgres 장부 |
 | `supabase/migrations` | `os` 스키마의 표. RLS 는 모두 거절이고 서버만 읽는다. 로컬은 `scripts/db-local.sh` 가 도커 없이 Postgres 16 에 적용한다 |
@@ -51,7 +52,7 @@
 | `packages/blocks` | ui 를 조합한 화면 형태(앱 셸 · 대화 · 도구 호출 · 입력칸 등). 규약은 그 폴더의 `CLAUDE.md` |
 | `packages/shared` | 도메인이 아닌 공용 모듈과 저장소 검사 스크립트 |
 | `examples/sample-project` | 에이전트가 손댈 본보기 저장소. 세션마다 임시 폴더에 복사되어 제 git 저장소로 선다 |
-| `examples/sample-app` | 본보기 앱「할 일 카드」. MCP 서버와 화면 하나가 MCP Apps · ChatGPT 둘 다로 서고, 받은 웹훅을 세며, 카드의 사건을 MCP Events 로 낸다(포트 3820) |
+| `examples/sample-app` | 본보기 앱「할 일 카드」. MCP 서버와 화면 하나가 MCP Apps · ChatGPT 둘 다로 서고, 받은 웹훅을 세며, 카드의 사건을 MCP Events 로 낸다. OAuth 로 지켜지는 같은 서버(`/secure/mcp`)와 시험용 인가 서버도 둔다(포트 3820) |
 | `recordings/` | 실물 세션의 녹취(JSONL). 커밋한다. 재생과 테스트의 재료다 |
 
 - 의존은 한 방향입니다. 앱 → 어댑터 · 도메인 → `core` · `shared`, 블록 → `ui` · `shared`. 층은

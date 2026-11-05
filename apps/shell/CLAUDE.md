@@ -52,12 +52,15 @@
 | `GET /api/inbox` · `PATCH /api/inbox/[id]` | 받은편지함(`?unread=1`), 알림 하나를 읽음으로 적기 |
 | `GET /api/developer/apps/[id]/records` | 개발자 기록. 실행 중의 열쇠를 받지 않고, 앱이 쓰인 세션을 지금의 동의 범위로 늘 가명으로 준다 |
 | `POST /api/apps/[id]/events/[subscriptionId]` | 앱 이벤트의 콜백. 구독의 비밀로 Standard Webhooks 서명을 확인한다. 200(challenge · 이미 받은 번호) · 202 · 401 · 409 · 410 · 413 · 422 |
-| `GET /api/apps/[id]/resource` · `POST /api/apps/[id]/tools` | 앱 서버의 화면 틀과 서버가 서명한 샌드박스 프록시 주소(`?session=` 이면 그 세션을 읽는 열쇠도), 화면이 부른 도구를 그 앱 서버로 넘기기(`stream: true` 면 진행과 답을 NDJSON 으로 흘리고, 창이 끊으면 함께 끊는다) |
+| `GET /api/apps/[id]/resource` · `POST /api/apps/[id]/tools` | 앱 서버의 화면 틀과 서버가 서명한 샌드박스 프록시 주소(`?session=` 이면 그 세션을 읽는 열쇠도), 화면이 부른 도구를 그 앱 서버로 넘기기(`stream: true` 면 진행과 답을 NDJSON 으로 흘리고, 창이 끊으면 함께 끊는다). 지켜지는 앱이 막히면 401 · 403 과 `connect: true` |
 | `GET /api/apps/[id]/lists` | 화면이 묻는 앱 서버의 목록(`?kind=tools` · `resources` · `templates`). 도구는 화면이 부를 수 있는 것만 |
 | `GET /sandbox` | 화면의 샌드박스 프록시. 화면의 출처(`<이름>.sandbox.localhost`)로만 열리고 서명한 토큰의 CSP 를 머리로 건다. 그 출처의 다른 주소는 모두 이 라우트로 돌려 404 다(`next.config.ts`) |
 | `POST /api/sessions/[id]/widgets/[toolUseId]/files` | 화면이 올린 파일(`uploadFile`). 세션의 `.attachments/` 에 두고 서버가 지은 번호를 돌려준다 |
 | `GET /api/sessions/[id]/attachments` · `POST …/attachments/[fileId]/url` | 세션의 파일(말에 붙인 것과 화면이 올린 것), 그 파일 하나의 서명한 5분짜리 내려받기 주소 |
 | `GET /api/files/[fileId]` | 서명한 내려받기 주소. 403(서명) · 410(때가 지남) · 404 |
+| `GET` · `POST` · `DELETE /api/apps/[id]/oauth` | 앱의 OAuth 연결 상태(토큰은 싣지 않는다) · 연결하기(인가 주소를 돌려준다) · 연결 끊기(철회) |
+| `GET /api/apps/[id]/oauth/callback` | 인가 서버가 돌려보내는 콜백. 코드를 토큰으로 바꿔 금고에 두고, 누른 자리로 `?app-connect=<앱>:<결과>` 를 붙여 돌려보낸다 |
+| `GET /oauth/client-metadata.json` | 이 창의 OAuth Client ID Metadata Document. 설치한 앱마다의 콜백을 적는다 |
 | `GET /api/apps/[id]/sessions/[sessionId]/messages` | 읽기 API. `Authorization: Bearer <토큰>` 이 그 앱 · 그 세션의 것이어야 하고, 범위는 앱의 권한이 정한다 |
 | `POST /api/sessions/[id]/widgets/[toolUseId]` | 화면이 세션에 하는 일(말 보내기 · 문맥 붙이기 · 화면 상태). 권한을 묻지 않는다 |
 
@@ -75,7 +78,7 @@
 | `src/components/transcript` | 대화의 줄(말 · 답 · 도구 호출 · 승인 카드 · 바뀐 파일 · 백그라운드 칩 · 대기열 · 도는 중)과 답글(발췌). 접힌 도구 호출 묶음은 종류별 요약과 줄 수를 적는다(`CallsGroup`) |
 | `src/components/composer` | 입력칸과 그 메뉴(모델 · 노력 · 권한 방식 · 「+」 · 문맥 고리) |
 | `src/components/session` | 세션 머리(제목 메뉴 · 레일과 곁칸 단추)와 입력칸이 고른 값의 저장 |
-| `src/components/apps` | 대화 안의 앱 화면. 다른 출처의 샌드박스 프록시 안에 MCP Apps 다리와 `window.openai` 흉내를 함께 주고(`WidgetFrame` · `widgetActions`), 크게 보기 · 작은 창은 대화를 덮는 층(`WidgetStage`)에, 모달과 파일 고르기는 대화 상자에 띄운다. 문서는 한 번만 짓고 바뀐 값은 메시지로 보낸다(`frameSync`). 앱의 권한 동의(`AppConsent`, 다른 화면이 끼워 쓴다)와 설치한 앱의 권한 대화 상자(`AppPermissionsDialog`)도 여기 있다 |
+| `src/components/apps` | 대화 안의 앱 화면. 다른 출처의 샌드박스 프록시 안에 MCP Apps 다리와 `window.openai` 흉내를 함께 주고(`WidgetFrame` · `widgetActions`), 크게 보기 · 작은 창은 대화를 덮는 층(`WidgetStage`)에, 모달과 파일 고르기는 대화 상자에 띄운다. 문서는 한 번만 짓고 바뀐 값은 메시지로 보낸다(`frameSync`). 앱의 권한 동의(`AppConsent`, 다른 화면이 끼워 쓴다)와 설치한 앱의 권한 대화 상자(`AppPermissionsDialog`), 앱의 OAuth 연결 상태와 단추(`AppConnection`, 앱 목록과 띄우지 못한 앱 화면에 끼운다)도 여기 있다 |
 | `src/components/inbox` | 받은편지함의 목록(`InboxList`). 지금은 `/inbox` 가 홀로 끼우고, 메뉴나 조직 레일의 자리가 정해지면 그 자리에 끼운다 |
 | `src/components/panels` | 오른쪽 칸. 연 곁칸이 없으면 세션 레일(「세션 정보」: 환경 · 컨텍스트 · 커넥터 · 결과물)이 서고, 곁칸(변경 사항 · 파일 · 계획 · 백그라운드 작업 · 사건)을 열면 레일 대신 곁칸들이 위아래로 나뉘어 선다. 레일과 곁칸은 `ChatSplit` 의 같은 칸을 번갈아 써서 대화가 다시 서지 않는다. 백그라운드 작업 곁칸에서 하위 에이전트 줄을 누르면 곁칸 안에서 그 에이전트의 대화(`SubagentPage`)로 한 겹 들어간다 |
 | `src/lib` | 화면에 서는 수의 모양(걸린 시간 · 컨텍스트의 막대와 범례 · 백그라운드 칩과 작업 아코디언의 글 · 줄 수) · 입력칸의 규칙 · 패치 읽기 · 세션 API 부르기. 순수 함수는 테스트가 함께 있다 |
@@ -103,5 +106,7 @@
 - ⚠ **앱 화면은 창과 다른 출처에 섭니다.** 틀은 `WIDGET_SANDBOX_ORIGIN`(기본 `http://{label}.sandbox.localhost:{port}`)이고 빌드할 때
   읽힙니다. 창은 화면의 출처에서 온 메시지만 듣고 그 출처로만 보냅니다(`docs/decisions/2026-11-05-화면은-앱마다-다른-하위-도메인의-샌드박스-프록시에-선다.md`).
 - e2e 는 커널을 녹취 재생(`KERNEL_MODE=replay` · `KERNEL_REPLAY_SPEED=0`)으로 띄웁니다. 실물 모델을 부르는 e2e 는 두지 않습니다.
-  본보기 앱(`examples/sample-app`)도 함께 띄우고, 그 포트는 `E2E_PORT` 에 19 를 더한 자리입니다(`e2e/ports.ts`).
+  본보기 앱(`examples/sample-app`)도 함께 띄우고, 그 포트는 `E2E_PORT` 에 19 를 더한 자리입니다(`e2e/ports.ts`). 금고의 열쇠는 e2e 만 쓰는
+  고정 열쇠를 넘깁니다. OAuth e2e(`app-oauth.spec.ts`)는 앱 번호 `sample-todo` 를 지켜지는 자리로 다시 설치하므로, 다른 e2e 가 모두 끝난 뒤
+  따로 선 프로젝트(`oauth`)로 돕니다.
   세션 기록은 실행마다 쌓이므로 단언은 그 테스트가 연 세션의 주소로 좁힙니다.

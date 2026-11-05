@@ -40,7 +40,12 @@ Agent SDK 어댑터입니다. 실물 세션과 녹취 재생이 같은 사건(`@
 | `scheduler.ts` | 서버 안의 시계(`startScheduler`). 배포의 일정(`tick`)과 채널의 하루(`tickChannelDays`)를 차례로 깨운다 |
 | `hooks.ts` | 들어오는 웹훅의 Standard Webhooks 서명(`whsec_` 비밀 · `v1,` HMAC-SHA256 · 5분 · 시간이 일정한 견주기) |
 | `outbound.ts` | 밖으로 알리는 배포 사건의 갈고리(`onDeploymentEvent`). 보내는 일은 듣는 쪽이 한다 |
-| `apps.ts` | 설치한 앱(`.sessions/apps.json`, 테스트는 `KERNEL_APPS`)과 그 앱의 MCP 서버. 도구 목록 · 화면 틀 읽기(목록의 `_meta` 와 합친다) · 화면이 부른 도구 넘기기 |
+| `apps.ts` | 설치한 앱(`.sessions/apps.json`, 테스트는 `KERNEL_APPS`)과 그 앱의 MCP 서버. 도구 목록 · 화면 틀 읽기(목록의 `_meta` 와 합친다) · 화면이 부른 도구 넘기기. 인증에서 막히면 `auth-required` · `needs-reconnect` · `insufficient-scope` 로 답한다 |
+| `mcp-client.ts` | 앱 서버의 MCP 클라이언트(SDK 2.x). 2026-07-28 을 먼저 묻고 옛 서버에는 `initialize` 로 돌아가며, 금고의 토큰을 싣고 401 이면 한 번 갱신하고 403 이면 단계 올리기를 적는다. SDK 가 버리는 능력을 원래 모양으로 읽는다 |
+| `vault.ts` | 자격 증명 금고의 봉인(AES-256-GCM, `KERNEL_VAULT_KEY`, 문맥에 묶임). 열쇠가 없으면 개발에서만 `.sessions/vault.key` 를 만들고 프로덕션에서는 금고를 닫는다 |
+| `app-auth/discovery.ts` · `http.ts` | OAuth 발견(401 도전 → 보호 자원 → 인가 서버 메타데이터)과 인가 서버를 부르는 자리 |
+| `app-auth/connect.ts` | 연결하기(`startAppConnect`: 발견 · 등록 · PKCE · 흐름을 금고에 봉인) · 콜백(`finishAppConnect`) · 연결 끊기(철회) · 화면의 연결 상태 · CIMD 문서 |
+| `app-auth/credentials.ts` | 금고의 토큰 쓰기(`bearerFor`): 풀기 · 끝나 가면 갱신(앱마다 하나씩) · 거절되면 「다시 연결」 · 주소가 바뀌면 보내지 않기 · 더 필요한 범위 적기 |
 | `app-catalog.ts` | 앱 서버의 목록을 여러 쪽까지 읽기(도구 · 리소스 · 리소스 틀)와, 화면이 부른 도구의 기다림(진행 없이 60초 · 모두 10분)과 진행 · 멈춤 |
 | `app-calls.ts` | 실물 차례에서 앱 도구 호출의 시작(`app.call`)과 흐르는 넣은 값(`app.input`)을 낸다. 흐름이 없으면 `tool.called` 뒤에 낸다 |
 | `app-files.ts` | 세션의 파일(말에 붙인 것 · 화면이 올린 것). 화면이 올린 파일 두기(`app.file`), 서명한 5분짜리 내려받기 주소, 파일 칸을 세션의 파일로 채우기 |
@@ -48,7 +53,7 @@ Agent SDK 어댑터입니다. 실물 세션과 녹취 재생이 같은 사건(`@
 | `widget-sandbox.ts` | 화면의 샌드박스 프록시 주소. 서버가 CSP · 부모 · allow 를 서명하고, 프록시 라우트가 토큰과 Host 를 확인한다(`WIDGET_SANDBOX_ORIGIN`) |
 | `app-events.ts` | 앱의 MCP Events 구독(8b). `events/list` · `events/subscribe` · `events/unsubscribe` 를 JSON-RPC 그대로 보낸다. 배포 화면의 고르기(`appEventChoices`) · 구독(`subscribeAppEvents`) · 끊기 · 앱을 지울 때 끊기(`removeApp`) |
 | `app-event-inbox.ts` | 앱 이벤트의 콜백(`receiveAppEvent`). 구독의 비밀로 서명을 확인하고, 확인 요청에는 challenge 를 돌려주며, 사건은 `wakeByEvent` 로 배포를 깨운다 |
-| `app-turn.ts` | 실물 차례의 앱. 앱 서버를 SDK 에 넘기고(묻지 않는 도구는 `readOnlyHint` 인 것만), 도구 결과 메시지의 `tool_use_result` 로 `app.widget` 을 내며, 화면이 붙인 문맥과 화면 상태의 `modelContent` 를 모델 입력 앞에 붙인다. 훅에서 파일 칸을 고치고(PreToolUse) 화면의 설명을 덧붙인다(PostToolUse) |
+| `app-turn.ts` | 실물 차례의 앱. 앱 서버를 SDK 에 넘기고(묻지 않는 도구는 `readOnlyHint` 인 것만, 지켜지는 앱은 금고의 토큰을 `Authorization` 머리로, 연결하지 않은 앱은 넘기지 않는다), 도구 결과 메시지의 `tool_use_result` 로 `app.widget` 을 내며, 화면이 붙인 문맥과 화면 상태의 `modelContent` 를 모델 입력 앞에 붙인다. 훅에서 파일 칸을 고치고(PreToolUse) 화면의 설명을 덧붙인다(PostToolUse) |
 | `grants.ts` | 앱 하나 · 세션 하나에 쓰이는 열쇠(토큰 · 읽기 API 주소 · 앱 API 의 뿌리 `apiUrl`)와 읽기 API(`appMessages`). 범위는 앱이 지금 가진 권한이 정하고, 읽을 때마다 앱이 한 일로 남긴다 |
 | `app-consent.ts` | 설치할 때의 동의(9단계): 동의와 함께 설치(`installWithConsent`) · 동의 고치기(`setAppGrant`) · 동의 화면(`appConsent`) · 앱이 지금 가진 권한(`grantedPermissions` · `withGrants`) · 앱이 한 일 남기기(`auditAppCall` · 화면의 도구 `auditWidgetTool`)와 읽기(`appCalls`) |
 | `app-api.ts` | 앱이 열쇠로 부르는 API(9단계): 메모리(`appMemory` · `appMemoryWrite`) · 드라이브(`appDriveSpaces` · `appDriveList` · `appDriveRead` · `appDriveWrite`) · 알림(`appNotify`) · 다시 깨우기(`appSchedule`). 앱 → 열쇠 → 세션 → 동의 → 배포 차례로 판정하고 부름마다 앱이 한 일로 남긴다 |
@@ -88,6 +93,9 @@ Agent SDK 어댑터입니다. 실물 세션과 녹취 재생이 같은 사건(`@
   브리핑은 모델 입력 맨 앞에 붙고 `user.said` 는 그대로라 재생도 같은 말로 녹취를 찾는다. 코디네이터는 늘 새 세션으로 깨운다. 마지막
   세션을 이으면 그 세션이 스레드일 때 끝날 때마다 다시 깨우는 고리가 선다
   (`docs/decisions/2026-11-05-채널의-컨텍스트는-코디네이터와-멘션-스레드로-짠다.md`).
+- ⚠ **원격 앱의 토큰은 금고에 봉인해 두고 커널 밖으로 내지 않는다.** 밖에 주는 것은 커널의 MCP 클라이언트와 실물 차례의 `mcpServers` 머리에
+  싣는 `Authorization` 값뿐이다. 흐름(state · code_verifier · issuer)도 봉인해 금고에 둔다. 배포한 창은 `KERNEL_VAULT_KEY` 를 꼭 넣는다
+  (`docs/decisions/2026-11-05-원격-앱의-OAuth-와-자격-증명-금고와-MCP-2026-07-28.md`).
 - ⚠ **템플릿은 부른 설정의 조직에서 읽고, 넣는 것은 모두 넣는 조직의 설정으로 만든다.** 넣는 동안 세션은 열지 않는다. 팀원의 소개는
   결과에 싣기만 하고, 창의 넣기 창구가 넣은 직후 `introduceMembers` 로 올린다(`docs/decisions/2026-11-05-팀-템플릿-v0-의-모양.md`).
 - ⚠ **앱이 가진 권한은 부를 때마다 장부의 동의로 다시 셈한다**(`withGrants`). 열쇠에는 권한을 싣지 않아 동의를 거두면 다음 부름부터 막힌다. 앱 API 의
