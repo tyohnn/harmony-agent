@@ -302,11 +302,13 @@ export const SessionEvent = Schema.Union([
         cut: Schema.Array(Schema.String),
     }),
     /**
-     * 채널 스레드의 차례가 끝났다는 알림이 코디네이터의 채널 세션에 닿았다(10c-5). 이 사건은 차례를 돌리지 않는다. 채널 세션이 쉬고 있으면 커널이
-     * 곧바로 깨우는 차례를 열고, 돌고 있으면 그 차례가 끝난 뒤 쌓인 알림을 한 차례로 넘긴다. 알림은 그 차례의 브리핑에 실린다.
+     * 채널 스레드가 끝났다는 알림이 코디네이터의 채널 세션에 닿았다(10c-5). 스레드의 에이전트가 `thread.done` 을 부르거나 사람이 「완료」를 누르면
+     * 선다. 이 사건은 차례를 돌리지 않는다. 채널 세션이 쉬고 있으면 커널이 곧바로 깨우는 차례를 열고, 돌고 있으면 그 차례가 끝난 뒤 쌓인 알림을
+     * 한 차례로 넘긴다. 알림은 그 차례의 브리핑에 실린다.
      *
-     * - `at`: 차례가 끝난 때(ISO). `line`: 그 스레드로 가는 링크를 단 한 줄(일지의 줄과 같은 모양).
-     * - `reply`: 그 차례의 마지막 답(길면 자른 것). `error`: 실패로 끝났으면 그 까닭. 둘 가운데 하나만 있다.
+     * - `at`: 스레드가 끝난 때(ISO). `line`: 그 스레드로 가는 링크를 단 한 줄(일지의 줄과 같은 모양). `agent`: 그 스레드에서 답한 에이전트.
+     * - `result`: 끝내며 남긴 결과 한두 줄. `by`: 사람이 「완료」를 눌러 끝냈으면 그 사람의 이름.
+     * - `reply`: 그 스레드의 마지막 답(길면 자른 것). `error`: 끝낸 차례가 실패로 끝났으면 그 까닭.
      *
      * ⚠ 녹취 파일에는 적지 않는다. 재생하는 커널이 지금의 장부로 다시 낸다.
      */
@@ -318,6 +320,8 @@ export const SessionEvent = Schema.Union([
         title: Schema.String,
         agent: Schema.String,
         line: Schema.String,
+        result: Schema.optionalKey(Schema.String),
+        by: Schema.optionalKey(Schema.String),
         reply: Schema.optionalKey(Schema.String),
         error: Schema.optionalKey(Schema.String),
     }),

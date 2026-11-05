@@ -18,8 +18,9 @@ export type { CallStatus, CallWidget, CallApp, Call, AppContext, RelayedBy, Turn
  *    화면이 저장한 상태(`app.state`)도 그 호출의 화면에 붙고, 화면이 붙인 문맥(`app.context`)은 사람이 다음 말을 보낼 때까지 남는다.
  * ⚠ **에이전트가 전한 말(10c-4)은 보낸 에이전트의 이름을 달고 선다.** 말을 전하는 도구가 성공하면 그 호출 뒤에 「팀장에게 전했어요」
  *    한 줄이 선다. 받는 이의 이름은 도구의 답(`to`)에서 읽으므로 녹취를 재생해도 같은 줄이 선다.
- * ⚠ **코디네이터의 채널 세션(10c-5)에 사람이 채널에서 남긴 말은 남긴 사람의 이름을 달고 선다.** 스레드의 차례가 끝났다는 알림
- *    (`channel.noted`)은 그 자체로 차례가 아니라서 상태를 바꾸지 않고 대화에 한 줄만 세운다.
+ * ⚠ **코디네이터의 채널 세션(10c-5)에 사람이 채널에서 남긴 말은 남긴 사람의 이름을 달고 선다.** 스레드가 끝났다는 알림
+ *    (`channel.noted`)은 그 자체로 차례가 아니라서 상태를 바꾸지 않고 대화에 한 줄만 세운다. 스레드를 끝내는 도구(`thread_done`)가 성공하면
+ *    그 스레드의 대화에 「끝냈어요: 결과」 한 줄이 선다.
  */
 
 const replyId = (messageId: string, index: number): string => `${messageId}:${index}`;
@@ -164,10 +165,20 @@ const relayedTo = (output: string): string | undefined =>
     }
 };
 
-/** 말을 전하는 도구가 성공했으면 그 호출 뒤에 한 줄을 세운다 */
+/** 스레드를 끝내는 시스템 도구(10c-5). 성공하면 「끝냈어요: 결과」 한 줄이 선다 */
+const DONE_TOOL = "mcp__os__thread_done";
+
+/** 말을 전하는 도구 · 스레드를 끝내는 도구가 성공했으면 그 호출 뒤에 한 줄을 세운다 */
 const relayNotice = (view: SessionView, event: Extract<SessionEvent, { kind: "tool.returned" }>): SessionView =>
 {
     const call = callOf(view, event.toolUseId);
+
+    if (!event.isError && call?.status === "succeeded" && call.name === DONE_TOOL)
+    {
+        const result = typeof call.input.result === "string" ? call.input.result.replace(/\s+/g, " ").trim() : "";
+
+        return { ...view, turns: [...view.turns, { kind: "notice", id: `done:${event.toolUseId}`, text: result === "" ? "끝냈어요" : `끝냈어요: ${result}` }] };
+    }
 
     if (event.isError || call === undefined || call.status !== "succeeded" || !RELAY_TOOLS.has(call.name))
     {
@@ -261,7 +272,7 @@ export const reduce = (view: SessionView, event: SessionEvent): SessionView =>
         case "channel.briefed":
             return { ...view, turns: [...view.turns, { kind: "notice", id: `briefed:${view.turns.length}`, text: event.mode === "delta" ? "스레드에 새로 온 말을 함께 보냈어요" : "채널 브리핑을 함께 보냈어요" }] };
         case "channel.noted":
-            return { ...view, turns: [...view.turns, { kind: "notice", id: `noted:${event.id}`, text: `${subject(event.agent)} ${event.title} 스레드에${event.error === undefined ? " 답했어요" : "서 실패했어요"}` }] };
+            return { ...view, turns: [...view.turns, { kind: "notice", id: `noted:${event.id}`, text: `${subject(event.by ?? event.agent)} ${event.title} 스레드를 끝냈어요` }] };
         case "tool.called":
         {
             // ⚠ 앱의 도구는 `app.call` 이 호출을 먼저 세웠을 수 있다. 그때는 같은 호출을 완성된 넣은 값으로 바꾼다
