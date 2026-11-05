@@ -70,12 +70,27 @@ Managed Agents 의 「Missed triggers are not backfilled」와 같다. 일정이
 ## 시계는 로컬과 배포에서 다르다
 
 로컬에서는 창의 `instrumentation.ts` 가 서버 안에서 30초마다 `tick` 을 부른다. 배포한 서버(Vercel)는 요청이 없으면 함수가 잠들어
-시계가 서지 않으므로, Vercel Cron 이 매분 `tick` 을 부르는 창구를 두거나 Workflow 가 잠들었다 깨는 길로 바꾼다. 어느 쪽이든 실행을
+시계가 서지 않으므로, Vercel Cron 이 매분 `tick` 을 부르는 창구를 두거나 Workflow 가 잠들었다 깨는 길로 바꾼다(10c-3 에서 Cron 창구를
+세웠다, 아래 「배포한 서버의 시계」). 어느 쪽이든 실행을
 먼저 잡으므로 둘이 함께 불러도 세션은 하나다. Managed Agents 는 실행에 간격의 15%(5초~9분)만큼 흔들림(jitter)을 두지만 우리는 두지 않았다.
+
+## 배포한 서버의 시계(10c-3)
+
+Vercel Cron 이 매분 부르는 창구 `GET /api/cron/tick`(`apps/shell/src/app/api/cron/tick/route.ts`)을 두고, `apps/shell/vercel.json` 에
+`* * * * *` 로 적었다. 창구는 커널의 시계 한 번(`tickClock`: 배포의 일정 → 채널의 하루)을 부르고 이번에 잡은 실행의 수를 돌려준다. 근거는
+Vercel 문서(`docs/findings.md` 「10c-3」)와 `packages/kernel/src/scheduler.test.ts` · `apps/shell/e2e/cron.spec.ts` 다.
+
+- **문은 `CRON_SECRET` 하나다.** Vercel 은 프로젝트의 환경 변수 `CRON_SECRET` 을 `Authorization: Bearer <값>` 으로 실어 보낸다. 창구는 두 글을
+  SHA-256 으로 같은 길이로 만든 뒤 시간이 일정하게 견주고, 틀리거나 서버에 비밀이 없거나 비었으면 늘 401 이다. 열어 둔 채로 두지 않는다.
+- **로컬의 30초 시계와 함께 돌아도 세션은 하나다.** Vercel 문서는 부름이 빠지거나 같은 분에 두 번 올 수 있으니 멱등으로 지으라고 한다. 위
+  「실행을 먼저 잡는다」가 그 멱등이라 잠금을 따로 두지 않았다. 둘이 같은 때 불러도 같은 예약 시각 · 같은 사건 번호의 실행은 하나다.
+- **Hobby 플랜에서는 매분 일정이 돌지 않는다.** Hobby 의 cron 은 하루 한 번이고 정한 시의 한 시간 안 아무 때나 부르며, 그보다 잦은 식은 배포가
+  실패한다. Pro · Enterprise 는 매분이고 그 분 안에 부른다. 시계는 90초 유예 안의 마지막 시각만 돌리므로 매분 불러야 하고, 그래서 이 창은 Pro
+  이상을 전제한다. Hobby 에 올리면 Workflow 로 잠들었다 깨는 길을 다시 본다.
+- Workflow 대신 Cron 을 고른 까닭은 창구 하나와 설정 한 줄로 끝나고, 실행을 먼저 잡는 장부가 이미 두 번 부름을 견디기 때문이다.
 
 ## 아직 하지 않은 것
 
-- 배포한 서버의 시계(Vercel Cron 창구). 배포할 때 세운다.
 - 실행 사건을 앱에 보내기(7단계와 합칠 때). 세션이 끝난 것을 알리는 `session.status_idled` 같은 세션 사건은 7단계의 발신이 맡는다.
 - 여러 테넌트의 일정. 로그인이 들어오기 전이라 시계는 이 창의 테넌트 하나만 본다.
 - 일정 · 초기 메시지 · 예산을 배포를 만든 뒤에 고치는 일(Managed Agents 의 `update`). 지금은 웹훅이 이을 곳만 고친다.
