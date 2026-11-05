@@ -5,6 +5,7 @@ import { dirname, join, relative, sep } from "node:path";
 
 import { BUILTIN_TOOLS, fitsMemory, mcpChoice, MEMORY_DIR, memoryNote, toolChoice, validMemoryPath, validSchedule, type Agent, type AgentConfig, type AgentVersion, type HookTarget, type Instance, type MemoryActor, type MemoryStore, type ToolChoice } from "@os-playground/agents";
 
+import { startComputer } from "./computers";
 import { ensureTenant, readConfig, type KernelConfig } from "./config";
 import { chooseEnvironment } from "./environments";
 import { seedFolder } from "./workspace";
@@ -16,7 +17,8 @@ import { seedFolder } from "./workspace";
  *    Managed Agents 가 에이전트 설정 하나에 메모리 저장소를 사람마다 따로 붙이는 방식과 같다.
  * ⚠ **홈 폴더는 저장소 밖, 사람의 홈 아래에 둔다**(`~/.os-playground/homes/<번호>`). 임시 폴더는 다시 켜면 비고, 저장소 안은
  *    에이전트가 이 저장소의 CLAUDE.md 를 읽는다(`workspace.ts`). 처음 고용할 때 본보기 저장소를 펼친다.
- * ⚠ **배포는 환경을 가리킨다.** 환경을 고르지 않으면 조직의 기본 환경이다. 보관한 환경으로는 고용하지 않는다.
+ * ⚠ **배포는 환경을 가리키고, 고용할 때 그 배포의 컴퓨터가 환경의 설정으로 선다**(`computers.ts`). 환경을 고르지 않으면 조직의 기본 환경이다.
+ *    보관한 환경으로는 고용하지 않는다.
  * ⚠ **메모리는 차례마다 맞춘다.** 차례를 시작할 때 저장소의 메모리를 홈의 `.memory/<저장소 이름>/` 에 펼치고(어긋나면 저장소가
  *    이긴다), 차례가 끝나면 그 폴더에서 바뀐 파일을 그 세션이 쓴 판으로 저장소에 적는다. Managed Agents 의 자체 호스팅
  *    샌드박스가 저장소를 내려받아 맞추는 방식과 같다. 100KB 를 넘는 파일과 쓸 수 없는 경로는 건너뛴다.
@@ -59,7 +61,7 @@ export interface DeploymentSpec
 }
 
 /**
- * 고용한다(화면에서는 「배포 만들기」). 메모리 저장소와 홈 폴더를 새로 세우고 인스턴스를 장부에 적는다.
+ * 고용한다(화면에서는 「배포 만들기」). 메모리 저장소와 홈 폴더를 새로 세우고 인스턴스를 장부에 적은 뒤 그 배포의 컴퓨터를 세운다.
  * 없는 정의나 없는 버전을 고르거나, 일정(cron · 시간대)을 읽지 못하거나, 없거나 보관한 환경을 고르면 `undefined` 다.
  */
 export const hire = async (agentId: string, spec: DeploymentSpec, config: KernelConfig = readConfig(), now: Date = new Date()): Promise<Instance | undefined> =>
@@ -80,7 +82,7 @@ export const hire = async (agentId: string, spec: DeploymentSpec, config: Kernel
     seedFolder(config.root, home, [`${MEMORY_DIR}/`]);
     mkdirSync(memoryDirOf(home, memory), { recursive: true });
 
-    return config.store.hire(config.tenantId, {
+    const hired = await config.store.hire(config.tenantId, {
         id,
         agentId,
         name: spec.name.trim(),
@@ -94,6 +96,14 @@ export const hire = async (agentId: string, spec: DeploymentSpec, config: Kernel
         ...(spec.schedule === undefined ? {} : { schedule: spec.schedule }),
         ...(spec.hookTarget === undefined ? {} : { hookTarget: spec.hookTarget }),
     });
+
+    if (hired !== undefined)
+    {
+        // ⚠ 컴퓨터를 적지 못해도 고용은 선다. 세션을 열 때 다시 세운다(`startInstanceSession`)
+        await startComputer(hired.id, config, { fresh: true, now }).catch((error: unknown) => console.error(`[kernel] 배포의 컴퓨터를 세우지 못했어요(${hired.id})`, error));
+    }
+
+    return hired;
 };
 
 export const listInstances = async (config: KernelConfig = readConfig(), agentId?: string): Promise<ReadonlyArray<Instance>> => config.store.listInstances(config.tenantId, agentId);

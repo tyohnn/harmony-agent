@@ -31,6 +31,8 @@ export { startScheduler, tickClock } from "./scheduler";
 export type { ClockTick } from "./scheduler";
 export { archiveEnvironment, chooseEnvironment, createEnvironment, defaultEnvironmentOf, deleteEnvironment, environmentDeployments, getEnvironment, listEnvironments, setDeploymentEnvironment, updateEnvironment } from "./environments";
 export type { DeploymentEnvironmentResult, EnvironmentChoice, EnvironmentWrite } from "./environments";
+export { computerView, installComputerHost, localComputers, startComputer, stopComputer } from "./computers";
+export type { ComputerHost, ComputerRequest, ComputerStartOptions, ComputerView } from "./computers";
 export { recordThreadTurn, tickChannelDays } from "./channel-wake";
 export type { EventResult, HookResult, StatusResult, WakeEvent } from "./sessions";
 export type { HookHeaders, HookVerdict } from "./hooks";

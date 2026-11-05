@@ -5,6 +5,7 @@ import type { TurnOptions } from "@os-playground/session";
 import { acceptsTrigger, announcesRun, dueAt, hookMessage, outboundEvent, pausesOn, runEventType, statusAfter, statusEventType, type DeploymentEventType, type DeploymentRun, type DeploymentStatus, type HookTarget, type Instance, type PausedReason, type RunError, type RunOutcome, type RunSource, type RunTrigger, type StatusAction } from "@os-playground/agents";
 
 import { detachAppEvents } from "./app-events";
+import { stopComputer } from "./computers";
 import type { Upload } from "./attachments";
 import { readConfig, type KernelConfig } from "./config";
 import { newHookSecret, verifyHook, type HookHeaders, type HookVerdict } from "./hooks";
@@ -65,10 +66,11 @@ export const setDeploymentStatus = async (id: string, action: StatusAction, conf
         announce(statusEventType(action), id, config, now);
     }
 
-    // ⚠ 보관한 배포는 다시 깨어나지 않으므로 그 배포를 깨우던 앱 이벤트 구독을 앱에 끊는다고 알리고 지운다
+    // ⚠ 보관한 배포는 다시 깨어나지 않으므로 그 배포를 깨우던 앱 이벤트 구독을 앱에 끊는다고 알리고 지우고, 그 배포의 컴퓨터를 멈춘다
     if (updated !== undefined && updated !== "archived" && updated.status === "archived")
     {
         await detachAppEvents({ deploymentId: id }, config);
+        await stopComputer(id, config, now);
     }
 
     return updated;
