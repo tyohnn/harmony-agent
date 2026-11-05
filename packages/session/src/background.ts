@@ -20,6 +20,8 @@ export interface BackgroundRow
     /** 끝난 셸 명령의 출력. 줄을 펼치면 보인다 */
     readonly output?: string;
     readonly subagentType?: string;
+    /** 하위 에이전트 줄이면 그 에이전트가 띄운 셸 명령 · 작업. 곁칸에서 그 줄 아래 아코디언으로 접힌다 */
+    readonly children?: BackgroundRows;
 }
 
 export interface BackgroundRows

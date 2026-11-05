@@ -142,3 +142,14 @@ export const eventDetail = (event: SessionEvent): string =>
             return short(event.message, 48);
     }
 };
+
+/** 접힌 도구 호출 묶음의 한 줄. 실물은 종류별로 센다(「생성됨 파일 8개, 실행됨 명령 11개, 3개 실패 · +1230 −0」) */
+export interface CallsSummary
+{
+    readonly text: string;
+    readonly added: number;
+    readonly removed: number;
+}
+
+export const callsSummary = (calls: ReadonlyArray<{ readonly name: string; readonly input: Readonly<Record<string, unknown>>; readonly status: string; readonly output?: string }>): CallsSummary =>
+    ({ text: `도구 ${calls.length}번`, added: 0, removed: 0 });

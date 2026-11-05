@@ -1,7 +1,7 @@
 export { Attachment, Decision, SessionEvent, TimedEvent, TurnOptions } from "./events";
 export type { ChangedFile } from "./events";
-export { approvalItems, approvalTitle, callTarget, describeCall, eventDetail, formatInput } from "./describe";
-export type { ApprovalItem } from "./describe";
+export { approvalItems, approvalTitle, callsSummary, callTarget, describeCall, eventDetail, formatInput } from "./describe";
+export type { ApprovalItem, CallsSummary } from "./describe";
 export { DEFAULT_EFFORT, DEFAULT_MODE, DEFAULT_MODEL, EFFORTS, effortOf, modeOf, MODELS, modelById, modelOf, MODES } from "./models";
 export type { EffortChoice, ModeChoice, ModelChoice } from "./models";
 export { CWD, decodeRecording, encodeLine, RecordingEntry, RecordingHeader, ROOT, samePrompt, splitTurns } from "./recording";
@@ -16,3 +16,4 @@ export { activityLabel } from "./activity";
 export { currentActivity, turnTokens } from "./activity";
 export type { Activity } from "./activity";
 export { PLAN_ROWS, planSnapshot } from "./tasks";
+export { subagentEvents } from "./subagent";

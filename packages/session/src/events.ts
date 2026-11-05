@@ -97,12 +97,16 @@ export const SessionEvent = Schema.Union([
         messageId: Schema.String,
         index: Schema.Number,
         text: Schema.String,
+        /** 하위 에이전트의 메시지면 그 에이전트를 부른 도구 호출(`Task` · `Agent`)의 번호 */
+        parentToolUseId: Schema.optionalKey(Schema.String),
     }),
     Schema.Struct({
         kind: Schema.Literal("assistant.text"),
         messageId: Schema.String,
         index: Schema.Number,
         text: Schema.String,
+        /** 하위 에이전트의 메시지면 그 에이전트를 부른 도구 호출(`Task` · `Agent`)의 번호 */
+        parentToolUseId: Schema.optionalKey(Schema.String),
     }),
     /** 모델 호출 한 번이 읽은 문맥의 크기(입력 · 캐시에서 읽은 것 · 캐시에 쓴 것의 합) */
     Schema.Struct({
@@ -152,12 +156,15 @@ export const SessionEvent = Schema.Union([
         toolUseId: Schema.String,
         name: Schema.String,
         input: ToolInput,
+        /** 하위 에이전트가 부른 도구면 그 에이전트를 부른 도구 호출의 번호 */
+        parentToolUseId: Schema.optionalKey(Schema.String),
     }),
     Schema.Struct({
         kind: Schema.Literal("tool.returned"),
         toolUseId: Schema.String,
         output: Schema.String,
         isError: Schema.Boolean,
+        parentToolUseId: Schema.optionalKey(Schema.String),
     }),
     /** 도구를 쓰기 전에 사람에게 묻는다. 답(`permission.answered`)이 올 때까지 세션이 멈춘다 */
     Schema.Struct({

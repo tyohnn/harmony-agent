@@ -193,6 +193,12 @@ const answered = (view: SessionView, requestId: string, decision: Decision): Ses
 
 export const reduce = (view: SessionView, event: SessionEvent): SessionView =>
 {
+    // ⚠ 하위 에이전트의 사건은 이 세션의 대화에 넣지 않는다. 그 에이전트의 페이지가 `subagentEvents` 로 따로 접는다
+    if ("parentToolUseId" in event && event.parentToolUseId !== undefined)
+    {
+        return view;
+    }
+
     switch (event.kind)
     {
         case "session.started":
