@@ -10,6 +10,7 @@
 | `postgres-projects.ts` · `postgres-teams.ts` · `postgres-drive.ts` | 표의 묶음. 프로젝트와 그 참여, 조직의 사람과 팀, 드라이브의 공간 · 파일 · 판 |
 | `postgres-templates.ts` | 팀 템플릿과 그 버전(덧붙이기만 한다), 팀이 도는 템플릿. 승인자와 팀원의 배포는 jsonb 라 그 테넌트의 사람 · 배포인지는 적는 질의가 지킨다 |
 | `postgres-instances.ts` | 배포의 질의: 고용 · 상태 · 실행 기록 · 웹훅 비밀. 같은 예약 시각과 같은 웹훅 사건 번호는 부분 유일 색인이 한 번만 받는다 |
+| `postgres-app-subscriptions.ts` | 앱 이벤트 구독(8b). 앱 하나 · 배포 하나에 하나라서 다시 세우면 유일 제약에 걸려 번호를 두고 칸만 바꾼다 |
 
 - ⚠ 창은 서버가 뜰 때 하나를 고른다. `DATABASE_URL` 이 있으면 Postgres, 없으면 저장소의 `.sessions/ledger`(`apps/shell/src/instrumentation.ts`).
 - ⚠ Postgres 계약 · RLS(모두 거절) · 덧붙이기 전용 표의 테스트는 `DATABASE_URL` 이 있을 때만 돈다(turbo 에는 `turbo.json` 의 `env` 로 넘긴다). 로컬 클러스터는 `scripts/db-local.sh` 가

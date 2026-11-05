@@ -11,7 +11,7 @@
 | `/sessions/[id]` | 세션 하나. 사건을 받아 `fold` 로 접어 대화로 그리고, 머리의 단추로 오른쪽 곁칸을 위아래로 나눠 연다 |
 | `/projects` · `/projects/[id]` | 프로젝트 목록과 프로젝트 하나. 코디네이터의 대화와 스레드 칸 |
 | `/agents` · `/agents/new` | 에이전트 목록과 만들기(설명 · 템플릿 · 빈 에이전트). Console 의 에이전트 화면을 따른다 |
-| `/agents/[id]` | 에이전트 상세. 구성(버전 · 렌더링됨/원본 · 일반 · 도구 권한 · MCP · Skills · 멀티에이전트 · Agent SDK) · 세션 · 배포(상태 · 다음 실행 · 일시 중지 · 보관 · 메모리 · 웹훅 · 실행 기록) · 관찰 가능성 |
+| `/agents/[id]` | 에이전트 상세. 구성(버전 · 렌더링됨/원본 · 일반 · 도구 권한 · MCP · Skills · 멀티에이전트 · Agent SDK) · 세션 · 배포(상태 · 다음 실행 · 일시 중지 · 보관 · 메모리 · 웹훅 · 앱 이벤트 · 실행 기록) · 관찰 가능성 |
 | `/agents/[id]/deploy` | 배포 만들기(이름 · 버전 · 환경 · 초기 메시지 · 예산 · 트리거 · 리소스). 배포는 코드 안의 인스턴스다 |
 | `/scheduled` | 실물 사이드바의 자리만 세운 빈 화면 |
 | `GET` · `POST /api/sessions` | 세션 목록(`?project=` · `?archived=1`)과 첫 말로 세션 열기. `instanceId` 를 주면 그 인스턴스로 연다 |
@@ -30,8 +30,10 @@
 | `POST /api/deployments/[id]/hooks` | 배포를 깨우는 들어오는 웹훅. Standard Webhooks 서명을 받은 바이트 그대로 확인한다. 202 · 200(이미 받은 번호) · 401 · 409 · 413 · 422 |
 | `POST /api/deployments/[id]/pause` · `unpause` · `archive` | 배포의 상태를 바꾼다(Managed Agents 와 같은 이름). 보관한 배포는 409 |
 | `PATCH /api/deployments/[id]` · `POST …/secret` · `GET …/runs` | 웹훅이 오면 새 세션 · 마지막 세션 잇기, 웹훅 비밀 보기(`rotate` 면 새로), 실행 기록 |
+| `GET /api/deployments/[id]/app-events` · `PUT` · `DELETE …/app-events/[appId]` | 설치한 앱마다 보내는 이벤트와 이 배포의 구독(비밀은 싣지 않는다), 고른 이벤트로 구독하기 · 바꾸기, 끊기 |
 | `/api/instances` · `/api/instances/[id]/memory` | 배포 목록(새 세션의 「누구에게」), 배포의 메모리와 판 |
-| `GET` · `POST /api/apps` · `GET` · `DELETE /api/apps/[id]` | 설치한 앱의 목록과 설치(매니페스트), 앱 하나와 지우기 |
+| `GET` · `POST /api/apps` · `GET` · `DELETE /api/apps/[id]` | 설치한 앱의 목록과 설치(매니페스트), 앱 하나와 지우기(그 앱의 이벤트 구독을 먼저 끊는다) |
+| `POST /api/apps/[id]/events/[subscriptionId]` | 앱 이벤트의 콜백. 구독의 비밀로 Standard Webhooks 서명을 확인한다. 200(challenge · 이미 받은 번호) · 202 · 401 · 409 · 410 · 413 · 422 |
 | `GET /api/apps/[id]/resource` · `POST /api/apps/[id]/tools` | 앱 서버의 화면 틀(`?session=` 이면 그 세션을 읽는 열쇠도), 화면이 부른 도구를 그 앱 서버로 넘기기 |
 | `GET /api/apps/[id]/sessions/[sessionId]/messages` | 읽기 API. `Authorization: Bearer <토큰>` 이 그 앱 · 그 세션의 것이어야 하고, 범위는 앱의 권한이 정한다 |
 | `POST /api/sessions/[id]/widgets/[toolUseId]` | 화면이 세션에 하는 일(말 보내기 · 문맥 붙이기 · 화면 상태). 권한을 묻지 않는다 |

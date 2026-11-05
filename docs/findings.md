@@ -183,6 +183,41 @@ Managed Agents 를 불러 보지는 않았습니다.
 | MCP 2026-07-28 의 상태 없는 프로토콜 | 클라이언트는 부를 때마다 붙고 끊는다. 본보기 앱은 요청마다 서버를 세운다 |
 | `ui/resource-teardown` 의 답을 기다렸다가 내리기 | 보내고 바로 내린다 |
 
+## 8b: 앱 이벤트(MCP Events)
+
+설치한 앱의 MCP Events 를 구독해 배포를 깨우는 길을 지으려고 초안과 ChatGPT 의 문서를 읽었습니다(2026-11-05). 실물 ChatGPT 나 실물
+MCP 서버에 붙여 보지는 않았고, 본보기 앱이 문서의 모양대로 사건을 냅니다. 결정은
+`docs/decisions/2026-11-05-앱이-배포를-깨우는-길은-MCP-Events-의-웹훅-하나다.md` 에 있습니다.
+
+| 확인한 것 | 근거 |
+|---|---|
+| MCP 2026-07-28 의 본문에는 사건이 없다. 바뀐 것은 상태 없는 프로토콜(`initialize` 를 걷고 `server/discover` 를 더함) · `subscriptions/listen` · 오류 번호의 나눔(-32020~-32099 는 명세의 몫)이다 | 문서(modelcontextprotocol.io/specification/2026-07-28/changelog) |
+| 사건은 확장 SEP-3415(「Events Extension」, 2026-10-05 제안, 검토 중)다. 능력은 `capabilities.extensions["io.modelcontextprotocol/events"]` 에 적는다 | 문서(github.com/modelcontextprotocol/modelcontextprotocol/pull/3415, hookdeck.com 의 두 안내) |
+| ChatGPT 는 SEP 이전의 모양인 `capabilities.events` 를 읽는다. 2025-03-26 이면 `initialize` 의 능력에, 2026-07-28 이면 `server/discover` 의 능력에 적는다 | 문서(developers.openai.com/plugins/build/mcp-events) |
+| 메서드는 `events/list` · `events/subscribe` · `events/unsubscribe` 이고, 초안에는 `events/poll` · `events/stream` 이 더 있다. ChatGPT 는 웹훅과 콜백 확인만 받고 poll · stream · `gap` · `terminated` 는 받지 않는다 | 문서(OpenAI · hookdeck · svix) |
+| `events/list` 의 줄은 `name` · `description` · `delivery`(예: `["webhook"]`) · `inputSchema`(구독의 인자) · `payloadSchema`(사건의 `data`)다. 쪽이 넘으면 `nextCursor` 를 준다 | 문서(OpenAI · apidog) |
+| `events/subscribe` 의 매개변수는 `name` · `arguments` · `delivery: { mode: "webhook", url, secret }` · `cursor`(없으면 `null`) · `ttlMs`(선택, `null` 이면 끝나지 않음)다. 비밀은 `whsec_` 로 시작하고 24~64바이트로 풀린다. 답은 `id` · `refreshBefore` · `cursor` · `truncated` 다 | 문서(OpenAI) |
+| 구독은 (주체, 콜백 주소, 이름, 정준 JSON 의 인자)로 정해지고 같은 것을 다시 보내면 하나를 고친다. `events/unsubscribe` 는 구독 번호가 아니라 같은 이름 · 인자 · 콜백으로 가리키고 빈 결과를 준다 | 문서(OpenAI · hookdeck) |
+| 콜백 확인은 서버가 보낸다. 구독을 받기 전에 `{ "type": "verification", "challenge": "…" }` 를 Standard Webhooks 로 서명해 콜백에 보내고, 콜백은 2xx 와 `{ "challenge": "…" }` 로 같은 값을 돌려준다. 서버는 시간이 일정한 견주기로 잰다 | 문서(OpenAI · svix · hookdeck) |
+| 확인에 실패하면 JSON-RPC 오류 -32015(`CallbackEndpointError`, `data.reason` 은 `challenge_failed` · `timeout` 등)다. SEP-3415 는 같은 오류에 -32027 을 쓰고, -32023(NotFound) · -32024(Forbidden) · -32026(Unsupported) 과 함께 「임시 번호」라고 적었다 | 문서(OpenAI · PR #3415 · hookdeck) |
+| 사건의 본문은 `eventId` · `name` · `timestamp`(ISO 8601) · `data` · `cursor` 이고 256KiB 까지다. 머리는 `webhook-id`(지금은 `eventId` 와 같다) · `webhook-timestamp`(초) · `webhook-signature`(`v1,<base64 HMAC-SHA256>`) · `X-MCP-Subscription-Id` 다 | 문서(OpenAI · apidog · hookdeck) |
+| 다시 보낼 때는 같은 번호로 시각과 서명만 새로 짓고, 410 · 413 은 다시 보내지 않는다. 받는 쪽은 `webhook-id` 로 겹친 것을 거르고 5분 밖의 시각은 받지 않는다 | 문서(OpenAI · hookdeck · svix) |
+| MCP TS SDK 1.31.0 에는 `events/*` 가 없고, 클라이언트는 `initialize` 의 답을 zod 로 읽으며 모르는 능력(`events`)을 버린다(`extensions` 는 남는다) | 코드(`node_modules/@modelcontextprotocol/sdk/dist/esm/types.js` 의 `ServerCapabilitiesSchema`) |
+| SDK 서버는 생성자에 준 능력을 `initialize` 의 답에 그대로 싣는다. 본보기 앱의 `events: {}` 가 답에 남는다 | 본보기 앱을 띄워 `initialize` 를 보낸 답 |
+
+그래서 이렇게 지었습니다.
+
+| 지은 것 | 까닭 |
+|---|---|
+| 능력은 `events` 와 `extensions["io.modelcontextprotocol/events"]` 를 함께 읽는다. SDK 가 버리는 `events` 는 전송의 `onmessage` 를 먼저 걸어 첫 답에서 읽는다 | ChatGPT 에 붙이던 서버와 SEP 를 따르는 서버가 모두 돈다 |
+| `events/*` 는 SDK 클라이언트의 `request` 로 보내고 답은 모양을 묻지 않는 `ResultSchema` 로 받는다 | zod 를 쓰지 않고 SDK 의 전송(세션 · SSE)을 그대로 쓴다 |
+| 구독할 때 `cursor: null` · `ttlMs: null` 을 보낸다. 지난 사건은 받지 않고 끝나는 때를 두지 않는다 | 다시 구독하는 일(refresh)을 아직 짓지 않았다. 서버가 끝나는 때를 주면 그 뒤로는 사건이 오지 않는다 |
+| 실패의 번호는 -32015 와 -32027 을 함께 「콜백 확인 실패」로 읽는다 | 두 문서가 다르고 SEP 의 번호는 임시다 |
+| 실행의 사건 번호는 `<앱>/<webhook-id>` 다 | SEP 가 `webhook-id` 를 사건이 아니라 보낸 메시지의 번호로 바꾸는 중이라, 어느 쪽이든 다시 보낸 것은 같은 번호로 온다 |
+
+아직 하지 않은 것은 다시 구독하기(refresh) · 비밀 바꾸기 · 구독의 인자(`arguments`) · poll 과 stream · `gap` 과 `terminated` 에 따른 처리 · 콜백
+주소가 https 인지와 사설 주소인지 보는 일(앱 쪽의 몫) · 서버가 준 구독 번호(`X-MCP-Subscription-Id`)를 견주는 일입니다.
+
 ## 더 받아야 할 화면 사진
 
 - 권한 방식 메뉴(「자동」을 눌렀을 때)

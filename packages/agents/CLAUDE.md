@@ -12,16 +12,16 @@ Managed Agents API 를 따릅니다(`docs/decisions/2026-11-04-DB-는-Managed-Ag
 | `team.ts` | 판정받는 쪽(`Actor`: 사람 · 배포), 조직의 사람 · 팀 · 프로젝트의 참여. 프로젝트를 열 때의 팀과 진행 담당(`planProject`), 누가 참여하는가(`isParticipant` · `canCoordinate`) |
 | `drive.ts` | 조직 드라이브의 공간 · 파일 · 판의 모양과 **공간의 읽기 · 쓰기 판정 하나(`canRead` · `canWrite`)**. 경로와 크기(1MB)의 규칙 |
 | `cron.ts` | 다섯 칸 cron 을 IANA 시간대의 벽시계로 맞추고 다음 실행(`upcomingRuns`)과 창 안의 마지막 실행(`latestRunIn`)을 셈한다. `Intl` 만 쓴다 |
-| `deployment.ts` | 배포의 깨우기: 상태(활성 · 일시 중지 · 보관)와 그 바꾸기, 실행(run)의 모양, 지금 돌 예약 시각(`dueAt`), 웹훅의 말, 밖으로 내는 사건의 이름(`deployment.*` · `deployment_run.*`) |
+| `deployment.ts` | 배포의 깨우기: 상태(활성 · 일시 중지 · 보관)와 그 바꾸기, 실행(run)의 모양(앱 이벤트가 깨웠으면 `source`), 지금 돌 예약 시각(`dueAt`), 웹훅의 말, 밖으로 내는 사건의 이름(`deployment.*` · `deployment_run.*`) |
 | `template.ts` | 팀 템플릿의 칸(Effect Schema: 팀원 · 팀장 · 필요한 앱 · 팀 일정 · 승인 자리 · 팀 공간의 틀 · 프로젝트 템플릿 · 채울 칸)과 검사(`validateTemplate`), 버전 규칙(`templateOutcome`), 팀이 도는 템플릿(`TeamTemplate`) |
 | `template-render.ts` | 채울 칸의 값을 `{{이름}}` 에 한 번에 넣는다(`renderTemplate`). 빠진 필수 칸 · 맞지 않는 값 · 선언하지 않은 칸은 막고, 선언하지 않은 자리표시는 그대로 두고 알린다 |
 | `template-plan.ts` | 넣을 계획(`planInjection`): 정의 · 배포 · 팀장 · 일정 · 틀 · 승인자 · 빠진 앱, 넣는 사람의 판정(`canWrite`), 팀 채널에 올릴 소개(`introductionsOf`) |
 | `template-diff.ts` | 템플릿 두 버전의 차이(`diffTemplates`). 팀원 · 일정은 열쇠로 견준다 |
 | `testing/seo-geo-team.ts` | 본보기 템플릿 「SEO/GEO 콘텐츠 팀」(`@os-playground/agents/testing/seo-geo-team`). 도메인 · 장부 · 커널 테스트가 함께 쓴다 |
-| `store.ts` | 장부의 포트. 세션 · 사건 · 프로젝트 · 정의 · 인스턴스(상태 · 실행 기록 · 웹훅 비밀) · 메모리 · 사람 · 팀 · 드라이브 · 팀 템플릿의 연산마다 메서드 하나 |
+| `store.ts` | 장부의 포트. 세션 · 사건 · 프로젝트 · 정의 · 인스턴스(상태 · 실행 기록 · 웹훅 비밀 · 앱 이벤트 구독) · 메모리 · 사람 · 팀 · 드라이브 · 팀 템플릿의 연산마다 메서드 하나. 구독의 모양은 `@os-playground/apps` 의 `AppSubscription` 이다 |
 | `ledger.ts` | 메모리 장부의 상태와 갈고리(`LedgerHooks`). 표가 늘면 칸을 더하고 옛 칸은 고치지 않는다 |
-| `memory-store.ts` | 메모리 장부. 계약의 기준이고, 갈고리를 걸면 파일 장부가 된다. 표의 묶음은 `memory-projects.ts` · `memory-teams.ts` · `memory-drive.ts` · `memory-deployments.ts` · `memory-templates.ts` |
-| `contract.ts` | 장부의 계약 테스트 한 벌(`@os-playground/agents/contract`). **테스트 이름이 장부의 규칙이다.** 묶음은 `contract-teams.ts` · `contract-drive.ts` · `contract-deployments.ts` · `contract-templates.ts` |
+| `memory-store.ts` | 메모리 장부. 계약의 기준이고, 갈고리를 걸면 파일 장부가 된다. 표의 묶음은 `memory-projects.ts` · `memory-teams.ts` · `memory-drive.ts` · `memory-deployments.ts` · `memory-app-subscriptions.ts` · `memory-templates.ts` |
+| `contract.ts` | 장부의 계약 테스트 한 벌(`@os-playground/agents/contract`). **테스트 이름이 장부의 규칙이다.** 묶음은 `contract-teams.ts` · `contract-drive.ts` · `contract-deployments.ts` · `contract-app-subscriptions.ts` · `contract-templates.ts` |
 
 - ⚠ 읽기는 모두 테넌트로 좁힌다. 다른 테넌트의 행은 없는 것으로 답한다.
 - ⚠ 장부의 규칙을 바꾸면 `contract.ts` 의 테스트 이름부터 고치고, 메모리 · 파일 · Postgres 구현이 모두 지나게 한다.
