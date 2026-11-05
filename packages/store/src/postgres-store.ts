@@ -4,6 +4,7 @@ import { updateOutcome, type Agent, type AgentConfig, type AgentVersion, type Me
 import type { RecordingEntry, RecordingHeader } from "@os-playground/session";
 
 import { postgresAppSubscriptions } from "./postgres-app-subscriptions";
+import { postgresChannels } from "./postgres-channels";
 import { database, iso } from "./postgres-db";
 import { postgresDrive } from "./postgres-drive";
 import { postgresInstances } from "./postgres-instances";
@@ -17,7 +18,7 @@ import { postgresTemplates } from "./postgres-templates";
  * ⚠ 커널은 RLS 를 지나지 않는 역할로 붙는다(Supabase 의 service_role, 로컬에서는 소유자). RLS 는 모두 거절이라 표를 읽는 것은
  *    이 서버뿐이고, **누가 무엇을 보는지는 여기서 정한다. 그래서 모든 질의가 tenant_id 로 좁힌다.**
  * ⚠ 여러 표를 함께 바꾸는 연산(정의 고침 · 메모리 쓰기)은 한 트랜잭션이고, 지금 행을 `for update` 로 잡는다(`postgres-db.ts`).
- * ⚠ 연산이 많아 표의 묶음마다 파일을 나눈다(`postgres-projects.ts` · `postgres-teams.ts` · `postgres-drive.ts` · `postgres-instances.ts` · `postgres-app-subscriptions.ts` · `postgres-templates.ts`). 이 파일은 그 묶음을 모아 포트 하나로 낸다.
+ * ⚠ 연산이 많아 표의 묶음마다 파일을 나눈다(`postgres-projects.ts` · `postgres-teams.ts` · `postgres-drive.ts` · `postgres-instances.ts` · `postgres-app-subscriptions.ts` · `postgres-templates.ts` · `postgres-channels.ts`). 이 파일은 그 묶음을 모아 포트 하나로 낸다.
  */
 interface SessionRow
 {
@@ -31,6 +32,7 @@ interface SessionRow
     instance_id: string | null;
     agent_id: string | null;
     agent_version: number | null;
+    thread_id: string | null;
     created_at: Date;
     updated_at: Date;
 }
@@ -95,6 +97,7 @@ const toSession = (row: SessionRow): SessionRecord => ({
     ...(row.instance_id === null ? {} : { instanceId: row.instance_id }),
     ...(row.agent_id === null ? {} : { agentId: row.agent_id }),
     ...(row.agent_version === null ? {} : { agentVersion: row.agent_version }),
+    ...(row.thread_id === null ? {} : { threadId: row.thread_id }),
 });
 
 const toAgent = (row: AgentRow): Agent => ({ id: row.id, tenantId: row.tenant_id, version: row.version, config: row.config, createdAt: iso(row.created_at), updatedAt: iso(row.updated_at), archived: row.archived });
@@ -139,9 +142,21 @@ export const postgresStore = (connectionString: string): PostgresStore =>
         createSession: async (session) =>
         {
             const [row] = await rows<SessionRow>(
-                `insert into os.session (id, tenant_id, header, title, pinned, project_id, instance_id, agent_id, agent_version, created_at, updated_at)
-                 values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10) returning *`,
-                [session.id, session.tenantId, JSON.stringify(session.header), session.title ?? null, session.pinned ?? false, session.projectId ?? null, session.instanceId ?? null, session.agentId ?? null, session.agentVersion ?? null, session.createdAt],
+                `insert into os.session (id, tenant_id, header, title, pinned, project_id, instance_id, agent_id, agent_version, thread_id, created_at, updated_at)
+                 values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $11, $10, $10) returning *`,
+                [
+                    session.id,
+                    session.tenantId,
+                    JSON.stringify(session.header),
+                    session.title ?? null,
+                    session.pinned ?? false,
+                    session.projectId ?? null,
+                    session.instanceId ?? null,
+                    session.agentId ?? null,
+                    session.agentVersion ?? null,
+                    session.createdAt,
+                    session.threadId ?? null,
+                ],
             );
 
             if (row === undefined)
@@ -161,8 +176,9 @@ export const postgresStore = (connectionString: string): PostgresStore =>
             (await rows<SessionRow>(
                 `select * from os.session where tenant_id = $1 and archived = $2
                    and ($3::uuid is null or project_id = $3) and ($4::uuid is null or instance_id = $4)
+                   and ($5::uuid[] is null or thread_id = any($5))
                  order by updated_at desc`,
-                [tenantId, filter.archived ?? false, filter.projectId ?? null, filter.instanceId ?? null],
+                [tenantId, filter.archived ?? false, filter.projectId ?? null, filter.instanceId ?? null, filter.threadIds === undefined ? null : [...filter.threadIds]],
             )).map(toSession),
         updateSession: async (tenantId, id, patch, now) =>
         {
@@ -189,6 +205,7 @@ export const postgresStore = (connectionString: string): PostgresStore =>
         ...postgresTeams(db),
         ...postgresDrive(db),
         ...postgresTemplates(db),
+        ...postgresChannels(db),
 
         createAgent: async (tenantId, agent) => transaction(async (client) =>
         {

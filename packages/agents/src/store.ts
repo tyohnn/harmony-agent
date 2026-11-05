@@ -1,6 +1,7 @@
 import type { AppSubscription, NewAppSubscription } from "@os-playground/apps";
 import type { RecordingEntry, RecordingHeader } from "@os-playground/session";
 
+import type { ChannelMessage, ChannelScope } from "./channel";
 import type { Agent, AgentConfig, AgentVersion } from "./definition";
 import type { DeploymentRun, DeploymentStatus, HookTarget, NewRun, PausedReason, RunOutcome } from "./deployment";
 import type { DriveEntry, DriveFile, DriveSpace, FileAuthor, FileVersion, SpaceScope } from "./drive";
@@ -35,6 +36,8 @@ export interface SessionRecord
     readonly instanceId?: string;
     readonly agentId?: string;
     readonly agentVersion?: number;
+    /** 채널 스레드의 세션이면 그 스레드의 뿌리 메시지. 세션은 (스레드, 배포)마다 하나다 */
+    readonly threadId?: string;
     readonly createdAt: string;
     readonly updatedAt: string;
 }
@@ -132,7 +135,11 @@ export interface Store
 
     createSession(session: NewSession): Promise<SessionRecord>;
     getSession(tenantId: string, id: string): Promise<SessionRecord | undefined>;
-    listSessions(tenantId: string, filter?: { readonly projectId?: string; readonly archived?: boolean; readonly instanceId?: string }): Promise<ReadonlyArray<SessionRecord>>;
+    /** `threadIds` 를 주면 그 스레드들의 세션만 돌려준다 */
+    listSessions(
+        tenantId: string,
+        filter?: { readonly projectId?: string; readonly archived?: boolean; readonly instanceId?: string; readonly threadIds?: ReadonlyArray<string> },
+    ): Promise<ReadonlyArray<SessionRecord>>;
     updateSession(tenantId: string, id: string, patch: SessionPatch, now: string): Promise<SessionRecord | undefined>;
     deleteSession(tenantId: string, id: string): Promise<boolean>;
     appendEvent(sessionId: string, entry: RecordingEntry, now: string): Promise<void>;
@@ -148,6 +155,12 @@ export interface Store
     inviteToProject(tenantId: string, projectId: string, invitee: Actor, now: string): Promise<Project | undefined>;
     /** 진행 담당을 바꾸거나 비운다(`null`). 조직 밖의 이는 `undefined` 다. 참여한 이 가운데서 고르는 일은 커널이 판정한다 */
     setProjectCoordinator(tenantId: string, projectId: string, coordinator: Actor | null): Promise<Project | undefined>;
+
+    /** 채널 본문에 메시지를 남긴다. 그 테넌트에 없는 팀이나 프로젝트의 채널이거나 조직 밖의 쓴 이면 `undefined` 다 */
+    addChannelMessage(tenantId: string, message: Omit<ChannelMessage, "tenantId">): Promise<ChannelMessage | undefined>;
+    getChannelMessage(tenantId: string, id: string): Promise<ChannelMessage | undefined>;
+    /** 그 채널의 본문. 남긴 차례다 */
+    listChannelMessages(tenantId: string, channel: ChannelScope): Promise<ReadonlyArray<ChannelMessage>>;
 
     /** 조직의 사람을 세운다. 이미 있으면 역할과 이름을 바꾼다 */
     ensureMember(tenantId: string, member: Omit<Member, "tenantId">): Promise<Member>;

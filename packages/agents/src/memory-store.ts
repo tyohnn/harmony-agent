@@ -5,6 +5,7 @@ import { emptyLedger, ofTenant, type LedgerHooks, type LedgerState } from "./led
 import type { MemoryStore, MemoryVersion } from "./memory";
 import type { DeploymentRun } from "./deployment";
 import { memoryAppSubscriptions } from "./memory-app-subscriptions";
+import { memoryChannels } from "./memory-channels";
 import { memoryDeployments } from "./memory-deployments";
 import { memoryDrive } from "./memory-drive";
 import { memoryProjects } from "./memory-projects";
@@ -16,7 +17,7 @@ import type { Instance, SessionRecord, Store } from "./store";
  * 메모리 장부. 계약 테스트의 기준이자 커널 테스트의 장부다. 상태의 모양과 갈고리는 `./ledger` 에 있다.
  *
  * ⚠ 밖으로 내주는 값은 늘 새 객체다. 받은 쪽이 고쳐도 장부가 바뀌지 않는다.
- * ⚠ 연산이 많아 표의 묶음마다 파일을 나눈다(`memory-projects.ts` · `memory-teams.ts` · `memory-drive.ts` · `memory-deployments.ts` · `memory-templates.ts` · `memory-app-subscriptions.ts`). 이 파일은 그 묶음을 모아 포트 하나로 낸다.
+ * ⚠ 연산이 많아 표의 묶음마다 파일을 나눈다(`memory-projects.ts` · `memory-teams.ts` · `memory-drive.ts` · `memory-deployments.ts` · `memory-templates.ts` · `memory-app-subscriptions.ts` · `memory-channels.ts`). 이 파일은 그 묶음을 모아 포트 하나로 낸다.
  */
 const newestFirst = (left: SessionRecord, right: SessionRecord): number => right.updatedAt.localeCompare(left.updatedAt);
 
@@ -68,6 +69,7 @@ export const memoryStore = (state: LedgerState = emptyLedger(), hooks: LedgerHoo
                 .filter((row) => row.tenantId === tenantId && row.archived === (filter.archived ?? false))
                 .filter((row) => filter.projectId === undefined || row.projectId === filter.projectId)
                 .filter((row) => filter.instanceId === undefined || row.instanceId === filter.instanceId)
+                .filter((row) => filter.threadIds === undefined || (row.threadId !== undefined && filter.threadIds.includes(row.threadId)))
                 .sort(newestFirst)
                 .map((row) => ({ ...row })),
         updateSession: async (tenantId, id, patch, now) =>
@@ -127,6 +129,7 @@ export const memoryStore = (state: LedgerState = emptyLedger(), hooks: LedgerHoo
         ...memoryDeployments(state, save),
         ...memoryTemplates(state, save),
         ...memoryAppSubscriptions(state, save),
+        ...memoryChannels(state, save),
 
         createAgent: async (tenantId, agent) =>
         {
