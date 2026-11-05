@@ -1,20 +1,19 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
-import { decodeManifest, MCP_APP_MIME, mergeResourceMeta, widgetCallable, type AppManifest, type ManifestResult } from "@os-playground/apps";
+import { decodeManifest, mergeResourceMeta, widgetCallable, type AppManifest, type ManifestResult } from "@os-playground/apps";
 
 import { listAllTools, listingMeta, requestOptions, type CallOptions } from "./app-catalog";
 
 import { readConfig, type KernelConfig } from "./config";
+import { withAppClient, type AppSession } from "./mcp-client";
 
 /**
  * 설치한 앱과 그 앱의 MCP 서버(7단계 App SDK v0).
  *
  * ⚠ **설치한 앱은 JSON 파일 하나에 둔다**(`.sessions/apps.json`, 테스트와 e2e 는 `KERNEL_APPS`). 장부의 포트에 넣지 않은 까닭은
  *    `docs/decisions/2026-11-05-앱은-MCP-서버와-웹훅과-읽기-API-로-선다.md` 에 적었다. 로컬 테넌트 하나의 창이라 테넌트로 나누지 않는다.
- * ⚠ **MCP 클라이언트는 부를 때마다 붙고 끊는다.** 앱 서버는 상태 없는 streamable HTTP 를 쓰고, 화면 틀과 화면의 도구 호출은 드물다.
+ * ⚠ **MCP 클라이언트는 부를 때마다 붙고 끊는다**(`mcp-client.ts`). 2026-07-28 을 먼저 묻고 옛 서버에는 2025-11-25 로 붙는다(7b-2).
  * ⚠ 클라이언트는 MCP Apps 확장(`io.modelcontextprotocol/ui`)을 받는다고 알린다. 앱 서버가 그것을 보고 화면 틀이 있는 도구를 낸다.
  * ⚠ 화면이 부르는 도구는 그 앱의 서버로만 간다(다른 앱으로 건너가지 못한다). `visibility` 에 `app` 이 없는 도구는 거절한다.
  */
@@ -88,24 +87,9 @@ export const uninstallApp = (id: string, config: KernelConfig = readConfig()): b
     return true;
 };
 
-export const withClient = async <T>(app: AppManifest, work: (client: Client) => Promise<T>): Promise<T> =>
-{
-    const client = new Client(
-        { name: "os-playground", version: "0.1.0" },
-        { capabilities: { extensions: { "io.modelcontextprotocol/ui": { mimeTypes: [MCP_APP_MIME] } } } },
-    );
-
-    await client.connect(new StreamableHTTPClientTransport(new URL(app.server.url)), { timeout: TIMEOUT_MS });
-
-    try
-    {
-        return await work(client);
-    }
-    finally
-    {
-        await client.close().catch(() => undefined);
-    }
-};
+/** 앱의 MCP 서버에 붙어 일을 하고 끊는다(`mcp-client.ts`). 화면의 목록 읽기(`widget-calls.ts`)도 이 길을 지난다 */
+export const withClient = async <T>(app: AppManifest, config: KernelConfig, work: (client: AppSession["client"]) => Promise<T>): Promise<T> =>
+    withAppClient(app, config, async (session) => work(session.client), TIMEOUT_MS);
 
 export interface AppToolInfo
 {
@@ -117,17 +101,31 @@ export interface AppToolInfo
     readonly meta?: unknown;
 }
 
-/** 앱 서버의 도구 목록. 서버에 닿지 않으면 빈 목록이다 */
-export const appTools = async (app: AppManifest): Promise<ReadonlyArray<AppToolInfo>> =>
-    withClient(app, async (client) => (await listAllTools(client)).map((tool) => ({
-        name: tool.name,
-        ...(tool.description === undefined ? {} : { description: tool.description }),
-        inputSchema: tool.inputSchema,
-        ...(tool.annotations === undefined ? {} : { annotations: tool.annotations }),
-        ...(tool._meta === undefined ? {} : { meta: tool._meta }),
-    }))).catch(() => []);
-
 export type AppFailure = "missing-app" | "unreachable" | "not-found" | "forbidden" | "invalid" | "cancelled";
+
+/** 앱 서버를 부르다 난 오류의 까닭 */
+const failureOf = (_error: unknown): AppFailure => "unreachable";
+
+/** 앱 서버의 도구 목록. 닿지 않으면 그 까닭을 돌려준다 */
+export const appToolList = async (app: AppManifest, config: KernelConfig = readConfig()): Promise<AppResult<ReadonlyArray<AppToolInfo>>> =>
+    withClient(app, config, async (client): Promise<AppResult<ReadonlyArray<AppToolInfo>>> => ({
+        ok: true,
+        value: (await listAllTools(client)).map((tool) => ({
+            name: tool.name,
+            ...(tool.description === undefined ? {} : { description: tool.description }),
+            inputSchema: tool.inputSchema,
+            ...(tool.annotations === undefined ? {} : { annotations: tool.annotations }),
+            ...(tool._meta === undefined ? {} : { meta: tool._meta }),
+        })),
+    })).catch((error: unknown) => ({ ok: false, reason: failureOf(error) }));
+
+/** 앱 서버의 도구 목록. 서버에 닿지 않으면 빈 목록이다 */
+export const appTools = async (app: AppManifest, config: KernelConfig = readConfig()): Promise<ReadonlyArray<AppToolInfo>> =>
+{
+    const listed = await appToolList(app, config);
+
+    return listed.ok ? listed.value : [];
+};
 
 export type AppResult<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly reason: AppFailure };
 
@@ -160,7 +158,7 @@ export const appResource = async (appId: string, uri: string, config: KernelConf
     try
     {
         // ⚠ 목록(`resources/list`)에 적은 `_meta.ui` 도 읽는다. 읽은 답에 없으면 목록의 것을 쓴다(`mergeResourceMeta`)
-        const [read, listed] = await withClient(app, async (client) => Promise.all([client.readResource({ uri }, { timeout: TIMEOUT_MS }), listingMeta(client, uri)]));
+        const [read, listed] = await withClient(app, config, async (client) => Promise.all([client.readResource({ uri }, { timeout: TIMEOUT_MS }), listingMeta(client, uri)]));
         const content = read.contents.find((item) => item.uri === uri) ?? read.contents[0];
         const html = content === undefined ? undefined : "text" in content && typeof content.text === "string" ? content.text : "blob" in content && typeof content.blob === "string" ? decodeBlob(content.blob) : undefined;
 
@@ -168,9 +166,9 @@ export const appResource = async (appId: string, uri: string, config: KernelConf
             ? { ok: false, reason: "not-found" }
             : { ok: true, value: { html, ...(content.mimeType === undefined ? {} : { mimeType: content.mimeType }), ...withMeta(mergeResourceMeta(listed, content._meta)) } };
     }
-    catch
+    catch (error)
     {
-        return { ok: false, reason: "unreachable" };
+        return { ok: false, reason: failureOf(error) };
     }
 };
 
@@ -191,7 +189,7 @@ export const callAppTool = async (appId: string, name: string, args: Readonly<Re
 
     try
     {
-        return await withClient(app, async (client): Promise<AppResult<unknown>> =>
+        return await withClient(app, config, async (client): Promise<AppResult<unknown>> =>
         {
             const tool = (await listAllTools(client)).find((found) => found.name === name);
 
@@ -212,11 +210,11 @@ export const callAppTool = async (appId: string, name: string, args: Readonly<Re
                 return { ok: false, reason: "invalid" };
             }
 
-            return { ok: true, value: await client.callTool({ name, arguments: { ...prepared }, _meta: { ...meta } }, undefined, requestOptions(options)) };
+            return { ok: true, value: await client.callTool({ name, arguments: { ...prepared }, _meta: { ...meta } }, { ...requestOptions(options), toolDefinition: tool }) };
         });
     }
-    catch
+    catch (error)
     {
-        return { ok: false, reason: options.signal?.aborted === true ? "cancelled" : "unreachable" };
+        return { ok: false, reason: options.signal?.aborted === true ? "cancelled" : failureOf(error) };
     }
 };

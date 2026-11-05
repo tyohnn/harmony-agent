@@ -1,4 +1,4 @@
-import type { Progress } from "@modelcontextprotocol/sdk/types.js";
+import type { Progress } from "@modelcontextprotocol/client";
 import { fileParamsOf, SESSION_META } from "@os-playground/apps";
 
 import { listAllResources, listAllTemplates, listAllTools, widgetTools } from "./app-catalog";
@@ -58,7 +58,7 @@ export const widgetList = async (appId: string, kind: WidgetList, config: Kernel
     {
         return {
             ok: true,
-            value: await withClient(app, async (client) =>
+            value: await withClient(app, config, async (client) =>
             {
                 switch (kind)
                 {

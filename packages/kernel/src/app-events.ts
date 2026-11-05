@@ -1,8 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
-import { ErrorCode, McpError, ResultSchema } from "@modelcontextprotocol/sdk/types.js";
+import { ProtocolError } from "@modelcontextprotocol/client";
 import {
     callbackPath,
     chooseEvents,
@@ -23,14 +21,15 @@ import { getApp, listApps, uninstallApp } from "./apps";
 import { readConfig, type KernelConfig } from "./config";
 import { publicUrl } from "./grants";
 import { newHookSecret } from "./hooks";
+import { anyResult, withAppClient } from "./mcp-client";
 
 /**
  * 설치한 앱의 MCP Events 를 구독하고 끊는다(8b). 사건을 받는 쪽은 `app-event-inbox.ts` 다.
  *
  * ⚠ **MCP TS SDK 에는 `events/*` 메서드가 없다.** 같은 streamable HTTP 클라이언트로 JSON-RPC 요청을 그대로 보내고, 답은 모양을 묻지 않는
- *    `ResultSchema` 로 받아 도메인(`readEventList`)이 읽는다.
- * ⚠ **SDK 는 `initialize` 의 답을 읽을 때 모르는 능력을 버린다.** ChatGPT 방식의 `capabilities.events` 가 사라지므로, 연결하기 전에 전송의
- *    `onmessage` 를 걸어 첫 답의 능력을 원래 모양 그대로 읽는다. SDK 는 걸어 둔 `onmessage` 를 먼저 부른 뒤 제 일을 한다.
+ *    결과 틀(`anyResult`)로 받아 도메인(`readEventList`)이 읽는다. 2026-07-28 서버에는 SDK 가 요청마다 `_meta` 를 싣는다(`mcp-client.ts`).
+ * ⚠ **SDK 는 능력을 읽을 때 모르는 칸을 버린다.** ChatGPT 방식의 `capabilities.events` 가 사라지므로, 옛 서버는 `initialize` 의 첫 답을,
+ *    새 서버는 `server/discover` 의 답을 원래 모양 그대로 읽는다(`AppSession.capabilities`).
  * ⚠ **앱은 구독을 받기 전에 콜백으로 확인 요청을 보낸다.** 그래서 비밀을 실은 구독(`pending`)을 장부에 먼저 적고 `events/subscribe` 를
  *    보낸다. 앱이 받아 주면 `active` 로 바꾸고, 거절하면 이번에 더한 이름을 끊고 새로 적은 구독은 지운다.
  * ⚠ 끊는 일은 앱에 닿지 않아도 장부의 구독을 지운다. 콜백이 그 구독을 찾지 못하면 서명을 확인하지 못해 사건을 받지 않는다.
@@ -88,38 +87,14 @@ interface EventsClient
     readonly request: (method: string, params: Readonly<Record<string, unknown>>) => Promise<unknown>;
 }
 
-const withEvents = async <T>(app: AppManifest, work: (events: EventsClient) => Promise<T>): Promise<T> =>
-{
-    const client = new Client({ name: "os-playground", version: "0.1.0" }, { capabilities: {} });
-    const transport = new StreamableHTTPClientTransport(new URL(app.server.url));
-    let capabilities: unknown;
-
-    transport.onmessage = (message) =>
-    {
-        if (capabilities === undefined && "result" in message && isRecord(message.result) && "capabilities" in message.result)
-        {
-            capabilities = message.result.capabilities;
-        }
-    };
-
-    await client.connect(transport, { timeout: TIMEOUT_MS });
-
-    try
-    {
-        return await work({
-            capable: hasEventsCapability(capabilities),
-            request: async (method, params) => client.request({ method, params: { ...params } }, ResultSchema, { timeout: TIMEOUT_MS }),
-        });
-    }
-    finally
-    {
-        await client.close().catch(() => undefined);
-    }
-};
+const withEvents = async <T>(app: AppManifest, config: KernelConfig, work: (events: EventsClient) => Promise<T>): Promise<T> =>
+    withAppClient(app, config, async (session) => work({
+        capable: hasEventsCapability(await session.capabilities()),
+        request: async (method, params) => session.client.request({ method, params: { ...params } }, anyResult, { timeout: TIMEOUT_MS }),
+    }), TIMEOUT_MS);
 
 /** 앱 서버가 거절한 JSON-RPC 오류는 그 까닭으로, 닿지 않거나 늦은 것은 `unreachable` 로 옮긴다 */
-const failureOf = (error: unknown): AppEventsFailure =>
-    error instanceof McpError && error.code !== ErrorCode.RequestTimeout && error.code !== ErrorCode.ConnectionClosed ? subscribeFailureOf(error.code) : "unreachable";
+const failureOf = (error: unknown): AppEventsFailure => (error instanceof ProtocolError ? subscribeFailureOf(error.code) : "unreachable");
 
 /** `events/list` 를 끝까지 읽는다. 쪽수가 너무 많으면 앞의 열 쪽만 읽는다 */
 const listAll = async (events: EventsClient): Promise<ReadonlyArray<ListedEvent>> =>
@@ -144,8 +119,8 @@ const listAll = async (events: EventsClient): Promise<ReadonlyArray<ListedEvent>
 };
 
 /** 앱 서버가 낸 사건. 사건을 내지 않는 서버는 `unsupported`, 닿지 않으면 `unreachable` 이다 */
-export const appEvents = async (app: AppManifest): Promise<AppEventsResult<ReadonlyArray<ListedEvent>>> =>
-    withEvents(app, async (events): Promise<AppEventsResult<ReadonlyArray<ListedEvent>>> => (events.capable ? { ok: true, value: await listAll(events) } : fail("unsupported")))
+export const appEvents = async (app: AppManifest, config: KernelConfig = readConfig()): Promise<AppEventsResult<ReadonlyArray<ListedEvent>>> =>
+    withEvents(app, config, async (events): Promise<AppEventsResult<ReadonlyArray<ListedEvent>>> => (events.capable ? { ok: true, value: await listAll(events) } : fail("unsupported")))
         .catch((error: unknown) => fail(failureOf(error)));
 
 const subscriptionOf = async (appId: string, deploymentId: string, config: KernelConfig): Promise<AppSubscription | undefined> =>
@@ -175,7 +150,7 @@ export const appEventChoices = async (deploymentId: string, config: KernelConfig
             return { ...base, events: [], unavailable: "permission" };
         }
 
-        const listed = await appEvents(app);
+        const listed = await appEvents(app, config);
 
         return listed.ok ? { ...base, events: listed.value } : { ...base, events: [], unavailable: listed.reason === "unsupported" ? "unsupported" : "unreachable" };
     }));
@@ -208,7 +183,7 @@ export const subscribeAppEvents = async (appId: string, deploymentId: string, ch
         return fail(deployment === undefined ? "missing-deployment" : "archived");
     }
 
-    return withEvents(app, async (events): Promise<AppEventsResult<AppSubscriptionView>> =>
+    return withEvents(app, config, async (events): Promise<AppEventsResult<AppSubscriptionView>> =>
     {
         if (!events.capable)
         {
@@ -277,7 +252,7 @@ const tellUnsubscribe = async (subscription: AppSubscription, config: KernelConf
 
     const url = callbackUrl(subscription.appId, subscription.id);
 
-    return withEvents(app, async (events) =>
+    return withEvents(app, config, async (events) =>
     {
         const results = await Promise.allSettled(subscription.eventNames.map(async (name) => events.request("events/unsubscribe", unsubscribeParams(name, url))));
 

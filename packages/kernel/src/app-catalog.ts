@@ -1,5 +1,4 @@
-import type { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import type { Progress } from "@modelcontextprotocol/sdk/types.js";
+import type { Client, Progress } from "@modelcontextprotocol/client";
 import { listingMetaOf, MAX_PAGES, nextCursor, widgetCallable } from "@os-playground/apps";
 
 /**
