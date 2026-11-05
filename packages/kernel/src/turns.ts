@@ -178,7 +178,7 @@ const runTurn = (session: LiveSession, config: KernelConfig, message: PreparedMe
         }
 
         const resume = sdkSessionOf(session);
-        const apps = listApps(config);
+        const apps = await listApps(config);
         const turnApps = await appTurn(apps, session.id, context, config);
         const system = await systemTurn(session.id, instance?.record.id, config);
 

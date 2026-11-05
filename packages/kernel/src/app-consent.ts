@@ -29,7 +29,7 @@ export type ConsentInstall =
 /** 사람이 동의 화면에서 켠 권한과 함께 앱을 설치한다. 청하지 않은 권한은 켜도 버린다 */
 export const installWithConsent = async (input: unknown, chosen: ReadonlyArray<string>, config: KernelConfig, now: Date = new Date()): Promise<ConsentInstall> =>
 {
-    const installed = installApp(input, config);
+    const installed = await installApp(input, config);
 
     if (!installed.ok)
     {
@@ -46,7 +46,7 @@ export const installWithConsent = async (input: unknown, chosen: ReadonlyArray<s
 /** 설치한 앱의 동의를 고친다. 거둔 권한은 이미 나간 열쇠로 부른 다음 요청부터 막힌다. 설치하지 않은 앱은 `undefined` 다 */
 export const setAppGrant = async (appId: string, chosen: ReadonlyArray<string>, config: KernelConfig, now: Date = new Date()): Promise<AppGrant | undefined> =>
 {
-    const app = getApp(appId, config);
+    const app = await getApp(appId, config);
 
     if (app === undefined)
     {
@@ -72,7 +72,7 @@ export interface AppConsent
 /** 설치한 앱의 동의 화면. 설치하지 않은 앱은 `undefined` 다 */
 export const appConsent = async (appId: string, config: KernelConfig): Promise<AppConsent | undefined> =>
 {
-    const app = getApp(appId, config);
+    const app = await getApp(appId, config);
 
     if (app === undefined)
     {

@@ -32,7 +32,7 @@ const context = (): RunContext => ({ prompt: "p", cwd: root, emit: () => undefin
 const serve = async (options: Partial<OAuthAppOptions> = {}, manifest: Record<string, unknown> = {}): Promise<OAuthApp> =>
 {
     app = await startOAuthApp(options);
-    installApp({ id: "secure-app", name: "지켜지는 앱", server: { url: app.url }, permissions: [], ...manifest }, config);
+    await installApp({ id: "secure-app", name: "지켜지는 앱", server: { url: app.url }, permissions: [], ...manifest }, config);
 
     return app;
 };
@@ -139,7 +139,7 @@ describe("연결하기", () =>
     {
         const server = await serve();
 
-        installApp({ id: "open-app", name: "열린 앱", server: { url: `${server.base}/plain` }, permissions: [] }, config);
+        await installApp({ id: "open-app", name: "열린 앱", server: { url: `${server.base}/plain` }, permissions: [] }, config);
 
         expect(await startAppConnect("open-app", {}, config)).toEqual({ ok: false, reason: "unprotected" });
         expect(await appConnection({ id: "open-app", name: "x", server: { url: `${server.base}/plain` }, permissions: [] }, config)).toEqual({ state: "not-connected", protected: false });
@@ -331,7 +331,7 @@ describe("갱신과 다시 연결", () =>
 
         const sent = server.records.mcp.length;
 
-        installApp({ id: "secure-app", name: "옮긴 앱", server: { url: `${server.base}/moved/mcp` }, permissions: [] }, config);
+        await installApp({ id: "secure-app", name: "옮긴 앱", server: { url: `${server.base}/moved/mcp` }, permissions: [] }, config);
 
         expect(await callAppTool("secure-app", "list_cards", {}, {}, config)).toEqual({ ok: false, reason: "needs-reconnect" });
         expect(server.records.mcp.slice(sent).every((request) => request.authorization === undefined)).toBe(true);

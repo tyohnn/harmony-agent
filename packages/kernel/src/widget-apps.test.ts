@@ -149,7 +149,7 @@ beforeAll(async () =>
     });
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
     base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-    installApp({ id: "widget-app", name: "화면 앱", server: { url: `${base}/mcp` }, permissions: [] }, config);
+    await installApp({ id: "widget-app", name: "화면 앱", server: { url: `${base}/mcp` }, permissions: [] }, config);
 
     const { id } = await startSession({ text: PROMPT }, config);
     const events = await eventsOf(id);
@@ -183,7 +183,7 @@ describe("화면이 앱 서버에 묻는 일", () =>
 {
     it("도구 목록이 여러 쪽이면 nextCursor 를 따라 모두 읽는다", async () =>
     {
-        const app = getApp("widget-app", config);
+        const app = await getApp("widget-app", config);
 
         expect(app === undefined ? [] : (await appTools(app, config)).map((tool) => tool.name)).toEqual(["show_board", "slow", "read_file", "model_only"]);
     });

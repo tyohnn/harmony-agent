@@ -76,12 +76,12 @@ describe("설치할 때의 동의", () =>
 
         expect(installed).toMatchObject({ ok: true, grant: { appId: "sample-todo", permissions: ["memory.read", "notify"], grantedAt: NOW.toISOString() } });
         expect(await grantedPermissions(manifest(["memory.read", "memory.write", "notify"]), config)).toEqual(["memory.read", "notify"]);
-        expect(getApp("sample-todo", config)?.permissions).toEqual(["memory.read", "memory.write", "notify"]);
+        expect((await getApp("sample-todo", config))?.permissions).toEqual(["memory.read", "memory.write", "notify"]);
     });
 
     it("매니페스트만 보낸 설치(7 · 8단계의 API)는 동의를 적지 않아 그때 허용하던 conversation.read · agent.wake 만 갖는다", async () =>
     {
-        installApp(manifest(["conversation.read", "memory.read", "notify", "agent.wake"]), config);
+        await installApp(manifest(["conversation.read", "memory.read", "notify", "agent.wake"]), config);
 
         expect(await appConsent("sample-todo", config)).toMatchObject({ granted: ["conversation.read", "agent.wake"], recorded: false });
     });
@@ -102,7 +102,7 @@ describe("설치할 때의 동의", () =>
         expect(await removeApp("sample-todo", config)).toBe(true);
         expect(await config.store.getAppGrant(config.tenantId, "sample-todo")).toBeUndefined();
 
-        installApp(manifest(["memory.write"]), config);
+        await installApp(manifest(["memory.write"]), config);
 
         expect(await grantedPermissions(manifest(["memory.write"]), config)).toEqual([]);
     });
@@ -147,7 +147,7 @@ describe("이미 있던 권한도 동의를 따른다", () =>
 
     it("화면이 부른 도구는 앱이 한 일(widget.tool)로 남고, 도구가 오류로 답했으면 그것도 남으며, 장부에 없는 세션 번호는 적지 않는다", async () =>
     {
-        installApp(manifest([]), config);
+        await installApp(manifest([]), config);
 
         const sessionId = await sessionInLedger(config);
 

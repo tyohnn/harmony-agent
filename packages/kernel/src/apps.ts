@@ -57,7 +57,7 @@ const writeApps = (file: string, apps: ReadonlyArray<AppManifest>): void =>
 };
 
 /** 설치한 앱. 읽지 못하는 줄은 건너뛴다 */
-export const listApps = (config: KernelConfig): ReadonlyArray<AppManifest> =>
+export const listApps = async (config: KernelConfig): Promise<ReadonlyArray<AppManifest>> =>
     readFile(appsFile(config.root, config.tenantId)).flatMap((raw) =>
     {
         const result = decodeManifest(raw);
@@ -65,24 +65,24 @@ export const listApps = (config: KernelConfig): ReadonlyArray<AppManifest> =>
         return result.ok ? [result.manifest] : [];
     });
 
-export const getApp = (id: string, config: KernelConfig): AppManifest | undefined => listApps(config).find((app) => app.id === id);
+export const getApp = async (id: string, config: KernelConfig): Promise<AppManifest | undefined> => (await listApps(config)).find((app) => app.id === id);
 
 /** 앱을 설치한다. 같은 번호가 있으면 바꾼다 */
-export const installApp = (input: unknown, config: KernelConfig): ManifestResult =>
+export const installApp = async (input: unknown, config: KernelConfig): Promise<ManifestResult> =>
 {
     const result = decodeManifest(input);
 
     if (result.ok)
     {
-        writeApps(appsFile(config.root, config.tenantId), [...listApps(config).filter((app) => app.id !== result.manifest.id), result.manifest]);
+        writeApps(appsFile(config.root, config.tenantId), [...(await listApps(config)).filter((app) => app.id !== result.manifest.id), result.manifest]);
     }
 
     return result;
 };
 
-export const uninstallApp = (id: string, config: KernelConfig): boolean =>
+export const uninstallApp = async (id: string, config: KernelConfig): Promise<boolean> =>
 {
-    const apps = listApps(config);
+    const apps = await listApps(config);
 
     if (!apps.some((app) => app.id === id))
     {
@@ -150,7 +150,7 @@ const withMeta = (meta: unknown): { meta?: unknown } => (meta === undefined ? {}
 /** 앱 서버에서 화면 틀(`ui://` 리소스)을 읽는다 */
 export const appResource = async (appId: string, uri: string, config: KernelConfig): Promise<AppResult<AppResource>> =>
 {
-    const app = getApp(appId, config);
+    const app = await getApp(appId, config);
 
     if (app === undefined)
     {
@@ -187,7 +187,7 @@ export const appResource = async (appId: string, uri: string, config: KernelConf
  */
 export const callAppTool = async (appId: string, name: string, args: Readonly<Record<string, unknown>>, meta: Readonly<Record<string, unknown>>, config: KernelConfig, options: CallOptions = {}): Promise<AppResult<unknown>> =>
 {
-    const app = getApp(appId, config);
+    const app = await getApp(appId, config);
 
     if (app === undefined)
     {

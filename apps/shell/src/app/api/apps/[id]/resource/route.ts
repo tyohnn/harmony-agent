@@ -40,6 +40,6 @@ export const GET = asPerson(async (request, { params }: { params: Promise<{ id: 
     const [resource, grant] = await Promise.all([appResource(id, url.searchParams.get("uri") ?? "", kernel), session === null ? undefined : widgetGrant(id, session, kernel)]);
 
     return resource.ok
-        ? Response.json({ ...resource.value, name: getApp(id, kernel)?.name ?? id, sandbox: widgetSandbox(id, resource.value.meta, pageOrigin(request)), ...(grant === undefined ? {} : { grant }) })
+        ? Response.json({ ...resource.value, name: (await getApp(id, kernel))?.name ?? id, sandbox: widgetSandbox(id, resource.value.meta, pageOrigin(request)), ...(grant === undefined ? {} : { grant }) })
         : failureResponse(resource.reason);
 });

@@ -100,7 +100,7 @@ export const clientMetadata = async (env: KernelEnv) => clientMetadataDocument({
     clientId: clientMetadataUrl(),
     clientName: CLIENT_NAME,
     clientUri: publicUrl(),
-    redirectUris: [...new Set((await eachTenant(env, "oauth-metadata", async (config) => listApps(config).map((app) => oauthCallbackUrl(app.id)))).flat())],
+    redirectUris: [...new Set((await eachTenant(env, "oauth-metadata", async (config) => (await listApps(config)).map((app) => oauthCallbackUrl(app.id)))).flat())],
 });
 
 /** 콜백 뒤에 돌아갈 곳. 이 창 안의 경로만 받는다(열린 넘겨주기를 막는다) */
@@ -134,7 +134,7 @@ const dynamicClient = async (endpoint: string, issuer: string, redirectUri: stri
  */
 export const startAppConnect = async (appId: string, options: { readonly returnTo?: string } = {}, config: KernelConfig, now: Date = new Date()): Promise<ConnectStart> =>
 {
-    const app = getApp(appId, config);
+    const app = await getApp(appId, config);
 
     if (app === undefined)
     {
@@ -231,7 +231,7 @@ export const finishAppConnect = async (appId: string, params: CallbackParams, co
 {
     const fallback = "/apps";
 
-    if (getApp(appId, config) === undefined)
+    if ((await getApp(appId, config)) === undefined)
     {
         return { ok: false, reason: "missing-app", returnTo: fallback };
     }

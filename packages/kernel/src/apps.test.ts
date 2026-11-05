@@ -169,24 +169,24 @@ afterAll(async () =>
 
 describe("앱", () =>
 {
-    it("설치한 앱은 파일에 남고, 같은 번호로 다시 설치하면 바뀌며, 지우면 빠진다", () =>
+    it("설치한 앱은 파일에 남고, 같은 번호로 다시 설치하면 바뀌며, 지우면 빠진다", async () =>
     {
-        expect(installApp(manifest([]), config).ok).toBe(true);
-        expect(installApp(manifest(["conversation.read"]), config).ok).toBe(true);
-        expect(listApps(config).map((app) => app.permissions)).toEqual([["conversation.read"]]);
-        expect(uninstallApp("test-app", config)).toBe(true);
-        expect(listApps(config)).toEqual([]);
+        expect((await installApp(manifest([]), config)).ok).toBe(true);
+        expect((await installApp(manifest(["conversation.read"]), config)).ok).toBe(true);
+        expect((await listApps(config)).map((app) => app.permissions)).toEqual([["conversation.read"]]);
+        expect(await uninstallApp("test-app", config)).toBe(true);
+        expect(await listApps(config)).toEqual([]);
     });
 
-    it("잘못된 매니페스트는 설치하지 않고 까닭을 돌려준다", () =>
+    it("잘못된 매니페스트는 설치하지 않고 까닭을 돌려준다", async () =>
     {
-        expect(installApp({ ...manifest([]), id: "Test_App" }, config)).toEqual({ ok: false, reason: "앱 번호는 영문 소문자로 시작하고 소문자 · 숫자 · 하이픈만 써요." });
-        expect(listApps(config)).toEqual([]);
+        expect(await installApp({ ...manifest([]), id: "Test_App" }, config)).toEqual({ ok: false, reason: "앱 번호는 영문 소문자로 시작하고 소문자 · 숫자 · 하이픈만 써요." });
+        expect(await listApps(config)).toEqual([]);
     });
 
     it("녹취를 재생한 세션도 장부에 덧붙은 사건이 구독한 앱에 웹훅으로 간다. 훅은 가지 않고 본문에는 종류와 번호만 있다", async () =>
     {
-        installApp(manifest([]), config);
+        await installApp(manifest([]), config);
         hooks.length = 0;
 
         const id = await finishedSession();
@@ -204,7 +204,7 @@ describe("앱", () =>
 
     it("그 앱 · 그 세션의 열쇠로 읽기 API 를 부르면 권한만큼의 대화가 오고, 다른 세션이나 다른 앱이나 끝난 열쇠는 거절한다", async () =>
     {
-        installApp(manifest([]), config);
+        await installApp(manifest([]), config);
 
         const id = await finishedSession();
         const token = grantToken("test-app", id, config.tenantId, new Date());
@@ -212,7 +212,7 @@ describe("앱", () =>
 
         expect(narrow.ok && narrow.conversation).toEqual({ scope: "own_calls", messages: [{ role: "tool", tool_use_id: "t1", tool: "add_card", input: { title: "우유 사기" }, output: "만들었어요", is_error: false, at: expect.any(Number) }] });
 
-        installApp(manifest(["conversation.read"]), config);
+        await installApp(manifest(["conversation.read"]), config);
 
         const wide = await appMessages("test-app", id, token, config);
 
@@ -224,7 +224,7 @@ describe("앱", () =>
 
     it("세션을 보관하면 구독한 앱에 session.ended 가 간다", async () =>
     {
-        installApp(manifest([]), config);
+        await installApp(manifest([]), config);
 
         const id = await finishedSession();
 
@@ -236,7 +236,7 @@ describe("앱", () =>
 
     it("화면 틀은 앱 서버에서 읽고, 화면이 부른 도구는 _meta 의 열쇠와 함께 그 앱 서버로 간다. visibility 에 app 이 없는 도구는 거절한다", async () =>
     {
-        installApp(manifest([]), config);
+        await installApp(manifest([]), config);
         toolCalls.length = 0;
 
         const resource = await appResource("test-app", "ui://test-app/board.html", config);
@@ -255,7 +255,7 @@ describe("앱", () =>
 
     it("화면이 보낸 말은 그 세션에서 사람이 마지막으로 고른 모델 · 노력 · 권한 방식으로 나간다", async () =>
     {
-        installApp(manifest([]), config);
+        await installApp(manifest([]), config);
 
         const id = await finishedSession({ model: "haiku-5.5", effort: "low" });
 
@@ -269,7 +269,7 @@ describe("앱", () =>
 
     it("화면의 말 보내기와 문맥 붙이기는 권한 없이 된다(Claude · ChatGPT 처럼). 화면 상태와 문맥은 세션의 사건으로 남는다", async () =>
     {
-        installApp(manifest([]), config);
+        await installApp(manifest([]), config);
 
         const id = await finishedSession();
 

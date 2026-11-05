@@ -141,7 +141,7 @@ export const appEventChoices = async (deploymentId: string, config: KernelConfig
 
     const subscriptions = await config.store.listAppSubscriptions(config.tenantId, { deploymentId });
 
-    return Promise.all(listApps(config).map(async (app): Promise<AppEventChoice> =>
+    return Promise.all((await listApps(config)).map(async (app): Promise<AppEventChoice> =>
     {
         const found = subscriptions.find((subscription) => subscription.appId === app.id);
         const base = { appId: app.id, appName: app.name, ...(found === undefined ? {} : { subscription: view(found) }) };
@@ -165,7 +165,7 @@ export const appEventChoices = async (deploymentId: string, config: KernelConfig
  */
 export const subscribeAppEvents = async (appId: string, deploymentId: string, chosen: ReadonlyArray<string>, config: KernelConfig, now: Date = new Date()): Promise<AppEventsResult<AppSubscriptionView>> =>
 {
-    const app = getApp(appId, config);
+    const app = await getApp(appId, config);
 
     if (app === undefined)
     {
@@ -244,7 +244,7 @@ export const subscribeAppEvents = async (appId: string, deploymentId: string, ch
 /** 앱에 구독을 끊는다고 알린다. 앱이 없거나 닿지 않으면 `false` 다 */
 const tellUnsubscribe = async (subscription: AppSubscription, config: KernelConfig): Promise<boolean> =>
 {
-    const app = getApp(subscription.appId, config);
+    const app = await getApp(subscription.appId, config);
 
     if (app === undefined)
     {
@@ -298,7 +298,7 @@ export const detachAppEvents = async (filter: { readonly appId: string } | { rea
 /** 앱을 지운다. 그 앱의 이벤트 구독을 먼저 끊고, 금고의 자격 증명을 철회하고 지운다(7b-2). 설치한 앱이 아니면 `false` 다 */
 export const removeApp = async (appId: string, config: KernelConfig): Promise<boolean> =>
 {
-    if (getApp(appId, config) === undefined)
+    if ((await getApp(appId, config)) === undefined)
     {
         return false;
     }

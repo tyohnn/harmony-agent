@@ -47,7 +47,7 @@ export type WidgetList = "tools" | "resources" | "templates";
 /** 화면이 묻는 목록. MCP 의 답 모양(`tools` · `resources` · `resourceTemplates`)으로 돌려준다 */
 export const widgetList = async (appId: string, kind: WidgetList, config: KernelConfig): Promise<AppResult<unknown>> =>
 {
-    const app = getApp(appId, config);
+    const app = await getApp(appId, config);
 
     if (app === undefined)
     {

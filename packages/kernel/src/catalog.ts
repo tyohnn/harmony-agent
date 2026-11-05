@@ -105,7 +105,7 @@ export const setSessionFlags = async (id: string, flags: { readonly archived?: b
 
     if (updated && flags.archived === true)
     {
-        notifyEnded(config, id);
+        await notifyEnded(config, id);
     }
 
     return updated;
@@ -132,7 +132,7 @@ export const deleteSession = async (id: string, config: KernelConfig): Promise<b
         rmSync(workspacePath(id), { recursive: true, force: true });
     }
 
-    notifyEnded(config, id);
+    await notifyEnded(config, id);
 
     return config.store.deleteSession(config.tenantId, id);
 };

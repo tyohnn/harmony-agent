@@ -58,7 +58,7 @@ const allSessions = async (config: KernelConfig): Promise<ReadonlyArray<SessionR
  */
 export const developerRecords = async (appId: string, options: { readonly pseudonymize?: boolean } = {}, config: KernelConfig, env: NodeJS.ProcessEnv = process.env): Promise<DeveloperRecords | undefined> =>
 {
-    const installed = getApp(appId, config);
+    const installed = await getApp(appId, config);
 
     if (installed === undefined)
     {

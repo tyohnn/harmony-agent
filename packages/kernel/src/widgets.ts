@@ -32,7 +32,7 @@ export const widgetAction = async (sessionId: string, toolUseId: string, action:
 {
     const session = await loadSession(sessionId, config);
     const widget = session === undefined ? undefined : widgetOf(session.events.map((timed) => timed.event), toolUseId);
-    const app = widget === undefined ? undefined : getApp(widget.appId, config);
+    const app = widget === undefined ? undefined : await getApp(widget.appId, config);
 
     if (session === undefined || widget === undefined || app === undefined)
     {
@@ -68,4 +68,4 @@ export const widgetAction = async (sessionId: string, toolUseId: string, action:
 
 /** 화면에 줄 열쇠. 그 세션이 이 창의 테넌트에 있고 부르는 쪽이 볼 수 있을 때만 준다(12b: 남의 DM 을 읽는 열쇠를 주지 않는다) */
 export const widgetGrant = async (appId: string, sessionId: string, config: KernelConfig): Promise<SessionGrant | undefined> =>
-    (await loadSession(sessionId, config)) === undefined || getApp(appId, config) === undefined ? undefined : sessionGrant(appId, sessionId, config.tenantId);
+    (await loadSession(sessionId, config)) === undefined || (await getApp(appId, config)) === undefined ? undefined : sessionGrant(appId, sessionId, config.tenantId);

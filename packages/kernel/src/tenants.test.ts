@@ -77,7 +77,7 @@ beforeAll(async () =>
     cast.session = (await startSession({ text: "가의 일" }, mine)).id;
     await settle(cast.session, mine);
 
-    expect(installApp({ id: "mine-app", name: "가의 앱", server: { url: "http://127.0.0.1:1/mcp" }, permissions: [] }, mine).ok).toBe(true);
+    expect((await installApp({ id: "mine-app", name: "가의 앱", server: { url: "http://127.0.0.1:1/mcp" }, permissions: [] }, mine)).ok).toBe(true);
 });
 
 afterAll(() => temp.cleanup());
@@ -96,9 +96,9 @@ describe("두 조직의 사람", () =>
         expect(await subscribe(cast.session, 0, () => undefined, theirs)).toBeUndefined();
         expect((await listSpaces({ type: "user_actor", userId: NEIGHBOR_USER.id }, theirs))?.map((space) => space.scope)).not.toContainEqual({ kind: "team", teamId: cast.team });
         expect(await listSpace({ kind: "team", teamId: cast.team }, { type: "user_actor", userId: NEIGHBOR_USER.id }, theirs)).toBeUndefined();
-        expect(listApps(theirs).map((app) => app.id)).not.toContain("mine-app");
-        expect(getApp("mine-app", theirs)).toBeUndefined();
-        expect(getApp("mine-app", mine)).toBeDefined();
+        expect((await listApps(theirs)).map((app) => app.id)).not.toContain("mine-app");
+        expect(await getApp("mine-app", theirs)).toBeUndefined();
+        expect(await getApp("mine-app", mine)).toBeDefined();
     });
 
     it("다른 조직의 채널에는 말을 남기지 못하고, 시스템은 사람의 말을 남기지 못한다", async () =>

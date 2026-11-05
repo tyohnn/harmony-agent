@@ -62,7 +62,7 @@ const NO_DEPLOYMENT = "에이전트 배포에서 연 대화에서만 쓸 수 있
  */
 const call = async (caller: AppCaller, api: AppApi, detail: Readonly<Record<string, string>>, work: (granted: Granted) => Promise<AppApiResult>, config: KernelConfig, now: Date): Promise<AppApiResult> =>
 {
-    const app = getApp(caller.appId, config);
+    const app = await getApp(caller.appId, config);
 
     if (app === undefined)
     {

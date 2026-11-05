@@ -11,7 +11,7 @@ export const GET = asPerson(async (_request, { params }: Params, kernel): Promis
 {
     await connection();
 
-    const app = getApp((await params).id, kernel);
+    const app = await getApp((await params).id, kernel);
 
     return app === undefined ? Response.json({ error: "설치한 앱이 아니에요." }, { status: 404 }) : Response.json(app);
 });

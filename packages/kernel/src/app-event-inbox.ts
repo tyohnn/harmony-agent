@@ -57,7 +57,7 @@ export const receiveAppEvent = async (
             break;
     }
 
-    const app = getApp(appId, config);
+    const app = await getApp(appId, config);
     const deployment = await config.store.getInstance(config.tenantId, subscription.deploymentId);
 
     if (app === undefined || !hasPermission(await withGrants(app, config), "agent.wake") || deployment === undefined)

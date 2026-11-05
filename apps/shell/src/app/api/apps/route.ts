@@ -19,7 +19,7 @@ export const GET = asPerson(async (_request, _context: unknown, kernel): Promise
 {
     await connection();
 
-    return Response.json(await Promise.all(listApps(kernel).map(async (app) => ({ ...app, granted: await grantedPermissions(app, kernel) }))));
+    return Response.json(await Promise.all((await listApps(kernel)).map(async (app) => ({ ...app, granted: await grantedPermissions(app, kernel) }))));
 });
 
 export const POST = asPerson(async (request, _context: unknown, kernel): Promise<Response> =>
@@ -36,7 +36,7 @@ export const POST = asPerson(async (request, _context: unknown, kernel): Promise
             : Response.json({ error: installed.reason }, { status: 400 });
     }
 
-    const result = installApp(body, kernel);
+    const result = await installApp(body, kernel);
 
     return result.ok
         ? Response.json({ ...result.manifest, granted: await grantedPermissions(result.manifest, kernel) }, { status: 201 })

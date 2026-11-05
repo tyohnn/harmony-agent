@@ -11,7 +11,8 @@ import { messagesUrl, sessionGrant } from "./grants";
  * ⚠ **보내고 기다리지 않는다.** 앱이 늦거나 죽어도 세션의 흐름과 장부에는 아무 일이 없다. 3초가 지나면 끊고 실패는 버린다.
  * ⚠ 본문은 종류와 번호와 읽기 API 의 주소(`messages_url`)뿐이다. 그 세션을 읽는 열쇠는 머리 `x-os-playground-token` 에 싣는다.
  * ⚠ 녹취를 재생한 세션도 사건이 장부에 덧붙으므로 웹훅이 간다. e2e 가 그것으로 앱이 센 수를 잰다.
- * ⚠ 웹훅이 될 수 없는 사건(흘러나오는 조각 · 훅 등)에는 설치한 앱의 파일도 읽지 않는다.
+ * ⚠ 웹훅이 될 수 없는 사건(흘러나오는 조각 · 훅 등)에는 설치한 앱도 읽지 않는다.
+ * ⚠ 기다리는 것은 설치한 앱을 읽는 데까지다. 보내기는 기다리지 않는다.
  */
 const TIMEOUT_MS = 3_000;
 
@@ -40,7 +41,7 @@ const deliver = (deliveries: ReadonlyArray<WebhookDelivery>, tenantId: string, s
 };
 
 /** 장부에 덧붙은 사건 하나를 구독한 앱에 알린다 */
-export const notifyApps = (config: KernelConfig, sessionId: string, event: SessionEvent, firstStart: boolean, send: Send = fetch): void =>
+export const notifyApps = async (config: KernelConfig, sessionId: string, event: SessionEvent, firstStart: boolean, send: Send = fetch): Promise<void> =>
 {
     const owner = event.kind === "tool.called" ? appToolOf(event.name)?.appId ?? "" : "";
 
@@ -49,9 +50,9 @@ export const notifyApps = (config: KernelConfig, sessionId: string, event: Sessi
         return;
     }
 
-    deliver(webhooksFor(listApps(config), event, { sessionId, firstStart, at: new Date().toISOString() }), config.tenantId, send);
+    deliver(webhooksFor(await listApps(config), event, { sessionId, firstStart, at: new Date().toISOString() }), config.tenantId, send);
 };
 
 /** 세션을 보관하거나 지웠다 */
-export const notifyEnded = (config: KernelConfig, sessionId: string, send: Send = fetch): void =>
-    deliver(endedWebhooks(listApps(config), sessionId, new Date().toISOString()), config.tenantId, send);
+export const notifyEnded = async (config: KernelConfig, sessionId: string, send: Send = fetch): Promise<void> =>
+    deliver(endedWebhooks(await listApps(config), sessionId, new Date().toISOString()), config.tenantId, send);

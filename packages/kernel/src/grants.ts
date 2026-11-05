@@ -129,7 +129,7 @@ export type MessagesResult =
 /** 읽기 API. 열쇠가 그 앱 · 그 세션의 것이어야 하고, 이 창의 테넌트의 세션이어야 한다 */
 export const appMessages = async (appId: string, sessionId: string, token: string, config: KernelConfig, now: Date = new Date()): Promise<MessagesResult> =>
 {
-    const app = getApp(appId, config);
+    const app = await getApp(appId, config);
 
     if (app === undefined)
     {

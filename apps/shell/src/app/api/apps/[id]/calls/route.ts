@@ -15,5 +15,5 @@ export const GET = asPerson(async (_request, { params }: { params: Promise<{ id:
 
     const { id } = await params;
 
-    return getApp(id, kernel) === undefined ? Response.json({ error: "설치한 앱이 아니에요." }, { status: 404 }) : Response.json(await appCalls(id, kernel));
+    return (await getApp(id, kernel)) === undefined ? Response.json({ error: "설치한 앱이 아니에요." }, { status: 404 }) : Response.json(await appCalls(id, kernel));
 });

@@ -224,9 +224,9 @@ beforeAll(async () =>
     process.env.OS_PUBLIC_URL = base;
     baseConfig = localConfig({ PATH: process.env.PATH, KERNEL_MODE: "replay", KERNEL_REPLAY_SPEED: "0" }, root);
 
-    installApp({ id: "test-app", name: "시험 앱", server: { url: `${base}/mcp` }, permissions: ["agent.wake"] }, baseConfig);
-    installApp({ id: "plain-app", name: "사건 없는 앱", server: { url: `${base}/plain/mcp` }, permissions: ["agent.wake"] }, baseConfig);
-    installApp({ id: "quiet-app", name: "권한 없는 앱", server: { url: `${base}/mcp` }, permissions: ["conversation.read"] }, baseConfig);
+    await installApp({ id: "test-app", name: "시험 앱", server: { url: `${base}/mcp` }, permissions: ["agent.wake"] }, baseConfig);
+    await installApp({ id: "plain-app", name: "사건 없는 앱", server: { url: `${base}/plain/mcp` }, permissions: ["agent.wake"] }, baseConfig);
+    await installApp({ id: "quiet-app", name: "권한 없는 앱", server: { url: `${base}/mcp` }, permissions: ["conversation.read"] }, baseConfig);
 });
 
 beforeEach(() =>
@@ -366,7 +366,7 @@ describe("앱 이벤트 구독", () =>
         expect((await config.store.listAppSubscriptions(config.tenantId)).map((row) => row.deploymentId)).toEqual([kept]);
         expect(remote.size).toBe(1);
 
-        installApp({ id: "doomed-app", name: "지울 앱", server: { url: `${base}/mcp` }, permissions: ["agent.wake"] }, config);
+        await installApp({ id: "doomed-app", name: "지울 앱", server: { url: `${base}/mcp` }, permissions: ["agent.wake"] }, config);
         await subscribeAppEvents("doomed-app", kept, ["card.completed"], config, NINE);
 
         expect(await removeApp("doomed-app", config)).toBe(true);
@@ -426,7 +426,7 @@ describe("앱 이벤트로 깨우기", () =>
         expect(await emit("card.added")).toEqual([409]);
 
         await setDeploymentStatus(deploymentId, "unpause", config);
-        installApp({ id: "test-app", name: "시험 앱", server: { url: `${base}/mcp` }, permissions: [] }, config);
+        await installApp({ id: "test-app", name: "시험 앱", server: { url: `${base}/mcp` }, permissions: [] }, config);
 
         try
         {
@@ -434,7 +434,7 @@ describe("앱 이벤트로 깨우기", () =>
         }
         finally
         {
-            installApp({ id: "test-app", name: "시험 앱", server: { url: `${base}/mcp` }, permissions: ["agent.wake"] }, config);
+            await installApp({ id: "test-app", name: "시험 앱", server: { url: `${base}/mcp` }, permissions: ["agent.wake"] }, config);
         }
 
         expect(await deploymentRuns(deploymentId, config)).toEqual([]);
