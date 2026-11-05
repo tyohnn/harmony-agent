@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 
-import type { SpaceScope } from "@os-playground/agents";
+import { CHANNEL_DIR, type SpaceScope } from "@os-playground/agents";
 import { ChatSplit } from "@os-playground/blocks/chat-shell";
 import { FileText, Folder, MessageCircle } from "@os-playground/ui/icons";
 
@@ -26,6 +26,8 @@ import { ThreadPane } from "./ThreadPane";
  * ⚠ 2초마다 본문을 다시 읽는다. 스레드의 상태(반응 · 답글 수)와 그 채널 공간의 파일 카드가 따라온다.
  * ⚠ 본문에 남긴 말이 스레드를 열었으면 그 스레드 칸을 바로 연다.
  * ⚠ 「파일 및 링크」는 그 채널의 드라이브 공간(팀 공간 · 프로젝트 공간)이고, 「캔버스」는 그 공간의 문서 하나다.
+ * ⚠ 채널 요약의 층(`.channel/` 의 요약 · 일지 · 스레드 파일)은 본문에 파일 카드로 세우지 않는다. 스레드가 끝날 때마다 판이 올라
+ *    본문이 그 카드로 덮인다. 「파일 및 링크」와 캔버스 탭의 「요약」에서 본다.
  */
 const POLL_MS = 2000;
 
@@ -77,7 +79,7 @@ export function ChannelScreen({ kind, id, closed, starred, onStar, members, menu
     const items: ReadonlyArray<ChannelItem> = [
         ...system,
         ...(feed?.posts ?? []).map((post): ChannelItem => ({ kind: "post", id: post.id, at: post.at, author: post.author.name, agent: post.author.type === "instance", text: post.text, threads: post.threads })),
-        ...files.map((file): ChannelItem => ({ kind: "file", id: `file-${file.path}`, at: file.updatedAt, author: file.by, agent: false, path: file.path, version: file.version })),
+        ...files.filter((file) => !file.path.startsWith(`${CHANNEL_DIR}/`)).map((file): ChannelItem => ({ kind: "file", id: `file-${file.path}`, at: file.updatedAt, author: file.by, agent: false, path: file.path, version: file.version })),
     ].sort((left, right) => left.at.localeCompare(right.at));
     const open = feed?.posts.find((post) => post.id === thread);
     const name = feed?.name ?? "";

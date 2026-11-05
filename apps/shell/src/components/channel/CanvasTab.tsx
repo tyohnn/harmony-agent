@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-import type { SpaceScope } from "@os-playground/agents";
+import { CANVAS_PATH, SUMMARY_PATH, type SpaceScope } from "@os-playground/agents";
 import { EmptyState } from "@os-playground/blocks/empty-state";
 import { Button } from "@os-playground/ui/components/button";
 
@@ -12,15 +12,17 @@ import { readFile, writeFile } from "@/lib/driveApi";
 
 /**
  * 채널의 캔버스. 그 채널의 드라이브 공간에 있는 문서 하나(`캔버스.md`)다. 판이 쌓이고 내력이 남는 것은 다른 파일과 같다.
+ * 위의 「요약」으로 바꾸면 코디네이터가 스레드가 끝날 때마다 고쳐 쓰는 채널 요약(`.channel/요약.md`)을 본다.
  *
  * ⚠ 캔버스는 처음 만들 때 선다. 만들기 전에는 빈 화면과 「캔버스 만들기」만 선다.
+ * ⚠ 요약은 사람이 만들지 않는다. 없으면 빈 화면만 서고, 있으면 다른 파일처럼 고칠 수 있다.
  * ⚠ `space` 는 부르는 쪽이 같은 공간이면 같은 객체를 넘긴다(`useMemo`). 새 객체를 넘기면 보던 판과 고치던 글이 처음으로 돌아간다.
  */
-export const CANVAS_PATH = "캔버스.md";
-
 type State = "loading" | "missing" | "writing" | "ready";
 
-export function CanvasTab({ space }: { readonly space: SpaceScope })
+type View = "canvas" | "summary";
+
+function Canvas({ space }: { readonly space: SpaceScope })
 {
     const [state, setState] = useState<State>("loading");
     const [error, setError] = useState<string | null>(null);
@@ -64,4 +66,39 @@ export function CanvasTab({ space }: { readonly space: SpaceScope })
                 </div>
             );
     }
+}
+
+function Summary({ space }: { readonly space: SpaceScope })
+{
+    const [state, setState] = useState<"loading" | "missing" | "ready">("loading");
+
+    useEffect(() =>
+    {
+        void readFile(space, SUMMARY_PATH).then((file) => setState(file === undefined ? "missing" : "ready"));
+    }, [space]);
+
+    switch (state)
+    {
+        case "loading":
+            return null;
+        case "ready":
+            return <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-5"><FileView space={space} path={SUMMARY_PATH} onSaved={() => undefined} /></div>;
+        case "missing":
+            return <EmptyState className="m-auto" title="아직 요약이 없어요" description="스레드가 끝나면 코디네이터가 적어요." />;
+    }
+}
+
+export function CanvasTab({ space }: { readonly space: SpaceScope })
+{
+    const [view, setView] = useState<View>("canvas");
+
+    return (
+        <div className="flex min-h-0 flex-1 flex-col">
+            <div role="group" aria-label="캔버스와 요약" className="flex shrink-0 gap-1 px-5 pt-3">
+                <Button variant={view === "canvas" ? "secondary" : "ghost"} size="sm" aria-pressed={view === "canvas"} onClick={() => setView("canvas")}>캔버스</Button>
+                <Button variant={view === "summary" ? "secondary" : "ghost"} size="sm" aria-pressed={view === "summary"} onClick={() => setView("summary")}>요약</Button>
+            </div>
+            {view === "canvas" ? <Canvas space={space} /> : <Summary space={space} />}
+        </div>
+    );
 }
