@@ -19,6 +19,7 @@ import { briefingFor } from "./channel-briefing";
 import { recordThreadTurn } from "./channel-wake";
 import { bindingOf, contextOf, live, liveIn, loadSession, persister, placesOf, sdkVersion, type LiveSession, type PreparedMessage, type QueuedItem, type TurnHandle } from "./registry";
 import { runReplay } from "./replay";
+import { withSessionCredentials } from "./session-spec";
 import type { RunContext } from "./run";
 import { replayedTools, systemToolNames, systemTurn } from "./system-tools/turn";
 import { prepareWorkspace } from "./workspace";
@@ -179,7 +180,7 @@ const runTurn = (session: LiveSession, config: KernelConfig, message: PreparedMe
 
         const resume = sdkSessionOf(session);
         const apps = await listApps(config);
-        const turnApps = await appTurn(apps, session.id, context, config);
+        const turnApps = await appTurn(apps, session.id, context, await withSessionCredentials(session.id, config));
         const system = await systemTurn(session.id, instance?.record.id, config);
 
         await runReal(turnApps.context, config, {

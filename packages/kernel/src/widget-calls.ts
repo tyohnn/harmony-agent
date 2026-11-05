@@ -5,6 +5,7 @@ import { listAllResources, listAllTemplates, listAllTools, widgetTools } from ".
 import { resolveToolFiles } from "./app-files";
 import { callAppTool, failureOf, getApp, withClient, type AppResult } from "./apps";
 import { type KernelConfig } from "./config";
+import { withSessionCredentials } from "./session-spec";
 import { widgetGrant } from "./widgets";
 
 /**
@@ -14,6 +15,7 @@ import { widgetGrant } from "./widgets";
  *    표시 형식에만 쓰고 판정에 쓰지 않는다(OpenAI 문서). 모델이 부른 도구는 SDK 가 앱 서버를 바로 불러서 `_meta` 를 더할 수 없다.
  * ⚠ 파일 칸(`openai/fileParams`)은 세션의 파일로 다시 채운다. 화면이 넣은 `download_url` 은 버린다(`app-files.ts`).
  * ⚠ 화면의 `tools/list` 에는 화면이 부를 수 있는 도구만 돌려준다. 여러 쪽은 호스트가 모두 읽어 한 번에 준다.
+ * ⚠ 세션에서 부른 화면은 그 세션이 도는 환경의 「앱 자격 증명」을 따른다(`withSessionCredentials`). 빠진 지켜지는 앱은 연결부터 하라는 답이다.
  */
 export interface WidgetCall
 {
@@ -33,8 +35,9 @@ export const callWidgetTool = async (appId: string, name: string, args: Readonly
         ...(call.userAgent === undefined ? {} : { "openai/userAgent": call.userAgent }),
     };
     const sessionId = grant?.id;
+    const scoped = call.sessionId === undefined ? config : await withSessionCredentials(call.sessionId, config);
 
-    return callAppTool(appId, name, args, meta, config, {
+    return callAppTool(appId, name, args, meta, scoped, {
         ...(call.signal === undefined ? {} : { signal: call.signal }),
         ...(call.onProgress === undefined ? {} : { onProgress: call.onProgress }),
         // ⚠ 세션이 없으면 파일 칸을 채울 수 없다. 파일 칸이 없는 도구만 그대로 부른다
@@ -44,10 +47,11 @@ export const callWidgetTool = async (appId: string, name: string, args: Readonly
 
 export type WidgetList = "tools" | "resources" | "templates";
 
-/** 화면이 묻는 목록. MCP 의 답 모양(`tools` · `resources` · `resourceTemplates`)으로 돌려준다 */
-export const widgetList = async (appId: string, kind: WidgetList, config: KernelConfig): Promise<AppResult<unknown>> =>
+/** 화면이 묻는 목록. MCP 의 답 모양(`tools` · `resources` · `resourceTemplates`)으로 돌려준다. 세션에서 물었으면 그 세션의 금고 줄을 따른다 */
+export const widgetList = async (appId: string, kind: WidgetList, config: KernelConfig, sessionId?: string): Promise<AppResult<unknown>> =>
 {
     const app = await getApp(appId, config);
+    const scoped = sessionId === undefined ? config : await withSessionCredentials(sessionId, config);
 
     if (app === undefined)
     {
@@ -58,7 +62,7 @@ export const widgetList = async (appId: string, kind: WidgetList, config: Kernel
     {
         return {
             ok: true,
-            value: await withClient(app, config, async (client) =>
+            value: await withClient(app, scoped, async (client) =>
             {
                 switch (kind)
                 {

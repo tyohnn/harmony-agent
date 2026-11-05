@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { memoryStore, systemPrincipal, type Member, type Principal, type Store, type SystemPath, type Tenant, type TenantRow } from "@os-playground/agents";
+import { memoryStore, systemPrincipal, type AppCredentialAccess, type Member, type Principal, type Store, type SystemPath, type Tenant, type TenantRow } from "@os-playground/agents";
 
 /**
  * 커널이 환경 변수에서 읽는 설정.
@@ -44,6 +44,11 @@ export interface KernelConfig extends KernelEnv
     /** 부르는 조직. 관문이나 장부의 줄이 정해 넘긴다 */
     readonly tenantId: string;
     readonly principal: Principal;
+    /**
+     * 이 부름이 쓸 수 있는 앱의 자격 증명(13단계 환경의 금고 줄). 세션 · 배포에 묶인 부름만 싣고(`session-spec.ts`), 없으면 조직의 자격 증명을
+     * 모두 쓴다(앱 목록의 연결 상태 · 연결하기)
+     */
+    readonly appCredentials?: AppCredentialAccess;
 }
 
 const GATEWAY_URL = "https://ai-gateway.vercel.sh/claude-code";

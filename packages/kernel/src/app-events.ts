@@ -23,6 +23,7 @@ import { type KernelConfig } from "./config";
 import { publicUrl } from "./grants";
 import { newHookSecret } from "./hooks";
 import { anyResult, withAppClient } from "./mcp-client";
+import { withDeploymentCredentials } from "./session-spec";
 
 /**
  * 설치한 앱의 MCP Events 를 구독하고 끊는다(8b). 사건을 받는 쪽은 `app-event-inbox.ts` 다.
@@ -140,6 +141,8 @@ export const appEventChoices = async (deploymentId: string, config: KernelConfig
     }
 
     const subscriptions = await config.store.listAppSubscriptions(config.tenantId, { deploymentId });
+    // ⚠ 앱 서버는 그 배포의 컴퓨터가 뜬 설정의 「앱 자격 증명」으로 부른다(13단계). 빠진 지켜지는 앱은 닿지 않는 것으로 선다
+    const scoped = await withDeploymentCredentials(deploymentId, config);
 
     return Promise.all((await listApps(config)).map(async (app): Promise<AppEventChoice> =>
     {
@@ -151,7 +154,7 @@ export const appEventChoices = async (deploymentId: string, config: KernelConfig
             return { ...base, events: [], unavailable: "permission" };
         }
 
-        const listed = await appEvents(app, config);
+        const listed = await appEvents(app, scoped);
 
         return listed.ok ? { ...base, events: listed.value } : { ...base, events: [], unavailable: listed.reason === "unsupported" ? "unsupported" : "unreachable" };
     }));
@@ -184,7 +187,7 @@ export const subscribeAppEvents = async (appId: string, deploymentId: string, ch
         return fail(deployment === undefined ? "missing-deployment" : "archived");
     }
 
-    return withEvents(app, config, async (events): Promise<AppEventsResult<AppSubscriptionView>> =>
+    return withEvents(app, await withDeploymentCredentials(deploymentId, config), async (events): Promise<AppEventsResult<AppSubscriptionView>> =>
     {
         if (!events.capable)
         {
@@ -253,7 +256,7 @@ const tellUnsubscribe = async (subscription: AppSubscription, config: KernelConf
 
     const url = callbackUrl(subscription.appId, subscription.id);
 
-    return withEvents(app, config, async (events) =>
+    return withEvents(app, await withDeploymentCredentials(subscription.deploymentId, config), async (events) =>
     {
         const results = await Promise.allSettled(subscription.eventNames.map(async (name) => events.request("events/unsubscribe", unsubscribeParams(name, url))));
 
