@@ -9,9 +9,11 @@ import { validSchedule } from "./deployment";
  * 층을 더해 둔다(`docs/decisions/2026-11-05-시스템-도구는-SDK-의-프로세스-안-MCP-서버로-붙이고-채널-요약은-드라이브에-둔다.md` 3번).
  *
  * - `.channel/요약.md`: 늘 브리핑에 들어가는 지금 상태. 코디네이터만 `summary.update` 로 고쳐 쓰고, 2천 토큰쯤을 넘기면 거절한다.
- * - `.channel/요약/<날짜>.md`: 그날의 일지. 스레드의 차례가 끝날 때마다 커널이 몇 줄을 덧붙이고, 하루 끝에 코디네이터가 정리한다.
- * - `.channel/스레드/<날짜>-<제목>.md`: 스레드 하나의 상세. 브리핑에는 넣지 않고 필요할 때 꺼내 읽는다.
- * - `.channel/설정.json`: 하루 한 번 코디네이터를 깨우는 때(8단계 일정의 모양)와 날짜를 셀 시간대.
+ * - `.channel/요약/<날짜>.md`: 그날의 일지. 스레드의 차례가 끝날 때마다 커널이 한 줄을 덧붙이고, 하루 끝에 코디네이터의 채널 세션이
+ *   읽고 요약을 고친다.
+ * - `.channel/설정.json`: 하루 끝 정리의 때(8단계 일정의 모양)와 날짜를 셀 시간대.
+ *
+ * ⚠ 스레드 하나의 상세 파일(`.channel/스레드/`)은 두지 않는다(10c-4). 스레드의 상세는 장부의 메시지가 원본이고 `channel.read` 로 읽는다.
  *
  * ⚠ **토큰은 어림으로 센다.** 도메인은 모델의 토크나이저를 모르므로 글자 수로 어림한다(`roughTokens`). 상한은 모두 이 어림으로 잰다.
  * ⚠ 날짜는 그 채널의 시간대로 센다. 서버가 UTC 로 돌아도 서울의 밤 11시에 끝난 스레드는 그날 일지에 선다.
@@ -28,11 +30,8 @@ export const CANVAS_PATH = "캔버스.md";
 /** `summary.update` 가 받는 요약의 상한(어림 토큰) */
 export const SUMMARY_TOKEN_LIMIT = 2_000;
 
-/** 하루 일지의 상한(어림 토큰). 넘으면 차례마다 한 줄의 색인만 더한다 */
+/** 하루 일지의 상한(어림 토큰). 넘으면 더하지 않는다 */
 export const DIGEST_TOKEN_LIMIT = 6_000;
-
-/** 스레드 파일의 상한(어림 토큰). 넘으면 가운데 차례를 빼고 그 수를 적는다 */
-export const THREAD_FILE_TOKEN_LIMIT = 12_000;
 
 const ALNUM = /[A-Za-z0-9]/;
 
@@ -128,19 +127,6 @@ export const channelOfKey = (key: string): ChannelScope | undefined =>
 
 /** 그날의 일지 */
 export const digestPath = (day: string): string => `${CHANNEL_DIR}/요약/${day}.md`;
-
-const UNSAFE = /[\\/:*?"<>|#%\u0000-\u001f]/g;
-
-/** 파일 이름에 쓸 제목. 경로를 깨는 글자는 빼고 빈칸은 붙임표로 잇는다 */
-export const fileSlug = (title: string): string =>
-{
-    const slug = title.replace(UNSAFE, " ").replace(/^[\s.]+/, "").trim().replace(/\s+/g, "-");
-
-    return slug === "" ? "스레드" : slug;
-};
-
-/** 스레드 하나의 상세. 날짜는 뿌리 메시지를 남긴 날이라 차례가 늘어도 같은 파일을 고친다 */
-export const threadFilePath = (day: string, title: string): string => `${CHANNEL_DIR}/스레드/${day}-${fileSlug(title)}.md`;
 
 const TITLE_LIMIT = 40;
 

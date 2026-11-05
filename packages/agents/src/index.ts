@@ -14,14 +14,14 @@ export { byteSize, canRead, canWrite, DRIVE_FILE_LIMIT, fitsDrive, readableSpace
 export type { DriveEntry, DriveFile, DriveSpace, FileAuthor, FileVersion, ReadableSpace, Roster } from "./drive";
 export { CHANNEL_MESSAGE_LIMIT, ChannelScope, channelAgents, coordinatedChannels, coordinatorOf, mentionOf, replyOf, routeOf, sameChannel, withoutMention } from "./channel";
 export type { Callable, ChannelMessage, Reply, Route, ThreadSession } from "./channel";
-export { appendDigest, appendDigestLine, digestEntry, digestIndexLine, digestLine, threadDocument, threadHref } from "./channel-digest";
-export type { DigestAppend, DigestLine, DigestLineAppend, FinishedTurn, ThreadDocument, WrittenFile } from "./channel-digest";
+export { appendDigestLine, digestLine, threadHref } from "./channel-digest";
+export type { DigestLine, DigestLineAppend, WrittenFile } from "./channel-digest";
 export { BRIEFING_TOKEN_LIMIT, CANVAS_SHARE, composeBriefing, composeDayBriefing, DIGEST_SHARE, LINE_LIMIT } from "./channel-briefing";
 export type { Briefing, BriefingChannel, BriefingInput, DayBriefingInput, ReceivedRelay, ThreadLine } from "./channel-briefing";
 export { channelDay, channelSessionTitle, nextDay } from "./channel-day";
 export { chainOf, nextRelay, RELAY_LIMIT, turnRef } from "./channel-relay";
 export type { RelayChain, RelayVerdict } from "./channel-relay";
-export { CANVAS_PATH, CHANNEL_DIR, channelKey, channelOfKey, ChannelSettings, clipTokens, DEFAULT_DAILY, DIGEST_TOKEN_LIMIT, digestPath, fileSlug, localDay, localTime, rhythmOf, roughTokens, SETTINGS_PATH, SUMMARY_PATH, stripMentions, SUMMARY_TOKEN_LIMIT, summaryVerdict, THREAD_FILE_TOKEN_LIMIT, threadFilePath, threadTitle } from "./channel-memory";
+export { CANVAS_PATH, CHANNEL_DIR, channelKey, channelOfKey, ChannelSettings, clipTokens, DEFAULT_DAILY, DIGEST_TOKEN_LIMIT, digestPath, localDay, localTime, rhythmOf, roughTokens, SETTINGS_PATH, SUMMARY_PATH, stripMentions, SUMMARY_TOKEN_LIMIT, summaryVerdict, threadTitle } from "./channel-memory";
 export type { ChannelRhythm, SummaryVerdict } from "./channel-memory";
 export { Actor, canCoordinate, isCoordinator, isParticipant, isTeamMember, planProject, sameActor } from "./team";
 export type { Invitee, Member, ProjectPlan, ProjectSpec, ProjectStaffing, Team, TeamMember } from "./team";

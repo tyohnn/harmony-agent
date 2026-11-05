@@ -95,7 +95,7 @@ const MEMBER_LIMIT = 20;
 const TOOL_NOTES: Readonly<Record<string, string>> = {
     mcp__os__channel_read: "채널 본문과 스레드를 차례대로 읽는다",
     mcp__os__channel_search: "채널의 말과 스레드 제목을 찾는다",
-    mcp__os__drive_read: "캔버스 · 요약 · 일지 · 스레드 파일을 연다",
+    mcp__os__drive_read: "캔버스 · 요약 · 일지 · 채널 공간의 파일을 연다",
     mcp__os__thread_open: "팀원에게 위임장을 쓰고 스레드를 연다",
     mcp__os__thread_send: "이미 있는 스레드의 에이전트에게 말을 전한다",
     mcp__os__coordinator_send: "코디네이터에게 말을 전한다. 그날 코디네이터의 채널 세션에 닿는다",

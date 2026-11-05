@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { channelKey, channelOfKey, clipTokens, DEFAULT_DAILY, digestPath, localDay, localTime, rhythmOf, roughTokens, SUMMARY_PATH, SUMMARY_TOKEN_LIMIT, summaryVerdict, threadFilePath, threadTitle } from "./channel-memory";
+import { channelKey, channelOfKey, clipTokens, DEFAULT_DAILY, digestPath, localDay, localTime, rhythmOf, roughTokens, SUMMARY_PATH, SUMMARY_TOKEN_LIMIT, summaryVerdict, threadTitle } from "./channel-memory";
 
 /**
  * 채널의 기억. 요약 · 일지 · 스레드 파일의 경로, 어림 토큰과 요약의 상한, 날짜를 세는 시간대, 하루 한 번 깨우는 설정.
@@ -40,17 +40,10 @@ describe("채널의 글과 경로", () =>
         expect(channelOfKey("team:a:b")).toBeUndefined();
     });
 
-    it("요약은 .channel/요약.md, 그날 일지는 .channel/요약/<날짜>.md, 스레드는 .channel/스레드/<날짜>-<제목>.md 다", () =>
+    it("요약은 .channel/요약.md, 그날 일지는 .channel/요약/<날짜>.md 다", () =>
     {
         expect(SUMMARY_PATH).toBe(".channel/요약.md");
         expect(digestPath("2026-11-05")).toBe(".channel/요약/2026-11-05.md");
-        expect(threadFilePath("2026-11-05", "가을 캠페인 카피 초안")).toBe(".channel/스레드/2026-11-05-가을-캠페인-카피-초안.md");
-    });
-
-    it("스레드 파일의 이름에서는 경로를 깨는 글자와 앞의 점을 빼고, 남는 것이 없으면 「스레드」다", () =>
-    {
-        expect(threadFilePath("2026-11-05", "../a/b: c?")).toBe(".channel/스레드/2026-11-05-a-b-c.md");
-        expect(threadFilePath("2026-11-05", "///")).toBe(".channel/스레드/2026-11-05-스레드.md");
     });
 
     it("스레드의 제목은 뿌리 메시지의 첫 줄에서 멘션을 빼고 40자까지다. 이름이 긴 구성원의 멘션부터 뺀다", () =>
