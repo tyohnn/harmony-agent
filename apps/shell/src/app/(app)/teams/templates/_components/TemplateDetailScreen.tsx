@@ -1,0 +1,241 @@
+"use client";
+
+import { use, useCallback, useEffect, useState, type ReactNode } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+
+import type { Template, TemplateIssue } from "@os-playground/agents";
+import { EmptyState } from "@os-playground/blocks/empty-state";
+import { CodeBlock } from "@os-playground/ui/blocks/code-block";
+import { Button } from "@os-playground/ui/components/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@os-playground/ui/components/dropdown-menu";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@os-playground/ui/components/tabs";
+import { Download, Layers, MoreHorizontal } from "@os-playground/ui/icons";
+
+import { DetailFrame } from "@/components/config/DetailFrame";
+import { VersionBar, type ConfigView } from "@/components/config/VersionBar";
+import { paths } from "@/lib/paths";
+import { cleanTemplate, issueView, templateLabel, type TemplateTab } from "@/lib/templates";
+import { copyTemplate, saveTemplate, templateDetail, type TemplateDetail } from "@/lib/templatesApi";
+
+import { since } from "../../../agents/_components/labels";
+import { TemplateConfigTab } from "./TemplateConfigTab";
+import { TemplateHistoryTab } from "./TemplateHistoryTab";
+import { TemplateMembersTab } from "./TemplateMembersTab";
+import { TemplateScheduleTab, TemplateSpaceTab } from "./TemplateScheduleTab";
+
+/**
+ * 템플릿 상세. Console 의 에이전트 상세를 따른다: 이동 줄(팀 / 템플릿 / 이름), 머리(이름 · 설명 · 번호 · 마지막 업데이트 · 만든 사람),
+ * 「넣기」와 「…」(새 판으로 저장 · 복제 · 원본 복사), 탭(구성 · 팀원 · 일정 · 공간 틀 · 판 내력).
+ *
+ * ⚠ 구성 · 팀원 · 일정 · 공간 틀은 한 초안을 함께 고친다. 고친 것이 있으면 아래에 저장 줄이 서고, 저장하면 새 판이 선다.
+ * ⚠ 「버전」에서 지난 판을 고르면 네 탭이 모두 그 판을 읽기만 한다. 「원본」은 그 판의 템플릿 JSON 전체다.
+ * ⚠ 「넣기」는 저장한 판을 넣는다. 저장하지 않은 고침은 넣지 않는다.
+ * ⚠ 템플릿을 지우는 연산은 장부에 없어 메뉴에 세우지 않는다.
+ */
+type Tab = TemplateTab | "history";
+
+const TABS: ReadonlyArray<Tab> = ["config", "members", "schedules", "space", "history"];
+
+const isTab = (value: string): value is Tab => TABS.some((tab) => tab === value);
+
+function Notice({ notice, issues, template, onGo }: { readonly notice: string | null; readonly issues: ReadonlyArray<TemplateIssue>; readonly template: Template; readonly onGo: (tab: TemplateTab) => void })
+{
+    if (notice === null && issues.length === 0)
+    {
+        return null;
+    }
+
+    return (
+        <div role="status" className="flex flex-col gap-1 pt-4 text-[length:var(--ui-text-sm)]">
+            {notice === null ? null : <p className="text-muted-foreground">{notice}</p>}
+            {issues.length === 0
+                ? null
+                : (
+                    <ul aria-label="고칠 곳" className="flex flex-col gap-1">
+                        {issues.map((issue, index) =>
+                        {
+                            const view = issueView(issue, template);
+
+                            return (
+                                <li key={`${issue.at}-${index}`}>
+                                    <button type="button" className="text-left text-destructive hover:underline" onClick={() => onGo(view.tab)}>{view.where}: {view.message}</button>
+                                </li>
+                            );
+                        })}
+                    </ul>
+                )}
+        </div>
+    );
+}
+
+export function TemplateDetailScreen({ params }: { readonly params: Promise<{ id: string }> })
+{
+    const { id } = use(params);
+    const router = useRouter();
+    const [detail, setDetail] = useState<TemplateDetail | undefined | null>(null);
+    const [draft, setDraft] = useState<Template | null>(null);
+    const [version, setVersion] = useState(0);
+    const [view, setView] = useState<ConfigView>("rendered");
+    const [tab, setTab] = useState<Tab>("config");
+    const [notice, setNotice] = useState<string | null>(null);
+    const [issues, setIssues] = useState<ReadonlyArray<TemplateIssue>>([]);
+    const [saving, setSaving] = useState(false);
+    const [now, setNow] = useState(0);
+
+    const load = useCallback((): void =>
+    {
+        void templateDetail(id).then((sent) =>
+        {
+            if (!sent.ok)
+            {
+                setDetail(sent.status === 404 ? undefined : null);
+
+                return;
+            }
+
+            setDetail(sent.value);
+            setDraft(sent.value.template.content);
+            setVersion(sent.value.template.version);
+        });
+    }, [id]);
+
+    useEffect(() =>
+    {
+        setNow(Date.now());
+        load();
+    }, [load]);
+
+    if (detail === undefined)
+    {
+        return <EmptyState className="h-full" title="템플릿이 없어요" description="지워졌거나 다른 조직의 템플릿이에요." action={<Button render={<Link href={paths.templates()} />}>템플릿 목록</Button>} />;
+    }
+
+    if (detail === null || draft === null)
+    {
+        return null;
+    }
+
+    const record = detail.template;
+    const latest = record.version;
+    const readOnly = version !== latest;
+    const shown = readOnly ? (detail.versions.find((item) => item.version === version)?.content ?? draft) : draft;
+    const dirty = JSON.stringify(draft) !== JSON.stringify(record.content);
+
+    const save = (content: Template): void =>
+    {
+        setSaving(true);
+        setIssues([]);
+        void saveTemplate(id, cleanTemplate(content), latest).then((sent) =>
+        {
+            setSaving(false);
+
+            if (sent.ok)
+            {
+                setNotice(sent.value.version === latest ? "바뀐 것이 없어 판을 그대로 두었어요." : `새 판으로 저장했어요 · v${sent.value.version}`);
+                load();
+
+                return;
+            }
+
+            setNotice(sent.status === 409 ? "그사이 다른 곳에서 고쳤어요. 새로 읽었으니 다시 고쳐 주세요." : sent.error);
+            setIssues(sent.issues);
+
+            if (sent.status === 409)
+            {
+                load();
+            }
+        });
+    };
+
+    const duplicate = (): void =>
+    {
+        void copyTemplate(cleanTemplate({ ...shown, name: `${shown.name} 사본` })).then((sent) => (sent.ok ? router.push(paths.template(sent.value.id)) : setNotice(sent.error)));
+    };
+
+    const editor = (body: ReactNode): ReactNode => (
+        <>
+            <VersionBar versions={detail.versions.map((item) => item.version)} version={version} latest={latest} view={view} onVersion={setVersion} onView={setView} />
+            {readOnly
+                ? (
+                    <div role="status" className="flex flex-wrap items-center gap-3 rounded-md border border-border bg-muted/40 px-4 py-3 text-[length:var(--ui-text-sm)]">
+                        지난 판(v{version})을 보고 있어요. 지난 판은 고칠 수 없어요.
+                        <Button type="button" size="sm" variant="outline" className="ml-auto" disabled={saving} onClick={() => save(shown)}>이 판으로 되돌리기</Button>
+                    </div>
+                )
+                : null}
+            {view === "raw"
+                ? <div className="py-4"><CodeBlock size="sm" title={`template v${version}.json`} code={JSON.stringify(shown, null, 2)} /></div>
+                : <fieldset key={version} disabled={readOnly} className="flex min-w-0 flex-col">{body}</fieldset>}
+            <div className="flex flex-col pb-24">
+                <Notice notice={notice} issues={issues} template={shown} onGo={setTab} />
+                {dirty && !readOnly
+                    ? (
+                        <div data-slot="save-bar" className="sticky bottom-0 mt-4 flex items-center gap-3 rounded-lg border border-border bg-card px-4 py-3 shadow-sm">
+                            <span className="text-[length:var(--ui-text-sm)] text-muted-foreground">저장하지 않은 변경 사항이 있어요.</span>
+                            <Button type="button" variant="ghost" className="ml-auto" disabled={saving} onClick={() => { setDraft(record.content); setIssues([]); }}>되돌리기</Button>
+                            <Button type="button" disabled={saving} onClick={() => save(draft)}>새 판으로 저장</Button>
+                        </div>
+                    )
+                    : null}
+            </div>
+        </>
+    );
+
+    return (
+        <DetailFrame
+            crumbs={[{ label: "팀", href: paths.teams() }, { label: "템플릿", href: paths.templates() }, { label: record.content.name }]}
+            icon={<Layers className="size-6 text-muted-foreground" aria-hidden />}
+            title={record.content.name}
+            {...(record.content.description === undefined ? {} : { description: record.content.description })}
+            id={templateLabel(record.id)}
+            updated={since(record.updatedAt, now)}
+            actions={
+                <>
+                    <Button render={<Link href={paths.injectTemplate(id)} />}><Download data-icon="inline-start" aria-hidden />넣기</Button>
+                    <DropdownMenu>
+                        <DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label="더 보기" />}><MoreHorizontal aria-hidden /></DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                            <DropdownMenuItem disabled={!dirty || readOnly || saving} onClick={() => save(draft)}>새 판으로 저장</DropdownMenuItem>
+                            <DropdownMenuItem onClick={duplicate}>복제</DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => void navigator.clipboard?.writeText(JSON.stringify(shown, null, 2)).catch(() => undefined)}>원본 복사</DropdownMenuItem>
+                        </DropdownMenuContent>
+                    </DropdownMenu>
+                </>
+            }
+        >
+            <Tabs value={tab} onValueChange={(next) =>
+            {
+                const picked = String(next);
+
+                if (isTab(picked))
+                {
+                    setTab(picked);
+                }
+            }} className="pt-6">
+                <TabsList variant="line">
+                    <TabsTrigger value="config">구성</TabsTrigger>
+                    <TabsTrigger value="members">팀원</TabsTrigger>
+                    <TabsTrigger value="schedules">일정</TabsTrigger>
+                    <TabsTrigger value="space">공간 틀</TabsTrigger>
+                    <TabsTrigger value="history">판 내력</TabsTrigger>
+                </TabsList>
+                <TabsContent value="config">{editor(<TemplateConfigTab shown={shown} readOnly={readOnly} onChange={setDraft} />)}</TabsContent>
+                <TabsContent value="members">{editor(<TemplateMembersTab shown={shown} readOnly={readOnly} onChange={setDraft} />)}</TabsContent>
+                <TabsContent value="schedules">{editor(<TemplateScheduleTab shown={shown} readOnly={readOnly} onChange={setDraft} />)}</TabsContent>
+                <TabsContent value="space">{editor(<TemplateSpaceTab shown={shown} readOnly={readOnly} onChange={setDraft} />)}</TabsContent>
+                <TabsContent value="history">
+                    <TemplateHistoryTab
+                        key={latest}
+                        detail={detail}
+                        onOpenVersion={(picked) =>
+                        {
+                            setVersion(picked);
+                            setTab("config");
+                        }}
+                    />
+                </TabsContent>
+            </Tabs>
+        </DetailFrame>
+    );
+}
