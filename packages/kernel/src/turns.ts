@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 
+import { audienceOf } from "@os-playground/agents";
 import { fold, splitTurns, type Relay, type TurnOptions } from "@os-playground/session";
 
 import { seatOf } from "./access";
@@ -10,7 +11,8 @@ import { workspaceChanges } from "./changes";
 import { startComputer } from "./computers";
 import { ensureTenant, personOf, type KernelConfig, type KernelMode } from "./config";
 import { environmentForSession } from "./environments";
-import { definitionOptions, pullMemory, pushMemory } from "./instances";
+import { definitionOptions } from "./instances";
+import { pullMemory, pushMemory, type MemoryLayout } from "./memory-sync";
 import { runReal } from "./real";
 import { findRecording, openRecorder } from "./recordings";
 import { briefingFor } from "./channel-briefing";
@@ -133,12 +135,15 @@ const runTurn = (session: LiveSession, config: KernelConfig, message: PreparedMe
     });
 
     const instance = session.instance;
+    // ⚠ 기억은 그 세션의 청중이 볼 수 있는 범위만 펼치고, 지금 대화의 범위에만 적는다(12b)
+    const audience = audienceOf(session.seat);
+    let layout: MemoryLayout | undefined;
 
     const run = async (): Promise<void> =>
     {
         if (instance !== undefined)
         {
-            await pullMemory(instance.record, config);
+            layout = await pullMemory(instance.record, audience, config);
         }
 
         const briefing = instance === undefined ? undefined : await briefingFor(session, await systemToolNames(instance.record.id, config), config).catch((error: unknown) =>
@@ -182,7 +187,7 @@ const runTurn = (session: LiveSession, config: KernelConfig, message: PreparedMe
             ...(message.options === undefined ? {} : { options: message.options }),
             attachments: message.attachments,
             excerpts: message.excerpts,
-            ...(instance?.definition === undefined ? {} : { definition: definitionOptions(instance.definition, instance.memory, instance.record.home) }),
+            ...(instance?.definition === undefined ? {} : { definition: definitionOptions(instance.definition, instance.memory, layout === undefined ? undefined : { home: instance.record.home, layout }) }),
             ...(instance?.record.budgetUsd === undefined ? {} : { budgetUsd: instance.record.budgetUsd }),
             ...(apps.length === 0 && appContext.length === 0
                 ? {}
@@ -212,7 +217,7 @@ const runTurn = (session: LiveSession, config: KernelConfig, message: PreparedMe
             return;
         }
 
-        const paths = await pushMemory(instance.record, session.id, config).catch(() => []);
+        const paths = await pushMemory(instance.record, session.id, audience, config).catch(() => []);
 
         if (paths.length > 0)
         {

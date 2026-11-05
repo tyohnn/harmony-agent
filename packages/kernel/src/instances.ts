@@ -1,13 +1,15 @@
 import { randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, join, relative, sep } from "node:path";
+import { join } from "node:path";
 
-import { BUILTIN_TOOLS, fitsMemory, mcpChoice, MEMORY_DIR, memoryNote, toolChoice, validMemoryPath, validSchedule, type Agent, type AgentConfig, type AgentVersion, type HookTarget, type Instance, type MemoryActor, type MemoryStore, type ToolChoice } from "@os-playground/agents";
+import { BUILTIN_TOOLS, mcpChoice, MEMORY_DIR, memoryNote, personSeesMemory, toolChoice, validSchedule, type Agent, type AgentConfig, type AgentVersion, type HookTarget, type Instance, type MemoryActor, type MemoryStore, type ToolChoice } from "@os-playground/agents";
 
+import { rosterOf } from "./access";
 import { startComputer } from "./computers";
 import { ensureTenant, type KernelConfig } from "./config";
 import { chooseEnvironment } from "./environments";
+import { memoryDirOf, scopedMemoryNote, type MemoryLayout } from "./memory-sync";
 import { seedFolder } from "./workspace";
 
 /**
@@ -19,16 +21,17 @@ import { seedFolder } from "./workspace";
  *    에이전트가 이 저장소의 CLAUDE.md 를 읽는다(`workspace.ts`). 처음 고용할 때 본보기 저장소를 펼친다.
  * ⚠ **배포는 환경을 가리키고, 고용할 때 그 배포의 컴퓨터가 환경의 설정으로 선다**(`computers.ts`). 환경을 고르지 않으면 조직의 기본 환경이다.
  *    보관한 환경으로는 고용하지 않는다.
- * ⚠ **메모리는 차례마다 맞춘다.** 차례를 시작할 때 저장소의 메모리를 홈의 `.memory/<저장소 이름>/` 에 펼치고(어긋나면 저장소가
- *    이긴다), 차례가 끝나면 그 폴더에서 바뀐 파일을 그 세션이 쓴 판으로 저장소에 적는다. Managed Agents 의 자체 호스팅
- *    샌드박스가 저장소를 내려받아 맞추는 방식과 같다. 100KB 를 넘는 파일과 쓸 수 없는 경로는 건너뛴다.
+ * ⚠ **메모리는 차례마다 맞춘다**(`memory-sync.ts`). 차례를 시작할 때 저장소의 메모리를 홈의 `.memory/<저장소 이름>/<범위>/` 에 펼치고
+ *    (어긋나면 저장소가 이긴다), 차례가 끝나면 지금 대화의 범위의 폴더에서 바뀐 파일을 그 세션이 쓴 판으로 저장소에 적는다. Managed Agents
+ *    의 자체 호스팅 샌드박스가 저장소를 내려받아 맞추는 방식과 같다. 100KB 를 넘는 파일과 쓸 수 없는 경로는 건너뛴다.
+ * ⚠ **기억은 공개 범위마다 나뉜다(12b).** 배포의 메모리를 들여다보는 사람은 자기가 볼 수 있는 범위(조직 공개 · 자기 DM · 볼 수 있는 비공개
+ *    채널)의 기억만 본다(`personSeesMemory`).
  */
+export { memoryDirOf, scopeDirOf } from "./memory-sync";
 export const homesDir = (env: NodeJS.ProcessEnv = process.env): string =>
     (env.KERNEL_HOMES ?? "") === "" ? join(homedir(), ".os-playground", "homes") : (env.KERNEL_HOMES ?? "");
 
 const storeName = (name: string): string => name.trim().replace(/[\s/\\:]+/g, "-") || "memory";
-
-export const memoryDirOf = (home: string, store: Pick<MemoryStore, "name">): string => join(home, MEMORY_DIR, store.name);
 
 export const createAgent = async (draft: AgentConfig, config: KernelConfig, now: Date = new Date()): Promise<Agent> =>
 {
@@ -113,8 +116,9 @@ export const getInstance = async (id: string, config: KernelConfig): Promise<Ins
 export interface InstanceMemory
 {
     readonly store: MemoryStore;
-    readonly memories: ReadonlyArray<{ readonly path: string; readonly content: string; readonly updatedAt: string }>;
-    readonly versions: ReadonlyArray<{ readonly path: string; readonly operation: string; readonly actor: string; readonly createdAt: string }>;
+    /** 기억마다 범위(`org` · `team:<번호>` · `project:<번호>` · `person:<사람 번호>`)를 든다. 부르는 사람이 볼 수 있는 범위만 싣는다 */
+    readonly memories: ReadonlyArray<{ readonly scope: string; readonly path: string; readonly content: string; readonly updatedAt: string }>;
+    readonly versions: ReadonlyArray<{ readonly scope: string; readonly path: string; readonly operation: string; readonly actor: string; readonly createdAt: string }>;
 }
 
 /** 판을 쓴 이의 글. 세션은 세션 번호, 사람은 사람 번호, 앱은 `app:<앱 번호>` 다 */
@@ -131,7 +135,7 @@ const actorLabel = (actor: MemoryActor): string =>
     }
 };
 
-/** 인스턴스의 메모리와 그 판. 곁칸이 보인다 */
+/** 인스턴스의 메모리와 그 판. 곁칸이 보인다. 사람이 부르면 그 사람이 볼 수 있는 범위만 싣는다 */
 export const instanceMemory = async (id: string, config: KernelConfig): Promise<InstanceMemory | undefined> =>
 {
     const instance = await getInstance(id, config);
@@ -142,72 +146,15 @@ export const instanceMemory = async (id: string, config: KernelConfig): Promise<
         return undefined;
     }
 
-    const [memories, versions] = await Promise.all([config.store.listMemories(config.tenantId, store.id), config.store.memoryVersions(config.tenantId, store.id)]);
+    const [memories, versions, roster] = await Promise.all([config.store.listMemories(config.tenantId, store.id), config.store.memoryVersions(config.tenantId, store.id), rosterOf(config)]);
+    const principal = config.principal;
+    const sees = (scope: string): boolean => principal.kind === "system" || personSeesMemory(roster, principal.userId, scope);
 
     return {
         store,
-        memories: memories.map(({ path, content, updatedAt }) => ({ path, content, updatedAt })),
-        versions: versions.map((version) => ({ path: version.path, operation: version.operation, actor: actorLabel(version.actor), createdAt: version.createdAt })),
+        memories: memories.filter((memory) => sees(memory.scope)).map(({ scope, path, content, updatedAt }) => ({ scope, path, content, updatedAt })),
+        versions: versions.filter((version) => sees(version.scope)).map((version) => ({ scope: version.scope, path: version.path, operation: version.operation, actor: actorLabel(version.actor), createdAt: version.createdAt })),
     };
-};
-
-const filesUnder = (dir: string): ReadonlyArray<string> =>
-    existsSync(dir)
-        ? readdirSync(dir).flatMap((name) =>
-        {
-            const full = join(dir, name);
-
-            return statSync(full).isDirectory() ? filesUnder(full) : [full];
-        })
-        : [];
-
-/** 저장소의 메모리를 홈에 펼친다. 홈에만 있는 파일은 지우고, 어긋난 파일은 저장소의 것으로 덮는다 */
-export const pullMemory = async (instance: Instance, config: KernelConfig): Promise<void> =>
-{
-    const store = await config.store.getMemoryStore(config.tenantId, instance.memoryStoreId);
-
-    if (store === undefined)
-    {
-        return;
-    }
-
-    const dir = memoryDirOf(instance.home, store);
-    const memories = await config.store.listMemories(config.tenantId, store.id);
-    const kept = new Set(memories.map((memory) => join(dir, memory.path)));
-
-    mkdirSync(dir, { recursive: true });
-    filesUnder(dir).filter((file) => !kept.has(file)).forEach((file) => rmSync(file, { force: true }));
-
-    for (const memory of memories)
-    {
-        const file = join(dir, memory.path);
-
-        mkdirSync(dirname(file), { recursive: true });
-        writeFileSync(file, memory.content);
-    }
-};
-
-/** 홈에서 바뀐 메모리를 그 세션이 쓴 판으로 저장소에 적는다. 적은 경로를 돌려준다 */
-export const pushMemory = async (instance: Instance, sessionId: string, config: KernelConfig, now: Date = new Date()): Promise<ReadonlyArray<string>> =>
-{
-    const store = await config.store.getMemoryStore(config.tenantId, instance.memoryStoreId);
-
-    if (store === undefined)
-    {
-        return [];
-    }
-
-    const dir = memoryDirOf(instance.home, store);
-    const actor = { type: "session_actor", sessionId } as const;
-    const local = new Map(filesUnder(dir).map((file) => [relative(dir, file).split(sep).join("/"), readFileSync(file, "utf8")] as const));
-    const stored = await config.store.listMemories(config.tenantId, store.id);
-    const changes = [
-        ...[...local].filter(([path, content]) => validMemoryPath(path) && fitsMemory(content)).map(([path, content]) => ({ path, content })),
-        ...stored.filter((memory) => !local.has(memory.path)).map((memory) => ({ path: memory.path, content: null })),
-    ];
-    const written = await Promise.all(changes.map((change) => config.store.writeMemory(config.tenantId, store.id, { id: randomUUID(), ...change, actor, now: now.toISOString() })));
-
-    return written.flatMap((version) => (version === undefined ? [] : [version.path]));
 };
 
 /**
@@ -219,8 +166,9 @@ export const pushMemory = async (instance: Instance, sessionId: string, config: 
  *   자동은 그대로 두어 클로드 코드의 권한 방식(「자동」이면 분류기)이 정한다. 묶음을 뺐으면 여덟을 모두 끈다.
  * - MCP(`mcp_toolset`): 서버 하나의 도구 묶음은 `mcp__<서버>` 로, 도구 하나는 `mcp__<서버>__<도구>` 로 옮긴다. 서버는 HTTP 로 붙는다.
  * - 훅: 세션 설정의 `hooks` 로 넘긴다.
- * - 메모리: 홈의 `.memory/<저장소>/` 를 클로드 코드의 자동 메모리 자리(`autoMemoryDirectory`)로 넘긴다. 클로드 코드가 세션을
- *   열 때 그 자리의 `MEMORY.md` 를 스스로 읽고, 메모리를 찾는 곳도 그 한 곳이 된다.
+ * - 메모리: 홈의 `.memory/<저장소>/<지금 대화의 범위>/` 를 클로드 코드의 자동 메모리 자리(`autoMemoryDirectory`)로 넘긴다. 클로드
+ *   코드가 세션을 열 때 그 자리의 `MEMORY.md` 를 스스로 읽고, 메모리를 찾는 곳도 그 한 곳이 된다. 함께 읽을 다른 범위의 폴더는
+ *   시스템 프롬프트에 읽기 전용으로 알린다(12b).
  *
  * ⚠ 모델 · 노력 · 권한 방식은 정의가 기본값을 주고, 사람이 입력칸에서 고른 것이 이긴다(`NewSession` 이 정의의 값으로 채운다).
  * ⚠ 스킬은 장부에만 둔다. SDK 에 넘기는 일은 실물 녹취로 확인한 뒤에 한다.
@@ -263,7 +211,14 @@ const place = (into: Placed, name: string, choice: ToolChoice): void =>
     }
 };
 
-export const definitionOptions = (definition: AgentConfig, memory: Pick<MemoryStore, "name" | "description"> | undefined, home?: string): DefinitionOptions =>
+/** 차례 앞에 펼친 기억의 자리. 홈과 범위마다의 폴더다(`memory-sync.ts` 의 `pullMemory`) */
+export interface PlacedMemory
+{
+    readonly home: string;
+    readonly layout: MemoryLayout;
+}
+
+export const definitionOptions = (definition: AgentConfig, memory: Pick<MemoryStore, "name" | "description"> | undefined, spread?: PlacedMemory): DefinitionOptions =>
 {
     const placed: Placed = { allowed: [], disallowed: [], ask: [] };
 
@@ -291,12 +246,12 @@ export const definitionOptions = (definition: AgentConfig, memory: Pick<MemorySt
     }
 
     return {
-        appendSystemPrompt: [definition.system ?? "", memory === undefined ? "" : memoryNote(memory)].filter((part) => part.trim() !== "").join("\n\n"),
+        appendSystemPrompt: [definition.system ?? "", memory === undefined ? "" : spread === undefined ? memoryNote(memory) : scopedMemoryNote(memory, spread.layout, spread.home)].filter((part) => part.trim() !== "").join("\n\n"),
         allowedTools: placed.allowed,
         disallowedTools: placed.disallowed,
         alwaysAsk: placed.ask,
         mcpServers: Object.fromEntries(definition.mcp_servers.map((server) => [server.name, { type: "http" as const, url: server.url }])),
-        ...(memory === undefined || home === undefined ? {} : { memoryDirectory: memoryDirOf(home, memory) }),
+        ...(memory === undefined || spread === undefined ? {} : { memoryDirectory: spread.layout.writable.dir }),
         hooks: definition.hooks.reduce<Record<string, Array<{ hooks: Array<{ type: "command"; command: string }> }>>>((all, hook) => ({ ...all, [hook.event]: [...(all[hook.event] ?? []), { hooks: [{ type: "command", command: hook.command }] }] }), {}),
     };
 };

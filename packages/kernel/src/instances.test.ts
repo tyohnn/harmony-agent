@@ -7,8 +7,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { blankConfig, withMcpChoice, withMcpServer, withoutAgentToolset, withToolChoice } from "@os-playground/agents";
 import { encodeLine, type RecordingEntry, type SessionEvent } from "@os-playground/session";
 
-import { localConfig, type KernelConfig } from "./config";
-import { createAgent, definitionOptions, hire, instanceMemory, memoryDirOf, mustAsk, updateAgent } from "./instances";
+import { LOCAL_USER, localConfig, type KernelConfig } from "./config";
+import { createAgent, definitionOptions, hire, instanceMemory, memoryDirOf, mustAsk, scopeDirOf, updateAgent } from "./instances";
 import { answer, flushSession, forgetSessions, runDeployment, startInstanceSession, subscribe } from "./sessions";
 
 /**
@@ -157,24 +157,25 @@ describe("정의와 인스턴스", () =>
         expect(await runDeployment((await hire(agent.id, { name: "말 없음" }, config))?.id ?? "", config)).toBeUndefined();
     });
 
-    it("차례 동안 홈의 메모리 폴더에 적은 것은 그 인스턴스의 저장소에만 그 세션의 판으로 쌓이고, 「메모리에 적었어요」가 선다", async () =>
+    it("차례 동안 홈의 메모리 폴더(지금 대화의 범위)에 적은 것은 그 인스턴스의 저장소에만 그 세션의 판으로 쌓이고, 「메모리에 적었어요」가 선다", async () =>
     {
         const agent = await createAgent(blankConfig("비서"), config);
         const first = await hire(agent.id, { name: "비서 셋" }, config);
         const second = await hire(agent.id, { name: "비서 넷" }, config);
         const store = (await instanceMemory(first?.id ?? "", config))?.store;
-        const session = await run(first?.id ?? "", (home) => writeFileSync(join(memoryDirOf(home, { name: store?.name ?? "" }), "user.md"), "사용자는 짧은 답을 좋아한다"));
+        // ⚠ 창의 사람이 연 배포의 세션은 그 사람의 DM 이라 그 사람의 범위에 적는다(12b)
+        const session = await run(first?.id ?? "", (home) => writeFileSync(join(scopeDirOf(home, { name: store?.name ?? "" }, `person:${LOCAL_USER.id}`), "user.md"), "사용자는 짧은 답을 좋아한다"));
 
         const mine = await instanceMemory(first?.id ?? "", config);
         const theirs = await instanceMemory(second?.id ?? "", config);
 
-        expect(mine?.memories.map((memory) => [memory.path, memory.content])).toEqual([["user.md", "사용자는 짧은 답을 좋아한다"]]);
+        expect(mine?.memories.map((memory) => [memory.scope, memory.path, memory.content])).toEqual([[`person:${LOCAL_USER.id}`, "user.md", "사용자는 짧은 답을 좋아한다"]]);
         expect(mine?.versions).toMatchObject([{ path: "user.md", operation: "created", actor: session.id }]);
         expect(theirs?.memories).toEqual([]);
         expect(session.events).toContainEqual({ kind: "memory.written", paths: ["user.md"] });
     });
 
-    it("차례를 시작할 때 저장소의 메모리를 홈에 펼치고, 홈에만 있던 파일은 저장소에 맞춰 지운다", async () =>
+    it("차례를 시작할 때 저장소의 메모리를 홈에 펼치고, 홈에만 있던 파일은 저장소에 맞춰 지운다. 범위 없이 적은 지난 기억은 조직 공개로 펼친다", async () =>
     {
         const agent = await createAgent(blankConfig("비서"), config);
         const instance = await hire(agent.id, { name: "비서 다섯" }, config);
@@ -186,7 +187,7 @@ describe("정의와 인스턴스", () =>
 
         await run(instance?.id ?? "", (home) =>
         {
-            expect(readFileSync(join(memoryDirOf(home, { name: memory?.store.name ?? "" }), "notes", "plan.md"), "utf8")).toBe("다음 주에 할 일");
+            expect(readFileSync(join(scopeDirOf(home, { name: memory?.store.name ?? "" }, "org"), "notes", "plan.md"), "utf8")).toBe("다음 주에 할 일");
             expect(existsSync(join(dir, "stale.md"))).toBe(false);
         });
     });
@@ -207,10 +208,12 @@ describe("정의와 인스턴스", () =>
 
     // 2026-11-05 녹취: 클로드 코드에는 제 자동 메모리(작업 폴더마다 `MEMORY.md` 와 파일들)가 따로 있어서, 그 자리를 넘기지 않으면
     // 세션이 메모리를 두 곳에서 찾는다
-    it("배포의 메모리 저장소를 클로드 코드의 자동 메모리 자리로 넘기고, 메모리가 없으면 넘기지 않는다", () =>
+    it("배포의 메모리 저장소에서 지금 대화의 범위를 클로드 코드의 자동 메모리 자리로 넘기고, 메모리가 없으면 넘기지 않는다", () =>
     {
-        expect(definitionOptions(blankConfig("가"), { name: "리뷰어" }, "/homes/a").memoryDirectory).toBe(join("/homes/a", ".memory", "리뷰어"));
-        expect(definitionOptions(blankConfig("가"), undefined, "/homes/a").memoryDirectory).toBeUndefined();
+        const layout = { root: join("/homes/a", ".memory", "리뷰어"), writable: { scope: "org", dir: join("/homes/a", ".memory", "리뷰어", "org") }, readOnly: [] };
+
+        expect(definitionOptions(blankConfig("가"), { name: "리뷰어" }, { home: "/homes/a", layout }).memoryDirectory).toBe(join("/homes/a", ".memory", "리뷰어", "org"));
+        expect(definitionOptions(blankConfig("가"), undefined, { home: "/homes/a", layout }).memoryDirectory).toBeUndefined();
     });
 
     it("늘 묻는 도구는 이름이 같거나, MCP 서버 줄이면 그 서버의 도구 모두다. 기본 제공 도구 묶음을 빼면 여덟을 모두 끈다", () =>

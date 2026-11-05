@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
 
-import { fitsMemory, validMemoryPath, type SessionRecord } from "@os-playground/agents";
+import { audienceOf, fitsMemory, memoryReadScopes, memoryScopeKey, validMemoryPath, type SessionRecord } from "@os-playground/agents";
 import { appMemoryPath, judgeApi, readDriveWrite, readMemoryWrite, readNotice, readWake, validSpaceId, type AppApi, type AppManifest, type AppPermission } from "@os-playground/apps";
 
+import { rosterOf, seatOf } from "./access";
 import { auditAppCall, grantedPermissions } from "./app-consent";
 import { getApp } from "./apps";
 import { type KernelConfig } from "./config";
@@ -105,32 +106,43 @@ const call = async (caller: AppCaller, api: AppApi, detail: Readonly<Record<stri
     return record(await work({ app, session }), session, verdict.permission);
 };
 
-/** 앱을 부른 세션의 배포가 가진 메모리 저장소. 배포가 연 세션이 아니면 `undefined` 다 */
-const memoryOf = async (session: SessionRecord, config: KernelConfig): Promise<string | undefined> =>
+/**
+ * 앱을 부른 세션의 배포가 가진 메모리 저장소와 그 세션의 청중이 볼 수 있는 기억의 범위(12b, 쓰는 범위가 맨 앞). 앱도 그 세션의 에이전트처럼
+ * 지금 대화를 보는 사람이 볼 수 없는 기억은 읽지 못하고, 쓰기는 지금 대화의 범위에만 한다. 배포가 연 세션이 아니면 `undefined` 다
+ */
+const memoryOf = async (session: SessionRecord, config: KernelConfig): Promise<{ readonly storeId: string; readonly scopes: ReadonlyArray<string> } | undefined> =>
 {
     const instance = session.instanceId === undefined ? undefined : await config.store.getInstance(config.tenantId, session.instanceId);
 
-    return instance?.memoryStoreId;
+    if (instance === undefined)
+    {
+        return undefined;
+    }
+
+    const [seat, roster] = await Promise.all([seatOf(session, config), rosterOf(config)]);
+
+    return { storeId: instance.memoryStoreId, scopes: memoryReadScopes(audienceOf(seat), roster).map(memoryScopeKey) };
 };
 
 /** 메모리의 목록(`path` 가 없을 때)이나 파일 하나 */
 export const appMemory = async (caller: AppCaller, path: string | undefined, config: KernelConfig, now: Date = new Date()): Promise<AppApiResult> =>
     call(caller, path === undefined ? "memory.list" : "memory.read", path === undefined ? {} : { path }, async ({ session }) =>
     {
-        const storeId = await memoryOf(session, config);
+        const place = await memoryOf(session, config);
 
-        if (storeId === undefined)
+        if (place === undefined)
         {
             return fail(409, NO_DEPLOYMENT);
         }
 
-        const memories = await config.store.listMemories(config.tenantId, storeId);
+        const memories = (await Promise.all(place.scopes.map((scope) => config.store.listMemories(config.tenantId, place.storeId, scope)))).flat();
 
         if (path === undefined)
         {
-            return ok({ memories: memories.map((memory) => ({ path: memory.path, size: new TextEncoder().encode(memory.content).length, updated_at: memory.updatedAt })) });
+            return ok({ memories: memories.map((memory) => ({ path: memory.path, scope: memory.scope, size: new TextEncoder().encode(memory.content).length, updated_at: memory.updatedAt })) });
         }
 
+        // ⚠ 같은 경로가 여러 범위에 있으면 지금 대화의 범위가 먼저다
         const found = memories.find((memory) => memory.path === path);
 
         return found === undefined ? fail(404, "그 메모리가 없어요.") : ok({ path: found.path, content: found.content, updated_at: found.updatedAt });
@@ -159,17 +171,18 @@ export const appMemoryWrite = async (caller: AppCaller, body: unknown, config: K
             return fail(413, "메모리 파일은 100KB까지 쓸 수 있어요.");
         }
 
-        const storeId = await memoryOf(session, config);
+        const place = await memoryOf(session, config);
 
-        if (storeId === undefined)
+        if (place === undefined)
         {
             return fail(409, NO_DEPLOYMENT);
         }
 
-        const version = await config.store.writeMemory(config.tenantId, storeId, {
+        const version = await config.store.writeMemory(config.tenantId, place.storeId, {
             id: randomUUID(),
             path,
             content: read.value.content,
+            ...(place.scopes[0] === undefined ? {} : { scope: place.scopes[0] }),
             actor: { type: "app_actor", appId: caller.appId, sessionId: session.id },
             now: now.toISOString(),
         });
