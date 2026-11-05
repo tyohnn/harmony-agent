@@ -66,3 +66,9 @@ frontmatter 를 단 파일을 두고, 세션을 열 때 `MEMORY.md` 를 스스�
 우리는 지금처럼 차례 앞에 저장소를 그 폴더에 펼치고 차례 뒤에 바뀐 파일을 판으로 적는다. 원본은 여전히 장부의 판이라 내력이 남는다.
 시스템 프롬프트의 짧은 안내(`memoryNote`)는 Managed Agents 와 같게 남겨 둔다. 다시 뜬 녹취에서 같은 배포의 다음 세션은
 폴더를 뒤지지 않고 기억한 파일을 바로 열었다.
+
+## 덧붙임: 예약 실행은 배포(instance)에 상태를 더하고 실행 한 줄을 따로 둔다(2026-11-05)
+
+8단계에서 Managed Agents 의 `deployment` 표를 따로 세우지 않고, 배포인 `instance` 에 상태(`status` · `paused_reason` ·
+`status_changed_at`)와 웹훅이 이을 곳을 더했다. 깨울 때마다 서는 실행은 `deployment_run`, 들어오는 웹훅의 비밀은 `deployment_secret`
+에 둔다. 까닭과 규칙은 `2026-11-05-깨우기는-실행을-먼저-잡고-Standard-Webhooks-로-받는다.md` 에 있다.

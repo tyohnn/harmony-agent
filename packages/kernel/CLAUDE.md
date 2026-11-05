@@ -23,7 +23,10 @@ Agent SDK 어댑터입니다. 실물 세션과 녹취 재생이 같은 사건(`@
 | `projects.ts` | 프로젝트와 규칙으로 도는 코디네이터 v0. 팀과 함께 열기(`openProject`) · 초대 · 진행 담당 바꾸기 |
 | `teams.ts` | 팀 만들기(팀 공간이 함께 선다) · 팀원 더하고 빼기 · 팀장 |
 | `drive.ts` | 서버의 드라이브 API. 공간 목록 · 파일 읽기 · 새 판 쓰기 · 내력. 판정은 `canRead` · `canWrite` 이고, 세션은 그 배포의 자격으로 부른다 |
-| `sessions.ts` | `registry` · `turns` · `catalog` · `instances` 를 모아 내보낸다 |
+| `wake.ts` | 깨우기. 일정(`tick`) · 사건(`wakeByEvent`) · 들어오는 웹훅(`receiveHook`) · 지금 실행이 실행 한 줄을 잡고 세션을 열거나 잇는다. 상태 바꾸기 · 웹훅 비밀 · 서버 안의 30초 시계(`startScheduler`) |
+| `hooks.ts` | 들어오는 웹훅의 Standard Webhooks 서명(`whsec_` 비밀 · `v1,` HMAC-SHA256 · 5분 · 시간이 일정한 견주기) |
+| `outbound.ts` | 밖으로 알리는 배포 사건의 갈고리(`onDeploymentEvent`). 보내는 일은 듣는 쪽이 한다 |
+| `sessions.ts` | `registry` · `turns` · `catalog` · `instances` · `wake` 를 모아 내보낸다 |
 
 ## 지키는 것
 
@@ -42,3 +45,6 @@ Agent SDK 어댑터입니다. 실물 세션과 녹취 재생이 같은 사건(`@
 - 듣지 않는 훅은 훅이 기본 동작을 대신하는 `WorktreeCreate` · `WorktreeRemove` 둘뿐이다. `real.test.ts` 가 SDK 의 목록과 대조한다.
 - 재생으로 이어 말하면 녹취의 다음 차례(`splitTurns`)를 낸다. 녹취의 말과 다르면 그 차례만 `session.failed` 로 멈춘다.
 - 실물 녹취를 다시 뜨면 `recorded.test.ts` 와 창의 e2e 가 단언한 수치(도구 수 · 턴 · 비용)를 새 녹취에 맞춰 고친다.
+- ⚠ **깨울 때마다 실행 한 줄을 먼저 잡고 세션을 연다.** 장부가 같은 예약 시각 · 같은 사건 번호를 한 번만 받아 깨우는 쪽이 둘이어도
+  세션은 하나다. 일시 중지는 일정과 웹훅만 막고 지금 실행은 둔다. 시계는 넣어 받는다(`now`)
+  (`docs/decisions/2026-11-05-깨우기는-실행을-먼저-잡고-Standard-Webhooks-로-받는다.md`).
