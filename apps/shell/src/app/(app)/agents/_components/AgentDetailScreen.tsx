@@ -118,7 +118,7 @@ export function AgentDetailScreen({ params }: { readonly params: Promise<{ id: s
                             />
                         </TabsContent>
                         <TabsContent value="sessions"><SessionsTab agentId={id} /></TabsContent>
-                        <TabsContent value="deployments"><DeploymentsTab detail={detail} /></TabsContent>
+                        <TabsContent value="deployments"><DeploymentsTab detail={detail} onChange={load} /></TabsContent>
                         <TabsContent value="observability">
                             <EmptyState className="py-12" title="아직 모은 것이 없어요" description="이 에이전트의 세션에서 오간 사건 · 도구 호출 · 비용을 모아 보여 줄 자리예요." />
                         </TabsContent>

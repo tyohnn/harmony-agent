@@ -20,7 +20,7 @@ import { since } from "./labels";
  *    홈 폴더와 메모리 저장소를 더 갖는다(사람의 요청으로 화면의 말은 「배포」).
  * ⚠ 배포 하나의 카드는 `DeploymentCard` 에 있다.
  */
-export function DeploymentsTab({ detail }: { readonly detail: AgentDetail })
+export function DeploymentsTab({ detail, onChange }: { readonly detail: AgentDetail; readonly onChange: () => void })
 {
     const [error, setError] = useState<string | null>(null);
 
@@ -37,7 +37,7 @@ export function DeploymentsTab({ detail }: { readonly detail: AgentDetail })
                     <ul aria-label="배포" className="flex flex-col gap-3">
                         {detail.instances.map((deployment) => (
                             <li key={deployment.id}>
-                                <DeploymentCard deployment={deployment} onError={setError} />
+                                <DeploymentCard deployment={deployment} onChange={onChange} onError={setError} />
                             </li>
                         ))}
                     </ul>

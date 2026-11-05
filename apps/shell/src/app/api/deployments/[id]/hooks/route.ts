@@ -21,14 +21,14 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 {
     if (Number(request.headers.get("content-length") ?? "0") > MAX_BYTES)
     {
-        return Response.json({ error: "본문이 너무 커요. 1MB 까지 보낼 수 있어요." }, { status: 413 });
+        return Response.json({ error: "본문이 너무 커요. 1MB까지 보낼 수 있어요." }, { status: 413 });
     }
 
     const body = await request.text();
 
     if (Buffer.byteLength(body, "utf8") > MAX_BYTES)
     {
-        return Response.json({ error: "본문이 너무 커요. 1MB 까지 보낼 수 있어요." }, { status: 413 });
+        return Response.json({ error: "본문이 너무 커요. 1MB까지 보낼 수 있어요." }, { status: 413 });
     }
 
     const result = await receiveHook((await params).id, {

@@ -11,15 +11,21 @@ import { SidebarTrigger } from "@os-playground/ui/components/sidebar";
 import { Textarea } from "@os-playground/ui/components/textarea";
 import { Bot, Calendar, ExternalLink, MessageCircleQuestion } from "@os-playground/ui/icons";
 
+import { validSchedule } from "@os-playground/agents";
+
 import { agentDetail, createDeployment, type AgentDetail } from "@/lib/agentsApi";
 import { paths } from "@/lib/paths";
+
+import { nextRunAt, wallTime } from "./labels";
 
 /**
  * 배포 만들기. Console 의 「배포 만들기」를 따른다: 일반(이름 · 에이전트와 버전 · 환경 · 초기 메시지 · 예산), 트리거(수동 · 일정),
  * 리소스(메모리 저장소 · 자격 증명 보관소), 아래의 「취소 · 배포 만들기」.
  *
  * ⚠ 배포는 코드 안의 인스턴스(고용)다. 만들면 홈 폴더와 메모리 저장소가 새로 선다.
- * ⚠ 환경은 본보기 저장소 하나뿐이다. 일정은 적어 두되 8단계(깨우기)에서 돈다. 자격 증명 보관소는 7단계에서 세운다.
+ * ⚠ 환경은 본보기 저장소 하나뿐이다. 자격 증명 보관소는 7단계에서 세운다.
+ * ⚠ 일정은 서버가 깨워 돌린다(8단계). 칸을 고칠 때마다 다음 실행을 그 시간대의 벽시계로 보이고, 읽지 못하는 일정은 만들지 않는다.
+ *    웹훅은 트리거를 고르지 않아도 늘 열려 있고, 주소와 비밀은 배포를 만든 뒤 배포 탭의 「웹훅」에서 받는다.
  */
 function Section({ title, description, children }: { readonly title: string; readonly description: string; readonly children: ReactNode })
 {
@@ -62,9 +68,11 @@ export function DeployForm({ params }: { readonly params: Promise<{ id: string }
     const [timezone, setTimezone] = useState("Asia/Seoul");
     const [error, setError] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
+    const [now, setNow] = useState(0);
 
     useEffect(() =>
     {
+        setNow(Date.now());
         void agentDetail(id).then(setDetail);
     }, [id]);
 
@@ -74,7 +82,10 @@ export function DeployForm({ params }: { readonly params: Promise<{ id: string }
     }
 
     const budgetUsd = budget.trim() === "" ? undefined : Number(budget);
-    const valid = name.trim() !== "" && (budgetUsd === undefined || (Number.isFinite(budgetUsd) && budgetUsd > 0)) && (trigger === "manual" || cron.trim().split(/\s+/).length === 5);
+    const schedule = { expression: cron.trim(), timezone: timezone.trim() };
+    const scheduleOk = validSchedule(schedule);
+    const next = trigger === "schedule" && scheduleOk ? nextRunAt(schedule, now) : undefined;
+    const valid = name.trim() !== "" && (budgetUsd === undefined || (Number.isFinite(budgetUsd) && budgetUsd > 0)) && (trigger === "manual" || scheduleOk);
 
     return (
         <div className="flex h-full min-h-0 flex-col">
@@ -148,12 +159,14 @@ export function DeployForm({ params }: { readonly params: Promise<{ id: string }
                             <Button type="button" role="radio" aria-checked={trigger === "schedule"} variant={trigger === "schedule" ? "secondary" : "ghost"} onClick={() => setTrigger("schedule")}><Calendar data-icon="inline-start" aria-hidden />일정</Button>
                         </div>
                         {trigger === "manual"
-                            ? <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">에이전트 화면의 「지금 실행」이나 <code className="font-mono">POST /api/deployments/:id/run</code> 으로 실행해요.</p>
+                            ? <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">에이전트 화면의 「지금 실행」이나 <code className="font-mono">POST /api/deployments/:id/run</code> 으로 실행해요. 배포 탭의 「웹훅」으로도 깨울 수 있어요.</p>
                             : (
                                 <div className="grid gap-3 sm:grid-cols-2">
                                     <Field label="cron"><Input aria-label="cron" className="font-mono" value={cron} onChange={(event) => setCron(event.target.value)} /></Field>
                                     <Field label="시간대"><Input aria-label="시간대" value={timezone} onChange={(event) => setTimezone(event.target.value)} /></Field>
-                                    <p className="text-[length:var(--ui-text-sm)] text-muted-foreground sm:col-span-2">일정은 적어 두고, 예약 실행은 8단계(깨우기)에서 돌아요.</p>
+                                    {scheduleOk
+                                        ? <p className="text-[length:var(--ui-text-sm)] text-muted-foreground sm:col-span-2">{next === undefined ? "" : `다음 실행 · ${wallTime(next, schedule.timezone)}`}</p>
+                                        : <p role="alert" className="text-[length:var(--ui-text-sm)] text-destructive sm:col-span-2">cron 다섯 칸과 시간대(예: Asia/Seoul)를 확인해 주세요.</p>}
                                 </div>
                             )}
                     </Section>

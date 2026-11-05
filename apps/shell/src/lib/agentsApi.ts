@@ -22,9 +22,29 @@ const InstanceRow = Schema.Struct({
     initialMessage: Schema.optionalKey(Schema.String),
     budgetUsd: Schema.optionalKey(Schema.Number),
     schedule: Schema.optionalKey(Schema.Struct({ type: Schema.Literal("cron"), expression: Schema.String, timezone: Schema.String })),
+    status: Schema.Literals(["active", "paused", "archived"]),
+    pausedReason: Schema.optionalKey(Schema.Union([
+        Schema.Struct({ type: Schema.Literal("manual") }),
+        Schema.Struct({ type: Schema.Literal("error"), error: Schema.Struct({ type: Schema.String, message: Schema.String }) }),
+    ])),
+    statusChangedAt: Schema.optionalKey(Schema.String),
+    hookTarget: Schema.Literals(["new_session", "latest_session"]),
 });
 
 export type DeploymentRow = typeof InstanceRow.Type;
+
+/** 배포의 실행 한 줄(Managed Agents 의 `deployment_run`) */
+export const DeploymentRunRow = Schema.Struct({
+    id: Schema.String,
+    trigger: Schema.Literals(["schedule", "webhook", "manual"]),
+    scheduledAt: Schema.optionalKey(Schema.String),
+    status: Schema.Literals(["started", "succeeded", "failed"]),
+    sessionId: Schema.optionalKey(Schema.String),
+    error: Schema.optionalKey(Schema.Struct({ type: Schema.String, message: Schema.String })),
+    startedAt: Schema.String,
+});
+
+export type DeploymentRunRow = typeof DeploymentRunRow.Type;
 
 export const AgentDetail = Schema.Struct({
     agent: Schema.Struct({ id: Schema.String, version: Schema.Number, config: AgentConfig, createdAt: Schema.String, updatedAt: Schema.String }),
@@ -108,11 +128,25 @@ export interface DeploymentDraft
     readonly initialMessage?: string;
     readonly budgetUsd?: number;
     readonly schedule?: { readonly type: "cron"; readonly expression: string; readonly timezone: string };
+    readonly hookTarget?: DeploymentRow["hookTarget"];
 }
 
 /** 배포를 만든다(코드 안에서는 고용 · 인스턴스) */
 export const createDeployment = (agentId: string, draft: DeploymentDraft): Promise<{ readonly id: string } | undefined> =>
     read(Schema.Struct({ id: Schema.String }), paths.hireApi(agentId), json("POST", draft));
+
+/** 배포의 상태를 바꾼다. 바뀐 배포를 돌려주고, 없거나 보관한 배포면 `undefined` 다 */
+export const setDeploymentStatus = (id: string, action: "pause" | "unpause" | "archive"): Promise<DeploymentRow | undefined> =>
+    read(InstanceRow, paths.deploymentStatusApi(id, action), { method: "POST" });
+
+export const setHookTarget = (id: string, hookTarget: DeploymentRow["hookTarget"]): Promise<DeploymentRow | undefined> =>
+    read(InstanceRow, paths.deploymentApi(id), json("PATCH", { hookTarget }));
+
+/** 배포의 웹훅 비밀. 없으면 이때 만들고, `rotate` 면 새로 만든다 */
+export const deploymentSecret = async (id: string, rotate: boolean): Promise<string | undefined> =>
+    (await read(Schema.Struct({ secret: Schema.String }), paths.deploymentSecretApi(id), json("POST", { rotate })))?.secret;
+
+export const deploymentRuns = (id: string): Promise<ReadonlyArray<DeploymentRunRow> | undefined> => read(Schema.Array(DeploymentRunRow), paths.deploymentRunsApi(id));
 
 /** 배포를 지금 실행한다. 연 세션의 번호를 돌려준다 */
 export const runDeployment = (id: string): Promise<{ readonly id: string } | undefined> =>

@@ -1,4 +1,4 @@
-import type { AgentConfig } from "@os-playground/agents";
+import { upcomingRuns, type AgentConfig, type RunTrigger, type Schedule } from "@os-playground/agents";
 import { EFFORTS } from "@os-playground/session";
 
 import { ago } from "@/lib/format";
@@ -23,3 +23,27 @@ export const since = (iso: string, now: number): string =>
 
     return /[분간일]$/.test(text) ? `${text} 전` : text;
 };
+
+const TRIGGERS: Readonly<Record<RunTrigger, string>> = { schedule: "일정", webhook: "웹훅", manual: "수동" };
+
+/** 실행을 깨운 것. 「일정」 · 「웹훅」 · 「수동」 */
+export const triggerLabel = (trigger: RunTrigger): string => TRIGGERS[trigger];
+
+/** 「11월 6일 (금) 오전 9:00」. 시간대를 주면 그 시간대의 벽시계로 적는다. 읽지 못하는 시간대면 이 창의 시간대로 적는다 */
+export const wallTime = (iso: string, timezone?: string): string =>
+{
+    const options: Intl.DateTimeFormatOptions = { month: "long", day: "numeric", weekday: "short", hour: "numeric", minute: "2-digit" };
+
+    try
+    {
+        return new Intl.DateTimeFormat("ko-KR", { ...options, timeZone: timezone }).format(new Date(iso));
+    }
+    catch
+    {
+        return new Intl.DateTimeFormat("ko-KR", options).format(new Date(iso));
+    }
+};
+
+/** 일정의 다음 실행 시각. `now` 가 0 이면(그리기 전) 셈하지 않는다 */
+export const nextRunAt = (schedule: Schedule, now: number): string | undefined =>
+    now === 0 ? undefined : upcomingRuns(schedule, new Date(now), 1)[0]?.toISOString();
