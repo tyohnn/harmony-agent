@@ -35,6 +35,8 @@ export type { OutboundListener } from "./outbound";
 export type { Capabilities, OutgoingMessage, SendResult, SessionSummary, StartedSession, StartOptions } from "./sessions";
 export { coordinatorLines, createProject, getProject, inviteToProject, listProjects, openProject, projectThreads, setProjectCoordinator, tellCoordinator, updateProject } from "./projects";
 export type { CoordinatorLine, OpenedProject, Project, ProjectMessage, ProjectOpening } from "./projects";
+export { callIntoThread, channelFeed, channelMessages, coordinatedBy, postToChannel, replyInThread, UNSTAFFED_NAME } from "./channels";
+export type { ChannelFeed, ChannelMessage, ChannelPost, ChannelScope, Posted, Replied, ThreadReply } from "./channels";
 export { addTeamMember, createTeam, getTeam, listTeams, removeTeamMember, setTeamLead } from "./teams";
 export type { Actor, Team } from "./teams";
 export { compareTemplateVersions, exportTeam, getTemplate, listTemplates, saveTemplate, teamTemplate, templateVersions } from "./templates";

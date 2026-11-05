@@ -204,10 +204,11 @@ export interface StartedSession
     readonly mode: KernelMode;
 }
 
-/** 세션을 어디에 묶어 여는지. 프로젝트의 스레드로, 또는 인스턴스로(그 정의의 버전을 고정해) 연다 */
+/** 세션을 어디에 묶어 여는지. 프로젝트의 스레드로, 채널 스레드의 뿌리 메시지 아래로, 또는 인스턴스로(그 정의의 버전을 고정해) 연다 */
 export interface StartOptions
 {
     readonly projectId?: string;
+    readonly threadId?: string;
     readonly instanceId?: string;
     readonly agentId?: string;
     readonly agentVersion?: number;
@@ -253,7 +254,12 @@ export const startSession = async (message: OutgoingMessage, config: KernelConfi
 };
 
 /** 인스턴스로 세션을 연다. 그 정의의 지금 버전을 세션에 고정한다. 없는 인스턴스면 `undefined` */
-export const startInstanceSession = async (instanceId: string, message: OutgoingMessage, config: KernelConfig = readConfig(), options: Pick<StartOptions, "projectId"> = {}): Promise<StartedSession | undefined> =>
+export const startInstanceSession = async (
+    instanceId: string,
+    message: OutgoingMessage,
+    config: KernelConfig = readConfig(),
+    options: Pick<StartOptions, "projectId" | "threadId"> = {},
+): Promise<StartedSession | undefined> =>
 {
     const instance = await config.store.getInstance(config.tenantId, instanceId);
     const agent = instance === undefined ? undefined : await config.store.getAgent(config.tenantId, instance.agentId);

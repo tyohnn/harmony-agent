@@ -28,8 +28,12 @@ export interface SessionSummary
     readonly status: SessionStatus;
     /** 마지막 답이나 실패의 까닭. 스레드 칸의 둘째 줄이다 */
     readonly summary: string;
+    /** 사람이 한 말의 수. 채널 스레드의 답글 수를 셀 때 쓴다 */
+    readonly said?: number;
     readonly projectId?: string;
     readonly instanceId?: string;
+    /** 채널 스레드의 세션이면 그 스레드의 뿌리 메시지 */
+    readonly threadId?: string;
     /** 인스턴스로 연 세션이 고정한 정의의 버전 */
     readonly agentVersion?: number;
     readonly pinned: boolean;
@@ -55,15 +59,20 @@ const summarize = async (config: KernelConfig, record: SessionRecord): Promise<S
         updatedAt: record.updatedAt,
         status: view.status,
         summary: view.error ?? (lastReply?.kind === "replied" ? lastReply.text.split("\n")[0] ?? "" : ""),
+        said: view.turns.filter((turn) => turn.kind === "said").length,
         ...(record.projectId === undefined ? {} : { projectId: record.projectId }),
         ...(record.instanceId === undefined ? {} : { instanceId: record.instanceId }),
+        ...(record.threadId === undefined ? {} : { threadId: record.threadId }),
         ...(record.agentVersion === undefined ? {} : { agentVersion: record.agentVersion }),
         pinned: record.pinned,
         archived: record.archived,
     };
 };
 
-export const listSessions = async (config: KernelConfig = readConfig(), options: { readonly archived?: boolean; readonly projectId?: string; readonly instanceId?: string } = {}): Promise<ReadonlyArray<SessionSummary>> =>
+export const listSessions = async (
+    config: KernelConfig = readConfig(),
+    options: { readonly archived?: boolean; readonly projectId?: string; readonly instanceId?: string; readonly threadIds?: ReadonlyArray<string> } = {},
+): Promise<ReadonlyArray<SessionSummary>> =>
     Promise.all((await config.store.listSessions(config.tenantId, options)).map((record) => summarize(config, record)));
 
 export const hasSession = async (id: string, config: KernelConfig = readConfig()): Promise<boolean> => (await loadSession(id, config)) !== undefined;
