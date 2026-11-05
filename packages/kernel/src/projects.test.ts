@@ -4,10 +4,14 @@ import { join } from "node:path";
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
+import type { Actor } from "@os-playground/agents";
+
 import type { SessionSummary } from "./catalog";
 import { readConfig, type KernelConfig } from "./config";
-import { coordinatorLines, createProject, getProject, listProjects, projectThreads, tellCoordinator, updateProject, type Project } from "./projects";
+import { coordinatorLines, createProject, getProject, inviteToProject, listProjects, openProject, projectThreads, setProjectCoordinator, tellCoordinator, updateProject, type Project } from "./projects";
 import { forgetSessions } from "./registry";
+import { addTeamMember, createTeam, setTeamLead } from "./teams";
+import { hireInLedger } from "./testing/fixtures";
 
 let root = "";
 let config: KernelConfig;
@@ -70,6 +74,57 @@ describe("프로젝트", () =>
         expect(threadId).toBeDefined();
         expect((await getProject(project.id, config))?.messages).toMatchObject([{ text: "README 의 오타를 고쳐 줘", threadId }]);
         expect((await projectThreads(project.id, config)).map((thread) => thread.id)).toEqual([threadId]);
+    });
+});
+
+describe("팀과 함께 여는 프로젝트", () =>
+{
+    const agent = (instanceId: string): Actor => ({ type: "instance", instanceId });
+
+    /** 팀장 에이전트와 팀원 에이전트 하나씩을 둔 팀 */
+    const staffedTeam = async (name: string): Promise<{ teamId: string; leadId: string; memberId: string }> =>
+    {
+        const teamId = (await createTeam(name, config))?.id ?? "";
+        const leadId = await hireInLedger(config, `${name} 팀장`);
+        const memberId = await hireInLedger(config, `${name} 팀원`);
+
+        await addTeamMember(teamId, agent(leadId), config);
+        await addTeamMember(teamId, agent(memberId), config);
+        await setTeamLead(teamId, leadId, config);
+
+        return { teamId, leadId, memberId };
+    };
+
+    it("연 팀의 팀장이 진행 담당을 맡고, 프로젝트 공간이 어느 팀 아래도 아닌 조직 드라이브 바로 아래에 선다", async () =>
+    {
+        const marketing = await staffedTeam("마케팅");
+        const design = await staffedTeam("디자인");
+        const opened = await openProject({ name: "가을 캠페인", teamIds: [design.teamId], originTeamId: marketing.teamId }, config);
+        const projectId = opened.kind === "opened" ? opened.project.id : "";
+
+        expect(opened).toMatchObject({ kind: "opened", project: { teamIds: [marketing.teamId, design.teamId], originTeamId: marketing.teamId, coordinator: agent(marketing.leadId) } });
+        expect(await config.store.getSpace(config.tenantId, { kind: "project", projectId })).toMatchObject({ scope: { kind: "project", projectId } });
+    });
+
+    it("팀 밖의 에이전트를 진행 담당으로 고르면 열지 않고, 초대한 뒤에는 진행 담당으로 바꿀 수 있다", async () =>
+    {
+        const marketing = await staffedTeam("콘텐츠");
+        const outsider = await hireInLedger(config, "조사");
+        const refused = await openProject({ name: "보고서", teamIds: [], originTeamId: marketing.teamId, coordinator: agent(outsider) }, config);
+        const opened = await openProject({ name: "보고서", teamIds: [], originTeamId: marketing.teamId }, config);
+        const projectId = opened.kind === "opened" ? opened.project.id : "";
+
+        expect(refused).toEqual({ kind: "outsider_coordinator" });
+        expect(await setProjectCoordinator(projectId, agent(outsider), config)).toBe("outsider");
+
+        await inviteToProject(projectId, agent(outsider), config);
+
+        expect(await setProjectCoordinator(projectId, agent(outsider), config)).toMatchObject({ coordinator: agent(outsider), invitees: [agent(outsider)] });
+    });
+
+    it("조직에 없는 팀으로는 프로젝트를 열지 못한다", async () =>
+    {
+        expect(await openProject({ name: "유령", teamIds: [], originTeamId: "00000000-0000-4000-8000-00000000dead" }, config)).toEqual({ kind: "unknown_team", teamId: "00000000-0000-4000-8000-00000000dead" });
     });
 });
 

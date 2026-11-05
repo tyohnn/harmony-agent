@@ -1,4 +1,4 @@
-export { installStore, LOCAL_TENANT, readConfig } from "./config";
+export { installStore, LOCAL_TENANT, LOCAL_USER, readConfig } from "./config";
 export type { KernelConfig, KernelMode } from "./config";
 export type { Upload } from "./attachments";
 export type { FileNode, FileRead } from "./files";
@@ -27,5 +27,7 @@ export {
 export { agentVersions, createAgent, getAgent, getInstance, hire, instanceMemory, listAgents, listInstances, updateAgent } from "./sessions";
 export type { DeploymentSpec, InstanceMemory } from "./sessions";
 export type { Capabilities, OutgoingMessage, SendResult, SessionSummary, StartedSession, StartOptions } from "./sessions";
-export { coordinatorLines, createProject, getProject, listProjects, projectThreads, tellCoordinator, updateProject } from "./projects";
-export type { CoordinatorLine, Project, ProjectMessage } from "./projects";
+export { coordinatorLines, createProject, getProject, inviteToProject, listProjects, openProject, projectThreads, setProjectCoordinator, tellCoordinator, updateProject } from "./projects";
+export type { CoordinatorLine, OpenedProject, Project, ProjectMessage, ProjectOpening } from "./projects";
+export { addTeamMember, createTeam, getTeam, listTeams, removeTeamMember, setTeamLead } from "./teams";
+export type { Actor, Team } from "./teams";

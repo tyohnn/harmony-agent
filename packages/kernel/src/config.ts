@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { memoryStore, type Store, type Tenant } from "@os-playground/agents";
+import { memoryStore, type Member, type Store, type Tenant } from "@os-playground/agents";
 
 /**
  * 커널이 환경 변수에서 읽는 설정.
@@ -102,6 +102,15 @@ const keyEnv = (route: KeyRoute, env: NodeJS.ProcessEnv): Record<string, string>
 /** 로그인이 들어오기 전(5단계)의 테넌트 하나 */
 export const LOCAL_TENANT: Tenant = { id: "00000000-0000-4000-8000-000000000001", name: "로컬" };
 
+/**
+ * 로그인이 들어오기 전의 사람 하나. 창을 쓰는 사람이고 로컬 테넌트의 소유자다(10단계).
+ *
+ * ⚠ 소유자는 조직 드라이브의 모든 공간을 읽고 쓴다(`canRead` · `canWrite`). 팀에 들지 않아도 창에서 모든 팀과 프로젝트의 공간을 본다.
+ */
+export const LOCAL_USER: { readonly id: string; readonly name: string } = { id: "00000000-0000-4000-8000-000000000101", name: "나" };
+
+const LOCAL_MEMBER: Omit<Member, "tenantId"> = { userId: LOCAL_USER.id, role: "owner", name: LOCAL_USER.name };
+
 interface Ledger
 {
     readonly store: Store;
@@ -119,6 +128,12 @@ const holder = globalThis as typeof globalThis & { osPlaygroundLedger?: Ledger }
 export const installStore = async (store: Store, tenant: Tenant = LOCAL_TENANT): Promise<void> =>
 {
     await store.ensureTenant(tenant);
+
+    if (tenant.id === LOCAL_TENANT.id)
+    {
+        await store.ensureMember(tenant.id, LOCAL_MEMBER);
+    }
+
     holder.osPlaygroundLedger = { store, tenant };
 };
 
@@ -129,9 +144,18 @@ const ledger = (): Ledger =>
     return holder.osPlaygroundLedger;
 };
 
-/** 장부에 이 창의 테넌트가 서 있게 한다. 메모리 장부를 쓰다가 다른 장부로 바꾼 뒤에도 안전하게 부른다 */
+/** 장부에 이 창의 테넌트(로컬이면 창의 사람까지)가 서 있게 한다. 메모리 장부를 쓰다가 다른 장부로 바꾼 뒤에도 안전하게 부른다 */
 export const ensureTenant = async (config: KernelConfig): Promise<void> =>
-    config.store.ensureTenant({ id: config.tenantId, name: config.tenantId === LOCAL_TENANT.id ? LOCAL_TENANT.name : config.tenantId });
+{
+    const local = config.tenantId === LOCAL_TENANT.id;
+
+    await config.store.ensureTenant({ id: config.tenantId, name: local ? LOCAL_TENANT.name : config.tenantId });
+
+    if (local)
+    {
+        await config.store.ensureMember(config.tenantId, LOCAL_MEMBER);
+    }
+};
 
 export const readConfig = (env: NodeJS.ProcessEnv = process.env, cwd: string = process.cwd()): KernelConfig =>
 {
