@@ -16,7 +16,7 @@ test.describe("창", () =>
         const rail = page.getByRole("navigation", { name: "조직" });
 
         await expect(rail.getByRole("link", { name: /^Playground/ })).toHaveAttribute("aria-current", "true");
-        await expect(rail.getByRole("button", { name: "조직 더하기" })).toBeDisabled();
+        await expect(rail.getByRole("button", { name: "조직 만들기" })).toBeEnabled();
         await expect(page.getByRole("link", { name: "새로 만들기" })).toBeVisible();
         await expect(page.getByRole("button", { name: /대화 찾기/ })).toBeVisible();
         await expect(page.getByRole("list", { name: "루트 메뉴" }).getByRole("link")).toHaveText(["에이전트", "팀", "앱", "드라이브"]);
