@@ -64,7 +64,8 @@ export { driveFileHistory, listSpace, readDriveFile, writeDriveFile } from "./dr
 export type { DriveCaller, DriveChange, DriveEntry, DriveFile, DriveWrite, FileVersion, SpaceScope } from "./drive";
 export { appResource, appToolList, appTools, callAppTool, getApp, importLegacyApps, installApp, legacyAppsFile, listApps, uninstallApp } from "./apps";
 export { resealVault } from "./vault-rotation";
-export { sessionSpec, withDeploymentCredentials, withSessionCredentials } from "./session-spec";
+export { sessionSpec, specHash, withDeploymentCredentials, withSessionCredentials } from "./session-spec";
+export type { SessionEnvironment } from "./session-spec";
 export type { ResealReport, ResealResult } from "./vault-rotation";
 export type { AppFailure, AppResource, AppResult, AppToolInfo } from "./apps";
 export { appEventChoices, appEvents, callbackUrl, detachAppEvents, removeApp, subscribeAppEvents, unsubscribeAppEvents } from "./app-events";

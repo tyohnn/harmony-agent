@@ -10,7 +10,6 @@ import { saveAttachments, type Upload } from "./attachments";
 import { workspaceChanges } from "./changes";
 import { startComputer } from "./computers";
 import { ensureTenant, personOf, type KernelConfig, type KernelMode } from "./config";
-import { environmentForSession } from "./environments";
 import { definitionOptions } from "./instances";
 import { pullMemory, pushMemory, type MemoryLayout } from "./memory-sync";
 import { runReal } from "./real";
@@ -19,7 +18,7 @@ import { briefingFor } from "./channel-briefing";
 import { recordThreadTurn } from "./channel-wake";
 import { bindingOf, contextOf, live, liveIn, loadSession, persister, placesOf, sdkVersion, type LiveSession, type PreparedMessage, type QueuedItem, type TurnHandle } from "./registry";
 import { runReplay } from "./replay";
-import { withSessionCredentials } from "./session-spec";
+import { sessionSetting, withSessionCredentials } from "./session-spec";
 import type { RunContext } from "./run";
 import { replayedTools, systemToolNames, systemTurn } from "./system-tools/turn";
 import { prepareWorkspace } from "./workspace";
@@ -288,11 +287,11 @@ export const startSession = async (message: OutgoingMessage, config: KernelConfi
 
     await ensureTenant(config);
 
-    const environmentId = await environmentForSession(config, options.instanceId);
+    const { environmentId, computer } = await sessionSetting(config, options.instanceId);
     const person = personOf(config);
     const { channel, ...bindings } = options;
     // ⚠ 사람이 연 세션에는 연 사람을 적는다. 사람 없이 연 세션(일정 · 웹훅 · 앱 이벤트 · 채널 세션)에는 없다
-    const record = await config.store.createSession({ id, tenantId: config.tenantId, header: { ...header, mode: config.mode, ...(channel === undefined ? {} : { channel }) }, createdAt: now.toISOString(), ...bindings, environmentId, ...(person === undefined ? {} : { openedBy: person.userId }) });
+    const record = await config.store.createSession({ id, tenantId: config.tenantId, header: { ...header, mode: config.mode, ...(channel === undefined ? {} : { channel }), ...(computer === undefined ? {} : { computer }) }, createdAt: now.toISOString(), ...bindings, environmentId, ...(person === undefined ? {} : { openedBy: person.userId }) });
     const [places, instance, seat] = await Promise.all([placesOf(config, record), bindingOf(config, record), seatOf(record, config)]);
 
     if (record.instanceId === undefined)

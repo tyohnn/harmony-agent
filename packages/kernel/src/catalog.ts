@@ -8,6 +8,7 @@ import { seatOf, seesSeat, visibleRecords } from "./access";
 import { type KernelConfig } from "./config";
 import { fileTree, insideWorkspace, readWorkspaceFile, type FileNode, type FileRead } from "./files";
 import { recordingsDir } from "./recordings";
+import { sessionEnvironment, type SessionEnvironment } from "./session-spec";
 import { live, loadSession, placesOf } from "./registry";
 import { notifyEnded } from "./webhooks";
 import { workspacePath } from "./workspace";
@@ -39,6 +40,8 @@ export interface SessionSummary
     readonly channel?: { readonly key: string; readonly day: string };
     /** 인스턴스로 연 세션이 고정한 정의의 버전 */
     readonly agentVersion?: number;
+    /** 세션이 돈 환경과 배포의 세션이면 연 때 컴퓨터가 뜬 설정(13단계). 세션 하나의 요약(`sessionSummary`)에만 싣는다 */
+    readonly environment?: SessionEnvironment;
     readonly pinned: boolean;
     readonly archived: boolean;
 }
@@ -93,7 +96,14 @@ export const sessionSummary = async (id: string, config: KernelConfig): Promise<
 {
     const record = await visibleRecord(id, config);
 
-    return record === undefined ? undefined : summarize(config, record);
+    if (record === undefined)
+    {
+        return undefined;
+    }
+
+    const [summary, environment] = await Promise.all([summarize(config, record), sessionEnvironment(record, config)]);
+
+    return environment === undefined ? summary : { ...summary, environment };
 };
 
 export const renameSession = async (id: string, title: string, config: KernelConfig): Promise<boolean> =>
