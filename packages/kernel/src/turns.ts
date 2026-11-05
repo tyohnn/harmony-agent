@@ -207,7 +207,7 @@ const runTurn = (session: LiveSession, config: KernelConfig, message: PreparedMe
         }
     };
 
-    // ⚠ 채널 스레드의 차례가 답으로 끝나면 일지 · 스레드 파일을 쓰고 코디네이터를 깨운다. 실패해도 세션은 그대로 간다
+    // ⚠ 채널 스레드의 차례가 답으로 끝나면 그날 일지에 한 줄을 쓴다. 코디네이터는 깨우지 않는다. 실패해도 세션은 그대로 간다
     const settleThread = async (): Promise<void> =>
     {
         if (abort.signal.aborted || !session.events.slice(start).some((timed) => timed.event.kind === "session.finished"))

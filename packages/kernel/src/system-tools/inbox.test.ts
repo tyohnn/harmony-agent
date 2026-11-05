@@ -4,7 +4,6 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { blankConfig, type ChannelScope } from "@os-playground/agents";
 
-import { dailyWakeId, threadWakeId } from "../channel-wake";
 import type { KernelConfig } from "../config";
 import { listInbox } from "../inbox";
 import { createAgent, hire } from "../instances";
@@ -62,13 +61,12 @@ const threadSession = async (scope: ChannelScope, instanceId: string): Promise<{
     return { messageId, sessionId };
 };
 
-/** 사건이 깨운 실행이 연 세션 하나를 장부에 바로 적는다 */
-const wokenSession = async (instanceId: string, eventId: string): Promise<string> =>
+/** 코디네이터의 채널 세션 하나를 장부에 바로 적는다. 머리에 그 채널과 날짜를 적는다 */
+const daySession = async (instanceId: string, key: string): Promise<string> =>
 {
-    const sessionId = await sessionInLedger(config, instanceId);
-    const run = await config.store.startRun(config.tenantId, { id: randomUUID(), deploymentId: instanceId, trigger: "webhook", eventId, startedAt: "2026-11-05T05:10:00.000Z" });
+    const sessionId = randomUUID();
 
-    await config.store.settleRun(config.tenantId, run?.id ?? "", { sessionId }, "2026-11-05T05:10:01.000Z");
+    await config.store.createSession({ id: sessionId, tenantId: config.tenantId, header: { kind: "header", version: 1, prompt: "근거 자료가 필요해요", model: "m", recordedAt: "2026-11-05T05:10:00.000Z", sdkVersion: "0", channel: { key, day: "2026-11-05" } }, createdAt: "2026-11-05T05:10:00.000Z", instanceId });
 
     return sessionId;
 };
@@ -126,20 +124,18 @@ describe("받은편지함 보고(코디네이터)", () =>
         });
     });
 
-    it("스레드의 차례가 끝나 깨운 코디네이터의 세션은 끝난 스레드를, 채널의 하루가 끝나 깨운 세션은 채널만 싣는다", async () =>
+    it("코디네이터의 채널 세션에서 보고하면 그 채널만 싣고 스레드는 싣지 않는다. 다른 채널의 채널 세션이면 그 채널의 코디네이터가 아니라 거절한다", async () =>
     {
         const project = channelOf(scopes.project);
+        const sales = channelOf(scopes.sales);
         const key = `project:${project.kind === "project" ? project.projectId : ""}`;
-        const finished = await threadSession(project, cast.copy);
-        const afterThread = await wokenSession(cast.lead, threadWakeId(key, finished.sessionId, 0));
-        const afterDay = await wokenSession(cast.lead, dailyWakeId(key, "2026-11-05"));
+        const day = await daySession(cast.lead, key);
+        const elsewhere = await daySession(cast.lead, `team:${sales.kind === "team" ? sales.teamId : ""}`);
 
-        await report({ title: "카피 스레드가 끝났어요" }, { sessionId: afterThread, instanceId: cast.lead });
-        expect(await latest()).toMatchObject({ source: { sessionId: afterThread, channel: project, threadId: finished.messageId } });
-
-        await report({ title: "오늘 일지를 정리했어요" }, { sessionId: afterDay, instanceId: cast.lead });
-        expect(await latest()).toMatchObject({ source: { sessionId: afterDay, channel: project } });
+        await report({ title: "오늘 일지를 정리했어요" }, { sessionId: day, instanceId: cast.lead });
+        expect(await latest()).toMatchObject({ source: { sessionId: day, channel: project } });
         expect(await latest()).not.toHaveProperty("source.threadId");
+        expect(await report({ title: "영업 채널의 하루" }, { sessionId: elsewhere, instanceId: cast.lead })).toEqual({ ok: false, message: expect.stringContaining("영업팀장") });
     });
 
     it("채널에 서지 않은 세션(사람이 연 세션)의 코디네이터도 보고하고, 그 보고에는 채널 · 스레드가 없다", async () =>
