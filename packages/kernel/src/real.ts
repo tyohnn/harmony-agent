@@ -65,6 +65,11 @@ export interface RealTurn
         readonly allowedTools: ReadonlyArray<string>;
         readonly context: ReadonlyArray<AppContext>;
     };
+    /** 배포가 연 세션이면 시스템 도구의 `os` 서버와 묻지 않을 도구(`system-tools/turn.ts`) */
+    readonly system?: {
+        readonly servers: Readonly<Record<string, McpServerConfig>>;
+        readonly allowedTools: ReadonlyArray<string>;
+    };
     /** 차례를 멈추는 손잡이를 넘겨받는다. 사람이 멈춤 단추를 누르면 부른다 */
     readonly onInterrupt: (interrupt: () => Promise<void>) => void;
     /** 백그라운드 작업 하나를 멈추는 손잡이를 넘겨받는다. 곁칸의 멈춤 단추가 부른다 */
@@ -89,6 +94,16 @@ export const sdkOptions = (config: KernelConfig, options: TurnOptions | undefine
         ...(options?.ultracode === true ? { settings: { ultracode: true } } : {}),
     };
 };
+
+/**
+ * 차례에 넘길 MCP 서버와 묻지 않을 도구. 정의의 서버 · 설치한 앱의 서버 · 시스템 도구의 `os` 서버를 모은다.
+ *
+ * ⚠ **`os` 서버를 맨 뒤에 싣는다.** 정의나 앱이 같은 이름의 서버를 적어도 시스템 도구가 덮이지 않는다. 그 이름은 커널이 쓴다.
+ */
+export const toolOptions = (turn: Pick<RealTurn, "definition" | "apps" | "system">): { allowedTools: Array<string>; mcpServers: Record<string, McpServerConfig> } => ({
+    allowedTools: [...(turn.definition?.allowedTools ?? []), ...(turn.apps?.allowedTools ?? []), ...(turn.system?.allowedTools ?? [])],
+    mcpServers: { ...(turn.definition?.mcpServers ?? {}), ...(turn.apps?.servers ?? {}), ...(turn.system?.servers ?? {}) },
+});
 
 /** 그림이 있으면 SDK 의 흐름 입력(메시지 하나)으로, 없으면 글 그대로 넘긴다 */
 const promptOf = (context: RunContext, turn: RealTurn): string | AsyncIterable<SDKUserMessage> =>
@@ -126,8 +141,7 @@ export const runReal = async (context: RunContext, config: KernelConfig, turn: R
         ...(definition === undefined || Object.keys(definition.hooks).length === 0 ? {} : { hooks: { ...definition.hooks } }),
         ...(definition?.memoryDirectory === undefined ? {} : { autoMemoryDirectory: definition.memoryDirectory }),
     };
-    const allowedTools = [...(definition?.allowedTools ?? []), ...(turn.apps?.allowedTools ?? [])];
-    const mcpServers = { ...(definition?.mcpServers ?? {}), ...(turn.apps?.servers ?? {}) };
+    const { allowedTools, mcpServers } = toolOptions(turn);
     let finished = false;
     let measured: SDKControlGetContextUsageResponse | undefined;
 

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { HOOK_EVENTS } from "@anthropic-ai/claude-agent-sdk";
+import { createSdkMcpServer, HOOK_EVENTS } from "@anthropic-ai/claude-agent-sdk";
 
-import { OBSERVED, REPLACING, SETTING_SOURCES } from "./real";
+import { OBSERVED, REPLACING, SETTING_SOURCES, toolOptions } from "./real";
 
 describe("듣는 훅", () =>
 {
@@ -32,5 +32,32 @@ describe("읽는 설정", () =>
     it("사람의 컴퓨터 설정(~/.claude)은 읽지 않는다", () =>
     {
         expect(SETTING_SOURCES).not.toContain("user");
+    });
+});
+
+describe("차례에 넘기는 MCP 서버", () =>
+{
+    const os = createSdkMcpServer({ name: "os", tools: [] });
+    const definition = { appendSystemPrompt: "", allowedTools: ["Read"], disallowedTools: [], alwaysAsk: [], hooks: {}, mcpServers: { os: { type: "http" as const, url: "http://예전-os" }, docs: { type: "http" as const, url: "http://docs" } } };
+
+    it("배포가 연 세션의 차례는 정의 · 앱의 서버와 함께 시스템 도구의 os 서버를 싣고, 같은 이름의 다른 서버가 os 를 덮지 못한다", () =>
+    {
+        const options = toolOptions({
+            definition,
+            apps: { servers: { "sample-todo": { type: "http", url: "http://todo" } }, allowedTools: ["mcp__sample-todo__list_cards"], context: [] },
+            system: { servers: { os }, allowedTools: ["mcp__os__drive_list"] },
+        });
+
+        expect(Object.keys(options.mcpServers)).toEqual(["os", "docs", "sample-todo"]);
+        expect(options.mcpServers.os).toBe(os);
+        expect(options.allowedTools).toEqual(["Read", "mcp__sample-todo__list_cards", "mcp__os__drive_list"]);
+    });
+
+    it("배포 없이 연 세션의 차례에는 os 서버도 시스템 도구의 허용도 없다", () =>
+    {
+        const options = toolOptions({ apps: { servers: { "sample-todo": { type: "http", url: "http://todo" } }, allowedTools: [], context: [] } });
+
+        expect(Object.keys(options.mcpServers)).toEqual(["sample-todo"]);
+        expect(options.allowedTools.some((name) => name.startsWith("mcp__os__"))).toBe(false);
     });
 });

@@ -13,6 +13,7 @@ import { findRecording, openRecorder } from "./recordings";
 import { bindingOf, contextOf, live, loadSession, persister, placesOf, sdkVersion, type LiveSession, type PreparedMessage, type QueuedItem, type TurnHandle } from "./registry";
 import { runReplay } from "./replay";
 import type { RunContext } from "./run";
+import { systemTurn } from "./system-tools/turn";
 import { prepareWorkspace } from "./workspace";
 
 /**
@@ -27,6 +28,7 @@ import { prepareWorkspace } from "./workspace";
  *    판으로 적은 뒤 `memory.written` 을 낸다(`instances.ts`). 실물 차례에는 고정한 정의의 버전을 SDK 선택으로 옮겨 넘긴다.
  * ⚠ **실물 차례는 설치한 앱의 MCP 서버를 함께 넘긴다**(`app-turn.ts`). 화면이 붙여 둔 문맥은 사람의 말을 내기 전에 모아 그 차례의
  *    모델 입력 앞에 붙인다. 사람의 말(`user.said`)은 그대로라 재생도 같은 말로 차례를 맞춘다.
+ * ⚠ **배포가 연 세션의 실물 차례에는 시스템 도구의 `os` 서버를 붙인다**(`system-tools/turn.ts`). 배포 없이 연 세션에는 붙이지 않는다.
  */
 export interface OutgoingMessage
 {
@@ -133,6 +135,7 @@ const runTurn = (session: LiveSession, config: KernelConfig, message: PreparedMe
         const resume = sdkSessionOf(session);
         const apps = listApps(config);
         const turnApps = await appTurn(apps, session.id, context);
+        const system = await systemTurn(session.id, instance?.record.id, config);
 
         await runReal(turnApps.context, config, {
             ...(resume === undefined ? {} : { resume }),
@@ -142,6 +145,7 @@ const runTurn = (session: LiveSession, config: KernelConfig, message: PreparedMe
             ...(instance?.definition === undefined ? {} : { definition: definitionOptions(instance.definition, instance.memory, instance.record.home) }),
             ...(instance?.record.budgetUsd === undefined ? {} : { budgetUsd: instance.record.budgetUsd }),
             ...(apps.length === 0 && appContext.length === 0 ? {} : { apps: { servers: turnApps.servers, allowedTools: turnApps.allowedTools, context: appContext } }),
+            ...(system === undefined ? {} : { system }),
             onInterrupt: (interrupt) =>
             {
                 handle.interrupt = async () =>
