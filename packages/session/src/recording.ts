@@ -37,10 +37,11 @@ export const RecordingHeader = Schema.Struct({
      */
     channel: Schema.optionalKey(Schema.Struct({ key: Schema.String, day: Schema.String })),
     /**
-     * 배포의 세션이면 연 때 그 배포의 컴퓨터가 뜬 설정(13단계)의 지문(설정 글의 SHA-256 앞 12자리)과 뜬 때. 컴퓨터를 다시 띄운 뒤에도
-     * 이 세션이 어느 설정으로 돌았는지 가린다. `mode` 처럼 세션 기록에만 적고 녹취 파일에는 적지 않는다
+     * 배포의 세션이면 연 때 그 배포의 컴퓨터가 뜬 환경과 그 설정(13단계)의 지문(설정 글의 SHA-256 앞 12자리)과 뜬 때. 컴퓨터를 다시 띄운
+     * 뒤에도 이 세션이 어느 설정으로 돌았는지 가린다. 배포가 다른 환경을 가리켜도 다시 띄우기 전에는 뜬 환경이라 세션 기록의 환경과 다를 수
+     * 있다. `mode` 처럼 세션 기록에만 적고 녹취 파일에는 적지 않는다
      */
-    computer: Schema.optionalKey(Schema.Struct({ spec: Schema.String, bootedAt: Schema.String })),
+    computer: Schema.optionalKey(Schema.Struct({ environmentId: Schema.String, spec: Schema.String, bootedAt: Schema.String })),
 });
 
 export type RecordingHeader = typeof RecordingHeader.Type;
