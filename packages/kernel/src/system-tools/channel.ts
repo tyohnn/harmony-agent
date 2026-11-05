@@ -5,6 +5,7 @@ import { rangeOfSession } from "../access";
 import { listSessions } from "../catalog";
 import { coordinatorThreadsOf, memberChannel, memberChannels, openThreadFor, rootLine, threadLines, type ChannelInfo } from "../channel-context";
 import { coordinatorReplies } from "../channel-thread";
+import { UNSTAFFED_NAME } from "../channels";
 import type { KernelConfig } from "../config";
 import { writeDriveFile } from "../drive";
 import { defineTool, type SystemTool, type ToolCaller, type ToolOutcome } from "./registry";
@@ -182,7 +183,7 @@ export const channelRead = defineTool({
                 threads: [
                     ...threads
                         .filter((session) => session.threadId === message.id)
-                        .map((session) => ({ agent: session.instanceId === undefined ? "코디네이터" : (info.names.get(session.instanceId) ?? "지운 배포"), status: session.status, last: clipped(session.summary, 300) })),
+                        .map((session) => ({ agent: session.instanceId === undefined ? UNSTAFFED_NAME : (info.names.get(session.instanceId) ?? "지운 배포"), status: session.status, last: clipped(session.summary, 300) })),
                     // ⚠ 코디네이터는 그 스레드의 말을 채널 세션에서 받는다(10c-5). 그 줄도 스레드에서 답한 이로 선다
                     ...coordinatorReplies(info, coordinator, message.id).map((reply) => ({ agent: reply.name, status: reply.status, last: clipped(reply.summary, 300) })),
                 ],
@@ -235,7 +236,7 @@ export const channelSearch = defineTool({
 
                 return root === undefined || !title.toLowerCase().includes(needle)
                     ? []
-                    : [{ match: "thread" as const, channel: info.key, name: info.name, messageId: root.id, at: session.createdAt, author: session.instanceId === undefined ? "코디네이터" : (info.names.get(session.instanceId) ?? "지운 배포"), text: snippet(title, input.query) }];
+                    : [{ match: "thread" as const, channel: info.key, name: info.name, messageId: root.id, at: session.createdAt, author: session.instanceId === undefined ? UNSTAFFED_NAME : (info.names.get(session.instanceId) ?? "지운 배포"), text: snippet(title, input.query) }];
             });
 
             return [...byMessage, ...byThread];

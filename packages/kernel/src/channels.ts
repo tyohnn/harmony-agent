@@ -80,8 +80,8 @@ export interface ChannelFeed
     readonly posts: ReadonlyArray<ChannelPost>;
 }
 
-/** 코디네이터 v0(배포 없는 세션)가 스레드에 설 때의 이름 */
-export const UNSTAFFED_NAME = "코디네이터";
+/** 코디네이터 v0(배포 없는 세션)가 스레드에 설 때의 이름. 화면에는 「코디네이터」라는 말을 세우지 않고, v0 는 프로젝트 채널에만 서서 진행 담당이다 */
+export const UNSTAFFED_NAME = "진행 담당";
 
 interface Context
 {
