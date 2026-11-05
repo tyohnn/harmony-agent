@@ -1,4 +1,4 @@
-import { canWrite, planInjection, type InstalledApp, type MissingApp, type Placeholder, type Project, type Roster, type SpaceScope, type Team, type TeamTemplate, type TemplateIssue, type TemplateValues } from "@os-playground/agents";
+import { canWrite, planInjection, type InstalledApp, type Introduction, type MissingApp, type Placeholder, type Project, type Roster, type SpaceScope, type Team, type TeamTemplate, type TemplateIssue, type TemplateValues } from "@os-playground/agents";
 
 import { listApps } from "./apps";
 import { LOCAL_TENANT, readConfig, type KernelConfig } from "./config";
@@ -18,6 +18,8 @@ import { addTeamMember, createTeam, setTeamLead } from "./teams";
  * ⚠ 넣는 동안 하나라도 실패하면 거기서 던진다. 계획이 판정을 미리 지났으므로 일어나지 않아야 하는 일이고, 여러 커널 함수를 한
  *    트랜잭션으로 묶지 못해 앞에서 만든 것은 남는다.
  * ⚠ 설치한 앱은 로컬 테넌트 하나의 파일이다(`apps.ts`). 다른 조직에는 설치한 앱이 없는 것으로 보고 필요한 앱을 모두 빠진 앱으로 알린다.
+ * ⚠ **넣는 동안 세션을 열지 않는다.** 배포는 활성으로 서서 일정이 오면 깨지만, 팀원의 소개는 결과에 싣기만 하고 팀 채널에 올리는
+ *    일은 뒤의 화면이 한다.
  */
 export interface InjectionRequest
 {
@@ -38,6 +40,10 @@ export type Injection =
         readonly kind: "injected";
         readonly team: Team;
         readonly link: TeamTemplate;
+        /** 팀 공간에 쓴 틀 파일의 경로 */
+        readonly files: ReadonlyArray<string>;
+        /** 팀 채널에 올릴 팀원의 소개. 팀장부터이고, 올릴 배포를 함께 적는다. 아직 아무도 올리지 않았다 */
+        readonly introductions: ReadonlyArray<Introduction & { readonly instanceId: string }>;
         readonly missingApps: ReadonlyArray<MissingApp>;
         readonly unknownPlaceholders: ReadonlyArray<Placeholder>;
     }
@@ -123,9 +129,11 @@ export const injectTemplate = async (request: InjectionRequest, config: KernelCo
         await setTeamLead(team.id, lead.instanceId, target);
     }
 
+    const files: Array<string> = [];
+
     for (const file of plan.spaceFiles)
     {
-        await writeSkeleton({ kind: "team", teamId: team.id }, file, request.by, target, now);
+        files.push(await writeSkeleton({ kind: "team", teamId: team.id }, file, request.by, target, now));
     }
 
     const link = await target.store.setTeamTemplate(target.tenantId, {
@@ -144,7 +152,14 @@ export const injectTemplate = async (request: InjectionRequest, config: KernelCo
         throw new Error("팀이 도는 템플릿을 적지 못했어요");
     }
 
-    return { kind: "injected", team: settled, link, missingApps: plan.missingApps, unknownPlaceholders: plan.unknownPlaceholders };
+    const introductions = plan.introductions.flatMap((row) =>
+    {
+        const member = members.find((planned) => planned.key === row.key);
+
+        return member === undefined ? [] : [{ ...row, instanceId: member.instanceId }];
+    });
+
+    return { kind: "injected", team: settled, link, files, introductions, missingApps: plan.missingApps, unknownPlaceholders: plan.unknownPlaceholders };
 };
 
 /** 프로젝트 템플릿의 일정. 팀원의 배포를 가리킨다 */

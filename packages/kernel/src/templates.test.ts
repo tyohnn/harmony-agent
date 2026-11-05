@@ -37,7 +37,7 @@ let root = "";
 let a: KernelConfig;
 let b: KernelConfig;
 const previous = { workspaces: process.env.KERNEL_WORKSPACES, homes: process.env.KERNEL_HOMES, apps: process.env.KERNEL_APPS };
-const world = { authorTeam: "", templateId: "", writerAgent: "", before: "", after: "" };
+const world = { authorTeam: "", templateId: "", writerAgent: "", before: "", after: "", openedInB: [] as ReadonlyArray<number> };
 let draft: Template;
 let saved: SavedTemplate;
 let injected: Injection;
@@ -127,6 +127,8 @@ beforeAll(async () =>
     world.before = await census(a);
     injected = await injectTemplate({ templateId: world.templateId, version: 1, tenantId: B, values: VALUES, approvers: { marketer: MINJI }, by: B_OWNER }, a, NOW);
     world.after = await census(a);
+    // 넣은 직후 B 의 세션 수와 배포마다의 실행 수. 뒤의 테스트가 일정을 깨우기 전에 잰다
+    world.openedInB = [(await b.store.listSessions(B)).length, ...await Promise.all((await b.store.listInstances(B)).map(async (deployment) => (await b.store.listRuns(B, deployment.id)).length))];
 });
 
 afterAll(() =>
@@ -219,6 +221,20 @@ describe("다른 조직에 넣기", () =>
         expect((await b.store.getTeam(B, teamB()))?.members.filter((member) => member.type === "user")).toMatchObject([{ userId: MINJI }]);
         expect(link).toMatchObject({ source: { tenantId: A, templateId: world.templateId, version: 1 }, values: VALUES, approvers: [{ slot: "marketer", userId: MINJI }] });
         expect(link?.members.map((member) => member.key)).toEqual(SEO_GEO_TEAM.members.map((member) => member.role));
+    });
+
+    it("넣은 결과에는 팀원마다 올릴 배포와 함께 소개가 팀장부터 실리고 팀 공간에 쓴 틀 파일이 실린다. 넣는 동안 세션도 실행도 열지 않는다", async () =>
+    {
+        const deployments = await b.store.listInstances(B);
+        const introductions = injected.kind === "injected" ? injected.introductions : [];
+
+        expect(introductions.map((row) => [row.name, row.lead, deployments.find((deployment) => deployment.id === row.instanceId)?.name])).toEqual([
+            ["콘텐츠 기획자", true, "콘텐츠 기획자"],
+            ...SEO_GEO_TEAM.members.filter((member) => member.key !== "planner").map((member) => [member.agent.name, false, member.role]),
+        ]);
+        expect(introductions[0]).toMatchObject({ role: "콘텐츠 기획자", line: "키워드로 이번 주의 글감과 브리프를 정하고 팀에 일을 나눈다" });
+        expect(injected).toMatchObject({ files: ["브랜드-톤-가이드.md", "체크리스트/GEO-점검표.md"] });
+        expect(world.openedInB).toEqual([0, 0, 0, 0, 0, 0, 0]);
     });
 
     it("설치하지 않은 앱은 빠진 앱으로 알리고, 선언하지 않은 자리표시는 그대로 두고 알린다", () =>
