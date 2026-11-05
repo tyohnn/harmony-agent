@@ -42,7 +42,12 @@ export default defineConfig({
         screenshot: "only-on-failure",
     },
 
-    projects: [{ name: "chromium", use: chromium }],
+    // ⚠ 공유 앱(`sample-todo`)의 동의를 바꿨다 되돌리는 e2e(`app-permissions.spec.ts`)는 나머지가 끝난 뒤 혼자 돈다. 다른 테스트와
+    //    함께 돌면 그 사이의 설치 · 되돌리기가 동의를 바꿔, 거둔 권한이 다시 살아나 보인다
+    projects: [
+        { name: "chromium", use: chromium, testIgnore: /app-permissions\.spec\.ts/ },
+        { name: "app-grants", use: chromium, testMatch: /app-permissions\.spec\.ts/, dependencies: ["chromium"] },
+    ],
 
     // ⚠ 커널은 녹취를 재생한다. 사건 사이를 기다리지 않게 속도를 0 으로 둔다. 실물 모델을 부르는 e2e 는 두지 않는다
     webServer: [
