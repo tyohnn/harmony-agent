@@ -1,10 +1,11 @@
 import { randomUUID } from "node:crypto";
 
-import { HOOK_EVENTS, query, type HookCallbackMatcher, type HookEvent, type PermissionResult, type SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
+import { HOOK_EVENTS, query, type HookCallbackMatcher, type HookEvent, type PermissionResult, type SDKControlGetContextUsageResponse, type SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
 import { effortOf, modelOf, modeOf, type Attachment, type TurnOptions } from "@os-playground/session";
 
 import { composePrompt, imageBlocks } from "./attachments";
 import type { KernelConfig } from "./config";
+import { contextUsageEvent, measureContext } from "./context-usage";
 import { mustAsk, type DefinitionOptions } from "./instances";
 import { createNormalizer } from "./normalize";
 import type { RunContext } from "./run";
@@ -22,6 +23,18 @@ export const REPLACING: ReadonlySet<HookEvent> = new Set(["WorktreeCreate", "Wor
 export const OBSERVED: ReadonlyArray<HookEvent> = HOOK_EVENTS.filter((name) => !REPLACING.has(name));
 
 const DENIED = "사용자가 이 도구를 쓰지 않기로 했어요.";
+
+/**
+ * 차례가 끝날 때 문맥의 항목별 크기를 재는 훅이다. 잰 것은 결과(`session.finished`) 바로 뒤에 `context.usage` 로 낸다.
+ *
+ * ⚠ **결과를 받은 뒤에 물으면 늦을 때가 있다.** 프롬프트를 글 하나로 넘긴 `query()` 는 결과가 오고 CLI 가 쉬는 상태가 되면 SDK 가
+ *    CLI 의 입력을 닫는다(훅도 승인 함수도 없으면 결과가 오자마자 닫는다). 닫힌 뒤에 물으면 「Query closed before response
+ *    received」로 실패하고, 2026-11-05 에 훅 없이 실물로 불렀을 때 실제로 그렇게 실패했다. Stop 훅이 도는 동안에는 CLI 가 훅의
+ *    답을 기다리므로 세션이 반드시 살아 있다. 그동안 차례의 끝이 잰 시간만큼 늦어진다(짧은 대화에서 0.4초쯤).
+ * ⚠ 결과 앞에 Stop 훅이 오지 않는 차례가 있다. 백그라운드 작업이 끝나고 SDK 가 다시 낸 두 번째 결과와 멈춘 차례의 결과가
+ *    그렇다(녹취 `20261105-002634.jsonl` · `20261105-002531.jsonl`). 그때는 결과를 받은 뒤에 한 번 묻고, 실패하면 사건 없이 넘어간다.
+ */
+export const MEASURED_AT: HookEvent = "Stop";
 
 /**
  * SDK 가 읽는 설정의 자리. 작업 폴더의 `.claude/settings.json` 과 `.claude/settings.local.json` 이다.
@@ -103,6 +116,7 @@ export const runReal = async (context: RunContext, config: KernelConfig, turn: R
         ...(definition?.memoryDirectory === undefined ? {} : { autoMemoryDirectory: definition.memoryDirectory }),
     };
     let finished = false;
+    let measured: SDKControlGetContextUsageResponse | undefined;
 
     // ⚠ 정의가 늘 묻기로 둔 도구는 PreToolUse 에서 「묻기」로 돌려보낸다. 권한 방식이 「자동」이어도 사람에게 묻는다
     const alwaysAsk = definition?.alwaysAsk ?? [];
@@ -114,6 +128,12 @@ export const runReal = async (context: RunContext, config: KernelConfig, turn: R
             if (name === "PreToolUse" && "tool_name" in input && typeof input.tool_name === "string" && mustAsk(alwaysAsk, input.tool_name))
             {
                 return { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "ask", permissionDecisionReason: "정의의 도구 정책이 늘 묻기예요." } };
+            }
+
+            // `session` 은 아래에서 만든다. 훅은 `query()` 가 돌기 시작한 뒤에만 불리므로 그때는 이미 있다
+            if (name === MEASURED_AT && !context.signal.aborted)
+            {
+                measured = await measureContext(session);
             }
 
             return {};
@@ -182,6 +202,18 @@ export const runReal = async (context: RunContext, config: KernelConfig, turn: R
             {
                 finished = finished || event.kind === "session.finished";
                 context.emit(event, message);
+            }
+
+            if (message.type === "result" && !context.signal.aborted)
+            {
+                const usage = measured ?? await measureContext(session);
+
+                measured = undefined;
+
+                if (usage !== undefined)
+                {
+                    context.emit(contextUsageEvent(usage), usage);
+                }
             }
         }
 
