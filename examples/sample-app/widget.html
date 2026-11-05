@@ -40,6 +40,12 @@
         <button type="button" id="read">대화 읽기</button>
         <button type="button" id="follow" class="primary">정리 부탁하기</button>
     </div>
+    <div class="actions" aria-label="앱에게 더 준 것">
+        <button type="button" id="remember">취향 기억하기</button>
+        <button type="button" id="save">드라이브에 저장</button>
+        <button type="button" id="notify">사람들에게 알리기</button>
+        <button type="button" id="remind">내일 다시 깨우기</button>
+    </div>
     <p id="status" role="status"></p>
 </main>
 <script>
@@ -161,6 +167,22 @@
             say(read ? "대화에서 메시지 " + read.count + "개를 읽었어요 · " + (read.lastUser || "") : "대화를 읽지 못했어요.");
         }).catch(function () { say("대화를 읽지 못했어요."); });
     });
+
+    // 9단계의 앱 API 를 부르는 도구들. 창이 거절하면 그 해요체 글이 도구의 답에 실려 오므로 그대로 보인다
+    function act(name, args)
+    {
+        callTool(name, args).then(function (result)
+        {
+            var text = result && Array.isArray(result.content) && result.content[0] && result.content[0].text;
+
+            say(text || "앱 API 를 부르지 못했어요.");
+        }).catch(function () { say("앱 API 를 부르지 못했어요."); });
+    }
+
+    $("remember").addEventListener("click", function () { act("remember_preference", { note: "카드는 아침에 정리해요." }); });
+    $("save").addEventListener("click", function () { act("save_cards", { cards: cards }); });
+    $("notify").addEventListener("click", function () { act("notify_people", { cards: cards }); });
+    $("remind").addEventListener("click", function () { act("schedule_reminder", { minutes: 1440 }); });
 
     $("follow").addEventListener("click", function ()
     {

@@ -5,7 +5,7 @@
 //
 // | 자리 | 무엇 |
 // |---|---|
-// | `POST /mcp` | MCP 서버(streamable HTTP, 요청마다 새 서버를 세우는 상태 없는 방식). 도구 넷과 화면 틀 둘, 그리고 MCP Events(`events.mjs`) |
+// | `POST /mcp` | MCP 서버(streamable HTTP, 요청마다 새 서버를 세우는 상태 없는 방식). 도구 아홉과 화면 틀 둘, 그리고 MCP Events(`events.mjs`) |
 // | `POST /webhooks` | 창이 보내는 웹훅. 종류를 세고, 차례가 끝나면 읽기 API 로 대화를 가져온다 |
 // | `GET /events?session=<번호>` | 받은 웹훅을 종류별로 센 수와 읽은 대화의 요약. 7단계의 완료 조건을 e2e 가 여기서 잰다 |
 // | `POST /cards` | 앱 화면이 아닌 곳에서 카드를 만든다(e2e 가 `card.added` 를 내는 자리). 보낸 사건의 답을 기다려 돌려준다 |
@@ -19,6 +19,8 @@
 // ⚠ `events/*` 는 SDK 에 없어서 SDK 서버에 넘기기 전에 JSON-RPC 를 그대로 읽어 답한다. 능력에는 ChatGPT 문서대로 `events` 를 적는다.
 // ⚠ 대화는 모델이 도구 인자로 옮겨 주지 않는다. 창이 도구 호출의 `_meta["os-playground/session"]`(화면이 부를 때)이나 머리
 //    `x-os-playground-*`(모델이 부를 때)에 세션 번호 · 범위가 좁은 토큰 · 읽기 API 주소를 실어 주고, 앱이 그것으로 읽는다.
+// ⚠ 같은 열쇠로 9단계의 앱 API(`apiUrl` 아래 memory · drive · notify · schedule)를 부른다(`api.mjs`). 무엇을 허용할지는 사람이 설치할
+//    때 켠 권한이 정하고, 거절되면 창이 준 해요체 글을 도구의 답으로 그대로 돌려준다.
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { dirname, join } from "node:path";
@@ -28,6 +30,7 @@ import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { CallToolRequestSchema, ListResourcesRequestSchema, ListToolsRequestSchema, ReadResourceRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 
+import { appApi } from "./api.mjs";
 import { createEvents } from "./events.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -87,9 +90,12 @@ const grantOf = (request, extra) =>
 {
     const meta = request.params._meta?.[SESSION_META];
 
+    // ⚠ 9단계 전의 창은 apiUrl 을 주지 않는다. 그때는 읽기 API 주소에서 끝의 /messages 를 걷어 낸 자리가 앱 API 의 뿌리다
+    const apiOf = (messagesUrl, apiUrl) => (typeof apiUrl === "string" && apiUrl !== "" ? apiUrl : messagesUrl.replace(/\/messages$/, ""));
+
     if (meta && typeof meta.id === "string" && typeof meta.token === "string" && typeof meta.messagesUrl === "string")
     {
-        return { sessionId: meta.id, token: meta.token, messagesUrl: meta.messagesUrl };
+        return { sessionId: meta.id, token: meta.token, messagesUrl: meta.messagesUrl, apiUrl: apiOf(meta.messagesUrl, meta.apiUrl) };
     }
 
     const headers = extra.requestInfo?.headers ?? {};
@@ -98,7 +104,7 @@ const grantOf = (request, extra) =>
     const token = header("x-os-playground-token");
     const messagesUrl = header("x-os-playground-messages-url");
 
-    return sessionId && token && messagesUrl ? { sessionId, token, messagesUrl } : undefined;
+    return sessionId && token && messagesUrl ? { sessionId, token, messagesUrl, apiUrl: apiOf(messagesUrl, header("x-os-playground-api-url")) } : undefined;
 };
 
 const result = (text, structuredContent, meta) => ({
@@ -140,6 +146,7 @@ const TOOLS = [
         annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
         _meta: { ui: { visibility: ["model", "app"] }, "openai/widgetAccessible": true },
     },
+    ...appApi.tools,
     {
         name: "read_conversation",
         title: "대화 읽기",
@@ -195,7 +202,11 @@ const call = async (request, extra) =>
                 : { content: [{ type: "text", text: `대화를 읽지 못했어요(${read.status}).` }], isError: true };
         }
         default:
-            return { content: [{ type: "text", text: "모르는 도구예요." }], isError: true };
+        {
+            const handled = await appApi.call(request.params.name, args, grantOf(request, extra), board());
+
+            return handled ?? { content: [{ type: "text", text: "모르는 도구예요." }], isError: true };
+        }
     }
 };
 
