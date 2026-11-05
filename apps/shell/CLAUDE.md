@@ -25,7 +25,8 @@
 | `/teams/templates/[id]/inject` | 넣기 마법사(조직 · 채울 칸 · 승인자 · 계획 보기). 넣으면 새 팀의 채널로 가고, 넣은 팀원의 소개가 그 배포의 메시지로 서 있다 |
 | `/apps` | 설치한 앱과 매니페스트로 설치하기(청한 권한마다 켜고 끄는 동의를 지난다) · 권한 고치기와 최근에 한 일 · 지우기 |
 | `/inbox` | 조직의 받은편지함(앱의 알림 · 코디네이터의 보고). 보고에는 그 세션이 선 채널 · 스레드로 가는 「스레드 보기」 · 「채널 보기」가 붙는다. 사이드바에는 아직 자리가 없다 |
-| `/drive` · `/drive/teams/[id]` · `/drive/projects/[id]` | 조직 드라이브의 공용 · 팀 · 프로젝트 공간 |
+| `/drive` · `/drive/teams/[id]` · `/drive/projects/[id]` | 조직 드라이브의 공용 · 팀 · 프로젝트 공간. 파일 칸의 「파일 올리기」(4MB 까지), 글 파일은 고치고 그림은 미리 보며 그 밖은 「받기」, 내력의 판을 누르면 그 판을 따로 읽는다 |
+| `GET` · `POST /api/drive/raw` | 파일의 바이트. 받기(`?space=&path=[&version=]`, 판정 뒤 Supabase 면 60초짜리 서명한 주소로 302, 로컬이면 바이트. 그림만 `inline` 이고 나머지는 `attachment`, 늘 `nosniff` · 샌드박스 CSP)와 올리기(본문은 바이트, 형식은 `Content-Type`, `&baseVersion=`, 4MB 를 넘으면 413 · 같은 이름이면 409) |
 | `GET /api/auth` · `POST /api/auth/login` · `POST /api/auth/logout` | 어느 인증 어댑터인지(로컬이면 시드 계정), 들어가기(세션 쿠키를 싣고 조직 쿠키를 지운다, 401 · Supabase 어댑터면 501), 나가기 |
 | `GET /api/me` · `PUT /api/me/org` | 들어온 사람 · 지금 조직 · 속한 조직들(401 · 403 에 `reason`), 조직 바꾸기(구성원이 아닌 조직이면 403) |
 | `POST /api/orgs` | 조직 만들기(12c). 세션만 본다(`asSignedIn`). 만든 사람이 소유자이고 조직 쿠키를 실어 옮긴다. 이름이 틀리면 400 |
@@ -110,6 +111,7 @@
   계정 셋)를 세우므로 `npm run dev` 는 로그인 화면의 「나로 들어가기」로 바로 들어갑니다.
 - ⚠ **화면의 「배포」는 코드의 인스턴스(고용)입니다.** Managed Agents 의 배포처럼 버전 · 초기 메시지 · 예산 · 트리거를 갖고, 홈 폴더와 메모리를 더 갖습니다.
 - 서버가 뜰 때 `src/instrumentation.ts` 가 커널에 장부를 넣습니다. `DATABASE_URL` 이 있으면 Postgres, 없으면 `.sessions/ledger` 입니다.
+  드라이브의 바이트 저장소도 그때 고릅니다(개발은 `.sessions/bytes`, 프로덕션은 Supabase Storage, e2e 는 `DRIVE_BYTES=local`).
 - ⚠ **배포의 일정은 같은 파일이 서버 안에서 30초마다 깨웁니다(로컬 개발용).** 배포한 서버는 함수가 잠들므로 Vercel Cron 이 매분
   `/api/cron/tick` 을 부릅니다(`vercel.json`, 프로젝트의 환경 변수 `CRON_SECRET` 이 있어야 열린다). 둘이 함께 돌아도 장부가 실행을 먼저
   잡아 세션은 하나입니다. Hobby 플랜의 cron 은 하루 한 번 · 한 시간 안의 아무 때라 매분 일정은 Pro 이상에서 돕니다(`docs/findings.md`).

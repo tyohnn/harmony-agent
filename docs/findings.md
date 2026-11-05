@@ -687,6 +687,30 @@ Vercel 에는 붙지 않았습니다. 결정은 `docs/decisions/2026-11-05-배�
 | 알림으로 깨운 채널 세션의 차례가 지난 차례의 모델 · 노력 · 권한 방식을 `user.said` 에 적고 그대로 쓴다 | 커널 테스트(`channel-session.test.ts`). 실물에서 그 모델로 캐시가 맞는지는 확인하지 않았다(추측) |
 | 정의의 `model.id`(SDK 의 이름)는 입력칸 목록의 열쇠로 옮겨 넘긴다. 목록에 없는 이름이면 모델을 비워 커널의 기본 모델로 돈다 | 코드(`turn-options.ts` · `real.ts` 의 `sdkOptions`: 고를 것의 모델은 목록의 열쇠이고, 모르는 열쇠는 기본 모델이 된다) |
 
+## 드라이브의 바이트(Supabase Storage)
+
+드라이브 파일의 바이트를 글 칸에서 꺼내 바이트 저장소에 두었습니다(2026-11-05). 결정은
+`docs/decisions/2026-11-05-드라이브의-바이트는-바이트-저장소에-두고-장부는-자리만-든다.md` 에 있습니다. 원격 Supabase 에는 붙지 않았고, Storage 어댑터는
+REST 를 흉내 낸 `fetch` 로만 쟀습니다. 문서는 2026-11-05 에 읽었습니다.
+
+| 본 것 | 근거 |
+|---|---|
+| 표준 올리기는 `POST /storage/v1/object/<버킷>/<경로>` 이고, 6MB 를 넘는 파일은 재개할 수 있는 올리기(TUS)를 권한다 | 문서(Storage · Standard Uploads) |
+| 있는 경로에 올리면 기본으로 400 「Asset Already Exists」이고, 덮어쓰려면 `x-upsert: true` 를 준다. 덮어쓰면 CDN 에 낡은 내용이 남을 수 있어 새 경로에 두기를 권한다 | 문서(Standard Uploads · Overwriting files) |
+| 형식은 확장자로 짐작하고, 올릴 때 `Content-Type` 으로 정할 수 있다 | 문서(Standard Uploads · Content type) |
+| 비공개 버킷의 객체는 서명한 주소나 `GET /object/authenticated/<버킷>/<경로>` 로만 받는다. 서명한 주소는 `POST /object/sign/<버킷>/<경로>` 에 `{ expiresIn }` 을 보내 `{ signedURL }`(`/object/sign/…?token=`)로 받는다 | 문서(Serving assets · Private buckets), storage 서버의 `getSignedURL.ts` |
+| 서명한 주소는 하나만 거둘 수 없다. 객체를 지우거나 옮기거나, 서명 열쇠를 돌려야 한다 | 문서(Serving assets · Revoke signed URLs) |
+| `?download=<이름>` 을 붙이면 그 이름으로 내려받게 한다 | 문서(Serving assets · Downloading) |
+| 서버 열쇠는 Storage 의 RLS 를 모두 지나친다. 정책이 없으면 그 밖의 길은 올리기도 받기도 못 한다 | 문서(Storage Access Control) |
+| 지우기는 늘 Storage API 로 한다. `storage.objects` 를 SQL 로 지우면 바이트가 남아 요금이 나온다. `DELETE /object/<버킷>/<경로>` | 문서(Delete Objects · The Storage Schema), storage 서버의 `deleteObject.ts` |
+| 객체 이름은 영숫자와 `_ - . ' ,` 와 몇몇 기호 · 공백만 받는다. 한글 경로는 이름에 넣지 못한다 | 문서(Storage upload limits · File name restrictions) |
+| 파일 하나의 상한은 Free 가 50MB, Pro 부터 500GB 까지 정할 수 있고, 버킷마다 더 낮게 둘 수 있다 | 문서(Storage upload limits) |
+| 새 열쇠(`sb_secret_…`)는 JWT 가 아니라서 `apikey` 머리에 싣는다. `Authorization: Bearer` 로 보내면 JWT 로 읽으려다 실패한다 | 문서(API keys) |
+| 없는 객체를 받으면 400 과 본문의 `statusCode: "404"` · `not_found` 로 답하기도 한다 | 추측(storage 서버의 오류 모양). 어댑터는 404 와 이 모양을 함께 없는 것으로 본다 |
+| Vercel 함수의 요청 본문과 응답 본문은 4.5MB 까지이고, 넘으면 413 `FUNCTION_PAYLOAD_TOO_LARGE` 다. 그래서 창을 지나는 올리기와 로컬 받기의 상한을 4MB 로 두었다 | 문서(Vercel Functions · Limitations · Request body size) |
+| 바이트 저장소 전의 판은 처음 읽힐 때 옮겨지고, 저장소가 닫혀 있어도 그 글로 읽힌다. 옮기는 스크립트는 다시 돌려도 할 일이 없다 | 테스트(`packages/kernel/src/drive-bytes.test.ts`), 로컬 Postgres 에 지난 줄을 지어 넣고 `scripts/move-drive-bytes.mjs` 를 두 번 돌렸다(옮김 1 → 0) |
+| 그림을 올리면 창에서 미리 보이고, PDF 는 `attachment` 와 `application/octet-stream` 으로만 받는다 | e2e(`apps/shell/e2e/drive.spec.ts`) |
+
 ## 더 받아야 할 화면 사진
 
 - 권한 방식 메뉴(「자동」을 눌렀을 때)

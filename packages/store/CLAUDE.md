@@ -4,10 +4,11 @@
 
 | 파일 | 맡는 것 |
 |---|---|
-| `file-store.ts` | 파일 장부. DB 없이 도는 개발용이다. 상태는 `ledger.json`, 사건은 `events/<세션>.jsonl` 에 둔다 |
+| `file-store.ts` | 파일 장부. DB 없이 도는 개발용이다. 상태는 `ledger.json`, 사건은 `events/<세션>.jsonl` 에 둔다. 바이트 저장소 전의 드라이브(글을 든 파일 · 판)는 옮기기 전의 몸으로 읽고 (공간, 경로)의 해시로 파일 번호를 짓는다 |
 | `postgres-store.ts` | Postgres 장부(Supabase 의 `os` 스키마). RLS 는 모두 거절이라 이 서버만 읽고, 모든 질의가 `tenant_id` 로 좁힌다 |
 | `postgres-db.ts` | 풀 도구(`rows` · `transaction` · `iso`)와 사람이나 배포를 가리키는 두 칸(`user_id` · `instance_id`)의 변환 |
-| `postgres-projects.ts` · `postgres-teams.ts` · `postgres-drive.ts` | 표의 묶음. 프로젝트와 그 참여, 조직의 사람과 팀, 드라이브의 공간 · 파일 · 판 |
+| `postgres-projects.ts` · `postgres-teams.ts` · `postgres-drive.ts` | 표의 묶음. 프로젝트와 그 참여, 조직의 사람과 팀, 드라이브의 공간 · 파일 · 판(바이트 대신 자리 · 파일 번호, `20261105970000`. 옮기기 전의 줄은 글을 들고, 판의 줄은 「글 → 자리」만 고친다) |
+| `bytes-local.ts` · `bytes-supabase.ts` · `bytes-choose.ts` | 바이트 저장소의 어댑터 둘(파일 시스템 · Supabase Storage REST, 서버 열쇠는 `sb_secret_` 면 `apikey` 머리에만)과 고르기(`chooseByteStore`: `DRIVE_BYTES` · `SUPABASE_URL` · `SUPABASE_SECRET_KEY` · `DRIVE_BUCKET`, Vercel 에서는 로컬을 켜지 않고 프로덕션은 적어야 켠다, 고르지 못하면 닫힌 저장소) |
 | `postgres-templates.ts` | 팀 템플릿과 그 버전(덧붙이기만 한다), 팀이 도는 템플릿. 승인자와 팀원의 배포는 jsonb 라 그 테넌트의 사람 · 배포인지는 적는 질의가 지킨다 |
 | `postgres-channels.ts` | 채널 메시지(덧붙이기만 한다). 세션의 스레드 뿌리(`thread_id`)는 `postgres-store.ts` 가 읽고, (스레드, 배포)마다 세션 하나를 부분 유일 색인이 지킨다 |
 | `postgres-instances.ts` | 배포의 질의: 고용 · 상태 · 실행 기록 · 웹훅 비밀. 같은 예약 시각과 같은 웹훅 사건 번호는 부분 유일 색인이 한 번만 받는다 |
@@ -20,6 +21,7 @@
 | `postgres-environments.ts` | 환경과 배포의 컴퓨터(13단계). 기본 환경은 부분 유일 색인이 조직마다 하나로 지키고, 지우기는 환경 행을 잡고 가리키는 배포 · 세션을 센다. 컴퓨터는 배포마다 한 줄이고 `environment_id` 는 외래 키가 아니라 뜬 환경의 기록이다 |
 
 - ⚠ 창은 서버가 뜰 때 하나를 고른다. `DATABASE_URL` 이 있으면 Postgres, 없으면 저장소의 `.sessions/ledger`(`apps/shell/src/instrumentation.ts`).
+  바이트 저장소도 그때 `chooseByteStore` 로 고른다. Storage 어댑터는 원격에 붙지 않고 `fetch` 를 흉내 낸 테스트(`bytes.test.ts`)로만 잰다.
 - ⚠ Postgres 계약 · RLS(모두 거절) · 덧붙이기 전용 표의 테스트는 `DATABASE_URL` 이 있을 때만 돈다(turbo 에는 `turbo.json` 의 `env` 로 넘긴다). 로컬 클러스터는 `scripts/db-local.sh` 가
   띄우고 주소를 찍는다. 그 테스트는 테넌트를 통째로 비우므로 다른 일에 쓰는 DB 를 가리키지 않는다.
 - ⚠ 표를 바꾸면 `supabase/migrations/` 에 새 파일을 더한다. 지난 마이그레이션은 고치지 않는다.

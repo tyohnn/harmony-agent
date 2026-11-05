@@ -4,7 +4,7 @@ Agent SDK 어댑터입니다. 실물 세션과 녹취 재생이 같은 사건(`@
 
 | 파일 | 맡는 것 |
 |---|---|
-| `config.ts` | 프로세스의 설정(`kernelEnv`: 환경 변수 `KERNEL_MODE` · `KERNEL_MODEL` · `KERNEL_REPLAY_SPEED` · 열쇠, SDK 에 넘길 환경, 장부)과 한 번 부르는 설정(`kernelFor`: + 조직 · 부르는 쪽). 사람 없이 도는 길의 설정(`systemKernel` · 장부의 줄로 조직을 찾는 `kernelForRow` · 조직마다 도는 `eachTenant`), 부른 사람(`personOf`), 로컬 조직의 소유자(`localConfig`, 테스트). 장부는 `installStore` 로 넣고 안 넣으면 메모리 장부다 |
+| `config.ts` | 프로세스의 설정(`kernelEnv`: 환경 변수 `KERNEL_MODE` · `KERNEL_MODEL` · `KERNEL_REPLAY_SPEED` · 열쇠, SDK 에 넘길 환경, 장부)과 한 번 부르는 설정(`kernelFor`: + 조직 · 부르는 쪽). 사람 없이 도는 길의 설정(`systemKernel` · 장부의 줄로 조직을 찾는 `kernelForRow` · 조직마다 도는 `eachTenant`), 부른 사람(`personOf`), 로컬 조직의 소유자(`localConfig`, 테스트). 장부는 `installStore`, 바이트 저장소는 `installByteStore` 로 넣고 안 넣으면 메모리 구현이다 |
 | `auth/cookies.ts` | 세션 · 조직 쿠키의 이름과 `Set-Cookie` 글, 쿠키를 읽는 창(`CookieJar`). 프록시가 읽는 가벼운 하위 경로(`@os-playground/kernel/auth/cookies`)다 |
 | `auth/local.ts` · `password.ts` | 로컬 어댑터: 장부의 계정 · scrypt 해시 · HMAC 으로 서명한 httpOnly 세션 쿠키(7일). 비밀은 `AUTH_SECRET`, 개발에서만 `.sessions/auth.key` |
 | `auth/supabase.ts` | Supabase 어댑터: `@supabase/ssr` 의 세션 쿠키(`sb-<ref>-auth-token`, 나뉜 쿠키 · `base64-`)의 접근 토큰을 JWKS 로 확인한다(ES256 · RS256 · `iss` · `aud` · `role` · `exp` · `sub`). 원격에는 붙지 않고 단위 테스트로 잰다 |
@@ -46,7 +46,8 @@ Agent SDK 어댑터입니다. 실물 세션과 녹취 재생이 같은 사건(`@
 | `templates.ts` | 팀 템플릿. 팀을 뽑아 초안 만들기(`exportTeam`, 기억 · 프로젝트 파일 · 대화는 담지 않는다) · 버전으로 저장하기(`saveTemplate`) · 두 버전 견주기 |
 | `template-inject.ts` | 템플릿을 다른 조직에 넣기(`injectTemplate`: 도메인의 계획대로 팀 · 정의 · 배포 · 팀장 · 틀 · 승인자를 만들고 소개와 빠진 앱을 돌려준다), 넣기 전에 같은 계획만 세우기(`previewInjection`), 팀의 프로젝트 템플릿으로 프로젝트 열기(`openProjectFromTemplate`) |
 | `introductions.ts` | 넣은 팀원의 소개를 팀 채널 본문에 그 배포가 쓴 메시지로 올린다(`introduceMembers`). 받는 이를 고르지 않아 세션이 열리지 않고, 그 팀의 배포 팀원만 올린다 |
-| `drive.ts` | 서버의 드라이브 API. 읽을 수 있는 공간(`listSpaces`) · 공간의 파일 · 파일 읽기 · 새 판 쓰기 · 내력. 판정은 `canRead` · `canWrite` 이고, 세션과 그 세션에서 불린 앱(`app_actor`)은 그 배포의 자격으로 부르되 그 세션의 청중이 볼 수 있는 공간만 읽고(12b), 청중보다 넓은 공간에는 쓰지 않는다(`denied` · `wider`). 앱이 쓴 판의 쓴 이는 앱이다 |
+| `drive.ts` | 서버의 드라이브 API. 읽을 수 있는 공간(`listSpaces`) · 공간의 파일 · 파일 읽기 · 새 판 쓰기 · 내력. 판정은 `canRead` · `canWrite` 이고, 세션과 그 세션에서 불린 앱(`app_actor`)은 그 배포의 자격으로 부르되 그 세션의 청중이 볼 수 있는 공간만 읽고(12b), 청중보다 넓은 공간에는 쓰지 않는다(`denied` · `wider`). 앱이 쓴 판의 쓴 이는 앱이다. 글 파일은 글로, 글이 아닌 파일(4MB 까지)은 형식 · 크기로 읽고(`readDriveFile`), 바이트(`readDriveBytes`)와 받는 길(`driveDownload`: 서명한 주소나 바이트)도 판정을 먼저 지난다 |
+| `drive-bytes.ts` | 드라이브 파일의 바이트(판정 없이 장부와 바이트 저장소를 잇는다): 바이트를 먼저 두고 장부에 자리를 적기(`writeSpaceFile`, 장부가 받지 않으면 둔 바이트를 지운다) · 판의 바이트 읽기(`readSpaceFile`) · 글로 넘기기(`textOf`, 1MB) · 옮기기 전의 판을 처음 읽을 때 옮기기(`moveInline`) · 조직의 지난 판을 옮기는 길(`moveDriveBytes`, `scripts/move-drive-bytes.mjs`) |
 | `system-tools/registry.ts` | 시스템 도구의 장부. 도구 하나의 모양(이름 · 한국어 설명 · Effect Schema 입력 · 줄 대상(배포 모두 · 코디네이터 · 채널 스레드의 세션) · 읽기만 하는지 · 재생에서도 처리기를 다시 부르는지(`replays`) · 처리기)과 고르기(`toolsFor`) · 묻지 않을 도구(`autoAllowed`) · 모델이 보는 이름(`mcp__os__<묶음>_<동작>`). SDK 와 zod 를 모른다 |
 | `channel-thread.ts` | 스레드에 서는 코디네이터의 줄(`coordinatorReplies`). 채널 세션이 그 스레드에서 받은 말과 답을 스레드의 답하는 이 하나로 세우고, 세션 번호는 채널 세션이다 |
 | `system-tools/drive.ts` | 드라이브의 시스템 도구 넷(`drive.list` · `drive.read` · `drive.write` · `drive.history`). 세션의 자격으로 드라이브 API 를 부르고 없음 · 거절 · 청중보다 넓음(`WIDER_SPACE`) · 어긋남 · 쓸 수 없음을 한국어로 알린다 |
@@ -107,6 +108,9 @@ Agent SDK 어댑터입니다. 실물 세션과 녹취 재생이 같은 사건(`@
 
 - ⚠ **세션 · 사건 · 프로젝트 · 정의 · 인스턴스 · 팀 · 드라이브는 장부(`config.store`)에 둔다.** 커널은 장부의 포트만 알고 어댑터를 부르지
   않는다(어댑터끼리는 부르지 못한다). 창이 서버를 띄울 때 `installStore` 로 파일이나 Postgres 장부를 넣는다.
+- ⚠ **드라이브 파일의 바이트는 바이트 저장소(`config.bytes`)에 있고 장부는 판마다 그 자리만 든다.** 드라이브의 파일을 읽고 쓰는 새 길은
+  `drive-bytes.ts` 를 지나게 하고 장부의 드라이브 메서드를 바로 부르지 않는다. 바이트를 먼저 두고 장부에 적는 차례를 지켜야 장부의 판이 없는
+  바이트를 가리키지 않는다(`docs/decisions/2026-11-05-드라이브의-바이트는-바이트-저장소에-두고-장부는-자리만-든다.md`).
 - ⚠ **인스턴스로 연 세션은 홈 폴더(`~/.os-playground/homes`, 테스트는 `KERNEL_HOMES`)에서 일하고 정의의 버전을 고정한다.**
   차례 앞뒤로 메모리를 범위별로 맞추고(`memory-sync.ts`), 실물 차례에는 정의를 SDK 선택으로 옮긴다(`instances.ts`). 볼 수 없는 범위의 기억 폴더는
   홈에서 지운다. 에이전트가 셸로 홈의 어느 파일이든 읽을 수 있기 때문이다.
