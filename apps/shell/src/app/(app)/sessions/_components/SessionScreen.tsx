@@ -13,10 +13,12 @@ import { FilesPanel } from "@/components/panels/FilesPanel";
 import { InfoPanel } from "@/components/panels/InfoPanel";
 import { PlanPanel } from "@/components/panels/PlanPanel";
 import { RightPanels, type PanelSpec } from "@/components/panels/RightPanels";
+import { SubagentPage, SubagentTitle } from "@/components/panels/SubagentPage";
 import { SessionHeader, type PanelKey } from "@/components/session/SessionHeader";
 import { storedOptions, storeOptions, useCapabilities } from "@/components/session/useCapabilities";
 import { Transcript } from "@/components/transcript/Transcript";
 import { instanceMemory } from "@/lib/agentsApi";
+import { backgroundChip } from "@/lib/background";
 import { paths } from "@/lib/paths";
 import * as api from "@/lib/sessionApi";
 import { useSessionEvents } from "@/lib/useSessionEvents";
@@ -32,6 +34,8 @@ import { EventLog } from "./EventLog";
  * ⚠ 사건을 받아 `fold` 로 접고 그 상태만 그린다. 세션의 규칙은 `packages/session` 에 있다.
  * ⚠ 도는 동안 보낸 말은 대기열에 선다. 대기열의 말은 「지금 보내기」로 바로 보내거나 뺄 수 있다.
  * ⚠ 답의 글을 골라 「답글」을 누르면 입력칸에 발췌로 붙는다. 보낼 때 그 발췌가 함께 간다.
+ * ⚠ 백그라운드 작업 곁칸에서 하위 에이전트 줄을 누르면 곁칸 안에서 그 에이전트의 페이지로 한 겹 들어간다. 어느 에이전트인지는
+ *    세션 번호와 함께 들고 있어서 다른 세션을 열면 목록으로 돌아가고, 곁칸을 닫아도 목록으로 돌아간다.
  */
 export function SessionScreen({ params }: { readonly params: Promise<{ id: string }> })
 {
@@ -53,6 +57,7 @@ export function SessionScreen({ params }: { readonly params: Promise<{ id: strin
     const [openFile, setOpenFile] = useState<string | null>(null);
     const [title, setTitle] = useState<string | null>(null);
     const [instance, setInstance] = useState<{ readonly id: string; readonly note: string } | null>(null);
+    const [layer, setLayer] = useState<{ readonly session: string; readonly agent: string } | null>(null);
     const busy = isBusy(view);
 
     useEffect(() =>
@@ -98,10 +103,19 @@ export function SessionScreen({ params }: { readonly params: Promise<{ id: strin
     const lastChanges = [...view.turns].reverse().find((turn) => turn.kind === "changes");
     const background = useMemo(() => backgroundRows(events), [events]);
     const done = background.done.filter((row) => !cleared.has(row.id));
+    const agentId = layer !== null && layer.session === id ? layer.agent : null;
+    const agentRow = agentId === null ? undefined : [...background.running, ...background.done].find((row) => row.kind === "agent" && row.id === agentId);
+    const chip = backgroundChip(background, lastSaidAt);
     const usageAt = [...events].reverse().find((timed) => timed.event.kind === "context.usage")?.at;
 
     const toggle = (panel: PanelKey): void =>
     {
+        // 백그라운드 작업 곁칸을 닫으면 들어가 있던 에이전트의 페이지에서도 나온다. 다시 열면 목록부터 보인다
+        if (panel === "background" && open.has(panel))
+        {
+            setLayer(null);
+        }
+
         setOpen((current) =>
         {
             const next = new Set(current);
@@ -131,12 +145,27 @@ export function SessionScreen({ params }: { readonly params: Promise<{ id: strin
         ...(open.has("changes") ? [{ key: "changes", title: "변경 사항", body: <ChangesPanel files={lastChanges?.kind === "changes" ? lastChanges.files : []} patch={lastChanges?.kind === "changes" ? lastChanges.patch : ""} focus={focus} /> }] : []),
         ...(open.has("files") ? [{ key: "files", title: "파일", body: <FilesPanel sessionId={id} openPath={openFile} onOpen={setOpenFile} /> }] : []),
         ...(open.has("background")
-            ? [{
-                key: "background",
-                title: "백그라운드 작업",
-                tools: <ClearDoneButton disabled={done.length === 0} onClear={() => setCleared((current) => new Set([...current, ...done.map((row) => row.id)]))} />,
-                body: <BackgroundPanel running={background.running} done={done} {...(startedAt === undefined ? {} : { origin: startedAt })} />,
-            }]
+            ? [agentRow === undefined
+                ? {
+                    key: "background",
+                    title: "백그라운드 작업",
+                    tools: <ClearDoneButton disabled={done.length === 0} onClear={() => setCleared((current) => new Set([...current, ...done.map((row) => row.id)]))} />,
+                    body: (
+                        <BackgroundPanel
+                            running={background.running}
+                            done={done}
+                            {...(startedAt === undefined ? {} : { origin: startedAt })}
+                            onStop={(taskId) => api.stopTask(id, taskId)}
+                            onOpenAgent={(agent) => setLayer({ session: id, agent })}
+                        />
+                    ),
+                }
+                : {
+                    key: "background",
+                    label: "백그라운드 작업",
+                    title: <SubagentTitle label={agentRow.label} onBack={() => setLayer(null)} />,
+                    body: <SubagentPage events={events} row={agentRow} />,
+                }]
             : []),
         ...(open.has("plan") ? [{ key: "plan", title: "계획", body: <PlanPanel todos={view.todos} /> }] : []),
         ...(open.has("events") ? [{ key: "events", title: `사건 ${events.length}`, body: <div className="px-3"><EventLog events={events} /></div> }] : []),
@@ -154,6 +183,7 @@ export function SessionScreen({ params }: { readonly params: Promise<{ id: strin
         {
             setRail(true);
             setOpen(new Set());
+            setLayer(null);
         }
     };
     const side = panels.length > 0
@@ -206,6 +236,7 @@ export function SessionScreen({ params }: { readonly params: Promise<{ id: strin
             <Transcript
                 view={view}
                 {...(busy && runningSince !== undefined ? { runningSince } : {})}
+                {...(chip === undefined ? {} : { background: chip })}
                 actions={{
                     answer,
                     answering,
@@ -218,6 +249,7 @@ export function SessionScreen({ params }: { readonly params: Promise<{ id: strin
                     removeQueued: (queueId) => void api.removeQueued(id, queueId),
                     reply: (excerpt) => setExcerpts((current) => [...current, excerpt]),
                     sessionFile: (path) => paths.fileRawApi(id, path),
+                    openBackground: () => show("background"),
                 }}
             />
             <div className="mx-auto flex w-full max-w-3xl flex-col gap-2 px-4 pb-3">

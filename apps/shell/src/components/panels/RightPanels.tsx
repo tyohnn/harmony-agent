@@ -18,6 +18,8 @@ export interface PanelSpec
 {
     readonly key: string;
     readonly title: ReactNode;
+    /** 곁칸의 이름(화면 읽기 프로그램이 읽는 구역 이름). 머리의 제목이 글이 아닐 때 준다. 백그라운드 작업이 한 겹 들어가면 제목이 「‹ 에이전트 이름」이 된다 */
+    readonly label?: string;
     readonly tools?: ReactNode;
     readonly body: ReactNode;
 }
@@ -35,7 +37,7 @@ export function RightPanels({ panels, onClose }: { readonly panels: ReadonlyArra
                     <Fragment key={panel.key}>
                         {index === 0 ? null : <ResizableHandle aria-label="곁칸 높이" />}
                         <ResizablePanel minSize="15%" defaultSize={`${Math.floor(100 / shown.length)}%`}>
-                            <section aria-label={typeof panel.title === "string" ? panel.title : panel.key} className="flex h-full min-h-0 flex-col">
+                            <section aria-label={panel.label ?? (typeof panel.title === "string" ? panel.title : panel.key)} className="flex h-full min-h-0 flex-col">
                                 <header className="flex h-12 shrink-0 items-center gap-1 border-b border-border pr-2 pl-4">
                                     <h2 className="min-w-0 truncate font-medium">{panel.title}</h2>
                                     <div className="ml-auto flex shrink-0 items-center gap-0.5">

@@ -30,6 +30,8 @@ export const paths = {
     messagesApi: (id: string): string => `/api/sessions/${enc(id)}/messages`,
     interruptApi: (id: string): string => `/api/sessions/${enc(id)}/interrupt`,
     queueApi: (id: string, queueId: string): string => `/api/sessions/${enc(id)}/queue/${enc(queueId)}`,
+    /** 백그라운드 작업 하나를 멈추는 창구 */
+    taskStopApi: (id: string, taskId: string): string => `/api/sessions/${enc(id)}/tasks/${enc(taskId)}/stop`,
     filesApi: (id: string): string => `/api/sessions/${enc(id)}/files`,
     fileContentApi: (id: string, path: string): string => `/api/sessions/${enc(id)}/files/content?path=${enc(path)}`,
     fileRawApi: (id: string, path: string): string => `/api/sessions/${enc(id)}/files/raw?path=${enc(path)}`,

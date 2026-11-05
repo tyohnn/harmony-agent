@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { Bubble, BubbleContent } from "@os-playground/ui/components/bubble";
 import { Button } from "@os-playground/ui/components/button";
 import { Card } from "@os-playground/ui/components/card";
-import { Check, ChevronRight, Circle, CircleDashed, FileText, ShieldCheck, X } from "@os-playground/ui/icons";
+import { Check, ChevronRight, Circle, CircleDashed, FileText, ShieldCheck, Terminal, X } from "@os-playground/ui/icons";
 import { approvalItems, approvalTitle, type Activity, type Attachment, type ChangedFile, type Decision, type QueuedMessage, type Todo } from "@os-playground/session";
 
 import { runningLine } from "./runningLine";
@@ -177,6 +177,38 @@ function TodoMark({ status }: { readonly status: string })
     );
 }
 
+/** 도는 중의 깜박이는 점 셋. 하위 에이전트의 페이지는 글 없이 이것만 맨 아래에 세운다 */
+export function RunningDots()
+{
+    return (
+        <span aria-hidden className="flex shrink-0 gap-1">
+            <span className="size-1.5 animate-pulse rounded-full bg-warning motion-reduce:animate-none" />
+            <span className="size-1.5 animate-pulse rounded-full bg-warning [animation-delay:300ms] motion-reduce:animate-none" />
+            <span className="size-1.5 animate-pulse rounded-full bg-warning [animation-delay:600ms] motion-reduce:animate-none" />
+        </span>
+    );
+}
+
+/**
+ * 차례의 끝에 서는 백그라운드 칩. 실물의 「백그라운드 명령어 1개 완료, 2개 실행 중 ›」 카드를 따른다(화면 사진, 2026-11-05).
+ * 왼쪽에 아이콘, 오른쪽에 › 가 서고 누르면 백그라운드 작업 곁칸이 열린다. 글은 `backgroundChip` 이 짓는다.
+ */
+export function BackgroundChip({ text, onOpen }: { readonly text: string; readonly onOpen: () => void })
+{
+    return (
+        <button
+            type="button"
+            data-slot="background-chip"
+            className="flex w-full items-center gap-2.5 rounded-lg border border-border bg-card px-3 py-2.5 text-left text-[length:var(--ui-text-sm)] hover:bg-muted/60"
+            onClick={onOpen}
+        >
+            <Terminal className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+            <span className="min-w-0 flex-1 truncate">{text}</span>
+            <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+        </button>
+    );
+}
+
 /**
  * 도는 중 표시. 점이 깜박이고 그 뒤에 한 줄이 선다(`runningLine`). 걸린 시간은 1초마다 다시 잰다.
  *
@@ -200,11 +232,7 @@ export function RunningIndicator({ since, activity, turnTokens }: { readonly sin
 
     return (
         <p data-slot="running" role="status" className="flex min-w-0 items-center gap-3 text-[length:var(--ui-text-sm)] text-muted-foreground">
-            <span aria-hidden className="flex shrink-0 gap-1">
-                <span className="size-1.5 animate-pulse rounded-full bg-warning motion-reduce:animate-none" />
-                <span className="size-1.5 animate-pulse rounded-full bg-warning [animation-delay:300ms] motion-reduce:animate-none" />
-                <span className="size-1.5 animate-pulse rounded-full bg-warning [animation-delay:600ms] motion-reduce:animate-none" />
-            </span>
+            <RunningDots />
             {line.kind === "tool"
                 ? (
                     <span className="flex min-w-0 items-center gap-1.5">

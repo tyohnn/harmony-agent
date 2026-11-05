@@ -2,8 +2,6 @@
 
 import { useRef, useState } from "react";
 
-import { ToolCalls } from "@os-playground/blocks/tool-calls";
-import type { ToolCall } from "@os-playground/blocks/tool-calls";
 import { Button } from "@os-playground/ui/components/button";
 import {
     MessageScroller,
@@ -14,11 +12,12 @@ import {
     MessageScrollerViewport,
 } from "@os-playground/ui/components/message-scroller";
 import { ArrowDown, Reply } from "@os-playground/ui/icons";
-import { currentActivity, describeCall, formatInput, planSnapshot, turnTokens, type Call, type Decision, type SessionView } from "@os-playground/session";
+import { currentActivity, planSnapshot, turnTokens, type Decision, type SessionView } from "@os-playground/session";
 
 import { Markdown } from "@/components/Markdown";
 
-import { ApprovalCard, ChangesCard, PlanCard, QueuedTurn, RunningIndicator, SaidTurn } from "./turns";
+import { CallsGroup } from "./CallsGroup";
+import { ApprovalCard, BackgroundChip, ChangesCard, PlanCard, QueuedTurn, RunningIndicator, SaidTurn } from "./turns";
 
 /**
  * 대화. 사람의 말이 오른쪽에, 답과 도구 호출과 카드가 왼쪽에 차례대로 서고, 도는 차례의 끝에 작업 카드와 도는 중 표시가,
@@ -26,6 +25,9 @@ import { ApprovalCard, ChangesCard, PlanCard, QueuedTurn, RunningIndicator, Said
  *
  * ⚠ **답의 글을 고르면 「답글」 단추가 뜬다.** 누르면 고른 글이 입력칸에 「발췌」로 붙는다(실물 앱의 답글 달기).
  * ⚠ 대화는 제 안에서 구르고, 사람이 한 말이 한 차례의 닻이다(`Conversation` 블록과 같은 스크롤러).
+ * ⚠ 이번 차례에 백그라운드로 띄운 명령이 있으면 차례의 끝에 「백그라운드 명령어 1개 완료, 2개 실행 중 ›」 칩이 서고, 누르면
+ *    백그라운드 작업 곁칸이 열린다(화면 사진, 2026-11-05).
+ * ⚠ 접힌 도구 호출 묶음은 종류별 요약과 더하고 뺀 줄 수를 적는다(`CallsGroup`).
  * ⚠ 도는 동안 작업 목록이 있으면 도는 중 표시 바로 위에 「마지막 메시지 이전의 플랜」 카드가 선다(화면 사진). 마지막으로 끝낸
  *    작업과 진행 중인 작업만 보이고(`planSnapshot`), 목록 전체와 끝난 뒤의 목록은 「계획」 곁칸에서 본다.
  * ⚠ 도는 중 표시는 도는 도구의 설명과 걸린 시간, 또는 걸린 시간 · 토큰 · 생각 중이다(`currentActivity` · `turnTokens`).
@@ -40,22 +42,9 @@ export interface TranscriptActions
     readonly removeQueued: (queueId: string) => void;
     readonly reply: (excerpt: string) => void;
     readonly sessionFile: (path: string) => string;
+    /** 대화의 칩 「백그라운드 명령어 …」를 누르면 백그라운드 작업 곁칸을 연다 */
+    readonly openBackground: () => void;
 }
-
-const toToolCall = (call: Call): ToolCall =>
-{
-    const intent = call.input["description"];
-
-    return {
-        id: call.id,
-        name: call.name,
-        label: describeCall(call.name, call.input),
-        ...(typeof intent === "string" && intent !== "" ? { intent } : {}),
-        status: call.status,
-        input: formatInput(call.input),
-        ...(call.output === undefined ? {} : { output: call.output }),
-    };
-};
 
 interface Selection
 {
@@ -64,7 +53,13 @@ interface Selection
     readonly left: number;
 }
 
-export function Transcript({ view, runningSince, actions }: { readonly view: SessionView; readonly runningSince?: number; readonly actions: TranscriptActions })
+export function Transcript({ view, runningSince, background, actions }: {
+    readonly view: SessionView;
+    readonly runningSince?: number;
+    /** 이번 차례에 띄운 백그라운드 명령의 칩 글(`backgroundChip`). 비우면 칩이 서지 않는다 */
+    readonly background?: string;
+    readonly actions: TranscriptActions;
+})
 {
     const area = useRef<HTMLDivElement>(null);
     const [selection, setSelection] = useState<Selection | null>(null);
@@ -103,7 +98,7 @@ export function Transcript({ view, runningSince, actions }: { readonly view: Ses
                                         ? <SaidTurn text={turn.text} attachments={turn.attachments} excerpts={turn.excerpts} sessionFile={actions.sessionFile} />
                                         : null}
                                     {turn.kind === "replied" ? <div data-reply><Markdown text={turn.text} /></div> : null}
-                                    {turn.kind === "calls" ? <ToolCalls calls={turn.calls.map(toToolCall)} /> : null}
+                                    {turn.kind === "calls" ? <CallsGroup calls={turn.calls} /> : null}
                                     {turn.kind === "approval" && turn.decision === undefined
                                         ? (
                                             <ApprovalCard
@@ -119,6 +114,13 @@ export function Transcript({ view, runningSince, actions }: { readonly view: Ses
                                     {turn.kind === "notice" ? <p className="text-center text-[length:var(--ui-text-xs)] text-muted-foreground">{turn.text}</p> : null}
                                 </MessageScrollerItem>
                             ))}
+                            {background === undefined
+                                ? null
+                                : (
+                                    <MessageScrollerItem messageId="background">
+                                        <BackgroundChip text={background} onOpen={actions.openBackground} />
+                                    </MessageScrollerItem>
+                                )}
                             {busy && plan.length > 0
                                 ? (
                                     <MessageScrollerItem messageId="plan">

@@ -68,6 +68,9 @@ export const interrupt = async (id: string): Promise<boolean> => (await send(pat
 
 export const sendQueuedNow = async (id: string, queueId: string): Promise<boolean> => (await send(paths.queueApi(id, queueId), "POST"))?.ok === true;
 
+/** 백그라운드 작업 하나를 멈춘다. 이미 끝났거나 모르는 작업이면 `false` 다 */
+export const stopTask = async (id: string, taskId: string): Promise<boolean> => (await send(paths.taskStopApi(id, taskId), "POST"))?.ok === true;
+
 export const removeQueued = async (id: string, queueId: string): Promise<boolean> => (await send(paths.queueApi(id, queueId), "DELETE"))?.ok === true;
 
 export const patchSession = async (id: string, patch: { title?: string; archived?: boolean; pinned?: boolean }): Promise<boolean> =>
