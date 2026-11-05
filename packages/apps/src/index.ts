@@ -1,5 +1,5 @@
 /**
- * 앱의 도메인. 매니페스트 · 동의 · 웹훅 · 읽기 범위 · 화면 틀 · 호스트 다리 · MCP Events 구독의 순수 규칙을 여기서 내보낸다.
+ * 앱의 도메인. 매니페스트 · 동의 · 웹훅 · 읽기 범위 · 화면 틀 · 호스트 다리 · MCP Events 구독 · 앱의 서버 API 의 순수 규칙을 여기서 내보낸다.
  */
 export { AppManifest, AppPermission, decodeManifest, hasPermission, PERMISSIONS, validAppId, WEBHOOK_EVENTS, WebhookEvent } from "./manifest";
 export type { ManifestResult } from "./manifest";
@@ -17,3 +17,5 @@ export { appEventWake, callbackPath, challengeReply, chooseEvents, EVENTS_EXTENS
 export type { AppEventSource, AppEventWake, AppSubscription, ChosenEvents, Incoming, ListedEvent, NewAppSubscription, SubscribeFailure, SubscriptionStatus, WakeTarget } from "./events";
 export { APP_APIS, chosenPermissions, consentItems, deniedReason, effectivePermissions, grantedApp, judgeApi, permissionFor, PERMISSION_COPY } from "./consent";
 export type { ApiVerdict, AppApi, AppGrant, ConsentItem, ConsentMode, NewAppGrant } from "./consent";
+export { APP_MEMORY_DIR, appMemoryPath, appWakeEvent, NOTICE_BODY_LIMIT, NOTICE_TITLE_LIMIT, readDriveWrite, readMemoryWrite, readNotice, readWake, validSpaceId, WAKE_NOTE_LIMIT, WAKE_WINDOW_MS } from "./app-api";
+export type { AppScheduleSource, AppWake, AppWakeEvent, AppWakeStatus, DriveWrite, MemoryWrite, NewAppWake, NoticeInput, Read, WakeInput } from "./app-api";
