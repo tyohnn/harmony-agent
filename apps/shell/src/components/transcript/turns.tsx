@@ -137,7 +137,7 @@ export function ApprovalCard({ toolName, input, canAlwaysAllow, pending, onAnswe
                             <Button size="sm" variant="ghost" disabled={pending} onClick={() => onAnswer("deny")}>거부</Button>
                         </>
                     )
-                    : <p role="status" className="text-[length:var(--ui-text-sm)] text-muted-foreground">{waitingFor} 님의 승인을 기다리고 있어요.</p>}
+                    : <p role="status" className="text-[length:var(--ui-text-sm)] text-muted-foreground">{waitingFor}의 승인을 기다리고 있어요.</p>}
                 <span className="ml-auto text-[length:var(--ui-text-xs)] text-muted-foreground">{toolName}</span>
             </div>
         </Card>

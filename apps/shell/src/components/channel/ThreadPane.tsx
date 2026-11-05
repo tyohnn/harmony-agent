@@ -148,7 +148,7 @@ export function ThreadPane({ post, names, onReply, onComplete, blocked }: {
                                             void onComplete().finally(() => setCompleting(false));
                                         }}
                                     >
-                                        완료
+                                        완료하기
                                     </Button>
                                 )}
                             {chosen === undefined ? null : <Button variant="ghost" size="sm" render={<Link href={paths.session(chosen.sessionId)} />}>세션 열기</Button>}

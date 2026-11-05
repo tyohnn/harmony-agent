@@ -60,7 +60,7 @@ test.describe("코디네이터의 채널 세션", () =>
 
         // 아직 채널 세션이 없어 채널 머리에 「팀장」이 서지 않는다
         await page.goto(`/teams/${team.id}`);
-        await expect(page.locator('[data-slot="channel-header"]').getByRole("link", { name: "팀장", exact: true })).toHaveCount(0);
+        await expect(page.locator('[data-slot="channel-header"]').getByRole("link", { name: "팀장 세션 열기", exact: true })).toHaveCount(0);
 
         // 멘션 없이 남긴 말은 그 메시지 아래 스레드 세션을 열지 않고 팀장의 채널 세션이 받는다. 팀장의 답은 그 스레드에 팀장의 말로 선다
         await page.getByRole("textbox", { name: "메시지" }).fill(ASK);
@@ -72,14 +72,14 @@ test.describe("코디네이터의 채널 세션", () =>
         await expect(thread.getByRole("group", { name: "답하는 에이전트" }).getByRole("button", { name: new RegExp(`팀장 ${stamp}`) })).toBeVisible();
         await expect(lines.locator('li[data-role="human"]')).toContainText(ASK);
         await expect(lines.locator('li[data-role="coordinator"]')).toContainText("가을 캠핑 인스타그램 광고 카피");
-        await expect(page.locator('[data-slot="channel-header"]').getByRole("link", { name: "팀장", exact: true })).toBeVisible();
+        await expect(page.locator('[data-slot="channel-header"]').getByRole("link", { name: "팀장 세션 열기", exact: true })).toBeVisible();
 
         // 팀원을 멘션하면 그 스레드 세션이 열리고, 팀원이 thread_done 을 부르면 「완료했어요: …」와 끝난 한 줄이 선다
         await page.getByRole("textbox", { name: "메시지" }).fill(`@카피 ${stamp} ${BRIEF}`);
         await page.getByRole("textbox", { name: "메시지" }).press("Enter");
         await expect(thread.getByText(`완료했어요: ${RESULT}`, { exact: false })).toBeVisible();
-        await expect(thread.locator('[data-slot="thread-done"]')).toContainText(`끝났어요 · 카피 ${stamp} · ${RESULT}`);
-        await expect(thread.getByRole("button", { name: "완료", exact: true })).toHaveCount(0);
+        await expect(thread.locator('[data-slot="thread-done"]')).toContainText(`완료 · 카피 ${stamp} · ${RESULT}`);
+        await expect(thread.getByRole("button", { name: "완료하기", exact: true })).toHaveCount(0);
         await page.screenshot({ path: test.info().outputPath("channel-session.png") });
 
         // 그날 일지에 끝낸 이와 결과를 단 한 줄이 선다
@@ -93,16 +93,16 @@ test.describe("코디네이터의 채널 세션", () =>
         await expect(page.getByRole("region", { name: `.channel/요약/${day}.md` }).getByLabel("파일 내용")).toContainText(`) · 카피 ${stamp} · 결과: ${RESULT}`);
         await page.getByRole("tab", { name: "메시지" }).click();
 
-        // 사람이 첫 스레드에서 「완료」를 누르면 끝난 한 줄이 선다
+        // 사람이 첫 스레드에서 「완료하기」를 누르면 끝난 한 줄이 선다
         const feed = await (await request.get(`/api/channels/team/${team.id}`)).json() as { posts: ReadonlyArray<{ id: string; text: string }> };
         const asked = feed.posts.find((post) => post.text === ASK)?.id ?? "";
 
         await page.goto(`/teams/${team.id}?thread=${asked}`);
-        await thread.getByRole("button", { name: "완료", exact: true }).click();
-        await expect(thread.locator('[data-slot="thread-done"]')).toContainText("끝났어요 · 나");
+        await thread.getByRole("button", { name: "완료하기", exact: true }).click();
+        await expect(thread.locator('[data-slot="thread-done"]')).toContainText("완료 · 나");
 
         // 채널 머리의 「팀장」은 채널 세션 하나로 간다. 사람이 남긴 말은 남긴 사람을 달고, 스레드가 끝났다는 알림과 그 알림으로 깨운 차례가 선다
-        await page.locator('[data-slot="channel-header"]').getByRole("link", { name: "팀장", exact: true }).click();
+        await page.locator('[data-slot="channel-header"]').getByRole("link", { name: "팀장 세션 열기", exact: true }).click();
         await expect(page).toHaveURL(/\/sessions\/[0-9a-f-]{36}$/);
 
         const channelSession = page.url().split("/").at(-1) ?? "";

@@ -6,7 +6,7 @@ import { Button } from "@os-playground/ui/components/button";
 
 /**
  * 구성원이 아닌 사람의 입력칸 자리(12b). 에이전트를 부르려면 그 채널의 구성원이어야 해서, 공개 채널이면 한 번에 들어오는 단추를 세우고
- * 비공개 채널이면(소유자가 들여다보는 때) 누가 더해야 하는지만 알린다. Slack 의 「채널 미리 보기」 막대를 따른다.
+ * 비공개 채널이면(소유자가 들여다보는 때) 누가 초대해야 하는지만 알린다. Slack 의 「채널 미리 보기」 막대를 따른다.
  */
 export function JoinBar({ canJoin, onJoin }: {
     readonly canJoin: boolean;
@@ -18,7 +18,7 @@ export function JoinBar({ canJoin, onJoin }: {
 
     if (!canJoin)
     {
-        return <p role="note" className="rounded-lg border border-border px-4 py-3 text-[length:var(--ui-text-sm)] text-muted-foreground">구성원이 더해 주면 메시지를 보낼 수 있어요.</p>;
+        return <p role="note" className="rounded-lg border border-border px-4 py-3 text-[length:var(--ui-text-sm)] text-muted-foreground">구성원이 초대하면 메시지를 보낼 수 있어요.</p>;
     }
 
     return (
@@ -33,7 +33,7 @@ export function JoinBar({ canJoin, onJoin }: {
                     void onJoin().then(() => setJoining(false));
                 }}
             >
-                채널에 참여
+                참여하기
             </Button>
         </div>
     );
