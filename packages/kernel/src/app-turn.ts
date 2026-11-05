@@ -194,8 +194,15 @@ export const appTurn = async (apps: ReadonlyArray<AppManifest>, sessionId: strin
     };
 };
 
-/** 화면이 붙인 문맥을 모델에 보낼 글 앞에 붙인다. 사람이 적은 글(`user.said`)은 그대로 둔다 */
+/** 앱이 준 글을 틀 안에 넣을 수 있게 바꿔 적는다. 글에 `</app-context>` 가 있어도 틀을 닫지 못한다 */
+const escapeFrame = (text: string): string => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+/**
+ * 화면이 붙인 문맥을 모델에 보낼 글 앞에 붙인다. 사람이 적은 글(`user.said`)은 그대로 둔다.
+ *
+ * ⚠ 문맥의 글은 앱이 정한 것이라 바꿔 적는다(`escapeFrame`). 앱 번호는 매니페스트가 소문자 · 숫자 · 하이픈으로 좁혔다.
+ */
 export const withAppContext = (text: string, contexts: ReadonlyArray<AppContext>): string =>
     contexts.length === 0
         ? text
-        : [...contexts.map((context) => `<app-context app="${context.appId}">\n${context.text}\n</app-context>`), text].join("\n\n");
+        : [...contexts.map((context) => `<app-context app="${context.appId}">\n${escapeFrame(context.text)}\n</app-context>`), text].join("\n\n");

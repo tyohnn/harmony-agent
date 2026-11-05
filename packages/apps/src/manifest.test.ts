@@ -7,7 +7,7 @@ const sample = {
     name: "할 일 카드",
     server: { url: "http://127.0.0.1:3820/mcp" },
     webhook: { url: "http://127.0.0.1:3820/webhooks", events: ["session.turn_finished", "app.tool_called"] },
-    permissions: ["conversation.read", "message.send"],
+    permissions: ["conversation.read", "memory.read"],
 };
 
 describe("앱 매니페스트", () =>
@@ -47,10 +47,17 @@ describe("앱 매니페스트", () =>
 
     it("권한은 매니페스트에 적힌 것만 있다", () =>
     {
-        const result = decodeManifest(sample);
+        const result = decodeManifest({ ...sample, permissions: ["conversation.read"] });
         const manifest: AppManifest | undefined = result.ok ? result.manifest : undefined;
 
-        expect(manifest !== undefined && hasPermission(manifest, "message.send")).toBe(true);
-        expect(manifest !== undefined && hasPermission(manifest, "context.add")).toBe(false);
+        expect(manifest !== undefined && hasPermission(manifest, "conversation.read")).toBe(true);
+        expect(manifest !== undefined && hasPermission(manifest, "memory.read")).toBe(false);
+    });
+
+    it("예전 권한 message.send · context.add 를 적은 매니페스트도 읽되, 그 권한은 버린다. 말 보내기와 문맥 붙이기는 권한 없이 된다", () =>
+    {
+        const result = decodeManifest({ ...sample, permissions: ["message.send", "conversation.read", "context.add"] });
+
+        expect(result.ok ? result.manifest.permissions : []).toEqual(["conversation.read"]);
     });
 });

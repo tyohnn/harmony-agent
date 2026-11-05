@@ -1,4 +1,3 @@
-import { hasPermission } from "@os-playground/apps";
 import type { SessionEvent } from "@os-playground/session";
 
 import { getApp } from "./apps";
@@ -10,9 +9,8 @@ import { sendMessage } from "./turns";
 /**
  * 화면이 세션에 하는 일. 창의 호스트가 화면의 요청을 받아 여기로 넘긴다(`POST /api/sessions/[id]/widgets/[toolUseId]`).
  *
- * ⚠ **어느 앱의 화면인지는 장부가 정한다.** 그 세션의 `app.widget` 사건에서 앱을 찾고, 그 앱의 권한으로 판정한다. 창이 보낸 앱
- *    번호를 믿지 않는다.
- * ⚠ 말 보내기는 `message.send`, 문맥 붙이기는 `context.add` 권한이 있어야 한다. 화면 상태는 그 화면의 것이라 권한을 묻지 않는다.
+ * ⚠ **어느 앱의 화면인지는 장부가 정한다.** 그 세션의 `app.widget` 사건에서 앱을 찾는다. 창이 보낸 앱 번호를 믿지 않는다.
+ * ⚠ 말 보내기 · 문맥 붙이기 · 화면 상태 저장은 권한을 묻지 않는다. Claude 와 ChatGPT 가 모든 화면에 허용하는 일이다(`manifest.ts`).
  * ⚠ 화면 상태와 문맥은 세션의 사건(`app.state` · `app.context`)으로 장부에 남는다. 화면을 다시 띄우거나 창을 새로 열어도 이어진다.
  * ⚠ 화면 상태는 64KB 까지 받는다. 장부의 사건이 화면 상태로 불어나지 않게 한다.
  */
@@ -23,7 +21,7 @@ export type WidgetAction =
     | { readonly kind: "context"; readonly text: string }
     | { readonly kind: "state"; readonly state: unknown };
 
-export type WidgetActionResult = "sent" | "queued" | "saved" | "missing" | "forbidden" | "too-large";
+export type WidgetActionResult = "sent" | "queued" | "saved" | "missing" | "too-large";
 
 const widgetOf = (events: ReadonlyArray<SessionEvent>, toolUseId: string): Extract<SessionEvent, { kind: "app.widget" }> | undefined =>
     events.find((event): event is Extract<SessionEvent, { kind: "app.widget" }> => event.kind === "app.widget" && event.toolUseId === toolUseId);
@@ -45,21 +43,11 @@ export const widgetAction = async (sessionId: string, toolUseId: string, action:
     {
         case "message":
         {
-            if (!hasPermission(app, "message.send"))
-            {
-                return "forbidden";
-            }
-
             const sent = await sendMessage(sessionId, { text: action.text }, config);
 
             return sent === "missing" ? "missing" : sent;
         }
         case "context":
-            if (!hasPermission(app, "context.add"))
-            {
-                return "forbidden";
-            }
-
             emit({ kind: "app.context", appId: app.id, toolUseId, text: action.text });
 
             return "saved";

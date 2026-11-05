@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { DISPLAY_MODES, initializeResult, nextMode, permissionOf, readAction, toolInput, toolResult } from "./bridge";
+import { DISPLAY_MODES, initializeResult, nextMode, readAction, toolInput, toolResult } from "./bridge";
 
 const request = (id: number | string, method: string, params?: unknown) => ({ jsonrpc: "2.0", id, method, ...(params === undefined ? {} : { params }) });
 
@@ -59,13 +59,6 @@ describe("호스트 다리", () =>
         expect(readAction(request(13, "sampling/createMessage", {}))).toEqual({ kind: "unknown", id: 13, method: "sampling/createMessage" });
         expect(readAction({ jsonrpc: "2.0", id: 14, result: {} })).toBeUndefined();
         expect(readAction("hello")).toBeUndefined();
-    });
-
-    it("말 보내기는 message.send, 문맥 붙이기는 context.add 권한이 있어야 하고 나머지는 권한을 묻지 않는다", () =>
-    {
-        expect(permissionOf({ kind: "send-message", id: 1, text: "x" })).toBe("message.send");
-        expect(permissionOf({ kind: "model-context", id: 1, text: "x" })).toBe("context.add");
-        expect(permissionOf({ kind: "call-tool", id: 1, name: "x", arguments: {} })).toBeUndefined();
     });
 
     it("화면이 받지 않는다고 한 표시 방식으로는 바꾸지 않고 지금 방식을 돌려준다", () =>

@@ -1,4 +1,3 @@
-import type { AppPermission } from "./manifest";
 import type { DisplayMode } from "./widget";
 
 /**
@@ -119,20 +118,6 @@ export const readAction = (data: unknown): HostAction | undefined =>
     const params = isRecord(data.params) ? data.params : {};
 
     return isId(data.id) ? requestAction(data.id, data.method, params) : notificationAction(data.method, params);
-};
-
-/** 그 동작에 필요한 권한. 없으면 권한을 묻지 않는다 */
-export const permissionOf = (action: HostAction): AppPermission | undefined =>
-{
-    switch (action.kind)
-    {
-        case "send-message":
-            return "message.send";
-        case "model-context":
-            return "context.add";
-        default:
-            return undefined;
-    }
 };
 
 /** 바꿀 표시 방식. 화면이 받는다고 한 방식(비었으면 모두)과 호스트의 방식 셋에 있어야 바꾸고, 아니면 지금 방식을 돌려준다 */

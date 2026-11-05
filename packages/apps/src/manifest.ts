@@ -23,10 +23,15 @@ export type WebhookEvent = typeof WebhookEvent.Type;
  * |---|---|
  * | `conversation.read` | 읽기 API 가 그 앱의 도구가 불린 차례의 사람 말과 답까지 돌려준다. 없으면 그 앱의 도구 호출과 답만 돌려준다 |
  * | `memory.read` | 배포의 메모리를 읽는다. v0 에서는 받아 두기만 하고 아직 허용하는 일이 없다 |
- * | `message.send` | 화면이 사람 대신 말을 보낸다(`ui/message` · `sendFollowUpMessage`) |
- * | `context.add` | 화면이 다음 차례의 문맥을 붙인다(`ui/update-model-context`) |
+ *
+ * ⚠ **화면이 말을 보내는 일(`ui/message` · `sendFollowUpMessage`)과 다음 차례의 문맥을 붙이는 일(`ui/update-model-context`)은
+ *    권한이 아니다.** Claude 와 ChatGPT 가 모든 화면에 허용하므로 여기서도 묻지 않는다. 사람이 동의해야 하는 것은 쌓인 대화와
+ *    메모리를 읽는 일뿐이다.
+ * ⚠ 예전 권한 이름(`message.send` · `context.add`)을 적은 매니페스트도 읽는다. 그 이름은 걸러 버린다(`RETIRED`).
  */
-export const PERMISSIONS = ["conversation.read", "memory.read", "message.send", "context.add"] as const;
+export const PERMISSIONS = ["conversation.read", "memory.read"] as const;
+
+const RETIRED: ReadonlyArray<string> = ["message.send", "context.add"];
 
 export const AppPermission = Schema.Literals(PERMISSIONS);
 
@@ -55,9 +60,14 @@ const WEB = /^https?:\/\/[^\s/]+/;
 const decode = Schema.decodeUnknownOption(AppManifest);
 
 /** 매니페스트를 읽는다. 읽지 못하면 까닭을 해요체로 돌려준다(설치 API 가 그대로 답한다) */
+const withoutRetired = (input: unknown): unknown =>
+    typeof input === "object" && input !== null && "permissions" in input && Array.isArray(input.permissions)
+        ? { ...input, permissions: input.permissions.filter((permission: unknown) => typeof permission !== "string" || !RETIRED.includes(permission)) }
+        : input;
+
 export const decodeManifest = (input: unknown): ManifestResult =>
 {
-    const decoded = decode(input);
+    const decoded = decode(withoutRetired(input));
 
     if (Option.isNone(decoded))
     {

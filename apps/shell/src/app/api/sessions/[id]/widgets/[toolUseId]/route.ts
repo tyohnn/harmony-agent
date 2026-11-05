@@ -5,12 +5,13 @@ import { widgetAction, type WidgetAction } from "@os-playground/kernel";
 /**
  * 화면이 세션에 하는 일. 창의 호스트가 화면의 요청을 받아 넘긴다.
  *
- * | `action` | 화면의 요청 | 권한 |
- * |---|---|---|
- * | `message` | `ui/message` · `window.openai.sendFollowUpMessage` | `message.send` |
- * | `context` | `ui/update-model-context` | `context.add` |
- * | `state` | `window.openai.setWidgetState` | 묻지 않는다 |
+ * | `action` | 화면의 요청 |
+ * |---|---|
+ * | `message` | `ui/message` · `window.openai.sendFollowUpMessage` |
+ * | `context` | `ui/update-model-context` |
+ * | `state` | `window.openai.setWidgetState` |
  *
+ * ⚠ 셋 다 권한을 묻지 않는다. Claude 와 ChatGPT 가 모든 화면에 허용하는 일이다.
  * ⚠ 어느 앱의 화면인지는 장부의 `app.widget` 사건이 정한다. 몸에 앱 번호를 받지 않는다.
  */
 const Body = Schema.Union([
@@ -53,8 +54,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
             return new Response(null, { status: 204 });
         case "missing":
             return Response.json({ error: "세션이나 화면이 없어요." }, { status: 404 });
-        case "forbidden":
-            return Response.json({ error: "이 앱에는 그 일을 할 권한이 없어요." }, { status: 403 });
         case "too-large":
             return Response.json({ error: "화면 상태가 너무 커요." }, { status: 413 });
     }

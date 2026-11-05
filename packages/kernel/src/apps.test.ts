@@ -252,24 +252,20 @@ describe("앱", () =>
         expect(await callAppTool("test-app", "nothing", {}, {}, config)).toEqual({ ok: false, reason: "not-found" });
     });
 
-    it("화면의 말 보내기와 문맥 붙이기는 앱의 권한이 있어야 하고, 화면 상태와 문맥은 세션의 사건으로 남는다", async () =>
+    it("화면의 말 보내기와 문맥 붙이기는 권한 없이 된다(Claude · ChatGPT 처럼). 화면 상태와 문맥은 세션의 사건으로 남는다", async () =>
     {
         installApp(manifest([]), config);
 
         const id = await finishedSession();
 
-        expect(await widgetAction(id, "t1", { kind: "message", text: "다음은?" }, config)).toBe("forbidden");
-        expect(await widgetAction(id, "t1", { kind: "context", text: "골랐어요" }, config)).toBe("forbidden");
+        expect(await widgetAction(id, "t1", { kind: "context", text: "골랐어요" }, config)).toBe("saved");
         expect(await widgetAction(id, "t1", { kind: "state", state: { done: ["c1"] } }, config)).toBe("saved");
         expect(await widgetAction(id, "nope", { kind: "state", state: {} }, config)).toBe("missing");
-
-        installApp(manifest(["context.add"]), config);
-
-        expect(await widgetAction(id, "t1", { kind: "context", text: "골랐어요" }, config)).toBe("saved");
+        expect(await widgetAction(id, "t1", { kind: "message", text: "다음은?" }, config)).toBe("sent");
 
         const events: Array<SessionEvent> = [];
 
         await subscribe(id, 0, (timed) => events.push(timed.event), config);
-        expect(events.filter((event) => event.kind === "app.state" || event.kind === "app.context").map((event) => event.kind)).toEqual(["app.state", "app.context"]);
+        expect(events.filter((event) => event.kind === "app.state" || event.kind === "app.context" || (event.kind === "user.said" && event.text === "다음은?")).map((event) => event.kind)).toEqual(["app.context", "app.state", "user.said"]);
     });
 });
