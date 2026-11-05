@@ -22,6 +22,7 @@ import { runReplay } from "./replay";
 import { sessionSetting, withSessionCredentials } from "./session-spec";
 import type { RunContext } from "./run";
 import { replayedTools, systemToolNames, systemTurn } from "./system-tools/turn";
+import { turnOptionsFor } from "./turn-options";
 import { prepareWorkspace } from "./workspace";
 
 /**
@@ -44,6 +45,8 @@ import { prepareWorkspace } from "./workspace";
  *    다음 차례는 그 뒤 다른 세션에 새로 온 말이다. `channel.briefed` 로 남기고 실물 차례의 모델 입력 맨 앞에 붙인다.
  * ⚠ **에이전트가 전한 말은 꼬리표(`relay`)를 달고 간다**(10c-4). 대기열에 서도 꼬리표가 남아 그 말로 시작한 차례가 사슬을 잇는다.
  * ⚠ **창의 사람이 보낸 말은 보낸 이(`by`)를 단다**(12b). 그 말로 시작한 차례의 승인은 그 사람만 한다(`registry.ts` 의 `answer`).
+ * ⚠ **깨운 차례(사람이 보내지 않은 말로 시작한 차례)는 그 세션의 지난 차례와 같은 모델 · 노력 · 권한 방식으로 돈다**(`turn-options.ts`). 지난 차례가
+ *    없으면 실려 온 고를 것, 그다음 배포의 정의다.
  * ⚠ **코디네이터의 채널 세션(10c-5)은 차례가 끝난 뒤 대기열이 비었으면 그동안 쌓인 스레드 끝 알림으로 한 번 더 깨운다**(`wakeOnNotes`). 재생은
  *    세션의 첫 말이 아니라 차례마다 같은 말의 녹취 차례를 찾는다(`findTurn`).
  */
@@ -118,8 +121,12 @@ const emitChanges = (context: RunContext): void =>
     }
 };
 
-const runTurn = (session: LiveSession, config: KernelConfig, message: PreparedMessage, queueId?: string): void =>
+const runTurn = (session: LiveSession, config: KernelConfig, sent: PreparedMessage, queueId?: string): void =>
 {
+    // ⚠ 깨운 차례는 그 세션이 쓰던 고를 것을 잇는다(`turn-options.ts`). 정한 것을 `user.said` 에 적어 다음에 깨운 차례가 읽는다
+    const options = turnOptionsFor(session.events.map((timed) => timed.event), sent, session.instance?.definition);
+    const { options: _sent, ...rest } = sent;
+    const message: PreparedMessage = { ...rest, ...(options === undefined ? {} : { options }) };
     const abort = new AbortController();
     const handle: TurnHandle = { abort, interrupt: async (): Promise<void> => abort.abort() };
     const context = contextOf(session, message.text, abort.signal);

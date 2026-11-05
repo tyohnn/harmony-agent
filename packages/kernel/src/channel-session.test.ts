@@ -121,7 +121,7 @@ describe("코디네이터의 채널 세션", () =>
         expect(record?.threadId).toBeUndefined();
         expect(record?.openedBy).toBeUndefined();
         expect(record?.header.computer).toMatchObject({ environmentId: record?.environmentId, spec: expect.stringMatching(/^[0-9a-f]{12}$/) });
-        expect(eventsOf(sessionId)[0]).toEqual({ kind: "user.said", text: "근거 자료가 필요해요", relay: relay(1) });
+        expect(eventsOf(sessionId)[0]).toEqual({ kind: "user.said", text: "근거 자료가 필요해요", relay: relay(1), options: { model: "opus-5.5" } });
     });
 
     it("다시 보내면 날이 바뀌어도 그 세션을 잇고(도는 중이면 대기열), 꼬리표와 남긴 사람은 그 말에 그대로 실린다", async () =>
@@ -240,7 +240,7 @@ describe("스레드가 끝났다는 알림", () =>
         const briefed = events.find((event) => event.kind === "channel.briefed");
 
         expect(events.map((event) => event.kind).slice(0, 2)).toEqual(["channel.noted", "user.said"]);
-        expect(events.find((event) => event.kind === "user.said")).toEqual({ kind: "user.said", text: WAKE_TEXT });
+        expect(events.find((event) => event.kind === "user.said")).toEqual({ kind: "user.said", text: WAKE_TEXT, options: { model: "opus-5.5" } });
         expect(briefed?.kind === "channel.briefed" ? briefed.text : "").toContain("- 14:00 [가을 카피 초안](/teams/t?thread=m3) · 카피\n  - 마지막 답: 썼어요.");
     });
 
@@ -269,6 +269,30 @@ describe("스레드가 끝났다는 알림", () =>
         expect(briefings[0]).not.toContain("## 끝난 스레드");
     });
 
+    it("깨운 차례는 그 세션의 지난 차례와 같은 모델 · 노력 · 권한 방식으로 돈다. 사람이 채널에 남긴 말의 고를 것을 알림으로 깨운 차례가 잇는다", async () =>
+    {
+        const info = infoOf(await staffed("이어 쓰기", [cast.lead], cast.lead));
+        const chosen = { model: "sonnet-5", effort: "high", mode: "default" };
+        const sent = await sendToChannel(info, { text: "이번 주 할 일을 정리해 줘", options: chosen, inbound: { threadId: "m9", person: { userId: "u-minji", name: "민지" } } }, config);
+        const sessionId = sent.kind === "missing" ? "" : sent.sessionId;
+
+        await settled(sessionId, 1);
+        await noteToChannel(info, note("시장 조사"), config);
+        await settled(sessionId, 2);
+
+        expect(eventsOf(sessionId).filter((event) => event.kind === "user.said").map((event) => (event.kind === "user.said" ? event.options : undefined))).toEqual([chosen, chosen]);
+    });
+
+    it("처음 여는 채널 세션은 코디네이터 배포의 기본값으로 돈다", async () =>
+    {
+        const noted = await noteToChannel(infoOf(await staffed("처음 깨우기", [cast.lead], cast.lead)), note("근거 정리"), config);
+        const sessionId = noted.kind === "noted" ? noted.sessionId : "";
+
+        await settled(sessionId, 1);
+
+        expect(eventsOf(sessionId).find((event) => event.kind === "user.said")).toMatchObject({ options: { model: "opus-5.5" } });
+    });
+
     it("스레드 끝으로 깨운 차례는 사슬을 새로 센다. 연 말에 꼬리표가 없어 그 차례에서 처음 선 사슬이고, 팀장이 그 차례에서 세 번까지 전할 수 있다", async () =>
     {
         const info = infoOf(await staffed("사슬", [cast.lead], cast.lead));
@@ -278,6 +302,6 @@ describe("스레드가 끝났다는 알림", () =>
         await settled(sessionId, 1);
 
         expect(eventsOf(sessionId).find((event) => event.kind === "user.said")).not.toHaveProperty("relay");
-        expect(await turnChain(sessionId, config)).toEqual({ chain: { origin: `${sessionId}#0`, hops: 0 } });
+        expect(await turnChain(sessionId, config)).toEqual({ chain: { origin: `${sessionId}#0`, hops: 0 }, options: { model: "opus-5.5" } });
     });
 });

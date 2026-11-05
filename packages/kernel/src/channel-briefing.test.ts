@@ -220,7 +220,7 @@ describe("코디네이터가 전한 말과 채널 세션의 브리핑(10c-5)", (
         const events = await idle(channelSessionId);
         const [briefing] = briefings(events);
 
-        expect(events.find((event) => event.kind === "user.said")).toEqual({ kind: "user.said", text: WAKE_TEXT });
+        expect(events.find((event) => event.kind === "user.said")).toEqual({ kind: "user.said", text: WAKE_TEXT, options: { model: "opus-5.5" } });
         expect(briefing?.mode).toBe("channel");
         expect(briefing?.text).toContain("이 세션은 채널 「마케팅」의 코디네이터 「팀장」의 세션이다");
         expect(briefing?.text).toContain("목표: 20대 캠퍼");
