@@ -2,6 +2,8 @@ import { Option, Schema } from "effect";
 
 import { LOCAL_USER, openProjectFromTemplate } from "@os-playground/kernel";
 
+import { asPerson } from "../../../../_lib/kernel";
+
 /**
  * 팀이 도는 템플릿으로 프로젝트 열기. 그 팀이 연 팀이 되고 진행 담당은 팀장이며, 프로젝트 공간에 폴더와 틀 파일이 서고 첫 말이 있으면
  * 스레드가 열린다(`openProjectFromTemplate`).
@@ -11,7 +13,7 @@ import { LOCAL_USER, openProjectFromTemplate } from "@os-playground/kernel";
  */
 const Body = Schema.Struct({ name: Schema.String });
 
-export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }): Promise<Response>
+export const POST = asPerson(async (request, { params }: { params: Promise<{ id: string }> }, kernel): Promise<Response> =>
 {
     const body = Schema.decodeUnknownOption(Body)(await request.json().catch(() => null));
 
@@ -20,7 +22,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         return Response.json({ error: "프로젝트 이름을 적어 주세요." }, { status: 400 });
     }
 
-    const opened = await openProjectFromTemplate((await params).id, body.value.name, LOCAL_USER.id);
+    const opened = await openProjectFromTemplate((await params).id, body.value.name, LOCAL_USER.id, kernel);
 
     switch (opened.kind)
     {
@@ -33,4 +35,4 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         case "denied":
             return Response.json({ error: "이 팀의 프로젝트 공간에 쓸 수 있는 사람만 열 수 있어요." }, { status: 403 });
     }
-}
+});

@@ -1,6 +1,6 @@
 import { connection } from "next/server";
 
-import { tickClock } from "@os-playground/kernel";
+import { kernelEnv, tickClock } from "@os-playground/kernel";
 
 import { cronAuthorized } from "../../_lib/cron";
 
@@ -26,5 +26,5 @@ export async function GET(request: Request): Promise<Response>
         return Response.json({ error: "시계를 부를 비밀이 맞지 않아요." }, { status: 401 });
     }
 
-    return Response.json(await tickClock());
+    return Response.json(await tickClock(kernelEnv()));
 }

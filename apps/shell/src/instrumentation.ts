@@ -17,11 +17,11 @@ export async function register(): Promise<void>
         return;
     }
 
-    const { installStore, readConfig, startScheduler } = await import("@os-playground/kernel");
+    const { installStore, kernelEnv, startScheduler } = await import("@os-playground/kernel");
     const { fileStore, postgresStore } = await import("@os-playground/store");
     const url = process.env.DATABASE_URL;
 
-    await installStore(url === undefined || url === "" ? fileStore(join(readConfig().root, ".sessions", "ledger")) : postgresStore(url));
+    await installStore(url === undefined || url === "" ? fileStore(join(kernelEnv().root, ".sessions", "ledger")) : postgresStore(url));
 
     if (process.env.KERNEL_SCHEDULER !== "off" && process.env.NEXT_PHASE !== "phase-production-build")
     {

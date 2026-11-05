@@ -2,7 +2,7 @@ import { appEventWake, challengeReply, hasPermission, readIncoming } from "@os-p
 
 import { withGrants } from "./app-consent";
 import { getApp } from "./apps";
-import { readConfig, type KernelConfig } from "./config";
+import { type KernelConfig } from "./config";
 import { verifyHook, type HookHeaders } from "./hooks";
 import { wakeByEvent, type EventResult } from "./wake";
 
@@ -32,7 +32,7 @@ export const receiveAppEvent = async (
     appId: string,
     subscriptionId: string,
     request: { readonly headers: HookHeaders; readonly body: string },
-    config: KernelConfig = readConfig(),
+    config: KernelConfig,
     now: Date = new Date(),
 ): Promise<AppEventResult> =>
 {

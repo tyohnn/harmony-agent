@@ -34,6 +34,8 @@ export { AppCredentialAccess, blankEnvironmentDraft, CloudConfig, ComputerSpec, 
 export type { Environment, EnvironmentIssue, EnvironmentIssueKind, PackageManager } from "./environment";
 export { computerDrift, driftedParts, specOf } from "./computer";
 export type { Computer, ComputerDrift, ComputerHostKind, ComputerStatus, EnvironmentSpec, NewComputer, SpecPart } from "./computer";
+export { systemPrincipal } from "./identity";
+export type { Principal, SystemPath } from "./identity";
 export { emptyLedger } from "./ledger";
 export type { LedgerHooks, LedgerState } from "./ledger";
 export { memoryStore } from "./memory-store";

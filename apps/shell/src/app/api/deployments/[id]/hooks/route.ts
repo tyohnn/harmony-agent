@@ -1,5 +1,7 @@
 import { receiveHook } from "@os-playground/kernel";
 
+import { localSystem } from "../../../_lib/kernel";
+
 /**
  * 배포를 깨우는 들어오는 웹훅. Standard Webhooks 서명(`webhook-id` · `webhook-timestamp` · `webhook-signature`)을 배포의 비밀로
  * 확인하고, 맞으면 본문을 첨부한 말로 새 세션을 열거나 마지막 세션에 이어 말한다(`receiveHook`).
@@ -34,7 +36,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     const result = await receiveHook((await params).id, {
         headers: { id: request.headers.get("webhook-id"), timestamp: request.headers.get("webhook-timestamp"), signature: request.headers.get("webhook-signature") },
         body,
-    });
+    }, localSystem("hook"));
 
     switch (result.kind)
     {

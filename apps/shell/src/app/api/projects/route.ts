@@ -4,6 +4,8 @@ import { Option, Schema } from "effect";
 import { Actor } from "@os-playground/agents";
 import { createProject, listProjects, openProject } from "@os-playground/kernel";
 
+import { asPerson } from "../_lib/kernel";
+
 /**
  * 프로젝트 목록과 새 프로젝트.
  *
@@ -18,14 +20,14 @@ const Body = Schema.Struct({
     coordinator: Schema.optionalKey(Actor),
 });
 
-export async function GET(): Promise<Response>
+export const GET = asPerson(async (_request, _context: unknown, kernel): Promise<Response> =>
 {
     await connection();
 
-    return Response.json((await listProjects()).map(({ messages: _messages, ...project }) => project));
-}
+    return Response.json((await listProjects(kernel)).map(({ messages: _messages, ...project }) => project));
+});
 
-export async function POST(request: Request): Promise<Response>
+export const POST = asPerson(async (request, _context: unknown, kernel): Promise<Response> =>
 {
     const body = Schema.decodeUnknownOption(Body)(await request.json().catch(() => null));
 
@@ -38,10 +40,10 @@ export async function POST(request: Request): Promise<Response>
 
     if (originTeamId === undefined)
     {
-        return Response.json(await createProject(name), { status: 201 });
+        return Response.json(await createProject(name, kernel), { status: 201 });
     }
 
-    const opened = await openProject({ name, originTeamId, teamIds: teamIds ?? [], ...(coordinator === undefined ? {} : { coordinator }) });
+    const opened = await openProject({ name, originTeamId, teamIds: teamIds ?? [], ...(coordinator === undefined ? {} : { coordinator }) }, kernel);
 
     switch (opened.kind)
     {
@@ -52,4 +54,4 @@ export async function POST(request: Request): Promise<Response>
         case "outsider_coordinator":
             return Response.json({ error: "진행 담당은 함께하는 팀의 팀원 가운데서 골라 주세요." }, { status: 400 });
     }
-}
+});

@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { diffTemplates, validateTemplate, type Instance, type TeamTemplate, type Template, type TemplateDiff, type TemplateIssue, type TemplateMember, type TemplateRecord, type TemplateSchedule, type TemplateVersion } from "@os-playground/agents";
 
-import { readConfig, type KernelConfig } from "./config";
+import { type KernelConfig } from "./config";
 
 /**
  * 팀 템플릿(11단계). 팀을 뽑아 초안을 만들고(`exportTeam`), 버전으로 저장하고(`saveTemplate`), 두 버전을 견준다.
@@ -17,14 +17,14 @@ import { readConfig, type KernelConfig } from "./config";
  */
 export type { TeamTemplate, Template, TemplateDiff, TemplateIssue, TemplateRecord, TemplateVersion } from "@os-playground/agents";
 
-export const listTemplates = async (config: KernelConfig = readConfig()): Promise<ReadonlyArray<TemplateRecord>> => config.store.listTemplates(config.tenantId);
+export const listTemplates = async (config: KernelConfig): Promise<ReadonlyArray<TemplateRecord>> => config.store.listTemplates(config.tenantId);
 
-export const getTemplate = async (id: string, config: KernelConfig = readConfig()): Promise<TemplateRecord | undefined> => config.store.getTemplate(config.tenantId, id);
+export const getTemplate = async (id: string, config: KernelConfig): Promise<TemplateRecord | undefined> => config.store.getTemplate(config.tenantId, id);
 
-export const templateVersions = async (id: string, config: KernelConfig = readConfig()): Promise<ReadonlyArray<TemplateVersion>> => config.store.listTemplateVersions(config.tenantId, id);
+export const templateVersions = async (id: string, config: KernelConfig): Promise<ReadonlyArray<TemplateVersion>> => config.store.listTemplateVersions(config.tenantId, id);
 
 /** 팀이 도는 템플릿. 템플릿 없이 만든 팀은 `undefined` 다 */
-export const teamTemplate = async (teamId: string, config: KernelConfig = readConfig()): Promise<TeamTemplate | undefined> => config.store.getTeamTemplate(config.tenantId, teamId);
+export const teamTemplate = async (teamId: string, config: KernelConfig): Promise<TeamTemplate | undefined> => config.store.getTeamTemplate(config.tenantId, teamId);
 
 export type SavedTemplate =
     | { readonly kind: "saved"; readonly template: TemplateRecord }
@@ -36,7 +36,7 @@ export type SavedTemplate =
  * 템플릿을 저장한다. 번호를 주지 않으면 새 템플릿(버전 1)이고, 주면 그 템플릿의 새 버전이다. 검사를 지나지 못하면 저장하지 않는다.
  * 바뀐 것이 없으면 지금 버전을 그대로 돌려주고, 기준 버전(`expectedVersion`)이 지금과 다르면 `conflict` 다.
  */
-export const saveTemplate = async (draft: Template, options: { readonly templateId?: string; readonly expectedVersion?: number } = {}, config: KernelConfig = readConfig(), now: Date = new Date()): Promise<SavedTemplate> =>
+export const saveTemplate = async (draft: Template, options: { readonly templateId?: string; readonly expectedVersion?: number } = {}, config: KernelConfig, now: Date = new Date()): Promise<SavedTemplate> =>
 {
     const issues = validateTemplate(draft);
 
@@ -68,7 +68,7 @@ export const saveTemplate = async (draft: Template, options: { readonly template
 };
 
 /** 두 버전의 차이. 올리기 화면의 재료다. 없는 템플릿이나 버전이면 `undefined` 다 */
-export const compareTemplateVersions = async (id: string, before: number, after: number, config: KernelConfig = readConfig()): Promise<TemplateDiff | undefined> =>
+export const compareTemplateVersions = async (id: string, before: number, after: number, config: KernelConfig): Promise<TemplateDiff | undefined> =>
 {
     const [earlier, later] = await Promise.all([config.store.getTemplateVersion(config.tenantId, id, before), config.store.getTemplateVersion(config.tenantId, id, after)]);
 
@@ -113,7 +113,7 @@ const spaceFiles = async (teamId: string, config: KernelConfig): Promise<Templat
  *
  * ⚠ 보관한 배포는 담지 않는다. 더 일하지 않는 팀원이다.
  */
-export const exportTeam = async (teamId: string, config: KernelConfig = readConfig()): Promise<Template | undefined> =>
+export const exportTeam = async (teamId: string, config: KernelConfig): Promise<Template | undefined> =>
 {
     const team = await config.store.getTeam(config.tenantId, teamId);
 

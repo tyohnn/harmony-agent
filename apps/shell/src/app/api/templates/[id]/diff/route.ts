@@ -2,12 +2,14 @@ import { connection } from "next/server";
 
 import { compareTemplateVersions } from "@os-playground/kernel";
 
+import { asPerson } from "../../../_lib/kernel";
+
 /**
  * 템플릿 두 판의 차이(`?from=1&to=2`). 판 내력의 렌더링됨이 그린다. 도메인의 `diffTemplates` 그대로다.
  *
  * ⚠ 없는 템플릿이나 판이면 404, 판 번호가 수가 아니면 400 이다.
  */
-export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }): Promise<Response>
+export const GET = asPerson(async (request, { params }: { params: Promise<{ id: string }> }, kernel): Promise<Response> =>
 {
     await connection();
 
@@ -20,7 +22,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
         return Response.json({ error: "견줄 판을 골라 주세요." }, { status: 400 });
     }
 
-    const diff = await compareTemplateVersions((await params).id, from, to);
+    const diff = await compareTemplateVersions((await params).id, from, to, kernel);
 
     return diff === undefined ? Response.json({ error: "그 판을 찾지 못했어요." }, { status: 404 }) : Response.json(diff);
-}
+});

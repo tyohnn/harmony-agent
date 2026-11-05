@@ -5,6 +5,7 @@ import { Template } from "@os-playground/agents";
 import { getTemplate, saveTemplate, templateVersions } from "@os-playground/kernel";
 
 import { invalid, NO_TEMPLATE } from "../../_lib/templates";
+import { asPerson } from "../../_lib/kernel";
 
 /**
  * 템플릿 하나. 지금 판과 판의 내력(내용째)을 함께 주고, 고치면 새 판이 선다.
@@ -16,27 +17,27 @@ type Params = { params: Promise<{ id: string }> };
 
 const Patch = Schema.Struct({ content: Template, version: Schema.optionalKey(Schema.Number) });
 
-export async function GET(_request: Request, { params }: Params): Promise<Response>
+export const GET = asPerson(async (_request, { params }: Params, kernel): Promise<Response> =>
 {
     await connection();
 
     const { id } = await params;
-    const template = await getTemplate(id);
+    const template = await getTemplate(id, kernel);
 
     if (template === undefined)
     {
         return Response.json(NO_TEMPLATE, { status: 404 });
     }
 
-    const versions = await templateVersions(id);
+    const versions = await templateVersions(id, kernel);
 
     return Response.json({
         template: { id: template.id, version: template.version, content: template.content, createdAt: template.createdAt, updatedAt: template.updatedAt },
         versions: versions.map((version) => ({ version: version.version, createdAt: version.createdAt, content: version.content })),
     });
-}
+});
 
-export async function PATCH(request: Request, { params }: Params): Promise<Response>
+export const PATCH = asPerson(async (request, { params }: Params, kernel): Promise<Response> =>
 {
     const body = Schema.decodeUnknownOption(Patch)(await request.json().catch(() => null));
 
@@ -45,7 +46,7 @@ export async function PATCH(request: Request, { params }: Params): Promise<Respo
         return Response.json({ error: "템플릿의 모양이 맞지 않아요." }, { status: 400 });
     }
 
-    const saved = await saveTemplate(body.value.content, { templateId: (await params).id, ...(body.value.version === undefined ? {} : { expectedVersion: body.value.version }) });
+    const saved = await saveTemplate(body.value.content, { templateId: (await params).id, ...(body.value.version === undefined ? {} : { expectedVersion: body.value.version }) }, kernel);
 
     switch (saved.kind)
     {
@@ -58,4 +59,4 @@ export async function PATCH(request: Request, { params }: Params): Promise<Respo
         case "unknown_template":
             return Response.json(NO_TEMPLATE, { status: 404 });
     }
-}
+});

@@ -2,14 +2,14 @@ import { describe, expect, it } from "vitest";
 
 import type { Actor } from "@os-playground/agents";
 
-import { ensureTenant, LOCAL_USER, readConfig } from "./config";
+import { ensureTenant, LOCAL_USER, localConfig } from "./config";
 import { addTeamMember, createTeam, listTeams, removeTeamMember, setTeamLead } from "./teams";
 import { hireInLedger } from "./testing/fixtures";
 
 /**
  * 팀(10단계). 팀은 사람과 고용한 에이전트가 함께 있는 상설 단위이고, 팀장 에이전트 하나를 둔다.
  */
-const config = readConfig({ PATH: process.env.PATH, KERNEL_MODE: "replay", KERNEL_REPLAY_SPEED: "0" });
+const config = localConfig({ PATH: process.env.PATH, KERNEL_MODE: "replay", KERNEL_REPLAY_SPEED: "0" });
 
 const hired = async (name: string): Promise<string> => hireInLedger(config, name);
 

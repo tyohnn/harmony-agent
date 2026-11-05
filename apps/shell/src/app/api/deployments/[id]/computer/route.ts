@@ -1,7 +1,9 @@
 import { connection } from "next/server";
 import { Option, Schema } from "effect";
 
-import { computerView, getEnvironment, getInstance, startComputer, type ComputerView } from "@os-playground/kernel";
+import { computerView, getEnvironment, getInstance, startComputer, type ComputerView, type KernelConfig } from "@os-playground/kernel";
+
+import { asPerson } from "../../../_lib/kernel";
 
 /**
  * 배포의 컴퓨터. 배포가 지금 가리키는 환경, 컴퓨터가 어느 설정으로 떴는지, 그 둘이 맞는지(`drift`)와 바뀐 자리를 준다. `POST` 의
@@ -14,27 +16,27 @@ type Params = { params: Promise<{ id: string }> };
 
 const Action = Schema.Struct({ action: Schema.Literal("restart") });
 
-const withOrigin = async (view: ComputerView): Promise<ComputerView & { readonly bootedFrom?: string }> =>
+const withOrigin = async (view: ComputerView, kernel: KernelConfig): Promise<ComputerView & { readonly bootedFrom?: string }> =>
 {
-    const origin = view.drift === "moved" && view.computer !== undefined ? await getEnvironment(view.computer.environmentId) : undefined;
+    const origin = view.drift === "moved" && view.computer !== undefined ? await getEnvironment(view.computer.environmentId, kernel) : undefined;
 
     return origin === undefined ? view : { ...view, bootedFrom: origin.name };
 };
 
-export async function GET(_request: Request, { params }: Params): Promise<Response>
+export const GET = asPerson(async (_request, { params }: Params, kernel): Promise<Response> =>
 {
     await connection();
 
-    const view = await computerView((await params).id);
+    const view = await computerView((await params).id, kernel);
 
-    return view === undefined ? Response.json({ error: "배포가 없어요." }, { status: 404 }) : Response.json(await withOrigin(view));
-}
+    return view === undefined ? Response.json({ error: "배포가 없어요." }, { status: 404 }) : Response.json(await withOrigin(view, kernel));
+});
 
-export async function POST(request: Request, { params }: Params): Promise<Response>
+export const POST = asPerson(async (request, { params }: Params, kernel): Promise<Response> =>
 {
     const { id } = await params;
     const body = Schema.decodeUnknownOption(Action)(await request.json().catch(() => null));
-    const deployment = await getInstance(id);
+    const deployment = await getInstance(id, kernel);
 
     if (Option.isNone(body))
     {
@@ -51,9 +53,9 @@ export async function POST(request: Request, { params }: Params): Promise<Respon
         return Response.json({ error: "보관한 배포의 컴퓨터는 다시 띄울 수 없어요." }, { status: 409 });
     }
 
-    await startComputer(id, undefined, { fresh: true });
+    await startComputer(id, kernel, { fresh: true });
 
-    const view = await computerView(id);
+    const view = await computerView(id, kernel);
 
-    return view === undefined ? Response.json({ error: "배포가 없어요." }, { status: 404 }) : Response.json(await withOrigin(view));
-}
+    return view === undefined ? Response.json({ error: "배포가 없어요." }, { status: 404 }) : Response.json(await withOrigin(view, kernel));
+});

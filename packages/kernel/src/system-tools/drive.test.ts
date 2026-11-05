@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { readConfig } from "../config";
+import { localConfig } from "../config";
 import { openProject } from "../projects";
 import { addTeamMember, createTeam, setTeamLead } from "../teams";
 import { hireInLedger, sessionInLedger } from "../testing/fixtures";
@@ -13,7 +13,7 @@ import type { SystemTool, ToolCaller, ToolOutcome } from "./registry";
  *
  * 마케팅팀: 팀장 에이전트 · 카피 에이전트 · 사람 민지. 가을 캠페인은 마케팅팀이 연 프로젝트다. 조사 에이전트는 팀 밖이다.
  */
-const config = readConfig({ PATH: process.env.PATH, KERNEL_MODE: "replay", KERNEL_REPLAY_SPEED: "0" });
+const config = localConfig({ PATH: process.env.PATH, KERNEL_MODE: "replay", KERNEL_REPLAY_SPEED: "0" });
 
 const cast = { lead: "", copy: "", research: "" };
 const spaces = { team: "", project: "" };

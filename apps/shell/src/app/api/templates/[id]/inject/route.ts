@@ -5,6 +5,7 @@ import { injectTemplate, introduceMembers } from "@os-playground/kernel";
 import { introductionText } from "@/lib/templates";
 
 import { invalid, NO_TEMPLATE, ORGANIZATIONS, PEOPLE, readInjection } from "../../../_lib/templates";
+import { asPerson } from "../../../_lib/kernel";
 
 /**
  * 템플릿 넣기. `GET` 은 마법사가 고를 조직과 사람을, `POST` 는 그 조직에 넣고 넣은 팀원의 소개를 팀 채널에 올린다.
@@ -14,14 +15,14 @@ import { invalid, NO_TEMPLATE, ORGANIZATIONS, PEOPLE, readInjection } from "../.
  *    올리는 창구를 열어야 한다.
  * ⚠ 계획이 서지 않으면 아무것도 만들지 않고 고칠 곳을 422 로 돌려준다.
  */
-export async function GET(): Promise<Response>
+export const GET = asPerson(async (_request, _context: unknown, kernel): Promise<Response> =>
 {
     await connection();
 
     return Response.json({ organizations: ORGANIZATIONS, people: PEOPLE });
-}
+});
 
-export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }): Promise<Response>
+export const POST = asPerson(async (request, { params }: { params: Promise<{ id: string }> }, kernel): Promise<Response> =>
 {
     const read = await readInjection(request, (await params).id);
 
@@ -30,7 +31,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         return read.response;
     }
 
-    const injected = await injectTemplate(read.request);
+    const injected = await injectTemplate(read.request, kernel);
 
     switch (injected.kind)
     {
@@ -42,7 +43,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
             break;
     }
 
-    const introduced = await introduceMembers(injected.team.id, injected.introductions.map((intro) => ({ instanceId: intro.instanceId, text: introductionText(intro) })));
+    const introduced = await introduceMembers(injected.team.id, injected.introductions.map((intro) => ({ instanceId: intro.instanceId, text: introductionText(intro) })), kernel);
 
     return Response.json({
         teamId: injected.team.id,
@@ -50,4 +51,4 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         missingApps: injected.missingApps,
         unknownPlaceholders: injected.unknownPlaceholders,
     }, { status: 201 });
-}
+});

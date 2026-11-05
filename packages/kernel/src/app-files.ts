@@ -5,7 +5,7 @@ import { fileParamsOf, resolveFileParams, type FileRef } from "@os-playground/ap
 import type { SessionEvent } from "@os-playground/session";
 
 import { saveAttachments, type Upload } from "./attachments";
-import { readConfig, type KernelConfig } from "./config";
+import { type KernelConfig } from "./config";
 import { insideWorkspace } from "./files";
 import { publicUrl } from "./grants";
 import { contextOf, loadSession } from "./registry";
@@ -66,7 +66,7 @@ const eventsOf = async (sessionId: string, config: KernelConfig): Promise<Readon
     (await loadSession(sessionId, config))?.events.map((timed) => timed.event);
 
 /** 세션의 파일 목록. 화면의 `selectFiles` 가 고를 목록이다 */
-export const sessionFileList = async (sessionId: string, config: KernelConfig = readConfig()): Promise<ReadonlyArray<SessionFile> | undefined> =>
+export const sessionFileList = async (sessionId: string, config: KernelConfig): Promise<ReadonlyArray<SessionFile> | undefined> =>
 {
     const events = await eventsOf(sessionId, config);
 
@@ -76,7 +76,7 @@ export const sessionFileList = async (sessionId: string, config: KernelConfig = 
 export type SaveResult = { readonly ok: true; readonly file: SessionFile } | { readonly ok: false; readonly reason: "missing" | "too-large" };
 
 /** 화면이 올린 파일을 그 세션의 첨부로 둔다. 그 세션에 그 화면이 있어야 한다 */
-export const saveWidgetFile = async (sessionId: string, toolUseId: string, upload: Upload, config: KernelConfig = readConfig(), now: number = Date.now()): Promise<SaveResult> =>
+export const saveWidgetFile = async (sessionId: string, toolUseId: string, upload: Upload, config: KernelConfig, now: number = Date.now()): Promise<SaveResult> =>
 {
     const session = await loadSession(sessionId, config);
     const events = session?.events.map((timed) => timed.event) ?? [];
@@ -116,7 +116,7 @@ export const signedFileUrl = (sessionId: string, fileId: string, now: number, en
 };
 
 /** 그 세션의 파일이면 새 내려받기 주소를 짓는다 */
-export const fileDownloadUrl = async (sessionId: string, fileId: string, config: KernelConfig = readConfig(), now: number = Date.now()): Promise<string | undefined> =>
+export const fileDownloadUrl = async (sessionId: string, fileId: string, config: KernelConfig, now: number = Date.now()): Promise<string | undefined> =>
 {
     const files = await sessionFileList(sessionId, config);
 
@@ -128,7 +128,7 @@ export type DownloadResult =
     | { readonly ok: false; readonly reason: "expired" | "forbidden" | "missing" };
 
 /** 내려받기 주소를 확인하고 파일의 자리를 돌려준다. 서명이 틀리면 거절, 때가 지났으면 끝남이다 */
-export const openDownload = async (fileId: string, query: { readonly session: string; readonly expires: string; readonly signature: string }, config: KernelConfig = readConfig(), now: number = Date.now()): Promise<DownloadResult> =>
+export const openDownload = async (fileId: string, query: { readonly session: string; readonly expires: string; readonly signature: string }, config: KernelConfig, now: number = Date.now()): Promise<DownloadResult> =>
 {
     const expected = Buffer.from(sign(`${fileId}.${query.session}.${query.expires}`));
     const given = Buffer.from(query.signature);
@@ -155,7 +155,7 @@ export const openDownload = async (fileId: string, query: { readonly session: st
  *
  * ⚠ 그 세션에 없는 파일이 하나라도 있으면 `undefined` 다. 부르는 쪽은 도구를 부르지 않는다.
  */
-export const resolveToolFiles = async (sessionId: string, toolMeta: unknown, args: Readonly<Record<string, unknown>>, config: KernelConfig = readConfig(), now: number = Date.now()): Promise<Readonly<Record<string, unknown>> | undefined> =>
+export const resolveToolFiles = async (sessionId: string, toolMeta: unknown, args: Readonly<Record<string, unknown>>, config: KernelConfig, now: number = Date.now()): Promise<Readonly<Record<string, unknown>> | undefined> =>
 {
     const params = fileParamsOf(toolMeta);
 

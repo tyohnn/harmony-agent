@@ -1,4 +1,4 @@
-import type { AppApiResult, AppCaller } from "@os-playground/kernel";
+import { LOCAL_TENANT, systemKernel, type AppApiResult, type AppCaller, type KernelConfig } from "@os-playground/kernel";
 
 /**
  * 앱 API(9단계)의 창구들이 함께 쓰는 것. 머리 `Authorization: Bearer <토큰>` 에서 7단계의 열쇠를 읽고, 커널의 답을 HTTP 로 옮긴다.
@@ -14,6 +14,13 @@ export const callerOf = async (request: Request, { params }: SessionParams): Pro
 
     return { appId: id, sessionId, token: /^Bearer\s+(.+)$/i.exec(request.headers.get("authorization") ?? "")?.[1] ?? "" };
 };
+
+/**
+ * 앱의 열쇠로 들어온 부름을 커널에 넘길 설정. 사람의 쿠키 없이 들어오는 길이라 시스템으로 부른다.
+ *
+ * ⚠ 지금은 로컬 조직이다. 조직이 여럿이 되면 서명한 열쇠가 조직을 정한다.
+ */
+export const appKernel = (_caller: AppCaller): KernelConfig => systemKernel(LOCAL_TENANT.id, "app-key");
 
 export const answer = (result: AppApiResult): Response =>
     result.ok

@@ -4,7 +4,7 @@ import { join } from "node:path";
 import type { AgentConfig, Instance, MemoryStore, SessionRecord } from "@os-playground/agents";
 import type { Attachment, Decision, Places, RecordingEntry, SessionEvent, TimedEvent, TurnOptions } from "@os-playground/session";
 
-import { readConfig, type KernelConfig, type KernelMode } from "./config";
+import { type KernelConfig, type KernelMode } from "./config";
 import type { RunContext } from "./run";
 import { notifyApps } from "./webhooks";
 import { workspacePath } from "./workspace";
@@ -75,6 +75,8 @@ export const bindingOf = async (config: KernelConfig, record: Pick<SessionRecord
 export interface LiveSession
 {
     readonly id: string;
+    /** 세션이 선 조직. 메모리의 세션을 번호로 찾을 때 부르는 조직과 견준다(`liveIn`) */
+    readonly tenantId: string;
     readonly mode: KernelMode;
     readonly prompt: string;
     readonly places: Places;
@@ -181,14 +183,25 @@ export const contextOf = (session: LiveSession, prompt: string, signal: AbortSig
     signal,
 });
 
-/** 메모리에 있으면 그것을, 없으면 장부에서 다시 세운다. 이 테넌트의 세션이 아니면 없는 것으로 답한다 */
-export const loadSession = async (id: string, config: KernelConfig): Promise<LiveSession | undefined> =>
+/**
+ * 메모리에서 도는 세션을 번호로 찾는다. 부르는 조직의 세션이 아니면 없는 것으로 답한다.
+ *
+ * ⚠ **메모리의 세션은 조직을 가리지 않고 번호 하나로 모여 있다.** 번호로 메모리를 찾는 자리는 모두 이 함수를 지난다. `live().get` 을
+ *    바로 부르면 다른 조직의 세션을 멈추거나 승인할 수 있다.
+ */
+export const liveIn = (config: Pick<KernelConfig, "tenantId">, id: string): LiveSession | undefined =>
 {
     const found = live().get(id);
 
-    if (found !== undefined)
+    return found?.tenantId === config.tenantId ? found : undefined;
+};
+
+/** 메모리에 있으면 그것을, 없으면 장부에서 다시 세운다. 이 테넌트의 세션이 아니면 없는 것으로 답한다 */
+export const loadSession = async (id: string, config: KernelConfig): Promise<LiveSession | undefined> =>
+{
+    if (live().has(id))
     {
-        return found;
+        return liveIn(config, id);
     }
 
     const record = await config.store.getSession(config.tenantId, id);
@@ -200,15 +213,14 @@ export const loadSession = async (id: string, config: KernelConfig): Promise<Liv
 
     const [entries, places, instance] = await Promise.all([config.store.readEvents(id), placesOf(config, record), bindingOf(config, record)]);
     // ⚠ 기다리는 동안 다른 요청이 먼저 세웠으면 그것을 쓴다. 둘을 세우면 사건이 두 갈래로 흐른다
-    const raced = live().get(id);
-
-    if (raced !== undefined)
+    if (live().has(id))
     {
-        return raced;
+        return liveIn(config, id);
     }
 
     const session: LiveSession = {
         id,
+        tenantId: config.tenantId,
         mode: record.header.mode ?? config.mode,
         prompt: record.header.prompt,
         places,
@@ -234,7 +246,7 @@ export const loadSession = async (id: string, config: KernelConfig): Promise<Liv
  *
  * ⚠ 차례가 끝나도(`session.finished`) 구독은 이어진다. 사람이 이어 말하면 그 차례의 사건이 같은 구독으로 온다.
  */
-export const subscribe = async (id: string, from: number, listener: Listener, config: KernelConfig = readConfig()): Promise<(() => void) | undefined> =>
+export const subscribe = async (id: string, from: number, listener: Listener, config: KernelConfig): Promise<(() => void) | undefined> =>
 {
     const session = await loadSession(id, config);
 
@@ -249,10 +261,10 @@ export const subscribe = async (id: string, from: number, listener: Listener, co
     return () => session.listeners.delete(listener);
 };
 
-/** 승인의 답을 넘긴다. 기다리는 물음이 없으면 `false` */
-export const answer = (id: string, requestId: string, decision: Decision): boolean =>
+/** 승인의 답을 넘긴다. 기다리는 물음이 없거나 부르는 조직의 세션이 아니면 `false` */
+export const answer = (id: string, requestId: string, decision: Decision, config: KernelConfig): boolean =>
 {
-    const session = live().get(id);
+    const session = liveIn(config, id);
     const resolve = session?.pending.get(requestId);
 
     if (session === undefined || resolve === undefined)

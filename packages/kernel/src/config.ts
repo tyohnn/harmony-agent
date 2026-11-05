@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { memoryStore, type Member, type Store, type Tenant } from "@os-playground/agents";
+import { memoryStore, systemPrincipal, type Member, type Principal, type Store, type SystemPath, type Tenant } from "@os-playground/agents";
 
 /**
  * 커널이 환경 변수에서 읽는 설정.
@@ -26,18 +26,24 @@ export type KernelMode = "real" | "replay";
 
 export type KeyRoute = "anthropic" | "gateway" | "none";
 
-export interface KernelConfig
+export interface KernelEnv
 {
     /** 세션 · 사건 · 프로젝트 · 정의 · 인스턴스 · 메모리를 두는 장부. 창이 띄울 때 `installStore` 로 넣는다 */
     readonly store: Store;
-    /** 이 창이 일하는 테넌트. 로그인이 들어오기 전에는 로컬 테넌트 하나다 */
-    readonly tenantId: string;
     readonly mode: KernelMode;
     readonly root: string;
     readonly model: string;
     readonly route: KeyRoute;
     readonly replaySpeed: number;
     readonly sdkEnv: Readonly<Record<string, string | undefined>>;
+}
+
+/** 한 번 부르는 데 쓰는 설정. 장부의 읽기 · 쓰기는 모두 `tenantId` 로 좁히고, 누가 불렀는지는 `principal` 이 말한다 */
+export interface KernelConfig extends KernelEnv
+{
+    /** 부르는 조직. 관문이나 장부의 줄이 정해 넘긴다 */
+    readonly tenantId: string;
+    readonly principal: Principal;
 }
 
 const GATEWAY_URL = "https://ai-gateway.vercel.sh/claude-code";
@@ -99,11 +105,11 @@ const keyEnv = (route: KeyRoute, env: NodeJS.ProcessEnv): Record<string, string>
     }
 };
 
-/** 로그인이 들어오기 전(5단계)의 테넌트 하나 */
+/** 로컬 조직. 로그인이 들어오기 전(5단계)의 테넌트 하나였고, 12단계부터는 로컬 어댑터의 첫 시드 조직이다 */
 export const LOCAL_TENANT: Tenant = { id: "00000000-0000-4000-8000-000000000001", name: "로컬" };
 
 /**
- * 로그인이 들어오기 전의 사람 하나. 창을 쓰는 사람이고 로컬 테넌트의 소유자다(10단계).
+ * 로컬 조직의 소유자. 로그인이 들어오기 전에는 창을 쓰는 사람 하나였고(10단계), 12단계부터는 로컬 어댑터의 첫 시드 계정이다.
  *
  * ⚠ 소유자는 조직 드라이브의 모든 공간을 읽고 쓴다(`canRead` · `canWrite`). 팀에 들지 않아도 창에서 모든 팀과 프로젝트의 공간을 본다.
  */
@@ -111,43 +117,36 @@ export const LOCAL_USER: { readonly id: string; readonly name: string } = { id: 
 
 const LOCAL_MEMBER: Omit<Member, "tenantId"> = { userId: LOCAL_USER.id, role: "owner", name: LOCAL_USER.name };
 
-interface Ledger
-{
-    readonly store: Store;
-    readonly tenant: Tenant;
-}
+/** 로컬 조직의 소유자로 부르는 사람. 커널 테스트가 쓴다 */
+export const LOCAL_OWNER: Principal = { kind: "person", userId: LOCAL_USER.id, role: "owner", name: LOCAL_USER.name };
 
-// ⚠ `globalThis` 에 둔다. `next dev` 가 모듈을 다시 읽어도 같은 장부를 쓴다
-const holder = globalThis as typeof globalThis & { osPlaygroundLedger?: Ledger };
+// ⚠ `globalThis` 에 둔다. `next dev` 가 모듈을 다시 읽어도 같은 장부를 쓴다. 장부는 프로세스에 하나이고 요청마다 바뀌지 않는다
+const holder = globalThis as typeof globalThis & { osPlaygroundLedger?: Store };
 
 /**
- * 커널이 쓸 장부를 넣는다. 창은 서버가 뜰 때 한 번 부른다(`apps/shell/src/instrumentation.ts`). 테넌트의 행을 먼저 세운다.
+ * 커널이 쓸 장부를 넣는다. 창은 서버가 뜰 때 한 번 부른다(`apps/shell/src/instrumentation.ts`). 로컬 조직의 행을 먼저 세운다.
  *
  * ⚠ 넣지 않으면 메모리 장부로 돈다. 테스트는 그대로 쓰고, 서버가 다시 뜨면 비는 것을 받아들인다.
  */
-export const installStore = async (store: Store, tenant: Tenant = LOCAL_TENANT): Promise<void> =>
+export const installStore = async (store: Store): Promise<void> =>
 {
-    await store.ensureTenant(tenant);
+    await store.ensureTenant(LOCAL_TENANT);
+    await store.ensureMember(LOCAL_TENANT.id, LOCAL_MEMBER);
 
-    if (tenant.id === LOCAL_TENANT.id)
-    {
-        await store.ensureMember(tenant.id, LOCAL_MEMBER);
-    }
-
-    holder.osPlaygroundLedger = { store, tenant };
+    holder.osPlaygroundLedger = store;
 };
 
-const ledger = (): Ledger =>
+const ledger = (): Store =>
 {
-    holder.osPlaygroundLedger ??= { store: memoryStore(), tenant: LOCAL_TENANT };
+    holder.osPlaygroundLedger ??= memoryStore();
 
     return holder.osPlaygroundLedger;
 };
 
 /**
- * 장부에 로컬 테넌트와 창의 사람이 서 있게 한다. 메모리 장부를 쓰다가 다른 장부로 바꾼 뒤에도 안전하게 부른다.
+ * 장부에 로컬 조직과 그 소유자가 서 있게 한다. 메모리 장부를 쓰다가 다른 장부로 바꾼 뒤에도 안전하게 부른다.
  *
- * ⚠ 로컬이 아닌 조직은 세운 쪽(`installStore` · 조직 만들기)이 이름과 함께 이미 세웠다. 여기서 다시 세우면 그 이름이 번호로 덮이므로
+ * ⚠ 로컬이 아닌 조직은 세운 쪽(시드 · 조직 만들기)이 이름과 함께 이미 세웠다. 여기서 다시 세우면 그 이름이 번호로 덮이므로
  *    건드리지 않는다. 템플릿을 다른 조직에 넣을 때 그 조직의 설정으로 커널을 부르는 것이 그 자리다.
  */
 export const ensureTenant = async (config: KernelConfig): Promise<void> =>
@@ -161,18 +160,16 @@ export const ensureTenant = async (config: KernelConfig): Promise<void> =>
     await config.store.ensureMember(config.tenantId, LOCAL_MEMBER);
 };
 
-export const readConfig = (env: NodeJS.ProcessEnv = process.env, cwd: string = process.cwd()): KernelConfig =>
+/** 프로세스의 설정. 환경 변수와 장부만 읽고, 어느 조직 · 누구인지는 담지 않는다 */
+export const kernelEnv = (env: NodeJS.ProcessEnv = process.env, cwd: string = process.cwd()): KernelEnv =>
 {
     const root = findRoot(cwd);
     const route = routeOf(env);
     const inherited = Object.fromEntries(Object.entries(env).filter(([name]) => !INHERITED.test(name)));
     const speed = Number(env.KERNEL_REPLAY_SPEED ?? "4");
 
-    const { store, tenant } = ledger();
-
     return {
-        store,
-        tenantId: tenant.id,
+        store: ledger(),
         mode: env.KERNEL_MODE === "real" ? "real" : "replay",
         root,
         model: (env.KERNEL_MODEL ?? "") === "" ? DEFAULT_MODEL[route] : (env.KERNEL_MODEL ?? ""),
@@ -181,3 +178,17 @@ export const readConfig = (env: NodeJS.ProcessEnv = process.env, cwd: string = p
         sdkEnv: { ...inherited, ...keyEnv(route, env), CLAUDE_CONFIG_DIR: join(root, ".sessions", ".claude") },
     };
 };
+
+/**
+ * 한 번 부르는 데 쓰는 설정. 프로세스의 설정에 부르는 조직과 부르는 쪽을 더한다.
+ *
+ * ⚠ **조직은 요청마다 경계에서 넘긴다.** 창의 창구는 관문이 확정한 사람으로, 사람 없이 도는 길은 장부의 줄이나 서명한 열쇠가 정한
+ *    조직의 시스템으로 이 함수를 부른다. 모듈 스코프에 조직을 두지 않는다(`docs/decisions/2026-11-05-행위자는-요청마다-경계에서-넘기고-조직은-쿠키에-둔다.md`).
+ */
+export const kernelFor = (tenantId: string, principal: Principal, env: KernelEnv = kernelEnv()): KernelConfig => ({ ...env, tenantId, principal });
+
+/** 사람 없이 도는 길의 설정. 조직은 부르는 쪽이 장부의 줄이나 서명한 열쇠에서 읽어 넘긴다 */
+export const systemKernel = (tenantId: string, via: SystemPath, env: KernelEnv = kernelEnv()): KernelConfig => kernelFor(tenantId, systemPrincipal(via), env);
+
+/** 로컬 조직의 소유자로 부르는 설정. 커널 테스트와 로컬 개발의 받침이다 */
+export const localConfig = (env: NodeJS.ProcessEnv = process.env, cwd: string = process.cwd()): KernelConfig => kernelFor(LOCAL_TENANT.id, LOCAL_OWNER, kernelEnv(env, cwd));

@@ -1,5 +1,5 @@
-export { installStore, LOCAL_TENANT, LOCAL_USER, readConfig } from "./config";
-export type { KernelConfig, KernelMode } from "./config";
+export { installStore, kernelEnv, kernelFor, LOCAL_OWNER, LOCAL_TENANT, LOCAL_USER, localConfig, systemKernel } from "./config";
+export type { KernelConfig, KernelEnv, KernelMode } from "./config";
 export type { Upload } from "./attachments";
 export type { FileNode, FileRead } from "./files";
 export {

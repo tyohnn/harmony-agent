@@ -4,6 +4,7 @@ import { Option, Schema } from "effect";
 import { createTeam, listTeams } from "@os-playground/kernel";
 
 import { actorNames, leadName } from "../_lib/people";
+import { asPerson } from "../_lib/kernel";
 
 /**
  * 팀 목록과 새 팀. 팀을 만들면 팀 공간이 함께 선다(`@os-playground/kernel` 의 `createTeam`).
@@ -12,19 +13,19 @@ import { actorNames, leadName } from "../_lib/people";
  */
 const Body = Schema.Struct({ name: Schema.String });
 
-export async function GET(): Promise<Response>
+export const GET = asPerson(async (_request, _context: unknown, kernel): Promise<Response> =>
 {
     await connection();
 
-    const [teams, names] = await Promise.all([listTeams(), actorNames()]);
+    const [teams, names] = await Promise.all([listTeams(kernel), actorNames(kernel)]);
 
     return Response.json(teams.map((team) => ({ id: team.id, name: team.name, createdAt: team.createdAt, members: team.members.length, lead: leadName(team, names) })));
-}
+});
 
-export async function POST(request: Request): Promise<Response>
+export const POST = asPerson(async (request, _context: unknown, kernel): Promise<Response> =>
 {
     const body = Schema.decodeUnknownOption(Body)(await request.json().catch(() => null));
-    const team = Option.isNone(body) ? undefined : await createTeam(body.value.name);
+    const team = Option.isNone(body) ? undefined : await createTeam(body.value.name, kernel);
 
     return team === undefined ? Response.json({ error: "팀 이름을 적어 주세요." }, { status: 400 }) : Response.json(team, { status: 201 });
-}
+});

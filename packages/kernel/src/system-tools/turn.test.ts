@@ -1,7 +1,7 @@
 import { Schema } from "effect";
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { readConfig } from "../config";
+import { localConfig } from "../config";
 import { openProject } from "../projects";
 import { addTeamMember, createTeam, setTeamLead } from "../teams";
 import { hireInLedger, sessionInLedger } from "../testing/fixtures";
@@ -14,7 +14,7 @@ import { replayedTools, systemTurn } from "./turn";
  *
  * 마케팅팀: 팀장 에이전트 · 카피 에이전트. 가을 캠페인의 진행 담당은 팀장이다.
  */
-const config = readConfig({ PATH: process.env.PATH, KERNEL_MODE: "replay", KERNEL_REPLAY_SPEED: "0" });
+const config = localConfig({ PATH: process.env.PATH, KERNEL_MODE: "replay", KERNEL_REPLAY_SPEED: "0" });
 const cast = { lead: "", copy: "" };
 
 beforeAll(async () =>

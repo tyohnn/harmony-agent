@@ -3,7 +3,7 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { Schema } from "effect";
 import { describe, expect, it } from "vitest";
 
-import { readConfig } from "../config";
+import { localConfig } from "../config";
 import { SYSTEM_TOOLS } from "./index";
 import { defineTool, mcpToolName, type SystemTool, type ToolCaller } from "./registry";
 import { osServer } from "./sdk";
@@ -12,7 +12,7 @@ import { osServer } from "./sdk";
  * 시스템 도구를 SDK 에 넘기는 어댑터. `createSdkMcpServer` 가 만든 서버에 MCP 클라이언트를 프로세스 안에서 붙여, 클로드 코드가
  * 받는 도구 목록과 도구를 부른 답을 그대로 잰다. 모델은 부르지 않는다.
  */
-const config = readConfig({ PATH: process.env.PATH, KERNEL_MODE: "replay", KERNEL_REPLAY_SPEED: "0" });
+const config = localConfig({ PATH: process.env.PATH, KERNEL_MODE: "replay", KERNEL_REPLAY_SPEED: "0" });
 const caller: ToolCaller = { sessionId: "s1", instanceId: "i1" };
 
 const connect = async (tools: ReadonlyArray<SystemTool>): Promise<Client> =>

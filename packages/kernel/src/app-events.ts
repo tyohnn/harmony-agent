@@ -19,7 +19,7 @@ import {
 import { disconnectApp } from "./app-auth/connect";
 import { forgetAppGrant, withGrants } from "./app-consent";
 import { getApp, listApps, uninstallApp } from "./apps";
-import { readConfig, type KernelConfig } from "./config";
+import { type KernelConfig } from "./config";
 import { publicUrl } from "./grants";
 import { newHookSecret } from "./hooks";
 import { anyResult, withAppClient } from "./mcp-client";
@@ -120,7 +120,7 @@ const listAll = async (events: EventsClient): Promise<ReadonlyArray<ListedEvent>
 };
 
 /** 앱 서버가 낸 사건. 사건을 내지 않는 서버는 `unsupported`, 닿지 않으면 `unreachable` 이다 */
-export const appEvents = async (app: AppManifest, config: KernelConfig = readConfig()): Promise<AppEventsResult<ReadonlyArray<ListedEvent>>> =>
+export const appEvents = async (app: AppManifest, config: KernelConfig): Promise<AppEventsResult<ReadonlyArray<ListedEvent>>> =>
     withEvents(app, config, async (events): Promise<AppEventsResult<ReadonlyArray<ListedEvent>>> => (events.capable ? { ok: true, value: await listAll(events) } : fail("unsupported")))
         .catch((error: unknown) => fail(failureOf(error)));
 
@@ -132,7 +132,7 @@ const subscriptionOf = async (appId: string, deploymentId: string, config: Kerne
  *
  * ⚠ `agent.wake` 권한이 없는 앱은 앱 서버를 부르지 않는다. 구독하지 못하는 앱의 사건을 읽을 까닭이 없다.
  */
-export const appEventChoices = async (deploymentId: string, config: KernelConfig = readConfig()): Promise<ReadonlyArray<AppEventChoice> | undefined> =>
+export const appEventChoices = async (deploymentId: string, config: KernelConfig): Promise<ReadonlyArray<AppEventChoice> | undefined> =>
 {
     if ((await config.store.getInstance(config.tenantId, deploymentId)) === undefined)
     {
@@ -163,7 +163,7 @@ export const appEventChoices = async (deploymentId: string, config: KernelConfig
  * ⚠ 앱은 `agent.wake` 권한을 설치할 때 동의받았어야 한다. 보관한 배포는 구독하지 못한다.
  * ⚠ 이미 구독한 이름도 다시 보낸다. MCP Events 의 구독은 같은 이름 · 인자 · 콜백이면 하나라서 다시 보내도 늘지 않는다.
  */
-export const subscribeAppEvents = async (appId: string, deploymentId: string, chosen: ReadonlyArray<string>, config: KernelConfig = readConfig(), now: Date = new Date()): Promise<AppEventsResult<AppSubscriptionView>> =>
+export const subscribeAppEvents = async (appId: string, deploymentId: string, chosen: ReadonlyArray<string>, config: KernelConfig, now: Date = new Date()): Promise<AppEventsResult<AppSubscriptionView>> =>
 {
     const app = getApp(appId, config);
 
@@ -265,7 +265,7 @@ const tellUnsubscribe = async (subscription: AppSubscription, config: KernelConf
  * 앱 하나가 배포 하나를 깨우는 구독을 끊는다. 앱에 닿지 않아도 장부의 구독은 지운다. 구독이 없으면 `undefined` 다.
  * 앱이 끊었다고 답했는지(`acknowledged`)를 돌려준다.
  */
-export const unsubscribeAppEvents = async (appId: string, deploymentId: string, config: KernelConfig = readConfig()): Promise<{ readonly acknowledged: boolean } | undefined> =>
+export const unsubscribeAppEvents = async (appId: string, deploymentId: string, config: KernelConfig): Promise<{ readonly acknowledged: boolean } | undefined> =>
 {
     const existing = await subscriptionOf(appId, deploymentId, config);
 
@@ -282,7 +282,7 @@ export const unsubscribeAppEvents = async (appId: string, deploymentId: string, 
 };
 
 /** 앱을 지우거나 배포를 보관할 때 그 앱 · 그 배포의 구독을 모두 끊는다. 끊은 수를 돌려준다 */
-export const detachAppEvents = async (filter: { readonly appId: string } | { readonly deploymentId: string }, config: KernelConfig = readConfig()): Promise<number> =>
+export const detachAppEvents = async (filter: { readonly appId: string } | { readonly deploymentId: string }, config: KernelConfig): Promise<number> =>
 {
     const subscriptions = await config.store.listAppSubscriptions(config.tenantId, filter);
 
@@ -296,7 +296,7 @@ export const detachAppEvents = async (filter: { readonly appId: string } | { rea
 };
 
 /** 앱을 지운다. 그 앱의 이벤트 구독을 먼저 끊고, 금고의 자격 증명을 철회하고 지운다(7b-2). 설치한 앱이 아니면 `false` 다 */
-export const removeApp = async (appId: string, config: KernelConfig = readConfig()): Promise<boolean> =>
+export const removeApp = async (appId: string, config: KernelConfig): Promise<boolean> =>
 {
     if (getApp(appId, config) === undefined)
     {

@@ -4,7 +4,7 @@ import { fileParamsOf, SESSION_META } from "@os-playground/apps";
 import { listAllResources, listAllTemplates, listAllTools, widgetTools } from "./app-catalog";
 import { resolveToolFiles } from "./app-files";
 import { callAppTool, failureOf, getApp, withClient, type AppResult } from "./apps";
-import { readConfig, type KernelConfig } from "./config";
+import { type KernelConfig } from "./config";
 import { widgetGrant } from "./widgets";
 
 /**
@@ -24,7 +24,7 @@ export interface WidgetCall
     readonly onProgress?: (progress: Progress) => void;
 }
 
-export const callWidgetTool = async (appId: string, name: string, args: Readonly<Record<string, unknown>>, call: WidgetCall, config: KernelConfig = readConfig()): Promise<AppResult<unknown>> =>
+export const callWidgetTool = async (appId: string, name: string, args: Readonly<Record<string, unknown>>, call: WidgetCall, config: KernelConfig): Promise<AppResult<unknown>> =>
 {
     const grant = call.sessionId === undefined ? undefined : await widgetGrant(appId, call.sessionId, config);
     const meta = {
@@ -45,7 +45,7 @@ export const callWidgetTool = async (appId: string, name: string, args: Readonly
 export type WidgetList = "tools" | "resources" | "templates";
 
 /** 화면이 묻는 목록. MCP 의 답 모양(`tools` · `resources` · `resourceTemplates`)으로 돌려준다 */
-export const widgetList = async (appId: string, kind: WidgetList, config: KernelConfig = readConfig()): Promise<AppResult<unknown>> =>
+export const widgetList = async (appId: string, kind: WidgetList, config: KernelConfig): Promise<AppResult<unknown>> =>
 {
     const app = getApp(appId, config);
 

@@ -1,6 +1,8 @@
 import { hasSession, subscribe } from "@os-playground/kernel";
 import type { TimedEvent } from "@os-playground/session";
 
+import { asPerson } from "../../../_lib/kernel";
+
 /**
  * 세션의 사건을 SSE 로 흘린다. 줄마다 `id` 에 사건의 차례를 적어, 끊겼다 다시 붙은 브라우저가 `Last-Event-ID` 다음부터 받는다.
  *
@@ -12,11 +14,11 @@ const PING_MS = 15_000;
 
 const line = (timed: TimedEvent, index: number): Uint8Array => encoder.encode(`id: ${index}\ndata: ${JSON.stringify(timed)}\n\n`);
 
-export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }): Promise<Response>
+export const GET = asPerson(async (request, { params }: { params: Promise<{ id: string }> }, kernel): Promise<Response> =>
 {
     const { id } = await params;
 
-    if (!(await hasSession(id)))
+    if (!(await hasSession(id, kernel)))
     {
         return new Response("세션이 없어요.", { status: 404 });
     }
@@ -50,7 +52,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
                 {
                     controller.enqueue(line(timed, index));
                 }
-            }).then((unsubscribe) =>
+            }, kernel).then((unsubscribe) =>
             {
                 stop = unsubscribe ?? (() => undefined);
 
@@ -77,4 +79,4 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
             connection: "keep-alive",
         },
     });
-}
+});

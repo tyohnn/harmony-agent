@@ -5,7 +5,7 @@ import { decodeManifest, mergeResourceMeta, widgetCallable, type AppManifest, ty
 
 import { listAllTools, listingMeta, requestOptions, type CallOptions } from "./app-catalog";
 
-import { readConfig, type KernelConfig } from "./config";
+import { type KernelConfig } from "./config";
 import { AppAuthError, withAppClient, type AppSession, type AuthFailure } from "./mcp-client";
 
 /**
@@ -51,7 +51,7 @@ const writeApps = (file: string, apps: ReadonlyArray<AppManifest>): void =>
 };
 
 /** 설치한 앱. 읽지 못하는 줄은 건너뛴다 */
-export const listApps = (config: KernelConfig = readConfig()): ReadonlyArray<AppManifest> =>
+export const listApps = (config: KernelConfig): ReadonlyArray<AppManifest> =>
     readFile(appsFile(config.root)).flatMap((raw) =>
     {
         const result = decodeManifest(raw);
@@ -59,10 +59,10 @@ export const listApps = (config: KernelConfig = readConfig()): ReadonlyArray<App
         return result.ok ? [result.manifest] : [];
     });
 
-export const getApp = (id: string, config: KernelConfig = readConfig()): AppManifest | undefined => listApps(config).find((app) => app.id === id);
+export const getApp = (id: string, config: KernelConfig): AppManifest | undefined => listApps(config).find((app) => app.id === id);
 
 /** 앱을 설치한다. 같은 번호가 있으면 바꾼다 */
-export const installApp = (input: unknown, config: KernelConfig = readConfig()): ManifestResult =>
+export const installApp = (input: unknown, config: KernelConfig): ManifestResult =>
 {
     const result = decodeManifest(input);
 
@@ -74,7 +74,7 @@ export const installApp = (input: unknown, config: KernelConfig = readConfig()):
     return result;
 };
 
-export const uninstallApp = (id: string, config: KernelConfig = readConfig()): boolean =>
+export const uninstallApp = (id: string, config: KernelConfig): boolean =>
 {
     const apps = listApps(config);
 
@@ -108,7 +108,7 @@ export type AppFailure = "missing-app" | "unreachable" | "not-found" | "forbidde
 export const failureOf = (error: unknown): AppFailure => (error instanceof AppAuthError ? error.reason : "unreachable");
 
 /** 앱 서버의 도구 목록. 인증에서 막히면 그 까닭을 돌려준다(실물 차례는 연결하지 않은 앱을 모델에 넘기지 않는다) */
-export const appToolList = async (app: AppManifest, config: KernelConfig = readConfig()): Promise<AppResult<ReadonlyArray<AppToolInfo>>> =>
+export const appToolList = async (app: AppManifest, config: KernelConfig): Promise<AppResult<ReadonlyArray<AppToolInfo>>> =>
     withClient(app, config, async (client): Promise<AppResult<ReadonlyArray<AppToolInfo>>> => ({
         ok: true,
         value: (await listAllTools(client)).map((tool) => ({
@@ -121,7 +121,7 @@ export const appToolList = async (app: AppManifest, config: KernelConfig = readC
     })).catch((error: unknown) => ({ ok: false, reason: failureOf(error) }));
 
 /** 앱 서버의 도구 목록. 서버에 닿지 않거나 인증에서 막히면 빈 목록이다 */
-export const appTools = async (app: AppManifest, config: KernelConfig = readConfig()): Promise<ReadonlyArray<AppToolInfo>> =>
+export const appTools = async (app: AppManifest, config: KernelConfig): Promise<ReadonlyArray<AppToolInfo>> =>
 {
     const listed = await appToolList(app, config);
 
@@ -142,7 +142,7 @@ const decodeBlob = (blob: string): string => Buffer.from(blob, "base64").toStrin
 const withMeta = (meta: unknown): { meta?: unknown } => (meta === undefined ? {} : { meta });
 
 /** 앱 서버에서 화면 틀(`ui://` 리소스)을 읽는다 */
-export const appResource = async (appId: string, uri: string, config: KernelConfig = readConfig()): Promise<AppResult<AppResource>> =>
+export const appResource = async (appId: string, uri: string, config: KernelConfig): Promise<AppResult<AppResource>> =>
 {
     const app = getApp(appId, config);
 
@@ -179,7 +179,7 @@ export const appResource = async (appId: string, uri: string, config: KernelConf
  * ⚠ `meta` 는 도구 호출의 `_meta` 로 함께 간다. 창이 세션 번호와 범위가 좁은 토큰을 여기에 싣는다(`grants.ts`).
  * ⚠ 제한 시간 · 진행 알림 · 멈춤 · 파일 매개변수는 `options` 가 정한다(`app-catalog.ts`).
  */
-export const callAppTool = async (appId: string, name: string, args: Readonly<Record<string, unknown>>, meta: Readonly<Record<string, unknown>>, config: KernelConfig = readConfig(), options: CallOptions = {}): Promise<AppResult<unknown>> =>
+export const callAppTool = async (appId: string, name: string, args: Readonly<Record<string, unknown>>, meta: Readonly<Record<string, unknown>>, config: KernelConfig, options: CallOptions = {}): Promise<AppResult<unknown>> =>
 {
     const app = getApp(appId, config);
 

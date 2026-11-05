@@ -9,7 +9,7 @@ import type { SessionEvent } from "@os-playground/session";
 
 import { appMemoryWrite } from "./app-api";
 import { auditWidgetTool, installWithConsent, setAppGrant } from "./app-consent";
-import { ensureTenant, LOCAL_USER, readConfig, type KernelConfig } from "./config";
+import { ensureTenant, LOCAL_USER, localConfig, type KernelConfig } from "./config";
 import { developerRecords } from "./developer";
 import { grantToken } from "./grants";
 import { hireInLedger, sessionInLedger } from "./testing/fixtures";
@@ -35,7 +35,7 @@ beforeAll(() =>
 beforeEach(async () =>
 {
     rmSync(join(root, "apps.json"), { force: true });
-    config = { ...readConfig({ PATH: process.env.PATH, KERNEL_MODE: "replay" }), store: memoryStore() };
+    config = { ...localConfig({ PATH: process.env.PATH, KERNEL_MODE: "replay" }), store: memoryStore() };
     await ensureTenant(config);
     await installWithConsent(manifest("sample-todo"), PERMISSIONS, config, NOW);
     await installWithConsent(manifest("other-app"), PERMISSIONS, config, NOW);

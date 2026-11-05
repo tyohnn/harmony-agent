@@ -2,6 +2,8 @@ import { Option, Schema } from "effect";
 
 import { subscribeAppEvents, unsubscribeAppEvents, type AppEventsFailure } from "@os-playground/kernel";
 
+import { asPerson } from "../../../../_lib/kernel";
+
 /**
  * 앱 하나가 이 배포를 깨우는 MCP Events 구독. `PUT` 은 고른 이벤트로 구독하거나 바꾸고, `DELETE` 는 끊는다.
  *
@@ -27,7 +29,7 @@ const FAILURES: Readonly<Record<AppEventsFailure, { readonly status: number; rea
     rejected: { status: 502, error: "앱이 구독을 거절했어요. 잠시 뒤 다시 해 주세요." },
 };
 
-export async function PUT(request: Request, { params }: Params): Promise<Response>
+export const PUT = asPerson(async (request, { params }: Params, kernel): Promise<Response> =>
 {
     const body = Schema.decodeUnknownOption(Body)(await request.json().catch(() => null));
 
@@ -37,7 +39,7 @@ export async function PUT(request: Request, { params }: Params): Promise<Respons
     }
 
     const { id, appId } = await params;
-    const result = await subscribeAppEvents(appId, id, body.value.events);
+    const result = await subscribeAppEvents(appId, id, body.value.events, kernel);
 
     if (!result.ok)
     {
@@ -47,12 +49,12 @@ export async function PUT(request: Request, { params }: Params): Promise<Respons
     }
 
     return Response.json(result.value);
-}
+});
 
-export async function DELETE(_request: Request, { params }: Params): Promise<Response>
+export const DELETE = asPerson(async (_request, { params }: Params, kernel): Promise<Response> =>
 {
     const { id, appId } = await params;
-    const result = await unsubscribeAppEvents(appId, id);
+    const result = await unsubscribeAppEvents(appId, id, kernel);
 
     return result === undefined ? Response.json({ error: "구독하지 않은 앱이에요." }, { status: 404 }) : Response.json(result);
-}
+});

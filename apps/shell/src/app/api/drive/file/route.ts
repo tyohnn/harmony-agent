@@ -7,6 +7,7 @@ import { authorLabel } from "@/lib/drive";
 
 import { NO_PATH, NO_SPACE, pathOf, spaceOf, UNREADABLE, WINDOW } from "../../_lib/drive";
 import { actorNames } from "../../_lib/people";
+import { asPerson } from "../../_lib/kernel";
 
 /**
  * 공간의 파일 하나. `GET ?space=&path=` 는 지금 판을 읽고, `PUT ?space=` 는 새 판을 쓴다.
@@ -17,7 +18,7 @@ import { actorNames } from "../../_lib/people";
  */
 const Body = Schema.Struct({ path: Schema.String, content: Schema.String, baseVersion: Schema.Number });
 
-export async function GET(request: Request): Promise<Response>
+export const GET = asPerson(async (request, _context: unknown, kernel): Promise<Response> =>
 {
     await connection();
 
@@ -34,14 +35,14 @@ export async function GET(request: Request): Promise<Response>
         return NO_PATH();
     }
 
-    const [file, names] = await Promise.all([readDriveFile(space, path, WINDOW), actorNames()]);
+    const [file, names] = await Promise.all([readDriveFile(space, path, WINDOW, kernel), actorNames(kernel)]);
 
     return file === undefined
         ? Response.json({ error: "파일을 찾지 못했어요." }, { status: 404 })
         : Response.json({ path: file.path, version: file.version, content: file.content, updatedAt: file.updatedAt, by: authorLabel(file.author, names) });
-}
+});
 
-export async function PUT(request: Request): Promise<Response>
+export const PUT = asPerson(async (request, _context: unknown, kernel): Promise<Response> =>
 {
     const space = spaceOf(request);
     const body = Schema.decodeUnknownOption(Body)(await request.json().catch(() => null));
@@ -56,7 +57,7 @@ export async function PUT(request: Request): Promise<Response>
         return Response.json({ error: "저장할 파일의 경로와 내용을 보내 주세요." }, { status: 400 });
     }
 
-    const written = await writeDriveFile(space, body.value, WINDOW);
+    const written = await writeDriveFile(space, body.value, WINDOW, kernel);
 
     switch (written?.kind)
     {
@@ -73,4 +74,4 @@ export async function PUT(request: Request): Promise<Response>
         case "written":
             return Response.json({ kind: "written", version: written.version.version }, { status: 201 });
     }
-}
+});

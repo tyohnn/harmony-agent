@@ -5,7 +5,7 @@ import { appMemoryPath, judgeApi, readDriveWrite, readMemoryWrite, readNotice, r
 
 import { auditAppCall, grantedPermissions } from "./app-consent";
 import { getApp } from "./apps";
-import { readConfig, type KernelConfig } from "./config";
+import { type KernelConfig } from "./config";
 import { listSpace, listSpaces, readDriveFile, writeDriveFile, type DriveCaller } from "./drive";
 import { verifyGrant } from "./grants";
 import { postToInbox } from "./inbox";
@@ -114,7 +114,7 @@ const memoryOf = async (session: SessionRecord, config: KernelConfig): Promise<s
 };
 
 /** 메모리의 목록(`path` 가 없을 때)이나 파일 하나 */
-export const appMemory = async (caller: AppCaller, path: string | undefined, config: KernelConfig = readConfig(), now: Date = new Date()): Promise<AppApiResult> =>
+export const appMemory = async (caller: AppCaller, path: string | undefined, config: KernelConfig, now: Date = new Date()): Promise<AppApiResult> =>
     call(caller, path === undefined ? "memory.list" : "memory.read", path === undefined ? {} : { path }, async ({ session }) =>
     {
         const storeId = await memoryOf(session, config);
@@ -137,7 +137,7 @@ export const appMemory = async (caller: AppCaller, path: string | undefined, con
     }, config, now);
 
 /** 메모리의 앱 폴더에 쓰거나(`content`) 지운다(`null`). 경로는 앱 폴더 안의 상대 경로다 */
-export const appMemoryWrite = async (caller: AppCaller, body: unknown, config: KernelConfig = readConfig(), now: Date = new Date()): Promise<AppApiResult> =>
+export const appMemoryWrite = async (caller: AppCaller, body: unknown, config: KernelConfig, now: Date = new Date()): Promise<AppApiResult> =>
 {
     const read = readMemoryWrite(body);
     const path = read.ok ? appMemoryPath(caller.appId, read.value.path) : undefined;
@@ -181,7 +181,7 @@ export const appMemoryWrite = async (caller: AppCaller, body: unknown, config: K
 const byApp = (caller: AppCaller): DriveCaller => ({ type: "app_actor", appId: caller.appId, sessionId: caller.sessionId });
 
 /** 앱을 부른 배포가 읽을 수 있는 공간. 공간마다 글 번호 · 이름 · 쓸 수 있는지를 준다 */
-export const appDriveSpaces = async (caller: AppCaller, config: KernelConfig = readConfig(), now: Date = new Date()): Promise<AppApiResult> =>
+export const appDriveSpaces = async (caller: AppCaller, config: KernelConfig, now: Date = new Date()): Promise<AppApiResult> =>
     call(caller, "drive.spaces", {}, async () =>
     {
         const spaces = await listSpaces(byApp(caller), config);
@@ -190,7 +190,7 @@ export const appDriveSpaces = async (caller: AppCaller, config: KernelConfig = r
     }, config, now);
 
 /** 공간의 지금 파일. 내용은 싣지 않는다 */
-export const appDriveList = async (caller: AppCaller, space: string, config: KernelConfig = readConfig(), now: Date = new Date()): Promise<AppApiResult> =>
+export const appDriveList = async (caller: AppCaller, space: string, config: KernelConfig, now: Date = new Date()): Promise<AppApiResult> =>
     call(caller, "drive.list", { space }, async () =>
     {
         if (!validSpaceId(space))
@@ -205,7 +205,7 @@ export const appDriveList = async (caller: AppCaller, space: string, config: Ker
             : ok({ space, files: files.map((file) => ({ path: file.path, version: file.version, size: file.size, updated_at: file.updatedAt })) });
     }, config, now);
 
-export const appDriveRead = async (caller: AppCaller, space: string, path: string, config: KernelConfig = readConfig(), now: Date = new Date()): Promise<AppApiResult> =>
+export const appDriveRead = async (caller: AppCaller, space: string, path: string, config: KernelConfig, now: Date = new Date()): Promise<AppApiResult> =>
     call(caller, "drive.read", { space, path }, async () =>
     {
         if (!validSpaceId(space))
@@ -219,7 +219,7 @@ export const appDriveRead = async (caller: AppCaller, space: string, path: strin
     }, config, now);
 
 /** 새 판을 쓴다. 기준 판을 주면 그 사이 남이 고친 파일은 덮지 않고 409 다 */
-export const appDriveWrite = async (caller: AppCaller, body: unknown, config: KernelConfig = readConfig(), now: Date = new Date()): Promise<AppApiResult> =>
+export const appDriveWrite = async (caller: AppCaller, body: unknown, config: KernelConfig, now: Date = new Date()): Promise<AppApiResult> =>
 {
     const read = readDriveWrite(body);
 
@@ -252,7 +252,7 @@ export const appDriveWrite = async (caller: AppCaller, body: unknown, config: Ke
 };
 
 /** 조직의 받은편지함에 알림 하나를 올린다 */
-export const appNotify = async (caller: AppCaller, body: unknown, config: KernelConfig = readConfig(), now: Date = new Date()): Promise<AppApiResult> =>
+export const appNotify = async (caller: AppCaller, body: unknown, config: KernelConfig, now: Date = new Date()): Promise<AppApiResult> =>
     call(caller, "notify", {}, async ({ app, session }) =>
     {
         const read = readNotice(body);
@@ -274,7 +274,7 @@ export const appNotify = async (caller: AppCaller, body: unknown, config: Kernel
     }, config, now);
 
 /** 앱을 부른 배포를 정한 때에 한 번 깨운다. 앱의 메모는 깨운 세션에 파일로 붙는다 */
-export const appSchedule = async (caller: AppCaller, body: unknown, config: KernelConfig = readConfig(), now: Date = new Date()): Promise<AppApiResult> =>
+export const appSchedule = async (caller: AppCaller, body: unknown, config: KernelConfig, now: Date = new Date()): Promise<AppApiResult> =>
     call(caller, "schedule", {}, async ({ app, session }) =>
     {
         if (session.instanceId === undefined)

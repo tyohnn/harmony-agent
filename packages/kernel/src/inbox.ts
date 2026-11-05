@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import type { NoticeSource, Notification } from "@os-playground/agents";
 import { readNotice, type NoticeInput } from "@os-playground/apps";
 
-import { ensureTenant, readConfig, type KernelConfig } from "./config";
+import { ensureTenant, type KernelConfig } from "./config";
 
 /**
  * 조직의 받은편지함(9단계). 앱의 `notify`(`app-api.ts`)와 시스템 도구(10c)의 `inbox.report`(`system-tools/inbox.ts`)가 같은 함수(`postToInbox`)로 올린다.
@@ -16,7 +16,7 @@ import { ensureTenant, readConfig, type KernelConfig } from "./config";
 export type InboxPost = { readonly ok: true; readonly notification: Notification } | { readonly ok: false; readonly reason: string };
 
 /** 받은편지함에 알림 하나를 올린다 */
-export const postToInbox = async (notice: NoticeInput, source: NoticeSource, config: KernelConfig = readConfig(), now: Date = new Date()): Promise<InboxPost> =>
+export const postToInbox = async (notice: NoticeInput, source: NoticeSource, config: KernelConfig, now: Date = new Date()): Promise<InboxPost> =>
 {
     const read = readNotice(notice);
 
@@ -39,9 +39,9 @@ export const postToInbox = async (notice: NoticeInput, source: NoticeSource, con
 };
 
 /** 받은편지함. 최근 것이 앞이다 */
-export const listInbox = async (config: KernelConfig = readConfig(), filter: { readonly unread?: boolean; readonly limit?: number } = {}): Promise<ReadonlyArray<Notification>> =>
+export const listInbox = async (config: KernelConfig, filter: { readonly unread?: boolean; readonly limit?: number } = {}): Promise<ReadonlyArray<Notification>> =>
     config.store.listNotifications(config.tenantId, { limit: 100, ...filter });
 
 /** 알림 하나를 읽음으로 적는다. 없는 알림은 `undefined` 다 */
-export const readNotification = async (id: string, config: KernelConfig = readConfig(), now: Date = new Date()): Promise<Notification | undefined> =>
+export const readNotification = async (id: string, config: KernelConfig, now: Date = new Date()): Promise<Notification | undefined> =>
     config.store.markNotificationRead(config.tenantId, id, now.toISOString());

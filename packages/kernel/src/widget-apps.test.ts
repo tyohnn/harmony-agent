@@ -12,7 +12,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { fileDownloadUrl, openDownload, saveWidgetFile, sessionFileList } from "./app-files";
 import { appResource, appTools, getApp, installApp } from "./apps";
-import { readConfig, type KernelConfig } from "./config";
+import { localConfig, type KernelConfig } from "./config";
 import { SESSION_META } from "./grants";
 import { flushSession, forgetSessions, sessionFilePath, startSession, subscribe } from "./sessions";
 import { callWidgetTool, widgetList } from "./widget-calls";
@@ -129,7 +129,7 @@ beforeAll(async () =>
     ];
 
     writeFileSync(join(root, "recordings", "20261105-000000.jsonl"), `${lines.join("\n")}\n`);
-    config = readConfig({ PATH: process.env.PATH, KERNEL_MODE: "replay", KERNEL_REPLAY_SPEED: "0" }, root);
+    config = localConfig({ PATH: process.env.PATH, KERNEL_MODE: "replay", KERNEL_REPLAY_SPEED: "0" }, root);
 
     server = createServer((request, response) =>
     {
@@ -185,7 +185,7 @@ describe("화면이 앱 서버에 묻는 일", () =>
     {
         const app = getApp("widget-app", config);
 
-        expect(app === undefined ? [] : (await appTools(app)).map((tool) => tool.name)).toEqual(["show_board", "slow", "read_file", "model_only"]);
+        expect(app === undefined ? [] : (await appTools(app, config)).map((tool) => tool.name)).toEqual(["show_board", "slow", "read_file", "model_only"]);
     });
 
     it("화면 틀의 _meta.ui 가 읽은 답에 없으면 리소스 목록(resources/list)의 것을 쓰고, 나머지 열쇠는 읽은 답의 것을 쓴다", async () =>

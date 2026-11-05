@@ -9,7 +9,7 @@ import { encodeLine, type RecordingEntry, type SessionEvent } from "@os-playgrou
 
 import { appDriveList, appDriveRead, appDriveSpaces, appDriveWrite, appMemory, appMemoryWrite, appNotify, appSchedule, type AppCaller } from "./app-api";
 import { installWithConsent, setAppGrant } from "./app-consent";
-import { ensureTenant, readConfig, type KernelConfig } from "./config";
+import { ensureTenant, localConfig, type KernelConfig } from "./config";
 import { grantToken } from "./grants";
 import { listInbox } from "./inbox";
 import { createAgent, hire, instanceMemory } from "./instances";
@@ -61,7 +61,7 @@ beforeAll(() =>
     ];
 
     writeFileSync(join(root, "recordings", "20261105-000000.jsonl"), `${lines.join("\n")}\n`);
-    base = readConfig({ PATH: process.env.PATH, KERNEL_MODE: "replay", KERNEL_REPLAY_SPEED: "0" }, root);
+    base = localConfig({ PATH: process.env.PATH, KERNEL_MODE: "replay", KERNEL_REPLAY_SPEED: "0" }, root);
 });
 
 beforeEach(async () =>

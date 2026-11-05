@@ -4,6 +4,8 @@ import { connection } from "next/server";
 
 import { openDownload } from "@os-playground/kernel";
 
+import { localSystem } from "../../_lib/kernel";
+
 /**
  * 서명한 내려받기 주소(`?session=` · `expires=` · `signature=`). 화면과 앱 서버가 이 주소로 파일을 받는다(7b).
  *
@@ -20,7 +22,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ file
     await connection();
 
     const query = new URL(request.url).searchParams;
-    const opened = await openDownload((await params).fileId, { session: query.get("session") ?? "", expires: query.get("expires") ?? "", signature: query.get("signature") ?? "" });
+    const opened = await openDownload((await params).fileId, { session: query.get("session") ?? "", expires: query.get("expires") ?? "", signature: query.get("signature") ?? "" }, localSystem("download"));
 
     if (!opened.ok)
     {

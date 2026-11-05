@@ -3,28 +3,30 @@ import { Option, Schema } from "effect";
 
 import { coordinatorLines, getProject, projectThreads, updateProject } from "@os-playground/kernel";
 
+import { asPerson } from "../../_lib/kernel";
+
 /** 프로젝트 하나. 스레드 목록과 코디네이터의 대화를 함께 돌려준다 */
 const Patch = Schema.Struct({ name: Schema.optionalKey(Schema.String), pinned: Schema.optionalKey(Schema.Boolean) });
 
 type Params = { params: Promise<{ id: string }> };
 
-export async function GET(_request: Request, { params }: Params): Promise<Response>
+export const GET = asPerson(async (_request, { params }: Params, kernel): Promise<Response> =>
 {
     await connection();
 
-    const project = await getProject((await params).id);
+    const project = await getProject((await params).id, kernel);
 
     if (project === undefined)
     {
         return Response.json({ error: "프로젝트가 없어요." }, { status: 404 });
     }
 
-    const threads = await projectThreads(project.id);
+    const threads = await projectThreads(project.id, kernel);
 
     return Response.json({ project, threads, lines: coordinatorLines(project, threads) });
-}
+});
 
-export async function PATCH(request: Request, { params }: Params): Promise<Response>
+export const PATCH = asPerson(async (request, { params }: Params, kernel): Promise<Response> =>
 {
     const body = Schema.decodeUnknownOption(Patch)(await request.json().catch(() => null));
 
@@ -33,7 +35,7 @@ export async function PATCH(request: Request, { params }: Params): Promise<Respo
         return Response.json({ error: "고칠 것의 모양이 맞지 않아요." }, { status: 400 });
     }
 
-    const project = await updateProject((await params).id, body.value);
+    const project = await updateProject((await params).id, body.value, kernel);
 
     return project === undefined ? Response.json({ error: "프로젝트가 없어요." }, { status: 404 }) : Response.json(project);
-}
+});

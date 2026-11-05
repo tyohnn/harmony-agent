@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { blankConfig } from "@os-playground/agents";
 
 import { channelFeed } from "./channels";
-import { readConfig, type KernelConfig } from "./config";
+import { localConfig, type KernelConfig } from "./config";
 import { createAgent, hire } from "./instances";
 import { introduceMembers } from "./introductions";
 import { forgetSessions } from "./registry";
@@ -31,7 +31,7 @@ beforeAll(() =>
     writeFileSync(join(root, "examples", "sample-project", "README.md"), "# 본보기\n");
     mkdirSync(join(root, "node_modules", "@anthropic-ai", "claude-agent-sdk"), { recursive: true });
     writeFileSync(join(root, "node_modules", "@anthropic-ai", "claude-agent-sdk", "package.json"), JSON.stringify({ version: "0.0.0" }));
-    config = readConfig({ PATH: process.env.PATH, KERNEL_MODE: "replay", KERNEL_REPLAY_SPEED: "0" }, root);
+    config = localConfig({ PATH: process.env.PATH, KERNEL_MODE: "replay", KERNEL_REPLAY_SPEED: "0" }, root);
 });
 
 afterAll(() =>

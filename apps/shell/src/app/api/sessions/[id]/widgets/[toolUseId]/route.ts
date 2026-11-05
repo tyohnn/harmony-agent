@@ -2,6 +2,8 @@ import { Option, Schema } from "effect";
 
 import { widgetAction, type WidgetAction } from "@os-playground/kernel";
 
+import { asPerson } from "../../../../_lib/kernel";
+
 /**
  * 화면이 세션에 하는 일. 창의 호스트가 화면의 요청을 받아 넘긴다.
  *
@@ -33,7 +35,7 @@ const actionOf = (body: typeof Body.Type): WidgetAction =>
     }
 };
 
-export async function POST(request: Request, { params }: { params: Promise<{ id: string; toolUseId: string }> }): Promise<Response>
+export const POST = asPerson(async (request, { params }: { params: Promise<{ id: string; toolUseId: string }> }, kernel): Promise<Response> =>
 {
     const { id, toolUseId } = await params;
     const body = Schema.decodeUnknownOption(Body)(await request.json().catch(() => null));
@@ -43,7 +45,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         return Response.json({ error: "화면이 보낸 것의 모양이 맞지 않아요." }, { status: 400 });
     }
 
-    const result = await widgetAction(id, toolUseId, actionOf(body.value));
+    const result = await widgetAction(id, toolUseId, actionOf(body.value), kernel);
 
     switch (result)
     {
@@ -57,4 +59,4 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         case "too-large":
             return Response.json({ error: "화면 상태가 너무 커요." }, { status: 413 });
     }
-}
+});

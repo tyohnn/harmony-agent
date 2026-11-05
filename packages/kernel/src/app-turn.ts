@@ -6,7 +6,7 @@ import { bearerFor } from "./app-auth/credentials";
 import { callWatcher, type AppToolEntry } from "./app-calls";
 import { resolveToolFiles } from "./app-files";
 import { appResource, appToolList, type AppToolInfo } from "./apps";
-import { readConfig, type KernelConfig } from "./config";
+import { type KernelConfig } from "./config";
 import { grantHeaders, sessionGrant } from "./grants";
 import type { RunContext } from "./run";
 
@@ -202,7 +202,7 @@ export const modelHeaders = (appId: string, sessionId: string, token: string | u
  * 차례 하나의 앱. 앱마다 토큰을 맞추고 도구 목록을 읽어 화면 틀이 있는 도구를 찾는다. 닿지 않는 앱은 화면 없이 도구만 넘기고, 인증에서
  * 막힌 앱(연결하지 않음 · 다시 연결 · 범위 모자람)은 넘기지 않는다.
  */
-export const appTurn = async (apps: ReadonlyArray<AppManifest>, sessionId: string, context: RunContext, config: KernelConfig = readConfig()): Promise<AppTurn> =>
+export const appTurn = async (apps: ReadonlyArray<AppManifest>, sessionId: string, context: RunContext, config: KernelConfig): Promise<AppTurn> =>
 {
     const catalogs = await Promise.all(apps.map(async (app) =>
     {

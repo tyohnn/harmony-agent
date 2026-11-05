@@ -4,7 +4,7 @@ import { join } from "node:path";
 import type { SessionRecord } from "@os-playground/agents";
 import { decodeRecording, fold, type SessionEvent, type SessionStatus } from "@os-playground/session";
 
-import { readConfig, type KernelConfig } from "./config";
+import { type KernelConfig } from "./config";
 import { fileTree, insideWorkspace, readWorkspaceFile, type FileNode, type FileRead } from "./files";
 import { recordingsDir } from "./recordings";
 import { live, loadSession, placesOf } from "./registry";
@@ -70,24 +70,24 @@ const summarize = async (config: KernelConfig, record: SessionRecord): Promise<S
 };
 
 export const listSessions = async (
-    config: KernelConfig = readConfig(),
+    config: KernelConfig,
     options: { readonly archived?: boolean; readonly projectId?: string; readonly instanceId?: string; readonly threadIds?: ReadonlyArray<string> } = {},
 ): Promise<ReadonlyArray<SessionSummary>> =>
     Promise.all((await config.store.listSessions(config.tenantId, options)).map((record) => summarize(config, record)));
 
-export const hasSession = async (id: string, config: KernelConfig = readConfig()): Promise<boolean> => (await loadSession(id, config)) !== undefined;
+export const hasSession = async (id: string, config: KernelConfig): Promise<boolean> => (await loadSession(id, config)) !== undefined;
 
-export const sessionSummary = async (id: string, config: KernelConfig = readConfig()): Promise<SessionSummary | undefined> =>
+export const sessionSummary = async (id: string, config: KernelConfig): Promise<SessionSummary | undefined> =>
 {
     const record = await config.store.getSession(config.tenantId, id);
 
     return record === undefined ? undefined : summarize(config, record);
 };
 
-export const renameSession = async (id: string, title: string, config: KernelConfig = readConfig()): Promise<boolean> =>
+export const renameSession = async (id: string, title: string, config: KernelConfig): Promise<boolean> =>
     title.trim() !== "" && (await config.store.updateSession(config.tenantId, id, { title: title.trim() }, new Date().toISOString())) !== undefined;
 
-export const setSessionFlags = async (id: string, flags: { readonly archived?: boolean; readonly pinned?: boolean }, config: KernelConfig = readConfig()): Promise<boolean> =>
+export const setSessionFlags = async (id: string, flags: { readonly archived?: boolean; readonly pinned?: boolean }, config: KernelConfig): Promise<boolean> =>
 {
     const updated = (await config.store.updateSession(config.tenantId, id, flags, new Date().toISOString())) !== undefined;
 
@@ -100,7 +100,7 @@ export const setSessionFlags = async (id: string, flags: { readonly archived?: b
 };
 
 /** 세션을 지운다. 도는 차례가 있으면 멈추고, 장부의 세션과 사건과 임시 작업 폴더를 지운다 */
-export const deleteSession = async (id: string, config: KernelConfig = readConfig()): Promise<boolean> =>
+export const deleteSession = async (id: string, config: KernelConfig): Promise<boolean> =>
 {
     const record = await config.store.getSession(config.tenantId, id);
 
@@ -132,14 +132,14 @@ const cwdOf = async (id: string, config: KernelConfig): Promise<string | undefin
     return record === undefined ? undefined : (await placesOf(config, record)).cwd;
 };
 
-export const sessionFiles = async (id: string, config: KernelConfig = readConfig()): Promise<ReadonlyArray<FileNode>> =>
+export const sessionFiles = async (id: string, config: KernelConfig): Promise<ReadonlyArray<FileNode>> =>
 {
     const cwd = await cwdOf(id, config);
 
     return cwd === undefined ? [] : fileTree(cwd);
 };
 
-export const readSessionFile = async (id: string, path: string, config: KernelConfig = readConfig()): Promise<FileRead> =>
+export const readSessionFile = async (id: string, path: string, config: KernelConfig): Promise<FileRead> =>
 {
     const cwd = await cwdOf(id, config);
 
@@ -147,7 +147,7 @@ export const readSessionFile = async (id: string, path: string, config: KernelCo
 };
 
 /** 작업 폴더 안의 파일이면 그 절대 경로를, 아니면 `undefined` 를 돌려준다. 그림을 바이트로 낼 때 쓴다 */
-export const sessionFilePath = async (id: string, path: string, config: KernelConfig = readConfig()): Promise<string | undefined> =>
+export const sessionFilePath = async (id: string, path: string, config: KernelConfig): Promise<string | undefined> =>
 {
     const cwd = await cwdOf(id, config);
 
@@ -173,7 +173,7 @@ const startedOf = (events: ReadonlyArray<SessionEvent>): Capabilities | undefine
  *
  * ⚠ 세션도 녹취도 없으면 빈 목록이다.
  */
-export const capabilities = async (config: KernelConfig = readConfig()): Promise<Capabilities> =>
+export const capabilities = async (config: KernelConfig): Promise<Capabilities> =>
 {
     const latest = (await config.store.listSessions(config.tenantId))[0];
     const fromSession = latest === undefined ? undefined : startedOf(await eventsOf(config, latest.id));

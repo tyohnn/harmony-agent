@@ -7,7 +7,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { blankConfig, memoryStore, type OutboundEvent } from "@os-playground/agents";
 import { encodeLine, type RecordingEntry, type SessionEvent } from "@os-playground/session";
 
-import { readConfig, type KernelConfig } from "./config";
+import { localConfig, type KernelConfig } from "./config";
 import { signHook } from "./hooks";
 import { createAgent, hire, type DeploymentSpec } from "./instances";
 import { onDeploymentEvent } from "./outbound";
@@ -60,7 +60,7 @@ beforeAll(() =>
     ];
 
     writeFileSync(join(root, "recordings", "20261105-000000.jsonl"), `${lines.join("\n")}\n`);
-    base = readConfig({ PATH: process.env.PATH, KERNEL_MODE: "replay", KERNEL_REPLAY_SPEED: "0" }, root);
+    base = localConfig({ PATH: process.env.PATH, KERNEL_MODE: "replay", KERNEL_REPLAY_SPEED: "0" }, root);
     stopHearing = onDeploymentEvent((event) =>
     {
         heard.push(event);

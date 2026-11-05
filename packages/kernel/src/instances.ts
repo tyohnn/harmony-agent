@@ -6,7 +6,7 @@ import { dirname, join, relative, sep } from "node:path";
 import { BUILTIN_TOOLS, fitsMemory, mcpChoice, MEMORY_DIR, memoryNote, toolChoice, validMemoryPath, validSchedule, type Agent, type AgentConfig, type AgentVersion, type HookTarget, type Instance, type MemoryActor, type MemoryStore, type ToolChoice } from "@os-playground/agents";
 
 import { startComputer } from "./computers";
-import { ensureTenant, readConfig, type KernelConfig } from "./config";
+import { ensureTenant, type KernelConfig } from "./config";
 import { chooseEnvironment } from "./environments";
 import { seedFolder } from "./workspace";
 
@@ -30,21 +30,21 @@ const storeName = (name: string): string => name.trim().replace(/[\s/\\:]+/g, "-
 
 export const memoryDirOf = (home: string, store: Pick<MemoryStore, "name">): string => join(home, MEMORY_DIR, store.name);
 
-export const createAgent = async (draft: AgentConfig, config: KernelConfig = readConfig(), now: Date = new Date()): Promise<Agent> =>
+export const createAgent = async (draft: AgentConfig, config: KernelConfig, now: Date = new Date()): Promise<Agent> =>
 {
     await ensureTenant(config);
 
     return config.store.createAgent(config.tenantId, { id: randomUUID(), config: draft, now: now.toISOString() });
 };
 
-export const updateAgent = async (id: string, draft: AgentConfig, expectedVersion: number | undefined, config: KernelConfig = readConfig(), now: Date = new Date()): Promise<Agent | "conflict" | undefined> =>
+export const updateAgent = async (id: string, draft: AgentConfig, expectedVersion: number | undefined, config: KernelConfig, now: Date = new Date()): Promise<Agent | "conflict" | undefined> =>
     config.store.updateAgent(config.tenantId, id, draft, now.toISOString(), expectedVersion);
 
-export const listAgents = async (config: KernelConfig = readConfig()): Promise<ReadonlyArray<Agent>> => config.store.listAgents(config.tenantId);
+export const listAgents = async (config: KernelConfig): Promise<ReadonlyArray<Agent>> => config.store.listAgents(config.tenantId);
 
-export const getAgent = async (id: string, config: KernelConfig = readConfig()): Promise<Agent | undefined> => config.store.getAgent(config.tenantId, id);
+export const getAgent = async (id: string, config: KernelConfig): Promise<Agent | undefined> => config.store.getAgent(config.tenantId, id);
 
-export const agentVersions = async (id: string, config: KernelConfig = readConfig()): Promise<ReadonlyArray<AgentVersion>> => config.store.listAgentVersions(config.tenantId, id);
+export const agentVersions = async (id: string, config: KernelConfig): Promise<ReadonlyArray<AgentVersion>> => config.store.listAgentVersions(config.tenantId, id);
 
 /** 배포를 만들 때 사람이 고르는 것. 화면의 「배포 만들기」 폼의 칸이다 */
 export interface DeploymentSpec
@@ -64,7 +64,7 @@ export interface DeploymentSpec
  * 고용한다(화면에서는 「배포 만들기」). 메모리 저장소와 홈 폴더를 새로 세우고 인스턴스를 장부에 적은 뒤 그 배포의 컴퓨터를 세운다.
  * 없는 정의나 없는 버전을 고르거나, 일정(cron · 시간대)을 읽지 못하거나, 없거나 보관한 환경을 고르면 `undefined` 다.
  */
-export const hire = async (agentId: string, spec: DeploymentSpec, config: KernelConfig = readConfig(), now: Date = new Date()): Promise<Instance | undefined> =>
+export const hire = async (agentId: string, spec: DeploymentSpec, config: KernelConfig, now: Date = new Date()): Promise<Instance | undefined> =>
 {
     const agent = await config.store.getAgent(config.tenantId, agentId);
     const pinned = spec.agentVersion === undefined ? undefined : await config.store.getAgentVersion(config.tenantId, agentId, spec.agentVersion);
@@ -106,9 +106,9 @@ export const hire = async (agentId: string, spec: DeploymentSpec, config: Kernel
     return hired;
 };
 
-export const listInstances = async (config: KernelConfig = readConfig(), agentId?: string): Promise<ReadonlyArray<Instance>> => config.store.listInstances(config.tenantId, agentId);
+export const listInstances = async (config: KernelConfig, agentId?: string): Promise<ReadonlyArray<Instance>> => config.store.listInstances(config.tenantId, agentId);
 
-export const getInstance = async (id: string, config: KernelConfig = readConfig()): Promise<Instance | undefined> => config.store.getInstance(config.tenantId, id);
+export const getInstance = async (id: string, config: KernelConfig): Promise<Instance | undefined> => config.store.getInstance(config.tenantId, id);
 
 export interface InstanceMemory
 {
@@ -132,7 +132,7 @@ const actorLabel = (actor: MemoryActor): string =>
 };
 
 /** 인스턴스의 메모리와 그 판. 곁칸이 보인다 */
-export const instanceMemory = async (id: string, config: KernelConfig = readConfig()): Promise<InstanceMemory | undefined> =>
+export const instanceMemory = async (id: string, config: KernelConfig): Promise<InstanceMemory | undefined> =>
 {
     const instance = await getInstance(id, config);
     const store = instance === undefined ? undefined : await config.store.getMemoryStore(config.tenantId, instance.memoryStoreId);

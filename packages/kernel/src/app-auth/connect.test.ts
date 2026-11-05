@@ -7,7 +7,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 
 import { appTurn } from "../app-turn";
 import { callAppTool, installApp } from "../apps";
-import { readConfig, type KernelConfig } from "../config";
+import { localConfig, type KernelConfig } from "../config";
 import type { RunContext } from "../run";
 import { widgetList } from "../widget-calls";
 import { startOAuthApp, type OAuthApp, type OAuthAppOptions } from "../testing/oauth-app";
@@ -64,7 +64,7 @@ beforeAll(() =>
     process.env.KERNEL_APPS = join(root, "apps.json");
     process.env.KERNEL_VAULT_KEY = TEST_KEY;
     process.env.OS_PUBLIC_URL = "http://127.0.0.1:3800";
-    baseConfig = readConfig({ PATH: process.env.PATH, KERNEL_MODE: "replay" }, root);
+    baseConfig = localConfig({ PATH: process.env.PATH, KERNEL_MODE: "replay" }, root);
 });
 
 beforeEach(() =>

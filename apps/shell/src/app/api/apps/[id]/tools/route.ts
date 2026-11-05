@@ -4,6 +4,8 @@ import { auditWidgetTool, callWidgetTool, type WidgetCall } from "@os-playground
 
 import { failureLine, failureResponse } from "@/lib/appFailure";
 
+import { asPerson } from "../../../_lib/kernel";
+
 /**
  * 화면이 부른 도구를 그 앱의 MCP 서버로 넘긴다(`tools/call` · `window.openai.callTool`). 모델을 지나지 않는다.
  *
@@ -30,7 +32,7 @@ const callOf = (body: typeof Body.Type, signal: AbortSignal): WidgetCall => ({
     ...(body.userAgent === undefined ? {} : { userAgent: body.userAgent.slice(0, 200) }),
 });
 
-export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }): Promise<Response>
+export const POST = asPerson(async (request, { params }: { params: Promise<{ id: string }> }, kernel): Promise<Response> =>
 {
     const { id } = await params;
     const body = Schema.decodeUnknownOption(Body)(await request.json().catch(() => null));
@@ -44,9 +46,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
     if (given.stream !== true)
     {
-        const result = await callWidgetTool(id, given.name, given.arguments ?? {}, callOf(given, request.signal));
+        const result = await callWidgetTool(id, given.name, given.arguments ?? {}, callOf(given, request.signal), kernel);
 
-        await auditWidgetTool(id, given.sessionId, given.name, result);
+        await auditWidgetTool(id, given.sessionId, given.name, result, kernel);
 
         return result.ok ? Response.json(result.value) : failureResponse(result.reason);
     }
@@ -67,9 +69,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
                     return;
                 }
             };
-            const result = await callWidgetTool(id, given.name, given.arguments ?? {}, { ...callOf(given, request.signal), onProgress: (progress) => write({ type: "progress", ...progress }) });
+            const result = await callWidgetTool(id, given.name, given.arguments ?? {}, { ...callOf(given, request.signal), onProgress: (progress) => write({ type: "progress", ...progress }) }, kernel);
 
-            await auditWidgetTool(id, given.sessionId, given.name, result);
+            await auditWidgetTool(id, given.sessionId, given.name, result, kernel);
             write(result.ok ? { type: "result", result: result.value } : failureLine(result.reason));
 
             try
@@ -84,4 +86,4 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     });
 
     return new Response(stream, { headers: { "content-type": "application/x-ndjson; charset=utf-8", "cache-control": "no-store" } });
-}
+});

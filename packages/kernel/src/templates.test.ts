@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { memoryStore, validateTemplate, type Template } from "@os-playground/agents";
 import { SEO_GEO_TEAM } from "@os-playground/agents/testing/seo-geo-team";
 
-import { readConfig, type KernelConfig } from "./config";
+import { localConfig, type KernelConfig } from "./config";
 import { listSpace, readDriveFile, writeDriveFile } from "./drive";
 import { createAgent, hire, updateAgent } from "./instances";
 import { openProject } from "./projects";
@@ -107,7 +107,7 @@ beforeAll(async () =>
     mkdirSync(join(root, "recordings"));
 
     const store = memoryStore();
-    const base = readConfig({ PATH: process.env.PATH, KERNEL_MODE: "replay", KERNEL_REPLAY_SPEED: "0" }, root);
+    const base = localConfig({ PATH: process.env.PATH, KERNEL_MODE: "replay", KERNEL_REPLAY_SPEED: "0" }, root);
 
     a = { ...base, store, tenantId: A };
     b = { ...base, store, tenantId: B };

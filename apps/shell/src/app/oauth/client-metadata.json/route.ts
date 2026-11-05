@@ -2,6 +2,8 @@ import { connection } from "next/server";
 
 import { clientMetadata } from "@os-playground/kernel";
 
+import { localSystem } from "../../api/_lib/kernel";
+
 /**
  * 우리 창의 OAuth Client ID Metadata Document(7b-2). CIMD 를 받는 인가 서버는 이 주소를 클라이언트 번호로 보고 이 문서를 가져온다.
  *
@@ -12,5 +14,5 @@ export async function GET(): Promise<Response>
 {
     await connection();
 
-    return Response.json(clientMetadata(), { headers: { "cache-control": "public, max-age=300" } });
+    return Response.json(clientMetadata(localSystem("oauth-metadata")), { headers: { "cache-control": "public, max-age=300" } });
 }

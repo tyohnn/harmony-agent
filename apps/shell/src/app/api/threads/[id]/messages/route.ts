@@ -2,16 +2,18 @@ import { replyInThread } from "@os-playground/kernel";
 
 import { readMessage, toOutgoing } from "@/lib/messageBody";
 
+import { asPerson } from "../../../_lib/kernel";
+
 /**
  * 채널 스레드에 답한다. 주소의 번호는 스레드의 뿌리 메시지다. 부른 에이전트의 세션을 잇거나 새로 열고, 아무도 부르지 않으면
  * 그 스레드에서 마지막으로 부른 세션을 잇는다.
  *
  * ⚠ 받는 이가 없는 스레드(팀장이 없는 팀 채널에서 아무도 부르지 않은 말)에 아무도 부르지 않고 답하면 409 다.
  */
-export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }): Promise<Response>
+export const POST = asPerson(async (request, { params }: { params: Promise<{ id: string }> }, kernel): Promise<Response> =>
 {
     const body = await readMessage(request);
-    const replied = body === undefined ? { kind: "invalid" as const } : await replyInThread((await params).id, toOutgoing(body));
+    const replied = body === undefined ? { kind: "invalid" as const } : await replyInThread((await params).id, toOutgoing(body), kernel);
 
     switch (replied.kind)
     {
@@ -25,4 +27,4 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         case "invalid":
             return Response.json({ error: "보낼 말을 적어 주세요." }, { status: 400 });
     }
-}
+});

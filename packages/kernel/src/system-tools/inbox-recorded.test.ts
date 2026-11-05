@@ -9,7 +9,7 @@ import { Result, Schema } from "effect";
 import { afterAll, describe, expect, it, vi } from "vitest";
 
 import { postToChannel } from "../channels";
-import { findRoot, readConfig } from "../config";
+import { findRoot, localConfig } from "../config";
 import { listInbox } from "../inbox";
 import { createAgent, hire } from "../instances";
 import { createNormalizer } from "../normalize";
@@ -136,7 +136,7 @@ describe("실물 녹취 · 코디네이터가 받은편지함에 보고한다", 
         vi.stubEnv("KERNEL_HOMES", join(scratch, "homes"));
         vi.stubEnv("KERNEL_WORKSPACES", join(scratch, "workspaces"));
 
-        const config = readConfig({ PATH: process.env.PATH, KERNEL_MODE: "replay", KERNEL_REPLAY_SPEED: "0" }, root);
+        const config = localConfig({ PATH: process.env.PATH, KERNEL_MODE: "replay", KERNEL_REPLAY_SPEED: "0" }, root);
         const lead = (await hire((await createAgent(blankConfig("팀장"), config)).id, { name: "팀장" }, config))?.id ?? "";
         const copy = (await hire((await createAgent(blankConfig("카피"), config)).id, { name: "카피" }, config))?.id ?? "";
         const team = await createTeam("마케팅", config);

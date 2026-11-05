@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { DRIVE_FILE_LIMIT, type Actor, type SpaceScope } from "@os-playground/agents";
 
-import { ensureTenant, LOCAL_USER, readConfig } from "./config";
+import { ensureTenant, LOCAL_USER, localConfig } from "./config";
 import { driveFileHistory, listSpace, listSpaces, readDriveFile, writeDriveFile, type DriveCaller } from "./drive";
 import { openProject } from "./projects";
 import { addTeamMember, createTeam, setTeamLead } from "./teams";
@@ -14,7 +14,7 @@ import { hireInLedger, sessionInLedger } from "./testing/fixtures";
  *
  * 마케팅팀: 팀장 에이전트 · 카피 에이전트 · 사람 민지. 가을 캠페인은 마케팅팀이 연 프로젝트다. 조사 에이전트는 팀 밖이다.
  */
-const config = readConfig({ PATH: process.env.PATH, KERNEL_MODE: "replay", KERNEL_REPLAY_SPEED: "0" });
+const config = localConfig({ PATH: process.env.PATH, KERNEL_MODE: "replay", KERNEL_REPLAY_SPEED: "0" });
 
 const agent = (instanceId: string): Actor => ({ type: "instance", instanceId });
 

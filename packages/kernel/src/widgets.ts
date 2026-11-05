@@ -1,7 +1,7 @@
 import { fold, type SessionEvent } from "@os-playground/session";
 
 import { getApp } from "./apps";
-import { readConfig, type KernelConfig } from "./config";
+import { type KernelConfig } from "./config";
 import { sessionGrant, type SessionGrant } from "./grants";
 import { contextOf, loadSession } from "./registry";
 import { sendMessage } from "./turns";
@@ -28,7 +28,7 @@ export type WidgetActionResult = "sent" | "queued" | "saved" | "missing" | "too-
 const widgetOf = (events: ReadonlyArray<SessionEvent>, toolUseId: string): Extract<SessionEvent, { kind: "app.widget" }> | undefined =>
     events.find((event): event is Extract<SessionEvent, { kind: "app.widget" }> => event.kind === "app.widget" && event.toolUseId === toolUseId);
 
-export const widgetAction = async (sessionId: string, toolUseId: string, action: WidgetAction, config: KernelConfig = readConfig()): Promise<WidgetActionResult> =>
+export const widgetAction = async (sessionId: string, toolUseId: string, action: WidgetAction, config: KernelConfig): Promise<WidgetActionResult> =>
 {
     const session = await loadSession(sessionId, config);
     const widget = session === undefined ? undefined : widgetOf(session.events.map((timed) => timed.event), toolUseId);
@@ -67,5 +67,5 @@ export const widgetAction = async (sessionId: string, toolUseId: string, action:
 };
 
 /** 화면에 줄 열쇠. 그 세션이 이 창의 테넌트에 있을 때만 준다 */
-export const widgetGrant = async (appId: string, sessionId: string, config: KernelConfig = readConfig()): Promise<SessionGrant | undefined> =>
+export const widgetGrant = async (appId: string, sessionId: string, config: KernelConfig): Promise<SessionGrant | undefined> =>
     (await config.store.getSession(config.tenantId, sessionId)) === undefined || getApp(appId, config) === undefined ? undefined : sessionGrant(appId, sessionId);

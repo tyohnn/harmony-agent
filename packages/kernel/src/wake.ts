@@ -7,7 +7,7 @@ import { acceptsTrigger, announcesRun, dueAt, hookMessage, outboundEvent, pauses
 import { detachAppEvents } from "./app-events";
 import { stopComputer } from "./computers";
 import type { Upload } from "./attachments";
-import { readConfig, type KernelConfig } from "./config";
+import { type KernelConfig } from "./config";
 import { newHookSecret, verifyHook, type HookHeaders, type HookVerdict } from "./hooks";
 import { publish } from "./outbound";
 import { sendMessage, startInstanceSession, type OutgoingMessage, type StartedSession } from "./turns";
@@ -43,7 +43,7 @@ const openWith = async (deployment: Instance, message: OutgoingMessage, config: 
 export type StatusResult = Instance | "archived" | undefined;
 
 /** 상태를 바꾼다(일시 중지 · 다시 시작 · 보관). 없는 배포는 `undefined`, 보관한 배포는 바꾸지 않고 `archived` 다 */
-export const setDeploymentStatus = async (id: string, action: StatusAction, config: KernelConfig = readConfig(), now: Date = new Date(), reason?: PausedReason): Promise<StatusResult> =>
+export const setDeploymentStatus = async (id: string, action: StatusAction, config: KernelConfig, now: Date = new Date(), reason?: PausedReason): Promise<StatusResult> =>
 {
     const deployment = await config.store.getInstance(config.tenantId, id);
 
@@ -77,7 +77,7 @@ export const setDeploymentStatus = async (id: string, action: StatusAction, conf
 };
 
 /** 웹훅이 오면 새 세션을 열지, 마지막 세션에 이어 말할지 바꾼다 */
-export const setHookTarget = async (id: string, hookTarget: HookTarget, config: KernelConfig = readConfig(), now: Date = new Date()): Promise<StatusResult> =>
+export const setHookTarget = async (id: string, hookTarget: HookTarget, config: KernelConfig, now: Date = new Date()): Promise<StatusResult> =>
     config.store.updateInstance(config.tenantId, id, { hookTarget }, now.toISOString());
 
 /**
@@ -128,7 +128,7 @@ const runOnce = async (deployment: Instance, trigger: RunTrigger, keys: Pick<Dep
  * ⚠ 깨우는 쪽이 늦어도 유예(90초) 안의 마지막 시각 하나만 돈다. 지난 실행은 몰아서 돌리지 않는다.
  * ⚠ 로그인이 들어오기 전이라 이 창의 테넌트 하나만 본다. 여러 테넌트를 돌릴 때는 테넌트마다 부른다.
  */
-export const tick = async (config: KernelConfig = readConfig(), now: Date = new Date(), graceMs: number = GRACE_MS): Promise<ReadonlyArray<DeploymentRun>> =>
+export const tick = async (config: KernelConfig, now: Date = new Date(), graceMs: number = GRACE_MS): Promise<ReadonlyArray<DeploymentRun>> =>
 {
     const runs: Array<DeploymentRun> = [];
 
@@ -190,7 +190,7 @@ const wakeForApps = async (config: KernelConfig, now: Date): Promise<ReadonlyArr
  * 배포를 지금 실행한다(Console 의 「지금 실행」). 초기 메시지로 세션을 열고 수동 실행으로 남긴다.
  * 없는 배포 · 보관한 배포 · 초기 메시지가 없는 배포면 실행을 남기지 않고 `undefined` 다. 멈춘 배포도 지금 실행은 된다.
  */
-export const runDeployment = async (instanceId: string, config: KernelConfig = readConfig(), now: Date = new Date()): Promise<StartedSession | undefined> =>
+export const runDeployment = async (instanceId: string, config: KernelConfig, now: Date = new Date()): Promise<StartedSession | undefined> =>
 {
     const deployment = await config.store.getInstance(config.tenantId, instanceId);
     const message = deployment?.initialMessage;
@@ -272,7 +272,7 @@ export interface WakeEvent
  * ⚠ 본문은 첨부 파일 하나로 붙인다. 배포가 고른 대로 새 세션을 열거나(기본) 마지막 세션에 이어 말한다.
  * ⚠ 같은 사건 번호로 다시 온 사건은 실행을 다시 잡지 않는다(`duplicate`).
  */
-export const wakeByEvent = async (deploymentId: string, event: WakeEvent, config: KernelConfig = readConfig(), now: Date = new Date()): Promise<EventResult> =>
+export const wakeByEvent = async (deploymentId: string, event: WakeEvent, config: KernelConfig, now: Date = new Date()): Promise<EventResult> =>
 {
     const deployment = await config.store.getInstance(config.tenantId, deploymentId);
 
@@ -303,7 +303,7 @@ export type HookResult = { readonly kind: "rejected"; readonly reason: Exclude<H
  * ⚠ 없는 배포 · 비밀을 만들지 않은 배포 · 틀린 서명은 모두 같은 거절(`invalid`)로 답한다. 어느 배포가 있는지 밖에서 알 수 없게 한다.
  * ⚠ 같은 `webhook-id` 로 다시 온 요청은 `duplicate` 다. 보낸 쪽이 다시 보내지 않게 창구는 성공으로 답한다.
  */
-export const receiveHook = async (deploymentId: string, request: { readonly headers: HookHeaders; readonly body: string }, config: KernelConfig = readConfig(), now: Date = new Date()): Promise<HookResult> =>
+export const receiveHook = async (deploymentId: string, request: { readonly headers: HookHeaders; readonly body: string }, config: KernelConfig, now: Date = new Date()): Promise<HookResult> =>
 {
     const secret = await config.store.getHookSecret(config.tenantId, deploymentId);
     const verdict = secret === undefined ? "invalid" : verifyHook(secret, request.headers, request.body, now);
@@ -323,7 +323,7 @@ export const receiveHook = async (deploymentId: string, request: { readonly head
  *
  * ⚠ 비밀은 배포의 칸에 싣지 않는다. 배포 목록을 읽는 화면에 비밀이 흘러가지 않게, 사람이 「보기」를 누를 때만 이 함수로 읽는다.
  */
-export const hookSecret = async (id: string, options: { readonly rotate: boolean }, config: KernelConfig = readConfig(), now: Date = new Date()): Promise<string | undefined> =>
+export const hookSecret = async (id: string, options: { readonly rotate: boolean }, config: KernelConfig, now: Date = new Date()): Promise<string | undefined> =>
 {
     if ((await config.store.getInstance(config.tenantId, id)) === undefined)
     {
@@ -343,22 +343,22 @@ export const hookSecret = async (id: string, options: { readonly rotate: boolean
 };
 
 /** 배포의 실행 기록. 최근 것이 앞이다 */
-export const deploymentRuns = async (id: string, config: KernelConfig = readConfig(), limit = 20): Promise<ReadonlyArray<DeploymentRun>> =>
+export const deploymentRuns = async (id: string, config: KernelConfig, limit = 20): Promise<ReadonlyArray<DeploymentRun>> =>
     config.store.listRuns(config.tenantId, id, limit);
 
 const holder = globalThis as typeof globalThis & { osPlaygroundScheduler?: () => void };
 
 /**
- * 서버 안에서 일정을 깨운다. `intervalMs` 마다 할 일(`jobs`, 기본은 `tick` 하나)을 차례로 부르고, 앞의 깨우기가 아직 돌면 이번 것은
+ * 서버 안에서 일정을 깨운다. `intervalMs` 마다 할 일(`jobs`)을 차례로 부르고, 앞의 깨우기가 아직 돌면 이번 것은
  * 건너뛴다. 할 일 하나가 실패해도 다음 할 일은 돈다. 돌려준 함수로 멈춘다.
  *
  * ⚠ 로컬 개발용이다. 한 프로세스에 하나만 돈다(`globalThis`). 다시 부르면 앞의 것을 멈추고 새로 건다.
  */
-export const startScheduler = (options: { readonly intervalMs?: number; readonly jobs?: ReadonlyArray<() => Promise<unknown>> } = {}): (() => void) =>
+export const startScheduler = (options: { readonly intervalMs?: number; readonly jobs: ReadonlyArray<() => Promise<unknown>> }): (() => void) =>
 {
     holder.osPlaygroundScheduler?.();
 
-    const jobs = options.jobs ?? [() => tick()];
+    const { jobs } = options;
 
     let running = false;
     const timer = setInterval(() =>

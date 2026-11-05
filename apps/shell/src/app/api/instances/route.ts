@@ -3,17 +3,19 @@ import { connection } from "next/server";
 import { listAgents, listInstances } from "@os-playground/kernel";
 import { modelById } from "@os-playground/session";
 
+import { asPerson } from "../_lib/kernel";
+
 /**
  * 고용한 인스턴스의 목록. 새 세션의 「누구에게」 고르기와 에이전트 › 배포 목록이 읽는다.
  *
  * ⚠ 줄마다 정의의 이름 · 지금 버전과, 입력칸의 기본값으로 쓸 모델 · 노력 · 권한 방식을 함께 준다. 정의의 모델은 API 의 모델
  *    번호(`claude-opus-5-5`)라 입력칸의 열쇠(`opus-5.5`)로 바꿔 준다.
  */
-export async function GET(): Promise<Response>
+export const GET = asPerson(async (_request, _context: unknown, kernel): Promise<Response> =>
 {
     await connection();
 
-    const [instances, agents] = await Promise.all([listInstances(), listAgents()]);
+    const [instances, agents] = await Promise.all([listInstances(kernel), listAgents(kernel)]);
 
     return Response.json(instances.flatMap((instance) =>
     {
@@ -34,4 +36,4 @@ export async function GET(): Promise<Response>
                 ...(agent.config.permission_mode === undefined ? {} : { mode: agent.config.permission_mode }),
             }];
     }));
-}
+});

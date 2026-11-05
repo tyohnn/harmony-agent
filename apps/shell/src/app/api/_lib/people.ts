@@ -1,4 +1,4 @@
-import { listInstances, LOCAL_USER, type Actor, type Team } from "@os-playground/kernel";
+import { listInstances, LOCAL_USER, type Actor, type KernelConfig, type Team } from "@os-playground/kernel";
 
 import type { ActorNames } from "@/lib/drive";
 
@@ -8,9 +8,9 @@ import type { ActorNames } from "@/lib/drive";
  * ⚠ 조직의 사람은 지금 창의 사람(`LOCAL_USER`) 하나다. 로그인이 들어와 사람이 여럿이 되면 장부의 사람 목록에서 찾는다.
  * ⚠ 이름을 찾지 못한 배포는 지운 배포다. 팀원 명단과 판은 배포가 사라진 뒤에도 남을 수 있다.
  */
-export const actorNames = async (): Promise<ActorNames> =>
+export const actorNames = async (kernel: KernelConfig): Promise<ActorNames> =>
 {
-    const instances = await listInstances();
+    const instances = await listInstances(kernel);
 
     return { users: { [LOCAL_USER.id]: LOCAL_USER.name }, instances: Object.fromEntries(instances.map((instance) => [instance.id, instance.name])) };
 };

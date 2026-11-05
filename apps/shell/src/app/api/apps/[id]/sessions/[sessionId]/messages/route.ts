@@ -2,6 +2,8 @@ import { connection } from "next/server";
 
 import { appMessages } from "@os-playground/kernel";
 
+import { appKernel, callerOf, type SessionParams } from "../../../../../_lib/appApi";
+
 /**
  * 읽기 API. 앱이 세션의 대화를 장부에서 읽는다. 머리 `Authorization: Bearer <토큰>` 의 토큰은 그 앱 · 그 세션의 것이어야 한다.
  *
@@ -9,13 +11,13 @@ import { appMessages } from "@os-playground/kernel";
  *    답까지 돌려준다(`@os-playground/apps` 의 `conversationFor`).
  * ⚠ 이 주소는 커널의 `messagesUrl` 이 만들어 웹훅과 도구 호출에 싣는다. 라우트를 옮기면 그 함수도 고친다.
  */
-export async function GET(request: Request, { params }: { params: Promise<{ id: string; sessionId: string }> }): Promise<Response>
+export async function GET(request: Request, context: SessionParams): Promise<Response>
 {
     await connection();
 
-    const { id, sessionId } = await params;
-    const token = /^Bearer\s+(.+)$/i.exec(request.headers.get("authorization") ?? "")?.[1] ?? "";
-    const read = await appMessages(id, sessionId, token);
+    const caller = await callerOf(request, context);
+    const { appId: id, sessionId } = caller;
+    const read = await appMessages(id, sessionId, caller.token, appKernel(caller));
 
     if (!read.ok)
     {

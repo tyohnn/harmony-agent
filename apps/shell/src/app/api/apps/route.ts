@@ -3,6 +3,8 @@ import { Option, Schema } from "effect";
 
 import { grantedPermissions, installApp, installWithConsent, listApps } from "@os-playground/kernel";
 
+import { asPerson } from "../_lib/kernel";
+
 /**
  * 설치한 앱의 목록과 앱 설치. 설치는 매니페스트(앱 번호 · 이름 · MCP 서버 주소 · 웹훅 · 권한)를 받는다.
  *
@@ -13,30 +15,30 @@ import { grantedPermissions, installApp, installWithConsent, listApps } from "@o
  */
 const Consented = Schema.Struct({ manifest: Schema.Unknown, granted: Schema.Array(Schema.String) });
 
-export async function GET(): Promise<Response>
+export const GET = asPerson(async (_request, _context: unknown, kernel): Promise<Response> =>
 {
     await connection();
 
-    return Response.json(await Promise.all(listApps().map(async (app) => ({ ...app, granted: await grantedPermissions(app) }))));
-}
+    return Response.json(await Promise.all(listApps(kernel).map(async (app) => ({ ...app, granted: await grantedPermissions(app, kernel) }))));
+});
 
-export async function POST(request: Request): Promise<Response>
+export const POST = asPerson(async (request, _context: unknown, kernel): Promise<Response> =>
 {
     const body: unknown = await request.json().catch(() => null);
     const consented = Schema.decodeUnknownOption(Consented)(body);
 
     if (Option.isSome(consented))
     {
-        const installed = await installWithConsent(consented.value.manifest, consented.value.granted);
+        const installed = await installWithConsent(consented.value.manifest, consented.value.granted, kernel);
 
         return installed.ok
             ? Response.json({ ...installed.manifest, granted: installed.grant.permissions }, { status: 201 })
             : Response.json({ error: installed.reason }, { status: 400 });
     }
 
-    const result = installApp(body);
+    const result = installApp(body, kernel);
 
     return result.ok
-        ? Response.json({ ...result.manifest, granted: await grantedPermissions(result.manifest) }, { status: 201 })
+        ? Response.json({ ...result.manifest, granted: await grantedPermissions(result.manifest, kernel) }, { status: 201 })
         : Response.json({ error: result.reason }, { status: 400 });
-}
+});

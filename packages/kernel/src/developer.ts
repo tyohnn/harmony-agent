@@ -5,7 +5,7 @@ import type { SessionRecord } from "@os-playground/agents";
 
 import { withGrants } from "./app-consent";
 import { getApp } from "./apps";
-import { readConfig, type KernelConfig } from "./config";
+import { type KernelConfig } from "./config";
 
 /**
  * 개발자 대시보드의 기록(9단계). 앱 개발자가 쌓인 대화에서 제 앱이 어떻게 쓰였는지 본다. 실행 중의 앱 API(7단계의 열쇠)와 따로 선다.
@@ -56,7 +56,7 @@ const allSessions = async (config: KernelConfig): Promise<ReadonlyArray<SessionR
 /**
  * 앱 하나의 개발자 기록. 설치하지 않은 앱은 `undefined` 다. 가명은 기본으로 켜고, `pseudonymize: false` 는 조직의 사람이 자기 화면에서만 쓴다.
  */
-export const developerRecords = async (appId: string, options: { readonly pseudonymize?: boolean } = {}, config: KernelConfig = readConfig(), env: NodeJS.ProcessEnv = process.env): Promise<DeveloperRecords | undefined> =>
+export const developerRecords = async (appId: string, options: { readonly pseudonymize?: boolean } = {}, config: KernelConfig, env: NodeJS.ProcessEnv = process.env): Promise<DeveloperRecords | undefined> =>
 {
     const installed = getApp(appId, config);
 

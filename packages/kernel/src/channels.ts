@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { CHANNEL_MESSAGE_LIMIT, channelAgents, coordinatedChannels, coordinatorOf, replyOf, routeOf, type Actor, type Callable, type ChannelMessage, type ChannelScope, type Project, type Route } from "@os-playground/agents";
 
 import { listSessions, type SessionSummary } from "./catalog";
-import { ensureTenant, LOCAL_USER, readConfig, type KernelConfig } from "./config";
+import { ensureTenant, LOCAL_USER, type KernelConfig } from "./config";
 import { sendMessage, startInstanceSession, startSession, type OutgoingMessage } from "./turns";
 
 /**
@@ -116,7 +116,7 @@ const replyOfSession = (session: SessionSummary, names: ReadonlyMap<string, stri
 const byStart = (left: SessionSummary, right: SessionSummary): number => left.startedAt.localeCompare(right.startedAt);
 
 /** 채널 본문과 메시지마다의 스레드. 그 테넌트에 없는 채널이면 `undefined` 다 */
-export const channelFeed = async (channel: ChannelScope, config: KernelConfig = readConfig()): Promise<ChannelFeed | undefined> =>
+export const channelFeed = async (channel: ChannelScope, config: KernelConfig): Promise<ChannelFeed | undefined> =>
 {
     const context = await contextOf(channel, config);
 
@@ -177,7 +177,7 @@ const fits = (text: string): boolean => text.trim() !== "" && text.length <= CHA
  * 채널 본문에 말을 남긴다. 받는 이가 있으면 그 메시지 아래 스레드에 받는 이의 세션을 연다.
  * 그 테넌트에 없는 채널이면 `missing`, 빈 말이나 너무 긴 말이면 `invalid` 다.
  */
-export const postToChannel = async (channel: ChannelScope, message: OutgoingMessage, config: KernelConfig = readConfig(), now: Date = new Date()): Promise<Posted> =>
+export const postToChannel = async (channel: ChannelScope, message: OutgoingMessage, config: KernelConfig, now: Date = new Date()): Promise<Posted> =>
 {
     if (!fits(message.text))
     {
@@ -213,7 +213,7 @@ export type Replied =
  * 스레드에 답한다. 부른 구성원의 세션을 잇거나 새로 열고, 아무도 부르지 않으면 그 스레드에서 마지막으로 부른 세션을 잇는다.
  * 없는 메시지면 `missing`, 받는 이가 없으면 `nobody` 다.
  */
-export const replyInThread = async (messageId: string, message: OutgoingMessage, config: KernelConfig = readConfig()): Promise<Replied> =>
+export const replyInThread = async (messageId: string, message: OutgoingMessage, config: KernelConfig): Promise<Replied> =>
 {
     if (!fits(message.text))
     {
@@ -253,7 +253,7 @@ export const replyInThread = async (messageId: string, message: OutgoingMessage,
  * 그 배포를 스레드에 부른다. 그 스레드에 그 배포의 세션이 있으면 잇고, 없으면 연다. 세션은 (스레드, 배포)마다 하나다.
  * 코디네이터가 일을 넘기는 도구(10c)가 멘션 없이 부르는 길이다. 그 채널의 구성원이 아니거나 없는 메시지면 `missing` 이다.
  */
-export const callIntoThread = async (messageId: string, instanceId: string, message: OutgoingMessage, config: KernelConfig = readConfig()): Promise<Replied> =>
+export const callIntoThread = async (messageId: string, instanceId: string, message: OutgoingMessage, config: KernelConfig): Promise<Replied> =>
 {
     if (!fits(message.text))
     {
@@ -282,11 +282,11 @@ export const callIntoThread = async (messageId: string, instanceId: string, mess
 };
 
 /** 채널 본문의 메시지를 남긴 차례로 읽는다. 채널을 읽고 찾는 도구(10c)가 쓴다. 그 테넌트에 없는 채널이면 빈 목록이다 */
-export const channelMessages = async (channel: ChannelScope, config: KernelConfig = readConfig()): Promise<ReadonlyArray<ChannelMessage>> =>
+export const channelMessages = async (channel: ChannelScope, config: KernelConfig): Promise<ReadonlyArray<ChannelMessage>> =>
     config.store.listChannelMessages(config.tenantId, channel);
 
 /** 그 배포가 코디네이터인 채널(팀장인 팀 · 진행 담당인 프로젝트) */
-export const coordinatedBy = async (instanceId: string, config: KernelConfig = readConfig()): Promise<ReadonlyArray<ChannelScope>> =>
+export const coordinatedBy = async (instanceId: string, config: KernelConfig): Promise<ReadonlyArray<ChannelScope>> =>
 {
     const [teams, projects] = await Promise.all([config.store.listTeams(config.tenantId), config.store.listProjects(config.tenantId)]);
 

@@ -3,6 +3,8 @@ import { Option, Schema } from "effect";
 import { Actor } from "@os-playground/agents";
 import { setProjectCoordinator } from "@os-playground/kernel";
 
+import { asPerson } from "../../../_lib/kernel";
+
 /**
  * 진행 담당을 바꾸거나 비운다(`coordinator: null`). 함께하는 팀의 팀원이나 초대한 이 가운데서 고른다.
  *
@@ -10,7 +12,7 @@ import { setProjectCoordinator } from "@os-playground/kernel";
  */
 const Body = Schema.Struct({ coordinator: Schema.NullOr(Actor) });
 
-export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }): Promise<Response>
+export const PUT = asPerson(async (request, { params }: { params: Promise<{ id: string }> }, kernel): Promise<Response> =>
 {
     const body = Schema.decodeUnknownOption(Body)(await request.json().catch(() => null));
 
@@ -19,7 +21,7 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
         return Response.json({ error: "진행 담당을 골라 주세요." }, { status: 400 });
     }
 
-    const project = await setProjectCoordinator((await params).id, body.value.coordinator);
+    const project = await setProjectCoordinator((await params).id, body.value.coordinator, kernel);
 
     if (project === "outsider")
     {
@@ -27,4 +29,4 @@ export async function PUT(request: Request, { params }: { params: Promise<{ id: 
     }
 
     return project === undefined ? Response.json({ error: "프로젝트가 없어요." }, { status: 404 }) : Response.json(project);
-}
+});

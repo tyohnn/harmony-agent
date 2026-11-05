@@ -7,7 +7,7 @@ import { afterAll, describe, expect, it } from "vitest";
 
 import { composePrompt, imageBlocks, saveAttachments } from "./attachments";
 import { parseNumstat, workspaceChanges } from "./changes";
-import { readConfig } from "./config";
+import { localConfig } from "./config";
 import { insideWorkspace, readWorkspaceFile } from "./files";
 import { sdkOptions } from "./real";
 
@@ -81,8 +81,8 @@ describe("작업 폴더의 파일", () =>
 
 describe("입력칸에서 고른 것", () =>
 {
-    const direct = readConfig({ PATH: "", CLAUDE_API_KEY: "k" }, "/");
-    const gateway = readConfig({ PATH: "", AI_GATEWAY_API_KEY: "g" }, "/");
+    const direct = localConfig({ PATH: "", CLAUDE_API_KEY: "k" }, "/");
+    const gateway = localConfig({ PATH: "", AI_GATEWAY_API_KEY: "g" }, "/");
 
     it("고른 모델은 열쇠의 길에 맞는 이름으로 넘기고, 고르지 않으면 설정의 모델을 쓴다", () =>
     {

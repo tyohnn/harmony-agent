@@ -1,5 +1,7 @@
 import { receiveAppEvent } from "@os-playground/kernel";
 
+import { localSystem } from "../../../../_lib/kernel";
+
 /**
  * 설치한 앱의 MCP Events 콜백(8b). 앱이 Standard Webhooks 로 서명해 보낸 확인 요청과 사건을 받는다(`receiveAppEvent`).
  * 서명의 비밀은 그 구독을 만들 때 우리가 앱에 넘긴 것이다.
@@ -38,7 +40,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     const result = await receiveAppEvent(id, subscriptionId, {
         headers: { id: request.headers.get("webhook-id"), timestamp: request.headers.get("webhook-timestamp"), signature: request.headers.get("webhook-signature") },
         body,
-    });
+    }, localSystem("app-event"));
 
     switch (result.kind)
     {

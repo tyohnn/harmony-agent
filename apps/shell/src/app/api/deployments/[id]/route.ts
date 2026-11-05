@@ -2,6 +2,8 @@ import { Option, Schema } from "effect";
 
 import { setDeploymentEnvironment, setHookTarget } from "@os-playground/kernel";
 
+import { asPerson } from "../../_lib/kernel";
+
 /**
  * 배포 하나를 고친다. 웹훅이 오면 새 세션을 열지(`new_session`), 마지막 세션에 이어 말할지(`latest_session`)와, 배포가 가리키는 환경을
  * 바꾼다. 둘 가운데 하나를 준다.
@@ -14,7 +16,7 @@ const Patch = Schema.Union([
     Schema.Struct({ environmentId: Schema.String }),
 ]);
 
-export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }): Promise<Response>
+export const PATCH = asPerson(async (request, { params }: { params: Promise<{ id: string }> }, kernel): Promise<Response> =>
 {
     const body = Schema.decodeUnknownOption(Patch)(await request.json().catch(() => null));
 
@@ -24,7 +26,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     }
 
     const { id } = await params;
-    const updated = "environmentId" in body.value ? await setDeploymentEnvironment(id, body.value.environmentId) : await setHookTarget(id, body.value.hookTarget);
+    const updated = "environmentId" in body.value ? await setDeploymentEnvironment(id, body.value.environmentId, kernel) : await setHookTarget(id, body.value.hookTarget, kernel);
 
     switch (updated)
     {
@@ -39,4 +41,4 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
         default:
             return Response.json(updated);
     }
-}
+});

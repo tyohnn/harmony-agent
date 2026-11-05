@@ -7,14 +7,14 @@ import { listApps } from "./apps";
 import { saveAttachments, type Upload } from "./attachments";
 import { workspaceChanges } from "./changes";
 import { startComputer } from "./computers";
-import { ensureTenant, readConfig, type KernelConfig, type KernelMode } from "./config";
+import { ensureTenant, type KernelConfig, type KernelMode } from "./config";
 import { environmentForSession } from "./environments";
 import { definitionOptions, pullMemory, pushMemory } from "./instances";
 import { runReal } from "./real";
 import { findRecording, openRecorder } from "./recordings";
 import { briefingFor } from "./channel-briefing";
 import { recordThreadTurn } from "./channel-wake";
-import { bindingOf, contextOf, live, loadSession, persister, placesOf, sdkVersion, type LiveSession, type PreparedMessage, type QueuedItem, type TurnHandle } from "./registry";
+import { bindingOf, contextOf, live, liveIn, loadSession, persister, placesOf, sdkVersion, type LiveSession, type PreparedMessage, type QueuedItem, type TurnHandle } from "./registry";
 import { runReplay } from "./replay";
 import type { RunContext } from "./run";
 import { replayedTools, systemToolNames, systemTurn } from "./system-tools/turn";
@@ -251,7 +251,7 @@ export interface StartOptions
     readonly agentVersion?: number;
 }
 
-export const startSession = async (message: OutgoingMessage, config: KernelConfig = readConfig(), options: StartOptions = {}): Promise<StartedSession> =>
+export const startSession = async (message: OutgoingMessage, config: KernelConfig, options: StartOptions = {}): Promise<StartedSession> =>
 {
     const id = randomUUID();
     const now = new Date();
@@ -270,6 +270,7 @@ export const startSession = async (message: OutgoingMessage, config: KernelConfi
 
     const session: LiveSession = {
         id,
+        tenantId: config.tenantId,
         mode: config.mode,
         prompt: message.text,
         places,
@@ -295,7 +296,7 @@ export const startSession = async (message: OutgoingMessage, config: KernelConfi
 export const startInstanceSession = async (
     instanceId: string,
     message: OutgoingMessage,
-    config: KernelConfig = readConfig(),
+    config: KernelConfig,
     options: Pick<StartOptions, "projectId" | "threadId"> = {},
 ): Promise<StartedSession | undefined> =>
 {
@@ -316,7 +317,7 @@ export const startInstanceSession = async (
 export type SendResult = "sent" | "queued" | "missing";
 
 /** 세션에 이어 말한다. 도는 차례가 있으면 대기열에 세운다 */
-export const sendMessage = async (id: string, message: OutgoingMessage, config: KernelConfig = readConfig()): Promise<SendResult> =>
+export const sendMessage = async (id: string, message: OutgoingMessage, config: KernelConfig): Promise<SendResult> =>
 {
     const session = await loadSession(id, config);
 
@@ -350,9 +351,9 @@ export const sendMessage = async (id: string, message: OutgoingMessage, config: 
 };
 
 /** 도는 차례를 멈춘다. 도는 차례가 없으면 `false` */
-export const interruptSession = async (id: string): Promise<boolean> =>
+export const interruptSession = async (id: string, config: KernelConfig): Promise<boolean> =>
 {
-    const turn = live().get(id)?.turn;
+    const turn = liveIn(config, id)?.turn;
 
     if (turn === undefined)
     {
@@ -375,9 +376,9 @@ const STOP_TIMEOUT_MS = 5000;
  *    끝난) 작업일 때, SDK 가 거절하거나 5초 안에 답하지 않을 때다. SDK 는 입력이 닫힌 뒤의 요청을 말없이 버려서 답이 영영 오지
  *    않으므로 기다림에 끝을 둔다.
  */
-export const stopTask = async (id: string, taskId: string): Promise<boolean> =>
+export const stopTask = async (id: string, taskId: string, config: KernelConfig): Promise<boolean> =>
 {
-    const stop = live().get(id)?.turn?.stopTask;
+    const stop = liveIn(config, id)?.turn?.stopTask;
 
     if (stop === undefined)
     {
@@ -401,9 +402,9 @@ export const stopTask = async (id: string, taskId: string): Promise<boolean> =>
 };
 
 /** 대기열에서 말을 뺀다 */
-export const unqueue = (id: string, queueId: string): boolean =>
+export const unqueue = (id: string, queueId: string, config: KernelConfig): boolean =>
 {
-    const session = live().get(id);
+    const session = liveIn(config, id);
     const index = session?.queue.findIndex((item) => item.queueId === queueId) ?? -1;
 
     if (session === undefined || index === -1)
@@ -418,9 +419,9 @@ export const unqueue = (id: string, queueId: string): boolean =>
 };
 
 /** 대기열의 말을 맨 앞으로 옮기고 도는 차례를 멈춰 바로 보낸다 */
-export const sendNow = async (id: string, queueId: string): Promise<boolean> =>
+export const sendNow = async (id: string, queueId: string, config: KernelConfig): Promise<boolean> =>
 {
-    const session = live().get(id);
+    const session = liveIn(config, id);
     const index = session?.queue.findIndex((item) => item.queueId === queueId) ?? -1;
 
     if (session === undefined || index === -1)
@@ -435,7 +436,7 @@ export const sendNow = async (id: string, queueId: string): Promise<boolean> =>
         session.queue.unshift(item);
     }
 
-    await interruptSession(id);
+    await interruptSession(id, config);
 
     return true;
 };

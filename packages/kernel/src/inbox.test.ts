@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { memoryStore } from "@os-playground/agents";
 
-import { ensureTenant, readConfig, type KernelConfig } from "./config";
+import { ensureTenant, localConfig, type KernelConfig } from "./config";
 import { listInbox, postToInbox, readNotification } from "./inbox";
 import { hireInLedger, sessionInLedger } from "./testing/fixtures";
 
@@ -14,7 +14,7 @@ const NOW = new Date("2026-11-05T09:00:00.000Z");
 
 beforeEach(async () =>
 {
-    config = { ...readConfig({ PATH: process.env.PATH, KERNEL_MODE: "replay" }), store: memoryStore() };
+    config = { ...localConfig({ PATH: process.env.PATH, KERNEL_MODE: "replay" }), store: memoryStore() };
     await ensureTenant(config);
 });
 

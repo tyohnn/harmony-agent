@@ -11,7 +11,7 @@ import { encodeLine, type RecordingEntry, type SessionEvent, type TurnOptions } 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { appResource, callAppTool, installApp, listApps, uninstallApp } from "./apps";
-import { readConfig, type KernelConfig } from "./config";
+import { localConfig, type KernelConfig } from "./config";
 import { appMessages, grantToken, SESSION_META } from "./grants";
 import { flushSession, forgetSessions, setSessionFlags, startSession, subscribe } from "./sessions";
 import { widgetAction } from "./widgets";
@@ -121,7 +121,7 @@ beforeAll(async () =>
     ];
 
     writeFileSync(join(root, "recordings", "20261105-000000.jsonl"), `${lines.join("\n")}\n`);
-    config = readConfig({ PATH: process.env.PATH, KERNEL_MODE: "replay", KERNEL_REPLAY_SPEED: "0" }, root);
+    config = localConfig({ PATH: process.env.PATH, KERNEL_MODE: "replay", KERNEL_REPLAY_SPEED: "0" }, root);
 
     server = createServer((request, response) =>
     {

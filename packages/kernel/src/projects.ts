@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { canCoordinate, planProject, type Actor, type Project, type ProjectSpec } from "@os-playground/agents";
 
 import { listSessions, type SessionSummary } from "./catalog";
-import { ensureTenant, readConfig, type KernelConfig } from "./config";
+import { ensureTenant, type KernelConfig } from "./config";
 import { startSession, type OutgoingMessage } from "./turns";
 
 /**
@@ -19,11 +19,11 @@ import { startSession, type OutgoingMessage } from "./turns";
  */
 export type { Project, ProjectMessage } from "@os-playground/agents";
 
-export const getProject = async (id: string, config: KernelConfig = readConfig()): Promise<Project | undefined> => config.store.getProject(config.tenantId, id);
+export const getProject = async (id: string, config: KernelConfig): Promise<Project | undefined> => config.store.getProject(config.tenantId, id);
 
-export const listProjects = async (config: KernelConfig = readConfig()): Promise<ReadonlyArray<Project>> => config.store.listProjects(config.tenantId);
+export const listProjects = async (config: KernelConfig): Promise<ReadonlyArray<Project>> => config.store.listProjects(config.tenantId);
 
-export const createProject = async (name: string, config: KernelConfig = readConfig(), now: Date = new Date()): Promise<Project> =>
+export const createProject = async (name: string, config: KernelConfig, now: Date = new Date()): Promise<Project> =>
 {
     await ensureTenant(config);
 
@@ -52,7 +52,7 @@ export type OpenedProject =
  * 팀과 함께 프로젝트를 연다. 연 팀은 참여한 팀의 맨 앞에 서고, 프로젝트 공간이 조직 드라이브 바로 아래에 함께 선다.
  * 무엇을 받아들이는지는 도메인의 `planProject` 가 정한다.
  */
-export const openProject = async (spec: ProjectOpening, config: KernelConfig = readConfig(), now: Date = new Date()): Promise<OpenedProject> =>
+export const openProject = async (spec: ProjectOpening, config: KernelConfig, now: Date = new Date()): Promise<OpenedProject> =>
 {
     await ensureTenant(config);
 
@@ -85,11 +85,11 @@ export const openProject = async (spec: ProjectOpening, config: KernelConfig = r
 };
 
 /** 조직의 사람이나 에이전트를 프로젝트에 따로 초대한다. 그 프로젝트 공간을 읽고 쓰게 되고, 진행 담당으로 고를 수 있다 */
-export const inviteToProject = async (id: string, invitee: Actor, config: KernelConfig = readConfig(), now: Date = new Date()): Promise<Project | undefined> =>
+export const inviteToProject = async (id: string, invitee: Actor, config: KernelConfig, now: Date = new Date()): Promise<Project | undefined> =>
     config.store.inviteToProject(config.tenantId, id, invitee, now.toISOString());
 
 /** 진행 담당을 바꾸거나 비운다(`null`). 참여한 팀의 팀원이나 초대받은 이가 아니면 `outsider` 다 */
-export const setProjectCoordinator = async (id: string, coordinator: Actor | null, config: KernelConfig = readConfig()): Promise<Project | "outsider" | undefined> =>
+export const setProjectCoordinator = async (id: string, coordinator: Actor | null, config: KernelConfig): Promise<Project | "outsider" | undefined> =>
 {
     const project = await getProject(id, config);
 
@@ -106,11 +106,11 @@ export const setProjectCoordinator = async (id: string, coordinator: Actor | nul
     return config.store.setProjectCoordinator(config.tenantId, id, coordinator);
 };
 
-export const updateProject = async (id: string, change: { readonly name?: string; readonly pinned?: boolean }, config: KernelConfig = readConfig()): Promise<Project | undefined> =>
+export const updateProject = async (id: string, change: { readonly name?: string; readonly pinned?: boolean }, config: KernelConfig): Promise<Project | undefined> =>
     config.store.updateProject(config.tenantId, id, { ...(change.name === undefined ? {} : { name: change.name.trim() }), ...(change.pinned === undefined ? {} : { pinned: change.pinned }) });
 
 /** 코디네이터에게 말한다. 그 말로 프로젝트의 스레드를 하나 열고, 말과 스레드를 프로젝트에 적는다 */
-export const tellCoordinator = async (id: string, message: OutgoingMessage, config: KernelConfig = readConfig(), now: Date = new Date()): Promise<string | undefined> =>
+export const tellCoordinator = async (id: string, message: OutgoingMessage, config: KernelConfig, now: Date = new Date()): Promise<string | undefined> =>
 {
     const project = await getProject(id, config);
 
@@ -126,7 +126,7 @@ export const tellCoordinator = async (id: string, message: OutgoingMessage, conf
     return started.id;
 };
 
-export const projectThreads = async (id: string, config: KernelConfig = readConfig()): Promise<ReadonlyArray<SessionSummary>> => listSessions(config, { projectId: id });
+export const projectThreads = async (id: string, config: KernelConfig): Promise<ReadonlyArray<SessionSummary>> => listSessions(config, { projectId: id });
 
 /** 코디네이터의 대화 한 줄. 사람이 한 말이거나 스레드의 소식이다 */
 export type CoordinatorLine =

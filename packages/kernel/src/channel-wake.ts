@@ -2,7 +2,7 @@ import { appendDigest, digestPath, latestRunIn, localDay, SUMMARY_PATH, threadDo
 import type { SessionEvent, TurnOptions } from "@os-playground/session";
 
 import { allChannels, channelRhythm, readChannelFile, sessionLines, threadOfSession, threadSessions, timelineOf, writeChannelFile, type ChannelInfo, type Timeline } from "./channel-context";
-import { LOCAL_USER, readConfig, type KernelConfig } from "./config";
+import { LOCAL_USER, type KernelConfig } from "./config";
 import { wakeByEvent, type EventResult, type WakeEvent } from "./wake";
 
 /**
@@ -148,7 +148,7 @@ const appendToDigest = async (info: ChannelInfo, path: string, turn: FinishedTur
  * 스레드 세션의 마지막 차례를 그날 일지와 스레드 파일에 쓴다. 채널 스레드의 세션이 아니거나 마지막 차례가 답 없이 끝났으면(실패 ·
  * 멈춤) `undefined` 다.
  */
-export const writeThreadRecord = async (sessionId: string, config: KernelConfig = readConfig(), now: Date = new Date()): Promise<ThreadRecord | undefined> =>
+export const writeThreadRecord = async (sessionId: string, config: KernelConfig, now: Date = new Date()): Promise<ThreadRecord | undefined> =>
 {
     const thread = await threadOfSession(sessionId, config);
 
@@ -229,7 +229,7 @@ export interface RecordedTurn
 }
 
 /** 스레드 세션의 차례가 끝났을 때 부른다. 일지와 스레드 파일을 쓰고 그 채널의 코디네이터를 깨운다 */
-export const recordThreadTurn = async (sessionId: string, config: KernelConfig = readConfig(), now: Date = new Date()): Promise<RecordedTurn | undefined> =>
+export const recordThreadTurn = async (sessionId: string, config: KernelConfig, now: Date = new Date()): Promise<RecordedTurn | undefined> =>
 {
     const record = await writeThreadRecord(sessionId, config, now);
     const coordinator = record?.info.coordinator;
@@ -266,7 +266,7 @@ export interface DailyWake
  * 하루 한 번 깨운다. 코디네이터가 있는 채널마다 그 채널의 일정(`.channel/설정.json`, 없으면 서울의 밤 11시 50분)에서 지금 돌 시각을
  * 찾고, 그날 일지가 있으면 코디네이터를 깨운다. 서버 안의 시계(`scheduler.ts`)가 배포의 `tick` 과 함께 부른다.
  */
-export const tickChannelDays = async (config: KernelConfig = readConfig(), now: Date = new Date(), graceMs: number = GRACE_MS): Promise<ReadonlyArray<DailyWake>> =>
+export const tickChannelDays = async (config: KernelConfig, now: Date = new Date(), graceMs: number = GRACE_MS): Promise<ReadonlyArray<DailyWake>> =>
 {
     const woken: Array<DailyWake> = [];
 

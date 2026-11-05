@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { chosenPermissions, consentItems, effectivePermissions, grantedApp, type AppCall, type AppGrant, type AppManifest, type AppPermission, type ConsentItem, type ManifestResult, type NewAppCall } from "@os-playground/apps";
 
 import { getApp, installApp, type AppResult } from "./apps";
-import { ensureTenant, readConfig, type KernelConfig } from "./config";
+import { ensureTenant, type KernelConfig } from "./config";
 
 /**
  * 설치할 때의 동의와 앱이 한 일의 기록(9단계). 동의의 규칙은 `@os-playground/apps` 의 `consent.ts` 가, 기록의 모양은 `audit.ts` 가 정한다.
@@ -12,14 +12,14 @@ import { ensureTenant, readConfig, type KernelConfig } from "./config";
  * ⚠ **설치한 앱은 아직 파일이고 동의는 장부에 있다.** 앱을 지우면 그 앱의 동의도 지운다(`removeApp`). 같은 번호로 다시 설치하면 처음부터 동의받는다.
  * ⚠ 매니페스트만 보낸 설치(7 · 8단계의 API)는 동의를 적지 않는다. 그 앱은 7 · 8단계에 허용하던 권한만 갖는다.
  */
-export const appGrantOf = async (appId: string, config: KernelConfig = readConfig()): Promise<AppGrant | undefined> => config.store.getAppGrant(config.tenantId, appId);
+export const appGrantOf = async (appId: string, config: KernelConfig): Promise<AppGrant | undefined> => config.store.getAppGrant(config.tenantId, appId);
 
 /** 앱이 지금 가진 권한. 매니페스트가 청한 것 가운데 동의한 것이다 */
-export const grantedPermissions = async (app: Pick<AppManifest, "id" | "permissions">, config: KernelConfig = readConfig()): Promise<ReadonlyArray<AppPermission>> =>
+export const grantedPermissions = async (app: Pick<AppManifest, "id" | "permissions">, config: KernelConfig): Promise<ReadonlyArray<AppPermission>> =>
     effectivePermissions(app.permissions, await appGrantOf(app.id, config));
 
 /** 매니페스트의 권한을 지금 가진 권한으로 바꾼 앱. 읽기 범위와 깨우기 판정이 이 앱을 본다 */
-export const withGrants = async <T extends Pick<AppManifest, "id" | "permissions">>(app: T, config: KernelConfig = readConfig()): Promise<T> =>
+export const withGrants = async <T extends Pick<AppManifest, "id" | "permissions">>(app: T, config: KernelConfig): Promise<T> =>
     grantedApp(app, await appGrantOf(app.id, config));
 
 export type ConsentInstall =
@@ -27,7 +27,7 @@ export type ConsentInstall =
     | Extract<ManifestResult, { readonly ok: false }>;
 
 /** 사람이 동의 화면에서 켠 권한과 함께 앱을 설치한다. 청하지 않은 권한은 켜도 버린다 */
-export const installWithConsent = async (input: unknown, chosen: ReadonlyArray<string>, config: KernelConfig = readConfig(), now: Date = new Date()): Promise<ConsentInstall> =>
+export const installWithConsent = async (input: unknown, chosen: ReadonlyArray<string>, config: KernelConfig, now: Date = new Date()): Promise<ConsentInstall> =>
 {
     const installed = installApp(input, config);
 
@@ -44,7 +44,7 @@ export const installWithConsent = async (input: unknown, chosen: ReadonlyArray<s
 };
 
 /** 설치한 앱의 동의를 고친다. 거둔 권한은 이미 나간 열쇠로 부른 다음 요청부터 막힌다. 설치하지 않은 앱은 `undefined` 다 */
-export const setAppGrant = async (appId: string, chosen: ReadonlyArray<string>, config: KernelConfig = readConfig(), now: Date = new Date()): Promise<AppGrant | undefined> =>
+export const setAppGrant = async (appId: string, chosen: ReadonlyArray<string>, config: KernelConfig, now: Date = new Date()): Promise<AppGrant | undefined> =>
 {
     const app = getApp(appId, config);
 
@@ -70,7 +70,7 @@ export interface AppConsent
 }
 
 /** 설치한 앱의 동의 화면. 설치하지 않은 앱은 `undefined` 다 */
-export const appConsent = async (appId: string, config: KernelConfig = readConfig()): Promise<AppConsent | undefined> =>
+export const appConsent = async (appId: string, config: KernelConfig): Promise<AppConsent | undefined> =>
 {
     const app = getApp(appId, config);
 
@@ -86,10 +86,10 @@ export const appConsent = async (appId: string, config: KernelConfig = readConfi
 };
 
 /** 앱을 지울 때 그 앱의 동의를 지운다 */
-export const forgetAppGrant = async (appId: string, config: KernelConfig = readConfig()): Promise<boolean> => config.store.deleteAppGrant(config.tenantId, appId);
+export const forgetAppGrant = async (appId: string, config: KernelConfig): Promise<boolean> => config.store.deleteAppGrant(config.tenantId, appId);
 
 /** 앱이 한 일을 한 줄 남긴다. 기록이 실패해도 앱의 부름은 막지 않는다. 테넌트는 장부를 넣을 때(`installStore`) 이미 섰다 */
-export const auditAppCall = async (call: Omit<NewAppCall, "id" | "at">, config: KernelConfig = readConfig(), now: Date = new Date()): Promise<void> =>
+export const auditAppCall = async (call: Omit<NewAppCall, "id" | "at">, config: KernelConfig, now: Date = new Date()): Promise<void> =>
 {
     try
     {
@@ -102,7 +102,7 @@ export const auditAppCall = async (call: Omit<NewAppCall, "id" | "at">, config: 
 };
 
 /** 앱이 한 일. 최근 것이 앞이다. 조직의 사람이 그 앱이 무엇을 했는지 본다 */
-export const appCalls = async (appId: string, config: KernelConfig = readConfig(), limit = 100): Promise<ReadonlyArray<AppCall>> =>
+export const appCalls = async (appId: string, config: KernelConfig, limit = 100): Promise<ReadonlyArray<AppCall>> =>
     config.store.listAppCalls(config.tenantId, { appId, limit });
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -111,7 +111,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> => typeof va
  * 화면이 부른 앱의 도구를 앱이 한 일(`widget.tool`)로 남긴다. 도구가 오류로 답했으면 `outcome: error` 를 함께 남긴다.
  * 모델이 부른 도구는 세션의 사건에 이미 있어서 남기지 않는다. 화면이 보낸 세션 번호는 장부에 있을 때만 적는다.
  */
-export const auditWidgetTool = async (appId: string, sessionId: string | undefined, tool: string, result: AppResult<unknown>, config: KernelConfig = readConfig(), now: Date = new Date()): Promise<void> =>
+export const auditWidgetTool = async (appId: string, sessionId: string | undefined, tool: string, result: AppResult<unknown>, config: KernelConfig, now: Date = new Date()): Promise<void> =>
 {
     if (!result.ok && result.reason === "missing-app")
     {

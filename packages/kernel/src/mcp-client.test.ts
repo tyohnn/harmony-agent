@@ -11,7 +11,7 @@ import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
 import { memoryStore } from "@os-playground/agents";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { readConfig, type KernelConfig } from "./config";
+import { localConfig, type KernelConfig } from "./config";
 import { withAppClient } from "./mcp-client";
 
 /**
@@ -95,7 +95,7 @@ beforeAll(async () =>
 
 beforeEach(() =>
 {
-    config = { ...readConfig({ PATH: process.env.PATH }, root), store: memoryStore() };
+    config = { ...localConfig({ PATH: process.env.PATH }, root), store: memoryStore() };
     seen.length = 0;
 });
 

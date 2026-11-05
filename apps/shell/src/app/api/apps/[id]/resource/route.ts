@@ -4,6 +4,8 @@ import { appResource, getApp, widgetGrant, widgetSandbox } from "@os-playground/
 
 import { failureResponse } from "@/lib/appFailure";
 
+import { asPerson } from "../../../_lib/kernel";
+
 /**
  * 앱의 화면 틀(`ui://` 리소스)을 그 앱의 MCP 서버에서 읽어 돌려준다. 창의 호스트가 이 HTML 로 iframe 을 띄운다.
  *
@@ -28,16 +30,16 @@ const pageOrigin = (request: Request): string =>
     }
 };
 
-export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }): Promise<Response>
+export const GET = asPerson(async (request, { params }: { params: Promise<{ id: string }> }, kernel): Promise<Response> =>
 {
     await connection();
 
     const { id } = await params;
     const url = new URL(request.url);
     const session = url.searchParams.get("session");
-    const [resource, grant] = await Promise.all([appResource(id, url.searchParams.get("uri") ?? ""), session === null ? undefined : widgetGrant(id, session)]);
+    const [resource, grant] = await Promise.all([appResource(id, url.searchParams.get("uri") ?? "", kernel), session === null ? undefined : widgetGrant(id, session, kernel)]);
 
     return resource.ok
-        ? Response.json({ ...resource.value, name: getApp(id)?.name ?? id, sandbox: widgetSandbox(id, resource.value.meta, pageOrigin(request)), ...(grant === undefined ? {} : { grant }) })
+        ? Response.json({ ...resource.value, name: getApp(id, kernel)?.name ?? id, sandbox: widgetSandbox(id, resource.value.meta, pageOrigin(request)), ...(grant === undefined ? {} : { grant }) })
         : failureResponse(resource.reason);
-}
+});

@@ -4,6 +4,8 @@ import { widgetList, type WidgetList } from "@os-playground/kernel";
 
 import { failureResponse } from "@/lib/appFailure";
 
+import { asPerson } from "../../../_lib/kernel";
+
 /**
  * 화면이 묻는 앱 서버의 목록(`tools/list` · `resources/list` · `resources/templates/list`). `?kind=tools|resources|templates`.
  *
@@ -11,7 +13,7 @@ import { failureResponse } from "@/lib/appFailure";
  */
 const KINDS: ReadonlyArray<WidgetList> = ["tools", "resources", "templates"];
 
-export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }): Promise<Response>
+export const GET = asPerson(async (request, { params }: { params: Promise<{ id: string }> }, kernel): Promise<Response> =>
 {
     await connection();
 
@@ -24,7 +26,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
         return Response.json({ error: "목록의 종류가 맞지 않아요." }, { status: 400 });
     }
 
-    const result = await widgetList(id, kind);
+    const result = await widgetList(id, kind, kernel);
 
     return result.ok ? Response.json(result.value) : failureResponse(result.reason);
-}
+});

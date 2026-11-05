@@ -2,6 +2,8 @@ import { Option, Schema } from "effect";
 
 import { saveWidgetFile } from "@os-playground/kernel";
 
+import { asPerson } from "../../../../../_lib/kernel";
+
 /**
  * 화면이 올린 파일(`window.openai.uploadFile`). 바이트는 그 세션의 첨부(`.attachments/`)가 되고, 번호는 서버가 짓는다(7b).
  *
@@ -14,7 +16,7 @@ const Body = Schema.Struct({
     data: Schema.String,
 });
 
-export async function POST(request: Request, { params }: { params: Promise<{ id: string; toolUseId: string }> }): Promise<Response>
+export const POST = asPerson(async (request, { params }: { params: Promise<{ id: string; toolUseId: string }> }, kernel): Promise<Response> =>
 {
     const { id, toolUseId } = await params;
     const body = Schema.decodeUnknownOption(Body)(await request.json().catch(() => null));
@@ -24,7 +26,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         return Response.json({ error: "올린 파일의 모양이 맞지 않아요." }, { status: 400 });
     }
 
-    const saved = await saveWidgetFile(id, toolUseId, { name: body.value.name, mediaType: body.value.mimeType, data: body.value.data });
+    const saved = await saveWidgetFile(id, toolUseId, { name: body.value.name, mediaType: body.value.mimeType, data: body.value.data }, kernel);
 
     if (!saved.ok)
     {
@@ -34,4 +36,4 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     }
 
     return Response.json({ fileId: saved.file.fileId, fileName: saved.file.name, mimeType: saved.file.mediaType }, { status: 201 });
-}
+});

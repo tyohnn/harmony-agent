@@ -3,6 +3,8 @@ import { Option, Schema } from "effect";
 
 import { appConnection, disconnectApp, getApp, startAppConnect, type ConnectFailure } from "@os-playground/kernel";
 
+import { asPerson } from "../../../_lib/kernel";
+
 /**
  * 앱의 OAuth 연결(7b-2). 연결 상태 읽기 · 연결하기(사람의 브라우저가 갈 인가 주소를 돌려준다) · 연결 끊기.
  *
@@ -37,36 +39,36 @@ const STATUS: Readonly<Partial<Record<ConnectFailure, number>>> = { "missing-app
 
 const Body = Schema.Struct({ returnTo: Schema.optionalKey(Schema.String) });
 
-export async function GET(_request: Request, { params }: Params): Promise<Response>
+export const GET = asPerson(async (_request, { params }: Params, kernel): Promise<Response> =>
 {
     await connection();
 
-    const app = getApp((await params).id);
+    const app = getApp((await params).id, kernel);
 
-    return app === undefined ? missing() : Response.json(await appConnection(app));
-}
+    return app === undefined ? missing() : Response.json(await appConnection(app, kernel));
+});
 
-export async function POST(request: Request, { params }: Params): Promise<Response>
+export const POST = asPerson(async (request, { params }: Params, kernel): Promise<Response> =>
 {
     const { id } = await params;
     const body = Schema.decodeUnknownOption(Body)(await request.json().catch(() => ({})));
-    const started = await startAppConnect(id, Option.isSome(body) && body.value.returnTo !== undefined ? { returnTo: body.value.returnTo } : {});
+    const started = await startAppConnect(id, Option.isSome(body) && body.value.returnTo !== undefined ? { returnTo: body.value.returnTo } : {}, kernel);
 
     return started.ok
         ? Response.json({ authorizationUrl: started.authorizationUrl })
         : Response.json({ error: REASON[started.reason] }, { status: STATUS[started.reason] ?? 502 });
-}
+});
 
-export async function DELETE(_request: Request, { params }: Params): Promise<Response>
+export const DELETE = asPerson(async (_request, { params }: Params, kernel): Promise<Response> =>
 {
     const { id } = await params;
 
-    if (getApp(id) === undefined)
+    if (getApp(id, kernel) === undefined)
     {
         return missing();
     }
 
-    await disconnectApp(id);
+    await disconnectApp(id, kernel);
 
     return new Response(null, { status: 204 });
-}
+});

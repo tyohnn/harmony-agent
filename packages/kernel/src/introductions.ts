@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { CHANNEL_MESSAGE_LIMIT, isTeamMember } from "@os-playground/agents";
 
-import { readConfig, type KernelConfig } from "./config";
+import { type KernelConfig } from "./config";
 
 /**
  * 넣은 팀원의 소개를 팀 채널에 올린다(11b). Block 의 Buzz 에서 기본 에이전트가 환영 채널에 자기를 소개하는 자리다
@@ -32,7 +32,7 @@ export type Introduced =
 const fits = (text: string): boolean => text.trim() !== "" && text.length <= CHANNEL_MESSAGE_LIMIT;
 
 /** 팀원의 소개를 차례대로 팀 채널 본문에 그 배포가 쓴 메시지로 남긴다. 그 테넌트에 없는 팀이면 `missing` 이다 */
-export const introduceMembers = async (teamId: string, lines: ReadonlyArray<IntroductionLine>, config: KernelConfig = readConfig(), now: Date = new Date()): Promise<Introduced> =>
+export const introduceMembers = async (teamId: string, lines: ReadonlyArray<IntroductionLine>, config: KernelConfig, now: Date = new Date()): Promise<Introduced> =>
 {
     const team = await config.store.getTeam(config.tenantId, teamId);
 

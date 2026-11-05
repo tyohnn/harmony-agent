@@ -6,13 +6,14 @@ import { authorLabel } from "@/lib/drive";
 
 import { NO_PATH, NO_SPACE, pathOf, spaceOf, UNREADABLE, WINDOW } from "../../_lib/drive";
 import { actorNames } from "../../_lib/people";
+import { asPerson } from "../../_lib/kernel";
 
 /**
  * 파일 하나의 내력(`?space=&path=`). 판마다 번호 · 동작 · 쓴 이 · 시각 · 그 판의 내용을 준다. 새 판이 맨 앞이다.
  *
  * ⚠ 판은 덧붙이기만 하므로 지운 판도 서고, 쓴 배포가 사라졌어도 판은 남는다.
  */
-export async function GET(request: Request): Promise<Response>
+export const GET = asPerson(async (request, _context: unknown, kernel): Promise<Response> =>
 {
     await connection();
 
@@ -29,7 +30,7 @@ export async function GET(request: Request): Promise<Response>
         return NO_PATH();
     }
 
-    const [versions, names] = await Promise.all([driveFileHistory(space, path, WINDOW), actorNames()]);
+    const [versions, names] = await Promise.all([driveFileHistory(space, path, WINDOW, kernel), actorNames(kernel)]);
 
     return versions === undefined
         ? UNREADABLE()
@@ -40,4 +41,4 @@ export async function GET(request: Request): Promise<Response>
             createdAt: version.createdAt,
             by: authorLabel(version.author, names),
         })));
-}
+});

@@ -1,6 +1,6 @@
 import { appSchedule } from "@os-playground/kernel";
 
-import { answer, bodyOf, callerOf, type SessionParams } from "../../../../../_lib/appApi";
+import { answer, appKernel, bodyOf, callerOf, type SessionParams } from "../../../../../_lib/appApi";
 
 /**
  * 앱 API · 다시 깨우기(9단계). `{ at, note? }` 로 앱을 부른 배포를 30일 안의 정한 때에 한 번 깨운다. `schedule` 이 허용하고, 받으면 201 이다.
@@ -8,5 +8,7 @@ import { answer, bodyOf, callerOf, type SessionParams } from "../../../../../_li
  */
 export async function POST(request: Request, context: SessionParams): Promise<Response>
 {
-    return answer(await appSchedule(await callerOf(request, context), await bodyOf(request)));
+    const caller = await callerOf(request, context);
+
+    return answer(await appSchedule(caller, await bodyOf(request), appKernel(caller)));
 }

@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import type { Actor, Team } from "@os-playground/agents";
 
-import { ensureTenant, readConfig, type KernelConfig } from "./config";
+import { ensureTenant, type KernelConfig } from "./config";
 
 /**
  * 팀(10단계). 팀은 조직의 사람과 고용한 에이전트(배포)가 함께 있는 상설 단위이고, 팀장 에이전트 하나와 팀 공간 하나를 둔다
@@ -15,12 +15,12 @@ import { ensureTenant, readConfig, type KernelConfig } from "./config";
  */
 export type { Actor, Team } from "@os-playground/agents";
 
-export const listTeams = async (config: KernelConfig = readConfig()): Promise<ReadonlyArray<Team>> => config.store.listTeams(config.tenantId);
+export const listTeams = async (config: KernelConfig): Promise<ReadonlyArray<Team>> => config.store.listTeams(config.tenantId);
 
-export const getTeam = async (id: string, config: KernelConfig = readConfig()): Promise<Team | undefined> => config.store.getTeam(config.tenantId, id);
+export const getTeam = async (id: string, config: KernelConfig): Promise<Team | undefined> => config.store.getTeam(config.tenantId, id);
 
 /** 팀을 만든다. 이름이 비면 만들지 않는다 */
-export const createTeam = async (name: string, config: KernelConfig = readConfig(), now: Date = new Date()): Promise<Team | undefined> =>
+export const createTeam = async (name: string, config: KernelConfig, now: Date = new Date()): Promise<Team | undefined> =>
 {
     if (name.trim() === "")
     {
@@ -37,12 +37,12 @@ export const createTeam = async (name: string, config: KernelConfig = readConfig
 };
 
 /** 조직의 사람이나 고용한 에이전트를 팀원으로 더한다. 조직 밖의 이는 `undefined` 다 */
-export const addTeamMember = async (teamId: string, member: Actor, config: KernelConfig = readConfig(), now: Date = new Date()): Promise<Team | undefined> =>
+export const addTeamMember = async (teamId: string, member: Actor, config: KernelConfig, now: Date = new Date()): Promise<Team | undefined> =>
     config.store.addTeamMember(config.tenantId, teamId, member, now.toISOString());
 
-export const removeTeamMember = async (teamId: string, member: Actor, config: KernelConfig = readConfig()): Promise<Team | undefined> =>
+export const removeTeamMember = async (teamId: string, member: Actor, config: KernelConfig): Promise<Team | undefined> =>
     config.store.removeTeamMember(config.tenantId, teamId, member);
 
 /** 팀장을 정하거나 비운다(`null`). 그 팀의 에이전트 팀원이 아니면 `undefined` 다 */
-export const setTeamLead = async (teamId: string, instanceId: string | null, config: KernelConfig = readConfig()): Promise<Team | undefined> =>
+export const setTeamLead = async (teamId: string, instanceId: string | null, config: KernelConfig): Promise<Team | undefined> =>
     config.store.setTeamLead(config.tenantId, teamId, instanceId);

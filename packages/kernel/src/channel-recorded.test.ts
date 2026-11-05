@@ -9,7 +9,7 @@ import { Result, Schema } from "effect";
 import { afterAll, describe, expect, it, vi } from "vitest";
 
 import { THREAD_FINISHED_TEXT } from "./channel-wake";
-import { findRoot, readConfig } from "./config";
+import { findRoot, localConfig } from "./config";
 import { createAgent, hire } from "./instances";
 import { createNormalizer } from "./normalize";
 import { forgetSessions, live } from "./registry";
@@ -138,7 +138,7 @@ describe("실물 녹취 · 스레드가 끝나 깨어난 코디네이터가 채�
         vi.stubEnv("KERNEL_HOMES", join(scratch, "homes"));
         vi.stubEnv("KERNEL_WORKSPACES", join(scratch, "workspaces"));
 
-        const config = readConfig({ PATH: process.env.PATH, KERNEL_MODE: "replay", KERNEL_REPLAY_SPEED: "0" }, root);
+        const config = localConfig({ PATH: process.env.PATH, KERNEL_MODE: "replay", KERNEL_REPLAY_SPEED: "0" }, root);
         const lead = (await hire((await createAgent(blankConfig("팀장"), config)).id, { name: "팀장" }, config))?.id ?? "";
         const woke = await wakeByEvent(lead, { id: "channel/team:t1/thread/s1/0", text: THREAD_FINISHED_TEXT, body: "{}", target: "new_session", attachment: "thread-finished" }, config);
         const sessionId = woke.kind === "ran" ? woke.run.sessionId ?? "" : "";

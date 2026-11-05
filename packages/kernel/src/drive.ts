@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { canRead, canWrite, fitsDrive, readableSpaces, validDrivePath, type Actor, type DriveEntry, type DriveFile, type FileAuthor, type FileVersion, type Project, type Roster, type SpaceScope } from "@os-playground/agents";
 
-import { readConfig, type KernelConfig } from "./config";
+import { type KernelConfig } from "./config";
 
 /**
  * 서버의 드라이브 API(10단계). 조직 드라이브의 공간(공용 · 팀 · 프로젝트)을 나열하고, 파일을 읽고, 새 판을 쓰고, 내력을 본다
@@ -115,7 +115,7 @@ export interface SpaceSummary
  *
  * ⚠ 에이전트가 드라이브 도구로 공간의 번호를 알아내는 자리다. 목록에 서는 공간과 문의 판정은 도메인의 `readableSpaces` 하나로 같다.
  */
-export const listSpaces = async (by: DriveCaller, config: KernelConfig = readConfig()): Promise<ReadonlyArray<SpaceSummary> | undefined> =>
+export const listSpaces = async (by: DriveCaller, config: KernelConfig): Promise<ReadonlyArray<SpaceSummary> | undefined> =>
 {
     const [caller, roster] = await Promise.all([resolve(by, config), fullRoster(config)]);
 
@@ -141,7 +141,7 @@ export const listSpaces = async (by: DriveCaller, config: KernelConfig = readCon
 };
 
 /** 공간의 지금 파일. 경로 차례이고 내용은 싣지 않는다 */
-export const listSpace = async (scope: SpaceScope, by: DriveCaller, config: KernelConfig = readConfig()): Promise<ReadonlyArray<DriveEntry> | undefined> =>
+export const listSpace = async (scope: SpaceScope, by: DriveCaller, config: KernelConfig): Promise<ReadonlyArray<DriveEntry> | undefined> =>
 {
     if (await access(scope, by, config) === undefined)
     {
@@ -153,14 +153,14 @@ export const listSpace = async (scope: SpaceScope, by: DriveCaller, config: Kern
     return space === undefined ? [] : config.store.listDriveFiles(config.tenantId, space.id);
 };
 
-export const readDriveFile = async (scope: SpaceScope, path: string, by: DriveCaller, config: KernelConfig = readConfig()): Promise<DriveFile | undefined> =>
+export const readDriveFile = async (scope: SpaceScope, path: string, by: DriveCaller, config: KernelConfig): Promise<DriveFile | undefined> =>
 {
     const space = await access(scope, by, config) === undefined ? undefined : await config.store.getSpace(config.tenantId, scope);
 
     return space === undefined ? undefined : config.store.readDriveFile(config.tenantId, space.id, path);
 };
 
-export const driveFileHistory = async (scope: SpaceScope, path: string, by: DriveCaller, config: KernelConfig = readConfig()): Promise<ReadonlyArray<FileVersion> | undefined> =>
+export const driveFileHistory = async (scope: SpaceScope, path: string, by: DriveCaller, config: KernelConfig): Promise<ReadonlyArray<FileVersion> | undefined> =>
 {
     if (await access(scope, by, config) === undefined)
     {
@@ -184,7 +184,7 @@ export interface DriveChange
  * 파일 하나를 새 판으로 쓴다. 읽지 못하는 공간은 `undefined`, 읽기만 하는 공간은 `denied`, 쓸 수 없는 경로나 1MB 를 넘는
  * 내용은 `invalid` 다.
  */
-export const writeDriveFile = async (scope: SpaceScope, change: DriveChange, by: DriveCaller, config: KernelConfig = readConfig(), now: Date = new Date()): Promise<DriveWrite | undefined> =>
+export const writeDriveFile = async (scope: SpaceScope, change: DriveChange, by: DriveCaller, config: KernelConfig, now: Date = new Date()): Promise<DriveWrite | undefined> =>
 {
     const granted = await access(scope, by, config);
 

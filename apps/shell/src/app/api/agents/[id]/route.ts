@@ -4,6 +4,8 @@ import { Option, Schema } from "effect";
 import { AgentConfig } from "@os-playground/agents";
 import { agentVersions, getAgent, listInstances, updateAgent } from "@os-playground/kernel";
 
+import { asPerson } from "../../_lib/kernel";
+
 /**
  * 정의 하나. 지금 설정 · 버전의 내력 · 고용한 인스턴스를 함께 준다. 고치면 새 버전이 선다.
  *
@@ -13,24 +15,24 @@ type Params = { params: Promise<{ id: string }> };
 
 const Patch = Schema.Struct({ config: AgentConfig, version: Schema.optionalKey(Schema.Number) });
 
-export async function GET(_request: Request, { params }: Params): Promise<Response>
+export const GET = asPerson(async (_request, { params }: Params, kernel): Promise<Response> =>
 {
     await connection();
 
     const { id } = await params;
-    const agent = await getAgent(id);
+    const agent = await getAgent(id, kernel);
 
     if (agent === undefined)
     {
         return Response.json({ error: "정의가 없어요." }, { status: 404 });
     }
 
-    const [versions, instances] = await Promise.all([agentVersions(id), listInstances(undefined, id)]);
+    const [versions, instances] = await Promise.all([agentVersions(id, kernel), listInstances(kernel, id)]);
 
     return Response.json({ agent, versions, instances });
-}
+});
 
-export async function PATCH(request: Request, { params }: Params): Promise<Response>
+export const PATCH = asPerson(async (request, { params }: Params, kernel): Promise<Response> =>
 {
     const body = Schema.decodeUnknownOption(Patch)(await request.json().catch(() => null));
 
@@ -39,7 +41,7 @@ export async function PATCH(request: Request, { params }: Params): Promise<Respo
         return Response.json({ error: "정의의 모양이 맞지 않아요." }, { status: 400 });
     }
 
-    const updated = await updateAgent((await params).id, { ...body.value.config, name: body.value.config.name.trim() }, body.value.version);
+    const updated = await updateAgent((await params).id, { ...body.value.config, name: body.value.config.name.trim() }, body.value.version, kernel);
 
     if (updated === "conflict")
     {
@@ -47,4 +49,4 @@ export async function PATCH(request: Request, { params }: Params): Promise<Respo
     }
 
     return updated === undefined ? Response.json({ error: "정의가 없어요." }, { status: 404 }) : Response.json(updated);
-}
+});

@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { blankConfig, withMcpChoice, withMcpServer, withoutAgentToolset, withToolChoice } from "@os-playground/agents";
 import { encodeLine, type RecordingEntry, type SessionEvent } from "@os-playground/session";
 
-import { readConfig, type KernelConfig } from "./config";
+import { localConfig, type KernelConfig } from "./config";
 import { createAgent, definitionOptions, hire, instanceMemory, memoryDirOf, mustAsk, updateAgent } from "./instances";
 import { answer, flushSession, forgetSessions, runDeployment, startInstanceSession, subscribe } from "./sessions";
 
@@ -50,7 +50,7 @@ beforeAll(() =>
     ];
 
     writeFileSync(join(root, "recordings", "20261104-000000.jsonl"), `${lines.join("\n")}\n`);
-    config = readConfig({ PATH: process.env.PATH, KERNEL_MODE: "replay", KERNEL_REPLAY_SPEED: "0" }, root);
+    config = localConfig({ PATH: process.env.PATH, KERNEL_MODE: "replay", KERNEL_REPLAY_SPEED: "0" }, root);
 });
 
 afterAll(() =>
@@ -103,7 +103,7 @@ const run = async (instanceId: string, during: (home: string) => void = () => un
     const instance = await config.store.getInstance(config.tenantId, instanceId);
 
     during(instance?.home ?? "");
-    answer(started.id, asked?.kind === "permission.asked" ? asked.requestId : "", "allow");
+    answer(started.id, asked?.kind === "permission.asked" ? asked.requestId : "", "allow", config);
     await until(events, (event) => event.kind === "session.finished");
     await new Promise((resolve) => setTimeout(resolve, 30));
     await flushSession(started.id);

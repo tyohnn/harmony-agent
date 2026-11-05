@@ -2,6 +2,8 @@ import { Option, Schema } from "effect";
 
 import { hookSecret } from "@os-playground/kernel";
 
+import { asPerson } from "../../../_lib/kernel";
+
 /**
  * 배포의 웹훅 비밀을 보이거나 새로 만든다. 없으면 이때 만든다. `rotate` 를 주면 새로 만들어 앞의 것을 덮는다.
  *
@@ -10,12 +12,12 @@ import { hookSecret } from "@os-playground/kernel";
  */
 const Body = Schema.Struct({ rotate: Schema.optionalKey(Schema.Boolean) });
 
-export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }): Promise<Response>
+export const POST = asPerson(async (request, { params }: { params: Promise<{ id: string }> }, kernel): Promise<Response> =>
 {
     const body = Schema.decodeUnknownOption(Body)(await request.json().catch(() => ({})));
-    const secret = await hookSecret((await params).id, { rotate: Option.isSome(body) && body.value.rotate === true });
+    const secret = await hookSecret((await params).id, { rotate: Option.isSome(body) && body.value.rotate === true }, kernel);
 
     return secret === undefined
         ? Response.json({ error: "배포가 없어요." }, { status: 404 })
         : Response.json({ secret }, { headers: { "cache-control": "no-store" } });
-}
+});

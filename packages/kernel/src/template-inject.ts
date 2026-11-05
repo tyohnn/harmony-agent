@@ -2,7 +2,7 @@ import { canWrite, planInjection, type InjectionPlan, type InstalledApp, type In
 
 import { grantedPermissions } from "./app-consent";
 import { listApps } from "./apps";
-import { LOCAL_TENANT, readConfig, type KernelConfig } from "./config";
+import { LOCAL_TENANT, type KernelConfig } from "./config";
 import { writeDriveFile } from "./drive";
 import { createAgent, hire } from "./instances";
 import { openProject, tellCoordinator } from "./projects";
@@ -98,14 +98,14 @@ export type InjectionPreview = InjectionPlan | { readonly kind: "unknown_templat
  * 넣기 전에 계획만 세운다. 넣으면 생길 팀 · 팀원 · 일정 · 틀 파일 · 승인자 · 소개와 빠진 앱을, 서지 않으면 고칠 곳을 모두 돌려준다.
  * 아무것도 만들지 않는다. 넣기 화면의 마지막 걸음이 이것을 보인다.
  */
-export const previewInjection = async (request: InjectionRequest, config: KernelConfig = readConfig()): Promise<InjectionPreview> =>
+export const previewInjection = async (request: InjectionRequest, config: KernelConfig): Promise<InjectionPreview> =>
     (await planFor(request, config))?.plan ?? { kind: "unknown_template" };
 
 /**
  * 템플릿의 한 버전을 조직에 넣는다. 팀 · 팀원마다 정의와 그 1 판을 고정한 배포 · 팀장 · 일정 · 팀 공간의 틀 · 승인자를 만들고,
  * 팀이 도는 템플릿을 적는다. 빠진 앱은 막지 않고 알린다.
  */
-export const injectTemplate = async (request: InjectionRequest, config: KernelConfig = readConfig(), now: Date = new Date()): Promise<Injection> =>
+export const injectTemplate = async (request: InjectionRequest, config: KernelConfig, now: Date = new Date()): Promise<Injection> =>
 {
     const planned = await planFor(request, config);
 
@@ -232,7 +232,7 @@ const canFill = async (team: Team, by: string, config: KernelConfig): Promise<bo
  *
  * ⚠ 틀 파일을 쓰는 사람(`by`)은 그 프로젝트 공간에 쓸 수 있어야 한다. 그 팀의 팀원이거나 조직의 소유자다. 쓰지 못하면 열지 않는다.
  */
-export const openProjectFromTemplate = async (teamId: string, name: string, by: string, config: KernelConfig = readConfig(), now: Date = new Date()): Promise<OpenedFromTemplate> =>
+export const openProjectFromTemplate = async (teamId: string, name: string, by: string, config: KernelConfig, now: Date = new Date()): Promise<OpenedFromTemplate> =>
 {
     const team = await config.store.getTeam(config.tenantId, teamId);
 

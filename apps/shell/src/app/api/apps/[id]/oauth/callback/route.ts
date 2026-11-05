@@ -1,5 +1,7 @@
 import { finishAppConnect } from "@os-playground/kernel";
 
+import { asPerson } from "../../../../_lib/kernel";
+
 /**
  * 앱의 OAuth 콜백(7b-2). 인가 서버가 사람의 브라우저를 `code` · `state` · `iss` 와 함께 이리로 보낸다. 커널이 state → iss → error 차례로
  * 확인하고 코드를 토큰으로 바꿔 금고에 둔 뒤, 연결하기를 누른 화면으로 돌려보낸다.
@@ -16,14 +18,14 @@ const param = (url: URL, name: string): Record<string, string> =>
     return value === null ? {} : { [name]: value };
 };
 
-export async function GET(request: Request, { params }: Params): Promise<Response>
+export const GET = asPerson(async (request, { params }: Params, kernel): Promise<Response> =>
 {
     const { id } = await params;
     const url = new URL(request.url);
-    const finished = await finishAppConnect(id, { ...param(url, "code"), ...param(url, "state"), ...param(url, "iss"), ...param(url, "error") });
+    const finished = await finishAppConnect(id, { ...param(url, "code"), ...param(url, "state"), ...param(url, "iss"), ...param(url, "error") }, kernel);
     const target = new URL(finished.returnTo, url.origin);
 
     target.searchParams.set("app-connect", finished.ok ? `${id}:connected` : `${id}:${finished.reason}`);
 
     return new Response(null, { status: 303, headers: { location: `${target.pathname}${target.search}` } });
-}
+});

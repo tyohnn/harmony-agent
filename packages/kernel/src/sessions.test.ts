@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { encodeLine, type RecordingEntry, type SessionEvent } from "@os-playground/session";
 
-import { readConfig, type KernelConfig } from "./config";
+import { localConfig, type KernelConfig } from "./config";
 import { live } from "./registry";
 import { answer, deleteSession, flushSession, forgetSessions, interruptSession, listSessions, renameSession, sendMessage, sendNow, setSessionFlags, startSession, stopTask, subscribe, unqueue } from "./sessions";
 
@@ -49,7 +49,7 @@ beforeAll(() =>
     ];
 
     writeFileSync(join(root, "recordings", "20261104-000000.jsonl"), `${lines.join("\n")}\n`);
-    config = readConfig({ PATH: process.env.PATH, KERNEL_MODE: "replay", KERNEL_REPLAY_SPEED: "0" }, root);
+    config = localConfig({ PATH: process.env.PATH, KERNEL_MODE: "replay", KERNEL_REPLAY_SPEED: "0" }, root);
 });
 
 afterAll(() =>
@@ -109,7 +109,7 @@ describe("세션 장부 · 녹취 재생", () =>
         await run.until((event) => event.kind === "permission.asked");
         expect(run.events.some((event) => event.kind === "session.finished")).toBe(false);
 
-        expect(answer(id, requestOf(run.events), "allow")).toBe(true);
+        expect(answer(id, requestOf(run.events), "allow", config)).toBe(true);
         await run.until((event) => event.kind === "session.finished");
         expect(run.events.map((event) => event.kind)).toEqual(["user.said", "tool.called", "permission.asked", "permission.answered", "tool.returned", "session.finished"]);
     });
@@ -135,7 +135,7 @@ describe("세션 장부 · 녹취 재생", () =>
         expect(await sendMessage(id, { text: "커밋해 줘" }, config)).toBe("queued");
         expect(run.events.at(-1)).toMatchObject({ kind: "user.queued", text: "커밋해 줘" });
 
-        answer(id, requestOf(run.events), "allow");
+        answer(id, requestOf(run.events), "allow", config);
         await run.until((event) => event.kind === "session.finished", 2);
 
         const said = run.events.filter((event) => event.kind === "user.said");
@@ -152,11 +152,11 @@ describe("세션 장부 · 녹취 재생", () =>
         const run = await watch(id);
 
         await run.until((event) => event.kind === "permission.asked");
-        expect(await interruptSession(id)).toBe(true);
+        expect(await interruptSession(id, config)).toBe(true);
         await run.until((event) => event.kind === "turn.interrupted");
 
         expect(run.events.some((event) => event.kind === "permission.answered")).toBe(false);
-        expect(await interruptSession(id)).toBe(false);
+        expect(await interruptSession(id, config)).toBe(false);
         expect(await sendMessage(id, { text: "커밋해 줘" }, config)).toBe("sent");
     });
 
@@ -170,7 +170,7 @@ describe("세션 장부 · 녹취 재생", () =>
 
         const queued = run.events.at(-1);
 
-        expect(queued?.kind === "user.queued" && await sendNow(id, queued.queueId)).toBe(true);
+        expect(queued?.kind === "user.queued" && await sendNow(id, queued.queueId, config)).toBe(true);
         await run.until((event) => event.kind === "user.said", 2);
         expect(run.events.map((event) => event.kind)).toContain("turn.interrupted");
     });
@@ -185,8 +185,8 @@ describe("세션 장부 · 녹취 재생", () =>
 
         const queued = run.events.at(-1);
 
-        expect(queued?.kind === "user.queued" && unqueue(id, queued.queueId)).toBe(true);
-        answer(id, requestOf(run.events), "allow");
+        expect(queued?.kind === "user.queued" && unqueue(id, queued.queueId, config)).toBe(true);
+        answer(id, requestOf(run.events), "allow", config);
         await run.until((event) => event.kind === "session.finished");
         await new Promise((resolve) => setTimeout(resolve, 30));
         expect(run.events.filter((event) => event.kind === "user.said")).toHaveLength(1);
@@ -199,7 +199,7 @@ describe("세션 장부 · 녹취 재생", () =>
         const run = await watch(id);
 
         await run.until((event) => event.kind === "permission.asked");
-        answer(id, requestOf(run.events), "allow");
+        answer(id, requestOf(run.events), "allow", config);
         await run.until((event) => event.kind === "session.finished");
 
         expect(await sendMessage(id, { text: "커밋해 줘" }, config)).toBe("sent");
@@ -213,7 +213,7 @@ describe("세션 장부 · 녹취 재생", () =>
         const run = await watch(id);
 
         await run.until((event) => event.kind === "permission.asked");
-        answer(id, requestOf(run.events), "allow");
+        answer(id, requestOf(run.events), "allow", config);
         await run.until((event) => event.kind === "session.finished");
 
         await sendMessage(id, { text: "다른 말" }, config);
@@ -227,7 +227,7 @@ describe("세션 장부 · 녹취 재생", () =>
         const before = await watch(id);
 
         await before.until((event) => event.kind === "permission.asked");
-        answer(id, requestOf(before.events), "allow");
+        answer(id, requestOf(before.events), "allow", config);
         await before.until((event) => event.kind === "session.finished");
 
         await flushSession(id);
@@ -295,8 +295,8 @@ describe("세션 장부 · 백그라운드 작업 멈추기", () =>
 
         await run.until((event) => event.kind === "permission.asked");
 
-        expect(await stopTask(id, "b1")).toBe(false);
-        expect(await stopTask("00000000-0000-0000-0000-000000000000", "b1")).toBe(false);
+        expect(await stopTask(id, "b1", config)).toBe(false);
+        expect(await stopTask("00000000-0000-0000-0000-000000000000", "b1", config)).toBe(false);
     });
 
     it("도는 실물 차례가 아는 작업이면 SDK 에 작업 번호를 넘겨 멈추고 true, 모르는 작업이거나 SDK 가 거절하면 false 다", async () =>
@@ -314,9 +314,9 @@ describe("세션 장부 · 백그라운드 작업 멈추기", () =>
             return taskId === "b1";
         });
 
-        expect(await stopTask(id, "b1")).toBe(true);
-        expect(await stopTask(id, "b9")).toBe(false);
-        expect(await stopTask(id, "broken")).toBe(false);
+        expect(await stopTask(id, "b1", config)).toBe(true);
+        expect(await stopTask(id, "b9", config)).toBe(false);
+        expect(await stopTask(id, "broken", config)).toBe(false);
         expect(asked).toEqual(["b1", "b9", "broken"]);
     });
 
@@ -328,7 +328,7 @@ describe("세션 장부 · 백그라운드 작업 멈추기", () =>
 
         try
         {
-            const stopped = stopTask(id, "b1");
+            const stopped = stopTask(id, "b1", config);
 
             await vi.advanceTimersByTimeAsync(5000);
             expect(await stopped).toBe(false);

@@ -4,7 +4,7 @@ import { conversationFor, SESSION_META, type AppConversation } from "@os-playgro
 
 import { auditAppCall, withGrants } from "./app-consent";
 import { getApp } from "./apps";
-import { readConfig, type KernelConfig } from "./config";
+import { type KernelConfig } from "./config";
 
 /**
  * 앱이 대화를 읽는 열쇠와 읽기 API.
@@ -109,7 +109,7 @@ export type MessagesResult =
     | { readonly ok: false; readonly status: 401 | 404 };
 
 /** 읽기 API. 열쇠가 그 앱 · 그 세션의 것이어야 하고, 이 창의 테넌트의 세션이어야 한다 */
-export const appMessages = async (appId: string, sessionId: string, token: string, config: KernelConfig = readConfig(), now: Date = new Date()): Promise<MessagesResult> =>
+export const appMessages = async (appId: string, sessionId: string, token: string, config: KernelConfig, now: Date = new Date()): Promise<MessagesResult> =>
 {
     const app = getApp(appId, config);
 

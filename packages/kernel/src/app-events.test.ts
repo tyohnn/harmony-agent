@@ -14,7 +14,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { receiveAppEvent, type AppEventResult } from "./app-event-inbox";
 import { appEventChoices, removeApp, subscribeAppEvents, unsubscribeAppEvents } from "./app-events";
 import { installApp } from "./apps";
-import { readConfig, type KernelConfig } from "./config";
+import { localConfig, type KernelConfig } from "./config";
 import { signHook } from "./hooks";
 import { createAgent, hire } from "./instances";
 import { flushSession, forgetSessions, subscribe } from "./sessions";
@@ -222,7 +222,7 @@ beforeAll(async () =>
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
     base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
     process.env.OS_PUBLIC_URL = base;
-    baseConfig = readConfig({ PATH: process.env.PATH, KERNEL_MODE: "replay", KERNEL_REPLAY_SPEED: "0" }, root);
+    baseConfig = localConfig({ PATH: process.env.PATH, KERNEL_MODE: "replay", KERNEL_REPLAY_SPEED: "0" }, root);
 
     installApp({ id: "test-app", name: "시험 앱", server: { url: `${base}/mcp` }, permissions: ["agent.wake"] }, baseConfig);
     installApp({ id: "plain-app", name: "사건 없는 앱", server: { url: `${base}/plain/mcp` }, permissions: ["agent.wake"] }, baseConfig);

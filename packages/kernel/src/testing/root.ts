@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { readConfig, type KernelConfig } from "../config";
+import { localConfig, type KernelConfig } from "../config";
 import { forgetSessions } from "../registry";
 
 /**
@@ -49,7 +49,7 @@ export const tempRoot = (prefix: string, replies: ReadonlyArray<RecordedReply> =
 
     return {
         root,
-        config: readConfig({ PATH: process.env.PATH, KERNEL_MODE: "replay", KERNEL_REPLAY_SPEED: "0" }, root),
+        config: localConfig({ PATH: process.env.PATH, KERNEL_MODE: "replay", KERNEL_REPLAY_SPEED: "0" }, root),
         cleanup: () =>
         {
             forgetSessions();

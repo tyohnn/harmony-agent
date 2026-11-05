@@ -3,6 +3,8 @@ import { Option, Schema } from "effect";
 import { Actor } from "@os-playground/agents";
 import { addTeamMember, getTeam, removeTeamMember } from "@os-playground/kernel";
 
+import { asPerson } from "../../../_lib/kernel";
+
 /**
  * 팀원 더하기와 빼기. 팀원은 조직의 사람이나 고용한 에이전트(배포)다.
  *
@@ -19,7 +21,7 @@ const readBody = async (request: Request): Promise<Actor | undefined> =>
     return Option.isNone(body) ? undefined : body.value.member;
 };
 
-export async function POST(request: Request, { params }: Params): Promise<Response>
+export const POST = asPerson(async (request, { params }: Params, kernel): Promise<Response> =>
 {
     const { id } = await params;
     const member = await readBody(request);
@@ -29,17 +31,17 @@ export async function POST(request: Request, { params }: Params): Promise<Respon
         return Response.json({ error: "더할 팀원을 골라 주세요." }, { status: 400 });
     }
 
-    if (await getTeam(id) === undefined)
+    if (await getTeam(id, kernel) === undefined)
     {
         return Response.json({ error: "팀이 없어요." }, { status: 404 });
     }
 
-    const team = await addTeamMember(id, member);
+    const team = await addTeamMember(id, member, kernel);
 
     return team === undefined ? Response.json({ error: "조직의 사람이나 배포만 팀원이 될 수 있어요." }, { status: 400 }) : Response.json(team, { status: 201 });
-}
+});
 
-export async function DELETE(request: Request, { params }: Params): Promise<Response>
+export const DELETE = asPerson(async (request, { params }: Params, kernel): Promise<Response> =>
 {
     const member = await readBody(request);
 
@@ -48,7 +50,7 @@ export async function DELETE(request: Request, { params }: Params): Promise<Resp
         return Response.json({ error: "뺄 팀원을 골라 주세요." }, { status: 400 });
     }
 
-    const team = await removeTeamMember((await params).id, member);
+    const team = await removeTeamMember((await params).id, member, kernel);
 
     return team === undefined ? Response.json({ error: "팀이 없어요." }, { status: 404 }) : Response.json(team);
-}
+});

@@ -11,7 +11,7 @@ import type { SessionEvent } from "@os-playground/session";
 import { appConsent, auditWidgetTool, grantedPermissions, installWithConsent, setAppGrant } from "./app-consent";
 import { appEventChoices, removeApp } from "./app-events";
 import { getApp, installApp } from "./apps";
-import { ensureTenant, readConfig, type KernelConfig } from "./config";
+import { ensureTenant, localConfig, type KernelConfig } from "./config";
 import { appMessages, grantToken } from "./grants";
 import { hireInLedger, sessionInLedger } from "./testing/fixtures";
 
@@ -34,7 +34,7 @@ beforeAll(() =>
 beforeEach(async () =>
 {
     rmSync(join(root, "apps.json"), { force: true });
-    config = { ...readConfig({ PATH: process.env.PATH, KERNEL_MODE: "replay" }), store: memoryStore() };
+    config = { ...localConfig({ PATH: process.env.PATH, KERNEL_MODE: "replay" }), store: memoryStore() };
     await ensureTenant(config);
 });
 

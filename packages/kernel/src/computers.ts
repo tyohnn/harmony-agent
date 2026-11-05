@@ -1,7 +1,7 @@
 import { computerDrift, driftedParts, specOf, type Computer, type ComputerDrift, type ComputerHostKind, type Environment, type EnvironmentSpec, type Instance, type SpecPart } from "@os-playground/agents";
 
-import { readConfig, type KernelConfig } from "./config";
-import { environmentOfDeployment, tenantOf } from "./environments";
+import { type KernelConfig } from "./config";
+import { environmentOfDeployment } from "./environments";
 
 /**
  * 배포의 컴퓨터. 배포 하나에 컴퓨터 하나가 오래 서 있고(사람의 결정), 그 규격이 배포가 가리키는 환경이다. 컴퓨터를 세우는 일은 어댑터
@@ -70,16 +70,16 @@ export interface ComputerStartOptions
  * 배포의 컴퓨터를 세운다. 없으면 지금 환경의 설정으로 새로 세우고, 멈춰 있으면 뜬 설정 그대로 이어 쓰며, 떠 있으면 그대로 돌려준다.
  * `fresh` 면 떠 있어도 지금 환경의 설정으로 다시 띄운다. 없는 배포면 `undefined` 다.
  */
-export const startComputer = async (deploymentId: string, config: KernelConfig = readConfig(), options: ComputerStartOptions = {}): Promise<Computer | undefined> =>
+export const startComputer = async (deploymentId: string, config: KernelConfig, options: ComputerStartOptions = {}): Promise<Computer | undefined> =>
 {
-    const deployment = await config.store.getInstance(tenantOf(config), deploymentId);
+    const deployment = await config.store.getInstance(config.tenantId, deploymentId);
 
     if (deployment === undefined)
     {
         return undefined;
     }
 
-    const existing = await config.store.getComputer(tenantOf(config), deploymentId);
+    const existing = await config.store.getComputer(config.tenantId, deploymentId);
 
     if (existing?.status === "running" && options.fresh !== true)
     {
@@ -98,7 +98,7 @@ export const startComputer = async (deploymentId: string, config: KernelConfig =
 
     const { location } = await host.start({ deployment, spec, root: config.root, ...(existing === undefined ? {} : { existing }) });
 
-    return config.store.saveComputer(tenantOf(config), {
+    return config.store.saveComputer(config.tenantId, {
         deploymentId,
         environmentId: environment?.id ?? existing?.environmentId ?? "",
         host: host.kind,
@@ -111,9 +111,9 @@ export const startComputer = async (deploymentId: string, config: KernelConfig =
 };
 
 /** 배포의 컴퓨터를 멈춘다. 파일과 뜬 설정은 남는다. 컴퓨터가 없으면 `undefined` 다 */
-export const stopComputer = async (deploymentId: string, config: KernelConfig = readConfig(), now: Date = new Date()): Promise<Computer | undefined> =>
+export const stopComputer = async (deploymentId: string, config: KernelConfig, now: Date = new Date()): Promise<Computer | undefined> =>
 {
-    const existing = await config.store.getComputer(tenantOf(config), deploymentId);
+    const existing = await config.store.getComputer(config.tenantId, deploymentId);
 
     if (existing === undefined || existing.status === "stopped")
     {
@@ -122,7 +122,7 @@ export const stopComputer = async (deploymentId: string, config: KernelConfig = 
 
     await computerHost().stop(existing);
 
-    return config.store.saveComputer(tenantOf(config), { ...existing, status: "stopped", updatedAt: now.toISOString() });
+    return config.store.saveComputer(config.tenantId, { ...existing, status: "stopped", updatedAt: now.toISOString() });
 };
 
 /** 배포 화면이 보이는 컴퓨터: 배포가 지금 가리키는 환경, 컴퓨터가 뜬 설정, 그 둘이 맞는지와 바뀐 자리 */
@@ -135,16 +135,16 @@ export interface ComputerView
     readonly changed: ReadonlyArray<SpecPart>;
 }
 
-export const computerView = async (deploymentId: string, config: KernelConfig = readConfig()): Promise<ComputerView | undefined> =>
+export const computerView = async (deploymentId: string, config: KernelConfig): Promise<ComputerView | undefined> =>
 {
-    const deployment = await config.store.getInstance(tenantOf(config), deploymentId);
+    const deployment = await config.store.getInstance(config.tenantId, deploymentId);
 
     if (deployment === undefined)
     {
         return undefined;
     }
 
-    const [environment, computer] = await Promise.all([environmentOfDeployment(deployment, config), config.store.getComputer(tenantOf(config), deploymentId)]);
+    const [environment, computer] = await Promise.all([environmentOfDeployment(deployment, config), config.store.getComputer(config.tenantId, deploymentId)]);
 
     if (computer === undefined)
     {

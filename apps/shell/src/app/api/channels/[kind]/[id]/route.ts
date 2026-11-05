@@ -4,6 +4,8 @@ import { channelFeed, postToChannel, type ChannelScope } from "@os-playground/ke
 
 import { readMessage, toOutgoing } from "@/lib/messageBody";
 
+import { asPerson } from "../../../_lib/kernel";
+
 /**
  * 채널 하나(`/api/channels/team/<팀>` · `/api/channels/project/<프로젝트>`). 본문의 메시지와 메시지마다의 스레드를 읽고, 본문에 말을 남긴다.
  *
@@ -15,18 +17,18 @@ const scopeOf = (kind: string, id: string): ChannelScope | undefined =>
 
 const MISSING = { error: "채널이 없어요." };
 
-export async function GET(_request: Request, { params }: { params: Promise<{ kind: string; id: string }> }): Promise<Response>
+export const GET = asPerson(async (_request, { params }: { params: Promise<{ kind: string; id: string }> }, kernel): Promise<Response> =>
 {
     await connection();
 
     const { kind, id } = await params;
     const scope = scopeOf(kind, id);
-    const feed = scope === undefined ? undefined : await channelFeed(scope);
+    const feed = scope === undefined ? undefined : await channelFeed(scope, kernel);
 
     return feed === undefined ? Response.json(MISSING, { status: 404 }) : Response.json(feed);
-}
+});
 
-export async function POST(request: Request, { params }: { params: Promise<{ kind: string; id: string }> }): Promise<Response>
+export const POST = asPerson(async (request, { params }: { params: Promise<{ kind: string; id: string }> }, kernel): Promise<Response> =>
 {
     const { kind, id } = await params;
     const scope = scopeOf(kind, id);
@@ -37,7 +39,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ kin
         return Response.json(MISSING, { status: 404 });
     }
 
-    const posted = body === undefined ? { kind: "invalid" as const } : await postToChannel(scope, toOutgoing(body));
+    const posted = body === undefined ? { kind: "invalid" as const } : await postToChannel(scope, toOutgoing(body), kernel);
 
     switch (posted.kind)
     {
@@ -48,4 +50,4 @@ export async function POST(request: Request, { params }: { params: Promise<{ kin
         case "invalid":
             return Response.json({ error: "보낼 말을 적어 주세요." }, { status: 400 });
     }
-}
+});

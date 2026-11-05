@@ -3,6 +3,8 @@ import { connection } from "next/server";
 import { decodeEnvironmentDraft } from "@os-playground/agents";
 import { deleteEnvironment, environmentDeployments, getEnvironment, updateEnvironment } from "@os-playground/kernel";
 
+import { asPerson } from "../../_lib/kernel";
+
 /**
  * 환경 하나. 읽기(이 환경을 가리키는 배포와 함께) · 고치기 · 지우기.
  *
@@ -11,23 +13,23 @@ import { deleteEnvironment, environmentDeployments, getEnvironment, updateEnviro
  */
 type Params = { params: Promise<{ id: string }> };
 
-export async function GET(_request: Request, { params }: Params): Promise<Response>
+export const GET = asPerson(async (_request, { params }: Params, kernel): Promise<Response> =>
 {
     await connection();
 
-    const environment = await getEnvironment((await params).id);
+    const environment = await getEnvironment((await params).id, kernel);
 
     if (environment === undefined)
     {
         return Response.json({ error: "환경이 없어요." }, { status: 404 });
     }
 
-    const deployments = (await environmentDeployments(environment)).map(({ id, name, agentId, status }) => ({ id, name, agentId, status }));
+    const deployments = (await environmentDeployments(environment, kernel)).map(({ id, name, agentId, status }) => ({ id, name, agentId, status }));
 
     return Response.json({ environment, deployments });
-}
+});
 
-export async function PATCH(request: Request, { params }: Params): Promise<Response>
+export const PATCH = asPerson(async (request, { params }: Params, kernel): Promise<Response> =>
 {
     const draft = decodeEnvironmentDraft(await request.json().catch(() => null));
 
@@ -36,7 +38,7 @@ export async function PATCH(request: Request, { params }: Params): Promise<Respo
         return Response.json({ error: "환경을 저장하지 못했어요. 이름과 설정을 다시 확인해 주세요." }, { status: 400 });
     }
 
-    const written = await updateEnvironment((await params).id, draft);
+    const written = await updateEnvironment((await params).id, draft, kernel);
 
     if (written === undefined)
     {
@@ -49,11 +51,11 @@ export async function PATCH(request: Request, { params }: Params): Promise<Respo
     }
 
     return written.kind === "invalid" ? Response.json({ error: "고칠 곳이 있어요.", issues: written.issues }, { status: 400 }) : Response.json(written.environment);
-}
+});
 
-export async function DELETE(_request: Request, { params }: Params): Promise<Response>
+export const DELETE = asPerson(async (_request, { params }: Params, kernel): Promise<Response> =>
 {
-    switch (await deleteEnvironment((await params).id))
+    switch (await deleteEnvironment((await params).id, kernel))
     {
         case "deleted":
             return Response.json({ deleted: true });
@@ -64,4 +66,4 @@ export async function DELETE(_request: Request, { params }: Params): Promise<Res
         case undefined:
             return Response.json({ error: "환경이 없어요." }, { status: 404 });
     }
-}
+});

@@ -24,7 +24,7 @@ import {
 import { Option, Schema } from "effect";
 
 import { getApp, listApps } from "../apps";
-import { readConfig, type KernelConfig } from "../config";
+import { type KernelConfig } from "../config";
 import { publicUrl } from "../grants";
 import { unseal } from "../vault";
 import { credentialFields, openSecrets, openVault, sealJson, storeTokens, TokenSecrets } from "./credentials";
@@ -92,7 +92,7 @@ export const oauthCallbackUrl = (appId: string): string => `${publicUrl()}/api/a
 export const clientMetadataUrl = (): string => `${publicUrl()}/oauth/client-metadata.json`;
 
 /** CIMD 문서. 설치한 앱마다의 콜백을 모두 적는다. 앱마다 콜백이 따로라서다 */
-export const clientMetadata = (config: KernelConfig = readConfig()) => clientMetadataDocument({
+export const clientMetadata = (config: KernelConfig) => clientMetadataDocument({
     clientId: clientMetadataUrl(),
     clientName: CLIENT_NAME,
     clientUri: publicUrl(),
@@ -128,7 +128,7 @@ const dynamicClient = async (endpoint: string, issuer: string, redirectUri: stri
  *
  * ⚠ 다시 연결할 때는 지난번에 받은 범위와 서버가 더 필요하다고 한 범위를 함께 청한다(단계 올리기). 토큰은 새 토큰이 올 때까지 둔다.
  */
-export const startAppConnect = async (appId: string, options: { readonly returnTo?: string } = {}, config: KernelConfig = readConfig(), now: Date = new Date()): Promise<ConnectStart> =>
+export const startAppConnect = async (appId: string, options: { readonly returnTo?: string } = {}, config: KernelConfig, now: Date = new Date()): Promise<ConnectStart> =>
 {
     const app = getApp(appId, config);
 
@@ -223,7 +223,7 @@ const withoutPending = (config: KernelConfig, credential: AppCredential, now: Da
  *
  * ⚠ state 가 다르면 흐름을 지우지 않는다. 다른 이가 보낸 콜백 하나로 사람이 진행 중인 흐름이 끊기지 않게 한다.
  */
-export const finishAppConnect = async (appId: string, params: CallbackParams, config: KernelConfig = readConfig(), now: Date = new Date()): Promise<ConnectFinish> =>
+export const finishAppConnect = async (appId: string, params: CallbackParams, config: KernelConfig, now: Date = new Date()): Promise<ConnectFinish> =>
 {
     const fallback = "/apps";
 
@@ -297,7 +297,7 @@ export const finishAppConnect = async (appId: string, params: CallbackParams, co
  * 「연결 끊기」. 인가 서버가 철회 끝점(RFC 7009)을 주었으면 갱신 토큰(없으면 접근 토큰)의 철회를 알리고, 금고의 줄을 지운다. 철회가
  * 닿지 않아도 줄은 지운다. 없던 줄이면 `false` 다.
  */
-export const disconnectApp = async (appId: string, config: KernelConfig = readConfig()): Promise<boolean> =>
+export const disconnectApp = async (appId: string, config: KernelConfig): Promise<boolean> =>
 {
     const credential = await config.store.getAppCredential(config.tenantId, appId);
 
@@ -334,7 +334,7 @@ export interface AppConnection extends ConnectionView
  *
  * ⚠ 서버에 닿지 않으면 지켜지지 않는 것으로 답한다. 연결하기를 눌러도 발견에서 멈추기 때문이다.
  */
-export const appConnection = async (app: AppManifest, config: KernelConfig = readConfig()): Promise<AppConnection> =>
+export const appConnection = async (app: AppManifest, config: KernelConfig): Promise<AppConnection> =>
 {
     const credential = await config.store.getAppCredential(config.tenantId, app.id);
     const view = connectionView(credential, app.server.url);

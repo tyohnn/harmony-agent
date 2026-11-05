@@ -5,6 +5,7 @@ import { Template } from "@os-playground/agents";
 import { exportTeam, listTemplates, saveTemplate } from "@os-playground/kernel";
 
 import { invalid } from "../_lib/templates";
+import { asPerson } from "../_lib/kernel";
 
 /**
  * 템플릿 목록과 새 템플릿. 팀 번호(`teamId`)를 주면 그 팀을 뽑아(`exportTeam`) 버전 1 로 저장하고, 내용(`content`)을 주면 그대로
@@ -15,11 +16,11 @@ import { invalid } from "../_lib/templates";
  */
 const Body = Schema.Union([Schema.Struct({ teamId: Schema.String }), Schema.Struct({ content: Template })]);
 
-export async function GET(): Promise<Response>
+export const GET = asPerson(async (_request, _context: unknown, kernel): Promise<Response> =>
 {
     await connection();
 
-    const templates = await listTemplates();
+    const templates = await listTemplates(kernel);
 
     return Response.json([...templates]
         .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt))
@@ -31,9 +32,9 @@ export async function GET(): Promise<Response>
             members: template.content.members.length,
             updatedAt: template.updatedAt,
         })));
-}
+});
 
-export async function POST(request: Request): Promise<Response>
+export const POST = asPerson(async (request, _context: unknown, kernel): Promise<Response> =>
 {
     const body = Schema.decodeUnknownOption(Body)(await request.json().catch(() => null));
 
@@ -42,14 +43,14 @@ export async function POST(request: Request): Promise<Response>
         return Response.json({ error: "템플릿으로 만들 팀을 골라 주세요." }, { status: 400 });
     }
 
-    const draft = "teamId" in body.value ? await exportTeam(body.value.teamId) : body.value.content;
+    const draft = "teamId" in body.value ? await exportTeam(body.value.teamId, kernel) : body.value.content;
 
     if (draft === undefined)
     {
         return Response.json({ error: "팀이 없어요." }, { status: 404 });
     }
 
-    const saved = await saveTemplate(draft);
+    const saved = await saveTemplate(draft, {}, kernel);
 
     switch (saved.kind)
     {
@@ -61,4 +62,4 @@ export async function POST(request: Request): Promise<Response>
         case "unknown_template":
             return Response.json({ error: "저장하지 못했어요. 다시 해 주세요." }, { status: 409 });
     }
-}
+});
