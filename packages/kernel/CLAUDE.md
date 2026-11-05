@@ -22,6 +22,7 @@ Agent SDK 어댑터입니다. 실물 세션과 녹취 재생이 같은 사건(`@
 | `instances.ts` | 정의 만들기 · 고치기, 고용(홈 폴더 · 메모리 저장소), 메모리 맞추기(차례 앞에 펼치고 뒤에 적기), 정의를 SDK 선택으로 옮기기 |
 | `projects.ts` | 프로젝트와 규칙으로 도는 코디네이터 v0. 팀과 함께 열기(`openProject`) · 초대 · 진행 담당 바꾸기 |
 | `teams.ts` | 팀 만들기(팀 공간이 함께 선다) · 팀원 더하고 빼기 · 팀장 |
+| `channels.ts` | 채널(팀 · 프로젝트)의 본문과 스레드. 남긴 말의 받는 이(부른 에이전트 · 코디네이터)를 도메인의 `routeOf` · `replyOf` 로 골라 그 메시지 아래 스레드 세션을 연다. 세션은 (스레드, 배포)마다 하나다. 채널 도구(10c)가 쓸 것: 본문 읽기(`channelMessages`) · 멘션 없이 스레드에 부르기(`callIntoThread`) · 배포가 코디네이터인 채널(`coordinatedBy`) |
 | `templates.ts` | 팀 템플릿. 팀을 뽑아 초안 만들기(`exportTeam`, 기억 · 프로젝트 파일 · 대화는 담지 않는다) · 버전으로 저장하기(`saveTemplate`) · 두 버전 견주기 |
 | `template-inject.ts` | 템플릿을 다른 조직에 넣기(`injectTemplate`: 도메인의 계획대로 팀 · 정의 · 배포 · 팀장 · 틀 · 승인자를 만들고 소개와 빠진 앱을 돌려준다), 팀의 프로젝트 템플릿으로 프로젝트 열기(`openProjectFromTemplate`) |
 | `drive.ts` | 서버의 드라이브 API. 읽을 수 있는 공간(`listSpaces`) · 공간의 파일 · 파일 읽기 · 새 판 쓰기 · 내력. 판정은 `canRead` · `canWrite` 이고, 세션은 그 배포의 자격으로 부른다 |

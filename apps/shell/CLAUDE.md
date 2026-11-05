@@ -9,11 +9,16 @@
 | `/` | `/sessions` 로 보낸다 |
 | `/sessions` | 새 세션. 첫 말을 보내면 세션을 열고 그 세션의 화면으로 간다 |
 | `/sessions/[id]` | 세션 하나. 사건을 받아 `fold` 로 접어 대화로 그리고, 머리의 단추로 오른쪽 곁칸을 위아래로 나눠 연다 |
-| `/projects` · `/projects/[id]` | 프로젝트 목록과 프로젝트 하나. 코디네이터의 대화와 스레드 칸 |
+| `/teams/[id]` · `/projects/[id]` | 팀 채널(🔒)과 프로젝트 채널(#, 팀 없는 옛 프로젝트는 🔒). Slack 의 채널: 머리 · 탭(메시지 · 캔버스 · 파일 및 링크) · 메시지와 스레드 줄 · 입력칸, 누르면 오른쪽에 스레드 칸 |
+| `/projects` | 프로젝트 목록과 팀 없이 만들기 |
+| `/agents/overview` · `/agents/sessions` · `/agents/deployments` | 에이전트 겹의 개요 · 배포로 연 세션 · 모든 배포(일정 · 다음 실행) |
 | `/agents` · `/agents/new` | 에이전트 목록과 만들기(설명 · 템플릿 · 빈 에이전트). Console 의 에이전트 화면을 따른다 |
 | `/agents/[id]` | 에이전트 상세. 구성(버전 · 렌더링됨/원본 · 일반 · 도구 권한 · MCP · Skills · 멀티에이전트 · Agent SDK) · 세션 · 배포(상태 · 다음 실행 · 일시 중지 · 보관 · 메모리 · 웹훅 · 앱 이벤트 · 실행 기록) · 관찰 가능성 |
 | `/agents/[id]/deploy` | 배포 만들기(이름 · 버전 · 환경 · 초기 메시지 · 예산 · 트리거 · 리소스). 배포는 코드 안의 인스턴스다 |
-| `/scheduled` | 실물 사이드바의 자리만 세운 빈 화면 |
+| `/scheduled` | 옛 주소. `/agents/deployments` 로 보낸다 |
+| `/teams` · `/teams/[id]/settings` | 모든 팀과 팀 만들기, 팀 설정(팀원 · 팀장 · 팀 공간 · 프로젝트) |
+| `/apps` | 설치한 앱과 매니페스트로 설치하기 · 지우기 |
+| `/drive` · `/drive/teams/[id]` · `/drive/projects/[id]` | 조직 드라이브의 공용 · 팀 · 프로젝트 공간 |
 | `GET` · `POST /api/sessions` | 세션 목록(`?project=` · `?archived=1`)과 첫 말로 세션 열기. `instanceId` 를 주면 그 인스턴스로 연다 |
 | `GET` · `PATCH` · `DELETE /api/sessions/[id]` | 세션의 요약, 이름 · 보관 · 고정 바꾸기, 지우기 |
 | `POST /api/sessions/[id]/messages` | 이어 말한다. 도는 차례가 있으면 대기열에 서고 `202 · queued` 다 |
@@ -24,7 +29,9 @@
 | `GET /api/sessions/[id]/events` | 사건을 SSE 로 흘린다. 줄의 `id` 가 사건의 차례라 끊겼다 붙으면 그다음부터 받는다. 차례가 끝나도 닫지 않는다 |
 | `GET /api/sessions/[id]/files` · `files/content` · `files/raw` | 작업 폴더의 나무, 파일의 글, 그림의 바이트 |
 | `GET /api/capabilities` | 입력칸의 슬래시 명령과 커넥터 |
-| `/api/projects` · `/api/projects/[id]` · `/api/projects/[id]/messages` | 프로젝트 목록 · 만들기, 프로젝트와 스레드와 코디네이터의 줄, 코디네이터에게 말하기 |
+| `/api/projects` · `/api/projects/[id]` | 프로젝트 목록 · 만들기, 프로젝트와 그 스레드 |
+| `GET` · `POST /api/channels/[kind]/[id]` | 채널(`team` · `project`)의 본문과 메시지마다의 스레드, 본문에 말 남기기. 받는 이(부른 에이전트 · 코디네이터)는 커널이 고른다 |
+| `POST /api/threads/[id]/messages` | 스레드(뿌리 메시지)에 답한다. 부른 에이전트의 세션을 잇거나 열고, 아무도 부르지 않으면 마지막 세션을 잇는다. 받는 이가 없으면 409 |
 | `/api/agents` · `/api/agents/[id]` · `/api/agents/[id]/instances` · `/api/agents/[id]/sessions` | 정의 목록 · 만들기, 정의와 버전 내력과 배포 · 고치기(새 버전, 어긋나면 409), 배포 만들기, 그 정의의 세션 |
 | `POST /api/deployments/[id]/run` | 배포를 지금 실행한다. 초기 메시지로 세션을 열고 수동 실행으로 남긴다 |
 | `POST /api/deployments/[id]/hooks` | 배포를 깨우는 들어오는 웹훅. Standard Webhooks 서명을 받은 바이트 그대로 확인한다. 202 · 200(이미 받은 번호) · 401 · 409 · 413 · 422 |
@@ -38,12 +45,15 @@
 | `GET /api/apps/[id]/sessions/[sessionId]/messages` | 읽기 API. `Authorization: Bearer <토큰>` 이 그 앱 · 그 세션의 것이어야 하고, 범위는 앱의 권한이 정한다 |
 | `POST /api/sessions/[id]/widgets/[toolUseId]` | 화면이 세션에 하는 일(말 보내기 · 문맥 붙이기 · 화면 상태). 권한을 묻지 않는다 |
 
-주소는 `src/lib/paths.ts` 한 곳에서 만듭니다. 사이드바 메뉴의 정본도 그 파일의 `navigation` 입니다.
+주소는 `src/lib/paths.ts` 한 곳에서 만듭니다. 사이드바 메뉴의 정본도 그 파일의 `navigation` 이고, 어느 겹을 보일지는 `src/lib/nav.ts` 의
+`layerOf` 가 주소로 정합니다(`docs/decisions/2026-11-05-사이드바는-조직-먼저-루트-메뉴와-팀-채널-DM-으로-짠다.md`).
 
 ## 화면의 자리
 
 | 자리 | 무엇 |
 |---|---|
+| `(app)/_components` | 셸. 조직 레일(`OrgRail`)과 겹으로 바뀌는 사이드바(`SideNav`: 맨 위 겹 `HomeLayer` · 들어간 겹 `DrillLayer`) |
+| `src/components/channel` | 채널 화면(`ChannelScreen`)과 그 조각: 머리와 탭 · 메시지 줄과 스레드 줄 · 서식 줄이 있는 입력칸 · 스레드 칸(그 세션의 대화를 `Transcript` 로 그린다) |
 | `src/components/transcript` | 대화의 줄(말 · 답 · 도구 호출 · 승인 카드 · 바뀐 파일 · 백그라운드 칩 · 대기열 · 도는 중)과 답글(발췌). 접힌 도구 호출 묶음은 종류별 요약과 줄 수를 적는다(`CallsGroup`) |
 | `src/components/composer` | 입력칸과 그 메뉴(모델 · 노력 · 권한 방식 · 「+」 · 문맥 고리) |
 | `src/components/session` | 세션 머리(제목 메뉴 · 레일과 곁칸 단추)와 입력칸이 고른 값의 저장 |
@@ -59,6 +69,8 @@
 - ⚠ **배포의 일정은 같은 파일이 서버 안에서 30초마다 깨웁니다(로컬 개발용).** 배포한 서버는 함수가 잠들므로 Vercel Cron 이나 Workflow 가
   커널의 `tick` 을 부르게 합니다. `KERNEL_SCHEDULER=off` 면 깨우지 않습니다.
 - ⚠ **화면의 글과 자리는 실물 앱의 화면 사진을 따릅니다.** 사진으로 확인하지 못한 글은 `docs/findings.md` 에 추측으로 적습니다.
+- ⚠ **셸의 맨 왼쪽은 조직 레일이고, 블록의 사이드바 판(`data-slot="sidebar-container"`)을 레일 폭만큼 오른쪽으로 밉니다**(`AppShell`).
+  블록이나 ui 가 그 이름을 바꾸면 레일이 덮이므로 함께 맞춥니다.
 - 셸의 생김새는 `@os-playground/blocks/app-shell` 이 갖고 `layout="full"` 입니다. 화면마다 제 머리를 갖고 사이드바
   여닫기 단추도 그 머리에 둡니다. 대화와 곁칸은 `ChatSplit` 으로 나눕니다.
 - 화면은 사건만 보고 그립니다. 세션의 규칙(무엇이 한 답인지, 언제 기다리는지)은 `packages/session` 의 `reduce` 가 갖고,
