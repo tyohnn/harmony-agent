@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>할 일 카드</title>
+<style>
+    :root
+    {
+        color-scheme: light dark;
+        --bg: var(--color-background-primary, light-dark(#ffffff, #1f1f1e));
+        --fg: var(--color-text-primary, light-dark(#1f1f1e, #f5f4ef));
+        --muted: var(--color-text-secondary, light-dark(#6b6a64, #a8a69c));
+        --line: var(--color-border-primary, light-dark(#e4e2da, #3a3936));
+        --accent: light-dark(#c96442, #d97757);
+        font-family: var(--font-sans, system-ui, sans-serif);
+    }
+
+    html, body { margin: 0; background: var(--bg); color: var(--fg); }
+    main { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; }
+    header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    h1 { margin: 0; font-size: 15px; }
+    ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+    li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; font-size: 14px; }
+    li[data-done="true"] span { text-decoration: line-through; color: var(--muted); }
+    button { font: inherit; font-size: 13px; padding: 4px 10px; border-radius: 6px; border: 1px solid var(--line); background: transparent; color: var(--fg); cursor: pointer; }
+    button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .actions { display: flex; flex-wrap: wrap; gap: 6px; }
+    p { margin: 0; font-size: 13px; color: var(--muted); }
+</style>
+</head>
+<body>
+<main>
+    <header>
+        <h1>할 일 카드</h1>
+        <button type="button" id="mode">크게 보기</button>
+    </header>
+    <ul id="cards"></ul>
+    <div class="actions">
+        <button type="button" id="read">대화 읽기</button>
+        <button type="button" id="follow" class="primary">정리 부탁하기</button>
+    </div>
+    <p id="status" role="status"></p>
+</main>
+<script>
+// 화면 하나가 두 호스트에서 돈다. MCP Apps 호스트(Claude 등)에서는 postMessage 위의 JSON-RPC 다리로, ChatGPT 에서는
+// window.openai 로 움직인다. 어느 쪽인지는 서버가 리소스마다 data-api 로 적고, 적지 않았으면 window.openai 가 있는지로 정한다.
+(function ()
+{
+    var root = document.documentElement;
+    var openai = window.openai;
+    var api = root.dataset.api === "openai" || (!root.dataset.api && openai) ? "openai" : "mcp";
+    var cards = [];
+    var mode = "inline";
+    var seq = 0;
+    var pending = {};
+
+    root.dataset.active = api;
+
+    var $ = function (id) { return document.getElementById(id); };
+    var say = function (text) { $("status").textContent = text; };
+
+    function request(method, params)
+    {
+        seq += 1;
+        var id = "todo-" + seq;
+
+        return new Promise(function (resolve, reject)
+        {
+            pending[id] = { resolve: resolve, reject: reject };
+            window.parent.postMessage({ jsonrpc: "2.0", id: id, method: method, params: params }, "*");
+        });
+    }
+
+    function notify(method, params)
+    {
+        window.parent.postMessage({ jsonrpc: "2.0", method: method, params: params }, "*");
+    }
+
+    function save()
+    {
+        // 화면 상태 저장은 ChatGPT 의 확장이다. 이 창은 MCP Apps 화면에도 window.openai 로 준다
+        if (window.openai && typeof window.openai.setWidgetState === "function")
+        {
+            window.openai.setWidgetState({ cards: cards });
+        }
+    }
+
+    function render()
+    {
+        var list = $("cards");
+
+        list.textContent = "";
+        cards.forEach(function (card)
+        {
+            var item = document.createElement("li");
+            var name = document.createElement("span");
+            var done = document.createElement("button");
+
+            item.dataset.done = String(card.done === true);
+            name.textContent = card.title;
+            done.type = "button";
+            done.textContent = card.done ? "끝냄" : "끝내기";
+            done.disabled = card.done === true;
+            done.addEventListener("click", function () { complete(card); });
+            item.append(name, done);
+            list.append(item);
+        });
+
+        if (cards.length === 0)
+        {
+            say("카드가 없어요.");
+        }
+    }
+
+    function absorb(output, state)
+    {
+        var saved = state && Array.isArray(state.cards) ? state.cards : null;
+
+        cards = saved || (output && Array.isArray(output.cards) ? output.cards : cards);
+        render();
+    }
+
+    function callTool(name, args)
+    {
+        return api === "openai" ? window.openai.callTool(name, args) : request("tools/call", { name: name, arguments: args });
+    }
+
+    function complete(card)
+    {
+        callTool("complete_card", { id: card.id, title: card.title }).then(function (result)
+        {
+            var next = result && result.structuredContent && result.structuredContent.card;
+
+            cards = cards.map(function (item) { return item.id === card.id ? (next || Object.assign({}, item, { done: true })) : item; });
+            render();
+            save();
+            say("「" + card.title + "」 카드를 끝냈어요.");
+
+            if (api === "mcp")
+            {
+                request("ui/update-model-context", { content: [{ type: "text", text: "사람이 할 일 카드에서 「" + card.title + "」 카드를 끝냈어요." }] }).catch(function () { return undefined; });
+            }
+        }).catch(function () { say("카드를 끝내지 못했어요."); });
+    }
+
+    $("read").addEventListener("click", function ()
+    {
+        callTool("read_conversation", {}).then(function (result)
+        {
+            var read = result && result.structuredContent;
+
+            say(read ? "대화에서 메시지 " + read.count + "개를 읽었어요 · " + (read.lastUser || "") : "대화를 읽지 못했어요.");
+        }).catch(function () { say("대화를 읽지 못했어요."); });
+    });
+
+    $("follow").addEventListener("click", function ()
+    {
+        var text = "남은 할 일을 한 줄로 정리해 줘";
+        var sent = api === "openai"
+            ? window.openai.sendFollowUpMessage({ prompt: text })
+            : request("ui/message", { role: "user", content: [{ type: "text", text: text }] });
+
+        sent.then(function () { say("정리를 부탁했어요."); }).catch(function () { say("말을 보내지 못했어요."); });
+    });
+
+    $("mode").addEventListener("click", function ()
+    {
+        var wanted = mode === "inline" ? "fullscreen" : "inline";
+        var asked = api === "openai" ? window.openai.requestDisplayMode({ mode: wanted }) : request("ui/request-display-mode", { mode: wanted });
+
+        asked.then(function (answer) { mode = (answer && answer.mode) || wanted; $("mode").textContent = mode === "inline" ? "크게 보기" : "작게 보기"; });
+    });
+
+    if (api === "openai")
+    {
+        absorb(openai.toolOutput, openai.widgetState);
+        mode = openai.displayMode || "inline";
+        $("mode").textContent = mode === "inline" ? "크게 보기" : "작게 보기";
+        window.addEventListener("openai:set_globals", function (event)
+        {
+            var globals = event.detail && event.detail.globals;
+
+            if (globals && globals.displayMode)
+            {
+                mode = globals.displayMode;
+                $("mode").textContent = mode === "inline" ? "크게 보기" : "작게 보기";
+            }
+        });
+
+        return;
+    }
+
+    window.addEventListener("message", function (event)
+    {
+        var message = event.data;
+
+        if (event.source !== window.parent || !message || message.jsonrpc !== "2.0")
+        {
+            return;
+        }
+
+        if (message.id !== undefined && pending[message.id] && message.method === undefined)
+        {
+            var waiter = pending[message.id];
+
+            delete pending[message.id];
+
+            if (message.error) { waiter.reject(new Error(message.error.message)); } else { waiter.resolve(message.result); }
+
+            return;
+        }
+
+        if (message.method === "ui/notifications/tool-result")
+        {
+            absorb(message.params && message.params.structuredContent, window.openai && window.openai.widgetState);
+        }
+
+        if (message.method === "ui/notifications/host-context-changed" && message.params && message.params.displayMode)
+        {
+            mode = message.params.displayMode;
+            $("mode").textContent = mode === "inline" ? "크게 보기" : "작게 보기";
+        }
+    });
+
+    request("ui/initialize", {
+        appInfo: { name: "sample-todo", version: "0.1.0" },
+        appCapabilities: { availableDisplayModes: ["inline", "fullscreen", "pip"] },
+        protocolVersion: "2026-01-26",
+    }).then(function (result)
+    {
+        mode = (result && result.hostContext && result.hostContext.displayMode) || "inline";
+        $("mode").textContent = mode === "inline" ? "크게 보기" : "작게 보기";
+        notify("ui/notifications/initialized", {});
+    });
+})();
+</script>
+</body>
+</html>
