@@ -1,4 +1,4 @@
-import { sameJson } from "./definition";
+import { canonicalJson, sameJson } from "./definition";
 import type { CloudConfig, ComputerSpec, Environment } from "./environment";
 
 /**
@@ -40,6 +40,12 @@ export interface Computer
 export type NewComputer = Omit<Computer, "tenantId">;
 
 export const specOf = (environment: Pick<Environment, "config" | "computer">): EnvironmentSpec => ({ config: environment.config, computer: environment.computer });
+
+/**
+ * 컴퓨터가 뜬 설정을 한 줄의 글로 옮긴다. 칸의 차례와 비운 칸이 달라도 같은 설정이면 같은 글이다. 커널이 이 글의 해시를 세션의 머리에
+ * 남겨, 컴퓨터를 다시 띄운 뒤에도 지난 세션이 어느 설정으로 돌았는지 가린다(`docs/decisions/2026-11-05-환경은-Managed-Agents-모양을-따르고-배포가-가리킨다.md`).
+ */
+export const specText = (spec: EnvironmentSpec): string => canonicalJson(spec);
 
 /**
  * 컴퓨터가 지금 환경과 맞는지. `current` 는 맞고, `changed` 는 그 환경의 설정이 바뀌었으며, `moved` 는 배포가 다른 환경을 가리킨다.

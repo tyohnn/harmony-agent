@@ -34,4 +34,6 @@ export type { AuthorizationServer, AuthorizationServerFailure, BearerChallenge, 
 export { authorizationUrl, chooseRegistration, clientMetadataDocument, codeExchangeBody, coversScope, freshness, readCallback, readRegistration, readTokens, refreshBody, registrationRequest, requestedScope, scopeUnion, tokenErrorOf, validClientMetadataUrl } from "./oauth-flow";
 export type { AppTokens, CallbackFailure, CallbackParams, ClientAuth, Freshness, RegisteredClient, Registration, TokenError } from "./oauth-flow";
 export { connectionView, credentialFits, sealContext } from "./credential";
+export { legacyAppsOf } from "./installation";
+export type { AppInstallation, NewAppInstallation } from "./installation";
 export type { AppCredential, ConnectionState, ConnectionView, CredentialStatus, NewAppCredential, ReconnectReason } from "./credential";

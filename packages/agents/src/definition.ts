@@ -127,8 +127,11 @@ const canonical = (value: unknown): unknown =>
     return value;
 };
 
+/** 칸을 이름 차례로 세우고 비운 칸을 뺀 JSON 글. 같은 설정이면 늘 같은 글이다 */
+export const canonicalJson = (value: unknown): string => JSON.stringify(canonical(value));
+
 /** 칸의 차례와 비운 칸을 빼고 견준다. 정의와 템플릿처럼 JSON 으로 저장하는 설정이 같은지 본다 */
-export const sameJson = (left: unknown, right: unknown): boolean => JSON.stringify(canonical(left)) === JSON.stringify(canonical(right));
+export const sameJson = (left: unknown, right: unknown): boolean => canonicalJson(left) === canonicalJson(right);
 
 export const sameConfig = (left: AgentConfig, right: AgentConfig): boolean => sameJson(left, right);
 

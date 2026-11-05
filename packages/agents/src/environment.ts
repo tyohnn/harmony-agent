@@ -178,6 +178,15 @@ export const hostAllowed = (networking: Networking, host: string): boolean =>
     });
 };
 
+/**
+ * 금고 줄이 앱 하나의 자격 증명을 쓰게 하는지. 모든 앱이면 쓰고, 고른 앱이면 그 번호만 쓴다.
+ *
+ * ⚠ 금고 줄을 받지 않은 부름(`undefined`)은 조직의 자격 증명을 모두 쓴다. 세션 · 배포에 묶이지 않은 자리(앱 목록의 연결 상태 · 연결하기)다.
+ * ⚠ 쓰지 못하는 앱은 지켜지는 앱을 연결하지 않았을 때와 같이 다룬다(커널의 `bearerFor`).
+ */
+export const credentialAllowed = (access: AppCredentialAccess | undefined, appId: string): boolean =>
+    access === undefined || access.type === "all" || access.app_ids.includes(appId);
+
 export const hasPackages = (packages: Packages | undefined): boolean =>
     PACKAGE_MANAGERS.some((manager) => (packages?.[manager] ?? []).length > 0);
 

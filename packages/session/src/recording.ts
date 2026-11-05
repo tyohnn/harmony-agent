@@ -36,6 +36,11 @@ export const RecordingHeader = Schema.Struct({
      * 채널마다 하루에 하나다. `mode` 처럼 세션 기록에만 적고 녹취 파일에는 적지 않는다
      */
     channel: Schema.optionalKey(Schema.Struct({ key: Schema.String, day: Schema.String })),
+    /**
+     * 배포의 세션이면 연 때 그 배포의 컴퓨터가 뜬 설정(13단계)의 지문(설정 글의 SHA-256 앞 12자리)과 뜬 때. 컴퓨터를 다시 띄운 뒤에도
+     * 이 세션이 어느 설정으로 돌았는지 가린다. `mode` 처럼 세션 기록에만 적고 녹취 파일에는 적지 않는다
+     */
+    computer: Schema.optionalKey(Schema.Struct({ spec: Schema.String, bootedAt: Schema.String })),
 });
 
 export type RecordingHeader = typeof RecordingHeader.Type;
