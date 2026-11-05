@@ -1,3 +1,4 @@
+import { AppPermission, validAppId } from "@os-playground/apps";
 import { Schema } from "effect";
 
 import { parseCron, validTimezone } from "./cron";
@@ -10,7 +11,7 @@ import { fitsDrive, validDrivePath } from "./drive";
  *
  * 들어가는 것은 이렇다.
  * - 팀원: 에이전트 정의(Managed Agents 모양의 설정과 그 판 번호)와 역할. 팀장은 그 가운데 하나다(`lead`).
- * - 필요한 앱(앱 번호)과 그 앱에 줄 권한.
+ * - 필요한 앱(앱 매니페스트의 번호)과 그 앱에 줄 권한.
  * - 팀 일정: 팀원의 배포마다 cron 과 IANA 시간대와 그때 보낼 말.
  * - 승인 자리: 넣는 조직이 사람에게 주는 이름 붙은 자리.
  * - 팀 공간의 틀: 경로와 내용(지침 · 틀).
@@ -62,9 +63,10 @@ export const TemplateSchedule = Schema.Struct({
 
 export type TemplateSchedule = typeof TemplateSchedule.Type;
 
+/** 필요한 앱. 앱 매니페스트의 번호와 권한 이름(`conversation.read` · `memory.read`)으로 적는다(`@os-playground/apps`) */
 export const RequiredApp = Schema.Struct({
     appId: Schema.String,
-    permissions: Schema.Array(Schema.String),
+    permissions: Schema.Array(AppPermission),
     reason: Schema.optionalKey(Schema.String),
 });
 
@@ -204,6 +206,7 @@ export type TemplateIssueKind =
     | "duplicate_variable"
     | "missing_options"
     | "invalid_default"
+    | "invalid_app_id"
     | "duplicate_app"
     | "duplicate_approval"
     // 채운 값(`renderTemplate`)
@@ -327,6 +330,18 @@ const variableIssues = (variables: ReadonlyArray<TemplateVariable>): ReadonlyArr
     });
 };
 
+const appIssues = (apps: ReadonlyArray<RequiredApp>): ReadonlyArray<TemplateIssue> =>
+{
+    const repeated = seenBefore();
+
+    return apps.flatMap((app): ReadonlyArray<TemplateIssue> =>
+    {
+        const at = `apps.${app.appId}`;
+
+        return !validAppId(app.appId) ? [{ kind: "invalid_app_id", at }] : repeated(app.appId) ? [{ kind: "duplicate_app", at }] : [];
+    });
+};
+
 const duplicates = (values: ReadonlyArray<string>, kind: TemplateIssueKind, prefix: string): ReadonlyArray<TemplateIssue> =>
 {
     const repeated = seenBefore();
@@ -355,7 +370,7 @@ export const validateTemplate = (template: Template): ReadonlyArray<TemplateIssu
         ...fileIssues(template.project.folders.map((path) => ({ path, content: "" })), "project.folders"),
         ...fileIssues(template.project.files, "project"),
         ...variableIssues(template.variables),
-        ...duplicates(template.apps.map((app) => app.appId), "duplicate_app", "apps"),
+        ...appIssues(template.apps),
         ...duplicates(template.approvals.map((slot) => slot.key), "duplicate_approval", "approvals"),
     ];
 };

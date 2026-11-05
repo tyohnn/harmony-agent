@@ -18,7 +18,7 @@ const input: InjectionInput = {
     approvers: { marketer: MINJI },
     by: OWNER,
     people: [{ userId: OWNER, role: "owner" }, { userId: MINJI, role: "member" }, { userId: SEOJUN, role: "member" }],
-    installedApps: [{ appId: "search-console", permissions: ["search.read"] }],
+    installedApps: [{ appId: "search-console", permissions: ["conversation.read"] }],
 };
 
 describe("템플릿을 넣을 계획", () =>
@@ -58,13 +58,13 @@ describe("템플릿을 넣을 계획", () =>
 
     it("조직에 없는 앱과 권한이 모자란 앱은 빠진 앱으로 알리되 계획은 선다. 앱은 넣은 뒤에 설치할 수 있다", () =>
     {
-        const partial = { ...input, installedApps: [{ appId: "cms", permissions: ["posts.read"] }] };
+        const partial = { ...input, installedApps: [{ appId: "cms", permissions: ["conversation.read"] }] };
 
         expect(planInjection(SEO_GEO_TEAM, partial)).toMatchObject({
             kind: "planned",
-            missingApps: [{ appId: "search-console", installed: false, permissions: ["search.read"] }, { appId: "cms", installed: true, permissions: ["posts.write"] }],
+            missingApps: [{ appId: "search-console", installed: false, permissions: ["conversation.read"] }, { appId: "cms", installed: true, permissions: ["memory.read"] }],
         });
-        expect(planInjection(SEO_GEO_TEAM, { ...input, installedApps: [...input.installedApps, { appId: "cms", permissions: ["posts.read", "posts.write"] }] })).toMatchObject({ missingApps: [] });
+        expect(planInjection(SEO_GEO_TEAM, { ...input, installedApps: [...input.installedApps, { appId: "cms", permissions: ["conversation.read", "memory.read"] }] })).toMatchObject({ missingApps: [] });
     });
 
     it("선언하지 않은 자리표시는 계획에 실어 넣기 전에 보인다", () =>

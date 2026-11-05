@@ -18,6 +18,7 @@ describe("템플릿의 검사", () =>
     {
         expect(validateTemplate(SEO_GEO_TEAM)).toEqual([]);
         expect(Option.getOrUndefined(decodeTemplate(JSON.parse(JSON.stringify(SEO_GEO_TEAM))))).toEqual(SEO_GEO_TEAM);
+        expect(Option.isNone(decodeTemplate({ ...SEO_GEO_TEAM, apps: [{ appId: "cms", permissions: ["posts.write"] }] }))).toBe(true);
     });
 
     it("이름이 비거나 팀원이 없으면 지나지 못한다. 넣어도 일할 에이전트가 없는 팀이 선다", () =>
@@ -87,7 +88,7 @@ describe("템플릿의 검사", () =>
         ]);
     });
 
-    it("승인 자리와 필요한 앱은 겹치지 않고, 예산은 0 보다 크며 정의의 판 번호는 1 부터다", () =>
+    it("필요한 앱은 앱 매니페스트의 번호 규칙을 따르고, 승인 자리와 필요한 앱은 겹치지 않으며, 예산은 0 보다 크고 정의의 판 번호는 1 부터다", () =>
     {
         const broke = { ...member, budgetUsd: 0, definitionVersion: 0 } as Template["members"][number];
 
@@ -95,8 +96,8 @@ describe("템플릿의 검사", () =>
             ...SEO_GEO_TEAM,
             members: [broke, ...SEO_GEO_TEAM.members.slice(1)],
             approvals: [...SEO_GEO_TEAM.approvals, { key: "marketer", label: "또 마케터" }],
-            apps: [...SEO_GEO_TEAM.apps, { appId: "cms", permissions: [] }],
-        })).toEqual(["invalid_budget members.researcher", "invalid_version members.researcher", "duplicate_app apps.cms", "duplicate_approval approvals.marketer"]);
+            apps: [...SEO_GEO_TEAM.apps, { appId: "cms", permissions: [] }, { appId: "Search_Console", permissions: [] }],
+        })).toEqual(["invalid_budget members.researcher", "invalid_version members.researcher", "duplicate_app apps.cms", "invalid_app_id apps.Search_Console", "duplicate_approval approvals.marketer"]);
     });
 });
 

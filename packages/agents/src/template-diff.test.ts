@@ -33,7 +33,7 @@ const v2: Template = {
         { path: "소셜-가이드.md", content: "# 소셜 가이드\n" },
     ],
     project: { ...SEO_GEO_TEAM.project, folders: ["리서치", "원고", "소셜"], firstMessage: "이번 달 계획을 세워 주세요.", schedules: [] },
-    apps: [SEO_GEO_TEAM.apps[0]!, { ...SEO_GEO_TEAM.apps[1]!, permissions: ["posts.write"] }, { appId: "sns", permissions: ["posts.write"] }],
+    apps: [SEO_GEO_TEAM.apps[0]!, { ...SEO_GEO_TEAM.apps[1]!, permissions: ["conversation.read"] }, { appId: "sns", permissions: ["conversation.read"] }],
     approvals: [],
     variables: [...SEO_GEO_TEAM.variables.slice(0, 3), { name: "tone", label: "말투", kind: "text", required: false }],
 };

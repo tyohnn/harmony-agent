@@ -93,8 +93,8 @@ export const SEO_GEO_TEAM: Template = {
     ],
     lead: "planner",
     apps: [
-        { appId: "search-console", permissions: ["search.read"], reason: "키워드와 노출을 잰다" },
-        { appId: "cms", permissions: ["posts.read", "posts.write"], reason: "원고를 발행한다" },
+        { appId: "search-console", permissions: ["conversation.read"], reason: "대화에서 고른 키워드의 검색 노출을 잰다" },
+        { appId: "cms", permissions: ["conversation.read", "memory.read"], reason: "승인받은 원고를 발행하고 발행 담당이 기억한 지난 주소를 읽는다" },
     ],
     schedules: [
         { member: "researcher", expression: "0 9 * * 1", timezone: "Asia/Seoul", message: "이번 주 {{company}} 키워드 후보 스무 개를 찾아 팀 공간에 정리해 주세요." },
