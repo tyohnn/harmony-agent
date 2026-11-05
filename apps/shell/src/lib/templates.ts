@@ -1,4 +1,5 @@
 import type { Introduction, Template, TemplateIssue, TemplateIssueKind } from "@os-playground/agents";
+import { PERMISSION_COPY, PERMISSIONS } from "@os-playground/apps";
 
 /**
  * 템플릿 화면의 순수 규칙. 고칠 곳(`TemplateIssue`)을 사람이 읽는 말과 자리로 옮기고, 저장 전에 초안을 다듬고, 넣기 마법사의 걸음마다
@@ -277,10 +278,13 @@ export const introductionText = (intro: Pick<Introduction, "name" | "role" | "li
     return `${greeting}${lead}${work}`;
 };
 
-/** 앱 권한의 이름. 앱 화면과 같은 말이다 */
-export const PERMISSION_LABELS: Readonly<Record<string, string>> = { "conversation.read": "대화 읽기", "memory.read": "메모리 읽기", "agent.wake": "배포 깨우기" };
+/** 앱 권한의 이름. 동의 화면 · 설치한 앱과 같은 말이다(`@os-playground/apps` 의 `PERMISSION_COPY`). 모르는 이름은 그대로 둔다 */
+export const permissionLabel = (permission: string): string =>
+{
+    const known = PERMISSIONS.find((candidate) => candidate === permission);
 
-export const permissionLabel = (permission: string): string => PERMISSION_LABELS[permission] ?? permission;
+    return known === undefined ? permission : PERMISSION_COPY[known].title;
+};
 
 /** 칸의 종류. 고르는 칸은 고를 것을 함께 받는다 */
 export const VARIABLE_KINDS: ReadonlyArray<{ readonly key: Template["variables"][number]["kind"]; readonly label: string }> = [

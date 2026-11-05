@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { Template } from "@os-playground/agents";
 import { SEO_GEO_TEAM } from "@os-playground/agents/testing/seo-geo-team";
 
-import { cleanTemplate, fieldIssue, firstBlockedStep, hasFinal, introductionText, issuesForStep, issueView, splitList, stepOfIssue, templateLabel } from "./templates";
+import { cleanTemplate, fieldIssue, firstBlockedStep, hasFinal, introductionText, issuesForStep, issueView, permissionLabel, splitList, stepOfIssue, templateLabel } from "./templates";
 
 describe("고칠 곳의 문구와 자리", () =>
 {
@@ -102,5 +102,14 @@ describe("넣은 팀원의 소개", () =>
         expect(introductionText({ name: "발행 담당", role: "발행 담당", line: "발행 담당", lead: false })).toBe("안녕하세요, 발행 담당이에요.");
         expect(introductionText({ name: "하늘", role: "작성자", line: "브리프대로 원고를 쓴다", lead: false })).toBe("안녕하세요, 작성자를 맡은 하늘이에요.\n하는 일: 브리프대로 원고를 쓴다");
         expect(introductionText({ name: "레오", role: "검색 담당", line: "검색 담당", lead: false })).toBe("안녕하세요, 검색 담당을 맡은 레오예요.");
+    });
+});
+
+describe("필요한 앱의 권한 이름", () =>
+{
+    it("권한은 동의 화면과 같은 이름으로 서고, 9단계의 새 권한도 이름으로 서며, 모르는 이름은 그대로 둔다", () =>
+    {
+        expect(["conversation.read", "memory.write", "drive.write", "notify", "schedule", "agent.wake"].map(permissionLabel)).toEqual(["대화 읽기", "메모리 쓰기", "드라이브 쓰기", "알림 보내기", "다시 깨우기", "배포 깨우기"]);
+        expect(permissionLabel("everything")).toBe("everything");
     });
 });
