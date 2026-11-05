@@ -1,5 +1,6 @@
 import { appEventWake, challengeReply, hasPermission, readIncoming } from "@os-playground/apps";
 
+import { withGrants } from "./app-consent";
 import { getApp } from "./apps";
 import { readConfig, type KernelConfig } from "./config";
 import { verifyHook, type HookHeaders } from "./hooks";
@@ -59,7 +60,7 @@ export const receiveAppEvent = async (
     const app = getApp(appId, config);
     const deployment = await config.store.getInstance(config.tenantId, subscription.deploymentId);
 
-    if (app === undefined || !hasPermission(app, "agent.wake") || deployment === undefined)
+    if (app === undefined || !hasPermission(await withGrants(app, config), "agent.wake") || deployment === undefined)
     {
         return { kind: "gone" };
     }

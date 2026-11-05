@@ -2,6 +2,7 @@ import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 
 import { conversationFor, SESSION_META, type AppConversation } from "@os-playground/apps";
 
+import { auditAppCall, withGrants } from "./app-consent";
 import { getApp } from "./apps";
 import { readConfig, type KernelConfig } from "./config";
 
@@ -12,8 +13,10 @@ import { readConfig, type KernelConfig } from "./config";
  *    이 없으면 프로세스가 뜰 때 새로 만든다. 그래서 서버가 다시 뜨면 앞서 준 열쇠는 듣지 않는다(v0).
  * ⚠ **앱에 열쇠를 주는 길은 셋이다.** 화면에는 도구 답의 `_meta["os-playground/session"]` 으로, 화면이 부른 도구에는 도구 호출의
  *    `_meta["os-playground/session"]` 으로, 모델이 부른 도구에는 MCP 요청의 머리(`x-os-playground-*`)로 준다. 웹훅에는 머리
- *    `x-os-playground-token` 으로 준다. 모양은 `{ id, token, messagesUrl }` 이다.
- * ⚠ 읽는 범위는 앱의 권한이 정한다(`@os-playground/apps` 의 `conversationFor`). 대화는 장부의 사건에서 읽는다.
+ *    `x-os-playground-token` 으로 준다. 모양은 `{ id, token, messagesUrl, apiUrl }` 이다. `apiUrl` 은 9단계의 앱 API(메모리 · 드라이브 ·
+ *    알림 · 다시 깨우기)가 서는 자리다(`app-api.ts`).
+ * ⚠ 읽는 범위는 앱이 지금 가진 권한이 정한다(`@os-playground/apps` 의 `conversationFor`, 동의는 `app-consent.ts`). 대화는 장부의 사건에서 읽는다.
+ *    읽을 때마다 앱이 한 일(`conversation.read`)로 남긴다.
  */
 export { SESSION_META };
 
@@ -78,21 +81,27 @@ export const publicUrl = (env: NodeJS.ProcessEnv = process.env): string =>
 export const messagesUrl = (appId: string, sessionId: string, env: NodeJS.ProcessEnv = process.env): string =>
     `${publicUrl(env)}/api/apps/${encodeURIComponent(appId)}/sessions/${encodeURIComponent(sessionId)}/messages`;
 
+/** 앱 API 의 뿌리. 그 아래에 `memory` · `drive` · `notify` · `schedule` 이 선다(창의 라우트 `/api/apps/[id]/sessions/[sessionId]/…`) */
+export const appApiUrl = (appId: string, sessionId: string, env: NodeJS.ProcessEnv = process.env): string =>
+    `${publicUrl(env)}/api/apps/${encodeURIComponent(appId)}/sessions/${encodeURIComponent(sessionId)}`;
+
 export interface SessionGrant
 {
     readonly id: string;
     readonly token: string;
     readonly messagesUrl: string;
+    readonly apiUrl: string;
 }
 
 export const sessionGrant = (appId: string, sessionId: string, now: Date = new Date()): SessionGrant =>
-    ({ id: sessionId, token: grantToken(appId, sessionId, now), messagesUrl: messagesUrl(appId, sessionId) });
+    ({ id: sessionId, token: grantToken(appId, sessionId, now), messagesUrl: messagesUrl(appId, sessionId), apiUrl: appApiUrl(appId, sessionId) });
 
 /** 모델이 부른 도구에 열쇠를 싣는 MCP 요청의 머리 */
 export const grantHeaders = (grant: SessionGrant): Readonly<Record<string, string>> => ({
     "x-os-playground-session": grant.id,
     "x-os-playground-token": grant.token,
     "x-os-playground-messages-url": grant.messagesUrl,
+    "x-os-playground-api-url": grant.apiUrl,
 });
 
 export type MessagesResult =
@@ -111,6 +120,8 @@ export const appMessages = async (appId: string, sessionId: string, token: strin
 
     if (!verifyGrant(token, appId, sessionId, now))
     {
+        await auditAppCall({ appId, api: "conversation.read", status: 401 }, config, now);
+
         return { ok: false, status: 401 };
     }
 
@@ -121,5 +132,9 @@ export const appMessages = async (appId: string, sessionId: string, token: strin
         return { ok: false, status: 404 };
     }
 
-    return { ok: true, conversation: conversationFor(app, await config.store.readEvents(sessionId)) };
+    const conversation = conversationFor(await withGrants(app, config), await config.store.readEvents(sessionId));
+
+    await auditAppCall({ appId, api: "conversation.read", status: 200, sessionId, ...(record.instanceId === undefined ? {} : { deploymentId: record.instanceId }), detail: { scope: conversation.scope } }, config, now);
+
+    return { ok: true, conversation };
 };

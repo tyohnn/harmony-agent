@@ -53,7 +53,9 @@ export { appEventChoices, appEvents, callbackUrl, detachAppEvents, removeApp, su
 export type { AppEventChoice, AppEventsFailure, AppEventsResult, AppSubscriptionView } from "./app-events";
 export { receiveAppEvent } from "./app-event-inbox";
 export type { AppEventResult } from "./app-event-inbox";
-export { appMessages, grantHeaders, messagesUrl, publicUrl, SESSION_META, sessionGrant, verifyGrant } from "./grants";
+export { appApiUrl, appMessages, grantHeaders, messagesUrl, publicUrl, SESSION_META, sessionGrant, verifyGrant } from "./grants";
 export type { MessagesResult, SessionGrant } from "./grants";
 export { widgetAction, widgetGrant } from "./widgets";
+export { appCalls, appConsent, appGrantOf, auditWidgetTool, grantedPermissions, installWithConsent, setAppGrant, withGrants } from "./app-consent";
+export type { AppConsent, ConsentInstall } from "./app-consent";
 export type { WidgetAction, WidgetActionResult } from "./widgets";

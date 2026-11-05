@@ -18,6 +18,7 @@ import {
     type SubscribeFailure,
 } from "@os-playground/apps";
 
+import { forgetAppGrant, withGrants } from "./app-consent";
 import { getApp, listApps, uninstallApp } from "./apps";
 import { readConfig, type KernelConfig } from "./config";
 import { publicUrl } from "./grants";
@@ -169,7 +170,7 @@ export const appEventChoices = async (deploymentId: string, config: KernelConfig
         const found = subscriptions.find((subscription) => subscription.appId === app.id);
         const base = { appId: app.id, appName: app.name, ...(found === undefined ? {} : { subscription: view(found) }) };
 
-        if (!hasPermission(app, "agent.wake"))
+        if (!hasPermission(await withGrants(app, config), "agent.wake"))
         {
             return { ...base, events: [], unavailable: "permission" };
         }
@@ -195,7 +196,7 @@ export const subscribeAppEvents = async (appId: string, deploymentId: string, ch
         return fail("missing-app");
     }
 
-    if (!hasPermission(app, "agent.wake"))
+    if (!hasPermission(await withGrants(app, config), "agent.wake"))
     {
         return fail("permission");
     }
@@ -327,6 +328,7 @@ export const removeApp = async (appId: string, config: KernelConfig = readConfig
     }
 
     await detachAppEvents({ appId }, config);
+    await forgetAppGrant(appId, config);
 
     return uninstallApp(appId, config);
 };

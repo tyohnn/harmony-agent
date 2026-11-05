@@ -1,5 +1,6 @@
 import { canWrite, planInjection, type InjectionPlan, type InstalledApp, type Introduction, type MissingApp, type Placeholder, type Project, type Roster, type SpaceScope, type Team, type TeamTemplate, type TemplateIssue, type TemplateValues } from "@os-playground/agents";
 
+import { grantedPermissions } from "./app-consent";
 import { listApps } from "./apps";
 import { LOCAL_TENANT, readConfig, type KernelConfig } from "./config";
 import { writeDriveFile } from "./drive";
@@ -51,8 +52,9 @@ export type Injection =
     | { readonly kind: "unknown_template" }
     | { readonly kind: "invalid"; readonly issues: ReadonlyArray<TemplateIssue> };
 
-const installedIn = (target: KernelConfig): ReadonlyArray<InstalledApp> =>
-    target.tenantId === LOCAL_TENANT.id ? listApps(target).map((app) => ({ appId: app.id, permissions: app.permissions })) : [];
+/** 넣는 조직에 설치한 앱과 그 앱이 지금 가진 권한(9단계의 동의). 매니페스트가 청하기만 한 권한은 빠진 권한으로 알린다 */
+const installedIn = async (target: KernelConfig): Promise<ReadonlyArray<InstalledApp>> =>
+    target.tenantId === LOCAL_TENANT.id ? Promise.all(listApps(target).map(async (app) => ({ appId: app.id, permissions: await grantedPermissions(app, target) }))) : [];
 
 /** 팀 공간이나 프로젝트 공간에 틀 파일 하나를 처음 판으로 쓴다. 쓰지 못하면 던진다 */
 const writeSkeleton = async (scope: SpaceScope, file: { readonly path: string; readonly content: string }, by: string, config: KernelConfig, now: Date): Promise<string> =>
@@ -83,7 +85,7 @@ const planFor = async (request: InjectionRequest, config: KernelConfig): Promise
         approvers: request.approvers,
         by: request.by,
         people: await target.store.listMembers(target.tenantId),
-        installedApps: installedIn(target),
+        installedApps: await installedIn(target),
         ...(request.teamName === undefined ? {} : { teamName: request.teamName }),
     });
 
