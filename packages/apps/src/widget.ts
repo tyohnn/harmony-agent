@@ -72,6 +72,14 @@ export const widgetCallable = (toolMeta: unknown): boolean =>
     return !Array.isArray(visibility) || strings(visibility).includes("app");
 };
 
+/** 모델이 보는 도구인가. MCP Apps 의 `visibility` 에 `model` 이 있어야 하고, 적지 않았으면 기본값(`["model", "app"]`)이다 */
+export const modelVisible = (toolMeta: unknown): boolean =>
+{
+    const visibility = field(field(toolMeta, "ui"), "visibility");
+
+    return !Array.isArray(visibility) || strings(visibility).includes("model");
+};
+
 /** CSP 의 도메인 자리에 들어갈 수 있는 값. `;` 나 공백으로 지시문을 끼워 넣지 못하게 모양을 좁힌다 */
 const ORIGIN = /^(https?|wss?):\/\/[a-z0-9.*-]+(:\d+)?$/i;
 

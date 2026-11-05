@@ -110,6 +110,8 @@ export interface AppToolInfo
     readonly name: string;
     readonly description?: string;
     readonly inputSchema?: unknown;
+    /** MCP 의 도구 주석(`readOnlyHint` · `destructiveHint` 등). 앱이 스스로 적은 것이라 힌트로만 읽는다 */
+    readonly annotations?: { readonly readOnlyHint?: boolean; readonly destructiveHint?: boolean };
     readonly meta?: unknown;
 }
 
@@ -119,6 +121,7 @@ export const appTools = async (app: AppManifest): Promise<ReadonlyArray<AppToolI
         name: tool.name,
         ...(tool.description === undefined ? {} : { description: tool.description }),
         inputSchema: tool.inputSchema,
+        ...(tool.annotations === undefined ? {} : { annotations: tool.annotations }),
         ...(tool._meta === undefined ? {} : { meta: tool._meta }),
     }))).catch(() => []);
 

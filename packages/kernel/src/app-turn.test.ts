@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { decodeRecording, type SessionEvent } from "@os-playground/session";
 import { describe, expect, it } from "vitest";
 
-import { callResultOf, widgetWatcher, withAppContext } from "./app-turn";
+import { autoAllowedTools, callResultOf, widgetWatcher, withAppContext } from "./app-turn";
 import { findRoot } from "./config";
 
 const template = {
@@ -114,6 +114,19 @@ describe("실물 차례의 앱 화면", () =>
             .flatMap((entry) => watch(entry.event, entry.raw));
 
         expect(widgets).toMatchObject([{ kind: "app.widget", tool: "add_card", result: { _meta: { "sample-todo/size": 2 }, structuredContent: { added: { title: "우유 사기" } } } }]);
+    });
+
+    it("앱의 도구 중 readOnlyHint 가 참이고 모델이 보는 것만 묻지 않고, 나머지는 세션의 권한 방식과 정의의 도구 정책에 맡긴다", () =>
+    {
+        const tools = [
+            { name: "list_cards", annotations: { readOnlyHint: true } },
+            { name: "add_card", annotations: { readOnlyHint: false } },
+            { name: "delete_card", annotations: { destructiveHint: true } },
+            { name: "plain" },
+            { name: "read_conversation", annotations: { readOnlyHint: true }, meta: { ui: { visibility: ["app"] } } },
+        ];
+
+        expect(autoAllowedTools("sample-todo", tools)).toEqual(["mcp__sample-todo__list_cards"]);
     });
 
     it("화면이 붙인 문맥은 모델에 보낼 글 앞에 앱마다 붙는다", () =>

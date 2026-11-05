@@ -1,5 +1,5 @@
 import type { McpHttpServerConfig } from "@anthropic-ai/claude-agent-sdk";
-import { appToolName, templateOf, type AppManifest, type WidgetTemplate } from "@os-playground/apps";
+import { appToolName, modelVisible, templateOf, type AppManifest, type WidgetTemplate } from "@os-playground/apps";
 import type { AppContext, SessionEvent } from "@os-playground/session";
 
 import { appTools, type AppToolInfo } from "./apps";
@@ -11,7 +11,9 @@ import type { RunContext } from "./run";
  *
  * ⚠ **훅을 앱에 보내지 않는다.** 훅은 커널 안의 동기 제어와 녹취에만 쓴다. 앱은 웹훅과 읽기 API 로 장부의 대화를 읽는다.
  * ⚠ **앱 서버의 이름은 앱 번호다.** 클로드 코드는 그 도구를 `mcp__<번호>__<도구>` 로 부른다. 도구 검색 뒤로 미루지 않게
- *    `alwaysLoad` 를 켠다. 앱을 설치한 것이 그 도구를 쓰는 데 동의한 것이라 `allowedTools` 에 서버를 통째로 넣는다.
+ *    `alwaysLoad` 를 켠다.
+ * ⚠ **묻지 않는 도구는 `readOnlyHint` 가 참인 것뿐이다.** 서버를 통째로 `allowedTools` 에 넣으면 지우는 도구까지 묻지 않고
+ *    돈다. 나머지는 세션의 권한 방식과 정의의 도구 정책(늘 묻기 · 막기)을 그대로 따른다.
  * ⚠ MCP 요청의 머리에 이 세션을 읽는 열쇠를 싣는다(`grants.ts`). 모델이 도구 인자로 대화를 옮겨 주지 않아도 앱이 읽는다.
  * ⚠ **화면의 답은 도구 결과를 실은 SDK 메시지의 `tool_use_result` 에서 읽는다.** 거기에 `structuredContent` 와 `_meta` 가 남는다.
  *    PostToolUse 훅의 `tool_response` 와 사건의 `output` 은 글뿐이다. 그 메시지가 없을 때만 훅의 답을, 그것도 없으면 글을 쓰고,
@@ -157,6 +159,10 @@ export const widgetWatcher = (templates: ReadonlyMap<string, Template>): ((event
     };
 };
 
+/** 모델이 부르면 묻지 않을 앱의 도구. 읽기만 한다고 적었고(`readOnlyHint`) 모델이 보는 도구만 고른다 */
+export const autoAllowedTools = (appId: string, tools: ReadonlyArray<AppToolInfo>): ReadonlyArray<string> =>
+    tools.filter((tool) => tool.annotations?.readOnlyHint === true && modelVisible(tool.meta)).map((tool) => appToolName(appId, tool.name));
+
 /** 차례 하나의 앱. 앱마다 도구 목록을 읽어 화면 틀이 있는 도구를 찾는다. 닿지 않는 앱은 화면 없이 도구만 넘긴다 */
 export const appTurn = async (apps: ReadonlyArray<AppManifest>, sessionId: string, context: RunContext): Promise<AppTurn> =>
 {
@@ -184,7 +190,7 @@ export const appTurn = async (apps: ReadonlyArray<AppManifest>, sessionId: strin
             },
         },
         servers,
-        allowedTools: apps.map((app) => `mcp__${app.id}`),
+        allowedTools: catalogs.flatMap(({ app, tools }) => autoAllowedTools(app.id, tools)),
     };
 };
 

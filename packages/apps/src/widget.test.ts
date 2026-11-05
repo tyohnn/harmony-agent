@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { cspOf, flavorOf, openAiGlobals, templateOf, widgetCallable } from "./widget";
+import { cspOf, flavorOf, modelVisible, openAiGlobals, templateOf, widgetCallable } from "./widget";
 
 describe("화면 틀", () =>
 {
@@ -36,6 +36,13 @@ describe("화면 틀", () =>
         expect(widgetCallable({ ui: { visibility: ["model", "app"] } })).toBe(true);
         expect(widgetCallable({ ui: { visibility: ["model"] } })).toBe(false);
         expect(widgetCallable(undefined)).toBe(true);
+    });
+
+    it("모델이 보는 도구는 visibility 에 model 이 있거나 visibility 를 적지 않은 것이다", () =>
+    {
+        expect(modelVisible({ ui: { visibility: ["model", "app"] } })).toBe(true);
+        expect(modelVisible({ ui: { visibility: ["app"] } })).toBe(false);
+        expect(modelVisible(undefined)).toBe(true);
     });
 
     it("CSP 를 적지 않은 화면은 밖으로 나가는 연결을 모두 막는다", () =>
