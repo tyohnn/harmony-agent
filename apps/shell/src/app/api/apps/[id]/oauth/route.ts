@@ -1,0 +1,72 @@
+import { connection } from "next/server";
+import { Option, Schema } from "effect";
+
+import { appConnection, disconnectApp, getApp, startAppConnect, type ConnectFailure } from "@os-playground/kernel";
+
+/**
+ * 앱의 OAuth 연결(7b-2). 연결 상태 읽기 · 연결하기(사람의 브라우저가 갈 인가 주소를 돌려준다) · 연결 끊기.
+ *
+ * ⚠ 답에는 토큰도 봉인한 글도 싣지 않는다. 상태 · 다시 연결해야 하는 까닭 · 받은 범위 · 끝나는 때뿐이다.
+ * ⚠ 연결하기의 `returnTo` 는 이 창 안의 경로만 받는다. 커널이 다른 값을 `/apps` 로 바꾼다(열린 넘겨주기를 막는다).
+ */
+type Params = { params: Promise<{ id: string }> };
+
+const missing = (): Response => Response.json({ error: "설치한 앱이 아니에요." }, { status: 404 });
+
+const MISSING_INFO = "앱의 로그인 정보를 찾지 못해 연결하지 못했어요. 앱을 만든 곳에 알려 주세요.";
+const UNSAFE = "앱의 로그인이 안전하지 않아 연결을 멈췄어요. 앱을 만든 곳에 알려 주세요.";
+
+const REASON: Readonly<Record<ConnectFailure, string>> = {
+    "missing-app": "설치한 앱이 아니에요.",
+    vault: "연결 정보를 저장할 수 없어요. 관리자에게 알려 주세요.",
+    unprotected: "이 앱은 연결하지 않아도 써요.",
+    unreachable: "앱에 닿지 않아요. 잠시 뒤 다시 해 주세요.",
+    "no-resource-metadata": MISSING_INFO,
+    "resource-mismatch": MISSING_INFO,
+    "no-authorization-server": MISSING_INFO,
+    "no-metadata": MISSING_INFO,
+    invalid: MISSING_INFO,
+    "issuer-mismatch": UNSAFE,
+    "no-pkce": UNSAFE,
+    insecure: UNSAFE,
+    "no-registration": "이 앱은 미리 받은 번호로만 연결해요. 앱을 만든 곳에서 받은 번호를 매니페스트에 넣어 주세요.",
+    registration: "앱이 이 창의 연결을 받지 않았어요. 앱을 만든 곳에 알려 주세요.",
+};
+
+const STATUS: Readonly<Partial<Record<ConnectFailure, number>>> = { "missing-app": 404, vault: 503, unprotected: 409, unreachable: 502 };
+
+const Body = Schema.Struct({ returnTo: Schema.optionalKey(Schema.String) });
+
+export async function GET(_request: Request, { params }: Params): Promise<Response>
+{
+    await connection();
+
+    const app = getApp((await params).id);
+
+    return app === undefined ? missing() : Response.json(await appConnection(app));
+}
+
+export async function POST(request: Request, { params }: Params): Promise<Response>
+{
+    const { id } = await params;
+    const body = Schema.decodeUnknownOption(Body)(await request.json().catch(() => ({})));
+    const started = await startAppConnect(id, Option.isSome(body) && body.value.returnTo !== undefined ? { returnTo: body.value.returnTo } : {});
+
+    return started.ok
+        ? Response.json({ authorizationUrl: started.authorizationUrl })
+        : Response.json({ error: REASON[started.reason] }, { status: STATUS[started.reason] ?? 502 });
+}
+
+export async function DELETE(_request: Request, { params }: Params): Promise<Response>
+{
+    const { id } = await params;
+
+    if (getApp(id) === undefined)
+    {
+        return missing();
+    }
+
+    await disconnectApp(id);
+
+    return new Response(null, { status: 204 });
+}

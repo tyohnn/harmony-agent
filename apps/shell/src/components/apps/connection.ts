@@ -1,0 +1,91 @@
+/**
+ * 앱의 OAuth 연결을 화면에 어떻게 세울지(7b-2). 연결 상태 · 다시 연결해야 하는 까닭 · 콜백에서 돌아온 결과를 배지 · 한 줄 · 단추로 옮긴다.
+ *
+ * ⚠ 지켜지지 않는 앱(`protected: false`)에는 아무것도 세우지 않는다. 연결할 것이 없다.
+ * ⚠ 콜백의 결과는 주소의 `app-connect=<앱>:<결과>` 로 돌아온다. 그 앱의 것일 때만 읽는다.
+ */
+export type ConnectionState = "not-connected" | "connected" | "needs-reconnect";
+
+export interface ConnectionInfo
+{
+    readonly state: ConnectionState;
+    readonly protected: boolean;
+    readonly reason?: string;
+}
+
+export interface ConnectionCopy
+{
+    readonly badge: string;
+    readonly tone: "outline" | "secondary" | "destructive";
+    /** 다시 연결해야 하는 까닭이나 콜백에서 실패한 까닭. 없으면 서지 않는다 */
+    readonly note?: string;
+    readonly action: "connect" | "reconnect" | "disconnect";
+    readonly actionLabel: string;
+}
+
+export const CONNECTION_LABELS = {
+    connect: "연결하기",
+    reconnect: "다시 연결하기",
+    disconnect: "연결 끊기",
+    connected: "연결됨",
+    notConnected: "연결 안 됨",
+    needsReconnect: "다시 연결 필요",
+    loadFailed: "연결 상태를 읽지 못했어요.",
+} as const;
+
+const REASONS: Readonly<Record<string, string>> = {
+    scope: "권한을 더 허용해야 해요.",
+    revoked: "연결이 끊겼어요.",
+    expired: "연결이 끝났어요.",
+    "server-changed": "앱 주소가 바뀌었어요.",
+    unreadable: "저장한 연결 정보를 읽지 못했어요.",
+};
+
+const FAILURES: Readonly<Record<string, string>> = {
+    denied: "연결을 거절했어요.",
+    "expired-flow": "시간이 지나 연결하지 못했어요. 다시 해 주세요.",
+};
+
+/** 주소의 `app-connect` 에서 이 앱의 결과를 읽는다. 다른 앱의 것이거나 없으면 `undefined` 다 */
+export const callbackResult = (search: string, appId: string): string | undefined =>
+{
+    const value = new URLSearchParams(search).get("app-connect");
+    const prefix = `${appId}:`;
+
+    return value?.startsWith(prefix) === true ? value.slice(prefix.length) : undefined;
+};
+
+/** 화면에 세울 배지 · 한 줄 · 단추. 지켜지지 않는 앱이면 `undefined` 다 */
+export const connectionCopy = (info: ConnectionInfo, callback?: string): ConnectionCopy | undefined =>
+{
+    if (!info.protected)
+    {
+        return undefined;
+    }
+
+    if (info.state === "connected")
+    {
+        return { badge: CONNECTION_LABELS.connected, tone: "secondary", action: "disconnect", actionLabel: CONNECTION_LABELS.disconnect };
+    }
+
+    if (info.state === "needs-reconnect")
+    {
+        return { badge: CONNECTION_LABELS.needsReconnect, tone: "destructive", note: REASONS[info.reason ?? ""] ?? REASONS.revoked, action: "reconnect", actionLabel: CONNECTION_LABELS.reconnect };
+    }
+
+    const failed = callback === undefined || callback === "connected" ? undefined : FAILURES[callback] ?? "연결하지 못했어요. 다시 해 주세요.";
+
+    return { badge: CONNECTION_LABELS.notConnected, tone: "outline", ...(failed === undefined ? {} : { note: failed }), action: "connect", actionLabel: CONNECTION_LABELS.connect };
+};
+
+/** 콜백 뒤에 돌아올 곳. 지금 주소에서 지난 결과(`app-connect`)를 뺀다 */
+export const returnPath = (pathname: string, search: string): string =>
+{
+    const params = new URLSearchParams(search);
+
+    params.delete("app-connect");
+
+    const rest = params.toString();
+
+    return rest === "" ? pathname : `${pathname}?${rest}`;
+};

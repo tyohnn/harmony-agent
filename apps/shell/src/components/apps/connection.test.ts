@@ -1,0 +1,38 @@
+import { describe, expect, it } from "vitest";
+
+import { callbackResult, connectionCopy, returnPath } from "./connection";
+
+describe("앱의 연결 상태", () =>
+{
+    it("지켜지지 않는 앱에는 아무것도 세우지 않는다", () =>
+    {
+        expect(connectionCopy({ state: "not-connected", protected: false })).toBeUndefined();
+    });
+
+    it("연결하지 않은 앱은 「연결 안 됨」과 「연결하기」, 연결한 앱은 「연결됨」과 「연결 끊기」다", () =>
+    {
+        expect(connectionCopy({ state: "not-connected", protected: true })).toEqual({ badge: "연결 안 됨", tone: "outline", action: "connect", actionLabel: "연결하기" });
+        expect(connectionCopy({ state: "connected", protected: true })).toEqual({ badge: "연결됨", tone: "secondary", action: "disconnect", actionLabel: "연결 끊기" });
+    });
+
+    it("다시 연결해야 하면 그 까닭을 한 줄로 세우고 「다시 연결하기」를 둔다", () =>
+    {
+        expect(connectionCopy({ state: "needs-reconnect", protected: true, reason: "scope" })).toMatchObject({ badge: "다시 연결 필요", note: "권한을 더 허용해야 해요.", action: "reconnect", actionLabel: "다시 연결하기" });
+        expect(connectionCopy({ state: "needs-reconnect", protected: true })).toMatchObject({ note: "연결이 끊겼어요." });
+    });
+
+    it("콜백에서 실패하고 돌아오면 그 까닭을 한 줄로 세운다", () =>
+    {
+        expect(connectionCopy({ state: "not-connected", protected: true }, "denied")).toMatchObject({ note: "연결을 거절했어요." });
+        expect(connectionCopy({ state: "not-connected", protected: true }, "issuer")).toMatchObject({ note: "연결하지 못했어요. 다시 해 주세요." });
+        expect(connectionCopy({ state: "not-connected", protected: true }, "connected")).not.toHaveProperty("note");
+    });
+
+    it("주소의 app-connect 는 그 앱의 것만 읽고, 돌아올 곳에서는 지난 결과를 뺀다", () =>
+    {
+        expect(callbackResult("?app-connect=sample-todo:connected", "sample-todo")).toBe("connected");
+        expect(callbackResult("?app-connect=other:denied", "sample-todo")).toBeUndefined();
+        expect(returnPath("/apps", "?app-connect=sample-todo:denied&tab=1")).toBe("/apps?tab=1");
+        expect(returnPath("/sessions/abc", "?app-connect=sample-todo:connected")).toBe("/sessions/abc");
+    });
+});

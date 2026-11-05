@@ -104,6 +104,8 @@ export const paths = {
     /** 받은편지함과 알림 하나(읽음으로 적기) */
     inboxApi: (): string => "/api/inbox",
     notificationApi: (id: string): string => `/api/inbox/${enc(id)}`,
+    /** 앱의 OAuth 연결: 상태 읽기(`GET`) · 연결하기(`POST`, 인가 주소를 돌려준다) · 연결 끊기(`DELETE`) */
+    appConnectionApi: (appId: string): string => `/api/apps/${enc(appId)}/oauth`,
     /** 화면이 세션에 하는 일(말 보내기 · 문맥 붙이기 · 화면 상태) */
     widgetApi: (sessionId: string, toolUseId: string): string => `/api/sessions/${enc(sessionId)}/widgets/${enc(toolUseId)}`,
     /** 화면이 묻는 앱 서버의 목록(`tools` · `resources` · `templates`) */
