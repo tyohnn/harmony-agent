@@ -28,7 +28,8 @@ test.describe("에이전트", () =>
     test("사이드바의 에이전트에서 만들기로 가면 설명 칸과 템플릿이 서고, 템플릿으로 만들면 그 도구 권한으로 상세가 열린다", async ({ page }) =>
     {
         await page.goto("/sessions");
-        await page.getByRole("link", { name: "에이전트" }).click();
+        // ⚠ 이름 전체로 찾는다. 다른 e2e 가 연 세션(「하위 에이전트(Task)에게 …」)도 사이드바의 최근 항목에 링크로 선다
+        await page.getByRole("link", { name: "에이전트", exact: true }).click();
         await expect(page).toHaveURL(/\/agents$/);
         await page.getByRole("link", { name: "만들기", exact: true }).click();
 
