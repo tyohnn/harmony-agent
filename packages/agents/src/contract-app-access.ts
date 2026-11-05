@@ -1,0 +1,155 @@
+import { expect, it } from "vitest";
+
+import { blankConfig } from "./definition";
+import type { Store } from "./store";
+
+/**
+ * 장부 계약 가운데 앱 접근(9단계): 동의 · 앱이 한 일 · 다시 깨우기 · 받은편지함. `storeContract` 가 같은 묶음 안에서 부른다.
+ */
+const id = (): string => crypto.randomUUID();
+
+const at = (minute: number): string => new Date(Date.UTC(2026, 10, 5, 9, minute)).toISOString();
+
+const hireOne = async (store: Store, tenantId: string, name: string): Promise<string> =>
+{
+    const agent = await store.createAgent(tenantId, { id: id(), config: blankConfig(name), now: at(0) });
+    const memory = await store.createMemoryStore(tenantId, { id: id(), name, createdAt: at(0) });
+    const hired = await store.hire(tenantId, { id: id(), agentId: agent.id, name, home: `/homes/${name}`, memoryStoreId: memory.id, hiredAt: at(0) });
+
+    expect(hired).toBeDefined();
+
+    return hired?.id ?? "";
+};
+
+export const appAccessContract = (ready: () => Promise<Store>, A: string, B: string): void =>
+{
+    it("앱의 동의는 조직과 앱 하나에 하나이고, 다시 적으면 처음 동의한 때는 두고 권한과 고친 때를 바꾼다", async () =>
+    {
+        const store = await ready();
+        const first = await store.saveAppGrant(A, { appId: "sample-todo", permissions: ["memory.read", "memory.write", "notify"], now: at(1) });
+
+        expect(first).toEqual({ tenantId: A, appId: "sample-todo", permissions: ["memory.read", "memory.write", "notify"], grantedAt: at(1), updatedAt: at(1) });
+
+        const narrowed = await store.saveAppGrant(A, { appId: "sample-todo", permissions: ["memory.read"], now: at(2) });
+
+        expect(narrowed).toEqual({ tenantId: A, appId: "sample-todo", permissions: ["memory.read"], grantedAt: at(1), updatedAt: at(2) });
+        expect(await store.getAppGrant(A, "sample-todo")).toEqual(narrowed);
+        expect(await store.saveAppGrant(A, { appId: "other-app", permissions: [], now: at(3) })).toMatchObject({ permissions: [] });
+        expect((await store.listAppGrants(A)).map((grant) => grant.appId)).toEqual(["other-app", "sample-todo"]);
+    });
+
+    it("앱의 동의를 지우면 다시 읽히지 않고, 다른 조직의 동의는 읽거나 지우지 못한다", async () =>
+    {
+        const store = await ready();
+
+        await store.saveAppGrant(A, { appId: "sample-todo", permissions: ["notify"], now: at(1) });
+
+        expect(await store.getAppGrant(B, "sample-todo")).toBeUndefined();
+        expect(await store.listAppGrants(B)).toEqual([]);
+        expect(await store.deleteAppGrant(B, "sample-todo")).toBe(false);
+        expect(await store.deleteAppGrant(A, "sample-todo")).toBe(true);
+        expect(await store.deleteAppGrant(A, "sample-todo")).toBe(false);
+        expect(await store.getAppGrant(A, "sample-todo")).toBeUndefined();
+    });
+
+    it("앱이 쓴 메모리와 드라이브의 판은 앱을 쓴 이로 남기고, 메모리에는 앱을 부른 세션도 함께 남긴다", async () =>
+    {
+        const store = await ready();
+        const sessionId = id();
+        const memory = await store.createMemoryStore(A, { id: id(), name: "앱 메모", createdAt: at(0) });
+        const space = await store.ensureSpace(A, { id: id(), scope: { kind: "org" }, createdAt: at(0) });
+        const remembered = await store.writeMemory(A, memory.id, { id: id(), path: "apps/sample-todo/preferences.md", content: "아침형", actor: { type: "app_actor", appId: "sample-todo", sessionId }, now: at(1) });
+        const saved = await store.writeDriveFile(A, space?.id ?? "", { id: id(), path: "cards.md", content: "- 우유 사기", author: { type: "app_actor", appId: "sample-todo" }, now: at(1) });
+
+        expect(remembered).toMatchObject({ operation: "created", actor: { type: "app_actor", appId: "sample-todo", sessionId } });
+        expect((await store.memoryVersions(A, memory.id))[0]?.actor).toEqual({ type: "app_actor", appId: "sample-todo", sessionId });
+        expect(saved).toMatchObject({ version: 1, author: { type: "app_actor", appId: "sample-todo" } });
+    });
+
+    it("앱이 한 일은 덧붙이기만 하고 최근 것이 앞이며, 앱 · 세션 · API 로 좁히고 수를 자를 수 있다", async () =>
+    {
+        const store = await ready();
+        const sessionId = id();
+        const deploymentId = await hireOne(store, A, "기록");
+        const written = await store.recordAppCall(A, { id: id(), appId: "sample-todo", api: "memory.write", status: 200, permission: "memory.write", sessionId, deploymentId, detail: { path: "apps/sample-todo/a.md" }, at: at(1) });
+
+        await store.recordAppCall(A, { id: id(), appId: "sample-todo", api: "notify", status: 403, permission: "notify", sessionId, at: at(2) });
+        await store.recordAppCall(A, { id: id(), appId: "other-app", api: "widget.tool", status: 200, detail: { tool: "list" }, at: at(3) });
+
+        expect(written).toEqual({ id: written.id, tenantId: A, appId: "sample-todo", api: "memory.write", status: 200, permission: "memory.write", sessionId, deploymentId, detail: { path: "apps/sample-todo/a.md" }, at: at(1) });
+        expect((await store.listAppCalls(A)).map((call) => call.api)).toEqual(["widget.tool", "notify", "memory.write"]);
+        expect((await store.listAppCalls(A, { appId: "sample-todo" })).map((call) => call.api)).toEqual(["notify", "memory.write"]);
+        expect((await store.listAppCalls(A, { sessionId, api: "memory.write" })).map((call) => call.id)).toEqual([written.id]);
+        expect(await store.listAppCalls(A, { limit: 1 })).toHaveLength(1);
+        expect(await store.listAppCalls(B)).toEqual([]);
+    });
+
+    it("앱이 청한 다시 깨우기는 기다리는 채로 서고, 때가 온 것만 이른 차례로 나오며, 다른 조직의 배포에는 서지 않는다", async () =>
+    {
+        const store = await ready();
+        const deploymentId = await hireOne(store, A, "깨우기");
+        const later = await store.scheduleAppWake(A, { id: id(), appId: "sample-todo", appName: "할 일 카드", deploymentId, sessionId: id(), at: at(30), note: "다시 봐 줘", createdAt: at(1) });
+        const sooner = await store.scheduleAppWake(A, { id: id(), appId: "sample-todo", appName: "할 일 카드", deploymentId, at: at(10), createdAt: at(1) });
+
+        expect(later).toMatchObject({ tenantId: A, status: "pending", at: at(30), note: "다시 봐 줘" });
+        expect(sooner !== undefined && "note" in sooner).toBe(false);
+        expect((await store.dueAppWakes(A, at(9))).map((wake) => wake.id)).toEqual([]);
+        expect((await store.dueAppWakes(A, at(10))).map((wake) => wake.id)).toEqual([sooner?.id]);
+        expect((await store.dueAppWakes(A, at(40))).map((wake) => wake.id)).toEqual([sooner?.id, later?.id]);
+        expect((await store.listAppWakes(A, { deploymentId })).map((wake) => wake.id)).toEqual([sooner?.id, later?.id]);
+        expect(await store.scheduleAppWake(B, { id: id(), appId: "sample-todo", appName: "할 일 카드", deploymentId, at: at(10), createdAt: at(1) })).toBeUndefined();
+        expect(await store.dueAppWakes(B, at(40))).toEqual([]);
+    });
+
+    it("다시 깨우기는 한 번만 끝나고, 끝난 것은 때가 와도 다시 나오지 않으며, 깨운 실행이 남는다", async () =>
+    {
+        const store = await ready();
+        const deploymentId = await hireOne(store, A, "한 번");
+        const wake = await store.scheduleAppWake(A, { id: id(), appId: "sample-todo", appName: "할 일 카드", deploymentId, at: at(10), createdAt: at(1) });
+        const runId = id();
+
+        expect(await store.settleAppWake(B, wake?.id ?? "", { status: "fired", runId, now: at(11) })).toBeUndefined();
+        expect(await store.settleAppWake(A, wake?.id ?? "", { status: "fired", runId, now: at(11) })).toMatchObject({ status: "fired", runId, settledAt: at(11) });
+        expect(await store.settleAppWake(A, wake?.id ?? "", { status: "skipped", now: at(12) })).toBeUndefined();
+        expect(await store.dueAppWakes(A, at(40))).toEqual([]);
+        expect(await store.listAppWakes(A, { appId: "sample-todo" })).toMatchObject([{ status: "fired", runId }]);
+    });
+
+    it("앱이 청한 다시 깨우기가 깨운 실행은 웹훅 실행으로 잡히며 어느 앱의 어느 다시 깨우기인지 남고, 같은 사건 번호는 한 번만 잡힌다", async () =>
+    {
+        const store = await ready();
+        const deploymentId = await hireOne(store, A, "앱 일정");
+        const source = { type: "app_schedule", appId: "sample-todo", appName: "할 일 카드", wakeId: id() } as const;
+        const start = () => store.startRun(A, { id: id(), deploymentId, trigger: "webhook", eventId: `app-schedule/${source.wakeId}`, source, startedAt: at(10) });
+
+        expect(await start()).toMatchObject({ trigger: "webhook", source, status: "started" });
+        expect(await start()).toBeUndefined();
+        expect((await store.listRuns(A, deploymentId))[0]).toMatchObject({ source });
+    });
+
+    it("받은편지함은 최근 것이 앞이고, 읽음은 한 번만 적히며, 읽지 않은 것만 골라 읽을 수 있다", async () =>
+    {
+        const store = await ready();
+        const source = { type: "app_actor", appId: "sample-todo", appName: "할 일 카드", sessionId: id() } as const;
+        const first = await store.addNotification(A, { id: id(), title: "카드를 끝냈어요", body: "우유 사기", source, createdAt: at(1) });
+        const second = await store.addNotification(A, { id: id(), title: "카드를 만들었어요", source, createdAt: at(2) });
+
+        expect(first).toEqual({ id: first.id, tenantId: A, title: "카드를 끝냈어요", body: "우유 사기", source, createdAt: at(1) });
+        expect((await store.listNotifications(A)).map((row) => row.id)).toEqual([second.id, first.id]);
+        expect(await store.markNotificationRead(A, first.id, at(3))).toMatchObject({ readAt: at(3) });
+        expect(await store.markNotificationRead(A, first.id, at(4))).toMatchObject({ readAt: at(3) });
+        expect((await store.listNotifications(A, { unread: true })).map((row) => row.id)).toEqual([second.id]);
+        expect(await store.listNotifications(A, { limit: 1 })).toHaveLength(1);
+    });
+
+    it("다른 조직의 받은편지함은 읽지 못하고, 그 알림을 읽음으로 적지도 못한다", async () =>
+    {
+        const store = await ready();
+        const deploymentId = await hireOne(store, A, "보고");
+        const mine = await store.addNotification(A, { id: id(), title: "보고", source: { type: "session_actor", sessionId: id(), instanceId: deploymentId }, createdAt: at(1) });
+
+        expect(await store.listNotifications(B)).toEqual([]);
+        expect(await store.markNotificationRead(B, mine.id, at(2))).toBeUndefined();
+        expect((await store.listNotifications(A, { unread: true })).map((row) => row.id)).toEqual([mine.id]);
+    });
+};

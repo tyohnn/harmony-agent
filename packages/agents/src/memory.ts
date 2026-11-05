@@ -1,7 +1,8 @@
 /**
  * 메모리. Managed Agents 의 메모리 저장소처럼 세션 사이에 남는 작은 글 파일들이다(`memstore_` · `mem_` · `memver_`).
  *
- * ⚠ **바꿀 때마다 불변 판이 쌓인다.** 판은 무엇을 했는지(`created` · `modified` · `deleted`)와 누가 했는지(세션 · 사람)를 적는다.
+ * ⚠ **바꿀 때마다 불변 판이 쌓인다.** 판은 무엇을 했는지(`created` · `modified` · `deleted`)와 누가 했는지(세션 · 사람 · 앱)를 적는다.
+ *    앱은 9단계의 `memory.write` 로 그 배포의 메모리 가운데 앱의 폴더(`apps/<앱>/`)에 쓰고, 판에는 앱과 앱을 부른 세션이 남는다.
  * ⚠ 파일 하나는 100KB 까지다. 경로는 저장소 안의 상대 경로이고 `..` 로 나가지 못한다.
  * ⚠ 세션에는 저장소가 작업 폴더의 `.memory/<저장소 이름>/` 으로 펼쳐지고, 시스템 프롬프트에 그 자리를 알리는 짧은 글이 붙는다.
  *    Managed Agents 의 자체 호스팅 샌드박스가 저장소를 내려받아 맞추는 방식과 같다.
@@ -25,7 +26,8 @@ export interface Memory
 
 export type MemoryActor =
     | { readonly type: "session_actor"; readonly sessionId: string }
-    | { readonly type: "user_actor"; readonly userId: string };
+    | { readonly type: "user_actor"; readonly userId: string }
+    | { readonly type: "app_actor"; readonly appId: string; readonly sessionId: string };
 
 export interface MemoryVersion
 {

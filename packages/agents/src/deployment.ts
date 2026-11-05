@@ -1,4 +1,4 @@
-import type { AppEventSource } from "@os-playground/apps";
+import type { AppEventSource, AppScheduleSource } from "@os-playground/apps";
 
 import { latestRunIn, parseCron, validTimezone, type Schedule } from "./cron";
 
@@ -34,10 +34,10 @@ export type RunTrigger = "schedule" | "webhook" | "manual";
 export type RunStatus = "started" | "succeeded" | "failed";
 
 /**
- * 실행을 깨운 것이 설치한 앱의 MCP Events 일 때 그 앱과 사건(8b). 깨운 길은 웹훅(`webhook`)과 같아서 무엇이 보냈는지를 따로 둔다.
- * 모양은 앱의 도메인(`@os-playground/apps` 의 `AppEventSource`)이 정한다.
+ * 실행을 깨운 것이 설치한 앱일 때 그 앱. MCP Events 의 사건(8b)이거나, 앱이 청한 다시 깨우기(9단계의 `schedule`)다. 깨운 길은 둘 다
+ * 웹훅(`webhook`)과 같아서 무엇이 보냈는지를 따로 둔다. 모양은 앱의 도메인(`@os-playground/apps`)이 정한다.
  */
-export type RunSource = AppEventSource;
+export type RunSource = AppEventSource | AppScheduleSource;
 
 export interface DeploymentRun
 {

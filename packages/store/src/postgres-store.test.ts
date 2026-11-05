@@ -100,11 +100,11 @@ describe.skipIf(url === undefined)("Postgres", () =>
 
         await client.end();
 
-        expect(tables.map((table) => table.name)).toEqual(expect.arrayContaining(["team", "team_member", "project_team", "project_invitee", "drive_space", "drive_file", "drive_file_version", "template", "template_version", "team_template"]));
+        expect(tables.map((table) => table.name)).toEqual(expect.arrayContaining(["team", "team_member", "project_team", "project_invitee", "drive_space", "drive_file", "drive_file_version", "template", "template_version", "team_template", "app_grant", "app_call", "notification", "app_wake"]));
         expect(tables.filter((table) => !table.secured || !table.denies || table.anon || table.authenticated || !table.server).map((table) => table.name)).toEqual([]);
     });
 
-    it("덧붙이기만 하는 표(세션의 사건 · 드라이브 파일의 판 · 템플릿의 버전)는 고치지 못한다", async () =>
+    it("덧붙이기만 하는 표(세션의 사건 · 드라이브 파일의 판 · 템플릿의 버전 · 앱이 한 일)는 고치지 못한다", async () =>
     {
         const store = await fresh();
         const tenantId = "00000000-0000-4000-8000-0000000000e1";
@@ -126,11 +126,14 @@ describe.skipIf(url === undefined)("Postgres", () =>
         const rewrite = await client.query("update os.drive_file_version set content = '고친 판' where space_id = $1", [space?.id]).then(() => "updated", (error: Error) => error.message);
         const template = await store.createTemplate(tenantId, { id: crypto.randomUUID(), content: SEO_GEO_TEAM, now: "2026-11-05T00:00:02.000Z" });
         const republish = await client.query("update os.template_version set content = '{}' where template_id = $1", [template.id]).then(() => "updated", (error: Error) => error.message);
+        const call = await store.recordAppCall(tenantId, { id: crypto.randomUUID(), appId: "sample-todo", api: "notify", status: 200, at: "2026-11-05T00:00:03.000Z" });
+        const forged = await client.query("update os.app_call set status = 403 where id = $1", [call.id]).then(() => "updated", (error: Error) => error.message);
 
         await client.end();
 
         expect(update).toMatch(/덧붙이기만 하는 표/);
         expect(rewrite).toMatch(/덧붙이기만 하는 표/);
         expect(republish).toMatch(/덧붙이기만 하는 표/);
+        expect(forged).toMatch(/덧붙이기만 하는 표/);
     });
 });

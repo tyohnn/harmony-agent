@@ -1,16 +1,18 @@
-import type { AppSubscription, NewAppSubscription } from "@os-playground/apps";
+import type { AppCall, AppGrant, AppSubscription, AppWake, AppWakeStatus, AuditedApi, NewAppCall, NewAppGrant, NewAppSubscription, NewAppWake } from "@os-playground/apps";
 import type { RecordingEntry, RecordingHeader } from "@os-playground/session";
 
 import type { ChannelMessage, ChannelScope } from "./channel";
 import type { Agent, AgentConfig, AgentVersion } from "./definition";
 import type { DeploymentRun, DeploymentStatus, HookTarget, NewRun, PausedReason, RunOutcome } from "./deployment";
 import type { DriveEntry, DriveFile, DriveSpace, FileAuthor, FileVersion, SpaceScope } from "./drive";
+import type { NewNotification, Notification } from "./inbox";
 import type { Memory, MemoryActor, MemoryStore, MemoryVersion } from "./memory";
 import type { Actor, Member, ProjectStaffing, Team } from "./team";
 import type { TeamTemplate, Template, TemplateRecord, TemplateVersion } from "./template";
 
 /**
- * 장부의 포트. 커널이 세션 · 사건 · 프로젝트 · 정의 · 인스턴스 · 메모리, 그리고 조직의 사람 · 팀 · 드라이브 · 팀 템플릿을 읽고 쓰는 연산이다.
+ * 장부의 포트. 커널이 세션 · 사건 · 프로젝트 · 정의 · 인스턴스 · 메모리, 그리고 조직의 사람 · 팀 · 드라이브 · 팀 템플릿 · 앱의 동의와 한 일 ·
+ * 받은편지함을 읽고 쓰는 연산이다.
  *
  * ⚠ **연산마다 메서드 하나다.** 구현은 셋이다: 메모리(`memoryStore`, 테스트의 기준), 파일(`.sessions/`, DB 없이 도는 개발),
  *    Postgres(Supabase). 계약 테스트 한 벌(`./contract`)이 셋을 함께 잰다.
@@ -238,6 +240,33 @@ export interface Store
     /** 구독의 목록. 앱이나 배포로 좁히고, 만든 차례다 */
     listAppSubscriptions(tenantId: string, filter?: { readonly appId?: string; readonly deploymentId?: string }): Promise<ReadonlyArray<AppSubscription>>;
     deleteAppSubscription(tenantId: string, id: string): Promise<boolean>;
+
+    /** 앱의 동의를 적는다(9단계). 같은 앱의 기록이 있으면 처음 동의한 때는 두고 권한과 고친 때를 바꾼다 */
+    saveAppGrant(tenantId: string, grant: NewAppGrant): Promise<AppGrant>;
+    getAppGrant(tenantId: string, appId: string): Promise<AppGrant | undefined>;
+    /** 앱 번호 차례다 */
+    listAppGrants(tenantId: string): Promise<ReadonlyArray<AppGrant>>;
+    deleteAppGrant(tenantId: string, appId: string): Promise<boolean>;
+
+    /** 앱이 한 일을 한 줄 덧붙인다. 고치거나 지우는 연산은 없다 */
+    recordAppCall(tenantId: string, call: NewAppCall): Promise<AppCall>;
+    /** 앱이 한 일. 앱 · 세션 · API 로 좁히고, 최근 것이 앞이다. `limit` 을 주지 않으면 모두다 */
+    listAppCalls(tenantId: string, filter?: { readonly appId?: string; readonly sessionId?: string; readonly api?: AuditedApi; readonly limit?: number }): Promise<ReadonlyArray<AppCall>>;
+
+    addNotification(tenantId: string, notification: NewNotification): Promise<Notification>;
+    /** 받은편지함. 최근 것이 앞이다. `unread` 면 읽지 않은 것만 준다 */
+    listNotifications(tenantId: string, filter?: { readonly unread?: boolean; readonly limit?: number }): Promise<ReadonlyArray<Notification>>;
+    /** 읽음으로 적는다. 이미 읽었으면 처음 읽은 때를 둔다. 없는 알림은 `undefined` 다 */
+    markNotificationRead(tenantId: string, id: string, now: string): Promise<Notification | undefined>;
+
+    /** 앱이 청한 다시 깨우기를 적는다. 그 테넌트에 없는 배포면 `undefined` 다 */
+    scheduleAppWake(tenantId: string, wake: NewAppWake): Promise<AppWake | undefined>;
+    /** 때가 온(`at <= now`) 기다리는 다시 깨우기. 이른 것이 앞이다 */
+    dueAppWakes(tenantId: string, now: string): Promise<ReadonlyArray<AppWake>>;
+    /** 기다리는 다시 깨우기를 끝낸다. 이미 끝났거나 없으면 `undefined` 다. 깨우는 쪽이 둘이어도 하나만 끝낸다 */
+    settleAppWake(tenantId: string, id: string, settled: { readonly status: Exclude<AppWakeStatus, "pending">; readonly runId?: string; readonly now: string }): Promise<AppWake | undefined>;
+    /** 배포나 앱으로 좁히고, 때의 차례다 */
+    listAppWakes(tenantId: string, filter?: { readonly deploymentId?: string; readonly appId?: string }): Promise<ReadonlyArray<AppWake>>;
 
     createMemoryStore(tenantId: string, store: { readonly id: string; readonly name: string; readonly description?: string; readonly createdAt: string }): Promise<MemoryStore>;
     getMemoryStore(tenantId: string, id: string): Promise<MemoryStore | undefined>;

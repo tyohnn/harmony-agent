@@ -7,6 +7,8 @@ export type { Agent, AgentVersion, UpdateOutcome } from "./definition";
 export { ADVISOR_MODEL, agentToolset, BUILTIN_TOOLS, customTools, fromDescription, mcpChoice, mcpToolset, multiagentFlags, TOOL_CHOICES, toolChoice, withAgentToolset, withAllTools, withCustomTool, withMcpChoice, withMcpServer, withMultiagent, withoutAgentToolset, withoutCustomTool, withoutMcpServer, withoutSkill, withSkill, withToolChoice } from "./toolsets";
 export type { MultiagentFlags, ToolChoice } from "./toolsets";
 export { fitsMemory, MEMORY_DIR, MEMORY_LIMIT, memoryNote, validMemoryPath } from "./memory";
+export { unreadCount } from "./inbox";
+export type { NewNotification, NoticeSource, Notification } from "./inbox";
 export type { Memory, MemoryActor, MemoryStore, MemoryVersion } from "./memory";
 export { byteSize, canRead, canWrite, DRIVE_FILE_LIMIT, fitsDrive, readableSpaces, sameScope, SpaceScope, validDrivePath } from "./drive";
 export type { DriveEntry, DriveFile, DriveSpace, FileAuthor, FileVersion, ReadableSpace, Roster } from "./drive";

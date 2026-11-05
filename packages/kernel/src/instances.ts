@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, wri
 import { homedir } from "node:os";
 import { dirname, join, relative, sep } from "node:path";
 
-import { BUILTIN_TOOLS, fitsMemory, mcpChoice, MEMORY_DIR, memoryNote, toolChoice, validMemoryPath, validSchedule, type Agent, type AgentConfig, type AgentVersion, type HookTarget, type Instance, type MemoryStore, type ToolChoice } from "@os-playground/agents";
+import { BUILTIN_TOOLS, fitsMemory, mcpChoice, MEMORY_DIR, memoryNote, toolChoice, validMemoryPath, validSchedule, type Agent, type AgentConfig, type AgentVersion, type HookTarget, type Instance, type MemoryActor, type MemoryStore, type ToolChoice } from "@os-playground/agents";
 
 import { ensureTenant, readConfig, type KernelConfig } from "./config";
 import { seedFolder } from "./workspace";
@@ -101,6 +101,20 @@ export interface InstanceMemory
     readonly versions: ReadonlyArray<{ readonly path: string; readonly operation: string; readonly actor: string; readonly createdAt: string }>;
 }
 
+/** 판을 쓴 이의 글. 세션은 세션 번호, 사람은 사람 번호, 앱은 `app:<앱 번호>` 다 */
+const actorLabel = (actor: MemoryActor): string =>
+{
+    switch (actor.type)
+    {
+        case "session_actor":
+            return actor.sessionId;
+        case "user_actor":
+            return actor.userId;
+        case "app_actor":
+            return `app:${actor.appId}`;
+    }
+};
+
 /** 인스턴스의 메모리와 그 판. 곁칸이 보인다 */
 export const instanceMemory = async (id: string, config: KernelConfig = readConfig()): Promise<InstanceMemory | undefined> =>
 {
@@ -117,7 +131,7 @@ export const instanceMemory = async (id: string, config: KernelConfig = readConf
     return {
         store,
         memories: memories.map(({ path, content, updatedAt }) => ({ path, content, updatedAt })),
-        versions: versions.map((version) => ({ path: version.path, operation: version.operation, actor: version.actor.type === "session_actor" ? version.actor.sessionId : version.actor.userId, createdAt: version.createdAt })),
+        versions: versions.map((version) => ({ path: version.path, operation: version.operation, actor: actorLabel(version.actor), createdAt: version.createdAt })),
     };
 };
 

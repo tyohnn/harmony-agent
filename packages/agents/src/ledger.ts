@@ -1,10 +1,11 @@
-import type { AppSubscription } from "@os-playground/apps";
+import type { AppCall, AppGrant, AppSubscription, AppWake } from "@os-playground/apps";
 import type { RecordingEntry } from "@os-playground/session";
 
 import type { ChannelMessage } from "./channel";
 import type { Agent, AgentVersion } from "./definition";
 import type { DeploymentRun } from "./deployment";
 import type { DriveFile, DriveSpace, FileVersion } from "./drive";
+import type { Notification } from "./inbox";
 import type { Memory, MemoryStore, MemoryVersion } from "./memory";
 import type { Instance, Project, SessionRecord, Tenant } from "./store";
 import type { Actor, Invitee, Member, Team } from "./team";
@@ -58,6 +59,14 @@ export interface LedgerState
     appSubscriptions: Record<string, AppSubscription>;
     /** 채널 본문의 메시지. 남긴 차례대로 쌓는다(10b) */
     channelMessages: Array<ChannelMessage>;
+    /** `<테넌트>/<앱>` 마다 앱의 동의(9단계) */
+    appGrants: Record<string, AppGrant>;
+    /** 앱이 한 일. 덧붙인 차례대로 쌓는다 */
+    appCalls: Array<AppCall>;
+    /** 알림 번호마다 받은편지함의 알림 */
+    notifications: Record<string, Notification>;
+    /** 번호마다 앱이 청한 다시 깨우기 */
+    appWakes: Record<string, AppWake>;
 }
 
 export interface LedgerHooks
@@ -92,6 +101,10 @@ export const emptyLedger = (): LedgerState => ({
     teamTemplates: {},
     appSubscriptions: {},
     channelMessages: [],
+    appGrants: {},
+    appCalls: [],
+    notifications: {},
+    appWakes: {},
 });
 
 /** 표에서 번호로 찾되 그 테넌트의 행만 돌려준다. 다른 테넌트의 행은 없는 것으로 답한다 */
