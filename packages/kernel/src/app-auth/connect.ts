@@ -67,9 +67,9 @@ type PendingFlow = typeof PendingFlow.Type;
 
 const decodePending = Schema.decodeUnknownOption(Schema.fromJsonString(PendingFlow));
 
-const openPending = (key: Buffer, credential: AppCredential, tenantId: string): PendingFlow | undefined =>
+const openPending = (keys: ReadonlyArray<Buffer>, credential: AppCredential, tenantId: string): PendingFlow | undefined =>
 {
-    const text = credential.pending === undefined ? undefined : unseal(key, credential.pending, sealContext(tenantId, credential.appId, "pending"));
+    const text = credential.pending === undefined ? undefined : unseal(keys, credential.pending, sealContext(tenantId, credential.appId, "pending"));
     const decoded = text === undefined ? Option.none() : decodePending(text);
 
     return Option.isSome(decoded) ? decoded.value : undefined;
@@ -157,7 +157,7 @@ export const startAppConnect = async (appId: string, options: { readonly returnT
 
     const { authorizationServer: server, resource } = found.value;
     const credential = await config.store.getAppCredential(config.tenantId, appId);
-    const secrets = credential === undefined ? undefined : openSecrets(vault.key, credential.sealed, sealContext(config.tenantId, appId, "tokens"));
+    const secrets = credential === undefined ? undefined : openSecrets(vault.keys, credential.sealed, sealContext(config.tenantId, appId, "tokens"));
     const sameResource = credential?.resource !== undefined && resourceCovers(credential.resource, app.server.url) && credential.issuer === server.issuer;
     const scope = requestedScope({
         ...(found.value.challengeScope === undefined ? {} : { challenge: found.value.challengeScope }),
@@ -244,7 +244,7 @@ export const finishAppConnect = async (appId: string, params: CallbackParams, co
     }
 
     const credential = await config.store.getAppCredential(config.tenantId, appId);
-    const flow = credential === undefined ? undefined : openPending(vault.key, credential, config.tenantId);
+    const flow = credential === undefined ? undefined : openPending(vault.keys, credential, config.tenantId);
 
     if (credential === undefined || flow === undefined)
     {
@@ -311,7 +311,7 @@ export const disconnectApp = async (appId: string, config: KernelConfig): Promis
     }
 
     const vault = openVault(config);
-    const secrets = vault.ok ? openSecrets(vault.key, credential.sealed, sealContext(config.tenantId, appId, "tokens")) : undefined;
+    const secrets = vault.ok ? openSecrets(vault.keys, credential.sealed, sealContext(config.tenantId, appId, "tokens")) : undefined;
 
     if (secrets?.revocationEndpoint !== undefined && credential.clientId !== undefined)
     {

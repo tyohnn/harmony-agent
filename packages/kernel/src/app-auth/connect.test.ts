@@ -12,6 +12,7 @@ import type { RunContext } from "../run";
 import { widgetList } from "../widget-calls";
 import { startOAuthApp, type OAuthApp, type OAuthAppOptions } from "../testing/oauth-app";
 import { appConnection, disconnectApp, finishAppConnect, startAppConnect, type ConnectFinish } from "./connect";
+import { keyId, keyIdOf } from "../vault";
 import { bearerFor } from "./credentials";
 
 /**
@@ -385,6 +386,38 @@ describe("갱신과 다시 연결", () =>
         expect(await callAppTool("secure-app", "list_cards", {}, {}, config)).toEqual({ ok: false, reason: "needs-reconnect" });
         expect(server.records.mcp.slice(sent).every((request) => request.authorization === undefined)).toBe(true);
         expect(await config.store.getAppCredential(config.tenantId, "secure-app")).toMatchObject({ status: "needs-reconnect", reason: "server-changed" });
+    });
+
+    it("열쇠를 돌리면(지난 열쇠는 KERNEL_VAULT_KEY_PREVIOUS) 지난 열쇠로 봉인한 토큰도 쓰고, 다음에 갱신할 때 지금 열쇠로 다시 봉인하며, 지난 열쇠를 빼면 풀지 못해 다시 연결해야 한다", async () =>
+    {
+        const server = await serve();
+        const next = Buffer.alloc(32, 11);
+        const manifest = { id: "secure-app", name: "x", server: { url: server.url }, permissions: [] };
+
+        await connect();
+
+        try
+        {
+            process.env.KERNEL_VAULT_KEY = next.toString("base64");
+            process.env.KERNEL_VAULT_KEY_PREVIOUS = TEST_KEY;
+
+            const old = (await config.store.getAppCredential(config.tenantId, "secure-app"))?.sealed ?? "";
+
+            expect(keyIdOf(old)).toBe(keyId(Buffer.from(TEST_KEY, "base64")));
+            expect((await callAppTool("secure-app", "list_cards", {}, {}, config)).ok).toBe(true);
+            expect((await bearerFor(manifest, config, { force: true })).kind).toBe("token");
+            expect(keyIdOf((await config.store.getAppCredential(config.tenantId, "secure-app"))?.sealed ?? "")).toBe(keyId(next));
+
+            await config.store.saveAppCredential(config.tenantId, { appId: "secure-app", status: "connected", issuer: "x", clientId: "c", resource: server.url, sealed: old, now: new Date().toISOString() });
+            delete process.env.KERNEL_VAULT_KEY_PREVIOUS;
+
+            expect(await bearerFor(manifest, config)).toEqual({ kind: "reconnect", reason: "unreadable" });
+        }
+        finally
+        {
+            process.env.KERNEL_VAULT_KEY = TEST_KEY;
+            delete process.env.KERNEL_VAULT_KEY_PREVIOUS;
+        }
     });
 
     it("연결 끊기는 인가 서버에 갱신 토큰의 철회를 알리고 금고의 줄을 지운다", async () =>

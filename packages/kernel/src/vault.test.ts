@@ -4,7 +4,7 @@ import { join } from "node:path";
 
 import { afterAll, describe, expect, it } from "vitest";
 
-import { decodeVaultKey, seal, unseal, vaultKey } from "./vault";
+import { decodeVaultKey, keyIdOf, seal, unseal, vaultKey } from "./vault";
 
 /**
  * 앱 자격 증명 금고의 봉인(7b-2). AES-256-GCM 이고, 봉인은 문맥(테넌트 · 앱 · 쓰임)에 묶인다.
@@ -26,7 +26,7 @@ describe("금고의 봉인", () =>
 
         expect(sealed).toMatch(/^v1\.[0-9a-f]{8}\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/);
         expect(sealed).not.toContain("at_1");
-        expect(unseal(KEY, sealed, "t/a/tokens")).toBe("{\"accessToken\":\"at_1\"}");
+        expect(unseal([KEY], sealed, "t/a/tokens")).toBe("{\"accessToken\":\"at_1\"}");
         expect(seal(KEY, "{\"accessToken\":\"at_1\"}", "t/a/tokens")).not.toBe(sealed);
     });
 
@@ -36,11 +36,34 @@ describe("금고의 봉인", () =>
         const [version, id, iv, body] = sealed.split(".");
         const flipped = `${version}.${id}.${iv}.${(body ?? "").slice(0, -2)}${(body ?? "").endsWith("AA") ? "AB" : "AA"}`;
 
-        expect(unseal(OTHER, sealed, "t/a/tokens")).toBeUndefined();
-        expect(unseal(KEY, sealed, "t/b/tokens")).toBeUndefined();
-        expect(unseal(KEY, sealed, "t/a/pending")).toBeUndefined();
-        expect(unseal(KEY, flipped, "t/a/tokens")).toBeUndefined();
-        expect(unseal(KEY, "v2.x.y.z", "t/a/tokens")).toBeUndefined();
+        expect(unseal([OTHER], sealed, "t/a/tokens")).toBeUndefined();
+        expect(unseal([KEY], sealed, "t/b/tokens")).toBeUndefined();
+        expect(unseal([KEY], sealed, "t/a/pending")).toBeUndefined();
+        expect(unseal([KEY], flipped, "t/a/tokens")).toBeUndefined();
+        expect(unseal([KEY], "v2.x.y.z", "t/a/tokens")).toBeUndefined();
+    });
+
+    it("봉인한 글의 열쇠 표지로 열쇠를 골라 풀어, 앞선 열쇠로 봉인한 글도 열쇠 꾸러미에 그 열쇠가 있으면 풀린다", () =>
+    {
+        const old = seal(OTHER, "지난 토큰", "t/a/tokens");
+        const fresh = seal(KEY, "새 토큰", "t/a/tokens");
+
+        expect(keyIdOf(old)).toMatch(/^[0-9a-f]{8}$/);
+        expect(keyIdOf(old)).not.toBe(keyIdOf(fresh));
+        expect(keyIdOf("v2.x.y.z")).toBeUndefined();
+        expect(unseal([KEY, OTHER], old, "t/a/tokens")).toBe("지난 토큰");
+        expect(unseal([KEY, OTHER], fresh, "t/a/tokens")).toBe("새 토큰");
+        expect(unseal([KEY], old, "t/a/tokens")).toBeUndefined();
+    });
+
+    it("앞선 열쇠(KERNEL_VAULT_KEY_PREVIOUS)는 쉼표로 여럿 받고 지금 열쇠와 같은 것은 빼며, 맞는 모양이 아니면 금고를 닫는다", () =>
+    {
+        const THIRD = Buffer.alloc(32, 9);
+        const ring = vaultKey(root, { KERNEL_VAULT_KEY: KEY.toString("base64"), KERNEL_VAULT_KEY_PREVIOUS: ` ${OTHER.toString("hex")}, ${THIRD.toString("base64url")} ,${KEY.toString("base64")}` });
+
+        expect(ring).toMatchObject({ ok: true, key: KEY, previous: [OTHER, THIRD] });
+        expect(vaultKey(root, { KERNEL_VAULT_KEY: KEY.toString("base64") })).toMatchObject({ ok: true, previous: [] });
+        expect(vaultKey(root, { KERNEL_VAULT_KEY: KEY.toString("base64"), KERNEL_VAULT_KEY_PREVIOUS: "짧은 열쇠" })).toEqual({ ok: false, reason: "invalid" });
     });
 
     it("열쇠는 base64 · base64url · 16진수로 적은 32바이트만 받는다", () =>

@@ -47,21 +47,22 @@ export const TokenSecrets = Schema.Struct({
 
 export type TokenSecrets = typeof TokenSecrets.Type;
 
-export type Vault = { readonly ok: true; readonly key: Buffer } | { readonly ok: false; readonly reason: "missing" | "invalid" };
+/** 열린 금고. 봉인은 지금 열쇠(`key`)로 하고, 풀기는 지금 열쇠와 앞선 열쇠들(`keys`)로 한다(열쇠 돌리기) */
+export type Vault = { readonly ok: true; readonly key: Buffer; readonly keys: ReadonlyArray<Buffer> } | { readonly ok: false; readonly reason: "missing" | "invalid" };
 
-export const openVault = (config: KernelConfig): Vault =>
+export const openVault = (config: Pick<KernelConfig, "root">): Vault =>
 {
     const key = vaultKey(config.root);
 
-    return key.ok ? { ok: true, key: key.key } : key;
+    return key.ok ? { ok: true, key: key.key, keys: [key.key, ...key.previous] } : key;
 };
 
 const decodeSecrets = Schema.decodeUnknownOption(Schema.fromJsonString(TokenSecrets));
 
-/** 봉인한 토큰 묶음을 푼다. 열쇠나 문맥이 다르거나 모양이 틀리면 `undefined` 다 */
-export const openSecrets = (key: Buffer, sealed: string | undefined, context: string): TokenSecrets | undefined =>
+/** 봉인한 토큰 묶음을 푼다. 꾸러미에 맞는 열쇠가 없거나 문맥이 다르거나 모양이 틀리면 `undefined` 다 */
+export const openSecrets = (keys: ReadonlyArray<Buffer>, sealed: string | undefined, context: string): TokenSecrets | undefined =>
 {
-    const text = sealed === undefined ? undefined : unseal(key, sealed, context);
+    const text = sealed === undefined ? undefined : unseal(keys, sealed, context);
     const decoded = text === undefined ? Option.none() : decodeSecrets(text);
 
     return Option.isSome(decoded) ? decoded.value : undefined;
@@ -160,7 +161,7 @@ const stillUsable = (credential: AppCredential, secrets: TokenSecrets, now: Date
 /**
  * 잠그고 갱신한다. 잠근 뒤에 줄을 다시 읽어, 그사이 다른 쪽이 갱신했거나(봉인한 글이 바뀜) 다시 연결로 적었으면 그것을 따른다.
  */
-const refreshLocked = async (app: AppManifest, config: KernelConfig, key: Buffer, seen: AppCredential, secrets: TokenSecrets, now: Date): Promise<Bearer> =>
+const refreshLocked = async (app: AppManifest, config: KernelConfig, vault: Extract<Vault, { readonly ok: true }>, seen: AppCredential, secrets: TokenSecrets, now: Date): Promise<Bearer> =>
     config.store.lockAppCredential(config.tenantId, app.id, async (): Promise<Bearer> =>
     {
         const latest = await config.store.getAppCredential(config.tenantId, app.id);
@@ -177,10 +178,10 @@ const refreshLocked = async (app: AppManifest, config: KernelConfig, key: Buffer
 
         if (latest.sealed === seen.sealed)
         {
-            return refresh(config, key, latest, secrets, now);
+            return refresh(config, vault.key, latest, secrets, now);
         }
 
-        const renewed = openSecrets(key, latest.sealed, sealContext(config.tenantId, app.id, "tokens"));
+        const renewed = openSecrets(vault.keys, latest.sealed, sealContext(config.tenantId, app.id, "tokens"));
 
         return renewed === undefined ? { kind: "unavailable" } : { kind: "token", token: renewed.accessToken };
     }).catch((error: unknown) =>
@@ -235,7 +236,7 @@ export const bearerFor = async (app: AppManifest, config: KernelConfig, options:
         return { kind: "unavailable" };
     }
 
-    const secrets = openSecrets(vault.key, credential.sealed, sealContext(config.tenantId, app.id, "tokens"));
+    const secrets = openSecrets(vault.keys, credential.sealed, sealContext(config.tenantId, app.id, "tokens"));
 
     if (secrets === undefined)
     {
@@ -258,7 +259,7 @@ export const bearerFor = async (app: AppManifest, config: KernelConfig, options:
         return { kind: "reconnect", reason: "expired" };
     }
 
-    return refreshLocked(app, config, vault.key, credential, secrets, now);
+    return refreshLocked(app, config, vault, credential, secrets, now);
 };
 
 /** 서버가 403 `insufficient_scope` 로 더 필요한 범위를 알렸다. 받은 범위와 합쳐 적고 「다시 연결」로 둔다(단계 올리기는 사람이 다시 동의한다) */
