@@ -10,7 +10,7 @@
 | `/login` · `/no-access` | 셸 밖의 자리. 로그인(이메일 · 비밀번호, 로컬 어댑터면 시드 계정마다 「…로 들어가기」, `?next=` 로 돌아간다)과 속한 조직이 없는 사람의 자리(로그아웃) |
 | `/sessions` | 새 세션. 첫 말을 보내면 세션을 열고 그 세션의 화면으로 간다 |
 | `/sessions/[id]` | 세션 하나. 사건을 받아 `fold` 로 접어 대화로 그리고, 머리의 단추로 오른쪽 곁칸을 위아래로 나눠 연다 |
-| `/teams/[id]` · `/projects/[id]` | 팀 채널(🔒)과 프로젝트 채널(#, 팀 없는 옛 프로젝트는 🔒). Slack 의 채널: 머리 · 탭(메시지 · 캔버스 · 파일 및 링크) · 메시지와 스레드 줄 · 입력칸, 누르면 오른쪽에 스레드 칸. `?thread=<메시지 번호>` 면 그 스레드 칸을 연 채로 연다. 코디네이터의 채널 세션이 있으면 머리의 「코디네이터의 하루」에서 날마다 그 세션을 연다 |
+| `/teams/[id]` · `/projects/[id]` | 팀 채널(🔒)과 프로젝트 채널(#, 팀 없는 옛 프로젝트는 🔒). Slack 의 채널: 머리 · 탭(메시지 · 캔버스 · 파일 및 링크) · 메시지와 스레드 줄 · 입력칸, 누르면 오른쪽에 스레드 칸. `?thread=<메시지 번호>` 면 그 스레드 칸을 연 채로 연다. 코디네이터의 채널 세션이 있으면 머리의 「팀장의 하루」 · 「진행 담당의 하루」에서 날마다 그 세션을 연다 |
 | `/projects` | 프로젝트 목록과 팀 없이 만들기 |
 | `/agents/overview` · `/agents/sessions` · `/agents/deployments` | 에이전트 겹의 개요 · 배포로 연 세션 · 모든 배포(일정 · 다음 실행) |
 | `/agents` · `/agents/new` | 에이전트 목록과 만들기(설명 · 템플릿 · 빈 에이전트). Console 의 에이전트 화면을 따른다 |
@@ -81,8 +81,8 @@
 | `(app)/_components` | 셸. 관문(`Gate`, `<Suspense>` 안에서 세션 · 소속을 보고 `/login` · `/no-access` 로 보낸다), 조직 레일(`OrgRail`: 속한 조직들, 누르면 조직을 바꾸고 문서를 다시 읽는다)과 겹으로 바뀌는 사이드바(`SideNav`: 맨 위 겹 `HomeLayer` · 들어간 겹 `DrillLayer`), 계정 메뉴(조직 바꾸기 · 로그아웃). 채널의 스레드와 코디네이터의 채널 세션은 DM · 「최근 세션」에 서지 않는다(`sidebarSections`) |
 | `(app)/teams/templates/_components` | 템플릿 목록 · 상세(탭마다 한 파일, 탭이 함께 쓰는 줄 상자 · 파일 편집기 · 일정 줄은 `TemplateParts`) · 넣기 마법사와 계획 보기(`PlanReview`) |
 | `src/components/config` | Console 모양 상세의 조각: 화면 틀(이동 경로 · 제목 · 번호 · 마지막 업데이트 · 만든 사람 · 단추, `DetailFrame`) · 「버전」과 「렌더링됨 · 원본」 줄(`VersionBar`) · 왼쪽 제목과 오른쪽 칸의 단락(`ConfigSection` · `ConfigField`). 에이전트 상세와 템플릿 상세가 함께 쓴다 |
-| `src/components/channel` | 채널 화면(`ChannelScreen`)과 그 조각: 머리와 탭 · 메시지 줄과 스레드 줄 · 서식 줄이 있는 입력칸 · 스레드 칸(그 세션의 대화를 `Transcript` 로 그린다) · 캔버스 탭(캔버스와 채널 요약 `.channel/요약.md` 를 오간다) · 머리의 「코디네이터의 하루」(`DaySessions`, 채널 세션을 날짜마다 연다). 요약의 층(`.channel/`)은 본문의 파일 카드로 세우지 않는다 |
-| `src/components/transcript` | 대화의 줄(말 · 답 · 도구 호출 · 승인 카드 · 바뀐 파일 · 백그라운드 칩 · 대기열 · 도는 중)과 답글(발췌). 에이전트가 전한 말은 보낸 이의 이름(「카피 · 전한 말」)을 단다. 접힌 도구 호출 묶음은 종류별 요약과 줄 수를 적는다(`CallsGroup`) |
+| `src/components/channel` | 채널 화면(`ChannelScreen`)과 그 조각: 머리와 탭 · 메시지 줄과 스레드 줄 · 서식 줄이 있는 입력칸 · 스레드 칸(그 세션의 대화를 `Transcript` 로 그린다) · 캔버스 탭(캔버스와 채널 요약 `.channel/요약.md` 를 오간다) · 머리의 「팀장의 하루」 · 「진행 담당의 하루」(`DaySessions`, 채널 세션을 날짜마다 연다). 요약의 층(`.channel/`)은 본문의 파일 카드로 세우지 않는다 |
+| `src/components/transcript` | 대화의 줄(말 · 답 · 도구 호출 · 승인 카드 · 바뀐 파일 · 백그라운드 칩 · 대기열 · 도는 중)과 답글(발췌). 에이전트가 전한 말은 보낸 이의 이름(「카피가 전했어요」)을 단다. 접힌 도구 호출 묶음은 종류별 요약과 줄 수를 적는다(`CallsGroup`) |
 | `src/components/composer` | 입력칸과 그 메뉴(모델 · 노력 · 권한 방식 · 「+」 · 문맥 고리) |
 | `src/components/session` | 세션 머리(제목 메뉴 · 레일과 곁칸 단추)와 입력칸이 고른 값의 저장 |
 | `src/components/apps` | 대화 안의 앱 화면. 다른 출처의 샌드박스 프록시 안에 MCP Apps 다리와 `window.openai` 흉내를 함께 주고(`WidgetFrame` · `widgetActions`), 크게 보기 · 작은 창은 대화를 덮는 층(`WidgetStage`)에, 모달과 파일 고르기는 대화 상자에 띄운다. 문서는 한 번만 짓고 바뀐 값은 메시지로 보낸다(`frameSync`). 앱의 권한 동의(`AppConsent`, 다른 화면이 끼워 쓴다)와 설치한 앱의 권한 대화 상자(`AppPermissionsDialog`), 앱의 OAuth 연결 상태와 단추(`AppConnection`, 앱 목록과 띄우지 못한 앱 화면에 끼운다)도 여기 있다 |
