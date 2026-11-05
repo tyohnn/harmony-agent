@@ -9,6 +9,10 @@ import type { DisplayMode } from "./widget";
  *    MCP Apps 에 없는 것(`setWidgetState` · `requestClose`)만 `openai/` 이름으로 온다.
  * ⚠ 메서드 이름과 칸은 MCP Apps 명세(2026-01-26)의 것이다. 잘못된 칸은 명세처럼 `-32000` 오류와 그 영어 문구로 답한다.
  * ⚠ 응답(`result` · `error`)은 동작이 아니다. 호스트가 화면에 보내는 요청은 `ui/resource-teardown` 하나이고 그 답을 기다리지 않는다.
+ * ⚠ ChatGPT 의 파일 · 모달(`uploadFile` · `getFileDownloadUrl` · `selectFiles` · `requestModal`)도 흉내가 `openai/` 이름의 요청으로
+ *    보낸다(7b). 화면이 고른 파일의 바이트는 흉내가 base64 로 읽어 싣는다. 다리의 메시지가 늘 JSON 이도록 한다.
+ * ⚠ 화면의 `tools/call` 에 `_meta.progressToken` 이 있으면 호스트가 진행 알림(`notifications/progress`)을 보낸다. 화면이
+ *    `notifications/cancelled` 를 보내면 그 요청을 멈춘다(MCP 의 취소).
  */
 export const PROTOCOL_VERSION = "2026-01-26";
 
@@ -20,7 +24,15 @@ export type HostAction =
     | { readonly kind: "initialize"; readonly id: RequestId; readonly displayModes: ReadonlyArray<DisplayMode> }
     | { readonly kind: "initialized" }
     | { readonly kind: "ping"; readonly id: RequestId }
-    | { readonly kind: "call-tool"; readonly id: RequestId; readonly name: string; readonly arguments: Readonly<Record<string, unknown>> }
+    | { readonly kind: "call-tool"; readonly id: RequestId; readonly name: string; readonly arguments: Readonly<Record<string, unknown>>; readonly progressToken?: RequestId }
+    | { readonly kind: "list-tools"; readonly id: RequestId }
+    | { readonly kind: "list-resources"; readonly id: RequestId }
+    | { readonly kind: "list-templates"; readonly id: RequestId }
+    | { readonly kind: "cancel"; readonly requestId: RequestId }
+    | { readonly kind: "upload-file"; readonly id: RequestId; readonly name: string; readonly mimeType: string; readonly data: string }
+    | { readonly kind: "file-url"; readonly id: RequestId; readonly fileId: string }
+    | { readonly kind: "select-files"; readonly id: RequestId }
+    | { readonly kind: "request-modal"; readonly id: RequestId; readonly template?: string; readonly params?: unknown }
     | { readonly kind: "read-resource"; readonly id: RequestId; readonly uri: string }
     | { readonly kind: "send-message"; readonly id: RequestId; readonly text: string }
     | { readonly kind: "model-context"; readonly id: RequestId; readonly text: string }
@@ -60,9 +72,31 @@ const requestAction = (id: RequestId, method: string, params: Readonly<Record<st
         case "ping":
             return { kind: "ping", id };
         case "tools/call":
+        {
+            const token = isRecord(params._meta) && isId(params._meta.progressToken) ? params._meta.progressToken : undefined;
+
             return typeof params.name === "string"
-                ? { kind: "call-tool", id, name: params.name, arguments: isRecord(params.arguments) ? params.arguments : {} }
+                ? { kind: "call-tool", id, name: params.name, arguments: isRecord(params.arguments) ? params.arguments : {}, ...(token === undefined ? {} : { progressToken: token }) }
                 : { kind: "invalid", id, message: "Invalid tool call" };
+        }
+        case "tools/list":
+            return { kind: "list-tools", id };
+        case "resources/list":
+            return { kind: "list-resources", id };
+        case "resources/templates/list":
+            return { kind: "list-templates", id };
+        case "openai/uploadFile":
+            return typeof params.name === "string" && typeof params.data === "string"
+                ? { kind: "upload-file", id, name: params.name, mimeType: typeof params.mimeType === "string" && params.mimeType !== "" ? params.mimeType : "application/octet-stream", data: params.data }
+                : { kind: "invalid", id, message: "Invalid file" };
+        case "openai/getFileDownloadUrl":
+            return typeof params.fileId === "string" && params.fileId !== "" ? { kind: "file-url", id, fileId: params.fileId } : { kind: "invalid", id, message: "Invalid file id" };
+        case "openai/selectFiles":
+            return { kind: "select-files", id };
+        case "openai/requestModal":
+            return params.template === undefined || (typeof params.template === "string" && params.template.startsWith("ui://"))
+                ? { kind: "request-modal", id, ...(typeof params.template === "string" ? { template: params.template } : {}), ...(params.params === undefined ? {} : { params: params.params }) }
+                : { kind: "invalid", id, message: "Invalid template" };
         case "resources/read":
             return typeof params.uri === "string" ? { kind: "read-resource", id, uri: params.uri } : { kind: "invalid", id, message: "Invalid resource" };
         case "ui/message":
@@ -99,7 +133,10 @@ const notificationAction = (method: string, params: Readonly<Record<string, unkn
         case "openai/setWidgetState":
             return { kind: "set-state", state: params.state };
         case "openai/requestClose":
+        case "ui/notifications/request-teardown":
             return { kind: "close" };
+        case "notifications/cancelled":
+            return isId(params.requestId) ? { kind: "cancel", requestId: params.requestId } : { kind: "unknown", method };
         case "notifications/message":
             return { kind: "log" };
         default:
@@ -160,6 +197,8 @@ export interface HostContextInput
     readonly maxHeight: number;
     readonly locale: string;
     readonly timeZone?: string;
+    /** 호스트가 iframe 의 `allow` 로 준 권한(`ui.permissions` 에서 아는 것만) */
+    readonly permissions?: Readonly<Record<string, unknown>>;
 }
 
 export const hostContext = (input: HostContextInput): Readonly<Record<string, unknown>> => ({
@@ -188,6 +227,9 @@ export const initializeResult = (input: HostContextInput) => ({
         serverTools: {},
         serverResources: {},
         logging: {},
+        updateModelContext: { text: {}, structuredContent: {} },
+        message: { text: {} },
+        ...(input.permissions === undefined ? {} : { sandbox: { permissions: input.permissions } }),
         experimental: { "os-playground/widgetState": {} },
     },
     hostContext: hostContext(input),
@@ -209,6 +251,16 @@ export const teardown = (id: RequestId) => ({ jsonrpc: "2.0" as const, id, metho
 export const toolInput = (args: Readonly<Record<string, unknown>>) => notification("ui/notifications/tool-input", { arguments: args });
 
 export const toolResult = (result: unknown) => notification("ui/notifications/tool-result", result);
+
+/** 모델이 쓰는 중인 넣은 값. `tool-input` 을 보내기 전에만 보낸다 */
+export const toolInputPartial = (args: Readonly<Record<string, unknown>>) => notification("ui/notifications/tool-input-partial", { arguments: args });
+
+/** 도구가 끝나지 못했다(실패 · 거부 · 멈춤) */
+export const toolCancelled = (reason: string) => notification("ui/notifications/tool-cancelled", { reason });
+
+/** 화면이 부른 도구의 진행. 화면이 준 progressToken 으로 보낸다 */
+export const progress = (token: RequestId, value: number, total?: number, message?: string) =>
+    notification("notifications/progress", { progressToken: token, progress: value, ...(total === undefined ? {} : { total }), ...(message === undefined ? {} : { message }) });
 
 export const contextChanged = (changed: Readonly<Record<string, unknown>>) => notification("ui/notifications/host-context-changed", changed);
 

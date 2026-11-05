@@ -13,7 +13,7 @@ export { cspOf, flavorOf, invocationTextOf, MCP_APP_MIME, modelVisible, openAiGl
 export type { CspGuard, DisplayMode, GlobalsInput, WidgetFlavor, WidgetTemplate } from "./widget";
 export { allowOf, DEFAULT_SANDBOX_ORIGIN, labelOfHost, mergeResourceMeta, permissionsOf, prefersBorderOf, resourceReady, SANDBOX_PROXY_READY, SANDBOX_RESOURCE_READY, sandboxLabel, sandboxOrigin, sandboxSuffix, VIEW_SANDBOX, widgetDomainOf } from "./sandbox";
 export type { WidgetPermission } from "./sandbox";
-export { acceptedModes, contextChanged, DISPLAY_MODES, failure, hostContext, initializeResult, nextMode, notification, PROTOCOL_VERSION, readAction, reply, setGlobals, switchModes, teardown, toolInput, toolResult } from "./bridge";
+export { acceptedModes, contextChanged, DISPLAY_MODES, failure, hostContext, initializeResult, nextMode, notification, progress, PROTOCOL_VERSION, readAction, reply, setGlobals, switchModes, teardown, toolCancelled, toolInput, toolInputPartial, toolResult } from "./bridge";
 export type { HostAction, HostContextInput, RequestId } from "./bridge";
 export { appEventWake, callbackPath, challengeReply, chooseEvents, EVENTS_EXTENSION, hasEventsCapability, readEventList, readIncoming, subscribeFailureOf, subscribeParams, unsubscribeParams, validEventName } from "./events";
 export type { AppEventSource, AppEventWake, AppSubscription, ChosenEvents, Incoming, ListedEvent, NewAppSubscription, SubscribeFailure, SubscriptionStatus, WakeTarget } from "./events";

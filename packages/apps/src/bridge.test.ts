@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { acceptedModes, DISPLAY_MODES, initializeResult, nextMode, readAction, switchModes, teardown, toolInput, toolResult } from "./bridge";
+import { acceptedModes, DISPLAY_MODES, initializeResult, nextMode, progress, readAction, switchModes, teardown, toolCancelled, toolInput, toolInputPartial, toolResult } from "./bridge";
 
 const request = (id: number | string, method: string, params?: unknown) => ({ jsonrpc: "2.0", id, method, ...(params === undefined ? {} : { params }) });
 
@@ -105,5 +105,48 @@ describe("호스트 다리", () =>
     {
         expect(toolInput({ title: "우유 사기" })).toEqual({ jsonrpc: "2.0", method: "ui/notifications/tool-input", params: { arguments: { title: "우유 사기" } } });
         expect(toolResult({ content: [] })).toEqual({ jsonrpc: "2.0", method: "ui/notifications/tool-result", params: { content: [] } });
+    });
+
+    it("쓰는 중인 넣은 값 · 취소 · 진행은 MCP Apps 와 MCP 의 알림 모양으로 보낸다", () =>
+    {
+        expect(toolInputPartial({ title: "우유" })).toEqual({ jsonrpc: "2.0", method: "ui/notifications/tool-input-partial", params: { arguments: { title: "우유" } } });
+        expect(toolCancelled("turn interrupted")).toEqual({ jsonrpc: "2.0", method: "ui/notifications/tool-cancelled", params: { reason: "turn interrupted" } });
+        expect(progress("p1", 2, 5, "카드 읽는 중")).toEqual({ jsonrpc: "2.0", method: "notifications/progress", params: { progressToken: "p1", progress: 2, total: 5, message: "카드 읽는 중" } });
+        expect(progress(7, 1)).toEqual({ jsonrpc: "2.0", method: "notifications/progress", params: { progressToken: 7, progress: 1 } });
+    });
+
+    it("화면의 tools/call 은 _meta.progressToken 을 함께 읽고, notifications/cancelled 는 그 요청을 멈추는 일이 된다", () =>
+    {
+        expect(readAction(request(5, "tools/call", { name: "slow", arguments: {}, _meta: { progressToken: 5 } }))).toEqual({ kind: "call-tool", id: 5, name: "slow", arguments: {}, progressToken: 5 });
+        expect(readAction(notification("notifications/cancelled", { requestId: 5, reason: "그만" }))).toEqual({ kind: "cancel", requestId: 5 });
+    });
+
+    it("화면이 묻는 목록(tools/list · resources/list · resources/templates/list)은 그 앱 서버의 목록을 읽는 일이 된다", () =>
+    {
+        expect(readAction(request(6, "tools/list", {}))).toEqual({ kind: "list-tools", id: 6 });
+        expect(readAction(request(7, "resources/list"))).toEqual({ kind: "list-resources", id: 7 });
+        expect(readAction(request(8, "resources/templates/list"))).toEqual({ kind: "list-templates", id: 8 });
+    });
+
+    it("window.openai 의 파일과 모달은 openai/ 이름의 요청으로 오고, 모양이 틀리면 잘못된 요청이다", () =>
+    {
+        expect(readAction(request("openai:2", "openai/uploadFile", { name: "memo.txt", mimeType: "text/plain", data: "aGk=" }))).toEqual({ kind: "upload-file", id: "openai:2", name: "memo.txt", mimeType: "text/plain", data: "aGk=" });
+        expect(readAction(request("openai:3", "openai/uploadFile", { name: "memo.txt" }))).toEqual({ kind: "invalid", id: "openai:3", message: "Invalid file" });
+        expect(readAction(request("openai:4", "openai/getFileDownloadUrl", { fileId: "file_1" }))).toEqual({ kind: "file-url", id: "openai:4", fileId: "file_1" });
+        expect(readAction(request("openai:5", "openai/selectFiles", {}))).toEqual({ kind: "select-files", id: "openai:5" });
+        expect(readAction(request("openai:6", "openai/requestModal", { template: "ui://todo/detail.html", params: { id: "c1" } }))).toEqual({ kind: "request-modal", id: "openai:6", template: "ui://todo/detail.html", params: { id: "c1" } });
+        expect(readAction(request("openai:7", "openai/requestModal", { template: "https://evil.example" }))).toEqual({ kind: "invalid", id: "openai:7", message: "Invalid template" });
+    });
+
+    it("화면이 내려 달라는 알림(ui/notifications/request-teardown)은 닫기가 된다", () =>
+    {
+        expect(readAction(notification("ui/notifications/request-teardown", {}))).toEqual({ kind: "close" });
+    });
+
+    it("초기화의 답은 문맥 붙이기 · 말 보내기가 받는 글의 종류와, 준 권한을 함께 적는다", () =>
+    {
+        const result = initializeResult({ toolUseId: "t1", tool: { name: "add_card" }, theme: "dark", displayMode: "inline", maxHeight: 560, locale: "ko-KR", permissions: { camera: {} } });
+
+        expect(result.hostCapabilities).toMatchObject({ updateModelContext: { text: {}, structuredContent: {} }, message: { text: {} }, sandbox: { permissions: { camera: {} } } });
     });
 });
