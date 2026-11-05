@@ -35,6 +35,8 @@ export const paths = {
     injectTemplate: (id: string): string => `/teams/templates/${enc(id)}/inject`,
     /** 설치한 앱 */
     apps: (): string => "/apps",
+    /** 조직의 받은편지함(앱의 알림 · 에이전트의 보고). 메뉴에는 아직 자리가 없다 */
+    inbox: (): string => "/inbox",
     /** 조직 드라이브의 공용 공간 */
     drive: (): string => "/drive",
     /** 조직 드라이브의 공간 하나 */
@@ -95,6 +97,13 @@ export const paths = {
     appResourceApi: (appId: string, uri: string, sessionId: string): string => `/api/apps/${enc(appId)}/resource?uri=${enc(uri)}&session=${enc(sessionId)}`,
     /** 화면이 부른 도구를 그 앱 서버로 넘기는 창구 */
     appToolsApi: (appId: string): string => `/api/apps/${enc(appId)}/tools`,
+    /** 설치한 앱의 동의(동의 화면의 줄 · 동의 고치기) */
+    appGrantsApi: (appId: string): string => `/api/apps/${enc(appId)}/grants`,
+    /** 앱이 한 일 */
+    appCallsApi: (appId: string): string => `/api/apps/${enc(appId)}/calls`,
+    /** 받은편지함과 알림 하나(읽음으로 적기) */
+    inboxApi: (): string => "/api/inbox",
+    notificationApi: (id: string): string => `/api/inbox/${enc(id)}`,
     /** 화면이 세션에 하는 일(말 보내기 · 문맥 붙이기 · 화면 상태) */
     widgetApi: (sessionId: string, toolUseId: string): string => `/api/sessions/${enc(sessionId)}/widgets/${enc(toolUseId)}`,
     teamsApi: (): string => "/api/teams",

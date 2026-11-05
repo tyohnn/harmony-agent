@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Schema } from "effect";
 
-import { AppManifest } from "@os-playground/apps";
+import { AppManifest, AppPermission, consentItems, decodeManifest, PERMISSION_COPY } from "@os-playground/apps";
 import { EmptyState } from "@os-playground/blocks/empty-state";
 import { Badge } from "@os-playground/ui/components/badge";
 import { Button } from "@os-playground/ui/components/button";
@@ -13,6 +13,8 @@ import { Field, FieldDescription, FieldLabel } from "@os-playground/ui/component
 import { Textarea } from "@os-playground/ui/components/textarea";
 import { Blocks, Plus } from "@os-playground/ui/icons";
 
+import { AppConsent, toggled } from "@/components/apps/AppConsent";
+import { AppPermissionsDialog } from "@/components/apps/AppPermissionsDialog";
 import { ScreenFrame } from "@/components/screen/ScreenFrame";
 import { paths } from "@/lib/paths";
 import { json, read, send } from "@/lib/request";
@@ -21,9 +23,14 @@ import { json, read, send } from "@/lib/request";
  * 앱 › 설치한 앱. 7단계의 앱(MCP 서버 + 번호만 실은 웹훅 + 읽기 API)을 매니페스트로 설치하고, 설치한 앱을 보고 지운다.
  *
  * ⚠ 설치는 매니페스트 JSON 을 그대로 받는다. 같은 번호로 다시 설치하면 매니페스트를 바꾼다.
- * ⚠ 권한은 대화 읽기 · 메모리 읽기 둘이다. 화면이 말을 보내거나 문맥을 붙이는 일은 권한이 아니다(`packages/apps/src/manifest.ts`).
+ * ⚠ **설치는 두 걸음이다**(9단계). 매니페스트를 읽은 뒤 앱이 청한 권한마다 켜고 끄는 동의(`AppConsent`)를 보이고, 켠 것만 허용해
+ *    설치한다. 설치한 앱의 「권한」에서 언제든 고치고, 거둔 권한은 그 자리에서 막힌다.
+ * ⚠ 목록의 배지는 앱이 지금 가진 권한이다. 매니페스트가 청하기만 한 권한은 서지 않는다.
+ * ⚠ 화면이 말을 보내거나 문맥을 붙이는 일은 권한이 아니다(`packages/apps/src/manifest.ts`).
  */
-const PERMISSION_LABELS: Readonly<Record<string, string>> = { "conversation.read": "대화 읽기", "memory.read": "메모리 읽기" };
+const InstalledApp = Schema.Struct({ ...AppManifest.fields, granted: Schema.Array(AppPermission) });
+
+type InstalledApp = typeof InstalledApp.Type;
 
 const EXAMPLE = JSON.stringify({ id: "my-app", name: "내 앱", server: { url: "https://example.com/mcp" }, permissions: ["conversation.read"] }, null, 4);
 
@@ -32,8 +39,21 @@ function InstallDialog({ open, onOpenChange, onInstalled }: { readonly open: boo
     const [text, setText] = useState("");
     const [error, setError] = useState<string | null>(null);
     const [saving, setSaving] = useState(false);
+    const [manifest, setManifest] = useState<{ readonly raw: unknown; readonly app: AppManifest } | null>(null);
+    const [chosen, setChosen] = useState<ReadonlySet<AppPermission>>(new Set());
 
-    const install = (): void =>
+    const close = (next: boolean): void =>
+    {
+        if (!next)
+        {
+            setManifest(null);
+            setError(null);
+        }
+
+        onOpenChange(next);
+    };
+
+    const review = (): void =>
     {
         let body: unknown;
 
@@ -48,9 +68,30 @@ function InstallDialog({ open, onOpenChange, onInstalled }: { readonly open: boo
             return;
         }
 
+        const decoded = decodeManifest(body);
+
+        if (!decoded.ok)
+        {
+            setError(decoded.reason);
+
+            return;
+        }
+
+        setError(null);
+        setManifest({ raw: body, app: decoded.manifest });
+        setChosen(new Set(decoded.manifest.permissions));
+    };
+
+    const install = (): void =>
+    {
+        if (manifest === null)
+        {
+            return;
+        }
+
         setSaving(true);
         setError(null);
-        void send(AppManifest, paths.appsApi(), json("POST", body)).then((sent) =>
+        void send(AppManifest, paths.appsApi(), json("POST", { manifest: manifest.raw, granted: [...chosen] })).then((sent) =>
         {
             setSaving(false);
 
@@ -62,24 +103,32 @@ function InstallDialog({ open, onOpenChange, onInstalled }: { readonly open: boo
             }
 
             setText("");
-            onOpenChange(false);
+            close(false);
             onInstalled();
         });
     };
 
     return (
-        <Dialog open={open} onOpenChange={onOpenChange}>
+        <Dialog open={open} onOpenChange={close}>
             <DialogContent className="sm:max-w-lg">
-                <DialogHeader><DialogTitle>앱 설치</DialogTitle></DialogHeader>
-                <Field>
-                    <FieldLabel htmlFor="app-manifest">매니페스트</FieldLabel>
-                    <Textarea id="app-manifest" rows={10} className="font-mono text-[length:var(--ui-text-sm)]" placeholder={EXAMPLE} value={text} onChange={(event) => setText(event.target.value)} />
-                    <FieldDescription>앱이 알려 준 JSON을 붙여 넣어 주세요.</FieldDescription>
-                </Field>
+                <DialogHeader><DialogTitle>{manifest === null ? "앱 설치" : `${manifest.app.name}에 허용할 권한`}</DialogTitle></DialogHeader>
+                {manifest === null
+                    ? (
+                        <Field>
+                            <FieldLabel htmlFor="app-manifest">매니페스트</FieldLabel>
+                            <Textarea id="app-manifest" rows={10} className="font-mono text-[length:var(--ui-text-sm)]" placeholder={EXAMPLE} value={text} onChange={(event) => setText(event.target.value)} />
+                            <FieldDescription>앱이 알려 준 JSON을 붙여 넣어 주세요.</FieldDescription>
+                        </Field>
+                    )
+                    : <AppConsent items={consentItems(manifest.app, undefined, "install")} chosen={chosen} disabled={saving} onToggle={(permission, on) => setChosen((current) => toggled(current, permission, on))} />}
                 {error === null ? null : <p role="alert" className="text-[length:var(--ui-text-sm)] text-destructive">{error}</p>}
                 <DialogFooter>
-                    <Button variant="ghost" onClick={() => onOpenChange(false)}>닫기</Button>
-                    <Button disabled={saving || text.trim() === ""} onClick={install}>설치하기</Button>
+                    {manifest === null
+                        ? <Button variant="ghost" onClick={() => close(false)}>닫기</Button>
+                        : <Button variant="ghost" onClick={() => setManifest(null)}>뒤로</Button>}
+                    {manifest === null
+                        ? <Button disabled={text.trim() === ""} onClick={review}>다음</Button>
+                        : <Button disabled={saving} onClick={install}>설치하기</Button>}
                 </DialogFooter>
             </DialogContent>
         </Dialog>
@@ -88,12 +137,13 @@ function InstallDialog({ open, onOpenChange, onInstalled }: { readonly open: boo
 
 export function AppsScreen()
 {
-    const [apps, setApps] = useState<ReadonlyArray<AppManifest> | undefined | null>(null);
+    const [apps, setApps] = useState<ReadonlyArray<InstalledApp> | undefined | null>(null);
     const [installing, setInstalling] = useState(false);
+    const [managing, setManaging] = useState<string | null>(null);
 
     const load = useCallback((): void =>
     {
-        void read(Schema.Array(AppManifest), paths.appsApi()).then(setApps);
+        void read(Schema.Array(InstalledApp), paths.appsApi()).then(setApps);
     }, []);
 
     useEffect(load, [load]);
@@ -111,7 +161,7 @@ export function AppsScreen()
                         : (
                             <ul aria-label="설치한 앱" className="flex flex-col gap-2">
                                 {apps.map((app) => (
-                                    <li key={app.id}>
+                                    <li key={app.id} data-app={app.id}>
                                         <Card className="flex-row items-center gap-3 px-4 py-3">
                                             <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted font-semibold">{app.name.slice(0, 1)}</span>
                                             <span className="flex min-w-0 flex-col">
@@ -119,7 +169,8 @@ export function AppsScreen()
                                                 <span className="truncate text-[length:var(--ui-text-sm)] text-muted-foreground">{app.description ?? app.server.url}</span>
                                             </span>
                                             <span className="ml-auto flex shrink-0 items-center gap-1">
-                                                {app.permissions.map((permission) => <Badge key={permission} variant="outline">{PERMISSION_LABELS[permission] ?? permission}</Badge>)}
+                                                {app.granted.map((permission) => <Badge key={permission} variant="outline">{PERMISSION_COPY[permission].title}</Badge>)}
+                                                <Button variant="ghost" size="sm" onClick={() => setManaging(app.id)}>권한</Button>
                                                 <Button variant="ghost" size="sm" onClick={() => void fetch(paths.appApi(app.id), { method: "DELETE" }).then(load)}>지우기</Button>
                                             </span>
                                         </Card>
@@ -128,6 +179,7 @@ export function AppsScreen()
                             </ul>
                         )}
             <InstallDialog open={installing} onOpenChange={setInstalling} onInstalled={load} />
+            {managing === null ? null : <AppPermissionsDialog appId={managing} open onOpenChange={(open) => setManaging(open ? managing : null)} onSaved={load} />}
         </ScreenFrame>
     );
 }

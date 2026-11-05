@@ -1,0 +1,45 @@
+import { callOutcome, type AuditedApi } from "@os-playground/apps";
+import type { NoticeSource } from "@os-playground/agents";
+
+/**
+ * 앱에게 더 준 것(9단계)을 화면에 적는 말. 앱이 한 일의 줄과 받은편지함의 보낸 이다.
+ */
+const CALLS: Readonly<Record<AuditedApi, string>> = {
+    "memory.list": "메모리 목록 보기",
+    "memory.read": "메모리 읽기",
+    "memory.write": "메모리 쓰기",
+    "drive.spaces": "드라이브 공간 보기",
+    "drive.list": "드라이브 파일 목록 보기",
+    "drive.read": "드라이브 파일 읽기",
+    "drive.write": "드라이브에 저장",
+    notify: "알림 보내기",
+    schedule: "다시 깨우기 요청",
+    "conversation.read": "대화 읽기",
+    "widget.tool": "화면에서 도구 부르기",
+};
+
+/** 앱이 한 일 한 줄의 이름. 화면의 도구는 도구 이름을 함께 적는다 */
+export const callLabel = (api: AuditedApi, detail?: Readonly<Record<string, string>>): string =>
+    api === "widget.tool" && detail?.tool !== undefined ? `${CALLS[api]} · ${detail.tool}` : CALLS[api];
+
+const OUTCOMES = { allowed: "허용", denied: "거절", failed: "실패" } as const;
+
+/** 앱이 한 일의 결과. 열쇠가 틀렸거나 권한이 없으면 거절, 그 밖의 오류와 오류로 답한 화면의 도구는 실패다 */
+export const outcomeLabel = (status: number, detail?: Readonly<Record<string, string>>): string =>
+    detail?.outcome === "error" && status < 400 ? OUTCOMES.failed : OUTCOMES[callOutcome(status)];
+
+/** 알림을 보낸 이. 앱은 앱의 이름, 에이전트는 그 배포의 이름이다(지운 배포면 「에이전트」) */
+export const noticeFrom = (source: NoticeSource, deployments: Readonly<Record<string, string>>): string =>
+{
+    switch (source.type)
+    {
+        case "app_actor":
+            return source.appName;
+        case "session_actor":
+            return deployments[source.instanceId] ?? "에이전트";
+    }
+};
+
+/** 「11월 5일 오전 9:00」. 앱이 한 일과 알림의 때다 */
+export const wallTimeOf = (iso: string): string =>
+    new Intl.DateTimeFormat("ko-KR", { month: "long", day: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date(iso));
