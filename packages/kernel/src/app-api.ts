@@ -1,0 +1,304 @@
+import { randomUUID } from "node:crypto";
+
+import { fitsMemory, validMemoryPath, type SessionRecord } from "@os-playground/agents";
+import { appMemoryPath, judgeApi, readDriveWrite, readMemoryWrite, readNotice, readWake, validSpaceId, type AppApi, type AppManifest, type AppPermission } from "@os-playground/apps";
+
+import { auditAppCall, grantedPermissions } from "./app-consent";
+import { getApp } from "./apps";
+import { readConfig, type KernelConfig } from "./config";
+import { listSpace, listSpaces, readDriveFile, writeDriveFile, type DriveCaller } from "./drive";
+import { verifyGrant } from "./grants";
+import { postToInbox } from "./inbox";
+import { scopeOf, spaceId } from "./system-tools/drive";
+
+/**
+ * 앱에게 더 주는 서버 API(9단계). 앱이 7단계의 열쇠(앱 하나 · 세션 하나의 토큰)로 부르고, 서버가 부를 때마다 판정한다.
+ *
+ * | 함수 | API | 무엇 |
+ * |---|---|---|
+ * | `appMemory` | `memory.list` · `memory.read` | 앱을 부른 배포의 메모리 목록, 파일 하나 |
+ * | `appMemoryWrite` | `memory.write` | 그 메모리의 앱 폴더(`apps/<앱>/`)에 쓰거나 지운다. 판의 쓴 이는 앱이다 |
+ * | `appDriveSpaces` · `appDriveList` · `appDriveRead` | `drive.spaces` · `drive.list` · `drive.read` | 그 배포가 읽을 수 있는 공간, 공간의 파일, 파일 하나 |
+ * | `appDriveWrite` | `drive.write` | 그 배포가 쓸 수 있는 공간에 새 판을 쓴다. 판의 쓴 이는 앱이다 |
+ * | `appNotify` | `notify` | 조직의 받은편지함에 알림 하나를 올린다 |
+ * | `appSchedule` | `schedule` | 그 배포를 정한 때에 한 번 깨운다. 때가 오면 시계(`tick`)가 웹훅 실행으로 깨운다 |
+ *
+ * ⚠ **판정의 차례는 앱 → 열쇠 → 세션 → 동의 → 배포다.** 설치하지 않은 앱은 404, 그 앱 · 그 세션의 열쇠가 아니면 401, 동의하지 않은
+ *    권한은 403(그 권한의 이름을 든 해요체 글), 배포가 연 세션이 아니라 메모리 · 드라이브 · 다시 깨우기가 없으면 409 다.
+ * ⚠ **동의는 부를 때마다 장부에서 다시 읽는다.** 사람이 거두면 이미 나간 열쇠로 부른 다음 요청부터 403 이다.
+ * ⚠ **부름마다 앱이 한 일로 남긴다**(`auditAppCall`). 거절과 실패도 남긴다. 설치하지 않은 앱의 부름만 남기지 않는다(앱이 없다).
+ * ⚠ 드라이브는 앱을 부른 세션의 배포 자격으로 판정받는다(`drive.ts` 의 `app_actor`). 동의가 있어도 그 배포가 쓰지 못하는 공간에는 쓰지 못한다.
+ * ⚠ 칸 이름은 밖의 개발자가 읽으므로 읽기 API 와 같이 snake_case 다.
+ */
+export interface AppCaller
+{
+    readonly appId: string;
+    readonly sessionId: string;
+    readonly token: string;
+}
+
+export type AppApiStatus = 400 | 401 | 403 | 404 | 409 | 413;
+
+export type AppApiResult =
+    | { readonly ok: true; readonly status: 200 | 201; readonly value: Readonly<Record<string, unknown>> }
+    | { readonly ok: false; readonly status: AppApiStatus; readonly error: string; readonly permission?: AppPermission };
+
+interface Granted
+{
+    readonly app: AppManifest;
+    readonly session: SessionRecord;
+}
+
+const fail = (status: AppApiStatus, error: string, permission?: AppPermission): AppApiResult => ({ ok: false, status, error, ...(permission === undefined ? {} : { permission }) });
+
+const ok = (value: Readonly<Record<string, unknown>>, status: 200 | 201 = 200): AppApiResult => ({ ok: true, status, value });
+
+const NO_DEPLOYMENT = "에이전트 배포에서 연 대화에서만 쓸 수 있어요.";
+
+/**
+ * 앱의 부름 하나. 앱 · 열쇠 · 세션 · 동의를 차례로 판정하고, 지나면 `work` 를 부른 뒤, 결과를 앱이 한 일로 남긴다.
+ * `detail` 은 기록에 남길 자리(경로 · 공간)이고 내용은 싣지 않는다.
+ */
+const call = async (caller: AppCaller, api: AppApi, detail: Readonly<Record<string, string>>, work: (granted: Granted) => Promise<AppApiResult>, config: KernelConfig, now: Date): Promise<AppApiResult> =>
+{
+    const app = getApp(caller.appId, config);
+
+    if (app === undefined)
+    {
+        return fail(404, "설치한 앱이 아니에요.");
+    }
+
+    const record = async (result: AppApiResult, session?: SessionRecord, permission?: AppPermission): Promise<AppApiResult> =>
+    {
+        await auditAppCall({
+            appId: app.id,
+            api,
+            status: result.status,
+            ...(permission === undefined ? {} : { permission }),
+            ...(session === undefined ? {} : { sessionId: session.id }),
+            ...(session?.instanceId === undefined ? {} : { deploymentId: session.instanceId }),
+            ...(Object.keys(detail).length === 0 ? {} : { detail }),
+        }, config, now);
+
+        return result;
+    };
+
+    if (!verifyGrant(caller.token, app.id, caller.sessionId, now))
+    {
+        return record(fail(401, "이 대화의 열쇠가 아니에요. 앱이 받은 열쇠로 다시 불러 주세요."));
+    }
+
+    const session = await config.store.getSession(config.tenantId, caller.sessionId);
+
+    if (session === undefined)
+    {
+        return record(fail(404, "대화를 찾지 못했어요."));
+    }
+
+    const verdict = judgeApi(await grantedPermissions(app, config), api);
+
+    if (!verdict.ok)
+    {
+        return record(fail(403, verdict.reason, verdict.permission), session, verdict.permission);
+    }
+
+    return record(await work({ app, session }), session, verdict.permission);
+};
+
+/** 앱을 부른 세션의 배포가 가진 메모리 저장소. 배포가 연 세션이 아니면 `undefined` 다 */
+const memoryOf = async (session: SessionRecord, config: KernelConfig): Promise<string | undefined> =>
+{
+    const instance = session.instanceId === undefined ? undefined : await config.store.getInstance(config.tenantId, session.instanceId);
+
+    return instance?.memoryStoreId;
+};
+
+/** 메모리의 목록(`path` 가 없을 때)이나 파일 하나 */
+export const appMemory = async (caller: AppCaller, path: string | undefined, config: KernelConfig = readConfig(), now: Date = new Date()): Promise<AppApiResult> =>
+    call(caller, path === undefined ? "memory.list" : "memory.read", path === undefined ? {} : { path }, async ({ session }) =>
+    {
+        const storeId = await memoryOf(session, config);
+
+        if (storeId === undefined)
+        {
+            return fail(409, NO_DEPLOYMENT);
+        }
+
+        const memories = await config.store.listMemories(config.tenantId, storeId);
+
+        if (path === undefined)
+        {
+            return ok({ memories: memories.map((memory) => ({ path: memory.path, size: new TextEncoder().encode(memory.content).length, updated_at: memory.updatedAt })) });
+        }
+
+        const found = memories.find((memory) => memory.path === path);
+
+        return found === undefined ? fail(404, "그 메모리가 없어요.") : ok({ path: found.path, content: found.content, updated_at: found.updatedAt });
+    }, config, now);
+
+/** 메모리의 앱 폴더에 쓰거나(`content`) 지운다(`null`). 경로는 앱 폴더 안의 상대 경로다 */
+export const appMemoryWrite = async (caller: AppCaller, body: unknown, config: KernelConfig = readConfig(), now: Date = new Date()): Promise<AppApiResult> =>
+{
+    const read = readMemoryWrite(body);
+    const path = read.ok ? appMemoryPath(caller.appId, read.value.path) : undefined;
+
+    return call(caller, "memory.write", path === undefined ? {} : { path }, async ({ session }) =>
+    {
+        if (!read.ok)
+        {
+            return fail(400, read.reason);
+        }
+
+        if (path === undefined || !validMemoryPath(path))
+        {
+            return fail(400, "메모리 경로는 앱 폴더 안의 상대 경로로 적어 주세요. 예: preferences.md");
+        }
+
+        if (read.value.content !== null && !fitsMemory(read.value.content))
+        {
+            return fail(413, "메모리 파일은 100KB까지 쓸 수 있어요.");
+        }
+
+        const storeId = await memoryOf(session, config);
+
+        if (storeId === undefined)
+        {
+            return fail(409, NO_DEPLOYMENT);
+        }
+
+        const version = await config.store.writeMemory(config.tenantId, storeId, {
+            id: randomUUID(),
+            path,
+            content: read.value.content,
+            actor: { type: "app_actor", appId: caller.appId, sessionId: session.id },
+            now: now.toISOString(),
+        });
+
+        return ok(version === undefined ? { path, unchanged: true } : { path, operation: version.operation, version_id: version.id });
+    }, config, now);
+};
+
+const byApp = (caller: AppCaller): DriveCaller => ({ type: "app_actor", appId: caller.appId, sessionId: caller.sessionId });
+
+/** 앱을 부른 배포가 읽을 수 있는 공간. 공간마다 글 번호 · 이름 · 쓸 수 있는지를 준다 */
+export const appDriveSpaces = async (caller: AppCaller, config: KernelConfig = readConfig(), now: Date = new Date()): Promise<AppApiResult> =>
+    call(caller, "drive.spaces", {}, async () =>
+    {
+        const spaces = await listSpaces(byApp(caller), config);
+
+        return spaces === undefined ? fail(409, NO_DEPLOYMENT) : ok({ spaces: spaces.map((space) => ({ space: spaceId(space.scope), name: space.name, writable: space.writable })) });
+    }, config, now);
+
+/** 공간의 지금 파일. 내용은 싣지 않는다 */
+export const appDriveList = async (caller: AppCaller, space: string, config: KernelConfig = readConfig(), now: Date = new Date()): Promise<AppApiResult> =>
+    call(caller, "drive.list", { space }, async () =>
+    {
+        if (!validSpaceId(space))
+        {
+            return fail(400, "공간은 org · team:<번호> · project:<번호> 가운데 하나로 적어 주세요.");
+        }
+
+        const files = await listSpace(scopeOf(space), byApp(caller), config);
+
+        return files === undefined
+            ? fail(404, "그 공간을 찾지 못했어요.")
+            : ok({ space, files: files.map((file) => ({ path: file.path, version: file.version, size: file.size, updated_at: file.updatedAt })) });
+    }, config, now);
+
+export const appDriveRead = async (caller: AppCaller, space: string, path: string, config: KernelConfig = readConfig(), now: Date = new Date()): Promise<AppApiResult> =>
+    call(caller, "drive.read", { space, path }, async () =>
+    {
+        if (!validSpaceId(space))
+        {
+            return fail(400, "공간은 org · team:<번호> · project:<번호> 가운데 하나로 적어 주세요.");
+        }
+
+        const file = await readDriveFile(scopeOf(space), path, byApp(caller), config);
+
+        return file === undefined ? fail(404, "그 파일을 찾지 못했어요.") : ok({ space, path: file.path, version: file.version, content: file.content, updated_at: file.updatedAt });
+    }, config, now);
+
+/** 새 판을 쓴다. 기준 판을 주면 그 사이 남이 고친 파일은 덮지 않고 409 다 */
+export const appDriveWrite = async (caller: AppCaller, body: unknown, config: KernelConfig = readConfig(), now: Date = new Date()): Promise<AppApiResult> =>
+{
+    const read = readDriveWrite(body);
+
+    return call(caller, "drive.write", read.ok ? { space: read.value.space, path: read.value.path } : {}, async () =>
+    {
+        if (!read.ok)
+        {
+            return fail(400, read.reason);
+        }
+
+        const { space, path, content, baseVersion } = read.value;
+        const written = await writeDriveFile(scopeOf(space), { path, content, ...(baseVersion === undefined ? {} : { baseVersion }) }, byApp(caller), config, now);
+
+        switch (written?.kind)
+        {
+            case undefined:
+                return fail(404, "그 공간을 찾지 못했어요.");
+            case "denied":
+                return fail(403, "이 공간에는 쓸 수 없어요. 앱을 부른 에이전트가 쓸 수 있는 공간을 골라 주세요.");
+            case "invalid":
+                return fail(400, "경로는 공간 안의 상대 경로로, 내용은 1MB 안으로 보내 주세요.");
+            case "conflict":
+                return fail(409, "그 사이 다른 쪽이 파일을 고쳤어요. 지금 판을 다시 읽고 써 주세요.");
+            case "unchanged":
+                return ok({ space, path, unchanged: true });
+            case "written":
+                return ok({ space, path, version: written.version.version, operation: written.version.operation });
+        }
+    }, config, now);
+};
+
+/** 조직의 받은편지함에 알림 하나를 올린다 */
+export const appNotify = async (caller: AppCaller, body: unknown, config: KernelConfig = readConfig(), now: Date = new Date()): Promise<AppApiResult> =>
+    call(caller, "notify", {}, async ({ app, session }) =>
+    {
+        const read = readNotice(body);
+
+        if (!read.ok)
+        {
+            return fail(400, read.reason);
+        }
+
+        const posted = await postToInbox(read.value, {
+            type: "app_actor",
+            appId: app.id,
+            appName: app.name,
+            sessionId: session.id,
+            ...(session.instanceId === undefined ? {} : { deploymentId: session.instanceId }),
+        }, config, now);
+
+        return posted.ok ? ok({ id: posted.notification.id }, 201) : fail(400, posted.reason);
+    }, config, now);
+
+/** 앱을 부른 배포를 정한 때에 한 번 깨운다. 앱의 메모는 깨운 세션에 파일로 붙는다 */
+export const appSchedule = async (caller: AppCaller, body: unknown, config: KernelConfig = readConfig(), now: Date = new Date()): Promise<AppApiResult> =>
+    call(caller, "schedule", {}, async ({ app, session }) =>
+    {
+        if (session.instanceId === undefined)
+        {
+            return fail(409, NO_DEPLOYMENT);
+        }
+
+        const read = readWake(body, now);
+
+        if (!read.ok)
+        {
+            return fail(400, read.reason);
+        }
+
+        const wake = await config.store.scheduleAppWake(config.tenantId, {
+            id: randomUUID(),
+            appId: app.id,
+            appName: app.name,
+            deploymentId: session.instanceId,
+            sessionId: session.id,
+            at: read.value.at,
+            ...(read.value.note === undefined ? {} : { note: read.value.note }),
+            createdAt: now.toISOString(),
+        });
+
+        return wake === undefined ? fail(409, NO_DEPLOYMENT) : ok({ id: wake.id, at: wake.at }, 201);
+    }, config, now);

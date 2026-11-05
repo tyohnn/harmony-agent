@@ -17,10 +17,16 @@ import { readConfig, type KernelConfig } from "./config";
  */
 export type { DriveEntry, DriveFile, FileVersion, SpaceScope } from "@os-playground/agents";
 
-/** 드라이브를 부른 이. 창의 사람이거나, 배포가 연 세션이다. 앱(`app_actor`)은 7단계의 `drive.*` 권한과 함께 들인다 */
+/**
+ * 드라이브를 부른 이. 창의 사람이거나, 배포가 연 세션이거나, 그 세션에서 불린 앱이다.
+ *
+ * ⚠ 앱(`app_actor`)은 앱을 부른 세션의 배포 자격으로 판정받는다. 그 배포가 읽고 쓰지 못하는 공간은 앱도 읽고 쓰지 못하고, 판의 쓴
+ *    이는 앱이다. `drive.read` · `drive.write` 의 동의는 그 앞에서 앱 API(`app-api.ts`)가 판정한다.
+ */
 export type DriveCaller =
     | { readonly type: "user_actor"; readonly userId: string }
-    | { readonly type: "session_actor"; readonly sessionId: string };
+    | { readonly type: "session_actor"; readonly sessionId: string }
+    | { readonly type: "app_actor"; readonly appId: string; readonly sessionId: string };
 
 export type DriveWrite =
     | { readonly kind: "written"; readonly version: FileVersion }
@@ -35,7 +41,7 @@ interface Caller
     readonly author: FileAuthor;
 }
 
-/** 부른 이를 판정받는 쪽과 판에 적을 쓴 이로 옮긴다. 배포 없이 연 세션과 없는 세션은 `undefined` 다 */
+/** 부른 이를 판정받는 쪽과 판에 적을 쓴 이로 옮긴다. 배포 없이 연 세션과 없는 세션(과 그 세션에서 불린 앱)은 `undefined` 다 */
 const resolve = async (by: DriveCaller, config: KernelConfig): Promise<Caller | undefined> =>
 {
     if (by.type === "user_actor")
@@ -45,9 +51,15 @@ const resolve = async (by: DriveCaller, config: KernelConfig): Promise<Caller | 
 
     const session = await config.store.getSession(config.tenantId, by.sessionId);
 
-    return session?.instanceId === undefined
-        ? undefined
-        : { actor: { type: "instance", instanceId: session.instanceId }, author: { type: "session_actor", sessionId: by.sessionId, instanceId: session.instanceId } };
+    if (session?.instanceId === undefined)
+    {
+        return undefined;
+    }
+
+    return {
+        actor: { type: "instance", instanceId: session.instanceId },
+        author: by.type === "app_actor" ? { type: "app_actor", appId: by.appId } : { type: "session_actor", sessionId: by.sessionId, instanceId: session.instanceId },
+    };
 };
 
 /** 판정에 쓸 조직의 명부. 프로젝트 공간이면 그 프로젝트 하나만 싣는다 */

@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 
+import { appWakeEvent } from "@os-playground/apps";
 import { acceptsTrigger, announcesRun, dueAt, hookMessage, outboundEvent, pausesOn, runEventType, statusAfter, statusEventType, type DeploymentEventType, type DeploymentRun, type DeploymentStatus, type HookTarget, type Instance, type PausedReason, type RunError, type RunOutcome, type RunSource, type RunTrigger, type StatusAction } from "@os-playground/agents";
 
 import { detachAppEvents } from "./app-events";
@@ -11,6 +12,7 @@ import { sendMessage, startInstanceSession, type OutgoingMessage, type StartedSe
 
 /**
  * 깨우기(8단계). 사람이 부르지 않아도 배포가 세션을 연다. 일정(cron)과 들어오는 웹훅 둘이 깨우고, 「지금 실행」도 같은 길을 지난다.
+ * 9단계부터는 앱이 청한 다시 깨우기도 시계(`tick`)가 웹훅의 길로 깨운다.
  *
  * ⚠ **깨울 때마다 실행 한 줄을 먼저 잡는다.** 장부가 같은 배포의 같은 예약 시각 · 같은 웹훅 사건 번호를 한 번만 받으므로, 깨우는
  *    쪽이 둘이어도(다시 뜬 개발 서버 · 두 번 온 웹훅) 세션은 하나만 선다. 잡은 뒤 세션을 열거나 잇고, 그 결과로 실행을 끝낸다.
@@ -145,6 +147,39 @@ export const tick = async (config: KernelConfig = readConfig(), now: Date = new 
         }
     }
 
+    return [...runs, ...await wakeForApps(config, now)];
+};
+
+/**
+ * 앱이 청한 다시 깨우기(9단계의 `schedule`) 가운데 때가 온 것마다 그 배포를 깨운다. 깨운 실행을 돌려준다.
+ *
+ * ⚠ 앱 이벤트(8b)와 같은 길(`wakeByEvent`)을 지난다. 웹훅 실행이고, 사건 번호가 `app-schedule/<번호>` 라 깨우는 쪽이 둘이어도 실행은
+ *    하나이며, 같은 분의 일정 실행과 겹치지 않는다. 멈춘 배포 · 보관한 배포 · 없는 배포의 것은 건너뛴 것으로 끝낸다.
+ * ⚠ 일정과 달리 늦게 와도 버리지 않는다. 한 번만 청한 것이라 서버가 꺼져 있다 켜지면 그때 깨운다.
+ */
+const wakeForApps = async (config: KernelConfig, now: Date): Promise<ReadonlyArray<DeploymentRun>> =>
+{
+    const runs: Array<DeploymentRun> = [];
+
+    for (const wake of await config.store.dueAppWakes(config.tenantId, now.toISOString()))
+    {
+        const deployment = await config.store.getInstance(config.tenantId, wake.deploymentId);
+        const event = deployment === undefined ? undefined : appWakeEvent(wake, deployment);
+        const result = event === undefined ? undefined : await wakeByEvent(wake.deploymentId, { id: event.eventId, body: event.body, text: event.text, source: event.source }, config, now);
+        const run = result?.kind === "ran" ? result.run : undefined;
+
+        await config.store.settleAppWake(config.tenantId, wake.id, {
+            status: result?.kind === "ran" || result?.kind === "duplicate" ? "fired" : "skipped",
+            ...(run === undefined ? {} : { runId: run.id }),
+            now: now.toISOString(),
+        });
+
+        if (run !== undefined)
+        {
+            runs.push(run);
+        }
+    }
+
     return runs;
 };
 
@@ -218,7 +253,7 @@ export interface WakeEvent
     readonly text?: string;
     /** 새 세션을 열지 마지막 세션을 이을지. 없으면 배포가 고른 대로다 */
     readonly target?: HookTarget;
-    /** 설치한 앱의 MCP Events 가 깨웠으면 그 앱과 사건. 본문은 `app-event.json` 으로 붙는다 */
+    /** 설치한 앱이 깨웠으면 그 앱. MCP Events 의 사건이면 본문이 `app-event.json`, 앱이 청한 다시 깨우기면 `app-schedule.json` 으로 붙는다 */
     readonly source?: RunSource;
 }
 
@@ -244,7 +279,7 @@ export const wakeByEvent = async (deploymentId: string, event: WakeEvent, config
         return { kind: "inactive", status: deployment.status };
     }
 
-    const { parsed, uploads } = payloadOf(event.body, event.source === undefined ? "webhook" : "app-event");
+    const { parsed, uploads } = payloadOf(event.body, event.source === undefined ? "webhook" : event.source.type === "app_schedule" ? "app-schedule" : "app-event");
     const text = event.text ?? hookMessage(deployment.initialMessage, parsed);
     const target = event.target ?? deployment.hookTarget;
     const keys = { eventId: event.id, ...(event.source === undefined ? {} : { source: event.source }) };
