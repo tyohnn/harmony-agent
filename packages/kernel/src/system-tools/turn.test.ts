@@ -1,12 +1,9 @@
-import { Schema } from "effect";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { readConfig } from "../config";
 import { openProject } from "../projects";
 import { addTeamMember, createTeam, setTeamLead } from "../teams";
 import { hireInLedger, sessionInLedger } from "../testing/fixtures";
-import { SYSTEM_TOOLS } from "./index";
-import { defineTool } from "./registry";
 import { systemTurn } from "./turn";
 
 /**
@@ -16,15 +13,6 @@ import { systemTurn } from "./turn";
  */
 const config = readConfig({ PATH: process.env.PATH, KERNEL_MODE: "replay", KERNEL_REPLAY_SPEED: "0" });
 const cast = { lead: "", copy: "" };
-
-const summary = defineTool({
-    name: "summary.update",
-    description: "채널 요약을 고쳐 쓴다",
-    input: Schema.Struct({ text: Schema.String }),
-    access: "coordinator",
-    readOnly: false,
-    run: async () => ({ ok: true, data: {} }),
-});
 
 beforeAll(async () =>
 {
@@ -41,14 +29,14 @@ beforeAll(async () =>
 
 describe("실물 차례의 시스템 도구", () =>
 {
-    it("배포가 연 세션에는 os 서버가 붙고, 읽기만 하는 도구(목록 · 읽기 · 내력)만 묻지 않는다", async () =>
+    it("배포가 연 세션에는 os 서버가 붙고, 읽기만 하는 도구(드라이브의 목록 · 읽기 · 내력, 채널 읽기 · 찾기)만 묻지 않는다", async () =>
     {
         const turn = await systemTurn(await sessionInLedger(config, cast.copy), cast.copy, config);
 
         expect(Object.keys(turn?.servers ?? {})).toEqual(["os"]);
         expect(turn?.servers.os?.type).toBe("sdk");
-        expect(turn?.tools).toEqual(["mcp__os__drive_list", "mcp__os__drive_read", "mcp__os__drive_write", "mcp__os__drive_history"]);
-        expect(turn?.allowedTools).toEqual(["mcp__os__drive_list", "mcp__os__drive_read", "mcp__os__drive_history"]);
+        expect(turn?.tools).toEqual(["mcp__os__drive_list", "mcp__os__drive_read", "mcp__os__drive_write", "mcp__os__drive_history", "mcp__os__channel_read", "mcp__os__channel_search"]);
+        expect(turn?.allowedTools).toEqual(["mcp__os__drive_list", "mcp__os__drive_read", "mcp__os__drive_history", "mcp__os__channel_read", "mcp__os__channel_search"]);
     });
 
     it("배포 없이 연 세션에는 시스템 도구를 붙이지 않는다", async () =>
@@ -56,13 +44,14 @@ describe("실물 차례의 시스템 도구", () =>
         expect(await systemTurn(await sessionInLedger(config), undefined, config)).toBeUndefined();
     });
 
-    it("코디네이터만 쓰는 도구는 팀장이나 진행 담당인 배포의 세션에만 붙는다", async () =>
+    it("코디네이터만 쓰는 도구(스레드 열기 · 요약 고치기)는 팀장이나 진행 담당인 배포의 세션에만 붙고, 묻지 않는 도구에는 들지 않는다", async () =>
     {
-        const tools = [...SYSTEM_TOOLS, summary];
-        const lead = await systemTurn(await sessionInLedger(config, cast.lead), cast.lead, config, tools);
-        const copy = await systemTurn(await sessionInLedger(config, cast.copy), cast.copy, config, tools);
+        const lead = await systemTurn(await sessionInLedger(config, cast.lead), cast.lead, config);
+        const copy = await systemTurn(await sessionInLedger(config, cast.copy), cast.copy, config);
 
-        expect(lead?.tools).toContain("mcp__os__summary_update");
+        expect(lead?.tools.slice(-2)).toEqual(["mcp__os__thread_open", "mcp__os__summary_update"]);
+        expect(lead?.allowedTools).not.toContain("mcp__os__summary_update");
+        expect(copy?.tools).not.toContain("mcp__os__thread_open");
         expect(copy?.tools).not.toContain("mcp__os__summary_update");
     });
 });

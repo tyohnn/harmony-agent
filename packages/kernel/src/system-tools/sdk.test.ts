@@ -66,6 +66,10 @@ describe("os 서버", () =>
             ["drive_read", true, false],
             ["drive_write", false, false],
             ["drive_history", true, false],
+            ["channel_read", true, false],
+            ["channel_search", true, false],
+            ["thread_open", false, false],
+            ["summary_update", false, false],
         ]);
         expect(tools.map((tool) => tool.description)).toEqual(SYSTEM_TOOLS.map((tool) => tool.description));
         expect(tools.every((tool) => tool._meta?.["anthropic/alwaysLoad"] === true)).toBe(true);
