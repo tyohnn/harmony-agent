@@ -4,10 +4,11 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import type { SDKMessage } from "@anthropic-ai/claude-agent-sdk";
-import { decodeRecording, fold, splitTurns, type Recording } from "@os-playground/session";
+import { decodeRecording, fold, subagentEvents, splitTurns, type Recording } from "@os-playground/session";
 
 import { findRoot } from "./config";
 import { createNormalizer } from "./normalize";
+import { runningTasks } from "./running-tasks";
 
 /**
  * 실물 녹취로 잰다. 녹취는 `KERNEL_MODE=real` 로 창을 띄워 「README 의 오타를 고쳐 줘」를 한 번 돌려 떴다.
@@ -111,3 +112,62 @@ describe("실물 녹취 · 이어 말하기", () =>
         expect([...hooks]).toEqual(expect.arrayContaining(["UserPromptSubmit", "PreToolUse", "PostToolUse", "PermissionRequest", "Stop"]));
     });
 });
+
+describe("실물 녹취 · 하위 에이전트에게 파일을 읽고 명령을 한 번 실행하게 시키기", () =>
+{
+    const recording = load("하위 에이전트(Task)에게 src/index.js 를 읽고 `node src/index.js` 를 한 번 실행해 결과를 요약하게 시켜 줘. 너는 그 요약만 전해 줘");
+    const events = recording.entries.map((entry) => entry.event);
+    const agent = events.find((event) => event.kind === "tool.called" && event.name === "Agent");
+    const agentId = agent?.kind === "tool.called" ? agent.toolUseId : "";
+
+    it("녹취의 SDK 메시지를 다시 옮기면 녹취에 적힌 사건이 그대로 나온다", () =>
+    {
+        const normalize = createNormalizer();
+        const replayed = recording.entries.flatMap((entry) =>
+        {
+            const message = asMessage(entry.raw);
+
+            return message === undefined || entry.event.kind === "context.usage" ? [] : [{ event: entry.event, again: normalize(message) }];
+        });
+
+        expect(replayed.length).toBeGreaterThan(0);
+
+        for (const { event, again } of replayed)
+        {
+            expect(again).toContainEqual(event);
+        }
+    });
+
+    it("SDK 0.3.318 은 하위 에이전트를 Agent 도구로 부르고, 그 에이전트의 호출 셋(Read · Bash · SubagentHandback)과 결과는 모두 Agent 호출의 번호를 parentToolUseId 로 든다", () =>
+    {
+        const nested = events.filter((event) => "parentToolUseId" in event && event.parentToolUseId !== undefined);
+
+        expect(agentId).not.toBe("");
+        expect(nested.map((event) => (event.kind === "tool.called" ? event.name : event.kind))).toEqual(["Read", "tool.returned", "Bash", "tool.returned", "SubagentHandback", "tool.returned"]);
+        expect(nested.every((event) => "parentToolUseId" in event && event.parentToolUseId === agentId)).toBe(true);
+    });
+
+    it("세션을 접으면 대화에는 Agent 호출 하나만 서고, 그 에이전트의 사건만 접으면 그 호출 셋이 모두 성공한 한 묶음이다", () =>
+    {
+        const calls = (view: ReturnType<typeof fold>): ReadonlyArray<string> => view.turns.flatMap((turn) => (turn.kind === "calls" ? turn.calls.map((call) => `${call.name}:${call.status}`) : []));
+
+        expect(calls(fold(events))).toEqual(["Agent:succeeded"]);
+        expect(calls(fold(subagentEvents(events, agentId)))).toEqual(["Read:succeeded", "Bash:succeeded", "SubagentHandback:succeeded"]);
+    });
+
+    it("도는 동안에는 Agent 호출의 번호로 그 하위 에이전트의 작업을 찾고, 끝을 알린 뒤(task_updated 의 completed 가 task_notification 보다 먼저 온다)에는 찾지 못한다", () =>
+    {
+        const tasks = runningTasks();
+        const messages = recording.entries.flatMap((entry) => asMessage(entry.raw) ?? []);
+        const ended = messages.findIndex((message) => message.type === "system" && message.subtype === "task_updated");
+
+        expect(messages[ended + 1]).toMatchObject({ type: "system", subtype: "task_notification", status: "completed" });
+
+        messages.slice(0, ended).forEach((message) => tasks.observe(message));
+        expect(tasks.resolve(agentId)).toMatch(/^a[0-9a-f]+$/);
+
+        messages.slice(ended).forEach((message) => tasks.observe(message));
+        expect(tasks.resolve(agentId)).toBeUndefined();
+    });
+});
+
