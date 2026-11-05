@@ -129,7 +129,9 @@ describe("연결하기", () =>
         expect(exchange?.get("code_verifier")).toMatch(/^[A-Za-z0-9_-]{43}$/);
         expect(credential).toMatchObject({ status: "connected", issuer: server.issuer, resource: server.url, scope: "cards.read cards.write offline_access", sealed: expect.stringMatching(/^v1\./) });
         expect(credential?.pending).toBeUndefined();
-        expect(JSON.stringify(credential)).not.toMatch(/at_|rt_/);
+        // ⚠ 봉인한 글(base64url)에도 `at_` · `rt_` 가 우연히 들어갈 수 있다. 시험 서버가 내주는 토큰의 모양(접두어와 hex 24자)이 앞뒤에 다른
+        //    base64url 글자 없이 선 것만 찾는다
+        expect(JSON.stringify(credential)).not.toMatch(/(?<![A-Za-z0-9_-])(?:at|rt)_[0-9a-f]{24}(?![0-9a-f])/);
         expect(await appConnection({ id: "secure-app", name: "x", server: { url: server.url }, permissions: [] }, config)).toMatchObject({ state: "connected", protected: true });
     });
 
