@@ -74,7 +74,7 @@ export type Turn =
         readonly attachments: ReadonlyArray<Attachment>;
         readonly excerpts: ReadonlyArray<string>;
         readonly relay?: RelayedBy;
-        /** 창의 사람이 보낸 말이면 그 사람(12b) */
+        /** 그 말을 한 사람(12b). 창에서 보낸 이이거나, 채널에 남겨 코디네이터의 채널 세션에 온 말이면 남긴 사람이다(`speakerOf`) */
         readonly by?: SpeakerRef;
         /** 사람이 채널에서 남겨 코디네이터의 채널 세션에 온 말이면 남긴 사람의 이름(10c-5) */
         readonly person?: string;

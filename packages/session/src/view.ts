@@ -1,4 +1,4 @@
-import type { ChannelInbound, Decision, Relay, SessionEvent } from "./events";
+import { speakerOf, type ChannelInbound, type Decision, type Relay, type SessionEvent, type SpeakerRef } from "./events";
 import { nextTodos } from "./tasks";
 import { initialView, type CallWidget, type CallApp, type Call, type AppContext, type RelayedBy, type Turn, type SessionView } from "./view-state";
 
@@ -137,6 +137,14 @@ const appCalled = (view: SessionView, event: Extract<SessionEvent, { kind: "app.
 
 const relayedBy = (relay: Relay | undefined): { readonly relay?: RelayedBy } => (relay === undefined ? {} : { relay: { name: relay.from.name, via: relay.via } });
 
+/** 그 말을 한 사람(`speakerOf`). 승인 물음이 그 차례를 시작한 사람으로 읽는다 */
+const speaker = (message: { readonly by?: SpeakerRef; readonly inbound?: ChannelInbound }): { readonly by?: SpeakerRef } =>
+{
+    const by = speakerOf(message);
+
+    return by === undefined ? {} : { by };
+};
+
 const leftBy = (inbound: ChannelInbound | undefined): { readonly person?: string } => (inbound?.person === undefined ? {} : { person: inbound.person.name });
 
 /** 이름 뒤의 주격 조사. 한글 마지막 글자에 받침이 있으면 「이」, 없거나 한글이 아니면 「가」다 */
@@ -200,7 +208,7 @@ const said = (view: SessionView, event: Extract<SessionEvent, { kind: "user.said
         attachments: event.attachments ?? [],
         excerpts: event.excerpts ?? [],
         ...relayedBy(event.relay),
-        ...(event.by === undefined ? {} : { by: event.by }),
+        ...speaker(event),
         ...leftBy(event.inbound),
     };
 

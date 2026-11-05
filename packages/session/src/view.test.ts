@@ -71,6 +71,14 @@ describe("세션 화면 상태", () =>
         expect(pendingApproval(relayed)?.startedBy).toBeUndefined();
     });
 
+    it("사람이 채널에 남겨 코디네이터의 채널 세션에 온 말로 시작한 차례의 승인 물음은 남긴 사람을 시작한 사람으로 든다", () =>
+    {
+        const minji = { userId: "u-minji", name: "민지" };
+        const view = fold([started, { ...said, inbound: { threadId: "m1", person: minji } }, read, edit, asked]);
+
+        expect(pendingApproval(view)?.startedBy).toEqual(minji);
+    });
+
     it("승인하면 도구가 다시 돌고, 결과가 오면 마친다", () =>
     {
         const view = fold([

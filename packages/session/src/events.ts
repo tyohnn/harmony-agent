@@ -89,6 +89,12 @@ export const ChannelInbound = Schema.Struct({
 
 export type ChannelInbound = typeof ChannelInbound.Type;
 
+/**
+ * 그 말을 한 사람. 창에서 보낸 이(`by`)가 먼저이고, 사람이 채널에 남겨 코디네이터의 채널 세션에 온 말이면 남긴 사람(`inbound.person`)이다.
+ * 그 말로 시작한 차례의 승인은 이 사람만 한다(12b). 에이전트가 전한 말 · 스레드 끝 알림으로 깨운 말에는 없다.
+ */
+export const speakerOf = (message: { readonly by?: SpeakerRef; readonly inbound?: ChannelInbound }): SpeakerRef | undefined => message.by ?? message.inbound?.person;
+
 /** 사람의 말에 함께 실리는 것. 보낸 말(`user.said`)과 대기열의 말(`user.queued`)이 같은 칸을 갖는다 */
 const MessageParts = {
     options: Schema.optionalKey(TurnOptions),
