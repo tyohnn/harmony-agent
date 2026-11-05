@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { cspOf, flavorOf, modelVisible, openAiGlobals, templateOf, widgetCallable } from "./widget";
+import { cspOf, flavorOf, invocationTextOf, modelVisible, openAiGlobals, templateOf, widgetCallable, widgetDescriptionOf } from "./widget";
 
 describe("화면 틀", () =>
 {
@@ -64,6 +64,36 @@ describe("화면 틀", () =>
     it("도메인 자리에 지시문을 끼워 넣으면 버린다", () =>
     {
         expect(cspOf({ ui: { csp: { connectDomains: ["https://a.example.com; script-src *"] } } })).toContain("connect-src 'none'");
+    });
+
+    it("와일드카드는 맨 앞 이름 하나만 받는다. 모든 호스트를 여는 값은 버린다", () =>
+    {
+        expect(cspOf({ ui: { csp: { connectDomains: ["https://*.example.com"] } } })).toContain("connect-src https://*.example.com");
+        expect(cspOf({ ui: { csp: { connectDomains: ["http://*", "https://a.*.example.com"] } } })).toContain("connect-src 'none'");
+    });
+
+    it("앱이 적어도 창의 출처(같은 포트)와 화면 출처들의 꼬리 아래는 열지 않는다. 같은 호스트의 다른 포트는 연다", () =>
+    {
+        const guard = { origins: ["http://127.0.0.1:3871"], hostSuffix: "sandbox.localhost" };
+        const csp = cspOf({ ui: { csp: { connectDomains: ["http://127.0.0.1:3871", "ws://127.0.0.1:3871", "http://127.0.0.1:3820", "http://app--other.sandbox.localhost:3871", "http://*.localhost:3871"] } } }, guard);
+
+        expect(csp).toContain("connect-src http://127.0.0.1:3820;");
+        expect(csp).not.toContain("3871");
+    });
+
+    it("화면의 설명은 리소스의 openai/widgetDescription 에서 읽고, 비었으면 없다", () =>
+    {
+        expect(widgetDescriptionOf({ "openai/widgetDescription": " 할 일 카드 보드예요 " })).toBe("할 일 카드 보드예요");
+        expect(widgetDescriptionOf({ "openai/widgetDescription": "  " })).toBeUndefined();
+    });
+
+    it("도는 동안과 끝난 뒤의 글은 도구 설명의 openai/toolInvocation 에서 읽고 64자에서 자른다", () =>
+    {
+        const meta = { "openai/toolInvocation/invoking": "카드를 만드는 중", "openai/toolInvocation/invoked": "가".repeat(80) };
+
+        expect(invocationTextOf(meta, "invoking")).toBe("카드를 만드는 중");
+        expect(invocationTextOf(meta, "invoked")).toHaveLength(64);
+        expect(invocationTextOf(undefined, "invoked")).toBeUndefined();
     });
 
     it("window.openai 의 값은 도구의 넣은 값 · structuredContent · _meta · 저장한 화면 상태에서 온다", () =>

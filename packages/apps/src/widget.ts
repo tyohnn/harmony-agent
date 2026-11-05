@@ -80,14 +80,72 @@ export const modelVisible = (toolMeta: unknown): boolean =>
     return !Array.isArray(visibility) || strings(visibility).includes("model");
 };
 
-/** CSP 의 도메인 자리에 들어갈 수 있는 값. `;` 나 공백으로 지시문을 끼워 넣지 못하게 모양을 좁힌다 */
-const ORIGIN = /^(https?|wss?):\/\/[a-z0-9.*-]+(:\d+)?$/i;
+/**
+ * CSP 의 도메인 자리에 들어갈 수 있는 값. `;` 나 공백으로 지시문을 끼워 넣지 못하게 모양을 좁힌다. 와일드카드는 맨 앞 이름
+ * 하나(`https://*.example.com`)만 받는다. `http://*` 처럼 모든 호스트를 여는 값은 버린다.
+ */
+const ORIGIN = /^(https?|wss?):\/\/(\*\.)?[a-z0-9-]+(\.[a-z0-9-]+)*(:\d+)?$/i;
 
-const origins = (value: unknown): ReadonlyArray<string> => strings(value).filter((item) => ORIGIN.test(item));
-
-/** 리소스의 `_meta` 로 CSP 를 짓는다. MCP Apps 의 `ui.csp` 와 ChatGPT 의 옛 `openai/widgetCSP`(snake_case)를 함께 읽는다 */
-export const cspOf = (resourceMeta: unknown): string =>
+/**
+ * 화면이 적어도 열지 않는 출처. 창의 출처(`origins`)와 화면 출처들의 꼬리(`hostSuffix`)다.
+ *
+ * ⚠ 창의 API 는 로그인이 없는 로컬 테넌트의 것이라, 화면이 창의 출처나 다른 화면의 출처로 요청을 보내면 막을 길이 이 CSP 뿐이다.
+ *    화면의 출처로 온 요청은 창의 라우트에 닿지 못하게 막아 두지만(`apps/shell/next.config.ts` 의 rewrites) 여기서도 한 번 더 거른다.
+ */
+export interface CspGuard
 {
+    readonly origins: ReadonlyArray<string>;
+    readonly hostSuffix?: string;
+}
+
+interface Source
+{
+    readonly host: string;
+    readonly wildcard: boolean;
+    readonly port?: string;
+}
+
+const sourceOf = (entry: string): Source | undefined =>
+{
+    const match = /^[a-z]+:\/\/(\*\.)?([^:/]+)(?::(\d+))?/i.exec(entry);
+
+    return match === null || match[2] === undefined ? undefined : { host: match[2].toLowerCase(), wildcard: match[1] !== undefined, ...(match[3] === undefined ? {} : { port: match[3] }) };
+};
+
+/** `host` 가 원천의 호스트에 들어가는가. 와일드카드면 그 아래의 이름도 들어간다 */
+const covers = (source: Source, host: string): boolean => source.host === host || (source.wildcard && host.endsWith(`.${source.host}`));
+
+const blocked = (entry: string, guard: CspGuard): boolean =>
+{
+    const source = sourceOf(entry);
+
+    if (source === undefined)
+    {
+        return true;
+    }
+
+    const suffix = guard.hostSuffix?.toLowerCase();
+    const underSuffix = suffix !== undefined && (source.host === suffix || source.host.endsWith(`.${suffix}`) || covers(source, suffix));
+    const isHost = guard.origins.some((origin) =>
+    {
+        const target = sourceOf(origin);
+
+        return target !== undefined && covers(source, target.host) && source.port === target.port;
+    });
+
+    return underSuffix || isHost;
+};
+
+const NO_GUARD: CspGuard = { origins: [] };
+
+/**
+ * 리소스의 `_meta` 로 CSP 를 짓는다. MCP Apps 의 `ui.csp` 와 ChatGPT 의 옛 `openai/widgetCSP`(snake_case)를 함께 읽는다.
+ *
+ * ⚠ 창의 출처와 화면 출처들은 앱이 적어도 열지 않는다(`CspGuard`).
+ */
+export const cspOf = (resourceMeta: unknown, guard: CspGuard = NO_GUARD): string =>
+{
+    const origins = (value: unknown): ReadonlyArray<string> => strings(value).filter((item) => ORIGIN.test(item) && !blocked(item, guard));
     const standard = field(field(resourceMeta, "ui"), "csp");
     const legacy = field(resourceMeta, "openai/widgetCSP");
     const connect = [...origins(field(standard, "connectDomains")), ...origins(field(legacy, "connect_domains"))];
@@ -109,6 +167,22 @@ export const cspOf = (resourceMeta: unknown): string =>
         `base-uri 'self'${base.length === 0 ? "" : ` ${base.join(" ")}`}`,
         "object-src 'none'",
     ].join("; ");
+};
+
+/** 화면이 뜰 때 모델에 보일 화면의 설명(ChatGPT 의 `openai/widgetDescription`). 모델이 화면에 이미 보이는 것을 다시 말하지 않게 한다 */
+export const widgetDescriptionOf = (resourceMeta: unknown): string | undefined =>
+{
+    const text = field(resourceMeta, "openai/widgetDescription");
+
+    return typeof text === "string" && text.trim() !== "" ? text.trim() : undefined;
+};
+
+/** 도구가 도는 동안과 끝난 뒤에 대화에 보일 글(ChatGPT 의 `openai/toolInvocation/invoking` · `invoked`). 64자까지 받는다 */
+export const invocationTextOf = (toolMeta: unknown, phase: "invoking" | "invoked"): string | undefined =>
+{
+    const text = field(toolMeta, `openai/toolInvocation/${phase}`);
+
+    return typeof text === "string" && text.trim() !== "" ? text.trim().slice(0, 64) : undefined;
 };
 
 export type DisplayMode = "inline" | "fullscreen" | "pip";
