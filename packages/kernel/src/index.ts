@@ -37,6 +37,10 @@ export { coordinatorLines, createProject, getProject, inviteToProject, listProje
 export type { CoordinatorLine, OpenedProject, Project, ProjectMessage, ProjectOpening } from "./projects";
 export { addTeamMember, createTeam, getTeam, listTeams, removeTeamMember, setTeamLead } from "./teams";
 export type { Actor, Team } from "./teams";
+export { compareTemplateVersions, exportTeam, getTemplate, listTemplates, saveTemplate, teamTemplate, templateVersions } from "./templates";
+export type { SavedTemplate, TeamTemplate, Template, TemplateDiff, TemplateIssue, TemplateRecord, TemplateVersion } from "./templates";
+export { injectTemplate, openProjectFromTemplate } from "./template-inject";
+export type { Injection, InjectionRequest, OpenedFromTemplate, ProjectSchedule } from "./template-inject";
 export { driveFileHistory, listSpace, readDriveFile, writeDriveFile } from "./drive";
 export type { DriveCaller, DriveChange, DriveEntry, DriveFile, DriveWrite, FileVersion, SpaceScope } from "./drive";
 export { appResource, appsFile, appTools, callAppTool, getApp, installApp, listApps, uninstallApp } from "./apps";

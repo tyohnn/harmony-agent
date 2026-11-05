@@ -1,0 +1,240 @@
+import { canWrite, planInjection, type InstalledApp, type MissingApp, type Placeholder, type Project, type Roster, type SpaceScope, type Team, type TeamTemplate, type TemplateIssue, type TemplateValues } from "@os-playground/agents";
+
+import { listApps } from "./apps";
+import { LOCAL_TENANT, readConfig, type KernelConfig } from "./config";
+import { writeDriveFile } from "./drive";
+import { createAgent, hire } from "./instances";
+import { openProject, tellCoordinator } from "./projects";
+import { addTeamMember, createTeam, setTeamLead } from "./teams";
+
+/**
+ * 템플릿을 조직에 넣고(`injectTemplate`), 팀의 프로젝트 템플릿으로 새 프로젝트를 연다(`openProjectFromTemplate`). 11단계.
+ *
+ * ⚠ **무엇을 만들지는 도메인의 `planInjection` 이 정하고, 이 파일은 그 계획을 지금 있는 커널 함수로 만든다.** 팀 만들기(팀 공간이
+ *    함께 선다) · 정의 만들기 · 고용 · 팀원 · 팀장 · 드라이브 쓰기를 넣는 조직의 설정으로 부른다. 그래서 그 함수들이 지키는 것
+ *    (일정의 cron · 시간대, 배포는 활성으로 선다, 드라이브의 `canWrite`)이 그대로 걸린다.
+ * ⚠ **템플릿은 부른 설정의 조직(만든 조직)에서 읽고, 만드는 것은 모두 넣는 조직에 둔다.** 넣는 조직이 만든 조직과 같아도 된다.
+ *    만든 조직의 팀 · 정의 · 배포는 건드리지 않는다.
+ * ⚠ 넣는 동안 하나라도 실패하면 거기서 던진다. 계획이 판정을 미리 지났으므로 일어나지 않아야 하는 일이고, 여러 커널 함수를 한
+ *    트랜잭션으로 묶지 못해 앞에서 만든 것은 남는다.
+ * ⚠ 설치한 앱은 로컬 테넌트 하나의 파일이다(`apps.ts`). 다른 조직에는 설치한 앱이 없는 것으로 보고 필요한 앱을 모두 빠진 앱으로 알린다.
+ */
+export interface InjectionRequest
+{
+    readonly templateId: string;
+    readonly version: number;
+    /** 넣는 조직 */
+    readonly tenantId: string;
+    readonly values: TemplateValues;
+    /** 승인 자리의 열쇠마다 넣는 조직의 사람 */
+    readonly approvers: Readonly<Record<string, string>>;
+    /** 넣는 사람. 넣는 조직의 소유자이거나 승인자로 팀에 드는 사람이다 */
+    readonly by: string;
+    readonly teamName?: string;
+}
+
+export type Injection =
+    | {
+        readonly kind: "injected";
+        readonly team: Team;
+        readonly link: TeamTemplate;
+        readonly missingApps: ReadonlyArray<MissingApp>;
+        readonly unknownPlaceholders: ReadonlyArray<Placeholder>;
+    }
+    | { readonly kind: "unknown_template" }
+    | { readonly kind: "invalid"; readonly issues: ReadonlyArray<TemplateIssue> };
+
+const installedIn = (target: KernelConfig): ReadonlyArray<InstalledApp> =>
+    target.tenantId === LOCAL_TENANT.id ? listApps(target).map((app) => ({ appId: app.id, permissions: app.permissions })) : [];
+
+/** 팀 공간이나 프로젝트 공간에 틀 파일 하나를 처음 판으로 쓴다. 쓰지 못하면 던진다 */
+const writeSkeleton = async (scope: SpaceScope, file: { readonly path: string; readonly content: string }, by: string, config: KernelConfig, now: Date): Promise<string> =>
+{
+    const written = await writeDriveFile(scope, { path: file.path, content: file.content, baseVersion: 0 }, { type: "user_actor", userId: by }, config, now);
+
+    if (written?.kind !== "written")
+    {
+        throw new Error(`틀 파일을 쓰지 못했어요: ${file.path} (${written?.kind ?? "없는 공간"})`);
+    }
+
+    return file.path;
+};
+
+/**
+ * 템플릿의 한 버전을 조직에 넣는다. 팀 · 팀원마다 정의와 그 1 판을 고정한 배포 · 팀장 · 일정 · 팀 공간의 틀 · 승인자를 만들고,
+ * 팀이 도는 템플릿을 적는다. 빠진 앱은 막지 않고 알린다.
+ */
+export const injectTemplate = async (request: InjectionRequest, config: KernelConfig = readConfig(), now: Date = new Date()): Promise<Injection> =>
+{
+    const source = await config.store.getTemplateVersion(config.tenantId, request.templateId, request.version);
+
+    if (source === undefined)
+    {
+        return { kind: "unknown_template" };
+    }
+
+    const target: KernelConfig = { ...config, tenantId: request.tenantId };
+    const plan = planInjection(source.content, {
+        values: request.values,
+        approvers: request.approvers,
+        by: request.by,
+        people: await target.store.listMembers(target.tenantId),
+        installedApps: installedIn(target),
+        ...(request.teamName === undefined ? {} : { teamName: request.teamName }),
+    });
+
+    if (plan.kind === "invalid")
+    {
+        return plan;
+    }
+
+    const team = await createTeam(plan.team.name, target, now);
+
+    if (team === undefined)
+    {
+        throw new Error("팀을 만들지 못했어요");
+    }
+
+    const members: Array<TeamTemplate["members"][number]> = [];
+
+    for (const member of plan.members)
+    {
+        const agent = await createAgent(member.definition, target, now);
+        const deployment = await hire(agent.id, { ...member.deployment, agentVersion: agent.version }, target, now);
+
+        if (deployment === undefined)
+        {
+            throw new Error(`배포를 만들지 못했어요: ${member.key}`);
+        }
+
+        await addTeamMember(team.id, { type: "instance", instanceId: deployment.id }, target, now);
+        members.push({ key: member.key, agentId: agent.id, instanceId: deployment.id });
+    }
+
+    for (const userId of new Set(plan.approvers.map((approver) => approver.userId)))
+    {
+        await addTeamMember(team.id, { type: "user", userId }, target, now);
+    }
+
+    const lead = members.find((member) => member.key === plan.lead);
+
+    if (lead !== undefined)
+    {
+        await setTeamLead(team.id, lead.instanceId, target);
+    }
+
+    for (const file of plan.spaceFiles)
+    {
+        await writeSkeleton({ kind: "team", teamId: team.id }, file, request.by, target, now);
+    }
+
+    const link = await target.store.setTeamTemplate(target.tenantId, {
+        teamId: team.id,
+        source: { tenantId: config.tenantId, templateId: request.templateId, version: request.version },
+        values: plan.values,
+        approvers: plan.approvers.map(({ slot, userId }) => ({ slot, userId })),
+        members,
+        content: plan.content,
+        injectedAt: now.toISOString(),
+    });
+    const settled = await target.store.getTeam(target.tenantId, team.id);
+
+    if (link === undefined || settled === undefined)
+    {
+        throw new Error("팀이 도는 템플릿을 적지 못했어요");
+    }
+
+    return { kind: "injected", team: settled, link, missingApps: plan.missingApps, unknownPlaceholders: plan.unknownPlaceholders };
+};
+
+/** 프로젝트 템플릿의 일정. 팀원의 배포를 가리킨다 */
+export interface ProjectSchedule
+{
+    readonly instanceId: string;
+    readonly expression: string;
+    readonly timezone: string;
+    readonly message: string;
+}
+
+export type OpenedFromTemplate =
+    | {
+        readonly kind: "opened";
+        readonly project: Project;
+        /** 프로젝트 공간에 쓴 틀 파일의 경로. 폴더는 `<폴더>/.keep` 이다 */
+        readonly files: ReadonlyArray<string>;
+        /** 첫 말로 연 스레드. 프로젝트 템플릿에 첫 말이 없으면 없다 */
+        readonly threadId?: string;
+        /**
+         * 프로젝트 템플릿의 일정. ⚠ 아직 걸지 않는다. 배포 하나가 일정 하나를 들고 그 자리는 팀 일정이 쓰므로, 프로젝트의 일정을 둘
+         * 자리가 장부에 생길 때까지 무엇을 걸어야 하는지만 돌려준다.
+         */
+        readonly schedules: ReadonlyArray<ProjectSchedule>;
+    }
+    | { readonly kind: "unknown_team" }
+    | { readonly kind: "no_template" }
+    | { readonly kind: "denied" };
+
+/** 그 팀이 연 프로젝트의 공간에 그 사람이 쓸 수 있는가. 서기 전의 프로젝트로 드라이브의 `canWrite` 에 묻는다 */
+const canFill = async (team: Team, by: string, config: KernelConfig): Promise<boolean> =>
+{
+    const [members, instances, teams] = await Promise.all([config.store.listMembers(config.tenantId), config.store.listInstances(config.tenantId), config.store.listTeams(config.tenantId)]);
+    const planned = { id: "planned", teamIds: [team.id], originTeamId: team.id, invitees: [], ...(team.leadInstanceId === undefined ? {} : { coordinator: { type: "instance", instanceId: team.leadInstanceId } as const }) };
+    const roster: Roster = { members, instanceIds: instances.map((instance) => instance.id), teams, projects: [planned] };
+
+    return canWrite(roster, { type: "user", userId: by }, { kind: "project", projectId: planned.id });
+};
+
+/**
+ * 팀이 도는 템플릿의 프로젝트 템플릿으로 새 프로젝트를 연다. 그 팀이 연 팀이 되고, 진행 담당은 그 팀의 팀장이다. 프로젝트 공간에
+ * 폴더와 틀 파일을 쓰고, 첫 말이 있으면 코디네이터에게 말해 스레드를 연다.
+ *
+ * ⚠ 틀 파일을 쓰는 사람(`by`)은 그 프로젝트 공간에 쓸 수 있어야 한다. 그 팀의 팀원이거나 조직의 소유자다. 쓰지 못하면 열지 않는다.
+ */
+export const openProjectFromTemplate = async (teamId: string, name: string, by: string, config: KernelConfig = readConfig(), now: Date = new Date()): Promise<OpenedFromTemplate> =>
+{
+    const team = await config.store.getTeam(config.tenantId, teamId);
+
+    if (team === undefined)
+    {
+        return { kind: "unknown_team" };
+    }
+
+    const link = await config.store.getTeamTemplate(config.tenantId, teamId);
+
+    if (link === undefined)
+    {
+        return { kind: "no_template" };
+    }
+
+    if (!await canFill(team, by, config))
+    {
+        return { kind: "denied" };
+    }
+
+    const opened = await openProject({ name, teamIds: [], originTeamId: teamId }, config, now);
+
+    if (opened.kind !== "opened")
+    {
+        return { kind: "unknown_team" };
+    }
+
+    const template = link.content.project;
+    const scope: SpaceScope = { kind: "project", projectId: opened.project.id };
+    const files: Array<string> = [];
+
+    for (const file of [...template.folders.map((folder) => ({ path: `${folder}/.keep`, content: "" })), ...template.files])
+    {
+        files.push(await writeSkeleton(scope, file, by, config, now));
+    }
+
+    const threadId = template.firstMessage === undefined ? undefined : await tellCoordinator(opened.project.id, { text: template.firstMessage }, config, now);
+    const project = await config.store.getProject(config.tenantId, opened.project.id) ?? opened.project;
+    const schedules = template.schedules.flatMap((schedule): ReadonlyArray<ProjectSchedule> =>
+    {
+        const member = link.members.find((row) => row.key === schedule.member);
+
+        return member === undefined ? [] : [{ instanceId: member.instanceId, expression: schedule.expression, timezone: schedule.timezone, message: schedule.message }];
+    });
+
+    return { kind: "opened", project, files, ...(threadId === undefined ? {} : { threadId }), schedules };
+};
