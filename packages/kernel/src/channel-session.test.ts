@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { blankConfig, type ChannelScope } from "@os-playground/agents";
+import { blankConfig, blankEnvironmentDraft, type ChannelScope } from "@os-playground/agents";
 import type { Relay, SessionEvent } from "@os-playground/session";
 
 import { listSessions } from "./catalog";
@@ -8,6 +8,7 @@ import { channelInfo, type ChannelInfo } from "./channel-context";
 import { daySession, daySessions, sendToDay } from "./channel-session";
 import { channelFeed } from "./channels";
 import type { KernelConfig } from "./config";
+import { createEnvironment, defaultEnvironmentOf, setDeploymentEnvironment } from "./environments";
 import { createAgent, hire } from "./instances";
 import { flushSession, live } from "./registry";
 import { addTeamMember, createTeam, setTeamLead } from "./teams";
@@ -130,6 +131,22 @@ describe("코디네이터의 채널 세션", () =>
 
         expect(listed.map((session) => session.channel?.key)).toEqual(listed.map(() => info.key));
         expect((await listSessions(config, { instanceId: cast.copy })).every((session) => session.channel === undefined)).toBe(true);
+    });
+
+    it("채널 세션도 배포의 세션이라 코디네이터의 배포가 가리키는 환경을 적고, 가리키는 환경이 없으면 조직의 기본 환경을 적는다", async () =>
+    {
+        const info = infoOf(channels.marketing);
+        const before = await daySession(info, "2026-11-05", config);
+        const created = await createEnvironment({ ...blankEnvironmentDraft(), name: "마케팅 환경" }, config);
+        const environmentId = created.kind === "saved" ? created.environment.id : "";
+
+        await setDeploymentEnvironment(cast.lead, environmentId, config);
+
+        const sent = await sendToDay(info, "2026-11-07", { text: "근거 자료가 필요해요" }, config);
+        const after = await config.store.getSession(config.tenantId, sent.kind === "missing" ? "" : sent.sessionId);
+
+        expect(before?.environmentId).toBe((await defaultEnvironmentOf(config)).id);
+        expect(after?.environmentId).toBe(environmentId);
     });
 
     it("코디네이터가 없는 채널은 보내지 않고 세션을 열지 않는다", async () =>

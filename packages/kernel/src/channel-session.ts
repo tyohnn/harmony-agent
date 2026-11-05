@@ -17,7 +17,7 @@ import { sendMessage, startInstanceSession, type OutgoingMessage } from "./turns
  * ⚠ 보관한 채널 세션은 찾지 않는다. 사람이 보관했으면 그날 다음 말은 새 채널 세션을 연다.
  * ⚠ **채널 세션은 사람이 연 세션이 아니다.** 사람의 말에서 시작한 사슬로 와도 그 조직의 시스템(`channel-day`)으로 열고 잇는다. 그래서 연 사람
  *    (`openedBy`)이 없고, 그 세션의 차례가 부르는 도구도 시스템의 자격으로 돈다.
- * ⚠ 장부를 읽는 자리는 `coordinatorSessions` 하나다. 테넌트를 요청마다의 행위자로 바꿀 때 이 함수만 고친다.
+ * ⚠ 채널 세션도 배포가 연 세션이라 코디네이터의 배포가 가리키는 환경(없으면 조직의 기본 환경)을 적고 그 배포의 컴퓨터에서 돈다(`turns.ts`).
  */
 export interface ChannelDay
 {
