@@ -25,3 +25,7 @@ export { callOutcome } from "./audit";
 export type { AppCall, AuditedApi, CallOutcome, NewAppCall } from "./audit";
 export { apiUsage, developerSession, pseudonymTable, scrub, toolUsage } from "./records";
 export type { ApiUsage, DeveloperSession, Named, NamedKind, PseudonymRow, SessionFacts, ToolCallFact, ToolUsage } from "./records";
+export { listingMetaOf, matchesTemplate, MAX_PAGES, nextCursor } from "./catalog";
+export type { ListedResource, ListedTemplate } from "./catalog";
+export { fileParamsOf, recoverJson, resolveFileParams } from "./files";
+export type { FileParamsResult, FileRef } from "./files";
