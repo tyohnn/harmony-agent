@@ -3,26 +3,41 @@ import { expect, test } from "@playwright/test";
 import { composer, IDLE } from "./helpers";
 
 /**
- * 스모크. 창이 뜨고 실물 앱과 같은 사이드바와 입력칸이 서는지를 잰다.
+ * 스모크. 창이 뜨고 조직 레일 · 사이드바(루트 메뉴 · 팀 · 채널 · DM)와 실물 앱과 같은 입력칸이 서는지를 잰다.
  */
 test.describe("창", () =>
 {
-    test("뿌리 주소로 오면 새 세션 화면으로 가고, 사이드바의 자리와 입력칸이 선다", async ({ page }) =>
+    test("뿌리 주소로 오면 새 세션 화면으로 가고, 조직 레일과 사이드바의 자리와 입력칸이 선다", async ({ page }) =>
     {
         await page.goto("/");
 
         await expect(page).toHaveURL(/\/sessions$/);
 
-        // ⚠ 메뉴가 사이드바의 맨 앞이라 첫 자리를 본다. 다른 e2e 가 고정한 「프로젝트 <번호>」도 같은 이름으로 걸리기 때문이다
-        for (const label of ["새로 만들기", "검색", "프로젝트", "예약됨", "에이전트"])
+        const rail = page.getByRole("navigation", { name: "조직" });
+
+        await expect(rail.getByRole("link", { name: /^Playground/ })).toHaveAttribute("aria-current", "true");
+        await expect(rail.getByRole("button", { name: "조직 더하기" })).toBeDisabled();
+        await expect(page.getByRole("link", { name: "새로 만들기" })).toBeVisible();
+        await expect(page.getByRole("button", { name: /대화 찾기/ })).toBeVisible();
+        await expect(page.getByRole("list", { name: "루트 메뉴" }).getByRole("link")).toHaveText(["에이전트", "팀", "앱", "드라이브"]);
+
+        for (const label of ["팀", "채널", "다이렉트 메시지"])
         {
-            await expect(page.getByRole("button", { name: label }).or(page.getByRole("link", { name: label })).first()).toBeVisible();
+            await expect(page.getByRole("list", { name: label, exact: true })).toBeAttached();
         }
 
-        await expect(page.getByRole("link", { name: "아티팩트" })).toHaveCount(0);
+        await expect(page.getByRole("link", { name: "예약됨" })).toHaveCount(0);
         await expect(composer(page)).toHaveAttribute("placeholder", IDLE);
         await expect(page.getByRole("button", { name: "모델과 노력" })).toHaveText(/Opus 5\.5\s*중간/);
         await expect(page.getByRole("button", { name: "권한 방식" })).toHaveText("자동");
+    });
+
+    test("예약됨의 옛 주소는 에이전트 › 배포로 간다", async ({ page }) =>
+    {
+        await page.goto("/scheduled");
+
+        await expect(page).toHaveURL(/\/agents\/deployments$/);
+        await expect(page.getByRole("heading", { name: "배포", exact: true })).toBeVisible();
     });
 
     test("모델 메뉴는 모델 넷과 노력 · 더 많은 모델을 보이고, 고른 것이 단추에 선다", async ({ page }) =>
@@ -56,7 +71,7 @@ test.describe("창", () =>
         await page.route("**/api/instances", async (route) =>
         {
             await listed;
-            await route.fulfill({ json: [{ id: "late", name: "늦게 온 배포", agentName: "e2e", version: 1, model: "haiku-5.5" }] });
+            await route.fulfill({ json: [{ id: "late", name: "늦게 온 배포", agentId: "e2e", agentName: "e2e", version: 1, status: "active", model: "haiku-5.5" }] });
         });
         await page.goto("/sessions");
 
@@ -92,7 +107,7 @@ test.describe("창", () =>
     test("검색 창은 유형 탭 · 최근 항목 · 작업 · 열쇠 안내를 보이고, ← → 로 유형을 바꾸며, Tab 은 적던 글을 들고 새 세션으로 간다", async ({ page }) =>
     {
         await page.goto("/sessions");
-        await page.getByRole("button", { name: "검색" }).click();
+        await page.getByRole("button", { name: /대화 찾기/ }).click();
 
         const dialog = page.getByRole("dialog");
         const tabs = dialog.getByRole("tablist", { name: "유형" });

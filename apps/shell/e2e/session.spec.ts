@@ -55,7 +55,7 @@ test.describe("세션", () =>
         await idle(page);
     });
 
-    test("새로 고쳐도 지난 대화가 돌아오고, 사이드바의 최근 항목에 선다", async ({ page }) =>
+    test("새로 고쳐도 지난 대화가 돌아오고, 사이드바의 「최근 세션」에 선다", async ({ page }) =>
     {
         await send(page, README);
         await approveAll(page, 1);
