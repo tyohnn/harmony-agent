@@ -242,6 +242,49 @@ describe("세션 화면 상태", () =>
         expect(delta.turns.at(-1)).toMatchObject({ text: "스레드에 새로 온 말을 함께 보냈어요" });
     });
 
+    it("코디네이터의 채널 세션에 커널이 하루의 브리핑을 붙여도 사람의 말 뒤에 채널 브리핑 알림이 선다", () =>
+    {
+        const view = fold([started, said, { kind: "channel.briefed", mode: "day", text: "<channel-briefing>…</channel-briefing>", tokens: 700, cut: [] }]);
+
+        expect(view.turns.at(-1)).toEqual({ kind: "notice", id: "briefed:1", text: "채널 브리핑을 함께 보냈어요" });
+    });
+
+    it("에이전트가 전한 말은 보낸 에이전트의 이름과 함께 서고, 대기열에 서도 그 이름이 남는다. 사람의 말에는 이름이 없다", () =>
+    {
+        const relay = { via: "thread.send", from: { instanceId: "i1", name: "팀장" }, sessionId: "s0", origin: "s9#0", hops: 2 } as const;
+        const view = fold([
+            started,
+            said,
+            { kind: "session.finished", subtype: "success", isError: false, costUsd: 0.01, durationMs: 1, turns: 1, usage },
+            { kind: "user.said", text: "근거를 찾아 줘", relay },
+            { kind: "user.queued", queueId: "q1", text: "출처도 붙여 줘", relay },
+        ]);
+
+        expect(view.turns[0]).not.toHaveProperty("relay");
+        expect(view.turns.at(-1)).toMatchObject({ kind: "said", text: "근거를 찾아 줘", relay: { name: "팀장", via: "thread.send" } });
+        expect(view.queue).toEqual([expect.objectContaining({ queueId: "q1", relay: { name: "팀장", via: "thread.send" } })]);
+    });
+
+    it("말을 전하는 도구(coordinator_send · thread_send)가 성공하면 그 묶음 뒤에 받는 이에게 전했다는 한 줄이 서고, 실패하거나 다른 도구면 서지 않는다", () =>
+    {
+        const send = (toolUseId: string, name: string): SessionEvent => ({ kind: "tool.called", toolUseId, name, input: { text: "근거가 필요해요" } });
+        const view = fold([
+            started,
+            said,
+            send("r1", "mcp__os__coordinator_send"),
+            { kind: "tool.returned", toolUseId: "r1", output: JSON.stringify({ to: "팀장", sessionId: "s2" }), isError: false },
+            send("r2", "mcp__os__thread_send"),
+            { kind: "tool.returned", toolUseId: "r2", output: "이 채널의 코디네이터만 쓸 수 있는 도구예요.", isError: true },
+            send("r3", "mcp__os__thread_send"),
+            { kind: "tool.returned", toolUseId: "r3", output: "{}", isError: false },
+            read,
+            { kind: "tool.returned", toolUseId: "t1", output: "{\"to\":\"아무개\"}", isError: false },
+        ]);
+
+        expect(view.turns.filter((turn) => turn.kind === "notice").map((turn) => (turn.kind === "notice" ? turn.text : ""))).toEqual(["팀장에게 전했어요", "말을 전했어요"]);
+        expect(view.turns.map((turn) => turn.kind)).toEqual(["said", "calls", "notice", "calls", "notice", "calls"]);
+    });
+
     it("보낸 말에 붙인 것(고른 모델 · 발췌 · 첨부)은 그 말의 줄과 다음 입력칸의 기본값에 남는다", () =>
     {
         const attachment = { kind: "image", name: "a.png", mediaType: "image/png", size: 10, path: ".attachments/a.png" } as const;

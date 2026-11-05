@@ -1,4 +1,4 @@
-import type { Attachment, ChangedFile, Decision, SessionEvent, TurnOptions } from "./events";
+import type { Attachment, ChangedFile, Decision, Relay, SessionEvent, TurnOptions } from "./events";
 import { nextTodos, type Todo } from "./tasks";
 
 /**
@@ -12,6 +12,8 @@ import { nextTodos, type Todo } from "./tasks";
  * ⚠ 차례를 멈추면(`turn.interrupted`) 세션은 쉬는 상태로 돌아가고 대화에 「멈춤」 알림이 한 줄 선다. 기다리던 승인은 거둔다.
  * ⚠ **앱의 화면(`app.widget`)은 그 도구 호출에 붙는다.** 대화의 줄은 늘지 않고, 도구 호출 묶음이 제 화면을 함께 그린다.
  *    화면이 저장한 상태(`app.state`)도 그 호출의 화면에 붙고, 화면이 붙인 문맥(`app.context`)은 사람이 다음 말을 보낼 때까지 남는다.
+ * ⚠ **에이전트가 전한 말(10c-4)은 보낸 에이전트의 이름을 달고 선다.** 말을 전하는 도구가 성공하면 그 호출 뒤에 「팀장에게 전했어요」
+ *    한 줄이 선다. 받는 이의 이름은 도구의 답(`to`)에서 읽으므로 녹취를 재생해도 같은 줄이 선다.
  */
 export type CallStatus = "running" | "awaiting_approval" | "succeeded" | "rejected" | "failed";
 
@@ -65,6 +67,13 @@ export interface AppContext
     readonly source?: "state";
 }
 
+/** 에이전트가 전한 말의 보낸 이. 사람의 말에는 없다 */
+export interface RelayedBy
+{
+    readonly name: string;
+    readonly via: Relay["via"];
+}
+
 export type Turn =
     | {
         readonly kind: "said";
@@ -72,6 +81,7 @@ export type Turn =
         readonly text: string;
         readonly attachments: ReadonlyArray<Attachment>;
         readonly excerpts: ReadonlyArray<string>;
+        readonly relay?: RelayedBy;
     }
     | { readonly kind: "replied"; readonly id: string; readonly text: string; readonly streaming: boolean }
     | { readonly kind: "calls"; readonly id: string; readonly calls: ReadonlyArray<Call> }
@@ -107,6 +117,7 @@ export interface QueuedMessage
     readonly text: string;
     readonly excerpts: ReadonlyArray<string>;
     readonly attachments: ReadonlyArray<Attachment>;
+    readonly relay?: RelayedBy;
 }
 
 
@@ -253,6 +264,41 @@ const appCalled = (view: SessionView, event: Extract<SessionEvent, { kind: "app.
     });
 };
 
+const relayedBy = (relay: Relay | undefined): { readonly relay?: RelayedBy } => (relay === undefined ? {} : { relay: { name: relay.from.name, via: relay.via } });
+
+/** 말을 전하는 시스템 도구. 성공하면 받는 이의 이름(`to`)을 답에 싣는다 */
+const RELAY_TOOLS: ReadonlySet<string> = new Set(["mcp__os__coordinator_send", "mcp__os__thread_send"]);
+
+/** 말을 전하는 도구의 답에서 받는 이의 이름을 읽는다. 읽지 못하면 `undefined` 다 */
+const relayedTo = (output: string): string | undefined =>
+{
+    try
+    {
+        const parsed: unknown = JSON.parse(output);
+
+        return typeof parsed === "object" && parsed !== null && "to" in parsed && typeof parsed.to === "string" && parsed.to !== "" ? parsed.to : undefined;
+    }
+    catch
+    {
+        return undefined;
+    }
+};
+
+/** 말을 전하는 도구가 성공했으면 그 호출 뒤에 한 줄을 세운다 */
+const relayNotice = (view: SessionView, event: Extract<SessionEvent, { kind: "tool.returned" }>): SessionView =>
+{
+    const call = callOf(view, event.toolUseId);
+
+    if (event.isError || call === undefined || call.status !== "succeeded" || !RELAY_TOOLS.has(call.name))
+    {
+        return view;
+    }
+
+    const to = relayedTo(event.output);
+
+    return { ...view, turns: [...view.turns, { kind: "notice", id: `relayed:${event.toolUseId}`, text: to === undefined ? "말을 전했어요" : `${to}에게 전했어요` }] };
+};
+
 const said = (view: SessionView, event: Extract<SessionEvent, { kind: "user.said" }>): SessionView =>
 {
     const { error: _error, ...rest } = view;
@@ -262,6 +308,7 @@ const said = (view: SessionView, event: Extract<SessionEvent, { kind: "user.said
         text: event.text,
         attachments: event.attachments ?? [],
         excerpts: event.excerpts ?? [],
+        ...relayedBy(event.relay),
     };
 
     return {
@@ -309,7 +356,7 @@ export const reduce = (view: SessionView, event: SessionEvent): SessionView =>
         case "user.queued":
             return {
                 ...view,
-                queue: [...view.queue, { queueId: event.queueId, text: event.text, excerpts: event.excerpts ?? [], attachments: event.attachments ?? [] }],
+                queue: [...view.queue, { queueId: event.queueId, text: event.text, excerpts: event.excerpts ?? [], attachments: event.attachments ?? [], ...relayedBy(event.relay) }],
             };
         case "user.unqueued":
             return { ...view, queue: view.queue.filter((queued) => queued.queueId !== event.queueId) };
@@ -330,7 +377,7 @@ export const reduce = (view: SessionView, event: SessionEvent): SessionView =>
         case "memory.written":
             return { ...view, turns: [...view.turns, { kind: "notice", id: `memory:${view.turns.length}`, text: `메모리에 적었어요 · ${event.paths.join(", ")}` }] };
         case "channel.briefed":
-            return { ...view, turns: [...view.turns, { kind: "notice", id: `briefed:${view.turns.length}`, text: event.mode === "first" ? "채널 브리핑을 함께 보냈어요" : "스레드에 새로 온 말을 함께 보냈어요" }] };
+            return { ...view, turns: [...view.turns, { kind: "notice", id: `briefed:${view.turns.length}`, text: event.mode === "delta" ? "스레드에 새로 온 말을 함께 보냈어요" : "채널 브리핑을 함께 보냈어요" }] };
         case "tool.called":
         {
             // ⚠ 앱의 도구는 `app.call` 이 호출을 먼저 세웠을 수 있다. 그때는 같은 호출을 완성된 넣은 값으로 바꾼다
@@ -346,7 +393,7 @@ export const reduce = (view: SessionView, event: SessionEvent): SessionView =>
             return { ...next, todos: nextTodos(view.todos, event.name, event.input) };
         }
         case "tool.returned":
-            return setCall(view, event.toolUseId, (call) => returned(call, event.output, event.isError));
+            return relayNotice(setCall(view, event.toolUseId, (call) => returned(call, event.output, event.isError)), event);
         case "permission.asked":
         {
             const asked = setCall(view, event.toolUseId, (call) => ({ ...call, status: "awaiting_approval" }));

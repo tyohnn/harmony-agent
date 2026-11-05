@@ -44,12 +44,35 @@ export const Attachment = Schema.Struct({
 
 export type Attachment = typeof Attachment.Type;
 
+/**
+ * 에이전트가 다른 세션에 전한 말의 꼬리표(10c-4). 사람이 아니라 에이전트가 시스템 도구로 보낸 말이면 `user.said` 에 붙는다.
+ *
+ * - `via`: 어느 도구로 왔나. 코디네이터가 새 스레드를 열며(`thread.open`) · 이미 있는 스레드에(`thread.send`), 스레드의 에이전트가
+ *   코디네이터에게(`coordinator.send`) 보냈다.
+ * - `origin` · `hops`: 사슬. 처음 차례(사람의 말 · 시계 · 웹훅이 연 차례)의 번호와, 그 뒤 에이전트끼리 몇 번째로 전한 말인지다.
+ *   커널이 이 둘로 사람이 끼지 않은 전하기를 센다.
+ */
+export const Relay = Schema.Struct({
+    via: Schema.Literals(["thread.open", "thread.send", "coordinator.send"]),
+    from: Schema.Struct({ instanceId: Schema.String, name: Schema.String }),
+    /** 보낸 세션 */
+    sessionId: Schema.String,
+    /** 스레드에서 보냈으면 그 스레드의 뿌리 메시지 */
+    threadId: Schema.optionalKey(Schema.String),
+    origin: Schema.String,
+    hops: Schema.Number,
+});
+
+export type Relay = typeof Relay.Type;
+
 /** 사람의 말에 함께 실리는 것. 보낸 말(`user.said`)과 대기열의 말(`user.queued`)이 같은 칸을 갖는다 */
 const MessageParts = {
     options: Schema.optionalKey(TurnOptions),
     attachments: Schema.optionalKey(Schema.Array(Attachment)),
     /** 앞선 답에서 골라 답글로 단 글(발췌) */
     excerpts: Schema.optionalKey(Schema.Array(Schema.String)),
+    /** 에이전트가 전한 말이면 그 꼬리표. 사람의 말에는 없다 */
+    relay: Schema.optionalKey(Relay),
 } as const;
 
 const ChangedFile = Schema.Struct({
@@ -239,12 +262,13 @@ export const SessionEvent = Schema.Union([
     }),
     /**
      * 채널 스레드의 세션이면 커널이 그 차례의 모델 입력 앞에 브리핑을 붙였다(10c). 첫 차례(`first`)는 채널 · 캔버스 · 요약 · 스레드의
-     * 지금까지이고, 다음 차례(`delta`)는 지난 차례 뒤 그 스레드의 다른 세션에 새로 온 말이다. `tokens` 는 어림이고 `cut` 은 상한
-     * 때문에 뺀 것이다. 사람의 말(`user.said`)은 그대로라 재생도 같은 말로 차례를 맞춘다.
+     * 지금까지이고, 다음 차례(`delta`)는 지난 차례 뒤 그 스레드의 다른 세션에 새로 온 말이다. 코디네이터의 채널 세션(10c-4)은 차례마다
+     * `day` 이고 채널 · 요약 · 그날 일지 · 받은 말을 싣는다. `tokens` 는 어림이고 `cut` 은 상한 때문에 뺀 것이다. 사람의 말(`user.said`)은
+     * 그대로라 재생도 같은 말로 차례를 맞춘다.
      */
     Schema.Struct({
         kind: Schema.Literal("channel.briefed"),
-        mode: Schema.Literals(["first", "delta"]),
+        mode: Schema.Literals(["first", "delta", "day"]),
         text: Schema.String,
         tokens: Schema.Number,
         cut: Schema.Array(Schema.String),

@@ -1,4 +1,4 @@
-export { Attachment, Decision, SessionEvent, TimedEvent, TurnOptions } from "./events";
+export { Attachment, Decision, Relay, SessionEvent, TimedEvent, TurnOptions } from "./events";
 export type { ChangedFile } from "./events";
 export { approvalItems, approvalTitle, callsSummary, callTarget, describeCall, eventDetail, formatInput } from "./describe";
 export type { ApprovalItem, CallsSummary } from "./describe";
@@ -7,7 +7,7 @@ export type { EffortChoice, ModeChoice, ModelChoice } from "./models";
 export { CWD, decodeRecording, encodeLine, RecordingEntry, RecordingHeader, ROOT, samePrompt, splitTurns } from "./recording";
 export type { Places, RecordedTurn, Recording, RecordingResult } from "./recording";
 export { fold, initialView, isBusy, pendingApproval, reduce } from "./view";
-export type { AppContext, BackgroundTask, Call, CallApp, CallStatus, CallWidget, ContextUsage, QueuedMessage, SessionResult, SessionStatus, SessionView, Turn } from "./view";
+export type { AppContext, BackgroundTask, Call, CallApp, CallStatus, CallWidget, ContextUsage, QueuedMessage, RelayedBy, SessionResult, SessionStatus, SessionView, Turn } from "./view";
 export { backgroundRows } from "./background";
 export type { BackgroundRow, BackgroundRows } from "./background";
 export { nextTodos, shownTodos, todosOf } from "./tasks";

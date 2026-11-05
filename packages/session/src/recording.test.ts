@@ -45,6 +45,15 @@ describe("녹취", () =>
         expect(read.ok && read.recording.entries[0]).toEqual(entry(odd.cwd, odd.root));
     });
 
+    it("머리는 채널 세션이면 그 채널과 날짜를 싣고, 그 칸이 없는 지난 머리도 그대로 읽는다", () =>
+    {
+        const places = { cwd: "/w", root: "/r" };
+        const marked: RecordingHeader = { ...header, mode: "replay", channel: { key: "team:t1", day: "2026-11-05" } };
+
+        expect(decodeRecording(encodeLine(marked, places), places)).toEqual({ ok: true, recording: { header: marked, entries: [] } });
+        expect(decodeRecording(encodeLine(header, places), places)).toEqual({ ok: true, recording: { header, entries: [] } });
+    });
+
     it("첫 줄이 머리가 아니면 읽지 않는다", () =>
     {
         const places = { cwd: "/w", root: "/r" };
