@@ -5,8 +5,8 @@ Agent SDK 어댑터입니다. 실물 세션과 녹취 재생이 같은 사건(`@
 | 파일 | 맡는 것 |
 |---|---|
 | `config.ts` | 환경 변수(`KERNEL_MODE` · `KERNEL_MODEL` · `KERNEL_REPLAY_SPEED` · 열쇠)와 SDK 에 넘길 환경, 그리고 장부(`installStore` 로 넣고, 안 넣으면 메모리 장부). 열쇠는 `CLAUDE_API_KEY` 를 먼저 쓴다 |
-| `real.ts` | `query()` 로 실물 세션을 돌린다. 승인은 `canUseTool`, 훅은 SDK 의 `HOOK_EVENTS` 를 모두 듣는다. 이어 갈 때는 `resume` |
-| `normalize.ts` | SDK 메시지를 사건으로 옮긴다. 문맥 크기는 흐름의 `message_start` 에서 잰다 |
+| `real.ts` | `query()` 로 실물 세션을 돌린다. 승인은 `canUseTool`, 훅은 SDK 의 `HOOK_EVENTS` 를 모두 듣는다. 이어 갈 때는 `resume`. 하위 에이전트의 글도 받는다(`forwardSubagentText`) |
+| `normalize.ts` | SDK 메시지를 사건으로 옮긴다. 하위 에이전트의 메시지는 `parentToolUseId` 를 붙여 옮기고, 작업 목록의 작업에는 `task_started` 에서 기억한 도구 호출의 번호를 붙인다. 문맥 크기는 최상위 흐름의 `message_start` 에서 잰다 |
 | `context-usage.ts` | 차례 끝에 SDK 에 물은 문맥의 항목별 크기(`getContextUsage()`)를 `context.usage` 로 옮긴다. `real.ts` 가 Stop 훅에서 묻는다 |
 | `replay.ts` | 녹취의 한 차례를 다시 낸다. 승인은 지금 사람에게 묻는다 |
 | `run.ts` | 실물과 재생이 함께 따르는 모양(`emit` · `ask`) |
@@ -16,7 +16,8 @@ Agent SDK 어댑터입니다. 실물 세션과 녹취 재생이 같은 사건(`@
 | `changes.ts` | 작업 폴더에서 바뀐 파일(첫 커밋과 견준다)과 패치 |
 | `files.ts` | 작업 폴더의 파일 나무와 내용. 작업 폴더 밖은 읽지 않는다 |
 | `registry.ts` | 도는 세션 · 대기열 · 구독 · 승인의 답. 사건을 낸 차례대로 장부에 덧붙이고, 메모리에 없으면 장부에서 다시 세운다 |
-| `turns.ts` | 차례. 열기 · 이어 말하기 · 대기열 · 멈춤 · 지금 보내기 |
+| `turns.ts` | 차례. 열기 · 이어 말하기 · 대기열 · 멈춤 · 지금 보내기 · 백그라운드 작업 하나 멈추기(`stopTask`) |
+| `running-tasks.ts` | 도는 실물 차례가 아는 작업. 곁칸 줄의 번호(작업 번호 · 띄운 도구 호출의 번호)로 SDK 의 작업 번호를 찾는다 |
 | `catalog.ts` | 세션의 목록과 꼬리표 바꾸기 · 지우기, 작업 폴더의 파일, 입력칸이 쓸 능력(슬래시 명령 · 커넥터) |
 | `instances.ts` | 정의 만들기 · 고치기, 고용(홈 폴더 · 메모리 저장소), 메모리 맞추기(차례 앞에 펼치고 뒤에 적기), 정의를 SDK 선택으로 옮기기 |
 | `projects.ts` | 프로젝트와 규칙으로 도는 코디네이터 v0 |
