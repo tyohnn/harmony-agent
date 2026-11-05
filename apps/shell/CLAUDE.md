@@ -16,7 +16,9 @@
 | `/agents/[id]` | 에이전트 상세. 구성(버전 · 렌더링됨/원본 · 일반 · 도구 권한 · MCP · Skills · 멀티에이전트 · Agent SDK) · 세션 · 배포(상태 · 다음 실행 · 일시 중지 · 보관 · 메모리 · 웹훅 · 앱 이벤트 · 실행 기록) · 관찰 가능성 |
 | `/agents/[id]/deploy` | 배포 만들기(이름 · 버전 · 환경 · 초기 메시지 · 예산 · 트리거 · 리소스). 배포는 코드 안의 인스턴스다 |
 | `/scheduled` | 옛 주소. `/agents/deployments` 로 보낸다 |
-| `/teams` · `/teams/[id]/settings` | 모든 팀과 팀 만들기, 팀 설정(팀원 · 팀장 · 팀 공간 · 프로젝트) |
+| `/teams` · `/teams/[id]/settings` | 모든 팀과 팀 만들기, 팀 설정(팀원 · 팀장 · 팀 공간 · 프로젝트, 「이 팀으로 템플릿 만들기」, 템플릿으로 만든 팀이면 출처와 「템플릿으로 프로젝트 열기」) |
+| `/teams/templates` · `/teams/templates/[id]` | 팀 템플릿 목록과 상세. Console 의 에이전트 상세를 따른다: 「넣기」 · ⋯(새 판으로 저장 · 복제 · 원본 복사), 탭(구성 · 팀원 · 일정 · 공간 틀 · 판 내력), 「버전」과 「렌더링됨 · 원본」 |
+| `/teams/templates/[id]/inject` | 넣기 마법사(조직 · 채울 칸 · 승인자 · 계획 보기). 넣으면 새 팀의 채널로 가고, 넣은 팀원의 소개가 그 배포의 메시지로 서 있다 |
 | `/apps` | 설치한 앱과 매니페스트로 설치하기 · 지우기 |
 | `/drive` · `/drive/teams/[id]` · `/drive/projects/[id]` | 조직 드라이브의 공용 · 팀 · 프로젝트 공간 |
 | `GET` · `POST /api/sessions` | 세션 목록(`?project=` · `?archived=1`)과 첫 말로 세션 열기. `instanceId` 를 주면 그 인스턴스로 연다 |
@@ -32,6 +34,10 @@
 | `/api/projects` · `/api/projects/[id]` | 프로젝트 목록 · 만들기, 프로젝트와 그 스레드 |
 | `GET` · `POST /api/channels/[kind]/[id]` | 채널(`team` · `project`)의 본문과 메시지마다의 스레드, 본문에 말 남기기. 받는 이(부른 에이전트 · 코디네이터)는 커널이 고른다 |
 | `POST /api/threads/[id]/messages` | 스레드(뿌리 메시지)에 답한다. 부른 에이전트의 세션을 잇거나 열고, 아무도 부르지 않으면 마지막 세션을 잇는다. 받는 이가 없으면 409 |
+| `GET` · `POST /api/templates` · `GET` · `PATCH /api/templates/[id]` | 템플릿 목록과 만들기(`teamId` 면 팀을 뽑아, `content` 면 그대로), 템플릿과 판의 내력 · 새 판(어긋나면 409, 고칠 곳은 422 의 `issues`) |
+| `GET /api/templates/[id]/diff` · `POST …/plan` | 두 판의 차이(`?from=&to=`), 넣기 전의 계획(아무것도 만들지 않는다) |
+| `GET` · `POST /api/templates/[id]/inject` | 넣을 조직과 사람, 넣기. 넣은 직후 팀원의 소개를 팀 채널에 그 배포의 메시지로 올린다(`introduceMembers`) |
+| `GET /api/teams/[id]/template` · `POST …/template/projects` | 팀이 도는 템플릿(없으면 `null`), 그 프로젝트 템플릿으로 프로젝트 열기 |
 | `/api/agents` · `/api/agents/[id]` · `/api/agents/[id]/instances` · `/api/agents/[id]/sessions` | 정의 목록 · 만들기, 정의와 버전 내력과 배포 · 고치기(새 버전, 어긋나면 409), 배포 만들기, 그 정의의 세션 |
 | `POST /api/deployments/[id]/run` | 배포를 지금 실행한다. 초기 메시지로 세션을 열고 수동 실행으로 남긴다 |
 | `POST /api/deployments/[id]/hooks` | 배포를 깨우는 들어오는 웹훅. Standard Webhooks 서명을 받은 바이트 그대로 확인한다. 202 · 200(이미 받은 번호) · 401 · 409 · 413 · 422 |
@@ -53,6 +59,8 @@
 | 자리 | 무엇 |
 |---|---|
 | `(app)/_components` | 셸. 조직 레일(`OrgRail`)과 겹으로 바뀌는 사이드바(`SideNav`: 맨 위 겹 `HomeLayer` · 들어간 겹 `DrillLayer`) |
+| `(app)/teams/templates/_components` | 템플릿 목록 · 상세(탭마다 한 파일, 탭이 함께 쓰는 줄 상자 · 파일 편집기 · 일정 줄은 `TemplateParts`) · 넣기 마법사와 계획 보기(`PlanReview`) |
+| `src/components/config` | Console 모양 상세의 조각: 화면 틀(이동 경로 · 제목 · 번호 · 마지막 업데이트 · 만든 사람 · 단추, `DetailFrame`) · 「버전」과 「렌더링됨 · 원본」 줄(`VersionBar`) · 왼쪽 제목과 오른쪽 칸의 단락(`ConfigSection` · `ConfigField`). 에이전트 상세와 템플릿 상세가 함께 쓴다 |
 | `src/components/channel` | 채널 화면(`ChannelScreen`)과 그 조각: 머리와 탭 · 메시지 줄과 스레드 줄 · 서식 줄이 있는 입력칸 · 스레드 칸(그 세션의 대화를 `Transcript` 로 그린다) |
 | `src/components/transcript` | 대화의 줄(말 · 답 · 도구 호출 · 승인 카드 · 바뀐 파일 · 백그라운드 칩 · 대기열 · 도는 중)과 답글(발췌). 접힌 도구 호출 묶음은 종류별 요약과 줄 수를 적는다(`CallsGroup`) |
 | `src/components/composer` | 입력칸과 그 메뉴(모델 · 노력 · 권한 방식 · 「+」 · 문맥 고리) |
@@ -78,6 +86,9 @@
 - ⚠ **블록 `ToolCalls` 의 머리 글(`labels.count`)은 글자만 받습니다.** 접힌 묶음의 초록 · 빨강 줄 수를 넣으려고 묶음의 머리는
   `CallsGroup` 이 블록과 같은 모양으로 그리고, 펴면 서는 줄만 블록의 `ToolCallRow` 를 씁니다. 블록의 머리가 바뀌면 함께 맞춥니다.
 - `cacheComponents` 를 켜 두었습니다. 요청 시점 값(`usePathname()` · 쿠키 · `params`)은 `<Suspense>` 안쪽에서만 읽습니다.
+- ⚠ **`/teams/templates` 는 팀 채널이 아닙니다.** 템플릿 목록이 `/teams/[id]` 의 자리를 쓰므로 `channelOf` 가 빼고 `layerOf` 는 팀 겹으로 봅니다.
+- ⚠ **넣은 팀원의 소개는 넣기 창구가 넣은 직후에 올립니다.** 화면이 따로 올리면 넣기와 올리기 사이에 창이 닫혀 소개 없는 팀이 남을 수 있고,
+  아무 글이나 배포의 이름으로 올리는 창구를 열어야 하기 때문입니다. 글은 `src/lib/templates.ts` 의 `introductionText` 가 짓습니다.
 - e2e 는 커널을 녹취 재생(`KERNEL_MODE=replay` · `KERNEL_REPLAY_SPEED=0`)으로 띄웁니다. 실물 모델을 부르는 e2e 는 두지 않습니다.
   본보기 앱(`examples/sample-app`)도 함께 띄우고, 그 포트는 `E2E_PORT` 에 19 를 더한 자리입니다(`e2e/ports.ts`).
   세션 기록은 실행마다 쌓이므로 단언은 그 테스트가 연 세션의 주소로 좁힙니다.
