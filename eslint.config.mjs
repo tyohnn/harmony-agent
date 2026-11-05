@@ -107,6 +107,15 @@ export default tseslint.config(
         },
     },
     {
+        // 시스템 도구를 Agent SDK 에 넘기는 커널 어댑터 한 파일이다. SDK 의 `tool()` 이 입력 모양을 zod 로 받는다. zod 의 모양은
+        // Effect Schema 에서 옮겨 만들고, 들어온 값은 Effect Schema 로 다시 확인한다. 다른 파일에는 예외를 넓히지 않는다
+        // (`docs/decisions/2026-11-05-시스템-도구는-SDK-의-프로세스-안-MCP-서버로-붙이고-채널-요약은-드라이브에-둔다.md` 2번)
+        files: ["packages/kernel/src/system-tools/sdk.ts"],
+        rules: {
+            "no-restricted-imports": ["error", { paths: [UNSTABLE_CACHE], patterns: [ICONS] }],
+        },
+    },
+    {
         files: ["{apps,packages}/*/src/app/**/*.{ts,tsx}"],
         rules: { "no-restricted-syntax": ["error", ROUTE_SEGMENT_CONFIG] },
     },
