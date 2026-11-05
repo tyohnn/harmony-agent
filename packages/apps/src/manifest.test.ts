@@ -20,6 +20,14 @@ describe("앱 매니페스트", () =>
         expect(result.ok ? result.manifest.webhook?.events : []).toEqual(["session.turn_finished", "app.tool_called"]);
     });
 
+    it("OAuth 로 지켜지는 서버는 인가 서버에 미리 등록한 클라이언트 번호를 적을 수 있다", () =>
+    {
+        const result = decodeManifest({ ...sample, oauth: { clientId: "os-playground" } });
+
+        expect(result.ok ? result.manifest.oauth : undefined).toEqual({ clientId: "os-playground" });
+        expect(decodeManifest({ ...sample, oauth: { clientSecret: "x" } }).ok).toBe(false);
+    });
+
     it("웹훅이 없어도 앱이 선다. 화면과 도구만 쓰는 앱이다", () =>
     {
         const { webhook: _webhook, ...rest } = sample;

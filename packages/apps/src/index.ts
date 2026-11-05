@@ -1,5 +1,5 @@
 /**
- * 앱의 도메인. 매니페스트 · 동의 · 웹훅 · 읽기 범위 · 화면 틀 · 호스트 다리 · MCP Events 구독 · 앱의 서버 API · 개발자 기록의 순수 규칙을 여기서 내보낸다.
+ * 앱의 도메인. 매니페스트 · 동의 · 웹훅 · 읽기 범위 · 화면 틀 · 호스트 다리 · MCP Events 구독 · 앱의 서버 API · 개발자 기록 · OAuth 와 자격 증명 금고의 순수 규칙을 여기서 내보낸다.
  */
 export { AppManifest, AppPermission, decodeManifest, hasPermission, PERMISSIONS, validAppId, WEBHOOK_EVENTS, WebhookEvent } from "./manifest";
 export type { ManifestResult } from "./manifest";
@@ -29,3 +29,9 @@ export { listingMetaOf, matchesTemplate, MAX_PAGES, nextCursor } from "./catalog
 export type { ListedResource, ListedTemplate } from "./catalog";
 export { fileParamsOf, recoverJson, resolveFileParams } from "./files";
 export type { FileParamsResult, FileRef } from "./files";
+export { authorizationServerMetadataUrls, canonicalResource, loopbackUrl, parseBearerChallenge, protectedResourceMetadataUrls, readAuthorizationServer, readProtectedResource, resourceCovers, secureUrl } from "./oauth-discovery";
+export type { AuthorizationServer, AuthorizationServerFailure, BearerChallenge, OAuthRead, ProtectedResource } from "./oauth-discovery";
+export { authorizationUrl, chooseRegistration, clientMetadataDocument, codeExchangeBody, coversScope, freshness, readCallback, readRegistration, readTokens, refreshBody, registrationRequest, requestedScope, scopeUnion, tokenErrorOf, validClientMetadataUrl } from "./oauth-flow";
+export type { AppTokens, CallbackFailure, CallbackParams, ClientAuth, Freshness, RegisteredClient, Registration, TokenError } from "./oauth-flow";
+export { connectionView, credentialFits, sealContext } from "./credential";
+export type { AppCredential, ConnectionState, ConnectionView, CredentialStatus, NewAppCredential, ReconnectReason } from "./credential";

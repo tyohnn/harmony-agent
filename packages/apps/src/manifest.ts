@@ -54,6 +54,11 @@ export const AppManifest = Schema.Struct({
     server: Schema.Struct({ url: Schema.String }),
     webhook: Schema.optionalKey(Schema.Struct({ url: Schema.String, events: Schema.Array(WebhookEvent) })),
     permissions: Schema.Array(AppPermission),
+    /**
+     * 서버가 OAuth 로 지켜질 때 인가 서버에 미리 등록해 받은 클라이언트 번호(7b-2). 없으면 CIMD 나 동적 등록으로 번호를 얻는다.
+     * 비밀은 받지 않는다. 우리 창은 공개 클라이언트다.
+     */
+    oauth: Schema.optionalKey(Schema.Struct({ clientId: Schema.String })),
 });
 
 export type AppManifest = typeof AppManifest.Type;
