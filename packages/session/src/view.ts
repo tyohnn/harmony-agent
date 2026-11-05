@@ -20,7 +20,7 @@ export type { CallStatus, CallWidget, CallApp, Call, AppContext, RelayedBy, Turn
  *    한 줄이 선다. 받는 이의 이름은 도구의 답(`to`)에서 읽으므로 녹취를 재생해도 같은 줄이 선다.
  * ⚠ **코디네이터의 채널 세션(10c-5)에 사람이 채널에서 남긴 말은 남긴 사람의 이름을 달고 선다.** 스레드가 끝났다는 알림
  *    (`channel.noted`)은 그 자체로 차례가 아니라서 상태를 바꾸지 않고 대화에 한 줄만 세운다. 스레드를 끝내는 도구(`thread_done`)가 성공하면
- *    그 스레드의 대화에 「끝냈어요: 결과」 한 줄이 선다.
+ *    그 스레드의 대화에 「완료했어요: 결과」 한 줄이 선다.
  */
 
 const replyId = (messageId: string, index: number): string => `${messageId}:${index}`;
@@ -173,7 +173,7 @@ const relayedTo = (output: string): string | undefined =>
     }
 };
 
-/** 스레드를 끝내는 시스템 도구(10c-5). 성공하면 「끝냈어요: 결과」 한 줄이 선다 */
+/** 스레드를 끝내는 시스템 도구(10c-5). 성공하면 「완료했어요: 결과」 한 줄이 선다 */
 const DONE_TOOL = "mcp__os__thread_done";
 
 /** 말을 전하는 도구 · 스레드를 끝내는 도구가 성공했으면 그 호출 뒤에 한 줄을 세운다 */
@@ -185,7 +185,7 @@ const relayNotice = (view: SessionView, event: Extract<SessionEvent, { kind: "to
     {
         const result = typeof call.input.result === "string" ? call.input.result.replace(/\s+/g, " ").trim() : "";
 
-        return { ...view, turns: [...view.turns, { kind: "notice", id: `done:${event.toolUseId}`, text: result === "" ? "끝냈어요" : `끝냈어요: ${result}` }] };
+        return { ...view, turns: [...view.turns, { kind: "notice", id: `done:${event.toolUseId}`, text: result === "" ? "완료했어요" : `완료했어요: ${result}` }] };
     }
 
     if (event.isError || call === undefined || call.status !== "succeeded" || !RELAY_TOOLS.has(call.name))
@@ -280,7 +280,7 @@ export const reduce = (view: SessionView, event: SessionEvent): SessionView =>
         case "channel.briefed":
             return { ...view, turns: [...view.turns, { kind: "notice", id: `briefed:${view.turns.length}`, text: event.mode === "delta" ? "스레드에 새로 온 말을 함께 보냈어요" : "채널 브리핑을 함께 보냈어요" }] };
         case "channel.noted":
-            return { ...view, turns: [...view.turns, { kind: "notice", id: `noted:${event.id}`, text: `${subject(event.by ?? event.agent)} ${event.title} 스레드를 끝냈어요` }] };
+            return { ...view, turns: [...view.turns, { kind: "notice", id: `noted:${event.id}`, text: `${subject(event.by ?? event.agent)} 스레드를 완료했어요: ${event.title}` }] };
         case "tool.called":
         {
             // ⚠ 앱의 도구는 `app.call` 이 호출을 먼저 세웠을 수 있다. 그때는 같은 호출을 완성된 넣은 값으로 바꾼다

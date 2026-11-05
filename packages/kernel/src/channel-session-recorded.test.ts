@@ -93,14 +93,14 @@ describe("실물 녹취 · 팀장의 채널 세션이 사람의 말에 답하고
         expect(fold(askedEvents).result).toMatchObject({ isError: false });
     });
 
-    it("카피는 thread_done 을 한 번 불러 결과 한 줄로 스레드를 끝냈고, 그 스레드의 대화에 「끝냈어요: …」 한 줄이 선다", () =>
+    it("카피는 thread_done 을 한 번 불러 결과 한 줄로 스레드를 끝냈고, 그 스레드의 대화에 「완료했어요: …」 한 줄이 선다", () =>
     {
         const result = typeof done?.input.result === "string" ? done.input.result : "";
 
         expect(callsOf(copyEvents).map((call) => call.name)).toEqual(["mcp__os__thread_done"]);
         expect(result).toContain("가을 캠핑");
         expect(briefedOf(copyEvents)).toContain("- mcp__os__thread_done: 맡은 일을 마쳤으면 결과 한두 줄로 이 스레드를 끝낸다");
-        expect(fold(copyEvents).turns.filter((turn) => turn.kind === "notice").map((turn) => (turn.kind === "notice" ? turn.text : ""))).toContain(`끝냈어요: ${result}`);
+        expect(fold(copyEvents).turns.filter((turn) => turn.kind === "notice").map((turn) => (turn.kind === "notice" ? turn.text : ""))).toContain(`완료했어요: ${result}`);
     });
 
     it("카피의 차례가 끝나자 팀장의 채널 세션이 늘 같은 말(WAKE_TEXT)로 깨어났고, 브리핑의 끝난 스레드에 결과와 마지막 답이 실렸다. 팀장은 요약을 다시 읽고 summary_update 로 판 2 를 2천 토큰 안에서 썼다", () =>

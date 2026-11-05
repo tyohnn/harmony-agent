@@ -280,7 +280,7 @@ describe("세션 화면 상태", () =>
         expect(fold([started, said]).turns[0]).not.toHaveProperty("person");
     });
 
-    it("스레드가 끝났다는 알림은 그 자체로 차례가 아니라 상태를 바꾸지 않고, 누가 어느 스레드를 끝냈는지 한 줄만 세운다. 사람이 완료로 끝냈으면 그 사람이다", () =>
+    it("스레드가 끝났다는 알림은 그 자체로 차례가 아니라 상태를 바꾸지 않고, 누가 어느 스레드를 완료했는지 한 줄만 세운다. 사람이 완료로 끝냈으면 그 사람이고, 조사는 이름의 받침을 따른다", () =>
     {
         const finished: SessionEvent = { kind: "session.finished", subtype: "success", isError: false, costUsd: 0.01, durationMs: 1, turns: 1, usage };
         const note = (id: string, agent: string, title: string, extra: { readonly reply?: string; readonly error?: string; readonly by?: string }): SessionEvent =>
@@ -291,18 +291,18 @@ describe("세션 화면 상태", () =>
             finished,
             note("n1", "카피", "가을 카피 초안", { reply: "세 줄 썼어요" }),
             note("n2", "리서처", "시장 조사", { error: "녹취가 없어요" }),
-            note("n3", "리서처", "근거", { by: "민지", reply: "근거 셋이에요" }),
+            note("n3", "리서처", "근거", { by: "주환", reply: "근거 셋이에요" }),
         ]);
 
         expect(view.status).toBe("finished");
         expect(view.turns.slice(-3)).toEqual([
-            { kind: "notice", id: "noted:n1", text: "카피가 가을 카피 초안 스레드를 끝냈어요" },
-            { kind: "notice", id: "noted:n2", text: "리서처가 시장 조사 스레드를 끝냈어요" },
-            { kind: "notice", id: "noted:n3", text: "민지가 근거 스레드를 끝냈어요" },
+            { kind: "notice", id: "noted:n1", text: "카피가 스레드를 완료했어요: 가을 카피 초안" },
+            { kind: "notice", id: "noted:n2", text: "리서처가 스레드를 완료했어요: 시장 조사" },
+            { kind: "notice", id: "noted:n3", text: "주환이 스레드를 완료했어요: 근거" },
         ]);
     });
 
-    it("스레드를 끝내는 도구(thread_done)가 성공하면 그 묶음 뒤에 「끝냈어요: 결과」 한 줄이 서고, 실패하면 서지 않는다", () =>
+    it("스레드를 끝내는 도구(thread_done)가 성공하면 그 묶음 뒤에 「완료했어요: 결과」 한 줄이 서고, 실패하면 서지 않는다", () =>
     {
         const done = (toolUseId: string): SessionEvent => ({ kind: "tool.called", toolUseId, name: "mcp__os__thread_done", input: { result: "카피 세 줄을\n정리했어요" } });
         const view = fold([
@@ -314,7 +314,7 @@ describe("세션 화면 상태", () =>
             { kind: "tool.returned", toolUseId: "d2", output: "{}", isError: false },
         ]);
 
-        expect(view.turns.filter((turn) => turn.kind === "notice").map((turn) => (turn.kind === "notice" ? turn.text : ""))).toEqual(["끝냈어요: 카피 세 줄을 정리했어요"]);
+        expect(view.turns.filter((turn) => turn.kind === "notice").map((turn) => (turn.kind === "notice" ? turn.text : ""))).toEqual(["완료했어요: 카피 세 줄을 정리했어요"]);
     });
 
     it("에이전트가 전한 말은 보낸 에이전트의 이름과 함께 서고, 대기열에 서도 그 이름이 남는다. 사람의 말에는 이름이 없다", () =>

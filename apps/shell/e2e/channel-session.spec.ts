@@ -74,10 +74,10 @@ test.describe("코디네이터의 채널 세션", () =>
         await expect(lines.locator('li[data-role="coordinator"]')).toContainText("가을 캠핑 인스타그램 광고 카피");
         await expect(page.locator('[data-slot="channel-header"]').getByRole("link", { name: "팀장", exact: true })).toBeVisible();
 
-        // 팀원을 멘션하면 그 스레드 세션이 열리고, 팀원이 thread_done 을 부르면 「끝냈어요: …」와 끝난 한 줄이 선다
+        // 팀원을 멘션하면 그 스레드 세션이 열리고, 팀원이 thread_done 을 부르면 「완료했어요: …」와 끝난 한 줄이 선다
         await page.getByRole("textbox", { name: "메시지" }).fill(`@카피 ${stamp} ${BRIEF}`);
         await page.getByRole("textbox", { name: "메시지" }).press("Enter");
-        await expect(thread.getByText(`끝냈어요: ${RESULT}`, { exact: false })).toBeVisible();
+        await expect(thread.getByText(`완료했어요: ${RESULT}`, { exact: false })).toBeVisible();
         await expect(thread.locator('[data-slot="thread-done"]')).toContainText(`끝났어요 · 카피 ${stamp} · ${RESULT}`);
         await expect(thread.getByRole("button", { name: "완료", exact: true })).toHaveCount(0);
         await page.screenshot({ path: test.info().outputPath("channel-session.png") });
@@ -109,7 +109,7 @@ test.describe("코디네이터의 채널 세션", () =>
 
         await expect(transcript(page).locator('[data-slot="left-by"]').first()).toHaveText("나");
         await expect(transcript(page)).toContainText(`카피 ${stamp}가 `);
-        await expect(transcript(page)).toContainText("스레드를 끝냈어요");
+        await expect(transcript(page)).toContainText("스레드를 완료했어요");
         await expect(transcript(page)).toContainText("채널 요약에서 이 작업을");
 
         // 채널 세션은 DM 과 「최근 세션」에 서지 않는다
