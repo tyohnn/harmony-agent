@@ -1,0 +1,54 @@
+import { Option, Schema } from "effect";
+
+import { Actor } from "@os-playground/agents";
+import { addTeamMember, getTeam, removeTeamMember } from "@os-playground/kernel";
+
+/**
+ * 팀원 더하기와 빼기. 팀원은 조직의 사람이나 고용한 에이전트(배포)다.
+ *
+ * ⚠ 조직 밖의 사람이나 없는 배포는 더하지 않는다(400). 팀장을 빼면 팀장 자리가 빈다.
+ */
+const Body = Schema.Struct({ member: Actor });
+
+type Params = { params: Promise<{ id: string }> };
+
+const readBody = async (request: Request): Promise<Actor | undefined> =>
+{
+    const body = Schema.decodeUnknownOption(Body)(await request.json().catch(() => null));
+
+    return Option.isNone(body) ? undefined : body.value.member;
+};
+
+export async function POST(request: Request, { params }: Params): Promise<Response>
+{
+    const { id } = await params;
+    const member = await readBody(request);
+
+    if (member === undefined)
+    {
+        return Response.json({ error: "더할 팀원을 골라 주세요." }, { status: 400 });
+    }
+
+    if (await getTeam(id) === undefined)
+    {
+        return Response.json({ error: "팀이 없어요." }, { status: 404 });
+    }
+
+    const team = await addTeamMember(id, member);
+
+    return team === undefined ? Response.json({ error: "조직의 사람이나 배포만 팀원이 될 수 있어요." }, { status: 400 }) : Response.json(team, { status: 201 });
+}
+
+export async function DELETE(request: Request, { params }: Params): Promise<Response>
+{
+    const member = await readBody(request);
+
+    if (member === undefined)
+    {
+        return Response.json({ error: "뺄 팀원을 골라 주세요." }, { status: 400 });
+    }
+
+    const team = await removeTeamMember((await params).id, member);
+
+    return team === undefined ? Response.json({ error: "팀이 없어요." }, { status: 404 }) : Response.json(team);
+}

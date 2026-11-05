@@ -1,0 +1,27 @@
+import { listInstances, LOCAL_USER, type Actor, type Team } from "@os-playground/kernel";
+
+import type { ActorNames } from "@/lib/drive";
+
+/**
+ * 창구들이 함께 쓰는 사람과 배포의 이름. 팀원 · 진행 담당 · 초대한 이 · 판을 쓴 이를 화면이 부르는 이름으로 옮긴다.
+ *
+ * ⚠ 조직의 사람은 지금 창의 사람(`LOCAL_USER`) 하나다. 로그인이 들어와 사람이 여럿이 되면 장부의 사람 목록에서 찾는다.
+ * ⚠ 이름을 찾지 못한 배포는 지운 배포다. 팀원 명단과 판은 배포가 사라진 뒤에도 남을 수 있다.
+ */
+export const actorNames = async (): Promise<ActorNames> =>
+{
+    const instances = await listInstances();
+
+    return { users: { [LOCAL_USER.id]: LOCAL_USER.name }, instances: Object.fromEntries(instances.map((instance) => [instance.id, instance.name])) };
+};
+
+export type NamedActor = Actor & { readonly name: string };
+
+export const named = (actor: Actor, names: ActorNames): NamedActor =>
+    actor.type === "user"
+        ? { type: "user", userId: actor.userId, name: names.users[actor.userId] ?? "사람" }
+        : { type: "instance", instanceId: actor.instanceId, name: names.instances[actor.instanceId] ?? "지운 배포" };
+
+/** 팀 목록과 팀 머리에 서는 팀장의 이름. 팀장이 없으면 `null` 이다 */
+export const leadName = (team: Pick<Team, "leadInstanceId">, names: ActorNames): string | null =>
+    team.leadInstanceId === undefined ? null : (names.instances[team.leadInstanceId] ?? "지운 배포");

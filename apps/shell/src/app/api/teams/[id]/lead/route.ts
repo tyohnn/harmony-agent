@@ -1,0 +1,30 @@
+import { Option, Schema } from "effect";
+
+import { getTeam, setTeamLead } from "@os-playground/kernel";
+
+/**
+ * 팀장을 정하거나 비운다(`instanceId: null`). 팀장은 그 팀의 에이전트 팀원 가운데 하나다.
+ *
+ * ⚠ 팀원이 아닌 배포를 고르면 400 이다. 팀 밖의 배포를 팀장으로 두려면 먼저 팀원으로 더한다.
+ */
+const Body = Schema.Struct({ instanceId: Schema.NullOr(Schema.String) });
+
+export async function PUT(request: Request, { params }: { params: Promise<{ id: string }> }): Promise<Response>
+{
+    const { id } = await params;
+    const body = Schema.decodeUnknownOption(Body)(await request.json().catch(() => null));
+
+    if (Option.isNone(body))
+    {
+        return Response.json({ error: "팀장으로 둘 배포를 골라 주세요." }, { status: 400 });
+    }
+
+    if (await getTeam(id) === undefined)
+    {
+        return Response.json({ error: "팀이 없어요." }, { status: 404 });
+    }
+
+    const team = await setTeamLead(id, body.value.instanceId);
+
+    return team === undefined ? Response.json({ error: "팀의 에이전트 팀원만 팀장이 될 수 있어요." }, { status: 400 }) : Response.json(team);
+}

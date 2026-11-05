@@ -1,0 +1,30 @@
+import { connection } from "next/server";
+import { Option, Schema } from "effect";
+
+import { createTeam, listTeams } from "@os-playground/kernel";
+
+import { actorNames, leadName } from "../_lib/people";
+
+/**
+ * 팀 목록과 새 팀. 팀을 만들면 팀 공간이 함께 선다(`@os-playground/kernel` 의 `createTeam`).
+ *
+ * ⚠ 누가 팀을 만들 수 있는지는 아직 판정하지 않는다. 창의 사람 하나만 부른다(`docs/decisions/2026-11-05-팀-프로젝트-드라이브-v0-의-표.md`).
+ */
+const Body = Schema.Struct({ name: Schema.String });
+
+export async function GET(): Promise<Response>
+{
+    await connection();
+
+    const [teams, names] = await Promise.all([listTeams(), actorNames()]);
+
+    return Response.json(teams.map((team) => ({ id: team.id, name: team.name, createdAt: team.createdAt, members: team.members.length, lead: leadName(team, names) })));
+}
+
+export async function POST(request: Request): Promise<Response>
+{
+    const body = Schema.decodeUnknownOption(Body)(await request.json().catch(() => null));
+    const team = Option.isNone(body) ? undefined : await createTeam(body.value.name);
+
+    return team === undefined ? Response.json({ error: "팀 이름을 적어 주세요." }, { status: 400 }) : Response.json(team, { status: 201 });
+}
