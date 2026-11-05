@@ -1,4 +1,4 @@
-import { gate, jarOf, kernelEnv, kernelOf, serializeCookie, type KernelConfig, type SetCookie } from "@os-playground/kernel";
+import { gate, jarOf, kernelEnv, kernelOf, serializeCookie, whoIs, type KernelConfig, type KernelEnv, type Person, type SetCookie } from "@os-playground/kernel";
 
 /**
  * 창의 창구가 커널을 부를 설정을 세운다. 사람이 부르는 창구는 `asPerson` 으로 감싸고, 커널의 연산마다 받은 설정(`kernel`)을 그대로 넘긴다.
@@ -29,6 +29,21 @@ export const asPerson = <C>(handler: PersonHandler<C>) => async (request: Reques
         case "admitted":
             return handler(request, context, kernelOf(admitted, env));
     }
+};
+
+export type SignedInHandler<C> = (request: Request, context: C, signedIn: { readonly env: KernelEnv; readonly person: Person }) => Promise<Response>;
+
+/**
+ * 세션만 보는 창구(12c). 아직 어느 조직의 구성원도 아닐 수 있는 길(조직 만들기 · 초대 받기)이 쓴다. 세션이 없으면 401 이다.
+ *
+ * ⚠ 조직을 읽거나 쓰는 창구에는 쓰지 않는다. 그 창구는 `asPerson` 이 소속까지 판정한다.
+ */
+export const asSignedIn = <C>(handler: SignedInHandler<C>) => async (request: Request, context: C): Promise<Response> =>
+{
+    const env = kernelEnv();
+    const person = await whoIs(jarOf(request.headers.get("cookie")), env, new Date());
+
+    return person === undefined ? Response.json(NO_SESSION, { status: 401 }) : handler(request, context, { env, person });
 };
 
 /** 쿠키를 실은 JSON 답. `Set-Cookie` 는 쿠키마다 한 줄이다 */
