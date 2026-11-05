@@ -1,0 +1,79 @@
+import type { Progress } from "@modelcontextprotocol/sdk/types.js";
+import { fileParamsOf, SESSION_META } from "@os-playground/apps";
+
+import { listAllResources, listAllTemplates, listAllTools, widgetTools } from "./app-catalog";
+import { resolveToolFiles } from "./app-files";
+import { callAppTool, getApp, withClient, type AppResult } from "./apps";
+import { readConfig, type KernelConfig } from "./config";
+import { widgetGrant } from "./widgets";
+
+/**
+ * 화면이 앱 서버에 묻는 일(7b): 도구 부르기와 목록 읽기. 창의 API(`/api/apps/[id]/tools` · `…/lists`)가 여기로 넘긴다.
+ *
+ * ⚠ **화면이 부른 도구에는 ChatGPT 가 싣는 힌트(`openai/locale` · `openai/userAgent`)를 `_meta` 에 싣는다.** 앱 서버는 이 값을
+ *    표시 형식에만 쓰고 판정에 쓰지 않는다(OpenAI 문서). 모델이 부른 도구는 SDK 가 앱 서버를 바로 불러서 `_meta` 를 더할 수 없다.
+ * ⚠ 파일 칸(`openai/fileParams`)은 세션의 파일로 다시 채운다. 화면이 넣은 `download_url` 은 버린다(`app-files.ts`).
+ * ⚠ 화면의 `tools/list` 에는 화면이 부를 수 있는 도구만 돌려준다. 여러 쪽은 호스트가 모두 읽어 한 번에 준다.
+ */
+export interface WidgetCall
+{
+    readonly sessionId?: string;
+    readonly locale?: string;
+    readonly userAgent?: string;
+    readonly signal?: AbortSignal;
+    readonly onProgress?: (progress: Progress) => void;
+}
+
+export const callWidgetTool = async (appId: string, name: string, args: Readonly<Record<string, unknown>>, call: WidgetCall, config: KernelConfig = readConfig()): Promise<AppResult<unknown>> =>
+{
+    const grant = call.sessionId === undefined ? undefined : await widgetGrant(appId, call.sessionId, config);
+    const meta = {
+        ...(grant === undefined ? {} : { [SESSION_META]: grant }),
+        ...(call.locale === undefined ? {} : { "openai/locale": call.locale }),
+        ...(call.userAgent === undefined ? {} : { "openai/userAgent": call.userAgent }),
+    };
+    const sessionId = grant?.id;
+
+    return callAppTool(appId, name, args, meta, config, {
+        ...(call.signal === undefined ? {} : { signal: call.signal }),
+        ...(call.onProgress === undefined ? {} : { onProgress: call.onProgress }),
+        // ⚠ 세션이 없으면 파일 칸을 채울 수 없다. 파일 칸이 없는 도구만 그대로 부른다
+        prepare: async (toolMeta, given) => (sessionId !== undefined ? resolveToolFiles(sessionId, toolMeta, given, config) : fileParamsOf(toolMeta).length === 0 ? given : undefined),
+    });
+};
+
+export type WidgetList = "tools" | "resources" | "templates";
+
+/** 화면이 묻는 목록. MCP 의 답 모양(`tools` · `resources` · `resourceTemplates`)으로 돌려준다 */
+export const widgetList = async (appId: string, kind: WidgetList, config: KernelConfig = readConfig()): Promise<AppResult<unknown>> =>
+{
+    const app = getApp(appId, config);
+
+    if (app === undefined)
+    {
+        return { ok: false, reason: "missing-app" };
+    }
+
+    try
+    {
+        return {
+            ok: true,
+            value: await withClient(app, async (client) =>
+            {
+                switch (kind)
+                {
+                    case "tools":
+                        return { tools: widgetTools(await listAllTools(client)) };
+                    case "resources":
+                        return { resources: await listAllResources(client) };
+                    case "templates":
+                        return { resourceTemplates: await listAllTemplates(client) };
+                }
+            }),
+        };
+    }
+    catch
+    {
+        return { ok: false, reason: "unreachable" };
+    }
+};

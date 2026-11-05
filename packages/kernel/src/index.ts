@@ -67,3 +67,7 @@ export type { InboxPost } from "./inbox";
 export { developerRecords } from "./developer";
 export type { DeveloperRecords } from "./developer";
 export type { WidgetAction, WidgetActionResult } from "./widgets";
+export { fileDownloadUrl, FILE_LIMIT, openDownload, saveWidgetFile, sessionFileList } from "./app-files";
+export type { DownloadResult, SaveResult, SessionFile } from "./app-files";
+export { callWidgetTool, widgetList } from "./widget-calls";
+export type { WidgetCall, WidgetList } from "./widget-calls";
