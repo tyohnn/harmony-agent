@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 
 import { multiagentFlags, withMultiagent, withoutSkill, withSkill, type AgentConfig } from "@os-playground/agents";
 import { EFFORTS, MODELS, MODES } from "@os-playground/session";
@@ -13,6 +13,8 @@ import { NativeSelect, NativeSelectOption } from "@os-playground/ui/components/n
 import { Textarea } from "@os-playground/ui/components/textarea";
 import { Plus, X } from "@os-playground/ui/icons";
 
+import { ConfigField, ConfigSection } from "@/components/config/ConfigSection";
+import { VersionBar, type ConfigView } from "@/components/config/VersionBar";
 import type { AgentDetail } from "@/lib/agentsApi";
 
 import { ToolsSection } from "./ToolsSection";
@@ -35,35 +37,12 @@ const MULTIAGENT = [
 
 const isMode = (value: string): value is NonNullable<AgentConfig["permission_mode"]> => MODES.some((mode) => mode.key === value);
 
-function Section({ title, optional, description, children }: { readonly title: string; readonly optional?: boolean; readonly description: string; readonly children: ReactNode })
-{
-    return (
-        <section aria-label={title} className="grid gap-6 border-b border-border py-8 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
-            <div className="flex flex-col gap-1">
-                <h2 className="font-medium">{title}{optional === true ? <span className="ml-1 font-normal text-muted-foreground">(선택 사항)</span> : null}</h2>
-                <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">{description}</p>
-            </div>
-            <div className="flex min-w-0 flex-col gap-4">{children}</div>
-        </section>
-    );
-}
-
-function Field({ label, optional, children }: { readonly label: string; readonly optional?: boolean; readonly children: ReactNode })
-{
-    return (
-        <label className="flex flex-col gap-1.5">
-            <span className="font-medium">{label}{optional === true ? <span className="ml-1 font-normal text-muted-foreground">(선택 사항)</span> : null}</span>
-            {children}
-        </label>
-    );
-}
-
 /** ⚠ 저장의 알림은 위(상세 화면)가 갖는다. 저장하면 새 버전으로 이 탭이 다시 서서, 여기 두면 알림이 사라진다 */
 export function ConfigTab({ detail, notice, onSave }: { readonly detail: AgentDetail; readonly notice: string | null; readonly onSave: (config: AgentConfig) => Promise<void> })
 {
     const latest = detail.agent.version;
     const [version, setVersion] = useState(latest);
-    const [view, setView] = useState<"rendered" | "raw">("rendered");
+    const [view, setView] = useState<ConfigView>("rendered");
     const [draft, setDraft] = useState<AgentConfig>(detail.agent.config);
     const [skill, setSkill] = useState("");
     const [saving, setSaving] = useState(false);
@@ -80,19 +59,7 @@ export function ConfigTab({ detail, notice, onSave }: { readonly detail: AgentDe
 
     return (
         <div className="flex flex-col pb-24">
-            <div className="flex flex-wrap items-center gap-3 py-4">
-                <label className="flex items-center gap-2 text-[length:var(--ui-text-sm)] text-muted-foreground">
-                    버전
-                    <NativeSelect aria-label="버전" value={String(version)} onChange={(event) => setVersion(Number(event.target.value))}>
-                        {[...detail.versions].reverse().map((item) => <NativeSelectOption key={item.version} value={String(item.version)}>{String(item.version)}</NativeSelectOption>)}
-                    </NativeSelect>
-                </label>
-                {version === latest ? <Badge variant="outline">최신</Badge> : null}
-                <div role="group" aria-label="보기" className="ml-auto flex rounded-md bg-muted p-0.5">
-                    <Button type="button" size="sm" variant={view === "rendered" ? "secondary" : "ghost"} aria-pressed={view === "rendered"} onClick={() => setView("rendered")}>렌더링됨</Button>
-                    <Button type="button" size="sm" variant={view === "raw" ? "secondary" : "ghost"} aria-pressed={view === "raw"} onClick={() => setView("raw")}>원본</Button>
-                </div>
-            </div>
+            <VersionBar versions={detail.versions.map((item) => item.version)} version={version} latest={latest} view={view} onVersion={setVersion} onView={setView} />
             {readOnly
                 ? (
                     <div role="status" className="flex flex-wrap items-center gap-3 rounded-md border border-border bg-muted/40 px-4 py-3 text-[length:var(--ui-text-sm)]">
@@ -106,9 +73,9 @@ export function ConfigTab({ detail, notice, onSave }: { readonly detail: AgentDe
                 ? <div className="py-4"><CodeBlock size="sm" title={`agent v${version}.json`} code={JSON.stringify(shown, null, 2)} /></div>
                 : (
                     <fieldset disabled={readOnly} className="flex flex-col">
-                        <Section title="일반" description="이 에이전트가 무엇이며 어떤 방식으로 프롬프트를 받는지 설명합니다.">
-                            <Field label="이름"><Input value={shown.name} onChange={(event) => change({ ...draft, name: event.target.value })} /></Field>
-                            <Field label="모델">
+                        <ConfigSection title="일반" description="이 에이전트가 무엇이며 어떤 방식으로 프롬프트를 받는지 설명합니다.">
+                            <ConfigField label="이름"><Input value={shown.name} onChange={(event) => change({ ...draft, name: event.target.value })} /></ConfigField>
+                            <ConfigField label="모델">
                                 <div className="flex gap-2">
                                     <NativeSelect aria-label="모델" value={shown.model.id} onChange={(event) => change({ ...draft, model: { ...draft.model, id: event.target.value } })}>
                                         {MODELS.map((model) => <NativeSelectOption key={model.id} value={model.id}>{model.id}</NativeSelectOption>)}
@@ -118,16 +85,16 @@ export function ConfigTab({ detail, notice, onSave }: { readonly detail: AgentDe
                                         {EFFORTS.map((effort) => <NativeSelectOption key={effort.key} value={effort.key}>{`${effort.label} 노력`}</NativeSelectOption>)}
                                     </NativeSelect>
                                 </div>
-                            </Field>
-                            <Field label="설명" optional><Textarea rows={2} value={shown.description ?? ""} onChange={(event) => change({ ...draft, description: event.target.value })} /></Field>
-                            <Field label="시스템 프롬프트" optional><Textarea rows={12} value={shown.system ?? ""} onChange={(event) => change({ ...draft, system: event.target.value })} /></Field>
-                        </Section>
+                            </ConfigField>
+                            <ConfigField label="설명" optional><Textarea rows={2} value={shown.description ?? ""} onChange={(event) => change({ ...draft, description: event.target.value })} /></ConfigField>
+                            <ConfigField label="시스템 프롬프트" optional><Textarea rows={12} value={shown.system ?? ""} onChange={(event) => change({ ...draft, system: event.target.value })} /></ConfigField>
+                        </ConfigSection>
 
-                        <Section title="도구" optional description="이 에이전트가 사용할 수 있는 기본 제공 도구, MCP 서버 및 사용자 지정 도구입니다.">
+                        <ConfigSection title="도구" optional description="이 에이전트가 사용할 수 있는 기본 제공 도구, MCP 서버 및 사용자 지정 도구입니다.">
                             <ToolsSection config={shown} readOnly={readOnly} onChange={change} />
-                        </Section>
+                        </ConfigSection>
 
-                        <Section title="Skills" optional description="이 에이전트가 필요할 때 로드하는 지침 및 스크립트입니다.">
+                        <ConfigSection title="Skills" optional description="이 에이전트가 필요할 때 로드하는 지침 및 스크립트입니다.">
                             {shown.skills.map((item) => (
                                 <div key={item.skill_id} className="flex items-center gap-2 rounded-md border border-border px-3 py-2">
                                     <Badge variant="outline">{item.type}</Badge>
@@ -139,9 +106,9 @@ export function ConfigTab({ detail, notice, onSave }: { readonly detail: AgentDe
                                 <Input aria-label="Skill 번호" placeholder="xlsx 또는 skill_…" value={skill} onChange={(event) => setSkill(event.target.value)} />
                                 <Button type="button" variant="ghost" disabled={skill.trim() === ""} onClick={() => { change(withSkill(draft, { type: skill.startsWith("skill_") ? "custom" : "anthropic", skill_id: skill.trim() })); setSkill(""); }}><Plus data-icon="inline-start" aria-hidden />Skill 추가</Button>
                             </div>
-                        </Section>
+                        </ConfigSection>
 
-                        <Section title="멀티에이전트" optional description="이 에이전트가 작업을 맡길 수 있는 서브에이전트입니다.">
+                        <ConfigSection title="멀티에이전트" optional description="이 에이전트가 작업을 맡길 수 있는 서브에이전트입니다.">
                             {MULTIAGENT.map((item) => (
                                 <label key={item.key} className="flex items-start gap-3">
                                     <Checkbox checked={flags[item.key]} onCheckedChange={(checked) => change(withMultiagent(draft, { ...multiagentFlags(draft), [item.key]: checked === true }))} />
@@ -151,10 +118,10 @@ export function ConfigTab({ detail, notice, onSave }: { readonly detail: AgentDe
                                     </span>
                                 </label>
                             ))}
-                        </Section>
+                        </ConfigSection>
 
-                        <Section title="Agent SDK" optional description="클로드 코드로 돌릴 때만 쓰는 칸이에요. Managed Agents 에는 없어요.">
-                            <Field label="권한 방식">
+                        <ConfigSection title="Agent SDK" optional description="클로드 코드로 돌릴 때만 쓰는 칸이에요. Managed Agents 에는 없어요.">
+                            <ConfigField label="권한 방식">
                                 <NativeSelect
                                     value={shown.permission_mode ?? ""}
                                     onChange={(event) =>
@@ -167,7 +134,7 @@ export function ConfigTab({ detail, notice, onSave }: { readonly detail: AgentDe
                                     <NativeSelectOption value="">입력칸에서 고른 것</NativeSelectOption>
                                     {MODES.map((mode) => <NativeSelectOption key={mode.key} value={mode.key}>{mode.label}</NativeSelectOption>)}
                                 </NativeSelect>
-                            </Field>
+                            </ConfigField>
                             <div className="flex flex-col gap-2">
                                 <span className="font-medium">훅</span>
                                 {shown.hooks.map((hook, index) => (
@@ -181,7 +148,7 @@ export function ConfigTab({ detail, notice, onSave }: { readonly detail: AgentDe
                                 ))}
                                 <Button type="button" variant="ghost" className="w-fit" onClick={() => change({ ...draft, hooks: [...draft.hooks, { event: "PostToolUse", command: "" }] })}><Plus data-icon="inline-start" aria-hidden />훅 추가</Button>
                             </div>
-                        </Section>
+                        </ConfigSection>
                     </fieldset>
                 )}
 
