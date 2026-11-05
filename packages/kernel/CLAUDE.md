@@ -24,7 +24,12 @@ Agent SDK 어댑터입니다. 실물 세션과 녹취 재생이 같은 사건(`@
 | `teams.ts` | 팀 만들기(팀 공간이 함께 선다) · 팀원 더하고 빼기 · 팀장 |
 | `templates.ts` | 팀 템플릿. 팀을 뽑아 초안 만들기(`exportTeam`, 기억 · 프로젝트 파일 · 대화는 담지 않는다) · 버전으로 저장하기(`saveTemplate`) · 두 버전 견주기 |
 | `template-inject.ts` | 템플릿을 다른 조직에 넣기(`injectTemplate`: 도메인의 계획대로 팀 · 정의 · 배포 · 팀장 · 틀 · 승인자를 만들고 소개와 빠진 앱을 돌려준다), 팀의 프로젝트 템플릿으로 프로젝트 열기(`openProjectFromTemplate`) |
-| `drive.ts` | 서버의 드라이브 API. 공간 목록 · 파일 읽기 · 새 판 쓰기 · 내력. 판정은 `canRead` · `canWrite` 이고, 세션은 그 배포의 자격으로 부른다 |
+| `drive.ts` | 서버의 드라이브 API. 읽을 수 있는 공간(`listSpaces`) · 공간의 파일 · 파일 읽기 · 새 판 쓰기 · 내력. 판정은 `canRead` · `canWrite` 이고, 세션은 그 배포의 자격으로 부른다 |
+| `system-tools/registry.ts` | 시스템 도구의 장부. 도구 하나의 모양(이름 · 한국어 설명 · Effect Schema 입력 · 줄 대상 · 읽기만 하는지 · 처리기)과 고르기(`toolsFor`) · 묻지 않을 도구(`autoAllowed`) · 모델이 보는 이름(`mcp__os__<묶음>_<동작>`). SDK 와 zod 를 모른다 |
+| `system-tools/drive.ts` | 드라이브의 시스템 도구 넷(`drive.list` · `drive.read` · `drive.write` · `drive.history`). 세션의 자격으로 드라이브 API 를 부르고 없음 · 거절 · 어긋남 · 쓸 수 없음을 한국어로 알린다 |
+| `system-tools/index.ts` | 시스템 도구 모두(`SYSTEM_TOOLS`). 새 묶음(채널 도구)은 여기에 한 줄을 더한다 |
+| `system-tools/sdk.ts` | 장부의 도구로 SDK 의 프로세스 안 MCP 서버 `os` 를 세운다(`createSdkMcpServer` + `tool()`). **zod 를 쓰는 유일한 파일**이고, zod 의 모양은 Effect Schema 의 JSON Schema 에서 옮긴다 |
+| `system-tools/turn.ts` | 실물 차례 하나에 붙일 시스템 도구. 배포가 연 세션에만 `os` 서버를 붙이고, 코디네이터만 쓰는 도구는 팀장 · 진행 담당에게만 준다 |
 | `wake.ts` | 깨우기. 일정(`tick`) · 사건(`wakeByEvent`) · 들어오는 웹훅(`receiveHook`) · 지금 실행이 실행 한 줄을 잡고 세션을 열거나 잇는다. 상태 바꾸기(보관하면 앱 이벤트 구독을 끊는다) · 웹훅 비밀 · 서버 안의 30초 시계(`startScheduler`) |
 | `hooks.ts` | 들어오는 웹훅의 Standard Webhooks 서명(`whsec_` 비밀 · `v1,` HMAC-SHA256 · 5분 · 시간이 일정한 견주기) |
 | `outbound.ts` | 밖으로 알리는 배포 사건의 갈고리(`onDeploymentEvent`). 보내는 일은 듣는 쪽이 한다 |
@@ -60,5 +65,8 @@ Agent SDK 어댑터입니다. 실물 세션과 녹취 재생이 같은 사건(`@
 - ⚠ **앱 이벤트는 구독(`pending`)을 장부에 먼저 적고 `events/subscribe` 를 보낸다.** 앱이 구독을 받기 전에 콜백으로 확인 요청을 보내기
   때문이다. 깨운 실행은 웹훅 실행이고 `source` 에 앱과 사건이 남는다. 사건의 data 는 말이 아니라 `app-event.json` 으로 붙인다
   (`docs/decisions/2026-11-05-앱이-배포를-깨우는-길은-MCP-Events-의-웹훅-하나다.md`).
+- ⚠ **시스템 도구는 배포가 연 세션에만 붙고, 서버 이름 `os` 는 커널이 쓴다.** 정의나 앱이 같은 이름을 적어도 `os` 가 이긴다(`real.ts` 의
+  `toolOptions`). 묻지 않는 것은 읽기만 하는 도구뿐이고, 들어온 값은 SDK 의 zod 검사를 지났어도 Effect Schema 로 다시 확인한다
+  (`docs/decisions/2026-11-05-시스템-도구는-SDK-의-프로세스-안-MCP-서버로-붙이고-채널-요약은-드라이브에-둔다.md`).
 - ⚠ **템플릿은 부른 설정의 조직에서 읽고, 넣는 것은 모두 넣는 조직의 설정으로 만든다.** 넣는 동안 세션은 열지 않는다. 팀원의 소개는
   결과에 싣기만 하고 팀 채널에 올리는 일은 화면이 한다(`docs/decisions/2026-11-05-팀-템플릿-v0-의-모양.md`).
