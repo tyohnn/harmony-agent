@@ -1,0 +1,248 @@
+import {
+    acceptedModes,
+    failure,
+    initializeResult,
+    nextMode,
+    progress,
+    reply,
+    type DisplayMode,
+    type HostAction,
+    type RequestId,
+} from "@os-playground/apps";
+import type { CallWidget } from "@os-playground/session";
+
+import { callTool, fileDownloadUrl, readResource, uploadWidgetFile, widgetList, widgetRequest, type Outcome, type WidgetResource } from "@/lib/appsApi";
+
+import { initialMessages, type FrameSnapshot } from "./frameSync";
+import type { WidgetHost } from "./WidgetStage";
+
+/**
+ * 화면이 보낸 일 하나를 호스트의 일로 옮긴다. `WidgetFrame` 이 다리에서 읽은 일(`readAction`)을 여기에 넘긴다.
+ *
+ * ⚠ **화면이 부른 도구는 진행을 받는다(7b).** 화면이 `_meta.progressToken` 을 주었으면 앱 서버의 진행을 `notifications/progress` 로
+ *    건네고, 앱이 알리지 않는 동안에는 10초마다 진행을 보내 화면의 SDK 가 기다림을 끝내지 않게 한다(ext-apps 의 `callServerTool` 이
+ *    `resetTimeoutOnProgress` 로 기다린다). 화면이 `notifications/cancelled` 를 보내면 그 요청을 끊고 답하지 않는다(MCP 의 취소).
+ * ⚠ 모달 안의 화면(`variant.kind === "modal"`)이 닫기를 부르면 모달을 닫는다. 표시 방식은 바꾸지 않는다.
+ * ⚠ 화면 상태는 250ms 모아 한 번 저장한다. ChatGPT 문서가 상호작용마다 부르라고 해서 자주 온다.
+ */
+export const INLINE_MAX = 560;
+
+const INLINE_MIN = 96;
+
+const HEARTBEAT_MS = 10_000;
+
+export type FrameVariant = { readonly kind: "main" } | { readonly kind: "modal"; readonly uri: string; readonly params?: unknown };
+
+/** iframe 하나의 값. 화면을 다시 띄우면(다른 자리로 옮기면) 새로 선다 */
+export interface Live
+{
+    /** 화면이 `ui/initialize` 에서 받는다고 적은 표시 방식 */
+    initModes?: ReadonlyArray<DisplayMode>;
+    initialized: boolean;
+    /** 프록시에 화면의 HTML 을 보냈는지. 한 번만 보낸다 */
+    delivered: boolean;
+    /** 화면이 지금 아는 값. 문서를 지을 때 처음 정하고, 바뀐 값을 보낼 때마다 고친다 */
+    shown?: FrameSnapshot;
+    timer?: ReturnType<typeof setTimeout>;
+    /** 도는 도구 호출. 화면이 멈추면 끊는다 */
+    readonly calls: Map<string, AbortController>;
+}
+
+export interface ActionContext
+{
+    readonly post: (message: unknown) => void;
+    readonly live: Live;
+    readonly host: WidgetHost;
+    readonly toolUseId: string;
+    readonly widget: CallWidget;
+    readonly got: WidgetResource;
+    readonly mode: DisplayMode;
+    readonly theme: "light" | "dark";
+    readonly locale: string;
+    readonly variant: FrameVariant;
+    readonly snapshot: () => FrameSnapshot;
+    readonly setHeight: (height: number) => void;
+}
+
+const answer = async <T>(context: ActionContext, id: RequestId, work: Promise<Outcome<T>>, shape: (value: T) => unknown): Promise<void> =>
+{
+    const result = await work;
+
+    context.post(result.ok ? reply(id, shape(result.value)) : failure(id, -32000, result.error));
+};
+
+/** 화면이 부른 도구. 진행을 건네고, 앱이 알리지 않는 동안에는 기다림이 끝나지 않게 진행을 보낸다 */
+const callWithProgress = async (context: ActionContext, action: Extract<HostAction, { kind: "call-tool" }>): Promise<void> =>
+{
+    const controller = new AbortController();
+    const key = String(action.id);
+    const token = action.progressToken;
+    let heard = false;
+    let beats = 0;
+    const beat = token === undefined ? undefined : setInterval(() =>
+    {
+        if (!heard)
+        {
+            beats += 1;
+            context.post(progress(token, beats));
+        }
+    }, HEARTBEAT_MS);
+
+    context.live.calls.set(key, controller);
+
+    const result = await callTool(context.widget.appId, action.name, action.arguments, context.host.sessionId, {
+        locale: context.locale,
+        signal: controller.signal,
+        onProgress: (step) =>
+        {
+            heard = true;
+
+            if (token !== undefined)
+            {
+                context.post(progress(token, step.progress, step.total, step.message));
+            }
+        },
+    });
+
+    clearInterval(beat);
+    context.live.calls.delete(key);
+
+    if (result !== "cancelled")
+    {
+        context.post(result.ok ? reply(action.id, result.value) : failure(action.id, -32000, result.error));
+    }
+};
+
+export const runAction = async (action: HostAction, context: ActionContext): Promise<void> =>
+{
+    const { post, live, host, toolUseId, widget, got, mode, variant } = context;
+    const { sessionId } = host;
+
+    switch (action.kind)
+    {
+        case "initialize":
+            live.initModes = action.displayModes;
+            live.initialized = false;
+            host.declare(toolUseId, acceptedModes(action.displayModes, got.meta));
+            post(reply(action.id, initializeResult({
+                toolUseId,
+                tool: { name: widget.tool },
+                theme: context.theme,
+                displayMode: mode,
+                maxHeight: INLINE_MAX,
+                locale: context.locale,
+                timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+                permissions: got.sandbox.permissions,
+            })));
+
+            return;
+        case "initialized":
+            live.initialized = true;
+
+            for (const message of initialMessages(context.snapshot()))
+            {
+                post(message);
+            }
+
+            return;
+        case "ping":
+            post(reply(action.id, {}));
+
+            return;
+        case "call-tool":
+            return callWithProgress(context, action);
+        case "cancel":
+            live.calls.get(String(action.requestId))?.abort();
+
+            return;
+        case "list-tools":
+            return answer(context, action.id, widgetList(widget.appId, "tools"), (value) => value);
+        case "list-resources":
+            return answer(context, action.id, widgetList(widget.appId, "resources"), (value) => value);
+        case "list-templates":
+            return answer(context, action.id, widgetList(widget.appId, "templates"), (value) => value);
+        case "read-resource":
+            return answer(context, action.id, readResource(widget.appId, action.uri, sessionId), (read) => ({
+                contents: [{ uri: action.uri, mimeType: read.mimeType ?? "text/html", text: read.html, ...(read.meta === undefined ? {} : { _meta: read.meta }) }],
+            }));
+        case "send-message":
+            return answer(context, action.id, widgetRequest(sessionId, toolUseId, { action: "message", text: action.text }), () => ({}));
+        case "model-context":
+            return answer(context, action.id, widgetRequest(sessionId, toolUseId, { action: "context", text: action.text }), () => ({}));
+        case "upload-file":
+            return answer(context, action.id, uploadWidgetFile(sessionId, toolUseId, { name: action.name, mimeType: action.mimeType, data: action.data }), (value) => value);
+        case "file-url":
+            return answer(context, action.id, fileDownloadUrl(sessionId, action.fileId), (value) => value);
+        case "select-files":
+            post(reply(action.id, await host.pickFiles()));
+
+            return;
+        case "request-modal":
+            host.openModal({ toolUseId, widget, uri: action.template ?? (variant.kind === "modal" ? variant.uri : widget.resourceUri), ...(action.params === undefined ? {} : { params: action.params }) });
+            post(reply(action.id, {}));
+
+            return;
+        case "display-mode":
+        {
+            const next = variant.kind === "modal" ? mode : nextMode(action.mode, acceptedModes(live.initModes, got.meta), mode);
+
+            post(reply(action.id, { mode: next }));
+
+            if (variant.kind === "main")
+            {
+                host.setMode(toolUseId, next);
+            }
+
+            return;
+        }
+        case "open-link":
+            window.open(action.url, "_blank", "noopener,noreferrer");
+            post(reply(action.id, {}));
+
+            return;
+        case "set-state":
+            // ⚠ 화면이 저장한 값은 화면이 이미 안다. 장부를 돌아온 같은 값을 다시 알리지 않게 `shown` 도 고친다
+            host.states.set(toolUseId, action.state);
+            live.shown = live.shown === undefined ? undefined : { ...live.shown, state: action.state };
+            clearTimeout(live.timer);
+            live.timer = setTimeout(() => void widgetRequest(sessionId, toolUseId, { action: "state", state: action.state }), 250);
+
+            return;
+        case "close":
+            if (variant.kind === "modal")
+            {
+                host.closeModal();
+            }
+            else
+            {
+                host.setMode(toolUseId, "inline");
+            }
+
+            if (action.id !== undefined)
+            {
+                post(reply(action.id, {}));
+            }
+
+            return;
+        case "size":
+            if (action.height !== undefined)
+            {
+                context.setHeight(Math.min(INLINE_MAX, Math.max(INLINE_MIN, Math.ceil(action.height))));
+            }
+
+            return;
+        case "log":
+            return;
+        case "invalid":
+            post(failure(action.id, -32602, action.message));
+
+            return;
+        case "unknown":
+            if (action.id !== undefined)
+            {
+                post(failure(action.id, -32601, "Method not found"));
+            }
+
+            return;
+    }
+};

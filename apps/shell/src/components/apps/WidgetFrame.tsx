@@ -1,0 +1,282 @@
+"use client";
+
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+
+import { acceptedModes, cspOf, openAiGlobals, readAction, resourceReady, SANDBOX_PROXY_READY, SESSION_META, teardown, VIEW_SANDBOX, type DisplayMode } from "@os-playground/apps";
+import type { CallWidget } from "@os-playground/session";
+
+import { readResource, type SessionGrant, type WidgetResource } from "@/lib/appsApi";
+
+import { frameUpdates, type FrameSnapshot } from "./frameSync";
+import { WIDGET_LABELS } from "./labels";
+import { widgetDocument } from "./openaiShim";
+import { INLINE_MAX, runAction, type FrameVariant, type Live } from "./widgetActions";
+import type { WidgetHost } from "./WidgetStage";
+
+/**
+ * 앱의 화면 하나. 서버가 지은 샌드박스 프록시(다른 출처)를 iframe 으로 띄우고, 프록시가 준비되면 화면의 HTML 을 한 번 넘긴다.
+ *
+ * ⚠ **창과 화면은 출처가 다르다(7b).** 프록시는 `<이름>.sandbox.localhost` 에서 서버가 CSP 머리와 함께 내고, 화면은 그 안쪽 iframe 에서
+ *    `allow-same-origin` 으로 제 출처의 저장소를 쓴다. 창은 그 출처에서 온 메시지만 듣고 그 출처로만 보낸다
+ *    (`docs/decisions/2026-11-05-화면은-앱마다-다른-하위-도메인의-샌드박스-프록시에-선다.md`).
+ * ⚠ **문서는 iframe 하나에 한 번만 짓고 한 번만 넘긴다.** 새 사건이 오면 대화를 다시 접어 `widget` 이 새 객체가 되는데, 그때마다
+ *    문서를 다시 지으면 화면이 다시 떠서 포커스와 화면 안의 상태를 잃는다. 바뀐 값은 `frameSync.ts` 의 메시지로 보낸다.
+ * ⚠ **다리는 하나다.** MCP Apps 화면의 메시지와 `window.openai` 흉내의 메시지를 같은 `readAction` 이 읽고 `runAction` 이 처리한다.
+ *    다리의 일은 `useEffectEvent` 로 지금의 값을 읽어서, 사건이 와도 듣는 함수를 다시 걸지 않는다.
+ * ⚠ 도구 답의 `_meta["os-playground/session"]` 에 그 세션을 읽는 열쇠를 더해 화면에 준다(MCP Apps 의 tool-result 와
+ *    `window.openai.toolResponseMetadata` 둘 다). 화면이 부른 도구에는 서버가 같은 열쇠를 싣는다.
+ * ⚠ 호스트는 화면이 `ui/notifications/initialized` 를 보내기 전에는 MCP Apps 알림을 보내지 않는다(명세). `window.openai` 흉내는
+ *    문서에 처음 값을 싣고 시작하므로 그 알림을 기다리지 않는다.
+ * ⚠ 화면을 내릴 때(대화와 크게 보기 사이를 옮기거나 세션을 떠날 때) `ui/resource-teardown` 을 보내고 답은 기다리지 않는다.
+ */
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
+
+const themeNow = (): "light" | "dark" => (document.documentElement.classList.contains("dark") ? "dark" : "light");
+
+const watchTheme = (changed: () => void): (() => void) =>
+{
+    const observer = new MutationObserver(changed);
+
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+
+    return () => observer.disconnect();
+};
+
+/** 창의 테마. `<html>` 의 `dark` 가 바뀌면 다시 그린다. 서버에서는 창의 기본값(어둡게)이다 */
+const useTheme = (): "light" | "dark" => useSyncExternalStore(watchTheme, themeNow, () => "dark");
+
+/** 화면에 알릴 말과 글의 지역. 브라우저의 것을 쓴다 */
+const localeNow = (): string => navigator.language === "" ? "ko-KR" : navigator.language;
+
+/** 도구의 답에 그 세션을 읽는 열쇠를 더한다. 답을 기다리는 화면이면 `undefined` 다 */
+const resultWith = (widget: CallWidget, grant: SessionGrant | undefined): Record<string, unknown> | undefined =>
+{
+    if (widget.pending === true)
+    {
+        return undefined;
+    }
+
+    const base = isRecord(widget.result) ? widget.result : {};
+    const meta = isRecord(base._meta) ? base._meta : {};
+
+    return grant === undefined ? base : { ...base, _meta: { ...meta, [SESSION_META]: grant } };
+};
+
+export interface FrameProps
+{
+    readonly host: WidgetHost;
+    readonly toolUseId: string;
+    readonly widget: CallWidget;
+    readonly mode: DisplayMode;
+    /** 모델이 아직 넣은 값을 쓰는 중이다 */
+    readonly inputPartial: boolean;
+    readonly variant: FrameVariant;
+}
+
+export function WidgetFrame({ host, toolUseId, widget, mode, inputPartial, variant }: FrameProps)
+{
+    const uri = variant.kind === "modal" ? variant.uri : widget.resourceUri;
+    const cacheKey = variant.kind === "modal" ? `${toolUseId} ${uri}` : toolUseId;
+    const frame = useRef<HTMLIFrameElement>(null);
+    const live = useRef<Live>({ initialized: false, delivered: false, calls: new Map() });
+    const [resource, setResource] = useState(() => host.resources.get(cacheKey) ?? null);
+    const [doc, setDoc] = useState<string | null>(null);
+    const [height, setHeight] = useState(240);
+    const theme = useTheme();
+    const state = host.states.has(toolUseId) ? host.states.get(toolUseId) : widget.state;
+    const { resources, sessionId, declare } = host;
+
+    const snapshotOf = (got: WidgetResource): FrameSnapshot =>
+    {
+        const result = resultWith(widget, got.grant);
+
+        return { theme, displayMode: mode, state, input: widget.input, inputPartial, ...(result === undefined ? {} : { result }), ...(widget.cancelled === undefined ? {} : { cancelled: widget.cancelled }) };
+    };
+
+    const post = (message: unknown): void =>
+    {
+        const origin = resource?.ok === true ? resource.value.sandbox.origin : undefined;
+
+        if (origin !== undefined)
+        {
+            frame.current?.contentWindow?.postMessage(message, origin);
+        }
+    };
+
+    useEffect(() =>
+    {
+        if (resource !== null)
+        {
+            return;
+        }
+
+        let alive = true;
+
+        void readResource(widget.appId, uri, sessionId).then((got) =>
+        {
+            resources.set(cacheKey, got);
+
+            if (alive)
+            {
+                setResource(got);
+            }
+        });
+
+        return () =>
+        {
+            alive = false;
+        };
+    }, [resources, sessionId, resource, cacheKey, widget.appId, uri]);
+
+    useEffect(() =>
+    {
+        if (resource !== null && resource.ok && variant.kind === "main")
+        {
+            declare(toolUseId, acceptedModes(live.current.initModes, resource.value.meta));
+        }
+    }, [declare, resource, toolUseId, variant.kind]);
+
+    const build = useEffectEvent((got: WidgetResource): string =>
+    {
+        const snapshot = snapshotOf(got);
+        const globals = openAiGlobals({ input: snapshot.input, result: snapshot.result ?? {}, state, theme, displayMode: mode, maxHeight: INLINE_MAX, locale: localeNow() });
+        const view = variant.kind === "modal" ? { view: { mode: "modal", ...(variant.params === undefined ? {} : { params: variant.params }) } } : {};
+
+        live.current.shown = snapshot;
+
+        // ⚠ CSP 는 프록시 문서의 HTTP 머리가 이미 걸었다. 문서 안의 meta CSP 는 같은 규칙을 한 번 더 건다
+        return widgetDocument(got.html, cspOf(got.meta), { ...globals, ...view });
+    });
+
+    // ⚠ 화면 틀이 오면 문서를 한 번 짓는다. 그 뒤로는 `resource` 가 바뀌지 않으므로 다시 짓지 않는다
+    useEffect(() =>
+    {
+        if (resource !== null && resource.ok && live.current.shown === undefined)
+        {
+            setDoc(build(resource.value));
+        }
+    }, [resource]);
+
+    const sync = useEffectEvent((): void =>
+    {
+        const shown = live.current.shown;
+
+        if (shown === undefined || resource === null || !resource.ok)
+        {
+            return;
+        }
+
+        const next = snapshotOf(resource.value);
+
+        for (const message of frameUpdates(shown, next, live.current.initialized))
+        {
+            post(message);
+        }
+
+        live.current.shown = next;
+    });
+
+    useEffect(() => sync(), [theme, mode, state, widget, inputPartial]);
+
+    const handle = useEffectEvent(async (data: unknown, got: WidgetResource): Promise<void> =>
+    {
+        if (isRecord(data) && data.method === SANDBOX_PROXY_READY)
+        {
+            // ⚠ 프록시가 다시 준비됐다고 해도 HTML 은 한 번만 넘긴다. 화면이 제 프록시를 다시 띄워 문서를 바꿔 넣지 못한다
+            if (!live.current.delivered && doc !== null)
+            {
+                live.current.delivered = true;
+                post(resourceReady(doc, got.sandbox.permissions));
+            }
+
+            return;
+        }
+
+        const action = readAction(data);
+
+        if (action !== undefined)
+        {
+            await runAction(action, {
+                post,
+                live: live.current,
+                host,
+                toolUseId,
+                widget,
+                got,
+                mode,
+                theme,
+                locale: localeNow(),
+                variant,
+                snapshot: () => live.current.shown ?? snapshotOf(got),
+                setHeight,
+            });
+        }
+    });
+
+    useEffect(() =>
+    {
+        if (resource === null || !resource.ok)
+        {
+            return;
+        }
+
+        const got = resource.value;
+        const listener = (event: MessageEvent): void =>
+        {
+            const target = frame.current?.contentWindow;
+
+            if (target !== null && target !== undefined && event.source === target && event.origin === got.sandbox.origin)
+            {
+                void handle(event.data, got);
+            }
+        };
+
+        window.addEventListener("message", listener);
+
+        return () => window.removeEventListener("message", listener);
+    }, [resource]);
+
+    // ⚠ 요소를 지우기 전에 부르도록 레이아웃 효과의 정리에서 보낸다. 그때는 iframe 이 아직 문서에 있다. 도는 도구 호출도 끊는다
+    useLayoutEffect(() =>
+    {
+        const current = live.current;
+        const origin = resource?.ok === true ? resource.value.sandbox.origin : undefined;
+
+        return () =>
+        {
+            current.calls.forEach((controller) => controller.abort());
+
+            if (origin !== undefined)
+            {
+                frame.current?.contentWindow?.postMessage(teardown(`teardown:${toolUseId}`), origin);
+            }
+        };
+    }, [toolUseId, resource]);
+
+    if (resource !== null && !resource.ok)
+    {
+        return <p className="text-[length:var(--ui-text-xs)] text-destructive">{WIDGET_LABELS.failed} {resource.error}</p>;
+    }
+
+    if (doc === null || resource === null)
+    {
+        return <div className="flex h-40 items-center justify-center rounded-lg border border-border bg-muted/40 text-[length:var(--ui-text-xs)] text-muted-foreground">{WIDGET_LABELS.loading}</div>;
+    }
+
+    const sandbox = resource.value.sandbox;
+    // ⚠ 화면이 테두리를 마다하면(`prefersBorder: false`) 테두리와 바탕을 두지 않는다. 적지 않았으면 창이 테두리를 둔다
+    const framed = sandbox.prefersBorder !== false;
+
+    return (
+        <iframe
+            ref={frame}
+            title={resource.value.name ?? widget.tool}
+            src={sandbox.url}
+            sandbox={VIEW_SANDBOX}
+            {...(sandbox.allow === "" ? {} : { allow: sandbox.allow })}
+            data-border={framed ? "true" : "false"}
+            className={mode === "inline" && variant.kind === "main" ? (framed ? "w-full rounded-lg border border-border bg-card" : "w-full") : "min-h-0 w-full flex-1 bg-card"}
+            style={mode === "inline" && variant.kind === "main" ? { height } : undefined}
+        />
+    );
+}

@@ -10,7 +10,8 @@
  * ⚠ MCP Apps 화면에도 심는다. ChatGPT 도 MCP Apps 화면에 `window.openai` 를 확장으로 준다. 응답의 번호는 `openai:` 로 시작해
  *    화면 자신의 MCP 클라이언트가 보낸 요청과 섞이지 않는다.
  * ⚠ 값이 바뀌면 호스트가 `openai/set_globals` 알림을 보내고, 흉내는 값을 싣고 `openai:set_globals` 사건(`detail.globals`)을 낸다.
- * ⚠ ChatGPT 만의 파일 · 결제 · 모달(`uploadFile` · `requestCheckout` · `requestModal` 등)은 두지 않는다. 화면은 있는지 보고 쓴다.
+ * ⚠ ChatGPT 의 파일과 모달(`uploadFile` · `selectFiles` · `getFileDownloadUrl` · `requestModal`)은 `openai/` 이름의 요청으로 보낸다(7b).
+ *    `uploadFile` 은 파일을 base64 로 읽어 싣는다. 다리의 메시지를 늘 JSON 으로 두려는 것이다. 결제(`requestCheckout`)는 두지 않는다.
  * ⚠ `callTool` 의 답 모양은 문서에 없다. CallToolResult 에 글을 모은 `result` 를 더해 돌려준다(`docs/findings.md`).
  */
 export const OPENAI_SHIM = String.raw`
@@ -82,6 +83,45 @@ openai.notifyIntrinsicHeight = function (height) { notify("ui/notifications/size
 openai.requestClose = function () { return request("openai/requestClose", {}).then(function () { return undefined; }); };
 
 openai.setOpenInAppUrl = function () { return undefined; };
+
+function readBase64(file)
+{
+    return new Promise(function (resolve, reject)
+    {
+        var reader = new window.FileReader();
+
+        reader.onload = function () { var text = String(reader.result || ""); resolve(text.slice(text.indexOf(",") + 1)); };
+        reader.onerror = function () { reject(new Error("File read failed")); };
+        reader.readAsDataURL(file);
+    });
+}
+
+openai.uploadFile = function (file)
+{
+    if (!file || typeof file.name !== "string")
+    {
+        return Promise.reject(new Error("Invalid file"));
+    }
+
+    return readBase64(file).then(function (data)
+    {
+        return request("openai/uploadFile", { name: file.name, mimeType: file.type || "application/octet-stream", data: data });
+    }).then(function (result) { return { fileId: result && result.fileId }; });
+};
+
+openai.selectFiles = function () { return request("openai/selectFiles", {}); };
+
+openai.getFileDownloadUrl = function (options)
+{
+    return request("openai/getFileDownloadUrl", { fileId: String((options && options.fileId) || "") }).then(function (result) { return { downloadUrl: result && result.downloadUrl }; });
+};
+
+openai.requestModal = function (options)
+{
+    var given = options || {};
+
+    return request("openai/requestModal", Object.assign({}, given.template === undefined ? {} : { template: given.template }, given.params === undefined ? {} : { params: given.params })).then(function () { return undefined; });
+};
 
 window.openai = openai;
 

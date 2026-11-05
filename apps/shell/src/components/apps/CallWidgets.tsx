@@ -11,7 +11,7 @@ import { AppWidget } from "./AppWidget";
  */
 export function CallWidgets({ calls }: { readonly calls: ReadonlyArray<Call> })
 {
-    const widgets = calls.flatMap((call) => (call.widget === undefined ? [] : [{ id: call.id, widget: call.widget }]));
+    const widgets = calls.flatMap((call) => (call.widget === undefined ? [] : [{ id: call.id, widget: call.widget, inputPartial: call.inputPartial === true }]));
 
     if (widgets.length === 0)
     {
@@ -20,7 +20,7 @@ export function CallWidgets({ calls }: { readonly calls: ReadonlyArray<Call> })
 
     return (
         <div className="flex flex-col gap-3 pt-2">
-            {widgets.map(({ id, widget }) => <AppWidget key={id} toolUseId={id} widget={widget} />)}
+            {widgets.map(({ id, widget, inputPartial }) => <AppWidget key={id} toolUseId={id} widget={widget} inputPartial={inputPartial} />)}
         </div>
     );
 }

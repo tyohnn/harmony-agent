@@ -10,4 +10,5 @@ export const WIDGET_LABELS = {
     toFullscreen: "크게 보기",
     close: "닫기",
     stateFailed: "화면 상태를 저장하지 못했어요.",
+    pick: { title: "파일 고르기", empty: "이 대화에 올린 파일이 없어요.", choose: "고르기", cancel: "취소" },
 } as const;

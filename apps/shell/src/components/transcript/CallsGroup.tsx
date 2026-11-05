@@ -6,6 +6,7 @@ import { hasPending, needsGroup, ToolCallRow, ToolCalls, type ToolCall } from "@
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@os-playground/ui/components/collapsible";
 import { ChevronDown } from "@os-playground/ui/icons";
 import { cn } from "@os-playground/ui/lib/utils";
+import { invocationTextOf } from "@os-playground/apps";
 import { callsSummary, describeCall, formatInput, type Call } from "@os-playground/session";
 
 import { lineCounts } from "@/lib/background";
@@ -19,7 +20,17 @@ import { lineCounts } from "@/lib/background";
  *    머리의 여백과 글씨와 셰브런은 블록의 머리와 같게 둔다. 블록이 바뀌면 이 머리도 함께 맞춘다.
  * ⚠ 호출이 하나면 묶지 않고 블록이 줄 하나로 그린다(블록의 `needsGroup`). 멈춰 선 호출이 섞이면 처음부터 펴 둔다(`hasPending`).
  * ⚠ 하위 에이전트의 페이지도 이 묶음을 쓴다. 그 페이지는 읽기만 하므로 이 조각은 콜백을 받지 않는다.
+ * ⚠ 앱의 도구는 도구 설명이 적은 글로 줄을 세운다. 도는 동안은 `openai/toolInvocation/invoking`, 끝나면 `invoked` 다(ChatGPT 와 같다).
+ *    적지 않았으면 다른 도구와 같은 한 줄이다(7b).
  */
+const labelOf = (call: Call): string =>
+{
+    const meta = call.app?.toolMeta ?? call.widget?.toolMeta;
+    const phase = call.status === "running" ? "invoking" : call.status === "succeeded" ? "invoked" : undefined;
+
+    return (phase === undefined ? undefined : invocationTextOf(meta, phase)) ?? describeCall(call.name, call.input);
+};
+
 const toToolCall = (call: Call): ToolCall =>
 {
     const intent = call.input["description"];
@@ -27,7 +38,7 @@ const toToolCall = (call: Call): ToolCall =>
     return {
         id: call.id,
         name: call.name,
-        label: describeCall(call.name, call.input),
+        label: labelOf(call),
         ...(typeof intent === "string" && intent !== "" ? { intent } : {}),
         status: call.status,
         input: formatInput(call.input),

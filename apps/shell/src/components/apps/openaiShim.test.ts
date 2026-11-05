@@ -102,6 +102,33 @@ describe("window.openai 흉내", () =>
         send({ jsonrpc: "2.0", id: "openai:1", error: { code: -32000, message: "없는 도구예요" } });
         await expect(answer).rejects.toThrow("없는 도구예요");
     });
+
+    it("selectFiles · getFileDownloadUrl · requestModal 은 openai/ 이름의 요청으로 나가고 ChatGPT 의 답 모양으로 돌려준다", async () =>
+    {
+        const { openai, posted, send } = run({});
+        const picked = openai.selectFiles();
+        const url = openai.getFileDownloadUrl({ fileId: "file_1" });
+        const modal = openai.requestModal({ template: "ui://todo/detail.html", params: { id: "c1" } });
+
+        expect(posted.map((message) => [message.method, message.params])).toEqual([
+            ["openai/selectFiles", {}],
+            ["openai/getFileDownloadUrl", { fileId: "file_1" }],
+            ["openai/requestModal", { template: "ui://todo/detail.html", params: { id: "c1" } }],
+        ]);
+        send({ jsonrpc: "2.0", id: "openai:1", result: [{ fileId: "file_1", fileName: "memo.txt", mimeType: "text/plain" }] });
+        send({ jsonrpc: "2.0", id: "openai:2", result: { downloadUrl: "https://os.local/api/files/file_1" } });
+        send({ jsonrpc: "2.0", id: "openai:3", result: {} });
+        await expect(picked).resolves.toEqual([{ fileId: "file_1", fileName: "memo.txt", mimeType: "text/plain" }]);
+        await expect(url).resolves.toEqual({ downloadUrl: "https://os.local/api/files/file_1" });
+        await expect(modal).resolves.toBeUndefined();
+    });
+
+    it("uploadFile 은 파일 없이 부르면 거절한다. 파일은 base64 로 읽어 openai/uploadFile 로 보낸다", async () =>
+    {
+        const { openai } = run({});
+
+        await expect(openai.uploadFile(undefined)).rejects.toThrow("Invalid file");
+    });
 });
 
 describe("화면의 문서", () =>

@@ -3,8 +3,12 @@
 import { createContext, useCallback, useMemo, useState, type ReactNode } from "react";
 
 import type { DisplayMode } from "@os-playground/apps";
+import type { CallWidget } from "@os-playground/session";
 
-import type { Outcome, WidgetResource } from "@/lib/appsApi";
+import { sessionFiles, type Outcome, type SessionFile, type WidgetResource } from "@/lib/appsApi";
+
+import { FilePicker } from "./FilePicker";
+import { WidgetModal } from "./WidgetModal";
 
 /**
  * 앱 화면이 서는 무대. 대화를 감싸고, 크게 본 화면과 작은 창이 대화 위에 뜨는 층을 갖는다.
@@ -15,7 +19,23 @@ import type { Outcome, WidgetResource } from "@/lib/appsApi";
  *    때는 다시 뜨지 않는다(`AppWidget.tsx`).
  * ⚠ 크게 본 화면과 작은 창은 하나씩만 둔다. 새 화면이 그 자리를 달라고 하면 앞의 것은 대화로 돌아간다.
  * ⚠ 화면이 받는다고 적은 표시 방식(`acceptedOf`)은 화면이 다시 떠도 남는다. 사람이 누르는 단추가 그 방식만 세운다.
+ * ⚠ 화면이 연 모달(`window.openai.requestModal`)과 파일 고르기(`selectFiles`)는 창이 갖는 대화 상자다. 하나씩만 뜬다(7b).
  */
+export interface ModalRequest
+{
+    readonly toolUseId: string;
+    readonly widget: CallWidget;
+    /** 모달에 띄울 화면 틀. 화면이 주지 않았으면 그 화면의 틀이다 */
+    readonly uri: string;
+    readonly params?: unknown;
+}
+
+interface Picking
+{
+    readonly files: ReadonlyArray<SessionFile>;
+    readonly resolve: (files: ReadonlyArray<SessionFile>) => void;
+}
+
 export interface WidgetHost
 {
     readonly sessionId: string;
@@ -29,6 +49,10 @@ export interface WidgetHost
     readonly acceptedOf: (toolUseId: string) => ReadonlyArray<DisplayMode>;
     readonly declare: (toolUseId: string, modes: ReadonlyArray<DisplayMode>) => void;
     readonly overlay: HTMLDivElement | null;
+    readonly openModal: (request: ModalRequest) => void;
+    readonly closeModal: () => void;
+    /** 세션의 파일에서 고르게 한다. 고르지 않고 닫으면 빈 목록이다 */
+    readonly pickFiles: () => Promise<ReadonlyArray<SessionFile>>;
 }
 
 const NONE: ReadonlyArray<DisplayMode> = [];
@@ -42,9 +66,18 @@ export function WidgetStage({ sessionId, children }: { readonly sessionId: strin
     const [states] = useState(() => new Map<string, unknown>());
     const [resources] = useState(() => new Map<string, Outcome<WidgetResource>>());
     const [accepted, setAccepted] = useState<ReadonlyMap<string, ReadonlyArray<DisplayMode>>>(new Map());
+    const [modal, setModal] = useState<ModalRequest | null>(null);
+    const [picking, setPicking] = useState<Picking | null>(null);
 
     const declare = useCallback((toolUseId: string, modes: ReadonlyArray<DisplayMode>) => setAccepted((current) =>
         (current.get(toolUseId) ?? NONE).join() === modes.join() ? current : new Map([...current, [toolUseId, modes]])), []);
+
+    const pickFiles = useCallback(async (): Promise<ReadonlyArray<SessionFile>> =>
+    {
+        const files = await sessionFiles(sessionId);
+
+        return new Promise((resolve) => setPicking({ files, resolve }));
+    }, [sessionId]);
 
     const host = useMemo<WidgetHost>(() => ({
         sessionId,
@@ -65,7 +98,16 @@ export function WidgetStage({ sessionId, children }: { readonly sessionId: strin
         acceptedOf: (toolUseId) => accepted.get(toolUseId) ?? NONE,
         declare,
         overlay,
-    }), [sessionId, modes, overlay, states, resources, accepted, declare]);
+        openModal: setModal,
+        closeModal: () => setModal(null),
+        pickFiles,
+    }), [sessionId, modes, overlay, states, resources, accepted, declare, pickFiles]);
+
+    const finishPicking = (files: ReadonlyArray<SessionFile>): void =>
+    {
+        picking?.resolve(files);
+        setPicking(null);
+    };
 
     return (
         <WidgetHostContext value={host}>
@@ -73,6 +115,8 @@ export function WidgetStage({ sessionId, children }: { readonly sessionId: strin
                 {children}
                 <div ref={setOverlay} data-slot="widget-overlay" className="pointer-events-none absolute inset-0 z-20" />
             </div>
+            {modal === null ? null : <WidgetModal host={host} request={modal} />}
+            {picking === null ? null : <FilePicker files={picking.files} onDone={finishPicking} />}
         </WidgetHostContext>
     );
 }

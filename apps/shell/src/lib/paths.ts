@@ -106,6 +106,14 @@ export const paths = {
     notificationApi: (id: string): string => `/api/inbox/${enc(id)}`,
     /** 화면이 세션에 하는 일(말 보내기 · 문맥 붙이기 · 화면 상태) */
     widgetApi: (sessionId: string, toolUseId: string): string => `/api/sessions/${enc(sessionId)}/widgets/${enc(toolUseId)}`,
+    /** 화면이 묻는 앱 서버의 목록(`tools` · `resources` · `templates`) */
+    appListsApi: (appId: string, kind: "tools" | "resources" | "templates"): string => `/api/apps/${enc(appId)}/lists?kind=${kind}`,
+    /** 화면이 올리는 파일 */
+    widgetFilesApi: (sessionId: string, toolUseId: string): string => `/api/sessions/${enc(sessionId)}/widgets/${enc(toolUseId)}/files`,
+    /** 세션의 파일(사람이 붙인 것과 화면이 올린 것) */
+    sessionAttachmentsApi: (sessionId: string): string => `/api/sessions/${enc(sessionId)}/attachments`,
+    /** 세션의 파일 하나를 내려받는 서명한 주소 */
+    attachmentUrlApi: (sessionId: string, fileId: string): string => `/api/sessions/${enc(sessionId)}/attachments/${enc(fileId)}/url`,
     teamsApi: (): string => "/api/teams",
     teamApi: (id: string): string => `/api/teams/${enc(id)}`,
     teamMembersApi: (id: string): string => `/api/teams/${enc(id)}/members`,

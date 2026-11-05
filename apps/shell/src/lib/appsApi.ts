@@ -14,6 +14,16 @@ export interface SessionGrant
     readonly messagesUrl: string;
 }
 
+/** 화면이 설 샌드박스 프록시. 서버가 주소를 짓고 서명한다(`widgetSandbox`) */
+export interface WidgetSandbox
+{
+    readonly url: string;
+    readonly origin: string;
+    readonly allow: string;
+    readonly permissions: Readonly<Record<string, Record<string, never>>>;
+    readonly prefersBorder?: boolean;
+}
+
 export interface WidgetResource
 {
     readonly html: string;
@@ -21,6 +31,14 @@ export interface WidgetResource
     readonly meta?: unknown;
     readonly name?: string;
     readonly grant?: SessionGrant;
+    readonly sandbox: WidgetSandbox;
+}
+
+export interface SessionFile
+{
+    readonly fileId: string;
+    readonly fileName: string;
+    readonly mimeType: string;
 }
 
 export type Outcome<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly error: string };
@@ -46,6 +64,18 @@ const json = (body: unknown): RequestInit => ({ method: "POST", headers: { "cont
 
 const isGrant = (value: unknown): value is SessionGrant => isRecord(value) && typeof value.id === "string" && typeof value.token === "string" && typeof value.messagesUrl === "string";
 
+const sandboxOf = (value: unknown): WidgetSandbox | undefined =>
+{
+    if (!isRecord(value) || typeof value.url !== "string" || typeof value.origin !== "string" || typeof value.allow !== "string")
+    {
+        return undefined;
+    }
+
+    const permissions = isRecord(value.permissions) ? Object.fromEntries(Object.keys(value.permissions).map((key) => [key, {}])) : {};
+
+    return { url: value.url, origin: value.origin, allow: value.allow, permissions, ...(typeof value.prefersBorder === "boolean" ? { prefersBorder: value.prefersBorder } : {}) };
+};
+
 /** 앱 서버의 화면 틀과, 세션을 주면 그 세션을 읽는 열쇠 */
 export const readResource = async (appId: string, uri: string, sessionId: string): Promise<Outcome<WidgetResource>> =>
 {
@@ -57,8 +87,9 @@ export const readResource = async (appId: string, uri: string, sessionId: string
     }
 
     const body = got.value;
+    const sandbox = isRecord(body) ? sandboxOf(body.sandbox) : undefined;
 
-    return isRecord(body) && typeof body.html === "string"
+    return isRecord(body) && typeof body.html === "string" && sandbox !== undefined
         ? {
             ok: true,
             value: {
@@ -67,14 +98,144 @@ export const readResource = async (appId: string, uri: string, sessionId: string
                 ...(body.meta === undefined ? {} : { meta: body.meta }),
                 ...(typeof body.name === "string" ? { name: body.name } : {}),
                 ...(isGrant(body.grant) ? { grant: body.grant } : {}),
+                sandbox,
             },
         }
         : { ok: false, error: "앱 화면을 읽지 못했어요." };
 };
 
-/** 화면이 부른 도구를 그 앱 서버로 넘긴다. 답은 MCP 의 CallToolResult 그대로다 */
-export const callTool = async (appId: string, name: string, args: Readonly<Record<string, unknown>>, sessionId: string): Promise<Outcome<unknown>> =>
-    request(paths.appToolsApi(appId), json({ name, arguments: args, sessionId }));
+export interface ToolProgress
+{
+    readonly progress: number;
+    readonly total?: number;
+    readonly message?: string;
+}
+
+export interface CallOptions
+{
+    readonly locale: string;
+    readonly signal: AbortSignal;
+    readonly onProgress: (progress: ToolProgress) => void;
+}
+
+const progressOf = (line: Record<string, unknown>): ToolProgress | undefined =>
+    typeof line.progress === "number"
+        ? { progress: line.progress, ...(typeof line.total === "number" ? { total: line.total } : {}), ...(typeof line.message === "string" ? { message: line.message } : {}) }
+        : undefined;
+
+/** 흘러온 NDJSON 한 줄을 읽는다. 진행이면 알리고, 끝이면 결과를 돌려준다 */
+const lineOf = (text: string, options: CallOptions): Outcome<unknown> | undefined =>
+{
+    let line: unknown;
+
+    try
+    {
+        line = JSON.parse(text);
+    }
+    catch
+    {
+        return undefined;
+    }
+
+    if (!isRecord(line))
+    {
+        return undefined;
+    }
+
+    switch (line.type)
+    {
+        case "progress":
+        {
+            const progress = progressOf(line);
+
+            if (progress !== undefined)
+            {
+                options.onProgress(progress);
+            }
+
+            return undefined;
+        }
+        case "result":
+            return { ok: true, value: line.result };
+        case "error":
+            return { ok: false, error: typeof line.error === "string" ? line.error : "앱에 닿지 않아요." };
+        default:
+            return undefined;
+    }
+};
+
+/**
+ * 화면이 부른 도구를 그 앱 서버로 넘긴다. 답은 MCP 의 CallToolResult 그대로다.
+ *
+ * ⚠ 답을 NDJSON 으로 흘려 받아 진행을 알린다. `signal` 로 끊으면 서버도 앱 서버에 보낸 호출을 끊는다. 끊은 호출은 `cancelled` 다.
+ */
+export const callTool = async (appId: string, name: string, args: Readonly<Record<string, unknown>>, sessionId: string, options: CallOptions): Promise<Outcome<unknown> | "cancelled"> =>
+{
+    try
+    {
+        const response = await fetch(paths.appToolsApi(appId), { ...json({ name, arguments: args, sessionId, locale: options.locale, userAgent: navigator.userAgent, stream: true }), signal: options.signal });
+
+        if (!response.ok || response.body === null)
+        {
+            const body: unknown = await response.json().catch(() => null);
+
+            return { ok: false, error: isRecord(body) && typeof body.error === "string" ? body.error : "앱에 닿지 않아요." };
+        }
+
+        const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+        let buffer = "";
+
+        for (;;)
+        {
+            const { done, value } = await reader.read();
+
+            buffer += value ?? "";
+
+            const lines = buffer.split("\n");
+
+            buffer = lines.pop() ?? "";
+
+            for (const text of lines)
+            {
+                const outcome = lineOf(text, options);
+
+                if (outcome !== undefined)
+                {
+                    return outcome;
+                }
+            }
+
+            if (done)
+            {
+                return lineOf(buffer, options) ?? { ok: false, error: "앱에 닿지 않아요." };
+            }
+        }
+    }
+    catch
+    {
+        return options.signal.aborted ? "cancelled" : { ok: false, error: "앱에 닿지 않아요." };
+    }
+};
+
+/** 화면이 묻는 앱 서버의 목록 */
+export const widgetList = async (appId: string, kind: "tools" | "resources" | "templates"): Promise<Outcome<unknown>> => request(paths.appListsApi(appId, kind));
+
+/** 화면이 올린 파일을 그 세션의 첨부로 둔다 */
+export const uploadWidgetFile = async (sessionId: string, toolUseId: string, file: { readonly name: string; readonly mimeType: string; readonly data: string }): Promise<Outcome<unknown>> =>
+    request(paths.widgetFilesApi(sessionId, toolUseId), json(file));
+
+/** 세션의 파일 하나를 내려받는 서명한 주소 */
+export const fileDownloadUrl = async (sessionId: string, fileId: string): Promise<Outcome<unknown>> => request(paths.attachmentUrlApi(sessionId, fileId), { method: "POST" });
+
+/** 세션의 파일. 화면의 `selectFiles` 가 고를 목록이다 */
+export const sessionFiles = async (sessionId: string): Promise<ReadonlyArray<SessionFile>> =>
+{
+    const got = await request(paths.sessionAttachmentsApi(sessionId));
+    const files = got.ok && isRecord(got.value) && Array.isArray(got.value.files) ? got.value.files : [];
+
+    return files.flatMap((file: unknown): ReadonlyArray<SessionFile> =>
+        (isRecord(file) && typeof file.fileId === "string" && typeof file.fileName === "string" && typeof file.mimeType === "string" ? [{ fileId: file.fileId, fileName: file.fileName, mimeType: file.mimeType }] : []));
+};
 
 export type WidgetRequest =
     | { readonly action: "message"; readonly text: string }
