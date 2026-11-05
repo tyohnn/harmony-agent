@@ -125,6 +125,7 @@ describe("스레드에 서는 코디네이터의 말", () =>
 
         expect(threads.get("m1")).toEqual({
             status: "finished",
+            since: "2026-11-05T05:00:00.000Z",
             lines: [
                 { at: "2026-11-05T05:00:00.000Z", role: "human", who: "민지", text: "이번 주 할 일을 정리해 줘" },
                 { at: "2026-11-05T05:00:02.000Z", role: "coordinator", who: "팀장", text: "세 가지예요." },
@@ -146,7 +147,7 @@ describe("스레드에 서는 코디네이터의 말", () =>
         const failed = coordinatorThreads(timeline([{ kind: "user.said", text: "정리해 줘", inbound: fromMinji }, { kind: "session.failed", message: "멈췄어요" }]), "팀장");
 
         expect(running.get("m1")?.status).toBe("running");
-        expect(running.get("m2")).toEqual({ status: "queued", lines: [] });
+        expect(running.get("m2")).toEqual({ status: "queued", since: "2026-11-05T05:00:01.000Z", lines: [] });
         expect(failed.get("m1")?.status).toBe("failed");
     });
 });

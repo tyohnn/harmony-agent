@@ -12,8 +12,9 @@ import { composeChannelBriefing, type ChannelBriefingInput } from "./channel-ses
  */
 const digest = "# 2026-11-05 채널 일지\n\n스레드의 차례가 끝날 때마다 한 줄씩 더해요.\n\n- 14:32 [가을 카피 초안](/teams/t1?thread=m1) · 카피\n";
 const notes = [
-    { line: "- 15:10 [시장 조사](/teams/t1?thread=m3) · 리서처 · 파일: drafts/근거.md(판 1)", reply: "근거 셋을 drafts/근거.md 에 정리했어요." },
-    { line: "- 15:11 [가을 카피 초안](/teams/t1?thread=m1) · 카피", error: "이 말의 녹취가 없어요." },
+    { line: "- 15:10 [시장 조사](/teams/t1?thread=m3) · 리서처 · 파일: drafts/근거.md(판 1)", result: "근거 셋을 정리했어요", reply: "근거 셋을 drafts/근거.md 에 정리했어요." },
+    { line: "- 15:11 [가을 카피 초안](/teams/t1?thread=m1) · 카피", by: "민지", reply: "카피 세 줄이에요." },
+    { line: "- 15:12 [로고](/teams/t1?thread=m4) · 디자이너", result: "시안을 올렸어요", error: "이 말의 녹취가 없어요." },
 ];
 
 const input = (extra: Partial<ChannelBriefingInput> = {}): ChannelBriefingInput => ({
@@ -87,14 +88,15 @@ describe("받은 말과 답이 설 곳", () =>
 
 describe("끝난 스레드의 알림", () =>
 {
-    it("알림마다 그 스레드로 가는 한 줄과 마지막 답 또는 실패의 까닭을 싣고, 알림으로 깨운 차례의 답은 어느 스레드에도 서지 않는다고 적는다", () =>
+    it("알림마다 그 스레드로 가는 한 줄 · 결과 · 마지막 답(실패면 까닭)을 싣고, 사람이 완료로 끝냈으면 그 사람을 적으며, 알림으로 깨운 차례의 답은 어느 스레드에도 서지 않는다고 적는다", () =>
     {
         const text = composeChannelBriefing(input({ notes })).text;
 
         expect(text).toContain("## 끝난 스레드");
         expect(text).toContain("이 차례의 답은 어느 스레드에도 서지 않는다");
-        expect(text).toContain("- 15:10 [시장 조사](/teams/t1?thread=m3) · 리서처 · 파일: drafts/근거.md(판 1)\n  - 답: 근거 셋을 drafts/근거.md 에 정리했어요.");
-        expect(text).toContain("- 15:11 [가을 카피 초안](/teams/t1?thread=m1) · 카피\n  - 실패: 이 말의 녹취가 없어요.");
+        expect(text).toContain("- 15:10 [시장 조사](/teams/t1?thread=m3) · 리서처 · 파일: drafts/근거.md(판 1)\n  - 결과: 근거 셋을 정리했어요\n  - 마지막 답: 근거 셋을 drafts/근거.md 에 정리했어요.");
+        expect(text).toContain("- 15:11 [가을 카피 초안](/teams/t1?thread=m1) · 카피\n  - 끝낸 이: 민지(사람이 완료로 표시)\n  - 마지막 답: 카피 세 줄이에요.");
+        expect(text).toContain("- 15:12 [로고](/teams/t1?thread=m4) · 디자이너\n  - 결과: 시안을 올렸어요\n  - 실패: 이 말의 녹취가 없어요.");
     });
 
     it("받은 말과 알림이 함께 오면 둘 다 싣고, 답은 받은 말의 스레드에 선다", () =>

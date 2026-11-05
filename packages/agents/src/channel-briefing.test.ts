@@ -63,6 +63,13 @@ describe("첫 차례의 브리핑", () =>
         expect(text).not.toContain("mcp__os__summary_update");
     });
 
+    it("스레드를 끝내는 도구(thread_done)가 붙었으면 일을 마쳤을 때만 결과 한두 줄로 끝낸다고 적는다(10c-5)", () =>
+    {
+        const text = composeBriefing(input({ tools: [...input().tools, "mcp__os__thread_done"] }))?.text ?? "";
+
+        expect(text).toContain("- mcp__os__thread_done: 맡은 일을 마쳤으면 결과 한두 줄로 이 스레드를 끝낸다. 코디네이터에게 결과가 간다. 되묻거나 아직 하는 중이면 부르지 않는다");
+    });
+
     it("코디네이터가 연 스레드면 위임을 알리고, 캔버스와 요약이 없으면 없다고 적는다", () =>
     {
         const text = composeBriefing(input({ delegatedBy: "팀장", canvas: undefined, summary: "  " }))?.text ?? "";

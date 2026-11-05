@@ -121,6 +121,8 @@ export interface CoordinatorLine
 export interface CoordinatorThread
 {
     readonly status: "queued" | "running" | "finished" | "failed";
+    /** 그 스레드의 말이 처음 채널 세션에 온 때(대기열에 선 때를 함께 센다) */
+    readonly since: string;
     readonly lines: ReadonlyArray<CoordinatorLine>;
 }
 
@@ -136,12 +138,14 @@ export const coordinatorThreads = (
     coordinator: string,
 ): ReadonlyMap<string, CoordinatorThread> =>
 {
-    const threads = new Map<string, { status: CoordinatorThread["status"]; lines: Array<CoordinatorLine> }>();
+    type Entry = { status: CoordinatorThread["status"]; readonly since: string; readonly lines: Array<CoordinatorLine> };
+    const threads = new Map<string, Entry>();
     const queued = new Map<string, string>();
     const iso = (at: number): string => new Date(timeline.startedAt + at).toISOString();
-    const entry = (threadId: string): { status: CoordinatorThread["status"]; lines: Array<CoordinatorLine> } =>
+    let now = 0;
+    const entry = (threadId: string): Entry =>
     {
-        const found = threads.get(threadId) ?? { status: "queued", lines: [] };
+        const found = threads.get(threadId) ?? { status: "queued", since: iso(now), lines: [] };
 
         threads.set(threadId, found);
 
@@ -151,6 +155,8 @@ export const coordinatorThreads = (
 
     for (const { at, event } of timeline.events)
     {
+        now = at;
+
         switch (event.kind)
         {
             case "user.queued":

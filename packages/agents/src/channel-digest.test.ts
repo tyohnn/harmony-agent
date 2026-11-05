@@ -32,6 +32,12 @@ describe("그날 일지의 한 줄(10c-4)", () =>
         expect(digestLine(line({ failed: true, files: [] }), "Asia/Seoul")).toBe("- 14:32 [가을 카피 초안](/teams/t1?thread=m1) · 카피 · 실패");
     });
 
+    it("스레드를 끝내며 남긴 결과가 있으면 끝낸 이 뒤에 한 줄로 적고, 비었으면 적지 않는다(10c-5)", () =>
+    {
+        expect(digestLine(line({ result: "카피 세 줄을\n정리했어요", files: [] }), "Asia/Seoul")).toBe("- 14:32 [가을 카피 초안](/teams/t1?thread=m1) · 카피 · 결과: 카피 세 줄을 정리했어요");
+        expect(digestLine(line({ result: " ", files: [] }), "Asia/Seoul")).toBe("- 14:32 [가을 카피 초안](/teams/t1?thread=m1) · 카피");
+    });
+
     it("제목의 대괄호는 링크를 깨지 않게 소괄호로 바꾼다", () =>
     {
         expect(digestLine(line({ title: "[급함] 카피", files: [] }), "Asia/Seoul")).toBe("- 14:32 [(급함) 카피](/teams/t1?thread=m1) · 카피");
@@ -48,7 +54,7 @@ describe("그날 일지의 한 줄(10c-4)", () =>
         const first = appendDigestLine(undefined, "- 14:32 첫째", "2026-11-05");
         const second = first.kind === "full" ? first : appendDigestLine(first.content, "- 15:00 둘째", "2026-11-05");
 
-        expect(first).toEqual({ kind: "appended", content: "# 2026-11-05 채널 일지\n\n스레드의 차례가 끝날 때마다 한 줄씩 더해요. 하루 끝에 코디네이터가 읽고 요약을 고쳐요.\n\n- 14:32 첫째\n", added: "- 14:32 첫째" });
+        expect(first).toEqual({ kind: "appended", content: "# 2026-11-05 채널 일지\n\n스레드가 끝날 때마다 한 줄씩 더해요.\n\n- 14:32 첫째\n", added: "- 14:32 첫째" });
         expect(second.kind === "full" ? "" : second.content).toMatch(/- 14:32 첫째\n- 15:00 둘째\n$/);
     });
 
