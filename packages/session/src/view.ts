@@ -10,8 +10,23 @@ import { nextTodos, type Todo } from "./tasks";
  * ⚠ **`session.finished` 는 한 차례의 끝이다.** 사람이 이어 말하면(`user.said`) 세션이 다시 돌고, 지난 차례의 실패 까닭은 지운다.
  *    결과(`result`)는 마지막 차례의 것이다.
  * ⚠ 차례를 멈추면(`turn.interrupted`) 세션은 쉬는 상태로 돌아가고 대화에 「멈춤」 알림이 한 줄 선다. 기다리던 승인은 거둔다.
+ * ⚠ **앱의 화면(`app.widget`)은 그 도구 호출에 붙는다.** 대화의 줄은 늘지 않고, 도구 호출 묶음이 제 화면을 함께 그린다.
+ *    화면이 저장한 상태(`app.state`)도 그 호출의 화면에 붙고, 화면이 붙인 문맥(`app.context`)은 사람이 다음 말을 보낼 때까지 남는다.
  */
 export type CallStatus = "running" | "awaiting_approval" | "succeeded" | "rejected" | "failed";
+
+/** 도구 호출에 붙은 앱의 화면. 사건 `app.widget` 의 칸에, 화면이 저장한 상태를 더한 것이다 */
+export interface CallWidget
+{
+    readonly appId: string;
+    readonly tool: string;
+    readonly resourceUri: string;
+    readonly flavor: "mcp-app" | "openai";
+    readonly input: Readonly<Record<string, unknown>>;
+    readonly result: unknown;
+    readonly toolMeta?: unknown;
+    readonly state?: unknown;
+}
 
 export interface Call
 {
@@ -20,6 +35,15 @@ export interface Call
     readonly input: Readonly<Record<string, unknown>>;
     readonly status: CallStatus;
     readonly output?: string;
+    readonly widget?: CallWidget;
+}
+
+/** 화면이 붙인 다음 차례의 문맥. 화면마다 마지막 것 하나다 */
+export interface AppContext
+{
+    readonly appId: string;
+    readonly toolUseId: string;
+    readonly text: string;
 }
 
 export type Turn =
@@ -90,11 +114,13 @@ export interface SessionView
     readonly contextTokens?: number;
     /** 마지막으로 잰 문맥의 항목별 크기. 차례가 끝날 때마다 새로 온다 */
     readonly contextUsage?: ContextUsage;
+    /** 앱의 화면이 붙여 두고 아직 보내지 않은 문맥. 사람이 다음 말을 보내면 비운다 */
+    readonly appContext: ReadonlyArray<AppContext>;
     readonly result?: SessionResult;
     readonly error?: string;
 }
 
-export const initialView: SessionView = { status: "starting", turns: [], queue: [], hooks: [], todos: [], background: [], slashCommands: [], mcpServers: [] };
+export const initialView: SessionView = { status: "starting", turns: [], queue: [], hooks: [], todos: [], background: [], slashCommands: [], mcpServers: [], appContext: [] };
 
 const replyId = (messageId: string, index: number): string => `${messageId}:${index}`;
 
@@ -175,6 +201,7 @@ const said = (view: SessionView, event: Extract<SessionEvent, { kind: "user.said
         ...rest,
         status: view.status === "starting" ? "starting" : "running",
         turns: [...view.turns, turn],
+        appContext: [],
         queue: event.queueId === undefined ? view.queue : view.queue.filter((queued) => queued.queueId !== event.queueId),
         ...(event.options === undefined ? {} : { lastOptions: event.options }),
     };
@@ -268,6 +295,20 @@ export const reduce = (view: SessionView, event: SessionEvent): SessionView =>
             return event.files.length === 0
                 ? view
                 : { ...view, turns: [...view.turns, { kind: "changes", id: `changes:${view.turns.length}`, files: event.files, patch: event.patch }] };
+        case "app.widget":
+        {
+            const { kind: _kind, toolUseId, ...widget } = event;
+
+            return setCall(view, toolUseId, (call) => ({ ...call, widget: { ...widget, ...(call.widget?.state === undefined ? {} : { state: call.widget.state }) } }));
+        }
+        case "app.state":
+            return setCall(view, event.toolUseId, (call) => (call.widget === undefined ? call : { ...call, widget: { ...call.widget, state: event.state } }));
+        case "app.context":
+        {
+            const others = view.appContext.filter((context) => context.toolUseId !== event.toolUseId);
+
+            return { ...view, appContext: event.text === "" ? others : [...others, { appId: event.appId, toolUseId: event.toolUseId, text: event.text }] };
+        }
         case "turn.interrupted":
         {
             const withdrawn = view.turns

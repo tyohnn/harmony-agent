@@ -208,6 +208,35 @@ export const SessionEvent = Schema.Union([
         files: Schema.Array(ChangedFile),
         patch: Schema.String,
     }),
+    /**
+     * 앱의 도구가 화면 틀을 가진 채 답했다(7단계). 커널이 실물 차례에서 내고 녹취에 남으므로 재생도 같은 화면을 세운다.
+     * `result` 는 MCP 의 CallToolResult 모양(`content` · `structuredContent` · `_meta`)이고, 클로드 코드가 넘기지 않은 칸은 비어 있다.
+     * `toolMeta` 는 도구 설명의 `_meta`(`ui.resourceUri` · `openai/outputTemplate` 등)이고, `flavor` 는 틀을 어느 열쇠에서 찾았는지다.
+     */
+    Schema.Struct({
+        kind: Schema.Literal("app.widget"),
+        appId: Schema.String,
+        toolUseId: Schema.String,
+        tool: Schema.String,
+        resourceUri: Schema.String,
+        flavor: Schema.Literals(["mcp-app", "openai"]),
+        input: ToolInput,
+        result: Schema.Unknown,
+        toolMeta: Schema.optionalKey(Schema.Unknown),
+    }),
+    /** 화면이 제 상태를 저장했다(`window.openai.setWidgetState`). 화면을 다시 띄우면 이 값으로 연다 */
+    Schema.Struct({
+        kind: Schema.Literal("app.state"),
+        toolUseId: Schema.String,
+        state: Schema.Unknown,
+    }),
+    /** 화면이 다음 차례의 문맥을 붙였다(`ui/update-model-context`). 사람이 다음 말을 보내면 실물 차례가 그 앞에 붙여 모델에 넘긴다 */
+    Schema.Struct({
+        kind: Schema.Literal("app.context"),
+        appId: Schema.String,
+        toolUseId: Schema.String,
+        text: Schema.String,
+    }),
     /** 사람이 차례를 멈췄다 */
     Schema.Struct({
         kind: Schema.Literal("turn.interrupted"),

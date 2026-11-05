@@ -124,6 +124,12 @@ export const eventDetail = (event: SessionEvent): string =>
             return `파일 ${event.files.length}개`;
         case "turn.interrupted":
             return "멈춤";
+        case "app.widget":
+            return `${event.appId} · ${event.tool}`;
+        case "app.state":
+            return event.toolUseId;
+        case "app.context":
+            return event.text === "" ? "비움" : short(flat(event.text), 48);
         case "tool.called":
             return describeCall(event.name, event.input);
         case "tool.returned":
