@@ -1,0 +1,123 @@
+import { describe, expect, it } from "vitest";
+
+import { channelAgents, coordinatedChannels, coordinatorOf, mentionOf, replyOf, routeOf, withoutMention } from "./channel";
+import type { Team } from "./team";
+
+const team = (id: string, members: ReadonlyArray<string>, lead?: string): Team => ({
+    id,
+    tenantId: "t",
+    name: id,
+    createdAt: "2026-11-05T00:00:00.000Z",
+    members: [{ type: "user", userId: "u-1", joinedAt: "2026-11-05T00:00:00.000Z" }, ...members.map((instanceId) => ({ type: "instance" as const, instanceId, joinedAt: "2026-11-05T00:00:00.000Z" }))],
+    ...(lead === undefined ? {} : { leadInstanceId: lead }),
+});
+
+const researcher = { instanceId: "d-1", name: "리서처" };
+const researcher2 = { instanceId: "d-2", name: "리서처 2" };
+const writer = { instanceId: "d-3", name: "카피 라이터" };
+const roster = [researcher, researcher2, writer];
+
+describe("채널의 구성원과 코디네이터", () =>
+{
+    const teams = [team("콘텐츠", ["d-1", "d-3"], "d-3"), team("디자인", ["d-2", "d-1"])];
+
+    it("팀 채널의 에이전트 구성원은 그 팀의 배포 팀원이고, 코디네이터는 팀장이다", () =>
+    {
+        expect(channelAgents({ kind: "team", teamId: "콘텐츠" }, teams)).toEqual(["d-1", "d-3"]);
+        expect(coordinatorOf({ kind: "team", teamId: "콘텐츠" }, teams)).toBe("d-3");
+        expect(coordinatorOf({ kind: "team", teamId: "디자인" }, teams)).toBeUndefined();
+    });
+
+    it("프로젝트 채널의 구성원은 참여한 모든 팀의 배포 · 초대받은 배포 · 진행 담당이고, 같은 배포는 한 번만 선다", () =>
+    {
+        const project = {
+            teamIds: ["콘텐츠", "디자인"],
+            invitees: [{ type: "instance" as const, instanceId: "d-9", invitedAt: "2026-11-05T00:00:00.000Z" }],
+            coordinator: { type: "instance" as const, instanceId: "d-3" },
+        };
+
+        expect(channelAgents({ kind: "project", projectId: "p" }, teams, project)).toEqual(["d-1", "d-3", "d-2", "d-9"]);
+        expect(coordinatorOf({ kind: "project", projectId: "p" }, teams, project)).toBe("d-3");
+    });
+
+    it("배포가 코디네이터인 채널은 팀장인 팀의 채널과 진행 담당인 프로젝트의 채널이다", () =>
+    {
+        const projects = [
+            { id: "p-1", teamIds: ["콘텐츠"], invitees: [], coordinator: { type: "instance" as const, instanceId: "d-3" } },
+            { id: "p-2", teamIds: ["콘텐츠"], invitees: [], coordinator: { type: "user" as const, userId: "u-1" } },
+        ];
+
+        expect(coordinatedChannels("d-3", teams, projects)).toEqual([{ kind: "team", teamId: "콘텐츠" }, { kind: "project", projectId: "p-1" }]);
+        expect(coordinatedChannels("d-1", teams, projects)).toEqual([]);
+    });
+
+    it("사람이 진행 담당이거나 진행 담당이 없는 프로젝트는 코디네이터 에이전트가 없다", () =>
+    {
+        expect(coordinatorOf({ kind: "project", projectId: "p" }, teams, { teamIds: [], invitees: [], coordinator: { type: "user", userId: "u-1" } })).toBeUndefined();
+        expect(coordinatorOf({ kind: "project", projectId: "p" }, teams, { teamIds: [], invitees: [] })).toBeUndefined();
+    });
+});
+
+describe("멘션", () =>
+{
+    it("먼저 부른 구성원을 찾고, 같은 자리에서 둘이 맞으면 이름이 긴 쪽이다", () =>
+    {
+        expect(mentionOf("@카피 라이터 먼저, 그다음 @리서처", roster)).toBe(writer);
+        expect(mentionOf("@리서처 2 에게 부탁해요", roster)).toBe(researcher2);
+        expect(mentionOf("리서처 에게 부탁해요", roster)).toBeUndefined();
+    });
+
+    it("받는 이에게 넘기는 글에서는 멘션 하나와 그 둘레의 빈칸을 빼고, 멘션만 적었으면 적은 그대로 넘긴다", () =>
+    {
+        expect(withoutMention("@리서처 README 의 오타를 고쳐 줘", "리서처")).toBe("README 의 오타를 고쳐 줘");
+        expect(withoutMention("이것 좀 @리서처 봐 줘", "리서처")).toBe("이것 좀 봐 줘");
+        expect(withoutMention("봐 줘 @리서처", "리서처")).toBe("봐 줘");
+        expect(withoutMention(" @리서처 ", "리서처")).toBe("@리서처");
+    });
+});
+
+describe("채널 본문의 말을 받는 이", () =>
+{
+    it("부른 구성원이 코디네이터보다 앞서 받고, 그 에이전트에게는 멘션을 뺀 글이 간다", () =>
+    {
+        expect(routeOf("@리서처 조사해 줘", { kind: "team", roster, coordinator: writer })).toEqual({ kind: "mentioned", agent: researcher, text: "조사해 줘" });
+    });
+
+    it("아무도 부르지 않으면 팀 채널은 팀장, 프로젝트 채널은 진행 담당이 받는다", () =>
+    {
+        expect(routeOf("조사해 줘", { kind: "team", roster, coordinator: writer })).toEqual({ kind: "coordinator", agent: writer, text: "조사해 줘" });
+        expect(routeOf("조사해 줘", { kind: "project", roster, coordinator: researcher })).toEqual({ kind: "coordinator", agent: researcher, text: "조사해 줘" });
+    });
+
+    it("코디네이터가 없으면 프로젝트 채널은 배포 없는 세션이 받고, 팀 채널은 아무도 받지 않는다", () =>
+    {
+        expect(routeOf("조사해 줘", { kind: "project", roster })).toEqual({ kind: "unstaffed", text: "조사해 줘" });
+        expect(routeOf("조사해 줘", { kind: "team", roster })).toEqual({ kind: "nobody" });
+    });
+
+    it("구성원이 아닌 이름을 부르면 부르지 않은 것과 같다", () =>
+    {
+        expect(routeOf("@모르는이 조사해 줘", { kind: "team", roster: [researcher], coordinator: researcher }).kind).toBe("coordinator");
+    });
+});
+
+describe("스레드의 답을 받는 이", () =>
+{
+    const sessions = [{ sessionId: "s-1", instanceId: "d-3" }, { sessionId: "s-2", instanceId: "d-1" }];
+
+    it("스레드에 세션이 있는 에이전트를 부르면 그 세션을 잇는다. 세션은 (스레드, 에이전트)마다 하나다", () =>
+    {
+        expect(replyOf("@카피 라이터 더 짧게", roster, sessions)).toEqual({ kind: "continue", sessionId: "s-1", text: "더 짧게" });
+    });
+
+    it("스레드에 세션이 없는 에이전트를 부르면 그 에이전트의 세션을 새로 연다", () =>
+    {
+        expect(replyOf("@리서처 2 그림도 찾아 줘", roster, sessions)).toEqual({ kind: "start", agent: researcher2, text: "그림도 찾아 줘" });
+    });
+
+    it("아무도 부르지 않으면 마지막으로 부른 세션을 잇고, 세션이 없으면 아무도 받지 않는다", () =>
+    {
+        expect(replyOf("고마워요", roster, sessions)).toEqual({ kind: "continue", sessionId: "s-2", text: "고마워요" });
+        expect(replyOf("고마워요", roster, [])).toEqual({ kind: "nobody" });
+    });
+});

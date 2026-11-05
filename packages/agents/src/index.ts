@@ -10,6 +10,8 @@ export { fitsMemory, MEMORY_DIR, MEMORY_LIMIT, memoryNote, validMemoryPath } fro
 export type { Memory, MemoryActor, MemoryStore, MemoryVersion } from "./memory";
 export { byteSize, canRead, canWrite, DRIVE_FILE_LIMIT, fitsDrive, readableSpaces, sameScope, SpaceScope, validDrivePath } from "./drive";
 export type { DriveEntry, DriveFile, DriveSpace, FileAuthor, FileVersion, ReadableSpace, Roster } from "./drive";
+export { CHANNEL_MESSAGE_LIMIT, ChannelScope, channelAgents, coordinatedChannels, coordinatorOf, mentionOf, replyOf, routeOf, sameChannel, withoutMention } from "./channel";
+export type { Callable, ChannelMessage, Reply, Route, ThreadSession } from "./channel";
 export { Actor, canCoordinate, isCoordinator, isParticipant, isTeamMember, planProject, sameActor } from "./team";
 export type { Invitee, Member, ProjectPlan, ProjectSpec, ProjectStaffing, Team, TeamMember } from "./team";
 export { ApprovalSlot, decodeTemplate, fitsKind, ProjectTemplate, RequiredApp, sameTemplate, SkeletonFile, Template, TemplateMember, templateOutcome, TemplateSchedule, TemplateVariable, validateTemplate, validVariableName, VariableKind } from "./template";
