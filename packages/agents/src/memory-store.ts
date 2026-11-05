@@ -1,39 +1,17 @@
 import type { RecordingEntry } from "@os-playground/session";
 
-import { updateOutcome, type Agent, type AgentVersion } from "./definition";
-import type { Memory, MemoryStore, MemoryVersion } from "./memory";
-import type { Instance, Project, SessionRecord, Store, Tenant } from "./store";
+import { updateOutcome, type Agent } from "./definition";
+import { emptyLedger, ofTenant, type LedgerHooks, type LedgerState } from "./ledger";
+import type { MemoryStore, MemoryVersion } from "./memory";
+import { memoryProjects } from "./memory-projects";
+import type { Instance, SessionRecord, Store } from "./store";
 
 /**
- * 메모리 장부. 계약 테스트의 기준이자 커널 테스트의 장부다.
+ * 메모리 장부. 계약 테스트의 기준이자 커널 테스트의 장부다. 상태의 모양과 갈고리는 `./ledger` 에 있다.
  *
  * ⚠ 밖으로 내주는 값은 늘 새 객체다. 받은 쪽이 고쳐도 장부가 바뀌지 않는다.
- * ⚠ 파일 장부는 이 장부에 갈고리(`LedgerHooks`)를 걸어 만든다. 바뀔 때마다 상태 전체를 저장하고, 사건만 따로 덧붙여 둔다.
- *    그래서 상태는 JSON 으로 그대로 옮길 수 있는 모양(객체와 배열)이다.
+ * ⚠ 연산이 많아 표의 묶음마다 파일을 나눈다(`memory-projects.ts`). 이 파일은 그 묶음을 모아 포트 하나로 낸다.
  */
-export interface LedgerState
-{
-    tenants: Record<string, Tenant>;
-    sessions: Record<string, SessionRecord>;
-    projects: Record<string, Project>;
-    agents: Record<string, Agent>;
-    versions: Record<string, Array<AgentVersion>>;
-    instances: Record<string, Instance>;
-    memoryStores: Record<string, MemoryStore>;
-    memories: Record<string, Record<string, Memory>>;
-    memoryLog: Record<string, Array<MemoryVersion>>;
-}
-
-export interface LedgerHooks
-{
-    readonly save: (state: LedgerState) => void;
-    readonly appendEvent: (sessionId: string, entry: RecordingEntry) => void;
-    readonly readEvents: (sessionId: string) => ReadonlyArray<RecordingEntry>;
-    readonly removeEvents: (sessionId: string) => void;
-}
-
-export const emptyLedger = (): LedgerState => ({ tenants: {}, sessions: {}, projects: {}, agents: {}, versions: {}, instances: {}, memoryStores: {}, memories: {}, memoryLog: {} });
-
 const newestFirst = (left: SessionRecord, right: SessionRecord): number => right.updatedAt.localeCompare(left.updatedAt);
 
 const inMemoryEvents = (): Omit<LedgerHooks, "save"> =>
@@ -50,13 +28,6 @@ const inMemoryEvents = (): Omit<LedgerHooks, "save"> =>
 export const memoryStore = (state: LedgerState = emptyLedger(), hooks: LedgerHooks = { save: () => undefined, ...inMemoryEvents() }): Store =>
 {
     const save = (): void => hooks.save(state);
-
-    const ofTenant = <T extends { readonly tenantId: string }>(table: Record<string, T>, tenantId: string, id: string): T | undefined =>
-    {
-        const found = table[id];
-
-        return found?.tenantId === tenantId ? found : undefined;
-    };
 
     const sessionOf = (tenantId: string, id: string): SessionRecord | undefined => ofTenant(state.sessions, tenantId, id);
 
@@ -140,55 +111,7 @@ export const memoryStore = (state: LedgerState = emptyLedger(), hooks: LedgerHoo
         },
         readEvents: async (sessionId) => (state.sessions[sessionId] === undefined ? [] : [...hooks.readEvents(sessionId)]),
 
-        createProject: async (tenantId, project) =>
-        {
-            const record: Project = { ...project, tenantId, messages: [] };
-
-            state.projects[record.id] = record;
-            save();
-
-            return { ...record };
-        },
-        getProject: async (tenantId, id) =>
-        {
-            const found = ofTenant(state.projects, tenantId, id);
-
-            return found === undefined ? undefined : { ...found, messages: [...found.messages] };
-        },
-        listProjects: async (tenantId) =>
-            Object.values(state.projects).filter((row) => row.tenantId === tenantId).sort((left, right) => right.createdAt.localeCompare(left.createdAt)).map((row) => ({ ...row })),
-        updateProject: async (tenantId, id, patch) =>
-        {
-            const found = ofTenant(state.projects, tenantId, id);
-
-            if (found === undefined)
-            {
-                return undefined;
-            }
-
-            const next: Project = { ...found, ...(patch.name === undefined ? {} : { name: patch.name }), ...(patch.pinned === undefined ? {} : { pinned: patch.pinned }) };
-
-            state.projects[id] = next;
-            save();
-
-            return { ...next };
-        },
-        addProjectMessage: async (tenantId, projectId, message) =>
-        {
-            const found = ofTenant(state.projects, tenantId, projectId);
-
-            if (found === undefined)
-            {
-                return undefined;
-            }
-
-            const next: Project = { ...found, messages: [...found.messages, { ...message }] };
-
-            state.projects[projectId] = next;
-            save();
-
-            return { ...next };
-        },
+        ...memoryProjects(state, save),
 
         createAgent: async (tenantId, agent) =>
         {

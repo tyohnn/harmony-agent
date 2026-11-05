@@ -8,6 +8,7 @@ export { byteSize, canRead, canWrite, DRIVE_FILE_LIMIT, fitsDrive, sameScope, Sp
 export type { DriveEntry, DriveFile, DriveSpace, FileAuthor, FileVersion, Roster } from "./drive";
 export { Actor, canCoordinate, isParticipant, isTeamMember, planProject, sameActor } from "./team";
 export type { Invitee, Member, ProjectPlan, ProjectSpec, ProjectStaffing, Team, TeamMember } from "./team";
-export { emptyLedger, memoryStore } from "./memory-store";
-export type { LedgerHooks, LedgerState } from "./memory-store";
+export { emptyLedger } from "./ledger";
+export type { LedgerHooks, LedgerState } from "./ledger";
+export { memoryStore } from "./memory-store";
 export type { Instance, NewSession, Project, ProjectMessage, SessionPatch, SessionRecord, Store, Tenant } from "./store";

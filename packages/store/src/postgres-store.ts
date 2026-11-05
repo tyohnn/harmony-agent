@@ -1,15 +1,18 @@
 import pg from "pg";
 
-import { updateOutcome, type Agent, type AgentConfig, type AgentVersion, type Instance, type Memory, type MemoryActor, type MemoryStore, type MemoryVersion, type Project, type SessionRecord, type Store } from "@os-playground/agents";
+import { updateOutcome, type Agent, type AgentConfig, type AgentVersion, type Instance, type Memory, type MemoryActor, type MemoryStore, type MemoryVersion, type SessionRecord, type Store } from "@os-playground/agents";
 import type { RecordingEntry, RecordingHeader } from "@os-playground/session";
+
+import { database, iso } from "./postgres-db";
+import { postgresProjects } from "./postgres-projects";
 
 /**
  * Postgres 장부(Supabase). 표는 `supabase/migrations/` 의 `os` 스키마다.
  *
  * ⚠ 커널은 RLS 를 지나지 않는 역할로 붙는다(Supabase 의 service_role, 로컬에서는 소유자). RLS 는 모두 거절이라 표를 읽는 것은
  *    이 서버뿐이고, **누가 무엇을 보는지는 여기서 정한다. 그래서 모든 질의가 tenant_id 로 좁힌다.**
- * ⚠ 여러 표를 함께 바꾸는 연산(정의 고침 · 메모리 쓰기)은 한 트랜잭션이고, 지금 행을 `for update` 로 잡는다.
- * ⚠ 시각은 ISO 문자열로 받아 timestamptz 로 쓰고, 읽을 때 다시 ISO 문자열로 돌린다.
+ * ⚠ 여러 표를 함께 바꾸는 연산(정의 고침 · 메모리 쓰기)은 한 트랜잭션이고, 지금 행을 `for update` 로 잡는다(`postgres-db.ts`).
+ * ⚠ 연산이 많아 표의 묶음마다 파일을 나눈다(`postgres-projects.ts`). 이 파일은 그 묶음을 모아 포트 하나로 낸다.
  */
 interface SessionRow
 {
@@ -25,15 +28,6 @@ interface SessionRow
     agent_version: number | null;
     created_at: Date;
     updated_at: Date;
-}
-
-interface ProjectRow
-{
-    id: string;
-    tenant_id: string;
-    name: string;
-    pinned: boolean;
-    created_at: Date;
 }
 
 interface AgentRow
@@ -98,8 +92,6 @@ interface MemoryVersionRow
     created_at: Date;
 }
 
-const iso = (date: Date): string => date.toISOString();
-
 const toSession = (row: SessionRow): SessionRecord => ({
     id: row.id,
     tenantId: row.tenant_id,
@@ -151,47 +143,8 @@ export const postgresStore = (connectionString: string): PostgresStore =>
 {
     const pool = new pg.Pool({ connectionString, max: 5 });
 
-    const rows = async <R extends pg.QueryResultRow>(text: string, values: ReadonlyArray<unknown> = []): Promise<Array<R>> =>
-        (await pool.query<R>(text, [...values])).rows;
-
-    const transaction = async <T>(work: (client: pg.PoolClient) => Promise<T>): Promise<T> =>
-    {
-        const client = await pool.connect();
-
-        try
-        {
-            await client.query("begin");
-
-            const result = await work(client);
-
-            await client.query("commit");
-
-            return result;
-        }
-        catch (error)
-        {
-            await client.query("rollback");
-            throw error;
-        }
-        finally
-        {
-            client.release();
-        }
-    };
-
-    const projectOf = async (tenantId: string, id: string): Promise<Project | undefined> =>
-    {
-        const [row] = await rows<ProjectRow>("select id, tenant_id, name, pinned, created_at from os.project where tenant_id = $1 and id = $2", [tenantId, id]);
-
-        if (row === undefined)
-        {
-            return undefined;
-        }
-
-        const messages = await rows<{ text: string; thread_id: string; at: Date }>("select text, thread_id, at from os.project_message where project_id = $1 order by seq", [id]);
-
-        return { id: row.id, tenantId: row.tenant_id, name: row.name, pinned: row.pinned, createdAt: iso(row.created_at), messages: messages.map((message) => ({ text: message.text, threadId: message.thread_id, at: iso(message.at) })) };
-    };
+    const db = database(pool);
+    const { rows, transaction } = db;
 
     const agentOf = async (tenantId: string, id: string): Promise<Agent | undefined> =>
     {
@@ -257,35 +210,7 @@ export const postgresStore = (connectionString: string): PostgresStore =>
         },
         readEvents: async (sessionId) => (await rows<{ entry: RecordingEntry }>("select entry from os.session_event where session_id = $1 order by seq", [sessionId])).map((row) => row.entry),
 
-        createProject: async (tenantId, project) =>
-        {
-            await rows("insert into os.project (id, tenant_id, name, pinned, created_at) values ($1, $2, $3, $4, $5)", [project.id, tenantId, project.name, project.pinned, project.createdAt]);
-
-            return { ...project, tenantId, messages: [] };
-        },
-        getProject: projectOf,
-        listProjects: async (tenantId) =>
-        {
-            const ids = await rows<{ id: string }>("select id from os.project where tenant_id = $1 order by created_at desc", [tenantId]);
-            const found = await Promise.all(ids.map((row) => projectOf(tenantId, row.id)));
-
-            return found.flatMap((project) => (project === undefined ? [] : [project]));
-        },
-        updateProject: async (tenantId, id, patch) =>
-        {
-            const changed = await rows<{ id: string }>("update os.project set name = coalesce($3, name), pinned = coalesce($4, pinned) where tenant_id = $1 and id = $2 returning id", [tenantId, id, patch.name ?? null, patch.pinned ?? null]);
-
-            return changed.length === 0 ? undefined : projectOf(tenantId, id);
-        },
-        addProjectMessage: async (tenantId, projectId, message) =>
-        {
-            const added = await rows<{ project_id: string }>(
-                "insert into os.project_message (project_id, tenant_id, text, thread_id, at) select id, tenant_id, $3, $4, $5 from os.project where tenant_id = $1 and id = $2 returning project_id",
-                [tenantId, projectId, message.text, message.threadId, message.at],
-            );
-
-            return added.length === 0 ? undefined : projectOf(tenantId, projectId);
-        },
+        ...postgresProjects(db),
 
         createAgent: async (tenantId, agent) => transaction(async (client) =>
         {
