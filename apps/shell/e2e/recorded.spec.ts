@@ -1,0 +1,162 @@
+import { join } from "node:path";
+
+import { expect, test, type Page } from "@playwright/test";
+
+import { composer, idle, say, send, transcript } from "./helpers";
+
+/**
+ * 2026-11-05 에 Console 열쇠로 뜬 실물 녹취를 재생한다. 녹취마다 테스트 하나다.
+ *
+ * ⚠ 단언한 글과 수치는 그 녹취에서 왔다(`recordings/20261105-*.jsonl`). 다시 뜨면 새 녹취에 맞춰 고친다.
+ * ⚠ 재생은 녹취를 첫 말로 찾는다. 입력칸에서 고른 모델 · 권한 방식은 재생에 쓰이지 않고, 녹취를 뜰 때 고른 것이 사건에 남아 있다.
+ */
+const ALWAYS = "`node src/index.js` 를 실행해서 나온 한 줄을 그대로 알려 줘. 다른 명령은 실행하지 마";
+const ALWAYS_AGAIN = "같은 명령을 한 번 더 실행해 줘. 다른 명령은 실행하지 마";
+const LONG_COMMAND = "`node -e \"setTimeout(() => console.log('끝'), 30000)\"` 를 실행해 줘. 끝나면 끝났다고 말해 줘";
+const WHAT_STOPPED = "방금 멈춘 명령이 무엇이었는지 한 줄로 말해 줘";
+const PICTURE = "이 그림에 적힌 숫자와 도형의 색을 한 줄로 말해 줘";
+const LINK_HAIKU = "README 의 설치 방법 절에 `npm link` 한 줄을 더해 줘";
+const LINK_OPUS = "README 의 설치 방법 절에 `npm link` 한 줄을 더해 줘. 다른 곳은 고치지 마";
+const BACKGROUND = "작업 목록을 세워서 차례로 해 줘. 1) `sleep 20` 을 백그라운드로 띄우기 2) 그동안 src/index.js 의 명령 수 세기 3) 백그라운드 작업이 끝나면 결과 말하기";
+const REMEMBER = "나는 커밋 메시지를 한국어로 쓰는 걸 좋아해. 이 선호를 기억해 둬";
+const RECALL = "내 커밋 메시지 선호가 뭐였는지 말해 줘";
+const LOOK_UP = "메모리에 내 선호가 적혀 있는지 봐 줘";
+
+const approvals = (page: Page) => page.locator('[data-slot="approval"]');
+
+/** 세션 정보의 컨텍스트를 펼친다. 곁칸과 접힘은 세션을 옮겨도 남을 수 있어 닫혀 있을 때만 연다 */
+const contextOf = async (page: Page) =>
+{
+    const info = page.getByRole("region", { name: "세션 정보" });
+
+    if (!(await info.isVisible()))
+    {
+        await page.getByRole("button", { name: "세션 정보" }).click();
+    }
+
+    if (!(await info.getByText(/^마지막 차례 · /).isVisible()))
+    {
+        await info.getByRole("button", { name: /컨텍스트/ }).click();
+    }
+
+    return info;
+};
+
+test.describe("실물 녹취", () =>
+{
+    test("「항상 허용」을 누르면 다음 차례에 같은 명령을 다시 묻지 않는다", async ({ page }) =>
+    {
+        await send(page, ALWAYS);
+        await expect(approvals(page)).toHaveCount(1);
+        await page.getByRole("button", { name: "항상 허용" }).click();
+        await idle(page);
+
+        await say(page, ALWAYS_AGAIN);
+        await idle(page);
+
+        await expect(transcript(page).getByText("다시 실행해도 같은 한 줄이 나왔습니다", { exact: false })).toBeVisible();
+        await expect(approvals(page)).toHaveCount(0);
+        await expect(page.getByRole("button", { name: "허용", exact: true })).toHaveCount(0);
+    });
+
+    test("도는 명령을 멈추면 그 호출이 실패로 접히고 「멈췄어요」만 서며, 이어 말하면 멈춘 명령을 기억한다", async ({ page }) =>
+    {
+        await send(page, LONG_COMMAND);
+        await expect(transcript(page).getByText("멈췄어요")).toBeVisible();
+        await idle(page);
+
+        await expect(transcript(page).getByText("실패")).toBeVisible();
+        await expect(transcript(page).getByText("ede_diagnostic", { exact: false })).toHaveCount(0);
+
+        await say(page, WHAT_STOPPED);
+        await idle(page);
+        await expect(transcript(page).getByText("실행 도중 중단되어 출력은 확인하지 못했어요", { exact: false })).toBeVisible();
+    });
+
+    test("그림을 붙여 보내면 말의 줄에 그림이 서고, 모델이 그림을 읽은 답이 온다", async ({ page }) =>
+    {
+        await page.goto("/sessions");
+        await page.getByLabel("파일 또는 사진 추가").setInputFiles(join(__dirname, "fixtures", "picture.png"));
+        await composer(page).fill(PICTURE);
+        await composer(page).press("Enter");
+        await expect(page).toHaveURL(/\/sessions\/[0-9a-f-]{36}$/);
+        await idle(page);
+
+        await expect(transcript(page).getByRole("img", { name: "picture.png" })).toBeVisible();
+        await expect(transcript(page).getByText("파란색 원 옆에 숫자 37이 적혀 있습니다.")).toBeVisible();
+    });
+
+    test("「자동」이면 묻지 않고 고치고 바뀐 파일이 서며, 세션 정보에 돈 모델과 비용이 선다(Haiku · 낮음과 Opus · 중간)", async ({ page }) =>
+    {
+        await send(page, LINK_HAIKU);
+        await idle(page);
+
+        await expect(approvals(page)).toHaveCount(0);
+        await expect(page.locator('[data-slot="changes"]')).toContainText("README.md");
+
+        const haiku = await contextOf(page);
+
+        await expect(haiku.getByText(/^Haiku 5\.5 · 창/)).toBeVisible();
+        await expect(haiku.getByText("마지막 차례 · 3턴 · 6.0초 · $0.002")).toBeVisible();
+
+        await send(page, LINK_OPUS);
+        await idle(page);
+
+        await expect(approvals(page)).toHaveCount(0);
+
+        const opus = await contextOf(page);
+
+        await expect(opus.getByText(/^Opus 5\.5 · 창/)).toBeVisible();
+        await expect(opus.getByText("마지막 차례 · 3턴 · 7.0초 · $0.050")).toBeVisible();
+    });
+
+    test("백그라운드 작업이 남으면 답을 마친 뒤에도 SDK 가 기다렸다가, 작업이 끝나면 다시 깨어 결과를 더한다", async ({ page }) =>
+    {
+        await send(page, BACKGROUND);
+        await idle(page);
+
+        const answers = transcript(page).locator('[data-slot="markdown"]');
+
+        await expect(answers.filter({ hasText: "sleep이 끝나면 알림이 오기 때문에" })).toHaveCount(1);
+        await expect(answers.filter({ hasText: "세 가지 작업이 모두 끝났습니다." })).toHaveCount(1);
+    });
+
+    test("배포에 기억해 두라고 하면 메모리에 적었다는 알림이 서고, 같은 배포의 다음 세션은 기억하며 다른 배포는 비어 있다", async ({ page }) =>
+    {
+        const stamp = Date.now();
+        const agent = await (await page.request.post("/api/agents", {
+            data: {
+                name: `할 일 관리인 ${stamp}`,
+                model: { id: "claude-opus-5-5" },
+                system: "너는 할 일 CLI 저장소를 돌보는 관리인이야. 사람이 알려 준 선호와 저장소에서 알아낸 사실은 메모리에 적어 두고, 일을 시작할 때 메모리를 먼저 읽어.",
+                tools: [{ type: "agent_toolset_20260401", default_config: { enabled: true, permission_policy: { type: "auto" } } }],
+                mcp_servers: [],
+                skills: [],
+                hooks: [],
+            },
+        })).json() as { id: string };
+        const deploy = async (name: string): Promise<string> =>
+            ((await (await page.request.post(`/api/agents/${agent.id}/instances`, { data: { name } })).json()) as { id: string }).id;
+        const first = await deploy(`관리인 가 ${stamp}`);
+        const second = await deploy(`관리인 나 ${stamp}`);
+        const ask = async (instanceId: string, text: string): Promise<void> =>
+        {
+            await page.goto(`/sessions?instance=${instanceId}`);
+            await expect(page.getByRole("combobox", { name: "누구에게" })).toHaveValue(instanceId);
+            await composer(page).fill(text);
+            await composer(page).press("Enter");
+            await expect(page).toHaveURL(/\/sessions\/[0-9a-f-]{36}$/);
+            await idle(page);
+        };
+
+        await ask(first, REMEMBER);
+        await expect(page.locator('[data-slot="session-header"]')).toContainText(`관리인 가 ${stamp} · v1`);
+        await expect(transcript(page).getByText("메모리에 적었어요 · MEMORY.md, korean-commit-messages.md")).toBeVisible();
+
+        await ask(first, RECALL);
+        await expect(transcript(page).getByText("2026-11-05에 직접 말씀하신 선호예요", { exact: false })).toBeVisible();
+
+        await ask(second, LOOK_UP);
+        await expect(transcript(page).getByText("아직 저장된 선호가 하나도 없습니다", { exact: false })).toBeVisible();
+    });
+});
