@@ -8,5 +8,5 @@ export { capabilities, deleteSession, hasSession, listSessions, readSessionFile,
 export type { Capabilities, SessionSummary } from "./catalog";
 export { agentVersions, createAgent, getAgent, getInstance, hire, instanceMemory, listAgents, listInstances, updateAgent } from "./instances";
 export type { DeploymentSpec, InstanceMemory } from "./instances";
-export { deploymentRuns, hookSecret, receiveHook, runDeployment, setDeploymentStatus, setHookTarget, startScheduler, tick } from "./wake";
-export type { HookResult, StatusResult } from "./wake";
+export { deploymentRuns, hookSecret, receiveHook, runDeployment, setDeploymentStatus, setHookTarget, startScheduler, tick, wakeByEvent } from "./wake";
+export type { EventResult, HookResult, StatusResult } from "./wake";

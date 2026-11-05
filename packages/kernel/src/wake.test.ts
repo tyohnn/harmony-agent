@@ -12,7 +12,7 @@ import { signHook } from "./hooks";
 import { createAgent, hire, type DeploymentSpec } from "./instances";
 import { onDeploymentEvent } from "./outbound";
 import { flushSession, forgetSessions, subscribe } from "./sessions";
-import { deploymentRuns, hookSecret, receiveHook, runDeployment, setDeploymentStatus, tick } from "./wake";
+import { deploymentRuns, hookSecret, receiveHook, runDeployment, setDeploymentStatus, tick, wakeByEvent } from "./wake";
 
 /**
  * 깨우기(8단계). 일정 하나와 웹훅 하나가 배포의 세션을 연다. 시계는 넣어 주고, 차례는 녹취 재생으로 돌려 실물 모델을 부르지 않는다.
@@ -203,6 +203,18 @@ describe("깨우기", () =>
         expect(await receiveHook(bare, { headers, body }, config, NINE)).toEqual({ kind: "rejected", reason: "invalid" });
         expect(await receiveHook("00000000-0000-4000-8000-000000000000", { headers, body }, config, NINE)).toEqual({ kind: "rejected", reason: "invalid" });
         expect(await deploymentRuns(id, config)).toEqual([]);
+    });
+
+    // 뒤에 설치한 앱의 MCP Events 를 받는 길이 사건을 배포에 짝지은 뒤 같은 함수를 부른다
+    it("사건으로 깨우는 길은 서명 확인과 따로 불러도 같은 웹훅 실행을 남기고, 없는 배포는 없는 것으로 답한다", async () =>
+    {
+        const id = await deploy();
+        const woke = await wakeByEvent(id, { id: "evt_1", body: JSON.stringify({ type: "issue.created" }) }, config, NINE);
+
+        expect(woke).toMatchObject({ kind: "ran", run: { trigger: "webhook", eventId: "evt_1", status: "succeeded" } });
+        expect(await wakeByEvent(id, { id: "evt_1", body: "{}" }, config, NINE)).toEqual({ kind: "duplicate" });
+        expect(await wakeByEvent("00000000-0000-4000-8000-000000000000", { id: "evt_2", body: "{}" }, config, NINE)).toEqual({ kind: "missing" });
+        await settle(woke.kind === "ran" ? woke.run.sessionId ?? "" : "");
     });
 
     it("본문의 message 는 초기 메시지보다 먼저이고, 둘 다 없으면 실패한 실행을 남기되 배포는 멈추지 않는다", async () =>

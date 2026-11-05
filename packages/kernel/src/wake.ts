@@ -195,28 +195,27 @@ const deliver = async (deployment: Instance, message: OutgoingMessage, config: K
     return openWith(deployment, message, config);
 };
 
-export type HookResult =
-    | { readonly kind: "rejected"; readonly reason: Exclude<HookVerdict, "ok"> }
+export type EventResult =
+    | { readonly kind: "missing" }
     | { readonly kind: "inactive"; readonly status: DeploymentStatus }
     | { readonly kind: "duplicate" }
     | { readonly kind: "ran"; readonly run: DeploymentRun };
 
 /**
- * 들어오는 웹훅으로 깨운다. 서명이 맞으면 본문을 첨부한 말로 새 세션을 열거나(기본) 마지막 세션에 이어 말한다.
+ * 사건 하나로 배포를 깨운다. 어떻게 인증했는지는 묻지 않는다. 지금은 서명을 확인한 웹훅(`receiveHook`)이 부르고, 뒤에 설치한 앱의
+ * MCP Events 를 받는 길도 사건을 배포에 짝지은 뒤 이 함수를 부른다.
  *
- * ⚠ 없는 배포 · 비밀을 만들지 않은 배포 · 틀린 서명은 모두 같은 거절(`invalid`)로 답한다. 어느 배포가 있는지 밖에서 알 수 없게 한다.
  * ⚠ 말은 본문의 `message` 가 먼저이고 없으면 초기 메시지다. 둘 다 없으면 실패한 실행을 남기되 배포를 멈추지는 않는다.
- * ⚠ 같은 `webhook-id` 로 다시 온 요청은 실행을 다시 잡지 않는다(`duplicate`). 보낸 쪽이 다시 보내지 않게 성공으로 답한다.
+ * ⚠ 본문은 첨부 파일 하나로 붙인다. 배포가 고른 대로 새 세션을 열거나(기본) 마지막 세션에 이어 말한다.
+ * ⚠ 같은 사건 번호로 다시 온 사건은 실행을 다시 잡지 않는다(`duplicate`).
  */
-export const receiveHook = async (deploymentId: string, request: { readonly headers: HookHeaders; readonly body: string }, config: KernelConfig = readConfig(), now: Date = new Date()): Promise<HookResult> =>
+export const wakeByEvent = async (deploymentId: string, event: { readonly id: string; readonly body: string }, config: KernelConfig = readConfig(), now: Date = new Date()): Promise<EventResult> =>
 {
     const deployment = await config.store.getInstance(config.tenantId, deploymentId);
-    const secret = deployment === undefined ? undefined : await config.store.getHookSecret(config.tenantId, deploymentId);
-    const verdict = secret === undefined ? "invalid" : verifyHook(secret, request.headers, request.body, now);
 
-    if (deployment === undefined || verdict !== "ok")
+    if (deployment === undefined)
     {
-        return { kind: "rejected", reason: verdict === "ok" ? "invalid" : verdict };
+        return { kind: "missing" };
     }
 
     if (!acceptsTrigger(deployment.status, "webhook"))
@@ -224,11 +223,34 @@ export const receiveHook = async (deploymentId: string, request: { readonly head
         return { kind: "inactive", status: deployment.status };
     }
 
-    const { parsed, uploads } = payloadOf(request.body);
+    const { parsed, uploads } = payloadOf(event.body);
     const text = hookMessage(deployment.initialMessage, parsed);
-    const run = await runOnce(deployment, "webhook", { eventId: request.headers.id ?? "" }, async () => (text === undefined ? { error: MISSING_MESSAGE } : deliver(deployment, { text, uploads }, config)), config, now);
+    const run = await runOnce(deployment, "webhook", { eventId: event.id }, async () => (text === undefined ? { error: MISSING_MESSAGE } : deliver(deployment, { text, uploads }, config)), config, now);
 
     return run === undefined ? { kind: "duplicate" } : { kind: "ran", run };
+};
+
+export type HookResult = { readonly kind: "rejected"; readonly reason: Exclude<HookVerdict, "ok"> } | Exclude<EventResult, { readonly kind: "missing" }>;
+
+/**
+ * 들어오는 웹훅으로 깨운다. Standard Webhooks 서명을 확인한 뒤 `wakeByEvent` 에 넘긴다.
+ *
+ * ⚠ 없는 배포 · 비밀을 만들지 않은 배포 · 틀린 서명은 모두 같은 거절(`invalid`)로 답한다. 어느 배포가 있는지 밖에서 알 수 없게 한다.
+ * ⚠ 같은 `webhook-id` 로 다시 온 요청은 `duplicate` 다. 보낸 쪽이 다시 보내지 않게 창구는 성공으로 답한다.
+ */
+export const receiveHook = async (deploymentId: string, request: { readonly headers: HookHeaders; readonly body: string }, config: KernelConfig = readConfig(), now: Date = new Date()): Promise<HookResult> =>
+{
+    const secret = await config.store.getHookSecret(config.tenantId, deploymentId);
+    const verdict = secret === undefined ? "invalid" : verifyHook(secret, request.headers, request.body, now);
+
+    if (verdict !== "ok")
+    {
+        return { kind: "rejected", reason: verdict };
+    }
+
+    const result = await wakeByEvent(deploymentId, { id: request.headers.id ?? "", body: request.body }, config, now);
+
+    return result.kind === "missing" ? { kind: "rejected", reason: "invalid" } : result;
 };
 
 /**
