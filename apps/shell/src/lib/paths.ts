@@ -108,6 +108,20 @@ export const paths = {
     channelApi: (kind: "team" | "project", id: string): string => `/api/channels/${kind}/${enc(id)}`,
     /** 채널 스레드에 답하기. 번호는 스레드의 뿌리 메시지다 */
     threadMessagesApi: (messageId: string): string => `/api/threads/${enc(messageId)}/messages`,
+    /** 템플릿 목록과 만들기(팀을 뽑거나 내용을 그대로) */
+    templatesApi: (): string => "/api/templates",
+    /** 템플릿 하나와 판의 내력, 새 판으로 저장 */
+    templateApi: (id: string): string => `/api/templates/${enc(id)}`,
+    /** 템플릿 두 판의 차이 */
+    templateDiffApi: (id: string, from: number, to: number): string => `/api/templates/${enc(id)}/diff?from=${from}&to=${to}`,
+    /** 넣기 전의 계획 */
+    templatePlanApi: (id: string): string => `/api/templates/${enc(id)}/plan`,
+    /** 넣을 조직과 사람(`GET`), 넣기(`POST`) */
+    templateInjectApi: (id: string): string => `/api/templates/${enc(id)}/inject`,
+    /** 팀이 도는 템플릿 */
+    teamTemplateApi: (id: string): string => `/api/teams/${enc(id)}/template`,
+    /** 팀이 도는 템플릿으로 프로젝트 열기 */
+    teamTemplateProjectsApi: (id: string): string => `/api/teams/${enc(id)}/template/projects`,
 };
 
 /** 사이드바의 메뉴 한 줄. `exact` 면 주소가 같을 때만 켜지고, 아니면 그 아래 주소에서도 켜진다 */

@@ -53,6 +53,9 @@ const MESSAGES: Readonly<Record<TemplateIssueKind, string>> = {
     injector_cannot_write: "조직의 소유자이거나 승인자로 팀에 드는 사람만 넣을 수 있어요.",
 };
 
+/** 창구가 글자로 보낸 종류가 아는 고칠 곳인가. 문구 표가 모든 종류를 들고 있어 그 표로 가린다 */
+export const isIssueKind = (kind: string): kind is TemplateIssueKind => Object.hasOwn(MESSAGES, kind);
+
 /** 종류에 맞지 않는 값의 문구. 주소와 고르는 칸은 무엇을 적어야 하는지 알린다 */
 const invalidValue = (template: Template | undefined, name: string): string =>
 {

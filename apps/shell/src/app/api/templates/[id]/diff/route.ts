@@ -1,0 +1,26 @@
+import { connection } from "next/server";
+
+import { compareTemplateVersions } from "@os-playground/kernel";
+
+/**
+ * 템플릿 두 판의 차이(`?from=1&to=2`). 판 내력의 렌더링됨이 그린다. 도메인의 `diffTemplates` 그대로다.
+ *
+ * ⚠ 없는 템플릿이나 판이면 404, 판 번호가 수가 아니면 400 이다.
+ */
+export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }): Promise<Response>
+{
+    await connection();
+
+    const url = new URL(request.url);
+    const from = Number(url.searchParams.get("from"));
+    const to = Number(url.searchParams.get("to"));
+
+    if (!Number.isInteger(from) || !Number.isInteger(to) || from < 1 || to < 1)
+    {
+        return Response.json({ error: "견줄 판을 골라 주세요." }, { status: 400 });
+    }
+
+    const diff = await compareTemplateVersions((await params).id, from, to);
+
+    return diff === undefined ? Response.json({ error: "그 판을 찾지 못했어요." }, { status: 404 }) : Response.json(diff);
+}

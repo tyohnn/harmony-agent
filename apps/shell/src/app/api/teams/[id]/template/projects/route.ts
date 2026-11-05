@@ -1,0 +1,36 @@
+import { Option, Schema } from "effect";
+
+import { LOCAL_USER, openProjectFromTemplate } from "@os-playground/kernel";
+
+/**
+ * 팀이 도는 템플릿으로 프로젝트 열기. 그 팀이 연 팀이 되고 진행 담당은 팀장이며, 프로젝트 공간에 폴더와 틀 파일이 서고 첫 말이 있으면
+ * 스레드가 열린다(`openProjectFromTemplate`).
+ *
+ * ⚠ 틀 파일을 쓰는 사람은 창의 사람이다. 그 프로젝트 공간에 쓸 수 없으면 403 이다.
+ * ⚠ 템플릿 없이 만든 팀이면 409 다.
+ */
+const Body = Schema.Struct({ name: Schema.String });
+
+export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }): Promise<Response>
+{
+    const body = Schema.decodeUnknownOption(Body)(await request.json().catch(() => null));
+
+    if (Option.isNone(body) || body.value.name.trim() === "")
+    {
+        return Response.json({ error: "프로젝트 이름을 적어 주세요." }, { status: 400 });
+    }
+
+    const opened = await openProjectFromTemplate((await params).id, body.value.name, LOCAL_USER.id);
+
+    switch (opened.kind)
+    {
+        case "opened":
+            return Response.json({ id: opened.project.id, files: opened.files, ...(opened.threadId === undefined ? {} : { threadId: opened.threadId }) }, { status: 201 });
+        case "unknown_team":
+            return Response.json({ error: "팀이 없어요." }, { status: 404 });
+        case "no_template":
+            return Response.json({ error: "템플릿으로 만든 팀이 아니에요." }, { status: 409 });
+        case "denied":
+            return Response.json({ error: "이 팀의 프로젝트 공간에 쓸 수 있는 사람만 열 수 있어요." }, { status: 403 });
+    }
+}

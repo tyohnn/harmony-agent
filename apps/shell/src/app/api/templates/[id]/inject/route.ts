@@ -1,0 +1,53 @@
+import { connection } from "next/server";
+
+import { injectTemplate, introduceMembers } from "@os-playground/kernel";
+
+import { introductionText } from "@/lib/templates";
+
+import { invalid, NO_TEMPLATE, ORGANIZATIONS, PEOPLE, readInjection } from "../../../_lib/templates";
+
+/**
+ * 템플릿 넣기. `GET` 은 마법사가 고를 조직과 사람을, `POST` 는 그 조직에 넣고 넣은 팀원의 소개를 팀 채널에 올린다.
+ *
+ * ⚠ **소개는 넣은 직후 이 창구가 올린다.** 넣은 결과의 소개 목록(팀장부터)으로 글을 짓고, 그 배포가 쓴 메시지로 남긴다
+ *    (`introduceMembers`). 화면이 따로 부르면 넣기와 올리기 사이에 창이 닫혀 소개 없이 팀만 남을 수 있고, 아무 글이나 배포의 이름으로
+ *    올리는 창구를 열어야 한다.
+ * ⚠ 계획이 서지 않으면 아무것도 만들지 않고 고칠 곳을 422 로 돌려준다.
+ */
+export async function GET(): Promise<Response>
+{
+    await connection();
+
+    return Response.json({ organizations: ORGANIZATIONS, people: PEOPLE });
+}
+
+export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }): Promise<Response>
+{
+    const read = await readInjection(request, (await params).id);
+
+    if (read.kind === "bad")
+    {
+        return read.response;
+    }
+
+    const injected = await injectTemplate(read.request);
+
+    switch (injected.kind)
+    {
+        case "unknown_template":
+            return Response.json(NO_TEMPLATE, { status: 404 });
+        case "invalid":
+            return invalid(injected.issues);
+        case "injected":
+            break;
+    }
+
+    const introduced = await introduceMembers(injected.team.id, injected.introductions.map((intro) => ({ instanceId: intro.instanceId, text: introductionText(intro) })));
+
+    return Response.json({
+        teamId: injected.team.id,
+        introduced: introduced.kind === "introduced" ? introduced.ids.length : 0,
+        missingApps: injected.missingApps,
+        unknownPlaceholders: injected.unknownPlaceholders,
+    }, { status: 201 });
+}
