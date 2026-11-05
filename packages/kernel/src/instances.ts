@@ -186,6 +186,8 @@ export const pushMemory = async (instance: Instance, sessionId: string, config: 
  *   자동은 그대로 두어 클로드 코드의 권한 방식(「자동」이면 분류기)이 정한다. 묶음을 뺐으면 여덟을 모두 끈다.
  * - MCP(`mcp_toolset`): 서버 하나의 도구 묶음은 `mcp__<서버>` 로, 도구 하나는 `mcp__<서버>__<도구>` 로 옮긴다. 서버는 HTTP 로 붙는다.
  * - 훅: 세션 설정의 `hooks` 로 넘긴다.
+ * - 메모리: 홈의 `.memory/<저장소>/` 를 클로드 코드의 자동 메모리 자리(`autoMemoryDirectory`)로 넘긴다. 클로드 코드가 세션을
+ *   열 때 그 자리의 `MEMORY.md` 를 스스로 읽고, 메모리를 찾는 곳도 그 한 곳이 된다.
  *
  * ⚠ 모델 · 노력 · 권한 방식은 정의가 기본값을 주고, 사람이 입력칸에서 고른 것이 이긴다(`NewSession` 이 정의의 값으로 채운다).
  * ⚠ 스킬은 장부에만 둔다. SDK 에 넘기는 일은 실물 녹취로 확인한 뒤에 한다.
@@ -199,6 +201,8 @@ export interface DefinitionOptions
     readonly alwaysAsk: ReadonlyArray<string>;
     readonly mcpServers: Readonly<Record<string, { type: "http"; url: string }>>;
     readonly hooks: Readonly<Record<string, Array<{ hooks: Array<{ type: "command"; command: string }> }>>>;
+    /** 클로드 코드의 자동 메모리 자리. 배포의 메모리 저장소를 펼친 폴더다 */
+    readonly memoryDirectory?: string;
 }
 
 interface Placed
@@ -226,7 +230,7 @@ const place = (into: Placed, name: string, choice: ToolChoice): void =>
     }
 };
 
-export const definitionOptions = (definition: AgentConfig, memory: Pick<MemoryStore, "name" | "description"> | undefined): DefinitionOptions =>
+export const definitionOptions = (definition: AgentConfig, memory: Pick<MemoryStore, "name" | "description"> | undefined, home?: string): DefinitionOptions =>
 {
     const placed: Placed = { allowed: [], disallowed: [], ask: [] };
 
@@ -259,6 +263,7 @@ export const definitionOptions = (definition: AgentConfig, memory: Pick<MemorySt
         disallowedTools: placed.disallowed,
         alwaysAsk: placed.ask,
         mcpServers: Object.fromEntries(definition.mcp_servers.map((server) => [server.name, { type: "http" as const, url: server.url }])),
+        ...(memory === undefined || home === undefined ? {} : { memoryDirectory: memoryDirOf(home, memory) }),
         hooks: definition.hooks.reduce<Record<string, Array<{ hooks: Array<{ type: "command"; command: string }> }>>>((all, hook) => ({ ...all, [hook.event]: [...(all[hook.event] ?? []), { hooks: [{ type: "command", command: hook.command }] }] }), {}),
     };
 };

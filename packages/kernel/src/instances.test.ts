@@ -205,6 +205,14 @@ describe("정의와 인스턴스", () =>
         expect(options.hooks).toEqual({ PostToolUse: [{ hooks: [{ type: "command", command: "echo done" }] }] });
     });
 
+    // 2026-11-05 녹취: 클로드 코드에는 제 자동 메모리(작업 폴더마다 `MEMORY.md` 와 파일들)가 따로 있어서, 그 자리를 넘기지 않으면
+    // 세션이 메모리를 두 곳에서 찾는다
+    it("배포의 메모리 저장소를 클로드 코드의 자동 메모리 자리로 넘기고, 메모리가 없으면 넘기지 않는다", () =>
+    {
+        expect(definitionOptions(blankConfig("가"), { name: "리뷰어" }, "/homes/a").memoryDirectory).toBe(join("/homes/a", ".memory", "리뷰어"));
+        expect(definitionOptions(blankConfig("가"), undefined, "/homes/a").memoryDirectory).toBeUndefined();
+    });
+
     it("늘 묻는 도구는 이름이 같거나, MCP 서버 줄이면 그 서버의 도구 모두다. 기본 제공 도구 묶음을 빼면 여덟을 모두 끈다", () =>
     {
         expect(mustAsk(["Bash", "mcp__docs__"], "Bash")).toBe(true);

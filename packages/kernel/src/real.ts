@@ -97,7 +97,11 @@ export const runReal = async (context: RunContext, config: KernelConfig, turn: R
     const normalize = createNormalizer();
     const chosen = sdkOptions(config, turn.options);
     const definition = turn.definition;
-    const settings = { ...(chosen.settings ?? {}), ...(definition === undefined || Object.keys(definition.hooks).length === 0 ? {} : { hooks: { ...definition.hooks } }) };
+    const settings = {
+        ...(chosen.settings ?? {}),
+        ...(definition === undefined || Object.keys(definition.hooks).length === 0 ? {} : { hooks: { ...definition.hooks } }),
+        ...(definition?.memoryDirectory === undefined ? {} : { autoMemoryDirectory: definition.memoryDirectory }),
+    };
     let finished = false;
 
     // ⚠ 정의가 늘 묻기로 둔 도구는 PreToolUse 에서 「묻기」로 돌려보낸다. 권한 방식이 「자동」이어도 사람에게 묻는다

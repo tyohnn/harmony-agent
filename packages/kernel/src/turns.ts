@@ -132,7 +132,7 @@ const runTurn = (session: LiveSession, config: KernelConfig, message: PreparedMe
             ...(message.options === undefined ? {} : { options: message.options }),
             attachments: message.attachments,
             excerpts: message.excerpts,
-            ...(instance?.definition === undefined ? {} : { definition: definitionOptions(instance.definition, instance.memory) }),
+            ...(instance?.definition === undefined ? {} : { definition: definitionOptions(instance.definition, instance.memory, instance.record.home) }),
             ...(instance?.record.budgetUsd === undefined ? {} : { budgetUsd: instance.record.budgetUsd }),
             onInterrupt: (interrupt) =>
             {
