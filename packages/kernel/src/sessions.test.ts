@@ -118,7 +118,7 @@ describe("세션 장부 · 녹취 재생", () =>
         await run.until((event) => event.kind === "permission.asked");
         expect(run.events.some((event) => event.kind === "session.finished")).toBe(false);
 
-        expect(await answer(id, requestOf(run.events), "allow", config)).toBe(true);
+        expect(await answer(id, requestOf(run.events), "allow", config)).toBe("answered");
         await run.until((event) => event.kind === "session.finished");
         expect(run.events.map((event) => event.kind)).toEqual(["user.said", "tool.called", "permission.asked", "permission.answered", "tool.returned", "session.finished"]);
     });

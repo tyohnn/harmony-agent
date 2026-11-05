@@ -7,7 +7,7 @@ import { callIntoThread, UNSTAFFED_NAME, type Replied } from "./channels";
 import { type KernelConfig } from "./config";
 import { live } from "./registry";
 
-/** 이름을 모르는 사람. 사람의 말은 누가 했는지 사건에 없어서 세션을 연 사람(`openedBy`)의 이름으로 적는다 */
+/** 이름을 모르는 사람. 12b 전의 말은 누가 했는지 사건에 없어서 세션을 연 사람(`openedBy`)의 이름으로 적는다 */
 export const PERSON = "사람";
 
 /**
@@ -184,7 +184,8 @@ export const sessionLines = (timeline: Timeline, root: ChannelMessage, info: Cha
                 return [{ at: iso(timeline, at), who: delegator.name, role: "coordinator", text: event.text, sessionId: timeline.record.id }];
             }
 
-            return first && echoesRoot(event.text, root, names) ? [] : [{ at: iso(timeline, at), who: info.names.get(timeline.record.openedBy ?? "") ?? PERSON, role: "human", text: event.text, sessionId: timeline.record.id }];
+            // ⚠ 공유 스레드에는 여러 사람이 답한다(12b). 말에 보낸 이가 있으면 그 사람, 없으면(12b 전의 말) 세션을 연 사람이다
+            return first && echoesRoot(event.text, root, names) ? [] : [{ at: iso(timeline, at), who: event.by?.name ?? info.names.get(timeline.record.openedBy ?? "") ?? PERSON, role: "human", text: event.text, sessionId: timeline.record.id }];
         }
 
         return event.kind === "session.finished" && (event.result ?? "").trim() !== ""

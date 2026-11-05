@@ -110,7 +110,7 @@ describe("두 조직의 사람", () =>
     it("다른 조직의 세션은 번호를 알아도 멈추거나 승인하거나 대기열을 바꾸거나 작업을 멈추지 못한다", async () =>
     {
         expect(await interruptSession(cast.session, theirs)).toBe(false);
-        expect(await answer(cast.session, "r1", "allow", theirs)).toBe(false);
+        expect(await answer(cast.session, "r1", "allow", theirs)).toBe("missing");
         expect(await unqueue(cast.session, "q1", theirs)).toBe(false);
         expect(await sendNow(cast.session, "q1", theirs)).toBe(false);
         expect(await stopTask(cast.session, "b1", theirs)).toBe(false);

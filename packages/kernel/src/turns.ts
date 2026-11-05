@@ -40,6 +40,7 @@ import { prepareWorkspace } from "./workspace";
  * ⚠ **채널 스레드의 세션이면 차례마다 브리핑을 짓는다**(`channel-briefing.ts`). 첫 차례는 채널 · 캔버스 · 요약 · 스레드의 지금까지,
  *    다음 차례는 그 뒤 다른 세션에 새로 온 말이다. `channel.briefed` 로 남기고 실물 차례의 모델 입력 맨 앞에 붙인다.
  * ⚠ **에이전트가 전한 말은 꼬리표(`relay`)를 달고 간다**(10c-4). 대기열에 서도 꼬리표가 남아 그 말로 시작한 차례가 사슬을 잇는다.
+ * ⚠ **창의 사람이 보낸 말은 보낸 이(`by`)를 단다**(12b). 그 말로 시작한 차례의 승인은 그 사람만 한다(`registry.ts` 의 `answer`).
  */
 export interface OutgoingMessage
 {
@@ -51,13 +52,23 @@ export interface OutgoingMessage
     readonly relay?: Relay;
 }
 
-const prepare = (session: LiveSession, message: OutgoingMessage): PreparedMessage => ({
-    text: message.text,
-    ...(message.options === undefined ? {} : { options: message.options }),
-    attachments: saveAttachments(session.places.cwd, message.uploads ?? [], Date.now()),
-    excerpts: message.excerpts ?? [],
-    ...(message.relay === undefined ? {} : { relay: message.relay }),
-});
+/** 말을 보낸 사람. 창의 사람이 보낸 말에만 싣고, 에이전트가 전한 말에는 싣지 않는다(그 차례는 사람이 시작하지 않았다) */
+const speakerOf = (message: OutgoingMessage, config: KernelConfig): PreparedMessage["by"] =>
+    message.relay === undefined ? personOf(config) : undefined;
+
+const prepare = (session: LiveSession, message: OutgoingMessage, config: KernelConfig): PreparedMessage =>
+{
+    const by = speakerOf(message, config);
+
+    return {
+        text: message.text,
+        ...(message.options === undefined ? {} : { options: message.options }),
+        attachments: saveAttachments(session.places.cwd, message.uploads ?? [], Date.now()),
+        excerpts: message.excerpts ?? [],
+        ...(message.relay === undefined ? {} : { relay: message.relay }),
+        ...(by === undefined ? {} : { by }),
+    };
+};
 
 /** 이 세션에서 SDK 가 마지막으로 알려 준 세션 번호. 실물 세션을 이어 갈 때 `resume` 에 준다 */
 const sdkSessionOf = (session: LiveSession): string | undefined =>
@@ -118,6 +129,7 @@ const runTurn = (session: LiveSession, config: KernelConfig, message: PreparedMe
         ...(message.attachments.length === 0 ? {} : { attachments: message.attachments }),
         ...(message.excerpts.length === 0 ? {} : { excerpts: message.excerpts }),
         ...(message.relay === undefined ? {} : { relay: message.relay }),
+        ...(message.by === undefined ? {} : { by: message.by }),
     });
 
     const instance = session.instance;
@@ -302,7 +314,7 @@ export const startSession = async (message: OutgoingMessage, config: KernelConfi
     };
 
     live().set(id, session);
-    runTurn(session, config, prepare(session, message));
+    runTurn(session, config, prepare(session, message, config));
 
     return { id, mode: config.mode };
 };
@@ -341,7 +353,7 @@ export const sendMessage = async (id: string, message: OutgoingMessage, config: 
         return "missing";
     }
 
-    const prepared = prepare(session, message);
+    const prepared = prepare(session, message, config);
 
     if (session.turn === undefined)
     {
@@ -361,6 +373,7 @@ export const sendMessage = async (id: string, message: OutgoingMessage, config: 
         ...(item.attachments.length === 0 ? {} : { attachments: item.attachments }),
         ...(item.excerpts.length === 0 ? {} : { excerpts: item.excerpts }),
         ...(item.relay === undefined ? {} : { relay: item.relay }),
+        ...(item.by === undefined ? {} : { by: item.by }),
     });
 
     return "queued";
