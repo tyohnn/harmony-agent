@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { nextTodos, shownTodos, todosOf, type Todo } from "./tasks";
+import { nextTodos, planSnapshot, shownTodos, todosOf, type Todo } from "./tasks";
 
 describe("작업 목록", () =>
 {
@@ -44,5 +44,33 @@ describe("작업 목록", () =>
         const todos: ReadonlyArray<Todo> = [{ id: "1", content: "가", status: "pending" }];
 
         expect(nextTodos(todos, "Read", { file_path: "/w/a" })).toBe(todos);
+    });
+});
+
+describe("작업 카드", () =>
+{
+    const todo = (id: string, status: string): Todo => ({ id, content: `작업 ${id}`, status });
+
+    it("마지막으로 끝낸 작업과 진행 중인 작업을 목록의 차례대로 보인다", () =>
+    {
+        const todos = [todo("1", "completed"), todo("2", "completed"), todo("3", "in_progress"), todo("4", "pending")];
+
+        expect(planSnapshot(todos).map((shown) => shown.id)).toEqual(["2", "3"]);
+    });
+
+    it("진행 중인 작업이 셋을 넘으면 진행 중인 작업만 셋까지 보인다", () =>
+    {
+        const todos = [todo("1", "completed"), todo("2", "in_progress"), todo("3", "in_progress"), todo("4", "in_progress"), todo("5", "in_progress")];
+
+        expect(planSnapshot(todos).map((shown) => shown.id)).toEqual(["2", "3", "4"]);
+    });
+
+    it("진행 중인 작업이 없으면 마지막으로 끝낸 작업과 다음에 할 작업을 보이고, 지운 작업은 세지 않는다", () =>
+    {
+        const todos = [todo("1", "completed"), todo("2", "deleted"), todo("3", "pending"), todo("4", "pending")];
+
+        expect(planSnapshot(todos).map((shown) => shown.id)).toEqual(["1", "3"]);
+        expect(planSnapshot([todo("1", "completed"), todo("2", "completed")]).map((shown) => shown.id)).toEqual(["2"]);
+        expect(planSnapshot([])).toEqual([]);
     });
 });

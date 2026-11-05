@@ -13,3 +13,6 @@ export type { BackgroundRow, BackgroundRows } from "./background";
 export { nextTodos, shownTodos, todosOf } from "./tasks";
 export type { Todo } from "./tasks";
 export { activityLabel } from "./activity";
+export { currentActivity, turnTokens } from "./activity";
+export type { Activity } from "./activity";
+export { PLAN_ROWS, planSnapshot } from "./tasks";

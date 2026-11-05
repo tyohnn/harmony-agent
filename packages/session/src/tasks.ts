@@ -82,3 +82,26 @@ export const nextTodos = (todos: ReadonlyArray<Todo>, name: string, input: Reado
 
 /** 화면에 보일 작업. 지운 작업을 뺀다 */
 export const shownTodos = (todos: ReadonlyArray<Todo>): ReadonlyArray<Todo> => todos.filter((todo) => todo.status !== "deleted");
+
+/** 작업 카드가 보이는 줄의 수 */
+export const PLAN_ROWS = 3;
+
+/**
+ * 도는 차례의 작업 카드에 보일 작업. 실물의 「마지막 메시지 이전의 플랜」 카드는 마지막으로 끝낸 작업과 진행 중인 작업 둘만
+ * 보였다(화면 사진, 2026-11-05). 목록 전체는 「계획」 곁칸이 보인다.
+ *
+ * ⚠ 진행 중인 작업이 먼저다. `PLAN_ROWS` 까지 보이고, 자리가 남으면 마지막으로 끝낸 작업을 함께 보인다. 차례는 목록의 차례다.
+ * ⚠ 진행 중인 작업이 없으면 다음에 할 작업(남은 작업의 첫째)을 대신 보인다. 사진에 없는 갈래라 추측이다.
+ * ⚠ 작업을 끝낸 시각은 적지 않으므로 「마지막으로 끝낸 작업」은 목록에서 맨 뒤에 있는 끝낸 작업이다. 작업은 대개 목록의
+ *    차례대로 끝난다.
+ */
+export const planSnapshot = (todos: ReadonlyArray<Todo>): ReadonlyArray<Todo> =>
+{
+    const shown = shownTodos(todos);
+    const active = shown.filter((todo) => todo.status === "in_progress").slice(0, PLAN_ROWS);
+    const current = active.length > 0 ? active : shown.filter((todo) => todo.status === "pending").slice(0, 1);
+    const done = shown.filter((todo) => todo.status === "completed").at(-1);
+    const picked = done !== undefined && current.length < PLAN_ROWS ? [done, ...current] : current;
+
+    return shown.filter((todo) => picked.includes(todo));
+};
