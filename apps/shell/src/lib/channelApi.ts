@@ -18,6 +18,11 @@ export type ThreadStatus = typeof Status.Type;
 
 const Callable = Schema.Struct({ instanceId: Schema.String, name: Schema.String });
 
+/** 코디네이터의 줄(10c-5)이 스레드에 세우는 말: 사람이 남긴 말 · 에이전트가 전한 말 · 코디네이터의 답 */
+const CoordinatorLine = Schema.Struct({ at: Schema.String, role: Schema.Literals(["human", "relay", "coordinator"]), who: Schema.String, text: Schema.String });
+
+export type CoordinatorLine = typeof CoordinatorLine.Type;
+
 const Thread = Schema.Struct({
     sessionId: Schema.String,
     instanceId: Schema.optionalKey(Schema.String),
@@ -27,6 +32,8 @@ const Thread = Schema.Struct({
     said: Schema.Number,
     startedAt: Schema.String,
     updatedAt: Schema.String,
+    /** 코디네이터의 줄이면 그 스레드에서 채널 세션이 받은 말과 답. 세션 번호는 채널 세션이다 */
+    lines: Schema.optionalKey(Schema.Array(CoordinatorLine)),
 });
 
 export type Thread = typeof Thread.Type;
@@ -38,14 +45,14 @@ const Post = Schema.Struct({
     author: Schema.Struct({ type: Schema.Literals(["user", "instance"]), name: Schema.String }),
     threads: Schema.Array(Thread),
     legacy: Schema.Boolean,
+    /** 끝난 스레드면(10c-5) 끝낸 때 · 끝낸 이 · 결과 */
+    done: Schema.optionalKey(Schema.Struct({ at: Schema.String, by: Schema.String, result: Schema.String })),
 });
 
 export type Post = typeof Post.Type;
 
-/** 코디네이터의 채널 세션 하나(10c-4). 채널마다 하루에 하나이고 날짜는 그 채널의 시간대로 센다 */
-const DaySession = Schema.Struct({ sessionId: Schema.String, day: Schema.String, status: Status });
-
-export type DaySession = typeof DaySession.Type;
+/** 코디네이터의 채널 세션(10c-5). 채널마다 하나다 */
+const ChannelSession = Schema.Struct({ sessionId: Schema.String, status: Status });
 
 export const ChannelFeed = Schema.Struct({
     name: Schema.String,
@@ -55,8 +62,8 @@ export const ChannelFeed = Schema.Struct({
     member: Schema.Boolean,
     /** 공개 채널이고 아직 구성원이 아니라 한 번에 들어올 수 있다 */
     canJoin: Schema.Boolean,
-    /** 날짜가 늦은 것이 먼저다 */
-    days: Schema.Array(DaySession),
+    /** 아직 서지 않았거나 코디네이터가 없으면 없다 */
+    channelSession: Schema.optionalKey(ChannelSession),
     coordinator: Schema.optionalKey(Callable),
     roster: Schema.Array(Callable),
     posts: Schema.Array(Post),
@@ -80,3 +87,8 @@ export const joinChannel = (kind: ChannelKind, id: string): Promise<Sent<typeof 
 
 export const replyInThread = (messageId: string, text: string, options?: TurnOptions): Promise<Sent<typeof Replied.Type>> =>
     send(Replied, paths.threadMessagesApi(messageId), json("POST", { text, ...(options === undefined ? {} : { options }) }));
+
+const Completed = Schema.Struct({ at: Schema.String, result: Schema.String });
+
+/** 스레드를 끝낸다(사람의 「완료」). 팀장 · 진행 담당에게 알림이 간다 */
+export const completeThread = (messageId: string): Promise<Sent<typeof Completed.Type>> => send(Completed, paths.threadDoneApi(messageId), json("POST", {}));

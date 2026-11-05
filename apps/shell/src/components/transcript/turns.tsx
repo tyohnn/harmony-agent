@@ -62,17 +62,29 @@ function RelayedBy({ relay }: { readonly relay: RelayedByView })
     );
 }
 
-export function SaidTurn({ text, attachments, excerpts, relay, sessionFile }: {
+/**
+ * 사람이 채널에서 남겨 코디네이터의 채널 세션(10c-5)에 온 말의 머리. 채널 세션에는 여러 사람의 말이 오므로 남긴 사람의 이름을 단다.
+ * 이름 뒤에 조사를 붙이지 않는다(「나」에는 「가」가 맞지 않는다).
+ */
+function LeftBy({ person }: { readonly person: string })
+{
+    return <p data-slot="left-by" className="text-[length:var(--ui-text-xs)] font-medium text-muted-foreground">{person}</p>;
+}
+
+export function SaidTurn({ text, attachments, excerpts, relay, person, sessionFile }: {
     readonly text: string;
     readonly attachments: ReadonlyArray<Attachment>;
     readonly excerpts: ReadonlyArray<string>;
     readonly relay?: RelayedByView;
+    /** 사람이 채널에서 남긴 말이면 그 사람의 이름 */
+    readonly person?: string;
     readonly sessionFile: (path: string) => string;
 })
 {
     return (
         <div className="flex flex-col items-end gap-2">
             {relay === undefined ? null : <RelayedBy relay={relay} />}
+            {person === undefined ? null : <LeftBy person={person} />}
             {attachments.length + excerpts.length === 0
                 ? null
                 : (
@@ -282,6 +294,7 @@ export function QueuedTurn({ queued, onSendNow, onRemove }: { readonly queued: Q
     return (
         <div data-slot="queued" className="group flex flex-col items-end gap-1">
             {queued.relay === undefined ? null : <RelayedBy relay={queued.relay} />}
+            {queued.person === undefined ? null : <LeftBy person={queued.person} />}
             {queued.excerpts.length === 0 ? null : <div className="flex max-w-[80%] flex-wrap justify-end gap-2"><Excerpts excerpts={queued.excerpts} /></div>}
             <Bubble variant="default" className="max-w-[80%] opacity-70"><BubbleContent className="whitespace-pre-wrap">{queued.text}</BubbleContent></Bubble>
             <div className="flex items-center gap-1 text-[length:var(--ui-text-xs)]">

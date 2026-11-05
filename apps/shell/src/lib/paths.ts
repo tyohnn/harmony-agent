@@ -165,6 +165,7 @@ export const paths = {
     channelJoinApi: (kind: "team" | "project", id: string): string => `/api/channels/${kind}/${enc(id)}/join`,
     /** 채널 스레드에 답하기. 번호는 스레드의 뿌리 메시지다 */
     threadMessagesApi: (messageId: string): string => `/api/threads/${enc(messageId)}/messages`,
+    threadDoneApi: (messageId: string): string => `/api/threads/${enc(messageId)}/done`,
     /** 템플릿 목록과 만들기(팀을 뽑거나 내용을 그대로) */
     templatesApi: (): string => "/api/templates",
     /** 템플릿 하나와 판의 내력, 새 판으로 저장 */
