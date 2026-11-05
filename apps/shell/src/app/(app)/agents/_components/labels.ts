@@ -26,13 +26,25 @@ export const since = (iso: string, now: number): string =>
 
 const TRIGGERS: Readonly<Record<RunTrigger, string>> = { schedule: "일정", webhook: "웹훅", manual: "수동" };
 
-/** 실행을 깨운 것. 「일정」 · 「웹훅」 · 「수동」, 앱 이벤트가 깨웠으면 「앱 이벤트 · 할 일 카드 · card.added」, 앱이 청한 깨우기면 「앱이 청한 깨우기 · 할 일 카드」 */
-export const triggerLabel = (trigger: RunTrigger, source?: { readonly type: "app_event"; readonly appName: string; readonly event: string } | { readonly type: "app_schedule"; readonly appName: string }): string =>
+/** 채널이 코디네이터를 깨운 실행의 사건 번호(`channel/<채널>/thread/…` · `channel/<채널>/daily/…`) */
+const CHANNEL_WAKE = /^channel\/[^/]+\/(thread|daily)\//;
+
+/**
+ * 실행을 깨운 것. 「일정」 · 「웹훅」 · 「수동」, 앱 이벤트가 깨웠으면 「앱 이벤트 · 할 일 카드 · card.added」, 앱이 청한 깨우기면
+ * 「앱이 청한 깨우기 · 할 일 카드」, 채널이 코디네이터를 깨웠으면 「채널 · 스레드」(스레드가 끝남) · 「채널 · 하루」(하루 정리)다.
+ */
+export const triggerLabel = (
+    trigger: RunTrigger,
+    source?: { readonly type: "app_event"; readonly appName: string; readonly event: string } | { readonly type: "app_schedule"; readonly appName: string },
+    eventId?: string,
+): string =>
 {
+    const channel = eventId === undefined ? undefined : CHANNEL_WAKE.exec(eventId)?.[1];
+
     switch (source?.type)
     {
         case undefined:
-            return TRIGGERS[trigger];
+            return channel === undefined ? TRIGGERS[trigger] : `채널 · ${channel === "daily" ? "하루" : "스레드"}`;
         case "app_event":
             return `앱 이벤트 · ${source.appName} · ${source.event}`;
         case "app_schedule":

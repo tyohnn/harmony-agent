@@ -38,6 +38,7 @@ export const DeploymentRunRow = Schema.Struct({
     id: Schema.String,
     trigger: Schema.Literals(["schedule", "webhook", "manual"]),
     scheduledAt: Schema.optionalKey(Schema.String),
+    eventId: Schema.optionalKey(Schema.String),
     status: Schema.Literals(["started", "succeeded", "failed"]),
     source: Schema.optionalKey(Schema.Union([
         Schema.Struct({ type: Schema.Literal("app_event"), appId: Schema.String, appName: Schema.String, event: Schema.String }),
