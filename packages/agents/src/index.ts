@@ -14,6 +14,8 @@ export { Actor, canCoordinate, isParticipant, isTeamMember, planProject, sameAct
 export type { Invitee, Member, ProjectPlan, ProjectSpec, ProjectStaffing, Team, TeamMember } from "./team";
 export { ApprovalSlot, decodeTemplate, fitsKind, ProjectTemplate, RequiredApp, sameTemplate, SkeletonFile, Template, TemplateMember, templateOutcome, TemplateSchedule, TemplateVariable, validateTemplate, validVariableName, VariableKind } from "./template";
 export type { TeamTemplate, TemplateIssue, TemplateIssueKind, TemplateRecord, TemplateVersion } from "./template";
+export { placeholdersIn, renderTemplate } from "./template-render";
+export type { Placeholder, Rendered, TemplateValues } from "./template-render";
 export { emptyLedger } from "./ledger";
 export type { LedgerHooks, LedgerState } from "./ledger";
 export { memoryStore } from "./memory-store";

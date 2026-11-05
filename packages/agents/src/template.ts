@@ -205,9 +205,23 @@ export type TemplateIssueKind =
     | "missing_options"
     | "invalid_default"
     | "duplicate_app"
-    | "duplicate_approval";
+    | "duplicate_approval"
+    // 채운 값(`renderTemplate`)
+    | "missing_value"
+    | "invalid_value"
+    | "unknown_variable"
+    // 넣을 계획(`planInjection`)
+    | "empty_team_name"
+    | "unassigned_approval"
+    | "unknown_approval"
+    | "approver_outside"
+    | "injector_outside"
+    | "injector_cannot_write";
 
-/** 고칠 곳 하나. `at` 은 사람이 읽는 자리다(`members.writer` · `schedules.analyst` · `space/브랜드-톤-가이드.md`) */
+/**
+ * 고칠 곳 하나. `at` 은 사람이 읽는 자리다(`members.writer` · `schedules.analyst` · `space/브랜드-톤-가이드.md` · `variables.site`).
+ * 검사 · 채울 값 · 넣을 계획이 같은 모양으로 돌려준다. 화면은 `kind` 마다 문구 하나를 둔다.
+ */
 export interface TemplateIssue
 {
     readonly kind: TemplateIssueKind;
