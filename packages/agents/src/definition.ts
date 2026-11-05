@@ -127,7 +127,10 @@ const canonical = (value: unknown): unknown =>
     return value;
 };
 
-export const sameConfig = (left: AgentConfig, right: AgentConfig): boolean => JSON.stringify(canonical(left)) === JSON.stringify(canonical(right));
+/** 칸의 차례와 비운 칸을 빼고 견준다. 정의와 템플릿처럼 JSON 으로 저장하는 설정이 같은지 본다 */
+export const sameJson = (left: unknown, right: unknown): boolean => JSON.stringify(canonical(left)) === JSON.stringify(canonical(right));
+
+export const sameConfig = (left: AgentConfig, right: AgentConfig): boolean => sameJson(left, right);
 
 export type UpdateOutcome =
     | { readonly kind: "unchanged" }

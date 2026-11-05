@@ -6,7 +6,8 @@
     "type": "module",
     "exports": {
         ".": "./src/index.ts",
-        "./contract": "./src/contract.ts"
+        "./contract": "./src/contract.ts",
+        "./testing/seo-geo-team": "./src/testing/seo-geo-team.ts"
     },
     "scripts": {
         "typecheck": "tsc --noEmit",

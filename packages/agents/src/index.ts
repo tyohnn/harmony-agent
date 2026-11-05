@@ -2,7 +2,7 @@ export { latestRunIn, parseCron, upcomingRuns, validTimezone } from "./cron";
 export type { Cron, Schedule } from "./cron";
 export { acceptsTrigger, announcesRun, DEPLOYMENT_EVENT_TYPES, dueAt, hookMessage, outboundEvent, pausesOn, runEventType, statusAfter, statusEventType, validSchedule } from "./deployment";
 export type { DeploymentEventType, DeploymentRun, DeploymentStatus, HookTarget, NewRun, OutboundEvent, PausedReason, RunError, RunOutcome, RunStatus, RunTrigger, Scheduled, StatusAction, StatusChange } from "./deployment";
-export { AGENT_TOOLSET, AgentConfig, AgentToolset, blankConfig, CustomTool, decodeAgentConfig, McpServer, McpToolset, Multiagent, PermissionMode, PermissionPolicy, sameConfig, updateOutcome } from "./definition";
+export { AGENT_TOOLSET, AgentConfig, AgentToolset, blankConfig, CustomTool, decodeAgentConfig, McpServer, McpToolset, Multiagent, PermissionMode, PermissionPolicy, sameConfig, sameJson, updateOutcome } from "./definition";
 export type { Agent, AgentVersion, UpdateOutcome } from "./definition";
 export { ADVISOR_MODEL, agentToolset, BUILTIN_TOOLS, customTools, fromDescription, mcpChoice, mcpToolset, multiagentFlags, TOOL_CHOICES, toolChoice, withAgentToolset, withAllTools, withCustomTool, withMcpChoice, withMcpServer, withMultiagent, withoutAgentToolset, withoutCustomTool, withoutMcpServer, withoutSkill, withSkill, withToolChoice } from "./toolsets";
 export type { MultiagentFlags, ToolChoice } from "./toolsets";
@@ -12,6 +12,8 @@ export { byteSize, canRead, canWrite, DRIVE_FILE_LIMIT, fitsDrive, sameScope, Sp
 export type { DriveEntry, DriveFile, DriveSpace, FileAuthor, FileVersion, Roster } from "./drive";
 export { Actor, canCoordinate, isParticipant, isTeamMember, planProject, sameActor } from "./team";
 export type { Invitee, Member, ProjectPlan, ProjectSpec, ProjectStaffing, Team, TeamMember } from "./team";
+export { ApprovalSlot, decodeTemplate, fitsKind, ProjectTemplate, RequiredApp, sameTemplate, SkeletonFile, Template, TemplateMember, templateOutcome, TemplateSchedule, TemplateVariable, validateTemplate, validVariableName, VariableKind } from "./template";
+export type { TeamTemplate, TemplateIssue, TemplateIssueKind, TemplateRecord, TemplateVersion } from "./template";
 export { emptyLedger } from "./ledger";
 export type { LedgerHooks, LedgerState } from "./ledger";
 export { memoryStore } from "./memory-store";
