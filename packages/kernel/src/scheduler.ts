@@ -1,5 +1,5 @@
 import { tickChannelDays } from "./channel-wake";
-import { kernelEnv, LOCAL_TENANT, systemKernel, type KernelEnv } from "./config";
+import { eachTenant, kernelEnv, type KernelEnv } from "./config";
 import { startScheduler as startClock, tick } from "./wake";
 
 /**
@@ -11,14 +11,14 @@ import { startScheduler as startClock, tick } from "./wake";
  *
  * ⚠ **둘이 함께 불러도 세션은 하나다.** 깨울 때마다 장부가 같은 예약 시각 · 같은 사건 번호의 실행을 한 번만 잡는다
  *    (`docs/decisions/2026-11-05-깨우기는-실행을-먼저-잡고-Standard-Webhooks-로-받는다.md`).
- * ⚠ 사람 없이 도는 길이라 시스템으로 부른다. 깨울 때마다 프로세스의 설정을 새로 읽는다.
+ * ⚠ 사람 없이 도는 길이라 조직마다 시스템으로 부른다(`eachTenant`). 깨울 때마다 프로세스의 설정과 조직의 목록을 새로 읽는다.
  */
 export const startScheduler = (options: { readonly intervalMs?: number } = {}): (() => void) =>
     startClock({
         ...options,
         jobs: [
-            () => tick(systemKernel(LOCAL_TENANT.id, "schedule", kernelEnv())),
-            () => tickChannelDays(systemKernel(LOCAL_TENANT.id, "channel-day", kernelEnv())),
+            () => eachTenant(kernelEnv(), "schedule", async (config) => tick(config)),
+            () => eachTenant(kernelEnv(), "channel-day", async (config) => tickChannelDays(config)),
         ],
     });
 
@@ -30,11 +30,11 @@ export interface ClockTick
     readonly woke: number;
 }
 
-/** 시계 한 번. 배포의 일정을 깨운 뒤 채널의 하루를 깨운다 */
+/** 시계 한 번. 조직마다 배포의 일정을 깨운 뒤 조직마다 채널의 하루를 깨운다 */
 export const tickClock = async (env: KernelEnv, now: Date = new Date()): Promise<ClockTick> =>
 {
-    const deployments = (await tick(systemKernel(LOCAL_TENANT.id, "schedule", env), now)).length;
-    const channels = (await tickChannelDays(systemKernel(LOCAL_TENANT.id, "channel-day", env), now)).filter((day) => day.result.kind === "ran").length;
+    const deployments = (await eachTenant(env, "schedule", async (config) => (await tick(config, now)).length)).reduce((sum, count) => sum + count, 0);
+    const channels = (await eachTenant(env, "channel-day", async (config) => (await tickChannelDays(config, now)).filter((day) => day.result.kind === "ran").length)).reduce((sum, count) => sum + count, 0);
 
     return { deployments, channels, woke: deployments + channels };
 };

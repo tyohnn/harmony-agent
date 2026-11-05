@@ -106,11 +106,15 @@ export const saveWidgetFile = async (sessionId: string, toolUseId: string, uploa
     return { ok: true, file };
 };
 
-/** 서명한 내려받기 주소. 창의 라우트 `GET /api/files/[fileId]` 와 같아야 한다 */
-export const signedFileUrl = (sessionId: string, fileId: string, now: number, env: NodeJS.ProcessEnv = process.env): string =>
+/**
+ * 서명한 내려받기 주소. 창의 라우트 `GET /api/files/[fileId]` 와 같아야 한다.
+ *
+ * ⚠ 조직(`tenant`)도 서명한다. 사람의 쿠키 없이 받는 주소라서 창구가 주소의 조직으로 커널을 부르고, 조직을 바꿔 적으면 서명이 맞지 않는다.
+ */
+export const signedFileUrl = (sessionId: string, fileId: string, tenantId: string, now: number, env: NodeJS.ProcessEnv = process.env): string =>
 {
     const expires = now + URL_LIFETIME_MS;
-    const query = new URLSearchParams({ session: sessionId, expires: String(expires), signature: sign(`${fileId}.${sessionId}.${expires}`) });
+    const query = new URLSearchParams({ tenant: tenantId, session: sessionId, expires: String(expires), signature: sign(`${fileId}.${sessionId}.${expires}.${tenantId}`) });
 
     return `${publicUrl(env)}/api/files/${encodeURIComponent(fileId)}?${query.toString()}`;
 };
@@ -120,7 +124,7 @@ export const fileDownloadUrl = async (sessionId: string, fileId: string, config:
 {
     const files = await sessionFileList(sessionId, config);
 
-    return files?.some((file) => file.fileId === fileId) === true ? signedFileUrl(sessionId, fileId, now) : undefined;
+    return files?.some((file) => file.fileId === fileId) === true ? signedFileUrl(sessionId, fileId, config.tenantId, now) : undefined;
 };
 
 export type DownloadResult =
@@ -130,7 +134,7 @@ export type DownloadResult =
 /** 내려받기 주소를 확인하고 파일의 자리를 돌려준다. 서명이 틀리면 거절, 때가 지났으면 끝남이다 */
 export const openDownload = async (fileId: string, query: { readonly session: string; readonly expires: string; readonly signature: string }, config: KernelConfig, now: number = Date.now()): Promise<DownloadResult> =>
 {
-    const expected = Buffer.from(sign(`${fileId}.${query.session}.${query.expires}`));
+    const expected = Buffer.from(sign(`${fileId}.${query.session}.${query.expires}.${config.tenantId}`));
     const given = Buffer.from(query.signature);
 
     if (expected.length !== given.length || !timingSafeEqual(expected, given))
@@ -169,7 +173,7 @@ export const resolveToolFiles = async (sessionId: string, toolMeta: unknown, arg
     {
         const file = files.find((found) => found.fileId === fileId);
 
-        return file === undefined ? undefined : { download_url: signedFileUrl(sessionId, file.fileId, now), file_id: file.fileId, mime_type: file.mediaType, file_name: file.name };
+        return file === undefined ? undefined : { download_url: signedFileUrl(sessionId, file.fileId, config.tenantId, now), file_id: file.fileId, mime_type: file.mediaType, file_name: file.name };
     };
     const result = resolveFileParams(args, params, resolve);
 

@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
-import type { SessionRecord } from "@os-playground/agents";
+import { canSeeSession, type SessionRecord } from "@os-playground/agents";
 import { decodeRecording, fold, type SessionEvent, type SessionStatus } from "@os-playground/session";
 
 import { type KernelConfig } from "./config";
@@ -73,23 +73,31 @@ export const listSessions = async (
     config: KernelConfig,
     options: { readonly archived?: boolean; readonly projectId?: string; readonly instanceId?: string; readonly threadIds?: ReadonlyArray<string> } = {},
 ): Promise<ReadonlyArray<SessionSummary>> =>
-    Promise.all((await config.store.listSessions(config.tenantId, options)).map((record) => summarize(config, record)));
+    Promise.all((await config.store.listSessions(config.tenantId, options)).filter((record) => canSeeSession(config.principal, record)).map((record) => summarize(config, record)));
 
 export const hasSession = async (id: string, config: KernelConfig): Promise<boolean> => (await loadSession(id, config)) !== undefined;
 
-export const sessionSummary = async (id: string, config: KernelConfig): Promise<SessionSummary | undefined> =>
+/** 부르는 쪽이 볼 수 있는 세션의 행. 다른 조직의 세션이거나 볼 수 없으면 `undefined` 다(부재) */
+const visibleRecord = async (id: string, config: KernelConfig): Promise<SessionRecord | undefined> =>
 {
     const record = await config.store.getSession(config.tenantId, id);
+
+    return record !== undefined && canSeeSession(config.principal, record) ? record : undefined;
+};
+
+export const sessionSummary = async (id: string, config: KernelConfig): Promise<SessionSummary | undefined> =>
+{
+    const record = await visibleRecord(id, config);
 
     return record === undefined ? undefined : summarize(config, record);
 };
 
 export const renameSession = async (id: string, title: string, config: KernelConfig): Promise<boolean> =>
-    title.trim() !== "" && (await config.store.updateSession(config.tenantId, id, { title: title.trim() }, new Date().toISOString())) !== undefined;
+    title.trim() !== "" && (await visibleRecord(id, config)) !== undefined && (await config.store.updateSession(config.tenantId, id, { title: title.trim() }, new Date().toISOString())) !== undefined;
 
 export const setSessionFlags = async (id: string, flags: { readonly archived?: boolean; readonly pinned?: boolean }, config: KernelConfig): Promise<boolean> =>
 {
-    const updated = (await config.store.updateSession(config.tenantId, id, flags, new Date().toISOString())) !== undefined;
+    const updated = (await visibleRecord(id, config)) !== undefined && (await config.store.updateSession(config.tenantId, id, flags, new Date().toISOString())) !== undefined;
 
     if (updated && flags.archived === true)
     {
@@ -102,7 +110,7 @@ export const setSessionFlags = async (id: string, flags: { readonly archived?: b
 /** 세션을 지운다. 도는 차례가 있으면 멈추고, 장부의 세션과 사건과 임시 작업 폴더를 지운다 */
 export const deleteSession = async (id: string, config: KernelConfig): Promise<boolean> =>
 {
-    const record = await config.store.getSession(config.tenantId, id);
+    const record = await visibleRecord(id, config);
 
     if (record === undefined)
     {

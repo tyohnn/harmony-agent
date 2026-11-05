@@ -83,7 +83,7 @@ const call = async (caller: AppCaller, api: AppApi, detail: Readonly<Record<stri
         return result;
     };
 
-    if (!verifyGrant(caller.token, app.id, caller.sessionId, now))
+    if (!verifyGrant(caller.token, app.id, caller.sessionId, config.tenantId, now))
     {
         return record(fail(401, "이 대화의 열쇠가 아니에요. 앱이 받은 열쇠로 다시 불러 주세요."));
     }

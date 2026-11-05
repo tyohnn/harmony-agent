@@ -141,9 +141,9 @@ describe("개발자 기록", () =>
 
         await turn(sessionId, "카드를 만들어 줘", [["t1", "sample-todo", "add_card", true], ["t2", "sample-todo", "add_card", false]]);
         await auditWidgetTool("sample-todo", sessionId, "complete_card", { ok: true, value: {} }, config, new Date("2026-11-05T09:10:00.000Z"));
-        await appMemoryWrite({ appId: "sample-todo", sessionId, token: grantToken("sample-todo", sessionId, NOW) }, { path: "a.md", content: "글" }, config, NOW);
+        await appMemoryWrite({ appId: "sample-todo", sessionId, token: grantToken("sample-todo", sessionId, config.tenantId, NOW) }, { path: "a.md", content: "글" }, config, NOW);
         await setAppGrant("sample-todo", ["conversation.read"], config, NOW);
-        await appMemoryWrite({ appId: "sample-todo", sessionId, token: grantToken("sample-todo", sessionId, NOW) }, { path: "a.md", content: "글" }, config, NOW);
+        await appMemoryWrite({ appId: "sample-todo", sessionId, token: grantToken("sample-todo", sessionId, config.tenantId, NOW) }, { path: "a.md", content: "글" }, config, NOW);
 
         const records = await developerRecords("sample-todo", {}, config, ENV);
 

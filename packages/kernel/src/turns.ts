@@ -7,14 +7,14 @@ import { listApps } from "./apps";
 import { saveAttachments, type Upload } from "./attachments";
 import { workspaceChanges } from "./changes";
 import { startComputer } from "./computers";
-import { ensureTenant, type KernelConfig, type KernelMode } from "./config";
+import { ensureTenant, personOf, type KernelConfig, type KernelMode } from "./config";
 import { environmentForSession } from "./environments";
 import { definitionOptions, pullMemory, pushMemory } from "./instances";
 import { runReal } from "./real";
 import { findRecording, openRecorder } from "./recordings";
 import { briefingFor } from "./channel-briefing";
 import { recordThreadTurn } from "./channel-wake";
-import { bindingOf, contextOf, live, liveIn, loadSession, persister, placesOf, sdkVersion, type LiveSession, type PreparedMessage, type QueuedItem, type TurnHandle } from "./registry";
+import { bindingOf, contextOf, live, liveIn, loadSession, persister, scopeOf, placesOf, sdkVersion, type LiveSession, type PreparedMessage, type QueuedItem, type TurnHandle } from "./registry";
 import { runReplay } from "./replay";
 import type { RunContext } from "./run";
 import { replayedTools, systemToolNames, systemTurn } from "./system-tools/turn";
@@ -260,7 +260,9 @@ export const startSession = async (message: OutgoingMessage, config: KernelConfi
     await ensureTenant(config);
 
     const environmentId = await environmentForSession(config, options.instanceId);
-    const record = await config.store.createSession({ id, tenantId: config.tenantId, header: { ...header, mode: config.mode }, createdAt: now.toISOString(), ...options, environmentId });
+    const person = personOf(config);
+    // ⚠ 사람이 연 세션에는 연 사람을 적는다. 사람 없이 연 세션(일정 · 웹훅 · 앱 이벤트)에는 없다
+    const record = await config.store.createSession({ id, tenantId: config.tenantId, header: { ...header, mode: config.mode }, createdAt: now.toISOString(), ...options, environmentId, ...(person === undefined ? {} : { openedBy: person.userId }) });
     const [places, instance] = await Promise.all([placesOf(config, record), bindingOf(config, record)]);
 
     if (record.instanceId === undefined)
@@ -271,6 +273,7 @@ export const startSession = async (message: OutgoingMessage, config: KernelConfi
     const session: LiveSession = {
         id,
         tenantId: config.tenantId,
+        scope: scopeOf(record),
         mode: config.mode,
         prompt: message.text,
         places,

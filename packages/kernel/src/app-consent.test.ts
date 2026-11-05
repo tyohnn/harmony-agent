@@ -115,7 +115,7 @@ describe("이미 있던 권한도 동의를 따른다", () =>
         await installWithConsent(manifest(["conversation.read"]), ["conversation.read"], config, NOW);
 
         const sessionId = await sessionInLedger(config);
-        const token = grantToken("sample-todo", sessionId, NOW);
+        const token = grantToken("sample-todo", sessionId, config.tenantId, NOW);
 
         await usedIn(sessionId);
 
@@ -130,7 +130,7 @@ describe("이미 있던 권한도 동의를 따른다", () =>
 
         const sessionId = await sessionInLedger(config);
 
-        await appMessages("sample-todo", sessionId, grantToken("sample-todo", sessionId, NOW), config, NOW);
+        await appMessages("sample-todo", sessionId, grantToken("sample-todo", sessionId, config.tenantId, NOW), config, NOW);
         await appMessages("sample-todo", sessionId, "틀린 열쇠", config, NOW);
 
         expect((await config.store.listAppCalls(config.tenantId, { api: "conversation.read" })).map((call) => [call.status, call.sessionId, call.detail?.scope])).toEqual([[401, undefined, undefined], [200, sessionId, "turns"]]);

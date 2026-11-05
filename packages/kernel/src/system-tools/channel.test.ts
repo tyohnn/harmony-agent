@@ -6,7 +6,7 @@ import { blankConfig, roughTokens } from "@os-playground/agents";
 import type { SessionEvent } from "@os-playground/session";
 
 import { channelFeed, postToChannel } from "../channels";
-import type { KernelConfig } from "../config";
+import { LOCAL_USER, type KernelConfig } from "../config";
 import { readDriveFile } from "../drive";
 import { createAgent, hire } from "../instances";
 import { openProject } from "../projects";
@@ -47,12 +47,12 @@ const call = async (name: string, input: Readonly<Record<string, unknown>>, call
 
 const data = (outcome: ToolOutcome): Readonly<Record<string, unknown>> => (outcome.ok ? outcome.data : {});
 
-/** 스레드 세션 하나를 장부에 바로 적는다. 사람의 말과 차례의 답이 번갈아 선다 */
+/** 스레드 세션 하나를 장부에 바로 적는다. 사람의 말과 차례의 답이 번갈아 서고, 연 사람은 창의 사람이다 */
 const threadSession = async (threadId: string, instanceId: string, turns: ReadonlyArray<{ readonly said: string; readonly result: string }>): Promise<string> =>
 {
     const id = randomUUID();
 
-    await config.store.createSession({ id, tenantId: config.tenantId, header: { kind: "header", version: 1, prompt: turns[0]?.said ?? "", model: "m", recordedAt: "2026-11-05T05:00:00.000Z", sdkVersion: "0" }, createdAt: "2026-11-05T05:00:00.000Z", threadId, instanceId });
+    await config.store.createSession({ id, tenantId: config.tenantId, header: { kind: "header", version: 1, prompt: turns[0]?.said ?? "", model: "m", recordedAt: "2026-11-05T05:00:00.000Z", sdkVersion: "0" }, createdAt: "2026-11-05T05:00:00.000Z", threadId, instanceId, openedBy: LOCAL_USER.id });
 
     for (const [index, turn] of turns.entries())
     {

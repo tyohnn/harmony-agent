@@ -17,7 +17,7 @@ const TIMEOUT_MS = 3_000;
 
 export type Send = (url: string, init: RequestInit) => Promise<unknown>;
 
-const deliver = (deliveries: ReadonlyArray<WebhookDelivery>, send: Send): void =>
+const deliver = (deliveries: ReadonlyArray<WebhookDelivery>, tenantId: string, send: Send): void =>
 {
     for (const delivery of deliveries)
     {
@@ -28,7 +28,7 @@ const deliver = (deliveries: ReadonlyArray<WebhookDelivery>, send: Send): void =
             continue;
         }
 
-        const grant = sessionGrant(delivery.app.id, delivery.payload.session_id);
+        const grant = sessionGrant(delivery.app.id, delivery.payload.session_id, tenantId);
 
         void send(url, {
             method: "POST",
@@ -49,9 +49,9 @@ export const notifyApps = (config: KernelConfig, sessionId: string, event: Sessi
         return;
     }
 
-    deliver(webhooksFor(listApps(config), event, { sessionId, firstStart, at: new Date().toISOString() }), send);
+    deliver(webhooksFor(listApps(config), event, { sessionId, firstStart, at: new Date().toISOString() }), config.tenantId, send);
 };
 
 /** 세션을 보관하거나 지웠다 */
 export const notifyEnded = (config: KernelConfig, sessionId: string, send: Send = fetch): void =>
-    deliver(endedWebhooks(listApps(config), sessionId, new Date().toISOString()), send);
+    deliver(endedWebhooks(listApps(config), sessionId, new Date().toISOString()), config.tenantId, send);

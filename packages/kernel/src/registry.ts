@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import type { AgentConfig, Instance, MemoryStore, SessionRecord } from "@os-playground/agents";
+import { canSeeSession, type AgentConfig, type Instance, type MemoryStore, type SessionRecord } from "@os-playground/agents";
 import type { Attachment, Decision, Places, RecordingEntry, SessionEvent, TimedEvent, TurnOptions } from "@os-playground/session";
 
 import { type KernelConfig, type KernelMode } from "./config";
@@ -77,6 +77,8 @@ export interface LiveSession
     readonly id: string;
     /** 세션이 선 조직. 메모리의 세션을 번호로 찾을 때 부르는 조직과 견준다(`liveIn`) */
     readonly tenantId: string;
+    /** 누가 이 세션을 볼 수 있는지 판정할 칸(`canSeeSession`). 장부의 행에서 옮긴다 */
+    readonly scope: SessionScope;
     readonly mode: KernelMode;
     readonly prompt: string;
     readonly places: Places;
@@ -189,12 +191,22 @@ export const contextOf = (session: LiveSession, prompt: string, signal: AbortSig
  * ⚠ **메모리의 세션은 조직을 가리지 않고 번호 하나로 모여 있다.** 번호로 메모리를 찾는 자리는 모두 이 함수를 지난다. `live().get` 을
  *    바로 부르면 다른 조직의 세션을 멈추거나 승인할 수 있다.
  */
-export const liveIn = (config: Pick<KernelConfig, "tenantId">, id: string): LiveSession | undefined =>
+export const liveIn = (config: Pick<KernelConfig, "tenantId" | "principal">, id: string): LiveSession | undefined =>
 {
     const found = live().get(id);
 
-    return found?.tenantId === config.tenantId ? found : undefined;
+    return found?.tenantId === config.tenantId && canSeeSession(config.principal, found.scope) ? found : undefined;
 };
+
+export type SessionScope = Pick<SessionRecord, "openedBy" | "threadId" | "projectId" | "instanceId">;
+
+/** 장부의 행에서 보기 판정의 칸만 옮긴다 */
+export const scopeOf = (record: SessionScope): SessionScope => ({
+    ...(record.openedBy === undefined ? {} : { openedBy: record.openedBy }),
+    ...(record.threadId === undefined ? {} : { threadId: record.threadId }),
+    ...(record.projectId === undefined ? {} : { projectId: record.projectId }),
+    ...(record.instanceId === undefined ? {} : { instanceId: record.instanceId }),
+});
 
 /** 메모리에 있으면 그것을, 없으면 장부에서 다시 세운다. 이 테넌트의 세션이 아니면 없는 것으로 답한다 */
 export const loadSession = async (id: string, config: KernelConfig): Promise<LiveSession | undefined> =>
@@ -206,7 +218,7 @@ export const loadSession = async (id: string, config: KernelConfig): Promise<Liv
 
     const record = await config.store.getSession(config.tenantId, id);
 
-    if (record === undefined)
+    if (record === undefined || !canSeeSession(config.principal, record))
     {
         return undefined;
     }
@@ -221,6 +233,7 @@ export const loadSession = async (id: string, config: KernelConfig): Promise<Liv
     const session: LiveSession = {
         id,
         tenantId: config.tenantId,
+        scope: scopeOf(record),
         mode: record.header.mode ?? config.mode,
         prompt: record.header.prompt,
         places,

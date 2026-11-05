@@ -207,7 +207,7 @@ describe("앱", () =>
         installApp(manifest([]), config);
 
         const id = await finishedSession();
-        const token = grantToken("test-app", id, new Date());
+        const token = grantToken("test-app", id, config.tenantId, new Date());
         const narrow = await appMessages("test-app", id, token, config);
 
         expect(narrow.ok && narrow.conversation).toEqual({ scope: "own_calls", messages: [{ role: "tool", tool_use_id: "t1", tool: "add_card", input: { title: "우유 사기" }, output: "만들었어요", is_error: false, at: expect.any(Number) }] });
@@ -218,8 +218,8 @@ describe("앱", () =>
 
         expect(wide.ok && wide.conversation.messages.map((message) => message.role)).toEqual(["user", "tool", "assistant"]);
         expect(await appMessages("test-app", "other-session", token, config)).toEqual({ ok: false, status: 401 });
-        expect(await appMessages("test-app", id, grantToken("other-app", id, new Date()), config)).toEqual({ ok: false, status: 401 });
-        expect(await appMessages("test-app", id, grantToken("test-app", id, new Date(Date.now() - 2 * 60 * 60 * 1000)), config)).toEqual({ ok: false, status: 401 });
+        expect(await appMessages("test-app", id, grantToken("other-app", id, config.tenantId, new Date()), config)).toEqual({ ok: false, status: 401 });
+        expect(await appMessages("test-app", id, grantToken("test-app", id, config.tenantId, new Date(Date.now() - 2 * 60 * 60 * 1000)), config)).toEqual({ ok: false, status: 401 });
     });
 
     it("세션을 보관하면 구독한 앱에 session.ended 가 간다", async () =>

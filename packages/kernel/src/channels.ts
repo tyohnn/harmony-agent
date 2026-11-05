@@ -1,10 +1,13 @@
 import { randomUUID } from "node:crypto";
 
-import { CHANNEL_MESSAGE_LIMIT, channelAgents, coordinatedChannels, coordinatorOf, replyOf, routeOf, type Actor, type Callable, type ChannelMessage, type ChannelScope, type Project, type Route } from "@os-playground/agents";
+import { canSeeChannel, CHANNEL_MESSAGE_LIMIT, channelAgents, coordinatedChannels, coordinatorOf, replyOf, routeOf, type Actor, type Callable, type ChannelMessage, type ChannelScope, type Project, type Route } from "@os-playground/agents";
 
 import { listSessions, type SessionSummary } from "./catalog";
-import { ensureTenant, LOCAL_USER, type KernelConfig } from "./config";
+import { ensureTenant, personOf, type KernelConfig } from "./config";
 import { sendMessage, startInstanceSession, startSession, type OutgoingMessage } from "./turns";
+
+/** 이름을 모르는 사람(조직에서 빠졌거나 이름을 적지 않은 사람) */
+const PERSON = "사람";
 
 /**
  * 채널(10b). 팀 채널과 프로젝트 채널의 본문 메시지를 남기고, 받는 이를 골라 그 메시지 아래 스레드의 세션을 연다
@@ -17,7 +20,7 @@ import { sendMessage, startInstanceSession, startSession, type OutgoingMessage }
  *    스레드 목록이 그대로 읽힌다.
  * ⚠ 9단계에 코디네이터에게 한 말(`project.messages`)은 스레드 하나짜리 옛 메시지(`legacy`)로 본문에 함께 선다. 그 스레드에는
  *    본문에서 답하지 않고 세션 화면에서 잇는다.
- * ⚠ 메시지를 쓰는 이는 지금 창의 사람 하나(`LOCAL_USER`)다. 로그인이 들어오면 세션의 사람이 된다.
+ * ⚠ 메시지를 쓰는 이는 부른 사람(`personOf`)이다. 시스템은 본문에 사람의 말을 남기지 못한다.
  */
 export type { ChannelMessage, ChannelScope } from "@os-playground/agents";
 
@@ -73,6 +76,12 @@ interface Context
 /** 채널의 이름 · 구성원 · 코디네이터. 그 테넌트에 없는 팀이나 프로젝트면 `undefined` 다 */
 const contextOf = async (channel: ChannelScope, config: KernelConfig): Promise<Context | undefined> =>
 {
+    // ⚠ 볼 수 없는 채널은 없는 채널이다(부재). 본문 읽기 · 말 남기기 · 스레드에 답하기가 모두 이 자리를 지난다
+    if (!canSeeChannel(config.principal, channel))
+    {
+        return undefined;
+    }
+
     const [teams, instances, members, project] = await Promise.all([
         config.store.listTeams(config.tenantId),
         config.store.listInstances(config.tenantId),
@@ -88,7 +97,7 @@ const contextOf = async (channel: ChannelScope, config: KernelConfig): Promise<C
 
     const names = new Map<string, string>([
         ...instances.map((instance) => [instance.id, instance.name] as const),
-        ...members.map((member) => [member.userId, member.name ?? LOCAL_USER.name] as const),
+        ...members.map((member) => [member.userId, member.name ?? PERSON] as const),
     ]);
     const roster = channelAgents(channel, teams, project).flatMap((instanceId) =>
     {
@@ -134,7 +143,7 @@ export const channelFeed = async (channel: ChannelScope, config: KernelConfig): 
             id: message.id,
             at: message.at,
             text: message.text,
-            author: { type: message.author.type, name: context.names.get(message.author.type === "user" ? message.author.userId : message.author.instanceId) ?? LOCAL_USER.name },
+            author: { type: message.author.type, name: context.names.get(message.author.type === "user" ? message.author.userId : message.author.instanceId) ?? PERSON },
             threads: threads.filter((session) => session.threadId === message.id).map((session) => replyOfSession(session, context.names)),
             legacy: false,
         })),
@@ -142,7 +151,7 @@ export const channelFeed = async (channel: ChannelScope, config: KernelConfig): 
             id: `legacy-${message.threadId}`,
             at: message.at,
             text: message.text,
-            author: { type: "user" as const, name: LOCAL_USER.name },
+            author: { type: "user" as const, name: PERSON },
             threads: legacyThreads.filter((session) => session.id === message.threadId).map((session) => replyOfSession(session, context.names)),
             legacy: true,
         })),
@@ -184,12 +193,19 @@ export const postToChannel = async (channel: ChannelScope, message: OutgoingMess
         return { kind: "invalid" };
     }
 
+    const person = personOf(config);
+
+    if (person === undefined)
+    {
+        return { kind: "invalid" };
+    }
+
     await ensureTenant(config);
 
     const context = await contextOf(channel, config);
     const posted = context === undefined
         ? undefined
-        : await config.store.addChannelMessage(config.tenantId, { id: randomUUID(), channel, author: { type: "user", userId: LOCAL_USER.id }, text: message.text.trim(), at: now.toISOString() });
+        : await config.store.addChannelMessage(config.tenantId, { id: randomUUID(), channel, author: { type: "user", userId: person.userId }, text: message.text.trim(), at: now.toISOString() });
 
     if (context === undefined || posted === undefined)
     {

@@ -4,8 +4,11 @@ import { channelAgents, channelKey, coordinatorOf, rhythmOf, SETTINGS_PATH, stri
 import type { SessionEvent } from "@os-playground/session";
 
 import { callIntoThread, UNSTAFFED_NAME, type Replied } from "./channels";
-import { LOCAL_USER, type KernelConfig } from "./config";
+import { type KernelConfig } from "./config";
 import { live } from "./registry";
+
+/** 이름을 모르는 사람. 사람의 말은 누가 했는지 사건에 없어서 세션을 연 사람(`openedBy`)의 이름으로 적는다 */
+export const PERSON = "사람";
 
 /**
  * 채널의 문맥(10c). 채널 도구 · 브리핑 · 일지가 함께 읽는 것: 배포가 구성원인 채널, 스레드에 선 말, 채널 공간의 파일.
@@ -46,7 +49,7 @@ const snapshotOf = async (config: KernelConfig): Promise<Snapshot> =>
     ]);
     const names = new Map<string, string>([
         ...instances.map((instance) => [instance.id, instance.name] as const),
-        ...members.map((member) => [member.userId, member.name ?? LOCAL_USER.name] as const),
+        ...members.map((member) => [member.userId, member.name ?? PERSON] as const),
     ]);
 
     return { teams, projects, names };
@@ -131,7 +134,7 @@ const echoesRoot = (text: string, root: ChannelMessage, names: ReadonlyArray<str
 /** 뿌리 메시지를 스레드의 첫 말로 옮긴다 */
 export const rootLine = (root: ChannelMessage, info: ChannelInfo): ThreadLine => ({
     at: root.at,
-    who: info.names.get(root.author.type === "user" ? root.author.userId : root.author.instanceId) ?? LOCAL_USER.name,
+    who: info.names.get(root.author.type === "user" ? root.author.userId : root.author.instanceId) ?? PERSON,
     role: "root",
     text: root.text,
 });
@@ -175,7 +178,7 @@ export const sessionLines = (timeline: Timeline, root: ChannelMessage, info: Cha
                 return [{ at: iso(timeline, at), who: delegator.name, role: "coordinator", text: event.text, sessionId: timeline.record.id }];
             }
 
-            return first && echoesRoot(event.text, root, names) ? [] : [{ at: iso(timeline, at), who: LOCAL_USER.name, role: "human", text: event.text, sessionId: timeline.record.id }];
+            return first && echoesRoot(event.text, root, names) ? [] : [{ at: iso(timeline, at), who: info.names.get(timeline.record.openedBy ?? "") ?? PERSON, role: "human", text: event.text, sessionId: timeline.record.id }];
         }
 
         return event.kind === "session.finished" && (event.result ?? "").trim() !== ""

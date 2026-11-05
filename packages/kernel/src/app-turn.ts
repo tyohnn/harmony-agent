@@ -193,8 +193,8 @@ const TURN_MARGIN_MS = 10 * 60 * 1000;
 const AUTH_FAILURES: ReadonlySet<string> = new Set(["auth-required", "needs-reconnect", "insufficient-scope"]);
 
 /** 모델이 부를 때 MCP 요청에 실을 머리. 세션을 읽는 열쇠와, 금고에 토큰이 있으면 `Authorization` */
-export const modelHeaders = (appId: string, sessionId: string, token: string | undefined): Readonly<Record<string, string>> => ({
-    ...grantHeaders(sessionGrant(appId, sessionId)),
+export const modelHeaders = (appId: string, sessionId: string, tenantId: string, token: string | undefined): Readonly<Record<string, string>> => ({
+    ...grantHeaders(sessionGrant(appId, sessionId, tenantId)),
     ...(token === undefined ? {} : { Authorization: `Bearer ${token}` }),
 });
 
@@ -223,7 +223,7 @@ export const appTurn = async (apps: ReadonlyArray<AppManifest>, sessionId: strin
     const watch = widgetWatcher(templates);
     const calls = callWatcher(entries);
     const descriptions = new Map<string, Promise<string | undefined>>();
-    const servers = Object.fromEntries(usable.map(({ app, token }): [string, McpHttpServerConfig] => [app.id, { type: "http", url: app.server.url, headers: { ...modelHeaders(app.id, sessionId, token) }, alwaysLoad: true }]));
+    const servers = Object.fromEntries(usable.map(({ app, token }): [string, McpHttpServerConfig] => [app.id, { type: "http", url: app.server.url, headers: { ...modelHeaders(app.id, sessionId, config.tenantId, token) }, alwaysLoad: true }]));
 
     return {
         context: {

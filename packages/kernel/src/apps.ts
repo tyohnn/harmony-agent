@@ -5,14 +5,16 @@ import { decodeManifest, mergeResourceMeta, widgetCallable, type AppManifest, ty
 
 import { listAllTools, listingMeta, requestOptions, type CallOptions } from "./app-catalog";
 
-import { type KernelConfig } from "./config";
+import { LOCAL_TENANT, type KernelConfig } from "./config";
 import { AppAuthError, withAppClient, type AppSession, type AuthFailure } from "./mcp-client";
 
 /**
  * 설치한 앱과 그 앱의 MCP 서버(7단계 App SDK v0).
  *
- * ⚠ **설치한 앱은 JSON 파일 하나에 둔다**(`.sessions/apps.json`, 테스트와 e2e 는 `KERNEL_APPS`). 장부의 포트에 넣지 않은 까닭은
- *    `docs/decisions/2026-11-05-앱은-MCP-서버와-웹훅과-읽기-API-로-선다.md` 에 적었다. 로컬 테넌트 하나의 창이라 테넌트로 나누지 않는다.
+ * ⚠ **설치한 앱은 조직마다 JSON 파일 하나에 둔다**(`appsFile`). 로컬 조직은 `.sessions/apps.json`(테스트와 e2e 는 `KERNEL_APPS`)이고,
+ *    다른 조직은 그 옆의 `apps.<조직>.json` 이다(12단계). 장부의 포트에 넣지 않은 까닭은
+ *    `docs/decisions/2026-11-05-앱은-MCP-서버와-웹훅과-읽기-API-로-선다.md` 에, 12단계에도 파일로 둔 까닭은
+ *    `docs/decisions/2026-11-05-행위자는-요청마다-경계에서-넘기고-조직은-쿠키에-둔다.md` 에 적었다.
  * ⚠ **MCP 클라이언트는 부를 때마다 붙고 끊는다**(`mcp-client.ts`). 2026-07-28 을 먼저 묻고 옛 서버에는 2025-11-25 로 붙으며, 금고에 토큰이
  *    있으면 싣는다(7b-2). 인증에서 막히면 `auth-required` · `needs-reconnect` · `insufficient-scope` 로 답한다.
  * ⚠ 클라이언트는 MCP Apps 확장(`io.modelcontextprotocol/ui`)을 받는다고 알린다. 앱 서버가 그것을 보고 화면 틀이 있는 도구를 낸다.
@@ -20,8 +22,12 @@ import { AppAuthError, withAppClient, type AppSession, type AuthFailure } from "
  */
 const TIMEOUT_MS = 8_000;
 
-export const appsFile = (root: string, env: NodeJS.ProcessEnv = process.env): string =>
-    (env.KERNEL_APPS ?? "") === "" ? join(root, ".sessions", "apps.json") : (env.KERNEL_APPS ?? "");
+export const appsFile = (root: string, tenantId: string, env: NodeJS.ProcessEnv = process.env): string =>
+{
+    const base = (env.KERNEL_APPS ?? "") === "" ? join(root, ".sessions", "apps.json") : (env.KERNEL_APPS ?? "");
+
+    return tenantId === LOCAL_TENANT.id ? base : `${base.replace(/\.json$/, "")}.${tenantId}.json`;
+};
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 
@@ -52,7 +58,7 @@ const writeApps = (file: string, apps: ReadonlyArray<AppManifest>): void =>
 
 /** 설치한 앱. 읽지 못하는 줄은 건너뛴다 */
 export const listApps = (config: KernelConfig): ReadonlyArray<AppManifest> =>
-    readFile(appsFile(config.root)).flatMap((raw) =>
+    readFile(appsFile(config.root, config.tenantId)).flatMap((raw) =>
     {
         const result = decodeManifest(raw);
 
@@ -68,7 +74,7 @@ export const installApp = (input: unknown, config: KernelConfig): ManifestResult
 
     if (result.ok)
     {
-        writeApps(appsFile(config.root), [...listApps(config).filter((app) => app.id !== result.manifest.id), result.manifest]);
+        writeApps(appsFile(config.root, config.tenantId), [...listApps(config).filter((app) => app.id !== result.manifest.id), result.manifest]);
     }
 
     return result;
@@ -83,7 +89,7 @@ export const uninstallApp = (id: string, config: KernelConfig): boolean =>
         return false;
     }
 
-    writeApps(appsFile(config.root), apps.filter((app) => app.id !== id));
+    writeApps(appsFile(config.root, config.tenantId), apps.filter((app) => app.id !== id));
 
     return true;
 };

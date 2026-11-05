@@ -38,7 +38,7 @@ const entry = (event: SessionEvent): RecordingEntry => ({ kind: "event", at: 0, 
 
 const manifest = (id = "sample-todo") => ({ id, name: "할 일 카드", server: { url: "http://127.0.0.1:1/mcp" }, permissions: ALL });
 
-const callerOf = (sessionId: string, appId = "sample-todo", now: Date = NOW): AppCaller => ({ appId, sessionId, token: grantToken(appId, sessionId, now) });
+const callerOf = (sessionId: string, appId = "sample-todo", now: Date = NOW): AppCaller => ({ appId, sessionId, token: grantToken(appId, sessionId, config.tenantId, now) });
 
 beforeAll(() =>
 {
@@ -162,8 +162,8 @@ describe("열쇠와 배포", () =>
         const { sessionId } = await deployedSession();
         const other = await sessionInLedger(config);
 
-        expect(await appMemory({ ...callerOf(sessionId), token: grantToken("sample-todo", other, NOW) }, undefined, config, NOW)).toMatchObject({ status: 401 });
-        expect(await appMemory({ ...callerOf(sessionId), token: grantToken("other-app", sessionId, NOW) }, undefined, config, NOW)).toMatchObject({ status: 401 });
+        expect(await appMemory({ ...callerOf(sessionId), token: grantToken("sample-todo", other, config.tenantId, NOW) }, undefined, config, NOW)).toMatchObject({ status: 401 });
+        expect(await appMemory({ ...callerOf(sessionId), token: grantToken("other-app", sessionId, config.tenantId, NOW) }, undefined, config, NOW)).toMatchObject({ status: 401 });
         expect(await appMemory(callerOf(sessionId, "sample-todo", new Date("2026-11-05T07:00:00.000Z")), undefined, config, NOW)).toMatchObject({ status: 401 });
         expect(await appMemory(callerOf(sessionId, "nobody"), undefined, config, NOW)).toEqual({ ok: false, status: 404, error: "설치한 앱이 아니에요." });
     });

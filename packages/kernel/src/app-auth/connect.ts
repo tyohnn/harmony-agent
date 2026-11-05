@@ -24,7 +24,7 @@ import {
 import { Option, Schema } from "effect";
 
 import { getApp, listApps } from "../apps";
-import { type KernelConfig } from "../config";
+import { eachTenant, type KernelConfig, type KernelEnv } from "../config";
 import { publicUrl } from "../grants";
 import { unseal } from "../vault";
 import { credentialFields, openSecrets, openVault, sealJson, storeTokens, TokenSecrets } from "./credentials";
@@ -91,12 +91,16 @@ export const oauthCallbackUrl = (appId: string): string => `${publicUrl()}/api/a
 /** 우리 창의 CIMD 문서가 서는 주소. 창의 라우트 `GET /oauth/client-metadata.json` 과 같아야 한다 */
 export const clientMetadataUrl = (): string => `${publicUrl()}/oauth/client-metadata.json`;
 
-/** CIMD 문서. 설치한 앱마다의 콜백을 모두 적는다. 앱마다 콜백이 따로라서다 */
-export const clientMetadata = (config: KernelConfig) => clientMetadataDocument({
+/**
+ * CIMD 문서. 모든 조직이 설치한 앱마다의 콜백을 적는다. 앱마다 콜백이 따로라서다.
+ *
+ * ⚠ 인가 서버가 사람의 쿠키 없이 가져가므로 조직마다 시스템으로 읽는다. 콜백은 앱 번호만 담아 어느 조직이 설치했는지 드러나지 않는다.
+ */
+export const clientMetadata = async (env: KernelEnv) => clientMetadataDocument({
     clientId: clientMetadataUrl(),
     clientName: CLIENT_NAME,
     clientUri: publicUrl(),
-    redirectUris: listApps(config).map((app) => oauthCallbackUrl(app.id)),
+    redirectUris: [...new Set((await eachTenant(env, "oauth-metadata", async (config) => listApps(config).map((app) => oauthCallbackUrl(app.id)))).flat())],
 });
 
 /** 콜백 뒤에 돌아갈 곳. 이 창 안의 경로만 받는다(열린 넘겨주기를 막는다) */

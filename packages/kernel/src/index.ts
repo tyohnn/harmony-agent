@@ -1,4 +1,4 @@
-export { installStore, kernelEnv, kernelFor, LOCAL_OWNER, LOCAL_TENANT, LOCAL_USER, localConfig, systemKernel } from "./config";
+export { eachTenant, installStore, kernelEnv, kernelFor, kernelForRow, LOCAL_OWNER, LOCAL_TENANT, LOCAL_USER, localConfig, personOf, systemKernel } from "./config";
 export type { KernelConfig, KernelEnv, KernelMode } from "./config";
 export { authKind, chooseTenant, gate, kernelOf, prepareAuth, signIn, signOut } from "./auth/gate";
 export type { Authenticator, SignIn, TenantChoice } from "./auth/gate";
@@ -67,7 +67,7 @@ export { receiveAppEvent } from "./app-event-inbox";
 export { appConnection, clientMetadata, disconnectApp, finishAppConnect, oauthCallbackUrl, safeReturnTo, startAppConnect } from "./app-auth/connect";
 export type { AppConnection, ConnectFailure, ConnectFinish, ConnectStart, FinishFailure } from "./app-auth/connect";
 export type { AppEventResult } from "./app-event-inbox";
-export { appApiUrl, appMessages, grantHeaders, messagesUrl, publicUrl, SESSION_META, sessionGrant, verifyGrant } from "./grants";
+export { appApiUrl, appMessages, grantHeaders, grantTenant, messagesUrl, publicUrl, SESSION_META, sessionGrant, verifyGrant } from "./grants";
 export type { MessagesResult, SessionGrant } from "./grants";
 export { widgetAction, widgetGrant } from "./widgets";
 export { appCalls, appConsent, appGrantOf, auditWidgetTool, grantedPermissions, installWithConsent, setAppGrant, withGrants } from "./app-consent";

@@ -1,8 +1,8 @@
 import { appendDigest, digestPath, latestRunIn, localDay, SUMMARY_PATH, threadDocument, threadFilePath, threadTitle, type ChannelMessage, type DriveFile, type FileAuthor, type FinishedTurn, type SessionRecord, type WrittenFile } from "@os-playground/agents";
 import type { SessionEvent, TurnOptions } from "@os-playground/session";
 
-import { allChannels, channelRhythm, readChannelFile, sessionLines, threadOfSession, threadSessions, timelineOf, writeChannelFile, type ChannelInfo, type Timeline } from "./channel-context";
-import { LOCAL_USER, type KernelConfig } from "./config";
+import { allChannels, channelRhythm, PERSON, readChannelFile, sessionLines, threadOfSession, threadSessions, timelineOf, writeChannelFile, type ChannelInfo, type Timeline } from "./channel-context";
+import { type KernelConfig } from "./config";
 import { wakeByEvent, type EventResult, type WakeEvent } from "./wake";
 
 /**
@@ -115,8 +115,11 @@ const lastTurn = (events: ReadonlyArray<Timed>): { readonly index: number; reado
     return { index: Math.max(starts.length - 1, 0), events: events.slice(start) };
 };
 
-const authorOf = (session: SessionRecord): FileAuthor =>
-    session.instanceId === undefined ? { type: "user_actor", userId: LOCAL_USER.id } : { type: "session_actor", sessionId: session.id, instanceId: session.instanceId };
+/** 채널 공간에 쓴 이. 배포가 연 세션이면 그 세션, 사람이 연 세션이면 연 사람이다. 둘 다 아니면(12단계 전의 사람의 세션) 쓰지 않는다 */
+const authorOf = (session: SessionRecord): FileAuthor | undefined =>
+    session.instanceId !== undefined
+        ? { type: "session_actor", sessionId: session.id, instanceId: session.instanceId }
+        : session.openedBy === undefined ? undefined : { type: "user_actor", userId: session.openedBy };
 
 const CONFLICT_RETRIES = 3;
 
@@ -175,6 +178,12 @@ export const writeThreadRecord = async (sessionId: string, config: KernelConfig,
     const day = localDay(now, rhythm.timezone);
     const path = digestPath(day);
     const author = authorOf(record);
+
+    if (author === undefined)
+    {
+        return undefined;
+    }
+
     const turn: FinishedTurn = {
         at: now,
         agent: record.instanceId === undefined ? "코디네이터" : (info.names.get(record.instanceId) ?? "에이전트"),
@@ -190,7 +199,7 @@ export const writeThreadRecord = async (sessionId: string, config: KernelConfig,
     const lines = timelines.flatMap((each) => sessionLines(each, root, info)).sort((left, right) => left.at.localeCompare(right.at));
     const files = timelines.flatMap((each) => writtenFiles(each.events.map(({ event }) => event)));
 
-    await writeChannelFile(info.scope, { path: threadPath, content: threadDocument({ title, channel: { key: info.key, name: info.name }, messageId: root.id, root: { at: root.at, who: info.names.get(root.author.type === "user" ? root.author.userId : root.author.instanceId) ?? LOCAL_USER.name, role: "root", text: root.text }, lines, files, timezone: rhythm.timezone }) }, author, config, now);
+    await writeChannelFile(info.scope, { path: threadPath, content: threadDocument({ title, channel: { key: info.key, name: info.name }, messageId: root.id, root: { at: root.at, who: info.names.get(root.author.type === "user" ? root.author.userId : root.author.instanceId) ?? PERSON, role: "root", text: root.text }, lines, files, timezone: rhythm.timezone }) }, author, config, now);
 
     const summary = await readChannelFile(info.scope, SUMMARY_PATH, config);
 

@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { memoryStore, systemPrincipal, type Member, type Principal, type Store, type SystemPath, type Tenant } from "@os-playground/agents";
+import { memoryStore, systemPrincipal, type Member, type Principal, type Store, type SystemPath, type Tenant, type TenantRow } from "@os-playground/agents";
 
 /**
  * 커널이 환경 변수에서 읽는 설정.
@@ -106,7 +106,7 @@ const keyEnv = (route: KeyRoute, env: NodeJS.ProcessEnv): Record<string, string>
 };
 
 /** 로컬 조직. 로그인이 들어오기 전(5단계)의 테넌트 하나였고, 12단계부터는 로컬 어댑터의 첫 시드 조직이다 */
-export const LOCAL_TENANT: Tenant = { id: "00000000-0000-4000-8000-000000000001", name: "로컬" };
+export const LOCAL_TENANT: Tenant = { id: "00000000-0000-4000-8000-000000000001", name: "Playground" };
 
 /**
  * 로컬 조직의 소유자. 로그인이 들어오기 전에는 창을 쓰는 사람 하나였고(10단계), 12단계부터는 로컬 어댑터의 첫 시드 계정이다.
@@ -189,6 +189,35 @@ export const kernelFor = (tenantId: string, principal: Principal, env: KernelEnv
 
 /** 사람 없이 도는 길의 설정. 조직은 부르는 쪽이 장부의 줄이나 서명한 열쇠에서 읽어 넘긴다 */
 export const systemKernel = (tenantId: string, via: SystemPath, env: KernelEnv = kernelEnv()): KernelConfig => kernelFor(tenantId, systemPrincipal(via), env);
+
+/**
+ * 사람의 쿠키 없이 들어온 길의 설정. 장부의 줄(배포 · 앱 이벤트 구독)이 정한 조직의 시스템으로 부른다. 없는 줄이면 `undefined` 다.
+ *
+ * ⚠ 번호가 어느 조직의 줄인지 밝히지 않도록, 부르는 쪽은 없는 줄을 틀린 서명과 같은 답으로 돌려준다.
+ */
+export const kernelForRow = async (row: TenantRow, via: SystemPath, env: KernelEnv = kernelEnv()): Promise<KernelConfig | undefined> =>
+{
+    const tenantId = await env.store.locateTenant(row);
+
+    return tenantId === undefined ? undefined : systemKernel(tenantId, via, env);
+};
+
+/** 조직마다 시스템으로 차례로 부른다. 일정 · 채널의 하루처럼 사람 없이 모든 조직을 도는 길이 쓴다 */
+export const eachTenant = async <T>(env: KernelEnv, via: SystemPath, work: (config: KernelConfig) => Promise<T>): Promise<ReadonlyArray<T>> =>
+{
+    const results: Array<T> = [];
+
+    for (const tenant of await env.store.listTenants())
+    {
+        results.push(await work(systemKernel(tenant.id, via, env)));
+    }
+
+    return results;
+};
+
+/** 부른 사람. 시스템이 불렀으면 `undefined` 다 */
+export const personOf = (config: Pick<KernelConfig, "principal">): { readonly userId: string; readonly name: string } | undefined =>
+    config.principal.kind === "person" ? { userId: config.principal.userId, name: config.principal.name } : undefined;
 
 /** 로컬 조직의 소유자로 부르는 설정. 커널 테스트와 로컬 개발의 받침이다 */
 export const localConfig = (env: NodeJS.ProcessEnv = process.env, cwd: string = process.cwd()): KernelConfig => kernelFor(LOCAL_TENANT.id, LOCAL_OWNER, kernelEnv(env, cwd));

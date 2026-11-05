@@ -68,4 +68,4 @@ export const widgetAction = async (sessionId: string, toolUseId: string, action:
 
 /** 화면에 줄 열쇠. 그 세션이 이 창의 테넌트에 있을 때만 준다 */
 export const widgetGrant = async (appId: string, sessionId: string, config: KernelConfig): Promise<SessionGrant | undefined> =>
-    (await config.store.getSession(config.tenantId, sessionId)) === undefined || getApp(appId, config) === undefined ? undefined : sessionGrant(appId, sessionId);
+    (await config.store.getSession(config.tenantId, sessionId)) === undefined || getApp(appId, config) === undefined ? undefined : sessionGrant(appId, sessionId, config.tenantId);
