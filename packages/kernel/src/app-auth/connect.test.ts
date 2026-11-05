@@ -21,7 +21,7 @@ import { bearerFor } from "./credentials";
  * ⚠ 금고의 열쇠는 고정한 시험 열쇠다(`KERNEL_VAULT_KEY`). 창의 바깥 주소는 루프백 http 라서 등록은 동적 등록으로 떨어진다.
  */
 const TEST_KEY = Buffer.alloc(32, 7).toString("base64");
-const saved = { apps: process.env.KERNEL_APPS, key: process.env.KERNEL_VAULT_KEY, publicUrl: process.env.OS_PUBLIC_URL };
+const saved = { key: process.env.KERNEL_VAULT_KEY, publicUrl: process.env.OS_PUBLIC_URL };
 let root = "";
 let baseConfig: KernelConfig;
 let config: KernelConfig;
@@ -61,7 +61,6 @@ beforeAll(() =>
 {
     root = mkdtempSync(join(tmpdir(), "kernel-app-auth-"));
     writeFileSync(join(root, "turbo.json"), "{}");
-    process.env.KERNEL_APPS = join(root, "apps.json");
     process.env.KERNEL_VAULT_KEY = TEST_KEY;
     process.env.OS_PUBLIC_URL = "http://127.0.0.1:3800";
     baseConfig = localConfig({ PATH: process.env.PATH, KERNEL_MODE: "replay" }, root);
@@ -83,7 +82,7 @@ afterAll(() =>
 {
     rmSync(root, { recursive: true, force: true });
 
-    for (const [name, value] of [["KERNEL_APPS", saved.apps], ["KERNEL_VAULT_KEY", saved.key], ["OS_PUBLIC_URL", saved.publicUrl]] as const)
+    for (const [name, value] of [["KERNEL_VAULT_KEY", saved.key], ["OS_PUBLIC_URL", saved.publicUrl]] as const)
     {
         if (value === undefined)
         {

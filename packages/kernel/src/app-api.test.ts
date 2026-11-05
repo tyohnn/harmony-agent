@@ -28,7 +28,7 @@ import { deploymentRuns, tick } from "./wake";
 let root = "";
 let base: KernelConfig;
 let config: KernelConfig;
-const previous = { apps: process.env.KERNEL_APPS, workspaces: process.env.KERNEL_WORKSPACES, homes: process.env.KERNEL_HOMES };
+const previous = { workspaces: process.env.KERNEL_WORKSPACES, homes: process.env.KERNEL_HOMES };
 
 const TODAY = "오늘 할 일을 정리해 줘";
 const NOW = new Date("2026-11-05T09:00:00.000Z");
@@ -43,7 +43,6 @@ const callerOf = (sessionId: string, appId = "sample-todo", now: Date = NOW): Ap
 beforeAll(() =>
 {
     root = mkdtempSync(join(tmpdir(), "kernel-app-api-"));
-    process.env.KERNEL_APPS = join(root, "apps.json");
     process.env.KERNEL_WORKSPACES = join(root, "workspaces");
     process.env.KERNEL_HOMES = join(root, "homes");
     writeFileSync(join(root, "turbo.json"), "{}");
@@ -77,7 +76,7 @@ afterAll(() =>
     forgetSessions();
     rmSync(root, { recursive: true, force: true });
 
-    for (const [key, value] of Object.entries({ KERNEL_APPS: previous.apps, KERNEL_WORKSPACES: previous.workspaces, KERNEL_HOMES: previous.homes }))
+    for (const [key, value] of Object.entries({ KERNEL_WORKSPACES: previous.workspaces, KERNEL_HOMES: previous.homes }))
     {
         if (value === undefined)
         {

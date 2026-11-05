@@ -1,8 +1,4 @@
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
 import { memoryStore } from "@os-playground/agents";
 import type { SessionEvent } from "@os-playground/session";
@@ -17,42 +13,19 @@ import { hireInLedger, sessionInLedger } from "./testing/fixtures";
 /**
  * 개발자 대시보드의 기록(9단계). 앱 개발자는 쌓인 대화를 앱이 가진 권한의 범위 안에서, 사람과 에이전트를 가명으로 본다.
  */
-let root = "";
 let config: KernelConfig;
-const previous = process.env.KERNEL_APPS;
 const NOW = new Date("2026-11-05T09:00:00.000Z");
 const ENV = { KERNEL_PSEUDONYM_SECRET: "시험용 비밀" };
 const PERMISSIONS = ["conversation.read", "memory.write"];
 
 const manifest = (id: string) => ({ id, name: id, server: { url: "http://127.0.0.1:1/mcp" }, permissions: PERMISSIONS });
 
-beforeAll(() =>
-{
-    root = mkdtempSync(join(tmpdir(), "kernel-developer-"));
-    process.env.KERNEL_APPS = join(root, "apps.json");
-});
-
 beforeEach(async () =>
 {
-    rmSync(join(root, "apps.json"), { force: true });
     config = { ...localConfig({ PATH: process.env.PATH, KERNEL_MODE: "replay" }), store: memoryStore() };
     await ensureTenant(config);
     await installWithConsent(manifest("sample-todo"), PERMISSIONS, config, NOW);
     await installWithConsent(manifest("other-app"), PERMISSIONS, config, NOW);
-});
-
-afterAll(() =>
-{
-    rmSync(root, { recursive: true, force: true });
-
-    if (previous === undefined)
-    {
-        delete process.env.KERNEL_APPS;
-    }
-    else
-    {
-        process.env.KERNEL_APPS = previous;
-    }
 });
 
 /**

@@ -1,8 +1,4 @@
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 
 import { memoryStore } from "@os-playground/agents";
 import type { AppPermission } from "@os-playground/apps";
@@ -18,38 +14,15 @@ import { hireInLedger, sessionInLedger } from "./testing/fixtures";
 /**
  * 설치할 때의 동의(9단계). 앱이 가진 권한은 매니페스트가 청한 것 가운데 사람이 켠 것이고, 부를 때마다 장부의 동의로 다시 셈한다.
  */
-let root = "";
 let config: KernelConfig;
-const previous = process.env.KERNEL_APPS;
 const NOW = new Date("2026-11-05T09:00:00.000Z");
 
 const manifest = (permissions: ReadonlyArray<AppPermission>, id = "sample-todo") => ({ id, name: "할 일 카드", server: { url: "http://127.0.0.1:1/mcp" }, permissions });
 
-beforeAll(() =>
-{
-    root = mkdtempSync(join(tmpdir(), "kernel-app-consent-"));
-    process.env.KERNEL_APPS = join(root, "apps.json");
-});
-
 beforeEach(async () =>
 {
-    rmSync(join(root, "apps.json"), { force: true });
     config = { ...localConfig({ PATH: process.env.PATH, KERNEL_MODE: "replay" }), store: memoryStore() };
     await ensureTenant(config);
-});
-
-afterAll(() =>
-{
-    rmSync(root, { recursive: true, force: true });
-
-    if (previous === undefined)
-    {
-        delete process.env.KERNEL_APPS;
-    }
-    else
-    {
-        process.env.KERNEL_APPS = previous;
-    }
 });
 
 /** 그 앱의 도구 하나가 불린 차례 하나를 세션에 적는다 */

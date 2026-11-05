@@ -62,7 +62,7 @@ export { listPeople, membershipsOf } from "./people";
 export type { Introduced, IntroductionLine } from "./introductions";
 export { driveFileHistory, listSpace, readDriveFile, writeDriveFile } from "./drive";
 export type { DriveCaller, DriveChange, DriveEntry, DriveFile, DriveWrite, FileVersion, SpaceScope } from "./drive";
-export { appResource, appsFile, appToolList, appTools, callAppTool, getApp, installApp, listApps, uninstallApp } from "./apps";
+export { appResource, appToolList, appTools, callAppTool, getApp, importLegacyApps, installApp, legacyAppsFile, listApps, uninstallApp } from "./apps";
 export type { AppFailure, AppResource, AppResult, AppToolInfo } from "./apps";
 export { appEventChoices, appEvents, callbackUrl, detachAppEvents, removeApp, subscribeAppEvents, unsubscribeAppEvents } from "./app-events";
 export type { AppEventChoice, AppEventsFailure, AppEventsResult, AppSubscriptionView } from "./app-events";

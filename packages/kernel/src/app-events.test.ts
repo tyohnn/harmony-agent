@@ -34,7 +34,7 @@ let base = "";
 let server: HttpServer;
 let config: KernelConfig;
 let baseConfig: KernelConfig;
-const saved = { workspaces: process.env.KERNEL_WORKSPACES, homes: process.env.KERNEL_HOMES, apps: process.env.KERNEL_APPS, publicUrl: process.env.OS_PUBLIC_URL };
+const saved = { workspaces: process.env.KERNEL_WORKSPACES, homes: process.env.KERNEL_HOMES, publicUrl: process.env.OS_PUBLIC_URL };
 
 const TODAY = "오늘 할 일을 정리해 줘";
 const NINE = new Date("2026-11-05T00:00:12.000Z");
@@ -191,7 +191,6 @@ beforeAll(async () =>
     root = mkdtempSync(join(tmpdir(), "kernel-app-events-"));
     process.env.KERNEL_WORKSPACES = join(root, "workspaces");
     process.env.KERNEL_HOMES = join(root, "homes");
-    process.env.KERNEL_APPS = join(root, "apps.json");
     writeFileSync(join(root, "turbo.json"), "{}");
     mkdirSync(join(root, "examples", "sample-project"), { recursive: true });
     writeFileSync(join(root, "examples", "sample-project", "README.md"), "# 본보기\n");
@@ -223,15 +222,15 @@ beforeAll(async () =>
     base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
     process.env.OS_PUBLIC_URL = base;
     baseConfig = localConfig({ PATH: process.env.PATH, KERNEL_MODE: "replay", KERNEL_REPLAY_SPEED: "0" }, root);
-
-    await installApp({ id: "test-app", name: "시험 앱", server: { url: `${base}/mcp` }, permissions: ["agent.wake"] }, baseConfig);
-    await installApp({ id: "plain-app", name: "사건 없는 앱", server: { url: `${base}/plain/mcp` }, permissions: ["agent.wake"] }, baseConfig);
-    await installApp({ id: "quiet-app", name: "권한 없는 앱", server: { url: `${base}/mcp` }, permissions: ["conversation.read"] }, baseConfig);
 });
 
-beforeEach(() =>
+// ⚠ 설치한 앱은 장부에 있어서 테스트마다 새 장부에 다시 설치한다
+beforeEach(async () =>
 {
     config = { ...baseConfig, store: memoryStore() };
+    await installApp({ id: "test-app", name: "시험 앱", server: { url: `${base}/mcp` }, permissions: ["agent.wake"] }, config);
+    await installApp({ id: "plain-app", name: "사건 없는 앱", server: { url: `${base}/plain/mcp` }, permissions: ["agent.wake"] }, config);
+    await installApp({ id: "quiet-app", name: "권한 없는 앱", server: { url: `${base}/mcp` }, permissions: ["conversation.read"] }, config);
     remote.clear();
     verified.length = 0;
     unsubscribed.length = 0;
@@ -243,7 +242,7 @@ afterAll(async () =>
     await new Promise<void>((resolve) => server.close(() => resolve()));
     rmSync(root, { recursive: true, force: true });
 
-    for (const [name, value] of [["KERNEL_WORKSPACES", saved.workspaces], ["KERNEL_HOMES", saved.homes], ["KERNEL_APPS", saved.apps], ["OS_PUBLIC_URL", saved.publicUrl]] as const)
+    for (const [name, value] of [["KERNEL_WORKSPACES", saved.workspaces], ["KERNEL_HOMES", saved.homes], ["OS_PUBLIC_URL", saved.publicUrl]] as const)
     {
         if (value === undefined)
         {

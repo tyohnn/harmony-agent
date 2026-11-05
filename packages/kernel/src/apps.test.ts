@@ -24,7 +24,7 @@ let root = "";
 let config: KernelConfig;
 let server: HttpServer;
 let base = "";
-const saved = { workspaces: process.env.KERNEL_WORKSPACES, apps: process.env.KERNEL_APPS };
+const saved = { workspaces: process.env.KERNEL_WORKSPACES };
 const hooks: Array<{ readonly body: Record<string, unknown>; readonly token: string }> = [];
 const toolCalls: Array<{ readonly name: string; readonly meta: unknown }> = [];
 
@@ -97,7 +97,6 @@ beforeAll(async () =>
 {
     root = mkdtempSync(join(tmpdir(), "kernel-apps-"));
     process.env.KERNEL_WORKSPACES = join(root, "workspaces");
-    process.env.KERNEL_APPS = join(root, "apps.json");
     writeFileSync(join(root, "turbo.json"), "{}");
     mkdirSync(join(root, "examples", "sample-project"), { recursive: true });
     writeFileSync(join(root, "examples", "sample-project", "README.md"), "# 본보기\n");
@@ -154,7 +153,7 @@ afterAll(async () =>
     await new Promise((resolve) => server.close(resolve));
     rmSync(root, { recursive: true, force: true });
 
-    for (const [key, value] of [["KERNEL_WORKSPACES", saved.workspaces], ["KERNEL_APPS", saved.apps]] as const)
+    for (const [key, value] of [["KERNEL_WORKSPACES", saved.workspaces]] as const)
     {
         if (value === undefined)
         {
@@ -169,7 +168,7 @@ afterAll(async () =>
 
 describe("앱", () =>
 {
-    it("설치한 앱은 파일에 남고, 같은 번호로 다시 설치하면 바뀌며, 지우면 빠진다", async () =>
+    it("설치한 앱은 장부에 남고, 같은 번호로 다시 설치하면 바뀌며, 지우면 빠진다", async () =>
     {
         expect((await installApp(manifest([]), config)).ok).toBe(true);
         expect((await installApp(manifest(["conversation.read"]), config)).ok).toBe(true);

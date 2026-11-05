@@ -26,7 +26,7 @@ let config: KernelConfig;
 let server: HttpServer;
 let base = "";
 let sessionId = "";
-const saved = { workspaces: process.env.KERNEL_WORKSPACES, apps: process.env.KERNEL_APPS };
+const saved = { workspaces: process.env.KERNEL_WORKSPACES };
 const calls: Array<{ readonly name: string; readonly args: unknown; readonly meta: unknown }> = [];
 
 const PROMPT = "보드 보여 줘";
@@ -107,7 +107,6 @@ beforeAll(async () =>
 {
     root = mkdtempSync(join(tmpdir(), "kernel-widget-apps-"));
     process.env.KERNEL_WORKSPACES = join(root, "workspaces");
-    process.env.KERNEL_APPS = join(root, "apps.json");
     writeFileSync(join(root, "turbo.json"), "{}");
     mkdirSync(join(root, "examples", "sample-project"), { recursive: true });
     writeFileSync(join(root, "examples", "sample-project", "README.md"), "# 본보기\n");
@@ -166,7 +165,7 @@ afterAll(async () =>
     await new Promise((resolve) => server.close(resolve));
     rmSync(root, { recursive: true, force: true });
 
-    for (const [key, value] of [["KERNEL_WORKSPACES", saved.workspaces], ["KERNEL_APPS", saved.apps]] as const)
+    for (const [key, value] of [["KERNEL_WORKSPACES", saved.workspaces]] as const)
     {
         if (value === undefined)
         {

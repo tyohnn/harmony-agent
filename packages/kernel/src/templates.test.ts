@@ -36,7 +36,7 @@ const VALUES = { company: "다라 커피", site: "https://dara.coffee", competit
 let root = "";
 let a: KernelConfig;
 let b: KernelConfig;
-const previous = { workspaces: process.env.KERNEL_WORKSPACES, homes: process.env.KERNEL_HOMES, apps: process.env.KERNEL_APPS };
+const previous = { workspaces: process.env.KERNEL_WORKSPACES, homes: process.env.KERNEL_HOMES };
 const world = { authorTeam: "", templateId: "", writerAgent: "", before: "", after: "", openedInB: [] as ReadonlyArray<number> };
 let draft: Template;
 let saved: SavedTemplate;
@@ -98,7 +98,6 @@ beforeAll(async () =>
     root = mkdtempSync(join(tmpdir(), "kernel-templates-"));
     process.env.KERNEL_WORKSPACES = join(root, "workspaces");
     process.env.KERNEL_HOMES = join(root, "homes");
-    process.env.KERNEL_APPS = join(root, "apps.json");
     writeFileSync(join(root, "turbo.json"), "{}");
     mkdirSync(join(root, "examples", "sample-project"), { recursive: true });
     writeFileSync(join(root, "examples", "sample-project", "README.md"), "# 본보기\n");
@@ -138,7 +137,7 @@ afterAll(() =>
     forgetSessions();
     rmSync(root, { recursive: true, force: true });
 
-    for (const [name, value] of [["KERNEL_WORKSPACES", previous.workspaces], ["KERNEL_HOMES", previous.homes], ["KERNEL_APPS", previous.apps]] as const)
+    for (const [name, value] of [["KERNEL_WORKSPACES", previous.workspaces], ["KERNEL_HOMES", previous.homes]] as const)
     {
         if (value === undefined)
         {

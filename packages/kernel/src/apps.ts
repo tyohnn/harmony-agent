@@ -1,20 +1,22 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { existsSync, readFileSync, renameSync } from "node:fs";
+import { join } from "node:path";
 
-import { decodeManifest, mergeResourceMeta, widgetCallable, type AppManifest, type ManifestResult } from "@os-playground/apps";
+import type { Store } from "@os-playground/agents";
+import { decodeManifest, legacyAppsOf, mergeResourceMeta, widgetCallable, type AppManifest, type ManifestResult } from "@os-playground/apps";
 
 import { listAllTools, listingMeta, requestOptions, type CallOptions } from "./app-catalog";
 
-import { LOCAL_TENANT, type KernelConfig } from "./config";
+import { ensureTenant, LOCAL_TENANT, type KernelConfig } from "./config";
 import { AppAuthError, withAppClient, type AppSession, type AuthFailure } from "./mcp-client";
 
 /**
  * 설치한 앱과 그 앱의 MCP 서버(7단계 App SDK v0).
  *
- * ⚠ **설치한 앱은 조직마다 JSON 파일 하나에 둔다**(`appsFile`). 로컬 조직은 `.sessions/apps.json`(테스트와 e2e 는 `KERNEL_APPS`)이고,
- *    다른 조직은 그 옆의 `apps.<조직>.json` 이다(12단계). 장부의 포트에 넣지 않은 까닭은
- *    `docs/decisions/2026-11-05-앱은-MCP-서버와-웹훅과-읽기-API-로-선다.md` 에, 12단계에도 파일로 둔 까닭은
- *    `docs/decisions/2026-11-05-행위자는-요청마다-경계에서-넘기고-조직은-쿠키에-둔다.md` 에 적었다.
+ * ⚠ **설치한 앱은 장부(`config.store` 의 설치한 앱 표)에 둔다.** 12단계까지는 조직마다 파일 하나였는데, 배포한 창(Vercel)의 함수는 파일을
+ *    남기지 않아 설치가 사라졌다. 테넌트 하나 · 앱 번호 하나에 한 줄이고, 목록은 처음 설치한 차례다.
+ * ⚠ **지난 파일은 처음 읽을 때 장부로 옮긴다**(`importLegacyApps`). 로컬 조직은 `.sessions/apps.json`, 다른 조직은 `.sessions/apps.<조직>.json`
+ *    이다. 장부에 이미 있는 앱은 덮지 않고, 옮긴 파일은 `.imported` 를 붙여 남긴다. 그래야 장부에서 지운 앱이 파일에서 다시 살아나지 않는다.
+ *    메모리 장부(테스트 · 장부를 넣지 않은 서버)는 옮기지 않는다. 테스트가 저장소의 `.sessions` 를 읽거나 옮기지 않게 한다.
  * ⚠ **MCP 클라이언트는 부를 때마다 붙고 끊는다**(`mcp-client.ts`). 2026-07-28 을 먼저 묻고 옛 서버에는 2025-11-25 로 붙으며, 금고에 토큰이
  *    있으면 싣는다(7b-2). 인증에서 막히면 `auth-required` · `needs-reconnect` · `insufficient-scope` 로 답한다.
  * ⚠ 클라이언트는 MCP Apps 확장(`io.modelcontextprotocol/ui`)을 받는다고 알린다. 앱 서버가 그것을 보고 화면 틀이 있는 도구를 낸다.
@@ -22,59 +24,122 @@ import { AppAuthError, withAppClient, type AppSession, type AuthFailure } from "
  */
 const TIMEOUT_MS = 8_000;
 
-export const appsFile = (root: string, tenantId: string, env: NodeJS.ProcessEnv = process.env): string =>
-{
-    const base = (env.KERNEL_APPS ?? "") === "" ? join(root, ".sessions", "apps.json") : (env.KERNEL_APPS ?? "");
+/** 12단계까지 설치한 앱을 두던 파일. 장부로 옮긴 뒤에는 `.imported` 가 붙는다 */
+export const legacyAppsFile = (root: string, tenantId: string): string =>
+    join(root, ".sessions", tenantId === LOCAL_TENANT.id ? "apps.json" : `apps.${tenantId}.json`);
 
-    return tenantId === LOCAL_TENANT.id ? base : `${base.replace(/\.json$/, "")}.${tenantId}.json`;
+// ⚠ `globalThis` 에 둔다. `next dev` 가 모듈을 다시 읽어도 장부마다 · 조직마다 한 번만 옮긴다. 실패하면 지워 다음 부름이 다시 옮긴다
+const holder = globalThis as typeof globalThis & { osPlaygroundLegacyApps?: WeakMap<Store, Map<string, Promise<void>>> };
+
+const imports = (store: Store): Map<string, Promise<void>> =>
+{
+    holder.osPlaygroundLegacyApps ??= new WeakMap();
+
+    const found = holder.osPlaygroundLegacyApps.get(store) ?? new Map<string, Promise<void>>();
+
+    holder.osPlaygroundLegacyApps.set(store, found);
+
+    return found;
 };
 
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
-
-const readFile = (file: string): ReadonlyArray<unknown> =>
+const readLegacy = (file: string): unknown =>
 {
+    try
+    {
+        return JSON.parse(readFileSync(file, "utf8"));
+    }
+    catch
+    {
+        return null;
+    }
+};
+
+/**
+ * 지난 파일의 앱을 장부로 옮긴다. 파일에 적힌 차례가 설치한 차례라서 1밀리초씩 늦춘 때로 적는다. 옮긴 파일은 `.imported` 를 붙여 남긴다.
+ * 다른 프로세스가 먼저 옮겨 파일이 없으면 아무것도 하지 않는다.
+ */
+const moveLegacyApps = async (config: KernelConfig, now: Date): Promise<void> =>
+{
+    const file = legacyAppsFile(config.root, config.tenantId);
+
     if (!existsSync(file))
     {
-        return [];
+        return;
+    }
+
+    const installed = new Set((await config.store.listAppInstallations(config.tenantId)).map((row) => row.manifest.id));
+    const legacy = legacyAppsOf(readLegacy(file)).filter((manifest) => !installed.has(manifest.id));
+
+    await ensureTenant(config);
+
+    for (const [index, manifest] of legacy.entries())
+    {
+        await config.store.saveAppInstallation(config.tenantId, { manifest, now: new Date(now.getTime() + index).toISOString() });
     }
 
     try
     {
-        const body: unknown = JSON.parse(readFileSync(file, "utf8"));
-
-        return isRecord(body) && Array.isArray(body.apps) ? body.apps : [];
+        renameSync(file, `${file}.imported`);
     }
     catch
     {
-        return [];
+        // 다른 프로세스가 같은 파일을 먼저 옮겼다
     }
 };
 
-const writeApps = (file: string, apps: ReadonlyArray<AppManifest>): void =>
+/** 그 조직의 지난 파일을 아직 옮기지 않았으면 옮긴다. 메모리 장부는 옮기지 않는다 */
+export const importLegacyApps = async (config: KernelConfig, now: Date = new Date()): Promise<void> =>
 {
-    mkdirSync(dirname(file), { recursive: true });
-    writeFileSync(file, `${JSON.stringify({ apps }, null, 4)}\n`);
-};
-
-/** 설치한 앱. 읽지 못하는 줄은 건너뛴다 */
-export const listApps = async (config: KernelConfig): Promise<ReadonlyArray<AppManifest>> =>
-    readFile(appsFile(config.root, config.tenantId)).flatMap((raw) =>
+    if (config.store.kind === "memory")
     {
-        const result = decodeManifest(raw);
+        return;
+    }
 
-        return result.ok ? [result.manifest] : [];
+    const started = imports(config.store);
+    const running = started.get(config.tenantId) ?? moveLegacyApps(config, now).catch((error: unknown) =>
+    {
+        started.delete(config.tenantId);
+        throw error;
     });
 
-export const getApp = async (id: string, config: KernelConfig): Promise<AppManifest | undefined> => (await listApps(config)).find((app) => app.id === id);
+    started.set(config.tenantId, running);
+    await running;
+};
 
-/** 앱을 설치한다. 같은 번호가 있으면 바꾼다 */
-export const installApp = async (input: unknown, config: KernelConfig): Promise<ManifestResult> =>
+const decoded = (manifest: unknown): AppManifest | undefined =>
+{
+    const result = decodeManifest(manifest);
+
+    return result.ok ? result.manifest : undefined;
+};
+
+/** 설치한 앱. 처음 설치한 차례이고, 지금 규칙으로 읽지 못하는 줄은 건너뛴다 */
+export const listApps = async (config: KernelConfig): Promise<ReadonlyArray<AppManifest>> =>
+{
+    await importLegacyApps(config);
+
+    return (await config.store.listAppInstallations(config.tenantId)).flatMap((row) => decoded(row.manifest) ?? []);
+};
+
+export const getApp = async (id: string, config: KernelConfig): Promise<AppManifest | undefined> =>
+{
+    await importLegacyApps(config);
+
+    const row = await config.store.getAppInstallation(config.tenantId, id);
+
+    return row === undefined ? undefined : decoded(row.manifest);
+};
+
+/** 앱을 설치한다. 같은 번호가 있으면 매니페스트를 바꾸고 처음 설치한 때는 둔다 */
+export const installApp = async (input: unknown, config: KernelConfig, now: Date = new Date()): Promise<ManifestResult> =>
 {
     const result = decodeManifest(input);
 
     if (result.ok)
     {
-        writeApps(appsFile(config.root, config.tenantId), [...(await listApps(config)).filter((app) => app.id !== result.manifest.id), result.manifest]);
+        await importLegacyApps(config);
+        await ensureTenant(config);
+        await config.store.saveAppInstallation(config.tenantId, { manifest: result.manifest, now: now.toISOString() });
     }
 
     return result;
@@ -82,16 +147,9 @@ export const installApp = async (input: unknown, config: KernelConfig): Promise<
 
 export const uninstallApp = async (id: string, config: KernelConfig): Promise<boolean> =>
 {
-    const apps = await listApps(config);
+    await importLegacyApps(config);
 
-    if (!apps.some((app) => app.id === id))
-    {
-        return false;
-    }
-
-    writeApps(appsFile(config.root, config.tenantId), apps.filter((app) => app.id !== id));
-
-    return true;
+    return config.store.deleteAppInstallation(config.tenantId, id);
 };
 
 /** 앱의 MCP 서버에 붙어 일을 하고 끊는다(`mcp-client.ts`). 화면의 목록 읽기(`widget-calls.ts`)도 이 길을 지난다 */
