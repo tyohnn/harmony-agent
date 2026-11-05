@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -30,5 +30,34 @@ describe("파일 장부", () =>
 
         expect((await reopened.getSession(tenantId, "11111111-1111-4111-8111-111111111111"))?.updatedAt).toBe("2026-11-04T00:00:01.000Z");
         expect(await reopened.readEvents("11111111-1111-4111-8111-111111111111")).toEqual([{ kind: "event", at: 1, event: { kind: "user.said", text: "하나" } }]);
+    });
+
+    it("9단계까지의 장부 파일을 열면 프로젝트가 팀 없이 그대로 읽히고, 팀과 초대를 더해 쓸 수 있다", async () =>
+    {
+        const dir = mkdtempSync(join(scratch, "legacy-"));
+        const tenantId = "00000000-0000-4000-8000-0000000000aa";
+        const projectId = "22222222-2222-4222-8222-222222222222";
+        const legacy = {
+            tenants: { [tenantId]: { id: tenantId, name: "가" } },
+            sessions: {},
+            projects: { [projectId]: { id: projectId, tenantId, name: "할일 앱", createdAt: "2026-11-04T00:00:00.000Z", pinned: true, messages: [{ text: "고쳐 줘", threadId: "t", at: "2026-11-04T00:00:01.000Z" }] } },
+            agents: {},
+            versions: {},
+            instances: {},
+            memoryStores: {},
+            memories: {},
+            memoryLog: {},
+        };
+
+        writeFileSync(join(dir, "ledger.json"), JSON.stringify(legacy));
+
+        const store = fileStore(dir);
+        const userId = "33333333-3333-4333-8333-333333333333";
+
+        expect(await store.getProject(tenantId, projectId)).toMatchObject({ name: "할일 앱", teamIds: [], invitees: [], messages: [{ text: "고쳐 줘" }] });
+
+        await store.ensureMember(tenantId, { userId, role: "owner" });
+
+        expect((await store.inviteToProject(tenantId, projectId, { type: "user", userId }, "2026-11-05T00:00:00.000Z"))?.invitees).toEqual([{ type: "user", userId, invitedAt: "2026-11-05T00:00:00.000Z" }]);
     });
 });

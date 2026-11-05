@@ -2,9 +2,10 @@ import type { RecordingEntry, RecordingHeader } from "@os-playground/session";
 
 import type { Agent, AgentConfig, AgentVersion } from "./definition";
 import type { Memory, MemoryActor, MemoryStore, MemoryVersion } from "./memory";
+import type { Actor, Member, ProjectStaffing, Team } from "./team";
 
 /**
- * 장부의 포트. 커널이 세션 · 사건 · 프로젝트 · 정의 · 인스턴스 · 메모리를 읽고 쓰는 연산이다.
+ * 장부의 포트. 커널이 세션 · 사건 · 프로젝트 · 정의 · 인스턴스 · 메모리, 그리고 조직의 사람 · 팀을 읽고 쓰는 연산이다.
  *
  * ⚠ **연산마다 메서드 하나다.** 구현은 셋이다: 메모리(`memoryStore`, 테스트의 기준), 파일(`.sessions/`, DB 없이 도는 개발),
  *    Postgres(Supabase). 계약 테스트 한 벌(`./contract`)이 셋을 함께 잰다.
@@ -50,7 +51,12 @@ export interface ProjectMessage
     readonly at: string;
 }
 
-export interface Project
+/**
+ * 프로젝트. 스레드 여럿과 코디네이터에게 한 말에, 10단계부터 참여한 팀 · 연 팀 · 진행 담당 · 따로 초대한 이가 붙는다.
+ *
+ * ⚠ 9단계까지 만든 프로젝트는 참여한 팀과 초대한 이가 비어 있고 연 팀과 진행 담당이 없다. 그대로 읽히고 그대로 돈다.
+ */
+export interface Project extends ProjectStaffing
 {
     readonly id: string;
     readonly tenantId: string;
@@ -58,6 +64,19 @@ export interface Project
     readonly createdAt: string;
     readonly pinned: boolean;
     readonly messages: ReadonlyArray<ProjectMessage>;
+}
+
+export interface NewProject
+{
+    readonly id: string;
+    readonly name: string;
+    readonly createdAt: string;
+    readonly pinned: boolean;
+    /** 참여한 팀. 차례대로 선다. 비우면 팀 없는 프로젝트다 */
+    readonly teamIds?: ReadonlyArray<string>;
+    /** 연 팀. 참여한 팀 가운데 하나여야 한다 */
+    readonly originTeamId?: string;
+    readonly coordinator?: Actor;
 }
 
 /**
@@ -97,11 +116,30 @@ export interface Store
     appendEvent(sessionId: string, entry: RecordingEntry, now: string): Promise<void>;
     readEvents(sessionId: string): Promise<ReadonlyArray<RecordingEntry>>;
 
-    createProject(tenantId: string, project: { readonly id: string; readonly name: string; readonly createdAt: string; readonly pinned: boolean }): Promise<Project>;
+    /** 다른 테넌트의 팀이나 조직 밖의 진행 담당을 적었거나, 연 팀이 참여한 팀에 없으면 열지 않고 `undefined` 를 돌려준다 */
+    createProject(tenantId: string, project: NewProject): Promise<Project | undefined>;
     getProject(tenantId: string, id: string): Promise<Project | undefined>;
     listProjects(tenantId: string): Promise<ReadonlyArray<Project>>;
     updateProject(tenantId: string, id: string, patch: { readonly name?: string; readonly pinned?: boolean }): Promise<Project | undefined>;
     addProjectMessage(tenantId: string, projectId: string, message: ProjectMessage): Promise<Project | undefined>;
+    /** 조직의 사람이나 에이전트를 따로 초대한다. 이미 초대했으면 그대로 둔다. 조직 밖의 이는 `undefined` 다 */
+    inviteToProject(tenantId: string, projectId: string, invitee: Actor, now: string): Promise<Project | undefined>;
+    /** 진행 담당을 바꾸거나 비운다(`null`). 조직 밖의 이는 `undefined` 다. 참여한 이 가운데서 고르는 일은 커널이 판정한다 */
+    setProjectCoordinator(tenantId: string, projectId: string, coordinator: Actor | null): Promise<Project | undefined>;
+
+    /** 조직의 사람을 세운다. 이미 있으면 역할과 이름을 바꾼다 */
+    ensureMember(tenantId: string, member: Omit<Member, "tenantId">): Promise<Member>;
+    listMembers(tenantId: string): Promise<ReadonlyArray<Member>>;
+
+    createTeam(tenantId: string, team: { readonly id: string; readonly name: string; readonly createdAt: string }): Promise<Team>;
+    getTeam(tenantId: string, id: string): Promise<Team | undefined>;
+    listTeams(tenantId: string): Promise<ReadonlyArray<Team>>;
+    /** 조직의 사람이나 고용한 에이전트를 팀원으로 더한다. 이미 팀원이면 그대로 둔다. 없는 팀이나 조직 밖의 이는 `undefined` 다 */
+    addTeamMember(tenantId: string, teamId: string, member: Actor, now: string): Promise<Team | undefined>;
+    /** 팀원을 뺀다. 팀장이었으면 팀장 자리가 빈다 */
+    removeTeamMember(tenantId: string, teamId: string, member: Actor): Promise<Team | undefined>;
+    /** 팀장을 정하거나 비운다(`null`). 그 팀의 에이전트 팀원이 아니면 `undefined` 다 */
+    setTeamLead(tenantId: string, teamId: string, instanceId: string | null): Promise<Team | undefined>;
 
     createAgent(tenantId: string, agent: { readonly id: string; readonly config: AgentConfig; readonly now: string }): Promise<Agent>;
     /** 바꾸면 새 버전을, 바뀐 것이 없으면 지금을, 버전이 어긋나면 `conflict` 를 돌려준다 */

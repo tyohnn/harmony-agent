@@ -24,7 +24,15 @@ export const createProject = async (name: string, config: KernelConfig = readCon
 {
     await ensureTenant(config);
 
-    return config.store.createProject(config.tenantId, { id: randomUUID(), name: name.trim(), createdAt: now.toISOString(), pinned: true });
+    const created = await config.store.createProject(config.tenantId, { id: randomUUID(), name: name.trim(), createdAt: now.toISOString(), pinned: true });
+
+    // ⚠ 팀 없는 프로젝트는 장부가 거절할 까닭이 없다. 그래도 비면 장부가 어긋난 것이라 조용히 넘기지 않는다
+    if (created === undefined)
+    {
+        throw new Error("프로젝트를 만들지 못했어요");
+    }
+
+    return created;
 };
 
 export const updateProject = async (id: string, change: { readonly name?: string; readonly pinned?: boolean }, config: KernelConfig = readConfig()): Promise<Project | undefined> =>

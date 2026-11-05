@@ -11,4 +11,4 @@ export type { Invitee, Member, ProjectPlan, ProjectSpec, ProjectStaffing, Team, 
 export { emptyLedger } from "./ledger";
 export type { LedgerHooks, LedgerState } from "./ledger";
 export { memoryStore } from "./memory-store";
-export type { Instance, NewSession, Project, ProjectMessage, SessionPatch, SessionRecord, Store, Tenant } from "./store";
+export type { Instance, NewProject, NewSession, Project, ProjectMessage, SessionPatch, SessionRecord, Store, Tenant } from "./store";

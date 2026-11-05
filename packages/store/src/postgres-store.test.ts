@@ -79,6 +79,30 @@ describe.skipIf(url === undefined)("Postgres", () =>
         expect(granted).toBe("rows:0");
     });
 
+    it("os 스키마의 모든 표는 RLS 를 켜고 모두 거절하는 정책을 두며, anon · authenticated 에게는 권한이 없고 서버만 읽고 쓴다. 새로 더한 표도 같다", async () =>
+    {
+        const client = new pg.Client({ connectionString: url });
+
+        await client.connect();
+
+        const tables = (await client.query<{ name: string; secured: boolean; denies: boolean; anon: boolean; authenticated: boolean; server: boolean }>(
+            `select c.relname as name, c.relrowsecurity as secured,
+                    exists (select 1 from pg_policies p where p.schemaname = 'os' and p.tablename = c.relname
+                              and p.permissive = 'RESTRICTIVE' and p.cmd = 'ALL' and p.qual = 'false' and p.with_check = 'false') as denies,
+                    has_table_privilege('anon', c.oid, 'select, insert, update, delete') as anon,
+                    has_table_privilege('authenticated', c.oid, 'select, insert, update, delete') as authenticated,
+                    has_table_privilege('service_role', c.oid, 'select') and has_table_privilege('service_role', c.oid, 'insert')
+                      and has_table_privilege('service_role', c.oid, 'update') and has_table_privilege('service_role', c.oid, 'delete') as server
+             from pg_class c join pg_namespace n on n.oid = c.relnamespace
+             where n.nspname = 'os' and c.relkind = 'r' order by c.relname`,
+        )).rows;
+
+        await client.end();
+
+        expect(tables.map((table) => table.name)).toEqual(expect.arrayContaining(["team", "team_member", "project_team", "project_invitee"]));
+        expect(tables.filter((table) => !table.secured || !table.denies || table.anon || table.authenticated || !table.server).map((table) => table.name)).toEqual([]);
+    });
+
     it("덧붙이기만 하는 표는 고치지 못한다", async () =>
     {
         const store = await fresh();

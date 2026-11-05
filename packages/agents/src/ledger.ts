@@ -3,6 +3,7 @@ import type { RecordingEntry } from "@os-playground/session";
 import type { Agent, AgentVersion } from "./definition";
 import type { Memory, MemoryStore, MemoryVersion } from "./memory";
 import type { Instance, Project, SessionRecord, Tenant } from "./store";
+import type { Actor, Invitee, Member, Team } from "./team";
 
 /**
  * 메모리 장부의 상태. 계약 테스트의 기준이자 커널 테스트의 장부다.
@@ -10,18 +11,30 @@ import type { Instance, Project, SessionRecord, Tenant } from "./store";
  * ⚠ 밖으로 내주는 값은 늘 새 객체다. 받은 쪽이 고쳐도 장부가 바뀌지 않는다.
  * ⚠ 파일 장부는 이 장부에 갈고리(`LedgerHooks`)를 걸어 만든다. 바뀔 때마다 상태 전체를 저장하고, 사건만 따로 덧붙여 둔다.
  *    그래서 상태는 JSON 으로 그대로 옮길 수 있는 모양(객체와 배열)이다.
+ * ⚠ **표가 늘면 칸을 더하고 옛 칸은 고치지 않는다.** 옛 `ledger.json` 에 없는 표는 파일 장부가 빈 표로 채운다. 그래서 프로젝트의
+ *    참여한 팀과 초대한 이는 프로젝트 행에 넣지 않고 따로 둔다(`projectTeams` · `invitees`). 9단계까지의 프로젝트 행은
+ *    그대로 읽히고, 그 프로젝트의 팀과 초대는 빈 것으로 답한다.
  */
+export type StoredProject = Omit<Project, "teamIds" | "invitees">;
+
 export interface LedgerState
 {
     tenants: Record<string, Tenant>;
     sessions: Record<string, SessionRecord>;
-    projects: Record<string, Project>;
+    projects: Record<string, StoredProject>;
     agents: Record<string, Agent>;
     versions: Record<string, Array<AgentVersion>>;
     instances: Record<string, Instance>;
     memoryStores: Record<string, MemoryStore>;
     memories: Record<string, Record<string, Memory>>;
     memoryLog: Record<string, Array<MemoryVersion>>;
+    /** 테넌트마다 사람 번호로 */
+    members: Record<string, Record<string, Member>>;
+    teams: Record<string, Team>;
+    /** 프로젝트마다 참여한 팀의 번호. 차례대로 선다 */
+    projectTeams: Record<string, Array<string>>;
+    /** 프로젝트마다 따로 초대한 이 */
+    invitees: Record<string, Array<Invitee>>;
 }
 
 export interface LedgerHooks
@@ -32,7 +45,21 @@ export interface LedgerHooks
     readonly removeEvents: (sessionId: string) => void;
 }
 
-export const emptyLedger = (): LedgerState => ({ tenants: {}, sessions: {}, projects: {}, agents: {}, versions: {}, instances: {}, memoryStores: {}, memories: {}, memoryLog: {} });
+export const emptyLedger = (): LedgerState => ({
+    tenants: {},
+    sessions: {},
+    projects: {},
+    agents: {},
+    versions: {},
+    instances: {},
+    memoryStores: {},
+    memories: {},
+    memoryLog: {},
+    members: {},
+    teams: {},
+    projectTeams: {},
+    invitees: {},
+});
 
 /** 표에서 번호로 찾되 그 테넌트의 행만 돌려준다. 다른 테넌트의 행은 없는 것으로 답한다 */
 export const ofTenant = <T extends { readonly tenantId: string }>(table: Record<string, T>, tenantId: string, id: string): T | undefined =>
@@ -41,3 +68,7 @@ export const ofTenant = <T extends { readonly tenantId: string }>(table: Record<
 
     return found?.tenantId === tenantId ? found : undefined;
 };
+
+/** 그 테넌트의 사람이거나 그 테넌트가 고용한 에이전트인가 */
+export const inTenant = (state: LedgerState, tenantId: string, actor: Actor): boolean =>
+    actor.type === "user" ? state.members[tenantId]?.[actor.userId] !== undefined : ofTenant(state.instances, tenantId, actor.instanceId) !== undefined;

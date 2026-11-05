@@ -75,7 +75,7 @@ describe("프로젝트", () =>
 
 describe("코디네이터의 대화", () =>
 {
-    const project: Project = { id: "p", tenantId: "t", name: "p", createdAt: "2026-11-04T00:00:00.000Z", pinned: true, messages: [{ text: "고쳐 줘", threadId: "a", at: "2026-11-04T00:00:01.000Z" }] };
+    const project: Project = { id: "p", tenantId: "t", name: "p", createdAt: "2026-11-04T00:00:00.000Z", pinned: true, messages: [{ text: "고쳐 줘", threadId: "a", at: "2026-11-04T00:00:01.000Z" }], teamIds: [], invitees: [] };
 
     it("사람의 말과 스레드의 소식을 시각 차례로 늘어놓고, 도는 중인 스레드는 소식이 없다", () =>
     {
