@@ -118,6 +118,8 @@ export const eventDetail = (event: SessionEvent): string =>
             return `${event.percentage}% · ${event.totalTokens} / ${event.maxTokens} 토큰`;
         case "memory.written":
             return event.paths.join(", ");
+        case "channel.briefed":
+            return `${event.mode === "first" ? "첫 차례" : "새 말"} · 약 ${event.tokens.toLocaleString("en-US")} 토큰${event.cut.length === 0 ? "" : ` · 줄임 ${event.cut.length}`}`;
         case "tasks.background":
             return event.tasks.map((task) => task.description).join(", ") || "없음";
         case "files.changed":

@@ -262,6 +262,8 @@ export const reduce = (view: SessionView, event: SessionEvent): SessionView =>
             return { ...view, background: event.tasks };
         case "memory.written":
             return { ...view, turns: [...view.turns, { kind: "notice", id: `memory:${view.turns.length}`, text: `메모리에 적었어요 · ${event.paths.join(", ")}` }] };
+        case "channel.briefed":
+            return { ...view, turns: [...view.turns, { kind: "notice", id: `briefed:${view.turns.length}`, text: event.mode === "first" ? "채널 브리핑을 함께 보냈어요" : "스레드에 새로 온 말을 함께 보냈어요" }] };
         case "tool.called":
         {
             const next = called(view, { id: event.toolUseId, name: event.name, input: event.input, status: "running" });

@@ -237,6 +237,18 @@ export const SessionEvent = Schema.Union([
         toolUseId: Schema.String,
         text: Schema.String,
     }),
+    /**
+     * 채널 스레드의 세션이면 커널이 그 차례의 모델 입력 앞에 브리핑을 붙였다(10c). 첫 차례(`first`)는 채널 · 캔버스 · 요약 · 스레드의
+     * 지금까지이고, 다음 차례(`delta`)는 지난 차례 뒤 그 스레드의 다른 세션에 새로 온 말이다. `tokens` 는 어림이고 `cut` 은 상한
+     * 때문에 뺀 것이다. 사람의 말(`user.said`)은 그대로라 재생도 같은 말로 차례를 맞춘다.
+     */
+    Schema.Struct({
+        kind: Schema.Literal("channel.briefed"),
+        mode: Schema.Literals(["first", "delta"]),
+        text: Schema.String,
+        tokens: Schema.Number,
+        cut: Schema.Array(Schema.String),
+    }),
     /** 사람이 차례를 멈췄다 */
     Schema.Struct({
         kind: Schema.Literal("turn.interrupted"),

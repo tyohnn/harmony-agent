@@ -232,6 +232,16 @@ describe("세션 화면 상태", () =>
         expect(view.turns.at(-1)).toEqual({ kind: "notice", id: "memory:1", text: "메모리에 적었어요 · notes/user.md, todo.md" });
     });
 
+    it("채널 스레드의 차례에 커널이 브리핑을 붙이면 사람의 말 뒤에 알림이 서고, 사람의 말은 그대로다", () =>
+    {
+        const first = fold([started, said, { kind: "channel.briefed", mode: "first", text: "<channel-briefing>…</channel-briefing>", tokens: 900, cut: [] }]);
+        const delta = fold([started, said, { kind: "channel.briefed", mode: "delta", text: "<channel-briefing>…</channel-briefing>", tokens: 40, cut: [] }]);
+
+        expect(first.turns.map((turn) => turn.kind)).toEqual(["said", "notice"]);
+        expect(first.turns.at(-1)).toEqual({ kind: "notice", id: "briefed:1", text: "채널 브리핑을 함께 보냈어요" });
+        expect(delta.turns.at(-1)).toMatchObject({ text: "스레드에 새로 온 말을 함께 보냈어요" });
+    });
+
     it("보낸 말에 붙인 것(고른 모델 · 발췌 · 첨부)은 그 말의 줄과 다음 입력칸의 기본값에 남는다", () =>
     {
         const attachment = { kind: "image", name: "a.png", mediaType: "image/png", size: 10, path: ".attachments/a.png" } as const;

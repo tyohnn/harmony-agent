@@ -61,6 +61,12 @@ describe("사건 곁칸의 한 줄", () =>
         expect(eventDetail({ kind: "assistant.text", messageId: "m", index: 0, text: "가\n나" })).toBe("가 나");
         expect(eventDetail({ kind: "user.said", text: "가".repeat(60) })).toHaveLength(48);
     });
+
+    it("채널 브리핑은 첫 차례인지 새 말인지와 어림 크기, 줄인 것의 수를 붙인다", () =>
+    {
+        expect(eventDetail({ kind: "channel.briefed", mode: "first", text: "…", tokens: 1234, cut: [] })).toBe("첫 차례 · 약 1,234 토큰");
+        expect(eventDetail({ kind: "channel.briefed", mode: "delta", text: "…", tokens: 80, cut: ["스레드의 앞선 말 2개"] })).toBe("새 말 · 약 80 토큰 · 줄임 1");
+    });
 });
 
 describe("접힌 도구 호출 묶음의 한 줄", () =>
