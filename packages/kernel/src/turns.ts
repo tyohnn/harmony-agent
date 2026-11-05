@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { fold, splitTurns, type TurnOptions } from "@os-playground/session";
+import { fold, splitTurns, type Relay, type TurnOptions } from "@os-playground/session";
 
 import { appTurn } from "./app-turn";
 import { listApps } from "./apps";
@@ -38,6 +38,7 @@ import { prepareWorkspace } from "./workspace";
  *    배포가 연 세션은 그 배포의 컴퓨터를 먼저 세운다(`computers.ts`).
  * ⚠ **채널 스레드의 세션이면 차례마다 브리핑을 짓는다**(`channel-briefing.ts`). 첫 차례는 채널 · 캔버스 · 요약 · 스레드의 지금까지,
  *    다음 차례는 그 뒤 다른 세션에 새로 온 말이다. `channel.briefed` 로 남기고 실물 차례의 모델 입력 맨 앞에 붙인다.
+ * ⚠ **에이전트가 전한 말은 꼬리표(`relay`)를 달고 간다**(10c-4). 대기열에 서도 꼬리표가 남아 그 말로 시작한 차례가 사슬을 잇는다.
  */
 export interface OutgoingMessage
 {
@@ -45,6 +46,8 @@ export interface OutgoingMessage
     readonly options?: TurnOptions;
     readonly uploads?: ReadonlyArray<Upload>;
     readonly excerpts?: ReadonlyArray<string>;
+    /** 에이전트가 시스템 도구로 전한 말이면 그 꼬리표. 사람의 말에는 없다 */
+    readonly relay?: Relay;
 }
 
 const prepare = (session: LiveSession, message: OutgoingMessage): PreparedMessage => ({
@@ -52,6 +55,7 @@ const prepare = (session: LiveSession, message: OutgoingMessage): PreparedMessag
     ...(message.options === undefined ? {} : { options: message.options }),
     attachments: saveAttachments(session.places.cwd, message.uploads ?? [], Date.now()),
     excerpts: message.excerpts ?? [],
+    ...(message.relay === undefined ? {} : { relay: message.relay }),
 });
 
 /** 이 세션에서 SDK 가 마지막으로 알려 준 세션 번호. 실물 세션을 이어 갈 때 `resume` 에 준다 */
@@ -112,6 +116,7 @@ const runTurn = (session: LiveSession, config: KernelConfig, message: PreparedMe
         ...(message.options === undefined ? {} : { options: message.options }),
         ...(message.attachments.length === 0 ? {} : { attachments: message.attachments }),
         ...(message.excerpts.length === 0 ? {} : { excerpts: message.excerpts }),
+        ...(message.relay === undefined ? {} : { relay: message.relay }),
     });
 
     const instance = session.instance;
@@ -241,7 +246,10 @@ export interface StartedSession
     readonly mode: KernelMode;
 }
 
-/** 세션을 어디에 묶어 여는지. 프로젝트의 스레드로, 채널 스레드의 뿌리 메시지 아래로, 또는 인스턴스로(그 정의의 버전을 고정해) 연다 */
+/**
+ * 세션을 어디에 묶어 여는지. 프로젝트의 스레드로, 채널 스레드의 뿌리 메시지 아래로, 또는 인스턴스로(그 정의의 버전을 고정해) 연다.
+ * 코디네이터의 채널 세션(10c-4)이면 `channel` 에 그 채널과 날짜를 주고, 세션 기록의 머리에 적는다.
+ */
 export interface StartOptions
 {
     readonly projectId?: string;
@@ -249,6 +257,8 @@ export interface StartOptions
     readonly instanceId?: string;
     readonly agentId?: string;
     readonly agentVersion?: number;
+    readonly channel?: { readonly key: string; readonly day: string };
+    readonly title?: string;
 }
 
 export const startSession = async (message: OutgoingMessage, config: KernelConfig, options: StartOptions = {}): Promise<StartedSession> =>
@@ -261,8 +271,9 @@ export const startSession = async (message: OutgoingMessage, config: KernelConfi
 
     const environmentId = await environmentForSession(config, options.instanceId);
     const person = personOf(config);
-    // ⚠ 사람이 연 세션에는 연 사람을 적는다. 사람 없이 연 세션(일정 · 웹훅 · 앱 이벤트)에는 없다
-    const record = await config.store.createSession({ id, tenantId: config.tenantId, header: { ...header, mode: config.mode }, createdAt: now.toISOString(), ...options, environmentId, ...(person === undefined ? {} : { openedBy: person.userId }) });
+    const { channel, ...bindings } = options;
+    // ⚠ 사람이 연 세션에는 연 사람을 적는다. 사람 없이 연 세션(일정 · 웹훅 · 앱 이벤트 · 채널 세션)에는 없다
+    const record = await config.store.createSession({ id, tenantId: config.tenantId, header: { ...header, mode: config.mode, ...(channel === undefined ? {} : { channel }) }, createdAt: now.toISOString(), ...bindings, environmentId, ...(person === undefined ? {} : { openedBy: person.userId }) });
     const [places, instance] = await Promise.all([placesOf(config, record), bindingOf(config, record)]);
 
     if (record.instanceId === undefined)
@@ -300,7 +311,7 @@ export const startInstanceSession = async (
     instanceId: string,
     message: OutgoingMessage,
     config: KernelConfig,
-    options: Pick<StartOptions, "projectId" | "threadId"> = {},
+    options: Pick<StartOptions, "projectId" | "threadId" | "channel" | "title"> = {},
 ): Promise<StartedSession | undefined> =>
 {
     const instance = await config.store.getInstance(config.tenantId, instanceId);
@@ -348,6 +359,7 @@ export const sendMessage = async (id: string, message: OutgoingMessage, config: 
         ...(item.options === undefined ? {} : { options: item.options }),
         ...(item.attachments.length === 0 ? {} : { attachments: item.attachments }),
         ...(item.excerpts.length === 0 ? {} : { excerpts: item.excerpts }),
+        ...(item.relay === undefined ? {} : { relay: item.relay }),
     });
 
     return "queued";

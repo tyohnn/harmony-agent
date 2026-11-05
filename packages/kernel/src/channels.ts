@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { canSeeChannel, CHANNEL_MESSAGE_LIMIT, channelAgents, coordinatedChannels, coordinatorOf, replyOf, routeOf, type Actor, type Callable, type ChannelMessage, type ChannelScope, type Project, type Route } from "@os-playground/agents";
+import { canSeeChannel, CHANNEL_MESSAGE_LIMIT, channelAgents, channelKey, coordinatedChannels, coordinatorOf, replyOf, routeOf, type Actor, type Callable, type ChannelMessage, type ChannelScope, type Project, type Route } from "@os-playground/agents";
 
 import { listSessions, type SessionSummary } from "./catalog";
 import { ensureTenant, personOf, type KernelConfig } from "./config";
@@ -50,10 +50,21 @@ export interface ChannelPost
     readonly legacy: boolean;
 }
 
+/** 코디네이터의 채널 세션 하나(10c-4). 채널마다 하루에 하나다 */
+export interface ChannelDaySession
+{
+    readonly sessionId: string;
+    /** 그 채널의 시간대로 센 날짜(`2026-11-05`) */
+    readonly day: string;
+    readonly status: SessionSummary["status"];
+}
+
 export interface ChannelFeed
 {
     readonly channel: ChannelScope;
     readonly name: string;
+    /** 코디네이터의 채널 세션들. 날짜가 늦은 것이 먼저다 */
+    readonly days: ReadonlyArray<ChannelDaySession>;
     /** 이 채널의 코디네이터 에이전트. 팀 채널은 팀장, 프로젝트 채널은 에이전트 진행 담당이다 */
     readonly coordinator?: Callable;
     /** @멘션으로 부를 수 있는 에이전트 구성원 */
@@ -136,6 +147,8 @@ export const channelFeed = async (channel: ChannelScope, config: KernelConfig): 
 
     const messages = await config.store.listChannelMessages(config.tenantId, channel);
     const threads = [...await listSessions(config, { threadIds: messages.map((message) => message.id) })].sort(byStart);
+    const days = context.coordinator === undefined ? [] : (await listSessions(config, { instanceId: context.coordinator.instanceId })).flatMap((session): ReadonlyArray<ChannelDaySession> =>
+        (session.channel?.key === channelKey(channel) ? [{ sessionId: session.id, day: session.channel.day, status: session.status }] : []));
     const legacy = context.project?.messages ?? [];
     const legacyThreads = legacy.length === 0 ? [] : await listSessions(config, { projectId: context.project?.id ?? "" });
     const posts: ReadonlyArray<ChannelPost> = [
@@ -160,6 +173,7 @@ export const channelFeed = async (channel: ChannelScope, config: KernelConfig): 
     return {
         channel,
         name: context.name,
+        days: [...days].sort((left, right) => right.day.localeCompare(left.day)),
         roster: context.roster,
         ...(context.coordinator === undefined ? {} : { coordinator: context.coordinator }),
         posts: [...posts].sort((left, right) => left.at.localeCompare(right.at)),

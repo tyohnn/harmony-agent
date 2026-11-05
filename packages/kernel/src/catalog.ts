@@ -34,6 +34,8 @@ export interface SessionSummary
     readonly instanceId?: string;
     /** 채널 스레드의 세션이면 그 스레드의 뿌리 메시지 */
     readonly threadId?: string;
+    /** 코디네이터의 채널 세션이면 그 채널과 날짜(10c-4). 「최근 세션」과 DM 은 이 세션을 뺀다 */
+    readonly channel?: { readonly key: string; readonly day: string };
     /** 인스턴스로 연 세션이 고정한 정의의 버전 */
     readonly agentVersion?: number;
     readonly pinned: boolean;
@@ -63,6 +65,7 @@ const summarize = async (config: KernelConfig, record: SessionRecord): Promise<S
         ...(record.projectId === undefined ? {} : { projectId: record.projectId }),
         ...(record.instanceId === undefined ? {} : { instanceId: record.instanceId }),
         ...(record.threadId === undefined ? {} : { threadId: record.threadId }),
+        ...(record.header.channel === undefined ? {} : { channel: record.header.channel }),
         ...(record.agentVersion === undefined ? {} : { agentVersion: record.agentVersion }),
         pinned: record.pinned,
         archived: record.archived,

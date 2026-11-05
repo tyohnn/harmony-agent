@@ -262,6 +262,11 @@ export interface WakeEvent
     readonly attachment?: string;
     /** 깨운 차례의 모델 · 노력 · 권한 방식. 없으면 커널의 기본값이다 */
     readonly options?: TurnOptions;
+    /**
+     * 말을 어느 세션으로 보낼지. 주면 배포가 고른 이을 곳(`target`) 대신 이 함수가 세션을 잇거나 연다. 코디네이터의 채널 세션(10c-4)처럼
+     * 채널 · 날짜로 찾는 세션이 쓴다. 실행을 먼저 잡는 일과 같은 사건 번호를 한 번만 받는 일은 그대로다
+     */
+    readonly deliver?: (message: OutgoingMessage) => Promise<RunOutcome>;
 }
 
 /**
@@ -290,7 +295,8 @@ export const wakeByEvent = async (deploymentId: string, event: WakeEvent, config
     const text = event.text ?? hookMessage(deployment.initialMessage, parsed);
     const target = event.target ?? deployment.hookTarget;
     const keys = { eventId: event.id, ...(event.source === undefined ? {} : { source: event.source }) };
-    const run = await runOnce(deployment, "webhook", keys, async () => (text === undefined ? { error: MISSING_MESSAGE } : deliver(deployment, { text, uploads, ...(event.options === undefined ? {} : { options: event.options }) }, target, config)), config, now);
+    const send = (message: OutgoingMessage): Promise<RunOutcome> => (event.deliver === undefined ? deliver(deployment, message, target, config) : event.deliver(message));
+    const run = await runOnce(deployment, "webhook", keys, async () => (text === undefined ? { error: MISSING_MESSAGE } : send({ text, uploads, ...(event.options === undefined ? {} : { options: event.options }) })), config, now);
 
     return run === undefined ? { kind: "duplicate" } : { kind: "ran", run };
 };

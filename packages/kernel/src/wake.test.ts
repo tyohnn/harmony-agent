@@ -217,6 +217,24 @@ describe("깨우기", () =>
         await settle(woke.kind === "ran" ? woke.run.sessionId ?? "" : "");
     });
 
+    it("사건이 보낼 곳(deliver)을 주면 배포가 고른 이을 곳 대신 그 함수가 말을 받고 그 결과로 실행을 끝내며, 같은 사건 번호면 다시 부르지 않는다", async () =>
+    {
+        const id = await deploy();
+        const delivered: Array<string> = [];
+        const deliver = async (message: { readonly text: string }): Promise<{ readonly sessionId: string }> =>
+        {
+            delivered.push(message.text);
+
+            return { sessionId: "00000000-0000-4000-8000-0000000000aa" };
+        };
+        const woke = await wakeByEvent(id, { id: "channel/team:t1/daily/2026-11-05", text: FOLLOW_UP, body: "", deliver }, config, NINE);
+
+        expect(woke).toMatchObject({ kind: "ran", run: { trigger: "webhook", eventId: "channel/team:t1/daily/2026-11-05", status: "succeeded", sessionId: "00000000-0000-4000-8000-0000000000aa" } });
+        expect(await wakeByEvent(id, { id: "channel/team:t1/daily/2026-11-05", text: FOLLOW_UP, body: "", deliver }, config, NINE)).toEqual({ kind: "duplicate" });
+        expect(delivered).toEqual([FOLLOW_UP]);
+        expect(await config.store.listSessions(config.tenantId, { instanceId: id })).toEqual([]);
+    });
+
     it("본문의 message 는 초기 메시지보다 먼저이고, 둘 다 없으면 실패한 실행을 남기되 배포는 멈추지 않는다", async () =>
     {
         const agent = await createAgent(blankConfig("말 없음"), config, HIRED);

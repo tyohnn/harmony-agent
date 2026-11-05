@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { canSeeSession, type AgentConfig, type Instance, type MemoryStore, type SessionRecord } from "@os-playground/agents";
-import type { Attachment, Decision, Places, RecordingEntry, SessionEvent, TimedEvent, TurnOptions } from "@os-playground/session";
+import type { Attachment, Decision, Places, RecordingEntry, Relay, SessionEvent, TimedEvent, TurnOptions } from "@os-playground/session";
 
 import { type KernelConfig, type KernelMode } from "./config";
 import type { RunContext } from "./run";
@@ -28,6 +28,8 @@ export interface PreparedMessage
     readonly options?: TurnOptions;
     readonly attachments: ReadonlyArray<Attachment>;
     readonly excerpts: ReadonlyArray<string>;
+    /** 에이전트가 전한 말이면 그 꼬리표(10c-4) */
+    readonly relay?: Relay;
 }
 
 export interface QueuedItem extends PreparedMessage
