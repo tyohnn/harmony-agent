@@ -65,6 +65,16 @@ export const Relay = Schema.Struct({
 
 export type Relay = typeof Relay.Type;
 
+/**
+ * 말을 보낸 사람(12b). 창의 사람이 보낸 말에만 붙는다. 공유 스레드의 승인은 그 차례를 시작한 사람만 하므로, 커널은 차례의 첫 말에서 이
+ * 사람을 읽어 승인의 답을 판정하고 화면은 남이 시작한 차례의 승인 카드를 기다리는 중으로 그린다.
+ *
+ * ⚠ 에이전트가 전한 말 · 일정 · 웹훅이 연 차례에는 없다. 녹취에도 없어서 재생은 지금 보낸 사람을 싣는다.
+ */
+export const SpeakerRef = Schema.Struct({ userId: Schema.String, name: Schema.String });
+
+export type SpeakerRef = typeof SpeakerRef.Type;
+
 /** 사람의 말에 함께 실리는 것. 보낸 말(`user.said`)과 대기열의 말(`user.queued`)이 같은 칸을 갖는다 */
 const MessageParts = {
     options: Schema.optionalKey(TurnOptions),
@@ -73,6 +83,8 @@ const MessageParts = {
     excerpts: Schema.optionalKey(Schema.Array(Schema.String)),
     /** 에이전트가 전한 말이면 그 꼬리표. 사람의 말에는 없다 */
     relay: Schema.optionalKey(Relay),
+    /** 창의 사람이 보낸 말이면 그 사람 */
+    by: Schema.optionalKey(SpeakerRef),
 } as const;
 
 const ChangedFile = Schema.Struct({

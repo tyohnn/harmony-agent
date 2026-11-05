@@ -60,6 +60,17 @@ describe("세션 화면 상태", () =>
         expect(view.turns.flatMap((turn) => (turn.kind === "calls" ? turn.calls : [])).find((call) => call.id === "t2")?.status).toBe("awaiting_approval");
     });
 
+    it("승인 물음은 그 차례를 시작한 사람을 들고, 사람 없이 시작한 차례면 들지 않는다(12b)", () =>
+    {
+        const minji = { userId: "u-minji", name: "민지" };
+        const first = fold([started, { ...said, by: minji }, read, edit, asked]);
+        const relayed = fold([started, said, read, edit, asked]);
+
+        expect(pendingApproval(first)?.startedBy).toEqual(minji);
+        expect(first.turns.find((turn) => turn.kind === "said")).toMatchObject({ by: minji });
+        expect(pendingApproval(relayed)?.startedBy).toBeUndefined();
+    });
+
     it("승인하면 도구가 다시 돌고, 결과가 오면 마친다", () =>
     {
         const view = fold([

@@ -1,4 +1,4 @@
-import type { Attachment, ChangedFile, Decision, Relay, SessionEvent, TurnOptions } from "./events";
+import type { Attachment, ChangedFile, Decision, Relay, SessionEvent, SpeakerRef, TurnOptions } from "./events";
 import { nextTodos, type Todo } from "./tasks";
 
 /**
@@ -82,6 +82,8 @@ export type Turn =
         readonly attachments: ReadonlyArray<Attachment>;
         readonly excerpts: ReadonlyArray<string>;
         readonly relay?: RelayedBy;
+        /** 창의 사람이 보낸 말이면 그 사람(12b) */
+        readonly by?: SpeakerRef;
     }
     | { readonly kind: "replied"; readonly id: string; readonly text: string; readonly streaming: boolean }
     | { readonly kind: "calls"; readonly id: string; readonly calls: ReadonlyArray<Call> }
@@ -94,6 +96,8 @@ export type Turn =
         readonly input: Readonly<Record<string, unknown>>;
         readonly canAlwaysAllow: boolean;
         readonly decision?: Decision;
+        /** 그 차례를 시작한 사람(12b). 이 사람만 답한다. 사람 없이 시작한 차례면 없다 */
+        readonly startedBy?: SpeakerRef;
     }
     | { readonly kind: "changes"; readonly id: string; readonly files: ReadonlyArray<ChangedFile>; readonly patch: string }
     | { readonly kind: "notice"; readonly id: string; readonly text: string };
@@ -309,6 +313,7 @@ const said = (view: SessionView, event: Extract<SessionEvent, { kind: "user.said
         attachments: event.attachments ?? [],
         excerpts: event.excerpts ?? [],
         ...relayedBy(event.relay),
+        ...(event.by === undefined ? {} : { by: event.by }),
     };
 
     return {
@@ -397,6 +402,8 @@ export const reduce = (view: SessionView, event: SessionEvent): SessionView =>
         case "permission.asked":
         {
             const asked = setCall(view, event.toolUseId, (call) => ({ ...call, status: "awaiting_approval" }));
+            const opening = [...view.turns].reverse().find((each) => each.kind === "said");
+            const startedBy = opening?.kind === "said" ? opening.by : undefined;
             const turn: Turn = {
                 kind: "approval",
                 id: `approval:${event.requestId}`,
@@ -405,6 +412,7 @@ export const reduce = (view: SessionView, event: SessionEvent): SessionView =>
                 toolName: event.toolName,
                 input: event.input,
                 canAlwaysAllow: event.canAlwaysAllow === true,
+                ...(startedBy === undefined ? {} : { startedBy }),
             };
 
             return { ...asked, status: "waiting", turns: [...asked.turns, turn] };
