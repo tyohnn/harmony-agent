@@ -251,14 +251,6 @@ export const startInstanceSession = async (instanceId: string, message: Outgoing
         : startSession(message, config, { ...options, instanceId, agentId: agent.id, agentVersion: instance.agentVersion ?? agent.version });
 };
 
-/** 배포를 지금 실행한다(Console 의 「지금 실행」). 초기 메시지로 세션을 연다. 초기 메시지가 없거나 배포가 없으면 `undefined` */
-export const runDeployment = async (instanceId: string, config: KernelConfig = readConfig()): Promise<StartedSession | undefined> =>
-{
-    const instance = await config.store.getInstance(config.tenantId, instanceId);
-
-    return instance?.initialMessage === undefined ? undefined : startInstanceSession(instanceId, { text: instance.initialMessage }, config);
-};
-
 export type SendResult = "sent" | "queued" | "missing";
 
 /** 세션에 이어 말한다. 도는 차례가 있으면 대기열에 세운다 */

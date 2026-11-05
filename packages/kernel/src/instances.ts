@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, wri
 import { homedir } from "node:os";
 import { dirname, join, relative, sep } from "node:path";
 
-import { BUILTIN_TOOLS, fitsMemory, mcpChoice, MEMORY_DIR, memoryNote, toolChoice, validMemoryPath, type Agent, type AgentConfig, type AgentVersion, type Instance, type MemoryStore, type ToolChoice } from "@os-playground/agents";
+import { BUILTIN_TOOLS, fitsMemory, mcpChoice, MEMORY_DIR, memoryNote, toolChoice, validMemoryPath, validSchedule, type Agent, type AgentConfig, type AgentVersion, type HookTarget, type Instance, type MemoryStore, type ToolChoice } from "@os-playground/agents";
 
 import { ensureTenant, readConfig, type KernelConfig } from "./config";
 import { seedFolder } from "./workspace";
@@ -50,18 +50,20 @@ export interface DeploymentSpec
     readonly initialMessage?: string;
     readonly budgetUsd?: number;
     readonly schedule?: Instance["schedule"];
+    /** 웹훅이 오면 새 세션을 열지(기본), 마지막 세션에 이어 말할지 */
+    readonly hookTarget?: HookTarget;
 }
 
 /**
  * 고용한다(화면에서는 「배포 만들기」). 메모리 저장소와 홈 폴더를 새로 세우고 인스턴스를 장부에 적는다.
- * 없는 정의나 없는 버전을 고르면 `undefined` 다.
+ * 없는 정의나 없는 버전을 고르거나 일정(cron · 시간대)을 읽지 못하면 `undefined` 다.
  */
 export const hire = async (agentId: string, spec: DeploymentSpec, config: KernelConfig = readConfig(), now: Date = new Date()): Promise<Instance | undefined> =>
 {
     const agent = await config.store.getAgent(config.tenantId, agentId);
     const pinned = spec.agentVersion === undefined ? undefined : await config.store.getAgentVersion(config.tenantId, agentId, spec.agentVersion);
 
-    if (agent === undefined || spec.name.trim() === "" || (spec.agentVersion !== undefined && pinned === undefined))
+    if (agent === undefined || spec.name.trim() === "" || (spec.agentVersion !== undefined && pinned === undefined) || (spec.schedule !== undefined && !validSchedule(spec.schedule)))
     {
         return undefined;
     }
@@ -84,6 +86,7 @@ export const hire = async (agentId: string, spec: DeploymentSpec, config: Kernel
         ...(spec.initialMessage === undefined || spec.initialMessage.trim() === "" ? {} : { initialMessage: spec.initialMessage.trim() }),
         ...(spec.budgetUsd === undefined ? {} : { budgetUsd: spec.budgetUsd }),
         ...(spec.schedule === undefined ? {} : { schedule: spec.schedule }),
+        ...(spec.hookTarget === undefined ? {} : { hookTarget: spec.hookTarget }),
     });
 };
 
