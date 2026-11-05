@@ -1,7 +1,8 @@
 # agents
 
 정의(에이전트와 버전) · 인스턴스 · 메모리, 그리고 조직의 팀 · 프로젝트 · 드라이브의 도메인과 장부의 포트입니다. 모양은 Anthropic
-Managed Agents API 를 따릅니다(`docs/decisions/2026-11-04-DB-는-Managed-Agents-모양을-따른다.md`, 팀 · 드라이브는
+Managed Agents API 를 따릅니다(`docs/decisions/2026-11-04-DB-는-Managed-Agents-모양을-따른다.md`, 환경은
+`docs/decisions/2026-11-05-환경은-Managed-Agents-모양을-따르고-배포가-가리킨다.md`, 팀 · 드라이브는
 `docs/decisions/2026-11-05-팀-프로젝트-드라이브-v0-의-표.md`, 팀 템플릿은 `docs/decisions/2026-11-05-팀-템플릿-v0-의-모양.md`).
 `effect` 밖의 런타임 의존을 넣지 않습니다. 앱 번호와 권한 이름은 같은 도메인인 `@os-playground/apps` 에서 읽습니다.
 
@@ -22,14 +23,17 @@ Managed Agents API 를 따릅니다(`docs/decisions/2026-11-04-DB-는-Managed-Ag
 | `template-render.ts` | 채울 칸의 값을 `{{이름}}` 에 한 번에 넣는다(`renderTemplate`). 빠진 필수 칸 · 맞지 않는 값 · 선언하지 않은 칸은 막고, 선언하지 않은 자리표시는 그대로 두고 알린다 |
 | `template-plan.ts` | 넣을 계획(`planInjection`): 정의 · 배포 · 팀장 · 일정 · 틀 · 승인자 · 빠진 앱, 넣는 사람의 판정(`canWrite`), 팀 채널에 올릴 소개(`introductionsOf`) |
 | `template-diff.ts` | 템플릿 두 버전의 차이(`diffTemplates`). 바뀐 이름 · 설명과, 열쇠로 견준 팀원 · 일정 · 틀 · 프로젝트 · 앱 · 승인 자리 · 칸 |
+| `environment.ts` | 환경(13단계)의 칸(Effect Schema). Managed Agents 의 `config`(`cloud` · `packages` · `networking`)는 이름과 모양 그대로, 우리가 더한 칸은 `computer`(자원 · 드라이브 · 금고 줄)에 따로 모은다. Managed Agents 가 400 으로 막는 검사(`environmentIssues`)와 허용 호스트의 모양(`validHost`) · 맞는지(`hostAllowed`), 조직의 기본 환경(`defaultEnvironmentDraft`, Unrestricted)과 새 환경 양식의 첫 값(`blankEnvironmentDraft`, Limited · 허용 없음), Managed Agents 로 넘길 본문(`managedAgentsBody`) |
+| `computer.ts` | 배포의 컴퓨터 한 줄(뜬 환경 · 설정의 사본 · 뜬 때 · 상태)과 지금 환경과 맞는지(`computerDrift`: 지금 · 바뀜 · 옮겨 감), 바뀐 자리(`driftedParts`) |
 | `testing/seo-geo-team.ts` | 본보기 템플릿 「SEO/GEO 콘텐츠 팀」(`@os-playground/agents/testing/seo-geo-team`). 도메인 · 장부 · 커널 테스트가 함께 쓴다 |
-| `store.ts` | 장부의 포트. 세션 · 사건 · 프로젝트 · 정의 · 인스턴스(상태 · 실행 기록 · 웹훅 비밀 · 앱 이벤트 구독) · 메모리 · 사람 · 팀 · 드라이브 · 팀 템플릿 · 채널 메시지 · 앱의 동의와 한 일 · 받은편지함 · 앱의 다시 깨우기 · 앱의 자격 증명 금고의 연산마다 메서드 하나. 구독과 자격 증명의 모양은 `@os-playground/apps` 의 `AppSubscription` · `AppCredential` 이다 |
+| `store.ts` | 장부의 포트. 세션 · 사건 · 프로젝트 · 정의 · 인스턴스(상태 · 실행 기록 · 웹훅 비밀 · 앱 이벤트 구독) · 메모리 · 사람 · 팀 · 드라이브 · 팀 템플릿 · 채널 메시지 · 앱의 동의와 한 일 · 받은편지함 · 앱의 다시 깨우기 · 앱의 자격 증명 금고 · 환경과 배포의 컴퓨터의 연산마다 메서드 하나. 배포와 세션은 환경을 가리킨다(`environmentId`, 비면 기본 환경). 구독과 자격 증명의 모양은 `@os-playground/apps` 의 `AppSubscription` · `AppCredential` 이다 |
 | `ledger.ts` | 메모리 장부의 상태와 갈고리(`LedgerHooks`). 표가 늘면 칸을 더하고 옛 칸은 고치지 않는다 |
-| `memory-store.ts` | 메모리 장부. 계약의 기준이고, 갈고리를 걸면 파일 장부가 된다. 표의 묶음은 `memory-projects.ts` · `memory-teams.ts` · `memory-drive.ts` · `memory-deployments.ts` · `memory-app-subscriptions.ts` · `memory-templates.ts` · `memory-channels.ts` · `memory-app-access.ts` · `memory-inbox.ts` · `memory-app-credentials.ts` |
-| `contract.ts` | 장부의 계약 테스트 한 벌(`@os-playground/agents/contract`). **테스트 이름이 장부의 규칙이다.** 묶음은 `contract-teams.ts` · `contract-drive.ts` · `contract-deployments.ts` · `contract-app-subscriptions.ts` · `contract-templates.ts` · `contract-channels.ts` · `contract-app-access.ts` · `contract-app-credentials.ts` |
+| `memory-store.ts` | 메모리 장부. 계약의 기준이고, 갈고리를 걸면 파일 장부가 된다. 표의 묶음은 `memory-projects.ts` · `memory-teams.ts` · `memory-drive.ts` · `memory-deployments.ts` · `memory-app-subscriptions.ts` · `memory-templates.ts` · `memory-channels.ts` · `memory-app-access.ts` · `memory-inbox.ts` · `memory-app-credentials.ts` · `memory-environments.ts` |
+| `contract.ts` | 장부의 계약 테스트 한 벌(`@os-playground/agents/contract`). **테스트 이름이 장부의 규칙이다.** 묶음은 `contract-teams.ts` · `contract-drive.ts` · `contract-deployments.ts` · `contract-app-subscriptions.ts` · `contract-templates.ts` · `contract-channels.ts` · `contract-app-access.ts` · `contract-app-credentials.ts` · `contract-environments.ts` |
 
 - ⚠ 읽기는 모두 테넌트로 좁힌다. 다른 테넌트의 행은 없는 것으로 답한다.
 - ⚠ 장부의 규칙을 바꾸면 `contract.ts` 의 테스트 이름부터 고치고, 메모리 · 파일 · Postgres 구현이 모두 지나게 한다.
 - ⚠ 자격 증명의 봉인한 글(`sealed` · `pending`)은 장부가 풀지 않고 받은 그대로 돌려준다. 봉인과 풀기는 커널의 몫이다.
 - ⚠ 장부는 참조가 맞는지(그 테넌트의 팀 · 사람 · 배포인지)만 지킨다. 누가 무엇을 읽고 쓰고 맡는지는 `team.ts` · `drive.ts` 가 판정한다.
 - ⚠ 템플릿의 지난 버전은 고치지 않는다. 팀이 도는 템플릿은 출처를 번호로만 적고 채운 내용을 통째로 들어, 출처가 바뀌거나 사라져도 넣은 버전으로 돈다.
+- ⚠ 장부는 기본 환경이 조직마다 하나인지와, 배포가 새로 가리키는 환경이 그 테넌트의 보관하지 않은 것인지만 지킨다. 기본 환경을 언제 세우고 세션이 어느 환경을 적는지는 커널이 정한다.

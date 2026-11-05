@@ -14,7 +14,8 @@
 | `/agents/overview` · `/agents/sessions` · `/agents/deployments` | 에이전트 겹의 개요 · 배포로 연 세션 · 모든 배포(일정 · 다음 실행) |
 | `/agents` · `/agents/new` | 에이전트 목록과 만들기(설명 · 템플릿 · 빈 에이전트). Console 의 에이전트 화면을 따른다 |
 | `/agents/[id]` | 에이전트 상세. 구성(버전 · 렌더링됨/원본 · 일반 · 도구 권한 · MCP · Skills · 멀티에이전트 · Agent SDK) · 세션 · 배포(상태 · 다음 실행 · 일시 중지 · 보관 · 메모리 · 웹훅 · 앱 이벤트 · 실행 기록) · 관찰 가능성 |
-| `/agents/[id]/deploy` | 배포 만들기(이름 · 버전 · 환경 · 초기 메시지 · 예산 · 트리거 · 리소스). 배포는 코드 안의 인스턴스다 |
+| `/agents/[id]/deploy` | 배포 만들기(이름 · 버전 · 환경 · 초기 메시지 · 예산 · 트리거 · 리소스). 배포는 코드 안의 인스턴스다. 환경은 보관하지 않은 것 가운데 고르고 처음에는 기본 환경이다 |
+| `/agents/environments` · `/agents/environments/new` · `/agents/environments/[id]` · `…/[id]/edit` | 환경(Console 의 Environments): 목록, 만들기(이름 · 네트워크 제한/제한 없음과 위험 안내 · 허용 호스트 · 패키지 관리자 · MCP 서버 · 패키지 관리자마다의 패키지, 「OS Playground」 꼬리표의 컴퓨터 칸: vCPU · 드라이브 · 금고 줄), 상세(설정 · 원본 · 이 환경을 쓰는 배포 · 보관 · 지우기), 고치기 |
 | `/scheduled` | 옛 주소. `/agents/deployments` 로 보낸다 |
 | `/teams` · `/teams/[id]/settings` | 모든 팀과 팀 만들기, 팀 설정(팀원 · 팀장 · 팀 공간 · 프로젝트, 「이 팀으로 템플릿 만들기」, 템플릿으로 만든 팀이면 출처와 「템플릿으로 프로젝트 열기」) |
 | `/teams/templates` · `/teams/templates/[id]` | 팀 템플릿 목록과 상세. Console 의 에이전트 상세를 따른다: 「넣기」 · ⋯(새 판으로 저장 · 복제 · 원본 복사), 탭(구성 · 팀원 · 일정 · 공간 틀 · 판 내력), 「버전」과 「렌더링됨 · 원본」 |
@@ -43,7 +44,9 @@
 | `POST /api/deployments/[id]/run` | 배포를 지금 실행한다. 초기 메시지로 세션을 열고 수동 실행으로 남긴다 |
 | `POST /api/deployments/[id]/hooks` | 배포를 깨우는 들어오는 웹훅. Standard Webhooks 서명을 받은 바이트 그대로 확인한다. 202 · 200(이미 받은 번호) · 401 · 409 · 413 · 422 |
 | `POST /api/deployments/[id]/pause` · `unpause` · `archive` | 배포의 상태를 바꾼다(Managed Agents 와 같은 이름). 보관한 배포는 409 |
-| `PATCH /api/deployments/[id]` · `POST …/secret` · `GET …/runs` | 웹훅이 오면 새 세션 · 마지막 세션 잇기, 웹훅 비밀 보기(`rotate` 면 새로), 실행 기록 |
+| `PATCH /api/deployments/[id]` · `POST …/secret` · `GET …/runs` | 웹훅이 오면 새 세션 · 마지막 세션 잇기 또는 배포가 가리키는 환경(없는 환경 404 · 보관한 환경 409), 웹훅 비밀 보기(`rotate` 면 새로), 실행 기록 |
+| `GET` · `POST /api/deployments/[id]/computer` | 배포의 컴퓨터: 지금 환경 · 뜬 설정 · 맞는지(`drift`)와 바뀐 자리, 옮겨 갔으면 뜬 환경의 이름(`bootedFrom`). `{ action: "restart" }` 는 지금 환경의 설정으로 다시 띄운다(보관한 배포는 409) |
+| `GET` · `POST /api/environments` · `GET` · `PATCH` · `DELETE /api/environments/[id]` · `POST …/archive` | 환경의 목록(기본 환경이 없으면 이때 선다)과 만들기, 하나(가리키는 배포와 함께) · 고치기 · 지우기, 보관. 검사에 걸리면 400 과 `issues`, 보관한 환경 고치기 · 쓰는 환경과 기본 환경 지우기 · 기본 환경 보관은 409 |
 | `GET /api/deployments/[id]/app-events` · `PUT` · `DELETE …/app-events/[appId]` | 설치한 앱마다 보내는 이벤트와 이 배포의 구독(비밀은 싣지 않는다), 고른 이벤트로 구독하기 · 바꾸기, 끊기 |
 | `/api/instances` · `/api/instances/[id]/memory` | 배포 목록(새 세션의 「누구에게」), 배포의 메모리와 판 |
 | `GET` · `POST /api/apps` · `GET` · `DELETE /api/apps/[id]` | 설치한 앱의 목록(지금 가진 권한 `granted` 와 함께)과 설치(매니페스트, 동의를 지나면 `{ manifest, granted }`), 앱 하나와 지우기(그 앱의 이벤트 구독을 먼저 끊고 동의도 지운다) |

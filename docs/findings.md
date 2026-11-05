@@ -463,6 +463,48 @@ MCP 서버에 붙여 보지는 않았고, 본보기 앱이 문서의 모양대�
 | 열쇠 돌리기 · 서버가 여럿일 때의 갱신 잠금 · 도는 차례 안에서 끝나는 토큰 | 결정 노트의 「아직 하지 않은 것」 |
 | 실물 인가 서버와의 상호 운용 | 시험용 인가 서버 둘로만 쟀다. OIDC 서버의 `application_type` 거절, 토큰 끝점의 `client_secret_*`, 돌리지 않는 갱신 토큰은 단위 테스트로만 잰다 |
 
+## 13: 환경과 배포의 컴퓨터(샌드박스 없는 몫)
+
+환경을 Managed Agents 의 Environment 모양으로 세우고 배포가 가리키게 했다(`docs/decisions/2026-11-05-환경은-Managed-Agents-모양을-따르고-배포가-가리킨다.md`).
+실물 모델의 동작과 상관없는 일이라 녹취는 새로 뜨지 않았다.
+
+### Managed Agents 문서에서 확인한 것
+
+| 본 것 | 근거 |
+|---|---|
+| Environment 는 `id` · `name`(1~256자) · `description`(1024자까지) · `config` · `metadata` · `scope` · `created_at` · `updated_at` · `archived_at` 을 갖는다 | 문서(Create Environment) |
+| `config` 는 `{ type: "cloud", packages?, networking }` 이고 `packages` 는 `apt` · `cargo` · `gem` · `go` · `npm` · `pip` 의 이름 목록이다. 여럿이면 그 알파벳 차례로 설치하고 같은 환경의 세션끼리 캐시한다 | 문서(Environments) |
+| Limited 에서 `packages` 를 적고 `allow_package_managers` 가 참이 아니면 400 이다. 허용 호스트에 레지스트리를 적어도 마찬가지다 | 문서(Environments) |
+| `allowed_hosts` 는 맨 호스트 이름이나 `*.example.com` 이고 스킴 · 포트 · 경로를 받지 않는다. 맨 이름은 그 호스트에만, `*.example.com` 은 하위 도메인에만 맞고 `example.com` 자체에는 맞지 않는다 | 문서(Environments) |
+| Limited 에 아무것도 적지 않으면 어느 호스트도 허용하지 않는다. 막힌 요청은 막힌 호스트를 적은 403 으로 돌아온다 | 문서(Environments) |
+| API 는 `networking` 을 빼면 Unrestricted 로 만들고, Console 의 만들기 양식은 Limited 에 아무것도 허용하지 않은 채로 시작한다 | 문서(Environments) |
+| `allow_mcp_servers` 가 거짓이면 에이전트가 적은 MCP 서버의 호스트가 허용 호스트에 없을 때 세션 만들기가 400 이다 | 문서(Environments). 우리는 세션을 막지 않는다(로컬 어댑터는 지키지 않는다) |
+| 환경에는 버전이 없다. 자주 바꾸면 어느 세션이 어떤 설정으로 돌았는지 직접 기록하라고 한다 | 문서(Environments) |
+| 보관하면 읽기 전용이고 이미 있는 세션은 계속 돈다. 지우기는 가리키는 세션이 없을 때만 된다 | 문서(Environments) |
+| 세션을 만들 때 `agent` 와 `environment_id` 를 함께 넘긴다. 같은 환경을 가리켜도 세션마다 샌드박스가 따로 선다 | 문서(Sessions) |
+
+### Vercel Sandbox 로 옮길 수 있는지
+
+13단계의 샌드박스 어댑터가 커널의 `ComputerHost`(`start` · `stop`)와 컴퓨터 한 줄(뜬 환경 · 설정 · 때 · 상태)로 옮겨지는지 Vercel 문서로
+확인했다. 계정에 쓰는 일은 하지 않았다.
+
+| 본 것 | 우리 모양으로는 | 근거 |
+|---|---|---|
+| `Sandbox.create({ name })` 의 샌드박스는 기본으로 지속(persistent)이고 이름으로 다시 찾는다(`Sandbox.get({ name, resume })`). 멈추면 파일 시스템을 스냅숏으로 남긴다 | 배포 번호를 이름으로 쓰면 「배포 하나에 컴퓨터 하나」가 된다. `start` 는 처음이면 `create`, 아니면 `get` 으로 이어 쓰고, `stop` 은 `sandbox.stop()` 이다 | 문서(Sandbox SDK · Persistent sandboxes) |
+| `resources` 는 `vcpus` 와 `memory` 이고, 메모리는 vCPU 하나에 2048MB 로 정해진다. vCPU 는 1 이나 짝수다 | `computer.resources.vcpus` 를 그대로 넘긴다. 메모리는 고르지 않는다 | 문서(Update a sandbox · `sandbox.memory`) |
+| vCPU 의 위 끝 | 우리는 8 로 두었다 | 추측(문서에서 끝을 찾지 못했다) |
+| `networkPolicy` 는 `allow-all` · `deny-all` 이나 도메인 목록(`allow`, `*.github.com` 같은 와일드카드)이다. `sandbox.update({ networkPolicy })` 는 도는 세션에도 바로 걸린다 | Unrestricted 는 `allow-all`, Limited 는 `allowed_hosts` 에 패키지 관리자 호스트(허용했으면 Managed Agents 의 목록)와 정의의 MCP 서버 호스트(허용했으면)를 더한 `allow` 다. 네트워크만 바뀐 「옛 설정」은 다시 띄우지 않고 고칠 수 있다 | 문서(Sandbox SDK · Firewall) |
+| `*.example.com` 이 `example.com` 자체에도 맞는지 | Managed Agents 는 맞지 않는다. Vercel 의 예(`--allowed-domain "*.npmjs.org" --allowed-domain "registry.npmjs.org"`)는 둘을 함께 적는다 | 추측. 같다면 그대로, 다르면 어댑터가 맨 이름을 빼야 한다 |
+| `mounts` 는 절대 경로마다 Drive 하나이고 샌드박스 하나에 넷까지다. 기본은 읽기 · 쓰기이고 `drive.snapshot()` 은 여러 샌드박스가 함께 붙이는 읽기 전용 스냅숏이다. `sandbox.update({ mounts })` 는 다음 세션부터 걸린다 | 홈은 읽기 · 쓰기 Drive, 팀 공간 · 프로젝트 공간은 스냅숏이다(결정 노트 「앱의 데이터와 에이전트의 컴퓨터와 프로젝트 드라이브의 모양」과 같다). 드라이브가 바뀐 옛 설정은 다시 띄워야 한다 | 문서(Drives · Sandbox SDK) |
+| 네트워크 정책의 `transform` 은 허용한 도메인으로 가는 요청에 머리(`x-api-key` 등)를 넣는다(Pro · Enterprise) | 금고의 토큰을 샌드박스에 넣지 않고 허용한 앱의 호스트에만 싣는 길이다. `computer.app_credentials` 를 지키는 자리가 될 수 있다 | 문서(Sandbox SDK) |
+
+### 로컬 어댑터가 하지 않는 것
+
+| 본 것 | 근거 |
+|---|---|
+| 로컬 어댑터는 고용할 때 펼친 홈 폴더를 그대로 쓰고, 네트워크 · 패키지 · 자원 · 드라이브 · 금고 줄은 장부에 적기만 한다. 에이전트는 이 서버의 프로세스로 돌아 이 컴퓨터의 네트워크를 그대로 쓴다 | `packages/kernel/src/computers.ts` 의 `localComputers` |
+| 실물 차례는 환경의 금고 줄을 보지 않고 연결한 앱의 토큰을 모두 싣는다 | `packages/kernel/src/app-turn.ts` |
+
 ## 더 받아야 할 화면 사진
 
 - 권한 방식 메뉴(「자동」을 눌렀을 때)
