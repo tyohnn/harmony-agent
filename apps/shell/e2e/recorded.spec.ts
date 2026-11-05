@@ -24,7 +24,7 @@ const LOOK_UP = "메모리에 내 선호가 적혀 있는지 봐 줘";
 
 const approvals = (page: Page) => page.locator('[data-slot="approval"]');
 
-/** 세션 정보의 컨텍스트를 펼친다. 곁칸과 접힘은 세션을 옮겨도 남을 수 있어 닫혀 있을 때만 연다 */
+/** 세션 정보 레일. 연 곁칸이 없으면 기본으로 서고 컨텍스트는 늘 펴져 있다. 레일이 꺼져 있을 때만 머리의 단추로 켠다 */
 const contextOf = async (page: Page) =>
 {
     const info = page.getByRole("region", { name: "세션 정보" });
@@ -34,12 +34,15 @@ const contextOf = async (page: Page) =>
         await page.getByRole("button", { name: "세션 정보" }).click();
     }
 
-    if (!(await info.getByText(/^마지막 차례 · /).isVisible()))
-    {
-        await info.getByRole("button", { name: /컨텍스트/ }).click();
-    }
-
     return info;
+};
+
+/** 머리의 「더 보기」 메뉴에서 곁칸 하나를 켠다 */
+const openFromMenu = async (page: Page, name: RegExp): Promise<void> =>
+{
+    await page.locator('[data-slot="session-header"]').getByRole("button", { name: "더 보기" }).click();
+    await page.getByRole("menuitemcheckbox", { name }).click();
+    await page.keyboard.press("Escape");
 };
 
 test.describe("실물 녹취", () =>
@@ -86,7 +89,7 @@ test.describe("실물 녹취", () =>
         await expect(transcript(page).getByText("파란색 원 옆에 숫자 37이 적혀 있습니다.")).toBeVisible();
     });
 
-    test("「자동」이면 묻지 않고 고치고 바뀐 파일이 서며, 세션 정보에 돈 모델과 비용이 선다(Haiku · 낮음과 Opus · 중간)", async ({ page }) =>
+    test("「자동」이면 묻지 않고 고치고 바뀐 파일이 서며, 세션 정보에 돈 모델과 비용과 문맥이 서고 결과물을 누르면 파일 곁칸에 열린다(Haiku · 낮음과 Opus · 중간)", async ({ page }) =>
     {
         await send(page, LINK_HAIKU);
         await idle(page);
@@ -98,6 +101,12 @@ test.describe("실물 녹취", () =>
 
         await expect(haiku.getByText(/^Haiku 5\.5 · 창/)).toBeVisible();
         await expect(haiku.getByText("마지막 차례 · 3턴 · 6.0초 · $0.002")).toBeVisible();
+        await expect(haiku.getByText("2% 사용됨")).toBeVisible();
+        await expect(haiku.getByText("20k / 1M")).toBeVisible();
+
+        await haiku.getByRole("button", { name: "README.md" }).click();
+        await expect(haiku).toHaveCount(0);
+        await expect(page.getByRole("region", { name: "파일" })).toContainText("# 할일 메모");
 
         await send(page, LINK_OPUS);
         await idle(page);
@@ -110,7 +119,7 @@ test.describe("실물 녹취", () =>
         await expect(opus.getByText("마지막 차례 · 3턴 · 7.0초 · $0.050")).toBeVisible();
     });
 
-    test("백그라운드 작업이 남으면 답을 마친 뒤에도 SDK 가 기다렸다가, 작업이 끝나면 다시 깨어 결과를 더한다", async ({ page }) =>
+    test("백그라운드 작업이 남으면 답을 마친 뒤에도 SDK 가 기다렸다가, 작업이 끝나면 다시 깨어 결과를 더하고, 백그라운드 작업 곁칸에 끝난 명령 둘이 선다", async ({ page }) =>
     {
         await send(page, BACKGROUND);
         await idle(page);
@@ -119,6 +128,22 @@ test.describe("실물 녹취", () =>
 
         await expect(answers.filter({ hasText: "sleep이 끝나면 알림이 오기 때문에" })).toHaveCount(1);
         await expect(answers.filter({ hasText: "세 가지 작업이 모두 끝났습니다." })).toHaveCount(1);
+
+        await openFromMenu(page, /백그라운드 작업/);
+
+        const background = page.getByRole("region", { name: "백그라운드 작업" });
+
+        await expect(background.getByRole("button", { name: "실행 중 0" })).toBeVisible();
+        await expect(background.getByRole("button", { name: "완료 2" })).toBeVisible();
+        await expect(background.getByText("Sleep 20 seconds in background")).toBeVisible();
+        await expect(background.getByText("Show index.js contents and line count")).toBeVisible();
+
+        await background.getByRole("button", { name: /Show index\.js contents and line count/ }).click();
+        await expect(background.getByText("wc -l src/index.js", { exact: false })).toBeVisible();
+
+        await background.getByRole("button", { name: "완료한 작업 지우기" }).click();
+        await expect(background.getByRole("button", { name: "완료 0" })).toBeVisible();
+        await expect(background.getByText("Sleep 20 seconds in background")).toHaveCount(0);
     });
 
     test("배포에 기억해 두라고 하면 메모리에 적었다는 알림이 서고, 같은 배포의 다음 세션은 기억하며 다른 배포는 비어 있다", async ({ page }) =>

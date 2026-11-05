@@ -15,7 +15,7 @@ test.describe("세션", () =>
         await expect(page.getByRole("alert").filter({ hasText: "이 말의 녹취가 없어요" })).toBeVisible();
     });
 
-    test("고치는 명령은 승인 카드가 명령을 자르지 않고 다 보이며, 허용하면 돌고, 답은 마크다운으로 그린다", async ({ page }) =>
+    test("고치는 명령은 승인 카드가 명령을 자르지 않고 다 보이며, 도는 중 표시는 걸린 시간과 함께 기다린다고 적고, 허용하면 돌고, 답은 마크다운으로 그린다", async ({ page }) =>
     {
         await send(page, README);
 
@@ -23,7 +23,7 @@ test.describe("세션", () =>
 
         await expect(card.getByText("이 명령을 실행해도 될까요?")).toBeVisible();
         await expect(card.locator("pre")).toContainText("README.md && git diff");
-        await expect(page.getByRole("status")).toContainText("승인을 기다리는 중");
+        await expect(page.getByRole("status")).toHaveText(/^(\d+분 )?\d+초 · (\S+ 토큰 · )?승인을 기다리는 중$/);
         await expect(transcript(page).getByText("List files and show README")).toBeVisible();
 
         await approveAll(page, 1);
