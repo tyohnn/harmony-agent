@@ -1,7 +1,11 @@
-import type { SessionEvent } from "@os-playground/session";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+import { decodeRecording, type SessionEvent } from "@os-playground/session";
 import { describe, expect, it } from "vitest";
 
 import { callResultOf, widgetWatcher, withAppContext } from "./app-turn";
+import { findRoot } from "./config";
 
 const template = {
     appId: "sample-todo",
@@ -13,6 +17,13 @@ const called: SessionEvent = { kind: "tool.called", toolUseId: "t1", name: "mcp_
 const response = { content: [{ type: "text", text: "만들었어요" }], structuredContent: { cards: [{ id: "c1" }] }, _meta: { size: 1 } };
 const hook: SessionEvent = { kind: "hook", name: "PostToolUse", input: { tool_use_id: "t1", tool_name: "mcp__sample-todo__add_card", tool_response: response } };
 const returned: SessionEvent = { kind: "tool.returned", toolUseId: "t1", output: "만들었어요", isError: false };
+/** SDK 가 도구 결과를 실어 보내는 사람 쪽 메시지. 클로드 코드는 글 블록 대신 structuredContent 의 JSON 을 글로 넘긴다 */
+const sdkResult = (toolUseId: string) => ({
+    type: "user",
+    message: { role: "user", content: [{ type: "tool_result", tool_use_id: toolUseId, content: "{\"cards\":[{\"id\":\"c1\"}]}" }] },
+    parent_tool_use_id: null,
+    tool_use_result: { content: "{\"cards\":[{\"id\":\"c1\"}]}", structuredContent: { cards: [{ id: "c1" }] }, _meta: { "sample-todo/size": 1 } },
+});
 
 describe("실물 차례의 앱 화면", () =>
 {
@@ -57,6 +68,52 @@ describe("실물 차례의 앱 화면", () =>
         failing(called);
         expect(failing({ ...returned, isError: true })).toEqual([]);
         expect(widgetWatcher(new Map())(called)).toEqual([]);
+    });
+
+    it("도구 결과를 실은 SDK 메시지의 tool_use_result 에서 structuredContent 와 _meta 를 읽는다. 훅의 tool_response 는 글뿐이라 쓰지 않는다", () =>
+    {
+        const watch = widgetWatcher(new Map([["mcp__sample-todo__add_card", template]]));
+        const textOnly: SessionEvent = { ...hook, input: { tool_use_id: "t1", tool_name: "mcp__sample-todo__add_card", tool_response: "{\"cards\":[]}" } };
+
+        watch(called);
+        watch(textOnly);
+
+        expect(watch({ ...returned, output: "{\"cards\":[{\"id\":\"c1\"}]}" }, sdkResult("t1"))).toMatchObject([{
+            kind: "app.widget",
+            result: {
+                content: [{ type: "text", text: "{\"cards\":[{\"id\":\"c1\"}]}" }],
+                structuredContent: { cards: [{ id: "c1" }] },
+                _meta: { "sample-todo/size": 1 },
+            },
+        }]);
+    });
+
+    it("SDK 메시지가 다른 도구 호출의 결과를 실었으면 그 tool_use_result 를 쓰지 않는다", () =>
+    {
+        const watch = widgetWatcher(new Map([["mcp__sample-todo__add_card", template]]));
+
+        watch(called);
+
+        expect(watch(returned, sdkResult("other"))).toEqual([expect.objectContaining({ result: { content: [{ type: "text", text: "만들었어요" }] } })]);
+    });
+
+    it("앱 녹취(11-05)의 SDK 메시지로 화면을 다시 세우면 add_card 의 답에 앱이 실은 _meta 가 남는다", () =>
+    {
+        const root = findRoot(process.cwd());
+        const decoded = decodeRecording(readFileSync(join(root, "recordings", "20261105-013642.jsonl"), "utf8"), { cwd: "/tmp/os-playground/sessions/test", root });
+
+        if (!decoded.ok)
+        {
+            throw new Error("녹취를 읽지 못했다");
+        }
+
+        const meta = { ui: { resourceUri: "ui://sample-todo/board.html" } };
+        const watch = widgetWatcher(new Map([["mcp__sample-todo__add_card", { appId: "sample-todo", tool: { name: "add_card", meta }, template: { uri: "ui://sample-todo/board.html", flavor: "mcp-app" as const } }]]));
+        const widgets = decoded.recording.entries
+            .filter((entry) => entry.event.kind !== "app.widget")
+            .flatMap((entry) => watch(entry.event, entry.raw));
+
+        expect(widgets).toMatchObject([{ kind: "app.widget", tool: "add_card", result: { _meta: { "sample-todo/size": 2 }, structuredContent: { added: { title: "우유 사기" } } } }]);
     });
 
     it("화면이 붙인 문맥은 모델에 보낼 글 앞에 앱마다 붙는다", () =>

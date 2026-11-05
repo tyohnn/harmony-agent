@@ -13,8 +13,11 @@ import type { RunContext } from "./run";
  * ⚠ **앱 서버의 이름은 앱 번호다.** 클로드 코드는 그 도구를 `mcp__<번호>__<도구>` 로 부른다. 도구 검색 뒤로 미루지 않게
  *    `alwaysLoad` 를 켠다. 앱을 설치한 것이 그 도구를 쓰는 데 동의한 것이라 `allowedTools` 에 서버를 통째로 넣는다.
  * ⚠ MCP 요청의 머리에 이 세션을 읽는 열쇠를 싣는다(`grants.ts`). 모델이 도구 인자로 대화를 옮겨 주지 않아도 앱이 읽는다.
- * ⚠ **화면의 답은 PostToolUse 훅의 `tool_response` 에서 읽는다.** SDK 의 도구 결과 메시지에는 글만 남아 `structuredContent` 와
- *    `_meta` 를 잃는다. 훅이 오지 않으면 글에서 JSON 을 찾아 `structuredContent` 로 쓴다(MCP 명세가 권하는 뒤 호환 글).
+ * ⚠ **화면의 답은 도구 결과를 실은 SDK 메시지의 `tool_use_result` 에서 읽는다.** 거기에 `structuredContent` 와 `_meta` 가 남는다.
+ *    PostToolUse 훅의 `tool_response` 와 사건의 `output` 은 글뿐이다. 그 메시지가 없을 때만 훅의 답을, 그것도 없으면 글을 쓰고,
+ *    글에서 JSON 을 찾아 `structuredContent` 로 쓴다(MCP 명세가 권하는 뒤 호환 글).
+ * ⚠ 클로드 코드는 도구가 낸 글 블록을 모델에 넘기지 않고 `structuredContent` 의 JSON 을 글 하나로 넘긴다. 그래서 `content` 는
+ *    앱이 낸 글 블록이 아니라 그 JSON 글이다(`docs/findings.md`).
  * ⚠ 재생은 이 일을 하지 않는다. 녹취에 남은 `app.widget` 을 그대로 낸다.
  */
 export interface AppTurn
@@ -47,30 +50,49 @@ const jsonObject = (text: string): Record<string, unknown> | undefined =>
     }
 };
 
-/** 훅의 `tool_response`(없으면 도구 결과의 글)를 MCP 의 CallToolResult 모양으로 옮긴다 */
+const textBlocks = (text: string): ReadonlyArray<unknown> => [{ type: "text", text }];
+
+/** 도구의 답(SDK 의 `tool_use_result` · 훅의 `tool_response`, 없으면 도구 결과의 글)을 MCP 의 CallToolResult 모양으로 옮긴다 */
 export const callResultOf = (response: unknown, output: string): Readonly<Record<string, unknown>> =>
 {
-    const content: ReadonlyArray<unknown> = isRecord(response) && Array.isArray(response.content)
-        ? response.content
-        : Array.isArray(response) ? response : [{ type: "text", text: typeof response === "string" ? response : output }];
-    const given = isRecord(response) && isRecord(response.structuredContent) ? response.structuredContent : undefined;
+    const given = isRecord(response) ? response.content : response;
+    const content: ReadonlyArray<unknown> = Array.isArray(given) ? given : textBlocks(typeof given === "string" ? given : output);
+    const structuredGiven = isRecord(response) && isRecord(response.structuredContent) ? response.structuredContent : undefined;
     const fromText = content.map((block) => (isRecord(block) && block.type === "text" && typeof block.text === "string" ? jsonObject(block.text) : undefined)).find((found) => found !== undefined);
-    const structured = given ?? fromText;
+    const structured = structuredGiven ?? fromText;
     const meta = isRecord(response) && isRecord(response._meta) ? response._meta : undefined;
 
     return { content, ...(structured === undefined ? {} : { structuredContent: structured }), ...(meta === undefined ? {} : { _meta: meta }) };
 };
 
 /**
- * 사건을 지켜보다 앱의 화면 사건을 만든다. 돌려준 함수에 사건을 차례대로 넣으면, 그 뒤에 낼 사건을 돌려준다.
- *
- * ⚠ 훅과 도구 결과는 어느 쪽이 먼저 와도 된다. 둘이 모이거나, 훅 없이 결과가 오면 낸다. 실패한 호출에는 화면을 세우지 않는다.
+ * 도구 결과를 실은 SDK 메시지에서 그 호출의 `tool_use_result` 를 꺼낸다. 메시지가 다른 호출의 결과를 실었거나 결과를 여럿
+ * 실었으면 어느 호출의 것인지 가릴 수 없어 쓰지 않는다.
  */
-export const widgetWatcher = (templates: ReadonlyMap<string, Template>): ((event: SessionEvent) => ReadonlyArray<SessionEvent>) =>
+export const sdkToolResult = (raw: unknown, toolUseId: string): Readonly<Record<string, unknown>> | undefined =>
+{
+    if (!isRecord(raw) || raw.type !== "user" || !isRecord(raw.tool_use_result) || !isRecord(raw.message) || !Array.isArray(raw.message.content))
+    {
+        return undefined;
+    }
+
+    const results: ReadonlyArray<unknown> = raw.message.content.filter((block) => isRecord(block) && block.type === "tool_result");
+    const only = results.length === 1 ? results[0] : undefined;
+
+    return isRecord(only) && only.tool_use_id === toolUseId ? raw.tool_use_result : undefined;
+};
+
+/**
+ * 사건을 지켜보다 앱의 화면 사건을 만든다. 돌려준 함수에 사건과 그 사건을 낳은 SDK 메시지를 차례대로 넣으면, 그 뒤에 낼 사건을
+ * 돌려준다.
+ *
+ * ⚠ 훅과 도구 결과는 어느 쪽이 먼저 와도 된다. 결과가 오면 낸다. 실패한 호출에는 화면을 세우지 않는다.
+ */
+export const widgetWatcher = (templates: ReadonlyMap<string, Template>): ((event: SessionEvent, raw?: unknown) => ReadonlyArray<SessionEvent>) =>
 {
     const calls = new Map<string, { readonly template: Template; readonly input: Readonly<Record<string, unknown>>; response?: unknown; done: boolean }>();
 
-    const widget = (toolUseId: string, output: string): ReadonlyArray<SessionEvent> =>
+    const widget = (toolUseId: string, output: string, raw: unknown): ReadonlyArray<SessionEvent> =>
     {
         const call = calls.get(toolUseId);
 
@@ -89,12 +111,12 @@ export const widgetWatcher = (templates: ReadonlyMap<string, Template>): ((event
             resourceUri: call.template.template.uri,
             flavor: call.template.template.flavor,
             input: call.input,
-            result: callResultOf(call.response, output),
+            result: callResultOf(sdkToolResult(raw, toolUseId) ?? call.response, output),
             ...(call.template.tool.meta === undefined ? {} : { toolMeta: call.template.tool.meta }),
         }];
     };
 
-    return (event) =>
+    return (event, raw) =>
     {
         switch (event.kind)
         {
@@ -128,7 +150,7 @@ export const widgetWatcher = (templates: ReadonlyMap<string, Template>): ((event
                 return [];
             }
             case "tool.returned":
-                return event.isError ? [] : widget(event.toolUseId, event.output);
+                return event.isError ? [] : widget(event.toolUseId, event.output, raw);
             default:
                 return [];
         }
@@ -155,7 +177,7 @@ export const appTurn = async (apps: ReadonlyArray<AppManifest>, sessionId: strin
             {
                 context.emit(event, raw);
 
-                for (const extra of watch(event))
+                for (const extra of watch(event, raw))
                 {
                     context.emit(extra);
                 }
