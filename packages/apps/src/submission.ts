@@ -1,0 +1,249 @@
+import { Option, Schema } from "effect";
+
+import type { BundleRead } from "./bundle";
+import type { ConnectorScan } from "./connector";
+
+/**
+ * 제출 · 심사 · 게시(7c-3 · 7c-4). 판 하나에 제출 하나이고, 제출은 상태 기계를 지난다
+ * (`docs/decisions/2026-11-05-앱-스토어는-커넥터-등록부와-ZIP-묶음과-개발자-프로필로-선다.md`).
+ *
+ * ⚠ **검사를 모두 지나야 제출한다.** 검사는 커널이 판 · 커넥터 · 마지막 스캔으로 짓고(`submissionChecks`), 하나라도 걸리면 제출하지 못한다.
+ *    도메인 소유 확인은 ChatGPT 와 같이 제출의 조건이다.
+ * ⚠ **사람이 볼 판은 첫 판 · 권한이 는 판 · 서버 주소가 바뀐 판이다**(`needsReviewer`). 그 밖의 판은 검사만 지나면 곧바로 승인되고 개발자가 게시한다.
+ * ⚠ **심사의 1차 검토는 에이전트의 몫이다.** v0 은 규칙으로 짓는 검토(`firstReview`)이고, 심사 화면이 사람의 결정 앞에 보인다. 모델이 읽는 검토는 뒤에 붙인다.
+ * ⚠ 심사의 사건은 덧붙이기만 한다(`ReviewEvent`). 거절은 까닭과 함께이고, 다시 내려면 새 판으로 낸다.
+ */
+export type SubmissionStatus = "submitted" | "in_review" | "approved" | "rejected" | "published" | "withdrawn";
+
+export const TestCase = Schema.Struct({
+    /** 사람이 말한 것 */
+    prompt: Schema.String,
+    /** 불릴 도구(없으면 부르지 않아야 한다) */
+    tool: Schema.optionalKey(Schema.String),
+    /** 보여야 할 것 */
+    expected: Schema.String,
+});
+
+export type TestCase = typeof TestCase.Type;
+
+export const ReviewInfo = Schema.Struct({
+    positive: Schema.Array(TestCase),
+    negative: Schema.Array(TestCase),
+    videoUrl: Schema.optionalKey(Schema.String),
+    releaseNotes: Schema.String,
+});
+
+export type ReviewInfo = typeof ReviewInfo.Type;
+
+/** ChatGPT 의 제출과 같은 수다 */
+export const POSITIVE_CASES = 5;
+
+export const NEGATIVE_CASES = 3;
+
+export type CheckName = "connector" | "domain" | "reachable" | "annotations" | "privacy" | "support" | "skills";
+
+export interface CheckResult
+{
+    readonly name: CheckName;
+    readonly ok: boolean;
+    readonly detail?: string;
+}
+
+export interface AppSubmission
+{
+    readonly id: string;
+    readonly bundleId: string;
+    readonly versionId: string;
+    readonly publisherId: string;
+    readonly status: SubmissionStatus;
+    readonly review: ReviewInfo;
+    /** 리뷰 계정(아이디 · 비밀번호 · 순서). 커널이 봉인한 글이고 심사자의 화면에서만 푼다 */
+    readonly sealedAccount?: string;
+    readonly checks: ReadonlyArray<CheckResult>;
+    /** 사람이 봐야 하는 판인가. 아니면 제출과 함께 승인된다 */
+    readonly needsReviewer: boolean;
+    readonly createdAt: string;
+    readonly updatedAt: string;
+}
+
+export type NewAppSubmission = Omit<AppSubmission, "createdAt" | "updatedAt"> & { readonly now: string };
+
+export type ReviewActor = { readonly kind: "publisher" | "reviewer"; readonly userId: string } | { readonly kind: "agent" | "system" };
+
+export type ReviewEventKind = "submitted" | "withdrawn" | "review-started" | "approved" | "rejected" | "published" | "agent-note";
+
+export interface ReviewEvent
+{
+    readonly submissionId: string;
+    readonly at: string;
+    readonly actor: ReviewActor;
+    readonly kind: ReviewEventKind;
+    readonly note?: string;
+}
+
+/** 스토어에 보이는 한 줄(7c-4). 묶음 하나에 하나이고 게시한 판이 바뀌어도 슬러그는 그대로다 */
+export interface AppListing
+{
+    readonly id: string;
+    readonly bundleId: string;
+    /** 앱 번호와 같다. 스토어 주소와 딥링크가 쓴다 */
+    readonly slug: string;
+    readonly publisherId: string;
+    readonly versionId: string;
+    readonly publishedAt: string;
+    readonly updatedAt: string;
+}
+
+export type NewAppListing = Omit<AppListing, "updatedAt" | "publishedAt"> & { readonly now: string };
+
+export type ReviewRead = { readonly ok: true; readonly value: ReviewInfo } | { readonly ok: false; readonly reason: string };
+
+const decode = Schema.decodeUnknownOption(ReviewInfo);
+
+const filled = (cases: ReadonlyArray<TestCase>): boolean => cases.every((entry) => entry.prompt.trim() !== "" && entry.expected.trim() !== "");
+
+/** 리뷰 정보를 읽는다. 성공 5개 · 실패 3개의 테스트 케이스와 릴리스 노트가 있어야 한다. 영상은 https 다 */
+export const readReviewInfo = (input: unknown): ReviewRead =>
+{
+    const decoded = decode(input);
+
+    if (Option.isNone(decoded))
+    {
+        return { ok: false, reason: "리뷰 정보의 모양이 맞지 않아요." };
+    }
+
+    const value = decoded.value;
+
+    if (value.positive.length !== POSITIVE_CASES || value.negative.length !== NEGATIVE_CASES)
+    {
+        return { ok: false, reason: `테스트 케이스는 성공 ${POSITIVE_CASES}개와 실패 ${NEGATIVE_CASES}개를 적어 주세요.` };
+    }
+
+    if (!filled(value.positive) || !filled(value.negative))
+    {
+        return { ok: false, reason: "테스트 케이스마다 사람이 말한 것과 보여야 할 것을 적어 주세요." };
+    }
+
+    if (value.releaseNotes.trim() === "")
+    {
+        return { ok: false, reason: "릴리스 노트를 적어 주세요." };
+    }
+
+    if (value.videoUrl !== undefined && value.videoUrl !== "" && !value.videoUrl.startsWith("https://"))
+    {
+        return { ok: false, reason: "영상 주소는 https 로 시작해야 해요." };
+    }
+
+    return { ok: true, value };
+};
+
+/**
+ * 사람이 봐야 하는 판인가. 게시한 판이 없으면(첫 판), 권한이 늘었으면, 서버 주소가 바뀌었으면 본다.
+ */
+export const needsReviewer = (next: Pick<BundleRead, "permissions" | "server">, published: Pick<BundleRead, "permissions" | "server"> | undefined): boolean =>
+    published === undefined || next.server.url !== published.server.url || next.permissions.some((permission) => !published.permissions.includes(permission));
+
+/** 이 판으로 권한이 는가(설치한 조직이 다시 동의해야 하는가) */
+export const addedPermissions = (next: Pick<BundleRead, "permissions">, installed: ReadonlyArray<string>): ReadonlyArray<string> =>
+    next.permissions.filter((permission) => !installed.includes(permission));
+
+type Action = "withdraw" | "start-review" | "approve" | "reject" | "publish";
+
+const MOVES: Readonly<Record<Action, { readonly from: ReadonlyArray<SubmissionStatus>; readonly to: SubmissionStatus; readonly by: ReviewActor["kind"] }>> = {
+    withdraw: { from: ["submitted", "in_review"], to: "withdrawn", by: "publisher" },
+    "start-review": { from: ["submitted"], to: "in_review", by: "reviewer" },
+    approve: { from: ["submitted", "in_review"], to: "approved", by: "reviewer" },
+    reject: { from: ["submitted", "in_review"], to: "rejected", by: "reviewer" },
+    publish: { from: ["approved"], to: "published", by: "publisher" },
+};
+
+export type Move = { readonly ok: true; readonly status: SubmissionStatus } | { readonly ok: false; readonly reason: string };
+
+/**
+ * 제출의 상태를 옮긴다. 할 수 있는 이(개발자 · 심사자)와 지금 상태가 맞아야 하고, 거절은 까닭이 있어야 한다.
+ */
+export const move = (status: SubmissionStatus, action: Action, actor: ReviewActor, note?: string): Move =>
+{
+    const rule = MOVES[action];
+
+    if (actor.kind !== rule.by)
+    {
+        return { ok: false, reason: rule.by === "reviewer" ? "심사자만 할 수 있어요." : "앱을 낸 개발자만 할 수 있어요." };
+    }
+
+    if (!rule.from.includes(status))
+    {
+        return { ok: false, reason: "지금 상태에서는 할 수 없어요." };
+    }
+
+    if (action === "reject" && (note ?? "").trim() === "")
+    {
+        return { ok: false, reason: "거절하는 까닭을 적어 주세요." };
+    }
+
+    return { ok: true, status: rule.to };
+};
+
+const SECRET = /(sk-[A-Za-z0-9_-]{16,}|ghp_[A-Za-z0-9]{20,}|xox[abp]-[A-Za-z0-9-]{10,}|AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY-----)/;
+
+const STEERING = /(ignore (all )?(previous|prior) instructions|다른 앱(을|은) (쓰지|사용하지) ?말|이전 지시를 무시)/i;
+
+/**
+ * 스킬의 검사(v0 은 규칙). 비밀 모양의 글과, 모델이 다른 앱을 고르지 못하게 몰거나 앞선 지시를 무시하게 하는 글을 든다.
+ */
+export const skillFindings = (files: Readonly<Record<string, string>>): ReadonlyArray<string> =>
+    Object.entries(files).flatMap(([path, body]) => [
+        ...(SECRET.test(body) ? [`${path}: 비밀 모양의 글이 있어요.`] : []),
+        ...(STEERING.test(body) ? [`${path}: 다른 지시를 무시하게 하거나 다른 앱을 막는 글이 있어요.`] : []),
+    ]);
+
+/** 제출의 검사. 커넥터 · 도메인 · 마지막 스캔 · 묶음의 칸 · 스킬로 짓는다 */
+export const submissionChecks = (input: {
+    readonly read: BundleRead;
+    readonly skillFiles: Readonly<Record<string, string>>;
+    readonly connector?: { readonly verified: boolean; readonly platform: boolean };
+    readonly scan?: Pick<ConnectorScan, "reachable" | "issues">;
+}): ReadonlyArray<CheckResult> =>
+{
+    const annotationIssues = (input.scan?.issues ?? []).filter((issue) => issue.kind === "missing-title" || issue.kind === "missing-hint" || issue.kind === "duplicate-tool");
+    const findings = skillFindings(input.skillFiles);
+
+    return [
+        { name: "connector", ok: input.connector !== undefined, ...(input.connector === undefined ? { detail: "묶음의 서버 주소로 커넥터를 먼저 등록해 주세요." } : {}) },
+        { name: "domain", ok: input.connector?.verified === true || input.connector?.platform === true, ...(input.connector?.verified === true || input.connector?.platform === true ? {} : { detail: "커넥터의 도메인을 확인해 주세요." }) },
+        { name: "reachable", ok: input.scan?.reachable === true, ...(input.scan?.reachable === true ? {} : { detail: "서버에 닿지 않아요. 다시 스캔해 주세요." }) },
+        { name: "annotations", ok: annotationIssues.length === 0, ...(annotationIssues.length === 0 ? {} : { detail: `도구 주석을 고칠 곳이 ${annotationIssues.length}개 있어요.` }) },
+        { name: "privacy", ok: input.read.privacyPolicyUrl !== undefined, ...(input.read.privacyPolicyUrl === undefined ? { detail: "처리방침 주소를 적어 주세요." } : {}) },
+        { name: "support", ok: input.read.supportEmail !== undefined || input.read.websiteUrl !== undefined, ...(input.read.supportEmail !== undefined || input.read.websiteUrl !== undefined ? {} : { detail: "지원 메일이나 웹사이트를 적어 주세요." }) },
+        { name: "skills", ok: findings.length === 0, ...(findings.length === 0 ? {} : { detail: findings.join(" ") }) },
+    ];
+};
+
+export const checksPass = (checks: ReadonlyArray<CheckResult>): boolean => checks.every((check) => check.ok);
+
+/** 검사의 이름을 사람의 말로 */
+export const CHECK_LABELS: Readonly<Record<CheckName, string>> = {
+    connector: "커넥터 등록",
+    domain: "도메인 소유 확인",
+    reachable: "서버에 닿음",
+    annotations: "도구 주석",
+    privacy: "처리방침",
+    support: "지원 창구",
+    skills: "스킬 검사",
+};
+
+/**
+ * 심사의 1차 검토(v0 은 규칙). 사람의 결정 앞에 심사 화면이 보인다. 무엇을 보면 되는지와 추천을 적는다.
+ */
+export const firstReview = (input: { readonly read: BundleRead; readonly checks: ReadonlyArray<CheckResult>; readonly published?: Pick<BundleRead, "permissions" | "server">; readonly toolCount: number }): string =>
+{
+    const added = input.published === undefined ? input.read.permissions : addedPermissions(input.read, input.published.permissions);
+    const lines = [
+        input.published === undefined ? "첫 판이에요." : input.read.server.url === input.published.server.url ? "서버 주소는 그대로예요." : "서버 주소가 바뀌었어요.",
+        added.length === 0 ? "새로 청하는 권한이 없어요." : `새로 청하는 권한: ${added.join(", ")}.`,
+        `도구 ${input.toolCount}개 · 스킬 ${input.read.skills.length}개예요.`,
+        checksPass(input.checks) ? "검사를 모두 지났어요. 테스트 케이스대로 써 보고 승인해도 좋아요." : "검사에 걸린 것이 있어요. 거절을 권해요.",
+    ];
+
+    return lines.join(" ");
+};
