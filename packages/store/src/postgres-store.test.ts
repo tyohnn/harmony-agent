@@ -101,8 +101,53 @@ describe.skipIf(url === undefined)("Postgres", () =>
 
         await client.end();
 
-        expect(tables.map((table) => table.name)).toEqual(expect.arrayContaining(["team", "team_member", "project_team", "project_invitee", "drive_space", "drive_file", "drive_file_version", "template", "template_version", "team_template", "app_grant", "app_call", "notification", "app_wake", "app_credential", "environment", "computer", "local_account"]));
+        expect(tables.map((table) => table.name)).toEqual(expect.arrayContaining(["team", "team_member", "project_team", "project_invitee", "drive_space", "drive_file", "drive_file_version", "template", "template_version", "team_template", "app_grant", "app_call", "notification", "app_wake", "app_credential", "app_installation", "environment", "computer", "local_account"]));
         expect(tables.filter((table) => !table.secured || !table.denies || table.anon || table.authenticated || !table.server).map((table) => table.name)).toEqual([]);
+    });
+
+    it("서버 둘(풀 둘)이 같은 앱의 자격 증명을 함께 잠가도 DB 가 하나씩 들이고, 뒤의 쪽은 앞선 쪽이 적은 줄을 읽는다", async () =>
+    {
+        const first = await fresh();
+        const second = postgresStore(url ?? "");
+        const tenantId = "00000000-0000-4000-8000-0000000000a9";
+        const order: Array<string> = [];
+        let release = (): void => undefined;
+        const gate = new Promise<void>((resolve) =>
+        {
+            release = resolve;
+        });
+
+        opened.push(second);
+        await first.ensureTenant({ id: tenantId, name: "가" });
+        await first.saveAppCredential(tenantId, { appId: "sample-todo", status: "connected", sealed: "v1.old", now: "2026-11-05T00:00:00.000Z" });
+
+        const held = first.lockAppCredential(tenantId, "sample-todo", async () =>
+        {
+            order.push("first:in");
+            await gate;
+            await first.saveAppCredential(tenantId, { appId: "sample-todo", status: "connected", sealed: "v1.new", now: "2026-11-05T00:01:00.000Z" });
+            order.push("first:out");
+        });
+
+        for (let tries = 0; tries < 200 && !order.includes("first:in"); tries += 1)
+        {
+            await new Promise((resolve) => setTimeout(resolve, 10));
+        }
+
+        const waiting = second.lockAppCredential(tenantId, "sample-todo", async () =>
+        {
+            order.push("second:in");
+
+            return (await second.getAppCredential(tenantId, "sample-todo"))?.sealed;
+        });
+
+        await new Promise((resolve) => setTimeout(resolve, 200));
+        expect(order).toEqual(["first:in"]);
+        release();
+        await held;
+
+        expect(await waiting).toBe("v1.new");
+        expect(order).toEqual(["first:in", "first:out", "second:in"]);
     });
 
     it("세션은 다른 테넌트의 환경을 가리키지 못한다: 외래 키 (environment_id, tenant_id) 가 막는다", async () =>

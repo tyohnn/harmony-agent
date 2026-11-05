@@ -8,7 +8,12 @@ import { iso, type Database } from "./postgres-db";
  *
  * ⚠ 모든 질의가 tenant_id 로 좁힌다. RLS 는 모두 거절이라 누가 무엇을 보는지는 여기서 정한다.
  * ⚠ 봉인한 글(sealed · pending)은 풀지 않고 받은 그대로 적고 돌려준다. 받지 않은 칸은 null 로 덮는다.
+ * ⚠ **잠금은 트랜잭션 하나의 advisory lock 이다**(`lockAppCredential`). 열쇠는 `(테넌트, 앱)` 글의 64비트 해시이고, 함수가 여럿이어도 DB 가
+ *    하나씩 들인다. 행 잠금(`for update`)을 쓰지 않는 까닭은 잠근 일이 풀의 다른 연결로 그 행을 고쳐 적기 때문이다(행을 잡으면 제 쓰기를
+ *    기다리며 멈춘다). 기다림은 15초까지이고 넘으면 던진다. 줄이 아직 없어도 잠근다(처음 연결하는 흐름도 같은 열쇠다).
  */
+const LOCK_TIMEOUT = "15s";
+
 interface CredentialRow
 {
     tenant_id: string;
@@ -44,9 +49,17 @@ const toCredential = (row: CredentialRow): AppCredential => ({
     updatedAt: iso(row.updated_at),
 });
 
-type CredentialMethods = "saveAppCredential" | "getAppCredential" | "listAppCredentials" | "deleteAppCredential";
+type CredentialMethods = "saveAppCredential" | "getAppCredential" | "listAppCredentials" | "deleteAppCredential" | "lockAppCredential";
 
-export const postgresAppCredentials = ({ rows }: Database): Pick<Store, CredentialMethods> => ({
+export const postgresAppCredentials = ({ rows, transaction }: Database): Pick<Store, CredentialMethods> => ({
+    lockAppCredential: async <T>(tenantId: string, appId: string, work: () => Promise<T>): Promise<T> =>
+        transaction(async (client) =>
+        {
+            await client.query(`set local lock_timeout = '${LOCK_TIMEOUT}'`);
+            await client.query("select pg_advisory_xact_lock(hashtextextended($1, 0))", [`os.app_credential/${tenantId}/${appId}`]);
+
+            return work();
+        }),
     saveAppCredential: async (tenantId, credential) =>
     {
         const [row] = await rows<CredentialRow>(

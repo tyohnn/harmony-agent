@@ -1,4 +1,19 @@
-import type { AppCall, AppCredential, AppGrant, AppSubscription, AppWake, AppWakeStatus, AuditedApi, NewAppCall, NewAppCredential, NewAppGrant, NewAppSubscription, NewAppWake } from "@os-playground/apps";
+import type {
+    AppCall,
+    AppCredential,
+    AppGrant,
+    AppInstallation,
+    AppSubscription,
+    AppWake,
+    AppWakeStatus,
+    AuditedApi,
+    NewAppCall,
+    NewAppCredential,
+    NewAppGrant,
+    NewAppInstallation,
+    NewAppSubscription,
+    NewAppWake,
+} from "@os-playground/apps";
 import type { RecordingEntry, RecordingHeader } from "@os-playground/session";
 
 import type { ChannelMessage, ChannelScope } from "./channel";
@@ -355,6 +370,22 @@ export interface Store
     /** 그 테넌트의 자격 증명. 앱 번호 차례다 */
     listAppCredentials(tenantId: string): Promise<ReadonlyArray<AppCredential>>;
     deleteAppCredential(tenantId: string, appId: string): Promise<boolean>;
+    /**
+     * 앱 하나의 자격 증명을 잠그고 `work` 를 돌린다. 같은 테넌트 · 같은 앱의 잠금은 하나씩만 들어오고, 기다린 쪽은 앞선 쪽이 끝난 뒤에
+     * 들어와 앞선 쪽이 적은 줄을 읽는다. 토큰 갱신이 서버 여럿에서 겹치지 않게 하는 자리다(돌리는 갱신 토큰을 두 번 내밀면 인가 서버가
+     * 연결을 철회한다). `work` 가 던지면 잠금을 풀고 그대로 던진다. 메모리 · 파일 장부는 프로세스 안에서, Postgres 는 DB 에서 잠근다
+     */
+    lockAppCredential<T>(tenantId: string, appId: string, work: () => Promise<T>): Promise<T>;
+
+    /**
+     * 조직이 설치한 앱(12단계까지는 조직마다 파일이었다). 테넌트 하나 · 앱 번호 하나에 한 줄이다. 다시 설치하면 처음 설치한 때는 두고
+     * 매니페스트와 고친 때를 바꾼다. 매니페스트는 커널이 검사를 지난 것만 넘기고, 장부는 받은 그대로 돌려준다
+     */
+    saveAppInstallation(tenantId: string, installation: NewAppInstallation): Promise<AppInstallation>;
+    getAppInstallation(tenantId: string, appId: string): Promise<AppInstallation | undefined>;
+    /** 그 테넌트가 설치한 앱. 처음 설치한 차례이고, 같은 때면 앱 번호 차례다 */
+    listAppInstallations(tenantId: string): Promise<ReadonlyArray<AppInstallation>>;
+    deleteAppInstallation(tenantId: string, appId: string): Promise<boolean>;
 
     createMemoryStore(tenantId: string, store: { readonly id: string; readonly name: string; readonly description?: string; readonly createdAt: string }): Promise<MemoryStore>;
     getMemoryStore(tenantId: string, id: string): Promise<MemoryStore | undefined>;

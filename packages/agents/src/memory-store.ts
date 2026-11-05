@@ -6,6 +6,7 @@ import { ORG_MEMORY, type MemoryStore, type MemoryVersion } from "./memory";
 import type { DeploymentRun } from "./deployment";
 import { memoryAppAccess } from "./memory-app-access";
 import { memoryAppCredentials } from "./memory-app-credentials";
+import { memoryAppInstallations } from "./memory-app-installations";
 import { memoryAppSubscriptions } from "./memory-app-subscriptions";
 import { memoryChannels } from "./memory-channels";
 import { memoryDeployments } from "./memory-deployments";
@@ -22,7 +23,7 @@ import type { Instance, SessionRecord, Store } from "./store";
  * 메모리 장부. 계약 테스트의 기준이자 커널 테스트의 장부다. 상태의 모양과 갈고리는 `./ledger` 에 있다.
  *
  * ⚠ 밖으로 내주는 값은 늘 새 객체다. 받은 쪽이 고쳐도 장부가 바뀌지 않는다.
- * ⚠ 연산이 많아 표의 묶음마다 파일을 나눈다(`memory-projects.ts` · `memory-teams.ts` · `memory-drive.ts` · `memory-deployments.ts` · `memory-templates.ts` · `memory-app-subscriptions.ts` · `memory-channels.ts` · `memory-app-access.ts` · `memory-inbox.ts` · `memory-app-credentials.ts` · `memory-environments.ts` · `memory-identity.ts`). 이 파일은 그 묶음을 모아 포트 하나로 낸다.
+ * ⚠ 연산이 많아 표의 묶음마다 파일을 나눈다(`memory-projects.ts` · `memory-teams.ts` · `memory-drive.ts` · `memory-deployments.ts` · `memory-templates.ts` · `memory-app-subscriptions.ts` · `memory-channels.ts` · `memory-app-access.ts` · `memory-inbox.ts` · `memory-app-credentials.ts` · `memory-app-installations.ts` · `memory-environments.ts` · `memory-identity.ts`). 이 파일은 그 묶음을 모아 포트 하나로 낸다.
  * ⚠ 배포가 새로 가리키는 환경은 그 테넌트의 보관하지 않은 환경이어야 하고, 아니면 고용은 `undefined` 를 돌려준다. 세션이 적는 환경은
  *    프로젝트 · 배포처럼 따로 재지 않는다. Postgres 에서는 외래 키 (environment_id, tenant_id) 가 막는다.
  */
@@ -146,6 +147,7 @@ export const memoryStore = (state: LedgerState = emptyLedger(), hooks: LedgerHoo
         ...memoryAppAccess(state, save),
         ...memoryInbox(state, save),
         ...memoryAppCredentials(state, save),
+        ...memoryAppInstallations(state, save),
         ...memoryEnvironments(state, save),
         ...memoryIdentity(state, save),
 

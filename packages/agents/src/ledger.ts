@@ -1,4 +1,4 @@
-import type { AppCall, AppCredential, AppGrant, AppSubscription, AppWake } from "@os-playground/apps";
+import type { AppCall, AppCredential, AppGrant, AppInstallation, AppSubscription, AppWake } from "@os-playground/apps";
 import type { RecordingEntry } from "@os-playground/session";
 
 import type { ChannelMessage } from "./channel";
@@ -79,6 +79,8 @@ export interface LedgerState
 
     /** `<테넌트>/<앱>` 마다 앱의 자격 증명(7b-2). 토큰은 봉인한 글로만 둔다 */
     appCredentials: Record<string, AppCredential>;
+    /** `<테넌트>/<앱>` 마다 조직이 설치한 앱. 12단계까지는 조직마다 파일이었다 */
+    appInstallations: Record<string, AppInstallation>;
 
     /** 번호마다 환경(13단계) */
     environments: Record<string, Environment>;
@@ -125,6 +127,7 @@ export const emptyLedger = (): LedgerState => ({
     notifications: {},
     appWakes: {},
     appCredentials: {},
+    appInstallations: {},
     environments: {},
     computers: {},
     localAccounts: {},
