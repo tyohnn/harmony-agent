@@ -26,6 +26,11 @@ Agent SDK 어댑터입니다. 실물 세션과 녹취 재생이 같은 사건(`@
 | `wake.ts` | 깨우기. 일정(`tick`) · 사건(`wakeByEvent`) · 들어오는 웹훅(`receiveHook`) · 지금 실행이 실행 한 줄을 잡고 세션을 열거나 잇는다. 상태 바꾸기 · 웹훅 비밀 · 서버 안의 30초 시계(`startScheduler`) |
 | `hooks.ts` | 들어오는 웹훅의 Standard Webhooks 서명(`whsec_` 비밀 · `v1,` HMAC-SHA256 · 5분 · 시간이 일정한 견주기) |
 | `outbound.ts` | 밖으로 알리는 배포 사건의 갈고리(`onDeploymentEvent`). 보내는 일은 듣는 쪽이 한다 |
+| `apps.ts` | 설치한 앱(`.sessions/apps.json`, 테스트는 `KERNEL_APPS`)과 그 앱의 MCP 서버. 도구 목록 · 화면 틀 읽기 · 화면이 부른 도구 넘기기 |
+| `app-turn.ts` | 실물 차례의 앱. 앱 서버를 SDK 에 넘기고(묻지 않는 도구는 `readOnlyHint` 인 것만), 도구 결과 메시지의 `tool_use_result` 로 `app.widget` 을 내며, 화면이 붙인 문맥을 모델 입력 앞에 붙인다 |
+| `grants.ts` | 앱 하나 · 세션 하나에 쓰이는 읽기 API 의 토큰과 읽기 API(`appMessages`). 범위는 앱의 권한이 정한다 |
+| `webhooks.ts` | 장부에 덧붙은 사건을 번호와 종류만 실은 웹훅으로 구독한 앱에 보낸다. 훅은 보내지 않는다 |
+| `widgets.ts` | 화면이 세션에 하는 일(말 보내기 · 문맥 붙이기 · 화면 상태). 어느 앱의 화면인지는 장부의 `app.widget` 이 정한다 |
 | `sessions.ts` | `registry` · `turns` · `catalog` · `instances` · `wake` 를 모아 내보낸다 |
 
 ## 지키는 것

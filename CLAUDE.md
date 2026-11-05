@@ -19,7 +19,7 @@
 | 4 DB 설계 | Supabase 의 표와 RLS, 메모리 구현과 Postgres 구현을 계약 테스트 한 벌로 잰다 | 복제본이 Supabase 위에서 그대로 돈다 |
 | 5 정의와 인스턴스 | 정의 → 고용 → 인스턴스(홈 폴더 · 메모리) | 같은 정의로 둘을 고용하면 기억이 따로 쌓인다 |
 | 6 홈 | 기획이 확정되면 적는다 | |
-| 7 App SDK v0 | 앱 = MCP 서버 + 이벤트 구독. 훅이 이벤트를 앱 서버로 토큰 없이 보낸다 | 본보기 앱이 이벤트를 센다 |
+| 7 App SDK v0 | 앱 = MCP 서버 + 번호만 실은 웹훅 + 권한 범위의 열쇠로 장부를 읽는 API. 훅은 커널 안에만 둔다. 화면은 MCP Apps 와 ChatGPT 확장(`window.openai`) 둘 다로 대화 안에 선다 | 본보기 앱의 화면이 두 방식으로 서고, 앱이 웹훅을 센다 |
 | 8 깨우기 | cron 하나와 웹훅 하나가 인스턴스를 이어가기로 깨운다 | 「앱이 먼저 깨우기」 시연 |
 
 지금 어느 단계인지는 `git log` 의 맨 위 커밋이 말합니다.
@@ -41,6 +41,7 @@
 | `apps/shell` | 사람이 보는 창. Next 16 · React 19 · tyohnn loam. 포트 3800, e2e 3801 |
 | `packages/session` | 도메인. 세션의 사건(Effect Schema) · 녹취의 형식 · 사건을 화면 상태로 접는 순수 함수 |
 | `packages/kernel` | 어댑터. Agent SDK 로 실물 세션을 돌리거나 녹취를 재생하고, 장부의 포트로 세션 · 인스턴스를 읽고 쓴다 |
+| `packages/apps` | 도메인. 앱 매니페스트 · 웹훅 · 읽기 범위 · 화면 틀 고르기 · 화면과 호스트 사이 다리의 순수 규칙 |
 | `packages/agents` | 도메인. 정의 · 인스턴스 · 메모리와 장부의 포트 · 계약 테스트. 모양은 Managed Agents API 를 따른다 |
 | `packages/store` | 어댑터. 파일 장부와 Postgres 장부 |
 | `supabase/migrations` | `os` 스키마의 표. RLS 는 모두 거절이고 서버만 읽는다. 로컬은 `scripts/db-local.sh` 가 도커 없이 Postgres 16 에 적용한다 |
@@ -48,6 +49,7 @@
 | `packages/blocks` | ui 를 조합한 화면 형태(앱 셸 · 대화 · 도구 호출 · 입력칸 등). 규약은 그 폴더의 `CLAUDE.md` |
 | `packages/shared` | 도메인이 아닌 공용 모듈과 저장소 검사 스크립트 |
 | `examples/sample-project` | 에이전트가 손댈 본보기 저장소. 세션마다 임시 폴더에 복사되어 제 git 저장소로 선다 |
+| `examples/sample-app` | 본보기 앱「할 일 카드」. MCP 서버와 화면 하나가 MCP Apps · ChatGPT 둘 다로 서고, 받은 웹훅을 센다(포트 3820) |
 | `recordings/` | 실물 세션의 녹취(JSONL). 커밋한다. 재생과 테스트의 재료다 |
 
 - 의존은 한 방향입니다. 앱 → 어댑터 · 도메인 → `core` · `shared`, 블록 → `ui` · `shared`. 층은

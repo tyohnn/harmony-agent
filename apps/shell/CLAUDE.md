@@ -31,6 +31,10 @@
 | `POST /api/deployments/[id]/pause` · `unpause` · `archive` | 배포의 상태를 바꾼다(Managed Agents 와 같은 이름). 보관한 배포는 409 |
 | `PATCH /api/deployments/[id]` · `POST …/secret` · `GET …/runs` | 웹훅이 오면 새 세션 · 마지막 세션 잇기, 웹훅 비밀 보기(`rotate` 면 새로), 실행 기록 |
 | `/api/instances` · `/api/instances/[id]/memory` | 배포 목록(새 세션의 「누구에게」), 배포의 메모리와 판 |
+| `GET` · `POST /api/apps` · `GET` · `DELETE /api/apps/[id]` | 설치한 앱의 목록과 설치(매니페스트), 앱 하나와 지우기 |
+| `GET /api/apps/[id]/resource` · `POST /api/apps/[id]/tools` | 앱 서버의 화면 틀(`?session=` 이면 그 세션을 읽는 열쇠도), 화면이 부른 도구를 그 앱 서버로 넘기기 |
+| `GET /api/apps/[id]/sessions/[sessionId]/messages` | 읽기 API. `Authorization: Bearer <토큰>` 이 그 앱 · 그 세션의 것이어야 하고, 범위는 앱의 권한이 정한다 |
+| `POST /api/sessions/[id]/widgets/[toolUseId]` | 화면이 세션에 하는 일(말 보내기 · 문맥 붙이기 · 화면 상태). 권한을 묻지 않는다 |
 
 주소는 `src/lib/paths.ts` 한 곳에서 만듭니다. 사이드바 메뉴의 정본도 그 파일의 `navigation` 입니다.
 
@@ -41,6 +45,7 @@
 | `src/components/transcript` | 대화의 줄(말 · 답 · 도구 호출 · 승인 카드 · 바뀐 파일 · 백그라운드 칩 · 대기열 · 도는 중)과 답글(발췌). 접힌 도구 호출 묶음은 종류별 요약과 줄 수를 적는다(`CallsGroup`) |
 | `src/components/composer` | 입력칸과 그 메뉴(모델 · 노력 · 권한 방식 · 「+」 · 문맥 고리) |
 | `src/components/session` | 세션 머리(제목 메뉴 · 레일과 곁칸 단추)와 입력칸이 고른 값의 저장 |
+| `src/components/apps` | 대화 안의 앱 화면. iframe 하나에 MCP Apps 다리와 `window.openai` 흉내를 함께 주고, 크게 보기 · 작은 창은 대화를 덮는 층(`WidgetStage`)에 띄운다. 문서는 한 번만 짓고 바뀐 값은 메시지로 보낸다 |
 | `src/components/panels` | 오른쪽 칸. 연 곁칸이 없으면 세션 레일(「세션 정보」: 환경 · 컨텍스트 · 커넥터 · 결과물)이 서고, 곁칸(변경 사항 · 파일 · 계획 · 백그라운드 작업 · 사건)을 열면 레일 대신 곁칸들이 위아래로 나뉘어 선다. 레일과 곁칸은 `ChatSplit` 의 같은 칸을 번갈아 써서 대화가 다시 서지 않는다. 백그라운드 작업 곁칸에서 하위 에이전트 줄을 누르면 곁칸 안에서 그 에이전트의 대화(`SubagentPage`)로 한 겹 들어간다 |
 | `src/lib` | 화면에 서는 수의 모양(걸린 시간 · 컨텍스트의 막대와 범례 · 백그라운드 칩과 작업 아코디언의 글 · 줄 수) · 입력칸의 규칙 · 패치 읽기 · 세션 API 부르기. 순수 함수는 테스트가 함께 있다 |
 
@@ -60,4 +65,5 @@
   `CallsGroup` 이 블록과 같은 모양으로 그리고, 펴면 서는 줄만 블록의 `ToolCallRow` 를 씁니다. 블록의 머리가 바뀌면 함께 맞춥니다.
 - `cacheComponents` 를 켜 두었습니다. 요청 시점 값(`usePathname()` · 쿠키 · `params`)은 `<Suspense>` 안쪽에서만 읽습니다.
 - e2e 는 커널을 녹취 재생(`KERNEL_MODE=replay` · `KERNEL_REPLAY_SPEED=0`)으로 띄웁니다. 실물 모델을 부르는 e2e 는 두지 않습니다.
+  본보기 앱(`examples/sample-app`)도 함께 띄우고, 그 포트는 `E2E_PORT` 에 19 를 더한 자리입니다(`e2e/ports.ts`).
   세션 기록은 실행마다 쌓이므로 단언은 그 테스트가 연 세션의 주소로 좁힙니다.
