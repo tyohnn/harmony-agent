@@ -7,6 +7,7 @@ import type { Agent, AgentVersion } from "./definition";
 import type { DeploymentRun } from "./deployment";
 import type { DriveFile, DriveSpace, FileVersion } from "./drive";
 import type { Environment } from "./environment";
+import type { LocalAccount } from "./identity";
 import type { Notification } from "./inbox";
 import type { Memory, MemoryStore, MemoryVersion } from "./memory";
 import type { Instance, Project, SessionRecord, Tenant } from "./store";
@@ -77,6 +78,8 @@ export interface LedgerState
     environments: Record<string, Environment>;
     /** 배포 번호마다 그 배포의 컴퓨터. 어느 설정으로 떴는지를 든다 */
     computers: Record<string, Computer>;
+    /** 이메일마다 로컬 어댑터의 계정(12단계). 조직을 가리지 않는다 */
+    localAccounts: Record<string, LocalAccount>;
 }
 
 export interface LedgerHooks
@@ -118,6 +121,7 @@ export const emptyLedger = (): LedgerState => ({
     appCredentials: {},
     environments: {},
     computers: {},
+    localAccounts: {},
 });
 
 /** 표에서 번호로 찾되 그 테넌트의 행만 돌려준다. 다른 테넌트의 행은 없는 것으로 답한다 */

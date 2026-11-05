@@ -10,6 +10,7 @@ import { postgresChannels } from "./postgres-channels";
 import { database, iso } from "./postgres-db";
 import { postgresDrive } from "./postgres-drive";
 import { postgresEnvironments } from "./postgres-environments";
+import { postgresIdentity } from "./postgres-identity";
 import { postgresInstances } from "./postgres-instances";
 import { postgresProjects } from "./postgres-projects";
 import { postgresTeams } from "./postgres-teams";
@@ -21,7 +22,7 @@ import { postgresTemplates } from "./postgres-templates";
  * ⚠ 커널은 RLS 를 지나지 않는 역할로 붙는다(Supabase 의 service_role, 로컬에서는 소유자). RLS 는 모두 거절이라 표를 읽는 것은
  *    이 서버뿐이고, **누가 무엇을 보는지는 여기서 정한다. 그래서 모든 질의가 tenant_id 로 좁힌다.**
  * ⚠ 여러 표를 함께 바꾸는 연산(정의 고침 · 메모리 쓰기)은 한 트랜잭션이고, 지금 행을 `for update` 로 잡는다(`postgres-db.ts`).
- * ⚠ 연산이 많아 표의 묶음마다 파일을 나눈다(`postgres-projects.ts` · `postgres-teams.ts` · `postgres-drive.ts` · `postgres-instances.ts` · `postgres-app-subscriptions.ts` · `postgres-app-access.ts` · `postgres-app-credentials.ts` · `postgres-templates.ts` · `postgres-channels.ts` · `postgres-environments.ts`). 이 파일은 그 묶음을 모아 포트 하나로 낸다.
+ * ⚠ 연산이 많아 표의 묶음마다 파일을 나눈다(`postgres-projects.ts` · `postgres-teams.ts` · `postgres-drive.ts` · `postgres-instances.ts` · `postgres-app-subscriptions.ts` · `postgres-app-access.ts` · `postgres-app-credentials.ts` · `postgres-templates.ts` · `postgres-channels.ts` · `postgres-environments.ts` · `postgres-identity.ts`). 이 파일은 그 묶음을 모아 포트 하나로 낸다.
  */
 interface SessionRow
 {
@@ -37,6 +38,7 @@ interface SessionRow
     agent_version: number | null;
     thread_id: string | null;
     environment_id: string | null;
+    opened_by: string | null;
     created_at: Date;
     updated_at: Date;
 }
@@ -103,6 +105,7 @@ const toSession = (row: SessionRow): SessionRecord => ({
     ...(row.agent_version === null ? {} : { agentVersion: row.agent_version }),
     ...(row.thread_id === null ? {} : { threadId: row.thread_id }),
     ...(row.environment_id === null ? {} : { environmentId: row.environment_id }),
+    ...(row.opened_by === null ? {} : { openedBy: row.opened_by }),
 });
 
 const toAgent = (row: AgentRow): Agent => ({ id: row.id, tenantId: row.tenant_id, version: row.version, config: row.config, createdAt: iso(row.created_at), updatedAt: iso(row.updated_at), archived: row.archived });
@@ -147,8 +150,8 @@ export const postgresStore = (connectionString: string): PostgresStore =>
         createSession: async (session) =>
         {
             const [row] = await rows<SessionRow>(
-                `insert into os.session (id, tenant_id, header, title, pinned, project_id, instance_id, agent_id, agent_version, thread_id, environment_id, created_at, updated_at)
-                 values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $11, $12, $10, $10) returning *`,
+                `insert into os.session (id, tenant_id, header, title, pinned, project_id, instance_id, agent_id, agent_version, thread_id, environment_id, opened_by, created_at, updated_at)
+                 values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $11, $12, $13, $10, $10) returning *`,
                 [
                     session.id,
                     session.tenantId,
@@ -162,6 +165,7 @@ export const postgresStore = (connectionString: string): PostgresStore =>
                     session.createdAt,
                     session.threadId ?? null,
                     session.environmentId ?? null,
+                    session.openedBy ?? null,
                 ],
             );
 
@@ -266,6 +270,7 @@ export const postgresStore = (connectionString: string): PostgresStore =>
         ...postgresAppAccess(db),
         ...postgresAppCredentials(db),
         ...postgresEnvironments(db),
+        ...postgresIdentity(db),
 
         createMemoryStore: async (tenantId, memory) =>
         {

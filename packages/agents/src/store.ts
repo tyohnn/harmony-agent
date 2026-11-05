@@ -7,6 +7,7 @@ import type { Agent, AgentConfig, AgentVersion } from "./definition";
 import type { DeploymentRun, DeploymentStatus, HookTarget, NewRun, PausedReason, RunOutcome } from "./deployment";
 import type { DriveEntry, DriveFile, DriveSpace, FileAuthor, FileVersion, SpaceScope } from "./drive";
 import type { CloudConfig, ComputerSpec, Environment, EnvironmentDraft } from "./environment";
+import type { LocalAccount, Membership } from "./identity";
 import type { NewNotification, Notification } from "./inbox";
 import type { Memory, MemoryActor, MemoryStore, MemoryVersion } from "./memory";
 import type { Actor, Member, ProjectStaffing, Team } from "./team";
@@ -158,9 +159,29 @@ export interface EnvironmentPatch
     readonly computer?: ComputerSpec;
 }
 
+/** 사람의 쿠키 없이 들어오는 길이 조직을 찾는 줄. 번호는 조직을 가리지 않고 하나뿐이다 */
+export interface TenantRow
+{
+    readonly kind: "deployment" | "app_subscription";
+    readonly id: string;
+}
+
 export interface Store
 {
     readonly kind: "memory" | "file" | "postgres";
+
+    /**
+     * 조직을 가리지 않는 읽기(12단계). 관문과 사람 없이 도는 길만 쓴다. 조직 모두(일정 · 채널의 하루가 조직마다 깨운다), 사람 하나의
+     * 소속(조직 레일), 줄 하나의 조직(웹훅 · 앱 이벤트), 로컬 어댑터의 계정이다. 목록은 모두 조직 번호 차례다
+     */
+    listTenants(): Promise<ReadonlyArray<Tenant>>;
+    listMemberships(userId: string): Promise<ReadonlyArray<Membership>>;
+    /** 없는 줄이면 `undefined` 다 */
+    locateTenant(row: TenantRow): Promise<string | undefined>;
+    /** 로컬 계정을 세운다. 같은 이메일의 계정이 있으면 덮지 않고 있던 것을 돌려준다 */
+    ensureLocalAccount(account: LocalAccount): Promise<LocalAccount>;
+    findLocalAccount(email: string): Promise<LocalAccount | undefined>;
+
     ensureTenant(tenant: Tenant): Promise<void>;
 
     createSession(session: NewSession): Promise<SessionRecord>;
