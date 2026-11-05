@@ -54,6 +54,7 @@ describe("맨 위 겹의 묶음", () =>
     ];
     const deployments = [{ id: "d-2", name: "리서처" }, { id: "d-1", name: "카피라이터" }];
     const sessions = [
+        { id: "s-7", title: "콘텐츠 · 11월 5일", instanceId: "d-2", channel: { key: "team:t-2", day: "2026-11-05" }, status: "waiting" },
         { id: "s-6", title: "팀 채널의 스레드", threadId: "m-1", instanceId: "d-2", status: "waiting" },
         { id: "s-5", title: "스레드", projectId: "p-1", instanceId: "d-1", status: "waiting" },
         { id: "s-4", title: "새 글", instanceId: "d-1", status: "finished" },
@@ -90,14 +91,15 @@ describe("맨 위 겹의 묶음", () =>
         expect(sections.directs.map((direct) => direct.waiting)).toEqual([false, true]);
     });
 
-    it("배포 없이 연 세션은 최근 세션에 모이고, 채널의 스레드는 어디에도 서지 않는다", () =>
+    it("배포 없이 연 세션은 최근 세션에 모이고, 채널의 스레드와 코디네이터의 채널 세션은 DM 에도 최근 세션에도 서지 않는다", () =>
     {
         expect(sections.recent.map((session) => session.id)).toEqual(["s-3", "s-1"]);
+        expect(sections.directs.find((direct) => direct.id === "d-2")).toEqual({ id: "d-2", name: "리서처", waiting: false });
     });
 
     it("조직 레일의 배지는 승인을 기다리는 세션의 수다", () =>
     {
-        expect(waitingCount(sessions)).toBe(3);
+        expect(waitingCount(sessions)).toBe(4);
     });
 });
 

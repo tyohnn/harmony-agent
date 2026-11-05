@@ -6,7 +6,7 @@ import { Bubble, BubbleContent } from "@os-playground/ui/components/bubble";
 import { Button } from "@os-playground/ui/components/button";
 import { Card } from "@os-playground/ui/components/card";
 import { Check, ChevronRight, Circle, CircleDashed, FileText, ShieldCheck, Terminal, X } from "@os-playground/ui/icons";
-import { approvalItems, approvalTitle, type Activity, type Attachment, type ChangedFile, type Decision, type QueuedMessage, type Todo } from "@os-playground/session";
+import { approvalItems, approvalTitle, type Activity, type Attachment, type ChangedFile, type Decision, type QueuedMessage, type RelayedBy as RelayedByView, type Todo } from "@os-playground/session";
 
 import { runningLine } from "./runningLine";
 
@@ -47,15 +47,30 @@ export function AttachmentTiles({ attachments, sessionFile }: { readonly attachm
         )));
 }
 
-export function SaidTurn({ text, attachments, excerpts, sessionFile }: {
+/**
+ * 에이전트가 전한 말(10c-4)의 머리. 사람의 말과 같은 자리에 서지만 누가 전했는지를 이름으로 단다. 코디네이터가 스레드에 전한 말은
+ * 스레드 칸에, 스레드의 에이전트가 코디네이터에게 전한 말은 채널 세션에 선다.
+ */
+function RelayedBy({ relay }: { readonly relay: RelayedByView })
+{
+    return (
+        <p data-slot="relayed-by" className="text-[length:var(--ui-text-xs)] text-muted-foreground">
+            <span className="font-medium text-foreground">{relay.name}</span> · 전한 말
+        </p>
+    );
+}
+
+export function SaidTurn({ text, attachments, excerpts, relay, sessionFile }: {
     readonly text: string;
     readonly attachments: ReadonlyArray<Attachment>;
     readonly excerpts: ReadonlyArray<string>;
+    readonly relay?: RelayedByView;
     readonly sessionFile: (path: string) => string;
 })
 {
     return (
         <div className="flex flex-col items-end gap-2">
+            {relay === undefined ? null : <RelayedBy relay={relay} />}
             {attachments.length + excerpts.length === 0
                 ? null
                 : (
@@ -256,6 +271,7 @@ export function QueuedTurn({ queued, onSendNow, onRemove }: { readonly queued: Q
 {
     return (
         <div data-slot="queued" className="group flex flex-col items-end gap-1">
+            {queued.relay === undefined ? null : <RelayedBy relay={queued.relay} />}
             {queued.excerpts.length === 0 ? null : <div className="flex max-w-[80%] flex-wrap justify-end gap-2"><Excerpts excerpts={queued.excerpts} /></div>}
             <Bubble variant="default" className="max-w-[80%] opacity-70"><BubbleContent className="whitespace-pre-wrap">{queued.text}</BubbleContent></Bubble>
             <div className="flex items-center gap-1 text-[length:var(--ui-text-xs)]">

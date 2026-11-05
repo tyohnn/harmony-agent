@@ -97,7 +97,7 @@ export function Transcript({ view, runningSince, background, actions }: {
                             {view.turns.map((turn) => (
                                 <MessageScrollerItem key={turn.id} messageId={turn.id} scrollAnchor={turn.kind === "said"}>
                                     {turn.kind === "said"
-                                        ? <SaidTurn text={turn.text} attachments={turn.attachments} excerpts={turn.excerpts} sessionFile={actions.sessionFile} />
+                                        ? <SaidTurn text={turn.text} attachments={turn.attachments} excerpts={turn.excerpts} {...(turn.relay === undefined ? {} : { relay: turn.relay })} sessionFile={actions.sessionFile} />
                                         : null}
                                     {turn.kind === "replied" ? <div data-reply><Markdown text={turn.text} /></div> : null}
                                     {turn.kind === "calls" ? <><CallsGroup calls={turn.calls} /><CallWidgets calls={turn.calls} /></> : null}

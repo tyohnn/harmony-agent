@@ -26,12 +26,14 @@ export const since = (iso: string, now: number): string =>
 
 const TRIGGERS: Readonly<Record<RunTrigger, string>> = { schedule: "일정", webhook: "웹훅", manual: "수동" };
 
-/** 채널이 코디네이터를 깨운 실행의 사건 번호(`channel/<채널>/thread/…` · `channel/<채널>/daily/…`) */
-const CHANNEL_WAKE = /^channel\/[^/]+\/(thread|daily)\//;
+/** 채널의 하루 끝 정리가 코디네이터의 채널 세션을 깨운 실행의 사건 번호(`channel/<채널>/daily/<날짜>`) */
+const CHANNEL_DAY = /^channel\/[^/]+\/daily\//;
 
 /**
  * 실행을 깨운 것. 「일정」 · 「웹훅」 · 「수동」, 앱 이벤트가 깨웠으면 「앱 이벤트 · 할 일 카드 · card.added」, 앱이 청한 깨우기면
- * 「앱이 청한 깨우기 · 할 일 카드」, 채널이 코디네이터를 깨웠으면 「채널 · 스레드」(스레드가 끝남) · 「채널 · 하루」(하루 정리)다.
+ * 「앱이 청한 깨우기 · 할 일 카드」, 채널의 하루 끝 정리가 코디네이터의 채널 세션을 깨웠으면 「채널 · 하루」다.
+ *
+ * ⚠ 스레드가 끝날 때마다 코디네이터를 깨우던 길(`channel/<채널>/thread/…`)은 10c-4 에서 걷었다. 그 옛 실행은 웹훅으로 읽는다.
  */
 export const triggerLabel = (
     trigger: RunTrigger,
@@ -39,12 +41,12 @@ export const triggerLabel = (
     eventId?: string,
 ): string =>
 {
-    const channel = eventId === undefined ? undefined : CHANNEL_WAKE.exec(eventId)?.[1];
+    const day = eventId !== undefined && CHANNEL_DAY.test(eventId);
 
     switch (source?.type)
     {
         case undefined:
-            return channel === undefined ? TRIGGERS[trigger] : `채널 · ${channel === "daily" ? "하루" : "스레드"}`;
+            return day ? "채널 · 하루" : TRIGGERS[trigger];
         case "app_event":
             return `앱 이벤트 · ${source.appName} · ${source.event}`;
         case "app_schedule":

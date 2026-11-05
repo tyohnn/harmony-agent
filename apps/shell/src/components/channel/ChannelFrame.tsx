@@ -9,8 +9,8 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@os-playground/ui/compo
 import { Bell, Hash, Lock, Plus, Search, Star } from "@os-playground/ui/icons";
 
 /**
- * 채널 화면의 틀. Slack 의 채널을 따른다(화면 사진): 머리 줄(☆ · 🔒/# 채널 이름 · 구성원 수 · 알림 · 찾기 · ⋮)과 그 아래 탭
- * (메시지 · 캔버스 · 파일 및 링크 · 「+」), 그리고 고른 탭의 본문.
+ * 채널 화면의 틀. Slack 의 채널을 따른다(화면 사진): 머리 줄(☆ · 🔒/# 채널 이름 · 코디네이터의 하루 · 구성원 수 · 알림 · 찾기 · ⋮)과 그 아래 탭
+ * (메시지 · 캔버스 · 파일 및 링크 · 「+」), 그리고 고른 탭의 본문. 「코디네이터의 하루」는 코디네이터의 하루치 채널 세션을 여는 자리다(10c-4).
  *
  * ⚠ 팀 채널은 🔒(팀원만), 프로젝트 채널은 #(함께하는 팀 모두)이고, 팀 없이 연 옛 프로젝트는 🔒 다.
  * ⚠ ☆ 는 프로젝트 채널의 고정이다. 고정할 수 없는 채널(팀 채널)은 ☆ 를 꺼 둔다.
@@ -34,13 +34,15 @@ function Idle({ label, children }: { readonly label: string; readonly children: 
     );
 }
 
-export function ChannelFrame({ closed, name, starred, onStar, members, menu, tabs, value, onValueChange }: {
+export function ChannelFrame({ closed, name, starred, onStar, days, members, menu, tabs, value, onValueChange }: {
     /** 🔒 로 선다(팀 채널 · 팀 없이 연 옛 프로젝트) */
     readonly closed: boolean;
     readonly name: string;
     /** 고정 여부. `undefined` 면 ☆ 를 꺼 둔다 */
     readonly starred?: boolean;
     readonly onStar?: () => void;
+    /** 머리 오른쪽의 코디네이터의 채널 세션 단추. 없으면 서지 않는다 */
+    readonly days?: ReactNode;
     /** 머리 오른쪽의 구성원 수 단추 */
     readonly members: ReactNode;
     /** ⋮ 메뉴 */
@@ -71,6 +73,7 @@ export function ChannelFrame({ closed, name, starred, onStar, members, menu, tab
                     <span className="truncate">{name}</span>
                 </h1>
                 <div className="ml-auto flex shrink-0 items-center gap-1">
+                    {days}
                     {members}
                     <Idle label="알림"><Bell aria-hidden /></Idle>
                     <Idle label="채널에서 찾기"><Search aria-hidden /></Idle>

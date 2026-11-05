@@ -35,6 +35,18 @@ export const dayLabel = (iso: string, now: number): string =>
     return date.getFullYear() === today.getFullYear() ? day : `${date.getFullYear()}년 ${day}`;
 };
 
+/**
+ * 코디네이터의 채널 세션의 날짜(`2026-11-05`, 그 채널의 시간대로 센 날)를 날짜 알약과 같은 말로 적는다. 그리기 전(`now` 가 0)에는
+ * 오늘 · 어제를 가리지 않고 「11월 5일 목요일」이다.
+ */
+export const channelDayLabel = (day: string, now: number): string =>
+{
+    const [year = 1970, month = 1, date = 1] = day.split("-").map(Number);
+    const noon = new Date(year, month - 1, date, 12);
+
+    return now === 0 ? `${month}월 ${date}일 ${WEEKDAYS[noon.getDay()]}` : dayLabel(noon.toISOString(), now);
+};
+
 /** 「오후 3:04」. 메시지 이름 옆의 시각이다 */
 export const clockLabel = (iso: string): string => new Intl.DateTimeFormat("ko-KR", { hour: "numeric", minute: "2-digit" }).format(new Date(iso));
 

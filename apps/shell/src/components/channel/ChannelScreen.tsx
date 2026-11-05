@@ -16,6 +16,7 @@ import { listSpace, type DriveEntry } from "@/lib/driveApi";
 import { CanvasTab } from "./CanvasTab";
 import { ChannelComposer } from "./ChannelComposer";
 import { ChannelFrame } from "./ChannelFrame";
+import { DaySessions } from "./DaySessions";
 import { MessageList, type ChannelItem } from "./MessageList";
 import { ThreadPane } from "./ThreadPane";
 
@@ -28,8 +29,9 @@ import { ThreadPane } from "./ThreadPane";
  * ⚠ 본문에 남긴 말이 스레드를 열었으면 그 스레드 칸을 바로 연다. 주소에 `?thread=<메시지 번호>` 가 있으면 그 스레드 칸을 연 채로 연다
  *    (받은편지함의 「스레드 보기」, `paths.channel`). `useSearchParams` 를 읽으므로 이 화면은 `<Suspense>` 안에 선다.
  * ⚠ 「파일 및 링크」는 그 채널의 드라이브 공간(팀 공간 · 프로젝트 공간)이고, 「캔버스」는 그 공간의 문서 하나다.
- * ⚠ 채널 요약의 층(`.channel/` 의 요약 · 일지 · 스레드 파일)은 본문에 파일 카드로 세우지 않는다. 스레드가 끝날 때마다 판이 올라
+ * ⚠ 채널 요약의 층(`.channel/` 의 요약 · 그날 일지)은 본문에 파일 카드로 세우지 않는다. 스레드가 끝날 때마다 판이 올라
  *    본문이 그 카드로 덮인다. 「파일 및 링크」와 캔버스 탭의 「요약」에서 본다.
+ * ⚠ 코디네이터가 있으면 머리에 그 코디네이터의 채널 세션(10c-4, 채널마다 하루에 하나)을 여는 「코디네이터의 하루」가 선다(`DaySessions`).
  */
 const POLL_MS = 2000;
 
@@ -92,6 +94,7 @@ export function ChannelScreen({ kind, id, closed, starred, onStar, members, menu
             name={name}
             {...(starred === undefined ? {} : { starred })}
             {...(onStar === undefined ? {} : { onStar })}
+            days={feed?.coordinator === undefined ? null : <DaySessions coordinator={feed.coordinator.name} days={feed.days} />}
             members={members}
             menu={menu}
             value={tab}

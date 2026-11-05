@@ -26,6 +26,7 @@ interface Summary
     readonly projectId?: string;
     readonly instanceId?: string;
     readonly threadId?: string;
+    readonly channel?: { readonly key: string; readonly day: string };
     readonly status?: string;
     readonly pinned: boolean;
     readonly updatedAt?: string;
@@ -48,9 +49,12 @@ const isRecord = (value: unknown): value is Record<string, unknown> => typeof va
 
 const optionalString = (value: unknown): boolean => value === undefined || typeof value === "string";
 
+const isChannelDay = (value: unknown): boolean => value === undefined || (isRecord(value) && typeof value.key === "string" && typeof value.day === "string");
+
 const isSummary = (value: unknown): value is Summary =>
     isRecord(value) && typeof value.id === "string" && typeof value.title === "string" && typeof value.pinned === "boolean"
-    && optionalString(value.projectId) && optionalString(value.instanceId) && optionalString(value.threadId) && optionalString(value.status) && optionalString(value.updatedAt);
+    && optionalString(value.projectId) && optionalString(value.instanceId) && optionalString(value.threadId) && optionalString(value.status) && optionalString(value.updatedAt)
+    && isChannelDay(value.channel);
 
 const isNamed = (value: unknown): value is Named => isRecord(value) && typeof value.id === "string" && typeof value.name === "string";
 

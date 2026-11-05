@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { applyFormat, applyMention, dayLabel, inlineOf, mentionQuery, reactionOf, reactionsOf, segmentsOf, threadFooter, withDays } from "./channel";
+import { applyFormat, applyMention, channelDayLabel, dayLabel, inlineOf, mentionQuery, reactionOf, reactionsOf, segmentsOf, threadFooter, withDays } from "./channel";
 
 /** 이 창의 시간대로 그 날 정오. 시간대가 달라도 같은 날로 읽힌다 */
 const noon = (year: number, month: number, day: number): string => new Date(year, month - 1, day, 12).toISOString();
@@ -19,6 +19,12 @@ describe("날짜 알약", () =>
     it("해가 다르면 해를 앞에 붙인다", () =>
     {
         expect(dayLabel(noon(2025, 12, 31), NOW)).toBe("2025년 12월 31일 수요일");
+    });
+
+    it("코디네이터의 채널 세션의 날짜(2026-11-05)도 같은 말로 적는다", () =>
+    {
+        expect(["2026-11-05", "2026-11-04", "2026-10-23"].map((day) => channelDayLabel(day, NOW))).toEqual(["오늘", "어제", "10월 23일 금요일"]);
+        expect(channelDayLabel("2026-11-05", 0)).toBe("11월 5일 목요일");
     });
 
     it("날이 바뀌는 자리마다 알약을 하나씩 넣고, 같은 날의 항목 사이에는 넣지 않는다", () =>

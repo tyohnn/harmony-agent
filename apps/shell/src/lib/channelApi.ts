@@ -42,8 +42,15 @@ const Post = Schema.Struct({
 
 export type Post = typeof Post.Type;
 
+/** 코디네이터의 채널 세션 하나(10c-4). 채널마다 하루에 하나이고 날짜는 그 채널의 시간대로 센다 */
+const DaySession = Schema.Struct({ sessionId: Schema.String, day: Schema.String, status: Status });
+
+export type DaySession = typeof DaySession.Type;
+
 export const ChannelFeed = Schema.Struct({
     name: Schema.String,
+    /** 날짜가 늦은 것이 먼저다 */
+    days: Schema.Array(DaySession),
     coordinator: Schema.optionalKey(Callable),
     roster: Schema.Array(Callable),
     posts: Schema.Array(Post),

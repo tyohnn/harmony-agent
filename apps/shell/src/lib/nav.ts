@@ -71,6 +71,8 @@ export interface SessionLite
     readonly instanceId?: string;
     /** 채널 스레드의 세션이면 그 스레드의 뿌리 메시지 */
     readonly threadId?: string;
+    /** 코디네이터의 채널 세션이면 그 채널과 날짜. 채널 화면의 머리에서 연다 */
+    readonly channel?: { readonly key: string; readonly day: string };
     readonly status?: string;
 }
 
@@ -106,7 +108,8 @@ const byName = (left: Named, right: Named): number => left.name.localeCompare(ri
  * 배포마다 한 줄이고, 배포 없이 연 세션은 그 아래 「최근 세션」에 모은다.
  *
  * ⚠ 세션은 새것이 앞인 차례로 받는다(`/api/sessions`). 그래서 배포마다 처음 만나는 세션이 그 배포의 마지막 세션이다.
- * ⚠ 채널의 스레드(프로젝트의 세션 · 뿌리 메시지가 있는 세션)는 그 채널의 것이라 DM 에도 최근 세션에도 서지 않는다.
+ * ⚠ 채널의 스레드(프로젝트의 세션 · 뿌리 메시지가 있는 세션)와 코디네이터의 채널 세션은 그 채널의 것이라 DM 에도 최근 세션에도
+ *    서지 않는다. 채널 세션은 채널 화면의 머리에서 연다.
  * ⚠ 이름을 찾지 못한 팀(지운 팀)은 배지에서 뺀다.
  */
 export const sidebarSections = (input: {
@@ -117,7 +120,7 @@ export const sidebarSections = (input: {
 }): SidebarSections =>
 {
     const teamName = new Map(input.teams.map((team) => [team.id, team.name]));
-    const loose = input.sessions.filter((session) => session.projectId === undefined && session.threadId === undefined);
+    const loose = input.sessions.filter((session) => session.projectId === undefined && session.threadId === undefined && session.channel === undefined);
 
     return {
         teams: [...input.teams].sort(byName),
