@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { canApprove, type AgentConfig, type Instance, type MemoryStore, type SessionRecord, type SessionSeat } from "@os-playground/agents";
-import type { Attachment, ChannelInbound, Decision, Places, RecordingEntry, Relay, SessionEvent, SpeakerRef, TimedEvent, TurnOptions } from "@os-playground/session";
+import { speakerOf, type Attachment, type ChannelInbound, type Decision, type Places, type RecordingEntry, type Relay, type SessionEvent, type SpeakerRef, type TimedEvent, type TurnOptions } from "@os-playground/session";
 
 import { seatOf, seesSeat } from "./access";
 import { type KernelConfig, type KernelMode } from "./config";
@@ -286,13 +286,16 @@ export const subscribe = async (id: string, from: number, listener: Listener, co
     return () => session.listeners.delete(listener);
 };
 
-/** 그 승인 물음이 선 차례를 시작한 사람. 물음 앞의 마지막 사람의 말이 보낸 이를 든다. 사람 없이 시작한 차례면 `undefined` 다 */
+/**
+ * 그 승인 물음이 선 차례를 시작한 사람. 물음 앞의 마지막 사람의 말을 한 사람(`speakerOf`)이다: 창에서 보낸 이, 코디네이터의 채널 세션이면
+ * 채널에 그 말을 남긴 사람(`inbound.person`). 사람 없이 시작한 차례(전한 말 · 스레드 끝 알림 · 일정 · 웹훅)면 `undefined` 다
+ */
 export const starterOf = (events: ReadonlyArray<TimedEvent>, requestId: string): string | undefined =>
 {
     const asked = events.findIndex((timed) => timed.event.kind === "permission.asked" && timed.event.requestId === requestId);
     const opening = events.slice(0, asked < 0 ? events.length : asked).map((timed) => timed.event).reverse().find((event) => event.kind === "user.said");
 
-    return opening?.kind === "user.said" ? opening.by?.userId : undefined;
+    return opening?.kind === "user.said" ? speakerOf(opening)?.userId : undefined;
 };
 
 /**
