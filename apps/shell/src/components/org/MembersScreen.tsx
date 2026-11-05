@@ -126,7 +126,16 @@ function MemberRow({ member, page, run }: { readonly member: Member; readonly pa
                                 </AlertDialogHeader>
                                 <AlertDialogFooter>
                                     <AlertDialogCancel>닫기</AlertDialogCancel>
-                                    <AlertDialogAction variant="destructive" onClick={() => run(removeMember(member.userId), mine)}>빼기</AlertDialogAction>
+                                    <AlertDialogAction
+                                        variant="destructive"
+                                        onClick={() =>
+                                        {
+                                            setRemoving(false);
+                                            run(removeMember(member.userId), mine);
+                                        }}
+                                    >
+                                        빼기
+                                    </AlertDialogAction>
                                 </AlertDialogFooter>
                             </AlertDialogContent>
                         </AlertDialog>
