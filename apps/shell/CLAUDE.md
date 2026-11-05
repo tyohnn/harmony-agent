@@ -9,7 +9,7 @@
 | `/` | `/sessions` 로 보낸다 |
 | `/sessions` | 새 세션. 첫 말을 보내면 세션을 열고 그 세션의 화면으로 간다 |
 | `/sessions/[id]` | 세션 하나. 사건을 받아 `fold` 로 접어 대화로 그리고, 머리의 단추로 오른쪽 곁칸을 위아래로 나눠 연다 |
-| `/teams/[id]` · `/projects/[id]` | 팀 채널(🔒)과 프로젝트 채널(#, 팀 없는 옛 프로젝트는 🔒). Slack 의 채널: 머리 · 탭(메시지 · 캔버스 · 파일 및 링크) · 메시지와 스레드 줄 · 입력칸, 누르면 오른쪽에 스레드 칸 |
+| `/teams/[id]` · `/projects/[id]` | 팀 채널(🔒)과 프로젝트 채널(#, 팀 없는 옛 프로젝트는 🔒). Slack 의 채널: 머리 · 탭(메시지 · 캔버스 · 파일 및 링크) · 메시지와 스레드 줄 · 입력칸, 누르면 오른쪽에 스레드 칸. `?thread=<메시지 번호>` 면 그 스레드 칸을 연 채로 연다 |
 | `/projects` | 프로젝트 목록과 팀 없이 만들기 |
 | `/agents/overview` · `/agents/sessions` · `/agents/deployments` | 에이전트 겹의 개요 · 배포로 연 세션 · 모든 배포(일정 · 다음 실행) |
 | `/agents` · `/agents/new` | 에이전트 목록과 만들기(설명 · 템플릿 · 빈 에이전트). Console 의 에이전트 화면을 따른다 |
@@ -20,7 +20,7 @@
 | `/teams/templates` · `/teams/templates/[id]` | 팀 템플릿 목록과 상세. Console 의 에이전트 상세를 따른다: 「넣기」 · ⋯(새 판으로 저장 · 복제 · 원본 복사), 탭(구성 · 팀원 · 일정 · 공간 틀 · 판 내력), 「버전」과 「렌더링됨 · 원본」 |
 | `/teams/templates/[id]/inject` | 넣기 마법사(조직 · 채울 칸 · 승인자 · 계획 보기). 넣으면 새 팀의 채널로 가고, 넣은 팀원의 소개가 그 배포의 메시지로 서 있다 |
 | `/apps` | 설치한 앱과 매니페스트로 설치하기(청한 권한마다 켜고 끄는 동의를 지난다) · 권한 고치기와 최근에 한 일 · 지우기 |
-| `/inbox` | 조직의 받은편지함(앱의 알림 · 에이전트의 보고). 사이드바에는 아직 자리가 없다 |
+| `/inbox` | 조직의 받은편지함(앱의 알림 · 코디네이터의 보고). 보고에는 그 세션이 선 채널 · 스레드로 가는 「스레드 보기」 · 「채널 보기」가 붙는다. 사이드바에는 아직 자리가 없다 |
 | `/drive` · `/drive/teams/[id]` · `/drive/projects/[id]` | 조직 드라이브의 공용 · 팀 · 프로젝트 공간 |
 | `GET` · `POST /api/sessions` | 세션 목록(`?project=` · `?archived=1`)과 첫 말로 세션 열기. `instanceId` 를 주면 그 인스턴스로 연다 |
 | `GET` · `PATCH` · `DELETE /api/sessions/[id]` | 세션의 요약, 이름 · 보관 · 고정 바꾸기, 지우기 |
@@ -50,6 +50,7 @@
 | `GET` · `PUT /api/apps/[id]/grants` · `GET /api/apps/[id]/calls` | 동의 화면의 줄과 동의 고치기(거둔 권한은 그 자리에서 막힌다), 앱이 한 일(최근 100줄, 내용 없이 자리만) |
 | `/api/apps/[id]/sessions/[sessionId]/memory` · `drive` · `notify` · `schedule` | 앱 API(9단계). 읽기 API 와 같은 열쇠로 부르고, 동의하지 않은 권한은 403 과 해요체 글 · `permission` 이다. 판정은 커널의 `app-api.ts` |
 | `GET /api/inbox` · `PATCH /api/inbox/[id]` | 받은편지함(`?unread=1`), 알림 하나를 읽음으로 적기 |
+| `GET /api/cron/tick` | 배포한 서버의 시계. Vercel Cron 이 매분 부르고(`vercel.json`), 커널의 `tickClock` 이 배포의 일정과 채널의 하루를 깨워 깨운 수를 준다. `Authorization: Bearer <CRON_SECRET>` 을 시간이 일정하게 견주고, 틀리거나 서버에 비밀이 없으면 401 |
 | `GET /api/developer/apps/[id]/records` | 개발자 기록. 실행 중의 열쇠를 받지 않고, 앱이 쓰인 세션을 지금의 동의 범위로 늘 가명으로 준다 |
 | `POST /api/apps/[id]/events/[subscriptionId]` | 앱 이벤트의 콜백. 구독의 비밀로 Standard Webhooks 서명을 확인한다. 200(challenge · 이미 받은 번호) · 202 · 401 · 409 · 410 · 413 · 422 |
 | `GET /api/apps/[id]/resource` · `POST /api/apps/[id]/tools` | 앱 서버의 화면 틀과 서버가 서명한 샌드박스 프록시 주소(`?session=` 이면 그 세션을 읽는 열쇠도), 화면이 부른 도구를 그 앱 서버로 넘기기(`stream: true` 면 진행과 답을 NDJSON 으로 흘리고, 창이 끊으면 함께 끊는다). 지켜지는 앱이 막히면 401 · 403 과 `connect: true` |
@@ -88,8 +89,10 @@
 - 로그인이 없습니다. 창은 로컬 테넌트 하나로 돌고, 로그인은 Supabase Auth 를 붙일 때 들어옵니다.
 - ⚠ **화면의 「배포」는 코드의 인스턴스(고용)입니다.** Managed Agents 의 배포처럼 버전 · 초기 메시지 · 예산 · 트리거를 갖고, 홈 폴더와 메모리를 더 갖습니다.
 - 서버가 뜰 때 `src/instrumentation.ts` 가 커널에 장부를 넣습니다. `DATABASE_URL` 이 있으면 Postgres, 없으면 `.sessions/ledger` 입니다.
-- ⚠ **배포의 일정은 같은 파일이 서버 안에서 30초마다 깨웁니다(로컬 개발용).** 배포한 서버는 함수가 잠들므로 Vercel Cron 이나 Workflow 가
-  커널의 `tick` 을 부르게 합니다. `KERNEL_SCHEDULER=off` 면 깨우지 않습니다.
+- ⚠ **배포의 일정은 같은 파일이 서버 안에서 30초마다 깨웁니다(로컬 개발용).** 배포한 서버는 함수가 잠들므로 Vercel Cron 이 매분
+  `/api/cron/tick` 을 부릅니다(`vercel.json`, 프로젝트의 환경 변수 `CRON_SECRET` 이 있어야 열린다). 둘이 함께 돌아도 장부가 실행을 먼저
+  잡아 세션은 하나입니다. Hobby 플랜의 cron 은 하루 한 번 · 한 시간 안의 아무 때라 매분 일정은 Pro 이상에서 돕니다(`docs/findings.md`).
+  `KERNEL_SCHEDULER=off` 면 서버 안의 시계는 깨우지 않습니다.
 - ⚠ **화면의 글과 자리는 실물 앱의 화면 사진을 따릅니다.** 사진으로 확인하지 못한 글은 `docs/findings.md` 에 추측으로 적습니다.
 - ⚠ **셸의 맨 왼쪽은 조직 레일이고, 블록의 사이드바 판(`data-slot="sidebar-container"`)을 레일 폭만큼 오른쪽으로 밉니다**(`AppShell`).
   블록이나 ui 가 그 이름을 바꾸면 레일이 덮이므로 함께 맞춥니다.
@@ -108,5 +111,5 @@
 - e2e 는 커널을 녹취 재생(`KERNEL_MODE=replay` · `KERNEL_REPLAY_SPEED=0`)으로 띄웁니다. 실물 모델을 부르는 e2e 는 두지 않습니다.
   본보기 앱(`examples/sample-app`)도 함께 띄우고, 그 포트는 `E2E_PORT` 에 19 를 더한 자리입니다(`e2e/ports.ts`). 금고의 열쇠는 e2e 만 쓰는
   고정 열쇠를 넘깁니다. OAuth e2e(`app-oauth.spec.ts`)는 앱 번호 `sample-todo` 를 지켜지는 자리로 다시 설치하므로, 다른 e2e 가 모두 끝난 뒤
-  따로 선 프로젝트(`oauth`)로 돕니다.
+  따로 선 프로젝트(`oauth`)로 돕니다. 시계 창구의 `CRON_SECRET` 도 e2e 만 쓰는 값을 넘깁니다(`e2e/secrets.ts`).
   세션 기록은 실행마다 쌓이므로 단언은 그 테스트가 연 세션의 주소로 좁힙니다.
