@@ -18,6 +18,8 @@ export { placeholdersIn, renderTemplate } from "./template-render";
 export type { Placeholder, Rendered, TemplateValues } from "./template-render";
 export { planInjection } from "./template-plan";
 export type { InjectionInput, InjectionPlan, InstalledApp, MissingApp, PlannedMember } from "./template-plan";
+export { diffTemplates, isEmptyDiff } from "./template-diff";
+export type { KeyedChanges, MemberField, TemplateDiff } from "./template-diff";
 export { emptyLedger } from "./ledger";
 export type { LedgerHooks, LedgerState } from "./ledger";
 export { memoryStore } from "./memory-store";
