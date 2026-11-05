@@ -10,6 +10,7 @@ import type { Environment } from "./environment";
 import type { LocalAccount } from "./identity";
 import type { Notification } from "./inbox";
 import type { Memory, MemoryStore, MemoryVersion } from "./memory";
+import type { Invitation } from "./organization";
 import type { Instance, Project, SessionRecord, Tenant } from "./store";
 import type { Actor, Invitee, Member, Team } from "./team";
 import type { TeamTemplate, TemplateRecord, TemplateVersion } from "./template";
@@ -90,6 +91,8 @@ export interface LedgerState
     computers: Record<string, Computer>;
     /** 이메일마다 로컬 어댑터의 계정(12단계). 조직을 가리지 않는다 */
     localAccounts: Record<string, LocalAccount>;
+    /** 번호마다 조직의 초대(12c). 토큰은 해시로만 둔다 */
+    invitations: Record<string, Invitation>;
 }
 
 export interface LedgerHooks
@@ -134,6 +137,7 @@ export const emptyLedger = (): LedgerState => ({
     environments: {},
     computers: {},
     localAccounts: {},
+    invitations: {},
 });
 
 /** 표에서 번호로 찾되 그 테넌트의 행만 돌려준다. 다른 테넌트의 행은 없는 것으로 답한다 */

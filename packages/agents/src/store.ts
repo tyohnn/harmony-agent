@@ -24,6 +24,7 @@ import type { DriveEntry, DriveFile, DriveSpace, FileAuthor, FileVersion, SpaceS
 import type { CloudConfig, ComputerSpec, Environment, EnvironmentDraft } from "./environment";
 import type { LocalAccount, Membership } from "./identity";
 import type { NewNotification, Notification } from "./inbox";
+import type { Invitation, NewInvitation } from "./organization";
 import type { Memory, MemoryActor, MemoryStore, MemoryVersion } from "./memory";
 import type { Actor, ChannelVisibility, Member, ProjectStaffing, Team } from "./team";
 import type { TeamTemplate, Template, TemplateRecord, TemplateVersion } from "./template";
@@ -199,6 +200,10 @@ export interface Store
     /** 로컬 계정을 세운다. 같은 이메일의 계정이 있으면 덮지 않고 있던 것을 돌려준다 */
     ensureLocalAccount(account: LocalAccount): Promise<LocalAccount>;
     findLocalAccount(email: string): Promise<LocalAccount | undefined>;
+    /** 사람 번호로 로컬 계정을 찾는다. 초대를 받는 사람의 이메일을 알아낼 때 쓴다(12c) */
+    findLocalAccountByUser(userId: string): Promise<LocalAccount | undefined>;
+    /** 토큰의 해시로 초대를 찾는다(12c). 링크를 연 사람은 아직 어느 조직인지 모르므로 조직을 가리지 않는다 */
+    findInvitation(tokenHash: string): Promise<Invitation | undefined>;
 
     ensureTenant(tenant: Tenant): Promise<void>;
 
@@ -239,9 +244,26 @@ export interface Store
     /** 그 뿌리 메시지들 가운데 끝난 스레드의 기록 */
     listThreadClosures(tenantId: string, messageIds: ReadonlyArray<string>): Promise<ReadonlyArray<ThreadClosure>>;
 
-    /** 조직의 사람을 세운다. 이미 있으면 역할과 이름을 바꾼다 */
+    /** 조직의 사람을 세운다. 이미 있으면 역할과 이름을 바꾼다. 조직에서 뺀 사람이면 다시 구성원이 된다 */
     ensureMember(tenantId: string, member: Omit<Member, "tenantId">): Promise<Member>;
+    /** 조직의 사람. 뺀 사람은 없다 */
     listMembers(tenantId: string): Promise<ReadonlyArray<Member>>;
+    /** 구성원의 역할을 바꾼다(12c). 구성원이 아니면(뺀 사람 · 다른 조직의 사람) `undefined` 다 */
+    setMemberRole(tenantId: string, userId: string, role: Member["role"]): Promise<Member | undefined>;
+    /**
+     * 구성원을 뺀다(12c). 명부와 소속에서 빠지고 팀원 · 프로젝트의 초대 · 진행 담당에서도 빠진다. 그 사람이 남긴 메시지 · 끝낸 스레드 · 연 세션은
+     * 남는다. 구성원이 아니었으면 `false` 다
+     */
+    removeMember(tenantId: string, userId: string, now: string): Promise<boolean>;
+
+    /** 초대를 적는다(12c). 초대한 이가 그 조직의 구성원이 아니면 `undefined` 다 */
+    createInvitation(tenantId: string, invitation: NewInvitation): Promise<Invitation | undefined>;
+    /** 그 조직의 초대 모두. 만든 차례다 */
+    listInvitations(tenantId: string): Promise<ReadonlyArray<Invitation>>;
+    /** 받지 않은 초대를 취소한다. 이미 취소했으면 처음 취소한 때를 둔다. 받은 초대나 없는 초대는 `undefined` 다 */
+    revokeInvitation(tenantId: string, id: string, now: string): Promise<Invitation | undefined>;
+    /** 받지도 취소하지도 않은 초대를 받았다고 적는다. 둘이 함께 받아도 하나만 받는다. 아니면 `undefined` 다. 만료는 도메인이 판정한다 */
+    acceptInvitation(tenantId: string, id: string, accepted: { readonly userId: string; readonly now: string }): Promise<Invitation | undefined>;
 
     /** 팀을 만든다. 공개 여부를 주지 않으면 공개다. 팀과 프로젝트의 읽기는 공개 여부를 늘 채워 돌려준다(12b 전의 줄은 공개) */
     createTeam(tenantId: string, team: { readonly id: string; readonly name: string; readonly createdAt: string; readonly visibility?: ChannelVisibility }): Promise<Team>;

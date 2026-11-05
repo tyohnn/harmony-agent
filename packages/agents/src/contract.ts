@@ -11,6 +11,7 @@ import { deploymentContract } from "./contract-deployments";
 import { driveContract } from "./contract-drive";
 import { environmentContract } from "./contract-environments";
 import { identityContract } from "./contract-identity";
+import { membershipContract } from "./contract-membership";
 import { teamContract } from "./contract-teams";
 import { templateContract } from "./contract-templates";
 import { blankConfig } from "./definition";
@@ -261,5 +262,6 @@ export const storeContract = (name: string, make: () => Promise<Store>): void =>
         appInstallationContract(ready, A, B);
         environmentContract(ready, A, B);
         identityContract(ready, A, B);
+        membershipContract(ready, A, B);
     });
 };

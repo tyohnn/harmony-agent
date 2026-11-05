@@ -12,6 +12,7 @@ import { database, iso } from "./postgres-db";
 import { postgresDrive } from "./postgres-drive";
 import { postgresEnvironments } from "./postgres-environments";
 import { postgresIdentity } from "./postgres-identity";
+import { postgresMembership } from "./postgres-membership";
 import { postgresInstances } from "./postgres-instances";
 import { postgresProjects } from "./postgres-projects";
 import { postgresTeams } from "./postgres-teams";
@@ -275,6 +276,7 @@ export const postgresStore = (connectionString: string): PostgresStore =>
         ...postgresAppInstallations(db),
         ...postgresEnvironments(db),
         ...postgresIdentity(db),
+        ...postgresMembership(db),
 
         createMemoryStore: async (tenantId, memory) =>
         {
