@@ -247,7 +247,8 @@ describe("앱", () =>
         const called = await callAppTool("test-app", "add_card", { title: "빵" }, { [SESSION_META]: { id: "s1" } }, config);
 
         expect(called.ok && called.value).toMatchObject({ structuredContent: { ok: true } });
-        expect(toolCalls).toEqual([{ name: "add_card", meta: { [SESSION_META]: { id: "s1" } } }]);
+        // ⚠ SDK 가 진행 알림을 받으려고 progressToken 을 함께 싣는다(화면이 부른 도구의 진행 · 7b)
+        expect(toolCalls).toEqual([{ name: "add_card", meta: { [SESSION_META]: { id: "s1" }, progressToken: expect.any(Number) } }]);
         expect(await callAppTool("test-app", "secret", {}, {}, config)).toEqual({ ok: false, reason: "forbidden" });
         expect(await callAppTool("test-app", "nothing", {}, {}, config)).toEqual({ ok: false, reason: "not-found" });
     });

@@ -3,7 +3,9 @@ import { dirname, join } from "node:path";
 
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
-import { decodeManifest, MCP_APP_MIME, widgetCallable, type AppManifest, type ManifestResult } from "@os-playground/apps";
+import { decodeManifest, MCP_APP_MIME, mergeResourceMeta, widgetCallable, type AppManifest, type ManifestResult } from "@os-playground/apps";
+
+import { listAllTools, listingMeta, requestOptions, type CallOptions } from "./app-catalog";
 
 import { readConfig, type KernelConfig } from "./config";
 
@@ -86,7 +88,7 @@ export const uninstallApp = (id: string, config: KernelConfig = readConfig()): b
     return true;
 };
 
-const withClient = async <T>(app: AppManifest, work: (client: Client) => Promise<T>): Promise<T> =>
+export const withClient = async <T>(app: AppManifest, work: (client: Client) => Promise<T>): Promise<T> =>
 {
     const client = new Client(
         { name: "os-playground", version: "0.1.0" },
@@ -117,7 +119,7 @@ export interface AppToolInfo
 
 /** 앱 서버의 도구 목록. 서버에 닿지 않으면 빈 목록이다 */
 export const appTools = async (app: AppManifest): Promise<ReadonlyArray<AppToolInfo>> =>
-    withClient(app, async (client) => (await client.listTools(undefined, { timeout: TIMEOUT_MS })).tools.map((tool) => ({
+    withClient(app, async (client) => (await listAllTools(client)).map((tool) => ({
         name: tool.name,
         ...(tool.description === undefined ? {} : { description: tool.description }),
         inputSchema: tool.inputSchema,
@@ -125,7 +127,7 @@ export const appTools = async (app: AppManifest): Promise<ReadonlyArray<AppToolI
         ...(tool._meta === undefined ? {} : { meta: tool._meta }),
     }))).catch(() => []);
 
-export type AppFailure = "missing-app" | "unreachable" | "not-found" | "forbidden";
+export type AppFailure = "missing-app" | "unreachable" | "not-found" | "forbidden" | "invalid" | "cancelled";
 
 export type AppResult<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly reason: AppFailure };
 
@@ -137,6 +139,8 @@ export interface AppResource
 }
 
 const decodeBlob = (blob: string): string => Buffer.from(blob, "base64").toString("utf8");
+
+const withMeta = (meta: unknown): { meta?: unknown } => (meta === undefined ? {} : { meta });
 
 /** 앱 서버에서 화면 틀(`ui://` 리소스)을 읽는다 */
 export const appResource = async (appId: string, uri: string, config: KernelConfig = readConfig()): Promise<AppResult<AppResource>> =>
@@ -155,13 +159,14 @@ export const appResource = async (appId: string, uri: string, config: KernelConf
 
     try
     {
-        const read = await withClient(app, async (client) => client.readResource({ uri }, { timeout: TIMEOUT_MS }));
+        // ⚠ 목록(`resources/list`)에 적은 `_meta.ui` 도 읽는다. 읽은 답에 없으면 목록의 것을 쓴다(`mergeResourceMeta`)
+        const [read, listed] = await withClient(app, async (client) => Promise.all([client.readResource({ uri }, { timeout: TIMEOUT_MS }), listingMeta(client, uri)]));
         const content = read.contents.find((item) => item.uri === uri) ?? read.contents[0];
         const html = content === undefined ? undefined : "text" in content && typeof content.text === "string" ? content.text : "blob" in content && typeof content.blob === "string" ? decodeBlob(content.blob) : undefined;
 
         return content === undefined || html === undefined
             ? { ok: false, reason: "not-found" }
-            : { ok: true, value: { html, ...(content.mimeType === undefined ? {} : { mimeType: content.mimeType }), ...(content._meta === undefined ? {} : { meta: content._meta }) } };
+            : { ok: true, value: { html, ...(content.mimeType === undefined ? {} : { mimeType: content.mimeType }), ...withMeta(mergeResourceMeta(listed, content._meta)) } };
     }
     catch
     {
@@ -173,8 +178,9 @@ export const appResource = async (appId: string, uri: string, config: KernelConf
  * 화면이 부른 도구를 그 앱의 서버로 넘긴다. 모델을 지나지 않는다.
  *
  * ⚠ `meta` 는 도구 호출의 `_meta` 로 함께 간다. 창이 세션 번호와 범위가 좁은 토큰을 여기에 싣는다(`grants.ts`).
+ * ⚠ 제한 시간 · 진행 알림 · 멈춤 · 파일 매개변수는 `options` 가 정한다(`app-catalog.ts`).
  */
-export const callAppTool = async (appId: string, name: string, args: Readonly<Record<string, unknown>>, meta: Readonly<Record<string, unknown>>, config: KernelConfig = readConfig()): Promise<AppResult<unknown>> =>
+export const callAppTool = async (appId: string, name: string, args: Readonly<Record<string, unknown>>, meta: Readonly<Record<string, unknown>>, config: KernelConfig = readConfig(), options: CallOptions = {}): Promise<AppResult<unknown>> =>
 {
     const app = getApp(appId, config);
 
@@ -187,7 +193,7 @@ export const callAppTool = async (appId: string, name: string, args: Readonly<Re
     {
         return await withClient(app, async (client): Promise<AppResult<unknown>> =>
         {
-            const tool = (await client.listTools(undefined, { timeout: TIMEOUT_MS })).tools.find((found) => found.name === name);
+            const tool = (await listAllTools(client)).find((found) => found.name === name);
 
             if (tool === undefined)
             {
@@ -199,11 +205,18 @@ export const callAppTool = async (appId: string, name: string, args: Readonly<Re
                 return { ok: false, reason: "forbidden" };
             }
 
-            return { ok: true, value: await client.callTool({ name, arguments: { ...args }, _meta: { ...meta } }, undefined, { timeout: TIMEOUT_MS }) };
+            const prepared = options.prepare === undefined ? args : await options.prepare(tool._meta, args);
+
+            if (prepared === undefined)
+            {
+                return { ok: false, reason: "invalid" };
+            }
+
+            return { ok: true, value: await client.callTool({ name, arguments: { ...prepared }, _meta: { ...meta } }, undefined, requestOptions(options)) };
         });
     }
     catch
     {
-        return { ok: false, reason: "unreachable" };
+        return { ok: false, reason: options.signal?.aborted === true ? "cancelled" : "unreachable" };
     }
 };
