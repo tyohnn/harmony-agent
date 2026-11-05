@@ -151,7 +151,7 @@ const runTurn = (session: LiveSession, config: KernelConfig, message: PreparedMe
 
         const resume = sdkSessionOf(session);
         const apps = listApps(config);
-        const turnApps = await appTurn(apps, session.id, context);
+        const turnApps = await appTurn(apps, session.id, context, config);
         const system = await systemTurn(session.id, instance?.record.id, config);
 
         await runReal(turnApps.context, config, {
@@ -161,7 +161,9 @@ const runTurn = (session: LiveSession, config: KernelConfig, message: PreparedMe
             excerpts: message.excerpts,
             ...(instance?.definition === undefined ? {} : { definition: definitionOptions(instance.definition, instance.memory, instance.record.home) }),
             ...(instance?.record.budgetUsd === undefined ? {} : { budgetUsd: instance.record.budgetUsd }),
-            ...(apps.length === 0 && appContext.length === 0 ? {} : { apps: { servers: turnApps.servers, allowedTools: turnApps.allowedTools, context: appContext } }),
+            ...(apps.length === 0 && appContext.length === 0
+                ? {}
+                : { apps: { servers: turnApps.servers, allowedTools: turnApps.allowedTools, context: appContext, observe: turnApps.observe, prepareInput: turnApps.prepareInput, afterTool: turnApps.afterTool } }),
             ...(system === undefined ? {} : { system }),
             ...(briefing === undefined ? {} : { briefing: briefing.text }),
             onInterrupt: (interrupt) =>

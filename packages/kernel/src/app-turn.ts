@@ -1,8 +1,11 @@
 import type { McpHttpServerConfig } from "@anthropic-ai/claude-agent-sdk";
-import { appToolName, modelVisible, templateOf, type AppManifest, type WidgetTemplate } from "@os-playground/apps";
+import { appToolName, fileParamsOf, modelVisible, templateOf, widgetDescriptionOf, type AppManifest, type WidgetTemplate } from "@os-playground/apps";
 import type { AppContext, SessionEvent } from "@os-playground/session";
 
-import { appTools, type AppToolInfo } from "./apps";
+import { callWatcher, type AppToolEntry } from "./app-calls";
+import { resolveToolFiles } from "./app-files";
+import { appResource, appTools, type AppToolInfo } from "./apps";
+import { readConfig, type KernelConfig } from "./config";
 import { grantHeaders, sessionGrant } from "./grants";
 import type { RunContext } from "./run";
 
@@ -21,12 +24,24 @@ import type { RunContext } from "./run";
  * ⚠ 클로드 코드는 도구가 낸 글 블록을 모델에 넘기지 않고 `structuredContent` 의 JSON 을 글 하나로 넘긴다. 그래서 `content` 는
  *    앱이 낸 글 블록이 아니라 그 JSON 글이다(`docs/findings.md`).
  * ⚠ 재생은 이 일을 하지 않는다. 녹취에 남은 `app.widget` 을 그대로 낸다.
+ * ⚠ 앱 도구의 호출은 시작할 때 `app.call`, 넣은 값이 흐를 때 `app.input` 으로 알린다(`app-calls.ts`). 창이 답을 기다리지 않고 화면을
+ *    띄우고 도는 동안의 글(`openai/toolInvocation/invoking`)을 보인다(7b).
+ * ⚠ 파일 칸(`openai/fileParams`)이 있는 도구는 PreToolUse 에서 넣은 값을 세션의 파일로 다시 채운다(`prepareInput`). 모델이 지어 넣은
+ *    `download_url` 은 버린다. 화면 틀의 `openai/widgetDescription` 은 PostToolUse 의 덧붙일 문맥으로 모델에 보인다(`afterTool`).
  */
+export type PreparedInput = { readonly input: Readonly<Record<string, unknown>> } | { readonly deny: string };
+
 export interface AppTurn
 {
     readonly context: RunContext;
     readonly servers: Readonly<Record<string, McpHttpServerConfig>>;
     readonly allowedTools: ReadonlyArray<string>;
+    /** SDK 메시지 하나를 본다. 흐름의 조각에서 앱 도구 호출의 시작과 넣은 값을 낸다 */
+    readonly observe: (raw: unknown) => void;
+    /** 모델이 부른 앱 도구의 넣은 값을 고친다. 고칠 것이 없으면 `undefined` */
+    readonly prepareInput: (toolName: string, input: unknown) => Promise<PreparedInput | undefined>;
+    /** 앱 도구가 답한 뒤 모델에 덧붙일 글. 없으면 `undefined` */
+    readonly afterTool: (toolName: string) => Promise<string | undefined>;
 }
 
 interface Template
@@ -163,17 +178,26 @@ export const widgetWatcher = (templates: ReadonlyMap<string, Template>): ((event
 export const autoAllowedTools = (appId: string, tools: ReadonlyArray<AppToolInfo>): ReadonlyArray<string> =>
     tools.filter((tool) => tool.annotations?.readOnlyHint === true && modelVisible(tool.meta)).map((tool) => appToolName(appId, tool.name));
 
+/** 앱이 준 글을 틀 안에 넣을 수 있게 바꿔 적는다. 글에 `</app-context>` 가 있어도 틀을 닫지 못한다 */
+const escapeFrame = (text: string): string => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+const isInput = (value: unknown): value is Readonly<Record<string, unknown>> => typeof value === "object" && value !== null && !Array.isArray(value);
+
 /** 차례 하나의 앱. 앱마다 도구 목록을 읽어 화면 틀이 있는 도구를 찾는다. 닿지 않는 앱은 화면 없이 도구만 넘긴다 */
-export const appTurn = async (apps: ReadonlyArray<AppManifest>, sessionId: string, context: RunContext): Promise<AppTurn> =>
+export const appTurn = async (apps: ReadonlyArray<AppManifest>, sessionId: string, context: RunContext, config: KernelConfig = readConfig()): Promise<AppTurn> =>
 {
     const catalogs = await Promise.all(apps.map(async (app) => ({ app, tools: await appTools(app) })));
-    const templates = new Map(catalogs.flatMap(({ app, tools }) => tools.flatMap((tool): ReadonlyArray<readonly [string, Template]> =>
+    const entries = new Map(catalogs.flatMap(({ app, tools }) => tools.map((tool): readonly [string, AppToolEntry] =>
     {
         const template = templateOf(tool.meta);
 
-        return template === undefined ? [] : [[appToolName(app.id, tool.name), { appId: app.id, tool, template }]];
+        return [appToolName(app.id, tool.name), { appId: app.id, tool, ...(template === undefined ? {} : { template }) }];
     })));
+    const templates = new Map([...entries].flatMap(([name, entry]): ReadonlyArray<readonly [string, Template]> =>
+        (entry.template === undefined ? [] : [[name, { appId: entry.appId, tool: entry.tool, template: entry.template }]])));
     const watch = widgetWatcher(templates);
+    const calls = callWatcher(entries);
+    const descriptions = new Map<string, Promise<string | undefined>>();
     const servers = Object.fromEntries(apps.map((app): [string, McpHttpServerConfig] => [app.id, { type: "http", url: app.server.url, headers: { ...grantHeaders(sessionGrant(app.id, sessionId)) }, alwaysLoad: true }]));
 
     return {
@@ -183,7 +207,7 @@ export const appTurn = async (apps: ReadonlyArray<AppManifest>, sessionId: strin
             {
                 context.emit(event, raw);
 
-                for (const extra of watch(event, raw))
+                for (const extra of [...calls.onEvent(event), ...watch(event, raw)])
                 {
                     context.emit(extra);
                 }
@@ -191,11 +215,46 @@ export const appTurn = async (apps: ReadonlyArray<AppManifest>, sessionId: strin
         },
         servers,
         allowedTools: catalogs.flatMap(({ app, tools }) => autoAllowedTools(app.id, tools)),
+        observe: (raw) =>
+        {
+            for (const extra of calls.onMessage(raw))
+            {
+                context.emit(extra);
+            }
+        },
+        prepareInput: async (toolName, input) =>
+        {
+            const entry = entries.get(toolName);
+
+            if (entry === undefined || fileParamsOf(entry.tool.meta).length === 0 || !isInput(input))
+            {
+                return undefined;
+            }
+
+            const resolved = await resolveToolFiles(sessionId, entry.tool.meta, input, config);
+
+            return resolved === undefined ? { deny: "넘길 파일을 이 대화에서 찾지 못했어요. 파일을 다시 올려 주세요." } : { input: resolved };
+        },
+        afterTool: async (toolName) =>
+        {
+            const entry = entries.get(toolName);
+
+            if (entry?.template === undefined)
+            {
+                return undefined;
+            }
+
+            const uri = entry.template.uri;
+            const described = descriptions.get(uri) ?? appResource(entry.appId, uri, config).then((read) => (read.ok ? widgetDescriptionOf(read.value.meta) : undefined));
+
+            descriptions.set(uri, described);
+
+            const text = await described;
+
+            return text === undefined ? undefined : `<widget-description app="${entry.appId}">\n${escapeFrame(text)}\n</widget-description>`;
+        },
     };
 };
-
-/** 앱이 준 글을 틀 안에 넣을 수 있게 바꿔 적는다. 글에 `</app-context>` 가 있어도 틀을 닫지 못한다 */
-const escapeFrame = (text: string): string => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 /**
  * 화면이 붙인 문맥을 모델에 보낼 글 앞에 붙인다. 사람이 적은 글(`user.said`)은 그대로 둔다.
@@ -205,4 +264,46 @@ const escapeFrame = (text: string): string => text.replace(/&/g, "&amp;").replac
 export const withAppContext = (text: string, contexts: ReadonlyArray<AppContext>): string =>
     contexts.length === 0
         ? text
-        : [...contexts.map((context) => `<app-context app="${context.appId}">\n${escapeFrame(context.text)}\n</app-context>`), text].join("\n\n");
+        : [...contexts.map((context) =>
+        {
+            // ⚠ 화면 상태의 modelContent(ChatGPT)는 문맥과 다른 틀로 싣는다. 모델이 어느 쪽에서 온 글인지 가릴 수 있게 한다
+            const tag = context.source === "state" ? "widget-state" : "app-context";
+
+            return `<${tag} app="${context.appId}">\n${escapeFrame(context.text)}\n</${tag}>`;
+        }), text].join("\n\n");
+
+/**
+ * 앱 도구의 훅이 돌려줄 것. PreToolUse 면 파일 칸을 채운 넣은 값(`updatedInput`)이나 거절, PostToolUse 면 화면의 설명(`additionalContext`).
+ *
+ * ⚠ 정의가 늘 묻기로 둔 도구면 넣은 값을 고치면서도 묻기를 지킨다. 고칠 것이 없으면 `undefined` 를 돌려 부르는 쪽의 규칙을 따른다.
+ */
+export const appHookOutput = async (name: string, input: unknown, apps: Pick<AppTurn, "prepareInput" | "afterTool"> | undefined, ask: boolean) =>
+{
+    if (apps === undefined || !isInput(input) || typeof input.tool_name !== "string")
+    {
+        return undefined;
+    }
+
+    if (name === "PreToolUse")
+    {
+        const prepared = await apps.prepareInput(input.tool_name, input.tool_input);
+
+        if (prepared === undefined)
+        {
+            return undefined;
+        }
+
+        return "deny" in prepared
+            ? { hookSpecificOutput: { hookEventName: "PreToolUse" as const, permissionDecision: "deny" as const, permissionDecisionReason: prepared.deny } }
+            : { hookSpecificOutput: { hookEventName: "PreToolUse" as const, updatedInput: { ...prepared.input }, ...(ask ? { permissionDecision: "ask" as const, permissionDecisionReason: "정의의 도구 정책이 늘 묻기예요." } : {}) } };
+    }
+
+    if (name === "PostToolUse")
+    {
+        const extra = await apps.afterTool(input.tool_name);
+
+        return extra === undefined ? undefined : { hookSpecificOutput: { hookEventName: "PostToolUse" as const, additionalContext: extra } };
+    }
+
+    return undefined;
+};

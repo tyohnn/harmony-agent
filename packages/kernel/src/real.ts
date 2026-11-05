@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { HOOK_EVENTS, query, type HookCallbackMatcher, type HookEvent, type McpServerConfig, type PermissionResult, type SDKControlGetContextUsageResponse, type SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
 import { effortOf, modelOf, modeOf, type AppContext, type Attachment, type TurnOptions } from "@os-playground/session";
 
-import { withAppContext } from "./app-turn";
+import { appHookOutput, withAppContext, type AppTurn } from "./app-turn";
 import { composePrompt, imageBlocks } from "./attachments";
 import type { KernelConfig } from "./config";
 import { contextUsageEvent, measureContext } from "./context-usage";
@@ -64,7 +64,7 @@ export interface RealTurn
         readonly servers: Readonly<Record<string, McpServerConfig>>;
         readonly allowedTools: ReadonlyArray<string>;
         readonly context: ReadonlyArray<AppContext>;
-    };
+    } & Partial<Pick<AppTurn, "observe" | "prepareInput" | "afterTool">>;
     /** 채널 스레드의 세션이면 그 차례의 브리핑(`channel-briefing.ts`). 모델 입력 맨 앞에 붙는다 */
     readonly briefing?: string;
     /** 배포가 연 세션이면 시스템 도구의 `os` 서버와 묻지 않을 도구(`system-tools/turn.ts`) */
@@ -159,7 +159,16 @@ export const runReal = async (context: RunContext, config: KernelConfig, turn: R
         {
             context.emit({ kind: "hook", name, input });
 
-            if (name === "PreToolUse" && "tool_name" in input && typeof input.tool_name === "string" && mustAsk(alwaysAsk, input.tool_name))
+            const ask = name === "PreToolUse" && "tool_name" in input && typeof input.tool_name === "string" && mustAsk(alwaysAsk, input.tool_name);
+            const apps = turn.apps?.prepareInput === undefined || turn.apps.afterTool === undefined ? undefined : { prepareInput: turn.apps.prepareInput, afterTool: turn.apps.afterTool };
+            const fromApp = await appHookOutput(name, input, apps, ask);
+
+            if (fromApp !== undefined)
+            {
+                return fromApp;
+            }
+
+            if (ask)
             {
                 return { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "ask", permissionDecisionReason: "정의의 도구 정책이 늘 묻기예요." } };
             }
@@ -250,6 +259,7 @@ export const runReal = async (context: RunContext, config: KernelConfig, turn: R
         for await (const message of session)
         {
             tasks.observe(message);
+            turn.apps?.observe?.(message);
 
             for (const event of normalize(message))
             {
