@@ -4,6 +4,7 @@ import { use, useEffect, useEffectEvent, useLayoutEffect, useRef, useState, useS
 import { createPortal } from "react-dom";
 
 import {
+    acceptedModes,
     cspOf,
     failure,
     initializeResult,
@@ -12,6 +13,7 @@ import {
     readAction,
     reply,
     SESSION_META,
+    switchModes,
     teardown,
     toolInput,
     toolResult,
@@ -107,7 +109,7 @@ function WidgetFrame({ host, toolUseId, widget, mode }: FrameProps)
     const [height, setHeight] = useState(240);
     const theme = useTheme();
     const state = host.states.has(toolUseId) ? host.states.get(toolUseId) : widget.state;
-    const { resources, sessionId } = host;
+    const { resources, sessionId, declare } = host;
 
     const post = (message: unknown): void => frame.current?.contentWindow?.postMessage(message, "*");
 
@@ -135,6 +137,14 @@ function WidgetFrame({ host, toolUseId, widget, mode }: FrameProps)
             alive = false;
         };
     }, [resources, sessionId, resource, toolUseId, widget.appId, widget.resourceUri]);
+
+    useEffect(() =>
+    {
+        if (resource !== null && resource.ok)
+        {
+            declare(toolUseId, acceptedModes(live.current.initModes, resource.value.meta));
+        }
+    }, [declare, resource, toolUseId]);
 
     const build = useEffectEvent((got: WidgetResource): string =>
     {
@@ -189,6 +199,7 @@ function WidgetFrame({ host, toolUseId, widget, mode }: FrameProps)
             case "initialize":
                 now.initModes = action.displayModes;
                 now.initialized = false;
+                declare(toolUseId, acceptedModes(action.displayModes, got.meta));
                 post(reply(action.id, initializeResult({
                     toolUseId,
                     tool: { name: widget.tool },
@@ -222,7 +233,7 @@ function WidgetFrame({ host, toolUseId, widget, mode }: FrameProps)
                 return answer(action.id, widgetRequest(sessionId, toolUseId, { action: "context", text: action.text }), () => ({}));
             case "display-mode":
             {
-                const next = nextMode(action.mode, now.initModes ?? [], mode);
+                const next = nextMode(action.mode, acceptedModes(now.initModes, got.meta), mode);
 
                 post(reply(action.id, { mode: next }));
                 host.setMode(toolUseId, next);
@@ -326,7 +337,8 @@ function WidgetFrame({ host, toolUseId, widget, mode }: FrameProps)
 /** 크게 본 화면과 작은 창의 틀. 둘 사이를 오가도 같은 요소라 iframe 이 다시 뜨지 않는다 */
 function Overlay({ host, toolUseId, mode, name, children }: { readonly host: WidgetHost; readonly toolUseId: string; readonly mode: DisplayMode; readonly name: string; readonly children: React.ReactNode })
 {
-    const other: DisplayMode = mode === "fullscreen" ? "pip" : "fullscreen";
+    // ⚠ 화면이 받는다고 적은 방식만 단추로 세운다(MCP Apps 명세의 MUST NOT). 대화로 돌리는 「닫기」는 늘 선다
+    const others = switchModes(host.acceptedOf(toolUseId), mode);
 
     return (
         <div
@@ -338,9 +350,12 @@ function Overlay({ host, toolUseId, mode, name, children }: { readonly host: Wid
         >
             <div className="flex h-10 shrink-0 items-center gap-2 border-b border-border px-3 text-[length:var(--ui-text-sm)]">
                 <span className="truncate font-medium">{name}</span>
-                <Button variant="ghost" size="xs" className="ml-auto" onClick={() => host.setMode(toolUseId, other)}>
-                    {other === "pip" ? WIDGET_LABELS.toPip : WIDGET_LABELS.toFullscreen}
-                </Button>
+                <span className="ml-auto" />
+                {others.map((other) => (
+                    <Button key={other} variant="ghost" size="xs" onClick={() => host.setMode(toolUseId, other)}>
+                        {other === "pip" ? WIDGET_LABELS.toPip : WIDGET_LABELS.toFullscreen}
+                    </Button>
+                ))}
                 <Button variant="ghost" size="icon-xs" aria-label={WIDGET_LABELS.close} onClick={() => host.setMode(toolUseId, "inline")}>
                     <X aria-hidden />
                 </Button>

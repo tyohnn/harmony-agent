@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useMemo, useState, type ReactNode } from "react";
 
 import type { DisplayMode } from "@os-playground/apps";
 
@@ -14,6 +14,7 @@ import type { Outcome, WidgetResource } from "@/lib/appsApi";
  *    화면은 저장한 상태(`states`)와 도구의 답으로 다시 선다. 크게 본 화면과 작은 창 사이와, 새 사건이 와서 대화를 다시 접을
  *    때는 다시 뜨지 않는다(`AppWidget.tsx`).
  * ⚠ 크게 본 화면과 작은 창은 하나씩만 둔다. 새 화면이 그 자리를 달라고 하면 앞의 것은 대화로 돌아간다.
+ * ⚠ 화면이 받는다고 적은 표시 방식(`acceptedOf`)은 화면이 다시 떠도 남는다. 사람이 누르는 단추가 그 방식만 세운다.
  */
 export interface WidgetHost
 {
@@ -24,8 +25,13 @@ export interface WidgetHost
     readonly states: Map<string, unknown>;
     /** 읽어 둔 화면 틀. 화면을 다른 자리로 옮겨 다시 띄울 때 다시 읽지 않는다 */
     readonly resources: Map<string, Outcome<WidgetResource>>;
+    /** 화면이 받는다고 적은 표시 방식. 비었으면 적지 않은 것이다 */
+    readonly acceptedOf: (toolUseId: string) => ReadonlyArray<DisplayMode>;
+    readonly declare: (toolUseId: string, modes: ReadonlyArray<DisplayMode>) => void;
     readonly overlay: HTMLDivElement | null;
 }
+
+const NONE: ReadonlyArray<DisplayMode> = [];
 
 export const WidgetHostContext = createContext<WidgetHost | null>(null);
 
@@ -35,6 +41,10 @@ export function WidgetStage({ sessionId, children }: { readonly sessionId: strin
     const [overlay, setOverlay] = useState<HTMLDivElement | null>(null);
     const [states] = useState(() => new Map<string, unknown>());
     const [resources] = useState(() => new Map<string, Outcome<WidgetResource>>());
+    const [accepted, setAccepted] = useState<ReadonlyMap<string, ReadonlyArray<DisplayMode>>>(new Map());
+
+    const declare = useCallback((toolUseId: string, modes: ReadonlyArray<DisplayMode>) => setAccepted((current) =>
+        (current.get(toolUseId) ?? NONE).join() === modes.join() ? current : new Map([...current, [toolUseId, modes]])), []);
 
     const host = useMemo<WidgetHost>(() => ({
         sessionId,
@@ -52,8 +62,10 @@ export function WidgetStage({ sessionId, children }: { readonly sessionId: strin
         }),
         states,
         resources,
+        acceptedOf: (toolUseId) => accepted.get(toolUseId) ?? NONE,
+        declare,
         overlay,
-    }), [sessionId, modes, overlay, states, resources]);
+    }), [sessionId, modes, overlay, states, resources, accepted, declare]);
 
     return (
         <WidgetHostContext value={host}>
