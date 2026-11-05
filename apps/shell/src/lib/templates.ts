@@ -1,0 +1,288 @@
+import type { Introduction, Template, TemplateIssue, TemplateIssueKind } from "@os-playground/agents";
+
+/**
+ * 템플릿 화면의 순수 규칙. 고칠 곳(`TemplateIssue`)을 사람이 읽는 말과 자리로 옮기고, 저장 전에 초안을 다듬고, 넣기 마법사의 걸음마다
+ * 보일 고칠 곳을 고르고, 넣은 팀원의 소개 글을 짓는다.
+ *
+ * ⚠ 고칠 곳은 도메인이 `kind` 와 자리(`at`)로만 준다. 문구는 여기 `kind` 마다 하나이고, 칸 · 승인 자리의 이름은 템플릿에서 찾는다.
+ * ⚠ 소개 글은 그 배포가 팀 채널에 쓰는 말이라 해요체 화면 글이다. 이름 뒤의 조사(이에요 · 예요)는 받침으로 고른다.
+ */
+export type TemplateTab = "config" | "members" | "schedules" | "space";
+
+export interface IssueView
+{
+    /** 고칠 곳이 있는 탭 */
+    readonly tab: TemplateTab;
+    /** 사람이 읽는 자리(「채울 칸 · 회사 이름」) */
+    readonly where: string;
+    readonly message: string;
+}
+
+const MESSAGES: Readonly<Record<TemplateIssueKind, string>> = {
+    empty_name: "이름을 적어 주세요.",
+    no_members: "팀원이 하나는 있어야 해요.",
+    empty_key: "팀원의 열쇠를 적어 주세요.",
+    duplicate_member: "같은 열쇠의 팀원이 둘이에요.",
+    invalid_budget: "예산은 0보다 큰 수로 적어 주세요.",
+    invalid_version: "정의의 판 번호를 확인해 주세요.",
+    message_twice: "일정이 있는 팀원은 첫 말을 따로 두지 않아요. 일정의 말을 고쳐 주세요.",
+    unknown_lead: "팀장은 팀원 가운데에서 골라 주세요.",
+    unknown_member: "일정을 받을 팀원을 다시 골라 주세요.",
+    duplicate_schedule: "팀원 하나에 일정은 하나예요.",
+    invalid_cron: "cron을 다섯 칸으로 적어 주세요. 예: 0 9 * * 1",
+    invalid_timezone: "시간대를 확인해 주세요. 예: Asia/Seoul",
+    empty_message: "일정에 보낼 말을 적어 주세요.",
+    invalid_path: "경로를 확인해 주세요. 예: 지침/톤.md",
+    duplicate_path: "같은 경로가 둘이에요.",
+    too_large: "파일이 1MB를 넘어요.",
+    invalid_variable_name: "칸 이름은 글자로 시작하고 글자 · 숫자 · 밑줄만 써요.",
+    duplicate_variable: "같은 이름의 칸이 둘이에요.",
+    missing_options: "고르는 칸에는 고를 것을 적어 주세요.",
+    invalid_default: "기본값이 칸의 종류와 맞지 않아요.",
+    invalid_app_id: "앱 번호를 확인해 주세요. 예: search-console",
+    duplicate_app: "같은 앱이 둘이에요.",
+    duplicate_approval: "같은 승인 자리가 둘이에요.",
+    missing_value: "채워 주세요.",
+    invalid_value: "값을 확인해 주세요.",
+    unknown_variable: "템플릿에 없는 칸이에요.",
+    empty_team_name: "팀 이름을 적어 주세요.",
+    unassigned_approval: "이 자리를 맡을 사람을 골라 주세요.",
+    unknown_approval: "템플릿에 없는 승인 자리예요.",
+    approver_outside: "이 조직의 사람을 골라 주세요.",
+    injector_outside: "이 조직의 사람만 넣을 수 있어요.",
+    injector_cannot_write: "조직의 소유자이거나 승인자로 팀에 드는 사람만 넣을 수 있어요.",
+};
+
+/** 종류에 맞지 않는 값의 문구. 주소와 고르는 칸은 무엇을 적어야 하는지 알린다 */
+const invalidValue = (template: Template | undefined, name: string): string =>
+{
+    switch (template?.variables.find((variable) => variable.name === name)?.kind)
+    {
+        case "url":
+            return "https://로 시작하는 주소를 적어 주세요.";
+        case "choice":
+            return "고를 것 가운데 하나를 골라 주세요.";
+        default:
+            return MESSAGES.invalid_value;
+    }
+};
+
+/** 자리(`at`)를 탭과 사람이 읽는 자리로 옮긴다. 칸 · 승인 자리 · 팀원은 템플릿에서 이름을 찾는다 */
+const placeOf = (at: string, template: Template | undefined): { readonly tab: TemplateTab; readonly where: string; readonly name: string } =>
+{
+    const [head = "", ...rest] = at.split(".");
+    const tail = rest.join(".");
+
+    switch (head)
+    {
+        case "variables":
+            return { tab: "config", where: `채울 칸 · ${template?.variables.find((variable) => variable.name === tail)?.label ?? tail}`, name: tail };
+        case "approvals":
+            return { tab: "config", where: `승인 자리 · ${template?.approvals.find((slot) => slot.key === tail)?.label ?? tail}`, name: tail };
+        case "apps":
+            return { tab: "config", where: `필요한 앱 · ${tail}`, name: tail };
+        case "name":
+            return { tab: "config", where: "일반 · 이름", name: "" };
+        case "teamName":
+            return { tab: "config", where: "팀 이름", name: "" };
+        case "by":
+            return { tab: "config", where: "넣는 사람", name: "" };
+        case "lead":
+            return { tab: "members", where: "팀장", name: "" };
+        case "schedules":
+            return { tab: "schedules", where: `일정 · ${template?.members.find((member) => member.key === tail)?.role ?? tail}`, name: tail };
+        default:
+            break;
+    }
+
+    if (head.startsWith("members"))
+    {
+        const key = tail.split(".")[0] ?? "";
+
+        return { tab: "members", where: key === "" ? "팀원" : `팀원 · ${template?.members.find((member) => member.key === key)?.role ?? key}`, name: key };
+    }
+
+    if (head.startsWith("project.schedules") || at.startsWith("project.schedules"))
+    {
+        return { tab: "space", where: "프로젝트 템플릿 · 일정", name: "" };
+    }
+
+    if (at.startsWith("space/"))
+    {
+        return { tab: "space", where: `팀 공간의 틀 · ${at.slice("space/".length)}`, name: "" };
+    }
+
+    return at.startsWith("project")
+        ? { tab: "space", where: `프로젝트 템플릿 · ${at.replace(/^project(\.folders)?\/?/, "")}`, name: "" }
+        : { tab: "config", where: at, name: "" };
+};
+
+/** 고칠 곳 하나를 사람이 읽는 자리와 문구로 옮긴다 */
+export const issueView = (issue: TemplateIssue, template?: Template): IssueView =>
+{
+    const place = placeOf(issue.at, template);
+    const message = issue.kind === "invalid_value" ? invalidValue(template, place.name) : MESSAGES[issue.kind];
+
+    return { tab: place.tab, where: place.where, message };
+};
+
+/** 넣기 마법사의 걸음 */
+export type WizardStep = "target" | "values" | "approvers" | "review";
+
+export const WIZARD_STEPS: ReadonlyArray<{ readonly key: WizardStep; readonly label: string }> = [
+    { key: "target", label: "조직" },
+    { key: "values", label: "채울 칸" },
+    { key: "approvers", label: "승인자" },
+    { key: "review", label: "계획 보기" },
+];
+
+/** 고칠 곳이 어느 걸음의 것인가. 템플릿 자체의 문제(검사)는 계획 보기에서 보인다 */
+export const stepOfIssue = (issue: TemplateIssue): WizardStep =>
+{
+    if (issue.at === "teamName" || issue.at === "by")
+    {
+        return "target";
+    }
+
+    if (issue.at.startsWith("variables.") && ["missing_value", "invalid_value", "unknown_variable"].includes(issue.kind))
+    {
+        return "values";
+    }
+
+    return issue.at.startsWith("approvals.") && ["unassigned_approval", "unknown_approval", "approver_outside"].includes(issue.kind) ? "approvers" : "review";
+};
+
+/** 걸음 하나에 보일 고칠 곳 */
+export const issuesForStep = (step: WizardStep, issues: ReadonlyArray<TemplateIssue>): ReadonlyArray<TemplateIssue> => issues.filter((issue) => stepOfIssue(issue) === step);
+
+/** 고칠 곳이 있는 첫 걸음. 없으면 `undefined` 다. 계획을 세우지 못하면 마법사가 그 걸음으로 돌아간다 */
+export const firstBlockedStep = (issues: ReadonlyArray<TemplateIssue>): WizardStep | undefined =>
+    WIZARD_STEPS.find((step) => issuesForStep(step.key, issues).length > 0)?.key;
+
+/** 칸 하나에 걸린 고칠 곳의 문구. 마법사가 그 칸 아래에 적는다 */
+export const fieldIssue = (issues: ReadonlyArray<TemplateIssue>, at: string, template?: Template): string | undefined =>
+{
+    const found = issues.find((issue) => issue.at === at);
+
+    return found === undefined ? undefined : issueView(found, template).message;
+};
+
+const optionalText = (value: string | undefined): string | undefined => (value === undefined || value.trim() === "" ? undefined : value.trim());
+
+/**
+ * 저장 전에 초안을 다듬는다. 이름 · 열쇠 · 경로의 앞뒤 빈칸을 걷고, 비운 선택 칸(설명 · 기본값 · 첫 말 · 이유)은 칸째 뺀다.
+ * 고르는 칸이 아닌 칸의 고를 것도 뺀다. 화면이 빈 글을 남기면 기본값 · 첫 말의 규칙에 걸리기 때문이다.
+ */
+export const cleanTemplate = (draft: Template): Template =>
+{
+    const description = optionalText(draft.description);
+    const firstMessage = optionalText(draft.project.firstMessage);
+    const { description: _description, ...rest } = draft;
+    const { firstMessage: _firstMessage, ...project } = draft.project;
+
+    return {
+        ...rest,
+        name: draft.name.trim(),
+        ...(description === undefined ? {} : { description }),
+        members: draft.members.map(({ initialMessage, ...member }) =>
+        {
+            const message = optionalText(initialMessage);
+
+            return { ...member, key: member.key.trim(), role: member.role.trim(), ...(message === undefined ? {} : { initialMessage: message }) };
+        }),
+        apps: draft.apps.map(({ reason, ...app }) =>
+        {
+            const why = optionalText(reason);
+
+            return { ...app, appId: app.appId.trim(), ...(why === undefined ? {} : { reason: why }) };
+        }),
+        approvals: draft.approvals.map(({ description: about, ...slot }) =>
+        {
+            const text = optionalText(about);
+
+            return { ...slot, key: slot.key.trim(), label: slot.label.trim(), ...(text === undefined ? {} : { description: text }) };
+        }),
+        space: draft.space.map((file) => ({ ...file, path: file.path.trim() })),
+        project: {
+            ...project,
+            folders: project.folders.map((folder) => folder.trim()).filter((folder) => folder !== ""),
+            files: project.files.map((file) => ({ ...file, path: file.path.trim() })),
+            ...(firstMessage === undefined ? {} : { firstMessage }),
+        },
+        variables: draft.variables.map(({ default: fallback, options, description: about, ...variable }) =>
+        {
+            const value = optionalText(fallback);
+            const text = optionalText(about);
+            const choices = (options ?? []).map((option) => option.trim()).filter((option) => option !== "");
+
+            return {
+                ...variable,
+                name: variable.name.trim(),
+                label: variable.label.trim(),
+                ...(value === undefined ? {} : { default: value }),
+                ...(variable.kind === "choice" ? { options: choices } : {}),
+                ...(text === undefined ? {} : { description: text }),
+            };
+        }),
+    };
+};
+
+/** 쉼표나 줄로 적은 목록을 나눈다(고를 것 · 폴더) */
+export const splitList = (text: string): ReadonlyArray<string> => text.split(/[\n,]/).map((item) => item.trim()).filter((item) => item !== "");
+
+/** 템플릿의 번호를 Console 의 꼴(`template_…`)로 적는다 */
+export const templateLabel = (id: string): string => `template_${id.replace(/-/g, "").slice(0, 24)}`;
+
+const HANGUL_FIRST = 0xac00;
+const HANGUL_LAST = 0xd7a3;
+
+/** 끝 글자에 받침이 있는가. 한글은 글자로, 숫자는 읽는 소리로, 로마자는 l · m · n 으로 가린다 */
+export const hasFinal = (word: string): boolean =>
+{
+    const last = word.trim().at(-1) ?? "";
+    const code = last.codePointAt(0) ?? 0;
+
+    if (code >= HANGUL_FIRST && code <= HANGUL_LAST)
+    {
+        return (code - HANGUL_FIRST) % 28 !== 0;
+    }
+
+    if (/[0-9]/.test(last))
+    {
+        return "013678".includes(last);
+    }
+
+    return /[lmn]/i.test(last);
+};
+
+/** 「기획자예요」 · 「리서처예요」 · 「검수자예요」 · 「담당이에요」 */
+const isWord = (word: string): string => `${word}${hasFinal(word) ? "이에요" : "예요"}`;
+
+/** 「역할을」 · 「담당자를」 */
+const objectOf = (word: string): string => `${word}${hasFinal(word) ? "을" : "를"}`;
+
+/**
+ * 넣은 팀원이 팀 채널에 올리는 소개. 이름과 맡은 일(이름과 다를 때) · 팀장인지 · 하는 일 한 줄이다.
+ * 하는 일은 정의의 설명을 한 줄로 접은 것이고, 설명이 비어 역할과 같으면 적지 않는다.
+ */
+export const introductionText = (intro: Pick<Introduction, "name" | "role" | "line" | "lead">): string =>
+{
+    const greeting = intro.role === intro.name ? `안녕하세요, ${isWord(intro.name)}.` : `안녕하세요, ${objectOf(intro.role)} 맡은 ${isWord(intro.name)}.`;
+    const lead = intro.lead ? " 이 팀의 팀장이에요." : "";
+    const work = intro.line === intro.role ? "" : `\n하는 일: ${intro.line}`;
+
+    return `${greeting}${lead}${work}`;
+};
+
+/** 앱 권한의 이름. 앱 화면과 같은 말이다 */
+export const PERMISSION_LABELS: Readonly<Record<string, string>> = { "conversation.read": "대화 읽기", "memory.read": "메모리 읽기", "agent.wake": "배포 깨우기" };
+
+export const permissionLabel = (permission: string): string => PERMISSION_LABELS[permission] ?? permission;
+
+/** 칸의 종류. 고르는 칸은 고를 것을 함께 받는다 */
+export const VARIABLE_KINDS: ReadonlyArray<{ readonly key: Template["variables"][number]["kind"]; readonly label: string }> = [
+    { key: "text", label: "글" },
+    { key: "url", label: "주소" },
+    { key: "list", label: "목록" },
+    { key: "choice", label: "고르기" },
+];
