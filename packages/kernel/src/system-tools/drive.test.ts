@@ -73,7 +73,7 @@ describe("드라이브의 시스템 도구", () =>
             data: {
                 spaces: [
                     { space: "org", name: "공용", writable: false },
-                    { space: spaces.team, name: "마케팅", writable: false },
+                    { space: spaces.team, name: "마케팅", writable: true },
                     { space: spaces.project, name: "가을 캠페인", writable: true },
                 ],
             },
@@ -122,13 +122,13 @@ describe("드라이브의 시스템 도구", () =>
         expect(await call("drive.write", { space: spaces.project, path: "끼어들기.md", content: "?" }, research)).toEqual(missing);
     });
 
-    it("읽기만 하는 공간에 쓰면 거절하고 그 까닭을 알린다. 팀원 에이전트에게 팀 공간과 공용 공간이 그렇다", async () =>
+    it("읽기만 하는 공간에 쓰면 거절하고 그 까닭을 알린다. 에이전트에게 공용 공간이 그렇고, 팀원 에이전트는 자기 팀 공간에 쓴다", async () =>
     {
         const copy = await as(cast.copy);
         const denied = { ok: false, message: expect.stringContaining("쓸 수 없어요") };
 
-        expect(await call("drive.write", { space: spaces.team, path: "guide.md", content: "내 마음대로" }, copy)).toEqual(denied);
         expect(await call("drive.write", { space: "org", path: "notice.md", content: "모두 보세요" }, copy)).toEqual(denied);
+        expect(await call("drive.write", { space: spaces.team, path: "결과/조사.md", content: "근거 셋" }, copy)).toMatchObject({ ok: true, data: { version: 1 } });
         expect(await call("drive.write", { space: spaces.team, path: "guide.md", content: "톤은 다정하게" }, await as(cast.lead))).toMatchObject({ ok: true, data: { version: 1 } });
     });
 

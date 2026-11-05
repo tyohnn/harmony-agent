@@ -73,16 +73,15 @@ describe("드라이브 API", () =>
         expect(await writeDriveFile(spaces.project, { path: "notes.md", content: "끼어들기" }, research, config)).toBeUndefined();
         expect(await listSpace(spaces.team, research, config)).toBeUndefined();
         expect(await readDriveFile(spaces.project, "drafts/카피.md", research, config)).toBeUndefined();
-        expect(await writeDriveFile(spaces.team, { path: "guide.md", content: "내 마음대로" }, copy, config)).toEqual({ kind: "denied" });
         expect(await writeDriveFile(org, { path: "notice.md", content: "모두 보세요" }, copy, config)).toEqual({ kind: "denied" });
         expect(await writeDriveFile(spaces.team, { path: "guide.md", content: "톤은 다정하게" }, await sessionOf(cast.lead), config)).toMatchObject({ kind: "written" });
     });
 
-    it("세션은 그 배포가 읽을 수 있는 공간을 이름 · 쓸 수 있는지와 함께 받는다. 팀원 에이전트는 팀 공간을 읽기만 하고 프로젝트 공간에 쓴다", async () =>
+    it("세션은 그 배포가 읽을 수 있는 공간을 이름 · 쓸 수 있는지와 함께 받는다. 팀원 에이전트는 공용 공간을 읽기만 하고 팀 공간과 프로젝트 공간에 쓴다", async () =>
     {
         expect(await listSpaces(await sessionOf(cast.copy), config)).toEqual([
             { scope: org, name: "공용", writable: false },
-            { scope: spaces.team, name: "마케팅", writable: false },
+            { scope: spaces.team, name: "마케팅", writable: true },
             { scope: spaces.project, name: "가을 캠페인", writable: true },
         ]);
         expect((await listSpaces(await sessionOf(cast.research), config))?.map((space) => space.scope)).toEqual([org]);

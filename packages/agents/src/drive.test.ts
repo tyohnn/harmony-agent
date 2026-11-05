@@ -45,6 +45,7 @@ const roster: Roster = {
 const org: SpaceScope = { kind: "org" };
 const marketingSpace: SpaceScope = { kind: "team", teamId: "marketing" };
 const researchSpace: SpaceScope = { kind: "team", teamId: "research" };
+const designSpace: SpaceScope = { kind: "team", teamId: "design" };
 const campaignSpace: SpaceScope = { kind: "project", projectId: "campaign" };
 const legacySpace: SpaceScope = { kind: "project", projectId: "legacy" };
 
@@ -88,12 +89,17 @@ describe("드라이브 공간의 판정", () =>
         expect(canRead(roster, agent("조사"), marketingSpace)).toBe(false);
     });
 
-    it("팀 공간에는 팀의 사람과 팀장 에이전트가 쓰고, 다른 에이전트 팀원은 읽기만 한다. 지침과 틀은 팀 전체가 일하는 방식을 바꾼다", () =>
+    it("팀원 에이전트는 자기 팀 공간에 새 판을 쓴다. 팀의 사람과 팀장 에이전트도 쓴다", () =>
     {
         expect(canWrite(roster, user("민지"), marketingSpace)).toBe(true);
         expect(canWrite(roster, agent("마케팅팀장"), marketingSpace)).toBe(true);
-        expect(canWrite(roster, agent("카피"), marketingSpace)).toBe(false);
-        expect(canWrite(roster, agent("조사"), researchSpace)).toBe(false);
+        expect(canWrite(roster, agent("카피"), marketingSpace)).toBe(true);
+    });
+
+    it("에이전트는 다른 팀의 공간에는 쓰지 못한다", () =>
+    {
+        expect(canWrite(roster, agent("카피"), designSpace)).toBe(false);
+        expect(canWrite(roster, agent("조사"), marketingSpace)).toBe(false);
     });
 
     it("프로젝트 공간은 참여한 모든 팀의 팀원이 읽고 쓴다. 연 팀만의 것이 아니다", () =>
@@ -179,7 +185,7 @@ describe("읽을 수 있는 공간", () =>
     {
         expect(readableSpaces(roster, agent("카피"))).toEqual([
             { scope: org, writable: false },
-            { scope: marketingSpace, writable: false },
+            { scope: marketingSpace, writable: true },
             { scope: campaignSpace, writable: true },
         ]);
         expect(readableSpaces(roster, agent("마케팅팀장")).map((space) => space.writable)).toEqual([false, true, true]);

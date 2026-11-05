@@ -2,7 +2,7 @@ import { Schema } from "effect";
 
 import type { ChannelScope } from "./channel";
 import { validMemoryPath } from "./memory";
-import { inOrg, isOrgOwner, type Actor, type Roster, type Team } from "./team";
+import { inOrg, isOrgOwner, type Actor, type Roster } from "./team";
 import { isChannelMember, seesChannel } from "./visibility";
 
 /**
@@ -95,8 +95,6 @@ export const sameScope = (left: SpaceScope, right: SpaceScope): boolean =>
 
 export type { Roster } from "./team";
 
-const teamOf = (roster: Roster, teamId: string): Team | undefined => roster.teams.find((team) => team.id === teamId);
-
 /** 팀 · 프로젝트 공간이 짝을 이루는 채널. 공용 공간은 채널이 없다 */
 export const channelOfSpace = (space: SpaceScope): ChannelScope | undefined =>
 {
@@ -131,8 +129,8 @@ export const canRead = (roster: Roster, actor: Actor, space: SpaceScope): boolea
  * 그 공간에 쓸 수 있는가.
  *
  * - 공용 공간: 조직의 사람만. 모든 에이전트가 읽는 자리라 에이전트 하나가 쓴 것이 모두에게 번진다.
- * - 팀 공간: 팀의 사람과 팀장 에이전트. 다른 에이전트 팀원은 읽기만 한다. 지침과 틀은 팀 전체가 일하는 방식을 바꾼다.
- * - 프로젝트 공간: 그 프로젝트에 참여한 이 모두. 결과물을 쓰는 자리다.
+ * - 팀 · 프로젝트 공간: 그 채널의 구성원 모두. 팀 공간은 그 팀의 사람과 에이전트 팀원이 어디에나 쓴다(사람의 결정, 10a 의 「팀장만」을 바꿨다).
+ *   팀원이 결과를 쓸 자리가 없으면 홈 폴더에 써서 팀이 읽지 못한다. 프로젝트 공간은 그 프로젝트에 참여한 이 모두다.
  * - 공개 채널의 공간을 읽는 구성원 밖의 사람은 쓰지 못한다. 채널에 들어오면 쓴다.
  * - 조직의 소유자는 모든 공간에 쓴다.
  */
@@ -155,12 +153,7 @@ export const canWrite = (roster: Roster, actor: Actor, space: SpaceScope): boole
         return actor.type === "user";
     }
 
-    if (!isChannelMember(roster, channel, actor))
-    {
-        return false;
-    }
-
-    return channel.kind === "project" || actor.type === "user" || (space.kind === "team" && teamOf(roster, space.teamId)?.leadInstanceId === actor.instanceId);
+    return isChannelMember(roster, channel, actor);
 };
 
 /** 부른 이가 읽을 수 있는 공간 하나와, 그 공간에 쓸 수 있는지 */
