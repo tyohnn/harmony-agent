@@ -207,6 +207,24 @@ describe("세션 화면 상태", () =>
         expect(fold([started, said, { kind: "tasks.background", tasks: [shell] }, { kind: "session.failed", message: "끊겼어요" }]).background).toEqual([]);
     });
 
+    it("문맥의 항목별 크기는 마지막으로 온 것으로 바뀐다", () =>
+    {
+        const usage = (totalTokens: number) => ({
+            kind: "context.usage" as const,
+            totalTokens,
+            maxTokens: 1_000_000,
+            percentage: Math.round(totalTokens / 10_000),
+            categories: [{ id: "messages", name: "Messages", tokens: totalTokens, color: "blue", kind: "used" as const }],
+            mcpTools: [],
+            memoryFiles: [],
+            agents: [],
+        });
+        const view = fold([started, said, usage(18_000), usage(23_000)]);
+
+        expect(view.contextUsage?.totalTokens).toBe(23_000);
+        expect(view.contextUsage).not.toHaveProperty("kind");
+    });
+
     it("인스턴스가 메모리에 적으면 대화에 무엇을 적었는지 알림이 선다", () =>
     {
         const view = fold([started, said, { kind: "memory.written", paths: ["notes/user.md", "todo.md"] }]);

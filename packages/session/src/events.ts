@@ -110,6 +110,26 @@ export const SessionEvent = Schema.Union([
         tokens: Schema.Number,
     }),
     /**
+     * 차례가 끝날 때 SDK 에 물은 문맥의 항목별 크기(`query.getContextUsage()`, 클로드 코드의 `/context`). 세션 레일의 컨텍스트가 그린다.
+     * ⚠ 항목은 `kind` 로 가른다(`used` 는 창을 차지하고, `free` 는 남은 자리, `buffer` 는 압축 예비, `deferred` 는 창 밖의 도구 설명).
+     */
+    Schema.Struct({
+        kind: Schema.Literal("context.usage"),
+        totalTokens: Schema.Number,
+        maxTokens: Schema.Number,
+        percentage: Schema.Number,
+        categories: Schema.Array(Schema.Struct({
+            id: Schema.optionalKey(Schema.String),
+            name: Schema.String,
+            tokens: Schema.Number,
+            color: Schema.String,
+            kind: Schema.Literals(["used", "free", "buffer", "deferred"]),
+        })),
+        mcpTools: Schema.Array(Schema.Struct({ name: Schema.String, serverName: Schema.String, tokens: Schema.Number })),
+        memoryFiles: Schema.Array(Schema.Struct({ path: Schema.String, type: Schema.String, tokens: Schema.Number })),
+        agents: Schema.Array(Schema.Struct({ agentType: Schema.String, source: Schema.String, tokens: Schema.Number })),
+    }),
+    /**
      * 살아 있는 백그라운드 작업이 바뀌었다(SDK 의 `background_tasks_changed`). 목록 전체가 오고, 받으면 통째로 바꾼다.
      * 활동이 아닌 작업(`ambient`)은 어댑터가 뺀다.
      */

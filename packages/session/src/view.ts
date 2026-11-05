@@ -69,6 +69,8 @@ export interface QueuedMessage
 
 export type BackgroundTask = Extract<SessionEvent, { kind: "tasks.background" }>["tasks"][number];
 
+export type ContextUsage = Omit<Extract<SessionEvent, { kind: "context.usage" }>, "kind">;
+
 export interface SessionView
 {
     readonly status: SessionStatus;
@@ -86,6 +88,8 @@ export interface SessionView
     readonly lastOptions?: TurnOptions;
     /** 마지막 모델 호출이 읽은 문맥의 크기 */
     readonly contextTokens?: number;
+    /** 마지막으로 잰 문맥의 항목별 크기. 차례가 끝날 때마다 새로 온다 */
+    readonly contextUsage?: ContextUsage;
     readonly result?: SessionResult;
     readonly error?: string;
 }
@@ -215,6 +219,12 @@ export const reduce = (view: SessionView, event: SessionEvent): SessionView =>
             return completed(view, event);
         case "context.measured":
             return { ...view, contextTokens: event.tokens };
+        case "context.usage":
+        {
+            const { kind: _kind, ...usage } = event;
+
+            return { ...view, contextUsage: usage };
+        }
         case "tasks.background":
             return { ...view, background: event.tasks };
         case "memory.written":
