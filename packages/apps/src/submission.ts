@@ -90,11 +90,29 @@ export interface AppListing
     readonly slug: string;
     readonly publisherId: string;
     readonly versionId: string;
+    /**
+     * 검사를 지나 모델과 화면에 보이는 도구의 이름. 게시할 때의 스캔에서 정하고, 하루 한 번 다시 스캔해 검사를 지난 새 도구만 더한다(ChatGPT 의
+     * 일일 스캔과 같다). 없으면 거르지 않는다
+     */
+    readonly approvedTools?: ReadonlyArray<string>;
     readonly publishedAt: string;
     readonly updatedAt: string;
 }
 
 export type NewAppListing = Omit<AppListing, "updatedAt" | "publishedAt"> & { readonly now: string };
+
+/**
+ * 다시 스캔한 도구로 보일 도구를 고친다. 검사(제목 · 세 힌트)를 지난 새 도구는 더하고, 걸린 새 도구는 보류하며, 서버에서 빠진 도구는 뺀다.
+ * 이미 보이던 도구는 이번에 걸려도 그대로 둔다(게시한 판의 약속을 깨지 않는다).
+ */
+export const approveTools = (approved: ReadonlyArray<string>, scanned: ReadonlyArray<{ readonly name: string }>, flagged: ReadonlySet<string>): { readonly approved: ReadonlyArray<string>; readonly held: ReadonlyArray<string> } =>
+{
+    const present = new Set(scanned.map((tool) => tool.name));
+    const kept = approved.filter((name) => present.has(name));
+    const fresh = scanned.map((tool) => tool.name).filter((name) => !approved.includes(name));
+
+    return { approved: [...kept, ...fresh.filter((name) => !flagged.has(name))], held: fresh.filter((name) => flagged.has(name)) };
+};
 
 export type ReviewRead = { readonly ok: true; readonly value: ReviewInfo } | { readonly ok: false; readonly reason: string };
 

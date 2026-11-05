@@ -10,7 +10,7 @@ import type { Member } from "./team";
  *    장부의 줄(배포 · 구독)이나 서명한 열쇠에서 조직을 읽고, 어느 길로 들어왔는지(`via`)만 적는다.
  * ⚠ 조직을 고르는 쿠키는 고를 뿐이다. 쿠키의 조직이 소속에 없으면 첫 소속으로 들어가고, 바꾸는 창구는 구성원이 아닌 조직을 거절한다.
  */
-export type SystemPath = "schedule" | "channel-day" | "hook" | "app-event" | "app-key" | "download" | "oauth-metadata";
+export type SystemPath = "schedule" | "channel-day" | "hook" | "app-event" | "app-key" | "download" | "oauth-metadata" | "app-store";
 
 export type MemberRole = Member["role"];
 

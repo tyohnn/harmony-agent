@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { BundleRead } from "./bundle";
-import { addedPermissions, checksPass, firstReview, move, needsReviewer, readReviewInfo, skillFindings, submissionChecks } from "./submission";
+import { addedPermissions, approveTools, checksPass, firstReview, move, needsReviewer, readReviewInfo, skillFindings, submissionChecks } from "./submission";
 
 /**
  * 제출 · 심사 · 게시(7c-3)의 규칙.
@@ -117,5 +117,13 @@ describe("1차 검토", () =>
         const checks = submissionChecks({ read, skillFiles: {}, connector: { verified: true, platform: false }, scan: { reachable: true, issues: [] } });
 
         expect(firstReview({ read, checks, toolCount: 2 })).toBe("첫 판이에요. 새로 청하는 권한: conversation.read. 도구 2개 · 스킬 0개예요. 검사를 모두 지났어요. 테스트 케이스대로 써 보고 승인해도 좋아요.");
+    });
+});
+
+describe("보일 도구", () =>
+{
+    it("다시 스캔에서 검사를 지난 새 도구는 더하고, 걸린 새 도구는 보류하며, 서버에서 빠진 도구는 뺀다", () =>
+    {
+        expect(approveTools(["list", "gone"], [{ name: "list" }, { name: "add" }, { name: "wipe" }], new Set(["wipe", "list"]))).toEqual({ approved: ["list", "add"], held: ["wipe"] });
     });
 });
