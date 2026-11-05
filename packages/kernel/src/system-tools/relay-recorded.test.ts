@@ -9,7 +9,7 @@ import { Result, Schema } from "effect";
 import { afterAll, describe, expect, it, vi } from "vitest";
 
 import { channelInfo } from "../channel-context";
-import { daySessions } from "../channel-session";
+import { channelSession } from "../channel-session";
 import { postToChannel } from "../channels";
 import { findRoot, localConfig } from "../config";
 import { createAgent, hire } from "../instances";
@@ -24,8 +24,8 @@ import { sdkToolName } from "./registry";
  *
  * - `20261105-101839` 카피의 스레드 세션. `coordinator_send` 로 팀장에게 말을 전했다(차례 1). 팀장이 `thread_send` 로 돌려보낸 답을
  *   받은 둘째 차례도 같은 녹취에 있다.
- * - `20261105-101844` 팀장의 그날 채널 세션. 카피가 전한 말로 열렸고, 리서처에게 `thread_open` 으로 새 스레드를 열어 조사를 맡긴 뒤
- *   카피의 스레드에 `thread_send` 로 맡겼다고 돌려보냈다.
+ * - `20261105-101844` 팀장의 채널 세션(뜰 때는 그날 채널 세션이었다). 카피가 전한 말로 열렸고, 리서처에게 `thread_open` 으로 새 스레드를 열어
+ *   조사를 맡긴 뒤 카피의 스레드에 `thread_send` 로 맡겼다고 돌려보냈다. 채널마다 하나가 된 뒤(10c-5)에도 재생은 같은 말로 이 차례를 찾는다.
  * - `20261105-101852` 팀장이 연 리서처의 스레드 세션. 위임장에 사슬의 꼬리표(두 번째로 전한 말)가 실렸다. 팀 공간에 결과를 쓰려던
  *   `drive_write` 는 팀원이라 거절됐다.
  *
@@ -196,14 +196,22 @@ describe("실물 녹취 · 팀원이 코디네이터에게 전하고 코디네�
         await vi.waitFor(() => expect(replayed(copySession).some((event) => event.kind === "session.finished")).toBe(true));
 
         const info = await channelInfo(scope, config);
-        const [day] = info === undefined ? [] : await daySessions(info, config);
+        const day = info === undefined ? undefined : await channelSession(info, config);
+        // ⚠ 카피의 차례가 끝나면 그 알림으로 채널 세션이 한 번 더 돈다. 여기서는 카피가 전한 말로 연 첫 차례만 본다
+        const firstTurn = (): ReadonlyArray<SessionEvent> =>
+        {
+            const events = replayed(day?.id ?? "");
+            const end = events.findIndex((event) => event.kind === "session.finished");
+
+            return end < 0 ? events : events.slice(0, end + 1);
+        };
 
         await vi.waitFor(() => expect(replayed(day?.id ?? "").some((event) => event.kind === "session.finished")).toBe(true));
         vi.unstubAllEnvs();
 
         expect(day).toMatchObject({ instanceId: lead, header: { channel: { key: `team:${scope.teamId}` } } });
-        expect(replayed(day?.id ?? "")[0]).toMatchObject({ kind: "user.said", text: send?.input.text, relay: { via: "coordinator.send", from: { instanceId: copy, name: "카피" }, threadId: posted.kind === "posted" ? posted.id : "", hops: 1 } });
-        expect(replayed(day?.id ?? "").filter((event) => event.kind === "tool.called").map((event) => (event.kind === "tool.called" ? event.name : ""))).toEqual(["Bash", "mcp__os__thread_open", "mcp__os__thread_send"]);
+        expect(firstTurn()[0]).toMatchObject({ kind: "user.said", text: send?.input.text, relay: { via: "coordinator.send", from: { instanceId: copy, name: "카피" }, threadId: posted.kind === "posted" ? posted.id : "", hops: 1 } });
+        expect(firstTurn().filter((event) => event.kind === "tool.called").map((event) => (event.kind === "tool.called" ? event.name : ""))).toEqual(["Bash", "mcp__os__thread_open", "mcp__os__thread_send"]);
         expect(fold(replayed(copySession)).turns.filter((turn) => turn.kind === "notice").map((turn) => (turn.kind === "notice" ? turn.text : ""))).toContain("팀장에게 전했어요");
     });
 });

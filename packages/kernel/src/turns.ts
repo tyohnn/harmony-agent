@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import { audienceOf } from "@os-playground/agents";
-import { fold, splitTurns, type Relay, type TurnOptions } from "@os-playground/session";
+import { fold, type ChannelInbound, type Relay, type TurnOptions } from "@os-playground/session";
 
 import { seatOf } from "./access";
 import { appTurn } from "./app-turn";
@@ -13,8 +13,9 @@ import { ensureTenant, personOf, type KernelConfig, type KernelMode } from "./co
 import { definitionOptions } from "./instances";
 import { pullMemory, pushMemory, type MemoryLayout } from "./memory-sync";
 import { runReal } from "./real";
-import { findRecording, openRecorder } from "./recordings";
+import { openRecorder, recordedTurn } from "./recordings";
 import { briefingFor } from "./channel-briefing";
+import { wakeOnNotes } from "./channel-session";
 import { recordThreadTurn } from "./channel-wake";
 import { bindingOf, contextOf, live, loadSession, persister, placesOf, sdkVersion, type LiveSession, type PreparedMessage, type QueuedItem, type TurnHandle } from "./registry";
 import { runReplay } from "./replay";
@@ -43,6 +44,8 @@ import { prepareWorkspace } from "./workspace";
  *    다음 차례는 그 뒤 다른 세션에 새로 온 말이다. `channel.briefed` 로 남기고 실물 차례의 모델 입력 맨 앞에 붙인다.
  * ⚠ **에이전트가 전한 말은 꼬리표(`relay`)를 달고 간다**(10c-4). 대기열에 서도 꼬리표가 남아 그 말로 시작한 차례가 사슬을 잇는다.
  * ⚠ **창의 사람이 보낸 말은 보낸 이(`by`)를 단다**(12b). 그 말로 시작한 차례의 승인은 그 사람만 한다(`registry.ts` 의 `answer`).
+ * ⚠ **코디네이터의 채널 세션(10c-5)은 차례가 끝난 뒤 대기열이 비었으면 그동안 쌓인 스레드 끝 알림으로 한 번 더 깨운다**(`wakeOnNotes`). 재생은
+ *    세션의 첫 말이 아니라 차례마다 같은 말의 녹취 차례를 찾는다(`findTurn`).
  */
 export interface OutgoingMessage
 {
@@ -52,6 +55,8 @@ export interface OutgoingMessage
     readonly excerpts?: ReadonlyArray<string>;
     /** 에이전트가 시스템 도구로 전한 말이면 그 꼬리표. 사람의 말에는 없다 */
     readonly relay?: Relay;
+    /** 사람이 채널에서 남겨 코디네이터의 채널 세션에 보내는 말이면 그 스레드와 사람(10c-5) */
+    readonly inbound?: ChannelInbound;
 }
 
 /** 말을 보낸 사람. 창의 사람이 보낸 말에만 싣고, 에이전트가 전한 말에는 싣지 않는다(그 차례는 사람이 시작하지 않았다) */
@@ -69,6 +74,7 @@ const prepare = (session: LiveSession, message: OutgoingMessage, config: KernelC
         excerpts: message.excerpts ?? [],
         ...(message.relay === undefined ? {} : { relay: message.relay }),
         ...(by === undefined ? {} : { by }),
+        ...(message.inbound === undefined ? {} : { inbound: message.inbound }),
     };
 };
 
@@ -78,16 +84,15 @@ const sdkSessionOf = (session: LiveSession): string | undefined =>
 
 const replayTurn = async (session: LiveSession, config: KernelConfig, context: RunContext, index: number): Promise<void> =>
 {
-    const recording = findRecording(session.prompt, session.places);
+    const said = session.events.flatMap((timed) => (timed.event.kind === "user.said" ? [timed.event.text] : []));
+    const turn = recordedTurn({ prompt: session.prompt, places: session.places, said, ...(session.channel === undefined ? {} : { channel: session.channel }) }, index);
 
-    if (recording === undefined)
+    if (turn === "missing")
     {
         context.emit({ kind: "session.failed", message: "이 말의 녹취가 없어요. 실물 모드(KERNEL_MODE=real)로 한 번 돌려 녹취를 남겨 주세요." });
 
         return;
     }
-
-    const turn = splitTurns(recording)[index];
 
     if (turn === undefined || turn.said.trim() !== context.prompt.trim())
     {
@@ -132,6 +137,7 @@ const runTurn = (session: LiveSession, config: KernelConfig, message: PreparedMe
         ...(message.excerpts.length === 0 ? {} : { excerpts: message.excerpts }),
         ...(message.relay === undefined ? {} : { relay: message.relay }),
         ...(message.by === undefined ? {} : { by: message.by }),
+        ...(message.inbound === undefined ? {} : { inbound: message.inbound }),
     });
 
     const instance = session.instance;
@@ -146,7 +152,7 @@ const runTurn = (session: LiveSession, config: KernelConfig, message: PreparedMe
             layout = await pullMemory(instance.record, audience, config);
         }
 
-        const briefing = instance === undefined ? undefined : await briefingFor(session, await systemToolNames(instance.record.id, config), config).catch((error: unknown) =>
+        const briefing = instance === undefined ? undefined : await briefingFor(session, await systemToolNames(session.id, instance.record.id, config), config).catch((error: unknown) =>
         {
             console.error(`[kernel] 채널 브리핑을 짓지 못했어요(${session.id})`, error);
 
@@ -225,10 +231,10 @@ const runTurn = (session: LiveSession, config: KernelConfig, message: PreparedMe
         }
     };
 
-    // ⚠ 채널 스레드의 차례가 답으로 끝나면 그날 일지에 한 줄을 쓴다. 코디네이터는 깨우지 않는다. 실패해도 세션은 그대로 간다
+    // ⚠ 채널 스레드의 차례가 끝나면 그날 일지에 한 줄을 쓰고 코디네이터의 채널 세션에 알린다(10c-5). 멈춘 차례는 알리지 않는다. 실패해도 세션은 그대로 간다
     const settleThread = async (): Promise<void> =>
     {
-        if (abort.signal.aborted || !session.events.slice(start).some((timed) => timed.event.kind === "session.finished"))
+        if (abort.signal.aborted || !session.events.slice(start).some((timed) => timed.event.kind === "session.finished" || timed.event.kind === "session.failed"))
         {
             return;
         }
@@ -254,6 +260,14 @@ const runTurn = (session: LiveSession, config: KernelConfig, message: PreparedMe
             if (next !== undefined)
             {
                 runTurn(session, config, next, next.queueId);
+
+                return;
+            }
+
+            // ⚠ 코디네이터의 채널 세션이면 이 차례가 도는 동안 쌓인 스레드 끝 알림을 한 차례로 넘긴다(10c-5)
+            if (session.channel !== undefined)
+            {
+                void wakeOnNotes(session.channel, session.id, config).catch((error: unknown) => console.error(`[kernel] 채널 세션을 깨우지 못했어요(${session.id})`, error));
             }
         });
 };
@@ -266,7 +280,7 @@ export interface StartedSession
 
 /**
  * 세션을 어디에 묶어 여는지. 프로젝트의 스레드로, 채널 스레드의 뿌리 메시지 아래로, 또는 인스턴스로(그 정의의 버전을 고정해) 연다.
- * 코디네이터의 채널 세션(10c-4)이면 `channel` 에 그 채널과 날짜를 주고, 세션 기록의 머리에 적는다.
+ * 코디네이터의 채널 세션(10c-5)이면 `channel` 에 그 채널을 주고, 세션 기록의 머리에 적는다.
  */
 export interface StartOptions
 {
@@ -275,15 +289,16 @@ export interface StartOptions
     readonly instanceId?: string;
     readonly agentId?: string;
     readonly agentVersion?: number;
-    readonly channel?: { readonly key: string; readonly day: string };
+    readonly channel?: { readonly key: string };
     readonly title?: string;
 }
 
-export const startSession = async (message: OutgoingMessage, config: KernelConfig, options: StartOptions = {}): Promise<StartedSession> =>
+/** 세션을 연다. 차례는 돌리지 않는다. 머리의 첫 말은 `prompt` 다 */
+const openSession = async (prompt: string, config: KernelConfig, options: StartOptions): Promise<LiveSession> =>
 {
     const id = randomUUID();
     const now = new Date();
-    const header = { kind: "header", version: 1, prompt: message.text, model: config.model, recordedAt: now.toISOString(), sdkVersion: sdkVersion(config.root) } as const;
+    const header = { kind: "header", version: 1, prompt, model: config.model, recordedAt: now.toISOString(), sdkVersion: sdkVersion(config.root) } as const;
 
     await ensureTenant(config);
 
@@ -304,10 +319,11 @@ export const startSession = async (message: OutgoingMessage, config: KernelConfi
         tenantId: config.tenantId,
         seat,
         mode: config.mode,
-        prompt: message.text,
+        prompt,
         places,
         home: record.instanceId !== undefined,
         ...(instance === undefined ? {} : { instance }),
+        ...(channel === undefined ? {} : { channel: channel.key }),
         startedAt: now.getTime(),
         events: [],
         listeners: new Set(),
@@ -319,31 +335,55 @@ export const startSession = async (message: OutgoingMessage, config: KernelConfi
     };
 
     live().set(id, session);
-    runTurn(session, config, prepare(session, message, config));
 
-    return { id, mode: config.mode };
+    return session;
 };
 
-/** 인스턴스로 세션을 연다. 그 배포의 컴퓨터를 세우고(멈춰 있으면 이어 쓴다) 정의의 지금 버전을 세션에 고정한다. 없는 인스턴스면 `undefined` */
-export const startInstanceSession = async (
-    instanceId: string,
-    message: OutgoingMessage,
-    config: KernelConfig,
-    options: Pick<StartOptions, "projectId" | "threadId" | "channel" | "title"> = {},
-): Promise<StartedSession | undefined> =>
+export const startSession = async (message: OutgoingMessage, config: KernelConfig, options: StartOptions = {}): Promise<StartedSession> =>
+{
+    const session = await openSession(message.text, config, options);
+
+    runTurn(session, config, prepare(session, message, config));
+
+    return { id: session.id, mode: config.mode };
+};
+
+type InstanceOptions = Pick<StartOptions, "projectId" | "threadId" | "channel" | "title">;
+
+/** 인스턴스로 열 때의 묶음. 그 배포의 컴퓨터를 세우고(멈춰 있으면 이어 쓴다) 정의의 지금 버전을 고정한다. 없는 인스턴스면 `undefined` */
+const instanceOptions = async (instanceId: string, config: KernelConfig, options: InstanceOptions): Promise<StartOptions | undefined> =>
 {
     const instance = await config.store.getInstance(config.tenantId, instanceId);
     const agent = instance === undefined ? undefined : await config.store.getAgent(config.tenantId, instance.agentId);
 
-    if (instance !== undefined && agent !== undefined)
+    if (instance === undefined || agent === undefined)
     {
-        // ⚠ 컴퓨터를 세우지 못해도 세션은 연다. 로컬 어댑터는 홈 폴더를 그대로 쓰므로 일할 자리는 이미 있다
-        await startComputer(instanceId, config).catch((error: unknown) => console.error(`[kernel] 배포의 컴퓨터를 세우지 못했어요(${instanceId})`, error));
+        return undefined;
     }
 
-    return instance === undefined || agent === undefined
-        ? undefined
-        : startSession(message, config, { ...options, instanceId, agentId: agent.id, agentVersion: instance.agentVersion ?? agent.version });
+    // ⚠ 컴퓨터를 세우지 못해도 세션은 연다. 로컬 어댑터는 홈 폴더를 그대로 쓰므로 일할 자리는 이미 있다
+    await startComputer(instanceId, config).catch((error: unknown) => console.error(`[kernel] 배포의 컴퓨터를 세우지 못했어요(${instanceId})`, error));
+
+    return { ...options, instanceId, agentId: agent.id, agentVersion: instance.agentVersion ?? agent.version };
+};
+
+/** 인스턴스로 세션을 연다. 그 배포의 컴퓨터를 세우고 정의의 지금 버전을 세션에 고정한다. 없는 인스턴스면 `undefined` */
+export const startInstanceSession = async (instanceId: string, message: OutgoingMessage, config: KernelConfig, options: InstanceOptions = {}): Promise<StartedSession | undefined> =>
+{
+    const bound = await instanceOptions(instanceId, config, options);
+
+    return bound === undefined ? undefined : startSession(message, config, bound);
+};
+
+/**
+ * 인스턴스로 세션을 열기만 하고 차례는 돌리지 않는다. 코디네이터의 채널 세션(10c-5)이 첫 말보다 스레드 끝 알림을 먼저 받을 때 쓴다.
+ * 머리의 첫 말은 비어 있고, 재생은 차례마다 같은 말로 녹취를 찾는다. 없는 인스턴스면 `undefined` 다.
+ */
+export const openInstanceSession = async (instanceId: string, config: KernelConfig, options: InstanceOptions = {}): Promise<StartedSession | undefined> =>
+{
+    const bound = await instanceOptions(instanceId, config, options);
+
+    return bound === undefined ? undefined : { id: (await openSession("", config, bound)).id, mode: config.mode };
 };
 
 export type SendResult = "sent" | "queued" | "missing";
@@ -379,6 +419,7 @@ export const sendMessage = async (id: string, message: OutgoingMessage, config: 
         ...(item.excerpts.length === 0 ? {} : { excerpts: item.excerpts }),
         ...(item.relay === undefined ? {} : { relay: item.relay }),
         ...(item.by === undefined ? {} : { by: item.by }),
+        ...(item.inbound === undefined ? {} : { inbound: item.inbound }),
     });
 
     return "queued";

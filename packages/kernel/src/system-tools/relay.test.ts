@@ -6,7 +6,7 @@ import { blankConfig, type ChannelScope } from "@os-playground/agents";
 import type { Relay, SessionEvent } from "@os-playground/session";
 
 import { channelInfo } from "../channel-context";
-import { daySessions } from "../channel-session";
+import { channelSession } from "../channel-session";
 import type { KernelConfig } from "../config";
 import { listInbox } from "../inbox";
 import { createAgent, hire } from "../instances";
@@ -109,18 +109,18 @@ afterAll(() => temp.cleanup());
 
 describe("코디네이터에게 전하기(coordinator.send)", () =>
 {
-    it("스레드의 에이전트가 보내면 코디네이터의 그날 채널 세션이 열리고, 그 말이 보낸 이 · 보낸 스레드 · 사슬의 꼬리표와 보낸 차례의 고른 것을 달고 선다", async () =>
+    it("스레드의 에이전트가 보내면 코디네이터의 채널 세션이 열리고, 그 말이 보낸 이 · 보낸 스레드 · 사슬의 꼬리표와 보낸 차례의 고른 것을 달고 선다", async () =>
     {
         const marketing = scope(scopes.marketing);
         const thread = await threadSession(marketing, cast.copy, { text: "가을 카피 정리해 줘", options: { model: "haiku-5.5" } });
         const outcome = await call("coordinator.send", { text: "근거 자료가 필요해요" }, { sessionId: thread.sessionId, instanceId: cast.copy });
         const sessionId = String(data(outcome).sessionId);
         const info = await channelInfo(marketing, config);
-        const days = info === undefined ? [] : await daySessions(info, config);
+        const record = info === undefined ? undefined : await channelSession(info, config);
 
         expect(outcome).toEqual({ ok: true, data: { channel: keyOf(marketing), to: "팀장", sessionId, queued: false, left: 2 } });
-        expect(days.map((record) => record.id)).toEqual([sessionId]);
-        expect(days[0]?.instanceId).toBe(cast.lead);
+        expect(record?.id).toBe(sessionId);
+        expect(record?.instanceId).toBe(cast.lead);
         expect(eventsOf(sessionId)[0]).toEqual({
             kind: "user.said",
             text: "근거 자료가 필요해요",
@@ -129,15 +129,17 @@ describe("코디네이터에게 전하기(coordinator.send)", () =>
         });
     });
 
-    it("같은 날 다시 보내면 같은 채널 세션에 이어진다", async () =>
+    it("다시 보내면 같은 채널 세션에 이어지고, 코디네이터의 답이 설 곳은 보낸 스레드다", async () =>
     {
         const marketing = scope(scopes.marketing);
         const thread = await threadSession(marketing, cast.research);
         const outcome = await call("coordinator.send", { text: "출처 둘을 찾았어요" }, { sessionId: thread.sessionId, instanceId: cast.research });
         const info = await channelInfo(marketing, config);
+        const record = info === undefined ? undefined : await channelSession(info, config);
+        const relayed = eventsOf(record?.id ?? "").flatMap((event) => (event.kind === "user.said" || event.kind === "user.queued" ? [event.relay?.threadId] : []));
 
-        expect(data(outcome)).toMatchObject({ to: "팀장" });
-        expect((info === undefined ? [] : await daySessions(info, config)).map((record) => record.id)).toEqual([data(outcome).sessionId]);
+        expect(data(outcome)).toMatchObject({ to: "팀장", sessionId: record?.id });
+        expect(relayed).toContain(thread.messageId);
     });
 
     it("채널 스레드가 아닌 세션 · 코디네이터가 없는 채널 · 코디네이터 자신은 보내지 못하고 고칠 길을 알린다", async () =>

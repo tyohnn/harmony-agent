@@ -1,46 +1,40 @@
-import { appendDigestLine, channelDay, digestLine, digestPath, latestRunIn, localDay, threadHref, threadTitle, type ChannelMessage, type FileAuthor, type RunOutcome, type SessionRecord, type WrittenFile } from "@os-playground/agents";
-import type { SessionEvent, TurnOptions } from "@os-playground/session";
+import { appendDigestLine, clipTokens, digestLine, digestPath, localDay, NOTE_REPLY_LIMIT, noteEnding, threadHref, threadTitle, type ChannelMessage, type FileAuthor, type ThreadClosure, type WrittenFile } from "@os-playground/agents";
+import type { SessionEvent } from "@os-playground/session";
 
-import { allChannels, channelRhythm, readChannelFile, threadOfSession, timelineOf, writeChannelFile, type ChannelInfo, type Timeline } from "./channel-context";
-import { sendToDay } from "./channel-session";
-import type { KernelConfig } from "./config";
-import { wakeByEvent, type EventResult } from "./wake";
+import { channelInfo, channelRhythm, readChannelFile, threadLines, threadOfSession, timelineOf, writeChannelFile, type ChannelInfo, type Timeline } from "./channel-context";
+import { channelStanding } from "./channel-access";
+import { noteToChannel, type NoteDelivery } from "./channel-session";
+import { personOf, type KernelConfig } from "./config";
 
 /**
- * 채널의 하루(10c-4). 스레드의 차례가 끝나면 커널이 그날 일지에 한 줄만 덧붙이고, 하루가 끝나면 그날 일지를 정리하는 차례를 코디네이터의
- * 채널 세션에 보낸다(`docs/decisions/2026-11-05-채널의-컨텍스트는-코디네이터와-멘션-스레드로-짠다.md` 「다시 정한 것」).
+ * 스레드가 끝났을 때(10c-5). 스레드의 에이전트가 `thread.done` 을 부르거나 사람이 스레드 칸에서 「완료」를 누르면 스레드가 끝난다. 그때 커널이 그날
+ * 일지에 한 줄을 쓰고, 코디네이터의 채널 세션에 곧바로 알린다(`docs/decisions/2026-11-05-채널의-컨텍스트는-코디네이터와-멘션-스레드로-짠다.md`
+ * 「다시 정한 것 2」).
  *
- * ⚠ **스레드가 끝나도 코디네이터를 깨우지 않는다.** 그날 일지(`.channel/요약/<날짜>.md`)에 때 · 스레드 제목(링크) · 에이전트 · 그 차례에
- *    드라이브에 쓴 파일 한 줄만 쓰고 모델을 부르지 않는다. 스레드의 상세는 장부의 메시지가 원본이라 스레드 파일도 쓰지 않는다. 스레드의
- *    결과로 남길 파일은 그 스레드의 에이전트가 드라이브 도구로 쓴다.
- * ⚠ **일지의 판은 그 스레드의 세션이 쓴 것으로 남긴다.** 팀원 에이전트는 팀 공간에 쓰지 못하지만 일지의 줄은 에이전트가 고른 글이 아니라
- *    세션의 기록이라 드라이브의 판정을 지나지 않는다. 요약(`.channel/요약.md`)은 코디네이터만 `summary.update` 로 쓴다.
- * ⚠ **하루 끝 정리는 그날 채널 세션의 마지막 차례다.** 깨우기는 8단계의 `wakeByEvent` 로 실행을 먼저 잡고(사건 번호
- *    `channel/<채널>/daily/<날짜>`, 하루 한 번), 말은 채널 세션(`channel-session.ts`)이 받는다. 그날 채널 세션이 있으면 잇고 없으면 연다.
- *    말은 늘 같아서 재생이 같은 말로 녹취를 찾고, 재료(채널 · 요약 · 그날 일지)는 브리핑이 싣는다.
- * ⚠ 채널 세션이 끝나도 아무것도 다시 깨우지 않는다. 그래서 깨우기의 고리가 서지 않는다.
- * ⚠ 그날 일지가 없는 채널과 코디네이터가 없는 채널은 하루 끝에 깨우지 않는다. 주간 묶음(`요약/<연도>-W<주>.md`)은 아직 없다.
+ * ⚠ **중간 차례는 아무것도 하지 않는다.** 사람에게 되묻거나 아직 하는 중인 차례가 끝나도 코디네이터에게 알리지 않고 일지에도 쓰지 않는다.
+ * ⚠ **에이전트가 끝낸 스레드는 그 차례가 끝날 때 알린다.** 마지막 답이 `thread.done` 뒤에 오기 때문이다. 알림에는 스레드 · 팀원 · 결과 줄 · 마지막 답
+ *    (길면 줄인 것)을 싣고, 그 차례가 실패로 끝났으면 실패의 까닭을 싣는다. 사람이 「완료」를 누르면 그 자리에서 알린다.
+ * ⚠ 알림은 채널 세션이 쉬고 있으면 곧바로 깨우고, 돌고 있으면 그 차례가 끝난 뒤 쌓인 알림을 한 차례로 넘긴다(`channel-session.ts`). 코디네이터가 끝낸
+ *    스레드(코디네이터의 옛 스레드 세션)는 알리지 않는다. 그래서 깨우기의 고리가 서지 않는다.
+ * ⚠ **일지는 색인이다.** 그날 일지(`.channel/요약/<날짜>.md`)에 때 · 스레드 제목(링크) · 끝낸 이 · 결과 · 그 스레드에 드라이브에 쓴 파일 한 줄만 쓰고
+ *    모델을 부르지 않는다. 하루 끝 정리는 없다. 요약은 코디네이터가 평소 차례에서 고친다.
+ * ⚠ **일지의 판은 끝낸 이가 쓴 것으로 남긴다.** 에이전트가 끝냈으면 그 세션, 사람이 끝냈으면 그 사람이다. 팀원 에이전트는 팀 공간에 쓰지 못하지만
+ *    일지의 줄은 에이전트가 고른 글이 아니라 커널의 기록이라 드라이브의 판정을 지나지 않는다.
  */
-export const DAILY_TEXT = [
-    "채널의 하루가 끝났다. 브리핑의 그날 일지를 읽고 mcp__os__summary_update 로 그 채널의 요약(.channel/요약.md)을 통째로 고쳐 쓴다.",
-    "요약에는 목표 · 진행 중인 일 · 결정 · 열린 질문과 최근 며칠의 일지 색인만 2천 토큰 안에서 두고, 끝난 일은 빼서 일지에만 남긴다. 스레드의 상세가 필요하면 일지의 링크에 있는 thread 번호로 mcp__os__channel_read 를 부른다.",
-].join("\n");
-
-/** 채널의 하루가 끝나 코디네이터의 채널 세션을 깨우는 사건의 번호 */
-export const dailyWakeId = (channel: string, day: string): string => `channel/${channel}/daily/${day}`;
-
-/** 끝난 차례 하나를 일지에 쓴 기록 */
+/** 끝난 스레드를 일지와 알림으로 넘긴 기록 */
 export interface ThreadRecord
 {
     readonly info: ChannelInfo;
     readonly root: ChannelMessage;
-    readonly session: SessionRecord;
+    readonly closure: ThreadClosure;
     readonly title: string;
     /** 그 줄이 든 채널의 날짜 */
     readonly day: string;
     readonly digestPath: string;
     /** 일지에 더한 줄. 하루 상한을 넘어 더하지 못했으면 없다 */
     readonly added?: string;
+    /** 코디네이터의 채널 세션에 넘긴 알림. 코디네이터가 없거나 코디네이터가 끝냈으면 없다 */
+    readonly noted?: NoteDelivery;
 }
 
 type Timed = Timeline["events"][number];
@@ -84,11 +78,9 @@ const lastTurn = (events: ReadonlyArray<Timed>): ReadonlyArray<Timed> =>
     return events.slice(starts.at(-1) ?? 0);
 };
 
-/** 일지에 쓴 이. 배포가 연 세션이면 그 세션, 사람이 연 세션이면 연 사람이다. 둘 다 아니면(12단계 전의 사람의 세션) 쓰지 않는다 */
-const authorOf = (session: SessionRecord): FileAuthor | undefined =>
-    session.instanceId !== undefined
-        ? { type: "session_actor", sessionId: session.id, instanceId: session.instanceId }
-        : session.openedBy === undefined ? undefined : { type: "user_actor", userId: session.openedBy };
+/** 그 차례에서 `thread.done` 이 성공했는가 */
+const doneIn = (events: ReadonlyArray<SessionEvent>): boolean =>
+    events.some((event) => event.kind === "tool.called" && event.name === "mcp__os__thread_done" && events.some((each) => each.kind === "tool.returned" && each.toolUseId === event.toolUseId && !each.isError));
 
 const CONFLICT_RETRIES = 3;
 
@@ -118,107 +110,133 @@ const appendToDigest = async (info: ChannelInfo, day: string, line: string, auth
     return undefined;
 };
 
+/** 같은 파일의 여러 판은 마지막 판 하나로 적는다 */
+const latestFiles = (files: ReadonlyArray<WrittenFile>): ReadonlyArray<WrittenFile> =>
+    [...new Map(files.map((file) => [`${file.space}/${file.path}`, file] as const)).values()];
+
+/** 끝난 스레드를 그날 일지에 한 줄로 쓰고 코디네이터의 채널 세션에 알린다 */
+const finishThread = async (
+    thread: { readonly info: ChannelInfo; readonly root: ChannelMessage },
+    closure: ThreadClosure,
+    end: { readonly agent: string; readonly by?: string; readonly reply?: string; readonly error?: string; readonly files: ReadonlyArray<WrittenFile>; readonly author: FileAuthor },
+    config: KernelConfig,
+    now: Date,
+): Promise<ThreadRecord> =>
+{
+    const { info, root } = thread;
+    const rhythm = await channelRhythm(info.scope, config);
+    const title = threadTitle(root.text, info.roster.map((member) => member.name));
+    const day = localDay(now, rhythm.timezone);
+    const line = digestLine({ at: now, channel: info.key, title, agent: end.by ?? end.agent, href: threadHref(info.scope, root.id), result: closure.result, files: latestFiles(end.files), failed: end.error !== undefined }, rhythm.timezone);
+    const added = await appendToDigest(info, day, line, end.author, config, now);
+    const byCoordinator = closure.by.type === "instance" && closure.by.instanceId === info.coordinator?.instanceId;
+    const noted = info.coordinator === undefined || byCoordinator
+        ? undefined
+        : await noteToChannel(info, {
+            at: closure.at,
+            threadId: root.id,
+            title,
+            agent: end.agent,
+            line,
+            ...(closure.result === "" ? {} : { result: closure.result }),
+            ...(end.by === undefined ? {} : { by: end.by }),
+            ...(end.reply === undefined ? {} : { reply: end.reply }),
+            ...(end.error === undefined ? {} : { error: end.error }),
+        }, config);
+
+    return { info, root, closure, title, day, digestPath: digestPath(day), ...(added === undefined ? {} : { added }), ...(noted === undefined ? {} : { noted }) };
+};
+
 /**
- * 스레드 세션의 차례가 끝났을 때 부른다. 마지막 차례를 그날 일지에 한 줄로 쓴다. 채널 스레드의 세션이 아니거나 마지막 차례가 답 없이
- * 끝났으면(녹취가 없음 · 멈춤) `undefined` 다. 모델을 부르지 않고 아무도 깨우지 않는다.
+ * 스레드 세션의 차례가 끝났을 때 부른다(`turns.ts`). 그 차례에서 에이전트가 `thread.done` 으로 스레드를 끝냈으면 일지에 쓰고 코디네이터에게 알린다.
+ * 중간 차례(끝내지 않은 차례) · 채널 스레드의 세션이 아닌 세션 · 장부에 그 배포가 끝낸 기록이 없는 차례는 `undefined` 다.
  */
 export const recordThreadTurn = async (sessionId: string, config: KernelConfig, now: Date = new Date()): Promise<ThreadRecord | undefined> =>
 {
     const thread = await threadOfSession(sessionId, config);
 
-    if (thread === undefined)
+    if (thread === undefined || thread.record.instanceId === undefined)
     {
         return undefined;
     }
 
     const { record, root, info } = thread;
-    const last = lastTurn((await timelineOf(record, config)).events).map(({ event }) => event);
-    const finished = [...last].reverse().find((event) => event.kind === "session.finished");
-    const author = authorOf(record);
+    const timeline = await timelineOf(record, config);
+    const last = lastTurn(timeline.events).map(({ event }) => event);
+    const [closure] = doneIn(last) ? await config.store.listThreadClosures(config.tenantId, [root.id]) : [];
 
-    if (finished?.kind !== "session.finished" || author === undefined)
+    if (closure === undefined || closure.by.type !== "instance" || closure.by.instanceId !== record.instanceId)
     {
         return undefined;
     }
 
-    const rhythm = await channelRhythm(info.scope, config);
-    const title = threadTitle(root.text, info.roster.map((member) => member.name));
-    const day = channelDay(now, rhythm);
-    const line = digestLine({
-        at: now,
-        channel: info.key,
-        title,
-        agent: record.instanceId === undefined ? "코디네이터" : (info.names.get(record.instanceId) ?? "에이전트"),
-        href: threadHref(info.scope, root.id),
-        files: writtenFiles(last),
-        failed: finished.isError,
-    }, rhythm.timezone);
-    const added = await appendToDigest(info, day, line, author, config, now);
+    const ending = noteEnding(last);
 
-    return { info, root, session: record, title, day, digestPath: digestPath(day), ...(added === undefined ? {} : { added }) };
-};
-
-const NO_DAY_SESSION: RunOutcome = { error: { type: "session_create_error", message: "채널 세션을 열지 못했어요. 코디네이터의 배포가 남아 있는지 확인해 주세요." } };
-
-/**
- * 그날을 정리하는 차례를 그날 채널 세션에 보낸다. 실행은 웹훅 실행이고 사건 번호가 채널 · 날짜라 하루 한 번만 잡힌다. 코디네이터가 없는
- * 채널이면 `undefined` 다.
- */
-export const closeChannelDay = async (info: ChannelInfo, day: string, config: KernelConfig, now: Date = new Date(), options?: TurnOptions): Promise<EventResult | undefined> =>
-{
-    const coordinator = info.coordinator;
-
-    if (coordinator === undefined)
-    {
-        return undefined;
-    }
-
-    return wakeByEvent(coordinator.instanceId, {
-        id: dailyWakeId(info.key, day),
-        text: DAILY_TEXT,
-        body: "",
-        ...(options === undefined ? {} : { options }),
-        deliver: async (message) =>
-        {
-            const sent = await sendToDay(info, day, message, config);
-
-            return sent.kind === "missing" ? NO_DAY_SESSION : { sessionId: sent.sessionId };
-        },
+    return finishThread(thread, closure, {
+        agent: info.names.get(record.instanceId) ?? "에이전트",
+        ...(ending === undefined ? {} : ending),
+        files: writtenFiles(timeline.events.map(({ event }) => event)),
+        author: { type: "session_actor", sessionId: record.id, instanceId: record.instanceId },
     }, config, now);
 };
 
-/** 일정이 지금 돌 시각을 얼마나 늦게까지 받는가. 배포의 일정과 같다 */
-const GRACE_MS = 90_000;
-
-export interface DailyWake
-{
-    readonly channel: string;
-    readonly day: string;
-    readonly result: EventResult;
-}
+export type Completed =
+    | { readonly kind: "completed"; readonly record: ThreadRecord }
+    /** 없는 스레드이거나 볼 수 없는 채널이다 */
+    | { readonly kind: "missing" }
+    /** 그 채널의 구성원이 아니다. 완료는 코디네이터를 깨우므로 에이전트를 부르는 것과 같이 구성원만 누른다(12b) */
+    | { readonly kind: "not-member" }
+    /** 사람이 부르지 않았다 */
+    | { readonly kind: "invalid" };
 
 /**
- * 하루 한 번 깨운다. 코디네이터가 있는 채널마다 그 채널의 일정(`.channel/설정.json`, 없으면 서울의 밤 11시 50분)에서 지금 돌 시각을
- * 찾고, 그날 일지가 있으면 그날 채널 세션에 정리하는 차례를 보낸다. 서버 안의 시계와 배포한 서버의 시계 창구(`scheduler.ts`)가 조직마다
- * 시스템(`channel-day`)으로 부른다(`eachTenant`).
+ * 사람이 스레드 칸에서 「완료」를 눌러 스레드를 끝낸다. 장부에 끝남을 적고, 그 자리에서 일지에 쓰고 코디네이터에게 알린다. 알림의 마지막 답은 그 스레드에
+ * 마지막으로 선 에이전트의 답이다. 이미 끝난 스레드면 이번 기록으로 바꾸고 다시 알린다.
  */
-export const tickChannelDays = async (config: KernelConfig, now: Date = new Date(), graceMs: number = GRACE_MS): Promise<ReadonlyArray<DailyWake>> =>
+export const completeThread = async (messageId: string, config: KernelConfig, now: Date = new Date()): Promise<Completed> =>
 {
-    const woken: Array<DailyWake> = [];
+    const person = personOf(config);
 
-    for (const info of await allChannels(config))
+    if (person === undefined)
     {
-        const rhythm = info.coordinator === undefined ? undefined : await channelRhythm(info.scope, config);
-        const due = rhythm?.daily === undefined ? undefined : latestRunIn(rhythm.daily, new Date(now.getTime() - graceMs), now);
-        const day = due === undefined || rhythm === undefined ? undefined : localDay(due, rhythm.timezone);
-        const digest = day === undefined ? undefined : await readChannelFile(info.scope, digestPath(day), config);
-        const result = day === undefined || digest === undefined ? undefined : await closeChannelDay(info, day, config, now);
-
-        if (day !== undefined && result !== undefined)
-        {
-            woken.push({ channel: info.key, day, result });
-        }
+        return { kind: "invalid" };
     }
 
-    return woken;
+    const root = await config.store.getChannelMessage(config.tenantId, messageId);
+    const standing = root === undefined ? undefined : await channelStanding(root.channel, config);
+
+    if (standing?.member === false)
+    {
+        return { kind: "not-member" };
+    }
+
+    const info = root === undefined || standing === undefined ? undefined : await channelInfo(root.channel, config);
+    const closure = root === undefined || info === undefined ? undefined : await config.store.closeThread(config.tenantId, { messageId, at: now.toISOString(), by: { type: "user", userId: person.userId }, result: "" });
+
+    if (root === undefined || info === undefined || closure === undefined)
+    {
+        return { kind: "missing" };
+    }
+
+    const sessions = await config.store.listSessions(config.tenantId, { threadIds: [messageId] });
+    const timelines = await Promise.all(sessions.map((record) => timelineOf(record, config)));
+    const answered = (await threadLines(root, info, config)).filter((line) => line.role === "agent").at(-1);
+    const full = answered?.text.trim() ?? "";
+    const kept = clipTokens(full, NOTE_REPLY_LIMIT);
+    const reply = kept.length < full.length ? `${kept}…(뒷부분 줄임)` : kept;
+
+    return {
+        kind: "completed",
+        record: await finishThread({ info, root }, closure, {
+            agent: answered?.who ?? person.name,
+            by: person.name,
+            ...(reply === "" ? {} : { reply }),
+            files: timelines.flatMap((timeline) => writtenFiles(timeline.events.map(({ event }) => event))),
+            author: { type: "user_actor", userId: person.userId },
+        }, config, now),
+    };
 };
+
+/** 끝난 스레드에 사람이 새 말을 남기면 다시 연다. 다시 열었으면 `true` 다 */
+export const reopenThread = async (messageId: string, config: KernelConfig): Promise<boolean> =>
+    personOf(config) === undefined ? false : config.store.reopenThread(config.tenantId, messageId);

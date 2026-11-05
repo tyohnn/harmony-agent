@@ -50,10 +50,13 @@ describe("시스템 도구의 이름", () =>
 
 describe("누구에게 어느 도구를 주나", () =>
 {
-    it("배포라면 누구나 쓰는 도구는 모두에게 주고, 코디네이터만 쓰는 도구는 코디네이터인 배포에게만 준다", () =>
+    it("배포라면 누구나 쓰는 도구는 모두에게 주고, 코디네이터만 쓰는 도구는 코디네이터인 배포에게만, 스레드의 도구는 채널 스레드의 세션에만 준다", () =>
     {
-        expect(toolsFor([echo, summary], { coordinator: false }).map((tool) => tool.name)).toEqual(["drive.read"]);
-        expect(toolsFor([echo, summary], { coordinator: true }).map((tool) => tool.name)).toEqual(["drive.read", "summary.update"]);
+        const done = { ...echo, name: "thread.done", access: "thread" as const };
+
+        expect(toolsFor([echo, summary, done], { coordinator: false, thread: false }).map((tool) => tool.name)).toEqual(["drive.read"]);
+        expect(toolsFor([echo, summary, done], { coordinator: true, thread: false }).map((tool) => tool.name)).toEqual(["drive.read", "summary.update"]);
+        expect(toolsFor([echo, summary, done], { coordinator: false, thread: true }).map((tool) => tool.name)).toEqual(["drive.read", "thread.done"]);
     });
 
     it("묻지 않고 돌릴 도구는 읽기만 하는 도구뿐이다. 쓰는 도구는 세션의 권한 방식을 따른다", () =>

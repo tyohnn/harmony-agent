@@ -38,7 +38,8 @@ export { archiveEnvironment, chooseEnvironment, createEnvironment, defaultEnviro
 export type { DeploymentEnvironmentResult, EnvironmentChoice, EnvironmentWrite } from "./environments";
 export { computerView, installComputerHost, localComputers, startComputer, stopComputer } from "./computers";
 export type { ComputerHost, ComputerRequest, ComputerStartOptions, ComputerView } from "./computers";
-export { recordThreadTurn, tickChannelDays } from "./channel-wake";
+export { completeThread, recordThreadTurn } from "./channel-wake";
+export { channelSession, noteToChannel, sendToChannel, WAKE_TEXT } from "./channel-session";
 export type { EventResult, HookResult, StatusResult, WakeEvent } from "./sessions";
 export type { HookHeaders, HookVerdict } from "./hooks";
 export { signHook } from "./hooks";
@@ -48,7 +49,7 @@ export type { Capabilities, OutgoingMessage, SendResult, SessionSummary, Started
 export { coordinatorLines, createProject, getProject, inviteToProject, listProjects, openProject, projectThreads, setProjectCoordinator, tellCoordinator, updateProject } from "./projects";
 export type { CoordinatorLine, OpenedProject, Project, ProjectMessage, ProjectOpening } from "./projects";
 export { callIntoThread, channelFeed, channelMessages, coordinatedBy, postToChannel, replyInThread, UNSTAFFED_NAME } from "./channels";
-export type { ChannelDaySession, ChannelFeed, ChannelMessage, ChannelPost, ChannelScope, Posted, Replied, ThreadReply } from "./channels";
+export type { ChannelFeed, ChannelSessionRef, ChannelMessage, ChannelPost, ChannelScope, Posted, Replied, ThreadReply } from "./channels";
 export { addTeamMember, createTeam, getTeam, listTeams, removeTeamMember, setTeamLead } from "./teams";
 export { channelStanding, joinChannel } from "./channel-access";
 export type { ChannelStanding, Joined } from "./channel-access";

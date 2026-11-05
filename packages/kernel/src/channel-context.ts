@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
 
-import { channelAgents, channelKey, coordinatorOf, rhythmOf, SETTINGS_PATH, stripMentions, type Callable, type ChannelMessage, type ChannelRhythm, type ChannelScope, type DriveFile, type FileAuthor, type Project, type SessionRecord, type Team, type ThreadLine } from "@os-playground/agents";
+import { channelAgents, channelKey, coordinatorOf, coordinatorThreads, digestPath, rhythmOf, SETTINGS_PATH, stripMentions, type Callable, type ChannelMessage, type ChannelRhythm, type ChannelScope, type CoordinatorThread, type DriveFile, type FileAuthor, type Project, type SessionRecord, type Team, type ThreadLine } from "@os-playground/agents";
 import type { Relay, SessionEvent, TurnOptions } from "@os-playground/session";
 
+import { channelSession } from "./channel-session";
 import { callIntoThread, UNSTAFFED_NAME, type Replied } from "./channels";
 import { type KernelConfig } from "./config";
 import { live } from "./registry";
@@ -198,13 +199,34 @@ export const sessionLines = (timeline: Timeline, root: ChannelMessage, info: Cha
 export const threadSessions = async (messageId: string, config: KernelConfig): Promise<ReadonlyArray<SessionRecord>> =>
     [...await config.store.listSessions(config.tenantId, { threadIds: [messageId] })].sort((left, right) => left.createdAt.localeCompare(right.createdAt));
 
-/** 스레드의 말 모두(뿌리 메시지 다음, 시각 차례). `exclude` 의 세션에 선 말은 뺀다 */
+/** 채널의 코디네이터가 그 채널 세션에서 스레드마다 받은 말과 답(10c-5). 채널 세션이 없으면 빈 것이다 */
+export interface CoordinatorThreads
+{
+    readonly sessionId?: string;
+    readonly threads: ReadonlyMap<string, CoordinatorThread>;
+}
+
+export const coordinatorThreadsOf = async (info: ChannelInfo, config: KernelConfig): Promise<CoordinatorThreads> =>
+{
+    const record = await channelSession(info, config);
+
+    return record === undefined || info.coordinator === undefined
+        ? { threads: new Map() }
+        : { sessionId: record.id, threads: coordinatorThreads(await timelineOf(record, config), info.coordinator.name) };
+};
+
+/**
+ * 스레드의 말 모두(뿌리 메시지 다음, 시각 차례). `exclude` 의 세션에 선 말은 뺀다. 코디네이터의 채널 세션에서 그 스레드로 온 사람의 말과 코디네이터의
+ * 답도 스레드의 말로 선다(10c-5). 스레드의 에이전트가 코디네이터에게 보낸 말은 그 에이전트의 세션에 이미 있어 싣지 않는다.
+ */
 export const threadLines = async (root: ChannelMessage, info: ChannelInfo, config: KernelConfig, exclude?: string): Promise<ReadonlyArray<ThreadLine>> =>
 {
     const sessions = (await threadSessions(root.id, config)).filter((record) => record.id !== exclude);
-    const timelines = await Promise.all(sessions.map((record) => timelineOf(record, config)));
+    const [timelines, coordinator] = await Promise.all([Promise.all(sessions.map((record) => timelineOf(record, config))), coordinatorThreadsOf(info, config)]);
+    const fromCoordinator = coordinator.sessionId === undefined || coordinator.sessionId === exclude ? [] : (coordinator.threads.get(root.id)?.lines ?? []).flatMap((line): ReadonlyArray<ThreadLine> =>
+        (line.role === "relay" ? [] : [{ at: line.at, who: line.who, role: line.role === "human" ? "human" : "agent", text: line.text, ...(coordinator.sessionId === undefined ? {} : { sessionId: coordinator.sessionId }) }]));
 
-    return timelines.flatMap((timeline) => sessionLines(timeline, root, info)).sort((left, right) => left.at.localeCompare(right.at));
+    return [...timelines.flatMap((timeline) => sessionLines(timeline, root, info)), ...fromCoordinator].sort((left, right) => left.at.localeCompare(right.at));
 };
 
 /** 세션이 선 스레드: 세션 · 뿌리 메시지 · 채널. 채널 스레드의 세션이 아니면 `undefined` 다 */
@@ -260,8 +282,21 @@ export const writeChannelFile = async (
     }
 };
 
-/** 채널의 하루(날짜를 셀 시간대와 하루 한 번 깨우는 일정). `.channel/설정.json` 이 없으면 기본값이다 */
+/** 채널의 하루(날짜를 셀 시간대). `.channel/설정.json` 이 없으면 기본값(Asia/Seoul)이다 */
 export const channelRhythm = async (scope: ChannelScope, config: KernelConfig): Promise<ChannelRhythm> => rhythmOf((await readChannelFile(scope, SETTINGS_PATH, config))?.content);
+
+const DIGEST_FILE = /^\.channel\/요약\/(\d{4}-\d{2}-\d{2})\.md$/;
+
+/** 가장 늦은 날의 일지(10c-5). 채널 세션의 첫 차례와 압축 뒤 첫 차례가 최근 일지 줄로 싣는다. 일지가 없으면 `undefined` 다 */
+export const latestDigest = async (scope: ChannelScope, config: KernelConfig): Promise<{ readonly day: string; readonly content: string } | undefined> =>
+{
+    const space = await config.store.getSpace(config.tenantId, scope);
+    const days = space === undefined ? [] : (await config.store.listDriveFiles(config.tenantId, space.id)).flatMap((entry) => DIGEST_FILE.exec(entry.path)?.[1] ?? []);
+    const day = [...days].sort().at(-1);
+    const file = day === undefined ? undefined : await readChannelFile(scope, digestPath(day), config);
+
+    return day === undefined || file === undefined ? undefined : { day, content: file.content };
+};
 
 /**
  * 코디네이터가 팀원에게 일을 넘긴다. 코디네이터의 이름으로 본문에 새 뿌리 메시지(`@팀원 제목`)를 남기고, 그 아래 스레드에 팀원을

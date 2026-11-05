@@ -3,7 +3,8 @@ import { Schema } from "effect";
 
 import { rangeOfSession } from "../access";
 import { listSessions } from "../catalog";
-import { memberChannel, memberChannels, openThreadFor, rootLine, threadLines, type ChannelInfo } from "../channel-context";
+import { coordinatorThreadsOf, memberChannel, memberChannels, openThreadFor, rootLine, threadLines, type ChannelInfo } from "../channel-context";
+import { coordinatorReplies } from "../channel-thread";
 import type { KernelConfig } from "../config";
 import { writeDriveFile } from "../drive";
 import { defineTool, type SystemTool, type ToolCaller, type ToolOutcome } from "./registry";
@@ -145,7 +146,7 @@ export const channelRead = defineTool({
 
         const messages = await config.store.listChannelMessages(config.tenantId, info.scope);
         const { items, ...position } = slice(messages, input.from, limit);
-        const threads = await listSessions(config, { threadIds: items.map((message) => message.id) });
+        const [threads, coordinator] = await Promise.all([listSessions(config, { threadIds: items.map((message) => message.id) }), coordinatorThreadsOf(info, config)]);
 
         return ok({
             channel: info.key,
@@ -157,9 +158,13 @@ export const channelRead = defineTool({
                 at: message.at,
                 author: authorName(message, info),
                 text: clipped(message.text),
-                threads: threads
-                    .filter((session) => session.threadId === message.id)
-                    .map((session) => ({ agent: session.instanceId === undefined ? "코디네이터" : (info.names.get(session.instanceId) ?? "지운 배포"), status: session.status, last: clipped(session.summary, 300) })),
+                threads: [
+                    ...threads
+                        .filter((session) => session.threadId === message.id)
+                        .map((session) => ({ agent: session.instanceId === undefined ? "코디네이터" : (info.names.get(session.instanceId) ?? "지운 배포"), status: session.status, last: clipped(session.summary, 300) })),
+                    // ⚠ 코디네이터는 그 스레드의 말을 채널 세션에서 받는다(10c-5). 그 줄도 스레드에서 답한 이로 선다
+                    ...coordinatorReplies(info, coordinator, message.id).map((reply) => ({ agent: reply.name, status: reply.status, last: clipped(reply.summary, 300) })),
+                ],
             })),
         });
     },

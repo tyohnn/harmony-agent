@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { canApprove, type AgentConfig, type Instance, type MemoryStore, type SessionRecord, type SessionSeat } from "@os-playground/agents";
-import type { Attachment, Decision, Places, RecordingEntry, Relay, SessionEvent, SpeakerRef, TimedEvent, TurnOptions } from "@os-playground/session";
+import type { Attachment, ChannelInbound, Decision, Places, RecordingEntry, Relay, SessionEvent, SpeakerRef, TimedEvent, TurnOptions } from "@os-playground/session";
 
 import { seatOf, seesSeat } from "./access";
 import { type KernelConfig, type KernelMode } from "./config";
@@ -33,6 +33,8 @@ export interface PreparedMessage
     readonly relay?: Relay;
     /** 창의 사람이 보낸 말이면 그 사람(12b). 그 말로 시작한 차례의 승인은 이 사람만 한다 */
     readonly by?: SpeakerRef;
+    /** 사람이 채널에서 남겨 코디네이터의 채널 세션에 온 말이면 그 스레드와 사람(10c-5) */
+    readonly inbound?: ChannelInbound;
 }
 
 export interface QueuedItem extends PreparedMessage
@@ -91,6 +93,8 @@ export interface LiveSession
     readonly home?: boolean;
     /** 인스턴스로 연 세션의 인스턴스 · 고정한 정의의 버전 · 메모리 저장소 */
     readonly instance?: InstanceBinding;
+    /** 코디네이터의 채널 세션이면 그 채널(`team:<번호>` · `project:<번호>`, 10c-5). 재생은 차례마다 같은 말의 녹취 차례를 찾는다 */
+    readonly channel?: string;
     readonly startedAt: number;
     readonly events: Array<TimedEvent>;
     readonly listeners: Set<Listener>;
@@ -152,14 +156,24 @@ export const placesOf = async (config: KernelConfig, record: Pick<SessionRecord,
     return { cwd: instance?.home ?? workspacePath(record.id), root: config.root };
 };
 
-export const emitter = (session: LiveSession) => (event: SessionEvent, raw?: unknown): void =>
+/**
+ * 사건을 낸다. 메모리에 쌓고 장부에 덧붙이고 녹취에 적고 구독자에게 넘긴다.
+ *
+ * ⚠ `recorded` 가 `false` 면 녹취 파일에는 적지 않는다. 차례 밖에서 덧붙는 사건(스레드가 끝났다는 알림, 10c-5)이 쓴다. 녹취에 적으면 재생이
+ *    그 알림을 녹취의 것으로 한 번 더 낸다.
+ */
+export const emitter = (session: LiveSession, recorded = true) => (event: SessionEvent, raw?: unknown): void =>
 {
     const timed: TimedEvent = { at: Date.now() - session.startedAt, event };
     const entry: RecordingEntry = { kind: "event", at: timed.at, event, ...(raw === undefined ? {} : { raw }) };
 
     session.events.push(timed);
     session.persist(entry);
-    session.record?.(entry);
+
+    if (recorded)
+    {
+        session.record?.(entry);
+    }
 
     for (const listener of session.listeners)
     {
@@ -236,6 +250,7 @@ export const loadSession = async (id: string, config: KernelConfig): Promise<Liv
         places,
         home: record.instanceId !== undefined,
         ...(instance === undefined ? {} : { instance }),
+        ...(record.header.channel === undefined ? {} : { channel: record.header.channel.key }),
         startedAt: Date.parse(record.header.recordedAt),
         events: entries.map((entry) => ({ at: entry.at, event: entry.event })),
         listeners: new Set(),

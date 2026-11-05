@@ -176,7 +176,7 @@ describe("채널 읽기", () =>
 
 describe("채널 찾기", () =>
 {
-    it("구성원인 채널에서 본문의 글과 스레드 제목을 대소문자 없이 찾아 최근 것부터 돌려주고, 남의 채널은 찾지 않는다", async () =>
+    it("구성원인 채널에서 본문의 글과 스레드 제목을 대소문자 없이 찾아 최근 것부터 돌려주고, 남의 채널은 찾지 않는다. 코디네이터가 채널 세션에서 받은 말은 스레드 세션이 없어 본문의 글로만 찾는다", async () =>
     {
         await postToChannel({ kind: "team", teamId: ids.salesTeam }, { text: "영업도 Autumn 캠페인" }, config);
         await postToChannel({ kind: "team", teamId: ids.team }, { text: "AUTUMN 카피 회의" }, config);
@@ -184,10 +184,7 @@ describe("채널 찾기", () =>
         const hits = data(await call("channel.search", { query: "autumn" }, await as(cast.copy))).hits;
         const rows = Array.isArray(hits) ? hits.map((hit: Readonly<Record<string, unknown>>) => [hit.match, hit.channel, hit.author, hit.text]) : [];
 
-        expect(rows.sort()).toEqual([
-            ["message", channels.team, "나", "AUTUMN 카피 회의"],
-            ["thread", channels.team, "팀장", "AUTUMN 카피 회의"],
-        ]);
+        expect(rows.sort()).toEqual([["message", channels.team, "나", "AUTUMN 카피 회의"]]);
         expect(JSON.stringify(hits)).not.toContain("영업도");
     });
 

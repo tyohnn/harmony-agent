@@ -1,8 +1,12 @@
 import { randomUUID } from "node:crypto";
 
-import { canCallAgents, canSeeChannel, CHANNEL_MESSAGE_LIMIT, channelAgents, channelKey, coordinatedChannels, coordinatorOf, replyOf, routeOf, type Actor, type Callable, type ChannelMessage, type ChannelScope, type Project, type Route } from "@os-playground/agents";
+import { canCallAgents, canSeeChannel, CHANNEL_MESSAGE_LIMIT, channelAgents, channelKey, coordinatedChannels, coordinatorOf, routeOf, threadReplyOf, type Actor, type Callable, type ChannelMessage, type ChannelScope, type CoordinatorLine, type Project, type Route, type ThreadClosure } from "@os-playground/agents";
 
 import { listSessions, type SessionSummary } from "./catalog";
+import { coordinatorThreadsOf, type ChannelInfo } from "./channel-context";
+import { sendToChannel } from "./channel-session";
+import { coordinatorReplies } from "./channel-thread";
+import { reopenThread } from "./channel-wake";
 import { ensureTenant, personOf, type KernelConfig } from "./config";
 import { sendMessage, startInstanceSession, startSession, type OutgoingMessage } from "./turns";
 
@@ -13,9 +17,11 @@ const PERSON = "사람";
  * 채널(10b). 팀 채널과 프로젝트 채널의 본문 메시지를 남기고, 받는 이를 골라 그 메시지 아래 스레드의 세션을 연다
  * (`docs/decisions/2026-11-05-채널의-컨텍스트는-코디네이터와-멘션-스레드로-짠다.md`).
  *
- * ⚠ **받는 이는 도메인의 `routeOf` · `replyOf` 가 고른다.** 부른 구성원이 먼저이고, 아무도 부르지 않으면 코디네이터(팀 채널은 팀장,
+ * ⚠ **받는 이는 도메인의 `routeOf` · `threadReplyOf` 가 고른다.** 부른 구성원이 먼저이고, 아무도 부르지 않으면 코디네이터(팀 채널은 팀장,
  *    프로젝트 채널은 진행 담당)다. 프로젝트에 에이전트 진행 담당이 없으면 9단계의 코디네이터 v0 처럼 배포 없는 세션이 받는다.
- * ⚠ **세션은 (스레드, 배포)마다 하나다.** 받는 이에게는 멘션을 뺀 글이 첫 말로 간다. 브리핑과 채널을 읽는 도구는 10c 의 일이다.
+ * ⚠ **세션은 (스레드, 배포)마다 하나다.** 받는 이에게는 멘션을 뺀 글이 첫 말로 간다.
+ * ⚠ **코디네이터에게 가는 말은 그 스레드의 세션이 아니라 코디네이터의 채널 세션으로 간다(10c-5).** 말에는 그 스레드와 남긴 사람을 싣고
+ *    (`inbound`), 코디네이터의 답은 그 스레드에 코디네이터의 줄(`ThreadReply.lines`)로 선다.
  * ⚠ 프로젝트 채널의 스레드 세션은 그 프로젝트의 세션이기도 하다(`projectId`). 사이드바의 DM 에 서지 않게 하고, 프로젝트의
  *    스레드 목록이 그대로 읽힌다.
  * ⚠ 9단계에 코디네이터에게 한 말(`project.messages`)은 스레드 하나짜리 옛 메시지(`legacy`)로 본문에 함께 선다. 그 스레드에는
@@ -36,6 +42,8 @@ export interface ThreadReply
     readonly said: number;
     readonly startedAt: string;
     readonly updatedAt: string;
+    /** 코디네이터의 줄이면(10c-5) 그 스레드에서 채널 세션이 받은 말과 코디네이터의 답. 세션 번호는 채널 세션이다 */
+    readonly lines?: ReadonlyArray<CoordinatorLine>;
 }
 
 /** 본문의 메시지 한 줄과 그 아래 스레드 */
@@ -48,14 +56,14 @@ export interface ChannelPost
     readonly threads: ReadonlyArray<ThreadReply>;
     /** 9단계에 코디네이터에게 한 말이다. 본문에서 스레드에 답하지 못한다 */
     readonly legacy: boolean;
+    /** 끝난 스레드면(10c-5) 끝낸 때 · 끝낸 이의 이름 · 결과. 사람이 「완료」를 눌렀으면 결과가 비었다 */
+    readonly done?: { readonly at: string; readonly by: string; readonly result: string };
 }
 
-/** 코디네이터의 채널 세션 하나(10c-4). 채널마다 하루에 하나다 */
-export interface ChannelDaySession
+/** 코디네이터의 채널 세션(10c-5). 채널마다 하나다 */
+export interface ChannelSessionRef
 {
     readonly sessionId: string;
-    /** 그 채널의 시간대로 센 날짜(`2026-11-05`) */
-    readonly day: string;
     readonly status: SessionSummary["status"];
 }
 
@@ -63,8 +71,8 @@ export interface ChannelFeed
 {
     readonly channel: ChannelScope;
     readonly name: string;
-    /** 코디네이터의 채널 세션들. 날짜가 늦은 것이 먼저다 */
-    readonly days: ReadonlyArray<ChannelDaySession>;
+    /** 코디네이터의 채널 세션. 아직 서지 않았거나 코디네이터가 없으면 없다 */
+    readonly channelSession?: ChannelSessionRef;
     /** 이 채널의 코디네이터 에이전트. 팀 채널은 팀장, 프로젝트 채널은 에이전트 진행 담당이다 */
     readonly coordinator?: Callable;
     /** @멘션으로 부를 수 있는 에이전트 구성원 */
@@ -152,8 +160,10 @@ export const channelFeed = async (channel: ChannelScope, config: KernelConfig): 
 
     const messages = await config.store.listChannelMessages(config.tenantId, channel);
     const threads = [...await listSessions(config, { threadIds: messages.map((message) => message.id) })].sort(byStart);
-    const days = context.coordinator === undefined ? [] : (await listSessions(config, { instanceId: context.coordinator.instanceId })).flatMap((session): ReadonlyArray<ChannelDaySession> =>
-        (session.channel?.key === channelKey(channel) ? [{ sessionId: session.id, day: session.channel.day, status: session.status }] : []));
+    const closures = new Map((await config.store.listThreadClosures(config.tenantId, messages.map((message) => message.id))).map((closure) => [closure.messageId, closure] as const));
+    const info = infoOf(channel, context);
+    const coordinator = await coordinatorThreadsOf(info, config);
+    const lead = coordinator.sessionId === undefined ? undefined : (await listSessions(config, { instanceId: context.coordinator?.instanceId ?? "" })).find((session) => session.id === coordinator.sessionId);
     const legacy = context.project?.messages ?? [];
     const legacyThreads = legacy.length === 0 ? [] : await listSessions(config, { projectId: context.project?.id ?? "" });
     const posts: ReadonlyArray<ChannelPost> = [
@@ -162,8 +172,10 @@ export const channelFeed = async (channel: ChannelScope, config: KernelConfig): 
             at: message.at,
             text: message.text,
             author: { type: message.author.type, name: context.names.get(message.author.type === "user" ? message.author.userId : message.author.instanceId) ?? PERSON },
-            threads: threads.filter((session) => session.threadId === message.id).map((session) => replyOfSession(session, context.names)),
+            threads: [...threads.filter((session) => session.threadId === message.id).map((session) => replyOfSession(session, context.names)), ...coordinatorReplies(info, coordinator, message.id)]
+                .sort((left, right) => left.startedAt.localeCompare(right.startedAt)),
             legacy: false,
+            ...doneOf(closures.get(message.id), context.names),
         })),
         ...legacy.map((message) => ({
             id: `legacy-${message.threadId}`,
@@ -178,11 +190,47 @@ export const channelFeed = async (channel: ChannelScope, config: KernelConfig): 
     return {
         channel,
         name: context.name,
-        days: [...days].sort((left, right) => right.day.localeCompare(left.day)),
+        ...(lead === undefined ? {} : { channelSession: { sessionId: lead.id, status: lead.status } }),
         roster: context.roster,
         ...(context.coordinator === undefined ? {} : { coordinator: context.coordinator }),
         posts: [...posts].sort((left, right) => left.at.localeCompare(right.at)),
     };
+};
+
+/** 끝난 스레드의 표시. 끝낸 이는 이름으로 적는다 */
+const doneOf = (closure: ThreadClosure | undefined, names: ReadonlyMap<string, string>): Pick<ChannelPost, "done"> =>
+    closure === undefined ? {} : { done: { at: closure.at, by: names.get(closure.by.type === "user" ? closure.by.userId : closure.by.instanceId) ?? PERSON, result: closure.result } };
+
+/** 채널의 문맥을 채널 세션 · 스레드의 말이 받는 모양으로 옮긴다 */
+const infoOf = (channel: ChannelScope, context: Context): ChannelInfo => ({
+    scope: channel,
+    key: channelKey(channel),
+    name: context.name,
+    roster: context.roster,
+    names: context.names,
+    ...(context.coordinator === undefined ? {} : { coordinator: context.coordinator }),
+});
+
+/** 사람이 채널에서 코디네이터에게 남긴 말을 채널 세션에 보낸다. 그 스레드와 남긴 사람을 싣는다. 보내지 못했으면 `undefined` 다 */
+const toCoordinator = async (info: ChannelInfo, message: OutgoingMessage, threadId: string, person: { readonly userId: string; readonly name: string }, config: KernelConfig): Promise<string | undefined> =>
+{
+    const sent = await sendToChannel(info, { ...message, inbound: { threadId, person: { userId: person.userId, name: person.name } } }, config);
+
+    return sent.kind === "missing" ? undefined : sent.sessionId;
+};
+
+/**
+ * 스레드에서 답하는 이들. 연 차례의 스레드 세션에, 코디네이터가 그 스레드의 말을 처음 받은 자리의 코디네이터 줄(채널 세션)을 더한다. 받는 이를
+ * 고르는 `threadReplyOf` 가 「마지막으로 부른 이」를 이 차례로 정한다.
+ */
+const answerers = async (info: ChannelInfo, messageId: string, config: KernelConfig): Promise<ReadonlyArray<{ readonly sessionId: string; readonly instanceId?: string; readonly at: string }>> =>
+{
+    const [sessions, coordinator] = await Promise.all([config.store.listSessions(config.tenantId, { threadIds: [messageId] }), coordinatorThreadsOf(info, config)]);
+    const first = coordinator.threads.get(messageId)?.since;
+    const lead = coordinator.sessionId === undefined || first === undefined || info.coordinator === undefined ? [] : [{ sessionId: coordinator.sessionId, instanceId: info.coordinator.instanceId, at: first }];
+
+    return [...sessions.map((session) => ({ sessionId: session.id, ...(session.instanceId === undefined ? {} : { instanceId: session.instanceId }), at: session.createdAt })), ...lead]
+        .sort((left, right) => left.at.localeCompare(right.at));
 };
 
 export type Posted =
@@ -241,7 +289,10 @@ export const postToChannel = async (channel: ChannelScope, message: OutgoingMess
 
     const route = routeOf(posted.text, { kind: channel.kind, roster: context.roster, ...(context.coordinator === undefined ? {} : { coordinator: context.coordinator }) });
     const scope = { threadId: posted.id, ...(channel.kind === "project" ? { projectId: channel.projectId } : {}) };
-    const sessionId = route.kind === "nobody" ? undefined : await openThread(route.kind === "unstaffed" ? undefined : route.agent, { ...message, text: route.text }, scope, config);
+    // ⚠ 코디네이터가 받으면 그 메시지 아래 스레드 세션을 열지 않고 채널 세션에 보낸다. 답은 이 메시지의 스레드에 선다(10c-5)
+    const sessionId = route.kind === "coordinator"
+        ? await toCoordinator(infoOf(channel, context), { ...message, text: route.text }, posted.id, person, config)
+        : route.kind === "nobody" ? undefined : await openThread(route.kind === "unstaffed" ? undefined : route.agent, { ...message, text: route.text }, scope, config);
 
     return { kind: "posted", id: posted.id, route: route.kind, ...(sessionId === undefined ? {} : { sessionId }) };
 };
@@ -276,15 +327,23 @@ export const replyInThread = async (messageId: string, message: OutgoingMessage,
         return { kind: "not-member" };
     }
 
-    const sessions = [...await config.store.listSessions(config.tenantId, { threadIds: [messageId] })]
-        .sort((left, right) => left.createdAt.localeCompare(right.createdAt))
-        .map((session) => ({ sessionId: session.id, ...(session.instanceId === undefined ? {} : { instanceId: session.instanceId }) }));
-    const reply = replyOf(message.text, context.roster, sessions);
+    const info = infoOf(root.channel, context);
+    const reply = threadReplyOf(message.text, context.roster, await answerers(info, messageId, config), context.coordinator);
+    const person = personOf(config);
+
+    // ⚠ 끝난 스레드에 사람이 새 말을 남기면 다시 열린 것으로 본다(10c-5)
+    await reopenThread(root.id, config);
 
     switch (reply.kind)
     {
         case "nobody":
             return reply;
+        case "coordinator":
+        {
+            const sessionId = person === undefined ? undefined : await toCoordinator(info, { ...message, text: reply.text }, root.id, person, config);
+
+            return sessionId === undefined ? { kind: "missing" } : { kind: "continued", sessionId };
+        }
         case "continue":
             return (await sendMessage(reply.sessionId, { ...message, text: reply.text }, config)) === "missing" ? { kind: "missing" } : { kind: "continued", sessionId: reply.sessionId };
         case "start":

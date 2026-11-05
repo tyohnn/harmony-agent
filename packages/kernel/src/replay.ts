@@ -10,7 +10,7 @@ import type { RunContext } from "./run";
  * ⚠ **승인은 녹취의 답을 쓰지 않고 지금 사람에게 묻는다.** 녹취의 `permission.answered` 는 건너뛰고, 물음을 낸 뒤 사람의
  *    답을 기다려 그 답을 낸다. 그래서 재생으로도 승인 단추의 길을 잴 수 있다. 녹취와 다르게 답하면 그 뒤의 사건은 녹취를
  *    뜬 날의 답을 따른다. 갈래마다 다른 녹취를 떠야 하는 까닭이다.
- * ⚠ 녹취의 `channel.briefed` 도 건너뛴다. 브리핑은 차례마다 커널이 지금의 장부로 다시 짓는다.
+ * ⚠ 녹취의 `channel.briefed` · `channel.noted` 도 건너뛴다. 브리핑과 스레드 끝 알림은 커널이 지금의 장부로 다시 낸다.
  * ⚠ **도구는 돌리지 않는 것이 기본이다.** 녹취의 결과를 그대로 낸다. `onToolCalled` 를 주면 녹취의 `tool.returned` 를 내기 직전에
  *    그 호출(`tool.called`)로 기다려 부른다. 지금 사람이 거부한 호출과 녹취에서 실패한 호출은 부르지 않는다. 실물에서 처리기가 승인
  *    뒤 · 결과 앞에 도는 자리와 같다. 재생에서도 처리기를 다시 부르는 시스템 도구(`replays`)가 이 자리를 쓴다(`system-tools/turn.ts`).
@@ -44,8 +44,8 @@ export const runReplay = async (context: RunContext, entries: ReadonlyArray<Reco
 
         const event = entry.event;
 
-        // ⚠ 브리핑은 커널이 지금의 장부로 다시 지어 차례 앞에 냈다. 녹취의 것을 또 내면 알림이 둘 선다
-        if (event.kind === "user.said" || event.kind === "permission.answered" || event.kind === "channel.briefed")
+        // ⚠ 브리핑은 커널이 지금의 장부로 다시 지어 차례 앞에 냈다. 녹취의 것을 또 내면 알림이 둘 선다. 스레드 끝 알림도 지금의 장부가 낸다
+        if (event.kind === "user.said" || event.kind === "permission.answered" || event.kind === "channel.briefed" || event.kind === "channel.noted")
         {
             continue;
         }
