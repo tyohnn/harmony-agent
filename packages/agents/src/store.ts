@@ -47,6 +47,8 @@ export interface SessionRecord
      * 13단계 전에 연 세션은 마이그레이션이 기본 환경으로 채웠고, 파일 장부의 옛 줄에는 없다
      */
     readonly environmentId?: string;
+    /** 세션을 연 사람(12단계). 사람 없이 연 세션(일정 · 웹훅 · 앱 이벤트)과 12단계 전의 세션에는 없다 */
+    readonly openedBy?: string;
     readonly createdAt: string;
     readonly updatedAt: string;
 }
