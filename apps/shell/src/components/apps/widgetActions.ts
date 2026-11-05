@@ -156,11 +156,11 @@ export const runAction = async (action: HostAction, context: ActionContext): Pro
 
             return;
         case "list-tools":
-            return answer(context, action.id, widgetList(widget.appId, "tools"), (value) => value);
+            return answer(context, action.id, widgetList(widget.appId, "tools", sessionId), (value) => value);
         case "list-resources":
-            return answer(context, action.id, widgetList(widget.appId, "resources"), (value) => value);
+            return answer(context, action.id, widgetList(widget.appId, "resources", sessionId), (value) => value);
         case "list-templates":
-            return answer(context, action.id, widgetList(widget.appId, "templates"), (value) => value);
+            return answer(context, action.id, widgetList(widget.appId, "templates", sessionId), (value) => value);
         case "read-resource":
             return answer(context, action.id, readResource(widget.appId, action.uri, sessionId), (read) => ({
                 contents: [{ uri: action.uri, mimeType: read.mimeType ?? "text/html", text: read.html, ...(read.meta === undefined ? {} : { _meta: read.meta }) }],

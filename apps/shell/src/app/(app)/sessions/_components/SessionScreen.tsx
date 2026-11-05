@@ -19,6 +19,7 @@ import { SessionHeader, type PanelKey } from "@/components/session/SessionHeader
 import { storedOptions, storeOptions, useCapabilities } from "@/components/session/useCapabilities";
 import { Transcript } from "@/components/transcript/Transcript";
 import { instanceMemory } from "@/lib/agentsApi";
+import { sessionEnvironmentOf, type SessionEnvironment } from "@/lib/environments";
 import { lockAnswer, settleAnswer, type AnswerLocks } from "@/lib/answers";
 import { backgroundChip } from "@/lib/background";
 import { paths } from "@/lib/paths";
@@ -61,6 +62,7 @@ export function SessionScreen({ params }: { readonly params: Promise<{ id: strin
     const [openFile, setOpenFile] = useState<string | null>(null);
     const [title, setTitle] = useState<string | null>(null);
     const [instance, setInstance] = useState<{ readonly id: string; readonly note: string } | null>(null);
+    const [environment, setEnvironment] = useState<SessionEnvironment | undefined>(undefined);
     const [layer, setLayer] = useState<{ readonly session: string; readonly agent: string } | null>(null);
     const busy = isBusy(view);
 
@@ -83,6 +85,7 @@ export function SessionScreen({ params }: { readonly params: Promise<{ id: strin
                 const started = typeof body === "object" && body !== null && "startedAt" in body && typeof body.startedAt === "string" ? Date.parse(body.startedAt) : Number.NaN;
 
                 setStartedAt(Number.isFinite(started) ? started : undefined);
+                setEnvironment(sessionEnvironmentOf(body));
 
                 if (typeof body === "object" && body !== null && "instanceId" in body && typeof body.instanceId === "string")
                 {
@@ -210,6 +213,7 @@ export function SessionScreen({ params }: { readonly params: Promise<{ id: strin
                     <InfoPanel
                         view={view}
                         {...(instance === null ? {} : { instanceId: instance.id })}
+                        {...(environment === undefined ? {} : { environment })}
                         {...(startedAt === undefined || usageAt === undefined ? {} : { contextUpdatedAt: startedAt + usageAt })}
                         onOpenFile={(path) =>
                         {

@@ -10,6 +10,7 @@ import { asPerson } from "../../../_lib/kernel";
  * 화면이 묻는 앱 서버의 목록(`tools/list` · `resources/list` · `resources/templates/list`). `?kind=tools|resources|templates`.
  *
  * ⚠ 도구는 화면이 부를 수 있는 것(`visibility` 에 `app`)만 돌려준다. 여러 쪽은 커널이 모두 읽어 한 번에 준다(7b).
+ * ⚠ `?session=` 을 주면 그 세션이 도는 환경의 「앱 자격 증명」을 따른다(13단계). 빠진 지켜지는 앱은 연결부터 하라는 답이다.
  */
 const KINDS: ReadonlyArray<WidgetList> = ["tools", "resources", "templates"];
 
@@ -26,7 +27,8 @@ export const GET = asPerson(async (request, { params }: { params: Promise<{ id: 
         return Response.json({ error: "목록의 종류가 맞지 않아요." }, { status: 400 });
     }
 
-    const result = await widgetList(id, kind, kernel);
+    const session = new URL(request.url).searchParams.get("session");
+    const result = await widgetList(id, kind, kernel, session ?? undefined);
 
     return result.ok ? Response.json(result.value) : failureResponse(result.reason);
 });

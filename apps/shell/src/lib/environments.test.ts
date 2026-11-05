@@ -2,7 +2,25 @@ import { describe, expect, it } from "vitest";
 
 import { blankEnvironmentDraft, defaultEnvironmentDraft } from "@os-playground/agents";
 
-import { computerLabel, draftOf, formOf, issuesAt, networkLabel, packagesLabel, parseList, partsLabel, vaultLabel } from "./environments";
+import { bootedLabel, computerLabel, draftOf, formOf, issuesAt, networkLabel, packagesLabel, parseList, partsLabel, sessionEnvironmentOf, vaultLabel } from "./environments";
+
+describe("세션 곁칸의 환경 줄", () =>
+{
+    it("세션 요약의 환경을 읽고, 배포의 세션이면 컴퓨터를 띄운 때와 지문 · 지금도 그 설정인지를 함께 읽으며, 모양이 틀리면 버린다", () =>
+    {
+        const computer = { spec: "3f9a1c2b0d4e", bootedAt: "2026-11-05T00:02:00.000Z", current: false };
+
+        expect(sessionEnvironmentOf({ id: "s1", environment: { id: "e1", name: "기본" } })).toEqual({ id: "e1", name: "기본" });
+        expect(sessionEnvironmentOf({ environment: { id: "e1", name: "분석", computer } })).toEqual({ id: "e1", name: "분석", computer });
+        expect(sessionEnvironmentOf({ environment: { id: "e1" } })).toBeUndefined();
+        expect(sessionEnvironmentOf(null)).toBeUndefined();
+    });
+
+    it("컴퓨터를 띄운 때는 배포 카드와 같은 말(「…에 띄운 설정」)로 적는다", () =>
+    {
+        expect(bootedLabel("2026-11-05T00:02:00.000Z", "Asia/Seoul")).toBe("11월 5일 오전 9:02에 띄운 설정");
+    });
+});
 
 describe("환경 화면의 글", () =>
 {

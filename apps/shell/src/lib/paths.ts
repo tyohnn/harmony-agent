@@ -139,7 +139,8 @@ export const paths = {
     /** 화면이 세션에 하는 일(말 보내기 · 문맥 붙이기 · 화면 상태) */
     widgetApi: (sessionId: string, toolUseId: string): string => `/api/sessions/${enc(sessionId)}/widgets/${enc(toolUseId)}`,
     /** 화면이 묻는 앱 서버의 목록(`tools` · `resources` · `templates`) */
-    appListsApi: (appId: string, kind: "tools" | "resources" | "templates"): string => `/api/apps/${enc(appId)}/lists?kind=${kind}`,
+    appListsApi: (appId: string, kind: "tools" | "resources" | "templates", sessionId?: string): string =>
+        `/api/apps/${enc(appId)}/lists?kind=${kind}${sessionId === undefined ? "" : `&session=${enc(sessionId)}`}`,
     /** 화면이 올리는 파일 */
     widgetFilesApi: (sessionId: string, toolUseId: string): string => `/api/sessions/${enc(sessionId)}/widgets/${enc(toolUseId)}/files`,
     /** 세션의 파일(사람이 붙인 것과 화면이 올린 것) */

@@ -217,8 +217,8 @@ export const callTool = async (appId: string, name: string, args: Readonly<Recor
     }
 };
 
-/** 화면이 묻는 앱 서버의 목록 */
-export const widgetList = async (appId: string, kind: "tools" | "resources" | "templates"): Promise<Outcome<unknown>> => request(paths.appListsApi(appId, kind));
+/** 화면이 묻는 앱 서버의 목록. 그 화면이 선 세션을 함께 보내 세션이 도는 환경의 앱 자격 증명을 따르게 한다 */
+export const widgetList = async (appId: string, kind: "tools" | "resources" | "templates", sessionId: string): Promise<Outcome<unknown>> => request(paths.appListsApi(appId, kind, sessionId));
 
 /** 화면이 올린 파일을 그 세션의 첨부로 둔다 */
 export const uploadWidgetFile = async (sessionId: string, toolUseId: string, file: { readonly name: string; readonly mimeType: string; readonly data: string }): Promise<Outcome<unknown>> =>

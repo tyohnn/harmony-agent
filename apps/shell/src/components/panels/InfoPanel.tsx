@@ -1,11 +1,14 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
+import Link from "next/link";
 
 import type { SessionView } from "@os-playground/session";
 import { Blocks, BookOpen, Code, FileText, GitBranch, Image, Monitor, Settings } from "@os-playground/ui/icons";
 
 import { instanceMemory, type MemoryView } from "@/lib/agentsApi";
+import { bootedLabel, type SessionEnvironment } from "@/lib/environments";
+import { paths } from "@/lib/paths";
 
 import { ContextSection } from "./ContextSection";
 import { Fold } from "./Fold";
@@ -14,7 +17,8 @@ import { Fold } from "./Fold";
  * 세션 레일. 연 곁칸이 없을 때 오른쪽에 늘 서는 「세션 정보」다. 실물 앱의 레일을 따른다(화면 사진, 2026-11-05):
  * 환경 · 컨텍스트 · 커넥터 · 결과물이 가는 선으로 나뉘어 위에서 아래로 서고, 머리도 닫기 단추도 없다.
  *
- * ⚠ 환경은 이 창의 실행 환경(로컬)과 작업 폴더의 저장소 · 가지다. 실물은 클라우드 환경과 붙인 저장소들을 보인다.
+ * ⚠ 환경은 세션이 돈 환경(13단계)의 이름과 작업 폴더의 저장소 · 가지다. 실물은 클라우드 환경과 붙인 저장소들을 보인다. 배포의 세션이면 연 때
+ *    컴퓨터를 띄운 때와 그 설정의 지문을 적고, 그 뒤 컴퓨터를 다른 설정으로 다시 띄웠으면 그렇다고 한 줄 더한다. 환경을 읽기 전에는 「로컬」이다.
  * ⚠ 결과물은 이 세션에서 바뀐 파일과 붙인 파일이다. 누르면 「파일」 곁칸에서 연다. 곁칸이 열리면 레일은 물러난다.
  * ⚠ 인스턴스로 연 세션은 환경에 그 인스턴스의 홈 폴더를, 「메모리」에 그 저장소의 파일을 보인다(5단계). 차례가 끝날 때마다 다시 읽는다.
  * ⚠ 칸의 이름(`aria-label`)은 「세션 정보」다. e2e 가 그 이름으로 레일을 찾는다.
@@ -54,9 +58,11 @@ const resultIcon = (result: { readonly path: string; readonly image: boolean }):
     return /\.(pdf|docx?|txt)$/i.test(result.path) ? <FileText aria-hidden /> : <Code aria-hidden />;
 };
 
-export function InfoPanel({ view, instanceId, contextUpdatedAt, onOpenFile }: {
+export function InfoPanel({ view, instanceId, environment, contextUpdatedAt, onOpenFile }: {
     readonly view: SessionView;
     readonly instanceId?: string;
+    /** 세션이 돈 환경. 세션 요약에서 읽는다 */
+    readonly environment?: SessionEnvironment;
     /** 컨텍스트의 항목별 크기를 잰 때(이 브라우저의 시계, ms) */
     readonly contextUpdatedAt?: number;
     readonly onOpenFile: (path: string) => void;
@@ -86,9 +92,17 @@ export function InfoPanel({ view, instanceId, contextUpdatedAt, onOpenFile }: {
         <section aria-label="세션 정보" data-slot="session-rail" className="flex h-full min-h-0 flex-col overflow-y-auto border-l border-border text-[length:var(--ui-text-sm)]">
             <Section title="환경">
                 <IconRow icon={<Monitor aria-hidden />}>
-                    <span>로컬</span>
+                    {environment === undefined ? <span>로컬</span> : <Link href={paths.environment(environment.id)} className="truncate hover:underline">{environment.name}</Link>}
                     <Settings aria-hidden className="ml-auto" />
                 </IconRow>
+                {environment?.computer === undefined
+                    ? null
+                    : (
+                        <div data-slot="session-computer" className="-mt-1.5 flex flex-col gap-0.5 pl-6 text-[length:var(--ui-text-xs)] text-muted-foreground">
+                            <span className="truncate">{bootedLabel(environment.computer.bootedAt)} · <span className="font-mono">{environment.computer.spec}</span></span>
+                            {environment.computer.current ? null : <span>지금 컴퓨터는 다른 설정으로 떠 있어요.</span>}
+                        </div>
+                    )}
                 <IconRow icon={<BookOpen aria-hidden />}>
                     <span className="truncate">{memory === undefined ? "sample-todo" : `${memory.instance.name}의 홈`}</span>
                 </IconRow>

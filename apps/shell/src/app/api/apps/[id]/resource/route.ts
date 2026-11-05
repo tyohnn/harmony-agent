@@ -1,6 +1,6 @@
 import { connection } from "next/server";
 
-import { appResource, getApp, widgetGrant, widgetSandbox } from "@os-playground/kernel";
+import { appResource, getApp, widgetGrant, widgetSandbox, withSessionCredentials } from "@os-playground/kernel";
 
 import { failureResponse } from "@/lib/appFailure";
 
@@ -10,6 +10,7 @@ import { asPerson } from "../../../_lib/kernel";
  * 앱의 화면 틀(`ui://` 리소스)을 그 앱의 MCP 서버에서 읽어 돌려준다. 창의 호스트가 이 HTML 로 iframe 을 띄운다.
  *
  * ⚠ `?session=` 을 주면 그 세션을 읽는 열쇠(`grant`)를 함께 준다. 호스트가 화면에 도구 답의 `_meta["os-playground/session"]` 으로 넘긴다.
+ *    화면 틀은 그 세션이 도는 환경의 「앱 자격 증명」을 따라 읽는다(13단계).
  * ⚠ 화면이 설 샌드박스 프록시의 주소(`sandbox`)를 서버가 짓는다. 이 요청을 보낸 창의 출처가 프록시의 부모가 된다(7b).
  */
 /**
@@ -37,7 +38,8 @@ export const GET = asPerson(async (request, { params }: { params: Promise<{ id: 
     const { id } = await params;
     const url = new URL(request.url);
     const session = url.searchParams.get("session");
-    const [resource, grant] = await Promise.all([appResource(id, url.searchParams.get("uri") ?? "", kernel), session === null ? undefined : widgetGrant(id, session, kernel)]);
+    const scoped = session === null ? kernel : await withSessionCredentials(session, kernel);
+    const [resource, grant] = await Promise.all([appResource(id, url.searchParams.get("uri") ?? "", scoped), session === null ? undefined : widgetGrant(id, session, kernel)]);
 
     return resource.ok
         ? Response.json({ ...resource.value, name: (await getApp(id, kernel))?.name ?? id, sandbox: widgetSandbox(id, resource.value.meta, pageOrigin(request)), ...(grant === undefined ? {} : { grant }) })

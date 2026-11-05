@@ -1,11 +1,37 @@
 import { DRIVE_MOUNTS, hasPackages, memoryOf, PACKAGE_MANAGERS, type AppCredentialAccess, type CloudConfig, type ComputerSpec, type DriveMount, type EnvironmentDraft, type EnvironmentIssue, type PackageManager, type Packages, type SpecPart } from "@os-playground/agents";
+import { Option, Schema } from "effect";
 
 /**
  * 환경 화면에 서는 글의 모양과 양식의 값. 고칠 곳의 문구, 네트워크 · 패키지 · 컴퓨터의 한 줄 요약, 양식의 값과 초안을 오가는 함수.
  *
  * ⚠ 고칠 곳(`EnvironmentIssue`)은 도메인이 `kind` 로만 돌려준다. 문구는 이 파일 한 곳에 둔다.
  * ⚠ 양식은 허용 호스트와 패키지를 글로 받는다(한 줄에 하나, 쉼표도 된다). 초안으로 옮길 때 나누고, 빈 목록의 패키지 관리자는 뺀다.
+ * ⚠ 세션 곁칸의 환경 줄(`sessionEnvironmentOf` · `bootedLabel`)도 여기서 읽는다. 배포의 세션은 연 때 컴퓨터를 띄운 설정의 지문을 든다.
  */
+
+/** 세션 요약의 환경. 배포의 세션이면 연 때 컴퓨터가 뜬 설정의 지문 · 띄운 때와 그 배포의 컴퓨터가 지금도 그 설정인지가 붙는다 */
+export const SessionEnvironment = Schema.Struct({
+    id: Schema.String,
+    name: Schema.String,
+    computer: Schema.optionalKey(Schema.Struct({ spec: Schema.String, bootedAt: Schema.String, current: Schema.Boolean })),
+});
+
+export type SessionEnvironment = typeof SessionEnvironment.Type;
+
+const decodeSessionEnvironment = Schema.decodeUnknownOption(SessionEnvironment);
+
+/** 세션 요약(`GET /api/sessions/[id]`)의 환경. 없거나 모양이 틀리면 `undefined` 다 */
+export const sessionEnvironmentOf = (summary: unknown): SessionEnvironment | undefined =>
+{
+    const decoded = typeof summary === "object" && summary !== null && "environment" in summary ? decodeSessionEnvironment(summary.environment) : Option.none();
+
+    return Option.isSome(decoded) ? decoded.value : undefined;
+};
+
+/** 「11월 5일 오전 9:02에 띄운 설정」. 배포 카드의 컴퓨터 줄과 같은 말이다. 시간대를 주지 않으면 이 창의 시간대다 */
+export const bootedLabel = (bootedAt: string, timeZone?: string): string =>
+    `${new Intl.DateTimeFormat("ko-KR", { month: "long", day: "numeric", hour: "numeric", minute: "2-digit", ...(timeZone === undefined ? {} : { timeZone }) }).format(new Date(bootedAt))}에 띄운 설정`;
+
 const ISSUES: Readonly<Record<EnvironmentIssue["kind"], string>> = {
     empty_name: "이름을 적어 주세요.",
     name_too_long: "이름은 256자까지 적을 수 있어요.",
