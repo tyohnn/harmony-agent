@@ -265,7 +265,7 @@ export function InjectWizard({ params }: { readonly params: Promise<{ id: string
                                                 }}
                                             >
                                                 <NativeSelectOption value="">사람 고르기</NativeSelectOption>
-                                                {(context?.people ?? []).map((person) => <NativeSelectOption key={person.userId} value={person.userId}>{person.name}</NativeSelectOption>)}
+                                                {(context?.organizations.find((organization) => organization.id === draft.tenantId)?.people ?? context?.people ?? []).map((person) => <NativeSelectOption key={person.userId} value={person.userId}>{person.name}</NativeSelectOption>)}
                                             </NativeSelect>
                                         </ConfigField>
                                         {slot.description === undefined ? null : <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">{slot.description}</p>}

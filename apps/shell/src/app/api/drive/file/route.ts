@@ -5,7 +5,7 @@ import { readDriveFile, writeDriveFile } from "@os-playground/kernel";
 
 import { authorLabel } from "@/lib/drive";
 
-import { NO_PATH, NO_SPACE, pathOf, spaceOf, UNREADABLE, WINDOW } from "../../_lib/drive";
+import { NO_PATH, NO_SPACE, pathOf, spaceOf, UNREADABLE, callerOf } from "../../_lib/drive";
 import { actorNames } from "../../_lib/people";
 import { asPerson } from "../../_lib/kernel";
 
@@ -35,7 +35,7 @@ export const GET = asPerson(async (request, _context: unknown, kernel): Promise<
         return NO_PATH();
     }
 
-    const [file, names] = await Promise.all([readDriveFile(space, path, WINDOW, kernel), actorNames(kernel)]);
+    const [file, names] = await Promise.all([readDriveFile(space, path, callerOf(kernel), kernel), actorNames(kernel)]);
 
     return file === undefined
         ? Response.json({ error: "파일을 찾지 못했어요." }, { status: 404 })
@@ -57,7 +57,7 @@ export const PUT = asPerson(async (request, _context: unknown, kernel): Promise<
         return Response.json({ error: "저장할 파일의 경로와 내용을 보내 주세요." }, { status: 400 });
     }
 
-    const written = await writeDriveFile(space, body.value, WINDOW, kernel);
+    const written = await writeDriveFile(space, body.value, callerOf(kernel), kernel);
 
     switch (written?.kind)
     {

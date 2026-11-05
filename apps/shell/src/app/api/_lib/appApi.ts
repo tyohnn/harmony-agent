@@ -1,4 +1,4 @@
-import { LOCAL_TENANT, systemKernel, type AppApiResult, type AppCaller, type KernelConfig } from "@os-playground/kernel";
+import { grantTenant, systemKernel, type AppApiResult, type AppCaller, type KernelConfig } from "@os-playground/kernel";
 
 /**
  * 앱 API(9단계)의 창구들이 함께 쓰는 것. 머리 `Authorization: Bearer <토큰>` 에서 7단계의 열쇠를 읽고, 커널의 답을 HTTP 로 옮긴다.
@@ -16,11 +16,25 @@ export const callerOf = async (request: Request, { params }: SessionParams): Pro
 };
 
 /**
- * 앱의 열쇠로 들어온 부름을 커널에 넘길 설정. 사람의 쿠키 없이 들어오는 길이라 시스템으로 부른다.
- *
- * ⚠ 지금은 로컬 조직이다. 조직이 여럿이 되면 서명한 열쇠가 조직을 정한다.
+ * 앱의 열쇠로 들어온 부름을 커널에 넘길 설정. 사람의 쿠키 없이 들어오는 길이라 열쇠가 서명한 조직의 시스템으로 부른다(`grantTenant`).
+ * 서명이 틀리거나 끝난 열쇠면 `undefined` 이고, 창구는 커널을 부르지 않고 401 이다(`UNKNOWN_KEY`).
  */
-export const appKernel = (_caller: AppCaller): KernelConfig => systemKernel(LOCAL_TENANT.id, "app-key");
+export const appKernel = (caller: AppCaller): KernelConfig | undefined =>
+{
+    const tenantId = grantTenant(caller.token);
+
+    return tenantId === undefined ? undefined : systemKernel(tenantId, "app-key");
+};
+
+export const UNKNOWN_KEY: AppApiResult = { ok: false, status: 401, error: "이 대화의 열쇠가 아니에요. 앱이 받은 열쇠로 다시 불러 주세요." };
+
+/** 열쇠가 정한 조직으로 앱 API 를 부른다 */
+export const asApp = async (caller: AppCaller, work: (kernel: KernelConfig) => Promise<AppApiResult>): Promise<Response> =>
+{
+    const kernel = appKernel(caller);
+
+    return answer(kernel === undefined ? UNKNOWN_KEY : await work(kernel));
+};
 
 export const answer = (result: AppApiResult): Response =>
     result.ok

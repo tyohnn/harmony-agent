@@ -17,7 +17,8 @@ export async function GET(request: Request, context: SessionParams): Promise<Res
 
     const caller = await callerOf(request, context);
     const { appId: id, sessionId } = caller;
-    const read = await appMessages(id, sessionId, caller.token, appKernel(caller));
+    const kernel = appKernel(caller);
+    const read = kernel === undefined ? { ok: false as const, status: 401 as const } : await appMessages(id, sessionId, caller.token, kernel);
 
     if (!read.ok)
     {

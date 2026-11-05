@@ -1,6 +1,4 @@
-import { receiveAppEvent } from "@os-playground/kernel";
-
-import { localSystem } from "../../../../_lib/kernel";
+import { kernelForRow, receiveAppEvent } from "@os-playground/kernel";
 
 /**
  * 설치한 앱의 MCP Events 콜백(8b). 앱이 Standard Webhooks 로 서명해 보낸 확인 요청과 사건을 받는다(`receiveAppEvent`).
@@ -17,6 +15,7 @@ import { localSystem } from "../../../../_lib/kernel";
  * | 422 | 서명은 맞지만 본문을 읽지 못했거나, 보낼 말이 없어 실패한 실행으로 남았다 |
  *
  * ⚠ 서명은 받은 바이트 그대로 잰다. JSON 으로 읽었다가 다시 쓰면 서명이 맞지 않는다.
+ * ⚠ 사람의 쿠키 없이 들어오는 길이라 조직은 장부의 구독이 정한다(`kernelForRow`). 없는 구독은 틀린 서명과 같은 401 이다.
  */
 const MAX_BYTES = 256 * 1024;
 
@@ -37,10 +36,13 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     }
 
     const { id, subscriptionId } = await params;
-    const result = await receiveAppEvent(id, subscriptionId, {
-        headers: { id: request.headers.get("webhook-id"), timestamp: request.headers.get("webhook-timestamp"), signature: request.headers.get("webhook-signature") },
-        body,
-    }, localSystem("app-event"));
+    const kernel = await kernelForRow({ kind: "app_subscription", id: subscriptionId }, "app-event");
+    const result = kernel === undefined
+        ? { kind: "rejected" as const }
+        : await receiveAppEvent(id, subscriptionId, {
+            headers: { id: request.headers.get("webhook-id"), timestamp: request.headers.get("webhook-timestamp"), signature: request.headers.get("webhook-signature") },
+            body,
+        }, kernel);
 
     switch (result.kind)
     {

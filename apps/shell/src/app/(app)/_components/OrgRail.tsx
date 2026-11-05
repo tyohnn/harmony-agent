@@ -8,22 +8,25 @@ import { Button } from "@os-playground/ui/components/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@os-playground/ui/components/tooltip";
 import { Plus } from "@os-playground/ui/icons";
 
+import { initialOf, switchOrg, type Me } from "@/lib/meApi";
 import { waitingCount } from "@/lib/nav";
 import { paths } from "@/lib/paths";
 
 /**
  * 조직 레일. Slack 의 맨 왼쪽 줄을 따른다(화면 사진): 조직마다 둥근 네모 하나, 지금 조직에 고리, 읽지 않은 것의 배지, 목록 끝에 「+」.
  *
- * ⚠ 조직은 지금 하나(로컬 테넌트)다. 조직을 오가고 더하는 일은 12단계에서 열리므로 「+」는 꺼 둔다.
- * ⚠ 배지는 승인을 기다리는 세션의 수다(채널의 스레드도 센다). 주소가 바뀔 때마다 다시 센다.
+ * ⚠ 조직은 들어온 사람이 속한 조직들이다(`/api/me`). 다른 조직을 누르면 조직 쿠키를 바꾸고 처음 화면을 새로 연다. 화면의 상태(대화 · 목록)가
+ *    앞 조직의 것으로 남지 않게 문서를 통째로 다시 읽는다.
+ * ⚠ 조직을 더하는 일은 아직 없어 「+」는 꺼 둔다.
+ * ⚠ 배지는 지금 조직에서 승인을 기다리는 세션의 수다(채널의 스레드도 센다). 주소가 바뀔 때마다 다시 센다. 다른 조직의 수는 세지 않는다.
  * ⚠ 레일은 셸 블록 밖에 선다. 블록의 사이드바가 화면 왼쪽에 붙박인(`fixed`) 판이라, 셸이 레일의 폭만큼 그 판을 오른쪽으로 민다(`AppShell`).
  */
-export const ORG_NAME = "Playground";
-
 const isStatusRow = (value: unknown): value is { readonly status?: string } =>
     typeof value === "object" && value !== null && (!("status" in value) || typeof value.status === "string");
 
-function Org({ badge }: { readonly badge: number })
+const TILE = "relative flex size-9 items-center justify-center rounded-lg font-bold";
+
+function Current({ name, badge }: { readonly name: string; readonly badge: number })
 {
     return (
         <Tooltip>
@@ -32,12 +35,12 @@ function Org({ badge }: { readonly badge: number })
                     <Link
                         href={paths.home()}
                         aria-current="true"
-                        aria-label={badge === 0 ? ORG_NAME : `${ORG_NAME}, 승인을 기다리는 세션 ${badge}개`}
-                        className="relative flex size-9 items-center justify-center rounded-lg bg-primary font-bold text-primary-foreground ring-2 ring-foreground/80 ring-offset-2 ring-offset-background"
+                        aria-label={badge === 0 ? name : `${name}, 승인을 기다리는 세션 ${badge}개`}
+                        className={`${TILE} bg-primary text-primary-foreground ring-2 ring-foreground/80 ring-offset-2 ring-offset-background`}
                     />
                 }
             >
-                {ORG_NAME.slice(0, 1)}
+                {initialOf(name)}
                 {badge === 0
                     ? null
                     : (
@@ -46,23 +49,63 @@ function Org({ badge }: { readonly badge: number })
                         </span>
                     )}
             </TooltipTrigger>
-            <TooltipContent side="right">{ORG_NAME}</TooltipContent>
+            <TooltipContent side="right">{name}</TooltipContent>
         </Tooltip>
     );
 }
 
-/** 기다리는 동안과 서버가 구운 틀에서 서는 레일. 배지가 없다 */
-export function OrgRailFrame({ badge = 0 }: { readonly badge?: number })
+function Other({ id, name }: { readonly id: string; readonly name: string })
+{
+    const [moving, setMoving] = useState(false);
+
+    return (
+        <Tooltip>
+            <TooltipTrigger
+                render={
+                    <button
+                        type="button"
+                        aria-label={name}
+                        disabled={moving}
+                        className={`${TILE} bg-muted text-muted-foreground hover:bg-accent hover:text-accent-foreground`}
+                        onClick={() =>
+                        {
+                            setMoving(true);
+                            void switchOrg(id).then((sent) =>
+                            {
+                                if (sent.ok)
+                                {
+                                    window.location.assign(paths.home());
+
+                                    return;
+                                }
+
+                                setMoving(false);
+                            });
+                        }}
+                    />
+                }
+            >
+                {initialOf(name)}
+            </TooltipTrigger>
+            <TooltipContent side="right">{name}</TooltipContent>
+        </Tooltip>
+    );
+}
+
+/** 기다리는 동안과 서버가 구운 틀에서 서는 레일. 들어온 사람을 아직 모르면 조직 없이 선다 */
+export function OrgRailFrame({ me, badge = 0 }: { readonly me?: Me; readonly badge?: number })
 {
     return (
         <nav aria-label="조직" className="flex w-[var(--org-rail-width)] shrink-0 flex-col items-center gap-3 py-3">
-            <Org badge={badge} />
+            {(me?.organizations ?? []).map((organization) => (organization.id === me?.current.id
+                ? <Current key={organization.id} name={organization.name} badge={badge} />
+                : <Other key={organization.id} id={organization.id} name={organization.name} />))}
             <Button variant="ghost" size="icon" className="rounded-lg text-muted-foreground" aria-label="조직 더하기" disabled><Plus aria-hidden /></Button>
         </nav>
     );
 }
 
-export function OrgRail()
+export function OrgRail({ me }: { readonly me?: Me })
 {
     const pathname = usePathname();
     const [badge, setBadge] = useState(0);
@@ -88,5 +131,5 @@ export function OrgRail()
         };
     }, [pathname]);
 
-    return <OrgRailFrame badge={badge} />;
+    return <OrgRailFrame me={me} badge={badge} />;
 }

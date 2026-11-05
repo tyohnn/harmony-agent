@@ -1,0 +1,60 @@
+import { Schema } from "effect";
+
+import { paths } from "./paths";
+import { json, send, type Sent } from "./request";
+
+/**
+ * 들어온 사람과 조직(12단계). 셸의 조직 레일과 계정 메뉴, 로그인 화면이 부른다.
+ *
+ * ⚠ 401 은 세션이 없는 것, 403 은 어느 조직의 구성원도 아닌 것이다. 셸은 앞의 것이면 로그인으로, 뒤의 것이면 `/no-access` 로 보낸다.
+ */
+const Organization = Schema.Struct({ id: Schema.String, name: Schema.String, role: Schema.Literals(["owner", "member"]) });
+
+export const Me = Schema.Struct({
+    user: Schema.Struct({ id: Schema.String, name: Schema.String }),
+    current: Organization,
+    organizations: Schema.Array(Organization),
+});
+
+export type Me = typeof Me.Type;
+
+export type MeAnswer = { readonly kind: "ready"; readonly me: Me } | { readonly kind: "no-session" } | { readonly kind: "no-access" } | { readonly kind: "failed" };
+
+export const fetchMe = async (): Promise<MeAnswer> =>
+{
+    const sent = await send(Me, paths.meApi());
+
+    if (sent.ok)
+    {
+        return { kind: "ready", me: sent.value };
+    }
+
+    return sent.status === 401 ? { kind: "no-session" } : sent.status === 403 ? { kind: "no-access" } : { kind: "failed" };
+};
+
+export const switchOrg = async (tenantId: string): Promise<Sent<{ readonly id: string }>> => send(Schema.Struct({ id: Schema.String }), paths.meOrgApi(), json("PUT", { tenantId }));
+
+const Ok = Schema.Struct({ ok: Schema.Boolean });
+
+export const login = async (email: string, password: string): Promise<Sent<{ readonly ok: boolean }>> => send(Ok, paths.loginApi(), json("POST", { email, password }));
+
+export const logout = async (): Promise<Sent<{ readonly ok: boolean }>> => send(Ok, paths.logoutApi(), json("POST", {}));
+
+export const AuthInfo = Schema.Struct({
+    adapter: Schema.Literals(["local", "supabase", "closed"]),
+    seeds: Schema.Array(Schema.Struct({ email: Schema.String, name: Schema.String })),
+    seedPassword: Schema.optionalKey(Schema.String),
+});
+
+export type AuthInfo = typeof AuthInfo.Type;
+
+export const fetchAuthInfo = async (): Promise<AuthInfo | undefined> =>
+{
+    const sent = await send(AuthInfo, paths.authApi());
+
+    return sent.ok ? sent.value : undefined;
+};
+
+/** 조직 이름의 첫 글자. 레일의 둥근 네모에 선다 */
+export const initialOf = (name: string): string => Array.from(name.trim())[0] ?? "·";
+

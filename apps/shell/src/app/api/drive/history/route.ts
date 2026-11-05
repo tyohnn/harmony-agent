@@ -4,7 +4,7 @@ import { driveFileHistory } from "@os-playground/kernel";
 
 import { authorLabel } from "@/lib/drive";
 
-import { NO_PATH, NO_SPACE, pathOf, spaceOf, UNREADABLE, WINDOW } from "../../_lib/drive";
+import { NO_PATH, NO_SPACE, pathOf, spaceOf, UNREADABLE, callerOf } from "../../_lib/drive";
 import { actorNames } from "../../_lib/people";
 import { asPerson } from "../../_lib/kernel";
 
@@ -30,7 +30,7 @@ export const GET = asPerson(async (request, _context: unknown, kernel): Promise<
         return NO_PATH();
     }
 
-    const [versions, names] = await Promise.all([driveFileHistory(space, path, WINDOW, kernel), actorNames(kernel)]);
+    const [versions, names] = await Promise.all([driveFileHistory(space, path, callerOf(kernel), kernel), actorNames(kernel)]);
 
     return versions === undefined
         ? UNREADABLE()

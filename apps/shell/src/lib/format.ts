@@ -67,3 +67,13 @@ const STATUS_WORDS: Readonly<Record<string, string>> = { starting: "도는 중",
 
 /** 세션 상태의 우리말. 목록의 상태 칸이다. 모르는 상태는 빈 글이다 */
 export const statusWord = (status: string): string => STATUS_WORDS[status] ?? "";
+
+/** 이름 뒤의 「로」 · 「으로」. 받침이 없거나 ㄹ 받침이면 「로」다(「나로」 · 「이웃으로」 · 「서울로」). 한글이 아니면 「로」다 */
+export const withRo = (name: string): string =>
+{
+    const trimmed = name.trim();
+    const last = trimmed.codePointAt(trimmed.length - 1) ?? 0;
+    const batchim = last >= 0xac00 && last <= 0xd7a3 ? (last - 0xac00) % 28 : 0;
+
+    return `${name}${batchim === 0 || batchim === 8 ? "로" : "으로"}`;
+};

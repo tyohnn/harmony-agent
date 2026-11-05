@@ -1,6 +1,6 @@
 import { previewInjection } from "@os-playground/kernel";
 
-import { invalid, NO_TEMPLATE, NOT_MEMBER, planView, readInjection } from "../../../_lib/templates";
+import { invalid, NO_TEMPLATE, NOT_MEMBER, peopleIn, planView, readInjection } from "../../../_lib/templates";
 import { asPerson } from "../../../_lib/kernel";
 
 /**
@@ -10,7 +10,7 @@ import { asPerson } from "../../../_lib/kernel";
  */
 export const POST = asPerson(async (request, { params }: { params: Promise<{ id: string }> }, kernel): Promise<Response> =>
 {
-    const read = await readInjection(request, (await params).id);
+    const read = await readInjection(request, (await params).id, kernel);
 
     if (read.kind === "bad")
     {
@@ -22,7 +22,7 @@ export const POST = asPerson(async (request, { params }: { params: Promise<{ id:
     switch (preview.kind)
     {
         case "planned":
-            return Response.json(planView(preview));
+            return Response.json(planView(preview, await peopleIn(kernel, read.request.tenantId)));
         case "invalid":
             return invalid(preview.issues);
         case "unknown_template":

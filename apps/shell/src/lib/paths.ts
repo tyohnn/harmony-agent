@@ -11,8 +11,24 @@ import { spaceParam } from "./drive";
  */
 const enc = encodeURIComponent;
 
+/** 로그인 뒤 돌아갈 곳. 이 창 안의 경로만 받고 아니면 처음으로 간다(열린 넘겨주기를 막는다) */
+export const safeNext = (given: string | null | undefined): string =>
+    given !== null && given !== undefined && given.startsWith("/") && !given.startsWith("//") && !given.includes("\\") && !given.startsWith("/login") ? given : "/sessions";
+
 export const paths = {
     home: (): string => "/sessions",
+    /** 로그인. 들어간 뒤 돌아갈 곳(`next`)은 이 창 안의 경로만 받는다(`safeNext`) */
+    login: (next?: string): string => (next === undefined ? "/login" : `/login?next=${enc(next)}`),
+    /** 어느 조직의 구성원도 아닐 때 */
+    noAccess: (): string => "/no-access",
+    /** 어느 인증 어댑터인지와 로컬 어댑터의 시드 계정 */
+    authApi: (): string => "/api/auth",
+    loginApi: (): string => "/api/auth/login",
+    logoutApi: (): string => "/api/auth/logout",
+    /** 들어온 사람 · 지금 조직 · 속한 조직들 */
+    meApi: (): string => "/api/me",
+    /** 조직 바꾸기 */
+    meOrgApi: (): string => "/api/me/org",
     sessions: (): string => "/sessions",
     session: (id: string): string => `/sessions/${enc(id)}`,
     projects: (): string => "/projects",

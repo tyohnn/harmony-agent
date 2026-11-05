@@ -1,6 +1,6 @@
 import { Option, Schema } from "effect";
 
-import { LOCAL_USER, openProjectFromTemplate } from "@os-playground/kernel";
+import { openProjectFromTemplate, personOf } from "@os-playground/kernel";
 
 import { asPerson } from "../../../../_lib/kernel";
 
@@ -22,7 +22,7 @@ export const POST = asPerson(async (request, { params }: { params: Promise<{ id:
         return Response.json({ error: "프로젝트 이름을 적어 주세요." }, { status: 400 });
     }
 
-    const opened = await openProjectFromTemplate((await params).id, body.value.name, LOCAL_USER.id, kernel);
+    const opened = await openProjectFromTemplate((await params).id, body.value.name, personOf(kernel)?.userId ?? "", kernel);
 
     switch (opened.kind)
     {

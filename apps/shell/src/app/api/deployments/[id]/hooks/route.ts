@@ -1,6 +1,5 @@
-import { receiveHook } from "@os-playground/kernel";
+import { kernelForRow, receiveHook } from "@os-playground/kernel";
 
-import { localSystem } from "../../../_lib/kernel";
 
 /**
  * 배포를 깨우는 들어오는 웹훅. Standard Webhooks 서명(`webhook-id` · `webhook-timestamp` · `webhook-signature`)을 배포의 비밀로
@@ -16,6 +15,7 @@ import { localSystem } from "../../../_lib/kernel";
  * | 422 | 보낼 말이 없다(본문의 `message` 도 초기 메시지도 없다). 실패한 실행으로 남는다 |
  *
  * ⚠ 서명은 받은 바이트 그대로 잰다. JSON 으로 읽었다가 다시 쓰면 서명이 맞지 않는다.
+ * ⚠ 사람의 쿠키 없이 들어오는 길이라 조직은 장부의 배포가 정한다(`kernelForRow`). 없는 배포는 틀린 서명과 같은 401 이다.
  */
 const MAX_BYTES = 1024 * 1024;
 
@@ -33,10 +33,14 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         return Response.json({ error: "본문이 너무 커요. 1MB까지 보낼 수 있어요." }, { status: 413 });
     }
 
-    const result = await receiveHook((await params).id, {
-        headers: { id: request.headers.get("webhook-id"), timestamp: request.headers.get("webhook-timestamp"), signature: request.headers.get("webhook-signature") },
-        body,
-    }, localSystem("hook"));
+    const { id } = await params;
+    const kernel = await kernelForRow({ kind: "deployment", id }, "hook");
+    const result = kernel === undefined
+        ? { kind: "rejected" as const }
+        : await receiveHook(id, {
+            headers: { id: request.headers.get("webhook-id"), timestamp: request.headers.get("webhook-timestamp"), signature: request.headers.get("webhook-signature") },
+            body,
+        }, kernel);
 
     switch (result.kind)
     {

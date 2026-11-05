@@ -1,6 +1,6 @@
 import { connection } from "next/server";
 
-import { getTeam, listProjects, LOCAL_USER } from "@os-playground/kernel";
+import { getTeam, listProjects, personOf } from "@os-playground/kernel";
 
 import { actorNames, leadName, named } from "../../_lib/people";
 import { asPerson } from "../../_lib/kernel";
@@ -30,6 +30,6 @@ export const GET = asPerson(async (_request, { params }: { params: Promise<{ id:
         projects: projects
             .filter((project) => project.teamIds.includes(team.id))
             .map((project) => ({ id: project.id, name: project.name, createdAt: project.createdAt, origin: project.originTeamId === team.id })),
-        me: { type: "user", userId: LOCAL_USER.id, name: LOCAL_USER.name },
+        me: { type: "user", userId: personOf(kernel)?.userId ?? "", name: personOf(kernel)?.name ?? "" },
     });
 });

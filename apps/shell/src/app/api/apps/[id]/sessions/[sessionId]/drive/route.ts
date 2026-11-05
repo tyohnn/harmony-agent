@@ -2,7 +2,7 @@ import { connection } from "next/server";
 
 import { appDriveList, appDriveRead, appDriveSpaces, appDriveWrite } from "@os-playground/kernel";
 
-import { answer, appKernel, bodyOf, callerOf, type SessionParams } from "../../../../../_lib/appApi";
+import { asApp, bodyOf, callerOf, type SessionParams } from "../../../../../_lib/appApi";
 
 /**
  * 앱 API · 드라이브(9단계). 앱을 부른 배포의 자격으로 판정받는다.
@@ -25,15 +25,17 @@ export async function GET(request: Request, context: SessionParams): Promise<Res
 
     if (space === null)
     {
-        return answer(await appDriveSpaces(caller, appKernel(caller)));
+        return asApp(caller, async (kernel) => appDriveSpaces(caller, kernel));
     }
 
-    return answer(path === null ? await appDriveList(caller, space, appKernel(caller)) : await appDriveRead(caller, space, path, appKernel(caller)));
+    return asApp(caller, async (kernel) => (path === null ? appDriveList(caller, space, kernel) : appDriveRead(caller, space, path, kernel)));
 }
 
 export async function PUT(request: Request, context: SessionParams): Promise<Response>
 {
     const caller = await callerOf(request, context);
 
-    return answer(await appDriveWrite(caller, await bodyOf(request), appKernel(caller)));
+    const body = await bodyOf(request);
+
+    return asApp(caller, async (kernel) => appDriveWrite(caller, body, kernel));
 }

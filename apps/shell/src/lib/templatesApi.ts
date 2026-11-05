@@ -78,9 +78,12 @@ export const PlanView = Schema.Struct({
 
 export type PlanView = typeof PlanView.Type;
 
+const Person = Schema.Struct({ userId: Schema.String, name: Schema.String });
+
+/** 넣을 수 있는 조직(지금 조직이 맨 앞)과 조직마다 승인자로 고를 사람. `people` 은 지금 조직의 사람이다 */
 export const InjectContext = Schema.Struct({
-    organizations: Schema.Array(Schema.Struct({ id: Schema.String, name: Schema.String })),
-    people: Schema.Array(Schema.Struct({ userId: Schema.String, name: Schema.String })),
+    organizations: Schema.Array(Schema.Struct({ id: Schema.String, name: Schema.String, people: Schema.optionalKey(Schema.Array(Person)) })),
+    people: Schema.Array(Person),
 });
 
 export type InjectContext = typeof InjectContext.Type;

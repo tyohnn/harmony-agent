@@ -4,7 +4,7 @@ import { listSpace } from "@os-playground/kernel";
 
 import { authorLabel } from "@/lib/drive";
 
-import { NO_SPACE, spaceOf, UNREADABLE, WINDOW } from "../_lib/drive";
+import { NO_SPACE, spaceOf, UNREADABLE, callerOf } from "../_lib/drive";
 import { actorNames } from "../_lib/people";
 import { asPerson } from "../_lib/kernel";
 
@@ -24,7 +24,7 @@ export const GET = asPerson(async (request, _context: unknown, kernel): Promise<
         return NO_SPACE();
     }
 
-    const [entries, names] = await Promise.all([listSpace(space, WINDOW, kernel), actorNames(kernel)]);
+    const [entries, names] = await Promise.all([listSpace(space, callerOf(kernel), kernel), actorNames(kernel)]);
 
     return entries === undefined
         ? UNREADABLE()

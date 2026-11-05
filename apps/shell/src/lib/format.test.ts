@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { elapsed, statusWord, tokens, usageLine } from "./format";
+import { elapsed, statusWord, tokens, usageLine, withRo } from "./format";
 
 describe("화면의 수", () =>
 {
@@ -25,5 +25,16 @@ describe("화면의 수", () =>
     it("세션 상태는 우리말 한두 마디로 적고, 모르는 상태는 비운다", () =>
     {
         expect(["starting", "running", "waiting", "finished", "failed", "모름"].map(statusWord)).toEqual(["도는 중", "도는 중", "승인 대기", "끝남", "멈춤", ""]);
+    });
+});
+
+describe("조사", () =>
+{
+    it("받침이 없거나 ㄹ 받침인 이름 뒤에는 「로」, 다른 받침 뒤에는 「으로」를 붙인다", () =>
+    {
+        expect(withRo("나")).toBe("나로");
+        expect(withRo("이웃")).toBe("이웃으로");
+        expect(withRo("서울")).toBe("서울로");
+        expect(withRo("Claude")).toBe("Claude로");
     });
 });

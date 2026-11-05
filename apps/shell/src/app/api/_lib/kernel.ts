@@ -1,19 +1,45 @@
-import { LOCAL_TENANT, localConfig, systemKernel, type KernelConfig } from "@os-playground/kernel";
-import type { SystemPath } from "@os-playground/agents";
+import { gate, jarOf, kernelEnv, kernelOf, serializeCookie, type KernelConfig, type SetCookie } from "@os-playground/kernel";
 
 /**
- * 창의 창구가 커널을 부를 설정을 세운다. 창구는 이 함수로 감싸고, 커널의 연산마다 받은 설정(`kernel`)을 그대로 넘긴다.
+ * 창의 창구가 커널을 부를 설정을 세운다. 사람이 부르는 창구는 `asPerson` 으로 감싸고, 커널의 연산마다 받은 설정(`kernel`)을 그대로 넘긴다.
  *
  * ⚠ **설정은 요청마다 경계에서 만들어 인자로 넘긴다.** 모듈 스코프나 커널의 기본값에 조직을 두지 않는다. 넘기지 않으면 타입 검사가 막는다.
- * ⚠ 지금은 로컬 조직의 소유자로 부른다. 로그인이 들어오면 이 함수 하나가 관문(세션 → 조직 소속)이 된다.
+ * ⚠ **관문은 세션 → 조직 소속 차례다**(커널의 `gate`). 세션이 없으면 401, 어느 조직의 구성원도 아니면 403 이고, 몸에 `reason` 을 실어
+ *    화면이 `/login` · `/no-access` 로 보낸다. 행은 커널이 그 조직으로 좁혀 읽어 볼 수 없는 행은 404 다(부재).
+ * ⚠ 사람의 쿠키 없이 들어오는 창구(웹훅 · 앱 이벤트 · 앱의 열쇠 · 내려받기 · CIMD · 시계)는 이 함수로 감싸지 않는다. 그 길은 장부의 줄이나
+ *    서명한 열쇠가 조직을 정한다.
  */
 export type PersonHandler<C> = (request: Request, context: C, kernel: KernelConfig) => Promise<Response>;
 
-export const asPerson = <C>(handler: PersonHandler<C>) => async (request: Request, context: C): Promise<Response> => handler(request, context, localConfig());
+export const NO_SESSION = { error: "로그인해 주세요.", reason: "no-session" } as const;
 
-/**
- * 사람의 쿠키 없이 들어오는 창구(웹훅 · 앱 이벤트 · 내려받기 · CIMD)의 설정.
- *
- * ⚠ 지금은 로컬 조직이다. 조직이 여럿이 되면 장부의 줄(배포 · 구독)이나 서명한 열쇠가 조직을 정한다.
- */
-export const localSystem = (via: SystemPath): KernelConfig => systemKernel(LOCAL_TENANT.id, via);
+export const NO_ACCESS = { error: "속한 조직이 없어요.", reason: "no-access" } as const;
+
+export const asPerson = <C>(handler: PersonHandler<C>) => async (request: Request, context: C): Promise<Response> =>
+{
+    const env = kernelEnv();
+    const admitted = await gate(jarOf(request.headers.get("cookie")), env, new Date());
+
+    switch (admitted.kind)
+    {
+        case "no-session":
+            return Response.json(NO_SESSION, { status: 401 });
+        case "no-access":
+            return Response.json(NO_ACCESS, { status: 403 });
+        case "admitted":
+            return handler(request, context, kernelOf(admitted, env));
+    }
+};
+
+/** 쿠키를 실은 JSON 답. `Set-Cookie` 는 쿠키마다 한 줄이다 */
+export const withCookies = (body: unknown, cookies: ReadonlyArray<SetCookie>, status = 200): Response =>
+{
+    const headers = new Headers({ "content-type": "application/json" });
+
+    for (const cookie of cookies)
+    {
+        headers.append("set-cookie", serializeCookie(cookie));
+    }
+
+    return new Response(JSON.stringify(body), { status, headers });
+};

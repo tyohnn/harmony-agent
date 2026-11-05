@@ -1,14 +1,14 @@
-import { LOCAL_USER, type DriveCaller, type SpaceScope } from "@os-playground/kernel";
+import { personOf, type DriveCaller, type KernelConfig, type SpaceScope } from "@os-playground/kernel";
 
 import { parseSpace } from "@/lib/drive";
 
 /**
- * 드라이브 창구들이 함께 쓰는 것. 주소의 `?space=` 를 공간으로 읽고, 부른 이를 창의 사람으로 정한다.
+ * 드라이브 창구들이 함께 쓰는 것. 주소의 `?space=` 를 공간으로 읽고, 부른 이를 관문이 들인 사람으로 정한다.
  *
- * ⚠ **창이 부르는 드라이브는 늘 창의 사람(`LOCAL_USER`)의 자격이다.** 판정은 커널의 드라이브 API 가 하고, 여기서는 누가
- *    불렀는지만 넘긴다. 세션은 커널 안에서 그 배포의 자격으로 부르므로 이 창구를 지나지 않는다.
+ * ⚠ **창이 부르는 드라이브는 늘 관문이 들인 사람의 자격이다.** 판정은 커널의 드라이브 API 가 하고, 여기서는 누가 불렀는지만 넘긴다.
+ *    세션은 커널 안에서 그 배포의 자격으로 부르므로 이 창구를 지나지 않는다.
  */
-export const WINDOW: DriveCaller = { type: "user_actor", userId: LOCAL_USER.id };
+export const callerOf = (kernel: KernelConfig): DriveCaller => ({ type: "user_actor", userId: personOf(kernel)?.userId ?? "" });
 
 export const spaceOf = (request: Request): SpaceScope | undefined => parseSpace(new URL(request.url).searchParams.get("space"));
 
