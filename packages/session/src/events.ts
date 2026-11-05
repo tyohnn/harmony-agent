@@ -149,6 +149,12 @@ export const SessionEvent = Schema.Union([
             type: Schema.String,
             description: Schema.String,
             subagentType: Schema.optionalKey(Schema.String),
+            /** 이 작업을 띄운 도구 호출의 번호. SDK 의 `task_started` 가 알려 주므로, 커널이 그것을 이미 받았을 때만 든다 */
+            toolUseId: Schema.optionalKey(Schema.String),
+            /** 이 작업을 띄운 하위 에이전트(`local_agent`)의 작업 번호(SDK 의 `parent_task_id`). 최상위 대화가 띄웠으면 없다 */
+            parentTaskId: Schema.optionalKey(Schema.String),
+            /** 이 작업을 띄운 하위 에이전트를 부른 도구 호출(`Task` · `Agent`)의 번호. 커널이 부모의 `task_started` 에서 찾아 넣는다 */
+            parentToolUseId: Schema.optionalKey(Schema.String),
         })),
     }),
     Schema.Struct({
@@ -188,7 +194,7 @@ export const SessionEvent = Schema.Union([
         input: Schema.Unknown,
     }),
     /**
-     * 화면이 쓰지 않는 SDK 메시지(상태 · 재시도 · 하위 에이전트의 말 등). 녹취의 `raw` 에 원래 메시지가 남는다.
+     * 화면이 쓰지 않는 SDK 메시지(상태 · 재시도 · 작업의 시작과 끝 등). 녹취의 `raw` 에 원래 메시지가 남는다.
      * 흘러나오는 조각 중 글이 아닌 것은 너무 많아 이것으로도 적지 않는다.
      */
     Schema.Struct({

@@ -13,7 +13,16 @@ const bash = (toolUseId: string, input: Readonly<Record<string, unknown>>): Sess
 
 const returned = (toolUseId: string, output: string, isError = false): SessionEvent => ({ kind: "tool.returned", toolUseId, output, isError });
 
-const tasks = (...list: ReadonlyArray<{ id: string; type: string; description: string; subagentType?: string }>): SessionEvent => ({ kind: "tasks.background", tasks: list });
+type Listed = Extract<SessionEvent, { kind: "tasks.background" }>["tasks"][number];
+
+const tasks = (...list: ReadonlyArray<Listed>): SessionEvent => ({ kind: "tasks.background", tasks: list });
+
+/** 하위 에이전트가 부른 셸 명령. 그 에이전트를 부른 도구 호출의 번호가 `parentToolUseId` 다 */
+const subBash = (parent: string, toolUseId: string, input: Readonly<Record<string, unknown>>): SessionEvent => ({ kind: "tool.called", toolUseId, name: "Bash", input, parentToolUseId: parent });
+
+const subReturned = (parent: string, toolUseId: string, output: string, isError = false): SessionEvent => ({ kind: "tool.returned", toolUseId, output, isError, parentToolUseId: parent });
+
+const agent = (toolUseId: string, description: string, extra: Readonly<Record<string, unknown>> = {}): SessionEvent => ({ kind: "tool.called", toolUseId, name: "Task", input: { description, prompt: "…", subagent_type: "general-purpose", ...extra } });
 
 describe("백그라운드 작업 곁칸 · 셸 명령", () =>
 {
@@ -121,7 +130,7 @@ describe("백그라운드 작업 곁칸 · 백그라운드 작업과 하위 에�
         expect(rows.done).toEqual([{ id: "g1", label: "Find callers", kind: "agent", status: "done", startedAt: 100, endedAt: 5000, subagentType: "Explore" }]);
     });
 
-    it("백그라운드로 부른 하위 에이전트는 호출에서 줄을 만들지 않고 작업 목록의 줄 하나로만 보인다", () =>
+    it("백그라운드로 부른 하위 에이전트는 호출에서 줄을 만들지 않고 작업 목록의 줄 하나로만 보이며, 같은 설명으로 띄운 호출의 번호(toolUseId)를 든다", () =>
     {
         const rows = backgroundRows([
             at(100, { kind: "tool.called", toolUseId: "g1", name: "Agent", input: { description: "Review", prompt: "…", run_in_background: true } }),
@@ -129,8 +138,138 @@ describe("백그라운드 작업 곁칸 · 백그라운드 작업과 하위 에�
             at(160, returned("g1", "Async agent launched")),
         ]);
 
-        expect(rows.running).toEqual([{ id: "a1", label: "Review", kind: "agent", status: "running", startedAt: 150, subagentType: "general-purpose" }]);
+        expect(rows.running).toEqual([{ id: "a1", label: "Review", kind: "agent", status: "running", startedAt: 150, subagentType: "general-purpose", toolUseId: "g1" }]);
         expect(rows.done).toEqual([]);
+    });
+});
+
+describe("백그라운드 작업 곁칸 · 하위 에이전트의 줄", () =>
+{
+    it("하위 에이전트가 부른 셸 명령은 맨 위에 서지 않고 그 에이전트 줄의 children 에 선다. children 이 없는 줄에는 그 칸이 없다", () =>
+    {
+        const rows = backgroundRows([
+            at(100, agent("g1", "Stage 7 App SDK")),
+            at(150, bash("t1", { command: "git status" })),
+            at(200, subBash("g1", "s1", { command: "npm test", description: "Run tests" })),
+            at(300, subReturned("g1", "s1", "ok")),
+        ]);
+
+        expect(rows.running).toEqual([
+            {
+                id: "g1",
+                label: "Stage 7 App SDK",
+                kind: "agent",
+                status: "running",
+                startedAt: 100,
+                subagentType: "general-purpose",
+                children: { running: [], done: [{ id: "s1", label: "Run tests", kind: "command", status: "done", startedAt: 200, endedAt: 300, command: "npm test", output: "ok" }] },
+            },
+            { id: "t1", label: "git status", kind: "command", status: "running", startedAt: 150, command: "git status" },
+        ]);
+        expect(rows.done).toEqual([]);
+    });
+
+    it("children 도 도는 것과 끝난 것으로 나누고, 도는 것은 먼저 시작한 것이, 끝난 것은 늦게 끝난 것이 위다. 실패도 그대로 든다", () =>
+    {
+        const rows = backgroundRows([
+            at(100, agent("g1", "Build")),
+            at(200, subBash("g1", "s1", { command: "a" })),
+            at(210, subBash("g1", "s2", { command: "b" })),
+            at(220, subBash("g1", "s3", { command: "c" })),
+            at(230, subBash("g1", "s4", { command: "d" })),
+            at(400, subReturned("g1", "s3", "boom", true)),
+            at(500, subReturned("g1", "s1", "")),
+        ]);
+        const children = rows.running[0]?.children;
+
+        expect(children?.running.map((row) => row.id)).toEqual(["s2", "s4"]);
+        expect(children?.done.map((row) => [row.id, row.status])).toEqual([["s1", "done"], ["s3", "failed"]]);
+    });
+
+    it("앞에서 부른 하위 에이전트가 백그라운드로 띄운 작업은 작업 목록의 parentToolUseId 로 그 에이전트 줄에 붙는다", () =>
+    {
+        const rows = backgroundRows([
+            at(100, agent("g1", "Watch")),
+            at(200, subBash("g1", "s1", { command: "tail -f log", description: "Tail log", run_in_background: true })),
+            at(250, tasks({ id: "b1", type: "local_bash", description: "Tail log", parentTaskId: "a9", parentToolUseId: "g1" })),
+        ]);
+
+        expect(rows.running.map((row) => row.id)).toEqual(["g1"]);
+        expect(rows.running[0]?.children).toEqual({
+            running: [{ id: "b1", label: "Tail log", kind: "task", status: "running", startedAt: 250, command: "tail -f log" }],
+            done: [],
+        });
+    });
+
+    it("작업 목록에 부모가 없어도, 하위 에이전트가 같은 설명으로 백그라운드에 띄운 셸 명령이면 그 호출의 parentToolUseId 로 붙는다", () =>
+    {
+        const rows = backgroundRows([
+            at(100, agent("g1", "Watch")),
+            at(200, subBash("g1", "s1", { command: "sleep 5", description: "Sleep", run_in_background: true })),
+            at(250, tasks({ id: "b1", type: "local_bash", description: "Sleep" })),
+            at(5250, tasks()),
+        ]);
+
+        expect(rows.running.map((row) => row.id)).toEqual(["g1"]);
+        expect(rows.running[0]?.children?.done.map((row) => [row.id, row.status, row.endedAt])).toEqual([["b1", "done", 5250]]);
+    });
+
+    it("백그라운드 하위 에이전트(local_agent)가 띄운 작업은 parentTaskId 로 그 작업 줄에 붙고, 그 에이전트의 셸 명령은 띄운 호출의 번호로 붙는다", () =>
+    {
+        const rows = backgroundRows([
+            at(100, { kind: "tool.called", toolUseId: "g1", name: "Agent", input: { description: "Review", prompt: "…", run_in_background: true } }),
+            at(150, tasks({ id: "a1", type: "local_agent", description: "Review", subagentType: "general-purpose" })),
+            at(300, subBash("g1", "s1", { command: "git diff" })),
+            at(400, tasks({ id: "a1", type: "local_agent", description: "Review", subagentType: "general-purpose" }, { id: "m1", type: "monitor", description: "Poll CI", parentTaskId: "a1" })),
+        ]);
+
+        expect(rows.running.map((row) => row.id)).toEqual(["a1"]);
+        expect(rows.running[0]?.children?.running.map((row) => row.id)).toEqual(["s1", "m1"]);
+    });
+
+    it("작업 목록이 작업을 띄운 호출의 번호(toolUseId)를 알려 주면 설명이 달라도 그 번호로 잇는다", () =>
+    {
+        const rows = backgroundRows([
+            at(100, { kind: "tool.called", toolUseId: "g1", name: "Agent", input: { description: "Review the diff", prompt: "…", run_in_background: true } }),
+            at(150, tasks({ id: "a1", type: "local_agent", description: "Reviewing", toolUseId: "g1" })),
+            at(300, subBash("g1", "s1", { command: "git diff" })),
+        ]);
+
+        expect(rows.running).toHaveLength(1);
+        expect(rows.running[0]).toMatchObject({ id: "a1", toolUseId: "g1" });
+        expect(rows.running[0]?.children?.running.map((row) => row.id)).toEqual(["s1"]);
+    });
+
+    it("하위 에이전트가 부른 하위 에이전트는 그 에이전트 줄 아래에 서고, 그 아래의 셸 명령도 따라간다", () =>
+    {
+        const rows = backgroundRows([
+            at(100, agent("g1", "Outer")),
+            at(200, { kind: "tool.called", toolUseId: "g2", name: "Task", input: { description: "Inner", prompt: "…" }, parentToolUseId: "g1" }),
+            at(300, subBash("g2", "s1", { command: "ls" })),
+        ]);
+
+        expect(rows.running.map((row) => row.id)).toEqual(["g1"]);
+        expect(rows.running[0]?.children?.running.map((row) => row.id)).toEqual(["g2"]);
+        expect(rows.running[0]?.children?.running[0]?.children?.running.map((row) => row.id)).toEqual(["s1"]);
+    });
+
+    it("부른 에이전트의 줄을 찾지 못하면 그 줄은 맨 위에 남는다", () =>
+    {
+        const rows = backgroundRows([at(200, subBash("gone", "s1", { command: "ls" }))]);
+
+        expect(rows.running.map((row) => row.id)).toEqual(["s1"]);
+    });
+
+    it("차례를 멈추면 하위 에이전트 아래의 도는 줄도 그때 멈춤으로 끝난다", () =>
+    {
+        const rows = backgroundRows([
+            at(100, agent("g1", "Build")),
+            at(200, subBash("g1", "s1", { command: "npm run build" })),
+            at(400, { kind: "turn.interrupted" }),
+        ]);
+
+        expect(rows.done.map((row) => [row.id, row.status, row.endedAt])).toEqual([["g1", "stopped", 400]]);
+        expect(rows.done[0]?.children?.done.map((row) => [row.id, row.status, row.endedAt])).toEqual([["s1", "stopped", 400]]);
     });
 });
 
@@ -224,3 +363,27 @@ describe("백그라운드 작업 곁칸 · 실물 녹취(sleep 20 을 백그라�
         expect(rows.done.map((row) => row.label)).toEqual(["Sleep 20 seconds in background", "Show index.js contents and line count"]);
     });
 });
+
+describe("백그라운드 작업 곁칸 · 실물 녹취(하위 에이전트가 파일을 읽고 명령을 한 번 실행)", () =>
+{
+    const root = join(import.meta.dirname, "..", "..", "..");
+    const text = readFileSync(join(root, "recordings", "20261105-015309.jsonl"), "utf8");
+    const read = decodeRecording(text, { cwd: "/tmp/os-playground/sessions/test", root });
+    const events = read.ok ? read.recording.entries.map((entry) => ({ at: entry.at, event: entry.event })) : [];
+
+    it("맨 위에는 끝난 하위 에이전트 줄 하나만 서고, 그 에이전트가 실행한 명령은 그 줄의 children 에 끝난 줄로 선다", () =>
+    {
+        expect(read.ok).toBe(true);
+
+        const rows = backgroundRows(events);
+
+        expect(rows.running).toEqual([]);
+        expect(rows.done.map((row) => [row.kind, row.label, row.status])).toEqual([["agent", "Read and run src/index.js", "done"]]);
+        expect(rows.done[0]?.children?.running).toEqual([]);
+        expect(rows.done[0]?.children?.done.map((row) => [row.kind, row.label, row.status, row.command])).toEqual([
+            ["command", "Run node src/index.js once and capture exit code", "done", "node src/index.js; echo \"EXIT_CODE=$?\""],
+        ]);
+        expect(rows.done[0]?.children?.done[0]?.output).toContain("EXIT_CODE=0");
+    });
+});
+

@@ -20,7 +20,12 @@ export interface BackgroundRow
     /** 끝난 셸 명령의 출력. 줄을 펼치면 보인다 */
     readonly output?: string;
     readonly subagentType?: string;
-    /** 하위 에이전트 줄이면 그 에이전트가 띄운 셸 명령 · 작업. 곁칸에서 그 줄 아래 아코디언으로 접힌다 */
+    /**
+     * 백그라운드로 띄운 하위 에이전트 줄이면 그 에이전트를 부른 도구 호출의 번호. 그 에이전트의 사건이 `parentToolUseId` 로 이 번호를
+     * 가리키므로 `subagentEvents` 에 넘긴다. 앞에서 부른 에이전트 줄은 `id` 가 곧 그 번호라서 적지 않는다. 잇지 못했으면 없다.
+     */
+    readonly toolUseId?: string;
+    /** 하위 에이전트 줄이면 그 에이전트가 띄운 셸 명령 · 작업. 곁칸에서 그 줄 아래 아코디언으로 접힌다. 없으면 이 칸도 없다 */
     readonly children?: BackgroundRows;
 }
 
@@ -44,6 +49,9 @@ const OUTPUT_LIMIT = 4000;
 const AGENT_TOOLS: ReadonlySet<string> = new Set(["Task", "Agent"]);
 
 const textOf = (value: unknown): string | undefined => (typeof value === "string" ? value : undefined);
+
+/** 도구 호출이 하위 에이전트 안에서 불렸으면 그 에이전트를 부른 도구 호출의 번호다 */
+const parentOf = (event: { readonly parentToolUseId?: string }): ReadonlyArray<string> => (event.parentToolUseId === undefined ? [] : [event.parentToolUseId]);
 
 /**
  * 도구 호출 하나로 곁칸의 줄을 만든다. 셸 명령과 앞에서 부른 하위 에이전트만 줄이 된다.
@@ -84,34 +92,143 @@ const callRow = (at: number, event: Called): Draft | undefined =>
     return undefined;
 };
 
-/** 백그라운드로 띄운 셸 명령이다. 작업 목록에 같은 설명의 작업이 처음 보이면 그 줄이 명령을 가져간다 */
+type Task = Listed["tasks"][number];
+
+/**
+ * 백그라운드로 띄운 셸 명령이나 하위 에이전트다. 작업 목록에 그 작업이 처음 보이면 그 줄이 이것을 가져간다. 셸 명령이면 명령의 글을,
+ * 하위 에이전트면 부른 호출의 번호를 가져가고, 하위 에이전트 안에서 띄웠으면 그 에이전트가 줄의 부모가 된다.
+ */
 interface Launched
 {
+    readonly toolUseId: string;
+    readonly kind: "command" | "agent";
     readonly label: string;
-    readonly command: string;
+    readonly command?: string;
+    readonly parentToolUseId?: string;
 }
 
 const launchedOf = (event: Called): Launched | undefined =>
 {
-    const command = textOf(event.input["command"]);
+    if (event.input["run_in_background"] !== true)
+    {
+        return undefined;
+    }
 
-    return event.name === "Bash" && event.input["run_in_background"] === true && command !== undefined
-        ? { label: textOf(event.input["description"]) ?? command, command }
-        : undefined;
+    const command = textOf(event.input["command"]);
+    const base = { toolUseId: event.toolUseId, ...(event.parentToolUseId === undefined ? {} : { parentToolUseId: event.parentToolUseId }) };
+
+    if (event.name === "Bash" && command !== undefined)
+    {
+        return { ...base, kind: "command", label: textOf(event.input["description"]) ?? command, command };
+    }
+
+    return AGENT_TOOLS.has(event.name) ? { ...base, kind: "agent", label: textOf(event.input["description"]) ?? event.name } : undefined;
 };
 
-const taskRow = (at: number, task: Listed["tasks"][number], command: string | undefined): Draft => ({
-    id: task.id,
-    label: task.description,
-    kind: task.type === "local_agent" ? "agent" : "task",
-    status: "running",
-    startedAt: at,
-    ...(command === undefined ? {} : { command }),
-    ...(task.subagentType === undefined ? {} : { subagentType: task.subagentType }),
-});
+const taskRow = (at: number, task: Task, launched: Launched | undefined): Draft =>
+{
+    const agent = task.type === "local_agent";
+    const toolUseId = agent ? task.toolUseId ?? launched?.toolUseId : undefined;
+
+    return {
+        id: task.id,
+        label: task.description,
+        kind: agent ? "agent" : "task",
+        status: "running",
+        startedAt: at,
+        ...(launched?.command === undefined ? {} : { command: launched.command }),
+        ...(task.subagentType === undefined ? {} : { subagentType: task.subagentType }),
+        ...(toolUseId === undefined ? {} : { toolUseId }),
+    };
+};
+
+/** 작업 목록이 알려 준 부모(부른 호출의 번호 · 작업 번호)가 먼저이고, 띄운 호출이 하위 에이전트 안에서 불렸으면 그 에이전트가 다음이다 */
+const taskParents = (task: Task, launched: Launched | undefined): ReadonlyArray<string> =>
+    [task.parentToolUseId, task.parentTaskId, launched?.parentToolUseId].filter((key): key is string => key !== undefined);
 
 /** 끝난 줄의 차례를 정한다. 늦게 끝난 것이 위이고, 같은 때 끝났으면 늦게 시작한 것이 위다(멈출 때는 도는 줄이 한꺼번에 끝난다) */
 const byLatestEnd = (a: BackgroundRow, b: BackgroundRow): number => (b.endedAt ?? 0) - (a.endedAt ?? 0) || b.startedAt - a.startedAt;
+
+const split = (rows: ReadonlyArray<BackgroundRow>): BackgroundRows => ({
+    running: rows.filter((row) => row.status === "running").sort((a, b) => a.startedAt - b.startedAt),
+    done: rows.filter((row) => row.status !== "running").sort(byLatestEnd),
+});
+
+/**
+ * 줄마다 부모 에이전트의 줄을 찾아 나무로 엮는다. 부모를 찾지 못한 줄은 맨 위에 선다.
+ *
+ * ⚠ 에이전트 줄은 두 번호로 찾는다. 앞에서 부른 에이전트는 호출의 번호(`id`)로, 백그라운드 에이전트는 작업 번호(`id`)와 부른 호출의
+ *    번호(`toolUseId`)로 찾는다. 하위 에이전트의 사건은 부른 호출의 번호를 들고, SDK 의 작업 목록은 부모의 작업 번호를 든다.
+ * ⚠ 부모를 따라 올라가다 자기에게 돌아오면 그 줄은 맨 위에 둔다. 그런 사건은 오지 않아야 하지만, 오면 줄이 사라지거나 끝없이 돈다.
+ */
+const nest = (drafts: ReadonlyArray<Draft>, parents: ReadonlyMap<Draft, ReadonlyArray<string>>): BackgroundRows =>
+{
+    const agents = new Map<string, Draft>();
+
+    for (const row of drafts.filter((draft) => draft.kind === "agent"))
+    {
+        agents.set(row.id, row);
+
+        if (row.toolUseId !== undefined)
+        {
+            agents.set(row.toolUseId, row);
+        }
+    }
+
+    const owners = new Map<Draft, Draft>();
+
+    for (const row of drafts)
+    {
+        const owner = (parents.get(row) ?? []).map((key) => agents.get(key)).find((found) => found !== undefined && found !== row);
+
+        if (owner !== undefined)
+        {
+            owners.set(row, owner);
+        }
+    }
+
+    for (const row of drafts)
+    {
+        let above = owners.get(row);
+
+        for (let step = 0; above !== undefined && step < drafts.length; step += 1)
+        {
+            if (above === row)
+            {
+                owners.delete(row);
+                break;
+            }
+
+            above = owners.get(above);
+        }
+    }
+
+    const children = new Map<Draft, Array<Draft>>();
+    const top: Array<Draft> = [];
+
+    for (const row of drafts)
+    {
+        const owner = owners.get(row);
+
+        if (owner === undefined)
+        {
+            top.push(row);
+        }
+        else
+        {
+            children.set(owner, [...(children.get(owner) ?? []), row]);
+        }
+    }
+
+    const finish = (row: Draft): BackgroundRow =>
+    {
+        const below = children.get(row) ?? [];
+
+        return below.length === 0 ? { ...row } : { ...row, children: split(below.map(finish)) };
+    };
+
+    return split(top.map(finish));
+};
 
 /**
  * 사건에서 곁칸의 줄을 짓는다. 도는 것과 끝난 것을 나누고, 끝난 것은 늦게 끝난 것이 위다.
@@ -122,11 +239,15 @@ const byLatestEnd = (a: BackgroundRow, b: BackgroundRow): number => (b.endedAt ?
  *    두 번째 결과를 낸다(2026-11-05 녹취 `20261105-002634.jsonl`). 차례를 멈추거나(`turn.interrupted`) 세션이 실패하면
  *    (`session.failed`) 도는 줄을 모두 그때 「멈춤」으로 끝낸다. 그 뒤에 늦게 온 답은 줄을 바꾸지 않는다.
  * ⚠ 도구 호출로 만든 줄의 번호는 그 호출의 번호(`toolUseId`)이고 작업 목록으로 만든 줄의 번호는 SDK 의 작업 번호다. 둘을 다른 표에 둔다.
+ * ⚠ **하위 에이전트가 띄운 줄은 맨 위에 서지 않는다.** 그 에이전트가 부른 셸 명령(`parentToolUseId` 가 있는 호출)과 백그라운드
+ *    작업은 그 에이전트 줄의 `children` 으로 들어가고, `children` 도 같은 규칙으로 나누고 늘어놓는다(2026-11-05 화면 사진:
+ *    에이전트 줄 아래 「작업 24개 1개 실패」).
  */
 export const backgroundRows = (events: ReadonlyArray<TimedEvent>): BackgroundRows =>
 {
     const calls = new Map<string, Draft>();
     const tasks = new Map<string, Draft>();
+    const parents = new Map<Draft, ReadonlyArray<string>>();
     const launched: Array<Launched> = [];
 
     const stopAll = (at: number): void =>
@@ -141,11 +262,25 @@ export const backgroundRows = (events: ReadonlyArray<TimedEvent>): BackgroundRow
         }
     };
 
-    const claim = (label: string): string | undefined =>
+    /** 작업 목록이 띄운 호출의 번호를 알려 주면 그 번호로, 아니면 같은 종류 · 같은 설명으로 띄운 호출을 가져간다 */
+    const claim = (task: Task): Launched | undefined =>
     {
-        const index = launched.findIndex((entry) => entry.label === label);
+        const kind = task.type === "local_agent" ? "agent" : "command";
+        const byId = launched.findIndex((entry) => entry.toolUseId === task.toolUseId);
+        const index = byId === -1 ? launched.findIndex((entry) => entry.kind === kind && entry.label === task.description) : byId;
 
-        return index === -1 ? undefined : launched.splice(index, 1)[0]?.command;
+        return index === -1 ? undefined : launched.splice(index, 1)[0];
+    };
+
+    /** 나중 목록이 부른 호출의 번호나 부모를 새로 알려 주면 이미 선 줄에 더한다 */
+    const relink = (row: Draft, task: Task): void =>
+    {
+        if (row.kind === "agent" && row.toolUseId === undefined && task.toolUseId !== undefined)
+        {
+            row.toolUseId = task.toolUseId;
+        }
+
+        parents.set(row, [...new Set([...taskParents(task, undefined), ...(parents.get(row) ?? [])])]);
     };
 
     for (const { at, event } of events)
@@ -160,6 +295,7 @@ export const backgroundRows = (events: ReadonlyArray<TimedEvent>): BackgroundRow
                 if (row !== undefined)
                 {
                     calls.set(row.id, row);
+                    parents.set(row, parentOf(event));
                 }
 
                 if (background !== undefined)
@@ -201,10 +337,19 @@ export const backgroundRows = (events: ReadonlyArray<TimedEvent>): BackgroundRow
 
                 for (const task of event.tasks)
                 {
-                    if (!tasks.has(task.id))
+                    const known = tasks.get(task.id);
+
+                    if (known !== undefined)
                     {
-                        tasks.set(task.id, taskRow(at, task, claim(task.description)));
+                        relink(known, task);
+                        continue;
                     }
+
+                    const claimed = claim(task);
+                    const row = taskRow(at, task, claimed);
+
+                    tasks.set(task.id, row);
+                    parents.set(row, taskParents(task, claimed));
                 }
 
                 break;
@@ -218,10 +363,5 @@ export const backgroundRows = (events: ReadonlyArray<TimedEvent>): BackgroundRow
         }
     }
 
-    const rows: ReadonlyArray<BackgroundRow> = [...calls.values(), ...tasks.values()];
-
-    return {
-        running: rows.filter((row) => row.status === "running").sort((a, b) => a.startedAt - b.startedAt),
-        done: rows.filter((row) => row.status !== "running").sort(byLatestEnd),
-    };
+    return nest([...calls.values(), ...tasks.values()], parents);
 };
