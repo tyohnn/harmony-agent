@@ -26,8 +26,9 @@ export const since = (iso: string, now: number): string =>
 
 const TRIGGERS: Readonly<Record<RunTrigger, string>> = { schedule: "일정", webhook: "웹훅", manual: "수동" };
 
-/** 실행을 깨운 것. 「일정」 · 「웹훅」 · 「수동」 */
-export const triggerLabel = (trigger: RunTrigger): string => TRIGGERS[trigger];
+/** 실행을 깨운 것. 「일정」 · 「웹훅」 · 「수동」, 앱 이벤트가 깨웠으면 「앱 이벤트 · 할 일 카드 · card.added」 */
+export const triggerLabel = (trigger: RunTrigger, source?: { readonly appName: string; readonly event: string }): string =>
+    source === undefined ? TRIGGERS[trigger] : `앱 이벤트 · ${source.appName} · ${source.event}`;
 
 /** 「11월 6일 (금) 오전 9:00」. 시간대를 주면 그 시간대의 벽시계로 적는다. 읽지 못하는 시간대면 이 창의 시간대로 적는다 */
 export const wallTime = (iso: string, timezone?: string): string =>

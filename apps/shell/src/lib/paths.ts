@@ -54,6 +54,10 @@ export const paths = {
     deploymentSecretApi: (id: string): string => `/api/deployments/${enc(id)}/secret`,
     /** 배포를 깨우는 들어오는 웹훅의 주소(앞에 서버의 origin 을 붙인다) */
     deploymentHooksApi: (id: string): string => `/api/deployments/${enc(id)}/hooks`,
+    /** 배포를 깨우는 앱 이벤트: 설치한 앱마다 보내는 이벤트와 이 배포의 구독 */
+    deploymentAppEventsApi: (id: string): string => `/api/deployments/${enc(id)}/app-events`,
+    /** 앱 하나의 구독(`PUT` 으로 구독하거나 바꾸고 `DELETE` 로 끊는다) */
+    deploymentAppEventApi: (id: string, appId: string): string => `/api/deployments/${enc(id)}/app-events/${enc(appId)}`,
     instanceMemoryApi: (id: string): string => `/api/instances/${enc(id)}/memory`,
     /** 설치한 앱의 목록과 설치 */
     appsApi: (): string => "/api/apps",

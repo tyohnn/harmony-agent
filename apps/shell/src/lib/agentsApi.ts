@@ -39,6 +39,7 @@ export const DeploymentRunRow = Schema.Struct({
     trigger: Schema.Literals(["schedule", "webhook", "manual"]),
     scheduledAt: Schema.optionalKey(Schema.String),
     status: Schema.Literals(["started", "succeeded", "failed"]),
+    source: Schema.optionalKey(Schema.Struct({ type: Schema.Literal("app_event"), appId: Schema.String, appName: Schema.String, event: Schema.String })),
     sessionId: Schema.optionalKey(Schema.String),
     error: Schema.optionalKey(Schema.Struct({ type: Schema.String, message: Schema.String })),
     startedAt: Schema.String,
@@ -168,3 +169,43 @@ export const agentSessions = async (id: string): Promise<ReadonlyArray<AgentSess
 export const listInstances = async (): Promise<ReadonlyArray<InstanceChoice>> => (await read(Schema.Array(InstanceChoice), paths.instancesApi())) ?? [];
 
 export const instanceMemory = (id: string): Promise<MemoryView | undefined> => read(MemoryView, paths.instanceMemoryApi(id));
+
+/** 배포 카드의 「앱 이벤트」에 서는 앱 하나: 보내는 이벤트, 구독하지 못하는 까닭, 이 배포의 구독 */
+export const AppEventChoice = Schema.Struct({
+    appId: Schema.String,
+    appName: Schema.String,
+    events: Schema.Array(Schema.Struct({ name: Schema.String, description: Schema.optionalKey(Schema.String) })),
+    unavailable: Schema.optionalKey(Schema.Literals(["permission", "unsupported", "unreachable"])),
+    subscription: Schema.optionalKey(Schema.Struct({ id: Schema.String, eventNames: Schema.Array(Schema.String), status: Schema.Literals(["pending", "active"]), callbackUrl: Schema.String })),
+});
+
+export type AppEventChoice = typeof AppEventChoice.Type;
+
+export const appEventChoices = (id: string): Promise<ReadonlyArray<AppEventChoice> | undefined> => read(Schema.Array(AppEventChoice), paths.deploymentAppEventsApi(id));
+
+/** 구독하거나 바꾼다. 실패하면 화면에 보일 까닭을 돌려준다 */
+export const subscribeAppEvents = async (id: string, appId: string, events: ReadonlyArray<string>): Promise<{ readonly ok: true } | { readonly ok: false; readonly error: string }> =>
+{
+    const fallback = "구독하지 못했어요. 다시 해 주세요.";
+
+    try
+    {
+        const response = await fetch(paths.deploymentAppEventApi(id, appId), json("PUT", { events }));
+
+        if (response.ok)
+        {
+            return { ok: true };
+        }
+
+        const decoded = Schema.decodeUnknownOption(Schema.Struct({ error: Schema.String }))(await response.json().catch(() => null));
+
+        return { ok: false, error: Option.isSome(decoded) ? decoded.value.error : fallback };
+    }
+    catch
+    {
+        return { ok: false, error: fallback };
+    }
+};
+
+export const unsubscribeAppEvents = async (id: string, appId: string): Promise<boolean> =>
+    (await fetch(paths.deploymentAppEventApi(id, appId), { method: "DELETE" }).catch(() => undefined))?.ok === true;

@@ -11,7 +11,7 @@ import { paths } from "@/lib/paths";
 import { triggerLabel, wallTime } from "./labels";
 
 /**
- * 배포 카드의 「실행 기록」. 깨울 때마다 선 실행 한 줄: 무엇이 깨웠는지(일정 · 웹훅 · 수동) · 언제 · 연 세션이나 실패의 까닭.
+ * 배포 카드의 「실행 기록」. 깨울 때마다 선 실행 한 줄: 무엇이 깨웠는지(일정 · 웹훅 · 수동 · 앱 이벤트) · 언제 · 연 세션이나 실패의 까닭.
  *
  * ⚠ 펼쳐 둔 동안 10초마다 다시 읽는다. 일정이나 웹훅이 깨운 실행은 이 화면이 모르는 사이에 서기 때문이다.
  */
@@ -45,7 +45,7 @@ export function RunHistory({ deploymentId }: { readonly deploymentId: string })
             <ul aria-label="실행 기록" className="flex flex-col rounded-md bg-muted/40 py-1 text-[length:var(--ui-text-sm)]">
                 {runs.map((run) => (
                     <li key={run.id} className="flex items-center gap-3 px-3 py-1.5">
-                        <Badge variant="outline">{triggerLabel(run.trigger)}</Badge>
+                        <Badge variant="outline">{triggerLabel(run.trigger, run.source)}</Badge>
                         <span className="w-44 shrink-0 text-muted-foreground">{wallTime(run.startedAt)}</span>
                         {run.status === "failed"
                             ? <span className="min-w-0 flex-1 truncate text-destructive">{run.error?.message ?? "세션을 열지 못했어요."}</span>
