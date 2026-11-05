@@ -47,7 +47,7 @@ export function AgentsList()
                     {agents === null
                         ? null
                         : agents.length === 0
-                            ? <EmptyState title="아직 에이전트가 없어요" description="설명을 적거나 템플릿을 골라 첫 에이전트를 만들어 보세요." action={<Button render={<Link href={paths.newAgent()} />}>만들기</Button>} />
+                            ? <EmptyState title="아직 에이전트가 없어요" description="설명을 적거나 템플릿을 골라 첫 에이전트를 만들어 보세요." action={<Button render={<Link href={paths.newAgent()} />}>첫 에이전트 만들기</Button>} />
                             : (
                                 <Table aria-label="에이전트">
                                     <TableHeader>
