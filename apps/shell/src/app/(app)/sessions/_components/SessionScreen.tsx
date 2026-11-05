@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { ChatSplit } from "@os-playground/blocks/chat-shell";
 import { backgroundRows, fold, isBusy, type Decision, type TurnOptions } from "@os-playground/session";
 
+import { WidgetStage } from "@/components/apps/WidgetStage";
 import { Composer } from "@/components/composer/Composer";
 import { BackgroundPanel, ClearDoneButton } from "@/components/panels/BackgroundPanel";
 import { ChangesPanel } from "@/components/panels/ChangesPanel";
@@ -233,25 +234,27 @@ export function SessionScreen({ params }: { readonly params: Promise<{ id: strin
                 onArchive={() => void api.patchSession(id, { archived: true }).then(() => router.push(paths.sessions()))}
                 onDelete={() => void api.deleteSession(id).then(() => router.push(paths.sessions()))}
             />
-            <Transcript
-                view={view}
-                {...(busy && runningSince !== undefined ? { runningSince } : {})}
-                {...(chip === undefined ? {} : { background: chip })}
-                actions={{
-                    answer,
-                    answering,
-                    openChanges: (path) =>
-                    {
-                        setFocus(path ?? null);
-                        show("changes");
-                    },
-                    sendNow: (queueId) => void api.sendQueuedNow(id, queueId),
-                    removeQueued: (queueId) => void api.removeQueued(id, queueId),
-                    reply: (excerpt) => setExcerpts((current) => [...current, excerpt]),
-                    sessionFile: (path) => paths.fileRawApi(id, path),
-                    openBackground: () => show("background"),
-                }}
-            />
+            <WidgetStage sessionId={id}>
+                <Transcript
+                    view={view}
+                    {...(busy && runningSince !== undefined ? { runningSince } : {})}
+                    {...(chip === undefined ? {} : { background: chip })}
+                    actions={{
+                        answer,
+                        answering,
+                        openChanges: (path) =>
+                        {
+                            setFocus(path ?? null);
+                            show("changes");
+                        },
+                        sendNow: (queueId) => void api.sendQueuedNow(id, queueId),
+                        removeQueued: (queueId) => void api.removeQueued(id, queueId),
+                        reply: (excerpt) => setExcerpts((current) => [...current, excerpt]),
+                        sessionFile: (path) => paths.fileRawApi(id, path),
+                        openBackground: () => show("background"),
+                    }}
+                />
+            </WidgetStage>
             <div className="mx-auto flex w-full max-w-3xl flex-col gap-2 px-4 pb-3">
                 {problem === null ? null : <p role="alert" className="text-[length:var(--ui-text-xs)] text-destructive">{problem}</p>}
                 <Composer

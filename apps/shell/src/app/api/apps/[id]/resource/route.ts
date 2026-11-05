@@ -1,6 +1,6 @@
 import { connection } from "next/server";
 
-import { appResource, widgetGrant } from "@os-playground/kernel";
+import { appResource, getApp, widgetGrant } from "@os-playground/kernel";
 
 import { failureResponse } from "@/lib/appFailure";
 
@@ -18,5 +18,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     const session = url.searchParams.get("session");
     const [resource, grant] = await Promise.all([appResource(id, url.searchParams.get("uri") ?? ""), session === null ? undefined : widgetGrant(id, session)]);
 
-    return resource.ok ? Response.json({ ...resource.value, ...(grant === undefined ? {} : { grant }) }) : failureResponse(resource.reason);
+    return resource.ok
+        ? Response.json({ ...resource.value, name: getApp(id)?.name ?? id, ...(grant === undefined ? {} : { grant }) })
+        : failureResponse(resource.reason);
 }

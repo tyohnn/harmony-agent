@@ -11,6 +11,7 @@ const nextConfig: NextConfig =
         "@os-playground/session",
         "@os-playground/kernel",
         "@os-playground/agents",
+        "@os-playground/apps",
         "@os-playground/store",
     ],
 

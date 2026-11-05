@@ -14,6 +14,7 @@ import {
 import { ArrowDown, Reply } from "@os-playground/ui/icons";
 import { currentActivity, planSnapshot, turnTokens, type Decision, type SessionView } from "@os-playground/session";
 
+import { CallWidgets } from "@/components/apps/CallWidgets";
 import { Markdown } from "@/components/Markdown";
 
 import { CallsGroup } from "./CallsGroup";
@@ -98,7 +99,7 @@ export function Transcript({ view, runningSince, background, actions }: {
                                         ? <SaidTurn text={turn.text} attachments={turn.attachments} excerpts={turn.excerpts} sessionFile={actions.sessionFile} />
                                         : null}
                                     {turn.kind === "replied" ? <div data-reply><Markdown text={turn.text} /></div> : null}
-                                    {turn.kind === "calls" ? <CallsGroup calls={turn.calls} /> : null}
+                                    {turn.kind === "calls" ? <><CallsGroup calls={turn.calls} /><CallWidgets calls={turn.calls} /></> : null}
                                     {turn.kind === "approval" && turn.decision === undefined
                                         ? (
                                             <ApprovalCard

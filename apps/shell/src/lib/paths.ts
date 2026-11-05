@@ -55,6 +55,14 @@ export const paths = {
     /** 배포를 깨우는 들어오는 웹훅의 주소(앞에 서버의 origin 을 붙인다) */
     deploymentHooksApi: (id: string): string => `/api/deployments/${enc(id)}/hooks`,
     instanceMemoryApi: (id: string): string => `/api/instances/${enc(id)}/memory`,
+    /** 설치한 앱의 목록과 설치 */
+    appsApi: (): string => "/api/apps",
+    /** 앱 서버의 화면 틀. 세션을 주면 그 세션을 읽는 열쇠를 함께 받는다 */
+    appResourceApi: (appId: string, uri: string, sessionId: string): string => `/api/apps/${enc(appId)}/resource?uri=${enc(uri)}&session=${enc(sessionId)}`,
+    /** 화면이 부른 도구를 그 앱 서버로 넘기는 창구 */
+    appToolsApi: (appId: string): string => `/api/apps/${enc(appId)}/tools`,
+    /** 화면이 세션에 하는 일(말 보내기 · 문맥 붙이기 · 화면 상태) */
+    widgetApi: (sessionId: string, toolUseId: string): string => `/api/sessions/${enc(sessionId)}/widgets/${enc(toolUseId)}`,
 };
 
 /** 세션 화면의 주소에서 세션 번호를 꺼낸다. 세션 화면이 아니면 `undefined` */
