@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { blankConfig, type Principal } from "@os-playground/agents";
+import { SEO_GEO_TEAM } from "@os-playground/agents/testing/seo-geo-team";
 
 import { installApp, getApp, listApps } from "./apps";
 import { NEIGHBOR_TENANT, NEIGHBOR_USER } from "./auth/seed";
@@ -18,6 +19,8 @@ import { addTeamMember, createTeam, getTeam, listTeams } from "./teams";
 import { tempRoot, type TempRoot } from "./testing/root";
 import { interruptSession, sendNow, startSession, stopTask, unqueue } from "./turns";
 import { hookSecret, receiveHook } from "./wake";
+import { saveTemplate } from "./templates";
+import { previewInjection } from "./template-inject";
 import { receiveAppEvent } from "./app-event-inbox";
 
 /**
@@ -111,6 +114,19 @@ describe("두 조직의 사람", () =>
         expect(unqueue(cast.session, "q1", theirs)).toBe(false);
         expect(await sendNow(cast.session, "q1", theirs)).toBe(false);
         expect(await stopTask(cast.session, "b1", theirs)).toBe(false);
+    });
+
+    it("템플릿은 부른 사람이 구성원인 조직에만 넣고, 구성원이 아닌 조직이면 계획도 세우지 않는다", async () =>
+    {
+        const saved = await saveTemplate(SEO_GEO_TEAM, {}, mine, NINE);
+        const templateId = saved.kind === "saved" ? saved.template.id : "";
+        const request = { templateId, version: 1, tenantId: NEIGHBOR_TENANT.id, values: {}, approvers: {}, by: LOCAL_USER.id };
+
+        expect(await previewInjection(request, mine)).toEqual({ kind: "not_member" });
+
+        await mine.store.ensureMember(NEIGHBOR_TENANT.id, { userId: LOCAL_USER.id, role: "member", name: LOCAL_USER.name });
+
+        expect((await previewInjection(request, mine)).kind).not.toBe("not_member");
     });
 
     it("사람이 연 세션에는 연 사람이 적힌다", async () =>

@@ -1,6 +1,6 @@
 import { previewInjection } from "@os-playground/kernel";
 
-import { invalid, NO_TEMPLATE, planView, readInjection } from "../../../_lib/templates";
+import { invalid, NO_TEMPLATE, NOT_MEMBER, planView, readInjection } from "../../../_lib/templates";
 import { asPerson } from "../../../_lib/kernel";
 
 /**
@@ -27,5 +27,7 @@ export const POST = asPerson(async (request, { params }: { params: Promise<{ id:
             return invalid(preview.issues);
         case "unknown_template":
             return Response.json(NO_TEMPLATE, { status: 404 });
+        case "not_member":
+            return Response.json(NOT_MEMBER, { status: 403 });
     }
 });

@@ -109,7 +109,8 @@ beforeAll(async () =>
     const store = memoryStore();
     const base = localConfig({ PATH: process.env.PATH, KERNEL_MODE: "replay", KERNEL_REPLAY_SPEED: "0" }, root);
 
-    a = { ...base, store, tenantId: A };
+    // ⚠ 넣는 사람(다라 대표)은 두 조직의 구성원이다. 템플릿은 A 에서 읽고 B 에 넣는다. 구성원이 아닌 조직에는 넣지 못한다(12단계)
+    a = { ...base, store, tenantId: A, principal: { kind: "person", userId: B_OWNER, role: "member", name: "다라 대표" } };
     b = { ...base, store, tenantId: B };
     await store.ensureTenant({ id: A, name: "가나 커피" });
     await store.ensureTenant({ id: B, name: "다라 커피" });
@@ -117,6 +118,7 @@ beforeAll(async () =>
     await store.ensureMember(B, { userId: B_OWNER, role: "owner", name: "다라 대표" });
     await store.ensureMember(B, { userId: MINJI, role: "member", name: "민지" });
     await store.ensureMember(B, { userId: SEOJUN, role: "member", name: "서준" });
+    await store.ensureMember(A, { userId: B_OWNER, role: "member", name: "다라 대표" });
 
     await buildAuthorTeam();
     draft = await exportTeam(world.authorTeam, a) ?? SEO_GEO_TEAM;

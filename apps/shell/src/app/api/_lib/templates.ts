@@ -50,6 +50,8 @@ export const invalid = (issues: ReadonlyArray<TemplateIssue>): Response => Respo
 
 export const NO_TEMPLATE = { error: "템플릿이 없어요." };
 
+export const NOT_MEMBER = { error: "그 조직의 구성원이 아니라서 넣을 수 없어요." };
+
 const personName = (userId: string): string => PEOPLE.find((person) => person.userId === userId)?.name ?? "사람";
 
 /** 세운 계획을 화면이 그릴 모양으로 옮긴다. 정의의 설정 전체는 싣지 않고 이름 · 모델 · 일정만 싣는다 */

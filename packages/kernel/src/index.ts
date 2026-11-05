@@ -56,6 +56,7 @@ export type { SavedTemplate, TeamTemplate, Template, TemplateDiff, TemplateIssue
 export { injectTemplate, openProjectFromTemplate, previewInjection } from "./template-inject";
 export type { Injection, InjectionPreview, InjectionRequest, OpenedFromTemplate, ProjectSchedule } from "./template-inject";
 export { introduceMembers } from "./introductions";
+export { listPeople, membershipsOf } from "./people";
 export type { Introduced, IntroductionLine } from "./introductions";
 export { driveFileHistory, listSpace, readDriveFile, writeDriveFile } from "./drive";
 export type { DriveCaller, DriveChange, DriveEntry, DriveFile, DriveWrite, FileVersion, SpaceScope } from "./drive";

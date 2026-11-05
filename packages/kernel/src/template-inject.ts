@@ -2,7 +2,7 @@ import { canWrite, planInjection, type InjectionPlan, type InstalledApp, type In
 
 import { grantedPermissions } from "./app-consent";
 import { listApps } from "./apps";
-import { type KernelConfig } from "./config";
+import { kernelFor, personOf, type KernelConfig } from "./config";
 import { writeDriveFile } from "./drive";
 import { createAgent, hire } from "./instances";
 import { openProject, tellCoordinator } from "./projects";
@@ -19,7 +19,8 @@ import { addTeamMember, createTeam, setTeamLead } from "./teams";
  *    만든 조직의 팀 · 정의 · 배포는 건드리지 않는다.
  * ⚠ 넣는 동안 하나라도 실패하면 거기서 던진다. 계획이 판정을 미리 지났으므로 일어나지 않아야 하는 일이고, 여러 커널 함수를 한
  *    트랜잭션으로 묶지 못해 앞에서 만든 것은 남는다.
- * ⚠ 설치한 앱은 로컬 테넌트 하나의 파일이다(`apps.ts`). 다른 조직에는 설치한 앱이 없는 것으로 보고 필요한 앱을 모두 빠진 앱으로 알린다.
+ * ⚠ **넣는 조직은 부른 사람이 구성원인 조직이어야 한다(12단계).** 넣는 조직의 설정은 그 조직에서의 역할로 다시 세우고, 넣는 사람(`by`)은
+ *    부른 사람이다. 구성원이 아닌 조직이면 아무것도 만들지 않고 `not_member` 다. 설치한 앱은 넣는 조직의 것으로 견준다.
  * ⚠ **넣는 동안 세션을 열지 않는다.** 배포는 활성으로 서서 일정이 오면 깨지만, 팀원의 소개는 결과에 싣기만 하고 팀 채널에 올리는
  *    일은 뒤의 화면이 한다.
  */
@@ -50,6 +51,7 @@ export type Injection =
         readonly unknownPlaceholders: ReadonlyArray<Placeholder>;
     }
     | { readonly kind: "unknown_template" }
+    | { readonly kind: "not_member" }
     | { readonly kind: "invalid"; readonly issues: ReadonlyArray<TemplateIssue> };
 
 /** 넣는 조직에 설치한 앱과 그 앱이 지금 가진 권한(9단계의 동의). 매니페스트가 청하기만 한 권한은 빠진 권한으로 알린다 */
@@ -69,37 +71,68 @@ const writeSkeleton = async (scope: SpaceScope, file: { readonly path: string; r
     return file.path;
 };
 
-/** 넣는 조직의 사람과 설치한 앱으로 도메인의 계획을 세운다. 없는 템플릿이나 버전이면 `undefined` 다 */
-const planFor = async (request: InjectionRequest, config: KernelConfig): Promise<{ readonly target: KernelConfig; readonly plan: InjectionPlan } | undefined> =>
+/**
+ * 넣는 조직의 설정. 부른 조직이면 그대로이고, 다른 조직이면 부른 사람이 그 조직의 구성원일 때만 그 조직의 역할로 세운다.
+ * 사람이 아니거나 구성원이 아니면 `undefined` 다.
+ */
+const targetOf = async (tenantId: string, config: KernelConfig): Promise<KernelConfig | undefined> =>
+{
+    if (tenantId === config.tenantId)
+    {
+        return config;
+    }
+
+    const person = personOf(config);
+    const membership = person === undefined ? undefined : (await config.store.listMemberships(person.userId)).find((found) => found.tenantId === tenantId);
+
+    return person === undefined || membership === undefined
+        ? undefined
+        : kernelFor(tenantId, { kind: "person", userId: person.userId, role: membership.role, name: membership.name ?? person.name }, config);
+};
+
+type Planned = { readonly kind: "planned"; readonly target: KernelConfig; readonly plan: InjectionPlan } | { readonly kind: "unknown_template" } | { readonly kind: "not_member" };
+
+/** 넣는 조직의 사람과 설치한 앱으로 도메인의 계획을 세운다 */
+const planFor = async (request: InjectionRequest, config: KernelConfig): Promise<Planned> =>
 {
     const source = await config.store.getTemplateVersion(config.tenantId, request.templateId, request.version);
 
     if (source === undefined)
     {
-        return undefined;
+        return { kind: "unknown_template" };
     }
 
-    const target: KernelConfig = { ...config, tenantId: request.tenantId };
+    const target = await targetOf(request.tenantId, config);
+
+    if (target === undefined)
+    {
+        return { kind: "not_member" };
+    }
+
     const plan = planInjection(source.content, {
         values: request.values,
         approvers: request.approvers,
-        by: request.by,
+        by: personOf(config)?.userId ?? request.by,
         people: await target.store.listMembers(target.tenantId),
         installedApps: await installedIn(target),
         ...(request.teamName === undefined ? {} : { teamName: request.teamName }),
     });
 
-    return { target, plan };
+    return { kind: "planned", target, plan };
 };
 
-export type InjectionPreview = InjectionPlan | { readonly kind: "unknown_template" };
+export type InjectionPreview = InjectionPlan | { readonly kind: "unknown_template" } | { readonly kind: "not_member" };
 
 /**
  * 넣기 전에 계획만 세운다. 넣으면 생길 팀 · 팀원 · 일정 · 틀 파일 · 승인자 · 소개와 빠진 앱을, 서지 않으면 고칠 곳을 모두 돌려준다.
  * 아무것도 만들지 않는다. 넣기 화면의 마지막 걸음이 이것을 보인다.
  */
 export const previewInjection = async (request: InjectionRequest, config: KernelConfig): Promise<InjectionPreview> =>
-    (await planFor(request, config))?.plan ?? { kind: "unknown_template" };
+{
+    const planned = await planFor(request, config);
+
+    return planned.kind === "planned" ? planned.plan : planned;
+};
 
 /**
  * 템플릿의 한 버전을 조직에 넣는다. 팀 · 팀원마다 정의와 그 1 판을 고정한 배포 · 팀장 · 일정 · 팀 공간의 틀 · 승인자를 만들고,
@@ -109,9 +142,9 @@ export const injectTemplate = async (request: InjectionRequest, config: KernelCo
 {
     const planned = await planFor(request, config);
 
-    if (planned === undefined)
+    if (planned.kind !== "planned")
     {
-        return { kind: "unknown_template" };
+        return planned;
     }
 
     const { target, plan } = planned;
