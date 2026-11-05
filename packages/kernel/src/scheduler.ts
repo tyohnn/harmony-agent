@@ -1,10 +1,33 @@
 import { tickChannelDays } from "./channel-wake";
+import { readConfig, type KernelConfig } from "./config";
 import { startScheduler as startClock, tick } from "./wake";
 
 /**
- * 서버 안의 시계(로컬 개발용). 30초마다 배포의 일정(`tick`)과 채널의 하루(`tickChannelDays`)를 차례로 깨운다.
+ * 시계. 배포의 일정(`tick`)과 채널의 하루(`tickChannelDays`)를 차례로 깨운다.
  *
- * ⚠ 배포한 서버는 함수가 잠들어 시계가 서지 않으므로 Vercel Cron 이나 Workflow 가 같은 둘을 부르는 창구를 따로 둔다.
+ * - 로컬: 창의 `instrumentation.ts` 가 서버 안에서 30초마다 부른다(`startScheduler`).
+ * - 배포한 서버(Vercel): 요청이 없으면 함수가 잠들어 시계가 서지 않으므로 Vercel Cron 이 매분 창의 창구(`/api/cron/tick`)를 부르고, 그
+ *   창구가 `tickClock` 을 부른다.
+ *
+ * ⚠ **둘이 함께 불러도 세션은 하나다.** 깨울 때마다 장부가 같은 예약 시각 · 같은 사건 번호의 실행을 한 번만 잡는다
+ *    (`docs/decisions/2026-11-05-깨우기는-실행을-먼저-잡고-Standard-Webhooks-로-받는다.md`).
  */
 export const startScheduler = (options: { readonly intervalMs?: number } = {}): (() => void) =>
     startClock({ ...options, jobs: [() => tick(), () => tickChannelDays()] });
+
+/** 시계 한 번에 깨운 수. 이번 부름이 잡은 실행만 센다(다른 쪽이 먼저 잡은 것은 세지 않는다) */
+export interface ClockTick
+{
+    readonly deployments: number;
+    readonly channels: number;
+    readonly woke: number;
+}
+
+/** 시계 한 번. 배포의 일정을 깨운 뒤 채널의 하루를 깨운다 */
+export const tickClock = async (config: KernelConfig = readConfig(), now: Date = new Date()): Promise<ClockTick> =>
+{
+    const deployments = (await tick(config, now)).length;
+    const channels = (await tickChannelDays(config, now)).filter((day) => day.result.kind === "ran").length;
+
+    return { deployments, channels, woke: deployments + channels };
+};
