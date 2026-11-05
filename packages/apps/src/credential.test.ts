@@ -10,6 +10,7 @@ const SERVER = "https://mcp.example.com/mcp";
 const connected: AppCredential = {
     tenantId: "t",
     appId: "sample-todo",
+    holder: "org",
     status: "connected",
     issuer: "https://auth.example.com",
     clientId: "c1",

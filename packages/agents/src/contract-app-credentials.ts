@@ -26,15 +26,16 @@ const until = async (check: () => boolean): Promise<void> =>
 
 export const appCredentialContract = (ready: () => Promise<Store>, A: string, B: string): void =>
 {
-    it("앱의 자격 증명은 테넌트 하나 · 앱 하나에 한 줄이고, 다시 적으면 만든 때는 두고 받은 칸으로 바꾸며 봉인한 글은 받은 그대로 돌려준다", async () =>
+    it("앱의 자격 증명은 테넌트 하나 · 앱 하나 · 주인 하나에 한 줄이고, 다시 적으면 만든 때는 두고 받은 칸으로 바꾸며 봉인한 글은 받은 그대로 돌려준다", async () =>
     {
         const store = await ready();
-        const pending = await store.saveAppCredential(A, { appId: "sample-todo", status: "pending", pending: SEALED, now: "2026-11-05T01:00:00.000Z" });
+        const pending = await store.saveAppCredential(A, { appId: "sample-todo", holder: "org", status: "pending", pending: SEALED, now: "2026-11-05T01:00:00.000Z" });
 
-        expect(pending).toEqual({ tenantId: A, appId: "sample-todo", status: "pending", pending: SEALED, createdAt: "2026-11-05T01:00:00.000Z", updatedAt: "2026-11-05T01:00:00.000Z" });
+        expect(pending).toEqual({ tenantId: A, appId: "sample-todo", holder: "org", status: "pending", pending: SEALED, createdAt: "2026-11-05T01:00:00.000Z", updatedAt: "2026-11-05T01:00:00.000Z" });
 
         const connected = await store.saveAppCredential(A, {
             appId: "sample-todo",
+            holder: "org",
             status: "connected",
             issuer: "http://127.0.0.1:3920/oauth",
             clientId: "client-1",
@@ -48,6 +49,7 @@ export const appCredentialContract = (ready: () => Promise<Store>, A: string, B:
         expect(connected).toEqual({
             tenantId: A,
             appId: "sample-todo",
+            holder: "org",
             status: "connected",
             issuer: "http://127.0.0.1:3920/oauth",
             clientId: "client-1",
@@ -58,33 +60,33 @@ export const appCredentialContract = (ready: () => Promise<Store>, A: string, B:
             createdAt: "2026-11-05T01:00:00.000Z",
             updatedAt: "2026-11-05T02:00:00.000Z",
         });
-        expect(await store.getAppCredential(A, "sample-todo")).toEqual(connected);
+        expect(await store.getAppCredential(A, "sample-todo", "org")).toEqual(connected);
     });
 
     it("다시 연결해야 하는 까닭과 더 필요한 범위를 적고, 받지 않은 칸은 비운다", async () =>
     {
         const store = await ready();
 
-        await store.saveAppCredential(A, { appId: "sample-todo", status: "connected", scope: "cards.read", expiresAt: "2026-11-05T03:00:00.000Z", sealed: SEALED, pending: SEALED, now: "2026-11-05T01:00:00.000Z" });
+        await store.saveAppCredential(A, { appId: "sample-todo", holder: "org", status: "connected", scope: "cards.read", expiresAt: "2026-11-05T03:00:00.000Z", sealed: SEALED, pending: SEALED, now: "2026-11-05T01:00:00.000Z" });
 
-        const marked = await store.saveAppCredential(A, { appId: "sample-todo", status: "needs-reconnect", reason: "scope", scope: "cards.read", requiredScope: "cards.read cards.write", sealed: SEALED, now: "2026-11-05T02:00:00.000Z" });
+        const marked = await store.saveAppCredential(A, { appId: "sample-todo", holder: "org", status: "needs-reconnect", reason: "scope", scope: "cards.read", requiredScope: "cards.read cards.write", sealed: SEALED, now: "2026-11-05T02:00:00.000Z" });
 
-        expect(marked).toEqual({ tenantId: A, appId: "sample-todo", status: "needs-reconnect", reason: "scope", scope: "cards.read", requiredScope: "cards.read cards.write", sealed: SEALED, createdAt: "2026-11-05T01:00:00.000Z", updatedAt: "2026-11-05T02:00:00.000Z" });
-        expect(await store.getAppCredential(A, "sample-todo")).toEqual(marked);
+        expect(marked).toEqual({ tenantId: A, appId: "sample-todo", holder: "org", status: "needs-reconnect", reason: "scope", scope: "cards.read", requiredScope: "cards.read cards.write", sealed: SEALED, createdAt: "2026-11-05T01:00:00.000Z", updatedAt: "2026-11-05T02:00:00.000Z" });
+        expect(await store.getAppCredential(A, "sample-todo", "org")).toEqual(marked);
     });
 
     it("자격 증명의 목록은 그 테넌트의 것만 앱 번호 차례로 주고, 지운 줄은 다시 읽히지 않는다", async () =>
     {
         const store = await ready();
 
-        await store.saveAppCredential(A, { appId: "zeta", status: "pending", now: "2026-11-05T01:00:00.000Z" });
-        await store.saveAppCredential(A, { appId: "alpha", status: "connected", sealed: SEALED, now: "2026-11-05T02:00:00.000Z" });
-        await store.saveAppCredential(B, { appId: "beta", status: "connected", sealed: SEALED, now: "2026-11-05T03:00:00.000Z" });
+        await store.saveAppCredential(A, { appId: "zeta", holder: "org", status: "pending", now: "2026-11-05T01:00:00.000Z" });
+        await store.saveAppCredential(A, { appId: "alpha", holder: "org", status: "connected", sealed: SEALED, now: "2026-11-05T02:00:00.000Z" });
+        await store.saveAppCredential(B, { appId: "beta", holder: "org", status: "connected", sealed: SEALED, now: "2026-11-05T03:00:00.000Z" });
 
         expect((await store.listAppCredentials(A)).map((row) => row.appId)).toEqual(["alpha", "zeta"]);
-        expect(await store.deleteAppCredential(A, "alpha")).toBe(true);
-        expect(await store.deleteAppCredential(A, "alpha")).toBe(false);
-        expect(await store.getAppCredential(A, "alpha")).toBeUndefined();
+        expect(await store.deleteAppCredential(A, "alpha", "org")).toBe(true);
+        expect(await store.deleteAppCredential(A, "alpha", "org")).toBe(false);
+        expect(await store.getAppCredential(A, "alpha", "org")).toBeUndefined();
         expect((await store.listAppCredentials(A)).map((row) => row.appId)).toEqual(["zeta"]);
     });
 
@@ -98,13 +100,13 @@ export const appCredentialContract = (ready: () => Promise<Store>, A: string, B:
             release = resolve;
         });
 
-        await store.saveAppCredential(A, { appId: "sample-todo", status: "connected", sealed: `${SEALED}.old`, now: "2026-11-05T01:00:00.000Z" });
+        await store.saveAppCredential(A, { appId: "sample-todo", holder: "org", status: "connected", sealed: `${SEALED}.old`, now: "2026-11-05T01:00:00.000Z" });
 
-        const first = store.lockAppCredential(A, "sample-todo", async () =>
+        const first = store.lockAppCredential(A, "sample-todo", "org", async () =>
         {
             order.push("first:in");
             await gate;
-            await store.saveAppCredential(A, { appId: "sample-todo", status: "connected", sealed: `${SEALED}.new`, now: "2026-11-05T02:00:00.000Z" });
+            await store.saveAppCredential(A, { appId: "sample-todo", holder: "org", status: "connected", sealed: `${SEALED}.new`, now: "2026-11-05T02:00:00.000Z" });
             order.push("first:out");
 
             return "first";
@@ -112,11 +114,11 @@ export const appCredentialContract = (ready: () => Promise<Store>, A: string, B:
 
         await until(() => order.includes("first:in"));
 
-        const second = store.lockAppCredential(A, "sample-todo", async () =>
+        const second = store.lockAppCredential(A, "sample-todo", "org", async () =>
         {
             order.push("second:in");
 
-            return (await store.getAppCredential(A, "sample-todo"))?.sealed;
+            return (await store.getAppCredential(A, "sample-todo", "org"))?.sealed;
         });
 
         await pause(HOLD_MS);
@@ -138,7 +140,7 @@ export const appCredentialContract = (ready: () => Promise<Store>, A: string, B:
             release = resolve;
         });
         let entered = false;
-        const held = store.lockAppCredential(A, "sample-todo", async () =>
+        const held = store.lockAppCredential(A, "sample-todo", "org", async () =>
         {
             entered = true;
             await gate;
@@ -148,29 +150,73 @@ export const appCredentialContract = (ready: () => Promise<Store>, A: string, B:
 
         await until(() => entered);
 
-        expect(await store.lockAppCredential(A, "other-app", async () => "other")).toBe("other");
-        expect(await store.lockAppCredential(B, "sample-todo", async () => "neighbor")).toBe("neighbor");
+        expect(await store.lockAppCredential(A, "other-app", "org", async () => "other")).toBe("other");
+        expect(await store.lockAppCredential(B, "sample-todo", "org", async () => "neighbor")).toBe("neighbor");
 
         release();
 
         expect(await held).toBe("held");
-        await expect(store.lockAppCredential(A, "sample-todo", async () => Promise.reject(new Error("갱신 실패")))).rejects.toThrow("갱신 실패");
-        expect(await store.lockAppCredential(A, "sample-todo", async () => "after")).toBe("after");
+        await expect(store.lockAppCredential(A, "sample-todo", "org", async () => Promise.reject(new Error("갱신 실패")))).rejects.toThrow("갱신 실패");
+        expect(await store.lockAppCredential(A, "sample-todo", "org", async () => "after")).toBe("after");
     });
 
     it("같은 앱 번호라도 테넌트마다 따로 두고, 다른 테넌트의 자격 증명은 읽거나 지우지 못한다", async () =>
     {
         const store = await ready();
 
-        await store.saveAppCredential(A, { appId: "sample-todo", status: "connected", clientId: "mine", sealed: SEALED, now: "2026-11-05T01:00:00.000Z" });
+        await store.saveAppCredential(A, { appId: "sample-todo", holder: "org", status: "connected", clientId: "mine", sealed: SEALED, now: "2026-11-05T01:00:00.000Z" });
 
-        expect(await store.getAppCredential(B, "sample-todo")).toBeUndefined();
+        expect(await store.getAppCredential(B, "sample-todo", "org")).toBeUndefined();
         expect(await store.listAppCredentials(B)).toEqual([]);
-        expect(await store.deleteAppCredential(B, "sample-todo")).toBe(false);
+        expect(await store.deleteAppCredential(B, "sample-todo", "org")).toBe(false);
 
-        await store.saveAppCredential(B, { appId: "sample-todo", status: "pending", now: "2026-11-05T02:00:00.000Z" });
+        await store.saveAppCredential(B, { appId: "sample-todo", holder: "org", status: "pending", now: "2026-11-05T02:00:00.000Z" });
 
-        expect(await store.getAppCredential(A, "sample-todo")).toMatchObject({ status: "connected", clientId: "mine" });
-        expect(await store.getAppCredential(B, "sample-todo")).toMatchObject({ status: "pending" });
+        expect(await store.getAppCredential(A, "sample-todo", "org")).toMatchObject({ status: "connected", clientId: "mine" });
+        expect(await store.getAppCredential(B, "sample-todo", "org")).toMatchObject({ status: "pending" });
+    });
+
+    it("같은 앱이라도 주인마다 따로 두고, 목록은 앱 번호와 주인의 차례이며, 한 주인의 줄을 지워도 다른 주인의 줄은 남는다", async () =>
+    {
+        const store = await ready();
+
+        await store.saveAppCredential(A, { appId: "sample-todo", holder: "person:u1", status: "connected", subject: "lawyer-17", sealed: `${SEALED}.person`, now: "2026-11-05T01:00:00.000Z" });
+        await store.saveAppCredential(A, { appId: "sample-todo", holder: "org", status: "connected", sealed: `${SEALED}.org`, now: "2026-11-05T02:00:00.000Z" });
+        await store.saveAppCredential(A, { appId: "sample-todo", holder: "team:t1", status: "pending", pending: SEALED, now: "2026-11-05T03:00:00.000Z" });
+
+        expect(await store.getAppCredential(A, "sample-todo", "person:u1")).toMatchObject({ holder: "person:u1", subject: "lawyer-17", sealed: `${SEALED}.person` });
+        expect(await store.getAppCredential(A, "sample-todo", "org")).toMatchObject({ holder: "org", sealed: `${SEALED}.org` });
+        expect(await store.getAppCredential(A, "sample-todo", "person:u2")).toBeUndefined();
+        expect((await store.listAppCredentials(A)).map((row) => row.holder)).toEqual(["org", "person:u1", "team:t1"]);
+        expect(await store.deleteAppCredential(A, "sample-todo", "person:u1")).toBe(true);
+        expect(await store.getAppCredential(A, "sample-todo", "person:u1")).toBeUndefined();
+        expect((await store.listAppCredentials(A)).map((row) => row.holder)).toEqual(["org", "team:t1"]);
+    });
+
+    it("주인이 다른 줄의 잠금은 서로 기다리지 않는다", async () =>
+    {
+        const store = await ready();
+        let release = (): void => undefined;
+        const gate = new Promise<void>((resolve) =>
+        {
+            release = resolve;
+        });
+        let entered = false;
+        const held = store.lockAppCredential(A, "sample-todo", "person:u1", async () =>
+        {
+            entered = true;
+            await gate;
+
+            return "person";
+        });
+
+        await until(() => entered);
+
+        expect(await store.lockAppCredential(A, "sample-todo", "org", async () => "org")).toBe("org");
+        expect(await store.lockAppCredential(A, "sample-todo", "person:u2", async () => "other")).toBe("other");
+
+        release();
+
+        expect(await held).toBe("person");
     });
 };

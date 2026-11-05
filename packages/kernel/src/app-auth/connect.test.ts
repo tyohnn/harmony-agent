@@ -113,14 +113,14 @@ describe("연결하기", () =>
         expect(url.searchParams.get("scope")).toBe("cards.read cards.write offline_access");
         expect(url.searchParams.get("redirect_uri")).toBe("http://127.0.0.1:3800/api/apps/secure-app/oauth/callback");
         expect(server.records.register).toEqual([expect.objectContaining({ application_type: "native", token_endpoint_auth_method: "none", redirect_uris: ["http://127.0.0.1:3800/api/apps/secure-app/oauth/callback"] })]);
-        expect(await config.store.getAppCredential(config.tenantId, "secure-app")).toMatchObject({ status: "pending", pending: expect.stringMatching(/^v1\./) });
+        expect(await config.store.getAppCredential(config.tenantId, "secure-app", "org")).toMatchObject({ status: "pending", pending: expect.stringMatching(/^v1\./) });
     });
 
     it("콜백이 코드를 code_verifier · resource 와 함께 토큰으로 바꾸고, 토큰은 봉인해 금고에 두어 장부에 평문이 없다", async () =>
     {
         const server = await serve();
         const finished = await connect();
-        const credential = await config.store.getAppCredential(config.tenantId, "secure-app");
+        const credential = await config.store.getAppCredential(config.tenantId, "secure-app", "org");
         const [exchange] = server.records.token;
 
         expect(finished).toEqual({ ok: true, returnTo: "/sessions/abc" });
@@ -175,7 +175,7 @@ describe("연결하기", () =>
         server.options.iss = "omit";
         expect(await connect()).toEqual({ ok: false, reason: "issuer", returnTo: "/sessions/abc" });
         expect(server.records.token).toEqual([]);
-        expect(await config.store.getAppCredential(config.tenantId, "secure-app")).toBeUndefined();
+        expect(await config.store.getAppCredential(config.tenantId, "secure-app", "org")).toBeUndefined();
     });
 
     it("콜백의 state 가 다르면 흐름을 지우지 않아, 사람이 진행 중인 흐름은 그대로 마친다", async () =>
@@ -236,12 +236,12 @@ describe("갱신과 다시 연결", () =>
 
         await connect();
 
-        const first = await config.store.getAppCredential(config.tenantId, "secure-app");
+        const first = await config.store.getAppCredential(config.tenantId, "secure-app", "org");
 
         expect((await callAppTool("secure-app", "list_cards", {}, {}, config)).ok).toBe(true);
 
         const refreshed = server.records.token.filter((form) => form.get("grant_type") === "refresh_token");
-        const second = await config.store.getAppCredential(config.tenantId, "secure-app");
+        const second = await config.store.getAppCredential(config.tenantId, "secure-app", "org");
 
         expect(refreshed).toHaveLength(1);
         expect(refreshed[0]?.get("resource")).toBe(server.url);
@@ -283,7 +283,7 @@ describe("갱신과 다시 연결", () =>
 
         await connect();
 
-        const before = await config.store.getAppCredential(config.tenantId, "secure-app");
+        const before = await config.store.getAppCredential(config.tenantId, "secure-app", "org");
         const locks: Array<string> = [];
         const shared = config.store;
         // ⚠ 서버 둘이 한 장부(DB)를 함께 쓰는 것을 흉내 낸다. 프로세스 안의 상태는 없고 둘을 가르는 것은 장부의 잠금뿐이다
@@ -291,18 +291,18 @@ describe("갱신과 다시 연결", () =>
             ...config,
             store: {
                 ...shared,
-                lockAppCredential: async (tenantId, appId, work) =>
+                lockAppCredential: async (tenantId, appId, holder, work) =>
                 {
                     locks.push(name);
 
-                    return shared.lockAppCredential(tenantId, appId, work);
+                    return shared.lockAppCredential(tenantId, appId, holder, work);
                 },
             },
         });
         const [serverA, serverB] = [serverOf("a"), serverOf("b")];
         const manifest = { id: "secure-app", name: "x", server: { url: server.url }, permissions: [] };
         const [a, b] = await Promise.all([bearerFor(manifest, serverA, { force: true }), bearerFor(manifest, serverB, { force: true })]);
-        const after = await config.store.getAppCredential(config.tenantId, "secure-app");
+        const after = await config.store.getAppCredential(config.tenantId, "secure-app", "org");
 
         expect(locks.sort()).toEqual(["a", "b"]);
         expect(server.records.token.filter((form) => form.get("grant_type") === "refresh_token")).toHaveLength(1);
@@ -324,7 +324,7 @@ describe("갱신과 다시 연결", () =>
 
         expect(bearer.kind).toBe("token");
         expect(server.records.token.filter((form) => form.get("grant_type") === "refresh_token")).toHaveLength(0);
-        expect(await config.store.getAppCredential(config.tenantId, "secure-app")).toMatchObject({ status: "connected" });
+        expect(await config.store.getAppCredential(config.tenantId, "secure-app", "org")).toMatchObject({ status: "connected" });
     });
 
     it("서버가 401 로 토큰을 거절하면 한 번 갱신해 다시 부른다", async () =>
@@ -360,7 +360,7 @@ describe("갱신과 다시 연결", () =>
         await connect();
 
         expect(await callAppTool("secure-app", "add_card", {}, {}, config)).toEqual({ ok: false, reason: "insufficient-scope" });
-        expect(await config.store.getAppCredential(config.tenantId, "secure-app")).toMatchObject({ status: "needs-reconnect", reason: "scope", scope: "cards.read", requiredScope: "cards.read cards.write" });
+        expect(await config.store.getAppCredential(config.tenantId, "secure-app", "org")).toMatchObject({ status: "needs-reconnect", reason: "scope", scope: "cards.read", requiredScope: "cards.read cards.write" });
 
         delete server.options.grantScope;
 
@@ -369,7 +369,7 @@ describe("갱신과 다시 연결", () =>
 
         expect(again.ok).toBe(true);
         expect(scopes).toEqual(expect.arrayContaining(["cards.read", "cards.write"]));
-        expect(await config.store.getAppCredential(config.tenantId, "secure-app")).toMatchObject({ status: "connected" });
+        expect(await config.store.getAppCredential(config.tenantId, "secure-app", "org")).toMatchObject({ status: "connected" });
         expect((await callAppTool("secure-app", "add_card", {}, {}, config)).ok).toBe(true);
     });
 
@@ -385,7 +385,7 @@ describe("갱신과 다시 연결", () =>
 
         expect(await callAppTool("secure-app", "list_cards", {}, {}, config)).toEqual({ ok: false, reason: "needs-reconnect" });
         expect(server.records.mcp.slice(sent).every((request) => request.authorization === undefined)).toBe(true);
-        expect(await config.store.getAppCredential(config.tenantId, "secure-app")).toMatchObject({ status: "needs-reconnect", reason: "server-changed" });
+        expect(await config.store.getAppCredential(config.tenantId, "secure-app", "org")).toMatchObject({ status: "needs-reconnect", reason: "server-changed" });
     });
 
     it("열쇠를 돌리면(지난 열쇠는 KERNEL_VAULT_KEY_PREVIOUS) 지난 열쇠로 봉인한 토큰도 쓰고, 다음에 갱신할 때 지금 열쇠로 다시 봉인하며, 지난 열쇠를 빼면 풀지 못해 다시 연결해야 한다", async () =>
@@ -401,14 +401,14 @@ describe("갱신과 다시 연결", () =>
             process.env.KERNEL_VAULT_KEY = next.toString("base64");
             process.env.KERNEL_VAULT_KEY_PREVIOUS = TEST_KEY;
 
-            const old = (await config.store.getAppCredential(config.tenantId, "secure-app"))?.sealed ?? "";
+            const old = (await config.store.getAppCredential(config.tenantId, "secure-app", "org"))?.sealed ?? "";
 
             expect(keyIdOf(old)).toBe(keyId(Buffer.from(TEST_KEY, "base64")));
             expect((await callAppTool("secure-app", "list_cards", {}, {}, config)).ok).toBe(true);
             expect((await bearerFor(manifest, config, { force: true })).kind).toBe("token");
-            expect(keyIdOf((await config.store.getAppCredential(config.tenantId, "secure-app"))?.sealed ?? "")).toBe(keyId(next));
+            expect(keyIdOf((await config.store.getAppCredential(config.tenantId, "secure-app", "org"))?.sealed ?? "")).toBe(keyId(next));
 
-            await config.store.saveAppCredential(config.tenantId, { appId: "secure-app", status: "connected", issuer: "x", clientId: "c", resource: server.url, sealed: old, now: new Date().toISOString() });
+            await config.store.saveAppCredential(config.tenantId, { appId: "secure-app", holder: "org", status: "connected", issuer: "x", clientId: "c", resource: server.url, sealed: old, now: new Date().toISOString() });
             delete process.env.KERNEL_VAULT_KEY_PREVIOUS;
 
             expect(await bearerFor(manifest, config)).toEqual({ kind: "reconnect", reason: "unreadable" });
@@ -430,7 +430,7 @@ describe("갱신과 다시 연결", () =>
         expect(server.records.revoke).toHaveLength(1);
         expect(server.records.revoke[0]?.get("token")).toMatch(/^rt_/);
         expect(server.records.revoke[0]?.get("token_type_hint")).toBe("refresh_token");
-        expect(await config.store.getAppCredential(config.tenantId, "secure-app")).toBeUndefined();
+        expect(await config.store.getAppCredential(config.tenantId, "secure-app", "org")).toBeUndefined();
         expect(await disconnectApp("secure-app", config)).toBe(false);
         expect(await callAppTool("secure-app", "list_cards", {}, {}, config)).toEqual({ ok: false, reason: "auth-required" });
     });

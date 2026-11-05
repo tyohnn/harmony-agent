@@ -49,9 +49,9 @@ const resealText = (text: string, context: string, current: Buffer, keys: Readon
 
 /** 줄 하나. 잠근 뒤에 다시 읽어 고치고, 그 줄의 결과를 준다 */
 const resealRow = async (env: KernelEnv, row: AppCredential, current: Buffer, keys: ReadonlyArray<Buffer>, now: Date): Promise<Outcome> =>
-    env.store.lockAppCredential(row.tenantId, row.appId, async (): Promise<Outcome> =>
+    env.store.lockAppCredential(row.tenantId, row.appId, row.holder, async (): Promise<Outcome> =>
     {
-        const latest = await env.store.getAppCredential(row.tenantId, row.appId);
+        const latest = await env.store.getAppCredential(row.tenantId, row.appId, row.holder);
 
         if (latest === undefined)
         {
@@ -63,7 +63,7 @@ const resealRow = async (env: KernelEnv, row: AppCredential, current: Buffer, ke
         {
             const text = latest[field];
 
-            return text === undefined ? [] : [{ field, ...resealText(text, sealContext(row.tenantId, row.appId, field === "sealed" ? "tokens" : "pending"), current, keys) }];
+            return text === undefined ? [] : [{ field, ...resealText(text, sealContext(row.tenantId, row.appId, field === "sealed" ? "tokens" : "pending", row.holder), current, keys) }];
         });
 
         if (results.some((result) => result.outcome === "resealed"))

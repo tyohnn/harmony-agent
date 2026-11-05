@@ -45,6 +45,8 @@ export interface AppCredential
 {
     readonly tenantId: string;
     readonly appId: string;
+    /** 자격 증명의 주인. 주인을 싣기 전(7b-2)에 적힌 줄은 조직 공개(`org`)다 */
+    readonly holder: CredentialHolder;
     /** `pending` 은 아직 한 번도 연결하지 않고 흐름만 시작한 상태다 */
     readonly status: CredentialStatus;
     readonly reason?: ReconnectReason;
@@ -58,6 +60,10 @@ export interface AppCredential
     /** 서버가 더 필요하다고 한 범위까지 더한 범위(단계 올리기). 다시 연결할 때 이 범위를 청한다 */
     readonly requiredScope?: string;
     readonly expiresAt?: string;
+    /**
+     * 인가 서버가 아는 이 연결의 사용자(OIDC 의 ID 토큰 `sub`). 사람의 줄이면 채널의 증서가 구성원 목록을 이 값으로 싣는다. 이메일을 맞추지 않는다
+     */
+    readonly subject?: string;
     /** 봉인한 토큰 묶음(접근 · 갱신 토큰, 클라이언트 비밀, 토큰 끝점) */
     readonly sealed?: string;
     /** 봉인한, 진행 중인 인가 흐름(state · PKCE 의 code_verifier · 적어 둔 issuer · 돌아갈 곳) */
