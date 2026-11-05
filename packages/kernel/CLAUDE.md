@@ -24,7 +24,8 @@ Agent SDK 어댑터입니다. 실물 세션과 녹취 재생이 같은 사건(`@
 | `teams.ts` | 팀 만들기(팀 공간이 함께 선다) · 팀원 더하고 빼기 · 팀장 |
 | `channels.ts` | 채널(팀 · 프로젝트)의 본문과 스레드. 남긴 말의 받는 이(부른 에이전트 · 코디네이터)를 도메인의 `routeOf` · `replyOf` 로 골라 그 메시지 아래 스레드 세션을 연다. 세션은 (스레드, 배포)마다 하나다. 채널 도구(10c)가 쓸 것: 본문 읽기(`channelMessages`) · 멘션 없이 스레드에 부르기(`callIntoThread`) · 배포가 코디네이터인 채널(`coordinatedBy`) |
 | `templates.ts` | 팀 템플릿. 팀을 뽑아 초안 만들기(`exportTeam`, 기억 · 프로젝트 파일 · 대화는 담지 않는다) · 버전으로 저장하기(`saveTemplate`) · 두 버전 견주기 |
-| `template-inject.ts` | 템플릿을 다른 조직에 넣기(`injectTemplate`: 도메인의 계획대로 팀 · 정의 · 배포 · 팀장 · 틀 · 승인자를 만들고 소개와 빠진 앱을 돌려준다), 팀의 프로젝트 템플릿으로 프로젝트 열기(`openProjectFromTemplate`) |
+| `template-inject.ts` | 템플릿을 다른 조직에 넣기(`injectTemplate`: 도메인의 계획대로 팀 · 정의 · 배포 · 팀장 · 틀 · 승인자를 만들고 소개와 빠진 앱을 돌려준다), 넣기 전에 같은 계획만 세우기(`previewInjection`), 팀의 프로젝트 템플릿으로 프로젝트 열기(`openProjectFromTemplate`) |
+| `introductions.ts` | 넣은 팀원의 소개를 팀 채널 본문에 그 배포가 쓴 메시지로 올린다(`introduceMembers`). 받는 이를 고르지 않아 세션이 열리지 않고, 그 팀의 배포 팀원만 올린다 |
 | `drive.ts` | 서버의 드라이브 API. 읽을 수 있는 공간(`listSpaces`) · 공간의 파일 · 파일 읽기 · 새 판 쓰기 · 내력. 판정은 `canRead` · `canWrite` 이고, 세션은 그 배포의 자격으로 부른다 |
 | `system-tools/registry.ts` | 시스템 도구의 장부. 도구 하나의 모양(이름 · 한국어 설명 · Effect Schema 입력 · 줄 대상 · 읽기만 하는지 · 처리기)과 고르기(`toolsFor`) · 묻지 않을 도구(`autoAllowed`) · 모델이 보는 이름(`mcp__os__<묶음>_<동작>`). SDK 와 zod 를 모른다 |
 | `system-tools/drive.ts` | 드라이브의 시스템 도구 넷(`drive.list` · `drive.read` · `drive.write` · `drive.history`). 세션의 자격으로 드라이브 API 를 부르고 없음 · 거절 · 어긋남 · 쓸 수 없음을 한국어로 알린다 |
@@ -70,4 +71,4 @@ Agent SDK 어댑터입니다. 실물 세션과 녹취 재생이 같은 사건(`@
   `toolOptions`). 묻지 않는 것은 읽기만 하는 도구뿐이고, 들어온 값은 SDK 의 zod 검사를 지났어도 Effect Schema 로 다시 확인한다
   (`docs/decisions/2026-11-05-시스템-도구는-SDK-의-프로세스-안-MCP-서버로-붙이고-채널-요약은-드라이브에-둔다.md`).
 - ⚠ **템플릿은 부른 설정의 조직에서 읽고, 넣는 것은 모두 넣는 조직의 설정으로 만든다.** 넣는 동안 세션은 열지 않는다. 팀원의 소개는
-  결과에 싣기만 하고 팀 채널에 올리는 일은 화면이 한다(`docs/decisions/2026-11-05-팀-템플릿-v0-의-모양.md`).
+  결과에 싣기만 하고, 창의 넣기 창구가 넣은 직후 `introduceMembers` 로 올린다(`docs/decisions/2026-11-05-팀-템플릿-v0-의-모양.md`).

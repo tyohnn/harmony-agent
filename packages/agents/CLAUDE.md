@@ -17,7 +17,7 @@ Managed Agents API 를 따릅니다(`docs/decisions/2026-11-04-DB-는-Managed-Ag
 | `template.ts` | 팀 템플릿의 칸(Effect Schema: 팀원 · 팀장 · 필요한 앱 · 팀 일정 · 승인 자리 · 팀 공간의 틀 · 프로젝트 템플릿 · 채울 칸)과 검사(`validateTemplate`), 버전 규칙(`templateOutcome`), 팀이 도는 템플릿(`TeamTemplate`) |
 | `template-render.ts` | 채울 칸의 값을 `{{이름}}` 에 한 번에 넣는다(`renderTemplate`). 빠진 필수 칸 · 맞지 않는 값 · 선언하지 않은 칸은 막고, 선언하지 않은 자리표시는 그대로 두고 알린다 |
 | `template-plan.ts` | 넣을 계획(`planInjection`): 정의 · 배포 · 팀장 · 일정 · 틀 · 승인자 · 빠진 앱, 넣는 사람의 판정(`canWrite`), 팀 채널에 올릴 소개(`introductionsOf`) |
-| `template-diff.ts` | 템플릿 두 버전의 차이(`diffTemplates`). 팀원 · 일정은 열쇠로 견준다 |
+| `template-diff.ts` | 템플릿 두 버전의 차이(`diffTemplates`). 바뀐 이름 · 설명과, 열쇠로 견준 팀원 · 일정 · 틀 · 프로젝트 · 앱 · 승인 자리 · 칸 |
 | `testing/seo-geo-team.ts` | 본보기 템플릿 「SEO/GEO 콘텐츠 팀」(`@os-playground/agents/testing/seo-geo-team`). 도메인 · 장부 · 커널 테스트가 함께 쓴다 |
 | `store.ts` | 장부의 포트. 세션 · 사건 · 프로젝트 · 정의 · 인스턴스(상태 · 실행 기록 · 웹훅 비밀 · 앱 이벤트 구독) · 메모리 · 사람 · 팀 · 드라이브 · 팀 템플릿 · 채널 메시지의 연산마다 메서드 하나. 구독의 모양은 `@os-playground/apps` 의 `AppSubscription` 이다 |
 | `ledger.ts` | 메모리 장부의 상태와 갈고리(`LedgerHooks`). 표가 늘면 칸을 더하고 옛 칸은 고치지 않는다 |
