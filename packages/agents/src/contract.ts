@@ -57,6 +57,16 @@ export const storeContract = (name: string, make: () => Promise<Store>): void =>
             expect((await store.listSessions(B)).map((row) => row.id)).not.toContain(opened.id);
         });
 
+        it("세션의 머리는 받은 그대로 돌려준다. 코디네이터의 채널 세션이면 머리의 채널과 날짜가 읽기와 목록에 함께 실린다", async () =>
+        {
+            const store = await ready();
+            const marked = { ...header("근거 자료가 필요해요"), channel: { key: "team:t1", day: "2026-11-05" } };
+            const opened = await store.createSession({ ...session(A, "근거 자료가 필요해요", "2026-11-04T01:30:00.000Z"), header: marked });
+
+            expect((await store.getSession(A, opened.id))?.header).toEqual(marked);
+            expect((await store.listSessions(A)).find((row) => row.id === opened.id)?.header).toEqual(marked);
+        });
+
         it("목록은 최근에 바뀐 것이 앞이고, 보관한 세션은 보관 목록에만 서며, 프로젝트와 인스턴스로 좁힐 수 있다", async () =>
         {
             const store = await ready();
