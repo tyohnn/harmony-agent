@@ -1,22 +1,42 @@
 import { connection } from "next/server";
+import { Option, Schema } from "effect";
 
-import { installApp, listApps } from "@os-playground/kernel";
+import { grantedPermissions, installApp, installWithConsent, listApps } from "@os-playground/kernel";
 
 /**
  * 설치한 앱의 목록과 앱 설치. 설치는 매니페스트(앱 번호 · 이름 · MCP 서버 주소 · 웹훅 · 권한)를 받는다.
  *
+ * ⚠ **동의 화면을 지난 설치는 `{ manifest, granted }` 를 보낸다**(9단계). `granted` 는 사람이 켠 권한이고, 청하지 않은 이름은 버린다.
+ *    매니페스트만 보낸 설치(7 · 8단계의 API)는 동의를 적지 않아 그때 허용하던 권한(`conversation.read` · `agent.wake`)만 갖는다.
+ * ⚠ 목록과 설치의 답에는 앱이 지금 가진 권한(`granted`)을 함께 싣는다. 매니페스트의 `permissions` 는 앱이 청한 것이다.
  * ⚠ 같은 번호로 다시 설치하면 매니페스트를 바꾼다. 로그인이 없는 창이라 누구나 설치한다(`apps/shell/CLAUDE.md`).
  */
+const Consented = Schema.Struct({ manifest: Schema.Unknown, granted: Schema.Array(Schema.String) });
+
 export async function GET(): Promise<Response>
 {
     await connection();
 
-    return Response.json(listApps());
+    return Response.json(await Promise.all(listApps().map(async (app) => ({ ...app, granted: await grantedPermissions(app) }))));
 }
 
 export async function POST(request: Request): Promise<Response>
 {
-    const result = installApp(await request.json().catch(() => null));
+    const body: unknown = await request.json().catch(() => null);
+    const consented = Schema.decodeUnknownOption(Consented)(body);
 
-    return result.ok ? Response.json(result.manifest, { status: 201 }) : Response.json({ error: result.reason }, { status: 400 });
+    if (Option.isSome(consented))
+    {
+        const installed = await installWithConsent(consented.value.manifest, consented.value.granted);
+
+        return installed.ok
+            ? Response.json({ ...installed.manifest, granted: installed.grant.permissions }, { status: 201 })
+            : Response.json({ error: installed.reason }, { status: 400 });
+    }
+
+    const result = installApp(body);
+
+    return result.ok
+        ? Response.json({ ...result.manifest, granted: await grantedPermissions(result.manifest) }, { status: 201 })
+        : Response.json({ error: result.reason }, { status: 400 });
 }

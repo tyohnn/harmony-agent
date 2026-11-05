@@ -1,6 +1,6 @@
 import { Option, Schema } from "effect";
 
-import { callAppTool, SESSION_META, widgetGrant } from "@os-playground/kernel";
+import { auditWidgetTool, callAppTool, SESSION_META, widgetGrant } from "@os-playground/kernel";
 
 import { failureResponse } from "@/lib/appFailure";
 
@@ -10,6 +10,7 @@ import { failureResponse } from "@/lib/appFailure";
  * ⚠ `sessionId` 를 주면 그 세션을 읽는 열쇠를 도구 호출의 `_meta["os-playground/session"]` 에 실어 보낸다. 앱 서버가 그것으로
  *    읽기 API 를 부른다.
  * ⚠ 답은 MCP 의 CallToolResult 그대로다. 호스트가 화면에 그대로 돌려준다.
+ * ⚠ 부름마다 앱이 한 일(`widget.tool`)로 남긴다(9단계). 개발자 기록의 쓰임새가 모델이 부른 도구와 함께 센다.
  */
 const Body = Schema.Struct({
     name: Schema.String,
@@ -29,6 +30,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
     const grant = body.value.sessionId === undefined ? undefined : await widgetGrant(id, body.value.sessionId);
     const result = await callAppTool(id, body.value.name, body.value.arguments ?? {}, grant === undefined ? {} : { [SESSION_META]: grant });
+
+    await auditWidgetTool(id, body.value.sessionId, body.value.name, result);
 
     return result.ok ? Response.json(result.value) : failureResponse(result.reason);
 }
