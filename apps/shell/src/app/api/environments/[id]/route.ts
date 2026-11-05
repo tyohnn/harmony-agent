@@ -1,0 +1,67 @@
+import { connection } from "next/server";
+
+import { decodeEnvironmentDraft } from "@os-playground/agents";
+import { deleteEnvironment, environmentDeployments, getEnvironment, updateEnvironment } from "@os-playground/kernel";
+
+/**
+ * 환경 하나. 읽기(이 환경을 가리키는 배포와 함께) · 고치기 · 지우기.
+ *
+ * ⚠ 환경에는 버전이 없어서 고치면 그 자리에서 바뀐다. 이 환경으로 떠 있는 컴퓨터는 옛 설정이 되고 배포 화면이 알린다.
+ * ⚠ 보관한 환경은 고치지 못해 409 다. 가리키는 배포나 세션이 있는 환경과 기본 환경은 지우지 못해 409 다.
+ */
+type Params = { params: Promise<{ id: string }> };
+
+export async function GET(_request: Request, { params }: Params): Promise<Response>
+{
+    await connection();
+
+    const environment = await getEnvironment((await params).id);
+
+    if (environment === undefined)
+    {
+        return Response.json({ error: "환경이 없어요." }, { status: 404 });
+    }
+
+    const deployments = (await environmentDeployments(environment)).map(({ id, name, agentId, status }) => ({ id, name, agentId, status }));
+
+    return Response.json({ environment, deployments });
+}
+
+export async function PATCH(request: Request, { params }: Params): Promise<Response>
+{
+    const draft = decodeEnvironmentDraft(await request.json().catch(() => null));
+
+    if (draft === undefined)
+    {
+        return Response.json({ error: "환경의 모양이 맞지 않아요." }, { status: 400 });
+    }
+
+    const written = await updateEnvironment((await params).id, draft);
+
+    if (written === undefined)
+    {
+        return Response.json({ error: "환경이 없어요." }, { status: 404 });
+    }
+
+    if (written === "archived")
+    {
+        return Response.json({ error: "보관한 환경은 고칠 수 없어요." }, { status: 409 });
+    }
+
+    return written.kind === "invalid" ? Response.json({ error: "고칠 곳이 있어요.", issues: written.issues }, { status: 400 }) : Response.json(written.environment);
+}
+
+export async function DELETE(_request: Request, { params }: Params): Promise<Response>
+{
+    switch (await deleteEnvironment((await params).id))
+    {
+        case "deleted":
+            return Response.json({ deleted: true });
+        case "in_use":
+            return Response.json({ error: "이 환경을 쓰는 배포나 세션이 있어 지울 수 없어요. 보관은 할 수 있어요." }, { status: 409 });
+        case "default":
+            return Response.json({ error: "기본 환경은 지울 수 없어요." }, { status: 409 });
+        case undefined:
+            return Response.json({ error: "환경이 없어요." }, { status: 404 });
+    }
+}

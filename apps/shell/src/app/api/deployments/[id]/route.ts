@@ -1,13 +1,18 @@
 import { Option, Schema } from "effect";
 
-import { setHookTarget } from "@os-playground/kernel";
+import { setDeploymentEnvironment, setHookTarget } from "@os-playground/kernel";
 
 /**
- * 배포 하나를 고친다. 지금은 웹훅이 오면 새 세션을 열지(`new_session`), 마지막 세션에 이어 말할지(`latest_session`)만 바꾼다.
+ * 배포 하나를 고친다. 웹훅이 오면 새 세션을 열지(`new_session`), 마지막 세션에 이어 말할지(`latest_session`)와, 배포가 가리키는 환경을
+ * 바꾼다. 둘 가운데 하나를 준다.
  *
- * ⚠ 보관한 배포는 바꾸지 못해 409 다.
+ * ⚠ 보관한 배포는 바꾸지 못해 409 다. 없는 환경은 404, 보관한 환경은 409 다.
+ * ⚠ 환경을 바꿔도 떠 있는 컴퓨터는 그대로다. 다시 띄우기 전까지 옛 환경의 설정으로 떠 있고, 배포 화면이 알린다.
  */
-const Patch = Schema.Struct({ hookTarget: Schema.Literals(["new_session", "latest_session"]) });
+const Patch = Schema.Union([
+    Schema.Struct({ hookTarget: Schema.Literals(["new_session", "latest_session"]) }),
+    Schema.Struct({ environmentId: Schema.String }),
+]);
 
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }): Promise<Response>
 {
@@ -15,15 +20,23 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
 
     if (Option.isNone(body))
     {
-        return Response.json({ error: "웹훅이 오면 할 일을 골라 주세요." }, { status: 400 });
+        return Response.json({ error: "바꿀 것을 골라 주세요." }, { status: 400 });
     }
 
-    const updated = await setHookTarget((await params).id, body.value.hookTarget);
+    const { id } = await params;
+    const updated = "environmentId" in body.value ? await setDeploymentEnvironment(id, body.value.environmentId) : await setHookTarget(id, body.value.hookTarget);
 
-    if (updated === undefined)
+    switch (updated)
     {
-        return Response.json({ error: "배포가 없어요." }, { status: 404 });
+        case undefined:
+            return Response.json({ error: "배포가 없어요." }, { status: 404 });
+        case "archived":
+            return Response.json({ error: "보관한 배포는 바꿀 수 없어요." }, { status: 409 });
+        case "environment_missing":
+            return Response.json({ error: "환경이 없어요." }, { status: 404 });
+        case "environment_archived":
+            return Response.json({ error: "보관한 환경은 고를 수 없어요." }, { status: 409 });
+        default:
+            return Response.json(updated);
     }
-
-    return updated === "archived" ? Response.json({ error: "보관한 배포는 바꿀 수 없어요." }, { status: 409 }) : Response.json(updated);
 }
