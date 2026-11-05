@@ -30,7 +30,7 @@ test.describe("에이전트", () =>
         await page.goto("/sessions");
         await page.getByRole("list", { name: "루트 메뉴" }).getByRole("link", { name: "에이전트", exact: true }).click();
         await expect(page).toHaveURL(/\/agents\/overview$/);
-        await expect(page.getByRole("list", { name: "에이전트 메뉴" }).getByRole("link")).toHaveText(["개요", "만들기", "에이전트", "세션", "배포"]);
+        await expect(page.getByRole("list", { name: "에이전트 메뉴" }).getByRole("link")).toHaveText(["개요", "만들기", "에이전트", "세션", "배포", "환경"]);
         await page.getByRole("list", { name: "에이전트 메뉴" }).getByRole("link", { name: "만들기" }).click();
 
         await expect(page.getByRole("heading", { name: "무엇을 만들고 싶으신가요?" })).toBeVisible();
