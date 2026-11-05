@@ -19,7 +19,8 @@
 | `/teams` · `/teams/[id]/settings` | 모든 팀과 팀 만들기, 팀 설정(팀원 · 팀장 · 팀 공간 · 프로젝트, 「이 팀으로 템플릿 만들기」, 템플릿으로 만든 팀이면 출처와 「템플릿으로 프로젝트 열기」) |
 | `/teams/templates` · `/teams/templates/[id]` | 팀 템플릿 목록과 상세. Console 의 에이전트 상세를 따른다: 「넣기」 · ⋯(새 판으로 저장 · 복제 · 원본 복사), 탭(구성 · 팀원 · 일정 · 공간 틀 · 판 내력), 「버전」과 「렌더링됨 · 원본」 |
 | `/teams/templates/[id]/inject` | 넣기 마법사(조직 · 채울 칸 · 승인자 · 계획 보기). 넣으면 새 팀의 채널로 가고, 넣은 팀원의 소개가 그 배포의 메시지로 서 있다 |
-| `/apps` | 설치한 앱과 매니페스트로 설치하기 · 지우기 |
+| `/apps` | 설치한 앱과 매니페스트로 설치하기(청한 권한마다 켜고 끄는 동의를 지난다) · 권한 고치기와 최근에 한 일 · 지우기 |
+| `/inbox` | 조직의 받은편지함(앱의 알림 · 에이전트의 보고). 사이드바에는 아직 자리가 없다 |
 | `/drive` · `/drive/teams/[id]` · `/drive/projects/[id]` | 조직 드라이브의 공용 · 팀 · 프로젝트 공간 |
 | `GET` · `POST /api/sessions` | 세션 목록(`?project=` · `?archived=1`)과 첫 말로 세션 열기. `instanceId` 를 주면 그 인스턴스로 연다 |
 | `GET` · `PATCH` · `DELETE /api/sessions/[id]` | 세션의 요약, 이름 · 보관 · 고정 바꾸기, 지우기 |
@@ -45,7 +46,11 @@
 | `PATCH /api/deployments/[id]` · `POST …/secret` · `GET …/runs` | 웹훅이 오면 새 세션 · 마지막 세션 잇기, 웹훅 비밀 보기(`rotate` 면 새로), 실행 기록 |
 | `GET /api/deployments/[id]/app-events` · `PUT` · `DELETE …/app-events/[appId]` | 설치한 앱마다 보내는 이벤트와 이 배포의 구독(비밀은 싣지 않는다), 고른 이벤트로 구독하기 · 바꾸기, 끊기 |
 | `/api/instances` · `/api/instances/[id]/memory` | 배포 목록(새 세션의 「누구에게」), 배포의 메모리와 판 |
-| `GET` · `POST /api/apps` · `GET` · `DELETE /api/apps/[id]` | 설치한 앱의 목록과 설치(매니페스트), 앱 하나와 지우기(그 앱의 이벤트 구독을 먼저 끊는다) |
+| `GET` · `POST /api/apps` · `GET` · `DELETE /api/apps/[id]` | 설치한 앱의 목록(지금 가진 권한 `granted` 와 함께)과 설치(매니페스트, 동의를 지나면 `{ manifest, granted }`), 앱 하나와 지우기(그 앱의 이벤트 구독을 먼저 끊고 동의도 지운다) |
+| `GET` · `PUT /api/apps/[id]/grants` · `GET /api/apps/[id]/calls` | 동의 화면의 줄과 동의 고치기(거둔 권한은 그 자리에서 막힌다), 앱이 한 일(최근 100줄, 내용 없이 자리만) |
+| `/api/apps/[id]/sessions/[sessionId]/memory` · `drive` · `notify` · `schedule` | 앱 API(9단계). 읽기 API 와 같은 열쇠로 부르고, 동의하지 않은 권한은 403 과 해요체 글 · `permission` 이다. 판정은 커널의 `app-api.ts` |
+| `GET /api/inbox` · `PATCH /api/inbox/[id]` | 받은편지함(`?unread=1`), 알림 하나를 읽음으로 적기 |
+| `GET /api/developer/apps/[id]/records` | 개발자 기록. 실행 중의 열쇠를 받지 않고, 앱이 쓰인 세션을 지금의 동의 범위로 늘 가명으로 준다 |
 | `POST /api/apps/[id]/events/[subscriptionId]` | 앱 이벤트의 콜백. 구독의 비밀로 Standard Webhooks 서명을 확인한다. 200(challenge · 이미 받은 번호) · 202 · 401 · 409 · 410 · 413 · 422 |
 | `GET /api/apps/[id]/resource` · `POST /api/apps/[id]/tools` | 앱 서버의 화면 틀(`?session=` 이면 그 세션을 읽는 열쇠도), 화면이 부른 도구를 그 앱 서버로 넘기기 |
 | `GET /api/apps/[id]/sessions/[sessionId]/messages` | 읽기 API. `Authorization: Bearer <토큰>` 이 그 앱 · 그 세션의 것이어야 하고, 범위는 앱의 권한이 정한다 |
@@ -65,7 +70,8 @@
 | `src/components/transcript` | 대화의 줄(말 · 답 · 도구 호출 · 승인 카드 · 바뀐 파일 · 백그라운드 칩 · 대기열 · 도는 중)과 답글(발췌). 접힌 도구 호출 묶음은 종류별 요약과 줄 수를 적는다(`CallsGroup`) |
 | `src/components/composer` | 입력칸과 그 메뉴(모델 · 노력 · 권한 방식 · 「+」 · 문맥 고리) |
 | `src/components/session` | 세션 머리(제목 메뉴 · 레일과 곁칸 단추)와 입력칸이 고른 값의 저장 |
-| `src/components/apps` | 대화 안의 앱 화면. iframe 하나에 MCP Apps 다리와 `window.openai` 흉내를 함께 주고, 크게 보기 · 작은 창은 대화를 덮는 층(`WidgetStage`)에 띄운다. 문서는 한 번만 짓고 바뀐 값은 메시지로 보낸다 |
+| `src/components/apps` | 대화 안의 앱 화면. iframe 하나에 MCP Apps 다리와 `window.openai` 흉내를 함께 주고, 크게 보기 · 작은 창은 대화를 덮는 층(`WidgetStage`)에 띄운다. 문서는 한 번만 짓고 바뀐 값은 메시지로 보낸다. 앱의 권한 동의(`AppConsent`, 다른 화면이 끼워 쓴다)와 설치한 앱의 권한 대화 상자(`AppPermissionsDialog`)도 여기 있다 |
+| `src/components/inbox` | 받은편지함의 목록(`InboxList`). 지금은 `/inbox` 가 홀로 끼우고, 메뉴나 조직 레일의 자리가 정해지면 그 자리에 끼운다 |
 | `src/components/panels` | 오른쪽 칸. 연 곁칸이 없으면 세션 레일(「세션 정보」: 환경 · 컨텍스트 · 커넥터 · 결과물)이 서고, 곁칸(변경 사항 · 파일 · 계획 · 백그라운드 작업 · 사건)을 열면 레일 대신 곁칸들이 위아래로 나뉘어 선다. 레일과 곁칸은 `ChatSplit` 의 같은 칸을 번갈아 써서 대화가 다시 서지 않는다. 백그라운드 작업 곁칸에서 하위 에이전트 줄을 누르면 곁칸 안에서 그 에이전트의 대화(`SubagentPage`)로 한 겹 들어간다 |
 | `src/lib` | 화면에 서는 수의 모양(걸린 시간 · 컨텍스트의 막대와 범례 · 백그라운드 칩과 작업 아코디언의 글 · 줄 수) · 입력칸의 규칙 · 패치 읽기 · 세션 API 부르기. 순수 함수는 테스트가 함께 있다 |
 

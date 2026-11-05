@@ -26,20 +26,24 @@ Agent SDK 어댑터입니다. 실물 세션과 녹취 재생이 같은 사건(`@
 | `templates.ts` | 팀 템플릿. 팀을 뽑아 초안 만들기(`exportTeam`, 기억 · 프로젝트 파일 · 대화는 담지 않는다) · 버전으로 저장하기(`saveTemplate`) · 두 버전 견주기 |
 | `template-inject.ts` | 템플릿을 다른 조직에 넣기(`injectTemplate`: 도메인의 계획대로 팀 · 정의 · 배포 · 팀장 · 틀 · 승인자를 만들고 소개와 빠진 앱을 돌려준다), 넣기 전에 같은 계획만 세우기(`previewInjection`), 팀의 프로젝트 템플릿으로 프로젝트 열기(`openProjectFromTemplate`) |
 | `introductions.ts` | 넣은 팀원의 소개를 팀 채널 본문에 그 배포가 쓴 메시지로 올린다(`introduceMembers`). 받는 이를 고르지 않아 세션이 열리지 않고, 그 팀의 배포 팀원만 올린다 |
-| `drive.ts` | 서버의 드라이브 API. 읽을 수 있는 공간(`listSpaces`) · 공간의 파일 · 파일 읽기 · 새 판 쓰기 · 내력. 판정은 `canRead` · `canWrite` 이고, 세션은 그 배포의 자격으로 부른다 |
+| `drive.ts` | 서버의 드라이브 API. 읽을 수 있는 공간(`listSpaces`) · 공간의 파일 · 파일 읽기 · 새 판 쓰기 · 내력. 판정은 `canRead` · `canWrite` 이고, 세션과 그 세션에서 불린 앱(`app_actor`)은 그 배포의 자격으로 부른다. 앱이 쓴 판의 쓴 이는 앱이다 |
 | `system-tools/registry.ts` | 시스템 도구의 장부. 도구 하나의 모양(이름 · 한국어 설명 · Effect Schema 입력 · 줄 대상 · 읽기만 하는지 · 처리기)과 고르기(`toolsFor`) · 묻지 않을 도구(`autoAllowed`) · 모델이 보는 이름(`mcp__os__<묶음>_<동작>`). SDK 와 zod 를 모른다 |
 | `system-tools/drive.ts` | 드라이브의 시스템 도구 넷(`drive.list` · `drive.read` · `drive.write` · `drive.history`). 세션의 자격으로 드라이브 API 를 부르고 없음 · 거절 · 어긋남 · 쓸 수 없음을 한국어로 알린다 |
 | `system-tools/index.ts` | 시스템 도구 모두(`SYSTEM_TOOLS`). 새 묶음(채널 도구)은 여기에 한 줄을 더한다 |
 | `system-tools/sdk.ts` | 장부의 도구로 SDK 의 프로세스 안 MCP 서버 `os` 를 세운다(`createSdkMcpServer` + `tool()`). **zod 를 쓰는 유일한 파일**이고, zod 의 모양은 Effect Schema 의 JSON Schema 에서 옮긴다 |
 | `system-tools/turn.ts` | 실물 차례 하나에 붙일 시스템 도구. 배포가 연 세션에만 `os` 서버를 붙이고, 코디네이터만 쓰는 도구는 팀장 · 진행 담당에게만 준다 |
-| `wake.ts` | 깨우기. 일정(`tick`) · 사건(`wakeByEvent`) · 들어오는 웹훅(`receiveHook`) · 지금 실행이 실행 한 줄을 잡고 세션을 열거나 잇는다. 상태 바꾸기(보관하면 앱 이벤트 구독을 끊는다) · 웹훅 비밀 · 서버 안의 30초 시계(`startScheduler`) |
+| `wake.ts` | 깨우기. 일정(`tick`) · 사건(`wakeByEvent`) · 들어오는 웹훅(`receiveHook`) · 지금 실행이 실행 한 줄을 잡고 세션을 열거나 잇는다. `tick` 은 때가 온 앱의 다시 깨우기(9단계)도 웹훅의 길로 깨운다. 상태 바꾸기(보관하면 앱 이벤트 구독을 끊는다) · 웹훅 비밀 · 서버 안의 30초 시계(`startScheduler`) |
 | `hooks.ts` | 들어오는 웹훅의 Standard Webhooks 서명(`whsec_` 비밀 · `v1,` HMAC-SHA256 · 5분 · 시간이 일정한 견주기) |
 | `outbound.ts` | 밖으로 알리는 배포 사건의 갈고리(`onDeploymentEvent`). 보내는 일은 듣는 쪽이 한다 |
 | `apps.ts` | 설치한 앱(`.sessions/apps.json`, 테스트는 `KERNEL_APPS`)과 그 앱의 MCP 서버. 도구 목록 · 화면 틀 읽기 · 화면이 부른 도구 넘기기 |
 | `app-events.ts` | 앱의 MCP Events 구독(8b). `events/list` · `events/subscribe` · `events/unsubscribe` 를 JSON-RPC 그대로 보낸다. 배포 화면의 고르기(`appEventChoices`) · 구독(`subscribeAppEvents`) · 끊기 · 앱을 지울 때 끊기(`removeApp`) |
 | `app-event-inbox.ts` | 앱 이벤트의 콜백(`receiveAppEvent`). 구독의 비밀로 서명을 확인하고, 확인 요청에는 challenge 를 돌려주며, 사건은 `wakeByEvent` 로 배포를 깨운다 |
 | `app-turn.ts` | 실물 차례의 앱. 앱 서버를 SDK 에 넘기고(묻지 않는 도구는 `readOnlyHint` 인 것만), 도구 결과 메시지의 `tool_use_result` 로 `app.widget` 을 내며, 화면이 붙인 문맥을 모델 입력 앞에 붙인다 |
-| `grants.ts` | 앱 하나 · 세션 하나에 쓰이는 읽기 API 의 토큰과 읽기 API(`appMessages`). 범위는 앱의 권한이 정한다 |
+| `grants.ts` | 앱 하나 · 세션 하나에 쓰이는 열쇠(토큰 · 읽기 API 주소 · 앱 API 의 뿌리 `apiUrl`)와 읽기 API(`appMessages`). 범위는 앱이 지금 가진 권한이 정하고, 읽을 때마다 앱이 한 일로 남긴다 |
+| `app-consent.ts` | 설치할 때의 동의(9단계): 동의와 함께 설치(`installWithConsent`) · 동의 고치기(`setAppGrant`) · 동의 화면(`appConsent`) · 앱이 지금 가진 권한(`grantedPermissions` · `withGrants`) · 앱이 한 일 남기기(`auditAppCall` · 화면의 도구 `auditWidgetTool`)와 읽기(`appCalls`) |
+| `app-api.ts` | 앱이 열쇠로 부르는 API(9단계): 메모리(`appMemory` · `appMemoryWrite`) · 드라이브(`appDriveSpaces` · `appDriveList` · `appDriveRead` · `appDriveWrite`) · 알림(`appNotify`) · 다시 깨우기(`appSchedule`). 앱 → 열쇠 → 세션 → 동의 → 배포 차례로 판정하고 부름마다 앱이 한 일로 남긴다 |
+| `inbox.ts` | 조직의 받은편지함(9단계). 올리기(`postToInbox`: 앱의 `notify` 와 채널 도구의 `inbox.report` 가 함께 쓴다) · 읽기 · 읽음으로 적기 |
+| `developer.ts` | 개발자 기록(`developerRecords`): 앱이 쓰인 세션을 지금의 동의 범위로, 사람과 에이전트를 앱마다 다른 가명으로, 도구 · API 의 쓰임새와 함께 |
 | `webhooks.ts` | 장부에 덧붙은 사건을 번호와 종류만 실은 웹훅으로 구독한 앱에 보낸다. 훅은 보내지 않는다 |
 | `widgets.ts` | 화면이 세션에 하는 일(말 보내기 · 문맥 붙이기 · 화면 상태). 어느 앱의 화면인지는 장부의 `app.widget` 이 정한다 |
 | `sessions.ts` | `registry` · `turns` · `catalog` · `instances` · `wake` 를 모아 내보낸다 |
@@ -72,3 +76,6 @@ Agent SDK 어댑터입니다. 실물 세션과 녹취 재생이 같은 사건(`@
   (`docs/decisions/2026-11-05-시스템-도구는-SDK-의-프로세스-안-MCP-서버로-붙이고-채널-요약은-드라이브에-둔다.md`).
 - ⚠ **템플릿은 부른 설정의 조직에서 읽고, 넣는 것은 모두 넣는 조직의 설정으로 만든다.** 넣는 동안 세션은 열지 않는다. 팀원의 소개는
   결과에 싣기만 하고, 창의 넣기 창구가 넣은 직후 `introduceMembers` 로 올린다(`docs/decisions/2026-11-05-팀-템플릿-v0-의-모양.md`).
+- ⚠ **앱이 가진 권한은 부를 때마다 장부의 동의로 다시 셈한다**(`withGrants`). 열쇠에는 권한을 싣지 않아 동의를 거두면 다음 부름부터 막힌다. 앱 API 의
+  판정은 `app-api.ts` 의 `call` 한 곳을 지나고, 새 API 도 그 함수로 감싼다
+  (`docs/decisions/2026-11-05-앱에게-더-주는-것은-설치할-때-동의받고-부를-때마다-판정한다.md`).

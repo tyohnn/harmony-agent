@@ -1,12 +1,17 @@
 # apps
 
-앱의 도메인입니다. 앱은 MCP 서버 하나와 우리가 주는 웹훅 · 읽기 API · MCP Events 구독으로 섭니다
-(`docs/decisions/2026-11-05-앱은-MCP-서버와-웹훅과-읽기-API-로-선다.md`). 순수 규칙만 두고 `effect` 밖의 런타임 의존을 넣지 않습니다.
+앱의 도메인입니다. 앱은 MCP 서버 하나와 우리가 주는 웹훅 · 읽기 API · MCP Events 구독 · 앱 API(메모리 · 드라이브 · 알림 · 다시 깨우기)로
+섭니다(`docs/decisions/2026-11-05-앱은-MCP-서버와-웹훅과-읽기-API-로-선다.md`, 9단계는
+`docs/decisions/2026-11-05-앱에게-더-주는-것은-설치할-때-동의받고-부를-때마다-판정한다.md`). 순수 규칙만 두고 `effect` 밖의 런타임 의존을 넣지 않습니다.
 앱 서버를 부르고 서명을 확인하는 일은 커널이 합니다.
 
 | 파일 | 맡는 것 |
 |---|---|
-| `manifest.ts` | 매니페스트의 칸과 읽기, 앱 번호의 규칙(`validAppId`), 동의받는 권한(`conversation.read` · `memory.read` · `agent.wake`) |
+| `manifest.ts` | 매니페스트의 칸과 읽기, 앱 번호의 규칙(`validAppId`), 앱이 청하는 권한(`conversation.read` · `memory.read` · `memory.write` · `drive.read` · `drive.write` · `notify` · `schedule` · `agent.wake`) |
+| `consent.ts` | 설치할 때의 동의(9단계): 동의의 모양(`AppGrant`), 앱이 가진 권한 = 청한 것 ∩ 동의한 것(`effectivePermissions`, 동의 기록이 없으면 `conversation.read` · `agent.wake` 만), 동의 화면의 줄(`consentItems`)과 권한의 해요체 이름 · 설명, **어느 권한이 어느 API 를 허용하는지(`permissionFor` · `judgeApi`)** |
+| `app-api.ts` | 앱 API 의 요청 읽기(메모리 쓰기 · 드라이브 쓰기 · 알림 · 다시 깨우기), 메모리의 앱 폴더(`appMemoryPath`), 다시 깨우기의 모양(`AppWake`)과 그것을 깨우기의 사건으로 옮기기(`appWakeEvent`) |
+| `audit.ts` | 앱이 한 일 한 줄(`AppCall`)과 그 결과(허용 · 거절 · 실패) |
+| `records.ts` | 개발자 기록: 가명표(`pseudonymTable`)와 글 속 이름 바꾸기(`scrub`), 세션 하나의 기록(`developerSession`), 도구 · API 의 쓰임새(`toolUsage` · `apiUsage`) |
 | `tools.ts` | 클로드 코드의 도구 이름(`mcp__<앱>__<도구>`)과 그 앱 |
 | `webhooks.ts` | 장부의 사건을 번호와 종류만 실은 앱 웹훅으로 옮긴다 |
 | `conversation.ts` | 읽기 API 가 돌려주는 범위. 앱의 권한이 정한다 |
@@ -15,4 +20,5 @@
 
 - ⚠ 구독의 모양은 여기서 정하고 장부의 포트(`@os-playground/agents` 의 `Store`)가 그 모양을 둔다. 의존은 `agents` → `apps` 한 방향이다.
 - ⚠ 앱 이벤트의 data 는 말에 넣지 않는다. 깨운 세션의 말은 배포의 초기 메시지이고 data 는 파일로 붙는다
-  (`docs/decisions/2026-11-05-앱이-배포를-깨우는-길은-MCP-Events-의-웹훅-하나다.md`).
+  (`docs/decisions/2026-11-05-앱이-배포를-깨우는-길은-MCP-Events-의-웹훅-하나다.md`). 다시 깨우기의 메모도 같다.
+- ⚠ 새 API 를 앱에게 열면 `consent.ts` 의 `APP_APIS` 와 그 API 를 허용하는 권한을 먼저 적는다. 표에 없는 API 는 동의 없이 부를 수 없어야 한다.
