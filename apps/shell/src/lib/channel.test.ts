@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { applyFormat, applyMention, channelDayLabel, dayLabel, inlineOf, mentionQuery, reactionOf, reactionsOf, segmentsOf, threadFooter, withDays } from "./channel";
+import { applyFormat, applyMention, channelDayLabel, dayLabel, dayMenuName, dayStatusLabel, inlineOf, mentionQuery, reactionOf, reactionsOf, roleDayLabel, segmentsOf, threadFooter, withDays } from "./channel";
 
 /** 이 창의 시간대로 그 날 정오. 시간대가 달라도 같은 날로 읽힌다 */
 const noon = (year: number, month: number, day: number): string => new Date(year, month - 1, day, 12).toISOString();
@@ -25,6 +25,24 @@ describe("날짜 알약", () =>
     {
         expect(["2026-11-05", "2026-11-04", "2026-10-23"].map((day) => channelDayLabel(day, NOW))).toEqual(["오늘", "어제", "10월 23일 금요일"]);
         expect(channelDayLabel("2026-11-05", 0)).toBe("11월 5일 목요일");
+    });
+
+    it("코디네이터의 하루는 채널의 역할 이름으로 부른다. 팀 채널은 「팀장의 하루」, 프로젝트 채널은 「진행 담당의 하루」다", () =>
+    {
+        expect([roleDayLabel("team"), roleDayLabel("project")]).toEqual(["팀장의 하루", "진행 담당의 하루"]);
+    });
+
+    it("하루 메뉴의 머리는 코디네이터의 이름이고, 이름이 역할과 같으면(띄어쓰기는 가리지 않는다) 세우지 않는다", () =>
+    {
+        expect(dayMenuName("카피", "team")).toBe("카피");
+        expect(dayMenuName("팀장 7", "team")).toBe("팀장 7");
+        expect([dayMenuName("팀장", "team"), dayMenuName("진행담당", "project")]).toEqual([undefined, undefined]);
+        expect(dayMenuName("팀장", "project")).toBe("팀장");
+    });
+
+    it("하루 줄의 상태는 도는 하루면 비우고, 끝남 · 멈춤 · 승인 대기만 적는다", () =>
+    {
+        expect((["starting", "running", "waiting", "finished", "failed"] as const).map(dayStatusLabel)).toEqual(["", "", "승인 대기", "끝남", "멈춤"]);
     });
 
     it("날이 바뀌는 자리마다 알약을 하나씩 넣고, 같은 날의 항목 사이에는 넣지 않는다", () =>

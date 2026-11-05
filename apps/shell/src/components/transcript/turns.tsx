@@ -8,6 +8,8 @@ import { Card } from "@os-playground/ui/components/card";
 import { Check, ChevronRight, Circle, CircleDashed, FileText, ShieldCheck, Terminal, X } from "@os-playground/ui/icons";
 import { approvalItems, approvalTitle, type Activity, type Attachment, type ChangedFile, type Decision, type QueuedMessage, type RelayedBy as RelayedByView, type Todo } from "@os-playground/session";
 
+import { hasFinal } from "@/lib/templates";
+
 import { runningLine } from "./runningLine";
 
 /**
@@ -48,14 +50,14 @@ export function AttachmentTiles({ attachments, sessionFile }: { readonly attachm
 }
 
 /**
- * 에이전트가 전한 말(10c-4)의 머리. 사람의 말과 같은 자리에 서지만 누가 전했는지를 이름으로 단다. 코디네이터가 스레드에 전한 말은
- * 스레드 칸에, 스레드의 에이전트가 코디네이터에게 전한 말은 채널 세션에 선다.
+ * 에이전트가 전한 말(10c-4)의 머리. 사람의 말과 같은 자리에 서지만 누가 전했는지를 「카피가 전했어요」로 단다. 이름 뒤의 이 · 가는
+ * 받침으로 고른다. 코디네이터가 스레드에 전한 말은 스레드 칸에, 스레드의 에이전트가 코디네이터에게 전한 말은 채널 세션에 선다.
  */
 function RelayedBy({ relay }: { readonly relay: RelayedByView })
 {
     return (
         <p data-slot="relayed-by" className="text-[length:var(--ui-text-xs)] text-muted-foreground">
-            <span className="font-medium text-foreground">{relay.name}</span> · 전한 말
+            <span className="font-medium text-foreground">{relay.name}</span>{hasFinal(relay.name) ? "이" : "가"} 전했어요
         </p>
     );
 }

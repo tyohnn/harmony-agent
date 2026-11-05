@@ -30,7 +30,7 @@ const deploy = async (request: APIRequestContext, name: string): Promise<string>
 
 test.describe("말 전하기", () =>
 {
-    test("팀원이 스레드에서 코디네이터에게 전하면 그 스레드에 「팀장에게 전했어요」가 서고, 채널 머리의 코디네이터의 하루에서 연 채널 세션에 보낸 이를 단 말과 다른 팀원에게 넘긴 줄이 선다", async ({ page, request }) =>
+    test("팀원이 스레드에서 팀장에게 전하면 그 스레드에 「팀장에게 전했어요」가 서고, 채널 머리의 「팀장의 하루」에서 연 채널 세션에 「카피가 전했어요」를 단 말과 다른 팀원에게 넘긴 줄이 선다", async ({ page, request }) =>
     {
         const stamp = Date.now();
         const lead = await deploy(request, `팀장 ${stamp}`);
@@ -55,15 +55,16 @@ test.describe("말 전하기", () =>
         await expect(thread.getByText("채널 브리핑을 함께 보냈어요")).toBeVisible();
         await expect(thread.getByText("팀장에게 전했어요")).toBeVisible();
 
-        // 그 말이 팀장의 그날 채널 세션을 열어 채널 머리에 「코디네이터의 하루」가 서고, 오늘을 누르면 그 세션으로 간다
-        await page.getByRole("button", { name: "코디네이터의 하루" }).click();
+        // 그 말이 팀장의 그날 채널 세션을 열어 채널 머리에 「팀장의 하루」가 서고, 오늘을 누르면 그 세션으로 간다
+        await page.getByRole("button", { name: "팀장의 하루" }).click();
         await page.getByRole("menuitem", { name: /오늘/ }).click();
         await expect(page).toHaveURL(/\/sessions\/[0-9a-f-]{36}$/);
 
         const daySession = page.url().split("/").at(-1) ?? "";
 
-        // 채널 세션에는 카피가 전한 말이 보낸 이를 달고 서고, 팀장이 다른 팀원에게 스레드를 열고 카피에게 돌려보낸 줄이 선다
-        await expect(transcript(page).locator("[data-slot=relayed-by]")).toContainText(`카피 ${stamp} · 전한 말`);
+        // 채널 세션에는 카피가 전한 말이 「카피 …이 전했어요」(이 · 가는 이름의 받침으로 고른다)를 달고 서고, 팀장이 다른 팀원에게 스레드를 열고
+        // 카피에게 돌려보낸 줄이 선다
+        await expect(transcript(page).locator("[data-slot=relayed-by]")).toContainText(new RegExp(`카피 ${stamp}[이가] 전했어요`));
         await expect(transcript(page)).toContainText("리서처에게 20대 캠핑 인구 근거");
         await expect(transcript(page)).toContainText("카피에게 전했어요");
 

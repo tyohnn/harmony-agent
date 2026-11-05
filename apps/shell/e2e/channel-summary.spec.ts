@@ -38,7 +38,7 @@ const seoulDay = (): string =>
 
 test.describe("채널의 하루", () =>
 {
-    test("팀원을 멘션하면 브리핑과 함께 스레드가 열리고, 끝나면 그날 일지에 한 줄만 서며, 하루를 닫으면 코디네이터의 그날 채널 세션이 요약을 고치는 녹취를 재생한다", async ({ page, request }) =>
+    test("팀원을 멘션하면 브리핑과 함께 스레드가 열리고, 끝나면 그날 일지에 한 줄만 서며, 하루를 닫으면 팀장의 그날 채널 세션이 요약을 고치는 녹취를 재생한다", async ({ page, request }) =>
     {
         const stamp = Date.now();
         const lead = await deploy(request, `팀장 ${stamp}`);
@@ -83,8 +83,8 @@ test.describe("채널의 하루", () =>
         await page.getByRole("tab", { name: "메시지" }).click();
         await expect(page.getByRole("article").filter({ hasText: ".channel/" })).toHaveCount(0);
 
-        // 스레드가 끝나도 팀장을 깨우지 않아 코디네이터의 하루는 아직 서지 않는다
-        await expect(page.getByRole("button", { name: "코디네이터의 하루" })).toHaveCount(0);
+        // 스레드가 끝나도 팀장을 깨우지 않아 「팀장의 하루」는 아직 서지 않는다
+        await expect(page.getByRole("button", { name: "팀장의 하루" })).toHaveCount(0);
 
         // 캔버스 탭의 「요약」은 요약이 없으면 비어 있고, 요약이 서면 그 글을 보인다
         await page.getByRole("tab", { name: "캔버스" }).click();
@@ -95,11 +95,11 @@ test.describe("채널의 하루", () =>
         await page.getByRole("group", { name: "캔버스와 요약" }).getByRole("button", { name: "요약" }).click();
         await expect(page.getByRole("region", { name: ".channel/요약.md" }).getByLabel("파일 내용")).toContainText("README 고치기");
 
-        // 하루 끝을 매분으로 고치고 시계를 부르면 그날 채널 세션이 정리하는 차례로 열리고, 채널 머리에 「코디네이터의 하루」가 선다
+        // 하루 끝을 매분으로 고치고 시계를 부르면 그날 채널 세션이 정리하는 차례로 열리고, 채널 머리에 「팀장의 하루」가 선다
         expect((await request.put(`/api/drive/file?space=${space}`, { data: { path: ".channel/설정.json", content: JSON.stringify({ daily: { expression: "* * * * *", timezone: "Asia/Seoul" } }), baseVersion: 0 } })).ok()).toBe(true);
         expect((await request.get("/api/cron/tick", { headers: { authorization: `Bearer ${E2E_CRON_SECRET}` } })).ok()).toBe(true);
         await page.getByRole("tab", { name: "메시지" }).click();
-        await page.getByRole("button", { name: "코디네이터의 하루" }).click();
+        await page.getByRole("button", { name: "팀장의 하루" }).click();
         await expect(page.getByRole("menu").getByText(`팀장 ${stamp}`)).toBeVisible();
         await page.getByRole("menuitem", { name: /오늘/ }).click();
         await expect(page).toHaveURL(/\/sessions\/[0-9a-f-]{36}$/);
@@ -108,7 +108,7 @@ test.describe("채널의 하루", () =>
 
         const daySession = page.url().split("/").at(-1) ?? "";
 
-        // 팀장의 실행 기록에는 하루 끝 정리 하나가 「채널 · 하루」로 서고, 그 실행이 연 세션이 그날 채널 세션이다
+        // 팀장의 실행 기록에는 하루 끝 정리 하나가 채널 머리의 단추와 같은 「팀장의 하루」로 서고, 그 실행이 연 세션이 그날 채널 세션이다
         await page.goto(`/agents/${lead.agentId}`);
         await page.getByRole("tab", { name: "배포" }).click();
 
@@ -119,7 +119,7 @@ test.describe("채널의 하루", () =>
         const runs = card.getByRole("list", { name: "실행 기록" }).getByRole("listitem");
 
         await expect(runs).toHaveCount(1);
-        await expect(runs.first()).toContainText("채널 · 하루");
+        await expect(runs.first()).toContainText("팀장의 하루");
         await expect(runs.first().getByRole("link", { name: "세션 열기" })).toHaveAttribute("href", `/sessions/${daySession}`);
     });
 });
