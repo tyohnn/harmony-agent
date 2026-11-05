@@ -16,7 +16,7 @@ import type {
 } from "@os-playground/apps";
 import type { RecordingEntry, RecordingHeader } from "@os-playground/session";
 
-import type { ChannelMessage, ChannelScope } from "./channel";
+import type { ChannelMessage, ChannelScope, ThreadClosure } from "./channel";
 import type { Computer, NewComputer } from "./computer";
 import type { Agent, AgentConfig, AgentVersion } from "./definition";
 import type { DeploymentRun, DeploymentStatus, HookTarget, NewRun, PausedReason, RunOutcome } from "./deployment";
@@ -230,6 +230,14 @@ export interface Store
     getChannelMessage(tenantId: string, id: string): Promise<ChannelMessage | undefined>;
     /** 그 채널의 본문. 남긴 차례다 */
     listChannelMessages(tenantId: string, channel: ChannelScope): Promise<ReadonlyArray<ChannelMessage>>;
+    /**
+     * 스레드가 끝났다고 적는다(10c-5). 이미 끝났으면 이번 기록으로 바꾼다. 그 테넌트에 없는 메시지이거나 조직 밖의 끝낸 이면 `undefined` 다.
+     */
+    closeThread(tenantId: string, closure: Omit<ThreadClosure, "tenantId">): Promise<ThreadClosure | undefined>;
+    /** 끝난 스레드를 다시 연다(끝남을 지운다). 끝나 있지 않았으면 `false` 다 */
+    reopenThread(tenantId: string, messageId: string): Promise<boolean>;
+    /** 그 뿌리 메시지들 가운데 끝난 스레드의 기록 */
+    listThreadClosures(tenantId: string, messageIds: ReadonlyArray<string>): Promise<ReadonlyArray<ThreadClosure>>;
 
     /** 조직의 사람을 세운다. 이미 있으면 역할과 이름을 바꾼다 */
     ensureMember(tenantId: string, member: Omit<Member, "tenantId">): Promise<Member>;

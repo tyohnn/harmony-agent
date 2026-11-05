@@ -1,7 +1,7 @@
 import type { AppCall, AppCredential, AppGrant, AppInstallation, AppSubscription, AppWake } from "@os-playground/apps";
 import type { RecordingEntry } from "@os-playground/session";
 
-import type { ChannelMessage } from "./channel";
+import type { ChannelMessage, ThreadClosure } from "./channel";
 import type { Computer } from "./computer";
 import type { Agent, AgentVersion } from "./definition";
 import type { DeploymentRun } from "./deployment";
@@ -68,6 +68,8 @@ export interface LedgerState
     appSubscriptions: Record<string, AppSubscription>;
     /** 채널 본문의 메시지. 남긴 차례대로 쌓는다(10b) */
     channelMessages: Array<ChannelMessage>;
+    /** `<테넌트>/<뿌리 메시지>` 마다 끝난 스레드의 기록(10c-5) */
+    threadClosures: Record<string, ThreadClosure>;
     /** `<테넌트>/<앱>` 마다 앱의 동의(9단계) */
     appGrants: Record<string, AppGrant>;
     /** 앱이 한 일. 덧붙인 차례대로 쌓는다 */
@@ -122,6 +124,7 @@ export const emptyLedger = (): LedgerState => ({
     teamTemplates: {},
     appSubscriptions: {},
     channelMessages: [],
+    threadClosures: {},
     appGrants: {},
     appCalls: [],
     notifications: {},

@@ -38,6 +38,25 @@ export interface ChannelMessage
 /** 메시지 한 줄의 길이. 넘으면 받지 않는다 */
 export const CHANNEL_MESSAGE_LIMIT = 20_000;
 
+/**
+ * 스레드가 끝났다는 기록(10c-5). 스레드의 에이전트가 일을 마쳤다고 `thread.done` 을 부르거나 사람이 스레드 칸에서 「완료」를 누르면 선다.
+ * 끝난 스레드에 사람이 새 말을 남기면 지운다(다시 열림). 스레드는 메시지 하나라 그 뿌리 메시지마다 하나다.
+ */
+export interface ThreadClosure
+{
+    readonly tenantId: string;
+    /** 스레드의 뿌리 메시지 */
+    readonly messageId: string;
+    readonly at: string;
+    /** 끝낸 이. 에이전트(배포)이거나 사람이다 */
+    readonly by: Actor;
+    /** 결과 한두 줄. 사람이 「완료」를 눌렀으면 빈 글이다 */
+    readonly result: string;
+}
+
+/** 스레드를 끝낼 때 남기는 결과의 길이 */
+export const THREAD_RESULT_LIMIT = 300;
+
 /** 채널에서 부를 수 있는 에이전트. 배포의 번호와 이름이다 */
 export interface Callable
 {
