@@ -69,6 +69,16 @@ export const canCoordinate = (project: ProjectStaffing, teams: ReadonlyArray<Tea
 export const isParticipant = (project: ProjectStaffing, teams: ReadonlyArray<Team>, actor: Actor): boolean =>
     canCoordinate(project, teams, actor) || (project.coordinator !== undefined && sameActor(project.coordinator, actor));
 
+/**
+ * 채널의 코디네이터인가. 팀 채널은 그 팀의 팀장 에이전트가, 프로젝트 채널은 그 프로젝트의 진행 담당이 맡는다
+ * (`docs/decisions/2026-11-05-채널의-컨텍스트는-코디네이터와-멘션-스레드로-짠다.md`). 코디네이터만 쓰는 시스템 도구를 줄지 이것으로 정한다.
+ *
+ * ⚠ 어느 채널의 코디네이터인지는 보지 않는다. 그 채널을 맡았는지는 도구가 부를 때 채널마다 다시 판정한다.
+ */
+export const isCoordinator = (teams: ReadonlyArray<Pick<Team, "leadInstanceId">>, projects: ReadonlyArray<Pick<ProjectStaffing, "coordinator">>, actor: Actor): boolean =>
+    (actor.type === "instance" && teams.some((team) => team.leadInstanceId === actor.instanceId))
+    || projects.some((project) => project.coordinator !== undefined && sameActor(project.coordinator, actor));
+
 /** 프로젝트를 열 때 사람이 고르는 것 */
 export interface ProjectSpec
 {

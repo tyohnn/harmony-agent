@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { canCoordinate, isParticipant, planProject, type Actor, type ProjectStaffing, type Team } from "./team";
+import { canCoordinate, isCoordinator, isParticipant, planProject, type Actor, type ProjectStaffing, type Team } from "./team";
 
 /**
  * 팀과 프로젝트의 참여. 프로젝트를 열 때의 팀 · 연 팀 · 진행 담당과, 누가 그 프로젝트에 참여했는지를 판정한다.
@@ -82,5 +82,26 @@ describe("프로젝트의 참여자", () =>
         expect(canCoordinate(campaign, teams, agent("디자인팀장"))).toBe(true);
         expect(canCoordinate(campaign, teams, agent("조사"))).toBe(true);
         expect(canCoordinate(campaign, teams, user("하린"))).toBe(false);
+    });
+});
+
+describe("채널의 코디네이터", () =>
+{
+    const campaign: ProjectStaffing = { teamIds: ["marketing", "design"], originTeamId: "marketing", coordinator: agent("조사"), invitees: [] };
+
+    it("팀장 에이전트와 프로젝트의 진행 담당이 코디네이터다. 팀 채널은 팀장이, 프로젝트 채널은 진행 담당이 맡는다", () =>
+    {
+        expect(isCoordinator(teams, [campaign], agent("디자인팀장"))).toBe(true);
+        expect(isCoordinator(teams, [campaign], agent("조사"))).toBe(true);
+        expect(isCoordinator([leaderless], [], agent("조사"))).toBe(false);
+    });
+
+    it("팀원 에이전트와 초대받은 이는 코디네이터가 아니다. 팀장이 없는 팀의 팀원도 같다", () =>
+    {
+        const invited: ProjectStaffing = { ...campaign, coordinator: user("민지"), invitees: [{ ...agent("그림"), invitedAt: at }] };
+
+        expect(isCoordinator(teams, [invited], agent("카피"))).toBe(false);
+        expect(isCoordinator(teams, [invited], agent("그림"))).toBe(false);
+        expect(isCoordinator(teams, [invited], agent("조사"))).toBe(false);
     });
 });
