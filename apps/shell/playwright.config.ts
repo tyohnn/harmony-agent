@@ -9,8 +9,10 @@ import { defineConfig, devices } from "@playwright/test";
  * ⚠ chromium 단독이다. 클라우드 개발 환경에는 chromium 만 있다. 설치된 판이 Playwright 가 찾는 판과 다르면
  *    `PLAYWRIGHT_CHROMIUM_PATH` 로 실행 파일을 가리킨다.
  * ⚠ e2e 전에 같은 포트의 개발 서버를 내린다. `reuseExistingServer` 가 개발 서버를 재면 빌드와 다른 것을 잰다.
+ * ⚠ 같은 컴퓨터의 다른 작업 트리가 3801 에서 e2e 를 돌리고 있으면 `E2E_PORT` 로 다른 포트를 고른다. 고르지 않으면 그 서버를
+ *    다시 써서 이 작업 트리의 빌드가 아닌 것을 잰다.
  */
-const PORT = 3801;
+const PORT = Number(process.env.E2E_PORT ?? "3801");
 const URL = `http://127.0.0.1:${PORT}`;
 
 const chromium = {
