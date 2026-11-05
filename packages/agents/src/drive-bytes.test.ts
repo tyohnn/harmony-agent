@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { byteStoreContract } from "./contract-bytes";
 import { DRIVE_FILE_LIMIT, driveObjectKey, inlineSafe, isTextMedia, mediaTypeOf, memoryBytes, plainMediaType, validMediaType, validObjectKey } from "./drive-bytes";
 
-const DIGEST = "0123456789abcdef".repeat(4);
+const FILE = "00000000-0000-4000-8000-0000000000f1";
 
 describe("바이트 저장소의 계약(메모리)", () =>
 {
@@ -12,18 +12,18 @@ describe("바이트 저장소의 계약(메모리)", () =>
 
 describe("객체 열쇠", () =>
 {
-    it("열쇠는 조직 · 공간 · 경로의 해시 · 판 번호로 지어, 같은 경로의 판마다 다르고 한글 경로가 열쇠에 들어가지 않는다", () =>
+    it("열쇠는 조직 · 공간 · 파일 번호 · 판 번호로 지어, 같은 파일의 판마다 다르고 경로(한글)가 열쇠에 들어가지 않는다", () =>
     {
-        const key = driveObjectKey({ tenantId: "t-1", spaceId: "s-1", pathDigest: DIGEST, versionId: "v-1" });
+        const key = driveObjectKey({ tenantId: "t-1", spaceId: "s-1", fileId: FILE, versionId: "v-1" });
 
-        expect(key).toBe(`drive/t-1/s-1/${DIGEST}/v-1`);
+        expect(key).toBe(`drive/t-1/s-1/${FILE}/v-1`);
         expect(validObjectKey(key)).toBe(true);
-        expect(driveObjectKey({ tenantId: "t-1", spaceId: "s-1", pathDigest: DIGEST, versionId: "v-2" })).not.toBe(key);
+        expect(driveObjectKey({ tenantId: "t-1", spaceId: "s-1", fileId: FILE, versionId: "v-2" })).not.toBe(key);
     });
 
-    it("드라이브 열쇠의 모양이 아니면 받지 않는다: 다른 접두사 · 빈 조각 · 나가는 조각 · 해시가 아닌 경로 · 한글", () =>
+    it("드라이브 열쇠의 모양이 아니면 받지 않는다: 다른 접두사 · 빈 조각 · 나가는 조각 · 경로 · 한글 · 조각 수가 다른 열쇠", () =>
     {
-        for (const key of ["", "drive", `other/t/s/${DIGEST}/v`, `drive/t//${DIGEST}/v`, `drive/../s/${DIGEST}/v`, "drive/t/s/브리프.md/v", `drive/t/s/${DIGEST}/v/x`, `drive/t/s/${DIGEST.toUpperCase()}/v`])
+        for (const key of ["", "drive", `other/t/s/${FILE}/v`, `drive/t//${FILE}/v`, `drive/../s/${FILE}/v`, "drive/t/s/브리프.md/v", "drive/t/s/briefs.md/v", `drive/t/s/${FILE}/v/x`, `drive/t/s/${FILE}`])
         {
             expect(validObjectKey(key)).toBe(false);
         }

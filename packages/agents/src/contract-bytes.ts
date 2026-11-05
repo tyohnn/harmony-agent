@@ -6,10 +6,8 @@ import { driveObjectKey, type ByteStore } from "./drive-bytes";
  * 바이트 저장소의 계약 한 벌(`@os-playground/agents/contract-bytes`). 메모리 구현 · 로컬(파일 시스템) 어댑터 · Supabase Storage 어댑터(흉내 낸
  * `fetch`)가 함께 지난다. **테스트 이름이 바이트 저장소의 규칙이다.**
  */
-const digest = (seed: string): string => seed.repeat(64).slice(0, 64);
-
-const keyOf = (version: string, path: string = "a"): string =>
-    driveObjectKey({ tenantId: "00000000-0000-4000-8000-000000000001", spaceId: "00000000-0000-4000-8000-0000000000aa", pathDigest: digest(path), versionId: version });
+const keyOf = (version: string, file: string = "a"): string =>
+    driveObjectKey({ tenantId: "00000000-0000-4000-8000-000000000001", spaceId: "00000000-0000-4000-8000-0000000000aa", fileId: `00000000-0000-4000-8000-00000000000${file}`, versionId: version });
 
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0xff]);
 

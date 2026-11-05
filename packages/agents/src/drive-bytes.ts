@@ -4,8 +4,8 @@
  *
  * ⚠ **열쇠는 덮어쓰지 않는다.** 판마다 객체 하나이고, 열쇠에 판의 번호(uuid)가 들어가 같은 열쇠에 두 번 쓰는 일이 없다. 저장소도 있는
  *    열쇠에 쓰기를 거절한다. 그래서 지난 판의 바이트가 그대로 남는다.
- * ⚠ **열쇠에는 경로를 넣지 않는다.** Supabase Storage 의 객체 이름은 영숫자와 몇몇 기호만 받아 한글 경로를 담지 못한다. 경로는 SHA-256
- *    으로 줄여 넣고, 사람이 읽는 경로는 장부에 있다.
+ * ⚠ **열쇠에는 경로를 넣지 않고 파일의 번호를 넣는다.** Supabase Storage 의 객체 이름은 영숫자와 몇몇 기호만 받아 한글 경로를 담지
+ *    못하고, 경로는 이름을 바꾸면 달라진다. 파일의 번호(`fileId`)는 경로가 바뀌어도 그대로라 공유 같은 다른 표가 가리킬 수 있다.
  * ⚠ 이 파일은 순수하다. 해시는 커널이 셈해 넘긴다.
  */
 
@@ -53,22 +53,23 @@ export const DRIVE_TEXT_LIMIT = 1024 * 1024;
 /** 서명한 주소가 사는 시간(초). 판정을 지난 바로 그 사람이 받을 만큼만 산다 */
 export const SIGNED_URL_SECONDS = 60;
 
-const HEX64 = /^[0-9a-f]{64}$/;
 const ID = /^[0-9A-Za-z-]+$/;
 
 /**
- * 판 하나의 객체 열쇠: `drive/<조직>/<공간>/<경로의 SHA-256>/<판 번호(uuid)>`. 판 번호가 들어가 덮어쓰는 일이 없고, 조직과 공간이 앞에 서서
+ * 판 하나의 객체 열쇠: `drive/<조직>/<공간>/<파일 번호>/<판 번호(uuid)>`. 판 번호가 들어가 덮어쓰는 일이 없고, 조직과 공간이 앞에 서서
  * 조직이나 공간 하나를 통째로 지울 때 접두사 하나로 고른다.
+ *
+ * ⚠ 열쇠는 자리를 찾는 이름일 뿐이다. 어느 파일 · 판의 바이트인지는 장부가 판마다 든 열쇠가 정하고, 열쇠를 풀어 읽지 않는다.
  */
-export const driveObjectKey = (parts: { readonly tenantId: string; readonly spaceId: string; readonly pathDigest: string; readonly versionId: string }): string =>
-    `drive/${parts.tenantId}/${parts.spaceId}/${parts.pathDigest}/${parts.versionId}`;
+export const driveObjectKey = (parts: { readonly tenantId: string; readonly spaceId: string; readonly fileId: string; readonly versionId: string }): string =>
+    `drive/${parts.tenantId}/${parts.spaceId}/${parts.fileId}/${parts.versionId}`;
 
 /** 바이트 저장소가 받는 열쇠인가. 위의 모양만 받는다. 어댑터가 열쇠로 파일 시스템 밖이나 다른 버킷으로 나가지 못하게 한다 */
 export const validObjectKey = (key: string): boolean =>
 {
-    const [root, tenantId = "", spaceId = "", pathDigest = "", versionId = "", ...rest] = key.split("/");
+    const [root, ...parts] = key.split("/");
 
-    return root === "drive" && rest.length === 0 && ID.test(tenantId) && ID.test(spaceId) && HEX64.test(pathDigest) && ID.test(versionId);
+    return root === "drive" && parts.length === 4 && parts.every((part) => ID.test(part));
 };
 
 const MEDIA_TYPE = /^[a-z0-9][a-z0-9!#$&^_.+-]*\/[a-z0-9][a-z0-9!#$&^_.+-]*$/;

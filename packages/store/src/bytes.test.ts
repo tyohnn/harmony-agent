@@ -84,7 +84,7 @@ const fakeStorage = (bucket: string, key: string): { readonly fetch: typeof fetc
     return { fetch: (input, init) => handle(input instanceof Request ? input.url : String(input), init), seen, objects };
 };
 
-const KEY = driveObjectKey({ tenantId: "00000000-0000-4000-8000-000000000001", spaceId: "00000000-0000-4000-8000-0000000000aa", pathDigest: "ab".repeat(32), versionId: "00000000-0000-4000-8000-000000000c01" });
+const KEY = driveObjectKey({ tenantId: "00000000-0000-4000-8000-000000000001", spaceId: "00000000-0000-4000-8000-0000000000aa", fileId: "00000000-0000-4000-8000-0000000000f1", versionId: "00000000-0000-4000-8000-000000000c01" });
 
 describe("바이트 저장소의 계약(로컬 파일 시스템)", () =>
 {
