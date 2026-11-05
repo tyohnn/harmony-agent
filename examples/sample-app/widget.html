@@ -27,6 +27,10 @@
     button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
     .actions { display: flex; flex-wrap: wrap; gap: 6px; }
     p { margin: 0; font-size: 13px; color: var(--muted); }
+    label.file { font-size: 13px; display: inline-flex; align-items: center; gap: 4px; }
+    label.file input { font-size: 12px; max-width: 160px; }
+    section { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; }
+    [hidden] { display: none !important; }
 </style>
 </head>
 <body>
@@ -39,6 +43,9 @@
     <div class="actions">
         <button type="button" id="read">대화 읽기</button>
         <button type="button" id="follow" class="primary">정리 부탁하기</button>
+        <button type="button" id="origin">출처 확인</button>
+        <button type="button" id="detail">자세히 보기</button>
+        <label class="file">파일 올리기 <input type="file" id="upload"></label>
     </div>
     <div class="actions" aria-label="앱에게 더 준 것">
         <button type="button" id="remember">취향 기억하기</button>
@@ -48,6 +55,10 @@
     </div>
     <p id="status" role="status"></p>
 </main>
+<section id="modal" hidden>
+    <h1 id="modal-title"></h1>
+    <button type="button" id="modal-close">닫기</button>
+</section>
 <script>
 // 화면 하나가 두 호스트에서 돈다. MCP Apps 호스트(Claude 등)에서는 postMessage 위의 JSON-RPC 다리로, ChatGPT 에서는
 // window.openai 로 움직인다. 어느 쪽인지는 서버가 리소스마다 data-api 로 적고, 적지 않았으면 window.openai 가 있는지로 정한다.
@@ -86,9 +97,12 @@
     function save()
     {
         // 화면 상태 저장은 ChatGPT 의 확장이다. 이 창은 MCP Apps 화면에도 window.openai 로 준다
+        // modelContent 는 다음 차례에 모델이 보는 글이다(ChatGPT 의 구조화한 화면 상태)
         if (window.openai && typeof window.openai.setWidgetState === "function")
         {
-            window.openai.setWidgetState({ cards: cards });
+            var done = cards.filter(function (card) { return card.done; }).map(function (card) { return card.title; });
+
+            window.openai.setWidgetState(done.length === 0 ? { cards: cards } : { cards: cards, modelContent: "끝낸 카드: " + done.join(", ") });
         }
     }
 
@@ -194,6 +208,53 @@
         sent.then(function () { say("정리를 부탁했어요."); }).catch(function () { say("말을 보내지 못했어요."); });
     });
 
+    // 화면은 제 출처로 요청을 보낸다. 서버가 받은 Origin 머리를 그대로 보인다
+    $("origin").addEventListener("click", function ()
+    {
+        fetch(root.dataset.server + "/origin").then(function (response) { return response.json(); }).then(function (body)
+        {
+            say("출처 · " + body.origin);
+        }).catch(function () { say("출처를 확인하지 못했어요."); });
+    });
+
+    // ChatGPT 의 모달. 틀을 주지 않으면 같은 화면이 모달에 서고 view.params 를 받는다
+    $("detail").addEventListener("click", function ()
+    {
+        if (!window.openai || typeof window.openai.requestModal !== "function")
+        {
+            say("이 창은 모달을 열지 못해요.");
+
+            return;
+        }
+
+        window.openai.requestModal({ params: { title: cards[0] ? cards[0].title : "" } });
+    });
+
+    $("modal-close").addEventListener("click", function () { window.openai.requestClose(); });
+
+    // ChatGPT 의 파일: 올리고 → 내려받기 주소를 받고 → 파일 칸이 있는 도구로 서버가 읽는다
+    $("upload").addEventListener("change", function (event)
+    {
+        var file = event.target.files && event.target.files[0];
+
+        if (!file || !window.openai || typeof window.openai.uploadFile !== "function")
+        {
+            return;
+        }
+
+        window.openai.uploadFile(file).then(function (uploaded)
+        {
+            return window.openai.getFileDownloadUrl({ fileId: uploaded.fileId }).then(function (url)
+            {
+                $("status").dataset.fileId = uploaded.fileId;
+                $("status").dataset.downloadUrl = url.downloadUrl;
+
+                return callTool("inspect_file", { file: { file_id: uploaded.fileId } });
+            });
+        }).then(function (result) { say(result && result.structuredContent ? "「" + result.structuredContent.name + "」 파일을 읽었어요 · " + result.structuredContent.size + "바이트" : "파일을 읽지 못했어요."); })
+            .catch(function () { say("파일을 올리지 못했어요."); });
+    });
+
     $("mode").addEventListener("click", function ()
     {
         var wanted = mode === "inline" ? "fullscreen" : "inline";
@@ -201,6 +262,16 @@
 
         asked.then(function (answer) { mode = (answer && answer.mode) || wanted; $("mode").textContent = mode === "inline" ? "크게 보기" : "작게 보기"; });
     });
+
+    // 모달 안의 화면은 view.mode 가 modal 이고, 연 화면이 준 값은 view.params 에 있다
+    if (openai && openai.view && openai.view.mode === "modal")
+    {
+        document.querySelector("main").hidden = true;
+        $("modal").hidden = false;
+        $("modal-title").textContent = "자세히 보는 중이에요 · " + ((openai.view.params && openai.view.params.title) || "");
+
+        return;
+    }
 
     if (api === "openai")
     {

@@ -10,6 +10,7 @@
 // | `GET /events?session=<번호>` | 받은 웹훅을 종류별로 센 수와 읽은 대화의 요약. 7단계의 완료 조건을 e2e 가 여기서 잰다 |
 // | `POST /cards` | 앱 화면이 아닌 곳에서 카드를 만든다(e2e 가 `card.added` 를 내는 자리). 보낸 사건의 답을 기다려 돌려준다 |
 // | `GET /subscriptions` | 이 앱을 구독한 콜백(번호 · 이름 · 주소). 비밀은 싣지 않는다 |
+// | `GET /origin` | 요청의 `Origin` 머리를 돌려준다. 화면이 제 출처로 요청을 보내는지 e2e 가 여기서 잰다(7b) |
 // | `GET /health` | 떠 있는지 |
 //
 // ⚠ 화면 틀은 HTML 하나(`widget.html`)를 두 리소스로 낸다. MCP Apps 의 틀(`text/html;profile=mcp-app`)은 MCP Apps 다리로,
@@ -17,6 +18,9 @@
 // ⚠ 카드는 이 프로세스의 메모리에만 있다. 녹취를 재생하면 모델이 만든 카드가 이 서버에 없으므로, 카드를 끝내는 도구는 없는
 //    카드를 받으면 그 이름으로 새로 세운다.
 // ⚠ `events/*` 는 SDK 에 없어서 SDK 서버에 넘기기 전에 JSON-RPC 를 그대로 읽어 답한다. 능력에는 ChatGPT 문서대로 `events` 를 적는다.
+// ⚠ 화면 틀은 7b 의 칸을 함께 적는다. MCP Apps 틀은 `ui.domain`(제 출처) · `ui.csp.connectDomains`(이 서버) · `ui.permissions` 를,
+//    ChatGPT 틀은 출처를 적지 않아 창이 앱 번호로 지은 출처를 받는다. 둘 다 `openai/widgetDescription` 을 적는다.
+// ⚠ `inspect_file` 은 ChatGPT 의 파일 칸(`openai/fileParams`)을 쓴다. 창이 채운 `download_url` 로 파일을 받아 크기를 센다.
 // ⚠ 대화는 모델이 도구 인자로 옮겨 주지 않는다. 창이 도구 호출의 `_meta["os-playground/session"]`(화면이 부를 때)이나 머리
 //    `x-os-playground-*`(모델이 부를 때)에 세션 번호 · 범위가 좁은 토큰 · 읽기 API 주소를 실어 주고, 앱이 그것으로 읽는다.
 // ⚠ 같은 열쇠로 9단계의 앱 API(`apiUrl` 아래 memory · drive · notify · schedule)를 부른다(`api.mjs`). 무엇을 허용할지는 사람이 설치할
@@ -39,6 +43,9 @@ const WIDGET = readFileSync(join(here, "widget.html"), "utf8");
 
 const BOARD_MCP = "ui://sample-todo/board.html";
 const BOARD_OPENAI = "ui://sample-todo/board.skybridge.html";
+const SELF = `http://127.0.0.1:${PORT}`;
+const DESCRIPTION = "할 일 카드 보드예요. 카드의 이름과 끝냈는지가 보여요.";
+const FILE = { type: "object", properties: { download_url: { type: "string" }, file_id: { type: "string" }, mime_type: { type: "string" }, file_name: { type: "string" } }, required: ["download_url", "file_id"], additionalProperties: false };
 const SESSION_META = "os-playground/session";
 
 const cards = new Map();
@@ -50,7 +57,7 @@ const slug = (title) => title.trim().toLowerCase().replace(/\s+/g, "-").slice(0,
 
 const board = () => [...cards.values()];
 
-const widgetHtml = (api) => WIDGET.replace("<html lang=\"ko\">", `<html lang="ko" data-api="${api}">`);
+const widgetHtml = (api) => WIDGET.replace("<html lang=\"ko\">", `<html lang="ko" data-api="${api}" data-server="${SELF}">`);
 
 const statsOf = (sessionId) =>
 {
@@ -148,6 +155,14 @@ const TOOLS = [
     },
     ...appApi.tools,
     {
+        name: "inspect_file",
+        title: "파일 살펴보기",
+        description: "Read a file the user uploaded and report its size.",
+        inputSchema: { type: "object", $defs: { OpenAIFile: FILE }, properties: { file: { $ref: "#/$defs/OpenAIFile" } }, required: ["file"] },
+        annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+        _meta: { "openai/fileParams": ["file"], "openai/widgetAccessible": true },
+    },
+    {
         name: "read_conversation",
         title: "대화 읽기",
         description: "Read the conversation around this app's tool calls through the host read API.",
@@ -185,6 +200,22 @@ const call = async (request, extra) =>
             void events.emit("card.completed", { card });
 
             return result(`「${card.title}」 카드를 끝냈어요.`, { card });
+        }
+        case "inspect_file":
+        {
+            // ⚠ 주소는 창이 지어 채운 것이다. 모델이나 화면이 지어 넣은 주소였다면 창의 서명이 맞지 않아 받지 못한다
+            const file = args.file ?? {};
+            const response = typeof file.download_url === "string" ? await fetch(file.download_url) : undefined;
+
+            if (response === undefined || !response.ok)
+            {
+                return { content: [{ type: "text", text: `파일을 받지 못했어요(${response?.status ?? "주소 없음"}).` }], isError: true };
+            }
+
+            const bytes = Buffer.from(await response.arrayBuffer());
+            const name = String(file.file_name ?? file.file_id ?? "파일");
+
+            return result(`「${name}」 파일을 읽었어요 · ${bytes.length}바이트`, { name, size: bytes.length, head: bytes.toString("utf8").slice(0, 64) });
         }
         case "read_conversation":
         {
@@ -229,9 +260,27 @@ const mcpServer = () =>
         switch (request.params.uri)
         {
             case BOARD_MCP:
-                return { contents: [{ uri: BOARD_MCP, mimeType: "text/html;profile=mcp-app", text: widgetHtml("mcp"), _meta: { ui: { prefersBorder: true }, "openai/ui": modes } }] };
+                return {
+                    contents: [{
+                        uri: BOARD_MCP,
+                        mimeType: "text/html;profile=mcp-app",
+                        text: widgetHtml("mcp"),
+                        _meta: {
+                            ui: { prefersBorder: true, domain: "https://sample-todo.example.com", csp: { connectDomains: [SELF] }, permissions: { clipboardWrite: {} } },
+                            "openai/ui": modes,
+                            "openai/widgetDescription": DESCRIPTION,
+                        },
+                    }],
+                };
             case BOARD_OPENAI:
-                return { contents: [{ uri: BOARD_OPENAI, mimeType: "text/html+skybridge", text: widgetHtml("openai"), _meta: { "openai/widgetPrefersBorder": true, "openai/ui": modes } }] };
+                return {
+                    contents: [{
+                        uri: BOARD_OPENAI,
+                        mimeType: "text/html+skybridge",
+                        text: widgetHtml("openai"),
+                        _meta: { "openai/widgetPrefersBorder": true, "openai/widgetCSP": { connect_domains: [SELF], resource_domains: [] }, "openai/ui": modes, "openai/widgetDescription": DESCRIPTION },
+                    }],
+                };
             default:
                 throw new Error(`없는 리소스예요: ${request.params.uri}`);
         }
@@ -355,6 +404,14 @@ const httpServer = createServer(async (request, response) =>
         if (url.pathname === "/subscriptions" && request.method === "GET")
         {
             json(response, 200, { subscriptions: events.list(), delivered: events.delivered });
+
+            return;
+        }
+
+        if (url.pathname === "/origin" && request.method === "GET")
+        {
+            response.writeHead(200, { "content-type": "application/json; charset=utf-8", "access-control-allow-origin": "*" });
+            response.end(JSON.stringify({ origin: request.headers.origin ?? null }));
 
             return;
         }
