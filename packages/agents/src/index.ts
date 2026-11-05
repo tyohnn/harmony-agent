@@ -16,6 +16,8 @@ export { ApprovalSlot, decodeTemplate, fitsKind, ProjectTemplate, RequiredApp, s
 export type { TeamTemplate, TemplateIssue, TemplateIssueKind, TemplateRecord, TemplateVersion } from "./template";
 export { placeholdersIn, renderTemplate } from "./template-render";
 export type { Placeholder, Rendered, TemplateValues } from "./template-render";
+export { planInjection } from "./template-plan";
+export type { InjectionInput, InjectionPlan, InstalledApp, MissingApp, PlannedMember } from "./template-plan";
 export { emptyLedger } from "./ledger";
 export type { LedgerHooks, LedgerState } from "./ledger";
 export { memoryStore } from "./memory-store";

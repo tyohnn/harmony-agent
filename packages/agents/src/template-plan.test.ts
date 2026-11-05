@@ -1,0 +1,114 @@
+import { describe, expect, it } from "vitest";
+
+import { planInjection, type InjectionInput } from "./template-plan";
+import { SEO_GEO_TEAM } from "./testing/seo-geo-team";
+
+/**
+ * 템플릿을 다른 조직에 넣을 계획(11단계). 무엇이 생기는지(정의 · 배포 · 팀 · 팀장 · 일정 · 팀 공간 파일 · 승인자)와 무엇이 모자란지
+ * (앱)를 넣기 전에 한 장으로 보인다. 계획이 서지 않으면 아무것도 만들지 않는다.
+ *
+ * 넣는 조직: 소유자 「대표」, 마케터 「민지」, 디자이너 「서준」.
+ */
+const OWNER = "00000000-0000-4000-8000-0000000000b1";
+const MINJI = "00000000-0000-4000-8000-0000000000b2";
+const SEOJUN = "00000000-0000-4000-8000-0000000000b3";
+
+const input: InjectionInput = {
+    values: { company: "가나 커피", site: "https://gana.coffee", competitors: "다라 커피", language: "English" },
+    approvers: { marketer: MINJI },
+    by: OWNER,
+    people: [{ userId: OWNER, role: "owner" }, { userId: MINJI, role: "member" }, { userId: SEOJUN, role: "member" }],
+    installedApps: [{ appId: "search-console", permissions: ["search.read"] }],
+};
+
+describe("템플릿을 넣을 계획", () =>
+{
+    it("팀원마다 정의와 그 정의를 고정할 배포가 서고, 배포의 이름은 역할이며, 채운 값이 프롬프트에 들어간다", () =>
+    {
+        const plan = planInjection(SEO_GEO_TEAM, input);
+
+        expect(plan.kind).toBe("planned");
+        expect(plan.kind === "planned" ? plan.members.map((member) => [member.key, member.deployment.name]) : []).toEqual([
+            ["researcher", "키워드 리서처"], ["planner", "콘텐츠 기획자"], ["writer", "작성자"], ["geo_checker", "GEO 검수자"], ["publisher", "발행 담당"], ["analyst", "성과 분석가"],
+        ]);
+        expect(plan).toMatchObject({ team: { name: "SEO/GEO 콘텐츠 팀" }, lead: "planner" });
+        expect(plan.kind === "planned" ? plan.members[0]?.definition.system : "").toContain("가나 커피의 키워드 리서처");
+    });
+
+    it("팀 일정은 그 팀원의 배포에 일정과 첫 말로 들어가고, 일정이 없는 팀원의 배포에는 일정이 없다", () =>
+    {
+        const plan = planInjection(SEO_GEO_TEAM, input);
+        const deployments = plan.kind === "planned" ? plan.members.map((member) => member.deployment) : [];
+
+        expect(deployments[0]).toEqual({ name: "키워드 리서처", schedule: { type: "cron", expression: "0 9 * * 1", timezone: "Asia/Seoul" }, initialMessage: "이번 주 가나 커피 키워드 후보 스무 개를 찾아 팀 공간에 정리해 주세요." });
+        expect(deployments[4]).toEqual({ name: "발행 담당", budgetUsd: 2 });
+        expect(plan).toMatchObject({ schedules: [{ member: "researcher" }, { member: "planner" }, { member: "analyst", message: "이번 주 https://gana.coffee 의 성과 보고서를 써 주세요." }] });
+    });
+
+    it("팀 공간에는 틀 파일이 채운 값으로 서고, 승인 자리에는 고른 사람이 선다", () =>
+    {
+        const plan = planInjection(SEO_GEO_TEAM, input);
+
+        expect(plan).toMatchObject({
+            spaceFiles: [{ path: "브랜드-톤-가이드.md", content: expect.stringContaining("- 언어: English") }, { path: "체크리스트/GEO-점검표.md" }],
+            approvers: [{ slot: "marketer", label: "승인 마케터", userId: MINJI }],
+            values: { company: "가나 커피", site: "https://gana.coffee", competitors: "다라 커피", language: "English" },
+        });
+    });
+
+    it("조직에 없는 앱과 권한이 모자란 앱은 빠진 앱으로 알리되 계획은 선다. 앱은 넣은 뒤에 설치할 수 있다", () =>
+    {
+        const partial = { ...input, installedApps: [{ appId: "cms", permissions: ["posts.read"] }] };
+
+        expect(planInjection(SEO_GEO_TEAM, partial)).toMatchObject({
+            kind: "planned",
+            missingApps: [{ appId: "search-console", installed: false, permissions: ["search.read"] }, { appId: "cms", installed: true, permissions: ["posts.write"] }],
+        });
+        expect(planInjection(SEO_GEO_TEAM, { ...input, installedApps: [...input.installedApps, { appId: "cms", permissions: ["posts.read", "posts.write"] }] })).toMatchObject({ missingApps: [] });
+    });
+
+    it("선언하지 않은 자리표시는 계획에 실어 넣기 전에 보인다", () =>
+    {
+        expect(planInjection(SEO_GEO_TEAM, input)).toMatchObject({ unknownPlaceholders: [{ name: "키워드", at: "project/브리프.md" }] });
+    });
+
+    it("팀 이름을 주면 그 이름으로, 주지 않으면 템플릿의 이름으로 팀이 선다. 빈 이름으로는 서지 않는다", () =>
+    {
+        expect(planInjection(SEO_GEO_TEAM, { ...input, teamName: " 가나 콘텐츠팀 " })).toMatchObject({ team: { name: "가나 콘텐츠팀" } });
+        expect(planInjection(SEO_GEO_TEAM, { ...input, teamName: " " })).toEqual({ kind: "invalid", issues: [{ kind: "empty_team_name", at: "teamName" }] });
+    });
+});
+
+describe("넣지 못하는 때", () =>
+{
+    it("모든 승인 자리에 넣는 조직의 사람이 서야 한다. 비운 자리 · 없는 자리 · 조직 밖의 사람은 받지 않는다", () =>
+    {
+        const stranger = "00000000-0000-4000-8000-0000000000c9";
+
+        expect(planInjection(SEO_GEO_TEAM, { ...input, approvers: {} })).toEqual({ kind: "invalid", issues: [{ kind: "unassigned_approval", at: "approvals.marketer" }] });
+        expect(planInjection(SEO_GEO_TEAM, { ...input, approvers: { marketer: stranger, editor: MINJI } })).toEqual({
+            kind: "invalid",
+            issues: [{ kind: "approver_outside", at: "approvals.marketer" }, { kind: "unknown_approval", at: "approvals.editor" }],
+        });
+    });
+
+    it("넣는 사람은 그 조직의 소유자이거나 승인자로 팀에 드는 사람이다. 새 팀 공간에 틀을 쓸 수 있어야 한다", () =>
+    {
+        expect(planInjection(SEO_GEO_TEAM, { ...input, by: MINJI })).toMatchObject({ kind: "planned" });
+        expect(planInjection(SEO_GEO_TEAM, { ...input, by: SEOJUN })).toEqual({ kind: "invalid", issues: [{ kind: "injector_cannot_write", at: "by" }] });
+        expect(planInjection(SEO_GEO_TEAM, { ...input, by: "00000000-0000-4000-8000-0000000000c9" })).toEqual({ kind: "invalid", issues: [{ kind: "injector_outside", at: "by" }] });
+    });
+
+    it("채우지 못한 칸과 승인 자리의 문제를 한꺼번에 돌려준다", () =>
+    {
+        expect(planInjection(SEO_GEO_TEAM, { ...input, values: { site: "주소 아님" }, approvers: {} })).toEqual({
+            kind: "invalid",
+            issues: [{ kind: "missing_value", at: "variables.company" }, { kind: "invalid_value", at: "variables.site" }, { kind: "unassigned_approval", at: "approvals.marketer" }],
+        });
+    });
+
+    it("검사를 지나지 못한 템플릿은 값을 보기 전에 그 까닭으로 멈춘다", () =>
+    {
+        expect(planInjection({ ...SEO_GEO_TEAM, lead: "ghost" }, input)).toEqual({ kind: "invalid", issues: [{ kind: "unknown_lead", at: "lead" }] });
+    });
+});

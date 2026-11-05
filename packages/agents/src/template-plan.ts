@@ -1,0 +1,183 @@
+import type { AgentConfig } from "./definition";
+import { canWrite, type Roster } from "./drive";
+import type { Instance } from "./store";
+import type { Member, Team } from "./team";
+import { validateTemplate, type SkeletonFile, type Template, type TemplateIssue, type TemplateSchedule } from "./template";
+import { renderTemplate, type Placeholder, type TemplateValues } from "./template-render";
+
+/**
+ * 템플릿을 넣을 계획(11단계). 넣는 조직에 무엇이 생기는지와 무엇이 모자란지를 넣기 전에 정한다. 커널은 이 계획대로만 만든다.
+ *
+ * 생기는 것은 팀 하나, 팀원마다 정의 하나와 그 정의를 고정한 배포 하나, 팀장, 팀 일정(배포의 일정과 첫 말), 팀 공간의 틀 파일,
+ * 승인 자리에 고른 사람이다. 승인자는 사람 팀원으로 팀에 든다.
+ *
+ * ⚠ **계획이 서지 않으면 아무것도 만들지 않는다.** 템플릿의 검사 · 채울 값 · 팀 이름 · 승인 자리 · 넣는 사람의 문제를 모두 돌려준다.
+ * ⚠ **빠진 앱은 계획을 막지 않는다.** 앱은 넣은 뒤에 설치할 수 있으므로 무엇이 모자란지만 알린다.
+ * ⚠ **넣는 사람은 새 팀 공간에 틀을 쓸 수 있어야 한다.** 판정은 드라이브의 `canWrite` 하나이고, 서기 전의 팀으로 묻는다. 그래서
+ *    소유자이거나 승인자로 팀에 드는 사람만 넣는다. 드라이브 API 가 같은 판정으로 틀을 쓰므로 넣다가 멈추는 일이 없다.
+ */
+export interface InstalledApp
+{
+    readonly appId: string;
+    readonly permissions: ReadonlyArray<string>;
+}
+
+export interface InjectionInput
+{
+    readonly values: TemplateValues;
+    /** 승인 자리의 열쇠마다 고른 사람 */
+    readonly approvers: Readonly<Record<string, string>>;
+    /** 넣는 사람. 넣는 조직의 사람이다 */
+    readonly by: string;
+    /** 넣는 조직의 사람 */
+    readonly people: ReadonlyArray<Pick<Member, "userId" | "role">>;
+    /** 넣는 조직에 설치한 앱과 준 권한 */
+    readonly installedApps: ReadonlyArray<InstalledApp>;
+    readonly teamName?: string;
+}
+
+/** 모자란 앱. 설치하지 않았으면 필요한 권한 모두를, 설치했으면 아직 주지 않은 권한만 싣는다 */
+export interface MissingApp
+{
+    readonly appId: string;
+    readonly installed: boolean;
+    readonly permissions: ReadonlyArray<string>;
+}
+
+export interface PlannedMember
+{
+    readonly key: string;
+    readonly role: string;
+    readonly definition: AgentConfig;
+    readonly definitionVersion: number;
+    readonly deployment: {
+        readonly name: string;
+        readonly initialMessage?: string;
+        readonly budgetUsd?: number;
+        readonly schedule?: NonNullable<Instance["schedule"]>;
+    };
+}
+
+export type InjectionPlan =
+    | {
+        readonly kind: "planned";
+        readonly team: { readonly name: string };
+        readonly members: ReadonlyArray<PlannedMember>;
+        readonly lead?: string;
+        readonly schedules: ReadonlyArray<TemplateSchedule>;
+        readonly approvers: ReadonlyArray<{ readonly slot: string; readonly label: string; readonly userId: string }>;
+        readonly spaceFiles: ReadonlyArray<SkeletonFile>;
+        readonly missingApps: ReadonlyArray<MissingApp>;
+        readonly unknownPlaceholders: ReadonlyArray<Placeholder>;
+        /** 기본값까지 채운 값. 팀이 도는 템플릿에 함께 적는다 */
+        readonly values: Readonly<Record<string, string>>;
+        /** 채운 템플릿. 팀이 도는 템플릿의 내용이 된다 */
+        readonly content: Template;
+    }
+    | { readonly kind: "invalid"; readonly issues: ReadonlyArray<TemplateIssue> };
+
+const approvalIssues = (template: Template, input: InjectionInput): ReadonlyArray<TemplateIssue> =>
+{
+    const people = new Set(input.people.map((person) => person.userId));
+    const slots = new Set(template.approvals.map((slot) => slot.key));
+    const assigned = template.approvals.flatMap((slot): ReadonlyArray<TemplateIssue> =>
+    {
+        const userId = input.approvers[slot.key];
+        const at = `approvals.${slot.key}`;
+
+        return userId === undefined ? [{ kind: "unassigned_approval", at }] : people.has(userId) ? [] : [{ kind: "approver_outside", at }];
+    });
+    const unknown = Object.keys(input.approvers).filter((key) => !slots.has(key)).map((key): TemplateIssue => ({ kind: "unknown_approval", at: `approvals.${key}` }));
+
+    return [...assigned, ...unknown];
+};
+
+/** 서기 전의 팀으로 넣는 사람이 팀 공간에 쓸 수 있는지 묻는다. 승인자는 사람 팀원으로 든다 */
+const injectorIssues = (template: Template, input: InjectionInput): ReadonlyArray<TemplateIssue> =>
+{
+    if (!input.people.some((person) => person.userId === input.by))
+    {
+        return [{ kind: "injector_outside", at: "by" }];
+    }
+
+    const approvers = template.approvals.flatMap((slot) => input.approvers[slot.key] ?? []);
+    const planned: Team = { id: "planned", tenantId: "", name: "", createdAt: "", members: [...new Set(approvers)].map((userId) => ({ type: "user", userId, joinedAt: "" })) };
+    const roster: Roster = { members: input.people, instanceIds: [], teams: [planned], projects: [] };
+
+    return canWrite(roster, { type: "user", userId: input.by }, { kind: "team", teamId: planned.id }) ? [] : [{ kind: "injector_cannot_write", at: "by" }];
+};
+
+const missingApps = (template: Template, installed: ReadonlyArray<InstalledApp>): ReadonlyArray<MissingApp> =>
+    template.apps.flatMap((app): ReadonlyArray<MissingApp> =>
+    {
+        const found = installed.find((row) => row.appId === app.appId);
+
+        if (found === undefined)
+        {
+            return [{ appId: app.appId, installed: false, permissions: app.permissions }];
+        }
+
+        const lacking = app.permissions.filter((permission) => !found.permissions.includes(permission));
+
+        return lacking.length === 0 ? [] : [{ appId: app.appId, installed: true, permissions: lacking }];
+    });
+
+/** 넣을 계획을 세운다. 무엇이 생기는지와 모자란 앱을, 서지 않으면 고칠 곳을 모두 돌려준다 */
+export const planInjection = (template: Template, input: InjectionInput): InjectionPlan =>
+{
+    const broken = validateTemplate(template);
+
+    if (broken.length > 0)
+    {
+        return { kind: "invalid", issues: broken };
+    }
+
+    const rendered = renderTemplate(template, input.values);
+    const teamName = (input.teamName ?? template.name).trim();
+    const issues = [
+        ...(rendered.kind === "invalid_values" ? rendered.issues : []),
+        ...(teamName === "" ? [{ kind: "empty_team_name", at: "teamName" } as const] : []),
+        ...approvalIssues(template, input),
+        ...injectorIssues(template, input),
+    ];
+
+    if (rendered.kind === "invalid_values" || issues.length > 0)
+    {
+        return { kind: "invalid", issues };
+    }
+
+    const content = rendered.template;
+    const scheduleOf = (key: string): TemplateSchedule | undefined => content.schedules.find((schedule) => schedule.member === key);
+    const members = content.members.map((member): PlannedMember =>
+    {
+        const schedule = scheduleOf(member.key);
+        const initialMessage = schedule?.message ?? member.initialMessage;
+
+        return {
+            key: member.key,
+            role: member.role,
+            definition: member.agent,
+            definitionVersion: member.definitionVersion,
+            deployment: {
+                name: member.role,
+                ...(schedule === undefined ? {} : { schedule: { type: "cron", expression: schedule.expression, timezone: schedule.timezone } }),
+                ...(initialMessage === undefined ? {} : { initialMessage }),
+                ...(member.budgetUsd === undefined ? {} : { budgetUsd: member.budgetUsd }),
+            },
+        };
+    });
+
+    return {
+        kind: "planned",
+        team: { name: teamName },
+        members,
+        ...(content.lead === undefined ? {} : { lead: content.lead }),
+        schedules: content.schedules,
+        approvers: content.approvals.map((slot) => ({ slot: slot.key, label: slot.label, userId: input.approvers[slot.key] ?? "" })),
+        spaceFiles: content.space,
+        missingApps: missingApps(content, input.installedApps),
+        unknownPlaceholders: rendered.unknownPlaceholders,
+        values: rendered.values,
+        content,
+    };
+};
