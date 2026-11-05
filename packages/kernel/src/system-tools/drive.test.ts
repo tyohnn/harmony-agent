@@ -1,0 +1,163 @@
+import { beforeAll, describe, expect, it } from "vitest";
+
+import { readConfig } from "../config";
+import { openProject } from "../projects";
+import { addTeamMember, createTeam, setTeamLead } from "../teams";
+import { hireInLedger, sessionInLedger } from "../testing/fixtures";
+import { DRIVE_TOOLS } from "./drive";
+import type { SystemTool, ToolCaller, ToolOutcome } from "./registry";
+
+/**
+ * 드라이브의 시스템 도구 넷(`drive.list` · `drive.read` · `drive.write` · `drive.history`). 처리기는 서버의 드라이브 API 를 세션의
+ * 자격으로 부르고, 판정의 결과(없음 · 거절 · 어긋남 · 쓸 수 없음)를 모델이 읽을 한국어로 옮긴다.
+ *
+ * 마케팅팀: 팀장 에이전트 · 카피 에이전트 · 사람 민지. 가을 캠페인은 마케팅팀이 연 프로젝트다. 조사 에이전트는 팀 밖이다.
+ */
+const config = readConfig({ PATH: process.env.PATH, KERNEL_MODE: "replay", KERNEL_REPLAY_SPEED: "0" });
+
+const cast = { lead: "", copy: "", research: "" };
+const spaces = { team: "", project: "" };
+
+const tool = (name: string): SystemTool =>
+{
+    const found = DRIVE_TOOLS.find((candidate) => candidate.name === name);
+
+    if (found === undefined)
+    {
+        throw new Error(`도구가 없다: ${name}`);
+    }
+
+    return found;
+};
+
+/** 그 배포가 새로 연 세션으로 부른다 */
+const as = async (instanceId: string): Promise<ToolCaller> => ({ sessionId: await sessionInLedger(config, instanceId), instanceId });
+
+const call = async (name: string, input: Readonly<Record<string, unknown>>, caller: ToolCaller): Promise<ToolOutcome> => tool(name).call(input, caller, config);
+
+beforeAll(async () =>
+{
+    const team = await createTeam("마케팅", config);
+    const teamId = team?.id ?? "";
+
+    cast.lead = await hireInLedger(config, "마케팅 팀장");
+    cast.copy = await hireInLedger(config, "카피");
+    cast.research = await hireInLedger(config, "조사");
+
+    await addTeamMember(teamId, { type: "instance", instanceId: cast.lead }, config);
+    await addTeamMember(teamId, { type: "instance", instanceId: cast.copy }, config);
+    await setTeamLead(teamId, cast.lead, config);
+
+    const opened = await openProject({ name: "가을 캠페인", teamIds: [], originTeamId: teamId }, config);
+
+    spaces.team = `team:${teamId}`;
+    spaces.project = `project:${opened.kind === "opened" ? opened.project.id : ""}`;
+});
+
+describe("드라이브의 시스템 도구", () =>
+{
+    it("장부에는 목록 · 읽기 · 쓰기 · 내력의 넷이 서고, 쓰기만 세션의 권한 방식을 따른다", () =>
+    {
+        expect(DRIVE_TOOLS.map((each) => [each.name, each.readOnly, each.access])).toEqual([
+            ["drive.list", true, "deployment"],
+            ["drive.read", true, "deployment"],
+            ["drive.write", false, "deployment"],
+            ["drive.history", true, "deployment"],
+        ]);
+    });
+
+    it("공간을 주지 않고 목록을 부르면 그 배포가 읽을 수 있는 공간의 번호 · 이름 · 쓸 수 있는지를 받는다", async () =>
+    {
+        expect(await call("drive.list", {}, await as(cast.copy))).toEqual({
+            ok: true,
+            data: {
+                spaces: [
+                    { space: "org", name: "공용", writable: false },
+                    { space: spaces.team, name: "마케팅", writable: false },
+                    { space: spaces.project, name: "가을 캠페인", writable: true },
+                ],
+            },
+        });
+    });
+
+    it("쓰면 새 판이 서고 같은 경로에 다시 쓰면 판이 오르며, 읽기 · 내력 · 목록이 그 판을 본다. 판에는 쓴 세션과 배포가 남는다", async () =>
+    {
+        const copy = await as(cast.copy);
+
+        expect(await call("drive.write", { space: spaces.project, path: "drafts/카피.md", content: "가을엔 산책", baseVersion: 0 }, copy)).toEqual({
+            ok: true,
+            data: { space: spaces.project, path: "drafts/카피.md", version: 1, operation: "created" },
+        });
+        expect(await call("drive.write", { space: spaces.project, path: "drafts/카피.md", content: "가을엔 산책을", baseVersion: 1 }, copy)).toMatchObject({ ok: true, data: { version: 2, operation: "modified" } });
+        expect(await call("drive.read", { space: spaces.project, path: "drafts/카피.md" }, await as(cast.lead))).toMatchObject({ ok: true, data: { content: "가을엔 산책을", version: 2 } });
+        expect(await call("drive.history", { space: spaces.project, path: "drafts/카피.md" }, copy)).toMatchObject({
+            ok: true,
+            data: {
+                versions: [
+                    { version: 1, operation: "created", author: { type: "session_actor", sessionId: copy.sessionId, instanceId: cast.copy } },
+                    { version: 2, operation: "modified", author: { type: "session_actor", sessionId: copy.sessionId, instanceId: cast.copy } },
+                ],
+            },
+        });
+        expect(await call("drive.list", { space: spaces.project }, copy)).toMatchObject({ ok: true, data: { files: [{ path: "drafts/카피.md", version: 2 }] } });
+    });
+
+    it("같은 내용을 다시 쓰면 판을 쌓지 않고 바뀐 것이 없다고 답한다", async () =>
+    {
+        const copy = await as(cast.copy);
+
+        await call("drive.write", { space: spaces.project, path: "same.md", content: "그대로" }, copy);
+
+        expect(await call("drive.write", { space: spaces.project, path: "same.md", content: "그대로" }, copy)).toEqual({ ok: true, data: { space: spaces.project, path: "same.md", unchanged: true } });
+    });
+
+    it("읽지 못하는 공간은 없는 것으로 답한다. 남의 팀 공간과 참여하지 않은 프로젝트는 쓰기도 거절이 아니라 찾지 못했다고 알린다", async () =>
+    {
+        const research = await as(cast.research);
+        const missing = { ok: false, message: expect.stringContaining("찾지 못했어요") };
+
+        expect(await call("drive.list", { space: spaces.team }, research)).toEqual(missing);
+        expect(await call("drive.read", { space: spaces.project, path: "drafts/카피.md" }, research)).toEqual(missing);
+        expect(await call("drive.history", { space: spaces.project, path: "drafts/카피.md" }, research)).toEqual(missing);
+        expect(await call("drive.write", { space: spaces.project, path: "끼어들기.md", content: "?" }, research)).toEqual(missing);
+    });
+
+    it("읽기만 하는 공간에 쓰면 거절하고 그 까닭을 알린다. 팀원 에이전트에게 팀 공간과 공용 공간이 그렇다", async () =>
+    {
+        const copy = await as(cast.copy);
+        const denied = { ok: false, message: expect.stringContaining("쓸 수 없어요") };
+
+        expect(await call("drive.write", { space: spaces.team, path: "guide.md", content: "내 마음대로" }, copy)).toEqual(denied);
+        expect(await call("drive.write", { space: "org", path: "notice.md", content: "모두 보세요" }, copy)).toEqual(denied);
+        expect(await call("drive.write", { space: spaces.team, path: "guide.md", content: "톤은 다정하게" }, await as(cast.lead))).toMatchObject({ ok: true, data: { version: 1 } });
+    });
+
+    it("기준 판이 어긋나면 남이 고친 파일을 덮지 않고, 다시 읽고 그 판으로 쓰라고 알린다", async () =>
+    {
+        const lead = await as(cast.lead);
+
+        await call("drive.write", { space: spaces.project, path: "brief.md", content: "첫 판", baseVersion: 0 }, lead);
+
+        expect(await call("drive.write", { space: spaces.project, path: "brief.md", content: "남의 판", baseVersion: 0 }, await as(cast.copy))).toEqual({ ok: false, message: expect.stringContaining("baseVersion") });
+        expect(await call("drive.read", { space: spaces.project, path: "brief.md" }, lead)).toMatchObject({ ok: true, data: { content: "첫 판", version: 1 } });
+    });
+
+    it("공간 밖으로 나가는 경로는 판을 쌓지 않고 거절한다", async () =>
+    {
+        const copy = await as(cast.copy);
+
+        expect(await call("drive.write", { space: spaces.project, path: "../escape.md", content: "밖으로" }, copy)).toEqual({ ok: false, message: expect.stringContaining("쓸 수 없는 경로") });
+        expect(await call("drive.history", { space: spaces.project, path: "../escape.md" }, copy)).toEqual({ ok: true, data: { space: spaces.project, path: "../escape.md", versions: [] } });
+    });
+
+    it("공간 번호의 꼴이 틀리거나 경로가 비면 처리기를 부르기 전에 막는다", async () =>
+    {
+        const copy = await as(cast.copy);
+        const rejected = { ok: false, message: expect.stringContaining("입력이 맞지 않아요") };
+
+        expect(await call("drive.list", { space: "galaxy" }, copy)).toEqual(rejected);
+        expect(await call("drive.read", { space: "team:", path: "a.md" }, copy)).toEqual(rejected);
+        expect(await call("drive.read", { space: spaces.project, path: "" }, copy)).toEqual(rejected);
+        expect(await call("drive.write", { space: spaces.project, path: "a.md" }, copy)).toEqual(rejected);
+    });
+});

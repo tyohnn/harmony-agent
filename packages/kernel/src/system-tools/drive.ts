@@ -1,0 +1,161 @@
+import type { SpaceScope } from "@os-playground/agents";
+import { Schema } from "effect";
+
+import { driveFileHistory, listSpace, listSpaces, readDriveFile, writeDriveFile, type DriveCaller } from "../drive";
+import { defineTool, type SystemTool, type ToolCaller, type ToolOutcome } from "./registry";
+
+/**
+ * 드라이브의 시스템 도구 넷. 서버의 드라이브 API(`../drive.ts`)를 그대로 에이전트에게 연다.
+ *
+ * ⚠ **처리기는 세션의 자격(`session_actor`)으로 드라이브 API 를 부른다.** 드라이브 API 가 그 세션을 연 배포를 찾아 도메인의
+ *    `canRead` · `canWrite` 로 판정하고, 판에 세션과 배포를 함께 적는다. 이 파일은 판정하지 않고 결과를 모델이 읽을 말로 옮긴다.
+ * ⚠ **읽지 못하는 공간은 거절이 아니라 「찾지 못했다」로 답한다.** 남의 팀 공간이 있다는 것도 알리지 않는다. 읽을 수 있지만 쓰지
+ *    못하는 공간에만 쓰기를 거절한다.
+ * ⚠ 공간은 글 하나(`org` · `team:<팀 번호>` · `project:<프로젝트 번호>`)로 주고받는다. 모델은 `drive.list` 를 공간 없이 불러
+ *    번호를 알아낸다.
+ * ⚠ 쓰기는 지우지 않는다. 지우는 도구는 따로 두고, 그때 되돌릴 수 없는 일(`destructive`)인지 다시 정한다.
+ */
+const SPACE = /^(org|team:[^\s:]+|project:[^\s:]+)$/;
+
+const space = Schema.String.check(Schema.isPattern(SPACE)).annotate({
+    description: "공간 번호. 공용은 `org`, 팀은 `team:<팀 번호>`, 프로젝트는 `project:<프로젝트 번호>` 다. drive_list 를 공간 없이 불러 알아낸다",
+});
+
+const path = Schema.String.check(Schema.isMinLength(1)).annotate({ description: "공간 안의 상대 경로. 예: `drafts/brief.md`" });
+
+/** 공간의 글. 장부의 범위를 모델이 주고받는 글로 옮긴다 */
+export const spaceId = (scope: SpaceScope): string =>
+{
+    switch (scope.kind)
+    {
+        case "org":
+            return "org";
+        case "team":
+            return `team:${scope.teamId}`;
+        case "project":
+            return `project:${scope.projectId}`;
+    }
+};
+
+/** 공간의 글을 장부의 범위로 옮긴다. 입력은 이미 `SPACE` 의 꼴을 지났으므로 콜론은 많아야 하나다 */
+export const scopeOf = (id: string): SpaceScope =>
+{
+    const [kind = "", ref = ""] = id.split(":");
+
+    switch (kind)
+    {
+        case "team":
+            return { kind: "team", teamId: ref };
+        case "project":
+            return { kind: "project", projectId: ref };
+        default:
+            return { kind: "org" };
+    }
+};
+
+const bySession = (caller: ToolCaller): DriveCaller => ({ type: "session_actor", sessionId: caller.sessionId });
+
+const ok = (data: Readonly<Record<string, unknown>>): ToolOutcome => ({ ok: true, data });
+
+const fail = (message: string): ToolOutcome => ({ ok: false, message });
+
+const NO_SPACE = "그 공간을 찾지 못했어요. 없는 공간이거나 이 에이전트가 읽을 수 없는 공간이에요. drive_list 를 공간 없이 불러 읽을 수 있는 공간을 보세요.";
+const NO_FILE = "그 파일을 찾지 못했어요. 없는 파일이거나 이 에이전트가 읽을 수 없는 공간이에요. drive_list 로 공간의 파일을 보세요.";
+const DENIED = "이 공간에는 쓸 수 없어요. 읽기만 할 수 있는 공간이에요. drive_list 를 공간 없이 불러 writable 이 true 인 공간을 고르세요.";
+const CONFLICT = "그 사이 다른 이가 이 파일을 고쳤어요. drive_read 로 지금 판을 읽고, 그 판 번호를 baseVersion 으로 주어 다시 쓰세요.";
+const INVALID = "쓸 수 없는 경로이거나 1MB 를 넘는 내용이에요. 경로는 공간 안의 상대 경로(`..` 없이)로 적어 주세요.";
+
+export const driveList = defineTool({
+    name: "drive.list",
+    description: "조직 드라이브를 본다. space 를 비우면 이 에이전트가 읽을 수 있는 공간(번호 · 이름 · 쓸 수 있는지)을, space 를 주면 그 공간의 지금 파일(경로 · 판 · 바이트 수 · 고친 시각)을 돌려준다. 내용은 싣지 않는다.",
+    input: Schema.Struct({ space: Schema.optionalKey(space) }),
+    access: "deployment",
+    readOnly: true,
+    run: async (input, caller, config) =>
+    {
+        if (input.space === undefined)
+        {
+            const found = await listSpaces(bySession(caller), config);
+
+            return found === undefined ? fail(NO_SPACE) : ok({ spaces: found.map((each) => ({ space: spaceId(each.scope), name: each.name, writable: each.writable })) });
+        }
+
+        const files = await listSpace(scopeOf(input.space), bySession(caller), config);
+
+        return files === undefined
+            ? fail(NO_SPACE)
+            : ok({ space: input.space, files: files.map((file) => ({ path: file.path, version: file.version, size: file.size, updatedAt: file.updatedAt })) });
+    },
+});
+
+export const driveRead = defineTool({
+    name: "drive.read",
+    description: "드라이브의 파일 하나를 읽는다. 지금 내용과 판 번호를 돌려준다. 고쳐 쓸 때는 이 판 번호를 drive_write 의 baseVersion 으로 준다.",
+    input: Schema.Struct({ space, path }),
+    access: "deployment",
+    readOnly: true,
+    run: async (input, caller, config) =>
+    {
+        const file = await readDriveFile(scopeOf(input.space), input.path, bySession(caller), config);
+
+        return file === undefined
+            ? fail(NO_FILE)
+            : ok({ space: input.space, path: file.path, version: file.version, content: file.content, updatedAt: file.updatedAt });
+    },
+});
+
+export const driveWrite = defineTool({
+    name: "drive.write",
+    description: "드라이브에 파일 하나를 새 판으로 쓴다. 지난 판은 지우지 않고 내력에 남는다. baseVersion 을 주면 그 사이 남이 고친 파일은 덮지 않는다(새 파일은 0). 쓸 수 있는 공간은 drive_list 의 writable 이 true 인 공간뿐이다.",
+    input: Schema.Struct({
+        space,
+        path,
+        content: Schema.String.annotate({ description: "파일의 새 내용 전체. 1MB 까지다" }),
+        baseVersion: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)).annotate({ description: "읽은 판 번호. 새 파일은 0" })),
+    }),
+    access: "deployment",
+    readOnly: false,
+    run: async (input, caller, config) =>
+    {
+        const written = await writeDriveFile(
+            scopeOf(input.space),
+            { path: input.path, content: input.content, ...(input.baseVersion === undefined ? {} : { baseVersion: input.baseVersion }) },
+            bySession(caller),
+            config,
+        );
+
+        switch (written?.kind)
+        {
+            case undefined:
+                return fail(NO_SPACE);
+            case "written":
+                return ok({ space: input.space, path: written.version.path, version: written.version.version, operation: written.version.operation });
+            case "unchanged":
+                return ok({ space: input.space, path: input.path, unchanged: true });
+            case "denied":
+                return fail(DENIED);
+            case "conflict":
+                return fail(CONFLICT);
+            case "invalid":
+                return fail(INVALID);
+        }
+    },
+});
+
+export const driveHistory = defineTool({
+    name: "drive.history",
+    description: "드라이브의 파일 하나가 거친 판을 차례대로 돌려준다(판 번호 · 만들기 · 고치기 · 지우기 · 쓴 이 · 시각). 내용은 싣지 않는다.",
+    input: Schema.Struct({ space, path }),
+    access: "deployment",
+    readOnly: true,
+    run: async (input, caller, config) =>
+    {
+        const versions = await driveFileHistory(scopeOf(input.space), input.path, bySession(caller), config);
+
+        return versions === undefined
+            ? fail(NO_SPACE)
+            : ok({ space: input.space, path: input.path, versions: versions.map((version) => ({ version: version.version, operation: version.operation, author: version.author, createdAt: version.createdAt })) });
+    },
+});
+
+export const DRIVE_TOOLS: ReadonlyArray<SystemTool> = [driveList, driveRead, driveWrite, driveHistory];

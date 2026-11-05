@@ -1,0 +1,17 @@
+import { describe, expect, it } from "vitest";
+
+import { SYSTEM_TOOLS } from "./index";
+import { catalogIssues, sdkToolName } from "./registry";
+
+describe("시스템 도구 모두", () =>
+{
+    it("장부의 도구는 이름의 규칙을 지키고 MCP 이름이 겹치지 않는다", () =>
+    {
+        expect(catalogIssues(SYSTEM_TOOLS)).toEqual([]);
+    });
+
+    it("모델에게는 os 서버의 드라이브 도구 넷으로 보인다", () =>
+    {
+        expect(SYSTEM_TOOLS.map((tool) => sdkToolName(tool.name))).toEqual(["mcp__os__drive_list", "mcp__os__drive_read", "mcp__os__drive_write", "mcp__os__drive_history"]);
+    });
+});
