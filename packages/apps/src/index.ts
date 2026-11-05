@@ -44,3 +44,5 @@ export { catalogConnector, CONNECTOR_CATALOG } from "./connector-catalog";
 export type { CatalogEntry } from "./connector-catalog";
 export { readPublisher } from "./publisher";
 export type { NewPublisher, Publisher, PublisherInput } from "./publisher";
+export { BUNDLE_TEXT_LIMIT, bundleIssueText, bundleManifest, frontmatter, normalizePaths, OUR_EXTENSION, readBundle, SKILL_LIMIT } from "./bundle";
+export type { AppBundle, AppVersion, BundleIssue, BundleRead, BundleResult, BundleSkill, NewAppBundle, NewAppVersion } from "./bundle";

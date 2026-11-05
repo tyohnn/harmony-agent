@@ -1,0 +1,152 @@
+import { describe, expect, it } from "vitest";
+
+import { bundleIssueText, bundleManifest, frontmatter, normalizePaths, readBundle } from "./bundle";
+
+/**
+ * 앱 묶음(7c-2)의 읽기와 검사. 묶음은 Agent Plugins 포터블 형식이고 우리 칸은 `extensions["os-playground"]` 다.
+ */
+const plugin = (extra: Record<string, unknown> = {}): string => JSON.stringify({
+    name: "todo-cards",
+    version: "1.2.0",
+    description: "뿌리 설명",
+    author: { name: "임팩터스" },
+    extensions: {
+        "com.openai": { interface: { displayName: "Todo Cards", shortDescription: "OpenAI 설명", privacyPolicyURL: "https://example.com/privacy", defaultPrompt: ["카드 만들어 줘", "목록 보여 줘", "끝낸 것 지워 줘", "넷째"], logo: "./assets/logo.png" } },
+        "os-playground": { displayName: "할 일 카드", permissions: ["conversation.read", "agent.wake"], webhook: { events: ["session.turn_finished"] }, supportEmail: "help@example.com" },
+    },
+    ...extra,
+});
+
+const mcp = (servers: Record<string, unknown> = { todo: { type: "streamable-http", url: "https://todo.example.com/mcp" } }): string => JSON.stringify({ mcpServers: servers });
+
+const skill = (name: string, description = "카드를 정리해요."): string => `---\nname: ${name}\ndescription: "${description}"\n---\n\n카드를 정리하는 법.\n`;
+
+const files = (entries: Record<string, string>): ReadonlyMap<string, string> => new Map(Object.entries(entries));
+
+describe("묶음 읽기", () =>
+{
+    it("plugin.json 의 name 이 앱 번호가 되고, 이름 · 설명은 우리 칸 → OpenAI 칸 → 뿌리 차례로 읽는다", () =>
+    {
+        const read = readBundle(files({ "plugin.json": plugin(), "mcp.json": mcp(), "skills/tidy/SKILL.md": skill("tidy"), "assets/logo.png": "" }));
+
+        expect(read).toEqual({
+            ok: true,
+            bundle: {
+                appId: "todo-cards",
+                version: "1.2.0",
+                displayName: "할 일 카드",
+                description: "OpenAI 설명",
+                developerName: "임팩터스",
+                privacyPolicyUrl: "https://example.com/privacy",
+                supportEmail: "help@example.com",
+                prompts: ["카드 만들어 줘", "목록 보여 줘", "끝낸 것 지워 줘"],
+                server: { name: "todo", url: "https://todo.example.com/mcp" },
+                permissions: ["conversation.read", "agent.wake"],
+                webhookEvents: ["session.turn_finished"],
+                skills: [{ name: "tidy", description: "카드를 정리해요.", path: "skills/tidy/SKILL.md" }],
+                logo: "assets/logo.png",
+            },
+        });
+    });
+
+    it("우리 칸이 없으면 권한이 비어 있고 이름은 OpenAI 칸의 것이다(ChatGPT 용 묶음이 고치지 않고 올라온다)", () =>
+    {
+        const read = readBundle(files({ "plugin.json": JSON.stringify({ name: "todo-cards", version: "0.1.0", extensions: { "com.openai": { interface: { displayName: "Todo Cards" } } } }), ".mcp.json": mcp() }));
+
+        expect(read).toMatchObject({ ok: true, bundle: { displayName: "Todo Cards", permissions: [], webhookEvents: [], skills: [] } });
+    });
+
+    it("ZIP 이 폴더 하나를 통째로 담았으면 그 폴더를 뿌리로 보고, 맥의 찌꺼기는 버린다", () =>
+    {
+        const normalized = normalizePaths(files({ "todo/plugin.json": "{}", "todo/mcp.json": "{}", "__MACOSX/todo/._plugin.json": "", "todo/.DS_Store": "" }));
+
+        expect([...normalized.keys()]).toEqual(["plugin.json", "mcp.json"]);
+    });
+
+    it("미리 받은 클라이언트 번호는 provided 일 때만 읽는다", () =>
+    {
+        const servers = { todo: { type: "streamable-http", url: "https://todo.example.com/mcp", extensions: { "com.openai": { auth: { type: "oauth", client: { mode: "provided", clientId: "c-1" } } } } } };
+
+        expect(readBundle(files({ "plugin.json": plugin(), "mcp.json": mcp(servers) }))).toMatchObject({ ok: true, bundle: { server: { clientId: "c-1" } } });
+    });
+});
+
+describe("묶음 검사", () =>
+{
+    it("plugin.json 과 mcp.json 이 없으면 둘 다 든다", () =>
+    {
+        expect(readBundle(files({}))).toEqual({ ok: false, issues: [{ kind: "missing-file", path: "plugin.json" }, { kind: "missing-file", path: "mcp.json" }] });
+    });
+
+    it("mcp.json 에 서버가 둘이면 거절한다", () =>
+    {
+        const servers = { a: { type: "streamable-http", url: "https://a.example.com/mcp" }, b: { type: "streamable-http", url: "https://b.example.com/mcp" } };
+
+        expect(readBundle(files({ "plugin.json": plugin(), "mcp.json": mcp(servers) }))).toEqual({ ok: false, issues: [{ kind: "server-count", count: 2 }] });
+    });
+
+    it("hooks 가 있으면 거절한다", () =>
+    {
+        expect(readBundle(files({ "plugin.json": plugin(), "mcp.json": mcp(), "hooks/hooks.json": "{}" }))).toMatchObject({ ok: false, issues: [{ kind: "hooks" }] });
+        expect(readBundle(files({ "plugin.json": plugin({ extensions: { "com.openai": { hooks: "./hooks/hooks.json" } } }), "mcp.json": mcp() }))).toMatchObject({ ok: false, issues: [{ kind: "hooks" }] });
+    });
+
+    it("로컬 서버 · 틀 주소 · API 키 인증은 받지 않는다", () =>
+    {
+        expect(readBundle(files({ "plugin.json": plugin(), "mcp.json": mcp({ local: { type: "stdio", command: "node" } }) }))).toMatchObject({ ok: false, issues: [{ kind: "server-transport" }] });
+        expect(readBundle(files({ "plugin.json": plugin(), "mcp.json": mcp({ t: { type: "streamable-http", url: "https://x.example.com/{org}/mcp" } }) }))).toMatchObject({ ok: false, issues: [{ kind: "server-url" }] });
+        expect(readBundle(files({ "plugin.json": plugin(), "mcp.json": mcp({ k: { type: "streamable-http", url: "https://x.example.com/mcp", extensions: { "com.openai": { auth: { type: "api_key", headerScheme: "bearer" } } } } }) }))).toMatchObject({ ok: false, issues: [{ kind: "api-key-auth" }] });
+    });
+
+    it("앱 번호 · 판 · 모르는 권한 · https 가 아닌 처리방침을 함께 든다", () =>
+    {
+        const bad = plugin({ name: "Todo Cards", version: "v1", extensions: { "os-playground": { permissions: ["root"] }, "com.openai": { interface: { privacyPolicyURL: "http://x.example.com" } } } });
+        const read = readBundle(files({ "plugin.json": bad, "mcp.json": mcp() }));
+
+        expect(read.ok ? [] : read.issues.map((issue) => (issue.kind === "invalid-field" ? issue.field : issue.kind))).toEqual(["name", "version", "extensions.os-playground.permissions", "privacyPolicyUrl"]);
+    });
+
+    it("스킬은 머리에 name 과 description 이 있고 name 이 폴더 이름과 같아야 한다", () =>
+    {
+        const read = readBundle(files({ "plugin.json": plugin(), "mcp.json": mcp(), "skills/tidy/SKILL.md": skill("other"), "skills/bare/SKILL.md": "머리 없음" }));
+
+        expect(read).toEqual({
+            ok: false,
+            issues: [
+                { kind: "skill", path: "skills/tidy/SKILL.md", reason: "name 은 폴더 이름과 같고 소문자 · 숫자 · 하이픈만 써요." },
+                { kind: "skill", path: "skills/bare/SKILL.md", reason: "머리(---)에 name 과 description 을 적어 주세요." },
+            ],
+        });
+    });
+
+    it("든 것을 사람의 말로 옮긴다", () =>
+    {
+        expect(bundleIssueText({ kind: "server-count", count: 2 })).toBe("mcp.json 에는 서버가 하나여야 해요(지금 2개).");
+        expect(bundleIssueText({ kind: "hooks" })).toBe("훅은 올릴 수 없어요. hooks 를 빼 주세요.");
+    });
+});
+
+describe("묶음으로 지은 매니페스트", () =>
+{
+    it("권한 · 클라이언트 번호를 옮기고, 웹훅은 주소가 있고 사건을 골랐을 때만 싣는다", () =>
+    {
+        const read = readBundle(files({ "plugin.json": plugin(), "mcp.json": mcp() }));
+
+        if (!read.ok)
+        {
+            throw new Error("읽혀야 한다");
+        }
+
+        expect(bundleManifest(read.bundle)).toEqual({ id: "todo-cards", name: "할 일 카드", description: "OpenAI 설명", server: { url: "https://todo.example.com/mcp" }, permissions: ["conversation.read", "agent.wake"] });
+        expect(bundleManifest(read.bundle, "https://todo.example.com/hooks").webhook).toEqual({ url: "https://todo.example.com/hooks", events: ["session.turn_finished"] });
+    });
+});
+
+describe("SKILL.md 의 머리", () =>
+{
+    it("키와 값을 읽고 따옴표를 벗기며, 머리가 없으면 undefined 다", () =>
+    {
+        expect(frontmatter("---\nname: tidy\ndescription: '정리: 카드'\n---\n본문")).toEqual({ name: "tidy", description: "정리: 카드" });
+        expect(frontmatter("본문만")).toBeUndefined();
+    });
+});
