@@ -1,0 +1,31 @@
+"use client";
+
+import { useEffect, useState } from "react";
+
+/**
+ * 이 브라우저의 지금 시각(ms). 곁칸이 도는 작업의 걸린 시간과 컨텍스트를 잰 뒤 지난 시간을 그릴 때 읽는다.
+ *
+ * ⚠ 렌더 중에 `Date.now()` 를 부르지 않는다(`.claude/rules/next-react.md`). 효과 안에서 읽어 상태로 넘기므로, 첫 렌더에는
+ *    `undefined` 이고 시각이 필요한 글은 그때 서지 않는다.
+ * ⚠ `active` 가 꺼져 있으면 한 번만 읽고 째깍거리지 않는다. 도는 작업이 없는 곁칸이 1초마다 다시 그려지지 않게 한다.
+ */
+export const useNow = (intervalMs: number, active: boolean): number | undefined =>
+{
+    const [now, setNow] = useState<number | undefined>(undefined);
+
+    useEffect(() =>
+    {
+        setNow(Date.now());
+
+        if (!active)
+        {
+            return undefined;
+        }
+
+        const timer = setInterval(() => setNow(Date.now()), intervalMs);
+
+        return () => clearInterval(timer);
+    }, [intervalMs, active]);
+
+    return now;
+};

@@ -2,36 +2,65 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 
-import { FileText, GitBranch, Globe, Image, Settings } from "@os-playground/ui/icons";
-import { modelById, type SessionView } from "@os-playground/session";
+import type { SessionView } from "@os-playground/session";
+import { Blocks, BookOpen, Code, FileText, GitBranch, Image, Monitor, Settings } from "@os-playground/ui/icons";
 
 import { instanceMemory, type MemoryView } from "@/lib/agentsApi";
-import { tokens, usageLine } from "@/lib/format";
+
+import { ContextSection } from "./ContextSection";
+import { Fold } from "./Fold";
 
 /**
- * 세션 정보. 실물 앱의 첫째 곁칸을 따른다(화면 사진): 환경 · 컨텍스트 ▸ · 커넥터 ▸ · 결과물.
+ * 세션 레일. 연 곁칸이 없을 때 오른쪽에 늘 서는 「세션 정보」다. 실물 앱의 레일을 따른다(화면 사진, 2026-11-05):
+ * 환경 · 컨텍스트 · 커넥터 · 결과물이 가는 선으로 나뉘어 위에서 아래로 서고, 머리도 닫기 단추도 없다.
  *
  * ⚠ 환경은 이 창의 실행 환경(로컬)과 작업 폴더의 저장소 · 가지다. 실물은 클라우드 환경과 붙인 저장소들을 보인다.
- * ⚠ 결과물은 이 세션에서 바뀐 파일과 붙인 파일이다. 누르면 「파일」 곁칸에서 연다.
+ * ⚠ 결과물은 이 세션에서 바뀐 파일과 붙인 파일이다. 누르면 「파일」 곁칸에서 연다. 곁칸이 열리면 레일은 물러난다.
  * ⚠ 인스턴스로 연 세션은 환경에 그 인스턴스의 홈 폴더를, 「메모리」에 그 저장소의 파일을 보인다(5단계). 차례가 끝날 때마다 다시 읽는다.
+ * ⚠ 칸의 이름(`aria-label`)은 「세션 정보」다. e2e 가 그 이름으로 레일을 찾는다.
  */
-function Fold({ title, value, children }: { readonly title: string; readonly value: string; readonly children: ReactNode })
-{
-    const [open, setOpen] = useState(false);
+const SHOWN_RESULTS = 5;
 
+const CONNECTOR_STATUS: Readonly<Record<string, string>> = {
+    connected: "연결됨",
+    failed: "연결 실패",
+    "needs-auth": "로그인 필요",
+    pending: "연결 중",
+    disabled: "꺼짐",
+};
+
+function Section({ title, children }: { readonly title?: string; readonly children: ReactNode })
+{
     return (
-        <div className="border-t border-border py-3">
-            <button type="button" aria-expanded={open} className="flex w-full items-center gap-1 text-left" onClick={() => setOpen((current) => !current)}>
-                <span>{title}</span>
-                <span aria-hidden className="text-muted-foreground">{open ? "▾" : "▸"}</span>
-                <span className="ml-auto text-muted-foreground tabular-nums">{value}</span>
-            </button>
-            {open ? <div className="pt-2 text-[length:var(--ui-text-sm)] text-muted-foreground">{children}</div> : null}
+        <div className="flex flex-col gap-2.5 border-t border-border px-4 py-4 first:border-t-0">
+            {title === undefined ? null : <h3 className="text-[length:var(--ui-text-xs)] text-muted-foreground">{title}</h3>}
+            {children}
         </div>
     );
 }
 
-export function InfoPanel({ view, instanceId, onOpenFile }: { readonly view: SessionView; readonly instanceId?: string; readonly onOpenFile: (path: string) => void })
+function IconRow({ icon, children }: { readonly icon: ReactNode; readonly children: ReactNode })
+{
+    return <div className="flex min-w-0 items-center gap-2 [&>svg]:size-4 [&>svg]:shrink-0 [&>svg]:text-muted-foreground">{icon}{children}</div>;
+}
+
+const resultIcon = (result: { readonly path: string; readonly image: boolean }): ReactNode =>
+{
+    if (result.image)
+    {
+        return <Image aria-hidden />;
+    }
+
+    return /\.(pdf|docx?|txt)$/i.test(result.path) ? <FileText aria-hidden /> : <Code aria-hidden />;
+};
+
+export function InfoPanel({ view, instanceId, contextUpdatedAt, onOpenFile }: {
+    readonly view: SessionView;
+    readonly instanceId?: string;
+    /** 컨텍스트의 항목별 크기를 잰 때(이 브라우저의 시계, ms) */
+    readonly contextUpdatedAt?: number;
+    readonly onOpenFile: (path: string) => void;
+})
 {
     const [more, setMore] = useState(false);
     const [memory, setMemory] = useState<MemoryView | undefined>(undefined);
@@ -44,52 +73,82 @@ export function InfoPanel({ view, instanceId, onOpenFile }: { readonly view: Ses
             void instanceMemory(instanceId).then(setMemory);
         }
     }, [instanceId, finishedTurns]);
-    const model = modelById(view.model);
-    const window = model?.contextWindow ?? 1_000_000;
     const changed = view.turns.flatMap((turn) => (turn.kind === "changes" ? turn.files.map((file) => file.path) : []));
     const attached = view.turns.flatMap((turn) => (turn.kind === "said" ? turn.attachments : []));
     const results = [
         ...attached.map((attachment) => ({ path: attachment.path, name: attachment.name, image: attachment.kind === "image" })),
         ...[...new Set(changed)].map((path) => ({ path, name: path.split("/").at(-1) ?? path, image: /\.(png|jpe?g|gif|webp)$/i.test(path) })),
     ].reverse();
-    const shownResults = more ? results : results.slice(0, 5);
+    const shownResults = more ? results : results.slice(0, SHOWN_RESULTS);
+    const connected = view.mcpServers.filter((server) => server.status === "connected").length;
 
     return (
-        <div className="flex flex-col px-4 pb-4 text-[length:var(--ui-text-sm)]">
-            <div className="flex flex-col gap-2 py-3">
-                <span className="text-muted-foreground">환경</span>
-                <span className="flex items-center gap-2"><Globe className="size-4" aria-hidden />로컬<Settings className="ml-auto size-4 text-muted-foreground" aria-hidden /></span>
-                <span className="flex items-center gap-2"><FileText className="size-4" aria-hidden />{memory === undefined ? "sample-todo" : `${memory.instance.name}의 홈`}</span>
-                {memory === undefined ? null : <span className="truncate pl-6 font-mono text-[length:var(--ui-text-xs)] text-muted-foreground">{memory.instance.home}</span>}
-                <span className="flex items-center gap-2"><GitBranch className="size-4" aria-hidden />main</span>
-            </div>
-            <Fold title="컨텍스트" value={view.contextTokens === undefined ? "—" : tokens(view.contextTokens)}>
-                <p>{model?.label ?? view.model ?? "모델 모름"} · 창 {tokens(window)}</p>
-                <p>{view.contextTokens === undefined ? "아직 잰 문맥이 없어요." : `${Math.round((view.contextTokens / window) * 100)}% 를 썼어요.`}</p>
-                {view.result === undefined ? null : <p>마지막 차례 · {usageLine(view.result)}</p>}
-            </Fold>
+        <section aria-label="세션 정보" data-slot="session-rail" className="flex h-full min-h-0 flex-col overflow-y-auto border-l border-border text-[length:var(--ui-text-sm)]">
+            <Section title="환경">
+                <IconRow icon={<Monitor aria-hidden />}>
+                    <span>로컬</span>
+                    <Settings aria-hidden className="ml-auto" />
+                </IconRow>
+                <IconRow icon={<BookOpen aria-hidden />}>
+                    <span className="truncate">{memory === undefined ? "sample-todo" : `${memory.instance.name}의 홈`}</span>
+                </IconRow>
+                {memory === undefined ? null : <span className="-mt-1.5 truncate pl-6 font-mono text-[length:var(--ui-text-xs)] text-muted-foreground">{memory.instance.home}</span>}
+                <IconRow icon={<GitBranch aria-hidden />}><span>main</span></IconRow>
+            </Section>
+            <Section title="컨텍스트">
+                <ContextSection view={view} {...(contextUpdatedAt === undefined ? {} : { updatedAt: contextUpdatedAt })} />
+            </Section>
             {memory === undefined
                 ? null
                 : (
-                    <Fold title="메모리" value={`${memory.memories.length}개`}>
-                        <p>저장소 「{memory.store.name}」 · .memory/{memory.store.name}/</p>
-                        {memory.memories.length === 0 ? <p>아직 적은 기억이 없어요.</p> : memory.memories.map((item) => <p key={item.path} className="font-mono">{item.path}</p>)}
-                    </Fold>
+                    <Section>
+                        <Fold variant="section" title="메모리" summary={`${memory.memories.length}개`}>
+                            <div className="flex flex-col gap-1 text-muted-foreground">
+                                <p>저장소 「{memory.store.name}」 · .memory/{memory.store.name}/</p>
+                                {memory.memories.length === 0 ? <p>아직 적은 기억이 없어요.</p> : memory.memories.map((item) => <p key={item.path} className="truncate font-mono">{item.path}</p>)}
+                            </div>
+                        </Fold>
+                    </Section>
                 )}
-            <Fold title="커넥터" value={`${view.mcpServers.length}개 연결됨`}>
-                {view.mcpServers.length === 0 ? <p>연결된 커넥터가 없어요.</p> : view.mcpServers.map((server) => <p key={server.name}>{server.name} · {server.status}</p>)}
-            </Fold>
-            <div className="flex flex-col gap-1 border-t border-border py-3">
-                <span className="text-muted-foreground">결과물</span>
-                {results.length === 0 ? <span className="text-muted-foreground">아직 결과물이 없어요.</span> : null}
-                {shownResults.map((result) => (
-                    <button key={result.path} type="button" className="flex items-center gap-2 rounded py-1 text-left hover:bg-muted/60" onClick={() => onOpenFile(result.path)}>
-                        {result.image ? <Image className="size-4 shrink-0" aria-hidden /> : <FileText className="size-4 shrink-0" aria-hidden />}
-                        <span className="truncate">{result.name}</span>
-                    </button>
-                ))}
-                {results.length > 5 && !more ? <button type="button" className="w-fit text-muted-foreground" onClick={() => setMore(true)}>더 보기</button> : null}
-            </div>
-        </div>
+            <Section>
+                <Fold variant="section" title="커넥터" summary={`${connected}개 연결됨`}>
+                    {view.mcpServers.length === 0
+                        ? <p className="text-muted-foreground">연결된 커넥터가 없어요.</p>
+                        : (
+                            <ul className="flex flex-col gap-2">
+                                {view.mcpServers.map((server) => (
+                                    <li key={server.name}>
+                                        <IconRow icon={<Blocks aria-hidden />}>
+                                            <span className="min-w-0 flex-1 truncate">{server.name}</span>
+                                            <span className={server.status === "failed" ? "shrink-0 text-destructive" : "shrink-0 text-muted-foreground"}>{CONNECTOR_STATUS[server.status] ?? server.status}</span>
+                                        </IconRow>
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
+                </Fold>
+            </Section>
+            <Section title="결과물">
+                {results.length === 0 ? <p className="text-muted-foreground">아직 결과물이 없어요.</p> : null}
+                {shownResults.length === 0
+                    ? null
+                    : (
+                        <div className="-mx-1.5 flex flex-col">
+                            {shownResults.map((result) => (
+                                <button
+                                    key={result.path}
+                                    type="button"
+                                    className="flex min-w-0 items-center gap-2 rounded px-1.5 py-1 text-left hover:bg-muted/60 [&>svg]:size-4 [&>svg]:shrink-0 [&>svg]:text-muted-foreground"
+                                    onClick={() => onOpenFile(result.path)}
+                                >
+                                    {resultIcon(result)}
+                                    <span className="truncate">{result.name}</span>
+                                </button>
+                            ))}
+                        </div>
+                    )}
+                {results.length > SHOWN_RESULTS && !more ? <button type="button" className="w-fit text-muted-foreground hover:text-foreground" onClick={() => setMore(true)}>더 보기</button> : null}
+            </Section>
+        </section>
     );
 }

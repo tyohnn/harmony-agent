@@ -4,13 +4,14 @@ import { use, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { ChatSplit } from "@os-playground/blocks/chat-shell";
-import { fold, isBusy, type Decision, type TurnOptions } from "@os-playground/session";
+import { backgroundRows, fold, isBusy, type Decision, type TurnOptions } from "@os-playground/session";
 
 import { Composer } from "@/components/composer/Composer";
+import { BackgroundPanel, ClearDoneButton } from "@/components/panels/BackgroundPanel";
 import { ChangesPanel } from "@/components/panels/ChangesPanel";
 import { FilesPanel } from "@/components/panels/FilesPanel";
 import { InfoPanel } from "@/components/panels/InfoPanel";
-import { BackgroundPanel, PlanPanel } from "@/components/panels/PlanPanel";
+import { PlanPanel } from "@/components/panels/PlanPanel";
 import { RightPanels, type PanelSpec } from "@/components/panels/RightPanels";
 import { SessionHeader, type PanelKey } from "@/components/session/SessionHeader";
 import { storedOptions, storeOptions, useCapabilities } from "@/components/session/useCapabilities";
@@ -23,8 +24,11 @@ import { useSessionEvents } from "@/lib/useSessionEvents";
 import { EventLog } from "./EventLog";
 
 /**
- * 세션 하나. 실물 클로드 코드 앱의 세션 화면을 따른다: 머리 · 대화 · 입력칸, 그리고 오른쪽에 나뉘어 서는 곁칸들.
+ * 세션 하나. 실물 클로드 코드 앱의 세션 화면을 따른다: 머리 · 대화 · 입력칸, 그리고 오른쪽의 세션 레일이나 나뉘어 서는 곁칸들.
  *
+ * ⚠ 오른쪽에는 연 곁칸이 없으면 세션 레일(「세션 정보」)이 서고, 곁칸을 하나라도 열면 곁칸들이 그 자리를 갖는다. 마지막 곁칸을
+ *    닫으면 레일이 돌아온다. 머리의 「세션 정보」를 눌러 레일을 끄면 곁칸을 닫아도 오른쪽이 빈다.
+ * ⚠ 레일과 곁칸은 `ChatSplit` 의 같은 칸에 번갈아 선다. 칸이 그대로 남아 있어 둘이 바뀌어도 대화와 입력칸이 다시 서지 않는다.
  * ⚠ 사건을 받아 `fold` 로 접고 그 상태만 그린다. 세션의 규칙은 `packages/session` 에 있다.
  * ⚠ 도는 동안 보낸 말은 대기열에 선다. 대기열의 말은 「지금 보내기」로 바로 보내거나 뺄 수 있다.
  * ⚠ 답의 글을 골라 「답글」을 누르면 입력칸에 발췌로 붙는다. 보낼 때 그 발췌가 함께 간다.
@@ -42,6 +46,9 @@ export function SessionScreen({ params }: { readonly params: Promise<{ id: strin
     const [answering, setAnswering] = useState(false);
     const [failure, setFailure] = useState<string | null>(null);
     const [open, setOpen] = useState<ReadonlySet<PanelKey>>(new Set());
+    const [rail, setRail] = useState(true);
+    const [cleared, setCleared] = useState<ReadonlySet<string>>(new Set());
+    const [startedAt, setStartedAt] = useState<number | undefined>(undefined);
     const [focus, setFocus] = useState<string | null>(null);
     const [openFile, setOpenFile] = useState<string | null>(null);
     const [title, setTitle] = useState<string | null>(null);
@@ -64,6 +71,10 @@ export function SessionScreen({ params }: { readonly params: Promise<{ id: strin
             {
                 setTitle(typeof body === "object" && body !== null && "title" in body && typeof body.title === "string" ? body.title : null);
 
+                const started = typeof body === "object" && body !== null && "startedAt" in body && typeof body.startedAt === "string" ? Date.parse(body.startedAt) : Number.NaN;
+
+                setStartedAt(Number.isFinite(started) ? started : undefined);
+
                 if (typeof body === "object" && body !== null && "instanceId" in body && typeof body.instanceId === "string")
                 {
                     const version = "agentVersion" in body && typeof body.agentVersion === "number" ? ` · v${body.agentVersion}` : "";
@@ -85,6 +96,9 @@ export function SessionScreen({ params }: { readonly params: Promise<{ id: strin
         setRunningSince(lastSaidAt === undefined ? undefined : Date.now() - ((lastAt ?? lastSaidAt) - lastSaidAt));
     }, [lastSaidAt]);
     const lastChanges = [...view.turns].reverse().find((turn) => turn.kind === "changes");
+    const background = useMemo(() => backgroundRows(events), [events]);
+    const done = background.done.filter((row) => !cleared.has(row.id));
+    const usageAt = [...events].reverse().find((timed) => timed.event.kind === "context.usage")?.at;
 
     const toggle = (panel: PanelKey): void =>
     {
@@ -114,13 +128,53 @@ export function SessionScreen({ params }: { readonly params: Promise<{ id: strin
     };
 
     const panels: ReadonlyArray<PanelSpec> = [
-        ...(open.has("info") ? [{ key: "info", title: "세션 정보", body: <InfoPanel view={view} {...(instance === null ? {} : { instanceId: instance.id })} onOpenFile={(path: string) => { setOpenFile(path); show("files"); }} /> }] : []),
         ...(open.has("changes") ? [{ key: "changes", title: "변경 사항", body: <ChangesPanel files={lastChanges?.kind === "changes" ? lastChanges.files : []} patch={lastChanges?.kind === "changes" ? lastChanges.patch : ""} focus={focus} /> }] : []),
         ...(open.has("files") ? [{ key: "files", title: "파일", body: <FilesPanel sessionId={id} openPath={openFile} onOpen={setOpenFile} /> }] : []),
-        ...(open.has("background") ? [{ key: "background", title: "백그라운드 작업", body: <BackgroundPanel tasks={view.background} /> }] : []),
+        ...(open.has("background")
+            ? [{
+                key: "background",
+                title: "백그라운드 작업",
+                tools: <ClearDoneButton disabled={done.length === 0} onClear={() => setCleared((current) => new Set([...current, ...done.map((row) => row.id)]))} />,
+                body: <BackgroundPanel running={background.running} done={done} {...(startedAt === undefined ? {} : { origin: startedAt })} />,
+            }]
+            : []),
         ...(open.has("plan") ? [{ key: "plan", title: "계획", body: <PlanPanel todos={view.todos} /> }] : []),
         ...(open.has("events") ? [{ key: "events", title: `사건 ${events.length}`, body: <div className="px-3"><EventLog events={events} /></div> }] : []),
     ];
+
+    const railShown = rail && panels.length === 0;
+    const toggleRail = (): void =>
+    {
+        // 곁칸에 가려 레일이 보이지 않을 때 누르면 곁칸을 닫고 레일을 다시 세운다
+        if (railShown)
+        {
+            setRail(false);
+        }
+        else
+        {
+            setRail(true);
+            setOpen(new Set());
+        }
+    };
+    const side = panels.length > 0
+        ? { side: <RightPanels panels={panels} onClose={(key) => toggle(key as PanelKey)} />, defaultWidth: 520 }
+        : railShown
+            ? {
+                side: (
+                    <InfoPanel
+                        view={view}
+                        {...(instance === null ? {} : { instanceId: instance.id })}
+                        {...(startedAt === undefined || usageAt === undefined ? {} : { contextUpdatedAt: startedAt + usageAt })}
+                        onOpenFile={(path) =>
+                        {
+                            setOpenFile(path);
+                            show("files");
+                        }}
+                    />
+                ),
+                defaultWidth: 400,
+            }
+            : {};
 
     const first = view.turns.find((turn) => turn.kind === "said");
     const problem = lost ? "세션을 찾을 수 없어요. 새 세션을 열어 주세요." : (view.error ?? failure);
@@ -131,8 +185,10 @@ export function SessionScreen({ params }: { readonly params: Promise<{ id: strin
                 title={title ?? first?.text ?? "세션"}
                 {...(instance === null ? {} : { note: instance.note })}
                 open={open}
-                backgroundCount={view.background.length}
+                rail={railShown}
+                backgroundCount={background.running.length}
                 onToggle={toggle}
+                onToggleRail={toggleRail}
                 onRename={async (name) =>
                 {
                     const ok = await api.patchSession(id, { title: name });
@@ -199,5 +255,5 @@ export function SessionScreen({ params }: { readonly params: Promise<{ id: strin
         </div>
     );
 
-    return <ChatSplit pane={pane} {...(panels.length === 0 ? {} : { side: <RightPanels panels={panels} onClose={(key) => toggle(key as PanelKey)} />, defaultWidth: 520 })} />;
+    return <ChatSplit pane={pane} {...side} />;
 }

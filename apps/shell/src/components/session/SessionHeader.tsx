@@ -35,21 +35,26 @@ import { Activity, ChevronDown, FileText, Folder, List, ListOrdered, MoreHorizon
  *
  * 제목 메뉴: 다음에서 열기 ▸ · 이름 변경 R · 링크 복사 C · 트랜스크립트 보기 ▸ · 클라우드 환경 편집 · 보관 A · 삭제 D.
  *
- * 「…」 메뉴: 백그라운드 작업(살아 있는 수) · 계획. 켜 둔 곁칸에 ✓ 가 선다(화면 사진). 실물의 「아티팩트」는 이 창에서 뺐다(사람의 요청).
+ * 「…」 메뉴: 백그라운드 작업(도는 수) · 계획. 켜 둔 곁칸에 ✓ 가 선다(화면 사진). 실물의 「아티팩트」는 이 창에서 뺐다(사람의 요청).
+ *
+ * ⚠ 첫 단추 「세션 정보」는 곁칸이 아니라 세션 레일을 켜고 끈다. 레일이 보이는 동안 눌린 모양(`aria-pressed`)이다.
  *
  * ⚠ 메뉴가 열린 동안 R · C · A · D 를 누르면 그 일을 한다. 실물 메뉴가 그 열쇠를 적어 둔다.
  * ⚠ 사건 곁칸은 이 창의 개발 도구라 실물 메뉴에 없다. 제목 메뉴의 「트랜스크립트 보기」 아래에 둔다.
  * ⚠ 「다음에서 열기」와 「클라우드 환경 편집」은 이 창에 아직 갈 곳이 없어 잠가 둔다.
  */
-export type PanelKey = "info" | "changes" | "files" | "background" | "plan" | "events";
+export type PanelKey = "changes" | "files" | "background" | "plan" | "events";
 
 export interface SessionHeaderProps
 {
     readonly title: string;
     readonly note?: string;
     readonly open: ReadonlySet<PanelKey>;
+    /** 세션 레일이 지금 보이는가 */
+    readonly rail: boolean;
     readonly backgroundCount: number;
     readonly onToggle: (panel: PanelKey) => void;
+    readonly onToggleRail: () => void;
     readonly onRename: (title: string) => Promise<boolean>;
     readonly onArchive: () => void;
     readonly onDelete: () => void;
@@ -134,7 +139,7 @@ export function SessionHeader(props: SessionHeaderProps)
             {props.note === undefined ? null : <span className="shrink-0 text-[length:var(--ui-text-xs)] text-muted-foreground">{props.note}</span>}
             <div className="ml-auto flex shrink-0 items-center gap-1">
                 {props.extra}
-                <IconToggle label="세션 정보" active={props.open.has("info")} onClick={() => props.onToggle("info")}><List aria-hidden /></IconToggle>
+                <IconToggle label="세션 정보" active={props.rail} onClick={props.onToggleRail}><List aria-hidden /></IconToggle>
                 <IconToggle label="변경 사항" active={props.open.has("changes")} onClick={() => props.onToggle("changes")}><FileText aria-hidden /></IconToggle>
                 <IconToggle label="파일" active={props.open.has("files")} onClick={() => props.onToggle("files")}><Folder aria-hidden /></IconToggle>
                 <DropdownMenu>
