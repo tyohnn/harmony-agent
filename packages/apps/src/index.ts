@@ -1,5 +1,5 @@
 /**
- * 앱의 도메인. 매니페스트 · 웹훅 · 읽기 범위 · 화면 틀 · 호스트 다리의 순수 규칙을 여기서 내보낸다.
+ * 앱의 도메인. 매니페스트 · 웹훅 · 읽기 범위 · 화면 틀 · 호스트 다리 · MCP Events 구독의 순수 규칙을 여기서 내보낸다.
  */
 export { AppManifest, AppPermission, decodeManifest, hasPermission, PERMISSIONS, validAppId, WEBHOOK_EVENTS, WebhookEvent } from "./manifest";
 export type { ManifestResult } from "./manifest";
@@ -13,3 +13,5 @@ export { cspOf, flavorOf, MCP_APP_MIME, modelVisible, openAiGlobals, SESSION_MET
 export type { DisplayMode, GlobalsInput, WidgetFlavor, WidgetTemplate } from "./widget";
 export { acceptedModes, contextChanged, DISPLAY_MODES, failure, hostContext, initializeResult, nextMode, notification, PROTOCOL_VERSION, readAction, reply, setGlobals, switchModes, teardown, toolInput, toolResult } from "./bridge";
 export type { HostAction, HostContextInput, RequestId } from "./bridge";
+export { appEventWake, callbackPath, challengeReply, chooseEvents, EVENTS_EXTENSION, hasEventsCapability, readEventList, readIncoming, subscribeFailureOf, subscribeParams, unsubscribeParams, validEventName } from "./events";
+export type { AppEventSource, AppEventWake, AppSubscription, ChosenEvents, Incoming, ListedEvent, NewAppSubscription, SubscribeFailure, SubscriptionStatus, WakeTarget } from "./events";

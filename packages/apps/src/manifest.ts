@@ -23,13 +23,14 @@ export type WebhookEvent = typeof WebhookEvent.Type;
  * |---|---|
  * | `conversation.read` | 읽기 API 가 그 앱의 도구가 불린 차례의 사람 말과 답까지 돌려준다. 없으면 그 앱의 도구 호출과 답만 돌려준다 |
  * | `memory.read` | 배포의 메모리를 읽는다. v0 에서는 받아 두기만 하고 아직 허용하는 일이 없다 |
+ * | `agent.wake` | 앱의 MCP Events 로 배포를 깨운다(8b). 사람이 배포마다 받을 사건을 골라 구독해야 깨우고, 없으면 구독하지 못한다 |
  *
  * ⚠ **화면이 말을 보내는 일(`ui/message` · `sendFollowUpMessage`)과 다음 차례의 문맥을 붙이는 일(`ui/update-model-context`)은
  *    권한이 아니다.** Claude 와 ChatGPT 가 모든 화면에 허용하므로 여기서도 묻지 않는다. 사람이 동의해야 하는 것은 쌓인 대화와
- *    메모리를 읽는 일뿐이다.
+ *    메모리를 읽는 일, 그리고 사람이 부르지 않았는데 배포의 세션을 여는 일이다.
  * ⚠ 예전 권한 이름(`message.send` · `context.add`)을 적은 매니페스트도 읽는다. 그 이름은 걸러 버린다(`RETIRED`).
  */
-export const PERMISSIONS = ["conversation.read", "memory.read"] as const;
+export const PERMISSIONS = ["conversation.read", "memory.read", "agent.wake"] as const;
 
 const RETIRED: ReadonlyArray<string> = ["message.send", "context.add"];
 

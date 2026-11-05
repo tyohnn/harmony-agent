@@ -56,6 +56,15 @@ describe("앱 매니페스트", () =>
         expect(manifest !== undefined && hasPermission(manifest, "memory.read")).toBe(false);
     });
 
+    it("배포를 깨우는 일(agent.wake)은 설치할 때 동의받는 권한이고, 적지 않은 앱은 갖지 않는다", () =>
+    {
+        const result = decodeManifest({ ...sample, permissions: ["agent.wake"] });
+        const manifest: AppManifest | undefined = result.ok ? result.manifest : undefined;
+
+        expect(manifest !== undefined && hasPermission(manifest, "agent.wake")).toBe(true);
+        expect(hasPermission({ permissions: ["conversation.read"] }, "agent.wake")).toBe(false);
+    });
+
     it("예전 권한 message.send · context.add 를 적은 매니페스트도 읽되, 그 권한은 버린다. 말 보내기와 문맥 붙이기는 권한 없이 된다", () =>
     {
         const result = decodeManifest({ ...sample, permissions: ["message.send", "conversation.read", "context.add"] });
