@@ -30,6 +30,32 @@ export const DAILY_TEXT = [
     "2) mcp__os__summary_update 로 요약에서 끝난 일을 빼 일지에만 남기고, 최근 며칠의 일지 색인을 고친다.",
 ].join("\n");
 
+/** 스레드의 차례가 끝나 코디네이터를 깨우는 사건의 번호 */
+export const threadWakeId = (channel: string, sessionId: string, turn: number): string => `channel/${channel}/thread/${sessionId}/${turn}`;
+
+/** 채널의 하루가 끝나 코디네이터를 깨우는 사건의 번호 */
+export const dailyWakeId = (channel: string, day: string): string => `channel/${channel}/daily/${day}`;
+
+/** 채널이 깨운 사건. `channel` 은 채널의 글(`team:<번호>` · `project:<번호>`)이다 */
+export type ChannelWake =
+    | { readonly kind: "thread"; readonly channel: string; readonly sessionId: string; readonly turn: number }
+    | { readonly kind: "daily"; readonly channel: string; readonly day: string };
+
+const WAKE_ID = /^channel\/((?:team|project):[^\s:/]+)\/(?:thread\/([^/]+)\/(\d+)|daily\/([^/]+))$/;
+
+/** 사건 번호를 채널이 깨운 사건으로 읽는다. 채널이 깨운 사건이 아니면 `undefined` 다 */
+export const channelWakeOf = (eventId: string): ChannelWake | undefined =>
+{
+    const [, channel, sessionId, turn, day] = WAKE_ID.exec(eventId) ?? [];
+
+    if (channel === undefined)
+    {
+        return undefined;
+    }
+
+    return sessionId !== undefined && turn !== undefined ? { kind: "thread", channel, sessionId, turn: Number(turn) } : day === undefined ? undefined : { kind: "daily", channel, day };
+};
+
 /** 끝난 차례 하나를 쓴 기록 */
 export interface ThreadRecord
 {
@@ -176,7 +202,7 @@ const summaryOf = (summary: DriveFile | undefined): Readonly<Record<string, unkn
 
 /** 스레드의 차례가 끝나 코디네이터를 깨우는 사건. 말은 늘 같고 재료는 `thread-finished.json` 으로 붙는다 */
 export const threadFinishedWake = (record: ThreadRecord, options?: TurnOptions): WakeEvent => ({
-    id: `channel/${record.info.key}/thread/${record.session.id}/${record.turn}`,
+    id: threadWakeId(record.info.key, record.session.id, record.turn),
     text: THREAD_FINISHED_TEXT,
     target: "new_session",
     attachment: "thread-finished",
@@ -218,7 +244,7 @@ export const recordThreadTurn = async (sessionId: string, config: KernelConfig =
 
 /** 하루 끝에 코디네이터를 깨우는 사건. 그날 일지와 지금 요약을 `daily-digest.json` 으로 붙인다 */
 export const dailyWake = (info: ChannelInfo, day: string, digest: DriveFile, summary: DriveFile | undefined, options?: TurnOptions): WakeEvent => ({
-    id: `channel/${info.key}/daily/${day}`,
+    id: dailyWakeId(info.key, day),
     text: DAILY_TEXT,
     target: "new_session",
     attachment: "daily-digest",

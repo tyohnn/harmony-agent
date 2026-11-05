@@ -7,7 +7,7 @@ import { blankConfig, localDay, type ChannelScope } from "@os-playground/agents"
 import type { SessionEvent } from "@os-playground/session";
 
 import { readChannelFile, writeChannelFile } from "./channel-context";
-import { DAILY_TEXT, recordThreadTurn, THREAD_FINISHED_TEXT, tickChannelDays } from "./channel-wake";
+import { channelWakeOf, DAILY_TEXT, dailyWakeId, recordThreadTurn, THREAD_FINISHED_TEXT, threadWakeId, tickChannelDays } from "./channel-wake";
 import { postToChannel, replyInThread } from "./channels";
 import { LOCAL_USER, type KernelConfig } from "./config";
 import { createAgent, hire } from "./instances";
@@ -225,5 +225,15 @@ describe("하루 끝", () =>
         expect(channels).not.toContain(`team:${quietTeam}`);
         expect(channels).not.toContain(`team:${offTeam}`);
         expect(channels).not.toContain(`team:${teams.design}`);
+    });
+});
+
+describe("채널이 깨운 사건의 번호", () =>
+{
+    it("스레드 · 하루의 사건 번호는 채널이 깨운 사건으로 다시 읽히고, 채널이 깨우지 않은 번호는 읽지 않는다", () =>
+    {
+        expect(channelWakeOf(threadWakeId("team:t1", "s1", 2))).toEqual({ kind: "thread", channel: "team:t1", sessionId: "s1", turn: 2 });
+        expect(channelWakeOf(dailyWakeId("project:p1", "2026-11-05"))).toEqual({ kind: "daily", channel: "project:p1", day: "2026-11-05" });
+        expect(["app-schedule/w1", "evt_1", "channel/org/daily/2026-11-05", "channel/team:t1/thread/s1"].map(channelWakeOf)).toEqual([undefined, undefined, undefined, undefined]);
     });
 });
