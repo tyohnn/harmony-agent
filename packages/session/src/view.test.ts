@@ -253,11 +253,37 @@ describe("세션 화면 상태", () =>
         expect(delta.turns.at(-1)).toMatchObject({ text: "스레드에 새로 온 말을 함께 보냈어요" });
     });
 
-    it("코디네이터의 채널 세션에 커널이 하루의 브리핑을 붙여도 사람의 말 뒤에 채널 브리핑 알림이 선다", () =>
+    it("코디네이터의 채널 세션에 커널이 브리핑을 붙여도 사람의 말 뒤에 채널 브리핑 알림이 선다. 지난 녹취의 하루 브리핑(day)도 같다", () =>
     {
-        const view = fold([started, said, { kind: "channel.briefed", mode: "day", text: "<channel-briefing>…</channel-briefing>", tokens: 700, cut: [] }]);
+        const now = fold([started, said, { kind: "channel.briefed", mode: "channel", text: "<channel-briefing>…</channel-briefing>", tokens: 700, cut: [] }]);
+        const past = fold([started, said, { kind: "channel.briefed", mode: "day", text: "<channel-briefing>…</channel-briefing>", tokens: 700, cut: [] }]);
 
-        expect(view.turns.at(-1)).toEqual({ kind: "notice", id: "briefed:1", text: "채널 브리핑을 함께 보냈어요" });
+        expect(now.turns.at(-1)).toEqual({ kind: "notice", id: "briefed:1", text: "채널 브리핑을 함께 보냈어요" });
+        expect(past.turns.at(-1)).toEqual(now.turns.at(-1));
+    });
+
+    it("사람이 채널에 남겨 코디네이터의 채널 세션에 온 말은 남긴 사람의 이름과 함께 서고, 대기열에 서도 그 이름이 남는다", () =>
+    {
+        const inbound = { threadId: "m1", person: { userId: "u1", name: "민지" } };
+        const view = fold([started, { kind: "user.said", text: "이번 주 할 일을 정리해 줘", inbound }, { kind: "user.queued", queueId: "q1", text: "근거도 붙여 줘", inbound }]);
+
+        expect(view.turns[0]).toMatchObject({ kind: "said", text: "이번 주 할 일을 정리해 줘", person: "민지" });
+        expect(view.queue).toEqual([expect.objectContaining({ queueId: "q1", person: "민지" })]);
+        expect(fold([started, said]).turns[0]).not.toHaveProperty("person");
+    });
+
+    it("스레드의 차례가 끝났다는 알림은 그 자체로 차례가 아니라 상태를 바꾸지 않고, 누가 어느 스레드에 답했는지(실패했는지) 한 줄만 세운다", () =>
+    {
+        const finished: SessionEvent = { kind: "session.finished", subtype: "success", isError: false, costUsd: 0.01, durationMs: 1, turns: 1, usage };
+        const note = (id: string, agent: string, title: string, end: { readonly reply: string } | { readonly error: string }): SessionEvent =>
+            ({ kind: "channel.noted", id, at: "2026-11-05T05:00:00.000Z", threadId: "m1", title, agent, line: `- 14:00 [${title}](/teams/t1?thread=m1) · ${agent}`, ...end });
+        const view = fold([started, said, finished, note("n1", "카피", "가을 카피 초안", { reply: "세 줄 썼어요" }), note("n2", "리서처", "시장 조사", { error: "녹취가 없어요" })]);
+
+        expect(view.status).toBe("finished");
+        expect(view.turns.slice(-2)).toEqual([
+            { kind: "notice", id: "noted:n1", text: "카피가 가을 카피 초안 스레드에 답했어요" },
+            { kind: "notice", id: "noted:n2", text: "리서처가 시장 조사 스레드에서 실패했어요" },
+        ]);
     });
 
     it("에이전트가 전한 말은 보낸 에이전트의 이름과 함께 서고, 대기열에 서도 그 이름이 남는다. 사람의 말에는 이름이 없다", () =>

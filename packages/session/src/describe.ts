@@ -119,7 +119,9 @@ export const eventDetail = (event: SessionEvent): string =>
         case "memory.written":
             return event.paths.join(", ");
         case "channel.briefed":
-            return `${event.mode === "first" ? "첫 차례" : "새 말"} · 약 ${event.tokens.toLocaleString("en-US")} 토큰${event.cut.length === 0 ? "" : ` · 줄임 ${event.cut.length}`}`;
+            return `${event.mode === "first" ? "첫 차례" : event.mode === "delta" ? "새 말" : "채널 세션"} · 약 ${event.tokens.toLocaleString("en-US")} 토큰${event.cut.length === 0 ? "" : ` · 줄임 ${event.cut.length}`}`;
+        case "channel.noted":
+            return `${short(flat(event.title), 32)} · ${event.agent}`;
         case "tasks.background":
             return event.tasks.map((task) => task.description).join(", ") || "없음";
         case "files.changed":

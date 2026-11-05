@@ -1,4 +1,4 @@
-export { Attachment, Decision, Relay, SessionEvent, SpeakerRef, TimedEvent, TurnOptions } from "./events";
+export { Attachment, ChannelInbound, Decision, Relay, SessionEvent, SpeakerRef, TimedEvent, TurnOptions } from "./events";
 export type { ChangedFile } from "./events";
 export { approvalItems, approvalTitle, callsSummary, callTarget, describeCall, eventDetail, formatInput } from "./describe";
 export type { ApprovalItem, CallsSummary } from "./describe";

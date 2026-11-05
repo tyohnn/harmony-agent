@@ -75,6 +75,20 @@ export const SpeakerRef = Schema.Struct({ userId: Schema.String, name: Schema.St
 
 export type SpeakerRef = typeof SpeakerRef.Type;
 
+/**
+ * 코디네이터의 채널 세션(10c-5)에 온 말이 어디서 왔는지. 사람이 채널에 남긴 말(멘션 없이 본문에 남긴 말 · 스레드에서 코디네이터를 부른
+ * 말)이면 그 스레드와 남긴 사람을 싣는다. 코디네이터의 답은 이 스레드에 코디네이터의 메시지로 선다.
+ *
+ * - `threadId`: 그 말이 선 스레드의 뿌리 메시지. 본문에 남긴 말이면 그 메시지가 뿌리다.
+ * - `person`: 남긴 사람. 채널 세션은 시스템이 연 세션이라 연 사람이 없어서 말마다 적는다.
+ */
+export const ChannelInbound = Schema.Struct({
+    threadId: Schema.optionalKey(Schema.String),
+    person: Schema.optionalKey(SpeakerRef),
+});
+
+export type ChannelInbound = typeof ChannelInbound.Type;
+
 /** 사람의 말에 함께 실리는 것. 보낸 말(`user.said`)과 대기열의 말(`user.queued`)이 같은 칸을 갖는다 */
 const MessageParts = {
     options: Schema.optionalKey(TurnOptions),
@@ -85,6 +99,8 @@ const MessageParts = {
     relay: Schema.optionalKey(Relay),
     /** 창의 사람이 보낸 말이면 그 사람 */
     by: Schema.optionalKey(SpeakerRef),
+    /** 코디네이터의 채널 세션에 사람이 채널에서 남긴 말이면 그 스레드와 사람(10c-5) */
+    inbound: Schema.optionalKey(ChannelInbound),
 } as const;
 
 const ChangedFile = Schema.Struct({
@@ -275,15 +291,35 @@ export const SessionEvent = Schema.Union([
     /**
      * 채널 스레드의 세션이면 커널이 그 차례의 모델 입력 앞에 브리핑을 붙였다(10c). 첫 차례(`first`)는 채널 · 캔버스 · 요약 · 스레드의
      * 지금까지이고, 다음 차례(`delta`)는 지난 차례 뒤 그 스레드의 다른 세션에 새로 온 말이다. 코디네이터의 채널 세션(10c-4)은 차례마다
-     * `day` 이고 채널 · 요약 · 그날 일지 · 받은 말을 싣는다. `tokens` 는 어림이고 `cut` 은 상한 때문에 뺀 것이다. 사람의 말(`user.said`)은
-     * 그대로라 재생도 같은 말로 차례를 맞춘다.
+     * `day` 였고(지난 녹취), 채널마다 하나가 된 뒤(10c-5)는 `channel` 이며 받은 말 · 끝난 스레드를 싣는다. `tokens` 는 어림이고 `cut` 은 상한
+     * 때문에 뺀 것이다. 사람의 말(`user.said`)은 그대로라 재생도 같은 말로 차례를 맞춘다.
      */
     Schema.Struct({
         kind: Schema.Literal("channel.briefed"),
-        mode: Schema.Literals(["first", "delta", "day"]),
+        mode: Schema.Literals(["first", "delta", "day", "channel"]),
         text: Schema.String,
         tokens: Schema.Number,
         cut: Schema.Array(Schema.String),
+    }),
+    /**
+     * 채널 스레드의 차례가 끝났다는 알림이 코디네이터의 채널 세션에 닿았다(10c-5). 이 사건은 차례를 돌리지 않는다. 채널 세션이 쉬고 있으면 커널이
+     * 곧바로 깨우는 차례를 열고, 돌고 있으면 그 차례가 끝난 뒤 쌓인 알림을 한 차례로 넘긴다. 알림은 그 차례의 브리핑에 실린다.
+     *
+     * - `at`: 차례가 끝난 때(ISO). `line`: 그 스레드로 가는 링크를 단 한 줄(일지의 줄과 같은 모양).
+     * - `reply`: 그 차례의 마지막 답(길면 자른 것). `error`: 실패로 끝났으면 그 까닭. 둘 가운데 하나만 있다.
+     *
+     * ⚠ 녹취 파일에는 적지 않는다. 재생하는 커널이 지금의 장부로 다시 낸다.
+     */
+    Schema.Struct({
+        kind: Schema.Literal("channel.noted"),
+        id: Schema.String,
+        at: Schema.String,
+        threadId: Schema.String,
+        title: Schema.String,
+        agent: Schema.String,
+        line: Schema.String,
+        reply: Schema.optionalKey(Schema.String),
+        error: Schema.optionalKey(Schema.String),
     }),
     /**
      * 앱의 도구를 부르기 시작했다(7b). 실물 차례가 모델이 그 도구 호출을 쓰기 시작할 때(흐르는 블록의 시작) 내고, 흐름이 없으면

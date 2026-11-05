@@ -76,6 +76,8 @@ export type Turn =
         readonly relay?: RelayedBy;
         /** 창의 사람이 보낸 말이면 그 사람(12b) */
         readonly by?: SpeakerRef;
+        /** 사람이 채널에서 남겨 코디네이터의 채널 세션에 온 말이면 남긴 사람의 이름(10c-5) */
+        readonly person?: string;
     }
     | { readonly kind: "replied"; readonly id: string; readonly text: string; readonly streaming: boolean }
     | { readonly kind: "calls"; readonly id: string; readonly calls: ReadonlyArray<Call> }
@@ -114,6 +116,7 @@ export interface QueuedMessage
     readonly excerpts: ReadonlyArray<string>;
     readonly attachments: ReadonlyArray<Attachment>;
     readonly relay?: RelayedBy;
+    readonly person?: string;
 }
 
 

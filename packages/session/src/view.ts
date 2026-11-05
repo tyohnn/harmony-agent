@@ -1,4 +1,4 @@
-import type { Decision, Relay, SessionEvent } from "./events";
+import type { ChannelInbound, Decision, Relay, SessionEvent } from "./events";
 import { nextTodos } from "./tasks";
 import { initialView, type CallWidget, type CallApp, type Call, type AppContext, type RelayedBy, type Turn, type SessionView } from "./view-state";
 
@@ -18,6 +18,8 @@ export type { CallStatus, CallWidget, CallApp, Call, AppContext, RelayedBy, Turn
  *    화면이 저장한 상태(`app.state`)도 그 호출의 화면에 붙고, 화면이 붙인 문맥(`app.context`)은 사람이 다음 말을 보낼 때까지 남는다.
  * ⚠ **에이전트가 전한 말(10c-4)은 보낸 에이전트의 이름을 달고 선다.** 말을 전하는 도구가 성공하면 그 호출 뒤에 「팀장에게 전했어요」
  *    한 줄이 선다. 받는 이의 이름은 도구의 답(`to`)에서 읽으므로 녹취를 재생해도 같은 줄이 선다.
+ * ⚠ **코디네이터의 채널 세션(10c-5)에 사람이 채널에서 남긴 말은 남긴 사람의 이름을 달고 선다.** 스레드의 차례가 끝났다는 알림
+ *    (`channel.noted`)은 그 자체로 차례가 아니라서 상태를 바꾸지 않고 대화에 한 줄만 세운다.
  */
 
 const replyId = (messageId: string, index: number): string => `${messageId}:${index}`;
@@ -134,6 +136,16 @@ const appCalled = (view: SessionView, event: Extract<SessionEvent, { kind: "app.
 
 const relayedBy = (relay: Relay | undefined): { readonly relay?: RelayedBy } => (relay === undefined ? {} : { relay: { name: relay.from.name, via: relay.via } });
 
+const leftBy = (inbound: ChannelInbound | undefined): { readonly person?: string } => (inbound?.person === undefined ? {} : { person: inbound.person.name });
+
+/** 이름 뒤의 주격 조사. 한글 마지막 글자에 받침이 있으면 「이」, 없거나 한글이 아니면 「가」다 */
+const subject = (name: string): string =>
+{
+    const code = (name.trim().at(-1) ?? "").codePointAt(0) ?? 0;
+
+    return `${name}${code >= 0xac00 && code <= 0xd7a3 && (code - 0xac00) % 28 !== 0 ? "이" : "가"}`;
+};
+
 /** 말을 전하는 시스템 도구. 성공하면 받는 이의 이름(`to`)을 답에 싣는다 */
 const RELAY_TOOLS: ReadonlySet<string> = new Set(["mcp__os__coordinator_send", "mcp__os__thread_send"]);
 
@@ -178,6 +190,7 @@ const said = (view: SessionView, event: Extract<SessionEvent, { kind: "user.said
         excerpts: event.excerpts ?? [],
         ...relayedBy(event.relay),
         ...(event.by === undefined ? {} : { by: event.by }),
+        ...leftBy(event.inbound),
     };
 
     return {
@@ -225,7 +238,7 @@ export const reduce = (view: SessionView, event: SessionEvent): SessionView =>
         case "user.queued":
             return {
                 ...view,
-                queue: [...view.queue, { queueId: event.queueId, text: event.text, excerpts: event.excerpts ?? [], attachments: event.attachments ?? [], ...relayedBy(event.relay) }],
+                queue: [...view.queue, { queueId: event.queueId, text: event.text, excerpts: event.excerpts ?? [], attachments: event.attachments ?? [], ...relayedBy(event.relay), ...leftBy(event.inbound) }],
             };
         case "user.unqueued":
             return { ...view, queue: view.queue.filter((queued) => queued.queueId !== event.queueId) };
@@ -247,6 +260,8 @@ export const reduce = (view: SessionView, event: SessionEvent): SessionView =>
             return { ...view, turns: [...view.turns, { kind: "notice", id: `memory:${view.turns.length}`, text: `메모리에 적었어요 · ${event.paths.join(", ")}` }] };
         case "channel.briefed":
             return { ...view, turns: [...view.turns, { kind: "notice", id: `briefed:${view.turns.length}`, text: event.mode === "delta" ? "스레드에 새로 온 말을 함께 보냈어요" : "채널 브리핑을 함께 보냈어요" }] };
+        case "channel.noted":
+            return { ...view, turns: [...view.turns, { kind: "notice", id: `noted:${event.id}`, text: `${subject(event.agent)} ${event.title} 스레드에${event.error === undefined ? " 답했어요" : "서 실패했어요"}` }] };
         case "tool.called":
         {
             // ⚠ 앱의 도구는 `app.call` 이 호출을 먼저 세웠을 수 있다. 그때는 같은 호출을 완성된 넣은 값으로 바꾼다
