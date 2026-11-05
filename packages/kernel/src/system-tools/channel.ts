@@ -44,7 +44,14 @@ export const fail = (message: string): ToolOutcome => ({ ok: false, message });
 
 export const NO_CHANNEL = "그 채널을 찾지 못했어요. 없는 채널이거나, 이 에이전트가 구성원이 아니거나, 이 대화를 보는 사람이 볼 수 없는 채널이에요. channel_read 를 채널 없이 불러 읽을 수 있는 채널을 보세요.";
 export const NO_THREAD = "그 스레드를 찾지 못했어요. channel_read 로 채널 본문을 읽어 메시지 번호를 확인해 주세요.";
-export const NOT_COORDINATOR = "이 채널의 코디네이터만 쓸 수 있는 도구예요. 팀 채널은 팀장, 프로젝트 채널은 진행 담당이 코디네이터예요.";
+/**
+ * 거절 글이 코디네이터를 부르는 이름. 거절 글은 모델이 거의 그대로 사람에게 옮기는 화면 글이라 「코디네이터」 대신 채널의 역할 이름을 쓴다.
+ * 팀 채널은 팀장, 프로젝트 채널은 진행 담당이다.
+ */
+export const roleOf = (scope: ChannelScope): string => (scope.kind === "team" ? "팀장" : "진행 담당");
+
+/** 그 채널의 코디네이터가 아닌 배포가 코디네이터의 도구를 부르면 */
+export const notCoordinator = (scope: ChannelScope): string => `이 채널의 ${roleOf(scope)}만 쓸 수 있는 도구예요.`;
 export const WIDER_CHANNEL = "이 채널은 지금 대화보다 보는 사람이 많아서 여기서는 쓸 수 없어요. 그 채널에서 다시 부탁해 주세요.";
 const CONFLICT = "그 사이 다른 이가 요약을 고쳤어요. drive_read 로 지금 판을 읽고, 그 판 번호를 baseVersion 으로 주어 다시 써 주세요.";
 
@@ -261,7 +268,7 @@ export const threadOpen = defineTool({
 
         if (info.coordinator === undefined || info.coordinator.instanceId !== caller.instanceId)
         {
-            return fail(NOT_COORDINATOR);
+            return fail(notCoordinator(info.scope));
         }
 
         if (await widerThanAudience(info, caller, config))
@@ -327,7 +334,7 @@ export const summaryUpdate = defineTool({
 
         if (info.coordinator === undefined || info.coordinator.instanceId !== caller.instanceId)
         {
-            return fail(NOT_COORDINATOR);
+            return fail(notCoordinator(info.scope));
         }
 
         if (await widerThanAudience(info, caller, config))

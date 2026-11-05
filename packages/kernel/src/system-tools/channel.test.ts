@@ -210,11 +210,11 @@ describe("스레드 열기(코디네이터)", () =>
         expect((await config.store.getSession(config.tenantId, String(data(opened).sessionId)))?.header.prompt).toBe("가을 캠페인 카피를 세 줄로 써 줘");
     });
 
-    it("코디네이터가 아닌 구성원 · 맡지 않은 채널 · 없는 구성원 · 자기 자신은 거절하고 고칠 길을 알린다", async () =>
+    it("코디네이터가 아닌 구성원 · 맡지 않은 채널 · 없는 구성원 · 자기 자신은 거절하고 고칠 길을 알린다. 거절 글은 「코디네이터」 대신 역할 이름(팀장)으로 부른다", async () =>
     {
         const brief = { title: "일", brief: "해 줘" };
 
-        expect(await call("thread.open", { channel: channels.team, member: "조사", ...brief }, await as(cast.copy))).toEqual({ ok: false, message: expect.stringContaining("코디네이터만") });
+        expect(await call("thread.open", { channel: channels.team, member: "조사", ...brief }, await as(cast.copy))).toEqual({ ok: false, message: "이 채널의 팀장만 쓸 수 있는 도구예요." });
         expect(await call("thread.open", { channel: channels.sales, member: "영업팀장", ...brief }, await as(cast.lead))).toEqual({ ok: false, message: expect.stringContaining("찾지 못했어요") });
         expect(await call("thread.open", { channel: channels.team, member: "디자이너", ...brief }, await as(cast.lead))).toEqual({ ok: false, message: expect.stringContaining("팀장 · 카피 · 조사") });
         expect(await call("thread.open", { channel: channels.team, member: "팀장", ...brief }, await as(cast.lead))).toEqual({ ok: false, message: expect.stringContaining("자기에게는") });
@@ -254,6 +254,6 @@ describe("요약 고치기(코디네이터)", () =>
     it("기준 판이 어긋나면 덮지 않는다. 코디네이터가 아닌 구성원은 쓰지 못한다", async () =>
     {
         expect(await call("summary.update", { channel: channels.team, content: "옛 판 위에", baseVersion: 1 }, await as(cast.lead))).toEqual({ ok: false, message: expect.stringContaining("baseVersion") });
-        expect(await call("summary.update", { channel: channels.team, content: "내 요약" }, await as(cast.copy))).toEqual({ ok: false, message: expect.stringContaining("코디네이터만") });
+        expect(await call("summary.update", { channel: channels.team, content: "내 요약" }, await as(cast.copy))).toEqual({ ok: false, message: "이 채널의 팀장만 쓸 수 있는 도구예요." });
     });
 });

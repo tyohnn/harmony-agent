@@ -1,10 +1,11 @@
-import { isCoordinator } from "@os-playground/agents";
+import { isCoordinator, type ChannelScope } from "@os-playground/agents";
 import { NOTICE_BODY_LIMIT, NOTICE_TITLE_LIMIT } from "@os-playground/apps";
 import { Schema } from "effect";
 
 import { channelOfSession } from "../channel-origin";
 import type { KernelConfig } from "../config";
 import { postToInbox } from "../inbox";
+import { roleOf } from "./channel";
 import { defineTool, type SystemTool, type ToolOutcome } from "./registry";
 
 /**
@@ -29,13 +30,18 @@ const fail = (message: string): ToolOutcome => ({ ok: false, message });
 
 const count = (value: number): string => value.toLocaleString("en-US");
 
-const NOT_COORDINATOR = "받은편지함 보고는 채널의 코디네이터만 쓸 수 있어요. 팀 채널은 팀장, 프로젝트 채널은 진행 담당이 코디네이터예요.";
+// ⚠ 거절 글은 모델이 거의 그대로 사람에게 옮기는 화면 글이라 「코디네이터」 대신 역할 이름(팀장 · 진행 담당)을 쓴다
+const NOT_COORDINATOR = "받은편지함 보고는 팀장이나 진행 담당만 할 수 있어요. 결과는 스레드에 답해 주세요.";
 
 /** 다른 이가 코디네이터인 채널에서 부르면 위로 흘러가는 길을 알린다 */
-const notHere = (coordinator: string | undefined): string =>
-    coordinator === undefined
-        ? "이 채널에는 코디네이터가 없어 받은편지함에 보고할 수 없어요. 결과는 스레드에 답해 주세요."
-        : `이 채널의 코디네이터는 ${coordinator} 님이에요. 결과는 스레드에 답하고, 사람이 알아야 할 것은 coordinator_send 로 코디네이터에게 전해 주세요.`;
+const notHere = (scope: ChannelScope, coordinator: string | undefined): string =>
+{
+    const role = roleOf(scope);
+
+    return coordinator === undefined
+        ? `이 채널에는 ${role}이 없어 받은편지함에 보고할 수 없어요. 결과는 스레드에 답해 주세요.`
+        : `이 채널의 ${role}은 ${coordinator} 님이에요. 결과는 스레드에 답하고, 사람이 알아야 할 것은 coordinator_send 로 ${role}에게 전해 주세요.`;
+};
 
 /** 처리기가 잰 제목과 본문. 다듬은 뒤의 길이로 잰다 */
 const measured = (title: string, body: string | undefined): { readonly ok: true; readonly title: string; readonly body?: string } | { readonly ok: false; readonly message: string } =>
@@ -85,7 +91,7 @@ export const inboxReport = defineTool({
 
         if (origin !== undefined && origin.info.coordinator?.instanceId !== caller.instanceId)
         {
-            return fail(notHere(origin.info.coordinator?.name));
+            return fail(notHere(origin.info.scope, origin.info.coordinator?.name));
         }
 
         if (origin === undefined && !await coordinatesAny(caller.instanceId, config))

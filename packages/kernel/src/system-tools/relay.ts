@@ -1,10 +1,10 @@
-import { CHANNEL_MESSAGE_LIMIT, RELAY_LIMIT, sameChannel, type Callable, type ChannelScope } from "@os-playground/agents";
+import { CHANNEL_MESSAGE_LIMIT, RELAY_LIMIT, sameChannel, type Callable } from "@os-playground/agents";
 import { Schema } from "effect";
 
 import { threadOfSession, threadSessions } from "../channel-context";
 import { sendToChannel } from "../channel-session";
 import { callIntoThread } from "../channels";
-import { channel, fail, NO_CHANNEL, NO_THREAD, NOT_COORDINATOR, ok, reach, WIDER_CHANNEL, widerThanAudience } from "./channel";
+import { channel, fail, NO_CHANNEL, NO_THREAD, notCoordinator, ok, reach, roleOf, WIDER_CHANNEL, widerThanAudience } from "./channel";
 import { defineTool, type SystemTool } from "./registry";
 import { relayMark, relayOrStop } from "./relay-chain";
 
@@ -27,12 +27,6 @@ import { relayMark, relayOrStop } from "./relay-chain";
  *    지금의 채널 세션이 그 말을 받는다. `thread.send` 는 채널 · 스레드 번호를 입력으로 받아 재생에서 다시 부르지 않는다.
  */
 const text = Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(CHANNEL_MESSAGE_LIMIT)).annotate({ description: "전할 말. 받는 이가 그대로 읽는다. 무엇을 왜 묻거나 맡기는지 적는다" });
-
-/**
- * 거절 글이 코디네이터를 부르는 이름. 거절 글은 모델이 거의 그대로 사람에게 옮기는 화면 글이라 「코디네이터」 대신 채널의 역할 이름을 쓴다.
- * 팀 채널은 팀장, 프로젝트 채널은 진행 담당이다.
- */
-const roleOf = (scope: ChannelScope): string => (scope.kind === "team" ? "팀장" : "진행 담당");
 
 /** 이름이나 배포 번호로 구성원을 찾는다 */
 const named = (roster: ReadonlyArray<Callable>, name: string): Callable | undefined =>
@@ -60,7 +54,7 @@ export const threadSend = defineTool({
 
         if (info.coordinator === undefined || info.coordinator.instanceId !== caller.instanceId)
         {
-            return fail(NOT_COORDINATOR);
+            return fail(notCoordinator(info.scope));
         }
 
         if (await widerThanAudience(info, caller, config))
