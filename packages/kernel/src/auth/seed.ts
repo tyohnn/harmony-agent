@@ -1,0 +1,53 @@
+import type { MemberRole, Store, Tenant } from "@os-playground/agents";
+
+import { LOCAL_TENANT, LOCAL_USER } from "../config";
+import { hashPassword } from "./password";
+
+/**
+ * 로컬 어댑터의 시드: 조직 둘과 계정 둘(12단계). `npm run dev` 와 e2e 가 이 계정으로 바로 들어간다.
+ *
+ * | 계정 | 이메일 | 조직 |
+ * |---|---|---|
+ * | 나 | `me@playground.local` | Playground(소유자) · 이웃 조직(구성원) |
+ * | 이웃 | `neighbor@playground.local` | 이웃 조직(소유자) |
+ *
+ * ⚠ **비밀번호는 로컬 개발용이고 모두 같다(`SEED_PASSWORD`).** 로컬 어댑터는 Vercel 에서 켜지지 않으므로(`auth.ts`) 이 계정으로 배포한
+ *    창에 들어가는 길은 없다. 로그인 화면이 시드 계정을 단추로 보이는 것도 로컬 어댑터일 때뿐이다.
+ * ⚠ 다시 세워도 있던 계정과 구성원을 덮지 않는다. 다만 조직의 이름과 시드 구성원의 역할은 시드대로 맞춘다.
+ */
+export const NEIGHBOR_TENANT: Tenant = { id: "00000000-0000-4000-8000-000000000002", name: "이웃 조직" };
+
+export const NEIGHBOR_USER: { readonly id: string; readonly name: string } = { id: "00000000-0000-4000-8000-000000000102", name: "이웃" };
+
+export const SEED_PASSWORD = "playground";
+
+export interface SeedAccount
+{
+    readonly userId: string;
+    readonly email: string;
+    readonly name: string;
+    readonly memberships: ReadonlyArray<{ readonly tenant: Tenant; readonly role: MemberRole }>;
+}
+
+export const SEED_ACCOUNTS: ReadonlyArray<SeedAccount> = [
+    { userId: LOCAL_USER.id, email: "me@playground.local", name: LOCAL_USER.name, memberships: [{ tenant: LOCAL_TENANT, role: "owner" }, { tenant: NEIGHBOR_TENANT, role: "member" }] },
+    { userId: NEIGHBOR_USER.id, email: "neighbor@playground.local", name: NEIGHBOR_USER.name, memberships: [{ tenant: NEIGHBOR_TENANT, role: "owner" }] },
+];
+
+/** 시드의 조직 · 구성원 · 계정을 장부에 세운다. 서버가 뜰 때 로컬 어댑터면 한 번 부른다 */
+export const seedLocalAuth = async (store: Store, now: Date = new Date()): Promise<void> =>
+{
+    for (const account of SEED_ACCOUNTS)
+    {
+        for (const { tenant, role } of account.memberships)
+        {
+            await store.ensureTenant(tenant);
+            await store.ensureMember(tenant.id, { userId: account.userId, role, name: account.name });
+        }
+
+        if (await store.findLocalAccount(account.email) === undefined)
+        {
+            await store.ensureLocalAccount({ userId: account.userId, email: account.email, name: account.name, passwordHash: await hashPassword(SEED_PASSWORD), createdAt: now.toISOString() });
+        }
+    }
+};

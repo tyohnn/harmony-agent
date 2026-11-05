@@ -1,5 +1,10 @@
 export { installStore, kernelEnv, kernelFor, LOCAL_OWNER, LOCAL_TENANT, LOCAL_USER, localConfig, systemKernel } from "./config";
 export type { KernelConfig, KernelEnv, KernelMode } from "./config";
+export { authKind, chooseTenant, gate, kernelOf, prepareAuth, signIn, signOut } from "./auth/gate";
+export type { Authenticator, SignIn, TenantChoice } from "./auth/gate";
+export { hasSessionCookie, jarOf, LOCAL_SESSION_COOKIE, ORG_COOKIE, serializeCookie } from "./auth/cookies";
+export type { CookieJar, SetCookie } from "./auth/cookies";
+export { NEIGHBOR_TENANT, NEIGHBOR_USER, SEED_ACCOUNTS, SEED_PASSWORD } from "./auth/seed";
 export type { Upload } from "./attachments";
 export type { FileNode, FileRead } from "./files";
 export {

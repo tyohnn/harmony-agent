@@ -5,7 +5,8 @@
     "//": "Agent SDK 어댑터. 실물 세션과 녹취 재생을 같은 모양의 사건 흐름으로 내준다. 규약은 CLAUDE.md.",
     "type": "module",
     "exports": {
-        ".": "./src/index.ts"
+        ".": "./src/index.ts",
+        "./auth/cookies": "./src/auth/cookies.ts"
     },
     "scripts": {
         "typecheck": "tsc --noEmit",
