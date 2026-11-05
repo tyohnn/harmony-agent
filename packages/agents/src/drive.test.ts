@@ -125,10 +125,12 @@ describe("드라이브 공간의 판정", () =>
         expect(canRead(roster, user("민지"), legacySpace)).toBe(false);
     });
 
-    it("없는 팀이나 프로젝트의 공간은 소유자 말고는 아무도 읽지 못한다", () =>
+    it("없는 팀이나 프로젝트의 공간은 소유자도 읽거나 쓰지 못한다. 없는 공간에 쓰면 아무도 찾지 못하는 파일이 남는다", () =>
     {
         expect(canRead(roster, user("민지"), { kind: "team", teamId: "ghost" })).toBe(false);
         expect(canRead(roster, agent("카피"), { kind: "project", projectId: "ghost" })).toBe(false);
+        expect(canRead(roster, user("주환"), { kind: "team", teamId: "ghost" })).toBe(false);
+        expect(canWrite(roster, user("주환"), { kind: "project", projectId: "ghost" })).toBe(false);
     });
 });
 

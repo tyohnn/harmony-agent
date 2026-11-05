@@ -112,6 +112,20 @@ const isOwner = (roster: Roster, actor: Actor): boolean =>
 
 const teamOf = (roster: Roster, teamId: string): Team | undefined => roster.teams.find((team) => team.id === teamId);
 
+/** 그 범위가 가리키는 팀이나 프로젝트가 명부에 있는가. 조직의 공용 공간은 늘 있다 */
+const exists = (roster: Roster, space: SpaceScope): boolean =>
+{
+    switch (space.kind)
+    {
+        case "org":
+            return true;
+        case "team":
+            return teamOf(roster, space.teamId) !== undefined;
+        case "project":
+            return roster.projects.some((project) => project.id === space.projectId);
+    }
+};
+
 const participates = (roster: Roster, projectId: string, actor: Actor): boolean =>
 {
     const project = roster.projects.find((row) => row.id === projectId);
@@ -125,11 +139,11 @@ const participates = (roster: Roster, projectId: string, actor: Actor): boolean 
  * - 공용 공간: 조직의 사람과 에이전트 모두.
  * - 팀 공간: 그 팀의 팀원. 함께 프로젝트를 하는 다른 팀은 읽지 못한다.
  * - 프로젝트 공간: 참여한 모든 팀의 팀원 · 초대받은 이 · 진행 담당.
- * - 조직의 소유자는 모든 공간을 읽는다.
+ * - 조직의 소유자는 모든 공간을 읽는다. 명부에 없는 팀이나 프로젝트의 공간은 소유자도 읽지 못한다.
  */
 export const canRead = (roster: Roster, actor: Actor, space: SpaceScope): boolean =>
 {
-    if (!inOrg(roster, actor))
+    if (!inOrg(roster, actor) || !exists(roster, space))
     {
         return false;
     }
