@@ -1,0 +1,129 @@
+import { Result, Schema } from "effect";
+
+import type { KernelConfig } from "../config";
+
+/**
+ * 시스템 도구의 장부(10c). 에이전트가 세션 안에서 부르는 OS 의 도구다. 커널 프로세스 안의 MCP 서버(`os`)로 붙고, 모델에게는
+ * `mcp__os__<묶음>_<동작>` 으로 보인다(`docs/decisions/2026-11-05-시스템-도구는-SDK-의-프로세스-안-MCP-서버로-붙이고-채널-요약은-드라이브에-둔다.md`).
+ *
+ * ⚠ **도구 하나는 이름 · 한국어 설명 · Effect Schema 입력 · 누구에게 주는지 · 읽기만 하는지 · 처리기다.** 이 파일은 그 모양과
+ *    고르는 규칙만 들고 SDK 와 zod 를 모른다. SDK 에 넘기는 일은 `sdk.ts` 한 곳이 한다.
+ * ⚠ **새 도구 묶음은 이 파일을 고치지 않고 더한다.** 묶음의 파일에서 `defineTool` 로 도구를 만들고 `index.ts` 의 `SYSTEM_TOOLS`
+ *    에 한 줄을 더한다. 채널 도구(`channel.read` · `channel.search` · `thread.open` · `summary.update`)가 그 자리다.
+ * ⚠ **처리기는 세션을 연 배포의 자격으로 부른다.** 부른 이(`ToolCaller`)는 세션과 그 세션을 연 배포이고, 판정은 처리기가 부르는
+ *    커널 API(드라이브 · 채널)가 도메인의 판정 하나로 한다. 장부의 `access` 는 도구를 보여 줄지만 정하는 문이다.
+ * ⚠ 들어온 값은 SDK 의 zod 검사를 지났어도 `call` 이 Effect Schema 로 다시 확인한다. zod 의 모양은 Effect Schema 에서 옮겨 만들
+ *    뿐이고 검증의 정본은 Effect Schema 다.
+ */
+export const OS_SERVER = "os";
+
+/** 시스템 도구를 부른 이. 배포가 연 세션이다. 배포 없이 연 세션에는 시스템 도구를 주지 않는다 */
+export interface ToolCaller
+{
+    readonly sessionId: string;
+    readonly instanceId: string;
+}
+
+/**
+ * 도구를 누구에게 주나. `deployment` 는 배포가 연 세션 모두이고, `coordinator` 는 팀장이나 진행 담당인 배포의 세션뿐이다.
+ * 어느 채널의 코디네이터인지는 처리기가 부를 때마다 다시 판정한다.
+ */
+export type ToolAccess = "deployment" | "coordinator";
+
+/** 도구를 고를 때 보는 배포의 처지 */
+export interface ToolStanding
+{
+    readonly coordinator: boolean;
+}
+
+/** 처리기의 답. 성공이면 모델에 줄 JSON 객체를, 실패면 모델이 읽고 고칠 수 있는 한국어 글을 싣는다 */
+export type ToolOutcome =
+    | { readonly ok: true; readonly data: Readonly<Record<string, unknown>> }
+    | { readonly ok: false; readonly message: string };
+
+/** 도구의 입력. 칸이 있는 Effect Schema 의 Struct 하나이고, 확인하는 데 바깥 서비스가 필요 없어야 한다 */
+export type ToolInput = Schema.Struct<Schema.Struct.Fields> & Schema.ConstraintDecoder<unknown>;
+
+/** 도구 하나를 정할 때 적는 것 */
+export interface ToolSpec<Input extends ToolInput>
+{
+    /** 소문자 `묶음.동작` 꼴(`drive.write`). MCP 에는 점을 밑줄로 바꿔 넘긴다 */
+    readonly name: string;
+    /** 모델이 읽는 설명. 무엇을 하고, 무엇을 돌려주고, 언제 실패하는지 적는다 */
+    readonly description: string;
+    readonly input: Input;
+    readonly access: ToolAccess;
+    /** 읽기만 하는 도구는 묻지 않고 돈다. 쓰는 도구는 세션의 권한 방식(자동 · 승인 요청)을 따른다 */
+    readonly readOnly: boolean;
+    /** 되돌릴 수 없는 일을 하는가. 판을 남기는 쓰기는 되돌릴 수 있으므로 기본은 아니다 */
+    readonly destructive?: boolean;
+    readonly run: (input: Input["Type"], caller: ToolCaller, config: KernelConfig) => Promise<ToolOutcome>;
+}
+
+/** 장부에 오른 도구. 입력의 타입을 지우고, 들어온 값을 다시 확인한 뒤 처리기를 부르는 `call` 을 든다 */
+export interface SystemTool
+{
+    readonly name: string;
+    readonly description: string;
+    /** 입력의 모양. SDK 어댑터가 이것으로 JSON Schema 와 zod 를 만든다 */
+    readonly input: ToolInput;
+    readonly access: ToolAccess;
+    readonly readOnly: boolean;
+    readonly destructive: boolean;
+    readonly call: (raw: unknown, caller: ToolCaller, config: KernelConfig) => Promise<ToolOutcome>;
+}
+
+const messageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error));
+
+export const defineTool = <Input extends ToolInput>(spec: ToolSpec<Input>): SystemTool =>
+{
+    const decode = Schema.decodeUnknownResult(spec.input);
+
+    return {
+        name: spec.name,
+        description: spec.description,
+        input: spec.input,
+        access: spec.access,
+        readOnly: spec.readOnly,
+        destructive: spec.destructive ?? false,
+        call: async (raw, caller, config) =>
+        {
+            const decoded = decode(raw);
+
+            if (Result.isFailure(decoded))
+            {
+                return { ok: false, message: `입력이 맞지 않아요. ${decoded.failure.message}` };
+            }
+
+            // ⚠ 처리기가 던져도 세션은 멈추지 않는다. 모델이 실패를 읽고 다른 길을 고른다
+            return spec.run(decoded.success, caller, config).catch((error: unknown): ToolOutcome => ({ ok: false, message: `도구가 실패했어요: ${messageOf(error)}` }));
+        },
+    };
+};
+
+/** MCP 의 도구 이름. 모델 API 의 도구 이름에는 점을 쓰지 못한다 */
+export const mcpToolName = (name: string): string => name.replace(/\./g, "_");
+
+/** 모델과 클로드 코드가 보는 이름. 권한 규칙(`allowedTools`)과 훅의 `tool_name` 도 이 이름이다 */
+export const sdkToolName = (name: string): string => `mcp__${OS_SERVER}__${mcpToolName(name)}`;
+
+const NAME = /^[a-z]+(\.[a-z]+(_[a-z]+)*)+$/;
+
+/** 모델 API 가 받는 도구 이름의 최대 길이 */
+const NAME_LIMIT = 64;
+
+/** 장부가 지킬 것: 이름의 꼴, MCP 이름이 겹치지 않는지, 모델이 보는 이름의 길이. 빈 목록이면 맞는 장부다 */
+export const catalogIssues = (tools: ReadonlyArray<Pick<SystemTool, "name">>): ReadonlyArray<string> =>
+    tools.flatMap((tool, index) => [
+        ...(NAME.test(tool.name) ? [] : [`이름이 규칙에 맞지 않는다: ${tool.name}`]),
+        ...(tools.slice(0, index).some((earlier) => mcpToolName(earlier.name) === mcpToolName(tool.name)) ? [`이름이 겹친다: ${mcpToolName(tool.name)}`] : []),
+        ...(sdkToolName(tool.name).length > NAME_LIMIT ? [`이름이 64자를 넘는다: ${sdkToolName(tool.name)}`] : []),
+    ]);
+
+/** 그 배포의 세션에 줄 도구 */
+export const toolsFor = (tools: ReadonlyArray<SystemTool>, standing: ToolStanding): ReadonlyArray<SystemTool> =>
+    tools.filter((tool) => tool.access === "deployment" || standing.coordinator);
+
+/** 묻지 않고 돌릴 도구의 이름. 읽기만 하는 도구뿐이다 */
+export const autoAllowed = (tools: ReadonlyArray<SystemTool>): ReadonlyArray<string> =>
+    tools.filter((tool) => tool.readOnly).map((tool) => sdkToolName(tool.name));
