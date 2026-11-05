@@ -1,0 +1,218 @@
+import type { CloudConfig, Computer, ComputerHostKind, ComputerSpec, ComputerStatus, Environment, EnvironmentSpec, NewEnvironment, Store } from "@os-playground/agents";
+
+import { iso, type Database } from "./postgres-db";
+
+/**
+ * Postgres 장부의 환경과 배포의 컴퓨터(13단계). `postgres-store.ts` 가 같은 풀(`postgres-db.ts`)을 넘겨 이 메서드들을 장부에 펼친다.
+ * 배포 · 세션이 환경을 가리키는 칸은 `postgres-instances.ts` 와 `postgres-store.ts` 가 읽고 쓴다.
+ *
+ * ⚠ 모든 질의가 tenant_id 로 좁힌다. RLS 는 모두 거절이라 누가 무엇을 보는지는 여기서 정한다.
+ * ⚠ 기본 환경은 부분 유일 색인 `environment_default` 가 조직마다 하나로 지킨다. 둘이 함께 세워도 하나만 들어간다(`on conflict do nothing`).
+ * ⚠ 지우기는 환경 행을 `for update` 로 잡고 가리키는 배포 · 세션을 센다. 그사이 고용이 같은 환경을 가리키면 외래 키가 한 번 더 막는다.
+ */
+interface EnvironmentRow
+{
+    id: string;
+    tenant_id: string;
+    name: string;
+    description: string | null;
+    config: CloudConfig;
+    computer: ComputerSpec;
+    is_default: boolean;
+    created_at: Date;
+    updated_at: Date;
+    archived_at: Date | null;
+}
+
+interface ComputerRow
+{
+    deployment_id: string;
+    tenant_id: string;
+    environment_id: string;
+    host: ComputerHostKind;
+    location: string;
+    status: ComputerStatus;
+    spec: EnvironmentSpec;
+    booted_at: Date;
+    updated_at: Date;
+}
+
+const toEnvironment = (row: EnvironmentRow): Environment => ({
+    id: row.id,
+    tenantId: row.tenant_id,
+    name: row.name,
+    ...(row.description === null ? {} : { description: row.description }),
+    config: row.config,
+    computer: row.computer,
+    isDefault: row.is_default,
+    createdAt: iso(row.created_at),
+    updatedAt: iso(row.updated_at),
+    ...(row.archived_at === null ? {} : { archivedAt: iso(row.archived_at) }),
+});
+
+const toComputer = (row: ComputerRow): Computer => ({
+    tenantId: row.tenant_id,
+    deploymentId: row.deployment_id,
+    environmentId: row.environment_id,
+    host: row.host,
+    location: row.location,
+    status: row.status,
+    spec: row.spec,
+    bootedAt: iso(row.booted_at),
+    updatedAt: iso(row.updated_at),
+});
+
+type EnvironmentMethods =
+    | "createEnvironment" | "ensureDefaultEnvironment" | "defaultEnvironment" | "getEnvironment" | "listEnvironments" | "updateEnvironment" | "archiveEnvironment" | "deleteEnvironment"
+    | "saveComputer" | "getComputer";
+
+const INSERT = `insert into os.environment (id, tenant_id, name, description, config, computer, is_default, created_at, updated_at)`;
+
+const values = (tenantId: string, environment: NewEnvironment): ReadonlyArray<unknown> =>
+    [environment.id, tenantId, environment.name, environment.description ?? null, JSON.stringify(environment.config), JSON.stringify(environment.computer), environment.now];
+
+export const postgresEnvironments = ({ rows, transaction }: Database): Pick<Store, EnvironmentMethods> =>
+{
+    const defaultOf = async (tenantId: string): Promise<Environment | undefined> =>
+    {
+        const [row] = await rows<EnvironmentRow>("select * from os.environment where tenant_id = $1 and is_default", [tenantId]);
+
+        return row === undefined ? undefined : toEnvironment(row);
+    };
+
+    return {
+        createEnvironment: async (tenantId, environment) =>
+        {
+            const [row] = await rows<EnvironmentRow>(`${INSERT} values ($1, $2, $3, $4, $5, $6, false, $7, $7) returning *`, values(tenantId, environment));
+
+            if (row === undefined)
+            {
+                throw new Error("환경을 만들지 못했어요");
+            }
+
+            return toEnvironment(row);
+        },
+        ensureDefaultEnvironment: async (tenantId, environment) =>
+        {
+            await rows(`${INSERT} select $1, $2, $3, $4, $5, $6, true, $7, $7 where not exists (select 1 from os.environment where tenant_id = $2 and is_default) on conflict do nothing`, values(tenantId, environment));
+
+            const found = await defaultOf(tenantId);
+
+            if (found === undefined)
+            {
+                throw new Error("기본 환경을 세우지 못했어요");
+            }
+
+            return found;
+        },
+        defaultEnvironment: defaultOf,
+        getEnvironment: async (tenantId, id) =>
+        {
+            const [row] = await rows<EnvironmentRow>("select * from os.environment where tenant_id = $1 and id = $2", [tenantId, id]);
+
+            return row === undefined ? undefined : toEnvironment(row);
+        },
+        listEnvironments: async (tenantId) =>
+            (await rows<EnvironmentRow>("select * from os.environment where tenant_id = $1 order by created_at, id", [tenantId])).map(toEnvironment),
+        updateEnvironment: async (tenantId, id, patch, now) =>
+        {
+            const [row] = await rows<EnvironmentRow>(
+                `update os.environment set
+                     name = coalesce($3, name),
+                     description = case when $4::boolean then $5::text else description end,
+                     config = coalesce($6::jsonb, config),
+                     computer = coalesce($7::jsonb, computer),
+                     updated_at = $8
+                 where tenant_id = $1 and id = $2 and archived_at is null
+                 returning *`,
+                [
+                    tenantId,
+                    id,
+                    patch.name ?? null,
+                    patch.description !== undefined,
+                    patch.description ?? null,
+                    patch.config === undefined ? null : JSON.stringify(patch.config),
+                    patch.computer === undefined ? null : JSON.stringify(patch.computer),
+                    now,
+                ],
+            );
+
+            if (row !== undefined)
+            {
+                return toEnvironment(row);
+            }
+
+            const [kept] = await rows<{ id: string }>("select id from os.environment where tenant_id = $1 and id = $2", [tenantId, id]);
+
+            return kept === undefined ? undefined : "archived";
+        },
+        archiveEnvironment: async (tenantId, id, now) =>
+        {
+            const [row] = await rows<EnvironmentRow>(
+                `update os.environment set archived_at = coalesce(archived_at, $3), updated_at = case when archived_at is null then $3 else updated_at end
+                 where tenant_id = $1 and id = $2 and not is_default
+                 returning *`,
+                [tenantId, id, now],
+            );
+
+            if (row !== undefined)
+            {
+                return toEnvironment(row);
+            }
+
+            const [kept] = await rows<{ id: string }>("select id from os.environment where tenant_id = $1 and id = $2", [tenantId, id]);
+
+            return kept === undefined ? undefined : "default";
+        },
+        deleteEnvironment: async (tenantId, id) => transaction(async (client) =>
+        {
+            const found = (await client.query<{ is_default: boolean }>("select is_default from os.environment where tenant_id = $1 and id = $2 for update", [tenantId, id])).rows[0];
+
+            if (found === undefined)
+            {
+                return undefined;
+            }
+
+            if (found.is_default)
+            {
+                return "default" as const;
+            }
+
+            const used = (await client.query<{ used: boolean }>(
+                `select exists (select 1 from os.instance where tenant_id = $1 and environment_id = $2)
+                     or exists (select 1 from os.session where tenant_id = $1 and environment_id = $2) as used`,
+                [tenantId, id],
+            )).rows[0]?.used ?? true;
+
+            if (used)
+            {
+                return "in_use" as const;
+            }
+
+            await client.query("delete from os.environment where tenant_id = $1 and id = $2", [tenantId, id]);
+
+            return "deleted" as const;
+        }),
+
+        saveComputer: async (tenantId, computer) =>
+        {
+            const [row] = await rows<ComputerRow>(
+                `insert into os.computer (deployment_id, tenant_id, environment_id, host, location, status, spec, booted_at, updated_at)
+                 select id, tenant_id, $3, $4, $5, $6, $7, $8, $9 from os.instance where tenant_id = $1 and id = $2
+                 on conflict (deployment_id) do update set
+                     environment_id = excluded.environment_id, host = excluded.host, location = excluded.location, status = excluded.status,
+                     spec = excluded.spec, booted_at = excluded.booted_at, updated_at = excluded.updated_at
+                 returning *`,
+                [tenantId, computer.deploymentId, computer.environmentId, computer.host, computer.location, computer.status, JSON.stringify(computer.spec), computer.bootedAt, computer.updatedAt],
+            );
+
+            return row === undefined ? undefined : toComputer(row);
+        },
+        getComputer: async (tenantId, deploymentId) =>
+        {
+            const [row] = await rows<ComputerRow>("select * from os.computer where tenant_id = $1 and deployment_id = $2", [tenantId, deploymentId]);
+
+            return row === undefined ? undefined : toComputer(row);
+        },
+    };
+};

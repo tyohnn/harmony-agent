@@ -2,9 +2,11 @@ import type { AppCall, AppCredential, AppGrant, AppSubscription, AppWake, AppWak
 import type { RecordingEntry, RecordingHeader } from "@os-playground/session";
 
 import type { ChannelMessage, ChannelScope } from "./channel";
+import type { Computer, NewComputer } from "./computer";
 import type { Agent, AgentConfig, AgentVersion } from "./definition";
 import type { DeploymentRun, DeploymentStatus, HookTarget, NewRun, PausedReason, RunOutcome } from "./deployment";
 import type { DriveEntry, DriveFile, DriveSpace, FileAuthor, FileVersion, SpaceScope } from "./drive";
+import type { CloudConfig, ComputerSpec, Environment, EnvironmentDraft } from "./environment";
 import type { NewNotification, Notification } from "./inbox";
 import type { Memory, MemoryActor, MemoryStore, MemoryVersion } from "./memory";
 import type { Actor, Member, ProjectStaffing, Team } from "./team";
@@ -12,7 +14,7 @@ import type { TeamTemplate, Template, TemplateRecord, TemplateVersion } from "./
 
 /**
  * 장부의 포트. 커널이 세션 · 사건 · 프로젝트 · 정의 · 인스턴스 · 메모리, 그리고 조직의 사람 · 팀 · 드라이브 · 팀 템플릿 · 앱의 동의와 한 일 ·
- * 받은편지함을 읽고 쓰는 연산이다.
+ * 받은편지함 · 환경과 배포의 컴퓨터를 읽고 쓰는 연산이다.
  *
  * ⚠ **연산마다 메서드 하나다.** 구현은 셋이다: 메모리(`memoryStore`, 테스트의 기준), 파일(`.sessions/`, DB 없이 도는 개발),
  *    Postgres(Supabase). 계약 테스트 한 벌(`./contract`)이 셋을 함께 잰다.
@@ -40,6 +42,11 @@ export interface SessionRecord
     readonly agentVersion?: number;
     /** 채널 스레드의 세션이면 그 스레드의 뿌리 메시지. 세션은 (스레드, 배포)마다 하나다 */
     readonly threadId?: string;
+    /**
+     * 세션이 돈 환경(Managed Agents 의 `environment_id`). 배포가 연 세션은 그 배포의 환경을, 배포 없는 세션은 조직의 기본 환경을 적는다.
+     * 13단계 전에 연 세션은 마이그레이션이 기본 환경으로 채웠고, 파일 장부의 옛 줄에는 없다
+     */
+    readonly environmentId?: string;
     readonly createdAt: string;
     readonly updatedAt: string;
 }
@@ -113,6 +120,11 @@ export interface Instance
     /** 웹훅이 오면 새 세션을 열지, 마지막 세션에 이어 말할지 */
     readonly hookTarget: HookTarget;
     readonly name: string;
+    /**
+     * 배포가 가리키는 환경. 컴퓨터의 규격이다. 같은 정의라도 배포마다 다른 환경을 줄 수 있다(에이전트는 환경을 가리키지 않는다).
+     * 비었으면 조직의 기본 환경이다(파일 장부의 옛 줄 · 환경 없이 고용한 줄)
+     */
+    readonly environmentId?: string;
     /** 인스턴스의 홈 폴더. 세션마다 새로 펼치지 않고 같은 폴더에서 일한다 */
     readonly home: string;
     readonly memoryStoreId: string;
@@ -128,6 +140,20 @@ export interface InstancePatch
     /** `null` 이면 까닭을 지운다 */
     readonly pausedReason?: PausedReason | null;
     readonly hookTarget?: HookTarget;
+    /** 가리킬 환경을 바꾼다. 그 테넌트의 보관하지 않은 환경이어야 한다 */
+    readonly environmentId?: string;
+}
+
+/** 환경을 만들 때 받는 칸 */
+export type NewEnvironment = EnvironmentDraft & { readonly id: string; readonly now: string };
+
+/** 환경의 고칠 칸. 받은 칸만 바꾼다. 설명을 `null` 로 주면 지운다 */
+export interface EnvironmentPatch
+{
+    readonly name?: string;
+    readonly description?: string | null;
+    readonly config?: CloudConfig;
+    readonly computer?: ComputerSpec;
 }
 
 export interface Store
@@ -215,10 +241,35 @@ export interface Store
     setTeamTemplate(tenantId: string, link: Omit<TeamTemplate, "tenantId">): Promise<TeamTemplate | undefined>;
     getTeamTemplate(tenantId: string, teamId: string): Promise<TeamTemplate | undefined>;
 
+    /**
+     * 환경(13단계). Managed Agents 의 Environment 처럼 따로 있는 객체이고 배포 · 세션이 가리킨다. 버전이 없어서 고치면 그 자리에서 바뀐다.
+     * 목록은 만든 차례다
+     */
+    createEnvironment(tenantId: string, environment: NewEnvironment): Promise<Environment>;
+    /** 조직의 기본 환경을 세운다. 이미 있으면 받은 칸은 버리고 있던 것을 돌려준다. 조직마다 하나다 */
+    ensureDefaultEnvironment(tenantId: string, environment: NewEnvironment): Promise<Environment>;
+    defaultEnvironment(tenantId: string): Promise<Environment | undefined>;
+    getEnvironment(tenantId: string, id: string): Promise<Environment | undefined>;
+    listEnvironments(tenantId: string): Promise<ReadonlyArray<Environment>>;
+    /** 받은 칸만 바꾸고 고친 때를 적는다. 보관한 환경은 읽기만 해서 `archived` 다 */
+    updateEnvironment(tenantId: string, id: string, patch: EnvironmentPatch, now: string): Promise<Environment | "archived" | undefined>;
+    /** 보관한다. 이미 보관했으면 처음 보관한 때를 둔다. 기본 환경은 보관하지 못해 `default` 다 */
+    archiveEnvironment(tenantId: string, id: string, now: string): Promise<Environment | "default" | undefined>;
+    /** 지운다. 가리키는 배포나 세션이 있으면 `in_use`, 기본 환경이면 `default` 다(Managed Agents 는 가리키는 세션이 없을 때만 지운다) */
+    deleteEnvironment(tenantId: string, id: string): Promise<"deleted" | "in_use" | "default" | undefined>;
+
+    /** 배포의 컴퓨터를 적는다. 배포마다 한 줄이라 다시 적으면 바꾼다. 그 테넌트에 없는 배포면 `undefined` 다 */
+    saveComputer(tenantId: string, computer: NewComputer): Promise<Computer | undefined>;
+    getComputer(tenantId: string, deploymentId: string): Promise<Computer | undefined>;
+
+    /** 환경을 적었으면 그 테넌트의 보관하지 않은 환경이어야 고용한다. 아니면 `undefined` 다 */
     hire(tenantId: string, instance: NewInstance): Promise<Instance | undefined>;
     getInstance(tenantId: string, id: string): Promise<Instance | undefined>;
     listInstances(tenantId: string, agentId?: string): Promise<ReadonlyArray<Instance>>;
-    /** 상태 · 까닭 · 웹훅이 이을 곳을 바꾼다. 상태를 주면 그 시각을 적는다. 보관한 배포는 바꾸지 않고 `archived` 를 돌려준다 */
+    /**
+     * 상태 · 까닭 · 웹훅이 이을 곳 · 환경을 바꾼다. 상태를 주면 그 시각을 적는다. 보관한 배포는 바꾸지 않고 `archived` 를 돌려준다.
+     * 그 테넌트의 보관하지 않은 환경이 아니면 바꾸지 않고 `undefined` 다
+     */
     updateInstance(tenantId: string, id: string, patch: InstancePatch, now: string): Promise<Instance | "archived" | undefined>;
 
     /** 실행을 시작으로 잡는다. 같은 배포의 같은 예약 시각이나 같은 웹훅 사건 번호가 이미 있으면 잡지 않고 `undefined` 다 */

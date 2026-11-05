@@ -1,6 +1,7 @@
 import pg from "pg";
 import { afterAll, describe, expect, it } from "vitest";
 
+import { defaultEnvironmentDraft } from "@os-playground/agents";
 import { storeContract } from "@os-playground/agents/contract";
 import { SEO_GEO_TEAM } from "@os-playground/agents/testing/seo-geo-team";
 
@@ -100,8 +101,23 @@ describe.skipIf(url === undefined)("Postgres", () =>
 
         await client.end();
 
-        expect(tables.map((table) => table.name)).toEqual(expect.arrayContaining(["team", "team_member", "project_team", "project_invitee", "drive_space", "drive_file", "drive_file_version", "template", "template_version", "team_template", "app_grant", "app_call", "notification", "app_wake", "app_credential"]));
+        expect(tables.map((table) => table.name)).toEqual(expect.arrayContaining(["team", "team_member", "project_team", "project_invitee", "drive_space", "drive_file", "drive_file_version", "template", "template_version", "team_template", "app_grant", "app_call", "notification", "app_wake", "app_credential", "environment", "computer"]));
         expect(tables.filter((table) => !table.secured || !table.denies || table.anon || table.authenticated || !table.server).map((table) => table.name)).toEqual([]);
+    });
+
+    it("세션은 다른 테넌트의 환경을 가리키지 못한다: 외래 키 (environment_id, tenant_id) 가 막는다", async () =>
+    {
+        const store = await fresh();
+        const mine = "00000000-0000-4000-8000-0000000000f1";
+        const theirs = "00000000-0000-4000-8000-0000000000f2";
+
+        await store.ensureTenant({ id: mine, name: "가" });
+        await store.ensureTenant({ id: theirs, name: "나" });
+
+        const elsewhere = await store.createEnvironment(theirs, { ...defaultEnvironmentDraft(), name: "남의 환경", id: crypto.randomUUID(), now: "2026-11-05T00:00:00.000Z" });
+        const header = { kind: "header", version: 1, prompt: "p", model: "m", recordedAt: "2026-11-05T00:00:00.000Z", sdkVersion: "0" } as const;
+
+        await expect(store.createSession({ id: crypto.randomUUID(), tenantId: mine, header, createdAt: "2026-11-05T00:00:00.000Z", environmentId: elsewhere.id })).rejects.toThrow(/session_environment/);
     });
 
     it("덧붙이기만 하는 표(세션의 사건 · 드라이브 파일의 판 · 템플릿의 버전 · 앱이 한 일)는 고치지 못한다", async () =>

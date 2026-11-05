@@ -2,9 +2,11 @@ import type { AppCall, AppCredential, AppGrant, AppSubscription, AppWake } from 
 import type { RecordingEntry } from "@os-playground/session";
 
 import type { ChannelMessage } from "./channel";
+import type { Computer } from "./computer";
 import type { Agent, AgentVersion } from "./definition";
 import type { DeploymentRun } from "./deployment";
 import type { DriveFile, DriveSpace, FileVersion } from "./drive";
+import type { Environment } from "./environment";
 import type { Notification } from "./inbox";
 import type { Memory, MemoryStore, MemoryVersion } from "./memory";
 import type { Instance, Project, SessionRecord, Tenant } from "./store";
@@ -70,6 +72,11 @@ export interface LedgerState
 
     /** `<테넌트>/<앱>` 마다 앱의 자격 증명(7b-2). 토큰은 봉인한 글로만 둔다 */
     appCredentials: Record<string, AppCredential>;
+
+    /** 번호마다 환경(13단계) */
+    environments: Record<string, Environment>;
+    /** 배포 번호마다 그 배포의 컴퓨터. 어느 설정으로 떴는지를 든다 */
+    computers: Record<string, Computer>;
 }
 
 export interface LedgerHooks
@@ -109,6 +116,8 @@ export const emptyLedger = (): LedgerState => ({
     notifications: {},
     appWakes: {},
     appCredentials: {},
+    environments: {},
+    computers: {},
 });
 
 /** 표에서 번호로 찾되 그 테넌트의 행만 돌려준다. 다른 테넌트의 행은 없는 것으로 답한다 */

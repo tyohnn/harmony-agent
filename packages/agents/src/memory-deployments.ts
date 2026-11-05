@@ -1,5 +1,6 @@
 import type { DeploymentRun } from "./deployment";
 import { ofTenant, type LedgerState } from "./ledger";
+import { usableEnvironment } from "./memory-environments";
 import type { Instance, Store } from "./store";
 
 export type DeploymentLedger = Pick<Store, "updateInstance" | "startRun" | "settleRun" | "listRuns" | "setHookSecret" | "getHookSecret">;
@@ -8,7 +9,7 @@ export type DeploymentLedger = Pick<Store, "updateInstance" | "startRun" | "sett
  * 메모리 장부의 배포 깨우기(8단계): 상태 바꾸기, 실행 기록, 들어오는 웹훅의 비밀. 고용 · 읽기는 `memory-store.ts` 에 있다.
  *
  * ⚠ 같은 배포의 같은 예약 시각과 같은 웹훅 사건 번호는 한 번만 실행으로 잡는다. Postgres 의 부분 유일 색인과 같은 규칙이다.
- * ⚠ 보관한 배포는 바꾸지 않고 `archived` 를 돌려준다.
+ * ⚠ 보관한 배포는 바꾸지 않고 `archived` 를 돌려준다. 그 테넌트의 보관하지 않은 환경이 아니면 바꾸지 않고 `undefined` 다.
  */
 export const memoryDeployments = (state: LedgerState, save: () => void): DeploymentLedger => ({
     updateInstance: async (tenantId, id, patch, now) =>
@@ -20,6 +21,11 @@ export const memoryDeployments = (state: LedgerState, save: () => void): Deploym
             return found === undefined ? undefined : "archived";
         }
 
+        if (patch.environmentId !== undefined && !usableEnvironment(state, tenantId, patch.environmentId))
+        {
+            return undefined;
+        }
+
         const { pausedReason: _cleared, ...rest } = found;
         const reason = patch.pausedReason === undefined ? found.pausedReason : (patch.pausedReason ?? undefined);
         const next: Instance = {
@@ -27,6 +33,7 @@ export const memoryDeployments = (state: LedgerState, save: () => void): Deploym
             ...(reason === undefined ? {} : { pausedReason: reason }),
             ...(patch.status === undefined ? {} : { status: patch.status, statusChangedAt: now }),
             ...(patch.hookTarget === undefined ? {} : { hookTarget: patch.hookTarget }),
+            ...(patch.environmentId === undefined ? {} : { environmentId: patch.environmentId }),
         };
 
         state.instances[id] = next;
