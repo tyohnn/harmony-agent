@@ -10,10 +10,11 @@ import { ensureTenant, readConfig, type KernelConfig, type KernelMode } from "./
 import { definitionOptions, pullMemory, pushMemory } from "./instances";
 import { runReal } from "./real";
 import { findRecording, openRecorder } from "./recordings";
+import { briefingFor } from "./channel-briefing";
 import { bindingOf, contextOf, live, loadSession, persister, placesOf, sdkVersion, type LiveSession, type PreparedMessage, type QueuedItem, type TurnHandle } from "./registry";
 import { runReplay } from "./replay";
 import type { RunContext } from "./run";
-import { systemTurn } from "./system-tools/turn";
+import { systemToolNames, systemTurn } from "./system-tools/turn";
 import { prepareWorkspace } from "./workspace";
 
 /**
@@ -29,6 +30,8 @@ import { prepareWorkspace } from "./workspace";
  * ⚠ **실물 차례는 설치한 앱의 MCP 서버를 함께 넘긴다**(`app-turn.ts`). 화면이 붙여 둔 문맥은 사람의 말을 내기 전에 모아 그 차례의
  *    모델 입력 앞에 붙인다. 사람의 말(`user.said`)은 그대로라 재생도 같은 말로 차례를 맞춘다.
  * ⚠ **배포가 연 세션의 실물 차례에는 시스템 도구의 `os` 서버를 붙인다**(`system-tools/turn.ts`). 배포 없이 연 세션에는 붙이지 않는다.
+ * ⚠ **채널 스레드의 세션이면 차례마다 브리핑을 짓는다**(`channel-briefing.ts`). 첫 차례는 채널 · 캔버스 · 요약 · 스레드의 지금까지,
+ *    다음 차례는 그 뒤 다른 세션에 새로 온 말이다. `channel.briefed` 로 남기고 실물 차례의 모델 입력 맨 앞에 붙인다.
  */
 export interface OutgoingMessage
 {
@@ -113,6 +116,18 @@ const runTurn = (session: LiveSession, config: KernelConfig, message: PreparedMe
             await pullMemory(instance.record, config);
         }
 
+        const briefing = instance === undefined ? undefined : await briefingFor(session, await systemToolNames(instance.record.id, config), config).catch((error: unknown) =>
+        {
+            console.error(`[kernel] 채널 브리핑을 짓지 못했어요(${session.id})`, error);
+
+            return undefined;
+        });
+
+        if (briefing !== undefined)
+        {
+            context.emit({ kind: "channel.briefed", mode: briefing.mode, text: briefing.text, tokens: briefing.tokens, cut: [...briefing.cut] });
+        }
+
         if (session.mode === "replay")
         {
             await replayTurn(session, config, context, index);
@@ -146,6 +161,7 @@ const runTurn = (session: LiveSession, config: KernelConfig, message: PreparedMe
             ...(instance?.record.budgetUsd === undefined ? {} : { budgetUsd: instance.record.budgetUsd }),
             ...(apps.length === 0 && appContext.length === 0 ? {} : { apps: { servers: turnApps.servers, allowedTools: turnApps.allowedTools, context: appContext } }),
             ...(system === undefined ? {} : { system }),
+            ...(briefing === undefined ? {} : { briefing: briefing.text }),
             onInterrupt: (interrupt) =>
             {
                 handle.interrupt = async () =>

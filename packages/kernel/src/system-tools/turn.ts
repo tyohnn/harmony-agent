@@ -22,6 +22,18 @@ export interface SystemTurn
     readonly tools: ReadonlyArray<string>;
 }
 
+/** 그 배포의 세션에 줄 도구. 코디네이터만 쓰는 도구는 팀장 · 진행 담당에게만 준다 */
+const grantedTools = async (instanceId: string, config: KernelConfig, tools: ReadonlyArray<SystemTool>): Promise<ReadonlyArray<SystemTool>> =>
+{
+    const [teams, projects] = await Promise.all([config.store.listTeams(config.tenantId), config.store.listProjects(config.tenantId)]);
+
+    return toolsFor(tools, { coordinator: isCoordinator(teams, projects, { type: "instance", instanceId }) });
+};
+
+/** 그 배포의 세션에 붙을 도구의 이름(모델이 보는 이름). 서버는 세우지 않는다. 브리핑이 더 꺼내 볼 도구를 적을 때 쓴다 */
+export const systemToolNames = async (instanceId: string, config: KernelConfig, tools: ReadonlyArray<SystemTool> = SYSTEM_TOOLS): Promise<ReadonlyArray<string>> =>
+    (await grantedTools(instanceId, config, tools)).map((tool) => sdkToolName(tool.name));
+
 export const systemTurn = async (sessionId: string, instanceId: string | undefined, config: KernelConfig, tools: ReadonlyArray<SystemTool> = SYSTEM_TOOLS): Promise<SystemTurn | undefined> =>
 {
     if (instanceId === undefined)
@@ -29,8 +41,7 @@ export const systemTurn = async (sessionId: string, instanceId: string | undefin
         return undefined;
     }
 
-    const [teams, projects] = await Promise.all([config.store.listTeams(config.tenantId), config.store.listProjects(config.tenantId)]);
-    const granted = toolsFor(tools, { coordinator: isCoordinator(teams, projects, { type: "instance", instanceId }) });
+    const granted = await grantedTools(instanceId, config, tools);
 
     return granted.length === 0
         ? undefined

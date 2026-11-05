@@ -65,6 +65,8 @@ export interface RealTurn
         readonly allowedTools: ReadonlyArray<string>;
         readonly context: ReadonlyArray<AppContext>;
     };
+    /** 채널 스레드의 세션이면 그 차례의 브리핑(`channel-briefing.ts`). 모델 입력 맨 앞에 붙는다 */
+    readonly briefing?: string;
     /** 배포가 연 세션이면 시스템 도구의 `os` 서버와 묻지 않을 도구(`system-tools/turn.ts`) */
     readonly system?: {
         readonly servers: Readonly<Record<string, McpServerConfig>>;
@@ -105,10 +107,15 @@ export const toolOptions = (turn: Pick<RealTurn, "definition" | "apps" | "system
     mcpServers: { ...(turn.definition?.mcpServers ?? {}), ...(turn.apps?.servers ?? {}), ...(turn.system?.servers ?? {}) },
 });
 
-/** 그림이 있으면 SDK 의 흐름 입력(메시지 하나)으로, 없으면 글 그대로 넘긴다 */
+/**
+ * 그림이 있으면 SDK 의 흐름 입력(메시지 하나)으로, 없으면 글 그대로 넘긴다.
+ *
+ * ⚠ 채널의 브리핑은 맨 앞에 붙인다. 사람의 말 · 발췌 · 첨부 · 앱의 문맥은 그 뒤에 그대로 선다.
+ */
 const promptOf = (context: RunContext, turn: RealTurn): string | AsyncIterable<SDKUserMessage> =>
 {
-    const text = withAppContext(composePrompt(context.prompt, turn.excerpts, turn.attachments), turn.apps?.context ?? []);
+    const said = withAppContext(composePrompt(context.prompt, turn.excerpts, turn.attachments), turn.apps?.context ?? []);
+    const text = turn.briefing === undefined ? said : `${turn.briefing}\n\n${said}`;
     const images = imageBlocks(context.cwd, turn.attachments);
 
     if (images.length === 0)
