@@ -9,3 +9,7 @@ export { endedWebhooks, webhookOf, webhooksFor } from "./webhooks";
 export type { Occurrence, WebhookDelivery, WebhookPayload } from "./webhooks";
 export { conversationFor } from "./conversation";
 export type { AppConversation, AppMessage, StoredEvent } from "./conversation";
+export { cspOf, flavorOf, MCP_APP_MIME, openAiGlobals, SKYBRIDGE_MIME, templateOf, widgetCallable } from "./widget";
+export type { DisplayMode, GlobalsInput, WidgetFlavor, WidgetTemplate } from "./widget";
+export { contextChanged, DISPLAY_MODES, failure, hostContext, initializeResult, nextMode, notification, permissionOf, PROTOCOL_VERSION, readAction, reply, setGlobals, toolInput, toolResult } from "./bridge";
+export type { HostAction, HostContextInput, RequestId } from "./bridge";

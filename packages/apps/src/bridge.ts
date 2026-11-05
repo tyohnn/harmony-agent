@@ -1,0 +1,197 @@
+import type { AppPermission } from "./manifest";
+import type { DisplayMode } from "./widget";
+
+/**
+ * 호스트 다리. 화면(iframe)이 `postMessage` 로 보낸 JSON-RPC 를 호스트가 할 일 하나로 옮긴다.
+ *
+ * ⚠ **다리는 하나다.** MCP Apps 화면은 이 메시지를 바로 보내고, ChatGPT 화면의 `window.openai` 는 창이 넣어 준 흉내가 같은
+ *    메시지로 바꿔 보낸다(`callTool` → `tools/call`, `sendFollowUpMessage` → `ui/message`, `requestDisplayMode` →
+ *    `ui/request-display-mode`, `openExternal` → `ui/open-link`, `notifyIntrinsicHeight` → `ui/notifications/size-changed`).
+ *    MCP Apps 에 없는 것(`setWidgetState` · `requestClose`)만 `openai/` 이름으로 온다.
+ * ⚠ 메서드 이름과 칸은 MCP Apps 명세(2026-01-26)의 것이다. 잘못된 칸은 명세처럼 `-32000` 오류와 그 영어 문구로 답한다.
+ * ⚠ 응답(`result` · `error`)은 동작이 아니다. 호스트는 화면에 요청을 보내지 않으므로 받을 응답도 없다.
+ */
+export const PROTOCOL_VERSION = "2026-01-26";
+
+export const DISPLAY_MODES: ReadonlyArray<DisplayMode> = ["inline", "fullscreen", "pip"];
+
+export type RequestId = string | number;
+
+export type HostAction =
+    | { readonly kind: "initialize"; readonly id: RequestId; readonly displayModes: ReadonlyArray<DisplayMode> }
+    | { readonly kind: "initialized" }
+    | { readonly kind: "ping"; readonly id: RequestId }
+    | { readonly kind: "call-tool"; readonly id: RequestId; readonly name: string; readonly arguments: Readonly<Record<string, unknown>> }
+    | { readonly kind: "read-resource"; readonly id: RequestId; readonly uri: string }
+    | { readonly kind: "send-message"; readonly id: RequestId; readonly text: string }
+    | { readonly kind: "model-context"; readonly id: RequestId; readonly text: string }
+    | { readonly kind: "display-mode"; readonly id: RequestId; readonly mode: DisplayMode }
+    | { readonly kind: "open-link"; readonly id: RequestId; readonly url: string }
+    | { readonly kind: "set-state"; readonly state: unknown }
+    | { readonly kind: "close"; readonly id?: RequestId }
+    | { readonly kind: "size"; readonly height?: number }
+    | { readonly kind: "log" }
+    | { readonly kind: "invalid"; readonly id: RequestId; readonly message: string }
+    | { readonly kind: "unknown"; readonly id?: RequestId; readonly method: string };
+
+const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> => typeof value === "object" && value !== null && !Array.isArray(value);
+
+const isId = (value: unknown): value is RequestId => typeof value === "string" || typeof value === "number";
+
+const isMode = (value: unknown): value is DisplayMode => DISPLAY_MODES.some((mode) => mode === value);
+
+/** 글 블록만 이어 붙인다. 블록이 하나만 와도(명세의 예) 배열처럼 읽는다 */
+const textOf = (content: unknown): string =>
+{
+    const blocks = Array.isArray(content) ? content : content === undefined ? [] : [content];
+
+    return blocks.flatMap((block) => (isRecord(block) && block.type === "text" && typeof block.text === "string" ? [block.text] : [])).join("\n");
+};
+
+const requestAction = (id: RequestId, method: string, params: Readonly<Record<string, unknown>>): HostAction =>
+{
+    switch (method)
+    {
+        case "ui/initialize":
+        {
+            const modes = isRecord(params.appCapabilities) && Array.isArray(params.appCapabilities.availableDisplayModes) ? params.appCapabilities.availableDisplayModes.filter(isMode) : [];
+
+            return { kind: "initialize", id, displayModes: modes };
+        }
+        case "ping":
+            return { kind: "ping", id };
+        case "tools/call":
+            return typeof params.name === "string"
+                ? { kind: "call-tool", id, name: params.name, arguments: isRecord(params.arguments) ? params.arguments : {} }
+                : { kind: "invalid", id, message: "Invalid tool call" };
+        case "resources/read":
+            return typeof params.uri === "string" ? { kind: "read-resource", id, uri: params.uri } : { kind: "invalid", id, message: "Invalid resource" };
+        case "ui/message":
+        {
+            const text = textOf(params.content);
+
+            return text.trim() === "" ? { kind: "invalid", id, message: "Invalid message format" } : { kind: "send-message", id, text };
+        }
+        case "ui/update-model-context":
+        {
+            const structured = isRecord(params.structuredContent) ? JSON.stringify(params.structuredContent) : "";
+
+            return { kind: "model-context", id, text: [textOf(params.content), structured].filter((part) => part !== "").join("\n") };
+        }
+        case "ui/request-display-mode":
+            return isMode(params.mode) ? { kind: "display-mode", id, mode: params.mode } : { kind: "invalid", id, message: "Invalid display mode" };
+        case "ui/open-link":
+            return typeof params.url === "string" && /^https?:\/\//.test(params.url) ? { kind: "open-link", id, url: params.url } : { kind: "invalid", id, message: "Invalid URL" };
+        case "openai/requestClose":
+            return { kind: "close", id };
+        default:
+            return { kind: "unknown", id, method };
+    }
+};
+
+const notificationAction = (method: string, params: Readonly<Record<string, unknown>>): HostAction =>
+{
+    switch (method)
+    {
+        case "ui/notifications/initialized":
+            return { kind: "initialized" };
+        case "ui/notifications/size-changed":
+            return typeof params.height === "number" ? { kind: "size", height: params.height } : { kind: "size" };
+        case "openai/setWidgetState":
+            return { kind: "set-state", state: params.state };
+        case "openai/requestClose":
+            return { kind: "close" };
+        case "notifications/message":
+            return { kind: "log" };
+        default:
+            return { kind: "unknown", method };
+    }
+};
+
+/** 화면이 보낸 메시지 하나를 읽는다. JSON-RPC 요청이나 알림이 아니면 `undefined` */
+export const readAction = (data: unknown): HostAction | undefined =>
+{
+    if (!isRecord(data) || data.jsonrpc !== "2.0" || typeof data.method !== "string")
+    {
+        return undefined;
+    }
+
+    const params = isRecord(data.params) ? data.params : {};
+
+    return isId(data.id) ? requestAction(data.id, data.method, params) : notificationAction(data.method, params);
+};
+
+/** 그 동작에 필요한 권한. 없으면 권한을 묻지 않는다 */
+export const permissionOf = (action: HostAction): AppPermission | undefined =>
+{
+    switch (action.kind)
+    {
+        case "send-message":
+            return "message.send";
+        case "model-context":
+            return "context.add";
+        default:
+            return undefined;
+    }
+};
+
+/** 바꿀 표시 방식. 화면이 받는다고 한 방식(비었으면 모두)과 호스트의 방식 셋에 있어야 바꾸고, 아니면 지금 방식을 돌려준다 */
+export const nextMode = (requested: DisplayMode, accepted: ReadonlyArray<DisplayMode>, current: DisplayMode): DisplayMode =>
+    accepted.length === 0 || accepted.includes(requested) ? requested : current;
+
+export interface HostContextInput
+{
+    readonly toolUseId: string;
+    readonly tool: { readonly name: string; readonly description?: string; readonly inputSchema?: unknown };
+    readonly theme: "light" | "dark";
+    readonly displayMode: DisplayMode;
+    readonly maxHeight: number;
+    readonly locale: string;
+    readonly timeZone?: string;
+}
+
+export const hostContext = (input: HostContextInput): Readonly<Record<string, unknown>> => ({
+    toolInfo: { id: input.toolUseId, tool: { name: input.tool.name, inputSchema: input.tool.inputSchema ?? { type: "object" }, ...(input.tool.description === undefined ? {} : { description: input.tool.description }) } },
+    theme: input.theme,
+    displayMode: input.displayMode,
+    availableDisplayModes: DISPLAY_MODES,
+    containerDimensions: { maxHeight: input.maxHeight },
+    locale: input.locale,
+    ...(input.timeZone === undefined ? {} : { timeZone: input.timeZone }),
+    platform: "web",
+    userAgent: "os-playground",
+});
+
+/**
+ * `ui/initialize` 의 답.
+ *
+ * ⚠ `experimental` 에 우리가 더 주는 것을 적는다. 화면 상태 저장(`openai/setWidgetState`)은 ChatGPT 에만 있던 것인데,
+ *    여기서는 MCP Apps 화면도 `window.openai` 로 쓴다.
+ */
+export const initializeResult = (input: HostContextInput) => ({
+    protocolVersion: PROTOCOL_VERSION,
+    hostInfo: { name: "os-playground", version: "0.1.0" },
+    hostCapabilities: {
+        openLinks: {},
+        serverTools: {},
+        serverResources: {},
+        logging: {},
+        experimental: { "os-playground/widgetState": {} },
+    },
+    hostContext: hostContext(input),
+});
+
+export const notification = (method: string, params: unknown) => ({ jsonrpc: "2.0" as const, method, params });
+
+export const reply = (id: RequestId, result: unknown) => ({ jsonrpc: "2.0" as const, id, result });
+
+export const failure = (id: RequestId, code: number, message: string) => ({ jsonrpc: "2.0" as const, id, error: { code, message } });
+
+export const toolInput = (args: Readonly<Record<string, unknown>>) => notification("ui/notifications/tool-input", { arguments: args });
+
+export const toolResult = (result: unknown) => notification("ui/notifications/tool-result", result);
+
+export const contextChanged = (changed: Readonly<Record<string, unknown>>) => notification("ui/notifications/host-context-changed", changed);
+
+/** `window.openai` 흉내에게 바뀐 값을 알린다. 흉내는 받은 값을 싣고 `openai:set_globals` 사건을 낸다 */
+export const setGlobals = (globals: Readonly<Record<string, unknown>>) => notification("openai/set_globals", { globals });
