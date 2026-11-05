@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import Link from "next/link";
 
 import { Alert, AlertDescription, AlertTitle } from "@os-playground/ui/components/alert";
 import { Badge } from "@os-playground/ui/components/badge";
@@ -13,13 +14,14 @@ import { TriangleAlert } from "@os-playground/ui/icons";
 
 import { DRIVE_MOUNTS, MEMORY_PER_VCPU_MB, PACKAGE_MANAGERS, type DriveMount, type PackageManager } from "@os-playground/agents";
 
-import { driveLabel, type EnvironmentForm } from "@/lib/environments";
+import { driveLabel, parseList, type EnvironmentForm } from "@/lib/environments";
+import { paths } from "@/lib/paths";
 
 /**
- * 환경 양식의 단락. Console 의 환경 만들기를 따른다: 일반(이름 · 설명) · 네트워크 · 패키지, 그리고 우리가 더한 컴퓨터(자원 · 드라이브 · 금고 줄).
+ * 환경 양식의 단락. Console 의 환경 만들기를 따른다: 일반(이름 · 설명) · 네트워크 · 패키지, 그리고 우리가 더한 컴퓨터(사양 · 드라이브 · 앱 자격 증명).
  *
- * ⚠ **어느 칸이 Managed Agents 의 것이고 어느 칸이 우리 것인지 단락 머리의 꼬리표로 보인다.** 네트워크 · 패키지는 「Managed Agents」,
- *    컴퓨터는 「OS Playground」다. 원본에서도 `config` 와 `computer` 로 나뉜다.
+ * ⚠ **양식에서는 어느 칸이 Managed Agents 의 것이고 어느 칸이 우리 것인지 단락 머리의 꼬리표로 보인다.** 네트워크 · 패키지는
+ *    「Managed Agents」, 컴퓨터는 「OS Playground」다. 원본에서도 `config` 와 `computer` 로 나뉜다. 상세는 꼬리표를 달지 않는다.
  * ⚠ 단락은 `aria-label` 로 제목을 이름 삼는다. e2e 가 단락을 이름으로 찾는다.
  */
 export type FormChange = (patch: Partial<EnvironmentForm>) => void;
@@ -100,7 +102,8 @@ function Choice<T extends string>({ label, value, options, onChange }: { readonl
 
 export function NetworkFields({ form, onChange }: { readonly form: EnvironmentForm; readonly onChange: FormChange })
 {
-    const nothing = form.mode === "limited" && form.hosts.trim() === "" && !form.packageManagers && !form.mcpServers;
+    // 허용이 하나도 없을 때만 알린다. 호스트 칸은 저장할 때처럼 나눠 세어서, 쉼표나 빈 줄만 적은 것도 없는 것으로 본다
+    const nothing = form.mode === "limited" && parseList(form.hosts).length === 0 && !form.packageManagers && !form.mcpServers;
 
     return (
         <>
@@ -120,7 +123,7 @@ export function NetworkFields({ form, onChange }: { readonly form: EnvironmentFo
                         </Field>
                         <Toggle id="allow-package-managers" label="패키지 관리자 허용" hint="npm · PyPI 같은 패키지 저장소와 GitHub에 닿아요." checked={form.packageManagers} onChange={(packageManagers) => onChange({ packageManagers })} />
                         <Toggle id="allow-mcp-servers" label={MCP_TOGGLE} hint={MCP_HINT} checked={form.mcpServers} onChange={(mcpServers) => onChange({ mcpServers })} />
-                        {nothing ? <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">아무것도 허용하지 않으면 어디로도 요청을 보낼 수 없어요.</p> : null}
+                        {nothing ? <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">지금은 어디로도 요청을 보낼 수 없어요.</p> : null}
                     </>
                 )}
         </>
@@ -164,12 +167,12 @@ export function ComputerFields({ form, apps, onChange }: { readonly form: Enviro
                 ))}
             </fieldset>
             <div className="flex flex-col gap-2">
-                <span className="font-medium">금고 줄</span>
-                <Choice label="금고 줄" value={form.vault} options={[{ value: "all", label: "모든 앱" }, { value: "listed", label: "고른 앱만" }]} onChange={(vault) => onChange({ vault })} />
+                <span className="font-medium">앱 자격 증명</span>
+                <Choice label="앱 자격 증명" value={form.vault} options={[{ value: "all", label: "모든 앱" }, { value: "listed", label: "고른 앱만" }]} onChange={(vault) => onChange({ vault })} />
                 {form.vault === "all"
                     ? null
                     : apps.length === 0
-                        ? <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">설치한 앱이 없어요.</p>
+                        ? <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">설치한 앱이 없어요. <Link href={paths.apps()} className="text-primary hover:underline">앱 설치하기</Link></p>
                         : apps.map((app) => (
                             <div key={app.id} className="flex items-center gap-2">
                                 <Checkbox id={`vault-${app.id}`} checked={form.apps.includes(app.id)} onCheckedChange={(on) => toggleApp(app.id, on === true)} />

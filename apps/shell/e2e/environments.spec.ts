@@ -59,7 +59,7 @@ test.describe("환경", () =>
         await expect(page.getByRole("textbox", { name: "환경 이름" })).toHaveValue(environment);
         await page.getByRole("checkbox", { name: "패키지 관리자 허용" }).click();
         await expect(page.getByRole("checkbox", { name: "패키지 관리자 허용" })).toBeChecked();
-        await page.getByRole("button", { name: "저장" }).click();
+        await page.getByRole("button", { name: "저장하기" }).click();
         await expect(page).toHaveURL(new RegExp(`${environmentPath}$`));
         await expect(page.getByRole("region", { name: "네트워크" })).toContainText("제한 · 호스트 1개 · 패키지 관리자");
 
@@ -88,7 +88,7 @@ test.describe("환경", () =>
         await expect(page).toHaveURL(/\/agents\/environments\/[0-9a-f-]{36}$/);
 
         await page.getByRole("button", { name: "더 보기" }).click();
-        await page.getByRole("menuitem", { name: "보관" }).click();
+        await page.getByRole("menuitem", { name: "보관하기" }).click();
         await page.getByRole("button", { name: "보관하기" }).click();
         await expect(page.getByText("보관됨", { exact: true })).toBeVisible();
         await expect(page.getByRole("link", { name: "고치기" })).toHaveCount(0);

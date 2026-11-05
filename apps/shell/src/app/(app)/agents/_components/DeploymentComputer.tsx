@@ -21,7 +21,7 @@ import { wallTime } from "./labels";
  * 「새 설정으로 다시 띄우기」를 보인다.
  *
  * ⚠ 환경에는 버전이 없어서, 환경을 고치거나 배포가 다른 환경을 가리키게 되면 떠 있는 컴퓨터는 옛 설정이다. 다시 띄워야 지금 설정이 된다.
- * ⚠ 지금 컴퓨터는 로컬이라 설정을 적어 두기만 하고 지키지 않는다. 한 줄로 밝힌다.
+ * ⚠ 지금 컴퓨터는 로컬이라 설정을 적어 두기만 하고 지키지 않는다. 그 사실은 환경 양식 맨 위 한 곳에서만 알리고 여기서는 되풀이하지 않는다.
  */
 const NOT_BOOTED = "컴퓨터가 아직 없어요. 세션을 열면 떠요."; // ux-writing: 세션은 이 창의 메뉴 이름이다
 
@@ -43,7 +43,7 @@ export function DeploymentComputer({ deployment, onChange }: { readonly deployme
 
     if (view === null || view === undefined)
     {
-        return view === null ? null : <p className="text-[length:var(--ui-text-sm)] text-destructive">컴퓨터를 읽지 못했어요.</p>;
+        return view === null ? null : <p className="text-[length:var(--ui-text-sm)] text-destructive">컴퓨터를 읽지 못했어요. 다시 열어 주세요.</p>;
     }
 
     const { environment, computer } = view;
@@ -106,12 +106,11 @@ export function DeploymentComputer({ deployment, onChange }: { readonly deployme
                     <>
                         <p>
                             <span className="text-muted-foreground">컴퓨터 · </span>
-                            {computer.status === "running" ? "실행 중" : "멈춤"} · {wallTime(computer.bootedAt)}에 뜬 설정
+                            {computer.status === "running" ? "실행 중" : "멈춤"} · {wallTime(computer.bootedAt)}에 띄운 설정
                         </p>
                         <p aria-label="뜬 설정" className="text-muted-foreground">
                             {networkLabel(computer.spec.config)} · 패키지 {packagesLabel(computer.spec.config.packages)} · {computerLabel(computer.spec.computer)}
                         </p>
-                        <p className="text-muted-foreground">로컬 컴퓨터라 이 설정을 적어 두기만 하고 지키지는 않아요.</p>
                     </>
                 )}
             {stale
@@ -120,7 +119,7 @@ export function DeploymentComputer({ deployment, onChange }: { readonly deployme
                         <AlertTitle>{view.drift === "moved" ? "배포의 환경이 바뀌었어요" : "환경의 설정이 바뀌었어요"}</AlertTitle>
                         <AlertDescription>
                             {view.drift === "moved"
-                                ? `이 컴퓨터는 ${view.bootedFrom ?? "전 환경"}의 설정으로 떠 있어요.`
+                                ? `이 컴퓨터는 ${view.bootedFrom ?? "이전 환경"}의 설정으로 떠 있어요.`
                                 : `이 컴퓨터는 바뀌기 전 설정으로 떠 있어요. 바뀐 곳: ${partsLabel(view.changed)}.`}
                         </AlertDescription>
                         {archived

@@ -71,13 +71,13 @@ export const vaultLabel = (access: AppCredentialAccess): string =>
 /** 「vCPU 2 · 메모리 4GB」 */
 export const resourcesLabel = (resources: ComputerSpec["resources"]): string => `vCPU ${resources.vcpus} · 메모리 ${memoryOf(resources) / 1024}GB`;
 
-/** 컴퓨터 칸의 한 줄: 자원 · 드라이브 · 금고 줄 */
+/** 컴퓨터 칸의 한 줄: 사양 · 드라이브 · 앱 자격 증명 */
 export const computerLabel = (computer: ComputerSpec): string =>
-    [resourcesLabel(computer.resources), computer.drives.length === 0 ? "드라이브 없음" : computer.drives.map((mount) => DRIVES[mount.type]).join(" · "), `금고 ${vaultLabel(computer.app_credentials)}`].join(" · ");
+    [resourcesLabel(computer.resources), computer.drives.length === 0 ? "드라이브 없음" : computer.drives.map((mount) => DRIVES[mount.type]).join(" · "), `자격 증명 ${vaultLabel(computer.app_credentials)}`].join(" · ");
 
-const PARTS: Readonly<Record<SpecPart, string>> = { networking: "네트워크", packages: "패키지", resources: "자원", drives: "드라이브", app_credentials: "금고 줄" };
+const PARTS: Readonly<Record<SpecPart, string>> = { networking: "네트워크", packages: "패키지", resources: "사양", drives: "드라이브", app_credentials: "앱 자격 증명" };
 
-/** 「네트워크 · 자원」 */
+/** 「네트워크 · 사양」 */
 export const partsLabel = (parts: ReadonlyArray<SpecPart>): string => parts.map((part) => PARTS[part]).join(" · ");
 
 /** 만들기 · 고치기 양식의 값. 목록은 사람이 적은 글 그대로 둔다 */

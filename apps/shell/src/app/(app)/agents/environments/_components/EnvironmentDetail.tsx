@@ -18,6 +18,7 @@ import {
 import { Badge } from "@os-playground/ui/components/badge";
 import { Button } from "@os-playground/ui/components/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@os-playground/ui/components/dropdown-menu";
+import { toast } from "@os-playground/ui/components/toast";
 import { Cpu, MoreHorizontal, Pencil } from "@os-playground/ui/icons";
 
 import { PACKAGE_MANAGERS } from "@os-playground/agents";
@@ -36,6 +37,7 @@ import { MCP_TOGGLE, Section } from "./EnvironmentFields";
  *
  * ⚠ 기본 환경은 배포 없는 세션이 늘 가리키므로 보관하거나 지우는 메뉴를 두지 않는다. 보관한 환경은 고치지 못한다.
  * ⚠ 지우기는 가리키는 배포나 세션이 있으면 서버가 409 로 막는다. 그때는 보관을 권한다.
+ * ⚠ 원본 복사는 화면에 결과가 보이지 않아서 토스트로 알린다. 클립보드가 없는 창(보안 연결이 아닌 주소)이면 실패로 알린다.
  */
 type Pending = "archive" | "delete" | null;
 
@@ -73,7 +75,7 @@ export function EnvironmentDetail({ params }: { readonly params: Promise<{ id: s
 
     if (detail === undefined)
     {
-        return <EmptyState className="h-full" title="환경이 없어요" action={<Button render={<Link href={paths.environments()} />}>환경 목록</Button>} />;
+        return <EmptyState className="h-full" title="환경을 찾을 수 없어요" action={<Button render={<Link href={paths.environments()} />}>환경 목록 보기</Button>} />;
     }
 
     const { environment, deployments } = detail;
@@ -81,6 +83,13 @@ export function EnvironmentDetail({ params }: { readonly params: Promise<{ id: s
     const archived = environment.archivedAt !== undefined;
     const packages = PACKAGE_MANAGERS.filter((manager) => (environment.config.packages?.[manager] ?? []).length > 0);
     const raw = { name: environment.name, ...(environment.description === undefined ? {} : { description: environment.description }), config: environment.config, computer: environment.computer };
+
+    const copyRaw = (): void =>
+    {
+        void Promise.resolve()
+            .then(() => navigator.clipboard.writeText(JSON.stringify(raw, null, 2)))
+            .then(() => toast.add({ title: "원본을 복사했어요" }), () => toast.add({ title: "원본을 복사하지 못했어요", type: "error" }));
+    };
 
     // ⚠ 대화 상자의 오른쪽 단추(`AlertDialogAction`)는 닫는 단추가 아니라서 누르면 직접 닫는다
     const confirm = (): void =>
@@ -113,8 +122,8 @@ export function EnvironmentDetail({ params }: { readonly params: Promise<{ id: s
                     <DropdownMenu>
                         <DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label="더 보기" />}><MoreHorizontal aria-hidden /></DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
-                            <DropdownMenuItem onClick={() => void navigator.clipboard?.writeText(JSON.stringify(raw, null, 2)).catch(() => undefined)}>원본 복사</DropdownMenuItem>
-                            {environment.isDefault || archived ? null : <DropdownMenuItem onClick={() => setPending("archive")}>보관</DropdownMenuItem>}
+                            <DropdownMenuItem onClick={copyRaw}>원본 복사</DropdownMenuItem>
+                            {environment.isDefault || archived ? null : <DropdownMenuItem onClick={() => setPending("archive")}>보관하기</DropdownMenuItem>}
                             {environment.isDefault ? null : <DropdownMenuItem variant="destructive" onClick={() => setPending("delete")}>지우기</DropdownMenuItem>}
                         </DropdownMenuContent>
                     </DropdownMenu>
@@ -127,8 +136,8 @@ export function EnvironmentDetail({ params }: { readonly params: Promise<{ id: s
             </div>
             {error === null ? null : <p role="alert" className="pt-4 text-destructive">{error}</p>}
 
-            <Section title="네트워크" source="Managed Agents">
-                <Row label="네트워크">{networkLabel(environment.config)}</Row>
+            <Section title="네트워크">
+                <Row label="제한">{networkLabel(environment.config)}</Row>
                 {networking.type === "limited"
                     ? (
                         <>
@@ -144,25 +153,25 @@ export function EnvironmentDetail({ params }: { readonly params: Promise<{ id: s
                     : null}
             </Section>
 
-            <Section title="패키지" source="Managed Agents">
+            <Section title="패키지">
                 {packages.length === 0
                     ? <span className="text-muted-foreground">없음</span>
                     : packages.map((manager) => <Row key={manager} label={manager}><span className="font-mono text-[length:var(--ui-text-sm)]">{(environment.config.packages?.[manager] ?? []).join(", ")}</span></Row>)}
             </Section>
 
-            <Section title="컴퓨터" source="OS Playground">
-                <Row label="자원">{resourcesLabel(environment.computer.resources)}</Row>
+            <Section title="컴퓨터">
+                <Row label="사양">{resourcesLabel(environment.computer.resources)}</Row>
                 <Row label="드라이브">{environment.computer.drives.length === 0 ? "없음" : environment.computer.drives.map(driveLabel).join(", ")}</Row>
-                <Row label="금고 줄">{vaultLabel(environment.computer.app_credentials)}</Row>
+                <Row label="앱 자격 증명">{vaultLabel(environment.computer.app_credentials)}</Row>
             </Section>
 
             <Section title="원본">
-                <pre aria-label="원본" className="overflow-x-auto rounded-md bg-muted/50 p-3 font-mono text-[length:var(--ui-text-xs)]">{JSON.stringify(raw, null, 2)}</pre>
+                <pre className="overflow-x-auto rounded-md bg-muted/50 p-3 font-mono text-[length:var(--ui-text-xs)]">{JSON.stringify(raw, null, 2)}</pre>
             </Section>
 
             <Section title="이 환경을 쓰는 배포">
                 {deployments.length === 0
-                    ? <span className="text-muted-foreground">아직 이 환경을 쓰는 배포가 없어요.</span>
+                    ? <span className="text-muted-foreground">아직 없어요.</span>
                     : (
                         <ul aria-label="이 환경을 쓰는 배포" className="flex flex-col gap-1">
                             {deployments.map((deployment) => (

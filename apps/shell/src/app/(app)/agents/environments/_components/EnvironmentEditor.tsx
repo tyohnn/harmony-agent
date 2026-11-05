@@ -25,7 +25,7 @@ import { ComputerFields, NetworkFields, PackageFields, Section, type FormChange 
  * 환경 만들기와 고치기. 같은 양식을 쓰고, 고칠 때는 지금 환경으로 채운다. 만들기는 Console 처럼 Limited 에 아무것도 허용하지 않은 채로 시작한다.
  *
  * ⚠ 검사는 서버가 한다(도메인의 `environmentIssues`). 받은 고칠 곳을 단락마다 문구로 보인다.
- * ⚠ 지금 컴퓨터(로컬 어댑터)는 네트워크 · 패키지 · 자원 · 드라이브 · 금고 줄을 지키지 않는다. 양식 맨 위에 한 번 알린다.
+ * ⚠ 지금 컴퓨터(로컬 어댑터)는 네트워크 · 패키지 · 사양 · 드라이브 · 앱 자격 증명을 지키지 않는다. 양식 맨 위 한 곳에서만 알린다(배포 카드는 알리지 않는다).
  */
 const InstalledApp = Schema.Struct({ id: Schema.String, name: Schema.String });
 
@@ -51,7 +51,7 @@ export function EnvironmentEditor({ params }: { readonly params?: Promise<{ id: 
 
     if (form === null || form === undefined)
     {
-        return form === null ? null : <p className="p-6 text-destructive">환경을 읽지 못했어요.</p>;
+        return form === null ? null : <p className="p-6 text-destructive">환경을 읽지 못했어요. 다시 열어 주세요.</p>;
     }
 
     const change: FormChange = (patch) => setForm({ ...form, ...patch });
@@ -64,8 +64,6 @@ export function EnvironmentEditor({ params }: { readonly params?: Promise<{ id: 
                 <SidebarTrigger className="-ml-1 text-muted-foreground" aria-label="메뉴 열고 닫기" />
                 <nav aria-label="이동 경로" className="flex items-center gap-2 text-[length:var(--ui-text-sm)]">
                     <Link href={paths.environments()} className="text-muted-foreground hover:text-foreground">환경</Link>
-                    <span className="text-muted-foreground">/</span>
-                    <span>{title}</span>
                 </nav>
             </div>
             <form
@@ -96,7 +94,7 @@ export function EnvironmentEditor({ params }: { readonly params?: Promise<{ id: 
                     <h1 className="text-[length:var(--ui-text-2xl)] font-semibold">{title}</h1>
                     <Alert className="mt-4">
                         <Info aria-hidden />
-                        <AlertDescription>지금은 에이전트가 이 컴퓨터에서 바로 돌아서, 여기 적은 설정을 기록만 하고 지키지는 않아요.</AlertDescription>
+                        <AlertDescription>적은 설정은 아직 기록만 하고 지키지 않아요.</AlertDescription>
                     </Alert>
 
                     <Section title="일반" issues={issuesAt(issues, "name").concat(issuesAt(issues, "description"))}>
@@ -118,14 +116,14 @@ export function EnvironmentEditor({ params }: { readonly params?: Promise<{ id: 
                         <PackageFields form={form} onChange={change} />
                     </Section>
 
-                    <Section title="컴퓨터" source="OS Playground" description="배포마다 서는 컴퓨터의 규격이에요." issues={issuesAt(issues, "computer")}>
+                    <Section title="컴퓨터" source="OS Playground" issues={issuesAt(issues, "computer")}>
                         <ComputerFields form={form} apps={apps} onChange={change} />
                     </Section>
 
                     {error === null ? null : <p role="alert" className="pt-4 text-destructive">{error}</p>}
                     <div className="sticky bottom-0 flex justify-end gap-2 bg-background py-4">
                         <Button type="button" variant="secondary" render={<Link href={back} />}>취소</Button>
-                        <Button type="submit" disabled={busy}>{id === undefined ? "환경 만들기" : "저장"}</Button>
+                        <Button type="submit" disabled={busy}>{id === undefined ? "환경 만들기" : "저장하기"}</Button>
                     </div>
                 </div>
             </form>

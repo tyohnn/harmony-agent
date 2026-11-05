@@ -19,9 +19,9 @@ describe("환경 화면의 글", () =>
         expect(packagesLabel(undefined)).toBe("없음");
     });
 
-    it("컴퓨터 칸은 자원 · 드라이브 · 금고 줄을 한 줄로 적는다", () =>
+    it("컴퓨터 칸은 사양 · 드라이브 · 앱 자격 증명을 한 줄로 적는다", () =>
     {
-        expect(computerLabel(defaultEnvironmentDraft().computer)).toBe("vCPU 2 · 메모리 4GB · 홈 · 팀 공간 · 프로젝트 공간 · 금고 모든 앱");
+        expect(computerLabel(defaultEnvironmentDraft().computer)).toBe("vCPU 2 · 메모리 4GB · 홈 · 팀 공간 · 프로젝트 공간 · 자격 증명 모든 앱");
         expect(vaultLabel({ type: "listed", app_ids: [] })).toBe("쓰지 않음");
         expect(vaultLabel({ type: "listed", app_ids: ["sample-todo"] })).toBe("고른 앱 1개");
     });
@@ -31,7 +31,7 @@ describe("환경 화면의 글", () =>
         expect(parseList(" api.example.com\n\n*.example.org, registry.npmjs.org ")).toEqual(["api.example.com", "*.example.org", "registry.npmjs.org"]);
         expect(issuesAt([{ kind: "invalid_host", at: "config.networking.allowed_hosts.0" }, { kind: "invalid_host", at: "config.networking.allowed_hosts.2" }, { kind: "empty_name", at: "name" }], "config.networking"))
             .toEqual(["api.example.com이나 *.example.com처럼 호스트만 적어 주세요."]);
-        expect(partsLabel(["networking", "resources"])).toBe("네트워크 · 자원");
+        expect(partsLabel(["networking", "resources"])).toBe("네트워크 · 사양");
     });
 
     it("양식의 값은 초안과 오가고, 적은 글은 나눠서 옮기며 빈 패키지와 빈 설명은 뺀다", () =>

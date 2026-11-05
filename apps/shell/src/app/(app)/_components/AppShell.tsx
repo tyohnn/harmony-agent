@@ -6,6 +6,7 @@ import Link from "next/link";
 import { AppShell as AppShellBlock } from "@os-playground/blocks/app-shell";
 import { Avatar, AvatarFallback } from "@os-playground/ui/components/avatar";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@os-playground/ui/components/dropdown-menu";
+import { Toaster } from "@os-playground/ui/components/toast";
 import { Check, ChevronsUpDown } from "@os-playground/ui/icons";
 
 import { paths } from "@/lib/paths";
@@ -24,6 +25,7 @@ import { SideNav } from "./SideNav";
  * ⚠ 사이드바 머리의 브랜드는 조직 이름이다(Slack 의 작업 공간 이름). 계정 자리는 Console 처럼 얼굴 · 이름 · 조직 · ▾ 이고, 로그인이
  *    없어 이 컴퓨터의 사람 하나로 선다.
  * ⚠ 레일은 지금 주소로 배지를 다시 세므로 `<Suspense>` 안에 둔다. 기다리는 동안에는 배지 없는 같은 레일이 선다.
+ * ⚠ 토스트는 셸이 한 번 깔아 둔다(`Toaster`). 화면은 `@os-playground/ui/components/toast` 의 `toast.add()` 로 띄운다.
  */
 const GROUPS = [] as const;
 
@@ -56,23 +58,25 @@ function Account()
 export function AppShell({ children }: { readonly children: ReactNode })
 {
     return (
-        <div className="flex h-svh bg-background" style={RAIL}>
-            <Suspense fallback={<OrgRailFrame />}>
-                <OrgRail />
-            </Suspense>
-            <div className="relative min-w-0 flex-1 md:[&_[data-slot=sidebar-container]]:left-[var(--org-rail-width)]!">
-                <AppShellBlock
-                    brand={{ mark: ORG_NAME.slice(0, 1), name: ORG_NAME, render: <Link href={paths.home()} /> }}
-                    groups={GROUPS}
-                    nav={<SideNav />}
-                    title={null}
-                    user={<Account />}
-                    labels={LABELS}
-                    layout="full"
-                >
-                    {children}
-                </AppShellBlock>
+        <Toaster>
+            <div className="flex h-svh bg-background" style={RAIL}>
+                <Suspense fallback={<OrgRailFrame />}>
+                    <OrgRail />
+                </Suspense>
+                <div className="relative min-w-0 flex-1 md:[&_[data-slot=sidebar-container]]:left-[var(--org-rail-width)]!">
+                    <AppShellBlock
+                        brand={{ mark: ORG_NAME.slice(0, 1), name: ORG_NAME, render: <Link href={paths.home()} /> }}
+                        groups={GROUPS}
+                        nav={<SideNav />}
+                        title={null}
+                        user={<Account />}
+                        labels={LABELS}
+                        layout="full"
+                    >
+                        {children}
+                    </AppShellBlock>
+                </div>
             </div>
-        </div>
+        </Toaster>
     );
 }

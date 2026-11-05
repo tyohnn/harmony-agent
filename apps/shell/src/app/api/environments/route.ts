@@ -22,7 +22,7 @@ export async function POST(request: Request): Promise<Response>
 
     if (draft === undefined)
     {
-        return Response.json({ error: "환경의 모양이 맞지 않아요." }, { status: 400 });
+        return Response.json({ error: "환경을 저장하지 못했어요. 이름과 설정을 다시 확인해 주세요." }, { status: 400 });
     }
 
     const written = await createEnvironment(draft);
