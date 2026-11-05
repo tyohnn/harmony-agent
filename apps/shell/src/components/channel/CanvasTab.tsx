@@ -8,11 +8,12 @@ import { Button } from "@os-playground/ui/components/button";
 
 import { FileEditor } from "@/components/drive/FileEditor";
 import { FileView } from "@/components/drive/FileView";
+import { coordinatorRole } from "@/lib/channel";
 import { readFile, writeFile } from "@/lib/driveApi";
 
 /**
  * 채널의 캔버스. 그 채널의 드라이브 공간에 있는 문서 하나(`캔버스.md`)다. 판이 쌓이고 내력이 남는 것은 다른 파일과 같다.
- * 위의 「요약」으로 바꾸면 코디네이터가 스레드가 끝날 때마다 고쳐 쓰는 채널 요약(`.channel/요약.md`)을 본다.
+ * 위의 「요약」으로 바꾸면 팀장 · 진행 담당이 스레드가 끝날 때마다 고쳐 쓰는 채널 요약(`.channel/요약.md`)을 본다.
  *
  * ⚠ 캔버스는 처음 만들 때 선다. 만들기 전에는 빈 화면과 「캔버스 만들기」만 선다.
  * ⚠ 요약은 사람이 만들지 않는다. 없으면 빈 화면만 서고, 있으면 다른 파일처럼 고칠 수 있다.
@@ -84,7 +85,7 @@ function Summary({ space }: { readonly space: SpaceScope })
         case "ready":
             return <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-5"><FileView space={space} path={SUMMARY_PATH} onSaved={() => undefined} /></div>;
         case "missing":
-            return <EmptyState className="m-auto" title="아직 요약이 없어요" description="스레드가 끝나면 코디네이터가 적어요." />;
+            return <EmptyState className="m-auto" title="아직 요약이 없어요" description={`스레드가 끝나면 ${coordinatorRole(space.kind === "team" ? "team" : "project")}이 적어요.`} />;
     }
 }
 

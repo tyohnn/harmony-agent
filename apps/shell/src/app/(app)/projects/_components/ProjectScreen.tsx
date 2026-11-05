@@ -100,7 +100,7 @@ export function ProjectScreen({ params }: { readonly params: Promise<{ id: strin
                                 {feed.visibility === "private" ? <Lock className="size-6 text-muted-foreground" aria-label="비공개" /> : <Hash className="size-6 text-muted-foreground" aria-hidden />}{feed.name}
                             </h2>
                             <p className="text-muted-foreground">
-                                {feed.coordinator === undefined ? "아무도 부르지 않은 말은 코디네이터가 스레드로 받아요." : `아무도 부르지 않은 말은 진행 담당(${feed.coordinator.name})에게 가요. 다른 에이전트는 @로 불러요.`}
+                                {feed.coordinator === undefined ? "아무도 부르지 않은 말은 그 아래 스레드에서 답해요. 에이전트는 @로 불러요." : `아무도 부르지 않은 말은 진행 담당(${feed.coordinator.name})에게 가요. 다른 에이전트는 @로 불러요.`}
                             </p>
                         </section>
                     );
