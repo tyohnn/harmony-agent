@@ -86,6 +86,14 @@
         }
     }
 
+    function applyTheme(theme)
+    {
+        if (theme === "light" || theme === "dark")
+        {
+            root.style.colorScheme = theme;
+        }
+    }
+
     function render()
     {
         var list = $("cards");
@@ -175,11 +183,14 @@
     if (api === "openai")
     {
         absorb(openai.toolOutput, openai.widgetState);
+        applyTheme(openai.theme);
         mode = openai.displayMode || "inline";
         $("mode").textContent = mode === "inline" ? "크게 보기" : "작게 보기";
         window.addEventListener("openai:set_globals", function (event)
         {
             var globals = event.detail && event.detail.globals;
+
+            applyTheme(globals && globals.theme);
 
             if (globals && globals.displayMode)
             {
@@ -216,10 +227,21 @@
             absorb(message.params && message.params.structuredContent, window.openai && window.openai.widgetState);
         }
 
-        if (message.method === "ui/notifications/host-context-changed" && message.params && message.params.displayMode)
+        if (message.method === "ui/notifications/host-context-changed" && message.params)
         {
-            mode = message.params.displayMode;
-            $("mode").textContent = mode === "inline" ? "크게 보기" : "작게 보기";
+            applyTheme(message.params.theme);
+
+            if (message.params.displayMode)
+            {
+                mode = message.params.displayMode;
+                $("mode").textContent = mode === "inline" ? "크게 보기" : "작게 보기";
+            }
+        }
+
+        // 호스트가 화면을 내리기 전에 묻는다. 이 화면은 저장할 것을 이미 저장했으므로 바로 답한다
+        if (message.method === "ui/resource-teardown" && message.id !== undefined)
+        {
+            window.parent.postMessage({ jsonrpc: "2.0", id: message.id, result: {} }, "*");
         }
     });
 
@@ -229,6 +251,7 @@
         protocolVersion: "2026-01-26",
     }).then(function (result)
     {
+        applyTheme(result && result.hostContext && result.hostContext.theme);
         mode = (result && result.hostContext && result.hostContext.displayMode) || "inline";
         $("mode").textContent = mode === "inline" ? "크게 보기" : "작게 보기";
         notify("ui/notifications/initialized", {});

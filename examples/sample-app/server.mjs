@@ -7,7 +7,7 @@
 // |---|---|
 // | `POST /mcp` | MCP 서버(streamable HTTP, 요청마다 새 서버를 세우는 상태 없는 방식). 도구 넷과 화면 틀 둘 |
 // | `POST /webhooks` | 창이 보내는 웹훅. 종류를 세고, 차례가 끝나면 읽기 API 로 대화를 가져온다 |
-// | `GET /webhooks?session=<번호>` | 센 수와 읽은 대화의 요약. 7단계의 완료 조건을 e2e 가 여기서 잰다 |
+// | `GET /events?session=<번호>` | 받은 웹훅을 종류별로 센 수와 읽은 대화의 요약. 7단계의 완료 조건을 e2e 가 여기서 잰다 |
 // | `GET /health` | 떠 있는지 |
 //
 // ⚠ 화면 틀은 HTML 하나(`widget.html`)를 두 리소스로 낸다. MCP Apps 의 틀(`text/html;profile=mcp-app`)은 MCP Apps 다리로,
@@ -302,7 +302,7 @@ const httpServer = createServer(async (request, response) =>
             return;
         }
 
-        if (url.pathname === "/webhooks" && request.method === "GET")
+        if (url.pathname === "/events" && request.method === "GET")
         {
             const session = url.searchParams.get("session");
 
