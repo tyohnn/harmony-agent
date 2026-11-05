@@ -10,7 +10,7 @@
 | `/login` · `/no-access` | 셸 밖의 자리. 로그인(이메일 · 비밀번호, 로컬 어댑터면 시드 계정마다 「…로 들어가기」, `?next=` 로 돌아간다)과 속한 조직이 없는 사람의 자리(로그아웃) |
 | `/sessions` | 새 세션. 첫 말을 보내면 세션을 열고 그 세션의 화면으로 간다 |
 | `/sessions/[id]` | 세션 하나. 사건을 받아 `fold` 로 접어 대화로 그리고, 머리의 단추로 오른쪽 곁칸을 위아래로 나눠 연다 |
-| `/teams/[id]` · `/projects/[id]` | 팀 채널과 프로젝트 채널(공개는 #, 비공개는 🔒, 12b). 구성원이 아니면 입력칸 대신 「채널에 참여」 막대가 선다. Slack 의 채널: 머리 · 탭(메시지 · 캔버스 · 파일 및 링크) · 메시지와 스레드 줄 · 입력칸, 누르면 오른쪽에 스레드 칸. `?thread=<메시지 번호>` 면 그 스레드 칸을 연 채로 연다. 코디네이터의 채널 세션이 있으면 머리의 「팀장의 하루」 · 「진행 담당의 하루」에서 날마다 그 세션을 연다 |
+| `/teams/[id]` · `/projects/[id]` | 팀 채널과 프로젝트 채널(공개는 #, 비공개는 🔒, 12b). 구성원이 아니면 입력칸 대신 「채널에 참여」 막대가 선다. Slack 의 채널: 머리 · 탭(메시지 · 캔버스 · 파일 및 링크) · 메시지와 스레드 줄 · 입력칸, 누르면 오른쪽에 스레드 칸. `?thread=<메시지 번호>` 면 그 스레드 칸을 연 채로 연다. 코디네이터의 채널 세션이 있으면 머리의 「팀장」 · 「진행 담당」이 그 세션 하나로 간다 |
 | `/projects` | 프로젝트 목록과 팀 없이 만들기 |
 | `/agents/overview` · `/agents/sessions` · `/agents/deployments` | 에이전트 겹의 개요 · 배포로 연 세션 · 모든 배포(일정 · 다음 실행) |
 | `/agents` · `/agents/new` | 에이전트 목록과 만들기(설명 · 템플릿 · 빈 에이전트). Console 의 에이전트 화면을 따른다 |
@@ -37,9 +37,10 @@
 | `GET /api/sessions/[id]/files` · `files/content` · `files/raw` | 작업 폴더의 나무, 파일의 글, 그림의 바이트 |
 | `GET /api/capabilities` | 입력칸의 슬래시 명령과 커넥터 |
 | `/api/projects` · `/api/projects/[id]` | 프로젝트 목록 · 만들기, 프로젝트와 그 스레드 |
-| `GET` · `POST /api/channels/[kind]/[id]` | 채널(`team` · `project`)의 본문과 메시지마다의 스레드, 코디네이터의 채널 세션들(`days`, 날짜가 늦은 것이 먼저), 들어온 사람의 처지(`visibility` · `member` · `canJoin`), 본문에 말 남기기. 받는 이(부른 에이전트 · 코디네이터)는 커널이 고른다. 볼 수 없는 채널은 404, 구성원이 아니면 말을 남기지 못해 403 · `reason: "not-member"` |
+| `GET` · `POST /api/channels/[kind]/[id]` | 채널(`team` · `project`)의 본문과 메시지마다의 스레드(코디네이터의 줄 `lines` · 끝난 스레드 `done`), 코디네이터의 채널 세션(`channelSession`), 들어온 사람의 처지(`visibility` · `member` · `canJoin`), 본문에 말 남기기. 받는 이(부른 에이전트 · 코디네이터의 채널 세션)는 커널이 고른다. 볼 수 없는 채널은 404, 구성원이 아니면 말을 남기지 못해 403 · `reason: "not-member"` |
 | `POST /api/channels/[kind]/[id]/join` | 공개 채널에 들어온다(팀은 팀원, 프로젝트는 초대). 비공개 채널은 403 |
-| `POST /api/threads/[id]/messages` | 스레드(뿌리 메시지)에 답한다. 부른 에이전트의 세션을 잇거나 열고, 아무도 부르지 않으면 마지막 세션을 잇는다. 받는 이가 없으면 409, 구성원이 아니면 403 |
+| `POST /api/threads/[id]/messages` | 스레드(뿌리 메시지)에 답한다. 부른 에이전트의 세션을 잇거나 열고, 아무도 부르지 않으면 마지막으로 부른 이가 받는다(코디네이터면 채널 세션). 끝난 스레드면 다시 연다. 받는 이가 없으면 409, 구성원이 아니면 403 |
+| `POST /api/threads/[id]/done` | 사람의 「완료」. 스레드를 끝내고 그날 일지에 쓰며 팀장 · 진행 담당에게 알린다. 구성원이 아니면 403 · `reason: "not-member"`, 없는 스레드는 404 |
 | `GET` · `POST /api/templates` · `GET` · `PATCH /api/templates/[id]` | 템플릿 목록과 만들기(`teamId` 면 팀을 뽑아, `content` 면 그대로), 템플릿과 판의 내력 · 새 판(어긋나면 409, 고칠 곳은 422 의 `issues`) |
 | `GET /api/templates/[id]/diff` · `POST …/plan` | 두 판의 차이(`?from=&to=`), 넣기 전의 계획(아무것도 만들지 않는다) |
 | `GET` · `POST /api/templates/[id]/inject` | 넣을 조직과 사람, 넣기. 넣은 직후 팀원의 소개를 팀 채널에 그 배포의 메시지로 올린다(`introduceMembers`) |
@@ -57,7 +58,7 @@
 | `GET` · `PUT /api/apps/[id]/grants` · `GET /api/apps/[id]/calls` | 동의 화면의 줄과 동의 고치기(거둔 권한은 그 자리에서 막힌다), 앱이 한 일(최근 100줄, 내용 없이 자리만) |
 | `/api/apps/[id]/sessions/[sessionId]/memory` · `drive` · `notify` · `schedule` | 앱 API(9단계). 읽기 API 와 같은 열쇠로 부르고, 동의하지 않은 권한은 403 과 해요체 글 · `permission` 이다. 판정은 커널의 `app-api.ts` |
 | `GET /api/inbox` · `PATCH /api/inbox/[id]` | 받은편지함(`?unread=1`), 알림 하나를 읽음으로 적기 |
-| `GET /api/cron/tick` | 배포한 서버의 시계. Vercel Cron 이 매분 부르고(`vercel.json`), 커널의 `tickClock` 이 배포의 일정과 채널의 하루를 깨워 깨운 수를 준다. `Authorization: Bearer <CRON_SECRET>` 을 시간이 일정하게 견주고, 틀리거나 서버에 비밀이 없으면 401 |
+| `GET /api/cron/tick` | 배포한 서버의 시계. Vercel Cron 이 매분 부르고(`vercel.json`), 커널의 `tickClock` 이 배포의 일정을 깨워 깨운 수를 준다. `Authorization: Bearer <CRON_SECRET>` 을 시간이 일정하게 견주고, 틀리거나 서버에 비밀이 없으면 401 |
 | `GET /api/developer/apps/[id]/records` | 개발자 기록. 실행 중의 열쇠를 받지 않고, 앱이 쓰인 세션을 지금의 동의 범위로 늘 가명으로 준다 |
 | `POST /api/apps/[id]/events/[subscriptionId]` | 앱 이벤트의 콜백. 구독의 비밀로 Standard Webhooks 서명을 확인한다. 200(challenge · 이미 받은 번호) · 202 · 401 · 409 · 410 · 413 · 422 |
 | `GET /api/apps/[id]/resource` · `POST /api/apps/[id]/tools` | 앱 서버의 화면 틀과 서버가 서명한 샌드박스 프록시 주소(`?session=` 이면 그 세션을 읽는 열쇠도 주고 그 세션이 도는 환경의 앱 자격 증명으로 읽는다), 화면이 부른 도구를 그 앱 서버로 넘기기(`stream: true` 면 진행과 답을 NDJSON 으로 흘리고, 창이 끊으면 함께 끊는다). 지켜지는 앱이 막히면 401 · 403 과 `connect: true` |
@@ -82,8 +83,8 @@
 | `(app)/_components` | 셸. 관문(`Gate`, `<Suspense>` 안에서 세션 · 소속을 보고 `/login` · `/no-access` 로 보낸다), 조직 레일(`OrgRail`: 속한 조직들, 누르면 조직을 바꾸고 문서를 다시 읽는다)과 겹으로 바뀌는 사이드바(`SideNav`: 맨 위 겹 `HomeLayer` · 들어간 겹 `DrillLayer`), 계정 메뉴(조직 바꾸기 · 로그아웃). 채널의 스레드와 코디네이터의 채널 세션은 DM · 「최근 세션」에 서지 않는다(`sidebarSections`) |
 | `(app)/teams/templates/_components` | 템플릿 목록 · 상세(탭마다 한 파일, 탭이 함께 쓰는 줄 상자 · 파일 편집기 · 일정 줄은 `TemplateParts`) · 넣기 마법사와 계획 보기(`PlanReview`) |
 | `src/components/config` | Console 모양 상세의 조각: 화면 틀(이동 경로 · 제목 · 번호 · 마지막 업데이트 · 만든 사람 · 단추, `DetailFrame`) · 「버전」과 「렌더링됨 · 원본」 줄(`VersionBar`) · 왼쪽 제목과 오른쪽 칸의 단락(`ConfigSection` · `ConfigField`). 에이전트 상세와 템플릿 상세가 함께 쓴다 |
-| `src/components/channel` | 채널 화면(`ChannelScreen`)과 그 조각: 머리와 탭 · 메시지 줄과 스레드 줄 · 서식 줄이 있는 입력칸 · 스레드 칸(그 세션의 대화를 `Transcript` 로 그린다) · 캔버스 탭(캔버스와 채널 요약 `.channel/요약.md` 를 오간다) · 머리의 「팀장의 하루」 · 「진행 담당의 하루」(`DaySessions`, 채널 세션을 날짜마다 연다). 요약의 층(`.channel/`)은 본문의 파일 카드로 세우지 않는다. 공개 범위 고르기(`VisibilityChoice`)와 구성원이 아닌 사람의 입력칸 자리(`JoinBar`, 12b) |
-| `src/components/transcript` | 대화의 줄(말 · 답 · 도구 호출 · 승인 카드 · 바뀐 파일 · 백그라운드 칩 · 대기열 · 도는 중)과 답글(발췌). 남이 시작한 차례의 승인 카드는 단추 없이 기다리는 중으로 선다(`approvalSide`, 12b). 에이전트가 전한 말은 보낸 이의 이름(「카피가 전했어요」)을 단다. 접힌 도구 호출 묶음은 종류별 요약과 줄 수를 적는다(`CallsGroup`) |
+| `src/components/channel` | 채널 화면(`ChannelScreen`)과 그 조각: 머리와 탭 · 메시지 줄과 스레드 줄 · 서식 줄이 있는 입력칸 · 스레드 칸(팀원은 그 세션의 대화를 `Transcript` 로, 팀장 · 진행 담당은 채널 세션이 그 스레드에서 받은 말과 답을 메시지 줄로 그리고 「완료」와 끝난 한 줄을 둔다) · 캔버스 탭(캔버스와 채널 요약 `.channel/요약.md` 를 오간다) · 머리의 「팀장」 · 「진행 담당」(`ChannelSessionLink`, 채널 세션 하나로 간다). 요약의 층(`.channel/`)은 본문의 파일 카드로 세우지 않는다. 공개 범위 고르기(`VisibilityChoice`)와 구성원이 아닌 사람의 입력칸 자리(`JoinBar`, 12b, 그 자리에는 「완료」도 서지 않는다) |
+| `src/components/transcript` | 대화의 줄(말 · 답 · 도구 호출 · 승인 카드 · 바뀐 파일 · 백그라운드 칩 · 대기열 · 도는 중)과 답글(발췌). 남이 시작한 차례의 승인 카드는 단추 없이 기다리는 중으로 선다(`approvalSide`, 12b). 에이전트가 전한 말은 보낸 이의 이름(「카피가 전했어요」)을, 사람이 채널에서 남겨 채널 세션에 온 말은 남긴 사람의 이름을 단다. 접힌 도구 호출 묶음은 종류별 요약과 줄 수를 적는다(`CallsGroup`) |
 | `src/components/composer` | 입력칸과 그 메뉴(모델 · 노력 · 권한 방식 · 「+」 · 문맥 고리) |
 | `src/components/session` | 세션 머리(제목 메뉴 · 레일과 곁칸 단추)와 입력칸이 고른 값의 저장 |
 | `src/components/apps` | 대화 안의 앱 화면. 다른 출처의 샌드박스 프록시 안에 MCP Apps 다리와 `window.openai` 흉내를 함께 주고(`WidgetFrame` · `widgetActions`), 크게 보기 · 작은 창은 대화를 덮는 층(`WidgetStage`)에, 모달과 파일 고르기는 대화 상자에 띄운다. 문서는 한 번만 짓고 바뀐 값은 메시지로 보낸다(`frameSync`). 앱의 권한 동의(`AppConsent`, 다른 화면이 끼워 쓴다)와 설치한 앱의 권한 대화 상자(`AppPermissionsDialog`), 앱의 OAuth 연결 상태와 단추(`AppConnection`, 앱 목록과 띄우지 못한 앱 화면에 끼운다)도 여기 있다 |
