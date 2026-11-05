@@ -1,18 +1,30 @@
+import type { ChannelScope } from "./channel";
+
 /**
  * 조직의 받은편지함(9단계). 사람이 부르지 않은 일이 사람에게 알릴 것을 한곳에 모은다.
  *
  * | 보낸 이 | 언제 |
  * |---|---|
  * | 앱(`app_actor`) | 9단계의 `notify` 권한으로 앱이 알림을 보낼 때. 앱을 부른 세션과 그 배포가 함께 남는다 |
- * | 배포의 세션(`session_actor`) | 채널 도구(10c)의 `inbox.report` 처럼 에이전트가 사람에게 보고할 때 |
+ * | 배포의 세션(`session_actor`) | 코디네이터가 시스템 도구 `inbox.report`(10c)로 사람에게 보고할 때. 그 세션이 선 채널 · 스레드가 함께 남는다 |
  *
  * ⚠ **받는 이는 조직의 사람 모두다.** 로그인 전의 창은 사람이 하나라서 읽음 표시도 조직에 하나다. 사람이 여럿이 되면 사람마다의
  *    읽음을 따로 둔다.
  * ⚠ 알림의 글은 보낸 이가 정한 것이다. 화면은 글로만 그리고 링크나 HTML 로 읽지 않는다.
+ * ⚠ **보고의 채널 · 스레드는 모델이 적은 것이 아니라 커널이 그 세션에서 찾은 것이다.** 스레드 세션이면 그 스레드, 채널의 사건이 깨운
+ *    세션이면 그 채널(과 스레드)이고, 어디에도 서지 않은 세션이면 없다. 화면은 이 칸으로만 채널과 스레드의 링크를 짓는다.
  */
 export type NoticeSource =
     | { readonly type: "app_actor"; readonly appId: string; readonly appName: string; readonly sessionId?: string; readonly deploymentId?: string }
-    | { readonly type: "session_actor"; readonly sessionId: string; readonly instanceId: string };
+    | {
+        readonly type: "session_actor";
+        readonly sessionId: string;
+        readonly instanceId: string;
+        /** 보고한 세션이 선 채널 */
+        readonly channel?: ChannelScope;
+        /** 보고한 세션이 선 스레드(뿌리 메시지의 번호). 채널이 있을 때만 있다 */
+        readonly threadId?: string;
+    };
 
 export interface Notification
 {

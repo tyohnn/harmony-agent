@@ -152,4 +152,15 @@ export const appAccessContract = (ready: () => Promise<Store>, A: string, B: str
         expect(await store.markNotificationRead(B, mine.id, at(2))).toBeUndefined();
         expect((await store.listNotifications(A, { unread: true })).map((row) => row.id)).toEqual([mine.id]);
     });
+
+    it("에이전트의 보고는 보낸 세션 · 배포와 그 세션이 선 채널 · 스레드를 그대로 돌려준다", async () =>
+    {
+        const store = await ready();
+        const deploymentId = await hireOne(store, A, "팀장");
+        const source = { type: "session_actor", sessionId: id(), instanceId: deploymentId, channel: { kind: "team", teamId: id() }, threadId: id() } as const;
+        const posted = await store.addNotification(A, { id: id(), title: "카피를 정했어요", source, createdAt: at(1) });
+
+        expect(posted.source).toEqual(source);
+        expect((await store.listNotifications(A)).find((row) => row.id === posted.id)?.source).toEqual(source);
+    });
 };
