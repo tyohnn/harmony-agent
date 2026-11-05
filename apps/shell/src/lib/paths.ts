@@ -1,4 +1,7 @@
+import type { SpaceScope } from "@os-playground/agents";
 import { Bot, Clock, Layers } from "@os-playground/ui/icons";
+
+import { spaceParam } from "./drive";
 
 /**
  * 라우트를 만드는 단 한 곳.
@@ -18,6 +21,8 @@ export const paths = {
     agents: (): string => "/agents",
     newAgent: (): string => "/agents/new",
     agent: (id: string): string => `/agents/${enc(id)}`,
+    teams: (): string => "/teams",
+    team: (id: string): string => `/teams/${enc(id)}`,
     /** 이 정의로 배포를 만드는 화면 */
     deploy: (agentId: string): string => `/agents/${enc(agentId)}/deploy`,
     /** 새 세션을 열고 목록을 읽는 창구 */
@@ -69,6 +74,19 @@ export const paths = {
     appToolsApi: (appId: string): string => `/api/apps/${enc(appId)}/tools`,
     /** 화면이 세션에 하는 일(말 보내기 · 문맥 붙이기 · 화면 상태) */
     widgetApi: (sessionId: string, toolUseId: string): string => `/api/sessions/${enc(sessionId)}/widgets/${enc(toolUseId)}`,
+    teamsApi: (): string => "/api/teams",
+    teamApi: (id: string): string => `/api/teams/${enc(id)}`,
+    teamMembersApi: (id: string): string => `/api/teams/${enc(id)}/members`,
+    teamLeadApi: (id: string): string => `/api/teams/${enc(id)}/lead`,
+    /** 프로젝트에 함께하는 팀 · 진행 담당 · 초대한 이 */
+    projectStaffingApi: (id: string): string => `/api/projects/${enc(id)}/staffing`,
+    projectInviteesApi: (id: string): string => `/api/projects/${enc(id)}/invitees`,
+    projectCoordinatorApi: (id: string): string => `/api/projects/${enc(id)}/coordinator`,
+    /** 공간 하나의 지금 파일 */
+    driveApi: (space: SpaceScope): string => `/api/drive?space=${enc(spaceParam(space))}`,
+    /** 파일 하나를 읽는 주소(경로를 주면)와 새 판을 쓰는 주소(주지 않으면) */
+    driveFileApi: (space: SpaceScope, path?: string): string => `/api/drive/file?space=${enc(spaceParam(space))}${path === undefined ? "" : `&path=${enc(path)}`}`,
+    driveHistoryApi: (space: SpaceScope, path: string): string => `/api/drive/history?space=${enc(spaceParam(space))}&path=${enc(path)}`,
 };
 
 /**

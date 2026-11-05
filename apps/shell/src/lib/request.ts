@@ -1,0 +1,45 @@
+import { Option, Schema } from "effect";
+
+/**
+ * 창구를 부르고 답을 Schema 로 읽는다. 실패하면 상태 번호와 창구가 적은 까닭(`error`)을 함께 돌려준다.
+ *
+ * ⚠ 화면은 상태 번호로 갈래를 고른다(404 는 없는 것, 409 는 그사이 바뀐 것). 까닭의 글은 창구가 사람에게 보일 말로 적어 보낸다.
+ * ⚠ 연결이 끊긴 것은 상태 번호 0 이다.
+ */
+export type Sent<A> = { readonly ok: true; readonly value: A } | { readonly ok: false; readonly status: number; readonly error: string };
+
+const ErrorBody = Schema.Struct({ error: Schema.String });
+
+export const json = (method: string, body: unknown): RequestInit => ({ method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+
+export const send = async <A, I>(schema: Schema.Codec<A, I>, url: string, init?: RequestInit): Promise<Sent<A>> =>
+{
+    try
+    {
+        const response = await fetch(url, init);
+        const body: unknown = await response.json().catch(() => null);
+
+        if (!response.ok)
+        {
+            const reason = Schema.decodeUnknownOption(ErrorBody)(body);
+
+            return { ok: false, status: response.status, error: Option.isSome(reason) ? reason.value.error : "다시 해 주세요." };
+        }
+
+        const decoded = Schema.decodeUnknownOption(schema)(body);
+
+        return Option.isSome(decoded) ? { ok: true, value: decoded.value } : { ok: false, status: response.status, error: "답을 읽지 못했어요. 다시 해 주세요." };
+    }
+    catch
+    {
+        return { ok: false, status: 0, error: "연결이 끊겼어요. 잠시 뒤 다시 해 주세요." };
+    }
+};
+
+/** 읽기만 하는 자리. 실패하면 `undefined` 다 */
+export const read = async <A, I>(schema: Schema.Codec<A, I>, url: string): Promise<A | undefined> =>
+{
+    const sent = await send(schema, url);
+
+    return sent.ok ? sent.value : undefined;
+};

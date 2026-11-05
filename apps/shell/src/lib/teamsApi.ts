@@ -1,0 +1,82 @@
+import { Schema } from "effect";
+
+import type { Actor } from "@os-playground/agents";
+
+import { paths } from "./paths";
+import { json, read, send, type Sent } from "./request";
+
+/**
+ * 팀 · 프로젝트의 함께하는 이 창구를 부르는 함수들. 받은 JSON 은 Schema 로 읽는다.
+ *
+ * ⚠ 사람과 배포는 이름을 붙여 온다(`NamedActor`). 판정받는 쪽의 모양(`Actor`)으로 돌려보낼 때는 `actorOf` 로 이름을 뗀다.
+ */
+export const NamedActor = Schema.Union([
+    Schema.Struct({ type: Schema.Literal("user"), userId: Schema.String, name: Schema.String }),
+    Schema.Struct({ type: Schema.Literal("instance"), instanceId: Schema.String, name: Schema.String }),
+]);
+
+export type NamedActor = typeof NamedActor.Type;
+
+export const actorOf = (actor: NamedActor): Actor => (actor.type === "user" ? { type: "user", userId: actor.userId } : { type: "instance", instanceId: actor.instanceId });
+
+export const actorKey = (actor: Actor): string => (actor.type === "user" ? `user:${actor.userId}` : `instance:${actor.instanceId}`);
+
+const TeamRow = Schema.Struct({ id: Schema.String, name: Schema.String, createdAt: Schema.String, members: Schema.Number, lead: Schema.NullOr(Schema.String) });
+
+export type TeamRow = typeof TeamRow.Type;
+
+const TeamMemberRow = Schema.Union([
+    Schema.Struct({ type: Schema.Literal("user"), userId: Schema.String, name: Schema.String, joinedAt: Schema.String }),
+    Schema.Struct({ type: Schema.Literal("instance"), instanceId: Schema.String, name: Schema.String, joinedAt: Schema.String }),
+]);
+
+export const TeamDetail = Schema.Struct({
+    team: Schema.Struct({ id: Schema.String, name: Schema.String, createdAt: Schema.String, lead: Schema.NullOr(Schema.String), leadInstanceId: Schema.optionalKey(Schema.String) }),
+    members: Schema.Array(TeamMemberRow),
+    projects: Schema.Array(Schema.Struct({ id: Schema.String, name: Schema.String, createdAt: Schema.String, origin: Schema.Boolean })),
+});
+
+export type TeamDetail = typeof TeamDetail.Type;
+
+export const Staffing = Schema.Struct({
+    teams: Schema.Array(Schema.Struct({ id: Schema.String, name: Schema.String, origin: Schema.Boolean })),
+    coordinator: Schema.NullOr(NamedActor),
+    invitees: Schema.Array(NamedActor),
+    candidates: Schema.Array(NamedActor),
+});
+
+export type Staffing = typeof Staffing.Type;
+
+const Created = Schema.Struct({ id: Schema.String });
+
+const Ok = Schema.Unknown;
+
+export const listTeams = async (): Promise<ReadonlyArray<TeamRow> | undefined> => read(Schema.Array(TeamRow), paths.teamsApi());
+
+export const createTeam = (name: string): Promise<Sent<{ readonly id: string }>> => send(Created, paths.teamsApi(), json("POST", { name }));
+
+export const teamDetail = (id: string): Promise<Sent<TeamDetail>> => send(TeamDetail, paths.teamApi(id));
+
+export const addMember = (teamId: string, member: Actor): Promise<Sent<unknown>> => send(Ok, paths.teamMembersApi(teamId), json("POST", { member }));
+
+export const removeMember = (teamId: string, member: Actor): Promise<Sent<unknown>> => send(Ok, paths.teamMembersApi(teamId), json("DELETE", { member }));
+
+export const setLead = (teamId: string, instanceId: string | null): Promise<Sent<unknown>> => send(Ok, paths.teamLeadApi(teamId), json("PUT", { instanceId }));
+
+export interface ProjectDraft
+{
+    readonly name: string;
+    readonly originTeamId: string;
+    readonly teamIds: ReadonlyArray<string>;
+    readonly coordinator?: Actor;
+}
+
+/** 팀과 함께 프로젝트를 연다. 연 프로젝트의 번호를 돌려준다 */
+export const openProject = (draft: ProjectDraft): Promise<Sent<{ readonly id: string }>> => send(Created, paths.projectsApi(), json("POST", draft));
+
+export const projectStaffing = (id: string): Promise<Sent<Staffing>> => send(Staffing, paths.projectStaffingApi(id));
+
+export const invite = (projectId: string, invitee: Actor): Promise<Sent<unknown>> => send(Ok, paths.projectInviteesApi(projectId), json("POST", { invitee }));
+
+export const setCoordinator = (projectId: string, coordinator: Actor | null): Promise<Sent<unknown>> =>
+    send(Ok, paths.projectCoordinatorApi(projectId), json("PUT", { coordinator }));
