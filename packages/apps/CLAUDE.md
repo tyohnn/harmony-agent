@@ -15,10 +15,16 @@
 | `tools.ts` | 클로드 코드의 도구 이름(`mcp__<앱>__<도구>`)과 그 앱 |
 | `webhooks.ts` | 장부의 사건을 번호와 종류만 실은 앱 웹훅으로 옮긴다 |
 | `conversation.ts` | 읽기 API 가 돌려주는 범위. 앱의 권한이 정한다 |
-| `widget.ts` · `bridge.ts` | 화면 틀 고르기(MCP Apps · ChatGPT), CSP, 화면과 호스트 사이 다리의 메시지 |
+| `widget.ts` · `bridge.ts` | 화면 틀 고르기(MCP Apps · ChatGPT), CSP(창과 화면 출처는 열지 않는 `CspGuard`), 화면의 설명 · 도는 동안의 글, 화면과 호스트 사이 다리의 메시지(파일 · 모달 · 목록 · 진행 · 취소 · `tool-input-partial` · `tool-cancelled` 까지) |
+| `sandbox.ts` | 화면의 출처(7b-1): 이름 짓기(`ui.domain` · `openai/widgetDomain` 이나 `app--<앱 번호>`) · 출처의 틀 · Host 에서 이름 읽기, `ui.permissions` → `allow`, 테두리, 목록과 읽은 답의 `_meta` 합치기, 프록시에 보내는 리소스 알림 |
+| `catalog.ts` | 앱 서버의 목록 여러 쪽(`nextCursor`)과 리소스 틀이 주소에 맞는지 |
+| `files.ts` | ChatGPT 의 파일 칸(`openai/fileParams`)을 서버의 파일로 다시 채우는 규칙과, 쓰는 중인 넣은 값을 닫아 읽기(`recoverJson`) |
 | `events.ts` | MCP Events 구독(8b): 구독의 모양(`AppSubscription`), `events/list` 읽기, 구독 · 끊기의 매개변수, 콜백이 받은 본문 읽기와 challenge, 사건을 깨우기로 옮기기(`appEventWake`) |
 
 - ⚠ 구독의 모양은 여기서 정하고 장부의 포트(`@os-playground/agents` 의 `Store`)가 그 모양을 둔다. 의존은 `agents` → `apps` 한 방향이다.
+- ⚠ 화면의 출처 이름은 앱 번호에 없는 하이픈 둘(`app--`)로 기본값을 나눈다. 앱이 적은 출처에서 하이픈 둘이 나오면 버린다
+  (`docs/decisions/2026-11-05-화면은-앱마다-다른-하위-도메인의-샌드박스-프록시에-선다.md`).
+- ⚠ 파일 칸의 `download_url` 은 늘 서버가 다시 짓는다. 넣은 값에서 믿는 것은 `file_id` 하나다.
 - ⚠ 앱 이벤트의 data 는 말에 넣지 않는다. 깨운 세션의 말은 배포의 초기 메시지이고 data 는 파일로 붙는다
   (`docs/decisions/2026-11-05-앱이-배포를-깨우는-길은-MCP-Events-의-웹훅-하나다.md`). 다시 깨우기의 메모도 같다.
 - ⚠ 새 API 를 앱에게 열면 `consent.ts` 의 `APP_APIS` 와 그 API 를 허용하는 권한을 먼저 적는다. 표에 없는 API 는 동의 없이 부를 수 없어야 한다.
