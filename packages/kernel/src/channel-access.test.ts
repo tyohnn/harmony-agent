@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { blankConfig, type Principal } from "@os-playground/agents";
 
 import { COLLEAGUE_USER } from "./auth/seed";
-import { listSessions, sessionSummary } from "./catalog";
+import { listSessions, readSessionFile, sessionFiles, sessionSummary } from "./catalog";
 import { channelStanding, joinChannel } from "./channel-access";
 import { channelFeed, postToChannel, replyInThread } from "./channels";
 import { kernelFor, LOCAL_USER, type KernelConfig } from "./config";
@@ -15,6 +15,7 @@ import { flushSession, subscribe } from "./registry";
 import { addTeamMember, createTeam, getTeam, listTeams } from "./teams";
 import { tempRoot, type TempRoot } from "./testing/root";
 import { interruptSession, startInstanceSession, startSession } from "./turns";
+import { widgetGrant } from "./widgets";
 
 /**
  * 조직 안의 채널 접근(12b). 같은 조직의 사람 둘(소유자 「나」와 구성원 「동료」)이 공개 · 비공개 채널과 서로의 DM 을 어떻게 보는지 잰다.
@@ -166,7 +167,7 @@ describe("공개 채널(12b)", () =>
 
 describe("DM 과 최근 세션(12b)", () =>
 {
-    it("남의 DM 은 목록에서 빠지고 상세는 404 다. 번호를 알아도 구독하거나 멈추지 못한다", async () =>
+    it("남의 DM 은 목록에서 빠지고 상세는 404 다. 번호를 알아도 구독하거나 멈추거나 그 작업 폴더의 파일을 읽지 못한다", async () =>
     {
         const theirs = (await listSessions(colleague)).map((row) => row.id);
 
@@ -175,6 +176,10 @@ describe("DM 과 최근 세션(12b)", () =>
         expect(await sessionSummary(cast.dm, colleague)).toBeUndefined();
         expect(await subscribe(cast.agentDm, 0, () => undefined, colleague)).toBeUndefined();
         expect(await interruptSession(cast.agentDm, colleague)).toBe(false);
+        expect(await sessionFiles(cast.dm, colleague)).toEqual([]);
+        expect(await readSessionFile(cast.dm, "README.md", colleague)).toEqual({ ok: false, reason: "missing" });
+        expect(await widgetGrant("아무 앱", cast.dm, colleague)).toBeUndefined();
+        expect((await sessionFiles(cast.dm, me)).length).toBeGreaterThan(0);
     });
 
     it("연 사람은 제 DM 을 보고, 조직의 소유자는 남의 DM 도 본다", async () =>

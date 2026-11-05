@@ -137,9 +137,10 @@ export const deleteSession = async (id: string, config: KernelConfig): Promise<b
     return config.store.deleteSession(config.tenantId, id);
 };
 
+/** 세션의 작업 폴더. 부르는 쪽이 볼 수 없는 세션이면 `undefined` 다(12b: 남의 DM 의 파일도 읽지 못한다) */
 const cwdOf = async (id: string, config: KernelConfig): Promise<string | undefined> =>
 {
-    const record = await config.store.getSession(config.tenantId, id);
+    const record = await visibleRecord(id, config);
 
     return record === undefined ? undefined : (await placesOf(config, record)).cwd;
 };
