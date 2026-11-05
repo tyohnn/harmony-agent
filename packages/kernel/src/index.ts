@@ -62,4 +62,6 @@ export { appDriveList, appDriveRead, appDriveSpaces, appDriveWrite, appMemory, a
 export type { AppApiResult, AppApiStatus, AppCaller } from "./app-api";
 export { listInbox, postToInbox, readNotification } from "./inbox";
 export type { InboxPost } from "./inbox";
+export { developerRecords } from "./developer";
+export type { DeveloperRecords } from "./developer";
 export type { WidgetAction, WidgetActionResult } from "./widgets";
