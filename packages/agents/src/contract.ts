@@ -5,6 +5,7 @@ import type { RecordingEntry, RecordingHeader } from "@os-playground/session";
 import { deploymentContract } from "./contract-deployments";
 import { driveContract } from "./contract-drive";
 import { teamContract } from "./contract-teams";
+import { templateContract } from "./contract-templates";
 import { blankConfig } from "./definition";
 import type { NewSession, Store } from "./store";
 
@@ -12,7 +13,7 @@ import type { NewSession, Store } from "./store";
  * 장부의 계약. 메모리 · 파일 · Postgres 구현이 같은 테스트 한 벌을 지난다. **테스트 이름이 장부의 규칙이다.**
  *
  * ⚠ 구현마다 빈 장부를 새로 만들어 넘긴다(`make`). 번호는 테스트마다 새로 지어 서로 섞이지 않게 한다.
- * ⚠ 표의 묶음이 늘면 묶음마다 파일을 나눈다(`contract-teams.ts` · `contract-drive.ts` · `contract-deployments.ts`). 이 함수가 그 묶음을 같은 이름 아래에서 부른다.
+ * ⚠ 표의 묶음이 늘면 묶음마다 파일을 나눈다(`contract-teams.ts` · `contract-drive.ts` · `contract-deployments.ts` · `contract-templates.ts`). 이 함수가 그 묶음을 같은 이름 아래에서 부른다.
  */
 const A = "00000000-0000-4000-8000-00000000000a";
 const B = "00000000-0000-4000-8000-00000000000b";
@@ -213,5 +214,6 @@ export const storeContract = (name: string, make: () => Promise<Store>): void =>
         teamContract(ready, A, B);
         driveContract(ready, A, B);
         deploymentContract(ready, A, B);
+        templateContract(ready, A, B);
     });
 };

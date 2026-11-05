@@ -6,6 +6,7 @@ import type { DriveFile, DriveSpace, FileVersion } from "./drive";
 import type { Memory, MemoryStore, MemoryVersion } from "./memory";
 import type { Instance, Project, SessionRecord, Tenant } from "./store";
 import type { Actor, Invitee, Member, Team } from "./team";
+import type { TeamTemplate, TemplateRecord, TemplateVersion } from "./template";
 
 /**
  * 메모리 장부의 상태. 계약 테스트의 기준이자 커널 테스트의 장부다.
@@ -46,6 +47,11 @@ export interface LedgerState
     runs: Array<DeploymentRun>;
     /** 배포 번호마다 들어오는 웹훅의 비밀 */
     hookSecrets: Record<string, { readonly tenantId: string; readonly secret: string; readonly createdAt: string }>;
+    /** 팀 템플릿과 그 버전들(11단계) */
+    templates: Record<string, TemplateRecord>;
+    templateVersions: Record<string, Array<TemplateVersion>>;
+    /** 팀 번호마다 그 팀이 도는 템플릿 */
+    teamTemplates: Record<string, TeamTemplate>;
 }
 
 export interface LedgerHooks
@@ -75,6 +81,9 @@ export const emptyLedger = (): LedgerState => ({
     driveLog: {},
     runs: [],
     hookSecrets: {},
+    templates: {},
+    templateVersions: {},
+    teamTemplates: {},
 });
 
 /** 표에서 번호로 찾되 그 테넌트의 행만 돌려준다. 다른 테넌트의 행은 없는 것으로 답한다 */

@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 
 import { storeContract } from "@os-playground/agents/contract";
+import { SEO_GEO_TEAM } from "@os-playground/agents/testing/seo-geo-team";
 
 import { fileStore } from "./file-store";
 
@@ -59,6 +60,20 @@ describe("파일 장부", () =>
         await store.ensureMember(tenantId, { userId, role: "owner" });
 
         expect((await store.inviteToProject(tenantId, projectId, { type: "user", userId }, "2026-11-05T00:00:00.000Z"))?.invitees).toEqual([{ type: "user", userId, invitedAt: "2026-11-05T00:00:00.000Z" }]);
+    });
+
+    it("11단계 전에 쓴 장부를 열면 템플릿이 비어 있고, 템플릿을 저장하면 다시 열어도 그대로다", async () =>
+    {
+        const dir = mkdtempSync(join(scratch, "templates-"));
+        const tenantId = "00000000-0000-4000-8000-0000000000ac";
+
+        writeFileSync(join(dir, "ledger.json"), JSON.stringify({ tenants: {}, sessions: {}, projects: {}, agents: {}, versions: {}, instances: {}, memoryStores: {}, memories: {}, memoryLog: {} }));
+
+        expect(await fileStore(dir).listTemplates(tenantId)).toEqual([]);
+
+        const saved = await fileStore(dir).createTemplate(tenantId, { id: "44444444-4444-4444-8444-444444444444", content: SEO_GEO_TEAM, now: "2026-11-05T00:00:00.000Z" });
+
+        expect(await fileStore(dir).getTemplateVersion(tenantId, saved.id, 1)).toMatchObject({ content: SEO_GEO_TEAM });
     });
 
     it("8단계 전에 쓴 장부의 배포는 활성이고 웹훅이 오면 새 세션을 연다", async () =>

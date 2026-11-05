@@ -2,6 +2,7 @@ import pg from "pg";
 import { afterAll, describe, expect, it } from "vitest";
 
 import { storeContract } from "@os-playground/agents/contract";
+import { SEO_GEO_TEAM } from "@os-playground/agents/testing/seo-geo-team";
 
 import { postgresStore, type PostgresStore } from "./postgres-store";
 
@@ -99,11 +100,11 @@ describe.skipIf(url === undefined)("Postgres", () =>
 
         await client.end();
 
-        expect(tables.map((table) => table.name)).toEqual(expect.arrayContaining(["team", "team_member", "project_team", "project_invitee", "drive_space", "drive_file", "drive_file_version"]));
+        expect(tables.map((table) => table.name)).toEqual(expect.arrayContaining(["team", "team_member", "project_team", "project_invitee", "drive_space", "drive_file", "drive_file_version", "template", "template_version", "team_template"]));
         expect(tables.filter((table) => !table.secured || !table.denies || table.anon || table.authenticated || !table.server).map((table) => table.name)).toEqual([]);
     });
 
-    it("덧붙이기만 하는 표(세션의 사건 · 드라이브 파일의 판)는 고치지 못한다", async () =>
+    it("덧붙이기만 하는 표(세션의 사건 · 드라이브 파일의 판 · 템플릿의 버전)는 고치지 못한다", async () =>
     {
         const store = await fresh();
         const tenantId = "00000000-0000-4000-8000-0000000000e1";
@@ -123,10 +124,13 @@ describe.skipIf(url === undefined)("Postgres", () =>
         await store.writeDriveFile(tenantId, space?.id ?? "", { id: crypto.randomUUID(), path: "a.md", content: "판", author: { type: "user_actor", userId: "u" }, now: "2026-11-05T00:00:01.000Z" });
 
         const rewrite = await client.query("update os.drive_file_version set content = '고친 판' where space_id = $1", [space?.id]).then(() => "updated", (error: Error) => error.message);
+        const template = await store.createTemplate(tenantId, { id: crypto.randomUUID(), content: SEO_GEO_TEAM, now: "2026-11-05T00:00:02.000Z" });
+        const republish = await client.query("update os.template_version set content = '{}' where template_id = $1", [template.id]).then(() => "updated", (error: Error) => error.message);
 
         await client.end();
 
         expect(update).toMatch(/덧붙이기만 하는 표/);
         expect(rewrite).toMatch(/덧붙이기만 하는 표/);
+        expect(republish).toMatch(/덧붙이기만 하는 표/);
     });
 });

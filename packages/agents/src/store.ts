@@ -5,9 +5,10 @@ import type { DeploymentRun, DeploymentStatus, HookTarget, NewRun, PausedReason,
 import type { DriveEntry, DriveFile, DriveSpace, FileAuthor, FileVersion, SpaceScope } from "./drive";
 import type { Memory, MemoryActor, MemoryStore, MemoryVersion } from "./memory";
 import type { Actor, Member, ProjectStaffing, Team } from "./team";
+import type { TeamTemplate, Template, TemplateRecord, TemplateVersion } from "./template";
 
 /**
- * 장부의 포트. 커널이 세션 · 사건 · 프로젝트 · 정의 · 인스턴스 · 메모리, 그리고 조직의 사람 · 팀 · 드라이브를 읽고 쓰는 연산이다.
+ * 장부의 포트. 커널이 세션 · 사건 · 프로젝트 · 정의 · 인스턴스 · 메모리, 그리고 조직의 사람 · 팀 · 드라이브 · 팀 템플릿을 읽고 쓰는 연산이다.
  *
  * ⚠ **연산마다 메서드 하나다.** 구현은 셋이다: 메모리(`memoryStore`, 테스트의 기준), 파일(`.sessions/`, DB 없이 도는 개발),
  *    Postgres(Supabase). 계약 테스트 한 벌(`./contract`)이 셋을 함께 잰다.
@@ -185,6 +186,18 @@ export interface Store
     getAgentVersion(tenantId: string, id: string, version: number): Promise<AgentVersion | undefined>;
     listAgents(tenantId: string): Promise<ReadonlyArray<Agent>>;
     listAgentVersions(tenantId: string, id: string): Promise<ReadonlyArray<AgentVersion>>;
+
+    createTemplate(tenantId: string, template: { readonly id: string; readonly content: Template; readonly now: string }): Promise<TemplateRecord>;
+    /** 바꾸면 새 버전을, 바뀐 것이 없으면 지금을, 버전이 어긋나면 `conflict` 를 돌려준다. 정의의 고침과 같은 규칙이다 */
+    updateTemplate(tenantId: string, id: string, content: Template, now: string, expectedVersion?: number): Promise<TemplateRecord | "conflict" | undefined>;
+    getTemplate(tenantId: string, id: string): Promise<TemplateRecord | undefined>;
+    getTemplateVersion(tenantId: string, id: string, version: number): Promise<TemplateVersion | undefined>;
+    /** 만든 차례다. 템플릿마다 지금 버전의 내용을 준다 */
+    listTemplates(tenantId: string): Promise<ReadonlyArray<TemplateRecord>>;
+    listTemplateVersions(tenantId: string, id: string): Promise<ReadonlyArray<TemplateVersion>>;
+    /** 팀이 도는 템플릿을 적는다. 이미 있으면 바꾼다. 그 테넌트의 팀 · 사람 · 배포(와 그 정의)가 아니면 `undefined` 다 */
+    setTeamTemplate(tenantId: string, link: Omit<TeamTemplate, "tenantId">): Promise<TeamTemplate | undefined>;
+    getTeamTemplate(tenantId: string, teamId: string): Promise<TeamTemplate | undefined>;
 
     hire(tenantId: string, instance: NewInstance): Promise<Instance | undefined>;
     getInstance(tenantId: string, id: string): Promise<Instance | undefined>;
