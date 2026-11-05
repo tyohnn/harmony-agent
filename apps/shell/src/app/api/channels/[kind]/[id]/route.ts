@@ -1,0 +1,51 @@
+import { connection } from "next/server";
+
+import { channelFeed, postToChannel, type ChannelScope } from "@os-playground/kernel";
+
+import { readMessage, toOutgoing } from "@/lib/messageBody";
+
+/**
+ * 채널 하나(`/api/channels/team/<팀>` · `/api/channels/project/<프로젝트>`). 본문의 메시지와 메시지마다의 스레드를 읽고, 본문에 말을 남긴다.
+ *
+ * ⚠ 말을 남기면 받는 이(부른 에이전트 · 코디네이터)가 그 메시지 아래 스레드의 세션으로 받는다. 누가 받는지는 커널이 고른다.
+ * ⚠ 없는 채널은 404 다.
+ */
+const scopeOf = (kind: string, id: string): ChannelScope | undefined =>
+    kind === "team" ? { kind: "team", teamId: id } : kind === "project" ? { kind: "project", projectId: id } : undefined;
+
+const MISSING = { error: "채널이 없어요." };
+
+export async function GET(_request: Request, { params }: { params: Promise<{ kind: string; id: string }> }): Promise<Response>
+{
+    await connection();
+
+    const { kind, id } = await params;
+    const scope = scopeOf(kind, id);
+    const feed = scope === undefined ? undefined : await channelFeed(scope);
+
+    return feed === undefined ? Response.json(MISSING, { status: 404 }) : Response.json(feed);
+}
+
+export async function POST(request: Request, { params }: { params: Promise<{ kind: string; id: string }> }): Promise<Response>
+{
+    const { kind, id } = await params;
+    const scope = scopeOf(kind, id);
+    const body = await readMessage(request);
+
+    if (scope === undefined)
+    {
+        return Response.json(MISSING, { status: 404 });
+    }
+
+    const posted = body === undefined ? { kind: "invalid" as const } : await postToChannel(scope, toOutgoing(body));
+
+    switch (posted.kind)
+    {
+        case "posted":
+            return Response.json(posted, { status: 201 });
+        case "missing":
+            return Response.json(MISSING, { status: 404 });
+        case "invalid":
+            return Response.json({ error: "보낼 말을 적어 주세요." }, { status: 400 });
+    }
+}

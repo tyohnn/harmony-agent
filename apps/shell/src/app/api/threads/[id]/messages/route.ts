@@ -1,0 +1,28 @@
+import { replyInThread } from "@os-playground/kernel";
+
+import { readMessage, toOutgoing } from "@/lib/messageBody";
+
+/**
+ * 채널 스레드에 답한다. 주소의 번호는 스레드의 뿌리 메시지다. 부른 에이전트의 세션을 잇거나 새로 열고, 아무도 부르지 않으면
+ * 그 스레드에서 마지막으로 부른 세션을 잇는다.
+ *
+ * ⚠ 받는 이가 없는 스레드(팀장이 없는 팀 채널에서 아무도 부르지 않은 말)에 아무도 부르지 않고 답하면 409 다.
+ */
+export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }): Promise<Response>
+{
+    const body = await readMessage(request);
+    const replied = body === undefined ? { kind: "invalid" as const } : await replyInThread((await params).id, toOutgoing(body));
+
+    switch (replied.kind)
+    {
+        case "continued":
+        case "started":
+            return Response.json(replied, { status: 201 });
+        case "nobody":
+            return Response.json({ error: "받을 에이전트가 없어요. @로 에이전트를 불러 주세요." }, { status: 409 });
+        case "missing":
+            return Response.json({ error: "스레드가 없어요." }, { status: 404 });
+        case "invalid":
+            return Response.json({ error: "보낼 말을 적어 주세요." }, { status: 400 });
+    }
+}
