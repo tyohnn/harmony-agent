@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { CallToolRequestSchema, ListToolsRequestSchema, ReadResourceRequestSchema } from "@modelcontextprotocol/sdk/types.js";
-import { encodeLine, type RecordingEntry, type SessionEvent } from "@os-playground/session";
+import { encodeLine, type RecordingEntry, type SessionEvent, type TurnOptions } from "@os-playground/session";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { appResource, callAppTool, installApp, listApps, uninstallApp } from "./apps";
@@ -81,9 +81,9 @@ const until = async (check: () => boolean): Promise<void> =>
     }
 };
 
-const finishedSession = async (): Promise<string> =>
+const finishedSession = async (options?: TurnOptions): Promise<string> =>
 {
-    const { id } = await startSession({ text: PROMPT }, config);
+    const { id } = await startSession({ text: PROMPT, ...(options === undefined ? {} : { options }) }, config);
     const events: Array<SessionEvent> = [];
 
     await subscribe(id, 0, (timed) => events.push(timed.event), config);
@@ -250,6 +250,20 @@ describe("앱", () =>
         expect(toolCalls).toEqual([{ name: "add_card", meta: { [SESSION_META]: { id: "s1" } } }]);
         expect(await callAppTool("test-app", "secret", {}, {}, config)).toEqual({ ok: false, reason: "forbidden" });
         expect(await callAppTool("test-app", "nothing", {}, {}, config)).toEqual({ ok: false, reason: "not-found" });
+    });
+
+    it("화면이 보낸 말은 그 세션에서 사람이 마지막으로 고른 모델 · 노력 · 권한 방식으로 나간다", async () =>
+    {
+        installApp(manifest([]), config);
+
+        const id = await finishedSession({ model: "haiku-5.5", effort: "low" });
+
+        expect(await widgetAction(id, "t1", { kind: "message", text: "정리해 줘" }, config)).toBe("sent");
+
+        const events: Array<SessionEvent> = [];
+
+        await subscribe(id, 0, (timed) => events.push(timed.event), config);
+        expect(events.filter((event) => event.kind === "user.said").map((event) => event.kind === "user.said" ? event.options : undefined)).toEqual([{ model: "haiku-5.5", effort: "low" }, { model: "haiku-5.5", effort: "low" }]);
     });
 
     it("화면의 말 보내기와 문맥 붙이기는 권한 없이 된다(Claude · ChatGPT 처럼). 화면 상태와 문맥은 세션의 사건으로 남는다", async () =>
