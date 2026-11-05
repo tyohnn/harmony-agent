@@ -1,0 +1,254 @@
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+
+import { unzipSync } from "fflate";
+
+import {
+    bundleIssueText,
+    bundleManifest,
+    normalizePaths,
+    readBundle,
+    type AppBundle,
+    type AppManifest,
+    type AppVersion,
+    type BundleIssue,
+} from "@os-playground/apps";
+
+import { installWithConsent } from "./app-consent";
+import { myPublisher } from "./connectors";
+import type { KernelConfig } from "./config";
+
+/**
+ * 앱 묶음과 판(7c-2). 개발자가 올린 ZIP 을 풀어 읽고 검사하고(`readBundle`), 판으로 덧붙인다. 판의 스킬은 그 앱을 설치한 조직의 세션에 플러그인
+ * 폴더로 싣는다(`skillPlugins`).
+ *
+ * ⚠ **저장소를 묻지 않는다.** ZIP 하나가 판 하나이고 바이트의 sha256 이 판이다. 같은 ZIP 을 다시 올리면 같은 판이다.
+ * ⚠ **ZIP 바이트는 두지 않는다.** 글 파일(json · md · txt)만 풀어 읽고, 판에는 읽어 둔 묶음과 스킬의 글만 둔다. 그림은 v0 에 담지 않는다.
+ * ⚠ ZIP 은 5MB, 풀어 둔 글은 2MB(`BUNDLE_TEXT_LIMIT`), 항목은 500개까지다. 경로에 `..` 이나 뿌리(`/`)가 있으면 거절한다.
+ * ⚠ 스킬 폴더는 `.sessions/plugins/<조직>/<앱>/<해시>/` 에 한 번 쓰고 다시 쓰지 않는다. SDK 에는 `skipMcpDiscovery` 로 넘긴다. MCP 연결은 커널이
+ *    지금처럼 `mcpServers` 로 싣고, 묶음의 `mcp.json` 은 SDK 가 읽지 않는다.
+ */
+export const ZIP_LIMIT = 5 * 1024 * 1024;
+
+const ENTRY_LIMIT = 500;
+
+const TEXT = /\.(json|md|txt)$/i;
+
+export type UnzipResult = { readonly ok: true; readonly files: ReadonlyMap<string, string> } | { readonly ok: false; readonly reason: string };
+
+/** ZIP 을 풀어 글 파일만 꺼낸다. 그림 같은 다른 파일은 이름만 빈 글로 둔다 */
+export const unzipBundle = (bytes: Uint8Array): UnzipResult =>
+{
+    if (bytes.byteLength > ZIP_LIMIT)
+    {
+        return { ok: false, reason: "ZIP 이 너무 커요(5MB 까지)." };
+    }
+
+    let entries: Readonly<Record<string, Uint8Array>>;
+
+    try
+    {
+        entries = unzipSync(bytes);
+    }
+    catch
+    {
+        return { ok: false, reason: "ZIP 을 풀지 못했어요." };
+    }
+
+    const names = Object.keys(entries);
+
+    if (names.length > ENTRY_LIMIT)
+    {
+        return { ok: false, reason: `ZIP 에 파일이 너무 많아요(${ENTRY_LIMIT}개까지).` };
+    }
+
+    if (names.some((name) => name.startsWith("/") || name.split("/").includes("..")))
+    {
+        return { ok: false, reason: "ZIP 의 경로가 묶음 밖을 가리켜요." };
+    }
+
+    const decoder = new TextDecoder("utf-8", { fatal: false });
+
+    return { ok: true, files: new Map(names.map((name) => [name, TEXT.test(name) ? decoder.decode(entries[name]) : ""])) };
+};
+
+export type UploadResult =
+    | { readonly ok: true; readonly bundle: AppBundle; readonly version: AppVersion; readonly created: boolean }
+    | { readonly ok: false; readonly status: 400 | 403 | 409; readonly reason: string; readonly issues?: ReadonlyArray<string> };
+
+/**
+ * 묶음 하나를 올린다. 프로필이 있어야 하고, 앱 번호가 다른 개발자의 묶음이면 409 다. 묶음의 서버 주소로 등록한 커넥터를 찾아 판에 잇는다.
+ */
+export const uploadBundle = async (bytes: Uint8Array, config: KernelConfig, now: Date = new Date()): Promise<UploadResult> =>
+{
+    const publisher = await myPublisher(config);
+
+    if (publisher === undefined)
+    {
+        return { ok: false, status: 403, reason: "개발자 프로필을 먼저 만들어 주세요." };
+    }
+
+    const unzipped = unzipBundle(bytes);
+
+    if (!unzipped.ok)
+    {
+        return { ok: false, status: 400, reason: unzipped.reason };
+    }
+
+    const read = readBundle(unzipped.files);
+
+    if (!read.ok)
+    {
+        return { ok: false, status: 400, reason: "묶음에 고칠 곳이 있어요.", issues: read.issues.map((issue: BundleIssue) => bundleIssueText(issue)) };
+    }
+
+    const existing = await config.store.bundleByAppId(read.bundle.appId);
+
+    if (existing !== undefined && existing.publisherId !== publisher.id)
+    {
+        return { ok: false, status: 409, reason: `앱 번호 ${read.bundle.appId} 는 다른 개발자가 쓰고 있어요.` };
+    }
+
+    const saved = existing === undefined ? await config.store.saveBundle({ id: crypto.randomUUID(), appId: read.bundle.appId, publisherId: publisher.id, now: now.toISOString() }) : { ok: true as const, bundle: existing };
+
+    if (!saved.ok)
+    {
+        return { ok: false, status: 409, reason: `앱 번호 ${read.bundle.appId} 는 다른 개발자가 쓰고 있어요.` };
+    }
+
+    const files = normalizePaths(unzipped.files);
+    const skillFiles = Object.fromEntries(read.bundle.skills.map((skill) => [skill.path, files.get(skill.path) ?? ""]));
+    const connector = await config.store.connectorByUrl(read.bundle.server.url);
+    const added = await config.store.addVersion({
+        id: crypto.randomUUID(),
+        bundleId: saved.bundle.id,
+        hash: createHash("sha256").update(bytes).digest("hex"),
+        read: read.bundle,
+        skillFiles,
+        ...(connector === undefined ? {} : { connectorId: connector.id }),
+        now: now.toISOString(),
+    });
+
+    if (added === undefined)
+    {
+        return { ok: false, status: 409, reason: "묶음을 적지 못했어요. 다시 해 주세요." };
+    }
+
+    return { ok: true, bundle: saved.bundle, version: added.version, created: added.created };
+};
+
+/** 판으로 지은 매니페스트. 이은 커넥터에 웹훅 주소는 아직 없어 웹훅은 싣지 않는다 */
+export const versionManifest = (version: AppVersion): AppManifest => bundleManifest(version.read);
+
+export type VersionInstall = { readonly ok: true; readonly appId: string } | { readonly ok: false; readonly status: 400 | 404 | 409; readonly reason: string };
+
+/**
+ * 개발자가 제 판을 제 조직에 설치해 써 본다(게시 전). 출처는 `version` 이다. 같은 번호의 다른 앱이 있으면 덮지 않는다.
+ */
+export const installOwnVersion = async (versionId: string, granted: ReadonlyArray<string> | undefined, config: KernelConfig, now: Date = new Date()): Promise<VersionInstall> =>
+{
+    const [publisher, version] = await Promise.all([myPublisher(config), config.store.getVersion(versionId)]);
+    const bundle = version === undefined ? undefined : await config.store.getBundle(version.bundleId);
+
+    if (publisher === undefined || version === undefined || bundle === undefined || bundle.publisherId !== publisher.id)
+    {
+        return { ok: false, status: 404, reason: "판을 찾지 못했어요." };
+    }
+
+    const existing = await config.store.getAppInstallation(config.tenantId, bundle.appId);
+
+    if (existing !== undefined && existing.source?.kind !== "version" && existing.source?.kind !== "listing")
+    {
+        return { ok: false, status: 409, reason: `이미 같은 번호(${bundle.appId})의 앱이 설치되어 있어요. 그 앱을 지운 뒤 설치해 주세요.` };
+    }
+
+    const manifest = versionManifest(version);
+    const installed = await installWithConsent(manifest, granted ?? manifest.permissions, config, now, { kind: "version", bundleId: bundle.id, versionId: version.id });
+
+    return installed.ok ? { ok: true, appId: bundle.appId } : { ok: false, status: 400, reason: installed.reason };
+};
+
+export interface SkillPlugin
+{
+    readonly type: "local";
+    readonly path: string;
+    readonly skipMcpDiscovery: true;
+}
+
+/** 판의 스킬을 플러그인 폴더로 쓴다. 이미 있으면 다시 쓰지 않는다(판은 바뀌지 않는다) */
+const writePlugin = (root: string, tenantId: string, version: AppVersion): string =>
+{
+    const dir = join(root, ".sessions", "plugins", tenantId, version.read.appId, version.hash.slice(0, 16));
+    const manifest = join(dir, ".claude-plugin", "plugin.json");
+
+    if (!existsSync(manifest))
+    {
+        for (const [path, body] of Object.entries(version.skillFiles))
+        {
+            const target = join(dir, path);
+
+            mkdirSync(dirname(target), { recursive: true });
+            writeFileSync(target, body);
+        }
+
+        mkdirSync(dirname(manifest), { recursive: true });
+        writeFileSync(manifest, `${JSON.stringify({ name: version.read.appId, version: version.read.version, description: version.read.description ?? version.read.displayName }, null, 2)}\n`);
+    }
+
+    return dir;
+};
+
+/**
+ * 설치한 앱 가운데 스토어의 판이나 써 보는 판으로 설치한 앱의 스킬을 SDK 의 플러그인으로 싣는다. 스킬이 없는 판은 싣지 않는다.
+ */
+export const skillPlugins = async (apps: ReadonlyArray<AppManifest>, config: KernelConfig): Promise<ReadonlyArray<SkillPlugin>> =>
+{
+    const plugins: Array<SkillPlugin> = [];
+
+    for (const app of apps)
+    {
+        const installation = await config.store.getAppInstallation(config.tenantId, app.id);
+        const source = installation?.source;
+        const version = source?.kind === "listing" || source?.kind === "version" ? await config.store.getVersion(source.versionId) : undefined;
+
+        if (version !== undefined && version.read.skills.length > 0)
+        {
+            plugins.push({ type: "local", path: writePlugin(config.root, config.tenantId, version), skipMcpDiscovery: true });
+        }
+    }
+
+    return plugins;
+};
+
+/** 개발자의 묶음 하나와 그 판들 · 제출 · 스토어의 목록 */
+export interface DevBundle
+{
+    readonly bundle: AppBundle;
+    readonly versions: ReadonlyArray<AppVersion & { readonly submission?: { readonly id: string; readonly status: string } }>;
+    readonly listing?: { readonly slug: string; readonly versionId: string };
+}
+
+/** 부른 사람의 묶음들. 판은 최근 것이 앞이고 스킬의 본문은 싣지 않는다 */
+export const myBundles = async (config: KernelConfig): Promise<ReadonlyArray<DevBundle>> =>
+{
+    const publisher = await myPublisher(config);
+
+    if (publisher === undefined)
+    {
+        return [];
+    }
+
+    return Promise.all((await config.store.listBundles(publisher.id)).map(async (bundle): Promise<DevBundle> =>
+    {
+        const [versions, listing] = await Promise.all([config.store.listVersions(bundle.id), config.store.listingOfBundle(bundle.id)]);
+        const rows = await Promise.all(versions.map(async (version) =>
+        {
+            const submission = await config.store.submissionOfVersion(version.id);
+
+            return { ...version, skillFiles: {}, ...(submission === undefined ? {} : { submission: { id: submission.id, status: submission.status } }) };
+        }));
+
+        return { bundle, versions: rows, ...(listing === undefined ? {} : { listing: { slug: listing.slug, versionId: listing.versionId } }) };
+    }));
+};

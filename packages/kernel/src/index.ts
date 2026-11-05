@@ -94,3 +94,5 @@ export { callWidgetTool, widgetList } from "./widget-calls";
 export type { WidgetCall, WidgetList } from "./widget-calls";
 export { challengeToken, ensureCatalog, installConnector, myConnectors, myPublisher, registerConnector, rescanConnector, saveAppKey, savePublisherProfile, storeConnector, storeConnectors, verifyConnector } from "./connectors";
 export type { ConnectorInstall, KeyResult, PublisherResult, RegisterResult, StoreConnector, VerifyResult } from "./connectors";
+export { installOwnVersion, myBundles, skillPlugins, unzipBundle, uploadBundle, versionManifest, ZIP_LIMIT } from "./app-bundles";
+export type { DevBundle, SkillPlugin, UnzipResult, UploadResult, VersionInstall } from "./app-bundles";

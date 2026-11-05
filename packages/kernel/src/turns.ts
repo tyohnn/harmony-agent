@@ -4,6 +4,7 @@ import { audienceOf } from "@os-playground/agents";
 import { fold, splitTurns, type Relay, type TurnOptions } from "@os-playground/session";
 
 import { seatOf } from "./access";
+import { skillPlugins } from "./app-bundles";
 import { appTurn } from "./app-turn";
 import { listApps } from "./apps";
 import { saveAttachments, type Upload } from "./attachments";
@@ -180,6 +181,7 @@ const runTurn = (session: LiveSession, config: KernelConfig, message: PreparedMe
         const resume = sdkSessionOf(session);
         const apps = await listApps(config);
         const turnApps = await appTurn(apps, session.id, context, await withSessionCredentials(session.id, config));
+        const plugins = await skillPlugins(apps, config);
         const system = await systemTurn(session.id, instance?.record.id, config);
 
         await runReal(turnApps.context, config, {
@@ -193,6 +195,7 @@ const runTurn = (session: LiveSession, config: KernelConfig, message: PreparedMe
                 ? {}
                 : { apps: { servers: turnApps.servers, allowedTools: turnApps.allowedTools, context: appContext, observe: turnApps.observe, prepareInput: turnApps.prepareInput, afterTool: turnApps.afterTool } }),
             ...(system === undefined ? {} : { system }),
+            ...(plugins.length === 0 ? {} : { plugins }),
             ...(briefing === undefined ? {} : { briefing: briefing.text }),
             onInterrupt: (interrupt) =>
             {
