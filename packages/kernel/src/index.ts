@@ -1,6 +1,8 @@
 export { eachTenant, installStore, kernelEnv, kernelFor, kernelForRow, LOCAL_OWNER, LOCAL_TENANT, LOCAL_USER, localConfig, personOf, systemKernel } from "./config";
 export type { KernelConfig, KernelEnv, KernelMode } from "./config";
-export { authKind, chooseTenant, gate, kernelOf, prepareAuth, signIn, signOut } from "./auth/gate";
+export { authKind, chooseTenant, gate, kernelOf, orgCookie, prepareAuth, signIn, signOut, whoIs } from "./auth/gate";
+export { ACCOUNT_NAME_LIMIT, PASSWORD_MIN, signUpForInvitation } from "./auth/invite";
+export type { InviteSignUp } from "./auth/invite";
 export type { Authenticator, SignIn, TenantChoice } from "./auth/gate";
 export { hasSessionCookie, jarOf, LOCAL_SESSION_COOKIE, ORG_COOKIE, serializeCookie } from "./auth/cookies";
 export type { CookieJar, SetCookie } from "./auth/cookies";
@@ -60,6 +62,8 @@ export { injectTemplate, openProjectFromTemplate, previewInjection } from "./tem
 export type { Injection, InjectionPreview, InjectionRequest, OpenedFromTemplate, ProjectSchedule } from "./template-inject";
 export { introduceMembers } from "./introductions";
 export { listPeople, membershipsOf } from "./people";
+export { acceptInvitation, acceptRefusal, changeMember, createOrganization, foundTenant, invitationPreview, inviteMember, membersPage, revokeInvitation } from "./organizations";
+export type { AcceptResult, CreatedOrganization, InvitationPreview, InvitationView, InviteResult, MemberChangeResult, MembersPage, MemberView, Person } from "./organizations";
 export type { Introduced, IntroductionLine } from "./introductions";
 export { driveFileHistory, listSpace, readDriveFile, writeDriveFile } from "./drive";
 export type { DriveCaller, DriveChange, DriveEntry, DriveFile, DriveWrite, FileVersion, SpaceScope } from "./drive";

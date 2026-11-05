@@ -1,6 +1,7 @@
-import type { MemberRole, Store, Tenant } from "@os-playground/agents";
+import type { MemberRole, Tenant } from "@os-playground/agents";
 
-import { LOCAL_TENANT, LOCAL_USER } from "../config";
+import { LOCAL_TENANT, LOCAL_USER, type KernelEnv } from "../config";
+import { foundTenant } from "../organizations";
 import { hashPassword } from "./password";
 
 /**
@@ -18,6 +19,7 @@ import { hashPassword } from "./password";
  * ⚠ **비밀번호는 로컬 개발용이고 모두 같다(`SEED_PASSWORD`).** 로컬 어댑터는 Vercel 에서 켜지지 않으므로(`auth.ts`) 이 계정으로 배포한
  *    창에 들어가는 길은 없다. 로그인 화면이 시드 계정을 단추로 보이는 것도 로컬 어댑터일 때뿐이다.
  * ⚠ 다시 세워도 있던 계정과 구성원을 덮지 않는다. 다만 조직의 이름과 시드 구성원의 역할은 시드대로 맞춘다.
+ * ⚠ 조직은 소유자의 차례에 「조직 만들기」와 같은 함수(`foundTenant`: 조직 · 소유자 · 기본 환경)로 세운다(12c).
  */
 export const NEIGHBOR_TENANT: Tenant = { id: "00000000-0000-4000-8000-000000000002", name: "이웃 조직" };
 
@@ -42,12 +44,20 @@ export const SEED_ACCOUNTS: ReadonlyArray<SeedAccount> = [
 ];
 
 /** 시드의 조직 · 구성원 · 계정을 장부에 세운다. 서버가 뜰 때 로컬 어댑터면 한 번 부른다 */
-export const seedLocalAuth = async (store: Store, now: Date = new Date()): Promise<void> =>
+export const seedLocalAuth = async (kernel: KernelEnv, now: Date = new Date()): Promise<void> =>
 {
+    const store = kernel.store;
+
     for (const account of SEED_ACCOUNTS)
     {
         for (const { tenant, role } of account.memberships)
         {
+            if (role === "owner")
+            {
+                await foundTenant(kernel, tenant, { userId: account.userId, name: account.name }, now);
+                continue;
+            }
+
             await store.ensureTenant(tenant);
             await store.ensureMember(tenant.id, { userId: account.userId, role, name: account.name });
         }
