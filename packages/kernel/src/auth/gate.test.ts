@@ -5,7 +5,7 @@ import { emptyLedger, memoryStore } from "@os-playground/agents";
 import { kernelEnv, LOCAL_TENANT, LOCAL_USER, type KernelEnv } from "../config";
 import { jarOf, LOCAL_SESSION_COOKIE, ORG_COOKIE } from "./cookies";
 import { authenticator, chooseTenant, gate, kernelOf, prepareAuth, signIn, signOut } from "./gate";
-import { NEIGHBOR_TENANT, NEIGHBOR_USER, SEED_PASSWORD } from "./seed";
+import { COLLEAGUE_USER, NEIGHBOR_TENANT, NEIGHBOR_USER, SEED_PASSWORD } from "./seed";
 
 const NOW = new Date("2026-11-05T09:00:00.000Z");
 const LOCAL = { AUTH_ADAPTER: "local", AUTH_SECRET: "gate-test-secret-0123456789abcdefghij" };
@@ -128,7 +128,7 @@ describe("조직 바꾸기와 나가기", () =>
 
 describe("시드", () =>
 {
-    it("로컬 어댑터면 조직 둘과 계정 둘을 세우고, 다시 세워도 계정을 덮지 않는다", async () =>
+    it("로컬 어댑터면 조직 둘과 계정 셋을 세우고, 같은 조직에 사람이 둘이며, 다시 세워도 계정을 덮지 않는다", async () =>
     {
         const kernel = fresh();
 
@@ -141,6 +141,8 @@ describe("시드", () =>
         expect((await kernel.store.listTenants()).map((tenant) => tenant.name)).toEqual([LOCAL_TENANT.name, NEIGHBOR_TENANT.name]);
         expect((await kernel.store.listMemberships(LOCAL_USER.id)).map((membership) => [membership.tenantId, membership.role])).toEqual([[LOCAL_TENANT.id, "owner"], [NEIGHBOR_TENANT.id, "member"]]);
         expect((await kernel.store.listMemberships(NEIGHBOR_USER.id)).map((membership) => [membership.tenantId, membership.role])).toEqual([[NEIGHBOR_TENANT.id, "owner"]]);
+        expect((await kernel.store.listMemberships(COLLEAGUE_USER.id)).map((membership) => [membership.tenantId, membership.role])).toEqual([[LOCAL_TENANT.id, "member"]]);
+        expect(await kernel.store.findLocalAccount("colleague@playground.local")).toMatchObject({ userId: COLLEAGUE_USER.id, name: COLLEAGUE_USER.name });
         expect(await kernel.store.findLocalAccount("me@playground.local")).toEqual(before);
     });
 
