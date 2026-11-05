@@ -8,6 +8,8 @@ export { CWD, decodeRecording, encodeLine, RecordingEntry, RecordingHeader, ROOT
 export type { Places, RecordedTurn, Recording, RecordingResult } from "./recording";
 export { fold, initialView, isBusy, pendingApproval, reduce } from "./view";
 export type { BackgroundTask, Call, CallStatus, ContextUsage, QueuedMessage, SessionResult, SessionStatus, SessionView, Turn } from "./view";
+export { backgroundRows } from "./background";
+export type { BackgroundRow, BackgroundRows } from "./background";
 export { nextTodos, shownTodos, todosOf } from "./tasks";
 export type { Todo } from "./tasks";
 export { activityLabel } from "./activity";
