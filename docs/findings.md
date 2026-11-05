@@ -39,6 +39,12 @@
 | 「자동」에서 `allowedTools` 에 없는 앱 도구(`add_card`)는 자동의 판정(`reason_type: classifier`)으로, `allowedTools` 에 넣은 도구(`list_cards`)는 규칙(`rule`)으로 허용된다. 까닭은 도구 결과 메시지의 `tool_result_meta` 에 온다 | 녹취 `20261105-024210` |
 | `alwaysLoad` 를 켠 MCP 서버의 도구는 도구 검색 뒤로 미뤄지지 않고 첫 차례에 바로 불린다 | 녹취 `20261105-013642` · `20261105-024210` |
 | 모델 입력 앞에 붙인 `<app-context>` 틀은 UserPromptSubmit 훅의 `prompt` 에 그대로 보이고, 모델은 그 글을 읽고 답한다(앱 서버에서는 카드를 끝내지 않았으므로 「아직 미완료」라고 짚었다) | 녹취 `20261105-024210` |
+| `createSdkMcpServer` 는 `{ type: "sdk", name, instance }` 를 돌려주고, 그것을 `query()` 의 `mcpServers` 에 넣으면 HTTP 없이 커널 프로세스 안에서 붙는다. `init` 의 `mcp_servers` 에 `{ name: "os", status: "connected", source: "sdk" }` 로 서고, 도구는 `mcp__os__<도구>` 로 보인다 | 녹취 `20261105-042952` |
+| `tool()` 은 입력 모양을 zod 의 칸 모양(v3 · v4 모두)으로 받는다. SDK 는 zod 와 JSON Schema 변환기를 제 안에 묶어 두어 실행할 때 zod 를 부르지 않고, 타입만 `zod/v4` · `zod/v3` 를 부른다. 저장소에 깔린 zod 3.25.76 이 그 두 길을 모두 내므로, SDK 가 적은 짝 의존(`zod@^4`)과 판이 달라도 돈다(`legacy-peer-deps`) | 문서(SDK 의 `sdk.d.ts` · `package.json`) · `packages/kernel/src/system-tools/sdk.test.ts` |
+| 프로세스 안 서버의 도구 목록에서 `inputSchema` 는 zod 에서 옮긴 draft-07 이다. `alwaysLoad` 를 켜면 도구마다 `_meta["anthropic/alwaysLoad"]` 가 붙고, `execution.taskSupport` 는 `forbidden` 이다. 선택 칸의 설명은 zod 에서 `optional()` 을 씌운 뒤에 붙여야 목록에 남는다 | `packages/kernel/src/system-tools/sdk.test.ts` |
+| SDK 의 서버는 처리기를 부르기 전에 zod 로 입력을 확인한다. 맞지 않으면 처리기를 부르지 않고 영어 오류(`MCP error -32602: Input validation error …`)를 `isError` 로 돌려준다. 입력 모양을 JSON Schema 로 옮기지 못한 도구는 경고 하나만 내고 목록에서 빠진다 | 실물 호출(프로세스 안 MCP 클라이언트) · 문서(`createSdkMcpServer`) |
+| `allowedTools` 에 이름 그대로 넣은 도구는 `canUseTool` 을 거치지 않고 허용되고, SDK 가 그 이름들을 `CLAUDE_SDK_CAN_USE_TOOL_SHADOWED` 경고로 알린다. 허용의 까닭은 `tool_result_meta` 에 규칙(`rule`)으로, 사람이 허락한 호출은 `user_temporary` 로 온다. sdk 서버에는 서버 설정의 도구별 정책 가운데 `always_allow` 가 듣지 않는다 | 녹취 `20261105-042952` · 문서(`McpSdkServerConfig.tools`) |
+| 프로세스 안 서버의 도구도 앱 서버처럼 도구 결과 메시지의 `tool_use_result` 에 `structuredContent` 가 남는다 | 녹취 `20261105-042952` |
 
 ## 화면 사진에서 따른 것
 
@@ -217,6 +223,25 @@ MCP 서버에 붙여 보지는 않았고, 본보기 앱이 문서의 모양대�
 
 아직 하지 않은 것은 다시 구독하기(refresh) · 비밀 바꾸기 · 구독의 인자(`arguments`) · poll 과 stream · `gap` 과 `terminated` 에 따른 처리 · 콜백
 주소가 https 인지와 사설 주소인지 보는 일(앱 쪽의 몫) · 서버가 준 구독 번호(`X-MCP-Subscription-Id`)를 견주는 일입니다.
+
+## 10c: 시스템 도구
+
+시스템 도구를 커널 프로세스 안의 MCP 서버 `os` 로 붙이고(`packages/kernel/src/system-tools/`), 배포가 연 세션에서 실물로 한 번
+돌렸습니다. 결정은 `docs/decisions/2026-11-05-시스템-도구는-SDK-의-프로세스-안-MCP-서버로-붙이고-채널-요약은-드라이브에-둔다.md` 에 있습니다.
+
+| 녹취 | 무엇을 보았나 | 고친 것 |
+|---|---|---|
+| `20261105-042952` 첫 말 하나(Haiku · 낮음 · 승인 요청, $0.0026) | 마케팅팀의 카피 배포가 연 세션이다. 모델이 `drive_list` 를 공간 없이 불러 공간의 번호를 알아내고(묻지 않음), 쓸 수 있다고 답한 프로젝트 공간에 `drive_write` 로 `brief.md` 판 1 을 썼다. 쓰기만 사람에게 물었다. 같은 차례에 자기 메모리의 `MEMORY.md` 를 Bash 로 먼저 열어 보았다(없어서 실패) | 없음. 공간 번호를 모델이 알 길이 필요해서 `drive_list` 를 공간 없이 부르면 읽을 수 있는 공간을 돌려주게 미리 만들었다 |
+
+### 채널 도구로 미룬 것
+
+| 미룬 것 | 지금 |
+|---|---|
+| `channel.read` · `channel.search` · `thread.open` · `summary.update` · `inbox.report` | 장부(`registry.ts`)와 서버는 그대로 두고 묶음 파일 하나와 `SYSTEM_TOOLS` 한 줄로 더한다. 코디네이터만 쓰는 도구의 문(`access: "coordinator"`)은 서 있고, 어느 채널의 코디네이터인지는 처리기가 채널마다 다시 판정한다 |
+| `summary.update` 의 크기 상한과 거절 | 드라이브 API 는 1MB 만 본다. 요약의 상한(2천 토큰쯤)은 그 도구가 따로 지킨다 |
+| 파일을 지우는 도구 | `drive.write` 는 지우지 않는다. 지우는 도구를 두면 되돌릴 수 없는 일(`destructive`)인지 다시 정한다 |
+| 정의의 도구 정책으로 `os` 도구를 끄거나 늘 묻기 | 콘솔의 도구 권한 줄에 서지 않는다. 정의에 `mcp__os__…` 이름을 적으면 `disallowedTools` 와 늘 묻기(PreToolUse 훅)가 걸릴 것이다(추측). 읽기 도구는 `allowedTools` 에 있어 `canUseTool` 을 거치지 않으므로 늘 묻기가 이기는지 실물로 봐야 한다 |
+| 앱 번호 `os` 를 막기 | 앱이나 정의가 `os` 라는 서버를 적으면 시스템 도구가 덮어 이긴다. 매니페스트에서 그 번호를 거절하지는 않는다 |
 
 ## 더 받아야 할 화면 사진
 
