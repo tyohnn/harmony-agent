@@ -1,6 +1,7 @@
 import type {
     AppCall,
     AppCredential,
+    CredentialHolder,
     AppGrant,
     AppInstallation,
     AppSubscription,
@@ -362,20 +363,22 @@ export interface Store
     listAppWakes(tenantId: string, filter?: { readonly deploymentId?: string; readonly appId?: string }): Promise<ReadonlyArray<AppWake>>;
 
     /**
-     * 앱의 자격 증명 금고(7b-2). 테넌트 하나 · 앱 하나에 한 줄이다. 다시 적으면 만든 때는 두고 나머지 칸을 받은 대로 바꾸며, 받지 않은 칸은
-     * 비운다. 봉인한 글(`sealed` · `pending`)은 풀지 않고 받은 그대로 돌려준다
+     * 앱의 자격 증명 금고(7b-2). 테넌트 하나 · 앱 하나 · 주인(`holder`: `org` · `team:` · `project:` · `person:`) 하나에 한 줄이다. 다시 적으면
+     * 만든 때는 두고 나머지 칸을 받은 대로 바꾸며, 받지 않은 칸은 비운다. 봉인한 글(`sealed` · `pending`)은 풀지 않고 받은 그대로 돌려준다.
+     * 주인을 싣기 전에 적힌 줄은 조직 공개(`org`)로 읽는다
      */
     saveAppCredential(tenantId: string, credential: NewAppCredential): Promise<AppCredential>;
-    getAppCredential(tenantId: string, appId: string): Promise<AppCredential | undefined>;
-    /** 그 테넌트의 자격 증명. 앱 번호 차례다 */
+    getAppCredential(tenantId: string, appId: string, holder: CredentialHolder): Promise<AppCredential | undefined>;
+    /** 그 테넌트의 자격 증명. 앱 번호, 그다음 주인의 바이트 차례다 */
     listAppCredentials(tenantId: string): Promise<ReadonlyArray<AppCredential>>;
-    deleteAppCredential(tenantId: string, appId: string): Promise<boolean>;
+    deleteAppCredential(tenantId: string, appId: string, holder: CredentialHolder): Promise<boolean>;
     /**
-     * 앱 하나의 자격 증명을 잠그고 `work` 를 돌린다. 같은 테넌트 · 같은 앱의 잠금은 하나씩만 들어오고, 기다린 쪽은 앞선 쪽이 끝난 뒤에
+     * 자격 증명 한 줄을 잠그고 `work` 를 돌린다. 같은 테넌트 · 같은 앱 · 같은 주인의 잠금은 하나씩만 들어오고, 기다린 쪽은 앞선 쪽이 끝난 뒤에
      * 들어와 앞선 쪽이 적은 줄을 읽는다. 토큰 갱신이 서버 여럿에서 겹치지 않게 하는 자리다(돌리는 갱신 토큰을 두 번 내밀면 인가 서버가
-     * 연결을 철회한다). `work` 가 던지면 잠금을 풀고 그대로 던진다. 메모리 · 파일 장부는 프로세스 안에서, Postgres 는 DB 에서 잠근다
+     * 연결을 철회한다). 주인이 다르면 토큰도 달라서 서로 기다리지 않는다. `work` 가 던지면 잠금을 풀고 그대로 던진다. 메모리 · 파일 장부는
+     * 프로세스 안에서, Postgres 는 DB 에서 잠근다
      */
-    lockAppCredential<T>(tenantId: string, appId: string, work: () => Promise<T>): Promise<T>;
+    lockAppCredential<T>(tenantId: string, appId: string, holder: CredentialHolder, work: () => Promise<T>): Promise<T>;
 
     /**
      * 조직이 설치한 앱(12단계까지는 조직마다 파일이었다). 테넌트 하나 · 앱 번호 하나에 한 줄이다. 다시 설치하면 처음 설치한 때는 두고

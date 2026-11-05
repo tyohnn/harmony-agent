@@ -87,7 +87,7 @@ const settleAuth = async (error: unknown, app: AppManifest, config: KernelConfig
 
     if (error instanceof SdkHttpError && error.status === 401)
     {
-        const credential = connected ? await config.store.getAppCredential(config.tenantId, app.id) : undefined;
+        const credential = connected ? await config.store.getAppCredential(config.tenantId, app.id, "org") : undefined;
 
         if (credential !== undefined)
         {

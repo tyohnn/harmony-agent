@@ -94,6 +94,32 @@ describe("파일 장부", () =>
         expect((await store.memoryVersions(tenantId, storeId, "MEMORY.md", "org")).map((version) => version.id)).toEqual(["v1"]);
     });
 
+    it("자격 증명에 주인을 싣기 전에 쓴 장부를 열면 앱의 줄은 조직 공개 줄로 읽히고, 사람의 줄을 더해도 그 줄은 그대로다", async () =>
+    {
+        const dir = mkdtempSync(join(scratch, "before-holder-"));
+        const tenantId = "00000000-0000-4000-8000-0000000000ab";
+        const at = "2026-11-05T00:00:00.000Z";
+        const old = { tenantId, appId: "sample-todo", status: "connected", sealed: "v1.old", createdAt: at, updatedAt: at };
+
+        writeFileSync(join(dir, "ledger.json"), JSON.stringify({
+            tenants: { [tenantId]: { id: tenantId, name: "가" } },
+            sessions: {},
+            agents: {},
+            versions: {},
+            instances: {},
+            memoryStores: {},
+            appCredentials: { [`${tenantId}/sample-todo`]: old },
+        }));
+
+        const store = fileStore(dir);
+
+        expect(await store.getAppCredential(tenantId, "sample-todo", "org")).toEqual({ ...old, holder: "org" });
+
+        await store.saveAppCredential(tenantId, { appId: "sample-todo", holder: "person:u1", status: "connected", sealed: "v1.person", now: at });
+
+        expect((await fileStore(dir).listAppCredentials(tenantId)).map((row) => [row.holder, row.sealed])).toEqual([["org", "v1.old"], ["person:u1", "v1.person"]]);
+    });
+
     it("11단계 전에 쓴 장부를 열면 템플릿이 비어 있고, 템플릿을 저장하면 다시 열어도 그대로다", async () =>
     {
         const dir = mkdtempSync(join(scratch, "templates-"));

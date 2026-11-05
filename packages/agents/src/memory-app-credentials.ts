@@ -1,4 +1,4 @@
-import type { AppCredential } from "@os-playground/apps";
+import { ORG_HOLDER, type AppCredential, type CredentialHolder } from "@os-playground/apps";
 
 import type { LedgerState } from "./ledger";
 import type { Store } from "./store";
@@ -6,24 +6,37 @@ import type { Store } from "./store";
 export type AppCredentialLedger = Pick<Store, "saveAppCredential" | "getAppCredential" | "listAppCredentials" | "deleteAppCredential" | "lockAppCredential">;
 
 /**
- * 메모리 장부의 앱 자격 증명 금고(7b-2). 열쇠는 `<테넌트>/<앱>` 이라 테넌트 하나 · 앱 하나에 한 줄이다. Postgres 의 기본 키
- * `(tenant_id, app_id)` 와 같은 규칙이다.
+ * 메모리 장부의 앱 자격 증명 금고(7b-2). 열쇠는 `<테넌트>/<앱>/<주인>` 이라 테넌트 하나 · 앱 하나 · 주인 하나에 한 줄이다. Postgres 의 기본 키
+ * `(tenant_id, app_id, holder)` 와 같은 규칙이다.
+ *
+ * ⚠ 조직 공개 줄의 열쇠는 주인을 싣기 전의 `<테넌트>/<앱>` 그대로다. 파일 장부에 적힌 지난 줄이 같은 열쇠로 읽히고, 그 줄에 없는 주인은
+ *    조직 공개로 채워 돌려준다.
  *
  * ⚠ 봉인한 글은 풀지 않는다. 장부는 그 글이 무엇인지 모른다.
  * ⚠ 받지 않은 칸은 비운다. 흐름을 마친 뒤 `pending` 을 빼고 적으면 진행 중인 흐름이 지워진다.
  * ⚠ 잠금은 이 장부 안에서만 지킨다. 메모리 장부는 테스트의 것이고, 파일 장부는 한 프로세스만 쓴다고 본다(`file-store.ts`). 잠금마다 앞선 잠금이
  *    풀리기를 기다리는 사슬을 둔다.
  */
-const keyOf = (tenantId: string, appId: string): string => `${tenantId}/${appId}`;
+const keyOf = (tenantId: string, appId: string, holder: CredentialHolder): string => (holder === ORG_HOLDER ? `${tenantId}/${appId}` : `${tenantId}/${appId}/${holder}`);
+
+/** 지난 줄(주인 없음)은 조직 공개로 읽는다 */
+const withHolder = (row: AppCredential): AppCredential => structuredClone({ ...row, holder: (row as Partial<AppCredential>).holder ?? ORG_HOLDER });
+
+const byAppThenHolder = (left: AppCredential, right: AppCredential): number =>
+{
+    const app = left.appId < right.appId ? -1 : left.appId > right.appId ? 1 : 0;
+
+    return app !== 0 ? app : left.holder < right.holder ? -1 : left.holder > right.holder ? 1 : 0;
+};
 
 /** 열쇠마다 앞선 잠금이 풀리는 때. 마지막 잠금이 풀리면 지운다 */
 const lockChain = (): AppCredentialLedger["lockAppCredential"] =>
 {
     const tails = new Map<string, Promise<void>>();
 
-    return async <T>(tenantId: string, appId: string, work: () => Promise<T>): Promise<T> =>
+    return async <T>(tenantId: string, appId: string, holder: CredentialHolder, work: () => Promise<T>): Promise<T> =>
     {
-        const key = keyOf(tenantId, appId);
+        const key = keyOf(tenantId, appId, holder);
         const before = tails.get(key) ?? Promise.resolve();
         let release = (): void => undefined;
         const mine = new Promise<void>((resolve) =>
@@ -55,11 +68,12 @@ export const memoryAppCredentials = (state: LedgerState, save: () => void): AppC
     lockAppCredential: lockChain(),
     saveAppCredential: async (tenantId, credential) =>
     {
-        const key = keyOf(tenantId, credential.appId);
+        const key = keyOf(tenantId, credential.appId, credential.holder);
         // ⚠ 값이 `undefined` 인 칸은 없는 칸으로 둔다. Postgres 장부가 null 을 없는 칸으로 돌려주는 것과 맞춘다
         const record: AppCredential = {
             tenantId,
             appId: credential.appId,
+            holder: credential.holder,
             status: credential.status,
             ...(credential.reason === undefined ? {} : { reason: credential.reason }),
             ...(credential.issuer === undefined ? {} : { issuer: credential.issuer }),
@@ -68,6 +82,7 @@ export const memoryAppCredentials = (state: LedgerState, save: () => void): AppC
             ...(credential.scope === undefined ? {} : { scope: credential.scope }),
             ...(credential.requiredScope === undefined ? {} : { requiredScope: credential.requiredScope }),
             ...(credential.expiresAt === undefined ? {} : { expiresAt: credential.expiresAt }),
+            ...(credential.subject === undefined ? {} : { subject: credential.subject }),
             ...(credential.sealed === undefined ? {} : { sealed: credential.sealed }),
             ...(credential.pending === undefined ? {} : { pending: credential.pending }),
             createdAt: state.appCredentials[key]?.createdAt ?? credential.now,
@@ -79,20 +94,20 @@ export const memoryAppCredentials = (state: LedgerState, save: () => void): AppC
 
         return structuredClone(record);
     },
-    getAppCredential: async (tenantId, appId) =>
+    getAppCredential: async (tenantId, appId, holder) =>
     {
-        const found = state.appCredentials[keyOf(tenantId, appId)];
+        const found = state.appCredentials[keyOf(tenantId, appId, holder)];
 
-        return found === undefined ? undefined : structuredClone(found);
+        return found === undefined ? undefined : withHolder(found);
     },
     listAppCredentials: async (tenantId) =>
         Object.values(state.appCredentials)
             .filter((row) => row.tenantId === tenantId)
-            .sort((left, right) => (left.appId < right.appId ? -1 : left.appId > right.appId ? 1 : 0))
-            .map((row) => structuredClone(row)),
-    deleteAppCredential: async (tenantId, appId) =>
+            .map(withHolder)
+            .sort(byAppThenHolder),
+    deleteAppCredential: async (tenantId, appId, holder) =>
     {
-        const key = keyOf(tenantId, appId);
+        const key = keyOf(tenantId, appId, holder);
 
         if (state.appCredentials[key] === undefined)
         {

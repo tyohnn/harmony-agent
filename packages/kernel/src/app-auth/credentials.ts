@@ -165,9 +165,9 @@ const stillUsable = (credential: AppCredential, secrets: TokenSecrets, now: Date
  * 잠그고 갱신한다. 잠근 뒤에 줄을 다시 읽어, 그사이 다른 쪽이 갱신했거나(봉인한 글이 바뀜) 다시 연결로 적었으면 그것을 따른다.
  */
 const refreshLocked = async (app: AppManifest, config: KernelConfig, vault: Extract<Vault, { readonly ok: true }>, seen: AppCredential, secrets: TokenSecrets, now: Date): Promise<Bearer> =>
-    config.store.lockAppCredential(config.tenantId, app.id, async (): Promise<Bearer> =>
+    config.store.lockAppCredential(config.tenantId, app.id, "org", async (): Promise<Bearer> =>
     {
-        const latest = await config.store.getAppCredential(config.tenantId, app.id);
+        const latest = await config.store.getAppCredential(config.tenantId, app.id, "org");
 
         if (latest === undefined || latest.sealed === undefined || latest.status === "pending")
         {
@@ -216,7 +216,7 @@ export const bearerFor = async (app: AppManifest, config: KernelConfig, options:
         return { kind: "absent" };
     }
 
-    const credential = await config.store.getAppCredential(config.tenantId, app.id);
+    const credential = await config.store.getAppCredential(config.tenantId, app.id, "org");
 
     if (credential === undefined || credential.sealed === undefined || credential.status === "pending")
     {
@@ -274,7 +274,7 @@ export const bearerFor = async (app: AppManifest, config: KernelConfig, options:
 /** 서버가 403 `insufficient_scope` 로 더 필요한 범위를 알렸다. 받은 범위와 합쳐 적고 「다시 연결」로 둔다(단계 올리기는 사람이 다시 동의한다) */
 export const noteInsufficientScope = async (app: AppManifest, config: KernelConfig, scope: string | undefined, now: Date = new Date()): Promise<void> =>
 {
-    const credential = await config.store.getAppCredential(config.tenantId, app.id);
+    const credential = await config.store.getAppCredential(config.tenantId, app.id, "org");
 
     if (credential !== undefined)
     {

@@ -156,7 +156,7 @@ export const startAppConnect = async (appId: string, options: { readonly returnT
     }
 
     const { authorizationServer: server, resource } = found.value;
-    const credential = await config.store.getAppCredential(config.tenantId, appId);
+    const credential = await config.store.getAppCredential(config.tenantId, appId, "org");
     const secrets = credential === undefined ? undefined : openSecrets(vault.keys, credential.sealed, sealContext(config.tenantId, appId, "tokens"));
     const sameResource = credential?.resource !== undefined && resourceCovers(credential.resource, app.server.url) && credential.issuer === server.issuer;
     const scope = requestedScope({
@@ -202,7 +202,7 @@ export const startAppConnect = async (appId: string, options: { readonly returnT
         startedAt: now.toISOString(),
     };
     const pending = sealJson(vault.key, flow, sealContext(config.tenantId, appId, "pending"));
-    const fields = credential === undefined ? { appId, status: "pending" as const } : credentialFields(credential);
+    const fields = credential === undefined ? { appId, holder: "org", status: "pending" as const } : credentialFields(credential);
 
     await config.store.saveAppCredential(config.tenantId, { ...fields, pending, now: now.toISOString() });
 
@@ -218,7 +218,7 @@ const withoutPending = (config: KernelConfig, credential: AppCredential, now: Da
     const { pending: _pending, ...fields } = credentialFields(credential);
 
     return credential.sealed === undefined
-        ? config.store.deleteAppCredential(config.tenantId, credential.appId).then(() => credential)
+        ? config.store.deleteAppCredential(config.tenantId, credential.appId, "org").then(() => credential)
         : config.store.saveAppCredential(config.tenantId, { ...fields, now: now.toISOString() });
 };
 
@@ -243,7 +243,7 @@ export const finishAppConnect = async (appId: string, params: CallbackParams, co
         return { ok: false, reason: "vault", returnTo: fallback };
     }
 
-    const credential = await config.store.getAppCredential(config.tenantId, appId);
+    const credential = await config.store.getAppCredential(config.tenantId, appId, "org");
     const flow = credential === undefined ? undefined : openPending(vault.keys, credential, config.tenantId);
 
     if (credential === undefined || flow === undefined)
@@ -303,7 +303,7 @@ export const finishAppConnect = async (appId: string, params: CallbackParams, co
  */
 export const disconnectApp = async (appId: string, config: KernelConfig): Promise<boolean> =>
 {
-    const credential = await config.store.getAppCredential(config.tenantId, appId);
+    const credential = await config.store.getAppCredential(config.tenantId, appId, "org");
 
     if (credential === undefined)
     {
@@ -324,7 +324,7 @@ export const disconnectApp = async (appId: string, config: KernelConfig): Promis
         });
     }
 
-    return config.store.deleteAppCredential(config.tenantId, appId);
+    return config.store.deleteAppCredential(config.tenantId, appId, "org");
 };
 
 export interface AppConnection extends ConnectionView
@@ -340,7 +340,7 @@ export interface AppConnection extends ConnectionView
  */
 export const appConnection = async (app: AppManifest, config: KernelConfig): Promise<AppConnection> =>
 {
-    const credential = await config.store.getAppCredential(config.tenantId, app.id);
+    const credential = await config.store.getAppCredential(config.tenantId, app.id, "org");
     const view = connectionView(credential, app.server.url);
 
     if (view.state !== "not-connected")
