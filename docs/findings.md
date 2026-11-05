@@ -505,6 +505,32 @@ MCP 서버에 붙여 보지는 않았고, 본보기 앱이 문서의 모양대�
 | 로컬 어댑터는 고용할 때 펼친 홈 폴더를 그대로 쓰고, 네트워크 · 패키지 · 자원 · 드라이브 · 금고 줄은 장부에 적기만 한다. 에이전트는 이 서버의 프로세스로 돌아 이 컴퓨터의 네트워크를 그대로 쓴다 | `packages/kernel/src/computers.ts` 의 `localComputers` |
 | 실물 차례는 환경의 금고 줄을 보지 않고 연결한 앱의 토큰을 모두 싣는다 | `packages/kernel/src/app-turn.ts` |
 
+## 12: 조직 레일 · 로그인
+
+로그인과 조직 여럿을 지으려고 Next 16 의 문서 · Supabase 문서 · `@supabase/ssr` 의 코드 · Playwright 의 코드를 읽었습니다(2026-11-05). 원격 Supabase 에는
+붙지 않았고, Supabase 어댑터는 지은 열쇠 쌍으로 서명한 토큰과 쿠키로만 쟀습니다. 실물 모델과 상관없는 일이라 녹취는 새로 뜨지 않았습니다. 결정은
+`docs/decisions/2026-11-05-행위자는-요청마다-경계에서-넘기고-조직은-쿠키에-둔다.md` 에 있습니다.
+
+### 확인한 것
+
+| 본 것 | 근거 |
+|---|---|
+| Next 16 의 프록시(옛 미들웨어)는 기본이 Node 실행 환경이고, 인증에는 쿠키만 보는 낙관적 확인을 권한다. 미리 읽기마다 돌아서 DB 를 읽지 말라고 한다 | 문서(`node_modules/next/dist/docs/01-app/03-api-reference/03-file-conventions/proxy.md` · `02-guides/authentication.md`) |
+| 프록시는 rewrites(`beforeFiles`)보다 먼저 돈다. 그래서 샌드박스 출처의 요청도 프록시를 지나므로 호스트로 걸러 보낸다 | 문서(프록시의 실행 차례) · 추측(빌드에서 확인하지 않고 문서의 차례만 따랐다) |
+| Supabase 의 JWKS 는 `https://<ref>.supabase.co/auth/v1/.well-known/jwks.json` 이고 비대칭 열쇠(ES256 권장 · RS256)만 내준다. 가장자리가 10분 담는다 | 문서(「JWT Signing Keys」 · 「JWTs」) |
+| 접근 토큰의 칸: `iss` 는 `https://<ref>.supabase.co/auth/v1`, 로그인한 사람의 `aud` · `role` 은 `authenticated`, `sub` 는 사람의 uuid. `user_metadata` 는 사람이 고칠 수 있어 판정에 쓰지 않는다 | 문서(「JWT Claims Reference」 · Supabase 스킬의 보안 점검표) |
+| `@supabase/ssr` 의 세션 쿠키는 `sb-<ref>-auth-token` 이고, 3180자를 넘으면 `.0` · `.1` 로 나뉘며, 값은 `base64-` 와 세션 JSON 의 base64url 이다 | 코드(`@supabase/ssr` 0.12.7 의 `cookies.js` · `utils/chunker.js`) |
+| Playwright 의 `request` 기본 장치도 프로젝트의 `storageState` 를 싣는다. 그래서 e2e 의 창구 부름도 로그인한 상태로 돈다 | 코드(`playwright/lib/index.js` 의 `runBeforeCreateRequestContext`) |
+
+### 하지 않은 것
+
+| 하지 않은 것 | 지금 |
+|---|---|
+| Supabase 의 로그인 화면 · 토큰 새로 고침 · 실물 프로젝트와의 상호 운용 | 서버는 쿠키를 확인만 한다. 이메일과 비밀번호로 들이는 창구는 Supabase 어댑터에서 501 이다 |
+| 설치한 앱의 표 | 조직마다 파일 하나다. 배포한 창에서는 파일이 남지 않는다 |
+| 조직 만들기 · 초대 · 구성원 빼기 | 시드의 조직 둘 · 계정 둘뿐이다 |
+| 채널의 공개 여부 · DM 의 소유자 | `canSeeChannel` · `canSeeSession` 이 같은 조직이면 모두 본다(12b 가 더한다) |
+
 ## 더 받아야 할 화면 사진
 
 - 권한 방식 메뉴(「자동」을 눌렀을 때)
