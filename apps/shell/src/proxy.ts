@@ -8,7 +8,7 @@ import { hasSessionCookie } from "@os-playground/kernel/auth/cookies";
  * ⚠ **쿠키가 있는지만 본다.** 서명 · 끝남 · 소속은 셸의 관문(`(app)/_components/Gate.tsx`)과 창구마다의 관문이 다시 본다. 프록시가 장부를
  *    읽으면 미리 읽기(prefetch)마다 DB 를 두드린다.
  * ⚠ **창구(`/api/**`)는 지나지 않는다.** 창구는 스스로 401 · 403 으로 답하고, 프록시가 몸을 메모리에 담는 일(첨부 올리기)을 피한다
- *    (`next.config.ts` 의 rewrites 주석). 로그인 · `/no-access` · 샌드박스 · CIMD · 정적 파일도 지나지 않는다.
+ *    (`next.config.ts` 의 rewrites 주석). 로그인 · `/no-access` · 초대 링크(`/invite/…`, 로그인 전에 열린다) · 샌드박스 · CIMD · 정적 파일도 지나지 않는다.
  * ⚠ 앱 화면의 출처(`<이름>.sandbox.localhost`)로 온 요청은 건드리지 않는다. 그 출처의 주소는 rewrites 가 샌드박스 프록시로 돌린다.
  */
 const SANDBOX_TEMPLATE = (process.env.WIDGET_SANDBOX_ORIGIN ?? "") === "" ? "http://{label}.sandbox.localhost:{port}" : (process.env.WIDGET_SANDBOX_ORIGIN ?? "");
@@ -31,5 +31,5 @@ export function proxy(request: NextRequest): NextResponse
 }
 
 export const config = {
-    matcher: ["/((?!api/|_next/|sandbox|oauth/|login|no-access|favicon\\.ico).*)"],
+    matcher: ["/((?!api/|_next/|sandbox|oauth/|login|no-access|invite/|favicon\\.ico).*)"],
 };

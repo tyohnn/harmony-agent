@@ -1,0 +1,213 @@
+"use client";
+
+import { useEffect, useState } from "react";
+
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from "@os-playground/ui/components/alert-dialog";
+import { Badge } from "@os-playground/ui/components/badge";
+import { Button } from "@os-playground/ui/components/button";
+import { Card } from "@os-playground/ui/components/card";
+import { Input } from "@os-playground/ui/components/input";
+import { NativeSelect, NativeSelectOption } from "@os-playground/ui/components/native-select";
+
+import { ScreenFrame } from "@/components/screen/ScreenFrame";
+import { monthDay, withEul } from "@/lib/format";
+import { fetchMembers, invite, removeMember, revokeInvite, roleLabel, setRole, type MembersPage, type Role } from "@/lib/orgApi";
+import { paths } from "@/lib/paths";
+import type { Sent } from "@/lib/request";
+
+/**
+ * 조직의 구성원(12c). 소유자는 이메일로 초대 링크를 만들고, 구성원의 역할을 바꾸거나 빼고, 기다리는 초대를 취소한다. 구성원은 목록만 본다.
+ *
+ * ⚠ 초대 링크는 만든 직후 한 번만 보인다. 장부에는 링크의 해시만 남아 다시 보여 줄 수 없다.
+ * ⚠ 마지막 소유자를 빼거나 내리는 것은 창구가 막고 그 까닭을 돌려준다. 화면은 그 글을 그대로 보인다.
+ * ⚠ 자기 자신을 빼면 이 조직에 더 들 수 없으므로 처음 화면으로 문서를 다시 읽는다(관문이 다른 조직이나 `/no-access` 로 보낸다).
+ */
+type Member = MembersPage["members"][number];
+
+function InviteForm({ onInvited }: { readonly onInvited: () => void })
+{
+    const [email, setEmail] = useState("");
+    const [role, setRoleChoice] = useState<Role>("member");
+    const [link, setLink] = useState<string | null>(null);
+    const [copied, setCopied] = useState(false);
+    const [error, setError] = useState<string | null>(null);
+    const [saving, setSaving] = useState(false);
+
+    return (
+        <Card className="flex flex-col gap-3 p-4">
+            <form
+                className="flex flex-wrap items-center gap-2"
+                onSubmit={(event) =>
+                {
+                    event.preventDefault();
+                    setSaving(true);
+                    setError(null);
+                    void invite(email, role).then((sent) =>
+                    {
+                        setSaving(false);
+
+                        if (!sent.ok)
+                        {
+                            setError(sent.error);
+
+                            return;
+                        }
+
+                        setEmail("");
+                        setCopied(false);
+                        setLink(sent.value.link);
+                        onInvited();
+                    });
+                }}
+            >
+                <Input type="email" aria-label="초대할 이메일" placeholder="예: name@company.com" className="min-w-64 flex-1" value={email} onChange={(event) => setEmail(event.target.value)} />
+                <NativeSelect aria-label="역할" value={role} onChange={(event) => setRoleChoice(event.target.value === "owner" ? "owner" : "member")}>
+                    <NativeSelectOption value="member">구성원</NativeSelectOption>
+                    <NativeSelectOption value="owner">소유자</NativeSelectOption>
+                </NativeSelect>
+                <Button type="submit" disabled={saving || email.trim() === ""}>초대 링크 만들기</Button>
+            </form>
+            {error === null ? null : <p role="alert" className="text-[length:var(--ui-text-sm)] text-destructive">{error}</p>}
+            {link === null
+                ? null
+                : (
+                    <div className="flex flex-col gap-1.5">
+                        <div className="flex items-center gap-2">
+                            <Input readOnly aria-label="초대 링크" value={link} className="flex-1 font-mono text-[length:var(--ui-text-xs)]" onFocus={(event) => event.target.select()} />
+                            <Button
+                                type="button"
+                                variant="outline"
+                                onClick={() => void navigator.clipboard?.writeText(link).then(() => setCopied(true)).catch(() => undefined)}
+                            >
+                                {copied ? "복사했어요" : "링크 복사"}
+                            </Button>
+                        </div>
+                        <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">링크는 지금만 보여요. 초대받은 이메일로 7일 안에 열면 참여할 수 있어요.</p>
+                    </div>
+                )}
+        </Card>
+    );
+}
+
+function MemberRow({ member, page, run }: { readonly member: Member; readonly page: MembersPage; readonly run: (action: Promise<Sent<unknown>>, leaving?: boolean) => void })
+{
+    const [removing, setRemoving] = useState(false);
+    const mine = member.userId === page.me;
+
+    return (
+        <li className="flex items-center gap-3 px-4 py-3">
+            <span className="min-w-0 flex-1 truncate font-medium">{member.name}{mine ? <span className="ml-1.5 text-muted-foreground">(나)</span> : null}</span>
+            {page.canManage
+                ? (
+                    <>
+                        <NativeSelect
+                            aria-label={`${member.name}의 역할`}
+                            value={member.role}
+                            onChange={(event) => run(setRole(member.userId, event.target.value === "owner" ? "owner" : "member"))}
+                        >
+                            <NativeSelectOption value="member">구성원</NativeSelectOption>
+                            <NativeSelectOption value="owner">소유자</NativeSelectOption>
+                        </NativeSelect>
+                        <Button type="button" variant="ghost" aria-label={`${member.name} 빼기`} onClick={() => setRemoving(true)}>빼기</Button>
+                        <AlertDialog open={removing} onOpenChange={setRemoving}>
+                            <AlertDialogContent>
+                                <AlertDialogHeader>
+                                    <AlertDialogTitle>{withEul(member.name)} 조직에서 뺄까요?</AlertDialogTitle>
+                                    <AlertDialogDescription>다음 화면부터 이 조직에 들어올 수 없고, 팀과 채널에서도 빠져요.</AlertDialogDescription>
+                                </AlertDialogHeader>
+                                <AlertDialogFooter>
+                                    <AlertDialogCancel>닫기</AlertDialogCancel>
+                                    <AlertDialogAction variant="destructive" onClick={() => run(removeMember(member.userId), mine)}>빼기</AlertDialogAction>
+                                </AlertDialogFooter>
+                            </AlertDialogContent>
+                        </AlertDialog>
+                    </>
+                )
+                : <Badge variant="secondary">{roleLabel(member.role)}</Badge>}
+        </li>
+    );
+}
+
+export function MembersScreen()
+{
+    const [page, setPage] = useState<MembersPage | undefined>(undefined);
+    const [error, setError] = useState<string | null>(null);
+
+    const load = (): void =>
+    {
+        void fetchMembers().then((sent) =>
+        {
+            if (sent.ok)
+            {
+                setPage(sent.value);
+            }
+            else
+            {
+                setError(sent.error);
+            }
+        });
+    };
+
+    useEffect(load, []);
+
+    const run = (action: Promise<Sent<unknown>>, leaving = false): void =>
+    {
+        setError(null);
+        void action.then((sent) =>
+        {
+            if (sent.ok && leaving)
+            {
+                window.location.assign(paths.home());
+
+                return;
+            }
+
+            setError(sent.ok ? null : sent.error);
+            load();
+        });
+    };
+
+    return (
+        <ScreenFrame title="구성원">
+            {page?.canManage === true ? <InviteForm onInvited={load} /> : null}
+            {error === null ? null : <p role="alert" className="text-[length:var(--ui-text-sm)] text-destructive">{error}</p>}
+            {page === undefined
+                ? null
+                : (
+                    <Card className="p-0">
+                        <ul aria-label="구성원" className="divide-y">
+                            {page.members.map((member) => <MemberRow key={member.userId} member={member} page={page} run={run} />)}
+                        </ul>
+                    </Card>
+                )}
+            {page === undefined || page.invitations.length === 0
+                ? null
+                : (
+                    <section className="flex flex-col gap-2">
+                        <h2 className="font-medium">기다리는 초대</h2>
+                        <Card className="p-0">
+                            <ul aria-label="기다리는 초대" className="divide-y">
+                                {page.invitations.map((invitation) => (
+                                    <li key={invitation.id} className="flex items-center gap-3 px-4 py-3">
+                                        <span className="min-w-0 flex-1 truncate">{invitation.email}</span>
+                                        <Badge variant="secondary">{roleLabel(invitation.role)}</Badge>
+                                        <span className="text-[length:var(--ui-text-sm)] text-muted-foreground">{monthDay(invitation.expiresAt)}까지</span>
+                                        <Button type="button" variant="ghost" aria-label={`${invitation.email} 초대 취소`} onClick={() => run(revokeInvite(invitation.id))}>초대 취소</Button>
+                                    </li>
+                                ))}
+                            </ul>
+                        </Card>
+                    </section>
+                )}
+        </ScreenFrame>
+    );
+}

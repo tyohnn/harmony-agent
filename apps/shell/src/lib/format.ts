@@ -77,3 +77,21 @@ export const withRo = (name: string): string =>
 
     return `${name}${batchim === 0 || batchim === 8 ? "로" : "으로"}`;
 };
+
+/** 이름 뒤의 「을」 · 「를」. 받침이 있으면 「을」이다(「동료를」 · 「이웃을」). 한글이 아니면 「를」이다 */
+export const withEul = (name: string): string =>
+{
+    const trimmed = name.trim();
+    const last = trimmed.codePointAt(trimmed.length - 1) ?? 0;
+    const batchim = last >= 0xac00 && last <= 0xd7a3 ? (last - 0xac00) % 28 : 0;
+
+    return `${name}${batchim === 0 ? "를" : "을"}`;
+};
+
+/** 「11월 12일」. 초대가 끝나는 날처럼 날짜 하나를 짧게 적는다(보는 사람의 시간대) */
+export const monthDay = (iso: string): string =>
+{
+    const date = new Date(iso);
+
+    return `${date.getMonth() + 1}월 ${date.getDate()}일`;
+};

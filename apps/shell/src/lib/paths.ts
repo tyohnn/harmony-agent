@@ -29,6 +29,20 @@ export const paths = {
     meApi: (): string => "/api/me",
     /** 조직 바꾸기 */
     meOrgApi: (): string => "/api/me/org",
+    /** 지금 조직의 구성원과 초대(12c) */
+    members: (): string => "/members",
+    /** 초대 링크를 연 자리. 셸 밖이고 로그인하지 않아도 열린다 */
+    invite: (token: string): string => `/invite/${enc(token)}`,
+    /** 조직 만들기 */
+    orgsApi: (): string => "/api/orgs",
+    orgMembersApi: (): string => "/api/org/members",
+    orgMemberApi: (userId: string): string => `/api/org/members/${enc(userId)}`,
+    orgInvitationsApi: (): string => "/api/org/invitations",
+    orgInvitationApi: (id: string): string => `/api/org/invitations/${enc(id)}`,
+    /** 초대 링크의 미리 보기 · 받기 · 링크에서 계정 만들기 */
+    invitationApi: (token: string): string => `/api/invitations/${enc(token)}`,
+    invitationAcceptApi: (token: string): string => `/api/invitations/${enc(token)}/accept`,
+    invitationAccountApi: (token: string): string => `/api/invitations/${enc(token)}/account`,
     sessions: (): string => "/sessions",
     session: (id: string): string => `/sessions/${enc(id)}`,
     projects: (): string => "/projects",

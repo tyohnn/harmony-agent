@@ -12,12 +12,14 @@ import { initialOf, switchOrg, type Me } from "@/lib/meApi";
 import { waitingCount } from "@/lib/nav";
 import { paths } from "@/lib/paths";
 
+import { CreateOrgDialog } from "./CreateOrgDialog";
+
 /**
  * 조직 레일. Slack 의 맨 왼쪽 줄을 따른다(화면 사진): 조직마다 둥근 네모 하나, 지금 조직에 고리, 읽지 않은 것의 배지, 목록 끝에 「+」.
  *
  * ⚠ 조직은 들어온 사람이 속한 조직들이다(`/api/me`). 다른 조직을 누르면 조직 쿠키를 바꾸고 처음 화면을 새로 연다. 화면의 상태(대화 · 목록)가
  *    앞 조직의 것으로 남지 않게 문서를 통째로 다시 읽는다.
- * ⚠ 조직을 더하는 일은 아직 없어 「+」는 꺼 둔다.
+ * ⚠ 목록 끝의 「+」는 조직 만들기(12c)다. 서버가 구운 틀과 기다리는 동안의 레일에서는 꺼 둔다.
  * ⚠ 배지는 지금 조직에서 승인을 기다리는 세션의 수다(채널의 스레드도 센다). 주소가 바뀔 때마다 다시 센다. 다른 조직의 수는 세지 않는다.
  * ⚠ 레일은 셸 블록 밖에 선다. 블록의 사이드바가 화면 왼쪽에 붙박인(`fixed`) 판이라, 셸이 레일의 폭만큼 그 판을 오른쪽으로 민다(`AppShell`).
  */
@@ -93,14 +95,14 @@ function Other({ id, name }: { readonly id: string; readonly name: string })
 }
 
 /** 기다리는 동안과 서버가 구운 틀에서 서는 레일. 들어온 사람을 아직 모르면 조직 없이 선다 */
-export function OrgRailFrame({ me, badge = 0 }: { readonly me?: Me; readonly badge?: number })
+export function OrgRailFrame({ me, badge = 0, onAdd }: { readonly me?: Me; readonly badge?: number; readonly onAdd?: () => void })
 {
     return (
         <nav aria-label="조직" className="flex w-[var(--org-rail-width)] shrink-0 flex-col items-center gap-3 py-3">
             {(me?.organizations ?? []).map((organization) => (organization.id === me?.current.id
                 ? <Current key={organization.id} name={organization.name} badge={badge} />
                 : <Other key={organization.id} id={organization.id} name={organization.name} />))}
-            <Button variant="ghost" size="icon" className="rounded-lg text-muted-foreground" aria-label="조직 더하기" disabled><Plus aria-hidden /></Button>
+            <Button variant="ghost" size="icon" className="rounded-lg text-muted-foreground" aria-label="조직 만들기" disabled={onAdd === undefined} onClick={onAdd}><Plus aria-hidden /></Button>
         </nav>
     );
 }
@@ -109,6 +111,7 @@ export function OrgRail({ me }: { readonly me?: Me })
 {
     const pathname = usePathname();
     const [badge, setBadge] = useState(0);
+    const [adding, setAdding] = useState(false);
 
     useEffect(() =>
     {
@@ -131,5 +134,10 @@ export function OrgRail({ me }: { readonly me?: Me })
         };
     }, [pathname]);
 
-    return <OrgRailFrame me={me} badge={badge} />;
+    return (
+        <>
+            <OrgRailFrame me={me} badge={badge} onAdd={() => setAdding(true)} />
+            <CreateOrgDialog open={adding} onOpenChange={setAdding} />
+        </>
+    );
 }
