@@ -1,5 +1,5 @@
 import type { SpaceScope } from "@os-playground/agents";
-import { Bot, Clock, Layers } from "@os-playground/ui/icons";
+import { Blocks, Bot, Folder, LayoutDashboard, MessageSquare, Plus, Rocket, Users } from "@os-playground/ui/icons";
 
 import { spaceParam } from "./drive";
 
@@ -17,12 +17,27 @@ export const paths = {
     session: (id: string): string => `/sessions/${enc(id)}`,
     projects: (): string => "/projects",
     project: (id: string): string => `/projects/${enc(id)}`,
-    scheduled: (): string => "/scheduled",
     agents: (): string => "/agents",
+    /** 에이전트 겹의 첫 화면 */
+    agentsOverview: (): string => "/agents/overview",
     newAgent: (): string => "/agents/new",
     agent: (id: string): string => `/agents/${enc(id)}`,
     teams: (): string => "/teams",
+    /** 팀 채널 */
     team: (id: string): string => `/teams/${enc(id)}`,
+    /** 팀 설정(팀원 · 팀장 · 팀 공간) */
+    teamSettings: (id: string): string => `/teams/${enc(id)}/settings`,
+    /** 설치한 앱 */
+    apps: (): string => "/apps",
+    /** 조직 드라이브의 공용 공간 */
+    drive: (): string => "/drive",
+    /** 조직 드라이브의 공간 하나 */
+    driveSpace: (space: SpaceScope): string =>
+        space.kind === "org" ? "/drive" : space.kind === "team" ? `/drive/teams/${enc(space.teamId)}` : `/drive/projects/${enc(space.projectId)}`,
+    /** 배포로 연 세션 모두 */
+    agentSessions: (): string => "/agents/sessions",
+    /** 모든 에이전트의 배포 */
+    deployments: (): string => "/agents/deployments",
     /** 이 정의로 배포를 만드는 화면 */
     deploy: (agentId: string): string => `/agents/${enc(agentId)}/deploy`,
     /** 새 세션을 열고 목록을 읽는 창구 */
@@ -87,19 +102,56 @@ export const paths = {
     /** 파일 하나를 읽는 주소(경로를 주면)와 새 판을 쓰는 주소(주지 않으면) */
     driveFileApi: (space: SpaceScope, path?: string): string => `/api/drive/file?space=${enc(spaceParam(space))}${path === undefined ? "" : `&path=${enc(path)}`}`,
     driveHistoryApi: (space: SpaceScope, path: string): string => `/api/drive/history?space=${enc(spaceParam(space))}&path=${enc(path)}`,
+    /** 채널 하나의 본문과 스레드, 본문에 말 남기기 */
+    channelApi: (kind: "team" | "project", id: string): string => `/api/channels/${kind}/${enc(id)}`,
+    /** 채널 스레드에 답하기. 번호는 스레드의 뿌리 메시지다 */
+    threadMessagesApi: (messageId: string): string => `/api/threads/${enc(messageId)}/messages`,
 };
 
+/** 사이드바의 메뉴 한 줄. `exact` 면 주소가 같을 때만 켜지고, 아니면 그 아래 주소에서도 켜진다 */
+export interface NavItem
+{
+    readonly label: string;
+    readonly href: string;
+    readonly icon: typeof Bot;
+    readonly exact?: boolean;
+}
+
 /**
- * 사이드바의 위쪽 메뉴(새로 만들기 · 검색 아래). 서버와 클라이언트가 함께 읽는 순수 데이터다.
+ * 사이드바의 메뉴. 서버와 클라이언트가 함께 읽는 순수 데이터다. 겹마다 메뉴가 있다(`@/lib/nav` 의 `layerOf`).
  *
- * ⚠ 요소(`<Link>`)로 빚는 일은 클라이언트 모듈(`(app)/_components/SessionNav.tsx`)이 한다. 아이콘은 컴포넌트 참조라
+ * - `roots`: 맨 위 겹(조직의 사이드바)의 루트 메뉴. 누르면 그 메뉴의 첫 화면으로 가고 사이드바가 그 메뉴의 2차 겹으로 바뀐다.
+ *   그 아래에 팀 · 채널 · 다이렉트 메시지가 선다. 맨 위의 「새로 만들기」와 「대화 찾기…」는 사이드바가 따로 그린다.
+ * - `agents` · `teams` · `apps` · `drive`: 들어간 겹의 메뉴. 팀 겹은 팀마다 팀 설정이, 드라이브 겹은 팀 · 프로젝트 공간이
+ *   이 메뉴 아래에 더 선다(장부에서 읽은 목록이라 사이드바가 그린다).
+ *
+ * ⚠ 요소(`<Link>`)로 빚는 일은 클라이언트 모듈(`(app)/_components/SideNav.tsx`)이 한다. 아이콘은 컴포넌트 참조라
  *    서버에서 요소로 만들어 넘기면 직렬화되지 않는다.
  */
-export const navigation: ReadonlyArray<{ readonly label: string; readonly note?: string; readonly href: string; readonly icon: typeof Bot }> = [
-    { label: "프로젝트", note: "베타", href: paths.projects(), icon: Layers },
-    { label: "예약됨", href: paths.scheduled(), icon: Clock },
-    { label: "에이전트", href: paths.agents(), icon: Bot },
-];
+export const navigation = {
+    roots: [
+        { root: "agents", label: "에이전트", href: paths.agentsOverview(), icon: Bot },
+        { root: "teams", label: "팀", href: paths.teams(), icon: Users },
+        { root: "apps", label: "앱", href: paths.apps(), icon: Blocks },
+        { root: "drive", label: "드라이브", href: paths.drive(), icon: Folder },
+    ],
+    agents: [
+        { label: "개요", href: paths.agentsOverview(), icon: LayoutDashboard },
+        { label: "만들기", href: paths.newAgent(), icon: Plus },
+        { label: "에이전트", href: paths.agents(), icon: Bot },
+        { label: "세션", href: paths.agentSessions(), icon: MessageSquare },
+        { label: "배포", href: paths.deployments(), icon: Rocket },
+    ],
+    teams: [{ label: "모든 팀", href: paths.teams(), icon: Users, exact: true }],
+    apps: [{ label: "설치한 앱", href: paths.apps(), icon: Blocks, exact: true }],
+    drive: [{ label: "공용", href: paths.drive(), icon: Folder, exact: true }],
+} as const satisfies {
+    readonly roots: ReadonlyArray<NavItem & { readonly root: "agents" | "teams" | "apps" | "drive" }>;
+    readonly agents: ReadonlyArray<NavItem>;
+    readonly teams: ReadonlyArray<NavItem>;
+    readonly apps: ReadonlyArray<NavItem>;
+    readonly drive: ReadonlyArray<NavItem>;
+};
 
 /** 세션 화면의 주소에서 세션 번호를 꺼낸다. 세션 화면이 아니면 `undefined` */
 export const sessionIdOf = (pathname: string): string | undefined => /^\/sessions\/([^/]+)$/.exec(pathname)?.[1];

@@ -1,0 +1,62 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+
+import { Button } from "@os-playground/ui/components/button";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@os-playground/ui/components/dialog";
+import { Input } from "@os-playground/ui/components/input";
+
+import { paths } from "@/lib/paths";
+import { createTeam } from "@/lib/teamsApi";
+
+/**
+ * 팀 만들기. 이름만 받고, 만들면 그 팀의 채널로 간다. 팀을 만들면 팀 공간이 함께 선다.
+ */
+export function CreateTeamDialog({ open, onOpenChange }: { readonly open: boolean; readonly onOpenChange: (open: boolean) => void })
+{
+    const router = useRouter();
+    const [name, setName] = useState("");
+    const [error, setError] = useState<string | null>(null);
+    const [saving, setSaving] = useState(false);
+
+    return (
+        <Dialog open={open} onOpenChange={onOpenChange}>
+            <DialogContent>
+                <DialogHeader><DialogTitle>팀 만들기</DialogTitle></DialogHeader>
+                <form
+                    className="flex flex-col gap-4"
+                    onSubmit={(event) =>
+                    {
+                        event.preventDefault();
+                        setSaving(true);
+                        setError(null);
+                        void createTeam(name).then((sent) =>
+                        {
+                            setSaving(false);
+
+                            if (!sent.ok)
+                            {
+                                setError(sent.error);
+
+                                return;
+                            }
+
+                            // ⚠ 사이드바가 띄운 창은 화면을 옮겨도 남으므로 닫고 간다
+                            setName("");
+                            onOpenChange(false);
+                            router.push(paths.team(sent.value.id));
+                        });
+                    }}
+                >
+                    <Input aria-label="팀 이름" placeholder="예: 콘텐츠 마케팅" value={name} autoFocus onChange={(event) => setName(event.target.value)} />
+                    {error === null ? null : <p role="alert" className="text-[length:var(--ui-text-sm)] text-destructive">{error}</p>}
+                    <DialogFooter>
+                        <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>닫기</Button>
+                        <Button type="submit" disabled={saving || name.trim() === ""}>만들기</Button>
+                    </DialogFooter>
+                </form>
+            </DialogContent>
+        </Dialog>
+    );
+}

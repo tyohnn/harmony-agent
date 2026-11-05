@@ -1,0 +1,121 @@
+import { describe, expect, it } from "vitest";
+
+import { activeHref, channelOf, layerOf, sidebarSections, waitingCount } from "./nav";
+
+describe("사이드바의 겹", () =>
+{
+    it("에이전트 · 앱 · 드라이브 아래의 주소는 그 루트 메뉴의 겹이다", () =>
+    {
+        expect(["/agents", "/agents/overview", "/agents/abc/deploy", "/agents/deployments"].map(layerOf)).toEqual(["agents", "agents", "agents", "agents"]);
+        expect(["/apps", "/drive"].map(layerOf)).toEqual(["apps", "drive"]);
+    });
+
+    it("팀 목록과 팀 설정은 팀 겹이고, 팀 채널은 맨 위 겹이다", () =>
+    {
+        expect(["/teams", "/teams/t-1/settings"].map(layerOf)).toEqual(["teams", "teams"]);
+        expect(layerOf("/teams/t-1")).toBe("home");
+    });
+
+    it("세션 · 프로젝트 채널은 맨 위 겹이고, 이름이 겹으로 시작하기만 하는 주소도 그렇다", () =>
+    {
+        expect(["/sessions", "/sessions/s-1", "/projects/p-1", "/agentsx", "/drivex"].map(layerOf)).toEqual(["home", "home", "home", "home", "home"]);
+    });
+});
+
+describe("채널의 주소", () =>
+{
+    it("팀 화면은 팀 채널, 프로젝트 화면은 프로젝트 채널이다", () =>
+    {
+        expect(channelOf("/teams/t-1")).toEqual({ kind: "team", id: "t-1" });
+        expect(channelOf("/projects/p%201")).toEqual({ kind: "project", id: "p 1" });
+    });
+
+    it("목록 화면과 더 깊은 주소는 채널이 아니다", () =>
+    {
+        expect(channelOf("/teams")).toBeUndefined();
+        expect(channelOf("/teams/t-1/settings")).toBeUndefined();
+        expect(channelOf("/sessions/s-1")).toBeUndefined();
+    });
+});
+
+describe("맨 위 겹의 묶음", () =>
+{
+    const teams = [{ id: "t-2", name: "콘텐츠" }, { id: "t-1", name: "디자인" }];
+    const projects = [
+        { id: "p-2", name: "나중 캠페인", pinned: false, teamIds: ["t-1", "t-2"] },
+        { id: "p-1", name: "가을 캠페인", pinned: false, teamIds: ["t-2", "t-gone"] },
+        { id: "p-3", name: "옛 프로젝트", pinned: true, teamIds: [] },
+    ];
+    const deployments = [{ id: "d-2", name: "리서처" }, { id: "d-1", name: "카피라이터" }];
+    const sessions = [
+        { id: "s-6", title: "팀 채널의 스레드", threadId: "m-1", instanceId: "d-2", status: "waiting" },
+        { id: "s-5", title: "스레드", projectId: "p-1", instanceId: "d-1", status: "waiting" },
+        { id: "s-4", title: "새 글", instanceId: "d-1", status: "finished" },
+        { id: "s-3", title: "혼자 연 세션", status: "finished" },
+        { id: "s-2", title: "지난 글", instanceId: "d-1", status: "waiting" },
+        { id: "s-1", title: "더 지난 세션" },
+    ];
+    const sections = sidebarSections({ teams, projects, deployments, sessions });
+
+    it("팀은 팀마다 한 줄이고 이름 차례다", () =>
+    {
+        expect(sections.teams.map((team) => team.name)).toEqual(["디자인", "콘텐츠"]);
+    });
+
+    it("채널은 고정한 것이 먼저, 그다음 이름 차례이고, 참여한 팀을 배지로 단다", () =>
+    {
+        expect(sections.channels.map((channel) => channel.name)).toEqual(["옛 프로젝트", "가을 캠페인", "나중 캠페인"]);
+        expect(sections.channels.find((channel) => channel.id === "p-2")?.teams.map((team) => team.name)).toEqual(["디자인", "콘텐츠"]);
+    });
+
+    it("지운 팀은 배지에서 빠지고, 팀이 없는 옛 프로젝트는 닫힌 채널이다", () =>
+    {
+        expect(sections.channels.find((channel) => channel.id === "p-1")?.teams).toEqual([{ id: "t-2", name: "콘텐츠" }]);
+        expect(sections.channels.map((channel) => channel.closed)).toEqual([true, false, false]);
+    });
+
+    it("배포마다 DM 한 줄이고, 프로젝트 밖에서 그 배포와 나눈 마지막 세션으로 간다", () =>
+    {
+        expect(sections.directs.map((direct) => [direct.name, direct.lastSessionId])).toEqual([["리서처", undefined], ["카피라이터", "s-4"]]);
+    });
+
+    it("DM 의 기다림 표시는 그 배포가 채널 밖에서 연 세션만 본다", () =>
+    {
+        expect(sections.directs.map((direct) => direct.waiting)).toEqual([false, true]);
+    });
+
+    it("배포 없이 연 세션은 최근 세션에 모이고, 채널의 스레드는 어디에도 서지 않는다", () =>
+    {
+        expect(sections.recent.map((session) => session.id)).toEqual(["s-3", "s-1"]);
+    });
+
+    it("조직 레일의 배지는 승인을 기다리는 세션의 수다", () =>
+    {
+        expect(waitingCount(sessions)).toBe(3);
+    });
+});
+
+describe("켜진 메뉴", () =>
+{
+    const agents = [{ href: "/agents/overview" }, { href: "/agents/new" }, { href: "/agents" }, { href: "/agents/sessions" }, { href: "/agents/deployments" }];
+
+    it("여럿이 맞으면 주소가 가장 긴 메뉴가 켜진다", () =>
+    {
+        expect(activeHref(agents, "/agents/new")).toBe("/agents/new");
+        expect(activeHref(agents, "/agents/deployments")).toBe("/agents/deployments");
+    });
+
+    it("상세 화면은 그 목록의 메뉴를 켠다", () =>
+    {
+        expect(activeHref(agents, "/agents/abc")).toBe("/agents");
+        expect(activeHref(agents, "/agents/abc/deploy")).toBe("/agents");
+    });
+
+    it("exact 메뉴는 주소가 같을 때만 켜진다", () =>
+    {
+        const teams = [{ href: "/teams", exact: true }];
+
+        expect(activeHref(teams, "/teams")).toBe("/teams");
+        expect(activeHref(teams, "/teams/t-1/settings")).toBeUndefined();
+    });
+});
