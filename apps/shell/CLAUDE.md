@@ -60,8 +60,8 @@
 | `GET /api/cron/tick` | 배포한 서버의 시계. Vercel Cron 이 매분 부르고(`vercel.json`), 커널의 `tickClock` 이 배포의 일정과 채널의 하루를 깨워 깨운 수를 준다. `Authorization: Bearer <CRON_SECRET>` 을 시간이 일정하게 견주고, 틀리거나 서버에 비밀이 없으면 401 |
 | `GET /api/developer/apps/[id]/records` | 개발자 기록. 실행 중의 열쇠를 받지 않고, 앱이 쓰인 세션을 지금의 동의 범위로 늘 가명으로 준다 |
 | `POST /api/apps/[id]/events/[subscriptionId]` | 앱 이벤트의 콜백. 구독의 비밀로 Standard Webhooks 서명을 확인한다. 200(challenge · 이미 받은 번호) · 202 · 401 · 409 · 410 · 413 · 422 |
-| `GET /api/apps/[id]/resource` · `POST /api/apps/[id]/tools` | 앱 서버의 화면 틀과 서버가 서명한 샌드박스 프록시 주소(`?session=` 이면 그 세션을 읽는 열쇠도), 화면이 부른 도구를 그 앱 서버로 넘기기(`stream: true` 면 진행과 답을 NDJSON 으로 흘리고, 창이 끊으면 함께 끊는다). 지켜지는 앱이 막히면 401 · 403 과 `connect: true` |
-| `GET /api/apps/[id]/lists` | 화면이 묻는 앱 서버의 목록(`?kind=tools` · `resources` · `templates`). 도구는 화면이 부를 수 있는 것만 |
+| `GET /api/apps/[id]/resource` · `POST /api/apps/[id]/tools` | 앱 서버의 화면 틀과 서버가 서명한 샌드박스 프록시 주소(`?session=` 이면 그 세션을 읽는 열쇠도 주고 그 세션이 도는 환경의 앱 자격 증명으로 읽는다), 화면이 부른 도구를 그 앱 서버로 넘기기(`stream: true` 면 진행과 답을 NDJSON 으로 흘리고, 창이 끊으면 함께 끊는다). 지켜지는 앱이 막히면 401 · 403 과 `connect: true` |
+| `GET /api/apps/[id]/lists` | 화면이 묻는 앱 서버의 목록(`?kind=tools` · `resources` · `templates`, `?session=` 이면 그 세션이 도는 환경의 앱 자격 증명으로 읽는다). 도구는 화면이 부를 수 있는 것만 |
 | `GET /sandbox` | 화면의 샌드박스 프록시. 화면의 출처(`<이름>.sandbox.localhost`)로만 열리고 서명한 토큰의 CSP 를 머리로 건다. 그 출처의 다른 주소는 모두 이 라우트로 돌려 404 다(`next.config.ts`) |
 | `POST /api/sessions/[id]/widgets/[toolUseId]/files` | 화면이 올린 파일(`uploadFile`). 세션의 `.attachments/` 에 두고 서버가 지은 번호를 돌려준다 |
 | `GET /api/sessions/[id]/attachments` · `POST …/attachments/[fileId]/url` | 세션의 파일(말에 붙인 것과 화면이 올린 것), 그 파일 하나의 서명한 5분짜리 내려받기 주소 |
@@ -88,7 +88,7 @@
 | `src/components/session` | 세션 머리(제목 메뉴 · 레일과 곁칸 단추)와 입력칸이 고른 값의 저장 |
 | `src/components/apps` | 대화 안의 앱 화면. 다른 출처의 샌드박스 프록시 안에 MCP Apps 다리와 `window.openai` 흉내를 함께 주고(`WidgetFrame` · `widgetActions`), 크게 보기 · 작은 창은 대화를 덮는 층(`WidgetStage`)에, 모달과 파일 고르기는 대화 상자에 띄운다. 문서는 한 번만 짓고 바뀐 값은 메시지로 보낸다(`frameSync`). 앱의 권한 동의(`AppConsent`, 다른 화면이 끼워 쓴다)와 설치한 앱의 권한 대화 상자(`AppPermissionsDialog`), 앱의 OAuth 연결 상태와 단추(`AppConnection`, 앱 목록과 띄우지 못한 앱 화면에 끼운다)도 여기 있다 |
 | `src/components/inbox` | 받은편지함의 목록(`InboxList`). 지금은 `/inbox` 가 홀로 끼우고, 메뉴나 조직 레일의 자리가 정해지면 그 자리에 끼운다 |
-| `src/components/panels` | 오른쪽 칸. 연 곁칸이 없으면 세션 레일(「세션 정보」: 환경 · 컨텍스트 · 커넥터 · 결과물)이 서고, 곁칸(변경 사항 · 파일 · 계획 · 백그라운드 작업 · 사건)을 열면 레일 대신 곁칸들이 위아래로 나뉘어 선다. 레일과 곁칸은 `ChatSplit` 의 같은 칸을 번갈아 써서 대화가 다시 서지 않는다. 백그라운드 작업 곁칸에서 하위 에이전트 줄을 누르면 곁칸 안에서 그 에이전트의 대화(`SubagentPage`)로 한 겹 들어간다 |
+| `src/components/panels` | 오른쪽 칸. 연 곁칸이 없으면 세션 레일(「세션 정보」: 환경 · 컨텍스트 · 커넥터 · 결과물. 환경 줄은 세션이 돈 환경의 이름과, 배포의 세션이면 컴퓨터를 띄운 때와 설정의 지문)이 서고, 곁칸(변경 사항 · 파일 · 계획 · 백그라운드 작업 · 사건)을 열면 레일 대신 곁칸들이 위아래로 나뉘어 선다. 레일과 곁칸은 `ChatSplit` 의 같은 칸을 번갈아 써서 대화가 다시 서지 않는다. 백그라운드 작업 곁칸에서 하위 에이전트 줄을 누르면 곁칸 안에서 그 에이전트의 대화(`SubagentPage`)로 한 겹 들어간다 |
 | `src/lib` | 화면에 서는 수의 모양(걸린 시간 · 컨텍스트의 막대와 범례 · 백그라운드 칩과 작업 아코디언의 글 · 줄 수) · 입력칸의 규칙 · 패치 읽기 · 세션 API 부르기. 순수 함수는 테스트가 함께 있다 |
 
 ## 지키는 것
@@ -125,7 +125,8 @@
 - e2e 는 커널을 녹취 재생(`KERNEL_MODE=replay` · `KERNEL_REPLAY_SPEED=0`)으로 띄웁니다. 실물 모델을 부르는 e2e 는 두지 않습니다.
   본보기 앱(`examples/sample-app`)도 함께 띄우고, 그 포트는 `E2E_PORT` 에 19 를 더한 자리입니다(`e2e/ports.ts`). 금고의 열쇠는 e2e 만 쓰는
   고정 열쇠를 넘깁니다. OAuth e2e(`app-oauth.spec.ts`)는 앱 번호 `sample-todo` 를 지켜지는 자리로 다시 설치하므로, 다른 e2e 가 모두 끝난 뒤
-  따로 선 프로젝트(`oauth`)로 돕니다. 시계 창구의 `CRON_SECRET` 도 e2e 만 쓰는 값을 넘깁니다(`e2e/secrets.ts`).
+  따로 선 프로젝트(`oauth`)로 돕니다. 시계 창구의 `CRON_SECRET` 도 e2e 만 쓰는 값을 넘깁니다(`e2e/secrets.ts`). 설치한 앱은 세션 · 배포처럼
+  작업 트리의 장부(`.sessions/ledger`)에 쌓이므로 앱을 쓰는 e2e 는 그 앱을 먼저 다시 설치합니다.
   ⚠ e2e 는 로그인한 상태로 돕니다. 맨 앞의 `setup` 프로젝트(`e2e/auth.setup.ts`)가 「나」로 들어가 상태 파일을 두고 나머지가 그 상태로 돌며,
   서버에는 `AUTH_ADAPTER=local` 과 e2e 만 쓰는 `AUTH_SECRET` 을 넘깁니다. 조직을 바꾸는 e2e 와 다른 사람(「동료」)으로 보는 e2e 는 제 브라우저 문맥을 새로 엽니다(`orgs.spec.ts` · `channel-access.spec.ts`).
   세션 기록은 실행마다 쌓이므로 단언은 그 테스트가 연 세션의 주소로 좁힙니다.

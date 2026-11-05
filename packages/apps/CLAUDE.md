@@ -23,8 +23,9 @@
 | `oauth-discovery.ts` | OAuth 발견(7b-2): 401 의 Bearer 도전 읽기, 보호 자원 · 인가 서버 메타데이터의 주소 차례와 읽기(`resource` · `issuer` · S256 · https 검사), 정준 자원 주소 |
 | `oauth-flow.ts` | OAuth 흐름(7b-2): 등록 고르기(미리 받은 번호 → CIMD → 동적 등록), 범위와 단계 올리기, 인가 주소, 콜백 확인(state → iss → error), 토큰 요청과 답, 갱신 규칙(`freshness`) |
 | `credential.ts` | 자격 증명 금고의 한 줄(`AppCredential`)과 화면의 연결 상태(`connectionView`), 봉인의 문맥(`sealContext`) |
+| `installation.ts` | 조직이 설치한 앱 한 줄(`AppInstallation`, 장부의 표)과 장부로 옮기기 전의 파일(`{ apps: [...] }`)을 읽는 규칙(`legacyAppsOf`) |
 
-- ⚠ 구독과 자격 증명의 모양은 여기서 정하고 장부의 포트(`@os-playground/agents` 의 `Store`)가 그 모양을 둔다. 의존은 `agents` → `apps` 한 방향이다.
+- ⚠ 구독 · 자격 증명 · 설치한 앱의 모양은 여기서 정하고 장부의 포트(`@os-playground/agents` 의 `Store`)가 그 모양을 둔다. 의존은 `agents` → `apps` 한 방향이다.
 - ⚠ 화면의 출처 이름은 앱 번호에 없는 하이픈 둘(`app--`)로 기본값을 나눈다. 앱이 적은 출처에서 하이픈 둘이 나오면 버린다
   (`docs/decisions/2026-11-05-화면은-앱마다-다른-하위-도메인의-샌드박스-프록시에-선다.md`).
 - ⚠ 파일 칸의 `download_url` 은 늘 서버가 다시 짓는다. 넣은 값에서 믿는 것은 `file_id` 하나다.
