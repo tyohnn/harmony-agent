@@ -88,16 +88,19 @@ export function OpenProjectDialog({ team, open, onOpenChange }: { readonly team:
                         : (
                             <FieldSet>
                                 <FieldLegend variant="label">함께할 팀 (선택)</FieldLegend>
-                                {others.map((other) => (
-                                    <Field key={other.id} orientation="horizontal">
-                                        <Checkbox
-                                            id={`team-${other.id}`}
-                                            checked={picked.has(other.id)}
-                                            onCheckedChange={(checked) => setPicked((current) => (checked ? new Set([...current, other.id]) : new Set([...current].filter((id) => id !== other.id))))}
-                                        />
-                                        <FieldLabel htmlFor={`team-${other.id}`} className="font-normal">{other.name}</FieldLabel>
-                                    </Field>
-                                ))}
+                                {/* ⚠ 팀이 많으면 창이 화면보다 길어져 「열기」가 화면 밖으로 밀린다. 팀 목록만 그 안에서 넘긴다 */}
+                                <div className="flex max-h-48 flex-col gap-3 overflow-y-auto">
+                                    {others.map((other) => (
+                                        <Field key={other.id} orientation="horizontal">
+                                            <Checkbox
+                                                id={`team-${other.id}`}
+                                                checked={picked.has(other.id)}
+                                                onCheckedChange={(checked) => setPicked((current) => (checked ? new Set([...current, other.id]) : new Set([...current].filter((id) => id !== other.id))))}
+                                            />
+                                            <FieldLabel htmlFor={`team-${other.id}`} className="font-normal">{other.name}</FieldLabel>
+                                        </Field>
+                                    ))}
+                                </div>
                             </FieldSet>
                         )}
                     <Field>
