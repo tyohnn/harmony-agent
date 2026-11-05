@@ -12,6 +12,8 @@ export type { NewNotification, NoticeSource, Notification } from "./inbox";
 export type { Memory, MemoryActor, MemoryStore, MemoryVersion } from "./memory";
 export { byteSize, canRead, canWrite, channelOfSpace, DRIVE_FILE_LIMIT, fitsDrive, readableSpaces, sameScope, SpaceScope, validDrivePath } from "./drive";
 export type { DriveEntry, DriveFile, DriveSpace, FileAuthor, FileVersion, ReadableSpace } from "./drive";
+export { driveObjectKey, inlineSafe, isTextMedia, mediaTypeOf, memoryBytes, plainMediaType, SIGNED_URL_SECONDS, validMediaType, validObjectKey } from "./drive-bytes";
+export type { ByteStore, DriveBlob } from "./drive-bytes";
 export { CHANNEL_MESSAGE_LIMIT, ChannelScope, channelAgents, coordinatedChannels, coordinatorOf, mentionOf, replyOf, routeOf, sameChannel, THREAD_RESULT_LIMIT, threadReplyOf, withoutMention } from "./channel";
 export type { Callable, ChannelMessage, Reply, Route, ThreadAnswer, ThreadClosure, ThreadSession } from "./channel";
 export { appendDigestLine, digestLine, threadHref } from "./channel-digest";

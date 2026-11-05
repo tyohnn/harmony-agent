@@ -7,6 +7,7 @@
     "exports": {
         ".": "./src/index.ts",
         "./contract": "./src/contract.ts",
+        "./contract-bytes": "./src/contract-bytes.ts",
         "./testing/seo-geo-team": "./src/testing/seo-geo-team.ts"
     },
     "scripts": {

@@ -1,0 +1,67 @@
+import { describe, expect, it } from "vitest";
+
+import { byteStoreContract } from "./contract-bytes";
+import { DRIVE_FILE_LIMIT, driveObjectKey, inlineSafe, isTextMedia, mediaTypeOf, memoryBytes, plainMediaType, validMediaType, validObjectKey } from "./drive-bytes";
+
+const DIGEST = "0123456789abcdef".repeat(4);
+
+describe("바이트 저장소의 계약(메모리)", () =>
+{
+    byteStoreContract(async () => memoryBytes());
+});
+
+describe("객체 열쇠", () =>
+{
+    it("열쇠는 조직 · 공간 · 경로의 해시 · 판 번호로 지어, 같은 경로의 판마다 다르고 한글 경로가 열쇠에 들어가지 않는다", () =>
+    {
+        const key = driveObjectKey({ tenantId: "t-1", spaceId: "s-1", pathDigest: DIGEST, versionId: "v-1" });
+
+        expect(key).toBe(`drive/t-1/s-1/${DIGEST}/v-1`);
+        expect(validObjectKey(key)).toBe(true);
+        expect(driveObjectKey({ tenantId: "t-1", spaceId: "s-1", pathDigest: DIGEST, versionId: "v-2" })).not.toBe(key);
+    });
+
+    it("드라이브 열쇠의 모양이 아니면 받지 않는다: 다른 접두사 · 빈 조각 · 나가는 조각 · 해시가 아닌 경로 · 한글", () =>
+    {
+        for (const key of ["", "drive", `other/t/s/${DIGEST}/v`, `drive/t//${DIGEST}/v`, `drive/../s/${DIGEST}/v`, "drive/t/s/브리프.md/v", `drive/t/s/${DIGEST}/v/x`, `drive/t/s/${DIGEST.toUpperCase()}/v`])
+        {
+            expect(validObjectKey(key)).toBe(false);
+        }
+    });
+});
+
+describe("미디어 형식", () =>
+{
+    it("경로의 확장자로 형식을 고르고, 모르는 확장자는 글로 쓴 파일이면 text/plain, 올린 파일이면 넘겨준 기본값이다", () =>
+    {
+        expect(mediaTypeOf("briefs/가을.md")).toBe("text/markdown");
+        expect(mediaTypeOf("그림/표지.PNG")).toBe("image/png");
+        expect(mediaTypeOf("보고서.pdf")).toBe("application/pdf");
+        expect(mediaTypeOf("Makefile")).toBe("text/plain");
+        expect(mediaTypeOf("data.bin", "application/octet-stream")).toBe("application/octet-stream");
+    });
+
+    it("글로 넘길 수 있는 형식은 text/* 와 JSON · YAML · XML 계열이고, SVG 와 그림 · PDF 는 아니다", () =>
+    {
+        expect(["text/markdown", "text/csv", "application/json", "application/ld+json", "application/yaml"].every(isTextMedia)).toBe(true);
+        expect(["image/svg+xml", "image/png", "application/pdf", "application/octet-stream"].some(isTextMedia)).toBe(false);
+    });
+
+    it("창이 그대로 보여 주는 형식은 스크립트를 품지 못하는 그림뿐이다. SVG · HTML · PDF 는 내려받기로 준다", () =>
+    {
+        expect(inlineSafe("image/png")).toBe(true);
+        expect(["image/svg+xml", "text/html", "application/pdf"].some(inlineSafe)).toBe(false);
+    });
+
+    it("Content-Type 의 매개변수를 떼고 소문자로 잰다. 모양이 아닌 형식은 받지 않는다", () =>
+    {
+        expect(plainMediaType("Text/Markdown; charset=utf-8")).toBe("text/markdown");
+        expect(validMediaType("image/png")).toBe(true);
+        expect(["", "image", "image/png; x=1", "../png", "a/b c"].some(validMediaType)).toBe(false);
+    });
+
+    it("파일 하나의 상한은 4MB 다", () =>
+    {
+        expect(DRIVE_FILE_LIMIT).toBe(4 * 1024 * 1024);
+    });
+});
