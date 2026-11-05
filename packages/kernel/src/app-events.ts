@@ -1,0 +1,332 @@
+import { randomUUID } from "node:crypto";
+
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import { ErrorCode, McpError, ResultSchema } from "@modelcontextprotocol/sdk/types.js";
+import {
+    callbackPath,
+    chooseEvents,
+    hasEventsCapability,
+    hasPermission,
+    readEventList,
+    subscribeFailureOf,
+    subscribeParams,
+    unsubscribeParams,
+    type AppManifest,
+    type AppSubscription,
+    type ListedEvent,
+    type SubscribeFailure,
+} from "@os-playground/apps";
+
+import { getApp, listApps, uninstallApp } from "./apps";
+import { readConfig, type KernelConfig } from "./config";
+import { publicUrl } from "./grants";
+import { newHookSecret } from "./hooks";
+
+/**
+ * 설치한 앱의 MCP Events 를 구독하고 끊는다(8b). 사건을 받는 쪽은 `app-event-inbox.ts` 다.
+ *
+ * ⚠ **MCP TS SDK 에는 `events/*` 메서드가 없다.** 같은 streamable HTTP 클라이언트로 JSON-RPC 요청을 그대로 보내고, 답은 모양을 묻지 않는
+ *    `ResultSchema` 로 받아 도메인(`readEventList`)이 읽는다.
+ * ⚠ **SDK 는 `initialize` 의 답을 읽을 때 모르는 능력을 버린다.** ChatGPT 방식의 `capabilities.events` 가 사라지므로, 연결하기 전에 전송의
+ *    `onmessage` 를 걸어 첫 답의 능력을 원래 모양 그대로 읽는다. SDK 는 걸어 둔 `onmessage` 를 먼저 부른 뒤 제 일을 한다.
+ * ⚠ **앱은 구독을 받기 전에 콜백으로 확인 요청을 보낸다.** 그래서 비밀을 실은 구독(`pending`)을 장부에 먼저 적고 `events/subscribe` 를
+ *    보낸다. 앱이 받아 주면 `active` 로 바꾸고, 거절하면 이번에 더한 이름을 끊고 새로 적은 구독은 지운다.
+ * ⚠ 끊는 일은 앱에 닿지 않아도 장부의 구독을 지운다. 콜백이 그 구독을 찾지 못하면 서명을 확인하지 못해 사건을 받지 않는다.
+ */
+const TIMEOUT_MS = 15_000;
+const MAX_PAGES = 10;
+
+export type AppEventsFailure = "missing-app" | "permission" | "missing-deployment" | "archived" | "unreachable" | "empty" | SubscribeFailure;
+
+export type AppEventsResult<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly reason: AppEventsFailure };
+
+/** 화면에 보이는 구독. 비밀은 싣지 않는다 */
+export interface AppSubscriptionView
+{
+    readonly id: string;
+    readonly appId: string;
+    readonly deploymentId: string;
+    readonly eventNames: ReadonlyArray<string>;
+    readonly status: AppSubscription["status"];
+    readonly callbackUrl: string;
+    readonly createdAt: string;
+    readonly updatedAt: string;
+}
+
+export interface AppEventChoice
+{
+    readonly appId: string;
+    readonly appName: string;
+    /** 앱이 낸 사건. 앱이 사건을 내지 않거나 닿지 않거나 `agent.wake` 권한이 없으면 비어 있고 까닭이 선다 */
+    readonly events: ReadonlyArray<ListedEvent>;
+    readonly unavailable?: "permission" | "unsupported" | "unreachable";
+    readonly subscription?: AppSubscriptionView;
+}
+
+const fail = <T>(reason: AppEventsFailure): AppEventsResult<T> => ({ ok: false, reason });
+
+const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> => typeof value === "object" && value !== null && !Array.isArray(value);
+
+export const callbackUrl = (appId: string, subscriptionId: string): string => `${publicUrl()}${callbackPath(appId, subscriptionId)}`;
+
+const view = (subscription: AppSubscription): AppSubscriptionView => ({
+    id: subscription.id,
+    appId: subscription.appId,
+    deploymentId: subscription.deploymentId,
+    eventNames: subscription.eventNames,
+    status: subscription.status,
+    callbackUrl: callbackUrl(subscription.appId, subscription.id),
+    createdAt: subscription.createdAt,
+    updatedAt: subscription.updatedAt,
+});
+
+interface EventsClient
+{
+    readonly capable: boolean;
+    readonly request: (method: string, params: Readonly<Record<string, unknown>>) => Promise<unknown>;
+}
+
+const withEvents = async <T>(app: AppManifest, work: (events: EventsClient) => Promise<T>): Promise<T> =>
+{
+    const client = new Client({ name: "os-playground", version: "0.1.0" }, { capabilities: {} });
+    const transport = new StreamableHTTPClientTransport(new URL(app.server.url));
+    let capabilities: unknown;
+
+    transport.onmessage = (message) =>
+    {
+        if (capabilities === undefined && "result" in message && isRecord(message.result) && "capabilities" in message.result)
+        {
+            capabilities = message.result.capabilities;
+        }
+    };
+
+    await client.connect(transport, { timeout: TIMEOUT_MS });
+
+    try
+    {
+        return await work({
+            capable: hasEventsCapability(capabilities),
+            request: async (method, params) => client.request({ method, params: { ...params } }, ResultSchema, { timeout: TIMEOUT_MS }),
+        });
+    }
+    finally
+    {
+        await client.close().catch(() => undefined);
+    }
+};
+
+/** 앱 서버가 거절한 JSON-RPC 오류는 그 까닭으로, 닿지 않거나 늦은 것은 `unreachable` 로 옮긴다 */
+const failureOf = (error: unknown): AppEventsFailure =>
+    error instanceof McpError && error.code !== ErrorCode.RequestTimeout && error.code !== ErrorCode.ConnectionClosed ? subscribeFailureOf(error.code) : "unreachable";
+
+/** `events/list` 를 끝까지 읽는다. 쪽수가 너무 많으면 앞의 열 쪽만 읽는다 */
+const listAll = async (events: EventsClient): Promise<ReadonlyArray<ListedEvent>> =>
+{
+    const listed: Array<ListedEvent> = [];
+    let cursor: string | undefined;
+
+    for (let page = 0; page < MAX_PAGES; page += 1)
+    {
+        const result = await events.request("events/list", cursor === undefined ? {} : { cursor });
+
+        listed.push(...readEventList(result));
+        cursor = isRecord(result) && typeof result.nextCursor === "string" && result.nextCursor !== "" ? result.nextCursor : undefined;
+
+        if (cursor === undefined)
+        {
+            break;
+        }
+    }
+
+    return listed;
+};
+
+/** 앱 서버가 낸 사건. 사건을 내지 않는 서버는 `unsupported`, 닿지 않으면 `unreachable` 이다 */
+export const appEvents = async (app: AppManifest): Promise<AppEventsResult<ReadonlyArray<ListedEvent>>> =>
+    withEvents(app, async (events): Promise<AppEventsResult<ReadonlyArray<ListedEvent>>> => (events.capable ? { ok: true, value: await listAll(events) } : fail("unsupported")))
+        .catch((error: unknown) => fail(failureOf(error)));
+
+const subscriptionOf = async (appId: string, deploymentId: string, config: KernelConfig): Promise<AppSubscription | undefined> =>
+    (await config.store.listAppSubscriptions(config.tenantId, { appId, deploymentId }))[0];
+
+/**
+ * 배포 화면의 「앱 이벤트」. 설치한 앱마다 낸 사건과 이 배포의 구독을 돌려준다. 없는 배포면 `undefined` 다.
+ *
+ * ⚠ `agent.wake` 권한이 없는 앱은 앱 서버를 부르지 않는다. 구독하지 못하는 앱의 사건을 읽을 까닭이 없다.
+ */
+export const appEventChoices = async (deploymentId: string, config: KernelConfig = readConfig()): Promise<ReadonlyArray<AppEventChoice> | undefined> =>
+{
+    if ((await config.store.getInstance(config.tenantId, deploymentId)) === undefined)
+    {
+        return undefined;
+    }
+
+    const subscriptions = await config.store.listAppSubscriptions(config.tenantId, { deploymentId });
+
+    return Promise.all(listApps(config).map(async (app): Promise<AppEventChoice> =>
+    {
+        const found = subscriptions.find((subscription) => subscription.appId === app.id);
+        const base = { appId: app.id, appName: app.name, ...(found === undefined ? {} : { subscription: view(found) }) };
+
+        if (!hasPermission(app, "agent.wake"))
+        {
+            return { ...base, events: [], unavailable: "permission" };
+        }
+
+        const listed = await appEvents(app);
+
+        return listed.ok ? { ...base, events: listed.value } : { ...base, events: [], unavailable: listed.reason === "unsupported" ? "unsupported" : "unreachable" };
+    }));
+};
+
+/**
+ * 앱 하나가 배포 하나를 고른 사건으로 깨우게 구독한다. 이미 구독했으면 고른 이름으로 바꾼다(더한 이름은 구독하고 뺀 이름은 끊는다).
+ *
+ * ⚠ 앱은 `agent.wake` 권한을 설치할 때 동의받았어야 한다. 보관한 배포는 구독하지 못한다.
+ * ⚠ 이미 구독한 이름도 다시 보낸다. MCP Events 의 구독은 같은 이름 · 인자 · 콜백이면 하나라서 다시 보내도 늘지 않는다.
+ */
+export const subscribeAppEvents = async (appId: string, deploymentId: string, chosen: ReadonlyArray<string>, config: KernelConfig = readConfig(), now: Date = new Date()): Promise<AppEventsResult<AppSubscriptionView>> =>
+{
+    const app = getApp(appId, config);
+
+    if (app === undefined)
+    {
+        return fail("missing-app");
+    }
+
+    if (!hasPermission(app, "agent.wake"))
+    {
+        return fail("permission");
+    }
+
+    const deployment = await config.store.getInstance(config.tenantId, deploymentId);
+
+    if (deployment === undefined || deployment.status === "archived")
+    {
+        return fail(deployment === undefined ? "missing-deployment" : "archived");
+    }
+
+    return withEvents(app, async (events): Promise<AppEventsResult<AppSubscriptionView>> =>
+    {
+        if (!events.capable)
+        {
+            return fail("unsupported");
+        }
+
+        const choice = chooseEvents(chosen, await listAll(events));
+
+        if (!choice.ok)
+        {
+            return fail(choice.reason === "empty" ? "empty" : "unknown-event");
+        }
+
+        const existing = await subscriptionOf(appId, deploymentId, config);
+        const record = existing ?? await config.store.saveAppSubscription(config.tenantId, { id: randomUUID(), appId, deploymentId, eventNames: choice.names, secret: newHookSecret(), status: "pending", now: now.toISOString() });
+
+        if (record === undefined)
+        {
+            return fail("missing-deployment");
+        }
+
+        const url = callbackUrl(appId, record.id);
+        const added: Array<string> = [];
+
+        try
+        {
+            for (const name of choice.names)
+            {
+                await events.request("events/subscribe", subscribeParams(name, url, record.secret));
+
+                if (existing === undefined || !existing.eventNames.includes(name))
+                {
+                    added.push(name);
+                }
+            }
+        }
+        catch (error)
+        {
+            await Promise.allSettled(added.map(async (name) => events.request("events/unsubscribe", unsubscribeParams(name, url))));
+
+            if (existing === undefined)
+            {
+                await config.store.deleteAppSubscription(config.tenantId, record.id);
+            }
+
+            return fail(failureOf(error));
+        }
+
+        await Promise.allSettled(record.eventNames.filter((name) => !choice.names.includes(name)).map(async (name) => events.request("events/unsubscribe", unsubscribeParams(name, url))));
+
+        const saved = await config.store.saveAppSubscription(config.tenantId, { id: record.id, appId, deploymentId, eventNames: choice.names, secret: record.secret, status: "active", now: now.toISOString() });
+
+        return saved === undefined ? fail("missing-deployment") : { ok: true, value: view(saved) };
+    }).catch((error: unknown) => fail(failureOf(error)));
+};
+
+/** 앱에 구독을 끊는다고 알린다. 앱이 없거나 닿지 않으면 `false` 다 */
+const tellUnsubscribe = async (subscription: AppSubscription, config: KernelConfig): Promise<boolean> =>
+{
+    const app = getApp(subscription.appId, config);
+
+    if (app === undefined)
+    {
+        return false;
+    }
+
+    const url = callbackUrl(subscription.appId, subscription.id);
+
+    return withEvents(app, async (events) =>
+    {
+        const results = await Promise.allSettled(subscription.eventNames.map(async (name) => events.request("events/unsubscribe", unsubscribeParams(name, url))));
+
+        return results.every((result) => result.status === "fulfilled");
+    }).catch(() => false);
+};
+
+/**
+ * 앱 하나가 배포 하나를 깨우는 구독을 끊는다. 앱에 닿지 않아도 장부의 구독은 지운다. 구독이 없으면 `undefined` 다.
+ * 앱이 끊었다고 답했는지(`acknowledged`)를 돌려준다.
+ */
+export const unsubscribeAppEvents = async (appId: string, deploymentId: string, config: KernelConfig = readConfig()): Promise<{ readonly acknowledged: boolean } | undefined> =>
+{
+    const existing = await subscriptionOf(appId, deploymentId, config);
+
+    if (existing === undefined)
+    {
+        return undefined;
+    }
+
+    const acknowledged = await tellUnsubscribe(existing, config);
+
+    await config.store.deleteAppSubscription(config.tenantId, existing.id);
+
+    return { acknowledged };
+};
+
+/** 앱을 지우거나 배포를 보관할 때 그 앱 · 그 배포의 구독을 모두 끊는다. 끊은 수를 돌려준다 */
+export const detachAppEvents = async (filter: { readonly appId: string } | { readonly deploymentId: string }, config: KernelConfig = readConfig()): Promise<number> =>
+{
+    const subscriptions = await config.store.listAppSubscriptions(config.tenantId, filter);
+
+    for (const subscription of subscriptions)
+    {
+        await tellUnsubscribe(subscription, config);
+        await config.store.deleteAppSubscription(config.tenantId, subscription.id);
+    }
+
+    return subscriptions.length;
+};
+
+/** 앱을 지운다. 그 앱의 이벤트 구독을 먼저 끊는다. 설치한 앱이 아니면 `false` 다 */
+export const removeApp = async (appId: string, config: KernelConfig = readConfig()): Promise<boolean> =>
+{
+    if (getApp(appId, config) === undefined)
+    {
+        return false;
+    }
+
+    await detachAppEvents({ appId }, config);
+
+    return uninstallApp(appId, config);
+};

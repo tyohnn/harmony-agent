@@ -27,7 +27,7 @@ export {
 export { agentVersions, createAgent, getAgent, getInstance, hire, instanceMemory, listAgents, listInstances, updateAgent } from "./sessions";
 export type { DeploymentSpec, InstanceMemory } from "./sessions";
 export { deploymentRuns, hookSecret, receiveHook, setDeploymentStatus, setHookTarget, startScheduler, tick, wakeByEvent } from "./sessions";
-export type { EventResult, HookResult, StatusResult } from "./sessions";
+export type { EventResult, HookResult, StatusResult, WakeEvent } from "./sessions";
 export type { HookHeaders, HookVerdict } from "./hooks";
 export { signHook } from "./hooks";
 export { onDeploymentEvent } from "./outbound";
@@ -45,6 +45,10 @@ export { driveFileHistory, listSpace, readDriveFile, writeDriveFile } from "./dr
 export type { DriveCaller, DriveChange, DriveEntry, DriveFile, DriveWrite, FileVersion, SpaceScope } from "./drive";
 export { appResource, appsFile, appTools, callAppTool, getApp, installApp, listApps, uninstallApp } from "./apps";
 export type { AppFailure, AppResource, AppResult, AppToolInfo } from "./apps";
+export { appEventChoices, appEvents, callbackUrl, detachAppEvents, removeApp, subscribeAppEvents, unsubscribeAppEvents } from "./app-events";
+export type { AppEventChoice, AppEventsFailure, AppEventsResult, AppSubscriptionView } from "./app-events";
+export { receiveAppEvent } from "./app-event-inbox";
+export type { AppEventResult } from "./app-event-inbox";
 export { appMessages, grantHeaders, messagesUrl, publicUrl, SESSION_META, sessionGrant, verifyGrant } from "./grants";
 export type { MessagesResult, SessionGrant } from "./grants";
 export { widgetAction, widgetGrant } from "./widgets";

@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
 
-import { acceptsTrigger, announcesRun, dueAt, hookMessage, outboundEvent, pausesOn, runEventType, statusAfter, statusEventType, type DeploymentEventType, type DeploymentRun, type DeploymentStatus, type HookTarget, type Instance, type PausedReason, type RunError, type RunOutcome, type RunTrigger, type StatusAction } from "@os-playground/agents";
+import { acceptsTrigger, announcesRun, dueAt, hookMessage, outboundEvent, pausesOn, runEventType, statusAfter, statusEventType, type DeploymentEventType, type DeploymentRun, type DeploymentStatus, type HookTarget, type Instance, type PausedReason, type RunError, type RunOutcome, type RunSource, type RunTrigger, type StatusAction } from "@os-playground/agents";
 
+import { detachAppEvents } from "./app-events";
 import type { Upload } from "./attachments";
 import { readConfig, type KernelConfig } from "./config";
 import { newHookSecret, verifyHook, type HookHeaders, type HookVerdict } from "./hooks";
@@ -61,6 +62,12 @@ export const setDeploymentStatus = async (id: string, action: StatusAction, conf
         announce(statusEventType(action), id, config, now);
     }
 
+    // ⚠ 보관한 배포는 다시 깨어나지 않으므로 그 배포를 깨우던 앱 이벤트 구독을 앱에 끊는다고 알리고 지운다
+    if (updated !== undefined && updated !== "archived" && updated.status === "archived")
+    {
+        await detachAppEvents({ deploymentId: id }, config);
+    }
+
     return updated;
 };
 
@@ -72,7 +79,7 @@ export const setHookTarget = async (id: string, hookTarget: HookTarget, config: 
  * 실행 하나. 실행을 잡고, `start` 로 세션을 열거나 이은 뒤 그 결과로 끝낸다. 이미 잡힌 실행이면 `undefined` 다.
  * 일정이 깨웠는데 고쳐야만 다시 돌 수 있는 실패면 그 오류를 까닭으로 배포를 멈춘다.
  */
-const runOnce = async (deployment: Instance, trigger: RunTrigger, keys: Pick<DeploymentRun, "scheduledAt" | "eventId">, start: () => Promise<RunOutcome>, config: KernelConfig, now: Date): Promise<DeploymentRun | undefined> =>
+const runOnce = async (deployment: Instance, trigger: RunTrigger, keys: Pick<DeploymentRun, "scheduledAt" | "eventId" | "source">, start: () => Promise<RunOutcome>, config: KernelConfig, now: Date): Promise<DeploymentRun | undefined> =>
 {
     const run = await config.store.startRun(config.tenantId, { id: randomUUID(), deploymentId: deployment.id, trigger, startedAt: now.toISOString(), ...keys });
 
@@ -160,8 +167,8 @@ export const runDeployment = async (instanceId: string, config: KernelConfig = r
     return run?.sessionId === undefined ? undefined : { id: run.sessionId, mode: config.mode };
 };
 
-/** 웹훅의 본문을 첨부 파일 하나로 옮긴다. JSON 이면 `webhook.json`, 아니면 `webhook.txt` 다. 빈 본문은 붙이지 않는다 */
-const payloadOf = (body: string): { readonly parsed: unknown; readonly uploads: ReadonlyArray<Upload> } =>
+/** 웹훅의 본문을 첨부 파일 하나로 옮긴다. JSON 이면 `<이름>.json`, 아니면 `<이름>.txt` 다. 빈 본문은 붙이지 않는다 */
+const payloadOf = (body: string, name: string): { readonly parsed: unknown; readonly uploads: ReadonlyArray<Upload> } =>
 {
     if (body.trim() === "")
     {
@@ -174,18 +181,18 @@ const payloadOf = (body: string): { readonly parsed: unknown; readonly uploads: 
     {
         const parsed: unknown = JSON.parse(body);
 
-        return { parsed, uploads: [{ name: "webhook.json", mediaType: "application/json", data }] };
+        return { parsed, uploads: [{ name: `${name}.json`, mediaType: "application/json", data }] };
     }
     catch
     {
-        return { parsed: body, uploads: [{ name: "webhook.txt", mediaType: "text/plain", data }] };
+        return { parsed: body, uploads: [{ name: `${name}.txt`, mediaType: "text/plain", data }] };
     }
 };
 
 /** 웹훅의 말을 보낸다. 마지막 세션을 잇는 배포는 그 세션에 이어 말하고, 그 세션이 없으면 새로 연다 */
-const deliver = async (deployment: Instance, message: OutgoingMessage, config: KernelConfig): Promise<RunOutcome> =>
+const deliver = async (deployment: Instance, message: OutgoingMessage, target: HookTarget, config: KernelConfig): Promise<RunOutcome> =>
 {
-    const [latest] = deployment.hookTarget === "latest_session" ? await config.store.listSessions(config.tenantId, { instanceId: deployment.id }) : [];
+    const [latest] = target === "latest_session" ? await config.store.listSessions(config.tenantId, { instanceId: deployment.id }) : [];
 
     if (latest !== undefined && (await sendMessage(latest.id, message, config)) !== "missing")
     {
@@ -201,15 +208,29 @@ export type EventResult =
     | { readonly kind: "duplicate" }
     | { readonly kind: "ran"; readonly run: DeploymentRun };
 
+/** 배포를 깨우는 사건 하나. 말 · 이을 곳 · 출처를 주지 않으면 배포의 들어오는 웹훅과 같이 다룬다 */
+export interface WakeEvent
+{
+    /** 실행의 사건 번호. 같은 배포에서 같은 번호는 한 번만 실행으로 잡힌다 */
+    readonly id: string;
+    readonly body: string;
+    /** 보낼 말. 없으면 본문의 `message`, 그다음 초기 메시지다 */
+    readonly text?: string;
+    /** 새 세션을 열지 마지막 세션을 이을지. 없으면 배포가 고른 대로다 */
+    readonly target?: HookTarget;
+    /** 설치한 앱의 MCP Events 가 깨웠으면 그 앱과 사건. 본문은 `app-event.json` 으로 붙는다 */
+    readonly source?: RunSource;
+}
+
 /**
- * 사건 하나로 배포를 깨운다. 어떻게 인증했는지는 묻지 않는다. 지금은 서명을 확인한 웹훅(`receiveHook`)이 부르고, 뒤에 설치한 앱의
- * MCP Events 를 받는 길도 사건을 배포에 짝지은 뒤 이 함수를 부른다.
+ * 사건 하나로 배포를 깨운다. 어떻게 인증했는지는 묻지 않는다. 서명을 확인한 웹훅(`receiveHook`)과, 설치한 앱의 MCP Events 를 받아
+ * 구독에 짝지은 콜백(`receiveAppEvent`)이 부른다.
  *
- * ⚠ 말은 본문의 `message` 가 먼저이고 없으면 초기 메시지다. 둘 다 없으면 실패한 실행을 남기되 배포를 멈추지는 않는다.
+ * ⚠ 말은 주어진 `text`, 본문의 `message`, 초기 메시지 차례다. 셋 다 없으면 실패한 실행을 남기되 배포를 멈추지는 않는다.
  * ⚠ 본문은 첨부 파일 하나로 붙인다. 배포가 고른 대로 새 세션을 열거나(기본) 마지막 세션에 이어 말한다.
  * ⚠ 같은 사건 번호로 다시 온 사건은 실행을 다시 잡지 않는다(`duplicate`).
  */
-export const wakeByEvent = async (deploymentId: string, event: { readonly id: string; readonly body: string }, config: KernelConfig = readConfig(), now: Date = new Date()): Promise<EventResult> =>
+export const wakeByEvent = async (deploymentId: string, event: WakeEvent, config: KernelConfig = readConfig(), now: Date = new Date()): Promise<EventResult> =>
 {
     const deployment = await config.store.getInstance(config.tenantId, deploymentId);
 
@@ -223,9 +244,11 @@ export const wakeByEvent = async (deploymentId: string, event: { readonly id: st
         return { kind: "inactive", status: deployment.status };
     }
 
-    const { parsed, uploads } = payloadOf(event.body);
-    const text = hookMessage(deployment.initialMessage, parsed);
-    const run = await runOnce(deployment, "webhook", { eventId: event.id }, async () => (text === undefined ? { error: MISSING_MESSAGE } : deliver(deployment, { text, uploads }, config)), config, now);
+    const { parsed, uploads } = payloadOf(event.body, event.source === undefined ? "webhook" : "app-event");
+    const text = event.text ?? hookMessage(deployment.initialMessage, parsed);
+    const target = event.target ?? deployment.hookTarget;
+    const keys = { eventId: event.id, ...(event.source === undefined ? {} : { source: event.source }) };
+    const run = await runOnce(deployment, "webhook", keys, async () => (text === undefined ? { error: MISSING_MESSAGE } : deliver(deployment, { text, uploads }, target, config)), config, now);
 
     return run === undefined ? { kind: "duplicate" } : { kind: "ran", run };
 };
