@@ -23,6 +23,15 @@ export const OBSERVED: ReadonlyArray<HookEvent> = HOOK_EVENTS.filter((name) => !
 
 const DENIED = "사용자가 이 도구를 쓰지 않기로 했어요.";
 
+/**
+ * SDK 가 읽는 설정의 자리. 작업 폴더의 `.claude/settings.json` 과 `.claude/settings.local.json` 이다.
+ *
+ * ⚠ **로컬 설정을 빼면 「항상 허용」이 다음 차례에 사라진다.** SDK 는 그 규칙을 `settings.local.json` 에 적고(2026-11-05 녹취),
+ *    우리는 차례마다 `query()` 를 새로 열기 때문에 그 파일을 읽어야 규칙이 이어진다.
+ * ⚠ 사람의 `~/.claude` 설정(`user`)은 읽지 않는다.
+ */
+export const SETTING_SOURCES: ReadonlyArray<"project" | "local"> = ["project", "local"];
+
 /** 실물 차례 하나에 필요한 것 */
 export interface RealTurn
 {
@@ -123,8 +132,7 @@ export const runReal = async (context: RunContext, config: KernelConfig, turn: R
             ...(definition === undefined || definition.disallowedTools.length === 0 ? {} : { disallowedTools: [...definition.disallowedTools] }),
             ...(definition === undefined || Object.keys(definition.mcpServers).length === 0 ? {} : { mcpServers: { ...definition.mcpServers } }),
             ...(turn.budgetUsd === undefined ? {} : { maxBudgetUsd: turn.budgetUsd }),
-            // ⚠ 사람의 `~/.claude` 설정은 읽지 않는다. 작업 폴더의 CLAUDE.md 와 `.claude/settings.json` 만 읽는다
-            settingSources: ["project"],
+            settingSources: [...SETTING_SOURCES],
             includePartialMessages: true,
             hooks,
             ...(turn.resume === undefined ? {} : { resume: turn.resume }),
