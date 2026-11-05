@@ -127,8 +127,10 @@ const finishThread = async (
     const rhythm = await channelRhythm(info.scope, config);
     const title = threadTitle(root.text, info.roster.map((member) => member.name));
     const day = localDay(now, rhythm.timezone);
-    const line = digestLine({ at: now, channel: info.key, title, agent: end.by ?? end.agent, href: threadHref(info.scope, root.id), result: closure.result, files: latestFiles(end.files), failed: end.error !== undefined }, rhythm.timezone);
-    const added = await appendToDigest(info, day, line, end.author, config, now);
+    const parts = { at: now, channel: info.key, title, agent: end.by ?? end.agent, href: threadHref(info.scope, root.id), files: latestFiles(end.files), failed: end.error !== undefined };
+    const added = await appendToDigest(info, day, digestLine({ ...parts, result: closure.result }, rhythm.timezone), end.author, config, now);
+    // ⚠ 알림의 줄에는 결과를 싣지 않는다. 결과는 알림의 칸(`result`)이 따로 들고 브리핑이 한 줄로 적는다
+    const line = digestLine(parts, rhythm.timezone);
     const byCoordinator = closure.by.type === "instance" && closure.by.instanceId === info.coordinator?.instanceId;
     const noted = info.coordinator === undefined || byCoordinator
         ? undefined
