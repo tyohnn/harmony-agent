@@ -249,6 +249,37 @@ export const SessionEvent = Schema.Union([
         tokens: Schema.Number,
         cut: Schema.Array(Schema.String),
     }),
+    /**
+     * 앱의 도구를 부르기 시작했다(7b). 실물 차례가 모델이 그 도구 호출을 쓰기 시작할 때(흐르는 블록의 시작) 내고, 흐름이 없으면
+     * `tool.called` 뒤에 낸다. 도구에 화면 틀이 있으면 `resourceUri` · `flavor` 가 들어 창이 답을 기다리지 않고 화면을 띄운다.
+     * `toolMeta` 는 도구 설명의 `_meta` 다(`openai/toolInvocation/invoking` · `invoked` 등).
+     */
+    Schema.Struct({
+        kind: Schema.Literal("app.call"),
+        appId: Schema.String,
+        toolUseId: Schema.String,
+        tool: Schema.String,
+        toolMeta: Schema.optionalKey(Schema.Unknown),
+        resourceUri: Schema.optionalKey(Schema.String),
+        flavor: Schema.optionalKey(Schema.Literals(["mcp-app", "openai"])),
+    }),
+    /** 모델이 아직 쓰는 중인 앱 도구의 넣은 값. 닫히지 않은 JSON 을 닫아 읽은 것이라 칸이 빠지거나 바뀔 수 있다 */
+    Schema.Struct({
+        kind: Schema.Literal("app.input"),
+        toolUseId: Schema.String,
+        arguments: ToolInput,
+    }),
+    /** 화면이 파일을 올렸다(`window.openai.uploadFile`). 바이트는 작업 폴더의 `.attachments/` 에 있고 번호는 서버가 지었다 */
+    Schema.Struct({
+        kind: Schema.Literal("app.file"),
+        appId: Schema.String,
+        toolUseId: Schema.String,
+        fileId: Schema.String,
+        name: Schema.String,
+        mediaType: Schema.String,
+        size: Schema.Number,
+        path: Schema.String,
+    }),
     /** 사람이 차례를 멈췄다 */
     Schema.Struct({
         kind: Schema.Literal("turn.interrupted"),

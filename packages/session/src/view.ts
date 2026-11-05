@@ -26,6 +26,18 @@ export interface CallWidget
     readonly result: unknown;
     readonly toolMeta?: unknown;
     readonly state?: unknown;
+    /** 답을 기다리는 화면. 도구를 부르기 시작할 때(`app.call`) 서고, `app.widget` 이 오면 지운다 */
+    readonly pending?: true;
+    /** 기다리던 도구가 끝나지 못한 까닭. 화면에 `ui/notifications/tool-cancelled` 로 알린다 */
+    readonly cancelled?: string;
+}
+
+/** 앱의 도구 호출. 어느 앱의 어느 도구인지와 그 도구 설명의 `_meta` */
+export interface CallApp
+{
+    readonly appId: string;
+    readonly tool: string;
+    readonly toolMeta?: unknown;
 }
 
 export interface Call
@@ -36,14 +48,21 @@ export interface Call
     readonly status: CallStatus;
     readonly output?: string;
     readonly widget?: CallWidget;
+    readonly app?: CallApp;
+    /** 모델이 아직 넣은 값을 쓰는 중이다(`app.input`). `tool.called` 가 오면 지운다 */
+    readonly inputPartial?: true;
 }
 
-/** 화면이 붙인 다음 차례의 문맥. 화면마다 마지막 것 하나다 */
+/**
+ * 화면이 붙인 다음 차례의 문맥. 화면과 출처마다 마지막 것 하나다.
+ * `source` 가 없으면 `ui/update-model-context` 의 문맥이고, `state` 면 화면 상태의 `modelContent`(ChatGPT)다.
+ */
 export interface AppContext
 {
     readonly appId: string;
     readonly toolUseId: string;
     readonly text: string;
+    readonly source?: "state";
 }
 
 export type Turn =
@@ -164,6 +183,8 @@ const completed = (view: SessionView, text: { messageId: string; index: number; 
     return mapTurns(view, (turn) => (turn === target ? { ...turn, text: text.text, streaming: false } : turn));
 };
 
+const hasCall = (view: SessionView, toolUseId: string): boolean => view.turns.some((turn) => turn.kind === "calls" && turn.calls.some((call) => call.id === toolUseId));
+
 const called = (view: SessionView, call: Call): SessionView =>
 {
     const last = view.turns.at(-1);
@@ -176,14 +197,60 @@ const called = (view: SessionView, call: Call): SessionView =>
     return { ...view, turns: [...view.turns, { kind: "calls", id: `calls:${call.id}`, calls: [call] }] };
 };
 
+/** 답을 기다리던 화면을 취소한다. 기다리지 않던 화면은 그대로 둔다 */
+const cancel = (call: Call, reason: string): Call =>
+    (call.widget?.pending === true && call.widget.cancelled === undefined ? { ...call, widget: { ...call.widget, cancelled: reason } } : call);
+
 const returned = (call: Call, output: string, isError: boolean): Call =>
 {
     if (call.status === "rejected")
     {
-        return { ...call, output };
+        return cancel({ ...call, output }, "permission denied");
     }
 
-    return { ...call, output, status: isError ? "failed" : "succeeded" };
+    return isError ? cancel({ ...call, output, status: "failed" }, "tool call failed") : { ...call, output, status: "succeeded" };
+};
+
+/** 화면 상태에서 모델에 보낼 글. ChatGPT 의 모양(`modelContent` · `privateContent` · `imageIds`)일 때만 있다 */
+const modelContentOf = (state: unknown): string | undefined =>
+{
+    if (typeof state !== "object" || state === null || !("modelContent" in state) || state.modelContent === undefined || state.modelContent === null)
+    {
+        return undefined;
+    }
+
+    const content = state.modelContent;
+    const text = typeof content === "string" ? content : JSON.stringify(content);
+    const images = "imageIds" in state && Array.isArray(state.imageIds) ? state.imageIds.filter((id): id is string => typeof id === "string") : [];
+
+    return images.length === 0 ? text : `${text}\nimageIds: ${images.join(", ")}`;
+};
+
+const callOf = (view: SessionView, toolUseId: string): Call | undefined =>
+    view.turns.flatMap((turn) => (turn.kind === "calls" ? turn.calls : [])).find((call) => call.id === toolUseId);
+
+/** 문맥 하나를 그 화면 · 출처의 자리에 바꿔 넣는다. 글이 비면 지운다 */
+const withContext = (view: SessionView, context: AppContext): SessionView =>
+{
+    const others = view.appContext.filter((kept) => kept.toolUseId !== context.toolUseId || kept.source !== context.source);
+
+    return { ...view, appContext: context.text === "" ? others : [...others, context] };
+};
+
+/** 앱의 도구를 부르기 시작했다. 호출이 없으면 세우고, 화면 틀이 있으면 답을 기다리는 화면을 붙인다 */
+const appCalled = (view: SessionView, event: Extract<SessionEvent, { kind: "app.call" }>): SessionView =>
+{
+    const app: CallApp = { appId: event.appId, tool: event.tool, ...(event.toolMeta === undefined ? {} : { toolMeta: event.toolMeta }) };
+    const base = hasCall(view, event.toolUseId) ? view : called(view, { id: event.toolUseId, name: event.tool, input: {}, status: "running", inputPartial: true });
+
+    return setCall(base, event.toolUseId, (call) =>
+    {
+        const pending: CallWidget | undefined = event.resourceUri === undefined || event.flavor === undefined || call.widget !== undefined
+            ? call.widget
+            : { appId: event.appId, tool: event.tool, resourceUri: event.resourceUri, flavor: event.flavor, input: call.input, result: undefined, pending: true, ...(event.toolMeta === undefined ? {} : { toolMeta: event.toolMeta }) };
+
+        return { ...call, app, ...(pending === undefined ? {} : { widget: pending }) };
+    });
 };
 
 const said = (view: SessionView, event: Extract<SessionEvent, { kind: "user.said" }>): SessionView =>
@@ -266,7 +333,15 @@ export const reduce = (view: SessionView, event: SessionEvent): SessionView =>
             return { ...view, turns: [...view.turns, { kind: "notice", id: `briefed:${view.turns.length}`, text: event.mode === "first" ? "채널 브리핑을 함께 보냈어요" : "스레드에 새로 온 말을 함께 보냈어요" }] };
         case "tool.called":
         {
-            const next = called(view, { id: event.toolUseId, name: event.name, input: event.input, status: "running" });
+            // ⚠ 앱의 도구는 `app.call` 이 호출을 먼저 세웠을 수 있다. 그때는 같은 호출을 완성된 넣은 값으로 바꾼다
+            const next = hasCall(view, event.toolUseId)
+                ? setCall(view, event.toolUseId, ({ inputPartial: _partial, ...call }) => ({
+                    ...call,
+                    name: event.name,
+                    input: event.input,
+                    ...(call.widget?.pending === true ? { widget: { ...call.widget, input: event.input } } : {}),
+                }))
+                : called(view, { id: event.toolUseId, name: event.name, input: event.input, status: "running" });
 
             return { ...next, todos: nextTodos(view.todos, event.name, event.input) };
         }
@@ -304,19 +379,28 @@ export const reduce = (view: SessionView, event: SessionEvent): SessionView =>
             return setCall(view, toolUseId, (call) => ({ ...call, widget: { ...widget, ...(call.widget?.state === undefined ? {} : { state: call.widget.state }) } }));
         }
         case "app.state":
-            return setCall(view, event.toolUseId, (call) => (call.widget === undefined ? call : { ...call, widget: { ...call.widget, state: event.state } }));
-        case "app.context":
         {
-            const others = view.appContext.filter((context) => context.toolUseId !== event.toolUseId);
+            const stored = setCall(view, event.toolUseId, (call) => (call.widget === undefined ? call : { ...call, widget: { ...call.widget, state: event.state } }));
+            const appId = callOf(view, event.toolUseId)?.widget?.appId;
 
-            return { ...view, appContext: event.text === "" ? others : [...others, { appId: event.appId, toolUseId: event.toolUseId, text: event.text }] };
+            return appId === undefined ? stored : withContext(stored, { appId, toolUseId: event.toolUseId, source: "state", text: modelContentOf(event.state) ?? "" });
         }
+        case "app.context":
+            return withContext(view, { appId: event.appId, toolUseId: event.toolUseId, text: event.text });
+        case "app.call":
+            return appCalled(view, event);
+        case "app.input":
+            return setCall(view, event.toolUseId, (call) => (call.inputPartial !== true
+                ? call
+                : { ...call, input: event.arguments, ...(call.widget?.pending === true ? { widget: { ...call.widget, input: event.arguments } } : {}) }));
+        case "app.file":
+            return view;
         case "turn.interrupted":
         {
             const withdrawn = view.turns
                 .filter((turn) => turn.kind !== "approval" || turn.decision !== undefined)
                 .map((turn) => (turn.kind === "calls"
-                    ? { ...turn, calls: turn.calls.map((call) => (call.status === "running" || call.status === "awaiting_approval" ? { ...call, status: "failed" as const } : call)) }
+                    ? { ...turn, calls: turn.calls.map((call) => (call.status === "running" || call.status === "awaiting_approval" ? cancel({ ...call, status: "failed" as const }, "turn interrupted") : call)) }
                     : turn));
 
             return { ...view, status: "finished", background: [], turns: [...withdrawn, { kind: "notice", id: `notice:${view.turns.length}`, text: "멈췄어요" }] };
