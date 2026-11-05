@@ -1,3 +1,5 @@
+import { Bot, Clock, Layers } from "@os-playground/ui/icons";
+
 /**
  * 라우트를 만드는 단 한 곳.
  *
@@ -68,6 +70,18 @@ export const paths = {
     /** 화면이 세션에 하는 일(말 보내기 · 문맥 붙이기 · 화면 상태) */
     widgetApi: (sessionId: string, toolUseId: string): string => `/api/sessions/${enc(sessionId)}/widgets/${enc(toolUseId)}`,
 };
+
+/**
+ * 사이드바의 위쪽 메뉴(새로 만들기 · 검색 아래). 서버와 클라이언트가 함께 읽는 순수 데이터다.
+ *
+ * ⚠ 요소(`<Link>`)로 빚는 일은 클라이언트 모듈(`(app)/_components/SessionNav.tsx`)이 한다. 아이콘은 컴포넌트 참조라
+ *    서버에서 요소로 만들어 넘기면 직렬화되지 않는다.
+ */
+export const navigation: ReadonlyArray<{ readonly label: string; readonly note?: string; readonly href: string; readonly icon: typeof Bot }> = [
+    { label: "프로젝트", note: "베타", href: paths.projects(), icon: Layers },
+    { label: "예약됨", href: paths.scheduled(), icon: Clock },
+    { label: "에이전트", href: paths.agents(), icon: Bot },
+];
 
 /** 세션 화면의 주소에서 세션 번호를 꺼낸다. 세션 화면이 아니면 `undefined` */
 export const sessionIdOf = (pathname: string): string | undefined => /^\/sessions\/([^/]+)$/.exec(pathname)?.[1];

@@ -6,10 +6,10 @@ import { usePathname } from "next/navigation";
 
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@os-playground/ui/components/collapsible";
 import { SidebarGroupLabel, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@os-playground/ui/components/sidebar";
-import { Bot, ChevronDown, Clock, Folder, Layers, Plus, Search } from "@os-playground/ui/icons";
+import { ChevronDown, Folder, Plus, Search } from "@os-playground/ui/icons";
 
 import { SearchDialog } from "@/components/search/SearchDialog";
-import { paths, projectIdOf, sessionIdOf } from "@/lib/paths";
+import { navigation, paths, projectIdOf, sessionIdOf } from "@/lib/paths";
 import type { SearchItem } from "@/lib/search";
 
 /**
@@ -58,12 +58,6 @@ const readList = async <T,>(url: string, guard: (value: unknown) => value is T):
         return [];
     }
 };
-
-const TOP = [
-    { label: "프로젝트", note: "베타", href: paths.projects(), icon: Layers },
-    { label: "예약됨", href: paths.scheduled(), icon: Clock },
-    { label: "에이전트", href: paths.agents(), icon: Bot },
-] as const;
 
 function Section({ label, children }: { readonly label: string; readonly children: React.ReactNode })
 {
@@ -148,12 +142,12 @@ export function SessionNav()
                         <span>검색</span>
                     </SidebarMenuButton>
                 </SidebarMenuItem>
-                {TOP.map((item) => (
+                {navigation.map((item) => (
                     <SidebarMenuItem key={item.href}>
                         <SidebarMenuButton render={<Link href={item.href} />} isActive={pathname.startsWith(item.href) && activeProject === undefined}>
                             <item.icon aria-hidden />
                             <span>{item.label}</span>
-                            {"note" in item ? <span className="rounded-full border border-sidebar-border px-1.5 text-[length:var(--ui-text-xs)] text-muted-foreground">{item.note}</span> : null}
+                            {item.note === undefined ? null : <span className="rounded-full border border-sidebar-border px-1.5 text-[length:var(--ui-text-xs)] text-muted-foreground">{item.note}</span>}
                         </SidebarMenuButton>
                     </SidebarMenuItem>
                 ))}
