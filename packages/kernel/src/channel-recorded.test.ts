@@ -13,6 +13,8 @@ import { findRoot, readConfig } from "./config";
 import { createAgent, hire } from "./instances";
 import { createNormalizer } from "./normalize";
 import { forgetSessions, live } from "./registry";
+import { CHANNEL_TOOLS } from "./system-tools/channel";
+import { DRIVE_TOOLS } from "./system-tools/drive";
 import { SYSTEM_TOOLS } from "./system-tools/index";
 import { sdkToolName } from "./system-tools/registry";
 import { wakeByEvent } from "./wake";
@@ -77,7 +79,8 @@ describe("실물 녹취 · 스레드가 끝나 깨어난 코디네이터가 채�
     {
         const started = events.find((event) => event.kind === "session.started");
 
-        expect(started?.kind === "session.started" ? started.tools.filter((name) => name.startsWith("mcp__os__")).sort() : []).toEqual([...SYSTEM_TOOLS.map((tool) => sdkToolName(tool.name))].sort());
+        // ⚠ 녹취를 뜬 때는 받은편지함 보고(`inbox.report`)가 아직 없었다. 그 뒤에 더한 도구는 이 녹취의 목록에 없다
+        expect(started?.kind === "session.started" ? started.tools.filter((name) => name.startsWith("mcp__os__")).sort() : []).toEqual([...DRIVE_TOOLS, ...CHANNEL_TOOLS].map((tool) => sdkToolName(tool.name)).sort());
     });
 
     it("모델은 붙인 파일을 Read 로 읽고 summary_update 를 한 번 불러, 그 채널의 요약 판 1 을 2천 토큰 안에서 썼다", () =>

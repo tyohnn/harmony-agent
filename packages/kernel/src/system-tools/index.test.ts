@@ -10,7 +10,7 @@ describe("시스템 도구 모두", () =>
         expect(catalogIssues(SYSTEM_TOOLS)).toEqual([]);
     });
 
-    it("모델에게는 os 서버의 드라이브 도구 넷과 채널 도구 넷으로 보인다", () =>
+    it("모델에게는 os 서버의 드라이브 도구 넷 · 채널 도구 넷 · 받은편지함 보고 하나로 보인다", () =>
     {
         expect(SYSTEM_TOOLS.map((tool) => sdkToolName(tool.name))).toEqual([
             "mcp__os__drive_list",
@@ -21,6 +21,7 @@ describe("시스템 도구 모두", () =>
             "mcp__os__channel_search",
             "mcp__os__thread_open",
             "mcp__os__summary_update",
+            "mcp__os__inbox_report",
         ]);
     });
 });

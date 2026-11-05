@@ -6,10 +6,11 @@ import { readNotice, type NoticeInput } from "@os-playground/apps";
 import { ensureTenant, readConfig, type KernelConfig } from "./config";
 
 /**
- * 조직의 받은편지함(9단계). 앱의 `notify`(`app-api.ts`)와 채널 도구(10c)의 `inbox.report` 가 같은 함수(`postToInbox`)로 올린다.
+ * 조직의 받은편지함(9단계). 앱의 `notify`(`app-api.ts`)와 시스템 도구(10c)의 `inbox.report`(`system-tools/inbox.ts`)가 같은 함수(`postToInbox`)로 올린다.
  *
  * ⚠ **올리는 쪽은 보낸 이를 적는다.** 앱이면 `app_actor` 에 앱과 앱을 부른 세션 · 배포를, 에이전트면 `session_actor` 에 세션과 배포를
- *    적는다. 판정(그 앱에 `notify` 권한이 있는지, 그 에이전트가 보고해도 되는지)은 올리기 전에 부르는 쪽이 한다.
+ *    적는다. 에이전트의 보고에는 그 세션이 선 채널 · 스레드도 적는다. 판정(그 앱에 `notify` 권한이 있는지, 그 에이전트가 보고해도 되는지)은
+ *    올리기 전에 부르는 쪽이 한다.
  * ⚠ 제목은 80자, 본문은 1000자까지다. 넘거나 제목이 비면 올리지 않고 까닭을 돌려준다.
  */
 export type InboxPost = { readonly ok: true; readonly notification: Notification } | { readonly ok: false; readonly reason: string };

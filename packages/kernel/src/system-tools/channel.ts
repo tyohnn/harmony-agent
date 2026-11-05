@@ -18,7 +18,7 @@ import { defineTool, type SystemTool, type ToolCaller, type ToolOutcome } from "
  * ⚠ **구성원이 아닌 채널은 거절이 아니라 「찾지 못했다」로 답한다.** 남의 채널이 있다는 것도 알리지 않는다. 드라이브 도구와 같다.
  * ⚠ **요약은 2천 토큰(어림)을 넘으면 쓰지 않는다.** 덧붙이지 않고 고쳐 쓰는 지금 상태라서, 넘치면 코디네이터가 끝난 일을 빼고 줄인다.
  *    판은 드라이브 API 로 세션의 자격(`session_actor`)으로 남긴다.
- * ⚠ `inbox.report` 는 아직 없다. 9단계의 받은편지함(`../inbox.ts` 의 `postToInbox`)을 부르는 도구로 이 파일에 더한다.
+ * ⚠ 코디네이터가 사람에게 보고하는 `inbox.report` 는 받은편지함 묶음(`./inbox.ts`)에 있다.
  * ⚠ 도구의 답은 모델이 사람에게 옮기는 글이라 해요체로 쓴다. 설명은 모델이 읽는 글이라 평서체다.
  */
 const CHANNEL = /^(team|project):[^\s:]+$/;
