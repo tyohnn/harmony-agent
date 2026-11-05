@@ -19,7 +19,7 @@ export const PERSON = "사람";
  *    사람의 말은 `user.said`, 에이전트의 답은 차례 끝의 `session.finished.result` 다. 본문에서 연 세션의 첫 말은 뿌리 메시지에서 멘션만
  *    뺀 것이라 한 번만 적는다.
  * ⚠ 채널 공간의 파일은 커널의 자격으로 바로 읽고 쓴다(`readChannelFile` · `writeChannelFile`). 에이전트의 자격으로 쓰는 길은 드라이브
- *    API 이고, 이 둘은 일지 · 스레드 파일처럼 커널이 사건에서 옮겨 쓰는 것과 브리핑에 넣을 글을 읽는 데만 쓴다.
+ *    API 이고, 이 둘은 그날 일지처럼 커널이 사건에서 옮겨 쓰는 것과 브리핑에 넣을 글을 읽는 데만 쓴다.
  */
 export interface ChannelInfo
 {

@@ -294,7 +294,7 @@ export const summaryUpdate = defineTool({
 
         if (verdict.kind === "too_long")
         {
-            return fail(`요약이 너무 길어요. 지금 약 ${verdict.tokens.toLocaleString("en-US")}토큰이고 상한은 ${verdict.limit.toLocaleString("en-US")}토큰이에요. 끝난 일과 지난 스레드의 상세는 빼고(일지와 스레드 파일에 남아 있어요) 줄여서 다시 써 주세요.`);
+            return fail(`요약이 너무 길어요. 지금 약 ${verdict.tokens.toLocaleString("en-US")}토큰이고 상한은 ${verdict.limit.toLocaleString("en-US")}토큰이에요. 끝난 일과 지난 스레드의 상세는 빼고(그날 일지와 채널의 대화에 남아 있어요) 줄여서 다시 써 주세요.`);
         }
 
         const written = await writeDriveFile(

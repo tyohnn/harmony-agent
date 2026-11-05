@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { channelKey, channelOfKey, clipTokens, DEFAULT_DAILY, digestPath, localDay, localTime, rhythmOf, roughTokens, SUMMARY_PATH, SUMMARY_TOKEN_LIMIT, summaryVerdict, threadTitle } from "./channel-memory";
 
 /**
- * 채널의 기억. 요약 · 일지 · 스레드 파일의 경로, 어림 토큰과 요약의 상한, 날짜를 세는 시간대, 하루 한 번 깨우는 설정.
+ * 채널의 기억. 요약 · 일지의 경로, 어림 토큰과 요약의 상한, 날짜를 세는 시간대, 하루 한 번 깨우는 설정.
  */
 describe("어림 토큰과 요약의 상한", () =>
 {
