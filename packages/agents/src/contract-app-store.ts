@@ -138,9 +138,9 @@ export const appStoreContract = (make: () => Promise<Store>): void =>
 
         expect(listing).toMatchObject({ bundleId, slug: appId, versionId: v1, publishedAt: "2026-11-05T01:00:00.000Z", updatedAt: "2026-11-05T01:00:00.000Z" });
 
-        const again = await store.saveListing({ id: fresh(), bundleId, slug: appId, publisherId, versionId: v2, now: "2026-11-05T02:00:00.000Z" });
+        const again = await store.saveListing({ id: fresh(), bundleId, slug: appId, publisherId, versionId: v2, approvedTools: ["list_cards", "add_card"], now: "2026-11-05T02:00:00.000Z" });
 
-        expect(again).toEqual({ ...listing, versionId: v2, updatedAt: "2026-11-05T02:00:00.000Z" });
+        expect(again).toEqual({ ...listing, versionId: v2, approvedTools: ["list_cards", "add_card"], updatedAt: "2026-11-05T02:00:00.000Z" });
         expect(await store.listingBySlug(appId)).toEqual(again);
         expect(await store.listingOfBundle(bundleId)).toEqual(again);
         expect((await store.listListings()).map((row) => row.id)).toContain(listing.id);

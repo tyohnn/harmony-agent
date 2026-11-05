@@ -65,6 +65,7 @@ interface ListingRow
     slug: string;
     publisher_id: string;
     version_id: string;
+    approved_tools: ReadonlyArray<string> | null;
     published_at: Date;
     updated_at: Date;
 }
@@ -103,6 +104,7 @@ const toListing = (row: ListingRow): AppListing => ({
     slug: row.slug,
     publisherId: row.publisher_id,
     versionId: row.version_id,
+    ...(row.approved_tools === null ? {} : { approvedTools: row.approved_tools }),
     publishedAt: iso(row.published_at),
     updatedAt: iso(row.updated_at),
 });
@@ -263,10 +265,11 @@ export const postgresAppStore = ({ rows }: Database): Pick<MarketplaceStore, Met
     saveListing: async (listing) =>
     {
         const [row] = await rows<ListingRow>(
-            `insert into os.app_listing (id, bundle_id, slug, publisher_id, version_id, published_at, updated_at) values ($1, $2, $3, $4, $5, $6, $6)
-             on conflict (bundle_id) do update set slug = excluded.slug, publisher_id = excluded.publisher_id, version_id = excluded.version_id, updated_at = excluded.updated_at
+            `insert into os.app_listing (id, bundle_id, slug, publisher_id, version_id, approved_tools, published_at, updated_at) values ($1, $2, $3, $4, $5, $6, $7, $7)
+             on conflict (bundle_id) do update set slug = excluded.slug, publisher_id = excluded.publisher_id, version_id = excluded.version_id,
+                 approved_tools = excluded.approved_tools, updated_at = excluded.updated_at
              returning *`,
-            [listing.id, listing.bundleId, listing.slug, listing.publisherId, listing.versionId, listing.now],
+            [listing.id, listing.bundleId, listing.slug, listing.publisherId, listing.versionId, listing.approvedTools === undefined ? null : JSON.stringify(listing.approvedTools), listing.now],
         );
 
         if (row === undefined)
