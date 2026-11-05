@@ -25,14 +25,19 @@ import { buildTree } from "./tree";
  */
 type Listing = { readonly kind: "loading" } | { readonly kind: "unreadable" } | { readonly kind: "failed"; readonly error: string } | { readonly kind: "ready"; readonly entries: ReadonlyArray<DriveEntry> };
 
-export function DriveBrowser({ space: given, className }: { readonly space: SpaceScope; readonly className?: string })
+export function DriveBrowser({ space: given, openPath, className }: {
+    readonly space: SpaceScope;
+    /** 처음 열어 둘 파일. 채널의 파일 카드가 넘긴다 */
+    readonly openPath?: string;
+    readonly className?: string;
+})
 {
     const key = spaceParam(given);
     // ⚠ 부르는 쪽이 그릴 때마다 새 객체를 넘겨도 같은 공간이면 같은 값으로 둔다. 그러지 않으면 프로젝트 화면이 2초마다 다시 그릴 때
     //    연 파일과 고치던 글이 처음으로 돌아간다
     const space = useMemo(() => given, [key]);
     const [listing, setListing] = useState<Listing>({ kind: "loading" });
-    const [open, setOpen] = useState<string | null>(null);
+    const [open, setOpen] = useState<string | null>(openPath ?? null);
     const [creating, setCreating] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
@@ -45,10 +50,10 @@ export function DriveBrowser({ space: given, className }: { readonly space: Spac
 
     useEffect(() =>
     {
-        setOpen(null);
+        setOpen(openPath ?? null);
         setCreating(false);
         void reload();
-    }, [reload]);
+    }, [reload, openPath]);
 
     const create = async (path: string, content: string): Promise<void> =>
     {

@@ -1,0 +1,187 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+
+import type { SpaceScope } from "@os-playground/agents";
+import { ChatSplit } from "@os-playground/blocks/chat-shell";
+import { FileText, Folder, MessageCircle } from "@os-playground/ui/icons";
+
+import { DriveBrowser } from "@/components/drive/DriveBrowser";
+import { RightPanels } from "@/components/panels/RightPanels";
+import { storedOptions } from "@/components/session/useCapabilities";
+import { channelFeed, postToChannel, replyInThread, type ChannelFeed, type ChannelKind } from "@/lib/channelApi";
+import { listSpace, type DriveEntry } from "@/lib/driveApi";
+
+import { CanvasTab } from "./CanvasTab";
+import { ChannelComposer } from "./ChannelComposer";
+import { ChannelFrame } from "./ChannelFrame";
+import { MessageList, type ChannelItem } from "./MessageList";
+import { ThreadPane } from "./ThreadPane";
+
+/**
+ * 채널 화면 하나(팀 채널 · 프로젝트 채널이 함께 쓴다). 머리와 탭(메시지 · 캔버스 · 파일 및 링크), 본문의 메시지와 입력칸, 오른쪽의 스레드 칸.
+ *
+ * ⚠ **본문에 말을 남기면 받는 이는 서버가 고른다.** 부른 에이전트, 아무도 부르지 않으면 코디네이터(팀장 · 진행 담당)가 그 메시지 아래
+ *    스레드의 세션으로 받는다. 받는 이의 답은 본문이 아니라 스레드에 선다.
+ * ⚠ 2초마다 본문을 다시 읽는다. 스레드의 상태(반응 · 답글 수)와 그 채널 공간의 파일 카드가 따라온다.
+ * ⚠ 본문에 남긴 말이 스레드를 열었으면 그 스레드 칸을 바로 연다.
+ * ⚠ 「파일 및 링크」는 그 채널의 드라이브 공간(팀 공간 · 프로젝트 공간)이고, 「캔버스」는 그 공간의 문서 하나다.
+ */
+const POLL_MS = 2000;
+
+export function ChannelScreen({ kind, id, closed, starred, onStar, members, menu, intro, system, onMissing }: {
+    readonly kind: ChannelKind;
+    readonly id: string;
+    readonly closed: boolean;
+    readonly starred?: boolean;
+    readonly onStar?: () => void;
+    readonly members: ReactNode;
+    readonly menu: ReactNode;
+    /** 메시지 위의 채널의 시작(이름 · 코디네이터 · 다음 걸음) */
+    readonly intro: (feed: ChannelFeed) => ReactNode;
+    /** 본문 사이에 서는 시스템 줄(팀원이 들어온 때 · 프로젝트를 연 때) */
+    readonly system: ReadonlyArray<ChannelItem>;
+    /** 채널이 없을 때 그리는 것 */
+    readonly onMissing: ReactNode;
+})
+{
+    const [feed, setFeed] = useState<ChannelFeed | undefined | null>(null);
+    const [files, setFiles] = useState<ReadonlyArray<DriveEntry>>([]);
+    const [tab, setTab] = useState("messages");
+    const [thread, setThread] = useState<string | null>(null);
+    const [openPath, setOpenPath] = useState<string | undefined>(undefined);
+    const [error, setError] = useState<string | null>(null);
+    const space = useMemo((): SpaceScope => (kind === "team" ? { kind, teamId: id } : { kind, projectId: id }), [kind, id]);
+
+    const load = useCallback((): void =>
+    {
+        void channelFeed(kind, id).then((sent) => setFeed(sent.ok ? sent.value : sent.status === 404 ? undefined : null));
+        void listSpace(space).then((sent) => setFiles(sent.ok ? sent.value : []));
+    }, [kind, id, space]);
+
+    useEffect(() =>
+    {
+        load();
+
+        const timer = setInterval(load, POLL_MS);
+
+        return () => clearInterval(timer);
+    }, [load]);
+
+    if (feed === undefined)
+    {
+        return onMissing;
+    }
+
+    const names = feed?.roster.map((member) => member.name) ?? [];
+    const items: ReadonlyArray<ChannelItem> = [
+        ...system,
+        ...(feed?.posts ?? []).map((post): ChannelItem => ({ kind: "post", id: post.id, at: post.at, author: post.author.name, agent: post.author.type === "instance", text: post.text, threads: post.threads })),
+        ...files.map((file): ChannelItem => ({ kind: "file", id: `file-${file.path}`, at: file.updatedAt, author: file.by, agent: false, path: file.path, version: file.version })),
+    ].sort((left, right) => left.at.localeCompare(right.at));
+    const open = feed?.posts.find((post) => post.id === thread);
+    const name = feed?.name ?? "";
+
+    const pane = (
+        <ChannelFrame
+            closed={closed}
+            name={name}
+            {...(starred === undefined ? {} : { starred })}
+            {...(onStar === undefined ? {} : { onStar })}
+            members={members}
+            menu={menu}
+            value={tab}
+            onValueChange={setTab}
+            tabs={[
+                {
+                    value: "messages",
+                    label: "메시지",
+                    icon: <MessageCircle aria-hidden />,
+                    content: (
+                        <>
+                            <div className="min-h-0 flex-1 overflow-y-auto">
+                                {feed === null ? null : intro(feed)}
+                                <MessageList
+                                    items={items}
+                                    names={names}
+                                    {...(thread === null ? {} : { activeThread: thread })}
+                                    onOpenThread={setThread}
+                                    onOpenFile={(path) =>
+                                    {
+                                        setOpenPath(path);
+                                        setTab("files");
+                                    }}
+                                />
+                            </div>
+                            <div className="flex flex-col gap-1 px-5 pb-4">
+                                {error === null ? null : <p role="alert" className="text-[length:var(--ui-text-sm)] text-destructive">{error}</p>}
+                                <ChannelComposer
+                                    placeholder={`#${name}에 메시지 보내기`}
+                                    names={names}
+                                    onSubmit={async (text) =>
+                                    {
+                                        const sent = await postToChannel(kind, id, text, storedOptions());
+
+                                        setError(sent.ok ? null : sent.error);
+                                        load();
+
+                                        if (sent.ok && sent.value.sessionId !== undefined)
+                                        {
+                                            setThread(sent.value.id);
+                                        }
+
+                                        return sent.ok;
+                                    }}
+                                />
+                            </div>
+                        </>
+                    ),
+                },
+                { value: "canvas", label: "캔버스", icon: <FileText aria-hidden />, content: <CanvasTab space={space} /> },
+                {
+                    value: "files",
+                    label: "파일 및 링크",
+                    icon: <Folder aria-hidden />,
+                    content: <div className="flex min-h-0 flex-1 flex-col p-4"><DriveBrowser space={space} {...(openPath === undefined ? {} : { openPath })} className="min-h-0 flex-1" /></div>,
+                },
+            ]}
+        />
+    );
+
+    return (
+        <ChatSplit
+            pane={pane}
+            {...(open === undefined
+                ? {}
+                : {
+                    defaultWidth: 460,
+                    side: (
+                        <RightPanels
+                            panels={[{
+                                key: "thread",
+                                title: <span>스레드 <span className="font-normal text-muted-foreground">#{name}</span></span>,
+                                label: "스레드",
+                                body: (
+                                    <ThreadPane
+                                        key={open.id}
+                                        post={open}
+                                        names={names}
+                                        onReply={async (text) =>
+                                        {
+                                            const sent = await replyInThread(open.id, text, storedOptions());
+
+                                            setError(sent.ok ? null : sent.error);
+                                            load();
+
+                                            return sent.ok;
+                                        }}
+                                    />
+                                ),
+                            }]}
+                            onClose={() => setThread(null)}
+                        />
+                    ),
+                })}
+        />
+    );
+}

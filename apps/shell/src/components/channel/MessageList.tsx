@@ -1,0 +1,161 @@
+"use client";
+
+import { useEffect, useState, type ReactNode } from "react";
+
+import { Bot, FileText } from "@os-playground/ui/icons";
+
+import { clockLabel, dayLabel, reactionsOf, threadFooter, withDays } from "@/lib/channel";
+import type { Thread } from "@/lib/channelApi";
+
+import { MessageBody } from "./MessageBody";
+
+/**
+ * 채널의 메시지 줄. Slack 의 채널을 따른다(화면 사진): 얼굴 · 굵은 이름 · 시각, 여러 줄의 글, 반응, 그 아래 스레드 줄(답하는 이의
+ * 얼굴 · 「답글 2개」 · 마지막 답글의 때), 파일 카드, 가운데 선 시스템 줄, 날이 바뀌는 자리의 날짜 알약.
+ *
+ * ⚠ 에이전트의 답은 본문에 서지 않고 스레드에만 선다. 스레드 줄을 누르면 오른쪽에 스레드 칸이 열린다.
+ * ⚠ 반응은 스레드에서 답하는 세션마다 그 상태의 반응 하나다(👀 보는 중 · ✋ 승인을 기다려요 · ✅ 끝났어요 · ⚠️ 멈췄어요).
+ * ⚠ 파일 카드는 그 채널의 공간에서 쓴 판이다. 누르면 「파일 및 링크」 탭에서 그 파일을 연다.
+ */
+export type ChannelItem =
+    | {
+        readonly kind: "post";
+        readonly id: string;
+        readonly at: string;
+        readonly author: string;
+        readonly agent: boolean;
+        readonly text: string;
+        readonly threads: ReadonlyArray<Thread>;
+    }
+    | { readonly kind: "file"; readonly id: string; readonly at: string; readonly author: string; readonly agent: boolean; readonly path: string; readonly version: number }
+    | { readonly kind: "system"; readonly id: string; readonly at: string; readonly body: ReactNode };
+
+function Face({ name, agent, size = "md" }: { readonly name: string; readonly agent: boolean; readonly size?: "md" | "sm" })
+{
+    return (
+        <span aria-hidden className={`flex shrink-0 items-center justify-center rounded-md bg-muted font-semibold text-muted-foreground ${size === "md" ? "size-9" : "size-5 text-[10px]"}`}>
+            {agent && size === "md" ? <Bot className="size-5" /> : name.slice(0, 1)}
+        </span>
+    );
+}
+
+function Header({ name, at, now }: { readonly name: string; readonly at: string; readonly now: number })
+{
+    return (
+        <p className="flex items-baseline gap-2">
+            <span className="font-semibold">{name}</span>
+            <time dateTime={at} className="text-[length:var(--ui-text-xs)] text-muted-foreground">{now === 0 ? "" : clockLabel(at)}</time>
+        </p>
+    );
+}
+
+function ThreadRow({ threads, now, active, onOpen }: { readonly threads: ReadonlyArray<Thread>; readonly now: number; readonly active: boolean; readonly onOpen: () => void })
+{
+    const footer = threadFooter(threads);
+
+    if (footer === undefined)
+    {
+        return null;
+    }
+
+    return (
+        <>
+            <div className="flex flex-wrap gap-1" aria-label="반응">
+                {reactionsOf(threads).map((reaction) => (
+                    <span key={reaction.emoji} title={reaction.label} className="flex h-6 items-center gap-1 rounded-full border border-border px-2 text-[length:var(--ui-text-xs)]">
+                        <span aria-hidden>{reaction.emoji}</span>
+                        <span className="sr-only">{reaction.label}</span>
+                        {reaction.count}
+                    </span>
+                ))}
+            </div>
+            <button
+                type="button"
+                data-slot="thread-footer"
+                aria-pressed={active}
+                onClick={onOpen}
+                className="-ml-1 flex w-fit max-w-full items-center gap-2 rounded-md border border-transparent px-1 py-0.5 text-left hover:border-border hover:bg-background aria-pressed:border-border aria-pressed:bg-background"
+            >
+                <span className="flex -space-x-1">{footer.names.map((name) => <Face key={name} name={name} agent size="sm" />)}</span>
+                <span className="font-medium text-primary">{footer.replies === 0 ? "스레드 보기" : `답글 ${footer.replies}개`}</span>
+                <span className="truncate text-[length:var(--ui-text-xs)] text-muted-foreground">
+                    {footer.live ? `${footer.names.join(", ")} 답하는 중` : now === 0 ? footer.names.join(", ") : `${footer.names.join(", ")} · 마지막 답글 ${dayLabel(footer.lastAt, now)} ${clockLabel(footer.lastAt)}`}
+                </span>
+            </button>
+        </>
+    );
+}
+
+export function MessageList({ items, names, activeThread, onOpenThread, onOpenFile, empty }: {
+    readonly items: ReadonlyArray<ChannelItem>;
+    /** 멘션으로 칠할 구성원의 이름 */
+    readonly names: ReadonlyArray<string>;
+    readonly activeThread?: string;
+    readonly onOpenThread: (postId: string) => void;
+    readonly onOpenFile: (path: string) => void;
+    readonly empty?: ReactNode;
+})
+{
+    const [now, setNow] = useState(0);
+
+    useEffect(() => setNow(Date.now()), [items]);
+
+    return (
+        <div aria-label="메시지" className="flex flex-col gap-1 px-5 py-4">
+            {items.length === 0 ? empty : null}
+            {withDays(items, now).map((row) =>
+            {
+                if (row.kind === "day")
+                {
+                    return (
+                        <div key={`day-${row.key}`} role="separator" aria-label={row.label} className="my-3 flex items-center gap-3">
+                            <span className="h-px flex-1 bg-border" />
+                            <span className="rounded-full border border-border px-3 py-0.5 text-[length:var(--ui-text-xs)] font-medium">{now === 0 ? "" : row.label}</span>
+                            <span className="h-px flex-1 bg-border" />
+                        </div>
+                    );
+                }
+
+                const item = row.item;
+
+                switch (item.kind)
+                {
+                    case "system":
+                        return <p key={item.id} data-slot="system-line" className="py-1 pl-12 text-[length:var(--ui-text-sm)] text-muted-foreground">{item.body}</p>;
+                    case "file":
+                        return (
+                            <article key={item.id} data-slot="message" className="flex gap-3 rounded-md px-1 py-1.5 hover:bg-muted/30">
+                                <Face name={item.author} agent={item.agent} />
+                                <div className="flex min-w-0 flex-1 flex-col gap-1">
+                                    <Header name={item.author} at={item.at} now={now} />
+                                    <p className="text-muted-foreground">{item.version === 1 ? "파일을 올렸어요." : "새 판을 올렸어요."}</p>
+                                    <button
+                                        type="button"
+                                        onClick={() => onOpenFile(item.path)}
+                                        className="flex w-fit max-w-sm items-center gap-3 rounded-lg border border-border px-3 py-2 text-left hover:bg-muted/40"
+                                    >
+                                        <FileText className="size-7 shrink-0 text-primary" aria-hidden />
+                                        <span className="flex min-w-0 flex-col">
+                                            <span className="truncate font-medium">{item.path}</span>
+                                            <span className="text-[length:var(--ui-text-xs)] text-muted-foreground">판 {item.version}</span>
+                                        </span>
+                                    </button>
+                                </div>
+                            </article>
+                        );
+                    case "post":
+                        return (
+                            <article key={item.id} data-slot="message" aria-label={`${item.author}의 메시지`} className="flex gap-3 rounded-md px-1 py-1.5 hover:bg-muted/30">
+                                <Face name={item.author} agent={item.agent} />
+                                <div className="flex min-w-0 flex-1 flex-col gap-1">
+                                    <Header name={item.author} at={item.at} now={now} />
+                                    <MessageBody text={item.text} names={names} />
+                                    <ThreadRow threads={item.threads} now={now} active={activeThread === item.id} onOpen={() => onOpenThread(item.id)} />
+                                </div>
+                            </article>
+                        );
+                }
+            })}
+        </div>
+    );
+}

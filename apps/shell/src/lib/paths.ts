@@ -157,6 +157,3 @@ export const navigation = {
 
 /** 세션 화면의 주소에서 세션 번호를 꺼낸다. 세션 화면이 아니면 `undefined` */
 export const sessionIdOf = (pathname: string): string | undefined => /^\/sessions\/([^/]+)$/.exec(pathname)?.[1];
-
-/** 프로젝트 화면의 주소에서 프로젝트 번호를 꺼낸다 */
-export const projectIdOf = (pathname: string): string | undefined => /^\/projects\/([^/]+)$/.exec(pathname)?.[1];
