@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type FrameLocator, type Locator, type Page } from "@playwright/test";
 
 import { idle, transcript } from "./helpers";
 import { SAMPLE_APP_URL } from "./ports";
@@ -26,6 +26,9 @@ const MEMORY_DENIED = "이 앱에는 「메모리 쓰기」 권한이 없어요.
 const SCHEDULE_DENIED = "이 앱에는 「다시 깨우기」 권한이 없어요. 앱의 권한에서 허용해 주세요.";
 
 const board = (page: Page): Locator => transcript(page).locator('[data-slot="app-widget"][data-flavor="mcp-app"]').first();
+
+/** 화면의 문서. 다른 출처의 샌드박스 프록시(바깥 iframe) 안의 안쪽 iframe 이다(7b-1) */
+const viewOf = (widget: Locator): FrameLocator => widget.locator("iframe").contentFrame().locator("iframe").contentFrame();
 
 const installedRow = (page: Page): Locator => page.getByRole("list", { name: "설치한 앱" }).locator('[data-app="sample-todo"]');
 
@@ -76,7 +79,7 @@ test.describe("앱에게 더 주기", () =>
         await page.goto(`/sessions/${started.id}`);
         await idle(page);
 
-        const view = board(page).locator("iframe").contentFrame();
+        const view = viewOf(board(page));
 
         await expect(view.getByRole("listitem").filter({ hasText: "우유 사기" })).toBeVisible();
 
@@ -133,8 +136,8 @@ test.describe("앱에게 더 주기", () =>
 
         await page.goto(`/sessions/${started.id}`);
         await idle(page);
-        await board(page).locator("iframe").contentFrame().getByRole("button", { name: "취향 기억하기" }).click();
-        await expect(board(page).locator("iframe").contentFrame().getByRole("status")).toHaveText(MEMORY_DENIED);
+        await viewOf(board(page)).getByRole("button", { name: "취향 기억하기" }).click();
+        await expect(viewOf(board(page)).getByRole("status")).toHaveText(MEMORY_DENIED);
 
         // 8. 개발자 기록은 이 세션을 싣되 사람과 에이전트를 가명으로 적고, 화면이 부른 도구와 거절된 API 를 센다
         const records = (await (await request.get("/api/developer/apps/sample-todo/records")).json()) as {
