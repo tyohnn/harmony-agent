@@ -9,7 +9,7 @@ import { composer, README } from "./helpers";
  */
 test.describe("프로젝트 채널", () =>
 {
-    test("팀 없이 연 프로젝트는 🔒 채널로 서고, 남긴 말은 코디네이터가 그 메시지 아래 스레드로 받으며, 스레드 칸에서 승인하면 답글이 선다", async ({ page }) =>
+    test("팀 없이 연 프로젝트는 공개 채널로 서고 연 사람이 구성원이며, 남긴 말은 코디네이터가 그 메시지 아래 스레드로 받으며, 스레드 칸에서 승인하면 답글이 선다", async ({ page }) =>
     {
         const name = `프로젝트 ${Date.now()}`;
 

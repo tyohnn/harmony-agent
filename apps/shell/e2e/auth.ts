@@ -17,7 +17,10 @@ export const ME = { email: "me@playground.local", name: "나" } as const;
 
 export const NEIGHBOR = { email: "neighbor@playground.local", name: "이웃" } as const;
 
-/** 시드 조직. 「나」는 둘 다의 구성원이고 「이웃」은 이웃 조직만의 구성원이다 */
+/** 같은 조직(Playground)의 둘째 사람(12b). 소유자가 아닌 구성원이다 */
+export const COLLEAGUE = { email: "colleague@playground.local", name: "동료" } as const;
+
+/** 시드 조직. 「나」는 둘 다의 구성원이고 「동료」는 Playground 만의, 「이웃」은 이웃 조직만의 구성원이다 */
 export const PLAYGROUND = { id: "00000000-0000-4000-8000-000000000001", name: "Playground" } as const;
 
 export const NEIGHBORHOOD = { id: "00000000-0000-4000-8000-000000000002", name: "이웃 조직" } as const;
