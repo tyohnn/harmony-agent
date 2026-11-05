@@ -15,8 +15,11 @@ import { E2E_PORT, SAMPLE_APP_PORT, SAMPLE_APP_URL } from "./e2e/ports";
  *    다시 써서 이 작업 트리의 빌드가 아닌 것을 잰다. 본보기 앱의 포트도 따라 바뀐다(`e2e/ports.ts`).
  * ⚠ 본보기 앱(`examples/sample-app`)을 함께 띄운다. 설치한 앱의 목록은 포트마다 임시 파일에 두고(`KERNEL_APPS`), 앱이 읽기
  *    API 를 부를 창의 주소를 `OS_PUBLIC_URL` 로 넘긴다.
+ * ⚠ 프로덕션 빌드는 금고의 열쇠가 없으면 금고를 닫는다(7b-2). e2e 만 쓰는 고정 열쇠를 `KERNEL_VAULT_KEY` 로 넘긴다.
  */
 const PORT = E2E_PORT;
+/** e2e 만 쓰는 금고의 열쇠(32바이트). 실제 열쇠가 아니다 */
+const E2E_VAULT_KEY = "ZTJlLW9ubHktdmF1bHQta2V5LW5vdC1hLXNlY3JldCE=";
 const URL = `http://127.0.0.1:${PORT}`;
 
 const chromium = {
@@ -44,9 +47,11 @@ export default defineConfig({
 
     // ⚠ 공유 앱(`sample-todo`)의 동의를 바꿨다 되돌리는 e2e(`app-permissions.spec.ts`)는 나머지가 끝난 뒤 혼자 돈다. 다른 테스트와
     //    함께 돌면 그 사이의 설치 · 되돌리기가 동의를 바꿔, 거둔 권한이 다시 살아나 보인다
+    // ⚠ OAuth e2e(`app-oauth.spec.ts`)는 같은 번호를 지켜지는 자리로 다시 설치한다. 그 번호를 쓰는 다른 e2e 와 겹치지 않게 맨 끝에 혼자 돈다
     projects: [
-        { name: "chromium", use: chromium, testIgnore: /app-permissions\.spec\.ts/ },
+        { name: "chromium", use: chromium, testIgnore: /app-(permissions|oauth)\.spec\.ts/ },
         { name: "app-grants", use: chromium, testMatch: /app-permissions\.spec\.ts/, dependencies: ["chromium"] },
+        { name: "oauth", use: chromium, testMatch: /app-oauth\.spec\.ts/, dependencies: ["app-grants"] },
     ],
 
     // ⚠ 커널은 녹취를 재생한다. 사건 사이를 기다리지 않게 속도를 0 으로 둔다. 실물 모델을 부르는 e2e 는 두지 않는다
@@ -70,6 +75,7 @@ export default defineConfig({
                 KERNEL_HOMES: join(tmpdir(), "os-playground-e2e", "homes"),
                 KERNEL_APPS: join(tmpdir(), "os-playground-e2e", `apps-${PORT}.json`),
                 OS_PUBLIC_URL: URL,
+                KERNEL_VAULT_KEY: E2E_VAULT_KEY,
             },
         },
     ],
