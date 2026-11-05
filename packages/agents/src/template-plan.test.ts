@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { planInjection, type InjectionInput } from "./template-plan";
+import { introductionsOf, planInjection, type InjectionInput } from "./template-plan";
 import { SEO_GEO_TEAM } from "./testing/seo-geo-team";
 
 /**
@@ -65,6 +65,25 @@ describe("템플릿을 넣을 계획", () =>
             missingApps: [{ appId: "search-console", installed: false, permissions: ["conversation.read"] }, { appId: "cms", installed: true, permissions: ["memory.read"] }],
         });
         expect(planInjection(SEO_GEO_TEAM, { ...input, installedApps: [...input.installedApps, { appId: "cms", permissions: ["conversation.read", "memory.read"] }] })).toMatchObject({ missingApps: [] });
+    });
+
+    it("팀 채널에 올릴 소개는 팀장부터 팀원마다 이름 · 역할 · 한 줄 소개를 싣고, 설명이 빈 팀원은 역할로 소개한다. 계획은 아무것도 올리지 않는다", () =>
+    {
+        const quiet = { ...SEO_GEO_TEAM, members: SEO_GEO_TEAM.members.map((member) => (member.key === "analyst" ? { ...member, agent: { ...member.agent, description: " \n " } } : member)) };
+        const plan = planInjection(quiet, input);
+        const introductions = plan.kind === "planned" ? plan.introductions : [];
+
+        expect(introductions.map((row) => [row.key, row.lead])).toEqual([["planner", true], ["researcher", false], ["writer", false], ["geo_checker", false], ["publisher", false], ["analyst", false]]);
+        expect(introductions[0]).toEqual({ key: "planner", name: "콘텐츠 기획자", role: "콘텐츠 기획자", line: "키워드로 이번 주의 글감과 브리프를 정하고 팀에 일을 나눈다", lead: true });
+        expect(introductions.at(-1)).toMatchObject({ key: "analyst", line: "성과 분석가" });
+    });
+
+    it("소개의 한 줄은 줄바꿈을 접고 채운 값이 들어간다", () =>
+    {
+        const described = { ...SEO_GEO_TEAM, members: SEO_GEO_TEAM.members.map((member) => (member.key === "writer" ? { ...member, agent: { ...member.agent, description: "{{company}}의 글을\n  브리프대로 쓴다" } } : member)) };
+
+        expect(introductionsOf(described).find((row) => row.key === "writer")?.line).toBe("{{company}}의 글을 브리프대로 쓴다");
+        expect(planInjection(described, input)).toMatchObject({ introductions: expect.arrayContaining([expect.objectContaining({ key: "writer", line: "가나 커피의 글을 브리프대로 쓴다" })]) });
     });
 
     it("선언하지 않은 자리표시는 계획에 실어 넣기 전에 보인다", () =>

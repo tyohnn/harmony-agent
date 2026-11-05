@@ -16,8 +16,8 @@ export { ApprovalSlot, decodeTemplate, fitsKind, ProjectTemplate, RequiredApp, s
 export type { TeamTemplate, TemplateIssue, TemplateIssueKind, TemplateRecord, TemplateVersion } from "./template";
 export { placeholdersIn, renderTemplate } from "./template-render";
 export type { Placeholder, Rendered, TemplateValues } from "./template-render";
-export { planInjection } from "./template-plan";
-export type { InjectionInput, InjectionPlan, InstalledApp, MissingApp, PlannedMember } from "./template-plan";
+export { introductionsOf, planInjection } from "./template-plan";
+export type { InjectionInput, InjectionPlan, InstalledApp, Introduction, MissingApp, PlannedMember } from "./template-plan";
 export { diffTemplates, isEmptyDiff } from "./template-diff";
 export type { KeyedChanges, MemberField, TemplateDiff } from "./template-diff";
 export { emptyLedger } from "./ledger";

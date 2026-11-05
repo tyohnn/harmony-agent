@@ -9,7 +9,7 @@ import { renderTemplate, type Placeholder, type TemplateValues } from "./templat
  * 템플릿을 넣을 계획(11단계). 넣는 조직에 무엇이 생기는지와 무엇이 모자란지를 넣기 전에 정한다. 커널은 이 계획대로만 만든다.
  *
  * 생기는 것은 팀 하나, 팀원마다 정의 하나와 그 정의를 고정한 배포 하나, 팀장, 팀 일정(배포의 일정과 첫 말), 팀 공간의 틀 파일,
- * 승인 자리에 고른 사람이다. 승인자는 사람 팀원으로 팀에 든다.
+ * 승인 자리에 고른 사람이다. 승인자는 사람 팀원으로 팀에 든다. 팀 채널에 올릴 팀원의 소개도 함께 셈하지만 올리지는 않는다.
  *
  * ⚠ **계획이 서지 않으면 아무것도 만들지 않는다.** 템플릿의 검사 · 채울 값 · 팀 이름 · 승인 자리 · 넣는 사람의 문제를 모두 돌려준다.
  * ⚠ **빠진 앱은 계획을 막지 않는다.** 앱은 넣은 뒤에 설치할 수 있으므로 무엇이 모자란지만 알린다.
@@ -58,12 +58,50 @@ export interface PlannedMember
     };
 }
 
+/**
+ * 넣은 뒤 팀 채널에서 팀원이 자기를 알릴 소개 하나. Block 의 Buzz 에서 기본 에이전트가 환영 채널에 자기를 소개하는 자리다.
+ *
+ * ⚠ **넣는 일은 아무것도 올리지 않는다.** 배포는 세션을 열지 않고, 뒤에 화면이 이 목록을 받아 팀 채널에 올린다.
+ */
+export interface Introduction
+{
+    /** 팀원의 열쇠 */
+    readonly key: string;
+    /** 정의의 이름. 배포의 이름(역할)과 다를 수 있다 */
+    readonly name: string;
+    readonly role: string;
+    /** 한 줄 소개. 정의의 설명을 한 줄로 접은 것이고, 설명이 비었으면 역할을 쓴다 */
+    readonly line: string;
+    readonly lead: boolean;
+}
+
+/** 줄바꿈과 겹친 빈칸을 빈칸 하나로 접는다 */
+const oneLine = (text: string): string => text.replace(/\s+/g, " ").trim();
+
+/**
+ * 팀원마다 소개 하나. 팀장이 먼저 서고 나머지는 템플릿의 차례다. 채운 템플릿을 넘기면 채운 값이 들어간 소개가 나온다.
+ * 넣은 뒤에도 팀이 도는 템플릿의 내용으로 다시 셈할 수 있다.
+ */
+export const introductionsOf = (template: Template): ReadonlyArray<Introduction> =>
+{
+    const all = template.members.map((member): Introduction =>
+    {
+        const described = oneLine(member.agent.description ?? "");
+
+        return { key: member.key, name: member.agent.name, role: member.role, line: described === "" ? member.role : described, lead: member.key === template.lead };
+    });
+
+    return [...all.filter((row) => row.lead), ...all.filter((row) => !row.lead)];
+};
+
 export type InjectionPlan =
     | {
         readonly kind: "planned";
         readonly team: { readonly name: string };
         readonly members: ReadonlyArray<PlannedMember>;
         readonly lead?: string;
+        /** 넣은 뒤 팀 채널에 올릴 소개. 넣는 일은 올리지 않는다 */
+        readonly introductions: ReadonlyArray<Introduction>;
         readonly schedules: ReadonlyArray<TemplateSchedule>;
         readonly approvers: ReadonlyArray<{ readonly slot: string; readonly label: string; readonly userId: string }>;
         readonly spaceFiles: ReadonlyArray<SkeletonFile>;
@@ -172,6 +210,7 @@ export const planInjection = (template: Template, input: InjectionInput): Inject
         team: { name: teamName },
         members,
         ...(content.lead === undefined ? {} : { lead: content.lead }),
+        introductions: introductionsOf(content),
         schedules: content.schedules,
         approvers: content.approvals.map((slot) => ({ slot: slot.key, label: slot.label, userId: input.approvers[slot.key] ?? "" })),
         spaceFiles: content.space,
