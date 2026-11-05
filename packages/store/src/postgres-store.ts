@@ -1,10 +1,11 @@
 import pg from "pg";
 
-import { updateOutcome, type Agent, type AgentConfig, type AgentVersion, type Instance, type Memory, type MemoryActor, type MemoryStore, type MemoryVersion, type SessionRecord, type Store } from "@os-playground/agents";
+import { updateOutcome, type Agent, type AgentConfig, type AgentVersion, type Memory, type MemoryActor, type MemoryStore, type MemoryVersion, type SessionRecord, type Store } from "@os-playground/agents";
 import type { RecordingEntry, RecordingHeader } from "@os-playground/session";
 
 import { database, iso } from "./postgres-db";
 import { postgresDrive } from "./postgres-drive";
+import { postgresInstances } from "./postgres-instances";
 import { postgresProjects } from "./postgres-projects";
 import { postgresTeams } from "./postgres-teams";
 
@@ -14,7 +15,7 @@ import { postgresTeams } from "./postgres-teams";
  * ⚠ 커널은 RLS 를 지나지 않는 역할로 붙는다(Supabase 의 service_role, 로컬에서는 소유자). RLS 는 모두 거절이라 표를 읽는 것은
  *    이 서버뿐이고, **누가 무엇을 보는지는 여기서 정한다. 그래서 모든 질의가 tenant_id 로 좁힌다.**
  * ⚠ 여러 표를 함께 바꾸는 연산(정의 고침 · 메모리 쓰기)은 한 트랜잭션이고, 지금 행을 `for update` 로 잡는다(`postgres-db.ts`).
- * ⚠ 연산이 많아 표의 묶음마다 파일을 나눈다(`postgres-projects.ts` · `postgres-teams.ts` · `postgres-drive.ts`). 이 파일은 그 묶음을 모아 포트 하나로 낸다.
+ * ⚠ 연산이 많아 표의 묶음마다 파일을 나눈다(`postgres-projects.ts` · `postgres-teams.ts` · `postgres-drive.ts` · `postgres-instances.ts`). 이 파일은 그 묶음을 모아 포트 하나로 낸다.
  */
 interface SessionRow
 {
@@ -49,21 +50,6 @@ interface VersionRow
     version: number;
     config: AgentConfig;
     created_at: Date;
-}
-
-interface InstanceRow
-{
-    id: string;
-    tenant_id: string;
-    agent_id: string;
-    agent_version: number | null;
-    initial_message: string | null;
-    budget_usd: string | null;
-    schedule: Instance["schedule"] | null;
-    name: string;
-    home: string;
-    memory_store_id: string;
-    hired_at: Date;
 }
 
 interface MemoryStoreRow
@@ -112,21 +98,6 @@ const toSession = (row: SessionRow): SessionRecord => ({
 const toAgent = (row: AgentRow): Agent => ({ id: row.id, tenantId: row.tenant_id, version: row.version, config: row.config, createdAt: iso(row.created_at), updatedAt: iso(row.updated_at), archived: row.archived });
 
 const toVersion = (row: VersionRow): AgentVersion => ({ agentId: row.agent_id, version: row.version, config: row.config, createdAt: iso(row.created_at) });
-
-const toInstance = (row: InstanceRow): Instance => ({
-    id: row.id,
-    tenantId: row.tenant_id,
-    agentId: row.agent_id,
-    name: row.name,
-    home: row.home,
-    memoryStoreId: row.memory_store_id,
-    hiredAt: iso(row.hired_at),
-    ...(row.agent_version === null ? {} : { agentVersion: row.agent_version }),
-    ...(row.initial_message === null ? {} : { initialMessage: row.initial_message }),
-    // ⚠ numeric 은 글로 온다. 돈은 소수 넷째 자리까지 둔다
-    ...(row.budget_usd === null ? {} : { budgetUsd: Number(row.budget_usd) }),
-    ...(row.schedule === null ? {} : { schedule: row.schedule }),
-});
 
 const toMemoryStore = (row: MemoryStoreRow): MemoryStore => ({ id: row.id, tenantId: row.tenant_id, name: row.name, createdAt: iso(row.created_at), ...(row.description === null ? {} : { description: row.description }) });
 
@@ -264,26 +235,7 @@ export const postgresStore = (connectionString: string): PostgresStore =>
         listAgentVersions: async (tenantId, id) =>
             (await rows<VersionRow>("select agent_id, version, config, created_at from os.agent_version where tenant_id = $1 and agent_id = $2 order by version", [tenantId, id])).map(toVersion),
 
-        hire: async (tenantId, instance) =>
-        {
-            const [row] = await rows<InstanceRow>(
-                `insert into os.instance (id, tenant_id, agent_id, name, home, memory_store_id, hired_at, agent_version, initial_message, budget_usd, schedule)
-                 select $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11
-                 where exists (select 1 from os.agent where tenant_id = $2 and id = $3) and exists (select 1 from os.memory_store where tenant_id = $2 and id = $6)
-                 returning *`,
-                [instance.id, tenantId, instance.agentId, instance.name, instance.home, instance.memoryStoreId, instance.hiredAt, instance.agentVersion ?? null, instance.initialMessage ?? null, instance.budgetUsd ?? null, instance.schedule === undefined ? null : JSON.stringify(instance.schedule)],
-            );
-
-            return row === undefined ? undefined : toInstance(row);
-        },
-        getInstance: async (tenantId, id) =>
-        {
-            const [row] = await rows<InstanceRow>("select * from os.instance where tenant_id = $1 and id = $2", [tenantId, id]);
-
-            return row === undefined ? undefined : toInstance(row);
-        },
-        listInstances: async (tenantId, agentId) =>
-            (await rows<InstanceRow>("select * from os.instance where tenant_id = $1 and ($2::uuid is null or agent_id = $2) order by hired_at", [tenantId, agentId ?? null])).map(toInstance),
+        ...postgresInstances(db),
 
         createMemoryStore: async (tenantId, memory) =>
         {
