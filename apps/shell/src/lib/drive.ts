@@ -1,0 +1,65 @@
+import type { FileAuthor, FileVersion, SpaceScope } from "@os-playground/agents";
+
+/**
+ * 조직 드라이브를 화면과 창구가 함께 읽는 모양. 공간을 주소의 한 칸으로 적고 다시 읽으며, 판을 쓴 이와 판의 동작을 사람이 읽는 말로 옮긴다.
+ *
+ * ⚠ 공간은 `?space=` 한 칸으로 싣는다: `org` · `team:<번호>` · `project:<번호>`. 공용 공간에는 번호가 없어 경로 조각으로 적으면
+ *    자리가 비기 때문이다.
+ * ⚠ 쓴 이의 이름은 서버가 장부에서 찾아 넘긴다. 이름을 찾지 못한 배포는 지운 배포로 친다. 판은 덧붙이기만 해서 쓴 배포가
+ *    사라진 뒤에도 남는다.
+ */
+export const spaceParam = (scope: SpaceScope): string =>
+{
+    switch (scope.kind)
+    {
+        case "org":
+            return "org";
+        case "team":
+            return `team:${scope.teamId}`;
+        case "project":
+            return `project:${scope.projectId}`;
+    }
+};
+
+/** `spaceParam` 이 적은 칸을 다시 읽는다. 모양이 다르거나 번호가 비면 `undefined` 다 */
+export const parseSpace = (value: string | null): SpaceScope | undefined =>
+{
+    if (value === "org")
+    {
+        return { kind: "org" };
+    }
+
+    const match = /^(team|project):(.+)$/.exec(value ?? "");
+
+    if (match === null)
+    {
+        return undefined;
+    }
+
+    return match[1] === "team" ? { kind: "team", teamId: match[2] } : { kind: "project", projectId: match[2] };
+};
+
+/** 쓴 이의 이름을 찾는 표. 사람은 사람 번호로, 배포는 배포 번호로 찾는다 */
+export interface ActorNames
+{
+    readonly users: Readonly<Record<string, string>>;
+    readonly instances: Readonly<Record<string, string>>;
+}
+
+/** 판을 쓴 이. 사람은 그 이름, 세션은 그 세션을 연 배포의 세션, 앱은 「앱」이다 */
+export const authorLabel = (author: FileAuthor, names: ActorNames): string =>
+{
+    switch (author.type)
+    {
+        case "user_actor":
+            return names.users[author.userId] ?? "사람";
+        case "session_actor":
+            return `${names.instances[author.instanceId] ?? "지운 배포"}의 세션`;
+        case "app_actor":
+            return "앱";
+    }
+};
+
+const OPERATIONS: Readonly<Record<FileVersion["operation"], string>> = { created: "만듦", modified: "고침", deleted: "지움" };
+
+export const operationLabel = (operation: FileVersion["operation"]): string => OPERATIONS[operation];

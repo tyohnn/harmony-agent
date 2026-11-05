@@ -1,0 +1,78 @@
+/**
+ * 공간의 파일 목록을 나무로 세운다. 드라이브는 폴더를 따로 두지 않고 경로만 적으므로, 경로의 앞 조각을 폴더로 읽는다.
+ *
+ * ⚠ 같은 이름의 파일과 폴더가 함께 설 수 있다(`notes` 와 `notes/a.md`). 장부가 경로를 한 줄씩 따로 두기 때문이다.
+ *    그래서 줄의 열쇠는 경로만이 아니라 종류와 경로를 함께 쓴다(`nodeKey`).
+ * ⚠ 한 폴더 안에서는 폴더가 먼저, 그다음 파일이 이름 차례로 선다.
+ */
+export interface DriveNode
+{
+    readonly kind: "dir" | "file";
+    readonly name: string;
+    readonly path: string;
+    readonly children: ReadonlyArray<DriveNode>;
+}
+
+interface Building
+{
+    readonly dirs: Map<string, Building>;
+    readonly files: Set<string>;
+}
+
+const empty = (): Building => ({ dirs: new Map(), files: new Set() });
+
+const join = (parent: string, name: string): string => (parent === "" ? name : `${parent}/${name}`);
+
+const freeze = (node: Building, parent: string): ReadonlyArray<DriveNode> =>
+{
+    const byName = (left: string, right: string): number => left.localeCompare(right);
+    const dirs = [...node.dirs.keys()].sort(byName).map((name): DriveNode => ({
+        kind: "dir",
+        name,
+        path: join(parent, name),
+        children: freeze(node.dirs.get(name) ?? empty(), join(parent, name)),
+    }));
+    const files = [...node.files].sort(byName).map((name): DriveNode => ({ kind: "file", name, path: join(parent, name), children: [] }));
+
+    return [...dirs, ...files];
+};
+
+export const buildTree = (paths: ReadonlyArray<string>): ReadonlyArray<DriveNode> =>
+{
+    const root = empty();
+
+    for (const path of paths)
+    {
+        const parts = path.split("/").filter((part) => part !== "");
+        const name = parts.pop();
+
+        if (name === undefined)
+        {
+            continue;
+        }
+
+        let node = root;
+
+        for (const part of parts)
+        {
+            const next = node.dirs.get(part) ?? empty();
+
+            node.dirs.set(part, next);
+            node = next;
+        }
+
+        node.files.add(name);
+    }
+
+    return freeze(root, "");
+};
+
+/** 그 파일을 담은 폴더들의 경로. 연 파일이 보이도록 펼칠 폴더다(`a/b/c.md` → `a` · `a/b`) */
+export const ancestors = (path: string): ReadonlyArray<string> =>
+{
+    const parts = path.split("/").filter((part) => part !== "");
+
+    return parts.slice(0, -1).map((_, index) => parts.slice(0, index + 1).join("/"));
+};
+
+export const nodeKey = (node: Pick<DriveNode, "kind" | "path">): string => `${node.kind}:${node.path}`;
