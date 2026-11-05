@@ -5,12 +5,13 @@
 //
 // | 자리 | 무엇 |
 // |---|---|
-// | `POST /mcp` | MCP 서버(streamable HTTP, 요청마다 새 서버를 세우는 상태 없는 방식). 도구 아홉과 화면 틀 둘, 그리고 MCP Events(`events.mjs`) |
+// | `POST /mcp` | MCP 서버(SDK 2.x 의 `createMcpHandler`, 요청마다 새 서버를 세우는 상태 없는 방식). 2026-07-28 과 2025-11-25 이하를 함께 받는다. 도구 열과 화면 틀 둘, 그리고 MCP Events(`events.mjs`) |
 // | `POST /webhooks` | 창이 보내는 웹훅. 종류를 세고, 차례가 끝나면 읽기 API 로 대화를 가져온다 |
 // | `GET /events?session=<번호>` | 받은 웹훅을 종류별로 센 수와 읽은 대화의 요약. 7단계의 완료 조건을 e2e 가 여기서 잰다 |
 // | `POST /cards` | 앱 화면이 아닌 곳에서 카드를 만든다(e2e 가 `card.added` 를 내는 자리). 보낸 사건의 답을 기다려 돌려준다 |
 // | `GET /subscriptions` | 이 앱을 구독한 콜백(번호 · 이름 · 주소). 비밀은 싣지 않는다 |
 // | `GET /origin` | 요청의 `Origin` 머리를 돌려준다. 화면이 제 출처로 요청을 보내는지 e2e 가 여기서 잰다(7b) |
+// | `GET /protocols` | MCP 요청마다 SDK 가 고른 시대(`modern` 은 2026-07-28, `legacy` 는 2025-11-25 이하)를 센 수와 `MCP-Protocol-Version` 머리의 판. 커널이 2026-07-28 로 붙는지 e2e 가 여기서 잰다 |
 // | `GET /health` | 떠 있는지 |
 // | `POST /secure/mcp` · `/oauth/*` | OAuth 로 지켜지는 같은 MCP 서버와 그 시험용 인가 서버(7b-2, `oauth.mjs`). 토큰의 수명은 `SAMPLE_APP_TOKEN_TTL`(초) |
 //
@@ -18,7 +19,12 @@
 //    ChatGPT 의 틀(`text/html+skybridge`)은 `window.openai` 로 움직이게 `data-api` 를 달리 적는다. 실제 앱은 하나만 골라도 된다.
 // ⚠ 카드는 이 프로세스의 메모리에만 있다. 녹취를 재생하면 모델이 만든 카드가 이 서버에 없으므로, 카드를 끝내는 도구는 없는
 //    카드를 받으면 그 이름으로 새로 세운다.
-// ⚠ `events/*` 는 SDK 에 없어서 SDK 서버에 넘기기 전에 JSON-RPC 를 그대로 읽어 답한다. 능력에는 ChatGPT 문서대로 `events` 를 적는다.
+// ⚠ **2026-07-28 을 먼저 받고 옛 클라이언트도 받는다.** `createMcpHandler` 가 요청마다 시대를 고른다. 요청의 `_meta` 에 판이 실려 오면
+//    2026-07-28 로, `initialize` 로 붙는 옛 클라이언트(클로드 코드의 모델 길 등)면 2025-11-25 이하의 상태 없는 길로 답한다. 두 시대가 같은
+//    서버 공장(`mcpServer`)을 쓰므로 도구와 화면 틀이 어긋나지 않는다.
+// ⚠ `events/*` 는 MCP 명세에 없는 메서드라 SDK 의 사용자 정의 메서드(`setRequestHandler` 의 세 인자 꼴)로 건다. 그래야 2026-07-28 의 답에
+//    SDK 가 `resultType` 을 찍는다. 그 칸이 없으면 SDK 2.x 클라이언트가 답을 받지 않는다. 능력에는 ChatGPT 문서대로 `events` 를 적고,
+//    SDK 2.x 서버는 모르는 칸인 `events` 도 `server/discover` 와 `initialize` 의 답에 그대로 싣는다.
 // ⚠ 화면 틀은 7b 의 칸을 함께 적는다. MCP Apps 틀은 `ui.domain`(제 출처) · `ui.csp.connectDomains`(이 서버) · `ui.permissions` 를,
 //    ChatGPT 틀은 출처를 적지 않아 창이 앱 번호로 지은 출처를 받는다. 둘 다 `openai/widgetDescription` 을 적는다.
 // ⚠ `inspect_file` 은 ChatGPT 의 파일 칸(`openai/fileParams`)을 쓴다. 창이 채운 `download_url` 로 파일을 받아 크기를 센다.
@@ -31,11 +37,10 @@ import { createServer } from "node:http";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { Server } from "@modelcontextprotocol/sdk/server/index.js";
-import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
-import { CallToolRequestSchema, ListResourcesRequestSchema, ListToolsRequestSchema, ReadResourceRequestSchema } from "@modelcontextprotocol/sdk/types.js";
+import { createMcpHandler, ProtocolError, ResourceNotFoundError, Server } from "@modelcontextprotocol/server";
 
 import { appApi } from "./api.mjs";
+import { parseJson, serveFetch } from "./bridge.mjs";
 import { createEvents } from "./events.mjs";
 import { createOAuth } from "./oauth.mjs";
 
@@ -49,11 +54,16 @@ const SELF = `http://127.0.0.1:${PORT}`;
 const DESCRIPTION = "할 일 카드 보드예요. 카드의 이름과 끝냈는지가 보여요.";
 const FILE = { type: "object", properties: { download_url: { type: "string" }, file_id: { type: "string" }, mime_type: { type: "string" }, file_name: { type: "string" } }, required: ["download_url", "file_id"], additionalProperties: false };
 const SESSION_META = "os-playground/session";
+const EVENT_METHODS = ["events/list", "events/subscribe", "events/unsubscribe"];
+/** 모양을 묻지 않고 매개변수를 그대로 넘기는 Standard Schema. `events/*` 의 매개변수는 `events.mjs` 가 읽는다 */
+const ANY_PARAMS = { "~standard": { version: 1, vendor: "sample-todo", validate: (value) => ({ value }) } };
 
 const cards = new Map();
 const events = createEvents();
 const oauth = createOAuth({ origin: `http://127.0.0.1:${PORT}`, tokenTtlSec: Number(process.env.SAMPLE_APP_TOKEN_TTL ?? "3600") });
 const sessions = new Map();
+/** SDK 가 고른 시대마다 세운 서버의 수와 `MCP-Protocol-Version` 머리의 판마다 받은 요청의 수(`GET /protocols`) */
+const protocols = { modern: 0, legacy: 0, versions: {} };
 let totalWebhooks = 0;
 
 const slug = (title) => title.trim().toLowerCase().replace(/\s+/g, "-").slice(0, 40) || "card";
@@ -95,8 +105,13 @@ const readConversation = async (grant) =>
     return { ok: true, count: messages.length, lastUser: stats.lastUser, scope: stats.scope };
 };
 
-/** 도구 호출에 실려 온 세션의 열쇠. 화면이 부르면 `_meta` 에, 모델이 부르면 머리에 있다 */
-const grantOf = (request, extra) =>
+/**
+ * 도구 호출에 실려 온 세션의 열쇠. 화면이 부르면 `_meta` 에, 모델이 부르면 머리에 있다.
+ *
+ * ⚠ SDK 2.x 는 요청의 `_meta` 에서 `io.modelcontextprotocol/*` 칸만 걷어 내고 나머지를 두므로 두 시대 모두 `_meta` 에서 읽는다.
+ *    머리는 처리기 문맥의 원래 HTTP 요청(`ctx.http.req`, 웹 표준 `Request`)에서 읽는다.
+ */
+const grantOf = (request, ctx) =>
 {
     const meta = request.params._meta?.[SESSION_META];
 
@@ -108,8 +123,7 @@ const grantOf = (request, extra) =>
         return { sessionId: meta.id, token: meta.token, messagesUrl: meta.messagesUrl, apiUrl: apiOf(meta.messagesUrl, meta.apiUrl) };
     }
 
-    const headers = extra.requestInfo?.headers ?? {};
-    const header = (name) => (Array.isArray(headers[name]) ? headers[name][0] : headers[name]);
+    const header = (name) => ctx.http?.req?.headers.get(name) ?? undefined;
     const sessionId = header("x-os-playground-session");
     const token = header("x-os-playground-token");
     const messagesUrl = header("x-os-playground-messages-url");
@@ -176,7 +190,7 @@ const TOOLS = [
     },
 ];
 
-const call = async (request, extra) =>
+const call = async (request, ctx) =>
 {
     const args = request.params.arguments ?? {};
 
@@ -222,7 +236,7 @@ const call = async (request, extra) =>
         }
         case "read_conversation":
         {
-            const grant = grantOf(request, extra);
+            const grant = grantOf(request, ctx);
 
             if (grant === undefined)
             {
@@ -237,26 +251,47 @@ const call = async (request, extra) =>
         }
         default:
         {
-            const handled = await appApi.call(request.params.name, args, grantOf(request, extra), board());
+            const handled = await appApi.call(request.params.name, args, grantOf(request, ctx), board());
 
             return handled ?? { content: [{ type: "text", text: "모르는 도구예요." }], isError: true };
         }
     }
 };
 
-const mcpServer = () =>
+/** `events/*` 의 답. `events.mjs` 가 JSON-RPC 의 `error` 로 답하면 SDK 가 같은 번호 · 글 · 자료로 내도록 `ProtocolError` 로 던진다 */
+const eventAnswer = async (method, params) =>
+{
+    const answer = await events.handle(method, params);
+
+    if (answer.error !== undefined)
+    {
+        throw new ProtocolError(answer.error.code, answer.error.message, answer.error.data);
+    }
+
+    return answer.result;
+};
+
+/** 요청 하나를 맡을 서버. `createMcpHandler` 가 요청마다 부르고, 두 시대가 이 공장 하나를 쓴다 */
+const mcpServer = ({ era }) =>
 {
     const server = new Server({ name: "sample-todo", version: "0.1.0" }, { capabilities: { tools: {}, resources: {}, events: {} } });
 
-    server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: TOOLS }));
-    server.setRequestHandler(CallToolRequestSchema, call);
-    server.setRequestHandler(ListResourcesRequestSchema, async () => ({
+    protocols[era] += 1;
+    server.setRequestHandler("tools/list", async () => ({ tools: TOOLS }));
+    server.setRequestHandler("tools/call", call);
+
+    for (const method of EVENT_METHODS)
+    {
+        server.setRequestHandler(method, { params: ANY_PARAMS }, async (params) => eventAnswer(method, params));
+    }
+
+    server.setRequestHandler("resources/list", async () => ({
         resources: [
             { uri: BOARD_MCP, name: "board", title: "할 일 카드", mimeType: "text/html;profile=mcp-app" },
             { uri: BOARD_OPENAI, name: "board-skybridge", title: "할 일 카드", mimeType: "text/html+skybridge" },
         ],
     }));
-    server.setRequestHandler(ReadResourceRequestSchema, async (request) =>
+    server.setRequestHandler("resources/read", async (request) =>
     {
         const modes = { availableDisplayModes: ["inline", "fullscreen", "pip"] };
 
@@ -285,7 +320,7 @@ const mcpServer = () =>
                     }],
                 };
             default:
-                throw new Error(`없는 리소스예요: ${request.params.uri}`);
+                throw new ResourceNotFoundError(request.params.uri, `없는 리소스예요: ${request.params.uri}`);
         }
     });
 
@@ -342,28 +377,16 @@ const webhook = async (request, response) =>
     }
 };
 
-/** MCP 요청 하나. `events/*` 는 SDK 에 없어서 먼저 읽어 답하고, 나머지는 요청마다 세운 SDK 서버가 답한다 */
-const serveMcp = async (request, response, body) =>
+/** MCP 처리기. 요청마다 시대를 고르고 그 시대로 `mcpServer` 를 세워 답한다(옛 시대는 기본값인 상태 없는 길) */
+const mcp = createMcpHandler(mcpServer);
+
+/** MCP 요청 하나. 머리의 판을 세고 SDK 의 웹 표준 처리기에 넘긴다(`bridge.mjs`) */
+const serveMcp = async (request, response, text) =>
 {
-    const answer = typeof body?.method === "string" && body.method.startsWith("events/") ? await events.handle(body.method, body.params) : undefined;
+    const version = request.headers["mcp-protocol-version"] ?? "none";
 
-    if (answer !== undefined)
-    {
-        json(response, 200, { jsonrpc: "2.0", id: body.id, ...answer });
-
-        return;
-    }
-
-    const server = mcpServer();
-    const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
-
-    response.on("close", () =>
-    {
-        void transport.close();
-        void server.close();
-    });
-    await server.connect(transport);
-    await transport.handleRequest(request, response, body);
+    protocols.versions[version] = (protocols.versions[version] ?? 0) + 1;
+    await serveFetch(mcp.fetch, SELF, request, response, text);
 };
 
 /** OAuth 모듈이 돌려준 답을 보낸다 */
@@ -397,15 +420,15 @@ const httpServer = createServer(async (request, response) =>
     {
         if (url.pathname === "/mcp" && request.method === "POST")
         {
-            await serveMcp(request, response, await readBody(request));
+            await serveMcp(request, response, await readText(request));
 
             return;
         }
 
         if (url.pathname === "/secure/mcp" && request.method === "POST")
         {
-            const body = await readBody(request);
-            const blocked = oauth.guard(request, body);
+            const text = await readText(request);
+            const blocked = oauth.guard(request, parseJson(text));
 
             if (blocked !== undefined)
             {
@@ -414,7 +437,7 @@ const httpServer = createServer(async (request, response) =>
                 return;
             }
 
-            await serveMcp(request, response, body);
+            await serveMcp(request, response, text);
 
             return;
         }
@@ -474,6 +497,13 @@ const httpServer = createServer(async (request, response) =>
         {
             response.writeHead(200, { "content-type": "application/json; charset=utf-8", "access-control-allow-origin": "*" });
             response.end(JSON.stringify({ origin: request.headers.origin ?? null }));
+
+            return;
+        }
+
+        if (url.pathname === "/protocols" && request.method === "GET")
+        {
+            json(response, 200, protocols);
 
             return;
         }
