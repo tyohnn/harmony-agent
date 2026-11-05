@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
 
-import { canRead, canWrite, fitsDrive, readableSpaces, validDrivePath, type Actor, type DriveEntry, type DriveFile, type FileAuthor, type FileVersion, type Project, type Roster, type SpaceScope } from "@os-playground/agents";
+import { audienceOf, audienceSeesSpace, canRead, canWrite, fitsDrive, readableSpaces, validDrivePath, type Actor, type Audience, type DriveEntry, type DriveFile, type FileAuthor, type FileVersion, type Project, type Roster, type SpaceScope } from "@os-playground/agents";
 
+import { seatOf } from "./access";
 import { type KernelConfig } from "./config";
 
 /**
@@ -14,6 +15,8 @@ import { type KernelConfig } from "./config";
  *    장부에서 읽어 넘길 뿐이다. 세션은 그 세션을 연 배포의 자격으로 부르고, 배포 없이 연 세션은 아무 공간도 읽지 못한다.
  * ⚠ **읽지 못하는 공간은 없는 것으로 답한다(`undefined`).** 읽을 수 있지만 쓰지 못하는 공간에만 쓰기를 거절한다(`denied`).
  * ⚠ 공간은 처음 쓸 때 선다. 아직 아무도 쓰지 않은 공간은 빈 목록이다.
+ * ⚠ **세션(과 그 세션에서 불린 앱)은 그 대화를 보는 사람이 볼 수 없는 공간을 꺼내지 않는다(12b).** 배포가 읽을 수 있는 공간 가운데 그
+ *    세션의 청중이 함께 볼 수 있는 공간만 읽고 쓴다(`audienceSeesSpace`). 범위 밖의 공간은 없는 것으로 답한다.
  */
 export type { DriveEntry, DriveFile, FileVersion, SpaceScope } from "@os-playground/agents";
 
@@ -39,6 +42,8 @@ interface Caller
 {
     readonly actor: Actor;
     readonly author: FileAuthor;
+    /** 세션의 이름으로 불렀으면 그 세션의 청중. 사람이 창에서 부르면 없다 */
+    readonly audience?: Audience;
 }
 
 /** 부른 이를 판정받는 쪽과 판에 적을 쓴 이로 옮긴다. 배포 없이 연 세션과 없는 세션(과 그 세션에서 불린 앱)은 `undefined` 다 */
@@ -59,8 +64,13 @@ const resolve = async (by: DriveCaller, config: KernelConfig): Promise<Caller | 
     return {
         actor: { type: "instance", instanceId: session.instanceId },
         author: by.type === "app_actor" ? { type: "app_actor", appId: by.appId } : { type: "session_actor", sessionId: by.sessionId, instanceId: session.instanceId },
+        audience: audienceOf(await seatOf(session, config)),
     };
 };
+
+/** 부른 이가 그 공간을 읽는가. 세션이면 그 세션의 청중이 함께 볼 수 있어야 한다 */
+const reads = (roster: Roster, caller: Caller, scope: SpaceScope): boolean =>
+    canRead(roster, caller.actor, scope) && (caller.audience === undefined || audienceSeesSpace(caller.audience, scope, roster));
 
 /** 판정에 쓸 조직의 명부. 프로젝트 공간이면 그 프로젝트 하나만 싣는다 */
 const rosterFor = async (scope: SpaceScope, config: KernelConfig): Promise<Roster> =>
@@ -99,7 +109,7 @@ const access = async (scope: SpaceScope, by: DriveCaller, config: KernelConfig):
 {
     const [caller, roster] = await Promise.all([resolve(by, config), rosterFor(scope, config)]);
 
-    return caller === undefined || !canRead(roster, caller.actor, scope) ? undefined : { caller, writable: canWrite(roster, caller.actor, scope) };
+    return caller === undefined || !reads(roster, caller, scope) ? undefined : { caller, writable: canWrite(roster, caller.actor, scope) };
 };
 
 /** 부른 이가 읽을 수 있는 공간 하나. 공용 공간의 이름은 「공용」이고, 팀과 프로젝트는 그 이름이다 */
@@ -137,7 +147,9 @@ export const listSpaces = async (by: DriveCaller, config: KernelConfig): Promise
         }
     };
 
-    return readableSpaces(roster, caller.actor).map(({ scope, writable }) => ({ scope, name: nameOf(scope), writable }));
+    return readableSpaces(roster, caller.actor)
+        .filter(({ scope }) => reads(roster, caller, scope))
+        .map(({ scope, writable }) => ({ scope, name: nameOf(scope), writable }));
 };
 
 /** 공간의 지금 파일. 경로 차례이고 내용은 싣지 않는다 */

@@ -66,6 +66,23 @@ export const audienceOfSession = async (sessionId: string, config: KernelConfig)
     return record === undefined ? undefined : audienceOf(await seatOf(record, config));
 };
 
+/**
+ * 그 세션의 에이전트가 꺼낼 수 있는 범위의 재료(12b): 세션의 청중과 조직의 명부. 시스템 도구와 드라이브 API 가 세션의 이름으로 부를 때
+ * 도메인의 `audienceSeesChannel` · `audienceSeesSpace` 에 넘긴다. 세션이 없으면 `undefined` 다.
+ */
+export interface SessionRange
+{
+    readonly audience: Audience;
+    readonly roster: FullRoster;
+}
+
+export const rangeOfSession = async (sessionId: string, config: KernelConfig): Promise<SessionRange | undefined> =>
+{
+    const [audience, roster] = await Promise.all([audienceOfSession(sessionId, config), rosterOf(config)]);
+
+    return audience === undefined ? undefined : { audience, roster };
+};
+
 /** 부르는 쪽이 그 자리의 세션을 보는가. 시스템은 명부를 읽지 않고 본다 */
 export const seesSeat = async (seat: SessionSeat, config: KernelConfig, roster?: Roster): Promise<boolean> =>
     config.principal.kind === "system" || canSeeSession(config.principal, seat, roster ?? await rosterOf(config));

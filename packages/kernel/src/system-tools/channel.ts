@@ -1,6 +1,7 @@
-import { CHANNEL_MESSAGE_LIMIT, channelOfKey, RELAY_LIMIT, sameChannel, SUMMARY_PATH, SUMMARY_TOKEN_LIMIT, summaryVerdict, type ChannelMessage, type ChannelScope } from "@os-playground/agents";
+import { audienceSeesChannel, CHANNEL_MESSAGE_LIMIT, channelOfKey, RELAY_LIMIT, sameChannel, SUMMARY_PATH, SUMMARY_TOKEN_LIMIT, summaryVerdict, type ChannelMessage, type ChannelScope } from "@os-playground/agents";
 import { Schema } from "effect";
 
+import { rangeOfSession } from "../access";
 import { listSessions } from "../catalog";
 import { memberChannel, memberChannels, openThreadFor, rootLine, threadLines, type ChannelInfo } from "../channel-context";
 import type { KernelConfig } from "../config";
@@ -19,6 +20,9 @@ import { relayMark, relayOrStop } from "./relay-chain";
  *   새 스레드를 열어 고리를 끊지 못한다.
  *
  * ⚠ **구성원이 아닌 채널은 거절이 아니라 「찾지 못했다」로 답한다.** 남의 채널이 있다는 것도 알리지 않는다. 드라이브 도구와 같다.
+ * ⚠ **에이전트는 그 대화를 보는 사람이 볼 수 없는 채널을 꺼내지 않는다(12b).** 구성원인 채널 가운데서도 그 세션의 청중이 함께 볼 수 있는
+ *    채널만 읽고 찾는다(`audienceSeesChannel`): 채널의 스레드와 채널 세션은 그 채널과 공개 채널, DM 은 그 사람이 볼 수 있는 채널, 사람 없이
+ *    도는 세션은 공개 채널이다. 범위 밖의 채널도 「찾지 못했다」로 답한다.
  * ⚠ **요약은 2천 토큰(어림)을 넘으면 쓰지 않는다.** 덧붙이지 않고 고쳐 쓰는 지금 상태라서, 넘치면 코디네이터가 끝난 일을 빼고 줄인다.
  *    판은 드라이브 API 로 세션의 자격(`session_actor`)으로 남긴다.
  * ⚠ 코디네이터가 사람에게 보고하는 `inbox.report` 는 받은편지함 묶음(`./inbox.ts`)에, 이미 있는 스레드와 코디네이터 사이에서 말을
@@ -35,7 +39,7 @@ export const ok = (data: Readonly<Record<string, unknown>>): ToolOutcome => ({ o
 
 export const fail = (message: string): ToolOutcome => ({ ok: false, message });
 
-export const NO_CHANNEL = "그 채널을 찾지 못했어요. 없는 채널이거나 이 에이전트가 구성원이 아닌 채널이에요. channel_read 를 채널 없이 불러 구성원인 채널을 보세요.";
+export const NO_CHANNEL = "그 채널을 찾지 못했어요. 없는 채널이거나, 이 에이전트가 구성원이 아니거나, 이 대화를 보는 사람이 볼 수 없는 채널이에요. channel_read 를 채널 없이 불러 읽을 수 있는 채널을 보세요.";
 export const NO_THREAD = "그 스레드를 찾지 못했어요. channel_read 로 채널 본문을 읽어 메시지 번호를 확인해 주세요.";
 export const NOT_COORDINATOR = "이 채널의 코디네이터만 쓸 수 있는 도구예요. 팀 채널은 팀장, 프로젝트 채널은 진행 담당이 코디네이터예요.";
 const CONFLICT = "그 사이 다른 이가 요약을 고쳤어요. drive_read 로 지금 판을 읽고, 그 판 번호를 baseVersion 으로 주어 다시 써 주세요.";
@@ -47,12 +51,24 @@ const clipped = (text: string, limit: number = TEXT_LIMIT): string => (text.leng
 const authorName = (message: ChannelMessage, info: ChannelInfo): string =>
     info.names.get(message.author.type === "user" ? message.author.userId : message.author.instanceId) ?? "사람";
 
-/** 모델이 넘긴 채널을 그 배포가 구성원인 채널로 찾는다 */
+/** 그 세션의 청중이 함께 볼 수 있는 채널만 남긴다. 세션을 찾지 못하면 아무것도 남기지 않는다 */
+const inRange = async (channels: ReadonlyArray<ChannelInfo>, caller: ToolCaller, config: KernelConfig): Promise<ReadonlyArray<ChannelInfo>> =>
+{
+    const range = await rangeOfSession(caller.sessionId, config);
+
+    return range === undefined ? [] : channels.filter((info) => audienceSeesChannel(range.audience, info.scope, range.roster));
+};
+
+/** 그 배포가 구성원인 채널 가운데 그 세션의 청중이 함께 볼 수 있는 채널 */
+export const reachable = async (caller: ToolCaller, config: KernelConfig): Promise<ReadonlyArray<ChannelInfo>> => inRange(await memberChannels(caller.instanceId, config), caller, config);
+
+/** 모델이 넘긴 채널을 그 배포가 구성원이고 그 세션의 청중이 함께 볼 수 있는 채널로 찾는다 */
 export const reach = async (key: string, caller: ToolCaller, config: KernelConfig): Promise<ChannelInfo | undefined> =>
 {
     const scope: ChannelScope | undefined = channelOfKey(key);
+    const info = scope === undefined ? undefined : await memberChannel(scope, caller.instanceId, config);
 
-    return scope === undefined ? undefined : memberChannel(scope, caller.instanceId, config);
+    return info === undefined ? undefined : (await inRange([info], caller, config))[0];
 };
 
 const PAGE = 20;
@@ -77,7 +93,7 @@ const slice = <T>(items: ReadonlyArray<T>, start: number | undefined, limit: num
 
 export const channelRead = defineTool({
     name: "channel.read",
-    description: "채널을 차례대로 읽는다. channel 을 비우면 이 에이전트가 구성원인 채널(번호 · 이름 · 코디네이터 · 내 역할)을 돌려준다. channel 을 주면 본문 메시지(번호 · 시각 · 쓴 이 · 글 · 스레드에서 답한 에이전트)를 오래된 것부터 한 쪽씩 돌려주고, thread 에 메시지 번호를 주면 그 스레드의 말(처음 말 · 사람의 말 · 에이전트의 답)을 돌려준다. from 을 비우면 가장 최근 쪽이고, earlier 로 앞쪽을 읽는다.",
+    description: "채널을 차례대로 읽는다. channel 을 비우면 이 에이전트가 구성원이고 이 대화를 보는 사람이 볼 수 있는 채널(번호 · 이름 · 코디네이터 · 내 역할)을 돌려준다. channel 을 주면 본문 메시지(번호 · 시각 · 쓴 이 · 글 · 스레드에서 답한 에이전트)를 오래된 것부터 한 쪽씩 돌려주고, thread 에 메시지 번호를 주면 그 스레드의 말(처음 말 · 사람의 말 · 에이전트의 답)을 돌려준다. from 을 비우면 가장 최근 쪽이고, earlier 로 앞쪽을 읽는다.",
     input: Schema.Struct({
         channel: Schema.optionalKey(channel),
         thread: Schema.optionalKey(Schema.String.check(Schema.isMinLength(1)).annotate({ description: "스레드의 뿌리 메시지 번호" })),
@@ -90,7 +106,7 @@ export const channelRead = defineTool({
     {
         if (input.channel === undefined)
         {
-            const channels = await memberChannels(caller.instanceId, config);
+            const channels = await reachable(caller, config);
 
             return ok({
                 channels: channels.map((info) => ({
@@ -178,7 +194,7 @@ export const channelSearch = defineTool({
             return fail(NO_CHANNEL);
         }
 
-        const channels = scoped === undefined ? await memberChannels(caller.instanceId, config) : [scoped];
+        const channels = scoped === undefined ? await reachable(caller, config) : [scoped];
         const needle = input.query.toLowerCase();
         const found = await Promise.all(channels.map(async (info) =>
         {
