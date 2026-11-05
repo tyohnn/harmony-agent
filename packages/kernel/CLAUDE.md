@@ -8,8 +8,10 @@ Agent SDK 어댑터입니다. 실물 세션과 녹취 재생이 같은 사건(`@
 | `auth/cookies.ts` | 세션 · 조직 쿠키의 이름과 `Set-Cookie` 글, 쿠키를 읽는 창(`CookieJar`). 프록시가 읽는 가벼운 하위 경로(`@os-playground/kernel/auth/cookies`)다 |
 | `auth/local.ts` · `password.ts` | 로컬 어댑터: 장부의 계정 · scrypt 해시 · HMAC 으로 서명한 httpOnly 세션 쿠키(7일). 비밀은 `AUTH_SECRET`, 개발에서만 `.sessions/auth.key` |
 | `auth/supabase.ts` | Supabase 어댑터: `@supabase/ssr` 의 세션 쿠키(`sb-<ref>-auth-token`, 나뉜 쿠키 · `base64-`)의 접근 토큰을 JWKS 로 확인한다(ES256 · RS256 · `iss` · `aud` · `role` · `exp` · `sub`). 원격에는 붙지 않고 단위 테스트로 잰다 |
-| `auth/gate.ts` | 인증 포트와 관문. 어댑터 고르기(`AUTH_ADAPTER`, Vercel 에서는 로컬 어댑터를 켜지 않는다) · 세션 → 조직 소속(`gate`, 도메인의 `admit`) · 조직 바꾸기(`chooseTenant`) · 들어가기와 나가기 · 서버가 뜰 때의 준비(`prepareAuth`) |
-| `auth/seed.ts` | 로컬 어댑터의 시드: Playground · 이웃 조직과 나 · 동료(Playground 의 구성원, 12b) · 이웃 계정(비밀번호는 로컬 개발용) |
+| `auth/gate.ts` | 인증 포트와 관문. 어댑터 고르기(`AUTH_ADAPTER`, Vercel 에서는 로컬 어댑터를 켜지 않는다) · 세션 → 조직 소속(`gate`, 도메인의 `admit`) · 조직 바꾸기(`chooseTenant`) · 조직 쿠키(`orgCookie`) · 세션의 사람과 이메일(`whoIs`, 아직 조직이 없는 길이 쓴다) · 들어가기와 나가기 · 서버가 뜰 때의 준비(`prepareAuth`) |
+| `auth/seed.ts` | 로컬 어댑터의 시드: Playground · 이웃 조직과 나 · 동료(Playground 의 구성원, 12b) · 이웃 계정(비밀번호는 로컬 개발용). 조직은 소유자의 차례에 `foundTenant` 로 세운다 |
+| `auth/invite.ts` | 초대 링크에서 계정을 만들고 참여하기(`signUpForInvitation`, 12c, 로컬 어댑터만). 초대받은 이메일 그대로 계정을 세우고 세션 · 조직 쿠키를 함께 돌려준다. 그 이메일의 계정이 있으면 만들지 않는다 |
+| `organizations.ts` | 조직 만들기 · 초대 · 구성원 빼기와 역할(12c). 조직이 처음 설 때 필요한 것(조직 · 소유자 · 기본 환경, `foundTenant`) · 조직 만들기 · 구성원 화면(`membersPage`) · 초대(토큰은 한 번만 돌려주고 SHA-256 해시만 적는다) · 링크의 미리 보기 · 받기 · 취소 · 빼기와 역할(`changeMember`). 판정은 도메인의 `organization.ts` |
 | `access.ts` | 보는 판정의 재료(12b): 조직의 명부(`rosterOf`) · 세션이 선 자리(`seatOf`: 스레드의 채널 · 채널 세션의 채널 · 옛 프로젝트의 채널) · 그 세션의 청중(`audienceOfSession`) · 시스템 도구와 드라이브 API 가 쓰는 세션의 범위(`rangeOfSession`) · 볼 수 있는 세션만 남기기(`visibleRecords`) |
 | `channel-access.ts` | 채널 화면이 보일 처지(`channelStanding`: 공개 여부 · 구성원인지 · 들어올 수 있는지)와 공개 채널에 들어오기(`joinChannel`: 팀은 팀원, 프로젝트는 초대) |
 | `people.ts` | 부른 사람의 소속(`membershipsOf`)과 그 조직의 사람(`listPeople`) |
@@ -93,6 +95,9 @@ Agent SDK 어댑터입니다. 실물 세션과 녹취 재생이 같은 사건(`@
 - ⚠ **채널 · 스레드 · 세션을 볼 수 있는지는 도메인의 `canSeeChannel` · `canSeeSession` 이 판정한다.** 목록 · 상세 · 바꾸기 · 메모리의 세션 찾기가 모두
   지난다. 판정의 재료(명부 · 세션이 선 자리)는 `access.ts` 가 장부에서 읽어 넘긴다. 에이전트를 부르려면 그 채널의 구성원이어야 하고(`not-member`),
   승인은 그 차례를 시작한 사람만 한다(`not-starter`)(`docs/decisions/2026-11-05-조직-안의-채널은-공개와-비공개로-나누고-DM-은-그-사람-것이며-에이전트는-보는-사람의-범위-안에서만-꺼낸다.md`).
+- ⚠ **조직이 처음 설 때 필요한 것은 `foundTenant` 하나가 세운다(12c).** 조직을 세우는 새 길을 더하면 이 함수를 지나게 한다. 뺀 사람은 관문이
+  요청마다 소속을 다시 읽어 다음 요청부터 막히고, 초대는 초대받은 이메일로 들어온 사람만 받는다
+  (`docs/decisions/2026-11-05-조직은-사람이-세우고-초대는-이메일에-묶인-링크로-하며-뺀-사람은-다음-요청부터-막는다.md`).
 - ⚠ **에이전트는 그 대화를 보는 사람이 볼 수 없는 것을 꺼내지 않는다(12b).** 시스템 도구의 채널(`reach`) · 드라이브 API · 펼치는 기억이 그 세션의 청중
   (`audienceOf`)의 범위로 좁혀진다. 새로 무언가를 꺼내는 도구를 더하면 같은 범위(`rangeOfSession`)를 지나게 한다.
 

@@ -16,10 +16,12 @@
 | `postgres-app-credentials.ts` | 앱의 자격 증명 금고(7b-2). (테넌트, 앱)이 기본 키이고, 봉인한 글은 받은 그대로 적고 돌려준다. 잠금은 트랜잭션 하나의 advisory lock(`hashtextextended`, `lock_timeout` 15초)이라 함수가 여럿이어도 하나씩 들인다 |
 | `postgres-app-installations.ts` | 설치한 앱(`os.app_installation`, `20261105900300`). (테넌트, 앱)이 기본 키이고 매니페스트는 jsonb 그대로다. 다시 설치하면 처음 설치한 때를 둔다 |
 | `postgres-identity.ts` | 조직을 가리지 않는 읽기(12단계): 조직 모두 · 사람의 소속 · 줄의 조직(배포 · 구독) · 로컬 어댑터의 계정(`os.local_account`). 이 파일의 질의만 `tenant_id` 로 좁히지 않고, uuid 꼴이 아닌 번호는 묻지 않는다 |
+| `postgres-membership.ts` | 구성원 빼기 · 역할과 초대(12c, `20261105960000`). 뺀 사람은 행을 지우지 않고 `removed_at` 을 적는다(남긴 메시지 · 끝낸 스레드가 그 행을 가리킨다). 팀원 · 프로젝트의 초대를 지우고 진행 담당을 비우는 일까지 트랜잭션 하나다. 초대의 받기 · 취소는 `accepted_at is null` 인 행만 고치고, 토큰의 해시로 찾기만 조직으로 좁히지 않는다 |
 | `postgres-environments.ts` | 환경과 배포의 컴퓨터(13단계). 기본 환경은 부분 유일 색인이 조직마다 하나로 지키고, 지우기는 환경 행을 잡고 가리키는 배포 · 세션을 센다. 컴퓨터는 배포마다 한 줄이고 `environment_id` 는 외래 키가 아니라 뜬 환경의 기록이다 |
 
 - ⚠ 창은 서버가 뜰 때 하나를 고른다. `DATABASE_URL` 이 있으면 Postgres, 없으면 저장소의 `.sessions/ledger`(`apps/shell/src/instrumentation.ts`).
 - ⚠ Postgres 계약 · RLS(모두 거절) · 덧붙이기 전용 표의 테스트는 `DATABASE_URL` 이 있을 때만 돈다(turbo 에는 `turbo.json` 의 `env` 로 넘긴다). 로컬 클러스터는 `scripts/db-local.sh` 가
   띄우고 주소를 찍는다. 그 테스트는 테넌트를 통째로 비우므로 다른 일에 쓰는 DB 를 가리키지 않는다.
 - ⚠ 표를 바꾸면 `supabase/migrations/` 에 새 파일을 더한다. 지난 마이그레이션은 고치지 않는다.
+- ⚠ 「조직의 사람」을 묻는 질의는 뺀 사람(`os.member.removed_at`)을 세지 않는다(`IN_TENANT` · 명부 · 소속). `os.member` 를 새로 읽는 질의를 더하면 같은 조건을 건다(12c).
 - ⚠ 기억의 기본 키는 (저장소, 범위, 경로)다(12b, `20261105900200_channel_access.sql`). 범위 없이 쌓인 지난 기억은 칸의 기본값(`org`)으로 조직 공개가 됐다.
