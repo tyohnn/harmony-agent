@@ -144,17 +144,21 @@ const ledger = (): Ledger =>
     return holder.osPlaygroundLedger;
 };
 
-/** 장부에 이 창의 테넌트(로컬이면 창의 사람까지)가 서 있게 한다. 메모리 장부를 쓰다가 다른 장부로 바꾼 뒤에도 안전하게 부른다 */
+/**
+ * 장부에 로컬 테넌트와 창의 사람이 서 있게 한다. 메모리 장부를 쓰다가 다른 장부로 바꾼 뒤에도 안전하게 부른다.
+ *
+ * ⚠ 로컬이 아닌 조직은 세운 쪽(`installStore` · 조직 만들기)이 이름과 함께 이미 세웠다. 여기서 다시 세우면 그 이름이 번호로 덮이므로
+ *    건드리지 않는다. 템플릿을 다른 조직에 넣을 때 그 조직의 설정으로 커널을 부르는 것이 그 자리다.
+ */
 export const ensureTenant = async (config: KernelConfig): Promise<void> =>
 {
-    const local = config.tenantId === LOCAL_TENANT.id;
-
-    await config.store.ensureTenant({ id: config.tenantId, name: local ? LOCAL_TENANT.name : config.tenantId });
-
-    if (local)
+    if (config.tenantId !== LOCAL_TENANT.id)
     {
-        await config.store.ensureMember(config.tenantId, LOCAL_MEMBER);
+        return;
     }
+
+    await config.store.ensureTenant(LOCAL_TENANT);
+    await config.store.ensureMember(config.tenantId, LOCAL_MEMBER);
 };
 
 export const readConfig = (env: NodeJS.ProcessEnv = process.env, cwd: string = process.cwd()): KernelConfig =>

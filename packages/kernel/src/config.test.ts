@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { readConfig } from "./config";
+import { emptyLedger, memoryStore } from "@os-playground/agents";
+
+import { ensureTenant, readConfig } from "./config";
 
 const base = { PATH: "/usr/bin", HTTPS_PROXY: "http://proxy" };
 
@@ -59,6 +61,18 @@ describe("커널 설정", () =>
     it("모델을 주면 열쇠의 길과 관계없이 그 모델을 쓴다", () =>
     {
         expect(readConfig({ ...base, AI_GATEWAY_API_KEY: "gw", KERNEL_MODEL: "anthropic/claude-haiku-5.5" }, "/").model).toBe("anthropic/claude-haiku-5.5");
+    });
+
+    it("로컬이 아닌 조직의 이름은 번호로 덮지 않는다. 그 조직을 세운 쪽이 정한 이름이다", async () =>
+    {
+        const state = emptyLedger();
+        const store = memoryStore(state);
+        const tenantId = "00000000-0000-4000-8000-0000000000b0";
+
+        await store.ensureTenant({ id: tenantId, name: "나 커피" });
+        await ensureTenant({ ...readConfig({ ...base }, "/"), store, tenantId });
+
+        expect(state.tenants[tenantId]?.name).toBe("나 커피");
     });
 
     it("재생 속도가 숫자가 아니거나 음수면 기본값 4 를 쓴다", () =>
