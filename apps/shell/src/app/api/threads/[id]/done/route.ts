@@ -21,7 +21,7 @@ export const POST = asPerson(async (_request, { params }: { params: Promise<{ id
         case "completed":
             return Response.json({ at: completed.record.closure.at, result: completed.record.closure.result });
         case "not-member":
-            return Response.json({ error: "채널에 참여하면 스레드를 끝낼 수 있어요.", reason: "not-member" }, { status: 403 });
+            return Response.json({ error: "채널에 참여하면 스레드를 완료할 수 있어요.", reason: "not-member" }, { status: 403 });
         case "missing":
         case "invalid":
             return Response.json({ error: "스레드가 없어요." }, { status: 404 });
