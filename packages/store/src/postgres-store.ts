@@ -4,6 +4,7 @@ import { updateOutcome, type Agent, type AgentConfig, type AgentVersion, type In
 import type { RecordingEntry, RecordingHeader } from "@os-playground/session";
 
 import { database, iso } from "./postgres-db";
+import { postgresDrive } from "./postgres-drive";
 import { postgresProjects } from "./postgres-projects";
 import { postgresTeams } from "./postgres-teams";
 
@@ -13,7 +14,7 @@ import { postgresTeams } from "./postgres-teams";
  * ⚠ 커널은 RLS 를 지나지 않는 역할로 붙는다(Supabase 의 service_role, 로컬에서는 소유자). RLS 는 모두 거절이라 표를 읽는 것은
  *    이 서버뿐이고, **누가 무엇을 보는지는 여기서 정한다. 그래서 모든 질의가 tenant_id 로 좁힌다.**
  * ⚠ 여러 표를 함께 바꾸는 연산(정의 고침 · 메모리 쓰기)은 한 트랜잭션이고, 지금 행을 `for update` 로 잡는다(`postgres-db.ts`).
- * ⚠ 연산이 많아 표의 묶음마다 파일을 나눈다(`postgres-projects.ts` · `postgres-teams.ts`). 이 파일은 그 묶음을 모아 포트 하나로 낸다.
+ * ⚠ 연산이 많아 표의 묶음마다 파일을 나눈다(`postgres-projects.ts` · `postgres-teams.ts` · `postgres-drive.ts`). 이 파일은 그 묶음을 모아 포트 하나로 낸다.
  */
 interface SessionRow
 {
@@ -213,6 +214,7 @@ export const postgresStore = (connectionString: string): PostgresStore =>
 
         ...postgresProjects(db),
         ...postgresTeams(db),
+        ...postgresDrive(db),
 
         createAgent: async (tenantId, agent) => transaction(async (client) =>
         {

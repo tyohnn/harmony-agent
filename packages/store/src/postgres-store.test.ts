@@ -99,11 +99,11 @@ describe.skipIf(url === undefined)("Postgres", () =>
 
         await client.end();
 
-        expect(tables.map((table) => table.name)).toEqual(expect.arrayContaining(["team", "team_member", "project_team", "project_invitee"]));
+        expect(tables.map((table) => table.name)).toEqual(expect.arrayContaining(["team", "team_member", "project_team", "project_invitee", "drive_space", "drive_file", "drive_file_version"]));
         expect(tables.filter((table) => !table.secured || !table.denies || table.anon || table.authenticated || !table.server).map((table) => table.name)).toEqual([]);
     });
 
-    it("덧붙이기만 하는 표는 고치지 못한다", async () =>
+    it("덧붙이기만 하는 표(세션의 사건 · 드라이브 파일의 판)는 고치지 못한다", async () =>
     {
         const store = await fresh();
         const tenantId = "00000000-0000-4000-8000-0000000000e1";
@@ -118,9 +118,15 @@ describe.skipIf(url === undefined)("Postgres", () =>
         await client.connect();
 
         const update = await client.query("update os.session_event set entry = '{}' where session_id = $1", [id]).then(() => "updated", (error: Error) => error.message);
+        const space = await store.ensureSpace(tenantId, { id: crypto.randomUUID(), scope: { kind: "org" }, createdAt: "2026-11-05T00:00:00.000Z" });
+
+        await store.writeDriveFile(tenantId, space?.id ?? "", { id: crypto.randomUUID(), path: "a.md", content: "판", author: { type: "user_actor", userId: "u" }, now: "2026-11-05T00:00:01.000Z" });
+
+        const rewrite = await client.query("update os.drive_file_version set content = '고친 판' where space_id = $1", [space?.id]).then(() => "updated", (error: Error) => error.message);
 
         await client.end();
 
         expect(update).toMatch(/덧붙이기만 하는 표/);
+        expect(rewrite).toMatch(/덧붙이기만 하는 표/);
     });
 });

@@ -1,11 +1,12 @@
 import type { RecordingEntry, RecordingHeader } from "@os-playground/session";
 
 import type { Agent, AgentConfig, AgentVersion } from "./definition";
+import type { DriveEntry, DriveFile, DriveSpace, FileAuthor, FileVersion, SpaceScope } from "./drive";
 import type { Memory, MemoryActor, MemoryStore, MemoryVersion } from "./memory";
 import type { Actor, Member, ProjectStaffing, Team } from "./team";
 
 /**
- * 장부의 포트. 커널이 세션 · 사건 · 프로젝트 · 정의 · 인스턴스 · 메모리, 그리고 조직의 사람 · 팀을 읽고 쓰는 연산이다.
+ * 장부의 포트. 커널이 세션 · 사건 · 프로젝트 · 정의 · 인스턴스 · 메모리, 그리고 조직의 사람 · 팀 · 드라이브를 읽고 쓰는 연산이다.
  *
  * ⚠ **연산마다 메서드 하나다.** 구현은 셋이다: 메모리(`memoryStore`, 테스트의 기준), 파일(`.sessions/`, DB 없이 도는 개발),
  *    Postgres(Supabase). 계약 테스트 한 벌(`./contract`)이 셋을 함께 잰다.
@@ -140,6 +141,23 @@ export interface Store
     removeTeamMember(tenantId: string, teamId: string, member: Actor): Promise<Team | undefined>;
     /** 팀장을 정하거나 비운다(`null`). 그 팀의 에이전트 팀원이 아니면 `undefined` 다 */
     setTeamLead(tenantId: string, teamId: string, instanceId: string | null): Promise<Team | undefined>;
+
+    /** 그 범위의 공간을 세운다. 이미 있으면 있던 공간을 돌려준다. 그 테넌트에 없는 팀이나 프로젝트면 `undefined` 다 */
+    ensureSpace(tenantId: string, space: { readonly id: string; readonly scope: SpaceScope; readonly createdAt: string }): Promise<DriveSpace | undefined>;
+    getSpace(tenantId: string, scope: SpaceScope): Promise<DriveSpace | undefined>;
+    /** 공간의 지금 파일. 경로 차례이고 내용은 싣지 않는다 */
+    listDriveFiles(tenantId: string, spaceId: string): Promise<ReadonlyArray<DriveEntry>>;
+    readDriveFile(tenantId: string, spaceId: string, path: string): Promise<DriveFile | undefined>;
+    /**
+     * 쓰거나(`content`) 지운다(`null`). 판 번호가 하나 오른 판을 돌려준다. 바뀐 것이 없으면 `unchanged`, 기준 판(`baseVersion`,
+     * 처음 쓰는 파일은 0)이 지금 판과 다르면 같은 내용이어도 `conflict`, 그 테넌트에 없는 공간이면 `undefined` 다.
+     */
+    writeDriveFile(
+        tenantId: string,
+        spaceId: string,
+        change: { readonly id: string; readonly path: string; readonly content: string | null; readonly author: FileAuthor; readonly now: string; readonly baseVersion?: number },
+    ): Promise<FileVersion | "unchanged" | "conflict" | undefined>;
+    driveFileVersions(tenantId: string, spaceId: string, path: string): Promise<ReadonlyArray<FileVersion>>;
 
     createAgent(tenantId: string, agent: { readonly id: string; readonly config: AgentConfig; readonly now: string }): Promise<Agent>;
     /** 바꾸면 새 버전을, 바뀐 것이 없으면 지금을, 버전이 어긋나면 `conflict` 를 돌려준다 */

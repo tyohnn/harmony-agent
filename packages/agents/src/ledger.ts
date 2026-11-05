@@ -1,6 +1,7 @@
 import type { RecordingEntry } from "@os-playground/session";
 
 import type { Agent, AgentVersion } from "./definition";
+import type { DriveFile, DriveSpace, FileVersion } from "./drive";
 import type { Memory, MemoryStore, MemoryVersion } from "./memory";
 import type { Instance, Project, SessionRecord, Tenant } from "./store";
 import type { Actor, Invitee, Member, Team } from "./team";
@@ -35,6 +36,11 @@ export interface LedgerState
     projectTeams: Record<string, Array<string>>;
     /** 프로젝트마다 따로 초대한 이 */
     invitees: Record<string, Array<Invitee>>;
+    spaces: Record<string, DriveSpace>;
+    /** 공간마다 경로로. 지금 파일만 둔다 */
+    driveFiles: Record<string, Record<string, DriveFile>>;
+    /** 공간마다 쌓인 판 */
+    driveLog: Record<string, Array<FileVersion>>;
 }
 
 export interface LedgerHooks
@@ -59,6 +65,9 @@ export const emptyLedger = (): LedgerState => ({
     teams: {},
     projectTeams: {},
     invitees: {},
+    spaces: {},
+    driveFiles: {},
+    driveLog: {},
 });
 
 /** 표에서 번호로 찾되 그 테넌트의 행만 돌려준다. 다른 테넌트의 행은 없는 것으로 답한다 */
