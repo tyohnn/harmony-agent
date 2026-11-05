@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { decodeManifest, hasPermission, type AppManifest } from "./manifest";
+import { decodeManifest, hasPermission, validAppId, type AppManifest } from "./manifest";
 
 const sample = {
     id: "sample-todo",
@@ -37,6 +37,8 @@ describe("앱 매니페스트", () =>
     {
         expect(decodeManifest({ ...sample, id: "Sample_Todo" })).toEqual({ ok: false, reason: "앱 번호는 영문 소문자로 시작하고 소문자 · 숫자 · 하이픈만 써요." });
         expect(decodeManifest({ ...sample, id: "a" }).ok).toBe(false);
+        expect(["search-console", "cms"].every(validAppId)).toBe(true);
+        expect(["Sample_Todo", "a", "double--dash", "9lives"].some(validAppId)).toBe(false);
     });
 
     it("서버와 웹훅의 주소는 http 나 https 여야 한다", () =>

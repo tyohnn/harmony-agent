@@ -55,6 +55,9 @@ export type ManifestResult =
 
 const ID = /^[a-z][a-z0-9-]{1,39}$/;
 
+/** 앱 번호로 쓸 수 있는가. 영문 소문자로 시작하고 소문자 · 숫자 · 하이픈만 쓰며 하이픈을 겹쳐 쓰지 않는다. 팀 템플릿의 필요한 앱도 이 규칙을 따른다 */
+export const validAppId = (id: string): boolean => ID.test(id) && !id.includes("--");
+
 const WEB = /^https?:\/\/[^\s/]+/;
 
 const decode = Schema.decodeUnknownOption(AppManifest);
@@ -76,7 +79,7 @@ export const decodeManifest = (input: unknown): ManifestResult =>
 
     const manifest = decoded.value;
 
-    if (!ID.test(manifest.id) || manifest.id.includes("--"))
+    if (!validAppId(manifest.id))
     {
         return { ok: false, reason: "앱 번호는 영문 소문자로 시작하고 소문자 · 숫자 · 하이픈만 써요." };
     }
