@@ -3,8 +3,10 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { blankConfig } from "@os-playground/agents";
 import type { SessionEvent } from "@os-playground/session";
 
-import { channelFeed, postToChannel, replyInThread } from "./channels";
-import { channelInfo, openThreadFor } from "./channel-context";
+import { callIntoThread, channelFeed, postToChannel, replyInThread } from "./channels";
+import { channelInfo, openThreadFor, threadLines } from "./channel-context";
+import { sendToDay } from "./channel-session";
+import { DAILY_TEXT } from "./channel-wake";
 import { LOCAL_USER, type KernelConfig } from "./config";
 import { writeDriveFile } from "./drive";
 import { createAgent, hire } from "./instances";
@@ -163,5 +165,88 @@ describe("스레드 세션의 브리핑", () =>
 
         expect(briefings(await settled(unstaffed.kind === "posted" ? unstaffed.sessionId ?? "" : ""))).toEqual([]);
         expect(briefings(await settled(legacy))).toEqual([]);
+    });
+});
+
+describe("코디네이터가 전한 말과 채널 세션의 브리핑(10c-4)", () =>
+{
+    const day = "2026-11-05";
+    let rootId = "";
+    let research = "";
+    let daySessionId = "";
+
+    it("코디네이터가 스레드에 전한 말로 이어진 차례에는 누가 전했는지 · 돌려줄 길 · 사슬을 싣고, 그 말은 스레드에 코디네이터가 전한 말로 선다", async () =>
+    {
+        const posted = await postToChannel({ kind: "team", teamId }, { text: ASK }, config);
+
+        rootId = posted.kind === "posted" ? posted.id : "";
+        research = posted.kind === "posted" ? posted.sessionId ?? "" : "";
+        await settled(research);
+
+        const relay = { via: "thread.send", from: { instanceId: cast.lead, name: "팀장" }, sessionId: "s-day", origin: "s-copy#0", hops: 2 } as const;
+        const sent = await callIntoThread(rootId, cast.research, { text: "근거 자료를 붙여 줘", relay }, config);
+        const [, relayed] = briefings(await settled(research, 2));
+        const info = await channelInfo({ kind: "team", teamId }, config);
+        const root = await config.store.getChannelMessage(config.tenantId, rootId);
+        const lines = info === undefined || root === undefined ? [] : await threadLines(root, info, config);
+
+        expect(sent).toEqual({ kind: "continued", sessionId: research });
+        expect(relayed?.mode).toBe("delta");
+        expect(relayed?.text).toContain("- 보낸 이: 팀장(코디네이터, 채널 세션에서 mcp__os__thread_send)");
+        expect(relayed?.text).toContain("이 말에서 1번 더 전할 수 있다");
+        expect(lines.find((line) => line.text === "근거 자료를 붙여 줘")).toMatchObject({ who: "팀장", role: "relay" });
+    });
+
+    it("코디네이터의 채널 세션의 첫 차례는 채널 · 캔버스 · 요약 · 그날 일지 · 받은 말(보낸 이와 그 스레드의 제목 · 번호 · 되돌려 보낼 값)을 싣는다", async () =>
+    {
+        const info = await channelInfo({ kind: "team", teamId }, config);
+        const me = { type: "user_actor", userId: LOCAL_USER.id } as const;
+
+        await writeDriveFile({ kind: "team", teamId }, { path: `.channel/요약/${day}.md`, content: `# ${day} 채널 일지\n\n- 14:00 [가을 캠핑 시장을 조사해 줘](/teams/${teamId}?thread=${rootId}) · 조사\n` }, me, config);
+
+        const relay = { via: "coordinator.send", from: { instanceId: cast.research, name: "조사" }, sessionId: research, threadId: rootId, origin: "s-copy#0", hops: 1 } as const;
+        const sent = info === undefined ? undefined : await sendToDay(info, day, { text: "근거 자료가 더 필요해요", relay }, config);
+
+        daySessionId = sent === undefined || sent.kind === "missing" ? "" : sent.sessionId;
+
+        const events = await settled(daySessionId);
+        const [briefing] = briefings(events);
+
+        expect(events.map((event) => event.kind).slice(0, 2)).toEqual(["user.said", "channel.briefed"]);
+        expect(briefing?.mode).toBe("day");
+        expect(briefing?.text).toContain(`채널 「마케팅」의 ${day} 채널 세션이다`);
+        expect(briefing?.text).toContain("너는 이 채널의 코디네이터 「팀장」다");
+        expect(briefing?.text).toContain("목표: 20대 캠퍼");
+        expect(briefing?.text).toContain("- 시장 조사");
+        expect(briefing?.text).toContain(`- 14:00 [가을 캠핑 시장을 조사해 줘](/teams/${teamId}?thread=${rootId}) · 조사`);
+        expect(briefing?.text).toContain(`- 보낸 이: 조사(스레드 「가을 캠핑 시장을 조사해 줘」, thread=${rootId}, mcp__os__coordinator_send)`);
+        expect(briefing?.text).toContain(`- 되돌려 보내기: mcp__os__thread_send 에 channel=team:${teamId}, thread=${rootId}, member=조사 를 준다`);
+    });
+
+    it("채널 세션의 다음 차례는 받은 말만 싣고, 하루 끝 정리의 차례는 그날 일지를 다시 싣는다", async () =>
+    {
+        const info = await channelInfo({ kind: "team", teamId }, config);
+        const relay = { via: "coordinator.send", from: { instanceId: cast.copy, name: "카피" }, sessionId: "s-copy", origin: "s-copy#1", hops: 1 } as const;
+
+        if (info !== undefined)
+        {
+            await sendToDay(info, day, { text: "카피 초안을 봐 주세요", relay }, config);
+        }
+
+        const [, later] = briefings(await settled(daySessionId, 2));
+
+        if (info !== undefined)
+        {
+            await sendToDay(info, day, { text: DAILY_TEXT }, config);
+        }
+
+        const [, , closing] = briefings(await settled(daySessionId, 3));
+
+        expect(later?.text).toContain("- 보낸 이: 카피(mcp__os__coordinator_send)");
+        expect(later?.text).not.toContain("## 채널 요약");
+        expect(later?.text).not.toContain("## 그날 일지");
+        expect(closing?.text).toContain("채널 「마케팅」의 하루가 끝났다");
+        expect(closing?.text).toContain(`## 그날 일지(.channel/요약/${day}.md)\n- 14:00`);
+        expect(closing?.text).not.toContain("## 받은 말");
     });
 });

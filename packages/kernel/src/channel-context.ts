@@ -156,7 +156,7 @@ export const delegatedBy = (root: ChannelMessage, info: ChannelInfo, instanceId:
         : undefined;
 };
 
-/** 세션 하나에 선 스레드의 말. 사람의 말(코디네이터가 연 스레드의 첫 말은 위임장)과 차례마다의 마지막 답이다 */
+/** 세션 하나에 선 스레드의 말. 사람의 말(코디네이터가 연 스레드의 첫 말은 위임장, 코디네이터가 전한 말은 그 이의 말)과 차례마다의 마지막 답이다 */
 export const sessionLines = (timeline: Timeline, root: ChannelMessage, info: ChannelInfo): ReadonlyArray<ThreadLine> =>
 {
     const instanceId = timeline.record.instanceId;
@@ -172,6 +172,12 @@ export const sessionLines = (timeline: Timeline, root: ChannelMessage, info: Cha
             const first = said === 0;
 
             said += 1;
+
+            // ⚠ 코디네이터가 전한 말(10c-4)은 사람의 말이 아니라 전한 이의 말로 선다. 새 스레드를 열며 보낸 말은 위임장이다
+            if (event.relay !== undefined)
+            {
+                return [{ at: iso(timeline, at), who: event.relay.from.name, role: event.relay.via === "thread.open" ? "coordinator" : "relay", text: event.text, sessionId: timeline.record.id }];
+            }
 
             if (first && delegator !== undefined)
             {
