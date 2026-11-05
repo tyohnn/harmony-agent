@@ -58,7 +58,7 @@ const bodyOf = async (request: IncomingMessage): Promise<unknown> =>
 
 const mcp = (): Server =>
 {
-    const app = new Server({ name: "cards", version: "0" }, { capabilities: { tools: {}, events: {} } });
+    const app = new Server({ name: "cards", version: "0" }, { capabilities: { tools: {}, extensions: { "io.modelcontextprotocol/events": {} } } });
 
     app.setRequestHandler(ListToolsRequestSchema, async () => ({
         tools: [

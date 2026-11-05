@@ -349,7 +349,7 @@ export interface AppConnection extends ConnectionView
 /**
  * 화면의 연결 상태. 금고에 줄이 없으면 앱 서버를 한 번 두드려 지켜지는 서버인지 본다.
  *
- * ⚠ 서버에 닿지 않으면 지켜지지 않는 것으로 답한다. 연결하기를 눌러도 발견에서 멈추기 때문이다.
+ * ⚠ 서버에 닿지 않으면 지켜지지 않는 것으로 답한다. 연결하기를 눌러도 발견에서 멈추기 때문이다. 키를 받는 커넥터(7c-1)는 두드리지 않고 지켜지는 것으로 답한다.
  */
 export const appConnection = async (app: AppManifest, config: KernelConfig): Promise<AppConnection> =>
 {
@@ -361,5 +361,6 @@ export const appConnection = async (app: AppManifest, config: KernelConfig): Pro
         return { ...view, protected: true, methods };
     }
 
-    return { ...view, protected: (await probe(app.server.url)).status === 401, methods };
+    // ⚠ 키를 받는 커넥터는 두드리지 않고 지켜지는 것으로 본다. 서버에 닿지 않아도 사람이 키를 넣을 자리가 서야 한다
+    return { ...view, protected: methods.includes("api_key") || (await probe(app.server.url)).status === 401, methods };
 };
