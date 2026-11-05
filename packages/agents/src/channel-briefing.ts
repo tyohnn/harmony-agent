@@ -74,7 +74,7 @@ export interface BriefingInput
 
 export interface Briefing
 {
-    readonly mode: "first" | "delta" | "day";
+    readonly mode: "first" | "delta" | "day" | "channel";
     readonly text: string;
     readonly tokens: number;
     /** 상한 때문에 뺀 것. 사람이 읽는 말이다 */
@@ -98,7 +98,7 @@ const TOOL_NOTES: Readonly<Record<string, string>> = {
     mcp__os__drive_read: "캔버스 · 요약 · 일지 · 채널 공간의 파일을 연다",
     mcp__os__thread_open: "팀원에게 위임장을 쓰고 스레드를 연다",
     mcp__os__thread_send: "이미 있는 스레드의 에이전트에게 말을 전한다",
-    mcp__os__coordinator_send: "코디네이터에게 말을 전한다. 그날 코디네이터의 채널 세션에 닿는다",
+    mcp__os__coordinator_send: "코디네이터에게 말을 전한다. 코디네이터의 채널 세션에 닿는다",
     mcp__os__summary_update: "채널 요약을 고쳐 쓴다",
     mcp__os__inbox_report: "사람의 받은편지함에 보고한다",
 };
@@ -147,7 +147,7 @@ const lineText = (line: ThreadLine, timezone: string): Clipped =>
     return { text: `- ${stamp(line.at, timezone)} ${roleLabel(line)}: ${body.text}${body.clipped ? " …(뒷부분 줄임)" : ""}`, clipped: body.clipped };
 };
 
-const toolsNote = (tools: ReadonlyArray<string>): string =>
+export const toolsNote = (tools: ReadonlyArray<string>): string =>
 {
     const listed = tools.filter((name) => name !== "mcp__os__drive_write");
 
@@ -196,7 +196,7 @@ const threadSection = (root: ThreadLine | undefined, lines: ReadonlyArray<Thread
     return { text: body.join("\n"), cut };
 };
 
-const channelSection = (channel: BriefingChannel): string =>
+export const channelSection = (channel: BriefingChannel): string =>
 {
     const members = channel.members.slice(0, MEMBER_LIMIT).join(" · ");
     const more = channel.members.length > MEMBER_LIMIT ? ` 외 ${channel.members.length - MEMBER_LIMIT}` : "";
@@ -209,7 +209,7 @@ const channelSection = (channel: BriefingChannel): string =>
     ].join("\n");
 };
 
-const docSection = (title: string, content: string | undefined, share: number, cutName: string): { readonly text: string; readonly cut: ReadonlyArray<string> } =>
+export const docSection = (title: string, content: string | undefined, share: number, cutName: string): { readonly text: string; readonly cut: ReadonlyArray<string> } =>
 {
     if (content === undefined || content.trim() === "")
     {
@@ -224,7 +224,7 @@ const docSection = (title: string, content: string | undefined, share: number, c
         : { text: `## ${title}\n${kept.text}`, cut: [] };
 };
 
-const wrap = (parts: ReadonlyArray<string>, cut: ReadonlyArray<string>): string =>
+export const wrap = (parts: ReadonlyArray<string>, cut: ReadonlyArray<string>): string =>
     [
         "<channel-briefing>",
         ...parts.filter((part) => part !== ""),
@@ -233,7 +233,7 @@ const wrap = (parts: ReadonlyArray<string>, cut: ReadonlyArray<string>): string 
     ].join("\n\n");
 
 /** 사슬의 한 줄. 몇 번째로 전한 말이고 이 말에서 몇 번 더 전할 수 있는지다 */
-const chainLine = (hops: number): string =>
+export const chainLine = (hops: number): string =>
 {
     const left = RELAY_LIMIT - hops;
 
@@ -314,7 +314,7 @@ export interface DayBriefingInput
 }
 
 /** 그날 일지의 줄(`- ` 로 시작하는 줄)을 몫 안에서 최근 것부터 고른다 */
-const digestSection = (day: string, digest: string | undefined): { readonly text: string; readonly cut: ReadonlyArray<string> } =>
+export const digestSection = (day: string, digest: string | undefined): { readonly text: string; readonly cut: ReadonlyArray<string> } =>
 {
     const title = `## 그날 일지(${digestPath(day)})`;
     const lines = (digest ?? "").split("\n").filter((line) => line.startsWith("- "));
