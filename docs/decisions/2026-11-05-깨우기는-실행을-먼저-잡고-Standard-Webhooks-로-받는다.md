@@ -4,7 +4,7 @@
 - 근거: 8단계(깨우기) 계획, Managed Agents 의 예약 배포 문서(`platform.claude.com/docs/en/managed-agents/scheduled-deployments`)와
   웹훅 문서, 리드의 조율(「들어오는 웹훅은 Standard Webhooks 로 받고, 사건을 배포로 보내는 길은 인증과 따로 둔다」)
 - 자리: `packages/agents/src/cron.ts` · `deployment.ts` · `packages/kernel/src/wake.ts` · `hooks.ts` · `outbound.ts` ·
-  `supabase/migrations/20261105000005_deployment_wake.sql` · `apps/shell/src/app/api/deployments/**`
+  `supabase/migrations/20261105100200_deployment_wake.sql` · `apps/shell/src/app/api/deployments/**`
 
 ## 무엇을 정했나
 
