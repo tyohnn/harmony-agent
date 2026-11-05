@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { defineConfig, devices } from "@playwright/test";
 
 import { E2E_PORT, SAMPLE_APP_PORT, SAMPLE_APP_URL } from "./e2e/ports";
+import { E2E_CRON_SECRET } from "./e2e/secrets";
 
 /**
  * e2e 는 프로덕션 빌드 하나를 3801 에 띄우고 그 위에서 돈다.
@@ -16,6 +17,7 @@ import { E2E_PORT, SAMPLE_APP_PORT, SAMPLE_APP_URL } from "./e2e/ports";
  * ⚠ 본보기 앱(`examples/sample-app`)을 함께 띄운다. 설치한 앱의 목록은 포트마다 임시 파일에 두고(`KERNEL_APPS`), 앱이 읽기
  *    API 를 부를 창의 주소를 `OS_PUBLIC_URL` 로 넘긴다.
  * ⚠ 프로덕션 빌드는 금고의 열쇠가 없으면 금고를 닫는다(7b-2). e2e 만 쓰는 고정 열쇠를 `KERNEL_VAULT_KEY` 로 넘긴다.
+ * ⚠ 시계 창구(`/api/cron/tick`)는 `CRON_SECRET` 이 없으면 늘 거절한다. e2e 만 쓰는 값을 넘긴다(`e2e/secrets.ts`).
  */
 const PORT = E2E_PORT;
 /** e2e 만 쓰는 금고의 열쇠(32바이트). 실제 열쇠가 아니다 */
@@ -76,6 +78,7 @@ export default defineConfig({
                 KERNEL_APPS: join(tmpdir(), "os-playground-e2e", `apps-${PORT}.json`),
                 OS_PUBLIC_URL: URL,
                 KERNEL_VAULT_KEY: E2E_VAULT_KEY,
+                CRON_SECRET: E2E_CRON_SECRET,
             },
         },
     ],
