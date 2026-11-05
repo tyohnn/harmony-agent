@@ -80,6 +80,17 @@ describe("템플릿 버전의 차이", () =>
         });
     });
 
+    it("이름과 설명이 바뀌면 바뀐 칸을 주고, 설명을 비우거나 처음 적어도 바뀐 것이다", () =>
+    {
+        const { description: _description, ...undescribed } = SEO_GEO_TEAM;
+
+        expect(diffTemplates(SEO_GEO_TEAM, SEO_GEO_TEAM).general).toEqual([]);
+        expect(diffTemplates(SEO_GEO_TEAM, { ...SEO_GEO_TEAM, description: "매주 글 세 편을 내는 팀" }).general).toEqual(["description"]);
+        expect(diffTemplates(SEO_GEO_TEAM, { ...SEO_GEO_TEAM, name: "콘텐츠 팀", description: "매주 글 세 편을 내는 팀" }).general).toEqual(["name", "description"]);
+        expect(diffTemplates(undescribed, SEO_GEO_TEAM).general).toEqual(["description"]);
+        expect(isEmptyDiff(diffTemplates(SEO_GEO_TEAM, { ...SEO_GEO_TEAM, description: "매주 글 세 편을 내는 팀" }))).toBe(false);
+    });
+
     it("필요한 앱 · 승인 자리 · 채울 칸의 더하고 빼고 바뀐 것도 준다. 넣은 조직이 새로 설치하거나 채울 것이다", () =>
     {
         const diff = diffTemplates(SEO_GEO_TEAM, v2);

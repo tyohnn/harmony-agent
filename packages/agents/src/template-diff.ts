@@ -9,6 +9,7 @@ import type { Template, TemplateMember, TemplateSchedule } from "./template";
  * ⚠ 정의는 칸의 차례와 비운 칸을 빼고 견준다(`sameJson`). 정의의 판 번호는 견주지 않는다. 판 번호는 뽑아 온 출처일 뿐이고,
  *    설정이 같으면 같은 팀원이다.
  * ⚠ 프로젝트 일정은 한 팀원에게 여럿일 수 있어 팀원 · cron · 시간대를 함께 열쇠로 쓴다. 말만 바뀌면 바뀐 것이다.
+ * ⚠ 이름과 설명은 바뀐 칸의 이름만 준다(`general`). 넣은 팀의 일하는 방식은 바꾸지 않지만, 판 내력에서 그 판이 무엇을 고쳤는지 보인다.
  */
 export interface KeyedChanges
 {
@@ -19,8 +20,12 @@ export interface KeyedChanges
 
 export type MemberField = "role" | "agent" | "initialMessage" | "budgetUsd";
 
+export type GeneralField = "name" | "description";
+
 export interface TemplateDiff
 {
+    /** 바뀐 이름 · 설명 */
+    readonly general: ReadonlyArray<GeneralField>;
     readonly members: { readonly added: ReadonlyArray<string>; readonly removed: ReadonlyArray<string>; readonly changed: ReadonlyArray<{ readonly key: string; readonly fields: ReadonlyArray<MemberField> }> };
     /** 팀장이 바뀌었을 때만 선다 */
     readonly lead?: { readonly before?: string; readonly after?: string };
@@ -54,6 +59,8 @@ const MEMBER_FIELDS: ReadonlyArray<MemberField> = ["role", "agent", "initialMess
 
 const changedFields = (before: TemplateMember, after: TemplateMember): ReadonlyArray<MemberField> => MEMBER_FIELDS.filter((field) => !sameJson(before[field], after[field]));
 
+const GENERAL_FIELDS: ReadonlyArray<GeneralField> = ["name", "description"];
+
 const projectScheduleKey = (schedule: TemplateSchedule): string => `${schedule.member} ${schedule.expression} ${schedule.timezone}`;
 
 export const diffTemplates = (before: Template, after: Template): TemplateDiff =>
@@ -62,6 +69,7 @@ export const diffTemplates = (before: Template, after: Template): TemplateDiff =
     const previous = new Map(before.members.map((member) => [member.key, member] as const));
 
     return {
+        general: GENERAL_FIELDS.filter((field) => before[field] !== after[field]),
         members: {
             added: members.added,
             removed: members.removed,
@@ -92,7 +100,8 @@ const quiet = (changes: KeyedChanges): boolean => changes.added.length === 0 && 
 
 /** 차이가 하나도 없는가. 올리기 화면이 「바뀐 것이 없어요」를 고른다 */
 export const isEmptyDiff = (diff: TemplateDiff): boolean =>
-    diff.members.added.length === 0 && diff.members.removed.length === 0 && diff.members.changed.length === 0
+    diff.general.length === 0
+    && diff.members.added.length === 0 && diff.members.removed.length === 0 && diff.members.changed.length === 0
     && diff.lead === undefined
     && [diff.schedules, diff.space, diff.project.folders, diff.project.files, diff.project.schedules, diff.apps, diff.approvals, diff.variables].every(quiet)
     && !diff.project.firstMessage;

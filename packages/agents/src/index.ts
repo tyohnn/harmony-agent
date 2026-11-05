@@ -21,7 +21,7 @@ export type { Placeholder, Rendered, TemplateValues } from "./template-render";
 export { introductionsOf, planInjection } from "./template-plan";
 export type { InjectionInput, InjectionPlan, InstalledApp, Introduction, MissingApp, PlannedMember } from "./template-plan";
 export { diffTemplates, isEmptyDiff } from "./template-diff";
-export type { KeyedChanges, MemberField, TemplateDiff } from "./template-diff";
+export type { GeneralField, KeyedChanges, MemberField, TemplateDiff } from "./template-diff";
 export { emptyLedger } from "./ledger";
 export type { LedgerHooks, LedgerState } from "./ledger";
 export { memoryStore } from "./memory-store";
