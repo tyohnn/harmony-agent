@@ -110,7 +110,7 @@
 | 공유는 링크 복사뿐이고, 아티팩트 · 예약됨 · 사용자 지정은 빈 화면이다. 환경은 로컬(sample-todo · main)로 고정되어 있다 | 화면 사진을 받은 뒤 |
 | 받아쓰기는 브라우저의 음성 인식(Web Speech API)이다 | 실물이 무엇을 쓰는지 모른다 |
 | 「설명으로 만들기」는 설명을 이름 · 설명 · 프롬프트로 옮길 뿐이다. Console 은 모델이 초안을 짓는다 | 실물 열쇠가 생기면 모델이 초안을 짓게 한다 |
-| MCP 서버의 「연결」(OAuth)과 자격 증명 보관소가 없다. 도구 수도 세지 않는다 | 7b(아래 「7b 로 미룬 것」) |
+| 원격 앱의 「연결하기」(OAuth)는 앱 목록과 띄우지 못한 앱 화면에 선다. 세션 레일의 커넥터는 SDK 가 알린 상태만 보이고 도구 수를 세지 않는다 | 실물의 커넥터 화면 사진을 받은 뒤(아래 「7b-2」) |
 | 앱 화면은 앱마다 다른 하위 도메인(`<이름>.sandbox.localhost`)의 샌드박스 프록시 안에 선다. Claude 는 `{hash}.claudemcpcontent.com`, ChatGPT 는 `web-sandbox.oaiusercontent.com` 이나 `ui.domain` 에서 지은 출처를 쓴다 | 7b-1 에서 지었다(아래 「7b-1」). 다른 브라우저가 `*.localhost` 를 푸는지는 재지 않았다 |
 | `window.openai.callTool` 의 답 모양이 OpenAI 문서에 없다. CallToolResult(`content` · `structuredContent` · `_meta`)에 글 블록을 이은 `result` 를 더해 돌려준다 | 추측. ChatGPT 에서 화면을 띄워 본 뒤 맞춘다 |
 | 앱 화면을 둘러싼 창의 글(「여기로 돌리기」 · 「크게 보는 중이에요」 · 「작은 창」)과, 크게 보기가 대화 칸만 덮고 입력칸은 남는 자리는 추측이다 | Claude 앱의 화면 사진을 받은 뒤 |
@@ -176,7 +176,7 @@ Managed Agents 를 불러 보지는 않았습니다.
 
 | 미룬 것 | 지금 |
 |---|---|
-| 원격 MCP 서버의 OAuth 2.1(연결 · 토큰 갱신 · 자격 증명 보관소) | 7b-2. 매니페스트의 서버 주소로 인증 없이 붙는다 |
+| 원격 MCP 서버의 OAuth 2.1(연결 · 토큰 갱신 · 자격 증명 보관소) | 7b-2 에서 지었다(아래 「7b-2」) |
 | 화면의 다른 출처 · `ui.domain` · `widgetDomain` · iframe 의 `allow` | 7b-1 에서 지었다 |
 | ChatGPT 의 파일 API(`fileParams` · `uploadFile` · `selectFiles` · `getFileDownloadUrl`) | 7b-1 에서 지었다 |
 | `requestModal` | 7b-1 에서 지었다 |
@@ -190,7 +190,7 @@ Managed Agents 를 불러 보지는 않았습니다.
 | 나가는 웹훅의 서명과 재시도 | 그대로 |
 | 8단계의 배포 사건을 앱 웹훅으로 잇기 | 그대로 |
 | 화면이 부른 도구를 장부에 남기기 | 그대로. 파일만 `app.file` 사건으로 남는다 |
-| MCP 2026-07-28 의 상태 없는 프로토콜 | 7b-2 |
+| MCP 2026-07-28 의 상태 없는 프로토콜 | 7b-2 에서 커널의 클라이언트가 먼저 묻고 옛 서버로 돌아간다. 본보기 앱은 아직 2025-11-25 서버다 |
 | `ui/resource-teardown` 의 답을 기다렸다가 내리기 | 그대로 |
 
 ## 7b-1: 화면을 ChatGPT · Claude 처럼
@@ -385,6 +385,58 @@ MCP 서버에 붙여 보지는 않았고, 본보기 앱이 문서의 모양대�
 | 소개 글 | 「안녕하세요, (역할)을 맡은 (이름)이에요. 이 팀의 팀장이에요.」 다음 줄에 「하는 일: (설명을 접은 한 줄)」. 이름과 역할이 같으면 「안녕하세요, (이름)이에요.」 | Block 의 Buzz 에서 기본 에이전트가 환영 채널에 자기를 소개한다(조사). 실제 글은 보지 못했다 |
 | 팀 설정 | 머리에 「이 팀으로 템플릿 만들기」. 템플릿으로 만든 팀이면 「(템플릿) vN 템플릿에서 넣은 팀이에요.」 띠와 「템플릿으로 프로젝트 열기」 | 지시 |
 
+## 7b-2: 원격 앱의 OAuth 와 MCP 2026-07-28
+
+원격 앱 서버를 OAuth 2.1 로 잇는 클라이언트와 자격 증명 금고, 그리고 2026-07-28 프로토콜을 지으려고 명세와 npm 의 SDK 를 읽었습니다
+(2026-11-05). 실물 인가 서버(GitHub · Linear 등)나 실물 클로드 코드에 붙여 보지는 않았고, 본보기 앱의 시험용 인가 서버(`examples/sample-app/oauth.mjs`)와
+커널 테스트의 시험 앱 서버(`packages/kernel/src/testing/oauth-app.ts`)로 쟀습니다. 결정은
+`docs/decisions/2026-11-05-원격-앱의-OAuth-와-자격-증명-금고와-MCP-2026-07-28.md` 에 있습니다.
+
+### 명세가 요구하는 것과 한 것
+
+| 명세(클라이언트 쪽) | 한 것 | 근거 |
+|---|---|---|
+| PRM(RFC 9728)으로 인가 서버를 찾는다. `WWW-Authenticate` 의 `resource_metadata` 를 먼저 쓰고, 없으면 경로를 끼운 주소 → 뿌리 주소 차례로 만든다(MUST) | 같다. 머리의 주소가 https 도 루프백도 아니면 버린다 | 문서(「Authorization Server Discovery」) |
+| PRM 의 `resource` 가 요청한 자원과 같아야 한다 | 같거나 같은 출처에서 경로가 마디 단위로 앞을 이룰 때 받는다. 그 `resource` 를 인가 · 토큰 요청에 싣는다 | 문서(RFC 9728 §3.3) · 추측(앞을 이루는 자원을 받는 것은 SDK 2.x 의 `checkResourceAllowed` 와 같게 했다) |
+| 인가 서버 메타데이터를 OAuth · OIDC 의 주소 셋(경로가 없으면 둘) 차례로 읽고, `issuer` 가 글자 그대로 같지 않으면 쓰지 않는다(MUST) | 같다. 검사를 지나지 못한 문서가 나오면 다음 주소로 건너가지 않고 멈춘다 | 문서 |
+| `code_challenge_methods_supported` 가 없으면 멈추고, S256 을 쓴다(MUST) | `S256` 이 없으면 멈춘다(`plain` 만 있어도 멈춘다) | 문서(「Authorization Code Protection」) |
+| 인가 서버의 끝점은 https, 콜백은 localhost 이거나 https(MUST) | 끝점은 https 이거나 루프백(localhost · 127.0.0.1 · [::1])만 받는다. 루프백은 시험용 인가 서버 때문에 둔 예외다 | 문서(「Communication Security」) |
+| 등록은 미리 받은 번호 → CIMD → 동적 등록 → 사람에게 묻기(SHOULD). CIMD 의 `client_id` 는 경로가 있는 https 주소(MUST) | 매니페스트의 `oauth.clientId` → CIMD(창이 https 일 때) → 동적 등록. 없으면 「미리 받은 번호를 넣어 주세요」로 끝난다 | 문서(「Client Registration」) |
+| 동적 등록은 낡음(Deprecated)이고, 하면 `application_type` 을 적는다(MUST) | 루프백 콜백이면 `native`, 아니면 `web` | 문서(변경 기록 · SEP-837) |
+| 클라이언트 번호는 그것을 준 인가 서버(issuer)에 묶고, 인가 서버가 바뀌면 다시 등록한다(MUST) | 금고의 줄에 `issuer` 를 적고, 같은 issuer · 같은 콜백일 때만 받은 번호를 다시 쓴다 | 문서(SEP-2352) |
+| `resource`(RFC 8707)를 인가 요청과 토큰 요청에 늘 싣는다(MUST) | 인가 요청 · 코드 교환 · 갱신에 싣는다 | 문서 |
+| 범위는 401 도전의 `scope` → PRM 의 `scopes_supported` → 싣지 않음(SHOULD). `offline_access` 는 인가 서버가 받으면 더해도 된다(MAY) | 같다 | 문서(「Scope Selection Strategy」 · 「Refresh Tokens」) |
+| 리디렉트 전에 issuer 를 PKCE 와 같은 기록에 적고, 콜백의 `iss` 를 RFC 9207 §2.4 의 표대로 정규화 없이 견준다. 어긋난 응답의 `error` 는 보이지 않는다(MUST) | 봉인한 흐름에 issuer · `authorization_response_iss_parameter_supported` 를 적고 표대로 견준다. 콜백은 화면에 까닭의 이름만 붙여 돌려보내고 인가 서버의 글은 싣지 않는다 | 문서(「Authorization Response Validation」, SEP-2468) |
+| state 를 쓰고 견준다(SHOULD) | 192비트 state 를 시간이 일정하게 견준다. 다르면 흐름을 지우지 않는다 | 문서(「Open Redirection」) |
+| `Authorization: Bearer` 를 모든 요청에 싣고, 주소에 싣지 않는다(MUST) | 화면 길은 SDK 의 `authProvider`, 모델 길은 `mcpServers` 의 `headers` 로 싣는다 | 문서(「Access Token Usage」) |
+| 그 MCP 서버의 인가 서버가 준 토큰만 보낸다(MUST NOT 다른 토큰) | 금고의 `resource` 가 앱 서버 주소를 덮을 때만 보낸다. 주소가 바뀌면 보내지 않고 「다시 연결」이다 | 문서 |
+| 갱신 토큰을 전송 · 저장에서 비밀로 둔다(MUST). 갱신 토큰을 기대하지 않는다 | AES-256-GCM 으로 봉인해 장부에 둔다. 갱신 토큰이 없으면 끝날 때까지 쓰고 「다시 연결(expired)」이다 | 문서(「Refresh Tokens」 · 「Token Theft」) |
+| 403 `insufficient_scope` 면 받은 범위와 도전의 범위를 합쳐 다시 인가하고(SHOULD), 다시 시도에 한도를 둔다 | 합친 범위를 `required_scope` 에 적고 「다시 연결(scope)」로 둔다. 사람이 「다시 연결하기」를 눌러야 다시 인가한다(자동으로 되풀이하지 않는다) | 문서(「Step-Up Authorization Flow」) |
+| 401 이면 토큰을 다시 얻는다 | 한 번 갱신해 다시 부르고, 그래도 401 이거나 갱신이 `invalid_grant` 면 「다시 연결(revoked)」 | 문서 · SDK 2.x 의 `AuthProvider.onUnauthorized` |
+
+### 2026-07-28 과 SDK
+
+| 확인한 것 | 근거 |
+|---|---|
+| 2026-07-28 은 `initialize` 를 걷고 요청마다 `_meta` 에 `io.modelcontextprotocol/protocolVersion` · `clientCapabilities`(그리고 SHOULD `clientInfo`)를 싣는다. 서버는 `server/discover` 를 꼭 갖고, 모르는 판이면 `-32022 UnsupportedProtocolVersion`(`data.supported`)이다. `Mcp-Session-Id` · GET 흐름 · 재개가 없어졌다 | 문서(변경 기록 · 「Versioning and Compatibility」 · 「Streamable HTTP」) |
+| HTTP 에서 두 시대를 함께 받는 클라이언트는 새 요청을 먼저 보내고, 400 의 몸이 새 시대의 오류가 아니면 `initialize` 로 돌아간다. POST 마다 `MCP-Protocol-Version` · `Mcp-Method` · `Mcp-Name` 머리가 있어야 한다 | 문서(「Streamable HTTP」 「Backward Compatibility」) |
+| `@modelcontextprotocol/sdk` 1.32.2(2026-10-23)는 2025-11-25 까지다. README 가 「2026-07-28 은 v1 에 없고 v2 에 있다」고 적었다 | 코드(npm 의 꾸러미) |
+| `@modelcontextprotocol/client` 2.4.0(2026-10-23)의 `versionNegotiation: { mode: "auto" }` 가 `server/discover` 로 두드리고, 새 시대면 요청마다 `_meta` 를, 옛 시대면 `initialize` 를 쓴다. 옛 SDK 1.x 서버(`-32601` 을 준다)에는 옛 시대로 돌아간다 | 코드 · 커널 테스트(`mcp-client.test.ts`) |
+| SDK 2.x 클라이언트는 새 시대의 결과에 `resultType` 이 없으면 사용자 정의 메서드(`events/*`)의 결과라도 받지 않는다(「servers implementing protocol revision 2026-07-28 MUST include it」) | 실물에서 본 것(SDK 를 직접 불러 봄) |
+| SDK 2.x 도 능력을 zod 로 읽으며 모르는 칸(`events`)을 버린다. `server/discover` 를 결과 틀 없이 물으면 SDK 2.x 서버가 적은 `events: {}` 가 남는다 | 실물에서 본 것 · 커널 테스트 |
+| SDK 2.x 의 전송은 토큰 없이 401 이면 `UnauthorizedError`, `onUnauthorized` 가 던진 오류는 그대로, 403 `insufficient_scope` 면 (OAuth 공급자가 없을 때) `InsufficientScopeError`(`requiredScope`)를 던진다 | 실물에서 본 것 |
+| Agent SDK 0.3.318 은 `@modelcontextprotocol/sdk ^1.29.0` 을 피어 의존으로 둔다. 그래서 1.x 를 걷지 못한다 | 코드(`package.json`) |
+| 클로드 코드는 http MCP 서버가 401 을 주면 제 OAuth 흐름으로 「로그인 필요(needs-auth)」 상태가 된다 | 추측(세션 레일의 커넥터 상태 이름이 그 흐름을 가리킨다). 그래서 연결하지 않은 앱은 모델 길에 넘기지 않는다 |
+
+### 아직 하지 않은 것
+
+| 하지 않은 것 | 지금 |
+|---|---|
+| 지켜지는 앱을 실물 클로드 코드에 붙인 녹취 | 모델 길은 커널 테스트가 `mcpServers` 의 머리로 잰다. e2e 는 녹취를 재생해 모델 길이 서버를 부르지 않는다 |
+| 본보기 앱의 2026-07-28 | SDK 1.x 서버라 e2e 의 화면 길은 2025-11-25 로 붙는다. SDK 2.x 의 `createMcpHandler` 로 옮기면 두 시대를 함께 받는다 |
+| 열쇠 돌리기 · 서버가 여럿일 때의 갱신 잠금 · 도는 차례 안에서 끝나는 토큰 | 결정 노트의 「아직 하지 않은 것」 |
+| 실물 인가 서버와의 상호 운용 | 시험용 인가 서버 둘로만 쟀다. OIDC 서버의 `application_type` 거절, 토큰 끝점의 `client_secret_*`, 돌리지 않는 갱신 토큰은 단위 테스트로만 잰다 |
+
 ## 더 받아야 할 화면 사진
 
 - 권한 방식 메뉴(「자동」을 눌렀을 때)
@@ -395,6 +447,7 @@ MCP 서버에 붙여 보지는 않았고, 본보기 앱이 문서의 모양대�
 - Claude 앱에서 MCP 앱의 화면이 대화 안에 선 모습, 크게 보기 · 작은 창의 틀과 단추
 - Console 의 배포 상세(상태 · 다음 실행 · 실행 기록의 모양). 지금 배포 카드의 배지 · 「일시 중지」 · 「실행 기록」의 글은 추측이다
 - 팀 템플릿을 고르고 넣는 실물 화면(Buzz 의 기본 에이전트 소개 · 에이전트 팀 템플릿을 둔 다른 제품). 지금 템플릿 화면은 모두 추측이다
+- Claude 앱에서 원격 커넥터를 연결하는 화면. 지금 「연결하기」 · 「다시 연결 필요」 · 「연결 끊기」의 자리와 글은 추측이다
 
 ## 2026-11-05 실물 녹취
 
