@@ -99,7 +99,7 @@ describe("환경", () =>
         expect(await updateEnvironment(environmentId, draft("되살리기"), config)).toBe("archived");
     });
 
-    it("배포가 연 세션은 그 배포의 환경을, 배포 없는 세션은 조직의 기본 환경을 기록한다", async () =>
+    it("배포가 연 세션은 그 배포의 컴퓨터가 뜬 환경을, 배포 없는 세션은 조직의 기본 환경을 기록한다. 배포의 환경을 바꿔도 다시 띄우기 전에는 옛 환경을, 다시 띄운 뒤에는 새 환경을 기록한다", async () =>
     {
         const environmentId = await made("세션의 환경");
         const deployment = await deploy("세션을 여는 배포", environmentId);
@@ -111,6 +111,22 @@ describe("환경", () =>
 
         expect((await config.store.getSession(config.tenantId, byDeployment?.id ?? ""))?.environmentId).toBe(environmentId);
         expect((await config.store.getSession(config.tenantId, bare.id))?.environmentId).toBe((await defaultEnvironmentOf(config)).id);
+
+        const next = await made("옮겨 갈 세션의 환경");
+
+        await setDeploymentEnvironment(deployment, next, config);
+
+        const stale = await startInstanceSession(deployment, { text: "녹취 없는 말" }, config);
+
+        await flushSession(stale?.id ?? "");
+        await startComputer(deployment, config, { fresh: true });
+
+        const fresh = await startInstanceSession(deployment, { text: "녹취 없는 말" }, config);
+
+        await flushSession(fresh?.id ?? "");
+
+        expect((await config.store.getSession(config.tenantId, stale?.id ?? ""))?.environmentId).toBe(environmentId);
+        expect((await config.store.getSession(config.tenantId, fresh?.id ?? ""))?.environmentId).toBe(next);
     });
 
     it("가리키는 배포나 세션이 있는 환경은 지우지 못하고 보관은 되며, 아무도 가리키지 않는 환경은 지운다", async () =>

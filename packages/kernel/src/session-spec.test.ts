@@ -68,7 +68,7 @@ describe("세션이 돈 설정", () =>
         expect((await config.store.getSession(config.tenantId, bare.id))?.header.computer).toBeUndefined();
     });
 
-    it("배포가 다른 환경을 가리켜도 다시 띄우기 전에 연 세션의 머리는 컴퓨터가 뜬 환경과 그 지문을 적고(세션 기록의 환경은 배포가 가리킨 환경), 다시 띄운 뒤에 연 세션은 새 환경과 새 지문을 적는다", async () =>
+    it("배포가 다른 환경을 가리켜도 다시 띄우기 전에 연 세션은 기록의 환경과 머리에 컴퓨터가 뜬 옛 환경과 그 지문을 적고, 다시 띄운 뒤에 연 세션은 새 환경과 새 지문을 적는다", async () =>
     {
         const first = await made("처음 환경");
         const next = await made("옮겨 갈 환경");
@@ -83,14 +83,15 @@ describe("세션이 돈 설정", () =>
 
         const after = await config.store.getSession(config.tenantId, await open(deployment));
 
-        expect(before?.environmentId).toBe(next);
+        expect(before?.environmentId).toBe(first);
         expect(before?.header.computer?.environmentId).toBe(first);
         expect((await sessionSummary(before?.id ?? "", config))?.environment).toMatchObject({ id: first, name: "처음 환경", computer: { current: false } });
+        expect(after?.environmentId).toBe(next);
         expect(after?.header.computer).toMatchObject({ environmentId: next, bootedAt: "2026-11-05T11:00:00.000Z" });
         expect(after?.header.computer?.spec).not.toBe(before?.header.computer?.spec);
     });
 
-    it("컴퓨터가 뜬 환경이 지워졌으면 곁칸은 세션 기록의 환경을 보인다", async () =>
+    it("컴퓨터가 뜬 환경이 지워졌으면 세션 기록의 환경은 배포가 가리키는 환경이고 곁칸은 그 환경을 보인다", async () =>
     {
         const gone = await made("지울 환경");
         const kept = await made("남는 환경");
@@ -103,6 +104,7 @@ describe("세션이 돈 설정", () =>
         const sessionId = await open(deployment);
 
         expect((await config.store.getSession(config.tenantId, sessionId))?.header.computer?.environmentId).toBe(gone);
+        expect((await config.store.getSession(config.tenantId, sessionId))?.environmentId).toBe(kept);
         expect((await sessionSummary(sessionId, config))?.environment).toMatchObject({ id: kept, name: "남는 환경" });
     });
 

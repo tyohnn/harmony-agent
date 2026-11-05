@@ -12,6 +12,7 @@ import { listSessions } from "./catalog";
 import { channelInfo, type ChannelInfo } from "./channel-context";
 import { channelSession, noteToChannel, sendToChannel, WAKE_TEXT } from "./channel-session";
 import { channelFeed } from "./channels";
+import { startComputer } from "./computers";
 import type { KernelConfig } from "./config";
 import { createEnvironment, defaultEnvironmentOf, setDeploymentEnvironment } from "./environments";
 import { createAgent, hire } from "./instances";
@@ -189,7 +190,7 @@ describe("코디네이터의 채널 세션", () =>
         expect((await listSessions(config, { instanceId: cast.copy })).every((session) => session.channel === undefined)).toBe(true);
     });
 
-    it("채널 세션도 배포의 세션이라 코디네이터의 배포가 가리키는 환경을 적고, 가리키는 환경이 없으면 조직의 기본 환경을 적는다", async () =>
+    it("채널 세션도 배포의 세션이라 코디네이터의 컴퓨터가 실제로 뜬 환경을 적는다. 배포의 환경을 바꿔도 다시 띄우기 전에는 옛 환경을, 새로 띄운 뒤에는 새 환경을 적는다", async () =>
     {
         const before = await channelSession(infoOf(channels.marketing), config);
         const created = await createEnvironment({ ...blankEnvironmentDraft(), name: "마케팅 환경" }, config);
@@ -197,11 +198,19 @@ describe("코디네이터의 채널 세션", () =>
 
         await setDeploymentEnvironment(cast.lead, environmentId, config);
 
-        const sent = await sendToChannel(infoOf(await staffed("환경", [cast.lead], cast.lead)), { text: "근거 자료가 필요해요" }, config);
-        const after = await config.store.getSession(config.tenantId, sent.kind === "missing" ? "" : sent.sessionId);
+        const stale = await sendToChannel(infoOf(await staffed("환경", [cast.lead], cast.lead)), { text: "근거 자료가 필요해요" }, config);
+        const unmoved = await config.store.getSession(config.tenantId, stale.kind === "missing" ? "" : stale.sessionId);
+
+        await startComputer(cast.lead, config, { fresh: true });
+
+        const fresh = await sendToChannel(infoOf(await staffed("새 환경", [cast.lead], cast.lead)), { text: "근거 자료가 필요해요" }, config);
+        const moved = await config.store.getSession(config.tenantId, fresh.kind === "missing" ? "" : fresh.sessionId);
 
         expect(before?.environmentId).toBe((await defaultEnvironmentOf(config)).id);
-        expect(after?.environmentId).toBe(environmentId);
+        expect(unmoved?.environmentId).toBe((await defaultEnvironmentOf(config)).id);
+        expect(unmoved?.header.computer?.environmentId).toBe(unmoved?.environmentId);
+        expect(moved?.environmentId).toBe(environmentId);
+        expect(moved?.header.computer?.environmentId).toBe(environmentId);
     });
 
     it("코디네이터가 없는 채널은 보내지 않고 세션을 열지 않는다", async () =>

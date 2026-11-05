@@ -18,26 +18,31 @@ import { defaultEnvironmentOf, environmentForSession, environmentOfDeployment } 
  * ⚠ **배포의 세션은 열 때 그 컴퓨터가 뜬 환경 · 설정의 지문 · 뜬 때를 세션의 머리에 남긴다**(`sessionSetting`). 환경에는 버전이 없어서, 컴퓨터를
  *    다시 띄운 뒤에도 지난 세션이 어느 설정으로 돌았는지 가리려면 연 때 적어야 한다. 사본이 아니라 지문인 까닭은 사본이 컴퓨터의 줄에 이미 있어서다.
  *    지금 컴퓨터의 지문과 같으면 지금 설정이고, 다르면 그 세션 뒤에 다시 띄운 것이다(`sessionEnvironment`).
- * ⚠ 세션 기록의 환경(`environmentId`)은 지금까지처럼 배포가 가리킨 환경이다(환경 지우기를 막는 참조). 배포가 다른 환경을 가리키게 된 뒤 다시
- *    띄우기 전에 연 세션은 둘이 다르고, 곁칸은 머리의 뜬 환경을 보인다.
+ * ⚠ **세션 기록의 환경(`environmentId`)은 실제로 돈 환경이다.** 배포에 컴퓨터가 있으면 그 컴퓨터가 뜬 환경이라 머리의 `computer.environmentId` 와
+ *    같다. 배포가 다른 환경을 가리키게 되어도 다시 띄우기 전에 연 세션은 옛 환경을 적는다. 기록의 환경은 환경 지우기를 막는 참조(외래 키)라서,
+ *    뜬 환경이 그사이 지워졌으면 배포가 가리키는 환경을 적는다. 컴퓨터가 없으면 지금까지처럼 배포의 환경이나 기본 환경이다.
  */
 const NO_CREDENTIALS: AppCredentialAccess = { type: "listed", app_ids: [] };
 
 /** 설정의 지문. 칸의 차례와 상관없는 설정 글(`specText`)의 SHA-256 앞 12자리다 */
 export const specHash = (spec: EnvironmentSpec): string => createHash("sha256").update(specText(spec)).digest("hex").slice(0, 12);
 
-/** 세션을 열 때 적을 것: 세션이 돈 환경과, 배포의 세션이면 그 컴퓨터가 뜬 설정의 지문과 뜬 때 */
+/** 세션을 열 때 적을 것: 세션이 실제로 돈 환경과, 배포의 세션이면 그 컴퓨터가 뜬 설정의 지문과 뜬 때 */
 export interface SessionSetting
 {
     readonly environmentId: string;
     readonly computer?: { readonly environmentId: string; readonly spec: string; readonly bootedAt: string };
 }
 
-/** 세션을 열 때 적을 설정. 환경은 지금까지처럼 적고(`environmentForSession`), 배포의 컴퓨터가 있으면 그 컴퓨터가 뜬 환경 · 지문 · 뜬 때를 더한다 */
+/**
+ * 세션을 열 때 적을 설정. 배포의 컴퓨터가 있으면 그 컴퓨터가 뜬 환경을 기록의 환경으로 적고 지문 · 뜬 때를 머리에 더한다. 뜬 환경이 지워졌거나
+ * 컴퓨터가 없으면 기록의 환경은 `environmentForSession` 이다
+ */
 export const sessionSetting = async (config: KernelConfig, instanceId?: string): Promise<SessionSetting> =>
 {
     const computer = instanceId === undefined ? undefined : await config.store.getComputer(config.tenantId, instanceId);
-    const environmentId = await environmentForSession(config, instanceId);
+    const booted = computer === undefined ? undefined : await config.store.getEnvironment(config.tenantId, computer.environmentId);
+    const environmentId = booted?.id ?? await environmentForSession(config, instanceId);
 
     return computer === undefined ? { environmentId } : { environmentId, computer: { environmentId: computer.environmentId, spec: specHash(computer.spec), bootedAt: computer.bootedAt } };
 };
