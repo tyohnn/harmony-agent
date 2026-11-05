@@ -10,7 +10,7 @@
 | `/login` · `/no-access` | 셸 밖의 자리. 로그인(이메일 · 비밀번호, 로컬 어댑터면 시드 계정마다 「…로 들어가기」, `?next=` 로 돌아간다)과 속한 조직이 없는 사람의 자리(로그아웃) |
 | `/sessions` | 새 세션. 첫 말을 보내면 세션을 열고 그 세션의 화면으로 간다 |
 | `/sessions/[id]` | 세션 하나. 사건을 받아 `fold` 로 접어 대화로 그리고, 머리의 단추로 오른쪽 곁칸을 위아래로 나눠 연다 |
-| `/teams/[id]` · `/projects/[id]` | 팀 채널(🔒)과 프로젝트 채널(#, 팀 없는 옛 프로젝트는 🔒). Slack 의 채널: 머리 · 탭(메시지 · 캔버스 · 파일 및 링크) · 메시지와 스레드 줄 · 입력칸, 누르면 오른쪽에 스레드 칸. `?thread=<메시지 번호>` 면 그 스레드 칸을 연 채로 연다 |
+| `/teams/[id]` · `/projects/[id]` | 팀 채널(🔒)과 프로젝트 채널(#, 팀 없는 옛 프로젝트는 🔒). Slack 의 채널: 머리 · 탭(메시지 · 캔버스 · 파일 및 링크) · 메시지와 스레드 줄 · 입력칸, 누르면 오른쪽에 스레드 칸. `?thread=<메시지 번호>` 면 그 스레드 칸을 연 채로 연다. 코디네이터의 채널 세션이 있으면 머리의 「코디네이터의 하루」에서 날마다 그 세션을 연다 |
 | `/projects` | 프로젝트 목록과 팀 없이 만들기 |
 | `/agents/overview` · `/agents/sessions` · `/agents/deployments` | 에이전트 겹의 개요 · 배포로 연 세션 · 모든 배포(일정 · 다음 실행) |
 | `/agents` · `/agents/new` | 에이전트 목록과 만들기(설명 · 템플릿 · 빈 에이전트). Console 의 에이전트 화면을 따른다 |
@@ -37,7 +37,7 @@
 | `GET /api/sessions/[id]/files` · `files/content` · `files/raw` | 작업 폴더의 나무, 파일의 글, 그림의 바이트 |
 | `GET /api/capabilities` | 입력칸의 슬래시 명령과 커넥터 |
 | `/api/projects` · `/api/projects/[id]` | 프로젝트 목록 · 만들기, 프로젝트와 그 스레드 |
-| `GET` · `POST /api/channels/[kind]/[id]` | 채널(`team` · `project`)의 본문과 메시지마다의 스레드, 본문에 말 남기기. 받는 이(부른 에이전트 · 코디네이터)는 커널이 고른다 |
+| `GET` · `POST /api/channels/[kind]/[id]` | 채널(`team` · `project`)의 본문과 메시지마다의 스레드, 코디네이터의 채널 세션들(`days`, 날짜가 늦은 것이 먼저), 본문에 말 남기기. 받는 이(부른 에이전트 · 코디네이터)는 커널이 고른다 |
 | `POST /api/threads/[id]/messages` | 스레드(뿌리 메시지)에 답한다. 부른 에이전트의 세션을 잇거나 열고, 아무도 부르지 않으면 마지막 세션을 잇는다. 받는 이가 없으면 409 |
 | `GET` · `POST /api/templates` · `GET` · `PATCH /api/templates/[id]` | 템플릿 목록과 만들기(`teamId` 면 팀을 뽑아, `content` 면 그대로), 템플릿과 판의 내력 · 새 판(어긋나면 409, 고칠 곳은 422 의 `issues`) |
 | `GET /api/templates/[id]/diff` · `POST …/plan` | 두 판의 차이(`?from=&to=`), 넣기 전의 계획(아무것도 만들지 않는다) |
@@ -78,11 +78,11 @@
 
 | 자리 | 무엇 |
 |---|---|
-| `(app)/_components` | 셸. 관문(`Gate`, `<Suspense>` 안에서 세션 · 소속을 보고 `/login` · `/no-access` 로 보낸다), 조직 레일(`OrgRail`: 속한 조직들, 누르면 조직을 바꾸고 문서를 다시 읽는다)과 겹으로 바뀌는 사이드바(`SideNav`: 맨 위 겹 `HomeLayer` · 들어간 겹 `DrillLayer`), 계정 메뉴(조직 바꾸기 · 로그아웃) |
+| `(app)/_components` | 셸. 관문(`Gate`, `<Suspense>` 안에서 세션 · 소속을 보고 `/login` · `/no-access` 로 보낸다), 조직 레일(`OrgRail`: 속한 조직들, 누르면 조직을 바꾸고 문서를 다시 읽는다)과 겹으로 바뀌는 사이드바(`SideNav`: 맨 위 겹 `HomeLayer` · 들어간 겹 `DrillLayer`), 계정 메뉴(조직 바꾸기 · 로그아웃). 채널의 스레드와 코디네이터의 채널 세션은 DM · 「최근 세션」에 서지 않는다(`sidebarSections`) |
 | `(app)/teams/templates/_components` | 템플릿 목록 · 상세(탭마다 한 파일, 탭이 함께 쓰는 줄 상자 · 파일 편집기 · 일정 줄은 `TemplateParts`) · 넣기 마법사와 계획 보기(`PlanReview`) |
 | `src/components/config` | Console 모양 상세의 조각: 화면 틀(이동 경로 · 제목 · 번호 · 마지막 업데이트 · 만든 사람 · 단추, `DetailFrame`) · 「버전」과 「렌더링됨 · 원본」 줄(`VersionBar`) · 왼쪽 제목과 오른쪽 칸의 단락(`ConfigSection` · `ConfigField`). 에이전트 상세와 템플릿 상세가 함께 쓴다 |
-| `src/components/channel` | 채널 화면(`ChannelScreen`)과 그 조각: 머리와 탭 · 메시지 줄과 스레드 줄 · 서식 줄이 있는 입력칸 · 스레드 칸(그 세션의 대화를 `Transcript` 로 그린다) · 캔버스 탭(캔버스와 채널 요약 `.channel/요약.md` 를 오간다). 요약의 층(`.channel/`)은 본문의 파일 카드로 세우지 않는다 |
-| `src/components/transcript` | 대화의 줄(말 · 답 · 도구 호출 · 승인 카드 · 바뀐 파일 · 백그라운드 칩 · 대기열 · 도는 중)과 답글(발췌). 접힌 도구 호출 묶음은 종류별 요약과 줄 수를 적는다(`CallsGroup`) |
+| `src/components/channel` | 채널 화면(`ChannelScreen`)과 그 조각: 머리와 탭 · 메시지 줄과 스레드 줄 · 서식 줄이 있는 입력칸 · 스레드 칸(그 세션의 대화를 `Transcript` 로 그린다) · 캔버스 탭(캔버스와 채널 요약 `.channel/요약.md` 를 오간다) · 머리의 「코디네이터의 하루」(`DaySessions`, 채널 세션을 날짜마다 연다). 요약의 층(`.channel/`)은 본문의 파일 카드로 세우지 않는다 |
+| `src/components/transcript` | 대화의 줄(말 · 답 · 도구 호출 · 승인 카드 · 바뀐 파일 · 백그라운드 칩 · 대기열 · 도는 중)과 답글(발췌). 에이전트가 전한 말은 보낸 이의 이름(「카피 · 전한 말」)을 단다. 접힌 도구 호출 묶음은 종류별 요약과 줄 수를 적는다(`CallsGroup`) |
 | `src/components/composer` | 입력칸과 그 메뉴(모델 · 노력 · 권한 방식 · 「+」 · 문맥 고리) |
 | `src/components/session` | 세션 머리(제목 메뉴 · 레일과 곁칸 단추)와 입력칸이 고른 값의 저장 |
 | `src/components/apps` | 대화 안의 앱 화면. 다른 출처의 샌드박스 프록시 안에 MCP Apps 다리와 `window.openai` 흉내를 함께 주고(`WidgetFrame` · `widgetActions`), 크게 보기 · 작은 창은 대화를 덮는 층(`WidgetStage`)에, 모달과 파일 고르기는 대화 상자에 띄운다. 문서는 한 번만 짓고 바뀐 값은 메시지로 보낸다(`frameSync`). 앱의 권한 동의(`AppConsent`, 다른 화면이 끼워 쓴다)와 설치한 앱의 권한 대화 상자(`AppPermissionsDialog`), 앱의 OAuth 연결 상태와 단추(`AppConnection`, 앱 목록과 띄우지 못한 앱 화면에 끼운다)도 여기 있다 |

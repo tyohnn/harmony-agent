@@ -31,22 +31,25 @@ Agent SDK 어댑터입니다. 실물 세션과 녹취 재생이 같은 사건(`@
 | `projects.ts` | 프로젝트와 규칙으로 도는 코디네이터 v0. 팀과 함께 열기(`openProject`) · 초대 · 진행 담당 바꾸기 |
 | `teams.ts` | 팀 만들기(팀 공간이 함께 선다) · 팀원 더하고 빼기 · 팀장 |
 | `channels.ts` | 채널(팀 · 프로젝트)의 본문과 스레드. 남긴 말의 받는 이(부른 에이전트 · 코디네이터)를 도메인의 `routeOf` · `replyOf` 로 골라 그 메시지 아래 스레드 세션을 연다. 세션은 (스레드, 배포)마다 하나다. 멘션 없이 스레드에 부르기(`callIntoThread`, `thread.open` 이 쓴다) · 본문 읽기(`channelMessages`) · 배포가 코디네이터인 채널(`coordinatedBy`) |
-| `channel-context.ts` | 채널의 문맥. 배포가 구성원인 채널(`memberChannels` · `memberChannel`, 판정은 도메인의 `channelAgents`) · 스레드 세션들에 선 말(`threadLines`: 사람의 말과 차례 끝의 답, 본문에서 연 세션의 첫 말은 뿌리와 겹치지 않게) · 채널 공간의 파일을 커널의 자격으로 읽고 쓰기 · 채널의 하루(`.channel/설정.json`) · 코디네이터가 팀원에게 스레드 열기(`openThreadFor`) |
-| `channel-briefing.ts` | 스레드 세션의 차례에 붙일 브리핑(`briefingFor`). 재료(채널 · 캔버스 · 요약 · 스레드의 말 · 위임)를 모아 도메인의 `composeBriefing` 에 넘긴다. 첫 차례인지는 그 세션의 사람의 말 수로 정한다 |
-| `channel-wake.ts` | 채널 요약의 층. 스레드의 차례가 답으로 끝나면 그날 일지와 스레드 파일을 쓰고 코디네이터를 깨운다(`recordThreadTurn`). 하루 한 번 그날 일지가 있는 채널의 코디네이터를 깨운다(`tickChannelDays`). 깨우는 말은 늘 같고 재료는 첨부(`thread-finished.json` · `daily-digest.json`)다. 채널이 깨운 사건의 번호를 짓고 다시 읽는다(`threadWakeId` · `dailyWakeId` · `channelWakeOf`) |
-| `channel-origin.ts` | 세션이 선 채널과 스레드(`channelOfSession`). 스레드 세션이면 그 스레드, 채널의 사건이 깨운 코디네이터의 세션이면 그 실행의 사건 번호로 찾은 채널(과 끝난 스레드)이다. 모델이 넘긴 값으로 정하지 않는다 |
+| `channel-context.ts` | 채널의 문맥. 배포가 구성원인 채널(`memberChannels` · `memberChannel`, 판정은 도메인의 `channelAgents`) · 스레드 세션들에 선 말(`threadLines`: 사람의 말과 차례 끝의 답, 본문에서 연 세션의 첫 말은 뿌리와 겹치지 않게, 코디네이터가 전한 말은 그 이의 말로) · 채널 공간의 파일을 커널의 자격으로 읽고 쓰기 · 채널의 하루(`.channel/설정.json`) · 코디네이터가 팀원에게 스레드 열기(`openThreadFor`, 위임장에 사슬의 꼬리표) |
+| `channel-briefing.ts` | 채널 세션들의 차례에 붙일 브리핑(`briefingFor`). 스레드 세션은 재료(채널 · 캔버스 · 요약 · 스레드의 말 · 위임 · 전한 말의 꼬리표)를 모아 도메인의 `composeBriefing` 에, 코디네이터의 채널 세션은 채널 · 캔버스 · 요약 · 그날 일지 · 받은 말을 `composeDayBriefing` 에 넘긴다. 첫 차례인지는 그 세션의 사람의 말 수로, 하루 끝 차례인지는 그 말이 `DAILY_TEXT` 인지로 정한다 |
+| `channel-wake.ts` | 채널의 하루. 스레드의 차례가 답으로 끝나면 그날 일지에 한 줄(때 · 링크를 단 제목 · 에이전트 · 쓴 파일)만 쓰고 아무도 깨우지 않는다(`recordThreadTurn`). 하루 끝 정리(`closeChannelDay`)는 사건 번호 `channel/<채널>/daily/<날짜>`(`dailyWakeId`)로 실행을 잡고 그날 채널 세션에 늘 같은 지시(`DAILY_TEXT`)를 보낸다. 시계가 그날 일지가 있는 채널마다 부른다(`tickChannelDays`) |
+| `channel-session.ts` | 코디네이터의 채널 세션(채널마다 하루에 하나, 머리의 `channel` 에 채널과 날짜). 찾기(`daySession` · `daySessions` · `channelDayOf`)와 그날 채널 세션에 보내기(`sendToDay`: 있으면 잇고 없으면 「채널 이름 · 11월 5일」로 연다, 같은 채널 · 날짜는 한 줄로). 사람이 보내도 그 조직의 시스템(`channel-day`)으로 열고 잇는다(연 사람 없음) |
+| `channel-origin.ts` | 세션이 선 채널과 스레드(`channelOfSession`). 스레드 세션이면 그 스레드, 코디네이터의 채널 세션이면 머리에 적은 채널과 날짜다. 모델이 넘긴 값으로 정하지 않는다 |
 | `templates.ts` | 팀 템플릿. 팀을 뽑아 초안 만들기(`exportTeam`, 기억 · 프로젝트 파일 · 대화는 담지 않는다) · 버전으로 저장하기(`saveTemplate`) · 두 버전 견주기 |
 | `template-inject.ts` | 템플릿을 다른 조직에 넣기(`injectTemplate`: 도메인의 계획대로 팀 · 정의 · 배포 · 팀장 · 틀 · 승인자를 만들고 소개와 빠진 앱을 돌려준다), 넣기 전에 같은 계획만 세우기(`previewInjection`), 팀의 프로젝트 템플릿으로 프로젝트 열기(`openProjectFromTemplate`) |
 | `introductions.ts` | 넣은 팀원의 소개를 팀 채널 본문에 그 배포가 쓴 메시지로 올린다(`introduceMembers`). 받는 이를 고르지 않아 세션이 열리지 않고, 그 팀의 배포 팀원만 올린다 |
 | `drive.ts` | 서버의 드라이브 API. 읽을 수 있는 공간(`listSpaces`) · 공간의 파일 · 파일 읽기 · 새 판 쓰기 · 내력. 판정은 `canRead` · `canWrite` 이고, 세션과 그 세션에서 불린 앱(`app_actor`)은 그 배포의 자격으로 부른다. 앱이 쓴 판의 쓴 이는 앱이다 |
 | `system-tools/registry.ts` | 시스템 도구의 장부. 도구 하나의 모양(이름 · 한국어 설명 · Effect Schema 입력 · 줄 대상 · 읽기만 하는지 · 재생에서도 처리기를 다시 부르는지(`replays`) · 처리기)과 고르기(`toolsFor`) · 묻지 않을 도구(`autoAllowed`) · 모델이 보는 이름(`mcp__os__<묶음>_<동작>`). SDK 와 zod 를 모른다 |
 | `system-tools/drive.ts` | 드라이브의 시스템 도구 넷(`drive.list` · `drive.read` · `drive.write` · `drive.history`). 세션의 자격으로 드라이브 API 를 부르고 없음 · 거절 · 어긋남 · 쓸 수 없음을 한국어로 알린다 |
-| `system-tools/channel.ts` | 채널의 시스템 도구 넷. 구성원인 채널만 읽고 찾는 `channel.read`(채널 없이 부르면 구성원인 채널의 목록) · `channel.search`, 코디네이터만 받는 `thread.open`(본문에 `@팀원 제목` 을 남기고 위임장으로 스레드를 연다) · `summary.update`(`.channel/요약.md` 를 고쳐 쓰고 어림 2천 토큰을 넘으면 거절한다) |
+| `system-tools/channel.ts` | 채널의 시스템 도구 넷. 구성원인 채널만 읽고 찾는 `channel.read`(채널 없이 부르면 구성원인 채널의 목록) · `channel.search`, 코디네이터만 받는 `thread.open`(본문에 `@팀원 제목` 을 남기고 위임장으로 스레드를 연다, 사슬을 센다) · `summary.update`(`.channel/요약.md` 를 고쳐 쓰고 어림 2천 토큰을 넘으면 거절한다) |
 | `system-tools/inbox.ts` | 받은편지함의 시스템 도구 `inbox.report`. 코디네이터(팀장 · 진행 담당)만 받고, `postToInbox` 로 그 배포가 보낸 보고를 올리며 그 세션이 선 채널 · 스레드(`channelOfSession`)를 싣는다. 제목 80자 · 본문 1000자는 처리기가 재고 해요체로 거절한다. 재생에서도 처리기를 다시 부른다(`replays`) |
-| `system-tools/index.ts` | 시스템 도구 모두(`SYSTEM_TOOLS`): 드라이브 넷 · 채널 넷 · 받은편지함 하나. 새 묶음은 여기에 한 줄을 더한다 |
+| `system-tools/relay.ts` | 말 전하기의 시스템 도구 둘. 코디네이터만 받는 `thread.send`(이미 있는 스레드의 그 에이전트 세션을 그 말로 잇는다, 받는 이를 비우면 마지막으로 연 다른 에이전트) · 채널 스레드의 에이전트가 쓰는 `coordinator.send`(그날 채널 세션에 보낸다, 재생에서도 처리기를 다시 부른다) |
+| `system-tools/relay-chain.ts` | 말 전하기의 사슬. 지금 차례를 연 말의 꼬리표로 사슬을 읽고(`turnChain`), 한 번 더 전해도 되는지 잰다(`relayOrStop`: 사람의 말 하나 뒤 세 번, 넘으면 해요체로 거절하고 받은편지함에 같은 사슬은 한 번만 알린다). 전한 말은 보낸 차례의 고른 것을 싣는다 |
+| `system-tools/index.ts` | 시스템 도구 모두(`SYSTEM_TOOLS`): 드라이브 넷 · 채널 넷 · 받은편지함 하나 · 말 전하기 둘. 새 묶음은 여기에 한 줄을 더한다 |
 | `system-tools/sdk.ts` | 장부의 도구로 SDK 의 프로세스 안 MCP 서버 `os` 를 세운다(`createSdkMcpServer` + `tool()`). **zod 를 쓰는 유일한 파일**이고, zod 의 모양은 Effect Schema 의 JSON Schema 에서 옮긴다 |
 | `system-tools/turn.ts` | 실물 차례 하나에 붙일 시스템 도구. 배포가 연 세션에만 `os` 서버를 붙이고, 코디네이터만 쓰는 도구는 팀장 · 진행 담당에게만 준다. 재생 차례에는 `replays` 를 켠 도구만 녹취의 입력으로 지금의 세션의 자격으로 처리기를 다시 부른다(`replayedTools`) |
-| `wake.ts` | 깨우기. 일정(`tick`) · 사건(`wakeByEvent`, 첨부의 이름과 차례의 고를 것을 받는다) · 들어오는 웹훅(`receiveHook`) · 지금 실행이 실행 한 줄을 잡고 세션을 열거나 잇는다. `tick` 은 때가 온 앱의 다시 깨우기(9단계)도 웹훅의 길로 깨운다. 상태 바꾸기(보관하면 앱 이벤트 구독을 끊는다) · 웹훅 비밀 · 할 일을 차례로 부르는 30초 시계 |
+| `wake.ts` | 깨우기. 일정(`tick`) · 사건(`wakeByEvent`, 첨부의 이름과 차례의 고를 것, 말을 받을 곳(`deliver`, 채널 세션)을 받는다) · 들어오는 웹훅(`receiveHook`) · 지금 실행이 실행 한 줄을 잡고 세션을 열거나 잇는다. `tick` 은 때가 온 앱의 다시 깨우기(9단계)도 웹훅의 길로 깨운다. 상태 바꾸기(보관하면 앱 이벤트 구독을 끊는다) · 웹훅 비밀 · 할 일을 차례로 부르는 30초 시계 |
 | `scheduler.ts` | 시계. 서버 안의 30초 시계(`startScheduler`, 로컬)와 배포한 서버의 창구가 부르는 시계 한 번(`tickClock`: 배포의 일정 → 채널의 하루, 이번에 잡은 실행의 수를 돌려준다) |
 | `hooks.ts` | 들어오는 웹훅의 Standard Webhooks 서명(`whsec_` 비밀 · `v1,` HMAC-SHA256 · 5분 · 시간이 일정한 견주기) |
 | `outbound.ts` | 밖으로 알리는 배포 사건의 갈고리(`onDeploymentEvent`). 보내는 일은 듣는 쪽이 한다 |
@@ -108,14 +111,16 @@ Agent SDK 어댑터입니다. 실물 세션과 녹취 재생이 같은 사건(`@
   `toolOptions`). 묻지 않는 것은 읽기만 하는 도구뿐이고, 들어온 값은 SDK 의 zod 검사를 지났어도 Effect Schema 로 다시 확인한다
   (`docs/decisions/2026-11-05-시스템-도구는-SDK-의-프로세스-안-MCP-서버로-붙이고-채널-요약은-드라이브에-둔다.md`).
 - ⚠ **재생은 도구를 돌리지 않는 것이 기본이다.** 녹취의 결과를 그대로 낸다. 입력에 녹취를 뜬 날의 장부 번호가 없는 시스템 도구만 `replays` 를
-  켜고, 재생에서도 녹취의 입력으로 지금의 세션의 자격으로 처리기를 다시 부른다(지금은 `inbox.report` 하나). 사건은 여전히 녹취의 것을 낸다.
+  켜고, 재생에서도 녹취의 입력으로 지금의 세션의 자격으로 처리기를 다시 부른다(`inbox.report` · `coordinator.send`). 사건은 여전히 녹취의 것을 낸다.
 - ⚠ **받은편지함 보고는 코디네이터만 하고, 링크는 커널이 세션에서 찾는다**(`system-tools/inbox.ts` · `channel-origin.ts`). 팀원은 스레드에 답하고,
   그 채널의 코디네이터가 아닌 세션이 부르면 위로 흘러가는 길을 알리고 거절한다
   (`docs/decisions/2026-11-05-시스템-도구는-SDK-의-프로세스-안-MCP-서버로-붙이고-채널-요약은-드라이브에-둔다.md` 「10c-3」).
-- ⚠ **채널 스레드의 세션은 차례마다 브리핑을 받고, 차례가 답으로 끝나면 커널이 일지 · 스레드 파일을 쓰고 코디네이터를 깨운다**(`turns.ts`).
-  브리핑은 모델 입력 맨 앞에 붙고 `user.said` 는 그대로라 재생도 같은 말로 녹취를 찾는다. 코디네이터는 늘 새 세션으로 깨운다. 마지막
-  세션을 이으면 그 세션이 스레드일 때 끝날 때마다 다시 깨우는 고리가 선다
-  (`docs/decisions/2026-11-05-채널의-컨텍스트는-코디네이터와-멘션-스레드로-짠다.md`).
+- ⚠ **채널 스레드의 세션은 차례마다 브리핑을 받고, 차례가 답으로 끝나면 커널이 그날 일지에 한 줄만 쓰고 아무도 깨우지 않는다**(`turns.ts`).
+  브리핑은 모델 입력 맨 앞에 붙고 `user.said` 는 그대로라 재생도 같은 말로 녹취를 찾는다. 코디네이터의 채널 세션은 채널마다 하루에 하나이고
+  (날짜는 하루 끝 정리에서 다음 정리까지), 코디네이터에게 전한 말과 하루 끝 정리만 그 세션을 잇는다. 채널 세션이 끝나도 아무것도 깨우지 않아
+  고리가 서지 않는다(`docs/decisions/2026-11-05-채널의-컨텍스트는-코디네이터와-멘션-스레드로-짠다.md` 「다시 정한 것」 · 「만들며 더 정한 것(10c-4)」).
+- ⚠ **에이전트끼리 전하는 말은 사람의 말 하나 뒤에 세 번까지다**(`system-tools/relay-chain.ts`). 사슬은 전한 말의 꼬리표(`relay`)에 실려 다니고
+  깊이로 센다. 전한 말의 글에는 이름 · 번호를 넣지 않고 꼬리표와 받는 차례의 브리핑에만 싣는다. 그래야 재생이 같은 말로 녹취를 찾는다.
 - ⚠ **원격 앱의 토큰은 금고에 봉인해 두고 커널 밖으로 내지 않는다.** 밖에 주는 것은 커널의 MCP 클라이언트와 실물 차례의 `mcpServers` 머리에
   싣는 `Authorization` 값뿐이다. 흐름(state · code_verifier · issuer)도 봉인해 금고에 둔다. 배포한 창은 `KERNEL_VAULT_KEY` 를 꼭 넣는다
   (`docs/decisions/2026-11-05-원격-앱의-OAuth-와-자격-증명-금고와-MCP-2026-07-28.md`).

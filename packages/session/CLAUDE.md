@@ -4,10 +4,10 @@
 
 | 파일 | 맡는 것 |
 |---|---|
-| `events.ts` | `SessionEvent` · `TimedEvent`(Effect Schema). 창으로 가는 흐름과 녹취가 이 모양이다. 차례의 고를 것(`TurnOptions`)과 첨부도 여기에 있다 |
+| `events.ts` | `SessionEvent` · `TimedEvent`(Effect Schema). 창으로 가는 흐름과 녹취가 이 모양이다. 차례의 고를 것(`TurnOptions`)과 첨부, 에이전트가 전한 말의 꼬리표(`Relay`: 보낸 이 · 사슬)도 여기에 있다 |
 | `models.ts` | 입력칸이 고르는 모델 · 노력 · 권한 방식의 목록과 기본값. 이름은 실물 앱의 화면 사진에서 왔다 |
-| `recording.ts` | 녹취 JSONL 의 머리와 줄, 경로 자리표시(`{{cwd}}` · `{{root}}`), 사람의 말마다 차례로 자르기(`splitTurns`) |
-| `view.ts` | `reduce` · `fold`. 같은 사건을 같은 차례로 넣으면 늘 같은 화면 상태가 나온다 |
+| `recording.ts` | 녹취 JSONL 의 머리와 줄, 경로 자리표시(`{{cwd}}` · `{{root}}`), 사람의 말마다 차례로 자르기(`splitTurns`). 세션 기록의 머리에만 적는 칸(`mode` · 채널 세션의 `channel`) |
+| `view.ts` | `reduce` · `fold`. 같은 사건을 같은 차례로 넣으면 늘 같은 화면 상태가 나온다. 전한 말은 보낸 이를 달고, 말을 전하는 도구가 성공하면 「팀장에게 전했어요」 한 줄을 세운다 |
 | `describe.ts` | 도구 호출의 한 줄, 승인의 제목과 칸, 사건 곁칸의 한 줄. 승인의 제목은 화면의 글이라 해요체다 |
 
 - ⚠ `session.finished` 는 한 차례의 끝이다. 이어 말하면(`user.said`) 세션이 다시 돈다.
