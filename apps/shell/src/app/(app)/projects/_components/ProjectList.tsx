@@ -62,7 +62,7 @@ export function ProjectList()
                     }}
                 >
                     <div className="flex gap-2">
-                        <Input aria-label="새 프로젝트 이름" placeholder="새 프로젝트 이름" value={name} onChange={(event) => setName(event.target.value)} />
+                        <Input aria-label="새 프로젝트 이름" placeholder="예: 11월 캠페인" value={name} onChange={(event) => setName(event.target.value)} />
                         <Button type="submit" disabled={name.trim() === ""}>만들기</Button>
                     </div>
                     <VisibilityChoice value={visibility} onChange={setVisibility} />

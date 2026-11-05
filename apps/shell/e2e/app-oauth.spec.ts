@@ -54,7 +54,7 @@ test.describe("앱 연결", () =>
             await send(page, PROMPT);
             await idle(page);
             await expect(widgets(page)).toHaveCount(2);
-            await expect(widgets(page).nth(0)).toContainText("앱에 연결해야 써요.");
+            await expect(widgets(page).nth(0)).toContainText("앱에 연결해 주세요.");
             await expect(widgets(page).nth(0).locator('[data-slot="app-connection"]')).toContainText("연결 안 됨");
             await page.screenshot({ path: test.info().outputPath("apps-oauth-connect.png") });
 
@@ -93,7 +93,7 @@ test.describe("앱 연결", () =>
             expect((await stats(request)).revoked).toBe(revokedBefore + 1);
 
             await page.goto(sessionPath);
-            await expect(widgets(page).nth(0)).toContainText("앱에 연결해야 써요.");
+            await expect(widgets(page).nth(0)).toContainText("앱에 연결해 주세요.");
         }
         finally
         {

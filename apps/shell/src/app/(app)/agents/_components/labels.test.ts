@@ -7,12 +7,12 @@ import { triggerLabel } from "./labels";
  */
 describe("실행을 깨운 것", () =>
 {
-    it("일정 · 웹훅 · 수동은 그 이름이고, 앱 이벤트는 앱과 사건을, 앱이 청한 깨우기는 앱을 붙인다", () =>
+    it("일정 · 웹훅 · 수동은 그 이름이고, 앱 이벤트와 앱이 청한 깨우기는 앱을 붙이며 사건의 이름은 붙이지 않는다", () =>
     {
         expect(triggerLabel("schedule")).toBe("일정");
         expect(triggerLabel("webhook", undefined, "push_1")).toBe("웹훅");
         expect(triggerLabel("manual")).toBe("수동");
-        expect(triggerLabel("webhook", { type: "app_event", appName: "할 일 카드", event: "card.added" }, "sample/1")).toBe("앱 이벤트 · 할 일 카드 · card.added");
+        expect(triggerLabel("webhook", { type: "app_event", appName: "할 일 카드", event: "card.added" }, "sample/1")).toBe("앱 이벤트 · 할 일 카드");
         expect(triggerLabel("webhook", { type: "app_schedule", appName: "할 일 카드" }, "app-schedule/1")).toBe("앱이 청한 깨우기 · 할 일 카드");
     });
 

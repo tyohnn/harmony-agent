@@ -75,7 +75,7 @@ test.describe("환경", () =>
         await expect(computer.getByLabel("뜬 설정")).toContainText("제한 · 호스트 1개 · 패키지 관리자");
     });
 
-    test("배포의 세션을 열면 곁칸의 환경 줄에 환경의 이름과 컴퓨터를 띄운 설정의 지문이 서고, 새 설정으로 다시 띄우면 그 세션에 지금 컴퓨터는 다른 설정이라고 알린다", async ({ page, request }) =>
+    test("배포의 세션을 열면 곁칸의 환경 줄에 환경의 이름과 컴퓨터를 띄운 때가 서고, 새 설정으로 다시 띄우면 그 세션에 그 뒤 다른 설정으로 다시 띄웠다고 알린다", async ({ page, request }) =>
     {
         const stamp = Date.now();
         const name = `곁칸 환경 ${stamp}`;
@@ -95,7 +95,7 @@ test.describe("환경", () =>
 
         await page.goto(`/sessions/${started.id}`);
         await expect(rail.getByRole("link", { name })).toHaveAttribute("href", `/agents/environments/${environment.id}`);
-        await expect(computer).toHaveText(/에 띄운 설정 · [0-9a-f]{12}$/);
+        await expect(computer).toHaveText(/에 띄운 설정$/);
 
         const before = await computer.textContent();
 
@@ -103,7 +103,7 @@ test.describe("환경", () =>
         expect((await request.post(`/api/deployments/${deployment.id}/computer`, { data: { action: "restart" } })).status()).toBe(200);
 
         await page.reload();
-        await expect(computer).toContainText("지금 컴퓨터는 다른 설정으로 떠 있어요.");
+        await expect(computer).toContainText("그 뒤 다른 설정으로 컴퓨터를 다시 띄웠어요.");
         await expect(computer).toContainText(before ?? "");
     });
 
