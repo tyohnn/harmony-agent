@@ -22,15 +22,23 @@ export type WebhookEvent = typeof WebhookEvent.Type;
  * | 권한 | 허용하는 것 |
  * |---|---|
  * | `conversation.read` | 읽기 API 가 그 앱의 도구가 불린 차례의 사람 말과 답까지 돌려준다. 없으면 그 앱의 도구 호출과 답만 돌려준다 |
- * | `memory.read` | 배포의 메모리를 읽는다. v0 에서는 받아 두기만 하고 아직 허용하는 일이 없다 |
+ * | `memory.read` | 앱을 부른 배포의 메모리를 읽는다(9단계) |
+ * | `memory.write` | 앱을 부른 배포의 메모리 가운데 그 앱의 폴더(`apps/<앱>/`)에 쓴다. 판의 쓴 이는 앱이다(9단계) |
+ * | `drive.read` | 앱을 부른 배포가 읽을 수 있는 드라이브 공간을 읽는다(9단계) |
+ * | `drive.write` | 앱을 부른 배포가 쓸 수 있는 공간에 새 판을 쓴다. 판의 쓴 이는 앱이다(9단계) |
+ * | `notify` | 조직 사람들의 받은편지함에 알림을 올린다(9단계) |
+ * | `schedule` | 앱을 부른 배포를 정한 때에 한 번 깨운다(9단계) |
  * | `agent.wake` | 앱의 MCP Events 로 배포를 깨운다(8b). 사람이 배포마다 받을 사건을 골라 구독해야 깨우고, 없으면 구독하지 못한다 |
  *
+ * ⚠ **매니페스트의 권한은 청하는 것이고, 앱이 갖는 것은 사람이 설치할 때 동의한 것이다**(`consent.ts`). 어느 권한이 어느 API 를
+ *    허용하는지도 그 파일이 정한다.
+ *
  * ⚠ **화면이 말을 보내는 일(`ui/message` · `sendFollowUpMessage`)과 다음 차례의 문맥을 붙이는 일(`ui/update-model-context`)은
- *    권한이 아니다.** Claude 와 ChatGPT 가 모든 화면에 허용하므로 여기서도 묻지 않는다. 사람이 동의해야 하는 것은 쌓인 대화와
- *    메모리를 읽는 일, 그리고 사람이 부르지 않았는데 배포의 세션을 여는 일이다.
+ *    권한이 아니다.** Claude 와 ChatGPT 가 모든 화면에 허용하므로 여기서도 묻지 않는다. 사람이 동의해야 하는 것은 쌓인 대화를
+ *    읽는 일, 배포의 메모리와 드라이브를 읽고 쓰는 일, 사람에게 알리는 일, 그리고 사람이 부르지 않았는데 배포의 세션을 여는 일이다.
  * ⚠ 예전 권한 이름(`message.send` · `context.add`)을 적은 매니페스트도 읽는다. 그 이름은 걸러 버린다(`RETIRED`).
  */
-export const PERMISSIONS = ["conversation.read", "memory.read", "agent.wake"] as const;
+export const PERMISSIONS = ["conversation.read", "memory.read", "memory.write", "drive.read", "drive.write", "notify", "schedule", "agent.wake"] as const;
 
 const RETIRED: ReadonlyArray<string> = ["message.send", "context.add"];
 
