@@ -2,7 +2,7 @@ import { existsSync, readFileSync, renameSync } from "node:fs";
 import { join } from "node:path";
 
 import type { Store } from "@os-playground/agents";
-import { decodeManifest, legacyAppsOf, mergeResourceMeta, widgetCallable, type AppManifest, type ManifestResult } from "@os-playground/apps";
+import { decodeManifest, legacyAppsOf, mergeResourceMeta, widgetCallable, type AppManifest, type InstallationSource, type ManifestResult } from "@os-playground/apps";
 
 import { listAllTools, listingMeta, requestOptions, type CallOptions } from "./app-catalog";
 
@@ -130,8 +130,12 @@ export const getApp = async (id: string, config: KernelConfig): Promise<AppManif
     return row === undefined ? undefined : decoded(row.manifest);
 };
 
-/** 앱을 설치한다. 같은 번호가 있으면 매니페스트를 바꾸고 처음 설치한 때는 둔다 */
-export const installApp = async (input: unknown, config: KernelConfig, now: Date = new Date()): Promise<ManifestResult> =>
+/**
+ * 앱을 설치한다. 같은 번호가 있으면 매니페스트를 바꾸고 처음 설치한 때는 둔다.
+ *
+ * ⚠ 출처(`source`, 7c)를 주지 않으면 사설 앱이다. 커넥터나 스토어의 앱으로 설치한 것을 매니페스트로 다시 설치하면 사설 앱이 된다.
+ */
+export const installApp = async (input: unknown, config: KernelConfig, now: Date = new Date(), source?: InstallationSource): Promise<ManifestResult> =>
 {
     const result = decodeManifest(input);
 
@@ -139,7 +143,7 @@ export const installApp = async (input: unknown, config: KernelConfig, now: Date
     {
         await importLegacyApps(config);
         await ensureTenant(config);
-        await config.store.saveAppInstallation(config.tenantId, { manifest: result.manifest, now: now.toISOString() });
+        await config.store.saveAppInstallation(config.tenantId, { manifest: result.manifest, ...(source === undefined ? {} : { source }), now: now.toISOString() });
     }
 
     return result;

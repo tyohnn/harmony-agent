@@ -75,3 +75,22 @@ export const postForm = async (url: string, form: Readonly<Record<string, string
 /** 등록 끝점에 JSON 을 보낸다 */
 export const postJson = async (url: string, body: unknown): Promise<HttpAnswer> =>
     call(url, { method: "POST", headers: { "content-type": "application/json", accept: "application/json" }, body: JSON.stringify(body), redirect: "error" });
+
+/**
+ * 글 하나를 읽는다(도메인 소유 확인의 도전, 7c). 닿지 않거나 늦거나 200 이 아니면 빈 글이다.
+ *
+ * ⚠ 넘겨주기를 따라가지 않는다. 따라가면 다른 도메인에 둔 토큰으로 그 도메인을 확인하게 된다. 글은 4KB 까지만 본다.
+ */
+export const getText = async (url: string): Promise<string> =>
+{
+    try
+    {
+        const response = await fetch(url, { headers: { accept: "text/plain" }, redirect: "error", signal: AbortSignal.timeout(TIMEOUT_MS) });
+
+        return response.status === 200 ? (await response.text()).slice(0, 4096) : "";
+    }
+    catch
+    {
+        return "";
+    }
+};

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { chosenPermissions, consentItems, effectivePermissions, grantedApp, type AppCall, type AppGrant, type AppManifest, type AppPermission, type ConsentItem, type ManifestResult, type NewAppCall } from "@os-playground/apps";
+import { chosenPermissions, consentItems, effectivePermissions, grantedApp, type AppCall, type AppGrant, type AppManifest, type AppPermission, type ConsentItem, type InstallationSource, type ManifestResult, type NewAppCall } from "@os-playground/apps";
 
 import { getApp, installApp, type AppResult } from "./apps";
 import { ensureTenant, type KernelConfig } from "./config";
@@ -27,9 +27,9 @@ export type ConsentInstall =
     | Extract<ManifestResult, { readonly ok: false }>;
 
 /** 사람이 동의 화면에서 켠 권한과 함께 앱을 설치한다. 청하지 않은 권한은 켜도 버린다 */
-export const installWithConsent = async (input: unknown, chosen: ReadonlyArray<string>, config: KernelConfig, now: Date = new Date()): Promise<ConsentInstall> =>
+export const installWithConsent = async (input: unknown, chosen: ReadonlyArray<string>, config: KernelConfig, now: Date = new Date(), source?: InstallationSource): Promise<ConsentInstall> =>
 {
-    const installed = await installApp(input, config);
+    const installed = await installApp(input, config, now, source);
 
     if (!installed.ok)
     {

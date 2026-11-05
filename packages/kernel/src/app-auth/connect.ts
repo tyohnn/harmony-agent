@@ -30,6 +30,7 @@ import { unseal } from "../vault";
 import { credentialFields, openSecrets, openVault, sealJson, storeTokens, TokenSecrets } from "./credentials";
 import { discover, probe, type DiscoveryFailure } from "./discovery";
 import { postForm, postJson } from "./http";
+import { appConnectMethods, platformClientSecret } from "../connectors";
 
 /**
  * 설치한 원격 앱을 OAuth 2.1 로 잇는다(7b-2). 「연결하기」(`startAppConnect`) → 사람이 인가 서버에서 동의 → 콜백(`finishAppConnect`) →
@@ -175,7 +176,7 @@ export const startAppConnect = async (appId: string, options: { readonly returnT
 
     const client = registration.kind === "dcr"
         ? await dynamicClient(registration.endpoint, server.issuer, redirectUri, { ...(credential === undefined ? {} : { credential }), ...(secrets === undefined ? {} : { secrets }) }, scope)
-        : { clientId: registration.clientId, auth: "none" as const };
+        : await preRegisteredClient(appId, registration.clientId, config);
 
     if (client === undefined)
     {
@@ -207,6 +208,16 @@ export const startAppConnect = async (appId: string, options: { readonly returnT
     await config.store.saveAppCredential(config.tenantId, { ...fields, pending, now: now.toISOString() });
 
     return { ok: true, authorizationUrl: authorizationUrl(server, { clientId: client.clientId, redirectUri, codeChallenge: pkce.challenge, state, resource, ...(scope === undefined ? {} : { scope }) }) };
+};
+
+/**
+ * 미리 받은 번호의 클라이언트. 운영 커넥터로 설치한 앱이고 서버에 그 커넥터의 비밀이 있으면 토큰 교환에 싣는다(7c-1). 그 밖에는 공개 클라이언트다.
+ */
+const preRegisteredClient = async (appId: string, clientId: string, config: KernelConfig): Promise<{ readonly clientId: string; readonly clientSecret?: string; readonly auth: "none" | "client_secret_post" }> =>
+{
+    const secret = await platformClientSecret(appId, config);
+
+    return secret === undefined ? { clientId, auth: "none" } : { clientId, clientSecret: secret, auth: "client_secret_post" };
 };
 
 export type FinishFailure = "missing-app" | "vault" | "no-flow" | "expired-flow" | "exchange" | CallbackFailure;
@@ -331,6 +342,8 @@ export interface AppConnection extends ConnectionView
 {
     /** 앱 서버가 OAuth 로 지켜지는가. 지켜지지 않으면 화면이 연결하기를 세우지 않는다 */
     readonly protected: boolean;
+    /** 사람이 고를 수 있는 연결 방식(7c-1). 커넥터로 설치했으면 그 커넥터의 인증에서, 사설 앱은 OAuth 하나다 */
+    readonly methods: ReadonlyArray<"oauth" | "api_key">;
 }
 
 /**
@@ -340,13 +353,13 @@ export interface AppConnection extends ConnectionView
  */
 export const appConnection = async (app: AppManifest, config: KernelConfig): Promise<AppConnection> =>
 {
-    const credential = await config.store.getAppCredential(config.tenantId, app.id);
+    const [credential, methods] = await Promise.all([config.store.getAppCredential(config.tenantId, app.id), appConnectMethods(app.id, config)]);
     const view = connectionView(credential, app.server.url);
 
     if (view.state !== "not-connected")
     {
-        return { ...view, protected: true };
+        return { ...view, protected: true, methods };
     }
 
-    return { ...view, protected: (await probe(app.server.url)).status === 401 };
+    return { ...view, protected: (await probe(app.server.url)).status === 401, methods };
 };

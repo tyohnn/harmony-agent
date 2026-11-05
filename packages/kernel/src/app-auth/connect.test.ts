@@ -142,7 +142,7 @@ describe("연결하기", () =>
         await installApp({ id: "open-app", name: "열린 앱", server: { url: `${server.base}/plain` }, permissions: [] }, config);
 
         expect(await startAppConnect("open-app", {}, config)).toEqual({ ok: false, reason: "unprotected" });
-        expect(await appConnection({ id: "open-app", name: "x", server: { url: `${server.base}/plain` }, permissions: [] }, config)).toEqual({ state: "not-connected", protected: false });
+        expect(await appConnection({ id: "open-app", name: "x", server: { url: `${server.base}/plain` }, permissions: [] }, config)).toEqual({ state: "not-connected", protected: false, methods: ["oauth"] });
     });
 
     it("CIMD 를 받는 인가 서버에 창이 https 로 서 있으면 CIMD 주소를 client_id 로 쓰고 등록하지 않는다", async () =>
@@ -224,7 +224,7 @@ describe("토큰을 쓰는 두 길", () =>
         expect(await callAppTool("secure-app", "list_cards", {}, {}, config)).toEqual({ ok: false, reason: "auth-required" });
         expect(await widgetList("secure-app", "tools", config)).toEqual({ ok: false, reason: "auth-required" });
         expect(turn.servers).toEqual({});
-        expect(await appConnection({ id: "secure-app", name: "x", server: { url: server.url }, permissions: [] }, config)).toEqual({ state: "not-connected", protected: true });
+        expect(await appConnection({ id: "secure-app", name: "x", server: { url: server.url }, permissions: [] }, config)).toEqual({ state: "not-connected", protected: true, methods: ["oauth"] });
     });
 });
 

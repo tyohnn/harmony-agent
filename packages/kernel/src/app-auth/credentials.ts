@@ -62,6 +62,20 @@ export const openVault = (config: Pick<KernelConfig, "root">): Vault =>
 
 const decodeSecrets = Schema.decodeUnknownOption(Schema.fromJsonString(TokenSecrets));
 
+/** 사람이 붙여 넣은 API 키를 봉인한 글(7c-1, 자격 증명의 종류 `token`). 갱신 · 철회의 끝점이 없다 */
+export const TokenKey = Schema.Struct({ token: Schema.String });
+
+const decodeKey = Schema.decodeUnknownOption(Schema.fromJsonString(TokenKey));
+
+/** 봉인한 API 키를 푼다. 맞는 열쇠가 없거나 모양이 틀리면 `undefined` 다 */
+export const openKey = (keys: ReadonlyArray<Buffer>, sealed: string | undefined, context: string): string | undefined =>
+{
+    const text = sealed === undefined ? undefined : unseal(keys, sealed, context);
+    const decoded = text === undefined ? Option.none() : decodeKey(text);
+
+    return Option.isSome(decoded) ? decoded.value.token : undefined;
+};
+
 /** 봉인한 토큰 묶음을 푼다. 꾸러미에 맞는 열쇠가 없거나 문맥이 다르거나 모양이 틀리면 `undefined` 다 */
 export const openSecrets = (keys: ReadonlyArray<Buffer>, sealed: string | undefined, context: string): TokenSecrets | undefined =>
 {
@@ -243,6 +257,21 @@ export const bearerFor = async (app: AppManifest, config: KernelConfig, options:
     if (!vault.ok)
     {
         return { kind: "unavailable" };
+    }
+
+    if (credential.kind === "token")
+    {
+        const token = openKey(vault.keys, credential.sealed, sealContext(config.tenantId, app.id, "tokens"));
+
+        if (token === undefined)
+        {
+            await markReconnect(config, credential, "unreadable", now);
+
+            return { kind: "reconnect", reason: "unreadable" };
+        }
+
+        // ⚠ 키는 끝나는 때가 없고 갱신하지 않는다. 서버가 거절하면(401) 사람이 새 키를 넣는다
+        return { kind: "token", token };
     }
 
     const secrets = openSecrets(vault.keys, credential.sealed, sealContext(config.tenantId, app.id, "tokens"));

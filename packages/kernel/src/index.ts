@@ -92,3 +92,5 @@ export { fileDownloadUrl, FILE_LIMIT, openDownload, saveWidgetFile, sessionFileL
 export type { DownloadResult, SaveResult, SessionFile } from "./app-files";
 export { callWidgetTool, widgetList } from "./widget-calls";
 export type { WidgetCall, WidgetList } from "./widget-calls";
+export { challengeToken, ensureCatalog, installConnector, myConnectors, myPublisher, registerConnector, rescanConnector, saveAppKey, savePublisherProfile, storeConnector, storeConnectors, verifyConnector } from "./connectors";
+export type { ConnectorInstall, KeyResult, PublisherResult, RegisterResult, StoreConnector, VerifyResult } from "./connectors";
