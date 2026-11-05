@@ -1,9 +1,12 @@
 import { runDeployment } from "@os-playground/kernel";
 
-/** 배포를 지금 실행한다(Console 의 「지금 실행」, Managed Agents 의 `POST /v1/deployments/:id/run`). 초기 메시지로 세션을 연다 */
+/**
+ * 배포를 지금 실행한다(Console 의 「지금 실행」, Managed Agents 의 `POST /v1/deployments/:id/run`). 초기 메시지로 세션을 열고
+ * 수동 실행으로 남긴다. 일시 중지한 배포도 지금 실행은 된다.
+ */
 export async function POST(_request: Request, { params }: { params: Promise<{ id: string }> }): Promise<Response>
 {
     const started = await runDeployment((await params).id);
 
-    return started === undefined ? Response.json({ error: "배포가 없거나 초기 메시지가 없어요." }, { status: 409 }) : Response.json(started, { status: 201 });
+    return started === undefined ? Response.json({ error: "배포가 없거나 보관했거나 초기 메시지가 없어요." }, { status: 409 }) : Response.json(started, { status: 201 });
 }

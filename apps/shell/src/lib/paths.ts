@@ -46,6 +46,14 @@ export const paths = {
     hireApi: (id: string): string => `/api/agents/${enc(id)}/instances`,
     instancesApi: (): string => "/api/instances",
     runDeploymentApi: (id: string): string => `/api/deployments/${enc(id)}/run`,
+    /** 배포 하나. 웹훅이 이을 곳을 바꾼다 */
+    deploymentApi: (id: string): string => `/api/deployments/${enc(id)}`,
+    /** 배포의 상태 바꾸기(일시 중지 · 다시 시작 · 보관) */
+    deploymentStatusApi: (id: string, action: "pause" | "unpause" | "archive"): string => `/api/deployments/${enc(id)}/${action}`,
+    deploymentRunsApi: (id: string): string => `/api/deployments/${enc(id)}/runs`,
+    deploymentSecretApi: (id: string): string => `/api/deployments/${enc(id)}/secret`,
+    /** 배포를 깨우는 들어오는 웹훅의 주소(앞에 서버의 origin 을 붙인다) */
+    deploymentHooksApi: (id: string): string => `/api/deployments/${enc(id)}/hooks`,
     instanceMemoryApi: (id: string): string => `/api/instances/${enc(id)}/memory`,
 };
 
