@@ -1,7 +1,9 @@
 import { randomUUID } from "node:crypto";
 
-import { splitTurns, type TurnOptions } from "@os-playground/session";
+import { fold, splitTurns, type TurnOptions } from "@os-playground/session";
 
+import { appTurn } from "./app-turn";
+import { listApps } from "./apps";
 import { saveAttachments, type Upload } from "./attachments";
 import { workspaceChanges } from "./changes";
 import { ensureTenant, readConfig, type KernelConfig, type KernelMode } from "./config";
@@ -23,6 +25,8 @@ import { prepareWorkspace } from "./workspace";
  * ⚠ 실물 차례가 끝나면 작업 폴더의 바뀐 파일을 `files.changed` 로 낸다. 재생은 녹취에 적힌 것을 그대로 낸다.
  * ⚠ **인스턴스로 연 세션은 차례 앞뒤로 메모리를 맞춘다.** 앞에서 저장소의 메모리를 홈에 펼치고, 뒤에서 바뀐 파일을 그 세션의
  *    판으로 적은 뒤 `memory.written` 을 낸다(`instances.ts`). 실물 차례에는 고정한 정의의 버전을 SDK 선택으로 옮겨 넘긴다.
+ * ⚠ **실물 차례는 설치한 앱의 MCP 서버를 함께 넘긴다**(`app-turn.ts`). 화면이 붙여 둔 문맥은 사람의 말을 내기 전에 모아 그 차례의
+ *    모델 입력 앞에 붙인다. 사람의 말(`user.said`)은 그대로라 재생도 같은 말로 차례를 맞춘다.
  */
 export interface OutgoingMessage
 {
@@ -86,6 +90,7 @@ const runTurn = (session: LiveSession, config: KernelConfig, message: PreparedMe
     const handle: TurnHandle = { abort, interrupt: async (): Promise<void> => abort.abort() };
     const context = contextOf(session, message.text, abort.signal);
     const index = session.events.filter((timed) => timed.event.kind === "user.said").length;
+    const appContext = fold(session.events.map((timed) => timed.event)).appContext;
 
     session.turn = handle;
     context.emit({
@@ -126,14 +131,17 @@ const runTurn = (session: LiveSession, config: KernelConfig, message: PreparedMe
         }
 
         const resume = sdkSessionOf(session);
+        const apps = listApps(config);
+        const turnApps = await appTurn(apps, session.id, context);
 
-        await runReal(context, config, {
+        await runReal(turnApps.context, config, {
             ...(resume === undefined ? {} : { resume }),
             ...(message.options === undefined ? {} : { options: message.options }),
             attachments: message.attachments,
             excerpts: message.excerpts,
             ...(instance?.definition === undefined ? {} : { definition: definitionOptions(instance.definition, instance.memory, instance.record.home) }),
             ...(instance?.record.budgetUsd === undefined ? {} : { budgetUsd: instance.record.budgetUsd }),
+            ...(apps.length === 0 && appContext.length === 0 ? {} : { apps: { servers: turnApps.servers, allowedTools: turnApps.allowedTools, context: appContext } }),
             onInterrupt: (interrupt) =>
             {
                 handle.interrupt = async () =>

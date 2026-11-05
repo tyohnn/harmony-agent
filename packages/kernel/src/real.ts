@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
 
-import { HOOK_EVENTS, query, type HookCallbackMatcher, type HookEvent, type PermissionResult, type SDKControlGetContextUsageResponse, type SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
-import { effortOf, modelOf, modeOf, type Attachment, type TurnOptions } from "@os-playground/session";
+import { HOOK_EVENTS, query, type HookCallbackMatcher, type HookEvent, type McpServerConfig, type PermissionResult, type SDKControlGetContextUsageResponse, type SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
+import { effortOf, modelOf, modeOf, type AppContext, type Attachment, type TurnOptions } from "@os-playground/session";
 
+import { withAppContext } from "./app-turn";
 import { composePrompt, imageBlocks } from "./attachments";
 import type { KernelConfig } from "./config";
 import { contextUsageEvent, measureContext } from "./context-usage";
@@ -58,6 +59,12 @@ export interface RealTurn
     readonly definition?: DefinitionOptions;
     /** 배포의 예산(달러). SDK 의 `maxBudgetUsd` 로 넘겨 넘으면 세션이 멈춘다 */
     readonly budgetUsd?: number;
+    /** 설치한 앱의 MCP 서버와 묻지 않을 도구, 그리고 화면이 붙여 둔 문맥(`app-turn.ts`) */
+    readonly apps?: {
+        readonly servers: Readonly<Record<string, McpServerConfig>>;
+        readonly allowedTools: ReadonlyArray<string>;
+        readonly context: ReadonlyArray<AppContext>;
+    };
     /** 차례를 멈추는 손잡이를 넘겨받는다. 사람이 멈춤 단추를 누르면 부른다 */
     readonly onInterrupt: (interrupt: () => Promise<void>) => void;
     /** 백그라운드 작업 하나를 멈추는 손잡이를 넘겨받는다. 곁칸의 멈춤 단추가 부른다 */
@@ -86,7 +93,7 @@ export const sdkOptions = (config: KernelConfig, options: TurnOptions | undefine
 /** 그림이 있으면 SDK 의 흐름 입력(메시지 하나)으로, 없으면 글 그대로 넘긴다 */
 const promptOf = (context: RunContext, turn: RealTurn): string | AsyncIterable<SDKUserMessage> =>
 {
-    const text = composePrompt(context.prompt, turn.excerpts, turn.attachments);
+    const text = withAppContext(composePrompt(context.prompt, turn.excerpts, turn.attachments), turn.apps?.context ?? []);
     const images = imageBlocks(context.cwd, turn.attachments);
 
     if (images.length === 0)
@@ -119,6 +126,8 @@ export const runReal = async (context: RunContext, config: KernelConfig, turn: R
         ...(definition === undefined || Object.keys(definition.hooks).length === 0 ? {} : { hooks: { ...definition.hooks } }),
         ...(definition?.memoryDirectory === undefined ? {} : { autoMemoryDirectory: definition.memoryDirectory }),
     };
+    const allowedTools = [...(definition?.allowedTools ?? []), ...(turn.apps?.allowedTools ?? [])];
+    const mcpServers = { ...(definition?.mcpServers ?? {}), ...(turn.apps?.servers ?? {}) };
     let finished = false;
     let measured: SDKControlGetContextUsageResponse | undefined;
 
@@ -156,9 +165,9 @@ export const runReal = async (context: RunContext, config: KernelConfig, turn: R
             ...(chosen.permissionMode === "bypassPermissions" ? { allowDangerouslySkipPermissions: true } : {}),
             ...(Object.keys(settings).length === 0 ? {} : { settings }),
             systemPrompt: { type: "preset", preset: "claude_code", ...(definition === undefined || definition.appendSystemPrompt === "" ? {} : { append: definition.appendSystemPrompt }) },
-            ...(definition === undefined || definition.allowedTools.length === 0 ? {} : { allowedTools: [...definition.allowedTools] }),
+            ...(allowedTools.length === 0 ? {} : { allowedTools }),
             ...(definition === undefined || definition.disallowedTools.length === 0 ? {} : { disallowedTools: [...definition.disallowedTools] }),
-            ...(definition === undefined || Object.keys(definition.mcpServers).length === 0 ? {} : { mcpServers: { ...definition.mcpServers } }),
+            ...(Object.keys(mcpServers).length === 0 ? {} : { mcpServers }),
             ...(turn.budgetUsd === undefined ? {} : { maxBudgetUsd: turn.budgetUsd }),
             settingSources: [...SETTING_SOURCES],
             includePartialMessages: true,

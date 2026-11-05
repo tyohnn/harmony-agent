@@ -8,6 +8,7 @@ import { readConfig, type KernelConfig } from "./config";
 import { fileTree, insideWorkspace, readWorkspaceFile, type FileNode, type FileRead } from "./files";
 import { recordingsDir } from "./recordings";
 import { live, loadSession, placesOf } from "./registry";
+import { notifyEnded } from "./webhooks";
 import { workspacePath } from "./workspace";
 
 /**
@@ -16,6 +17,7 @@ import { workspacePath } from "./workspace";
  * ⚠ 목록의 행은 장부의 세션이고, 상태와 둘째 줄(마지막 답이나 실패의 까닭)은 그 세션의 사건을 접어(`fold`) 얻는다.
  *    도는 세션은 메모리의 사건을, 아니면 장부의 사건을 읽는다.
  * ⚠ 보관한 세션은 목록에서 뺀다. 지우면 장부의 세션과 사건, 그리고 임시 작업 폴더를 함께 지운다(인스턴스의 홈 폴더는 남긴다).
+ * ⚠ 보관하거나 지우면 구독한 앱에 `session.ended` 웹훅을 보낸다. 지울 때는 장부에서 지우기 전에 보낸다.
  */
 export interface SessionSummary
 {
@@ -77,7 +79,16 @@ export const renameSession = async (id: string, title: string, config: KernelCon
     title.trim() !== "" && (await config.store.updateSession(config.tenantId, id, { title: title.trim() }, new Date().toISOString())) !== undefined;
 
 export const setSessionFlags = async (id: string, flags: { readonly archived?: boolean; readonly pinned?: boolean }, config: KernelConfig = readConfig()): Promise<boolean> =>
-    (await config.store.updateSession(config.tenantId, id, flags, new Date().toISOString())) !== undefined;
+{
+    const updated = (await config.store.updateSession(config.tenantId, id, flags, new Date().toISOString())) !== undefined;
+
+    if (updated && flags.archived === true)
+    {
+        notifyEnded(config, id);
+    }
+
+    return updated;
+};
 
 /** 세션을 지운다. 도는 차례가 있으면 멈추고, 장부의 세션과 사건과 임시 작업 폴더를 지운다 */
 export const deleteSession = async (id: string, config: KernelConfig = readConfig()): Promise<boolean> =>
@@ -99,6 +110,8 @@ export const deleteSession = async (id: string, config: KernelConfig = readConfi
     {
         rmSync(workspacePath(id), { recursive: true, force: true });
     }
+
+    notifyEnded(config, id);
 
     return config.store.deleteSession(config.tenantId, id);
 };

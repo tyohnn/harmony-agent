@@ -6,6 +6,7 @@ import type { Attachment, Decision, Places, RecordingEntry, SessionEvent, TimedE
 
 import { readConfig, type KernelConfig, type KernelMode } from "./config";
 import type { RunContext } from "./run";
+import { notifyApps } from "./webhooks";
 import { workspacePath } from "./workspace";
 
 /**
@@ -16,6 +17,7 @@ import { workspacePath } from "./workspace";
  * ⚠ **사건은 낸 차례대로 장부에 덧붙인다.** 덧붙이기는 세션마다 한 줄로 이어 기다리므로(`persisted`) 차례가 섞이지 않는다.
  *    장부에 쓰지 못하면 화면은 그대로 흐르고 실패는 로그로만 남는다.
  * ⚠ 실물 세션의 녹취(`recordings/`)는 이 프로세스에서 연 세션만 적는다. 서버가 다시 뜬 뒤 이어 간 차례는 장부에만 남는다.
+ * ⚠ 장부에 덧붙인 사건이 앱의 웹훅이 될 만하면 구독한 앱에 알린다(`webhooks.ts`). 훅은 웹훅이 되지 않는다.
  */
 export type Listener = (timed: TimedEvent, index: number) => void;
 
@@ -117,8 +119,12 @@ export const persister = (config: KernelConfig, id: string, chain: () => LiveSes
         return;
     }
 
+    const firstStart = entry.event.kind === "session.started" && session.events.filter((timed) => timed.event.kind === "session.started").length === 1;
+
+    // ⚠ 앱의 웹훅은 장부에 덧붙은 뒤에 보낸다. 웹훅을 받은 앱이 바로 읽기 API 를 불러도 그 사건까지 읽는다
     session.persisted = session.persisted
         .then(() => config.store.appendEvent(id, entry, new Date().toISOString()))
+        .then(() => notifyApps(config, id, entry.event, firstStart))
         .catch((error: unknown) => console.error(`[kernel] 사건을 장부에 쓰지 못했어요(${id})`, error));
 };
 

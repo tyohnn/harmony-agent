@@ -13,7 +13,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { appResource, callAppTool, installApp, listApps, uninstallApp } from "./apps";
 import { readConfig, type KernelConfig } from "./config";
 import { appMessages, grantToken, SESSION_META } from "./grants";
-import { flushSession, forgetSessions, startSession, subscribe } from "./sessions";
+import { flushSession, forgetSessions, setSessionFlags, startSession, subscribe } from "./sessions";
 import { widgetAction } from "./widgets";
 
 /**
@@ -184,6 +184,24 @@ describe("앱", () =>
         expect(listApps(config)).toEqual([]);
     });
 
+    it("녹취를 재생한 세션도 장부에 덧붙은 사건이 구독한 앱에 웹훅으로 간다. 훅은 가지 않고 본문에는 종류와 번호만 있다", async () =>
+    {
+        installApp(manifest([]), config);
+        hooks.length = 0;
+
+        const id = await finishedSession();
+
+        await until(() => hooks.filter((hook) => hook.body.session_id === id).length >= 3);
+
+        const mine = hooks.filter((hook) => hook.body.session_id === id);
+
+        expect(mine.map((hook) => hook.body.type)).toEqual(["session.started", "app.tool_called", "session.turn_finished"]);
+        expect(mine[1]?.body).toMatchObject({ app_id: "test-app", tool_use_id: "t1" });
+        expect(JSON.stringify(mine)).not.toContain("우유 사기");
+        expect(JSON.stringify(mine)).not.toContain("UserPromptSubmit");
+        expect((await appMessages("test-app", id, mine[2]?.token ?? "", config)).ok).toBe(true);
+    });
+
     it("그 앱 · 그 세션의 열쇠로 읽기 API 를 부르면 권한만큼의 대화가 오고, 다른 세션이나 다른 앱이나 끝난 열쇠는 거절한다", async () =>
     {
         installApp(manifest([]), config);
@@ -202,6 +220,18 @@ describe("앱", () =>
         expect(await appMessages("test-app", "other-session", token, config)).toEqual({ ok: false, status: 401 });
         expect(await appMessages("test-app", id, grantToken("other-app", id, new Date()), config)).toEqual({ ok: false, status: 401 });
         expect(await appMessages("test-app", id, grantToken("test-app", id, new Date(Date.now() - 2 * 60 * 60 * 1000)), config)).toEqual({ ok: false, status: 401 });
+    });
+
+    it("세션을 보관하면 구독한 앱에 session.ended 가 간다", async () =>
+    {
+        installApp(manifest([]), config);
+
+        const id = await finishedSession();
+
+        await setSessionFlags(id, { archived: true }, config);
+        await until(() => hooks.some((hook) => hook.body.type === "session.ended"));
+
+        expect(hooks.filter((hook) => hook.body.type === "session.ended").map((hook) => hook.body)).toEqual([expect.objectContaining({ type: "session.ended", session_id: id })]);
     });
 
     it("화면 틀은 앱 서버에서 읽고, 화면이 부른 도구는 _meta 의 열쇠와 함께 그 앱 서버로 간다. visibility 에 app 이 없는 도구는 거절한다", async () =>
