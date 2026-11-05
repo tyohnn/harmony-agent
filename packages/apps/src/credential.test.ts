@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { connectionView, credentialFits, sealContext, type AppCredential } from "./credential";
+import { connectionView, credentialFits, holderChain, holderPerson, personHolder, sealContext, validHolder, type AppCredential } from "./credential";
 
 /**
  * 앱의 자격 증명 금고에서 화면이 보는 연결 상태. 봉인한 글은 화면에 나가지 않는다.
@@ -51,5 +51,29 @@ describe("연결 상태", () =>
     it("봉인의 문맥은 테넌트 · 앱 · 쓰임마다 다르다", () =>
     {
         expect(new Set([sealContext("t", "a", "tokens"), sealContext("t", "a", "pending"), sealContext("t", "b", "tokens"), sealContext("u", "a", "tokens")]).size).toBe(4);
+    });
+
+    it("봉인의 문맥은 주인마다 다르고, 조직 공개 줄은 주인을 싣기 전의 문맥 그대로다", () =>
+    {
+        expect(sealContext("t", "a", "tokens", "org")).toBe("os-playground/app-credential/t/a/tokens");
+        expect(new Set([sealContext("t", "a", "tokens"), sealContext("t", "a", "tokens", "person:p1"), sealContext("t", "a", "tokens", "team:t1")]).size).toBe(3);
+    });
+});
+
+describe("자격 증명의 주인", () =>
+{
+    it("주인은 조직 공개 · 팀 · 프로젝트 · 사람의 열쇠만 받는다", () =>
+    {
+        expect(["org", "team:t1", "project:p1", "person:u1"].every(validHolder)).toBe(true);
+        expect(["", "me", "team:", "person:a:b", "person:a/b", "org:1", "user:u1"].some(validHolder)).toBe(false);
+        expect(holderPerson(personHolder("u1"))).toBe("u1");
+        expect(holderPerson("team:t1")).toBeUndefined();
+    });
+
+    it("부름은 주인의 줄을 먼저 보고 없으면 조직 공개 줄을 보며, 조직 공개 청중은 조직 공개 줄만 본다", () =>
+    {
+        expect(holderChain("person:u1")).toEqual(["person:u1", "org"]);
+        expect(holderChain("team:t1")).toEqual(["team:t1", "org"]);
+        expect(holderChain("org")).toEqual(["org"]);
     });
 });
