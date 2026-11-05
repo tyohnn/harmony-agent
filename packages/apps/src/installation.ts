@@ -1,6 +1,15 @@
 import { decodeManifest, type AppManifest } from "./manifest";
 
 /**
+ * 설치의 출처(7c). 없으면 매니페스트를 붙여 넣은 사설 앱이다. 커넥터로 설치했으면 커넥터와 채운 주소를, 스토어의 앱이면 목록과 판을 든다.
+ *
+ * ⚠ 매니페스트는 출처에서 지어 낸 것을 그대로 둔다. 커널은 매니페스트만 읽어 지금의 길(동의 · 금고 · 세션)로 돈다.
+ */
+export type InstallationSource =
+    | { readonly kind: "connector"; readonly connectorId: string; readonly values?: Readonly<Record<string, string>> }
+    | { readonly kind: "listing"; readonly listingId: string; readonly versionId: string };
+
+/**
  * 조직이 설치한 앱 한 줄. 장부의 포트(`@os-playground/agents` 의 `Store`)가 이 모양을 둔다. 테넌트 하나 · 앱 번호 하나에 한 줄이다.
  *
  * ⚠ 7 · 12단계에는 조직마다 파일 하나(`.sessions/apps.json` · `apps.<조직>.json`)였다. 배포한 창(Vercel)의 함수는 파일을 남기지 않아서
@@ -11,6 +20,7 @@ export interface AppInstallation
 {
     readonly tenantId: string;
     readonly manifest: AppManifest;
+    readonly source?: InstallationSource;
     /** 처음 설치한 때. 목록은 이 차례다 */
     readonly installedAt: string;
     readonly updatedAt: string;
@@ -20,6 +30,8 @@ export interface AppInstallation
 export interface NewAppInstallation
 {
     readonly manifest: AppManifest;
+    /** 주지 않으면 사설 앱이다. 다시 설치하면 받은 것으로 바꾼다 */
+    readonly source?: InstallationSource;
     readonly now: string;
 }
 

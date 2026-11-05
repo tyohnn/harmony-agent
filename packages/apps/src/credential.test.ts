@@ -53,3 +53,20 @@ describe("연결 상태", () =>
         expect(new Set([sealContext("t", "a", "tokens"), sealContext("t", "a", "pending"), sealContext("t", "b", "tokens"), sealContext("u", "a", "tokens")]).size).toBe(4);
     });
 });
+
+describe("키를 넣은 자격 증명(7c-1)", () =>
+{
+    it("token 종류의 연결 상태는 끝나는 때와 범위 없이 연결됨이고 방식이 api_key 다", () =>
+    {
+        const token: AppCredential = { tenantId: "t", appId: "linear", kind: "token", status: "connected", resource: SERVER, sealed: "v1.k.i.c", createdAt: connected.createdAt, updatedAt: connected.updatedAt };
+
+        expect(connectionView(token, SERVER)).toEqual({ state: "connected", method: "api_key" });
+    });
+
+    it("token 종류도 서버 주소가 키를 넣은 자원 밖으로 바뀌면 다시 연결해야 한다", () =>
+    {
+        const token: AppCredential = { tenantId: "t", appId: "linear", kind: "token", status: "connected", resource: SERVER, sealed: "v1.k.i.c", createdAt: connected.createdAt, updatedAt: connected.updatedAt };
+
+        expect(connectionView(token, "https://other.example.com/mcp")).toEqual({ state: "needs-reconnect", reason: "server-changed" });
+    });
+});

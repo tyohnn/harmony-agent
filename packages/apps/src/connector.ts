@@ -1,0 +1,388 @@
+import { Option, Schema } from "effect";
+
+import { validAppId, type AppManifest, type AppPermission } from "./manifest";
+import { canonicalResource } from "./oauth-discovery";
+
+/**
+ * 커넥터 등록부(7c-1). 커넥터는 등록한 원격 MCP 서버 하나이고, 조직의 경계를 지나는 전역 객체다
+ * (`docs/decisions/2026-11-05-앱-스토어는-커넥터-등록부와-ZIP-묶음과-개발자-프로필로-선다.md`).
+ *
+ * ⚠ **주소 하나에 커넥터 하나다.** 등록부는 정준 주소(`connectorKey`)로 겹침을 막는다. 주소 틀이 있으면 틀이 열쇠다.
+ * ⚠ **커넥터는 묶음 없이도 설치된다(스킬 없는 앱).** 설치는 `connectorManifest` 로 지은 매니페스트를 지금의 설치 길로 넘긴다. 그래서 동의 · 금고 ·
+ *    세션 · 구독의 길을 다시 짓지 않는다.
+ * ⚠ **주소 틀(`variables`)은 운영 카탈로그와 사설 앱에만 허용한다.** 개발자가 등록하는 커넥터는 주소 하나다(`readConnectorRegistration`).
+ * ⚠ 비밀은 여기에 두지 않는다. 운영 커넥터의 클라이언트 비밀은 커널이 서버의 환경 변수에서 읽는다(`platformSecretEnv`).
+ */
+export const ConnectorOwner = Schema.Union([
+    Schema.Struct({ kind: Schema.Literal("platform") }),
+    Schema.Struct({ kind: Schema.Literal("publisher"), publisherId: Schema.String }),
+]);
+
+export type ConnectorOwner = typeof ConnectorOwner.Type;
+
+/**
+ * 사람이 연결하는 방식. `oauth` 는 7b-2 의 길(미리 받은 번호 → CIMD → 동적 등록)이고, `api_key` 는 사람이 붙여 넣은 키를 `Authorization: Bearer`
+ * 로 싣는다. 둘 다 받는 서비스(수파베이스 · 리니어 · 스트라이프 등)는 `oauth` 에 `apiKey: true` 를 더한다.
+ */
+export const ConnectorAuth = Schema.Union([
+    Schema.Struct({ type: Schema.Literal("none") }),
+    Schema.Struct({ type: Schema.Literal("oauth"), clientId: Schema.optionalKey(Schema.String), apiKey: Schema.optionalKey(Schema.Boolean) }),
+    Schema.Struct({ type: Schema.Literal("api_key") }),
+]);
+
+export type ConnectorAuth = typeof ConnectorAuth.Type;
+
+/** 주소 틀의 변수 하나. `{이름}` 으로 틀에 들어간다 */
+export const UrlVariable = Schema.Struct({
+    name: Schema.String,
+    label: Schema.String,
+    description: Schema.optionalKey(Schema.String),
+    required: Schema.Boolean,
+});
+
+export type UrlVariable = typeof UrlVariable.Type;
+
+export type ConnectorStatus = "registered" | "verified" | "broken";
+
+export interface Connector
+{
+    /** `conn_` 로 시작한다. 카탈로그는 `conn_<슬러그>` 로 늘 같다 */
+    readonly id: string;
+    /** 스토어 주소와 설치한 앱 번호. 앱 번호 규칙(`validAppId`)을 지난다. 게시 뒤에는 바꾸지 않는다 */
+    readonly slug: string;
+    readonly name: string;
+    readonly description?: string;
+    /** 서버 주소. 변수가 있으면 틀(`{이름}`)이다 */
+    readonly url: string;
+    readonly variables?: ReadonlyArray<UrlVariable>;
+    readonly owner: ConnectorOwner;
+    readonly auth: ConnectorAuth;
+    readonly category?: string;
+    readonly docsUrl?: string;
+    readonly status: ConnectorStatus;
+    /** 도메인 소유를 확인한 때(제출의 조건) */
+    readonly verifiedAt?: string;
+    readonly createdAt: string;
+    readonly updatedAt: string;
+}
+
+export type NewConnector = Omit<Connector, "createdAt" | "updatedAt"> & { readonly now: string };
+
+/** 스캔한 도구 하나. 주석은 서버가 적은 그대로다 */
+export interface ScannedTool
+{
+    readonly name: string;
+    readonly title?: string;
+    readonly description?: string;
+    readonly annotations?: { readonly title?: string; readonly readOnlyHint?: boolean; readonly destructiveHint?: boolean; readonly openWorldHint?: boolean };
+    /** 도구 설명이 화면 틀을 가리키는가 */
+    readonly widget: boolean;
+}
+
+export type ScanIssue =
+    | { readonly kind: "unreachable" }
+    | { readonly kind: "auth-unreadable" }
+    | { readonly kind: "missing-title"; readonly tool: string }
+    | { readonly kind: "missing-hint"; readonly tool: string; readonly hint: "readOnlyHint" | "destructiveHint" | "openWorldHint" }
+    | { readonly kind: "duplicate-tool"; readonly tool: string };
+
+/** 스캔 한 번의 결과. 덧붙이기만 하고 마지막 것을 읽는다 */
+export interface ConnectorScan
+{
+    readonly connectorId: string;
+    readonly at: string;
+    /** 서버가 답했는가(401 도 답이다) */
+    readonly reachable: boolean;
+    /** 두드려 읽은 인증. 401 이면 `oauth`, 답하면 `none` 이다 */
+    readonly auth: "none" | "oauth" | "unknown";
+    /** 도구 목록을 읽었는가. 지켜지는 서버는 연결하기 전에는 읽지 못한다 */
+    readonly listed: boolean;
+    readonly tools: ReadonlyArray<ScannedTool>;
+    /** 서버가 MCP Events 를 알렸는가(설치하면 `agent.wake` 를 청한다) */
+    readonly events: boolean;
+    readonly issues: ReadonlyArray<ScanIssue>;
+}
+
+const ID = /^conn_[a-z0-9_-]{2,64}$/;
+
+export const validConnectorId = (id: string): boolean => ID.test(id);
+
+const VARIABLE = /\{([a-zA-Z][a-zA-Z0-9_]*)\}/g;
+
+/** 비운 선택 변수의 자리표. 채운 뒤 그 쿼리 쌍을 통째로 뺀다 */
+const EMPTY = "__os_playground_empty__";
+
+const parse = (url: string): URL | undefined =>
+{
+    try
+    {
+        return new URL(url);
+    }
+    catch
+    {
+        return undefined;
+    }
+};
+
+const LOOPBACK = new Set(["127.0.0.1", "localhost", "[::1]"]);
+
+/** https 이거나 루프백의 http 인 서버 주소인가. 사설 앱 · e2e 의 본보기 앱은 루프백이다 */
+export const serverUrlAllowed = (url: string): boolean =>
+{
+    const parsed = parse(url);
+
+    return parsed !== undefined && parsed.username === "" && parsed.password === "" && parsed.hash === ""
+        && (parsed.protocol === "https:" || (parsed.protocol === "http:" && LOOPBACK.has(parsed.hostname)));
+};
+
+/** 틀의 변수 이름들. 나온 차례이고 겹치지 않는다 */
+export const templateVariables = (template: string): ReadonlyArray<string> => [...new Set([...template.matchAll(VARIABLE)].map((match) => match[1] ?? ""))];
+
+/** 틀의 변수를 가린 주소. 틀의 모양(origin · 경로)을 재는 데 쓴다 */
+const blanked = (template: string): string => template.replace(VARIABLE, "x");
+
+/**
+ * 등록부의 열쇠. 같은 서버의 주소는 끝의 슬래시와 호스트의 대소문자가 달라도 같은 열쇠다. 틀이면 틀을 정준 주소처럼 다듬는다.
+ * 읽지 못하는 주소는 `undefined` 다.
+ */
+export const connectorKey = (url: string): string | undefined =>
+{
+    if (templateVariables(url).length === 0)
+    {
+        return canonicalResource(url);
+    }
+
+    const shape = parse(blanked(url));
+    const at = url.indexOf("://");
+
+    if (shape === undefined || at === -1 || (shape.protocol !== "https:" && shape.protocol !== "http:"))
+    {
+        return undefined;
+    }
+
+    const rest = url.slice(at + 3);
+    const cut = rest.search(/[/?]/);
+    const host = cut === -1 ? rest : rest.slice(0, cut);
+    const tail = cut === -1 ? "" : rest.slice(cut);
+
+    return `${shape.protocol}//${host.toLowerCase()}${tail.replace(/\/+(?=\?|$)/, "")}`;
+};
+
+export type FillResult = { readonly ok: true; readonly url: string } | { readonly ok: false; readonly reason: "missing" | "invalid" | "escaped"; readonly variable?: string };
+
+/**
+ * 틀의 변수를 채워 설치 주소를 짓는다. 변수가 없으면 주소 그대로다.
+ *
+ * ⚠ 값은 주소의 한 마디로만 들어간다(`encodeURIComponent`). 채운 주소는 틀의 origin 을 벗어나지 못한다. 값으로 다른 호스트를 가리키게 두면
+ *    사람의 토큰이 남의 서버로 간다.
+ * ⚠ 필수가 아닌 변수를 비우면 그 변수가 든 쿼리 쌍을 통째로 뺀다. 경로에 든 변수는 비울 수 없다.
+ */
+export const fillUrl = (connector: Pick<Connector, "url" | "variables">, values: Readonly<Record<string, string>>): FillResult =>
+{
+    let url = connector.url;
+
+    for (const name of templateVariables(connector.url))
+    {
+        const declared = connector.variables?.find((variable) => variable.name === name);
+        const value = (values[name] ?? "").trim();
+
+        if (value === "" && declared?.required !== false)
+        {
+            return { ok: false, reason: "missing", variable: name };
+        }
+
+        if (value.length > 200)
+        {
+            return { ok: false, reason: "invalid", variable: name };
+        }
+
+        url = url.replaceAll(`{${name}}`, value === "" ? EMPTY : encodeURIComponent(value));
+    }
+
+    const filled = parse(url);
+    const shape = parse(blanked(connector.url));
+
+    if (filled === undefined || !serverUrlAllowed(url) || filled.pathname.includes(EMPTY))
+    {
+        return { ok: false, reason: "invalid" };
+    }
+
+    if (shape === undefined || filled.origin !== shape.origin)
+    {
+        return { ok: false, reason: "escaped" };
+    }
+
+    for (const [key, value] of [...filled.searchParams])
+    {
+        if (value === EMPTY)
+        {
+            filled.searchParams.delete(key);
+        }
+    }
+
+    return { ok: true, url: filled.toString() };
+};
+
+/**
+ * 커넥터로 지은 매니페스트(스킬 없는 앱). 앱 번호는 커넥터의 슬러그다.
+ *
+ * ⚠ 권한은 비어 있고, 서버가 MCP Events 를 알렸으면 `agent.wake` 만 청한다. 대화 읽기 · 메모리 · 드라이브는 우리 확장을 아는 묶음만 청한다.
+ * ⚠ 미리 받은 클라이언트 번호는 `oauth.clientId` 로 간다. 비밀은 싣지 않는다.
+ */
+export const connectorManifest = (connector: Connector, url: string, scan?: Pick<ConnectorScan, "events">): AppManifest =>
+{
+    const permissions: Array<AppPermission> = scan?.events === true ? ["agent.wake"] : [];
+    const clientId = connector.auth.type === "oauth" ? connector.auth.clientId : undefined;
+
+    return {
+        id: connector.slug,
+        name: connector.name,
+        ...(connector.description === undefined ? {} : { description: connector.description }),
+        server: { url },
+        permissions,
+        ...(clientId === undefined ? {} : { oauth: { clientId } }),
+    };
+};
+
+/** 사람이 고를 수 있는 연결 방식. 화면의 단추가 이것으로 선다 */
+export const connectMethods = (auth: ConnectorAuth): ReadonlyArray<"oauth" | "api_key"> =>
+    auth.type === "none" ? [] : auth.type === "api_key" ? ["api_key"] : auth.apiKey === true ? ["oauth", "api_key"] : ["oauth"];
+
+/** 운영 커넥터의 클라이언트 비밀을 읽을 환경 변수의 이름. 슬러그의 하이픈은 밑줄이다 */
+export const platformSecretEnv = (slug: string): string => `KERNEL_OAUTH_SECRET_${slug.toUpperCase().replaceAll("-", "_")}`;
+
+const HINTS = ["readOnlyHint", "destructiveHint", "openWorldHint"] as const;
+
+/**
+ * 도구 목록의 검사. 도구마다 제목(`title` 이나 주석의 `title`)이 있고 세 힌트가 불리언으로 적혀 있어야 한다. 이름이 겹치면 든다.
+ * ChatGPT 와 Claude 의 제출 검사와 같은 기준이다.
+ */
+export const toolIssues = (tools: ReadonlyArray<ScannedTool>): ReadonlyArray<ScanIssue> =>
+{
+    const seen = new Set<string>();
+    const issues: Array<ScanIssue> = [];
+
+    for (const tool of tools)
+    {
+        if (seen.has(tool.name))
+        {
+            issues.push({ kind: "duplicate-tool", tool: tool.name });
+        }
+
+        seen.add(tool.name);
+
+        if ((tool.title ?? tool.annotations?.title ?? "").trim() === "")
+        {
+            issues.push({ kind: "missing-title", tool: tool.name });
+        }
+
+        for (const hint of HINTS)
+        {
+            if (typeof tool.annotations?.[hint] !== "boolean")
+            {
+                issues.push({ kind: "missing-hint", tool: tool.name, hint });
+            }
+        }
+    }
+
+    return issues;
+};
+
+/** 두드린 답의 상태로 읽은 인증. 0 은 닿지 않음이다 */
+export const authOfStatus = (status: number): ConnectorScan["auth"] => (status === 401 ? "oauth" : status >= 200 && status < 500 && status !== 0 ? "none" : "unknown");
+
+const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> => typeof value === "object" && value !== null && !Array.isArray(value);
+
+const text = (value: unknown): string | undefined => (typeof value === "string" ? value : undefined);
+
+/** 서버가 준 도구 한 줄을 스캔의 줄로 읽는다. 화면 틀은 MCP Apps 와 ChatGPT 의 자리를 함께 본다 */
+export const scannedTool = (tool: { readonly name: string; readonly title?: string; readonly description?: string; readonly annotations?: unknown; readonly _meta?: unknown }): ScannedTool =>
+{
+    const annotations = isRecord(tool.annotations) ? tool.annotations : {};
+    const meta = isRecord(tool._meta) ? tool._meta : {};
+    const ui = isRecord(meta.ui) ? meta.ui : {};
+    const hints = Object.fromEntries(HINTS.flatMap((hint) => (typeof annotations[hint] === "boolean" ? [[hint, annotations[hint]]] : [])));
+    const annotationTitle = text(annotations.title);
+
+    return {
+        name: tool.name,
+        ...(tool.title === undefined ? {} : { title: tool.title }),
+        ...(tool.description === undefined ? {} : { description: tool.description }),
+        ...(Object.keys(hints).length === 0 && annotationTitle === undefined ? {} : { annotations: { ...hints, ...(annotationTitle === undefined ? {} : { title: annotationTitle }) } }),
+        widget: typeof ui.resourceUri === "string" || typeof meta["openai/outputTemplate"] === "string",
+    };
+};
+
+/** 도전 토큰을 둘 자리. 커넥터 호스트의 뿌리다(ChatGPT 의 `/.well-known/openai-apps-challenge` 와 같은 모양) */
+export const challengeUrl = (url: string): string | undefined =>
+{
+    const parsed = parse(blanked(url));
+
+    return parsed === undefined ? undefined : `${parsed.origin}/.well-known/os-playground-challenge`;
+};
+
+/** 받은 글이 발급한 토큰과 같은가. 앞뒤 공백과 끝의 줄바꿈은 견주지 않는다 */
+export const challengeMatches = (body: string, token: string): boolean => token !== "" && body.trim() === token;
+
+export type RegistrationInput = { readonly url: string; readonly name: string; readonly slug: string; readonly description?: string; readonly category?: string; readonly docsUrl?: string };
+
+export type RegistrationRead = { readonly ok: true; readonly value: RegistrationInput } | { readonly ok: false; readonly reason: string };
+
+const Registration = Schema.Struct({
+    url: Schema.String,
+    name: Schema.String,
+    slug: Schema.String,
+    description: Schema.optionalKey(Schema.String),
+    category: Schema.optionalKey(Schema.String),
+    docsUrl: Schema.optionalKey(Schema.String),
+});
+
+const decodeRegistration = Schema.decodeUnknownOption(Registration);
+
+/**
+ * 개발자가 등록하는 커넥터의 칸을 읽는다. 읽지 못하면 까닭을 해요체로 돌려준다(창구가 그대로 답한다).
+ *
+ * ⚠ 개발자의 주소에는 틀을 받지 않는다. 사람마다 다른 주소는 운영 카탈로그와 사설 앱에만 연다.
+ */
+export const readConnectorRegistration = (input: unknown): RegistrationRead =>
+{
+    const decoded = decodeRegistration(input);
+
+    if (Option.isNone(decoded))
+    {
+        return { ok: false, reason: "주소 · 이름 · 슬러그를 적어 주세요." };
+    }
+
+    const value = { ...decoded.value, url: decoded.value.url.trim(), name: decoded.value.name.trim(), slug: decoded.value.slug.trim() };
+
+    if (templateVariables(value.url).length > 0)
+    {
+        return { ok: false, reason: "주소에 변수({…})를 쓸 수 없어요. 서버 주소 하나를 적어 주세요." };
+    }
+
+    if (!serverUrlAllowed(value.url))
+    {
+        return { ok: false, reason: "서버 주소는 https 로 시작해야 해요." };
+    }
+
+    if (value.name === "" || value.name.length > 60)
+    {
+        return { ok: false, reason: "이름은 1자에서 60자 사이로 적어 주세요." };
+    }
+
+    if (!validAppId(value.slug))
+    {
+        return { ok: false, reason: "슬러그는 영문 소문자로 시작하고 소문자 · 숫자 · 하이픈만 써요." };
+    }
+
+    if (value.docsUrl !== undefined && value.docsUrl !== "" && !serverUrlAllowed(value.docsUrl))
+    {
+        return { ok: false, reason: "문서 주소는 https 로 시작해야 해요." };
+    }
+
+    return { ok: true, value };
+};
+
+/** 커넥터를 누가 고칠 수 있는가. 운영 커넥터는 아무 개발자도 고치지 못한다 */
+export const ownsConnector = (connector: Pick<Connector, "owner">, publisherId: string | undefined): boolean =>
+    publisherId !== undefined && connector.owner.kind === "publisher" && connector.owner.publisherId === publisherId;

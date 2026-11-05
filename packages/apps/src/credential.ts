@@ -18,6 +18,11 @@ export interface AppCredential
 {
     readonly tenantId: string;
     readonly appId: string;
+    /**
+     * 자격 증명의 종류(7c-1). 없으면 `oauth` 다. `token` 은 사람이 붙여 넣은 API 키를 봉인한 줄이고 갱신 · 철회가 없다. 봉인한 글은
+     * `{ token }` 하나다(`TokenKey`)
+     */
+    readonly kind?: "oauth" | "token";
     /** `pending` 은 아직 한 번도 연결하지 않고 흐름만 시작한 상태다 */
     readonly status: CredentialStatus;
     readonly reason?: ReconnectReason;
@@ -48,6 +53,8 @@ export type ConnectionState = "not-connected" | "connected" | "needs-reconnect";
 export interface ConnectionView
 {
     readonly state: ConnectionState;
+    /** 키를 넣어 연결했으면 `api_key` 다. OAuth 로 연결했으면 칸이 없다 */
+    readonly method?: "api_key";
     readonly reason?: ReconnectReason;
     readonly scope?: string;
     readonly expiresAt?: string;
@@ -75,6 +82,11 @@ export const connectionView = (credential: AppCredential | undefined, serverUrl:
     if (credential.status === "needs-reconnect")
     {
         return { state: "needs-reconnect", ...(credential.reason === undefined ? {} : { reason: credential.reason }), ...scope };
+    }
+
+    if (credential.kind === "token")
+    {
+        return { state: "connected", method: "api_key" };
     }
 
     if (!coversScope(credential.scope, credential.requiredScope))
