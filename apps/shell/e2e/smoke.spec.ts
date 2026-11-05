@@ -13,9 +13,10 @@ test.describe("창", () =>
 
         await expect(page).toHaveURL(/\/sessions$/);
 
+        // ⚠ 메뉴가 사이드바의 맨 앞이라 첫 자리를 본다. 다른 e2e 가 고정한 「프로젝트 <번호>」도 같은 이름으로 걸리기 때문이다
         for (const label of ["새로 만들기", "검색", "프로젝트", "예약됨", "에이전트"])
         {
-            await expect(page.getByRole("button", { name: label }).or(page.getByRole("link", { name: label }))).toBeVisible();
+            await expect(page.getByRole("button", { name: label }).or(page.getByRole("link", { name: label })).first()).toBeVisible();
         }
 
         await expect(page.getByRole("link", { name: "아티팩트" })).toHaveCount(0);
