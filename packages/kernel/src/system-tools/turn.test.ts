@@ -1,10 +1,13 @@
+import { Schema } from "effect";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { readConfig } from "../config";
 import { openProject } from "../projects";
 import { addTeamMember, createTeam, setTeamLead } from "../teams";
 import { hireInLedger, sessionInLedger } from "../testing/fixtures";
-import { systemTurn } from "./turn";
+import type { ToolCalled } from "../replay";
+import { defineTool, sdkToolName, type SystemTool } from "./registry";
+import { replayedTools, systemTurn } from "./turn";
 
 /**
  * 실물 차례 하나에 붙일 시스템 도구. 배포가 연 세션에만 `os` 서버를 붙이고, 읽기만 하는 도구만 묻지 않는다.
@@ -42,6 +45,36 @@ describe("실물 차례의 시스템 도구", () =>
     it("배포 없이 연 세션에는 시스템 도구를 붙이지 않는다", async () =>
     {
         expect(await systemTurn(await sessionInLedger(config), undefined, config)).toBeUndefined();
+    });
+
+    it("재생에서는 replays 를 켠 도구만 녹취의 입력으로 지금의 세션의 자격으로 처리기를 다시 부르고, 그 도구를 받지 않는 배포 · 배포 없는 세션에는 부르지 않는다", async () =>
+    {
+        const calls: Array<[string, unknown, string]> = [];
+        const tool = (name: string, access: "deployment" | "coordinator", replays: boolean): SystemTool => defineTool({
+            name,
+            description: name,
+            input: Schema.Struct({ title: Schema.String }),
+            access,
+            readOnly: false,
+            replays,
+            run: async (input, caller) =>
+            {
+                calls.push([name, input, caller.sessionId]);
+
+                return { ok: true, data: {} };
+            },
+        });
+        const tools = [tool("note.write", "deployment", false), tool("note.report", "coordinator", true)];
+        const called = (name: string): ToolCalled => ({ kind: "tool.called", toolUseId: name, name: sdkToolName(name), input: { title: "녹취의 입력" } });
+        const leadSession = await sessionInLedger(config, cast.lead);
+        const lead = await replayedTools(leadSession, cast.lead, config, tools);
+
+        await lead?.(called("note.write"));
+        await lead?.(called("note.report"));
+
+        expect(calls).toEqual([["note.report", { title: "녹취의 입력" }, leadSession]]);
+        expect(await replayedTools(await sessionInLedger(config, cast.copy), cast.copy, config, tools)).toBeUndefined();
+        expect(await replayedTools(await sessionInLedger(config), undefined, config, tools)).toBeUndefined();
     });
 
     it("코디네이터만 쓰는 도구(스레드 열기 · 요약 고치기)는 팀장이나 진행 담당인 배포의 세션에만 붙고, 묻지 않는 도구에는 들지 않는다", async () =>

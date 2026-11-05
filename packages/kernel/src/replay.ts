@@ -1,6 +1,6 @@
 import { setTimeout as sleep } from "node:timers/promises";
 
-import type { RecordingEntry } from "@os-playground/session";
+import type { RecordingEntry, SessionEvent } from "@os-playground/session";
 
 import type { RunContext } from "./run";
 
@@ -11,13 +11,20 @@ import type { RunContext } from "./run";
  *    답을 기다려 그 답을 낸다. 그래서 재생으로도 승인 단추의 길을 잴 수 있다. 녹취와 다르게 답하면 그 뒤의 사건은 녹취를
  *    뜬 날의 답을 따른다. 갈래마다 다른 녹취를 떠야 하는 까닭이다.
  * ⚠ 녹취의 `channel.briefed` 도 건너뛴다. 브리핑은 차례마다 커널이 지금의 장부로 다시 짓는다.
+ * ⚠ **도구는 돌리지 않는 것이 기본이다.** 녹취의 결과를 그대로 낸다. `onToolCalled` 를 주면 녹취의 `tool.returned` 를 내기 직전에
+ *    그 호출(`tool.called`)로 기다려 부른다. 지금 사람이 거부한 호출과 녹취에서 실패한 호출은 부르지 않는다. 실물에서 처리기가 승인
+ *    뒤 · 결과 앞에 도는 자리와 같다. 재생에서도 처리기를 다시 부르는 시스템 도구(`replays`)가 이 자리를 쓴다(`system-tools/turn.ts`).
  * ⚠ 사건 사이의 간격은 녹취의 간격을 `speed` 로 나누고 한 번에 250ms 를 넘지 않게 한다. `speed` 가 0 이면 기다리지 않는다.
  */
 const MAX_GAP_MS = 250;
 
-export const runReplay = async (context: RunContext, entries: ReadonlyArray<RecordingEntry>, speed: number): Promise<void> =>
+export type ToolCalled = Extract<SessionEvent, { kind: "tool.called" }>;
+
+export const runReplay = async (context: RunContext, entries: ReadonlyArray<RecordingEntry>, speed: number, onToolCalled?: (event: ToolCalled) => Promise<void>): Promise<void> =>
 {
     let previous = entries[0]?.at ?? 0;
+    const called = new Map<string, ToolCalled>();
+    const denied = new Set<string>();
 
     for (const entry of entries)
     {
@@ -43,6 +50,18 @@ export const runReplay = async (context: RunContext, entries: ReadonlyArray<Reco
             continue;
         }
 
+        if (event.kind === "tool.called")
+        {
+            called.set(event.toolUseId, event);
+        }
+
+        const call = event.kind === "tool.returned" && !event.isError && !denied.has(event.toolUseId) ? called.get(event.toolUseId) : undefined;
+
+        if (call !== undefined && onToolCalled !== undefined)
+        {
+            await onToolCalled(call);
+        }
+
         context.emit(event, entry.raw);
 
         if (event.kind === "permission.asked")
@@ -52,6 +71,11 @@ export const runReplay = async (context: RunContext, entries: ReadonlyArray<Reco
             if (context.signal.aborted)
             {
                 return;
+            }
+
+            if (decision === "deny")
+            {
+                denied.add(event.toolUseId);
             }
 
             context.emit({ kind: "permission.answered", requestId: event.requestId, decision });

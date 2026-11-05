@@ -2,6 +2,7 @@ import type { McpSdkServerConfigWithInstance } from "@anthropic-ai/claude-agent-
 import { isCoordinator } from "@os-playground/agents";
 
 import type { KernelConfig } from "../config";
+import type { ToolCalled } from "../replay";
 import { SYSTEM_TOOLS } from "./index";
 import { autoAllowed, OS_SERVER, sdkToolName, toolsFor, type SystemTool } from "./registry";
 import { osServer } from "./sdk";
@@ -13,6 +14,7 @@ import { osServer } from "./sdk";
  * ⚠ **묻지 않는 도구는 읽기만 하는 것뿐이다.** 쓰는 도구(`drive.write`)는 세션의 권한 방식을 따른다. 「자동」이면 클로드 코드의
  *    분류기가, 「승인 요청」이면 사람이 정한다.
  * ⚠ 서버는 차례마다 새로 세운다. 처리기가 그 세션의 자격을 들고, 팀장 · 진행 담당이 바뀌면 다음 차례부터 코디네이터의 도구가 바뀐다.
+ * ⚠ 재생 차례에는 서버를 세우지 않는다. `replays` 를 켠 도구만 녹취의 호출로 처리기를 다시 부른다(`replayedTools`).
  */
 export interface SystemTurn
 {
@@ -50,4 +52,32 @@ export const systemTurn = async (sessionId: string, instanceId: string | undefin
             allowedTools: autoAllowed(granted),
             tools: granted.map((tool) => sdkToolName(tool.name)),
         };
+};
+
+/**
+ * 재생에서 처리기를 다시 부를 도구. 녹취의 호출 하나를 받아 그 이름이 이 배포의 세션에 줄 도구이고 `replays` 를 켠 것이면 녹취의 입력으로
+ * 지금의 세션의 자격으로 부른다. 배포 없이 연 세션이거나 그런 도구가 없으면 `undefined` 다.
+ *
+ * ⚠ 녹취의 결과는 그대로 낸다. 다시 부른 처리기의 답은 사건으로 내지 않고, 실패하면 경고만 남긴다. 녹취에서 모델이 그 답을 읽고 다음 말을
+ *    골랐기 때문이다.
+ */
+export const replayedTools = async (sessionId: string, instanceId: string | undefined, config: KernelConfig, tools: ReadonlyArray<SystemTool> = SYSTEM_TOOLS): Promise<((call: ToolCalled) => Promise<void>) | undefined> =>
+{
+    const replaying = instanceId === undefined ? [] : (await grantedTools(instanceId, config, tools)).filter((tool) => tool.replays);
+
+    if (instanceId === undefined || replaying.length === 0)
+    {
+        return undefined;
+    }
+
+    return async (call) =>
+    {
+        const tool = replaying.find((candidate) => sdkToolName(candidate.name) === call.name);
+        const outcome = tool === undefined ? undefined : await tool.call(call.input, { sessionId, instanceId }, config);
+
+        if (outcome !== undefined && !outcome.ok)
+        {
+            console.warn(`[kernel] 재생에서 다시 부른 시스템 도구가 실패했어요(${call.name}, ${sessionId}): ${outcome.message}`);
+        }
+    };
 };

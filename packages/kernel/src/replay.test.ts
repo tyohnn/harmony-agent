@@ -76,6 +76,34 @@ describe("녹취 재생", () =>
         expect(run.raws[0]).toEqual({ type: "assistant" });
     });
 
+    it("도구를 돌리지 않는 것이 기본이고, 갈고리를 주면 녹취의 결과를 내기 직전에 그 호출로 부른다. 지금 거부한 호출과 녹취에서 실패한 호출은 부르지 않는다", async () =>
+    {
+        const failed: ReadonlyArray<Recording["entries"][number]> = [
+            { kind: "event", at: 50, event: { kind: "tool.called", toolUseId: "t2", name: "mcp__os__inbox_report", input: { title: "실패" } } },
+            { kind: "event", at: 60, event: { kind: "tool.returned", toolUseId: "t2", output: "실패했어요", isError: true } },
+        ];
+        const entries = [...recording.entries, ...failed];
+        const allowed = collect("allow");
+        const hooked: Array<string> = [];
+
+        await runReplay(allowed.context, entries, 0, async (call) =>
+        {
+            hooked.push(`${call.toolUseId}:${allowed.events.length}`);
+        });
+
+        const denied = collect("deny");
+        const none: Array<string> = [];
+
+        await runReplay(denied.context, entries, 0, async (call) =>
+        {
+            none.push(call.toolUseId);
+        });
+
+        expect(hooked).toEqual(["t1:3"]);
+        expect(allowed.events[3]).toMatchObject({ kind: "tool.returned", toolUseId: "t1" });
+        expect(none).toEqual([]);
+    });
+
     it("멈추라는 신호가 오면 남은 사건을 내지 않는다", async () =>
     {
         const run = collect("allow");

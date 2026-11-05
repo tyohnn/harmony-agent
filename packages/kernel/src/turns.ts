@@ -15,7 +15,7 @@ import { recordThreadTurn } from "./channel-wake";
 import { bindingOf, contextOf, live, loadSession, persister, placesOf, sdkVersion, type LiveSession, type PreparedMessage, type QueuedItem, type TurnHandle } from "./registry";
 import { runReplay } from "./replay";
 import type { RunContext } from "./run";
-import { systemToolNames, systemTurn } from "./system-tools/turn";
+import { replayedTools, systemToolNames, systemTurn } from "./system-tools/turn";
 import { prepareWorkspace } from "./workspace";
 
 /**
@@ -31,6 +31,7 @@ import { prepareWorkspace } from "./workspace";
  * ⚠ **실물 차례는 설치한 앱의 MCP 서버를 함께 넘긴다**(`app-turn.ts`). 화면이 붙여 둔 문맥은 사람의 말을 내기 전에 모아 그 차례의
  *    모델 입력 앞에 붙인다. 사람의 말(`user.said`)은 그대로라 재생도 같은 말로 차례를 맞춘다.
  * ⚠ **배포가 연 세션의 실물 차례에는 시스템 도구의 `os` 서버를 붙인다**(`system-tools/turn.ts`). 배포 없이 연 세션에는 붙이지 않는다.
+ *    재생 차례는 도구를 돌리지 않고, 재생에서도 도는 시스템 도구(`replays`, 받은편지함 보고)만 녹취의 입력으로 처리기를 다시 부른다.
  * ⚠ **채널 스레드의 세션이면 차례마다 브리핑을 짓는다**(`channel-briefing.ts`). 첫 차례는 채널 · 캔버스 · 요약 · 스레드의 지금까지,
  *    다음 차례는 그 뒤 다른 세션에 새로 온 말이다. `channel.briefed` 로 남기고 실물 차례의 모델 입력 맨 앞에 붙인다.
  */
@@ -73,7 +74,7 @@ const replayTurn = async (session: LiveSession, config: KernelConfig, context: R
         return;
     }
 
-    await runReplay(context, turn.entries, config.replaySpeed);
+    await runReplay(context, turn.entries, config.replaySpeed, await replayedTools(session.id, session.instance?.record.id, config));
 };
 
 const emitChanges = (context: RunContext): void =>
