@@ -1,0 +1,30 @@
+import { connection } from "next/server";
+
+import { tickClock } from "@os-playground/kernel";
+
+import { cronAuthorized } from "../../_lib/cron";
+
+/**
+ * 배포한 서버의 시계. Vercel Cron 이 매분 `GET` 으로 부르고(`vercel.json` 의 `crons`), 커널의 시계 한 번(`tickClock`: 배포의 일정 →
+ * 채널의 하루)을 돌려 깨운 수를 준다.
+ *
+ * | 답 | 뜻 |
+ * |---|---|
+ * | 200 | 시계를 돌렸다. `{ deployments, channels, woke }` 는 이번 부름이 잡은 실행의 수다 |
+ * | 401 | `Authorization: Bearer <CRON_SECRET>` 이 아니거나, 서버에 `CRON_SECRET` 이 없다 |
+ *
+ * ⚠ **로컬의 30초 시계(`instrumentation.ts`)와 함께 돌아도 세션은 하나다.** 장부가 같은 예약 시각 · 같은 사건 번호의 실행을 한 번만
+ *    잡는다. Vercel Cron 이 같은 분을 두 번 보내도 같다.
+ * ⚠ Vercel 은 실패한 부름을 다시 보내지 않고 리다이렉트도 따르지 않는다. 늦거나 빠진 분은 다음 분의 시계가 유예(90초) 안에서 잡는다.
+ */
+export async function GET(request: Request): Promise<Response>
+{
+    await connection();
+
+    if (!cronAuthorized(request.headers.get("authorization"), process.env.CRON_SECRET))
+    {
+        return Response.json({ error: "시계를 부를 비밀이 맞지 않아요." }, { status: 401 });
+    }
+
+    return Response.json(await tickClock());
+}
