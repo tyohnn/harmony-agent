@@ -4,6 +4,10 @@ export { ADVISOR_MODEL, agentToolset, BUILTIN_TOOLS, customTools, fromDescriptio
 export type { MultiagentFlags, ToolChoice } from "./toolsets";
 export { fitsMemory, MEMORY_DIR, MEMORY_LIMIT, memoryNote, validMemoryPath } from "./memory";
 export type { Memory, MemoryActor, MemoryStore, MemoryVersion } from "./memory";
+export { byteSize, canRead, canWrite, DRIVE_FILE_LIMIT, fitsDrive, sameScope, SpaceScope, validDrivePath } from "./drive";
+export type { DriveEntry, DriveFile, DriveSpace, FileAuthor, FileVersion, Roster } from "./drive";
+export { Actor, canCoordinate, isParticipant, isTeamMember, planProject, sameActor } from "./team";
+export type { Invitee, Member, ProjectPlan, ProjectSpec, ProjectStaffing, Team, TeamMember } from "./team";
 export { emptyLedger, memoryStore } from "./memory-store";
 export type { LedgerHooks, LedgerState } from "./memory-store";
 export type { Instance, NewSession, Project, ProjectMessage, SessionPatch, SessionRecord, Store, Tenant } from "./store";

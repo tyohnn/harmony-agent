@@ -1,0 +1,114 @@
+import { Schema } from "effect";
+
+/**
+ * 조직 · 팀 · 프로젝트의 참여(10단계). 조직은 테넌트이고, 팀은 사람과 고용한 에이전트(배포)가 함께 있는 상설 단위이며,
+ * 프로젝트는 여러 팀이 함께할 수 있는 일 하나다(`docs/decisions/2026-11-05-앱의-데이터와-에이전트의-컴퓨터와-프로젝트-드라이브의-모양.md` 4번).
+ *
+ * ⚠ **팀과 프로젝트는 여럿 대 여럿이다.** 프로젝트는 연 팀(`originTeamId`)을 적지만 그것은 템플릿을 고를 출처일 뿐이고,
+ *    참여한 팀들은 같은 자격으로 참여한다.
+ * ⚠ **진행 담당(`coordinator`)은 프로젝트마다 하나다.** 고르지 않으면 연 팀의 팀장 에이전트가 맡고, 바꿀 때는 그 프로젝트에
+ *    참여한 이 가운데서 고른다. 팀 밖의 이를 맡기려면 먼저 초대한다.
+ * ⚠ 팀이 없는 옛 프로젝트(9단계까지 만든 것)는 참여한 팀이 비어 있을 뿐 그대로 돈다. 초대한 이와 진행 담당만 참여한다.
+ */
+
+/**
+ * 무엇을 할 수 있는지 판정받는 쪽. 조직의 사람이거나 조직이 고용한 에이전트(인스턴스, 화면의 「배포」)다.
+ * 화면과 API 가 받은 값을 이 모양으로 읽으므로 Schema 로 둔다.
+ */
+export const Actor = Schema.Union([
+    Schema.Struct({ type: Schema.Literal("user"), userId: Schema.String }),
+    Schema.Struct({ type: Schema.Literal("instance"), instanceId: Schema.String }),
+]);
+
+export type Actor = typeof Actor.Type;
+
+/** 조직의 사람(`os.member`). 소유자는 조직의 데이터를 책임지는 사람이다 */
+export interface Member
+{
+    readonly tenantId: string;
+    readonly userId: string;
+    readonly role: "owner" | "member";
+    readonly name?: string;
+}
+
+export type TeamMember = Actor & { readonly joinedAt: string };
+
+/** 팀. 팀원(사람과 에이전트)과 팀장 에이전트 하나를 둔다. 팀장은 그 팀의 에이전트 팀원 가운데 하나다 */
+export interface Team
+{
+    readonly id: string;
+    readonly tenantId: string;
+    readonly name: string;
+    readonly leadInstanceId?: string;
+    readonly members: ReadonlyArray<TeamMember>;
+    readonly createdAt: string;
+}
+
+export type Invitee = Actor & { readonly invitedAt: string };
+
+/** 프로젝트에 누가 참여하는가. 참여한 팀 · 연 팀 · 진행 담당 · 따로 초대한 이다 */
+export interface ProjectStaffing
+{
+    readonly teamIds: ReadonlyArray<string>;
+    readonly originTeamId?: string;
+    readonly coordinator?: Actor;
+    readonly invitees: ReadonlyArray<Invitee>;
+}
+
+export const sameActor = (left: Actor, right: Actor): boolean =>
+    left.type === "user" ? right.type === "user" && right.userId === left.userId : right.type === "instance" && right.instanceId === left.instanceId;
+
+export const isTeamMember = (team: Pick<Team, "members">, actor: Actor): boolean => team.members.some((member) => sameActor(member, actor));
+
+/** 참여한 팀의 팀원이거나 따로 초대받은 이. 진행 담당을 바꿀 때 고를 수 있는 사람과 에이전트다 */
+export const canCoordinate = (project: ProjectStaffing, teams: ReadonlyArray<Team>, actor: Actor): boolean =>
+    project.teamIds.some((teamId) => teams.some((team) => team.id === teamId && isTeamMember(team, actor)))
+    || project.invitees.some((invitee) => sameActor(invitee, actor));
+
+/** 그 프로젝트에 참여하는가. 참여한 팀의 팀원 · 초대받은 이 · 진행 담당이다 */
+export const isParticipant = (project: ProjectStaffing, teams: ReadonlyArray<Team>, actor: Actor): boolean =>
+    canCoordinate(project, teams, actor) || (project.coordinator !== undefined && sameActor(project.coordinator, actor));
+
+/** 프로젝트를 열 때 사람이 고르는 것 */
+export interface ProjectSpec
+{
+    readonly teamIds: ReadonlyArray<string>;
+    readonly originTeamId: string;
+    readonly coordinator?: Actor;
+}
+
+export type ProjectPlan =
+    | { readonly kind: "planned"; readonly teamIds: ReadonlyArray<string>; readonly originTeamId: string; readonly coordinator?: Actor }
+    | { readonly kind: "unknown_team"; readonly teamId: string }
+    | { readonly kind: "outsider_coordinator" };
+
+/**
+ * 새 프로젝트의 팀과 진행 담당을 정한다. 연 팀은 참여한 팀의 맨 앞에 서고, 같은 팀은 한 번만 선다.
+ * 진행 담당을 고르지 않으면 연 팀의 팀장 에이전트가 맡고, 팀장이 없으면 비워 둔다.
+ *
+ * ⚠ `teams` 는 이 조직의 팀이다. 없는 팀이 하나라도 있으면 열지 않는다.
+ * ⚠ 고른 진행 담당은 참여한 팀의 팀원이어야 한다. 연 순간에는 초대한 이가 없기 때문이다.
+ */
+export const planProject = (spec: ProjectSpec, teams: ReadonlyArray<Team>): ProjectPlan =>
+{
+    const teamIds = [...new Set([spec.originTeamId, ...spec.teamIds])];
+    const unknown = teamIds.find((teamId) => !teams.some((team) => team.id === teamId));
+
+    if (unknown !== undefined)
+    {
+        return { kind: "unknown_team", teamId: unknown };
+    }
+
+    const staffing: ProjectStaffing = { teamIds, originTeamId: spec.originTeamId, invitees: [] };
+
+    if (spec.coordinator !== undefined)
+    {
+        return canCoordinate(staffing, teams, spec.coordinator)
+            ? { kind: "planned", teamIds, originTeamId: spec.originTeamId, coordinator: spec.coordinator }
+            : { kind: "outsider_coordinator" };
+    }
+
+    const lead = teams.find((team) => team.id === spec.originTeamId)?.leadInstanceId;
+
+    return { kind: "planned", teamIds, originTeamId: spec.originTeamId, ...(lead === undefined ? {} : { coordinator: { type: "instance", instanceId: lead } }) };
+};

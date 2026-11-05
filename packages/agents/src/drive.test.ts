@@ -1,0 +1,150 @@
+import { describe, expect, it } from "vitest";
+
+import { canRead, canWrite, DRIVE_FILE_LIMIT, fitsDrive, validDrivePath, type Roster, type SpaceScope } from "./drive";
+import type { Actor, Team } from "./team";
+
+/**
+ * 드라이브 공간의 읽기 · 쓰기 판정. 조직 드라이브 하나가 공용 공간 · 팀 공간 · 프로젝트 공간으로 나뉜다.
+ *
+ * ⚠ 이 판정이 드라이브의 문 하나다. 서버의 드라이브 API 와 샌드박스에 붙일 공간을 고르는 일이 모두 여기를 지난다.
+ */
+const at = "2026-11-05T00:00:00.000Z";
+
+const user = (userId: string): Actor => ({ type: "user", userId });
+const agent = (instanceId: string): Actor => ({ type: "instance", instanceId });
+
+const team = (id: string, members: ReadonlyArray<Actor>, leadInstanceId?: string): Team => ({
+    id,
+    tenantId: "t",
+    name: id,
+    createdAt: at,
+    members: members.map((member) => ({ ...member, joinedAt: at })),
+    ...(leadInstanceId === undefined ? {} : { leadInstanceId }),
+});
+
+const roster: Roster = {
+    members: [
+        { userId: "주환", role: "owner" },
+        { userId: "민지", role: "member" },
+        { userId: "서준", role: "member" },
+        { userId: "하린", role: "member" },
+    ],
+    instanceIds: ["카피", "마케팅팀장", "그림", "디자인팀장", "조사"],
+    teams: [
+        team("marketing", [user("민지"), agent("카피"), agent("마케팅팀장")], "마케팅팀장"),
+        team("design", [user("서준"), agent("그림"), agent("디자인팀장")], "디자인팀장"),
+        team("research", [user("하린"), agent("조사")]),
+    ],
+    projects: [
+        { id: "campaign", teamIds: ["marketing", "design"], originTeamId: "marketing", coordinator: agent("마케팅팀장"), invitees: [{ ...agent("조사"), invitedAt: at }] },
+        { id: "legacy", teamIds: [], invitees: [{ ...user("하린"), invitedAt: at }] },
+    ],
+};
+
+const org: SpaceScope = { kind: "org" };
+const marketingSpace: SpaceScope = { kind: "team", teamId: "marketing" };
+const researchSpace: SpaceScope = { kind: "team", teamId: "research" };
+const campaignSpace: SpaceScope = { kind: "project", projectId: "campaign" };
+const legacySpace: SpaceScope = { kind: "project", projectId: "legacy" };
+
+describe("드라이브 공간의 판정", () =>
+{
+    it("조직 밖의 사람과 다른 조직의 에이전트는 어느 공간도 읽거나 쓰지 못한다. 팀원 명단에 남아 있어도 같다", () =>
+    {
+        const stale: Roster = { ...roster, members: roster.members.filter((member) => member.userId !== "민지"), instanceIds: roster.instanceIds.filter((id) => id !== "카피") };
+
+        for (const space of [org, marketingSpace, campaignSpace])
+        {
+            expect(canRead(stale, user("민지"), space)).toBe(false);
+            expect(canRead(stale, agent("카피"), space)).toBe(false);
+            expect(canWrite(stale, user("민지"), space)).toBe(false);
+            expect(canRead(roster, user("남"), space)).toBe(false);
+        }
+    });
+
+    it("조직의 소유자는 팀에 들지 않아도 모든 공간을 읽고 쓴다. 조직의 데이터를 책임지는 사람이다", () =>
+    {
+        for (const space of [org, marketingSpace, researchSpace, campaignSpace, legacySpace])
+        {
+            expect(canRead(roster, user("주환"), space)).toBe(true);
+            expect(canWrite(roster, user("주환"), space)).toBe(true);
+        }
+    });
+
+    it("공용 공간은 조직의 사람과 에이전트가 모두 읽고, 쓰는 것은 사람뿐이다. 모든 에이전트가 읽는 자리라 하나가 쓰면 모두에게 번진다", () =>
+    {
+        expect(canRead(roster, user("하린"), org)).toBe(true);
+        expect(canRead(roster, agent("조사"), org)).toBe(true);
+        expect(canWrite(roster, user("하린"), org)).toBe(true);
+        expect(canWrite(roster, agent("마케팅팀장"), org)).toBe(false);
+    });
+
+    it("팀 공간은 그 팀의 팀원만 읽는다. 함께 프로젝트를 하는 다른 팀의 팀원이나 초대받은 이도 읽지 못한다", () =>
+    {
+        expect(canRead(roster, user("민지"), marketingSpace)).toBe(true);
+        expect(canRead(roster, agent("카피"), marketingSpace)).toBe(true);
+        expect(canRead(roster, agent("그림"), marketingSpace)).toBe(false);
+        expect(canRead(roster, agent("조사"), marketingSpace)).toBe(false);
+    });
+
+    it("팀 공간에는 팀의 사람과 팀장 에이전트가 쓰고, 다른 에이전트 팀원은 읽기만 한다. 지침과 틀은 팀 전체가 일하는 방식을 바꾼다", () =>
+    {
+        expect(canWrite(roster, user("민지"), marketingSpace)).toBe(true);
+        expect(canWrite(roster, agent("마케팅팀장"), marketingSpace)).toBe(true);
+        expect(canWrite(roster, agent("카피"), marketingSpace)).toBe(false);
+        expect(canWrite(roster, agent("조사"), researchSpace)).toBe(false);
+    });
+
+    it("프로젝트 공간은 참여한 모든 팀의 팀원이 읽고 쓴다. 연 팀만의 것이 아니다", () =>
+    {
+        for (const actor of [user("민지"), agent("카피"), user("서준"), agent("그림")])
+        {
+            expect(canRead(roster, actor, campaignSpace)).toBe(true);
+            expect(canWrite(roster, actor, campaignSpace)).toBe(true);
+        }
+
+        expect(canRead(roster, user("하린"), campaignSpace)).toBe(false);
+    });
+
+    it("프로젝트에 따로 초대한 이는 그 프로젝트 공간을 읽고 쓰지만, 자기 팀이 참여하지 않았으면 다른 프로젝트는 읽지 못한다", () =>
+    {
+        expect(canWrite(roster, agent("조사"), campaignSpace)).toBe(true);
+        expect(canRead(roster, agent("조사"), legacySpace)).toBe(false);
+    });
+
+    it("진행 담당은 팀 밖에서 왔어도 프로젝트 공간을 읽고 쓴다", () =>
+    {
+        const outsider: Roster = { ...roster, projects: [{ id: "campaign", teamIds: ["marketing"], originTeamId: "marketing", coordinator: user("서준"), invitees: [] }] };
+
+        expect(canWrite(outsider, user("서준"), campaignSpace)).toBe(true);
+    });
+
+    it("팀이 없는 옛 프로젝트의 공간은 소유자와 초대한 이만 읽고 쓴다", () =>
+    {
+        expect(canWrite(roster, user("하린"), legacySpace)).toBe(true);
+        expect(canRead(roster, user("민지"), legacySpace)).toBe(false);
+    });
+
+    it("없는 팀이나 프로젝트의 공간은 소유자 말고는 아무도 읽지 못한다", () =>
+    {
+        expect(canRead(roster, user("민지"), { kind: "team", teamId: "ghost" })).toBe(false);
+        expect(canRead(roster, agent("카피"), { kind: "project", projectId: "ghost" })).toBe(false);
+    });
+});
+
+describe("드라이브 파일", () =>
+{
+    it("경로는 공간 안의 상대 경로이고 .. 로 나가지 못한다", () =>
+    {
+        expect(validDrivePath("briefs/2026-11 캠페인.md")).toBe(true);
+        expect(validDrivePath("../marketing/guide.md")).toBe(false);
+        expect(validDrivePath("/etc/passwd")).toBe(false);
+        expect(validDrivePath("a//b.md")).toBe(false);
+    });
+
+    it("파일 하나는 1MB 까지다. v0 은 내용을 표에 그대로 둔다", () =>
+    {
+        expect(fitsDrive("가".repeat(Math.floor(DRIVE_FILE_LIMIT / 3)))).toBe(true);
+        expect(fitsDrive("가".repeat(Math.floor(DRIVE_FILE_LIMIT / 3) + 1))).toBe(false);
+    });
+});
