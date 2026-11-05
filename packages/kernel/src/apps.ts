@@ -1,0 +1,206 @@
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import { decodeManifest, MCP_APP_MIME, widgetCallable, type AppManifest, type ManifestResult } from "@os-playground/apps";
+
+import { readConfig, type KernelConfig } from "./config";
+
+/**
+ * 설치한 앱과 그 앱의 MCP 서버(7단계 App SDK v0).
+ *
+ * ⚠ **설치한 앱은 JSON 파일 하나에 둔다**(`.sessions/apps.json`, 테스트와 e2e 는 `KERNEL_APPS`). 장부의 포트에 넣지 않은 까닭은
+ *    `docs/decisions/2026-11-05-앱은-MCP-서버와-웹훅과-읽기-API-로-선다.md` 에 적었다. 로컬 테넌트 하나의 창이라 테넌트로 나누지 않는다.
+ * ⚠ **MCP 클라이언트는 부를 때마다 붙고 끊는다.** 앱 서버는 상태 없는 streamable HTTP 를 쓰고, 화면 틀과 화면의 도구 호출은 드물다.
+ * ⚠ 클라이언트는 MCP Apps 확장(`io.modelcontextprotocol/ui`)을 받는다고 알린다. 앱 서버가 그것을 보고 화면 틀이 있는 도구를 낸다.
+ * ⚠ 화면이 부르는 도구는 그 앱의 서버로만 간다(다른 앱으로 건너가지 못한다). `visibility` 에 `app` 이 없는 도구는 거절한다.
+ */
+const TIMEOUT_MS = 8_000;
+
+export const appsFile = (root: string, env: NodeJS.ProcessEnv = process.env): string =>
+    (env.KERNEL_APPS ?? "") === "" ? join(root, ".sessions", "apps.json") : (env.KERNEL_APPS ?? "");
+
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
+
+const readFile = (file: string): ReadonlyArray<unknown> =>
+{
+    if (!existsSync(file))
+    {
+        return [];
+    }
+
+    try
+    {
+        const body: unknown = JSON.parse(readFileSync(file, "utf8"));
+
+        return isRecord(body) && Array.isArray(body.apps) ? body.apps : [];
+    }
+    catch
+    {
+        return [];
+    }
+};
+
+const writeApps = (file: string, apps: ReadonlyArray<AppManifest>): void =>
+{
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, `${JSON.stringify({ apps }, null, 4)}\n`);
+};
+
+/** 설치한 앱. 읽지 못하는 줄은 건너뛴다 */
+export const listApps = (config: KernelConfig = readConfig()): ReadonlyArray<AppManifest> =>
+    readFile(appsFile(config.root)).flatMap((raw) =>
+    {
+        const result = decodeManifest(raw);
+
+        return result.ok ? [result.manifest] : [];
+    });
+
+export const getApp = (id: string, config: KernelConfig = readConfig()): AppManifest | undefined => listApps(config).find((app) => app.id === id);
+
+/** 앱을 설치한다. 같은 번호가 있으면 바꾼다 */
+export const installApp = (input: unknown, config: KernelConfig = readConfig()): ManifestResult =>
+{
+    const result = decodeManifest(input);
+
+    if (result.ok)
+    {
+        writeApps(appsFile(config.root), [...listApps(config).filter((app) => app.id !== result.manifest.id), result.manifest]);
+    }
+
+    return result;
+};
+
+export const uninstallApp = (id: string, config: KernelConfig = readConfig()): boolean =>
+{
+    const apps = listApps(config);
+
+    if (!apps.some((app) => app.id === id))
+    {
+        return false;
+    }
+
+    writeApps(appsFile(config.root), apps.filter((app) => app.id !== id));
+
+    return true;
+};
+
+const withClient = async <T>(app: AppManifest, work: (client: Client) => Promise<T>): Promise<T> =>
+{
+    const client = new Client(
+        { name: "os-playground", version: "0.1.0" },
+        { capabilities: { extensions: { "io.modelcontextprotocol/ui": { mimeTypes: [MCP_APP_MIME] } } } },
+    );
+
+    await client.connect(new StreamableHTTPClientTransport(new URL(app.server.url)), { timeout: TIMEOUT_MS });
+
+    try
+    {
+        return await work(client);
+    }
+    finally
+    {
+        await client.close().catch(() => undefined);
+    }
+};
+
+export interface AppToolInfo
+{
+    readonly name: string;
+    readonly description?: string;
+    readonly inputSchema?: unknown;
+    readonly meta?: unknown;
+}
+
+/** 앱 서버의 도구 목록. 서버에 닿지 않으면 빈 목록이다 */
+export const appTools = async (app: AppManifest): Promise<ReadonlyArray<AppToolInfo>> =>
+    withClient(app, async (client) => (await client.listTools(undefined, { timeout: TIMEOUT_MS })).tools.map((tool) => ({
+        name: tool.name,
+        ...(tool.description === undefined ? {} : { description: tool.description }),
+        inputSchema: tool.inputSchema,
+        ...(tool._meta === undefined ? {} : { meta: tool._meta }),
+    }))).catch(() => []);
+
+export type AppFailure = "missing-app" | "unreachable" | "not-found" | "forbidden";
+
+export type AppResult<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly reason: AppFailure };
+
+export interface AppResource
+{
+    readonly html: string;
+    readonly mimeType?: string;
+    readonly meta?: unknown;
+}
+
+const decodeBlob = (blob: string): string => Buffer.from(blob, "base64").toString("utf8");
+
+/** 앱 서버에서 화면 틀(`ui://` 리소스)을 읽는다 */
+export const appResource = async (appId: string, uri: string, config: KernelConfig = readConfig()): Promise<AppResult<AppResource>> =>
+{
+    const app = getApp(appId, config);
+
+    if (app === undefined)
+    {
+        return { ok: false, reason: "missing-app" };
+    }
+
+    if (!uri.startsWith("ui://"))
+    {
+        return { ok: false, reason: "not-found" };
+    }
+
+    try
+    {
+        const read = await withClient(app, async (client) => client.readResource({ uri }, { timeout: TIMEOUT_MS }));
+        const content = read.contents.find((item) => item.uri === uri) ?? read.contents[0];
+        const html = content === undefined ? undefined : "text" in content && typeof content.text === "string" ? content.text : "blob" in content && typeof content.blob === "string" ? decodeBlob(content.blob) : undefined;
+
+        return content === undefined || html === undefined
+            ? { ok: false, reason: "not-found" }
+            : { ok: true, value: { html, ...(content.mimeType === undefined ? {} : { mimeType: content.mimeType }), ...(content._meta === undefined ? {} : { meta: content._meta }) } };
+    }
+    catch
+    {
+        return { ok: false, reason: "unreachable" };
+    }
+};
+
+/**
+ * 화면이 부른 도구를 그 앱의 서버로 넘긴다. 모델을 지나지 않는다.
+ *
+ * ⚠ `meta` 는 도구 호출의 `_meta` 로 함께 간다. 창이 세션 번호와 범위가 좁은 토큰을 여기에 싣는다(`grants.ts`).
+ */
+export const callAppTool = async (appId: string, name: string, args: Readonly<Record<string, unknown>>, meta: Readonly<Record<string, unknown>>, config: KernelConfig = readConfig()): Promise<AppResult<unknown>> =>
+{
+    const app = getApp(appId, config);
+
+    if (app === undefined)
+    {
+        return { ok: false, reason: "missing-app" };
+    }
+
+    try
+    {
+        return await withClient(app, async (client): Promise<AppResult<unknown>> =>
+        {
+            const tool = (await client.listTools(undefined, { timeout: TIMEOUT_MS })).tools.find((found) => found.name === name);
+
+            if (tool === undefined)
+            {
+                return { ok: false, reason: "not-found" };
+            }
+
+            if (!widgetCallable(tool._meta))
+            {
+                return { ok: false, reason: "forbidden" };
+            }
+
+            return { ok: true, value: await client.callTool({ name, arguments: { ...args }, _meta: { ...meta } }, undefined, { timeout: TIMEOUT_MS }) };
+        });
+    }
+    catch
+    {
+        return { ok: false, reason: "unreachable" };
+    }
+};

@@ -1,0 +1,57 @@
+import { appToolOf, endedWebhooks, webhookOf, webhooksFor, type WebhookDelivery } from "@os-playground/apps";
+import type { SessionEvent } from "@os-playground/session";
+
+import { listApps } from "./apps";
+import type { KernelConfig } from "./config";
+import { messagesUrl, sessionGrant } from "./grants";
+
+/**
+ * 앱에 웹훅을 보낸다. 장부에 사건이 덧붙은 뒤(`registry.ts` 의 `persister`)와 세션을 보관하거나 지운 뒤(`catalog.ts`)에 부른다.
+ *
+ * ⚠ **보내고 기다리지 않는다.** 앱이 늦거나 죽어도 세션의 흐름과 장부에는 아무 일이 없다. 3초가 지나면 끊고 실패는 버린다.
+ * ⚠ 본문은 종류와 번호와 읽기 API 의 주소(`messages_url`)뿐이다. 그 세션을 읽는 열쇠는 머리 `x-os-playground-token` 에 싣는다.
+ * ⚠ 녹취를 재생한 세션도 사건이 장부에 덧붙으므로 웹훅이 간다. e2e 가 그것으로 앱이 센 수를 잰다.
+ * ⚠ 웹훅이 될 수 없는 사건(흘러나오는 조각 · 훅 등)에는 설치한 앱의 파일도 읽지 않는다.
+ */
+const TIMEOUT_MS = 3_000;
+
+export type Send = (url: string, init: RequestInit) => Promise<unknown>;
+
+const deliver = (deliveries: ReadonlyArray<WebhookDelivery>, send: Send): void =>
+{
+    for (const delivery of deliveries)
+    {
+        const url = delivery.app.webhook?.url;
+
+        if (url === undefined)
+        {
+            continue;
+        }
+
+        const grant = sessionGrant(delivery.app.id, delivery.payload.session_id);
+
+        void send(url, {
+            method: "POST",
+            headers: { "content-type": "application/json", "x-os-playground-token": grant.token },
+            body: JSON.stringify({ ...delivery.payload, messages_url: messagesUrl(delivery.app.id, delivery.payload.session_id) }),
+            signal: AbortSignal.timeout(TIMEOUT_MS),
+        }).catch(() => undefined);
+    }
+};
+
+/** 장부에 덧붙은 사건 하나를 구독한 앱에 알린다 */
+export const notifyApps = (config: KernelConfig, sessionId: string, event: SessionEvent, firstStart: boolean, send: Send = fetch): void =>
+{
+    const owner = event.kind === "tool.called" ? appToolOf(event.name)?.appId ?? "" : "";
+
+    if (webhookOf(event, owner, firstStart) === undefined)
+    {
+        return;
+    }
+
+    deliver(webhooksFor(listApps(config), event, { sessionId, firstStart, at: new Date().toISOString() }), send);
+};
+
+/** 세션을 보관하거나 지웠다 */
+export const notifyEnded = (config: KernelConfig, sessionId: string, send: Send = fetch): void =>
+    deliver(endedWebhooks(listApps(config), sessionId, new Date().toISOString()), send);

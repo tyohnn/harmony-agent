@@ -39,3 +39,9 @@ export { addTeamMember, createTeam, getTeam, listTeams, removeTeamMember, setTea
 export type { Actor, Team } from "./teams";
 export { driveFileHistory, listSpace, readDriveFile, writeDriveFile } from "./drive";
 export type { DriveCaller, DriveChange, DriveEntry, DriveFile, DriveWrite, FileVersion, SpaceScope } from "./drive";
+export { appResource, appsFile, appTools, callAppTool, getApp, installApp, listApps, uninstallApp } from "./apps";
+export type { AppFailure, AppResource, AppResult, AppToolInfo } from "./apps";
+export { appMessages, grantHeaders, messagesUrl, publicUrl, SESSION_META, sessionGrant, verifyGrant } from "./grants";
+export type { MessagesResult, SessionGrant } from "./grants";
+export { widgetAction, widgetGrant } from "./widgets";
+export type { WidgetAction, WidgetActionResult } from "./widgets";

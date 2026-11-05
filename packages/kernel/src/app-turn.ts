@@ -1,0 +1,173 @@
+import type { McpHttpServerConfig } from "@anthropic-ai/claude-agent-sdk";
+import { appToolName, templateOf, type AppManifest, type WidgetTemplate } from "@os-playground/apps";
+import type { AppContext, SessionEvent } from "@os-playground/session";
+
+import { appTools, type AppToolInfo } from "./apps";
+import { grantHeaders, sessionGrant } from "./grants";
+import type { RunContext } from "./run";
+
+/**
+ * 실물 차례 하나에서 앱이 하는 일. 앱의 MCP 서버를 SDK 에 넘기고, 앱의 도구가 화면 틀을 가진 채 답하면 `app.widget` 을 낸다.
+ *
+ * ⚠ **훅을 앱에 보내지 않는다.** 훅은 커널 안의 동기 제어와 녹취에만 쓴다. 앱은 웹훅과 읽기 API 로 장부의 대화를 읽는다.
+ * ⚠ **앱 서버의 이름은 앱 번호다.** 클로드 코드는 그 도구를 `mcp__<번호>__<도구>` 로 부른다. 도구 검색 뒤로 미루지 않게
+ *    `alwaysLoad` 를 켠다. 앱을 설치한 것이 그 도구를 쓰는 데 동의한 것이라 `allowedTools` 에 서버를 통째로 넣는다.
+ * ⚠ MCP 요청의 머리에 이 세션을 읽는 열쇠를 싣는다(`grants.ts`). 모델이 도구 인자로 대화를 옮겨 주지 않아도 앱이 읽는다.
+ * ⚠ **화면의 답은 PostToolUse 훅의 `tool_response` 에서 읽는다.** SDK 의 도구 결과 메시지에는 글만 남아 `structuredContent` 와
+ *    `_meta` 를 잃는다. 훅이 오지 않으면 글에서 JSON 을 찾아 `structuredContent` 로 쓴다(MCP 명세가 권하는 뒤 호환 글).
+ * ⚠ 재생은 이 일을 하지 않는다. 녹취에 남은 `app.widget` 을 그대로 낸다.
+ */
+export interface AppTurn
+{
+    readonly context: RunContext;
+    readonly servers: Readonly<Record<string, McpHttpServerConfig>>;
+    readonly allowedTools: ReadonlyArray<string>;
+}
+
+interface Template
+{
+    readonly appId: string;
+    readonly tool: AppToolInfo;
+    readonly template: WidgetTemplate;
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
+
+const jsonObject = (text: string): Record<string, unknown> | undefined =>
+{
+    try
+    {
+        const parsed: unknown = JSON.parse(text);
+
+        return isRecord(parsed) ? parsed : undefined;
+    }
+    catch
+    {
+        return undefined;
+    }
+};
+
+/** 훅의 `tool_response`(없으면 도구 결과의 글)를 MCP 의 CallToolResult 모양으로 옮긴다 */
+export const callResultOf = (response: unknown, output: string): Readonly<Record<string, unknown>> =>
+{
+    const content: ReadonlyArray<unknown> = isRecord(response) && Array.isArray(response.content)
+        ? response.content
+        : Array.isArray(response) ? response : [{ type: "text", text: typeof response === "string" ? response : output }];
+    const given = isRecord(response) && isRecord(response.structuredContent) ? response.structuredContent : undefined;
+    const fromText = content.map((block) => (isRecord(block) && block.type === "text" && typeof block.text === "string" ? jsonObject(block.text) : undefined)).find((found) => found !== undefined);
+    const structured = given ?? fromText;
+    const meta = isRecord(response) && isRecord(response._meta) ? response._meta : undefined;
+
+    return { content, ...(structured === undefined ? {} : { structuredContent: structured }), ...(meta === undefined ? {} : { _meta: meta }) };
+};
+
+/**
+ * 사건을 지켜보다 앱의 화면 사건을 만든다. 돌려준 함수에 사건을 차례대로 넣으면, 그 뒤에 낼 사건을 돌려준다.
+ *
+ * ⚠ 훅과 도구 결과는 어느 쪽이 먼저 와도 된다. 둘이 모이거나, 훅 없이 결과가 오면 낸다. 실패한 호출에는 화면을 세우지 않는다.
+ */
+export const widgetWatcher = (templates: ReadonlyMap<string, Template>): ((event: SessionEvent) => ReadonlyArray<SessionEvent>) =>
+{
+    const calls = new Map<string, { readonly template: Template; readonly input: Readonly<Record<string, unknown>>; response?: unknown; done: boolean }>();
+
+    const widget = (toolUseId: string, output: string): ReadonlyArray<SessionEvent> =>
+    {
+        const call = calls.get(toolUseId);
+
+        if (call === undefined || call.done)
+        {
+            return [];
+        }
+
+        call.done = true;
+
+        return [{
+            kind: "app.widget",
+            appId: call.template.appId,
+            toolUseId,
+            tool: call.template.tool.name,
+            resourceUri: call.template.template.uri,
+            flavor: call.template.template.flavor,
+            input: call.input,
+            result: callResultOf(call.response, output),
+            ...(call.template.tool.meta === undefined ? {} : { toolMeta: call.template.tool.meta }),
+        }];
+    };
+
+    return (event) =>
+    {
+        switch (event.kind)
+        {
+            case "tool.called":
+            {
+                const template = templates.get(event.name);
+
+                if (template !== undefined)
+                {
+                    calls.set(event.toolUseId, { template, input: event.input, done: false });
+                }
+
+                return [];
+            }
+            case "hook":
+            {
+                const input = event.input;
+
+                if (event.name !== "PostToolUse" || !isRecord(input) || typeof input.tool_use_id !== "string")
+                {
+                    return [];
+                }
+
+                const call = calls.get(input.tool_use_id);
+
+                if (call !== undefined)
+                {
+                    call.response = input.tool_response;
+                }
+
+                return [];
+            }
+            case "tool.returned":
+                return event.isError ? [] : widget(event.toolUseId, event.output);
+            default:
+                return [];
+        }
+    };
+};
+
+/** 차례 하나의 앱. 앱마다 도구 목록을 읽어 화면 틀이 있는 도구를 찾는다. 닿지 않는 앱은 화면 없이 도구만 넘긴다 */
+export const appTurn = async (apps: ReadonlyArray<AppManifest>, sessionId: string, context: RunContext): Promise<AppTurn> =>
+{
+    const catalogs = await Promise.all(apps.map(async (app) => ({ app, tools: await appTools(app) })));
+    const templates = new Map(catalogs.flatMap(({ app, tools }) => tools.flatMap((tool): ReadonlyArray<readonly [string, Template]> =>
+    {
+        const template = templateOf(tool.meta);
+
+        return template === undefined ? [] : [[appToolName(app.id, tool.name), { appId: app.id, tool, template }]];
+    })));
+    const watch = widgetWatcher(templates);
+    const servers = Object.fromEntries(apps.map((app): [string, McpHttpServerConfig] => [app.id, { type: "http", url: app.server.url, headers: { ...grantHeaders(sessionGrant(app.id, sessionId)) }, alwaysLoad: true }]));
+
+    return {
+        context: {
+            ...context,
+            emit: (event, raw) =>
+            {
+                context.emit(event, raw);
+
+                for (const extra of watch(event))
+                {
+                    context.emit(extra);
+                }
+            },
+        },
+        servers,
+        allowedTools: apps.map((app) => `mcp__${app.id}`),
+    };
+};
+
+/** 화면이 붙인 문맥을 모델에 보낼 글 앞에 붙인다. 사람이 적은 글(`user.said`)은 그대로 둔다 */
+export const withAppContext = (text: string, contexts: ReadonlyArray<AppContext>): string =>
+    contexts.length === 0
+        ? text
+        : [...contexts.map((context) => `<app-context app="${context.appId}">\n${context.text}\n</app-context>`), text].join("\n\n");
