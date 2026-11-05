@@ -198,3 +198,25 @@ export const canWrite = (roster: Roster, actor: Actor, space: SpaceScope): boole
             return true;
     }
 };
+
+/** 부른 이가 읽을 수 있는 공간 하나와, 그 공간에 쓸 수 있는지 */
+export interface ReadableSpace
+{
+    readonly scope: SpaceScope;
+    readonly writable: boolean;
+}
+
+/**
+ * 부른 이가 읽을 수 있는 공간. 공용 공간, 명부의 팀 차례, 명부의 프로젝트 차례로 싣는다. 에이전트가 드라이브 도구로 어느 공간을
+ * 쓸 수 있는지 알아내는 자리다.
+ *
+ * ⚠ 판정은 `canRead` · `canWrite` 를 그대로 부른다. 여기서 따로 정하면 목록과 문이 어긋난다.
+ */
+export const readableSpaces = (roster: Roster, actor: Actor): ReadonlyArray<ReadableSpace> =>
+    [
+        { kind: "org" } as const,
+        ...roster.teams.map((team) => ({ kind: "team", teamId: team.id } as const)),
+        ...roster.projects.map((project) => ({ kind: "project", projectId: project.id } as const)),
+    ]
+        .filter((scope) => canRead(roster, actor, scope))
+        .map((scope) => ({ scope, writable: canWrite(roster, actor, scope) }));

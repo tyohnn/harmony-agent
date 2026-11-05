@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { canRead, canWrite, DRIVE_FILE_LIMIT, fitsDrive, validDrivePath, type Roster, type SpaceScope } from "./drive";
+import { canRead, canWrite, DRIVE_FILE_LIMIT, fitsDrive, readableSpaces, validDrivePath, type Roster, type SpaceScope } from "./drive";
 import type { Actor, Team } from "./team";
 
 /**
@@ -131,6 +131,25 @@ describe("드라이브 공간의 판정", () =>
         expect(canRead(roster, agent("카피"), { kind: "project", projectId: "ghost" })).toBe(false);
         expect(canRead(roster, user("주환"), { kind: "team", teamId: "ghost" })).toBe(false);
         expect(canWrite(roster, user("주환"), { kind: "project", projectId: "ghost" })).toBe(false);
+    });
+});
+
+describe("읽을 수 있는 공간", () =>
+{
+    it("공용 · 팀 · 프로젝트 차례로 읽을 수 있는 공간만 싣고, 공간마다 쓸 수 있는지를 함께 답한다", () =>
+    {
+        expect(readableSpaces(roster, agent("카피"))).toEqual([
+            { scope: org, writable: false },
+            { scope: marketingSpace, writable: false },
+            { scope: campaignSpace, writable: true },
+        ]);
+        expect(readableSpaces(roster, agent("마케팅팀장")).map((space) => space.writable)).toEqual([false, true, true]);
+    });
+
+    it("다른 팀의 공간과 참여하지 않은 프로젝트는 싣지 않고, 조직 밖의 이에게는 빈 목록이다", () =>
+    {
+        expect(readableSpaces(roster, agent("조사")).map((space) => space.scope)).toEqual([org, researchSpace, campaignSpace]);
+        expect(readableSpaces(roster, agent("남"))).toEqual([]);
     });
 });
 
