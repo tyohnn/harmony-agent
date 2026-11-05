@@ -25,7 +25,10 @@ import { postForm } from "./http";
  *    커널의 MCP 클라이언트와 실물 차례의 `mcpServers` 머리뿐이다. 화면 · 모델 · 앱의 화면에는 주지 않는다.
  * ⚠ **앱 서버의 주소가 토큰의 자원 밖으로 바뀌면 토큰을 보내지 않는다.** 그 앱을 다른 서버로 다시 설치했다면 그 서버는 토큰의 주인이 아니다.
  * ⚠ **갱신은 앱 하나에 하나씩만 돈다.** 공개 클라이언트의 갱신 토큰은 쓸 때마다 바뀌어서, 두 갱신이 겹치면 늦은 쪽이 지난 토큰을 내밀어
- *    `invalid_grant` 를 받고 멀쩡한 연결을 「철회됨」으로 적는다. 한 프로세스 안에서만 지키고, 서버가 여럿이면 지키지 못한다.
+ *    `invalid_grant` 를 받고 멀쩡한 연결을 「철회됨」으로 적는다. 그래서 갱신은 장부의 잠금(`lockAppCredential`) 안에서 한다. Postgres 는 DB 가
+ *    잠가 서버리스의 함수가 여럿이어도 하나씩이고, 메모리 · 파일 장부는 프로세스 안에서 잠근다. 잠금을 기다린 쪽은 줄을 다시 읽어, 봉인한
+ *    글이 그사이 바뀌었으면(다른 쪽이 갱신했으면) 그 토큰을 쓰고 갱신하지 않는다.
+ * ⚠ 잠금을 얻지 못하면(DB 의 기다림 15초를 넘김) 갱신하지 않는다. 끝나지 않은 토큰은 그대로 쓰고, 끝났으면 잠시 쓸 수 없는 것으로 답한다.
  */
 const ClientAuthSchema = Schema.Literals(["none", "client_secret_basic", "client_secret_post"]);
 
@@ -111,15 +114,6 @@ export type Bearer =
     /** 금고의 열쇠가 없거나 인가 서버에 잠시 닿지 않는다 */
     | { readonly kind: "unavailable" };
 
-const holder = globalThis as typeof globalThis & { osPlaygroundRefreshing?: Map<string, Promise<Bearer>> };
-
-const refreshing = (): Map<string, Promise<Bearer>> =>
-{
-    holder.osPlaygroundRefreshing ??= new Map();
-
-    return holder.osPlaygroundRefreshing;
-};
-
 const refresh = async (config: KernelConfig, key: Buffer, credential: AppCredential, secrets: TokenSecrets, now: Date): Promise<Bearer> =>
 {
     if (secrets.refreshToken === undefined || credential.clientId === undefined || credential.resource === undefined)
@@ -151,15 +145,50 @@ const refresh = async (config: KernelConfig, key: Buffer, credential: AppCredent
 
     if (tokenErrorOf(answer.status, answer.body) === "temporary")
     {
-        const usable = credential.expiresAt === undefined || Date.parse(credential.expiresAt) > now.getTime();
-
-        return usable ? { kind: "token", token: secrets.accessToken } : { kind: "unavailable" };
+        return stillUsable(credential, secrets, now);
     }
 
     await markReconnect(config, credential, "revoked", now);
 
     return { kind: "reconnect", reason: "revoked" };
 };
+
+/** 끝나지 않은 접근 토큰이면 그대로 쓰고, 끝났으면 잠시 쓸 수 없다 */
+const stillUsable = (credential: AppCredential, secrets: TokenSecrets, now: Date): Bearer =>
+    credential.expiresAt === undefined || Date.parse(credential.expiresAt) > now.getTime() ? { kind: "token", token: secrets.accessToken } : { kind: "unavailable" };
+
+/**
+ * 잠그고 갱신한다. 잠근 뒤에 줄을 다시 읽어, 그사이 다른 쪽이 갱신했거나(봉인한 글이 바뀜) 다시 연결로 적었으면 그것을 따른다.
+ */
+const refreshLocked = async (app: AppManifest, config: KernelConfig, key: Buffer, seen: AppCredential, secrets: TokenSecrets, now: Date): Promise<Bearer> =>
+    config.store.lockAppCredential(config.tenantId, app.id, async (): Promise<Bearer> =>
+    {
+        const latest = await config.store.getAppCredential(config.tenantId, app.id);
+
+        if (latest === undefined || latest.sealed === undefined || latest.status === "pending")
+        {
+            return { kind: "absent" };
+        }
+
+        if (latest.status === "needs-reconnect")
+        {
+            return { kind: "reconnect", reason: latest.reason ?? "revoked" };
+        }
+
+        if (latest.sealed === seen.sealed)
+        {
+            return refresh(config, key, latest, secrets, now);
+        }
+
+        const renewed = openSecrets(key, latest.sealed, sealContext(config.tenantId, app.id, "tokens"));
+
+        return renewed === undefined ? { kind: "unavailable" } : { kind: "token", token: renewed.accessToken };
+    }).catch((error: unknown) =>
+    {
+        console.error(`[kernel] 앱의 토큰을 갱신하지 못했어요(${app.id})`, error instanceof Error ? error.message : error);
+
+        return stillUsable(seen, secrets, now);
+    });
 
 export interface BearerOptions
 {
@@ -229,19 +258,7 @@ export const bearerFor = async (app: AppManifest, config: KernelConfig, options:
         return { kind: "reconnect", reason: "expired" };
     }
 
-    const lock = `${config.tenantId}/${app.id}`;
-    const running = refreshing().get(lock);
-
-    if (running !== undefined)
-    {
-        return running;
-    }
-
-    const started = refresh(config, vault.key, credential, secrets, now).finally(() => refreshing().delete(lock));
-
-    refreshing().set(lock, started);
-
-    return started;
+    return refreshLocked(app, config, vault.key, credential, secrets, now);
 };
 
 /** 서버가 403 `insufficient_scope` 로 더 필요한 범위를 알렸다. 받은 범위와 합쳐 적고 「다시 연결」로 둔다(단계 올리기는 사람이 다시 동의한다) */

@@ -276,6 +276,56 @@ describe("갱신과 다시 연결", () =>
         expect(server.records.token.filter((form) => form.get("grant_type") === "refresh_token")).toHaveLength(1);
     });
 
+    it("갱신은 장부의 잠금 안에서 하고, 잠금을 기다린 쪽은 다른 쪽(다른 서버)이 갱신한 토큰을 다시 읽어 써서 돌리는 갱신 토큰을 두 번 내밀지 않는다", async () =>
+    {
+        const server = await serve();
+
+        await connect();
+
+        const before = await config.store.getAppCredential(config.tenantId, "secure-app");
+        const locks: Array<string> = [];
+        const shared = config.store;
+        // ⚠ 서버 둘이 한 장부(DB)를 함께 쓰는 것을 흉내 낸다. 프로세스 안의 상태는 없고 둘을 가르는 것은 장부의 잠금뿐이다
+        const serverOf = (name: string): KernelConfig => ({
+            ...config,
+            store: {
+                ...shared,
+                lockAppCredential: async (tenantId, appId, work) =>
+                {
+                    locks.push(name);
+
+                    return shared.lockAppCredential(tenantId, appId, work);
+                },
+            },
+        });
+        const [serverA, serverB] = [serverOf("a"), serverOf("b")];
+        const manifest = { id: "secure-app", name: "x", server: { url: server.url }, permissions: [] };
+        const [a, b] = await Promise.all([bearerFor(manifest, serverA, { force: true }), bearerFor(manifest, serverB, { force: true })]);
+        const after = await config.store.getAppCredential(config.tenantId, "secure-app");
+
+        expect(locks.sort()).toEqual(["a", "b"]);
+        expect(server.records.token.filter((form) => form.get("grant_type") === "refresh_token")).toHaveLength(1);
+        expect(a).toEqual(b);
+        expect(a.kind).toBe("token");
+        expect(after).toMatchObject({ status: "connected" });
+        expect(after?.sealed).not.toBe(before?.sealed);
+    });
+
+    it("잠금을 얻지 못하면(다른 서버가 오래 붙잡음) 끝나지 않은 토큰은 그대로 쓰고 연결 상태를 바꾸지 않는다", async () =>
+    {
+        const server = await serve({ tokenTtlSec: 30 });
+
+        await connect();
+
+        const stuck: KernelConfig = { ...config, store: { ...config.store, lockAppCredential: async () => Promise.reject(new Error("canceling statement due to lock timeout")) } };
+        const manifest = { id: "secure-app", name: "x", server: { url: server.url }, permissions: [] };
+        const bearer = await bearerFor(manifest, stuck);
+
+        expect(bearer.kind).toBe("token");
+        expect(server.records.token.filter((form) => form.get("grant_type") === "refresh_token")).toHaveLength(0);
+        expect(await config.store.getAppCredential(config.tenantId, "secure-app")).toMatchObject({ status: "connected" });
+    });
+
     it("서버가 401 로 토큰을 거절하면 한 번 갱신해 다시 부른다", async () =>
     {
         const server = await serve();
