@@ -1,6 +1,6 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 
-import { conversationFor, type AppConversation } from "@os-playground/apps";
+import { conversationFor, SESSION_META, type AppConversation } from "@os-playground/apps";
 
 import { getApp } from "./apps";
 import { readConfig, type KernelConfig } from "./config";
@@ -15,7 +15,7 @@ import { readConfig, type KernelConfig } from "./config";
  *    `x-os-playground-token` 으로 준다. 모양은 `{ id, token, messagesUrl }` 이다.
  * ⚠ 읽는 범위는 앱의 권한이 정한다(`@os-playground/apps` 의 `conversationFor`). 대화는 장부의 사건에서 읽는다.
  */
-export const SESSION_META = "os-playground/session";
+export { SESSION_META };
 
 const LIFETIME_MS = 60 * 60 * 1000;
 

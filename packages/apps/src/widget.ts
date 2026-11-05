@@ -11,6 +11,12 @@ export const MCP_APP_MIME = "text/html;profile=mcp-app";
 
 export const SKYBRIDGE_MIME = "text/html+skybridge";
 
+/**
+ * 창이 앱에 세션을 읽는 열쇠를 실어 주는 `_meta` 의 이름. 모양은 `{ id, token, messagesUrl }` 이다.
+ * 화면에는 도구 답의 `_meta` 로, 화면이 부른 도구에는 도구 호출의 `_meta` 로 간다.
+ */
+export const SESSION_META = "os-playground/session";
+
 export type WidgetFlavor = "mcp-app" | "openai";
 
 export interface WidgetTemplate
