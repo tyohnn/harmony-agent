@@ -1,5 +1,5 @@
 import type { ChannelScope, SpaceScope } from "@os-playground/agents";
-import { Blocks, Bot, Cpu, Folder, LayoutDashboard, Layers, MessageSquare, Plus, Rocket, Users } from "@os-playground/ui/icons";
+import { Blocks, Bot, Code, Cpu, Folder, LayoutDashboard, LayoutGrid, Layers, MessageSquare, Plus, Rocket, Users } from "@os-playground/ui/icons";
 
 import { spaceParam } from "./drive";
 
@@ -54,6 +54,12 @@ export const paths = {
     injectTemplate: (id: string): string => `/teams/templates/${enc(id)}/inject`,
     /** 설치한 앱 */
     apps: (): string => "/apps",
+    /** 앱 스토어(7c). 탭은 커넥터 · 앱이다 */
+    store: (tab?: "connectors" | "apps"): string => (tab === undefined ? "/apps/store" : `/apps/store?tab=${tab}`),
+    /** 스토어의 커넥터 하나 */
+    storeConnector: (slug: string): string => `/apps/store/connectors/${enc(slug)}`,
+    /** 개발자: 프로필 · 내 커넥터 · 내 앱 */
+    dev: (): string => "/apps/dev",
     /** 조직의 받은편지함(앱의 알림 · 에이전트의 보고). 메뉴에는 아직 자리가 없다 */
     inbox: (): string => "/inbox",
     /** 조직 드라이브의 공용 공간 */
@@ -131,6 +137,17 @@ export const paths = {
     appGrantsApi: (appId: string): string => `/api/apps/${enc(appId)}/grants`,
     /** 앱이 한 일 */
     appCallsApi: (appId: string): string => `/api/apps/${enc(appId)}/calls`,
+    /** 스토어의 커넥터 탭과 커넥터 하나(`GET`) · 설치하기(`POST`) */
+    storeConnectorsApi: (): string => "/api/store/connectors",
+    storeConnectorApi: (slug: string): string => `/api/store/connectors/${enc(slug)}`,
+    /** 설치한 앱에 API 키 넣기 */
+    appKeyApi: (appId: string): string => `/api/apps/${enc(appId)}/key`,
+    /** 부른 사람의 개발자 프로필 */
+    publisherApi: (): string => "/api/dev/publisher",
+    /** 내 커넥터(`GET`)와 등록하기(`POST`), 도메인 확인 · 다시 스캔 */
+    devConnectorsApi: (): string => "/api/dev/connectors",
+    devConnectorVerifyApi: (id: string): string => `/api/dev/connectors/${enc(id)}/verify`,
+    devConnectorScanApi: (id: string): string => `/api/dev/connectors/${enc(id)}/scan`,
     /** 받은편지함과 알림 하나(읽음으로 적기) */
     inboxApi: (): string => "/api/inbox",
     notificationApi: (id: string): string => `/api/inbox/${enc(id)}`,
@@ -220,7 +237,11 @@ export const navigation = {
         { label: "모든 팀", href: paths.teams(), icon: Users, exact: true },
         { label: "템플릿", href: paths.templates(), icon: Layers },
     ],
-    apps: [{ label: "설치한 앱", href: paths.apps(), icon: Blocks, exact: true }],
+    apps: [
+        { label: "설치한 앱", href: paths.apps(), icon: Blocks, exact: true },
+        { label: "스토어", href: paths.store(), icon: LayoutGrid },
+        { label: "개발자", href: paths.dev(), icon: Code },
+    ],
     drive: [{ label: "공용", href: paths.drive(), icon: Folder, exact: true }],
 } as const satisfies {
     readonly roots: ReadonlyArray<NavItem & { readonly root: "agents" | "teams" | "apps" | "drive" }>;

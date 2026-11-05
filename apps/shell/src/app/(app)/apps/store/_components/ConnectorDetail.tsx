@@ -1,0 +1,157 @@
+"use client";
+
+import { use, useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { Schema } from "effect";
+
+import { AppConsent, toggled } from "@/components/apps/AppConsent";
+import { AppConnection } from "@/components/apps/AppConnection";
+import { ScreenFrame } from "@/components/screen/ScreenFrame";
+import { paths } from "@/lib/paths";
+import { json, read, send } from "@/lib/request";
+import { authLabel, issueText, StoreConnectorRow } from "@/lib/store";
+import { consentItems, type AppPermission } from "@os-playground/apps";
+import { Badge } from "@os-playground/ui/components/badge";
+import { Button } from "@os-playground/ui/components/button";
+import { Card } from "@os-playground/ui/components/card";
+import { Field, FieldDescription, FieldLabel } from "@os-playground/ui/components/field";
+import { Input } from "@os-playground/ui/components/input";
+import { ExternalLink } from "@os-playground/ui/icons";
+
+/**
+ * 스토어의 커넥터 하나(7c-1). 무엇을 하는지 · 연결 방식 · 도구 목록을 보이고, 이 조직에 설치하면 그 자리에서 로그인이나 API 키로 연결한다.
+ *
+ * ⚠ 주소 틀이 있으면(수파베이스의 프로젝트 ref 등) 설치할 때 그 칸을 채운다. 채운 값은 서버 주소에 한 마디로만 들어간다.
+ * ⚠ 서버가 사건을 알리면 「배포 깨우기」를 청한다. 동의 화면은 설치한 앱의 것과 같다(`AppConsent`).
+ * ⚠ 도구 목록은 마지막 스캔에서 읽는다. 로그인해야 도구를 주는 서버는 연결한 뒤 개발자 화면에서 다시 스캔하면 선다.
+ */
+const Installed = Schema.Struct({ appId: Schema.String });
+
+function ToolList({ row }: { readonly row: StoreConnectorRow })
+{
+    const scan = row.scan;
+
+    if (scan === undefined || !scan.listed)
+    {
+        return <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">{scan?.auth === "oauth" ? "로그인한 뒤에 도구를 볼 수 있어요." : "아직 도구 목록을 읽지 않았어요."}</p>;
+    }
+
+    return (
+        <ul aria-label="도구" className="flex flex-col gap-1">
+            {scan.tools.map((tool) => (
+                <li key={tool.name} className="flex items-center gap-2 text-[length:var(--ui-text-sm)]">
+                    <span className="font-medium">{tool.title ?? tool.name}</span>
+                    <code className="text-muted-foreground">{tool.name}</code>
+                    {tool.annotations?.readOnlyHint === true ? <Badge variant="outline">읽기</Badge> : <Badge variant="outline">쓰기</Badge>}
+                    {tool.widget ? <Badge variant="secondary">화면</Badge> : null}
+                </li>
+            ))}
+        </ul>
+    );
+}
+
+function Installer({ row, onInstalled }: { readonly row: StoreConnectorRow; readonly onInstalled: () => void })
+{
+    const requested: ReadonlyArray<AppPermission> = row.scan?.events === true ? ["agent.wake"] : [];
+    const [values, setValues] = useState<Readonly<Record<string, string>>>({});
+    const [chosen, setChosen] = useState<ReadonlySet<AppPermission>>(new Set(requested));
+    const [saving, setSaving] = useState(false);
+    const [error, setError] = useState<string | null>(null);
+
+    const install = (): void =>
+    {
+        setSaving(true);
+        setError(null);
+        void send(Installed, paths.storeConnectorApi(row.connector.slug), json("POST", { values, granted: [...chosen] })).then((sent) =>
+        {
+            setSaving(false);
+
+            if (!sent.ok)
+            {
+                setError(sent.error);
+
+                return;
+            }
+
+            onInstalled();
+        });
+    };
+
+    return (
+        <section aria-label="설치" className="flex flex-col gap-4">
+            {(row.connector.variables ?? []).map((variable) => (
+                <Field key={variable.name}>
+                    <FieldLabel htmlFor={`variable-${variable.name}`}>{variable.label}{variable.required ? "" : " (선택)"}</FieldLabel>
+                    <Input id={`variable-${variable.name}`} value={values[variable.name] ?? ""} onChange={(event) => setValues({ ...values, [variable.name]: event.target.value })} />
+                    {variable.description === undefined ? null : <FieldDescription>{variable.description}</FieldDescription>}
+                </Field>
+            ))}
+            {requested.length === 0
+                ? null
+                : <AppConsent items={consentItems({ permissions: requested }, undefined, "install")} chosen={chosen} disabled={saving} onToggle={(permission, on) => setChosen((current) => toggled(current, permission, on))} />}
+            {error === null ? null : <p role="alert" className="text-[length:var(--ui-text-sm)] text-destructive">{error}</p>}
+            <div><Button disabled={saving} onClick={install}>조직에 설치</Button></div>
+        </section>
+    );
+}
+
+export function ConnectorDetail({ params }: { readonly params: Promise<{ slug: string }> })
+{
+    const { slug } = use(params);
+    const [row, setRow] = useState<StoreConnectorRow | undefined | null>(null);
+
+    const load = useCallback((): void =>
+    {
+        void read(StoreConnectorRow, paths.storeConnectorApi(slug)).then(setRow);
+    }, [slug]);
+
+    useEffect(load, [load]);
+
+    if (row === null)
+    {
+        return null;
+    }
+
+    if (row === undefined)
+    {
+        return <ScreenFrame title="커넥터"><p role="alert" className="text-destructive">커넥터를 찾지 못했어요.</p></ScreenFrame>;
+    }
+
+    const { connector } = row;
+
+    return (
+        <ScreenFrame title={connector.name}>
+            <div className="-mt-3 flex flex-wrap items-center gap-2 text-[length:var(--ui-text-sm)] text-muted-foreground">
+                <span>{connector.category ?? "기타"}</span>
+                <span aria-hidden>·</span>
+                <span>{authLabel(row.methods)}</span>
+                {connector.owner.kind === "platform" ? <Badge variant="outline">기본 제공</Badge> : <Badge variant="outline">내 커넥터</Badge>}
+                {row.installed ? <Badge variant="secondary">설치됨</Badge> : null}
+            </div>
+            {connector.description === undefined ? null : <p>{connector.description}</p>}
+            <Card className="gap-3 px-4 py-4">
+                <span className="text-[length:var(--ui-text-sm)] text-muted-foreground">서버 주소</span>
+                <code className="break-all text-[length:var(--ui-text-sm)]">{connector.url}</code>
+                {connector.docsUrl === undefined
+                    ? null
+                    : <a href={connector.docsUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[length:var(--ui-text-sm)] underline-offset-4 hover:underline">서비스 문서<ExternalLink className="size-3.5" aria-hidden /></a>}
+            </Card>
+            {row.installed
+                ? (
+                    <section aria-label="연결" className="flex flex-col gap-3">
+                        <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">이 조직에 설치했어요. 연결하면 에이전트가 이 서비스를 써요.</p>
+                        <AppConnection appId={connector.slug} appName={connector.name} />
+                        <Link href={paths.apps()} className="text-[length:var(--ui-text-sm)] underline-offset-4 hover:underline">설치한 앱에서 보기</Link>
+                    </section>
+                )
+                : <Installer row={row} onInstalled={load} />}
+            <section aria-label="도구 목록" className="flex flex-col gap-2">
+                <h2 className="font-medium">도구</h2>
+                <ToolList row={row} />
+                {row.mine && (row.scan?.issues.length ?? 0) > 0
+                    ? <ul aria-label="스캔이 든 것" className="flex flex-col gap-1 text-[length:var(--ui-text-sm)] text-muted-foreground">{row.scan?.issues.map((issue, index) => <li key={index}>{issueText(issue)}</li>)}</ul>
+                    : null}
+            </section>
+        </ScreenFrame>
+    );
+}

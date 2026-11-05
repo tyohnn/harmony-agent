@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { callbackResult, connectionCopy, returnPath } from "./connection";
+import { callbackResult, connectionCopy, keyAction, returnPath, showsLogin } from "./connection";
 
 describe("앱의 연결 상태", () =>
 {
@@ -34,5 +34,29 @@ describe("앱의 연결 상태", () =>
         expect(callbackResult("?app-connect=other:denied", "sample-todo")).toBeUndefined();
         expect(returnPath("/apps", "?app-connect=sample-todo:denied&tab=1")).toBe("/apps?tab=1");
         expect(returnPath("/sessions/abc", "?app-connect=sample-todo:connected")).toBe("/sessions/abc");
+    });
+});
+
+describe("키를 받는 앱(7c-1)", () =>
+{
+    it("키만 받는 앱은 로그인 단추 없이 키 넣기만 세우고, 연결한 뒤에는 끊기와 키 바꾸기를 세운다", () =>
+    {
+        expect(showsLogin({ state: "not-connected", protected: true, methods: ["api_key"] })).toBe(false);
+        expect(keyAction({ state: "not-connected", protected: true, methods: ["api_key"] })).toBe("API 키 넣기");
+        expect(showsLogin({ state: "connected", protected: true, method: "api_key", methods: ["api_key"] })).toBe(true);
+        expect(keyAction({ state: "connected", protected: true, method: "api_key", methods: ["api_key"] })).toBe("API 키 바꾸기");
+    });
+
+    it("로그인도 키도 받는 앱은 둘 다 세우고, 로그인으로 연결했으면 키 단추를 세우지 않는다", () =>
+    {
+        expect(showsLogin({ state: "not-connected", protected: true, methods: ["oauth", "api_key"] })).toBe(true);
+        expect(keyAction({ state: "not-connected", protected: true, methods: ["oauth", "api_key"] })).toBe("API 키 넣기");
+        expect(keyAction({ state: "connected", protected: true, methods: ["oauth", "api_key"] })).toBeUndefined();
+    });
+
+    it("방식을 모르는 옛 답은 로그인 하나로 본다", () =>
+    {
+        expect(showsLogin({ state: "not-connected", protected: true })).toBe(true);
+        expect(keyAction({ state: "not-connected", protected: true })).toBeUndefined();
     });
 });

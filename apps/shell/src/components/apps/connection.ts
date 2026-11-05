@@ -11,6 +11,10 @@ export interface ConnectionInfo
     readonly state: ConnectionState;
     readonly protected: boolean;
     readonly reason?: string;
+    /** 키를 넣어 연결했으면 `api_key` 다(7c-1) */
+    readonly method?: "api_key";
+    /** 사람이 고를 수 있는 연결 방식. 없으면 로그인(OAuth) 하나다 */
+    readonly methods?: ReadonlyArray<"oauth" | "api_key">;
 }
 
 export interface ConnectionCopy
@@ -31,6 +35,12 @@ export const CONNECTION_LABELS = {
     notConnected: "연결 안 됨",
     needsReconnect: "다시 연결 필요",
     loadFailed: "연결 상태를 읽지 못했어요.",
+    key: "API 키 넣기",
+    changeKey: "API 키 바꾸기",
+    keyLabel: "API 키",
+    keyHint: "키는 저장한 뒤 다시 보이지 않아요. 에이전트가 이 앱을 부를 때만 써요.",
+    saveKey: "저장",
+    cancel: "닫기",
 } as const;
 
 const REASONS: Readonly<Record<string, string>> = {
@@ -89,3 +99,10 @@ export const returnPath = (pathname: string, search: string): string =>
 
     return rest === "" ? pathname : `${pathname}?${rest}`;
 };
+
+/** 로그인(OAuth) 단추를 세울지. 키만 받는 앱이면 세우지 않는다. 이미 연결했으면 「연결 끊기」라 늘 선다 */
+export const showsLogin = (info: ConnectionInfo): boolean => info.state === "connected" || (info.methods ?? ["oauth"]).includes("oauth");
+
+/** 키 단추의 글. 키를 받지 않는 앱이면 `undefined` 다. 키로 연결했으면 바꾸기다 */
+export const keyAction = (info: ConnectionInfo): string | undefined =>
+    !(info.methods ?? []).includes("api_key") ? undefined : info.state === "connected" && info.method === "api_key" ? CONNECTION_LABELS.changeKey : info.state === "connected" ? undefined : CONNECTION_LABELS.key;

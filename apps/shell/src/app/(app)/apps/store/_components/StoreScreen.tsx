@@ -1,0 +1,100 @@
+"use client";
+
+import { use, useEffect, useState } from "react";
+import Link from "next/link";
+import { Schema } from "effect";
+
+import { Badge } from "@os-playground/ui/components/badge";
+import { Card } from "@os-playground/ui/components/card";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@os-playground/ui/components/tabs";
+
+import { ScreenFrame } from "@/components/screen/ScreenFrame";
+import { paths } from "@/lib/paths";
+import { read } from "@/lib/request";
+import { authLabel, StoreConnectorRow } from "@/lib/store";
+
+import { StoreApps } from "./StoreApps";
+
+/**
+ * 앱 › 스토어(7c). 탭은 커넥터와 앱이다. 커넥터 탭은 운영이 미리 등록한 공개 MCP 서버(노션 · 버셀 · 수파베이스 …)와 내가 등록한 커넥터이고,
+ * 고르면 상세에서 설치하고 연결한다. 앱 탭은 심사를 지나 게시된 앱 묶음이다.
+ *
+ * ⚠ 탭은 주소의 `?tab=` 에 둔다. 딥링크가 탭까지 가리킨다.
+ */
+function ConnectorCard({ row }: { readonly row: StoreConnectorRow })
+{
+    const { connector } = row;
+
+    return (
+        <li data-connector={connector.slug}>
+            <Link href={paths.storeConnector(connector.slug)} className="block h-full rounded-xl focus-visible:outline-2 focus-visible:outline-ring">
+                <Card className="h-full gap-2 px-4 py-4 transition-colors hover:bg-muted/50">
+                    <span className="flex items-center gap-3">
+                        <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted font-semibold">{connector.name.slice(0, 1)}</span>
+                        <span className="flex min-w-0 flex-col">
+                            <span className="font-medium">{connector.name}</span>
+                            <span className="text-[length:var(--ui-text-xs)] text-muted-foreground">{connector.category ?? "기타"} · {authLabel(row.methods)}</span>
+                        </span>
+                        <span className="ml-auto flex shrink-0 gap-1">
+                            {row.mine ? <Badge variant="outline">내 커넥터</Badge> : null}
+                            {row.installed ? <Badge variant="secondary">설치됨</Badge> : null}
+                        </span>
+                    </span>
+                    {connector.description === undefined ? null : <span className="line-clamp-2 text-[length:var(--ui-text-sm)] text-muted-foreground">{connector.description}</span>}
+                </Card>
+            </Link>
+        </li>
+    );
+}
+
+function StoreConnectors()
+{
+    const [rows, setRows] = useState<ReadonlyArray<StoreConnectorRow> | undefined | null>(null);
+
+    useEffect(() =>
+    {
+        void read(Schema.Array(StoreConnectorRow), paths.storeConnectorsApi()).then(setRows);
+    }, []);
+
+    if (rows === null)
+    {
+        return null;
+    }
+
+    if (rows === undefined)
+    {
+        return <p role="alert" className="text-destructive">커넥터를 읽지 못했어요. 새로 고쳐 주세요.</p>;
+    }
+
+    return (
+        <ul aria-label="커넥터" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {rows.map((row) => <ConnectorCard key={row.connector.id} row={row} />)}
+        </ul>
+    );
+}
+
+export function StoreScreen({ searchParams }: { readonly searchParams: Promise<{ tab?: string }> })
+{
+    const given = use(searchParams).tab;
+    const [tab, setTab] = useState(given === "apps" ? "apps" : "connectors");
+
+    return (
+        <ScreenFrame title="스토어">
+            <p className="-mt-3 text-muted-foreground">조직에 커넥터와 앱을 설치해 에이전트가 쓰게 해요.</p>
+            <Tabs value={tab} onValueChange={(next) =>
+            {
+                const picked = String(next) === "apps" ? "apps" : "connectors";
+
+                setTab(picked);
+                window.history.replaceState(null, "", paths.store(picked));
+            }} className="gap-4">
+                <TabsList variant="line">
+                    <TabsTrigger value="connectors">커넥터</TabsTrigger>
+                    <TabsTrigger value="apps">앱</TabsTrigger>
+                </TabsList>
+                <TabsContent value="connectors"><StoreConnectors /></TabsContent>
+                <TabsContent value="apps"><StoreApps /></TabsContent>
+            </Tabs>
+        </ScreenFrame>
+    );
+}

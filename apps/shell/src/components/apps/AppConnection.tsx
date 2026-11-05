@@ -5,11 +5,14 @@ import { Schema } from "effect";
 
 import { Badge } from "@os-playground/ui/components/badge";
 import { Button } from "@os-playground/ui/components/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@os-playground/ui/components/dialog";
+import { Field, FieldLabel } from "@os-playground/ui/components/field";
+import { Input } from "@os-playground/ui/components/input";
 
 import { paths } from "@/lib/paths";
 import { json, read, send } from "@/lib/request";
 
-import { callbackResult, CONNECTION_LABELS, connectionCopy, returnPath, type ConnectionInfo } from "./connection";
+import { callbackResult, CONNECTION_LABELS, connectionCopy, keyAction, returnPath, showsLogin, type ConnectionInfo } from "./connection";
 
 /**
  * 앱 하나의 OAuth 연결(7b-2). 연결 상태의 배지와 「연결하기」 · 「다시 연결하기」 · 「연결 끊기」 단추 하나. 앱 목록(`/apps`)과 대화 안의
@@ -18,12 +21,71 @@ import { callbackResult, CONNECTION_LABELS, connectionCopy, returnPath, type Con
  * ⚠ 「연결하기」는 사람의 브라우저를 인가 서버로 보낸다. 동의하면 콜백을 지나 지금 주소로 돌아오고, 주소에 `app-connect` 가 붙는다.
  * ⚠ 토큰은 이 화면에 오지 않는다. 창구는 상태와 까닭만 돌려준다.
  * ⚠ 지켜지지 않는 앱이면 아무것도 그리지 않는다.
+ * ⚠ 키를 받는 앱(7c-1)이면 「API 키 넣기」가 함께 서고, 키만 받는 앱이면 로그인 단추 없이 그것만 선다. 키는 저장한 뒤 화면에 다시 오지 않는다.
  */
 const Info = Schema.Struct({
     state: Schema.Literals(["not-connected", "connected", "needs-reconnect"]),
     protected: Schema.Boolean,
     reason: Schema.optionalKey(Schema.String),
+    method: Schema.optionalKey(Schema.Literal("api_key")),
+    methods: Schema.optionalKey(Schema.Array(Schema.Literals(["oauth", "api_key"]))),
 });
+
+const Saved = Schema.Struct({ ok: Schema.Boolean });
+
+function KeyDialog({ appId, appName, open, onOpenChange, onSaved }: {
+    readonly appId: string;
+    readonly appName?: string;
+    readonly open: boolean;
+    readonly onOpenChange: (open: boolean) => void;
+    readonly onSaved: () => void;
+})
+{
+    const [key, setKey] = useState("");
+    const [saving, setSaving] = useState(false);
+    const [error, setError] = useState<string | null>(null);
+
+    const save = (): void =>
+    {
+        setSaving(true);
+        setError(null);
+        void send(Saved, paths.appKeyApi(appId), json("PUT", { key })).then((sent) =>
+        {
+            setSaving(false);
+
+            if (!sent.ok)
+            {
+                setError(sent.error);
+
+                return;
+            }
+
+            setKey("");
+            onOpenChange(false);
+            onSaved();
+        });
+    };
+
+    return (
+        <Dialog open={open} onOpenChange={onOpenChange}>
+            <DialogContent className="sm:max-w-md">
+                <DialogHeader>
+                    <DialogTitle>{appName === undefined ? CONNECTION_LABELS.key : `${appName} ${CONNECTION_LABELS.key}`}</DialogTitle>
+                    <DialogDescription>{CONNECTION_LABELS.keyHint}</DialogDescription>
+                </DialogHeader>
+                <Field>
+                    <FieldLabel htmlFor={`app-key-${appId}`}>{CONNECTION_LABELS.keyLabel}</FieldLabel>
+                    <Input id={`app-key-${appId}`} type="password" autoComplete="off" value={key} onChange={(event) => setKey(event.target.value)} />
+                </Field>
+                {error === null ? null : <p role="alert" className="text-[length:var(--ui-text-sm)] text-destructive">{error}</p>}
+                <DialogFooter>
+                    <Button variant="ghost" onClick={() => onOpenChange(false)}>{CONNECTION_LABELS.cancel}</Button>
+                    <Button disabled={saving || key.trim() === ""} onClick={save}>{CONNECTION_LABELS.saveKey}</Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    );
+}
 
 const Started = Schema.Struct({ authorizationUrl: Schema.String });
 
@@ -37,6 +99,7 @@ export function AppConnection({ appId, appName }: {
     const [callback, setCallback] = useState<string | undefined>(undefined);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const [keying, setKeying] = useState(false);
 
     const load = useCallback((): void =>
     {
@@ -65,6 +128,8 @@ export function AppConnection({ appId, appName }: {
     {
         return null;
     }
+
+    const keyLabel = keyAction(info);
 
     const act = (): void =>
     {
@@ -101,7 +166,13 @@ export function AppConnection({ appId, appName }: {
         <span data-slot="app-connection" className="flex flex-wrap items-center gap-2">
             <Badge variant={copy.tone}>{copy.badge}</Badge>
             {copy.note === undefined ? null : <span className="text-[length:var(--ui-text-xs)] text-muted-foreground">{copy.note}</span>}
-            <Button variant={copy.action === "disconnect" ? "ghost" : "outline"} size="sm" disabled={busy} {...(appName === undefined ? {} : { "aria-label": `${appName} ${copy.actionLabel}` })} onClick={act}>{copy.actionLabel}</Button>
+            {showsLogin(info)
+                ? <Button variant={copy.action === "disconnect" ? "ghost" : "outline"} size="sm" disabled={busy} {...(appName === undefined ? {} : { "aria-label": `${appName} ${copy.actionLabel}` })} onClick={act}>{copy.actionLabel}</Button>
+                : null}
+            {keyLabel === undefined
+                ? null
+                : <Button variant="outline" size="sm" disabled={busy} {...(appName === undefined ? {} : { "aria-label": `${appName} ${keyLabel}` })} onClick={() => setKeying(true)}>{keyLabel}</Button>}
+            {keyLabel === undefined ? null : <KeyDialog appId={appId} {...(appName === undefined ? {} : { appName })} open={keying} onOpenChange={setKeying} onSaved={load} />}
             {error === null ? null : <span role="alert" className="text-[length:var(--ui-text-xs)] text-destructive">{error}</span>}
         </span>
     );
