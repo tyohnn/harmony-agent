@@ -2,7 +2,8 @@ import { expect, test } from "@playwright/test";
 
 /**
  * 환경(13단계 가운데 샌드박스 없이 하는 몫). 환경을 만들고, 그 환경으로 배포를 고용하고, 배포 카드에서 환경과 컴퓨터가 뜬 설정을 보고,
- * 환경을 고친 뒤 옛 설정이라는 알림을 본다. 실물 모델은 부르지 않는다(세션을 열지 않는다).
+ * 환경을 고친 뒤 옛 설정이라는 알림을 본다. 배포의 세션을 열면 곁칸의 환경 줄이 컴퓨터를 띄운 설정을 적는다. 실물 모델은 부르지 않는다(세션은
+ * 녹취 없는 말로 열려 곧 멈춘다).
  *
  * ⚠ 이름에 시각을 붙인다. 장부는 e2e 실행마다 쌓이므로 다른 테스트 · 지난 실행의 환경과 섞이지 않게 한다.
  */
@@ -72,6 +73,38 @@ test.describe("환경", () =>
         await computer.getByRole("button", { name: "새 설정으로 다시 띄우기" }).click();
         await expect(computer.getByText("환경의 설정이 바뀌었어요")).toHaveCount(0);
         await expect(computer.getByLabel("뜬 설정")).toContainText("제한 · 호스트 1개 · 패키지 관리자");
+    });
+
+    test("배포의 세션을 열면 곁칸의 환경 줄에 환경의 이름과 컴퓨터를 띄운 설정의 지문이 서고, 새 설정으로 다시 띄우면 그 세션에 지금 컴퓨터는 다른 설정이라고 알린다", async ({ page, request }) =>
+    {
+        const stamp = Date.now();
+        const name = `곁칸 환경 ${stamp}`;
+        const draft = (vcpus: number) => ({
+            name,
+            config: { type: "cloud", networking: { type: "unrestricted" } },
+            computer: { resources: { vcpus }, drives: [{ type: "home", access: "read_write" }], app_credentials: { type: "all" } },
+        });
+        const environment = (await (await request.post("/api/environments", { data: draft(2) })).json()) as { readonly id: string };
+        const agent = (await (await request.post("/api/agents", {
+            data: { name: `곁칸 비서 ${stamp}`, model: { id: "claude-opus-5-5" }, tools: [{ type: "agent_toolset_20260401", default_config: { enabled: true, permission_policy: { type: "auto" } } }], mcp_servers: [], skills: [], hooks: [] },
+        })).json()) as { readonly id: string };
+        const deployment = (await (await request.post(`/api/agents/${agent.id}/instances`, { data: { name: `곁칸 배포 ${stamp}`, initialMessage: `녹취 없는 말 ${stamp}`, environmentId: environment.id } })).json()) as { readonly id: string };
+        const started = (await (await request.post(`/api/deployments/${deployment.id}/run`)).json()) as { readonly id: string };
+        const rail = page.getByRole("region", { name: "세션 정보" });
+        const computer = rail.locator("[data-slot=session-computer]");
+
+        await page.goto(`/sessions/${started.id}`);
+        await expect(rail.getByRole("link", { name })).toHaveAttribute("href", `/agents/environments/${environment.id}`);
+        await expect(computer).toHaveText(/에 띄운 설정 · [0-9a-f]{12}$/);
+
+        const before = await computer.textContent();
+
+        expect((await request.patch(`/api/environments/${environment.id}`, { data: draft(4) })).status()).toBe(200);
+        expect((await request.post(`/api/deployments/${deployment.id}/computer`, { data: { action: "restart" } })).status()).toBe(200);
+
+        await page.reload();
+        await expect(computer).toContainText("지금 컴퓨터는 다른 설정으로 떠 있어요.");
+        await expect(computer).toContainText(before ?? "");
     });
 
     test("기본 환경은 목록에 늘 서고 보관하거나 지우는 메뉴가 없으며, 쓰는 배포가 없는 환경은 보관한 뒤 지울 수 있다", async ({ page }) =>

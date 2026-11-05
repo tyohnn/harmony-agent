@@ -15,8 +15,8 @@ import { E2E_AUTH_SECRET, E2E_CRON_SECRET } from "./e2e/secrets";
  * ⚠ e2e 전에 같은 포트의 개발 서버를 내린다. `reuseExistingServer` 가 개발 서버를 재면 빌드와 다른 것을 잰다.
  * ⚠ 같은 컴퓨터의 다른 작업 트리가 3801 에서 e2e 를 돌리고 있으면 `E2E_PORT` 로 다른 포트를 고른다. 고르지 않으면 그 서버를
  *    다시 써서 이 작업 트리의 빌드가 아닌 것을 잰다. 본보기 앱의 포트도 따라 바뀐다(`e2e/ports.ts`).
- * ⚠ 본보기 앱(`examples/sample-app`)을 함께 띄운다. 설치한 앱의 목록은 포트마다 임시 파일에 두고(`KERNEL_APPS`), 앱이 읽기
- *    API 를 부를 창의 주소를 `OS_PUBLIC_URL` 로 넘긴다.
+ * ⚠ 본보기 앱(`examples/sample-app`)을 함께 띄운다. 앱이 읽기 API 를 부를 창의 주소를 `OS_PUBLIC_URL` 로 넘긴다. 설치한 앱은 세션 · 배포와
+ *    같이 이 작업 트리의 장부(`.sessions/ledger`)에 쌓인다. 앱을 쓰는 e2e 는 그 앱을 먼저 다시 설치한다.
  * ⚠ 프로덕션 빌드는 금고의 열쇠가 없으면 금고를 닫는다(7b-2). e2e 만 쓰는 고정 열쇠를 `KERNEL_VAULT_KEY` 로 넘긴다.
  * ⚠ 시계 창구(`/api/cron/tick`)는 `CRON_SECRET` 이 없으면 늘 거절한다. e2e 만 쓰는 값을 넘긴다(`e2e/secrets.ts`).
  * ⚠ **로그인한 상태로 돈다(12단계).** 프로덕션 빌드는 로컬 어댑터를 `AUTH_ADAPTER=local` 과 `AUTH_SECRET` 이 있을 때만 켠다. 맨 앞의 `setup`
@@ -79,7 +79,6 @@ export default defineConfig({
                 KERNEL_MODE: "replay",
                 KERNEL_REPLAY_SPEED: "0",
                 KERNEL_HOMES: join(tmpdir(), "os-playground-e2e", "homes"),
-                KERNEL_APPS: join(tmpdir(), "os-playground-e2e", `apps-${PORT}.json`),
                 OS_PUBLIC_URL: URL,
                 KERNEL_VAULT_KEY: E2E_VAULT_KEY,
                 CRON_SECRET: E2E_CRON_SECRET,
