@@ -1,4 +1,4 @@
-import { CHANNEL_MESSAGE_LIMIT, channelDay, RELAY_LIMIT, sameChannel, type Callable } from "@os-playground/agents";
+import { CHANNEL_MESSAGE_LIMIT, channelDay, RELAY_LIMIT, sameChannel, type Callable, type ChannelScope } from "@os-playground/agents";
 import { Schema } from "effect";
 
 import { channelRhythm, threadOfSession, threadSessions } from "../channel-context";
@@ -25,6 +25,12 @@ import { relayMark, relayOrStop } from "./relay-chain";
  *    지금의 채널 세션이 그 말을 받는다. `thread.send` 는 채널 · 스레드 번호를 입력으로 받아 재생에서 다시 부르지 않는다.
  */
 const text = Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(CHANNEL_MESSAGE_LIMIT)).annotate({ description: "전할 말. 받는 이가 그대로 읽는다. 무엇을 왜 묻거나 맡기는지 적는다" });
+
+/**
+ * 거절 글이 코디네이터를 부르는 이름. 거절 글은 모델이 거의 그대로 사람에게 옮기는 화면 글이라 「코디네이터」 대신 채널의 역할 이름을 쓴다.
+ * 팀 채널은 팀장, 프로젝트 채널은 진행 담당이다.
+ */
+const roleOf = (scope: ChannelScope): string => (scope.kind === "team" ? "팀장" : "진행 담당");
 
 /** 이름이나 배포 번호로 구성원을 찾는다 */
 const named = (roster: ReadonlyArray<Callable>, name: string): Callable | undefined =>
@@ -69,13 +75,13 @@ export const threadSend = defineTool({
         if (member === undefined)
         {
             return fail(input.member === undefined
-                ? "그 스레드에 답하는 다른 에이전트가 없어요. member 에 받을 구성원의 이름을 주세요."
+                ? "그 스레드에 답하는 다른 에이전트가 없어요. 받을 구성원의 이름을 알려 주세요."
                 : `그 구성원을 찾지 못했어요. 이 채널의 에이전트 구성원은 ${info.roster.map((each) => each.name).join(" · ") || "아직 없어요"}예요.`);
         }
 
         if (member.instanceId === caller.instanceId)
         {
-            return fail("자기에게는 말을 전할 수 없어요. 다른 구성원을 골라 주세요.");
+            return fail("다른 구성원을 골라 주세요. 자기에게는 말을 전할 수 없어요.");
         }
 
         const relay = await relayOrStop(caller, { from: info.coordinator.name, to: member.name, text: input.text }, config);
@@ -106,7 +112,7 @@ export const threadSend = defineTool({
 
 export const coordinatorSend = defineTool({
     name: "coordinator.send",
-    description: `채널 스레드의 에이전트가 그 채널의 코디네이터(팀 채널은 팀장, 프로젝트 채널은 진행 담당)에게 말을 전한다. 코디네이터의 그날 채널 세션에 닿고(없으면 열고, 도는 중이면 대기열), 코디네이터는 답을 이 스레드로 돌려보내거나 다른 스레드에 전하거나 사람에게 보고한다. 다른 스레드의 도움이 필요하거나 사람이 알아야 할 것이 생겼을 때 쓰고, 이 스레드의 결과는 답으로 남긴다. 에이전트끼리 전하는 말은 사람의 말 하나 뒤에 ${RELAY_LIMIT}번까지이고, 넘으면 보내지 않는다. 받는 이의 이름(to)을 돌려준다.`,
+    description: `채널 스레드의 에이전트가 그 채널의 코디네이터(팀 채널은 팀장, 프로젝트 채널은 진행 담당)에게 말을 전한다. 코디네이터의 그날 채널 세션에 닿고(없으면 열고, 도는 중이면 대기열), 코디네이터는 답을 이 스레드로 돌려보내거나 다른 스레드에 전하거나 사람에게 보고한다. 다른 스레드의 도움이 필요하거나 사람이 알아야 할 것이 생겼을 때 쓰고, 이 스레드의 결과는 답으로 남긴다. 코디네이터 자신은 이 도구를 쓰지 않고 다른 스레드의 에이전트에게 thread_send 로 전한다. 에이전트끼리 전하는 말은 사람의 말 하나 뒤에 ${RELAY_LIMIT}번까지이고, 넘으면 보내지 않는다. 받는 이의 이름(to)을 돌려준다.`,
     input: Schema.Struct({ text }),
     access: "deployment",
     readOnly: false,
@@ -117,20 +123,22 @@ export const coordinatorSend = defineTool({
 
         if (thread === undefined)
         {
-            return fail("코디네이터에게는 채널 스레드에서만 말을 전할 수 있어요. 이 세션은 채널 스레드가 아니에요.");
+            // ⚠ 채널 스레드가 아니면 어느 채널의 코디네이터인지 몰라 두 역할을 함께 부른다
+            return fail("채널 스레드의 에이전트만 팀장이나 진행 담당에게 말을 전할 수 있어요.");
         }
 
         const { info, root } = thread;
         const coordinator = info.coordinator;
+        const role = roleOf(info.scope);
 
         if (coordinator === undefined)
         {
-            return fail("이 채널에는 코디네이터가 없어요. 결과는 스레드에 답해 주세요.");
+            return fail(`이 채널에는 ${role}이 없어요. 결과는 스레드에 답해 주세요.`);
         }
 
         if (coordinator.instanceId === caller.instanceId)
         {
-            return fail("코디네이터는 자기에게 말을 전할 수 없어요. 다른 스레드의 에이전트에게는 thread_send 로 전해 주세요.");
+            return fail("다른 스레드의 에이전트에게 전해 주세요. 자기에게는 말을 전할 수 없어요.");
         }
 
         const from = info.roster.find((member) => member.instanceId === caller.instanceId) ?? { instanceId: caller.instanceId, name: info.names.get(caller.instanceId) ?? "에이전트" };
@@ -149,7 +157,7 @@ export const coordinatorSend = defineTool({
         }, config);
 
         return sent.kind === "missing"
-            ? fail("코디네이터에게 전하지 못했어요. 코디네이터의 배포가 남아 있는지 확인해 주세요.")
+            ? fail(`${role}에게 전하지 못했어요. ${role}의 배포가 남아 있는지 확인해 주세요.`)
             : ok({ channel: info.key, to: coordinator.name, sessionId: sent.sessionId, queued: sent.kind === "queued", left: RELAY_LIMIT - relay.chain.hops });
     },
 });
