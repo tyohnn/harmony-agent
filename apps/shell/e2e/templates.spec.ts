@@ -157,7 +157,7 @@ test.describe("팀 템플릿", () =>
         await page.getByRole("link", { name: "넣기" }).click();
         await expect(page).toHaveURL(new RegExp(`${templateUrl}/inject$`));
         await expect(page.getByRole("heading", { level: 1, name: "템플릿 넣기" })).toBeVisible();
-        await expect(page.getByRole("combobox", { name: "넣을 조직" }).locator("option:checked")).toHaveText("로컬");
+        await expect(page.getByRole("combobox", { name: "넣을 조직" }).locator("option:checked")).toHaveText("Playground");
         await expect(page.getByRole("combobox", { name: "판", exact: true }).locator("option:checked")).toHaveText("v2 최신");
         await page.getByRole("textbox", { name: "팀 이름" }).fill(injected);
         await page.getByRole("button", { name: "다음" }).click();

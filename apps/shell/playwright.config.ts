@@ -3,8 +3,9 @@ import { join } from "node:path";
 
 import { defineConfig, devices } from "@playwright/test";
 
+import { STATE } from "./e2e/auth";
 import { E2E_PORT, SAMPLE_APP_PORT, SAMPLE_APP_URL } from "./e2e/ports";
-import { E2E_CRON_SECRET } from "./e2e/secrets";
+import { E2E_AUTH_SECRET, E2E_CRON_SECRET } from "./e2e/secrets";
 
 /**
  * e2e 는 프로덕션 빌드 하나를 3801 에 띄우고 그 위에서 돈다.
@@ -18,6 +19,8 @@ import { E2E_CRON_SECRET } from "./e2e/secrets";
  *    API 를 부를 창의 주소를 `OS_PUBLIC_URL` 로 넘긴다.
  * ⚠ 프로덕션 빌드는 금고의 열쇠가 없으면 금고를 닫는다(7b-2). e2e 만 쓰는 고정 열쇠를 `KERNEL_VAULT_KEY` 로 넘긴다.
  * ⚠ 시계 창구(`/api/cron/tick`)는 `CRON_SECRET` 이 없으면 늘 거절한다. e2e 만 쓰는 값을 넘긴다(`e2e/secrets.ts`).
+ * ⚠ **로그인한 상태로 돈다(12단계).** 프로덕션 빌드는 로컬 어댑터를 `AUTH_ADAPTER=local` 과 `AUTH_SECRET` 이 있을 때만 켠다. 맨 앞의 `setup`
+ *    프로젝트가 시드 계정 「나」로 들어가 상태 파일(`e2e/auth.ts` 의 `STATE`)을 두고, 나머지 프로젝트가 그 상태로 돈다.
  */
 const PORT = E2E_PORT;
 /** e2e 만 쓰는 금고의 열쇠(32바이트). 실제 열쇠가 아니다 */
@@ -51,9 +54,10 @@ export default defineConfig({
     //    함께 돌면 그 사이의 설치 · 되돌리기가 동의를 바꿔, 거둔 권한이 다시 살아나 보인다
     // ⚠ OAuth e2e(`app-oauth.spec.ts`)는 같은 번호를 지켜지는 자리로 다시 설치한다. 그 번호를 쓰는 다른 e2e 와 겹치지 않게 맨 끝에 혼자 돈다
     projects: [
-        { name: "chromium", use: chromium, testIgnore: /app-(permissions|oauth)\.spec\.ts/ },
-        { name: "app-grants", use: chromium, testMatch: /app-permissions\.spec\.ts/, dependencies: ["chromium"] },
-        { name: "oauth", use: chromium, testMatch: /app-oauth\.spec\.ts/, dependencies: ["app-grants"] },
+        { name: "setup", testMatch: /auth\.setup\.ts/ },
+        { name: "chromium", use: { ...chromium, storageState: STATE }, testIgnore: /app-(permissions|oauth)\.spec\.ts/, dependencies: ["setup"] },
+        { name: "app-grants", use: { ...chromium, storageState: STATE }, testMatch: /app-permissions\.spec\.ts/, dependencies: ["chromium"] },
+        { name: "oauth", use: { ...chromium, storageState: STATE }, testMatch: /app-oauth\.spec\.ts/, dependencies: ["app-grants"] },
     ],
 
     // ⚠ 커널은 녹취를 재생한다. 사건 사이를 기다리지 않게 속도를 0 으로 둔다. 실물 모델을 부르는 e2e 는 두지 않는다
@@ -79,6 +83,8 @@ export default defineConfig({
                 OS_PUBLIC_URL: URL,
                 KERNEL_VAULT_KEY: E2E_VAULT_KEY,
                 CRON_SECRET: E2E_CRON_SECRET,
+                AUTH_ADAPTER: "local",
+                AUTH_SECRET: E2E_AUTH_SECRET,
             },
         },
     ],
