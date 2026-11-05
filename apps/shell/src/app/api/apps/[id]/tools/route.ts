@@ -1,14 +1,16 @@
 import { Option, Schema } from "effect";
 
-import { auditWidgetTool, callAppTool, SESSION_META, widgetGrant } from "@os-playground/kernel";
+import { auditWidgetTool, callWidgetTool, type WidgetCall } from "@os-playground/kernel";
 
-import { failureResponse } from "@/lib/appFailure";
+import { failureLine, failureResponse } from "@/lib/appFailure";
 
 /**
  * 화면이 부른 도구를 그 앱의 MCP 서버로 넘긴다(`tools/call` · `window.openai.callTool`). 모델을 지나지 않는다.
  *
  * ⚠ `sessionId` 를 주면 그 세션을 읽는 열쇠를 도구 호출의 `_meta["os-playground/session"]` 에 실어 보낸다. 앱 서버가 그것으로
- *    읽기 API 를 부른다.
+ *    읽기 API 를 부른다. `locale` · `userAgent` 는 `_meta["openai/locale"]` · `_meta["openai/userAgent"]` 로 간다.
+ * ⚠ `stream: true` 면 답을 NDJSON 으로 흘린다. 앱이 진행을 알리면 `{ type: "progress" }` 줄이, 끝나면 `{ type: "result" }` 나
+ *    `{ type: "error" }` 줄이 선다. 창이 요청을 끊으면(`request.signal`) 앱 서버에 보낸 호출도 끊는다(7b).
  * ⚠ 답은 MCP 의 CallToolResult 그대로다. 호스트가 화면에 그대로 돌려준다.
  * ⚠ 부름마다 앱이 한 일(`widget.tool`)로 남긴다(9단계). 개발자 기록의 쓰임새가 모델이 부른 도구와 함께 센다.
  */
@@ -16,6 +18,16 @@ const Body = Schema.Struct({
     name: Schema.String,
     arguments: Schema.optionalKey(Schema.Record(Schema.String, Schema.Unknown)),
     sessionId: Schema.optionalKey(Schema.String),
+    locale: Schema.optionalKey(Schema.String),
+    userAgent: Schema.optionalKey(Schema.String),
+    stream: Schema.optionalKey(Schema.Boolean),
+});
+
+const callOf = (body: typeof Body.Type, signal: AbortSignal): WidgetCall => ({
+    signal,
+    ...(body.sessionId === undefined ? {} : { sessionId: body.sessionId }),
+    ...(body.locale === undefined ? {} : { locale: body.locale.slice(0, 35) }),
+    ...(body.userAgent === undefined ? {} : { userAgent: body.userAgent.slice(0, 200) }),
 });
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }): Promise<Response>
@@ -28,10 +40,48 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         return Response.json({ error: "도구 호출의 모양이 맞지 않아요." }, { status: 400 });
     }
 
-    const grant = body.value.sessionId === undefined ? undefined : await widgetGrant(id, body.value.sessionId);
-    const result = await callAppTool(id, body.value.name, body.value.arguments ?? {}, grant === undefined ? {} : { [SESSION_META]: grant });
+    const given = body.value;
 
-    await auditWidgetTool(id, body.value.sessionId, body.value.name, result);
+    if (given.stream !== true)
+    {
+        const result = await callWidgetTool(id, given.name, given.arguments ?? {}, callOf(given, request.signal));
 
-    return result.ok ? Response.json(result.value) : failureResponse(result.reason);
+        await auditWidgetTool(id, given.sessionId, given.name, result);
+
+        return result.ok ? Response.json(result.value) : failureResponse(result.reason);
+    }
+
+    const encoder = new TextEncoder();
+    const stream = new ReadableStream<Uint8Array>({
+        start: async (controller) =>
+        {
+            // ⚠ 창이 끊은 뒤에는 쓸 곳이 없다. 닫힌 흐름에 쓰면 던지므로 삼킨다
+            const write = (line: unknown): void =>
+            {
+                try
+                {
+                    controller.enqueue(encoder.encode(`${JSON.stringify(line)}\n`));
+                }
+                catch
+                {
+                    return;
+                }
+            };
+            const result = await callWidgetTool(id, given.name, given.arguments ?? {}, { ...callOf(given, request.signal), onProgress: (progress) => write({ type: "progress", ...progress }) });
+
+            await auditWidgetTool(id, given.sessionId, given.name, result);
+            write(result.ok ? { type: "result", result: result.value } : failureLine(result.reason));
+
+            try
+            {
+                controller.close();
+            }
+            catch
+            {
+                return;
+            }
+        },
+    });
+
+    return new Response(stream, { headers: { "content-type": "application/x-ndjson; charset=utf-8", "cache-control": "no-store" } });
 }
