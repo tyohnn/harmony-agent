@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { DRIVE_FILE_LIMIT, type Actor, type SpaceScope } from "@os-playground/agents";
 
 import { ensureTenant, LOCAL_USER, readConfig } from "./config";
-import { driveFileHistory, listSpace, readDriveFile, writeDriveFile, type DriveCaller } from "./drive";
+import { driveFileHistory, listSpace, listSpaces, readDriveFile, writeDriveFile, type DriveCaller } from "./drive";
 import { openProject } from "./projects";
 import { addTeamMember, createTeam, setTeamLead } from "./teams";
 import { hireInLedger, sessionInLedger } from "./testing/fixtures";
@@ -76,6 +76,17 @@ describe("드라이브 API", () =>
         expect(await writeDriveFile(spaces.team, { path: "guide.md", content: "내 마음대로" }, copy, config)).toEqual({ kind: "denied" });
         expect(await writeDriveFile(org, { path: "notice.md", content: "모두 보세요" }, copy, config)).toEqual({ kind: "denied" });
         expect(await writeDriveFile(spaces.team, { path: "guide.md", content: "톤은 다정하게" }, await sessionOf(cast.lead), config)).toMatchObject({ kind: "written" });
+    });
+
+    it("세션은 그 배포가 읽을 수 있는 공간을 이름 · 쓸 수 있는지와 함께 받는다. 팀원 에이전트는 팀 공간을 읽기만 하고 프로젝트 공간에 쓴다", async () =>
+    {
+        expect(await listSpaces(await sessionOf(cast.copy), config)).toEqual([
+            { scope: org, name: "공용", writable: false },
+            { scope: spaces.team, name: "마케팅", writable: false },
+            { scope: spaces.project, name: "가을 캠페인", writable: true },
+        ]);
+        expect((await listSpaces(await sessionOf(cast.research), config))?.map((space) => space.scope)).toEqual([org]);
+        expect(await listSpaces(await sessionOf(), config)).toBeUndefined();
     });
 
     it("배포 없이 연 세션은 드라이브의 어느 공간도 읽거나 쓰지 못한다", async () =>

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { canRead, canWrite, fitsDrive, validDrivePath, type Actor, type DriveEntry, type DriveFile, type FileAuthor, type FileVersion, type Roster, type SpaceScope } from "@os-playground/agents";
+import { canRead, canWrite, fitsDrive, readableSpaces, validDrivePath, type Actor, type DriveEntry, type DriveFile, type FileAuthor, type FileVersion, type Project, type Roster, type SpaceScope } from "@os-playground/agents";
 
 import { readConfig, type KernelConfig } from "./config";
 
@@ -63,6 +63,19 @@ const rosterFor = async (scope: SpaceScope, config: KernelConfig): Promise<Roste
     return { members, instanceIds: instances.map((instance) => instance.id), teams, projects: project === undefined ? [] : [project] };
 };
 
+/** 조직의 명부 전체. 팀과 프로젝트를 모두 싣고, 이름을 읽을 수 있게 프로젝트의 행을 그대로 든다 */
+const fullRoster = async (config: KernelConfig): Promise<Roster & { readonly rows: ReadonlyArray<Project> }> =>
+{
+    const [members, instances, teams, projects] = await Promise.all([
+        config.store.listMembers(config.tenantId),
+        config.store.listInstances(config.tenantId),
+        config.store.listTeams(config.tenantId),
+        config.store.listProjects(config.tenantId),
+    ]);
+
+    return { members, instanceIds: instances.map((instance) => instance.id), teams, projects, rows: projects };
+};
+
 interface Access
 {
     readonly caller: Caller;
@@ -75,6 +88,44 @@ const access = async (scope: SpaceScope, by: DriveCaller, config: KernelConfig):
     const [caller, roster] = await Promise.all([resolve(by, config), rosterFor(scope, config)]);
 
     return caller === undefined || !canRead(roster, caller.actor, scope) ? undefined : { caller, writable: canWrite(roster, caller.actor, scope) };
+};
+
+/** 부른 이가 읽을 수 있는 공간 하나. 공용 공간의 이름은 「공용」이고, 팀과 프로젝트는 그 이름이다 */
+export interface SpaceSummary
+{
+    readonly scope: SpaceScope;
+    readonly name: string;
+    readonly writable: boolean;
+}
+
+/**
+ * 부른 이가 읽을 수 있는 공간을 공용 · 팀 · 프로젝트 차례로 돌려준다. 배포 없이 연 세션과 없는 세션은 `undefined` 다.
+ *
+ * ⚠ 에이전트가 드라이브 도구로 공간의 번호를 알아내는 자리다. 목록에 서는 공간과 문의 판정은 도메인의 `readableSpaces` 하나로 같다.
+ */
+export const listSpaces = async (by: DriveCaller, config: KernelConfig = readConfig()): Promise<ReadonlyArray<SpaceSummary> | undefined> =>
+{
+    const [caller, roster] = await Promise.all([resolve(by, config), fullRoster(config)]);
+
+    if (caller === undefined)
+    {
+        return undefined;
+    }
+
+    const nameOf = (scope: SpaceScope): string =>
+    {
+        switch (scope.kind)
+        {
+            case "org":
+                return "공용";
+            case "team":
+                return roster.teams.find((team) => team.id === scope.teamId)?.name ?? scope.teamId;
+            case "project":
+                return roster.rows.find((project) => project.id === scope.projectId)?.name ?? scope.projectId;
+        }
+    };
+
+    return readableSpaces(roster, caller.actor).map(({ scope, writable }) => ({ scope, name: nameOf(scope), writable }));
 };
 
 /** 공간의 지금 파일. 경로 차례이고 내용은 싣지 않는다 */
