@@ -1,6 +1,7 @@
-import { Client, StreamableHTTPClientTransport, type StandardSchemaV1 } from "@modelcontextprotocol/client";
+import { Client, InsufficientScopeError, SdkHttpError, StreamableHTTPClientTransport, type AuthProvider, type StandardSchemaV1 } from "@modelcontextprotocol/client";
 import { MCP_APP_MIME, type AppManifest } from "@os-playground/apps";
 
+import { bearerFor, markReconnect, noteInsufficientScope } from "./app-auth/credentials";
 import type { KernelConfig } from "./config";
 
 /**
@@ -9,8 +10,22 @@ import type { KernelConfig } from "./config";
  * ⚠ **프로토콜은 2026-07-28 을 먼저 묻고, 모르는 서버에는 2025-11-25 로 돌아간다.** `@modelcontextprotocol/client` 2.x 의
  *    `versionNegotiation: "auto"` 가 `server/discover` 로 두드리고, 새 서버면 요청마다 `_meta` 를 실어 상태 없이 부르고, 옛 서버면
  *    `initialize` 로 붙는다(`docs/decisions/2026-11-05-원격-앱의-OAuth-와-자격-증명-금고와-MCP-2026-07-28.md`).
+ * ⚠ **금고의 토큰을 `Authorization: Bearer` 로 모든 요청에 싣는다.** 401 이면 한 번 갱신해 다시 부르고, 그래도 401 이면 「다시 연결」로 적는다.
+ *    403 `insufficient_scope` 면 더 필요한 범위를 적고 「다시 연결」로 둔다. 사람이 동의해야 범위가 늘어나서, 여기서 인가 흐름을 열지 않는다.
  * ⚠ **부를 때마다 붙고 끊는다.** 새 서버는 상태가 없고, 화면 틀과 화면의 도구 호출은 드물다.
  */
+export type AuthFailure = "auth-required" | "needs-reconnect" | "insufficient-scope";
+
+export class AppAuthError extends Error
+{
+    readonly reason: AuthFailure;
+
+    constructor(reason: AuthFailure)
+    {
+        super(reason);
+        this.reason = reason;
+    }
+}
 
 /** 모양을 묻지 않고 답을 그대로 받는 결과 틀. SDK 에 없는 메서드(`events/*`)와 능력을 원래 모양대로 읽을 때 쓴다 */
 export const anyResult: StandardSchemaV1<unknown, unknown> = { "~standard": { version: 1, vendor: "os-playground", validate: (value: unknown) => ({ value }) } };
@@ -29,14 +44,82 @@ export interface AppSession
 
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> => typeof value === "object" && value !== null && !Array.isArray(value);
 
-/** 앱의 MCP 서버에 붙어 일을 하고 끊는다. 닿지 않으면 SDK 의 오류를 던진다 */
-export const withAppClient = async <T>(app: AppManifest, _config: KernelConfig, work: (session: AppSession) => Promise<T>, timeoutMs: number): Promise<T> =>
+/** 금고의 토큰을 싣고, 401 이면 한 번 갱신하는 인증. 금고에 줄이 없던 앱이 401 을 받으면 연결부터 해야 한다 */
+const authFor = (app: AppManifest, config: KernelConfig, first: string | undefined, connected: boolean): AuthProvider =>
 {
+    let token = first;
+
+    return {
+        token: async () => token,
+        onUnauthorized: async () =>
+        {
+            if (!connected)
+            {
+                throw new AppAuthError("auth-required");
+            }
+
+            const again = await bearerFor(app, config, { force: true });
+
+            if (again.kind !== "token")
+            {
+                throw new AppAuthError("needs-reconnect");
+            }
+
+            token = again.token;
+        },
+    };
+};
+
+/** SDK 가 던진 인증의 실패를 금고에 적고 우리 까닭으로 옮긴다. 인증의 실패가 아니면 그대로 던진다 */
+const settleAuth = async (error: unknown, app: AppManifest, config: KernelConfig, connected: boolean): Promise<never> =>
+{
+    if (error instanceof AppAuthError)
+    {
+        throw error;
+    }
+
+    if (error instanceof InsufficientScopeError)
+    {
+        await noteInsufficientScope(app, config, error.requiredScope);
+
+        throw new AppAuthError("insufficient-scope");
+    }
+
+    if (error instanceof SdkHttpError && error.status === 401)
+    {
+        const credential = connected ? await config.store.getAppCredential(config.tenantId, app.id) : undefined;
+
+        if (credential !== undefined)
+        {
+            await markReconnect(config, credential, "revoked", new Date());
+        }
+
+        throw new AppAuthError(connected ? "needs-reconnect" : "auth-required");
+    }
+
+    throw error;
+};
+
+/**
+ * 앱의 MCP 서버에 붙어 일을 하고 끊는다. 인증에서 막히면 `AppAuthError` 를, 닿지 않으면 SDK 의 오류를 던진다.
+ *
+ * ⚠ 금고가 「다시 연결」이라고 하면 서버를 부르지 않는다. 낡은 토큰으로 부르면 서버가 거절할 것을 안다.
+ */
+export const withAppClient = async <T>(app: AppManifest, config: KernelConfig, work: (session: AppSession) => Promise<T>, timeoutMs: number): Promise<T> =>
+{
+    const bearer = await bearerFor(app, config);
+
+    if (bearer.kind === "reconnect")
+    {
+        throw new AppAuthError("needs-reconnect");
+    }
+
+    const connected = bearer.kind === "token" || bearer.kind === "unavailable";
     const client = new Client(
         { name: "os-playground", version: "0.1.0" },
         { capabilities: { extensions: { "io.modelcontextprotocol/ui": { mimeTypes: [MCP_APP_MIME] } } }, versionNegotiation: { mode: "auto" } },
     );
-    const transport = new StreamableHTTPClientTransport(new URL(app.server.url));
+    const transport = new StreamableHTTPClientTransport(new URL(app.server.url), { authProvider: authFor(app, config, bearer.kind === "token" ? bearer.token : undefined, connected) });
     let initialized: unknown;
 
     transport.onmessage = (message) =>
@@ -55,7 +138,7 @@ export const withAppClient = async <T>(app: AppManifest, _config: KernelConfig, 
     {
         await client.close().catch(() => undefined);
 
-        throw error;
+        return settleAuth(error, app, config, connected);
     }
 
     const capabilities = async (): Promise<unknown> =>
@@ -73,6 +156,10 @@ export const withAppClient = async <T>(app: AppManifest, _config: KernelConfig, 
     try
     {
         return await work({ client, capabilities });
+    }
+    catch (error)
+    {
+        return await settleAuth(error, app, config, connected);
     }
     finally
     {

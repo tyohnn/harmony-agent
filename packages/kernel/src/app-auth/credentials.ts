@@ -1,0 +1,256 @@
+import {
+    coversScope,
+    credentialFits,
+    freshness,
+    readTokens,
+    refreshBody,
+    sealContext,
+    scopeUnion,
+    tokenErrorOf,
+    type AppCredential,
+    type AppManifest,
+    type AppTokens,
+    type ReconnectReason,
+} from "@os-playground/apps";
+import { Option, Schema } from "effect";
+
+import type { KernelConfig } from "../config";
+import { seal, unseal, vaultKey } from "../vault";
+import { postForm } from "./http";
+
+/**
+ * 금고의 토큰을 쓰는 자리(7b-2). 봉인한 글을 풀어 접근 토큰을 꺼내고, 끝나 가면 갱신하고, 갱신이 거절되면 「다시 연결」로 적는다.
+ *
+ * ⚠ **토큰은 이 파일과 `connect.ts` 밖으로 나가지 않는다.** 밖에 주는 것은 `Authorization` 머리의 값(`bearerFor`) 하나이고, 받는 쪽은
+ *    커널의 MCP 클라이언트와 실물 차례의 `mcpServers` 머리뿐이다. 화면 · 모델 · 앱의 화면에는 주지 않는다.
+ * ⚠ **앱 서버의 주소가 토큰의 자원 밖으로 바뀌면 토큰을 보내지 않는다.** 그 앱을 다른 서버로 다시 설치했다면 그 서버는 토큰의 주인이 아니다.
+ * ⚠ **갱신은 앱 하나에 하나씩만 돈다.** 공개 클라이언트의 갱신 토큰은 쓸 때마다 바뀌어서, 두 갱신이 겹치면 늦은 쪽이 지난 토큰을 내밀어
+ *    `invalid_grant` 를 받고 멀쩡한 연결을 「철회됨」으로 적는다. 한 프로세스 안에서만 지키고, 서버가 여럿이면 지키지 못한다.
+ */
+const ClientAuthSchema = Schema.Literals(["none", "client_secret_basic", "client_secret_post"]);
+
+/** 봉인한 토큰 묶음. 토큰과 함께 갱신 · 철회에 필요한 끝점과 클라이언트의 밝힘을 둔다 */
+export const TokenSecrets = Schema.Struct({
+    accessToken: Schema.String,
+    refreshToken: Schema.optionalKey(Schema.String),
+    tokenEndpoint: Schema.String,
+    revocationEndpoint: Schema.optionalKey(Schema.String),
+    clientSecret: Schema.optionalKey(Schema.String),
+    clientAuth: ClientAuthSchema,
+    registration: Schema.Literals(["pre-registered", "cimd", "dcr"]),
+    /** 등록할 때 적은 콜백. 창의 바깥 주소가 바뀌면 동적 등록을 다시 한다 */
+    redirectUri: Schema.String,
+});
+
+export type TokenSecrets = typeof TokenSecrets.Type;
+
+export type Vault = { readonly ok: true; readonly key: Buffer } | { readonly ok: false; readonly reason: "missing" | "invalid" };
+
+export const openVault = (config: KernelConfig): Vault =>
+{
+    const key = vaultKey(config.root);
+
+    return key.ok ? { ok: true, key: key.key } : key;
+};
+
+const decodeSecrets = Schema.decodeUnknownOption(Schema.fromJsonString(TokenSecrets));
+
+/** 봉인한 토큰 묶음을 푼다. 열쇠나 문맥이 다르거나 모양이 틀리면 `undefined` 다 */
+export const openSecrets = (key: Buffer, sealed: string | undefined, context: string): TokenSecrets | undefined =>
+{
+    const text = sealed === undefined ? undefined : unseal(key, sealed, context);
+    const decoded = text === undefined ? Option.none() : decodeSecrets(text);
+
+    return Option.isSome(decoded) ? decoded.value : undefined;
+};
+
+export const sealJson = (key: Buffer, value: unknown, context: string): string => seal(key, JSON.stringify(value), context);
+
+/** 자격 증명을 다시 적을 때 쓰는 칸. 장부의 줄에서 만든 때 · 고친 때 · 테넌트를 뺀 것이다 */
+export const credentialFields = (credential: AppCredential): Omit<AppCredential, "tenantId" | "createdAt" | "updatedAt"> =>
+{
+    const { tenantId: _tenant, createdAt: _created, updatedAt: _updated, ...fields } = credential;
+
+    return fields;
+};
+
+/** 토큰을 받은 뒤 금고에 적는다. 다시 연결해야 하는 까닭은 지우고, 더 필요하던 범위를 받았으면 그것도 지운다 */
+export const storeTokens = async (config: KernelConfig, key: Buffer, credential: AppCredential, tokens: AppTokens, secrets: Omit<TokenSecrets, "accessToken" | "refreshToken">, now: Date): Promise<AppCredential> =>
+{
+    const { reason: _reason, requiredScope, expiresAt: _expires, ...rest } = credentialFields(credential);
+    const still = requiredScope !== undefined && !coversScope(tokens.scope, requiredScope) ? { requiredScope } : {};
+    const sealed = sealJson(key, { ...secrets, accessToken: tokens.accessToken, ...(tokens.refreshToken === undefined ? {} : { refreshToken: tokens.refreshToken }) }, sealContext(config.tenantId, credential.appId, "tokens"));
+
+    return config.store.saveAppCredential(config.tenantId, {
+        ...rest,
+        status: "connected",
+        ...(tokens.scope === undefined ? {} : { scope: tokens.scope }),
+        ...(tokens.expiresAt === undefined ? {} : { expiresAt: tokens.expiresAt }),
+        ...still,
+        sealed,
+        now: now.toISOString(),
+    });
+};
+
+/** 「다시 연결」로 적는다. 토큰은 지우지 않는다(사람이 다시 연결할 때 같은 인가 서버의 클라이언트 번호를 다시 쓴다) */
+export const markReconnect = async (config: KernelConfig, credential: AppCredential, reason: ReconnectReason, now: Date, requiredScope?: string): Promise<AppCredential> =>
+    config.store.saveAppCredential(config.tenantId, {
+        ...credentialFields(credential),
+        status: credential.sealed === undefined ? credential.status : "needs-reconnect",
+        reason,
+        ...(requiredScope === undefined ? {} : { requiredScope }),
+        now: now.toISOString(),
+    });
+
+export type Bearer =
+    | { readonly kind: "token"; readonly token: string }
+    /** 연결한 적이 없다 */
+    | { readonly kind: "absent" }
+    /** 사람이 다시 연결해야 한다 */
+    | { readonly kind: "reconnect"; readonly reason: ReconnectReason }
+    /** 금고의 열쇠가 없거나 인가 서버에 잠시 닿지 않는다 */
+    | { readonly kind: "unavailable" };
+
+const holder = globalThis as typeof globalThis & { osPlaygroundRefreshing?: Map<string, Promise<Bearer>> };
+
+const refreshing = (): Map<string, Promise<Bearer>> =>
+{
+    holder.osPlaygroundRefreshing ??= new Map();
+
+    return holder.osPlaygroundRefreshing;
+};
+
+const refresh = async (config: KernelConfig, key: Buffer, credential: AppCredential, secrets: TokenSecrets, now: Date): Promise<Bearer> =>
+{
+    if (secrets.refreshToken === undefined || credential.clientId === undefined || credential.resource === undefined)
+    {
+        await markReconnect(config, credential, "expired", now);
+
+        return { kind: "reconnect", reason: "expired" };
+    }
+
+    const answer = await postForm(secrets.tokenEndpoint, refreshBody({ refreshToken: secrets.refreshToken, clientId: credential.clientId, resource: credential.resource }), {
+        clientId: credential.clientId,
+        ...(secrets.clientSecret === undefined ? {} : { clientSecret: secrets.clientSecret }),
+        auth: secrets.clientAuth,
+    });
+
+    if (answer.status === 200)
+    {
+        const tokens = readTokens(answer.body, now, { refreshToken: secrets.refreshToken, ...(credential.scope === undefined ? {} : { scope: credential.scope }) });
+
+        if (tokens.ok)
+        {
+            const { accessToken: _access, refreshToken: _refresh, ...rest } = secrets;
+
+            await storeTokens(config, key, credential, tokens.value, rest, now);
+
+            return { kind: "token", token: tokens.value.accessToken };
+        }
+    }
+
+    if (tokenErrorOf(answer.status, answer.body) === "temporary")
+    {
+        const usable = credential.expiresAt === undefined || Date.parse(credential.expiresAt) > now.getTime();
+
+        return usable ? { kind: "token", token: secrets.accessToken } : { kind: "unavailable" };
+    }
+
+    await markReconnect(config, credential, "revoked", now);
+
+    return { kind: "reconnect", reason: "revoked" };
+};
+
+export interface BearerOptions
+{
+    readonly now?: Date;
+    /** 끝나기까지 이만큼보다 적게 남았으면 갱신한다. 실물 차례는 차례가 도는 동안 끝나지 않게 넉넉히 준다 */
+    readonly marginMs?: number;
+    /** 서버가 401 로 토큰을 거절했다. 끝나는 때와 상관없이 갱신한다 */
+    readonly force?: boolean;
+}
+
+/**
+ * 앱 서버에 실을 접근 토큰. 금고에 없으면 `absent`, 다시 연결해야 하면 `reconnect` 다. 끝나 가면 갱신하고, 갱신이 거절되면 「다시 연결」로
+ * 적는다.
+ */
+export const bearerFor = async (app: AppManifest, config: KernelConfig, options: BearerOptions = {}): Promise<Bearer> =>
+{
+    const now = options.now ?? new Date();
+    const credential = await config.store.getAppCredential(config.tenantId, app.id);
+
+    if (credential === undefined || credential.sealed === undefined || credential.status === "pending")
+    {
+        return { kind: "absent" };
+    }
+
+    if (!credentialFits(credential, app.server.url))
+    {
+        if (credential.status !== "needs-reconnect" || credential.reason !== "server-changed")
+        {
+            await markReconnect(config, credential, "server-changed", now);
+        }
+
+        return { kind: "reconnect", reason: "server-changed" };
+    }
+
+    if (credential.status === "needs-reconnect")
+    {
+        return { kind: "reconnect", reason: credential.reason ?? "revoked" };
+    }
+
+    const vault = openVault(config);
+
+    if (!vault.ok)
+    {
+        return { kind: "unavailable" };
+    }
+
+    const secrets = openSecrets(vault.key, credential.sealed, sealContext(config.tenantId, app.id, "tokens"));
+
+    if (secrets === undefined)
+    {
+        await markReconnect(config, credential, "unreadable", now);
+
+        return { kind: "reconnect", reason: "unreadable" };
+    }
+
+    const state = options.force === true ? "refresh" : freshness({ ...(credential.expiresAt === undefined ? {} : { expiresAt: credential.expiresAt }), ...(secrets.refreshToken === undefined ? {} : { refreshToken: secrets.refreshToken }) }, now, options.marginMs ?? 60_000);
+
+    if (state === "fresh")
+    {
+        return { kind: "token", token: secrets.accessToken };
+    }
+
+    if (state === "expired")
+    {
+        await markReconnect(config, credential, "expired", now);
+
+        return { kind: "reconnect", reason: "expired" };
+    }
+
+    const lock = `${config.tenantId}/${app.id}`;
+    const running = refreshing().get(lock);
+
+    if (running !== undefined)
+    {
+        return running;
+    }
+
+    const started = refresh(config, vault.key, credential, secrets, now).finally(() => refreshing().delete(lock));
+
+    refreshing().set(lock, started);
+
+    return started;
+};
+
+/** 서버가 403 `insufficient_scope` 로 더 필요한 범위를 알렸다. 받은 범위와 합쳐 적고 「다시 연결」로 둔다(단계 올리기는 사람이 다시 동의한다) */
+export const noteInsufficientScope = async (app: AppManifest, config: KernelConfig, scope: string | undefined, now: Date = new Date()): Promise<void> =>
+{
+    const credential = await config.store.getAppCredential(config.tenantId, app.id);
+
+    if (credential !== undefined)
+    {
+        await markReconnect(config, credential, "scope", now, scopeUnion(credential.requiredScope, credential.scope, scope));
+    }
+};

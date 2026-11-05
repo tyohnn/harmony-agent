@@ -1,0 +1,77 @@
+/**
+ * OAuth 흐름이 인가 서버 · 앱 서버를 부르는 자리(7b-2). 기다림은 10초까지이고, 답은 JSON 으로 읽되 읽지 못해도 던지지 않는다.
+ *
+ * ⚠ 토큰 끝점과 등록 끝점은 넘겨주기(redirect)를 따라가지 않는다. 따라가면 코드 · 갱신 토큰 · 비밀이 다른 주소로 다시 실려 나간다.
+ */
+const TIMEOUT_MS = 10_000;
+
+export interface HttpAnswer
+{
+    readonly status: number;
+    readonly headers: Headers;
+    readonly body: unknown;
+}
+
+const readBody = async (response: Response): Promise<unknown> =>
+{
+    const text = await response.text().catch(() => "");
+
+    if (text === "")
+    {
+        return undefined;
+    }
+
+    try
+    {
+        const parsed: unknown = JSON.parse(text);
+
+        return parsed;
+    }
+    catch
+    {
+        return undefined;
+    }
+};
+
+/** 주소를 부른다. 닿지 않거나 늦으면 상태 0 이다 */
+export const call = async (url: string, init: RequestInit = {}): Promise<HttpAnswer> =>
+{
+    try
+    {
+        const response = await fetch(url, { ...init, signal: AbortSignal.timeout(TIMEOUT_MS) });
+
+        return { status: response.status, headers: response.headers, body: await readBody(response) };
+    }
+    catch
+    {
+        return { status: 0, headers: new Headers(), body: undefined };
+    }
+};
+
+/** JSON 문서를 읽는다(메타데이터) */
+export const getJson = async (url: string): Promise<HttpAnswer> => call(url, { headers: { accept: "application/json" } });
+
+/** 토큰 · 철회 끝점에 폼을 보낸다. 클라이언트 비밀이 있으면 정해진 방식으로 싣는다 */
+export const postForm = async (url: string, form: Readonly<Record<string, string>>, client: { readonly clientId: string; readonly clientSecret?: string; readonly auth: "none" | "client_secret_basic" | "client_secret_post" }): Promise<HttpAnswer> =>
+{
+    const body = new URLSearchParams(form);
+    const headers: Record<string, string> = { "content-type": "application/x-www-form-urlencoded", accept: "application/json" };
+
+    if (client.clientSecret !== undefined && client.auth === "client_secret_post")
+    {
+        body.set("client_secret", client.clientSecret);
+    }
+
+    if (client.clientSecret !== undefined && client.auth === "client_secret_basic")
+    {
+        const pair = `${encodeURIComponent(client.clientId)}:${encodeURIComponent(client.clientSecret)}`;
+
+        headers.authorization = `Basic ${Buffer.from(pair, "utf8").toString("base64")}`;
+    }
+
+    return call(url, { method: "POST", headers, body: body.toString(), redirect: "error" });
+};
+
+/** 등록 끝점에 JSON 을 보낸다 */
+export const postJson = async (url: string, body: unknown): Promise<HttpAnswer> =>
+    call(url, { method: "POST", headers: { "content-type": "application/json", accept: "application/json" }, body: JSON.stringify(body), redirect: "error" });

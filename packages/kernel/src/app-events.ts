@@ -16,6 +16,7 @@ import {
     type SubscribeFailure,
 } from "@os-playground/apps";
 
+import { disconnectApp } from "./app-auth/connect";
 import { forgetAppGrant, withGrants } from "./app-consent";
 import { getApp, listApps, uninstallApp } from "./apps";
 import { readConfig, type KernelConfig } from "./config";
@@ -93,7 +94,7 @@ const withEvents = async <T>(app: AppManifest, config: KernelConfig, work: (even
         request: async (method, params) => session.client.request({ method, params: { ...params } }, anyResult, { timeout: TIMEOUT_MS }),
     }), TIMEOUT_MS);
 
-/** 앱 서버가 거절한 JSON-RPC 오류는 그 까닭으로, 닿지 않거나 늦은 것은 `unreachable` 로 옮긴다 */
+/** 앱 서버가 거절한 JSON-RPC 오류는 그 까닭으로, 닿지 않거나 늦거나 인증에서 막힌 것은 `unreachable` 로 옮긴다 */
 const failureOf = (error: unknown): AppEventsFailure => (error instanceof ProtocolError ? subscribeFailureOf(error.code) : "unreachable");
 
 /** `events/list` 를 끝까지 읽는다. 쪽수가 너무 많으면 앞의 열 쪽만 읽는다 */
@@ -294,7 +295,7 @@ export const detachAppEvents = async (filter: { readonly appId: string } | { rea
     return subscriptions.length;
 };
 
-/** 앱을 지운다. 그 앱의 이벤트 구독을 먼저 끊는다. 설치한 앱이 아니면 `false` 다 */
+/** 앱을 지운다. 그 앱의 이벤트 구독을 먼저 끊고, 금고의 자격 증명을 철회하고 지운다(7b-2). 설치한 앱이 아니면 `false` 다 */
 export const removeApp = async (appId: string, config: KernelConfig = readConfig()): Promise<boolean> =>
 {
     if (getApp(appId, config) === undefined)
@@ -304,6 +305,7 @@ export const removeApp = async (appId: string, config: KernelConfig = readConfig
 
     await detachAppEvents({ appId }, config);
     await forgetAppGrant(appId, config);
+    await disconnectApp(appId, config);
 
     return uninstallApp(appId, config);
 };

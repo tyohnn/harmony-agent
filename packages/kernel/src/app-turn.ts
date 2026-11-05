@@ -2,9 +2,10 @@ import type { McpHttpServerConfig } from "@anthropic-ai/claude-agent-sdk";
 import { appToolName, fileParamsOf, modelVisible, templateOf, widgetDescriptionOf, type AppManifest, type WidgetTemplate } from "@os-playground/apps";
 import type { AppContext, SessionEvent } from "@os-playground/session";
 
+import { bearerFor } from "./app-auth/credentials";
 import { callWatcher, type AppToolEntry } from "./app-calls";
 import { resolveToolFiles } from "./app-files";
-import { appResource, appTools, type AppToolInfo } from "./apps";
+import { appResource, appToolList, type AppToolInfo } from "./apps";
 import { readConfig, type KernelConfig } from "./config";
 import { grantHeaders, sessionGrant } from "./grants";
 import type { RunContext } from "./run";
@@ -18,6 +19,9 @@ import type { RunContext } from "./run";
  * ⚠ **묻지 않는 도구는 `readOnlyHint` 가 참인 것뿐이다.** 서버를 통째로 `allowedTools` 에 넣으면 지우는 도구까지 묻지 않고
  *    돈다. 나머지는 세션의 권한 방식과 정의의 도구 정책(늘 묻기 · 막기)을 그대로 따른다.
  * ⚠ MCP 요청의 머리에 이 세션을 읽는 열쇠를 싣는다(`grants.ts`). 모델이 도구 인자로 대화를 옮겨 주지 않아도 앱이 읽는다.
+ * ⚠ **OAuth 로 지켜지는 앱은 금고의 토큰을 `Authorization: Bearer` 머리로 싣는다(7b-2).** 차례가 도는 동안 끝나지 않게 10분보다 적게
+ *    남았으면 차례 앞에 갱신한다. 연결하지 않았거나 다시 연결해야 하는 앱은 SDK 에 넘기지 않는다. 넘기면 클로드 코드가 401 을 받고
+ *    제 OAuth 흐름을 열려 하는데, 그 흐름은 이 창의 금고를 모르고 사람에게 보일 자리도 없다.
  * ⚠ **화면의 답은 도구 결과를 실은 SDK 메시지의 `tool_use_result` 에서 읽는다.** 거기에 `structuredContent` 와 `_meta` 가 남는다.
  *    PostToolUse 훅의 `tool_response` 와 사건의 `output` 은 글뿐이다. 그 메시지가 없을 때만 훅의 답을, 그것도 없으면 글을 쓰고,
  *    글에서 JSON 을 찾아 `structuredContent` 로 쓴다(MCP 명세가 권하는 뒤 호환 글).
@@ -183,11 +187,32 @@ const escapeFrame = (text: string): string => text.replace(/&/g, "&amp;").replac
 
 const isInput = (value: unknown): value is Readonly<Record<string, unknown>> => typeof value === "object" && value !== null && !Array.isArray(value);
 
-/** 차례 하나의 앱. 앱마다 도구 목록을 읽어 화면 틀이 있는 도구를 찾는다. 닿지 않는 앱은 화면 없이 도구만 넘긴다 */
+/** 실물 차례가 시작할 때 접근 토큰이 이만큼은 남아 있게 갱신한다. 차례 하나가 도는 동안 토큰이 끝나지 않게 한다 */
+const TURN_MARGIN_MS = 10 * 60 * 1000;
+
+const AUTH_FAILURES: ReadonlySet<string> = new Set(["auth-required", "needs-reconnect", "insufficient-scope"]);
+
+/** 모델이 부를 때 MCP 요청에 실을 머리. 세션을 읽는 열쇠와, 금고에 토큰이 있으면 `Authorization` */
+export const modelHeaders = (appId: string, sessionId: string, token: string | undefined): Readonly<Record<string, string>> => ({
+    ...grantHeaders(sessionGrant(appId, sessionId)),
+    ...(token === undefined ? {} : { Authorization: `Bearer ${token}` }),
+});
+
+/**
+ * 차례 하나의 앱. 앱마다 토큰을 맞추고 도구 목록을 읽어 화면 틀이 있는 도구를 찾는다. 닿지 않는 앱은 화면 없이 도구만 넘기고, 인증에서
+ * 막힌 앱(연결하지 않음 · 다시 연결 · 범위 모자람)은 넘기지 않는다.
+ */
 export const appTurn = async (apps: ReadonlyArray<AppManifest>, sessionId: string, context: RunContext, config: KernelConfig = readConfig()): Promise<AppTurn> =>
 {
-    const catalogs = await Promise.all(apps.map(async (app) => ({ app, tools: await appTools(app) })));
-    const entries = new Map(catalogs.flatMap(({ app, tools }) => tools.map((tool): readonly [string, AppToolEntry] =>
+    const catalogs = await Promise.all(apps.map(async (app) =>
+    {
+        const bearer = await bearerFor(app, config, { marginMs: TURN_MARGIN_MS });
+        const listed = await appToolList(app, config);
+
+        return { app, token: bearer.kind === "token" ? bearer.token : undefined, blocked: !listed.ok && AUTH_FAILURES.has(listed.reason), tools: listed.ok ? listed.value : [] };
+    }));
+    const usable = catalogs.filter((catalog) => !catalog.blocked);
+    const entries = new Map(usable.flatMap(({ app, tools }) => tools.map((tool): readonly [string, AppToolEntry] =>
     {
         const template = templateOf(tool.meta);
 
@@ -198,7 +223,7 @@ export const appTurn = async (apps: ReadonlyArray<AppManifest>, sessionId: strin
     const watch = widgetWatcher(templates);
     const calls = callWatcher(entries);
     const descriptions = new Map<string, Promise<string | undefined>>();
-    const servers = Object.fromEntries(apps.map((app): [string, McpHttpServerConfig] => [app.id, { type: "http", url: app.server.url, headers: { ...grantHeaders(sessionGrant(app.id, sessionId)) }, alwaysLoad: true }]));
+    const servers = Object.fromEntries(usable.map(({ app, token }): [string, McpHttpServerConfig] => [app.id, { type: "http", url: app.server.url, headers: { ...modelHeaders(app.id, sessionId, token) }, alwaysLoad: true }]));
 
     return {
         context: {
@@ -214,7 +239,7 @@ export const appTurn = async (apps: ReadonlyArray<AppManifest>, sessionId: strin
             },
         },
         servers,
-        allowedTools: catalogs.flatMap(({ app, tools }) => autoAllowedTools(app.id, tools)),
+        allowedTools: usable.flatMap(({ app, tools }) => autoAllowedTools(app.id, tools)),
         observe: (raw) =>
         {
             for (const extra of calls.onMessage(raw))

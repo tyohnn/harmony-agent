@@ -3,7 +3,7 @@ import { fileParamsOf, SESSION_META } from "@os-playground/apps";
 
 import { listAllResources, listAllTemplates, listAllTools, widgetTools } from "./app-catalog";
 import { resolveToolFiles } from "./app-files";
-import { callAppTool, getApp, withClient, type AppResult } from "./apps";
+import { callAppTool, failureOf, getApp, withClient, type AppResult } from "./apps";
 import { readConfig, type KernelConfig } from "./config";
 import { widgetGrant } from "./widgets";
 
@@ -72,8 +72,8 @@ export const widgetList = async (appId: string, kind: WidgetList, config: Kernel
             }),
         };
     }
-    catch
+    catch (error)
     {
-        return { ok: false, reason: "unreachable" };
+        return { ok: false, reason: failureOf(error) };
     }
 };

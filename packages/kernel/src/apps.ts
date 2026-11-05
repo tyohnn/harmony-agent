@@ -6,14 +6,15 @@ import { decodeManifest, mergeResourceMeta, widgetCallable, type AppManifest, ty
 import { listAllTools, listingMeta, requestOptions, type CallOptions } from "./app-catalog";
 
 import { readConfig, type KernelConfig } from "./config";
-import { withAppClient, type AppSession } from "./mcp-client";
+import { AppAuthError, withAppClient, type AppSession, type AuthFailure } from "./mcp-client";
 
 /**
  * 설치한 앱과 그 앱의 MCP 서버(7단계 App SDK v0).
  *
  * ⚠ **설치한 앱은 JSON 파일 하나에 둔다**(`.sessions/apps.json`, 테스트와 e2e 는 `KERNEL_APPS`). 장부의 포트에 넣지 않은 까닭은
  *    `docs/decisions/2026-11-05-앱은-MCP-서버와-웹훅과-읽기-API-로-선다.md` 에 적었다. 로컬 테넌트 하나의 창이라 테넌트로 나누지 않는다.
- * ⚠ **MCP 클라이언트는 부를 때마다 붙고 끊는다**(`mcp-client.ts`). 2026-07-28 을 먼저 묻고 옛 서버에는 2025-11-25 로 붙는다(7b-2).
+ * ⚠ **MCP 클라이언트는 부를 때마다 붙고 끊는다**(`mcp-client.ts`). 2026-07-28 을 먼저 묻고 옛 서버에는 2025-11-25 로 붙으며, 금고에 토큰이
+ *    있으면 싣는다(7b-2). 인증에서 막히면 `auth-required` · `needs-reconnect` · `insufficient-scope` 로 답한다.
  * ⚠ 클라이언트는 MCP Apps 확장(`io.modelcontextprotocol/ui`)을 받는다고 알린다. 앱 서버가 그것을 보고 화면 틀이 있는 도구를 낸다.
  * ⚠ 화면이 부르는 도구는 그 앱의 서버로만 간다(다른 앱으로 건너가지 못한다). `visibility` 에 `app` 이 없는 도구는 거절한다.
  */
@@ -101,12 +102,12 @@ export interface AppToolInfo
     readonly meta?: unknown;
 }
 
-export type AppFailure = "missing-app" | "unreachable" | "not-found" | "forbidden" | "invalid" | "cancelled";
+export type AppFailure = "missing-app" | "unreachable" | "not-found" | "forbidden" | "invalid" | "cancelled" | AuthFailure;
 
-/** 앱 서버를 부르다 난 오류의 까닭 */
-const failureOf = (_error: unknown): AppFailure => "unreachable";
+/** 앱 서버를 부르다 난 오류의 까닭. 인증에서 막혔으면 그 까닭이고, 그 밖에는 닿지 않은 것이다 */
+export const failureOf = (error: unknown): AppFailure => (error instanceof AppAuthError ? error.reason : "unreachable");
 
-/** 앱 서버의 도구 목록. 닿지 않으면 그 까닭을 돌려준다 */
+/** 앱 서버의 도구 목록. 인증에서 막히면 그 까닭을 돌려준다(실물 차례는 연결하지 않은 앱을 모델에 넘기지 않는다) */
 export const appToolList = async (app: AppManifest, config: KernelConfig = readConfig()): Promise<AppResult<ReadonlyArray<AppToolInfo>>> =>
     withClient(app, config, async (client): Promise<AppResult<ReadonlyArray<AppToolInfo>>> => ({
         ok: true,
@@ -119,7 +120,7 @@ export const appToolList = async (app: AppManifest, config: KernelConfig = readC
         })),
     })).catch((error: unknown) => ({ ok: false, reason: failureOf(error) }));
 
-/** 앱 서버의 도구 목록. 서버에 닿지 않으면 빈 목록이다 */
+/** 앱 서버의 도구 목록. 서버에 닿지 않거나 인증에서 막히면 빈 목록이다 */
 export const appTools = async (app: AppManifest, config: KernelConfig = readConfig()): Promise<ReadonlyArray<AppToolInfo>> =>
 {
     const listed = await appToolList(app, config);
