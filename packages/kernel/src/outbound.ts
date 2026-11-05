@@ -1,0 +1,43 @@
+import type { OutboundEvent } from "@os-playground/agents";
+
+/**
+ * 밖으로 알리는 배포 사건의 갈고리. 배포의 상태가 바뀌거나 일정 · 웹훅이 깨운 실행이 시작하고 끝나면 Managed Agents 웹훅의
+ * 이름(`deployment.paused` · `deployment_run.started` 등)으로 사건 하나를 낸다.
+ *
+ * ⚠ **여기서는 보내지 않는다.** 앱에 웹훅을 보내는 일(7단계의 앱 웹훅 발신)이 이 갈고리를 듣는다. 커널은 누가 듣는지 모른다.
+ * ⚠ 듣는 쪽이 던지거나 실패해도 깨우기는 이어진다. 실패는 로그로만 남는다.
+ * ⚠ `globalThis` 에 둔다. `next dev` 가 모듈을 다시 읽어도 걸어 둔 갈고리를 잃지 않는다.
+ */
+export type OutboundListener = (event: OutboundEvent) => void | Promise<void>;
+
+const holder = globalThis as typeof globalThis & { osPlaygroundOutbound?: Set<OutboundListener> };
+
+const listeners = (): Set<OutboundListener> =>
+{
+    holder.osPlaygroundOutbound ??= new Set();
+
+    return holder.osPlaygroundOutbound;
+};
+
+/** 배포 사건을 듣는다. 돌려준 함수로 그만 듣는다 */
+export const onDeploymentEvent = (listener: OutboundListener): (() => void) =>
+{
+    listeners().add(listener);
+
+    return () => listeners().delete(listener);
+};
+
+export const publish = (event: OutboundEvent): void =>
+{
+    for (const listener of listeners())
+    {
+        try
+        {
+            void Promise.resolve(listener(event)).catch((error: unknown) => console.error(`[kernel] 배포 사건을 듣는 쪽이 실패했어요(${event.data.type})`, error));
+        }
+        catch (error)
+        {
+            console.error(`[kernel] 배포 사건을 듣는 쪽이 실패했어요(${event.data.type})`, error);
+        }
+    }
+};
