@@ -37,7 +37,8 @@ import { ApprovalCard, BackgroundChip, ChangesCard, PlanCard, QueuedTurn, Runnin
 export interface TranscriptActions
 {
     readonly answer: (requestId: string, decision: Decision) => void;
-    readonly answering: boolean;
+    /** 답을 넘기는 중이거나 넘긴 물음의 번호. 그 카드의 단추는 사건이 카드를 거둘 때까지 잠긴다 */
+    readonly answering: ReadonlySet<string>;
     readonly openChanges: (path?: string) => void;
     readonly sendNow: (queueId: string) => void;
     readonly removeQueued: (queueId: string) => void;
@@ -106,7 +107,7 @@ export function Transcript({ view, runningSince, background, actions }: {
                                                 toolName={turn.toolName}
                                                 input={turn.input}
                                                 canAlwaysAllow={turn.canAlwaysAllow}
-                                                pending={actions.answering}
+                                                pending={actions.answering.has(turn.requestId)}
                                                 onAnswer={(decision) => actions.answer(turn.requestId, decision)}
                                             />
                                         )

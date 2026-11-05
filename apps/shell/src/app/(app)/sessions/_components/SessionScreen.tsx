@@ -19,6 +19,7 @@ import { SessionHeader, type PanelKey } from "@/components/session/SessionHeader
 import { storedOptions, storeOptions, useCapabilities } from "@/components/session/useCapabilities";
 import { Transcript } from "@/components/transcript/Transcript";
 import { instanceMemory } from "@/lib/agentsApi";
+import { lockAnswer, settleAnswer, type AnswerLocks } from "@/lib/answers";
 import { backgroundChip } from "@/lib/background";
 import { paths } from "@/lib/paths";
 import * as api from "@/lib/sessionApi";
@@ -48,7 +49,7 @@ export function SessionScreen({ params }: { readonly params: Promise<{ id: strin
     const [options, setOptions] = useState<TurnOptions>(storedOptions);
     const [touched, setTouched] = useState(false);
     const [excerpts, setExcerpts] = useState<ReadonlyArray<string>>([]);
-    const [answering, setAnswering] = useState(false);
+    const [answering, setAnswering] = useState<AnswerLocks>(new Set());
     const [failure, setFailure] = useState<string | null>(null);
     const [open, setOpen] = useState<ReadonlySet<PanelKey>>(new Set());
     const [rail, setRail] = useState(true);
@@ -136,10 +137,22 @@ export function SessionScreen({ params }: { readonly params: Promise<{ id: strin
 
     const show = (panel: PanelKey): void => setOpen((current) => new Set([...current, panel]));
 
+    // ⚠ 답을 넘긴 카드는 사건이 거둘 때까지 잠가 둔다. 응답이 사건보다 먼저 와도 같은 카드에 두 번 답하지 않는다(`answers.ts`)
     const answer = (requestId: string, decision: Decision): void =>
     {
-        setAnswering(true);
-        void api.answerPermission(id, requestId, decision).then((ok) => setFailure(ok ? null : "답을 넘기지 못했어요. 이미 답한 물음일 수 있어요.")).finally(() => setAnswering(false));
+        const locked = lockAnswer(answering, requestId);
+
+        if (locked === undefined)
+        {
+            return;
+        }
+
+        setAnswering(locked);
+        void api.answerPermission(id, requestId, decision).then((ok) =>
+        {
+            setAnswering((current) => settleAnswer(current, requestId, ok));
+            setFailure(ok ? null : "답을 넘기지 못했어요. 이미 답한 물음일 수 있어요.");
+        });
     };
 
     const panels: ReadonlyArray<PanelSpec> = [
