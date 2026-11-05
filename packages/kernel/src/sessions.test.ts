@@ -92,6 +92,15 @@ const watch = async (id: string): Promise<{ readonly events: Array<SessionEvent>
     };
 };
 
+/** 차례가 끝나 다음 말을 바로 받을 때까지 기다린다. `session.finished` 뒤에도 메모리 맞추기 · 일지 쓰기가 끝나야 차례가 비워진다 */
+const idle = async (id: string): Promise<void> =>
+{
+    for (let tries = 0; tries < 200 && live().get(id)?.turn !== undefined; tries += 1)
+    {
+        await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+};
+
 const requestOf = (events: ReadonlyArray<SessionEvent>): string =>
 {
     const asked = events.find((event) => event.kind === "permission.asked");
@@ -109,7 +118,7 @@ describe("세션 장부 · 녹취 재생", () =>
         await run.until((event) => event.kind === "permission.asked");
         expect(run.events.some((event) => event.kind === "session.finished")).toBe(false);
 
-        expect(answer(id, requestOf(run.events), "allow", config)).toBe(true);
+        expect(await answer(id, requestOf(run.events), "allow", config)).toBe(true);
         await run.until((event) => event.kind === "session.finished");
         expect(run.events.map((event) => event.kind)).toEqual(["user.said", "tool.called", "permission.asked", "permission.answered", "tool.returned", "session.finished"]);
     });
@@ -135,7 +144,7 @@ describe("세션 장부 · 녹취 재생", () =>
         expect(await sendMessage(id, { text: "커밋해 줘" }, config)).toBe("queued");
         expect(run.events.at(-1)).toMatchObject({ kind: "user.queued", text: "커밋해 줘" });
 
-        answer(id, requestOf(run.events), "allow", config);
+        await answer(id, requestOf(run.events), "allow", config);
         await run.until((event) => event.kind === "session.finished", 2);
 
         const said = run.events.filter((event) => event.kind === "user.said");
@@ -185,8 +194,8 @@ describe("세션 장부 · 녹취 재생", () =>
 
         const queued = run.events.at(-1);
 
-        expect(queued?.kind === "user.queued" && unqueue(id, queued.queueId, config)).toBe(true);
-        answer(id, requestOf(run.events), "allow", config);
+        expect(queued?.kind === "user.queued" && await unqueue(id, queued.queueId, config)).toBe(true);
+        await answer(id, requestOf(run.events), "allow", config);
         await run.until((event) => event.kind === "session.finished");
         await new Promise((resolve) => setTimeout(resolve, 30));
         expect(run.events.filter((event) => event.kind === "user.said")).toHaveLength(1);
@@ -199,8 +208,9 @@ describe("세션 장부 · 녹취 재생", () =>
         const run = await watch(id);
 
         await run.until((event) => event.kind === "permission.asked");
-        answer(id, requestOf(run.events), "allow", config);
+        await answer(id, requestOf(run.events), "allow", config);
         await run.until((event) => event.kind === "session.finished");
+        await idle(id);
 
         expect(await sendMessage(id, { text: "커밋해 줘" }, config)).toBe("sent");
         await run.until((event) => event.kind === "session.finished", 2);
@@ -213,7 +223,7 @@ describe("세션 장부 · 녹취 재생", () =>
         const run = await watch(id);
 
         await run.until((event) => event.kind === "permission.asked");
-        answer(id, requestOf(run.events), "allow", config);
+        await answer(id, requestOf(run.events), "allow", config);
         await run.until((event) => event.kind === "session.finished");
 
         await sendMessage(id, { text: "다른 말" }, config);
@@ -227,7 +237,7 @@ describe("세션 장부 · 녹취 재생", () =>
         const before = await watch(id);
 
         await before.until((event) => event.kind === "permission.asked");
-        answer(id, requestOf(before.events), "allow", config);
+        await answer(id, requestOf(before.events), "allow", config);
         await before.until((event) => event.kind === "session.finished");
 
         await flushSession(id);

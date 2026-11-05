@@ -1,9 +1,10 @@
 import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
-import { canSeeSession, type SessionRecord } from "@os-playground/agents";
+import type { SessionRecord } from "@os-playground/agents";
 import { decodeRecording, fold, type SessionEvent, type SessionStatus } from "@os-playground/session";
 
+import { seatOf, seesSeat, visibleRecords } from "./access";
 import { type KernelConfig } from "./config";
 import { fileTree, insideWorkspace, readWorkspaceFile, type FileNode, type FileRead } from "./files";
 import { recordingsDir } from "./recordings";
@@ -76,7 +77,7 @@ export const listSessions = async (
     config: KernelConfig,
     options: { readonly archived?: boolean; readonly projectId?: string; readonly instanceId?: string; readonly threadIds?: ReadonlyArray<string> } = {},
 ): Promise<ReadonlyArray<SessionSummary>> =>
-    Promise.all((await config.store.listSessions(config.tenantId, options)).filter((record) => canSeeSession(config.principal, record)).map((record) => summarize(config, record)));
+    Promise.all((await visibleRecords(await config.store.listSessions(config.tenantId, options), config)).map((record) => summarize(config, record)));
 
 export const hasSession = async (id: string, config: KernelConfig): Promise<boolean> => (await loadSession(id, config)) !== undefined;
 
@@ -85,7 +86,7 @@ const visibleRecord = async (id: string, config: KernelConfig): Promise<SessionR
 {
     const record = await config.store.getSession(config.tenantId, id);
 
-    return record !== undefined && canSeeSession(config.principal, record) ? record : undefined;
+    return record !== undefined && await seesSeat(await seatOf(record, config), config) ? record : undefined;
 };
 
 export const sessionSummary = async (id: string, config: KernelConfig): Promise<SessionSummary | undefined> =>

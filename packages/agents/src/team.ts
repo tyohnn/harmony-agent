@@ -22,6 +22,18 @@ export const Actor = Schema.Union([
 
 export type Actor = typeof Actor.Type;
 
+/**
+ * 채널의 공개 여부(12b). 팀 채널은 팀에, 프로젝트 채널은 프로젝트에 적는다. 공개 채널은 조직의 누구나 읽고 들어올 수 있고, 비공개 채널은
+ * 구성원만 본다(`docs/decisions/2026-11-05-조직-안의-채널은-공개와-비공개로-나누고-DM-은-그-사람-것이며-에이전트는-보는-사람의-범위-안에서만-꺼낸다.md`).
+ *
+ * ⚠ 칸이 없으면 공개다. 12b 전의 팀 · 프로젝트와 파일 장부의 옛 줄이 그렇다(`visibilityOf`).
+ */
+export const ChannelVisibility = Schema.Literals(["public", "private"]);
+
+export type ChannelVisibility = typeof ChannelVisibility.Type;
+
+export const visibilityOf = (row: { readonly visibility?: ChannelVisibility }): ChannelVisibility => row.visibility ?? "public";
+
 /** 조직의 사람(`os.member`). 소유자는 조직의 데이터를 책임지는 사람이다 */
 export interface Member
 {
@@ -41,6 +53,8 @@ export interface Team
     readonly name: string;
     readonly leadInstanceId?: string;
     readonly members: ReadonlyArray<TeamMember>;
+    /** 팀 채널의 공개 여부. 없으면 공개다 */
+    readonly visibility?: ChannelVisibility;
     readonly createdAt: string;
 }
 
@@ -53,7 +67,29 @@ export interface ProjectStaffing
     readonly originTeamId?: string;
     readonly coordinator?: Actor;
     readonly invitees: ReadonlyArray<Invitee>;
+    /** 프로젝트 채널의 공개 여부. 참여한 이가 아닌 사람도 보는지를 정한다. 없으면 공개다 */
+    readonly visibility?: ChannelVisibility;
 }
+
+/**
+ * 판정에 쓰는 조직의 명부. 서버가 장부에서 읽어 넘긴다. 드라이브의 공간(`drive.ts`)과 채널 · 세션을 보는 판정(`visibility.ts`)이 함께 쓴다.
+ *
+ * ⚠ 명부에 없는 사람과 에이전트는 조직 밖이다. 팀원 명단이나 초대에 남아 있어도 아무것도 읽지 못한다.
+ */
+export interface Roster
+{
+    readonly members: ReadonlyArray<Pick<Member, "userId" | "role">>;
+    readonly instanceIds: ReadonlyArray<string>;
+    readonly teams: ReadonlyArray<Team>;
+    readonly projects: ReadonlyArray<ProjectStaffing & { readonly id: string }>;
+}
+
+export const inOrg = (roster: Roster, actor: Actor): boolean =>
+    actor.type === "user" ? roster.members.some((member) => member.userId === actor.userId) : roster.instanceIds.includes(actor.instanceId);
+
+/** 조직의 소유자인가. 드라이브의 모든 공간을 읽고 쓰고, 비공개 채널과 남의 DM 도 본다(12b 는 이 규칙을 바꾸지 않았다) */
+export const isOrgOwner = (roster: Roster, actor: Actor): boolean =>
+    actor.type === "user" && roster.members.some((member) => member.userId === actor.userId && member.role === "owner");
 
 export const sameActor = (left: Actor, right: Actor): boolean =>
     left.type === "user" ? right.type === "user" && right.userId === left.userId : right.type === "instance" && right.instanceId === left.instanceId;

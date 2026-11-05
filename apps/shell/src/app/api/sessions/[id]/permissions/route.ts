@@ -18,7 +18,7 @@ export const POST = asPerson(async (request, { params }: { params: Promise<{ id:
         return Response.json({ error: "답의 모양이 맞지 않아요." }, { status: 400 });
     }
 
-    return answer(id, body.value.requestId, body.value.decision, kernel)
+    return await answer(id, body.value.requestId, body.value.decision, kernel)
         ? new Response(null, { status: 204 })
         : Response.json({ error: "기다리는 물음이 없어요." }, { status: 404 });
 });

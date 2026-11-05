@@ -1,7 +1,9 @@
 import { Schema } from "effect";
 
+import type { ChannelScope } from "./channel";
 import { validMemoryPath } from "./memory";
-import { isParticipant, isTeamMember, type Actor, type Member, type ProjectStaffing, type Team } from "./team";
+import { inOrg, isOrgOwner, type Actor, type Roster, type Team } from "./team";
+import { isChannelMember, seesChannel } from "./visibility";
 
 /**
  * 조직 드라이브(10단계). 조직마다 드라이브가 하나 있고, 그 안이 권한으로 나뉜 공간이다: 공용 공간 하나, 팀마다 팀 공간 하나,
@@ -91,81 +93,38 @@ export const sameScope = (left: SpaceScope, right: SpaceScope): boolean =>
     }
 };
 
-/**
- * 판정에 쓰는 조직의 명부. 서버가 장부에서 읽어 넘긴다.
- *
- * ⚠ 명부에 없는 사람과 에이전트는 조직 밖이다. 팀원 명단이나 초대에 남아 있어도 아무것도 읽지 못한다.
- */
-export interface Roster
-{
-    readonly members: ReadonlyArray<Pick<Member, "userId" | "role">>;
-    readonly instanceIds: ReadonlyArray<string>;
-    readonly teams: ReadonlyArray<Team>;
-    readonly projects: ReadonlyArray<ProjectStaffing & { readonly id: string }>;
-}
-
-const inOrg = (roster: Roster, actor: Actor): boolean =>
-    actor.type === "user" ? roster.members.some((member) => member.userId === actor.userId) : roster.instanceIds.includes(actor.instanceId);
-
-const isOwner = (roster: Roster, actor: Actor): boolean =>
-    actor.type === "user" && roster.members.some((member) => member.userId === actor.userId && member.role === "owner");
+export type { Roster } from "./team";
 
 const teamOf = (roster: Roster, teamId: string): Team | undefined => roster.teams.find((team) => team.id === teamId);
 
-/** 그 범위가 가리키는 팀이나 프로젝트가 명부에 있는가. 조직의 공용 공간은 늘 있다 */
-const exists = (roster: Roster, space: SpaceScope): boolean =>
+/** 팀 · 프로젝트 공간이 짝을 이루는 채널. 공용 공간은 채널이 없다 */
+export const channelOfSpace = (space: SpaceScope): ChannelScope | undefined =>
 {
     switch (space.kind)
     {
         case "org":
-            return true;
+            return undefined;
         case "team":
-            return teamOf(roster, space.teamId) !== undefined;
+            return { kind: "team", teamId: space.teamId };
         case "project":
-            return roster.projects.some((project) => project.id === space.projectId);
+            return { kind: "project", projectId: space.projectId };
     }
-};
-
-const participates = (roster: Roster, projectId: string, actor: Actor): boolean =>
-{
-    const project = roster.projects.find((row) => row.id === projectId);
-
-    return project !== undefined && isParticipant(project, roster.teams, actor);
 };
 
 /**
  * 그 공간을 읽을 수 있는가.
  *
  * - 공용 공간: 조직의 사람과 에이전트 모두.
- * - 팀 공간: 그 팀의 팀원. 함께 프로젝트를 하는 다른 팀은 읽지 못한다.
- * - 프로젝트 공간: 참여한 모든 팀의 팀원 · 초대받은 이 · 진행 담당.
+ * - 팀 · 프로젝트 공간: 그 채널을 볼 수 있는 이(`seesChannel`, 12b). 채널을 볼 수 있는 사람이 곧 그 공간을 읽을 수 있는 사람이다.
+ *   공개 채널이면 조직의 사람 모두, 비공개 채널이면 그 채널의 구성원(팀 채널은 팀원, 프로젝트 채널은 참여한 팀의 팀원 · 초대받은 이 ·
+ *   진행 담당)이다. 에이전트는 공개 여부와 상관없이 구성원인 채널의 공간만 읽는다.
  * - 조직의 소유자는 모든 공간을 읽는다. 명부에 없는 팀이나 프로젝트의 공간은 소유자도 읽지 못한다.
  */
 export const canRead = (roster: Roster, actor: Actor, space: SpaceScope): boolean =>
 {
-    if (!inOrg(roster, actor) || !exists(roster, space))
-    {
-        return false;
-    }
+    const channel = channelOfSpace(space);
 
-    if (isOwner(roster, actor))
-    {
-        return true;
-    }
-
-    switch (space.kind)
-    {
-        case "org":
-            return true;
-        case "team":
-        {
-            const team = teamOf(roster, space.teamId);
-
-            return team !== undefined && isTeamMember(team, actor);
-        }
-        case "project":
-            return participates(roster, space.projectId, actor);
-    }
+    return channel === undefined ? inOrg(roster, actor) : seesChannel(roster, actor, channel);
 };
 
 /**
@@ -173,7 +132,8 @@ export const canRead = (roster: Roster, actor: Actor, space: SpaceScope): boolea
  *
  * - 공용 공간: 조직의 사람만. 모든 에이전트가 읽는 자리라 에이전트 하나가 쓴 것이 모두에게 번진다.
  * - 팀 공간: 팀의 사람과 팀장 에이전트. 다른 에이전트 팀원은 읽기만 한다. 지침과 틀은 팀 전체가 일하는 방식을 바꾼다.
- * - 프로젝트 공간: 읽을 수 있는 이 모두. 결과물을 쓰는 자리다.
+ * - 프로젝트 공간: 그 프로젝트에 참여한 이 모두. 결과물을 쓰는 자리다.
+ * - 공개 채널의 공간을 읽는 구성원 밖의 사람은 쓰지 못한다. 채널에 들어오면 쓴다.
  * - 조직의 소유자는 모든 공간에 쓴다.
  */
 export const canWrite = (roster: Roster, actor: Actor, space: SpaceScope): boolean =>
@@ -183,20 +143,24 @@ export const canWrite = (roster: Roster, actor: Actor, space: SpaceScope): boole
         return false;
     }
 
-    if (isOwner(roster, actor))
+    if (isOrgOwner(roster, actor))
     {
         return true;
     }
 
-    switch (space.kind)
+    const channel = channelOfSpace(space);
+
+    if (channel === undefined)
     {
-        case "org":
-            return actor.type === "user";
-        case "team":
-            return actor.type === "user" || teamOf(roster, space.teamId)?.leadInstanceId === actor.instanceId;
-        case "project":
-            return true;
+        return actor.type === "user";
     }
+
+    if (!isChannelMember(roster, channel, actor))
+    {
+        return false;
+    }
+
+    return channel.kind === "project" || actor.type === "user" || (space.kind === "team" && teamOf(roster, space.teamId)?.leadInstanceId === actor.instanceId);
 };
 
 /** 부른 이가 읽을 수 있는 공간 하나와, 그 공간에 쓸 수 있는지 */

@@ -26,7 +26,7 @@ export interface TurnChain
 /** 그 조직의 그 세션의 사건. 도는 세션은 메모리에서, 아니면 장부에서 읽는다. 다른 조직의 세션이면 빈 목록이다 */
 const eventsOf = async (sessionId: string, config: KernelConfig): Promise<ReadonlyArray<SessionEvent>> =>
 {
-    const running = liveIn(config, sessionId);
+    const running = await liveIn(config, sessionId);
 
     if (running !== undefined)
     {

@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { fold, splitTurns, type Relay, type TurnOptions } from "@os-playground/session";
 
+import { seatOf } from "./access";
 import { appTurn } from "./app-turn";
 import { listApps } from "./apps";
 import { saveAttachments, type Upload } from "./attachments";
@@ -14,7 +15,7 @@ import { runReal } from "./real";
 import { findRecording, openRecorder } from "./recordings";
 import { briefingFor } from "./channel-briefing";
 import { recordThreadTurn } from "./channel-wake";
-import { bindingOf, contextOf, live, liveIn, loadSession, persister, scopeOf, placesOf, sdkVersion, type LiveSession, type PreparedMessage, type QueuedItem, type TurnHandle } from "./registry";
+import { bindingOf, contextOf, live, liveIn, loadSession, persister, placesOf, sdkVersion, type LiveSession, type PreparedMessage, type QueuedItem, type TurnHandle } from "./registry";
 import { runReplay } from "./replay";
 import type { RunContext } from "./run";
 import { replayedTools, systemToolNames, systemTurn } from "./system-tools/turn";
@@ -274,7 +275,7 @@ export const startSession = async (message: OutgoingMessage, config: KernelConfi
     const { channel, ...bindings } = options;
     // ⚠ 사람이 연 세션에는 연 사람을 적는다. 사람 없이 연 세션(일정 · 웹훅 · 앱 이벤트 · 채널 세션)에는 없다
     const record = await config.store.createSession({ id, tenantId: config.tenantId, header: { ...header, mode: config.mode, ...(channel === undefined ? {} : { channel }) }, createdAt: now.toISOString(), ...bindings, environmentId, ...(person === undefined ? {} : { openedBy: person.userId }) });
-    const [places, instance] = await Promise.all([placesOf(config, record), bindingOf(config, record)]);
+    const [places, instance, seat] = await Promise.all([placesOf(config, record), bindingOf(config, record), seatOf(record, config)]);
 
     if (record.instanceId === undefined)
     {
@@ -284,7 +285,7 @@ export const startSession = async (message: OutgoingMessage, config: KernelConfi
     const session: LiveSession = {
         id,
         tenantId: config.tenantId,
-        scope: scopeOf(record),
+        seat,
         mode: config.mode,
         prompt: message.text,
         places,
@@ -368,7 +369,7 @@ export const sendMessage = async (id: string, message: OutgoingMessage, config: 
 /** 도는 차례를 멈춘다. 도는 차례가 없으면 `false` */
 export const interruptSession = async (id: string, config: KernelConfig): Promise<boolean> =>
 {
-    const turn = liveIn(config, id)?.turn;
+    const turn = (await liveIn(config, id))?.turn;
 
     if (turn === undefined)
     {
@@ -393,7 +394,7 @@ const STOP_TIMEOUT_MS = 5000;
  */
 export const stopTask = async (id: string, taskId: string, config: KernelConfig): Promise<boolean> =>
 {
-    const stop = liveIn(config, id)?.turn?.stopTask;
+    const stop = (await liveIn(config, id))?.turn?.stopTask;
 
     if (stop === undefined)
     {
@@ -417,9 +418,9 @@ export const stopTask = async (id: string, taskId: string, config: KernelConfig)
 };
 
 /** 대기열에서 말을 뺀다 */
-export const unqueue = (id: string, queueId: string, config: KernelConfig): boolean =>
+export const unqueue = async (id: string, queueId: string, config: KernelConfig): Promise<boolean> =>
 {
-    const session = liveIn(config, id);
+    const session = await liveIn(config, id);
     const index = session?.queue.findIndex((item) => item.queueId === queueId) ?? -1;
 
     if (session === undefined || index === -1)
@@ -436,7 +437,7 @@ export const unqueue = (id: string, queueId: string, config: KernelConfig): bool
 /** 대기열의 말을 맨 앞으로 옮기고 도는 차례를 멈춰 바로 보낸다 */
 export const sendNow = async (id: string, queueId: string, config: KernelConfig): Promise<boolean> =>
 {
-    const session = liveIn(config, id);
+    const session = await liveIn(config, id);
     const index = session?.queue.findIndex((item) => item.queueId === queueId) ?? -1;
 
     if (session === undefined || index === -1)

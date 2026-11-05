@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { canRead, canWrite, DRIVE_FILE_LIMIT, fitsDrive, readableSpaces, validDrivePath, type Roster, type SpaceScope } from "./drive";
 import type { Actor, Team } from "./team";
+import { canSeeChannel } from "./visibility";
 
 /**
  * 드라이브 공간의 읽기 · 쓰기 판정. 조직 드라이브 하나가 공용 공간 · 팀 공간 · 프로젝트 공간으로 나뉜다.
@@ -37,7 +38,7 @@ const roster: Roster = {
     ],
     projects: [
         { id: "campaign", teamIds: ["marketing", "design"], originTeamId: "marketing", coordinator: agent("마케팅팀장"), invitees: [{ ...agent("조사"), invitedAt: at }] },
-        { id: "legacy", teamIds: [], invitees: [{ ...user("하린"), invitedAt: at }] },
+        { id: "legacy", teamIds: [], invitees: [{ ...user("하린"), invitedAt: at }], visibility: "private" },
     ],
 };
 
@@ -79,7 +80,7 @@ describe("드라이브 공간의 판정", () =>
         expect(canWrite(roster, agent("마케팅팀장"), org)).toBe(false);
     });
 
-    it("팀 공간은 그 팀의 팀원만 읽는다. 함께 프로젝트를 하는 다른 팀의 팀원이나 초대받은 이도 읽지 못한다", () =>
+    it("에이전트는 그 팀의 팀원일 때만 팀 공간을 읽는다. 함께 프로젝트를 하는 다른 팀의 팀원이나 초대받은 이도 읽지 못한다", () =>
     {
         expect(canRead(roster, user("민지"), marketingSpace)).toBe(true);
         expect(canRead(roster, agent("카피"), marketingSpace)).toBe(true);
@@ -103,7 +104,7 @@ describe("드라이브 공간의 판정", () =>
             expect(canWrite(roster, actor, campaignSpace)).toBe(true);
         }
 
-        expect(canRead(roster, user("하린"), campaignSpace)).toBe(false);
+        expect(canWrite(roster, user("하린"), campaignSpace)).toBe(false);
     });
 
     it("프로젝트에 따로 초대한 이는 그 프로젝트 공간을 읽고 쓰지만, 자기 팀이 참여하지 않았으면 다른 프로젝트는 읽지 못한다", () =>
@@ -119,7 +120,7 @@ describe("드라이브 공간의 판정", () =>
         expect(canWrite(outsider, user("서준"), campaignSpace)).toBe(true);
     });
 
-    it("팀이 없는 옛 프로젝트의 공간은 소유자와 초대한 이만 읽고 쓴다", () =>
+    it("팀이 없는 비공개 프로젝트의 공간은 소유자와 초대한 이만 읽고 쓴다", () =>
     {
         expect(canWrite(roster, user("하린"), legacySpace)).toBe(true);
         expect(canRead(roster, user("민지"), legacySpace)).toBe(false);
@@ -131,6 +132,44 @@ describe("드라이브 공간의 판정", () =>
         expect(canRead(roster, agent("카피"), { kind: "project", projectId: "ghost" })).toBe(false);
         expect(canRead(roster, user("주환"), { kind: "team", teamId: "ghost" })).toBe(false);
         expect(canWrite(roster, user("주환"), { kind: "project", projectId: "ghost" })).toBe(false);
+    });
+});
+
+describe("채널의 공개 여부와 공간(12b)", () =>
+{
+    const closed: Roster = {
+        ...roster,
+        teams: roster.teams.map((each) => (each.id === "research" ? { ...each, visibility: "private" as const } : each)),
+        projects: roster.projects.map((each) => (each.id === "campaign" ? { ...each, visibility: "private" as const } : each)),
+    };
+
+    it("공개 채널의 공간은 조직의 사람이 구성원이 아니어도 모두 읽고, 쓰는 것은 그 채널의 구성원이다", () =>
+    {
+        expect(canRead(roster, user("하린"), marketingSpace)).toBe(true);
+        expect(canWrite(roster, user("하린"), marketingSpace)).toBe(false);
+        expect(canRead(roster, user("하린"), campaignSpace)).toBe(true);
+        expect(canWrite(roster, user("민지"), marketingSpace)).toBe(true);
+    });
+
+    it("비공개 채널의 공간은 그 채널의 구성원만 읽는다. 채널을 볼 수 있는 사람과 그 공간을 읽을 수 있는 사람은 같다", () =>
+    {
+        expect(canRead(closed, user("민지"), researchSpace)).toBe(false);
+        expect(canRead(closed, user("하린"), researchSpace)).toBe(true);
+        expect(canRead(closed, user("하린"), campaignSpace)).toBe(false);
+
+        for (const name of ["주환", "민지", "서준", "하린"])
+        {
+            const person = { kind: "person", userId: name, role: name === "주환" ? "owner" : "member", name } as const;
+
+            expect(canSeeChannel(person, { kind: "team", teamId: "research" }, closed)).toBe(canRead(closed, user(name), researchSpace));
+            expect(canSeeChannel(person, { kind: "project", projectId: "campaign" }, closed)).toBe(canRead(closed, user(name), campaignSpace));
+        }
+    });
+
+    it("에이전트는 공개 여부와 상관없이 구성원인 채널의 공간만 읽는다", () =>
+    {
+        expect(canRead(roster, agent("그림"), marketingSpace)).toBe(false);
+        expect(canRead(closed, agent("조사"), researchSpace)).toBe(true);
     });
 });
 

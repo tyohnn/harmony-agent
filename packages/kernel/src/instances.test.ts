@@ -103,7 +103,7 @@ const run = async (instanceId: string, during: (home: string) => void = () => un
     const instance = await config.store.getInstance(config.tenantId, instanceId);
 
     during(instance?.home ?? "");
-    answer(started.id, asked?.kind === "permission.asked" ? asked.requestId : "", "allow", config);
+    await answer(started.id, asked?.kind === "permission.asked" ? asked.requestId : "", "allow", config);
     await until(events, (event) => event.kind === "session.finished");
     await new Promise((resolve) => setTimeout(resolve, 30));
     await flushSession(started.id);

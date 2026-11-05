@@ -1,0 +1,89 @@
+import { audienceOf, canSeeChannel, canSeeSession, channelOfKey, type Audience, type ChannelScope, type Project, type Roster, type SessionRecord, type SessionSeat } from "@os-playground/agents";
+
+import type { KernelConfig } from "./config";
+
+/**
+ * 보는 판정의 재료(12b). 도메인의 판정(`canSeeChannel` · `canSeeSession` · 청중의 범위)은 순수 함수라서, 판정에 쓸 조직의 명부와 세션이
+ * 선 자리를 장부에서 읽어 넘기는 일을 이 파일이 맡는다.
+ *
+ * ⚠ **세션이 선 자리는 세션의 기록으로만 찾는다.** 스레드의 세션이면 뿌리 메시지의 채널, 코디네이터의 채널 세션이면 머리에 적은 채널,
+ *    옛 프로젝트의 스레드면 그 프로젝트의 채널이다. 한 번 정해지면 바뀌지 않아 도는 세션은 메모리에 들고 다닌다(`LiveSession.seat`).
+ * ⚠ 명부는 부를 때마다 장부에서 다시 읽는다. 채널에 들어오거나 빠진 일이 다음 판정부터 맞는다.
+ */
+export interface FullRoster extends Roster
+{
+    /** 프로젝트의 행 그대로. 이름을 읽는 자리가 함께 쓴다 */
+    readonly projects: ReadonlyArray<Project>;
+}
+
+export const rosterOf = async (config: KernelConfig): Promise<FullRoster> =>
+{
+    const [members, instances, teams, projects] = await Promise.all([
+        config.store.listMembers(config.tenantId),
+        config.store.listInstances(config.tenantId),
+        config.store.listTeams(config.tenantId),
+        config.store.listProjects(config.tenantId),
+    ]);
+
+    return { members, instanceIds: instances.map((instance) => instance.id), teams, projects };
+};
+
+export type SeatSource = Pick<SessionRecord, "openedBy" | "threadId" | "projectId" | "header">;
+
+/** 세션이 선 채널. 채널에 서지 않은 세션(DM · 최근 세션 · 사람 없이 연 배포의 세션)이면 `undefined` 다 */
+const channelOf = async (record: SeatSource, config: KernelConfig): Promise<ChannelScope | undefined> =>
+{
+    const root = record.threadId === undefined ? undefined : await config.store.getChannelMessage(config.tenantId, record.threadId);
+
+    if (root !== undefined)
+    {
+        return root.channel;
+    }
+
+    const marked = record.header.channel === undefined ? undefined : channelOfKey(record.header.channel.key);
+
+    if (marked !== undefined)
+    {
+        return marked;
+    }
+
+    return record.projectId === undefined ? undefined : { kind: "project", projectId: record.projectId };
+};
+
+/** 세션이 선 자리: 연 사람과 선 채널 */
+export const seatOf = async (record: SeatSource, config: KernelConfig): Promise<SessionSeat> =>
+{
+    const channel = await channelOf(record, config);
+
+    return { ...(record.openedBy === undefined ? {} : { openedBy: record.openedBy }), ...(channel === undefined ? {} : { channel }) };
+};
+
+/** 그 세션의 청중. 세션이 없으면 `undefined` 다 */
+export const audienceOfSession = async (sessionId: string, config: KernelConfig): Promise<Audience | undefined> =>
+{
+    const record = await config.store.getSession(config.tenantId, sessionId);
+
+    return record === undefined ? undefined : audienceOf(await seatOf(record, config));
+};
+
+/** 부르는 쪽이 그 자리의 세션을 보는가. 시스템은 명부를 읽지 않고 본다 */
+export const seesSeat = async (seat: SessionSeat, config: KernelConfig, roster?: Roster): Promise<boolean> =>
+    config.principal.kind === "system" || canSeeSession(config.principal, seat, roster ?? await rosterOf(config));
+
+/** 부르는 쪽이 볼 수 있는 세션만 남긴다. 명부는 한 번만 읽는다 */
+export const visibleRecords = async <T extends SeatSource>(records: ReadonlyArray<T>, config: KernelConfig): Promise<ReadonlyArray<T>> =>
+{
+    if (config.principal.kind === "system" || records.length === 0)
+    {
+        return records;
+    }
+
+    const roster = await rosterOf(config);
+    const seats = await Promise.all(records.map((record) => seatOf(record, config)));
+
+    return records.filter((_, index) => canSeeSession(config.principal, seats[index] ?? {}, roster));
+};
+
+/** 부르는 쪽이 그 채널을 보는가 */
+export const visibleChannel = async (channel: ChannelScope, config: KernelConfig, roster?: Roster): Promise<boolean> =>
+    canSeeChannel(config.principal, channel, roster ?? await rosterOf(config));

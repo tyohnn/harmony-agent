@@ -1,9 +1,10 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { canSeeSession, type AgentConfig, type Instance, type MemoryStore, type SessionRecord } from "@os-playground/agents";
+import type { AgentConfig, Instance, MemoryStore, SessionRecord, SessionSeat } from "@os-playground/agents";
 import type { Attachment, Decision, Places, RecordingEntry, Relay, SessionEvent, TimedEvent, TurnOptions } from "@os-playground/session";
 
+import { seatOf, seesSeat } from "./access";
 import { type KernelConfig, type KernelMode } from "./config";
 import type { RunContext } from "./run";
 import { notifyApps } from "./webhooks";
@@ -79,8 +80,8 @@ export interface LiveSession
     readonly id: string;
     /** 세션이 선 조직. 메모리의 세션을 번호로 찾을 때 부르는 조직과 견준다(`liveIn`) */
     readonly tenantId: string;
-    /** 누가 이 세션을 볼 수 있는지 판정할 칸(`canSeeSession`). 장부의 행에서 옮긴다 */
-    readonly scope: SessionScope;
+    /** 세션이 선 자리(연 사람 · 선 채널). 누가 이 세션을 볼 수 있는지 판정할 칸이다(`canSeeSession`). 한 번 정해지면 바뀌지 않는다 */
+    readonly seat: SessionSeat;
     readonly mode: KernelMode;
     readonly prompt: string;
     readonly places: Places;
@@ -188,27 +189,18 @@ export const contextOf = (session: LiveSession, prompt: string, signal: AbortSig
 });
 
 /**
- * 메모리에서 도는 세션을 번호로 찾는다. 부르는 조직의 세션이 아니면 없는 것으로 답한다.
+ * 메모리에서 도는 세션을 번호로 찾는다. 부르는 조직의 세션이 아니거나 부르는 쪽이 볼 수 없는 세션이면 없는 것으로 답한다.
  *
  * ⚠ **메모리의 세션은 조직을 가리지 않고 번호 하나로 모여 있다.** 번호로 메모리를 찾는 자리는 모두 이 함수를 지난다. `live().get` 을
- *    바로 부르면 다른 조직의 세션을 멈추거나 승인할 수 있다.
+ *    바로 부르면 다른 조직의 세션이나 남의 DM 을 멈추거나 승인할 수 있다.
+ * ⚠ 보는 판정은 조직의 명부가 있어야 해서 기다린다(12b). 명부는 부를 때마다 장부에서 읽는다.
  */
-export const liveIn = (config: Pick<KernelConfig, "tenantId" | "principal">, id: string): LiveSession | undefined =>
+export const liveIn = async (config: KernelConfig, id: string): Promise<LiveSession | undefined> =>
 {
     const found = live().get(id);
 
-    return found?.tenantId === config.tenantId && canSeeSession(config.principal, found.scope) ? found : undefined;
+    return found?.tenantId === config.tenantId && await seesSeat(found.seat, config) ? found : undefined;
 };
-
-export type SessionScope = Pick<SessionRecord, "openedBy" | "threadId" | "projectId" | "instanceId">;
-
-/** 장부의 행에서 보기 판정의 칸만 옮긴다 */
-export const scopeOf = (record: SessionScope): SessionScope => ({
-    ...(record.openedBy === undefined ? {} : { openedBy: record.openedBy }),
-    ...(record.threadId === undefined ? {} : { threadId: record.threadId }),
-    ...(record.projectId === undefined ? {} : { projectId: record.projectId }),
-    ...(record.instanceId === undefined ? {} : { instanceId: record.instanceId }),
-});
 
 /** 메모리에 있으면 그것을, 없으면 장부에서 다시 세운다. 이 테넌트의 세션이 아니면 없는 것으로 답한다 */
 export const loadSession = async (id: string, config: KernelConfig): Promise<LiveSession | undefined> =>
@@ -219,8 +211,9 @@ export const loadSession = async (id: string, config: KernelConfig): Promise<Liv
     }
 
     const record = await config.store.getSession(config.tenantId, id);
+    const seat = record === undefined ? undefined : await seatOf(record, config);
 
-    if (record === undefined || !canSeeSession(config.principal, record))
+    if (record === undefined || seat === undefined || !await seesSeat(seat, config))
     {
         return undefined;
     }
@@ -235,7 +228,7 @@ export const loadSession = async (id: string, config: KernelConfig): Promise<Liv
     const session: LiveSession = {
         id,
         tenantId: config.tenantId,
-        scope: scopeOf(record),
+        seat,
         mode: record.header.mode ?? config.mode,
         prompt: record.header.prompt,
         places,
@@ -277,9 +270,9 @@ export const subscribe = async (id: string, from: number, listener: Listener, co
 };
 
 /** 승인의 답을 넘긴다. 기다리는 물음이 없거나 부르는 조직의 세션이 아니면 `false` */
-export const answer = (id: string, requestId: string, decision: Decision, config: KernelConfig): boolean =>
+export const answer = async (id: string, requestId: string, decision: Decision, config: KernelConfig): Promise<boolean> =>
 {
-    const session = liveIn(config, id);
+    const session = await liveIn(config, id);
     const resolve = session?.pending.get(requestId);
 
     if (session === undefined || resolve === undefined)

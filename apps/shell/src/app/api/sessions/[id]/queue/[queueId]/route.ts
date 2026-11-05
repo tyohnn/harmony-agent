@@ -16,5 +16,5 @@ export const DELETE = asPerson(async (_request, { params }: Params, kernel): Pro
 {
     const { id, queueId } = await params;
 
-    return unqueue(id, queueId, kernel) ? new Response(null, { status: 204 }) : Response.json({ error: "대기열에 그 말이 없어요." }, { status: 404 });
+    return await unqueue(id, queueId, kernel) ? new Response(null, { status: 204 }) : Response.json({ error: "대기열에 그 말이 없어요." }, { status: 404 });
 });

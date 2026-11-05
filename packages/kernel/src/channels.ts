@@ -87,18 +87,21 @@ interface Context
 /** 채널의 이름 · 구성원 · 코디네이터. 그 테넌트에 없는 팀이나 프로젝트면 `undefined` 다 */
 const contextOf = async (channel: ChannelScope, config: KernelConfig): Promise<Context | undefined> =>
 {
+    const [teams, instances, members, projects] = await Promise.all([
+        config.store.listTeams(config.tenantId),
+        config.store.listInstances(config.tenantId),
+        config.store.listMembers(config.tenantId),
+        config.store.listProjects(config.tenantId),
+    ]);
+    const people = { members, instanceIds: instances.map((instance) => instance.id), teams, projects };
+
     // ⚠ 볼 수 없는 채널은 없는 채널이다(부재). 본문 읽기 · 말 남기기 · 스레드에 답하기가 모두 이 자리를 지난다
-    if (!canSeeChannel(config.principal, channel))
+    if (!canSeeChannel(config.principal, channel, people))
     {
         return undefined;
     }
 
-    const [teams, instances, members, project] = await Promise.all([
-        config.store.listTeams(config.tenantId),
-        config.store.listInstances(config.tenantId),
-        config.store.listMembers(config.tenantId),
-        channel.kind === "project" ? config.store.getProject(config.tenantId, channel.projectId) : Promise.resolve(undefined),
-    ]);
+    const project = channel.kind === "project" ? projects.find((each) => each.id === channel.projectId) : undefined;
     const name = channel.kind === "team" ? teams.find((team) => team.id === channel.teamId)?.name : project?.name;
 
     if (name === undefined)
