@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { audienceOf, audienceSeesSpace, canRead, canWrite, fitsDrive, readableSpaces, validDrivePath, type Actor, type Audience, type DriveEntry, type DriveFile, type FileAuthor, type FileVersion, type Project, type Roster, type SpaceScope } from "@os-playground/agents";
+import { audienceCoversSpace, audienceOf, audienceSeesSpace, canRead, canWrite, fitsDrive, readableSpaces, validDrivePath, type Actor, type Audience, type DriveEntry, type DriveFile, type FileAuthor, type FileVersion, type Project, type Roster, type SpaceScope } from "@os-playground/agents";
 
 import { seatOf } from "./access";
 import { type KernelConfig } from "./config";
@@ -17,6 +17,8 @@ import { type KernelConfig } from "./config";
  * ⚠ 공간은 처음 쓸 때 선다. 아직 아무도 쓰지 않은 공간은 빈 목록이다.
  * ⚠ **세션(과 그 세션에서 불린 앱)은 그 대화를 보는 사람이 볼 수 없는 공간을 꺼내지 않는다(12b).** 배포가 읽을 수 있는 공간 가운데 그
  *    세션의 청중이 함께 볼 수 있는 공간만 읽고 쓴다(`audienceSeesSpace`). 범위 밖의 공간은 없는 것으로 답한다.
+ * ⚠ **세션은 지금 대화의 청중보다 넓은 공간에 쓰지 않는다(12b 의 쓰기 쪽).** 비공개 채널의 대화는 제 채널의 공간에만, DM 은 어느 공간에도
+ *    쓰지 않는다(`audienceCoversSpace`). 읽을 수 있는 공간이라 없는 것이 아니라 쓰기의 거절(`denied` · `wider`)로 답하고, 목록은 쓸 수 없다고 싣는다.
  */
 export type { DriveEntry, DriveFile, FileVersion, SpaceScope } from "@os-playground/agents";
 
@@ -36,7 +38,8 @@ export type DriveWrite =
     | { readonly kind: "unchanged" }
     | { readonly kind: "conflict" }
     | { readonly kind: "invalid" }
-    | { readonly kind: "denied" };
+    /** 쓸 수 없는 공간이다. `wider` 면 쓸 자격은 있어도 그 공간이 지금 대화의 청중보다 넓다(12b 의 쓰기 쪽) */
+    | { readonly kind: "denied"; readonly wider?: true };
 
 interface Caller
 {
@@ -71,6 +74,9 @@ const resolve = async (by: DriveCaller, config: KernelConfig): Promise<Caller | 
 /** 부른 이가 그 공간을 읽는가. 세션이면 그 세션의 청중이 함께 볼 수 있어야 한다 */
 const reads = (roster: Roster, caller: Caller, scope: SpaceScope): boolean =>
     canRead(roster, caller.actor, scope) && (caller.audience === undefined || audienceSeesSpace(caller.audience, scope, roster));
+
+/** 세션이 부르면 그 공간이 지금 대화의 청중보다 넓지 않은가. 사람이 창에서 부르면 늘 그렇다 */
+const covers = (roster: Roster, caller: Caller, scope: SpaceScope): boolean => caller.audience === undefined || audienceCoversSpace(caller.audience, scope, roster);
 
 /** 판정에 쓸 조직의 명부. 프로젝트 공간이면 그 프로젝트 하나만 싣는다 */
 const rosterFor = async (scope: SpaceScope, config: KernelConfig): Promise<Roster> =>
@@ -149,7 +155,7 @@ export const listSpaces = async (by: DriveCaller, config: KernelConfig): Promise
 
     return readableSpaces(roster, caller.actor)
         .filter(({ scope }) => reads(roster, caller, scope))
-        .map(({ scope, writable }) => ({ scope, name: nameOf(scope), writable }));
+        .map(({ scope, writable }) => ({ scope, name: nameOf(scope), writable: writable && covers(roster, caller, scope) }));
 };
 
 /** 공간의 지금 파일. 경로 차례이고 내용은 싣지 않는다 */
@@ -193,8 +199,8 @@ export interface DriveChange
 }
 
 /**
- * 파일 하나를 새 판으로 쓴다. 읽지 못하는 공간은 `undefined`, 읽기만 하는 공간은 `denied`, 쓸 수 없는 경로나 1MB 를 넘는
- * 내용은 `invalid` 다.
+ * 파일 하나를 새 판으로 쓴다. 읽지 못하는 공간은 `undefined`, 읽기만 하는 공간은 `denied`, 지금 대화의 청중보다 넓은 공간은
+ * `denied` · `wider`, 쓸 수 없는 경로나 1MB 를 넘는 내용은 `invalid` 다.
  */
 export const writeDriveFile = async (scope: SpaceScope, change: DriveChange, by: DriveCaller, config: KernelConfig, now: Date = new Date()): Promise<DriveWrite | undefined> =>
 {
@@ -208,6 +214,12 @@ export const writeDriveFile = async (scope: SpaceScope, change: DriveChange, by:
     if (!granted.writable)
     {
         return { kind: "denied" };
+    }
+
+    // ⚠ 청중은 세션이 선 채널을 보므로, 그 채널이 다른 프로젝트여도 공개 여부를 알 수 있게 명부 전체로 잰다
+    if (granted.caller.audience !== undefined && !covers(await fullRoster(config), granted.caller, scope))
+    {
+        return { kind: "denied", wider: true };
     }
 
     if (!validDrivePath(change.path) || (change.content !== null && !fitsDrive(change.content)))

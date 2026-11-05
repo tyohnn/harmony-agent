@@ -4,7 +4,7 @@ import { Schema } from "effect";
 import { threadOfSession, threadSessions } from "../channel-context";
 import { sendToChannel } from "../channel-session";
 import { callIntoThread } from "../channels";
-import { channel, fail, NO_CHANNEL, NO_THREAD, NOT_COORDINATOR, ok, reach } from "./channel";
+import { channel, fail, NO_CHANNEL, NO_THREAD, NOT_COORDINATOR, ok, reach, WIDER_CHANNEL, widerThanAudience } from "./channel";
 import { defineTool, type SystemTool } from "./registry";
 import { relayMark, relayOrStop } from "./relay-chain";
 
@@ -19,6 +19,8 @@ import { relayMark, relayOrStop } from "./relay-chain";
  *   선다(화면이 도구의 답으로 세운다).
  *
  * ⚠ **사람이 끼지 않은 전하기는 사람의 말 하나 뒤에 세 번까지다**(`relay-chain.ts`). 넘으면 보내지 않고 해요체로 거절한다.
+ * ⚠ `thread.send` 는 지금 대화의 청중보다 넓은 채널의 스레드에 말을 전하지 않는다(12b 의 쓰기 쪽, `widerThanAudience`). `coordinator.send` 는
+ *    늘 그 스레드의 채널로 가므로 넓어지지 않는다.
  * ⚠ **전한 말의 글은 모델이 쓴 그대로 간다.** 보낸 이 · 스레드 · 사슬은 꼬리표에 싣고 받는 차례의 브리핑이 알린다. 글에 이름이나 번호를
  *    넣지 않아야 재생이 같은 말로 녹취를 찾는다.
  * ⚠ `coordinator.send` 는 입력에 녹취를 뜬 날의 장부 번호가 없어 재생에서도 처리기를 다시 부른다(`replays`). 그래서 녹취를 재생해도
@@ -59,6 +61,11 @@ export const threadSend = defineTool({
         if (info.coordinator === undefined || info.coordinator.instanceId !== caller.instanceId)
         {
             return fail(NOT_COORDINATOR);
+        }
+
+        if (await widerThanAudience(info, caller, config))
+        {
+            return fail(WIDER_CHANNEL);
         }
 
         const root = await config.store.getChannelMessage(config.tenantId, input.thread);

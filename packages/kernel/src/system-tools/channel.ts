@@ -1,4 +1,4 @@
-import { audienceSeesChannel, CHANNEL_MESSAGE_LIMIT, channelOfKey, RELAY_LIMIT, sameChannel, SUMMARY_PATH, SUMMARY_TOKEN_LIMIT, summaryVerdict, type ChannelMessage, type ChannelScope } from "@os-playground/agents";
+import { audienceCoversChannel, audienceSeesChannel, CHANNEL_MESSAGE_LIMIT, channelOfKey, RELAY_LIMIT, sameChannel, SUMMARY_PATH, SUMMARY_TOKEN_LIMIT, summaryVerdict, type ChannelMessage, type ChannelScope } from "@os-playground/agents";
 import { Schema } from "effect";
 
 import { rangeOfSession } from "../access";
@@ -24,6 +24,8 @@ import { relayMark, relayOrStop } from "./relay-chain";
  * ⚠ **에이전트는 그 대화를 보는 사람이 볼 수 없는 채널을 꺼내지 않는다(12b).** 구성원인 채널 가운데서도 그 세션의 청중이 함께 볼 수 있는
  *    채널만 읽고 찾는다(`audienceSeesChannel`): 채널의 스레드와 채널 세션은 그 채널과 공개 채널, DM 은 그 사람이 볼 수 있는 채널, 사람 없이
  *    도는 세션은 공개 채널이다. 범위 밖의 채널도 「찾지 못했다」로 답한다.
+ * ⚠ **지금 대화의 청중보다 넓은 채널에는 쓰지 않는다(12b 의 쓰기 쪽).** 비공개 채널의 차례는 공개 채널을 읽을 수는 있어도 거기에 스레드를 열거나
+ *    요약을 고치지 못한다(`widerThanAudience`, 도메인의 `audienceCoversChannel`). 읽을 수 있는 채널이라 「찾지 못했다」가 아니라 그 까닭을 알린다.
  * ⚠ **요약은 2천 토큰(어림)을 넘으면 쓰지 않는다.** 덧붙이지 않고 고쳐 쓰는 지금 상태라서, 넘치면 코디네이터가 끝난 일을 빼고 줄인다.
  *    판은 드라이브 API 로 세션의 자격(`session_actor`)으로 남긴다.
  * ⚠ 코디네이터가 사람에게 보고하는 `inbox.report` 는 받은편지함 묶음(`./inbox.ts`)에, 이미 있는 스레드와 코디네이터 사이에서 말을
@@ -43,6 +45,7 @@ export const fail = (message: string): ToolOutcome => ({ ok: false, message });
 export const NO_CHANNEL = "그 채널을 찾지 못했어요. 없는 채널이거나, 이 에이전트가 구성원이 아니거나, 이 대화를 보는 사람이 볼 수 없는 채널이에요. channel_read 를 채널 없이 불러 읽을 수 있는 채널을 보세요.";
 export const NO_THREAD = "그 스레드를 찾지 못했어요. channel_read 로 채널 본문을 읽어 메시지 번호를 확인해 주세요.";
 export const NOT_COORDINATOR = "이 채널의 코디네이터만 쓸 수 있는 도구예요. 팀 채널은 팀장, 프로젝트 채널은 진행 담당이 코디네이터예요.";
+export const WIDER_CHANNEL = "이 채널은 지금 대화보다 보는 사람이 많아서 여기서는 쓸 수 없어요. 그 채널에서 다시 부탁해 주세요.";
 const CONFLICT = "그 사이 다른 이가 요약을 고쳤어요. drive_read 로 지금 판을 읽고, 그 판 번호를 baseVersion 으로 주어 다시 써 주세요.";
 
 const TEXT_LIMIT = 2_000;
@@ -70,6 +73,17 @@ export const reach = async (key: string, caller: ToolCaller, config: KernelConfi
     const info = scope === undefined ? undefined : await memberChannel(scope, caller.instanceId, config);
 
     return info === undefined ? undefined : (await inRange([info], caller, config))[0];
+};
+
+/**
+ * 그 채널이 지금 대화의 청중보다 넓은가(12b 의 쓰기 쪽). 스레드를 열고 말을 전하고 요약을 고치는 도구가 쓰기 전에 잰다. 비공개 채널의 차례가
+ * 공개 채널에 쓰면 그 채널에서 들은 것이 더 많은 사람에게 옮겨진다. 세션을 찾지 못하면 넓은 것으로 본다
+ */
+export const widerThanAudience = async (info: ChannelInfo, caller: ToolCaller, config: KernelConfig): Promise<boolean> =>
+{
+    const range = await rangeOfSession(caller.sessionId, config);
+
+    return range === undefined || !audienceCoversChannel(range.audience, info.scope, range.roster);
 };
 
 const PAGE = 20;
@@ -250,6 +264,11 @@ export const threadOpen = defineTool({
             return fail(NOT_COORDINATOR);
         }
 
+        if (await widerThanAudience(info, caller, config))
+        {
+            return fail(WIDER_CHANNEL);
+        }
+
         const member = info.roster.find((each) => each.name === input.member.trim() || each.instanceId === input.member.trim());
 
         if (member === undefined)
@@ -309,6 +328,11 @@ export const summaryUpdate = defineTool({
         if (info.coordinator === undefined || info.coordinator.instanceId !== caller.instanceId)
         {
             return fail(NOT_COORDINATOR);
+        }
+
+        if (await widerThanAudience(info, caller, config))
+        {
+            return fail(WIDER_CHANNEL);
         }
 
         const verdict = summaryVerdict(input.content);

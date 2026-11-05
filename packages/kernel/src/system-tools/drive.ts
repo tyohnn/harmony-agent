@@ -13,6 +13,7 @@ import { defineTool, type SystemTool, type ToolCaller, type ToolOutcome } from "
  *    못하는 공간에만 쓰기를 거절한다.
  * ⚠ 공간은 글 하나(`org` · `team:<팀 번호>` · `project:<프로젝트 번호>`)로 주고받는다. 모델은 `drive.list` 를 공간 없이 불러
  *    번호를 알아낸다.
+ * ⚠ 지금 대화의 청중보다 넓은 공간(비공개 채널에서 공개 채널의 공간 · DM 에서 채널의 공간)에 쓰면 드라이브 API 가 막고, 그 까닭을 따로 알린다(`WIDER_SPACE`).
  * ⚠ 쓰기는 지우지 않는다. 지우는 도구는 따로 두고, 그때 되돌릴 수 없는 일(`destructive`)인지 다시 정한다.
  */
 const SPACE = /^(org|team:[^\s:]+|project:[^\s:]+)$/;
@@ -62,6 +63,7 @@ const fail = (message: string): ToolOutcome => ({ ok: false, message });
 const NO_SPACE = "그 공간을 찾지 못했어요. 없는 공간이거나 이 에이전트가 읽을 수 없는 공간이에요. drive_list 를 공간 없이 불러 읽을 수 있는 공간을 보세요.";
 const NO_FILE = "그 파일을 찾지 못했어요. 없는 파일이거나 이 에이전트가 읽을 수 없는 공간이에요. drive_list 로 공간의 파일을 보세요.";
 const DENIED = "이 공간에는 쓸 수 없어요. 읽기만 할 수 있는 공간이에요. drive_list 를 공간 없이 불러 writable 이 true 인 공간을 고르세요.";
+export const WIDER_SPACE = "이 공간은 지금 대화보다 보는 사람이 많아서 여기서는 쓸 수 없어요. 이 대화의 채널 공간에 쓰거나, 그 공간의 채널에서 다시 부탁해 주세요.";
 const CONFLICT = "그 사이 다른 이가 이 파일을 고쳤어요. drive_read 로 지금 판을 읽고, 그 판 번호를 baseVersion 으로 주어 다시 쓰세요.";
 const INVALID = "쓸 수 없는 경로이거나 1MB 를 넘는 내용이에요. 경로는 공간 안의 상대 경로(`..` 없이)로 적어 주세요.";
 
@@ -133,7 +135,7 @@ export const driveWrite = defineTool({
             case "unchanged":
                 return ok({ space: input.space, path: input.path, unchanged: true });
             case "denied":
-                return fail(DENIED);
+                return fail(written.wider === true ? WIDER_SPACE : DENIED);
             case "conflict":
                 return fail(CONFLICT);
             case "invalid":
