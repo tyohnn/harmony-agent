@@ -44,6 +44,37 @@ test.describe("창", () =>
         await expect(page.getByRole("button", { name: "모델과 노력" })).toHaveText(/Haiku 5\.5\s*낮음/);
     });
 
+    test("「누구에게」가 늦게 서도 입력칸은 그 자리에 있어서, 열어 둔 노력 메뉴가 닫히지 않는다", async ({ page }) =>
+    {
+        let release = (): void => undefined;
+        const listed = new Promise<void>((resolve) =>
+        {
+            release = resolve;
+        });
+
+        // ⚠ 배포 목록을 붙잡아 두었다가 노력 메뉴를 연 뒤에 내준다. 장부에 배포가 없어도 「누구에게」가 서도록 배포 하나를 지어 준다
+        await page.route("**/api/instances", async (route) =>
+        {
+            await listed;
+            await route.fulfill({ json: [{ id: "late", name: "늦게 온 배포", agentName: "e2e", version: 1, model: "haiku-5.5" }] });
+        });
+        await page.goto("/sessions");
+
+        const trigger = page.getByRole("button", { name: "모델과 노력" });
+
+        await trigger.click();
+        await page.getByRole("menuitem", { name: "노력" }).hover();
+        await expect(page.getByText("더 높은 노력은 더 철저한 응답을 의미하지만")).toBeVisible();
+
+        const before = await trigger.boundingBox();
+
+        release();
+        await expect(page.getByRole("combobox", { name: "누구에게" })).toBeVisible();
+        expect(await trigger.boundingBox()).toEqual(before);
+        await page.getByRole("menuitem", { name: /^낮음/ }).click();
+        await expect(trigger).toHaveText(/낮음/);
+    });
+
     test("「+」 메뉴는 파일 또는 사진 추가 · 슬래시 명령어 · 커넥터를 보이고, 「/」 를 적으면 슬래시 명령을 찾는다", async ({ page }) =>
     {
         await page.goto("/sessions");
