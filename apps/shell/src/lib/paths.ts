@@ -1,4 +1,4 @@
-import type { SpaceScope } from "@os-playground/agents";
+import type { ChannelScope, SpaceScope } from "@os-playground/agents";
 import { Blocks, Bot, Folder, LayoutDashboard, Layers, MessageSquare, Plus, Rocket, Users } from "@os-playground/ui/icons";
 
 import { spaceParam } from "./drive";
@@ -25,6 +25,9 @@ export const paths = {
     teams: (): string => "/teams",
     /** 팀 채널 */
     team: (id: string): string => `/teams/${enc(id)}`,
+    /** 채널(팀 채널 · 프로젝트 채널). 메시지 번호를 주면 그 스레드 칸을 연 채로 연다 */
+    channel: (channel: ChannelScope, threadId?: string): string =>
+        `${channel.kind === "team" ? `/teams/${enc(channel.teamId)}` : `/projects/${enc(channel.projectId)}`}${threadId === undefined ? "" : `?thread=${enc(threadId)}`}`,
     /** 팀 설정(팀원 · 팀장 · 팀 공간) */
     teamSettings: (id: string): string => `/teams/${enc(id)}/settings`,
     /** 팀 템플릿 목록 */

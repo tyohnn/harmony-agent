@@ -1,6 +1,8 @@
 import { callOutcome, type AuditedApi } from "@os-playground/apps";
 import type { NoticeSource } from "@os-playground/agents";
 
+import { paths } from "./paths";
+
 /**
  * 앱에게 더 준 것(9단계)을 화면에 적는 말. 앱이 한 일의 줄과 받은편지함의 보낸 이다.
  */
@@ -39,6 +41,15 @@ export const noticeFrom = (source: NoticeSource, deployments: Readonly<Record<st
             return deployments[source.instanceId] ?? "에이전트";
     }
 };
+
+/**
+ * 알림이 온 자리의 링크. 에이전트의 보고에 채널이 실려 있으면 그 채널(스레드가 있으면 그 스레드 칸을 연 채로)이고, 없으면 링크가 없다.
+ * ⚠ 링크는 커널이 세션에서 찾아 실은 칸으로만 짓는다. 알림의 글은 링크로 읽지 않는다.
+ */
+export const noticeLink = (source: NoticeSource): { readonly href: string; readonly label: string } | undefined =>
+    source.type === "session_actor" && source.channel !== undefined
+        ? { href: paths.channel(source.channel, source.threadId), label: source.threadId === undefined ? "채널 보기" : "스레드 보기" }
+        : undefined;
 
 /** 「11월 5일 오전 9:00」. 앱이 한 일과 알림의 때다 */
 export const wallTimeOf = (iso: string): string =>

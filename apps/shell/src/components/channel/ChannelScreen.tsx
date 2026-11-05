@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useSearchParams } from "next/navigation";
 
 import { CHANNEL_DIR, type SpaceScope } from "@os-playground/agents";
 import { ChatSplit } from "@os-playground/blocks/chat-shell";
@@ -24,7 +25,8 @@ import { ThreadPane } from "./ThreadPane";
  * ⚠ **본문에 말을 남기면 받는 이는 서버가 고른다.** 부른 에이전트, 아무도 부르지 않으면 코디네이터(팀장 · 진행 담당)가 그 메시지 아래
  *    스레드의 세션으로 받는다. 받는 이의 답은 본문이 아니라 스레드에 선다.
  * ⚠ 2초마다 본문을 다시 읽는다. 스레드의 상태(반응 · 답글 수)와 그 채널 공간의 파일 카드가 따라온다.
- * ⚠ 본문에 남긴 말이 스레드를 열었으면 그 스레드 칸을 바로 연다.
+ * ⚠ 본문에 남긴 말이 스레드를 열었으면 그 스레드 칸을 바로 연다. 주소에 `?thread=<메시지 번호>` 가 있으면 그 스레드 칸을 연 채로 연다
+ *    (받은편지함의 「스레드 보기」, `paths.channel`). `useSearchParams` 를 읽으므로 이 화면은 `<Suspense>` 안에 선다.
  * ⚠ 「파일 및 링크」는 그 채널의 드라이브 공간(팀 공간 · 프로젝트 공간)이고, 「캔버스」는 그 공간의 문서 하나다.
  * ⚠ 채널 요약의 층(`.channel/` 의 요약 · 일지 · 스레드 파일)은 본문에 파일 카드로 세우지 않는다. 스레드가 끝날 때마다 판이 올라
  *    본문이 그 카드로 덮인다. 「파일 및 링크」와 캔버스 탭의 「요약」에서 본다.
@@ -50,7 +52,7 @@ export function ChannelScreen({ kind, id, closed, starred, onStar, members, menu
     const [feed, setFeed] = useState<ChannelFeed | undefined | null>(null);
     const [files, setFiles] = useState<ReadonlyArray<DriveEntry>>([]);
     const [tab, setTab] = useState("messages");
-    const [thread, setThread] = useState<string | null>(null);
+    const [thread, setThread] = useState<string | null>(useSearchParams().get("thread"));
     const [openPath, setOpenPath] = useState<string | undefined>(undefined);
     const [error, setError] = useState<string | null>(null);
     const space = useMemo((): SpaceScope => (kind === "team" ? { kind, teamId: id } : { kind, projectId: id }), [kind, id]);

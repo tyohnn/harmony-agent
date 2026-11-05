@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { callLabel, noticeFrom, outcomeLabel, wallTimeOf } from "./appAccess";
+import { callLabel, noticeFrom, noticeLink, outcomeLabel, wallTimeOf } from "./appAccess";
 
 describe("앱에게 더 준 것의 말", () =>
 {
@@ -21,6 +21,16 @@ describe("앱에게 더 준 것의 말", () =>
         expect(noticeFrom({ type: "app_actor", appId: "sample-todo", appName: "할 일 카드" }, {})).toBe("할 일 카드");
         expect(noticeFrom({ type: "session_actor", sessionId: "s", instanceId: "d1" }, { d1: "팀장" })).toBe("팀장");
         expect(noticeFrom({ type: "session_actor", sessionId: "s", instanceId: "gone" }, {})).toBe("에이전트");
+    });
+
+    it("에이전트의 보고는 그 세션이 선 채널로 이어지고, 스레드가 있으면 그 스레드 칸을 연 채로 연다. 앱의 알림과 채널이 없는 보고에는 링크가 없다", () =>
+    {
+        const agent = { type: "session_actor", sessionId: "s", instanceId: "d1" } as const;
+
+        expect(noticeLink({ ...agent, channel: { kind: "team", teamId: "t1" }, threadId: "m1" })).toEqual({ href: "/teams/t1?thread=m1", label: "스레드 보기" });
+        expect(noticeLink({ ...agent, channel: { kind: "project", projectId: "p 1" } })).toEqual({ href: "/projects/p%201", label: "채널 보기" });
+        expect(noticeLink(agent)).toBeUndefined();
+        expect(noticeLink({ type: "app_actor", appId: "sample-todo", appName: "할 일 카드" })).toBeUndefined();
     });
 
     it("때는 월 · 일 · 오전/오후 시각으로 적는다", () =>
