@@ -257,7 +257,7 @@ export const threadOpen = defineTool({
             return fail("자기에게는 일을 넘길 수 없어요. 다른 구성원을 골라 주세요.");
         }
 
-        const relay = await relayOrStop(caller, { from: info.coordinator.name, to: member.name, text: input.brief }, config);
+        const relay = await relayOrStop(caller, config);
 
         if (!relay.ok)
         {

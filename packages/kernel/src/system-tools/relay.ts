@@ -84,7 +84,7 @@ export const threadSend = defineTool({
             return fail("다른 구성원을 골라 주세요. 자기에게는 말을 전할 수 없어요.");
         }
 
-        const relay = await relayOrStop(caller, { from: info.coordinator.name, to: member.name, text: input.text }, config);
+        const relay = await relayOrStop(caller, config);
 
         if (!relay.ok)
         {
@@ -142,7 +142,7 @@ export const coordinatorSend = defineTool({
         }
 
         const from = info.roster.find((member) => member.instanceId === caller.instanceId) ?? { instanceId: caller.instanceId, name: info.names.get(caller.instanceId) ?? "에이전트" };
-        const relay = await relayOrStop(caller, { from: from.name, to: coordinator.name, text: input.text }, config);
+        const relay = await relayOrStop(caller, config);
 
         if (!relay.ok)
         {

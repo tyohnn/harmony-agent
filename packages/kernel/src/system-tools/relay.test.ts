@@ -199,7 +199,7 @@ describe("스레드에 전하기(thread.send)", () =>
 
 describe("사람이 끼지 않은 전하기의 상한", () =>
 {
-    it("사람의 말 하나 뒤에 세 번까지 전하고, 네 번째는 보내지 않고 해요체로 거절하며 받은편지함에 한 번만 알린다", async () =>
+    it("사람의 말 하나 뒤에 세 번까지 전하고, 네 번째는 보내지 않고 해요체로 거절만 한다. 받은편지함에는 알리지 않는다", async () =>
     {
         const marketing = scope(scopes.marketing);
         const before = (await listInbox(config)).length;
@@ -212,14 +212,9 @@ describe("사람이 끼지 않은 전하기의 상한", () =>
         const again = await call("coordinator.send", { text: "다시 보내 볼게요" }, { sessionId: fourth.sessionId, instanceId: cast.copy });
         const inbox = await listInbox(config);
 
-        expect(stopped).toEqual({ ok: false, message: "에이전트끼리는 사람의 말 하나 뒤에 3번까지만 말을 전할 수 있어요. 보내지 않았고 받은편지함에 알렸어요. 지금까지의 결과는 이 대화의 답으로 남겨 주세요." });
+        expect(stopped).toEqual({ ok: false, message: "에이전트끼리는 사람의 말 하나 뒤에 3번까지만 말을 전할 수 있어요. 보내지 않았어요. 지금까지의 결과는 이 대화의 답으로 남겨 주세요." });
         expect(again.ok).toBe(false);
-        expect(inbox).toHaveLength(before + 1);
-        expect(inbox[0]).toMatchObject({
-            title: "에이전트끼리 말 전하기를 멈췄어요",
-            body: expect.stringContaining("카피 → 팀장: 이번이 네 번째예요"),
-            source: { type: "session_actor", sessionId: fourth.sessionId, instanceId: cast.copy, channel: marketing, threadId: fourth.messageId },
-        });
+        expect(inbox).toHaveLength(before);
     });
 
     it("사람이 다시 말해 연 차례는 사슬이 새로 서서 다시 전할 수 있다", async () =>
