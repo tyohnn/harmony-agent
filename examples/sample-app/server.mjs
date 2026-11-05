@@ -5,15 +5,18 @@
 //
 // | 자리 | 무엇 |
 // |---|---|
-// | `POST /mcp` | MCP 서버(streamable HTTP, 요청마다 새 서버를 세우는 상태 없는 방식). 도구 넷과 화면 틀 둘 |
+// | `POST /mcp` | MCP 서버(streamable HTTP, 요청마다 새 서버를 세우는 상태 없는 방식). 도구 넷과 화면 틀 둘, 그리고 MCP Events(`events.mjs`) |
 // | `POST /webhooks` | 창이 보내는 웹훅. 종류를 세고, 차례가 끝나면 읽기 API 로 대화를 가져온다 |
 // | `GET /events?session=<번호>` | 받은 웹훅을 종류별로 센 수와 읽은 대화의 요약. 7단계의 완료 조건을 e2e 가 여기서 잰다 |
+// | `POST /cards` | 앱 화면이 아닌 곳에서 카드를 만든다(e2e 가 `card.added` 를 내는 자리). 보낸 사건의 답을 기다려 돌려준다 |
+// | `GET /subscriptions` | 이 앱을 구독한 콜백(번호 · 이름 · 주소). 비밀은 싣지 않는다 |
 // | `GET /health` | 떠 있는지 |
 //
 // ⚠ 화면 틀은 HTML 하나(`widget.html`)를 두 리소스로 낸다. MCP Apps 의 틀(`text/html;profile=mcp-app`)은 MCP Apps 다리로,
 //    ChatGPT 의 틀(`text/html+skybridge`)은 `window.openai` 로 움직이게 `data-api` 를 달리 적는다. 실제 앱은 하나만 골라도 된다.
 // ⚠ 카드는 이 프로세스의 메모리에만 있다. 녹취를 재생하면 모델이 만든 카드가 이 서버에 없으므로, 카드를 끝내는 도구는 없는
 //    카드를 받으면 그 이름으로 새로 세운다.
+// ⚠ `events/*` 는 SDK 에 없어서 SDK 서버에 넘기기 전에 JSON-RPC 를 그대로 읽어 답한다. 능력에는 ChatGPT 문서대로 `events` 를 적는다.
 // ⚠ 대화는 모델이 도구 인자로 옮겨 주지 않는다. 창이 도구 호출의 `_meta["os-playground/session"]`(화면이 부를 때)이나 머리
 //    `x-os-playground-*`(모델이 부를 때)에 세션 번호 · 범위가 좁은 토큰 · 읽기 API 주소를 실어 주고, 앱이 그것으로 읽는다.
 import { readFileSync } from "node:fs";
@@ -25,6 +28,8 @@ import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { CallToolRequestSchema, ListResourcesRequestSchema, ListToolsRequestSchema, ReadResourceRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 
+import { createEvents } from "./events.mjs";
+
 const here = dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.SAMPLE_APP_PORT ?? "3820");
 const WIDGET = readFileSync(join(here, "widget.html"), "utf8");
@@ -34,6 +39,7 @@ const BOARD_OPENAI = "ui://sample-todo/board.skybridge.html";
 const SESSION_META = "os-playground/session";
 
 const cards = new Map();
+const events = createEvents();
 const sessions = new Map();
 let totalWebhooks = 0;
 
@@ -157,6 +163,7 @@ const call = async (request, extra) =>
             const card = { id: slug(title), title, done: false };
 
             cards.set(card.id, card);
+            void events.emit("card.added", { card });
 
             return result(`「${title}」 카드를 만들었어요.`, { cards: board(), added: card }, { "sample-todo/size": cards.size });
         }
@@ -168,6 +175,7 @@ const call = async (request, extra) =>
             const card = { ...(cards.get(id) ?? { id, title: String(args.title ?? id) }), done: true };
 
             cards.set(id, card);
+            void events.emit("card.completed", { card });
 
             return result(`「${card.title}」 카드를 끝냈어요.`, { card });
         }
@@ -193,7 +201,7 @@ const call = async (request, extra) =>
 
 const mcpServer = () =>
 {
-    const server = new Server({ name: "sample-todo", version: "0.1.0" }, { capabilities: { tools: {}, resources: {} } });
+    const server = new Server({ name: "sample-todo", version: "0.1.0" }, { capabilities: { tools: {}, resources: {}, events: {} } });
 
     server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: TOOLS }));
     server.setRequestHandler(CallToolRequestSchema, call);
@@ -274,6 +282,16 @@ const httpServer = createServer(async (request, response) =>
     {
         if (url.pathname === "/mcp" && request.method === "POST")
         {
+            const body = await readBody(request);
+            const answer = typeof body?.method === "string" && body.method.startsWith("events/") ? await events.handle(body.method, body.params) : undefined;
+
+            if (answer !== undefined)
+            {
+                json(response, 200, { jsonrpc: "2.0", id: body.id, ...answer });
+
+                return;
+            }
+
             const server = mcpServer();
             const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
 
@@ -283,7 +301,7 @@ const httpServer = createServer(async (request, response) =>
                 void server.close();
             });
             await server.connect(transport);
-            await transport.handleRequest(request, response, await readBody(request));
+            await transport.handleRequest(request, response, body);
 
             return;
         }
@@ -307,6 +325,25 @@ const httpServer = createServer(async (request, response) =>
             const session = url.searchParams.get("session");
 
             json(response, 200, session === null ? { total: totalWebhooks, sessions: Object.fromEntries(sessions) } : { total: totalWebhooks, ...statsOf(session) });
+
+            return;
+        }
+
+        if (url.pathname === "/cards" && request.method === "POST")
+        {
+            const input = await readBody(request);
+            const title = String(input?.title ?? "").trim() || "이름 없는 카드";
+            const card = { id: slug(title), title, done: false };
+
+            cards.set(card.id, card);
+            json(response, 201, { card, deliveries: await events.emit("card.added", { card }) });
+
+            return;
+        }
+
+        if (url.pathname === "/subscriptions" && request.method === "GET")
+        {
+            json(response, 200, { subscriptions: events.list(), delivered: events.delivered });
 
             return;
         }
