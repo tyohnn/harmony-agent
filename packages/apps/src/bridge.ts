@@ -124,6 +124,33 @@ export const readAction = (data: unknown): HostAction | undefined =>
 export const nextMode = (requested: DisplayMode, accepted: ReadonlyArray<DisplayMode>, current: DisplayMode): DisplayMode =>
     accepted.length === 0 || accepted.includes(requested) ? requested : current;
 
+const modesIn = (value: unknown): ReadonlyArray<DisplayMode> => (Array.isArray(value) ? value.filter(isMode) : []);
+
+/**
+ * 화면이 받는다고 적은 표시 방식. MCP Apps 화면은 `ui/initialize` 의 `appCapabilities.availableDisplayModes` 로 적고, ChatGPT
+ * 화면은 리소스의 `_meta["openai/ui"].availableDisplayModes` 로 적는다. 앞의 것이 있으면 그것을 쓴다. 비었으면 적지 않은 것이다.
+ */
+export const acceptedModes = (fromInitialize: ReadonlyArray<DisplayMode> | undefined, resourceMeta: unknown): ReadonlyArray<DisplayMode> =>
+{
+    if (fromInitialize !== undefined && fromInitialize.length > 0)
+    {
+        return fromInitialize;
+    }
+
+    const openai = isRecord(resourceMeta) ? resourceMeta["openai/ui"] : undefined;
+
+    return modesIn(isRecord(openai) ? openai.availableDisplayModes : undefined);
+};
+
+/**
+ * 사람이 누르는 단추로 바꿀 수 있는 표시 방식(크게 보기 · 작은 창). 화면이 받는다고 적은 방식만 고른다.
+ *
+ * ⚠ 화면이 요청한 방식(`nextMode`)과 달리, 적지 않은 화면에는 아무 방식도 세우지 않는다. 화면이 스스로 요청한 방식은 그 화면이
+ *    받는 방식이지만, 사람의 단추는 화면이 받는지 모른다(MCP Apps 명세의 MUST NOT). 대화로 돌리기(`inline`)는 늘 된다.
+ */
+export const switchModes = (accepted: ReadonlyArray<DisplayMode>, current: DisplayMode): ReadonlyArray<DisplayMode> =>
+    accepted.filter((mode) => mode !== "inline" && mode !== current);
+
 export interface HostContextInput
 {
     readonly toolUseId: string;
