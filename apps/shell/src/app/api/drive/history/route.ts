@@ -1,0 +1,43 @@
+import { connection } from "next/server";
+
+import { driveFileHistory } from "@os-playground/kernel";
+
+import { authorLabel } from "@/lib/drive";
+
+import { NO_PATH, NO_SPACE, pathOf, spaceOf, UNREADABLE, WINDOW } from "../../_lib/drive";
+import { actorNames } from "../../_lib/people";
+
+/**
+ * 파일 하나의 내력(`?space=&path=`). 판마다 번호 · 동작 · 쓴 이 · 시각 · 그 판의 내용을 준다. 새 판이 맨 앞이다.
+ *
+ * ⚠ 판은 덧붙이기만 하므로 지운 판도 서고, 쓴 배포가 사라졌어도 판은 남는다.
+ */
+export async function GET(request: Request): Promise<Response>
+{
+    await connection();
+
+    const space = spaceOf(request);
+    const path = pathOf(request);
+
+    if (space === undefined)
+    {
+        return NO_SPACE();
+    }
+
+    if (path === null)
+    {
+        return NO_PATH();
+    }
+
+    const [versions, names] = await Promise.all([driveFileHistory(space, path, WINDOW), actorNames()]);
+
+    return versions === undefined
+        ? UNREADABLE()
+        : Response.json([...versions].sort((left, right) => right.version - left.version).map((version) => ({
+            version: version.version,
+            operation: version.operation,
+            content: version.content,
+            createdAt: version.createdAt,
+            by: authorLabel(version.author, names),
+        })));
+}

@@ -1,0 +1,22 @@
+import { LOCAL_USER, type DriveCaller, type SpaceScope } from "@os-playground/kernel";
+
+import { parseSpace } from "@/lib/drive";
+
+/**
+ * 드라이브 창구들이 함께 쓰는 것. 주소의 `?space=` 를 공간으로 읽고, 부른 이를 창의 사람으로 정한다.
+ *
+ * ⚠ **창이 부르는 드라이브는 늘 창의 사람(`LOCAL_USER`)의 자격이다.** 판정은 커널의 드라이브 API 가 하고, 여기서는 누가
+ *    불렀는지만 넘긴다. 세션은 커널 안에서 그 배포의 자격으로 부르므로 이 창구를 지나지 않는다.
+ */
+export const WINDOW: DriveCaller = { type: "user_actor", userId: LOCAL_USER.id };
+
+export const spaceOf = (request: Request): SpaceScope | undefined => parseSpace(new URL(request.url).searchParams.get("space"));
+
+export const pathOf = (request: Request): string | null => new URL(request.url).searchParams.get("path");
+
+export const NO_SPACE = (): Response => Response.json({ error: "공간을 골라 주세요." }, { status: 400 });
+
+export const NO_PATH = (): Response => Response.json({ error: "파일을 골라 주세요." }, { status: 400 });
+
+/** 읽지 못하는 공간은 없는 것으로 답한다. 공간이 있는지조차 알리지 않는다 */
+export const UNREADABLE = (): Response => Response.json({ error: "이 공간을 찾지 못했어요." }, { status: 404 });
