@@ -1,0 +1,56 @@
+import { describe, expect, it } from "vitest";
+
+import { decodeManifest, hasPermission, type AppManifest } from "./manifest";
+
+const sample = {
+    id: "sample-todo",
+    name: "할 일 카드",
+    server: { url: "http://127.0.0.1:3820/mcp" },
+    webhook: { url: "http://127.0.0.1:3820/webhooks", events: ["session.turn_finished", "app.tool_called"] },
+    permissions: ["conversation.read", "message.send"],
+};
+
+describe("앱 매니페스트", () =>
+{
+    it("MCP 서버 주소와 웹훅 구독과 권한을 갖춘 매니페스트를 읽는다", () =>
+    {
+        const result = decodeManifest(sample);
+
+        expect(result.ok).toBe(true);
+        expect(result.ok ? result.manifest.webhook?.events : []).toEqual(["session.turn_finished", "app.tool_called"]);
+    });
+
+    it("웹훅이 없어도 앱이 선다. 화면과 도구만 쓰는 앱이다", () =>
+    {
+        const { webhook: _webhook, ...rest } = sample;
+
+        expect(decodeManifest(rest).ok).toBe(true);
+    });
+
+    it("모르는 웹훅 종류나 모르는 권한이 있으면 읽지 않는다", () =>
+    {
+        expect(decodeManifest({ ...sample, webhook: { url: sample.webhook.url, events: ["PreToolUse"] } }).ok).toBe(false);
+        expect(decodeManifest({ ...sample, permissions: ["everything"] }).ok).toBe(false);
+    });
+
+    it("앱 번호는 MCP 도구 이름(mcp__<번호>__<도구>)에 그대로 들어가므로 소문자 · 숫자 · 하이픈만 받는다", () =>
+    {
+        expect(decodeManifest({ ...sample, id: "Sample_Todo" })).toEqual({ ok: false, reason: "앱 번호는 영문 소문자로 시작하고 소문자 · 숫자 · 하이픈만 써요." });
+        expect(decodeManifest({ ...sample, id: "a" }).ok).toBe(false);
+    });
+
+    it("서버와 웹훅의 주소는 http 나 https 여야 한다", () =>
+    {
+        expect(decodeManifest({ ...sample, server: { url: "file:///etc/passwd" } })).toEqual({ ok: false, reason: "서버 주소는 http 나 https 로 시작해야 해요." });
+        expect(decodeManifest({ ...sample, webhook: { url: "javascript:alert(1)", events: [] } }).ok).toBe(false);
+    });
+
+    it("권한은 매니페스트에 적힌 것만 있다", () =>
+    {
+        const result = decodeManifest(sample);
+        const manifest: AppManifest | undefined = result.ok ? result.manifest : undefined;
+
+        expect(manifest !== undefined && hasPermission(manifest, "message.send")).toBe(true);
+        expect(manifest !== undefined && hasPermission(manifest, "context.add")).toBe(false);
+    });
+});
