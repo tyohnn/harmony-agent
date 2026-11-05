@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { canRead, canWrite, DRIVE_FILE_LIMIT, fitsDrive, readableSpaces, validDrivePath, type Roster, type SpaceScope } from "./drive";
+import { bodyMediaType, bodySize, canRead, canWrite, DRIVE_FILE_LIMIT, fitsDrive, readableSpaces, sameBody, validDrivePath, type DriveBody, type Roster, type SpaceScope } from "./drive";
 import type { Actor, Team } from "./team";
 import { canSeeChannel } from "./visibility";
 
@@ -208,9 +208,30 @@ describe("드라이브 파일", () =>
         expect(validDrivePath("a//b.md")).toBe(false);
     });
 
-    it("파일 하나는 1MB 까지다. v0 은 내용을 표에 그대로 둔다", () =>
+    it("파일 하나는 4MB 까지다. 바이트는 바이트 저장소에 두고, 창의 서버 함수가 받는 본문(4.5MB) 안에 든다", () =>
     {
         expect(fitsDrive("가".repeat(Math.floor(DRIVE_FILE_LIMIT / 3)))).toBe(true);
         expect(fitsDrive("가".repeat(Math.floor(DRIVE_FILE_LIMIT / 3) + 1))).toBe(false);
+    });
+});
+
+describe("판의 몸", () =>
+{
+    const stored = (sha256: string, mediaType: string = "text/markdown"): DriveBody => ({ kind: "stored", blob: { key: "k", size: 3, sha256, mediaType } });
+
+    it("옮긴 몸은 바이트의 자리에서, 옮기기 전의 몸은 글에서 크기와 형식을 읽는다", () =>
+    {
+        expect(bodySize(stored("a"))).toBe(3);
+        expect(bodySize({ kind: "inline", text: "가" })).toBe(3);
+        expect(bodyMediaType(stored("a", "image/png"), "a.md")).toBe("image/png");
+        expect(bodyMediaType({ kind: "inline", text: "가" }, "a.csv")).toBe("text/csv");
+    });
+
+    it("같은 몸은 해시와 형식이 같은 것이고, 열쇠가 달라도 같다. 옮긴 몸과 옮기기 전의 몸은 같다고 하지 않는다", () =>
+    {
+        expect(sameBody(stored("a"), { kind: "stored", blob: { key: "다른 열쇠", size: 3, sha256: "a", mediaType: "text/markdown" } })).toBe(true);
+        expect(sameBody(stored("a"), stored("a", "text/plain"))).toBe(false);
+        expect(sameBody(stored("a"), { kind: "inline", text: "a" })).toBe(false);
+        expect(sameBody({ kind: "inline", text: "a" }, { kind: "inline", text: "a" })).toBe(true);
     });
 });

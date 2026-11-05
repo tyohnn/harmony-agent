@@ -3,7 +3,7 @@ import { Schema } from "effect";
 
 import { parseCron, validTimezone } from "./cron";
 import { AgentConfig, sameJson, type UpdateOutcome } from "./definition";
-import { fitsDrive, validDrivePath } from "./drive";
+import { fitsText, validDrivePath } from "./drive";
 
 /**
  * 팀 템플릿(11단계). 다른 조직이 넣어 바로 도는 팀을 얻는 단위다
@@ -299,7 +299,7 @@ const fileIssues = (files: ReadonlyArray<SkeletonFile>, prefix: string): Readonl
             return [{ kind: "invalid_path", at }];
         }
 
-        return repeated(file.path) ? [{ kind: "duplicate_path", at }] : fitsDrive(file.content) ? [] : [{ kind: "too_large", at }];
+        return repeated(file.path) ? [{ kind: "duplicate_path", at }] : fitsText(file.content) ? [] : [{ kind: "too_large", at }];
     });
 };
 

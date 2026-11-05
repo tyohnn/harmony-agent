@@ -20,7 +20,8 @@ import type { ChannelMessage, ChannelScope, ThreadClosure } from "./channel";
 import type { Computer, NewComputer } from "./computer";
 import type { Agent, AgentConfig, AgentVersion } from "./definition";
 import type { DeploymentRun, DeploymentStatus, HookTarget, NewRun, PausedReason, RunOutcome } from "./deployment";
-import type { DriveEntry, DriveFile, DriveSpace, FileAuthor, FileVersion, SpaceScope } from "./drive";
+import type { DriveEntry, DriveFile, DriveSpace, FileAuthor, FileVersion, InlineVersion, SpaceScope } from "./drive";
+import type { DriveBlob } from "./drive-bytes";
 import type { CloudConfig, ComputerSpec, Environment, EnvironmentDraft } from "./environment";
 import type { LocalAccount, Membership } from "./identity";
 import type { NewNotification, Notification } from "./inbox";
@@ -281,17 +282,30 @@ export interface Store
     getSpace(tenantId: string, scope: SpaceScope): Promise<DriveSpace | undefined>;
     /** 공간의 지금 파일. 경로 차례이고 내용은 싣지 않는다 */
     listDriveFiles(tenantId: string, spaceId: string): Promise<ReadonlyArray<DriveEntry>>;
+    /** 지금 파일 한 줄. 내용 대신 몸(바이트의 자리, 옮기기 전의 판이면 그 글)을 든다 */
     readDriveFile(tenantId: string, spaceId: string, path: string): Promise<DriveFile | undefined>;
     /**
-     * 쓰거나(`content`) 지운다(`null`). 판 번호가 하나 오른 판을 돌려준다. 바뀐 것이 없으면 `unchanged`, 기준 판(`baseVersion`,
-     * 처음 쓰는 파일은 0)이 지금 판과 다르면 같은 내용이어도 `conflict`, 그 테넌트에 없는 공간이면 `undefined` 다.
+     * 쓰거나(바이트의 자리 `blob`) 지운다(`null`). 판 번호가 하나 오른 판을 돌려준다. 바뀐 것이 없으면(같은 해시와 형식) `unchanged`,
+     * 기준 판(`baseVersion`, 처음 쓰는 파일은 0)이 지금 판과 다르면 같은 내용이어도 `conflict`, 그 테넌트에 없는 공간이면 `undefined` 다.
+     *
+     * ⚠ 바이트는 커널이 바이트 저장소에 먼저 두고 그 자리를 넘긴다. 장부는 바이트를 보지 않는다.
+     * ⚠ 파일의 번호(`fileId`)는 그 경로에 판이 하나도 없을 때만 쓴다. 판이 있으면(지운 뒤에 다시 써도) 있던 번호를 이어 쓴다.
      */
     writeDriveFile(
         tenantId: string,
         spaceId: string,
-        change: { readonly id: string; readonly path: string; readonly content: string | null; readonly author: FileAuthor; readonly now: string; readonly baseVersion?: number },
+        change: { readonly id: string; readonly fileId: string; readonly path: string; readonly blob: DriveBlob | null; readonly author: FileAuthor; readonly now: string; readonly baseVersion?: number },
     ): Promise<FileVersion | "unchanged" | "conflict" | undefined>;
     driveFileVersions(tenantId: string, spaceId: string, path: string): Promise<ReadonlyArray<FileVersion>>;
+    /**
+     * 옮기기 전의 판(`inline`) 하나를 바이트 저장소로 옮긴 자리(`stored`)로 바꾼다. 그 판이 지금 파일이면 지금 파일의 줄도 함께 바꾼다.
+     * 바꿨으면 `true`, 이미 옮겼거나 없는 판이면 `false` 다.
+     *
+     * ⚠ 판의 다른 칸(번호 · 동작 · 쓴 이 · 때)은 그대로다. 덧붙이기만 하는 판에서 고칠 수 있는 것은 이 한 가지뿐이다.
+     */
+    moveDriveVersion(tenantId: string, spaceId: string, versionId: string, blob: DriveBlob): Promise<boolean>;
+    /** 그 조직에서 아직 옮기지 않은 판. 오래된 차례로 `limit` 개까지다. 옮기는 스크립트가 쓴다 */
+    listInlineDriveVersions(tenantId: string, limit: number): Promise<ReadonlyArray<InlineVersion>>;
 
     createAgent(tenantId: string, agent: { readonly id: string; readonly config: AgentConfig; readonly now: string }): Promise<Agent>;
     /** 바꾸면 새 버전을, 바뀐 것이 없으면 지금을, 버전이 어긋나면 `conflict` 를 돌려준다 */

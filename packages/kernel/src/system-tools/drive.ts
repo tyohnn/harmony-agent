@@ -65,11 +65,15 @@ const NO_FILE = "그 파일을 찾지 못했어요. 없는 파일이거나 이 �
 const DENIED = "이 공간에는 쓸 수 없어요. 읽기만 할 수 있는 공간이에요. drive_list 를 공간 없이 불러 writable 이 true 인 공간을 고르세요.";
 export const WIDER_SPACE = "이 공간은 지금 대화보다 보는 사람이 많아서 여기서는 쓸 수 없어요. 이 대화의 채널 공간에 쓰거나, 그 공간의 채널에서 다시 부탁해 주세요.";
 const CONFLICT = "그 사이 다른 이가 이 파일을 고쳤어요. drive_read 로 지금 판을 읽고, 그 판 번호를 baseVersion 으로 주어 다시 쓰세요.";
-const INVALID = "쓸 수 없는 경로이거나 1MB 를 넘는 내용이에요. 경로는 공간 안의 상대 경로(`..` 없이)로 적어 주세요.";
+const INVALID = "쓸 수 없는 경로이거나 4MB 를 넘는 내용이에요. 경로는 공간 안의 상대 경로(`..` 없이)로 적어 주세요.";
+
+/** 글로 넘기지 못하는 파일의 안내. 받을 길은 사람의 드라이브 화면이다 */
+const notText = (mediaType: string, size: number): string =>
+    `글로 읽을 수 없는 파일이에요(${mediaType}, ${size}바이트). 그림 · PDF 같은 파일이거나 1MB 를 넘는 글이에요. 사람은 드라이브 화면에서 이 파일을 열거나 받을 수 있어요.`;
 
 export const driveList = defineTool({
     name: "drive.list",
-    description: "조직 드라이브를 본다. space 를 비우면 이 에이전트가 읽을 수 있는 공간(번호 · 이름 · 쓸 수 있는지)을, space 를 주면 그 공간의 지금 파일(경로 · 판 · 바이트 수 · 고친 시각)을 돌려준다. 내용은 싣지 않는다.",
+    description: "조직 드라이브를 본다. space 를 비우면 이 에이전트가 읽을 수 있는 공간(번호 · 이름 · 쓸 수 있는지)을, space 를 주면 그 공간의 지금 파일(경로 · 판 · 바이트 수 · 형식 · 고친 시각)을 돌려준다. 내용은 싣지 않는다.",
     input: Schema.Struct({ space: Schema.optionalKey(space) }),
     access: "deployment",
     readOnly: true,
@@ -86,13 +90,13 @@ export const driveList = defineTool({
 
         return files === undefined
             ? fail(NO_SPACE)
-            : ok({ space: input.space, files: files.map((file) => ({ path: file.path, version: file.version, size: file.size, updatedAt: file.updatedAt })) });
+            : ok({ space: input.space, files: files.map((file) => ({ path: file.path, version: file.version, size: file.size, mediaType: file.mediaType, updatedAt: file.updatedAt })) });
     },
 });
 
 export const driveRead = defineTool({
     name: "drive.read",
-    description: "드라이브의 파일 하나를 읽는다. 지금 내용과 판 번호를 돌려준다. 고쳐 쓸 때는 이 판 번호를 drive_write 의 baseVersion 으로 준다.",
+    description: "드라이브의 파일 하나를 읽는다. 글 파일이면 지금 내용과 판 번호를, 그림 · PDF 처럼 글이 아닌 파일(이나 1MB 를 넘는 글)이면 내용 없이 판 번호 · 형식 · 바이트 수와 받을 길을 돌려준다. 고쳐 쓸 때는 이 판 번호를 drive_write 의 baseVersion 으로 준다.",
     input: Schema.Struct({ space, path }),
     access: "deployment",
     readOnly: true,
@@ -100,8 +104,13 @@ export const driveRead = defineTool({
     {
         const file = await readDriveFile(scopeOf(input.space), input.path, bySession(caller), config);
 
-        return file === undefined
-            ? fail(NO_FILE)
+        if (file === undefined)
+        {
+            return fail(NO_FILE);
+        }
+
+        return file.content === null
+            ? ok({ space: input.space, path: file.path, version: file.version, mediaType: file.mediaType, size: file.size, content: null, note: notText(file.mediaType, file.size), updatedAt: file.updatedAt })
             : ok({ space: input.space, path: file.path, version: file.version, content: file.content, updatedAt: file.updatedAt });
     },
 });
@@ -112,7 +121,7 @@ export const driveWrite = defineTool({
     input: Schema.Struct({
         space,
         path,
-        content: Schema.String.annotate({ description: "파일의 새 내용 전체. 1MB 까지다" }),
+        content: Schema.String.annotate({ description: "파일의 새 내용 전체(글). 4MB 까지다" }),
         baseVersion: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)).annotate({ description: "읽은 판 번호. 새 파일은 0" })),
     }),
     access: "deployment",

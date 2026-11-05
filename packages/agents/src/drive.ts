@@ -1,6 +1,7 @@
 import { Schema } from "effect";
 
 import type { ChannelScope } from "./channel";
+import { DRIVE_FILE_LIMIT, DRIVE_TEXT_LIMIT, mediaTypeOf, type DriveBlob } from "./drive-bytes";
 import { validMemoryPath } from "./memory";
 import { inOrg, isOrgOwner, type Actor, type Roster } from "./team";
 import { isChannelMember, seesChannel } from "./visibility";
@@ -41,44 +42,90 @@ export type FileAuthor =
     | { readonly type: "user_actor"; readonly userId: string }
     | { readonly type: "app_actor"; readonly appId: string };
 
+/**
+ * 판의 몸. 바이트 저장소로 옮긴 판은 바이트의 자리(`stored`)를, 옮기기 전의 판(v0 에 글로 표에 둔 것)은 그 글(`inline`)을 든다.
+ *
+ * ⚠ 새로 쓰는 판은 늘 `stored` 다. `inline` 은 처음 읽힐 때나 옮기는 스크립트가 돌 때 `stored` 로 바뀌고(`moveDriveVersion`), 바뀌는
+ *    동안에도 그 글로 그대로 읽힌다.
+ */
+export type DriveBody =
+    | { readonly kind: "stored"; readonly blob: DriveBlob }
+    | { readonly kind: "inline"; readonly text: string };
+
 /** 공간의 목록에 서는 한 줄. 내용은 싣지 않는다 */
 export interface DriveEntry
 {
     readonly spaceId: string;
+    /**
+     * 파일의 번호. 처음 쓸 때 서고, 고치거나 지웠다 다시 써도 같은 경로에서는 그대로다. 경로를 바꾸는 연산이 서면 번호가 파일을 따라가고,
+     * 공유 같은 다른 표는 경로가 아니라 이 번호를 가리킨다. 바이트 저장소의 객체 열쇠에도 이 번호가 들어간다
+     */
+    readonly fileId: string;
     readonly path: string;
     readonly version: number;
     /** 바이트 수 */
     readonly size: number;
+    /** 미디어 형식. 옮기기 전의 판은 경로의 확장자로 고른 글의 형식이다 */
+    readonly mediaType: string;
     readonly author: FileAuthor;
     readonly updatedAt: string;
 }
 
+/** 장부의 지금 파일 한 줄. 내용 대신 몸(`body`)을 든다. 바이트를 읽는 일은 커널의 드라이브 API 가 바이트 저장소에서 한다 */
 export interface DriveFile extends DriveEntry
 {
-    readonly content: string;
+    readonly body: DriveBody;
 }
 
 export interface FileVersion
 {
     readonly id: string;
     readonly spaceId: string;
+    readonly fileId: string;
     readonly path: string;
     readonly version: number;
     readonly operation: "created" | "modified" | "deleted";
-    readonly content: string | null;
+    /** 지운 판은 `null` 이다 */
+    readonly body: DriveBody | null;
     readonly author: FileAuthor;
     readonly createdAt: string;
 }
 
-/** v0 은 내용을 표에 그대로 둔다. 큰 결과물(그림 · PDF)은 객체 저장소로 옮기고 표에는 판만 남긴다 */
-export const DRIVE_FILE_LIMIT = 1024 * 1024;
+/** 옮기기 전의 판(`inline`) 하나. 옮기는 스크립트와 처음 읽을 때의 옮기기가 이것을 바이트 저장소에 둔다 */
+export interface InlineVersion
+{
+    readonly id: string;
+    readonly spaceId: string;
+    readonly fileId: string;
+    readonly path: string;
+    readonly version: number;
+    readonly text: string;
+}
+
+export { DRIVE_FILE_LIMIT, DRIVE_TEXT_LIMIT } from "./drive-bytes";
 
 /** 공간 안의 경로로 쓸 수 있는지. 메모리와 같은 규칙이다: 상대 경로이고, 나가지 않고, 빈 조각이 없어야 한다 */
 export const validDrivePath = (path: string): boolean => validMemoryPath(path);
 
 export const byteSize = (content: string): number => new TextEncoder().encode(content).length;
 
+/** 글 하나가 파일 하나의 상한(`DRIVE_FILE_LIMIT`) 안인가 */
 export const fitsDrive = (content: string): boolean => byteSize(content) <= DRIVE_FILE_LIMIT;
+
+/** 글 하나가 글로 주고받는 상한(`DRIVE_TEXT_LIMIT`, 1MB) 안인가. 팀 템플릿의 틀처럼 글로만 받는 자리가 쓴다 */
+export const fitsText = (content: string): boolean => byteSize(content) <= DRIVE_TEXT_LIMIT;
+
+/** 몸의 바이트 수 */
+export const bodySize = (body: DriveBody): number => (body.kind === "stored" ? body.blob.size : byteSize(body.text));
+
+/** 몸의 미디어 형식. 옮기기 전의 판은 경로의 확장자로 고른 글의 형식이다 */
+export const bodyMediaType = (body: DriveBody, path: string): string => (body.kind === "stored" ? body.blob.mediaType : mediaTypeOf(path));
+
+/** 두 몸이 같은 바이트와 형식인가. 옮기기 전의 판은 글끼리만 견준다(해시를 셈하지 않는 장부도 같은 답을 내게) */
+export const sameBody = (left: DriveBody, right: DriveBody): boolean =>
+    left.kind === "stored" && right.kind === "stored"
+        ? left.blob.sha256 === right.blob.sha256 && left.blob.mediaType === right.blob.mediaType
+        : left.kind === "inline" && right.kind === "inline" && left.text === right.text;
 
 export const sameScope = (left: SpaceScope, right: SpaceScope): boolean =>
 {

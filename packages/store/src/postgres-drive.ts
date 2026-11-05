@@ -1,4 +1,4 @@
-import type { DriveEntry, DriveFile, DriveSpace, FileAuthor, FileVersion, SpaceScope, Store } from "@os-playground/agents";
+import { mediaTypeOf, type DriveBlob, type DriveBody, type DriveEntry, type DriveFile, type DriveSpace, type FileAuthor, type FileVersion, type SpaceScope, type Store } from "@os-playground/agents";
 
 import { iso, type Database } from "./postgres-db";
 
@@ -7,6 +7,8 @@ import { iso, type Database } from "./postgres-db";
  *
  * ⚠ 쓰기는 한 트랜잭션이고 공간 행을 `for update` 로 잡는다. 같은 공간에 동시에 쓰는 둘이 같은 판 번호를 받지 않는다.
  * ⚠ 판 번호는 그 경로에 쌓인 판의 가장 큰 번호 다음이다. 지운 것도 판 하나라서 다시 쓰면 번호가 이어진다.
+ * ⚠ 줄은 바이트 대신 그 자리(`blob_key` · `size` · `sha256` · `media_type`)를 든다. 옮기기 전의 줄은 글(`content`)을 들고 있고, 그 글로 읽힌다
+ *    (`20261105970000_drive_bytes.sql`). 같은 내용인지는 해시와 형식으로 잰다.
  */
 interface SpaceRow
 {
@@ -18,32 +20,55 @@ interface SpaceRow
     created_at: Date;
 }
 
+/** 몸의 칸. 옮긴 줄은 자리의 넷을, 옮기기 전의 줄은 글을, 지운 판은 아무것도 들지 않는다 */
+interface BodyRow
+{
+    content: string | null;
+    blob_key: string | null;
+    size: number | null;
+    sha256: string | null;
+    media_type: string | null;
+}
+
 interface EntryRow
 {
     space_id: string;
+    file_id: string;
     path: string;
     version: number;
     size: number;
+    media_type: string | null;
     author: FileAuthor;
     updated_at: Date;
 }
 
-interface FileRow extends EntryRow
-{
-    content: string;
-}
+type FileRow = Omit<EntryRow, "size" | "media_type"> & BodyRow & { entry_size: number };
 
-interface VersionRow
+interface VersionRow extends BodyRow
 {
     id: string;
     space_id: string;
+    file_id: string;
     path: string;
     version: number;
     operation: FileVersion["operation"];
-    content: string | null;
     author: FileAuthor;
     created_at: Date;
 }
+
+const toBody = (row: BodyRow): DriveBody | null =>
+{
+    if (row.blob_key !== null)
+    {
+        return { kind: "stored", blob: { key: row.blob_key, size: row.size ?? 0, sha256: row.sha256 ?? "", mediaType: row.media_type ?? "application/octet-stream" } };
+    }
+
+    return row.content === null ? null : { kind: "inline", text: row.content };
+};
+
+/** 자리를 질의의 칸 넷으로. 지울 때는 모두 비운다 */
+const blobValues = (blob: DriveBlob | null): readonly [string | null, number | null, string | null, string | null] =>
+    blob === null ? [null, null, null, null] : [blob.key, blob.size, blob.sha256, blob.mediaType];
 
 const toScope = (row: SpaceRow): SpaceScope =>
 {
@@ -60,9 +85,11 @@ const toScope = (row: SpaceRow): SpaceScope =>
 
 const toSpace = (row: SpaceRow): DriveSpace => ({ id: row.id, tenantId: row.tenant_id, scope: toScope(row), createdAt: iso(row.created_at) });
 
-const toEntry = (row: EntryRow): DriveEntry => ({ spaceId: row.space_id, path: row.path, version: row.version, size: row.size, author: row.author, updatedAt: iso(row.updated_at) });
+const toEntry = (row: EntryRow): DriveEntry =>
+    ({ spaceId: row.space_id, fileId: row.file_id, path: row.path, version: row.version, size: row.size, mediaType: row.media_type ?? mediaTypeOf(row.path), author: row.author, updatedAt: iso(row.updated_at) });
 
-const toVersion = (row: VersionRow): FileVersion => ({ id: row.id, spaceId: row.space_id, path: row.path, version: row.version, operation: row.operation, content: row.content, author: row.author, createdAt: iso(row.created_at) });
+const toVersion = (row: VersionRow): FileVersion =>
+    ({ id: row.id, spaceId: row.space_id, fileId: row.file_id, path: row.path, version: row.version, operation: row.operation, body: toBody(row), author: row.author, createdAt: iso(row.created_at) });
 
 /** 범위를 질의의 칸 셋(`kind` · `team_id` · `project_id`)으로 */
 const scopeValues = (scope: SpaceScope): readonly [string, string | null, string | null] =>
@@ -80,9 +107,11 @@ const scopeValues = (scope: SpaceScope): readonly [string, string | null, string
 
 const SPACE_BY_SCOPE = "select * from os.drive_space where tenant_id = $1 and kind = $2 and team_id is not distinct from $3::uuid and project_id is not distinct from $4::uuid";
 
-const ENTRY_COLUMNS = "space_id, path, version, octet_length(content)::integer as size, author, updated_at";
+const ENTRY_COLUMNS = "space_id, file_id, path, version, coalesce(size, octet_length(content))::integer as size, media_type, author, updated_at";
 
-export type DriveLedger = Pick<Store, "ensureSpace" | "getSpace" | "listDriveFiles" | "readDriveFile" | "writeDriveFile" | "driveFileVersions">;
+const FILE_COLUMNS = "space_id, file_id, path, version, coalesce(size, octet_length(content))::integer as entry_size, content, blob_key, size, sha256, media_type, author, updated_at";
+
+export type DriveLedger = Pick<Store, "ensureSpace" | "getSpace" | "listDriveFiles" | "readDriveFile" | "writeDriveFile" | "driveFileVersions" | "moveDriveVersion" | "listInlineDriveVersions">;
 
 export const postgresDrive = ({ rows, transaction }: Database): DriveLedger =>
 {
@@ -115,9 +144,12 @@ export const postgresDrive = ({ rows, transaction }: Database): DriveLedger =>
             (await rows<EntryRow>(`select ${ENTRY_COLUMNS} from os.drive_file where tenant_id = $1 and space_id = $2 order by path collate "C"`, [tenantId, spaceId])).map(toEntry),
         readDriveFile: async (tenantId, spaceId, path) =>
         {
-            const [row] = await rows<FileRow>(`select ${ENTRY_COLUMNS}, content from os.drive_file where tenant_id = $1 and space_id = $2 and path = $3`, [tenantId, spaceId, path]);
+            const [row] = await rows<FileRow>(`select ${FILE_COLUMNS} from os.drive_file where tenant_id = $1 and space_id = $2 and path = $3`, [tenantId, spaceId, path]);
+            const body = row === undefined ? null : toBody(row);
 
-            return row === undefined ? undefined : ({ ...toEntry(row), content: row.content } satisfies DriveFile);
+            return row === undefined || body === null
+                ? undefined
+                : ({ ...toEntry({ ...row, size: row.entry_size }), body } satisfies DriveFile);
         },
         writeDriveFile: async (tenantId, spaceId, change) => transaction(async (client) =>
         {
@@ -128,44 +160,81 @@ export const postgresDrive = ({ rows, transaction }: Database): DriveLedger =>
                 return undefined;
             }
 
-            const before = (await client.query<{ content: string }>("select content from os.drive_file where space_id = $1 and path = $2", [spaceId, change.path])).rows[0];
-            const last = (await client.query<{ version: number }>("select coalesce(max(version), 0)::integer as version from os.drive_file_version where space_id = $1 and path = $2", [spaceId, change.path])).rows[0]?.version ?? 0;
+            const before = (await client.query<BodyRow>("select content, blob_key, size, sha256, media_type from os.drive_file where space_id = $1 and path = $2", [spaceId, change.path])).rows[0];
+            const last = (await client.query<{ version: number; file_id: string | null }>(
+                "select coalesce(max(version), 0)::integer as version, (array_agg(file_id order by version desc))[1] as file_id from os.drive_file_version where space_id = $1 and path = $2",
+                [spaceId, change.path],
+            )).rows[0];
+            const current = last?.version ?? 0;
+            const fileId = last?.file_id ?? change.fileId;
 
-            if (change.baseVersion !== undefined && change.baseVersion !== last)
+            if (change.baseVersion !== undefined && change.baseVersion !== current)
             {
                 return "conflict" as const;
             }
 
-            if ((before === undefined && change.content === null) || before?.content === change.content)
+            const same = before !== undefined && change.blob !== null && before.blob_key !== null && before.sha256 === change.blob.sha256 && before.media_type === change.blob.mediaType;
+
+            if ((before === undefined && change.blob === null) || same)
             {
                 return "unchanged" as const;
             }
 
-            const version = last + 1;
+            const version = current + 1;
             const author = JSON.stringify(change.author);
+            const blob = blobValues(change.blob);
 
-            if (change.content === null)
+            if (change.blob === null)
             {
                 await client.query("delete from os.drive_file where space_id = $1 and path = $2", [spaceId, change.path]);
             }
             else
             {
                 await client.query(
-                    `insert into os.drive_file (space_id, tenant_id, path, content, version, author, updated_at) values ($1, $2, $3, $4, $5, $6, $7)
-                     on conflict (space_id, path) do update set content = excluded.content, version = excluded.version, author = excluded.author, updated_at = excluded.updated_at`,
-                    [spaceId, tenantId, change.path, change.content, version, author, change.now],
+                    `insert into os.drive_file (space_id, tenant_id, file_id, path, content, blob_key, size, sha256, media_type, version, author, updated_at) values ($1, $2, $3, $4, null, $5, $6, $7, $8, $9, $10, $11)
+                     on conflict (space_id, path) do update set content = null, blob_key = excluded.blob_key, size = excluded.size, sha256 = excluded.sha256, media_type = excluded.media_type,
+                         version = excluded.version, author = excluded.author, updated_at = excluded.updated_at`,
+                    [spaceId, tenantId, fileId, change.path, ...blob, version, author, change.now],
                 );
             }
 
-            const operation: FileVersion["operation"] = change.content === null ? "deleted" : before === undefined ? "created" : "modified";
+            const operation: FileVersion["operation"] = change.blob === null ? "deleted" : before === undefined ? "created" : "modified";
             const row = (await client.query<VersionRow>(
-                "insert into os.drive_file_version (id, space_id, tenant_id, path, version, operation, content, author, created_at) values ($1, $2, $3, $4, $5, $6, $7, $8, $9) returning *",
-                [change.id, spaceId, tenantId, change.path, version, operation, change.content, author, change.now],
+                `insert into os.drive_file_version (id, space_id, tenant_id, file_id, path, version, operation, content, blob_key, size, sha256, media_type, author, created_at)
+                 values ($1, $2, $3, $4, $5, $6, $7, null, $8, $9, $10, $11, $12, $13) returning *`,
+                [change.id, spaceId, tenantId, fileId, change.path, version, operation, ...blob, author, change.now],
             )).rows[0];
 
             return row === undefined ? undefined : toVersion(row);
         }),
         driveFileVersions: async (tenantId, spaceId, path) =>
             (await rows<VersionRow>("select * from os.drive_file_version where tenant_id = $1 and space_id = $2 and path = $3 order by version", [tenantId, spaceId, path])).map(toVersion),
+        moveDriveVersion: async (tenantId, spaceId, versionId, blob) => transaction(async (client) =>
+        {
+            // ⚠ 판의 줄을 바꾸는 것은 트리거(os.drive_version_move_only)가 받는 「글 → 자리」 하나뿐이다. 이미 옮긴 줄은 고르지 않는다
+            const moved = (await client.query<{ path: string; version: number }>(
+                `update os.drive_file_version set content = null, blob_key = $4, size = $5, sha256 = $6, media_type = $7
+                 where tenant_id = $1 and space_id = $2 and id = $3 and content is not null and blob_key is null returning path, version`,
+                [tenantId, spaceId, versionId, ...blobValues(blob)],
+            )).rows[0];
+
+            if (moved === undefined)
+            {
+                return false;
+            }
+
+            await client.query(
+                `update os.drive_file set content = null, blob_key = $5, size = $6, sha256 = $7, media_type = $8
+                 where tenant_id = $1 and space_id = $2 and path = $3 and version = $4 and content is not null`,
+                [tenantId, spaceId, moved.path, moved.version, ...blobValues(blob)],
+            );
+
+            return true;
+        }),
+        listInlineDriveVersions: async (tenantId, limit) =>
+            (await rows<VersionRow>(
+                "select * from os.drive_file_version where tenant_id = $1 and content is not null order by created_at, id limit $2",
+                [tenantId, Math.max(0, Math.floor(limit))],
+            )).map((row) => ({ id: row.id, spaceId: row.space_id, fileId: row.file_id, path: row.path, version: row.version, text: row.content ?? "" })),
     };
 };

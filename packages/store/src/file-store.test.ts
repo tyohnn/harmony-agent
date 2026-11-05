@@ -119,4 +119,31 @@ describe("파일 장부", () =>
         expect(await fileStore(dir).getInstance(tenantId, instance.id)).toMatchObject({ name: "지난 배포", status: "active", hookTarget: "new_session" });
         expect(await fileStore(dir).listRuns(tenantId, instance.id)).toEqual([]);
     });
+    it("바이트 저장소 전에 쓴 장부의 드라이브 파일과 판은 옮기기 전의 글로 읽히고 경로마다 늘 같은 파일 번호를 받으며, 옮기면 다시 열어도 옮긴 자리로 읽힌다", async () =>
+    {
+        const dir = mkdtempSync(join(scratch, "drive-"));
+        const tenantId = "00000000-0000-4000-8000-0000000000ad";
+        const spaceId = "55555555-5555-4555-8555-555555555555";
+        const author = { type: "user_actor", userId: "u" };
+        const v1 = { id: "66666666-6666-4666-8666-666666666661", spaceId, path: "가이드.md", version: 1, operation: "created", content: "첫 판", author, createdAt: "2026-11-05T00:01:00.000Z" };
+        const v2 = { id: "66666666-6666-4666-8666-666666666662", spaceId, path: "가이드.md", version: 2, operation: "deleted", content: null, author, createdAt: "2026-11-05T00:02:00.000Z" };
+        const v3 = { id: "66666666-6666-4666-8666-666666666663", spaceId, path: "가이드.md", version: 3, operation: "created", content: "다시 쓴 판", author, createdAt: "2026-11-05T00:03:00.000Z" };
+        const file = { spaceId, path: "가이드.md", content: "다시 쓴 판", version: 3, size: 14, author, updatedAt: "2026-11-05T00:03:00.000Z" };
+        const blob = { key: `drive/${tenantId}/${spaceId}/${"a".repeat(64)}/${v3.id}`, size: 14, sha256: "b".repeat(64), mediaType: "text/markdown" };
+
+        writeFileSync(join(dir, "ledger.json"), JSON.stringify({
+            tenants: {}, sessions: {}, projects: {}, agents: {}, versions: {}, instances: {}, memoryStores: {}, memories: {}, memoryLog: {},
+            spaces: { [spaceId]: { id: spaceId, tenantId, scope: { kind: "org" }, createdAt: "2026-11-05T00:00:00.000Z" } },
+            driveFiles: { [spaceId]: { "가이드.md": file } },
+            driveLog: { [spaceId]: [v1, v2, v3] },
+        }));
+
+        expect(await fileStore(dir).readDriveFile(tenantId, spaceId, "가이드.md")).toMatchObject({ version: 3, size: 14, mediaType: "text/markdown", body: { kind: "inline", text: "다시 쓴 판" } });
+        expect((await fileStore(dir).driveFileVersions(tenantId, spaceId, "가이드.md")).map((version) => version.body)).toEqual([{ kind: "inline", text: "첫 판" }, null, { kind: "inline", text: "다시 쓴 판" }]);
+        expect((await fileStore(dir).listInlineDriveVersions(tenantId, 10)).map((version) => version.id)).toEqual([v1.id, v3.id]);
+        expect(new Set([(await fileStore(dir).readDriveFile(tenantId, spaceId, "가이드.md"))?.fileId, ...(await fileStore(dir).driveFileVersions(tenantId, spaceId, "가이드.md")).map((version) => version.fileId)]).size).toBe(1);
+        expect(await fileStore(dir).moveDriveVersion(tenantId, spaceId, v3.id, blob)).toBe(true);
+        expect(await fileStore(dir).readDriveFile(tenantId, spaceId, "가이드.md")).toMatchObject({ body: { kind: "stored", blob } });
+        expect((await fileStore(dir).listInlineDriveVersions(tenantId, 10)).map((version) => version.id)).toEqual([v1.id]);
+    });
 });

@@ -1,13 +1,14 @@
-import { byteSize, sameScope, type DriveFile, type DriveSpace, type FileVersion, type SpaceScope } from "./drive";
+import { sameBody, sameScope, type DriveBody, type DriveFile, type DriveSpace, type FileVersion, type SpaceScope } from "./drive";
 import { ofTenant, type LedgerState } from "./ledger";
 import type { Store } from "./store";
 
-export type DriveLedger = Pick<Store, "ensureSpace" | "getSpace" | "listDriveFiles" | "readDriveFile" | "writeDriveFile" | "driveFileVersions">;
+export type DriveLedger = Pick<Store, "ensureSpace" | "getSpace" | "listDriveFiles" | "readDriveFile" | "writeDriveFile" | "driveFileVersions" | "moveDriveVersion" | "listInlineDriveVersions">;
 
 /**
  * 메모리 장부의 조직 드라이브(10단계). 공간 · 지금 파일 · 쌓인 판을 따로 둔다.
  *
  * ⚠ 판 번호는 그 경로에 쌓인 판의 수다. 지운 것도 판 하나라서 지운 파일을 다시 쓰면 번호가 이어진다.
+ * ⚠ 바이트는 들지 않고 그 자리(`stored`)만 든다. 옮기기 전의 판(`inline`)은 지난 파일 장부에서 읽어 들인 것뿐이다(`file-store.ts`).
  */
 export const memoryDrive = (state: LedgerState, save: () => void): DriveLedger =>
 {
@@ -60,7 +61,7 @@ export const memoryDrive = (state: LedgerState, save: () => void): DriveLedger =
             Object.values(filesOf(tenantId, spaceId))
                 // ⚠ 글자 값의 차례로 늘어놓는다. Postgres 장부의 `collate "C"` 와 같은 차례다
                 .sort((left, right) => (left.path < right.path ? -1 : left.path > right.path ? 1 : 0))
-                .map(({ content: _content, ...entry }) => structuredClone(entry)),
+                .map(({ body: _body, ...entry }) => structuredClone(entry)),
         readDriveFile: async (tenantId, spaceId, path) =>
         {
             const found = filesOf(tenantId, spaceId)[path];
@@ -78,14 +79,17 @@ export const memoryDrive = (state: LedgerState, save: () => void): DriveLedger =
 
             const log = state.driveLog[spaceId] ?? [];
             const before = files[change.path];
-            const current = log.filter((version) => version.path === change.path).length;
+            const past = log.filter((version) => version.path === change.path);
+            const current = past.length;
+            const fileId = past.at(-1)?.fileId ?? change.fileId;
+            const body: DriveBody | null = change.blob === null ? null : { kind: "stored", blob: structuredClone(change.blob) };
 
             if (change.baseVersion !== undefined && change.baseVersion !== current)
             {
                 return "conflict";
             }
 
-            if ((before === undefined && change.content === null) || before?.content === change.content)
+            if ((before === undefined && body === null) || (before !== undefined && body !== null && sameBody(before.body, body)))
             {
                 return "unchanged";
             }
@@ -93,21 +97,22 @@ export const memoryDrive = (state: LedgerState, save: () => void): DriveLedger =
             const version: FileVersion = {
                 id: change.id,
                 spaceId,
+                fileId,
                 path: change.path,
                 version: current + 1,
-                operation: change.content === null ? "deleted" : before === undefined ? "created" : "modified",
-                content: change.content,
+                operation: body === null ? "deleted" : before === undefined ? "created" : "modified",
+                body,
                 author: structuredClone(change.author),
                 createdAt: change.now,
             };
 
-            if (change.content === null)
+            if (change.blob === null || body === null)
             {
                 delete files[change.path];
             }
             else
             {
-                files[change.path] = { spaceId, path: change.path, content: change.content, version: version.version, size: byteSize(change.content), author: structuredClone(change.author), updatedAt: change.now };
+                files[change.path] = { spaceId, fileId, path: change.path, body, version: version.version, size: change.blob.size, mediaType: change.blob.mediaType, author: structuredClone(change.author), updatedAt: change.now };
             }
 
             state.driveLog[spaceId] = [...log, version];
@@ -117,5 +122,39 @@ export const memoryDrive = (state: LedgerState, save: () => void): DriveLedger =
         },
         driveFileVersions: async (tenantId, spaceId, path) =>
             ofTenant(state.spaces, tenantId, spaceId) === undefined ? [] : (state.driveLog[spaceId] ?? []).filter((version) => version.path === path).map((version) => structuredClone(version)),
+        moveDriveVersion: async (tenantId, spaceId, versionId, blob) =>
+        {
+            const log = ofTenant(state.spaces, tenantId, spaceId) === undefined ? undefined : state.driveLog[spaceId];
+            const at = log?.findIndex((version) => version.id === versionId) ?? -1;
+            const found = log?.[at];
+
+            if (log === undefined || found === undefined || found.body?.kind !== "inline")
+            {
+                return false;
+            }
+
+            const body: DriveBody = { kind: "stored", blob: structuredClone(blob) };
+
+            log[at] = { ...found, body };
+
+            const file = state.driveFiles[spaceId]?.[found.path];
+
+            if (file !== undefined && file.version === found.version && file.body.kind === "inline")
+            {
+                (state.driveFiles[spaceId] ?? {})[found.path] = { ...file, body, size: blob.size, mediaType: blob.mediaType };
+            }
+
+            save();
+
+            return true;
+        },
+        listInlineDriveVersions: async (tenantId, limit) =>
+            Object.values(state.spaces)
+                .filter((space) => space.tenantId === tenantId)
+                .flatMap((space) => state.driveLog[space.id] ?? [])
+                .flatMap((version) => (version.body?.kind === "inline" ? [{ id: version.id, spaceId: version.spaceId, fileId: version.fileId, path: version.path, version: version.version, text: version.body.text, createdAt: version.createdAt }] : []))
+                .sort((left, right) => (left.createdAt < right.createdAt ? -1 : left.createdAt > right.createdAt ? 1 : 0))
+                .slice(0, Math.max(0, limit))
+                .map(({ createdAt: _createdAt, ...version }) => version),
     };
 };

@@ -172,8 +172,12 @@ export const paths = {
     /** 공간 하나의 지금 파일 */
     driveApi: (space: SpaceScope): string => `/api/drive?space=${enc(spaceParam(space))}`,
     /** 파일 하나를 읽는 주소(경로를 주면)와 새 판을 쓰는 주소(주지 않으면) */
-    driveFileApi: (space: SpaceScope, path?: string): string => `/api/drive/file?space=${enc(spaceParam(space))}${path === undefined ? "" : `&path=${enc(path)}`}`,
+    driveFileApi: (space: SpaceScope, path?: string, version?: number): string =>
+        `/api/drive/file?space=${enc(spaceParam(space))}${path === undefined ? "" : `&path=${enc(path)}`}${version === undefined ? "" : `&version=${version}`}`,
     driveHistoryApi: (space: SpaceScope, path: string): string => `/api/drive/history?space=${enc(spaceParam(space))}&path=${enc(path)}`,
+    /** 파일의 바이트. 받기(`GET`, 판을 주면 그 판)와 올리기(`POST`, 기준 판과 함께) */
+    driveRawApi: (space: SpaceScope, path: string, version?: number, baseVersion?: number): string =>
+        `/api/drive/raw?space=${enc(spaceParam(space))}&path=${enc(path)}${version === undefined ? "" : `&version=${version}`}${baseVersion === undefined ? "" : `&baseVersion=${baseVersion}`}`,
     /** 채널 하나의 본문과 스레드, 본문에 말 남기기 */
     channelApi: (kind: "team" | "project", id: string): string => `/api/channels/${kind}/${enc(id)}`,
     channelJoinApi: (kind: "team" | "project", id: string): string => `/api/channels/${kind}/${enc(id)}/join`,

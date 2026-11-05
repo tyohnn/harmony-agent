@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { diffTemplates, validateTemplate, type Instance, type TeamTemplate, type Template, type TemplateDiff, type TemplateIssue, type TemplateMember, type TemplateRecord, type TemplateSchedule, type TemplateVersion } from "@os-playground/agents";
 
 import { type KernelConfig } from "./config";
+import { readSpaceFile, textOf } from "./drive-bytes";
 
 /**
  * 팀 템플릿(11단계). 팀을 뽑아 초안을 만들고(`exportTeam`), 버전으로 저장하고(`saveTemplate`), 두 버전을 견준다.
@@ -98,14 +99,19 @@ const keysOf = (deployments: ReadonlyArray<Instance>, link: TeamTemplate | undef
     return keys;
 };
 
-/** 팀 공간의 지금 파일. 경로 차례다 */
+/** 팀 공간의 지금 글 파일. 경로 차례다. 템플릿의 틀은 글이라 그림 · PDF 같은 글이 아닌 파일은 담지 않는다 */
 const spaceFiles = async (teamId: string, config: KernelConfig): Promise<Template["space"]> =>
 {
     const space = await config.store.getSpace(config.tenantId, { kind: "team", teamId });
     const entries = space === undefined ? [] : await config.store.listDriveFiles(config.tenantId, space.id);
-    const files = await Promise.all(entries.map((entry) => config.store.readDriveFile(config.tenantId, entry.spaceId, entry.path)));
+    const files = await Promise.all(entries.map((entry) => readSpaceFile(entry.spaceId, entry.path, config)));
 
-    return files.flatMap((file) => (file === undefined ? [] : [{ path: file.path, content: file.content }]));
+    return files.flatMap((file) =>
+    {
+        const content = file === undefined ? null : textOf(file);
+
+        return file === undefined || content === null ? [] : [{ path: file.entry.path, content }];
+    });
 };
 
 /**

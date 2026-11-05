@@ -1,9 +1,34 @@
 import { randomUUID } from "node:crypto";
 
-import { audienceCoversSpace, audienceOf, audienceSeesSpace, canRead, canWrite, fitsDrive, readableSpaces, validDrivePath, type Actor, type Audience, type DriveEntry, type DriveFile, type FileAuthor, type FileVersion, type Project, type Roster, type SpaceScope } from "@os-playground/agents";
+import {
+    audienceCoversSpace,
+    audienceOf,
+    audienceSeesSpace,
+    bodyMediaType,
+    bodySize,
+    canRead,
+    canWrite,
+    DRIVE_FILE_LIMIT,
+    inlineSafe,
+    isTextMedia,
+    mediaTypeOf,
+    readableSpaces,
+    SIGNED_URL_SECONDS,
+    validDrivePath,
+    validMediaType,
+    type Actor,
+    type Audience,
+    type DriveEntry,
+    type FileAuthor,
+    type FileVersion,
+    type Project,
+    type Roster,
+    type SpaceScope,
+} from "@os-playground/agents";
 
 import { seatOf } from "./access";
 import { type KernelConfig } from "./config";
+import { readSpaceFile, textBytes, textOf, writeSpaceFile, type SpaceFileRead } from "./drive-bytes";
 
 /**
  * 서버의 드라이브 API(10단계). 조직 드라이브의 공간(공용 · 팀 · 프로젝트)을 나열하고, 파일을 읽고, 새 판을 쓰고, 내력을 본다
@@ -19,8 +44,10 @@ import { type KernelConfig } from "./config";
  *    세션의 청중이 함께 볼 수 있는 공간만 읽고 쓴다(`audienceSeesSpace`). 범위 밖의 공간은 없는 것으로 답한다.
  * ⚠ **세션은 지금 대화의 청중보다 넓은 공간에 쓰지 않는다(12b 의 쓰기 쪽).** 비공개 채널의 대화는 제 채널의 공간에만, DM 은 어느 공간에도
  *    쓰지 않는다(`audienceCoversSpace`). 읽을 수 있는 공간이라 없는 것이 아니라 쓰기의 거절(`denied` · `wider`)로 답하고, 목록은 쓸 수 없다고 싣는다.
+ * ⚠ **바이트는 바이트 저장소에 있고 장부는 그 자리만 든다**(`drive-bytes.ts`). 바이트를 읽는 길(내용 · 바이트 · 서명한 주소)도 모두 이 파일의
+ *    판정을 먼저 지난다. 버킷은 비공개이고 서명한 주소는 판정을 지난 바로 그 부름에 60초만 산다.
  */
-export type { DriveEntry, DriveFile, FileVersion, SpaceScope } from "@os-playground/agents";
+export type { DriveEntry, SpaceScope } from "@os-playground/agents";
 
 /**
  * 드라이브를 부른 이. 창의 사람이거나, 배포가 연 세션이거나, 그 세션에서 불린 앱이다.
@@ -171,14 +198,88 @@ export const listSpace = async (scope: SpaceScope, by: DriveCaller, config: Kern
     return space === undefined ? [] : config.store.listDriveFiles(config.tenantId, space.id);
 };
 
-export const readDriveFile = async (scope: SpaceScope, path: string, by: DriveCaller, config: KernelConfig): Promise<DriveFile | undefined> =>
+/** 파일 하나를 읽은 것. 글 파일이면 그 글(`content`)을, 글이 아니거나 글로 주고받는 상한(1MB)을 넘으면 `null` 을 싣는다 */
+export interface DriveRead extends DriveEntry
 {
-    const space = await access(scope, by, config) === undefined ? undefined : await config.store.getSpace(config.tenantId, scope);
+    readonly content: string | null;
+}
 
-    return space === undefined ? undefined : config.store.readDriveFile(config.tenantId, space.id, path);
+/** 판정을 지났으면 그 공간의 번호를, 읽지 못하면 `undefined` 를 돌려준다 */
+const readableSpace = async (scope: SpaceScope, by: DriveCaller, config: KernelConfig): Promise<string | undefined> =>
+    await access(scope, by, config) === undefined ? undefined : (await config.store.getSpace(config.tenantId, scope))?.id;
+
+/** 판정을 지난 파일 하나의 바이트. 판을 주지 않으면 지금 판이다 */
+const readGranted = async (scope: SpaceScope, path: string, by: DriveCaller, config: KernelConfig, version?: number): Promise<SpaceFileRead | undefined> =>
+{
+    const spaceId = await readableSpace(scope, by, config);
+
+    return spaceId === undefined ? undefined : readSpaceFile(spaceId, path, config, version);
 };
 
-export const driveFileHistory = async (scope: SpaceScope, path: string, by: DriveCaller, config: KernelConfig): Promise<ReadonlyArray<FileVersion> | undefined> =>
+/** 파일 하나를 읽는다. 판을 주면 그 판이다. 없는 파일 · 지운 판 · 읽지 못하는 공간은 `undefined` 다 */
+export const readDriveFile = async (scope: SpaceScope, path: string, by: DriveCaller, config: KernelConfig, version?: number): Promise<DriveRead | undefined> =>
+{
+    const read = await readGranted(scope, path, by, config, version);
+
+    return read === undefined ? undefined : { ...read.entry, content: textOf(read) };
+};
+
+/** 파일 하나의 바이트 그대로. 사람이 받는 창구(`/api/drive/raw`)가 쓴다 */
+export const readDriveBytes = async (scope: SpaceScope, path: string, by: DriveCaller, config: KernelConfig, version?: number): Promise<SpaceFileRead | undefined> =>
+    readGranted(scope, path, by, config, version);
+
+/**
+ * 받는 길. 바이트 저장소가 서명한 주소를 주면(Supabase Storage) 그 주소로 보내고, 아니면(로컬) 바이트를 그대로 준다. 그림처럼 같은 출처에서
+ * 보여 줘도 되는 형식만 그대로 보이고(`inline`), 나머지는 내려받게 한다.
+ */
+export type DriveDownload =
+    | { readonly kind: "redirect"; readonly url: string }
+    | { readonly kind: "bytes"; readonly bytes: Uint8Array; readonly entry: DriveEntry; readonly inline: boolean };
+
+export const driveDownload = async (scope: SpaceScope, path: string, by: DriveCaller, config: KernelConfig, version?: number): Promise<DriveDownload | undefined> =>
+{
+    const spaceId = await readableSpace(scope, by, config);
+
+    if (spaceId === undefined)
+    {
+        return undefined;
+    }
+
+    const body = version === undefined
+        ? (await config.store.readDriveFile(config.tenantId, spaceId, path))?.body
+        : (await config.store.driveFileVersions(config.tenantId, spaceId, path)).find((row) => row.version === version)?.body ?? undefined;
+
+    if (body?.kind === "stored")
+    {
+        const url = await config.bytes.signedUrl(body.blob.key, SIGNED_URL_SECONDS, inlineSafe(body.blob.mediaType) ? undefined : (path.split("/").at(-1) ?? path));
+
+        if (url !== undefined)
+        {
+            return { kind: "redirect", url };
+        }
+    }
+
+    const read = body === undefined ? undefined : await readSpaceFile(spaceId, path, config, version);
+
+    return read === undefined ? undefined : { kind: "bytes", bytes: read.bytes, entry: read.entry, inline: inlineSafe(read.entry.mediaType) };
+};
+
+/** 내력의 판 하나. 내용은 싣지 않고 크기와 형식을 싣는다. 지운 판은 크기가 0 이고 형식이 없다 */
+export interface DriveVersion
+{
+    readonly id: string;
+    readonly spaceId: string;
+    readonly fileId: string;
+    readonly path: string;
+    readonly version: number;
+    readonly operation: FileVersion["operation"];
+    readonly size: number;
+    readonly mediaType: string | null;
+    readonly author: FileAuthor;
+    readonly createdAt: string;
+}
+
+export const driveFileHistory = async (scope: SpaceScope, path: string, by: DriveCaller, config: KernelConfig): Promise<ReadonlyArray<DriveVersion> | undefined> =>
 {
     if (await access(scope, by, config) === undefined)
     {
@@ -186,21 +287,42 @@ export const driveFileHistory = async (scope: SpaceScope, path: string, by: Driv
     }
 
     const space = await config.store.getSpace(config.tenantId, scope);
+    const versions = space === undefined ? [] : await config.store.driveFileVersions(config.tenantId, space.id, path);
 
-    return space === undefined ? [] : config.store.driveFileVersions(config.tenantId, space.id, path);
+    return versions.map(({ body, ...version }) => ({ ...version, size: body === null ? 0 : bodySize(body), mediaType: body === null ? null : bodyMediaType(body, path) }));
 };
 
-/** 쓸 것. 내용이 `null` 이면 지운다. 기준 판을 주면 그 사이 남이 고친 파일은 덮지 않는다(처음 쓰는 파일은 0) */
+/**
+ * 쓸 것. 내용이 `null` 이면 지운다. 글(`string`)이면 UTF-8 로, 바이트(`Uint8Array`)면 그대로 둔다. 형식을 주지 않으면 경로의 확장자로 고른다.
+ * 기준 판을 주면 그 사이 남이 고친 파일은 덮지 않는다(처음 쓰는 파일은 0).
+ */
 export interface DriveChange
 {
     readonly path: string;
-    readonly content: string | null;
+    readonly content: string | Uint8Array | null;
+    readonly mediaType?: string;
     readonly baseVersion?: number;
 }
 
 /**
+ * 형식을 주지 않은 쓰기의 형식. 바이트는 확장자로(모르면 `application/octet-stream`), 글은 확장자가 글의 형식(과 SVG)일 때만 그 형식이고
+ * 아니면 `text/plain` 이다. 에이전트가 `.png` 경로에 글을 써도 그림으로 적히지 않는다.
+ */
+const guessMediaType = (change: DriveChange): string =>
+{
+    if (change.content instanceof Uint8Array)
+    {
+        return mediaTypeOf(change.path, "application/octet-stream");
+    }
+
+    const guessed = mediaTypeOf(change.path);
+
+    return isTextMedia(guessed) || guessed === "image/svg+xml" ? guessed : "text/plain";
+};
+
+/**
  * 파일 하나를 새 판으로 쓴다. 읽지 못하는 공간은 `undefined`, 읽기만 하는 공간은 `denied`, 지금 대화의 청중보다 넓은 공간은
- * `denied` · `wider`, 쓸 수 없는 경로나 1MB 를 넘는 내용은 `invalid` 다.
+ * `denied` · `wider`, 쓸 수 없는 경로 · 4MB 를 넘는 내용 · 모양이 아닌 형식은 `invalid` 다.
  */
 export const writeDriveFile = async (scope: SpaceScope, change: DriveChange, by: DriveCaller, config: KernelConfig, now: Date = new Date()): Promise<DriveWrite | undefined> =>
 {
@@ -222,7 +344,10 @@ export const writeDriveFile = async (scope: SpaceScope, change: DriveChange, by:
         return { kind: "denied", wider: true };
     }
 
-    if (!validDrivePath(change.path) || (change.content !== null && !fitsDrive(change.content)))
+    const bytes = typeof change.content === "string" ? textBytes(change.content) : change.content;
+    const mediaType = change.mediaType ?? guessMediaType(change);
+
+    if (!validDrivePath(change.path) || (bytes !== null && bytes.length > DRIVE_FILE_LIMIT) || !validMediaType(mediaType))
     {
         return { kind: "invalid" };
     }
@@ -234,14 +359,7 @@ export const writeDriveFile = async (scope: SpaceScope, change: DriveChange, by:
         return undefined;
     }
 
-    const outcome = await config.store.writeDriveFile(config.tenantId, space.id, {
-        id: randomUUID(),
-        path: change.path,
-        content: change.content,
-        author: granted.caller.author,
-        now: now.toISOString(),
-        ...(change.baseVersion === undefined ? {} : { baseVersion: change.baseVersion }),
-    });
+    const outcome = await writeSpaceFile(space.id, { path: change.path, bytes, mediaType, ...(change.baseVersion === undefined ? {} : { baseVersion: change.baseVersion }) }, granted.caller.author, config, now);
 
     switch (outcome)
     {

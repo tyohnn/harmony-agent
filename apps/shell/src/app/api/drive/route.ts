@@ -28,5 +28,5 @@ export const GET = asPerson(async (request, _context: unknown, kernel): Promise<
 
     return entries === undefined
         ? UNREADABLE()
-        : Response.json(entries.map((entry) => ({ path: entry.path, version: entry.version, size: entry.size, updatedAt: entry.updatedAt, by: authorLabel(entry.author, names) })));
+        : Response.json(entries.map((entry) => ({ path: entry.path, version: entry.version, size: entry.size, mediaType: entry.mediaType, updatedAt: entry.updatedAt, by: authorLabel(entry.author, names) })));
 });

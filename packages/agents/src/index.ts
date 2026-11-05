@@ -10,8 +10,8 @@ export { fitsMemory, MEMORY_DIR, MEMORY_LIMIT, memoryNote, validMemoryPath } fro
 export { unreadCount } from "./inbox";
 export type { NewNotification, NoticeSource, Notification } from "./inbox";
 export type { Memory, MemoryActor, MemoryStore, MemoryVersion } from "./memory";
-export { byteSize, canRead, canWrite, channelOfSpace, DRIVE_FILE_LIMIT, fitsDrive, readableSpaces, sameScope, SpaceScope, validDrivePath } from "./drive";
-export type { DriveEntry, DriveFile, DriveSpace, FileAuthor, FileVersion, ReadableSpace } from "./drive";
+export { bodyMediaType, bodySize, byteSize, canRead, canWrite, channelOfSpace, DRIVE_FILE_LIMIT, DRIVE_TEXT_LIMIT, fitsDrive, fitsText, readableSpaces, sameBody, sameScope, SpaceScope, validDrivePath } from "./drive";
+export type { DriveBody, DriveEntry, DriveFile, DriveSpace, FileAuthor, FileVersion, InlineVersion, ReadableSpace } from "./drive";
 export { driveObjectKey, inlineSafe, isTextMedia, mediaTypeOf, memoryBytes, plainMediaType, SIGNED_URL_SECONDS, validMediaType, validObjectKey } from "./drive-bytes";
 export type { ByteStore, DriveBlob } from "./drive-bytes";
 export { CHANNEL_MESSAGE_LIMIT, ChannelScope, channelAgents, coordinatedChannels, coordinatorOf, mentionOf, replyOf, routeOf, sameChannel, THREAD_RESULT_LIMIT, threadReplyOf, withoutMention } from "./channel";

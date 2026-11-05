@@ -14,6 +14,14 @@ export const spaceOf = (request: Request): SpaceScope | undefined => parseSpace(
 
 export const pathOf = (request: Request): string | null => new URL(request.url).searchParams.get("path");
 
+/** `?version=` 의 판 번호. 없거나 1 보다 작은 정수가 아니면 지금 판이다 */
+export const versionOf = (request: Request): number | undefined =>
+{
+    const value = Number(new URL(request.url).searchParams.get("version") ?? "");
+
+    return Number.isInteger(value) && value >= 1 ? value : undefined;
+};
+
 export const NO_SPACE = (): Response => Response.json({ error: "공간을 골라 주세요." }, { status: 400 });
 
 export const NO_PATH = (): Response => Response.json({ error: "파일을 골라 주세요." }, { status: 400 });

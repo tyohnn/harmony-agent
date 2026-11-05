@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { memoryStore, systemPrincipal, type AppCredentialAccess, type Member, type Principal, type Store, type SystemPath, type Tenant, type TenantRow } from "@os-playground/agents";
+import { memoryBytes, memoryStore, systemPrincipal, type AppCredentialAccess, type ByteStore, type Member, type Principal, type Store, type SystemPath, type Tenant, type TenantRow } from "@os-playground/agents";
 
 /**
  * 커널이 환경 변수에서 읽는 설정.
@@ -30,6 +30,8 @@ export interface KernelEnv
 {
     /** 세션 · 사건 · 프로젝트 · 정의 · 인스턴스 · 메모리를 두는 장부. 창이 띄울 때 `installStore` 로 넣는다 */
     readonly store: Store;
+    /** 드라이브 파일의 바이트를 두는 저장소. 창이 띄울 때 `installByteStore` 로 넣고, 안 넣으면 메모리 저장소다 */
+    readonly bytes: ByteStore;
     readonly mode: KernelMode;
     readonly root: string;
     readonly model: string;
@@ -126,7 +128,7 @@ const LOCAL_MEMBER: Omit<Member, "tenantId"> = { userId: LOCAL_USER.id, role: "o
 export const LOCAL_OWNER: Principal = { kind: "person", userId: LOCAL_USER.id, role: "owner", name: LOCAL_USER.name };
 
 // ⚠ `globalThis` 에 둔다. `next dev` 가 모듈을 다시 읽어도 같은 장부를 쓴다. 장부는 프로세스에 하나이고 요청마다 바뀌지 않는다
-const holder = globalThis as typeof globalThis & { osPlaygroundLedger?: Store };
+const holder = globalThis as typeof globalThis & { osPlaygroundLedger?: Store; osPlaygroundBytes?: ByteStore };
 
 /**
  * 커널이 쓸 장부를 넣는다. 창은 서버가 뜰 때 한 번 부른다(`apps/shell/src/instrumentation.ts`). 로컬 조직의 행을 먼저 세운다.
@@ -146,6 +148,22 @@ const ledger = (): Store =>
     holder.osPlaygroundLedger ??= memoryStore();
 
     return holder.osPlaygroundLedger;
+};
+
+/**
+ * 커널이 쓸 바이트 저장소를 넣는다. 창은 서버가 뜰 때 한 번 부른다(`apps/shell/src/instrumentation.ts`, 고르기는 `@os-playground/store` 의
+ * `chooseByteStore`). 넣지 않으면 메모리 저장소로 돈다.
+ */
+export const installByteStore = (bytes: ByteStore): void =>
+{
+    holder.osPlaygroundBytes = bytes;
+};
+
+const byteStore = (): ByteStore =>
+{
+    holder.osPlaygroundBytes ??= memoryBytes();
+
+    return holder.osPlaygroundBytes;
 };
 
 /**
@@ -175,6 +193,7 @@ export const kernelEnv = (env: NodeJS.ProcessEnv = process.env, cwd: string = pr
 
     return {
         store: ledger(),
+        bytes: byteStore(),
         mode: env.KERNEL_MODE === "real" ? "real" : "replay",
         root,
         model: (env.KERNEL_MODEL ?? "") === "" ? DEFAULT_MODEL[route] : (env.KERNEL_MODEL ?? ""),

@@ -1,4 +1,4 @@
-export { eachTenant, installStore, kernelEnv, kernelFor, kernelForRow, LOCAL_OWNER, LOCAL_TENANT, LOCAL_USER, localConfig, personOf, systemKernel } from "./config";
+export { eachTenant, installByteStore, installStore, kernelEnv, kernelFor, kernelForRow, LOCAL_OWNER, LOCAL_TENANT, LOCAL_USER, localConfig, personOf, systemKernel } from "./config";
 export type { KernelConfig, KernelEnv, KernelMode } from "./config";
 export { authKind, chooseTenant, gate, kernelOf, orgCookie, prepareAuth, signIn, signOut, whoIs } from "./auth/gate";
 export { ACCOUNT_NAME_LIMIT, PASSWORD_MIN, signUpForInvitation } from "./auth/invite";
@@ -65,8 +65,10 @@ export { listPeople, membershipsOf } from "./people";
 export { acceptInvitation, acceptRefusal, changeMember, createOrganization, foundTenant, invitationPreview, inviteMember, membersPage, revokeInvitation } from "./organizations";
 export type { AcceptResult, CreatedOrganization, InvitationPreview, InvitationView, InviteResult, MemberChangeResult, MembersPage, MemberView, Person } from "./organizations";
 export type { Introduced, IntroductionLine } from "./introductions";
-export { driveFileHistory, listSpace, readDriveFile, writeDriveFile } from "./drive";
-export type { DriveCaller, DriveChange, DriveEntry, DriveFile, DriveWrite, FileVersion, SpaceScope } from "./drive";
+export { driveDownload, driveFileHistory, listSpace, readDriveBytes, readDriveFile, writeDriveFile } from "./drive";
+export type { DriveDownload, DriveRead, DriveVersion } from "./drive";
+export { moveDriveBytes } from "./drive-bytes";
+export type { DriveCaller, DriveChange, DriveEntry, DriveWrite, SpaceScope } from "./drive";
 export { appResource, appToolList, appTools, callAppTool, getApp, importLegacyApps, installApp, legacyAppsFile, listApps, uninstallApp } from "./apps";
 export { resealVault } from "./vault-rotation";
 export { sessionSpec, specHash, withDeploymentCredentials, withSessionCredentials } from "./session-spec";

@@ -84,6 +84,8 @@ export default defineConfig({
                 CRON_SECRET: E2E_CRON_SECRET,
                 AUTH_ADAPTER: "local",
                 AUTH_SECRET: E2E_AUTH_SECRET,
+                // ⚠ 프로덕션 빌드는 적어야 로컬 바이트 저장소(.sessions/bytes)를 켠다
+                DRIVE_BYTES: "local",
             },
         },
     ],

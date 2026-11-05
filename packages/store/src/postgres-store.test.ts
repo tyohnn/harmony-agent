@@ -182,7 +182,7 @@ describe.skipIf(url === undefined)("Postgres", () =>
         const update = await client.query("update os.session_event set entry = '{}' where session_id = $1", [id]).then(() => "updated", (error: Error) => error.message);
         const space = await store.ensureSpace(tenantId, { id: crypto.randomUUID(), scope: { kind: "org" }, createdAt: "2026-11-05T00:00:00.000Z" });
 
-        await store.writeDriveFile(tenantId, space?.id ?? "", { id: crypto.randomUUID(), path: "a.md", content: "판", author: { type: "user_actor", userId: "u" }, now: "2026-11-05T00:00:01.000Z" });
+        await store.writeDriveFile(tenantId, space?.id ?? "", { id: crypto.randomUUID(), fileId: crypto.randomUUID(), path: "a.md", blob: { key: `drive/${tenantId}/${space?.id ?? ""}/f/${crypto.randomUUID()}`, size: 3, sha256: "a".repeat(64), mediaType: "text/markdown" }, author: { type: "user_actor", userId: "u" }, now: "2026-11-05T00:00:01.000Z" });
 
         const rewrite = await client.query("update os.drive_file_version set content = '고친 판' where space_id = $1", [space?.id]).then(() => "updated", (error: Error) => error.message);
         const template = await store.createTemplate(tenantId, { id: crypto.randomUUID(), content: SEO_GEO_TEAM, now: "2026-11-05T00:00:02.000Z" });

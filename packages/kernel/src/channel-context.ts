@@ -1,11 +1,12 @@
 import { randomUUID } from "node:crypto";
 
-import { channelAgents, channelKey, coordinatorOf, coordinatorThreads, digestPath, rhythmOf, SETTINGS_PATH, stripMentions, type Callable, type ChannelMessage, type ChannelRhythm, type ChannelScope, type CoordinatorThread, type DriveFile, type FileAuthor, type Project, type SessionRecord, type Team, type ThreadLine } from "@os-playground/agents";
+import { channelAgents, channelKey, coordinatorOf, coordinatorThreads, digestPath, mediaTypeOf, rhythmOf, SETTINGS_PATH, stripMentions, type Callable, type ChannelMessage, type ChannelRhythm, type ChannelScope, type CoordinatorThread, type DriveEntry, type FileAuthor, type Project, type SessionRecord, type Team, type ThreadLine } from "@os-playground/agents";
 import type { Relay, SessionEvent, TurnOptions } from "@os-playground/session";
 
 import { channelSession } from "./channel-session";
 import { callIntoThread, UNSTAFFED_NAME, type Replied } from "./channels";
 import { type KernelConfig } from "./config";
+import { readSpaceFile, textBytes, textOf, writeSpaceFile } from "./drive-bytes";
 import { live } from "./registry";
 
 /** 이름을 모르는 사람. 12b 전의 말은 누가 했는지 사건에 없어서 세션을 연 사람(`openedBy`)의 이름으로 적는다 */
@@ -246,12 +247,17 @@ export const threadOfSession = async (sessionId: string, config: KernelConfig): 
     return record === undefined || root === undefined || info === undefined ? undefined : { record, root, info };
 };
 
-/** 채널 공간의 파일 하나. 공간이 아직 서지 않았거나 파일이 없으면 `undefined` 다 */
-export const readChannelFile = async (scope: ChannelScope, path: string, config: KernelConfig): Promise<DriveFile | undefined> =>
+/** 채널 공간의 글 파일 하나와 그 글 */
+export type ChannelFile = DriveEntry & { readonly content: string };
+
+/** 채널 공간의 글 파일 하나. 공간이 아직 서지 않았거나 파일이 없거나 글로 읽을 수 없는 파일이면 `undefined` 다 */
+export const readChannelFile = async (scope: ChannelScope, path: string, config: KernelConfig): Promise<ChannelFile | undefined> =>
 {
     const space = await config.store.getSpace(config.tenantId, scope);
+    const read = space === undefined ? undefined : await readSpaceFile(space.id, path, config);
+    const content = read === undefined ? null : textOf(read);
 
-    return space === undefined ? undefined : config.store.readDriveFile(config.tenantId, space.id, path);
+    return read === undefined || content === null ? undefined : { ...read.entry, content };
 };
 
 export type ChannelWrite = "written" | "unchanged" | "conflict" | "missing";
@@ -268,7 +274,7 @@ export const writeChannelFile = async (
     const space = await config.store.ensureSpace(config.tenantId, { id: randomUUID(), scope, createdAt: now.toISOString() });
     const outcome = space === undefined
         ? undefined
-        : await config.store.writeDriveFile(config.tenantId, space.id, { id: randomUUID(), path: change.path, content: change.content, author, now: now.toISOString(), ...(change.baseVersion === undefined ? {} : { baseVersion: change.baseVersion }) });
+        : await writeSpaceFile(space.id, { path: change.path, bytes: textBytes(change.content), mediaType: mediaTypeOf(change.path), ...(change.baseVersion === undefined ? {} : { baseVersion: change.baseVersion }) }, author, config, now);
 
     switch (outcome)
     {

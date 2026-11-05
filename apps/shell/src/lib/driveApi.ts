@@ -10,18 +10,28 @@ import { json, read, send, type Sent } from "./request";
  *
  * ⚠ 쓰기는 기준 판을 함께 보낸다. 처음 쓰는 파일은 0 이다. 그사이 다른 곳에서 새 판을 저장했으면 `conflict` 로 답한다.
  */
-export const DriveEntry = Schema.Struct({ path: Schema.String, version: Schema.Number, size: Schema.Number, updatedAt: Schema.String, by: Schema.String });
+export const DriveEntry = Schema.Struct({ path: Schema.String, version: Schema.Number, size: Schema.Number, mediaType: Schema.String, updatedAt: Schema.String, by: Schema.String });
 
 export type DriveEntry = typeof DriveEntry.Type;
 
-export const DriveFile = Schema.Struct({ path: Schema.String, version: Schema.Number, content: Schema.String, updatedAt: Schema.String, by: Schema.String });
+/** 파일 하나. 글 파일이면 `content` 에 글이, 그림 · PDF 처럼 글이 아니거나 1MB 를 넘는 글이면 `null` 이다 */
+export const DriveFile = Schema.Struct({
+    path: Schema.String,
+    version: Schema.Number,
+    content: Schema.NullOr(Schema.String),
+    size: Schema.Number,
+    mediaType: Schema.String,
+    updatedAt: Schema.String,
+    by: Schema.String,
+});
 
 export type DriveFile = typeof DriveFile.Type;
 
 export const FileVersionRow = Schema.Struct({
     version: Schema.Number,
     operation: Schema.Literals(["created", "modified", "deleted"]),
-    content: Schema.NullOr(Schema.String),
+    size: Schema.Number,
+    mediaType: Schema.NullOr(Schema.String),
     createdAt: Schema.String,
     by: Schema.String,
 });
@@ -30,7 +40,8 @@ export type FileVersionRow = typeof FileVersionRow.Type;
 
 export const listSpace = (space: SpaceScope): Promise<Sent<ReadonlyArray<DriveEntry>>> => send(Schema.Array(DriveEntry), paths.driveApi(space));
 
-export const readFile = (space: SpaceScope, path: string): Promise<DriveFile | undefined> => read(DriveFile, paths.driveFileApi(space, path));
+/** 파일 하나를 읽는다. 판을 주면 그 판이다 */
+export const readFile = (space: SpaceScope, path: string, version?: number): Promise<DriveFile | undefined> => read(DriveFile, paths.driveFileApi(space, path, version));
 
 export const fileHistory = async (space: SpaceScope, path: string): Promise<ReadonlyArray<FileVersionRow>> => (await read(Schema.Array(FileVersionRow), paths.driveHistoryApi(space, path))) ?? [];
 
