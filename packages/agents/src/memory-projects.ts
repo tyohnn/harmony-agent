@@ -1,6 +1,6 @@
 import { inTenant, ofTenant, type LedgerState, type StoredProject } from "./ledger";
 import type { Project, Store } from "./store";
-import { sameActor } from "./team";
+import { sameActor, visibilityOf } from "./team";
 
 export type ProjectLedger = Pick<Store, "createProject" | "getProject" | "listProjects" | "updateProject" | "addProjectMessage" | "inviteToProject" | "setProjectCoordinator">;
 
@@ -13,6 +13,7 @@ export const memoryProjects = (state: LedgerState, save: () => void): ProjectLed
 {
     const withStaffing = (row: StoredProject): Project => ({
         ...structuredClone(row),
+        visibility: visibilityOf(row),
         teamIds: [...(state.projectTeams[row.id] ?? [])],
         invitees: structuredClone(state.invitees[row.id] ?? []),
     });
@@ -45,7 +46,7 @@ export const memoryProjects = (state: LedgerState, save: () => void): ProjectLed
 
             const { teamIds: _teams, ...row } = project;
 
-            state.projects[project.id] = { ...row, tenantId, messages: [] };
+            state.projects[project.id] = { ...row, tenantId, messages: [], visibility: project.visibility ?? "public" };
             state.projectTeams[project.id] = teamIds;
             state.invitees[project.id] = [];
             save();

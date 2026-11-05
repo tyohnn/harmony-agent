@@ -51,10 +51,25 @@ export const teamContract = (ready: () => Promise<Store>, a: string, b: string):
         const store = await ready();
         const team = await store.createTeam(a, { id: id(), name: "마케팅", createdAt: at(1) });
 
-        expect(team).toEqual({ id: team.id, tenantId: a, name: "마케팅", members: [], createdAt: at(1) });
+        expect(team).toEqual({ id: team.id, tenantId: a, name: "마케팅", members: [], visibility: "public", createdAt: at(1) });
         expect(await store.getTeam(a, team.id)).toEqual(team);
         expect(await store.getTeam(b, team.id)).toBeUndefined();
         expect((await store.listTeams(b)).map((row) => row.id)).not.toContain(team.id);
+    });
+
+    it("팀과 프로젝트는 채널의 공개 여부를 그대로 돌려주고, 주지 않으면 공개다(12b)", async () =>
+    {
+        const store = await ready();
+        const open = await store.createTeam(a, { id: id(), name: "공개 팀", createdAt: at(1) });
+        const closed = await store.createTeam(a, { id: id(), name: "기밀 팀", createdAt: at(1), visibility: "private" });
+        const project = await store.createProject(a, { id: id(), name: "기밀 프로젝트", createdAt: at(1), pinned: false, teamIds: [closed.id], originTeamId: closed.id, visibility: "private" });
+        const loose = await store.createProject(a, { id: id(), name: "열린 프로젝트", createdAt: at(1), pinned: false });
+
+        expect(open.visibility).toBe("public");
+        expect((await store.getTeam(a, closed.id))?.visibility).toBe("private");
+        expect((await store.listTeams(a)).find((row) => row.id === closed.id)?.visibility).toBe("private");
+        expect((await store.getProject(a, project?.id ?? ""))?.visibility).toBe("private");
+        expect((await store.listProjects(a)).find((row) => row.id === loose?.id)?.visibility).toBe("public");
     });
 
     it("팀원으로 조직의 사람과 고용한 에이전트를 더하고 뺄 수 있고, 같은 팀원을 두 번 더해도 한 번만 선다", async () =>
@@ -106,7 +121,7 @@ export const teamContract = (ready: () => Promise<Store>, a: string, b: string):
         const store = await ready();
         const project = await store.createProject(a, { id: id(), name: "할일 앱", createdAt: at(1), pinned: true });
 
-        expect(await store.getProject(a, project?.id ?? "")).toEqual({ id: project?.id, tenantId: a, name: "할일 앱", createdAt: at(1), pinned: true, messages: [], teamIds: [], invitees: [] });
+        expect(await store.getProject(a, project?.id ?? "")).toEqual({ id: project?.id, tenantId: a, name: "할일 앱", createdAt: at(1), pinned: true, messages: [], teamIds: [], invitees: [], visibility: "public" });
     });
 
     it("프로젝트는 여러 팀과 함께 열리고, 참여한 팀의 차례 · 연 팀 · 진행 담당을 그대로 돌려준다", async () =>

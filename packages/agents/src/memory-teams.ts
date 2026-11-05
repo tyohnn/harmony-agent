@@ -1,6 +1,6 @@
 import { inTenant, ofTenant, type LedgerState } from "./ledger";
 import type { Store } from "./store";
-import { sameActor, type Member, type Team } from "./team";
+import { sameActor, visibilityOf, type Member, type Team } from "./team";
 
 export type TeamLedger = Pick<Store, "ensureMember" | "listMembers" | "createTeam" | "getTeam" | "listTeams" | "addTeamMember" | "removeTeamMember" | "setTeamLead">;
 
@@ -12,11 +12,14 @@ export type TeamLedger = Pick<Store, "ensureMember" | "listMembers" | "createTea
  */
 export const memoryTeams = (state: LedgerState, save: () => void): TeamLedger =>
 {
+    /** 12b 전의 줄은 공개 여부가 없어 공개로 읽는다 */
+    const read = (row: Team): Team => ({ ...structuredClone(row), visibility: visibilityOf(row) });
+
     const teamOf = (tenantId: string, id: string): Team | undefined =>
     {
         const found = ofTenant(state.teams, tenantId, id);
 
-        return found === undefined ? undefined : structuredClone(found);
+        return found === undefined ? undefined : read(found);
     };
 
     const replace = (next: Team): Team =>
@@ -24,7 +27,7 @@ export const memoryTeams = (state: LedgerState, save: () => void): TeamLedger =>
         state.teams[next.id] = next;
         save();
 
-        return structuredClone(next);
+        return read(next);
     };
 
     return {
@@ -39,10 +42,10 @@ export const memoryTeams = (state: LedgerState, save: () => void): TeamLedger =>
         },
         listMembers: async (tenantId) => Object.values(state.members[tenantId] ?? {}).sort((left, right) => left.userId.localeCompare(right.userId)).map((member) => ({ ...member })),
 
-        createTeam: async (tenantId, team) => replace({ ...team, tenantId, members: [] }),
+        createTeam: async (tenantId, team) => replace({ ...team, tenantId, members: [], visibility: team.visibility ?? "public" }),
         getTeam: async (tenantId, id) => teamOf(tenantId, id),
         listTeams: async (tenantId) =>
-            Object.values(state.teams).filter((team) => team.tenantId === tenantId).sort((left, right) => left.createdAt.localeCompare(right.createdAt)).map((team) => structuredClone(team)),
+            Object.values(state.teams).filter((team) => team.tenantId === tenantId).sort((left, right) => left.createdAt.localeCompare(right.createdAt)).map(read),
         addTeamMember: async (tenantId, teamId, member, now) =>
         {
             const found = ofTenant(state.teams, tenantId, teamId);
@@ -52,7 +55,7 @@ export const memoryTeams = (state: LedgerState, save: () => void): TeamLedger =>
                 return undefined;
             }
 
-            return found.members.some((row) => sameActor(row, member)) ? structuredClone(found) : replace({ ...found, members: [...found.members, { ...member, joinedAt: now }] });
+            return found.members.some((row) => sameActor(row, member)) ? read(found) : replace({ ...found, members: [...found.members, { ...member, joinedAt: now }] });
         },
         removeTeamMember: async (tenantId, teamId, member) =>
         {

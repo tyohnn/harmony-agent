@@ -1,6 +1,6 @@
 import pg from "pg";
 
-import { updateOutcome, type Agent, type AgentConfig, type AgentVersion, type Memory, type MemoryActor, type MemoryStore, type MemoryVersion, type SessionRecord, type Store } from "@os-playground/agents";
+import { ORG_MEMORY, updateOutcome, type Agent, type AgentConfig, type AgentVersion, type Memory, type MemoryActor, type MemoryStore, type MemoryVersion, type SessionRecord, type Store } from "@os-playground/agents";
 import type { RecordingEntry, RecordingHeader } from "@os-playground/session";
 
 import { postgresAppAccess } from "./postgres-app-access";
@@ -74,6 +74,7 @@ interface MemoryStoreRow
 interface MemoryRow
 {
     store_id: string;
+    scope: string;
     path: string;
     content: string;
     updated_at: Date;
@@ -83,6 +84,7 @@ interface MemoryVersionRow
 {
     id: string;
     store_id: string;
+    scope: string;
     path: string;
     operation: MemoryVersion["operation"];
     content: string | null;
@@ -114,9 +116,9 @@ const toVersion = (row: VersionRow): AgentVersion => ({ agentId: row.agent_id, v
 
 const toMemoryStore = (row: MemoryStoreRow): MemoryStore => ({ id: row.id, tenantId: row.tenant_id, name: row.name, createdAt: iso(row.created_at), ...(row.description === null ? {} : { description: row.description }) });
 
-const toMemory = (row: MemoryRow): Memory => ({ storeId: row.store_id, path: row.path, content: row.content, updatedAt: iso(row.updated_at) });
+const toMemory = (row: MemoryRow): Memory => ({ storeId: row.store_id, scope: row.scope, path: row.path, content: row.content, updatedAt: iso(row.updated_at) });
 
-const toMemoryVersion = (row: MemoryVersionRow): MemoryVersion => ({ id: row.id, storeId: row.store_id, path: row.path, operation: row.operation, content: row.content, actor: row.actor, createdAt: iso(row.created_at) });
+const toMemoryVersion = (row: MemoryVersionRow): MemoryVersion => ({ id: row.id, storeId: row.store_id, scope: row.scope, path: row.path, operation: row.operation, content: row.content, actor: row.actor, createdAt: iso(row.created_at) });
 
 const AGENT_COLUMNS = "a.id, a.tenant_id, a.version, a.archived, a.created_at, a.updated_at, v.config";
 
@@ -289,8 +291,11 @@ export const postgresStore = (connectionString: string): PostgresStore =>
 
             return row === undefined ? undefined : toMemoryStore(row);
         },
-        listMemories: async (tenantId, storeId) =>
-            (await rows<MemoryRow>("select store_id, path, content, updated_at from os.memory where tenant_id = $1 and store_id = $2 order by path", [tenantId, storeId])).map(toMemory),
+        listMemories: async (tenantId, storeId, scope) =>
+            (await rows<MemoryRow>(
+                "select store_id, scope, path, content, updated_at from os.memory where tenant_id = $1 and store_id = $2 and ($3::text is null or scope = $3) order by scope, path",
+                [tenantId, storeId, scope ?? null],
+            )).map(toMemory),
         writeMemory: async (tenantId, storeId, change) => transaction(async (client) =>
         {
             const owned = (await client.query<{ id: string }>("select id from os.memory_store where tenant_id = $1 and id = $2 for update", [tenantId, storeId])).rows[0];
@@ -300,7 +305,8 @@ export const postgresStore = (connectionString: string): PostgresStore =>
                 return undefined;
             }
 
-            const before = (await client.query<{ content: string }>("select content from os.memory where store_id = $1 and path = $2", [storeId, change.path])).rows[0];
+            const scope = change.scope ?? ORG_MEMORY;
+            const before = (await client.query<{ content: string }>("select content from os.memory where store_id = $1 and scope = $2 and path = $3", [storeId, scope, change.path])).rows[0];
 
             if ((before === undefined && change.content === null) || before?.content === change.content)
             {
@@ -309,26 +315,29 @@ export const postgresStore = (connectionString: string): PostgresStore =>
 
             if (change.content === null)
             {
-                await client.query("delete from os.memory where store_id = $1 and path = $2", [storeId, change.path]);
+                await client.query("delete from os.memory where store_id = $1 and scope = $2 and path = $3", [storeId, scope, change.path]);
             }
             else
             {
                 await client.query(
-                    `insert into os.memory (store_id, tenant_id, path, content, updated_at) values ($1, $2, $3, $4, $5)
-                     on conflict (store_id, path) do update set content = excluded.content, updated_at = excluded.updated_at`,
-                    [storeId, tenantId, change.path, change.content, change.now],
+                    `insert into os.memory (store_id, tenant_id, scope, path, content, updated_at) values ($1, $2, $3, $4, $5, $6)
+                     on conflict (store_id, scope, path) do update set content = excluded.content, updated_at = excluded.updated_at`,
+                    [storeId, tenantId, scope, change.path, change.content, change.now],
                 );
             }
 
             const operation: MemoryVersion["operation"] = change.content === null ? "deleted" : before === undefined ? "created" : "modified";
             const row = (await client.query<MemoryVersionRow>(
-                "insert into os.memory_version (id, store_id, tenant_id, path, operation, content, actor, created_at) values ($1, $2, $3, $4, $5, $6, $7, $8) returning *",
-                [change.id, storeId, tenantId, change.path, operation, change.content, JSON.stringify(change.actor), change.now],
+                "insert into os.memory_version (id, store_id, tenant_id, scope, path, operation, content, actor, created_at) values ($1, $2, $3, $4, $5, $6, $7, $8, $9) returning *",
+                [change.id, storeId, tenantId, scope, change.path, operation, change.content, JSON.stringify(change.actor), change.now],
             )).rows[0];
 
             return row === undefined ? undefined : toMemoryVersion(row);
         }),
-        memoryVersions: async (tenantId, storeId, path) =>
-            (await rows<MemoryVersionRow>("select * from os.memory_version where tenant_id = $1 and store_id = $2 and ($3::text is null or path = $3) order by seq", [tenantId, storeId, path ?? null])).map(toMemoryVersion),
+        memoryVersions: async (tenantId, storeId, path, scope) =>
+            (await rows<MemoryVersionRow>(
+                "select * from os.memory_version where tenant_id = $1 and store_id = $2 and ($3::text is null or path = $3) and ($4::text is null or scope = $4) order by seq",
+                [tenantId, storeId, path ?? null, scope ?? null],
+            )).map(toMemoryVersion),
     };
 };

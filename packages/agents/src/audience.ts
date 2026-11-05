@@ -1,6 +1,7 @@
 import { channelKey, channelOfKey } from "./channel-memory";
 import { sameChannel, type ChannelScope } from "./channel";
 import { canRead, channelOfSpace, type SpaceScope } from "./drive";
+import { ORG_MEMORY } from "./memory";
 import { visibilityOf, type Roster } from "./team";
 import { channelVisibility, seesChannel, type Audience } from "./visibility";
 
@@ -67,8 +68,7 @@ export type MemoryScope =
     | { readonly kind: "channel"; readonly channel: ChannelScope }
     | { readonly kind: "person"; readonly userId: string };
 
-/** 조직 공개 범위의 열쇠. 장부의 기억은 범위를 이 글 꼴로 든다 */
-export const ORG_MEMORY = "org";
+export { ORG_MEMORY } from "./memory";
 
 const PERSON = /^person:([^\s:]+)$/;
 

@@ -207,10 +207,32 @@ export const storeContract = (name: string, make: () => Promise<Store>): void =>
             expect(await write("첫 메모", "2026-11-04T01:00:00.000Z")).toMatchObject({ operation: "created", content: "첫 메모" });
             expect(await write("첫 메모", "2026-11-04T01:01:00.000Z")).toBeUndefined();
             expect(await write("고친 메모", "2026-11-04T01:02:00.000Z")).toMatchObject({ operation: "modified" });
-            expect(await store.listMemories(A, memory.id)).toEqual([{ storeId: memory.id, path: "notes/user.md", content: "고친 메모", updatedAt: "2026-11-04T01:02:00.000Z" }]);
+            expect(await store.listMemories(A, memory.id)).toEqual([{ storeId: memory.id, scope: "org", path: "notes/user.md", content: "고친 메모", updatedAt: "2026-11-04T01:02:00.000Z" }]);
             expect(await write(null, "2026-11-04T01:03:00.000Z")).toMatchObject({ operation: "deleted", content: null });
             expect(await store.listMemories(A, memory.id)).toEqual([]);
             expect((await store.memoryVersions(A, memory.id, "notes/user.md")).map((version) => version.operation)).toEqual(["created", "modified", "deleted"]);
+        });
+
+        it("기억은 범위마다 따로 쌓인다. 같은 경로도 범위가 다르면 다른 기억이고, 범위를 주지 않은 기억은 조직 공개다(12b)", async () =>
+        {
+            const store = await ready();
+            const memory = await store.createMemoryStore(A, { id: id(), name: "카피", createdAt: "2026-11-05T01:00:00.000Z" });
+            const actor = { type: "session_actor", sessionId: id() } as const;
+            const secret = `team:${id()}`;
+            const person = `person:${id()}`;
+            const write = (content: string, scope?: string) =>
+                store.writeMemory(A, memory.id, { id: id(), path: "MEMORY.md", content, actor, now: "2026-11-05T01:00:00.000Z", ...(scope === undefined ? {} : { scope }) });
+
+            expect(await write("공개 기억")).toMatchObject({ scope: "org", operation: "created" });
+            expect(await write("기밀 기억", secret)).toMatchObject({ scope: secret, operation: "created" });
+            expect(await write("민지의 기억", person)).toMatchObject({ scope: person, operation: "created" });
+            expect(await write("공개 기억", "org")).toBeUndefined();
+
+            expect((await store.listMemories(A, memory.id, "org")).map((row) => row.content)).toEqual(["공개 기억"]);
+            expect((await store.listMemories(A, memory.id, secret)).map((row) => row.content)).toEqual(["기밀 기억"]);
+            expect((await store.listMemories(A, memory.id)).map((row) => row.scope)).toEqual(["org", person, secret].sort());
+            expect((await store.memoryVersions(A, memory.id, "MEMORY.md", secret)).map((version) => version.content)).toEqual(["기밀 기억"]);
+            expect(await store.memoryVersions(A, memory.id, "MEMORY.md")).toHaveLength(3);
         });
 
         it("한 저장소의 메모리는 다른 저장소와 다른 테넌트에서 보이지 않는다", async () =>

@@ -1,4 +1,4 @@
-import type { Member, Store, Team } from "@os-playground/agents";
+import type { ChannelVisibility, Member, Store, Team } from "@os-playground/agents";
 
 import { actorValues, IN_TENANT, iso, isoText, toActor, type ActorColumns, type Database } from "./postgres-db";
 
@@ -22,12 +22,13 @@ interface TeamRow
     tenant_id: string;
     name: string;
     lead_instance_id: string | null;
+    visibility: ChannelVisibility;
     created_at: Date;
     members: Array<ActorColumns & { joined_at: string }>;
 }
 
 const TEAM_QUERY = `
-    select t.id, t.tenant_id, t.name, t.lead_instance_id, t.created_at,
+    select t.id, t.tenant_id, t.name, t.lead_instance_id, t.visibility, t.created_at,
            coalesce((select json_agg(json_build_object('user_id', m.user_id, 'instance_id', m.instance_id, 'joined_at', m.joined_at) order by m.joined_at)
                      from os.team_member m where m.team_id = t.id), '[]') as members
     from os.team t
@@ -42,6 +43,7 @@ const toTeam = (row: TeamRow): Team => ({
     name: row.name,
     createdAt: iso(row.created_at),
     members: row.members.map((member) => ({ ...toActor(member), joinedAt: isoText(member.joined_at) })),
+    visibility: row.visibility,
     ...(row.lead_instance_id === null ? {} : { leadInstanceId: row.lead_instance_id }),
 });
 
@@ -71,9 +73,11 @@ export const postgresTeams = ({ rows }: Database): TeamLedger =>
 
         createTeam: async (tenantId, team) =>
         {
-            await rows("insert into os.team (id, tenant_id, name, created_at) values ($1, $2, $3, $4)", [team.id, tenantId, team.name, team.createdAt]);
+            const visibility = team.visibility ?? "public";
 
-            return { ...team, tenantId, members: [] };
+            await rows("insert into os.team (id, tenant_id, name, visibility, created_at) values ($1, $2, $3, $4, $5)", [team.id, tenantId, team.name, visibility, team.createdAt]);
+
+            return { ...team, tenantId, members: [], visibility };
         },
         getTeam: teamOf,
         listTeams: async (tenantId) => (await rows<TeamRow>(TEAM_QUERY, [tenantId, null])).map(toTeam),

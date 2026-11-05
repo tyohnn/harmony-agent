@@ -26,6 +26,11 @@ import type { TeamTemplate, TemplateRecord, TemplateVersion } from "./template";
  */
 export type StoredProject = Omit<Project, "teamIds" | "invitees">;
 
+/** 장부에 둔 기억과 판. 12b 전에 적은 줄은 범위가 없고 조직 공개로 읽는다 */
+export type StoredMemory = Omit<Memory, "scope"> & { readonly scope?: string };
+
+export type StoredMemoryVersion = Omit<MemoryVersion, "scope"> & { readonly scope?: string };
+
 export interface LedgerState
 {
     tenants: Record<string, Tenant>;
@@ -35,8 +40,9 @@ export interface LedgerState
     versions: Record<string, Array<AgentVersion>>;
     instances: Record<string, Instance>;
     memoryStores: Record<string, MemoryStore>;
-    memories: Record<string, Record<string, Memory>>;
-    memoryLog: Record<string, Array<MemoryVersion>>;
+    /** 저장소마다 기억. 열쇠는 조직 공개면 경로, 다른 범위면 `범위\u0000경로`다(`memoryKey`). 12b 전의 줄에는 범위가 없다 */
+    memories: Record<string, Record<string, StoredMemory>>;
+    memoryLog: Record<string, Array<StoredMemoryVersion>>;
     /** 테넌트마다 사람 번호로 */
     members: Record<string, Record<string, Member>>;
     teams: Record<string, Team>;

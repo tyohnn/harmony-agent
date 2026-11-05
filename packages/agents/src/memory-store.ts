@@ -2,7 +2,7 @@ import type { RecordingEntry } from "@os-playground/session";
 
 import { updateOutcome, type Agent } from "./definition";
 import { emptyLedger, ofTenant, type LedgerHooks, type LedgerState } from "./ledger";
-import type { MemoryStore, MemoryVersion } from "./memory";
+import { ORG_MEMORY, type MemoryStore, type MemoryVersion } from "./memory";
 import type { DeploymentRun } from "./deployment";
 import { memoryAppAccess } from "./memory-app-access";
 import { memoryAppCredentials } from "./memory-app-credentials";
@@ -30,6 +30,12 @@ const newestFirst = (left: SessionRecord, right: SessionRecord): number => right
 
 /** 세션 번호를 뺀 실행. 세션을 지우면 실행 기록은 남고 번호만 빠진다 */
 const withoutSession = ({ sessionId: _removed, ...run }: DeploymentRun): DeploymentRun => run;
+
+/** 기억의 열쇠. 조직 공개는 경로 그대로라 12b 전의 줄이 같은 열쇠로 읽힌다 */
+const memoryKey = (scope: string, path: string): string => (scope === ORG_MEMORY ? path : `${scope}\u0000${path}`);
+
+/** 범위가 없는 지난 줄을 조직 공개로 읽는다 */
+const scoped = <T extends { readonly scope?: string }>(row: T): T & { readonly scope: string } => ({ ...row, scope: row.scope ?? ORG_MEMORY });
 
 const inMemoryEvents = (): Omit<LedgerHooks, "save"> =>
 {
@@ -237,10 +243,13 @@ export const memoryStore = (state: LedgerState = emptyLedger(), hooks: LedgerHoo
 
             return found === undefined ? undefined : { ...found };
         },
-        listMemories: async (tenantId, storeId) =>
+        listMemories: async (tenantId, storeId, scope) =>
             ofTenant(state.memoryStores, tenantId, storeId) === undefined
                 ? []
-                : Object.values(state.memories[storeId] ?? {}).sort((left, right) => left.path.localeCompare(right.path)).map((row) => ({ ...row })),
+                : Object.values(state.memories[storeId] ?? {})
+                    .map(scoped)
+                    .filter((row) => scope === undefined || row.scope === scope)
+                    .sort((left, right) => left.scope.localeCompare(right.scope) || left.path.localeCompare(right.path)),
         writeMemory: async (tenantId, storeId, change) =>
         {
             const files = state.memories[storeId];
@@ -250,7 +259,9 @@ export const memoryStore = (state: LedgerState = emptyLedger(), hooks: LedgerHoo
                 return undefined;
             }
 
-            const before = files[change.path];
+            const scope = change.scope ?? ORG_MEMORY;
+            const key = memoryKey(scope, change.path);
+            const before = files[key];
 
             if ((before === undefined && change.content === null) || before?.content === change.content)
             {
@@ -260,6 +271,7 @@ export const memoryStore = (state: LedgerState = emptyLedger(), hooks: LedgerHoo
             const version: MemoryVersion = {
                 id: change.id,
                 storeId,
+                scope,
                 path: change.path,
                 operation: change.content === null ? "deleted" : before === undefined ? "created" : "modified",
                 content: change.content,
@@ -269,11 +281,11 @@ export const memoryStore = (state: LedgerState = emptyLedger(), hooks: LedgerHoo
 
             if (change.content === null)
             {
-                delete files[change.path];
+                delete files[key];
             }
             else
             {
-                files[change.path] = { storeId, path: change.path, content: change.content, updatedAt: change.now };
+                files[key] = { storeId, scope, path: change.path, content: change.content, updatedAt: change.now };
             }
 
             state.memoryLog[storeId] = [...(state.memoryLog[storeId] ?? []), version];
@@ -281,9 +293,9 @@ export const memoryStore = (state: LedgerState = emptyLedger(), hooks: LedgerHoo
 
             return { ...version };
         },
-        memoryVersions: async (tenantId, storeId, path) =>
+        memoryVersions: async (tenantId, storeId, path, scope) =>
             ofTenant(state.memoryStores, tenantId, storeId) === undefined
                 ? []
-                : (state.memoryLog[storeId] ?? []).filter((version) => path === undefined || version.path === path).map((version) => ({ ...version })),
+                : (state.memoryLog[storeId] ?? []).map(scoped).filter((version) => (path === undefined || version.path === path) && (scope === undefined || version.scope === scope)),
     };
 };

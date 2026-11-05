@@ -19,6 +19,8 @@ export interface MemoryStore
 export interface Memory
 {
     readonly storeId: string;
+    /** 기억의 범위(12b): `org` · `team:<번호>` · `project:<번호>` · `person:<사람 번호>`. 범위 없이 적은 지난 기억은 `org` 다 */
+    readonly scope: string;
     readonly path: string;
     readonly content: string;
     readonly updatedAt: string;
@@ -33,6 +35,7 @@ export interface MemoryVersion
 {
     readonly id: string;
     readonly storeId: string;
+    readonly scope: string;
     readonly path: string;
     readonly operation: "created" | "modified" | "deleted";
     readonly content: string | null;
@@ -41,6 +44,9 @@ export interface MemoryVersion
 }
 
 export const MEMORY_LIMIT = 100 * 1024;
+
+/** 조직 공개 범위의 열쇠(12b). 범위 없이 적은 지난 기억도 이 범위다. 범위의 모양과 고르는 규칙은 `audience.ts` 에 있다 */
+export const ORG_MEMORY = "org";
 
 export const MEMORY_DIR = ".memory";
 

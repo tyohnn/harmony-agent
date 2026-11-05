@@ -10,7 +10,7 @@ import type { CloudConfig, ComputerSpec, Environment, EnvironmentDraft } from ".
 import type { LocalAccount, Membership } from "./identity";
 import type { NewNotification, Notification } from "./inbox";
 import type { Memory, MemoryActor, MemoryStore, MemoryVersion } from "./memory";
-import type { Actor, Member, ProjectStaffing, Team } from "./team";
+import type { Actor, ChannelVisibility, Member, ProjectStaffing, Team } from "./team";
 import type { TeamTemplate, Template, TemplateRecord, TemplateVersion } from "./template";
 
 /**
@@ -74,6 +74,7 @@ export interface ProjectMessage
  * 프로젝트. 스레드 여럿과 코디네이터에게 한 말에, 10단계부터 참여한 팀 · 연 팀 · 진행 담당 · 따로 초대한 이가 붙는다.
  *
  * ⚠ 9단계까지 만든 프로젝트는 참여한 팀과 초대한 이가 비어 있고 연 팀과 진행 담당이 없다. 그대로 읽히고 그대로 돈다.
+ * ⚠ 장부는 공개 여부(`visibility`, 12b)를 늘 채워 돌려준다. 12b 전의 프로젝트는 공개다.
  */
 export interface Project extends ProjectStaffing
 {
@@ -96,6 +97,8 @@ export interface NewProject
     /** 연 팀. 참여한 팀 가운데 하나여야 한다 */
     readonly originTeamId?: string;
     readonly coordinator?: Actor;
+    /** 프로젝트 채널의 공개 여부. 주지 않으면 공개다 */
+    readonly visibility?: ChannelVisibility;
 }
 
 /**
@@ -217,7 +220,8 @@ export interface Store
     ensureMember(tenantId: string, member: Omit<Member, "tenantId">): Promise<Member>;
     listMembers(tenantId: string): Promise<ReadonlyArray<Member>>;
 
-    createTeam(tenantId: string, team: { readonly id: string; readonly name: string; readonly createdAt: string }): Promise<Team>;
+    /** 팀을 만든다. 공개 여부를 주지 않으면 공개다. 팀과 프로젝트의 읽기는 공개 여부를 늘 채워 돌려준다(12b 전의 줄은 공개) */
+    createTeam(tenantId: string, team: { readonly id: string; readonly name: string; readonly createdAt: string; readonly visibility?: ChannelVisibility }): Promise<Team>;
     getTeam(tenantId: string, id: string): Promise<Team | undefined>;
     listTeams(tenantId: string): Promise<ReadonlyArray<Team>>;
     /** 조직의 사람이나 고용한 에이전트를 팀원으로 더한다. 이미 팀원이면 그대로 둔다. 없는 팀이나 조직 밖의 이는 `undefined` 다 */
@@ -354,8 +358,20 @@ export interface Store
 
     createMemoryStore(tenantId: string, store: { readonly id: string; readonly name: string; readonly description?: string; readonly createdAt: string }): Promise<MemoryStore>;
     getMemoryStore(tenantId: string, id: string): Promise<MemoryStore | undefined>;
-    listMemories(tenantId: string, storeId: string): Promise<ReadonlyArray<Memory>>;
-    /** 쓰거나(`content`) 지운다(`null`). 바뀐 것이 없으면 판을 쌓지 않고 `undefined` 를 돌려준다 */
-    writeMemory(tenantId: string, storeId: string, change: { readonly id: string; readonly path: string; readonly content: string | null; readonly actor: MemoryActor; readonly now: string }): Promise<MemoryVersion | undefined>;
-    memoryVersions(tenantId: string, storeId: string, path?: string): Promise<ReadonlyArray<MemoryVersion>>;
+    /**
+     * 저장소의 기억. 범위(12b, `org` · `team:<번호>` · `project:<번호>` · `person:<사람 번호>`)를 주면 그 범위만, 주지 않으면 모든 범위를
+     * 범위 · 경로 차례로 준다. 범위 없이 적은 지난 기억은 조직 공개(`org`)로 읽힌다
+     */
+    listMemories(tenantId: string, storeId: string, scope?: string): Promise<ReadonlyArray<Memory>>;
+    /**
+     * 쓰거나(`content`) 지운다(`null`). 바뀐 것이 없으면 판을 쌓지 않고 `undefined` 를 돌려준다. 같은 경로라도 범위가 다르면 다른 기억이고,
+     * 범위를 주지 않으면 조직 공개다
+     */
+    writeMemory(
+        tenantId: string,
+        storeId: string,
+        change: { readonly id: string; readonly path: string; readonly content: string | null; readonly actor: MemoryActor; readonly now: string; readonly scope?: string },
+    ): Promise<MemoryVersion | undefined>;
+    /** 판의 내력. 경로와 범위로 좁힌다 */
+    memoryVersions(tenantId: string, storeId: string, path?: string, scope?: string): Promise<ReadonlyArray<MemoryVersion>>;
 }

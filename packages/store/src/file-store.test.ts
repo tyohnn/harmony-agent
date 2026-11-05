@@ -62,6 +62,38 @@ describe("파일 장부", () =>
         expect((await store.inviteToProject(tenantId, projectId, { type: "user", userId }, "2026-11-05T00:00:00.000Z"))?.invitees).toEqual([{ type: "user", userId, invitedAt: "2026-11-05T00:00:00.000Z" }]);
     });
 
+    it("12b 전에 쓴 장부를 열면 팀과 프로젝트는 공개이고, 범위 없이 적은 기억은 조직 공개로 읽히며 그 범위에 이어 쓴다", async () =>
+    {
+        const dir = mkdtempSync(join(scratch, "before-12b-"));
+        const tenantId = "00000000-0000-4000-8000-0000000000aa";
+        const teamId = "44444444-4444-4444-8444-444444444444";
+        const projectId = "55555555-5555-4555-8555-555555555555";
+        const storeId = "66666666-6666-4666-8666-666666666666";
+        const at = "2026-11-05T00:00:00.000Z";
+        const actor = { type: "session_actor", sessionId: "s" };
+
+        writeFileSync(join(dir, "ledger.json"), JSON.stringify({
+            tenants: { [tenantId]: { id: tenantId, name: "가" } },
+            sessions: {},
+            agents: {},
+            versions: {},
+            instances: {},
+            teams: { [teamId]: { id: teamId, tenantId, name: "마케팅", members: [], createdAt: at } },
+            projects: { [projectId]: { id: projectId, tenantId, name: "캠페인", createdAt: at, pinned: false, messages: [] } },
+            memoryStores: { [storeId]: { id: storeId, tenantId, name: "카피", createdAt: at } },
+            memories: { [storeId]: { "MEMORY.md": { storeId, path: "MEMORY.md", content: "지난 기억", updatedAt: at } } },
+            memoryLog: { [storeId]: [{ id: "v1", storeId, path: "MEMORY.md", operation: "created", content: "지난 기억", actor, createdAt: at }] },
+        }));
+
+        const store = fileStore(dir);
+
+        expect((await store.getTeam(tenantId, teamId))?.visibility).toBe("public");
+        expect((await store.getProject(tenantId, projectId))?.visibility).toBe("public");
+        expect(await store.listMemories(tenantId, storeId, "org")).toEqual([{ storeId, scope: "org", path: "MEMORY.md", content: "지난 기억", updatedAt: at }]);
+        expect(await store.writeMemory(tenantId, storeId, { id: "v2", path: "MEMORY.md", content: "지난 기억", actor: { type: "session_actor", sessionId: "s" }, now: at, scope: "org" })).toBeUndefined();
+        expect((await store.memoryVersions(tenantId, storeId, "MEMORY.md", "org")).map((version) => version.id)).toEqual(["v1"]);
+    });
+
     it("11단계 전에 쓴 장부를 열면 템플릿이 비어 있고, 템플릿을 저장하면 다시 열어도 그대로다", async () =>
     {
         const dir = mkdtempSync(join(scratch, "templates-"));
