@@ -22,7 +22,8 @@ const MANIFEST = {
     name: "할 일 카드",
     server: { url: `${SAMPLE_APP_URL}/mcp` },
     webhook: { url: `${SAMPLE_APP_URL}/webhooks`, events: ["session.started", "session.turn_finished", "app.tool_called", "session.ended"] },
-    permissions: ["conversation.read"],
+    // ⚠ 9단계의 e2e(`app-permissions.spec.ts`)와 같은 매니페스트다. 매니페스트만 보낸 설치는 동의를 바꾸지 않고, 그 테스트는 대화 읽기를 켜 둔다
+    permissions: ["conversation.read", "memory.read", "memory.write", "drive.read", "drive.write", "notify", "schedule"],
 };
 
 type Marked = Window & { e2eMark?: string };
