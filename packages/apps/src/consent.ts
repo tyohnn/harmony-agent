@@ -61,7 +61,7 @@ export const PERMISSION_COPY: Readonly<Record<AppPermission, { readonly title: s
     "drive.write": { title: "드라이브 쓰기", description: "앱을 부른 에이전트가 쓸 수 있는 드라이브 공간에 파일을 저장해요." },
     notify: { title: "알림 보내기", description: "조직 사람들의 받은편지함에 알림을 보내요." },
     schedule: { title: "다시 깨우기", description: "앱을 부른 에이전트를 정한 때에 한 번 깨워요." },
-    "agent.wake": { title: "이벤트로 깨우기", description: "앱에서 일이 생기면 고른 에이전트를 깨워요." },
+    "agent.wake": { title: "배포 깨우기", description: "앱에서 일이 생기면 고른 배포를 깨워요." },
 };
 
 export type ConsentMode = "install" | "manage";
