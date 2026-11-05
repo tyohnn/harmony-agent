@@ -67,6 +67,8 @@ export type { InboxPost } from "./inbox";
 export { developerRecords } from "./developer";
 export type { DeveloperRecords } from "./developer";
 export type { WidgetAction, WidgetActionResult } from "./widgets";
+export { openSandbox, sandboxTemplate, widgetSandbox } from "./widget-sandbox";
+export type { OpenedSandbox, WidgetSandbox } from "./widget-sandbox";
 export { fileDownloadUrl, FILE_LIMIT, openDownload, saveWidgetFile, sessionFileList } from "./app-files";
 export type { DownloadResult, SaveResult, SessionFile } from "./app-files";
 export { callWidgetTool, widgetList } from "./widget-calls";
