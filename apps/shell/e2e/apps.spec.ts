@@ -1,4 +1,4 @@
-import { expect, test, type Frame, type FrameLocator, type Locator, type Page } from "@playwright/test";
+import { expect, test, type APIRequestContext, type Frame, type FrameLocator, type Locator, type Page } from "@playwright/test";
 
 import { idle, send, transcript } from "./helpers";
 import { SAMPLE_APP_URL } from "./ports";
@@ -14,6 +14,8 @@ import { SAMPLE_APP_URL } from "./ports";
  * ⚠ 화면은 다른 출처의 샌드박스 프록시 iframe 안의 안쪽 iframe 에 선다(7b). 화면의 문서는 두 겹 아래에 있다.
  * ⚠ 읽기 API 는 그 앱의 도구가 불린 차례만 돌려준다. 녹취의 둘째 차례(화면이 보낸 말)는 앱의 도구를 부르지 않아서, 앱이 읽은
  *    마지막 사람의 말은 첫 말이다.
+ * ⚠ 본보기 앱(SDK 2.x 서버)은 MCP 요청마다 SDK 가 고른 시대를 센다(`GET /protocols`). 커널이 2026-07-28 로 붙고 옛 시대(`initialize`)로
+ *    돌아가지 않았는지를 그 수로 잰다. 함께 도는 다른 e2e 도 커널을 거쳐 같은 앱을 부르므로, 옛 시대의 수는 그대로인지만 본다.
  */
 const PROMPT = "할 일 카드 앱으로 「우유 사기」 카드를 만들고, 카드 목록도 보여 줘";
 const FOLLOW_UP = "남은 할 일을 한 줄로 정리해 줘";
@@ -57,6 +59,10 @@ const mark = async (frame: Frame, value: string): Promise<void> =>
 
 const markOf = async (frame: Frame): Promise<string | undefined> => frame.evaluate(() => (window as Marked).e2eMark);
 
+/** 본보기 앱이 MCP 요청마다 센 시대(`modern` 은 2026-07-28, `legacy` 는 그 전)와 `MCP-Protocol-Version` 머리의 판 */
+const protocols = async (request: APIRequestContext): Promise<{ readonly modern: number; readonly legacy: number; readonly versions: Readonly<Record<string, number>> }> =>
+    (await request.get(`${SAMPLE_APP_URL}/protocols`)).json();
+
 /** 「사건과 훅」 곁칸을 연다. 그 세션에 낸 사건이 줄마다 선다 */
 const openEventLog = async (page: Page): Promise<Locator> =>
 {
@@ -76,8 +82,10 @@ test.describe("앱", () =>
         expect(installed.status()).toBe(201);
     });
 
-    test("본보기 앱의 화면이 MCP Apps 와 window.openai 두 방식으로 대화 안에 서고, 화면의 단추가 도구를 부르고 말을 보내며, 상태를 저장해도 다시 뜨지 않고, 앱은 웹훅을 받는다", async ({ page, request }) =>
+    test("본보기 앱의 화면이 MCP Apps 와 window.openai 두 방식으로 대화 안에 서고, 화면의 단추가 도구를 부르고 말을 보내며, 상태를 저장해도 다시 뜨지 않고, 앱은 웹훅을 받으며, 커널은 앱 서버를 MCP 2026-07-28 로 부른다", async ({ page, request }) =>
     {
+        const eras = await protocols(request);
+
         await send(page, PROMPT);
         await idle(page);
 
@@ -113,6 +121,13 @@ test.describe("앱", () =>
         await expect(boardView.getByRole("status")).toHaveText("「우유 사기」 카드를 끝냈어요.");
         await expect(boardView.getByRole("listitem").filter({ hasText: "우유 사기" }).getByRole("button", { name: "끝냄" })).toBeDisabled();
         expect((await saved).status()).toBe(204);
+
+        // 화면 틀과 화면의 도구를 부르는 동안 커널은 2026-07-28 로 붙었고, 옛 시대로 돌아간 요청은 없다
+        const served = await protocols(request);
+
+        expect(served.modern).toBeGreaterThan(eras.modern);
+        expect(served.versions["2026-07-28"] ?? 0).toBeGreaterThan(eras.versions["2026-07-28"] ?? 0);
+        expect(served.legacy).toBe(eras.legacy);
 
         // 화면만 부르는 도구(visibility: app)가 창이 실어 준 열쇠로 읽기 API 를 불러 대화를 읽는다
         await boardView.getByRole("button", { name: "대화 읽기" }).click();
