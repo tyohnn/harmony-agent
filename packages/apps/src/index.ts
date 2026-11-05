@@ -11,5 +11,5 @@ export { conversationFor } from "./conversation";
 export type { AppConversation, AppMessage, StoredEvent } from "./conversation";
 export { cspOf, flavorOf, MCP_APP_MIME, modelVisible, openAiGlobals, SESSION_META, SKYBRIDGE_MIME, templateOf, widgetCallable } from "./widget";
 export type { DisplayMode, GlobalsInput, WidgetFlavor, WidgetTemplate } from "./widget";
-export { acceptedModes, contextChanged, DISPLAY_MODES, failure, hostContext, initializeResult, nextMode, notification, PROTOCOL_VERSION, readAction, reply, setGlobals, switchModes, toolInput, toolResult } from "./bridge";
+export { acceptedModes, contextChanged, DISPLAY_MODES, failure, hostContext, initializeResult, nextMode, notification, PROTOCOL_VERSION, readAction, reply, setGlobals, switchModes, teardown, toolInput, toolResult } from "./bridge";
 export type { HostAction, HostContextInput, RequestId } from "./bridge";

@@ -8,7 +8,7 @@ import type { DisplayMode } from "./widget";
  *    `ui/request-display-mode`, `openExternal` → `ui/open-link`, `notifyIntrinsicHeight` → `ui/notifications/size-changed`).
  *    MCP Apps 에 없는 것(`setWidgetState` · `requestClose`)만 `openai/` 이름으로 온다.
  * ⚠ 메서드 이름과 칸은 MCP Apps 명세(2026-01-26)의 것이다. 잘못된 칸은 명세처럼 `-32000` 오류와 그 영어 문구로 답한다.
- * ⚠ 응답(`result` · `error`)은 동작이 아니다. 호스트는 화면에 요청을 보내지 않으므로 받을 응답도 없다.
+ * ⚠ 응답(`result` · `error`)은 동작이 아니다. 호스트가 화면에 보내는 요청은 `ui/resource-teardown` 하나이고 그 답을 기다리지 않는다.
  */
 export const PROTOCOL_VERSION = "2026-01-26";
 
@@ -198,6 +198,13 @@ export const notification = (method: string, params: unknown) => ({ jsonrpc: "2.
 export const reply = (id: RequestId, result: unknown) => ({ jsonrpc: "2.0" as const, id, result });
 
 export const failure = (id: RequestId, code: number, message: string) => ({ jsonrpc: "2.0" as const, id, error: { code, message } });
+
+/**
+ * 화면을 내리기 전에 보내는 요청(MCP Apps 의 `ui/resource-teardown`). 화면이 저장할 것을 저장할 틈을 준다.
+ *
+ * ⚠ 호스트는 답을 기다리지 않는다. React 가 요소를 지우는 일을 늦출 수 없어서, 화면이 답하기 전에 iframe 이 사라질 수 있다.
+ */
+export const teardown = (id: RequestId) => ({ jsonrpc: "2.0" as const, id, method: "ui/resource-teardown", params: {} });
 
 export const toolInput = (args: Readonly<Record<string, unknown>>) => notification("ui/notifications/tool-input", { arguments: args });
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { acceptedModes, DISPLAY_MODES, initializeResult, nextMode, readAction, switchModes, toolInput, toolResult } from "./bridge";
+import { acceptedModes, DISPLAY_MODES, initializeResult, nextMode, readAction, switchModes, teardown, toolInput, toolResult } from "./bridge";
 
 const request = (id: number | string, method: string, params?: unknown) => ({ jsonrpc: "2.0", id, method, ...(params === undefined ? {} : { params }) });
 
@@ -93,6 +93,12 @@ describe("호스트 다리", () =>
         expect(result.protocolVersion).toBe("2026-01-26");
         expect(result.hostCapabilities).toMatchObject({ openLinks: {}, serverTools: {}, serverResources: {} });
         expect(result.hostContext).toMatchObject({ toolInfo: { id: "t1", tool: { name: "add_card" } }, displayMode: "inline", availableDisplayModes: DISPLAY_MODES, containerDimensions: { maxHeight: 560 } });
+    });
+
+    it("화면을 내리기 전에 ui/resource-teardown 요청을 보내고, 화면의 답은 동작이 아니다", () =>
+    {
+        expect(teardown("teardown:t1")).toEqual({ jsonrpc: "2.0", id: "teardown:t1", method: "ui/resource-teardown", params: {} });
+        expect(readAction({ jsonrpc: "2.0", id: "teardown:t1", result: {} })).toBeUndefined();
     });
 
     it("도구의 넣은 값과 답은 MCP Apps 의 알림 모양으로 보낸다", () =>
