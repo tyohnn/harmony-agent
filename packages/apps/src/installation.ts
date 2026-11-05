@@ -1,13 +1,16 @@
 import { decodeManifest, type AppManifest } from "./manifest";
 
 /**
- * 설치의 출처(7c). 없으면 매니페스트를 붙여 넣은 사설 앱이다. 커넥터로 설치했으면 커넥터와 채운 주소를, 스토어의 앱이면 목록과 판을 든다.
+ * 설치의 출처(7c). 없으면 매니페스트를 붙여 넣은 사설 앱이다. 커넥터로 설치했으면 커넥터와 채운 주소를, 스토어의 앱이면 목록과 판을,
+ * 개발자가 게시 전에 써 보는 판이면 묶음과 판을 든다.
  *
  * ⚠ 매니페스트는 출처에서 지어 낸 것을 그대로 둔다. 커널은 매니페스트만 읽어 지금의 길(동의 · 금고 · 세션)로 돈다.
  */
 export type InstallationSource =
     | { readonly kind: "connector"; readonly connectorId: string; readonly values?: Readonly<Record<string, string>> }
-    | { readonly kind: "listing"; readonly listingId: string; readonly versionId: string };
+    | { readonly kind: "listing"; readonly listingId: string; readonly versionId: string }
+    /** 개발자가 제 조직에 판 하나를 설치해 써 보는 것(게시 전). 스토어의 목록과 따로 센다 */
+    | { readonly kind: "version"; readonly bundleId: string; readonly versionId: string };
 
 /**
  * 조직이 설치한 앱 한 줄. 장부의 포트(`@os-playground/agents` 의 `Store`)가 이 모양을 둔다. 테넌트 하나 · 앱 번호 하나에 한 줄이다.
