@@ -5,13 +5,13 @@ import { useEffect, useState } from "react";
 import { Bubble, BubbleContent } from "@os-playground/ui/components/bubble";
 import { Button } from "@os-playground/ui/components/button";
 import { Card } from "@os-playground/ui/components/card";
-import { FileText, ShieldCheck, X } from "@os-playground/ui/icons";
-import { approvalItems, approvalTitle, type Attachment, type ChangedFile, type Decision, type QueuedMessage } from "@os-playground/session";
+import { Check, ChevronRight, Circle, CircleDashed, FileText, ShieldCheck, X } from "@os-playground/ui/icons";
+import { approvalItems, approvalTitle, type Activity, type Attachment, type ChangedFile, type Decision, type QueuedMessage, type Todo } from "@os-playground/session";
 
-import { elapsed } from "@/lib/format";
+import { runningLine } from "./runningLine";
 
 /**
- * 대화의 줄들. 사람의 말 · 승인 카드 · 바뀐 파일 카드 · 도는 중 표시 · 대기열의 말 · 알림이다.
+ * 대화의 줄들. 사람의 말 · 승인 카드 · 바뀐 파일 카드 · 작업 카드 · 도는 중 표시 · 대기열의 말 · 알림이다.
  *
  * ⚠ **첨부와 발췌는 말풍선 위에 따로 선다**(실물 앱의 화면 사진). 그림은 작은 그림으로, 발췌는 「발췌」 표가 붙은 카드로 선다.
  * ⚠ 승인 카드의 단추 이름은 「허용」 · 「항상 허용」 · 「거부」다. 실물의 코디네이터가 「허용」이 보이면 누르라고 안내한다.
@@ -136,8 +136,54 @@ export function ChangesCard({ files, onOpen }: { readonly files: ReadonlyArray<C
     );
 }
 
-/** 도는 중 표시. 실물 앱처럼 「1분 25초 · 생각 중」을 적고 점이 깜박인다 */
-export function RunningIndicator({ since, label }: { readonly since: number; readonly label: string })
+/**
+ * 도는 차례의 작업 카드. 실물의 「마지막 메시지 이전의 플랜」 카드를 따른다(화면 사진, 2026-11-05).
+ *
+ * ⚠ 끝낸 작업은 채운 체크 원, 진행 중인 작업은 점선 원, 남은 작업은 빈 원을 단다. 줄은 길면 말줄임으로 자른다.
+ * ⚠ 보일 작업은 `planSnapshot` 이 고른다. 목록 전체는 「계획」 곁칸에 있다.
+ */
+export function PlanCard({ todos }: { readonly todos: ReadonlyArray<Todo> })
+{
+    return (
+        <Card data-slot="plan" className="gap-2 px-4 py-3 text-[length:var(--ui-text-sm)]">
+            <p className="text-[length:var(--ui-text-xs)] text-muted-foreground">마지막 메시지 이전의 플랜</p>
+            <ul className="flex flex-col gap-1.5">
+                {todos.map((todo, index) => (
+                    <li key={todo.id ?? index} data-status={todo.status} className="flex min-w-0 items-center gap-2">
+                        <TodoMark status={todo.status} />
+                        <span className={todo.status === "completed" ? "truncate text-muted-foreground" : "truncate"}>{todo.content}</span>
+                    </li>
+                ))}
+            </ul>
+        </Card>
+    );
+}
+
+function TodoMark({ status }: { readonly status: string })
+{
+    if (status === "completed")
+    {
+        return (
+            <span role="img" aria-label="끝남" className="flex size-4 shrink-0 items-center justify-center rounded-full bg-muted-foreground text-card">
+                <Check className="size-2.5" strokeWidth={3} aria-hidden />
+            </span>
+        );
+    }
+
+    return (
+        <span role="img" aria-label={status === "in_progress" ? "진행 중" : "남음"} className="flex size-4 shrink-0 text-muted-foreground">
+            {status === "in_progress" ? <CircleDashed className="size-4" aria-hidden /> : <Circle className="size-4" aria-hidden />}
+        </span>
+    );
+}
+
+/**
+ * 도는 중 표시. 점이 깜박이고 그 뒤에 한 줄이 선다(`runningLine`). 걸린 시간은 1초마다 다시 잰다.
+ *
+ * ⚠ 지금 시각은 효과 안에서만 읽는다. 렌더 중에 시계를 읽으면 서버와 브라우저의 그림이 어긋난다.
+ * ⚠ 펼칠 표(▸)는 아직 아무것도 펼치지 않는다. 실물이 무엇을 펼치는지 사진으로 확인하지 못했다.
+ */
+export function RunningIndicator({ since, activity, turnTokens }: { readonly since: number; readonly activity: Activity; readonly turnTokens: number })
 {
     const [now, setNow] = useState(since);
 
@@ -150,28 +196,52 @@ export function RunningIndicator({ since, label }: { readonly since: number; rea
         return () => clearInterval(timer);
     }, [since]);
 
+    const line = runningLine(activity, now - since, turnTokens);
+
     return (
-        <p data-slot="running" role="status" className="flex items-center gap-3 text-[length:var(--ui-text-sm)] text-muted-foreground">
-            <span aria-hidden className="flex gap-1">
-                <span className="size-1.5 animate-pulse rounded-full bg-warning" />
-                <span className="size-1.5 animate-pulse rounded-full bg-warning [animation-delay:200ms]" />
+        <p data-slot="running" role="status" className="flex min-w-0 items-center gap-3 text-[length:var(--ui-text-sm)] text-muted-foreground">
+            <span aria-hidden className="flex shrink-0 gap-1">
+                <span className="size-1.5 animate-pulse rounded-full bg-warning motion-reduce:animate-none" />
+                <span className="size-1.5 animate-pulse rounded-full bg-warning [animation-delay:300ms] motion-reduce:animate-none" />
+                <span className="size-1.5 animate-pulse rounded-full bg-warning [animation-delay:600ms] motion-reduce:animate-none" />
             </span>
-            {elapsed(now - since)} · {label}
+            {line.kind === "tool"
+                ? (
+                    <span className="flex min-w-0 items-center gap-1.5">
+                        <span className="truncate">{line.label}</span>{" "}
+                        <span className="shrink-0 tabular-nums">{line.time}</span>{" "}
+                        {line.more ? <ChevronRight className="size-3.5 shrink-0" aria-hidden /> : null}
+                    </span>
+                )
+                : <span className="truncate tabular-nums">{line.text}</span>}
         </p>
     );
 }
 
-/** 대기열의 말. 말풍선 아래에 「지금 보내기」와 빼기 단추가 선다 */
+/**
+ * 대기열의 말. 실물처럼 말풍선 오른쪽 아래에 「지금 보내기」가 작은 흐린 링크로 선다.
+ *
+ * ⚠ 빼기 단추는 실물 사진에 없어서 그 줄에 마우스를 올리거나 키보드로 닿을 때만 보인다.
+ * ⚠ 「대기 중」은 화면에 보이지 않고 화면 읽기 프로그램에만 읽힌다. 흐린 말풍선이 그 상태를 보인다.
+ */
 export function QueuedTurn({ queued, onSendNow, onRemove }: { readonly queued: QueuedMessage; readonly onSendNow: () => void; readonly onRemove: () => void })
 {
     return (
-        <div data-slot="queued" className="flex flex-col items-end gap-1">
-            <div className="flex max-w-[80%] flex-wrap justify-end gap-2"><Excerpts excerpts={queued.excerpts} /></div>
+        <div data-slot="queued" className="group flex flex-col items-end gap-1">
+            {queued.excerpts.length === 0 ? null : <div className="flex max-w-[80%] flex-wrap justify-end gap-2"><Excerpts excerpts={queued.excerpts} /></div>}
             <Bubble variant="default" className="max-w-[80%] opacity-70"><BubbleContent className="whitespace-pre-wrap">{queued.text}</BubbleContent></Bubble>
-            <div className="flex items-center gap-1 text-[length:var(--ui-text-xs)] text-muted-foreground">
-                <span>대기 중</span>
-                <Button variant="link" size="xs" onClick={onSendNow}>지금 보내기</Button>
-                <Button variant="ghost" size="icon-xs" aria-label="대기열에서 빼기" onClick={onRemove}><X aria-hidden /></Button>
+            <div className="flex items-center gap-1 text-[length:var(--ui-text-xs)]">
+                <span className="sr-only">대기 중</span>
+                <Button
+                    variant="ghost"
+                    size="icon-xs"
+                    aria-label="대기열에서 빼기"
+                    className="text-muted-foreground opacity-0 group-focus-within:opacity-100 group-hover:opacity-100"
+                    onClick={onRemove}
+                >
+                    <X aria-hidden />
+                </Button>
+                <Button variant="link" size="xs" className="h-auto px-0 text-muted-foreground hover:text-foreground" onClick={onSendNow}>지금 보내기</Button>
             </div>
         </div>
     );

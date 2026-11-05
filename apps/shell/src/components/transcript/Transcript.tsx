@@ -5,7 +5,6 @@ import { useRef, useState } from "react";
 import { ToolCalls } from "@os-playground/blocks/tool-calls";
 import type { ToolCall } from "@os-playground/blocks/tool-calls";
 import { Button } from "@os-playground/ui/components/button";
-import { Card } from "@os-playground/ui/components/card";
 import {
     MessageScroller,
     MessageScrollerButton,
@@ -15,20 +14,22 @@ import {
     MessageScrollerViewport,
 } from "@os-playground/ui/components/message-scroller";
 import { ArrowDown, Reply } from "@os-playground/ui/icons";
-import { activityLabel, describeCall, formatInput, shownTodos, type Call, type Decision, type SessionView } from "@os-playground/session";
+import { currentActivity, describeCall, formatInput, planSnapshot, turnTokens, type Call, type Decision, type SessionView } from "@os-playground/session";
 
 import { Markdown } from "@/components/Markdown";
-import { TaskList } from "@/components/panels/PlanPanel";
 
-import { ApprovalCard, ChangesCard, QueuedTurn, RunningIndicator, SaidTurn } from "./turns";
+import { ApprovalCard, ChangesCard, PlanCard, QueuedTurn, RunningIndicator, SaidTurn } from "./turns";
 
 /**
- * 대화. 사람의 말이 오른쪽에, 답과 도구 호출과 카드가 왼쪽에 차례대로 서고, 맨 아래에 도는 중 표시와 대기열의 말이 선다.
+ * 대화. 사람의 말이 오른쪽에, 답과 도구 호출과 카드가 왼쪽에 차례대로 서고, 도는 차례의 끝에 작업 카드와 도는 중 표시가,
+ * 맨 아래에 대기열의 말이 선다.
  *
  * ⚠ **답의 글을 고르면 「답글」 단추가 뜬다.** 누르면 고른 글이 입력칸에 「발췌」로 붙는다(실물 앱의 답글 달기).
  * ⚠ 대화는 제 안에서 구르고, 사람이 한 말이 한 차례의 닻이다(`Conversation` 블록과 같은 스크롤러).
- * ⚠ 도는 동안 작업 목록이 있으면 도는 중 표시 바로 위에 작업 카드가 선다(화면 사진). 끝난 뒤에는 「계획」 곁칸에서 본다.
- * ⚠ 도는 중 표시의 글은 도는 도구 호출의 설명이다(`activityLabel`).
+ * ⚠ 도는 동안 작업 목록이 있으면 도는 중 표시 바로 위에 「마지막 메시지 이전의 플랜」 카드가 선다(화면 사진). 마지막으로 끝낸
+ *    작업과 진행 중인 작업만 보이고(`planSnapshot`), 목록 전체와 끝난 뒤의 목록은 「계획」 곁칸에서 본다.
+ * ⚠ 도는 중 표시는 도는 도구의 설명과 걸린 시간, 또는 걸린 시간 · 토큰 · 생각 중이다(`currentActivity` · `turnTokens`).
+ * ⚠ 대기열의 말은 도는 차례 뒤에 보낼 말이라 도는 중 표시 아래에 선다.
  */
 export interface TranscriptActions
 {
@@ -88,6 +89,7 @@ export function Transcript({ view, runningSince, actions }: { readonly view: Ses
     };
 
     const busy = view.status === "starting" || view.status === "running" || view.status === "waiting";
+    const plan = planSnapshot(view.todos);
 
     return (
         <div ref={area} className="relative flex min-h-0 flex-1 flex-col" onMouseUp={pick}>
@@ -117,25 +119,25 @@ export function Transcript({ view, runningSince, actions }: { readonly view: Ses
                                     {turn.kind === "notice" ? <p className="text-center text-[length:var(--ui-text-xs)] text-muted-foreground">{turn.text}</p> : null}
                                 </MessageScrollerItem>
                             ))}
-                            {view.queue.map((queued) => (
-                                <MessageScrollerItem key={queued.queueId} messageId={queued.queueId}>
-                                    <QueuedTurn queued={queued} onSendNow={() => actions.sendNow(queued.queueId)} onRemove={() => actions.removeQueued(queued.queueId)} />
-                                </MessageScrollerItem>
-                            ))}
-                            {busy && shownTodos(view.todos).length > 0
+                            {busy && plan.length > 0
                                 ? (
-                                    <MessageScrollerItem messageId="tasks">
-                                        <Card data-slot="tasks" className="px-4 py-3 text-[length:var(--ui-text-sm)]"><TaskList todos={view.todos} /></Card>
+                                    <MessageScrollerItem messageId="plan">
+                                        <PlanCard todos={plan} />
                                     </MessageScrollerItem>
                                 )
                                 : null}
                             {busy && runningSince !== undefined
                                 ? (
                                     <MessageScrollerItem messageId="running">
-                                        <RunningIndicator since={runningSince} label={activityLabel(view)} />
+                                        <RunningIndicator since={runningSince} activity={currentActivity(view)} turnTokens={turnTokens(view)} />
                                     </MessageScrollerItem>
                                 )
                                 : null}
+                            {view.queue.map((queued) => (
+                                <MessageScrollerItem key={queued.queueId} messageId={queued.queueId}>
+                                    <QueuedTurn queued={queued} onSendNow={() => actions.sendNow(queued.queueId)} onRemove={() => actions.removeQueued(queued.queueId)} />
+                                </MessageScrollerItem>
+                            ))}
                         </MessageScrollerContent>
                     </MessageScrollerViewport>
                     <MessageScrollerButton>
