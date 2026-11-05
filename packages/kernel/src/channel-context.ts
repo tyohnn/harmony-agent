@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import { channelAgents, channelKey, coordinatorOf, rhythmOf, SETTINGS_PATH, stripMentions, type Callable, type ChannelMessage, type ChannelRhythm, type ChannelScope, type DriveFile, type FileAuthor, type Project, type SessionRecord, type Team, type ThreadLine } from "@os-playground/agents";
-import type { SessionEvent } from "@os-playground/session";
+import type { Relay, SessionEvent, TurnOptions } from "@os-playground/session";
 
 import { callIntoThread, UNSTAFFED_NAME, type Replied } from "./channels";
 import { type KernelConfig } from "./config";
@@ -264,13 +264,13 @@ export const channelRhythm = async (scope: ChannelScope, config: KernelConfig): 
 
 /**
  * 코디네이터가 팀원에게 일을 넘긴다. 코디네이터의 이름으로 본문에 새 뿌리 메시지(`@팀원 제목`)를 남기고, 그 아래 스레드에 팀원을
- * 위임장과 함께 부른다(`callIntoThread`). 그 테넌트에 없는 채널이면 `missing` 이다.
+ * 위임장과 함께 부른다(`callIntoThread`). 위임장에는 사슬의 꼬리표와 코디네이터가 고른 것을 싣는다(10c-4). 그 테넌트에 없는 채널이면 `missing` 이다.
  */
 export const openThreadFor = async (
     info: ChannelInfo,
     from: Callable,
     member: Callable,
-    request: { readonly title: string; readonly brief: string },
+    request: { readonly title: string; readonly brief: string; readonly relay?: Relay; readonly options?: TurnOptions },
     config: KernelConfig,
     now: Date = new Date(),
 ): Promise<{ readonly messageId: string; readonly replied: Replied } | undefined> =>
@@ -283,5 +283,7 @@ export const openThreadFor = async (
         at: now.toISOString(),
     });
 
-    return root === undefined ? undefined : { messageId: root.id, replied: await callIntoThread(root.id, member.instanceId, { text: request.brief }, config) };
+    const message = { text: request.brief, ...(request.relay === undefined ? {} : { relay: request.relay }), ...(request.options === undefined ? {} : { options: request.options }) };
+
+    return root === undefined ? undefined : { messageId: root.id, replied: await callIntoThread(root.id, member.instanceId, message, config) };
 };

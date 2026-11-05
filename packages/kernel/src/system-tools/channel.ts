@@ -1,4 +1,4 @@
-import { CHANNEL_MESSAGE_LIMIT, channelOfKey, sameChannel, SUMMARY_PATH, SUMMARY_TOKEN_LIMIT, summaryVerdict, type ChannelMessage, type ChannelScope } from "@os-playground/agents";
+import { CHANNEL_MESSAGE_LIMIT, channelOfKey, RELAY_LIMIT, sameChannel, SUMMARY_PATH, SUMMARY_TOKEN_LIMIT, summaryVerdict, type ChannelMessage, type ChannelScope } from "@os-playground/agents";
 import { Schema } from "effect";
 
 import { listSessions } from "../catalog";
@@ -6,6 +6,7 @@ import { memberChannel, memberChannels, openThreadFor, rootLine, threadLines, ty
 import type { KernelConfig } from "../config";
 import { writeDriveFile } from "../drive";
 import { defineTool, type SystemTool, type ToolCaller, type ToolOutcome } from "./registry";
+import { relayMark, relayOrStop } from "./relay-chain";
 
 /**
  * 채널의 시스템 도구 넷(10c). 7단계의 읽기 API 를 에이전트에게 연 것과, 코디네이터가 일을 넘기고 채널 요약을 고치는 도구다
@@ -14,26 +15,29 @@ import { defineTool, type SystemTool, type ToolCaller, type ToolOutcome } from "
  * - `channel.read` · `channel.search`: 배포가 구성원인 채널만 읽고 찾는다. 채널을 비우면 구성원인 채널의 목록을 돌려준다.
  * - `thread.open` · `summary.update`: 코디네이터만 받는다(`access: "coordinator"`). 어느 채널을 맡았는지는 부를 때마다 그 채널의
  *   코디네이터인지로 다시 판정한다. 팀장이 프로젝트 채널의 요약을 고치려 하면 거절한다.
+ * - `thread.open` 이 보내는 위임장도 에이전트끼리 전하는 말이라 사슬을 센다(10c-4, `relay-chain.ts`). 세지 않으면 채널 세션이 받은 말마다
+ *   새 스레드를 열어 고리를 끊지 못한다.
  *
  * ⚠ **구성원이 아닌 채널은 거절이 아니라 「찾지 못했다」로 답한다.** 남의 채널이 있다는 것도 알리지 않는다. 드라이브 도구와 같다.
  * ⚠ **요약은 2천 토큰(어림)을 넘으면 쓰지 않는다.** 덧붙이지 않고 고쳐 쓰는 지금 상태라서, 넘치면 코디네이터가 끝난 일을 빼고 줄인다.
  *    판은 드라이브 API 로 세션의 자격(`session_actor`)으로 남긴다.
- * ⚠ 코디네이터가 사람에게 보고하는 `inbox.report` 는 받은편지함 묶음(`./inbox.ts`)에 있다.
+ * ⚠ 코디네이터가 사람에게 보고하는 `inbox.report` 는 받은편지함 묶음(`./inbox.ts`)에, 이미 있는 스레드와 코디네이터 사이에서 말을
+ *    전하는 `thread.send` · `coordinator.send` 는 전하기 묶음(`./relay.ts`)에 있다.
  * ⚠ 도구의 답은 모델이 사람에게 옮기는 글이라 해요체로 쓴다. 설명은 모델이 읽는 글이라 평서체다.
  */
 const CHANNEL = /^(team|project):[^\s:]+$/;
 
-const channel = Schema.String.check(Schema.isPattern(CHANNEL)).annotate({
+export const channel = Schema.String.check(Schema.isPattern(CHANNEL)).annotate({
     description: "채널 번호. 팀 채널은 `team:<팀 번호>`, 프로젝트 채널은 `project:<프로젝트 번호>` 다. 그 채널의 드라이브 공간 번호와 같다. channel_read 를 채널 없이 불러 알아낸다",
 });
 
-const ok = (data: Readonly<Record<string, unknown>>): ToolOutcome => ({ ok: true, data });
+export const ok = (data: Readonly<Record<string, unknown>>): ToolOutcome => ({ ok: true, data });
 
-const fail = (message: string): ToolOutcome => ({ ok: false, message });
+export const fail = (message: string): ToolOutcome => ({ ok: false, message });
 
-const NO_CHANNEL = "그 채널을 찾지 못했어요. 없는 채널이거나 이 에이전트가 구성원이 아닌 채널이에요. channel_read 를 채널 없이 불러 구성원인 채널을 보세요.";
-const NO_THREAD = "그 스레드를 찾지 못했어요. channel_read 로 채널 본문을 읽어 메시지 번호를 확인해 주세요.";
-const NOT_COORDINATOR = "이 채널의 코디네이터만 쓸 수 있는 도구예요. 팀 채널은 팀장, 프로젝트 채널은 진행 담당이 코디네이터예요.";
+export const NO_CHANNEL = "그 채널을 찾지 못했어요. 없는 채널이거나 이 에이전트가 구성원이 아닌 채널이에요. channel_read 를 채널 없이 불러 구성원인 채널을 보세요.";
+export const NO_THREAD = "그 스레드를 찾지 못했어요. channel_read 로 채널 본문을 읽어 메시지 번호를 확인해 주세요.";
+export const NOT_COORDINATOR = "이 채널의 코디네이터만 쓸 수 있는 도구예요. 팀 채널은 팀장, 프로젝트 채널은 진행 담당이 코디네이터예요.";
 const CONFLICT = "그 사이 다른 이가 요약을 고쳤어요. drive_read 로 지금 판을 읽고, 그 판 번호를 baseVersion 으로 주어 다시 써 주세요.";
 
 const TEXT_LIMIT = 2_000;
@@ -44,7 +48,7 @@ const authorName = (message: ChannelMessage, info: ChannelInfo): string =>
     info.names.get(message.author.type === "user" ? message.author.userId : message.author.instanceId) ?? "사람";
 
 /** 모델이 넘긴 채널을 그 배포가 구성원인 채널로 찾는다 */
-const reach = async (key: string, caller: ToolCaller, config: KernelConfig): Promise<ChannelInfo | undefined> =>
+export const reach = async (key: string, caller: ToolCaller, config: KernelConfig): Promise<ChannelInfo | undefined> =>
 {
     const scope: ChannelScope | undefined = channelOfKey(key);
 
@@ -202,7 +206,7 @@ export const channelSearch = defineTool({
 
 export const threadOpen = defineTool({
     name: "thread.open",
-    description: "코디네이터가 이 채널의 에이전트 구성원에게 일을 넘긴다. 채널 본문에 `@구성원 제목` 메시지를 코디네이터의 이름으로 남기고, 그 아래 스레드에서 그 구성원의 세션을 brief(위임장)를 첫 말로 연다. 구성원은 브리핑과 함께 일을 받고 결과를 그 스레드에 답한다. 스레드가 끝나면 커널이 일지를 적고 코디네이터를 깨운다.",
+    description: `코디네이터가 이 채널의 에이전트 구성원에게 새 일을 넘긴다. 채널 본문에 \`@구성원 제목\` 메시지를 코디네이터의 이름으로 남기고, 그 아래 스레드에서 그 구성원의 세션을 brief(위임장)를 첫 말로 연다. 구성원은 브리핑과 함께 일을 받고 결과를 그 스레드에 답하며, 스레드가 끝나면 커널이 그날 일지에 한 줄을 적는다. 이미 있는 스레드에 말을 더하려면 thread_send 를 쓴다. 에이전트끼리 전하는 말은 사람의 말 하나 뒤에 ${RELAY_LIMIT}번까지다.`,
     input: Schema.Struct({
         channel,
         member: Schema.String.check(Schema.isMinLength(1)).annotate({ description: "일을 받을 에이전트 구성원의 이름(channel_read 의 채널 목록과 본문에서 보이는 이름)" }),
@@ -237,7 +241,19 @@ export const threadOpen = defineTool({
             return fail("자기에게는 일을 넘길 수 없어요. 다른 구성원을 골라 주세요.");
         }
 
-        const opened = await openThreadFor(info, info.coordinator, member, { title: input.title, brief: input.brief }, config);
+        const relay = await relayOrStop(caller, { from: info.coordinator.name, to: member.name, text: input.brief }, config);
+
+        if (!relay.ok)
+        {
+            return fail(relay.message);
+        }
+
+        const opened = await openThreadFor(info, info.coordinator, member, {
+            title: input.title,
+            brief: input.brief,
+            relay: relayMark("thread.open", info.coordinator, caller, relay.chain),
+            ...(relay.options === undefined ? {} : { options: relay.options }),
+        }, config);
 
         if (opened === undefined || opened.replied.kind === "missing" || opened.replied.kind === "nobody")
         {

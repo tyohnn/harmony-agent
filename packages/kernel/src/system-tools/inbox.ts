@@ -14,9 +14,9 @@ import { defineTool, type SystemTool, type ToolOutcome } from "./registry";
  * - `inbox.report`: 9단계의 받은편지함(`../inbox.ts` 의 `postToInbox`)에 글 하나를 올린다. 보낸 이는 그 세션과 그 세션을 연 배포이고,
  *   그 세션이 선 채널 · 스레드를 함께 싣는다.
  *
- * ⚠ **코디네이터(팀장 · 진행 담당)만 받는다.** 팀원은 스레드에 답하고, 스레드가 끝나면 커널이 코디네이터를 깨운다. 코디네이터가 그
- *    결과를 모아 사람에게 올리는 문 하나라서 받은편지함이 팀원마다의 보고로 덮이지 않는다. 그 세션이 선 채널이 있으면 그 채널의
- *    코디네이터인지를, 없으면 어느 채널이든 코디네이터인지를 부를 때마다 다시 판정한다.
+ * ⚠ **코디네이터(팀장 · 진행 담당)만 받는다.** 팀원은 스레드에 답하고, 사람이 알아야 할 것은 `coordinator.send` 로 코디네이터에게 전한다
+ *    (10c-4). 코디네이터가 그 말과 하루의 일지를 모아 사람에게 올리는 문 하나라서 받은편지함이 팀원마다의 보고로 덮이지 않는다. 그 세션이
+ *    선 채널이 있으면 그 채널의 코디네이터인지를, 없으면 어느 채널이든 코디네이터인지를 부를 때마다 다시 판정한다.
  * ⚠ **채널 · 스레드는 입력으로 받지 않는다.** 커널이 세션의 기록과 그 세션을 연 실행에서 찾는다(`channelOfSession`). 그래서 모델이
  *    엉뚱한 채널을 적을 자리가 없고, 재생이 녹취의 입력으로 처리기를 다시 불러도(`replays`) 지금의 장부의 채널을 가리킨다.
  * ⚠ 쓰는 도구라 묻지 않는 목록에 넣지 않는다. 세션의 권한 방식(자동 · 승인 요청)을 따른다.
@@ -35,7 +35,7 @@ const NOT_COORDINATOR = "받은편지함 보고는 채널의 코디네이터만 
 const notHere = (coordinator: string | undefined): string =>
     coordinator === undefined
         ? "이 채널에는 코디네이터가 없어 받은편지함에 보고할 수 없어요. 결과는 스레드에 답해 주세요."
-        : `이 채널의 코디네이터는 ${coordinator} 님이에요. 결과를 스레드에 답하면 코디네이터가 받아 사람에게 보고해요.`;
+        : `이 채널의 코디네이터는 ${coordinator} 님이에요. 결과는 스레드에 답하고, 사람이 알아야 할 것은 coordinator_send 로 코디네이터에게 전해 주세요.`;
 
 /** 처리기가 잰 제목과 본문. 다듬은 뒤의 길이로 잰다 */
 const measured = (title: string, body: string | undefined): { readonly ok: true; readonly title: string; readonly body?: string } | { readonly ok: false; readonly message: string } =>

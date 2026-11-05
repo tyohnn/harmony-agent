@@ -17,6 +17,7 @@ import { forgetSessions, live } from "../registry";
 import { addTeamMember, createTeam, setTeamLead } from "../teams";
 import { SYSTEM_TOOLS } from "./index";
 import { sdkToolName } from "./registry";
+import { RELAY_TOOLS } from "./relay";
 
 /**
  * 실물 녹취 `20261105-090646`: 마케팅팀 채널에 사람이 아무도 부르지 않고 「오늘 정한 것과 내가 정해야 할 것을 받은편지함으로 보고해
@@ -76,11 +77,13 @@ describe("실물 녹취 · 코디네이터가 받은편지함에 보고한다", 
         expect(events.find((event) => event.kind === "channel.briefed")).toMatchObject({ mode: "first", text: expect.stringContaining("코디네이터: 팀장") });
     });
 
-    it("팀장의 세션에는 os 서버가 붙고, 모델의 도구 목록에 받은편지함 보고를 함께 시스템 도구 모두가 선다", () =>
+    it("팀장의 세션에는 os 서버가 붙고, 모델의 도구 목록에 받은편지함 보고를 함께 그때의 시스템 도구가 모두 선다", () =>
     {
         const started = events.find((event) => event.kind === "session.started");
+        // ⚠ 녹취를 뜬 때는 말 전하기 도구(`thread.send` · `coordinator.send`, 10c-4)가 아직 없었다. 그 뒤에 더한 도구는 이 녹취의 목록에 없다
+        const then = SYSTEM_TOOLS.filter((tool) => !RELAY_TOOLS.includes(tool)).map((tool) => sdkToolName(tool.name));
 
-        expect(started?.kind === "session.started" ? started.tools.filter((name) => name.startsWith("mcp__os__")).sort() : []).toEqual([...SYSTEM_TOOLS.map((tool) => sdkToolName(tool.name))].sort());
+        expect(started?.kind === "session.started" ? started.tools.filter((name) => name.startsWith("mcp__os__")).sort() : []).toEqual([...then].sort());
     });
 
     it("모델은 브리핑의 채널 요약만 보고 inbox_report 를 한 번 불러 정한 것과 사람이 정할 것을 담았고, 답에는 그 채널과 스레드가 붙었다", () =>

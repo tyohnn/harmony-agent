@@ -9,8 +9,8 @@ import type { KernelConfig } from "../config";
  * ⚠ **도구 하나는 이름 · 한국어 설명 · Effect Schema 입력 · 누구에게 주는지 · 읽기만 하는지 · 처리기다.** 이 파일은 그 모양과
  *    고르는 규칙만 들고 SDK 와 zod 를 모른다. SDK 에 넘기는 일은 `sdk.ts` 한 곳이 한다.
  * ⚠ **새 도구 묶음은 이 파일을 고치지 않고 더한다.** 묶음의 파일에서 `defineTool` 로 도구를 만들고 `index.ts` 의 `SYSTEM_TOOLS`
- *    에 한 줄을 더한다. 채널 도구(`channel.read` · `channel.search` · `thread.open` · `summary.update`)와 받은편지함 도구(`inbox.report`)가
- *    그 자리다.
+ *    에 한 줄을 더한다. 채널 도구(`channel.read` · `channel.search` · `thread.open` · `summary.update`), 받은편지함 도구(`inbox.report`),
+ *    말 전하기 도구(`thread.send` · `coordinator.send`)가 그 자리다.
  * ⚠ **처리기는 세션을 연 배포의 자격으로 부른다.** 부른 이(`ToolCaller`)는 세션과 그 세션을 연 배포이고, 판정은 처리기가 부르는
  *    커널 API(드라이브 · 채널)가 도메인의 판정 하나로 한다. 장부의 `access` 는 도구를 보여 줄지만 정하는 문이다.
  * ⚠ 들어온 값은 SDK 의 zod 검사를 지났어도 `call` 이 Effect Schema 로 다시 확인한다. zod 의 모양은 Effect Schema 에서 옮겨 만들
@@ -62,7 +62,7 @@ export interface ToolSpec<Input extends ToolInput>
     readonly destructive?: boolean;
     /**
      * 녹취를 재생할 때도 처리기를 다시 부르는가. 기본은 아니다. 입력에 녹취를 뜬 날의 장부 번호(공간 · 채널 · 스레드)가 없어
-     * 지금의 장부에서도 뜻이 같은 도구만 켠다. 받은편지함 보고(`inbox.report`)가 그렇다
+     * 지금의 장부에서도 뜻이 같은 도구만 켠다. 받은편지함 보고(`inbox.report`)와 코디네이터에게 전하기(`coordinator.send`)가 그렇다
      */
     readonly replays?: boolean;
     readonly run: (input: Input["Type"], caller: ToolCaller, config: KernelConfig) => Promise<ToolOutcome>;

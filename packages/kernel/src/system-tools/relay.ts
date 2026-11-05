@@ -1,0 +1,157 @@
+import { CHANNEL_MESSAGE_LIMIT, channelDay, RELAY_LIMIT, sameChannel, type Callable } from "@os-playground/agents";
+import { Schema } from "effect";
+
+import { channelRhythm, threadOfSession, threadSessions } from "../channel-context";
+import { sendToDay } from "../channel-session";
+import { callIntoThread } from "../channels";
+import { channel, fail, NO_CHANNEL, NO_THREAD, NOT_COORDINATOR, ok, reach } from "./channel";
+import { defineTool, type SystemTool } from "./registry";
+import { relayMark, relayOrStop } from "./relay-chain";
+
+/**
+ * 말을 전하는 시스템 도구 둘(10c-4). 코디네이터는 세션 사이에서 말을 전한다. 클로드 데스크탑의 프로젝트에서 코디네이터가 하는 일과 같다
+ * (`docs/decisions/2026-11-05-채널의-컨텍스트는-코디네이터와-멘션-스레드로-짠다.md` 「다시 정한 것」).
+ *
+ * - `thread.send`(코디네이터만): 자기 채널의 이미 있는 스레드에서 그 스레드의 에이전트에게 말을 보낸다. 그 (스레드, 에이전트) 세션이 그
+ *   말로 이어지고, 도는 중이면 대기열에 선다. 스레드에는 코디네이터가 전한 말로 선다. 새 일이면 `thread.open` 을 쓴다.
+ * - `coordinator.send`(스레드 세션의 에이전트): 그 채널의 코디네이터에게 말을 보낸다. 그날 채널 세션에 닿고, 없으면 열고, 도는 중이면
+ *   대기열에 선다. 보낸 스레드에는 「팀장에게 전했어요」 한 줄이 선다(화면이 도구의 답으로 세운다).
+ *
+ * ⚠ **사람이 끼지 않은 전하기는 사람의 말 하나 뒤에 세 번까지다**(`relay-chain.ts`). 넘으면 보내지 않고 해요체로 거절하며 받은편지함에
+ *    한 번 알린다.
+ * ⚠ **전한 말의 글은 모델이 쓴 그대로 간다.** 보낸 이 · 스레드 · 사슬은 꼬리표에 싣고 받는 차례의 브리핑이 알린다. 글에 이름이나 번호를
+ *    넣지 않아야 재생이 같은 말로 녹취를 찾는다.
+ * ⚠ `coordinator.send` 는 입력에 녹취를 뜬 날의 장부 번호가 없어 재생에서도 처리기를 다시 부른다(`replays`). 그래서 녹취를 재생해도
+ *    지금의 채널 세션이 그 말을 받는다. `thread.send` 는 채널 · 스레드 번호를 입력으로 받아 재생에서 다시 부르지 않는다.
+ */
+const text = Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(CHANNEL_MESSAGE_LIMIT)).annotate({ description: "전할 말. 받는 이가 그대로 읽는다. 무엇을 왜 묻거나 맡기는지 적는다" });
+
+/** 이름이나 배포 번호로 구성원을 찾는다 */
+const named = (roster: ReadonlyArray<Callable>, name: string): Callable | undefined =>
+    roster.find((member) => member.name === name.trim() || member.instanceId === name.trim());
+
+export const threadSend = defineTool({
+    name: "thread.send",
+    description: `코디네이터가 자기 채널의 이미 있는 스레드에서 그 스레드의 에이전트에게 말을 전한다. 그 (스레드, 에이전트) 세션이 이 말로 이어지고, 도는 중이면 대기열에 선다. 스레드에는 코디네이터가 전한 말로 선다. member 를 비우면 그 스레드에서 마지막으로 답한 다른 에이전트에게 간다. 새 일은 thread_open 으로 연다. 사람이 끼지 않은 채 에이전트끼리 전하는 말은 사람의 말 하나 뒤에 ${RELAY_LIMIT}번까지이고, 넘으면 보내지 않는다. 받는 이의 이름(to)과 세션을 돌려준다.`,
+    input: Schema.Struct({
+        channel,
+        thread: Schema.String.check(Schema.isMinLength(1)).annotate({ description: "스레드의 뿌리 메시지 번호. 받은 말의 브리핑과 일지의 링크(thread=…)에 있다" }),
+        member: Schema.optionalKey(Schema.String.check(Schema.isMinLength(1)).annotate({ description: "말을 받을 에이전트 구성원의 이름. 비우면 그 스레드에서 마지막으로 답한 다른 에이전트다" })),
+        text,
+    }),
+    access: "coordinator",
+    readOnly: false,
+    run: async (input, caller, config) =>
+    {
+        const info = await reach(input.channel, caller, config);
+
+        if (info === undefined)
+        {
+            return fail(NO_CHANNEL);
+        }
+
+        if (info.coordinator === undefined || info.coordinator.instanceId !== caller.instanceId)
+        {
+            return fail(NOT_COORDINATOR);
+        }
+
+        const root = await config.store.getChannelMessage(config.tenantId, input.thread);
+
+        if (root === undefined || !sameChannel(root.channel, info.scope))
+        {
+            return fail(NO_THREAD);
+        }
+
+        // ⚠ 받는 이를 고르지 않으면 그 스레드에서 마지막으로 연 다른 에이전트의 세션이다. 코디네이터 자신의 세션은 건너뛴다
+        const answering = (await threadSessions(root.id, config)).flatMap((session) => (session.instanceId === undefined || session.instanceId === caller.instanceId ? [] : [session.instanceId]));
+        const member = input.member === undefined ? info.roster.find((each) => each.instanceId === answering.at(-1)) : named(info.roster, input.member);
+
+        if (member === undefined)
+        {
+            return fail(input.member === undefined
+                ? "그 스레드에 답하는 다른 에이전트가 없어요. member 에 받을 구성원의 이름을 주세요."
+                : `그 구성원을 찾지 못했어요. 이 채널의 에이전트 구성원은 ${info.roster.map((each) => each.name).join(" · ") || "아직 없어요"}예요.`);
+        }
+
+        if (member.instanceId === caller.instanceId)
+        {
+            return fail("자기에게는 말을 전할 수 없어요. 다른 구성원을 골라 주세요.");
+        }
+
+        const relay = await relayOrStop(caller, { from: info.coordinator.name, to: member.name, text: input.text }, config);
+
+        if (!relay.ok)
+        {
+            return fail(relay.message);
+        }
+
+        const sent = await callIntoThread(root.id, member.instanceId, {
+            text: input.text,
+            relay: relayMark("thread.send", info.coordinator, caller, relay.chain),
+            ...(relay.options === undefined ? {} : { options: relay.options }),
+        }, config);
+
+        switch (sent.kind)
+        {
+            case "continued":
+            case "started":
+                return ok({ channel: info.key, thread: root.id, to: member.name, sessionId: sent.sessionId, left: RELAY_LIMIT - relay.chain.hops });
+            case "invalid":
+                return fail("전할 말이 비었거나 너무 길어요. 2만 자 안으로 적어 주세요.");
+            default:
+                return fail("말을 전하지 못했어요. 그 구성원의 배포가 남아 있는지 확인해 주세요.");
+        }
+    },
+});
+
+export const coordinatorSend = defineTool({
+    name: "coordinator.send",
+    description: `채널 스레드의 에이전트가 그 채널의 코디네이터(팀 채널은 팀장, 프로젝트 채널은 진행 담당)에게 말을 전한다. 코디네이터의 그날 채널 세션에 닿고(없으면 열고, 도는 중이면 대기열), 코디네이터는 답을 이 스레드로 돌려보내거나 다른 스레드에 전하거나 사람에게 보고한다. 다른 스레드의 도움이 필요하거나 사람이 알아야 할 것이 생겼을 때 쓰고, 이 스레드의 결과는 답으로 남긴다. 에이전트끼리 전하는 말은 사람의 말 하나 뒤에 ${RELAY_LIMIT}번까지이고, 넘으면 보내지 않는다. 받는 이의 이름(to)을 돌려준다.`,
+    input: Schema.Struct({ text }),
+    access: "deployment",
+    readOnly: false,
+    replays: true,
+    run: async (input, caller, config) =>
+    {
+        const thread = await threadOfSession(caller.sessionId, config);
+
+        if (thread === undefined)
+        {
+            return fail("코디네이터에게는 채널 스레드에서만 말을 전할 수 있어요. 이 세션은 채널 스레드가 아니에요.");
+        }
+
+        const { info, root } = thread;
+        const coordinator = info.coordinator;
+
+        if (coordinator === undefined)
+        {
+            return fail("이 채널에는 코디네이터가 없어요. 결과는 스레드에 답해 주세요.");
+        }
+
+        if (coordinator.instanceId === caller.instanceId)
+        {
+            return fail("코디네이터는 자기에게 말을 전할 수 없어요. 다른 스레드의 에이전트에게는 thread_send 로 전해 주세요.");
+        }
+
+        const from = info.roster.find((member) => member.instanceId === caller.instanceId) ?? { instanceId: caller.instanceId, name: info.names.get(caller.instanceId) ?? "에이전트" };
+        const relay = await relayOrStop(caller, { from: from.name, to: coordinator.name, text: input.text }, config);
+
+        if (!relay.ok)
+        {
+            return fail(relay.message);
+        }
+
+        const day = channelDay(new Date(), await channelRhythm(info.scope, config));
+        const sent = await sendToDay(info, day, {
+            text: input.text,
+            relay: relayMark("coordinator.send", from, caller, relay.chain, root.id),
+            ...(relay.options === undefined ? {} : { options: relay.options }),
+        }, config);
+
+        return sent.kind === "missing"
+            ? fail("코디네이터에게 전하지 못했어요. 코디네이터의 배포가 남아 있는지 확인해 주세요.")
+            : ok({ channel: info.key, to: coordinator.name, sessionId: sent.sessionId, queued: sent.kind === "queued", left: RELAY_LIMIT - relay.chain.hops });
+    },
+});
+
+export const RELAY_TOOLS: ReadonlyArray<SystemTool> = [threadSend, coordinatorSend];
