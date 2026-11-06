@@ -18,6 +18,9 @@ const Message = Schema.Struct({
     payload: Schema.Struct({ tenantId: Schema.String, wakeId: Schema.String }),
 });
 
+/** 예약한 말로 열린 차례가 끝날 때까지 이 함수가 살아 있어야 한다(`fireScheduledWake` 가 기다린다). 한도는 이 값이다 */
+export const maxDuration = 800;
+
 export const POST = handleCallback(async (message: unknown) =>
 {
     const decoded = Schema.decodeUnknownOption(Message)(message);

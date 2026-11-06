@@ -62,6 +62,7 @@ export { channelStanding, joinChannel } from "./channel-access";
 export { channelPurpose, purposeOf, setChannelPurpose } from "./channel-purpose";
 export { changePlan, channelPlan, completeThreadPlan } from "./plans";
 export { fireScheduledWake } from "./session-wakes";
+export { runTenantClock } from "./tenant-clock";
 export { SESSION_WAKE_TOPIC, type WakePayload } from "./wake-clock";
 export type { PlanChange, PlanChangeResult } from "./plans";
 export type { PurposeChange } from "./channel-purpose";

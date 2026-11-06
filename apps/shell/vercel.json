@@ -20,6 +20,14 @@
                     "topic": "session-wake"
                 }
             ]
+        },
+        "src/app/api/queues/clock-tick/route.ts": {
+            "experimentalTriggers": [
+                {
+                    "type": "queue/v2beta",
+                    "topic": "clock-tick"
+                }
+            ]
         }
     }
 }

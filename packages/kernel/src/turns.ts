@@ -290,6 +290,11 @@ const runTurn = (session: LiveSession, config: KernelConfig, sent: PreparedMessa
                 return;
             }
 
+            for (const resolve of session.idleWaiters.splice(0))
+            {
+                resolve();
+            }
+
             // ⚠ 코디네이터의 채널 세션이면 이 차례가 도는 동안 쌓인 스레드 끝 알림을 한 차례로 넘긴다(10c-5)
             if (session.channel !== undefined)
             {
@@ -364,6 +369,7 @@ const openSession = async (prompt: string, config: KernelConfig, options: StartO
         persist: persister(config, id, () => live().get(id)),
         ...(config.mode === "real" ? { record: openRecorder(header, places, now) } : {}),
         queue: [],
+        idleWaiters: [],
     };
 
     live().set(id, session);
@@ -419,6 +425,23 @@ export const openInstanceSession = async (instanceId: string, config: KernelConf
 };
 
 export type SendResult = "sent" | "queued" | "missing";
+
+/**
+ * 도는 차례와 대기열이 모두 끝날 때까지 기다린다. 이미 쉬고 있거나 이 프로세스에 없는 세션이면 곧바로 돌아온다.
+ *
+ * `sendMessage` 는 차례를 띄워 두고 돌아오므로, 서버리스 함수(큐 소비 라우트)는 이것을 기다려야 차례가 끝나기 전에 함수가 멈추지 않는다.
+ */
+export const whenIdle = async (id: string): Promise<void> =>
+{
+    const session = live().get(id);
+
+    if (session === undefined || (session.turn === undefined && session.queue.length === 0))
+    {
+        return;
+    }
+
+    await new Promise<void>((resolve) => session.idleWaiters.push(resolve));
+};
 
 /** 세션에 이어 말한다. 도는 차례가 있으면 대기열에 세운다 */
 export const sendMessage = async (id: string, message: OutgoingMessage, config: KernelConfig): Promise<SendResult> =>

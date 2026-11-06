@@ -1,7 +1,7 @@
 import { nextWakeAt, type SessionWake } from "@os-playground/agents";
 
 import { kernelEnv, systemKernel, type KernelConfig, type KernelEnv } from "./config";
-import { sendMessage } from "./turns";
+import { sendMessage, whenIdle } from "./turns";
 import { SAFETY_NET_MS, wakeClock, type WakeClock } from "./wake-clock";
 
 /**
@@ -104,5 +104,13 @@ export const fireScheduledWake = async (
         return undefined;
     }
 
-    return fire(wake, config, now, clock);
+    const fired = await fire(wake, config, now, clock);
+
+    // ⚠ 차례는 띄워 두고 돌아오므로, 큐 소비 함수는 끝날 때까지 기다려야 함수가 차례 도중에 멈추지 않는다
+    if (fired !== undefined)
+    {
+        await whenIdle(fired.sessionId);
+    }
+
+    return fired;
 };

@@ -102,6 +102,8 @@ export interface LiveSession
     readonly persist: (entry: RecordingEntry) => void;
     readonly record?: (entry: RecordingEntry) => void;
     readonly queue: Array<QueuedItem>;
+    /** 도는 차례와 대기열이 모두 끝나길 기다리는 쪽. 서버리스 함수가 차례가 끝날 때까지 살아 있으려고 쓴다(`whenIdle`) */
+    readonly idleWaiters: Array<() => void>;
     turn?: TurnHandle;
 }
 
@@ -268,6 +270,7 @@ export const loadSession = async (id: string, config: KernelConfig): Promise<Liv
         persisted: Promise.resolve(),
         persist: persister(config, id, () => live().get(id)),
         queue: [],
+        idleWaiters: [],
     };
 
     live().set(id, session);
