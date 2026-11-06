@@ -1,8 +1,8 @@
-import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { createHash, randomUUID } from "node:crypto";
+import { existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { currentVersionOf, loadedApps, loadedSkills } from "@os-playground/agents";
+import { currentVersionOf, loadedApps, loadedSkills, validSkillName } from "@os-playground/agents";
 import type { AppManifest } from "@os-playground/apps";
 
 import { loadedForSeat } from "./attach";
@@ -10,7 +10,7 @@ import { channelOfSession } from "./channel-origin";
 import type { KernelConfig } from "./config";
 
 /**
- * 세션 차례가 싣는 것을 붙이기로 정한다(2026-11-06, `docs/decisions/2026-11-06-앱과-독립-스킬은-팀-프로젝트-에이전트에-붙인다.md`).
+ * 세션 차례가 싣는 것은 붙이기가 정한다(2026-11-06, `docs/decisions/2026-11-06-앱과-독립-스킬은-팀-프로젝트-에이전트에-붙인다.md`).
  *
  * ⚠ **배포가 있는 세션만 붙은 것의 합을 싣는다.** 어디에도 붙이지 않은 앱은 싣지 않는다. 배포 없이 여는 일반 세션은 붙을 자리가 없어 지금처럼
  *    설치한 앱을 모두 싣고, 독립 스킬은 싣지 않는다(사람의 결정, 2026-11-06).
@@ -34,7 +34,13 @@ export const seatLoad = async (sessionId: string, instanceId: string | undefined
         return { apps: installed, skills: { plugins: [], names: [] } };
     }
 
-    const channel = await channelOfSession(sessionId, config).catch(() => undefined);
+    // ⚠ 채널을 찾지 못하면 채널이 아닌 배포 자리만 본다. 프로젝트 · 팀에 붙은 것이 더 실리는 쪽이 아니라 덜 실리는 쪽으로 어긋난다
+    const channel = await channelOfSession(sessionId, config).catch((error: unknown) =>
+    {
+        console.error(`[kernel] 세션이 선 채널을 찾지 못해 배포 자리만 봐요(${sessionId})`, error);
+
+        return undefined;
+    });
     const loaded = await loadedForSeat({ instanceId, ...(channel === undefined ? {} : { channel: channel.info.scope }) }, config);
     const appIds = new Set(loadedApps(loaded));
 
@@ -50,7 +56,8 @@ const orgSkillPlugin = async (skillIds: ReadonlyArray<string>, config: KernelCon
     {
         const skill = await config.store.getSkill(config.tenantId, id);
 
-        if (skill === undefined || skill.archived)
+        // ⚠ 이름은 폴더 이름으로 쓰므로 만들 때의 검사와 별개로 여기서도 거른다
+        if (skill === undefined || skill.archived || !validSkillName(skill.name))
         {
             continue;
         }
@@ -77,16 +84,30 @@ const orgSkillPlugin = async (skillIds: ReadonlyArray<string>, config: KernelCon
 
     if (!existsSync(manifest))
     {
+        // ⚠ 임시 폴더에 다 쓴 뒤 한 번에 옮긴다. 같은 판의 두 차례가 겹쳐도 읽는 쪽이 쓰다 만 파일을 보지 않는다
+        const staging = `${dir}.${randomUUID()}.tmp`;
+
         for (const file of ordered)
         {
-            const target = join(dir, "skills", file.name, "SKILL.md");
+            const target = join(staging, "skills", file.name, "SKILL.md");
 
             mkdirSync(dirname(target), { recursive: true });
             writeFileSync(target, file.content);
         }
 
-        mkdirSync(dirname(manifest), { recursive: true });
-        writeFileSync(manifest, `${JSON.stringify({ name: "org", version: "1.0.0", description: "조직의 독립 스킬" }, null, 2)}\n`);
+        mkdirSync(join(staging, ".claude-plugin"), { recursive: true });
+        writeFileSync(join(staging, ".claude-plugin", "plugin.json"), `${JSON.stringify({ name: "org", version: "1.0.0", description: "조직의 독립 스킬" }, null, 2)}\n`);
+        mkdirSync(dirname(dir), { recursive: true });
+
+        try
+        {
+            renameSync(staging, dir);
+        }
+        catch
+        {
+            // 다른 차례가 먼저 옮겼다. 같은 글이라 그쪽을 쓴다
+            rmSync(staging, { recursive: true, force: true });
+        }
     }
 
     return { plugins: [{ type: "local", path: dir, skipMcpDiscovery: true }], names: ordered.map((file) => `org:${file.name}`) };

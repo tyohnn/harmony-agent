@@ -99,6 +99,16 @@ describe("세션이 싣는 독립 스킬", () =>
         expect(readFileSync(join(load.skills.plugins[0]?.path ?? "", "skills", "korean-commit", "SKILL.md"), "utf8")).not.toContain("제안한");
     });
 
+    it("보관한 스킬은 붙어 있어도 싣지 않는다", async () =>
+    {
+        const id = await created();
+
+        await attach({ kind: "agent", instanceId: agentId }, { kind: "skill", skillId: id }, me);
+        await me.store.archiveSkill(me.tenantId, id);
+
+        expect((await seatLoad("s7", agentId, await listApps(me), me)).skills.names).toEqual([]);
+    });
+
     it("붙지 않은 스킬은 싣지 않는다", async () =>
     {
         await created();
