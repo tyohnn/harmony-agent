@@ -1,6 +1,21 @@
-# 타입체크 · lint · 테스트를 main 에 밀 때마다 돌린다.
+# 저장소의 게이트를 PR 마다 돌린다.
 #
-# ⚠ e2e(Playwright)는 여기 없다. 앱을 빌드해 띄워야 해서 로컬의 짧은 사이클에서 돌린다.
+# ⚠ 한 잡이다. 타입체크와 테스트를 나누면 의존 설치와 DB 기동을 두 번 하게 되고,
+#    그 값이 검사를 나눠 얻는 것보다 크다.
+#
+# 게이트 여섯이 여기로 들어온다. 셋은 이미 `turbo test` 안에 물려 있다.
+#   - 타입체크            turbo typecheck
+#   - lint               turbo lint. 이미 있던 위반은 워크스페이스의 `eslint-suppressions.json` 이 들고 새 위반만 빨강이다
+#   - 저장소 스크립트 시험  npm run test:scripts(pr:check · e2e 고르기 · 리허설의 순수 판정)
+#   - 단위·계약 테스트     turbo test. `DATABASE_URL` 을 실어 Postgres 장부의 계약까지 잰다
+#   - 저장소 검사          @os-playground/shared 의 test 스크립트가 함께 돌린다(불변식 · 주석 · 마이그레이션 · 두 조직 · e2e 장부)
+#   - build              turbo build. Next 의 빌드에서만 드러나는 실패(막힌 라우트 등)를 잡는다
+#
+# turbo 캐시를 실행 사이에 이어 쓴다. 입력 해시가 같은 작업은 다시 돌지 않고 앞선 결과를 받아 오므로,
+# 고친 패키지와 그 패키지에 의존하는 쪽만 실제로 돈다.
+#
+# ⚠ e2e(Playwright)는 여기 없다. 앱을 띄워야 해서 시간이 배로 들고, 이 워크플로가
+#    맡은 것은 「빠르고 믿을 만한 게이트」다. e2e 는 PR 전에 `npm run pr:check` 가 돌린다.
 name: check
 
 on:
@@ -8,6 +23,8 @@ on:
   push:
     branches: [main]
 
+# 같은 브랜치에 새 푸시가 오면 앞의 실행을 접는다. main 은 접지 않는다 —
+# 거기서는 모든 커밋의 결과가 남아야 어느 커밋이 깨뜨렸는지 알 수 있다.
 concurrency:
   group: check-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
@@ -15,7 +32,10 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
+
+    env:
+      DATABASE_URL: postgres://postgres@127.0.0.1:54422/os_playground
 
     steps:
       - uses: actions/checkout@v4
@@ -27,6 +47,11 @@ jobs:
 
       - run: npm ci
 
+      # ⚠ 키에 커밋을 넣어 실행마다 새 항목으로 저장하고, 받을 때는 앞머리로 가장 최근 것을 고른다.
+      #    PR 은 자기 브랜치의 지난 실행을 먼저 찾고 없으면 main 의 것을 받는다.
+      #    저장은 잡이 성공했을 때만 일어난다. 실패한 실행은 일부 작업만 돌아서 정리 단계가 필요한
+      #    해시까지 지우게 되기 때문이다.
+      #    캐시를 통째로 버려야 할 때는 키의 `v1` 을 올린다.
       - uses: actions/cache@v4
         with:
           path: .turbo/cache
@@ -34,4 +59,21 @@ jobs:
           restore-keys: |
             turbo-v1-${{ runner.os }}-
 
-      - run: npx turbo typecheck lint test --cache-dir=.turbo/cache
+      # 러너에 깔린 Postgres 16 으로 도커 없이 띄우고 마이그레이션을 붓는다(로컬과 같은 스크립트).
+      # ⚠ plain Postgres 컨테이너로 바꾸지 말 것. 스크립트가 Supabase 의 롤과 스키마를 흉내 내는 stub 을 먼저 붓는다
+      - name: 로컬 Postgres
+        run: sudo scripts/db-local.sh
+
+      # `--summarize` 는 이번 실행이 쓴 작업 해시를 남긴다. 마지막 정리 단계가 그것을 읽는다
+      - run: npx turbo typecheck --summarize --cache-dir=.turbo/cache
+
+      - run: npx turbo lint --summarize --cache-dir=.turbo/cache
+
+      - run: npm run test:scripts
+
+      - run: npx turbo test --summarize --cache-dir=.turbo/cache
+
+      - run: npx turbo build --summarize --cache-dir=.turbo/cache
+
+      # 저장하기 전에 이번 실행이 쓰지 않은 해시를 지운다. 까닭은 스크립트 머리말에 있다
+      - run: node .github/scripts/prune-turbo-cache.mjs
