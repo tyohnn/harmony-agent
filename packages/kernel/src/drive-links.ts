@@ -20,7 +20,7 @@ import { callWidgetTool } from "./widget-calls";
  * ⚠ 「항상 이 앱으로 열기」는 사람 × 호스트로 장부에 한 줄이다. 기억은 사람이 고를 때만 적고, 「다른 앱으로 열기」(`ask`)가 지운다.
  * ⚠ 앱이 없는 링크는 서버가 긁어 오지 않는다(`none`). 창이 샌드박스 iframe 과 「새 탭으로 열기」로 연다.
  * ⚠ **링크가 아닌 파일도 같은 길로 연다**(2026-11-06). 열 수 있는 앱은 `opens` 의 `mediaTypes` 가 파일의 형식에 맞는 앱이고, 앱의 도구에는
- *    `{ url, name, mediaType }` 을 넘긴다. `url` 은 여는 사람이 드라이브 판정을 지난 그 판 하나의 5분짜리 서명한 주소다(`drive-signed.ts`).
+ *    `{ url, name, mediaType }` 을 넘긴다. `url` 은 여는 사람이 드라이브 판정을 지난 그 판 하나의 5분짜리 내려받기 주소(불투명한 토큰)다(`drive-signed.ts`).
  *    기억의 열쇠는 사람 × 형식이다(`mediaPreferenceKey`). 앱이 없으면 `none` 이고 창이 미리 보기로 둔다. 이때 `link.url` 은 파일의 경로, `link.title` 은 이름이다.
  */
 export interface LinkWidget
@@ -135,8 +135,8 @@ interface Subject
     readonly key: string;
     /** 파일의 형식. 링크면 없다 */
     readonly media?: string;
-    /** 도구에 넘길 넣은 값. 파일은 고른 뒤에야 서명한 주소를 짓는다 */
-    readonly input: (appId: string) => LinkWidget["input"];
+    /** 도구에 넘길 넣은 값. 파일은 고른 뒤에야 내려받기 주소를 짓는다 */
+    readonly input: (appId: string) => Promise<LinkWidget["input"]>;
 }
 
 const linkSubject = (content: string | null): Subject | Extract<LinkOpening, { readonly kind: "invalid" }> =>
@@ -148,7 +148,7 @@ const linkSubject = (content: string | null): Subject | Extract<LinkOpening, { r
         return { kind: "invalid", reason: read?.reason ?? "링크 파일이 아니에요." };
     }
 
-    return { ok: true, link: read.link, key: linkPreferenceKey(read.link.url), input: () => ({ url: read.link.url }) };
+    return { ok: true, link: read.link, key: linkPreferenceKey(read.link.url), input: async () => ({ url: read.link.url }) };
 };
 
 const fileSubject = (file: { readonly spaceId: string; readonly path: string; readonly version: number; readonly mediaType: string }, now: Date, config: KernelConfig): Subject =>
@@ -161,7 +161,7 @@ const fileSubject = (file: { readonly spaceId: string; readonly path: string; re
         link: { url: file.path, title: name },
         key: mediaPreferenceKey(file.mediaType),
         media: file.mediaType,
-        input: (appId) => ({ url: signedDriveUrl({ tenantId: config.tenantId, appId, spaceId: file.spaceId, path: file.path, version: file.version }, now.getTime()), name, mediaType: file.mediaType }),
+        input: async (appId) => ({ url: await signedDriveUrl({ appId, spaceId: file.spaceId, path: file.path, version: file.version }, config, now.getTime()), name, mediaType: file.mediaType }),
     };
 };
 
@@ -212,7 +212,7 @@ export const openDriveLink = async (scope: SpaceScope, path: string, choice: Lin
             await config.store.saveLinkPreference(config.tenantId, { userId: person.userId, key, appId: picked.appId, now: now.toISOString() });
         }
 
-        return openWith(link, picked, choice.remember === true, input(picked.appId), config);
+        return openWith(link, picked, choice.remember === true, await input(picked.appId), config);
     }
 
     const remembered = await config.store.getLinkPreference(config.tenantId, person.userId, key);
@@ -225,6 +225,6 @@ export const openDriveLink = async (scope: SpaceScope, path: string, choice: Lin
         case "choose":
             return { kind: "choose", link, openers: chosen.openers };
         case "open":
-            return openWith(link, chosen.opener, chosen.remembered, input(chosen.opener.appId), config);
+            return openWith(link, chosen.opener, chosen.remembered, await input(chosen.opener.appId), config);
     }
 };

@@ -29,6 +29,7 @@ import { replayedTools, systemToolNames, systemTurn } from "./system-tools/turn"
 import { SYSTEM_TOOLS } from "./system-tools/index";
 import { turnOptionsFor } from "./turn-options";
 import { wideningGate, type WideningGate } from "./widening";
+import { sameSaid } from "./wake-text";
 import { prepareWorkspace } from "./workspace";
 
 /**
@@ -103,7 +104,7 @@ const replayTurn = async (session: LiveSession, config: KernelConfig, context: R
         return;
     }
 
-    if (turn === undefined || turn.said.trim() !== context.prompt.trim())
+    if (turn === undefined || !sameSaid(turn.said, context.prompt))
     {
         context.emit({ kind: "session.failed", message: turn === undefined ? "녹취가 여기서 끝나요. 이어 말한 차례는 실물 모드로 녹취를 남겨 주세요." : `녹취와 다른 말이에요. 녹취의 이번 차례는 「${turn.said}」예요.` });
 

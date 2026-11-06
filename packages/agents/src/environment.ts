@@ -6,7 +6,7 @@ import { Option, Schema } from "effect";
  *
  * ⚠ **Managed Agents 의 칸(`config`)은 이름과 모양을 그대로 둔다**(snake_case). `type: "cloud"` · `packages` · `networking` 이 그것이고,
  *    나중에 Managed Agents 로 옮길 때 고치지 않고 넘기려는 것이다(`managedAgentsBody`).
- * ⚠ **우리가 더한 칸은 `computer` 하나에 따로 모은다.** 자원(vCPU, 메모리는 vCPU 하나에 2048MB) · 붙는 드라이브 · 쓸 수 있는 금고 줄이다.
+ * ⚠ **우리가 더한 칸은 `computer` 하나에 따로 모은다.** 자원(vCPU, 메모리는 vCPU 하나에 2048MB) · 쓸 수 있는 금고 줄이다.
  *    Managed Agents 에는 없는 칸이라 `config` 안에 섞지 않는다. 그래야 화면과 원본에서 어느 칸이 우리 것인지 보인다.
  * ⚠ **환경에는 버전이 없다**(Managed Agents 와 같다). 그래서 배포의 컴퓨터가 어느 설정으로 떴는지를 따로 남긴다(`computer.ts`).
  * ⚠ 검사는 Managed Agents 가 400 으로 막는 규칙을 그대로 옮겼다. Limited 에서 패키지를 적으면 패키지 관리자를 허용해야 하고, 허용
@@ -56,21 +56,6 @@ export const CloudConfig = Schema.Struct({
 
 export type CloudConfig = typeof CloudConfig.Type;
 
-/** 컴퓨터에 붙는 드라이브. 홈은 읽기 · 쓰기로, 팀 공간과 프로젝트 공간은 읽기 전용으로만 붙는다. 공간에 쓰는 일은 서버의 드라이브 API 가 맡는다 */
-export const DriveMount = Schema.Union([
-    Schema.Struct({ type: Schema.Literal("home"), access: Schema.Literal("read_write") }),
-    Schema.Struct({ type: Schema.Literal("team_space"), access: Schema.Literal("read_only") }),
-    Schema.Struct({ type: Schema.Literal("project_space"), access: Schema.Literal("read_only") }),
-]);
-
-export type DriveMount = typeof DriveMount.Type;
-
-export const DRIVE_MOUNTS: ReadonlyArray<DriveMount> = [
-    { type: "home", access: "read_write" },
-    { type: "team_space", access: "read_only" },
-    { type: "project_space", access: "read_only" },
-];
-
 /** 컴퓨터가 쓸 수 있는 금고 줄(7b-2 의 `app_credential`). 모든 앱이거나, 고른 앱 번호만이다 */
 export const AppCredentialAccess = Schema.Union([
     Schema.Struct({ type: Schema.Literal("all") }),
@@ -82,7 +67,6 @@ export type AppCredentialAccess = typeof AppCredentialAccess.Type;
 /** 우리가 더한 칸: 컴퓨터의 규격 */
 export const ComputerSpec = Schema.Struct({
     resources: Schema.Struct({ vcpus: Schema.Number }),
-    drives: Schema.Array(DriveMount),
     app_credentials: AppCredentialAccess,
 });
 
@@ -199,7 +183,6 @@ export type EnvironmentIssueKind =
     | "invalid_host"
     | "duplicate_host"
     | "invalid_vcpus"
-    | "duplicate_drive"
     | "invalid_app_id"
     | "duplicate_app";
 
@@ -257,13 +240,11 @@ const packageIssues = (packages: Packages | undefined): ReadonlyArray<Environmen
 
 const computerIssues = (computer: ComputerSpec): ReadonlyArray<EnvironmentIssue> =>
 {
-    const drive = seenBefore();
     const app = seenBefore();
     const credentials = computer.app_credentials;
 
     return [
         ...(validVcpus(computer.resources.vcpus) ? [] : [{ kind: "invalid_vcpus", at: "computer.resources.vcpus" } as const]),
-        ...computer.drives.flatMap((mount, index): ReadonlyArray<EnvironmentIssue> => (drive(mount.type) ? [{ kind: "duplicate_drive", at: `computer.drives.${index}` }] : [])),
         ...(credentials.type === "all"
             ? []
             : credentials.app_ids.flatMap((appId, index): ReadonlyArray<EnvironmentIssue> =>
@@ -308,14 +289,14 @@ export const DEFAULT_ENVIRONMENT_NAME = "기본";
 export const defaultEnvironmentDraft = (): EnvironmentDraft => ({
     name: DEFAULT_ENVIRONMENT_NAME,
     config: { type: "cloud", networking: { type: "unrestricted" } },
-    computer: { resources: { vcpus: 2 }, drives: [...DRIVE_MOUNTS], app_credentials: { type: "all" } },
+    computer: { resources: { vcpus: 2 }, app_credentials: { type: "all" } },
 });
 
 /** 새 환경 양식의 첫 값. Console 처럼 Limited 에 아무것도 허용하지 않고, 금고 줄도 고르지 않은 채로 시작한다 */
 export const blankEnvironmentDraft = (): EnvironmentDraft => ({
     name: "",
     config: { type: "cloud", networking: { type: "limited", allowed_hosts: [], allow_package_managers: false, allow_mcp_servers: false } },
-    computer: { resources: { vcpus: 2 }, drives: [...DRIVE_MOUNTS], app_credentials: { type: "listed", app_ids: [] } },
+    computer: { resources: { vcpus: 2 }, app_credentials: { type: "listed", app_ids: [] } },
 });
 
 /** Managed Agents 로 옮길 때 `POST /v1/environments` 에 넘길 본문. 우리 칸(`computer`)은 넣지 않는다 */

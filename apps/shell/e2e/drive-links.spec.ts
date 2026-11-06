@@ -133,7 +133,7 @@ test.describe("드라이브의 링크", () =>
 
         const opened = (await (await opening).json()) as { readonly widget: { readonly input: { readonly url: string; readonly name: string; readonly mediaType: string } } };
 
-        await expect(viewOf(file).getByRole("listitem").filter({ hasText: `${name} · application/pdf` })).toBeVisible();
+        await expect(viewOf(file).getByRole("listitem").filter({ hasText: `${name} · application/pdf · ${pdf.length}바이트 받음` })).toBeVisible();
         await expect(file.getByRole("link", { name: "새 탭으로 열기" })).toHaveCount(0);
         await page.screenshot({ path: test.info().outputPath("file-opened.png") });
 
@@ -145,8 +145,10 @@ test.describe("드라이브의 링크", () =>
         expect(received.headers()["content-disposition"]).toMatch(/^attachment;/);
         expect(received.headers()["x-content-type-options"]).toBe("nosniff");
         expect(Buffer.compare(await received.body(), pdf)).toBe(0);
-        expect((await request.get(signed.replace(/path=[^&]*/, "path=%EB%8B%A4%EB%A5%B8.pdf"))).status()).toBe(403);
-        expect((await request.get(signed.replace(/signature=[^&]*/, "signature=abc"))).status()).toBe(403);
+        expect([...new URL(signed).searchParams.keys()]).toEqual(["token"]);
+        expect(signed).not.toContain(encodeURIComponent(name));
+        expect((await request.get(signed.replace(/token=[^&]*/, "token=abcdefghijklmnopqrstuvwxyz"))).status()).toBe(403);
+        expect((await request.get(signed.replace(/token=[^&]*/, "token=abc"))).status()).toBe(403);
     });
 
     test("열 수 있는 앱이 없는 형식의 파일은 「앱으로 열기」를 눌러도 그렇다고 알리고 미리 보기를 지킨다", async ({ page }) =>

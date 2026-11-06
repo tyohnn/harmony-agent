@@ -8,6 +8,7 @@ import { ensureTenant, LOCAL_USER, localConfig } from "./config";
 import { listSpace, readDriveFile, writeDriveFile, type DriveCaller } from "./drive";
 import { listInbox } from "./inbox";
 import { captureTurn, captureUpload } from "./memory-capture";
+import { WAKE_TEXT } from "./wake-text";
 import { compileCapture, compileMemories, type Compiler, type ExtractInput, type RewriteInput } from "./memory-compile";
 import { resolveContest } from "./memory-contest";
 import { shareDriveFile } from "./drive-shares";
@@ -124,6 +125,13 @@ describe("날것 쌓기", () =>
         expect(await captureTurn({ sessionId: capture.source.type === "turn" ? capture.source.sessionId : "", seat: {}, instanceId: cast.copy, events: [{ kind: "user.said", text: "또" }, FINISHED], turn: 0, closed: false }, config, NOW)).toBeUndefined();
     });
 
+    it("코디네이터를 깨우는 말(WAKE_TEXT)로 연 차례는 쌓지 않는다. 일을 시키는 글과 진행 경과는 지식이 아니다", async () =>
+    {
+        const wake: ReadonlyArray<SessionEvent> = [{ kind: "user.said", text: WAKE_TEXT }, { kind: "assistant.text", messageId: "m", index: 0, text: "도움이가 답하고 스레드를 닫았습니다" }, FINISHED];
+
+        expect(await captureTurn({ sessionId: randomUUID(), seat: { channel: { kind: "team", teamId: cast.marketing } }, instanceId: cast.copy, events: wake, turn: 1, closed: false }, config, NOW)).toBeUndefined();
+    });
+
     it("멈추거나 실패한 차례, 배포 없이 연 세션은 쌓지 않는다", async () =>
     {
         const said: ReadonlyArray<SessionEvent> = [{ kind: "user.said", text: "기억해" }];
@@ -175,6 +183,24 @@ describe("정리기는 날것의 청중이 덮는 자리에만 쓴다", () =>
         // ⚠ 에이전트의 MEMORY.md 는 모든 대화에 실리므로 모델이 지은 줄을 잇지 않는다
         expect(await readDriveFile(agentSpace(), "memory/MEMORY.md", owner, config)).toBeUndefined();
         expect((await readDriveFile({ kind: "team", teamId: cast.marketing }, "memory/MEMORY.md", owner, config))).toBeUndefined();
+    });
+
+    it("팀 자리에 뽑은 사실을 에이전트 자리에 또 적지 않고, 그 자리의 MEMORY.md 에 이미 있는 사실은 새 파일로 만들지 않는다", async () =>
+    {
+        await writeDriveFile({ kind: "team", teamId: cast.marketing }, { path: "memory/MEMORY.md", content: "# 마케팅\n- 광고 시안은 항상 세 장씩 낸다", baseVersion: 0 }, owner, config, NOW);
+
+        const capture = await turnIn({ channel: { kind: "team", teamId: cast.marketing } }, "광고 시안은 항상 세 장씩 내고, 캡션은 두 줄을 넘기지 않아 주세요");
+        const compiler = scripted([
+            { place: cast.marketingRoot, claim: "광고 시안은 항상 세 장씩 낸다.", type: "feedback", name: "시안 수", description: "시안 장수" },
+            { place: cast.marketingRoot, claim: "광고 캡션은 두 줄을 넘기지 않게 쓴다", type: "feedback", name: "캡션 길이", description: "캡션의 길이" },
+            { place: "/memories/agent", claim: "광고 캡션은 두 줄을 넘기지 않게 쓴다", type: "feedback", name: "캡션 요령", description: "캡션 쓰는 요령" },
+            { place: "/memories/agent", claim: "보고는 결론부터 쓴다", type: "feedback", name: "보고 순서", description: "보고의 순서" },
+        ]);
+        const outcome = await compileCapture(capture, compiler, config, NOW);
+
+        expect(outcome.written).toEqual([`${cast.marketingRoot}/캡션-길이.md`, "/memories/agent/보고-순서.md"]);
+        expect(await readDriveFile(agentSpace(), "memory/캡션-요령.md", owner, config)).toBeUndefined();
+        expect(await readDriveFile({ kind: "team", teamId: cast.marketing }, "memory/시안-수.md", owner, config)).toBeUndefined();
     });
 
     it("비공개 팀 채널의 날것은 모델이 에이전트 자리를 골라도 그 팀 자리에만 쓴다", async () =>
