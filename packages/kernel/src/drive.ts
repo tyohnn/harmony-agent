@@ -33,9 +33,11 @@ import {
     type SpaceScope,
 } from "@os-playground/agents";
 
-import { seatOf, spaceName } from "./access";
+import { spaceName } from "./access";
+import { access, covers, fileAccess, fullRoster, reads, resolve, type FileAccess } from "./drive-access";
 import { type KernelConfig } from "./config";
 import { readSpaceFile, textBytes, textOf, writeSpaceFile, type SpaceFileRead } from "./drive-bytes";
+import { type DriveCaller } from "./drive-access";
 
 /**
  * 서버의 드라이브 API(10단계). 조직 드라이브의 공간(공용 · 팀 · 프로젝트)을 나열하고, 파일을 읽고, 새 판을 쓰고, 내력을 본다
@@ -61,17 +63,7 @@ import { readSpaceFile, textBytes, textOf, writeSpaceFile, type SpaceFileRead } 
  */
 export type { DriveEntry, SpaceScope } from "@os-playground/agents";
 export { spaceName } from "./access";
-
-/**
- * 드라이브를 부른 이. 창의 사람이거나, 배포가 연 세션이거나, 그 세션에서 불린 앱이다.
- *
- * ⚠ 앱(`app_actor`)은 앱을 부른 세션의 배포 자격으로 판정받는다. 그 배포가 읽고 쓰지 못하는 공간은 앱도 읽고 쓰지 못하고, 판의 쓴
- *    이는 앱이다. `drive.read` · `drive.write` 의 동의는 그 앞에서 앱 API(`app-api.ts`)가 판정한다.
- */
-export type DriveCaller =
-    | { readonly type: "user_actor"; readonly userId: string }
-    | { readonly type: "session_actor"; readonly sessionId: string; readonly approved?: true }
-    | { readonly type: "app_actor"; readonly appId: string; readonly sessionId: string };
+export type { DriveCaller } from "./drive-access";
 
 export type DriveWrite =
     | { readonly kind: "written"; readonly version: FileVersion }
@@ -80,134 +72,6 @@ export type DriveWrite =
     | { readonly kind: "invalid" }
     /** 쓸 수 없는 공간이다. `wider` 면 쓸 자격은 있어도 그 공간이 지금 대화의 청중보다 넓다(12b 의 쓰기 쪽) */
     | { readonly kind: "denied"; readonly wider?: true };
-
-interface Caller
-{
-    readonly actor: Actor;
-    readonly author: FileAuthor;
-    /** 세션의 이름으로 불렀으면 그 세션의 청중. 사람이 창에서 부르면 없다 */
-    readonly audience?: Audience;
-    /** DM 을 연 사람이 이 쓰기를 허락했다. 시스템 도구의 처리기가 허락의 장부에서 꺼내 싣는다. 앱의 쓰기에는 서지 않는다 */
-    readonly approved?: true;
-}
-
-/** 부른 이를 판정받는 쪽과 판에 적을 쓴 이로 옮긴다. 배포 없이 연 세션과 없는 세션(과 그 세션에서 불린 앱)은 `undefined` 다 */
-const resolve = async (by: DriveCaller, config: KernelConfig): Promise<Caller | undefined> =>
-{
-    if (by.type === "user_actor")
-    {
-        return { actor: { type: "user", userId: by.userId }, author: by };
-    }
-
-    const session = await config.store.getSession(config.tenantId, by.sessionId);
-
-    if (session?.instanceId === undefined)
-    {
-        return undefined;
-    }
-
-    return {
-        actor: { type: "instance", instanceId: session.instanceId },
-        author: by.type === "app_actor" ? { type: "app_actor", appId: by.appId } : { type: "session_actor", sessionId: by.sessionId, instanceId: session.instanceId },
-        audience: audienceOf(await seatOf(session, config)),
-        ...(by.type === "session_actor" && by.approved === true ? { approved: true } : {}),
-    };
-};
-
-/** 부른 이가 그 공간을 읽는가. 세션이면 그 세션의 청중이 함께 볼 수 있어야 한다 */
-const reads = (roster: Roster, caller: Caller, scope: SpaceScope): boolean =>
-    canRead(roster, caller.actor, scope) && (caller.audience === undefined || audienceSeesSpace(caller.audience, scope, roster));
-
-/** 세션이 부르면 그 공간이 지금 대화의 청중보다 넓지 않은가. 사람이 창에서 부르면 늘 그렇다 */
-const covers = (roster: Roster, caller: Caller, scope: SpaceScope): boolean => caller.audience === undefined || audienceCoversSpace(caller.audience, scope, roster);
-
-/** 판정에 쓸 조직의 명부. 프로젝트 공간이면 그 프로젝트 하나만 싣는다 */
-const rosterFor = async (scope: SpaceScope, config: KernelConfig): Promise<Roster> =>
-{
-    const [members, instances, teams, project] = await Promise.all([
-        config.store.listMembers(config.tenantId),
-        config.store.listInstances(config.tenantId),
-        config.store.listTeams(config.tenantId),
-        scope.kind === "project" ? config.store.getProject(config.tenantId, scope.projectId) : Promise.resolve(undefined),
-    ]);
-
-    return { members, instanceIds: instances.map((instance) => instance.id), teams, projects: project === undefined ? [] : [project] };
-};
-
-/** 조직의 명부 전체. 팀과 프로젝트를 모두 싣고, 이름을 읽을 수 있게 프로젝트의 행을 그대로 든다 */
-const fullRoster = async (config: KernelConfig): Promise<Roster & { readonly rows: ReadonlyArray<Project> }> =>
-{
-    const [members, instances, teams, projects] = await Promise.all([
-        config.store.listMembers(config.tenantId),
-        config.store.listInstances(config.tenantId),
-        config.store.listTeams(config.tenantId),
-        config.store.listProjects(config.tenantId),
-    ]);
-
-    return { members, instanceIds: instances.map((instance) => instance.id), teams, projects, rows: projects };
-};
-
-interface Access
-{
-    readonly caller: Caller;
-    readonly writable: boolean;
-}
-
-/** 읽을 수 있으면 부른 이와 쓸 수 있는지를, 읽지 못하면 `undefined` 를 돌려준다 */
-const access = async (scope: SpaceScope, by: DriveCaller, config: KernelConfig): Promise<Access | undefined> =>
-{
-    const [caller, roster] = await Promise.all([resolve(by, config), rosterFor(scope, config)]);
-
-    return caller === undefined || !reads(roster, caller, scope) ? undefined : { caller, writable: canWrite(roster, caller.actor, scope) };
-};
-
-/** 판정에 쓸 파일 하나의 자리. 주인 공간이 아직 서지 않았거나 지금 파일이 없으면(새 파일 · 지운 파일) 공유가 없다 */
-interface Placed
-{
-    readonly spaceId: string | undefined;
-    readonly file: FilePlacement;
-}
-
-const placementOf = async (scope: SpaceScope, path: string, config: KernelConfig): Promise<Placed> =>
-{
-    const space = await config.store.getSpace(config.tenantId, scope);
-    const file = space === undefined ? undefined : await config.store.readDriveFile(config.tenantId, space.id, path);
-    const shares = file === undefined ? [] : await config.store.listFileShares(config.tenantId, file.fileId);
-
-    return { spaceId: space?.id, file: { owner: scope, shares } };
-};
-
-interface FileAccess
-{
-    readonly caller: Caller;
-    readonly roster: Roster;
-    readonly spaceId: string | undefined;
-    readonly file: FilePlacement;
-    /** 그 파일의 새 판을 쓸 수 있는가. 주인 공간이나 「고치기」로 공유받은 공간에 쓸 수 있다 */
-    readonly writable: boolean;
-    /** 주인 공간에 쓸 수 있는가. 새 파일을 만들고 지우는 것은 주인 공간의 몫이다 */
-    readonly owned: boolean;
-}
-
-/** 그 파일을 읽을 수 있으면 부른 이와 판정의 재료를, 읽지 못하면 `undefined` 를 돌려준다 */
-const fileAccess = async (scope: SpaceScope, path: string, by: DriveCaller, config: KernelConfig): Promise<FileAccess | undefined> =>
-{
-    const [caller, roster, placed] = await Promise.all([resolve(by, config), fullRoster(config), placementOf(scope, path, config)]);
-
-    if (caller === undefined || !canReadFile(roster, caller.actor, placed.file, caller.audience))
-    {
-        return undefined;
-    }
-
-    return {
-        caller,
-        roster,
-        spaceId: placed.spaceId,
-        file: placed.file,
-        writable: canEditFile(roster, caller.actor, placed.file, caller.audience),
-        owned: canEditFile(roster, caller.actor, { owner: scope, shares: [] }, caller.audience),
-    };
-};
 
 /** 부른 이가 읽을 수 있는 공간 하나. 공용 공간의 이름은 「공용」이고, 팀과 프로젝트는 그 이름이다 */
 export interface SpaceSummary
