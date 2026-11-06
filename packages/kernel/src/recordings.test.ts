@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 
 import { findTurn, recordingsDir } from "./recordings";
+import { EARLIER_WAKE_TEXTS, sameSaid, WAKE_TEXT } from "./wake-text";
 
 /**
  * 코디네이터의 채널 세션은 차례마다 그 말로 녹취를 찾는다(`findTurn`). 깨운 차례는 늘 같은 말이라, 뒤에 뜬 다른 채널의 녹취가 앞 녹취의 그 차례를
@@ -53,5 +54,12 @@ describe("녹취 차례 찾기", () =>
     {
         expect(answerOf(findTurn(WAKE, 0, places, ["처음 보는 말"]))).toBe("뒤 1");
         expect(answerOf(findTurn(WAKE, 0, places))).toBe("뒤 1");
+    });
+
+    it("깨우는 말은 지난 말(summary_update 를 가리키던 말)도 같은 말로 쳐서 그날의 녹취를 재생한다. 다른 말은 같은 말로 치지 않는다", () =>
+    {
+        expect(WAKE_TEXT).not.toContain("summary_update");
+        expect(EARLIER_WAKE_TEXTS.every((text) => sameSaid(text, WAKE_TEXT))).toBe(true);
+        expect(sameSaid("앞 채널의 말", WAKE_TEXT)).toBe(false);
     });
 });

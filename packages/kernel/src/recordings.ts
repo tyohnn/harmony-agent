@@ -3,6 +3,8 @@ import { join } from "node:path";
 
 import { decodeRecording, encodeLine, samePrompt, splitTurns, type Places, type RecordedTurn, type Recording, type RecordingEntry, type RecordingHeader } from "@os-playground/session";
 
+import { sameSaid } from "./wake-text";
+
 /**
  * 녹취 파일. 저장소의 `recordings/` 에 `<날짜>-<시각>.jsonl` 로 쌓이고 커밋한다. 테스트의 재료다.
  *
@@ -47,11 +49,11 @@ export const findRecording = (prompt: string, places: Places): Recording | undef
 export const findTurn = (said: string, occurrence: number, places: Places, earlier: ReadonlyArray<string> = []): RecordedTurn | undefined =>
 {
     const recordings = allRecordings(places).map(splitTurns);
-    const known = earlier.map((text) => text.trim()).filter((text) => text !== "" && text !== said.trim());
-    const sameSession = known.length === 0 ? [] : recordings.filter((turns) => known.every((text) => turns.some((turn) => turn.said.trim() === text)));
+    const known = earlier.map((text) => text.trim()).filter((text) => text !== "" && !sameSaid(text, said));
+    const sameSession = known.length === 0 ? [] : recordings.filter((turns) => known.every((text) => turns.some((turn) => sameSaid(turn.said, text))));
     const pick = (candidates: ReadonlyArray<ReadonlyArray<RecordedTurn>>): RecordedTurn | undefined =>
     {
-        const matches = candidates.map((turns) => turns.filter((turn) => turn.said.trim() === said.trim())).filter((turns) => turns.length > 0);
+        const matches = candidates.map((turns) => turns.filter((turn) => sameSaid(turn.said, said))).filter((turns) => turns.length > 0);
 
         return matches.find((turns) => turns.length > occurrence)?.[occurrence] ?? matches[0]?.at(-1);
     };
