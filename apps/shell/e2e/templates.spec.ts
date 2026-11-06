@@ -104,7 +104,7 @@ test.describe("팀 템플릿", () =>
 
         const lead = page.getByRole("region", { name: planner });
 
-        await expect(lead.getByRole("checkbox", { name: "팀장으로 정하기" })).toBeChecked();
+        await expect(lead.getByRole("checkbox", { name: "팀 코디네이터로 정하기" })).toBeChecked();
         await lead.getByRole("textbox", { name: /^설명/ }).fill("{{company}}의 이번 주 글감을 정한다");
         await page.getByRole("tab", { name: "일정" }).click();
         await expect(page.getByRole("region", { name: "팀 일정" }).getByRole("textbox", { name: "cron" })).toHaveValue("0 9 * * 1");
@@ -222,7 +222,7 @@ test.describe("팀 템플릿", () =>
         const plannerIntro = page.getByRole("article", { name: `${planner}의 메시지` });
         const writerIntro = page.getByRole("article", { name: `${writer}의 메시지` });
 
-        await expect(plannerIntro).toContainText("이 팀의 팀장이에요.");
+        await expect(plannerIntro).toContainText("이 팀의 팀 코디네이터예요.");
         await expect(plannerIntro).toContainText("하는 일: 가나 커피의 이번 주 글감을 정한다");
         await expect(writerIntro).toContainText("하는 일: 브리프대로 원고를 쓴다");
         await expect(page.locator('[data-slot="message"]').filter({ hasText: "안녕하세요" }).first()).toHaveAttribute("aria-label", `${planner}의 메시지`);

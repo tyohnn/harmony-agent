@@ -65,12 +65,12 @@ test.describe("팀 · 채널", () =>
         await expect(thread.getByText("의 오타를 고쳤습니다", { exact: false })).toBeVisible();
         await expect(message.getByRole("button", { name: /답글 1개/ })).toContainText(agent, { timeout: 15_000 });
 
-        // 그 배포를 팀장으로 정한다
+        // 그 배포를 팀 코디네이터로 정한다
         await page.getByRole("button", { name: /^팀원 \d+명$/ }).click();
-        await members.getByRole("button", { name: "팀장으로 정하기" }).click();
-        await expect(members.getByRole("button", { name: "팀장에서 빼기" })).toBeVisible();
+        await members.getByRole("button", { name: "팀 코디네이터로 정하기" }).click();
+        await expect(members.getByRole("button", { name: "팀 코디네이터에서 빼기" })).toBeVisible();
         await page.keyboard.press("Escape");
-        await expect(page.getByRole("region", { name: "채널의 시작" })).toContainText(`팀장(${agent})`);
+        await expect(page.getByRole("region", { name: "채널의 시작" })).toContainText(`팀 코디네이터(${agent})`);
 
         // 팀과 함께 프로젝트를 열면 사이드바의 「채널」에 팀 배지와 함께 선다
         await page.getByRole("region", { name: "채널의 시작" }).getByRole("button", { name: "프로젝트 열기" }).click();

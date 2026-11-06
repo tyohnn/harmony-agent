@@ -19,7 +19,7 @@ import { actorKey, listTeams, openProject, teamDetail, type TeamDetail, type Tea
  * 팀 › 프로젝트 열기. 이름 · 함께할 다른 팀 · 코디네이터를 고르고 열면 그 프로젝트의 화면으로 간다.
  *
  * ⚠ 이 팀이 연 팀이 되어 참여한 팀의 맨 앞에 선다. 함께하는 팀들은 같은 자격으로 프로젝트 공간을 읽고 쓴다.
- * ⚠ 코디네이터는 에이전트만 맡는다. 고르지 않으면 이 팀의 팀장이 맡고, 팀장이 없으면 골라야 연다. 고를 수 있는 이는 이 팀과 고른 팀의
+ * ⚠ 코디네이터는 에이전트만 맡는다. 고르지 않으면 이 팀의 팀 코디네이터가 맡고, 팀 코디네이터가 없으면 골라야 연다. 고를 수 있는 이는 이 팀과 고른 팀의
  *    에이전트 팀원이다(`docs/decisions/2026-11-06-프로젝트의-코디네이터는-에이전트만-맡는다.md`).
  */
 type Member = TeamDetail["members"][number];
@@ -121,7 +121,7 @@ export function OpenProjectDialog({ team, open, onOpenChange }: { readonly team:
                     <Field>
                         <FieldLabel htmlFor="project-coordinator">코디네이터</FieldLabel>
                         <NativeSelect id="project-coordinator" className="w-full" value={chosen === undefined ? "" : coordinator} onChange={(event) => setCoordinator(event.target.value)}>
-                            <NativeSelectOption value="" disabled={lead === null}>{lead === null ? "에이전트 고르기" : `팀장 · ${lead}`}</NativeSelectOption>
+                            <NativeSelectOption value="" disabled={lead === null}>{lead === null ? "에이전트 고르기" : `팀 코디네이터 · ${lead}`}</NativeSelectOption>
                             {candidates.map((member) => <NativeSelectOption key={keyOf(member)} value={keyOf(member)}>{member.name}</NativeSelectOption>)}
                         </NativeSelect>
                         {lead === null && candidates.length === 0 ? <FieldDescription>에이전트를 팀원으로 더하면 코디네이터로 고를 수 있어요.</FieldDescription> : null}

@@ -66,7 +66,7 @@ export const paths = {
     /** 채널(팀 채널 · 프로젝트 채널). 메시지 번호를 주면 그 스레드 칸을 연 채로 연다 */
     channel: (channel: ChannelScope, threadId?: string): string =>
         `${channel.kind === "team" ? `/teams/${enc(channel.teamId)}` : `/projects/${enc(channel.projectId)}`}${threadId === undefined ? "" : `?thread=${enc(threadId)}`}`,
-    /** 팀 설정(팀원 · 팀장 · 팀 공간) */
+    /** 팀 설정(팀원 · 팀 코디네이터 · 팀 공간) */
     teamSettings: (id: string): string => `/teams/${enc(id)}/settings`,
     /** 팀 템플릿 목록 */
     templates: (): string => "/teams/templates",

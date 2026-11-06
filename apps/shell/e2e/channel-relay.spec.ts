@@ -33,7 +33,7 @@ test.describe("말 전하기", () =>
     // ⚠ 일지의 날짜는 채널의 시간대(기본 Asia/Seoul)로 센다. 브라우저도 같은 시간대로 돌려 날짜 알약이 어긋나지 않게 한다
     test.use({ timezoneId: "Asia/Seoul" });
 
-    test("팀원이 스레드에서 팀장에게 전하면 그 스레드에 「팀장에게 전했어요」와 팀장의 답이 서고, 채널 머리의 「팀장」으로 연 채널 세션에 「카피가 전했어요」를 단 말과 다른 팀원에게 넘긴 줄이 선다", async ({ page, request }) =>
+    test("팀원이 스레드에서 팀장에게 전하면 그 스레드에 「팀장에게 전했어요」와 팀장의 답이 서고, 채널 머리의 「팀 코디네이터」로 연 채널 세션에 「카피가 전했어요」를 단 말과 다른 팀원에게 넘긴 줄이 선다", async ({ page, request }) =>
     {
         const stamp = Date.now();
         const lead = await deploy(request, `팀장 ${stamp}`);
@@ -63,8 +63,8 @@ test.describe("말 전하기", () =>
         await expect(thread.getByText("채널 브리핑을 함께 보냈어요")).toBeVisible();
         await expect(thread.getByText("팀장에게 전했어요")).toBeVisible();
 
-        // 그 말이 팀장의 채널 세션을 열어 채널 머리에 「팀장」이 서고, 누르면 그 세션으로 간다
-        await page.getByRole("link", { name: "팀장 세션 열기", exact: true }).click();
+        // 그 말이 팀장의 채널 세션을 열어 채널 머리에 「팀 코디네이터」가 서고, 누르면 그 세션으로 간다
+        await page.getByRole("link", { name: "팀 코디네이터 세션 열기", exact: true }).click();
         await expect(page).toHaveURL(/\/sessions\/[0-9a-f-]{36}$/);
 
         const daySession = page.url().split("/").at(-1) ?? "";

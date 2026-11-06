@@ -19,7 +19,7 @@ import { listTeams, openProject, type TeamRow, type Visibility } from "@/lib/tea
  * 프로젝트 목록과 새 프로젝트. 프로젝트를 만들면 그 프로젝트의 채널로 간다. 공개 범위는 기본이 공개이고(12b), 목록에는
  * 들어온 사람이 볼 수 있는 프로젝트만 선다.
  *
- * ⚠ 프로젝트는 팀과 함께 열고 그 팀의 팀장이 코디네이터를 맡는다. 그래서 고를 수 있는 팀은 팀장이 있는 팀뿐이다
+ * ⚠ 프로젝트는 팀과 함께 열고 그 팀의 팀 코디네이터가 코디네이터를 맡는다. 그래서 고를 수 있는 팀은 팀 코디네이터가 있는 팀뿐이다
  *    (`docs/decisions/2026-11-06-프로젝트의-코디네이터는-에이전트만-맡는다.md`). 함께할 팀과 코디네이터를 따로 고르려면 팀 화면의 「프로젝트 열기」를 쓴다.
  */
 interface ProjectRow
@@ -81,12 +81,12 @@ export function ProjectList()
                     {teams === null || teams.length > 0
                         ? (
                             <NativeSelect aria-label="팀" className="w-full" value={teamId} onChange={(event) => setTeamId(event.target.value)}>
-                                {(teams ?? []).map((team) => <NativeSelectOption key={team.id} value={team.id}>{`${team.name} · 팀장 ${team.lead ?? ""}`}</NativeSelectOption>)}
+                                {(teams ?? []).map((team) => <NativeSelectOption key={team.id} value={team.id}>{`${team.name} · 팀 코디네이터 ${team.lead ?? ""}`}</NativeSelectOption>)}
                             </NativeSelect>
                         )
                         : (
                             <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">
-                                팀장이 있는 팀과 함께 프로젝트를 열 수 있어요. <Link href={paths.teams()} className="underline">팀</Link>에서 팀장을 정해 주세요.
+                                팀 코디네이터가 있는 팀과 함께 프로젝트를 열 수 있어요. <Link href={paths.teams()} className="underline">팀</Link>에서 팀 코디네이터를 정해 주세요.
                             </p>
                         )}
                     <VisibilityChoice value={visibility} onChange={setVisibility} />

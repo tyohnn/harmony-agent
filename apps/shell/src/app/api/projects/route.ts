@@ -10,8 +10,8 @@ import { asPerson } from "../_lib/kernel";
  * 프로젝트 목록과 새 프로젝트.
  *
  * ⚠ 프로젝트는 늘 연 팀(`originTeamId`)과 함께 연다(`openProject`). 함께할 팀과 코디네이터를 고를 수 있고, 코디네이터를 고르지 않으면
- *    연 팀의 팀장이 맡는다. 연 팀을 주지 않으면 400 이다(`docs/decisions/2026-11-06-프로젝트의-코디네이터는-에이전트만-맡는다.md`).
- * ⚠ 없는 팀이 섞이면 404 이다. 코디네이터로 사람이나 함께하는 팀 밖의 에이전트를 골랐거나, 고르지 않았는데 연 팀에 팀장이 없으면 400 이다.
+ *    연 팀의 팀 코디네이터가 맡는다. 연 팀을 주지 않으면 400 이다(`docs/decisions/2026-11-06-프로젝트의-코디네이터는-에이전트만-맡는다.md`).
+ * ⚠ 없는 팀이 섞이면 404 이다. 코디네이터로 사람이나 함께하는 팀 밖의 에이전트를 골랐거나, 고르지 않았는데 연 팀에 팀 코디네이터가 없으면 400 이다.
  *    목적(`purpose`)은 비워도 되고 200자를 넘으면 400 이다.
  * ⚠ 목록은 부른 사람이 볼 수 있는 프로젝트만 준다(12b). 공개 여부(`visibility`)를 고르지 않으면 공개이고, 연 사람이 참여한 이가 아니면 초대된다.
  */
@@ -66,7 +66,7 @@ export const POST = asPerson(async (request, _context: unknown, kernel): Promise
         case "human_coordinator":
             return Response.json({ error: "코디네이터는 에이전트만 맡을 수 있어요. 함께하는 팀의 에이전트를 골라 주세요." }, { status: 400 });
         case "no_coordinator":
-            return Response.json({ error: "이 팀에는 팀장이 없어요. 코디네이터를 고르거나 팀장을 정한 뒤 열어 주세요." }, { status: 400 });
+            return Response.json({ error: "이 팀에는 팀 코디네이터가 없어요. 코디네이터를 고르거나 팀 코디네이터를 정한 뒤 열어 주세요." }, { status: 400 });
         case "long_purpose":
             return Response.json({ error: `목적은 ${opened.limit}자까지 적을 수 있어요.` }, { status: 400 });
     }

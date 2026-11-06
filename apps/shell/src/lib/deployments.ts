@@ -1,5 +1,7 @@
 import type { ChannelScope } from "@os-playground/agents";
 
+import { coordinatorRole } from "./channel";
+
 /** 배포가 코디네이터를 맡은 채널 하나(커널의 `CoordinatedChannel`) */
 export interface CoordinatedChannel
 {
@@ -13,7 +15,7 @@ export interface CoordinatedChannel
  */
 export const archiveRefusal = (channels: ReadonlyArray<CoordinatedChannel>): string =>
 {
-    const roles = channels.map((channel) => `「${channel.name}」 ${channel.scope.kind === "team" ? "팀 코디네이터" : "코디네이터"}`);
+    const roles = channels.map((channel) => `「${channel.name}」 ${coordinatorRole(channel.scope.kind)}`);
 
     return `이 배포는 ${roles.join(" · ")}예요. 먼저 다른 에이전트로 코디네이터를 바꿔 주세요.`;
 };

@@ -4,13 +4,14 @@ import { useEffect, useState } from "react";
 
 import { isMemoryFile, MEMORY_INDEX, type SpaceScope } from "@os-playground/agents";
 import { EmptyState } from "@os-playground/blocks/empty-state";
+import { subjectOf } from "@os-playground/session";
 
 import { FileView } from "@/components/drive/FileView";
 import { coordinatorRole } from "@/lib/channel";
 import { listSpace, type DriveEntry } from "@/lib/driveApi";
 
 /**
- * 채널의 「메모리」 탭(2026-11-06, 걷은 「요약」 탭의 자리). 그 채널 공간의 `memory/` 폴더를 본다. 핵심 메모리(`memory/MEMORY.md`)는 팀장 · 코디네이터가
+ * 채널의 「메모리」 탭(2026-11-06, 걷은 「요약」 탭의 자리). 그 채널 공간의 `memory/` 폴더를 본다. 핵심 메모리(`memory/MEMORY.md`)는 팀 코디네이터 · 코디네이터가
  * 메모리 도구로 고치고, 다른 메모리 파일은 그 채널의 에이전트가 frontmatter(이름 · 설명)를 달아 적는다. 판이 쌓이고 내력이 남는 것은 다른 파일과 같다.
  *
  * ⚠ 메모리는 사람이 만들지 않는다. 없으면 빈 화면만 서고, 있으면 다른 파일처럼 고칠 수 있다.
@@ -34,7 +35,7 @@ export function MemoryTab({ space }: { readonly space: SpaceScope })
 
     if (files.length === 0)
     {
-        return <EmptyState className="m-auto" title="아직 메모리가 없어요" description={`${space.kind === "team" ? "팀장이" : `${coordinatorRole("project")}가`} 채널의 상태를 적어요.`} />;
+        return <EmptyState className="m-auto" title="아직 메모리가 없어요" description={`${subjectOf(coordinatorRole(space.kind === "team" ? "team" : "project"))} 채널의 상태를 적어요.`} />;
     }
 
     const others = files.filter((entry) => entry.path !== MEMORY_INDEX);

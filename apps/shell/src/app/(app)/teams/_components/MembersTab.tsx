@@ -20,7 +20,7 @@ import { actorKey, addMember, removeMember, setLead, type TeamDetail } from "@/l
  * 팀 › 팀원 탭. 사람과 배포가 한 목록에 들어온 차례로 선다.
  *
  * ⚠ 팀원은 이미 있는 배포에서 고른다. 배포가 없으면 에이전트 화면에서 먼저 배포를 만든다.
- * ⚠ 팀장은 배포 팀원 가운데 하나다. 팀장을 팀에서 빼면 팀장 자리가 빈다.
+ * ⚠ 팀 코디네이터는 배포 팀원 가운데 하나다. 팀 코디네이터를 팀에서 빼면 팀 코디네이터 자리가 빈다.
  * ⚠ 사람은 지금 창의 사람(「나」) 하나다. 로그인이 들어오면 조직의 사람 목록에서 고른다.
  */
 type Member = TeamDetail["members"][number];
@@ -82,12 +82,12 @@ export function MembersTab({ detail, onChanged }: { readonly detail: TeamDetail;
     return (
         <div className="flex flex-col gap-4 py-6">
             <div className="flex items-center gap-3">
-                <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">팀원은 팀 공간과 팀이 함께하는 프로젝트 공간을 볼 수 있어요. 팀 공간에는 사람과 팀장만 써요.</p>
+                <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">팀원은 팀 공간과 팀이 함께하는 프로젝트 공간을 볼 수 있어요. 팀 공간에는 사람과 팀 코디네이터만 써요.</p>
                 <div className="ml-auto shrink-0">{add}</div>
             </div>
             {error === null ? null : <p role="alert" className="text-destructive">{error}</p>}
             {detail.members.length === 0
-                ? <EmptyState title="아직 팀원이 없어요" description="배포를 팀원으로 더하고 그 가운데 하나를 팀장으로 정해 보세요." />
+                ? <EmptyState title="아직 팀원이 없어요" description="배포를 팀원으로 더하고 그 가운데 하나를 팀 코디네이터로 정해 보세요." />
                 : (
                     <ul aria-label="팀원" className="flex flex-col gap-2">
                         {detail.members.map((member) =>
@@ -100,10 +100,10 @@ export function MembersTab({ detail, onChanged }: { readonly detail: TeamDetail;
                                         {member.type === "user" ? <Account className="size-5 text-muted-foreground" aria-hidden /> : <Bot className="size-5 text-muted-foreground" aria-hidden />}
                                         <span className="font-medium">{member.name}</span>
                                         <Badge variant="outline">{member.type === "user" ? "사람" : "배포"}</Badge>
-                                        {lead ? <Badge>팀장</Badge> : null}
+                                        {lead ? <Badge>팀 코디네이터</Badge> : null}
                                         <div className="ml-auto flex gap-1">
                                             {member.type === "instance"
-                                                ? <Button variant="ghost" size="sm" onClick={() => run(setLead(teamId, lead ? null : member.instanceId))}>{lead ? "팀장에서 빼기" : "팀장으로 정하기"}</Button>
+                                                ? <Button variant="ghost" size="sm" onClick={() => run(setLead(teamId, lead ? null : member.instanceId))}>{lead ? "팀 코디네이터에서 빼기" : "팀 코디네이터로 정하기"}</Button>
                                                 : null}
                                             <Button variant="ghost" size="sm" onClick={() => run(removeMember(teamId, actorOfMember(member)))}>팀에서 빼기</Button>
                                         </div>
