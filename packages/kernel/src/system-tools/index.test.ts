@@ -36,6 +36,7 @@ describe("시스템 도구 모두", () =>
             "mcp__os__wake_schedule",
             "mcp__os__wake_list",
             "mcp__os__wake_cancel",
+            "mcp__os__skill_propose",
         ]);
     });
 });

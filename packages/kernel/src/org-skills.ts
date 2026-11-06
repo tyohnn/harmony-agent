@@ -18,8 +18,12 @@ import { ensureTenant, personOf, type KernelConfig } from "./config";
  * 독립 스킬(2026-11-06). 앱에 속하지 않은 스킬이고 판이 쌓이는 조직의 객체다. 글이 서는지는 도메인(`skillIssue`)이, 누가 정하는지는 `decideVerdict` 가 판정한다.
  *
  * ⚠ **사람이 올린 판은 곧바로 서고, 에이전트가 올린 판은 제안이다.** 상태는 장부가 올린 이를 보고 정한다. 이 파일은 에이전트가 제안하는 길
- *    (`addOrgSkillVersion` 에 에이전트를 넘긴다)까지 받지만, 에이전트가 부르는 시스템 도구는 아직 없다.
+ *    (`addOrgSkillVersion` 에 에이전트를 넘긴다)까지 받고, 에이전트가 부르는 길은 시스템 도구 `skill.propose` 다.
+ * ⚠ 한 스킬에 기다리는 제안은 `PENDING_PROPOSAL_LIMIT` 개까지다. 사람이 정하지 않은 제안이 쌓여 승인하는 사람을 덮지 않게 한다.
  */
+/** 한 스킬에 사람이 정하기를 기다리는 제안을 둘 수 있는 수 */
+export const PENDING_PROPOSAL_LIMIT = 10;
+
 export type SkillOutcome<T> =
     | { readonly ok: true; readonly value: T }
     | { readonly ok: false; readonly reason: string; readonly status: 400 | 403 | 404 | 409 };
@@ -149,6 +153,11 @@ export const addOrgSkillVersion = async (skillId: string, content: string, confi
     if (issue !== undefined)
     {
         return refused(skillIssueText(issue), 400);
+    }
+
+    if (author.type !== "user" && (await config.store.listSkillVersions(config.tenantId, skillId)).filter((each) => each.status === "proposed").length >= PENDING_PROPOSAL_LIMIT)
+    {
+        return refused(`이 스킬에는 기다리는 제안이 이미 ${PENDING_PROPOSAL_LIMIT}개예요. 사람이 승인하거나 거절한 뒤에 다시 제안해 주세요.`, 409);
     }
 
     const version = await config.store.addSkillVersion(config.tenantId, skillId, { content, description: frontmatterOf(content)?.description ?? "", authoredBy: author, now: now.toISOString() });
