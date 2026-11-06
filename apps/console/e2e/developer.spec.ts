@@ -39,9 +39,9 @@ const ensureProfile = async (page: Page): Promise<void> =>
 const verifiedConnector = async (page: Page, url: string, name: string, slug: string): Promise<void> =>
 {
     await page.goto("/connectors");
-    await page.getByLabel("서버 주소").fill(url);
+    await page.getByLabel("커넥터 주소").fill(url);
     await page.getByLabel("이름", { exact: true }).fill(name);
-    await page.getByLabel("슬러그", { exact: true }).fill(slug);
+    await page.getByLabel("앱 번호", { exact: true }).fill(slug);
     await page.getByRole("button", { name: "등록" }).click();
 
     const row = page.locator(`[data-connector="${slug}"]`);

@@ -97,7 +97,7 @@ export function Dashboard({ params }: { readonly params: Promise<{ appId: string
             <StatGrid columns={4}>
                 <StatCard label="설치한 조직" value={number(data.installs.total)} />
                 <StatCard label="7일 활성 조직" value={number(data.activeOrgs.last7)} description={`30일 ${number(data.activeOrgs.last30)}곳`} />
-                <StatCard label={`${data.window.days}일 도구 호출`} value={number(data.calls.total)} description={`세션 ${number(data.calls.sessions)}개`} />
+                <StatCard label={`${data.window.days}일 도구 호출`} value={number(data.calls.total)} description={`대화 ${number(data.calls.sessions)}개`} />
                 <StatCard label="실패율" value={failureRate(data.calls.failed, data.calls.total)} description={`실패 ${number(data.calls.failed)}번`} />
             </StatGrid>
             <CallsChart data={data} />

@@ -144,21 +144,21 @@ export function Evals({ params }: { readonly params: Promise<{ appId: string }> 
                     <Button className="ml-auto" variant="outline" size="sm" onClick={importCases}>제출의 테스트 케이스 가져오기</Button>
                 </span>
                 {data.cases.length === 0
-                    ? <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">아직 담은 케이스가 없어요. 제출의 테스트 케이스를 가져오거나, 메시지 탭에서 대화를 담거나, 아래에 적어 주세요.</p>
+                    ? <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">담은 케이스가 없어요. 제출한 케이스를 가져오거나 아래에서 담아 주세요.</p>
                     : <ul aria-label="평가 케이스" className="flex flex-col divide-y rounded-lg border">{data.cases.map((evalCase) => <CaseRow key={evalCase.id} appId={appId} evalCase={evalCase} onRemoved={load} />)}</ul>}
                 <EvalCaseForm appId={appId} onAdded={load} />
             </section>
             <section aria-label="돌리기" className="flex flex-col gap-3">
                 <h2 className="font-medium">판에 돌리기</h2>
                 {data.runner === null
-                    ? <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">평가는 실물 모드(KERNEL_MODE=real)에서 돌려요. 지금은 녹취를 재생하는 중이에요.</p>
+                    ? <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">이 환경에서는 평가를 돌릴 수 없어요.</p>
                     : (
                         <div className="flex flex-wrap items-center gap-2">
                             <NativeSelect aria-label="판" value={versionId} onChange={(event) => setVersionId(event.target.value)}>
                                 {data.versions.map((version) => <NativeSelectOption key={version.id} value={version.id}>판 {version.version}</NativeSelectOption>)}
                             </NativeSelect>
                             <Button disabled={busy || versionId === "" || data.cases.length === 0} onClick={run}>{busy ? "도는 중…" : "돌리기"}</Button>
-                            <span className="text-[length:var(--ui-text-xs)] text-muted-foreground">{data.runner === "scripted" ? "시험 실행기: 모델 없이 불러야 할 도구만 불러요." : "케이스마다 모델을 불러요. 비용이 들어요."}</span>
+                            <span className="text-[length:var(--ui-text-xs)] text-muted-foreground">{data.runner === "scripted" ? "모델 없이 불러야 할 도구만 불러요." : "케이스마다 모델이 답해요. 비용이 들어요."}</span>
                         </div>
                     )}
                 {note === null ? null : <p role="status" className="text-[length:var(--ui-text-sm)]">{note}</p>}

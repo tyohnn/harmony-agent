@@ -71,7 +71,7 @@ function Upload({ onUploaded }: { readonly onUploaded: () => void })
             <Field>
                 <FieldLabel htmlFor="bundle-zip">묶음 ZIP</FieldLabel>
                 <Input id="bundle-zip" type="file" accept=".zip,application/zip" onChange={(event) => setFile(event.target.files?.[0] ?? null)} />
-                <FieldDescription>plugin.json · mcp.json · skills 를 담은 폴더를 ZIP 으로 묶어 올려요. ChatGPT 용 묶음도 그대로 올라가요.</FieldDescription>
+                <FieldDescription>plugin.json, mcp.json, skills가 든 폴더를 ZIP으로 묶어 주세요. ChatGPT용 묶음도 돼요.</FieldDescription>
             </Field>
             {note === null ? null : <p role="status" className="text-[length:var(--ui-text-sm)]">{note}</p>}
             {issues.length === 0 ? null : <ul aria-label="고칠 곳" className="flex flex-col gap-0.5 text-[length:var(--ui-text-sm)] text-destructive">{issues.map((issue) => <li key={issue}>{issue}</li>)}</ul>}

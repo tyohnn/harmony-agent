@@ -82,7 +82,7 @@ export const issueText = (issue: typeof ScanIssue.Type): string =>
     switch (issue.kind)
     {
         case "unreachable":
-            return "서버에 닿지 않아요.";
+            return "커넥터 주소에 닿지 않아요.";
         case "auth-unreadable":
             return "로그인 정보를 읽지 못했어요.";
         case "missing-title":
@@ -211,7 +211,7 @@ export const eventText = (event: EventView): string =>
 export const CHECK_NAMES: Readonly<Record<string, string>> = {
     connector: "커넥터 등록",
     domain: "도메인 소유 확인",
-    reachable: "서버에 닿음",
+    reachable: "주소에 닿음",
     annotations: "도구 주석",
     privacy: "처리방침",
     support: "지원 창구",
