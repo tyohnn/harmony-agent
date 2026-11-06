@@ -102,9 +102,17 @@ describe("판", () =>
     {
         const id = await created();
 
-        await addOrgSkillVersion(id, body("korean-commit", "새 설명"), colleague);
+        await addOrgSkillVersion(id, body("korean-commit", "새 설명"), me);
 
         expect((await listOrgSkills(me))[0]).toMatchObject({ current: 2, description: "새 설명", pending: 0 });
+    });
+
+    it("스킬을 만든 사람도 조직 소유자도 아닌 사람은 판을 올리지 못한다. 승인을 건너뛰는 길을 두지 않는다", async () =>
+    {
+        const id = await created();
+
+        expect(await addOrgSkillVersion(id, body("korean-commit", "몰래 바꾼 설명"), colleague)).toMatchObject({ ok: false, status: 403 });
+        expect((await listOrgSkills(me))[0]).toMatchObject({ current: 1 });
     });
 
     it("스킬의 name 과 다른 글은 판으로 받지 않는다", async () =>

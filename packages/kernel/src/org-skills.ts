@@ -118,7 +118,7 @@ export const createOrgSkill = async (name: string, content: string, config: Kern
 };
 
 /**
- * 새 판. `author` 가 사람이면 곧바로 서고 에이전트면 제안이다. 사람 쪽 길은 부른 사람을 올린 이로 쓴다.
+ * 새 판. `author` 가 사람이면 곧바로 서고 에이전트면 제안이다. 사람 쪽 길은 부른 사람을 올린 이로 쓰고, 스킬을 만든 사람이나 조직 소유자만 올린다.
  */
 export const addOrgSkillVersion = async (skillId: string, content: string, config: KernelConfig, author: Actor | undefined = humanOf(config), now: Date = new Date()): Promise<SkillOutcome<SkillVersion>> =>
 {
@@ -137,6 +137,11 @@ export const addOrgSkillVersion = async (skillId: string, content: string, confi
     if (skill.archived)
     {
         return refused("보관한 스킬에는 새 판을 올릴 수 없어요.", 409);
+    }
+
+    if (author.type === "user" && !canManageSkill(await rosterOf(config), author, skill))
+    {
+        return refused("스킬을 만든 사람이나 조직 소유자만 새 판을 올릴 수 있어요. 다른 분은 에이전트에게 제안을 맡겨 주세요.", 403);
     }
 
     const issue = skillIssue(skill.name, content);
