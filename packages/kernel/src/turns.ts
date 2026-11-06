@@ -16,6 +16,7 @@ import { definitionOptions } from "./instances";
 import { memoryPrompt } from "./memory-context";
 import { runReal } from "./real";
 import { seatKey } from "./runner/host";
+import { seatDrive } from "./seat-drive";
 import { prepareSeat } from "./seats";
 import { openRecorder, recordedTurn } from "./recordings";
 import { briefingFor } from "./channel-briefing";
@@ -192,11 +193,14 @@ const runTurn = (session: LiveSession, config: KernelConfig, sent: PreparedMessa
         }
 
         const seat = seatKey(session.id, instance?.record.id, session.seat);
-
-        if (instance !== undefined)
+        // ⚠ 배포의 세션은 그 자리의 디스크에 공간을 맞춘다(`seat-drive.ts`). 맞추지 못해도 차례는 돈다(드라이브 없이)
+        const seatDisk = instance === undefined ? undefined : prepareSeat(config.root, seat);
+        const drive = instance === undefined || seatDisk === undefined ? undefined : await seatDrive(session.id, { id: instance.record.id, name: instance.record.name }, seatDisk, config).catch((error: unknown) =>
         {
-            prepareSeat(config.root, seat);
-        }
+            console.error(`[kernel] 자리의 드라이브를 정하지 못했어요(${session.id})`, error);
+
+            return undefined;
+        });
 
         const resume = sdkSessionOf(session);
         const apps = await listApps(config);
@@ -240,6 +244,7 @@ const runTurn = (session: LiveSession, config: KernelConfig, sent: PreparedMessa
                 ...(plugins.length === 0 ? {} : { plugins }),
                 ...(briefing === undefined ? {} : { briefing: briefing.text }),
                 ...(gate === undefined ? {} : { widening: gate }),
+                ...(drive === undefined ? {} : { drive }),
                 seat,
                 onInterrupt: (interrupt) =>
                 {
