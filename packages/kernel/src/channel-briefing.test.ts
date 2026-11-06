@@ -18,7 +18,7 @@ import { tempRoot, type TempRoot } from "./testing/root";
 import { sendMessage } from "./turns";
 
 /**
- * 스레드 세션의 차례에 붙는 브리핑. 첫 차례에는 채널 · 캔버스 · 요약 · 스레드의 지금까지를, 다음 차례에는 그 뒤 다른 세션에 새로 온
+ * 스레드 세션의 차례에 붙는 브리핑. 첫 차례에는 채널(목적 포함) · 요약 · 스레드의 지금까지를, 다음 차례에는 그 뒤 다른 세션에 새로 온
  * 말만 `channel.briefed` 로 남긴다. 재생으로 돌려 사건만 본다.
  *
  * 마케팅팀: 팀장(코디네이터) · 카피 · 조사. 사람이 본문에서 @조사 를 부르고, 그 스레드에서 @카피 를 뒤에 부른다.
@@ -60,7 +60,7 @@ beforeAll(async () =>
     temp = tempRoot("kernel-briefing-", REPLIES);
     config = temp.config;
 
-    teamId = (await createTeam("마케팅", config))?.id ?? "";
+    teamId = (await createTeam("마케팅", config, new Date(), { purpose: "20대 캠퍼에게 가을 캠핑을 알린다" }))?.id ?? "";
     cast.lead = await deploy("팀장");
     cast.copy = await deploy("카피");
     cast.research = await deploy("조사");
@@ -74,7 +74,6 @@ beforeAll(async () =>
 
     const me = { type: "user_actor", userId: LOCAL_USER.id } as const;
 
-    await writeDriveFile({ kind: "team", teamId }, { path: "캔버스.md", content: "# 가을 캠페인\n목표: 20대 캠퍼" }, me, config);
     await writeDriveFile({ kind: "team", teamId }, { path: ".channel/요약.md", content: "## 진행 중\n- 시장 조사" }, me, config);
 });
 
@@ -85,7 +84,7 @@ describe("스레드 세션의 브리핑", () =>
     let rootId = "";
     let research = "";
 
-    it("본문에서 멘션해 연 세션의 첫 차례에는 채널 · 캔버스 · 요약 · 멘션한 처음 말 · 더 꺼내 보는 도구를 담은 브리핑이 사람의 말 바로 뒤에 선다", async () =>
+    it("본문에서 멘션해 연 세션의 첫 차례에는 채널(팀의 목적) · 요약 · 멘션한 처음 말 · 더 꺼내 보는 도구를 담은 브리핑이 사람의 말 바로 뒤에 선다", async () =>
     {
         const posted = await postToChannel({ kind: "team", teamId }, { text: ASK }, config);
 
@@ -100,7 +99,7 @@ describe("스레드 세션의 브리핑", () =>
         expect(briefing?.mode).toBe("first");
         expect(briefing?.text).toContain(`팀 「마케팅」의 채널이다(team:${teamId})`);
         expect(briefing?.text).toContain("너는 「조사」이고");
-        expect(briefing?.text).toContain("목표: 20대 캠퍼");
+        expect(briefing?.text).toContain("- 목적: 20대 캠퍼에게 가을 캠핑을 알린다");
         expect(briefing?.text).toContain("- 시장 조사");
         expect(briefing?.text).toMatch(/나\(처음 말\): @조사 가을 캠핑 시장을 조사해 줘/);
         expect(briefing?.text).toContain("mcp__os__channel_read");
@@ -208,7 +207,7 @@ describe("코디네이터가 전한 말과 채널 세션의 브리핑(10c-5)", (
         expect(lines.find((line) => line.text === "근거 자료를 붙여 줘")).toMatchObject({ who: "팀장", role: "relay" });
     });
 
-    it("채널 세션의 첫 차례(사람이 완료를 눌러 끝난 스레드의 알림으로 깨운 차례)는 채널 · 캔버스 · 요약 · 최근 일지 · 끝난 스레드(끝낸 이 · 마지막 답) · 할 일을 싣고, 답은 어느 스레드에도 서지 않는다고 적는다", async () =>
+    it("채널 세션의 첫 차례(사람이 완료를 눌러 끝난 스레드의 알림으로 깨운 차례)는 채널(팀의 목적) · 요약 · 최근 일지 · 끝난 스레드(끝낸 이 · 마지막 답) · 할 일을 싣고, 답은 어느 스레드에도 서지 않는다고 적는다", async () =>
     {
         const info = await channelInfo({ kind: "team", teamId }, config);
 
@@ -223,7 +222,7 @@ describe("코디네이터가 전한 말과 채널 세션의 브리핑(10c-5)", (
         expect(events.find((event) => event.kind === "user.said")).toEqual({ kind: "user.said", text: WAKE_TEXT, options: { model: "opus-5.5" } });
         expect(briefing?.mode).toBe("channel");
         expect(briefing?.text).toContain("이 세션은 채널 「마케팅」의 코디네이터 「팀장」의 세션이다");
-        expect(briefing?.text).toContain("목표: 20대 캠퍼");
+        expect(briefing?.text).toContain("- 목적: 20대 캠퍼에게 가을 캠핑을 알린다");
         expect(briefing?.text).toContain("## 채널 요약(.channel/요약.md)\n## 진행 중\n- 시장 조사");
         expect(briefing?.text).toMatch(/## 그날 일지\(\.channel\/요약\/\d{4}-\d{2}-\d{2}\.md\)\n- \d\d:\d\d \[가을 캠핑 시장을 조사해 줘\]/);
         expect(briefing?.text).toContain("  - 끝낸 이: 나(사람이 완료로 표시)\n  - 마지막 답: 캠핑 인구는 늘고 있고 20대가 많아요.");

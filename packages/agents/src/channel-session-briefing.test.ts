@@ -5,7 +5,7 @@ import { roughTokens } from "./channel-memory";
 import { composeChannelBriefing, type ChannelBriefingInput } from "./channel-session-briefing";
 
 /**
- * 코디네이터의 채널 세션이 차례마다 받는 브리핑(10c-5). 채널마다 하나인 세션이라 첫 차례와 압축 뒤 첫 차례만 채널의 상태(채널 · 캔버스 · 요약 ·
+ * 코디네이터의 채널 세션이 차례마다 받는 브리핑(10c-5). 채널마다 하나인 세션이라 첫 차례와 압축 뒤 첫 차례만 채널의 상태(채널(목적 포함) · 요약 ·
  * 최근 일지)를 싣고, 차례마다 받은 말(누가 · 어느 스레드에서 · 답이 설 곳)과 끝난 스레드의 알림을 싣는다.
  *
  * 마케팅팀 채널: 팀장(코디네이터) · 카피 · 리서처.
@@ -18,9 +18,8 @@ const notes = [
 ];
 
 const input = (extra: Partial<ChannelBriefingInput> = {}): ChannelBriefingInput => ({
-    channel: { key: "team:t1", name: "마케팅", kind: "team", members: ["팀장", "카피", "리서처"], coordinator: "팀장" },
+    channel: { key: "team:t1", name: "마케팅", kind: "team", purpose: "가을 캠페인", members: ["팀장", "카피", "리서처"], coordinator: "팀장" },
     agent: "팀장",
-    canvas: "# 가을 캠페인",
     summary: "## 진행 중\n- 카피 초안",
     digest: { day: "2026-11-05", content: digest },
     notes: [],
@@ -30,11 +29,11 @@ const input = (extra: Partial<ChannelBriefingInput> = {}): ChannelBriefingInput 
 
 describe("채널 세션의 첫 차례와 압축 뒤 첫 차례", () =>
 {
-    it("첫 차례는 이 세션이 무엇인지와 채널 · 캔버스 · 요약 · 최근 일지 · 받은 말 · 할 일 · 더 꺼내 볼 도구를 차례대로 싣는다", () =>
+    it("첫 차례는 이 세션이 무엇인지와 채널(목적 포함) · 요약 · 최근 일지 · 받은 말 · 할 일 · 더 꺼내 볼 도구를 차례대로 싣는다", () =>
     {
         const briefing = composeChannelBriefing(input({ refresh: "first", from: { kind: "person", name: "민지" }, replyThread: { messageId: "m9", title: "이번 주 정리" } }));
         const text = briefing.text;
-        const order = ["<channel-briefing>", "채널마다 하나이고", "## 채널", "## 캔버스(캔버스.md)", "## 채널 요약(.channel/요약.md)", "## 그날 일지(.channel/요약/2026-11-05.md)", "## 받은 말", "## 할 일", "## 더 꺼내 보기", "</channel-briefing>"].map((mark) => text.indexOf(mark));
+        const order = ["<channel-briefing>", "채널마다 하나이고", "## 채널", "- 목적: 가을 캠페인", "## 채널 요약(.channel/요약.md)", "## 그날 일지(.channel/요약/2026-11-05.md)", "## 받은 말", "## 할 일", "## 더 꺼내 보기", "</channel-briefing>"].map((mark) => text.indexOf(mark));
 
         expect(briefing.mode).toBe("channel");
         expect(order.every((at, index) => at >= 0 && (index === 0 || at > (order[index - 1] ?? 0)))).toBe(true);
@@ -148,11 +147,11 @@ describe("이 채널 공간에 공유받은 파일", () =>
         expect(composeChannelBriefing(input({ sharedFiles: shared, from: { kind: "person", name: "민지" } })).text).not.toContain("공유받은 파일");
     });
 
-    it("알림이 많아 넘치면 공유받은 파일 목록을 먼저 줄여 줄인 것에 적고, 브리핑은 4천 토큰을 넘지 않는다", () =>
+    it("알림이 많고 목적 · 요약이 몫을 다 쓰면 공유받은 파일 목록을 먼저 줄여 줄인 것에 적고, 브리핑은 4천 토큰을 넘지 않는다", () =>
     {
         const many = Array.from({ length: 80 }, (_, index) => ({ line: `- 10:${String(index % 60).padStart(2, "0")} [${index}번째 스레드](/teams/t1?thread=m${index}) · 카피`, reply: "가".repeat(150) }));
         const long = Array.from({ length: 12 }, (_, index) => `- 1${index}:00 ${"일".repeat(40)}`).join("\n");
-        const briefing = composeChannelBriefing(input({ refresh: "first", notes: many, canvas: "캔".repeat(1_000), summary: "요".repeat(1_000), digest: { day: "2026-11-05", content: long }, sharedFiles: shared }));
+        const briefing = composeChannelBriefing(input({ refresh: "first", notes: many, channel: { ...input().channel, purpose: "목".repeat(200) }, summary: "요".repeat(1_200), digest: { day: "2026-11-05", content: long }, sharedFiles: shared }));
 
         expect(roughTokens(briefing.text)).toBeLessThanOrEqual(BRIEFING_TOKEN_LIMIT);
         expect(briefing.text).not.toContain("- 시안/D.md");

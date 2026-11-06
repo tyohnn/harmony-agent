@@ -6,13 +6,13 @@ import type { ShareAccess } from "./drive-share";
  * 멘션되거나 불린 에이전트가 스레드에서 받는 브리핑(10c). 채널 전체가 아니라 그 스레드로 좁힌 짧은 글이고, 더 필요한 것은 에이전트가
  * 도구로 꺼내 본다(`docs/decisions/2026-11-05-채널의-컨텍스트는-코디네이터와-멘션-스레드로-짠다.md`).
  *
- * - **첫 차례**: 채널(이름 · 구성원 · 코디네이터) · 캔버스 · 채널 요약 · 코디네이터가 넘긴 일이면 그 표시 · 스레드의 지금까지 · 더 꺼내
+ * - **첫 차례**: 채널(이름 · 목적 · 구성원 · 코디네이터) · 채널 요약 · 코디네이터가 넘긴 일이면 그 표시 · 스레드의 지금까지 · 더 꺼내
  *   보는 도구.
  * - **다음 차례**: 지난 차례를 시작한 뒤 그 스레드의 다른 세션에 새로 온 말만 싣는다. 새 말이 없으면 브리핑을 붙이지 않는다.
  * - **코디네이터가 전한 말로 시작한 차례(10c-4)**: 누가 전했는지와 코디네이터에게 돌려줄 길, 사슬의 남은 횟수를 더한다.
  * - **코디네이터의 채널 세션(10c-5)**: `channel-session-briefing.ts` 의 `composeChannelBriefing` 이 이 파일의 조각(채널 · 문서 · 일지 · 사슬)을 함께 쓴다.
  *
- * ⚠ **크기는 늘 상한 안이다(어림 4천 토큰).** 캔버스와 요약은 정한 몫만큼 자르고, 스레드는 뿌리 메시지를 늘 두고 최근 말부터 남은 몫을
+ * ⚠ **크기는 늘 상한 안이다(어림 4천 토큰).** 목적은 200자로 짧고(`channel-purpose.ts`), 요약은 정한 몫만큼 자르고, 스레드는 뿌리 메시지를 늘 두고 최근 말부터 남은 몫을
  *    채운다. 자른 것은 브리핑 끝과 `cut` 에 적어 에이전트가 무엇을 더 꺼내야 하는지 안다.
  * ⚠ **공유받은 파일은 몫 안에서 싣고, 넘치면 가장 먼저 줄인다.** 다른 공간이 이 채널 공간에 공유한 파일은 채널 공간의 목록에만 서서 에이전트가
  *    모르고 지나치기 쉽다. 그래서 첫 차례에 주인 공간과 함께 싣되, 스레드의 말(채널 세션이면 끝난 스레드의 알림)이 먼저 어림 800 토큰을 지키고
@@ -38,6 +38,8 @@ export interface BriefingChannel
     readonly key: string;
     readonly name: string;
     readonly kind: "team" | "project";
+    /** 채널의 목적(팀 · 프로젝트의 칸, 200자). 비었거나 없으면 「아직 없다」고 적는다 */
+    readonly purpose?: string;
     readonly members: ReadonlyArray<string>;
     readonly coordinator?: string;
 }
@@ -62,7 +64,6 @@ export interface BriefingInput
     readonly root: ThreadLine;
     /** 다른 세션에 선 스레드의 말. 차례대로다 */
     readonly lines: ReadonlyArray<ThreadLine>;
-    readonly canvas?: string;
     readonly summary?: string;
     /** 코디네이터가 `thread.open` 으로 연 스레드면 그 코디네이터의 이름 */
     readonly delegatedBy?: string;
@@ -101,9 +102,6 @@ export interface Briefing
 /** 브리핑 전체의 상한(어림 토큰) */
 export const BRIEFING_TOKEN_LIMIT = 4_000;
 
-/** 캔버스의 몫(어림 토큰) */
-export const CANVAS_SHARE = 600;
-
 /** 스레드의 말 하나의 상한(어림 토큰) */
 export const LINE_LIMIT = 300;
 
@@ -112,7 +110,7 @@ const MEMBER_LIMIT = 20;
 const TOOL_NOTES: Readonly<Record<string, string>> = {
     mcp__os__channel_read: "채널 본문과 스레드를 차례대로 읽는다",
     mcp__os__channel_search: "채널의 말과 스레드 제목, 채널 공간의 파일(공유받은 파일도) 경로를 찾는다",
-    mcp__os__drive_read: "캔버스 · 요약 · 일지 · 채널 공간의 파일을 연다",
+    mcp__os__drive_read: "요약 · 일지 · 채널 공간의 파일을 연다",
     mcp__os__thread_open: "팀원에게 위임장을 쓰고 스레드를 연다",
     mcp__os__thread_send: "이미 있는 스레드의 에이전트에게 말을 전한다",
     mcp__os__coordinator_send: "코디네이터에게 말을 전한다. 코디네이터의 채널 세션에 닿는다",
@@ -320,6 +318,7 @@ export const channelSection = (channel: BriefingChannel): string =>
     return [
         "## 채널",
         `- ${channel.kind === "team" ? "팀" : "프로젝트"} 「${channel.name}」의 채널이다(${channel.key}). 이 채널의 드라이브 공간도 같은 번호다.`,
+        `- 목적: ${channel.purpose === undefined || channel.purpose.trim() === "" ? "(아직 없다)" : channel.purpose.trim().replace(/\s*\n\s*/g, " ")}`,
         `- 에이전트 구성원: ${members === "" ? "없음" : `${members}${more}`}`,
         `- 코디네이터: ${channel.coordinator ?? "없음"}`,
     ].join("\n");
@@ -373,17 +372,16 @@ const firstBriefing = (input: BriefingInput): Briefing =>
     const delegation = input.delegatedBy === undefined
         ? ""
         : `## 위임\n코디네이터(${input.delegatedBy})가 이 스레드를 열어 일을 넘겼다. 첫 말이 위임장이다. 끝나면 결과를 이 스레드의 답으로 남긴다.`;
-    const canvas = docSection("캔버스(캔버스.md)", input.canvas, CANVAS_SHARE, "캔버스");
     const summary = docSection(`채널 요약(${SUMMARY_PATH})`, input.summary, SUMMARY_TOKEN_LIMIT, "채널 요약");
     const relay = relayedSection(input.relayed);
-    const fixed = [intro, channelSection(input.channel), delegation, relay, canvas.text, summary.text, toolsNote(input.tools)];
+    const fixed = [intro, channelSection(input.channel), delegation, relay, summary.text, toolsNote(input.tools)];
     const left = BRIEFING_TOKEN_LIMIT - roughTokens(fixed.join("\n\n")) - 80;
     const shared = sharedFilesWithin(input.sharedFiles ?? [], left, THREAD_FLOOR);
     const build = (budget: number): { readonly briefing: Briefing; readonly used: number } =>
     {
         const thread = threadSection(input.root, input.lines, Math.max(budget, THREAD_FLOOR), input.timezone);
-        const cut = [...canvas.cut, ...summary.cut, ...shared.cut, ...thread.cut];
-        const text = wrap([intro, channelSection(input.channel), delegation, relay, canvas.text, summary.text, shared.text, `## 스레드의 지금까지\n${thread.text}`, toolsNote(input.tools)], cut);
+        const cut = [...summary.cut, ...shared.cut, ...thread.cut];
+        const text = wrap([intro, channelSection(input.channel), delegation, relay, summary.text, shared.text, `## 스레드의 지금까지\n${thread.text}`, toolsNote(input.tools)], cut);
 
         return { briefing: { mode: "first", text, tokens: roughTokens(text), cut }, used: roughTokens(thread.text) };
     };

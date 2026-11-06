@@ -1,10 +1,10 @@
-import { BRIEFING_TOKEN_LIMIT, CANVAS_SHARE, chainLine, channelSection, digestSection, docSection, sharedFilesWithin, withinLimit, toolsNote, wrap, type Briefing, type BriefingChannel, type BriefingSharedFile, type ReceivedRelay } from "./channel-briefing";
+import { BRIEFING_TOKEN_LIMIT, chainLine, channelSection, digestSection, docSection, sharedFilesWithin, withinLimit, toolsNote, wrap, type Briefing, type BriefingChannel, type BriefingSharedFile, type ReceivedRelay } from "./channel-briefing";
 import { roughTokens, SUMMARY_PATH, SUMMARY_TOKEN_LIMIT } from "./channel-memory";
 
 /**
  * 코디네이터의 채널 세션(10c-5)의 차례마다 붙는 브리핑. 채널마다 하나인 세션이라 SDK 의 이어 가기로 앞선 차례를 이미 안다.
  *
- * - **첫 차례 · 압축 뒤 첫 차례(`refresh`)**: 이 세션이 무엇인지와 채널 · 캔버스 · 요약 · 최근 일지 · 이 채널 공간에 공유받은 파일 · 더 꺼내 볼
+ * - **첫 차례 · 압축 뒤 첫 차례(`refresh`)**: 이 세션이 무엇인지와 채널(목적 포함) · 요약 · 최근 일지 · 이 채널 공간에 공유받은 파일 · 더 꺼내 볼
  *   도구를 싣는다. 압축하면
  *   앞선 차례의 상세가 줄어드므로 채널의 상태를 다시 받아 되찾는다.
  * - **받은 말**: 사람이 채널에 남긴 말이면 남긴 사람과 스레드, `coordinator.send` 로 온 말이면 보낸 이 · 스레드 · 이어 맡길 값 · 사슬이다.
@@ -37,7 +37,6 @@ export interface ChannelBriefingInput
     readonly agent: string;
     /** 채널의 상태를 다시 싣는 차례. 세션의 첫 차례이거나 압축 뒤 첫 차례다 */
     readonly refresh?: "first" | "compacted";
-    readonly canvas?: string;
     readonly summary?: string;
     /** 최근 일지(가장 늦은 날의 일지 파일) */
     readonly digest?: { readonly day: string; readonly content: string };
@@ -150,10 +149,9 @@ const notesSection = (input: ChannelBriefingInput, budget: number): { readonly t
 export const composeChannelBriefing = (input: ChannelBriefingInput): Briefing =>
 {
     const refresh = input.refresh !== undefined;
-    const canvas = refresh ? docSection("캔버스(캔버스.md)", input.canvas, CANVAS_SHARE, "캔버스") : { text: "", cut: [] };
     const summary = refresh ? docSection(`채널 요약(${SUMMARY_PATH})`, input.summary, SUMMARY_TOKEN_LIMIT, "채널 요약") : { text: "", cut: [] };
     const digest = refresh && input.digest !== undefined ? digestSection(input.digest.day, input.digest.content) : { text: "", cut: [] };
-    const state = [intro(input), refresh ? ROLE : "", refresh ? channelSection(input.channel) : "", canvas.text, summary.text, digest.text];
+    const state = [intro(input), refresh ? ROLE : "", refresh ? channelSection(input.channel) : "", summary.text, digest.text];
     const from = fromSection(input);
     const head = [...state, from];
     const tail = ["## 할 일\n" + SUMMARY_LINE, refresh ? toolsNote(input.tools) : ""];
@@ -162,7 +160,7 @@ export const composeChannelBriefing = (input: ChannelBriefingInput): Briefing =>
     const build = (budget: number): { readonly briefing: Briefing; readonly used: number } =>
     {
         const notes = notesSection(input, Math.max(budget, 200));
-        const cut = [...canvas.cut, ...summary.cut, ...digest.cut, ...shared.cut, ...notes.cut];
+        const cut = [...summary.cut, ...digest.cut, ...shared.cut, ...notes.cut];
         const text = wrap([...state, shared.text, from, notes.text, ...tail], cut);
 
         return { briefing: { mode: "channel", text, tokens: roughTokens(text), cut }, used: roughTokens(notes.text) };

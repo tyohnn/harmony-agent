@@ -4,7 +4,7 @@ import { BRIEFING_TOKEN_LIMIT, composeBriefing, SHARED_FILES_SHARE, type Briefin
 import { roughTokens } from "./channel-memory";
 
 /**
- * 스레드에서 멘션되거나 불린 에이전트가 받는 브리핑. 첫 차례에는 채널 · 캔버스 · 요약 · 위임 · 스레드의 지금까지 · 더 꺼내 보는
+ * 스레드에서 멘션되거나 불린 에이전트가 받는 브리핑. 첫 차례에는 채널(목적 포함) · 요약 · 위임 · 스레드의 지금까지 · 더 꺼내 보는
  * 도구를, 다음 차례에는 지난 차례 뒤 다른 세션에 새로 온 말만 싣는다. 크기는 늘 상한 안이다.
  *
  * 마케팅팀 채널: 팀장(코디네이터) · 카피 · 조사. 민지가 본문에서 @조사 를 부른 스레드에 카피가 뒤에 불린다.
@@ -16,11 +16,10 @@ const research: ReadonlyArray<ThreadLine> = [
 ];
 
 const input = (extra: Partial<BriefingInput> = {}): BriefingInput => ({
-    channel: { key: "team:t1", name: "마케팅", kind: "team", members: ["팀장", "카피", "조사"], coordinator: "팀장" },
+    channel: { key: "team:t1", name: "마케팅", kind: "team", purpose: "20대 캠퍼에게\n가을 캠핑을 알린다", members: ["팀장", "카피", "조사"], coordinator: "팀장" },
     agent: "카피",
     root,
     lines: research,
-    canvas: "# 가을 캠페인\n목표: 20대 캠퍼",
     summary: "## 진행 중\n- 시장 조사(조사)",
     tools: ["mcp__os__drive_list", "mcp__os__drive_read", "mcp__os__drive_write", "mcp__os__channel_read", "mcp__os__channel_search"],
     timezone: "Asia/Seoul",
@@ -29,17 +28,17 @@ const input = (extra: Partial<BriefingInput> = {}): BriefingInput => ({
 
 describe("첫 차례의 브리핑", () =>
 {
-    it("채널 · 캔버스 · 채널 요약 · 스레드의 지금까지 · 더 꺼내 보는 도구를 차례대로 싣고 틀(<channel-briefing>)로 감싼다", () =>
+    it("채널(목적 포함) · 채널 요약 · 스레드의 지금까지 · 더 꺼내 보는 도구를 차례대로 싣고 틀(<channel-briefing>)로 감싼다. 목적은 채널 단락에 한 줄로 선다", () =>
     {
         const briefing = composeBriefing(input());
         const text = briefing?.text ?? "";
-        const order = ["<channel-briefing>", "## 채널", "## 캔버스(캔버스.md)", "## 채널 요약(.channel/요약.md)", "## 스레드의 지금까지", "## 더 꺼내 보기", "</channel-briefing>"].map((mark) => text.indexOf(mark));
+        const order = ["<channel-briefing>", "## 채널", "- 목적: 20대 캠퍼에게 가을 캠핑을 알린다", "## 채널 요약(.channel/요약.md)", "## 스레드의 지금까지", "## 더 꺼내 보기", "</channel-briefing>"].map((mark) => text.indexOf(mark));
 
         expect(briefing?.mode).toBe("first");
         expect(order.every((at, index) => at >= 0 && (index === 0 || at > (order[index - 1] ?? 0)))).toBe(true);
         expect(text).toContain("팀 「마케팅」의 채널이다(team:t1)");
         expect(text).toContain("코디네이터: 팀장");
-        expect(text).toContain("목표: 20대 캠퍼");
+        expect(text).not.toContain("캔버스");
         expect(text).toContain("- 시장 조사(조사)");
         expect(briefing?.cut).toEqual([]);
     });
@@ -70,21 +69,22 @@ describe("첫 차례의 브리핑", () =>
         expect(text).toContain("- mcp__os__thread_done: 맡은 일을 마쳤으면 결과 한두 줄로 이 스레드를 끝낸다. 코디네이터에게 결과가 간다. 되묻거나 아직 하는 중이면 부르지 않는다");
     });
 
-    it("코디네이터가 연 스레드면 위임을 알리고, 캔버스와 요약이 없으면 없다고 적는다", () =>
+    it("코디네이터가 연 스레드면 위임을 알리고, 목적과 요약이 없으면 없다고 적는다", () =>
     {
-        const text = composeBriefing(input({ delegatedBy: "팀장", canvas: undefined, summary: "  " }))?.text ?? "";
+        const text = composeBriefing(input({ delegatedBy: "팀장", channel: { ...input().channel, purpose: " " }, summary: "  " }))?.text ?? "";
 
         expect(text).toContain("코디네이터(팀장)가 이 스레드를 열어 일을 넘겼다. 첫 말이 위임장이다");
-        expect(text).toContain("## 캔버스(캔버스.md)\n(아직 없다)");
+        expect(text).toContain("- 목적: (아직 없다)");
         expect(text).toContain("## 채널 요약(.channel/요약.md)\n(아직 없다)");
     });
 
-    it("캔버스는 600, 요약은 2천 토큰의 몫만큼 자르고, 자른 것을 브리핑 끝과 cut 에 적는다", () =>
+    it("요약은 2천 토큰의 몫만큼 자르고, 자른 것을 브리핑 끝과 cut 에 적는다. 목적(200자)은 자르지 않는다", () =>
     {
-        const briefing = composeBriefing(input({ canvas: "캔".repeat(600), summary: "요".repeat(1_500) }));
+        const briefing = composeBriefing(input({ channel: { ...input().channel, purpose: "목".repeat(200) }, summary: "요".repeat(1_500) }));
 
-        expect(briefing?.cut).toEqual(["캔버스의 뒷부분(약 300토큰)", "채널 요약의 뒷부분(약 250토큰)"]);
-        expect(briefing?.text).toContain("(상한 때문에 줄인 것: 캔버스의 뒷부분(약 300토큰), 채널 요약의 뒷부분(약 250토큰))");
+        expect(briefing?.cut).toEqual(["채널 요약의 뒷부분(약 250토큰)"]);
+        expect(briefing?.text).toContain(`- 목적: ${"목".repeat(200)}`);
+        expect(briefing?.text).toContain("(상한 때문에 줄인 것: 채널 요약의 뒷부분(약 250토큰))");
     });
 
     it("스레드가 길면 처음 말을 늘 두고 최근 말부터 남은 몫을 채우며, 줄인 앞선 말의 수와 읽는 도구를 알린다. 브리핑은 4천 토큰을 넘지 않는다", () =>
@@ -96,7 +96,7 @@ describe("첫 차례의 브리핑", () =>
             text: `${index}번째 답 ${"가".repeat(200)}`,
             sessionId: "s-research",
         }));
-        const briefing = composeBriefing(input({ lines: many, canvas: "캔".repeat(1_000), summary: "요".repeat(2_500) }));
+        const briefing = composeBriefing(input({ lines: many, channel: { ...input().channel, purpose: "목".repeat(200) }, summary: "요".repeat(2_500) }));
         const text = briefing?.text ?? "";
 
         expect(roughTokens(text)).toBeLessThanOrEqual(BRIEFING_TOKEN_LIMIT);
@@ -153,10 +153,11 @@ describe("이 채널 공간에 공유받은 파일", () =>
         expect(briefing?.cut.find((each) => each.startsWith("공유받은 파일"))).toMatch(/^공유받은 파일 \d+개$/);
     });
 
-    it("넘치면 공유받은 파일 목록을 먼저 줄인다. 스레드가 길고 캔버스 · 요약이 몫을 다 쓰면 목록은 수만 적어 drive_list 로 보게 하고, 스레드의 최근 말은 남으며 브리핑은 4천 토큰을 넘지 않는다", () =>
+    it("넘치면 공유받은 파일 목록을 먼저 줄인다. 스레드가 길고 목적 · 구성원 · 요약이 몫을 다 쓰면 목록은 수만 적어 drive_list 로 보게 하고, 스레드의 최근 말은 남으며 브리핑은 4천 토큰을 넘지 않는다", () =>
     {
         const many: ReadonlyArray<ThreadLine> = Array.from({ length: 60 }, (_, index) => ({ at: new Date(Date.parse("2026-11-05T06:00:00.000Z") + index * 60_000).toISOString(), who: "조사", role: "agent", text: `${index}번째 답 ${"가".repeat(200)}`, sessionId: "s-research" }));
-        const briefing = composeBriefing(input({ lines: many, canvas: "캔".repeat(1_000), summary: "요".repeat(2_500), sharedFiles: shared }));
+        const crowd = Array.from({ length: 20 }, (_, index) => `콘텐츠 기획 담당 에이전트 ${index}`);
+        const briefing = composeBriefing(input({ lines: many, channel: { ...input().channel, purpose: "목".repeat(200), members: crowd }, summary: "요".repeat(2_500), sharedFiles: shared }));
         const text = briefing?.text ?? "";
 
         expect(roughTokens(text)).toBeLessThanOrEqual(BRIEFING_TOKEN_LIMIT);
