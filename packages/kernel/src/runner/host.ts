@@ -10,8 +10,8 @@ import { decodeFromRunner, decodeToRunner, encodeLine, type FromRunner, type ToR
  *
  * ⚠ **자리(`RunnerSeat`)는 배포 × 자리(프로젝트 채널 | 팀 채널 | DM)다.** 배포 없이 연 세션은 세션 하나가 자리다. 샌드박스 어댑터는
  *    자리마다 지속 샌드박스 하나를 켠다. 로컬 어댑터는 자리를 이름으로만 쓰고 차례마다 자식 프로세스를 띄운다(`local.ts`).
- * ⚠ **환경(`env`)은 어댑터가 실행기 프로세스에 준다.** 명세에는 비밀을 싣지 않는다. 지금은 모델의 열쇠가 여기로 간다(C-5 에서 짧은
- *    열쇠로 바꾼다).
+ * ⚠ **환경(`env`)은 어댑터가 실행기 프로세스에 준다.** 명세에는 모델의 열쇠를 싣지 않는다. 서버는 `runnerEnv` 로 고른 이름만 넘긴다.
+ *    지금은 모델의 열쇠와 그 차례의 `os` 열쇠가 여기로 간다(C-5 에서 모델의 열쇠를 짧은 열쇠로 바꾼다).
  * ⚠ 어댑터는 셋이다. 자식 프로세스(`local.ts`, 기본) · 같은 프로세스(`inlineHost`, Vercel 처럼 자식 프로세스로 TS 를 돌리지 못하는 곳과
  *    테스트) · 샌드박스(C-6, 짓지 않았다).
  */
@@ -38,6 +38,16 @@ export const seatKey = (sessionId: string, instanceId: string | undefined, seat:
 
     return `${instanceId}/${place}`;
 };
+
+/**
+ * 실행기에 넘기는 서버의 환경 이름. 실행기 안에서는 모델이 셸로 환경을 읽을 수 있으므로, 서버의 비밀(장부 · 서명 · 금고의 열쇠)이 따라가지
+ * 않게 고른 이름만 넘긴다. 셸 · 언어 · 임시 폴더 · 프록시 · 인증서와 클로드 코드가 읽는 것(설정 폴더 · 모델의 열쇠와 주소)이다.
+ */
+const RUNNER_ENV = /^(PATH|PATHEXT|HOME|USER|USERNAME|LOGNAME|SHELL|COMSPEC|SYSTEMROOT|APPDATA|LOCALAPPDATA|USERPROFILE|LANG|LANGUAGE|LC_[A-Z]+|TZ|TERM|TMPDIR|TEMP|TMP|XDG_[A-Z_]+|NODE_ENV|NODE_EXTRA_CA_CERTS|SSL_CERT_FILE|SSL_CERT_DIR|HTTPS?_PROXY|NO_PROXY|CLAUDE_CONFIG_DIR|ANTHROPIC_API_KEY|ANTHROPIC_AUTH_TOKEN|ANTHROPIC_BASE_URL)$/i;
+
+/** 서버의 환경에서 실행기에 넘길 것만 고른다(`RUNNER_ENV`) */
+export const runnerEnv = (env: Readonly<Record<string, string | undefined>>): Record<string, string | undefined> =>
+    Object.fromEntries(Object.entries(env).filter(([name]) => RUNNER_ENV.test(name)));
 
 export interface RunnerLink
 {

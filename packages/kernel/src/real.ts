@@ -10,6 +10,7 @@ import type { KernelConfig } from "./config";
 import { mustAsk, type DefinitionOptions } from "./instances";
 import { createNormalizer } from "./normalize";
 import type { RunContext } from "./run";
+import { runnerEnv } from "./runner/host";
 import { runnerHost, type RunnerHost, type RunnerLink } from "./runner/local";
 import type { TurnSpec } from "./runner/spec";
 import type { FromRunner, HookOutput, PermissionAnswer } from "./runner/wire";
@@ -58,10 +59,15 @@ export interface RealTurn
     readonly system?: {
         readonly servers: Readonly<Record<string, McpHttpServerConfig>>;
         readonly allowedTools: ReadonlyArray<string>;
+        /** 실행기의 환경에 더할 것. `os` 서버의 열쇠는 머리가 아니라 여기에 있다(`system-tools/remote.ts`) */
+        readonly env?: Readonly<Record<string, string>>;
+        /** 클로드 코드가 훅으로 알린 호출을 창구에 적고 지운다(`system-tools/remote.ts`). 창구는 적어 둔 호출만 처리한다 */
+        readonly expect?: (toolUseId: string, toolName: string, input: unknown) => void;
+        readonly settle?: (toolUseId: string) => void;
     };
     /** DM 에서 더 넓은 자리에 쓰기의 허락 장부(`widening.ts`). 주면 그 쓰기를 권한 방식과 상관없이 사람에게 묻는다 */
     readonly widening?: WideningGate;
-    /** 실행기의 자리(`runner/host.ts` 의 `RunnerSeat`). 배포가 있으면 `<배포>/<자리>`, 없으면 `session/<세션>` 이다 */
+    /** 실행기의 자리(`runner/host.ts` 의 `seatKey`). 배포가 있으면 `<배포>/<자리>`, 없으면 `session/<세션>` 이다. 주지 않으면(테스트) `session` 이다 */
     readonly seat?: string;
     /** 차례를 멈추는 손잡이를 넘겨받는다. 사람이 멈춤 단추를 누르면 부른다 */
     readonly onInterrupt: (interrupt: () => Promise<void>) => void;
@@ -174,6 +180,8 @@ const toolCallOf = (input: unknown): { readonly toolUseId: string; readonly tool
 
 const ASK_DEFINITION: HookOutput = { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "ask", permissionDecisionReason: "정의의 도구 정책이 늘 묻기예요." } };
 
+const ASK_FAILED: HookOutput = { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "ask", permissionDecisionReason: "이 도구를 써도 되는지 확인하지 못했어요." } };
+
 const ASK_WIDENING: HookOutput = { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "ask", permissionDecisionReason: "지금 대화보다 보는 사람이 많은 자리에 써요." } };
 
 /**
@@ -255,19 +263,46 @@ const permissionAnswer = async (context: RunContext, turn: RealTurn, asked: Extr
 
 const decodeEvent = Schema.decodeUnknownResult(SessionEvent);
 
+/** 호출이 끝났거나 거절된 것을 알리는 훅. 그 호출은 창구에서 더 받지 않는다 */
+const SETTLING: ReadonlyArray<string> = ["PostToolUse", "PostToolUseFailure", "PermissionDenied"];
+
+/**
+ * 클로드 코드가 훅으로 알린 시스템 도구의 호출을 창구에 적는다(`system-tools/remote.ts`). 창구는 적어 둔 호출만 처리하므로, 모델이 셸에서
+ * 열쇠로 창구를 직접 불러 권한의 물음을 건너뛰지 못한다. 끝났거나 거절된 호출은 지운다.
+ */
+const expectSystemCall = (turn: RealTurn, name: string, input: unknown): void =>
+{
+    const call = toolCallOf(input);
+
+    if (call === undefined || turn.system === undefined)
+    {
+        return;
+    }
+
+    if (name === "PreToolUse")
+    {
+        turn.system.expect?.(call.toolUseId, call.toolName, call.toolInput);
+    }
+    else if (SETTLING.includes(name))
+    {
+        turn.system.settle?.(call.toolUseId);
+    }
+};
+
 /**
  * 실물 차례 하나. 서버가 명세를 조합해 실행기에 넘기고, 실행기가 보낸 말을 받은 차례대로 사건으로 옮긴다(실행 구조 C-1).
  *
  * ⚠ **사건은 받은 차례대로 낸다.** 훅 · 승인의 물음은 받자마자 사건을 내고, 답은 따로 지어 보낸다. 승인을 기다리는 사이에도
  *    `PermissionRequest` 훅 같은 말이 오기 때문이다. 그래서 나누기 전과 사건의 차례가 같다(`real-order.test.ts`).
- * ⚠ 판정(훅의 답 · 승인)이 실패하면 빈 답 · 거절로 답해 실행기가 멈춰 서지 않게 한다.
+ * ⚠ 판정이 실패해도 답은 보내 실행기가 멈춰 서지 않게 한다. 도구를 쓰기 전의 훅은 묻기, 다른 훅은 빈 답, 승인은 거절이다.
  */
 export const runReal = async (context: RunContext, config: KernelConfig, turn: RealTurn, host: RunnerHost = runnerHost(config)): Promise<void> =>
 {
     const normalize = createNormalizer();
     const tasks = runningTasks();
     const stops = new Map<string, () => void>();
-    const link: RunnerLink = host.open({ key: turn.seat ?? "session" }, config.sdkEnv);
+    // ⚠ 실행기에는 고른 환경과 그 차례의 열쇠만 넘긴다. 실행기 안의 모델이 셸로 환경을 읽을 수 있다(`runner/host.ts` 의 `runnerEnv`)
+    const link: RunnerLink = host.open({ key: turn.seat ?? "session" }, { ...runnerEnv(config.sdkEnv), ...(turn.system?.env ?? {}) });
     let finished = false;
     let ended: { readonly error?: string } | undefined;
 
@@ -320,19 +355,29 @@ export const runReal = async (context: RunContext, config: KernelConfig, turn: R
                     break;
                 case "hook":
                     context.emit({ kind: "hook", name: message.name, input: message.input });
+                    expectSystemCall(turn, message.name, message.input);
                     void hookAnswer(context, turn, message.name, message.input)
                         .catch((error: unknown) =>
                         {
                             console.error(`[kernel] 훅의 답을 짓지 못했어요(${message.name})`, error);
 
-                            return { output: {}, measure: false };
+                            // ⚠ 도구를 쓰기 전의 판정이 실패하면 빈 답(허용)이 아니라 사람에게 묻는다
+                            return { output: message.name === "PreToolUse" ? ASK_FAILED : {}, measure: false };
                         })
                         .then((answer) => link.send({ type: "hook.answer", id: message.id, output: answer.output, measure: answer.measure }));
                     break;
                 case "permission":
                     void permissionAnswer(context, turn, message)
                         .catch((error: unknown): PermissionAnswer => ({ behavior: "deny", message: error instanceof Error ? error.message : String(error) }))
-                        .then((answer) => link.send({ type: "permission.answer", id: message.id, answer }));
+                        .then((answer) =>
+                        {
+                            if (answer.behavior === "deny")
+                            {
+                                turn.system?.settle?.(message.toolUseId);
+                            }
+
+                            link.send({ type: "permission.answer", id: message.id, answer });
+                        });
                     break;
                 case "context":
                 {

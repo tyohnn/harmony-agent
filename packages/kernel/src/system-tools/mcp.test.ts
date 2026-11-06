@@ -7,7 +7,7 @@ import { grantToken } from "../grants";
 import { SYSTEM_TOOLS } from "./index";
 import { answerSystemTools, inputSchemaOf } from "./mcp";
 import { defineTool, mcpToolName, type ApprovedCalls, type SystemTool } from "./registry";
-import { openSystemTurn, systemToolsUrl, type OpenedSystemTurn } from "./remote";
+import { OS_TOKEN_ENV, openSystemTurn, systemToolsUrl, type OpenedSystemTurn } from "./remote";
 
 /**
  * 시스템 도구의 HTTP MCP 창구(실행 구조 C-2). 실물 클로드 코드처럼 MCP 클라이언트를 창구에 붙여, 받는 도구 목록과 도구를 부른 답,
@@ -42,11 +42,14 @@ const open = (tools: ReadonlyArray<SystemTool>, approvals?: ApprovedCalls, sessi
     return turn;
 };
 
+/** 클로드 코드가 환경에서 채운 머리. 열쇠는 실행기의 환경에 있다 */
+const bearer = (turn: OpenedSystemTurn): string => `Bearer ${turn.env[OS_TOKEN_ENV] ?? ""}`;
+
 const connect = async (turn: OpenedSystemTurn): Promise<Client> =>
 {
     const client = new Client({ name: "test", version: "0" });
 
-    await client.connect(new StreamableHTTPClientTransport(new URL(turn.server.url), { fetch: route, requestInit: { headers: { ...turn.server.headers } } }));
+    await client.connect(new StreamableHTTPClientTransport(new URL(turn.server.url), { fetch: route, requestInit: { headers: { authorization: bearer(turn) } } }));
 
     return client;
 };
@@ -70,12 +73,13 @@ const echo = defineTool({
 
 describe("os 창구", () =>
 {
-    it("차례의 서버는 창구의 주소를 가리키는 HTTP 서버이고, 머리에 그 차례의 열쇠를 싣고, 도구 검색 뒤로 미루지 않는다", () =>
+    it("차례의 서버는 창구의 주소를 가리키는 HTTP 서버이고, 열쇠는 머리가 아니라 실행기의 환경에 싣고, 도구 검색 뒤로 미루지 않는다", () =>
     {
         const turn = open([echo]);
 
         expect(turn.server).toMatchObject({ type: "http", url: systemToolsUrl("s1"), alwaysLoad: true });
-        expect(turn.server.headers.authorization).toMatch(/^Bearer \S+\.\S+$/);
+        expect(turn.server.headers.authorization).toBe(`Bearer \${${OS_TOKEN_ENV}}`);
+        expect(bearer(turn)).toMatch(/^Bearer \S+\.\S+$/);
     });
 
     it("도구는 밑줄 이름 · 한국어 설명 · 읽기 표시와 함께 선다", async () =>
@@ -99,7 +103,11 @@ describe("os 창구", () =>
 
     it("부른 도구의 답은 JSON 글과 structuredContent 로, 처리기의 실패는 isError 와 한국어 글로 돌려준다. 처리기는 그 차례의 세션 자격으로 불린다", async () =>
     {
-        const client = await connect(open([echo]));
+        const turn = open([echo]);
+        const client = await connect(turn);
+
+        turn.expect("tu1", "mcp__os__test_echo", { word: "가을" });
+        turn.expect("tu2", "mcp__os__test_echo", { word: "실패" });
 
         expect(await client.callTool({ name: "test_echo", arguments: { word: "가을" } })).toEqual({
             content: [{ type: "text", text: "{\"word\":\"가을\",\"sessionId\":\"s1\",\"approved\":false}" }],
@@ -118,11 +126,41 @@ describe("os 창구", () =>
     it("허락의 장부를 주면 부를 때마다 사람이 허락한 호출인지 꺼내 approved 로 싣는다", async () =>
     {
         const taken: Array<string> = [];
-        const client = await connect(open([echo], { take: (name) => taken.push(name) === 1 }));
+        const turn = open([echo], { take: (name) => taken.push(name) === 1 });
+        const client = await connect(turn);
+
+        turn.expect("tu1", "mcp__os__test_echo", { word: "첫째" });
+        turn.expect("tu2", "mcp__os__test_echo", { word: "둘째" });
 
         expect(await client.callTool({ name: "test_echo", arguments: { word: "첫째" } })).toMatchObject({ structuredContent: { approved: true } });
         expect(await client.callTool({ name: "test_echo", arguments: { word: "둘째" } })).toMatchObject({ structuredContent: { approved: false } });
         expect(taken).toEqual(["mcp__os__test_echo", "mcp__os__test_echo"]);
+    });
+
+    it("훅으로 알리지 않은 호출은 처리하지 않는다. 모델이 셸에서 열쇠로 창구를 불러 권한의 물음을 건너뛰지 못한다", async () =>
+    {
+        const turn = open([echo]);
+        const client = await connect(turn);
+        const refused = { isError: true, content: [{ type: "text", text: expect.stringContaining("알린 도구 호출이 아니에요") }] };
+
+        expect(await client.callTool({ name: "test_echo", arguments: { word: "몰래" } })).toMatchObject(refused);
+
+        turn.expect("tu1", "mcp__os__test_echo", { word: "가을" });
+
+        expect(await client.callTool({ name: "test_echo", arguments: { word: "겨울" } })).toMatchObject(refused);
+        expect(await client.callTool({ name: "test_echo", arguments: { word: "가을" } })).toMatchObject({ structuredContent: { word: "가을" } });
+        expect(await client.callTool({ name: "test_echo", arguments: { word: "가을" } })).toMatchObject(refused);
+    });
+
+    it("거절되거나 끝난 호출은 지워 그 뒤로 받지 않는다", async () =>
+    {
+        const turn = open([echo]);
+        const client = await connect(turn);
+
+        turn.expect("tu1", "mcp__os__test_echo", { word: "가을" });
+        turn.settle("tu1");
+
+        expect(await client.callTool({ name: "test_echo", arguments: { word: "가을" } })).toMatchObject({ isError: true });
     });
 
     it("$ref 로 옮겨지는 입력 모양은 목록을 낼 때 막는다. 모델이 모양 없는 도구를 받지 않게 한다", () =>
@@ -138,7 +176,7 @@ describe("차례의 열쇠", () =>
         const turn = open([echo]);
 
         expect((await listWith(turn.server.url, undefined)).status).toBe(401);
-        expect((await listWith(turn.server.url, `${turn.server.headers.authorization ?? ""}x`)).status).toBe(401);
+        expect((await listWith(turn.server.url, `${bearer(turn)}x`)).status).toBe(401);
     });
 
     it("다른 세션의 창구에 내면 401 이다", async () =>
@@ -147,8 +185,8 @@ describe("차례의 열쇠", () =>
 
         open([echo], undefined, "s2");
 
-        expect((await listWith(systemToolsUrl("s2"), mine.server.headers.authorization)).status).toBe(401);
-        expect((await listWith(mine.server.url, mine.server.headers.authorization)).status).toBe(200);
+        expect((await listWith(systemToolsUrl("s2"), bearer(mine))).status).toBe(401);
+        expect((await listWith(mine.server.url, bearer(mine))).status).toBe(200);
     });
 
     it("차례가 끝나 장부에서 지운 뒤에는 그 열쇠가 듣지 않는다", async () =>
@@ -157,7 +195,7 @@ describe("차례의 열쇠", () =>
 
         turn.release();
 
-        expect((await listWith(turn.server.url, turn.server.headers.authorization)).status).toBe(401);
+        expect((await listWith(turn.server.url, bearer(turn))).status).toBe(401);
     });
 
     it("같은 비밀로 서명한 앱의 열쇠는 시스템 도구의 열쇠가 아니다", async () =>

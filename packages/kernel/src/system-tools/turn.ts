@@ -24,6 +24,11 @@ export interface SystemTurn
     readonly allowedTools: ReadonlyArray<string>;
     /** 모델이 보는 도구의 이름 */
     readonly tools: ReadonlyArray<string>;
+    /** 실행기의 환경에 더할 것(그 차례의 열쇠) */
+    readonly env: OpenedSystemTurn["env"];
+    /** 훅으로 알린 호출을 적고 지운다. 창구는 적어 둔 호출만 처리한다(`remote.ts`) */
+    readonly expect: OpenedSystemTurn["expect"];
+    readonly settle: OpenedSystemTurn["settle"];
     /** 차례를 창구의 장부에서 지운다. 차례가 끝나면 부른다 */
     readonly release: () => void;
 }
@@ -60,6 +65,9 @@ export const systemTurn = async (sessionId: string, instanceId: string | undefin
         servers: { [OS_SERVER]: opened.server },
         allowedTools: autoAllowed(granted),
         tools: granted.map((tool) => sdkToolName(tool.name)),
+        env: opened.env,
+        expect: opened.expect,
+        settle: opened.settle,
         release: opened.release,
     };
 };

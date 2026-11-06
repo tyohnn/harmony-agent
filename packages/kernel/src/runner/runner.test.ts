@@ -218,3 +218,72 @@ describe("서버가 받는 실행기의 끝", () =>
         expect(emitted.map((event) => event.kind)).toEqual(["session.finished", "context.usage"]);
     });
 });
+
+describe("서버가 창구에 알리는 시스템 도구의 호출", () =>
+{
+    const base = { session_id: "sdk-1", transcript_path: "", cwd, permission_mode: "default" };
+    const pre = (toolUseId: string): FakeStep => ({ kind: "hook", input: { ...base, hook_event_name: "PreToolUse", tool_name: "mcp__os__drive_write", tool_input: { path: toolUseId }, tool_use_id: toolUseId } });
+
+    it("PreToolUse 훅을 받으면 그 호출을 적고, 끝난 호출과 사람이 거절한 호출은 지운다", async () =>
+    {
+        const log: Array<string> = [];
+        const steps: ReadonlyArray<FakeStep> = [
+            pre("tu1"),
+            { kind: "hook", input: { ...base, hook_event_name: "PostToolUse", tool_name: "mcp__os__drive_write", tool_input: { path: "tu1" }, tool_response: {}, tool_use_id: "tu1" } },
+            pre("tu2"),
+            { kind: "permission", toolName: "mcp__os__drive_write", toolUseId: "tu2", input: { path: "tu2" } },
+            { kind: "message", message: result },
+        ];
+        const system = {
+            servers: {},
+            allowedTools: [],
+            expect: (toolUseId: string, toolName: string, input: unknown) => log.push(`expect ${toolUseId} ${toolName} ${JSON.stringify(input)}`),
+            settle: (toolUseId: string) => log.push(`settle ${toolUseId}`),
+        };
+
+        await runReal({ ...contextOf([]), ask: async () => "deny" }, config, { ...baseTurn, system }, inlineHost(fakeSdk(steps, usage).sdk));
+
+        expect(log).toEqual(["expect tu1 mcp__os__drive_write {\"path\":\"tu1\"}", "settle tu1", "expect tu2 mcp__os__drive_write {\"path\":\"tu2\"}", "settle tu2"]);
+    });
+
+    it("도구를 쓰기 전의 판정이 실패하면 허용하지 않고 사람에게 묻는다", async () =>
+    {
+        const fake = fakeSdk([pre("tu1"), { kind: "message", message: result }], usage);
+        const widening = {
+            take: () => false,
+            check: async () =>
+            {
+                throw new Error("장부를 읽지 못했어요");
+            },
+            asked: () => undefined,
+            allow: () => undefined,
+        };
+
+        await runReal(contextOf([]), config, { ...baseTurn, widening }, inlineHost(fake.sdk));
+
+        expect(fake.hookOutputs.find((each) => each.name === "PreToolUse")?.output).toMatchObject({ hookSpecificOutput: { permissionDecision: "ask" } });
+    });
+});
+
+describe("실행기에 넘기는 환경", () =>
+{
+    it("서버의 비밀은 넘기지 않고, 고른 이름과 모델의 열쇠와 그 차례의 os 열쇠만 넘긴다", async () =>
+    {
+        const serverConfig = localConfig({ PATH: "/bin", HOME: "/home/u", DATABASE_URL: "postgres://비밀", KERNEL_APP_SECRET: "서명-비밀", CLAUDE_API_KEY: "열쇠-비밀" }, cwd);
+        const given: Array<Readonly<Record<string, string | undefined>>> = [];
+        const inner = inlineHost(fakeSdk([{ kind: "message", message: result }], usage).sdk);
+        const host: RunnerHost = {
+            open: (seat, env) =>
+            {
+                given.push(env);
+
+                return inner.open(seat, env);
+            },
+        };
+
+        await runReal(contextOf([]), serverConfig, { ...baseTurn, system: { servers: {}, allowedTools: [], env: { OS_PLAYGROUND_TURN_TOKEN: "차례-열쇠" } } }, host);
+
+        expect(given[0]).toMatchObject({ PATH: "/bin", HOME: "/home/u", ANTHROPIC_API_KEY: "열쇠-비밀", OS_PLAYGROUND_TURN_TOKEN: "차례-열쇠" });
+        expect(Object.keys(given[0] ?? {}).some((name) => name === "DATABASE_URL" || name === "KERNEL_APP_SECRET")).toBe(false);
+    });
+});

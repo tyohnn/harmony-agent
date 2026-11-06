@@ -2,17 +2,18 @@ import { createMcpHandler, Server } from "@modelcontextprotocol/server";
 import { Schema } from "effect";
 
 import { mcpToolName, OS_SERVER, sdkToolName, type SystemTool, type ToolInput, type ToolOutcome } from "./registry";
-import { liveSystemTurn, systemTurnOf, type LiveSystemTurn } from "./remote";
+import { liveSystemTurn, systemTurnOf, takeExpected, type LiveSystemTurn } from "./remote";
 
 /**
  * 시스템 도구의 HTTP MCP 창구(실행 구조 C-2). 실행기의 클로드 코드가 `os` 서버로 붙는 자리다. 창의 라우트가 요청을 그대로 넘긴다.
  *
  * ⚠ **열쇠를 먼저 본다.** 머리의 열쇠가 그 세션의 도는 차례를 가리키지 않으면 MCP 를 열지 않고 401 이다(`remote.ts`).
- * ⚠ **도구의 모양은 Effect Schema 의 JSON Schema 를 그대로 싣는다.** 프로세스 안의 서버(SDK 의 `tool()`)는 zod 를 받아야 해서 옮겼지만,
- *    MCP 는 JSON Schema 를 받는다. 들어온 값은 `SystemTool.call` 이 Effect Schema 로 다시 확인한 뒤 처리기를 부른다.
- *    옮기지 못하는 꼴(`$ref` · 객체가 아닌 뿌리)을 만나면 목록을 낼 때 던진다. 조용히 빼면 모델이 규칙을 모른 채 부르기 때문이다.
+ * ⚠ **도구의 모양은 Effect Schema 의 JSON Schema 를 그대로 싣는다.** MCP 는 JSON Schema 를 받는다. 들어온 값은
+ *    `SystemTool.call` 이 Effect Schema 로 다시 확인한 뒤 처리기를 부른다. 옮기지 못하는 꼴(`$ref` · 객체가 아닌 뿌리)을 만나면
+ *    목록을 낼 때 던진다. 조용히 빼면 모델이 규칙을 모른 채 부르기 때문이다.
  * ⚠ 두 시대를 함께 받는다(SDK 2.x 의 `createMcpHandler`: 2026-07-28 과 옛 판). 클로드 코드가 어느 판으로 묻든 같은 도구가 선다.
- * ⚠ 허락의 장부(DM 에서 더 넓은 자리에 쓰기)는 부를 때마다 꺼내 `approved` 로 싣는다. 프로세스 안의 서버와 같다.
+ * ⚠ 허락의 장부(DM 에서 더 넓은 자리에 쓰기)는 부를 때마다 꺼내 `approved` 로 싣는다.
+ * ⚠ 훅으로 알리지 않은 호출은 처리하지 않는다(`remote.ts` 의 `takeExpected`).
  */
 type JsonObject = Readonly<Record<string, unknown>>;
 
@@ -47,7 +48,7 @@ export const toolList = (tools: ReadonlyArray<SystemTool>) =>
         description: tool.description,
         inputSchema: inputSchemaOf(tool.input, tool.name),
         annotations: { readOnlyHint: tool.readOnly, destructiveHint: tool.destructive },
-        // 도구 검색 뒤로 미루지 않는다. 서버 설정의 `alwaysLoad` 와 같은 뜻을 도구마다 적는다(프로세스 안의 서버가 적던 것과 같다)
+        // 도구 검색 뒤로 미루지 않는다. 서버 설정의 `alwaysLoad` 와 같은 뜻을 도구마다 적는다
         _meta: { "anthropic/alwaysLoad": true },
     }));
 
@@ -66,6 +67,12 @@ const serverFor = (turn: LiveSystemTurn): Server =>
         }
 
         const args = request.params.arguments ?? {};
+
+        if (!takeExpected(turn, tool, args))
+        {
+            return { content: [{ type: "text" as const, text: "이 차례가 알린 도구 호출이 아니에요. 도구는 클로드 코드의 도구 호출로만 불러요." }], isError: true };
+        }
+
         const approved = turn.approvals?.take(sdkToolName(tool.name), args) === true;
 
         return callResult(await tool.call(args, approved ? { ...turn.caller, approved: true } : turn.caller, turn.config));
