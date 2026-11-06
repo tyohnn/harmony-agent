@@ -237,7 +237,7 @@ test.describe("실물 녹취", () =>
 
         await ask(first, REMEMBER);
         await expect(page.locator('[data-slot="session-header"]')).toContainText(`관리인 가 ${stamp} · v1`);
-        await expect(transcript(page).getByText("메모리에 적었어요 · MEMORY.md, korean-commit-messages.md")).toBeVisible();
+        await expect(transcript(page).getByText("메모리에 적었어요 · 핵심 메모리, korean-commit-messages")).toBeVisible();
 
         await ask(first, RECALL);
         await expect(transcript(page).getByText("2026-11-05에 직접 말씀하신 선호예요", { exact: false })).toBeVisible();

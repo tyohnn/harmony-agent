@@ -71,7 +71,7 @@ export const PERMISSION_COPY: Readonly<Record<AppPermission, { readonly title: s
     notify: { title: "알림 보내기", description: "조직 사람들의 받은편지함에 알림을 보내요." },
     schedule: { title: "다시 깨우기", description: "앱을 부른 에이전트를 정한 때에 한 번 깨워요." },
     "agent.wake": { title: "배포 깨우기", description: "앱에서 일이 생기면 고른 배포를 깨워요." },
-    "drive.open": { title: "드라이브 링크 열기", description: "드라이브에 저장한 링크 가운데 이 앱이 열 수 있는 것을 앱 화면으로 열어요." },
+    "drive.open": { title: "드라이브 링크 열기", description: "드라이브의 링크를 이 앱의 화면으로 열어요." },
 };
 
 export type ConsentMode = "install" | "manage";

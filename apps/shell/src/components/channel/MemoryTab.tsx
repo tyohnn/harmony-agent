@@ -4,10 +4,8 @@ import { useEffect, useState } from "react";
 
 import { isMemoryFile, MEMORY_INDEX, type SpaceScope } from "@os-playground/agents";
 import { EmptyState } from "@os-playground/blocks/empty-state";
-import { subjectOf } from "@os-playground/session";
 
 import { FileView } from "@/components/drive/FileView";
-import { coordinatorRole } from "@/lib/channel";
 import { listSpace, type DriveEntry } from "@/lib/driveApi";
 
 /**
@@ -18,6 +16,10 @@ import { listSpace, type DriveEntry } from "@/lib/driveApi";
  * ⚠ 다른 메모리 파일은 목록에 이름과 설명으로 서고, 누르면 그 파일을 같은 칸에서 연다. 파일 이름은 frontmatter 의 이름이 없을 때만 쓴다.
  * ⚠ `space` 는 부르는 쪽이 같은 공간이면 같은 객체를 넘긴다(`useMemo`). 새 객체를 넘기면 보던 판과 고치던 글이 처음으로 돌아간다.
  */
+/** 목록의 이름. 핵심 메모리는 「핵심 메모리」, 나머지는 frontmatter 의 이름이고 없으면 `memory/` 와 확장자를 뗀 파일 이름이다 */
+const labelOf = (entry: DriveEntry): string =>
+    entry.path === MEMORY_INDEX ? "핵심 메모리" : entry.meta?.name ?? entry.path.slice("memory/".length).replace(/\.md$/u, "");
+
 export function MemoryTab({ space }: { readonly space: SpaceScope })
 {
     const [files, setFiles] = useState<ReadonlyArray<DriveEntry> | undefined>(undefined);
@@ -35,7 +37,7 @@ export function MemoryTab({ space }: { readonly space: SpaceScope })
 
     if (files.length === 0)
     {
-        return <EmptyState className="m-auto" title="아직 메모리가 없어요" description={`${subjectOf(coordinatorRole(space.kind === "team" ? "team" : "project"))} 채널의 상태를 적어요.`} />;
+        return <EmptyState className="m-auto" title="아직 메모리가 없어요" />;
     }
 
     const others = files.filter((entry) => entry.path !== MEMORY_INDEX);
@@ -53,7 +55,7 @@ export function MemoryTab({ space }: { readonly space: SpaceScope })
                             onClick={() => setOpen(entry.path)}
                             className="flex flex-col items-start rounded-md px-3 py-2 text-left hover:bg-muted aria-[current=true]:bg-muted"
                         >
-                            <span className="text-sm font-medium">{entry.path === MEMORY_INDEX ? "MEMORY.md" : entry.meta?.name ?? entry.path.slice("memory/".length)}</span>
+                            <span className="text-sm font-medium">{labelOf(entry)}</span>
                             {entry.meta?.description === undefined ? null : <span className="text-xs text-muted-foreground">{entry.meta.description}</span>}
                         </button>
                     ))}

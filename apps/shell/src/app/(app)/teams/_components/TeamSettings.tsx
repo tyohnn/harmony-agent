@@ -91,7 +91,7 @@ export function TeamSettings({ params }: { readonly params: Promise<{ id: string
             actions={
                 <>
                     <Button variant="outline" disabled={exporting} onClick={exportTeam}>이 팀으로 템플릿 만들기</Button>
-                    <Button variant="outline" onClick={() => setOpening(true)}>프로젝트 열기</Button>
+                    <Button variant="outline" onClick={() => setOpening(true)}>프로젝트 만들기</Button>
                     <Button nativeButton={false} render={<Link href={paths.team(id)} />}>채널 열기</Button>
                 </>
             }
@@ -108,7 +108,7 @@ export function TeamSettings({ params }: { readonly params: Promise<{ id: string
                                 : <span className="font-medium">{link.name}</span>}
                             <span className="text-muted-foreground"> v{link.source.version} 템플릿에서 넣은 팀이에요.</span>
                         </span>
-                        <Button variant="outline" size="sm" className="ml-auto" onClick={() => setFromTemplate(true)}>템플릿으로 프로젝트 열기</Button>
+                        <Button variant="outline" size="sm" className="ml-auto" onClick={() => setFromTemplate(true)}>템플릿으로 프로젝트 만들기</Button>
                     </div>
                 )}
             <p data-slot="team-visibility" className="flex items-center gap-2 text-[length:var(--ui-text-sm)]">
@@ -128,7 +128,7 @@ export function TeamSettings({ params }: { readonly params: Promise<{ id: string
                 <TabsContent value="space"><DriveBrowser space={space} className="h-[32rem]" /></TabsContent>
                 <TabsContent value="projects">
                     {detail.projects.length === 0
-                        ? <EmptyState title="아직 함께하는 프로젝트가 없어요" action={<Button onClick={() => setOpening(true)}>프로젝트 열기</Button>} />
+                        ? <EmptyState title="아직 함께하는 프로젝트가 없어요" action={<Button onClick={() => setOpening(true)}>프로젝트 만들기</Button>} />
                         : (
                             <ul aria-label="프로젝트" className="flex flex-col gap-1">
                                 {detail.projects.map((project) => (

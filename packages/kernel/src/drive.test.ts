@@ -111,7 +111,7 @@ describe("드라이브 API", () =>
 
         expect(written).toMatchObject({ kind: "written", version: { version: 1 } });
         expect(await readDriveFile(spaces.project, "자료/노션.link", owner, config)).toMatchObject({ mediaType: "application/vnd.os-playground.link+json", content: '{\n  "url": "https://www.notion.so/plan",\n  "title": "분기 계획"\n}\n' });
-        expect(await writeDriveFile(spaces.project, { path: "자료/나쁜.link", content: '{"url":"javascript:alert(1)"}' }, copy, config)).toEqual({ kind: "invalid", reason: "http 나 https 로 시작하는 주소를 넣어 주세요." });
+        expect(await writeDriveFile(spaces.project, { path: "자료/나쁜.link", content: '{"url":"javascript:alert(1)"}' }, copy, config)).toEqual({ kind: "invalid", reason: "http나 https로 시작하는 주소를 넣어 주세요." });
         expect(await writeDriveFile(org, { path: "주소.md", content: '{"url":"file:///etc/passwd"}', mediaType: "application/vnd.os-playground.link+json" }, owner, config)).toMatchObject({ kind: "invalid" });
         expect(await writeDriveFile(org, { path: "바이트.link", content: new TextEncoder().encode("그냥 글") }, owner, config)).toMatchObject({ kind: "invalid" });
         expect(await driveFileHistory(spaces.project, "자료/나쁜.link", owner, config)).toEqual([]);

@@ -238,13 +238,13 @@ test.describe("팀 템플릿", () =>
         await page.getByRole("menuitem", { name: "팀 설정" }).click();
         await expect(page.locator('[data-slot="team-template"]')).toContainText(`${team} v2 템플릿에서 넣은 팀이에요.`);
         await expect(page.getByRole("textbox", { name: "목적" })).toHaveValue("가나 커피의 글감을 매주 정하고 원고를 써요.");
-        await page.getByRole("button", { name: "템플릿으로 프로젝트 열기" }).click();
+        await page.getByRole("button", { name: "템플릿으로 프로젝트 만들기" }).click();
 
         const dialog = page.getByRole("dialog");
 
         await expect(dialog.getByRole("list", { name: "생길 폴더와 파일" })).toContainText("원고/");
         await dialog.getByRole("textbox", { name: "이름" }).fill(`11월 콘텐츠 ${stamp}`);
-        await dialog.getByRole("button", { name: "열기" }).click();
+        await dialog.getByRole("button", { name: "만들기" }).click();
         await expect(page).toHaveURL(/\/projects\/[0-9a-f-]{36}$/);
         await expect(page.locator('[data-slot="channel-header"]').getByRole("heading", { name: `11월 콘텐츠 ${stamp}` })).toBeVisible();
         await expect(page.getByRole("region", { name: "채널의 시작" })).toContainText(`코디네이터(${planner})`);
