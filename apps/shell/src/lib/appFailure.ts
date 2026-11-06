@@ -4,7 +4,7 @@ import type { AppFailure } from "@os-playground/kernel";
  * 앱 서버를 부르다 실패한 까닭을 HTTP 답으로 옮긴다. 앱 API 의 라우트들이 같은 말과 같은 상태를 쓴다.
  *
  * ⚠ OAuth 로 지켜지는 앱의 실패(연결하지 않음 · 다시 연결 · 범위 모자람)는 401 · 403 과 `connect: true` 로 답한다(7b-2). 화면은 그 자리에
- *    「연결하기」를 세운다.
+ *    연결의 상태와 맺는 자리를 세운다. 범위 모자람은 그 도구만 막힌 것이라 연결은 그대로다.
  */
 const STATUS: Readonly<Record<AppFailure, number>> = {
     "missing-app": 404,
@@ -27,7 +27,7 @@ const REASON: Readonly<Record<AppFailure, string>> = {
     cancelled: "도구 호출을 멈췄어요.",
     "auth-required": "앱에 연결해 주세요.",
     "needs-reconnect": "앱에 다시 연결해 주세요.",
-    "insufficient-scope": "이 일을 하려면 앱에 다시 연결해 권한을 더 허용해 주세요.",
+    "insufficient-scope": "이 일을 하려면 앱의 권한을 더 받아 주세요.",
 };
 
 const CONNECT: ReadonlySet<AppFailure> = new Set(["auth-required", "needs-reconnect", "insufficient-scope"]);

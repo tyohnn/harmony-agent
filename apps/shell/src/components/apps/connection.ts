@@ -5,6 +5,8 @@
  * ⚠ 콜백의 결과는 주소의 `app-connect=<앱>:<결과>` 로 돌아온다. 그 앱의 것일 때만 읽는다.
  * ⚠ 그 연결을 맺고 끊을 수 없는 사람(`manageable: false`, 조직 전체 연결을 보는 구성원 등)에게는 상태만 보이고 단추를 세우지 않는다.
  * ⚠ 앱이 `openai/profile` 도구를 두었으면 연결됨 옆에 그 계정의 이름을 한 줄로 세운다(「김하나 계정」). 계정이 여럿인 사람이 어느 계정인지 안다.
+ * ⚠ 범위가 모자란 도구가 있어도 연결됨이다(2026-11-06 에 다시 정함). 모자란 범위가 있으면 「권한 더 받기」를 함께 세운다. 누르면 받은 범위와
+ *    모자란 범위를 합쳐 다시 인가하고, 그 도구만 다시 쓸 수 있게 된다.
  */
 export type ConnectionState = "not-connected" | "connected" | "needs-reconnect";
 
@@ -21,6 +23,10 @@ export interface ConnectionInfo
     readonly manageable?: boolean;
     /** 연결한 계정(앱의 `openai/profile` 도구가 알려 준 것). 연결됨일 때만 쓴다 */
     readonly account?: { readonly label: string };
+    /** 연결됨이지만 모자란 범위. 있으면 「권한 더 받기」가 선다 */
+    readonly missingScope?: string;
+    /** 범위가 모자라 막힌 도구의 이름 */
+    readonly blockedTools?: ReadonlyArray<string>;
 }
 
 export interface ConnectionCopy
@@ -32,12 +38,15 @@ export interface ConnectionCopy
     /** 누를 단추. 맺고 끊을 수 없는 사람에게는 없다 */
     readonly action?: "connect" | "reconnect" | "disconnect";
     readonly actionLabel?: string;
+    /** 범위가 모자랄 때 함께 세우는 「권한 더 받기」. 맺고 끊을 수 없는 사람에게는 없다 */
+    readonly stepUpLabel?: string;
 }
 
 export const CONNECTION_LABELS = {
     connect: "연결하기",
     reconnect: "다시 연결하기",
     disconnect: "연결 끊기",
+    stepUp: "권한 더 받기",
     connected: "연결됨",
     notConnected: "연결 안 됨",
     needsReconnect: "다시 연결 필요",
@@ -51,12 +60,14 @@ export const CONNECTION_LABELS = {
 } as const;
 
 const REASONS: Readonly<Record<string, string>> = {
-    scope: "권한을 더 허용해야 해요.",
     revoked: "연결이 끊겼어요.",
     expired: "연결이 끝났어요.",
     "server-changed": "앱 주소가 바뀌었어요.",
     unreadable: "저장한 연결 정보를 읽지 못했어요.",
 };
+
+/** 범위가 모자란 연결의 한 줄. 계정 이름보다 먼저 선다(지금 할 일이 있다) */
+const SHORT_SCOPE = "권한이 더 있어야 쓸 수 있는 기능이 있어요.";
 
 const FAILURES: Readonly<Record<string, string>> = {
     denied: "연결을 거절했어요.",
@@ -72,7 +83,7 @@ const viewOnly = (copy: ConnectionCopy, info: ConnectionInfo): ConnectionCopy =>
         return copy;
     }
 
-    const { action: _action, actionLabel: _label, ...rest } = copy;
+    const { action: _action, actionLabel: _label, stepUpLabel: _stepUp, ...rest } = copy;
 
     return rest;
 };
@@ -99,6 +110,11 @@ export const connectionCopy = (info: ConnectionInfo, callback?: string): Connect
 
 const copyOf = (info: ConnectionInfo, callback: string | undefined): ConnectionCopy =>
 {
+    if (info.state === "connected" && info.missingScope !== undefined)
+    {
+        return { badge: CONNECTION_LABELS.connected, tone: "secondary", note: SHORT_SCOPE, action: "disconnect", actionLabel: CONNECTION_LABELS.disconnect, stepUpLabel: CONNECTION_LABELS.stepUp };
+    }
+
     if (info.state === "connected")
     {
         return { badge: CONNECTION_LABELS.connected, tone: "secondary", ...(info.account === undefined ? {} : { note: `${info.account.label} 계정` }), action: "disconnect", actionLabel: CONNECTION_LABELS.disconnect };

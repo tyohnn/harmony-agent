@@ -11,7 +11,7 @@ import { paths } from "@/lib/paths";
 import { read } from "@/lib/request";
 
 import { CONNECTIONS_PARAM } from "./ChannelConnectionsDialog";
-import { connectionCopy } from "./connection";
+import { CONNECTION_LABELS, connectionCopy } from "./connection";
 
 /**
  * 대화 안의 앱 화면이 틀을 읽지 못한 자리. 그 세션의 차례가 실제로 싣는 연결의 상태와, 그 연결을 맺는 자리로 가는 길을 세운다.
@@ -20,11 +20,13 @@ import { connectionCopy } from "./connection";
  *    설치한 앱(조직 전체 연결)으로 보낸다(`docs/decisions/2026-11-05-앱의-자격-증명은-청중을-따르고-에이전트는-로그인-대신-신원을-제시한다.md`).
  * ⚠ 맺는 자리가 다른 사람의 것(남의 DM 을 보는 소유자)이면 길을 세우지 않는다. 프로젝트 채널은 그 채널의 「연결」 창(`?connections=1`)으로 보낸다.
  * ⚠ 지켜지지 않는 앱이면 아무것도 그리지 않는다.
+ * ⚠ 범위가 모자란 도구가 있으면 연결됨 그대로 그 한 줄을 세우고, 길의 이름을 「권한 더 받기」로 둔다. 권한은 맺는 자리의 같은 단추로 받는다.
  */
 const Seen = Schema.Struct({
     state: Schema.Literals(["not-connected", "connected", "needs-reconnect"]),
     protected: Schema.Boolean,
     reason: Schema.optionalKey(Schema.String),
+    missingScope: Schema.optionalKey(Schema.String),
     manageAt: Schema.String,
     mine: Schema.Boolean,
 });
@@ -69,7 +71,8 @@ export function WidgetConnection({ appId, sessionId }: { readonly appId: string;
         return null;
     }
 
-    const place = seen.mine ? placeOf(seen.manageAt) : undefined;
+    const found = seen.mine ? placeOf(seen.manageAt) : undefined;
+    const place = found === undefined || seen.state !== "connected" || seen.missingScope === undefined ? found : { ...found, label: CONNECTION_LABELS.stepUp };
 
     return (
         <span data-slot="app-connection" className="flex flex-wrap items-center gap-2">

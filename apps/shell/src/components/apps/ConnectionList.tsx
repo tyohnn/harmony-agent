@@ -30,6 +30,8 @@ const Row = Schema.Struct({
     manageable: Schema.Boolean,
     account: Schema.optionalKey(Schema.Struct({ id: Schema.String, label: Schema.String })),
     agents: Schema.optionalKey(Accounts),
+    missingScope: Schema.optionalKey(Schema.String),
+    blockedTools: Schema.optionalKey(Schema.Array(Schema.String)),
 });
 
 const Listed = Schema.Struct({ holder: Schema.String, rows: Schema.Array(Row) });

@@ -23,6 +23,7 @@ import { callbackResult, CONNECTION_LABELS, connectionCopy, keyAction, returnPat
  * ⚠ 지켜지지 않는 앱이면 아무것도 그리지 않는다.
  * ⚠ **연결은 주인(`holder`) 하나의 것이다.** 앱 목록의 카드는 조직 전체 연결(`org`), 앱 › 내 연결은 내 연결(`me`), 팀 설정은 그 채널이 쓰는
  *    연결이다. 그 연결을 맺고 끊을 수 없는 사람에게는 배지만 선다.
+ * ⚠ 범위가 모자란 도구가 있으면 연결됨 옆에 「권한 더 받기」가 선다. 「연결하기」와 같은 흐름이고, 커널이 받은 범위와 모자란 범위를 합쳐 청한다.
  * ⚠ 키를 받는 앱(7c-1)이면 「API 키 넣기」가 함께 서고, 키만 받는 앱이면 로그인 단추 없이 그것만 선다. 키는 저장한 뒤 화면에 다시 오지 않는다.
  */
 const Info = Schema.Struct({
@@ -33,6 +34,8 @@ const Info = Schema.Struct({
     methods: Schema.optionalKey(Schema.Array(Schema.Literals(["oauth", "api_key"]))),
     manageable: Schema.optionalKey(Schema.Boolean),
     account: Schema.optionalKey(Schema.Struct({ id: Schema.String, label: Schema.String })),
+    missingScope: Schema.optionalKey(Schema.String),
+    blockedTools: Schema.optionalKey(Schema.Array(Schema.String)),
 });
 
 const Saved = Schema.Struct({ ok: Schema.Boolean });
@@ -146,6 +149,29 @@ export function AppConnection({ appId, appName, holder, initial, label }: {
 
     const keyLabel = keyAction(info);
 
+    const authorize = (): void =>
+    {
+        void send(Started, paths.appConnectionApi(appId), json("POST", { returnTo: returnPath(window.location.pathname, window.location.search), ...(holder === undefined ? {} : { holder }) })).then((started) =>
+        {
+            if (started.ok)
+            {
+                window.location.assign(started.value.authorizationUrl);
+
+                return;
+            }
+
+            setBusy(false);
+            setError(started.error);
+        });
+    };
+
+    const stepUp = (): void =>
+    {
+        setBusy(true);
+        setError(null);
+        authorize();
+    };
+
     const act = (): void =>
     {
         setBusy(true);
@@ -163,18 +189,7 @@ export function AppConnection({ appId, appName, holder, initial, label }: {
             return;
         }
 
-        void send(Started, paths.appConnectionApi(appId), json("POST", { returnTo: returnPath(window.location.pathname, window.location.search), ...(holder === undefined ? {} : { holder }) })).then((started) =>
-        {
-            if (started.ok)
-            {
-                window.location.assign(started.value.authorizationUrl);
-
-                return;
-            }
-
-            setBusy(false);
-            setError(started.error);
-        });
+        authorize();
     };
 
     return (
@@ -182,6 +197,9 @@ export function AppConnection({ appId, appName, holder, initial, label }: {
             {label === undefined ? null : <span className="text-[length:var(--ui-text-xs)] text-muted-foreground">{label}</span>}
             <Badge variant={copy.tone}>{copy.badge}</Badge>
             {copy.note === undefined ? null : <span className="text-[length:var(--ui-text-xs)] text-muted-foreground">{copy.note}</span>}
+            {copy.stepUpLabel === undefined
+                ? null
+                : <Button variant="outline" size="sm" disabled={busy} {...(appName === undefined ? {} : { "aria-label": `${appName} ${copy.stepUpLabel}` })} onClick={stepUp}>{copy.stepUpLabel}</Button>}
             {copy.actionLabel === undefined || !showsLogin(info)
                 ? null
                 : <Button variant={copy.action === "disconnect" ? "ghost" : "outline"} size="sm" disabled={busy} {...(appName === undefined ? {} : { "aria-label": `${appName} ${copy.actionLabel}` })} onClick={act}>{copy.actionLabel}</Button>}

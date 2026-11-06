@@ -41,7 +41,7 @@ export interface SessionFile
     readonly mimeType: string;
 }
 
-/** 실패에 `connect` 가 서면 앱에 연결하거나 다시 연결해 권한을 더 허용해야 한다 */
+/** 실패에 `connect` 가 서면 앱에 연결하거나 다시 연결하거나 권한을 더 받아야 한다 */
 export type Outcome<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly error: string; readonly connect?: true };
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
