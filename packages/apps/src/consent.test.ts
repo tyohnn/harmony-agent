@@ -54,6 +54,16 @@ describe("설치할 때의 동의", () =>
         expect(APP_APIS.map(permissionFor)).not.toContain("drive.open");
     });
 
+    it("drive.open 의 동의 줄은 여는 주소와 파일 형식을 적고, 파일을 열면 앱이 내려받기 주소를 받는다고 알린다", () =>
+    {
+        const [item] = consentItems({ permissions: ["drive.open"], opens: [{ urls: ["https://www.notion.so/*"], mediaTypes: ["application/pdf"], tool: "open" }] }, undefined, "install");
+
+        expect(item?.description).toContain("이런 주소를 열어요: https://www.notion.so/*.");
+        expect(item?.description).toContain("이런 형식의 파일을 열어요: application/pdf.");
+        expect(item?.description).toContain("5분 동안 받을 수 있는 내려받기 주소");
+        expect(consentItems({ permissions: ["drive.open"], opens: [{ urls: ["https://www.notion.so/*"], tool: "open" }] }, undefined, "install")[0]?.description).not.toContain("내려받기");
+    });
+
     it("모든 권한에 사람이 읽는 이름과 해요체 한 줄 설명이 있다", () =>
     {
         for (const permission of PERMISSIONS)
