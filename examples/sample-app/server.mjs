@@ -13,7 +13,7 @@
 // | `GET /origin` | 요청의 `Origin` 머리를 돌려준다. 화면이 제 출처로 요청을 보내는지 e2e 가 여기서 잰다(7b) |
 // | `GET /protocols` | MCP 요청마다 SDK 가 고른 시대(`modern` 은 2026-07-28, `legacy` 는 2025-11-25 이하)를 센 수와 `MCP-Protocol-Version` 머리의 판. 커널이 2026-07-28 로 붙는지 e2e 가 여기서 잰다 |
 // | `GET /health` | 떠 있는지 |
-// | `POST /secure/mcp` · `/oauth/*` | OAuth 로 지켜지는 같은 MCP 서버와 그 시험용 인가 서버(7b-2, `oauth.mjs`). 토큰의 수명은 `SAMPLE_APP_TOKEN_TTL`(초) |
+// | `POST /secure/mcp` · `/oauth/*` | OAuth 로 지켜지는 같은 MCP 서버와 그 시험용 인가 서버(7b-2, `oauth.mjs`). 토큰의 수명은 `SAMPLE_APP_TOKEN_TTL`(초), 채널의 신원 증서를 받을 창은 `SAMPLE_APP_TRUSTED_ISSUERS` |
 //
 // ⚠ 화면 틀은 HTML 하나(`widget.html`)를 두 리소스로 낸다. MCP Apps 의 틀(`text/html;profile=mcp-app`)은 MCP Apps 다리로,
 //    ChatGPT 의 틀(`text/html+skybridge`)은 `window.openai` 로 움직이게 `data-api` 를 달리 적는다. 실제 앱은 하나만 골라도 된다.
@@ -60,7 +60,11 @@ const ANY_PARAMS = { "~standard": { version: 1, vendor: "sample-todo", validate:
 
 const cards = new Map();
 const events = createEvents();
-const oauth = createOAuth({ origin: `http://127.0.0.1:${PORT}`, tokenTtlSec: Number(process.env.SAMPLE_APP_TOKEN_TTL ?? "3600") });
+const oauth = createOAuth({
+    origin: `http://127.0.0.1:${PORT}`,
+    tokenTtlSec: Number(process.env.SAMPLE_APP_TOKEN_TTL ?? "3600"),
+    trustedIssuers: (process.env.SAMPLE_APP_TRUSTED_ISSUERS ?? "").split(",").map((issuer) => issuer.trim()).filter((issuer) => issuer !== ""),
+});
 const sessions = new Map();
 /** SDK 가 고른 시대마다 세운 서버의 수와 `MCP-Protocol-Version` 머리의 판마다 받은 요청의 수(`GET /protocols`) */
 const protocols = { modern: 0, legacy: 0, versions: {} };
