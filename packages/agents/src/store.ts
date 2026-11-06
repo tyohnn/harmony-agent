@@ -1,20 +1,4 @@
-import type {
-    AppCall,
-    AppCredential,
-    CredentialHolder,
-    AppGrant,
-    AppInstallation,
-    AppSubscription,
-    AppWake,
-    AppWakeStatus,
-    AuditedApi,
-    NewAppCall,
-    NewAppCredential,
-    NewAppGrant,
-    NewAppInstallation,
-    NewAppSubscription,
-    NewAppWake,
-} from "@os-playground/apps";
+import type { AppCall, AppCredential, CredentialHolder, AppGrant, AppInstallation, AppSubscription, AppWake, AppWakeStatus, AuditedApi, NewAppCall, NewAppCredential, NewAppGrant, NewAppInstallation, NewAppSubscription, NewAppWake } from "@os-playground/apps";
 import type { RecordingEntry, RecordingHeader } from "@os-playground/session";
 
 import type { ChannelMessage, ChannelScope, ThreadClosure } from "./channel";
