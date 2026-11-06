@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Field, FieldLabel } from "@os-playground/ui/components/field";
 import { Input } from "@os-playground/ui/components/input";
 
+import { disconnectApp } from "@/lib/appsApi";
 import { paths } from "@/lib/paths";
 import { json, read, send } from "@/lib/request";
 import { ErrorText } from "@/components/screen/ErrorText";
@@ -180,7 +181,7 @@ export function AppConnection({ appId, appName, holder, initial, label }: {
 
         if (copy.action === "disconnect")
         {
-            void fetch(paths.appConnectionApi(appId, holder), { method: "DELETE" }).then(() =>
+            void disconnectApp(appId, holder).then(() =>
             {
                 setBusy(false);
                 setCallback(undefined);

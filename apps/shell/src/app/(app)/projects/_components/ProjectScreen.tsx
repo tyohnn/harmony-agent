@@ -12,8 +12,7 @@ import { ChannelConnectionsDialog, connectionsRequested, syncConnectionsParam } 
 import { ChannelScreen } from "@/components/channel/ChannelScreen";
 import type { ChannelItem } from "@/components/channel/MessageList";
 import { paths } from "@/lib/paths";
-import { json } from "@/lib/request";
-import { projectStaffing, type Staffing } from "@/lib/teamsApi";
+import { pinProject, projectStaffing, type Staffing } from "@/lib/teamsApi";
 
 import { participantCount, ProjectPeopleDialog } from "./ProjectPeople";
 import { ProjectSettingsDialog } from "./ProjectSettingsDialog";
@@ -94,7 +93,7 @@ export function ProjectScreen({ params }: { readonly params: Promise<{ id: strin
                 kind="project"
                 id={id}
                 onJoined={loadStaffing}
-                {...(header === undefined ? {} : { starred: header.pinned, onStar: () => void fetch(paths.projectApi(id), json("PATCH", { pinned: !header.pinned })).then(loadHeader) })}
+                {...(header === undefined ? {} : { starred: header.pinned, onStar: () => void pinProject(id, !header.pinned).then(loadHeader) })}
                 members={
                     <Button variant="ghost" size="sm" aria-label={`참여자 ${count}명`} disabled={staffing === null} onClick={() => setPeople(true)}>
                         <Users data-icon="inline-start" aria-hidden />{count}

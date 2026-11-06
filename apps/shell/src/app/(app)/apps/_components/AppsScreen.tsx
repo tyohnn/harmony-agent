@@ -19,6 +19,7 @@ import { AppConsent, toggled } from "@/components/apps/AppConsent";
 import { AppPermissionsDialog } from "@/components/apps/AppPermissionsDialog";
 import { LogoTile } from "@/components/apps/LogoTile";
 import { ScreenFrame } from "@/components/screen/ScreenFrame";
+import { removeApp } from "@/lib/appsApi";
 import { paths } from "@/lib/paths";
 import { json, read, send } from "@/lib/request";
 import { AppLogoView, logoSrc } from "@/lib/store";
@@ -203,7 +204,7 @@ export function AppsScreen()
                                 setRemoving(null);
                                 if (target !== null)
                                 {
-                                    void fetch(paths.appApi(target.id), { method: "DELETE" }).then(load);
+                                    void removeApp(target.id).then(load);
                                 }
                             }}
                         >
