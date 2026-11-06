@@ -73,11 +73,11 @@ Agent SDK 어댑터입니다. 실물 세션과 녹취 재생이 같은 사건(`@
 | `vault-rotation.ts` | 열쇠 돌리기의 마지막 걸음(`resealVault`): 모든 조직의 자격 증명 줄을 줄마다 잠그고 지금 열쇠로 다시 봉인한다. 지금 열쇠는 `KERNEL_VAULT_KEY` 로만 받고, 줄의 수와 열쇠 표지만 돌려준다. `scripts/reseal-vault.mjs` 가 부른다 |
 | `app-auth/discovery.ts` · `http.ts` | OAuth 발견(401 도전 → 보호 자원 → 인가 서버 메타데이터)과 인가 서버를 부르는 자리 |
 | `app-auth/connect.ts` | 연결하기(`startAppConnect`: 주인을 받아 맺을 수 있는 사람인지 보고, 발견 · 등록 · PKCE · 사람의 줄이면 `openid` · 흐름을 금고에 봉인) · 콜백(`finishAppConnect`: state 가 맞는 주인의 흐름을 찾아 다시 판정하고 `sub` 를 적는다) · 연결 끊기(주인 하나 · 앱을 지울 때 모두) · 화면의 연결 상태 · CIMD 문서. 두드림이 401 이 아니어도 도구가 `oauth2` 를 적었으면 잘 알려진 주소로 발견하고, 연결한 계정은 `openai/profile` 도구로 읽는다(`connectedAccount`) |
-| `app-auth/credentials.ts` | 금고의 토큰 쓰기(`bearerFor`): 부름의 금고 줄에 없는 앱은 연결하지 않은 것으로 답하기 · 이 부름의 주인(`callHolder`)과 쓸 줄(`activeCredential`: 주인 → 조직 공개) · 채널의 신원을 받는 앱은 증서로 · 풀기 · 끝나 가면 장부의 잠금 안에서 다시 읽고 갱신하기 · 거절되면 「다시 연결」 · 주소가 바뀌면 보내지 않기 · 더 필요한 범위 적기 |
+| `app-auth/credentials.ts` | 금고의 토큰 쓰기(`bearerFor`): 부름의 금고 줄에 없는 앱은 연결하지 않은 것으로 답하기 · 이 부름의 주인(`callHolder`)과 쓸 줄(`activeCredential`: 배포의 부름이면 에이전트 계정 → 주인 → 조직 공개, DM 은 에이전트 계정을 보지 않는다) · 에이전트 계정의 줄은 `agents.ts` 로 · 풀기 · 끝나 가면 장부의 잠금 안에서 다시 읽고 갱신하기 · 거절되면 「다시 연결」 · 주소가 바뀌면 보내지 않기 · 더 필요한 범위 적기 |
 | `app-auth/challenge.ts` | Bearer 도전의 처리기 하나(`settleChallenge`): 전송의 401 · 403 과 도구 결과의 `mcp/www_authenticate` 가 함께 지나 이 부름이 실은 줄에 「다시 연결」 · 더 필요한 범위를 적는다. 도구를 고를 때 보는 지금 연결(`toolConnection`) |
-| `app-auth/connections.ts` | 연결을 모아 보는 자리(`connectionsFor`: 내 연결 · 채널의 연결, 채널의 신원을 받는 앱은 「자동」)와 대화 안의 앱 화면이 보일 연결(`sessionConnection`: 그 세션이 싣는 줄의 상태와 맺는 자리). 전송이 열려도 도구가 `oauth2` 를 적었으면 지켜지는 앱이다 |
-| `app-auth/assertion.ts` | 채널의 신원 증서로 토큰 받기(`assertedBearer`): 그 채널의 사람 구성원이 맺은 줄의 `sub` 를 싣고 서명해 토큰 끝점에 내밀고, 받은 토큰은 그 채널의 줄에 봉인해 구성원이 같고 끝나기 전까지 다시 쓴다 |
-| `assertion-keys.ts` | 증서의 서명 열쇠(ES256, `KERNEL_ASSERTION_KEY` · `_PREVIOUS`, 개발에서는 `.sessions/assertion.key`)와 JWKS(`publicJwks`) · 서명(`signJwt`) |
+| `app-auth/connections.ts` | 연결을 모아 보는 자리(`connectionsFor`: 내 연결 · 채널의 연결, 내 연결의 앱 줄에는 조직 소유자에게만 배포마다의 에이전트 계정)와 대화 안의 앱 화면이 보일 연결(`sessionConnection`: 그 세션이 싣는 줄의 상태와 맺는 자리). 전송이 열려도 도구가 `oauth2` 를 적었으면 지켜지는 앱이다 |
+| `app-auth/agents.ts` | 배포의 에이전트 계정(2026-11-06): 등록(`registerAgent`: 조직 소유자가 내 연결의 토큰을 처음 접근 토큰으로 실어 이름과 `jwks_uri` 만 보낸다, RFC 7591) · 토큰(`agentBearer`: 우리 열쇠로 서명한 증서로 `client_credentials`, 갱신 없이 잠금 안에서 다시 서명, 거절되면 「다시 등록」) · 권한 확인(`checkAgentAccount`) · 거두기(`unregisterAgent` · 보관과 앱 지우기의 `forgetAgentAccounts`, RFC 7592) · 내 연결에 보일 상태(`agentAccounts`) · 소유자가 연결할 때 함께 청할 등록 범위(`agentScopeFor`) |
+| `assertion-keys.ts` | 에이전트 증서의 서명 열쇠(ES256, `KERNEL_ASSERTION_KEY` · `_PREVIOUS`, 개발에서는 `.sessions/assertion.key`, 프로덕션은 꼭 넣는다)와 JWKS(`publicJwks`) · 서명(`signJwt`) |
 | `app-catalog.ts` | 앱 서버의 목록을 여러 쪽까지 읽기(도구 · 리소스 · 리소스 틀)와, 화면이 부른 도구의 기다림(진행 없이 60초 · 모두 10분)과 진행 · 멈춤 |
 | `app-calls.ts` | 실물 차례에서 앱 도구 호출의 시작(`app.call`)과 흐르는 넣은 값(`app.input`)을 낸다. 흐름이 없으면 `tool.called` 뒤에 낸다 |
 | `app-files.ts` | 세션의 파일(말에 붙인 것 · 화면이 올린 것). 화면이 올린 파일 두기(`app.file`), 서명한 5분짜리 내려받기 주소, 파일 칸을 세션의 파일로 채우기 |
@@ -187,8 +187,11 @@ Agent SDK 어댑터입니다. 실물 세션과 녹취 재생이 같은 사건(`@
   (`ownsConnector` · `isReviewer` · 제출의 `move`), 스토어는 묶음을 사람 손으로 게시하기 전에는 다른 조직에 보이지 않는다
   (`docs/decisions/2026-11-05-앱-스토어는-커넥터-등록부와-ZIP-묶음과-개발자-프로필로-선다.md`).
 - ⚠ **앱의 토큰은 그 대화의 청중이 정한 주인의 줄에서 꺼낸다.** DM 은 그 사람, 비공개 채널은 그 채널, 나머지는 조직 공개 줄이고, 주인의 줄이 없으면 조직
-  공개 줄로 간다. 사람의 토큰은 채널의 차례에 싣지 않는다. 채널의 신원을 받는 앱은 비공개 채널에서 증서로 토큰을 받는다. 앱 화면 안에서는 연결하지 않는다
+  공개 줄로 간다. 사람의 토큰은 채널의 차례에 싣지 않는다. 앱 화면 안에서는 연결하지 않는다
   (`docs/decisions/2026-11-05-앱의-자격-증명은-청중을-따르고-에이전트는-로그인-대신-신원을-제시한다.md`).
+- ⚠ **배포가 채널 · 조직의 자리에서 부르면 소유자가 앱에 등록한 그 배포의 에이전트 계정이 먼저다**(`callChain`, `app-auth/agents.ts`). DM 에서는 보지 않고,
+  그 줄이 「다시 등록」이어도 아래 줄로 내려가지 않는다. 등록은 조직 소유자만 하고 비밀이 오가지 않으며, 보관 · 앱 지우기 · 거두기에 앱의 등록을 지운다
+  (`docs/decisions/2026-11-06-에이전트는-소유자가-앱에-등록한-제-계정으로-들어간다.md`).
 - ⚠ **환경의 금고 줄(「앱 자격 증명」)은 커널이 지킨다.** 세션 · 배포에 묶인 앱 서버 부름은 `withSessionCredentials` · `withDeploymentCredentials` 를
   지난 설정으로 부르고, 새 길을 더하면 같은 함수를 지나게 한다. 빠진 앱은 연결하지 않은 앱과 같은 길로 간다
   (`docs/decisions/2026-11-05-배포한-창에서-앱이-깨지는-자리를-장부와-DB-잠금과-열쇠-꾸러미로-막는다.md`).

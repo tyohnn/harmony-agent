@@ -8,7 +8,7 @@
 
 | 파일 | 맡는 것 |
 |---|---|
-| `manifest.ts` | 매니페스트의 칸과 읽기, 앱 번호의 규칙(`validAppId`), 앱이 청하는 권한(`conversation.read` · `memory.read` · `memory.write` · `drive.read` · `drive.write` · `notify` · `schedule` · `agent.wake`), 인가 서버에 미리 등록한 클라이언트 번호(`oauth.clientId`), 채널의 신원을 받는지(`identity`) |
+| `manifest.ts` | 매니페스트의 칸과 읽기, 앱 번호의 규칙(`validAppId`), 앱이 청하는 권한(`conversation.read` · `memory.read` · `memory.write` · `drive.read` · `drive.write` · `notify` · `schedule` · `agent.wake`), 인가 서버에 미리 등록한 클라이언트 번호(`oauth.clientId`), 에이전트의 계정을 받는지(`agents`: 등록 범위 · 권한 화면의 주소) |
 | `consent.ts` | 설치할 때의 동의(9단계): 동의의 모양(`AppGrant`), 앱이 가진 권한 = 청한 것 ∩ 동의한 것(`effectivePermissions`, 동의 기록이 없으면 `conversation.read` · `agent.wake` 만), 동의 화면의 줄(`consentItems`)과 권한의 해요체 이름 · 설명, **어느 권한이 어느 API 를 허용하는지(`permissionFor` · `judgeApi`)** · 7d-3 의 「개발자에게 대화 공유」(`shareConversations`) |
 | `app-api.ts` | 앱 API 의 요청 읽기(메모리 쓰기 · 드라이브 쓰기 · 알림 · 다시 깨우기), 메모리의 앱 폴더(`appMemoryPath`), 다시 깨우기의 모양(`AppWake`)과 그것을 깨우기의 사건으로 옮기기(`appWakeEvent`) |
 | `audit.ts` | 앱이 한 일 한 줄(`AppCall`)과 그 결과(허용 · 거절 · 실패) |
@@ -23,9 +23,9 @@
 | `events.ts` | MCP Events 구독(8b): 구독의 모양(`AppSubscription`), `events/list` 읽기, 구독 · 끊기의 매개변수, 콜백이 받은 본문 읽기와 challenge, 사건을 깨우기로 옮기기(`appEventWake`) |
 | `oauth-discovery.ts` | OAuth 발견(7b-2): 401 의 Bearer 도전 읽기, 보호 자원 · 인가 서버 메타데이터의 주소 차례와 읽기(`resource` · `issuer` · S256 · https 검사), 정준 자원 주소 |
 | `oauth-flow.ts` | OAuth 흐름(7b-2): 등록 고르기(미리 받은 번호 → CIMD → 동적 등록), 범위와 단계 올리기, 인가 주소, 콜백 확인(state → iss → error), 토큰 요청과 답, 갱신 규칙(`freshness`) |
-| `credential.ts` | 자격 증명 금고의 한 줄(`AppCredential`: 주인 `holder` · 인가 서버의 사용자 `subject`)과 화면의 연결 상태(`connectionView`), 봉인의 문맥(`sealContext`, 주인마다), 주인의 열쇠(`org` · `team:` · `project:` · `person:`)와 줄을 보는 차례(`holderChain`: 주인 → 조직 공개) · 자격 증명의 종류(`kind`: `oauth` · 붙여 넣은 API 키 `token`, 7c-1) |
+| `credential.ts` | 자격 증명 금고의 한 줄(`AppCredential`: 주인 `holder` · 인가 서버의 사용자 `subject`)과 화면의 연결 상태(`connectionView`), 봉인의 문맥(`sealContext`, 주인마다), 주인의 열쇠(`org` · `team:` · `project:` · `person:` · 배포의 에이전트 계정 `agent:`)와 줄을 보는 차례(`holderChain`: 주인 → 조직 공개, 배포의 부름은 `callChain`: 에이전트 계정 → 주인 → 조직 공개, DM 은 빼고) · 자격 증명의 종류(`kind`: `oauth` · 붙여 넣은 API 키 `token`(7c-1) · 에이전트 계정 `agent`) |
 | `oauth-identity.ts` | 사람의 줄을 맺을 때 `openid` 를 청할지(`withOpenId`)와 토큰 끝점이 준 ID 토큰의 `sub`(`idTokenSubject`, iss · aud · exp 를 견준다) |
-| `assertion.ts` | 채널의 신원 증서(RFC 7523 JWT bearer)의 칸(`assertionClaims`: 채널의 신원 · 부른 배포 · 구성원의 `sub` · 맺지 않은 사람의 수)과 구성원의 지문(`audienceMark`), 토큰 끝점에 보낼 본문 |
+| `agent-client.ts` | 에이전트의 계정(2026-11-06): 인가 서버가 받는지(`acceptsAgentClients`: 등록 끝점 · `private_key_jwt`), 소유자의 토큰으로 보낼 등록 본문(`agentRegistrationRequest`: 이름 · `jwks_uri` 만, RFC 7591) · 답 읽기(`readAgentRegistration`: 비밀은 버리고 https 가 아닌 관리 주소는 관리 토큰과 함께 버린다) · 증서의 칸(`clientAssertionClaims`: iss = sub = 클라이언트 번호, aud = issuer, 5분) · 토큰 요청 본문(`clientCredentialsBody`) |
 | `openai-tools.ts` | ChatGPT 의 도구 칸: 도구의 `securitySchemes`(`securitySchemesOf` · `toolAccess`: 열림 · 연결부터 · 단계 올리기) · 오류 결과의 `mcp/www_authenticate`(`resultChallenge`) · 화면 번호(`withWidgetSession`) · 연결한 계정(`profileToolOf` · `readProfile`) · 호출의 힌트(`callHints` · `userLocationOf`, 좌표 없이 시간대와 나라만) |
 | `external-link.ts` | 화면이 여는 바깥 링크(`externalLink`): `openai/widgetCSP.redirect_domains` 에 든 곳만 바로 열고 `redirectUrl` 을 붙인다. 그 밖은 사람에게 묻는다 |
 | `installation.ts` | 조직이 설치한 앱 한 줄(`AppInstallation`, 장부의 표)과 장부로 옮기기 전의 파일(`{ apps: [...] }`)을 읽는 규칙(`legacyAppsOf`) · 설치의 출처(`InstallationSource`: 커넥터 · 스토어의 목록 · 써 보는 판, 없으면 사설 앱, 7c) |
@@ -50,8 +50,9 @@
 - ⚠ 커넥터 · 묶음 · 판 · 제출 · 목록은 조직의 경계를 지나는 전역 객체다. 누가 고칠 수 있는지(`ownsConnector` · `move`)는 여기서 정하고 커널이 부른다
   (`docs/decisions/2026-11-05-앱-스토어는-커넥터-등록부와-ZIP-묶음과-개발자-프로필로-선다.md`).
 - ⚠ 묶음은 훅 · 로컬 서버 · API 키 인증 · 틀 주소를 받지 않는다. 비밀은 묶음에 두지 않는다.
-- ⚠ 앱의 자격 증명은 대화가 열린 자리(청중)의 것이다. 증서에는 이름 · 이메일을 싣지 않고 상대가 준 사용자 번호만 싣는다
-  (`docs/decisions/2026-11-05-앱의-자격-증명은-청중을-따르고-에이전트는-로그인-대신-신원을-제시한다.md`).
+- ⚠ 앱의 자격 증명은 대화가 열린 자리(청중)의 것이다(`docs/decisions/2026-11-05-앱의-자격-증명은-청중을-따르고-에이전트는-로그인-대신-신원을-제시한다.md`).
+  배포가 채널 · 조직의 자리에서 부르면 소유자가 앱에 등록한 그 배포의 에이전트 계정이 먼저이고, 등록과 증서에는 이름 · 이메일 · 비밀을 싣지 않는다
+  (`docs/decisions/2026-11-06-에이전트는-소유자가-앱에-등록한-제-계정으로-들어간다.md`).
 - ⚠ 호출의 힌트(`openai/subject` · `openai/session` · `openai/organization` · `openai/userLocation`)는 판정에 쓰지 않는다. `securitySchemes` 도 고르기일 뿐이고
   앱 서버가 부를 때마다 토큰을 확인한다(`docs/decisions/2026-11-06-ChatGPT-확장의-칸은-표준을-먼저-읽고-힌트는-판정에-쓰지-않는다.md`).
 - ⚠ 새 API 를 앱에게 열면 `consent.ts` 의 `APP_APIS` 와 그 API 를 허용하는 권한을 먼저 적는다. 표에 없는 API 는 동의 없이 부를 수 없어야 한다.
