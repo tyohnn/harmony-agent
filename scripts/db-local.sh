@@ -6,6 +6,8 @@
 #
 # ⚠ 클러스터는 .sessions/pg 에 둔다(커밋하지 않는다). 포트는 이 저장소의 대역 5442x 의 DB 자리(54422)다.
 # ⚠ Postgres 는 root 로 돌지 않아서 postgres 사용자로 띄운다.
+# ⚠ 접속 상한은 300 이다(`DB_MAX_CONNECTIONS`). store 와 kernel 의 계약을 한 DB 에 함께 돌리면 기본 100 으로는 `too many clients` 로 깨진다.
+#    이미 떠 있는 클러스터는 stop 하고 다시 띄워야 새 상한을 받는다.
 # ⚠ 다 뜨면 붙을 주소를 찍는다: DATABASE_URL=postgres://postgres@127.0.0.1:54422/os_playground
 set -euo pipefail
 
@@ -29,7 +31,7 @@ if [ ! -f "$DATA/PG_VERSION" ]; then
 fi
 
 if ! "${AS[@]}" "$BIN/pg_ctl" -D "$DATA" status >/dev/null 2>&1; then
-    "${AS[@]}" "$BIN/pg_ctl" -D "$DATA" -o "-p $PORT -k /tmp -c listen_addresses=127.0.0.1" -l "$DATA/server.log" -w start >/dev/null
+    "${AS[@]}" "$BIN/pg_ctl" -D "$DATA" -o "-p $PORT -k /tmp -c listen_addresses=127.0.0.1 -c max_connections=${DB_MAX_CONNECTIONS:-300}" -l "$DATA/server.log" -w start >/dev/null
 fi
 
 PSQL=(psql -h 127.0.0.1 -p "$PORT" -U postgres -v ON_ERROR_STOP=1 -q)
