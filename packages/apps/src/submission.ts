@@ -229,7 +229,7 @@ export const submissionChecks = (input: {
     return [
         { name: "connector", ok: input.connector !== undefined, ...(input.connector === undefined ? { detail: "묶음의 서버 주소로 커넥터를 먼저 등록해 주세요." } : {}) },
         { name: "domain", ok: input.connector?.verified === true || input.connector?.platform === true, ...(input.connector?.verified === true || input.connector?.platform === true ? {} : { detail: "커넥터의 도메인을 확인해 주세요." }) },
-        { name: "reachable", ok: input.scan?.reachable === true, ...(input.scan?.reachable === true ? {} : { detail: "서버에 닿지 않아요. 다시 스캔해 주세요." }) },
+        { name: "reachable", ok: input.scan?.reachable === true, ...(input.scan?.reachable === true ? {} : { detail: "커넥터 주소에 닿지 않아요. 다시 스캔해 주세요." }) },
         { name: "annotations", ok: annotationIssues.length === 0, ...(annotationIssues.length === 0 ? {} : { detail: `도구 주석을 고칠 곳이 ${annotationIssues.length}개 있어요.` }) },
         { name: "privacy", ok: input.read.privacyPolicyUrl !== undefined, ...(input.read.privacyPolicyUrl === undefined ? { detail: "처리방침 주소를 적어 주세요." } : {}) },
         { name: "support", ok: input.read.supportEmail !== undefined || input.read.websiteUrl !== undefined, ...(input.read.supportEmail !== undefined || input.read.websiteUrl !== undefined ? {} : { detail: "지원 메일이나 웹사이트를 적어 주세요." }) },
@@ -243,7 +243,7 @@ export const checksPass = (checks: ReadonlyArray<CheckResult>): boolean => check
 export const CHECK_LABELS: Readonly<Record<CheckName, string>> = {
     connector: "커넥터 등록",
     domain: "도메인 소유 확인",
-    reachable: "서버에 닿음",
+    reachable: "주소에 닿음",
     annotations: "도구 주석",
     privacy: "처리방침",
     support: "지원 창구",

@@ -61,7 +61,7 @@ export const unzipBundle = (bytes: Uint8Array): UnzipResult =>
 {
     if (bytes.byteLength > ZIP_LIMIT)
     {
-        return { ok: false, reason: "ZIP 이 너무 커요(5MB 까지)." };
+        return { ok: false, reason: "ZIP이 너무 커요. 5MB 이하로 올려 주세요." };
     }
 
     // ⚠ 흐름으로 푸는 쪽은 ZIP 이 아닌 바이트를 빈 묶음으로 읽는다. 머리(`PK`)부터 본다
