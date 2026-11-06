@@ -1,0 +1,214 @@
+import { validDrivePath } from "./drive";
+import { isMemoryFile, MEMORY_FOLDER, MEMORY_INDEX, memoryFileIssue, resolveMemoryPath, toolPathOf, type MemoryPlace } from "./memory-folder";
+import { MEMORY_TYPES, type MemoryMeta, type MemoryType } from "./memory-meta";
+import { searchTerms } from "./memory-index";
+
+/**
+ * 정리(compile)의 순수한 몫(2026-11-06, Living Brain 의 compile: 사실 뽑기 → 가장 가까운 페이지 찾기 → 기존 내용을 지키며 고쳐 쓰기 → 출처가 달린 새 판,
+ * `docs/decisions/2026-11-06-메모리는-날것을-쌓고-백그라운드에서-정리한다.md`).
+ *
+ * 모델은 커널의 포트(`Compiler`)가 부른다. 여기서는 모델이 낸 것을 믿지 않고 다시 잰다.
+ *
+ * - 모델이 고른 자리가 쓸 수 있는 자리(`compileTargets`)가 아니면 버린다. 청중을 넘는 자리에 쓰지 않는 것은 모델이 아니라 이 함수가 지킨다.
+ * - 고칠 파일을 고르지 않았거나 없는 파일이면 그 자리에서 가장 가까운 파일(낱말이 겹치는 정도)을 고르고, 없으면 새 파일을 만든다.
+ * - 쓴 글은 frontmatter(name · description · type)를 채우고, 메모리 파일의 규칙(`memoryFileIssue`)을 지나야 쓴다.
+ */
+
+/** 모델이 뽑은 사실 하나 */
+export interface ExtractedFact
+{
+    /** 쓸 자리의 뿌리(`/memories/project` · `/memories/team/<팀>` · `/memories/agent` · `/memories/dm`) */
+    readonly place: string;
+    readonly claim: string;
+    readonly type: MemoryType;
+    /** 고칠 파일의 메모리 경로(`/memories/…/<이름>.md`). 새 파일이면 새 경로이고, 모르면 비운다 */
+    readonly file?: string;
+    /** 새 파일이면 그 이름과 설명 */
+    readonly name?: string;
+    readonly description?: string;
+}
+
+/** 자리 하나의 메모리 파일 한 줄(정리기가 모델에 보이는 것) */
+export interface CompileFile
+{
+    /** 공간 안의 `memory/…` */
+    readonly path: string;
+    readonly meta?: MemoryMeta;
+}
+
+/** 파일 하나에 모은 사실 */
+export interface FilePlan
+{
+    readonly place: MemoryPlace;
+    /** 공간 안의 `memory/…` */
+    readonly path: string;
+    readonly existing: boolean;
+    readonly name: string;
+    readonly description: string;
+    readonly type: MemoryType;
+    readonly claims: ReadonlyArray<string>;
+}
+
+/** 이 값보다 낱말이 덜 겹치면 가장 가까운 파일로 보지 않고 새 파일을 만든다 */
+export const NEAREST_THRESHOLD = 0.34;
+
+/** 사실과 파일의 가까움. 사실의 낱말 가운데 파일의 이름 · 설명 · 경로에 나오는 몫이다 */
+export const closeness = (claim: string, file: CompileFile): number =>
+{
+    const terms = searchTerms(claim).filter((term) => term.length >= 2);
+
+    if (terms.length === 0)
+    {
+        return 0;
+    }
+
+    const hay = `${file.meta?.name ?? ""} ${file.meta?.description ?? ""} ${file.path}`.toLowerCase();
+    // ⚠ 한국어는 낱말 끝에 조사가 붙는다(「마감은」 · 「금요일로」). 셋 이상인 낱말은 끝 한 글자를 떼고도 견준다
+    const hits = (term: string): boolean => hay.includes(term) || (term.length >= 3 && hay.includes(term.slice(0, -1)));
+
+    return terms.filter(hits).length / terms.length;
+};
+
+/** 파일 이름으로 쓸 조각. 글자 · 숫자(한글 포함)만 남기고 하이픈으로 잇는다 */
+export const slugOf = (name: string): string =>
+    name.toLowerCase().normalize("NFC").replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "").slice(0, 40).replace(/-+$/, "") || "note";
+
+/** 그 자리에 새로 만들 경로. 겹치면 뒤에 수를 붙인다 */
+const freshPath = (name: string, taken: ReadonlySet<string>): string =>
+{
+    const base = `${MEMORY_FOLDER}/${slugOf(name)}`;
+    let path = `${base}.md`;
+
+    for (let at = 2; taken.has(path); at += 1)
+    {
+        path = `${base}-${at}.md`;
+    }
+
+    return path;
+};
+
+const firstWords = (claim: string): string => claim.trim().split(/\s+/).slice(0, 6).join(" ");
+
+/**
+ * 뽑은 사실을 파일마다 모은다. 쓸 수 없는 자리의 사실과 빈 사실은 버린다. 팀 · 프로젝트의 MEMORY.md 를 가리킨 사실은 그 자리의 다른 파일로 보낸다
+ * (코디네이터가 고치는 자리다). 에이전트 · DM 의 MEMORY.md 를 가리킨 사실은 MEMORY.md 를 고친다.
+ */
+export const planFacts = (facts: ReadonlyArray<ExtractedFact>, targets: ReadonlyArray<MemoryPlace>, files: ReadonlyMap<string, ReadonlyArray<CompileFile>>): ReadonlyArray<FilePlan> =>
+{
+    const plans = new Map<string, FilePlan & { readonly claims: Array<string> }>();
+    const taken = new Map<string, Set<string>>();
+
+    for (const fact of facts)
+    {
+        const place = targets.find((each) => each.root === fact.place.replace(/\/+$/, ""));
+        const claim = fact.claim.trim();
+
+        if (place === undefined || claim === "")
+        {
+            continue;
+        }
+
+        const own = files.get(place.root) ?? [];
+        const used = taken.get(place.root) ?? new Set(own.map((file) => file.path));
+        const named = fact.file === undefined ? undefined : resolveMemoryPath([place], fact.file);
+        const chosen = named?.kind === "file" && validDrivePath(named.path) ? named.path : undefined;
+        const indexOk = place.kind === "agent" || place.kind === "dm";
+        const nearest = own
+            .filter((file) => isMemoryFile(file.path))
+            .map((file) => ({ file, score: closeness(claim, file) }))
+            .sort((left, right) => right.score - left.score)[0];
+        // ⚠ 새 이름이 이미 있는 파일의 이름과 같으면 그 파일이다
+        const sameName = fact.name === undefined ? undefined : own.find((file) => file.path === `${MEMORY_FOLDER}/${slugOf(fact.name ?? "")}.md` || file.meta?.name === fact.name)?.path;
+        const path = chosen !== undefined && (chosen !== MEMORY_INDEX || indexOk) && (chosen === MEMORY_INDEX || isMemoryFile(chosen))
+            ? chosen
+            : sameName !== undefined && isMemoryFile(sameName)
+                ? sameName
+                : nearest !== undefined && nearest.score >= NEAREST_THRESHOLD
+                    ? nearest.file.path
+                    : freshPath(fact.name ?? firstWords(claim), used);
+        const key = `${place.root}\u0000${path}`;
+        const found = plans.get(key);
+
+        used.add(path);
+        taken.set(place.root, used);
+
+        if (found !== undefined)
+        {
+            found.claims.push(claim);
+
+            continue;
+        }
+
+        const existing = own.find((file) => file.path === path);
+        const name = existing?.meta?.name ?? fact.name ?? firstWords(claim);
+
+        plans.set(key, {
+            place,
+            path,
+            existing: existing !== undefined,
+            name,
+            description: existing?.meta?.description ?? fact.description ?? `${name}에 대해 배운 것`,
+            type: existing?.meta?.type ?? fact.type,
+            claims: [claim],
+        });
+    }
+
+    return [...plans.values()];
+};
+
+/** 모델이 다시 쓴 것. 맞지 않는 주장이 있으면 `contested` 에 두 주장을 싣는다 */
+export interface Rewritten
+{
+    /** 새 주장을 받아들인 파일 전체 */
+    readonly content: string;
+    readonly contested?: ReadonlyArray<{ readonly claim: string; readonly existing: string }>;
+}
+
+const FRONTMATTER = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/;
+
+const quoted = (value: string): string => (/[:#\n"']/.test(value) ? JSON.stringify(value.replace(/\s*\n\s*/g, " ")) : value);
+
+/** frontmatter 의 칸을 채운다. 이미 있는 칸은 두고 없는 칸만 더한다. frontmatter 가 없으면 맨 앞에 단다 */
+export const withFrontmatter = (content: string, fields: Readonly<Record<string, string>>): string =>
+{
+    const text = content.replace(/^﻿/, "");
+    const match = FRONTMATTER.exec(text);
+    const lines = match?.[1]?.split(/\r?\n/) ?? [];
+    const present = new Set(lines.map((line) => line.slice(0, Math.max(line.indexOf(":"), 0)).trim()).filter((key) => key !== ""));
+    const added = Object.entries(fields).filter(([key]) => !present.has(key)).map(([key, value]) => `${key}: ${quoted(value)}`);
+    const body = match === null ? text : text.slice(match[0].length);
+
+    return `---\n${[...lines, ...added].join("\n")}\n---\n${body.replace(/^\r?\n/, "")}`;
+};
+
+/**
+ * 쓸 글. 모델이 쓴 글에 계획의 name · description · type 을 채운다(이미 적었으면 둔다). MEMORY.md 는 frontmatter 없이 그대로다. 쓸 수 없는 글(규칙에
+ * 어긋남 · 비었음)이면 `undefined` 다.
+ */
+export const finishedContent = (plan: FilePlan, content: string): string | undefined =>
+{
+    if (content.trim() === "")
+    {
+        return undefined;
+    }
+
+    const text = plan.path === MEMORY_INDEX ? content : withFrontmatter(content, { name: plan.name, description: plan.description, type: plan.type });
+
+    return memoryFileIssue(plan.path, text) === undefined ? text : undefined;
+};
+
+/** 충돌의 제안을 두는 자리. 같은 공간의 숨은 폴더이고 목록에 서지 않는다 */
+export const proposalPath = (path: string, contestId: string): string =>
+    `${MEMORY_FOLDER}/.contested/${(path.split("/").at(-1) ?? "note.md").replace(/\.md$/, "")}-${contestId.slice(0, 8)}.md`;
+
+/** 사람이 충돌을 고르는 셋. 새 주장(제안)으로 · 지금 그대로 · 사람이 쓴 글로 */
+export type ContestChoice = "new" | "old" | "manual";
+
+/** 모델에 보일 파일 줄. 경로는 메모리 도구의 경로다 */
+export const fileLines = (place: MemoryPlace, files: ReadonlyArray<CompileFile>): ReadonlyArray<string> =>
+    files.filter((file) => isMemoryFile(file.path)).map((file) => `- ${toolPathOf(place, file.path)} · ${file.meta?.name ?? ""}: ${file.meta?.description ?? ""}${file.meta?.type === undefined ? "" : ` (${file.meta.type})`}`);
+
+const isType = (value: string): value is MemoryType => (MEMORY_TYPES as ReadonlyArray<string>).includes(value);
+
+/** 모델이 낸 type 을 믿지 않는다. 모르는 값이면 `reference` 다 */
+export const typeOf = (value: string | undefined): MemoryType => (value !== undefined && isType(value) ? value : "reference");

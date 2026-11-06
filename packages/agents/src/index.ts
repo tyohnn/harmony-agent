@@ -19,6 +19,10 @@ export { effectiveStatus, hiddenStatus, MEMORY_STATUSES, MEMORY_TYPES, nextMeta,
 export type { ContestedClaim, MemoryStatus, MemoryType } from "./memory-meta";
 export { memoryHealth, memoryLinks, PROMPT_INDEX_LIMIT, promptIndex, searchMemory, searchTerms } from "./memory-index";
 export type { HealthIssue, IndexedEntry, IndexedFile, MemoryHealth, SearchDocument, SearchHit } from "./memory-index";
+export { afterFailure, CAPTURE_KINDS, CAPTURE_MAX_ATTEMPTS, CAPTURE_STATUSES, CAPTURE_TEXT_LIMIT, captureText, CLAIM_TIMEOUT_MS, compilerReads, compilerWrites, compileTargets, fileOriginRef, turnOriginRef } from "./memory-capture";
+export type { CapturedLine, CaptureKind, CaptureSource, CaptureStatus, CompilerScope, MemoryCapture, NewCapture } from "./memory-capture";
+export { closeness, fileLines, finishedContent, NEAREST_THRESHOLD, planFacts, proposalPath, slugOf, typeOf, withFrontmatter } from "./memory-compile";
+export type { CompileFile, ContestChoice, ExtractedFact, FilePlan, Rewritten } from "./memory-compile";
 export { bodyMediaType, bodySize, byteSize, canRead, canWrite, channelOfSpace, DRIVE_FILE_LIMIT, DRIVE_TEXT_LIMIT, fitsDrive, fitsText, readableSpaces, sameBody, sameScope, SpaceScope, validDrivePath } from "./drive";
 export type { DriveBody, DriveEntry, DriveFile, DriveFileMeta, DriveSpace, FileAuthor, FileVersion, InlineVersion, ReadableSpace } from "./drive";
 export { driveObjectKey, inlineSafe, isTextMedia, mediaTypeOf, memoryBytes, plainMediaType, SIGNED_URL_SECONDS, validMediaType, validObjectKey } from "./drive-bytes";
