@@ -1,16 +1,20 @@
 import { randomUUID } from "node:crypto";
 
 import {
+    audienceCoversFile,
     audienceCoversSpace,
     audienceOf,
     audienceSeesSpace,
     bodyMediaType,
     bodySize,
+    canEditFile,
     canRead,
+    canReadFile,
     canWrite,
     DRIVE_FILE_LIMIT,
     inlineSafe,
     isTextMedia,
+    liveShares,
     mediaTypeOf,
     readableSpaces,
     SIGNED_URL_SECONDS,
@@ -21,13 +25,15 @@ import {
     type Audience,
     type DriveEntry,
     type FileAuthor,
+    type FilePlacement,
     type FileVersion,
     type Project,
     type Roster,
+    type ShareAccess,
     type SpaceScope,
 } from "@os-playground/agents";
 
-import { seatOf } from "./access";
+import { seatOf, spaceName } from "./access";
 import { type KernelConfig } from "./config";
 import { readSpaceFile, textBytes, textOf, writeSpaceFile, type SpaceFileRead } from "./drive-bytes";
 
@@ -48,8 +54,13 @@ import { readSpaceFile, textBytes, textOf, writeSpaceFile, type SpaceFileRead } 
  *    다만 DM 의 세션은 DM 을 연 사람이 쓸 수 있는 공간이면 그 사람이 승인 카드로 허락한 호출(`approved`)만 쓴다(2026-11-06, `spaceWriteVerdict`).
  * ⚠ **바이트는 바이트 저장소에 있고 장부는 그 자리만 든다**(`drive-bytes.ts`). 바이트를 읽는 길(내용 · 바이트 · 서명한 주소)도 모두 이 파일의
  *    판정을 먼저 지난다. 버킷은 비공개이고 서명한 주소는 판정을 지난 바로 그 부름에 60초만 산다.
+ * ⚠ **파일 하나를 읽고 쓰는 판정은 파일 단위다**(공유, `docs/decisions/2026-11-05-드라이브의-파일은-공간-하나가-소유하고-다른-공간에-공유한다.md`).
+ *    주인 공간을 읽지 못해도 그 파일을 공유받은 공간 하나를 읽으면 읽고, 「고치기」로 공유받은 공간에 쓸 수 있으면 고친다(도메인의
+ *    `canReadFile` · `canEditFile`). 파일의 주소는 늘 (주인 공간, 경로)이고, 공간의 목록에는 공유받은 파일이 그 표시(`shared`)와 함께 선다.
+ *    새 파일을 만들거나 지우는 것은 주인 공간에 쓸 수 있는 이만 한다. 세션이 고칠 때는 그 파일을 보는 공간 모두가 지금 대화보다 넓지 않아야 한다.
  */
 export type { DriveEntry, SpaceScope } from "@os-playground/agents";
+export { spaceName } from "./access";
 
 /**
  * 드라이브를 부른 이. 창의 사람이거나, 배포가 연 세션이거나, 그 세션에서 불린 앱이다.
@@ -150,6 +161,54 @@ const access = async (scope: SpaceScope, by: DriveCaller, config: KernelConfig):
     return caller === undefined || !reads(roster, caller, scope) ? undefined : { caller, writable: canWrite(roster, caller.actor, scope) };
 };
 
+/** 판정에 쓸 파일 하나의 자리. 주인 공간이 아직 서지 않았거나 지금 파일이 없으면(새 파일 · 지운 파일) 공유가 없다 */
+interface Placed
+{
+    readonly spaceId: string | undefined;
+    readonly file: FilePlacement;
+}
+
+const placementOf = async (scope: SpaceScope, path: string, config: KernelConfig): Promise<Placed> =>
+{
+    const space = await config.store.getSpace(config.tenantId, scope);
+    const file = space === undefined ? undefined : await config.store.readDriveFile(config.tenantId, space.id, path);
+    const shares = file === undefined ? [] : await config.store.listFileShares(config.tenantId, file.fileId);
+
+    return { spaceId: space?.id, file: { owner: scope, shares } };
+};
+
+interface FileAccess
+{
+    readonly caller: Caller;
+    readonly roster: Roster;
+    readonly spaceId: string | undefined;
+    readonly file: FilePlacement;
+    /** 그 파일의 새 판을 쓸 수 있는가. 주인 공간이나 「고치기」로 공유받은 공간에 쓸 수 있다 */
+    readonly writable: boolean;
+    /** 주인 공간에 쓸 수 있는가. 새 파일을 만들고 지우는 것은 주인 공간의 몫이다 */
+    readonly owned: boolean;
+}
+
+/** 그 파일을 읽을 수 있으면 부른 이와 판정의 재료를, 읽지 못하면 `undefined` 를 돌려준다 */
+const fileAccess = async (scope: SpaceScope, path: string, by: DriveCaller, config: KernelConfig): Promise<FileAccess | undefined> =>
+{
+    const [caller, roster, placed] = await Promise.all([resolve(by, config), fullRoster(config), placementOf(scope, path, config)]);
+
+    if (caller === undefined || !canReadFile(roster, caller.actor, placed.file, caller.audience))
+    {
+        return undefined;
+    }
+
+    return {
+        caller,
+        roster,
+        spaceId: placed.spaceId,
+        file: placed.file,
+        writable: canEditFile(roster, caller.actor, placed.file, caller.audience),
+        owned: canEditFile(roster, caller.actor, { owner: scope, shares: [] }, caller.audience),
+    };
+};
+
 /** 부른 이가 읽을 수 있는 공간 하나. 공용 공간의 이름은 「공용」이고, 팀과 프로젝트는 그 이름이다 */
 export interface SpaceSummary
 {
@@ -183,22 +242,8 @@ export const listSpaces = async (by: DriveCaller, config: KernelConfig): Promise
         {
             const asked = writable && asks(scope);
 
-            return { scope, name: spaceName(roster, scope), writable: writable && (covers(roster, caller, scope) || asked), ...(asked ? { asks: true as const } : {}) };
+            return { scope, name: spaceName({ teams: roster.teams, projects: roster.rows }, scope), writable: writable && (covers(roster, caller, scope) || asked), ...(asked ? { asks: true as const } : {}) };
         });
-};
-
-/** 공간의 이름. 공용 공간은 「공용」이고, 팀과 프로젝트는 그 이름이다 */
-const spaceName = (roster: Roster & { readonly rows: ReadonlyArray<Project> }, scope: SpaceScope): string =>
-{
-    switch (scope.kind)
-    {
-        case "org":
-            return "공용";
-        case "team":
-            return roster.teams.find((team) => team.id === scope.teamId)?.name ?? scope.teamId;
-        case "project":
-            return roster.rows.find((project) => project.id === scope.projectId)?.name ?? scope.projectId;
-    }
 };
 
 /**
@@ -216,11 +261,29 @@ export const spaceToWiden = async (scope: SpaceScope, by: DriveCaller, config: K
 
     const roster = await fullRoster(config);
 
-    return spaceWriteVerdict(granted.caller.audience, scope, roster) === "ask" ? spaceName(roster, scope) : undefined;
+    return spaceWriteVerdict(granted.caller.audience, scope, roster) === "ask" ? spaceName({ teams: roster.teams, projects: roster.rows }, scope) : undefined;
 };
 
-/** 공간의 지금 파일. 경로 차례이고 내용은 싣지 않는다 */
-export const listSpace = async (scope: SpaceScope, by: DriveCaller, config: KernelConfig): Promise<ReadonlyArray<DriveEntry> | undefined> =>
+/** 공유받은 파일의 표시. 주인 공간과 그 이름, 공유받은 권한이다. 그 파일의 주소는 (주인 공간, 경로)다 */
+export interface SharedMark
+{
+    readonly owner: SpaceScope;
+    readonly name: string;
+    readonly access: ShareAccess;
+}
+
+/** 공간의 목록에 서는 한 줄. 공유받은 파일이면 `shared` 가 붙는다 */
+export interface SpaceEntry extends DriveEntry
+{
+    readonly shared?: SharedMark;
+}
+
+/**
+ * 공간의 지금 파일과 그 공간이 공유받은 파일. 그 공간의 파일이 경로 차례로 먼저 서고, 공유받은 파일이 경로 차례로 뒤에 선다. 내용은 싣지 않는다.
+ *
+ * ⚠ 공유받은 파일은 주인 공간이 사라졌으면 서지 않는다(`liveShares`). 경로가 그 공간의 파일과 겹쳐도 주소가 달라 함께 선다.
+ */
+export const listSpace = async (scope: SpaceScope, by: DriveCaller, config: KernelConfig): Promise<ReadonlyArray<SpaceEntry> | undefined> =>
 {
     if (await access(scope, by, config) === undefined)
     {
@@ -229,38 +292,54 @@ export const listSpace = async (scope: SpaceScope, by: DriveCaller, config: Kern
 
     const space = await config.store.getSpace(config.tenantId, scope);
 
-    return space === undefined ? [] : config.store.listDriveFiles(config.tenantId, space.id);
+    if (space === undefined)
+    {
+        return [];
+    }
+
+    const [own, shared] = await Promise.all([config.store.listDriveFiles(config.tenantId, space.id), config.store.listSharedInto(config.tenantId, space.id)]);
+
+    if (shared.length === 0)
+    {
+        return own;
+    }
+
+    const roster = await fullRoster(config);
+    const live = new Set(liveShares(roster, shared.map((each) => each.share)).map((share) => share.id));
+    const names = { teams: roster.teams, projects: roster.rows };
+
+    return [
+        ...own,
+        ...shared.filter((each) => live.has(each.share.id)).map(({ share, entry }) => ({ ...entry, shared: { owner: share.owner, name: spaceName(names, share.owner), access: share.access } })),
+    ];
 };
 
-/** 파일 하나를 읽은 것. 글 파일이면 그 글(`content`)을, 글이 아니거나 글로 주고받는 상한(1MB)을 넘으면 `null` 을 싣는다 */
+/**
+ * 파일 하나를 읽은 것. 글 파일이면 그 글(`content`)을, 글이 아니거나 글로 주고받는 상한(1MB)을 넘으면 `null` 을 싣는다. 부른 이가 그 파일의 새 판을
+ * 쓸 수 있는지(`writable`)도 싣는다.
+ */
 export interface DriveRead extends DriveEntry
 {
     readonly content: string | null;
+    readonly writable: boolean;
 }
 
-/** 판정을 지났으면 그 공간의 번호를, 읽지 못하면 `undefined` 를 돌려준다 */
-const readableSpace = async (scope: SpaceScope, by: DriveCaller, config: KernelConfig): Promise<string | undefined> =>
-    await access(scope, by, config) === undefined ? undefined : (await config.store.getSpace(config.tenantId, scope))?.id;
-
 /** 판정을 지난 파일 하나의 바이트. 판을 주지 않으면 지금 판이다 */
-const readGranted = async (scope: SpaceScope, path: string, by: DriveCaller, config: KernelConfig, version?: number): Promise<SpaceFileRead | undefined> =>
-{
-    const spaceId = await readableSpace(scope, by, config);
+const readGranted = async (granted: FileAccess | undefined, path: string, config: KernelConfig, version?: number): Promise<SpaceFileRead | undefined> =>
+    granted?.spaceId === undefined ? undefined : readSpaceFile(granted.spaceId, path, config, version);
 
-    return spaceId === undefined ? undefined : readSpaceFile(spaceId, path, config, version);
-};
-
-/** 파일 하나를 읽는다. 판을 주면 그 판이다. 없는 파일 · 지운 판 · 읽지 못하는 공간은 `undefined` 다 */
+/** 파일 하나를 읽는다. 판을 주면 그 판이다. 없는 파일 · 지운 판 · 읽지 못하는 파일은 `undefined` 다 */
 export const readDriveFile = async (scope: SpaceScope, path: string, by: DriveCaller, config: KernelConfig, version?: number): Promise<DriveRead | undefined> =>
 {
-    const read = await readGranted(scope, path, by, config, version);
+    const granted = await fileAccess(scope, path, by, config);
+    const read = await readGranted(granted, path, config, version);
 
-    return read === undefined ? undefined : { ...read.entry, content: textOf(read) };
+    return read === undefined ? undefined : { ...read.entry, content: textOf(read), writable: granted?.writable ?? false };
 };
 
 /** 파일 하나의 바이트 그대로. 사람이 받는 창구(`/api/drive/raw`)가 쓴다 */
 export const readDriveBytes = async (scope: SpaceScope, path: string, by: DriveCaller, config: KernelConfig, version?: number): Promise<SpaceFileRead | undefined> =>
-    readGranted(scope, path, by, config, version);
+    readGranted(await fileAccess(scope, path, by, config), path, config, version);
 
 /**
  * 받는 길. 바이트 저장소가 서명한 주소를 주면(Supabase Storage) 그 주소로 보내고, 아니면(로컬) 바이트를 그대로 준다. 그림처럼 같은 출처에서
@@ -272,7 +351,7 @@ export type DriveDownload =
 
 export const driveDownload = async (scope: SpaceScope, path: string, by: DriveCaller, config: KernelConfig, version?: number): Promise<DriveDownload | undefined> =>
 {
-    const spaceId = await readableSpace(scope, by, config);
+    const spaceId = (await fileAccess(scope, path, by, config))?.spaceId;
 
     if (spaceId === undefined)
     {
@@ -315,13 +394,14 @@ export interface DriveVersion
 
 export const driveFileHistory = async (scope: SpaceScope, path: string, by: DriveCaller, config: KernelConfig): Promise<ReadonlyArray<DriveVersion> | undefined> =>
 {
-    if (await access(scope, by, config) === undefined)
+    const granted = await fileAccess(scope, path, by, config);
+
+    if (granted === undefined)
     {
         return undefined;
     }
 
-    const space = await config.store.getSpace(config.tenantId, scope);
-    const versions = space === undefined ? [] : await config.store.driveFileVersions(config.tenantId, space.id, path);
+    const versions = granted.spaceId === undefined ? [] : await config.store.driveFileVersions(config.tenantId, granted.spaceId, path);
 
     return versions.map(({ body, ...version }) => ({ ...version, size: body === null ? 0 : bodySize(body), mediaType: body === null ? null : bodyMediaType(body, path) }));
 };
@@ -355,25 +435,33 @@ const guessMediaType = (change: DriveChange): string =>
 };
 
 /**
- * 파일 하나를 새 판으로 쓴다. 읽지 못하는 공간은 `undefined`, 읽기만 하는 공간은 `denied`, 지금 대화의 청중보다 넓은 공간은
- * `denied` · `wider`, 쓸 수 없는 경로 · 4MB 를 넘는 내용 · 모양이 아닌 형식은 `invalid` 다.
+ * 파일 하나를 새 판으로 쓴다. 읽지 못하는 파일은 `undefined`, 읽기만 하는 파일은 `denied`, 그 파일을 보는 공간 가운데 지금 대화의 청중보다 넓은
+ * 공간이 있으면 `denied` · `wider`, 쓸 수 없는 경로 · 4MB 를 넘는 내용 · 모양이 아닌 형식은 `invalid` 다.
+ *
+ * ⚠ 「고치기」로 공유받은 이는 있는 파일의 새 판만 쓴다. 지우기는 주인 공간에 쓸 수 있는 이만 하고, 공유받은 이가 주인 공간에 새 파일을 만들려 하면
+ *    그 경로에 지금 파일이 없어 공유가 없으므로 읽지 못하는 파일(`undefined`)이 된다.
  */
 export const writeDriveFile = async (scope: SpaceScope, change: DriveChange, by: DriveCaller, config: KernelConfig, now: Date = new Date()): Promise<DriveWrite | undefined> =>
 {
-    const granted = await access(scope, by, config);
+    const granted = await fileAccess(scope, change.path, by, config);
 
     if (granted === undefined)
     {
         return undefined;
     }
 
-    if (!granted.writable)
+    if (!(change.content === null ? granted.owned : granted.writable))
     {
         return { kind: "denied" };
     }
 
-    // ⚠ 청중은 세션이 선 채널을 보므로, 그 채널이 다른 프로젝트여도 공개 여부를 알 수 있게 명부 전체로 잰다. DM 은 묻는 자리에서 허락받은 호출만 쓴다
-    const verdict = granted.caller.audience === undefined ? "covered" : spaceWriteVerdict(granted.caller.audience, scope, await fullRoster(config));
+    // ⚠ 청중은 세션이 선 채널을 보므로, 그 채널이 다른 프로젝트여도 공개 여부를 알 수 있게 명부 전체로 잰다. DM 은 묻는 자리에서 허락받은 호출만 쓴다.
+    //    공유한 파일은 그 파일을 보는 공간(주인 공간과 공유받은 공간) 모두가 지금 대화보다 넓지 않아야 쓴다
+    const verdict = granted.caller.audience === undefined
+        ? "covered"
+        : granted.file.shares.length === 0
+            ? spaceWriteVerdict(granted.caller.audience, scope, granted.roster)
+            : audienceCoversFile(granted.caller.audience, granted.file, granted.roster) ? "covered" : "wider";
 
     if (verdict === "wider" || (verdict === "ask" && granted.caller.approved !== true))
     {
