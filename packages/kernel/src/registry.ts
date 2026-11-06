@@ -7,6 +7,7 @@ import { speakerOf, type Attachment, type ChannelInbound, type Decision, type Pl
 import { seatOf, seesSeat } from "./access";
 import { type KernelConfig, type KernelMode } from "./config";
 import type { RunContext } from "./run";
+import { seatPlaces } from "./seats";
 import { notifyApps } from "./webhooks";
 import { workspacePath } from "./workspace";
 
@@ -144,9 +145,21 @@ export const sdkVersion = (root: string): string =>
     return typeof manifest === "object" && manifest !== null && "version" in manifest && typeof manifest.version === "string" ? manifest.version : "unknown";
 };
 
-/** 세션의 작업 폴더. 인스턴스로 연 세션은 그 인스턴스의 홈 폴더에서, 아니면 세션마다 펼친 임시 폴더에서 일한다 */
-export const placesOf = async (config: KernelConfig, record: Pick<SessionRecord, "id" | "instanceId">): Promise<Places> =>
+/**
+ * 세션의 작업 폴더. 배포의 세션은 그 자리(머리의 `seat`)의 작업 폴더에서(`seats.ts`), 자리를 나누기 전에 연 배포의 세션은 그 배포의 옛 홈 폴더에서,
+ * 배포 없는 세션은 세션마다 펼친 임시 폴더에서 일한다.
+ *
+ * ⚠ 옛 세션을 자리로 옮기지 않는다. SDK 가 대화 기록을 작업 폴더의 경로마다 적어서 폴더를 바꾸면 `resume` 이 끊긴다.
+ */
+export const placesOf = async (config: KernelConfig, record: Pick<SessionRecord, "id" | "instanceId" | "header">): Promise<Places> =>
 {
+    const seat = record.instanceId === undefined || record.header.seat === undefined ? undefined : seatPlaces(record.header.seat);
+
+    if (seat !== undefined)
+    {
+        return { cwd: seat.work, root: config.root };
+    }
+
     const instance = record.instanceId === undefined ? undefined : await config.store.getInstance(config.tenantId, record.instanceId);
 
     return { cwd: instance?.home ?? workspacePath(record.id), root: config.root };

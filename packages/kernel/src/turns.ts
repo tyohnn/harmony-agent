@@ -16,6 +16,7 @@ import { definitionOptions } from "./instances";
 import { memoryPrompt } from "./memory-context";
 import { runReal } from "./real";
 import { seatKey } from "./runner/host";
+import { prepareSeat } from "./seats";
 import { openRecorder, recordedTurn } from "./recordings";
 import { briefingFor } from "./channel-briefing";
 import { wakeOnNotes } from "./channel-session";
@@ -190,6 +191,13 @@ const runTurn = (session: LiveSession, config: KernelConfig, sent: PreparedMessa
             prepareWorkspace(config.root, session.id);
         }
 
+        const seat = seatKey(session.id, instance?.record.id, session.seat);
+
+        if (instance !== undefined)
+        {
+            prepareSeat(config.root, seat);
+        }
+
         const resume = sdkSessionOf(session);
         const apps = await listApps(config);
         const turnApps = await appTurn(apps, session.id, context, await withSessionCredentials(session.id, config));
@@ -232,7 +240,7 @@ const runTurn = (session: LiveSession, config: KernelConfig, sent: PreparedMessa
                 ...(plugins.length === 0 ? {} : { plugins }),
                 ...(briefing === undefined ? {} : { briefing: briefing.text }),
                 ...(gate === undefined ? {} : { widening: gate }),
-                seat: seatKey(session.id, instance?.record.id, session.seat),
+                seat,
                 onInterrupt: (interrupt) =>
                 {
                     handle.interrupt = async () =>
@@ -332,13 +340,20 @@ const openSession = async (prompt: string, config: KernelConfig, options: StartO
     const { environmentId, computer } = await sessionSetting(config, options.instanceId);
     const { channel, run, ...bindings } = options;
     const person = run === true ? undefined : personOf(config);
+    // ⚠ 배포의 세션은 그 자리(배포 × 채널 · DM)의 작업 폴더에서 일한다. 자리는 세션을 적기 전에 그 세션이 설 자리로 정해 머리에 남긴다(`seats.ts`)
+    const opened = person === undefined ? {} : { openedBy: person.userId };
+    const seatName = bindings.instanceId === undefined ? undefined : seatKey(id, bindings.instanceId, await seatOf({ ...bindings, ...opened, header: { ...header, ...(channel === undefined ? {} : { channel }) } }, config));
     // ⚠ 사람이 연 세션에는 연 사람을 적는다. 사람 없이 연 세션(일정 · 웹훅 · 앱 이벤트 · 채널 세션)과 배포의 실행(「지금 실행」)에는 없다
-    const record = await config.store.createSession({ id, tenantId: config.tenantId, header: { ...header, mode: config.mode, ...(channel === undefined ? {} : { channel }), ...(computer === undefined ? {} : { computer }) }, createdAt: now.toISOString(), ...bindings, environmentId, ...(person === undefined ? {} : { openedBy: person.userId }) });
+    const record = await config.store.createSession({ id, tenantId: config.tenantId, header: { ...header, mode: config.mode, ...(channel === undefined ? {} : { channel }), ...(computer === undefined ? {} : { computer }), ...(seatName === undefined ? {} : { seat: seatName }) }, createdAt: now.toISOString(), ...bindings, environmentId, ...opened });
     const [places, instance, seat] = await Promise.all([placesOf(config, record), bindingOf(config, record), seatOf(record, config)]);
 
     if (record.instanceId === undefined)
     {
         prepareWorkspace(config.root, id);
+    }
+    else if (seatName !== undefined)
+    {
+        prepareSeat(config.root, seatName);
     }
 
     const session: LiveSession = {
