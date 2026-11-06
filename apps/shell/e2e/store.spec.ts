@@ -21,9 +21,9 @@ test("스토어의 커넥터 탭에 기본 카탈로그가 svgl 로고와 함께
 
     await notion.getByRole("link").click();
     await expect(page.getByRole("heading", { name: "노션" })).toBeVisible();
-    await page.getByRole("button", { name: "조직에 설치" }).click();
+    await page.getByRole("button", { name: "조직에 설치하기" }).click();
 
-    await expect(page.getByText("이 조직에 설치했어요.")).toBeVisible();
+    await expect(page.getByRole("region", { name: "연결" })).toBeVisible();
     await page.getByRole("button", { name: "노션 API 키 넣기" }).click();
     await page.getByRole("textbox", { name: "API 키" }).fill("ntn_e2e_key");
     await page.getByRole("button", { name: "저장" }).click();
@@ -44,8 +44,8 @@ test("수파베이스는 설치할 때 프로젝트 ref 를 받아 설치 주소
     await page.goto("/apps/store/connectors/supabase");
 
     await page.getByLabel("프로젝트 ref (선택)").fill("abc123");
-    await page.getByRole("button", { name: "조직에 설치" }).click();
-    await expect(page.getByText("이 조직에 설치했어요.")).toBeVisible();
+    await page.getByRole("button", { name: "조직에 설치하기" }).click();
+    await expect(page.getByRole("region", { name: "연결" })).toBeVisible();
 
     const app = await (await page.request.get("/api/apps/supabase")).json() as { server: { url: string } };
 
@@ -62,12 +62,12 @@ test("설치한 커넥터에 다른 계정을 연결하면 연결마다 이름�
     }
 
     await page.goto("/apps/store/connectors/linear");
-    await page.getByRole("button", { name: "조직에 설치" }).click();
-    await expect(page.getByText("이 조직에 설치했어요.")).toBeVisible();
+    await page.getByRole("button", { name: "조직에 설치하기" }).click();
+    await expect(page.getByRole("region", { name: "연결" })).toBeVisible();
 
     await page.getByRole("button", { name: "다른 계정 연결하기" }).click();
     await page.getByLabel("연결 이름").fill("개인");
-    await page.getByRole("button", { name: "연결 더하기" }).click();
+    await page.getByRole("button", { name: "연결하기", exact: true }).click();
 
     const connections = page.getByRole("region", { name: "연결" });
 
@@ -83,7 +83,7 @@ test("설치한 커넥터에 다른 계정을 연결하면 연결마다 이름�
 
     await connections.getByRole("button", { name: "이름 바꾸기" }).nth(1).click();
     await page.getByRole("textbox", { name: "개인 연결 이름" }).fill("개인 계정");
-    await page.getByRole("button", { name: "저장" }).click();
+    await page.getByRole("button", { name: "저장하기" }).click();
     await expect(connections.getByRole("heading", { name: "개인 계정" })).toBeVisible();
 
     const renamed = await (await page.request.get(`/api/apps/${second?.id ?? ""}`)).json() as { id: string; name: string };

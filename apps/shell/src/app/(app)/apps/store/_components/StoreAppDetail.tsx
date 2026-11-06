@@ -65,14 +65,15 @@ function Install({ row, onDone }: { readonly row: StoreAppView; readonly onDone:
     return (
         <section aria-label="설치" className="flex flex-col gap-4">
             {updating
-                ? <p className="text-[length:var(--ui-text-sm)]">새 판이 나왔어요.{row.installed !== undefined && row.installed.addedPermissions.length > 0 ? " 새로 청하는 권한을 허용하면 바뀌어요." : ""}</p>
+                && row.installed !== undefined && row.installed.addedPermissions.length > 0
+                ? <p className="text-[length:var(--ui-text-sm)]">새 권한이 있어요. 허용하면 업데이트할 수 있어요.</p>
                 : null}
             {requested.length === 0
-                ? <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">이 앱은 우리 쪽 권한을 청하지 않아요.</p>
+                ? null
                 : <AppConsent items={consentItems({ permissions: requested }, undefined, "install")} chosen={chosen} disabled={saving} onToggle={(permission, on) => setChosen((current) => toggled(current, permission, on))} />}
             {updating ? null : <ShareConversations checked={share} disabled={saving} onChange={setShare} />}
             {error === null ? null : <p role="alert" className="text-[length:var(--ui-text-sm)] text-destructive">{error}</p>}
-            <div><Button disabled={saving} onClick={install}>{updating ? "업데이트" : "조직에 설치"}</Button></div>
+            <div><Button disabled={saving} onClick={install}>{updating ? "업데이트하기" : "조직에 설치하기"}</Button></div>
         </section>
     );
 }
@@ -96,7 +97,7 @@ export function StoreAppDetail({ params }: { readonly params: Promise<{ slug: st
 
     if (row === undefined)
     {
-        return <ScreenFrame title="앱"><p role="alert" className="text-destructive">스토어에서 앱을 찾지 못했어요.</p></ScreenFrame>;
+        return <ScreenFrame title="앱"><p role="alert" className="text-destructive">이 앱을 찾을 수 없어요.</p></ScreenFrame>;
     }
 
     const { read: app } = row;
@@ -107,9 +108,9 @@ export function StoreAppDetail({ params }: { readonly params: Promise<{ slug: st
                 <LogoTile name={app.displayName} src={logoSrc(row.logo)} />
                 <span>{row.publisherName}</span>
                 <span aria-hidden>·</span>
-                <span>판 {app.version}</span>
+                <span>버전 {app.version}</span>
                 <span aria-hidden>·</span>
-                <span>설치 {row.installs}곳</span>
+                <span>{row.installs}곳에 설치됨</span>
                 {row.installed === undefined ? null : row.installed.outdated ? <Badge variant="outline">업데이트 있음</Badge> : <Badge variant="secondary">설치됨</Badge>}
             </div>
             {app.description === undefined ? null : <p>{app.description}</p>}
@@ -117,7 +118,6 @@ export function StoreAppDetail({ params }: { readonly params: Promise<{ slug: st
             {row.installed !== undefined && !row.installed.outdated
                 ? (
                     <section aria-label="연결" className="flex flex-col gap-3">
-                        <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">이 조직에 설치했어요.</p>
                         <AppConnection appId={row.listing.slug} appName={app.displayName} />
                         <div className="flex gap-2">
                             <Button render={<Link href={paths.openApp(row.listing.slug)} />}>앱 열기</Button>
@@ -129,8 +129,8 @@ export function StoreAppDetail({ params }: { readonly params: Promise<{ slug: st
             {app.prompts.length === 0
                 ? null
                 : (
-                    <section aria-label="해 볼 말" className="flex flex-col gap-2">
-                        <h2 className="font-medium">해 볼 말</h2>
+                    <section aria-labelledby="app-prompts" className="flex flex-col gap-2">
+                        <h2 id="app-prompts" className="font-medium">해 볼 말</h2>
                         <ul className="flex flex-col gap-1 text-[length:var(--ui-text-sm)]">{app.prompts.map((prompt) => <li key={prompt}>「{prompt}」</li>)}</ul>
                     </section>
                 )}
@@ -143,10 +143,10 @@ export function StoreAppDetail({ params }: { readonly params: Promise<{ slug: st
                     </section>
                 )}
             <Card className="gap-2 px-4 py-4 text-[length:var(--ui-text-sm)]">
-                <span className="text-muted-foreground">서버 주소</span>
+                <span className="text-muted-foreground">연결 주소</span>
                 <code className="break-all">{app.server.url}</code>
-                {app.privacyPolicyUrl === undefined ? null : <a href={app.privacyPolicyUrl} target="_blank" rel="noreferrer" className="underline-offset-4 hover:underline">처리방침</a>}
-                {app.supportEmail === undefined ? null : <span>지원 {app.supportEmail}</span>}
+                {app.privacyPolicyUrl === undefined ? null : <a href={app.privacyPolicyUrl} target="_blank" rel="noreferrer" className="underline-offset-4 hover:underline">개인정보 처리방침</a>}
+                {app.supportEmail === undefined ? null : <span>문의 {app.supportEmail}</span>}
             </Card>
         </ScreenFrame>
     );

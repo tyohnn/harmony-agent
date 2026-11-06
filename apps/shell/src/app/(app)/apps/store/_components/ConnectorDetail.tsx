@@ -36,17 +36,16 @@ function ToolList({ row }: { readonly row: StoreConnectorRow })
 
     if (scan === undefined || !scan.listed)
     {
-        return <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">{scan?.auth === "oauth" ? "로그인한 뒤에 도구를 볼 수 있어요." : "아직 도구 목록을 읽지 않았어요."}</p>;
+        return <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">{scan?.auth === "oauth" ? "로그인한 뒤에 도구를 볼 수 있어요." : "아직 볼 수 있는 도구가 없어요."}</p>;
     }
 
     return (
-        <ul aria-label="도구" className="flex flex-col gap-1">
+        <ul className="flex flex-col gap-1">
             {scan.tools.map((tool) => (
                 <li key={tool.name} className="flex items-center gap-2 text-[length:var(--ui-text-sm)]">
                     <span className="font-medium">{tool.title ?? tool.name}</span>
-                    <code className="text-muted-foreground">{tool.name}</code>
                     {tool.annotations?.readOnlyHint === true ? <Badge variant="outline">읽기</Badge> : <Badge variant="outline">쓰기</Badge>}
-                    {tool.widget ? <Badge variant="secondary">화면</Badge> : null}
+                    {tool.widget ? <Badge variant="secondary">화면 있음</Badge> : null}
                 </li>
             ))}
         </ul>
@@ -54,7 +53,7 @@ function ToolList({ row }: { readonly row: StoreConnectorRow })
 }
 
 /** 설치하기와 연결 더하기가 함께 쓰는 폼. `another` 면 연결 이름을 받아 같은 커넥터의 연결을 하나 더 세운다 */
-function Installer({ row, another = false, onInstalled }: { readonly row: StoreConnectorRow; readonly another?: boolean; readonly onInstalled: () => void })
+function Installer({ row, another = false, onInstalled, onClose }: { readonly row: StoreConnectorRow; readonly another?: boolean; readonly onInstalled: () => void; readonly onClose?: () => void })
 {
     const [label, setLabel] = useState("");
     const requested: ReadonlyArray<AppPermission> = row.scan?.events === true ? ["agent.wake"] : [];
@@ -103,7 +102,10 @@ function Installer({ row, another = false, onInstalled }: { readonly row: StoreC
                 ? null
                 : <AppConsent items={consentItems({ permissions: requested }, undefined, "install")} chosen={chosen} disabled={saving} onToggle={(permission, on) => setChosen((current) => toggled(current, permission, on))} />}
             {error === null ? null : <p role="alert" className="text-[length:var(--ui-text-sm)] text-destructive">{error}</p>}
-            <div><Button disabled={saving || (another && label.trim() === "")} onClick={install}>{another ? "연결 더하기" : "조직에 설치"}</Button></div>
+            <div className="flex gap-2">
+                <Button disabled={saving || (another && label.trim() === "")} onClick={install}>{another ? "연결하기" : "조직에 설치하기"}</Button>
+                {onClose === undefined ? null : <Button variant="ghost" disabled={saving} onClick={onClose}>닫기</Button>}
+            </div>
         </section>
     );
 }
@@ -149,7 +151,7 @@ function ConnectionName({ appId, name, onRenamed }: { readonly appId: string; re
         <div className="flex flex-col gap-2">
             <div className="flex items-center gap-2">
                 <Input aria-label={`${name} 연결 이름`} value={draft} onChange={(event) => setDraft(event.target.value)} className="max-w-xs" autoFocus />
-                <Button size="sm" disabled={saving || draft.trim() === ""} onClick={save}>저장</Button>
+                <Button size="sm" disabled={saving || draft.trim() === ""} onClick={save}>저장하기</Button>
                 <Button size="sm" variant="ghost" disabled={saving} onClick={() => setDraft(null)}>닫기</Button>
             </div>
             {error === null ? null : <p role="alert" className="text-[length:var(--ui-text-sm)] text-destructive">{error}</p>}
@@ -165,7 +167,6 @@ function Connections({ row, onChanged }: { readonly row: StoreConnectorRow; read
 
     return (
         <section aria-label="연결" className="flex flex-col gap-3">
-            <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">이 조직에 설치했어요. 연결하면 에이전트가 이 서비스를 써요.</p>
             {connections.map(({ appId, label }) =>
             {
                 const name = label ?? connector.name;
@@ -178,7 +179,7 @@ function Connections({ row, onChanged }: { readonly row: StoreConnectorRow; read
                 );
             })}
             {adding
-                ? <Installer row={row} another onInstalled={() => { setAdding(false); onChanged(); }} />
+                ? <Installer row={row} another onInstalled={() => { setAdding(false); onChanged(); }} onClose={() => setAdding(false)} />
                 : <div><Button variant="outline" onClick={() => setAdding(true)}>다른 계정 연결하기</Button></div>}
             <Link href={paths.apps()} className="text-[length:var(--ui-text-sm)] underline-offset-4 hover:underline">설치한 앱에서 보기</Link>
         </section>
@@ -221,18 +222,18 @@ export function ConnectorDetail({ params }: { readonly params: Promise<{ slug: s
             </div>
             {connector.description === undefined ? null : <p>{connector.description}</p>}
             <Card className="gap-3 px-4 py-4">
-                <span className="text-[length:var(--ui-text-sm)] text-muted-foreground">서버 주소</span>
+                <span className="text-[length:var(--ui-text-sm)] text-muted-foreground">연결 주소</span>
                 <code className="break-all text-[length:var(--ui-text-sm)]">{connector.url}</code>
                 {connector.docsUrl === undefined
                     ? null
                     : <a href={connector.docsUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[length:var(--ui-text-sm)] underline-offset-4 hover:underline">서비스 문서<ExternalLink className="size-3.5" aria-hidden /></a>}
             </Card>
             {row.installed ? <Connections row={row} onChanged={load} /> : <Installer row={row} onInstalled={load} />}
-            <section aria-label="도구 목록" className="flex flex-col gap-2">
-                <h2 className="font-medium">도구</h2>
+            <section aria-labelledby="connector-tools" className="flex flex-col gap-2">
+                <h2 id="connector-tools" className="font-medium">도구</h2>
                 <ToolList row={row} />
                 {row.mine && (row.scan?.issues.length ?? 0) > 0
-                    ? <ul aria-label="스캔이 든 것" className="flex flex-col gap-1 text-[length:var(--ui-text-sm)] text-muted-foreground">{row.scan?.issues.map((issue, index) => <li key={index}>{issueText(issue)}</li>)}</ul>
+                    ? <ul aria-label="확인할 것" className="flex flex-col gap-1 text-[length:var(--ui-text-sm)] text-muted-foreground">{row.scan?.issues.map((issue, index) => <li key={index}>{issueText(issue)}</li>)}</ul>
                     : null}
             </section>
         </ScreenFrame>

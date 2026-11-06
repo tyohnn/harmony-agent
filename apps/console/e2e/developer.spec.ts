@@ -127,8 +127,8 @@ test("개발자가 콘솔에서 묶음을 올려 내고, 심사자가 승인해 
     await listed.getByRole("link").click();
     await expect(page.getByRole("region", { name: "스킬" })).toContainText("tidy");
     await page.getByRole("switch", { name: "개발자에게 대화 보여 주기" }).click();
-    await page.getByRole("button", { name: "조직에 설치" }).click();
-    await expect(page.getByText("이 조직에 설치했어요.")).toBeVisible();
+    await page.getByRole("button", { name: "조직에 설치하기" }).click();
+    await expect(page.getByRole("region", { name: "연결" })).toBeVisible();
 
     await page.goto(`/apps/${appId}`);
 
@@ -220,9 +220,9 @@ test("개발자가 본보기 앱의 주소로 커넥터를 등록해 도메인�
 
     await page.locator(`[data-connector="${slug}"]`).getByRole("link", { name: "할 일 카드" }).click();
     await expect(page).toHaveURL(`${SHELL_URL}/apps/store/connectors/${slug}`);
-    await expect(page.getByRole("list", { name: "도구" })).toContainText("list_cards");
-    await page.getByRole("button", { name: "조직에 설치" }).click();
-    await expect(page.getByText("이 조직에 설치했어요.")).toBeVisible();
+    await expect(page.getByRole("region", { name: "도구" })).toContainText("할 일 카드 보기");
+    await page.getByRole("button", { name: "조직에 설치하기" }).click();
+    await expect(page.getByRole("region", { name: "연결" })).toBeVisible();
 
     await page.goto(`${SHELL_URL}/apps`);
     await expect(page.locator(`[data-app="${slug}"]`)).toContainText("할 일 카드");
