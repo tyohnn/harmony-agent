@@ -35,12 +35,12 @@ export const POST = asPerson(async (request, _context: unknown, kernel): Promise
         case "resolved":
             return Response.json({ kind: "resolved", written: resolved.written });
         case "missing":
-            return Response.json({ error: "이미 고른 제안이에요. 파일을 다시 열어 주세요." }, { status: 404 });
+            return Response.json({ error: "이 제안을 찾지 못했어요. 이미 고른 제안일 수 있어요. 파일 목록을 다시 열어 확인해 주세요." }, { status: 404 });
         case "denied":
             return Response.json({ error: "조직 소유자만 에이전트의 메모리를 받아들이거나 거절할 수 있어요." }, { status: 403 });
         case "invalid":
-            return Response.json({ error: "제안한 내용이 메모리 파일의 규칙에 맞지 않아요. 거절하거나 고친 뒤에 다시 해 주세요." }, { status: 400 });
+            return Response.json({ error: "제안한 내용이 메모리 파일의 규칙에 맞지 않아요. 거절해 주세요." }, { status: 400 });
         case "conflict":
-            return Response.json({ error: "제안한 뒤에 그 파일이 바뀌었어요. 거절한 뒤 새로 정리되길 기다려 주세요." }, { status: 409 });
+            return Response.json({ error: "제안한 뒤에 그 파일이 바뀌었어요. 거절해 주세요. 새 대화가 쌓이면 다시 제안돼요." }, { status: 409 });
     }
 });
