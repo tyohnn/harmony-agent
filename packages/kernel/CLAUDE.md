@@ -9,7 +9,7 @@ Agent SDK 어댑터입니다. 실물 세션과 녹취 재생이 같은 사건(`@
 | `auth/local.ts` · `password.ts` | 로컬 어댑터: 장부의 계정 · scrypt 해시 · HMAC 으로 서명한 httpOnly 세션 쿠키(7일). 비밀은 `AUTH_SECRET`, 개발에서만 `.sessions/auth.key` |
 | `auth/supabase.ts` | Supabase 어댑터: `@supabase/ssr` 의 세션 쿠키(`sb-<ref>-auth-token`, 나뉜 쿠키 · `base64-`)의 접근 토큰을 JWKS 로 확인한다(ES256 · RS256 · `iss` · `aud` · `role` · `exp` · `sub`). 원격에는 붙지 않고 단위 테스트로 잰다 |
 | `auth/gate.ts` | 인증 포트와 관문. 어댑터 고르기(`AUTH_ADAPTER`, Vercel 에서는 로컬 어댑터를 켜지 않는다) · 세션 → 조직 소속(`gate`, 도메인의 `admit`) · 조직 바꾸기(`chooseTenant`) · 조직 쿠키(`orgCookie`) · 세션의 사람과 이메일(`whoIs`, 아직 조직이 없는 길이 쓴다) · 들어가기와 나가기 · 서버가 뜰 때의 준비(`prepareAuth`) |
-| `auth/seed.ts` | 로컬 어댑터의 시드: Playground · 이웃 조직과 나 · 동료(Playground 의 구성원, 12b) · 이웃 계정(비밀번호는 로컬 개발용). 조직은 소유자의 차례에 `foundTenant` 로 세운다 |
+| `auth/seed.ts` | 로컬 어댑터의 시드: Playground · 이웃 조직과 김지수(나) · 이서연(동료, Playground 의 구성원, 12b) · 박민준(이웃) 계정(비밀번호는 로컬 개발용). 조직은 소유자의 차례에 `foundTenant` 로 세운다. 다시 세우면 번호가 같은 계정과 구성원의 이름을 시드대로 고친다 |
 | `auth/invite.ts` | 초대 링크에서 계정을 만들고 참여하기(`signUpForInvitation`, 12c, 로컬 어댑터만). 초대받은 이메일 그대로 계정을 세우고 세션 · 조직 쿠키를 함께 돌려준다. 그 이메일의 계정이 있으면 만들지 않는다 |
 | `organizations.ts` | 조직 만들기 · 초대 · 구성원 빼기와 역할(12c). 조직이 처음 설 때 필요한 것(조직 · 소유자 · 기본 환경, `foundTenant`) · 조직 만들기 · 구성원 화면(`membersPage`) · 초대(토큰은 한 번만 돌려주고 SHA-256 해시만 적는다) · 링크의 미리 보기 · 받기 · 취소 · 빼기와 역할(`changeMember`). 판정은 도메인의 `organization.ts` |
 | `access.ts` | 보는 판정의 재료(12b): 조직의 명부(`rosterOf`) · 세션이 선 자리(`seatOf`: 스레드의 채널 · 채널 세션의 채널 · 옛 프로젝트의 채널) · 그 세션의 청중(`audienceOfSession`) · 시스템 도구와 드라이브 API 가 쓰는 세션의 범위(`rangeOfSession`) · 볼 수 있는 세션만 남기기(`visibleRecords`) |
