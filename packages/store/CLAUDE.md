@@ -8,14 +8,14 @@
 | `postgres-store.ts` | Postgres 장부(Supabase 의 `os` 스키마). RLS 는 모두 거절이라 이 서버만 읽고, 모든 질의가 `tenant_id` 로 좁힌다 |
 | `postgres-db.ts` | 풀 도구(`rows` · `transaction` · `iso`)와 사람이나 배포를 가리키는 두 칸(`user_id` · `instance_id`)의 변환 |
 | `postgres-projects.ts` · `postgres-teams.ts` · `postgres-drive.ts` | 표의 묶음. 프로젝트와 그 참여, 조직의 사람과 팀, 드라이브의 공간 · 파일 · 판(바이트 대신 자리 · 파일 번호, `20261105970000`. 옮기기 전의 줄은 글을 들고, 판의 줄은 「글 → 자리」만 고친다) |
-| `postgres-drive-shares.ts` | 드라이브 파일의 공유(`os.drive_share`, `20261105980000`). 외래 키 (file_id, tenant_id, space_id)가 주인 공간의 지금 파일을 가리켜 파일을 지우면 공유도 빠지고, 공유받는 공간 · 팀 · 프로젝트를 지워도 함께 지워진다. 다시 공유하면 유일 제약에 걸려 권한 · 공유한 사람 · 바꾼 때만 바꾼다. 읽는 질의는 지금 파일과 두 공간을 이어 경로와 범위를 싣는다 |
+| `postgres-drive-shares.ts` | 드라이브 파일의 공유(`os.drive_share`, `20261105990000`). 외래 키 (file_id, tenant_id, space_id)가 주인 공간의 지금 파일을 가리켜 파일을 지우면 공유도 빠지고, 공유받는 공간 · 팀 · 프로젝트를 지워도 함께 지워진다. 다시 공유하면 유일 제약에 걸려 권한 · 공유한 사람 · 바꾼 때만 바꾼다. 읽는 질의는 지금 파일과 두 공간을 이어 경로와 범위를 싣는다 |
 | `bytes-local.ts` · `bytes-supabase.ts` · `bytes-choose.ts` | 바이트 저장소의 어댑터 둘(파일 시스템 · Supabase Storage REST, 서버 열쇠는 `sb_secret_` 면 `apikey` 머리에만)과 고르기(`chooseByteStore`: `DRIVE_BYTES` · `SUPABASE_URL` · `SUPABASE_SECRET_KEY` · `DRIVE_BUCKET`, Vercel 에서는 로컬을 켜지 않고 프로덕션은 적어야 켠다, 고르지 못하면 닫힌 저장소) |
 | `postgres-templates.ts` | 팀 템플릿과 그 버전(덧붙이기만 한다), 팀이 도는 템플릿. 승인자와 팀원의 배포는 jsonb 라 그 테넌트의 사람 · 배포인지는 적는 질의가 지킨다 |
 | `postgres-channels.ts` | 채널 메시지(덧붙이기만 한다). 세션의 스레드 뿌리(`thread_id`)는 `postgres-store.ts` 가 읽고, (스레드, 배포)마다 세션 하나를 부분 유일 색인이 지킨다 |
 | `postgres-instances.ts` | 배포의 질의: 고용 · 상태 · 실행 기록 · 웹훅 비밀. 같은 예약 시각과 같은 웹훅 사건 번호는 부분 유일 색인이 한 번만 받는다 |
 | `postgres-app-subscriptions.ts` | 앱 이벤트 구독(8b). 앱 하나 · 배포 하나에 하나라서 다시 세우면 유일 제약에 걸려 번호를 두고 칸만 바꾼다 |
 | `postgres-app-access.ts` | 앱의 동의 · 앱이 한 일(덧붙이기만 한다) · 받은편지함 · 앱의 다시 깨우기(9단계). 다시 깨우기는 `status = 'pending'` 인 행만 끝내 깨우는 쪽이 둘이어도 하나만 받는다 |
-| `postgres-app-credentials.ts` | 앱의 자격 증명 금고(7b-2). (테넌트, 앱, 주인)이 기본 키이고(`20261105980000`, 지난 줄은 `org`), 봉인한 글은 받은 그대로 적고 돌려준다. 잠금은 트랜잭션 하나의 advisory lock(`hashtextextended`, `lock_timeout` 15초)이라 함수가 여럿이어도 하나씩 들인다 |
+| `postgres-app-credentials.ts` | 앱의 자격 증명 금고(7b-2). (테넌트, 앱, 주인)이 기본 키이고(`20261105990000`, 지난 줄은 `org`), 봉인한 글은 받은 그대로 적고 돌려준다. 잠금은 트랜잭션 하나의 advisory lock(`hashtextextended`, `lock_timeout` 15초)이라 함수가 여럿이어도 하나씩 들인다 |
 | `postgres-app-installations.ts` | 설치한 앱(`os.app_installation`, `20261105900300`). (테넌트, 앱)이 기본 키이고 매니페스트는 jsonb 그대로다. 다시 설치하면 처음 설치한 때를 둔다 |
 | `postgres-identity.ts` | 조직을 가리지 않는 읽기(12단계): 조직 모두 · 사람의 소속 · 줄의 조직(배포 · 구독) · 로컬 어댑터의 계정(`os.local_account`). 이 파일의 질의만 `tenant_id` 로 좁히지 않고, uuid 꼴이 아닌 번호는 묻지 않는다 |
 | `postgres-membership.ts` | 구성원 빼기 · 역할과 초대(12c, `20261105960000`). 뺀 사람은 행을 지우지 않고 `removed_at` 을 적는다(남긴 메시지 · 끝낸 스레드가 그 행을 가리킨다). 팀원 · 프로젝트의 초대를 지우고 진행 담당을 비우는 일까지 트랜잭션 하나다. 초대의 받기 · 취소는 `accepted_at is null` 인 행만 고치고, 토큰의 해시로 찾기만 조직으로 좁히지 않는다 |

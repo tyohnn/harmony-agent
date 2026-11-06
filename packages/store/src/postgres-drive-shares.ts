@@ -4,7 +4,7 @@ import { toEntry, toScope } from "./postgres-drive";
 import { iso, type Database } from "./postgres-db";
 
 /**
- * Postgres 장부의 드라이브 파일 공유(`os.drive_share`, `20261105980000`).
+ * Postgres 장부의 드라이브 파일 공유(`os.drive_share`, `20261105990000`).
  *
  * ⚠ 공유는 주인 공간의 지금 파일을 외래 키 (file_id, tenant_id, space_id)로 가리킨다. 파일을 지우면 공유가 함께 빠지므로 읽는 질의는 지금 파일과
  *    두 공간을 늘 함께 잇는다.
