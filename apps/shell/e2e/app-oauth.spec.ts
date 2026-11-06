@@ -11,7 +11,7 @@ import { SAMPLE_APP_URL } from "./ports";
  *    끝난 뒤에 돈다(`playwright.config.ts`). 끝에 열린 자리로 되돌려 둔다.
  * ⚠ 재생은 모델 길로 앱 서버를 부르지 않는다. 녹취의 도구 호출이 서고, 화면 길(화면 틀 · 화면의 도구)이 금고의 토큰으로 지켜지는 자리를 지난다.
  *    모델 길의 머리는 커널 테스트가 잰다.
- * ⚠ 두 테스트가 같은 앱 번호를 다른 자리로 다시 설치하므로 차례대로 돈다.
+ * ⚠ 테스트들이 같은 앱 번호를 다른 자리로 다시 설치하므로 차례대로 돈다.
  * ⚠ 화면 안에서는 연결하지 않는다. 이 세션은 「나」가 연 세션이라 화면이 「내 연결」로 가는 길을 세우고, 거기서 맺은 연결은 「나」의 대화에만 쓰인다.
  *    설치한 앱 카드의 조직 전체 연결과 비공개 팀의 연결은 따로다(`docs/decisions/2026-11-05-앱의-자격-증명은-청중을-따르고-에이전트는-로그인-대신-신원을-제시한다.md`).
  */
@@ -304,6 +304,74 @@ test.describe("앱 연결", () =>
             await request.delete(`/api/apps/case-records/agents?deployment=${deployment.id}`);
             await request.post(`/api/deployments/${deployment.id}/archive`);
             await request.delete("/api/apps/case-records");
+        }
+    });
+
+    test("범위가 모자란 연결은 그 도구만 막히고 같은 연결의 다른 도구는 그대로 불리며, 「권한 더 받기」로 범위를 받으면 막힌 도구가 다시 불린다", async ({ page, request }) =>
+    {
+        expect((await request.post("/api/apps", { data: MIXED })).status()).toBe(201);
+        await request.delete("/api/apps/sample-todo/oauth");
+        await request.delete("/api/apps/sample-todo/oauth?holder=me");
+
+        const mine = page.getByRole("list", { name: "앱 연결" }).locator('[data-app="sample-todo"]');
+
+        try
+        {
+            // 「내 연결」에서 보기만 허락해 cards.read 만 받는다
+            await page.goto("/apps/connections");
+            await mine.getByRole("button", { name: "할 일 카드 연결하기", exact: true }).click();
+            await expect(page.getByRole("heading", { name: "할 일 카드에 연결할까요?" })).toBeVisible();
+            await page.getByRole("button", { name: "보기만 허락" }).click();
+            await expect(page).toHaveURL(/\/apps\/connections\?app-connect=sample-todo%3Aconnected$/);
+            await expect(mine.locator('[data-slot="app-connection"]')).toContainText("연결됨");
+
+            await send(page, PROMPT);
+            await idle(page);
+            await expect(widgets(page)).toHaveCount(2);
+
+            const board = widgets(page).nth(0);
+            const boardView = viewOf(board);
+            const connect = board.locator('[data-slot="app-widget-connect"]');
+            const before = (await stats(request)).authorized.complete_card ?? 0;
+
+            // cards.write 를 적은 도구(끝내기)는 앱에 보내지 않고, 연결은 연결됨 그대로 권한 더 받기로 가는 길이 선다
+            await boardView.getByRole("listitem").filter({ hasText: "우유 사기" }).getByRole("button", { name: "끝내기" }).click();
+            await expect(boardView.getByRole("status")).toHaveText("카드를 끝내지 못했어요.");
+            expect((await stats(request)).authorized.complete_card ?? 0).toBe(before);
+            await expect(connect).toContainText("연결됨");
+            await expect(connect).toContainText("권한이 더 있어야 쓸 수 있는 기능이 있어요.");
+
+            // 같은 연결의 다른 도구(대화 읽기)는 그대로 토큰으로 불린다
+            await boardView.getByRole("button", { name: "대화 읽기" }).click();
+            await expect(boardView.getByRole("status")).toContainText("대화에서 메시지");
+            await page.screenshot({ path: test.info().outputPath("apps-scope-blocked.png") });
+
+            // 「권한 더 받기」는 맺는 자리로 가고, 그 자리의 단추가 받은 범위와 모자란 범위를 합쳐 다시 인가한다
+            const sessionPath = new URL(page.url()).pathname;
+
+            await connect.getByRole("link", { name: "권한 더 받기" }).click();
+            await expect(page).toHaveURL(/\/apps\/connections$/);
+            await expect(mine.locator('[data-slot="app-connection"]')).toContainText("권한이 더 있어야 쓸 수 있는 기능이 있어요.");
+            await mine.getByRole("button", { name: "할 일 카드 권한 더 받기", exact: true }).click();
+            await expect(page.getByText("카드를 보고 만들 수 있게 돼요.", { exact: false })).toBeVisible();
+            await page.getByRole("button", { name: "허용", exact: true }).click();
+            await expect(page).toHaveURL(/\/apps\/connections\?app-connect=sample-todo%3Aconnected$/);
+            await expect(mine.getByRole("button", { name: "할 일 카드 권한 더 받기", exact: true })).toHaveCount(0);
+
+            // 범위를 받았으니 막혔던 도구가 다시 불린다
+            await page.goto(sessionPath);
+
+            const again = viewOf(widgets(page).nth(0));
+
+            await again.getByRole("listitem").filter({ hasText: "우유 사기" }).getByRole("button", { name: "끝내기" }).click();
+            await expect(again.getByRole("status")).toHaveText("「우유 사기」 카드를 끝냈어요.");
+            expect((await stats(request)).authorized.complete_card ?? 0).toBe(before + 1);
+        }
+        finally
+        {
+            await request.delete("/api/apps/sample-todo/oauth");
+            await request.delete("/api/apps/sample-todo/oauth?holder=me");
+            await request.post("/api/apps", { data: OPEN });
         }
     });
 });
