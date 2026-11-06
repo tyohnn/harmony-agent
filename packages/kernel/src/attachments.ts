@@ -28,19 +28,25 @@ export const isImageType = (mediaType: string): mediaType is ImageType => IMAGE_
 
 const safeName = (name: string): string => basename(name).replace(/[^\p{L}\p{N}._ -]/gu, "_") || "file";
 
-export const saveAttachments = (cwd: string, uploads: ReadonlyArray<Upload>, stamp: number): ReadonlyArray<Attachment> =>
+/**
+ * ⚠ **첨부는 세션마다 폴더를 나눈다**(`.attachments/<세션>/`). 배포의 세션들은 홈 폴더 하나를 함께 쓰므로, 한 폴더에 모으면 다른 세션
+ *    (비공개 채널 · 남의 DM)의 첨부와 섞인다. 파일 창구는 이 세션의 사건이 적은 자리만 연다(`catalog`).
+ */
+export const saveAttachments = (cwd: string, sessionId: string, uploads: ReadonlyArray<Upload>, stamp: number): ReadonlyArray<Attachment> =>
 {
     if (uploads.length === 0)
     {
         return [];
     }
 
-    mkdirSync(join(cwd, ATTACHMENTS_DIR), { recursive: true });
+    const dir = join(ATTACHMENTS_DIR, safeName(sessionId));
+
+    mkdirSync(join(cwd, dir), { recursive: true });
 
     return uploads.map((upload, index) =>
     {
         const bytes = Buffer.from(upload.data, "base64");
-        const path = join(ATTACHMENTS_DIR, `${stamp}-${index + 1}-${safeName(upload.name)}`);
+        const path = join(dir, `${stamp}-${index + 1}-${safeName(upload.name)}`);
 
         writeFileSync(join(cwd, path), bytes);
 

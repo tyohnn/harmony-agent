@@ -77,7 +77,7 @@ const prepare = (session: LiveSession, message: OutgoingMessage, config: KernelC
     return {
         text: message.text,
         ...(message.options === undefined ? {} : { options: message.options }),
-        attachments: saveAttachments(session.places.cwd, message.uploads ?? [], Date.now()),
+        attachments: saveAttachments(session.places.cwd, session.id, message.uploads ?? [], Date.now()),
         excerpts: message.excerpts ?? [],
         ...(message.relay === undefined ? {} : { relay: message.relay }),
         ...(by === undefined ? {} : { by }),

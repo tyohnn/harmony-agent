@@ -1,10 +1,12 @@
 import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
-import { join } from "node:path";
+import { join, sep } from "node:path";
 
-import type { SessionRecord } from "@os-playground/agents";
+import { MEMORY_DIR, type SessionRecord } from "@os-playground/agents";
 import { decodeRecording, fold, type SessionEvent, type SessionStatus } from "@os-playground/session";
 
 import { seatOf, seesSeat, visibleRecords } from "./access";
+import { filesOf } from "./app-files";
+import { ATTACHMENTS_DIR } from "./attachments";
 import { type KernelConfig } from "./config";
 import { fileTree, insideWorkspace, readWorkspaceFile, type FileNode, type FileRead } from "./files";
 import { recordingsDir } from "./recordings";
@@ -147,34 +149,106 @@ export const deleteSession = async (id: string, config: KernelConfig): Promise<b
     return config.store.deleteSession(config.tenantId, id);
 };
 
-/** 세션의 작업 폴더. 부르는 쪽이 볼 수 없는 세션이면 `undefined` 다(12b: 남의 DM 의 파일도 읽지 못한다) */
-const cwdOf = async (id: string, config: KernelConfig): Promise<string | undefined> =>
+/**
+ * 세션의 작업 폴더와 그 세션이 열 수 있는 첨부. 부르는 쪽이 볼 수 없는 세션이면 `undefined` 다(12b: 남의 DM 의 파일도 읽지 못한다).
+ *
+ * ⚠ **첨부(`.attachments/`)는 그 세션의 것만 연다.** 인스턴스로 연 세션들은 홈 폴더 하나를 함께 쓰므로, 작업 폴더 안이라는 것만으로는
+ *    다른 세션(비공개 채널 · 남의 DM)에 붙인 파일까지 열린다. 이 세션의 사건이 적은 첨부의 자리만 남긴다.
+ * ⚠ **기억(`.memory/`)은 파일 창구로 열지 않는다.** 홈에는 지난 차례가 펼친 다른 공개 범위(비공개 채널 · DM 의 사람)의 기억이 남을 수
+ *    있다. 기억은 범위를 판정하는 기억 창구로만 읽는다.
+ */
+interface Workspace
+{
+    readonly cwd: string;
+    /** 이 세션의 첨부(사람이 붙인 것 · 화면이 올린 것)의 절대 경로 */
+    readonly own: ReadonlySet<string>;
+}
+
+const workspaceOf = async (id: string, config: KernelConfig): Promise<Workspace | undefined> =>
 {
     const record = await visibleRecord(id, config);
 
-    return record === undefined ? undefined : (await placesOf(config, record)).cwd;
+    if (record === undefined)
+    {
+        return undefined;
+    }
+
+    const { cwd } = await placesOf(config, record);
+    const session = await loadSession(id, config);
+    const files = session === undefined ? [] : filesOf(id, session.events.map((timed) => timed.event));
+    const own = new Set(files.flatMap((file) => insideWorkspace(cwd, file.path) ?? []));
+
+    return { cwd, own };
 };
+
+const under = (full: string, root: string): boolean => full === root || full.startsWith(`${root}${sep}`);
+
+/** 작업 폴더 안이고, 기억이 아니며, 첨부라면 이 세션의 첨부일 때만 절대 경로를 돌려준다 */
+const allowedPath = (workspace: Workspace, path: string): string | undefined =>
+{
+    const full = insideWorkspace(workspace.cwd, path);
+
+    if (full === undefined || under(full, join(workspace.cwd, MEMORY_DIR)))
+    {
+        return undefined;
+    }
+
+    return under(full, join(workspace.cwd, ATTACHMENTS_DIR)) && !workspace.own.has(full) ? undefined : full;
+};
+
+/** 나무에서 다른 세션의 첨부를 걷는다. 이 세션의 첨부가 하나도 없으면 `.attachments` 칸도 세우지 않는다 */
+const ownTree = (workspace: Workspace, nodes: ReadonlyArray<FileNode>): ReadonlyArray<FileNode> =>
+    nodes.flatMap((node): ReadonlyArray<FileNode> =>
+    {
+        if (node.path === MEMORY_DIR)
+        {
+            return [];
+        }
+
+        if (node.path !== ATTACHMENTS_DIR)
+        {
+            return [node];
+        }
+
+        const keep = (children: ReadonlyArray<FileNode>): ReadonlyArray<FileNode> => children.flatMap((child): ReadonlyArray<FileNode> =>
+            child.kind === "file"
+                ? (allowedPath(workspace, child.path) === undefined ? [] : [child])
+                : (() =>
+                {
+                    const kept = keep(child.children ?? []);
+
+                    return kept.length === 0 ? [] : [{ ...child, children: kept }];
+                })());
+        const children = keep(node.children ?? []);
+
+        return children.length === 0 ? [] : [{ ...node, children }];
+    });
 
 export const sessionFiles = async (id: string, config: KernelConfig): Promise<ReadonlyArray<FileNode>> =>
 {
-    const cwd = await cwdOf(id, config);
+    const workspace = await workspaceOf(id, config);
 
-    return cwd === undefined ? [] : fileTree(cwd);
+    return workspace === undefined ? [] : ownTree(workspace, fileTree(workspace.cwd));
 };
 
 export const readSessionFile = async (id: string, path: string, config: KernelConfig): Promise<FileRead> =>
 {
-    const cwd = await cwdOf(id, config);
+    const workspace = await workspaceOf(id, config);
 
-    return cwd === undefined ? { ok: false, reason: "missing" } : readWorkspaceFile(cwd, path);
+    if (workspace === undefined)
+    {
+        return { ok: false, reason: "missing" };
+    }
+
+    return allowedPath(workspace, path) === undefined ? { ok: false, reason: "outside" } : readWorkspaceFile(workspace.cwd, path);
 };
 
-/** 작업 폴더 안의 파일이면 그 절대 경로를, 아니면 `undefined` 를 돌려준다. 그림을 바이트로 낼 때 쓴다 */
+/** 작업 폴더 안의 파일(첨부는 이 세션의 것)이면 그 절대 경로를, 아니면 `undefined` 를 돌려준다. 그림을 바이트로 낼 때 쓴다 */
 export const sessionFilePath = async (id: string, path: string, config: KernelConfig): Promise<string | undefined> =>
 {
-    const cwd = await cwdOf(id, config);
+    const workspace = await workspaceOf(id, config);
 
-    return cwd === undefined ? undefined : insideWorkspace(cwd, path);
+    return workspace === undefined ? undefined : allowedPath(workspace, path);
 };
 
 export interface Capabilities
