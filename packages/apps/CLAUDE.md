@@ -26,7 +26,7 @@
 | `credential.ts` | 자격 증명 금고의 한 줄(`AppCredential`)과 화면의 연결 상태(`connectionView`), 봉인의 문맥(`sealContext`) |
 | `installation.ts` | 조직이 설치한 앱 한 줄(`AppInstallation`, 장부의 표)과 설치의 출처(`InstallationSource`: 커넥터 · 스토어의 목록 · 써 보는 판, 없으면 사설 앱), 장부로 옮기기 전의 파일(`{ apps: [...] }`)을 읽는 규칙(`legacyAppsOf`) |
 | `connector.ts` | 커넥터 등록부(7c-1): 정준 주소(`connectorKey`) · 주소 틀 채우기(`fillUrl`, origin 을 벗어나지 못한다) · 스캔 읽기(`scannedTool` · `authOfStatus`) · 도구 검사(`toolIssues`: 제목과 세 힌트) · 도메인 도전(`challengeUrl` · `challengeMatches`) · 커넥터 → 매니페스트(`connectorManifest`, 스킬 없는 앱) · 연결 방식(`connectMethods`) · 운영 커넥터의 비밀 환경 변수 이름 · 개발자의 등록 읽기 |
-| `connector-catalog.ts` | 운영이 미리 넣는 기본 커넥터 카탈로그(`CONNECTOR_CATALOG`, 문서로 확인한 공개 MCP 서버)와 그 줄을 커넥터로 옮기기(`catalogConnector`) |
+| `connector-catalog.ts` | 운영이 미리 넣는 기본 커넥터 카탈로그(`CONNECTOR_CATALOG`, 문서로 확인한 공개 MCP 서버, 로고는 svgl 에서 받은 창의 `/connector-logos/` 경로)와 그 줄을 커넥터로 옮기기(`catalogConnector`) |
 | `publisher.ts` | 개발자 프로필(사람 하나에 하나)의 모양과 칸 읽기(`readPublisher`) |
 | `bundle.ts` | 앱 묶음(7c-2): Agent Plugins 포터블 형식의 ZIP 을 풀어 둔 글을 읽고 검사(`readBundle`: 서버 하나 · 훅 없음 · 스킬 머리 · 우리 칸 `extensions["os-playground"]`), 묶음 → 매니페스트, 판의 모양(`AppVersion`) |
 | `submission.ts` | 제출 · 심사 · 게시(7c-3 · 7c-4): 리뷰 정보(성공 5 · 실패 3) · 상태 기계(`move`) · 사람이 볼 판(`needsReviewer`) · 제출의 검사(`submissionChecks`, 도메인 확인 포함) · 스킬 검사 · 1차 검토(`firstReview`, 규칙) · 스토어의 목록(`AppListing`)과 보일 도구(`approveTools`) |
