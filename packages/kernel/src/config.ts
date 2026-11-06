@@ -55,6 +55,8 @@ export interface KernelConfig extends KernelEnv
      * 도는 길은 조직 공개 줄)이다. 주인의 줄이 없으면 조직 공개 줄로 간다(`holderChain`)
      */
     readonly credentialHolder?: CredentialHolder;
+    /** 이 부름을 한 배포. 채널의 신원 증서가 `act` 로 싣는다. 세션에 묶인 부름이고 배포가 연 세션일 때만 있다 */
+    readonly credentialActor?: string;
 }
 
 const GATEWAY_URL = "https://ai-gateway.vercel.sh/claude-code";

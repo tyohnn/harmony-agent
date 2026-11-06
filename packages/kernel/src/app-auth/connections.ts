@@ -21,6 +21,8 @@ export interface ConnectionRow extends AppConnection
 {
     readonly appId: string;
     readonly name: string;
+    /** 채널의 신원을 받는 앱이라 이 채널은 사람이 연결하지 않고 커널이 증서로 잇는다. 그 줄은 맺고 끊지 않는다 */
+    readonly automatic: boolean;
 }
 
 export interface Connections
@@ -60,7 +62,14 @@ export const connectionsFor = async (target: ConnectionsTarget, config: KernelCo
         return undefined;
     }
 
-    const rows = await Promise.all((await listApps(config)).map(async (app): Promise<ConnectionRow> => ({ appId: app.id, name: app.name, ...(await appConnection(app, holder, config)) })));
+    const channel = channelOfKey(holder) !== undefined;
+    const rows = await Promise.all((await listApps(config)).map(async (app): Promise<ConnectionRow> =>
+    {
+        const automatic = channel && app.identity !== undefined;
+        const seen = await appConnection(app, holder, config);
+
+        return { appId: app.id, name: app.name, ...seen, automatic, ...(automatic ? { manageable: false } : {}) };
+    }));
 
     return { holder, rows: rows.filter((row) => row.protected) };
 };

@@ -16,11 +16,12 @@ import {
     type CredentialHolder,
     type ReconnectReason,
 } from "@os-playground/apps";
-import { credentialAllowed } from "@os-playground/agents";
+import { channelOfKey, credentialAllowed } from "@os-playground/agents";
 import { Option, Schema } from "effect";
 
 import type { KernelConfig } from "../config";
 import { seal, unseal, vaultKey } from "../vault";
+import { assertedBearer } from "./assertion";
 import { postForm } from "./http";
 
 /**
@@ -36,6 +37,7 @@ import { postForm } from "./http";
  *    잠가 서버리스의 함수가 여럿이어도 하나씩이고, 메모리 · 파일 장부는 프로세스 안에서 잠근다. 잠금을 기다린 쪽은 줄을 다시 읽어, 봉인한
  *    글이 그사이 바뀌었으면(다른 쪽이 갱신했으면) 그 토큰을 쓰고 갱신하지 않는다.
  * ⚠ 잠금을 얻지 못하면(DB 의 기다림 15초를 넘김) 갱신하지 않는다. 끝나지 않은 토큰은 그대로 쓰고, 끝났으면 잠시 쓸 수 없는 것으로 답한다.
+ * ⚠ **채널의 신원을 받는 앱(`identity`)은 비공개 채널의 차례에 금고의 줄 대신 증서로 토큰을 받는다**(`assertion.ts`). 사람이 맺은 채널의 연결보다 먼저다.
  * ⚠ **부름이 실을 줄은 그 대화의 청중이 정한다**(`callHolder`). DM 은 그 사람의 줄, 비공개 채널은 그 채널의 줄이고, 그 줄이 없으면 조직 공개 줄로
  *    간다. 조직 공개 청중은 조직 공개 줄만 싣는다. 사람의 토큰은 채널의 차례에 실리지 않는다
  *    (`docs/decisions/2026-11-05-앱의-자격-증명은-청중을-따르고-에이전트는-로그인-대신-신원을-제시한다.md`).
@@ -50,9 +52,12 @@ export const TokenSecrets = Schema.Struct({
     revocationEndpoint: Schema.optionalKey(Schema.String),
     clientSecret: Schema.optionalKey(Schema.String),
     clientAuth: ClientAuthSchema,
-    registration: Schema.Literals(["pre-registered", "cimd", "dcr"]),
-    /** 등록할 때 적은 콜백. 창의 바깥 주소가 바뀌면 동적 등록을 다시 한다 */
+    /** 토큰을 어떻게 받았나. `assertion` 은 채널의 신원 증서로 받은 토큰이라 갱신하지 않고 다시 내민다 */
+    registration: Schema.Literals(["pre-registered", "cimd", "dcr", "assertion"]),
+    /** 등록할 때 적은 콜백. 창의 바깥 주소가 바뀌면 동적 등록을 다시 한다. 증서로 받은 토큰은 비어 있다 */
     redirectUri: Schema.String,
+    /** 증서로 받은 토큰이면 그 증서가 실은 구성원의 지문(`audienceMark`). 구성원이 바뀌면 다시 내민다 */
+    audience: Schema.optionalKey(Schema.String),
 });
 
 export type TokenSecrets = typeof TokenSecrets.Type;
@@ -249,6 +254,11 @@ export const bearerFor = async (app: AppManifest, config: KernelConfig, options:
     if (!credentialAllowed(config.appCredentials, app.id))
     {
         return { kind: "absent" };
+    }
+
+    if (app.identity !== undefined && channelOfKey(callHolder(config)) !== undefined)
+    {
+        return assertedBearer(app, config, { now, marginMs: options.marginMs ?? 60_000, force: options.force === true });
     }
 
     const credential = await activeCredential(app.id, config);
