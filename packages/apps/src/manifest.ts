@@ -65,6 +65,12 @@ export const AppManifest = Schema.Struct({
      * 우리 창을 발급자로 미리 등록하고, 증서에 실린 구성원(`os:audience`) 모두가 볼 수 있는 것만 돌려준다.
      */
     identity: Schema.optionalKey(Schema.Struct({ grant: Schema.Literal("jwt-bearer") })),
+    /**
+     * 에이전트의 계정을 받는다(`docs/decisions/2026-11-06-에이전트는-소유자가-앱에-등록한-제-계정으로-들어간다.md`). 적으면 조직 소유자가 「내 연결」로 맺은
+     * 자기 토큰(이 `scope` 를 담은)을 처음 접근 토큰으로 실어 배포를 앱의 등록 끝점에 등록하고(RFC 7591), 배포는 그 뒤 사람 없이 우리 열쇠로 서명한
+     * 증서로 토큰을 받는다(MCP OAuth Client Credentials 확장). 권한은 앱이 제 화면에서 정하고, `manageUrl` 은 그 화면이다(창이 링크로 건다).
+     */
+    agents: Schema.optionalKey(Schema.Struct({ scope: Schema.String, manageUrl: Schema.optionalKey(Schema.String) })),
 });
 
 export type AppManifest = typeof AppManifest.Type;
@@ -112,6 +118,11 @@ export const decodeManifest = (input: unknown): ManifestResult =>
     if (manifest.webhook !== undefined && !WEB.test(manifest.webhook.url))
     {
         return { ok: false, reason: "웹훅 주소는 http 나 https 로 시작해야 해요." };
+    }
+
+    if (manifest.agents?.manageUrl !== undefined && !WEB.test(manifest.agents.manageUrl))
+    {
+        return { ok: false, reason: "에이전트 권한 화면의 주소는 http 나 https 로 시작해야 해요." };
     }
 
     return { ok: true, manifest };
