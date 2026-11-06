@@ -1,11 +1,11 @@
 import { expect, test, type FrameLocator, type Locator, type Page } from "@playwright/test";
 
-import { idle, send, transcript } from "./helpers";
+import { composer, idle, send, transcript } from "./helpers";
 import { SAMPLE_APP_URL } from "./ports";
 
 /**
  * ChatGPT Apps SDK 와 견주어 채운 화면의 일: 화면 번호(`openai/widgetSessionId`), 옛 이름 `openai/visibility: "private"` 의 도구, 호출의 힌트,
- * `openExternal` 의 되돌아올 곳과 확인, `setOpenInAppUrl`, 화면 안의 주소 이동과 창의 뒤로. 7단계와 같은 앱 녹취
+ * `openExternal` 의 되돌아올 곳과 확인, `setOpenInAppUrl`, 화면 안의 주소 이동과 창의 뒤로, 콘텐츠 칸 전체를 덮는 크게 보기. 7단계와 같은 앱 녹취
  * `recordings/20261105-024210.jsonl` 의 첫 차례를 재생한다.
  *
  * ⚠ 첫 화면(보드)은 MCP Apps 틀이고, 둘째 화면(목록)은 ChatGPT 틀(`window.openai`)이다. 두 방식 모두 깨지지 않는지 함께 본다.
@@ -146,5 +146,64 @@ test.describe("ChatGPT 확장", () =>
         await page.evaluate(() => window.history.back());
         await expect(inside.getByRole("listitem").filter({ hasText: "우유 사기" })).toBeVisible();
         await page.screenshot({ path: test.info().outputPath("chatgpt-extensions.png") });
+    });
+
+    test("크게 보기는 곁칸을 연 채여도 대화 칸부터 곁칸까지 콘텐츠 칸 전체를 덮고, 입력칸은 그 위에 떠 있으며, 화면이 받은 높이를 maxHeight 로 알리고, 닫으면 대화 안으로 돌아온다", async ({ page }) =>
+    {
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await open(page);
+        await page.getByRole("button", { name: "파일", exact: true }).click();
+
+        const files = page.getByRole("region", { name: "파일" });
+        const stage = page.locator('[data-slot="widget-stage"]');
+        const pane = page.locator('[data-slot="widget-stage-pane"]');
+
+        await expect(files).toBeVisible();
+
+        const paneBox = await pane.boundingBox();
+        const filesBox = await files.boundingBox();
+        const stageBox = await stage.boundingBox();
+
+        await viewOf(widgets(page).nth(1)).getByRole("button", { name: "크게 보기" }).click();
+
+        const overlay = page.locator('[data-slot="app-widget-overlay"]');
+        const inside = viewOf(overlay);
+
+        await expect(overlay).toHaveAttribute("data-mode", "fullscreen");
+
+        // 덮는 자리는 무대(콘텐츠 칸) 전체다. 대화 칸의 왼쪽 끝에서 시작해 연 곁칸의 오른쪽 끝까지 간다
+        const box = await overlay.boundingBox();
+
+        expect(box).toEqual(stageBox);
+        expect(box?.x).toBeCloseTo(paneBox?.x ?? -1, 0);
+        expect((box?.x ?? 0) + (box?.width ?? 0)).toBeGreaterThanOrEqual((filesBox?.x ?? 0) + (filesBox?.width ?? 0));
+        expect(box?.y).toBeLessThanOrEqual(filesBox?.y ?? -1);
+
+        // 입력칸은 크게 본 화면 위에 떠서 늘 보이고, 콘텐츠 칸의 가운데 아래에 선다. 화면은 입력칸 위쪽만 쓴다
+        const dock = page.locator('[data-slot="widget-stage-dock"]');
+        const area = overlay.locator('[data-slot="app-widget-frame-area"]');
+
+        await expect(dock).toHaveAttribute("data-floating", "true");
+        await expect(composer(page)).toBeVisible();
+
+        const dockBox = await dock.boundingBox();
+        const areaBox = await area.boundingBox();
+
+        expect((dockBox?.x ?? 0) + (dockBox?.width ?? 0) / 2).toBeCloseTo((box?.x ?? 0) + (box?.width ?? 0) / 2, 0);
+        expect((dockBox?.y ?? 0) + (dockBox?.height ?? 0)).toBeCloseTo((box?.y ?? 0) + (box?.height ?? 0), 0);
+        expect((areaBox?.y ?? 0) + (areaBox?.height ?? 0)).toBeLessThanOrEqual((dockBox?.y ?? 0) + 1);
+        await expect(composer(page)).toBeEditable();
+
+        // 화면은 층에서 받은 높이를 window.openai.maxHeight 로 받는다
+        await expect(inside.getByRole("status")).toHaveAttribute("data-max-height", String(Math.round(areaBox?.height ?? 0)));
+        await page.screenshot({ path: test.info().outputPath("fullscreen-after.png") });
+
+        // 닫으면 층이 비고, 화면은 대화 안으로 돌아와 입력칸과 곁칸도 제자리에 선다
+        await overlay.getByRole("button", { name: "닫기" }).click();
+        await expect(overlay).toHaveCount(0);
+        await expect(widgets(page).nth(1)).toHaveAttribute("data-mode", "inline");
+        await expect(dock).toHaveAttribute("data-floating", "false");
+        await expect(files).toBeVisible();
+        await expect(viewOf(widgets(page).nth(1)).getByRole("status")).toHaveAttribute("data-max-height", "560");
     });
 });

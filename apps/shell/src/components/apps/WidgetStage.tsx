@@ -12,9 +12,14 @@ import { LinkConfirm } from "./LinkConfirm";
 import { WidgetModal } from "./WidgetModal";
 
 /**
- * 앱 화면이 서는 무대. 대화를 감싸고, 크게 본 화면과 작은 창이 대화 위에 뜨는 층을 갖는다.
+ * 앱 화면이 서는 무대. 세션의 콘텐츠 칸(왼쪽 사이드바를 뺀 머리 · 대화 · 입력칸 · 오른쪽 곁칸)을 감싸고, 크게 본 화면과 작은 창이
+ * 그 위에 뜨는 층을 갖는다.
  *
- * ⚠ **무대는 대화만 덮는다.** 크게 본 화면도 입력칸은 가리지 않아서, 화면을 띄운 채 말을 보낼 수 있다.
+ * ⚠ **크게 본 화면은 콘텐츠 칸 전체를 덮는다.** 대화 칸에서 시작해 오른쪽 곁칸(세션 정보 · 파일 등)까지 가린다. ChatGPT 의 fullscreen 처럼
+ *    입력칸은 그 위에 떠서 늘 보이고(`StageDock`), 화면은 입력칸의 높이만큼 비워 둔 위쪽을 쓴다. 닫으면 층이 비고 칸이 그대로 드러난다.
+ * ⚠ **작은 창은 대화 칸의 오른쪽 아래에 선다.** 층은 콘텐츠 칸 하나라서, 대화 칸이 층의 오른쪽 · 아래에서 얼마나 떨어졌는지
+ *    (`StagePane` 이 잰 `paneInsets`)만큼 비켜 둔다. 곁칸을 가리지 않는다.
+ * ⚠ 크게 본 화면과 작은 창이 화면에 주는 높이(`maxHeight`)는 층에서 화면이 실제로 받은 높이다(`frameHeightOf`).
  * ⚠ 대화의 스크롤러는 제 안에 고정 위치를 가두므로(`contain`) 화면을 대화 밖의 층으로 옮겨 띄운다. 옮기면 iframe 이 다시 뜨고,
  *    화면은 저장한 상태(`states`)와 도구의 답으로 다시 선다. 크게 본 화면과 작은 창 사이와, 새 사건이 와서 대화를 다시 접을
  *    때는 다시 뜨지 않는다(`AppWidget.tsx`).
@@ -69,6 +74,15 @@ const withEntry = <T,>(current: ReadonlyMap<string, T>, key: string, value: T | 
     return next;
 };
 
+/** 대화 칸이 층의 오른쪽 · 아래 끝에서 떨어진 거리(px). 작은 창을 대화 칸 안에 두려고 잰다 */
+export interface PaneInsets
+{
+    readonly right: number;
+    readonly bottom: number;
+}
+
+const NO_INSETS: PaneInsets = { right: 0, bottom: 0 };
+
 export interface WidgetHost
 {
     readonly sessionId: string;
@@ -97,6 +111,16 @@ export interface WidgetHost
     /** 도구가 연결이나 더 넓은 범위를 청한 화면. 그 화면 아래에 연결하기를 세운다 */
     readonly connectNeeded: (toolUseId: string) => boolean;
     readonly needConnect: (toolUseId: string) => void;
+    /** 크게 보는 화면이 있는가. 입력칸이 그 위로 떠오른다 */
+    readonly fullscreen: boolean;
+    /** 층에서 화면이 받은 높이(px). 대화 안에 있거나 아직 재지 않았으면 없다. 바꾸는 함수는 늘 같은 함수다 */
+    readonly frameHeightOf: (toolUseId: string) => number | undefined;
+    readonly setFrameHeight: (toolUseId: string, height: number | undefined) => void;
+    /** 입력칸 자리의 높이(px). 크게 본 화면이 그만큼 아래를 비운다 */
+    readonly dockHeight: number;
+    readonly setDockHeight: (height: number) => void;
+    readonly paneInsets: PaneInsets;
+    readonly setPaneInsets: (insets: PaneInsets) => void;
 }
 
 const NONE: ReadonlyArray<DisplayMode> = [];
@@ -116,6 +140,13 @@ export function WidgetStage({ sessionId, children }: { readonly sessionId: strin
     const [openInApp, setOpenInAppMap] = useState<ReadonlyMap<string, string>>(new Map());
     const [depths, setDepths] = useState<ReadonlyMap<string, number>>(new Map());
     const [connects, setConnects] = useState<ReadonlyMap<string, true>>(new Map());
+    const [frameHeights, setFrameHeights] = useState<ReadonlyMap<string, number>>(new Map());
+    const [dockHeight, setDockHeight] = useState(0);
+    const [paneInsets, setPaneInsetsState] = useState<PaneInsets>(NO_INSETS);
+
+    const setFrameHeight = useCallback((toolUseId: string, height: number | undefined) => setFrameHeights((current) => withEntry(current, toolUseId, height)), []);
+    const setPaneInsets = useCallback((insets: PaneInsets) => setPaneInsetsState((current) =>
+        current.right === insets.right && current.bottom === insets.bottom ? current : insets), []);
 
     const declare = useCallback((toolUseId: string, modes: ReadonlyArray<DisplayMode>) => setAccepted((current) =>
         (current.get(toolUseId) ?? NONE).join() === modes.join() ? current : new Map([...current, [toolUseId, modes]])), []);
@@ -158,7 +189,14 @@ export function WidgetStage({ sessionId, children }: { readonly sessionId: strin
         setDepth: (toolUseId, depth) => setDepths((current) => withEntry(current, toolUseId, depth === 0 ? undefined : depth)),
         connectNeeded: (toolUseId) => connects.has(toolUseId),
         needConnect: (toolUseId) => setConnects((current) => withEntry(current, toolUseId, true)),
-    }), [sessionId, modes, overlay, states, resources, accepted, declare, pickFiles, confirmLink, openInApp, depths, connects]);
+        fullscreen: [...modes.values()].includes("fullscreen"),
+        frameHeightOf: (toolUseId) => frameHeights.get(toolUseId),
+        setFrameHeight,
+        dockHeight,
+        setDockHeight,
+        paneInsets,
+        setPaneInsets,
+    }), [sessionId, modes, overlay, states, resources, accepted, declare, pickFiles, confirmLink, openInApp, depths, connects, frameHeights, setFrameHeight, dockHeight, paneInsets, setPaneInsets]);
 
     const finishPicking = (files: ReadonlyArray<SessionFile>): void =>
     {

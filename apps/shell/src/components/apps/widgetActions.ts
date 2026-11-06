@@ -67,6 +67,8 @@ export interface ActionContext
     readonly widget: CallWidget;
     readonly got: WidgetResource;
     readonly mode: DisplayMode;
+    /** 화면이 받는 높이. 층에 떴으면 층에서 받은 높이다 */
+    readonly maxHeight: number;
     readonly theme: "light" | "dark";
     readonly locale: string;
     readonly variant: FrameVariant;
@@ -170,7 +172,7 @@ export const runAction = async (action: HostAction, context: ActionContext): Pro
                 tool: { name: widget.tool },
                 theme: context.theme,
                 displayMode: mode,
-                maxHeight: INLINE_MAX,
+                maxHeight: context.maxHeight,
                 locale: context.locale,
                 timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
                 permissions: got.sandbox.permissions,

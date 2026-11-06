@@ -95,12 +95,14 @@ export function WidgetFrame({ host, toolUseId, widget, mode, inputPartial, varia
     const theme = useTheme();
     const state = host.states.has(toolUseId) ? host.states.get(toolUseId) : widget.state;
     const { resources, sessionId, declare } = host;
+    // ⚠ 층에 뜬 화면(크게 보기 · 작은 창)은 층에서 받은 높이를, 대화 안과 모달의 화면은 대화 안의 끝 높이를 `maxHeight` 로 받는다
+    const maxHeight = variant.kind === "main" && mode !== "inline" ? host.frameHeightOf(toolUseId) ?? INLINE_MAX : INLINE_MAX;
 
     const snapshotOf = (got: WidgetResource): FrameSnapshot =>
     {
         const result = resultWith(widget, got.grant, live.current.widgetSessionId);
 
-        return { theme, displayMode: mode, state, input: widget.input, inputPartial, ...(result === undefined ? {} : { result }), ...(widget.cancelled === undefined ? {} : { cancelled: widget.cancelled }) };
+        return { theme, displayMode: mode, maxHeight, state, input: widget.input, inputPartial, ...(result === undefined ? {} : { result }), ...(widget.cancelled === undefined ? {} : { cancelled: widget.cancelled }) };
     };
 
     const post = (message: unknown): void =>
@@ -151,7 +153,7 @@ export function WidgetFrame({ host, toolUseId, widget, mode, inputPartial, varia
         live.current.widgetSessionId ??= `ws_${crypto.randomUUID()}`;
 
         const snapshot = snapshotOf(got);
-        const globals = openAiGlobals({ input: snapshot.input, result: snapshot.result ?? {}, state, theme, displayMode: mode, maxHeight: INLINE_MAX, locale: localeNow() });
+        const globals = openAiGlobals({ input: snapshot.input, result: snapshot.result ?? {}, state, theme, displayMode: mode, maxHeight, locale: localeNow() });
         const view = variant.kind === "modal" ? { view: { mode: "modal", ...(variant.params === undefined ? {} : { params: variant.params }) } } : {};
 
         live.current.shown = snapshot;
@@ -160,14 +162,17 @@ export function WidgetFrame({ host, toolUseId, widget, mode, inputPartial, varia
         return widgetDocument(got.html, cspOf(got.meta), { ...globals, ...view });
     });
 
-    // ⚠ 화면 틀이 오면 문서를 한 번 짓는다. 그 뒤로는 `resource` 가 바뀌지 않으므로 다시 짓지 않는다
+    // ⚠ 화면 틀이 오면 문서를 한 번 짓는다. 그 뒤로는 `resource` 가 바뀌지 않으므로 다시 짓지 않는다.
+    //    층에 뜬 화면은 층이 높이를 잰 뒤에 짓는다. 먼저 지으면 처음 값의 `maxHeight` 가 틀리고, 고친 값은 흉내가 서기 전에 보내져 사라진다
+    const measured = variant.kind !== "main" || mode === "inline" || host.frameHeightOf(toolUseId) !== undefined;
+
     useEffect(() =>
     {
-        if (resource !== null && resource.ok && live.current.shown === undefined)
+        if (resource !== null && resource.ok && measured && live.current.shown === undefined)
         {
             setDoc(build(resource.value));
         }
-    }, [resource]);
+    }, [resource, measured]);
 
     const sync = useEffectEvent((): void =>
     {
@@ -188,7 +193,7 @@ export function WidgetFrame({ host, toolUseId, widget, mode, inputPartial, varia
         live.current.shown = next;
     });
 
-    useEffect(() => sync(), [theme, mode, state, widget, inputPartial]);
+    useEffect(() => sync(), [theme, mode, maxHeight, state, widget, inputPartial]);
 
     const handle = useEffectEvent(async (data: unknown, got: WidgetResource): Promise<void> =>
     {
@@ -216,6 +221,7 @@ export function WidgetFrame({ host, toolUseId, widget, mode, inputPartial, varia
                 widget,
                 got,
                 mode,
+                maxHeight,
                 theme,
                 locale: localeNow(),
                 variant,

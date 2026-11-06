@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { ChatSplit } from "@os-playground/blocks/chat-shell";
 import { backgroundRows, fold, isBusy, type Decision, type TurnOptions } from "@os-playground/session";
 
+import { StageDock, StagePane } from "@/components/apps/StageParts";
 import { WidgetStage } from "@/components/apps/WidgetStage";
 import { Composer } from "@/components/composer/Composer";
 import { BackgroundPanel, ClearDoneButton } from "@/components/panels/BackgroundPanel";
@@ -35,6 +36,8 @@ import { EventLog } from "./EventLog";
  * ⚠ 오른쪽에는 연 곁칸이 없으면 세션 레일(「세션 정보」)이 서고, 곁칸을 하나라도 열면 곁칸들이 그 자리를 갖는다. 마지막 곁칸을
  *    닫으면 레일이 돌아온다. 머리의 「세션 정보」를 눌러 레일을 끄면 곁칸을 닫아도 오른쪽이 빈다.
  * ⚠ 레일과 곁칸은 `ChatSplit` 의 같은 칸에 번갈아 선다. 칸이 그대로 남아 있어 둘이 바뀌어도 대화와 입력칸이 다시 서지 않는다.
+ * ⚠ 앱 화면의 무대(`WidgetStage`)는 `ChatSplit` 전체를 감싼다. 크게 본 앱 화면이 머리 · 대화 · 곁칸을 함께 덮고, 입력칸(`StageDock`)만
+ *    그 위로 떠오른다. 작은 창은 대화 칸(`StagePane`)의 오른쪽 아래에 선다.
  * ⚠ 사건을 받아 `fold` 로 접고 그 상태만 그린다. 세션의 규칙은 `packages/session` 에 있다.
  * ⚠ 도는 동안 보낸 말은 대기열에 선다. 대기열의 말은 「지금 보내기」로 바로 보내거나 뺄 수 있다.
  * ⚠ 답의 글을 골라 「답글」을 누르면 입력칸에 발췌로 붙는다. 보낼 때 그 발췌가 함께 간다.
@@ -253,7 +256,7 @@ export function SessionScreen({ params }: { readonly params: Promise<{ id: strin
                 onArchive={() => void api.patchSession(id, { archived: true }).then(() => router.push(paths.sessions()))}
                 onDelete={() => void api.deleteSession(id).then(() => router.push(paths.sessions()))}
             />
-            <WidgetStage sessionId={id}>
+            <StagePane>
                 <Transcript
                     view={view}
                     {...(viewer === undefined ? {} : { viewer })}
@@ -274,8 +277,8 @@ export function SessionScreen({ params }: { readonly params: Promise<{ id: strin
                         openBackground: () => show("background"),
                     }}
                 />
-            </WidgetStage>
-            <div className="mx-auto flex w-full max-w-3xl flex-col gap-2 px-4 pb-3">
+            </StagePane>
+            <StageDock className="mx-auto flex w-full max-w-3xl flex-col gap-2 px-4 pb-3">
                 {problem === null ? null : <p role="alert" className="text-[length:var(--ui-text-xs)] text-destructive">{problem}</p>}
                 <Composer
                     busy={busy}
@@ -306,9 +309,13 @@ export function SessionScreen({ params }: { readonly params: Promise<{ id: strin
                         return result !== undefined;
                     }}
                 />
-            </div>
+            </StageDock>
         </div>
     );
 
-    return <ChatSplit pane={pane} {...side} />;
+    return (
+        <WidgetStage sessionId={id}>
+            <ChatSplit pane={pane} {...side} />
+        </WidgetStage>
+    );
 }

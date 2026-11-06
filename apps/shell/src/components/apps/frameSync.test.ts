@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { frameUpdates, initialMessages, type FrameSnapshot } from "./frameSync";
 
 const result = { content: [{ type: "text", text: "만들었어요" }], structuredContent: { cards: [] }, _meta: { size: 1 } };
-const shown: FrameSnapshot = { theme: "dark", displayMode: "inline", state: { cards: [{ id: "c1", done: false }] }, input: { title: "우유 사기" }, inputPartial: false, result };
+const shown: FrameSnapshot = { theme: "dark", displayMode: "inline", maxHeight: 560, state: { cards: [{ id: "c1", done: false }] }, input: { title: "우유 사기" }, inputPartial: false, result };
 const pending: FrameSnapshot = { ...shown, input: { title: "우" }, inputPartial: true, result: undefined };
 
 describe("떠 있는 화면에 바뀐 값 알리기", () =>
@@ -25,6 +25,14 @@ describe("떠 있는 화면에 바뀐 값 알리기", () =>
         expect(frameUpdates(shown, { ...shown, theme: "light", displayMode: "fullscreen" }, true)).toEqual([
             { jsonrpc: "2.0", method: "openai/set_globals", params: { globals: { theme: "light", displayMode: "fullscreen" } } },
             { jsonrpc: "2.0", method: "ui/notifications/host-context-changed", params: { theme: "light", displayMode: "fullscreen" } },
+        ]);
+    });
+
+    it("크게 본 화면이 받은 높이가 바뀌면 window.openai 에 maxHeight 를, MCP Apps 화면에 containerDimensions 를 알린다", () =>
+    {
+        expect(frameUpdates(shown, { ...shown, displayMode: "fullscreen", maxHeight: 720 }, true)).toEqual([
+            { jsonrpc: "2.0", method: "openai/set_globals", params: { globals: { displayMode: "fullscreen", maxHeight: 720 } } },
+            { jsonrpc: "2.0", method: "ui/notifications/host-context-changed", params: { displayMode: "fullscreen", containerDimensions: { maxHeight: 720 } } },
         ]);
     });
 

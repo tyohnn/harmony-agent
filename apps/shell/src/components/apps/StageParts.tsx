@@ -1,0 +1,127 @@
+"use client";
+
+import { use, useEffect, useRef, type ReactNode, type RefObject } from "react";
+
+import { WidgetHostContext } from "./WidgetStage";
+
+/**
+ * 무대(`WidgetStage`) 안에서 자리를 재는 조각들. 무대는 세션의 콘텐츠 칸 전체를 감싸므로, 크게 본 화면 · 작은 창이 어디에 설지는
+ * 이 조각들이 잰 값으로 정한다.
+ *
+ * ⚠ 재는 일은 `ResizeObserver` 로 한다. 곁칸의 손잡이를 끌거나 창의 크기가 바뀌면 다시 잰다.
+ */
+
+/**
+ * 요소의 크기가 바뀔 때마다 부른다. `also` 도 함께 지켜본다(층의 크기가 바뀌면 거리도 바뀐다).
+ *
+ * ⚠ 그릴 때마다 다시 건다. 재는 함수가 지금의 무대를 읽어야 하고, 같은 값이면 무대가 다시 그리지 않으므로 돌지 않는다.
+ */
+const useResize = (ref: RefObject<HTMLElement | null>, also: HTMLElement | null, changed: () => void): void =>
+{
+    useEffect(() =>
+    {
+        const target = ref.current;
+
+        if (target === null)
+        {
+            return;
+        }
+
+        const observer = new ResizeObserver(() => changed());
+
+        observer.observe(target);
+
+        if (also !== null)
+        {
+            observer.observe(also);
+        }
+
+        changed();
+
+        return () => observer.disconnect();
+    });
+};
+
+/**
+ * 대화 칸. 층의 오른쪽 · 아래 끝에서 얼마나 떨어졌는지를 재서 무대에 알린다. 작은 창이 그만큼 비켜 대화 칸의 오른쪽 아래에 선다.
+ */
+export function StagePane({ children }: { readonly children: ReactNode })
+{
+    const host = use(WidgetHostContext);
+    const pane = useRef<HTMLDivElement>(null);
+    const overlay = host?.overlay ?? null;
+
+    useResize(pane, overlay, () =>
+    {
+        if (host === null || pane.current === null || overlay === null)
+        {
+            return;
+        }
+
+        const inner = pane.current.getBoundingClientRect();
+        const outer = overlay.getBoundingClientRect();
+
+        host.setPaneInsets({ right: Math.max(0, Math.round(outer.right - inner.right)), bottom: Math.max(0, Math.round(outer.bottom - inner.bottom)) });
+    });
+
+    return <div ref={pane} data-slot="widget-stage-pane" className="relative flex min-h-0 flex-1 flex-col">{children}</div>;
+}
+
+/**
+ * 입력칸의 자리. 크게 보는 화면이 있으면 콘텐츠 칸의 아래 가운데로 떠올라 그 화면 위에 선다(ChatGPT 의 fullscreen 처럼 입력칸이 늘 보인다).
+ *
+ * ⚠ 같은 요소의 자리만 바꾼다. 입력칸을 다른 곳에 다시 그리면 쓰던 글과 붙인 파일을 잃는다.
+ * ⚠ 떠오를 때의 기준은 무대(`relative`)다. 무대와 이 자리 사이에 위치를 잡는 요소(`relative` · `transform` · `contain`)를 두면 기준이 바뀐다.
+ */
+export function StageDock({ className, children }: { readonly className: string; readonly children: ReactNode })
+{
+    const host = use(WidgetHostContext);
+    const dock = useRef<HTMLDivElement>(null);
+    const fullscreen = host?.fullscreen === true;
+
+    useResize(dock, null, () =>
+    {
+        if (host !== null && dock.current !== null && dock.current.offsetHeight !== host.dockHeight)
+        {
+            host.setDockHeight(dock.current.offsetHeight);
+        }
+    });
+
+    return (
+        <div
+            ref={dock}
+            data-slot="widget-stage-dock"
+            data-floating={fullscreen ? "true" : "false"}
+            className={fullscreen ? `${className} absolute inset-x-0 bottom-0 z-30` : className}
+        >
+            {children}
+        </div>
+    );
+}
+
+/**
+ * 층에 뜬 화면의 자리. 화면이 받은 높이를 재서 무대에 알리고, 화면은 그 값을 `maxHeight` 로 받는다. 대화로 돌아가면 지운다.
+ */
+export function StageFrameArea({ toolUseId, children }: { readonly toolUseId: string; readonly children: ReactNode })
+{
+    const host = use(WidgetHostContext);
+    const area = useRef<HTMLDivElement>(null);
+    const setFrameHeight = host?.setFrameHeight;
+
+    useResize(area, null, () =>
+    {
+        if (host !== null && area.current !== null)
+        {
+            const height = Math.round(area.current.clientHeight);
+
+            if (host.frameHeightOf(toolUseId) !== height)
+            {
+                host.setFrameHeight(toolUseId, height);
+            }
+        }
+    });
+
+    useEffect(() => () => setFrameHeight?.(toolUseId, undefined), [setFrameHeight, toolUseId]);
+
+    return <div ref={area} data-slot="app-widget-frame-area" className="flex min-h-0 flex-1 flex-col">{children}</div>;
+}
