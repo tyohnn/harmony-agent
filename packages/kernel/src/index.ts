@@ -79,6 +79,8 @@ export { moveDriveBytes } from "./drive-bytes";
 export { moveAllOldMemory } from "./memory-move";
 export { linkOpenerConfig, openDriveLink, readDriveLink } from "./drive-links";
 export { linkOpeners } from "./drive-link-openers";
+export { readSignedDrive } from "./drive-signed";
+export type { SignedDriveRead } from "./drive-signed";
 export type { LinkChoice, LinkOpening, LinkWidget } from "./drive-links";
 export type { DriveCaller, DriveChange, DriveEntry, DriveWrite, SpaceScope } from "./drive";
 export { appResource, appToolList, appTools, callAppTool, getApp, importLegacyApps, installApp, legacyAppsFile, listApps, uninstallApp } from "./apps";

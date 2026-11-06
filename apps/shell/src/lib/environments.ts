@@ -1,4 +1,4 @@
-import { DRIVE_MOUNTS, hasPackages, memoryOf, PACKAGE_MANAGERS, type AppCredentialAccess, type CloudConfig, type ComputerSpec, type DriveMount, type EnvironmentDraft, type EnvironmentIssue, type PackageManager, type Packages, type SpecPart } from "@os-playground/agents";
+import { hasPackages, memoryOf, PACKAGE_MANAGERS, type AppCredentialAccess, type CloudConfig, type ComputerSpec, type EnvironmentDraft, type EnvironmentIssue, type PackageManager, type Packages, type SpecPart } from "@os-playground/agents";
 import { Option, Schema } from "effect";
 
 /**
@@ -41,7 +41,6 @@ const ISSUES: Readonly<Record<EnvironmentIssue["kind"], string>> = {
     invalid_host: "api.example.com이나 *.example.com처럼 호스트만 적어 주세요.",
     duplicate_host: "같은 호스트를 두 번 적었어요.",
     invalid_vcpus: "vCPU를 1, 2, 4, 6, 8 가운데서 골라 주세요.",
-    duplicate_drive: "같은 드라이브를 두 번 붙였어요.",
     invalid_app_id: "앱을 다시 골라 주세요.",
     duplicate_app: "같은 앱을 두 번 골랐어요.",
 };
@@ -79,10 +78,6 @@ export const packagesLabel = (packages: Packages | undefined): string =>
         ? PACKAGE_MANAGERS.flatMap((manager) => ((packages?.[manager] ?? []).length === 0 ? [] : [`${manager} ${packages?.[manager]?.length ?? 0}`])).join(" · ")
         : "없음";
 
-const DRIVES: Readonly<Record<DriveMount["type"], string>> = { home: "홈", team_space: "팀 공간", project_space: "프로젝트 공간" };
-
-export const driveLabel = (mount: DriveMount): string => `${DRIVES[mount.type]} · ${mount.access === "read_write" ? "읽기와 쓰기" : "읽기 전용"}`;
-
 /** 「모든 앱」 · 「고른 앱 2개」 · 「쓰지 않음」 */
 export const vaultLabel = (access: AppCredentialAccess): string =>
 {
@@ -97,11 +92,11 @@ export const vaultLabel = (access: AppCredentialAccess): string =>
 /** 「vCPU 2 · 메모리 4GB」 */
 export const resourcesLabel = (resources: ComputerSpec["resources"]): string => `vCPU ${resources.vcpus} · 메모리 ${memoryOf(resources) / 1024}GB`;
 
-/** 컴퓨터 칸의 한 줄: 사양 · 드라이브 · 앱 자격 증명 */
+/** 컴퓨터 칸의 한 줄: 사양 · 앱 자격 증명 */
 export const computerLabel = (computer: ComputerSpec): string =>
-    [resourcesLabel(computer.resources), computer.drives.length === 0 ? "드라이브 없음" : computer.drives.map((mount) => DRIVES[mount.type]).join(" · "), `자격 증명 ${vaultLabel(computer.app_credentials)}`].join(" · ");
+    [resourcesLabel(computer.resources), `자격 증명 ${vaultLabel(computer.app_credentials)}`].join(" · ");
 
-const PARTS: Readonly<Record<SpecPart, string>> = { networking: "네트워크", packages: "패키지", resources: "사양", drives: "드라이브", app_credentials: "앱 자격 증명" };
+const PARTS: Readonly<Record<SpecPart, string>> = { networking: "네트워크", packages: "패키지", resources: "사양", app_credentials: "앱 자격 증명" };
 
 /** 「네트워크 · 사양」 */
 export const partsLabel = (parts: ReadonlyArray<SpecPart>): string => parts.map((part) => PARTS[part]).join(" · ");
@@ -117,7 +112,6 @@ export interface EnvironmentForm
     readonly mcpServers: boolean;
     readonly packages: Readonly<Record<PackageManager, string>>;
     readonly vcpus: number;
-    readonly drives: ReadonlyArray<DriveMount["type"]>;
     readonly vault: AppCredentialAccess["type"];
     readonly apps: ReadonlyArray<string>;
 }
@@ -136,7 +130,6 @@ export const formOf = (draft: EnvironmentDraft): EnvironmentForm =>
         mcpServers: networking.type === "limited" && networking.allow_mcp_servers === true,
         packages: Object.fromEntries(PACKAGE_MANAGERS.map((manager) => [manager, (draft.config.packages?.[manager] ?? []).join("\n")])) as Record<PackageManager, string>,
         vcpus: draft.computer.resources.vcpus,
-        drives: draft.computer.drives.map((mount) => mount.type),
         vault: credentials.type,
         apps: credentials.type === "listed" ? credentials.app_ids : [],
     };
@@ -164,7 +157,6 @@ export const draftOf = (form: EnvironmentForm): EnvironmentDraft =>
         },
         computer: {
             resources: { vcpus: form.vcpus },
-            drives: DRIVE_MOUNTS.filter((mount) => form.drives.includes(mount.type)),
             app_credentials: form.vault === "all" ? { type: "all" } : { type: "listed", app_ids: [...form.apps] },
         },
     };

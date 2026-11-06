@@ -7,7 +7,7 @@ import { isLinkFile } from "@os-playground/apps";
 import { Alert, AlertAction, AlertDescription } from "@os-playground/ui/components/alert";
 import { Badge } from "@os-playground/ui/components/badge";
 import { Button, buttonVariants } from "@os-playground/ui/components/button";
-import { Download, History, Pencil } from "@os-playground/ui/icons";
+import { Download, ExternalLink, History, Pencil } from "@os-playground/ui/icons";
 
 import { fileHistory, readFile, writeFile, type DriveFile, type FileVersionRow, type SharedMark } from "@/lib/driveApi";
 import { operationLabel } from "@/lib/drive";
@@ -30,6 +30,7 @@ import { ShareDialog } from "./ShareDialog";
  * ⚠ 글이 아닌 파일(그림 · 문서)은 고치지 않는다. 그림은 바이트 창구(`/api/drive/raw`)의 주소로 보이고, PDF · DOCX · PPTX · XLSX 는
  *    출처 없는 틀에서 미리 보며(`FilePreview`), 나머지와 그리지 못한 문서는 「받기」로만 받는다.
  * ⚠ 「고치기」는 그 파일의 새 판을 쓸 수 있는 사람에게만 선다(`writable`). 「보기」로 공유받은 파일과 읽기만 하는 공간의 파일이 그렇다.
+ * ⚠ 링크가 아닌 파일의 머리에는 「앱으로 열기」가 서고, 누르면 그 형식을 열 수 있는 앱의 화면(`LinkView` 의 파일 방식)이 미리 보기 자리를 대신한다(2026-11-06).
  * ⚠ 링크 파일(`.link`)의 지금 판은 내용 대신 링크를 연 자리(`LinkView`)가 선다. 앱의 화면이나 창 안의 패널로 열고, 지난 판은 글로 읽는다(2026-11-06).
  * ⚠ 공유받은 파일(`shared`)은 주인 공간의 주소(`space`)로 열고 어느 공간에서 왔는지를 보인다. 공유받은 공간은 다시 공유하지 못하므로 「공유」를 두지 않는다.
  */
@@ -45,6 +46,7 @@ export function FileView({ space, path, shared, onSaved }: { readonly space: Spa
     const [conflict, setConflict] = useState<string | null>(null);
     const [notice, setNotice] = useState<string | null>(null);
     const [now, setNow] = useState(0);
+    const [appOpen, setAppOpen] = useState(false);
 
     const load = useCallback(async (): Promise<void> =>
     {
@@ -63,6 +65,7 @@ export function FileView({ space, path, shared, onSaved }: { readonly space: Spa
         setEditing(null);
         setConflict(null);
         setNotice(null);
+        setAppOpen(false);
         void load();
     }, [load]);
 
@@ -134,6 +137,9 @@ export function FileView({ space, path, shared, onSaved }: { readonly space: Spa
                     {shown === undefined
                         ? null
                         : <a className={buttonVariants({ variant: "ghost", size: "sm" })} href={paths.driveRawApi(space, path, old?.version)} download><Download data-icon="inline-start" aria-hidden />받기</a>}
+                    {editing === null && old === undefined && !isLinkFile(path, file.mediaType)
+                        ? <Button variant={appOpen ? "secondary" : "ghost"} size="sm" onClick={() => setAppOpen(!appOpen)}><ExternalLink data-icon="inline-start" aria-hidden />{appOpen ? "미리 보기" : "앱으로 열기"}</Button>
+                        : null}
                     {editing === null && old === undefined && file.content !== null && file.writable
                         ? <Button variant="outline" size="sm" onClick={() => setEditing({ draft: file.content ?? "", base: file.version })}><Pencil data-icon="inline-start" aria-hidden />고치기</Button>
                         : null}
@@ -173,6 +179,8 @@ export function FileView({ space, path, shared, onSaved }: { readonly space: Spa
 
             {editing === null && old === undefined && isLinkFile(path, file.mediaType)
                 ? <LinkView space={space} path={path} />
+                : editing === null && old === undefined && appOpen
+                ? <LinkView space={space} path={path} file />
                 : editing === null
                 ? <FileBody space={space} path={path} file={shown} deleted={old?.operation === "deleted"} loading={old !== undefined && past?.version !== old.version} />
                 : <FileEditor key={`${editing.base}-${editing.draft.length}`} path={path} content={editing.draft} submit="새 판으로 저장" onSave={save} onClose={() => setEditing(null)} />}

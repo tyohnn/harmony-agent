@@ -12,13 +12,13 @@ import { NativeSelect, NativeSelectOption } from "@os-playground/ui/components/n
 import { Textarea } from "@os-playground/ui/components/textarea";
 import { TriangleAlert } from "@os-playground/ui/icons";
 
-import { DRIVE_MOUNTS, MEMORY_PER_VCPU_MB, PACKAGE_MANAGERS, type DriveMount, type PackageManager } from "@os-playground/agents";
+import { MEMORY_PER_VCPU_MB, PACKAGE_MANAGERS, type PackageManager } from "@os-playground/agents";
 
-import { driveLabel, parseList, type EnvironmentForm } from "@/lib/environments";
+import { parseList, type EnvironmentForm } from "@/lib/environments";
 import { paths } from "@/lib/paths";
 
 /**
- * 환경 양식의 단락. Console 의 환경 만들기를 따른다: 일반(이름 · 설명) · 네트워크 · 패키지, 그리고 우리가 더한 컴퓨터(사양 · 드라이브 · 앱 자격 증명).
+ * 환경 양식의 단락. Console 의 환경 만들기를 따른다: 일반(이름 · 설명) · 네트워크 · 패키지, 그리고 우리가 더한 컴퓨터(사양 · 앱 자격 증명).
  *
  * ⚠ **양식에서는 어느 칸이 Managed Agents 의 것이고 어느 칸이 우리 것인지 단락 머리의 꼬리표로 보인다.** 네트워크 · 패키지는
  *    「Managed Agents」, 컴퓨터는 「OS Playground」다. 원본에서도 `config` 와 `computer` 로 나뉜다. 상세는 꼬리표를 달지 않는다.
@@ -145,8 +145,6 @@ export function PackageFields({ form, onChange }: { readonly form: EnvironmentFo
 
 export function ComputerFields({ form, apps, onChange }: { readonly form: EnvironmentForm; readonly apps: ReadonlyArray<{ readonly id: string; readonly name: string }>; readonly onChange: FormChange })
 {
-    const toggleDrive = (type: DriveMount["type"], on: boolean): void =>
-        onChange({ drives: on ? [...form.drives.filter((item) => item !== type), type] : form.drives.filter((item) => item !== type) });
     const toggleApp = (appId: string, on: boolean): void =>
         onChange({ apps: on ? [...form.apps.filter((item) => item !== appId), appId] : form.apps.filter((item) => item !== appId) });
 
@@ -157,15 +155,6 @@ export function ComputerFields({ form, apps, onChange }: { readonly form: Enviro
                     {VCPUS.map((vcpus) => <NativeSelectOption key={vcpus} value={String(vcpus)}>{`${vcpus}개 · 메모리 ${(vcpus * MEMORY_PER_VCPU_MB) / 1024}GB`}</NativeSelectOption>)}
                 </NativeSelect>
             </Field>
-            <fieldset className="flex flex-col gap-2">
-                <legend className="mb-1.5 font-medium">드라이브</legend>
-                {DRIVE_MOUNTS.map((mount) => (
-                    <div key={mount.type} className="flex items-center gap-2">
-                        <Checkbox id={`drive-${mount.type}`} checked={form.drives.includes(mount.type)} onCheckedChange={(on) => toggleDrive(mount.type, on === true)} />
-                        <label htmlFor={`drive-${mount.type}`}>{driveLabel(mount)}</label>
-                    </div>
-                ))}
-            </fieldset>
             <div className="flex flex-col gap-2">
                 <span className="font-medium">앱 자격 증명</span>
                 <Choice label="앱 자격 증명" value={form.vault} options={[{ value: "all", label: "모든 앱" }, { value: "listed", label: "고른 앱만" }]} onChange={(vault) => onChange({ vault })} />

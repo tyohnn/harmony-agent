@@ -23,7 +23,7 @@
    | `name` · `description` · 만든 때 · 고친 때 · 보관한 때 | Managed Agents | 이름 256자 · 설명 1024자 |
    | `config` | Managed Agents | `{ type: "cloud", packages?: { apt · cargo · gem · go · npm · pip }, networking: limited \| unrestricted }` |
    | `computer.resources` | 우리 | `{ vcpus }`. 메모리는 vCPU 하나에 2048MB 로 따라 정해진다(Vercel Sandbox) |
-   | `computer.drives` | 우리 | 홈(읽기 · 쓰기) · 팀 공간(읽기 전용) · 프로젝트 공간(읽기 전용) 가운데 붙일 것. **다시 정한 것(2026-11-06)**: Vercel Drive 를 계획에서 빼 붙일 드라이브가 없다. 칸은 지우지 않고 열린 것으로 둔다(`2026-11-06-에이전트는-자리마다의-샌드박스-안에서-돌고-서버가-조합하고-지킨다.md` 5번) |
+   | `computer.drives` | 우리 | 홈(읽기 · 쓰기) · 팀 공간(읽기 전용) · 프로젝트 공간(읽기 전용) 가운데 붙일 것. **다시 정한 것(2026-11-06)**: Vercel Drive 를 계획에서 빼 붙일 드라이브가 없다. **C-4 에서 칸을 걷었다**(`2026-11-06-에이전트는-자리마다의-샌드박스-안에서-돌고-서버가-조합하고-지킨다.md` 「만들며 더 정한 것(C-4)」) |
    | `computer.app_credentials` | 우리 | 쓸 수 있는 금고 줄(7b-2 의 `app_credential`): 모든 앱이거나 고른 앱 번호 |
 
    화면의 단락 머리에 「Managed Agents」 · 「OS Playground」 꼬리표를 달고, 원본에서도 `config` 와 `computer` 로 나뉜다. Managed Agents 로
