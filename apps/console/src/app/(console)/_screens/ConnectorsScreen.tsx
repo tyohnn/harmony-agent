@@ -109,7 +109,7 @@ function ConnectorRow({ row, onChanged }: { readonly row: DevConnectorRow; reado
                     <code className="text-[length:var(--ui-text-xs)] text-muted-foreground">{row.connector.slug}</code>
                     <Badge variant={status.tone}>{status.label}</Badge>
                     <span className="ml-auto flex gap-1">
-                        <Button variant="ghost" size="sm" disabled={busy} onClick={() => act(paths.devConnectorScanApi(row.connector.id), "다시 스캔했어요.")}>다시 스캔</Button>
+                        <Button variant="ghost" size="sm" disabled={busy} onClick={() => act(paths.devConnectorScanApi(row.connector.id), "다시 검사했어요.")}>다시 검사</Button>
                         {row.connector.status === "verified" ? null : <Button variant="outline" size="sm" disabled={busy} onClick={() => act(paths.devConnectorVerifyApi(row.connector.id), "도메인을 확인했어요.")}>도메인 확인</Button>}
                     </span>
                 </span>
@@ -124,9 +124,9 @@ function ConnectorRow({ row, onChanged }: { readonly row: DevConnectorRow; reado
                         </div>
                     )}
                 <span className="text-[length:var(--ui-text-xs)] text-muted-foreground">
-                    {row.scan === undefined ? "스캔 전" : row.scan.listed ? `도구 ${row.scan.tools.length}개` : row.scan.auth === "oauth" ? "로그인해야 도구를 읽어요" : "도구를 읽지 못했어요"}
+                    {row.scan === undefined ? "검사 전" : row.scan.listed ? `도구 ${row.scan.tools.length}개` : row.scan.auth === "oauth" ? "로그인해야 도구를 읽어요" : "도구를 읽지 못했어요"}
                 </span>
-                {(row.scan?.issues.length ?? 0) === 0 ? null : <ul aria-label="스캔 결과" className="flex flex-col gap-0.5 text-[length:var(--ui-text-xs)] text-muted-foreground">{row.scan?.issues.map((issue, index) => <li key={index}>{issueText(issue)}</li>)}</ul>}
+                {(row.scan?.issues.length ?? 0) === 0 ? null : <ul aria-label="검사 결과" className="flex flex-col gap-0.5 text-[length:var(--ui-text-xs)] text-muted-foreground">{row.scan?.issues.map((issue, index) => <li key={index}>{issueText(issue)}</li>)}</ul>}
                 {note === null ? null : <p role="status" className="text-[length:var(--ui-text-xs)]">{note}</p>}
             </Card>
         </li>

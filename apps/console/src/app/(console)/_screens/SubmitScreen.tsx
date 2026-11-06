@@ -79,7 +79,7 @@ export function SubmitScreen({ params }: { readonly params: Promise<{ id: string
 
     if (state === null)
     {
-        return <ScreenFrame title="앱 내기"><p className="text-muted-foreground">검사하는 중이에요…</p></ScreenFrame>;
+        return <ScreenFrame title="앱 내기"><p className="text-muted-foreground">검사하는 중이에요</p></ScreenFrame>;
     }
 
     if (state === undefined)

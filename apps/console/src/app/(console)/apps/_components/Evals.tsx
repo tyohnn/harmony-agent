@@ -51,7 +51,7 @@ function RunResults({ run, cases }: { readonly run: EvalRunView; readonly cases:
             <span className="flex flex-wrap items-center gap-2">
                 <h3 className="font-medium">판 {run.versionLabel} · {time(run.startedAt)}</h3>
                 <Badge variant="outline">{RUNNER_LABEL[run.runner]}</Badge>
-                <span className="ml-auto text-[length:var(--ui-text-sm)]" data-slot="eval-summary">통과 {run.summary.passed} · 떨어짐 {run.summary.failed}</span>
+                <span className="ml-auto text-[length:var(--ui-text-sm)]" data-slot="eval-summary">통과 {run.summary.passed} · 실패 {run.summary.failed}</span>
             </span>
             <ul aria-label="케이스마다의 결과" className="flex flex-col divide-y rounded-lg border">
                 {run.results.map((result) =>
@@ -62,7 +62,7 @@ function RunResults({ run, cases }: { readonly run: EvalRunView; readonly cases:
                     return (
                         <li key={result.caseId} data-eval-result={result.passed ? "pass" : "fail"} className="flex flex-col gap-1 px-4 py-3">
                             <span className="flex flex-wrap items-center gap-2">
-                                <Badge variant={result.passed ? "secondary" : "destructive"}>{result.passed ? "통과" : "떨어짐"}</Badge>
+                                <Badge variant={result.passed ? "secondary" : "destructive"}>{result.passed ? "통과" : "실패"}</Badge>
                                 {change === undefined ? null : <Badge variant="outline">{change}</Badge>}
                                 <span className="font-medium">{evalCase?.prompt ?? "지운 케이스"}</span>
                             </span>
@@ -157,7 +157,7 @@ export function Evals({ params }: { readonly params: Promise<{ appId: string }> 
                             <NativeSelect aria-label="판" value={versionId} onChange={(event) => setVersionId(event.target.value)}>
                                 {data.versions.map((version) => <NativeSelectOption key={version.id} value={version.id}>판 {version.version}</NativeSelectOption>)}
                             </NativeSelect>
-                            <Button disabled={busy || versionId === "" || data.cases.length === 0} onClick={run}>{busy ? "도는 중…" : "돌리기"}</Button>
+                            <Button disabled={busy || versionId === "" || data.cases.length === 0} onClick={run}>{busy ? "도는 중" : "돌리기"}</Button>
                             <span className="text-[length:var(--ui-text-xs)] text-muted-foreground">{data.runner === "scripted" ? "모델 없이 불러야 할 도구만 불러요." : "케이스마다 모델이 답해요. 비용이 들어요."}</span>
                         </div>
                     )}
@@ -170,7 +170,7 @@ export function Evals({ params }: { readonly params: Promise<{ appId: string }> 
                     <section aria-label="지난 실행" className="flex flex-col gap-2">
                         <h2 className="font-medium">지난 실행</h2>
                         <ul className="flex flex-col divide-y rounded-lg border text-[length:var(--ui-text-sm)]">
-                            {past.map((row) => <li key={row.id} className="flex items-center gap-3 px-4 py-2"><span>판 {row.versionLabel}</span><span className="text-muted-foreground">{time(row.startedAt)} · {RUNNER_LABEL[row.runner]}</span><span className="ml-auto">통과 {row.summary.passed} · 떨어짐 {row.summary.failed}</span></li>)}
+                            {past.map((row) => <li key={row.id} className="flex items-center gap-3 px-4 py-2"><span>판 {row.versionLabel}</span><span className="text-muted-foreground">{time(row.startedAt)} · {RUNNER_LABEL[row.runner]}</span><span className="ml-auto">통과 {row.summary.passed} · 실패 {row.summary.failed}</span></li>)}
                         </ul>
                     </section>
                 )}

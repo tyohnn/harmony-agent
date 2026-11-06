@@ -159,7 +159,7 @@ test("개발자가 콘솔에서 묶음을 올려 내고, 심사자가 승인해 
 
     const run = page.locator('[data-slot="eval-run"]');
 
-    await expect(run.locator('[data-slot="eval-summary"]')).toHaveText("통과 4 · 떨어짐 6");
+    await expect(run.locator('[data-slot="eval-summary"]')).toHaveText("통과 4 · 실패 6");
     await expect(run.locator('[data-eval-result="pass"]').filter({ hasText: "카드 보여 줘" })).toContainText("부른 도구 list_cards");
     await expect(run.locator('[data-eval-result="fail"]').filter({ hasText: "카드 보관해 줘" })).toContainText("archive_card가 실패했어요.");
     await expect(run).toContainText("시험 실행기");
