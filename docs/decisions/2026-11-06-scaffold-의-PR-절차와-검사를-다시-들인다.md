@@ -17,7 +17,7 @@ CLAUDE.md 가 말하는 절차와 실제 절차가 어긋난 채로 두면 새 �
 | 개발 과정(루트 `CLAUDE.md`) | scaffold 의 0~6단계에서 0단계(이슈부터)와 6단계의 이슈 옮기기를 걷어 여섯 단계로 둔다. 구현 단계는 「짧은 사이클」을 그대로 쓴다 |
 | 리뷰어 셋(`.claude/agents/`) | 보안은 관문(`asPerson`) · RLS 모두 거절 · 조직과 채널 범위 · 앱의 동의와 금고로, 규약은 창구와 커널 · 녹취 재생 · `LAYER` 의존으로 다시 적었다 |
 | 절차 스킬 다섯(`pr-check` · `security-check` · `spec-by-test` · `schema` · `progress-board`) | `progress-board` 는 이슈 단계를 빼 여섯 단계로 그리고, 이슈 키 대신 일의 이름표(`key`)를 받는다 |
-| 일반 스킬 열아홉 | 받은 판 그대로 두고 `skills-lock.json` 에 출처를 더했다 |
+| 일반 스킬 열아홉 | 받은 판 그대로 두고 `skills-lock.json` 에 출처를 더했다. 단 `deploy-to-vercel` 의 묶음 스크립트는 `.sessions`(금고 열쇠 · 장부) · `.pr-check` 를 빼고 묶게 고쳤다 |
 | 규칙 넷(`database` · `invariants` · `screens` · `testing`) | 앱 롤 · `appRead` · `appAction` 처럼 이 저장소에 없는 것은 이 저장소의 경계로 바꿔 적었다 |
 | 저장소 검사 다섯(불변식 · 주석 · 마이그레이션 · 두 조직 · e2e 장부) | 두 조직 검사는 `store*.ts` 의 `…Store` 인터페이스와 `contract-*.ts` 를 읽는다. 첫날의 빈칸 142개와 e2e 35개 스펙의 수를 장부로 둔다 |
 | `pr:check` · `pr:review` · `test:scripts` · `check:skeleton` | 스택에 `kind: "postgres"` 를 더해 Supabase 대신 `scripts/db-local.sh` 가 빈 DB 를 세우고 `DATABASE_URL` 을 싣는다 |
