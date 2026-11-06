@@ -12,6 +12,7 @@
 // | `GET /subscriptions` | 이 앱을 구독한 콜백(번호 · 이름 · 주소). 비밀은 싣지 않는다 |
 // | `GET /origin` | 요청의 `Origin` 머리를 돌려준다. 화면이 제 출처로 요청을 보내는지 e2e 가 여기서 잰다(7b) |
 // | `GET /protocols` | MCP 요청마다 SDK 가 고른 시대(`modern` 은 2026-07-28, `legacy` 는 2025-11-25 이하)를 센 수와 `MCP-Protocol-Version` 머리의 판. 커널이 2026-07-28 로 붙는지 e2e 가 여기서 잰다 |
+// | `GET /manifest.json` | 이 앱의 매니페스트. 드라이브의 링크(`https://*.sample-todo.example.com/*`)를 `open_link` 로 여는 `opens` 를 적는다(2026-11-06) |
 // | `GET /health` | 떠 있는지 |
 // | `POST /mixed/mcp` | 같은 MCP 서버를 섞인 인증(ChatGPT 의 `securitySchemes`)으로 한 벌 더. 토큰 없이도 열리고 도구마다 인증을 적는다(`chatgpt.mjs`) |
 // | `GET /hints` | 화면이 부른 도구에 실려 온 힌트(`openai/subject` · `openai/session` · `openai/organization` · `openai/userLocation`) |
@@ -29,6 +30,7 @@
 //    SDK 2.x 서버는 모르는 칸인 `events` 도 `server/discover` 와 `initialize` 의 답에 그대로 싣는다.
 // ⚠ 화면 틀은 7b 의 칸을 함께 적는다. MCP Apps 틀은 `ui.domain`(제 출처) · `ui.csp.connectDomains`(이 서버) · `ui.permissions` 를,
 //    ChatGPT 틀은 출처를 적지 않아 창이 앱 번호로 지은 출처를 받는다. 둘 다 `openai/widgetDescription` 을 적는다.
+// ⚠ `open_link` 는 드라이브의 링크를 이 앱의 화면으로 연다(2026-11-06). 창이 `{ url }` 을 넘기고, 앱은 그 주소를 카드로 세운 보드를 돌려준다.
 // ⚠ `inspect_file` 은 ChatGPT 의 파일 칸(`openai/fileParams`)을 쓴다. 창이 채운 `download_url` 로 파일을 받아 크기를 센다.
 // ⚠ 대화는 모델이 도구 인자로 옮겨 주지 않는다. 창이 도구 호출의 `_meta["os-playground/session"]`(화면이 부를 때)이나 머리
 //    `x-os-playground-*`(모델이 부를 때)에 세션 번호 · 범위가 좁은 토큰 · 읽기 API 주소를 실어 주고, 앱이 그것으로 읽는다.
@@ -57,6 +59,15 @@ const SELF = `http://127.0.0.1:${PORT}`;
 /** 화면이 openExternal 로 바로 여는 곳(되돌아올 곳이 붙는다). 앱의 제 사이트라는 뜻이다 */
 const REDIRECT = "https://sample-todo.example.com";
 const DESCRIPTION = "할 일 카드 보드예요. 카드의 이름과 끝냈는지가 보여요.";
+/** 이 앱의 매니페스트(`GET /manifest.json`). 설치하는 쪽은 이것을 그대로 붙여 넣는다 */
+const MANIFEST = {
+    id: "sample-todo",
+    name: "할 일 카드",
+    server: { url: `${SELF}/mcp` },
+    webhook: { url: `${SELF}/webhooks`, events: ["session.started", "session.turn_finished", "app.tool_called", "session.ended"] },
+    permissions: ["conversation.read", "memory.read", "memory.write", "drive.read", "drive.write", "notify", "schedule", "drive.open"],
+    opens: [{ urls: ["https://*.sample-todo.example.com/*"], tool: "open_link" }],
+};
 const FILE = { type: "object", properties: { download_url: { type: "string" }, file_id: { type: "string" }, mime_type: { type: "string" }, file_name: { type: "string" } }, required: ["download_url", "file_id"], additionalProperties: false };
 const SESSION_META = "os-playground/session";
 const EVENT_METHODS = ["events/list", "events/subscribe", "events/unsubscribe"];
@@ -180,6 +191,14 @@ const TOOLS = [
     },
     ...appApi.tools,
     {
+        name: "open_link",
+        title: "링크를 카드로 열기",
+        description: "Open a link saved in the user's drive as a card on the board widget.",
+        inputSchema: { type: "object", properties: { url: { type: "string", description: "The http(s) link to open" } }, required: ["url"] },
+        annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+        _meta: { ui: { resourceUri: BOARD_MCP }, "openai/outputTemplate": BOARD_OPENAI, "openai/widgetAccessible": true },
+    },
+    {
         name: "inspect_file",
         title: "파일 살펴보기",
         description: "Read a file the user uploaded and report its size.",
@@ -224,6 +243,15 @@ const call = async (request, ctx) =>
         }
         case "list_cards":
             return result(`카드가 ${cards.size}개 있어요.`, { cards: board() });
+        case "open_link":
+        {
+            const link = String(args.url ?? "").trim();
+            const card = { id: slug(link), title: link, done: false };
+
+            cards.set(card.id, card);
+
+            return result(`「${link}」 링크를 카드로 열었어요.`, { cards: board(), opened: link });
+        }
         case "clear_done_cards":
         {
             const done = board().filter((card) => card.done);
@@ -577,6 +605,13 @@ const httpServer = createServer(async (request, response) =>
         if (url.pathname === "/hints" && request.method === "GET")
         {
             json(response, 200, { hints });
+
+            return;
+        }
+
+        if (url.pathname === "/manifest.json" && request.method === "GET")
+        {
+            json(response, 200, MANIFEST);
 
             return;
         }
