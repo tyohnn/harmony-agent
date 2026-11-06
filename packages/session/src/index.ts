@@ -6,6 +6,7 @@ export { DEFAULT_EFFORT, DEFAULT_MODE, DEFAULT_MODEL, EFFORTS, effortOf, modeOf,
 export type { EffortChoice, ModeChoice, ModelChoice } from "./models";
 export { CWD, decodeRecording, encodeLine, RecordingEntry, RecordingHeader, ROOT, samePrompt, splitTurns } from "./recording";
 export type { Places, RecordedTurn, Recording, RecordingResult } from "./recording";
+export { personName, subjectOf } from "./names";
 export { fold, initialView, isBusy, pendingApproval, reduce } from "./view";
 export type { AppContext, BackgroundTask, Call, CallApp, CallStatus, CallWidget, ContextUsage, QueuedMessage, RelayedBy, SessionResult, SessionStatus, SessionView, Turn } from "./view";
 export { backgroundRows } from "./background";

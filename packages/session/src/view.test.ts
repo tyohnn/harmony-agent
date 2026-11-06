@@ -289,7 +289,7 @@ describe("세션 화면 상태", () =>
         expect(fold([started, said]).turns[0]).not.toHaveProperty("person");
     });
 
-    it("스레드가 끝났다는 알림은 그 자체로 차례가 아니라 상태를 바꾸지 않고, 누가 어느 스레드를 완료했는지 한 줄만 세운다. 사람이 완료로 끝냈으면 그 사람이고, 조사는 이름의 받침을 따른다", () =>
+    it("스레드가 끝났다는 알림은 그 자체로 차례가 아니라 상태를 바꾸지 않고, 누가 어느 스레드를 완료했는지 한 줄만 세운다. 사람이 완료로 끝냈으면 「{이름} 님이」이고, 에이전트면 조사가 이름의 받침을 따른다", () =>
     {
         const finished: SessionEvent = { kind: "session.finished", subtype: "success", isError: false, costUsd: 0.01, durationMs: 1, turns: 1, usage };
         const note = (id: string, agent: string, title: string, extra: { readonly reply?: string; readonly error?: string; readonly by?: string }): SessionEvent =>
@@ -307,7 +307,7 @@ describe("세션 화면 상태", () =>
         expect(view.turns.slice(-3)).toEqual([
             { kind: "notice", id: "noted:n1", text: "카피가 스레드를 완료했어요: 가을 카피 초안" },
             { kind: "notice", id: "noted:n2", text: "리서처가 스레드를 완료했어요: 시장 조사" },
-            { kind: "notice", id: "noted:n3", text: "주환이 스레드를 완료했어요: 근거" },
+            { kind: "notice", id: "noted:n3", text: "주환 님이 스레드를 완료했어요: 근거" },
         ]);
     });
 

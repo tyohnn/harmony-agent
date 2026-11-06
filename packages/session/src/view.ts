@@ -1,4 +1,5 @@
 import { speakerOf, type ChannelInbound, type Decision, type Relay, type SessionEvent, type SpeakerRef } from "./events";
+import { personName, subjectOf } from "./names";
 import { nextTodos } from "./tasks";
 import { initialView, type CallWidget, type CallApp, type Call, type AppContext, type RelayedBy, type Turn, type SessionView } from "./view-state";
 
@@ -152,14 +153,6 @@ const speaker = (message: { readonly by?: SpeakerRef; readonly inbound?: Channel
 
 const leftBy = (inbound: ChannelInbound | undefined): { readonly person?: string } => (inbound?.person === undefined ? {} : { person: inbound.person.name });
 
-/** 이름 뒤의 주격 조사. 한글 마지막 글자에 받침이 있으면 「이」, 없거나 한글이 아니면 「가」다 */
-const subject = (name: string): string =>
-{
-    const code = (name.trim().at(-1) ?? "").codePointAt(0) ?? 0;
-
-    return `${name}${code >= 0xac00 && code <= 0xd7a3 && (code - 0xac00) % 28 !== 0 ? "이" : "가"}`;
-};
-
 /** 말을 전하는 시스템 도구. 성공하면 받는 이의 이름(`to`)을 답에 싣는다 */
 const RELAY_TOOLS: ReadonlySet<string> = new Set(["mcp__os__coordinator_send", "mcp__os__thread_send"]);
 
@@ -285,7 +278,7 @@ export const reduce = (view: SessionView, event: SessionEvent): SessionView =>
         case "channel.briefed":
             return { ...view, turns: [...view.turns, { kind: "notice", id: `briefed:${view.turns.length}`, text: event.mode === "delta" ? "스레드에 새로 온 말을 함께 보냈어요" : "채널 브리핑을 함께 보냈어요" }] };
         case "channel.noted":
-            return { ...view, turns: [...view.turns, { kind: "notice", id: `noted:${event.id}`, text: `${subject(event.by ?? event.agent)} 스레드를 완료했어요: ${event.title}` }] };
+            return { ...view, turns: [...view.turns, { kind: "notice", id: `noted:${event.id}`, text: `${subjectOf(event.by === undefined ? event.agent : personName(event.by))} 스레드를 완료했어요: ${event.title}` }] };
         case "tool.called":
         {
             // ⚠ 앱의 도구는 `app.call` 이 호출을 먼저 세웠을 수 있다. 그때는 같은 호출을 완성된 넣은 값으로 바꾼다
