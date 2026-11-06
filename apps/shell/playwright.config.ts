@@ -1,3 +1,4 @@
+import { generateKeyPairSync } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -19,6 +20,8 @@ import { E2E_AUTH_SECRET, E2E_CRON_SECRET } from "./e2e/secrets";
  *    같이 이 작업 트리의 장부(`.sessions/ledger`)에 쌓인다. 앱을 쓰는 e2e 는 그 앱을 먼저 다시 설치한다.
  * ⚠ 프로덕션 빌드는 금고의 열쇠가 없으면 금고를 닫는다(7b-2). e2e 만 쓰는 고정 열쇠를 `KERNEL_VAULT_KEY` 로 넘긴다.
  * ⚠ 시계 창구(`/api/cron/tick`)는 `CRON_SECRET` 이 없으면 늘 거절한다. e2e 만 쓰는 값을 넘긴다(`e2e/secrets.ts`).
+ * ⚠ 프로덕션 빌드는 서명 열쇠(`KERNEL_ASSERTION_KEY`)가 없으면 에이전트의 증서를 서명하지 않는다(2026-11-06). e2e 를 띄울 때마다 새 열쇠를 지어 넘긴다.
+ *    저장소에 비밀 열쇠를 두지 않으려고 고정값으로 두지 않는다. 본보기 앱은 그 공개 열쇠를 창의 `/oauth/jwks.json` 에서 가져간다.
  * ⚠ 앱 스토어의 심사자(`OS_REVIEWERS`)는 시드 계정 「나」다(7c-3). 프로덕션 빌드는 심사자를 정하지 않으면 아무도 심사하지 못한다.
  * ⚠ **로그인한 상태로 돈다(12단계).** 프로덕션 빌드는 로컬 어댑터를 `AUTH_ADAPTER=local` 과 `AUTH_SECRET` 이 있을 때만 켠다. 맨 앞의 `setup`
  *    프로젝트가 시드 계정 「나」로 들어가 상태 파일(`e2e/auth.ts` 의 `STATE`)을 두고, 나머지 프로젝트가 그 상태로 돈다.
@@ -27,6 +30,8 @@ const PORT = E2E_PORT;
 /** e2e 만 쓰는 금고의 열쇠(32바이트). 실제 열쇠가 아니다 */
 const E2E_VAULT_KEY = "ZTJlLW9ubHktdmF1bHQta2V5LW5vdC1hLXNlY3JldCE=";
 const URL = `http://127.0.0.1:${PORT}`;
+/** e2e 를 띄울 때마다 짓는 서명 열쇠(P-256, PEM 을 base64 로) */
+const E2E_ASSERTION_KEY = Buffer.from(generateKeyPairSync("ec", { namedCurve: "P-256" }).privateKey.export({ type: "pkcs8", format: "pem" }).toString(), "utf8").toString("base64");
 /** 시드 계정 「나」의 번호(`packages/kernel/src/config.ts` 의 `LOCAL_USER`) */
 const E2E_REVIEWER = "00000000-0000-4000-8000-000000000101";
 
@@ -84,6 +89,7 @@ export default defineConfig({
                 KERNEL_HOMES: join(tmpdir(), "os-playground-e2e", "homes"),
                 OS_PUBLIC_URL: URL,
                 KERNEL_VAULT_KEY: E2E_VAULT_KEY,
+                KERNEL_ASSERTION_KEY: E2E_ASSERTION_KEY,
                 CRON_SECRET: E2E_CRON_SECRET,
                 AUTH_ADAPTER: "local",
                 AUTH_SECRET: E2E_AUTH_SECRET,

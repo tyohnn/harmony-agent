@@ -27,6 +27,23 @@ const OPEN = {
 
 const SECURE = { ...OPEN, server: { url: `${SAMPLE_APP_URL}/secure/mcp` } };
 
+/** 에이전트를 받는 사건 기록 앱(2026-11-06). 같은 지켜지는 자리를 다른 번호로 설치해 `sample-todo` 와 겹치지 않는다 */
+const CASES = {
+    id: "case-records",
+    name: "사건 기록",
+    server: { url: `${SAMPLE_APP_URL}/secure/mcp` },
+    permissions: [],
+    agents: { scope: "agents.write", manageUrl: `${SAMPLE_APP_URL}/secure/agents` },
+};
+
+const BLANK = {
+    model: { id: "claude-opus-5-5" },
+    tools: [{ type: "agent_toolset_20260401", default_config: { enabled: true, permission_policy: { type: "auto" } } }],
+    mcp_servers: [],
+    skills: [],
+    hooks: [],
+};
+
 /** 섞인 인증의 자리(ChatGPT 의 securitySchemes). 토큰 없이도 열리고 도구마다 인증을 적는다 */
 const MIXED = { ...OPEN, server: { url: `${SAMPLE_APP_URL}/mixed/mcp` } };
 
@@ -35,7 +52,7 @@ const widgets = (page: Page): Locator => transcript(page).locator('[data-slot="a
 /** 화면의 문서. 다른 출처의 샌드박스 프록시(바깥 iframe) 안의 안쪽 iframe 이다(7b-1) */
 const viewOf = (widget: Locator): FrameLocator => widget.locator("iframe").contentFrame().locator("iframe").contentFrame();
 
-const stats = async (request: APIRequestContext): Promise<{ readonly authorized: Readonly<Record<string, number>>; readonly revoked: number }> =>
+const stats = async (request: APIRequestContext): Promise<{ readonly authorized: Readonly<Record<string, number>>; readonly revoked: number; readonly agents: ReadonlyArray<{ readonly name: string; readonly owner: string; readonly permission: string }>; readonly agentDesk: { readonly tokens: number } }> =>
     (await request.get(`${SAMPLE_APP_URL}/oauth/test/stats`)).json();
 
 /** 앱 화면이 띄우지 못한 자리의 길로 「내 연결」에 가서 연결한다. 시험용 인가 서버의 동의 화면에서 허용하면 콜백을 지나 「내 연결」로 돌아오고, 세션으로 돌아간다 */
@@ -210,6 +227,83 @@ test.describe("앱 연결", () =>
             await request.delete("/api/apps/sample-todo/oauth");
             await request.delete("/api/apps/sample-todo/oauth?holder=me");
             await request.post("/api/apps", { data: OPEN });
+        }
+    });
+
+    test("조직 소유자가 「내 연결」에서 등록 권한을 주고 배포를 앱에 에이전트로 등록하면 앱에는 권한 없는 에이전트로 서고, 앱의 화면에서 권한을 주면 「권한 확인」이 우리 열쇠로 서명해 받은 토큰의 범위로 보이며, 등록을 거두면 앱에서도 빠진다", async ({ page, request }) =>
+    {
+        const stamp = Date.now();
+        const name = `코디네이터 ${stamp}`;
+
+        expect((await request.post("/api/apps", { data: CASES })).status()).toBe(201);
+        await request.delete("/api/apps/case-records/oauth?holder=me");
+
+        const created = await request.post("/api/agents", { data: { name, ...BLANK } });
+
+        expect(created.status()).toBe(201);
+
+        const agent = (await created.json()) as { readonly id: string };
+        const hired = await request.post(`/api/agents/${agent.id}/instances`, { data: { name } });
+
+        expect(hired.status()).toBe(201);
+
+        const deployment = (await hired.json()) as { readonly id: string };
+        const row = page.getByRole("list", { name: "앱 연결" }).locator('[data-app="case-records"]');
+        const mine = row.locator(`[data-deployment="${deployment.id}"]`);
+        const said = row.locator('[data-slot="agent-accounts"]').getByRole("status");
+
+        try
+        {
+            // 연결하지 않았으면 등록 권한이 없다고 알리고 등록하기는 막혀 있다
+            await page.goto("/apps/connections");
+            await expect(row.getByRole("region", { name: "사건 기록의 에이전트" })).toContainText("등록 권한이 있어야 해요");
+            await expect(mine).toContainText("등록 안 함");
+            await expect(mine.getByRole("button", { name: `${name} 등록하기` })).toBeDisabled();
+
+            // 「등록 권한 주기」는 내 연결을 맺으며 등록 범위를 함께 청한다. 앱의 동의 화면이 에이전트를 들일 수 있다고 알린다
+            await row.getByRole("button", { name: "등록 권한 주기" }).click();
+            await expect(page.getByText("이 공간에 에이전트를 들일 수도 있어요.")).toBeVisible();
+            await page.getByRole("button", { name: "허용" }).click();
+            await expect(page).toHaveURL(/\/apps\/connections\?app-connect=case-records%3Aconnected$/);
+
+            // 등록하면 앱에는 「나」가 들인 권한 없는 에이전트로 선다
+            await mine.getByRole("button", { name: `${name} 등록하기` }).click();
+            await expect(said).toHaveText("등록했어요. 앱에서 이 에이전트의 권한을 정해 주세요.");
+            await expect(mine).toContainText("등록함");
+            expect((await stats(request)).agents).toContainEqual(expect.objectContaining({ name, owner: "user-1", permission: "none" }));
+
+            // 「권한 확인」은 우리 열쇠로 서명한 증서로 토큰을 받는다. 앱은 창의 공개 열쇠로 서명을 확인하고, 아직 준 권한이 없다
+            const tokensBefore = (await stats(request)).agentDesk.tokens;
+
+            await mine.getByRole("button", { name: `${name} 권한 확인` }).click();
+            await expect(said).toHaveText(`${name}: 앱에서 아직 권한을 받지 않았어요`);
+            expect((await stats(request)).agentDesk.tokens).toBe(tokensBefore + 1);
+
+            // 앱의 화면에서 권한을 주고 돌아와 확인하면 그 범위가 선다
+            await expect(row.getByRole("link", { name: "앱에서 권한 정하기" })).toHaveAttribute("href", `${SAMPLE_APP_URL}/secure/agents`);
+            await page.goto(`${SAMPLE_APP_URL}/secure/agents`);
+            await page.getByRole("combobox", { name: `${name}의 권한` }).selectOption("read");
+            await page.getByRole("row").filter({ hasText: name }).getByRole("button", { name: "저장" }).click();
+            await expect(page.getByRole("combobox", { name: `${name}의 권한` })).toHaveValue("read");
+            await page.screenshot({ path: test.info().outputPath("apps-agent-permissions.png") });
+            await page.goto("/apps/connections");
+            await mine.getByRole("button", { name: `${name} 권한 확인` }).click();
+            await expect(said).toHaveText(`${name}: 앱이 준 권한: cards.read`);
+            await page.reload();
+            await expect(mine).toContainText("앱이 준 권한: cards.read");
+            await mine.scrollIntoViewIfNeeded();
+            await page.screenshot({ path: test.info().outputPath("apps-agent-accounts.png") });
+
+            // 등록을 거두면 앱에서도 빠진다
+            await mine.getByRole("button", { name: `${name} 등록 거두기` }).click();
+            await expect(mine).toContainText("등록 안 함");
+            expect((await stats(request)).agents.map((each) => each.name)).not.toContain(name);
+        }
+        finally
+        {
+            await request.delete(`/api/apps/case-records/agents?deployment=${deployment.id}`);
+            await request.post(`/api/deployments/${deployment.id}/archive`);
+            await request.delete("/api/apps/case-records");
         }
     });
 });

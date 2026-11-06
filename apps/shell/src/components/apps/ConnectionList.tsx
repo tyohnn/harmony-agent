@@ -4,13 +4,13 @@ import { useEffect, useState } from "react";
 import { Schema } from "effect";
 
 import { EmptyState } from "@os-playground/blocks/empty-state";
-import { Badge } from "@os-playground/ui/components/badge";
 import { Card } from "@os-playground/ui/components/card";
 import { Link as LinkIcon } from "@os-playground/ui/icons";
 
 import { paths } from "@/lib/paths";
 import { read } from "@/lib/request";
 
+import { Accounts, AgentAccounts } from "./AgentAccounts";
 import { AppConnection } from "./AppConnection";
 
 /**
@@ -19,7 +19,7 @@ import { AppConnection } from "./AppConnection";
  * ⚠ 개인의 연결은 DM 안이 아니라 이 목록에서 맺는다. 연결은 조직 · 앱 · 주인에 걸친 상태다
  *    (`docs/decisions/2026-11-05-앱의-자격-증명은-청중을-따르고-에이전트는-로그인-대신-신원을-제시한다.md`).
  * ⚠ 공개 채널은 조직 전체 연결을 쓴다. 그 연결은 조직 소유자만 맺어서 다른 사람에게는 상태만 선다.
- * ⚠ 채널의 신원을 받는 앱은 비공개 채널에서 사람이 연결하지 않는다. 「자동 연결」만 선다. 구성원 각자가 「내 연결」을 맺어야 그 사람이 볼 수 있는 것이 채널에 든다.
+ * ⚠ 「내 연결」에서 조직 소유자가 보면, 에이전트를 받는 앱의 줄 아래에 배포마다의 에이전트 계정이 선다(`AgentAccounts`, 2026-11-06).
  */
 const Row = Schema.Struct({
     appId: Schema.String,
@@ -28,8 +28,8 @@ const Row = Schema.Struct({
     protected: Schema.Boolean,
     reason: Schema.optionalKey(Schema.String),
     manageable: Schema.Boolean,
-    automatic: Schema.Boolean,
     account: Schema.optionalKey(Schema.Struct({ id: Schema.String, label: Schema.String })),
+    agents: Schema.optionalKey(Accounts),
 });
 
 const Listed = Schema.Struct({ holder: Schema.String, rows: Schema.Array(Row) });
@@ -73,14 +73,15 @@ export function ConnectionList({ target, note, orgNote }: {
             <ul aria-label="앱 연결" className="flex flex-col gap-2">
                 {listed.rows.map((row) => (
                     <li key={row.appId} data-app={row.appId}>
-                        <Card className="flex-row items-center gap-3 px-4 py-3">
-                            <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted font-semibold">{row.name.slice(0, 1)}</span>
-                            <span className="font-medium">{row.name}</span>
-                            <span className="ml-auto flex shrink-0 items-center gap-1">
-                                {row.automatic
-                                    ? <Badge variant="secondary">자동 연결</Badge>
-                                    : <AppConnection appId={row.appId} appName={row.name} holder={target === "me" ? "me" : listed.holder} initial={row} />}
-                            </span>
+                        <Card className="gap-3 px-4 py-3">
+                            <div className="flex items-center gap-3">
+                                <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted font-semibold">{row.name.slice(0, 1)}</span>
+                                <span className="font-medium">{row.name}</span>
+                                <span className="ml-auto flex shrink-0 items-center gap-1">
+                                    <AppConnection appId={row.appId} appName={row.name} holder={target === "me" ? "me" : listed.holder} initial={row} />
+                                </span>
+                            </div>
+                            {row.agents === undefined ? null : <AgentAccounts appId={row.appId} appName={row.name} initial={row.agents} />}
                         </Card>
                     </li>
                 ))}

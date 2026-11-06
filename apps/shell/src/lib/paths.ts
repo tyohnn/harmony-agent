@@ -168,6 +168,7 @@ export const paths = {
     storeConnectorApi: (slug: string): string => `/api/store/connectors/${enc(slug)}`,
     /** 설치한 앱에 API 키 넣기 */
     appKeyApi: (appId: string): string => `/api/apps/${enc(appId)}/key`,
+    appAgentsApi: (appId: string, deploymentId?: string): string => `/api/apps/${enc(appId)}/agents${deploymentId === undefined ? "" : `?deployment=${enc(deploymentId)}`}`,
     /** 부른 사람의 개발자 프로필 */
     /** 내 커넥터(`GET`)와 등록하기(`POST`), 도메인 확인 · 다시 스캔 */
     /** 내 묶음(`GET`)과 ZIP 올리기(`POST`), 판 써 보기 · 검사 · 내기 */
