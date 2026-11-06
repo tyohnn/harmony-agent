@@ -76,3 +76,4 @@ export { memoryStore } from "./memory-store";
 export type { EnvironmentPatch, Instance, InstancePatch, NewEnvironment, NewInstance, NewProject, NewSession, Project, ProjectMessage, SessionPatch, SessionRecord, Store, Tenant, TenantRow } from "./store";
 export type { BundleSave, ConnectorSave, MarketplaceStore, PublisherSave } from "./store-marketplace";
 export type { LinkPreferenceStore } from "./store-links";
+export type { CaptureStore } from "./store-captures";
