@@ -90,7 +90,7 @@ function MemberSection({ member, lead, scheduled, readOnly, onChange, onLead }: 
             </ConfigField>
             <div className="flex flex-wrap items-center gap-2">
                 <Button type="button" variant="ghost" size="sm" aria-expanded={raw} onClick={() => setRaw((open) => !open)}>{raw ? "정의 원본 접기" : "정의 원본 보기"}</Button>
-                <Button type="button" variant="ghost" size="sm" render={<Link href={paths.agents()} />}>에이전트 목록</Button>
+                <Button type="button" variant="ghost" size="sm" nativeButton={false} render={<Link href={paths.agents()} />}>에이전트 목록</Button>
             </div>
             {raw ? <CodeBlock size="sm" title={`${member.key}.agent.json`} code={JSON.stringify(agent, null, 2)} /> : null}
         </ConfigSection>

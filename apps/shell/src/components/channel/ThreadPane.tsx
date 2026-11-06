@@ -151,7 +151,7 @@ export function ThreadPane({ post, names, onReply, onComplete, blocked }: {
                                         완료하기
                                     </Button>
                                 )}
-                            {chosen === undefined ? null : <Button variant="ghost" size="sm" render={<Link href={paths.session(chosen.sessionId)} />}>세션 열기</Button>}
+                            {chosen === undefined ? null : <Button variant="ghost" size="sm" nativeButton={false} render={<Link href={paths.session(chosen.sessionId)} />}>세션 열기</Button>}
                         </div>
                     </div>
                 )}
