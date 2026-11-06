@@ -6,7 +6,7 @@ import { ensureTenant, localConfig } from "./config";
 import { driveFileHistory, listSpace, readDriveFile, writeDriveFile, type DriveCaller } from "./drive";
 import { driveShares, shareDriveFile, unshareDriveFile } from "./drive-shares";
 import { openProject } from "./projects";
-import { addTeamMember, createTeam, removeTeamMember } from "./teams";
+import { addTeamMember, createTeam, removeTeamMember, setTeamLead } from "./teams";
 import { hireInLedger, sessionInLedger } from "./testing/fixtures";
 
 /**
@@ -47,6 +47,7 @@ beforeAll(async () =>
     await addTeamMember(design, { type: "instance", instanceId: cast.picture }, config);
     await addTeamMember(planning, { type: "user", userId: people.minji }, config);
     await addTeamMember(planning, { type: "instance", instanceId: cast.planner }, config);
+    await setTeamLead(planning, cast.planner, config);
 
     const opened = await openProject({ name: "캠페인", teamIds: [design], originTeamId: planning, visibility: "private" }, config);
 

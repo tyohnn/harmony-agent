@@ -8,7 +8,7 @@ import { sendToChannel } from "./channel-session";
 import { coordinatorReplies } from "./channel-thread";
 import { reopenThread } from "./channel-wake";
 import { ensureTenant, personOf, type KernelConfig } from "./config";
-import { sendMessage, startInstanceSession, startSession, type OutgoingMessage } from "./turns";
+import { sendMessage, startInstanceSession, type OutgoingMessage } from "./turns";
 
 /** 이름을 모르는 사람(조직에서 빠졌거나 이름을 적지 않은 사람) */
 const PERSON = "사람";
@@ -18,7 +18,7 @@ const PERSON = "사람";
  * (`docs/decisions/2026-11-05-채널의-컨텍스트는-코디네이터와-멘션-스레드로-짠다.md`).
  *
  * ⚠ **받는 이는 도메인의 `routeOf` · `threadReplyOf` 가 고른다.** 부른 구성원이 먼저이고, 아무도 부르지 않으면 코디네이터(팀 채널은 팀장,
- *    프로젝트 채널은 진행 담당)다. 프로젝트에 에이전트 진행 담당이 없으면 9단계의 코디네이터 v0 처럼 배포 없는 세션이 받는다.
+ *    프로젝트 채널은 프로젝트의 코디네이터 에이전트)다. 코디네이터가 없으면(팀장이 없는 팀 채널) 메시지만 남는다.
  * ⚠ **세션은 (스레드, 배포)마다 하나다.** 받는 이에게는 멘션을 뺀 글이 첫 말로 간다.
  * ⚠ **코디네이터에게 가는 말은 그 스레드의 세션이 아니라 코디네이터의 채널 세션으로 간다(10c-5).** 말에는 그 스레드와 남긴 사람을 싣고
  *    (`inbound`), 코디네이터의 답은 그 스레드에 코디네이터의 줄(`ThreadReply.lines`)로 선다.
@@ -73,15 +73,18 @@ export interface ChannelFeed
     readonly name: string;
     /** 코디네이터의 채널 세션. 아직 서지 않았거나 코디네이터가 없으면 없다 */
     readonly channelSession?: ChannelSessionRef;
-    /** 이 채널의 코디네이터 에이전트. 팀 채널은 팀장, 프로젝트 채널은 에이전트 진행 담당이다 */
+    /** 이 채널의 코디네이터 에이전트. 팀 채널은 팀장, 프로젝트 채널은 프로젝트의 코디네이터다 */
     readonly coordinator?: Callable;
     /** @멘션으로 부를 수 있는 에이전트 구성원 */
     readonly roster: ReadonlyArray<Callable>;
     readonly posts: ReadonlyArray<ChannelPost>;
 }
 
-/** 코디네이터 v0(배포 없는 세션)가 스레드에 설 때의 이름. 화면에는 「코디네이터」라는 말을 세우지 않고, v0 는 프로젝트 채널에만 서서 진행 담당이다 */
-export const UNSTAFFED_NAME = "진행 담당";
+/**
+ * 배포 없이 연 세션(코디네이터 v0)이 스레드에 설 때의 이름. 프로젝트 템플릿의 첫 말(`tellCoordinator`)과 2026-11-06 전에 에이전트 코디네이터가
+ * 없던 프로젝트에서 연 세션이 그렇다
+ */
+export const UNSTAFFED_NAME = "코디네이터";
 
 interface Context
 {
@@ -241,13 +244,8 @@ export type Posted =
     | { readonly kind: "invalid" };
 
 /** 받는 이의 세션을 그 스레드 아래에 연다. 없는 배포면 `undefined` 다 */
-const openThread = async (
-    agent: Callable | undefined,
-    message: OutgoingMessage,
-    scope: { readonly threadId: string; readonly projectId?: string },
-    config: KernelConfig,
-): Promise<string | undefined> =>
-    agent === undefined ? (await startSession(message, config, scope)).id : (await startInstanceSession(agent.instanceId, message, config, scope))?.id;
+const openThread = async (agent: Callable, message: OutgoingMessage, scope: { readonly threadId: string; readonly projectId?: string }, config: KernelConfig): Promise<string | undefined> =>
+    (await startInstanceSession(agent.instanceId, message, config, scope))?.id;
 
 const fits = (text: string): boolean => text.trim() !== "" && text.length <= CHANNEL_MESSAGE_LIMIT;
 
@@ -292,7 +290,7 @@ export const postToChannel = async (channel: ChannelScope, message: OutgoingMess
     // ⚠ 코디네이터가 받으면 그 메시지 아래 스레드 세션을 열지 않고 채널 세션에 보낸다. 답은 이 메시지의 스레드에 선다(10c-5)
     const sessionId = route.kind === "coordinator"
         ? await toCoordinator(infoOf(channel, context), { ...message, text: route.text }, posted.id, person, config)
-        : route.kind === "nobody" ? undefined : await openThread(route.kind === "unstaffed" ? undefined : route.agent, { ...message, text: route.text }, scope, config);
+        : route.kind === "nobody" ? undefined : await openThread(route.agent, { ...message, text: route.text }, scope, config);
 
     return { kind: "posted", id: posted.id, route: route.kind, ...(sessionId === undefined ? {} : { sessionId }) };
 };
@@ -392,7 +390,7 @@ export const callIntoThread = async (messageId: string, instanceId: string, mess
 export const channelMessages = async (channel: ChannelScope, config: KernelConfig): Promise<ReadonlyArray<ChannelMessage>> =>
     config.store.listChannelMessages(config.tenantId, channel);
 
-/** 그 배포가 코디네이터인 채널(팀장인 팀 · 진행 담당인 프로젝트) */
+/** 그 배포가 코디네이터인 채널(팀장인 팀 · 코디네이터인 프로젝트) */
 export const coordinatedBy = async (instanceId: string, config: KernelConfig): Promise<ReadonlyArray<ChannelScope>> =>
 {
     const [teams, projects] = await Promise.all([config.store.listTeams(config.tenantId), config.store.listProjects(config.tenantId)]);

@@ -360,7 +360,7 @@ describe("새 버전과 올리기", () =>
 
 describe("템플릿으로 프로젝트 열기", () =>
 {
-    it("팀의 템플릿으로 연 프로젝트에는 폴더와 채운 틀 파일이 서고, 첫 말로 스레드가 열리며, 진행 담당은 팀장이다", async () =>
+    it("팀의 템플릿으로 연 프로젝트에는 폴더와 채운 틀 파일이 서고, 첫 말로 스레드가 열리며, 코디네이터는 팀장이다", async () =>
     {
         const opened = await openProjectFromTemplate(teamB(), "11월 콘텐츠", MINJI, b, NOW);
         const project = opened.kind === "opened" ? opened.project : undefined;
@@ -397,5 +397,18 @@ describe("템플릿으로 프로젝트 열기", () =>
         expect(await openProjectFromTemplate(teamB(), "몰래 연 프로젝트", SEOJUN, b, NOW)).toEqual({ kind: "denied" });
         expect(await openProjectFromTemplate(crypto.randomUUID(), "유령", B_OWNER, b, NOW)).toEqual({ kind: "unknown_team" });
         expect((await b.store.listProjects(B)).length).toBe(projects);
+    });
+
+    it("팀장이 없는 팀은 템플릿으로 프로젝트를 열지 않는다. 코디네이터를 맡을 에이전트가 없기 때문이다", async () =>
+    {
+        const projects = (await b.store.listProjects(B)).length;
+        const lead = (await b.store.getTeam(B, teamB()))?.leadInstanceId ?? "";
+
+        await b.store.setTeamLead(B, teamB(), null);
+
+        expect(await openProjectFromTemplate(teamB(), "팀장 없는 프로젝트", B_OWNER, b, NOW)).toEqual({ kind: "no_lead" });
+        expect((await b.store.listProjects(B)).length).toBe(projects);
+
+        await b.store.setTeamLead(B, teamB(), lead);
     });
 });

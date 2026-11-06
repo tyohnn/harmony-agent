@@ -16,7 +16,7 @@ import { createAgent, hire, instanceMemory } from "./instances";
 import { inviteToProject, openProject } from "./projects";
 import { flushSession, forgetSessions } from "./sessions";
 import { createTeam } from "./teams";
-import { hireInLedger, sessionInLedger } from "./testing/fixtures";
+import { hireInLedger, ledTeamInLedger, sessionInLedger } from "./testing/fixtures";
 import { deploymentRuns, tick } from "./wake";
 
 /**
@@ -198,8 +198,8 @@ describe("앱의 드라이브", () =>
     it("앱은 그 배포가 쓸 수 있는 프로젝트 공간에 쓰고 판의 쓴 이는 앱이며, 읽기만 하는 공용 공간에는 동의가 있어도 403 이다", async () =>
     {
         const { deploymentId, sessionId } = await deployedSession();
-        const team = await createTeam("살림", config);
-        const opened = await openProject({ name: "장보기", teamIds: [], originTeamId: team?.id ?? "" }, config);
+        const team = await ledTeamInLedger(config, "살림");
+        const opened = await openProject({ name: "장보기", teamIds: [], originTeamId: team.teamId }, config);
         const projectId = opened.kind === "opened" ? opened.project.id : "";
 
         await inviteToProject(projectId, { type: "instance", instanceId: deploymentId }, config);

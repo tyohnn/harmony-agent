@@ -9,7 +9,7 @@ import { blankConfig } from "@os-playground/agents";
 import { callIntoThread, channelFeed, channelMessages, coordinatedBy, postToChannel, replyInThread, UNSTAFFED_NAME } from "./channels";
 import { localConfig, type KernelConfig } from "./config";
 import { createAgent, hire } from "./instances";
-import { createProject, openProject, tellCoordinator } from "./projects";
+import { openProject, tellCoordinator } from "./projects";
 import { flushSession, forgetSessions } from "./registry";
 import { addTeamMember, createTeam, setTeamLead } from "./teams";
 
@@ -143,18 +143,19 @@ describe("채널 본문", () =>
         expect(thread).toMatchObject({ instanceId: researcher, projectId });
     });
 
-    it("에이전트 진행 담당이 없는 프로젝트는 배포 없는 세션(코디네이터 v0)이 받고, 9단계에 한 말은 옛 메시지로 함께 선다", async () =>
+    it("코디네이터에게 한 말(tellCoordinator)은 배포 없는 세션의 옛 메시지로 서고, 아무도 부르지 않은 새 말은 배포 없는 세션이 아니라 코디네이터 에이전트가 받는다", async () =>
     {
-        const project = await createProject("옛 프로젝트", config, new Date("2026-11-04T00:00:00Z"));
-        const old = await tellCoordinator(project.id, { text: "README 의 오타를 고쳐 줘" }, config, new Date("2026-11-04T00:00:00Z"));
-        const posted = await postToChannel({ kind: "project", projectId: project.id }, { text: "새 일을 맡아 줘" }, config);
-        const feed = await channelFeed({ kind: "project", projectId: project.id }, config);
+        const { teamId, writer } = await staffedTeam("행사", true);
+        const opened = await openProject({ name: "가을 행사", originTeamId: teamId, teamIds: [] }, config, new Date("2026-11-04T00:00:00Z"));
+        const projectId = opened.kind === "opened" ? opened.project.id : "";
+        const old = await tellCoordinator(projectId, { text: "README 의 오타를 고쳐 줘" }, config, new Date("2026-11-04T00:00:00Z"));
+        const posted = await postToChannel({ kind: "project", projectId }, { text: "새 일을 맡아 줘" }, config);
+        const feed = await channelFeed({ kind: "project", projectId }, config);
+        const session = await config.store.getSession(config.tenantId, posted.kind === "posted" ? (posted.sessionId ?? "") : "");
 
-        expect(posted).toMatchObject({ kind: "posted", route: "unstaffed" });
-        expect(feed?.posts.map((post) => [post.text, post.legacy, post.threads.map((thread) => thread.name)])).toEqual([
-            ["README 의 오타를 고쳐 줘", true, [UNSTAFFED_NAME]],
-            ["새 일을 맡아 줘", false, [UNSTAFFED_NAME]],
-        ]);
+        expect(posted).toMatchObject({ kind: "posted", route: "coordinator" });
+        expect(session).toMatchObject({ instanceId: writer });
+        expect(feed?.posts.map((post) => [post.text, post.legacy, post.threads.map((thread) => thread.name)])[0]).toEqual(["README 의 오타를 고쳐 줘", true, [UNSTAFFED_NAME]]);
         expect(feed?.posts[0]?.threads[0]?.sessionId).toBe(old);
     });
 

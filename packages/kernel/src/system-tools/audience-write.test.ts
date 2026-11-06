@@ -7,9 +7,10 @@ import { blankConfig } from "@os-playground/agents";
 import { LOCAL_USER, type KernelConfig } from "../config";
 import { listSpaces, writeDriveFile } from "../drive";
 import { createAgent, hire } from "../instances";
-import { createProject, inviteToProject } from "../projects";
+import { inviteToProject } from "../projects";
 import { runDeployment } from "../wake";
 import { addTeamMember, createTeam, setTeamLead } from "../teams";
+import { projectInLedger } from "../testing/fixtures";
 import { tempRoot, type TempRoot } from "../testing/root";
 // ⚠ 묶음 모두(`./index`)를 먼저 읽는다. 채널 묶음을 먼저 읽으면 채널 → 커널의 차례 → 도구 묶음 모두 → 말 전하기 묶음이 덜 읽힌 채널 묶음을 부른다
 import { SYSTEM_TOOLS } from "./index";
@@ -152,7 +153,7 @@ describe("「지금 실행」으로 연 세션이 쓰는 자리(2026-11-06)", ()
     it("지금 실행으로 연 세션은 조직의 청중이라 프로젝트 공간에 쓴다", async () =>
     {
         const runner = (await hire((await createAgent(blankConfig("정리"), me)).id, { name: "정리", initialMessage: "카드 목록을 정리해 줘" }, me))?.id ?? "";
-        const project = await createProject("장보기", me);
+        const project = await projectInLedger("장보기", me);
 
         await inviteToProject(project.id, { type: "instance", instanceId: runner }, me);
 

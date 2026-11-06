@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
 
-import { blankConfig } from "@os-playground/agents";
+import { blankConfig, type ChannelVisibility, type Project } from "@os-playground/agents";
 
 import { ensureTenant, type KernelConfig } from "../config";
+import { openProject } from "../projects";
 
 /**
  * 커널 테스트가 함께 쓰는 받침. 팀 · 프로젝트 · 드라이브 테스트에 필요한 고용과 세션을 장부에 바로 적는다.
@@ -34,4 +35,38 @@ export const sessionInLedger = async (config: KernelConfig, instanceId?: string)
     });
 
     return id;
+};
+
+/** 팀장 에이전트 하나만 둔 팀을 장부에 세운다. 사람은 팀원으로 세우지 않는다. 이 팀이 연 프로젝트는 그 팀장이 코디네이터를 맡는다 */
+export const ledTeamInLedger = async (config: KernelConfig, name: string, visibility: ChannelVisibility = "public"): Promise<{ readonly teamId: string; readonly leadId: string }> =>
+{
+    const at = "2026-11-05T00:00:00.000Z";
+    const leadId = await hireInLedger(config, `${name} 팀장`);
+    const team = await config.store.createTeam(config.tenantId, { id: randomUUID(), name, createdAt: at, visibility });
+
+    await config.store.addTeamMember(config.tenantId, team.id, { type: "instance", instanceId: leadId }, at);
+    await config.store.setTeamLead(config.tenantId, team.id, leadId);
+
+    return { teamId: team.id, leadId };
+};
+
+/**
+ * 팀장이 코디네이터인 팀 하나와 함께 프로젝트를 연다. 연 사람은 그 팀의 팀원이 아니므로 `openProject` 가 초대해 구성원으로 세운다.
+ * 프로젝트는 늘 팀과 코디네이터 에이전트를 두므로(`docs/decisions/2026-11-06-프로젝트의-코디네이터는-에이전트만-맡는다.md`) 팀 없이 열던 자리를 이것으로 대신한다.
+ */
+export const projectInLedger = async (
+    name: string,
+    config: KernelConfig,
+    options: { readonly now?: Date; readonly visibility?: ChannelVisibility; readonly purpose?: string } = {},
+): Promise<Project> =>
+{
+    const { teamId } = await ledTeamInLedger(config, `${name} 팀`);
+    const opened = await openProject({ name, teamIds: [], originTeamId: teamId, ...(options.visibility === undefined ? {} : { visibility: options.visibility }), ...(options.purpose === undefined ? {} : { purpose: options.purpose }) }, config, options.now);
+
+    if (opened.kind !== "opened")
+    {
+        throw new Error(`프로젝트를 열지 못했다: ${opened.kind}`);
+    }
+
+    return opened.project;
 };

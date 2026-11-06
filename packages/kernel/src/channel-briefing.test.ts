@@ -11,9 +11,10 @@ import { LOCAL_USER, type KernelConfig } from "./config";
 import { writeDriveFile } from "./drive";
 import { createAgent, hire } from "./instances";
 import { introduceMembers } from "./introductions";
-import { createProject, tellCoordinator } from "./projects";
+import { tellCoordinator } from "./projects";
 import { emitter, live } from "./registry";
 import { addTeamMember, createTeam, setTeamLead } from "./teams";
+import { projectInLedger } from "./testing/fixtures";
 import { tempRoot, type TempRoot } from "./testing/root";
 import { sendMessage } from "./turns";
 
@@ -159,13 +160,11 @@ describe("스레드 세션의 브리핑", () =>
         expect(briefing?.text).toMatch(/팀장\(처음 말\): 안녕하세요, 팀장이에요/);
     });
 
-    it("배포 없이 연 세션(코디네이터 v0)과 채널 스레드가 아닌 세션에는 브리핑을 붙이지 않는다", async () =>
+    it("배포 없이 연 세션(코디네이터에게 한 말)은 채널 스레드가 아니라 브리핑을 붙이지 않는다", async () =>
     {
-        const project = await createProject("팀 없는 프로젝트", config);
-        const unstaffed = await postToChannel({ kind: "project", projectId: project.id }, { text: "가을 캠핑 시장을 조사해 줘" }, config);
+        const project = await projectInLedger("코디네이터에게 한 말", config);
         const legacy = await tellCoordinator(project.id, { text: "가을 캠핑 시장을 조사해 줘" }, config) ?? "";
 
-        expect(briefings(await settled(unstaffed.kind === "posted" ? unstaffed.sessionId ?? "" : ""))).toEqual([]);
         expect(briefings(await settled(legacy))).toEqual([]);
     });
 });

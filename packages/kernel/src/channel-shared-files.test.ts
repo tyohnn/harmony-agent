@@ -8,11 +8,11 @@ import { briefingFor } from "./channel-briefing";
 import { ensureTenant, localConfig } from "./config";
 import { writeDriveFile } from "./drive";
 import { shareDriveFile } from "./drive-shares";
-import { createProject, openProject } from "./projects";
+import { openProject } from "./projects";
 import { CHANNEL_TOOLS } from "./system-tools/channel";
 import type { ToolCaller, ToolOutcome } from "./system-tools/registry";
-import { addTeamMember, createTeam } from "./teams";
-import { hireInLedger } from "./testing/fixtures";
+import { addTeamMember, createTeam, setTeamLead } from "./teams";
+import { hireInLedger, projectInLedger } from "./testing/fixtures";
 
 /**
  * 드라이브의 공유받은 파일이 채널의 검색(`channel.search`)과 브리핑에 서는지(2026-11-06, 사람의 결정). 판정은 지금의 공유 판정 그대로라, 그 대화의
@@ -77,9 +77,10 @@ beforeAll(async () =>
     await addTeamMember(ids.design, { type: "user", userId: people.seojun }, config);
     await addTeamMember(planning, { type: "user", userId: people.minji }, config);
     await addTeamMember(planning, { type: "instance", instanceId: ids.planner }, config);
+    await setTeamLead(planning, ids.planner, config);
 
     const campaign = await openProject({ name: "캠페인", teamIds: [ids.design], originTeamId: planning, visibility: "private" }, config);
-    const square = await createProject("마당", config);
+    const square = await projectInLedger("마당", config);
 
     ids.campaign = campaign.kind === "opened" ? campaign.project.id : "";
     ids.square = square.id;
