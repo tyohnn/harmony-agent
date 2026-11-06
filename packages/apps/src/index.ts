@@ -55,3 +55,5 @@ export { appAnalytics, dayOf } from "./analytics";
 export type { AppAnalytics, DayUsage, OrgUsage } from "./analytics";
 export { conversationInsights, filterSessions } from "./shared-conversations";
 export type { ConversationFilter, ConversationInsights, SharedSession } from "./shared-conversations";
+export { compareRuns, EXPECTATION_LIMIT, gradeCase, PROMPT_LIMIT, readEvalCase, reviewCases, runSummary } from "./evals";
+export type { CaseChange, CaseRead, EvalCase, EvalKind, EvalOutcome, EvalResult, EvalRun, EvalRunner, EvalSource, NewEvalCase } from "./evals";
