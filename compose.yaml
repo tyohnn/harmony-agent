@@ -1,0 +1,19 @@
+# 맥 · 윈도에서 쓰는 로컬 Postgres. 리눅스는 scripts/db-local.sh 가 도커 없이 같은 DB 를 띄운다.
+# 포트는 이 저장소의 대역 5442x 의 DB 자리(54422)이고, 데이터는 이름 붙은 볼륨에 남는다.
+services:
+    db:
+        image: postgres:16
+        container_name: os-playground-db
+        environment:
+            POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+            - "127.0.0.1:${DB_PORT:-54422}:5432"
+        volumes:
+            - os-playground-pgdata:/var/lib/postgresql/data
+        healthcheck:
+            test: ["CMD", "pg_isready", "-U", "postgres"]
+            interval: 2s
+            retries: 30
+
+volumes:
+    os-playground-pgdata:
