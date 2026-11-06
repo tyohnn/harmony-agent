@@ -10,6 +10,7 @@ import type { DeploymentRun } from "./deployment";
 import type { DriveFile, DriveSpace, FileVersion } from "./drive";
 import type { FileShare } from "./drive-share";
 import type { DriveDownload } from "./store-drive-downloads";
+import type { SystemTurnShelf } from "./memory-system-turns";
 import type { TranscriptEntry } from "./store-transcripts";
 import type { Environment } from "./environment";
 import type { LocalAccount } from "./identity";
@@ -150,6 +151,8 @@ export interface LedgerHooks
     readonly appendTranscript: (sessionId: string, key: string, entries: ReadonlyArray<TranscriptEntry>) => void;
     readonly readTranscript: (sessionId: string, key: string) => ReadonlyArray<TranscriptEntry> | undefined;
     readonly hasTranscript: (sessionId: string) => boolean;
+    /** `os` 창구의 도는 차례를 둘 선반(`memory-system-turns.ts`). 장부를 다시 지어도 같은 선반을 넘기면 도는 차례가 남는다. 없으면 새로 만든다 */
+    readonly systemTurns?: SystemTurnShelf;
 }
 
 export const emptyLedger = (): LedgerState => ({
