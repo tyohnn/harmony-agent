@@ -1,9 +1,8 @@
 import { randomUUID } from "node:crypto";
 
-import { audienceOf, fitsMemory, memoryReadScopes, memoryScopeKey, validMemoryPath, type SessionRecord } from "@os-playground/agents";
+import { fitsMemory, isMemoryPath, MEMORY_FOLDER, validMemoryPath, type SessionRecord, type SpaceScope } from "@os-playground/agents";
 import { appMemoryPath, judgeApi, readDriveWrite, readMemoryWrite, readNotice, readWake, validSpaceId, type AppApi, type AppManifest, type AppPermission } from "@os-playground/apps";
 
-import { rosterOf, seatOf } from "./access";
 import { auditAppCall, grantedPermissions } from "./app-consent";
 import { getApp } from "./apps";
 import { type KernelConfig } from "./config";
@@ -17,8 +16,8 @@ import { scopeOf, spaceId } from "./system-tools/drive";
  *
  * | 함수 | API | 무엇 |
  * |---|---|---|
- * | `appMemory` | `memory.list` · `memory.read` | 앱을 부른 배포의 메모리 목록, 파일 하나 |
- * | `appMemoryWrite` | `memory.write` | 그 메모리의 앱 폴더(`apps/<앱>/`)에 쓰거나 지운다. 판의 쓴 이는 앱이다 |
+ * | `appMemory` | `memory.list` · `memory.read` | 앱을 부른 배포의 메모리(그 배포의 에이전트 공간 `memory/`) 목록, 파일 하나 |
+ * | `appMemoryWrite` | `memory.write` | 그 메모리의 앱 폴더(`memory/apps/<앱>/`)에 쓰거나 지운다. 판의 쓴 이는 앱이다 |
  * | `appDriveSpaces` · `appDriveList` · `appDriveRead` | `drive.spaces` · `drive.list` · `drive.read` | 그 배포가 읽을 수 있는 공간, 공간의 파일, 파일 하나 |
  * | `appDriveWrite` | `drive.write` | 그 배포가 쓸 수 있는 공간에 새 판을 쓴다. 판의 쓴 이는 앱이다 |
  * | `appNotify` | `notify` | 조직의 받은편지함에 알림 하나를 올린다 |
@@ -29,6 +28,9 @@ import { scopeOf, spaceId } from "./system-tools/drive";
  * ⚠ **동의는 부를 때마다 장부에서 다시 읽는다.** 사람이 거두면 이미 나간 열쇠로 부른 다음 요청부터 403 이다.
  * ⚠ **부름마다 앱이 한 일로 남긴다**(`auditAppCall`). 거절과 실패도 남긴다. 설치하지 않은 앱의 부름만 남기지 않는다(앱이 없다).
  * ⚠ 드라이브는 앱을 부른 세션의 배포 자격으로 판정받는다(`drive.ts` 의 `app_actor`). 동의가 있어도 그 배포가 쓰지 못하는 공간에는 쓰지 못한다.
+ * ⚠ **메모리도 드라이브다(2026-11-06).** 메모리는 그 배포의 에이전트 공간 `memory/` 이고 경로는 그 폴더 안의 상대 경로로 주고받는다(권한 이름은 그대로).
+ *    읽고 쓰는 것은 드라이브 API 를 같은 앱의 자격으로 지나므로, 에이전트 공간이 지금 대화보다 넓은 대화(비공개 채널 · DM)에서는 쓰지 못한다. 앱은 승인
+ *    카드를 세우지 못해 DM 에서도 묻지 않고 거절된다.
  * ⚠ 칸 이름은 밖의 개발자가 읽으므로 읽기 API 와 같이 snake_case 다.
  */
 export interface AppCaller
@@ -106,46 +108,44 @@ const call = async (caller: AppCaller, api: AppApi, detail: Readonly<Record<stri
     return record(await work({ app, session }), session, verdict.permission);
 };
 
-/**
- * 앱을 부른 세션의 배포가 가진 메모리 저장소와 그 세션의 청중이 볼 수 있는 기억의 범위(12b, 쓰는 범위가 맨 앞). 앱도 그 세션의 에이전트처럼
- * 지금 대화를 보는 사람이 볼 수 없는 기억은 읽지 못하고, 쓰기는 지금 대화의 범위에만 한다. 배포가 연 세션이 아니면 `undefined` 다
- */
-const memoryOf = async (session: SessionRecord, config: KernelConfig): Promise<{ readonly storeId: string; readonly scopes: ReadonlyArray<string> } | undefined> =>
-{
-    const instance = session.instanceId === undefined ? undefined : await config.store.getInstance(config.tenantId, session.instanceId);
+const byApp = (caller: AppCaller): DriveCaller => ({ type: "app_actor", appId: caller.appId, sessionId: caller.sessionId });
 
-    if (instance === undefined)
-    {
-        return undefined;
-    }
+/** 앱을 부른 세션의 배포의 에이전트 공간. 배포가 연 세션이 아니면 `undefined` 다 */
+const agentSpaceOf = (session: SessionRecord): SpaceScope | undefined => (session.instanceId === undefined ? undefined : { kind: "agent", instanceId: session.instanceId });
 
-    const [seat, roster] = await Promise.all([seatOf(session, config), rosterOf(config)]);
+const inFolder = (path: string): string => `${MEMORY_FOLDER}/${path}`;
 
-    return { storeId: instance.memoryStoreId, scopes: memoryReadScopes(audienceOf(seat), roster).map(memoryScopeKey) };
-};
-
-/** 메모리의 목록(`path` 가 없을 때)이나 파일 하나 */
+/** 메모리의 목록(`path` 가 없을 때)이나 파일 하나. 경로는 `memory/` 안의 상대 경로다 */
 export const appMemory = async (caller: AppCaller, path: string | undefined, config: KernelConfig, now: Date = new Date()): Promise<AppApiResult> =>
     call(caller, path === undefined ? "memory.list" : "memory.read", path === undefined ? {} : { path }, async ({ session }) =>
     {
-        const place = await memoryOf(session, config);
+        const space = agentSpaceOf(session);
 
-        if (place === undefined)
+        if (space === undefined)
         {
             return fail(409, NO_DEPLOYMENT);
         }
 
-        const memories = (await Promise.all(place.scopes.map((scope) => config.store.listMemories(config.tenantId, place.storeId, scope)))).flat();
-
         if (path === undefined)
         {
-            return ok({ memories: memories.map((memory) => ({ path: memory.path, scope: memory.scope, size: new TextEncoder().encode(memory.content).length, updated_at: memory.updatedAt })) });
+            const entries = (await listSpace(space, byApp(caller), config)) ?? [];
+
+            return ok({
+                memories: entries
+                    .filter((entry) => entry.shared === undefined && isMemoryPath(entry.path))
+                    .map((entry) => ({
+                        path: entry.path.slice(MEMORY_FOLDER.length + 1),
+                        size: entry.size,
+                        updated_at: entry.updatedAt,
+                        ...(entry.meta?.name === undefined ? {} : { name: entry.meta.name }),
+                        ...(entry.meta?.description === undefined ? {} : { description: entry.meta.description }),
+                    })),
+            });
         }
 
-        // ⚠ 같은 경로가 여러 범위에 있으면 지금 대화의 범위가 먼저다
-        const found = memories.find((memory) => memory.path === path);
+        const found = validMemoryPath(path) ? await readDriveFile(space, inFolder(path), byApp(caller), config) : undefined;
 
-        return found === undefined ? fail(404, "그 메모리가 없어요.") : ok({ path: found.path, content: found.content, updated_at: found.updatedAt });
+        return found === undefined || found.content === null ? fail(404, "그 메모리가 없어요.") : ok({ path, content: found.content, updated_at: found.updatedAt });
     }, config, now);
 
 /** 메모리의 앱 폴더에 쓰거나(`content`) 지운다(`null`). 경로는 앱 폴더 안의 상대 경로다 */
@@ -171,27 +171,32 @@ export const appMemoryWrite = async (caller: AppCaller, body: unknown, config: K
             return fail(413, "메모리 파일은 100KB까지 쓸 수 있어요.");
         }
 
-        const place = await memoryOf(session, config);
+        const space = agentSpaceOf(session);
 
-        if (place === undefined)
+        if (space === undefined)
         {
             return fail(409, NO_DEPLOYMENT);
         }
 
-        const version = await config.store.writeMemory(config.tenantId, place.storeId, {
-            id: randomUUID(),
-            path,
-            content: read.value.content,
-            ...(place.scopes[0] === undefined ? {} : { scope: place.scopes[0] }),
-            actor: { type: "app_actor", appId: caller.appId, sessionId: session.id },
-            now: now.toISOString(),
-        });
+        const written = await writeDriveFile(space, { path: inFolder(path), content: read.value.content }, byApp(caller), config, now);
 
-        return ok(version === undefined ? { path, unchanged: true } : { path, operation: version.operation, version_id: version.id });
+        switch (written?.kind)
+        {
+            case "written":
+                return ok({ path, operation: written.version.operation, version_id: written.version.id });
+            case "unchanged":
+                return ok({ path, unchanged: true });
+            case "denied":
+                return fail(403, written.wider === true ? "이 대화는 에이전트 메모리보다 보는 사람이 적어서 여기서는 메모리에 쓸 수 없어요." : "이 메모리에는 쓸 수 없어요.");
+            case undefined:
+                return read.value.content === null ? ok({ path, unchanged: true }) : fail(409, NO_DEPLOYMENT);
+            case "conflict":
+            case "invalid":
+                return fail(400, "메모리 경로는 앱 폴더 안의 상대 경로로 적어 주세요. 예: preferences.md");
+        }
     }, config, now);
 };
 
-const byApp = (caller: AppCaller): DriveCaller => ({ type: "app_actor", appId: caller.appId, sessionId: caller.sessionId });
 
 /** 앱을 부른 배포가 읽을 수 있는 공간. 공간마다 글 번호 · 이름 · 쓸 수 있는지를 준다 */
 export const appDriveSpaces = async (caller: AppCaller, config: KernelConfig, now: Date = new Date()): Promise<AppApiResult> =>
