@@ -77,3 +77,7 @@ export type { EnvironmentPatch, Instance, InstancePatch, NewEnvironment, NewInst
 export type { BundleSave, ConnectorSave, MarketplaceStore, PublisherSave } from "./store-marketplace";
 export type { LinkPreferenceStore } from "./store-links";
 export type { CaptureStore } from "./store-captures";
+export { AttachItem, AttachTarget, attachmentKey, attachRefusal, attachTargetsFor, attachVerdict, itemRefusal, itemVerdict, loadedApps, loadedFor, loadedSkills, sameItem, sameTarget } from "./attachment";
+export type { Attachment, AttachPlace, AttachVerdict, ItemVerdict, Loaded, NewAttachment } from "./attachment";
+export { canManageSkill, currentVersionOf, decideRefusal, decideVerdict, SKILL_CONTENT_LIMIT, SKILL_DESCRIPTION_LIMIT, SKILL_NAME_LIMIT, skillIssue, skillIssueText, statusOfNew, validSkillName } from "./skill";
+export type { DecideVerdict, NewOrgSkill, NewSkillVersion, OrgSkill, SkillIssue, SkillVersion, VersionStatus } from "./skill";
