@@ -45,6 +45,19 @@ describe("화면 틀", () =>
         expect(modelVisible(undefined)).toBe(true);
     });
 
+    it("ChatGPT 의 옛 이름 openai/visibility: private 는 visibility: [app] 과 같아 모델에게 숨기고 화면에서만 부른다", () =>
+    {
+        expect(modelVisible({ "openai/visibility": "private" })).toBe(false);
+        expect(widgetCallable({ "openai/visibility": "private" })).toBe(true);
+        expect(modelVisible({ "openai/visibility": "public" })).toBe(true);
+    });
+
+    it("ui.visibility 를 적었으면 옛 이름 openai/visibility 보다 그것을 따른다", () =>
+    {
+        expect(modelVisible({ ui: { visibility: ["model", "app"] }, "openai/visibility": "private" })).toBe(true);
+        expect(modelVisible({ ui: { visibility: ["app"] }, "openai/visibility": "public" })).toBe(false);
+    });
+
     it("CSP 를 적지 않은 화면은 밖으로 나가는 연결을 모두 막는다", () =>
     {
         const csp = cspOf(undefined);
