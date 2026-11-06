@@ -8,7 +8,11 @@ import {
     connectionView,
     holderPerson,
     idTokenSubject,
+    oauthScopesOf,
+    profileToolOf,
+    protectedByTools,
     readCallback,
+    readProfile,
     readRegistration,
     readTokens,
     registrationRequest,
@@ -30,7 +34,7 @@ import { canConnectHolder } from "@os-playground/agents";
 import { Option, Schema } from "effect";
 
 import { rosterOf } from "../access";
-import { getApp, listApps } from "../apps";
+import { appToolList, appTools, getApp, listApps, withClient } from "../apps";
 import { eachTenant, type KernelConfig, type KernelEnv } from "../config";
 import { publicUrl } from "../grants";
 import { unseal } from "../vault";
@@ -48,6 +52,9 @@ import { postForm, postJson } from "./http";
  * ⚠ **연결은 주인(`holder`) 하나의 줄을 맺는다.** 사람의 줄은 그 사람만, 조직 공개 줄은 소유자만, 비공개 채널의 줄은 그 채널의 사람 구성원만
  *    맺고 끊는다(도메인의 `canConnectHolder`). 콜백은 주인을 모르므로 그 앱의 진행 중인 흐름 가운데 state 가 맞는 줄을 찾고, 그 줄의 주인을 다시 판정한다.
  * ⚠ 사람의 줄을 맺을 때 인가 서버가 `openid` 를 알리면 함께 청해 ID 토큰의 `sub` 를 줄에 적는다(`subject`). 채널의 증서가 구성원을 이 값으로 싣는다.
+ * ⚠ **전송은 열려 있어도 도구가 `securitySchemes` 로 `oauth2` 를 적었으면 연결할 것이 있는 앱이다(ChatGPT 의 섞인 인증).** 두드림이 401 이
+ *    아니면 도구 목록을 읽어 보고, `oauth2` 도구가 있으면 도전 없이 보호 자원 메타데이터의 잘 알려진 주소로 발견을 잇는다. 처음 청할 범위는
+ *    도구들이 적은 범위다.
  * ⚠ 동적 등록으로 받은 클라이언트 번호는 같은 인가 서버 · 같은 콜백일 때만 다시 쓴다. 인가 서버가 바뀌면 다시 등록한다(명세 「Authorization
  *    Server Binding」). 클라이언트 번호는 인가 서버마다 따로라서다.
  */
@@ -141,6 +148,28 @@ const dynamicClient = async (endpoint: string, issuer: string, redirectUri: stri
     return read?.ok === true ? read.value : undefined;
 };
 
+/** 발견. 두드림이 401 이 아니어도 도구가 `oauth2` 를 적었으면 그 범위를 도전 삼아 잘 알려진 주소로 잇는다 */
+const discoverFor = async (app: AppManifest, config: KernelConfig): ReturnType<typeof discover> =>
+{
+    const found = await discover(app.server.url);
+
+    if (found.ok || found.reason !== "unprotected")
+    {
+        return found;
+    }
+
+    const tools = await appTools(app, config);
+
+    if (!protectedByTools(tools))
+    {
+        return found;
+    }
+
+    const scope = oauthScopesOf(tools);
+
+    return discover(app.server.url, scope === undefined ? {} : { scope });
+};
+
 /**
  * 「연결하기」. 발견 → 등록 → PKCE 와 state 를 지어 흐름을 금고에 적고, 사람의 브라우저가 갈 인가 주소를 돌려준다.
  *
@@ -169,7 +198,7 @@ export const startAppConnect = async (appId: string, options: { readonly returnT
         return { ok: false, reason: "vault" };
     }
 
-    const found = await discover(app.server.url);
+    const found = await discoverFor(app, config);
 
     if (!found.ok)
     {
@@ -400,7 +429,7 @@ export const forgetAppCredentials = async (appId: string, config: KernelConfig):
 
 export interface AppConnection extends ConnectionView
 {
-    /** 앱 서버가 OAuth 로 지켜지는가. 지켜지지 않으면 화면이 연결하기를 세우지 않는다 */
+    /** 앱 서버가 OAuth 로 지켜지는가(전송의 401 이나 도구의 `oauth2`). 지켜지지 않으면 화면이 연결하기를 세우지 않는다 */
     readonly protected: boolean;
     /** 이 연결의 주인 */
     readonly holder: CredentialHolder;
@@ -408,10 +437,34 @@ export interface AppConnection extends ConnectionView
     readonly manageable: boolean;
     /** 인가 서버가 아는 이 연결의 사용자. 사람의 줄에서 OpenID Connect 로 받았을 때만 있다 */
     readonly subject?: string;
+    /** 연결한 계정. 앱이 `openai/profile` 도구를 두었을 때만 있다 */
+    readonly account?: { readonly id: string; readonly label: string };
 }
 
 /**
- * 화면의 연결 상태. 그 주인의 줄을 보고, 줄이 없으면 앱 서버를 한 번 두드려 지켜지는 서버인지 본다.
+ * 연결한 계정. 그 주인의 줄의 토큰으로 `openai/profile` 이 붙은 읽기 전용 도구를 불러 읽는다. 없거나 실패하면 `undefined` 다.
+ *
+ * ⚠ 계정은 화면에 이름을 보이는 데만 쓴다. 토큰의 주인을 판정하는 데 쓰지 않는다. 주인은 금고의 줄이 정한다.
+ */
+export const connectedAccount = async (app: AppManifest, holder: CredentialHolder, config: KernelConfig): Promise<{ readonly id: string; readonly label: string } | undefined> =>
+{
+    const scoped: KernelConfig = { ...config, credentialHolder: holder };
+    const listed = await appToolList(app, scoped);
+    const tool = listed.ok ? profileToolOf(listed.value) : undefined;
+
+    if (tool === undefined)
+    {
+        return undefined;
+    }
+
+    const profile = await withClient(app, scoped, async (client) => readProfile(await client.callTool({ name: tool.name, arguments: {} }))).catch(() => undefined);
+
+    return profile === undefined ? undefined : { id: profile.id, label: profile.label };
+};
+
+/**
+ * 화면의 연결 상태. 그 주인의 줄을 보고, 줄이 없으면 앱 서버를 한 번 두드려 지켜지는 서버인지 보고, 401 이 아니면 도구들이 `oauth2` 를
+ * 적었는지 본다(ChatGPT 의 섞인 인증). 연결했으면 계정 도구로 계정의 이름을 읽는다.
  *
  * ⚠ 서버에 닿지 않으면 지켜지지 않는 것으로 답한다. 연결하기를 눌러도 발견에서 멈추기 때문이다.
  */
@@ -421,10 +474,19 @@ export const appConnection = async (app: AppManifest, holder: CredentialHolder, 
     const view = connectionView(credential, app.server.url);
     const about = { holder, manageable: await mayConnect(holder, config), ...(credential?.subject === undefined || view.state === "not-connected" ? {} : { subject: credential.subject }) };
 
+    if (view.state === "connected")
+    {
+        const account = await connectedAccount(app, holder, config);
+
+        return { ...view, ...about, protected: true, ...(account === undefined ? {} : { account }) };
+    }
+
     if (view.state !== "not-connected")
     {
         return { ...view, ...about, protected: true };
     }
 
-    return { ...view, ...about, protected: (await probe(app.server.url)).status === 401 };
+    const probed = await probe(app.server.url);
+
+    return { ...view, ...about, protected: probed.status === 401 || (probed.status !== 0 && protectedByTools(await appTools(app, config))) };
 };

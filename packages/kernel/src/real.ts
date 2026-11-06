@@ -64,6 +64,8 @@ export interface RealTurn
     readonly apps?: {
         readonly servers: Readonly<Record<string, McpServerConfig>>;
         readonly allowedTools: ReadonlyArray<string>;
+        /** 모델의 맥락에서 뺄 앱의 도구(`app-turn.ts` 의 `hiddenTools`) */
+        readonly disallowedTools?: ReadonlyArray<string>;
         readonly context: ReadonlyArray<AppContext>;
     } & Partial<Pick<AppTurn, "observe" | "prepareInput" | "afterTool">>;
     /** 채널 스레드의 세션이면 그 차례의 브리핑(`channel-briefing.ts`). 모델 입력 맨 앞에 붙는다 */
@@ -101,12 +103,13 @@ export const sdkOptions = (config: KernelConfig, options: TurnOptions | undefine
 };
 
 /**
- * 차례에 넘길 MCP 서버와 묻지 않을 도구. 정의의 서버 · 설치한 앱의 서버 · 시스템 도구의 `os` 서버를 모은다.
+ * 차례에 넘길 MCP 서버와 묻지 않을 도구 · 모델에게서 뺄 도구. 정의의 서버 · 설치한 앱의 서버 · 시스템 도구의 `os` 서버를 모은다.
  *
  * ⚠ **`os` 서버를 맨 뒤에 싣는다.** 정의나 앱이 같은 이름의 서버를 적어도 시스템 도구가 덮이지 않는다. 그 이름은 커널이 쓴다.
  */
-export const toolOptions = (turn: Pick<RealTurn, "definition" | "apps" | "system">): { allowedTools: Array<string>; mcpServers: Record<string, McpServerConfig> } => ({
+export const toolOptions = (turn: Pick<RealTurn, "definition" | "apps" | "system">): { allowedTools: Array<string>; disallowedTools: Array<string>; mcpServers: Record<string, McpServerConfig> } => ({
     allowedTools: [...(turn.definition?.allowedTools ?? []), ...(turn.apps?.allowedTools ?? []), ...(turn.system?.allowedTools ?? [])],
+    disallowedTools: [...(turn.definition?.disallowedTools ?? []), ...(turn.apps?.disallowedTools ?? [])],
     mcpServers: { ...(turn.definition?.mcpServers ?? {}), ...(turn.apps?.servers ?? {}), ...(turn.system?.servers ?? {}) },
 });
 
@@ -151,7 +154,7 @@ export const runReal = async (context: RunContext, config: KernelConfig, turn: R
         ...(definition === undefined || Object.keys(definition.hooks).length === 0 ? {} : { hooks: { ...definition.hooks } }),
         ...(definition?.memoryDirectory === undefined ? {} : { autoMemoryDirectory: definition.memoryDirectory }),
     };
-    const { allowedTools, mcpServers } = toolOptions(turn);
+    const { allowedTools, disallowedTools, mcpServers } = toolOptions(turn);
     let finished = false;
     let measured: SDKControlGetContextUsageResponse | undefined;
 
@@ -207,7 +210,7 @@ export const runReal = async (context: RunContext, config: KernelConfig, turn: R
             ...(Object.keys(settings).length === 0 ? {} : { settings }),
             systemPrompt: { type: "preset", preset: "claude_code", ...(definition === undefined || definition.appendSystemPrompt === "" ? {} : { append: definition.appendSystemPrompt }) },
             ...(allowedTools.length === 0 ? {} : { allowedTools }),
-            ...(definition === undefined || definition.disallowedTools.length === 0 ? {} : { disallowedTools: [...definition.disallowedTools] }),
+            ...(disallowedTools.length === 0 ? {} : { disallowedTools }),
             ...(Object.keys(mcpServers).length === 0 ? {} : { mcpServers }),
             ...(turn.budgetUsd === undefined ? {} : { maxBudgetUsd: turn.budgetUsd }),
             settingSources: [...SETTING_SOURCES],

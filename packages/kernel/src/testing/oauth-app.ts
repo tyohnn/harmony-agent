@@ -7,6 +7,8 @@ import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/
 import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
 
+import { mixedHandler } from "./mixed-tools";
+
 /**
  * OAuth 로 지켜지는 시험 앱 서버(7b-2). 같은 HTTP 서버가 MCP 서버 · 보호 자원 메타데이터 · 작은 인가 서버를 함께 맡는다. 커널 테스트만 쓴다.
  *
@@ -19,6 +21,7 @@ import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
  * | `POST /as/token` · `/as/register` · `/as/revoke` | 토큰(인가 코드 · 갱신) · 동적 등록 · 철회 |
  *
  * ⚠ 도구 `add_card` 는 `cards.write` 가 있어야 한다. 없으면 403 `insufficient_scope` 로 답한다.
+ * ⚠ `mixed` 면 전송이 토큰 없이도 열리고 도구마다 `securitySchemes` 를 적는다(`mixed-tools.ts`). 실린 토큰이 틀리면 그때만 401 이다.
  */
 export interface OAuthAppOptions
 {
@@ -33,6 +36,8 @@ export interface OAuthAppOptions
     revocation: boolean;
     /** 갱신할 때마다 새 갱신 토큰을 준다 */
     rotate: boolean;
+    /** 전송은 열고 도구마다 인증을 적는 섞인 인증(ChatGPT 의 `securitySchemes`) */
+    mixed?: boolean;
     /** 미리 등록해 둔 클라이언트(번호와 콜백) */
     preRegistered?: { readonly clientId: string; readonly redirectUris: ReadonlyArray<string> };
     /** OpenID Connect 를 받는다. `openid` 를 알리고, 청하면 ID 토큰(서명 없음)에 지금 로그인한 사람(`signIn`)의 `sub` 를 싣는다 */
@@ -54,6 +59,8 @@ export interface OAuthAppRecords
     readonly calls: Array<string>;
     /** 받은 증서의 칸 */
     readonly assertions: Array<Readonly<Record<string, unknown>>>;
+    /** 섞인 인증 모드에서 서버에 닿은 도구와 받은 `_meta` */
+    readonly mixedCalls: Array<{ readonly name: string; readonly meta: unknown }>;
 }
 
 export interface OAuthApp
@@ -132,7 +139,7 @@ const TOOLS = [
 export const startOAuthApp = async (overrides: Partial<OAuthAppOptions> = {}): Promise<OAuthApp> =>
 {
     const options: OAuthAppOptions = { era: "legacy", tokenTtlSec: 3600, iss: "include", issSupported: true, cimd: false, registration: true, revocation: true, rotate: true, openid: false, ...overrides };
-    const records: OAuthAppRecords = { authorize: [], token: [], register: [], revoke: [], mcp: [], calls: [], assertions: [] };
+    const records: OAuthAppRecords = { authorize: [], token: [], register: [], revoke: [], mcp: [], calls: [], assertions: [], mixedCalls: [] };
     const usedJti = new Set<string>();
     const clients = new Map<string, { readonly redirectUris: ReadonlyArray<string> }>(options.preRegistered === undefined ? [] : [[options.preRegistered.clientId, { redirectUris: options.preRegistered.redirectUris }]]);
     const codes = new Map<string, Grant & { readonly redirectUri: string; readonly challenge: string }>();
@@ -220,6 +227,8 @@ export const startOAuthApp = async (overrides: Partial<OAuthAppOptions> = {}): P
         return server;
     });
 
+    const mixed = mixedHandler(() => base, access, records.mixedCalls);
+
     const challenge = (extra = ""): string => `Bearer resource_metadata="${base}/.well-known/oauth-protected-resource/mcp", scope="cards.read cards.write"${extra}`;
 
     const mcp = async (request: IncomingMessage, response: ServerResponse): Promise<void> =>
@@ -233,21 +242,21 @@ export const startOAuthApp = async (overrides: Partial<OAuthAppOptions> = {}): P
 
         const token = authorization?.startsWith("Bearer ") === true ? access.get(authorization.slice(7)) : undefined;
 
-        if (token === undefined || token.expiresAt <= Date.now() || token.resource !== `${base}/mcp`)
+        if ((token === undefined || token.expiresAt <= Date.now() || token.resource !== `${base}/mcp`) && !(options.mixed === true && authorization === undefined))
         {
             json(response, 401, { error: "invalid_token" }, { "www-authenticate": challenge() });
 
             return;
         }
 
-        if (isRecord(body) && body.method === "tools/call" && isRecord(body.params) && body.params.name === "add_card" && !token.scope.split(" ").includes("cards.write"))
+        if (token !== undefined && options.mixed !== true && isRecord(body) && body.method === "tools/call" && isRecord(body.params) && body.params.name === "add_card" && !token.scope.split(" ").includes("cards.write"))
         {
             json(response, 403, { error: "insufficient_scope" }, { "www-authenticate": `Bearer error="insufficient_scope", scope="cards.write", resource_metadata="${base}/.well-known/oauth-protected-resource/mcp"` });
 
             return;
         }
 
-        if (options.era === "modern")
+        if (options.era === "modern" || options.mixed === true)
         {
             const headers = new Headers();
 
@@ -259,7 +268,7 @@ export const startOAuthApp = async (overrides: Partial<OAuthAppOptions> = {}): P
                 }
             }
 
-            const answer = await modern.fetch(new Request(`${base}${request.url ?? "/mcp"}`, { method: request.method ?? "POST", headers, ...(request.method === "POST" ? { body: text } : {}) }));
+            const answer = await (options.mixed === true ? mixed : modern).fetch(new Request(`${base}${request.url ?? "/mcp"}`, { method: request.method ?? "POST", headers, ...(request.method === "POST" ? { body: text } : {}) }));
 
             response.writeHead(answer.status, Object.fromEntries(answer.headers.entries())).end(await answer.text());
 
@@ -481,6 +490,7 @@ export const startOAuthApp = async (overrides: Partial<OAuthAppOptions> = {}): P
         close: async () =>
         {
             await modern.close();
+            await mixed.close();
             await new Promise<void>((resolve) => server.close(() => resolve()));
         },
     };

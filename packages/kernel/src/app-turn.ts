@@ -1,7 +1,8 @@
 import type { McpHttpServerConfig } from "@anthropic-ai/claude-agent-sdk";
-import { appToolName, fileParamsOf, modelVisible, templateOf, widgetDescriptionOf, type AppManifest, type WidgetTemplate } from "@os-playground/apps";
+import { appToolName, fileParamsOf, modelVisible, resultChallenge, securitySchemesOf, templateOf, toolAccess, widgetDescriptionOf, type AppManifest, type BearerChallenge, type ToolConnection, type WidgetTemplate } from "@os-playground/apps";
 import type { AppContext, SessionEvent } from "@os-playground/session";
 
+import { settleChallenge, toolConnection } from "./app-auth/challenge";
 import { bearerFor } from "./app-auth/credentials";
 import { callWatcher, type AppToolEntry } from "./app-calls";
 import { resolveToolFiles } from "./app-files";
@@ -27,6 +28,10 @@ import type { RunContext } from "./run";
  *    글에서 JSON 을 찾아 `structuredContent` 로 쓴다(MCP 명세가 권하는 뒤 호환 글).
  * ⚠ 클로드 코드는 도구가 낸 글 블록을 모델에 넘기지 않고 `structuredContent` 의 JSON 을 글 하나로 넘긴다. 그래서 `content` 는
  *    앱이 낸 글 블록이 아니라 그 JSON 글이다(`docs/findings.md`).
+ * ⚠ **모델이 보지 않을 도구는 SDK 의 `disallowedTools` 로 모델의 맥락에서 뺀다.** 화면만 부르는 도구(`ui.visibility: ["app"]` · 옛 이름
+ *    `openai/visibility: "private"`)와, `securitySchemes` 로 보아 지금 부를 수 없는 도구(연결하지 않은 앱의 `oauth2` 도구 · 범위가 모자란 도구)다.
+ * ⚠ 모델이 부른 앱 도구가 오류 결과에 `mcp/www_authenticate` 를 실으면 401 과 같은 처리기로 금고에 적는다(`app-auth/challenge.ts`). 화면에는
+ *    앱 목록과 다음 화면의 「연결하기」로 선다.
  * ⚠ 재생은 이 일을 하지 않는다. 녹취에 남은 `app.widget` 을 그대로 낸다.
  * ⚠ 앱 도구의 호출은 시작할 때 `app.call`, 넣은 값이 흐를 때 `app.input` 으로 알린다(`app-calls.ts`). 창이 답을 기다리지 않고 화면을
  *    띄우고 도는 동안의 글(`openai/toolInvocation/invoking`)을 보인다(7b).
@@ -40,6 +45,8 @@ export interface AppTurn
     readonly context: RunContext;
     readonly servers: Readonly<Record<string, McpHttpServerConfig>>;
     readonly allowedTools: ReadonlyArray<string>;
+    /** 모델의 맥락에서 뺄 앱의 도구(화면만 부르는 도구 · 지금 연결이나 범위가 모자라 부를 수 없는 도구) */
+    readonly disallowedTools: ReadonlyArray<string>;
     /** SDK 메시지 하나를 본다. 흐름의 조각에서 앱 도구 호출의 시작과 넣은 값을 낸다 */
     readonly observe: (raw: unknown) => void;
     /** 모델이 부른 앱 도구의 넣은 값을 고친다. 고칠 것이 없으면 `undefined` */
@@ -178,9 +185,31 @@ export const widgetWatcher = (templates: ReadonlyMap<string, Template>): ((event
     };
 };
 
-/** 모델이 부르면 묻지 않을 앱의 도구. 읽기만 한다고 적었고(`readOnlyHint`) 모델이 보는 도구만 고른다 */
-export const autoAllowedTools = (appId: string, tools: ReadonlyArray<AppToolInfo>): ReadonlyArray<string> =>
-    tools.filter((tool) => tool.annotations?.readOnlyHint === true && modelVisible(tool.meta)).map((tool) => appToolName(appId, tool.name));
+const OPEN: ToolConnection = { connected: true };
+
+/** 모델이 지금 부를 수 있는 도구인가. 모델이 보는 도구이고, `securitySchemes` 로 보아 지금 연결 · 범위로 부를 수 있어야 한다 */
+const modelCallable = (tool: AppToolInfo, connection: ToolConnection): boolean =>
+    modelVisible(tool.meta) && toolAccess(securitySchemesOf(tool), connection) === "open";
+
+/** 모델이 부르면 묻지 않을 앱의 도구. 읽기만 한다고 적었고(`readOnlyHint`) 모델이 지금 부를 수 있는 도구만 고른다 */
+export const autoAllowedTools = (appId: string, tools: ReadonlyArray<AppToolInfo>, connection: ToolConnection = OPEN): ReadonlyArray<string> =>
+    tools.filter((tool) => tool.annotations?.readOnlyHint === true && modelCallable(tool, connection)).map((tool) => appToolName(appId, tool.name));
+
+/** 모델의 맥락에서 뺄 앱의 도구. 화면만 부르는 도구와 지금 연결 · 범위로 부를 수 없는 도구다 */
+export const hiddenTools = (appId: string, tools: ReadonlyArray<AppToolInfo>, connection: ToolConnection = OPEN): ReadonlyArray<string> =>
+    tools.filter((tool) => !modelCallable(tool, connection)).map((tool) => appToolName(appId, tool.name));
+
+/**
+ * 모델이 부른 앱 도구의 오류 결과에 실린 도전. 도구 결과를 실은 SDK 메시지의 `tool_use_result` 에서 `_meta["mcp/www_authenticate"]` 를 읽는다.
+ *
+ * ⚠ 클로드 코드가 오류 결과의 `_meta` 를 `tool_use_result` 에 남기는지는 녹취로 재지 않았다(`docs/findings.md`). 남기지 않으면 도전이 없다.
+ */
+export const toolChallenge = (raw: unknown, toolUseId: string): BearerChallenge | undefined =>
+{
+    const result = sdkToolResult(raw, toolUseId);
+
+    return result === undefined ? undefined : resultChallenge({ ...result, isError: true });
+};
 
 /** 앱이 준 글을 틀 안에 넣을 수 있게 바꿔 적는다. 글에 `</app-context>` 가 있어도 틀을 닫지 못한다 */
 const escapeFrame = (text: string): string => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -208,8 +237,9 @@ export const appTurn = async (apps: ReadonlyArray<AppManifest>, sessionId: strin
     {
         const bearer = await bearerFor(app, config, { marginMs: TURN_MARGIN_MS });
         const listed = await appToolList(app, config);
+        const connection = await toolConnection(app, config);
 
-        return { app, token: bearer.kind === "token" ? bearer.token : undefined, blocked: !listed.ok && AUTH_FAILURES.has(listed.reason), tools: listed.ok ? listed.value : [] };
+        return { app, token: bearer.kind === "token" ? bearer.token : undefined, connection, blocked: !listed.ok && AUTH_FAILURES.has(listed.reason), tools: listed.ok ? listed.value : [] };
     }));
     const usable = catalogs.filter((catalog) => !catalog.blocked);
     const entries = new Map(usable.flatMap(({ app, tools }) => tools.map((tool): readonly [string, AppToolEntry] =>
@@ -222,6 +252,33 @@ export const appTurn = async (apps: ReadonlyArray<AppManifest>, sessionId: strin
         (entry.template === undefined ? [] : [[name, { appId: entry.appId, tool: entry.tool, template: entry.template }]])));
     const watch = widgetWatcher(templates);
     const calls = callWatcher(entries);
+    const appOfCall = new Map<string, AppManifest>();
+    const appsById = new Map(usable.map(({ app, connection }) => [app.id, { app, connection }]));
+
+    // ⚠ 모델이 부른 앱 도구의 결과에 도전이 실려 오면 금고에 적는다. 차례를 붙잡지 않게 기다리지 않는다
+    const challenged = (event: SessionEvent, raw: unknown): void =>
+    {
+        if (event.kind === "tool.called")
+        {
+            const entry = entries.get(event.name);
+            const found = entry === undefined ? undefined : appsById.get(entry.appId);
+
+            if (found !== undefined)
+            {
+                appOfCall.set(event.toolUseId, found.app);
+            }
+
+            return;
+        }
+
+        const app = event.kind === "tool.returned" && event.isError ? appOfCall.get(event.toolUseId) : undefined;
+        const challenge = app === undefined || event.kind !== "tool.returned" ? undefined : toolChallenge(raw, event.toolUseId);
+
+        if (app !== undefined && challenge !== undefined)
+        {
+            void settleChallenge(app, config, challenge, appsById.get(app.id)?.connection.connected === true).catch((error: unknown) => console.error(`[kernel] 앱의 도전을 적지 못했어요(${app.id})`, error));
+        }
+    };
     const descriptions = new Map<string, Promise<string | undefined>>();
     const servers = Object.fromEntries(usable.map(({ app, token }): [string, McpHttpServerConfig] => [app.id, { type: "http", url: app.server.url, headers: { ...modelHeaders(app.id, sessionId, config.tenantId, token) }, alwaysLoad: true }]));
 
@@ -231,6 +288,7 @@ export const appTurn = async (apps: ReadonlyArray<AppManifest>, sessionId: strin
             emit: (event, raw) =>
             {
                 context.emit(event, raw);
+                challenged(event, raw);
 
                 for (const extra of [...calls.onEvent(event), ...watch(event, raw)])
                 {
@@ -239,7 +297,8 @@ export const appTurn = async (apps: ReadonlyArray<AppManifest>, sessionId: strin
             },
         },
         servers,
-        allowedTools: usable.flatMap(({ app, tools }) => autoAllowedTools(app.id, tools)),
+        allowedTools: usable.flatMap(({ app, tools, connection }) => autoAllowedTools(app.id, tools, connection)),
+        disallowedTools: usable.flatMap(({ app, tools, connection }) => hiddenTools(app.id, tools, connection)),
         observe: (raw) =>
         {
             for (const extra of calls.onMessage(raw))

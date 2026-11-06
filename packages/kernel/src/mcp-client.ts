@@ -1,7 +1,8 @@
 import { Client, InsufficientScopeError, SdkHttpError, StreamableHTTPClientTransport, type AuthProvider, type StandardSchemaV1 } from "@modelcontextprotocol/client";
 import { MCP_APP_MIME, type AppManifest } from "@os-playground/apps";
 
-import { activeCredential, bearerFor, markReconnect, noteInsufficientScope } from "./app-auth/credentials";
+import { settleChallenge } from "./app-auth/challenge";
+import { bearerFor } from "./app-auth/credentials";
 import type { KernelConfig } from "./config";
 
 /**
@@ -78,23 +79,15 @@ const settleAuth = async (error: unknown, app: AppManifest, config: KernelConfig
         throw error;
     }
 
+    // ⚠ 도구 결과의 도전(`mcp/www_authenticate`)과 같은 처리기를 지난다(`app-auth/challenge.ts`)
     if (error instanceof InsufficientScopeError)
     {
-        await noteInsufficientScope(app, config, error.requiredScope);
-
-        throw new AppAuthError("insufficient-scope");
+        throw new AppAuthError(await settleChallenge(app, config, { error: "insufficient_scope", ...(error.requiredScope === undefined ? {} : { scope: error.requiredScope }) }, true));
     }
 
     if (error instanceof SdkHttpError && error.status === 401)
     {
-        const credential = connected ? await activeCredential(app.id, config) : undefined;
-
-        if (credential !== undefined)
-        {
-            await markReconnect(config, credential, "revoked", new Date());
-        }
-
-        throw new AppAuthError(connected ? "needs-reconnect" : "auth-required");
+        throw new AppAuthError(await settleChallenge(app, config, { error: "invalid_token" }, connected));
     }
 
     throw error;
