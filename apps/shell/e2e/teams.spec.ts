@@ -84,10 +84,10 @@ test.describe("팀 · 채널", () =>
         await page.goto("/sessions");
         await channel.click();
         await expect(page.locator('[data-slot="channel-header"]').getByRole("heading", { name: project })).toBeVisible();
-        await expect(page.getByRole("tab")).toHaveText(["메시지", "요약", "파일 및 링크"]);
+        await expect(page.getByRole("tab")).toHaveText(["메시지", "메모리", "파일 및 링크"]);
         await expect(page.getByRole("region", { name: "채널의 시작" })).toContainText(`코디네이터(${agent})`);
-        await page.getByRole("tab", { name: "요약" }).click();
-        await expect(page.getByText("아직 요약이 없어요")).toBeVisible();
+        await page.getByRole("tab", { name: "메모리" }).click();
+        await expect(page.getByText("아직 메모리가 없어요")).toBeVisible();
 
         // 「파일 및 링크」에서 파일을 쓰고 고치면 판이 1 에서 2 로 오른다
         await page.getByRole("tab", { name: "파일 및 링크" }).click();

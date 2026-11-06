@@ -20,7 +20,7 @@ test.describe("채널의 목적", () =>
         await page.getByRole("textbox", { name: "목적 (선택)" }).fill("20대 캠퍼에게 가을 캠핑을 알려요");
         await page.getByRole("button", { name: "만들기", exact: true }).click();
         await expect(page).toHaveURL(/\/teams\/[0-9a-f-]{36}$/);
-        await expect(page.getByRole("tab")).toHaveText(["메시지", "요약", "파일 및 링크"]);
+        await expect(page.getByRole("tab")).toHaveText(["메시지", "메모리", "파일 및 링크"]);
 
         // 팀 설정의 목적: 적은 그대로 서고, 고쳐 저장하면 다시 열어도 남는다
         await page.goto(`${new URL(page.url()).pathname}/settings`);

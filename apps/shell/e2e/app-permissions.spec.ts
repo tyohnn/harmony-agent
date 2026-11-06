@@ -89,9 +89,9 @@ test.describe("앱에게 더 주기", () =>
 
         const memory = (await (await request.get(`/api/instances/${deployment.id}/memory`)).json()) as { readonly memories: ReadonlyArray<{ readonly path: string; readonly content: string }>; readonly versions: ReadonlyArray<{ readonly path: string; readonly actor: string }> };
 
-        // ⚠ 기억은 범위(12b)를 든다. 「지금 실행」으로 연 세션은 배포의 실행이라(2026-11-06) 조직 공개 범위에 적는다
-        expect(memory.memories).toContainEqual({ scope: "org", path: "apps/sample-todo/preferences.md", content: "# 취향\n\n카드는 아침에 정리해요.\n", updatedAt: expect.any(String) });
-        expect(memory.versions).toContainEqual(expect.objectContaining({ path: "apps/sample-todo/preferences.md", actor: "app:sample-todo" }));
+        // ⚠ 메모리는 그 배포의 에이전트 공간 memory/ 다(2026-11-06). 「지금 실행」으로 연 세션은 배포의 실행이라 조직의 대화로 셈해 그 공간에 쓴다
+        expect(memory.memories).toContainEqual({ scope: "agent", path: "memory/apps/sample-todo/preferences.md", content: "# 취향\n\n카드는 아침에 정리해요.\n", updatedAt: expect.any(String) });
+        expect(memory.versions).toContainEqual(expect.objectContaining({ path: "memory/apps/sample-todo/preferences.md", actor: "app:sample-todo" }));
 
         // 4. 드라이브: 배포가 초대받은 프로젝트 공간에 카드 목록을 쓰고, 판의 쓴 이는 앱이다. 「지금 실행」은 배포의 실행이라 조직의 누구나 보는
         //    대화로 셈한다(2026-11-06)
