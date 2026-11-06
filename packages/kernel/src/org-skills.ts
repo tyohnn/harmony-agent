@@ -1,0 +1,212 @@
+import {
+    canManageSkill,
+    frontmatterOf,
+    currentVersionOf,
+    decideRefusal,
+    decideVerdict,
+    skillIssue,
+    skillIssueText,
+    type Actor,
+    type OrgSkill,
+    type SkillVersion,
+} from "@os-playground/agents";
+
+import { rosterOf } from "./access";
+import { ensureTenant, personOf, type KernelConfig } from "./config";
+
+/**
+ * 독립 스킬(2026-11-06). 앱에 속하지 않은 스킬이고 판이 쌓이는 조직의 객체다. 글이 서는지는 도메인(`skillIssue`)이, 누가 정하는지는 `decideVerdict` 가 판정한다.
+ *
+ * ⚠ **사람이 올린 판은 곧바로 서고, 에이전트가 올린 판은 제안이다.** 상태는 장부가 올린 이를 보고 정한다. 이 파일은 에이전트가 제안하는 길
+ *    (`addOrgSkillVersion` 에 에이전트를 넘긴다)까지 받지만, 에이전트가 부르는 시스템 도구는 아직 없다.
+ */
+export type SkillOutcome<T> =
+    | { readonly ok: true; readonly value: T }
+    | { readonly ok: false; readonly reason: string; readonly status: 400 | 403 | 404 | 409 };
+
+const refused = (reason: string, status: 400 | 403 | 404 | 409): { readonly ok: false; readonly reason: string; readonly status: 400 | 403 | 404 | 409 } => ({ ok: false, reason, status });
+
+const humanOf = (config: KernelConfig): Actor | undefined =>
+{
+    const person = personOf(config);
+
+    return person === undefined ? undefined : { type: "user", userId: person.userId };
+};
+
+export interface SkillSummary
+{
+    readonly skill: OrgSkill;
+    /** 지금 판의 번호. 승인한 판이 없으면 없다 */
+    readonly current?: number;
+    readonly description?: string;
+    /** 사람이 정하기를 기다리는 제안의 수 */
+    readonly pending: number;
+}
+
+const summarize = async (skill: OrgSkill, config: KernelConfig): Promise<SkillSummary> =>
+{
+    const versions = await config.store.listSkillVersions(config.tenantId, skill.id);
+    const current = currentVersionOf(versions);
+    const found = versions.find((each) => each.version === current);
+
+    return { skill, ...(current === undefined ? {} : { current }), ...(found === undefined ? {} : { description: found.description }), pending: versions.filter((each) => each.status === "proposed").length };
+};
+
+export const listOrgSkills = async (config: KernelConfig, options: { readonly archived?: boolean } = {}): Promise<ReadonlyArray<SkillSummary>> =>
+    Promise.all((await config.store.listSkills(config.tenantId, options)).map((skill) => summarize(skill, config)));
+
+export interface SkillDetail extends SkillSummary
+{
+    readonly versions: ReadonlyArray<SkillVersion>;
+}
+
+export const orgSkillDetail = async (id: string, config: KernelConfig): Promise<SkillDetail | undefined> =>
+{
+    const skill = await config.store.getSkill(config.tenantId, id);
+
+    if (skill === undefined)
+    {
+        return undefined;
+    }
+
+    return { ...(await summarize(skill, config)), versions: await config.store.listSkillVersions(config.tenantId, id) };
+};
+
+/** 스킬을 세우고 첫 판을 올린다. 사람만 한다. 글이 서지 않으면 스킬도 세우지 않는다 */
+export const createOrgSkill = async (name: string, content: string, config: KernelConfig, now: Date = new Date()): Promise<SkillOutcome<SkillDetail>> =>
+{
+    await ensureTenant(config);
+
+    const author = humanOf(config);
+
+    if (author === undefined || author.type !== "user")
+    {
+        return refused("스킬은 사람만 만들 수 있어요.", 403);
+    }
+
+    const issue = skillIssue(name, content);
+
+    if (issue !== undefined)
+    {
+        return refused(skillIssueText(issue), 400);
+    }
+
+    const created = await config.store.createSkill(config.tenantId, { id: crypto.randomUUID(), name, createdBy: author.userId, createdAt: now.toISOString() });
+
+    if (created === "name-taken")
+    {
+        return refused(`「${name}」 이름의 스킬이 이미 있어요. 보관한 스킬의 이름도 쓸 수 없어요.`, 409);
+    }
+
+    if (created === undefined)
+    {
+        return refused("이 조직의 사람만 스킬을 만들 수 있어요.", 403);
+    }
+
+    const version = await config.store.addSkillVersion(config.tenantId, created.id, { content, description: frontmatterOf(content)?.description ?? "", authoredBy: author, now: now.toISOString() });
+
+    if (version === undefined)
+    {
+        await config.store.archiveSkill(config.tenantId, created.id);
+
+        return refused("첫 판을 올리지 못했어요. 다시 시도해 주세요.", 409);
+    }
+
+    const detail = await orgSkillDetail(created.id, config);
+
+    return detail === undefined ? refused("스킬을 찾지 못했어요.", 404) : { ok: true, value: detail };
+};
+
+/**
+ * 새 판. `author` 가 사람이면 곧바로 서고 에이전트면 제안이다. 사람 쪽 길은 부른 사람을 올린 이로 쓰고, 스킬을 만든 사람이나 조직 소유자만 올린다.
+ */
+export const addOrgSkillVersion = async (skillId: string, content: string, config: KernelConfig, author: Actor | undefined = humanOf(config), now: Date = new Date()): Promise<SkillOutcome<SkillVersion>> =>
+{
+    if (author === undefined)
+    {
+        return refused("새 판은 사람이나 이 조직의 에이전트만 올릴 수 있어요.", 403);
+    }
+
+    const skill = await config.store.getSkill(config.tenantId, skillId);
+
+    if (skill === undefined)
+    {
+        return refused("스킬을 찾지 못했어요.", 404);
+    }
+
+    if (skill.archived)
+    {
+        return refused("보관한 스킬에는 새 판을 올릴 수 없어요.", 409);
+    }
+
+    if (author.type === "user" && !canManageSkill(await rosterOf(config), author, skill))
+    {
+        return refused("스킬을 만든 사람이나 조직 소유자만 새 판을 올릴 수 있어요. 다른 분은 에이전트에게 제안을 맡겨 주세요.", 403);
+    }
+
+    const issue = skillIssue(skill.name, content);
+
+    if (issue !== undefined)
+    {
+        return refused(skillIssueText(issue), 400);
+    }
+
+    const version = await config.store.addSkillVersion(config.tenantId, skillId, { content, description: frontmatterOf(content)?.description ?? "", authoredBy: author, now: now.toISOString() });
+
+    return version === undefined ? refused("판을 올리지 못했어요. 이 조직의 사람이나 에이전트인지 확인해 주세요.", 403) : { ok: true, value: version };
+};
+
+/** 제안을 승인하거나 거절한다. 스킬을 만든 사람이나 조직 소유자만 한다 */
+export const decideOrgSkillVersion = async (skillId: string, version: number, status: "approved" | "rejected", config: KernelConfig, now: Date = new Date()): Promise<SkillOutcome<SkillVersion>> =>
+{
+    const actor = humanOf(config);
+    const [skill, found, roster] = await Promise.all([config.store.getSkill(config.tenantId, skillId), config.store.getSkillVersion(config.tenantId, skillId, version), rosterOf(config)]);
+
+    if (skill === undefined || found === undefined)
+    {
+        return refused("제안을 찾지 못했어요.", 404);
+    }
+
+    if (actor === undefined || actor.type !== "user")
+    {
+        return refused(decideRefusal({ kind: "agent_actor" }) ?? "", 403);
+    }
+
+    const verdict = decideVerdict(roster, actor, skill, found);
+    const refusal = decideRefusal(verdict);
+
+    if (refusal !== undefined)
+    {
+        return refused(refusal, verdict.kind === "not_proposed" || verdict.kind === "archived" ? 409 : 403);
+    }
+
+    const decided = await config.store.decideSkillVersion(config.tenantId, skillId, version, { status, decidedBy: actor.userId, now: now.toISOString() });
+
+    if (decided === undefined)
+    {
+        return refused("제안을 찾지 못했어요.", 404);
+    }
+
+    return decided === "not-proposed" ? refused(decideRefusal({ kind: "not_proposed" }) ?? "", 409) : { ok: true, value: decided };
+};
+
+/** 스킬을 보관한다. 붙인 줄도 함께 사라진다. 스킬을 만든 사람이나 조직 소유자만 한다 */
+export const archiveOrgSkill = async (skillId: string, config: KernelConfig): Promise<SkillOutcome<OrgSkill>> =>
+{
+    const actor = humanOf(config);
+    const skill = await config.store.getSkill(config.tenantId, skillId);
+
+    if (skill === undefined)
+    {
+        return refused("스킬을 찾지 못했어요.", 404);
+    }
+
+    if (actor === undefined || !canManageSkill(await rosterOf(config), actor, skill))
+    {
+        return refused("스킬을 만든 사람이나 조직 소유자만 보관할 수 있어요.", 403);
+    }
+
+    const archived = await config.store.archiveSkill(config.tenantId, skillId);
+
+    return archived === undefined ? refused("스킬을 찾지 못했어요.", 404) : { ok: true, value: archived };
+};
