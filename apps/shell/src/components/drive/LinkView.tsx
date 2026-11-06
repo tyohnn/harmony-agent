@@ -25,7 +25,23 @@ import { WidgetStage } from "../apps/WidgetStage";
  */
 type State = { readonly kind: "loading" } | { readonly kind: "error"; readonly error: string } | LinkOpening;
 
-const FRAME_SANDBOX = "allow-scripts allow-forms allow-popups";
+/**
+ * ⚠ 양식은 막는다(`allow-forms` 없음, 보안 리뷰 2026-11-06). 링크 파일은 에이전트와 앱도 쓰므로, 창 안에 뜬 바깥 쪽이 「다시 로그인하세요」 같은 양식으로
+ *    사람을 속이지 못하게 한다. 양식을 써야 하는 사이트는 「새 탭으로 열기」로 연다. 패널 위에는 바깥 사이트의 출처 띠가 늘 선다.
+ */
+const FRAME_SANDBOX = "allow-scripts allow-popups";
+
+const hostOf = (url: string): string =>
+{
+    try
+    {
+        return new URL(url).host;
+    }
+    catch
+    {
+        return url;
+    }
+};
 
 const sameOrigin = (url: string): boolean =>
 {
@@ -100,7 +116,7 @@ export function LinkView({ space, path }: { readonly space: SpaceScope; readonly
             {state.kind === "connect"
                 ? (
                     <div className="flex flex-wrap items-center gap-2">
-                        <p className={note}>{state.opener.name}에 연결하면 이 링크를 앱으로 열 수 있어요.</p>
+                        <p className={note}>{state.opener.name}에 연결하면 이 링크를 열 수 있어요.</p>
                         <Button variant="outline" size="sm" render={<NextLink href={paths.myConnections()} />}>내 연결 열기</Button>
                     </div>
                 )
@@ -119,6 +135,7 @@ export function LinkView({ space, path }: { readonly space: SpaceScope; readonly
             {state.kind === "none"
                 ? (
                     <div className="-mx-4 flex flex-col gap-1">
+                        <p role="note" className={`${note} px-4`}>바깥 사이트 · {hostOf(state.link.url)} · 로그인이나 입력은 새 탭에서 해 주세요.</p>
                         <iframe
                             src={state.link.url}
                             title={`${state.link.title ?? state.link.url} 미리 보기`}
