@@ -762,6 +762,9 @@ REST 를 흉내 낸 `fetch` 로만 쟀습니다. 문서는 2026-11-05 에 읽었
 | 파일을 지우면 공유가 함께 빠지고, 팀 · 프로젝트의 행을 지우면 공간을 거쳐 공유도 지워진다 | 테스트(로컬 Postgres 16, `packages/store/src/postgres-store.test.ts`), 계약(`contract-drive-shares.ts`) |
 | 에이전트는 공유받은 공간을 거쳐 그 파일을 읽고, 대화를 보는 사람이 그 공간을 보지 못하면 꺼내지 않는다. 비공개 프로젝트의 대화는 비공개 팀의 파일을 고치지 못하고, 공개 프로젝트의 대화는 고친다 | 테스트(`packages/kernel/src/system-tools/drive-shares.test.ts`). 모델이 `shared.space` 를 보고 주인 공간의 번호로 부르는지는 실물로 확인하지 않았다(추측) |
 | 공유 대화 상자의 모양(공간 · 권한 고르기, 공유한 공간과 「거두기」)과 「공유받은 파일」의 자리 | 추측. 실물 앱에 드라이브가 없어 따라 만들 화면 사진이 없다 |
+| 파일을 관리하는 사람은 자기가 볼 수 없게 된 대상 공간의 공유도 목록에서 보고 공유의 번호로 거둔다. 그 공간의 이름과 번호는 화면과 창구의 답에 서지 않는다 | 테스트(`packages/kernel/src/drive-shares.test.ts`, 도메인 `drive-share.test.ts`). 「볼 수 없는 공간」 줄의 모양은 e2e 로 재지 않았다(추측) |
+| `channel.search` 는 채널 공간의 파일과 그 공간에 공유받은 파일을 경로로 찾아 주인 공간의 번호와 함께 돌려주고, 스레드 · 채널 세션의 브리핑은 공유받은 파일을 따로 싣는다. 공개 프로젝트의 대화는 비공개 프로젝트에 공유받은 파일을 찾지 못한다 | 테스트(`packages/kernel/src/channel-shared-files.test.ts`). 모델이 그 줄을 보고 주인 공간의 번호로 여는지는 실물로 확인하지 않았다(추측) |
+| 브리핑은 공유받은 파일이 많거나 스레드 · 알림이 길어도 어림 4천 토큰을 넘지 않고, 넘치면 공유받은 파일 목록부터 줄인다 | 테스트(`packages/agents/src/channel-briefing.test.ts` · `channel-session-briefing.test.ts`) |
 
 ## ChatGPT Apps SDK 와 견준 빈자리(2026-11-06)
 
