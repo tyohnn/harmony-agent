@@ -1,0 +1,111 @@
+import { channelOfSpace, composeMemory, frontmatterOf, isMemoryFile, MEMORY_INDEX, MEMORY_SHARE, memoryGuide, memoryPlaces, type Audience, type MemoryPlace, type PlacedMemory } from "@os-playground/agents";
+
+import { rangeOfSession } from "./access";
+import { readChannelFile, writeChannelFile } from "./channel-context";
+import type { KernelConfig } from "./config";
+import { listSpace, readDriveFile, type DriveCaller } from "./drive";
+import { moveOldMemory } from "./memory-move";
+
+/**
+ * 세션에 넣는 메모리(2026-11-06, 사람의 결정). 메모리는 드라이브 공간의 `memory/` 폴더이고, 커널이 차례 앞에 자리마다 `memory/MEMORY.md` 의 본문과
+ * 다른 메모리 파일의 목록(경로 · name · description, 파일 줄의 meta)을 장부에서 읽어 브리핑이나 시스템 프롬프트에 넣는다. 홈에 펼치지 않고
+ * 클로드 코드의 자동 메모리도 쓰지 않는다(`docs/decisions/2026-11-06-메모리는-공간의-memory-폴더이고-세션은-프로젝트-팀-에이전트의-MEMORY-md-를-받는다.md`).
+ *
+ * ⚠ **읽기는 그 세션의 자격으로 드라이브 API 를 부른다.** 그 대화의 청중이 볼 수 없는 자리는 읽히지 않고 빠진다. 자리를 고르는 것은 도메인의
+ *    `memoryPlaces` 이고, 쓰기는 메모리 도구(`system-tools/memory.ts`)가 한다.
+ * ⚠ **meta 칸이 빈 메모리 파일은 읽는 김에 채운다.** 드라이브 쓰기가 meta 를 적기 전에 있던 파일이다. 그 판이 지금 판일 때만 적는다.
+ * ⚠ **지난 것은 처음 읽을 때 옮긴다.** 팀 · 프로젝트의 `MEMORY.md` 가 한 번도 없었으면 걷은 채널 요약(`.channel/요약.md`)을 옮기고, 에이전트 자리를 읽을 때
+ *    옛 기억의 표(`os.memory`)를 그 배포의 공간들로 옮긴다(`memory-move.ts`). 옮긴 원본은 지우지 않는다.
+ */
+const LEGACY_SUMMARY = ".channel/요약.md";
+
+/** 그 세션의 메모리 자리와 청중. 세션이 없으면 `undefined` 다 */
+export const sessionPlaces = async (sessionId: string, instanceId: string, config: KernelConfig): Promise<{ readonly audience: Audience; readonly places: ReadonlyArray<MemoryPlace> } | undefined> =>
+{
+    const range = await rangeOfSession(sessionId, config);
+
+    return range === undefined ? undefined : { audience: range.audience, places: memoryPlaces(range.audience, range.roster, instanceId) };
+};
+
+/** 팀 · 프로젝트의 MEMORY.md 가 한 번도 없었으면 걷은 채널 요약을 옮긴다. 요약을 쓴 이를 그대로 적고 요약 파일은 둔다 */
+const moveChannelSummary = async (place: MemoryPlace, config: KernelConfig): Promise<void> =>
+{
+    const channel = channelOfSpace(place.space);
+    const space = channel === undefined ? undefined : await config.store.getSpace(config.tenantId, place.space);
+
+    if (channel === undefined || space === undefined || (await config.store.driveFileVersions(config.tenantId, space.id, MEMORY_INDEX)).length > 0)
+    {
+        return;
+    }
+
+    const summary = await readChannelFile(channel, LEGACY_SUMMARY, config);
+
+    if (summary !== undefined && summary.content.trim() !== "")
+    {
+        await writeChannelFile(channel, { path: MEMORY_INDEX, content: summary.content, baseVersion: 0 }, summary.author, config, new Date());
+    }
+};
+
+/** 자리 하나의 재료. 읽을 수 없는 자리는 빈 자리로 싣는다(쓰기 전의 자리와 같다) */
+const placed = async (place: MemoryPlace, by: DriveCaller, config: KernelConfig): Promise<PlacedMemory> =>
+{
+    if (place.kind === "team" || place.kind === "project")
+    {
+        await moveChannelSummary(place, config).catch((error: unknown) => console.warn(`[kernel] 채널 요약을 메모리로 옮기지 못했어요: ${error instanceof Error ? error.message : String(error)}`));
+    }
+
+    const entries = (await listSpace(place.space, by, config)) ?? [];
+    const own = entries.filter((entry) => entry.shared === undefined);
+    const index = own.some((entry) => entry.path === MEMORY_INDEX) ? (await readDriveFile(place.space, MEMORY_INDEX, by, config))?.content ?? undefined : undefined;
+    const files = await Promise.all(own.filter((entry) => isMemoryFile(entry.path)).map(async (entry) =>
+    {
+        if (entry.meta !== undefined)
+        {
+            return { path: entry.path, ...entry.meta };
+        }
+
+        const read = await readDriveFile(place.space, entry.path, by, config);
+        const meta = read?.content === null || read === undefined ? {} : (frontmatterOf(read.content) ?? {});
+
+        await config.store.setDriveFileMeta(config.tenantId, entry.spaceId, entry.path, entry.version, meta);
+
+        return { path: entry.path, ...meta };
+    }));
+
+    return { place, ...(index === undefined || index === null ? {} : { index }), files };
+};
+
+/** 그 세션이 자리마다 읽은 메모리. 자리의 차례 그대로다 */
+export const placedMemory = async (places: ReadonlyArray<MemoryPlace>, sessionId: string, instanceId: string, config: KernelConfig): Promise<ReadonlyArray<PlacedMemory>> =>
+{
+    await moveOldMemory(instanceId, config).catch((error: unknown) => console.warn(`[kernel] 옛 기억을 옮기지 못했어요(${instanceId}): ${error instanceof Error ? error.message : String(error)}`));
+
+    const by: DriveCaller = { type: "session_actor", sessionId };
+
+    return Promise.all(places.map((place) => placed(place, by, config)));
+};
+
+/**
+ * 시스템 프롬프트에 붙이는 메모리. 늘 안내(`memoryGuide`, 자동 메모리 안내를 대신한다)를 붙이고, 채널에 서지 않은 대화(DM · 배포의 실행)는 브리핑이
+ * 없으므로 자리마다의 메모리도 여기에 싣는다. 채널의 대화는 메모리를 브리핑에 싣는다(`channel-briefing.ts`).
+ */
+export const memoryPrompt = async (sessionId: string, instanceId: string, config: KernelConfig): Promise<string | undefined> =>
+{
+    const found = await sessionPlaces(sessionId, instanceId, config);
+
+    if (found === undefined)
+    {
+        return undefined;
+    }
+
+    const guide = memoryGuide(found.places);
+
+    if (found.audience.kind === "channel")
+    {
+        return guide;
+    }
+
+    const composed = composeMemory(await placedMemory(found.places, sessionId, instanceId, config), MEMORY_SHARE);
+
+    return [guide, composed.text].filter((part) => part !== "").join("\n\n");
+};

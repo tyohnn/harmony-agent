@@ -163,7 +163,8 @@ export const runReal = async (context: RunContext, config: KernelConfig, turn: R
     const settings = {
         ...(chosen.settings ?? {}),
         ...(definition === undefined || Object.keys(definition.hooks).length === 0 ? {} : { hooks: { ...definition.hooks } }),
-        ...(definition?.memoryDirectory === undefined ? {} : { autoMemoryDirectory: definition.memoryDirectory }),
+        // ⚠ 배포의 세션은 클로드 코드의 자동 메모리를 끈다. 메모리는 서버가 조합해 넣고 메모리 도구로 고친다(2026-11-06)
+        ...(definition === undefined ? {} : { autoMemoryEnabled: definition.autoMemory, autoDreamEnabled: false }),
     };
     const { allowedTools, disallowedTools, mcpServers } = toolOptions(turn);
     let finished = false;

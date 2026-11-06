@@ -112,7 +112,7 @@ describe("앱의 메모리", () =>
         const memory = await instanceMemory(deploymentId, config);
         const store = memory === undefined ? undefined : await config.store.memoryVersions(config.tenantId, memory.store.id);
 
-        expect(memory?.versions).toMatchObject([{ path: "apps/sample-todo/preferences.md", actor: "app:sample-todo" }]);
+        expect(memory?.versions).toMatchObject([{ path: "memory/apps/sample-todo/preferences.md", actor: "app:sample-todo" }]);
         expect(store?.[0]?.actor).toEqual({ type: "app_actor", appId: "sample-todo", sessionId });
     });
 

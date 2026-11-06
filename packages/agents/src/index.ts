@@ -12,7 +12,7 @@ export { fitsMemory, MEMORY_DIR, MEMORY_LIMIT, memoryNote, validMemoryPath } fro
 export { unreadCount } from "./inbox";
 export type { NewNotification, NoticeSource, Notification } from "./inbox";
 export type { Memory, MemoryActor, MemoryStore, MemoryVersion } from "./memory";
-export { CHANNEL_INDEX_TOKENS, clipIndex, composeMemory, frontmatterOf, indexWriter, isMemoryFile, isMemoryPath, MEMORY_FILE_BYTES, MEMORY_FOLDER, MEMORY_INDEX, MEMORY_INDEX_BYTES, MEMORY_INDEX_LINES, MEMORY_ROOT, memoryFileIssue, memoryGuide, memoryPlaces, resolveMemoryPath, spaceIndexWriter, toolPathOf } from "./memory-folder";
+export { CHANNEL_INDEX_TOKENS, channelMemoryRoot, clipIndex, composeMemory, frontmatterOf, indexWriter, isMemoryFile, isMemoryPath, MEMORY_FILE_BYTES, MEMORY_FOLDER, MEMORY_INDEX, MEMORY_INDEX_BYTES, MEMORY_INDEX_LINES, MEMORY_ROOT, memoryFileIssue, memoryGuide, memoryPlaces, resolveMemoryPath, spaceIndexWriter, toolPathOf } from "./memory-folder";
 export type { MemoryFileIssue, MemoryMeta, MemoryPlace, PlacedMemory, ResolvedMemoryPath } from "./memory-folder";
 export { bodyMediaType, bodySize, byteSize, canRead, canWrite, channelOfSpace, DRIVE_FILE_LIMIT, DRIVE_TEXT_LIMIT, fitsDrive, fitsText, readableSpaces, sameBody, sameScope, SpaceScope, validDrivePath } from "./drive";
 export type { DriveBody, DriveEntry, DriveFile, DriveFileMeta, DriveSpace, FileAuthor, FileVersion, InlineVersion, ReadableSpace } from "./drive";
@@ -24,7 +24,7 @@ export { CHANNEL_MESSAGE_LIMIT, ChannelScope, channelAgents, coordinatedChannels
 export type { Callable, ChannelMessage, Reply, Route, ThreadAnswer, ThreadClosure, ThreadSession } from "./channel";
 export { appendDigestLine, digestLine, threadHref } from "./channel-digest";
 export type { DigestLine, DigestLineAppend, WrittenFile } from "./channel-digest";
-export { BRIEFING_TOKEN_LIMIT, composeBriefing, DIGEST_SHARE, LINE_LIMIT, SHARED_FILES_FLOOR, SHARED_FILES_SHARE } from "./channel-briefing";
+export { BRIEFING_TOKEN_LIMIT, composeBriefing, LINE_LIMIT, MEMORY_SHARE, SHARED_FILES_FLOOR, SHARED_FILES_SHARE } from "./channel-briefing";
 export type { Briefing, BriefingChannel, BriefingInput, BriefingSharedFile, ReceivedRelay, ThreadLine } from "./channel-briefing";
 export { composeChannelBriefing } from "./channel-session-briefing";
 export type { ChannelBriefingInput, ChannelNoteLine } from "./channel-session-briefing";

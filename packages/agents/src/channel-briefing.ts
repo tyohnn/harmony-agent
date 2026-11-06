@@ -1,18 +1,20 @@
-import { clipTokens, digestPath, localDay, localTime, roughTokens, SUMMARY_PATH, SUMMARY_TOKEN_LIMIT } from "./channel-memory";
+import { clipTokens, localDay, localTime, roughTokens, SUMMARY_TOKEN_LIMIT } from "./channel-memory";
 import { RELAY_LIMIT } from "./channel-relay";
 import type { ShareAccess } from "./drive-share";
+import { composeMemory, type PlacedMemory } from "./memory-folder";
 
 /**
  * 멘션되거나 불린 에이전트가 스레드에서 받는 브리핑(10c). 채널 전체가 아니라 그 스레드로 좁힌 짧은 글이고, 더 필요한 것은 에이전트가
  * 도구로 꺼내 본다(`docs/decisions/2026-11-05-채널의-컨텍스트는-코디네이터와-멘션-스레드로-짠다.md`).
  *
- * - **첫 차례**: 채널(이름 · 목적 · 구성원 · 코디네이터) · 채널 요약 · 코디네이터가 넘긴 일이면 그 표시 · 스레드의 지금까지 · 더 꺼내
- *   보는 도구.
+ * - **첫 차례**: 채널(이름 · 목적 · 구성원 · 코디네이터) · 메모리(프로젝트 → 팀 → 에이전트의 MEMORY.md 와 다른 메모리 파일의 목록, 2026-11-06) ·
+ *   코디네이터가 넘긴 일이면 그 표시 · 스레드의 지금까지 · 더 꺼내 보는 도구.
  * - **다음 차례**: 지난 차례를 시작한 뒤 그 스레드의 다른 세션에 새로 온 말만 싣는다. 새 말이 없으면 브리핑을 붙이지 않는다.
  * - **코디네이터가 전한 말로 시작한 차례(10c-4)**: 누가 전했는지와 코디네이터에게 돌려줄 길, 사슬의 남은 횟수를 더한다.
- * - **코디네이터의 채널 세션(10c-5)**: `channel-session-briefing.ts` 의 `composeChannelBriefing` 이 이 파일의 조각(채널 · 문서 · 일지 · 사슬)을 함께 쓴다.
+ * - **코디네이터의 채널 세션(10c-5)**: `channel-session-briefing.ts` 의 `composeChannelBriefing` 이 이 파일의 조각(채널 · 메모리 · 사슬)을 함께 쓴다.
  *
- * ⚠ **크기는 늘 상한 안이다(어림 4천 토큰).** 목적은 200자로 짧고(`channel-purpose.ts`), 요약은 정한 몫만큼 자르고, 스레드는 뿌리 메시지를 늘 두고 최근 말부터 남은 몫을
+ * ⚠ **크기는 늘 상한 안이다(어림 4천 토큰).** 목적은 200자로 짧고(`channel-purpose.ts`), 메모리는 자리를 합쳐 정한 몫(`MEMORY_SHARE`, 걷은 채널 요약의 몫)
+ *    안에서 짓고(`composeMemory`), 스레드는 뿌리 메시지를 늘 두고 최근 말부터 남은 몫을
  *    채운다. 자른 것은 브리핑 끝과 `cut` 에 적어 에이전트가 무엇을 더 꺼내야 하는지 안다.
  * ⚠ **공유받은 파일은 몫 안에서 싣고, 넘치면 가장 먼저 줄인다.** 다른 공간이 이 채널 공간에 공유한 파일은 채널 공간의 목록에만 서서 에이전트가
  *    모르고 지나치기 쉽다. 그래서 첫 차례에 주인 공간과 함께 싣되, 스레드의 말(채널 세션이면 끝난 스레드의 알림)이 먼저 어림 800 토큰을 지키고
@@ -64,7 +66,8 @@ export interface BriefingInput
     readonly root: ThreadLine;
     /** 다른 세션에 선 스레드의 말. 차례대로다 */
     readonly lines: ReadonlyArray<ThreadLine>;
-    readonly summary?: string;
+    /** 이 대화에 넣는 메모리의 자리들(앞선 자리가 먼저). 커널이 그 세션의 자격으로 읽은 것만 넘긴다 */
+    readonly memory?: ReadonlyArray<PlacedMemory>;
     /** 코디네이터가 `thread.open` 으로 연 스레드면 그 코디네이터의 이름 */
     readonly delegatedBy?: string;
     /** 이 세션에 붙은 os 도구(모델이 보는 이름) */
@@ -110,12 +113,12 @@ const MEMBER_LIMIT = 20;
 const TOOL_NOTES: Readonly<Record<string, string>> = {
     mcp__os__channel_read: "채널 본문과 스레드를 차례대로 읽는다",
     mcp__os__channel_search: "채널의 말과 스레드 제목, 채널 공간의 파일(공유받은 파일도) 경로를 찾는다",
-    mcp__os__drive_read: "요약 · 일지 · 채널 공간의 파일을 연다",
+    mcp__os__drive_read: "채널 공간의 파일을 연다",
     mcp__os__thread_open: "팀원에게 위임장을 쓰고 스레드를 연다",
     mcp__os__thread_send: "이미 있는 스레드의 에이전트에게 말을 전한다",
     mcp__os__coordinator_send: "코디네이터에게 말을 전한다. 코디네이터의 채널 세션에 닿는다",
     mcp__os__thread_done: "맡은 일을 마쳤으면 결과 한두 줄로 이 스레드를 끝낸다. 코디네이터에게 결과가 간다. 되묻거나 아직 하는 중이면 부르지 않는다",
-    mcp__os__summary_update: "채널 요약을 고쳐 쓴다",
+    mcp__os__memory_view: "메모리의 자리 · 목록 · 본문을 본다. 메모리를 고치는 것은 memory_create · memory_str_replace · memory_insert 다",
     mcp__os__inbox_report: "사람의 받은편지함에 보고한다",
 };
 
@@ -165,14 +168,14 @@ const lineText = (line: ThreadLine, timezone: string): Clipped =>
 
 export const toolsNote = (tools: ReadonlyArray<string>): string =>
 {
-    const listed = tools.filter((name) => name !== "mcp__os__drive_write");
+    const listed = tools.filter((name) => name !== "mcp__os__drive_write" && (!name.startsWith("mcp__os__memory_") || name === "mcp__os__memory_view"));
 
     return listed.length === 0
         ? ""
         : [
             "## 더 꺼내 보기",
             ...listed.map((name) => `- ${name}${TOOL_NOTES[name] === undefined ? "" : `: ${TOOL_NOTES[name]}`}`),
-            "- 일지는 `.channel/요약/<날짜>.md` 에 있다. 스레드의 상세는 mcp__os__channel_read 에 thread 를 주어 읽는다.",
+            "- 스레드의 상세는 mcp__os__channel_read 에 thread 를 주어 읽는다.",
         ].join("\n");
 };
 
@@ -324,19 +327,15 @@ export const channelSection = (channel: BriefingChannel): string =>
     ].join("\n");
 };
 
-export const docSection = (title: string, content: string | undefined, share: number, cutName: string): { readonly text: string; readonly cut: ReadonlyArray<string> } =>
+/** 메모리의 몫(어림 토큰). 걷은 채널 요약(`.channel/요약.md`)의 몫을 그대로 이어받아 브리핑 전체의 크기가 바뀌지 않는다 */
+export const MEMORY_SHARE = SUMMARY_TOKEN_LIMIT;
+
+/** 메모리의 단락. 자리가 없으면 빈 단락이다 */
+export const memorySection = (memory: ReadonlyArray<PlacedMemory> | undefined): { readonly text: string; readonly cut: ReadonlyArray<string> } =>
 {
-    if (content === undefined || content.trim() === "")
-    {
-        return { text: `## ${title}\n(아직 없다)`, cut: [] };
-    }
+    const composed = composeMemory(memory ?? [], MEMORY_SHARE);
 
-    const kept = clip(content, share);
-    const left = roughTokens(content.trim()) - roughTokens(kept.text);
-
-    return kept.clipped
-        ? { text: `## ${title}\n${kept.text}\n…(뒷부분 약 ${left}토큰 줄임)`, cut: [`${cutName}의 뒷부분(약 ${left}토큰)`] }
-        : { text: `## ${title}\n${kept.text}`, cut: [] };
+    return { text: composed.text, cut: composed.cut };
 };
 
 export const wrap = (parts: ReadonlyArray<string>, cut: ReadonlyArray<string>): string =>
@@ -372,16 +371,16 @@ const firstBriefing = (input: BriefingInput): Briefing =>
     const delegation = input.delegatedBy === undefined
         ? ""
         : `## 위임\n코디네이터(${input.delegatedBy})가 이 스레드를 열어 일을 넘겼다. 첫 말이 위임장이다. 끝나면 결과를 이 스레드의 답으로 남긴다.`;
-    const summary = docSection(`채널 요약(${SUMMARY_PATH})`, input.summary, SUMMARY_TOKEN_LIMIT, "채널 요약");
+    const memory = memorySection(input.memory);
     const relay = relayedSection(input.relayed);
-    const fixed = [intro, channelSection(input.channel), delegation, relay, summary.text, toolsNote(input.tools)];
+    const fixed = [intro, channelSection(input.channel), delegation, relay, memory.text, toolsNote(input.tools)];
     const left = BRIEFING_TOKEN_LIMIT - roughTokens(fixed.join("\n\n")) - 80;
     const shared = sharedFilesWithin(input.sharedFiles ?? [], left, THREAD_FLOOR);
     const build = (budget: number): { readonly briefing: Briefing; readonly used: number } =>
     {
         const thread = threadSection(input.root, input.lines, Math.max(budget, THREAD_FLOOR), input.timezone);
-        const cut = [...summary.cut, ...shared.cut, ...thread.cut];
-        const text = wrap([intro, channelSection(input.channel), delegation, relay, summary.text, shared.text, `## 스레드의 지금까지\n${thread.text}`, toolsNote(input.tools)], cut);
+        const cut = [...memory.cut, ...shared.cut, ...thread.cut];
+        const text = wrap([intro, channelSection(input.channel), delegation, relay, memory.text, shared.text, `## 스레드의 지금까지\n${thread.text}`, toolsNote(input.tools)], cut);
 
         return { briefing: { mode: "first", text, tokens: roughTokens(text), cut }, used: roughTokens(thread.text) };
     };
@@ -409,40 +408,3 @@ const deltaBriefing = (input: BriefingInput, since: string): Briefing | undefine
 /** 그 차례에 붙일 브리핑. 다음 차례인데 새로 온 말이 없으면 `undefined` 다 */
 export const composeBriefing = (input: BriefingInput): Briefing | undefined =>
     input.since === undefined ? firstBriefing(input) : deltaBriefing(input, input.since);
-
-/** 그날 일지의 몫(어림 토큰). 넘으면 최근 줄을 남기고 앞선 줄을 자른다 */
-export const DIGEST_SHARE = 1_500;
-
-/** 그날 일지의 줄(`- ` 로 시작하는 줄)을 몫 안에서 최근 것부터 고른다 */
-export const digestSection = (day: string, digest: string | undefined): { readonly text: string; readonly cut: ReadonlyArray<string> } =>
-{
-    const title = `## 그날 일지(${digestPath(day)})`;
-    const lines = (digest ?? "").split("\n").filter((line) => line.startsWith("- "));
-    const kept: Array<string> = [];
-    let used = 0;
-
-    for (const line of [...lines].reverse())
-    {
-        const cost = roughTokens(line) + 1;
-
-        if (used + cost > DIGEST_SHARE)
-        {
-            break;
-        }
-
-        kept.unshift(line);
-        used += cost;
-    }
-
-    const dropped = lines.length - kept.length;
-
-    if (lines.length === 0)
-    {
-        return { text: `${title}\n(아직 없다)`, cut: [] };
-    }
-
-    return {
-        text: [title, ...(dropped > 0 ? [`- …(앞선 줄 ${dropped}개는 줄였다. mcp__os__drive_read 로 읽는다)`] : []), ...kept].join("\n"),
-        cut: dropped > 0 ? [`그날 일지의 앞선 줄 ${dropped}개`] : [],
-    };
-};

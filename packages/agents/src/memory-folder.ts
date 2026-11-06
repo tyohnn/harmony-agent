@@ -135,6 +135,9 @@ export interface MemoryPlace
 /** 경로 한 조각으로 쓸 팀 이름. 빗금은 쓸 수 없어 하이픈으로 바꾼다 */
 const teamSegment = (name: string): string => name.trim().replace(/[\\/]+/g, "-") || "팀";
 
+/** 채널의 메모리 자리의 경로. 팀 채널은 `/memories/team/<팀 이름>`, 프로젝트 채널은 `/memories/project` 다 */
+export const channelMemoryRoot = (kind: "team" | "project", name: string): string => (kind === "project" ? `${MEMORY_ROOT}/project` : `${MEMORY_ROOT}/team/${teamSegment(name)}`);
+
 /** 그 대화에 메모리를 넣는 자리. 앞에 선 자리가 먼저다 */
 export const memoryPlaces = (audience: Audience, roster: Roster, instanceId: string): ReadonlyArray<MemoryPlace> =>
 {
@@ -143,7 +146,7 @@ export const memoryPlaces = (audience: Audience, roster: Roster, instanceId: str
     {
         const team = roster.teams.find((each) => each.id === teamId);
 
-        return team === undefined ? undefined : { kind: "team", root: `${MEMORY_ROOT}/team/${teamSegment(team.name)}`, space: { kind: "team", teamId } };
+        return team === undefined ? undefined : { kind: "team", root: channelMemoryRoot("team", team.name), space: { kind: "team", teamId } };
     };
 
     switch (audience.kind)
@@ -323,10 +326,13 @@ const placeSection = (placed: PlacedMemory, share: number): { readonly text: str
 
     const dropped = lines.length - kept.length;
     const tail = dropped > 0 ? [`- …(메모리 파일 ${dropped}개는 줄였다. memory_view 로 ${placed.place.root} 를 본다)`] : [];
+    const clippedNote = `\n…(뒷부분은 줄였다. memory_view 로 ${indexPath} 를 연다)`;
     const fixed = roughTokens([title, `MEMORY.md(${indexPath}):`, ...kept, ...tail].join("\n")) + 4;
     const index = clipIndex(placed.index ?? "");
-    const body = clipTokens(index.text.trim(), Math.max(share - fixed, 0));
-    const clipped = index.clipped || body.length < index.text.trim().length;
+    const whole = index.text.trim();
+    // ⚠ 자를 때 붙는 안내도 몫 안에 든다. 다 들어가면 안내가 붙지 않는다
+    const body = !index.clipped && roughTokens(whole) <= share - fixed ? whole : clipTokens(whole, Math.max(share - fixed - roughTokens(clippedNote), 0));
+    const clipped = index.clipped || body.length < whole.length;
     const cut = [
         ...(clipped ? [`${indexPath} 의 뒷부분`] : []),
         ...(dropped > 0 ? [`${placed.place.root} 의 메모리 파일 ${dropped}개`] : []),
@@ -336,7 +342,7 @@ const placeSection = (placed: PlacedMemory, share: number): { readonly text: str
         text: [
             title,
             `MEMORY.md(${indexPath}):`,
-            (placed.index ?? "").trim() === "" ? "(아직 없다)" : `${body}${clipped ? `\n…(뒷부분은 줄였다. memory_view 로 ${indexPath} 를 연다)` : ""}`,
+            (placed.index ?? "").trim() === "" ? "(아직 없다)" : `${body}${clipped ? clippedNote : ""}`,
             ...(lines.length === 0 ? [] : ["다른 메모리 파일(본문은 memory_view 로 연다):", ...kept, ...tail]),
         ].join("\n"),
         cut,
