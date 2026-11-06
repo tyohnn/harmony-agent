@@ -37,9 +37,9 @@ describe("환경 화면의 글", () =>
         expect(packagesLabel(undefined)).toBe("없음");
     });
 
-    it("컴퓨터 칸은 사양 · 드라이브 · 앱 자격 증명을 한 줄로 적는다", () =>
+    it("컴퓨터 칸은 사양 · 앱 자격 증명을 한 줄로 적는다", () =>
     {
-        expect(computerLabel(defaultEnvironmentDraft().computer)).toBe("vCPU 2 · 메모리 4GB · 홈 · 팀 공간 · 프로젝트 공간 · 자격 증명 모든 앱");
+        expect(computerLabel(defaultEnvironmentDraft().computer)).toBe("vCPU 2 · 메모리 4GB · 자격 증명 모든 앱");
         expect(vaultLabel({ type: "listed", app_ids: [] })).toBe("쓰지 않음");
         expect(vaultLabel({ type: "listed", app_ids: ["sample-todo"] })).toBe("고른 앱 1개");
     });
@@ -54,12 +54,12 @@ describe("환경 화면의 글", () =>
 
     it("양식의 값은 초안과 오가고, 적은 글은 나눠서 옮기며 빈 패키지와 빈 설명은 뺀다", () =>
     {
-        const form = { ...formOf(blankEnvironmentDraft()), name: "분석", description: " ", hosts: "api.example.com\n*.example.org", packageManagers: true, packages: { ...formOf(blankEnvironmentDraft()).packages, pip: "pandas, numpy" }, vcpus: 4, drives: ["home" as const], vault: "listed" as const, apps: ["sample-todo"] };
+        const form = { ...formOf(blankEnvironmentDraft()), name: "분석", description: " ", hosts: "api.example.com\n*.example.org", packageManagers: true, packages: { ...formOf(blankEnvironmentDraft()).packages, pip: "pandas, numpy" }, vcpus: 4, vault: "listed" as const, apps: ["sample-todo"] };
 
         expect(draftOf(form)).toEqual({
             name: "분석",
             config: { type: "cloud", packages: { pip: ["pandas", "numpy"] }, networking: { type: "limited", allowed_hosts: ["api.example.com", "*.example.org"], allow_package_managers: true, allow_mcp_servers: false } },
-            computer: { resources: { vcpus: 4 }, drives: [{ type: "home", access: "read_write" }], app_credentials: { type: "listed", app_ids: ["sample-todo"] } },
+            computer: { resources: { vcpus: 4 }, app_credentials: { type: "listed", app_ids: ["sample-todo"] } },
         });
         expect(draftOf(formOf(defaultEnvironmentDraft()))).toEqual(defaultEnvironmentDraft());
     });

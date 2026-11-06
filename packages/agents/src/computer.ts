@@ -64,13 +64,12 @@ export const computerDrift = (computer: Pick<Computer, "environmentId" | "spec">
 };
 
 /** 설정에서 바뀐 자리. 화면이 「무엇이 바뀌었는지」를 적는다 */
-export type SpecPart = "networking" | "packages" | "resources" | "drives" | "app_credentials";
+export type SpecPart = "networking" | "packages" | "resources" | "app_credentials";
 
 export const driftedParts = (before: EnvironmentSpec, after: EnvironmentSpec): ReadonlyArray<SpecPart> =>
     ([
         ["networking", before.config.networking, after.config.networking],
         ["packages", before.config.packages ?? {}, after.config.packages ?? {}],
         ["resources", before.computer.resources, after.computer.resources],
-        ["drives", before.computer.drives, after.computer.drives],
         ["app_credentials", before.computer.app_credentials, after.computer.app_credentials],
     ] as const).flatMap(([part, left, right]) => (sameJson(left, right) ? [] : [part]));
