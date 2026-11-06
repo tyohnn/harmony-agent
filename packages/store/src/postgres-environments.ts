@@ -66,7 +66,7 @@ type EnvironmentMethods =
     | "createEnvironment" | "ensureDefaultEnvironment" | "defaultEnvironment" | "getEnvironment" | "listEnvironments" | "updateEnvironment" | "archiveEnvironment" | "deleteEnvironment"
     | "saveComputer" | "getComputer";
 
-const INSERT = `insert into os.environment (id, tenant_id, name, description, config, computer, is_default, created_at, updated_at)`;
+const INSERT = `insert into agents.environment (id, tenant_id, name, description, config, computer, is_default, created_at, updated_at)`;
 
 const values = (tenantId: string, environment: NewEnvironment): ReadonlyArray<unknown> =>
     [environment.id, tenantId, environment.name, environment.description ?? null, JSON.stringify(environment.config), JSON.stringify(environment.computer), environment.now];
@@ -75,7 +75,7 @@ export const postgresEnvironments = ({ rows, transaction }: Database): Pick<Stor
 {
     const defaultOf = async (tenantId: string): Promise<Environment | undefined> =>
     {
-        const [row] = await rows<EnvironmentRow>("select * from os.environment where tenant_id = $1 and is_default", [tenantId]);
+        const [row] = await rows<EnvironmentRow>("select * from agents.environment where tenant_id = $1 and is_default", [tenantId]);
 
         return row === undefined ? undefined : toEnvironment(row);
     };
@@ -94,7 +94,7 @@ export const postgresEnvironments = ({ rows, transaction }: Database): Pick<Stor
         },
         ensureDefaultEnvironment: async (tenantId, environment) =>
         {
-            await rows(`${INSERT} select $1, $2, $3, $4, $5, $6, true, $7, $7 where not exists (select 1 from os.environment where tenant_id = $2 and is_default) on conflict do nothing`, values(tenantId, environment));
+            await rows(`${INSERT} select $1, $2, $3, $4, $5, $6, true, $7, $7 where not exists (select 1 from agents.environment where tenant_id = $2 and is_default) on conflict do nothing`, values(tenantId, environment));
 
             const found = await defaultOf(tenantId);
 
@@ -108,16 +108,16 @@ export const postgresEnvironments = ({ rows, transaction }: Database): Pick<Stor
         defaultEnvironment: defaultOf,
         getEnvironment: async (tenantId, id) =>
         {
-            const [row] = await rows<EnvironmentRow>("select * from os.environment where tenant_id = $1 and id = $2", [tenantId, id]);
+            const [row] = await rows<EnvironmentRow>("select * from agents.environment where tenant_id = $1 and id = $2", [tenantId, id]);
 
             return row === undefined ? undefined : toEnvironment(row);
         },
         listEnvironments: async (tenantId) =>
-            (await rows<EnvironmentRow>("select * from os.environment where tenant_id = $1 order by created_at, id", [tenantId])).map(toEnvironment),
+            (await rows<EnvironmentRow>("select * from agents.environment where tenant_id = $1 order by created_at, id", [tenantId])).map(toEnvironment),
         updateEnvironment: async (tenantId, id, patch, now) =>
         {
             const [row] = await rows<EnvironmentRow>(
-                `update os.environment set
+                `update agents.environment set
                      name = coalesce($3, name),
                      description = case when $4::boolean then $5::text else description end,
                      config = coalesce($6::jsonb, config),
@@ -142,14 +142,14 @@ export const postgresEnvironments = ({ rows, transaction }: Database): Pick<Stor
                 return toEnvironment(row);
             }
 
-            const [kept] = await rows<{ id: string }>("select id from os.environment where tenant_id = $1 and id = $2", [tenantId, id]);
+            const [kept] = await rows<{ id: string }>("select id from agents.environment where tenant_id = $1 and id = $2", [tenantId, id]);
 
             return kept === undefined ? undefined : "archived";
         },
         archiveEnvironment: async (tenantId, id, now) =>
         {
             const [row] = await rows<EnvironmentRow>(
-                `update os.environment set archived_at = coalesce(archived_at, $3), updated_at = case when archived_at is null then $3 else updated_at end
+                `update agents.environment set archived_at = coalesce(archived_at, $3), updated_at = case when archived_at is null then $3 else updated_at end
                  where tenant_id = $1 and id = $2 and not is_default
                  returning *`,
                 [tenantId, id, now],
@@ -160,13 +160,13 @@ export const postgresEnvironments = ({ rows, transaction }: Database): Pick<Stor
                 return toEnvironment(row);
             }
 
-            const [kept] = await rows<{ id: string }>("select id from os.environment where tenant_id = $1 and id = $2", [tenantId, id]);
+            const [kept] = await rows<{ id: string }>("select id from agents.environment where tenant_id = $1 and id = $2", [tenantId, id]);
 
             return kept === undefined ? undefined : "default";
         },
         deleteEnvironment: async (tenantId, id) => transaction(async (client) =>
         {
-            const found = (await client.query<{ is_default: boolean }>("select is_default from os.environment where tenant_id = $1 and id = $2 for update", [tenantId, id])).rows[0];
+            const found = (await client.query<{ is_default: boolean }>("select is_default from agents.environment where tenant_id = $1 and id = $2 for update", [tenantId, id])).rows[0];
 
             if (found === undefined)
             {
@@ -179,8 +179,8 @@ export const postgresEnvironments = ({ rows, transaction }: Database): Pick<Stor
             }
 
             const used = (await client.query<{ used: boolean }>(
-                `select exists (select 1 from os.instance where tenant_id = $1 and environment_id = $2)
-                     or exists (select 1 from os.session where tenant_id = $1 and environment_id = $2) as used`,
+                `select exists (select 1 from agents.instance where tenant_id = $1 and environment_id = $2)
+                     or exists (select 1 from sessions.session where tenant_id = $1 and environment_id = $2) as used`,
                 [tenantId, id],
             )).rows[0]?.used ?? true;
 
@@ -189,7 +189,7 @@ export const postgresEnvironments = ({ rows, transaction }: Database): Pick<Stor
                 return "in_use" as const;
             }
 
-            await client.query("delete from os.environment where tenant_id = $1 and id = $2", [tenantId, id]);
+            await client.query("delete from agents.environment where tenant_id = $1 and id = $2", [tenantId, id]);
 
             return "deleted" as const;
         }),
@@ -197,8 +197,8 @@ export const postgresEnvironments = ({ rows, transaction }: Database): Pick<Stor
         saveComputer: async (tenantId, computer) =>
         {
             const [row] = await rows<ComputerRow>(
-                `insert into os.computer (deployment_id, tenant_id, environment_id, host, location, status, spec, booted_at, updated_at)
-                 select id, tenant_id, $3, $4, $5, $6, $7, $8, $9 from os.instance where tenant_id = $1 and id = $2
+                `insert into agents.computer (deployment_id, tenant_id, environment_id, host, location, status, spec, booted_at, updated_at)
+                 select id, tenant_id, $3, $4, $5, $6, $7, $8, $9 from agents.instance where tenant_id = $1 and id = $2
                  on conflict (deployment_id) do update set
                      environment_id = excluded.environment_id, host = excluded.host, location = excluded.location, status = excluded.status,
                      spec = excluded.spec, booted_at = excluded.booted_at, updated_at = excluded.updated_at
@@ -210,7 +210,7 @@ export const postgresEnvironments = ({ rows, transaction }: Database): Pick<Stor
         },
         getComputer: async (tenantId, deploymentId) =>
         {
-            const [row] = await rows<ComputerRow>("select * from os.computer where tenant_id = $1 and deployment_id = $2", [tenantId, deploymentId]);
+            const [row] = await rows<ComputerRow>("select * from agents.computer where tenant_id = $1 and deployment_id = $2", [tenantId, deploymentId]);
 
             return row === undefined ? undefined : toComputer(row);
         },

@@ -43,18 +43,18 @@ const seeded = async (): Promise<Seeded> =>
 
     opened.push(store);
     await client.connect();
-    await client.query("truncate os.tenant cascade");
+    await client.query("truncate org.tenant cascade");
     await store.ensureTenant({ id: TENANT, name: "가" });
     await store.ensureTenant({ id: OTHER, name: "나" });
-    await client.query("insert into os.drive_space (id, tenant_id, kind, created_at) values ($1, $2, 'org', now())", [spaceId, TENANT]);
+    await client.query("insert into collab.drive_space (id, tenant_id, kind, created_at) values ($1, $2, 'org', now())", [spaceId, TENANT]);
     await client.query(
-        `insert into os.drive_file_version (id, space_id, tenant_id, file_id, path, version, operation, content, author, created_at) values
+        `insert into collab.drive_file_version (id, space_id, tenant_id, file_id, path, version, operation, content, author, created_at) values
          ($1, $3, $4, $5, '가이드.md', 1, 'created', '첫 판', $6, '2026-11-05T00:01:00Z'),
          ($2, $3, $4, $5, '가이드.md', 2, 'modified', '둘째 판', $6, '2026-11-05T00:02:00Z')`,
         [versions[0], versions[1], spaceId, TENANT, fileId, JSON.stringify(author)],
     );
     await client.query(
-        "insert into os.drive_file (space_id, tenant_id, file_id, path, content, version, author, updated_at) values ($1, $2, $3, '가이드.md', '둘째 판', 2, $4, '2026-11-05T00:02:00Z')",
+        "insert into collab.drive_file (space_id, tenant_id, file_id, path, content, version, author, updated_at) values ($1, $2, $3, '가이드.md', '둘째 판', 2, $4, '2026-11-05T00:02:00Z')",
         [spaceId, TENANT, fileId, JSON.stringify(author)],
     );
     await client.end();
@@ -112,9 +112,9 @@ describe.skipIf(url === undefined)("Postgres 장부의 옮기기", () =>
 
         await store.moveDriveVersion(TENANT, spaceId, versions[0], blob(spaceId, fileId, "1"));
 
-        expect(await sql("update os.drive_file_version set blob_key = 'drive/x/y/z/w' where id = $1", [versions[0]])).toMatch(/덧붙이기만 하는 표/);
-        expect(await sql("update os.drive_file_version set content = null, blob_key = 'drive/x/y/z/w', size = 1, sha256 = $2, media_type = 'text/plain', version = 9 where id = $1", [versions[1], "c".repeat(64)])).toMatch(/덧붙이기만 하는 표/);
-        expect(await sql("update os.drive_file_version set content = '고친 판' where id = $1", [versions[1]])).toMatch(/덧붙이기만 하는 표/);
+        expect(await sql("update collab.drive_file_version set blob_key = 'drive/x/y/z/w' where id = $1", [versions[0]])).toMatch(/덧붙이기만 하는 표/);
+        expect(await sql("update collab.drive_file_version set content = null, blob_key = 'drive/x/y/z/w', size = 1, sha256 = $2, media_type = 'text/plain', version = 9 where id = $1", [versions[1], "c".repeat(64)])).toMatch(/덧붙이기만 하는 표/);
+        expect(await sql("update collab.drive_file_version set content = '고친 판' where id = $1", [versions[1]])).toMatch(/덧붙이기만 하는 표/);
     });
 
     it("한 줄은 글과 자리 가운데 하나만 들고, 두 판이 같은 객체 열쇠를 가리키지 못한다", async () =>
@@ -122,7 +122,7 @@ describe.skipIf(url === undefined)("Postgres 장부의 옮기기", () =>
         const { store, spaceId, fileId, sql } = await seeded();
         const shared = blob(spaceId, fileId, "5");
 
-        expect(await sql("update os.drive_file set blob_key = 'drive/a/b/c/d', size = 1, sha256 = $1, media_type = 'text/plain' where tenant_id = $2", ["d".repeat(64), TENANT])).toMatch(/drive_file_body/);
+        expect(await sql("update collab.drive_file set blob_key = 'drive/a/b/c/d', size = 1, sha256 = $1, media_type = 'text/plain' where tenant_id = $2", ["d".repeat(64), TENANT])).toMatch(/drive_file_body/);
 
         await store.writeDriveFile(TENANT, spaceId, { id: crypto.randomUUID(), fileId: crypto.randomUUID(), path: "a.md", blob: shared, author: { type: "user_actor", userId: "u" }, now: "2026-11-05T00:03:00.000Z" });
 

@@ -3,7 +3,7 @@ import { mediaTypeOf, type DriveBlob, type DriveBody, type DriveEntry, type Driv
 import { iso, type Database } from "./postgres-db";
 
 /**
- * Postgres 장부의 조직 드라이브(`os.drive_space` · `os.drive_file` · `os.drive_file_version`, 10단계).
+ * Postgres 장부의 조직 드라이브(`collab.drive_space` · `collab.drive_file` · `collab.drive_file_version`, 10단계).
  *
  * ⚠ 쓰기는 한 트랜잭션이고 공간 행을 `for update` 로 잡는다. 같은 공간에 동시에 쓰는 둘이 같은 판 번호를 받지 않는다.
  * ⚠ 판 번호는 그 경로에 쌓인 판의 가장 큰 번호 다음이다. 지운 것도 판 하나라서 다시 쓰면 번호가 이어진다.
@@ -106,7 +106,7 @@ const scopeValues = (scope: SpaceScope): readonly [string, string | null, string
     }
 };
 
-const SPACE_BY_SCOPE = "select * from os.drive_space where tenant_id = $1 and kind = $2 and team_id is not distinct from $3::uuid and project_id is not distinct from $4::uuid";
+const SPACE_BY_SCOPE = "select * from collab.drive_space where tenant_id = $1 and kind = $2 and team_id is not distinct from $3::uuid and project_id is not distinct from $4::uuid";
 
 const ENTRY_COLUMNS = "space_id, file_id, path, version, coalesce(size, octet_length(content))::integer as size, media_type, author, updated_at";
 
@@ -130,10 +130,10 @@ export const postgresDrive = ({ rows, transaction }: Database): DriveLedger =>
 
             // ⚠ 겹치는 공간은 부분 고유 색인이 막고 `do nothing` 이 조용히 넘긴다. 그 뒤에 있던 공간을 다시 읽는다
             await rows(
-                `insert into os.drive_space (id, tenant_id, kind, team_id, project_id, created_at)
+                `insert into collab.drive_space (id, tenant_id, kind, team_id, project_id, created_at)
                  select $1, $2, $3, $4, $5, $6
-                 where ($4::uuid is null or exists (select 1 from os.team where tenant_id = $2 and id = $4))
-                   and ($5::uuid is null or exists (select 1 from os.project where tenant_id = $2 and id = $5))
+                 where ($4::uuid is null or exists (select 1 from collab.team where tenant_id = $2 and id = $4))
+                   and ($5::uuid is null or exists (select 1 from collab.project where tenant_id = $2 and id = $5))
                  on conflict do nothing`,
                 [space.id, tenantId, kind, teamId, projectId, space.createdAt],
             );
@@ -142,10 +142,10 @@ export const postgresDrive = ({ rows, transaction }: Database): DriveLedger =>
         },
         getSpace: spaceOf,
         listDriveFiles: async (tenantId, spaceId) =>
-            (await rows<EntryRow>(`select ${ENTRY_COLUMNS} from os.drive_file where tenant_id = $1 and space_id = $2 order by path collate "C"`, [tenantId, spaceId])).map(toEntry),
+            (await rows<EntryRow>(`select ${ENTRY_COLUMNS} from collab.drive_file where tenant_id = $1 and space_id = $2 order by path collate "C"`, [tenantId, spaceId])).map(toEntry),
         readDriveFile: async (tenantId, spaceId, path) =>
         {
-            const [row] = await rows<FileRow>(`select ${FILE_COLUMNS} from os.drive_file where tenant_id = $1 and space_id = $2 and path = $3`, [tenantId, spaceId, path]);
+            const [row] = await rows<FileRow>(`select ${FILE_COLUMNS} from collab.drive_file where tenant_id = $1 and space_id = $2 and path = $3`, [tenantId, spaceId, path]);
             const body = row === undefined ? null : toBody(row);
 
             return row === undefined || body === null
@@ -154,16 +154,16 @@ export const postgresDrive = ({ rows, transaction }: Database): DriveLedger =>
         },
         writeDriveFile: async (tenantId, spaceId, change) => transaction(async (client) =>
         {
-            const owned = (await client.query<{ id: string }>("select id from os.drive_space where tenant_id = $1 and id = $2 for update", [tenantId, spaceId])).rows[0];
+            const owned = (await client.query<{ id: string }>("select id from collab.drive_space where tenant_id = $1 and id = $2 for update", [tenantId, spaceId])).rows[0];
 
             if (owned === undefined)
             {
                 return undefined;
             }
 
-            const before = (await client.query<BodyRow>("select content, blob_key, size, sha256, media_type from os.drive_file where space_id = $1 and path = $2", [spaceId, change.path])).rows[0];
+            const before = (await client.query<BodyRow>("select content, blob_key, size, sha256, media_type from collab.drive_file where space_id = $1 and path = $2", [spaceId, change.path])).rows[0];
             const last = (await client.query<{ version: number; file_id: string | null }>(
-                "select coalesce(max(version), 0)::integer as version, (array_agg(file_id order by version desc))[1] as file_id from os.drive_file_version where space_id = $1 and path = $2",
+                "select coalesce(max(version), 0)::integer as version, (array_agg(file_id order by version desc))[1] as file_id from collab.drive_file_version where space_id = $1 and path = $2",
                 [spaceId, change.path],
             )).rows[0];
             const current = last?.version ?? 0;
@@ -187,12 +187,12 @@ export const postgresDrive = ({ rows, transaction }: Database): DriveLedger =>
 
             if (change.blob === null)
             {
-                await client.query("delete from os.drive_file where space_id = $1 and path = $2", [spaceId, change.path]);
+                await client.query("delete from collab.drive_file where space_id = $1 and path = $2", [spaceId, change.path]);
             }
             else
             {
                 await client.query(
-                    `insert into os.drive_file (space_id, tenant_id, file_id, path, content, blob_key, size, sha256, media_type, version, author, updated_at) values ($1, $2, $3, $4, null, $5, $6, $7, $8, $9, $10, $11)
+                    `insert into collab.drive_file (space_id, tenant_id, file_id, path, content, blob_key, size, sha256, media_type, version, author, updated_at) values ($1, $2, $3, $4, null, $5, $6, $7, $8, $9, $10, $11)
                      on conflict (space_id, path) do update set content = null, blob_key = excluded.blob_key, size = excluded.size, sha256 = excluded.sha256, media_type = excluded.media_type,
                          version = excluded.version, author = excluded.author, updated_at = excluded.updated_at`,
                     [spaceId, tenantId, fileId, change.path, ...blob, version, author, change.now],
@@ -201,7 +201,7 @@ export const postgresDrive = ({ rows, transaction }: Database): DriveLedger =>
 
             const operation: FileVersion["operation"] = change.blob === null ? "deleted" : before === undefined ? "created" : "modified";
             const row = (await client.query<VersionRow>(
-                `insert into os.drive_file_version (id, space_id, tenant_id, file_id, path, version, operation, content, blob_key, size, sha256, media_type, author, created_at)
+                `insert into collab.drive_file_version (id, space_id, tenant_id, file_id, path, version, operation, content, blob_key, size, sha256, media_type, author, created_at)
                  values ($1, $2, $3, $4, $5, $6, $7, null, $8, $9, $10, $11, $12, $13) returning *`,
                 [change.id, spaceId, tenantId, fileId, change.path, version, operation, ...blob, author, change.now],
             )).rows[0];
@@ -209,12 +209,12 @@ export const postgresDrive = ({ rows, transaction }: Database): DriveLedger =>
             return row === undefined ? undefined : toVersion(row);
         }),
         driveFileVersions: async (tenantId, spaceId, path) =>
-            (await rows<VersionRow>("select * from os.drive_file_version where tenant_id = $1 and space_id = $2 and path = $3 order by version", [tenantId, spaceId, path])).map(toVersion),
+            (await rows<VersionRow>("select * from collab.drive_file_version where tenant_id = $1 and space_id = $2 and path = $3 order by version", [tenantId, spaceId, path])).map(toVersion),
         moveDriveVersion: async (tenantId, spaceId, versionId, blob) => transaction(async (client) =>
         {
-            // ⚠ 판의 줄을 바꾸는 것은 트리거(os.drive_version_move_only)가 받는 「글 → 자리」 하나뿐이다. 이미 옮긴 줄은 고르지 않는다
+            // ⚠ 판의 줄을 바꾸는 것은 트리거(collab.drive_version_move_only)가 받는 「글 → 자리」 하나뿐이다. 이미 옮긴 줄은 고르지 않는다
             const moved = (await client.query<{ path: string; version: number }>(
-                `update os.drive_file_version set content = null, blob_key = $4, size = $5, sha256 = $6, media_type = $7
+                `update collab.drive_file_version set content = null, blob_key = $4, size = $5, sha256 = $6, media_type = $7
                  where tenant_id = $1 and space_id = $2 and id = $3 and content is not null and blob_key is null returning path, version`,
                 [tenantId, spaceId, versionId, ...blobValues(blob)],
             )).rows[0];
@@ -225,7 +225,7 @@ export const postgresDrive = ({ rows, transaction }: Database): DriveLedger =>
             }
 
             await client.query(
-                `update os.drive_file set content = null, blob_key = $5, size = $6, sha256 = $7, media_type = $8
+                `update collab.drive_file set content = null, blob_key = $5, size = $6, sha256 = $7, media_type = $8
                  where tenant_id = $1 and space_id = $2 and path = $3 and version = $4 and content is not null`,
                 [tenantId, spaceId, moved.path, moved.version, ...blobValues(blob)],
             );
@@ -234,7 +234,7 @@ export const postgresDrive = ({ rows, transaction }: Database): DriveLedger =>
         }),
         listInlineDriveVersions: async (tenantId, limit) =>
             (await rows<VersionRow>(
-                "select * from os.drive_file_version where tenant_id = $1 and content is not null order by created_at, id limit $2",
+                "select * from collab.drive_file_version where tenant_id = $1 and content is not null order by created_at, id limit $2",
                 [tenantId, Math.max(0, Math.floor(limit))],
             )).map((row) => ({ id: row.id, spaceId: row.space_id, fileId: row.file_id, path: row.path, version: row.version, text: row.content ?? "" })),
     };

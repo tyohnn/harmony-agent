@@ -34,7 +34,7 @@ export type ChannelVisibility = typeof ChannelVisibility.Type;
 
 export const visibilityOf = (row: { readonly visibility?: ChannelVisibility }): ChannelVisibility => row.visibility ?? "public";
 
-/** 조직의 사람(`os.member`). 소유자는 조직의 데이터를 책임지는 사람이다 */
+/** 조직의 사람(`org.member`). 소유자는 조직의 데이터를 책임지는 사람이다 */
 export interface Member
 {
     readonly tenantId: string;

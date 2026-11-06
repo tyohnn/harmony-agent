@@ -60,7 +60,7 @@ export const postgresAppEvals = ({ rows }: Database): Pick<MarketplaceStore, Met
     saveEvalCase: async (evalCase) =>
     {
         const [row] = await rows<CaseRow>(
-            `insert into os.app_eval_case (id, bundle_id, kind, prompt, expectation, expect_tools, source, created_at) values ($1, $2, $3, $4, $5, $6, $7, $8)
+            `insert into market.app_eval_case (id, bundle_id, kind, prompt, expectation, expect_tools, source, created_at) values ($1, $2, $3, $4, $5, $6, $7, $8)
              on conflict (id) do update set kind = excluded.kind, prompt = excluded.prompt, expectation = excluded.expectation,
                  expect_tools = excluded.expect_tools, source = excluded.source
              returning *`,
@@ -75,13 +75,13 @@ export const postgresAppEvals = ({ rows }: Database): Pick<MarketplaceStore, Met
         return toCase(row);
     },
     listEvalCases: async (bundleId) =>
-        (await rows<CaseRow>("select * from os.app_eval_case where bundle_id = $1 order by created_at, id::text collate \"C\"", [bundleId])).map(toCase),
+        (await rows<CaseRow>("select * from market.app_eval_case where bundle_id = $1 order by created_at, id::text collate \"C\"", [bundleId])).map(toCase),
     deleteEvalCase: async (bundleId, id) =>
-        (await rows<{ id: string }>("delete from os.app_eval_case where bundle_id = $1 and id = $2 returning id", [bundleId, id])).length > 0,
+        (await rows<{ id: string }>("delete from market.app_eval_case where bundle_id = $1 and id = $2 returning id", [bundleId, id])).length > 0,
     saveEvalRun: async (run) =>
     {
         const [row] = await rows<RunRow>(
-            `insert into os.app_eval_run (id, bundle_id, version_id, runner, status, started_at, finished_at, results) values ($1, $2, $3, $4, $5, $6, $7, $8)
+            `insert into market.app_eval_run (id, bundle_id, version_id, runner, status, started_at, finished_at, results) values ($1, $2, $3, $4, $5, $6, $7, $8)
              on conflict (id) do update set status = excluded.status, finished_at = excluded.finished_at, results = excluded.results
              returning *`,
             [run.id, run.bundleId, run.versionId, run.runner, run.status, run.startedAt, run.finishedAt ?? null, JSON.stringify(run.results)],
@@ -96,10 +96,10 @@ export const postgresAppEvals = ({ rows }: Database): Pick<MarketplaceStore, Met
     },
     getEvalRun: async (id) =>
     {
-        const [row] = await rows<RunRow>("select * from os.app_eval_run where id = $1", [id]);
+        const [row] = await rows<RunRow>("select * from market.app_eval_run where id = $1", [id]);
 
         return row === undefined ? undefined : toRun(row);
     },
     listEvalRuns: async (bundleId) =>
-        (await rows<RunRow>("select * from os.app_eval_run where bundle_id = $1 order by started_at desc, id::text collate \"C\"", [bundleId])).map(toRun),
+        (await rows<RunRow>("select * from market.app_eval_run where bundle_id = $1 order by started_at desc, id::text collate \"C\"", [bundleId])).map(toRun),
 });

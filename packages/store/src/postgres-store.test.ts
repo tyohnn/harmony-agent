@@ -27,7 +27,7 @@ const fresh = async (): Promise<PostgresStore> =>
 
     opened.push(store);
     await client.connect();
-    await client.query("truncate os.tenant cascade");
+    await client.query("truncate org.tenant cascade");
     await client.end();
 
     return store;
@@ -68,11 +68,11 @@ describe.skipIf(url === undefined)("Postgres", () =>
         };
 
         await client.connect();
-        await client.query("insert into os.member (tenant_id, user_id) values ($1, $2)", [tenantId, me]);
+        await client.query("insert into org.member (tenant_id, user_id) values ($1, $2)", [tenantId, me]);
 
-        const read = await attempt("select * from os.session");
-        const write = await attempt(`insert into os.session (id, tenant_id, header, created_at, updated_at) values (gen_random_uuid(), '${tenantId}', '{}', now(), now())`);
-        const granted = await attempt("select * from os.session", ["grant usage on schema os to authenticated", "grant select on os.session to authenticated"]);
+        const read = await attempt("select * from sessions.session");
+        const write = await attempt(`insert into sessions.session (id, tenant_id, header, created_at, updated_at) values (gen_random_uuid(), '${tenantId}', '{}', now(), now())`);
+        const granted = await attempt("select * from sessions.session", ["grant usage on schema sessions to authenticated", "grant select on sessions.session to authenticated"]);
 
         await client.end();
 
@@ -81,7 +81,7 @@ describe.skipIf(url === undefined)("Postgres", () =>
         expect(granted).toBe("rows:0");
     });
 
-    it("os 스키마의 모든 표는 RLS 를 켜고 모두 거절하는 정책을 두며, anon · authenticated 에게는 권한이 없고 서버만 읽고 쓴다. 새로 더한 표도 같다", async () =>
+    it("도메인 스키마(org · agents · collab · sessions · apps · market)의 모든 표는 RLS 를 켜고 모두 거절하는 정책을 두며, anon · authenticated 에게는 권한이 없고 서버만 읽고 쓴다. 새로 더한 표도 같다", async () =>
     {
         const client = new pg.Client({ connectionString: url });
 
@@ -89,14 +89,14 @@ describe.skipIf(url === undefined)("Postgres", () =>
 
         const tables = (await client.query<{ name: string; secured: boolean; denies: boolean; anon: boolean; authenticated: boolean; server: boolean }>(
             `select c.relname as name, c.relrowsecurity as secured,
-                    exists (select 1 from pg_policies p where p.schemaname = 'os' and p.tablename = c.relname
+                    exists (select 1 from pg_policies p where p.schemaname = n.nspname and p.tablename = c.relname
                               and p.permissive = 'RESTRICTIVE' and p.cmd = 'ALL' and p.qual = 'false' and p.with_check = 'false') as denies,
                     has_table_privilege('anon', c.oid, 'select, insert, update, delete') as anon,
                     has_table_privilege('authenticated', c.oid, 'select, insert, update, delete') as authenticated,
                     has_table_privilege('service_role', c.oid, 'select') and has_table_privilege('service_role', c.oid, 'insert')
                       and has_table_privilege('service_role', c.oid, 'update') and has_table_privilege('service_role', c.oid, 'delete') as server
              from pg_class c join pg_namespace n on n.oid = c.relnamespace
-             where n.nspname = 'os' and c.relkind = 'r' order by c.relname`,
+             where n.nspname in ('org', 'agents', 'collab', 'sessions', 'apps', 'market') and c.relkind = 'r' order by c.relname`,
         )).rows;
 
         await client.end();
@@ -179,16 +179,16 @@ describe.skipIf(url === undefined)("Postgres", () =>
 
         await client.connect();
 
-        const update = await client.query("update os.session_event set entry = '{}' where session_id = $1", [id]).then(() => "updated", (error: Error) => error.message);
+        const update = await client.query("update sessions.session_event set entry = '{}' where session_id = $1", [id]).then(() => "updated", (error: Error) => error.message);
         const space = await store.ensureSpace(tenantId, { id: crypto.randomUUID(), scope: { kind: "org" }, createdAt: "2026-11-05T00:00:00.000Z" });
 
         await store.writeDriveFile(tenantId, space?.id ?? "", { id: crypto.randomUUID(), fileId: crypto.randomUUID(), path: "a.md", blob: { key: `drive/${tenantId}/${space?.id ?? ""}/f/${crypto.randomUUID()}`, size: 3, sha256: "a".repeat(64), mediaType: "text/markdown" }, author: { type: "user_actor", userId: "u" }, now: "2026-11-05T00:00:01.000Z" });
 
-        const rewrite = await client.query("update os.drive_file_version set content = '고친 판' where space_id = $1", [space?.id]).then(() => "updated", (error: Error) => error.message);
+        const rewrite = await client.query("update collab.drive_file_version set content = '고친 판' where space_id = $1", [space?.id]).then(() => "updated", (error: Error) => error.message);
         const template = await store.createTemplate(tenantId, { id: crypto.randomUUID(), content: SEO_GEO_TEAM, now: "2026-11-05T00:00:02.000Z" });
-        const republish = await client.query("update os.template_version set content = '{}' where template_id = $1", [template.id]).then(() => "updated", (error: Error) => error.message);
+        const republish = await client.query("update collab.template_version set content = '{}' where template_id = $1", [template.id]).then(() => "updated", (error: Error) => error.message);
         const call = await store.recordAppCall(tenantId, { id: crypto.randomUUID(), appId: "sample-todo", api: "notify", status: 200, at: "2026-11-05T00:00:03.000Z" });
-        const forged = await client.query("update os.app_call set status = 403 where id = $1", [call.id]).then(() => "updated", (error: Error) => error.message);
+        const forged = await client.query("update apps.app_call set status = 403 where id = $1", [call.id]).then(() => "updated", (error: Error) => error.message);
 
         await client.end();
 
@@ -228,14 +228,14 @@ describe.skipIf(url === undefined)("Postgres", () =>
         await store.shareDriveFile(tenantId, { id: crypto.randomUUID(), spaceId: kept, fileId: plan, targetSpaceId: target, access: "edit", sharedBy: person, now });
 
         const client = new pg.Client({ connectionString: url });
-        const count = async (): Promise<number> => (await client.query<{ n: number }>("select count(*)::integer as n from os.drive_share where tenant_id = $1", [tenantId])).rows[0]?.n ?? -1;
+        const count = async (): Promise<number> => (await client.query<{ n: number }>("select count(*)::integer as n from collab.drive_share where tenant_id = $1", [tenantId])).rows[0]?.n ?? -1;
 
         await client.connect();
-        await client.query("delete from os.team where id = $1", [design.id]);
+        await client.query("delete from collab.team where id = $1", [design.id]);
 
         const afterOwner = await count();
 
-        await client.query("delete from os.project where id = $1", [project?.id]);
+        await client.query("delete from collab.project where id = $1", [project?.id]);
 
         const afterTarget = await count();
 

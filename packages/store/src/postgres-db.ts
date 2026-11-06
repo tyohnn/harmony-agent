@@ -61,8 +61,8 @@ export const actorValues = (actor: Actor | null | undefined): readonly [string |
 
 /** 그 테넌트의 사람이거나 그 테넌트가 고용한 에이전트인지 묻는 조건. `$1` 이 테넌트, 뒤의 둘이 사람 · 에이전트 번호다. 조직에서 뺀 사람(`removed_at`)은 조직 밖이다 */
 export const IN_TENANT = (user: string, instance: string): string =>
-    `((${user}::uuid is not null and exists (select 1 from os.member where tenant_id = $1 and user_id = ${user} and removed_at is null))
-      or (${instance}::uuid is not null and exists (select 1 from os.instance where tenant_id = $1 and id = ${instance})))`;
+    `((${user}::uuid is not null and exists (select 1 from org.member where tenant_id = $1 and user_id = ${user} and removed_at is null))
+      or (${instance}::uuid is not null and exists (select 1 from agents.instance where tenant_id = $1 and id = ${instance})))`;
 
 /** `json_build_object` 가 낸 시각 글(`2026-11-05T01:02:00+00:00`)을 ISO 문자열로 돌린다 */
 export const isoText = (text: string): string => new Date(text).toISOString();

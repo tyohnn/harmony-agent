@@ -8,7 +8,7 @@ import { LOCAL_SESSION_COOKIE, type CookieJar, type SetCookie } from "./cookies"
 import { hashPassword, verifyPassword } from "./password";
 
 /**
- * 로컬 어댑터(12단계). 도커가 없어 GoTrue 를 띄울 수 없는 로컬과 e2e 에서 쓴다. 계정은 장부(`os.local_account`)에, 세션은 서명한
+ * 로컬 어댑터(12단계). 도커가 없어 GoTrue 를 띄울 수 없는 로컬과 e2e 에서 쓴다. 계정은 장부(`org.local_account`)에, 세션은 서명한
  * httpOnly 쿠키에 둔다.
  *
  * | 변수 | 뜻 |

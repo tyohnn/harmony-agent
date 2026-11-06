@@ -55,7 +55,7 @@ export const postgresMembership = ({ rows, transaction }: Database): MembershipL
             return undefined;
         }
 
-        const [row] = await rows<MemberRow>("update os.member set role = $3 where tenant_id = $1 and user_id = $2 and removed_at is null returning *", [tenantId, userId, role]);
+        const [row] = await rows<MemberRow>("update org.member set role = $3 where tenant_id = $1 and user_id = $2 and removed_at is null returning *", [tenantId, userId, role]);
 
         return row === undefined ? undefined : toMember(row);
     },
@@ -68,16 +68,16 @@ export const postgresMembership = ({ rows, transaction }: Database): MembershipL
 
         return transaction(async (client) =>
         {
-            const removed = await client.query("update os.member set removed_at = $3 where tenant_id = $1 and user_id = $2 and removed_at is null", [tenantId, userId, now]);
+            const removed = await client.query("update org.member set removed_at = $3 where tenant_id = $1 and user_id = $2 and removed_at is null", [tenantId, userId, now]);
 
             if (removed.rowCount !== 1)
             {
                 return false;
             }
 
-            await client.query("delete from os.team_member where tenant_id = $1 and user_id = $2", [tenantId, userId]);
-            await client.query("delete from os.project_invitee where tenant_id = $1 and user_id = $2", [tenantId, userId]);
-            await client.query("update os.project set coordinator_user_id = null where tenant_id = $1 and coordinator_user_id = $2", [tenantId, userId]);
+            await client.query("delete from collab.team_member where tenant_id = $1 and user_id = $2", [tenantId, userId]);
+            await client.query("delete from collab.project_invitee where tenant_id = $1 and user_id = $2", [tenantId, userId]);
+            await client.query("update collab.project set coordinator_user_id = null where tenant_id = $1 and coordinator_user_id = $2", [tenantId, userId]);
 
             return true;
         });
@@ -90,9 +90,9 @@ export const postgresMembership = ({ rows, transaction }: Database): MembershipL
         }
 
         const [row] = await rows<InvitationRow>(
-            `insert into os.invitation (id, tenant_id, email, role, token_hash, invited_by, created_at, expires_at)
+            `insert into org.invitation (id, tenant_id, email, role, token_hash, invited_by, created_at, expires_at)
              select $1, $2, $3, $4, $5, $6, $7, $8
-             where exists (select 1 from os.member where tenant_id = $2 and user_id = $6 and removed_at is null)
+             where exists (select 1 from org.member where tenant_id = $2 and user_id = $6 and removed_at is null)
              returning *`,
             [invitation.id, tenantId, invitation.email, invitation.role, invitation.tokenHash, invitation.invitedBy, invitation.createdAt, invitation.expiresAt],
         );
@@ -100,7 +100,7 @@ export const postgresMembership = ({ rows, transaction }: Database): MembershipL
         return row === undefined ? undefined : toInvitation(row);
     },
     listInvitations: async (tenantId) =>
-        (await rows<InvitationRow>("select * from os.invitation where tenant_id = $1 order by created_at, id", [tenantId])).map(toInvitation),
+        (await rows<InvitationRow>("select * from org.invitation where tenant_id = $1 order by created_at, id", [tenantId])).map(toInvitation),
     revokeInvitation: async (tenantId, id, now) =>
     {
         if (!UUID.test(id))
@@ -109,7 +109,7 @@ export const postgresMembership = ({ rows, transaction }: Database): MembershipL
         }
 
         const [row] = await rows<InvitationRow>(
-            `update os.invitation set revoked_at = coalesce(revoked_at, $3)
+            `update org.invitation set revoked_at = coalesce(revoked_at, $3)
              where tenant_id = $1 and id = $2 and accepted_at is null returning *`,
             [tenantId, id, now],
         );
@@ -124,7 +124,7 @@ export const postgresMembership = ({ rows, transaction }: Database): MembershipL
         }
 
         const [row] = await rows<InvitationRow>(
-            `update os.invitation set accepted_at = $3, accepted_by = $4
+            `update org.invitation set accepted_at = $3, accepted_by = $4
              where tenant_id = $1 and id = $2 and accepted_at is null and revoked_at is null returning *`,
             [tenantId, id, accepted.now, accepted.userId],
         );
@@ -138,7 +138,7 @@ export const postgresMembership = ({ rows, transaction }: Database): MembershipL
             return undefined;
         }
 
-        const [row] = await rows<InvitationRow>("select * from os.invitation where token_hash = $1", [tokenHash]);
+        const [row] = await rows<InvitationRow>("select * from org.invitation where token_hash = $1", [tokenHash]);
 
         return row === undefined ? undefined : toInvitation(row);
     },

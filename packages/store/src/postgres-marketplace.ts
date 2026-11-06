@@ -93,7 +93,7 @@ const postgresConnectors = ({ rows }: Database): Omit<MarketplaceStore, keyof Re
         try
         {
             const [row] = await rows<PublisherRow>(
-                `insert into os.publisher (id, user_id, display_name, website, support_email, created_at, updated_at)
+                `insert into market.publisher (id, user_id, display_name, website, support_email, created_at, updated_at)
                  values ($1, $2, $3, $4, $5, $6, $6)
                  on conflict (id) do update set user_id = excluded.user_id, display_name = excluded.display_name, website = excluded.website,
                      support_email = excluded.support_email, updated_at = excluded.updated_at
@@ -120,13 +120,13 @@ const postgresConnectors = ({ rows }: Database): Omit<MarketplaceStore, keyof Re
     },
     getPublisher: async (id) =>
     {
-        const [row] = await rows<PublisherRow>("select * from os.publisher where id = $1", [id]);
+        const [row] = await rows<PublisherRow>("select * from market.publisher where id = $1", [id]);
 
         return row === undefined ? undefined : toPublisher(row);
     },
     publisherOfUser: async (userId) =>
     {
-        const [row] = await rows<PublisherRow>("select * from os.publisher where user_id = $1", [userId]);
+        const [row] = await rows<PublisherRow>("select * from market.publisher where user_id = $1", [userId]);
 
         return row === undefined ? undefined : toPublisher(row);
     },
@@ -143,7 +143,7 @@ const postgresConnectors = ({ rows }: Database): Omit<MarketplaceStore, keyof Re
         try
         {
             const [row] = await rows<ConnectorRow>(
-                `insert into os.connector (id, slug, name, description, url, url_key, variables, owner_kind, owner_publisher_id, auth, category, docs_url, logo, status, verified_at, created_at, updated_at)
+                `insert into market.connector (id, slug, name, description, url, url_key, variables, owner_kind, owner_publisher_id, auth, category, docs_url, logo, status, verified_at, created_at, updated_at)
                  values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $16)
                  on conflict (id) do update set slug = excluded.slug, name = excluded.name, description = excluded.description, url = excluded.url,
                      url_key = excluded.url_key, variables = excluded.variables, owner_kind = excluded.owner_kind, owner_publisher_id = excluded.owner_publisher_id,
@@ -196,20 +196,20 @@ const postgresConnectors = ({ rows }: Database): Omit<MarketplaceStore, keyof Re
     },
     getConnector: async (id) =>
     {
-        const [row] = await rows<ConnectorRow>("select * from os.connector where id = $1", [id]);
+        const [row] = await rows<ConnectorRow>("select * from market.connector where id = $1", [id]);
 
         return row === undefined ? undefined : toConnector(row);
     },
     connectorBySlug: async (slug) =>
     {
-        const [row] = await rows<ConnectorRow>("select * from os.connector where slug = $1", [slug]);
+        const [row] = await rows<ConnectorRow>("select * from market.connector where slug = $1", [slug]);
 
         return row === undefined ? undefined : toConnector(row);
     },
     connectorByUrl: async (url) =>
     {
         const key = connectorKey(url);
-        const [row] = key === undefined ? [] : await rows<ConnectorRow>("select * from os.connector where url_key = $1", [key]);
+        const [row] = key === undefined ? [] : await rows<ConnectorRow>("select * from market.connector where url_key = $1", [key]);
 
         return row === undefined ? undefined : toConnector(row);
     },
@@ -217,14 +217,14 @@ const postgresConnectors = ({ rows }: Database): Omit<MarketplaceStore, keyof Re
     {
         const owner = filter.owner;
         const found = owner === undefined
-            ? await rows<ConnectorRow>("select * from os.connector order by slug collate \"C\"")
+            ? await rows<ConnectorRow>("select * from market.connector order by slug collate \"C\"")
             : owner.kind === "platform"
-                ? await rows<ConnectorRow>("select * from os.connector where owner_kind = 'platform' order by slug collate \"C\"")
-                : await rows<ConnectorRow>("select * from os.connector where owner_publisher_id = $1 order by slug collate \"C\"", [owner.publisherId]);
+                ? await rows<ConnectorRow>("select * from market.connector where owner_kind = 'platform' order by slug collate \"C\"")
+                : await rows<ConnectorRow>("select * from market.connector where owner_publisher_id = $1 order by slug collate \"C\"", [owner.publisherId]);
 
         return found.map(toConnector);
     },
-    deleteConnector: async (id) => (await rows<{ id: string }>("delete from os.connector where id = $1 returning id", [id])).length > 0,
+    deleteConnector: async (id) => (await rows<{ id: string }>("delete from market.connector where id = $1 returning id", [id])).length > 0,
 
     addConnectorScan: async (scan) =>
     {
@@ -232,7 +232,7 @@ const postgresConnectors = ({ rows }: Database): Omit<MarketplaceStore, keyof Re
 
         try
         {
-            const [row] = await rows<ScanRow>("insert into os.connector_scan (connector_id, at, body) values ($1, $2, $3) returning connector_id, at, body", [connectorId, at, JSON.stringify(body)]);
+            const [row] = await rows<ScanRow>("insert into market.connector_scan (connector_id, at, body) values ($1, $2, $3) returning connector_id, at, body", [connectorId, at, JSON.stringify(body)]);
 
             return row === undefined ? undefined : toScan(row);
         }
@@ -248,7 +248,7 @@ const postgresConnectors = ({ rows }: Database): Omit<MarketplaceStore, keyof Re
     },
     latestConnectorScan: async (connectorId) =>
     {
-        const [row] = await rows<ScanRow>("select connector_id, at, body from os.connector_scan where connector_id = $1 order by at desc, seq desc limit 1", [connectorId]);
+        const [row] = await rows<ScanRow>("select connector_id, at, body from market.connector_scan where connector_id = $1 order by at desc, seq desc limit 1", [connectorId]);
 
         return row === undefined ? undefined : toScan(row);
     },

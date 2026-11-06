@@ -88,10 +88,10 @@ export const postgresInstances = ({ rows }: Database): Pick<Store, InstanceMetho
     hire: async (tenantId, instance) =>
     {
         const [row] = await rows<InstanceRow>(
-            `insert into os.instance (id, tenant_id, agent_id, name, home, memory_store_id, hired_at, agent_version, initial_message, budget_usd, schedule, hook_target, environment_id)
+            `insert into agents.instance (id, tenant_id, agent_id, name, home, memory_store_id, hired_at, agent_version, initial_message, budget_usd, schedule, hook_target, environment_id)
              select $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13
-             where exists (select 1 from os.agent where tenant_id = $2 and id = $3) and exists (select 1 from os.memory_store where tenant_id = $2 and id = $6)
-               and ($13::uuid is null or exists (select 1 from os.environment where tenant_id = $2 and id = $13 and archived_at is null))
+             where exists (select 1 from agents.agent where tenant_id = $2 and id = $3) and exists (select 1 from agents.memory_store where tenant_id = $2 and id = $6)
+               and ($13::uuid is null or exists (select 1 from agents.environment where tenant_id = $2 and id = $13 and archived_at is null))
              returning *`,
             [instance.id, tenantId, instance.agentId, instance.name, instance.home, instance.memoryStoreId, instance.hiredAt, instance.agentVersion ?? null, instance.initialMessage ?? null, instance.budgetUsd ?? null, instance.schedule === undefined ? null : JSON.stringify(instance.schedule), instance.hookTarget ?? "new_session", instance.environmentId ?? null],
         );
@@ -100,24 +100,24 @@ export const postgresInstances = ({ rows }: Database): Pick<Store, InstanceMetho
     },
     getInstance: async (tenantId, id) =>
     {
-        const [row] = await rows<InstanceRow>("select * from os.instance where tenant_id = $1 and id = $2", [tenantId, id]);
+        const [row] = await rows<InstanceRow>("select * from agents.instance where tenant_id = $1 and id = $2", [tenantId, id]);
 
         return row === undefined ? undefined : toInstance(row);
     },
     listInstances: async (tenantId, agentId) =>
-        (await rows<InstanceRow>("select * from os.instance where tenant_id = $1 and ($2::uuid is null or agent_id = $2) order by hired_at", [tenantId, agentId ?? null])).map(toInstance),
+        (await rows<InstanceRow>("select * from agents.instance where tenant_id = $1 and ($2::uuid is null or agent_id = $2) order by hired_at", [tenantId, agentId ?? null])).map(toInstance),
     updateInstance: async (tenantId, id, patch, now) =>
     {
         // ⚠ 보관한 배포는 바꾸지 않는다. 고친 행이 없으면 없는 배포인지, 보관한 배포인지, 쓸 수 없는 환경인지 다시 읽어 답을 나눈다
         const [row] = await rows<InstanceRow>(
-            `update os.instance set
+            `update agents.instance set
                  status = coalesce($3, status),
                  status_changed_at = case when $3::text is null then status_changed_at else $4::timestamptz end,
                  paused_reason = case when $5::boolean then $6::jsonb else paused_reason end,
                  hook_target = coalesce($7, hook_target),
                  environment_id = coalesce($8::uuid, environment_id)
              where tenant_id = $1 and id = $2 and status <> 'archived'
-               and ($8::uuid is null or exists (select 1 from os.environment where tenant_id = $1 and id = $8 and archived_at is null))
+               and ($8::uuid is null or exists (select 1 from agents.environment where tenant_id = $1 and id = $8 and archived_at is null))
              returning *`,
             [tenantId, id, patch.status ?? null, now, patch.pausedReason !== undefined, patch.pausedReason === undefined || patch.pausedReason === null ? null : JSON.stringify(patch.pausedReason), patch.hookTarget ?? null, patch.environmentId ?? null],
         );
@@ -127,7 +127,7 @@ export const postgresInstances = ({ rows }: Database): Pick<Store, InstanceMetho
             return toInstance(row);
         }
 
-        const [kept] = await rows<{ status: DeploymentStatus }>("select status from os.instance where tenant_id = $1 and id = $2", [tenantId, id]);
+        const [kept] = await rows<{ status: DeploymentStatus }>("select status from agents.instance where tenant_id = $1 and id = $2", [tenantId, id]);
 
         return kept?.status === "archived" ? "archived" : undefined;
     },
@@ -135,8 +135,8 @@ export const postgresInstances = ({ rows }: Database): Pick<Store, InstanceMetho
     startRun: async (tenantId, run) =>
     {
         const [row] = await rows<RunRow>(
-            `insert into os.deployment_run (id, tenant_id, deployment_id, trigger, scheduled_at, event_id, started_at, source)
-             select $1, $2, $3, $4, $5, $6, $7, $8 where exists (select 1 from os.instance where tenant_id = $2 and id = $3)
+            `insert into sessions.deployment_run (id, tenant_id, deployment_id, trigger, scheduled_at, event_id, started_at, source)
+             select $1, $2, $3, $4, $5, $6, $7, $8 where exists (select 1 from agents.instance where tenant_id = $2 and id = $3)
              on conflict do nothing
              returning *`,
             [run.id, tenantId, run.deploymentId, run.trigger, run.scheduledAt ?? null, run.eventId ?? null, run.startedAt, run.source === undefined ? null : JSON.stringify(run.source)],
@@ -148,22 +148,22 @@ export const postgresInstances = ({ rows }: Database): Pick<Store, InstanceMetho
     {
         const succeeded = "sessionId" in outcome;
         const [row] = await rows<RunRow>(
-            "update os.deployment_run set status = $3, session_id = $4, error = $5, settled_at = $6 where tenant_id = $1 and id = $2 and status = 'started' returning *",
+            "update sessions.deployment_run set status = $3, session_id = $4, error = $5, settled_at = $6 where tenant_id = $1 and id = $2 and status = 'started' returning *",
             [tenantId, id, succeeded ? "succeeded" : "failed", succeeded ? outcome.sessionId : null, succeeded ? null : JSON.stringify(outcome.error), now],
         );
 
         return row === undefined ? undefined : toRun(row);
     },
     listRuns: async (tenantId, deploymentId, limit) =>
-        (await rows<RunRow>("select * from os.deployment_run where tenant_id = $1 and deployment_id = $2 order by started_at desc, seq desc limit $3", [tenantId, deploymentId, limit ?? null])).map(toRun),
+        (await rows<RunRow>("select * from sessions.deployment_run where tenant_id = $1 and deployment_id = $2 order by started_at desc, seq desc limit $3", [tenantId, deploymentId, limit ?? null])).map(toRun),
     setHookSecret: async (tenantId, deploymentId, secret, now) =>
         (await rows<{ deployment_id: string }>(
-            `insert into os.deployment_secret (deployment_id, tenant_id, secret, created_at)
-             select id, tenant_id, $3, $4 from os.instance where tenant_id = $1 and id = $2
+            `insert into agents.deployment_secret (deployment_id, tenant_id, secret, created_at)
+             select id, tenant_id, $3, $4 from agents.instance where tenant_id = $1 and id = $2
              on conflict (deployment_id) do update set secret = excluded.secret, created_at = excluded.created_at
              returning deployment_id`,
             [tenantId, deploymentId, secret, now],
         )).length > 0,
     getHookSecret: async (tenantId, deploymentId) =>
-        (await rows<{ secret: string }>("select secret from os.deployment_secret where tenant_id = $1 and deployment_id = $2", [tenantId, deploymentId]))[0]?.secret,
+        (await rows<{ secret: string }>("select secret from agents.deployment_secret where tenant_id = $1 and deployment_id = $2", [tenantId, deploymentId]))[0]?.secret,
 });

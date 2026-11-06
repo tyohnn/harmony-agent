@@ -122,7 +122,7 @@ export const postgresAppStore = ({ rows }: Database): Pick<MarketplaceStore, Met
         try
         {
             const [row] = await rows<BundleRow>(
-                `insert into os.app_bundle (id, app_id, publisher_id, created_at) values ($1, $2, $3, $4)
+                `insert into market.app_bundle (id, app_id, publisher_id, created_at) values ($1, $2, $3, $4)
                  on conflict (id) do update set id = excluded.id
                  returning *`,
                 [bundle.id, bundle.appId, bundle.publisherId, bundle.now],
@@ -147,24 +147,24 @@ export const postgresAppStore = ({ rows }: Database): Pick<MarketplaceStore, Met
     },
     getBundle: async (id) =>
     {
-        const [row] = await rows<BundleRow>("select * from os.app_bundle where id = $1", [id]);
+        const [row] = await rows<BundleRow>("select * from market.app_bundle where id = $1", [id]);
 
         return row === undefined ? undefined : toBundle(row);
     },
     bundleByAppId: async (appId) =>
     {
-        const [row] = await rows<BundleRow>("select * from os.app_bundle where app_id = $1", [appId]);
+        const [row] = await rows<BundleRow>("select * from market.app_bundle where app_id = $1", [appId]);
 
         return row === undefined ? undefined : toBundle(row);
     },
-    listBundles: async (publisherId) => (await rows<BundleRow>("select * from os.app_bundle where publisher_id = $1 order by app_id collate \"C\"", [publisherId])).map(toBundle),
+    listBundles: async (publisherId) => (await rows<BundleRow>("select * from market.app_bundle where publisher_id = $1 order by app_id collate \"C\"", [publisherId])).map(toBundle),
 
     addVersion: async (version) =>
     {
         try
         {
             const inserted = await rows<VersionRow>(
-                `insert into os.app_version (id, bundle_id, hash, read, skill_files, connector_id, logo, created_at) values ($1, $2, $3, $4, $5, $6, $7, $8)
+                `insert into market.app_version (id, bundle_id, hash, read, skill_files, connector_id, logo, created_at) values ($1, $2, $3, $4, $5, $6, $7, $8)
                  on conflict (bundle_id, hash) do nothing
                  returning *`,
                 [version.id, version.bundleId, version.hash, JSON.stringify(version.read), JSON.stringify(version.skillFiles), version.connectorId ?? null, version.logo === undefined ? null : JSON.stringify(version.logo), version.now],
@@ -176,7 +176,7 @@ export const postgresAppStore = ({ rows }: Database): Pick<MarketplaceStore, Met
                 return { version: toVersion(row), created: true };
             }
 
-            const [same] = await rows<VersionRow>("select * from os.app_version where bundle_id = $1 and hash = $2", [version.bundleId, version.hash]);
+            const [same] = await rows<VersionRow>("select * from market.app_version where bundle_id = $1 and hash = $2", [version.bundleId, version.hash]);
 
             return same === undefined ? undefined : { version: toVersion(same), created: false };
         }
@@ -192,17 +192,17 @@ export const postgresAppStore = ({ rows }: Database): Pick<MarketplaceStore, Met
     },
     getVersion: async (id) =>
     {
-        const [row] = await rows<VersionRow>("select * from os.app_version where id = $1", [id]);
+        const [row] = await rows<VersionRow>("select * from market.app_version where id = $1", [id]);
 
         return row === undefined ? undefined : toVersion(row);
     },
     listVersions: async (bundleId) =>
-        (await rows<VersionRow>("select * from os.app_version where bundle_id = $1 order by created_at desc, id::text collate \"C\"", [bundleId])).map(toVersion),
+        (await rows<VersionRow>("select * from market.app_version where bundle_id = $1 order by created_at desc, id::text collate \"C\"", [bundleId])).map(toVersion),
 
     saveSubmission: async (submission) =>
     {
         const [row] = await rows<SubmissionRow>(
-            `insert into os.app_submission (id, bundle_id, version_id, publisher_id, status, review, sealed_account, checks, needs_reviewer, created_at, updated_at)
+            `insert into market.app_submission (id, bundle_id, version_id, publisher_id, status, review, sealed_account, checks, needs_reviewer, created_at, updated_at)
              values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10)
              on conflict (id) do update set status = excluded.status, review = excluded.review, sealed_account = excluded.sealed_account,
                  checks = excluded.checks, needs_reviewer = excluded.needs_reviewer, updated_at = excluded.updated_at
@@ -230,19 +230,19 @@ export const postgresAppStore = ({ rows }: Database): Pick<MarketplaceStore, Met
     },
     getSubmission: async (id) =>
     {
-        const [row] = await rows<SubmissionRow>("select * from os.app_submission where id = $1", [id]);
+        const [row] = await rows<SubmissionRow>("select * from market.app_submission where id = $1", [id]);
 
         return row === undefined ? undefined : toSubmission(row);
     },
     submissionOfVersion: async (versionId) =>
     {
-        const [row] = await rows<SubmissionRow>("select * from os.app_submission where version_id = $1", [versionId]);
+        const [row] = await rows<SubmissionRow>("select * from market.app_submission where version_id = $1", [versionId]);
 
         return row === undefined ? undefined : toSubmission(row);
     },
     listSubmissions: async (filter = {}) =>
         (await rows<SubmissionRow>(
-            `select * from os.app_submission
+            `select * from market.app_submission
              where ($1::uuid is null or bundle_id = $1) and ($2::text[] is null or status = any($2))
              order by created_at desc, id::text collate "C"`,
             [filter.bundleId ?? null, filter.statuses === undefined ? null : [...filter.statuses]],
@@ -250,7 +250,7 @@ export const postgresAppStore = ({ rows }: Database): Pick<MarketplaceStore, Met
     addReviewEvent: async (event) =>
     {
         const [row] = await rows<EventRow>(
-            "insert into os.app_review_event (submission_id, at, actor, kind, note) values ($1, $2, $3, $4, $5) returning submission_id, at, actor, kind, note",
+            "insert into market.app_review_event (submission_id, at, actor, kind, note) values ($1, $2, $3, $4, $5) returning submission_id, at, actor, kind, note",
             [event.submissionId, event.at, JSON.stringify(event.actor), event.kind, event.note ?? null],
         );
 
@@ -262,12 +262,12 @@ export const postgresAppStore = ({ rows }: Database): Pick<MarketplaceStore, Met
         return toEvent(row);
     },
     listReviewEvents: async (submissionId) =>
-        (await rows<EventRow>("select submission_id, at, actor, kind, note from os.app_review_event where submission_id = $1 order by seq", [submissionId])).map(toEvent),
+        (await rows<EventRow>("select submission_id, at, actor, kind, note from market.app_review_event where submission_id = $1 order by seq", [submissionId])).map(toEvent),
 
     saveListing: async (listing) =>
     {
         const [row] = await rows<ListingRow>(
-            `insert into os.app_listing (id, bundle_id, slug, publisher_id, version_id, approved_tools, published_at, updated_at) values ($1, $2, $3, $4, $5, $6, $7, $7)
+            `insert into market.app_listing (id, bundle_id, slug, publisher_id, version_id, approved_tools, published_at, updated_at) values ($1, $2, $3, $4, $5, $6, $7, $7)
              on conflict (bundle_id) do update set slug = excluded.slug, publisher_id = excluded.publisher_id, version_id = excluded.version_id,
                  approved_tools = excluded.approved_tools, updated_at = excluded.updated_at
              returning *`,
@@ -283,26 +283,26 @@ export const postgresAppStore = ({ rows }: Database): Pick<MarketplaceStore, Met
     },
     getListing: async (id) =>
     {
-        const [row] = await rows<ListingRow>("select * from os.app_listing where id = $1", [id]);
+        const [row] = await rows<ListingRow>("select * from market.app_listing where id = $1", [id]);
 
         return row === undefined ? undefined : toListing(row);
     },
     listingBySlug: async (slug) =>
     {
-        const [row] = await rows<ListingRow>("select * from os.app_listing where slug = $1", [slug]);
+        const [row] = await rows<ListingRow>("select * from market.app_listing where slug = $1", [slug]);
 
         return row === undefined ? undefined : toListing(row);
     },
     listingOfBundle: async (bundleId) =>
     {
-        const [row] = await rows<ListingRow>("select * from os.app_listing where bundle_id = $1", [bundleId]);
+        const [row] = await rows<ListingRow>("select * from market.app_listing where bundle_id = $1", [bundleId]);
 
         return row === undefined ? undefined : toListing(row);
     },
-    listListings: async () => (await rows<ListingRow>("select * from os.app_listing order by published_at, id::text collate \"C\"")).map(toListing),
+    listListings: async () => (await rows<ListingRow>("select * from market.app_listing order by published_at, id::text collate \"C\"")).map(toListing),
     countListingInstalls: async (listingId) =>
     {
-        const [row] = await rows<{ count: string }>("select count(*) as count from os.app_installation where source ->> 'kind' = 'listing' and source ->> 'listingId' = $1", [listingId]);
+        const [row] = await rows<{ count: string }>("select count(*) as count from apps.app_installation where source ->> 'kind' = 'listing' and source ->> 'listingId' = $1", [listingId]);
 
         return Number(row?.count ?? "0");
     },

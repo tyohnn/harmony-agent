@@ -40,8 +40,8 @@ export const postgresAppSubscriptions = ({ rows }: Database): Pick<Store, Subscr
     saveAppSubscription: async (tenantId, subscription) =>
     {
         const [row] = await rows<SubscriptionRow>(
-            `insert into os.app_subscription (id, tenant_id, app_id, deployment_id, event_names, secret, status, created_at, updated_at)
-             select $1, $2, $3, $4, $5, $6, $7, $8, $8 where exists (select 1 from os.instance where tenant_id = $2 and id = $4)
+            `insert into apps.app_subscription (id, tenant_id, app_id, deployment_id, event_names, secret, status, created_at, updated_at)
+             select $1, $2, $3, $4, $5, $6, $7, $8, $8 where exists (select 1 from agents.instance where tenant_id = $2 and id = $4)
              on conflict (tenant_id, app_id, deployment_id) do update set
                  event_names = excluded.event_names, secret = excluded.secret, status = excluded.status, updated_at = excluded.updated_at
              returning *`,
@@ -52,17 +52,17 @@ export const postgresAppSubscriptions = ({ rows }: Database): Pick<Store, Subscr
     },
     getAppSubscription: async (tenantId, id) =>
     {
-        const [row] = await rows<SubscriptionRow>("select * from os.app_subscription where tenant_id = $1 and id = $2", [tenantId, id]);
+        const [row] = await rows<SubscriptionRow>("select * from apps.app_subscription where tenant_id = $1 and id = $2", [tenantId, id]);
 
         return row === undefined ? undefined : toSubscription(row);
     },
     listAppSubscriptions: async (tenantId, filter = {}) =>
         (await rows<SubscriptionRow>(
-            `select * from os.app_subscription
+            `select * from apps.app_subscription
              where tenant_id = $1 and ($2::text is null or app_id = $2) and ($3::uuid is null or deployment_id = $3)
              order by created_at, seq`,
             [tenantId, filter.appId ?? null, filter.deploymentId ?? null],
         )).map(toSubscription),
     deleteAppSubscription: async (tenantId, id) =>
-        (await rows<{ id: string }>("delete from os.app_subscription where tenant_id = $1 and id = $2 returning id", [tenantId, id])).length > 0,
+        (await rows<{ id: string }>("delete from apps.app_subscription where tenant_id = $1 and id = $2 returning id", [tenantId, id])).length > 0,
 });

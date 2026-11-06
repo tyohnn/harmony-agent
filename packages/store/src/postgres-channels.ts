@@ -3,8 +3,8 @@ import type { ChannelMessage, ChannelScope, Store, ThreadClosure } from "@os-pla
 import { actorValues, IN_TENANT, iso, toActor, type Database } from "./postgres-db";
 
 /**
- * Postgres 장부의 채널 메시지(`os.channel_message`, 10b). 덧붙이기만 하고, 남긴 차례(`seq`)대로 읽는다. 끝난 스레드의 기록(10c-5)은
- * `os.thread_closure` 에 뿌리 메시지마다 하나를 두고, 다시 끝내면 바꾸며 다시 열면 지운다.
+ * Postgres 장부의 채널 메시지(`collab.channel_message`, 10b). 덧붙이기만 하고, 남긴 차례(`seq`)대로 읽는다. 끝난 스레드의 기록(10c-5)은
+ * `collab.thread_closure` 에 뿌리 메시지마다 하나를 두고, 다시 끝내면 바꾸며 다시 열면 지운다.
  *
  * ⚠ 다른 테넌트의 팀 · 프로젝트나 조직 밖의 쓴 이는 외래 키가 막기 전에 `exists` 로 먼저 걸러 `undefined` 로 답한다.
  */
@@ -62,10 +62,10 @@ export const postgresChannels = ({ rows }: Database): ChannelLedger => ({
         const [teamId, projectId] = channelValues(message.channel);
         const [userId, instanceId] = actorValues(message.author);
         const [row] = await rows<MessageRow>(
-            `insert into os.channel_message (id, tenant_id, team_id, project_id, author_user_id, author_instance_id, text, at)
+            `insert into collab.channel_message (id, tenant_id, team_id, project_id, author_user_id, author_instance_id, text, at)
              select $2, $1, $3, $4, $5, $6, $7, $8
-             where (($3::uuid is not null and exists (select 1 from os.team where tenant_id = $1 and id = $3))
-                    or ($4::uuid is not null and exists (select 1 from os.project where tenant_id = $1 and id = $4)))
+             where (($3::uuid is not null and exists (select 1 from collab.team where tenant_id = $1 and id = $3))
+                    or ($4::uuid is not null and exists (select 1 from collab.project where tenant_id = $1 and id = $4)))
                and ${IN_TENANT("$5", "$6")}
              returning ${COLUMNS}`,
             [tenantId, message.id, teamId, projectId, userId, instanceId, message.text, message.at],
@@ -75,7 +75,7 @@ export const postgresChannels = ({ rows }: Database): ChannelLedger => ({
     },
     getChannelMessage: async (tenantId, id) =>
     {
-        const [row] = await rows<MessageRow>(`select ${COLUMNS} from os.channel_message where tenant_id = $1 and id = $2`, [tenantId, id]);
+        const [row] = await rows<MessageRow>(`select ${COLUMNS} from collab.channel_message where tenant_id = $1 and id = $2`, [tenantId, id]);
 
         return row === undefined ? undefined : toMessage(row);
     },
@@ -84,7 +84,7 @@ export const postgresChannels = ({ rows }: Database): ChannelLedger => ({
         const [teamId, projectId] = channelValues(channel);
 
         return (await rows<MessageRow>(
-            `select ${COLUMNS} from os.channel_message
+            `select ${COLUMNS} from collab.channel_message
              where tenant_id = $1 and (($2::uuid is not null and team_id = $2) or ($3::uuid is not null and project_id = $3))
              order by seq`,
             [tenantId, teamId, projectId],
@@ -94,9 +94,9 @@ export const postgresChannels = ({ rows }: Database): ChannelLedger => ({
     {
         const [userId, instanceId] = actorValues(closure.by);
         const [row] = await rows<ClosureRow>(
-            `insert into os.thread_closure (message_id, tenant_id, at, by_user_id, by_instance_id, result)
+            `insert into collab.thread_closure (message_id, tenant_id, at, by_user_id, by_instance_id, result)
              select $2, $1, $3, $4, $5, $6
-             where exists (select 1 from os.channel_message where tenant_id = $1 and id = $2)
+             where exists (select 1 from collab.channel_message where tenant_id = $1 and id = $2)
                and ${IN_TENANT("$4", "$5")}
              on conflict (message_id, tenant_id) do update
                 set at = excluded.at, by_user_id = excluded.by_user_id, by_instance_id = excluded.by_instance_id, result = excluded.result
@@ -107,9 +107,9 @@ export const postgresChannels = ({ rows }: Database): ChannelLedger => ({
         return row === undefined ? undefined : toClosure(row);
     },
     reopenThread: async (tenantId, messageId) =>
-        (await rows<{ message_id: string }>("delete from os.thread_closure where tenant_id = $1 and message_id = $2 returning message_id", [tenantId, messageId])).length > 0,
+        (await rows<{ message_id: string }>("delete from collab.thread_closure where tenant_id = $1 and message_id = $2 returning message_id", [tenantId, messageId])).length > 0,
     listThreadClosures: async (tenantId, messageIds) =>
         messageIds.length === 0
             ? []
-            : (await rows<ClosureRow>(`select ${CLOSURE_COLUMNS} from os.thread_closure where tenant_id = $1 and message_id = any($2::uuid[])`, [tenantId, [...messageIds]])).map(toClosure),
+            : (await rows<ClosureRow>(`select ${CLOSURE_COLUMNS} from collab.thread_closure where tenant_id = $1 and message_id = any($2::uuid[])`, [tenantId, [...messageIds]])).map(toClosure),
 });

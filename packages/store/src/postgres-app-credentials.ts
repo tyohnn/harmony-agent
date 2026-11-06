@@ -77,7 +77,7 @@ const toCredential = (row: CredentialRow): AppCredential =>
 
 /** 잠금의 열쇠. 조직 공개 줄은 주인을 싣기 전의 글 그대로라, 옛 서버와 새 서버가 함께 도는 동안에도 같은 잠금을 쓴다 */
 const lockKey = (tenantId: string, appId: string, holder: CredentialHolder): string =>
-    holder === "org" ? `os.app_credential/${tenantId}/${appId}` : `os.app_credential/${tenantId}/${appId}/${holder}`;
+    holder === "org" ? `apps.app_credential/${tenantId}/${appId}` : `apps.app_credential/${tenantId}/${appId}/${holder}`;
 
 type CredentialMethods = "saveAppCredential" | "getAppCredential" | "listAppCredentials" | "deleteAppCredential" | "lockAppCredential";
 
@@ -93,7 +93,7 @@ export const postgresAppCredentials = ({ rows, transaction }: Database): Pick<St
     saveAppCredential: async (tenantId, credential) =>
     {
         const [row] = await rows<CredentialRow>(
-            `insert into os.app_credential (tenant_id, app_id, holder, status, reason, issuer, client_id, resource, scope, expires_at, subject, sealed, pending, created_at, updated_at, kind, missing_scope, blocked_tools)
+            `insert into apps.app_credential (tenant_id, app_id, holder, status, reason, issuer, client_id, resource, scope, expires_at, subject, sealed, pending, created_at, updated_at, kind, missing_scope, blocked_tools)
              values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $14, $15, $16, $17)
              on conflict (tenant_id, app_id, holder) do update set
                  status = excluded.status, reason = excluded.reason, issuer = excluded.issuer, client_id = excluded.client_id,
@@ -131,13 +131,13 @@ export const postgresAppCredentials = ({ rows, transaction }: Database): Pick<St
     },
     getAppCredential: async (tenantId, appId, holder) =>
     {
-        const [row] = await rows<CredentialRow>("select * from os.app_credential where tenant_id = $1 and app_id = $2 and holder = $3", [tenantId, appId, holder]);
+        const [row] = await rows<CredentialRow>("select * from apps.app_credential where tenant_id = $1 and app_id = $2 and holder = $3", [tenantId, appId, holder]);
 
         return row === undefined ? undefined : toCredential(row);
     },
     // ⚠ 앱 번호는 소문자 · 숫자 · 하이픈이지만, 메모리 장부와 같은 차례가 되게 바이트 차례(C)로 줄을 세운다
     listAppCredentials: async (tenantId) =>
-        (await rows<CredentialRow>("select * from os.app_credential where tenant_id = $1 order by app_id collate \"C\", holder collate \"C\"", [tenantId])).map(toCredential),
+        (await rows<CredentialRow>("select * from apps.app_credential where tenant_id = $1 order by app_id collate \"C\", holder collate \"C\"", [tenantId])).map(toCredential),
     deleteAppCredential: async (tenantId, appId, holder) =>
-        (await rows<{ app_id: string }>("delete from os.app_credential where tenant_id = $1 and app_id = $2 and holder = $3 returning app_id", [tenantId, appId, holder])).length > 0,
+        (await rows<{ app_id: string }>("delete from apps.app_credential where tenant_id = $1 and app_id = $2 and holder = $3 returning app_id", [tenantId, appId, holder])).length > 0,
 });

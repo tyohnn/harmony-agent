@@ -4,7 +4,7 @@ import { toEntry, toScope } from "./postgres-drive";
 import { iso, type Database } from "./postgres-db";
 
 /**
- * Postgres 장부의 드라이브 파일 공유(`os.drive_share`, `20261105990000`).
+ * Postgres 장부의 드라이브 파일 공유(`collab.drive_share`, `20261105990000`).
  *
  * ⚠ 공유는 주인 공간의 지금 파일을 외래 키 (file_id, tenant_id, space_id)로 가리킨다. 파일을 지우면 공유가 함께 빠지므로 읽는 질의는 지금 파일과
  *    두 공간을 늘 함께 잇는다.
@@ -45,10 +45,10 @@ const SHARE_COLUMNS = `s.id, s.file_id, s.space_id, s.target_space_id, s.access,
 
 const ENTRY_COLUMNS = "f.version, coalesce(f.size, octet_length(f.content))::integer as entry_size, f.media_type, f.author, f.updated_at as file_updated_at";
 
-const JOINED = `os.drive_share s
-    join os.drive_file f on f.tenant_id = s.tenant_id and f.space_id = s.space_id and f.file_id = s.file_id
-    join os.drive_space o on o.tenant_id = s.tenant_id and o.id = s.space_id
-    join os.drive_space t on t.tenant_id = s.tenant_id and t.id = s.target_space_id`;
+const JOINED = `collab.drive_share s
+    join collab.drive_file f on f.tenant_id = s.tenant_id and f.space_id = s.space_id and f.file_id = s.file_id
+    join collab.drive_space o on o.tenant_id = s.tenant_id and o.id = s.space_id
+    join collab.drive_space t on t.tenant_id = s.tenant_id and t.id = s.target_space_id`;
 
 const toShare = (row: ShareRow): FileShare => ({
     id: row.id,
@@ -70,12 +70,12 @@ export const postgresDriveShares = ({ rows }: Database): DriveShareLedger => ({
     shareDriveFile: async (tenantId, share) =>
     {
         const [saved] = await rows<{ id: string }>(
-            `insert into os.drive_share (id, tenant_id, file_id, space_id, target_space_id, access, shared_by, created_at, updated_at)
+            `insert into collab.drive_share (id, tenant_id, file_id, space_id, target_space_id, access, shared_by, created_at, updated_at)
              select $1, $2, $3, $4, $5, $6, $7, $8, $8
              where $4::uuid <> $5::uuid
-               and exists (select 1 from os.drive_file where tenant_id = $2 and space_id = $4 and file_id = $3)
-               and exists (select 1 from os.drive_space where tenant_id = $2 and id = $5)
-               and exists (select 1 from os.member where tenant_id = $2 and user_id = $7 and removed_at is null)
+               and exists (select 1 from collab.drive_file where tenant_id = $2 and space_id = $4 and file_id = $3)
+               and exists (select 1 from collab.drive_space where tenant_id = $2 and id = $5)
+               and exists (select 1 from org.member where tenant_id = $2 and user_id = $7 and removed_at is null)
              on conflict (file_id, target_space_id) do update set access = excluded.access, shared_by = excluded.shared_by, updated_at = excluded.updated_at
              returning id`,
             [share.id, tenantId, share.fileId, share.spaceId, share.targetSpaceId, share.access, share.sharedBy, share.now],
@@ -91,7 +91,7 @@ export const postgresDriveShares = ({ rows }: Database): DriveShareLedger => ({
         return row === undefined ? undefined : toShare(row);
     },
     unshareDriveFile: async (tenantId, fileId, targetSpaceId) =>
-        (await rows<{ id: string }>("delete from os.drive_share where tenant_id = $1 and file_id = $2 and target_space_id = $3 returning id", [tenantId, fileId, targetSpaceId])).length > 0,
+        (await rows<{ id: string }>("delete from collab.drive_share where tenant_id = $1 and file_id = $2 and target_space_id = $3 returning id", [tenantId, fileId, targetSpaceId])).length > 0,
     listFileShares: async (tenantId, fileId) =>
         (await rows<ShareRow>(`select ${SHARE_COLUMNS} from ${JOINED} where s.tenant_id = $1 and s.file_id = $2 order by s.created_at, s.id`, [tenantId, fileId])).map(toShare),
     listSharedInto: async (tenantId, targetSpaceId) =>

@@ -33,7 +33,7 @@ export const postgresAppInstallations = ({ rows }: Database): Pick<Store, Instal
     saveAppInstallation: async (tenantId, installation) =>
     {
         const [row] = await rows<InstallationRow>(
-            `insert into os.app_installation (tenant_id, app_id, manifest, source, installed_at, updated_at)
+            `insert into apps.app_installation (tenant_id, app_id, manifest, source, installed_at, updated_at)
              values ($1, $2, $3, $4, $5, $5)
              on conflict (tenant_id, app_id) do update set manifest = excluded.manifest, source = excluded.source, updated_at = excluded.updated_at
              returning *`,
@@ -49,13 +49,13 @@ export const postgresAppInstallations = ({ rows }: Database): Pick<Store, Instal
     },
     getAppInstallation: async (tenantId, appId) =>
     {
-        const [row] = await rows<InstallationRow>("select * from os.app_installation where tenant_id = $1 and app_id = $2", [tenantId, appId]);
+        const [row] = await rows<InstallationRow>("select * from apps.app_installation where tenant_id = $1 and app_id = $2", [tenantId, appId]);
 
         return row === undefined ? undefined : toInstallation(row);
     },
     // ⚠ 메모리 장부와 같은 차례가 되게 같은 때의 앱 번호는 바이트 차례(C)로 세운다
     listAppInstallations: async (tenantId) =>
-        (await rows<InstallationRow>("select * from os.app_installation where tenant_id = $1 order by installed_at, app_id collate \"C\"", [tenantId])).map(toInstallation),
+        (await rows<InstallationRow>("select * from apps.app_installation where tenant_id = $1 order by installed_at, app_id collate \"C\"", [tenantId])).map(toInstallation),
     deleteAppInstallation: async (tenantId, appId) =>
-        (await rows<{ app_id: string }>("delete from os.app_installation where tenant_id = $1 and app_id = $2 returning app_id", [tenantId, appId])).length > 0,
+        (await rows<{ app_id: string }>("delete from apps.app_installation where tenant_id = $1 and app_id = $2 returning app_id", [tenantId, appId])).length > 0,
 });

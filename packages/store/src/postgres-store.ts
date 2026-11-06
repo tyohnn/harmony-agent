@@ -140,7 +140,7 @@ export const postgresStore = (connectionString: string): PostgresStore =>
 
     const agentOf = async (tenantId: string, id: string): Promise<Agent | undefined> =>
     {
-        const [row] = await rows<AgentRow>(`select ${AGENT_COLUMNS} from os.agent a join os.agent_version v on v.agent_id = a.id and v.version = a.version where a.tenant_id = $1 and a.id = $2`, [tenantId, id]);
+        const [row] = await rows<AgentRow>(`select ${AGENT_COLUMNS} from agents.agent a join agents.agent_version v on v.agent_id = a.id and v.version = a.version where a.tenant_id = $1 and a.id = $2`, [tenantId, id]);
 
         return row === undefined ? undefined : toAgent(row);
     };
@@ -150,13 +150,13 @@ export const postgresStore = (connectionString: string): PostgresStore =>
         close: () => pool.end(),
         ensureTenant: async (tenant) =>
         {
-            await rows("insert into os.tenant (id, name) values ($1, $2) on conflict (id) do update set name = excluded.name", [tenant.id, tenant.name]);
+            await rows("insert into org.tenant (id, name) values ($1, $2) on conflict (id) do update set name = excluded.name", [tenant.id, tenant.name]);
         },
 
         createSession: async (session) =>
         {
             const [row] = await rows<SessionRow>(
-                `insert into os.session (id, tenant_id, header, title, pinned, project_id, instance_id, agent_id, agent_version, thread_id, environment_id, opened_by, created_at, updated_at)
+                `insert into sessions.session (id, tenant_id, header, title, pinned, project_id, instance_id, agent_id, agent_version, thread_id, environment_id, opened_by, created_at, updated_at)
                  values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $11, $12, $13, $10, $10) returning *`,
                 [
                     session.id,
@@ -184,13 +184,13 @@ export const postgresStore = (connectionString: string): PostgresStore =>
         },
         getSession: async (tenantId, id) =>
         {
-            const [row] = await rows<SessionRow>("select * from os.session where tenant_id = $1 and id = $2", [tenantId, id]);
+            const [row] = await rows<SessionRow>("select * from sessions.session where tenant_id = $1 and id = $2", [tenantId, id]);
 
             return row === undefined ? undefined : toSession(row);
         },
         listSessions: async (tenantId, filter = {}) =>
             (await rows<SessionRow>(
-                `select * from os.session where tenant_id = $1 and archived = $2
+                `select * from sessions.session where tenant_id = $1 and archived = $2
                    and ($3::uuid is null or project_id = $3) and ($4::uuid is null or instance_id = $4)
                    and ($5::uuid[] is null or thread_id = any($5))
                  order by updated_at desc`,
@@ -199,23 +199,23 @@ export const postgresStore = (connectionString: string): PostgresStore =>
         updateSession: async (tenantId, id, patch, now) =>
         {
             const [row] = await rows<SessionRow>(
-                `update os.session set title = coalesce($3, title), archived = coalesce($4, archived), pinned = coalesce($5, pinned), updated_at = $6
+                `update sessions.session set title = coalesce($3, title), archived = coalesce($4, archived), pinned = coalesce($5, pinned), updated_at = $6
                  where tenant_id = $1 and id = $2 returning *`,
                 [tenantId, id, patch.title ?? null, patch.archived ?? null, patch.pinned ?? null, now],
             );
 
             return row === undefined ? undefined : toSession(row);
         },
-        deleteSession: async (tenantId, id) => (await rows<{ id: string }>("delete from os.session where tenant_id = $1 and id = $2 returning id", [tenantId, id])).length > 0,
+        deleteSession: async (tenantId, id) => (await rows<{ id: string }>("delete from sessions.session where tenant_id = $1 and id = $2 returning id", [tenantId, id])).length > 0,
         appendEvent: async (sessionId, entry, now) =>
         {
             await rows(
-                `with target as (update os.session set updated_at = $3 where id = $1 returning id, tenant_id)
-                 insert into os.session_event (session_id, tenant_id, entry) select id, tenant_id, $2 from target`,
+                `with target as (update sessions.session set updated_at = $3 where id = $1 returning id, tenant_id)
+                 insert into sessions.session_event (session_id, tenant_id, entry) select id, tenant_id, $2 from target`,
                 [sessionId, JSON.stringify(entry), now],
             );
         },
-        readEvents: async (sessionId) => (await rows<{ entry: RecordingEntry }>("select entry from os.session_event where session_id = $1 order by seq", [sessionId])).map((row) => row.entry),
+        readEvents: async (sessionId) => (await rows<{ entry: RecordingEntry }>("select entry from sessions.session_event where session_id = $1 order by seq", [sessionId])).map((row) => row.entry),
 
         ...postgresProjects(db),
         ...postgresTeams(db),
@@ -226,15 +226,15 @@ export const postgresStore = (connectionString: string): PostgresStore =>
 
         createAgent: async (tenantId, agent) => transaction(async (client) =>
         {
-            await client.query("insert into os.agent (id, tenant_id, version, created_at, updated_at) values ($1, $2, 1, $3, $3)", [agent.id, tenantId, agent.now]);
-            await client.query("insert into os.agent_version (agent_id, tenant_id, version, config, created_at) values ($1, $2, 1, $3, $4)", [agent.id, tenantId, JSON.stringify(agent.config), agent.now]);
+            await client.query("insert into agents.agent (id, tenant_id, version, created_at, updated_at) values ($1, $2, 1, $3, $3)", [agent.id, tenantId, agent.now]);
+            await client.query("insert into agents.agent_version (agent_id, tenant_id, version, config, created_at) values ($1, $2, 1, $3, $4)", [agent.id, tenantId, JSON.stringify(agent.config), agent.now]);
 
             return { id: agent.id, tenantId, version: 1, config: agent.config, createdAt: agent.now, updatedAt: agent.now, archived: false };
         }),
         updateAgent: async (tenantId, id, config, now, expectedVersion) => transaction(async (client) =>
         {
             const current = (await client.query<AgentRow>(
-                `select ${AGENT_COLUMNS} from os.agent a join os.agent_version v on v.agent_id = a.id and v.version = a.version where a.tenant_id = $1 and a.id = $2 for update of a`,
+                `select ${AGENT_COLUMNS} from agents.agent a join agents.agent_version v on v.agent_id = a.id and v.version = a.version where a.tenant_id = $1 and a.id = $2 for update of a`,
                 [tenantId, id],
             )).rows[0];
 
@@ -255,22 +255,22 @@ export const postgresStore = (connectionString: string): PostgresStore =>
                 return toAgent(current);
             }
 
-            await client.query("insert into os.agent_version (agent_id, tenant_id, version, config, created_at) values ($1, $2, $3, $4, $5)", [id, tenantId, outcome.version, JSON.stringify(config), now]);
-            await client.query("update os.agent set version = $3, updated_at = $4 where tenant_id = $1 and id = $2", [tenantId, id, outcome.version, now]);
+            await client.query("insert into agents.agent_version (agent_id, tenant_id, version, config, created_at) values ($1, $2, $3, $4, $5)", [id, tenantId, outcome.version, JSON.stringify(config), now]);
+            await client.query("update agents.agent set version = $3, updated_at = $4 where tenant_id = $1 and id = $2", [tenantId, id, outcome.version, now]);
 
             return { ...toAgent(current), version: outcome.version, config, updatedAt: now };
         }),
         getAgent: agentOf,
         getAgentVersion: async (tenantId, id, version) =>
         {
-            const [row] = await rows<VersionRow>("select agent_id, version, config, created_at from os.agent_version where tenant_id = $1 and agent_id = $2 and version = $3", [tenantId, id, version]);
+            const [row] = await rows<VersionRow>("select agent_id, version, config, created_at from agents.agent_version where tenant_id = $1 and agent_id = $2 and version = $3", [tenantId, id, version]);
 
             return row === undefined ? undefined : toVersion(row);
         },
         listAgents: async (tenantId) =>
-            (await rows<AgentRow>(`select ${AGENT_COLUMNS} from os.agent a join os.agent_version v on v.agent_id = a.id and v.version = a.version where a.tenant_id = $1 order by a.created_at`, [tenantId])).map(toAgent),
+            (await rows<AgentRow>(`select ${AGENT_COLUMNS} from agents.agent a join agents.agent_version v on v.agent_id = a.id and v.version = a.version where a.tenant_id = $1 order by a.created_at`, [tenantId])).map(toAgent),
         listAgentVersions: async (tenantId, id) =>
-            (await rows<VersionRow>("select agent_id, version, config, created_at from os.agent_version where tenant_id = $1 and agent_id = $2 order by version", [tenantId, id])).map(toVersion),
+            (await rows<VersionRow>("select agent_id, version, config, created_at from agents.agent_version where tenant_id = $1 and agent_id = $2 order by version", [tenantId, id])).map(toVersion),
 
         ...postgresInstances(db),
         ...postgresAppSubscriptions(db),
@@ -284,7 +284,7 @@ export const postgresStore = (connectionString: string): PostgresStore =>
 
         createMemoryStore: async (tenantId, memory) =>
         {
-            const [row] = await rows<MemoryStoreRow>("insert into os.memory_store (id, tenant_id, name, description, created_at) values ($1, $2, $3, $4, $5) returning *", [memory.id, tenantId, memory.name, memory.description ?? null, memory.createdAt]);
+            const [row] = await rows<MemoryStoreRow>("insert into agents.memory_store (id, tenant_id, name, description, created_at) values ($1, $2, $3, $4, $5) returning *", [memory.id, tenantId, memory.name, memory.description ?? null, memory.createdAt]);
 
             if (row === undefined)
             {
@@ -295,18 +295,18 @@ export const postgresStore = (connectionString: string): PostgresStore =>
         },
         getMemoryStore: async (tenantId, id) =>
         {
-            const [row] = await rows<MemoryStoreRow>("select * from os.memory_store where tenant_id = $1 and id = $2", [tenantId, id]);
+            const [row] = await rows<MemoryStoreRow>("select * from agents.memory_store where tenant_id = $1 and id = $2", [tenantId, id]);
 
             return row === undefined ? undefined : toMemoryStore(row);
         },
         listMemories: async (tenantId, storeId, scope) =>
             (await rows<MemoryRow>(
-                "select store_id, scope, path, content, updated_at from os.memory where tenant_id = $1 and store_id = $2 and ($3::text is null or scope = $3) order by scope, path",
+                "select store_id, scope, path, content, updated_at from agents.memory where tenant_id = $1 and store_id = $2 and ($3::text is null or scope = $3) order by scope, path",
                 [tenantId, storeId, scope ?? null],
             )).map(toMemory),
         writeMemory: async (tenantId, storeId, change) => transaction(async (client) =>
         {
-            const owned = (await client.query<{ id: string }>("select id from os.memory_store where tenant_id = $1 and id = $2 for update", [tenantId, storeId])).rows[0];
+            const owned = (await client.query<{ id: string }>("select id from agents.memory_store where tenant_id = $1 and id = $2 for update", [tenantId, storeId])).rows[0];
 
             if (owned === undefined)
             {
@@ -314,7 +314,7 @@ export const postgresStore = (connectionString: string): PostgresStore =>
             }
 
             const scope = change.scope ?? ORG_MEMORY;
-            const before = (await client.query<{ content: string }>("select content from os.memory where store_id = $1 and scope = $2 and path = $3", [storeId, scope, change.path])).rows[0];
+            const before = (await client.query<{ content: string }>("select content from agents.memory where store_id = $1 and scope = $2 and path = $3", [storeId, scope, change.path])).rows[0];
 
             if ((before === undefined && change.content === null) || before?.content === change.content)
             {
@@ -323,12 +323,12 @@ export const postgresStore = (connectionString: string): PostgresStore =>
 
             if (change.content === null)
             {
-                await client.query("delete from os.memory where store_id = $1 and scope = $2 and path = $3", [storeId, scope, change.path]);
+                await client.query("delete from agents.memory where store_id = $1 and scope = $2 and path = $3", [storeId, scope, change.path]);
             }
             else
             {
                 await client.query(
-                    `insert into os.memory (store_id, tenant_id, scope, path, content, updated_at) values ($1, $2, $3, $4, $5, $6)
+                    `insert into agents.memory (store_id, tenant_id, scope, path, content, updated_at) values ($1, $2, $3, $4, $5, $6)
                      on conflict (store_id, scope, path) do update set content = excluded.content, updated_at = excluded.updated_at`,
                     [storeId, tenantId, scope, change.path, change.content, change.now],
                 );
@@ -336,7 +336,7 @@ export const postgresStore = (connectionString: string): PostgresStore =>
 
             const operation: MemoryVersion["operation"] = change.content === null ? "deleted" : before === undefined ? "created" : "modified";
             const row = (await client.query<MemoryVersionRow>(
-                "insert into os.memory_version (id, store_id, tenant_id, scope, path, operation, content, actor, created_at) values ($1, $2, $3, $4, $5, $6, $7, $8, $9) returning *",
+                "insert into agents.memory_version (id, store_id, tenant_id, scope, path, operation, content, actor, created_at) values ($1, $2, $3, $4, $5, $6, $7, $8, $9) returning *",
                 [change.id, storeId, tenantId, scope, change.path, operation, change.content, JSON.stringify(change.actor), change.now],
             )).rows[0];
 
@@ -344,7 +344,7 @@ export const postgresStore = (connectionString: string): PostgresStore =>
         }),
         memoryVersions: async (tenantId, storeId, path, scope) =>
             (await rows<MemoryVersionRow>(
-                "select * from os.memory_version where tenant_id = $1 and store_id = $2 and ($3::text is null or path = $3) and ($4::text is null or scope = $4) order by seq",
+                "select * from agents.memory_version where tenant_id = $1 and store_id = $2 and ($3::text is null or path = $3) and ($4::text is null or scope = $4) order by seq",
                 [tenantId, storeId, path ?? null, scope ?? null],
             )).map(toMemoryVersion),
     };

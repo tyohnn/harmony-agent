@@ -5,10 +5,10 @@
 | 파일 | 맡는 것 |
 |---|---|
 | `file-store.ts` | 파일 장부. DB 없이 도는 개발용이다. 상태는 `ledger.json`, 사건은 `events/<세션>.jsonl` 에 둔다. 바이트 저장소 전의 드라이브(글을 든 파일 · 판)는 옮기기 전의 몸으로 읽고 (공간, 경로)의 해시로 파일 번호를 짓는다. 창과 콘솔이 같은 폴더를 쓰므로 부를 때마다 남이 바꿨는지(inode · 크기 · 시각) 보고 다시 읽으며, 상태는 옆 파일에 다 쓴 뒤 이름을 바꿔 쓴다 |
-| `postgres-store.ts` | Postgres 장부(Supabase 의 `os` 스키마). RLS 는 모두 거절이라 이 서버만 읽고, 모든 질의가 `tenant_id` 로 좁힌다 |
+| `postgres-store.ts` | Postgres 장부(Supabase 의 도메인별 스키마). RLS 는 모두 거절이라 이 서버만 읽고, 모든 질의가 `tenant_id` 로 좁힌다 |
 | `postgres-db.ts` | 풀 도구(`rows` · `transaction` · `iso`)와 사람이나 배포를 가리키는 두 칸(`user_id` · `instance_id`)의 변환 |
 | `postgres-projects.ts` · `postgres-teams.ts` · `postgres-drive.ts` | 표의 묶음. 프로젝트와 그 참여, 조직의 사람과 팀(팀 · 프로젝트의 목적 칸은 `20261106000700`, `null` 은 아직 적은 적이 없는 것), 드라이브의 공간 · 파일 · 판(바이트 대신 자리 · 파일 번호, `20261105970000`. 옮기기 전의 줄은 글을 들고, 판의 줄은 「글 → 자리」만 고친다) |
-| `postgres-drive-shares.ts` | 드라이브 파일의 공유(`os.drive_share`, `20261105990000`). 외래 키 (file_id, tenant_id, space_id)가 주인 공간의 지금 파일을 가리켜 파일을 지우면 공유도 빠지고, 공유받는 공간 · 팀 · 프로젝트를 지워도 함께 지워진다. 다시 공유하면 유일 제약에 걸려 권한 · 공유한 사람 · 바꾼 때만 바꾼다. 읽는 질의는 지금 파일과 두 공간을 이어 경로와 범위를 싣는다 |
+| `postgres-drive-shares.ts` | 드라이브 파일의 공유(`collab.drive_share`, `20261105990000`). 외래 키 (file_id, tenant_id, space_id)가 주인 공간의 지금 파일을 가리켜 파일을 지우면 공유도 빠지고, 공유받는 공간 · 팀 · 프로젝트를 지워도 함께 지워진다. 다시 공유하면 유일 제약에 걸려 권한 · 공유한 사람 · 바꾼 때만 바꾼다. 읽는 질의는 지금 파일과 두 공간을 이어 경로와 범위를 싣는다 |
 | `bytes-local.ts` · `bytes-supabase.ts` · `bytes-choose.ts` | 바이트 저장소의 어댑터 둘(파일 시스템 · Supabase Storage REST, 서버 열쇠는 `sb_secret_` 면 `apikey` 머리에만)과 고르기(`chooseByteStore`: `DRIVE_BYTES` · `SUPABASE_URL` · `SUPABASE_SECRET_KEY` · `DRIVE_BUCKET`, Vercel 에서는 로컬을 켜지 않고 프로덕션은 적어야 켠다, 고르지 못하면 닫힌 저장소) |
 | `postgres-templates.ts` | 팀 템플릿과 그 버전(덧붙이기만 한다), 팀이 도는 템플릿. 승인자와 팀원의 배포는 jsonb 라 그 테넌트의 사람 · 배포인지는 적는 질의가 지킨다 |
 | `postgres-channels.ts` | 채널 메시지(덧붙이기만 한다). 세션의 스레드 뿌리(`thread_id`)는 `postgres-store.ts` 가 읽고, (스레드, 배포)마다 세션 하나를 부분 유일 색인이 지킨다 |
@@ -16,10 +16,10 @@
 | `postgres-app-subscriptions.ts` | 앱 이벤트 구독(8b). 앱 하나 · 배포 하나에 하나라서 다시 세우면 유일 제약에 걸려 번호를 두고 칸만 바꾼다 |
 | `postgres-app-access.ts` | 앱의 동의 · 앱이 한 일(덧붙이기만 한다) · 받은편지함 · 앱의 다시 깨우기(9단계). 다시 깨우기는 `status = 'pending'` 인 행만 끝내 깨우는 쪽이 둘이어도 하나만 받는다 · 동의의 대화 공유(`share_conversations`, `20261106000500`) |
 | `postgres-app-credentials.ts` | 앱의 자격 증명 금고(7b-2). (테넌트, 앱, 주인)이 기본 키이고(`20261105990000`, 지난 줄은 `org`), 봉인한 글은 받은 그대로 적고 돌려준다. 잠금은 트랜잭션 하나의 advisory lock(`hashtextextended`, `lock_timeout` 15초)이라 함수가 여럿이어도 하나씩 들인다 · 종류(`kind`, 7c-1, 에이전트 계정 `agent` 와 주인 `agent:` 는 `20261106000800`) · 모자란 범위와 막힌 도구(`missing_scope` · `blocked_tools` jsonb, `20261106000900`, 읽을 때 모양을 확인한다) |
-| `postgres-app-installations.ts` | 설치한 앱(`os.app_installation`, `20261105900300`). (테넌트, 앱)이 기본 키이고 매니페스트는 jsonb 그대로다. 다시 설치하면 처음 설치한 때를 둔다 · 출처(`source`, 7c)도 jsonb 그대로다 |
+| `postgres-app-installations.ts` | 설치한 앱(`apps.app_installation`, `20261105900300`). (테넌트, 앱)이 기본 키이고 매니페스트는 jsonb 그대로다. 다시 설치하면 처음 설치한 때를 둔다 · 출처(`source`, 7c)도 jsonb 그대로다 |
 | `postgres-marketplace.ts` · `postgres-app-store.ts` | 앱 스토어의 전역 표(7c, `20261106000000` · `20261106000100` · `20261106000200` · `20261106000300` · `20261106000400`): 프로필 · 커넥터(정준 주소 `url_key` · 슬러그가 유일 · 로고 경로) · 스캔 · 묶음 · 판((묶음, 해시)가 유일 · 로고) · 제출 · 심사의 사건 · 목록(보일 도구). tenant_id 가 없고, 유일 제약에 걸리면 던지지 않고 메모리 장부와 같은 까닭으로 답한다 |
 | `postgres-app-evals.ts` | 평가 케이스와 평가 실행(7d-4, `20261106000600`). 묶음의 것이고 전역 표다. 실행의 결과는 jsonb 그대로 둔다 |
-| `postgres-identity.ts` | 조직을 가리지 않는 읽기(12단계): 조직 모두 · 사람의 소속 · 줄의 조직(배포 · 구독) · 로컬 어댑터의 계정(`os.local_account`). 이 파일의 질의만 `tenant_id` 로 좁히지 않고, uuid 꼴이 아닌 번호는 묻지 않는다 |
+| `postgres-identity.ts` | 조직을 가리지 않는 읽기(12단계): 조직 모두 · 사람의 소속 · 줄의 조직(배포 · 구독) · 로컬 어댑터의 계정(`org.local_account`). 이 파일의 질의만 `tenant_id` 로 좁히지 않고, uuid 꼴이 아닌 번호는 묻지 않는다 |
 | `postgres-membership.ts` | 구성원 빼기 · 역할과 초대(12c, `20261105960000`). 뺀 사람은 행을 지우지 않고 `removed_at` 을 적는다(남긴 메시지 · 끝낸 스레드가 그 행을 가리킨다). 팀원 · 프로젝트의 초대를 지우고 진행 담당을 비우는 일까지 트랜잭션 하나다. 초대의 받기 · 취소는 `accepted_at is null` 인 행만 고치고, 토큰의 해시로 찾기만 조직으로 좁히지 않는다 |
 | `postgres-environments.ts` | 환경과 배포의 컴퓨터(13단계). 기본 환경은 부분 유일 색인이 조직마다 하나로 지키고, 지우기는 환경 행을 잡고 가리키는 배포 · 세션을 센다. 컴퓨터는 배포마다 한 줄이고 `environment_id` 는 외래 키가 아니라 뜬 환경의 기록이다 |
 
@@ -28,5 +28,5 @@
 - ⚠ Postgres 계약 · RLS(모두 거절) · 덧붙이기 전용 표의 테스트는 `DATABASE_URL` 이 있을 때만 돈다(turbo 에는 `turbo.json` 의 `env` 로 넘긴다). 로컬 클러스터는 `scripts/db-local.sh` 가
   띄우고 주소를 찍는다. 그 테스트는 테넌트를 통째로 비우므로 다른 일에 쓰는 DB 를 가리키지 않는다.
 - ⚠ 표를 바꾸면 `supabase/migrations/` 에 새 파일을 더한다. 지난 마이그레이션은 고치지 않는다.
-- ⚠ 「조직의 사람」을 묻는 질의는 뺀 사람(`os.member.removed_at`)을 세지 않는다(`IN_TENANT` · 명부 · 소속). `os.member` 를 새로 읽는 질의를 더하면 같은 조건을 건다(12c).
+- ⚠ 「조직의 사람」을 묻는 질의는 뺀 사람(`org.member.removed_at`)을 세지 않는다(`IN_TENANT` · 명부 · 소속). `org.member` 를 새로 읽는 질의를 더하면 같은 조건을 건다(12c).
 - ⚠ 기억의 기본 키는 (저장소, 범위, 경로)다(12b, `20261105900200_channel_access.sql`). 범위 없이 쌓인 지난 기억은 칸의 기본값(`org`)으로 조직 공개가 됐다.

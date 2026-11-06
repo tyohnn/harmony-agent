@@ -9,7 +9,7 @@ import { iso, type Database } from "./postgres-db";
  *
  * ⚠ 모든 질의가 tenant_id 로 좁힌다. RLS 는 모두 거절이라 누가 무엇을 보는지는 여기서 정한다.
  * ⚠ 다시 깨우기를 끝내는 질의는 `status = 'pending'` 인 행만 고친다. 깨우는 쪽이 둘이어도 먼저 고친 쪽만 행을 받는다.
- * ⚠ 앱이 한 일은 덧붙이기만 한다(`os.append_only`). 최근 것이 앞이라 `seq desc` 로 읽는다.
+ * ⚠ 앱이 한 일은 덧붙이기만 한다(`org.append_only`). 최근 것이 앞이라 `seq desc` 로 읽는다.
  */
 interface GrantRow
 {
@@ -112,9 +112,9 @@ export const postgresAppAccess = ({ rows }: Database): Pick<Store, AccessMethods
     saveAppGrant: async (tenantId, grant) =>
     {
         const [row] = await rows<GrantRow>(
-            `insert into os.app_grant (tenant_id, app_id, permissions, share_conversations, granted_at, updated_at) values ($1, $2, $3, coalesce($5, false), $4, $4)
+            `insert into apps.app_grant (tenant_id, app_id, permissions, share_conversations, granted_at, updated_at) values ($1, $2, $3, coalesce($5, false), $4, $4)
              on conflict (tenant_id, app_id) do update set permissions = excluded.permissions, updated_at = excluded.updated_at,
-                 share_conversations = coalesce($5, os.app_grant.share_conversations)
+                 share_conversations = coalesce($5, apps.app_grant.share_conversations)
              returning *`,
             [tenantId, grant.appId, [...grant.permissions], grant.now, grant.shareConversations ?? null],
         );
@@ -128,18 +128,18 @@ export const postgresAppAccess = ({ rows }: Database): Pick<Store, AccessMethods
     },
     getAppGrant: async (tenantId, appId) =>
     {
-        const [row] = await rows<GrantRow>("select * from os.app_grant where tenant_id = $1 and app_id = $2", [tenantId, appId]);
+        const [row] = await rows<GrantRow>("select * from apps.app_grant where tenant_id = $1 and app_id = $2", [tenantId, appId]);
 
         return row === undefined ? undefined : toGrant(row);
     },
-    listAppGrants: async (tenantId) => (await rows<GrantRow>("select * from os.app_grant where tenant_id = $1 order by app_id", [tenantId])).map(toGrant),
+    listAppGrants: async (tenantId) => (await rows<GrantRow>("select * from apps.app_grant where tenant_id = $1 order by app_id", [tenantId])).map(toGrant),
     deleteAppGrant: async (tenantId, appId) =>
-        (await rows<{ app_id: string }>("delete from os.app_grant where tenant_id = $1 and app_id = $2 returning app_id", [tenantId, appId])).length > 0,
+        (await rows<{ app_id: string }>("delete from apps.app_grant where tenant_id = $1 and app_id = $2 returning app_id", [tenantId, appId])).length > 0,
 
     recordAppCall: async (tenantId, call) =>
     {
         const [row] = await rows<CallRow>(
-            `insert into os.app_call (id, tenant_id, app_id, api, status, permission, session_id, deployment_id, detail, at)
+            `insert into apps.app_call (id, tenant_id, app_id, api, status, permission, session_id, deployment_id, detail, at)
              values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) returning *`,
             [call.id, tenantId, call.appId, call.api, call.status, call.permission ?? null, call.sessionId ?? null, call.deploymentId ?? null, call.detail === undefined ? null : JSON.stringify(call.detail), call.at],
         );
@@ -153,7 +153,7 @@ export const postgresAppAccess = ({ rows }: Database): Pick<Store, AccessMethods
     },
     listAppCalls: async (tenantId, filter = {}) =>
         (await rows<CallRow>(
-            `select * from os.app_call
+            `select * from apps.app_call
              where tenant_id = $1 and ($2::text is null or app_id = $2) and ($3::uuid is null or session_id = $3) and ($4::text is null or api = $4)
              order by seq desc limit $5`,
             [tenantId, filter.appId ?? null, filter.sessionId ?? null, filter.api ?? null, filter.limit ?? null],
@@ -162,8 +162,8 @@ export const postgresAppAccess = ({ rows }: Database): Pick<Store, AccessMethods
     scheduleAppWake: async (tenantId, wake) =>
     {
         const [row] = await rows<WakeRow>(
-            `insert into os.app_wake (id, tenant_id, app_id, app_name, deployment_id, session_id, at, note, created_at)
-             select $1, $2, $3, $4, $5, $6, $7, $8, $9 where exists (select 1 from os.instance where tenant_id = $2 and id = $5)
+            `insert into apps.app_wake (id, tenant_id, app_id, app_name, deployment_id, session_id, at, note, created_at)
+             select $1, $2, $3, $4, $5, $6, $7, $8, $9 where exists (select 1 from agents.instance where tenant_id = $2 and id = $5)
              returning *`,
             [wake.id, tenantId, wake.appId, wake.appName, wake.deploymentId, wake.sessionId ?? null, wake.at, wake.note ?? null, wake.createdAt],
         );
@@ -171,11 +171,11 @@ export const postgresAppAccess = ({ rows }: Database): Pick<Store, AccessMethods
         return row === undefined ? undefined : toWake(row);
     },
     dueAppWakes: async (tenantId, now) =>
-        (await rows<WakeRow>("select * from os.app_wake where tenant_id = $1 and status = 'pending' and at <= $2 order by at, id", [tenantId, now])).map(toWake),
+        (await rows<WakeRow>("select * from apps.app_wake where tenant_id = $1 and status = 'pending' and at <= $2 order by at, id", [tenantId, now])).map(toWake),
     settleAppWake: async (tenantId, id, settled) =>
     {
         const [row] = await rows<WakeRow>(
-            "update os.app_wake set status = $3, run_id = $4, settled_at = $5 where tenant_id = $1 and id = $2 and status = 'pending' returning *",
+            "update apps.app_wake set status = $3, run_id = $4, settled_at = $5 where tenant_id = $1 and id = $2 and status = 'pending' returning *",
             [tenantId, id, settled.status, settled.runId ?? null, settled.now],
         );
 
@@ -183,14 +183,14 @@ export const postgresAppAccess = ({ rows }: Database): Pick<Store, AccessMethods
     },
     listAppWakes: async (tenantId, filter = {}) =>
         (await rows<WakeRow>(
-            "select * from os.app_wake where tenant_id = $1 and ($2::uuid is null or deployment_id = $2) and ($3::text is null or app_id = $3) order by at, id",
+            "select * from apps.app_wake where tenant_id = $1 and ($2::uuid is null or deployment_id = $2) and ($3::text is null or app_id = $3) order by at, id",
             [tenantId, filter.deploymentId ?? null, filter.appId ?? null],
         )).map(toWake),
 
     addNotification: async (tenantId, notification) =>
     {
         const [row] = await rows<NotificationRow>(
-            "insert into os.notification (id, tenant_id, title, body, source, created_at) values ($1, $2, $3, $4, $5, $6) returning *",
+            "insert into collab.notification (id, tenant_id, title, body, source, created_at) values ($1, $2, $3, $4, $5, $6) returning *",
             [notification.id, tenantId, notification.title, notification.body ?? null, JSON.stringify(notification.source), notification.createdAt],
         );
 
@@ -203,13 +203,13 @@ export const postgresAppAccess = ({ rows }: Database): Pick<Store, AccessMethods
     },
     listNotifications: async (tenantId, filter = {}) =>
         (await rows<NotificationRow>(
-            "select * from os.notification where tenant_id = $1 and (not $2 or read_at is null) order by created_at desc, seq desc limit $3",
+            "select * from collab.notification where tenant_id = $1 and (not $2 or read_at is null) order by created_at desc, seq desc limit $3",
             [tenantId, filter.unread === true, filter.limit ?? null],
         )).map(toNotification),
     markNotificationRead: async (tenantId, id, now) =>
     {
         const [row] = await rows<NotificationRow>(
-            "update os.notification set read_at = coalesce(read_at, $3) where tenant_id = $1 and id = $2 returning *",
+            "update collab.notification set read_at = coalesce(read_at, $3) where tenant_id = $1 and id = $2 returning *",
             [tenantId, id, now],
         );
 
