@@ -19,6 +19,7 @@ test("스토어의 커넥터 탭에 기본 카탈로그가 서고, 노션을 설
 
     await expect(notion).toContainText("노션");
     await expect(page.getByRole("list", { name: "커넥터" }).locator('[data-connector="supabase"]')).toContainText("로그인 · API 키");
+    await page.screenshot({ path: test.info().outputPath("store-connectors.png") });
 
     await notion.getByRole("link").click();
     await expect(page.getByRole("heading", { name: "노션" })).toBeVisible();

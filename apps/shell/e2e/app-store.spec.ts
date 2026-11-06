@@ -76,6 +76,7 @@ test("개발자가 묶음을 올려 내고, 심사자가 승인해 게시하면,
     await expect(page.locator('[data-slot="submission-status"]')).toHaveText("심사 대기");
     await expect(page.getByRole("list", { name: "심사 기록" }).locator('[data-event="agent-note"]')).toContainText("첫 판이에요.");
     await expect(page.locator('[data-slot="review-account"]')).toHaveText("review@example.com / 시험용");
+    await page.screenshot({ path: test.info().outputPath("app-store-submission.png"), fullPage: true });
 
     const submission = page.url();
 
@@ -93,6 +94,7 @@ test("개발자가 묶음을 올려 내고, 심사자가 승인해 게시하면,
     const listed = page.getByRole("list", { name: "앱" }).locator(`[data-store-app="${appId}"]`);
 
     await expect(listed).toContainText("할 일 카드 스토어판");
+    await page.screenshot({ path: test.info().outputPath("app-store-apps.png") });
     await listed.getByRole("link").click();
     await expect(page.getByRole("region", { name: "스킬" })).toContainText("tidy");
     await page.getByRole("button", { name: "조직에 설치" }).click();
