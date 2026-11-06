@@ -1,3 +1,4 @@
+import { audienceSeesChannel } from "./audience";
 import { clipTokens, roughTokens, SUMMARY_TOKEN_LIMIT } from "./channel-memory";
 import { validDrivePath, type SpaceScope } from "./drive";
 import { isTeamMember, sameActor, type Roster } from "./team";
@@ -168,7 +169,9 @@ export const memoryPlaces = (audience: Audience, roster: Roster, instanceId: str
 
             const project = roster.projects.find((each) => each.id === channel.projectId);
             const teams = (project?.teamIds ?? [])
-                .filter((teamId) => roster.teams.some((team) => team.id === teamId && isTeamMember(team, { type: "instance", instanceId })))
+                // ⚠ 청중이 볼 수 없는 팀(공개 프로젝트에 참여한 비공개 팀)은 자리를 빈 자리로도 싣지 않는다(보안 리뷰 2026-11-06). 자리의 경로에
+                //    팀 이름이 들어 있어 브리핑만으로 숨은 팀의 이름이 새기 때문이다
+                .filter((teamId) => roster.teams.some((team) => team.id === teamId && isTeamMember(team, { type: "instance", instanceId })) && audienceSeesChannel(audience, { kind: "team", teamId }, roster))
                 .map(teamPlace)
                 .filter((place) => place !== undefined);
 

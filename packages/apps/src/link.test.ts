@@ -2,6 +2,19 @@ import { describe, expect, it } from "vitest";
 
 import { chooseOpener, isLinkFile, LINK_MEDIA_TYPE, linkFileName, linkOpenersFor, linkPreferenceKey, linkText, matchesOpenPattern, readLink, validOpenPattern } from "./link";
 
+describe("링크 패턴의 경로 맞추기", () =>
+{
+    it("`*` 가 겹친 패턴과 끝이 어긋난 긴 경로도 되짚기 폭발 없이 곧 답한다", () =>
+    {
+        const started = performance.now();
+
+        expect(matchesOpenPattern(`https://www.notion.so/${"*a".repeat(8)}*b`, `https://www.notion.so/${"a".repeat(2000)}`)).toBe(false);
+        expect(performance.now() - started).toBeLessThan(200);
+        expect(matchesOpenPattern("https://www.notion.so/*/x*y", "https://www.notion.so/page/xzzy")).toBe(true);
+        expect(matchesOpenPattern("https://www.notion.so/a.b", "https://www.notion.so/aXb")).toBe(false);
+    });
+});
+
 describe("드라이브의 링크 파일", () =>
 {
     it("링크 파일의 내용은 { url, title? } JSON 이고 http · https 주소만 받는다", () =>
@@ -72,6 +85,8 @@ describe("앱이 열 수 있는 주소의 패턴", () =>
         expect(validOpenPattern("https://*.notion.site/*")).toBe(true);
         expect(validOpenPattern("http://127.0.0.1:3820/cards/*")).toBe(true);
         expect(validOpenPattern("https://www.notion.so")).toBe(false);
+        expect(validOpenPattern(`https://www.notion.so/${"a*".repeat(9)}`)).toBe(false);
+        expect(validOpenPattern(`https://www.notion.so/${"a".repeat(600)}`)).toBe(false);
         expect(validOpenPattern("*://www.notion.so/*")).toBe(false);
         expect(validOpenPattern("https://*/*")).toBe(false);
         expect(validOpenPattern("https://www.*.so/*")).toBe(false);
@@ -133,9 +148,12 @@ describe("링크를 열 앱 고르기", () =>
         expect(linkOpenersFor([{ id: "plain", name: "평범한 앱", permissions: ["drive.open"] }], "https://www.notion.so/plan")).toEqual([]);
     });
 
-    it("열 수 있는 앱이 하나면 고르지 않고 그 앱으로 연다", () =>
+    it("열 수 있는 앱이 하나여도 그 사람이 고르기 전에는 열지 않는다(남이 설치한 앱에 주소가 가지 않게)", () =>
     {
-        expect(chooseOpener([{ appId: "notion", name: "노션", tool: "open_page" }], undefined)).toEqual({ kind: "open", opener: { appId: "notion", name: "노션", tool: "open_page" }, remembered: false });
+        const only = [{ appId: "notion", name: "노션", tool: "open_page" }];
+
+        expect(chooseOpener(only, undefined)).toEqual({ kind: "choose", openers: only });
+        expect(chooseOpener(only, "notion")).toEqual({ kind: "open", opener: only[0], remembered: true });
     });
 
     it("열 수 있는 앱이 여럿이면 처음에는 고르게 하고, 기억한 앱이 그 가운데 있으면 고르지 않고 연다", () =>

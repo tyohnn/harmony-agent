@@ -145,10 +145,15 @@ describe("드라이브의 링크 열기", () =>
         expect(calls.length).toBe(before);
     });
 
-    it("열 수 있는 앱이 하나면 고르지 않고 그 앱의 도구를 { url } 로 불러 화면의 틀 · 넣은 값 · 답을 돌려준다", async () =>
+    it("열 수 있는 앱이 하나여도 처음에는 고르게 하고(보안 리뷰 2026-11-06), 고르면 그 앱의 도구를 { url } 로 불러 화면의 틀 · 넣은 값 · 답을 돌려준다", async () =>
     {
         const path = await saveLink("혼자", "https://solo.example/board");
-        const opened = await openDriveLink(org, path, {}, config);
+        const before = calls.length;
+
+        expect(await openDriveLink(org, path, {}, config)).toMatchObject({ kind: "choose", openers: [{ appId: "solo" }] });
+        expect(calls.length).toBe(before);
+
+        const opened = await openDriveLink(org, path, { appId: "solo" }, config);
 
         expect(opened).toMatchObject({
             kind: "opened",
@@ -194,15 +199,15 @@ describe("드라이브의 링크 열기", () =>
         expect(await openDriveLink(org, path, {}, config)).toMatchObject({ kind: "choose" });
     });
 
-    it("기억한 앱의 「드라이브 링크 열기」 동의를 거두면 다음 열기부터 그 앱은 빠지고, 남은 앱이 하나면 그 앱으로 연다", async () =>
+    it("기억한 앱의 「드라이브 링크 열기」 동의를 거두면 다음 열기부터 그 앱은 빠지고, 남은 앱이 하나여도 다시 고르게 한다", async () =>
     {
         const path = await saveLink("거두기", "https://notes.docs.example/a");
 
         await openDriveLink(org, path, { appId: "docs-b", remember: true }, config);
         await setAppGrant("docs-b", [], config);
 
-        expect(await openDriveLink(org, path, {}, config)).toMatchObject({ kind: "opened", opener: { appId: "docs-a" }, remembered: false });
-        expect(await openDriveLink(org, path, { appId: "docs-b" }, config)).toMatchObject({ kind: "opened", opener: { appId: "docs-a" } });
+        expect(await openDriveLink(org, path, {}, config)).toMatchObject({ kind: "choose", openers: [{ appId: "docs-a" }] });
+        expect(await openDriveLink(org, path, { appId: "docs-b" }, config)).toMatchObject({ kind: "choose", openers: [{ appId: "docs-a" }] });
 
         await setAppGrant("docs-b", ["drive.open"], config);
     });
@@ -213,13 +218,13 @@ describe("드라이브의 링크 열기", () =>
 
         const before = calls.length;
 
-        expect(await openDriveLink(org, await saveLink("쓰는 링크", "https://writer.example/x"), {}, config)).toMatchObject({ kind: "failed", reason: "not-read-only" });
+        expect(await openDriveLink(org, await saveLink("쓰는 링크", "https://writer.example/x"), { appId: "writer" }, config)).toMatchObject({ kind: "failed", reason: "not-read-only" });
         expect(calls.length).toBe(before);
     });
 
     it("고른 도구에 화면이 없으면 열지 못했다고 답한다", async () =>
     {
-        expect(await openDriveLink(org, await saveLink("화면 없음", "https://plain.example/x"), {}, config)).toMatchObject({ kind: "failed", reason: "no-widget" });
+        expect(await openDriveLink(org, await saveLink("화면 없음", "https://plain.example/x"), { appId: "no-view" }, config)).toMatchObject({ kind: "failed", reason: "no-widget" });
     });
 
     it("없거나 읽지 못하는 파일은 없는 것으로, 링크가 아닌 파일은 링크가 아니라고 답한다", async () =>
@@ -273,11 +278,11 @@ describe("여는 사람의 자격", () =>
 
         await connect("org");
 
-        expect(await openDriveLink(org, path, {}, config)).toMatchObject({ kind: "connect", opener: { appId: "secure-docs" } });
+        expect(await openDriveLink(org, path, { appId: "secure-docs" }, config)).toMatchObject({ kind: "connect", opener: { appId: "secure-docs" } });
 
         await connect(`person:${LOCAL_USER.id}`);
 
-        const opened = await openDriveLink(org, path, {}, config);
+        const opened = await openDriveLink(org, path, { appId: "secure-docs" }, config);
 
         // ⚠ 시험 서버의 도구에는 화면이 없다. 연결부터 하라는 답이 아니면 그 사람의 토큰으로 도구 목록을 읽은 것이다
         expect(opened).toMatchObject({ kind: "failed", reason: "no-widget" });

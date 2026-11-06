@@ -113,8 +113,57 @@ interface Pattern
     readonly subdomains: boolean;
     readonly host: string;
     readonly port: string;
-    readonly path: RegExp;
+    /** 경로의 글로브. `*` 는 아무 글자나 몇 개든이다 */
+    readonly path: string;
 }
+
+/** 경로 글로브의 한도(보안 리뷰 2026-11-06). 맞추기는 선형에 가깝지만 매니페스트가 적을 수 있는 크기도 묶는다 */
+const PATH_PATTERN_LIMIT = 512;
+const WILDCARD_LIMIT = 8;
+
+/**
+ * 글로브(`*` 만 아는)를 정규식 없이 맞춘다. 정규식으로 옮기면 `*` 가 겹친 패턴과 끝이 어긋난 긴 경로에서 되짚기가 폭발해 서버의 일꾼을
+ * 붙잡는다(보안 리뷰 2026-11-06). 마지막 `*` 하나로만 되돌아가므로 최악에도 경로 길이 × 패턴 길이다.
+ */
+export const globMatches = (pattern: string, text: string): boolean =>
+{
+    let p = 0;
+    let t = 0;
+    let star = -1;
+    let resume = 0;
+
+    while (t < text.length)
+    {
+        if (p < pattern.length && pattern[p] === "*")
+        {
+            star = p;
+            resume = t;
+            p += 1;
+        }
+        else if (p < pattern.length && pattern[p] === text[t])
+        {
+            p += 1;
+            t += 1;
+        }
+        else if (star !== -1)
+        {
+            p = star + 1;
+            resume += 1;
+            t = resume;
+        }
+        else
+        {
+            return false;
+        }
+    }
+
+    while (p < pattern.length && pattern[p] === "*")
+    {
+        p += 1;
+    }
+
+    return p === pattern.length;
+};
 
 const DEFAULT_PORT: Readonly<Record<string, string>> = { "http:": "80", "https:": "443" };
 
@@ -134,8 +183,6 @@ const PUBLIC_SUFFIXES: ReadonlySet<string> = new Set([
 /** 와일드카드가 받을 수 있는 호스트인가. 공개 접미사 자체거나 점이 없는 호스트면 아니다 */
 const wildcardHostOk = (host: string): boolean => host.includes(".") && !PUBLIC_SUFFIXES.has(host);
 
-const escape = (value: string): string => value.replace(/[.+?^${}()|[\]\\]/g, "\\$&");
-
 const patternOf = (pattern: string): Pattern | undefined =>
 {
     const match = PATTERN.exec(pattern);
@@ -147,6 +194,11 @@ const patternOf = (pattern: string): Pattern | undefined =>
 
     const protocol = `${match[1].toLowerCase()}:`;
 
+    if (match[5].length > PATH_PATTERN_LIMIT || match[5].split("*").length - 1 > WILDCARD_LIMIT)
+    {
+        return undefined;
+    }
+
     if (match[2] !== undefined && !wildcardHostOk(match[3].toLowerCase()))
     {
         return undefined;
@@ -157,7 +209,7 @@ const patternOf = (pattern: string): Pattern | undefined =>
         subdomains: match[2] !== undefined,
         host: match[3].toLowerCase(),
         port: match[4] ?? DEFAULT_PORT[protocol] ?? "",
-        path: new RegExp(`^${match[5].split("*").map(escape).join(".*")}$`),
+        path: match[5],
     };
 };
 
@@ -179,7 +231,7 @@ export const matchesOpenPattern = (pattern: string, url: string): boolean =>
     const host = target.hostname.toLowerCase();
     const hostFits = rule.subdomains ? host.endsWith(`.${rule.host}`) : host === rule.host;
 
-    return port === rule.port && hostFits && rule.path.test(target.pathname);
+    return port === rule.port && hostFits && globMatches(rule.path, target.pathname);
 };
 
 /** 매니페스트의 `opens` 한 줄. 열 수 있는 주소의 패턴과, 주소(`{ url }`)를 받아 화면을 세우는 도구다 */
@@ -218,7 +270,7 @@ export type OpenerChoice =
     | { readonly kind: "choose"; readonly openers: ReadonlyArray<LinkOpener> }
     | { readonly kind: "none" };
 
-/** 열 앱. 기억한 앱이 열 수 있으면 그 앱, 열 수 있는 앱이 하나면 그 앱, 여럿이면 고르게 하고, 없으면 창 안에서 연다 */
+/** 열 앱. 기억한 앱이 열 수 있으면 그 앱, 아니면 하나든 여럿이든 고르게 하고, 없으면 창 안에서 연다 */
 export const chooseOpener = (openers: ReadonlyArray<LinkOpener>, remembered: string | undefined): OpenerChoice =>
 {
     const kept = openers.find((opener) => opener.appId === remembered);
@@ -228,14 +280,9 @@ export const chooseOpener = (openers: ReadonlyArray<LinkOpener>, remembered: str
         return { kind: "open", opener: kept, remembered: true };
     }
 
-    const [only, ...rest] = openers;
-
-    if (only === undefined)
-    {
-        return { kind: "none" };
-    }
-
-    return rest.length === 0 ? { kind: "open", opener: only, remembered: false } : { kind: "choose", openers };
+    // ⚠ 앱이 하나여도 그 사람이 고르기 전에는 열지 않는다(보안 리뷰 2026-11-06). 앱을 설치한 것은 다른 구성원일 수 있고, 여는 순간 주소 전체
+    //    (공유 토큰까지)가 그 앱 서버로 간다. 그 사람이 고른 앱만 사람 × 호스트로 기억한다
+    return openers.length === 0 ? { kind: "none" } : { kind: "choose", openers };
 };
 
 /** 사람이 고른 「항상 이 앱으로 열기」 한 줄. 조직 하나 · 사람 하나 · 열쇠(호스트) 하나에 하나다 */
