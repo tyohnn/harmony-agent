@@ -93,30 +93,35 @@ const returned = (call: Call, output: string, isError: boolean): Call =>
     return isError ? cancel({ ...call, output, status: "failed" }, "tool call failed") : { ...call, output, status: "succeeded" };
 };
 
-/** 화면 상태에서 모델에 보낼 글. ChatGPT 의 모양(`modelContent` · `privateContent` · `imageIds`)일 때만 있다 */
-const modelContentOf = (state: unknown): string | undefined =>
+/**
+ * 화면 상태에서 모델에 보낼 것. ChatGPT 의 구조화한 모양(`modelContent` · `privateContent` · `imageIds`)일 때만 있다.
+ *
+ * ⚠ `privateContent` 는 화면에만 남고 모델에 보내지 않는다. `imageIds` 는 글에 섞지 않고 그림 번호로 둔다. 실물 차례가 그 번호를 이 세션의
+ *    파일에서 찾아 그림으로 모델에 보낸다(`packages/kernel` 의 `widgetImages`).
+ */
+const modelContentOf = (state: unknown): { readonly text: string; readonly images: ReadonlyArray<string> } =>
 {
-    if (typeof state !== "object" || state === null || !("modelContent" in state) || state.modelContent === undefined || state.modelContent === null)
+    if (typeof state !== "object" || state === null)
     {
-        return undefined;
+        return { text: "", images: [] };
     }
 
-    const content = state.modelContent;
-    const text = typeof content === "string" ? content : JSON.stringify(content);
+    const content = "modelContent" in state ? state.modelContent : undefined;
+    const text = content === undefined || content === null ? "" : typeof content === "string" ? content : JSON.stringify(content);
     const images = "imageIds" in state && Array.isArray(state.imageIds) ? state.imageIds.filter((id): id is string => typeof id === "string") : [];
 
-    return images.length === 0 ? text : `${text}\nimageIds: ${images.join(", ")}`;
+    return { text, images };
 };
 
 const callOf = (view: SessionView, toolUseId: string): Call | undefined =>
     view.turns.flatMap((turn) => (turn.kind === "calls" ? turn.calls : [])).find((call) => call.id === toolUseId);
 
-/** 문맥 하나를 그 화면 · 출처의 자리에 바꿔 넣는다. 글이 비면 지운다 */
+/** 문맥 하나를 그 화면 · 출처의 자리에 바꿔 넣는다. 글도 그림도 비면 지운다 */
 const withContext = (view: SessionView, context: AppContext): SessionView =>
 {
     const others = view.appContext.filter((kept) => kept.toolUseId !== context.toolUseId || kept.source !== context.source);
 
-    return { ...view, appContext: context.text === "" ? others : [...others, context] };
+    return { ...view, appContext: context.text === "" && (context.images ?? []).length === 0 ? others : [...others, context] };
 };
 
 /** 앱의 도구를 부르기 시작했다. 호출이 없으면 세우고, 화면 틀이 있으면 답을 기다리는 화면을 붙인다 */
@@ -336,8 +341,9 @@ export const reduce = (view: SessionView, event: SessionEvent): SessionView =>
         {
             const stored = setCall(view, event.toolUseId, (call) => (call.widget === undefined ? call : { ...call, widget: { ...call.widget, state: event.state } }));
             const appId = callOf(view, event.toolUseId)?.widget?.appId;
+            const content = modelContentOf(event.state);
 
-            return appId === undefined ? stored : withContext(stored, { appId, toolUseId: event.toolUseId, source: "state", text: modelContentOf(event.state) ?? "" });
+            return appId === undefined ? stored : withContext(stored, { appId, toolUseId: event.toolUseId, source: "state", text: content.text, ...(content.images.length === 0 ? {} : { images: content.images }) });
         }
         case "app.context":
             return withContext(view, { appId: event.appId, toolUseId: event.toolUseId, text: event.text });

@@ -57,6 +57,8 @@ export interface AppContext
     readonly toolUseId: string;
     readonly text: string;
     readonly source?: "state";
+    /** 화면 상태의 `imageIds`. 화면이 올리거나 고른 파일의 번호이고, 다음 차례에 모델이 그림으로 본다 */
+    readonly images?: ReadonlyArray<string>;
 }
 
 /** 에이전트가 전한 말의 보낸 이. 사람의 말에는 없다 */
