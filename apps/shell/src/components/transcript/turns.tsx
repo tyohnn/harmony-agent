@@ -6,7 +6,7 @@ import { Bubble, BubbleContent } from "@os-playground/ui/components/bubble";
 import { Button } from "@os-playground/ui/components/button";
 import { Card } from "@os-playground/ui/components/card";
 import { Check, ChevronRight, Circle, CircleDashed, FileText, ShieldCheck, Terminal, X } from "@os-playground/ui/icons";
-import { approvalItems, approvalTitle, type Activity, type Attachment, type ChangedFile, type Decision, type QueuedMessage, type RelayedBy as RelayedByView, type Todo } from "@os-playground/session";
+import { approvalItems, approvalTitle, WIDENING_NOTE, type Activity, type Attachment, type ChangedFile, type Decision, type QueuedMessage, type RelayedBy as RelayedByView, type Todo, type Widening } from "@os-playground/session";
 
 import { hasFinal } from "@/lib/templates";
 
@@ -98,24 +98,30 @@ export function SaidTurn({ text, attachments, excerpts, relay, person, sessionFi
     );
 }
 
-export function ApprovalCard({ toolName, input, canAlwaysAllow, pending, onAnswer, waitingFor }: {
+/**
+ * 승인 카드. DM 의 에이전트가 더 넓은 자리에 쓰려 해서 묻는 것(`widening`)이면 그 자리의 이름으로 묻고, 다른 사람도 보게 된다는 한 줄을 함께
+ * 세운다(2026-11-06).
+ */
+export function ApprovalCard({ toolName, input, canAlwaysAllow, pending, onAnswer, waitingFor, widening }: {
     readonly toolName: string;
     readonly input: Readonly<Record<string, unknown>>;
     readonly canAlwaysAllow: boolean;
+    readonly widening?: Widening;
     readonly pending: boolean;
     readonly onAnswer: (decision: Decision) => void;
     /** 남이 시작한 차례면 그 사람의 이름(12b). 단추 대신 기다리는 중으로 선다 */
     readonly waitingFor?: string;
 })
 {
-    const items = approvalItems(input, { full: true });
+    const items = approvalItems(input, { full: true }, widening);
 
     return (
-        <Card data-slot="approval" className="gap-3 border-warning px-4 py-4">
+        <Card data-slot="approval" {...(widening === undefined ? {} : { "data-widening": widening.place })} className="gap-3 border-warning px-4 py-4">
             <p className="flex items-center gap-2 font-medium">
                 <ShieldCheck className="size-4 text-warning" aria-hidden />
-                {approvalTitle(toolName, input)}
+                {approvalTitle(toolName, input, widening)}
             </p>
+            {widening === undefined ? null : <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">{WIDENING_NOTE}</p>}
             {items.length === 0
                 ? null
                 : (

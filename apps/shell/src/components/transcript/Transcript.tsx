@@ -112,6 +112,7 @@ export function Transcript({ view, runningSince, background, actions, viewer }: 
                                                 toolName={turn.toolName}
                                                 input={turn.input}
                                                 canAlwaysAllow={turn.canAlwaysAllow}
+                                                {...(turn.widening === undefined ? {} : { widening: turn.widening })}
                                                 pending={actions.answering.has(turn.requestId) || approvalSide(turn.startedBy, viewer) === "unknown"}
                                                 onAnswer={(decision) => actions.answer(turn.requestId, decision)}
                                                 {...(approvalSide(turn.startedBy, viewer) === "wait" && turn.startedBy !== undefined ? { waitingFor: turn.startedBy.name } : {})}
