@@ -74,7 +74,7 @@ export function TeamScreen({ params }: { readonly params: Promise<{ id: string }
                         <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label="채널 메뉴" />}><MoreVertical aria-hidden /></DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
                             <DropdownMenuItem onClick={() => setMembers(true)}>팀원 보기</DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => setOpening(true)}>프로젝트 열기</DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => setOpening(true)}>프로젝트 만들기</DropdownMenuItem>
                             <DropdownMenuItem render={<Link href={paths.teamSettings(id)} />}>팀 설정</DropdownMenuItem>
                         </DropdownMenuContent>
                     </DropdownMenu>
@@ -87,7 +87,7 @@ export function TeamScreen({ params }: { readonly params: Promise<{ id: string }
                         </p>
                         <div className="flex gap-2 pt-1">
                             <Button variant="outline" size="sm" disabled={detail === null} onClick={() => setMembers(true)}><UserPlus data-icon="inline-start" aria-hidden />팀원 더하기</Button>
-                            <Button variant="outline" size="sm" disabled={detail === null} onClick={() => setOpening(true)}>프로젝트 열기</Button>
+                            <Button variant="outline" size="sm" disabled={detail === null} onClick={() => setOpening(true)}>프로젝트 만들기</Button>
                         </div>
                     </section>
                 )}

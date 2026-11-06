@@ -69,7 +69,7 @@ export function OpenProjectDialog({ team, open, onOpenChange }: { readonly team:
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent>
-                <DialogHeader><DialogTitle>프로젝트 열기</DialogTitle></DialogHeader>
+                <DialogHeader><DialogTitle>프로젝트 만들기</DialogTitle></DialogHeader>
                 <form
                     className="flex flex-col gap-5"
                     onSubmit={(event) =>
@@ -124,12 +124,12 @@ export function OpenProjectDialog({ team, open, onOpenChange }: { readonly team:
                             <NativeSelectOption value="" disabled={lead === null}>{lead === null ? "에이전트 고르기" : `팀 코디네이터 · ${lead}`}</NativeSelectOption>
                             {candidates.map((member) => <NativeSelectOption key={keyOf(member)} value={keyOf(member)}>{member.name}</NativeSelectOption>)}
                         </NativeSelect>
-                        {lead === null && candidates.length === 0 ? <FieldDescription>에이전트를 팀원으로 더하면 코디네이터로 고를 수 있어요.</FieldDescription> : null}
+                        {lead === null && candidates.length === 0 ? <FieldDescription>에이전트를 팀원으로 추가하면 코디네이터로 고를 수 있어요.</FieldDescription> : null}
                     </Field>
                     {error === null ? null : <p role="alert" className="text-[length:var(--ui-text-sm)] text-destructive">{error}</p>}
                     <DialogFooter>
                         <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>닫기</Button>
-                        <Button type="submit" disabled={saving || name.trim() === "" || (lead === null && chosen === undefined)}>열기</Button>
+                        <Button type="submit" disabled={saving || name.trim() === "" || (lead === null && chosen === undefined)}>만들기</Button>
                     </DialogFooter>
                 </form>
             </DialogContent>

@@ -73,9 +73,9 @@ test.describe("팀 · 채널", () =>
         await expect(page.getByRole("region", { name: "채널의 시작" })).toContainText(`팀 코디네이터(${agent})`);
 
         // 팀과 함께 프로젝트를 열면 사이드바의 「채널」에 팀 배지와 함께 선다
-        await page.getByRole("region", { name: "채널의 시작" }).getByRole("button", { name: "프로젝트 열기" }).click();
+        await page.getByRole("region", { name: "채널의 시작" }).getByRole("button", { name: "프로젝트 만들기" }).click();
         await page.getByRole("textbox", { name: "이름", exact: true }).fill(project);
-        await page.getByRole("button", { name: "열기", exact: true }).click();
+        await page.getByRole("button", { name: "만들기", exact: true }).click();
         await expect(page).toHaveURL(/\/projects\/[0-9a-f-]{36}$/);
 
         const channel = page.getByRole("list", { name: "채널", exact: true }).getByRole("link", { name: new RegExp(project) });
