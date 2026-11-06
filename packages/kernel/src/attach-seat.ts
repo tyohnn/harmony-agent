@@ -1,0 +1,93 @@
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+
+import { currentVersionOf, loadedApps, loadedSkills } from "@os-playground/agents";
+import type { AppManifest } from "@os-playground/apps";
+
+import { loadedForSeat } from "./attach";
+import { channelOfSession } from "./channel-origin";
+import type { KernelConfig } from "./config";
+
+/**
+ * 세션 차례가 싣는 것을 붙이기로 정한다(2026-11-06, `docs/decisions/2026-11-06-앱과-독립-스킬은-팀-프로젝트-에이전트에-붙인다.md`).
+ *
+ * ⚠ **배포가 있는 세션만 붙은 것의 합을 싣는다.** 어디에도 붙이지 않은 앱은 싣지 않는다. 배포 없이 여는 일반 세션은 붙을 자리가 없어 지금처럼
+ *    설치한 앱을 모두 싣고, 독립 스킬은 싣지 않는다(사람의 결정, 2026-11-06).
+ * ⚠ 세션이 선 채널은 세션의 기록에서 찾는다(`channelOfSession`). 모델이 넘긴 값으로 정하지 않는다.
+ * ⚠ 독립 스킬은 SDK 의 플러그인 하나(이름 `org`)로 싣는다. SDK 가 스킬을 `<플러그인>:<스킬 이름>` 으로 부르므로 세션이 보는 이름은 `org:<이름>` 이다.
+ */
+export interface SeatLoad
+{
+    readonly apps: ReadonlyArray<AppManifest>;
+    readonly skills: {
+        readonly plugins: ReadonlyArray<{ readonly type: "local"; readonly path: string; readonly skipMcpDiscovery: true }>;
+        readonly names: ReadonlyArray<string>;
+    };
+}
+
+/** 이 세션이 싣는 앱과 독립 스킬. 배포 없는 세션이면 설치한 앱을 모두 싣고 독립 스킬은 싣지 않는다 */
+export const seatLoad = async (sessionId: string, instanceId: string | undefined, installed: ReadonlyArray<AppManifest>, config: KernelConfig): Promise<SeatLoad> =>
+{
+    if (instanceId === undefined)
+    {
+        return { apps: installed, skills: { plugins: [], names: [] } };
+    }
+
+    const channel = await channelOfSession(sessionId, config).catch(() => undefined);
+    const loaded = await loadedForSeat({ instanceId, ...(channel === undefined ? {} : { channel: channel.info.scope }) }, config);
+    const appIds = new Set(loadedApps(loaded));
+
+    return { apps: installed.filter((app) => appIds.has(app.id)), skills: await orgSkillPlugin(loadedSkills(loaded), config) };
+};
+
+/** 승인한 지금 판의 독립 스킬을 플러그인 폴더 하나로 쓴다. 같은 글이면 같은 폴더라 다시 쓰지 않는다 */
+const orgSkillPlugin = async (skillIds: ReadonlyArray<string>, config: KernelConfig): Promise<SeatLoad["skills"]> =>
+{
+    const files: Array<{ readonly name: string; readonly content: string }> = [];
+
+    for (const id of skillIds)
+    {
+        const skill = await config.store.getSkill(config.tenantId, id);
+
+        if (skill === undefined || skill.archived)
+        {
+            continue;
+        }
+
+        const versions = await config.store.listSkillVersions(config.tenantId, id);
+        const current = currentVersionOf(versions);
+        const found = versions.find((each) => each.version === current);
+
+        if (found !== undefined)
+        {
+            files.push({ name: skill.name, content: found.content });
+        }
+    }
+
+    if (files.length === 0)
+    {
+        return { plugins: [], names: [] };
+    }
+
+    const ordered = [...files].sort((left, right) => left.name.localeCompare(right.name));
+    const hash = createHash("sha256").update(JSON.stringify(ordered)).digest("hex").slice(0, 16);
+    const dir = join(config.root, ".sessions", "plugins", config.tenantId, "org", hash);
+    const manifest = join(dir, ".claude-plugin", "plugin.json");
+
+    if (!existsSync(manifest))
+    {
+        for (const file of ordered)
+        {
+            const target = join(dir, "skills", file.name, "SKILL.md");
+
+            mkdirSync(dirname(target), { recursive: true });
+            writeFileSync(target, file.content);
+        }
+
+        mkdirSync(dirname(manifest), { recursive: true });
+        writeFileSync(manifest, `${JSON.stringify({ name: "org", version: "1.0.0", description: "조직의 독립 스킬" }, null, 2)}\n`);
+    }
+
+    return { plugins: [{ type: "local", path: dir, skipMcpDiscovery: true }], names: ordered.map((file) => `org:${file.name}`) };
+};
