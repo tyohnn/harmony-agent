@@ -1,9 +1,9 @@
 import { expect, test, type APIRequestContext } from "@playwright/test";
 
 /**
- * 11b 의 완료 조건. 배포 둘과 팀장이 있는 팀에서 템플릿을 뽑고, 설명 · 채울 칸 · 필요한 앱 · 승인 자리 · 프로젝트 폴더를 고쳐 v2 로
- * 저장한 뒤, 판을 고르고 v1 과 v2 의 차이를 본다. 넣기 마법사로 칸을 채우고 승인자를 골라 넣으면 새 팀의 채널에 팀원의 소개가
- * 서고, 그 팀의 템플릿으로 프로젝트를 연다.
+ * 11b 의 완료 조건. 배포 둘과 팀장이 있는 팀에서 템플릿을 뽑고, 설명 · 목적 · 채울 칸 · 필요한 앱 · 승인 자리 · 프로젝트의 목적과
+ * 폴더를 고쳐 v2 로 저장한 뒤, 판을 고르고 v1 과 v2 의 차이를 본다. 넣기 마법사로 칸을 채우고 승인자를 골라 넣으면 새 팀의 채널에
+ * 팀원의 소개가 서고, 그 팀의 템플릿으로 프로젝트를 연다. 넣은 팀과 연 프로젝트의 목적은 칸을 채운 글이다(2026-11-06).
  *
  * ⚠ 팀과 배포는 창구로 세운다. 팀을 꾸리는 화면은 `teams.spec.ts` 가 잰다.
  * ⚠ 화면 사진은 `TEMPLATE_SHOTS` 를 주면 그 폴더에도 남긴다(구성 탭 · 계획 보기 · 소개가 선 팀 채널).
@@ -48,7 +48,7 @@ test.describe("팀 템플릿", () =>
             initialMessage: "이번 주 글을 써 주세요.",
             schedule: { type: "cron", expression: "0 9 * * 1", timezone: "Asia/Seoul" },
         });
-        const teamId = (await json<{ id: string }>(page.request.post("/api/teams", { data: { name: team } }))).id;
+        const teamId = (await json<{ id: string }>(page.request.post("/api/teams", { data: { name: team, purpose: "매주 글감을 정하고 원고를 써요." } }))).id;
 
         for (const instanceId of [plannerId, writerId])
         {
@@ -75,6 +75,9 @@ test.describe("팀 템플릿", () =>
         const general = page.getByRole("region", { name: "일반" });
 
         await general.getByRole("textbox", { name: /^설명/ }).fill("주간 콘텐츠를 기획하고 쓰는 팀");
+        // 팀에서 뽑은 템플릿은 그 팀의 목적을 담는다. 채울 칸을 넣어 고친다
+        await expect(general.getByRole("textbox", { name: /^목적/ })).toHaveValue("매주 글감을 정하고 원고를 써요.");
+        await general.getByRole("textbox", { name: /^목적/ }).fill("{{company}}의 글감을 매주 정하고 원고를 써요.");
 
         const variables = page.getByRole("region", { name: "채울 칸" });
 
@@ -105,8 +108,9 @@ test.describe("팀 템플릿", () =>
         await expect(page.getByRole("region", { name: "팀 일정" }).getByRole("textbox", { name: "cron" })).toHaveValue("0 9 * * 1");
         await expect(page.getByRole("region", { name: "팀 일정" })).toContainText("다음 실행:");
 
-        // 공간 틀: 프로젝트 템플릿에 폴더 하나
+        // 공간 틀: 프로젝트 템플릿에 목적과 폴더 하나
         await page.getByRole("tab", { name: "공간 틀" }).click();
+        await page.getByRole("region", { name: "프로젝트 템플릿" }).getByRole("textbox", { name: /^목적/ }).fill("{{company}}의 이번 달 글을 내요.");
         await page.getByRole("region", { name: "프로젝트 템플릿" }).getByRole("textbox", { name: "폴더" }).fill("원고");
         await page.getByRole("region", { name: "프로젝트 템플릿" }).getByRole("textbox", { name: "폴더" }).press("Enter");
 
@@ -140,6 +144,8 @@ test.describe("팀 템플릿", () =>
         await expect(diff.getByRole("combobox", { name: "뒤 판" })).toHaveValue("2");
         await expect(diff.getByRole("list", { name: "일반의 차이" })).toContainText("설명");
         await expect(diff.getByRole("list", { name: "일반의 차이" })).toContainText("주간 콘텐츠를 기획하고 쓰는 팀");
+        await expect(diff.getByRole("list", { name: "일반의 차이" })).toContainText("「매주 글감을 정하고 원고를 써요.」 → 「{{company}}의 글감을 매주 정하고 원고를 써요.」");
+        await expect(diff.getByRole("list", { name: "프로젝트 템플릿의 차이" })).toContainText("목적");
         await expect(diff.getByRole("list", { name: "팀원의 차이" })).toContainText(`바뀜${planner}정의`);
         await expect(diff.getByRole("list", { name: "채울 칸의 차이" })).toContainText("더함회사 이름");
         await expect(diff.getByRole("list", { name: "필요한 앱의 차이" })).toContainText("search-console");
@@ -167,7 +173,8 @@ test.describe("팀 템플릿", () =>
         await expect(values.getByRole("textbox", { name: "회사 이름" })).toBeVisible();
         await page.getByRole("button", { name: "다음" }).click();
         await expect(values.getByText("채워 주세요.")).toBeVisible();
-        await values.getByRole("textbox", { name: "회사 이름" }).fill("가나 커피");
+        // 칸을 채워 목적이 200자를 넘으면 계획 보기에서 알리고 넣지 않는다
+        await values.getByRole("textbox", { name: "회사 이름" }).fill("가".repeat(190));
         await page.getByRole("button", { name: "다음" }).click();
 
         const approvers = page.getByRole("region", { name: "승인자" });
@@ -180,6 +187,18 @@ test.describe("팀 템플릿", () =>
         await page.getByRole("button", { name: "다음" }).click();
 
         const review = page.getByRole("region", { name: "계획 보기" });
+
+        await expect(review.getByRole("list", { name: "고칠 곳" })).toContainText("일반 · 목적: 채운 값을 넣으면 200자를 넘어요.");
+        await expect(page.getByRole("button", { name: "넣기", exact: true })).toBeDisabled();
+        await page.getByRole("button", { name: "이전" }).click();
+        await page.getByRole("button", { name: "이전" }).click();
+        await values.getByRole("textbox", { name: "회사 이름" }).fill("가나 커피");
+        await page.getByRole("button", { name: "다음" }).click();
+        await expect(approvers.getByRole("combobox", { name: "승인 마케터" })).toBeVisible();
+        await page.getByRole("button", { name: "다음" }).click();
+
+        await expect(review.getByRole("region", { name: "팀", exact: true })).toContainText("가나 커피의 글감을 매주 정하고 원고를 써요.");
+        await expect(review.getByRole("region", { name: "팀", exact: true })).toContainText("가나 커피의 이번 달 글을 내요.");
 
         await expect(review.getByRole("table", { name: "넣을 팀원" }).getByRole("row")).toHaveCount(3);
         await expect(review.getByRole("table", { name: "넣을 팀원" })).toContainText("0 9 * * 1 · Asia/Seoul");
@@ -216,6 +235,7 @@ test.describe("팀 템플릿", () =>
         await page.getByRole("button", { name: "채널 메뉴" }).click();
         await page.getByRole("menuitem", { name: "팀 설정" }).click();
         await expect(page.locator('[data-slot="team-template"]')).toContainText(`${team} v2 템플릿에서 넣은 팀이에요.`);
+        await expect(page.getByRole("textbox", { name: "목적" })).toHaveValue("가나 커피의 글감을 매주 정하고 원고를 써요.");
         await page.getByRole("button", { name: "템플릿으로 프로젝트 열기" }).click();
 
         const dialog = page.getByRole("dialog");
@@ -226,5 +246,9 @@ test.describe("팀 템플릿", () =>
         await expect(page).toHaveURL(/\/projects\/[0-9a-f-]{36}$/);
         await expect(page.locator('[data-slot="channel-header"]').getByRole("heading", { name: `11월 콘텐츠 ${stamp}` })).toBeVisible();
         await expect(page.getByRole("region", { name: "채널의 시작" })).toContainText(`진행 담당(${planner})`);
+
+        const projectId = new URL(page.url()).pathname.split("/").at(-1) ?? "";
+
+        expect(await json<{ purpose: string }>(page.request.get(`/api/channels/project/${projectId}/purpose`))).toMatchObject({ purpose: "가나 커피의 이번 달 글을 내요." });
     });
 });
