@@ -345,6 +345,7 @@ const openSession = async (prompt: string, config: KernelConfig, options: StartO
         events: [],
         listeners: new Set(),
         pending: new Map(),
+        questions: new Map(),
         persisted: Promise.resolve(),
         persist: persister(config, id, () => live().get(id)),
         ...(config.mode === "real" ? { record: openRecorder(header, places, now) } : {}),

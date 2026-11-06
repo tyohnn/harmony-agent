@@ -11,6 +11,7 @@ export type { Upload } from "./attachments";
 export type { FileNode, FileRead } from "./files";
 export {
     answer,
+    answerQuestion,
     capabilities,
     deleteSession,
     hasSession,

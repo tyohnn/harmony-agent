@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import { HOOK_EVENTS, query, type HookCallbackMatcher, type HookEvent, type McpServerConfig, type PermissionResult, type SDKControlGetContextUsageResponse, type SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
-import { effortOf, modelOf, modeOf, type AppContext, type Attachment, type TurnOptions } from "@os-playground/session";
+import { effortOf, modelOf, modeOf, QUESTION_TOOL, questionsOf, withAnswers, type AppContext, type Attachment, type TurnOptions } from "@os-playground/session";
 
 import { appHookOutput, withAppContext, type AppTurn } from "./app-turn";
 import { OFF_BUILTINS, TASK_TOOLS } from "./builtin-tools";
@@ -163,6 +163,29 @@ const promptOf = (context: RunContext, turn: RealTurn): string | AsyncIterable<S
     })();
 };
 
+const SKIPPED = "사용자가 답하지 않고 넘어갔어요.";
+
+/**
+ * 객관식 물음 하나를 사람에게 묻는다. 답하면 그 답을 실어 허락하고, 건너뛰거나 멈추면 거절해 모델이 그 까닭을 읽는다.
+ */
+const askQuestion = async (context: RunContext, requestId: string, toolUseId: string, input: Record<string, unknown>): Promise<PermissionResult> =>
+{
+    context.emit({ kind: "question.asked", requestId, toolUseId, questions: questionsOf(input) });
+
+    const answers = await context.askQuestion(requestId);
+
+    if (context.signal.aborted)
+    {
+        return { behavior: "deny", message: DENIED, interrupt: true };
+    }
+
+    const skipped = answers === undefined || Object.keys(answers).length === 0;
+
+    context.emit({ kind: "question.answered", requestId, answers: answers ?? {}, ...(skipped ? { skipped: true } : {}) });
+
+    return skipped ? { behavior: "deny", message: SKIPPED } : { behavior: "allow", updatedInput: withAnswers(input, answers) };
+};
+
 export const runReal = async (context: RunContext, config: KernelConfig, turn: RealTurn): Promise<void> =>
 {
     const abortController = new AbortController();
@@ -246,6 +269,12 @@ export const runReal = async (context: RunContext, config: KernelConfig, turn: R
             canUseTool: async (toolName, input, options): Promise<PermissionResult> =>
             {
                 const requestId = randomUUID();
+
+                // ⚠ 에이전트의 객관식 물음은 승인이 아니라 질문 카드로 묻고, 답을 도구 입력의 `answers` 에 실어 허락한다(2026-11-06)
+                if (toolName === QUESTION_TOOL)
+                {
+                    return askQuestion(context, requestId, options.toolUseID, input);
+                }
                 const widened = turn.widening?.asked(options.toolUseID);
                 // ⚠ 더 넓은 자리에 쓰는 물음은 「항상 허용」을 두지 않는다. 허락 하나는 그 호출 하나에만 쓰인다
                 const suggestions = widened === undefined ? options.suggestions ?? [] : [];

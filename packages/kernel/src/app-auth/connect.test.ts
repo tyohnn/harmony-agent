@@ -28,7 +28,7 @@ let baseConfig: KernelConfig;
 let config: KernelConfig;
 let app: OAuthApp | undefined;
 
-const context = (): RunContext => ({ prompt: "p", cwd: root, emit: () => undefined, ask: async () => "deny" as const, signal: new AbortController().signal });
+const context = (): RunContext => ({ prompt: "p", cwd: root, emit: () => undefined, ask: async () => "deny" as const, askQuestion: async () => undefined, signal: new AbortController().signal });
 
 const serve = async (options: Partial<OAuthAppOptions> = {}, manifest: Record<string, unknown> = {}): Promise<OAuthApp> =>
 {

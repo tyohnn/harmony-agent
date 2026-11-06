@@ -324,6 +324,32 @@ export const reduce = (view: SessionView, event: SessionEvent): SessionView =>
         }
         case "permission.answered":
             return answered(view, event.requestId, event.decision);
+        case "question.asked":
+        {
+            const asked = setCall(view, event.toolUseId, (call) => ({ ...call, status: "awaiting_approval" }));
+            const opening = [...view.turns].reverse().find((each) => each.kind === "said");
+            const startedBy = opening?.kind === "said" ? opening.by : undefined;
+            const turn: Turn = {
+                kind: "question",
+                id: `question:${event.requestId}`,
+                requestId: event.requestId,
+                toolUseId: event.toolUseId,
+                questions: event.questions,
+                ...(startedBy === undefined ? {} : { startedBy }),
+            };
+
+            return { ...asked, status: "waiting", turns: [...asked.turns, turn] };
+        }
+        case "question.answered":
+        {
+            const question = view.turns.find((turn) => turn.kind === "question" && turn.requestId === event.requestId);
+            const settled = mapTurns(view, (turn) => (turn.kind === "question" && turn.requestId === event.requestId
+                ? { ...turn, answers: event.answers, ...(event.skipped === true ? { skipped: true } : {}) }
+                : turn));
+            const next = question === undefined || question.kind !== "question" ? settled : setCall(settled, question.toolUseId, (call) => ({ ...call, status: "running" }));
+
+            return { ...next, status: "running" };
+        }
         case "hook":
             return { ...view, hooks: [...view.hooks, event.name] };
         case "sdk.other":
@@ -359,7 +385,7 @@ export const reduce = (view: SessionView, event: SessionEvent): SessionView =>
         case "turn.interrupted":
         {
             const withdrawn = view.turns
-                .filter((turn) => turn.kind !== "approval" || turn.decision !== undefined)
+                .filter((turn) => (turn.kind !== "approval" || turn.decision !== undefined) && (turn.kind !== "question" || turn.answers !== undefined))
                 .map((turn) => (turn.kind === "calls"
                     ? { ...turn, calls: turn.calls.map((call) => (call.status === "running" || call.status === "awaiting_approval" ? cancel({ ...call, status: "failed" as const }, "turn interrupted") : call)) }
                     : turn));
@@ -391,6 +417,10 @@ export const fold = (events: ReadonlyArray<SessionEvent>): SessionView => events
 /** 사람의 답을 기다리는 물음. 없으면 `undefined` */
 export const pendingApproval = (view: SessionView): Extract<Turn, { kind: "approval" }> | undefined =>
     view.turns.find((turn): turn is Extract<Turn, { kind: "approval" }> => turn.kind === "approval" && turn.decision === undefined);
+
+/** 사람의 답을 기다리는 객관식 물음. 없으면 `undefined` */
+export const pendingQuestion = (view: SessionView): Extract<Turn, { kind: "question" }> | undefined =>
+    view.turns.find((turn): turn is Extract<Turn, { kind: "question" }> => turn.kind === "question" && turn.answers === undefined);
 
 /** 차례가 도는 중인가. 도는 동안 보낸 말은 대기열로 간다 */
 export const isBusy = (view: SessionView): boolean => view.status === "starting" || view.status === "running" || view.status === "waiting";

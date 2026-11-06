@@ -29,7 +29,7 @@ let root = "";
 let config: KernelConfig;
 let server: OAuthApp | undefined;
 
-const context = (): RunContext => ({ prompt: "p", cwd: root, emit: () => undefined, ask: async () => "deny" as const, signal: new AbortController().signal });
+const context = (): RunContext => ({ prompt: "p", cwd: root, emit: () => undefined, ask: async () => "deny" as const, askQuestion: async () => undefined, signal: new AbortController().signal });
 
 const start = async (options: Partial<OAuthAppOptions> = {}): Promise<OAuthApp> =>
 {

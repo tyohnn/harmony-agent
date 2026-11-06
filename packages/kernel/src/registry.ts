@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { canApprove, type AgentConfig, type Instance, type SessionRecord, type SessionSeat } from "@os-playground/agents";
-import { speakerOf, type Attachment, type ChannelInbound, type Decision, type Places, type RecordingEntry, type Relay, type SessionEvent, type SpeakerRef, type TimedEvent, type TurnOptions } from "@os-playground/session";
+import { speakerOf, type Answers, type Attachment, type ChannelInbound, type Decision, type Places, type RecordingEntry, type Relay, type SessionEvent, type SpeakerRef, type TimedEvent, type TurnOptions } from "@os-playground/session";
 
 import { seatOf, seesSeat } from "./access";
 import { type KernelConfig, type KernelMode } from "./config";
@@ -95,6 +95,8 @@ export interface LiveSession
     readonly events: Array<TimedEvent>;
     readonly listeners: Set<Listener>;
     readonly pending: Map<string, (decision: Decision) => void>;
+    /** 사람의 답을 기다리는 객관식 물음. 건너뛰면 `undefined` 로 푼다 */
+    readonly questions: Map<string, (answers: Answers | undefined) => void>;
     /** 장부에 덧붙이는 사슬. 테스트와 지우기가 이것을 기다린다 */
     persisted: Promise<void>;
     readonly persist: (entry: RecordingEntry) => void;
@@ -197,6 +199,17 @@ export const contextOf = (session: LiveSession, prompt: string, signal: AbortSig
             }
         }, { once: true });
     }),
+    askQuestion: (requestId) => new Promise((resolve) =>
+    {
+        session.questions.set(requestId, resolve);
+        signal.addEventListener("abort", () =>
+        {
+            if (session.questions.delete(requestId))
+            {
+                resolve(undefined);
+            }
+        }, { once: true });
+    }),
     signal,
 });
 
@@ -251,6 +264,7 @@ export const loadSession = async (id: string, config: KernelConfig): Promise<Liv
         events: entries.map((entry) => ({ at: entry.at, event: entry.event })),
         listeners: new Set(),
         pending: new Map(),
+        questions: new Map(),
         persisted: Promise.resolve(),
         persist: persister(config, id, () => live().get(id)),
         queue: [],
@@ -288,7 +302,7 @@ export const subscribe = async (id: string, from: number, listener: Listener, co
  */
 export const starterOf = (events: ReadonlyArray<TimedEvent>, requestId: string): string | undefined =>
 {
-    const asked = events.findIndex((timed) => timed.event.kind === "permission.asked" && timed.event.requestId === requestId);
+    const asked = events.findIndex((timed) => (timed.event.kind === "permission.asked" || timed.event.kind === "question.asked") && timed.event.requestId === requestId);
     const opening = events.slice(0, asked < 0 ? events.length : asked).map((timed) => timed.event).reverse().find((event) => event.kind === "user.said");
 
     return opening?.kind === "user.said" ? speakerOf(opening)?.userId : undefined;
@@ -329,6 +343,30 @@ export const answer = async (id: string, requestId: string, decision: Decision, 
 
     session.pending.delete(requestId);
     resolve(decision);
+
+    return "answered";
+};
+
+/**
+ * 객관식 물음의 답(2026-11-06). 승인과 같이 그 차례를 시작한 사람만 답한다. `answers` 가 없으면 건너뛴 것이다.
+ */
+export const answerQuestion = async (id: string, requestId: string, answers: Answers | undefined, config: KernelConfig): Promise<Answered> =>
+{
+    const session = await liveIn(config, id);
+    const resolve = session?.questions.get(requestId);
+
+    if (session === undefined || resolve === undefined)
+    {
+        return "missing";
+    }
+
+    if (!canApprove(config.principal, starterOf(session.events, requestId)))
+    {
+        return "not-starter";
+    }
+
+    session.questions.delete(requestId);
+    resolve(answers);
 
     return "answered";
 };

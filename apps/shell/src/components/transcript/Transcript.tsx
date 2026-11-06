@@ -12,13 +12,14 @@ import {
     MessageScrollerViewport,
 } from "@os-playground/ui/components/message-scroller";
 import { ArrowDown, Reply } from "@os-playground/ui/icons";
-import { currentActivity, planSnapshot, turnTokens, type Decision, type SessionView } from "@os-playground/session";
+import { currentActivity, planSnapshot, turnTokens, type Answers, type Decision, type SessionView } from "@os-playground/session";
 
 import { CallWidgets } from "@/components/apps/CallWidgets";
 import { Markdown } from "@/components/Markdown";
 import { approvalSide } from "@/lib/approvals";
 
 import { CallsGroup } from "./CallsGroup";
+import { AnsweredQuestion, QuestionCard } from "./QuestionCard";
 import { ApprovalCard, BackgroundChip, ChangesCard, PlanCard, QueuedTurn, RunningIndicator, SaidTurn } from "./turns";
 
 /**
@@ -40,6 +41,8 @@ import { ApprovalCard, BackgroundChip, ChangesCard, PlanCard, QueuedTurn, Runnin
 export interface TranscriptActions
 {
     readonly answer: (requestId: string, decision: Decision) => void;
+    /** 객관식 물음에 답한다. `undefined` 면 건너뛴 것이다. 잠금은 승인과 같은 `answering` 을 쓴다 */
+    readonly answerQuestion: (requestId: string, answers: Answers | undefined) => void;
     /** 답을 넘기는 중이거나 넘긴 물음의 번호. 그 카드의 단추는 사건이 카드를 거둘 때까지 잠긴다 */
     readonly answering: ReadonlySet<string>;
     readonly openChanges: (path?: string) => void;
@@ -118,6 +121,18 @@ export function Transcript({ view, runningSince, background, actions, viewer }: 
                                                 {...(approvalSide(turn.startedBy, viewer) === "wait" && turn.startedBy !== undefined ? { waitingFor: turn.startedBy.name } : {})}
                                             />
                                         )
+                                        : null}
+                                    {turn.kind === "question"
+                                        ? (turn.answers === undefined
+                                            ? (
+                                                <QuestionCard
+                                                    questions={turn.questions}
+                                                    pending={actions.answering.has(turn.requestId) || approvalSide(turn.startedBy, viewer) === "unknown"}
+                                                    onAnswer={(answers) => actions.answerQuestion(turn.requestId, answers)}
+                                                    {...(approvalSide(turn.startedBy, viewer) === "wait" && turn.startedBy !== undefined ? { waitingFor: turn.startedBy.name } : {})}
+                                                />
+                                            )
+                                            : <AnsweredQuestion questions={turn.questions} answers={turn.answers} skipped={turn.skipped === true} />)
                                         : null}
                                     {turn.kind === "changes" ? <ChangesCard files={turn.files} onOpen={actions.openChanges} /> : null}
                                     {turn.kind === "notice" ? <p className="text-center text-[length:var(--ui-text-xs)] text-muted-foreground">{turn.text}</p> : null}
