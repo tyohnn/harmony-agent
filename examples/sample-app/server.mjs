@@ -225,6 +225,17 @@ const call = async (request, ctx) =>
         }
         case "list_cards":
             return result(`카드가 ${cards.size}개 있어요.`, { cards: board() });
+        case "clear_done_cards":
+        {
+            const done = board().filter((card) => card.done);
+
+            for (const card of done)
+            {
+                cards.delete(card.id);
+            }
+
+            return result(`끝낸 카드 ${done.length}개를 치웠어요.`, { cards: board(), cleared: done.length });
+        }
         case "complete_card":
         {
             const id = String(args.id ?? "");
