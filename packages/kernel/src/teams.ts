@@ -69,12 +69,21 @@ export const createTeam = async (name: string, config: KernelConfig, now: Date =
     return team;
 };
 
-/** 조직의 사람이나 고용한 에이전트를 팀원으로 더한다. 조직 밖의 이는 `undefined` 다 */
+/**
+ * 조직의 사람이나 고용한 에이전트를 팀원으로 더한다. 조직 밖의 이는 `undefined` 다.
+ *
+ * ⚠ 팀을 볼 수 있는지는 창구가 먼저 판정한다(`getTeam`). 템플릿 넣기는 아직 팀원이 아닌 사람의 이름으로 비공개 팀을 세우므로 여기서 막지 않는다.
+ */
 export const addTeamMember = async (teamId: string, member: Actor, config: KernelConfig, now: Date = new Date()): Promise<Team | undefined> =>
     config.store.addTeamMember(config.tenantId, teamId, member, now.toISOString());
 
+/**
+ * 팀원을 뺀다. 없거나 부르는 쪽이 볼 수 없는 팀이면 `undefined` 다(부재).
+ *
+ * ⚠ **부르는 쪽이 그 팀을 보는지 먼저 판정한다**(12b). 비공개 팀의 번호만 알면 팀원을 빼고, 답으로 팀의 명부까지 읽게 된다.
+ */
 export const removeTeamMember = async (teamId: string, member: Actor, config: KernelConfig): Promise<Team | undefined> =>
-    config.store.removeTeamMember(config.tenantId, teamId, member);
+    (await getTeam(teamId, config)) === undefined ? undefined : config.store.removeTeamMember(config.tenantId, teamId, member);
 
 /** 팀장을 정하거나 비운다(`null`). 그 팀의 에이전트 팀원이 아니면 `undefined` 다 */
 export const setTeamLead = async (teamId: string, instanceId: string | null, config: KernelConfig): Promise<Team | undefined> =>

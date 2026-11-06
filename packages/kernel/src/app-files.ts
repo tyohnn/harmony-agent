@@ -92,7 +92,7 @@ export const saveWidgetFile = async (sessionId: string, toolUseId: string, uploa
         return { ok: false, reason: "too-large" };
     }
 
-    const [attachment] = saveAttachments(session.places.cwd, [upload], now);
+    const [attachment] = saveAttachments(session.places.cwd, sessionId, [upload], now);
 
     if (attachment === undefined)
     {

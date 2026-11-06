@@ -149,8 +149,14 @@ export const setProjectCoordinator = async (id: string, coordinator: Actor, conf
     }
 };
 
+/**
+ * 프로젝트의 이름 · 고정을 고친다. 없거나 부르는 쪽이 볼 수 없는 프로젝트면 `undefined` 다(부재).
+ *
+ * ⚠ **부르는 쪽이 그 프로젝트를 보는지 먼저 판정한다**(12b). 비공개 프로젝트의 번호만 알면 이름을 바꾸고, 답으로 목적 · 초대한 이 · 코디네이터의
+ *    말까지 읽게 된다.
+ */
 export const updateProject = async (id: string, change: { readonly name?: string; readonly pinned?: boolean }, config: KernelConfig): Promise<Project | undefined> =>
-    config.store.updateProject(config.tenantId, id, { ...(change.name === undefined ? {} : { name: change.name.trim() }), ...(change.pinned === undefined ? {} : { pinned: change.pinned }) });
+    (await getProject(id, config)) === undefined ? undefined : config.store.updateProject(config.tenantId, id, { ...(change.name === undefined ? {} : { name: change.name.trim() }), ...(change.pinned === undefined ? {} : { pinned: change.pinned }) });
 
 /**
  * 코디네이터에게 말한다. 부른 사람의 이름으로 프로젝트 채널 본문에 그 말을 남기고, 멘션과 상관없이 코디네이터 에이전트의 채널 세션에 보낸다

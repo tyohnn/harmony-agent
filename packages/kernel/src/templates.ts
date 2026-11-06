@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { diffTemplates, validateTemplate, type Instance, type TeamTemplate, type Template, type TemplateDiff, type TemplateIssue, type TemplateMember, type TemplateRecord, type TemplateSchedule, type TemplateVersion } from "@os-playground/agents";
 
+import { visibleChannel } from "./access";
 import { purposeOf } from "./channel-purpose";
 import { type KernelConfig } from "./config";
 import { readSpaceFile, textOf } from "./drive-bytes";
@@ -116,7 +117,9 @@ const spaceFiles = async (teamId: string, config: KernelConfig): Promise<Templat
 };
 
 /**
- * 팀을 뽑아 템플릿 초안을 만든다. 없는 팀이면 `undefined` 다.
+ * 팀을 뽑아 템플릿 초안을 만든다. 없는 팀이거나 부르는 쪽이 볼 수 없는 팀(비공개 팀의 바깥 사람)이면 `undefined` 다.
+ *
+ * ⚠ 초안에는 팀 공간(드라이브)의 글 파일이 실린다. 팀 채널을 볼 수 없는 사람이 뽑으면 그 파일이 새 템플릿으로 새어 나간다.
  *
  * ⚠ 보관한 배포는 담지 않는다. 더 일하지 않는 팀원이다.
  */
@@ -124,7 +127,7 @@ export const exportTeam = async (teamId: string, config: KernelConfig): Promise<
 {
     const team = await config.store.getTeam(config.tenantId, teamId);
 
-    if (team === undefined)
+    if (team === undefined || !await visibleChannel({ kind: "team", teamId }, config))
     {
         return undefined;
     }

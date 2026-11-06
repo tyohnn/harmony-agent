@@ -3,20 +3,23 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { blankConfig, type Principal } from "@os-playground/agents";
 
 import { COLLEAGUE_USER } from "./auth/seed";
-import { listSessions, readSessionFile, sessionFiles, sessionSummary } from "./catalog";
+import { listSessions, readSessionFile, sessionFilePath, sessionFiles, sessionSummary } from "./catalog";
 import { channelStanding, joinChannel } from "./channel-access";
 import { channelFeed, postToChannel, replyInThread } from "./channels";
 import { kernelFor, LOCAL_USER, type KernelConfig } from "./config";
 import { listSpace, listSpaces } from "./drive";
 import { listInbox, postToInbox, readNotification } from "./inbox";
 import { createAgent, hire } from "./instances";
-import { getProject, listProjects, openProject } from "./projects";
+import { getProject, listProjects, openProject, updateProject } from "./projects";
 import { flushSession, subscribe } from "./registry";
-import { addTeamMember, createTeam, getTeam, listTeams } from "./teams";
+import { sessionVisible, withSessionCredentials } from "./session-spec";
+import { addTeamMember, createTeam, getTeam, listTeams, removeTeamMember } from "./teams";
+import { exportTeam } from "./templates";
 import { ledTeamInLedger, projectInLedger } from "./testing/fixtures";
 import { tempRoot, type TempRoot } from "./testing/root";
 import { interruptSession } from "./turn-controls";
 import { startInstanceSession, startSession } from "./turns";
+import { callWidgetTool, widgetList } from "./widget-calls";
 import { widgetGrant } from "./widgets";
 
 /**
@@ -217,5 +220,56 @@ describe("채널을 만든 사람(12b)", () =>
         expect((await listProjects(colleague)).map((project) => project.id)).not.toContain(secret.id);
         expect(await getProject(secret.id, colleague)).toBeUndefined();
         expect(await getProject(secret.id, me)).toBeDefined();
+    });
+});
+
+describe("Vercel 보안 검토가 짚은 자리(2026-11-06)", () =>
+{
+    it("같은 배포의 세션들이 홈을 함께 써도, 다른 사람 세션의 첨부와 배포의 기억은 내 세션의 파일 창구로 열리지 않는다", async () =>
+    {
+        const mine = (await startInstanceSession(cast.copy, { text: TODAY, uploads: [{ name: "인수 계약서.txt", mediaType: "text/plain", data: Buffer.from("비밀 조건").toString("base64") }] }, me))?.id ?? "";
+
+        await settle(mine, me);
+
+        const theirs = (await startInstanceSession(cast.copy, { text: TODAY }, colleague))?.id ?? "";
+
+        await settle(theirs, colleague);
+
+        const tree = await sessionFiles(mine, me);
+        const attachments = tree.find((node) => node.path === ".attachments");
+        const path = attachments?.children?.[0]?.children?.[0]?.path ?? "";
+
+        expect(path).toMatch(new RegExp(`^\\.attachments/${mine}/.+인수 계약서\\.txt$`));
+        expect(await readSessionFile(mine, path, me)).toMatchObject({ ok: true, text: "비밀 조건" });
+        expect(await readSessionFile(theirs, path, colleague)).toEqual({ ok: false, reason: "outside" });
+        expect(await sessionFilePath(theirs, path, colleague)).toBeUndefined();
+        expect((await sessionFiles(theirs, colleague)).map((node) => node.path)).not.toContain(".attachments");
+        expect((await sessionFiles(theirs, colleague)).map((node) => node.path)).not.toContain(".memory");
+        expect(await readSessionFile(theirs, ".memory/카피/org/MEMORY.md", colleague)).toEqual({ ok: false, reason: "outside" });
+    });
+
+    it("비공개 팀을 볼 수 없는 사람은 그 팀을 템플릿으로 뽑지도, 팀원을 빼지도 못한다", async () =>
+    {
+        expect(await exportTeam(cast.secret, colleague)).toBeUndefined();
+        expect(await exportTeam(cast.secret, me)).toBeDefined();
+        expect(await removeTeamMember(cast.secret, { type: "instance", instanceId: cast.copy }, colleague)).toBeUndefined();
+        expect((await getTeam(cast.secret, me))?.members).toContainEqual(expect.objectContaining({ type: "instance", instanceId: cast.copy }));
+    });
+
+    it("비공개 프로젝트를 볼 수 없는 사람은 그 프로젝트를 고치지 못하고 답으로 내용을 받지 못한다", async () =>
+    {
+        const secret = await projectInLedger("인수 실사", me, { visibility: "private" });
+
+        expect(await updateProject(secret.id, { name: "바꿨지롱", pinned: false }, colleague)).toBeUndefined();
+        expect((await getProject(secret.id, me))?.name).toBe("인수 실사");
+    });
+
+    it("볼 수 없는 세션의 번호로는 그 세션의 자격 증명을 쓰지 못하고, 화면의 도구 · 목록 부르기는 거절된다", async () =>
+    {
+        expect(await sessionVisible(cast.dm, colleague)).toBe(false);
+        expect(await sessionVisible(cast.dm, me)).toBe(true);
+        expect((await withSessionCredentials(cast.dm, colleague)).credentialHolder).toBe("org");
+        expect(await callWidgetTool("sample-todo", "add_card", {}, { sessionId: cast.dm }, colleague)).toEqual({ ok: false, reason: "forbidden" });
+        expect(await widgetList("sample-todo", "tools", colleague, cast.dm)).toEqual({ ok: false, reason: "forbidden" });
     });
 });

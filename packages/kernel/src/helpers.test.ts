@@ -29,13 +29,13 @@ describe("말에 붙인 것", () =>
         expect(prompt).toBe("> 첫 줄\n> 둘째 줄\n\n이 부분 고쳐 줘\n\n첨부한 파일:\n- .attachments/1-notes.txt (notes.txt)");
     });
 
-    it("첨부는 작업 폴더의 .attachments 에 두고, 그림은 모델에 보낼 그림 블록으로 다시 읽는다", () =>
+    it("첨부는 작업 폴더의 .attachments/<세션> 에 두고, 그림은 모델에 보낼 그림 블록으로 다시 읽는다", () =>
     {
         const cwd = join(scratch, "attach");
-        const saved = saveAttachments(cwd, [{ name: "../../evil.png", mediaType: "image/png", data: PNG }, { name: "a.txt", mediaType: "text/plain", data: Buffer.from("안녕").toString("base64") }], 7);
+        const saved = saveAttachments(cwd, "s1", [{ name: "../../evil.png", mediaType: "image/png", data: PNG }, { name: "a.txt", mediaType: "text/plain", data: Buffer.from("안녕").toString("base64") }], 7);
 
-        expect(saved.map((attachment) => [attachment.kind, attachment.path])).toEqual([["image", ".attachments/7-1-evil.png"], ["file", ".attachments/7-2-a.txt"]]);
-        expect(readFileSync(join(cwd, ".attachments/7-2-a.txt"), "utf8")).toBe("안녕");
+        expect(saved.map((attachment) => [attachment.kind, attachment.path])).toEqual([["image", ".attachments/s1/7-1-evil.png"], ["file", ".attachments/s1/7-2-a.txt"]]);
+        expect(readFileSync(join(cwd, ".attachments/s1/7-2-a.txt"), "utf8")).toBe("안녕");
         expect(imageBlocks(cwd, saved)).toEqual([{ type: "image", source: { type: "base64", media_type: "image/png", data: PNG } }]);
     });
 });

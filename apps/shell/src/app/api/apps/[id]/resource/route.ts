@@ -1,6 +1,6 @@
 import { connection } from "next/server";
 
-import { appResource, getApp, linkOpenerConfig, widgetGrant, widgetSandbox, withSessionCredentials } from "@os-playground/kernel";
+import { appResource, getApp, linkOpenerConfig, sessionVisible, widgetGrant, widgetSandbox, withSessionCredentials } from "@os-playground/kernel";
 
 import { failureResponse } from "@/lib/appFailure";
 
@@ -39,6 +39,13 @@ export const GET = asPerson(async (request, { params }: { params: Promise<{ id: 
     const { id } = await params;
     const url = new URL(request.url);
     const session = url.searchParams.get("session");
+
+    // ⚠ 볼 수 없는 세션의 번호면 그 세션의 자격 증명으로 리소스를 읽지 않는다(12b)
+    if (session !== null && !await sessionVisible(session, kernel))
+    {
+        return failureResponse("forbidden");
+    }
+
     const scoped = session !== null ? await withSessionCredentials(session, kernel) : url.searchParams.get("drive") === "1" ? linkOpenerConfig(kernel) : kernel;
     const [resource, grant] = await Promise.all([appResource(id, url.searchParams.get("uri") ?? "", scoped), session === null ? undefined : widgetGrant(id, session, kernel)]);
 

@@ -1,6 +1,9 @@
+import { guardedFetch } from "../egress";
+
 /**
  * OAuth 흐름이 인가 서버 · 앱 서버를 부르는 자리(7b-2). 기다림은 10초까지이고, 답은 JSON 으로 읽되 읽지 못해도 던지지 않는다.
  *
+ * ⚠ 모두 관문(`egress.ts`)을 지난다. 배포에서는 안쪽 주소(사설 · 루프백 · 링크 로컬)를 부르지 않고, 넘겨주기도 걸음마다 판정한다. 막히면 닿지 않은 것(상태 0)이다.
  * ⚠ 토큰 끝점과 등록 끝점은 넘겨주기(redirect)를 따라가지 않는다. 따라가면 코드 · 갱신 토큰 · 비밀이 다른 주소로 다시 실려 나간다.
  */
 const TIMEOUT_MS = 10_000;
@@ -38,7 +41,7 @@ export const call = async (url: string, init: RequestInit = {}): Promise<HttpAns
 {
     try
     {
-        const response = await fetch(url, { ...init, signal: AbortSignal.timeout(TIMEOUT_MS) });
+        const response = await guardedFetch(url, { ...init, signal: AbortSignal.timeout(TIMEOUT_MS) });
 
         return { status: response.status, headers: response.headers, body: await readBody(response) };
     }
@@ -85,7 +88,7 @@ export const getText = async (url: string): Promise<string> =>
 {
     try
     {
-        const response = await fetch(url, { headers: { accept: "text/plain" }, redirect: "error", signal: AbortSignal.timeout(TIMEOUT_MS) });
+        const response = await guardedFetch(url, { headers: { accept: "text/plain" }, redirect: "error", signal: AbortSignal.timeout(TIMEOUT_MS) });
 
         return response.status === 200 ? (await response.text()).slice(0, 4096) : "";
     }
