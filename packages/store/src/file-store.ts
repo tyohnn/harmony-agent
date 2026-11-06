@@ -2,6 +2,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync
 import { join } from "node:path";
 
 import { emptyLedger, memoryStore, type Instance, type LedgerState, type Store } from "@os-playground/agents";
+import type { AppGrant } from "@os-playground/apps";
 import { RecordingEntry } from "@os-playground/session";
 import { Option, Schema } from "effect";
 
@@ -13,12 +14,17 @@ import { Option, Schema } from "effect";
  *    다시 읽는다. 그래서 콘솔에서 낸 앱이 창의 스토어에 선다. 다만 두 서버가 같은 순간에 쓰면 나중에 쓴 상태가 이기고, 잠금(`lockAppCredential`)도
  *    프로세스 안에서만 지킨다. 개발용이다. 여럿이 함께 쓰려면 Postgres 장부를 쓴다.
  * ⚠ 읽지 못하는 상태 파일은 빈 장부로 시작하지 않고 던진다. 조용히 비우면 지난 세션이 사라진 것처럼 보인다.
- * ⚠ 지난 모양의 장부는 읽을 때 지금 모양으로 채운다. 8단계 전의 배포에는 상태와 웹훅이 이을 곳이 없어서 활성 · 새 세션으로 본다.
+ * ⚠ 지난 모양의 장부는 읽을 때 지금 모양으로 채운다. 8단계 전의 배포에는 상태와 웹훅이 이을 곳이 없어서 활성 · 새 세션으로 보고,
+ *    7d-3 전의 동의는 대화 공유를 꺼짐으로 본다.
  */
 const decodeEntry = Schema.decodeUnknownOption(Schema.fromJsonString(RecordingEntry));
 
 /** 파일에 적힌 장부. 8단계 전의 배포에는 상태와 웹훅이 이을 곳이 없다 */
-type StoredLedger = Omit<LedgerState, "instances"> & { instances: Record<string, Omit<Instance, "status" | "hookTarget"> & Partial<Pick<Instance, "status" | "hookTarget">>> };
+type StoredLedger = Omit<LedgerState, "instances" | "appGrants"> & {
+    instances: Record<string, Omit<Instance, "status" | "hookTarget"> & Partial<Pick<Instance, "status" | "hookTarget">>>;
+    /** 7d-3 전의 동의에는 대화 공유가 없다. 꺼짐으로 읽는다 */
+    appGrants?: Record<string, Omit<AppGrant, "shareConversations"> & Partial<Pick<AppGrant, "shareConversations">>>;
+};
 
 const isLedger = (value: unknown): value is StoredLedger =>
     typeof value === "object" && value !== null && "sessions" in value && "agents" in value && "memoryStores" in value;
@@ -60,7 +66,9 @@ export const fileStore = (dir: string): Store =>
 
         const instances = Object.fromEntries(Object.entries(loaded.instances).map(([key, row]) => [key, { ...row, status: row.status ?? "active", hookTarget: row.hookTarget ?? "new_session" }]));
 
-        return memoryStore({ ...emptyLedger(), ...loaded, instances }, {
+        const appGrants = Object.fromEntries(Object.entries(loaded.appGrants ?? {}).map(([key, row]) => [key, { ...row, shareConversations: row.shareConversations ?? false }]));
+
+        return memoryStore({ ...emptyLedger(), ...loaded, instances, appGrants }, {
             save: (state) =>
             {
                 // ⚠ 다른 서버가 쓰는 중인 파일을 반쯤 읽지 않게 옆 파일에 다 쓴 뒤 이름을 바꾼다(같은 폴더의 rename 은 한 번에 일어난다)

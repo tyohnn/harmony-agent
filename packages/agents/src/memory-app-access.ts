@@ -21,7 +21,15 @@ export const memoryAppAccess = (state: LedgerState, save: () => void): AppAccess
     saveAppGrant: async (tenantId, grant) =>
     {
         const key = grantKey(tenantId, grant.appId);
-        const record: AppGrant = { tenantId, appId: grant.appId, permissions: [...grant.permissions], grantedAt: state.appGrants[key]?.grantedAt ?? grant.now, updatedAt: grant.now };
+        const previous = state.appGrants[key];
+        const record: AppGrant = {
+            tenantId,
+            appId: grant.appId,
+            permissions: [...grant.permissions],
+            shareConversations: grant.shareConversations ?? previous?.shareConversations ?? false,
+            grantedAt: previous?.grantedAt ?? grant.now,
+            updatedAt: grant.now,
+        };
 
         state.appGrants[key] = record;
         save();

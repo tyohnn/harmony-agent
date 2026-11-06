@@ -16,6 +16,7 @@ interface GrantRow
     tenant_id: string;
     app_id: string;
     permissions: Array<AppPermission>;
+    share_conversations: boolean;
     granted_at: Date;
     updated_at: Date;
 }
@@ -61,7 +62,7 @@ interface NotificationRow
     read_at: Date | null;
 }
 
-const toGrant = (row: GrantRow): AppGrant => ({ tenantId: row.tenant_id, appId: row.app_id, permissions: row.permissions, grantedAt: iso(row.granted_at), updatedAt: iso(row.updated_at) });
+const toGrant = (row: GrantRow): AppGrant => ({ tenantId: row.tenant_id, appId: row.app_id, permissions: row.permissions, shareConversations: row.share_conversations, grantedAt: iso(row.granted_at), updatedAt: iso(row.updated_at) });
 
 const toCall = (row: CallRow): AppCall => ({
     id: row.id,
@@ -111,10 +112,11 @@ export const postgresAppAccess = ({ rows }: Database): Pick<Store, AccessMethods
     saveAppGrant: async (tenantId, grant) =>
     {
         const [row] = await rows<GrantRow>(
-            `insert into os.app_grant (tenant_id, app_id, permissions, granted_at, updated_at) values ($1, $2, $3, $4, $4)
-             on conflict (tenant_id, app_id) do update set permissions = excluded.permissions, updated_at = excluded.updated_at
+            `insert into os.app_grant (tenant_id, app_id, permissions, share_conversations, granted_at, updated_at) values ($1, $2, $3, coalesce($5, false), $4, $4)
+             on conflict (tenant_id, app_id) do update set permissions = excluded.permissions, updated_at = excluded.updated_at,
+                 share_conversations = coalesce($5, os.app_grant.share_conversations)
              returning *`,
-            [tenantId, grant.appId, [...grant.permissions], grant.now],
+            [tenantId, grant.appId, [...grant.permissions], grant.now, grant.shareConversations ?? null],
         );
 
         if (row === undefined)

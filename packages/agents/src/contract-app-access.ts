@@ -28,14 +28,25 @@ export const appAccessContract = (ready: () => Promise<Store>, A: string, B: str
         const store = await ready();
         const first = await store.saveAppGrant(A, { appId: "sample-todo", permissions: ["memory.read", "memory.write", "notify"], now: at(1) });
 
-        expect(first).toEqual({ tenantId: A, appId: "sample-todo", permissions: ["memory.read", "memory.write", "notify"], grantedAt: at(1), updatedAt: at(1) });
+        expect(first).toEqual({ tenantId: A, appId: "sample-todo", permissions: ["memory.read", "memory.write", "notify"], shareConversations: false, grantedAt: at(1), updatedAt: at(1) });
 
         const narrowed = await store.saveAppGrant(A, { appId: "sample-todo", permissions: ["memory.read"], now: at(2) });
 
-        expect(narrowed).toEqual({ tenantId: A, appId: "sample-todo", permissions: ["memory.read"], grantedAt: at(1), updatedAt: at(2) });
+        expect(narrowed).toEqual({ tenantId: A, appId: "sample-todo", permissions: ["memory.read"], shareConversations: false, grantedAt: at(1), updatedAt: at(2) });
         expect(await store.getAppGrant(A, "sample-todo")).toEqual(narrowed);
         expect(await store.saveAppGrant(A, { appId: "other-app", permissions: [], now: at(3) })).toMatchObject({ permissions: [] });
         expect((await store.listAppGrants(A)).map((grant) => grant.appId)).toEqual(["other-app", "sample-todo"]);
+    });
+
+    it("대화 공유는 처음 적는 동의면 꺼짐이고, 켠 뒤에 권한만 고치면 켠 채로 남으며, 끄면 꺼진다(7d-3)", async () =>
+    {
+        const store = await ready();
+
+        expect(await store.saveAppGrant(A, { appId: "share-app", permissions: ["conversation.read"], now: at(1) })).toMatchObject({ shareConversations: false });
+        expect(await store.saveAppGrant(A, { appId: "share-app", permissions: ["conversation.read"], shareConversations: true, now: at(2) })).toMatchObject({ shareConversations: true });
+        expect(await store.saveAppGrant(A, { appId: "share-app", permissions: [], now: at(3) })).toMatchObject({ shareConversations: true, permissions: [] });
+        expect(await store.saveAppGrant(A, { appId: "share-app", permissions: [], shareConversations: false, now: at(4) })).toMatchObject({ shareConversations: false });
+        expect(await store.getAppGrant(A, "share-app")).toMatchObject({ shareConversations: false });
     });
 
     it("앱의 동의를 지우면 다시 읽히지 않고, 다른 조직의 동의는 읽거나 지우지 못한다", async () =>
