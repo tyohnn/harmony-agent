@@ -1,5 +1,8 @@
 /**
- * 메모리. Managed Agents 의 메모리 저장소처럼 세션 사이에 남는 작은 글 파일들이다(`memstore_` · `mem_` · `memver_`).
+ * 옛 메모리 저장소(`os.memory_store` · `os.memory` · `os.memory_version`). Managed Agents 의 메모리 저장소처럼 세션 사이에 남는 작은 글 파일들이었다.
+ *
+ * ⚠ **2026-11-06 부터 쓰지 않는다.** 메모리는 드라이브 공간의 `memory/` 폴더다(`memory-folder.ts`). 이 표는 옮기는 길(커널의 `memory-move.ts`)만 읽고,
+ *    고용할 때 서는 저장소는 배포 표의 참조 때문에 남는다. 표를 지우는 일은 다음 마이그레이션의 몫이다.
  *
  * ⚠ **바꿀 때마다 불변 판이 쌓인다.** 판은 무엇을 했는지(`created` · `modified` · `deleted`)와 누가 했는지(세션 · 사람 · 앱)를 적는다.
  *    앱은 9단계의 `memory.write` 로 그 배포의 메모리 가운데 앱의 폴더(`apps/<앱>/`)에 쓰고, 판에는 앱과 앱을 부른 세션이 남는다.
@@ -45,9 +48,10 @@ export interface MemoryVersion
 
 export const MEMORY_LIMIT = 100 * 1024;
 
-/** 조직 공개 범위의 열쇠(12b). 범위 없이 적은 지난 기억도 이 범위다. 범위의 모양과 고르는 규칙은 `audience.ts` 에 있다 */
+/** 옛 기억의 조직 공개 범위의 열쇠(12b). 범위 없이 적은 지난 기억도 이 범위다 */
 export const ORG_MEMORY = "org";
 
+/** 2026-11-06 전에 홈에 기억을 펼치던 폴더. 지금은 펼치지 않고, 본보기 저장소를 홈에 펼칠 때 이 폴더를 건너뛴다 */
 export const MEMORY_DIR = ".memory";
 
 /** 저장소 안의 경로로 쓸 수 있는지. 상대 경로이고, 나가지 않고, 빈 조각이 없어야 한다 */
@@ -59,11 +63,3 @@ export const validMemoryPath = (path: string): boolean =>
 };
 
 export const fitsMemory = (content: string): boolean => new TextEncoder().encode(content).length <= MEMORY_LIMIT;
-
-/** 저장소를 펼친 자리를 알리는 시스템 프롬프트의 한 단락 */
-export const memoryNote = (store: Pick<MemoryStore, "name" | "description">): string =>
-    [
-        `메모리 저장소 「${store.name}」가 작업 폴더의 ${MEMORY_DIR}/${store.name}/ 에 있습니다.`,
-        store.description === undefined ? "" : store.description,
-        "일을 시작하기 전에 읽고, 다음 세션에도 남길 것은 그 폴더의 파일로 적으세요. 비밀번호나 열쇠는 적지 마세요.",
-    ].filter((line) => line !== "").join(" ");

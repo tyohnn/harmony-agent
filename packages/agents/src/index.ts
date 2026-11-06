@@ -8,7 +8,7 @@ export { ADVISOR_MODEL, agentToolset, BUILTIN_TOOLS, customTools, fromDescriptio
 export type { MultiagentFlags, ToolChoice } from "./toolsets";
 export { skillFilter } from "./skills";
 export type { AgentSkill, DroppedReason, DroppedSkill, SkillFilter } from "./skills";
-export { fitsMemory, MEMORY_DIR, MEMORY_LIMIT, memoryNote, validMemoryPath } from "./memory";
+export { fitsMemory, MEMORY_DIR, MEMORY_LIMIT, ORG_MEMORY, validMemoryPath } from "./memory";
 export { unreadCount } from "./inbox";
 export type { NewNotification, NoticeSource, Notification } from "./inbox";
 export type { Memory, MemoryActor, MemoryStore, MemoryVersion } from "./memory";
@@ -56,9 +56,8 @@ export { acceptVerdict, canManageMembers, INVITATION_TTL_DAYS, invitationExpiry,
 export type { AcceptVerdict, Invitation, InvitationStatus, InviteVerdict, MemberChange, MemberChangeVerdict, NewInvitation, OrganizationName } from "./organization";
 export { audienceOf, canApprove, canCallAgents, canJoinChannel, canSeeChannel, canSeeSession, channelVisibility, inAudience, isChannelMember, sameAudience, seesChannel } from "./visibility";
 export type { Audience, SessionSeat } from "./visibility";
-export { agentReadsChannel, agentReadsSpace, audienceSeesChannel, audienceSeesSpace, memoryReadScopes, memoryScopeKey, memoryScopeOfKey, memoryWriteScope, ORG_MEMORY, personSeesMemory } from "./audience";
-export type { MemoryScope } from "./audience";
-export { agentWritesChannel, agentWritesSpace, audienceCoversChannel, audienceCoversMemory, audienceCoversSpace, channelWriteVerdict, memoryWriteVerdict, spaceWriteVerdict, type WriteVerdict } from "./audience-write";
+export { agentReadsChannel, agentReadsSpace, audienceSeesChannel, audienceSeesSpace } from "./audience";
+export { agentWritesChannel, agentWritesSpace, audienceCoversChannel, audienceCoversSpace, channelWriteVerdict, spaceWriteVerdict, type WriteVerdict } from "./audience-write";
 export { canConnectHolder, canRegisterAgent, channelHolderOf, credentialHolderOf } from "./credential-holder";
 export { emptyLedger } from "./ledger";
 export type { LedgerHooks, LedgerState } from "./ledger";
