@@ -18,6 +18,9 @@ paths:
 - **데이터는 창구에서 받습니다.** 화면은 `src/lib/*Api.ts` 로 `/api/*` 를 부르고, 창구는 `asPerson` · `asSignedIn`
   (`app/api/_lib/kernel.ts`)으로 감싸 커널을 부릅니다. 독립 요청은 `Promise.all` 이고 목록에서 한 건씩 돌지 않습니다(N+1).
 - 화면의 글(단추 · 라벨 · 빈 화면 · 오류)은 `ux-writing` 스킬의 규약을 따릅니다.
+- 상태 값은 `StatusBadge`, 화면 머리는 `PageHeader`(`ScreenFrame`), 실패 한 줄은 `ErrorText`, 지금 시각은 `useNow` 로 그립니다.
+- ⚠ 목록 표는 아직 `DataTable` 로 옮기지 않았습니다. 칸이 글자만 받아 링크와 설명 줄을 잃고, 표에 이름(`aria-label`)이 없어 e2e 가
+  표를 찾지 못하며, 10줄마다 쪽을 나눕니다. 블록이 셋을 받으면 옮깁니다.
 
 ## 정적 껍데기
 
