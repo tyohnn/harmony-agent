@@ -13,7 +13,9 @@ const Body = Schema.Struct({ role: Schema.Literals(["owner", "member"]) });
 
 type Params = { params: Promise<{ userId: string }> };
 
-const answer = (result: MemberChangeResult): Response => (result.kind === "changed" ? Response.json({ ok: true }) : Response.json({ error: result.error }, { status: result.status }));
+const STATUS = { "not-owner": 403, "not-member": 404, "last-owner": 409 } as const;
+
+const answer = (result: MemberChangeResult): Response => (result.kind === "changed" ? Response.json({ ok: true }) : Response.json({ error: result.error }, { status: STATUS[result.reason] }));
 
 export const PATCH = asPerson(async (request, { params }: Params, kernel): Promise<Response> =>
 {

@@ -103,10 +103,10 @@ describe("초대", () =>
 
         const peer = as(env, owner.tenantId, PEER, "member");
 
-        expect(await inviteMember(peer, { email: "x@playground.local" }, NOW)).toMatchObject({ kind: "refused", status: 403 });
+        expect(await inviteMember(peer, { email: "x@playground.local" }, NOW)).toMatchObject({ kind: "refused", reason: "not-owner" });
         expect(await membersPage(peer, NOW)).toMatchObject({ canManage: false, invitations: [] });
-        expect(await inviteMember(owner, { email: STRANGER.email }, NOW)).toMatchObject({ kind: "refused", status: 409 });
-        expect(await inviteMember(owner, { email: "이메일 아님" }, NOW)).toMatchObject({ kind: "refused", status: 400 });
+        expect(await inviteMember(owner, { email: STRANGER.email }, NOW)).toMatchObject({ kind: "refused", reason: "already-invited" });
+        expect(await inviteMember(owner, { email: "이메일 아님" }, NOW)).toMatchObject({ kind: "refused", reason: "invalid-email" });
     });
 
     it("링크를 연 사람에게 조직 이름과 초대받은 이메일을 보이고, 틀린 토큰은 없는 것이다", async () =>
@@ -243,8 +243,8 @@ describe("구성원 빼기와 역할", () =>
 
         await env.store.ensureMember(owner.tenantId, { userId: PEER.userId, role: "member", name: PEER.name });
 
-        expect(await changeMember(owner, OWNER.userId, { kind: "remove" }, LATER)).toMatchObject({ kind: "refused", status: 409 });
-        expect(await changeMember(owner, OWNER.userId, { kind: "role", role: "member" }, LATER)).toMatchObject({ kind: "refused", status: 409 });
+        expect(await changeMember(owner, OWNER.userId, { kind: "remove" }, LATER)).toMatchObject({ kind: "refused", reason: "last-owner" });
+        expect(await changeMember(owner, OWNER.userId, { kind: "role", role: "member" }, LATER)).toMatchObject({ kind: "refused", reason: "last-owner" });
         expect(await changeMember(owner, PEER.userId, { kind: "role", role: "owner" }, LATER)).toEqual({ kind: "changed" });
         expect(await changeMember(owner, OWNER.userId, { kind: "role", role: "member" }, LATER)).toEqual({ kind: "changed" });
         expect((await env.store.listMembers(owner.tenantId)).map((row) => [row.userId, row.role])).toEqual([[OWNER.userId, "member"], [PEER.userId, "owner"]]);
@@ -257,7 +257,7 @@ describe("구성원 빼기와 역할", () =>
 
         await env.store.ensureMember(owner.tenantId, { userId: PEER.userId, role: "member", name: PEER.name });
 
-        expect(await changeMember(as(env, owner.tenantId, PEER, "member"), OWNER.userId, { kind: "remove" }, LATER)).toMatchObject({ kind: "refused", status: 403 });
-        expect(await changeMember(owner, STRANGER.userId, { kind: "remove" }, LATER)).toMatchObject({ kind: "refused", status: 404 });
+        expect(await changeMember(as(env, owner.tenantId, PEER, "member"), OWNER.userId, { kind: "remove" }, LATER)).toMatchObject({ kind: "refused", reason: "not-owner" });
+        expect(await changeMember(owner, STRANGER.userId, { kind: "remove" }, LATER)).toMatchObject({ kind: "refused", reason: "not-member" });
     });
 });
