@@ -82,7 +82,7 @@ test.describe("환경", () =>
         const draft = (vcpus: number) => ({
             name,
             config: { type: "cloud", networking: { type: "unrestricted" } },
-            computer: { resources: { vcpus }, drives: [{ type: "home", access: "read_write" }], app_credentials: { type: "all" } },
+            computer: { resources: { vcpus }, app_credentials: { type: "all" } },
         });
         const environment = (await (await request.post("/api/environments", { data: draft(2) })).json()) as { readonly id: string };
         const agent = (await (await request.post("/api/agents", {
@@ -105,6 +105,31 @@ test.describe("환경", () =>
         await page.reload();
         await expect(computer).toContainText("그 뒤 다른 설정으로 컴퓨터를 다시 띄웠어요.");
         await expect(computer).toContainText(before ?? "");
+    });
+
+    test("목록 맨 위 프리셋 넷에서 영상 프리셋을 복사하면 프리셋으로 채운 양식이 열리고, 저장하면 조직의 환경이 되며 프리셋은 그대로다", async ({ page }) =>
+    {
+        const environment = `영상 환경 ${Date.now()}`;
+
+        await page.goto("/agents/environments");
+
+        const presets = page.getByRole("region", { name: "프리셋" });
+
+        await expect(presets.getByRole("listitem")).toHaveCount(4);
+        await expect(presets.getByRole("listitem").filter({ hasText: "영상" })).toContainText("vCPU 8 · 메모리 16GB");
+        await page.screenshot({ path: "test-results/environment-presets.png", fullPage: true });
+        await presets.getByRole("button", { name: "영상 프리셋 복사해서 만들기" }).click();
+        await expect(page).toHaveURL(/\/agents\/environments\/new\?preset=video$/);
+        await expect(page.getByRole("textbox", { name: "환경 이름" })).toHaveValue("영상");
+        await expect(page.getByRole("combobox", { name: "vCPU" })).toHaveValue("8");
+        await expect(page.getByRole("textbox", { name: "apt 패키지" })).toHaveValue(/ffmpeg/);
+        await expect(page.getByText("함께 쓰면 좋은 스킬: remotion.")).toBeVisible();
+        await page.getByRole("textbox", { name: "환경 이름" }).fill(environment);
+        await page.getByRole("button", { name: "환경 만들기" }).click();
+        await expect(page).toHaveURL(/\/agents\/environments\/[0-9a-f-]{36}$/);
+        await page.goto("/agents/environments");
+        await expect(page.getByRole("table", { name: "환경" })).toContainText(environment);
+        await expect(presets.getByRole("listitem")).toHaveCount(4);
     });
 
     test("기본 환경은 목록에 늘 서고 보관하거나 지우는 메뉴가 없으며, 쓰는 배포가 없는 환경은 보관한 뒤 지울 수 있다", async ({ page }) =>

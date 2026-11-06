@@ -6,11 +6,14 @@ import { useRouter } from "next/navigation";
 
 import { Badge } from "@os-playground/ui/components/badge";
 import { Button } from "@os-playground/ui/components/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@os-playground/ui/components/card";
 import { SidebarTrigger } from "@os-playground/ui/components/sidebar";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@os-playground/ui/components/table";
 import { Plus } from "@os-playground/ui/icons";
 
-import { computerLabel, networkLabel, packagesLabel } from "@/lib/environments";
+import { ENVIRONMENT_PRESETS } from "@os-playground/agents";
+
+import { computerLabel, networkLabel, packagesLabel, resourcesLabel } from "@/lib/environments";
 import { listEnvironments, type EnvironmentRow } from "@/lib/environmentsApi";
 import { paths } from "@/lib/paths";
 
@@ -19,6 +22,7 @@ import { since } from "../../_components/labels";
 /**
  * 환경 목록. Console 의 Environments 를 따른다: 이름과 설명 · 네트워크 · 패키지 · 컴퓨터 · 마지막 업데이트. 조직의 기본 환경은 늘 있다.
  *
+ * ⚠ 맨 위 「프리셋」은 운영이 미리 만든 환경의 원본이다(`ENVIRONMENT_PRESETS`). 「복사해서 만들기」는 그 프리셋으로 채운 양식을 연다.
  * ⚠ 보관한 환경은 목록 끝에 흐리게 선다. 줄을 누르면 상세(설정 · 이 환경을 쓰는 배포)로 간다.
  */
 export function EnvironmentsList()
@@ -49,6 +53,28 @@ export function EnvironmentsList()
                         <h1 className="text-[length:var(--ui-text-xl)] font-semibold">환경</h1>
                         <Button className="ml-auto" nativeButton={false} render={<Link href={paths.newEnvironment()} />}><Plus data-icon="inline-start" aria-hidden />환경 만들기</Button>
                     </div>
+                    <section aria-labelledby="presets" className="flex flex-col gap-3">
+                        <div>
+                            <h2 id="presets" className="font-medium">프리셋</h2>
+                            <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">작업 종류에 맞춰 미리 짠 환경이에요. 복사해서 우리 조직의 환경으로 고쳐 써요.</p>
+                        </div>
+                        <ul className="grid gap-3 sm:grid-cols-2">
+                            {ENVIRONMENT_PRESETS.map((preset) => (
+                                <li key={preset.id}>
+                                    <Card className="h-full">
+                                        <CardHeader>
+                                            <CardTitle>{preset.name}</CardTitle>
+                                            <CardDescription>{preset.description}</CardDescription>
+                                        </CardHeader>
+                                        <CardContent className="flex flex-col gap-3">
+                                            <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">{`${resourcesLabel(preset.draft.computer.resources)} · ${preset.installs.join(", ")}`}</p>
+                                            <Button className="self-start" variant="secondary" nativeButton={false} render={<Link href={paths.newEnvironment(preset.id)} aria-label={`${preset.name} 프리셋 복사해서 만들기`} />}>복사해서 만들기</Button>
+                                        </CardContent>
+                                    </Card>
+                                </li>
+                            ))}
+                        </ul>
+                    </section>
                     {environments === undefined ? <p role="alert" className="text-destructive">환경을 읽지 못했어요. 다시 열어 주세요.</p> : null}
                     {environments === null || environments === undefined
                         ? null
