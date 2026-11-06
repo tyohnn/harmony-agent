@@ -35,6 +35,7 @@ interface ConnectorRow
     auth: ConnectorAuth;
     category: string | null;
     docs_url: string | null;
+    logo: string | null;
     status: ConnectorStatus;
     verified_at: Date | null;
     created_at: Date;
@@ -70,6 +71,7 @@ const toConnector = (row: ConnectorRow): Connector => ({
     auth: row.auth,
     ...(row.category === null ? {} : { category: row.category }),
     ...(row.docs_url === null ? {} : { docsUrl: row.docs_url }),
+    ...(row.logo === null ? {} : { logo: row.logo }),
     status: row.status,
     ...(row.verified_at === null ? {} : { verifiedAt: iso(row.verified_at) }),
     createdAt: iso(row.created_at),
@@ -140,11 +142,11 @@ const postgresConnectors = ({ rows }: Database): Omit<MarketplaceStore, keyof Re
         try
         {
             const [row] = await rows<ConnectorRow>(
-                `insert into os.connector (id, slug, name, description, url, url_key, variables, owner_kind, owner_publisher_id, auth, category, docs_url, status, verified_at, created_at, updated_at)
-                 values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $15)
+                `insert into os.connector (id, slug, name, description, url, url_key, variables, owner_kind, owner_publisher_id, auth, category, docs_url, logo, status, verified_at, created_at, updated_at)
+                 values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $16)
                  on conflict (id) do update set slug = excluded.slug, name = excluded.name, description = excluded.description, url = excluded.url,
                      url_key = excluded.url_key, variables = excluded.variables, owner_kind = excluded.owner_kind, owner_publisher_id = excluded.owner_publisher_id,
-                     auth = excluded.auth, category = excluded.category, docs_url = excluded.docs_url, status = excluded.status, verified_at = excluded.verified_at,
+                     auth = excluded.auth, category = excluded.category, docs_url = excluded.docs_url, logo = excluded.logo, status = excluded.status, verified_at = excluded.verified_at,
                      updated_at = excluded.updated_at
                  returning *`,
                 [
@@ -160,6 +162,7 @@ const postgresConnectors = ({ rows }: Database): Omit<MarketplaceStore, keyof Re
                     JSON.stringify(connector.auth),
                     connector.category ?? null,
                     connector.docsUrl ?? null,
+                    connector.logo ?? null,
                     connector.status,
                     connector.verifiedAt ?? null,
                     connector.now,

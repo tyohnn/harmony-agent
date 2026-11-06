@@ -62,14 +62,14 @@ export const marketplaceContract = (ready: () => Promise<Store>): void =>
         expect(await store.savePublisher({ id: fresh(), userId, displayName: "둘째", now: "2026-11-05T03:00:00.000Z" })).toEqual({ ok: false, reason: "user-taken" });
     });
 
-    it("커넥터는 번호마다 한 줄이고, 다시 적으면 만든 때는 두고 받은 칸으로 바꾸며 주소 틀 · 인증 · 주인을 받은 그대로 돌려준다", async () =>
+    it("커넥터는 번호마다 한 줄이고, 다시 적으면 만든 때는 두고 받은 칸으로 바꾸며 주소 틀 · 인증 · 주인 · 로고를 받은 그대로 돌려준다", async () =>
     {
         const store = await ready();
         const publisherId = fresh();
 
         await store.savePublisher({ id: publisherId, userId: fresh(), displayName: "개발자", now: "2026-11-05T00:00:00.000Z" });
 
-        const given = connector({ owner: { kind: "publisher", publisherId }, url: `https://${tag()}.example.com/mcp/{org}`, variables: [{ name: "org", label: "조직", required: true }], auth: { type: "oauth", clientId: "c1", apiKey: true }, category: "개발", docsUrl: "https://docs.example.com" });
+        const given = connector({ owner: { kind: "publisher", publisherId }, url: `https://${tag()}.example.com/mcp/{org}`, variables: [{ name: "org", label: "조직", required: true }], auth: { type: "oauth", clientId: "c1", apiKey: true }, category: "개발", docsUrl: "https://docs.example.com", logo: "/connector-logos/github.svg" });
         const saved = await store.saveConnector(given);
         const { now: _now, ...fields } = given;
         const expected: Connector = { ...fields, createdAt: "2026-11-05T01:00:00.000Z", updatedAt: "2026-11-05T01:00:00.000Z" };
