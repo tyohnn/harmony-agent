@@ -7,7 +7,7 @@ import type { CallWidget } from "@os-playground/session";
 
 import { readResource, type SessionGrant, type WidgetResource } from "@/lib/appsApi";
 
-import { AppConnection } from "./AppConnection";
+import { WidgetConnection } from "./WidgetConnection";
 import { frameUpdates, type FrameSnapshot } from "./frameSync";
 import { WIDGET_LABELS } from "./labels";
 import { widgetDocument } from "./openaiShim";
@@ -256,11 +256,12 @@ export function WidgetFrame({ host, toolUseId, widget, mode, inputPartial, varia
 
     if (resource !== null && !resource.ok)
     {
-        // ⚠ OAuth 로 지켜지는 앱이면 그 자리에 연결하기를 세운다(7b-2). 지켜지지 않는 앱이면 `AppConnection` 이 아무것도 그리지 않는다
+        // ⚠ OAuth 로 지켜지는 앱이면 그 자리에 연결 상태와 연결을 맺는 자리로 가는 길을 세운다. 화면 안에서는 연결하지 않는다.
+        //    지켜지지 않는 앱이면 `WidgetConnection` 이 아무것도 그리지 않는다
         return (
             <div className="flex flex-col gap-2">
                 <p className="text-[length:var(--ui-text-xs)] text-destructive">{WIDGET_LABELS.failed} {resource.error}</p>
-                <AppConnection appId={widget.appId} />
+                <WidgetConnection appId={widget.appId} sessionId={sessionId} />
             </div>
         );
     }

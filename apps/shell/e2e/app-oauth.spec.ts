@@ -11,6 +11,8 @@ import { SAMPLE_APP_URL } from "./ports";
  *    끝난 뒤에 돈다(`playwright.config.ts`). 끝에 열린 자리로 되돌려 둔다.
  * ⚠ 재생은 모델 길로 앱 서버를 부르지 않는다. 녹취의 도구 호출이 서고, 화면 길(화면 틀 · 화면의 도구)이 금고의 토큰으로 지켜지는 자리를 지난다.
  *    모델 길의 머리는 커널 테스트가 잰다.
+ * ⚠ 화면 안에서는 연결하지 않는다. 이 세션은 「나」가 연 세션이라 화면이 「내 연결」로 가는 길을 세우고, 거기서 맺은 연결은 「나」의 대화에만 쓰인다.
+ *    설치한 앱 카드의 조직 전체 연결과 비공개 팀의 연결은 따로다(`docs/decisions/2026-11-05-앱의-자격-증명은-청중을-따르고-에이전트는-로그인-대신-신원을-제시한다.md`).
  */
 const PROMPT = "할 일 카드 앱으로 「우유 사기」 카드를 만들고, 카드 목록도 보여 줘";
 
@@ -32,21 +34,27 @@ const viewOf = (widget: Locator): FrameLocator => widget.locator("iframe").conte
 const stats = async (request: APIRequestContext): Promise<{ readonly authorized: Readonly<Record<string, number>>; readonly revoked: number }> =>
     (await request.get(`${SAMPLE_APP_URL}/oauth/test/stats`)).json();
 
-/** 앱 화면이 띄우지 못한 자리의 단추로 연결한다. 시험용 인가 서버의 동의 화면에서 허용하면 콜백을 지나 세션으로 돌아온다 */
+/** 앱 화면이 띄우지 못한 자리의 길로 「내 연결」에 가서 연결한다. 시험용 인가 서버의 동의 화면에서 허용하면 콜백을 지나 「내 연결」로 돌아오고, 세션으로 돌아간다 */
 const connectFromWidget = async (page: Page, label: "연결하기" | "다시 연결하기"): Promise<void> =>
 {
-    await widgets(page).nth(0).getByRole("button", { name: label, exact: true }).click();
+    const sessionPath = new URL(page.url()).pathname;
+
+    await widgets(page).nth(0).getByRole("link", { name: "내 연결 열기" }).click();
+    await expect(page).toHaveURL(/\/apps\/connections$/);
+    await page.getByRole("list", { name: "앱 연결" }).locator('[data-app="sample-todo"]').getByRole("button", { name: `할 일 카드 ${label}`, exact: true }).click();
     await expect(page.getByRole("heading", { name: "할 일 카드에 연결할까요?" })).toBeVisible();
     await page.getByRole("button", { name: "허용" }).click();
-    await expect(page).toHaveURL(/\/sessions\/[0-9a-f-]{36}\?app-connect=sample-todo%3Aconnected$/);
+    await expect(page).toHaveURL(/\/apps\/connections\?app-connect=sample-todo%3Aconnected$/);
+    await page.goto(sessionPath);
 };
 
 test.describe("앱 연결", () =>
 {
-    test("OAuth 로 지켜지는 본보기 앱을 시험용 인가 서버로 연결하면 녹취의 화면이 서고 화면의 도구가 토큰으로 불리며, 철회되면 다시 연결하고, 연결을 끊으면 다시 막힌다", async ({ page, request }) =>
+    test("OAuth 로 지켜지는 본보기 앱을 「내 연결」에서 시험용 인가 서버로 연결하면 녹취의 화면이 서고 화면의 도구가 토큰으로 불리며, 철회되면 다시 연결하고, 조직 전체와 비공개 팀의 연결은 따로이며, 연결을 끊으면 다시 막힌다", async ({ page, request }) =>
     {
         expect((await request.post("/api/apps", { data: SECURE })).status()).toBe(201);
         await request.delete("/api/apps/sample-todo/oauth");
+        await request.delete("/api/apps/sample-todo/oauth?holder=me");
 
         try
         {
@@ -56,9 +64,10 @@ test.describe("앱 연결", () =>
             await expect(widgets(page)).toHaveCount(2);
             await expect(widgets(page).nth(0)).toContainText("앱에 연결해 주세요.");
             await expect(widgets(page).nth(0).locator('[data-slot="app-connection"]')).toContainText("연결 안 됨");
+            await expect(widgets(page).nth(0).getByRole("button", { name: "연결하기" })).toHaveCount(0);
             await page.screenshot({ path: test.info().outputPath("apps-oauth-connect.png") });
 
-            // 사람이 인가 서버에서 허용하면 콜백을 지나 세션으로 돌아오고, 화면이 금고의 토큰으로 화면 틀을 읽는다
+            // 「내 연결」에서 인가 서버에 허용하면 세션의 화면이 금고의 토큰으로 화면 틀을 읽는다
             await connectFromWidget(page, "연결하기");
 
             const boardView = viewOf(widgets(page).nth(0));
@@ -81,15 +90,32 @@ test.describe("앱 연결", () =>
             await connectFromWidget(page, "다시 연결하기");
             await expect(viewOf(widgets(page).nth(0)).getByRole("listitem").filter({ hasText: "우유 사기" })).toBeVisible();
 
-            // 앱 목록에서 연결을 끊으면 인가 서버에 철회를 알리고, 세션의 화면은 다시 막힌다
+            // 내 연결은 조직 전체 연결이 아니다. 설치한 앱의 카드는 조직 전체 연결이 없다고 보이고, 비공개 팀의 연결도 따로 맺어야 한다
             const sessionPath = new URL(page.url()).pathname;
-            const revokedBefore = (await stats(request)).revoked;
             const card = page.getByRole("list", { name: "설치한 앱" }).locator('[data-app="sample-todo"]');
 
             await page.goto("/apps");
-            await expect(card.locator('[data-slot="app-connection"]')).toContainText("연결됨");
-            await card.getByRole("button", { name: "할 일 카드 연결 끊기" }).click();
+            await expect(card.locator('[data-slot="app-connection"]')).toContainText("조직 전체");
             await expect(card.locator('[data-slot="app-connection"]')).toContainText("연결 안 됨");
+
+            const team = await (await request.post("/api/teams", { data: { name: `사건 기록 ${Date.now()}`, visibility: "private" } })).json() as { readonly id: string };
+
+            await page.goto(`/teams/${team.id}/settings`);
+            await page.getByRole("tab", { name: "연결" }).click();
+            await expect(page.getByText("이 연결로 가져온 내용은 채널의 구성원 모두가 봐요.")).toBeVisible();
+            await expect(page.getByRole("list", { name: "앱 연결" }).locator('[data-app="sample-todo"]')).toContainText("연결 안 됨");
+            await page.screenshot({ path: test.info().outputPath("apps-oauth-team.png") });
+
+            // 「내 연결」에서 연결을 끊으면 인가 서버에 철회를 알리고, 세션의 화면은 다시 막힌다
+            const revokedBefore = (await stats(request)).revoked;
+            const mine = page.getByRole("list", { name: "앱 연결" }).locator('[data-app="sample-todo"]');
+
+            await page.goto("/apps/connections");
+            await expect(page.getByText("내 연결은 나와 에이전트의 대화에서만 써요. 채널에서는 쓰지 않아요.")).toBeVisible();
+            await expect(mine.locator('[data-slot="app-connection"]')).toContainText("연결됨");
+            await page.screenshot({ path: test.info().outputPath("apps-oauth-mine.png") });
+            await mine.getByRole("button", { name: "할 일 카드 연결 끊기" }).click();
+            await expect(mine.locator('[data-slot="app-connection"]')).toContainText("연결 안 됨");
             expect((await stats(request)).revoked).toBe(revokedBefore + 1);
 
             await page.goto(sessionPath);
@@ -98,6 +124,7 @@ test.describe("앱 연결", () =>
         finally
         {
             await request.delete("/api/apps/sample-todo/oauth");
+            await request.delete("/api/apps/sample-todo/oauth?holder=me");
             await request.post("/api/apps", { data: OPEN });
         }
     });
