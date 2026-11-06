@@ -1,5 +1,6 @@
 import { Option, Schema } from "effect";
 
+import type { BundleLogo } from "./bundle-logo";
 import { serverUrlAllowed } from "./connector";
 import { PERMISSIONS, validAppId, WEBHOOK_EVENTS, type AppManifest, type AppPermission, type WebhookEvent } from "./manifest";
 
@@ -417,6 +418,8 @@ export interface AppVersion
     readonly skillFiles: Readonly<Record<string, string>>;
     /** 묶음의 주소로 찾은 커넥터. 없으면 제출할 때 등록을 권한다 */
     readonly connectorId?: string;
+    /** 묶음의 로고(`read.logo` 가 가리키는 그림). 없으면 이은 커넥터의 로고나 이름의 첫 글자다 */
+    readonly logo?: BundleLogo;
     readonly createdAt: string;
 }
 
