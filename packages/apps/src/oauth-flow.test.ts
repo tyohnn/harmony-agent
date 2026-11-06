@@ -14,6 +14,7 @@ import {
     refreshBody,
     registrationRequest,
     requestedScope,
+    scopeShortfall,
     scopeUnion,
     tokenErrorOf,
     validClientMetadataUrl,
@@ -94,6 +95,14 @@ describe("범위", () =>
         expect(coversScope("a b c", "c a")).toBe(true);
         expect(coversScope("a", "a b")).toBe(false);
         expect(coversScope(undefined, undefined)).toBe(true);
+    });
+
+    it("모자란 범위는 필요한 범위 가운데 받은 범위에 없는 것이고, 모두 담았으면 없다", () =>
+    {
+        expect(scopeShortfall("cards.read offline_access", "cards.read cards.write")).toBe("cards.write");
+        expect(scopeShortfall(undefined, "cards.write cards.write")).toBe("cards.write");
+        expect(scopeShortfall("cards.read cards.write", "cards.write")).toBeUndefined();
+        expect(scopeShortfall("cards.read", undefined)).toBeUndefined();
     });
 });
 

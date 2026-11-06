@@ -1,5 +1,5 @@
 import { canonicalResource, resourceCovers } from "./oauth-discovery";
-import { coversScope } from "./oauth-flow";
+import { coversScope, scopeShortfall, scopeUnion } from "./oauth-flow";
 
 /**
  * 앱의 자격 증명 금고(7b-2). 테넌트 하나 · 앱 하나 · 주인(`holder`) 하나에 한 줄이고, 장부의 포트(`@os-playground/agents` 의 `Store`)가 이 모양을 둔다.
@@ -56,6 +56,16 @@ export const holderChain = (holder: CredentialHolder): ReadonlyArray<CredentialH
 export const callChain = (holder: CredentialHolder, deploymentId?: string): ReadonlyArray<CredentialHolder> =>
     deploymentId === undefined || holderPerson(holder) !== undefined ? holderChain(holder) : [agentHolder(deploymentId), ...holderChain(holder)];
 
+/**
+ * 범위가 모자라 막힌 도구 하나. 도구가 `securitySchemes` 에 범위를 적지 않아, 실제로 403 `insufficient_scope` 를 받고서야 안 도구다.
+ * `scope` 는 그 도전이 청한 범위 가운데 받지 못한 것이고, 도전이 범위를 싣지 않았으면 없다.
+ */
+export interface BlockedTool
+{
+    readonly tool: string;
+    readonly scope?: string;
+}
+
 export interface AppCredential
 {
     readonly tenantId: string;
@@ -79,6 +89,13 @@ export interface AppCredential
     readonly scope?: string;
     /** 서버가 더 필요하다고 한 범위까지 더한 범위(단계 올리기). 다시 연결할 때 이 범위를 청한다 */
     readonly requiredScope?: string;
+    /**
+     * 모자란 범위: 서버가 청한 범위 가운데 받은 범위에 없는 것. 범위가 모자라다는 답을 받아도 연결은 「연결됨」 그대로이고, 사람이 「권한 더 받기」로
+     * 받은 범위와 이 범위를 합쳐 다시 인가한다
+     */
+    readonly missingScope?: string;
+    /** 범위를 적지 않았는데 403 을 받아 막힌 도구. 이 도구만 막고 같은 연결의 다른 도구는 그대로 부른다 */
+    readonly blockedTools?: ReadonlyArray<BlockedTool>;
     readonly expiresAt?: string;
     /**
      * 인가 서버가 아는 이 연결의 사용자(OIDC 의 ID 토큰 `sub`). 사람의 줄이면 채널의 증서가 구성원 목록을 이 값으로 싣는다. 이메일을 맞추지 않는다
@@ -106,7 +123,17 @@ export interface ConnectionView
     readonly reason?: ReconnectReason;
     readonly scope?: string;
     readonly expiresAt?: string;
+    /** 연결됨이지만 모자란 범위. 있으면 화면이 「권한 더 받기」를 세운다 */
+    readonly missingScope?: string;
+    /** 연결됨이지만 범위가 모자라 막힌 도구의 이름 */
+    readonly blockedTools?: ReadonlyArray<string>;
 }
+
+/** 모자람의 칸. 연결 상태는 바꾸지 않는다 */
+const shortfallOf = (credential: Pick<AppCredential, "missingScope" | "blockedTools">): Pick<ConnectionView, "missingScope" | "blockedTools"> => ({
+    ...(credential.missingScope === undefined ? {} : { missingScope: credential.missingScope }),
+    ...(credential.blockedTools === undefined || credential.blockedTools.length === 0 ? {} : { blockedTools: credential.blockedTools.map((blocked) => blocked.tool) }),
+});
 
 /**
  * 화면에 보일 연결 상태. 토큰이 없으면 연결하지 않은 것이고, 앱 서버의 주소가 토큰의 자원 밖으로 바뀌었으면 다시 연결해야 한다.
@@ -147,8 +174,50 @@ export const connectionView = (credential: AppCredential | undefined, serverUrl:
         return { state: "needs-reconnect", reason: "scope", ...scope };
     }
 
-    return { state: "connected", ...scope, ...(credential.expiresAt === undefined ? {} : { expiresAt: credential.expiresAt }) };
+    return { state: "connected", ...scope, ...(credential.expiresAt === undefined ? {} : { expiresAt: credential.expiresAt }), ...shortfallOf(credential) };
 };
+
+/** 모자람의 기록. 둘 다 비면 모자란 것이 없다 */
+export interface Shortfall
+{
+    readonly missingScope?: string;
+    readonly blockedTools?: ReadonlyArray<BlockedTool>;
+}
+
+const shortfall = (missingScope: string | undefined, blockedTools: ReadonlyArray<BlockedTool>): Shortfall => ({
+    ...(missingScope === undefined ? {} : { missingScope }),
+    ...(blockedTools.length === 0 ? {} : { blockedTools }),
+});
+
+/**
+ * 범위가 모자라다는 답(403 `insufficient_scope`, 도구 결과의 같은 도전)을 받은 뒤의 모자람. 도전의 범위 가운데 받지 못한 것을 모자란 범위에
+ * 더하고, 도구 이름을 주면 그 도구를 막는다(같은 도구는 한 줄로 바꿔 적는다).
+ *
+ * ⚠ **연결 상태는 바꾸지 않는다.** 도구 하나가 범위가 모자라도 같은 연결의 다른 도구는 그대로 부른다(2026-11-06 에 다시 정함).
+ * ⚠ 도구 이름은 그 도구가 `securitySchemes` 에 범위를 적지 않았을 때만 넘긴다. 적은 도구는 받은 범위로 셈해 막는다(`toolAccess`).
+ */
+export const noteShortfall = (credential: Pick<AppCredential, "scope" | "missingScope" | "blockedTools">, challenge: { readonly scope?: string; readonly tool?: string }): Shortfall =>
+{
+    const lacking = scopeShortfall(credential.scope, challenge.scope);
+    const others = (credential.blockedTools ?? []).filter((blocked) => blocked.tool !== challenge.tool);
+    const blocked = challenge.tool === undefined ? others : [...others, { tool: challenge.tool, ...(lacking === undefined ? {} : { scope: lacking }) }];
+
+    return shortfall(scopeUnion(credential.missingScope, lacking), blocked);
+};
+
+/**
+ * 새 토큰을 받은 뒤 남는 모자람. 받은 범위가 담은 모자란 범위는 지운다. 사람이 다시 인가했으면(`regranted`) 막힌 도구를 모두 풀어 다시 불러 보게 하고,
+ * 갱신이면 받은 범위가 담은 도구만 푼다(범위를 모르는 도구는 갱신으로 풀리지 않는다).
+ */
+export const shortfallAfterGrant = (credential: Pick<AppCredential, "missingScope" | "blockedTools">, granted: string | undefined, regranted: boolean): Shortfall =>
+    shortfall(
+        scopeShortfall(granted, credential.missingScope),
+        regranted ? [] : (credential.blockedTools ?? []).filter((blocked) => blocked.scope === undefined || !coversScope(granted, blocked.scope)),
+    );
+
+/** 「권한 더 받기」에서 청할 범위: 받은 범위와 모자란 범위(막힌 도구가 청한 범위를 포함한다) */
+export const stepUpScope = (credential: Pick<AppCredential, "scope" | "missingScope" | "requiredScope"> | undefined): string | undefined =>
+    credential === undefined ? undefined : scopeUnion(credential.scope, credential.requiredScope, credential.missingScope);
 
 /**
  * 봉인한 글을 앱 · 주인 · 쓰임에 묶는 문맥. 다른 앱 · 다른 주인의 줄이나 다른 쓰임의 글로 바꿔 끼우면 풀리지 않는다. 그래서 DB 를 고칠 수 있는

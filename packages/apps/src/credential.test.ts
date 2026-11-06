@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { agentHolder, callChain, connectionView, credentialFits, holderAgent, holderChain, holderPerson, personHolder, sealContext, validHolder, type AppCredential } from "./credential";
+import { agentHolder, callChain, connectionView, credentialFits, holderAgent, holderChain, holderPerson, noteShortfall, personHolder, sealContext, shortfallAfterGrant, stepUpScope, validHolder, type AppCredential } from "./credential";
 
 /**
  * 앱의 자격 증명 금고에서 화면이 보는 연결 상태. 봉인한 글은 화면에 나가지 않는다.
@@ -58,6 +58,40 @@ describe("연결 상태", () =>
     {
         expect(sealContext("t", "a", "tokens", "org")).toBe("os-playground/app-credential/t/a/tokens");
         expect(new Set([sealContext("t", "a", "tokens"), sealContext("t", "a", "tokens", "person:p1"), sealContext("t", "a", "tokens", "team:t1")]).size).toBe(3);
+    });
+});
+
+describe("범위가 모자란 도구(2026-11-06 에 다시 정함)", () =>
+{
+    it("범위가 모자라다는 답을 받아도 연결됨 그대로이고, 연결 상태에 모자란 범위와 막힌 도구의 이름을 싣는다", () =>
+    {
+        const noted = { ...connected, scope: "cards.read", missingScope: "cards.write", blockedTools: [{ tool: "export_cards", scope: "cards.write" }] };
+
+        expect(connectionView(noted, SERVER)).toEqual({ state: "connected", scope: "cards.read", expiresAt: "2026-11-05T10:00:00.000Z", missingScope: "cards.write", blockedTools: ["export_cards"] });
+    });
+
+    it("도전의 범위 가운데 받지 못한 것을 모자란 범위에 더하고, 도구 이름을 주면 그 도구만 막으며 같은 도구는 한 줄로 바꿔 적는다", () =>
+    {
+        const first = noteShortfall({ scope: "cards.read" }, { scope: "cards.read cards.write", tool: "export_cards" });
+
+        expect(first).toEqual({ missingScope: "cards.write", blockedTools: [{ tool: "export_cards", scope: "cards.write" }] });
+        expect(noteShortfall({ scope: "cards.read", ...first }, { scope: "cards.admin" })).toEqual({ missingScope: "cards.write cards.admin", blockedTools: [{ tool: "export_cards", scope: "cards.write" }] });
+        expect(noteShortfall({ scope: "cards.read", ...first }, { tool: "export_cards" })).toEqual({ missingScope: "cards.write", blockedTools: [{ tool: "export_cards" }] });
+    });
+
+    it("다시 인가해 새 범위를 받으면 담긴 모자람과 막힌 도구를 지우고, 갱신은 받은 범위가 담은 도구만 푼다", () =>
+    {
+        const noted = { missingScope: "cards.write cards.admin", blockedTools: [{ tool: "export_cards", scope: "cards.write" }, { tool: "purge" }] };
+
+        expect(shortfallAfterGrant(noted, "cards.read cards.write", true)).toEqual({ missingScope: "cards.admin" });
+        expect(shortfallAfterGrant(noted, "cards.read cards.write", false)).toEqual({ missingScope: "cards.admin", blockedTools: [{ tool: "purge" }] });
+        expect(shortfallAfterGrant(noted, "cards.read", false)).toEqual(noted);
+    });
+
+    it("권한 더 받기는 받은 범위와 모자란 범위를 합쳐 청한다", () =>
+    {
+        expect(stepUpScope({ scope: "cards.read offline_access", missingScope: "cards.write" })).toBe("cards.read offline_access cards.write");
+        expect(stepUpScope(undefined)).toBeUndefined();
     });
 });
 

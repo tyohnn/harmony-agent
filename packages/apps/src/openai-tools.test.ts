@@ -33,6 +33,16 @@ describe("도구의 인증 방식(securitySchemes)", () =>
         expect(toolAccess({ noauth: false, oauth2: [] }, { connected: true })).toBe("open");
     });
 
+    it("범위를 적지 않았는데 403 을 받아 막힌 도구는 그 도구만 단계 올리기이고, 같은 연결의 다른 도구는 그대로 부른다", () =>
+    {
+        const connection = { connected: true, scope: "cards.read", blockedTools: ["export_cards"] };
+
+        expect(toolAccess(undefined, connection, "export_cards")).toBe("scope");
+        expect(toolAccess(undefined, connection, "read_conversation")).toBe("open");
+        expect(toolAccess({ noauth: false, oauth2: ["cards.read"] }, connection, "whoami")).toBe("open");
+        expect(toolAccess(undefined, { ...connection, connected: false }, "export_cards")).toBe("open");
+    });
+
     it("noauth 를 함께 적은 도구는 범위가 모자라도 부른다(서버가 익명으로 받는 몫을 한다)", () =>
     {
         expect(toolAccess({ noauth: true, oauth2: ["cards.write"] }, { connected: true, scope: "cards.read" })).toBe("open");

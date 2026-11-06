@@ -62,20 +62,27 @@ export const securitySchemesOf = (tool: ToolDescriptor): SecuritySchemes | undef
     return { noauth, ...(oauth.length === 0 ? {} : { oauth2: scopes }) };
 };
 
-/** 그 앱의 지금 연결. `scope` 는 받은 범위다 */
+/** 그 앱의 지금 연결. `scope` 는 받은 범위, `blockedTools` 는 범위를 적지 않았는데 403 을 받아 막힌 도구의 이름이다 */
 export interface ToolConnection
 {
     readonly connected: boolean;
     readonly scope?: string;
+    readonly blockedTools?: ReadonlyArray<string>;
 }
 
 /**
  * 도구를 지금 부를 수 있는가. `open` 은 부른다, `connect` 는 연결부터, `scope` 는 다시 연결해 범위를 더 받아야 한다(단계 올리기).
  *
  * ⚠ `noauth` 를 함께 적은 도구는 언제나 부른다. 연결하지 않았으면 익명으로, 범위가 모자라면 서버가 익명으로 받는 몫을 한다.
+ * ⚠ 도구 이름(`name`)을 주면, 연결한 앱에서 403 을 받아 막힌 도구(`blockedTools`)는 `securitySchemes` 와 상관없이 단계 올리기다. 서버가 이미 거절했다.
  */
-export const toolAccess = (schemes: SecuritySchemes | undefined, connection: ToolConnection): "open" | "connect" | "scope" =>
+export const toolAccess = (schemes: SecuritySchemes | undefined, connection: ToolConnection, name?: string): "open" | "connect" | "scope" =>
 {
+    if (name !== undefined && connection.connected && (connection.blockedTools ?? []).includes(name))
+    {
+        return "scope";
+    }
+
     if (schemes === undefined || schemes.noauth || schemes.oauth2 === undefined)
     {
         return "open";

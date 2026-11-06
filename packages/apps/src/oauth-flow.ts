@@ -124,6 +124,14 @@ export const coversScope = (granted: string | undefined, required: string | unde
     return words(required).every((word) => have.has(word));
 };
 
+/** 필요한 범위 가운데 받은 범위에 없는 것. 모두 담았으면 `undefined` 다 */
+export const scopeShortfall = (granted: string | undefined, required: string | undefined): string | undefined =>
+{
+    const have = new Set(words(granted));
+
+    return scopeUnion(words(required).filter((word) => !have.has(word)).join(" "));
+};
+
 /**
  * 처음 청할 범위(명세 「Scope Selection Strategy」). 401 도전의 `scope` 가 정본이고, 없으면 PRM 의 `scopes_supported` 전부, 그것도 없으면
  * 범위를 싣지 않는다. 인가 서버가 `offline_access` 를 받으면 갱신 토큰을 받으려고 더한다(명세 「Refresh Tokens」의 MAY).
