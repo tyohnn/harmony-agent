@@ -8,6 +8,7 @@ import type { CallWidget } from "@os-playground/session";
 import { sessionFiles, type Outcome, type SessionFile, type WidgetResource } from "@/lib/appsApi";
 
 import { FilePicker } from "./FilePicker";
+import { LinkConfirm } from "./LinkConfirm";
 import { WidgetModal } from "./WidgetModal";
 
 /**
@@ -20,6 +21,9 @@ import { WidgetModal } from "./WidgetModal";
  * ⚠ 크게 본 화면과 작은 창은 하나씩만 둔다. 새 화면이 그 자리를 달라고 하면 앞의 것은 대화로 돌아간다.
  * ⚠ 화면이 받는다고 적은 표시 방식(`acceptedOf`)은 화면이 다시 떠도 남는다. 사람이 누르는 단추가 그 방식만 세운다.
  * ⚠ 화면이 연 모달(`window.openai.requestModal`)과 파일 고르기(`selectFiles`)는 창이 갖는 대화 상자다. 하나씩만 뜬다(7b).
+ * ⚠ 화면이 연 바깥 링크가 앱이 적은 되돌아올 곳(`redirect_domains`) 밖이면 창이 사람에게 묻는다(`confirmLink`). 화면마다의 「앱에서 열기」
+ *    주소(`setOpenInAppUrl`) · 화면 안의 깊이(`openai/navigation`) · 연결하라는 표시(도구가 연결이나 범위를 청했다)도 무대가 든다. 화면이 다른
+ *    자리로 옮겨 다시 떠도 남는다.
  */
 export interface ModalRequest
 {
@@ -35,6 +39,35 @@ interface Picking
     readonly files: ReadonlyArray<SessionFile>;
     readonly resolve: (files: ReadonlyArray<SessionFile>) => void;
 }
+
+interface Confirming
+{
+    readonly appName: string;
+    readonly url: string;
+    readonly resolve: (open: boolean) => void;
+}
+
+/** 열쇠 하나의 값을 바꾼 새 Map. 값이 `undefined` 면 지운다. 같으면 그대로 돌려준다 */
+const withEntry = <T,>(current: ReadonlyMap<string, T>, key: string, value: T | undefined): ReadonlyMap<string, T> =>
+{
+    if (current.get(key) === value)
+    {
+        return current;
+    }
+
+    const next = new Map(current);
+
+    if (value === undefined)
+    {
+        next.delete(key);
+    }
+    else
+    {
+        next.set(key, value);
+    }
+
+    return next;
+};
 
 export interface WidgetHost
 {
@@ -53,6 +86,19 @@ export interface WidgetHost
     readonly closeModal: () => void;
     /** 세션의 파일에서 고르게 한다. 고르지 않고 닫으면 빈 목록이다 */
     readonly pickFiles: () => Promise<ReadonlyArray<SessionFile>>;
+    /** 바깥 링크를 열지 사람에게 묻는다. 열기를 누르면 `true` */
+    readonly confirmLink: (appName: string, url: string) => Promise<boolean>;
+    /** 화면이 정한 「앱에서 열기」 주소. 없으면 단추를 세우지 않는다 */
+    readonly openInAppOf: (toolUseId: string) => string | undefined;
+    readonly setOpenInApp: (toolUseId: string, href: string | undefined) => void;
+    /** 화면 안의 깊이(`history.pushState` 를 몇 번 했는지). 0 보다 크면 「뒤로」를 세운다 */
+    readonly depthOf: (toolUseId: string) => number;
+    readonly setDepth: (toolUseId: string, depth: number) => void;
+    /** 지금 떠 있는 화면에 앞뒤 이동을 보내는 손잡이. 화면이 뜰 때 걸고 내릴 때 뗀다 */
+    readonly navigators: Map<string, (delta: number) => void>;
+    /** 도구가 연결이나 더 넓은 범위를 청한 화면. 그 화면 아래에 연결하기를 세운다 */
+    readonly connectNeeded: (toolUseId: string) => boolean;
+    readonly needConnect: (toolUseId: string) => void;
 }
 
 const NONE: ReadonlyArray<DisplayMode> = [];
@@ -68,6 +114,11 @@ export function WidgetStage({ sessionId, children }: { readonly sessionId: strin
     const [accepted, setAccepted] = useState<ReadonlyMap<string, ReadonlyArray<DisplayMode>>>(new Map());
     const [modal, setModal] = useState<ModalRequest | null>(null);
     const [picking, setPicking] = useState<Picking | null>(null);
+    const [confirming, setConfirming] = useState<Confirming | null>(null);
+    const [openInApp, setOpenInAppMap] = useState<ReadonlyMap<string, string>>(new Map());
+    const [depths, setDepths] = useState<ReadonlyMap<string, number>>(new Map());
+    const [connects, setConnects] = useState<ReadonlyMap<string, true>>(new Map());
+    const [navigators] = useState(() => new Map<string, (delta: number) => void>());
 
     const declare = useCallback((toolUseId: string, modes: ReadonlyArray<DisplayMode>) => setAccepted((current) =>
         (current.get(toolUseId) ?? NONE).join() === modes.join() ? current : new Map([...current, [toolUseId, modes]])), []);
@@ -78,6 +129,8 @@ export function WidgetStage({ sessionId, children }: { readonly sessionId: strin
 
         return new Promise((resolve) => setPicking({ files, resolve }));
     }, [sessionId]);
+
+    const confirmLink = useCallback(async (appName: string, url: string): Promise<boolean> => new Promise((resolve) => setConfirming({ appName, url, resolve })), []);
 
     const host = useMemo<WidgetHost>(() => ({
         sessionId,
@@ -101,12 +154,26 @@ export function WidgetStage({ sessionId, children }: { readonly sessionId: strin
         openModal: setModal,
         closeModal: () => setModal(null),
         pickFiles,
-    }), [sessionId, modes, overlay, states, resources, accepted, declare, pickFiles]);
+        confirmLink,
+        openInAppOf: (toolUseId) => openInApp.get(toolUseId),
+        setOpenInApp: (toolUseId, href) => setOpenInAppMap((current) => withEntry(current, toolUseId, href)),
+        depthOf: (toolUseId) => depths.get(toolUseId) ?? 0,
+        setDepth: (toolUseId, depth) => setDepths((current) => withEntry(current, toolUseId, depth === 0 ? undefined : depth)),
+        navigators,
+        connectNeeded: (toolUseId) => connects.has(toolUseId),
+        needConnect: (toolUseId) => setConnects((current) => withEntry(current, toolUseId, true)),
+    }), [sessionId, modes, overlay, states, resources, accepted, declare, pickFiles, confirmLink, openInApp, depths, navigators, connects]);
 
     const finishPicking = (files: ReadonlyArray<SessionFile>): void =>
     {
         picking?.resolve(files);
         setPicking(null);
+    };
+
+    const finishConfirming = (open: boolean): void =>
+    {
+        confirming?.resolve(open);
+        setConfirming(null);
     };
 
     return (
@@ -117,6 +184,7 @@ export function WidgetStage({ sessionId, children }: { readonly sessionId: strin
             </div>
             {modal === null ? null : <WidgetModal host={host} request={modal} />}
             {picking === null ? null : <FilePicker files={picking.files} onDone={finishPicking} />}
+            {confirming === null ? null : <LinkConfirm appName={confirming.appName} url={confirming.url} onDone={finishConfirming} />}
         </WidgetHostContext>
     );
 }

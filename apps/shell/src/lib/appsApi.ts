@@ -41,9 +41,12 @@ export interface SessionFile
     readonly mimeType: string;
 }
 
-export type Outcome<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly error: string };
+/** 실패에 `connect` 가 서면 앱에 연결하거나 다시 연결해 권한을 더 허용해야 한다 */
+export type Outcome<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly error: string; readonly connect?: true };
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
+
+const connectOf = (body: unknown): { connect?: true } => (isRecord(body) && body.connect === true ? { connect: true } : {});
 
 const request = async (url: string, init?: RequestInit): Promise<Outcome<unknown>> =>
 {
@@ -158,7 +161,7 @@ const lineOf = (text: string, options: CallOptions): Outcome<unknown> | undefine
         case "result":
             return { ok: true, value: line.result };
         case "error":
-            return { ok: false, error: typeof line.error === "string" ? line.error : "앱에 닿지 않아요." };
+            return { ok: false, error: typeof line.error === "string" ? line.error : "앱에 닿지 않아요.", ...connectOf(line) };
         default:
             return undefined;
     }
@@ -173,13 +176,14 @@ export const callTool = async (appId: string, name: string, args: Readonly<Recor
 {
     try
     {
-        const response = await fetch(paths.appToolsApi(appId), { ...json({ name, arguments: args, sessionId, locale: options.locale, userAgent: navigator.userAgent, stream: true }), signal: options.signal });
+        const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+        const response = await fetch(paths.appToolsApi(appId), { ...json({ name, arguments: args, sessionId, locale: options.locale, userAgent: navigator.userAgent, timeZone, stream: true }), signal: options.signal });
 
         if (!response.ok || response.body === null)
         {
             const body: unknown = await response.json().catch(() => null);
 
-            return { ok: false, error: isRecord(body) && typeof body.error === "string" ? body.error : "앱에 닿지 않아요." };
+            return { ok: false, error: isRecord(body) && typeof body.error === "string" ? body.error : "앱에 닿지 않아요.", ...connectOf(body) };
         }
 
         const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();

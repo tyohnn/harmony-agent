@@ -2,7 +2,7 @@
 
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 
-import { acceptedModes, cspOf, openAiGlobals, readAction, resourceReady, SANDBOX_PROXY_READY, SESSION_META, teardown, VIEW_SANDBOX, type DisplayMode } from "@os-playground/apps";
+import { acceptedModes, cspOf, navigate, openAiGlobals, readAction, resourceReady, SANDBOX_PROXY_READY, SESSION_META, teardown, VIEW_SANDBOX, WIDGET_SESSION_META, type DisplayMode } from "@os-playground/apps";
 import type { CallWidget } from "@os-playground/session";
 
 import { readResource, type SessionGrant, type WidgetResource } from "@/lib/appsApi";
@@ -29,6 +29,10 @@ import type { WidgetHost } from "./WidgetStage";
  * ⚠ 호스트는 화면이 `ui/notifications/initialized` 를 보내기 전에는 MCP Apps 알림을 보내지 않는다(명세). `window.openai` 흉내는
  *    문서에 처음 값을 싣고 시작하므로 그 알림을 기다리지 않는다.
  * ⚠ 화면을 내릴 때(대화와 크게 보기 사이를 옮기거나 세션을 떠날 때) `ui/resource-teardown` 을 보내고 답은 기다리지 않는다.
+ * ⚠ **화면 하나(마운트)마다 번호를 짓는다(`openai/widgetSessionId`).** 문서를 지을 때 한 번 짓고, 그 화면에 가는 도구 결과의 `_meta` 에만 싣는다.
+ *    모델에는 가지 않는다. 다른 자리로 옮겨 다시 뜨면 새 화면이라 새 번호다.
+ * ⚠ 도구가 연결이나 더 넓은 범위를 청했으면(securitySchemes · `mcp/www_authenticate` · 401 · 403) 화면 아래에 그 세션이 싣는 연결의 상태와 맺는
+ *    자리로 가는 길(`WidgetConnection`)을 세운다. 화면 안에서는 연결하지 않는다. 지켜지지 않는 앱이면 아무것도 그리지 않는다.
  */
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 
@@ -49,8 +53,8 @@ const useTheme = (): "light" | "dark" => useSyncExternalStore(watchTheme, themeN
 /** 화면에 알릴 말과 글의 지역. 브라우저의 것을 쓴다 */
 const localeNow = (): string => navigator.language === "" ? "ko-KR" : navigator.language;
 
-/** 도구의 답에 그 세션을 읽는 열쇠를 더한다. 답을 기다리는 화면이면 `undefined` 다 */
-const resultWith = (widget: CallWidget, grant: SessionGrant | undefined): Record<string, unknown> | undefined =>
+/** 도구의 답에 그 세션을 읽는 열쇠와 화면 번호를 더한다. 답을 기다리는 화면이면 `undefined` 다 */
+const resultWith = (widget: CallWidget, grant: SessionGrant | undefined, widgetSessionId: string | undefined): Record<string, unknown> | undefined =>
 {
     if (widget.pending === true)
     {
@@ -58,9 +62,13 @@ const resultWith = (widget: CallWidget, grant: SessionGrant | undefined): Record
     }
 
     const base = isRecord(widget.result) ? widget.result : {};
-    const meta = isRecord(base._meta) ? base._meta : {};
+    const meta = {
+        ...(isRecord(base._meta) ? base._meta : {}),
+        ...(grant === undefined ? {} : { [SESSION_META]: grant }),
+        ...(widgetSessionId === undefined ? {} : { [WIDGET_SESSION_META]: widgetSessionId }),
+    };
 
-    return grant === undefined ? base : { ...base, _meta: { ...meta, [SESSION_META]: grant } };
+    return Object.keys(meta).length === 0 ? base : { ...base, _meta: meta };
 };
 
 export interface FrameProps
@@ -89,7 +97,7 @@ export function WidgetFrame({ host, toolUseId, widget, mode, inputPartial, varia
 
     const snapshotOf = (got: WidgetResource): FrameSnapshot =>
     {
-        const result = resultWith(widget, got.grant);
+        const result = resultWith(widget, got.grant, live.current.widgetSessionId);
 
         return { theme, displayMode: mode, state, input: widget.input, inputPartial, ...(result === undefined ? {} : { result }), ...(widget.cancelled === undefined ? {} : { cancelled: widget.cancelled }) };
     };
@@ -139,6 +147,8 @@ export function WidgetFrame({ host, toolUseId, widget, mode, inputPartial, varia
 
     const build = useEffectEvent((got: WidgetResource): string =>
     {
+        live.current.widgetSessionId ??= `ws_${crypto.randomUUID()}`;
+
         const snapshot = snapshotOf(got);
         const globals = openAiGlobals({ input: snapshot.input, result: snapshot.result ?? {}, state, theme, displayMode: mode, maxHeight: INLINE_MAX, locale: localeNow() });
         const view = variant.kind === "modal" ? { view: { mode: "modal", ...(variant.params === undefined ? {} : { params: variant.params }) } } : {};
@@ -237,6 +247,30 @@ export function WidgetFrame({ host, toolUseId, widget, mode, inputPartial, varia
         return () => window.removeEventListener("message", listener);
     }, [resource]);
 
+    // ⚠ 창의 「뒤로」가 이 화면을 옮기는 손잡이. 큰 화면 · 작은 창의 머리가 쓴다
+    const goTo = useEffectEvent((delta: number): void => post(navigate(delta)));
+
+    useEffect(() =>
+    {
+        if (variant.kind !== "main")
+        {
+            return;
+        }
+
+        const navigators = host.navigators;
+        const move = (delta: number): void => goTo(delta);
+
+        navigators.set(toolUseId, move);
+
+        return () =>
+        {
+            if (navigators.get(toolUseId) === move)
+            {
+                navigators.delete(toolUseId);
+            }
+        };
+    }, [host.navigators, toolUseId, variant.kind]);
+
     // ⚠ 요소를 지우기 전에 부르도록 레이아웃 효과의 정리에서 보낸다. 그때는 iframe 이 아직 문서에 있다. 도는 도구 호출도 끊는다
     useLayoutEffect(() =>
     {
@@ -275,7 +309,7 @@ export function WidgetFrame({ host, toolUseId, widget, mode, inputPartial, varia
     // ⚠ 화면이 테두리를 마다하면(`prefersBorder: false`) 테두리와 바탕을 두지 않는다. 적지 않았으면 창이 테두리를 둔다
     const framed = sandbox.prefersBorder !== false;
 
-    return (
+    const frameElement = (
         <iframe
             ref={frame}
             title={resource.value.name ?? widget.tool}
@@ -286,5 +320,19 @@ export function WidgetFrame({ host, toolUseId, widget, mode, inputPartial, varia
             className={mode === "inline" && variant.kind === "main" ? (framed ? "w-full rounded-lg border border-border bg-card" : "w-full") : "min-h-0 w-full flex-1 bg-card"}
             style={mode === "inline" && variant.kind === "main" ? { height } : undefined}
         />
+    );
+
+    if (!host.connectNeeded(toolUseId))
+    {
+        return frameElement;
+    }
+
+    return (
+        <>
+            {frameElement}
+            <div data-slot="app-widget-connect" className="flex flex-wrap items-center gap-2 px-1 py-2">
+                <WidgetConnection appId={widget.appId} sessionId={sessionId} />
+            </div>
+        </>
     );
 }

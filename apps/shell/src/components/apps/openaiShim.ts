@@ -12,6 +12,11 @@
  * ⚠ 값이 바뀌면 호스트가 `openai/set_globals` 알림을 보내고, 흉내는 값을 싣고 `openai:set_globals` 사건(`detail.globals`)을 낸다.
  * ⚠ ChatGPT 의 파일과 모달(`uploadFile` · `selectFiles` · `getFileDownloadUrl` · `requestModal`)은 `openai/` 이름의 요청으로 보낸다(7b).
  *    `uploadFile` 은 파일을 base64 로 읽어 싣는다. 다리의 메시지를 늘 JSON 으로 두려는 것이다. 결제(`requestCheckout`)는 두지 않는다.
+ * ⚠ `openExternal({ href, redirectUrl })` 은 `ui/open-link` 의 `_meta["openai/redirectUrl"]` 로 되돌아올 곳을 붙일지 알린다. 어디를 바로 열지는
+ *    호스트가 리소스의 `redirect_domains` 로 정한다. `setOpenInAppUrl` 은 `openai/setOpenInAppUrl` 알림이다.
+ * ⚠ **화면 안의 주소 이동을 호스트에 비춘다.** `history.pushState` 를 감싸 깊이를 상태에 적고(`__openaiDepth`), 깊이가 바뀔 때마다
+ *    `openai/navigation` 을 보낸다. 호스트의 「뒤로」는 `openai/navigate` 로 와서 `history.go` 를 부른다. 브라우저의 뒤로 · 앞으로는 iframe 의
+ *    기록이 창의 기록에 함께 서므로(joint session history) 따로 잇지 않는다.
  * ⚠ `callTool` 의 답 모양은 문서에 없다. CallToolResult 에 글을 모은 `result` 를 더해 돌려준다(`docs/findings.md`).
  */
 export const OPENAI_SHIM = String.raw`
@@ -74,15 +79,53 @@ openai.requestDisplayMode = function (options) { return request("ui/request-disp
 openai.openExternal = function (options)
 {
     var href = typeof options === "string" ? options : options && options.href;
+    var redirect = !(options && typeof options === "object" && options.redirectUrl === false);
 
-    request("ui/open-link", { url: String(href || "") }).catch(function () { return undefined; });
+    request("ui/open-link", { url: String(href || ""), _meta: { "openai/redirectUrl": redirect } }).catch(function () { return undefined; });
 };
 
 openai.notifyIntrinsicHeight = function (height) { notify("ui/notifications/size-changed", { height: Number(height) }); };
 
 openai.requestClose = function () { return request("openai/requestClose", {}).then(function () { return undefined; }); };
 
-openai.setOpenInAppUrl = function () { return undefined; };
+openai.setOpenInAppUrl = function (options)
+{
+    var href = typeof options === "string" ? options : options && options.href;
+
+    notify("openai/setOpenInAppUrl", { href: typeof href === "string" ? href : "" });
+};
+
+if (window.history && typeof window.history.pushState === "function")
+{
+    var history = window.history;
+    var push = history.pushState.bind(history);
+    var replace = history.replaceState.bind(history);
+    var depth = 0;
+
+    var stamped = function (state, at)
+    {
+        if (state === null || state === undefined) { return { __openaiDepth: at }; }
+
+        return typeof state === "object" && !Array.isArray(state) ? Object.assign({}, state, { __openaiDepth: at }) : state;
+    };
+
+    history.pushState = function (state, title, url)
+    {
+        depth += 1;
+        push(stamped(state, depth), title, url);
+        notify("openai/navigation", { depth: depth });
+    };
+
+    history.replaceState = function (state, title, url) { replace(stamped(state, depth), title, url); };
+
+    window.addEventListener("popstate", function (event)
+    {
+        var state = event.state;
+
+        depth = state && typeof state.__openaiDepth === "number" ? state.__openaiDepth : 0;
+        notify("openai/navigation", { depth: depth });
+    });
+}
 
 function readBase64(file)
 {
@@ -131,6 +174,15 @@ window.addEventListener("message", function (event)
 
     if (event.source !== host || !message || message.jsonrpc !== "2.0")
     {
+        return;
+    }
+
+    if (message.method === "openai/navigate")
+    {
+        var delta = message.params && Number(message.params.delta);
+
+        if (delta && window.history) { window.history.go(delta); }
+
         return;
     }
 

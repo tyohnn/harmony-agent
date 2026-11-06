@@ -36,4 +36,5 @@ export const failureResponse = (reason: AppFailure): Response =>
     Response.json({ error: REASON[reason], ...(CONNECT.has(reason) ? { connect: true } : {}) }, { status: STATUS[reason] });
 
 /** 흘려 보내는 답(NDJSON)의 마지막 줄에 싣는 실패 */
-export const failureLine = (reason: AppFailure): { readonly type: "error"; readonly status: number; readonly error: string } => ({ type: "error", status: STATUS[reason], error: REASON[reason] });
+export const failureLine = (reason: AppFailure): { readonly type: "error"; readonly status: number; readonly error: string; readonly connect?: true } =>
+    ({ type: "error", status: STATUS[reason], error: REASON[reason], ...(CONNECT.has(reason) ? { connect: true as const } : {}) });
