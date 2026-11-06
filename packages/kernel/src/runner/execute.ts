@@ -1,0 +1,235 @@
+import { randomUUID } from "node:crypto";
+
+import { HOOK_EVENTS, type HookCallbackMatcher, type HookEvent, type Options, type PermissionResult, type PermissionUpdate, type SDKControlGetContextUsageResponse, type SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
+
+import { contextUsageEvent, measureContext } from "../context-usage";
+import type { SdkQuery, SdkSession } from "./sdk";
+import type { TurnSpec } from "./spec";
+import type { FromRunner, HookOutput, PermissionAnswer, ToRunner } from "./wire";
+
+/**
+ * 실행기의 몸통(실행 구조 C-1). 차례 명세 하나로 SDK 의 `query()` 를 열고, 흐름과 콜백을 연결의 말로 옮긴다.
+ *
+ * ⚠ **판정하지 않는다.** 훅과 승인은 서버에 묻고 받은 답을 SDK 에 돌려준다. 실행기가 스스로 하는 것은 디스크 위의 일(SDK 가 도구를
+ *    돌린다)과 문맥 재기(SDK 의 손잡이가 실행기에만 있다)뿐이다.
+ * ⚠ 차례 하나가 끝나면 `end` 를 보내고 끝난다. 실행기 프로세스는 차례마다 새로 뜬다(`local.ts`).
+ */
+
+/**
+ * 훅은 SDK 가 아는 것을 모두 듣는다.
+ *
+ * ⚠ **목록을 손으로 적지 않고 SDK 의 `HOOK_EVENTS` 에서 읽는다.** SDK 의 판을 올려 훅이 늘어도 빠지지 않는다.
+ * ⚠ **빼는 것은 훅이 기본 동작을 대신하는 둘뿐이다.** `WorktreeCreate` 는 훅이 작업 트리의 경로(`worktreePath`)를 돌려줘야 하고,
+ *    `WorktreeRemove` 는 훅이 지우는 일을 맡는다. 빈 답을 돌려주면 작업 트리가 서지 않는다. `PermissionRequest` ·
+ *    `Elicitation` · `Setup` 은 결정 칸이 모두 선택이라 빈 답이면 결정을 내리지 않고, 승인은 그대로 `canUseTool` 로 간다.
+ */
+export const REPLACING: ReadonlySet<HookEvent> = new Set(["WorktreeCreate", "WorktreeRemove"]);
+
+export const OBSERVED: ReadonlyArray<HookEvent> = HOOK_EVENTS.filter((name) => !REPLACING.has(name));
+
+/**
+ * SDK 가 읽는 설정의 자리. 작업 폴더의 `.claude/settings.json` 과 `.claude/settings.local.json` 이다.
+ *
+ * ⚠ **로컬 설정을 빼면 「항상 허용」이 다음 차례에 사라진다.** SDK 는 그 규칙을 `settings.local.json` 에 적고(2026-11-05 녹취),
+ *    우리는 차례마다 `query()` 를 새로 열기 때문에 그 파일을 읽어야 규칙이 이어진다.
+ * ⚠ 사람의 `~/.claude` 설정(`user`)은 읽지 않는다.
+ */
+export const SETTING_SOURCES: ReadonlyArray<"project" | "local"> = ["project", "local"];
+
+/** 실행기가 서버와 주고받는 손잡이. 서버의 말은 `deliver` 로 넣는다 */
+export interface RunnerTurn
+{
+    readonly deliver: (message: ToRunner) => void;
+    readonly done: Promise<void>;
+}
+
+/** 그림이 있으면 SDK 의 흐름 입력(메시지 하나)으로, 없으면 글 그대로 넘긴다 */
+const promptOf = (spec: TurnSpec): string | AsyncIterable<SDKUserMessage> =>
+{
+    if (spec.prompt.images.length === 0)
+    {
+        return spec.prompt.text;
+    }
+
+    const message: SDKUserMessage = {
+        type: "user",
+        message: { role: "user", content: [...spec.prompt.images.map((image) => ({ type: image.type, source: { ...image.source } })), { type: "text", text: spec.prompt.text }] },
+        parent_tool_use_id: null,
+        origin: { kind: "human" },
+    };
+
+    return (async function* single(): AsyncGenerator<SDKUserMessage>
+    {
+        yield message;
+    })();
+};
+
+/** 명세를 SDK 의 옵션으로 옮긴다. 훅 · 승인 · 환경은 실행기가 붙인다 */
+export const optionsOf = (spec: TurnSpec): Options =>
+{
+    const settings = {
+        ...(spec.settings.ultracode === undefined ? {} : { ultracode: spec.settings.ultracode }),
+        ...(spec.settings.hooks === undefined ? {} : { hooks: Object.fromEntries(Object.entries(spec.settings.hooks).map(([name, matchers]) => [name, matchers.map((matcher) => ({ hooks: matcher.hooks.map((hook) => ({ ...hook })) }))])) }),
+        ...(spec.settings.autoMemoryEnabled === undefined ? {} : { autoMemoryEnabled: spec.settings.autoMemoryEnabled }),
+        ...(spec.settings.autoDreamEnabled === undefined ? {} : { autoDreamEnabled: spec.settings.autoDreamEnabled }),
+    };
+
+    return {
+        cwd: spec.cwd,
+        model: spec.model,
+        effort: spec.effort,
+        permissionMode: spec.permissionMode,
+        ...(spec.permissionMode === "bypassPermissions" ? { allowDangerouslySkipPermissions: true } : {}),
+        ...(Object.keys(settings).length === 0 ? {} : { settings }),
+        systemPrompt: { type: "preset", preset: "claude_code", ...(spec.appendSystemPrompt === "" ? {} : { append: spec.appendSystemPrompt }) },
+        ...(spec.allowedTools.length === 0 ? {} : { allowedTools: [...spec.allowedTools] }),
+        ...(spec.disallowedTools.length === 0 ? {} : { disallowedTools: [...spec.disallowedTools] }),
+        ...(Object.keys(spec.mcpServers).length === 0 ? {} : { mcpServers: Object.fromEntries(Object.entries(spec.mcpServers).map(([name, server]) => [name, { ...server, ...(server.headers === undefined ? {} : { headers: { ...server.headers } }) }])) }),
+        ...(spec.plugins.length === 0 ? {} : { plugins: spec.plugins.map((plugin) => ({ ...plugin })) }),
+        ...(spec.skills === undefined ? {} : { skills: [...spec.skills] }),
+        ...(spec.maxBudgetUsd === undefined ? {} : { maxBudgetUsd: spec.maxBudgetUsd }),
+        settingSources: [...SETTING_SOURCES],
+        includePartialMessages: true,
+        // 하위 에이전트의 글도 받는다. 끄면 SDK 는 하위 에이전트의 도구 호출과 결과만 보내 그 에이전트의 페이지에 답이 서지 않는다
+        forwardSubagentText: true,
+        ...(spec.resume === undefined ? {} : { resume: spec.resume }),
+    };
+};
+
+/** 서버의 승인 답을 SDK 의 답으로 옮긴다. 넣은 값과 「항상 허용」의 규칙은 실행기가 들고 있던 것이다 */
+const permissionResult = (answer: PermissionAnswer, input: Record<string, unknown>, suggestions: Array<PermissionUpdate>): PermissionResult =>
+    answer.behavior === "allow"
+        ? { behavior: "allow", updatedInput: answer.answers === undefined ? input : { ...input, answers: answer.answers }, ...(answer.keepRules ? { updatedPermissions: suggestions } : {}) }
+        : { behavior: "deny", message: answer.message, ...(answer.interrupt === true ? { interrupt: true } : {}) };
+
+/**
+ * 차례 하나를 돈다. `send` 로 서버에 말하고, 서버의 말은 돌려준 `deliver` 로 받는다.
+ *
+ * ⚠ 환경(`env`)은 띄운 쪽이 준다. 자식 프로세스면 그 프로세스의 환경이고, 비밀은 명세에 싣지 않는다.
+ */
+export const executeTurn = (spec: TurnSpec, env: Readonly<Record<string, string | undefined>>, send: (message: FromRunner) => void, sdk: SdkQuery): RunnerTurn =>
+{
+    const hookAnswers = new Map<string, (answer: { readonly output: HookOutput; readonly measure: boolean }) => void>();
+    const permissionAnswers = new Map<string, (answer: PermissionAnswer) => void>();
+    const pendingStops: Array<{ readonly id: string; readonly taskId: string }> = [];
+    let session: SdkSession | undefined;
+    let interrupted = false;
+    let measured: SDKControlGetContextUsageResponse | undefined;
+
+    const stopTask = (id: string, taskId: string): void =>
+    {
+        if (session === undefined)
+        {
+            pendingStops.push({ id, taskId });
+
+            return;
+        }
+
+        void session.stopTask(taskId).catch(() => undefined).finally(() => send({ type: "task.stopped", id }));
+    };
+
+    const deliver = (message: ToRunner): void =>
+    {
+        switch (message.type)
+        {
+            case "hook.answer":
+                hookAnswers.get(message.id)?.({ output: message.output, measure: message.measure });
+                hookAnswers.delete(message.id);
+                break;
+            case "permission.answer":
+                permissionAnswers.get(message.id)?.(message.answer);
+                permissionAnswers.delete(message.id);
+                break;
+            case "interrupt":
+                interrupted = true;
+                void session?.interrupt().catch(() => undefined);
+                break;
+            case "stop-task":
+                stopTask(message.id, message.taskId);
+                break;
+            case "start":
+                break;
+        }
+    };
+
+    const hooks = Object.fromEntries(OBSERVED.map((name): [HookEvent, HookCallbackMatcher[]] => [name, [{
+        hooks: [async (input) =>
+        {
+            const id = randomUUID();
+            const answer = await new Promise<{ readonly output: HookOutput; readonly measure: boolean }>((resolve) =>
+            {
+                hookAnswers.set(id, resolve);
+                send({ type: "hook", id, name, input });
+            });
+
+            // ⚠ 차례 끝의 문맥은 Stop 훅이 도는 동안 잰다. 결과를 받은 뒤에 물으면 SDK 가 입력을 닫아 실패할 때가 있다(`context-usage.ts`)
+            if (answer.measure && !interrupted && session !== undefined)
+            {
+                measured = await measureContext(session);
+            }
+
+            return { ...answer.output };
+        }],
+    }]]));
+
+    const run = async (): Promise<void> =>
+    {
+        const abortController = new AbortController();
+        const opened = sdk({
+            prompt: promptOf(spec),
+            options: {
+                ...optionsOf(spec),
+                env: { ...env },
+                abortController,
+                hooks,
+                canUseTool: async (toolName, input, options): Promise<PermissionResult> =>
+                {
+                    const id = randomUUID();
+                    const suggestions = options.suggestions ?? [];
+                    const answer = await new Promise<PermissionAnswer>((resolve) =>
+                    {
+                        permissionAnswers.set(id, resolve);
+                        send({ type: "permission", id, toolName, toolUseId: options.toolUseID, input, canAlwaysAllow: suggestions.length > 0 });
+                    });
+
+                    return permissionResult(answer, input, suggestions);
+                },
+            },
+        });
+
+        session = opened;
+
+        for (const waiting of pendingStops.splice(0))
+        {
+            stopTask(waiting.id, waiting.taskId);
+        }
+
+        try
+        {
+            for await (const message of opened)
+            {
+                send({ type: "message", message });
+
+                if (message.type === "result" && !interrupted)
+                {
+                    const usage = measured ?? await measureContext(opened);
+
+                    measured = undefined;
+
+                    if (usage !== undefined)
+                    {
+                        send({ type: "context", event: contextUsageEvent(usage), usage });
+                    }
+                }
+            }
+
+            send({ type: "end" });
+        }
+        catch (error)
+        {
+            send({ type: "end", error: error instanceof Error ? error.message : String(error) });
+        }
+    };
+
+    return { deliver, done: run() };
+};

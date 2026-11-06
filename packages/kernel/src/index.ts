@@ -132,3 +132,4 @@ export { addEvalCase, evalSet, importReviewCases, removeEvalCase, RUN_LIMIT, run
 export type { CaseAdd, EvalRunView, EvalSet, RunStart } from "./app-evals";
 export { evalRunnerFor, realRunner, scriptedRunner } from "./eval-runners";
 export type { CaseRunner } from "./eval-runners";
+export { answerSystemTools } from "./system-tools/mcp";
