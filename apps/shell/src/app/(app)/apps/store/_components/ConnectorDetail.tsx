@@ -26,7 +26,7 @@ import { ExternalLink } from "@os-playground/ui/icons";
  * ⚠ 서버가 사건을 알리면 「배포 깨우기」를 청한다. 동의 화면은 설치한 앱의 것과 같다(`AppConsent`).
  * ⚠ 도구 목록은 마지막 스캔에서 읽는다. 로그인해야 도구를 주는 서버는 연결한 뒤 개발자 화면에서 다시 스캔하면 선다.
  * ⚠ 설치한 뒤에는 「다른 계정 연결하기」로 같은 커넥터의 연결을 더한다(2026-11-06). 사람은 연결 이름만 적고 앱 번호는 커널이 짓는다.
- *    연결이 여럿이면 연결마다 이름과 연결 단추가 선다.
+ *    연결이 여럿이면 연결마다 이름과 연결 단추가 서고, 이름은 「이름 바꾸기」로 고친다(앱 번호는 그대로다).
  */
 const Installed = Schema.Struct({ appId: Schema.String });
 
@@ -108,7 +108,56 @@ function Installer({ row, another = false, onInstalled }: { readonly row: StoreC
     );
 }
 
-function Connections({ row, onAdded }: { readonly row: StoreConnectorRow; readonly onAdded: () => void })
+/** 연결 하나의 이름. 「이름 바꾸기」를 누르면 그 자리에서 고친다. 앱 번호는 그대로다 */
+function ConnectionName({ appId, name, onRenamed }: { readonly appId: string; readonly name: string; readonly onRenamed: () => void })
+{
+    const [draft, setDraft] = useState<string | null>(null);
+    const [saving, setSaving] = useState(false);
+    const [error, setError] = useState<string | null>(null);
+
+    const save = (): void =>
+    {
+        setSaving(true);
+        setError(null);
+        void send(Schema.Null, paths.appApi(appId), json("PATCH", { label: draft ?? "" })).then((sent) =>
+        {
+            setSaving(false);
+
+            if (!sent.ok)
+            {
+                setError(sent.error);
+
+                return;
+            }
+
+            setDraft(null);
+            onRenamed();
+        });
+    };
+
+    if (draft === null)
+    {
+        return (
+            <div className="flex items-center gap-2">
+                <h3 className="font-medium">{name}</h3>
+                <Button variant="ghost" size="sm" onClick={() => setDraft(name)}>이름 바꾸기</Button>
+            </div>
+        );
+    }
+
+    return (
+        <div className="flex flex-col gap-2">
+            <div className="flex items-center gap-2">
+                <Input aria-label={`${name} 연결 이름`} value={draft} onChange={(event) => setDraft(event.target.value)} className="max-w-xs" autoFocus />
+                <Button size="sm" disabled={saving || draft.trim() === ""} onClick={save}>저장</Button>
+                <Button size="sm" variant="ghost" disabled={saving} onClick={() => setDraft(null)}>닫기</Button>
+            </div>
+            {error === null ? null : <p role="alert" className="text-[length:var(--ui-text-sm)] text-destructive">{error}</p>}
+        </div>
+    );
+}
+
+function Connections({ row, onChanged }: { readonly row: StoreConnectorRow; readonly onChanged: () => void })
 {
     const [adding, setAdding] = useState(false);
     const { connector, connections } = row;
@@ -123,13 +172,13 @@ function Connections({ row, onAdded }: { readonly row: StoreConnectorRow; readon
 
                 return (
                     <div key={appId} className="flex flex-col gap-2">
-                        {many ? <h3 className="font-medium">{name}</h3> : null}
+                        {many ? <ConnectionName appId={appId} name={name} onRenamed={onChanged} /> : null}
                         <AppConnection appId={appId} appName={name} />
                     </div>
                 );
             })}
             {adding
-                ? <Installer row={row} another onInstalled={() => { setAdding(false); onAdded(); }} />
+                ? <Installer row={row} another onInstalled={() => { setAdding(false); onChanged(); }} />
                 : <div><Button variant="outline" onClick={() => setAdding(true)}>다른 계정 연결하기</Button></div>}
             <Link href={paths.apps()} className="text-[length:var(--ui-text-sm)] underline-offset-4 hover:underline">설치한 앱에서 보기</Link>
         </section>
@@ -178,7 +227,7 @@ export function ConnectorDetail({ params }: { readonly params: Promise<{ slug: s
                     ? null
                     : <a href={connector.docsUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[length:var(--ui-text-sm)] underline-offset-4 hover:underline">서비스 문서<ExternalLink className="size-3.5" aria-hidden /></a>}
             </Card>
-            {row.installed ? <Connections row={row} onAdded={load} /> : <Installer row={row} onInstalled={load} />}
+            {row.installed ? <Connections row={row} onChanged={load} /> : <Installer row={row} onInstalled={load} />}
             <section aria-label="도구 목록" className="flex flex-col gap-2">
                 <h2 className="font-medium">도구</h2>
                 <ToolList row={row} />

@@ -52,7 +52,7 @@ test("수파베이스는 설치할 때 프로젝트 ref 를 받아 설치 주소
     expect(app.server.url).toBe("https://mcp.supabase.com/mcp?project_ref=abc123");
 });
 
-test("설치한 커넥터에 다른 계정을 연결하면 연결마다 이름과 연결 단추가 서고, 앱 번호는 커널이 짓는다", async ({ page }) =>
+test("설치한 커넥터에 다른 계정을 연결하면 연결마다 이름과 연결 단추가 서고, 앱 번호는 커널이 지으며 이름을 바꿔도 그대로다", async ({ page }) =>
 {
     const installed = await (await page.request.get("/api/apps")).json() as ReadonlyArray<{ id: string }>;
 
@@ -80,4 +80,13 @@ test("설치한 커넥터에 다른 계정을 연결하면 연결마다 이름�
     const second = apps.find((app) => app.name === "리니어 · 개인");
 
     expect(second?.id).toMatch(/^linear-[a-z0-9]{4}$/);
+
+    await connections.getByRole("button", { name: "이름 바꾸기" }).nth(1).click();
+    await page.getByRole("textbox", { name: "개인 연결 이름" }).fill("개인 계정");
+    await page.getByRole("button", { name: "저장" }).click();
+    await expect(connections.getByRole("heading", { name: "개인 계정" })).toBeVisible();
+
+    const renamed = await (await page.request.get(`/api/apps/${second?.id ?? ""}`)).json() as { id: string; name: string };
+
+    expect(renamed).toMatchObject({ id: second?.id, name: "리니어 · 개인 계정" });
 });
