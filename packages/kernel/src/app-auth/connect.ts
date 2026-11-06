@@ -9,10 +9,8 @@ import {
     holderPerson,
     idTokenSubject,
     oauthScopesOf,
-    profileToolOf,
     protectedByTools,
     readCallback,
-    readProfile,
     readRegistration,
     readTokens,
     registrationRequest,
@@ -35,7 +33,7 @@ import { canConnectHolder } from "@os-playground/agents";
 import { Option, Schema } from "effect";
 
 import { rosterOf } from "../access";
-import { appToolList, appTools, getApp, listApps, withClient } from "../apps";
+import { appTools, getApp, listApps } from "../apps";
 import { eachTenant, type KernelConfig, type KernelEnv } from "../config";
 import { publicUrl } from "../grants";
 import { unseal } from "../vault";
@@ -45,7 +43,7 @@ import { discover, probe, type DiscoveryFailure } from "./discovery";
 import { postForm, postJson } from "./http";
 import { appConnectMethods } from "../connector-installs";
 import { preRegisteredClient } from "./pre-registered";
-import { loggedAs } from "../failure";
+import { connectedAccount } from "./account";
 
 /**
  * 설치한 원격 앱을 OAuth 2.1 로 잇는다(7b-2). 「연결하기」(`startAppConnect`) → 사람이 인가 서버에서 동의 → 콜백(`finishAppConnect`) →
@@ -448,27 +446,6 @@ export interface AppConnection extends ConnectionView
     /** 연결한 계정. 앱이 `openai/profile` 도구를 두었을 때만 있다 */
     readonly account?: { readonly id: string; readonly label: string };
 }
-
-/**
- * 연결한 계정. 그 주인의 줄의 토큰으로 `openai/profile` 이 붙은 읽기 전용 도구를 불러 읽는다. 없거나 실패하면 `undefined` 다.
- *
- * ⚠ 계정은 화면에 이름을 보이는 데만 쓴다. 토큰의 주인을 판정하는 데 쓰지 않는다. 주인은 금고의 줄이 정한다.
- */
-export const connectedAccount = async (app: AppManifest, holder: CredentialHolder, config: KernelConfig): Promise<{ readonly id: string; readonly label: string } | undefined> =>
-{
-    const scoped: KernelConfig = { ...config, credentialHolder: holder };
-    const listed = await appToolList(app, scoped);
-    const tool = listed.ok ? profileToolOf(listed.value) : undefined;
-
-    if (tool === undefined)
-    {
-        return undefined;
-    }
-
-    const profile = await withClient(app, scoped, async (client) => readProfile(await client.callTool({ name: tool.name, arguments: {} }))).catch(loggedAs(`앱 계정의 프로필을 읽지 못했어요(${app.id})`, undefined));
-
-    return profile === undefined ? undefined : { id: profile.id, label: profile.label };
-};
 
 /**
  * 화면의 연결 상태. 그 주인의 줄을 보고, 줄이 없으면 앱 서버를 한 번 두드려 지켜지는 서버인지 보고, 401 이 아니면 도구들이 `oauth2` 를
