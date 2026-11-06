@@ -17,6 +17,8 @@ import { defineTool, type SystemTool, type ToolCaller, type ToolOutcome } from "
  * ⚠ DM 에서는 DM 을 연 사람이 쓸 수 있는 공간이면 쓰기 전에 그 사람에게 묻는다(`widens`, 2026-11-06). 허락받은 호출(`approved`)만 쓰고,
  *    거절하면 같은 글(`WIDER_SPACE`)로 답한다. 목록에는 그 공간을 쓸 수 있다고 싣고 `asks` 를 붙인다.
  * ⚠ 쓰기는 지우지 않는다. 지우는 도구는 따로 두고, 그때 되돌릴 수 없는 일(`destructive`)인지 다시 정한다.
+ * ⚠ **공유받은 파일은 공간의 목록에 `shared`(주인 공간 · 그 이름 · 권한)를 달고 선다.** 그 파일을 읽고 고칠 때는 주인 공간의 번호(`shared.space`)를
+ *    준다. 파일의 주소는 늘 (주인 공간, 경로)라서 공유받은 공간에 같은 경로의 파일이 있어도 헷갈리지 않는다. 공유하는 도구는 두지 않는다(사람만 공유한다).
  */
 const SPACE = /^(org|team:[^\s:]+|project:[^\s:]+)$/;
 
@@ -75,7 +77,7 @@ const notText = (mediaType: string, size: number): string =>
 
 export const driveList = defineTool({
     name: "drive.list",
-    description: "조직 드라이브를 본다. space 를 비우면 이 에이전트가 읽을 수 있는 공간(번호 · 이름 · 쓸 수 있는지 · 쓰기 전에 이 대화를 연 사람에게 묻는지)을, space 를 주면 그 공간의 지금 파일(경로 · 판 · 바이트 수 · 형식 · 고친 시각)을 돌려준다. 내용은 싣지 않는다.",
+    description: "조직 드라이브를 본다. space 를 비우면 이 에이전트가 읽을 수 있는 공간(번호 · 이름 · 쓸 수 있는지 · 쓰기 전에 이 대화를 연 사람에게 묻는지)을, space 를 주면 그 공간의 지금 파일(경로 · 판 · 바이트 수 · 형식 · 고친 시각)을 돌려준다. 다른 공간에서 공유받은 파일은 shared(주인 공간의 번호 space · 이름 · 권한 view/edit)가 붙어 뒤에 서고, 그 파일은 drive_read · drive_write 의 space 에 shared.space 를 주어 읽고 고친다. 내용은 싣지 않는다.",
     input: Schema.Struct({ space: Schema.optionalKey(space) }),
     access: "deployment",
     readOnly: true,
@@ -92,13 +94,23 @@ export const driveList = defineTool({
 
         return files === undefined
             ? fail(NO_SPACE)
-            : ok({ space: input.space, files: files.map((file) => ({ path: file.path, version: file.version, size: file.size, mediaType: file.mediaType, updatedAt: file.updatedAt })) });
+            : ok({
+                space: input.space,
+                files: files.map((file) => ({
+                    path: file.path,
+                    version: file.version,
+                    size: file.size,
+                    mediaType: file.mediaType,
+                    updatedAt: file.updatedAt,
+                    ...(file.shared === undefined ? {} : { shared: { space: spaceId(file.shared.owner), name: file.shared.name, access: file.shared.access } }),
+                })),
+            });
     },
 });
 
 export const driveRead = defineTool({
     name: "drive.read",
-    description: "드라이브의 파일 하나를 읽는다. 글 파일이면 지금 내용과 판 번호를, 그림 · PDF 처럼 글이 아닌 파일(이나 1MB 를 넘는 글)이면 내용 없이 판 번호 · 형식 · 바이트 수와 받을 길을 돌려준다. 고쳐 쓸 때는 이 판 번호를 drive_write 의 baseVersion 으로 준다.",
+    description: "드라이브의 파일 하나를 읽는다. 글 파일이면 지금 내용과 판 번호를, 그림 · PDF 처럼 글이 아닌 파일(이나 1MB 를 넘는 글)이면 내용 없이 판 번호 · 형식 · 바이트 수와 받을 길을 돌려준다. 공유받은 파일은 space 에 주인 공간의 번호(drive_list 의 shared.space)를 준다. 고쳐 쓸 때는 이 판 번호를 drive_write 의 baseVersion 으로 준다.",
     input: Schema.Struct({ space, path }),
     access: "deployment",
     readOnly: true,
@@ -119,7 +131,7 @@ export const driveRead = defineTool({
 
 export const driveWrite = defineTool({
     name: "drive.write",
-    description: "드라이브에 파일 하나를 새 판으로 쓴다. 지난 판은 지우지 않고 내력에 남는다. baseVersion 을 주면 그 사이 남이 고친 파일은 덮지 않는다(새 파일은 0). 쓸 수 있는 공간은 drive_list 의 writable 이 true 인 공간뿐이다. asks 가 true 인 공간은 쓰기 전에 이 대화를 연 사람에게 묻고, 허락받으면 쓴다.",
+    description: "드라이브에 파일 하나를 새 판으로 쓴다. 지난 판은 지우지 않고 내력에 남는다. baseVersion 을 주면 그 사이 남이 고친 파일은 덮지 않는다(새 파일은 0). 쓸 수 있는 공간은 drive_list 의 writable 이 true 인 공간뿐이다. asks 가 true 인 공간은 쓰기 전에 이 대화를 연 사람에게 묻고, 허락받으면 쓴다. 고치기(edit)로 공유받은 파일은 space 에 주인 공간의 번호(shared.space)를 주어 고치고, 그 파일의 새 판으로 쌓인다.",
     input: Schema.Struct({
         space,
         path,

@@ -215,7 +215,18 @@ export const appDriveList = async (caller: AppCaller, space: string, config: Ker
 
         return files === undefined
             ? fail(404, "그 공간을 찾지 못했어요.")
-            : ok({ space, files: files.map((file) => ({ path: file.path, version: file.version, size: file.size, media_type: file.mediaType, updated_at: file.updatedAt })) });
+            : ok({
+                space,
+                // ⚠ 공유받은 파일은 주인 공간의 번호(`shared.space`)로 읽는다. 앱에는 공유하는 길을 두지 않는다(사람만 공유한다)
+                files: files.map((file) => ({
+                    path: file.path,
+                    version: file.version,
+                    size: file.size,
+                    media_type: file.mediaType,
+                    updated_at: file.updatedAt,
+                    ...(file.shared === undefined ? {} : { shared: { space: spaceId(file.shared.owner), name: file.shared.name, access: file.shared.access } }),
+                })),
+            });
     }, config, now);
 
 export const appDriveRead = async (caller: AppCaller, space: string, path: string, config: KernelConfig, now: Date = new Date()): Promise<AppApiResult> =>
