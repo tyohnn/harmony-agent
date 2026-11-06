@@ -26,10 +26,10 @@ describe("날짜 알약", () =>
         expect([coordinatorRole("team"), coordinatorRole("project")]).toEqual(["팀장", "진행 담당"]);
     });
 
-    it("끝난 스레드의 한 줄은 「완료 · 끝낸 이 · 결과」이고, 사람이 완료하기를 눌러 결과가 없으면 끝낸 이까지다(10c-5)", () =>
+    it("끝난 스레드의 한 줄은 「완료 · 끝낸 이 · 결과」이고, 사람이 완료하기를 눌러 결과가 없으면 끝낸 이까지다. 끝낸 이가 사람이면 「{이름} 님」이다(10c-5)", () =>
     {
-        expect(doneLabel({ by: "카피", result: "카피 세 줄을\n정리했어요" })).toBe("완료 · 카피 · 카피 세 줄을 정리했어요");
-        expect(doneLabel({ by: "주환", result: "" })).toBe("완료 · 주환");
+        expect(doneLabel({ type: "instance", by: "카피", result: "카피 세 줄을\n정리했어요" })).toBe("완료 · 카피 · 카피 세 줄을 정리했어요");
+        expect(doneLabel({ type: "user", by: "주환", result: "" })).toBe("완료 · 주환 님");
     });
 
     it("날이 바뀌는 자리마다 알약을 하나씩 넣고, 같은 날의 항목 사이에는 넣지 않는다", () =>

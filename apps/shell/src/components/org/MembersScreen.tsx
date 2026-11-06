@@ -17,9 +17,10 @@ import { Button } from "@os-playground/ui/components/button";
 import { Card } from "@os-playground/ui/components/card";
 import { Input } from "@os-playground/ui/components/input";
 import { NativeSelect, NativeSelectOption } from "@os-playground/ui/components/native-select";
+import { personName } from "@os-playground/session";
 
 import { ScreenFrame } from "@/components/screen/ScreenFrame";
-import { monthDay, withEul } from "@/lib/format";
+import { monthDay } from "@/lib/format";
 import { fetchMembers, invite, removeMember, revokeInvite, roleLabel, setRole, type MembersPage, type Role } from "@/lib/orgApi";
 import { paths } from "@/lib/paths";
 import type { Sent } from "@/lib/request";
@@ -110,7 +111,7 @@ function MemberRow({ member, page, run }: { readonly member: Member; readonly pa
                 ? (
                     <>
                         <NativeSelect
-                            aria-label={`${member.name}의 역할`}
+                            aria-label={`${personName(member.name)}의 역할`}
                             value={member.role}
                             onChange={(event) => run(setRole(member.userId, event.target.value === "owner" ? "owner" : "member"))}
                         >
@@ -121,7 +122,7 @@ function MemberRow({ member, page, run }: { readonly member: Member; readonly pa
                         <AlertDialog open={removing} onOpenChange={setRemoving}>
                             <AlertDialogContent>
                                 <AlertDialogHeader>
-                                    <AlertDialogTitle>{withEul(member.name)} 조직에서 뺄까요?</AlertDialogTitle>
+                                    <AlertDialogTitle>{personName(member.name)}을 조직에서 뺄까요?</AlertDialogTitle>
                                     <AlertDialogDescription>다음 화면부터 이 조직에 들어올 수 없고, 팀과 채널에서도 빠져요.</AlertDialogDescription>
                                 </AlertDialogHeader>
                                 <AlertDialogFooter>

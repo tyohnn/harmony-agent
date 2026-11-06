@@ -55,7 +55,7 @@ test.describe("팀 · 채널", () =>
         await composer(page).fill(`@${agent} ${README}`);
         await composer(page).press("Enter");
 
-        const message = page.getByRole("article", { name: "나의 메시지" }).filter({ hasText: README });
+        const message = page.getByRole("article", { name: "나 님의 메시지" }).filter({ hasText: README });
         const thread = page.getByRole("region", { name: "스레드" });
 
         await expect(message.locator('[data-slot="mention"]')).toHaveText(`@${agent}`);

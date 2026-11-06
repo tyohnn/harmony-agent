@@ -1,4 +1,5 @@
 import { mentionOf } from "@os-playground/agents";
+import { personName } from "@os-playground/session";
 
 import type { ChannelKind } from "./channelApi";
 
@@ -40,9 +41,9 @@ export const dayLabel = (iso: string, now: number): string =>
 /** 화면이 코디네이터를 부르는 이름. 팀 채널은 팀장, 프로젝트 채널은 진행 담당이고, 화면에는 「코디네이터」라는 말을 세우지 않는다 */
 export const coordinatorRole = (kind: ChannelKind): string => (kind === "team" ? "팀장" : "진행 담당");
 
-/** 끝난 스레드의 한 줄(10c-5). 「완료 · 카피 · 결과」이고, 사람이 「완료하기」를 눌러 결과가 없으면 끝낸 이까지다 */
-export const doneLabel = (done: { readonly by: string; readonly result: string }): string =>
-    ["완료", done.by, ...(done.result.trim() === "" ? [] : [done.result.replace(/\s+/g, " ").trim()])].join(" · ");
+/** 끝난 스레드의 한 줄(10c-5). 「완료 · 카피 · 결과」이고, 사람이 「완료하기」를 눌러 결과가 없으면 「완료 · 주환 님」처럼 끝낸 이까지다 */
+export const doneLabel = (done: { readonly type: "user" | "instance"; readonly by: string; readonly result: string }): string =>
+    ["완료", done.type === "user" ? personName(done.by) : done.by, ...(done.result.trim() === "" ? [] : [done.result.replace(/\s+/g, " ").trim()])].join(" · ");
 
 /** 「오후 3:04」. 메시지 이름 옆의 시각이다 */
 export const clockLabel = (iso: string): string => new Intl.DateTimeFormat("ko-KR", { hour: "numeric", minute: "2-digit" }).format(new Date(iso));

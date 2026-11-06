@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 
+import { personName } from "@os-playground/session";
 import { Bot, FileText } from "@os-playground/ui/icons";
 
 import { clockLabel, dayLabel, reactionsOf, threadFooter, withDays } from "@/lib/channel";
@@ -145,7 +146,7 @@ export function MessageList({ items, names, activeThread, onOpenThread, onOpenFi
                         );
                     case "post":
                         return (
-                            <article key={item.id} data-slot="message" aria-label={`${item.author}의 메시지`} className="flex gap-3 rounded-md px-1 py-1.5 hover:bg-muted/30">
+                            <article key={item.id} data-slot="message" aria-label={`${item.agent ? item.author : personName(item.author)}의 메시지`} className="flex gap-3 rounded-md px-1 py-1.5 hover:bg-muted/30">
                                 <Face name={item.author} agent={item.agent} />
                                 <div className="flex min-w-0 flex-1 flex-col gap-1">
                                     <Header name={item.author} at={item.at} now={now} />

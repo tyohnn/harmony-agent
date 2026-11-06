@@ -99,7 +99,7 @@ test.describe("코디네이터의 채널 세션", () =>
 
         await page.goto(`/teams/${team.id}?thread=${asked}`);
         await thread.getByRole("button", { name: "완료하기", exact: true }).click();
-        await expect(thread.locator('[data-slot="thread-done"]')).toContainText("완료 · 나");
+        await expect(thread.locator('[data-slot="thread-done"]')).toHaveText("완료 · 나 님");
 
         // 채널 머리의 「팀장」은 채널 세션 하나로 간다. 사람이 남긴 말은 남긴 사람을 달고, 스레드가 끝났다는 알림과 그 알림으로 깨운 차례가 선다
         await page.locator('[data-slot="channel-header"]').getByRole("link", { name: "팀장 세션 열기", exact: true }).click();
@@ -109,7 +109,7 @@ test.describe("코디네이터의 채널 세션", () =>
 
         await expect(transcript(page).locator('[data-slot="left-by"]').first()).toHaveText("나");
         await expect(transcript(page)).toContainText(`카피 ${stamp}가 `);
-        await expect(transcript(page)).toContainText("스레드를 완료했어요");
+        await expect(transcript(page)).toContainText("나 님이 스레드를 완료했어요");
         await expect(transcript(page)).toContainText("채널 요약에서 이 작업을");
 
         // 채널 세션은 DM 과 「최근 세션」에 서지 않는다

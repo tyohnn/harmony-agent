@@ -6,7 +6,7 @@ import { Bubble, BubbleContent } from "@os-playground/ui/components/bubble";
 import { Button } from "@os-playground/ui/components/button";
 import { Card } from "@os-playground/ui/components/card";
 import { Check, ChevronRight, Circle, CircleDashed, FileText, ShieldCheck, Terminal, X } from "@os-playground/ui/icons";
-import { approvalItems, approvalTitle, WIDENING_NOTE, type Activity, type Attachment, type ChangedFile, type Decision, type QueuedMessage, type RelayedBy as RelayedByView, type Todo, type Widening } from "@os-playground/session";
+import { approvalItems, approvalTitle, personName, WIDENING_NOTE, type Activity, type Attachment, type ChangedFile, type Decision, type QueuedMessage, type RelayedBy as RelayedByView, type Todo, type Widening } from "@os-playground/session";
 
 import { hasFinal } from "@/lib/templates";
 
@@ -143,7 +143,7 @@ export function ApprovalCard({ toolName, input, canAlwaysAllow, pending, onAnswe
                             <Button size="sm" variant="ghost" disabled={pending} onClick={() => onAnswer("deny")}>거부</Button>
                         </>
                     )
-                    : <p role="status" className="text-[length:var(--ui-text-sm)] text-muted-foreground">{waitingFor}의 승인을 기다리고 있어요.</p>}
+                    : <p role="status" className="text-[length:var(--ui-text-sm)] text-muted-foreground">{personName(waitingFor)}의 승인을 기다리고 있어요.</p>}
                 <span className="ml-auto text-[length:var(--ui-text-xs)] text-muted-foreground">{toolName}</span>
             </div>
         </Card>

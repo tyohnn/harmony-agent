@@ -45,8 +45,8 @@ const Post = Schema.Struct({
     author: Schema.Struct({ type: Schema.Literals(["user", "instance"]), name: Schema.String }),
     threads: Schema.Array(Thread),
     legacy: Schema.Boolean,
-    /** 끝난 스레드면(10c-5) 끝낸 때 · 끝낸 이 · 결과 */
-    done: Schema.optionalKey(Schema.Struct({ at: Schema.String, by: Schema.String, result: Schema.String })),
+    /** 끝난 스레드면(10c-5) 끝낸 때 · 끝낸 이의 종류와 이름 · 결과 */
+    done: Schema.optionalKey(Schema.Struct({ at: Schema.String, type: Schema.Literals(["user", "instance"]), by: Schema.String, result: Schema.String })),
 });
 
 export type Post = typeof Post.Type;

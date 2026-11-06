@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { elapsed, statusWord, tokens, usageLine, withEul, withRo } from "./format";
+import { elapsed, statusWord, tokens, usageLine, withRo } from "./format";
 
 describe("화면의 수", () =>
 {
@@ -36,12 +36,5 @@ describe("조사", () =>
         expect(withRo("이웃")).toBe("이웃으로");
         expect(withRo("서울")).toBe("서울로");
         expect(withRo("Claude")).toBe("Claude로");
-    });
-
-    it("받침이 있는 이름 뒤에는 「을」, 없거나 한글이 아니면 「를」을 붙인다", () =>
-    {
-        expect(withEul("동료")).toBe("동료를");
-        expect(withEul("이웃")).toBe("이웃을");
-        expect(withEul("Claude")).toBe("Claude를");
     });
 });
