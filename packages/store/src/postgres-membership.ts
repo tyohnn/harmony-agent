@@ -77,7 +77,6 @@ export const postgresMembership = ({ rows, transaction }: Database): MembershipL
 
             await client.query("delete from os.team_member where tenant_id = $1 and user_id = $2", [tenantId, userId]);
             await client.query("delete from os.project_invitee where tenant_id = $1 and user_id = $2", [tenantId, userId]);
-            await client.query("update os.project set coordinator_user_id = null where tenant_id = $1 and coordinator_user_id = $2", [tenantId, userId]);
 
             return true;
         });

@@ -52,33 +52,24 @@ describe("파일 장부", () =>
         expect(shell.kind).toBe("file");
     });
 
-    it("9단계까지의 장부 파일을 열면 프로젝트가 팀 없이 그대로 읽히고, 팀과 초대를 더해 쓸 수 있다", async () =>
+    it("코디네이터가 없거나 사람인 옛 프로젝트가 장부 파일에 있으면 채우지 않고 그 프로젝트의 번호를 알리며 던진다", () =>
     {
-        const dir = mkdtempSync(join(scratch, "legacy-"));
         const tenantId = "00000000-0000-4000-8000-0000000000aa";
-        const projectId = "22222222-2222-4222-8222-222222222222";
-        const legacy = {
-            tenants: { [tenantId]: { id: tenantId, name: "가" } },
-            sessions: {},
-            projects: { [projectId]: { id: projectId, tenantId, name: "할일 앱", createdAt: "2026-11-04T00:00:00.000Z", pinned: true, messages: [{ text: "고쳐 줘", threadId: "t", at: "2026-11-04T00:00:01.000Z" }] } },
-            agents: {},
-            versions: {},
-            instances: {},
-            memoryStores: {},
-            memories: {},
-            memoryLog: {},
+        const bare = "22222222-2222-4222-8222-222222222222";
+        const human = "33333333-3333-4333-8333-333333333333";
+        const at = "2026-11-04T00:00:00.000Z";
+        const ledger = (projects: Record<string, unknown>): string => JSON.stringify({ tenants: { [tenantId]: { id: tenantId, name: "가" } }, sessions: {}, projects, agents: {}, versions: {}, instances: {}, memoryStores: {}, memories: {}, memoryLog: {} });
+        const open = (projects: Record<string, unknown>): unknown =>
+        {
+            const dir = mkdtempSync(join(scratch, "stray-coordinator-"));
+
+            writeFileSync(join(dir, "ledger.json"), ledger(projects));
+
+            return fileStore(dir);
         };
 
-        writeFileSync(join(dir, "ledger.json"), JSON.stringify(legacy));
-
-        const store = fileStore(dir);
-        const userId = "33333333-3333-4333-8333-333333333333";
-
-        expect(await store.getProject(tenantId, projectId)).toMatchObject({ name: "할일 앱", teamIds: [], invitees: [], messages: [{ text: "고쳐 줘" }] });
-
-        await store.ensureMember(tenantId, { userId, role: "owner" });
-
-        expect((await store.inviteToProject(tenantId, projectId, { type: "user", userId }, "2026-11-05T00:00:00.000Z"))?.invitees).toEqual([{ type: "user", userId, invitedAt: "2026-11-05T00:00:00.000Z" }]);
+        expect(() => open({ [bare]: { id: bare, tenantId, name: "할일 앱", createdAt: at, pinned: true, messages: [] } })).toThrow(bare);
+        expect(() => open({ [human]: { id: human, tenantId, name: "캠페인", createdAt: at, pinned: true, messages: [], coordinator: { type: "user", userId: "u" } } })).toThrow(human);
     });
 
     it("12b 전에 쓴 장부를 열면 팀과 프로젝트는 공개이고, 범위 없이 적은 기억은 조직 공개로 읽히며 그 범위에 이어 쓴다", async () =>
@@ -98,7 +89,7 @@ describe("파일 장부", () =>
             versions: {},
             instances: {},
             teams: { [teamId]: { id: teamId, tenantId, name: "마케팅", members: [], createdAt: at } },
-            projects: { [projectId]: { id: projectId, tenantId, name: "캠페인", createdAt: at, pinned: false, messages: [] } },
+            projects: { [projectId]: { id: projectId, tenantId, name: "캠페인", createdAt: at, pinned: false, messages: [], coordinator: { type: "instance", instanceId: "77777777-7777-4777-8777-777777777777" } } },
             memoryStores: { [storeId]: { id: storeId, tenantId, name: "카피", createdAt: at } },
             memories: { [storeId]: { "MEMORY.md": { storeId, path: "MEMORY.md", content: "지난 기억", updatedAt: at } } },
             memoryLog: { [storeId]: [{ id: "v1", storeId, path: "MEMORY.md", operation: "created", content: "지난 기억", actor, createdAt: at }] },

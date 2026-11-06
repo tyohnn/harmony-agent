@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { bodyMediaType, emptyLedger, memoryStore, type DriveBody, type DriveFile, type FileVersion, type Instance, type LedgerState, type Store } from "@os-playground/agents";
+import { bodyMediaType, emptyLedger, memoryStore, type Actor, type DriveBody, type DriveFile, type FileVersion, type Instance, type LedgerState, type Store } from "@os-playground/agents";
 import type { AppGrant } from "@os-playground/apps";
 import { RecordingEntry } from "@os-playground/session";
 import { Option, Schema } from "effect";
@@ -17,6 +17,9 @@ import { Option, Schema } from "effect";
  * ⚠ 읽지 못하는 상태 파일은 빈 장부로 시작하지 않고 던진다. 조용히 비우면 지난 세션이 사라진 것처럼 보인다.
  * ⚠ 지난 모양의 장부는 읽을 때 지금 모양으로 채운다. 8단계 전의 배포에는 상태와 웹훅이 이을 곳이 없어서 활성 · 새 세션으로 보고,
  *    7d-3 전의 동의는 대화 공유를 꺼짐으로 본다.
+ * ⚠ **코디네이터가 에이전트가 아닌 프로젝트 행은 채우지 않고 던진다.** 사람이 코디네이터이거나 코디네이터가 없는 프로젝트다(10단계 전 ·
+ *    2026-11-06 전). 조용히 고치면 누가 그 채널을 맡는지를 장부가 멋대로 정하게 된다
+ *    (`docs/decisions/2026-11-06-프로젝트의-코디네이터는-에이전트만-맡는다.md`).
  * ⚠ 바이트 저장소 전의 드라이브는 파일과 판에 글(`content`)을 그대로 들었다. 읽을 때 옮기기 전의 몸(`inline`)으로 읽고, 커널이 처음 읽을 때나
  *    옮기는 스크립트가 바이트 저장소로 옮긴다. 파일에는 다음 저장부터 지금 모양으로 적힌다.
  */
@@ -26,8 +29,12 @@ const decodeEntry = Schema.decodeUnknownOption(Schema.fromJsonString(RecordingEn
 type StoredDriveFile = Omit<DriveFile, "body" | "mediaType" | "fileId"> & { body?: DriveBody; mediaType?: string; fileId?: string; content?: string };
 type StoredFileVersion = Omit<FileVersion, "body" | "fileId"> & { body?: DriveBody | null; fileId?: string; content?: string | null };
 
-/** 파일에 적힌 장부. 8단계 전의 배포에는 상태와 웹훅이 이을 곳이 없고, 바이트 저장소 전의 드라이브에는 몸이 없으며, 7d-3 전의 동의에는 대화 공유가 없다 */
-type StoredLedger = Omit<LedgerState, "instances" | "driveFiles" | "driveLog" | "appGrants"> & {
+/**
+ * 파일에 적힌 장부. 8단계 전의 배포에는 상태와 웹훅이 이을 곳이 없고, 바이트 저장소 전의 드라이브에는 몸이 없으며, 7d-3 전의 동의에는 대화 공유가 없다.
+ * 2026-11-06 전의 프로젝트에는 코디네이터가 없거나 사람일 수 있다
+ */
+type StoredLedger = Omit<LedgerState, "projects" | "instances" | "driveFiles" | "driveLog" | "appGrants"> & {
+    projects?: Record<string, Omit<LedgerState["projects"][string], "coordinator"> & { coordinator?: Actor }>;
     instances: Record<string, Omit<Instance, "status" | "hookTarget"> & Partial<Pick<Instance, "status" | "hookTarget">>>;
     driveFiles?: Record<string, Record<string, StoredDriveFile>>;
     driveLog?: Record<string, Array<StoredFileVersion>>;
@@ -100,12 +107,21 @@ export const fileStore = (dir: string): Store =>
             throw new Error(`장부 파일을 읽지 못했어요: ${ledgerFile}`);
         }
 
+        const stored = Object.entries(loaded.projects ?? {});
+        const stray = stored.filter(([, row]) => row.coordinator?.type !== "instance").map(([key]) => key);
+
+        if (stray.length > 0)
+        {
+            throw new Error(`장부 파일에 코디네이터가 에이전트가 아닌 프로젝트가 있어요: ${stray.join(", ")}. ${ledgerFile} 에서 그 프로젝트의 coordinator 를 배포({ "type": "instance", "instanceId": … })로 고친 뒤 다시 열어 주세요.`);
+        }
+
+        const projects = Object.fromEntries(stored.flatMap(([key, row]) => (row.coordinator?.type === "instance" ? [[key, { ...row, coordinator: row.coordinator }]] : [])));
         const instances = Object.fromEntries(Object.entries(loaded.instances).map(([key, row]) => [key, { ...row, status: row.status ?? "active", hookTarget: row.hookTarget ?? "new_session" }]));
         const driveFiles = Object.fromEntries(Object.entries(loaded.driveFiles ?? {}).map(([space, files]) => [space, Object.fromEntries(Object.entries(files).map(([path, row]) => [path, driveFileOf(row)]))]));
         const driveLog = Object.fromEntries(Object.entries(loaded.driveLog ?? {}).map(([space, log]) => [space, log.map(versionOf)]));
         const appGrants = Object.fromEntries(Object.entries(loaded.appGrants ?? {}).map(([key, row]) => [key, { ...row, shareConversations: row.shareConversations ?? false }]));
 
-        return memoryStore({ ...emptyLedger(), ...loaded, instances, driveFiles, driveLog, appGrants }, {
+        return memoryStore({ ...emptyLedger(), ...loaded, projects, instances, driveFiles, driveLog, appGrants }, {
             save: (state) =>
             {
                 // ⚠ 다른 서버가 쓰는 중인 파일을 반쯤 읽지 않게 옆 파일에 다 쓴 뒤 이름을 바꾼다(같은 폴더의 rename 은 한 번에 일어난다)
