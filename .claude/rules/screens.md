@@ -1,0 +1,37 @@
+---
+paths:
+  - "apps/**/*.{tsx,css}"
+  - "packages/blocks/**"
+  - "packages/ui/**"
+---
+
+# 화면 규약
+
+화면 코드를 고칠 때 읽힙니다.
+
+- **`@os-playground/ui` 와 `@os-playground/blocks` 만 씁니다.** 화면은 블록으로 조립하고, 맞는 블록이 없을 때만 ui 프리미티브로
+  짭니다. 같은 조합이 두 화면 이상에서 되풀이되면 블록 후보로 올립니다(`packages/blocks/CLAUDE.md`).
+- ⚠ `packages/ui/src/components/**` 와 `packages/ui/src/blocks/**` 는 tyohnn 이 내려준 원본입니다. 손으로 고치지 않고 tyohnn 에서
+  다시 받습니다(`docs/design-system/`). 아이콘은 `@os-playground/ui/icons` 의 의미 이름만 씁니다.
+- ❌ 원시 색(`bg-blue-500`), 화면에 박은 치수, 오버레이의 수동 `z-index`, `space-x-*`. 시맨틱 토큰 · `size` prop · `flex gap-*` 을 씁니다.
+- **composition.** boolean prop 으로 동작을 가르지 않고 variant 컴포넌트로 나눕니다. `use client` 는 잎에만 둡니다.
+- **데이터는 창구에서 받습니다.** 화면은 `src/lib/*Api.ts` 로 `/api/*` 를 부르고, 창구는 `asPerson` · `asSignedIn`
+  (`app/api/_lib/kernel.ts`)으로 감싸 커널을 부릅니다. 독립 요청은 `Promise.all` 이고 목록에서 한 건씩 돌지 않습니다(N+1).
+- 화면의 글(단추 · 라벨 · 빈 화면 · 오류)은 `ux-writing` 스킬의 규약을 따릅니다.
+
+## 정적 껍데기
+
+「틀은 미리 굽고, 기다림은 데이터 가까이에서, 같은 모양으로」입니다.
+
+| 원칙 | 무엇을 하나 |
+|---|---|
+| 1. 요청과 상관없는 것은 미리 굽는다 | 제목 · 폼 · 단추 · 목록의 머리는 데이터를 기다리지 않고 선다 |
+| 2. 기다림은 데이터를 읽는 조각 바로 바깥에만 | `<Suspense>` · 로딩 상태는 값을 읽는 잎을 감싼다. 화면 전체를 비워 두지 않는다 |
+| 3. 뼈대를 따로 그리지 않는다 | 기다리는 얼굴은 **같은 컴포넌트의 `loading`** 이다. 값 자리만 막대로 둔다 |
+| 4. 권한 확인은 틀을 막지 않는다 | 판정은 창구의 `asPerson` 이 하고, 화면은 401 · 403 의 `reason` 을 받아 `/login` · `/no-access` 로 보낸다 |
+| 5. 구울 수 없는 값을 틀에 넣지 않는다 | 쿠키 · 주소 값 · 시각 · 난수는 값을 그리는 조각 안에서만 |
+
+- 확인은 셋입니다. 개발 서버의 「Blocking Route」 오버레이, `next build`, 그리고 `npm run check:skeleton` 입니다. 마지막 것은
+  DB 응답을 늦춘 프로덕션 서버에서 기다리는 얼굴과 채운 화면의 상자 위치를 견줍니다(`scripts/skeleton-check.mjs`).
+- ⚠ 표 블록(`DataTable`)을 기다리는 얼굴로 쓰면 TanStack 이 개발 모드에서 `Date.now()` 를 불러 「Blocking Route」가 뜹니다.
+  줄 없이 기다리는 표는 TanStack 을 세우지 않고 열 명세만으로 같은 모양을 그립니다.
