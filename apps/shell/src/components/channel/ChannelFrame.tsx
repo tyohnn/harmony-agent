@@ -10,7 +10,7 @@ import { Bell, Hash, Lock, Plus, Search, Star } from "@os-playground/ui/icons";
 
 /**
  * 채널 화면의 틀. Slack 의 채널을 따른다(화면 사진): 머리 줄(☆ · 🔒/# 채널 이름 · 팀장 · 구성원 수 · 알림 · 찾기 · ⋮)과 그 아래 탭
- * (메시지 · 요약 · 파일 및 링크 · 「+」), 그리고 고른 탭의 본문. 「팀장」(프로젝트 채널은 「진행 담당」)은 코디네이터의 채널 세션(채널마다 하나,
+ * (메시지 · 요약 · 파일 및 링크 · 「+」), 그리고 고른 탭의 본문. 「팀장」(프로젝트 채널은 「코디네이터」)은 코디네이터의 채널 세션(채널마다 하나,
  * 10c-5)으로 가는 자리다.
  *
  * ⚠ 공개 채널은 #, 비공개 채널은 🔒 다(12b). 팀 채널이든 프로젝트 채널이든 같다.
@@ -42,7 +42,7 @@ export function ChannelFrame({ closed, name, starred, onStar, lead, members, men
     /** 고정 여부. `undefined` 면 ☆ 를 꺼 둔다 */
     readonly starred?: boolean;
     readonly onStar?: () => void;
-    /** 머리 오른쪽의 코디네이터의 채널 세션 단추(「팀장」 · 「진행 담당」). 없으면 서지 않는다 */
+    /** 머리 오른쪽의 코디네이터의 채널 세션 단추(「팀장」 · 「코디네이터」). 없으면 서지 않는다 */
     readonly lead?: ReactNode;
     /** 머리 오른쪽의 구성원 수 단추 */
     readonly members: ReactNode;

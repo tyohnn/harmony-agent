@@ -4,7 +4,7 @@ import { Schema } from "effect";
 import { threadOfSession, threadSessions } from "../channel-context";
 import { sendToChannel } from "../channel-session";
 import { callIntoThread } from "../channels";
-import { channel, coordinated, fail, NO_CHANNEL, NO_THREAD, notCoordinator, ok, preview, reach, roleOf, WIDER_CHANNEL, widensChannel, widerThanAudience } from "./channel";
+import { channel, coordinated, fail, NO_CHANNEL, NO_THREAD, notCoordinator, ok, preview, reach, roleOf, roleWith, WIDER_CHANNEL, widensChannel, widerThanAudience } from "./channel";
 import { defineTool, type SystemTool } from "./registry";
 import { relayMark, relayOrStop } from "./relay-chain";
 
@@ -120,7 +120,7 @@ export const threadSend = defineTool({
 
 export const coordinatorSend = defineTool({
     name: "coordinator.send",
-    description: `채널 스레드의 에이전트가 그 채널의 코디네이터(팀 채널은 팀장, 프로젝트 채널은 진행 담당)에게 말을 전한다. 코디네이터의 채널 세션에 닿고(없으면 열고, 도는 중이면 대기열), 코디네이터의 답은 이 스레드에 코디네이터의 말로 선다. 코디네이터는 다른 스레드에 전하거나 사람에게 보고하기도 한다. 다른 스레드의 도움이 필요하거나 사람이 알아야 할 것이 생겼을 때 쓰고, 이 스레드의 결과는 답으로 남긴다. 코디네이터 자신은 이 도구를 쓰지 않고 다른 스레드의 에이전트에게 thread_send 로 전한다. 에이전트끼리 전하는 말은 사람의 말 하나 뒤에 ${RELAY_LIMIT}번까지이고, 넘으면 보내지 않는다. 받는 이의 이름(to)을 돌려준다.`,
+    description: `채널 스레드의 에이전트가 그 채널의 코디네이터(팀 채널은 팀장, 프로젝트 채널은 프로젝트의 코디네이터)에게 말을 전한다. 코디네이터의 채널 세션에 닿고(없으면 열고, 도는 중이면 대기열), 코디네이터의 답은 이 스레드에 코디네이터의 말로 선다. 코디네이터는 다른 스레드에 전하거나 사람에게 보고하기도 한다. 다른 스레드의 도움이 필요하거나 사람이 알아야 할 것이 생겼을 때 쓰고, 이 스레드의 결과는 답으로 남긴다. 코디네이터 자신은 이 도구를 쓰지 않고 다른 스레드의 에이전트에게 thread_send 로 전한다. 에이전트끼리 전하는 말은 사람의 말 하나 뒤에 ${RELAY_LIMIT}번까지이고, 넘으면 보내지 않는다. 받는 이의 이름(to)을 돌려준다.`,
     input: Schema.Struct({ text }),
     access: "deployment",
     readOnly: false,
@@ -132,7 +132,7 @@ export const coordinatorSend = defineTool({
         if (thread === undefined)
         {
             // ⚠ 채널 스레드가 아니면 어느 채널의 코디네이터인지 몰라 두 역할을 함께 부른다
-            return fail("채널 스레드의 에이전트만 팀장이나 진행 담당에게 말을 전할 수 있어요.");
+            return fail("채널 스레드의 에이전트만 팀장이나 코디네이터에게 말을 전할 수 있어요.");
         }
 
         const { info, root } = thread;
@@ -141,7 +141,7 @@ export const coordinatorSend = defineTool({
 
         if (coordinator === undefined)
         {
-            return fail(`이 채널에는 ${role}이 없어요. 결과는 스레드에 답해 주세요.`);
+            return fail(`이 채널에는 ${roleWith(info.scope, "이")} 없어요. 결과는 스레드에 답해 주세요.`);
         }
 
         if (coordinator.instanceId === caller.instanceId)

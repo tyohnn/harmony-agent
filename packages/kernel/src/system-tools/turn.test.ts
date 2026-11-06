@@ -12,7 +12,7 @@ import { replayedTools, systemTurn } from "./turn";
 /**
  * 실물 차례 하나에 붙일 시스템 도구. 배포가 연 세션에만 `os` 서버를 붙이고, 읽기만 하는 도구만 묻지 않는다.
  *
- * 마케팅팀: 팀장 에이전트 · 카피 에이전트. 가을 캠페인의 진행 담당은 팀장이다.
+ * 마케팅팀: 팀장 에이전트 · 카피 에이전트. 가을 캠페인의 코디네이터는 팀장이다.
  */
 const config = localConfig({ PATH: process.env.PATH, KERNEL_MODE: "replay", KERNEL_REPLAY_SPEED: "0" });
 const cast = { lead: "", copy: "" };
@@ -77,7 +77,7 @@ describe("실물 차례의 시스템 도구", () =>
         expect(await replayedTools(await sessionInLedger(config), undefined, config, tools)).toBeUndefined();
     });
 
-    it("코디네이터만 쓰는 도구(스레드 열기 · 요약 고치기 · 받은편지함 보고 · 스레드에 전하기)는 팀장이나 진행 담당인 배포의 세션에만 붙고, 묻지 않는 도구에는 들지 않는다", async () =>
+    it("코디네이터만 쓰는 도구(스레드 열기 · 요약 고치기 · 받은편지함 보고 · 스레드에 전하기)는 팀장이나 프로젝트의 코디네이터인 배포의 세션에만 붙고, 묻지 않는 도구에는 들지 않는다", async () =>
     {
         const lead = await systemTurn(await sessionInLedger(config, cast.lead), cast.lead, config);
         const copy = await systemTurn(await sessionInLedger(config, cast.copy), cast.copy, config);

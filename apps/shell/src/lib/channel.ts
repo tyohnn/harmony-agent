@@ -38,8 +38,8 @@ export const dayLabel = (iso: string, now: number): string =>
     return date.getFullYear() === today.getFullYear() ? day : `${date.getFullYear()}년 ${day}`;
 };
 
-/** 화면이 코디네이터를 부르는 이름. 팀 채널은 팀장, 프로젝트 채널은 진행 담당이고, 화면에는 「코디네이터」라는 말을 세우지 않는다 */
-export const coordinatorRole = (kind: ChannelKind): string => (kind === "team" ? "팀장" : "진행 담당");
+/** 화면이 코디네이터를 부르는 이름. 팀 채널은 팀장, 프로젝트 채널은 코디네이터다(2026-11-06 에 「진행 담당」에서 바꿨다) */
+export const coordinatorRole = (kind: ChannelKind): string => (kind === "team" ? "팀장" : "코디네이터");
 
 /** 끝난 스레드의 한 줄(10c-5). 「완료 · 카피 · 결과」이고, 사람이 「완료하기」를 눌러 결과가 없으면 「완료 · 주환 님」처럼 끝낸 이까지다 */
 export const doneLabel = (done: { readonly type: "user" | "instance"; readonly by: string; readonly result: string }): string =>

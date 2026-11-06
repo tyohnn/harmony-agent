@@ -14,13 +14,13 @@ import { flushSession } from "../registry";
 import { addTeamMember, createTeam, setTeamLead } from "../teams";
 import { sessionInLedger } from "../testing/fixtures";
 import { tempRoot, type TempRoot } from "../testing/root";
-import { CHANNEL_TOOLS } from "./channel";
+import { CHANNEL_TOOLS, notCoordinator, roleWith } from "./channel";
 import type { ToolCaller, ToolOutcome } from "./registry";
 
 /**
  * 채널의 시스템 도구 넷. 읽기 · 찾기는 구성원인 채널만, 스레드 열기 · 요약 고치기는 그 채널의 코디네이터만 받는다.
  *
- * 마케팅팀: 팀장(코디네이터) · 카피 · 조사. 영업팀: 영업팀장. 가을 캠페인은 마케팅팀이 연 프로젝트라 팀장이 진행 담당이다.
+ * 마케팅팀: 팀장(코디네이터) · 카피 · 조사. 영업팀: 영업팀장. 가을 캠페인은 마케팅팀이 연 프로젝트라 팀장이 그 프로젝트의 코디네이터다.
  * 바깥 배포는 어느 채널에도 들지 않는다.
  */
 let temp: TempRoot;
@@ -104,6 +104,18 @@ beforeAll(async () =>
 });
 
 afterAll(() => temp.cleanup());
+
+describe("거절 글의 역할 이름", () =>
+{
+    it("팀 채널은 팀장, 프로젝트 채널은 코디네이터로 부르고 받침에 맞는 조사를 붙인다", () =>
+    {
+        const team = { kind: "team", teamId: "t" } as const;
+        const project = { kind: "project", projectId: "p" } as const;
+
+        expect([roleWith(team, "이"), roleWith(team, "은"), roleWith(project, "이"), roleWith(project, "은")]).toEqual(["팀장이", "팀장은", "코디네이터가", "코디네이터는"]);
+        expect(notCoordinator(project)).toBe("이 채널의 코디네이터만 쓸 수 있는 도구예요.");
+    });
+});
 
 describe("채널 읽기", () =>
 {
@@ -238,7 +250,7 @@ describe("요약 고치기(코디네이터)", () =>
         });
     });
 
-    it("진행 담당은 프로젝트 채널의 요약도 고친다", async () =>
+    it("프로젝트의 코디네이터는 프로젝트 채널의 요약도 고친다", async () =>
     {
         expect(await call("summary.update", { channel: channels.project, content: "# 가을 캠페인" }, await as(cast.lead))).toMatchObject({ ok: true, data: { channel: channels.project, version: 1 } });
     });

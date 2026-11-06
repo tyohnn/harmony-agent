@@ -85,7 +85,7 @@ test.describe("팀 · 채널", () =>
         await channel.click();
         await expect(page.locator('[data-slot="channel-header"]').getByRole("heading", { name: project })).toBeVisible();
         await expect(page.getByRole("tab")).toHaveText(["메시지", "요약", "파일 및 링크"]);
-        await expect(page.getByRole("region", { name: "채널의 시작" })).toContainText(`진행 담당(${agent})`);
+        await expect(page.getByRole("region", { name: "채널의 시작" })).toContainText(`코디네이터(${agent})`);
         await page.getByRole("tab", { name: "요약" }).click();
         await expect(page.getByText("아직 요약이 없어요")).toBeVisible();
 

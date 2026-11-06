@@ -15,9 +15,9 @@ import { INBOX_TOOLS } from "./inbox";
 import type { ToolCaller, ToolOutcome } from "./registry";
 
 /**
- * 받은편지함 보고(`inbox.report`). 결과는 위로 흘러간다: 팀원은 스레드에 답하고, 코디네이터(팀장 · 진행 담당)만 사람에게 보고한다.
+ * 받은편지함 보고(`inbox.report`). 결과는 위로 흘러간다: 팀원은 스레드에 답하고, 코디네이터(팀장 · 프로젝트의 코디네이터)만 사람에게 보고한다.
  *
- * 마케팅팀: 팀장(코디네이터) · 카피. 가을 캠페인은 마케팅팀이 연 프로젝트라 팀장이 진행 담당이다. 영업팀: 영업팀장(코디네이터) ·
+ * 마케팅팀: 팀장(코디네이터) · 카피. 가을 캠페인은 마케팅팀이 연 프로젝트라 팀장이 그 프로젝트의 코디네이터다. 영업팀: 영업팀장(코디네이터) ·
  * 카피(팀원으로도 들었다). 바깥 배포는 어느 채널에도 들지 않는다.
  */
 let temp: TempRoot;
@@ -173,7 +173,7 @@ describe("받은편지함 보고(코디네이터)", () =>
     {
         const before = (await listInbox(config)).length;
 
-        expect(await report({ title: "몰래 보고" }, { sessionId: await sessionInLedger(config, cast.outsider), instanceId: cast.outsider })).toEqual({ ok: false, message: "받은편지함 보고는 팀장이나 진행 담당만 할 수 있어요. 결과는 스레드에 답해 주세요." });
+        expect(await report({ title: "몰래 보고" }, { sessionId: await sessionInLedger(config, cast.outsider), instanceId: cast.outsider })).toEqual({ ok: false, message: "받은편지함 보고는 팀장이나 코디네이터만 할 수 있어요. 결과는 스레드에 답해 주세요." });
         expect(await report({ title: "팀원의 보고" }, { sessionId: (await threadSession(channelOf(scopes.team), cast.copy)).sessionId, instanceId: cast.copy })).toEqual({ ok: false, message: expect.stringMatching(/^이 채널의 팀장은 .+ 님이에요\. 결과는 스레드에 답하고, 사람이 알아야 할 것은 coordinator_send 로 팀장에게 전해 주세요\.$/) });
         expect(await listInbox(config)).toHaveLength(before);
     });

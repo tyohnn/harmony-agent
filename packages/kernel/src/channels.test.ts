@@ -128,7 +128,7 @@ describe("채널 본문", () =>
         expect((await channelFeed({ kind: "team", teamId }, config))?.posts.map((post) => post.threads.length)).toEqual([0]);
     });
 
-    it("프로젝트 채널은 진행 담당의 채널 세션이 받고, 멘션한 팀원의 스레드 세션은 프로젝트의 세션이기도 하다", async () =>
+    it("프로젝트 채널은 코디네이터의 채널 세션이 받고, 멘션한 팀원의 스레드 세션은 프로젝트의 세션이기도 하다", async () =>
     {
         const { teamId, writer, researcher } = await staffedTeam("캠페인", true);
         const opened = await openProject({ name: "11월 캠페인", originTeamId: teamId, teamIds: [] }, config);
@@ -139,7 +139,7 @@ describe("채널 본문", () =>
         const thread = await config.store.getSession(config.tenantId, mentioned.kind === "posted" ? (mentioned.sessionId ?? "") : "");
 
         expect(posted).toMatchObject({ kind: "posted", route: "coordinator" });
-        expect(session).toMatchObject({ instanceId: writer, title: "11월 캠페인 · 진행 담당", header: { channel: { key: `project:${projectId}` } } });
+        expect(session).toMatchObject({ instanceId: writer, title: "11월 캠페인 · 코디네이터", header: { channel: { key: `project:${projectId}` } } });
         expect(thread).toMatchObject({ instanceId: researcher, projectId });
     });
 

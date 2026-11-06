@@ -204,7 +204,7 @@ export const paths = {
     teamApi: (id: string): string => `/api/teams/${enc(id)}`,
     teamMembersApi: (id: string): string => `/api/teams/${enc(id)}/members`,
     teamLeadApi: (id: string): string => `/api/teams/${enc(id)}/lead`,
-    /** 프로젝트에 함께하는 팀 · 진행 담당 · 초대한 이 */
+    /** 프로젝트에 함께하는 팀 · 코디네이터 · 초대한 이 */
     projectStaffingApi: (id: string): string => `/api/projects/${enc(id)}/staffing`,
     projectInviteesApi: (id: string): string => `/api/projects/${enc(id)}/invitees`,
     projectCoordinatorApi: (id: string): string => `/api/projects/${enc(id)}/coordinator`,

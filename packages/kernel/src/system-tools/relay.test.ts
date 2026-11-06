@@ -147,7 +147,7 @@ describe("코디네이터에게 전하기(coordinator.send)", () =>
         const design = await threadSession(scope(scopes.design), cast.designer);
         const own = await threadSession(scope(scopes.marketing), cast.lead);
 
-        expect(await call("coordinator.send", { text: "질문" }, { sessionId: await sessionInLedger(config, cast.copy), instanceId: cast.copy })).toEqual({ ok: false, message: "채널 스레드의 에이전트만 팀장이나 진행 담당에게 말을 전할 수 있어요." });
+        expect(await call("coordinator.send", { text: "질문" }, { sessionId: await sessionInLedger(config, cast.copy), instanceId: cast.copy })).toEqual({ ok: false, message: "채널 스레드의 에이전트만 팀장이나 코디네이터에게 말을 전할 수 있어요." });
         expect(await call("coordinator.send", { text: "질문" }, { sessionId: design.sessionId, instanceId: cast.designer })).toEqual({ ok: false, message: expect.stringContaining("이 채널에는 팀장이 없어요") });
         expect(await call("coordinator.send", { text: "질문" }, { sessionId: own.sessionId, instanceId: cast.lead })).toEqual({ ok: false, message: "다른 스레드의 에이전트에게 전해 주세요. 자기에게는 말을 전할 수 없어요." });
     });

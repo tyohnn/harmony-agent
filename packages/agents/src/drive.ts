@@ -162,7 +162,7 @@ export const channelOfSpace = (space: SpaceScope): ChannelScope | undefined =>
  * - 공용 공간: 조직의 사람과 에이전트 모두.
  * - 팀 · 프로젝트 공간: 그 채널을 볼 수 있는 이(`seesChannel`, 12b). 채널을 볼 수 있는 사람이 곧 그 공간을 읽을 수 있는 사람이다.
  *   공개 채널이면 조직의 사람 모두, 비공개 채널이면 그 채널의 구성원(팀 채널은 팀원, 프로젝트 채널은 참여한 팀의 팀원 · 초대받은 이 ·
- *   진행 담당)이다. 에이전트는 공개 여부와 상관없이 구성원인 채널의 공간만 읽는다.
+ *   코디네이터)이다. 에이전트는 공개 여부와 상관없이 구성원인 채널의 공간만 읽는다.
  * - 조직의 소유자는 모든 공간을 읽는다. 명부에 없는 팀이나 프로젝트의 공간은 소유자도 읽지 못한다.
  */
 export const canRead = (roster: Roster, actor: Actor, space: SpaceScope): boolean =>

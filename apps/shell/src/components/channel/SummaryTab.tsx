@@ -10,7 +10,7 @@ import { coordinatorRole } from "@/lib/channel";
 import { readFile } from "@/lib/driveApi";
 
 /**
- * 채널의 「요약」 탭. 팀장 · 진행 담당이 스레드가 끝날 때마다 고쳐 쓰는 채널 요약(`.channel/요약.md`)을 본다. 판이 쌓이고 내력이 남는 것은
+ * 채널의 「요약」 탭. 팀장 · 코디네이터가 스레드가 끝날 때마다 고쳐 쓰는 채널 요약(`.channel/요약.md`)을 본다. 판이 쌓이고 내력이 남는 것은
  * 다른 파일과 같다.
  *
  * ⚠ 요약은 사람이 만들지 않는다. 없으면 빈 화면만 서고, 있으면 다른 파일처럼 고칠 수 있다.
@@ -33,6 +33,6 @@ export function SummaryTab({ space }: { readonly space: SpaceScope })
         case "ready":
             return <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-5"><FileView space={space} path={SUMMARY_PATH} onSaved={() => undefined} /></div>;
         case "missing":
-            return <EmptyState className="m-auto" title="아직 요약이 없어요" description={`스레드가 끝나면 ${coordinatorRole(space.kind === "team" ? "team" : "project")}이 적어요.`} />;
+            return <EmptyState className="m-auto" title="아직 요약이 없어요" description={`스레드가 끝나면 ${space.kind === "team" ? "팀장이" : `${coordinatorRole("project")}가`} 적어요.`} />;
     }
 }

@@ -34,7 +34,7 @@ export const channelVisibility = (roster: Roster, channel: ChannelScope): Channe
     return project === undefined ? undefined : visibilityOf(project);
 };
 
-/** 채널의 구성원인가. 팀 채널은 팀원, 프로젝트 채널은 참여한 이(참여한 팀의 팀원 · 초대받은 이 · 진행 담당)다 */
+/** 채널의 구성원인가. 팀 채널은 팀원, 프로젝트 채널은 참여한 이(참여한 팀의 팀원 · 초대받은 이 · 코디네이터)다 */
 export const isChannelMember = (roster: Roster, channel: ChannelScope, actor: Actor): boolean =>
 {
     if (channel.kind === "team")

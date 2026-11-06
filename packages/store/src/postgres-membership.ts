@@ -9,7 +9,7 @@ export type MembershipLedger = Pick<Store, "setMemberRole" | "removeMember" | "c
  * Postgres 장부의 구성원 빼기 · 역할과 초대(12c, `20261105960000_org_membership.sql`).
  *
  * ⚠ 뺀 사람의 행은 지우지 않고 뺀 때(`removed_at`)를 적는다. 그 사람이 남긴 메시지 · 끝낸 스레드가 그 행을 가리키기 때문이다. 팀원 · 프로젝트의
- *    초대는 지우고 진행 담당은 비운다. 넷을 트랜잭션 하나로 한다.
+ *    초대는 지운다. 셋을 트랜잭션 하나로 한다. 사람은 프로젝트의 코디네이터를 맡지 못하므로 코디네이터는 건드리지 않는다.
  * ⚠ 받기와 취소는 `accepted_at is null` 인 행만 고친다. 둘이 함께 받아도 하나만 받는다.
  * ⚠ 토큰의 해시로 찾는 일(`findInvitation`)만 `tenant_id` 로 좁히지 않는다. 링크를 연 사람은 아직 어느 조직인지 모른다.
  */
