@@ -8,7 +8,7 @@ import { addTeamMember, createTeam, setTeamLead } from "../teams";
 import { hireInLedger } from "../testing/fixtures";
 // ⚠ 묶음 모두(`./index`)를 먼저 읽는다. 채널 묶음을 먼저 읽으면 덜 읽힌 묶음을 부른다
 import { SYSTEM_TOOLS } from "./index";
-import { MEMORY_TOOLS, NOT_COORDINATOR, NO_FRONTMATTER, NO_PLACE, WIDER_MEMORY } from "./memory";
+import { AGENT_MEMORY_READONLY, MEMORY_TOOLS, NO_FRONTMATTER, NO_PLACE, NOT_COORDINATOR } from "./memory";
 import type { ToolCaller, ToolOutcome } from "./registry";
 
 /**
@@ -105,30 +105,30 @@ describe("메모리 도구 묶음", () =>
 
     it("다른 메모리 파일은 frontmatter 의 name · description 이 있어야 만든다. 만든 파일은 자리의 목록에 그 이름 · 설명과 함께 서고 본문은 view 로 연다", async () =>
     {
-        const copy = await sessionOf(cast.copy);
+        const dm = await sessionOf(cast.copy, { openedBy: cast.minji });
 
-        expect(await call("memory.create", { path: "/memories/agent/tone.md", file_text: "frontmatter 없이" }, copy)).toEqual({ ok: false, message: NO_FRONTMATTER });
-        expect(await call("memory.create", { path: "/memories/agent/tone.md", file_text: NOTE }, copy)).toMatchObject({ ok: true, data: { path: "/memories/agent/tone.md", version: 1 } });
-        expect(data(await call("memory.view", { path: "/memories/agent" }, copy)).files).toContainEqual(expect.objectContaining({ path: "/memories/agent/tone.md", name: "말투", description: "보고서의 말투" }));
-        expect(data(await call("memory.view", { path: "/memories/agent/tone.md" }, copy))).toMatchObject({ path: "/memories/agent/tone.md", content: NOTE });
-        expect(data(await call("memory.view", { path: "/memories/agent/tone.md", view_range: [5, 5] }, copy))).toMatchObject({ content: "보고서는 해요체로 쓴다." });
-        expect((await readDriveFile({ kind: "agent", instanceId: cast.copy }, "memory/tone.md", { type: "user_actor", userId: cast.minji }, config))?.content).toBe(NOTE);
+        expect(await call("memory.create", { path: "/memories/dm/tone.md", file_text: "frontmatter 없이" }, dm)).toEqual({ ok: false, message: NO_FRONTMATTER });
+        expect(await call("memory.create", { path: "/memories/dm/tone.md", file_text: NOTE }, dm)).toMatchObject({ ok: true, data: { path: "/memories/dm/tone.md", version: 1 } });
+        expect(data(await call("memory.view", { path: "/memories/dm" }, dm)).files).toContainEqual(expect.objectContaining({ path: "/memories/dm/tone.md", name: "말투", description: "보고서의 말투" }));
+        expect(data(await call("memory.view", { path: "/memories/dm/tone.md" }, dm))).toMatchObject({ path: "/memories/dm/tone.md", content: NOTE });
+        expect(data(await call("memory.view", { path: "/memories/dm/tone.md", view_range: [5, 5] }, dm))).toMatchObject({ content: "보고서는 해요체로 쓴다." });
+        expect((await readDriveFile({ kind: "dm", instanceId: cast.copy, userId: cast.minji }, "memory/tone.md", { type: "user_actor", userId: cast.minji }, config))?.content).toBe(NOTE);
     });
 
     it("str_replace 는 한 번만 나오는 글을 바꾸고, insert 는 그 줄 뒤에 넣고, rename 은 옮기고, delete 는 지운다. 판은 남는다", async () =>
     {
-        const copy = await sessionOf(cast.copy);
+        const dm = await sessionOf(cast.copy, { openedBy: cast.minji });
 
-        await call("memory.create", { path: "/memories/agent/plan.md", file_text: "---\nname: 계획\ndescription: 이번 주 할 일\n---\n- 초안" }, copy);
+        await call("memory.create", { path: "/memories/dm/plan.md", file_text: "---\nname: 계획\ndescription: 이번 주 할 일\n---\n- 초안" }, dm);
 
-        expect(await call("memory.str_replace", { path: "/memories/agent/plan.md", old_str: "- 초안", new_str: "- 초안 쓰기" }, copy)).toMatchObject({ ok: true, data: { version: 2 } });
-        expect(await call("memory.str_replace", { path: "/memories/agent/plan.md", old_str: "없는 글", new_str: "x" }, copy)).toMatchObject({ ok: false });
-        expect(await call("memory.insert", { path: "/memories/agent/plan.md", insert_line: 5, insert_text: "- 검토 받기" }, copy)).toMatchObject({ ok: true, data: { version: 3 } });
-        expect(data(await call("memory.view", { path: "/memories/agent/plan.md" }, copy)).content).toBe("---\nname: 계획\ndescription: 이번 주 할 일\n---\n- 초안 쓰기\n- 검토 받기");
-        expect(await call("memory.rename", { old_path: "/memories/agent/plan.md", new_path: "/memories/agent/week.md" }, copy)).toMatchObject({ ok: true, data: { path: "/memories/agent/week.md" } });
-        expect(await call("memory.view", { path: "/memories/agent/plan.md" }, copy)).toMatchObject({ ok: false });
-        expect(await call("memory.delete", { path: "/memories/agent/week.md" }, copy)).toMatchObject({ ok: true });
-        expect(await call("memory.view", { path: "/memories/agent/week.md" }, copy)).toMatchObject({ ok: false });
+        expect(await call("memory.str_replace", { path: "/memories/dm/plan.md", old_str: "- 초안", new_str: "- 초안 쓰기" }, dm)).toMatchObject({ ok: true, data: { version: 2 } });
+        expect(await call("memory.str_replace", { path: "/memories/dm/plan.md", old_str: "없는 글", new_str: "x" }, dm)).toMatchObject({ ok: false });
+        expect(await call("memory.insert", { path: "/memories/dm/plan.md", insert_line: 5, insert_text: "- 검토 받기" }, dm)).toMatchObject({ ok: true, data: { version: 3 } });
+        expect(data(await call("memory.view", { path: "/memories/dm/plan.md" }, dm)).content).toBe("---\nname: 계획\ndescription: 이번 주 할 일\n---\n- 초안 쓰기\n- 검토 받기");
+        expect(await call("memory.rename", { old_path: "/memories/dm/plan.md", new_path: "/memories/dm/week.md" }, dm)).toMatchObject({ ok: true, data: { path: "/memories/dm/week.md" } });
+        expect(await call("memory.view", { path: "/memories/dm/plan.md" }, dm)).toMatchObject({ ok: false });
+        expect(await call("memory.delete", { path: "/memories/dm/week.md" }, dm)).toMatchObject({ ok: true });
+        expect(await call("memory.view", { path: "/memories/dm/week.md" }, dm)).toMatchObject({ ok: false });
     });
 
     it("팀의 MEMORY.md 는 그 팀의 코디네이터(팀장)만 고치고, 어림 2천 토큰을 넘으면 거절한다. 다른 팀원은 그 팀의 다른 메모리 파일에 쓴다", async () =>
@@ -143,24 +143,39 @@ describe("메모리 도구 묶음", () =>
         expect(await call("memory.create", { path: "/memories/team/마케팅/copy.md", file_text: NOTE }, copy)).toMatchObject({ ok: true });
     });
 
-    it("비공개 채널의 대화는 조직의 누구나 보는 에이전트 메모리에 쓰지 못하고, 그 채널의 메모리에는 쓴다", async () =>
+    it("에이전트 메모리는 어느 대화에서도 쓰지 못하고 읽기만 한다. 공개 채널 · 비공개 채널 · DM 모두 거절하고 묻지도 않는다(보안 리뷰 2026-11-06)", async () =>
+    {
+        const sessions = [
+            await sessionOf(cast.copy),
+            await sessionOf(cast.copy, { threadId: await threadIn(cast.marketing) }),
+            await sessionOf(cast.copy, { threadId: await threadIn(cast.secret) }),
+            await sessionOf(cast.copy, { openedBy: cast.minji }),
+        ];
+        const tool = MEMORY_TOOLS.find((each) => each.name === "memory.create");
+
+        for (const session of sessions)
+        {
+            expect(await call("memory.create", { path: "/memories/agent/tone.md", file_text: NOTE }, session)).toEqual({ ok: false, message: AGENT_MEMORY_READONLY });
+            expect(await call("memory.create", { path: "/memories/agent/tone.md", file_text: NOTE }, { ...session, approved: true })).toEqual({ ok: false, message: AGENT_MEMORY_READONLY });
+            expect(await tool?.widens({ path: "/memories/agent/tone.md", file_text: NOTE }, session, config)).toBeUndefined();
+        }
+
+        expect(data(await call("memory.view", { path: "/memories/agent" }, sessions[0]!)).files).toEqual([]);
+    });
+
+    it("비공개 채널의 대화는 그 채널의 메모리에 쓴다", async () =>
     {
         const copy = await sessionOf(cast.copy, { threadId: await threadIn(cast.secret) });
 
-        expect(await call("memory.create", { path: "/memories/agent/secret.md", file_text: NOTE }, copy)).toEqual({ ok: false, message: WIDER_MEMORY });
         expect(await call("memory.create", { path: "/memories/team/기밀/secret.md", file_text: NOTE }, copy)).toMatchObject({ ok: true });
     });
 
-    it("DM 에서는 그 DM 의 메모리에 묻지 않고 쓰고, 에이전트 메모리에 쓰려 하면 DM 을 연 사람에게 묻는다. 허락받은 호출만 쓴다", async () =>
+    it("DM 에서는 그 DM 의 메모리에 묻지 않고 쓴다", async () =>
     {
         const dm = await sessionOf(cast.copy, { openedBy: cast.minji });
-        const write = { path: "/memories/agent/minji.md", file_text: NOTE };
         const tool = MEMORY_TOOLS.find((each) => each.name === "memory.create");
 
         expect(await call("memory.create", { path: "/memories/dm/likes.md", file_text: NOTE }, dm)).toMatchObject({ ok: true });
         expect(await tool?.widens({ path: "/memories/dm/likes2.md", file_text: NOTE }, dm, config)).toBeUndefined();
-        expect(await tool?.widens(write, dm, config)).toEqual({ widening: { place: "org-memory", name: "", file: "/memories/agent/minji.md" }, refusal: WIDER_MEMORY });
-        expect(await call("memory.create", write, dm)).toEqual({ ok: false, message: WIDER_MEMORY });
-        expect(await call("memory.create", write, { ...dm, approved: true })).toMatchObject({ ok: true });
     });
 });

@@ -16,7 +16,7 @@ import { tempRoot, type TempRoot } from "../testing/root";
 import { SYSTEM_TOOLS } from "./index";
 import { WIDER_CHANNEL } from "./channel";
 import { WIDER_SPACE } from "./drive";
-import { WIDER_MEMORY } from "./memory";
+import { AGENT_MEMORY_READONLY } from "./memory";
 import type { ToolCaller, ToolOutcome } from "./registry";
 
 /**
@@ -103,11 +103,11 @@ describe("비공개 채널의 차례가 쓰는 자리(12b 의 쓰기 쪽)", () =
         expect(await call("thread.send", { channel: `team:${cast.marketing}`, thread: roots.marketing, member: "조사", text: "가나 커피 인수 건도 함께 봐 줘" }, secret)).toEqual(wider(WIDER_CHANNEL));
     });
 
-    it("비공개 채널에서 도는 팀장의 차례는 조직의 누구나 보는 에이전트 메모리에 쓰지 못하고, 그 채널의 메모리에는 쓴다(memory.create)", async () =>
+    it("비공개 채널에서 도는 팀장의 차례는 에이전트 메모리에 쓰지 못하고(읽기 전용), 그 채널의 메모리에는 쓴다(memory.create)", async () =>
     {
         const secret = await sessionOf(cast.lead, { threadId: roots.secret, openedBy: LOCAL_USER.id });
 
-        expect(await call("memory.create", { path: "/memories/agent/MEMORY.md", file_text: "- 가나 커피를 인수한다" }, secret)).toEqual(wider(WIDER_MEMORY));
+        expect(await call("memory.create", { path: "/memories/agent/MEMORY.md", file_text: "- 가나 커피를 인수한다" }, secret)).toEqual({ ok: false, message: AGENT_MEMORY_READONLY });
         expect(await call("memory.create", { path: "/memories/team/기밀/MEMORY.md", file_text: "- 가나 커피를 인수한다" }, secret)).toMatchObject({ ok: true });
     });
 

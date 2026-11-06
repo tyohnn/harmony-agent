@@ -119,6 +119,12 @@ export const audienceCoversFile = (audience: Audience, file: FilePlacement, rost
  */
 export const fileWriteVerdict = (audience: Audience, file: FilePlacement, roster: Roster): WriteVerdict =>
 {
+    // ⚠ 에이전트 공간의 파일은 대화에서 고치지 않는다(보안 리뷰 2026-11-06). 공유받아 고치는 길도 같다
+    if (file.owner.kind === "agent")
+    {
+        return "wider";
+    }
+
     if (audienceCoversFile(audience, file, roster))
     {
         return "covered";
@@ -130,7 +136,7 @@ export const fileWriteVerdict = (audience: Audience, file: FilePlacement, roster
     }
 
     const person: Actor = { type: "user", userId: audience.userId };
-    const allows = file.owner.kind === "agent" && file.shares.length === 0 ? inOrg(roster, person) : canEditFile(roster, person, file);
+    const allows = canEditFile(roster, person, file);
 
     return allows ? "ask" : "wider";
 };

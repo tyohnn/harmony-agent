@@ -193,22 +193,17 @@ describe("DM 에서 더 넓은 자리에 쓰기는 사람에게 묻는다(2026-1
         expect(await gate.check("tu-8", "Write", { file_path: "/tmp/README.md", content: "x" })).toBeUndefined();
     });
 
-    it("DM 의 에이전트가 에이전트 메모리(조직의 누구나 본다)에 쓰려 하면 묻고, 허락하면 그 호출 하나만 쓴다. 그 DM 의 메모리에는 묻지 않는다", async () =>
+    it("DM 의 에이전트가 에이전트 메모리에 쓰려 하면 묻지 않고 거절한다(보안 리뷰 2026-11-06). 허락해도 쓰지 않는다. 그 DM 의 메모리에는 묻지 않는다", async () =>
     {
         const audience = dmOf(LOCAL_USER.id);
         const dm = await sessionOf(cast.research, { openedBy: LOCAL_USER.id });
         const gate = wideningGate(dm, audience, me);
         const note = { path: "/memories/agent/캠페인.md", file_text: "---\nname: 캠페인\ndescription: 10월 캠페인\n---\n10월에 연다" };
 
-        expect(await gate.check("tu-9", sdkToolName("memory.create"), note)).toEqual({ widening: { place: "org-memory", name: "", file: "/memories/agent/캠페인.md" }, refusal: expect.any(String) });
+        expect(await gate.check("tu-9", sdkToolName("memory.create"), note)).toBeUndefined();
         expect(await gate.check("tu-10", sdkToolName("memory.create"), { ...note, path: "/memories/dm/캠페인.md" })).toBeUndefined();
-
-        gate.allow("tu-9");
-
-        expect(gate.take(sdkToolName("memory.create"), note)).toBe(true);
-        expect(await call("memory.create", note, { ...dm, approved: true })).toMatchObject({ ok: true });
-        expect(gate.take(sdkToolName("memory.create"), note)).toBe(false);
-        expect((await readDriveFile({ kind: "agent", instanceId: cast.research }, "memory/캠페인.md", { type: "user_actor", userId: LOCAL_USER.id }, me))?.content).toContain("10월에 연다");
+        expect(await call("memory.create", note, { ...dm, approved: true })).toMatchObject({ ok: false });
+        expect(await readDriveFile({ kind: "agent", instanceId: cast.research }, "memory/캠페인.md", { type: "user_actor", userId: LOCAL_USER.id }, me)).toBeUndefined();
     });
 });
 

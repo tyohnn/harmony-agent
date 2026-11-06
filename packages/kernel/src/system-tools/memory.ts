@@ -40,12 +40,17 @@ const fileText = Schema.String.annotate({ description: "파일의 내용 전체.
 
 export const NO_PLACE = "그 메모리 자리를 찾지 못했어요. 이 대화에 없는 자리예요. memory_view 에 /memories 를 주어 이 대화의 자리를 보세요.";
 export const NO_FILE = "그 메모리 파일을 찾지 못했어요. memory_view 로 그 자리의 파일을 보세요.";
-export const NOT_FILE = "메모리 파일의 경로는 .md 로 끝나야 해요. 예: /memories/agent/tone.md";
+export const NOT_FILE = "메모리 파일의 경로는 .md 로 끝나야 해요. 예: /memories/project/tone.md";
 export const INVALID_PATH = "쓸 수 없는 경로예요. /memories/<자리>/<파일>.md 처럼 적고 .. 로 나가지 마세요.";
 export const NO_FRONTMATTER = "MEMORY.md 가 아닌 메모리 파일은 맨 앞에 frontmatter 가 있어야 해요. ---, name: 짧은 이름, description: 언제 읽을지 한 줄, --- 을 달아 다시 써 주세요.";
 export const TOO_LARGE = "메모리 파일 하나는 100KB 까지예요. 나눠서 써 주세요.";
 export const NOT_COORDINATOR = "팀 · 프로젝트의 MEMORY.md 는 그 채널의 코디네이터만 고쳐요. 이 자리의 다른 메모리 파일(frontmatter 를 단 .md)에 쓰거나 mcp__os__coordinator_send 로 코디네이터에게 전해 주세요.";
 export const WIDER_MEMORY = "이 메모리는 지금 대화보다 보는 사람이 많아서 여기서는 쓸 수 없어요. 이 대화의 자리(채널이면 그 채널, DM 이면 /memories/dm)에 써 주세요.";
+/**
+ * 에이전트 메모리는 대화에서 쓰지 않는다(보안 리뷰 2026-11-06, 사람의 결정). 공개 채널의 누구나 시켜서 쓴 것이 다른 사람의 DM 차례에 실려 지시를
+ * 심는 통로가 되기 때문이다. 어디서나 쓸 일솜씨는 백그라운드 정리기가 대화에서 골라 적고, 조직 소유자는 드라이브 화면에서 고친다.
+ */
+export const AGENT_MEMORY_READONLY = "에이전트 메모리는 대화에서 고칠 수 없어요. 이 자리의 메모리(프로젝트 · 팀 · DM)에 적어 주세요. (/memories/agent 는 읽기 전용)";
 const DENIED = "이 메모리 자리에는 쓸 수 없어요. 읽기만 할 수 있는 자리예요.";
 const CONFLICT = "그 사이 다른 이가 이 메모리를 고쳤어요. memory_view 로 지금 내용을 읽고 다시 고쳐 주세요.";
 const EXISTS = "옮길 자리에 이미 파일이 있어요. 다른 경로를 고르거나 그 파일을 먼저 지워 주세요.";
@@ -83,7 +88,10 @@ const placesOf = async (caller: ToolCaller, config: KernelConfig): Promise<Reado
 
 type Target = { readonly place: MemoryPlace; readonly path: string } | { readonly fail: string };
 
-/** 파일 하나의 경로를 자리와 공간 안의 경로로. 파일이 아니거나 이 대화에 없는 자리면 모델이 읽을 거절 글이다 */
+/**
+ * 쓰는 도구의 파일 하나를 자리와 공간 안의 경로로. 파일이 아니거나 이 대화에 없는 자리면 모델이 읽을 거절 글이다. 에이전트 메모리는 쓰는 도구가
+ * 받지 않는다(`AGENT_MEMORY_READONLY`). 읽기(`memory.view`)는 이 함수를 지나지 않는다.
+ */
 const fileTarget = async (raw: string, caller: ToolCaller, config: KernelConfig): Promise<Target> =>
 {
     const resolved = resolveMemoryPath(await placesOf(caller, config), raw);
@@ -91,7 +99,7 @@ const fileTarget = async (raw: string, caller: ToolCaller, config: KernelConfig)
     switch (resolved.kind)
     {
         case "file":
-            return { place: resolved.place, path: resolved.path };
+            return resolved.place.kind === "agent" ? { fail: AGENT_MEMORY_READONLY } : { place: resolved.place, path: resolved.path };
         case "missing":
             return { fail: NO_PLACE };
         case "invalid":
@@ -187,7 +195,7 @@ const widensAt = async (raw: string, caller: ToolCaller, config: KernelConfig): 
         return undefined;
     }
 
-    return { widening: target.place.kind === "agent" ? { place: "org-memory", name: "", file } : { place: "space", name, file }, refusal: WIDER_MEMORY };
+    return { widening: { place: "space", name, file }, refusal: WIDER_MEMORY };
 };
 
 export const memoryView = defineTool({

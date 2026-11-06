@@ -54,16 +54,17 @@ const inMarketing: Audience = { kind: "channel", channel: marketing };
 const inSecret: Audience = { kind: "channel", channel: secret };
 const nobody: Audience = { kind: "org" };
 
-describe("에이전트 공간은 조직의 사람이 읽고 그 배포와 소유자가 쓴다", () =>
+describe("에이전트 공간은 조직의 사람이 읽고 소유자만 쓴다", () =>
 {
-    it("조직의 사람은 누구나 에이전트 공간을 읽는다. 쓰는 것은 그 배포와 조직 소유자뿐이다", () =>
+    it("조직의 사람은 누구나 에이전트 공간을 읽는다. 쓰는 것은 조직 소유자뿐이고 그 배포도 대화에서 쓰지 못한다(보안 리뷰 2026-11-06)", () =>
     {
         for (const id of Object.values(ID))
         {
             expect(canRead(roster, user(id), copyHome)).toBe(true);
         }
 
-        expect(canWrite(roster, agent("카피"), copyHome)).toBe(true);
+        expect(canRead(roster, agent("카피"), copyHome)).toBe(true);
+        expect(canWrite(roster, agent("카피"), copyHome)).toBe(false);
         expect(canWrite(roster, user(ID.owner), copyHome)).toBe(true);
         expect(canWrite(roster, user(ID.minji), copyHome)).toBe(false);
     });
@@ -150,18 +151,25 @@ describe("청중과 에이전트 · DM 공간", () =>
         }
     });
 
-    it("에이전트 공간에 쓰는 것은 조직의 누구나 보는 대화에서만 덮인다. 비공개 채널은 거절하고, DM 은 그 사람에게 묻는다", () =>
+    it("에이전트 공간에는 어느 대화에서도 쓰지 않는다. 공개 채널 · 사람 없는 실행 · 비공개 채널 · DM 모두 묻지 않고 거절한다(보안 리뷰 2026-11-06)", () =>
     {
-        expect(audienceCoversSpace(inMarketing, copyHome, roster)).toBe(true);
-        expect(audienceCoversSpace(nobody, copyHome, roster)).toBe(true);
-        expect(spaceWriteVerdict(inSecret, copyHome, roster)).toBe("wider");
-        expect(spaceWriteVerdict(dmMinji, copyHome, roster)).toBe("ask");
-        expect(spaceWriteVerdict(dmSeojun, copyHome, roster)).toBe("ask");
+        for (const audience of [inMarketing, nobody, inSecret, dmMinji, dmSeojun])
+        {
+            expect(spaceWriteVerdict(audience, copyHome, roster)).toBe("wider");
+        }
     });
 
-    it("에이전트 공간의 파일 하나를 고칠 때도 DM 은 그 사람에게 묻는다", () =>
+    it("남의 DM 공간은 공개 채널 · 사람 없는 실행 · 그 사람이 구성원인 비공개 채널에서도 덮이지 않는다. 그 사람의 DM 에서만 덮인다(보안 리뷰 2026-11-06)", () =>
     {
-        expect(fileWriteVerdict(dmSeojun, { owner: copyHome, shares: [] }, roster)).toBe("ask");
+        expect(audienceCoversSpace(inMarketing, minjiDm, roster)).toBe(false);
+        expect(audienceCoversSpace(nobody, minjiDm, roster)).toBe(false);
+        expect(audienceCoversSpace(inSecret, minjiDm, roster)).toBe(false);
+        expect(audienceCoversSpace(dmMinji, minjiDm, roster)).toBe(true);
+    });
+
+    it("에이전트 공간의 파일 하나도 대화에서 고치지 않는다", () =>
+    {
+        expect(fileWriteVerdict(dmSeojun, { owner: copyHome, shares: [] }, roster)).toBe("wider");
         expect(fileWriteVerdict(inSecret, { owner: copyHome, shares: [] }, roster)).toBe("wider");
         expect(fileWriteVerdict(dmMinji, { owner: minjiDm, shares: [] }, roster)).toBe("covered");
     });

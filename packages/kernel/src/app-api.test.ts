@@ -7,13 +7,13 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { blankConfig, memoryStore } from "@os-playground/agents";
 import { encodeLine, type RecordingEntry, type SessionEvent } from "@os-playground/session";
 
-import { appDriveList, appDriveRead, appDriveSpaces, appDriveWrite, appMemory, appMemoryWrite, appNotify, appSchedule, type AppCaller } from "./app-api";
+import { AGENT_MEMORY_LOCKED, appDriveList, appDriveRead, appDriveSpaces, appDriveWrite, appMemory, appMemoryWrite, appNotify, appSchedule, type AppCaller } from "./app-api";
 import { installWithConsent, setAppGrant } from "./app-consent";
 import { ensureTenant, LOCAL_USER, localConfig, type KernelConfig } from "./config";
-import { readDriveFile } from "./drive";
+import { writeDriveFile } from "./drive";
 import { grantToken } from "./grants";
 import { listInbox } from "./inbox";
-import { createAgent, hire, instanceMemory } from "./instances";
+import { createAgent, hire } from "./instances";
 import { inviteToProject, openProject } from "./projects";
 import { flushSession, forgetSessions } from "./sessions";
 import { createTeam } from "./teams";
@@ -100,20 +100,17 @@ const deployedSession = async (name = "카드 정리"): Promise<{ readonly deplo
 
 describe("앱의 메모리", () =>
 {
-    it("동의한 앱은 앱을 부른 배포의 메모리(에이전트 공간 memory/) 가운데 앱 폴더에 쓰고, 판의 쓴 이는 앱이며, 목록과 읽기에 그 파일이 선다", async () =>
+    it("앱은 배포의 메모리(에이전트 공간 memory/)를 읽기만 한다. 쓰려 하면 403 이다. 조직 소유자가 쓴 메모리는 목록과 읽기에 선다(보안 리뷰 2026-11-06)", async () =>
     {
         const { deploymentId, sessionId } = await deployedSession();
         const caller = callerOf(sessionId);
-        const written = await appMemoryWrite(caller, { path: "preferences.md", content: "아침에 정리하기를 좋아해요" }, config, NOW);
 
-        expect(written).toMatchObject({ ok: true, status: 200, value: { path: "apps/sample-todo/preferences.md", operation: "created" } });
+        expect(await appMemoryWrite(caller, { path: "preferences.md", content: "아침에 정리하기를 좋아해요" }, config, NOW)).toEqual({ ok: false, status: 403, error: AGENT_MEMORY_LOCKED });
+
+        await writeDriveFile({ kind: "agent", instanceId: deploymentId }, { path: "memory/apps/sample-todo/preferences.md", content: "아침에 정리하기를 좋아해요" }, { type: "user_actor", userId: LOCAL_USER.id }, config, NOW);
+
         expect(await appMemory(caller, undefined, config, NOW)).toMatchObject({ ok: true, value: { memories: [{ path: "apps/sample-todo/preferences.md" }] } });
         expect(await appMemory(caller, "apps/sample-todo/preferences.md", config, NOW)).toMatchObject({ ok: true, value: { content: "아침에 정리하기를 좋아해요" } });
-
-        const memory = await instanceMemory(deploymentId, config);
-
-        expect(memory?.versions).toMatchObject([{ scope: "agent", path: "memory/apps/sample-todo/preferences.md", actor: "app:sample-todo" }]);
-        expect((await readDriveFile({ kind: "agent", instanceId: deploymentId }, "memory/apps/sample-todo/preferences.md", { type: "user_actor", userId: LOCAL_USER.id }, config))?.author).toEqual({ type: "app_actor", appId: "sample-todo" });
     });
 
     it("에이전트 메모리는 조직의 누구나 보는 자리라, DM 에서 불린 앱은 메모리에 쓰지 못한다. 앱은 승인 카드를 세우지 못해 묻지 않고 거절된다", async () =>
@@ -152,11 +149,11 @@ describe("앱의 메모리", () =>
         const { sessionId } = await deployedSession();
         const caller = callerOf(sessionId);
 
-        expect((await appMemoryWrite(caller, { path: "a.md", content: "하나" }, config, NOW)).ok).toBe(true);
-        await setAppGrant("sample-todo", ALL.filter((permission) => permission !== "memory.write"), config, NOW);
-        expect(await appMemoryWrite(caller, { path: "a.md", content: "둘" }, config, NOW)).toMatchObject({ ok: false, status: 403 });
+        expect((await appMemory(caller, undefined, config, NOW)).ok).toBe(true);
+        await setAppGrant("sample-todo", ALL.filter((permission) => permission !== "memory.read"), config, NOW);
+        expect(await appMemory(caller, undefined, config, NOW)).toMatchObject({ ok: false, status: 403 });
         await setAppGrant("sample-todo", ALL, config, NOW);
-        expect((await appMemoryWrite(caller, { path: "a.md", content: "셋" }, config, NOW)).ok).toBe(true);
+        expect((await appMemory(caller, undefined, config, NOW)).ok).toBe(true);
     });
 
     it("앱 폴더 밖으로 나가는 경로와 100KB 를 넘는 내용은 쓰지 못한다", async () =>

@@ -22,6 +22,7 @@ const MANIFEST = {
     permissions: ["conversation.read", "memory.read", "memory.write", "drive.read", "drive.write", "notify", "schedule"],
 };
 
+const AGENT_MEMORY_LOCKED = "에이전트 메모리는 정리기와 조직 소유자만 고쳐요. 앱은 읽기만 할 수 있어요.";
 const MEMORY_DENIED = "이 앱에는 「메모리 쓰기」 권한이 없어요. 앱의 권한에서 허용해 주세요.";
 const SCHEDULE_DENIED = "이 앱에는 「다시 깨우기」 권한이 없어요. 앱의 권한에서 허용해 주세요.";
 
@@ -83,15 +84,13 @@ test.describe("앱에게 더 주기", () =>
 
         await expect(view.getByRole("listitem").filter({ hasText: "우유 사기" })).toBeVisible();
 
-        // 3. 메모리: 앱의 폴더에 쓰고, 판의 쓴 이는 앱이다
+        // 3. 메모리: 앱은 에이전트 메모리를 읽기만 한다. 쓰려 하면 해요체로 거절된다(보안 리뷰 2026-11-06, 정리기와 조직 소유자만 고친다)
         await view.getByRole("button", { name: "취향 기억하기" }).click();
-        await expect(view.getByRole("status")).toHaveText("취향을 기억했어요.");
+        await expect(view.getByRole("status")).toHaveText(AGENT_MEMORY_LOCKED);
 
-        const memory = (await (await request.get(`/api/instances/${deployment.id}/memory`)).json()) as { readonly memories: ReadonlyArray<{ readonly path: string; readonly content: string }>; readonly versions: ReadonlyArray<{ readonly path: string; readonly actor: string }> };
+        const memory = (await (await request.get(`/api/instances/${deployment.id}/memory`)).json()) as { readonly memories: ReadonlyArray<{ readonly path: string }> };
 
-        // ⚠ 메모리는 그 배포의 에이전트 공간 memory/ 다(2026-11-06). 「지금 실행」으로 연 세션은 배포의 실행이라 조직의 대화로 셈해 그 공간에 쓴다
-        expect(memory.memories).toContainEqual({ scope: "agent", path: "memory/apps/sample-todo/preferences.md", content: "# 취향\n\n카드는 아침에 정리해요.\n", updatedAt: expect.any(String) });
-        expect(memory.versions).toContainEqual(expect.objectContaining({ path: "memory/apps/sample-todo/preferences.md", actor: "app:sample-todo" }));
+        expect(memory.memories.map((row) => row.path)).not.toContain("memory/apps/sample-todo/preferences.md");
 
         // 4. 드라이브: 배포가 초대받은 프로젝트 공간에 카드 목록을 쓰고, 판의 쓴 이는 앱이다. 「지금 실행」은 배포의 실행이라 조직의 누구나 보는
         //    대화로 셈한다(2026-11-06)

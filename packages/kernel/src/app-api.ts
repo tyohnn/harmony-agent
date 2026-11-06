@@ -17,7 +17,7 @@ import { scopeOf, spaceId } from "./system-tools/drive";
  * | 함수 | API | 무엇 |
  * |---|---|---|
  * | `appMemory` | `memory.list` · `memory.read` | 앱을 부른 배포의 메모리(그 배포의 에이전트 공간 `memory/`) 목록, 파일 하나 |
- * | `appMemoryWrite` | `memory.write` | 그 메모리의 앱 폴더(`memory/apps/<앱>/`)에 쓰거나 지운다. 판의 쓴 이는 앱이다 |
+ * | `appMemoryWrite` | `memory.write` | 그 메모리의 앱 폴더(`memory/apps/<앱>/`)에 쓰려 하면 403 이다. 에이전트 메모리는 정리기와 조직 소유자만 고친다(보안 리뷰 2026-11-06) |
  * | `appDriveSpaces` · `appDriveList` · `appDriveRead` | `drive.spaces` · `drive.list` · `drive.read` | 그 배포가 읽을 수 있는 공간, 공간의 파일, 파일 하나 |
  * | `appDriveWrite` | `drive.write` | 그 배포가 쓸 수 있는 공간에 새 판을 쓴다. 판의 쓴 이는 앱이다 |
  * | `appNotify` | `notify` | 조직의 받은편지함에 알림 하나를 올린다 |
@@ -57,6 +57,12 @@ const fail = (status: AppApiStatus, error: string, permission?: AppPermission): 
 const ok = (value: Readonly<Record<string, unknown>>, status: 200 | 201 = 200): AppApiResult => ({ ok: true, status, value });
 
 const NO_DEPLOYMENT = "에이전트 배포에서 연 대화에서만 쓸 수 있어요.";
+
+/**
+ * 에이전트 메모리는 정리기와 조직 소유자만 고친다(보안 리뷰 2026-11-06, 사람의 결정). 앱 폴더(`memory/apps/<앱>/`)도 메모리 파일이라 그 배포의 모든
+ * 차례에 실리므로, 아무 채널에서 불린 앱이 쓰면 다른 사람의 DM 차례에 지시를 심는 통로가 된다. 앱은 읽기만 한다(`memory.read`).
+ */
+export const AGENT_MEMORY_LOCKED = "에이전트 메모리는 정리기와 조직 소유자만 고쳐요. 앱은 읽기만 할 수 있어요.";
 
 /**
  * 앱의 부름 하나. 앱 · 열쇠 · 세션 · 동의를 차례로 판정하고, 지나면 `work` 를 부른 뒤, 결과를 앱이 한 일로 남긴다.
@@ -187,7 +193,7 @@ export const appMemoryWrite = async (caller: AppCaller, body: unknown, config: K
             case "unchanged":
                 return ok({ path, unchanged: true });
             case "denied":
-                return fail(403, written.wider === true ? "이 대화는 에이전트 메모리보다 보는 사람이 적어서 여기서는 메모리에 쓸 수 없어요." : "이 메모리에는 쓸 수 없어요.");
+                return fail(403, AGENT_MEMORY_LOCKED);
             case undefined:
                 return read.value.content === null ? ok({ path, unchanged: true }) : fail(409, NO_DEPLOYMENT);
             case "conflict":

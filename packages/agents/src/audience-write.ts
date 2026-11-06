@@ -10,8 +10,8 @@ import { channelVisibility, isChannelMember, seesChannel, type Audience } from "
  *
  * | 청중 | 쓰는 채널 · 공간 |
  * |---|---|
- * | 채널(공개) · 조직(사람 없는 세션) | 어디든(조직의 누구나 보는 대화다). DM 공간은 그 사람의 것만 |
- * | 채널(비공개) | 그 채널과 그 채널의 공간, 그 채널의 구성원의 DM 공간 |
+ * | 채널(공개) · 조직(사람 없는 세션) | 어디든(조직의 누구나 보는 대화다). DM 공간은 쓰지 않는다 |
+ * | 채널(비공개) | 그 채널과 그 채널의 공간 |
  * | 사람(DM · 최근 세션) | 그 DM 공간뿐 |
  *
  * ⚠ **에이전트의 자격이 먼저다.** 청중은 상한일 뿐이고, 에이전트는 그 안에서도 구성원인 채널 · 쓸 수 있는 공간(`canWrite`)에만 쓴다.
@@ -38,15 +38,14 @@ export const audienceCoversChannel = (audience: Audience, channel: ChannelScope,
 
 /**
  * 그 드라이브 공간을 읽는 사람이 모두 지금 대화를 보는가. 공용 · 에이전트 공간은 조직의 누구나 읽고, 팀 · 프로젝트 공간은 그 채널을 따른다.
- * DM 공간은 그 사람 하나가 읽으므로 그 사람이 보는 대화(그 DM · 조직의 누구나 보는 대화 · 그 사람이 구성원인 비공개 채널)면 덮인다.
+ * DM 공간은 그 사람의 DM 대화에서만 덮인다(보안 리뷰 2026-11-06). 공개 채널 · 사람 없는 실행 · 비공개 채널의 차례가 남의 DM 공간에 쓰면, 다른
+ * 사람이 그 사람의 DM 차례에 실릴 글을 심을 수 있다.
  */
 export const audienceCoversSpace = (audience: Audience, space: SpaceScope, roster: Roster): boolean =>
 {
     if (space.kind === "dm")
     {
-        return everyone(audience, roster)
-            || (audience.kind === "person" && audience.userId === space.userId)
-            || (audience.kind === "channel" && isChannelMember(roster, audience.channel, { type: "user", userId: space.userId }));
+        return audience.kind === "person" && audience.userId === space.userId;
     }
 
     const channel = channelOfSpace(space);
@@ -92,8 +91,8 @@ export const channelWriteVerdict = (audience: Audience, channel: ChannelScope, r
     verdict(audienceCoversChannel(audience, channel, roster), audience, (userId) => personWritesChannel(roster, userId, channel));
 
 /**
- * 공간은 드라이브의 쓰기 판정(`canWrite`)을 그 사람에게 그대로 묻는다. 에이전트 공간만 다르다. 에이전트 공간에는 그 배포와 소유자만 쓰지만,
- * DM 에서 그 배포가 제 공간에 쓰려 할 때 묻는 까닭은 DM 의 것이 조직에 보이게 되는 것이라 조직의 사람이면 누구나 허락할 수 있다(2026-11-06).
+ * 공간은 드라이브의 쓰기 판정(`canWrite`)을 그 사람에게 그대로 묻는다. 에이전트 공간은 대화에서 쓰지 않으므로 묻지 않고 거절한다(보안 리뷰
+ * 2026-11-06). 그 공간에 쓰는 이는 조직 소유자(사람)와 백그라운드 정리기뿐이다.
  */
 export const spaceWriteVerdict = (audience: Audience, space: SpaceScope, roster: Roster): WriteVerdict =>
-    verdict(audienceCoversSpace(audience, space, roster), audience, (userId) => (space.kind === "agent" ? inOrg(roster, { type: "user", userId }) : canWrite(roster, { type: "user", userId }, space)));
+    space.kind === "agent" ? "wider" : verdict(audienceCoversSpace(audience, space, roster), audience, (userId) => canWrite(roster, { type: "user", userId }, space));

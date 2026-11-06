@@ -71,11 +71,12 @@ describe("드라이브 API 의 메모리 파일", () =>
         expect(await writeDriveFile(team, { path: "memory/MEMORY.md", content: "- 민지가 고침" }, { type: "user_actor", userId: cast.minji }, config)).toMatchObject({ kind: "written" });
     });
 
-    it("에이전트 공간은 그 배포의 세션만 쓰고 다른 배포는 읽지도 못한다. 조직의 사람은 읽는다", async () =>
+    it("에이전트 공간은 그 배포의 세션도 쓰지 못하고(보안 리뷰 2026-11-06) 소유자가 쓴다. 다른 배포는 읽지도 못하고, 조직의 사람은 읽는다", async () =>
     {
         const home: SpaceScope = { kind: "agent", instanceId: cast.copy };
 
-        expect(await writeDriveFile(home, { path: "memory/MEMORY.md", content: "- 표는 마크다운" }, await sessionOf(cast.copy), config)).toMatchObject({ kind: "written" });
+        expect(await writeDriveFile(home, { path: "memory/MEMORY.md", content: "- 세션이 적음" }, await sessionOf(cast.copy), config)).toMatchObject({ kind: "denied" });
+        expect(await writeDriveFile(home, { path: "memory/MEMORY.md", content: "- 표는 마크다운" }, { type: "user_actor", userId: LOCAL_USER.id }, config)).toMatchObject({ kind: "written" });
         expect(await readDriveFile(home, "memory/MEMORY.md", await sessionOf(cast.lead), config)).toBeUndefined();
         expect(await readDriveFile(home, "memory/MEMORY.md", { type: "user_actor", userId: cast.minji }, config)).toMatchObject({ content: "- 표는 마크다운", writable: false });
     });

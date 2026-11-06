@@ -16,7 +16,7 @@ import { isChannelMember, seesChannel } from "./visibility";
  * ⚠ **파일은 바꿀 때마다 불변 판이 쌓인다**(메모리의 판과 같다). 판 번호는 파일마다 1 부터 오르고, 지운 것도 판 하나이며,
  *    누가 썼는지(세션 · 사람 · 앱)를 적는다.
  * ⚠ **에이전트 공간(`agent`)과 DM 공간(`dm`)도 조직 드라이브의 칸이다**(2026-11-06, 사람의 결정). 에이전트 공간은 배포마다 하나이고
- *    조직의 사람이 읽고 그 배포와 조직 소유자가 쓴다. DM 공간은 (사람, 배포)마다 하나이고 그 사람과 그 배포만 읽고 쓴다. 소유자도 보지 못한다.
+ *    조직의 사람과 그 배포가 읽고 조직 소유자만 쓴다(보안 리뷰 2026-11-06). DM 공간은 (사람, 배포)마다 하나이고 그 사람과 그 배포만 읽고 쓴다. 소유자도 보지 못한다.
  *    에이전트의 메모리는 이 공간들의 `memory/` 폴더다(`memory.ts`).
  */
 export const SpaceScope = Schema.Union([
@@ -218,7 +218,8 @@ export const canRead = (roster: Roster, actor: Actor, space: SpaceScope): boolea
  * - 팀 · 프로젝트 공간: 그 채널의 구성원 모두. 팀 공간은 그 팀의 사람과 에이전트 팀원이 어디에나 쓴다(사람의 결정, 10a 의 「팀장만」을 바꿨다).
  *   팀원이 결과를 쓸 자리가 없으면 홈 폴더에 써서 팀이 읽지 못한다. 프로젝트 공간은 그 프로젝트에 참여한 이 모두다.
  * - 공개 채널의 공간을 읽는 구성원 밖의 사람은 쓰지 못한다. 채널에 들어오면 쓴다.
- * - 에이전트 공간: 그 배포와 조직의 소유자. 다른 사람은 읽기만 한다.
+ * - 에이전트 공간: 조직의 소유자만(사람). 그 배포의 세션도 대화 중에는 쓰지 못한다(보안 리뷰 2026-11-06, 사람의 결정). 공개 채널의 누구나 시켜서
+ *   쓴 것이 다른 사람의 DM 차례에 실려 지시를 심는 통로가 되기 때문이다. 어디서나 쓸 일솜씨는 백그라운드 정리기(시스템)가 정리한다.
  * - DM 공간: 읽는 이(그 사람과 그 배포)가 쓴다.
  * - 조직의 소유자는 읽을 수 있는 모든 공간에 쓴다.
  */
@@ -239,7 +240,7 @@ export const canWrite = (roster: Roster, actor: Actor, space: SpaceScope): boole
         case "org":
             return actor.type === "user";
         case "agent":
-            return actor.type === "instance";
+            return false;
         case "team":
         case "project":
             return isChannelMember(roster, channelOf(space), actor);
