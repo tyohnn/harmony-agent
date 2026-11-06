@@ -37,6 +37,8 @@ export { deploymentRuns, hookSecret, receiveHook, setDeploymentStatus, setHookTa
 export { compileAll, startScheduler, tickClock } from "./scheduler";
 export { compileCapture, compileMemories } from "./memory-compile";
 export type { Compiler, CompileOutcome } from "./memory-compile";
+export { proposeWrite, resolveApproval } from "./memory-approval";
+export type { ApprovalChoice, ApprovalResolution, ProposalMark } from "./memory-approval";
 export { resolveContest } from "./memory-contest";
 export type { ContestResolution } from "./memory-contest";
 export type { ClockTick } from "./scheduler";

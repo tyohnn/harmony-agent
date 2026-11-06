@@ -9,6 +9,7 @@ import {
     MEMORY_INDEX,
     MEMORY_PROFILE,
     memoryLinks,
+    needsApproval,
     planFacts,
     toolPathOf,
     type CaptureKind,
@@ -25,6 +26,7 @@ import type { KernelConfig } from "./config";
 import { listSpace, readDriveFile, writeDriveFile, type DriveCaller } from "./drive";
 import { fullRoster } from "./drive-access";
 import { readSpaceFile, textOf } from "./drive-bytes";
+import { proposeWrite } from "./memory-approval";
 import { markContested } from "./memory-contest";
 
 /**
@@ -87,6 +89,8 @@ export interface CompileOutcome
 {
     readonly written: ReadonlyArray<string>;
     readonly contested: ReadonlyArray<string>;
+    /** 에이전트 공간에 쓸 글을 제안으로 두고 소유자의 승인을 기다리는 파일의 메모리 경로 */
+    readonly proposed: ReadonlyArray<string>;
 }
 
 /** 자리 하나의 재료. 정리기의 자격으로 드라이브 API 를 부른다 */
@@ -150,7 +154,7 @@ export const compileCapture = async (capture: MemoryCapture, compiler: Compiler,
 
     if (targets.length === 0 || text === undefined || text.trim() === "")
     {
-        return { written: [], contested: [] };
+        return { written: [], contested: [], proposed: [] };
     }
 
     const by: DriveCaller = { type: "compiler_actor", captureId: capture.id, compiler: { audience: capture.audience, ...(capture.instanceId === undefined ? {} : { instanceId: capture.instanceId }) } };
@@ -168,6 +172,7 @@ export const compileCapture = async (capture: MemoryCapture, compiler: Compiler,
     const plans = planFacts(dropDuplicateFacts(facts, new Map(read.flatMap((each) => (each.view.index === undefined ? [] : [[each.place.root, each.view.index] as const])))), targets, new Map(read.map((each) => [each.place.root, each.files])));
     const written: Array<string> = [];
     const contested: Array<string> = [];
+    const proposed: Array<string> = [];
 
     for (const plan of plans)
     {
@@ -185,6 +190,24 @@ export const compileCapture = async (capture: MemoryCapture, compiler: Compiler,
 
         if (content === undefined)
         {
+            continue;
+        }
+
+        // ⚠ 에이전트 공간에는 바로 쓰지 않는다. 쓸 글을 제안으로 두고 조직 소유자가 받아들이면 쓴다(충돌도 같은 길이다. 소유자가 제안과 지금 글을 견준다)
+        if (needsApproval(plan.place))
+        {
+            const mark = await proposeWrite(plan.place.space, plan.path, { content, baseVersion: current?.version ?? 0, captureId: capture.id, name: plan.name }, by, config, now);
+
+            if (mark.kind === "conflict")
+            {
+                throw new Error(`제안을 두는 사이 ${path} 가 바뀌었어요`);
+            }
+
+            if (mark.kind === "proposed")
+            {
+                proposed.push(path);
+            }
+
             continue;
         }
 
@@ -225,7 +248,7 @@ export const compileCapture = async (capture: MemoryCapture, compiler: Compiler,
         await linkIndex(place, plans.filter((plan) => written.includes(toolPathOf(plan.place, plan.path))), by, config, now);
     }
 
-    return { written, contested };
+    return { written, contested, proposed };
 };
 
 /** 시계 한 번에 한 조직에서 잡는 날것의 수 */
