@@ -9,6 +9,7 @@ import { Input } from "@os-playground/ui/components/input";
 import { SidebarTrigger } from "@os-playground/ui/components/sidebar";
 import { Folder } from "@os-playground/ui/icons";
 
+import { PurposeInput } from "@/components/channel/PurposeField";
 import { VisibilityChoice } from "@/components/channel/VisibilityChoice";
 import { paths } from "@/lib/paths";
 import type { Visibility } from "@/lib/teamsApi";
@@ -32,6 +33,7 @@ export function ProjectList()
     const [projects, setProjects] = useState<ReadonlyArray<ProjectRow>>([]);
     const [name, setName] = useState("");
     const [visibility, setVisibility] = useState<Visibility>("public");
+    const [purpose, setPurpose] = useState("");
     const [error, setError] = useState<string | null>(null);
 
     useEffect(() =>
@@ -55,7 +57,7 @@ export function ProjectList()
                     {
                         event.preventDefault();
                         setError(null);
-                        void fetch(paths.projectsApi(), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name, visibility }) })
+                        void fetch(paths.projectsApi(), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name, visibility, purpose }) })
                             .then(async (response) => (response.ok ? ((await response.json()) as unknown) : null))
                             .then((body) => (isRow(body) ? router.push(paths.project(body.id)) : setError("프로젝트를 만들지 못했어요.")))
                             .catch(() => setError("프로젝트를 만들지 못했어요."));
@@ -66,6 +68,7 @@ export function ProjectList()
                         <Button type="submit" disabled={name.trim() === ""}>만들기</Button>
                     </div>
                     <VisibilityChoice value={visibility} onChange={setVisibility} />
+                    <PurposeInput value={purpose} onChange={setPurpose} />
                 </form>
                 {error === null ? null : <p role="alert" className="text-[length:var(--ui-text-sm)] text-destructive">{error}</p>}
                 {projects.length === 0

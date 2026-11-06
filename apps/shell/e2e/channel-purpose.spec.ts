@@ -1,0 +1,56 @@
+import { expect, test } from "@playwright/test";
+
+/**
+ * 채널의 목적(2026-11-06). 걷은 캔버스의 자리를 맡는 짧은 글이다. 팀을 만들 때 적고 팀 설정에서 고치며, 프로젝트는 채널 ⋮ 메뉴의
+ * 「프로젝트 설정」에서 고친다.
+ */
+test.describe("채널의 목적", () =>
+{
+    test("팀을 만들 때 적은 목적이 팀 설정에 서고 고쳐 저장하면 남으며, 프로젝트의 목적은 「프로젝트 설정」에서 고친다", async ({ page }) =>
+    {
+        const stamp = Date.now();
+        const team = `목적 팀 ${stamp}`;
+        const project = `목적 프로젝트 ${stamp}`;
+
+        await page.goto("/sessions");
+        await page.getByRole("button", { name: "팀 만들기" }).click();
+        await page.getByRole("textbox", { name: "팀 이름" }).fill(team);
+        await page.getByRole("textbox", { name: "목적 (선택)" }).fill("20대 캠퍼에게 가을 캠핑을 알려요");
+        await page.getByRole("button", { name: "만들기", exact: true }).click();
+        await expect(page).toHaveURL(/\/teams\/[0-9a-f-]{36}$/);
+        await expect(page.getByRole("tab")).toHaveText(["메시지", "요약", "파일 및 링크"]);
+
+        // 팀 설정의 목적: 적은 그대로 서고, 고쳐 저장하면 다시 열어도 남는다
+        await page.goto(`${new URL(page.url()).pathname}/settings`);
+
+        const purpose = page.getByRole("form", { name: "목적" });
+
+        await expect(purpose.getByRole("textbox", { name: "목적" })).toHaveValue("20대 캠퍼에게 가을 캠핑을 알려요");
+        await expect(purpose.getByRole("button", { name: "목적 저장" })).toBeDisabled();
+        await purpose.getByRole("textbox", { name: "목적" }).fill("11월 첫 주까지 가을 캠핑 광고를 내요");
+        await purpose.getByRole("button", { name: "목적 저장" }).click();
+        await expect(purpose.getByRole("button", { name: "목적 저장" })).toBeDisabled();
+        await page.reload();
+        await expect(page.getByRole("form", { name: "목적" }).getByRole("textbox", { name: "목적" })).toHaveValue("11월 첫 주까지 가을 캠핑 광고를 내요");
+
+        // 팀 없이 연 프로젝트의 목적을 「프로젝트 설정」에서 고친다
+        await page.goto("/projects");
+        await page.getByRole("textbox", { name: "새 프로젝트 이름" }).fill(project);
+        await page.getByRole("textbox", { name: "목적 (선택)" }).fill("행사 일정을 모아요");
+        await page.getByRole("button", { name: "만들기", exact: true }).click();
+        await expect(page).toHaveURL(/\/projects\/[0-9a-f-]{36}$/);
+        await page.getByRole("button", { name: "채널 메뉴" }).click();
+        await page.getByRole("menuitem", { name: "프로젝트 설정" }).click();
+
+        const dialog = page.getByRole("dialog", { name: "프로젝트 설정" });
+
+        await expect(dialog.getByRole("textbox", { name: "목적" })).toHaveValue("행사 일정을 모아요");
+        await dialog.getByRole("textbox", { name: "목적" }).fill("");
+        await dialog.getByRole("button", { name: "목적 저장" }).click();
+        await expect(dialog.getByRole("button", { name: "목적 저장" })).toBeDisabled();
+        await dialog.getByRole("button", { name: "닫기" }).first().click();
+        await page.getByRole("button", { name: "채널 메뉴" }).click();
+        await page.getByRole("menuitem", { name: "프로젝트 설정" }).click();
+        await expect(page.getByRole("dialog", { name: "프로젝트 설정" }).getByRole("textbox", { name: "목적" })).toHaveValue("");
+    });
+});

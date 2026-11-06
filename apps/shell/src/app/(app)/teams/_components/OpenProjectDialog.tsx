@@ -10,6 +10,7 @@ import { Field, FieldLabel, FieldLegend, FieldSet } from "@os-playground/ui/comp
 import { Input } from "@os-playground/ui/components/input";
 import { NativeSelect, NativeSelectOption } from "@os-playground/ui/components/native-select";
 
+import { PurposeInput } from "@/components/channel/PurposeField";
 import { VisibilityChoice } from "@/components/channel/VisibilityChoice";
 import { paths } from "@/lib/paths";
 import { actorKey, listTeams, openProject, teamDetail, type TeamDetail, type TeamRow, type Visibility } from "@/lib/teamsApi";
@@ -29,6 +30,7 @@ export function OpenProjectDialog({ team, open, onOpenChange }: { readonly team:
     const router = useRouter();
     const [name, setName] = useState("");
     const [visibility, setVisibility] = useState<Visibility>("public");
+    const [purpose, setPurpose] = useState("");
     const [others, setOthers] = useState<ReadonlyArray<TeamRow>>([]);
     const [rosters, setRosters] = useState<Readonly<Record<string, ReadonlyArray<Member>>>>({});
     const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
@@ -73,6 +75,7 @@ export function OpenProjectDialog({ team, open, onOpenChange }: { readonly team:
                             originTeamId: team.team.id,
                             teamIds: [...picked],
                             visibility,
+                            purpose,
                             ...(chosen === undefined ? {} : { coordinator: chosen.type === "user" ? { type: "user", userId: chosen.userId } : { type: "instance", instanceId: chosen.instanceId } }),
                         }).then((sent) =>
                         {
@@ -87,6 +90,7 @@ export function OpenProjectDialog({ team, open, onOpenChange }: { readonly team:
                         <Input id="project-name" placeholder="예: 11월 캠페인" value={name} autoFocus onChange={(event) => setName(event.target.value)} />
                     </Field>
                     <VisibilityChoice value={visibility} onChange={setVisibility} />
+                    <PurposeInput value={purpose} onChange={setPurpose} />
                     {others.length === 0
                         ? null
                         : (

@@ -16,6 +16,7 @@ import { json } from "@/lib/request";
 import { projectStaffing, type Staffing } from "@/lib/teamsApi";
 
 import { participantCount, ProjectPeopleDialog } from "./ProjectPeople";
+import { ProjectSettingsDialog } from "./ProjectSettingsDialog";
 
 /**
  * 프로젝트 채널. 공개면 #, 비공개면 🔒 다(12b). 코디네이터는 진행 담당이고, 아무도 부르지 않은 말은 진행 담당이
@@ -25,6 +26,7 @@ import { participantCount, ProjectPeopleDialog } from "./ProjectPeople";
  * ⚠ 함께하는 팀 · 진행 담당 · 초대한 이는 머리의 사람 수를 눌러 연 창에서 본다.
  * ⚠ 9단계에 코디네이터에게 한 말은 스레드 하나짜리 옛 메시지로 함께 선다.
  * ⚠ 프로젝트에는 설정 화면이 없어 앱의 연결은 ⋮ 메뉴의 「연결」 창에서 맺는다. `?connections=1` 이면 그 창을 연 채로 연다.
+ * ⚠ 채널의 목적은 ⋮ 메뉴의 「프로젝트 설정」 창에서 고친다(걷은 캔버스의 자리, 2026-11-06).
  */
 interface Header
 {
@@ -44,6 +46,7 @@ export function ProjectScreen({ params }: { readonly params: Promise<{ id: strin
     const [staffing, setStaffing] = useState<Staffing | null>(null);
     const [people, setPeople] = useState(false);
     const [connections, setConnections] = useState(false);
+    const [settings, setSettings] = useState(false);
 
     useEffect(() =>
     {
@@ -102,6 +105,7 @@ export function ProjectScreen({ params }: { readonly params: Promise<{ id: strin
                         <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label="채널 메뉴" />}><MoreVertical aria-hidden /></DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
                             <DropdownMenuItem onClick={() => setPeople(true)}>함께하는 이 보기</DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => setSettings(true)}>프로젝트 설정</DropdownMenuItem>
                             <DropdownMenuItem onClick={() => openConnections(true)}>연결</DropdownMenuItem>
                             <DropdownMenuItem render={<Link href={paths.driveSpace({ kind: "project", projectId: id })} />}>드라이브에서 보기</DropdownMenuItem>
                         </DropdownMenuContent>
@@ -124,6 +128,7 @@ export function ProjectScreen({ params }: { readonly params: Promise<{ id: strin
                 onMissing={<EmptyState className="h-full" title="프로젝트가 없어요" description="지워졌거나 볼 수 없는 프로젝트예요." action={<Button render={<Link href={paths.projects()} />}>프로젝트 목록 보기</Button>} />}
             />
             <ChannelConnectionsDialog channel={`project:${id}`} open={connections} onOpenChange={openConnections} />
+            <ProjectSettingsDialog projectId={id} open={settings} onOpenChange={setSettings} />
             {staffing === null ? null : <ProjectPeopleDialog projectId={id} staffing={staffing} open={people} onOpenChange={setPeople} onChanged={loadStaffing} />}
         </>
     );

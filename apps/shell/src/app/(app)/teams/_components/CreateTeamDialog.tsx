@@ -7,18 +7,20 @@ import { Button } from "@os-playground/ui/components/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@os-playground/ui/components/dialog";
 import { Input } from "@os-playground/ui/components/input";
 
+import { PurposeInput } from "@/components/channel/PurposeField";
 import { VisibilityChoice } from "@/components/channel/VisibilityChoice";
 import { paths } from "@/lib/paths";
 import { createTeam, type Visibility } from "@/lib/teamsApi";
 
 /**
- * 팀 만들기. 이름과 공개 범위(기본 공개)를 받고, 만들면 그 팀의 채널로 간다. 팀을 만들면 팀 공간이 함께 서고 만든 사람이 첫 팀원이다.
+ * 팀 만들기. 이름 · 공개 범위(기본 공개) · 목적(비워도 된다)을 받고, 만들면 그 팀의 채널로 간다. 팀을 만들면 팀 공간이 함께 서고 만든 사람이 첫 팀원이다.
  */
 export function CreateTeamDialog({ open, onOpenChange }: { readonly open: boolean; readonly onOpenChange: (open: boolean) => void })
 {
     const router = useRouter();
     const [name, setName] = useState("");
     const [visibility, setVisibility] = useState<Visibility>("public");
+    const [purpose, setPurpose] = useState("");
     const [error, setError] = useState<string | null>(null);
     const [saving, setSaving] = useState(false);
 
@@ -33,7 +35,7 @@ export function CreateTeamDialog({ open, onOpenChange }: { readonly open: boolea
                         event.preventDefault();
                         setSaving(true);
                         setError(null);
-                        void createTeam(name, visibility).then((sent) =>
+                        void createTeam(name, visibility, purpose).then((sent) =>
                         {
                             setSaving(false);
 
@@ -47,6 +49,7 @@ export function CreateTeamDialog({ open, onOpenChange }: { readonly open: boolea
                             // ⚠ 사이드바가 띄운 창은 화면을 옮겨도 남으므로 닫고 간다
                             setName("");
                             setVisibility("public");
+                            setPurpose("");
                             onOpenChange(false);
                             router.push(paths.team(sent.value.id));
                         });
@@ -54,6 +57,7 @@ export function CreateTeamDialog({ open, onOpenChange }: { readonly open: boolea
                 >
                     <Input aria-label="팀 이름" placeholder="예: 콘텐츠 마케팅" value={name} autoFocus onChange={(event) => setName(event.target.value)} />
                     <VisibilityChoice value={visibility} onChange={setVisibility} />
+                    <PurposeInput value={purpose} onChange={setPurpose} />
                     {error === null ? null : <p role="alert" className="text-[length:var(--ui-text-sm)] text-destructive">{error}</p>}
                     <DialogFooter>
                         <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>닫기</Button>

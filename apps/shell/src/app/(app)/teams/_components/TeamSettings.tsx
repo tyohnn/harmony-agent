@@ -12,6 +12,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@os-playground/ui/comp
 import { Hash, Layers, Lock } from "@os-playground/ui/icons";
 
 import { ConnectionList } from "@/components/apps/ConnectionList";
+import { PurposeField } from "@/components/channel/PurposeField";
 import { visibilityHint } from "@/components/channel/VisibilityChoice";
 import { DriveBrowser } from "@/components/drive/DriveBrowser";
 import { ScreenFrame } from "@/components/screen/ScreenFrame";
@@ -25,7 +26,7 @@ import { OpenFromTemplateDialog } from "./OpenFromTemplateDialog";
 import { OpenProjectDialog } from "./OpenProjectDialog";
 
 /**
- * 팀 › 팀 설정. 팀원(사람과 배포)과 팀장, 팀 공간, 팀이 함께하는 프로젝트. 팀의 대화는 팀 채널에 있다.
+ * 팀 › 팀 설정. 팀 채널의 목적, 팀원(사람과 배포)과 팀장, 팀 공간, 팀이 함께하는 프로젝트. 팀의 대화는 팀 채널에 있다.
  *
  * ⚠ 팀장은 배포 팀원 가운데 하나이고, 팀 채널에서 아무도 부르지 않은 말을 받는다.
  * ⚠ 팀 공간은 그 팀의 팀원만 읽고, 팀의 사람과 팀장만 쓴다.
@@ -115,6 +116,7 @@ export function TeamSettings({ params }: { readonly params: Promise<{ id: string
                 <span className="font-medium">{detail.team.visibility === "private" ? "비공개 채널" : "공개 채널"}</span>
                 <span className="text-muted-foreground">{visibilityHint(detail.team.visibility)}</span>
             </p>
+            <PurposeField kind="team" id={id} />
             <Tabs defaultValue="members" className="gap-4">
                 <TabsList variant="line">
                     <TabsTrigger value="members">팀원</TabsTrigger>

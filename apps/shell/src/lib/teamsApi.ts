@@ -60,7 +60,18 @@ const Ok = Schema.Unknown;
 
 export const listTeams = async (): Promise<ReadonlyArray<TeamRow> | undefined> => read(Schema.Array(TeamRow), paths.teamsApi());
 
-export const createTeam = (name: string, visibility: Visibility = "public"): Promise<Sent<{ readonly id: string }>> => send(Created, paths.teamsApi(), json("POST", { name, visibility }));
+export const createTeam = (name: string, visibility: Visibility = "public", purpose = ""): Promise<Sent<{ readonly id: string }>> =>
+    send(Created, paths.teamsApi(), json("POST", { name, visibility, purpose }));
+
+/** 채널의 목적과 부른 사람이 고칠 수 있는지 */
+export const ChannelPurpose = Schema.Struct({ purpose: Schema.String, editable: Schema.Boolean });
+
+export type ChannelPurpose = typeof ChannelPurpose.Type;
+
+export const channelPurpose = (kind: "team" | "project", id: string): Promise<Sent<ChannelPurpose>> => send(ChannelPurpose, paths.channelPurposeApi(kind, id));
+
+export const saveChannelPurpose = (kind: "team" | "project", id: string, purpose: string): Promise<Sent<ChannelPurpose>> =>
+    send(ChannelPurpose, paths.channelPurposeApi(kind, id), json("PUT", { purpose }));
 
 export const teamDetail = (id: string): Promise<Sent<TeamDetail>> => send(TeamDetail, paths.teamApi(id));
 
@@ -77,6 +88,7 @@ export interface ProjectDraft
     readonly teamIds: ReadonlyArray<string>;
     readonly coordinator?: Actor;
     readonly visibility?: Visibility;
+    readonly purpose?: string;
 }
 
 /** 팀과 함께 프로젝트를 연다. 연 프로젝트의 번호를 돌려준다 */
