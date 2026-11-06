@@ -28,6 +28,8 @@ export interface SystemTurn
     readonly env: OpenedSystemTurn["env"];
     /** 훅으로 알린 호출을 적고 지운다. 창구는 적어 둔 호출만 처리한다(`remote.ts`) */
     readonly expect: OpenedSystemTurn["expect"];
+    readonly hold: OpenedSystemTurn["hold"];
+    readonly clear: OpenedSystemTurn["clear"];
     readonly settle: OpenedSystemTurn["settle"];
     /** 차례를 창구의 장부에서 지운다. 차례가 끝나면 부른다 */
     readonly release: () => void;
@@ -67,6 +69,8 @@ export const systemTurn = async (sessionId: string, instanceId: string | undefin
         tools: granted.map((tool) => sdkToolName(tool.name)),
         env: opened.env,
         expect: opened.expect,
+        hold: opened.hold,
+        clear: opened.clear,
         settle: opened.settle,
         release: opened.release,
     };

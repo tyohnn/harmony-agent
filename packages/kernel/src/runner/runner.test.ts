@@ -238,12 +238,30 @@ describe("서버가 창구에 알리는 시스템 도구의 호출", () =>
             servers: {},
             allowedTools: [],
             expect: (toolUseId: string, toolName: string, input: unknown) => log.push(`expect ${toolUseId} ${toolName} ${JSON.stringify(input)}`),
+            hold: (toolUseId: string) => log.push(`hold ${toolUseId}`),
+            clear: (toolUseId: string) => log.push(`clear ${toolUseId}`),
             settle: (toolUseId: string) => log.push(`settle ${toolUseId}`),
         };
 
         await runReal({ ...contextOf([]), ask: async () => "deny" }, config, { ...baseTurn, system }, inlineHost(fakeSdk(steps, usage).sdk));
 
-        expect(log).toEqual(["expect tu1 mcp__os__drive_write {\"path\":\"tu1\"}", "settle tu1", "expect tu2 mcp__os__drive_write {\"path\":\"tu2\"}", "settle tu2"]);
+        expect(log).toEqual(["expect tu1 mcp__os__drive_write {\"path\":\"tu1\"}", "settle tu1", "expect tu2 mcp__os__drive_write {\"path\":\"tu2\"}", "hold tu2", "settle tu2"]);
+
+        log.length = 0;
+        await runReal({ ...contextOf([]), ask: async () => "allow" }, config, { ...baseTurn, system }, inlineHost(fakeSdk(steps.slice(2), usage).sdk));
+
+        expect(log).toEqual(["expect tu2 mcp__os__drive_write {\"path\":\"tu2\"}", "hold tu2", "clear tu2"]);
+    });
+
+    it("늘 묻기로 답한 호출은 승인 물음이 오기 전에 붙든다", async () =>
+    {
+        const log: Array<string> = [];
+        const definition = { appendSystemPrompt: "", autoMemory: false as const, allowedTools: [], disallowedTools: [], alwaysAsk: ["mcp__os__drive_write"], hooks: {}, mcpServers: {} };
+        const system = { servers: {}, allowedTools: [], hold: (toolUseId: string) => log.push(`hold ${toolUseId}`) };
+
+        await runReal(contextOf([]), config, { ...baseTurn, definition, system }, inlineHost(fakeSdk([pre("tu1"), { kind: "message", message: result }], usage).sdk));
+
+        expect(log).toEqual(["hold tu1"]);
     });
 
     it("도구를 쓰기 전의 판정이 실패하면 허용하지 않고 사람에게 묻는다", async () =>

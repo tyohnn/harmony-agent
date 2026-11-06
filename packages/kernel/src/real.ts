@@ -63,6 +63,8 @@ export interface RealTurn
         readonly env?: Readonly<Record<string, string>>;
         /** 클로드 코드가 훅으로 알린 호출을 창구에 적고 지운다(`system-tools/remote.ts`). 창구는 적어 둔 호출만 처리한다 */
         readonly expect?: (toolUseId: string, toolName: string, input: unknown) => void;
+        readonly hold?: (toolUseId: string) => void;
+        readonly clear?: (toolUseId: string) => void;
         readonly settle?: (toolUseId: string) => void;
     };
     /** DM 에서 더 넓은 자리에 쓰기의 허락 장부(`widening.ts`). 주면 그 쓰기를 권한 방식과 상관없이 사람에게 묻는다 */
@@ -364,9 +366,21 @@ export const runReal = async (context: RunContext, config: KernelConfig, turn: R
                             // ⚠ 도구를 쓰기 전의 판정이 실패하면 빈 답(허용)이 아니라 사람에게 묻는다
                             return { output: message.name === "PreToolUse" ? ASK_FAILED : {}, measure: false };
                         })
-                        .then((answer) => link.send({ type: "hook.answer", id: message.id, output: answer.output, measure: answer.measure }));
+                        .then((answer) =>
+                        {
+                            // ⚠ 묻기로 답한 호출은 사람이 허락할 때까지 창구가 받지 않는다(`system-tools/remote.ts`)
+                            const call = message.name === "PreToolUse" ? toolCallOf(message.input) : undefined;
+
+                            if (call !== undefined && answer.output.hookSpecificOutput !== undefined && "permissionDecision" in answer.output.hookSpecificOutput && answer.output.hookSpecificOutput.permissionDecision === "ask")
+                            {
+                                turn.system?.hold?.(call.toolUseId);
+                            }
+
+                            link.send({ type: "hook.answer", id: message.id, output: answer.output, measure: answer.measure });
+                        });
                     break;
                 case "permission":
+                    turn.system?.hold?.(message.toolUseId);
                     void permissionAnswer(context, turn, message)
                         .catch((error: unknown): PermissionAnswer => ({ behavior: "deny", message: error instanceof Error ? error.message : String(error) }))
                         .then((answer) =>
@@ -374,6 +388,10 @@ export const runReal = async (context: RunContext, config: KernelConfig, turn: R
                             if (answer.behavior === "deny")
                             {
                                 turn.system?.settle?.(message.toolUseId);
+                            }
+                            else
+                            {
+                                turn.system?.clear?.(message.toolUseId);
                             }
 
                             link.send({ type: "permission.answer", id: message.id, answer });

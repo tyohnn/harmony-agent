@@ -52,6 +52,14 @@ export const toolList = (tools: ReadonlyArray<SystemTool>) =>
         _meta: { "anthropic/alwaysLoad": true },
     }));
 
+/** 클로드 코드가 도구 호출마다 `_meta` 에 싣는 도구 호출 번호 */
+const toolUseIdOf = (meta: unknown): string | undefined =>
+{
+    const id = isRecord(meta) ? meta["claudecode/toolUseId"] : undefined;
+
+    return typeof id === "string" ? id : undefined;
+};
+
 const serverFor = (turn: LiveSystemTurn): Server =>
 {
     const server = new Server({ name: OS_SERVER, version: "0.1.0" }, { capabilities: { tools: {} } });
@@ -68,9 +76,9 @@ const serverFor = (turn: LiveSystemTurn): Server =>
 
         const args = request.params.arguments ?? {};
 
-        if (!takeExpected(turn, tool, args))
+        if (!takeExpected(turn, tool, args, toolUseIdOf(request.params._meta)))
         {
-            return { content: [{ type: "text" as const, text: "이 차례가 알린 도구 호출이 아니에요. 도구는 클로드 코드의 도구 호출로만 불러요." }], isError: true };
+            return { content: [{ type: "text" as const, text: "이 차례가 알린 도구 호출이 아니거나 아직 사람의 허락을 기다려요. 도구는 클로드 코드의 도구 호출로만 불러요." }], isError: true };
         }
 
         const approved = turn.approvals?.take(sdkToolName(tool.name), args) === true;

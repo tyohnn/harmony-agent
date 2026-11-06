@@ -71,6 +71,12 @@ const echo = defineTool({
     run: async (input, by) => (input.word === "실패" ? { ok: false, message: "실패라고 했어요." } : { ok: true, data: { word: input.word, sessionId: by.sessionId, approved: by.approved === true } }),
 });
 
+/** 클로드 코드처럼 도구 호출 번호를 `_meta` 에 실어 `test.echo` 를 부른다 */
+const echoed = async (client: Client, word: string, toolUseId: string | undefined) =>
+    client.callTool({ name: "test_echo", arguments: { word }, ...(toolUseId === undefined ? {} : { _meta: { "claudecode/toolUseId": toolUseId } }) });
+
+const REFUSED = { isError: true, content: [{ type: "text", text: expect.stringContaining("알린 도구 호출이 아니거나") }] };
+
 describe("os 창구", () =>
 {
     it("차례의 서버는 창구의 주소를 가리키는 HTTP 서버이고, 열쇠는 머리가 아니라 실행기의 환경에 싣고, 도구 검색 뒤로 미루지 않는다", () =>
@@ -109,18 +115,20 @@ describe("os 창구", () =>
         turn.expect("tu1", "mcp__os__test_echo", { word: "가을" });
         turn.expect("tu2", "mcp__os__test_echo", { word: "실패" });
 
-        expect(await client.callTool({ name: "test_echo", arguments: { word: "가을" } })).toEqual({
+        expect(await echoed(client, "가을", "tu1")).toEqual({
             content: [{ type: "text", text: "{\"word\":\"가을\",\"sessionId\":\"s1\",\"approved\":false}" }],
             structuredContent: { word: "가을", sessionId: "s1", approved: false },
         });
-        expect(await client.callTool({ name: "test_echo", arguments: { word: "실패" } })).toEqual({ content: [{ type: "text", text: "실패라고 했어요." }], isError: true });
+        expect(await echoed(client, "실패", "tu2")).toEqual({ content: [{ type: "text", text: "실패라고 했어요." }], isError: true });
     });
 
     it("들어온 입력은 Effect Schema 로 확인해, JSON Schema 로 옮기지 못한 규칙도 지킨다", async () =>
     {
-        const outcome = await (await connect(open([echo]))).callTool({ name: "test_echo", arguments: { word: "금지" } });
+        const turn = open([echo]);
 
-        expect(outcome).toMatchObject({ isError: true, content: [{ type: "text", text: expect.stringContaining("입력이 맞지 않아요") }] });
+        turn.expect("tu1", "mcp__os__test_echo", { word: "금지" });
+
+        expect(await echoed(await connect(turn), "금지", "tu1")).toMatchObject({ isError: true, content: [{ type: "text", text: expect.stringContaining("입력이 맞지 않아요") }] });
     });
 
     it("허락의 장부를 주면 부를 때마다 사람이 허락한 호출인지 꺼내 approved 로 싣는다", async () =>
@@ -132,8 +140,8 @@ describe("os 창구", () =>
         turn.expect("tu1", "mcp__os__test_echo", { word: "첫째" });
         turn.expect("tu2", "mcp__os__test_echo", { word: "둘째" });
 
-        expect(await client.callTool({ name: "test_echo", arguments: { word: "첫째" } })).toMatchObject({ structuredContent: { approved: true } });
-        expect(await client.callTool({ name: "test_echo", arguments: { word: "둘째" } })).toMatchObject({ structuredContent: { approved: false } });
+        expect(await echoed(client, "첫째", "tu1")).toMatchObject({ structuredContent: { approved: true } });
+        expect(await echoed(client, "둘째", "tu2")).toMatchObject({ structuredContent: { approved: false } });
         expect(taken).toEqual(["mcp__os__test_echo", "mcp__os__test_echo"]);
     });
 
@@ -141,15 +149,31 @@ describe("os 창구", () =>
     {
         const turn = open([echo]);
         const client = await connect(turn);
-        const refused = { isError: true, content: [{ type: "text", text: expect.stringContaining("알린 도구 호출이 아니에요") }] };
 
-        expect(await client.callTool({ name: "test_echo", arguments: { word: "몰래" } })).toMatchObject(refused);
+        expect(await echoed(client, "몰래", "tu1")).toMatchObject(REFUSED);
 
         turn.expect("tu1", "mcp__os__test_echo", { word: "가을" });
 
-        expect(await client.callTool({ name: "test_echo", arguments: { word: "겨울" } })).toMatchObject(refused);
-        expect(await client.callTool({ name: "test_echo", arguments: { word: "가을" } })).toMatchObject({ structuredContent: { word: "가을" } });
-        expect(await client.callTool({ name: "test_echo", arguments: { word: "가을" } })).toMatchObject(refused);
+        expect(await echoed(client, "가을", undefined)).toMatchObject(REFUSED);
+        expect(await echoed(client, "가을", "tu9")).toMatchObject(REFUSED);
+        expect(await echoed(client, "겨울", "tu1")).toMatchObject(REFUSED);
+        expect(await echoed(client, "가을", "tu1")).toMatchObject({ structuredContent: { word: "가을" } });
+        expect(await echoed(client, "가을", "tu1")).toMatchObject(REFUSED);
+    });
+
+    it("사람에게 묻는 동안에는 같은 호출이 와도 처리하지 않고, 허락하면 받는다", async () =>
+    {
+        const turn = open([echo]);
+        const client = await connect(turn);
+
+        turn.expect("tu1", "mcp__os__test_echo", { word: "가을" });
+        turn.hold("tu1");
+
+        expect(await echoed(client, "가을", "tu1")).toMatchObject(REFUSED);
+
+        turn.clear("tu1");
+
+        expect(await echoed(client, "가을", "tu1")).toMatchObject({ structuredContent: { word: "가을" } });
     });
 
     it("거절되거나 끝난 호출은 지워 그 뒤로 받지 않는다", async () =>
@@ -160,7 +184,7 @@ describe("os 창구", () =>
         turn.expect("tu1", "mcp__os__test_echo", { word: "가을" });
         turn.settle("tu1");
 
-        expect(await client.callTool({ name: "test_echo", arguments: { word: "가을" } })).toMatchObject({ isError: true });
+        expect(await echoed(client, "가을", "tu1")).toMatchObject(REFUSED);
     });
 
     it("$ref 로 옮겨지는 입력 모양은 목록을 낼 때 막는다. 모델이 모양 없는 도구를 받지 않게 한다", () =>
