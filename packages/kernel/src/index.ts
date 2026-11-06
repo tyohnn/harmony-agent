@@ -54,6 +54,8 @@ export { callIntoThread, channelFeed, channelMessages, coordinatedBy, postToChan
 export type { ChannelFeed, ChannelSessionRef, ChannelMessage, ChannelPost, ChannelScope, Posted, Replied, ThreadReply } from "./channels";
 export { addTeamMember, createTeam, getTeam, listTeams, removeTeamMember, setTeamLead } from "./teams";
 export { channelStanding, joinChannel } from "./channel-access";
+export { channelPurpose, purposeOf, setChannelPurpose } from "./channel-purpose";
+export type { PurposeChange } from "./channel-purpose";
 export type { ChannelStanding, Joined } from "./channel-access";
 export type { Actor, Team } from "./teams";
 export { compareTemplateVersions, exportTeam, getTemplate, listTemplates, saveTemplate, teamTemplate, templateVersions } from "./templates";

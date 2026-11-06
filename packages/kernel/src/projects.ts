@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { canCoordinate, canSeeChannel, isParticipant, planProject, type Actor, type ChannelVisibility, type Project, type ProjectSpec } from "@os-playground/agents";
+import { canCoordinate, canSeeChannel, isParticipant, planProject, purposeVerdict, type Actor, type ChannelVisibility, type Project, type ProjectSpec } from "@os-playground/agents";
 
 import { rosterOf } from "./access";
 import { listSessions, type SessionSummary } from "./catalog";
@@ -48,11 +48,19 @@ const withOpener = async (project: Project, config: KernelConfig, now: Date): Pr
     return (await config.store.inviteToProject(config.tenantId, project.id, opener, now.toISOString())) ?? project;
 };
 
-export const createProject = async (name: string, config: KernelConfig, now: Date = new Date(), visibility: ChannelVisibility = "public"): Promise<Project> =>
+/** 팀 없이 프로젝트를 연다. 목적은 앞뒤 빈칸을 걷어 적고 200자를 넘으면 열지 않는다(창구가 먼저 잰다) */
+export const createProject = async (name: string, config: KernelConfig, now: Date = new Date(), visibility: ChannelVisibility = "public", purpose = ""): Promise<Project> =>
 {
+    const verdict = purposeVerdict(purpose);
+
+    if (verdict.kind === "too_long")
+    {
+        throw new Error(`프로젝트의 목적은 ${verdict.limit}자까지예요`);
+    }
+
     await ensureTenant(config);
 
-    const created = await config.store.createProject(config.tenantId, { id: randomUUID(), name: name.trim(), createdAt: now.toISOString(), pinned: true, visibility });
+    const created = await config.store.createProject(config.tenantId, { id: randomUUID(), name: name.trim(), createdAt: now.toISOString(), pinned: true, visibility, purpose: verdict.purpose });
 
     // ⚠ 팀 없는 프로젝트는 장부가 거절할 까닭이 없다. 그래도 비면 장부가 어긋난 것이라 조용히 넘기지 않는다
     if (created === undefined)
@@ -68,12 +76,15 @@ export interface ProjectOpening extends ProjectSpec
     readonly name: string;
     /** 프로젝트 채널의 공개 여부. 고르지 않으면 공개다 */
     readonly visibility?: ChannelVisibility;
+    /** 프로젝트 채널의 목적(200자). 비우거나 주지 않으면 빈 목적이다 */
+    readonly purpose?: string;
 }
 
 export type OpenedProject =
     | { readonly kind: "opened"; readonly project: Project }
     | { readonly kind: "unknown_team"; readonly teamId: string }
-    | { readonly kind: "outsider_coordinator" };
+    | { readonly kind: "outsider_coordinator" }
+    | { readonly kind: "long_purpose"; readonly limit: number };
 
 /**
  * 팀과 함께 프로젝트를 연다. 연 팀은 참여한 팀의 맨 앞에 서고, 프로젝트 공간이 조직 드라이브 바로 아래에 함께 선다.
@@ -81,6 +92,13 @@ export type OpenedProject =
  */
 export const openProject = async (spec: ProjectOpening, config: KernelConfig, now: Date = new Date()): Promise<OpenedProject> =>
 {
+    const purpose = purposeVerdict(spec.purpose ?? "");
+
+    if (purpose.kind === "too_long")
+    {
+        return { kind: "long_purpose", limit: purpose.limit };
+    }
+
     await ensureTenant(config);
 
     // ⚠ 볼 수 없는 비공개 팀은 없는 팀이다
@@ -99,6 +117,7 @@ export const openProject = async (spec: ProjectOpening, config: KernelConfig, no
         teamIds: plan.teamIds,
         originTeamId: plan.originTeamId,
         visibility: spec.visibility ?? "public",
+        purpose: purpose.purpose,
         ...(plan.coordinator === undefined ? {} : { coordinator: plan.coordinator }),
     });
 

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { canSeeChannel, type Actor, type ChannelVisibility, type Team } from "@os-playground/agents";
+import { canSeeChannel, purposeVerdict, type Actor, type ChannelVisibility, type Team } from "@os-playground/agents";
 
 import { rosterOf } from "./access";
 import { ensureTenant, personOf, type KernelConfig } from "./config";
@@ -33,21 +33,34 @@ export const getTeam = async (id: string, config: KernelConfig): Promise<Team | 
 export interface TeamOptions
 {
     readonly visibility?: ChannelVisibility;
+    /** 팀 채널의 목적(200자). 비우거나 주지 않으면 빈 목적이다 */
+    readonly purpose?: string;
     /** `false` 면 만든 사람을 팀원으로 세우지 않는다. 템플릿 넣기는 계획의 승인자와 팀원만 세운다 */
     readonly joinCreator?: boolean;
 }
 
-/** 팀을 만든다. 이름이 비면 만들지 않는다. 공개 여부를 고르지 않으면 공개이고, 사람이 만들면 그 사람이 첫 팀원이다 */
+/**
+ * 팀을 만든다. 이름이 비거나 목적이 200자를 넘으면 만들지 않는다. 공개 여부를 고르지 않으면 공개이고, 사람이 만들면 그 사람이 첫 팀원이다.
+ * 목적은 앞뒤 빈칸을 걷어 적고, 주지 않아도 빈 목적으로 적는다. 새 팀에는 옮길 캔버스가 없기 때문이다.
+ */
 export const createTeam = async (name: string, config: KernelConfig, now: Date = new Date(), options: TeamOptions = {}): Promise<Team | undefined> =>
 {
-    if (name.trim() === "")
+    const purpose = purposeVerdict(options.purpose ?? "");
+
+    if (name.trim() === "" || purpose.kind === "too_long")
     {
         return undefined;
     }
 
     await ensureTenant(config);
 
-    const created = await config.store.createTeam(config.tenantId, { id: randomUUID(), name: name.trim(), createdAt: now.toISOString(), visibility: options.visibility ?? "public" });
+    const created = await config.store.createTeam(config.tenantId, {
+        id: randomUUID(),
+        name: name.trim(),
+        createdAt: now.toISOString(),
+        visibility: options.visibility ?? "public",
+        purpose: purpose.purpose,
+    });
     const person = options.joinCreator === false ? undefined : personOf(config);
     const team = person === undefined ? created : (await config.store.addTeamMember(config.tenantId, created.id, { type: "user", userId: person.userId }, now.toISOString())) ?? created;
 

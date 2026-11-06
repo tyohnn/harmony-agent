@@ -55,5 +55,7 @@ export const POST = asPerson(async (request, _context: unknown, kernel): Promise
             return Response.json({ error: "고른 팀을 찾지 못했어요. 팀 목록을 새로 열어 다시 골라 주세요." }, { status: 404 });
         case "outsider_coordinator":
             return Response.json({ error: "진행 담당은 함께하는 팀의 팀원 가운데서 골라 주세요." }, { status: 400 });
+        case "long_purpose":
+            return Response.json({ error: `목적은 ${opened.limit}자까지 적을 수 있어요.` }, { status: 400 });
     }
 });
