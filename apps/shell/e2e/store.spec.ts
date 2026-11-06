@@ -51,3 +51,33 @@ test("수파베이스는 설치할 때 프로젝트 ref 를 받아 설치 주소
 
     expect(app.server.url).toBe("https://mcp.supabase.com/mcp?project_ref=abc123");
 });
+
+test("설치한 커넥터에 다른 계정을 연결하면 연결마다 이름과 연결 단추가 서고, 앱 번호는 커널이 짓는다", async ({ page }) =>
+{
+    const installed = await (await page.request.get("/api/apps")).json() as ReadonlyArray<{ id: string }>;
+
+    for (const { id } of installed.filter((app) => app.id === "linear" || app.id.startsWith("linear-")))
+    {
+        await page.request.delete(`/api/apps/${id}`);
+    }
+
+    await page.goto("/apps/store/connectors/linear");
+    await page.getByRole("button", { name: "조직에 설치" }).click();
+    await expect(page.getByText("이 조직에 설치했어요.")).toBeVisible();
+
+    await page.getByRole("button", { name: "다른 계정 연결하기" }).click();
+    await page.getByLabel("연결 이름").fill("개인");
+    await page.getByRole("button", { name: "연결 더하기" }).click();
+
+    const connections = page.getByRole("region", { name: "연결" });
+
+    await expect(connections.getByRole("heading", { name: "리니어" })).toBeVisible();
+    await expect(connections.getByRole("heading", { name: "개인" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "개인 API 키 넣기" })).toBeVisible();
+    await page.screenshot({ path: test.info().outputPath("connector-two-accounts.png") });
+
+    const apps = await (await page.request.get("/api/apps")).json() as ReadonlyArray<{ id: string; name: string }>;
+    const second = apps.find((app) => app.name === "리니어 · 개인");
+
+    expect(second?.id).toMatch(/^linear-[a-z0-9]{4}$/);
+});

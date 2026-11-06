@@ -25,6 +25,8 @@ import { ExternalLink } from "@os-playground/ui/icons";
  * ⚠ 주소 틀이 있으면(수파베이스의 프로젝트 ref 등) 설치할 때 그 칸을 채운다. 채운 값은 서버 주소에 한 마디로만 들어간다.
  * ⚠ 서버가 사건을 알리면 「배포 깨우기」를 청한다. 동의 화면은 설치한 앱의 것과 같다(`AppConsent`).
  * ⚠ 도구 목록은 마지막 스캔에서 읽는다. 로그인해야 도구를 주는 서버는 연결한 뒤 개발자 화면에서 다시 스캔하면 선다.
+ * ⚠ 설치한 뒤에는 「다른 계정 연결하기」로 같은 커넥터의 연결을 더한다(2026-11-06). 사람은 연결 이름만 적고 앱 번호는 커널이 짓는다.
+ *    연결이 여럿이면 연결마다 이름과 연결 단추가 선다.
  */
 const Installed = Schema.Struct({ appId: Schema.String });
 
@@ -51,8 +53,10 @@ function ToolList({ row }: { readonly row: StoreConnectorRow })
     );
 }
 
-function Installer({ row, onInstalled }: { readonly row: StoreConnectorRow; readonly onInstalled: () => void })
+/** 설치하기와 연결 더하기가 함께 쓰는 폼. `another` 면 연결 이름을 받아 같은 커넥터의 연결을 하나 더 세운다 */
+function Installer({ row, another = false, onInstalled }: { readonly row: StoreConnectorRow; readonly another?: boolean; readonly onInstalled: () => void })
 {
+    const [label, setLabel] = useState("");
     const requested: ReadonlyArray<AppPermission> = row.scan?.events === true ? ["agent.wake"] : [];
     const [values, setValues] = useState<Readonly<Record<string, string>>>({});
     const [chosen, setChosen] = useState<ReadonlySet<AppPermission>>(new Set(requested));
@@ -63,7 +67,7 @@ function Installer({ row, onInstalled }: { readonly row: StoreConnectorRow; read
     {
         setSaving(true);
         setError(null);
-        void send(Installed, paths.storeConnectorApi(row.connector.slug), json("POST", { values, granted: [...chosen] })).then((sent) =>
+        void send(Installed, paths.storeConnectorApi(row.connector.slug), json("POST", { values, granted: [...chosen], ...(another ? { label } : {}) })).then((sent) =>
         {
             setSaving(false);
 
@@ -79,7 +83,15 @@ function Installer({ row, onInstalled }: { readonly row: StoreConnectorRow; read
     };
 
     return (
-        <section aria-label="설치" className="flex flex-col gap-4">
+        <section aria-label={another ? "다른 계정 연결하기" : "설치"} className="flex flex-col gap-4">
+            {another
+                ? (
+                    <Field>
+                        <FieldLabel htmlFor="connection-label">연결 이름</FieldLabel>
+                        <Input id="connection-label" placeholder="예: 개인 계정" value={label} onChange={(event) => setLabel(event.target.value)} />
+                    </Field>
+                )
+                : null}
             {(row.connector.variables ?? []).map((variable) => (
                 <Field key={variable.name}>
                     <FieldLabel htmlFor={`variable-${variable.name}`}>{variable.label}{variable.required ? "" : " (선택)"}</FieldLabel>
@@ -91,7 +103,35 @@ function Installer({ row, onInstalled }: { readonly row: StoreConnectorRow; read
                 ? null
                 : <AppConsent items={consentItems({ permissions: requested }, undefined, "install")} chosen={chosen} disabled={saving} onToggle={(permission, on) => setChosen((current) => toggled(current, permission, on))} />}
             {error === null ? null : <p role="alert" className="text-[length:var(--ui-text-sm)] text-destructive">{error}</p>}
-            <div><Button disabled={saving} onClick={install}>조직에 설치</Button></div>
+            <div><Button disabled={saving || (another && label.trim() === "")} onClick={install}>{another ? "연결 더하기" : "조직에 설치"}</Button></div>
+        </section>
+    );
+}
+
+function Connections({ row, onAdded }: { readonly row: StoreConnectorRow; readonly onAdded: () => void })
+{
+    const [adding, setAdding] = useState(false);
+    const { connector, connections } = row;
+    const many = connections.length > 1;
+
+    return (
+        <section aria-label="연결" className="flex flex-col gap-3">
+            <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">이 조직에 설치했어요. 연결하면 에이전트가 이 서비스를 써요.</p>
+            {connections.map(({ appId, label }) =>
+            {
+                const name = label ?? connector.name;
+
+                return (
+                    <div key={appId} className="flex flex-col gap-2">
+                        {many ? <h3 className="font-medium">{name}</h3> : null}
+                        <AppConnection appId={appId} appName={name} />
+                    </div>
+                );
+            })}
+            {adding
+                ? <Installer row={row} another onInstalled={() => { setAdding(false); onAdded(); }} />
+                : <div><Button variant="outline" onClick={() => setAdding(true)}>다른 계정 연결하기</Button></div>}
+            <Link href={paths.apps()} className="text-[length:var(--ui-text-sm)] underline-offset-4 hover:underline">설치한 앱에서 보기</Link>
         </section>
     );
 }
@@ -138,15 +178,7 @@ export function ConnectorDetail({ params }: { readonly params: Promise<{ slug: s
                     ? null
                     : <a href={connector.docsUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[length:var(--ui-text-sm)] underline-offset-4 hover:underline">서비스 문서<ExternalLink className="size-3.5" aria-hidden /></a>}
             </Card>
-            {row.installed
-                ? (
-                    <section aria-label="연결" className="flex flex-col gap-3">
-                        <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">이 조직에 설치했어요. 연결하면 에이전트가 이 서비스를 써요.</p>
-                        <AppConnection appId={connector.slug} appName={connector.name} />
-                        <Link href={paths.apps()} className="text-[length:var(--ui-text-sm)] underline-offset-4 hover:underline">설치한 앱에서 보기</Link>
-                    </section>
-                )
-                : <Installer row={row} onInstalled={load} />}
+            {row.installed ? <Connections row={row} onAdded={load} /> : <Installer row={row} onInstalled={load} />}
             <section aria-label="도구 목록" className="flex flex-col gap-2">
                 <h2 className="font-medium">도구</h2>
                 <ToolList row={row} />

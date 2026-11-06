@@ -68,6 +68,7 @@ export const StoreConnectorRow = Schema.Struct({
     connector: ConnectorView,
     scan: Schema.optionalKey(ScanView),
     installed: Schema.Boolean,
+    connections: Schema.Array(Schema.Struct({ appId: Schema.String, label: Schema.optionalKey(Schema.String) })),
     mine: Schema.Boolean,
     methods: Schema.Array(Schema.Literals(["oauth", "api_key"])),
 });
