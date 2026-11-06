@@ -45,6 +45,10 @@
 | SDK 의 서버는 처리기를 부르기 전에 zod 로 입력을 확인한다. 맞지 않으면 처리기를 부르지 않고 영어 오류(`MCP error -32602: Input validation error …`)를 `isError` 로 돌려준다. 입력 모양을 JSON Schema 로 옮기지 못한 도구는 경고 하나만 내고 목록에서 빠진다 | 실물 호출(프로세스 안 MCP 클라이언트) · 문서(`createSdkMcpServer`) |
 | `allowedTools` 에 이름 그대로 넣은 도구는 `canUseTool` 을 거치지 않고 허용되고, SDK 가 그 이름들을 `CLAUDE_SDK_CAN_USE_TOOL_SHADOWED` 경고로 알린다. 허용의 까닭은 `tool_result_meta` 에 규칙(`rule`)으로, 사람이 허락한 호출은 `user_temporary` 로 온다. sdk 서버에는 서버 설정의 도구별 정책 가운데 `always_allow` 가 듣지 않는다 | 녹취 `20261105-042952` · 문서(`McpSdkServerConfig.tools`) |
 | 프로세스 안 서버의 도구도 앱 서버처럼 도구 결과 메시지의 `tool_use_result` 에 `structuredContent` 가 남는다 | 녹취 `20261105-042952` |
+| `alwaysLoad` 를 끄면 MCP 서버의 도구는 도구 검색 뒤로 미뤄진다. 이 도구들은 프롬프트 앞머리(시스템 · 도구)에 들지 않고, `init` 의 `tools` 에는 그대로 서며, 모델이 `ToolSearch` 로 찾아 부른다. 계정이 둘인 것처럼 같은 도구 열 개를 단 서버 둘(`github-acme` · `github-beta`)을 두고 「beta 로 이슈 만들어 줘」라고 하자 `ToolSearch` 한 번 뒤에 `mcp__github-beta__create_issue` 를 불렀다 | 실물 호출(Sonnet 5.5, `scripts/probe-tool-search-cache.mjs`) · 문서(`McpHttpServerConfig.alwaysLoad`) |
+| **차례 사이에 미룬 서버를 더해도 캐시한 앞머리는 그대로다.** 커널처럼 차례마다 `query()` 를 새로 열어 `resume` 으로 이을 때, 둘째 차례에 서버를 더한 쪽과 그대로 둔 쪽 모두 앞머리 12,881 토큰을 캐시에서 읽었다. 새로 쓴 토큰은 3,670 과 3,472 로, 더한 서버 때문에 늘어난 것은 약 200 토큰(새 도구 이름을 알리는 몫)이다. 셋째 차례는 16,316 을 읽었다 | 실물 호출(같은 스크립트, `deferred` · `deferred-same`) |
+| `alwaysLoad` 를 켜면 도구 정의가 앞머리에 들어간다(도구 열 개에 약 2,400 토큰, 앞머리 12,881 → 15,305). 둘째 차례에 서버를 더하면 새로 쓰는 토큰이 3,321 에서 5,916 으로 늘고, 셋째 차례에도 2,689 를 다시 쓴다. 더한 서버가 뒤에 붙어 앞머리 전체가 깨지지는 않았지만, 서버를 빼거나 순서가 바뀌면 깨진다고 추측한다 | 실물 호출(같은 스크립트, `always` · `always-same`) · 빼거나 바꾸는 쪽은 추측 |
+| 차례마다 `query()` 를 새로 열면, 아무것도 바꾸지 않아도 첫 차례 뒤 둘째 차례는 앞머리만 캐시에서 읽고 첫 차례의 대화 몫(약 3,400 토큰)을 다시 쓴다. 셋째 차례부터는 앞 차례를 거의 모두 읽는다 | 실물 호출(같은 스크립트, `-same` 둘) |
 
 ## 화면 사진에서 따른 것
 
