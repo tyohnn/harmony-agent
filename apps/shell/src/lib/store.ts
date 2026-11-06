@@ -21,6 +21,7 @@ export const ConnectorView = Schema.Struct({
     auth: Schema.Struct({ type: Schema.Literals(["none", "oauth", "api_key"]) }),
     category: Schema.optionalKey(Schema.String),
     docsUrl: Schema.optionalKey(Schema.String),
+    logo: Schema.optionalKey(Schema.String),
     status: Schema.Literals(["registered", "verified", "broken"]),
     verifiedAt: Schema.optionalKey(Schema.String),
 });

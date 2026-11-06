@@ -31,5 +31,5 @@ export function proxy(request: NextRequest): NextResponse
 }
 
 export const config = {
-    matcher: ["/((?!api/|_next/|sandbox|oauth/|login|no-access|favicon\\.ico).*)"],
+    matcher: ["/((?!api/|_next/|sandbox|oauth/|connector-logos/|login|no-access|favicon\\.ico).*)"],
 };

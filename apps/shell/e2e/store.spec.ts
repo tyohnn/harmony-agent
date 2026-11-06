@@ -10,7 +10,7 @@ import { SAMPLE_APP_URL } from "./ports";
  * ⚠ 장부는 실행마다 쌓인다. 커넥터의 주소와 슬러그는 실행마다 새로 짓고, 노션은 처음에 지운 뒤 설치한다.
  * ⚠ 본보기 앱은 `PUT /challenge` 로 넣은 토큰을 `/.well-known/os-playground-challenge` 로 돌려준다(시험용 자리).
  */
-test("스토어의 커넥터 탭에 기본 카탈로그가 서고, 노션을 설치해 API 키를 넣으면 연결됨이 된다", async ({ page }) =>
+test("스토어의 커넥터 탭에 기본 카탈로그가 svgl 로고와 함께 서고, 노션을 설치해 API 키를 넣으면 연결됨이 된다", async ({ page }) =>
 {
     await page.request.delete("/api/apps/notion");
     await page.goto("/apps/store");
@@ -18,6 +18,7 @@ test("스토어의 커넥터 탭에 기본 카탈로그가 서고, 노션을 설
     const notion = page.getByRole("list", { name: "커넥터" }).locator('[data-connector="notion"]');
 
     await expect(notion).toContainText("노션");
+    await expect(notion.locator('[data-slot="connector-logo"] img')).toHaveAttribute("src", "/connector-logos/notion.svg");
     await expect(page.getByRole("list", { name: "커넥터" }).locator('[data-connector="supabase"]')).toContainText("로그인 · API 키");
     await page.screenshot({ path: test.info().outputPath("store-connectors.png") });
 
