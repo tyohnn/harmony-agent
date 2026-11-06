@@ -113,7 +113,7 @@ export function Messages({ params }: { readonly params: Promise<{ appId: string 
                 설치한 조직 {data.installs}곳 가운데 {data.sharing}곳이 대화를 보여 주고 있어요. 이름은 모두 가명이에요.
             </p>
             {data.sharing === 0
-                ? <Card className="px-4 py-4 text-[length:var(--ui-text-sm)]">아직 대화를 보여 주는 조직이 없어요. 조직이 앱의 권한에서 「개발자에게 대화 보여 주기」를 켜면 여기에 서요.</Card>
+                ? <Card className="px-4 py-4 text-[length:var(--ui-text-sm)]">대화를 보여 주는 조직이 아직 없어요. 조직이 「개발자에게 대화 보여 주기」를 켜면 여기에 보여요.</Card>
                 : (
                     <>
                         <div role="group" aria-label="거르기" className="flex flex-wrap items-center gap-3">
@@ -143,7 +143,7 @@ export function Messages({ params }: { readonly params: Promise<{ appId: string 
                         </div>
                         <StatGrid columns={4}>
                             <StatCard label="조직" value={String(insights.orgs)} />
-                            <StatCard label="세션" value={String(insights.sessions)} />
+                            <StatCard label="대화" value={String(insights.sessions)} />
                             <StatCard label="사람의 말" value={String(insights.userTurns)} />
                             <StatCard label="도구 실패" value={String(insights.failedCalls)} description={`도구 호출 ${insights.toolCalls}번`} />
                         </StatGrid>

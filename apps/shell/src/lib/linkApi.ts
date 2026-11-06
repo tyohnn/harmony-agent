@@ -49,6 +49,31 @@ export interface LinkChoice
 export const openLink = (space: SpaceScope, path: string, choice: LinkChoice = {}): Promise<Sent<LinkOpening>> =>
     send(LinkOpening, paths.driveOpenApi(space, path), json("POST", choice));
 
+const Default = Schema.Struct({
+    key: Schema.String,
+    subject: Schema.Union([Schema.Struct({ kind: Schema.Literal("host"), host: Schema.String }), Schema.Struct({ kind: Schema.Literal("type"), mediaType: Schema.String })]),
+    appId: Schema.String,
+    appName: Schema.optionalKey(Schema.String),
+    usable: Schema.Boolean,
+    updatedAt: Schema.String,
+});
+
+export type LinkDefault = typeof Default.Type;
+
+const Defaults = Schema.Struct({ rows: Schema.Array(Default) });
+
+/** 「항상 이 앱으로 열기」로 고른 앱을 모아 본다. 읽지 못하면 `undefined` 다 */
+export const fetchLinkDefaults = async (): Promise<ReadonlyArray<LinkDefault> | undefined> =>
+{
+    const sent = await send(Defaults, paths.linkDefaultsApi());
+
+    return sent.ok ? sent.value.rows : undefined;
+};
+
+/** 고른 앱 하나를 잊는다. 다음에 열 때 다시 고르게 한다 */
+export const clearLinkDefault = (key: string): Promise<Sent<{ readonly removed: boolean }>> =>
+    send(Schema.Struct({ removed: Schema.Boolean }), paths.linkDefaultsApi(key), { method: "DELETE" });
+
 export type SavedLink = { readonly kind: "saved"; readonly path: string } | { readonly kind: "conflict"; readonly path: string } | { readonly kind: "failed"; readonly error: string };
 
 /** 붙여 넣은 링크를 공간의 맨 위에 링크 파일로 둔다. 이름은 제목, 없으면 주소의 호스트다 */

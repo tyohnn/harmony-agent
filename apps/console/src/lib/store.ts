@@ -82,7 +82,7 @@ export const issueText = (issue: typeof ScanIssue.Type): string =>
     switch (issue.kind)
     {
         case "unreachable":
-            return "서버에 닿지 않아요.";
+            return "커넥터 주소에 닿지 않아요.";
         case "auth-unreadable":
             return "로그인 정보를 읽지 못했어요.";
         case "missing-title":
@@ -187,7 +187,7 @@ export const SUBMISSION_STATUS: Readonly<Record<SubmissionStatus, { readonly lab
     approved: { label: "승인됨", tone: "secondary" },
     rejected: { label: "거절됨", tone: "destructive" },
     published: { label: "게시됨", tone: "secondary" },
-    withdrawn: { label: "거둠", tone: "outline" },
+    withdrawn: { label: "취소됨", tone: "outline" },
 };
 
 /** 심사의 사건을 한 줄로 */
@@ -196,7 +196,7 @@ export const eventText = (event: EventView): string =>
     const who = event.actor.kind === "publisher" ? "개발자" : event.actor.kind === "reviewer" ? "심사자" : event.actor.kind === "agent" ? "1차 검토" : "시스템";
     const what: Readonly<Record<string, string>> = {
         submitted: "제출했어요",
-        withdrawn: "거뒀어요",
+        withdrawn: "취소했어요",
         "review-started": "심사를 시작했어요",
         approved: "승인했어요",
         rejected: "거절했어요",
@@ -211,7 +211,7 @@ export const eventText = (event: EventView): string =>
 export const CHECK_NAMES: Readonly<Record<string, string>> = {
     connector: "커넥터 등록",
     domain: "도메인 소유 확인",
-    reachable: "서버에 닿음",
+    reachable: "주소에 닿음",
     annotations: "도구 주석",
     privacy: "처리방침",
     support: "지원 창구",

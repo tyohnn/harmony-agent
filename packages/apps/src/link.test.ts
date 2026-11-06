@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { chooseOpener, fileOpenersFor, isLinkFile, LINK_MEDIA_TYPE, linkFileName, linkOpenersFor, linkPreferenceKey, linkText, matchesMediaPattern, matchesOpenPattern, mediaPreferenceKey, readLink, validMediaPattern, validOpenPattern } from "./link";
+import { chooseOpener, fileOpenersFor, isLinkFile, LINK_MEDIA_TYPE, linkFileName, linkOpenersFor, linkPreferenceKey, linkText, matchesMediaPattern, matchesOpenPattern, mediaPreferenceKey, preferenceSubject, readLink, validMediaPattern, validOpenPattern } from "./link";
 
 describe("링크 패턴의 경로 맞추기", () =>
 {
@@ -211,5 +211,12 @@ describe("파일 형식으로 여는 opens", () =>
     {
         expect(mediaPreferenceKey("Application/PDF; charset=x")).toBe("type/application/pdf");
         expect(linkPreferenceKey("https://type/application/pdf")).not.toBe(mediaPreferenceKey("application/pdf"));
+    });
+
+    it("기억의 열쇠를 읽으면 호스트의 링크인지 파일 형식인지 알 수 있다", () =>
+    {
+        expect(preferenceSubject("www.notion.so")).toEqual({ kind: "host", host: "www.notion.so" });
+        expect(preferenceSubject("127.0.0.1:3820")).toEqual({ kind: "host", host: "127.0.0.1:3820" });
+        expect(preferenceSubject(mediaPreferenceKey("Application/PDF"))).toEqual({ kind: "type", mediaType: "application/pdf" });
     });
 });

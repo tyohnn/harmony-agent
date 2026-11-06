@@ -5,7 +5,7 @@ import { Schema } from "effect";
  *
  * ⚠ **칸의 이름과 모양은 Managed Agents 의 요청 본문 그대로다**(snake_case). Console 의 「원본」처럼 설정을 그대로 보이고,
  *    나중에 Managed Agents 로 옮길 때 고치지 않고 넘기려는 것이다.
- *    - 도구: `agent_toolset_20260401`(기본 제공 도구 여덟) · `mcp_toolset`(MCP 서버 하나의 도구). 도구마다 `enabled` 와
+ *    - 도구: `agent_toolset_20260401`(기본 제공 도구 여섯, `toolsets.ts` 의 `BUILTIN_TOOLS`) · `mcp_toolset`(MCP 서버 하나의 도구). 도구마다 `enabled` 와
  *      `permission_policy`(`always_allow` · `always_ask` · `auto`)를 `default_config` 와 `configs` 로 준다.
  *    - MCP 서버: `{ type: "url", name, url }`. 자격 증명은 정의에 두지 않는다(Managed Agents 의 vault 자리, 7단계).
  *    - 커스텀 도구 · 스킬 · 멀티에이전트도 Managed Agents 의 칸 그대로다. 커스텀 도구와 멀티에이전트는 이 창의 실행(클로드 코드)에 아직 넘기지 않는다.

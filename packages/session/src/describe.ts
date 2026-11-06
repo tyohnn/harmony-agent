@@ -193,6 +193,10 @@ export const eventDetail = (event: SessionEvent): string =>
             return describeCall(event.toolName, event.input);
         case "permission.answered":
             return event.decision === "deny" ? "거부" : event.decision === "always" ? "항상 허용" : "승인";
+        case "question.asked":
+            return short(flat(event.questions.map((question) => question.question).join(" · ")), 48);
+        case "question.answered":
+            return event.skipped === true ? "건너뜀" : short(flat(Object.values(event.answers).join(" · ")), 48);
         case "hook":
             return event.name;
         case "sdk.other":

@@ -124,6 +124,7 @@ const replayThroughReal = async (entries: ReadonlyArray<RecordingEntry>, host: R
 
             resolve(answerOf(entries, toolUseId));
         }),
+        askQuestion: async () => undefined,
     }, config, turn, host);
 
     return emitted;

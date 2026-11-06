@@ -1,15 +1,17 @@
 import { randomUUID } from "node:crypto";
 
 import type { HookEvent, McpHttpServerConfig, SDKMessage } from "@anthropic-ai/claude-agent-sdk";
-import { effortOf, modelOf, modeOf, SessionEvent, type AppContext, type Attachment, type TurnOptions } from "@os-playground/session";
+import { effortOf, modelOf, modeOf, QUESTION_TOOL, SessionEvent, type AppContext, type Attachment, type TurnOptions } from "@os-playground/session";
 import { Result, Schema } from "effect";
 
 import { appHookOutput, withAppContext, type AppTurn } from "./app-turn";
+import { OFF_BUILTINS, TASK_TOOLS } from "./builtin-tools";
 import { composePrompt, imageBlocks } from "./attachments";
 import type { KernelConfig } from "./config";
 import { mustAsk, type DefinitionOptions } from "./instances";
 import { createNormalizer } from "./normalize";
 import type { RunContext } from "./run";
+import { DENIED, questionAnswer } from "./question";
 import { runnerEnv } from "./runner/host";
 import { runnerHost, type RunnerHost, type RunnerLink } from "./runner/local";
 import type { TurnSpec } from "./runner/spec";
@@ -19,7 +21,6 @@ import { directModelEnv, type OpenedProxy } from "./turn-proxy";
 import type { SeatDrive } from "./seat-drive";
 import type { WideningGate } from "./widening";
 
-const DENIED = "사용자가 이 도구를 쓰지 않기로 했어요.";
 
 /**
  * 차례가 끝날 때 문맥의 항목별 크기를 재는 훅이다. 잰 것은 결과(`session.finished`) 바로 뒤에 `context.usage` 로 낸다.
@@ -109,10 +110,11 @@ export const sdkOptions = (config: KernelConfig, options: TurnOptions | undefine
  * 차례에 넘길 MCP 서버와 묻지 않을 도구 · 모델에게서 뺄 도구. 정의의 서버 · 설치한 앱의 서버 · 시스템 도구의 `os` 서버를 모은다.
  *
  * ⚠ **`os` 서버를 맨 뒤에 싣는다.** 정의나 앱이 같은 이름의 서버를 적어도 시스템 도구가 덮이지 않는다. 그 이름은 커널이 쓴다.
+ * ⚠ 작업 목록 도구는 늘 허용에 넣어 켜고, 세션 밖에서 살 수 없는 내장 도구는 늘 뺀다(`builtin-tools.ts`).
  */
 export const toolOptions = (turn: Pick<RealTurn, "definition" | "apps" | "system">): { allowedTools: Array<string>; disallowedTools: Array<string>; mcpServers: Record<string, McpHttpServerConfig> } => ({
-    allowedTools: [...(turn.definition?.allowedTools ?? []), ...(turn.apps?.allowedTools ?? []), ...(turn.system?.allowedTools ?? [])],
-    disallowedTools: [...(turn.definition?.disallowedTools ?? []), ...(turn.apps?.disallowedTools ?? [])],
+    allowedTools: [...(turn.definition?.allowedTools ?? []), ...(turn.apps?.allowedTools ?? []), ...(turn.system?.allowedTools ?? []), ...TASK_TOOLS],
+    disallowedTools: [...(turn.definition?.disallowedTools ?? []), ...(turn.apps?.disallowedTools ?? []), ...OFF_BUILTINS],
     mcpServers: { ...(turn.definition?.mcpServers ?? {}), ...(turn.apps?.servers ?? {}), ...(turn.system?.servers ?? {}) },
 });
 
@@ -239,6 +241,13 @@ const hookAnswer = async (context: RunContext, turn: RealTurn, name: string, inp
 const permissionAnswer = async (context: RunContext, turn: RealTurn, asked: Extract<FromRunner, { type: "permission" }>): Promise<PermissionAnswer> =>
 {
     const requestId = randomUUID();
+
+    // ⚠ 에이전트의 객관식 물음은 승인이 아니라 질문 카드로 묻고, 답을 도구 입력의 `answers` 에 실어 허락한다(2026-11-06)
+    if (asked.toolName === QUESTION_TOOL)
+    {
+        return questionAnswer(context, requestId, asked);
+    }
+
     const widened = turn.widening?.asked(asked.toolUseId);
 
     context.emit({ kind: "permission.asked", requestId, toolUseId: asked.toolUseId, toolName: asked.toolName, input: asked.input, canAlwaysAllow: widened === undefined && asked.canAlwaysAllow, ...(widened === undefined ? {} : { widening: widened.widening }) });

@@ -52,7 +52,7 @@ export function ReviewScreen()
                                         <Link href={paths.submission(row.submission.id)} className="block rounded-xl focus-visible:outline-2 focus-visible:outline-ring">
                                             <Card className="flex-row items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/50">
                                                 <span className="font-medium">{row.version.read.displayName}</span>
-                                                <span className="text-[length:var(--ui-text-sm)] text-muted-foreground">판 {row.version.read.version} · {row.publisherName ?? "개발자"}</span>
+                                                <span className="text-[length:var(--ui-text-sm)] text-muted-foreground">버전 {row.version.read.version} · {row.publisherName ?? "개발자"}</span>
                                                 <Badge className="ml-auto" variant={SUBMISSION_STATUS[row.submission.status].tone}>{SUBMISSION_STATUS[row.submission.status].label}</Badge>
                                             </Card>
                                         </Link>

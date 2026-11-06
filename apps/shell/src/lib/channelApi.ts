@@ -92,3 +92,28 @@ const Completed = Schema.Struct({ at: Schema.String, result: Schema.String });
 
 /** 스레드를 끝낸다(사람의 「완료」). 팀 코디네이터 · 코디네이터에게 알림이 간다 */
 export const completeThread = (messageId: string): Promise<Sent<typeof Completed.Type>> => send(Completed, paths.threadDoneApi(messageId), json("POST", {}));
+
+/** 채널의 계획(2026-11-06). 작업마다 한 줄이고 목록의 차례다 */
+export const PlanItem = Schema.Struct({
+    id: Schema.String,
+    title: Schema.String,
+    status: Schema.Literals(["pending", "in_progress", "completed"]),
+    activeForm: Schema.optionalKey(Schema.String),
+    ownerId: Schema.optionalKey(Schema.String),
+    threadId: Schema.optionalKey(Schema.String),
+});
+
+export type PlanItem = typeof PlanItem.Type;
+
+export const ChannelPlan = Schema.Struct({ items: Schema.Array(PlanItem), editable: Schema.Boolean });
+
+export type ChannelPlan = typeof ChannelPlan.Type;
+
+export const channelPlan = (kind: ChannelKind, id: string): Promise<Sent<ChannelPlan>> => send(ChannelPlan, paths.channelPlanApi(kind, id));
+
+export const addPlanItem = (kind: ChannelKind, id: string, title: string): Promise<Sent<ChannelPlan>> => send(ChannelPlan, paths.channelPlanApi(kind, id), json("POST", { title }));
+
+export const updatePlanItem = (kind: ChannelKind, id: string, change: { readonly id: string; readonly title?: string; readonly status?: PlanItem["status"] }): Promise<Sent<ChannelPlan>> =>
+    send(ChannelPlan, paths.channelPlanApi(kind, id), json("PATCH", change));
+
+export const removePlanItem = (kind: ChannelKind, id: string, itemId: string): Promise<Sent<ChannelPlan>> => send(ChannelPlan, paths.channelPlanApi(kind, id), json("DELETE", { id: itemId }));
