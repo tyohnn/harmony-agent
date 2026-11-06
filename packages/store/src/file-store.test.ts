@@ -33,6 +33,25 @@ describe("파일 장부", () =>
         expect(await reopened.readEvents("11111111-1111-4111-8111-111111111111")).toEqual([{ kind: "event", at: 1, event: { kind: "user.said", text: "하나" } }]);
     });
 
+    it("두 서버가 같은 폴더를 열면 한쪽이 쓴 것을 다른 쪽이 다음 부름에 읽고, 그 위에 이어 쓴다", async () =>
+    {
+        const dir = mkdtempSync(join(scratch, "shared-"));
+        const tenantId = "00000000-0000-4000-8000-0000000000bb";
+        const shell = fileStore(dir);
+        const console = fileStore(dir);
+
+        await shell.ensureTenant({ id: tenantId, name: "가" });
+        await console.savePublisher({ id: "22222222-2222-4222-8222-222222222222", userId: "33333333-3333-4333-8333-333333333333", displayName: "콘솔", now: "2026-11-06T00:00:00.000Z" });
+
+        expect(await shell.publisherOfUser("33333333-3333-4333-8333-333333333333")).toMatchObject({ displayName: "콘솔" });
+        expect(await console.listTenants()).toEqual(expect.arrayContaining([expect.objectContaining({ id: tenantId })]));
+
+        await shell.savePublisher({ id: "22222222-2222-4222-8222-222222222222", userId: "33333333-3333-4333-8333-333333333333", displayName: "창", now: "2026-11-06T01:00:00.000Z" });
+
+        expect(await console.publisherOfUser("33333333-3333-4333-8333-333333333333")).toMatchObject({ displayName: "창" });
+        expect(shell.kind).toBe("file");
+    });
+
     it("9단계까지의 장부 파일을 열면 프로젝트가 팀 없이 그대로 읽히고, 팀과 초대를 더해 쓸 수 있다", async () =>
     {
         const dir = mkdtempSync(join(scratch, "legacy-"));
