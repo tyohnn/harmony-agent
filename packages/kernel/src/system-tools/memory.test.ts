@@ -2,6 +2,8 @@ import { randomUUID } from "node:crypto";
 
 import { beforeAll, describe, expect, it } from "vitest";
 
+import { teamSlug } from "@os-playground/agents";
+
 import { ensureTenant, LOCAL_USER, localConfig } from "../config";
 import { readDriveFile } from "../drive";
 import { addTeamMember, createTeam, setTeamLead } from "../teams";
@@ -22,8 +24,8 @@ const config = localConfig({ PATH: process.env.PATH, KERNEL_MODE: "replay", KERN
 
 const cast = { lead: "", copy: "", marketing: "", secret: "", minji: "00000000-0000-4000-8000-0000000000c1" };
 
-/** 팀의 메모리 자리. 슬러그는 이름에 팀 번호의 앞 여섯 자를 붙인 것이다 */
-const root = (name: string, teamId: string): string => `/memories/team/${name}-${teamId.replace(/-/g, "").slice(0, 6)}`;
+/** 팀의 메모리 자리 */
+const root = (name: string, teamId: string): string => `/memories/team/${teamSlug(name, teamId)}`;
 
 const call = async (name: string, input: Readonly<Record<string, unknown>>, caller: ToolCaller): Promise<ToolOutcome> =>
 {
