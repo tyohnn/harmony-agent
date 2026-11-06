@@ -13,6 +13,7 @@ import { Bot, MoreHorizontal, Send } from "@os-playground/ui/icons";
 import { DetailFrame } from "@/components/config/DetailFrame";
 import { agentDetail, createAgent, saveAgent, type AgentDetail } from "@/lib/agentsApi";
 import { paths } from "@/lib/paths";
+import { ScreenPending } from "@/components/screen/ScreenPending";
 
 import { ConfigTab } from "./ConfigTab";
 import { DeploymentsTab, SessionsTab } from "./DeploymentsTab";
@@ -44,7 +45,7 @@ export function AgentDetailScreen({ params }: { readonly params: Promise<{ id: s
 
     if (detail === null)
     {
-        return null;
+        return <ScreenPending />;
     }
 
     if (detail === undefined)

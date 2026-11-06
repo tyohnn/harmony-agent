@@ -64,7 +64,7 @@ export function SubmissionScreen({ params }: { readonly params: Promise<{ id: st
 
     if (view === null)
     {
-        return null;
+        return <ScreenFrame title="제출"><div aria-busy /></ScreenFrame>;
     }
 
     if (view === undefined)

@@ -34,7 +34,7 @@ export function ReviewScreen()
 
     if (rows === null)
     {
-        return null;
+        return <ScreenFrame title="심사"><div aria-busy /></ScreenFrame>;
     }
 
     return (

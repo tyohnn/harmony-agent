@@ -21,6 +21,7 @@ import { paths } from "@/lib/paths";
 import { teamDetail, type TeamDetail } from "@/lib/teamsApi";
 import { issueView } from "@/lib/templates";
 import { teamTemplateOf, templateFromTeam, type TeamTemplateView } from "@/lib/templatesApi";
+import { ScreenPending } from "@/components/screen/ScreenPending";
 
 import { MembersTab } from "./MembersTab";
 import { OpenFromTemplateDialog } from "./OpenFromTemplateDialog";
@@ -79,7 +80,7 @@ export function TeamSettings({ params }: { readonly params: Promise<{ id: string
 
     if (detail === null)
     {
-        return null;
+        return <ScreenPending />;
     }
 
     if (detail === undefined)

@@ -12,6 +12,7 @@ import { ScreenFrame } from "@/components/screen/ScreenFrame";
 import { paths } from "@/lib/paths";
 import { json, read, send } from "@/lib/request";
 import { OpenTargetView } from "@/lib/store";
+import { ScreenPending } from "@/components/screen/ScreenPending";
 
 /**
  * 딥링크 「앱 열기」(7c-4, ChatGPT 의 `chatgpt.com/plugins/<번호>?open_in_app` 에 해당). 개발자가 제 홈의 단추에 이 주소를 건다.
@@ -55,7 +56,7 @@ export function OpenScreen({ params, searchParams }: { readonly params: Promise<
 
     if (target === null)
     {
-        return null;
+        return <ScreenPending />;
     }
 
     if (target === undefined || target.kind !== "installed")

@@ -149,7 +149,7 @@ export function ConnectorsScreen()
 
     if (profile === undefined)
     {
-        return null;
+        return <ScreenFrame title="커넥터"><div aria-busy /></ScreenFrame>;
     }
 
     return (

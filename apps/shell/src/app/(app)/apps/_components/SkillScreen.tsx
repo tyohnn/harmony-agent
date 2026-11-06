@@ -25,6 +25,7 @@ import { Textarea } from "@os-playground/ui/components/textarea";
 import { ScreenFrame } from "@/components/screen/ScreenFrame";
 import { addSkillVersion, archiveSkill, decideSkillVersion, skillDetail, type SkillDetail } from "@/lib/attachApi";
 import { paths } from "@/lib/paths";
+import { ScreenPending } from "@/components/screen/ScreenPending";
 
 /**
  * 앱 › 스킬 하나. 지금 판과 판의 목록, 새 판 올리기, 기다리는 제안을 승인하거나 거절하기, 보관.
@@ -83,7 +84,7 @@ export function SkillScreen({ params }: { readonly params: Promise<{ id: string 
 
     if (detail === null)
     {
-        return null;
+        return <ScreenPending />;
     }
 
     const current = detail.versions.find((version) => version.version === detail.current);

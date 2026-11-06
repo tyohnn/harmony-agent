@@ -17,6 +17,7 @@ import { VersionBar, type ConfigView } from "@/components/config/VersionBar";
 import { paths } from "@/lib/paths";
 import { cleanTemplate, issueView, templateLabel, type TemplateTab } from "@/lib/templates";
 import { copyTemplate, saveTemplate, templateDetail, type TemplateDetail } from "@/lib/templatesApi";
+import { ScreenPending } from "@/components/screen/ScreenPending";
 
 import { since } from "../../../agents/_components/labels";
 import { TemplateConfigTab } from "./TemplateConfigTab";
@@ -113,7 +114,7 @@ export function TemplateDetailScreen({ params }: { readonly params: Promise<{ id
 
     if (detail === null || draft === null)
     {
-        return null;
+        return <ScreenPending />;
     }
 
     const record = detail.template;

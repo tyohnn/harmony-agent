@@ -75,24 +75,29 @@ export function Dashboard({ params }: { readonly params: Promise<{ appId: string
         void read(AnalyticsView, paths.appAnalyticsApi(appId, days)).then((found) => setData(found ?? null));
     }, [appId, days]);
 
+    // ⚠ 기간 단추는 값과 상관없이 먼저 선다. 값을 기다리는 동안 화면 전체를 비우지 않는다
+    const periods = (
+        <div role="group" aria-label="기간" className="flex items-center gap-1">
+            {PERIODS.map((period) => (
+                <Button key={period} size="sm" variant={period === days ? "secondary" : "ghost"} aria-pressed={period === days} onClick={() => setDays(period)}>{period}일</Button>
+            ))}
+            {data === undefined || data === null ? null : <span className="ml-auto text-[length:var(--ui-text-xs)] text-muted-foreground">{data.window.from} ~ {data.window.to} · UTC</span>}
+        </div>
+    );
+
     if (data === undefined)
     {
-        return null;
+        return <div className="flex flex-col gap-4" data-slot="dashboard" aria-busy>{periods}</div>;
     }
 
     if (data === null)
     {
-        return <p role="alert" className="text-destructive">애널리틱스를 읽지 못했어요. 새로고침해 주세요.</p>;
+        return <div className="flex flex-col gap-4" data-slot="dashboard">{periods}<p role="alert" className="text-destructive">애널리틱스를 읽지 못했어요. 새로고침해 주세요.</p></div>;
     }
 
     return (
         <div className="flex flex-col gap-4" data-slot="dashboard">
-            <div role="group" aria-label="기간" className="flex items-center gap-1">
-                {PERIODS.map((period) => (
-                    <Button key={period} size="sm" variant={period === days ? "secondary" : "ghost"} aria-pressed={period === days} onClick={() => setDays(period)}>{period}일</Button>
-                ))}
-                <span className="ml-auto text-[length:var(--ui-text-xs)] text-muted-foreground">{data.window.from} ~ {data.window.to} · UTC</span>
-            </div>
+            {periods}
             {data.listed ? null : <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">아직 스토어에 게시하지 않았어요. 게시하면 설치한 조직의 쓰임새를 볼 수 있어요.</p>}
             <StatGrid columns={4}>
                 <StatCard label="설치한 조직" value={number(data.installs.total)} />
