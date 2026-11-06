@@ -61,8 +61,9 @@ jobs:
 
       # 러너에 깔린 Postgres 16 으로 도커 없이 띄우고 마이그레이션을 붓는다(로컬과 같은 스크립트).
       # ⚠ plain Postgres 컨테이너로 바꾸지 말 것. 스크립트가 Supabase 의 롤과 스키마를 흉내 내는 stub 을 먼저 붓는다
+      # ⚠ 클러스터는 작업 폴더 밖에 둔다. 러너의 홈은 750 이라 postgres 사용자가 `.sessions/pg` 에 닿지 못한다
       - name: 로컬 Postgres
-        run: sudo scripts/db-local.sh
+        run: sudo PG_DATA="$RUNNER_TEMP/pg" scripts/db-local.sh
 
       # `--summarize` 는 이번 실행이 쓴 작업 해시를 남긴다. 마지막 정리 단계가 그것을 읽는다
       - run: npx turbo typecheck --summarize --cache-dir=.turbo/cache
