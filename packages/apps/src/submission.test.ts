@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { BundleRead } from "./bundle";
-import { addedPermissions, approveTools, checksPass, firstReview, move, needsReviewer, readReviewInfo, skillFindings, submissionChecks } from "./submission";
+import { addedPermissions, approveTools, checksPass, firstReview, isReviewerOf, move, needsReviewer, readReviewInfo, reviewerList, skillFindings, submissionChecks } from "./submission";
 
 /**
  * 제출 · 심사 · 게시(7c-3)의 규칙.
@@ -125,5 +125,39 @@ describe("보일 도구", () =>
     it("다시 스캔에서 검사를 지난 새 도구는 더하고, 걸린 새 도구는 보류하며, 서버에서 빠진 도구는 뺀다", () =>
     {
         expect(approveTools(["list", "gone"], [{ name: "list" }, { name: "add" }, { name: "wipe" }], new Set(["wipe", "list"]))).toEqual({ approved: ["list", "add"], held: ["wipe"] });
+    });
+});
+
+describe("심사자", () =>
+{
+    const owner = { userId: "user_owner", role: "owner" };
+    const member = { userId: "user_member", role: "member" };
+
+    it("명부가 있으면 명부에 적힌 사람만 심사자다", () =>
+    {
+        expect(isReviewerOf(member, ["user_member"], true)).toBe(true);
+        expect(isReviewerOf(owner, ["user_member"], false)).toBe(false);
+    });
+
+    it("명부가 비었으면 운영이 아닐 때 소유자만 심사자다", () =>
+    {
+        expect(isReviewerOf(owner, [], false)).toBe(true);
+        expect(isReviewerOf(member, [], false)).toBe(false);
+    });
+
+    it("운영에서 명부가 비면 소유자도 심사하지 못한다", () =>
+    {
+        expect(isReviewerOf(owner, [], true)).toBe(false);
+    });
+
+    it("사람이 아닌 부름은 심사자가 아니다", () =>
+    {
+        expect(isReviewerOf(undefined, ["user_owner"], false)).toBe(false);
+    });
+
+    it("명부는 쉼표로 나누고 빈칸을 걷는다", () =>
+    {
+        expect(reviewerList(" user_a, ,user_b ")).toEqual(["user_a", "user_b"]);
+        expect(reviewerList(undefined)).toEqual([]);
     });
 });
