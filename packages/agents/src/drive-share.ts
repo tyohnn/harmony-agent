@@ -1,7 +1,7 @@
 import { Schema } from "effect";
 
 import { audienceSeesSpace } from "./audience";
-import { audienceCoversSpace } from "./audience-write";
+import { audienceCoversSpace, type WriteVerdict } from "./audience-write";
 import { canRead, canWrite, sameScope, type DriveEntry, type SpaceScope } from "./drive";
 import { type Actor, type Roster } from "./team";
 import { type Audience } from "./visibility";
@@ -103,6 +103,25 @@ export const canEditFile = (roster: Roster, actor: Actor, file: FilePlacement, a
  */
 export const audienceCoversFile = (audience: Audience, file: FilePlacement, roster: Roster): boolean =>
     [file.owner, ...file.shares.map((share) => share.target)].every((space) => audienceCoversSpace(audience, space, roster));
+
+/**
+ * 그 파일을 고치려 할 때 어떻게 하는가(DM 에서 더 넓은 자리에 쓰기, 2026-11-06). 공간의 `spaceWriteVerdict` 를 파일로 넓힌 것이다.
+ *
+ * - `covered`: 파일을 보는 공간이 모두 지금 대화 안이다.
+ * - `ask`: DM 의 대화이고 DM 을 연 사람이 그 파일을 고칠 수 있다(주인 공간에 쓰거나 고치기로 공유받은 공간에 쓴다). 그 사람에게 묻는다.
+ * - `wider`: 묻지 않고 거절한다. 비공개 채널의 대화이거나, DM 을 연 사람도 그 파일을 고칠 수 없다.
+ *
+ * ⚠ 공유하지 않은 파일이면 `spaceWriteVerdict` 와 같은 답이다.
+ */
+export const fileWriteVerdict = (audience: Audience, file: FilePlacement, roster: Roster): WriteVerdict =>
+{
+    if (audienceCoversFile(audience, file, roster))
+    {
+        return "covered";
+    }
+
+    return audience.kind === "person" && canEditFile(roster, { type: "user", userId: audience.userId }, file) ? "ask" : "wider";
+};
 
 /** 그 공간에 둔 파일의 공유를 만들고 바꾸고 거둘 수 있는가. 주인 공간에 쓸 수 있는 사람이다. 에이전트는 늘 아니다 */
 export const canManageShares = (roster: Roster, actor: Actor, owner: SpaceScope): boolean => actor.type === "user" && canWrite(roster, actor, owner);

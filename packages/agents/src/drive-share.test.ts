@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { canRead, type SpaceScope } from "./drive";
-import { audienceCoversFile, canEditFile, canManageShares, canReadFile, liveShares, shareVerdict, type FilePlacement } from "./drive-share";
+import { audienceCoversFile, canEditFile, canManageShares, canReadFile, fileWriteVerdict, liveShares, shareVerdict, type FilePlacement } from "./drive-share";
 import type { Actor, Roster, Team } from "./team";
 import type { Audience } from "./visibility";
 
@@ -129,6 +129,18 @@ describe("공유한 파일의 읽기와 고치기", () =>
         expect(audienceCoversFile(inDesign, shared, roster)).toBe(false);
         expect(audienceCoversFile(inSquare, editable, roster)).toBe(true);
         expect(audienceCoversFile({ kind: "person", userId: "민지" }, editable, roster)).toBe(false);
+    });
+});
+
+describe("DM 에서 공유한 파일을 고치기(2026-11-06 의 묻는 길)", () =>
+{
+    it("파일을 보는 공간이 모두 지금 대화 안이면 묻지 않고, DM 을 연 사람이 그 파일을 고칠 수 있으면 묻고, 아니면 거절한다. 비공개 채널의 대화는 묻지 않는다", () =>
+    {
+        expect(fileWriteVerdict({ kind: "channel", channel: { kind: "project", projectId: "square" } }, editable, roster)).toBe("covered");
+        expect(fileWriteVerdict({ kind: "person", userId: "민지" }, editable, roster)).toBe("ask");
+        expect(fileWriteVerdict({ kind: "person", userId: "민지" }, shared, roster)).toBe("wider");
+        expect(fileWriteVerdict({ kind: "person", userId: "하린" }, editable, roster)).toBe("wider");
+        expect(fileWriteVerdict({ kind: "channel", channel: { kind: "team", teamId: "design" } }, shared, roster)).toBe("wider");
     });
 });
 
