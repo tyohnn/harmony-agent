@@ -1,5 +1,6 @@
 import {
     CHANNEL_INDEX_TOKENS,
+    isMemoryFile,
     isMemoryPath,
     MEMORY_INDEX,
     MEMORY_INDEX_BYTES,
@@ -8,8 +9,11 @@ import {
     memoryPlaces,
     resolveMemoryPath,
     roughTokens,
+    searchMemory,
     toolPathOf,
+    touchedMeta,
     type MemoryPlace,
+    type SearchDocument,
 } from "@os-playground/agents";
 import { Schema } from "effect";
 
@@ -249,6 +253,12 @@ export const memoryView = defineTool({
                     return fail(NO_FILE);
                 }
 
+                // ⚠ 실제로 연 것만 읽은 때를 올린다(2026-11-06). 목록에 실리거나 검색에 걸린 것으로는 오르지 않는다. 적지 못해도 읽기는 끝난 것이다
+                if (isMemoryFile(resolved.path))
+                {
+                    await config.store.setDriveFileMeta(config.tenantId, file.spaceId, resolved.path, file.version, touchedMeta(file.meta, new Date().toISOString())).catch(() => false);
+                }
+
                 const [first, last] = input.view_range ?? [];
                 const lines = file.content.split("\n");
                 const content = first === undefined ? file.content : lines.slice(Math.max(first, 1) - 1, last === undefined || last < 0 ? undefined : last).join("\n");
@@ -404,4 +414,45 @@ export const memoryRename = defineTool({
     },
 });
 
-export const MEMORY_TOOLS: ReadonlyArray<SystemTool> = [memoryView, memoryCreate, memoryStrReplace, memoryInsert, memoryDelete, memoryRename];
+/** 검색이 자리 하나에서 읽는 메모리 파일의 상한 */
+const SEARCH_FILES = 60;
+
+export const memorySearch = defineTool({
+    name: "memory.search",
+    description: "이 대화의 메모리 자리들에서 낱말로 메모리 파일을 찾는다. 이름 · 설명 · 본문에 걸린 정도로 차례를 정하고, 경로 · 이름 · 처음 걸린 줄을 돌려준다. 본문은 memory_view 로 연다.",
+    input: Schema.Struct({
+        query: Schema.String.check(Schema.isMinLength(1)).annotate({ description: "찾을 낱말들. 빈칸으로 나눈다" }),
+        limit: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(1), Schema.isLessThanOrEqualTo(20)).annotate({ description: "돌려줄 수(1~20, 기본 10)" })),
+    }),
+    access: "deployment",
+    readOnly: true,
+    run: async (input, caller, config) =>
+    {
+        const places = await placesOf(caller, config);
+        const found = await Promise.all(places.map(async (place) =>
+        {
+            const entries = ((await listSpace(place.space, bySession(caller), config)) ?? []).filter((entry) => entry.shared === undefined && isMemoryFile(entry.path)).slice(0, SEARCH_FILES);
+            const documents = await Promise.all(entries.map(async (entry): Promise<SearchDocument | undefined> =>
+            {
+                const read = await readDriveFile(place.space, entry.path, bySession(caller), config);
+
+                return read === undefined || read.content === null ? undefined : { path: toolPathOf(place, entry.path), content: read.content, ...(entry.meta === undefined ? {} : { meta: entry.meta }) };
+            }));
+
+            return documents.filter((document) => document !== undefined);
+        }));
+        const documents = found.flat();
+        const hits = searchMemory(documents, input.query, input.limit ?? 10);
+
+        return ok({
+            hits: hits.map((hit) =>
+            {
+                const meta = documents.find((document) => document.path === hit.path)?.meta;
+
+                return { path: hit.path, ...(meta?.name === undefined ? {} : { name: meta.name }), line: hit.line, score: hit.score };
+            }),
+        });
+    },
+});
+
+export const MEMORY_TOOLS: ReadonlyArray<SystemTool> = [memoryView, memorySearch, memoryCreate, memoryStrReplace, memoryInsert, memoryDelete, memoryRename];

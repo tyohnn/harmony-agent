@@ -80,10 +80,11 @@ beforeAll(async () =>
 
 describe("메모리 도구 묶음", () =>
 {
-    it("명령마다 도구가 하나이고 묻지 않는 것은 view 뿐이다", () =>
+    it("명령마다 도구가 하나이고 묻지 않는 것은 view 와 search 뿐이다", () =>
     {
         expect(MEMORY_TOOLS.map((tool) => [tool.name, tool.readOnly, tool.access])).toEqual([
             ["memory.view", true, "deployment"],
+            ["memory.search", true, "deployment"],
             ["memory.create", false, "deployment"],
             ["memory.str_replace", false, "deployment"],
             ["memory.insert", false, "deployment"],

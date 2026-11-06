@@ -74,6 +74,7 @@ describe("os 서버", () =>
             ["coordinator_send", false, false],
             ["thread_done", false, false],
             ["memory_view", true, false],
+            ["memory_search", true, false],
             ["memory_create", false, false],
             ["memory_str_replace", false, false],
             ["memory_insert", false, false],

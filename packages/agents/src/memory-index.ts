@@ -177,9 +177,11 @@ export const searchMemory = (documents: ReadonlyArray<SearchDocument>, query: st
         {
             const name = (document.meta?.name ?? "").toLowerCase();
             const description = (document.meta?.description ?? "").toLowerCase();
-            const body = document.content.toLowerCase();
+            // ⚠ frontmatter 는 이름 · 설명으로 이미 쟀다. 본문과 걸린 줄은 그 뒤에서 찾는다
+            const text = document.content.replace(/^\uFEFF?---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/, "");
+            const body = text.toLowerCase();
             const score = terms.reduce((sum, term) => sum + (name.includes(term) ? 3 : 0) + (description.includes(term) ? 2 : 0) + Math.min(count(body, term), 5), 0);
-            const line = document.content.split("\n").find((each) => terms.some((term) => each.toLowerCase().includes(term))) ?? "";
+            const line = text.split("\n").find((each) => terms.some((term) => each.toLowerCase().includes(term))) ?? "";
 
             return { path: document.path, score, line: line.trim().slice(0, 200) };
         })
