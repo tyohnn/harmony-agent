@@ -15,7 +15,7 @@ import { defineTool, type SystemTool, type ToolOutcome } from "./registry";
  * - `inbox.report`: 9단계의 받은편지함(`../inbox.ts` 의 `postToInbox`)에 글 하나를 올린다. 보낸 이는 그 세션과 그 세션을 연 배포이고,
  *   그 세션이 선 채널 · 스레드를 함께 싣는다.
  *
- * ⚠ **코디네이터(팀장 · 프로젝트의 코디네이터)만 받는다.** 팀원은 스레드에 답하고, 사람이 알아야 할 것은 `coordinator.send` 로 코디네이터에게 전한다
+ * ⚠ **코디네이터(팀 코디네이터 · 프로젝트의 코디네이터)만 받는다.** 팀원은 스레드에 답하고, 사람이 알아야 할 것은 `coordinator.send` 로 코디네이터에게 전한다
  *    (10c-4). 코디네이터가 그 말과 하루의 일지를 모아 사람에게 올리는 문 하나라서 받은편지함이 팀원마다의 보고로 덮이지 않는다. 그 세션이
  *    선 채널이 있으면 그 채널의 코디네이터인지를, 없으면 어느 채널이든 코디네이터인지를 부를 때마다 다시 판정한다.
  * ⚠ **채널 · 스레드는 입력으로 받지 않는다.** 커널이 세션의 기록과 그 세션을 연 실행에서 찾는다(`channelOfSession`). 그래서 모델이
@@ -30,8 +30,9 @@ const fail = (message: string): ToolOutcome => ({ ok: false, message });
 
 const count = (value: number): string => value.toLocaleString("en-US");
 
-// ⚠ 거절 글은 모델이 거의 그대로 사람에게 옮기는 화면 글이라 채널의 역할 이름(팀 채널은 팀장, 프로젝트 채널은 코디네이터)을 쓴다
-const NOT_COORDINATOR = "받은편지함 보고는 팀장이나 코디네이터만 할 수 있어요. 결과는 스레드에 답해 주세요.";
+// ⚠ 거절 글은 모델이 거의 그대로 사람에게 옮기는 화면 글이라 채널의 역할 이름(팀 채널은 팀 코디네이터, 프로젝트 채널은 코디네이터)을 쓴다.
+//    어느 채널인지 모를 때는 두 역할을 함께 「코디네이터」라고 부른다
+const NOT_COORDINATOR = "받은편지함 보고는 코디네이터만 할 수 있어요. 결과는 스레드에 답해 주세요.";
 
 /** 다른 이가 코디네이터인 채널에서 부르면 위로 흘러가는 길을 알린다 */
 const notHere = (scope: ChannelScope, coordinator: string | undefined): string =>

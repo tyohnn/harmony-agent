@@ -1,4 +1,4 @@
-import { audienceSeesChannel, CHANNEL_MESSAGE_LIMIT, channelOfKey, channelWriteVerdict, RELAY_LIMIT, sameChannel, type ChannelMessage, type ChannelScope, type WriteVerdict } from "@os-playground/agents";
+import { audienceSeesChannel, CHANNEL_MESSAGE_LIMIT, channelOfKey, channelRole, channelWriteVerdict, RELAY_LIMIT, sameChannel, type ChannelMessage, type ChannelScope, type WriteVerdict } from "@os-playground/agents";
 import { Schema } from "effect";
 
 import { rangeOfSession } from "../access";
@@ -49,13 +49,22 @@ export const NO_CHANNEL = "그 채널을 찾지 못했어요. 없는 채널이�
 export const NO_THREAD = "그 스레드를 찾지 못했어요. channel_read 로 채널 본문을 읽어 메시지 번호를 확인해 주세요.";
 /**
  * 거절 글이 코디네이터를 부르는 이름. 거절 글은 모델이 거의 그대로 사람에게 옮기는 화면 글이라 채널의 역할 이름을 쓴다.
- * 팀 채널은 팀장, 프로젝트 채널은 코디네이터다(2026-11-06 에 「진행 담당」에서 바꿨다).
+ * 팀 채널은 팀 코디네이터, 프로젝트 채널은 코디네이터다(2026-11-06 에 「진행 담당」 · 「팀장」에서 바꿨다, 도메인의 `channelRole`).
  */
-export const roleOf = (scope: ChannelScope): string => (scope.kind === "team" ? "팀장" : "코디네이터");
+export const roleOf = (scope: ChannelScope): string => channelRole(scope.kind);
 
-/** 역할 이름에 받침에 맞는 조사를 붙인다. 팀장은 받침이 있고 코디네이터는 없다 */
+/**
+ * 역할 이름에 받침에 맞는 조사를 붙인다. 「이」 자리에는 「이 · 가」, 「은」 자리에는 「은 · 는」 가운데 맞는 것이 선다.
+ * 지금의 두 이름(팀 코디네이터 · 코디네이터)은 받침이 없어 「가」 · 「는」이다.
+ */
 export const roleWith = (scope: ChannelScope, particle: "이" | "은"): string =>
-    scope.kind === "team" ? `팀장${particle}` : `코디네이터${particle === "이" ? "가" : "는"}`;
+{
+    const role = roleOf(scope);
+    const last = role.charCodeAt(role.length - 1);
+    const batchim = last >= 0xac00 && last <= 0xd7a3 && (last - 0xac00) % 28 !== 0;
+
+    return particle === "이" ? `${role}${batchim ? "이" : "가"}` : `${role}${batchim ? "은" : "는"}`;
+};
 
 /** 그 채널의 코디네이터가 아닌 배포가 코디네이터의 도구를 부르면 */
 export const notCoordinator = (scope: ChannelScope): string => `이 채널의 ${roleOf(scope)}만 쓸 수 있는 도구예요.`;

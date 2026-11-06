@@ -20,7 +20,7 @@ import { defineTool, type SystemTool } from "./registry";
  */
 export const threadDone = defineTool({
     name: "thread.done",
-    description: `채널 스레드에서 맡은 일을 마쳤을 때 결과 한두 줄로 이 스레드를 끝낸다. 스레드에 「완료했어요: 결과」가 서고, 이 차례가 끝나면 그 채널의 코디네이터(팀 채널은 팀장, 프로젝트 채널은 프로젝트의 코디네이터)에게 결과와 이 차례의 마지막 답이 알림으로 간다. 사람에게 되묻거나 아직 하는 중이면 부르지 않는다. 끝낸 스레드에 사람이 다시 말을 남기면 다시 열린다. 결과는 ${THREAD_RESULT_LIMIT}자까지다.`,
+    description: `채널 스레드에서 맡은 일을 마쳤을 때 결과 한두 줄로 이 스레드를 끝낸다. 스레드에 「완료했어요: 결과」가 서고, 이 차례가 끝나면 그 채널의 코디네이터(팀 채널은 팀 코디네이터, 프로젝트 채널은 프로젝트의 코디네이터)에게 결과와 이 차례의 마지막 답이 알림으로 간다. 사람에게 되묻거나 아직 하는 중이면 부르지 않는다. 끝낸 스레드에 사람이 다시 말을 남기면 다시 열린다. 결과는 ${THREAD_RESULT_LIMIT}자까지다.`,
     input: Schema.Struct({
         result: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(THREAD_RESULT_LIMIT)).annotate({ description: "결과 한두 줄. 무엇을 마쳤고 결과물이 어디 있는지 적는다" }),
     }),

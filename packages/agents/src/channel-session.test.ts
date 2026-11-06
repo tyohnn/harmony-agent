@@ -22,7 +22,7 @@ describe("채널 세션의 이름", () =>
 {
     it("채널 이름과 그 채널의 역할 이름이다. 팀 채널은 팀장, 프로젝트 채널은 코디네이터이고 날짜를 넣지 않는다", () =>
     {
-        expect([channelSessionName("마케팅", "team"), channelSessionName("가을 캠페인", "project")]).toEqual(["마케팅 · 팀장", "가을 캠페인 · 코디네이터"]);
+        expect([channelSessionName("마케팅", "team"), channelSessionName("가을 캠페인", "project")]).toEqual(["마케팅 · 팀 코디네이터", "가을 캠페인 · 코디네이터"]);
     });
 });
 

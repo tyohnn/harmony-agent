@@ -107,12 +107,13 @@ afterAll(() => temp.cleanup());
 
 describe("거절 글의 역할 이름", () =>
 {
-    it("팀 채널은 팀장, 프로젝트 채널은 코디네이터로 부르고 받침에 맞는 조사를 붙인다", () =>
+    it("팀 채널은 팀 코디네이터, 프로젝트 채널은 코디네이터로 부르고 받침에 맞는 조사를 붙인다", () =>
     {
         const team = { kind: "team", teamId: "t" } as const;
         const project = { kind: "project", projectId: "p" } as const;
 
-        expect([roleWith(team, "이"), roleWith(team, "은"), roleWith(project, "이"), roleWith(project, "은")]).toEqual(["팀장이", "팀장은", "코디네이터가", "코디네이터는"]);
+        expect([roleWith(team, "이"), roleWith(team, "은"), roleWith(project, "이"), roleWith(project, "은")]).toEqual(["팀 코디네이터가", "팀 코디네이터는", "코디네이터가", "코디네이터는"]);
+        expect(notCoordinator(team)).toBe("이 채널의 팀 코디네이터만 쓸 수 있는 도구예요.");
         expect(notCoordinator(project)).toBe("이 채널의 코디네이터만 쓸 수 있는 도구예요.");
     });
 });
@@ -222,11 +223,11 @@ describe("스레드 열기(코디네이터)", () =>
         expect((await config.store.getSession(config.tenantId, String(data(opened).sessionId)))?.header.prompt).toBe("가을 캠페인 카피를 세 줄로 써 줘");
     });
 
-    it("코디네이터가 아닌 구성원 · 맡지 않은 채널 · 없는 구성원 · 자기 자신은 거절하고 고칠 길을 알린다. 거절 글은 「코디네이터」 대신 역할 이름(팀장)으로 부른다", async () =>
+    it("코디네이터가 아닌 구성원 · 맡지 않은 채널 · 없는 구성원 · 자기 자신은 거절하고 고칠 길을 알린다. 거절 글은 「코디네이터」 대신 역할 이름(팀 코디네이터)으로 부른다", async () =>
     {
         const brief = { title: "일", brief: "해 줘" };
 
-        expect(await call("thread.open", { channel: channels.team, member: "조사", ...brief }, await as(cast.copy))).toEqual({ ok: false, message: "이 채널의 팀장만 쓸 수 있는 도구예요." });
+        expect(await call("thread.open", { channel: channels.team, member: "조사", ...brief }, await as(cast.copy))).toEqual({ ok: false, message: "이 채널의 팀 코디네이터만 쓸 수 있는 도구예요." });
         expect(await call("thread.open", { channel: channels.sales, member: "영업팀장", ...brief }, await as(cast.lead))).toEqual({ ok: false, message: expect.stringContaining("찾지 못했어요") });
         expect(await call("thread.open", { channel: channels.team, member: "디자이너", ...brief }, await as(cast.lead))).toEqual({ ok: false, message: expect.stringContaining("팀장 · 카피 · 조사") });
         expect(await call("thread.open", { channel: channels.team, member: "팀장", ...brief }, await as(cast.lead))).toEqual({ ok: false, message: expect.stringContaining("자기에게는") });

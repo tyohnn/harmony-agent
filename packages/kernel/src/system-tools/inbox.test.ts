@@ -173,8 +173,8 @@ describe("받은편지함 보고(코디네이터)", () =>
     {
         const before = (await listInbox(config)).length;
 
-        expect(await report({ title: "몰래 보고" }, { sessionId: await sessionInLedger(config, cast.outsider), instanceId: cast.outsider })).toEqual({ ok: false, message: "받은편지함 보고는 팀장이나 코디네이터만 할 수 있어요. 결과는 스레드에 답해 주세요." });
-        expect(await report({ title: "팀원의 보고" }, { sessionId: (await threadSession(channelOf(scopes.team), cast.copy)).sessionId, instanceId: cast.copy })).toEqual({ ok: false, message: expect.stringMatching(/^이 채널의 팀장은 .+ 님이에요\. 결과는 스레드에 답하고, 사람이 알아야 할 것은 coordinator_send 로 팀장에게 전해 주세요\.$/) });
+        expect(await report({ title: "몰래 보고" }, { sessionId: await sessionInLedger(config, cast.outsider), instanceId: cast.outsider })).toEqual({ ok: false, message: "받은편지함 보고는 코디네이터만 할 수 있어요. 결과는 스레드에 답해 주세요." });
+        expect(await report({ title: "팀원의 보고" }, { sessionId: (await threadSession(channelOf(scopes.team), cast.copy)).sessionId, instanceId: cast.copy })).toEqual({ ok: false, message: expect.stringMatching(/^이 채널의 팀 코디네이터는 .+ 님이에요\. 결과는 스레드에 답하고, 사람이 알아야 할 것은 coordinator_send 로 팀 코디네이터에게 전해 주세요\.$/) });
         expect(await listInbox(config)).toHaveLength(before);
     });
 

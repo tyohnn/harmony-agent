@@ -107,7 +107,7 @@ afterAll(() => temp.cleanup());
 
 describe("코디네이터의 채널 세션", () =>
 {
-    it("채널 세션이 없으면 코디네이터의 배포로 새로 열고, 머리에 날짜 없이 채널을, 제목에 「채널 이름 · 팀장」을 적는다. 스레드가 아니고, 사람이 보내도 연 사람이 없는 시스템의 세션이다. 배포의 세션이라 머리에 그 컴퓨터가 뜬 환경과 설정의 지문도 적는다", async () =>
+    it("채널 세션이 없으면 코디네이터의 배포로 새로 열고, 머리에 날짜 없이 채널을, 제목에 「채널 이름 · 팀 코디네이터」를 적는다. 스레드가 아니고, 사람이 보내도 연 사람이 없는 시스템의 세션이다. 배포의 세션이라 머리에 그 컴퓨터가 뜬 환경과 설정의 지문도 적는다", async () =>
     {
         const info = infoOf(channels.marketing);
         const sent = await sendToChannel(info, { text: "근거 자료가 필요해요", relay: relay(1) }, config);
@@ -116,7 +116,7 @@ describe("코디네이터의 채널 세션", () =>
 
         expect(sent.kind).toBe("started");
         expect(config.principal.kind).toBe("person");
-        expect(record).toMatchObject({ instanceId: cast.lead, title: "마케팅 · 팀장", header: { channel: { key: info.key } } });
+        expect(record).toMatchObject({ instanceId: cast.lead, title: "마케팅 · 팀 코디네이터", header: { channel: { key: info.key } } });
         expect(record?.header.channel).not.toHaveProperty("day");
         expect(record?.threadId).toBeUndefined();
         expect(record?.openedBy).toBeUndefined();
