@@ -3,9 +3,9 @@ import { describe, expect, it } from "vitest";
 import type { RecordingEntry, RecordingHeader } from "@os-playground/session";
 
 import { appAccessContract } from "./contract-app-access";
-import { attachmentContract } from "./contract-attachments";
 import { appCredentialContract } from "./contract-app-credentials";
 import { appInstallationContract } from "./contract-app-installations";
+import { attachmentContract } from "./contract-attachments";
 import { captureContract } from "./contract-captures";
 import { linkPreferenceContract } from "./contract-link-preferences";
 import { appEvalContract } from "./contract-app-evals";

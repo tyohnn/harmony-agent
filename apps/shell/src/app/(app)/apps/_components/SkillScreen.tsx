@@ -61,7 +61,7 @@ export function SkillScreen({ params }: { readonly params: Promise<{ id: string 
 
             if (!sent.ok)
             {
-                setProblem(sent.error ?? "다시 해 주세요.");
+                setProblem(sent.error ?? "저장하지 못했어요. 잠시 뒤에 다시 해 주세요.");
             }
             else
             {
@@ -114,8 +114,8 @@ export function SkillScreen({ params }: { readonly params: Promise<{ id: string 
                                 {version.status === "proposed" && !detail.archived
                                     ? (
                                         <div className="ml-auto flex gap-1">
-                                            <Button size="sm" disabled={busy} aria-label={`v${version.version} 승인`} onClick={() => run(() => decideSkillVersion(id, version.version, "approved"))}>승인</Button>
-                                            <Button size="sm" variant="outline" disabled={busy} aria-label={`v${version.version} 거절`} onClick={() => run(() => decideSkillVersion(id, version.version, "rejected"))}>거절</Button>
+                                            <Button size="sm" disabled={busy} aria-label={`${version.version}판 승인`} onClick={() => run(() => decideSkillVersion(id, version.version, "approved"))}>승인</Button>
+                                            <Button size="sm" variant="outline" disabled={busy} aria-label={`${version.version}판 거절`} onClick={() => run(() => decideSkillVersion(id, version.version, "rejected"))}>거절</Button>
                                         </div>
                                     )
                                     : null}
