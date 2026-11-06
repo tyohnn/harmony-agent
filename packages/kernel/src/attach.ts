@@ -23,8 +23,7 @@ import { ensureTenant, personOf, type KernelConfig } from "./config";
  * 배포에 붙이고 떼며, 세션이 싣는 것의 합을 셈한다. 판정은 도메인(`attachVerdict` · `itemVerdict`)이 하고 여기는 명부와 장부를 읽어 넘긴 뒤 지난 것만 적는다.
  *
  * ⚠ **사람만 붙이고 뗀다.** 사람 없이 도는 길(일정 · 웹훅 · 시스템)과 에이전트는 붙이지 못한다.
- * ⚠ **`loadedForSeat` 는 아직 세션 차례에 이어지지 않았다.** 지금의 차례는 설치한 앱을 모두 싣는다(`turns.ts`). 붙이기로 바꾸는 배선은 링크 열기의 작업이
- *    같은 자리를 고친 뒤에 잇는다.
+ * ⚠ **`loadedForSeat` 는 `attach-seat.ts` 의 `seatLoad` 가 세션 차례에 잇는다**(`turns.ts`). 배포 없는 세션은 붙은 것을 보지 않는다.
  */
 export type AttachOutcome =
     | { readonly ok: true; readonly attachment: Attachment }
