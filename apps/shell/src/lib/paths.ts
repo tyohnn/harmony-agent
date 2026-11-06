@@ -27,8 +27,10 @@ export const paths = {
     home: (): string => "/sessions",
     /** 로그인. 들어간 뒤 돌아갈 곳(`next`)은 이 창 안의 경로만 받는다(`safeNext`) */
     login: (next?: string): string => (next === undefined ? "/login" : `/login?next=${enc(next)}`),
-    /** 어느 조직의 구성원도 아닐 때 */
-    noAccess: (): string => "/no-access",
+    /** 온보딩. 들어왔지만 어느 조직의 구성원도 아닐 때 이름과 첫 조직을 받는다 */
+    welcome: (): string => "/welcome",
+    /** 온보딩이 이름을 미리 채우는 사람(이름 · 이메일) */
+    mePersonApi: (): string => "/api/me/person",
     /** 어느 인증 어댑터인지와 로컬 어댑터의 시드 계정 */
     authApi: (): string => "/api/auth",
     loginApi: (): string => "/api/auth/login",

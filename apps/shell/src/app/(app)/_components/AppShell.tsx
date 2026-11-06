@@ -25,7 +25,7 @@ import { SideNav } from "./SideNav";
  *    블록이나 ui 의 사이드바가 그 이름을 바꾸면 레일이 다시 덮이므로 함께 맞춘다.
  * ⚠ 사이드바 머리의 브랜드는 지금 조직의 이름이다(Slack 의 작업 공간 이름). 계정 자리는 Console 처럼 얼굴 · 이름 · 조직 · ▾ 이고,
  *    펼치면 속한 조직들과 「구성원」(12c) · 「로그아웃」이 선다.
- * ⚠ **들어온 사람과 조직은 셸이 한 번 읽는다(`/api/me`).** 세션이 없으면 로그인으로, 어느 조직의 구성원도 아니면 `/no-access` 로 보낸다.
+ * ⚠ **들어온 사람과 조직은 셸이 한 번 읽는다(`/api/me`).** 세션이 없으면 로그인으로, 어느 조직의 구성원도 아니면 온보딩(`/welcome`)으로 보낸다.
  *    서버의 관문(`Gate`)과 프록시가 먼저 보내지만, 화면을 연 채로 세션이 끝나면 여기서 잡는다.
  * ⚠ 레일은 지금 주소로 배지를 다시 세므로 `<Suspense>` 안에 둔다. 기다리는 동안에는 배지 없는 같은 레일이 선다.
  * ⚠ 토스트는 셸이 한 번 깔아 둔다(`Toaster`). 화면은 `@os-playground/ui/components/toast` 의 `toast.add()` 로 띄운다.
@@ -101,7 +101,7 @@ export function AppShell({ children }: { readonly children: ReactNode })
                     window.location.assign(paths.login(`${window.location.pathname}${window.location.search}`));
                     break;
                 case "no-access":
-                    window.location.assign(paths.noAccess());
+                    window.location.assign(paths.welcome());
                     break;
                 case "failed":
                     break;

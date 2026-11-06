@@ -1,10 +1,9 @@
-import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 
-import { NoAccess } from "./NoAccess";
+import { paths } from "@/lib/paths";
 
-export const metadata: Metadata = { title: "속한 조직이 없어요" };
-
-export default function NoAccessPage()
+/** 예전 주소. 어느 조직의 구성원도 아닌 사람의 자리는 온보딩(`/welcome`)으로 옮겼다 */
+export default function NoAccessPage(): never
 {
-    return <NoAccess />;
+    redirect(paths.welcome());
 }

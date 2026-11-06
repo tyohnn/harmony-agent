@@ -38,7 +38,15 @@ const Ok = Schema.Struct({ ok: Schema.Boolean });
 
 const Moved = Schema.Struct({ id: Schema.String });
 
-export const createOrg = async (name: string): Promise<Sent<{ readonly id: string }>> => send(Moved, paths.orgsApi(), json("POST", { name }));
+export const createOrg = async (name: string, ownerName?: string): Promise<Sent<{ readonly id: string }>> =>
+    send(Moved, paths.orgsApi(), json("POST", ownerName === undefined ? { name } : { name, ownerName }));
+
+const Person = Schema.Struct({ name: Schema.String, email: Schema.NullOr(Schema.String) });
+
+export type Person = typeof Person.Type;
+
+/** 들어온 사람. 온보딩이 이름 칸을 미리 채운다 */
+export const fetchPerson = async (): Promise<Sent<Person>> => send(Person, paths.mePersonApi());
 
 export const fetchMembers = async (): Promise<Sent<MembersPage>> => send(MembersPage, paths.orgMembersApi());
 
