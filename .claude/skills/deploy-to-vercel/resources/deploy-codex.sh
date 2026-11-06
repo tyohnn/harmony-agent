@@ -198,8 +198,11 @@ elif [ -d "$INPUT_PATH" ]; then
     # Stage files into a temporary directory to avoid mutating the source tree.
     mkdir -p "$STAGING_DIR"
     echo "Staging project files..." >&2
+    # os-playground: .sessions 에는 금고 열쇠(vault.key) · 파일 장부 · 세션 기록이 있다. 배포로 내보내지 않는다
     tar -C "$PROJECT_PATH" \
         --exclude='node_modules' \
+        --exclude='.sessions' \
+        --exclude='.pr-check' \
         --exclude='.git' \
         --exclude='.env' \
         --exclude='.env.*' \
