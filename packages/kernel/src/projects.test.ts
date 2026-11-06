@@ -66,14 +66,21 @@ describe("프로젝트", () =>
         expect(await updateProject("00000000-0000-0000-0000-000000000000", { pinned: true }, config)).toBeUndefined();
     });
 
-    it("코디네이터에게 말하면 그 말로 프로젝트의 스레드가 열리고, 말과 스레드가 프로젝트에 남는다", async () =>
+    it("코디네이터에게 말하면 그 말이 프로젝트 채널 본문에 서고 코디네이터 에이전트의 채널 세션이 받는다. 배포 없는 세션은 열지 않는다", async () =>
     {
         const project = await projectInLedger("README 손보기", config);
-        const threadId = await tellCoordinator(project.id, { text: "README 의 오타를 고쳐 줘" }, config);
+        const messageId = await tellCoordinator(project.id, { text: "README 의 오타를 고쳐 줘" }, config);
+        const sessions = await config.store.listSessions(config.tenantId, { instanceId: project.coordinator.instanceId });
 
-        expect(threadId).toBeDefined();
-        expect((await getProject(project.id, config))?.messages).toMatchObject([{ text: "README 의 오타를 고쳐 줘", threadId }]);
-        expect((await projectThreads(project.id, config)).map((thread) => thread.id)).toEqual([threadId]);
+        expect((await config.store.listChannelMessages(config.tenantId, { kind: "project", projectId: project.id })).map((message) => [message.id, message.text])).toEqual([[messageId, "README 의 오타를 고쳐 줘"]]);
+        expect(sessions.map((session) => session.header.channel?.key)).toEqual([`project:${project.id}`]);
+        expect((await getProject(project.id, config))?.messages).toEqual([]);
+        expect((await projectThreads(project.id, config)).filter((thread) => thread.instanceId === undefined)).toEqual([]);
+    });
+
+    it("볼 수 없거나 없는 프로젝트의 코디네이터에게는 말하지 않는다", async () =>
+    {
+        expect(await tellCoordinator("00000000-0000-4000-8000-000000000000", { text: "안녕" }, config)).toBeUndefined();
     });
 });
 

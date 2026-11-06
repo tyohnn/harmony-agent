@@ -11,12 +11,11 @@ import { LOCAL_USER, type KernelConfig } from "./config";
 import { writeDriveFile } from "./drive";
 import { createAgent, hire } from "./instances";
 import { introduceMembers } from "./introductions";
-import { tellCoordinator } from "./projects";
 import { emitter, live } from "./registry";
 import { addTeamMember, createTeam, setTeamLead } from "./teams";
 import { projectInLedger } from "./testing/fixtures";
 import { tempRoot, type TempRoot } from "./testing/root";
-import { sendMessage } from "./turns";
+import { sendMessage, startSession } from "./turns";
 
 /**
  * 스레드 세션의 차례에 붙는 브리핑. 첫 차례에는 채널(목적 포함) · 메모리 · 스레드의 지금까지를, 다음 차례에는 그 뒤 다른 세션에 새로 온
@@ -160,12 +159,12 @@ describe("스레드 세션의 브리핑", () =>
         expect(briefing?.text).toMatch(/팀장\(처음 말\): 안녕하세요, 팀장이에요/);
     });
 
-    it("배포 없이 연 세션(코디네이터에게 한 말)은 채널 스레드가 아니라 브리핑을 붙이지 않는다", async () =>
+    it("프로젝트에서 배포 없이 연 세션은 채널 스레드가 아니라 브리핑을 붙이지 않는다", async () =>
     {
-        const project = await projectInLedger("코디네이터에게 한 말", config);
-        const legacy = await tellCoordinator(project.id, { text: "가을 캠핑 시장을 조사해 줘" }, config) ?? "";
+        const project = await projectInLedger("배포 없이 연 세션", config);
+        const bare = (await startSession({ text: "가을 캠핑 시장을 조사해 줘" }, config, { projectId: project.id })).id;
 
-        expect(briefings(await settled(legacy))).toEqual([]);
+        expect(briefings(await settled(bare))).toEqual([]);
     });
 });
 

@@ -81,8 +81,8 @@ export interface ChannelFeed
 }
 
 /**
- * 배포 없이 연 세션(코디네이터 v0)이 스레드에 설 때의 이름. 프로젝트 템플릿의 첫 말(`tellCoordinator`)과 2026-11-06 전에 에이전트 코디네이터가
- * 없던 프로젝트에서 연 세션이 그렇다
+ * 배포 없이 연 세션(코디네이터 v0)이 스레드에 설 때의 이름. 2026-11-06 전에 코디네이터에게 한 말(`project.messages`)로 연 세션만 그렇다.
+ * 새로 그런 세션을 여는 길은 없고(`tellCoordinator` 는 코디네이터 에이전트의 채널 세션에 보낸다), 지난 장부의 옛 메시지를 읽느라 남긴다
  */
 export const UNSTAFFED_NAME = "코디네이터";
 
@@ -249,11 +249,13 @@ const openThread = async (agent: Callable, message: OutgoingMessage, scope: { re
 
 const fits = (text: string): boolean => text.trim() !== "" && text.length <= CHANNEL_MESSAGE_LIMIT;
 
-/**
- * 채널 본문에 말을 남긴다. 받는 이가 있으면 그 메시지 아래 스레드에 받는 이의 세션을 연다.
- * 그 테넌트에 없는 채널이면 `missing`, 빈 말이나 너무 긴 말이면 `invalid` 다.
- */
-export const postToChannel = async (channel: ChannelScope, message: OutgoingMessage, config: KernelConfig, now: Date = new Date()): Promise<Posted> =>
+/** 사람이 채널 본문에 남긴 말과 그 채널의 문맥. 남기지 못했으면 까닭이다 */
+type Left =
+    | { readonly kind: "left"; readonly posted: ChannelMessage; readonly context: Context; readonly person: { readonly userId: string; readonly name: string } }
+    | Exclude<Posted, { readonly kind: "posted" }>;
+
+/** 부른 사람의 이름으로 채널 본문에 말을 남긴다. 받는 이는 고르지 않는다 */
+const leave = async (channel: ChannelScope, message: OutgoingMessage, config: KernelConfig, now: Date): Promise<Left> =>
 {
     if (!fits(message.text))
     {
@@ -280,11 +282,23 @@ export const postToChannel = async (channel: ChannelScope, message: OutgoingMess
         ? undefined
         : await config.store.addChannelMessage(config.tenantId, { id: randomUUID(), channel, author: { type: "user", userId: person.userId }, text: message.text.trim(), at: now.toISOString() });
 
-    if (context === undefined || posted === undefined)
+    return context === undefined || posted === undefined ? { kind: "missing" } : { kind: "left", posted, context, person };
+};
+
+/**
+ * 채널 본문에 말을 남긴다. 받는 이가 있으면 그 메시지 아래 스레드에 받는 이의 세션을 연다.
+ * 그 테넌트에 없는 채널이면 `missing`, 빈 말이나 너무 긴 말이면 `invalid` 다.
+ */
+export const postToChannel = async (channel: ChannelScope, message: OutgoingMessage, config: KernelConfig, now: Date = new Date()): Promise<Posted> =>
+{
+    const left = await leave(channel, message, config, now);
+
+    if (left.kind !== "left")
     {
-        return { kind: "missing" };
+        return left;
     }
 
+    const { posted, context, person } = left;
     const route = routeOf(posted.text, { kind: channel.kind, roster: context.roster, ...(context.coordinator === undefined ? {} : { coordinator: context.coordinator }) });
     const scope = { threadId: posted.id, ...(channel.kind === "project" ? { projectId: channel.projectId } : {}) };
     // ⚠ 코디네이터가 받으면 그 메시지 아래 스레드 세션을 열지 않고 채널 세션에 보낸다. 답은 이 메시지의 스레드에 선다(10c-5)
@@ -293,6 +307,27 @@ export const postToChannel = async (channel: ChannelScope, message: OutgoingMess
         : route.kind === "nobody" ? undefined : await openThread(route.agent, { ...message, text: route.text }, scope, config);
 
     return { kind: "posted", id: posted.id, route: route.kind, ...(sessionId === undefined ? {} : { sessionId }) };
+};
+
+/**
+ * 채널 본문에 말을 남기고 멘션과 상관없이 그 채널의 코디네이터에게 보낸다. 코디네이터의 채널 세션이 받고 답은 이 메시지의 스레드에 선다.
+ * 프로젝트 템플릿의 첫 말(`tellCoordinator`)이 쓴다(2026-11-06). 코디네이터가 없는 채널이면 말만 남고 `nobody` 다.
+ *
+ * ⚠ 글은 멘션을 빼지 않고 그대로 넘긴다. 멘션한 팀원에게 맡길지는 코디네이터가 정한다.
+ */
+export const postToCoordinator = async (channel: ChannelScope, message: OutgoingMessage, config: KernelConfig, now: Date = new Date()): Promise<Posted> =>
+{
+    const left = await leave(channel, message, config, now);
+
+    if (left.kind !== "left")
+    {
+        return left;
+    }
+
+    const { posted, context, person } = left;
+    const sessionId = context.coordinator === undefined ? undefined : await toCoordinator(infoOf(channel, context), { ...message, text: posted.text }, posted.id, person, config);
+
+    return { kind: "posted", id: posted.id, route: context.coordinator === undefined ? "nobody" : "coordinator", ...(sessionId === undefined ? {} : { sessionId }) };
 };
 
 export type Replied =

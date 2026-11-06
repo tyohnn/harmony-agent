@@ -4,17 +4,17 @@ import { canSeeChannel, isParticipant, pickCoordinator, planProject, purposeVerd
 
 import { rosterOf } from "./access";
 import { listSessions, type SessionSummary } from "./catalog";
+import { postToCoordinator } from "./channels";
 import { ensureTenant, personOf, type KernelConfig } from "./config";
 import { listTeams } from "./teams";
-import { startSession, type OutgoingMessage } from "./turns";
+import { type OutgoingMessage } from "./turns";
 
 /**
  * 프로젝트. 세션(스레드) 여럿을 묶고, 코디네이터가 스레드를 열고 그 소식을 모아 보고한다(설계 노트 항목 7).
  *
- * ⚠ **코디네이터는 아직 규칙으로 돈다(v0).** 사람이 코디네이터에게 말하면 그 말을 위임장으로 삼아 프로젝트의 스레드를 하나 연다.
- *    스레드가 승인을 기다리거나 끝나거나 멈추면 코디네이터의 대화에 보고가 선다(`coordinatorLines`). 누구에게 맡길지 정하는
- *    모델 코디네이터는 실물 열쇠로 녹취를 뜬 뒤에 들인다.
- * ⚠ 프로젝트와 코디네이터에게 한 말은 장부(`os.project` · `os.project_message`)에 둔다.
+ * ⚠ **코디네이터에게 한 말은 프로젝트 채널의 본문에 서고 코디네이터 에이전트의 채널 세션이 받는다(`tellCoordinator`, 2026-11-06).**
+ *    9단계의 규칙 코디네이터(v0)가 말을 위임장으로 삼아 연 배포 없는 세션과 그 말(`os.project_message`)은 지난 장부에만 남고,
+ *    채널 본문의 옛 메시지와 `coordinatorLines` 가 그것을 읽는다.
  * ⚠ **프로젝트는 늘 팀과 함께 열고 코디네이터 에이전트를 둔다(`openProject`).** 팀과 프로젝트는 여럿 대 여럿이고, 연 팀은 템플릿을
  *    고를 출처로만 적는다. 코디네이터는 고르지 않으면 연 팀의 팀장 에이전트이고, 팀장이 없으면 열지 않는다. 사람은 코디네이터를 맡지 못하고,
  *    바꿀 때는 참여한 에이전트 가운데서 고른다. 팀 없이 여는 길은 없다
@@ -143,21 +143,17 @@ export const setProjectCoordinator = async (id: string, coordinator: Actor, conf
 export const updateProject = async (id: string, change: { readonly name?: string; readonly pinned?: boolean }, config: KernelConfig): Promise<Project | undefined> =>
     config.store.updateProject(config.tenantId, id, { ...(change.name === undefined ? {} : { name: change.name.trim() }), ...(change.pinned === undefined ? {} : { pinned: change.pinned }) });
 
-/** 코디네이터에게 말한다. 그 말로 프로젝트의 스레드를 하나 열고, 말과 스레드를 프로젝트에 적는다 */
+/**
+ * 코디네이터에게 말한다. 부른 사람의 이름으로 프로젝트 채널 본문에 그 말을 남기고, 멘션과 상관없이 코디네이터 에이전트의 채널 세션에 보낸다
+ * (`postToCoordinator`). 답은 그 메시지의 스레드에 선다. 남긴 메시지의 번호(스레드의 뿌리)를 돌려주고, 남기지 못했으면 `undefined` 다.
+ *
+ * ⚠ 2026-11-06 까지는 배포 없는 세션을 열고 말을 프로젝트(`project.messages`)에 적었다. 지난 장부의 그 말은 본문에 옛 메시지로 남는다.
+ */
 export const tellCoordinator = async (id: string, message: OutgoingMessage, config: KernelConfig, now: Date = new Date()): Promise<string | undefined> =>
 {
-    const project = await getProject(id, config);
+    const posted = await postToCoordinator({ kind: "project", projectId: id }, message, config, now);
 
-    if (project === undefined)
-    {
-        return undefined;
-    }
-
-    const started = await startSession(message, config, { projectId: id });
-
-    await config.store.addProjectMessage(config.tenantId, id, { text: message.text, threadId: started.id, at: now.toISOString() });
-
-    return started.id;
+    return posted.kind === "posted" ? posted.id : undefined;
 };
 
 export const projectThreads = async (id: string, config: KernelConfig): Promise<ReadonlyArray<SessionSummary>> => listSessions(config, { projectId: id });

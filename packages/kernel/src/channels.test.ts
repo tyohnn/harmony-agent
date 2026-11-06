@@ -12,6 +12,7 @@ import { createAgent, hire } from "./instances";
 import { openProject, tellCoordinator } from "./projects";
 import { flushSession, forgetSessions } from "./registry";
 import { addTeamMember, createTeam, setTeamLead } from "./teams";
+import { startSession } from "./turns";
 
 /**
  * 채널. 본문에 남긴 말을 누가 스레드에서 받는지와, 스레드의 답이 어느 세션으로 가는지를 잰다.
@@ -143,12 +144,32 @@ describe("채널 본문", () =>
         expect(thread).toMatchObject({ instanceId: researcher, projectId });
     });
 
-    it("코디네이터에게 한 말(tellCoordinator)은 배포 없는 세션의 옛 메시지로 서고, 아무도 부르지 않은 새 말은 배포 없는 세션이 아니라 코디네이터 에이전트가 받는다", async () =>
+    it("코디네이터에게 한 말(tellCoordinator)은 멘션이 있어도 본문의 사람의 말로 서고 코디네이터 에이전트의 채널 세션이 받으며, 그 스레드에 코디네이터의 줄이 선다", async () =>
     {
         const { teamId, writer } = await staffedTeam("행사", true);
         const opened = await openProject({ name: "가을 행사", originTeamId: teamId, teamIds: [] }, config, new Date("2026-11-04T00:00:00Z"));
         const projectId = opened.kind === "opened" ? opened.project.id : "";
-        const old = await tellCoordinator(projectId, { text: "README 의 오타를 고쳐 줘" }, config, new Date("2026-11-04T00:00:00Z"));
+        const messageId = await tellCoordinator(projectId, { text: "@행사 리서처 장소 후보를 정리해 줘" }, config, new Date("2026-11-04T00:00:00Z"));
+        const feed = await channelFeed({ kind: "project", projectId }, config);
+        const session = await config.store.getSession(config.tenantId, feed?.channelSession?.sessionId ?? "");
+
+        expect(session).toMatchObject({ instanceId: writer, title: "가을 행사 · 코디네이터", header: { prompt: "@행사 리서처 장소 후보를 정리해 줘", channel: { key: `project:${projectId}` } } });
+        expect(await config.store.listSessions(config.tenantId, { threadIds: [messageId ?? ""] })).toEqual([]);
+        expect(feed?.posts.map((post) => [post.id, post.text, post.author.name, post.legacy, post.threads.map((thread) => [thread.instanceId, thread.sessionId])])).toEqual([
+            [messageId, "@행사 리서처 장소 후보를 정리해 줘", "김지수", false, [[writer, session?.id]]],
+        ]);
+        expect((await config.store.getProject(config.tenantId, projectId))?.messages).toEqual([]);
+    });
+
+    it("2026-11-06 전에 코디네이터에게 한 말(project.messages)은 배포 없는 세션의 옛 메시지로 서고, 아무도 부르지 않은 새 말은 코디네이터 에이전트가 받는다", async () =>
+    {
+        const { teamId, writer } = await staffedTeam("전시", true);
+        const opened = await openProject({ name: "가을 전시", originTeamId: teamId, teamIds: [] }, config, new Date("2026-11-04T00:00:00Z"));
+        const projectId = opened.kind === "opened" ? opened.project.id : "";
+        const old = await startSession({ text: "README 의 오타를 고쳐 줘" }, config, { projectId });
+
+        await config.store.addProjectMessage(config.tenantId, projectId, { text: "README 의 오타를 고쳐 줘", threadId: old.id, at: "2026-11-04T00:00:00.000Z" });
+
         const posted = await postToChannel({ kind: "project", projectId }, { text: "새 일을 맡아 줘" }, config);
         const feed = await channelFeed({ kind: "project", projectId }, config);
         const session = await config.store.getSession(config.tenantId, posted.kind === "posted" ? (posted.sessionId ?? "") : "");
@@ -156,7 +177,7 @@ describe("채널 본문", () =>
         expect(posted).toMatchObject({ kind: "posted", route: "coordinator" });
         expect(session).toMatchObject({ instanceId: writer });
         expect(feed?.posts.map((post) => [post.text, post.legacy, post.threads.map((thread) => thread.name)])[0]).toEqual(["README 의 오타를 고쳐 줘", true, [UNSTAFFED_NAME]]);
-        expect(feed?.posts[0]?.threads[0]?.sessionId).toBe(old);
+        expect(feed?.posts[0]?.threads[0]?.sessionId).toBe(old.id);
     });
 
     it("없는 채널에는 남기지 않고, 빈 말은 받지 않는다", async () =>
