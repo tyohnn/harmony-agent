@@ -10,7 +10,7 @@ import { cronAuthorized } from "../../_lib/cron";
  *
  * | 답 | 뜻 |
  * |---|---|
- * | 200 | 시계를 돌렸다. `{ deployments, woke }` 는 이번 부름이 잡은 실행의 수이고, `rescanned` 는 하루 한 번 다시 스캔해 보일 도구를 고친 스토어의 목록 수다(7c-4) |
+ * | 200 | 시계를 돌렸다. `{ deployments, woke }` 는 이번 부름이 잡은 실행의 수이고, `rescanned` 는 하루 한 번 다시 스캔해 보일 도구를 고친 스토어의 목록 수다(7c-4), `sessions` 는 예약한 말을 보낸 세션의 수다(2026-11-06) |
  * | 401 | `Authorization: Bearer <CRON_SECRET>` 이 아니거나, 서버에 `CRON_SECRET` 이 없다 |
  *
  * ⚠ **로컬의 30초 시계(`instrumentation.ts`)와 함께 돌아도 세션은 하나다.** 장부가 같은 예약 시각 · 같은 사건 번호의 실행을 한 번만
