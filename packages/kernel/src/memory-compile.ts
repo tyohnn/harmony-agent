@@ -38,7 +38,8 @@ import { markContested } from "./memory-contest";
  *
  * ⚠ **모델은 포트(`Compiler`) 뒤에 있다.** 실물은 Haiku 5.5(`compiler-anthropic.ts`)이고 테스트는 가짜를 넣는다. 실물 모드가 아니면 시계가 부르지 않는다.
  * ⚠ **한 날것은 한 번만 잡힌다**(장부의 `claimCaptures`). 실패하면 세 번까지 다시 기다리고 그다음은 실패로 둔다(`afterFailure`).
- * ⚠ 새 파일을 만들면 에이전트 · DM 의 MEMORY.md 에 `[[이름]]` 한 줄을 더한다. 팀 · 프로젝트의 MEMORY.md 는 코디네이터의 자리라 손대지 않는다.
+ * ⚠ 새 파일을 만들면 DM 의 MEMORY.md 에 `[[이름]]` 한 줄을 더한다. 팀 · 프로젝트의 MEMORY.md 는 코디네이터의 자리이고, 에이전트의 MEMORY.md 는 모든 대화에 실리므로 손대지 않는다.
+ * ⚠ 에이전트 자리의 사실은 따로 뽑는다. 다른 자리의 PROFILE.md 가 에이전트 자리에 쓸 것을 이끌지 못하게 한다.
  */
 
 /** 자리 하나를 모델에 보이는 것 */
@@ -116,10 +117,11 @@ const uploadText = async (capture: MemoryCapture, config: KernelConfig): Promise
     return text === null ? undefined : `파일 ${capture.source.path}(판 ${capture.source.version}):\n\n${text.slice(0, 12_000)}`;
 };
 
-/** 새 파일을 에이전트 · DM 의 MEMORY.md 에 한 줄로 잇는다. 이미 가리키면 두고, MEMORY.md 를 고친 계획이 있으면 그 판에 잇는다 */
+/** 새 파일을 DM 의 MEMORY.md 에 한 줄로 잇는다. 이미 가리키면 두고, MEMORY.md 를 고친 계획이 있으면 그 판에 잇는다 */
 const linkIndex = async (place: MemoryPlace, plans: ReadonlyArray<FilePlan>, by: DriveCaller, config: KernelConfig, now: Date): Promise<void> =>
 {
-    if (place.kind !== "agent" && place.kind !== "dm")
+    // ⚠ 에이전트의 MEMORY.md 에는 잇지 않는다(Vercel 보안 리뷰). 모델이 지은 이름 · 설명이 그 배포의 모든 대화에 실리기 때문이다. 에이전트 공간의 새 파일은 프롬프트 인덱스가 싣는다
+    if (place.kind !== "dm")
     {
         return;
     }
@@ -152,7 +154,16 @@ export const compileCapture = async (capture: MemoryCapture, compiler: Compiler,
 
     const by: DriveCaller = { type: "compiler_actor", captureId: capture.id, compiler: { audience: capture.audience, ...(capture.instanceId === undefined ? {} : { instanceId: capture.instanceId }) } };
     const read = await Promise.all(targets.map(async (place) => ({ place, ...(await readPlace(place, by, config)) })));
-    const facts = await compiler.extract({ kind: capture.kind, text, places: read.map((each) => each.view) });
+    // ⚠ 에이전트 자리는 따로 뽑는다(Vercel 보안 리뷰). 그 배포의 모든 대화에 실리는 자리라, 팀 · 프로젝트의 PROFILE.md(그 공간에 쓸 수 있는 사람이면 누구나 고친다)가
+    //    같은 프롬프트에서 에이전트 자리에 쓸 것을 이끌지 못하게 한다. 묶음마다 그 묶음의 자리에 쓰는 사실만 받는다
+    const groups = [read.filter((each) => each.place.kind !== "agent"), read.filter((each) => each.place.kind === "agent")].filter((group) => group.length > 0);
+    const facts = (await Promise.all(groups.map(async (group) =>
+    {
+        const roots = new Set(group.map((each) => each.place.root));
+        const found = await compiler.extract({ kind: capture.kind, text, places: group.map((each) => each.view) });
+
+        return found.filter((fact) => roots.has(fact.place.replace(/\/+$/u, "")));
+    }))).flat();
     const plans = planFacts(facts, targets, new Map(read.map((each) => [each.place.root, each.files])));
     const written: Array<string> = [];
     const contested: Array<string> = [];

@@ -162,7 +162,8 @@ describe("정리기는 날것의 청중이 덮는 자리에만 쓴다", () =>
         ]);
         const outcome = await compileCapture(capture, compiler, config, NOW);
 
-        expect(compiler.seen[0]?.places.map((place) => place.root)).toEqual([`${cast.marketingRoot}`, "/memories/agent"]);
+        // ⚠ 에이전트 자리는 따로 뽑는다. 팀의 PROFILE.md 가 에이전트 자리에 쓸 것을 이끌지 못하게 한다
+        expect(compiler.seen.map((input) => input.places.map((place) => place.root))).toEqual([[`${cast.marketingRoot}`], ["/memories/agent"]]);
         expect(outcome.written).toEqual([`${cast.marketingRoot}/보고서-형식.md`, "/memories/agent/목록-요령.md"]);
 
         const team = await readDriveFile({ kind: "team", teamId: cast.marketing }, "memory/보고서-형식.md", owner, config);
@@ -171,7 +172,8 @@ describe("정리기는 날것의 청중이 덮는 자리에만 쓴다", () =>
         expect(team?.content).toContain("- 보고서는 표 대신 목록으로 쓴다");
         expect(team?.meta).toMatchObject({ name: "보고서 형식", description: "보고서를 쓰는 틀", type: "feedback" });
         expect(history.at(-1)?.author).toEqual({ type: "compiler_actor", captureId: capture.id, instanceId: cast.copy });
-        expect((await readDriveFile(agentSpace(), "memory/MEMORY.md", owner, config))?.content).toBe("- [[목록 요령]]: 목록을 쓰는 요령\n");
+        // ⚠ 에이전트의 MEMORY.md 는 모든 대화에 실리므로 모델이 지은 줄을 잇지 않는다
+        expect(await readDriveFile(agentSpace(), "memory/MEMORY.md", owner, config)).toBeUndefined();
         expect((await readDriveFile({ kind: "team", teamId: cast.marketing }, "memory/MEMORY.md", owner, config))).toBeUndefined();
     });
 
