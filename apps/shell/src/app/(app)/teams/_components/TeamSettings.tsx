@@ -11,6 +11,7 @@ import { Button } from "@os-playground/ui/components/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@os-playground/ui/components/tabs";
 import { Hash, Layers, Lock } from "@os-playground/ui/icons";
 
+import { AttachedPanel } from "@/components/apps/AttachedPanel";
 import { ConnectionList } from "@/components/apps/ConnectionList";
 import { PurposeField } from "@/components/channel/PurposeField";
 import { visibilityHint } from "@/components/channel/VisibilityChoice";
@@ -32,6 +33,7 @@ import { OpenProjectDialog } from "./OpenProjectDialog";
  * ⚠ 팀 공간은 그 팀의 팀원만 읽고, 팀의 사람과 팀 코디네이터만 쓴다.
  * ⚠ 「이 팀으로 템플릿 만들기」는 팀을 뽑아 버전 1 로 저장하고 그 템플릿의 상세로 간다. 기억 · 프로젝트 파일 · 대화는 담지 않는다.
  * ⚠ 템플릿을 넣어 만든 팀이면 출처 템플릿과 판을 알리고, 그 프로젝트 템플릿으로 프로젝트를 여는 단추를 세운다.
+ * ⚠ 「앱 · 스킬」은 이 팀에 붙인 앱과 독립 스킬이다(`AttachedPanel`). 팀원이 붙이고 뗀다. 「연결」과 달리 계정을 맺는 일이 아니다.
  * ⚠ 「연결」은 이 팀 채널의 에이전트가 앱을 쓸 때의 연결이다. 비공개 채널은 채널의 연결을 구성원이 맺고, 공개 채널은 조직 전체 연결을 쓴다.
  */
 export function TeamSettings({ params }: { readonly params: Promise<{ id: string }> })
@@ -122,6 +124,7 @@ export function TeamSettings({ params }: { readonly params: Promise<{ id: string
                     <TabsTrigger value="members">팀원</TabsTrigger>
                     <TabsTrigger value="space">팀 공간</TabsTrigger>
                     <TabsTrigger value="projects">프로젝트</TabsTrigger>
+                    <TabsTrigger value="attached">앱 · 스킬</TabsTrigger>
                     <TabsTrigger value="connections">연결</TabsTrigger>
                 </TabsList>
                 <TabsContent value="members"><MembersTab detail={detail} onChanged={load} /></TabsContent>
@@ -141,6 +144,7 @@ export function TeamSettings({ params }: { readonly params: Promise<{ id: string
                             </ul>
                         )}
                 </TabsContent>
+                <TabsContent value="attached"><AttachedPanel target={{ kind: "team", teamId: id }} subject="이 팀" /></TabsContent>
                 <TabsContent value="connections">
                     <ConnectionList target={`team:${id}`} note="이 연결로 가져온 내용은 채널의 구성원 모두가 봐요." orgNote="공개 채널은 조직 전체 연결을 써요." />
                 </TabsContent>

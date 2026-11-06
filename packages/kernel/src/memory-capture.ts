@@ -18,6 +18,7 @@ import {
 import type { SessionEvent } from "@os-playground/session";
 
 import type { KernelConfig } from "./config";
+import { WAKE_TEXT, sameSaid } from "./wake-text";
 
 /**
  * 메모리의 날것을 쌓는다(2026-11-06, `docs/decisions/2026-11-06-메모리는-날것을-쌓고-백그라운드에서-정리한다.md`). 정리는 시계가 부르는
@@ -25,6 +26,7 @@ import type { KernelConfig } from "./config";
  *
  * ⚠ **배포가 연 세션의 끝난 차례만 쌓는다.** 멈춘 차례와 실패한 차례, 배포 없이 연 세션(클로드 코드를 그대로 따라 만든 자리)은 쌓지 않는다.
  * ⚠ **청중은 그 세션이 선 자리(`audienceOf(seat)`)다.** 정리기가 쓸 수 있는 자리의 상한이 된다.
+ * ⚠ **코디네이터를 깨우는 말(`WAKE_TEXT`)로 연 차례는 쌓지 않는다**(2026-11-06 실물 시험). 일을 시키는 글과 진행 경과라 정리기가 지식처럼 적었다.
  * ⚠ 쌓지 못해도 차례는 그대로 간다. 부르는 쪽이 실패를 서버 기록에만 남긴다.
  * ⚠ 녹취 재생에서도 쌓는다. 정리기가 실물 모드에서만 돌므로 토큰을 쓰지 않는다.
  */
@@ -82,7 +84,14 @@ export const captureTurn = async (turn: TurnToCapture, config: KernelConfig, now
         return undefined;
     }
 
-    const text = captureText(turnLines(turn.events));
+    const lines = turnLines(turn.events);
+
+    if (lines.some((line) => line.who === "user" && sameSaid(line.text, WAKE_TEXT)))
+    {
+        return undefined;
+    }
+
+    const text = captureText(lines);
 
     if (text === undefined)
     {

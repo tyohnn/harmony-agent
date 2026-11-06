@@ -7,7 +7,7 @@ import { NO_ACCESS, NO_SESSION } from "../_lib/kernel";
 /**
  * 들어온 사람과 지금 조직, 속한 조직들. 조직 레일과 계정 메뉴가 그린다.
  *
- * ⚠ 세션이 없으면 401, 어느 조직의 구성원도 아니면 403 이고 몸의 `reason` 으로 화면이 `/login` · `/no-access` 로 보낸다.
+ * ⚠ 세션이 없으면 401, 어느 조직의 구성원도 아니면 403 이고 몸의 `reason` 으로 화면이 `/login` · `/welcome` 으로 보낸다.
  */
 export async function GET(request: Request): Promise<Response>
 {

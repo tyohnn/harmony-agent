@@ -5,7 +5,9 @@ import type { RecordingEntry, RecordingHeader } from "@os-playground/session";
 import { appAccessContract } from "./contract-app-access";
 import { appCredentialContract } from "./contract-app-credentials";
 import { appInstallationContract } from "./contract-app-installations";
+import { attachmentContract } from "./contract-attachments";
 import { captureContract } from "./contract-captures";
+import { driveDownloadContract } from "./contract-drive-downloads";
 import { linkPreferenceContract } from "./contract-link-preferences";
 import { appEvalContract } from "./contract-app-evals";
 import { appStoreContract } from "./contract-app-store";
@@ -273,6 +275,8 @@ export const storeContract = (name: string, make: () => Promise<Store>): void =>
         appCredentialContract(ready, A, B);
         appInstallationContract(ready, A, B);
         linkPreferenceContract(ready, A, B);
+        attachmentContract(ready, A, B);
+        driveDownloadContract(ready, A, B);
         captureContract(ready, A, B);
         marketplaceContract(ready);
         appStoreContract(make);

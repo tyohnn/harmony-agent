@@ -1,10 +1,11 @@
-import { chooseOpener, isLinkFile, linkPreferenceKey, personHolder, readLink, templateOf, type DriveLink, type LinkOpener, type WidgetFlavor } from "@os-playground/apps";
+import { chooseOpener, isLinkFile, linkPreferenceKey, mediaPreferenceKey, personHolder, readLink, templateOf, type DriveLink, type LinkOpener, type WidgetFlavor } from "@os-playground/apps";
 import type { SpaceScope } from "@os-playground/agents";
 
 import { appToolList, getApp, type AppFailure } from "./apps";
 import { personOf, type KernelConfig } from "./config";
 import { readDriveFile, type DriveCaller } from "./drive";
-import { linkOpeners } from "./drive-link-openers";
+import { fileOpeners, linkOpeners } from "./drive-link-openers";
+import { signedDriveUrl } from "./drive-signed";
 import { callWidgetTool } from "./widget-calls";
 
 /**
@@ -18,6 +19,9 @@ import { callWidgetTool } from "./widget-calls";
  *    (`credentialHolderOnly`). 그 사람이 연결하지 않은 지켜지는 앱이면 `connect` 로 답한다.
  * ⚠ 「항상 이 앱으로 열기」는 사람 × 호스트로 장부에 한 줄이다. 기억은 사람이 고를 때만 적고, 「다른 앱으로 열기」(`ask`)가 지운다.
  * ⚠ 앱이 없는 링크는 서버가 긁어 오지 않는다(`none`). 창이 샌드박스 iframe 과 「새 탭으로 열기」로 연다.
+ * ⚠ **링크가 아닌 파일도 같은 길로 연다**(2026-11-06). 열 수 있는 앱은 `opens` 의 `mediaTypes` 가 파일의 형식에 맞는 앱이고, 앱의 도구에는
+ *    `{ url, name, mediaType }` 을 넘긴다. `url` 은 여는 사람이 드라이브 판정을 지난 그 판 하나의 5분짜리 내려받기 주소(불투명한 토큰)다(`drive-signed.ts`).
+ *    기억의 열쇠는 사람 × 형식이다(`mediaPreferenceKey`). 앱이 없으면 `none` 이고 창이 미리 보기로 둔다. 이때 `link.url` 은 파일의 경로, `link.title` 은 이름이다.
  */
 export interface LinkWidget
 {
@@ -25,7 +29,8 @@ export interface LinkWidget
     readonly tool: string;
     readonly resourceUri: string;
     readonly flavor: WidgetFlavor;
-    readonly input: { readonly url: string };
+    /** 링크는 `{ url }`, 파일은 서명한 내려받기 주소와 이름 · 형식을 더한다 */
+    readonly input: { readonly url: string; readonly name?: string; readonly mediaType?: string };
     readonly result: unknown;
     readonly toolMeta?: unknown;
 }
@@ -78,8 +83,8 @@ export const readDriveLink = async (scope: SpaceScope, path: string, by: DriveCa
 
 const AUTH: ReadonlyArray<AppFailure> = ["auth-required", "needs-reconnect", "insufficient-scope"];
 
-/** 고른 앱의 도구를 `{ url }` 로 불러 화면을 세운다. 그 사람의 줄로 도구 목록을 읽고 부른다 */
-const openWith = async (link: DriveLink, opener: LinkOpener, remembered: boolean, config: KernelConfig): Promise<LinkOpening> =>
+/** 고른 앱의 도구를 `{ url }`(파일이면 `{ url, name, mediaType }`)로 불러 화면을 세운다. 그 사람의 줄로 도구 목록을 읽고 부른다 */
+const openWith = async (link: DriveLink, opener: LinkOpener, remembered: boolean, input: LinkWidget["input"], config: KernelConfig): Promise<LinkOpening> =>
 {
     const app = await getApp(opener.appId, config);
     const scoped = linkOpenerConfig(config);
@@ -105,7 +110,6 @@ const openWith = async (link: DriveLink, opener: LinkOpener, remembered: boolean
         return { kind: "failed", link, opener, reason: "not-read-only" };
     }
 
-    const input = { url: link.url };
     const called = await callWidgetTool(opener.appId, opener.tool, input, {}, scoped);
 
     if (!called.ok)
@@ -122,8 +126,47 @@ const openWith = async (link: DriveLink, opener: LinkOpener, remembered: boolean
     };
 };
 
+/** 열 것 하나. 링크든 파일이든 같은 길(앱 고르기 → 기억 → 도구 부르기)을 지나도록 모양을 맞춘다 */
+interface Subject
+{
+    readonly ok: true;
+    readonly link: DriveLink;
+    /** 「항상 이 앱으로 열기」의 열쇠 */
+    readonly key: string;
+    /** 파일의 형식. 링크면 없다 */
+    readonly media?: string;
+    /** 도구에 넘길 넣은 값. 파일은 고른 뒤에야 내려받기 주소를 짓는다 */
+    readonly input: (appId: string) => Promise<LinkWidget["input"]>;
+}
+
+const linkSubject = (content: string | null): Subject | Extract<LinkOpening, { readonly kind: "invalid" }> =>
+{
+    const read = content === null ? undefined : readLink(content);
+
+    if (read === undefined || !read.ok)
+    {
+        return { kind: "invalid", reason: read?.reason ?? "링크 파일이 아니에요." };
+    }
+
+    return { ok: true, link: read.link, key: linkPreferenceKey(read.link.url), input: async () => ({ url: read.link.url }) };
+};
+
+const fileSubject = (file: { readonly spaceId: string; readonly path: string; readonly version: number; readonly mediaType: string }, now: Date, config: KernelConfig): Subject =>
+{
+    // ⚠ 앱 도구와 화면에 가는 이름이라 제어 문자와 방향을 바꾸는 문자를 걷는다(보안 리뷰 2026-11-06)
+    const name = (file.path.split("/").at(-1) ?? file.path).replace(/[\u0000-\u001f\u007f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, "");
+
+    return {
+        ok: true,
+        link: { url: file.path, title: name },
+        key: mediaPreferenceKey(file.mediaType),
+        media: file.mediaType,
+        input: async (appId) => ({ url: await signedDriveUrl({ appId, spaceId: file.spaceId, path: file.path, version: file.version }, config, now.getTime()), name, mediaType: file.mediaType }),
+    };
+};
+
 /**
- * 사람이 드라이브에서 링크 하나를 연다. 앱이 없으면 `none`, 여럿이고 기억이 없으면 `choose`, 그 밖에는 그 앱의 화면(`opened`)이다.
+ * 사람이 드라이브에서 링크 하나나 파일 하나를 연다. 앱이 없으면 `none`, 여럿이고 기억이 없으면 `choose`, 그 밖에는 그 앱의 화면(`opened`)이다.
  * 사람 없는 부름(시스템)은 열지 않는다(`missing`).
  */
 export const openDriveLink = async (scope: SpaceScope, path: string, choice: LinkChoice, config: KernelConfig, now: Date = new Date()): Promise<LinkOpening> =>
@@ -135,16 +178,23 @@ export const openDriveLink = async (scope: SpaceScope, path: string, choice: Lin
         return { kind: "missing" };
     }
 
-    const read = await readDriveLink(scope, path, { type: "user_actor", userId: person.userId }, config);
+    const file = await readDriveFile(scope, path, { type: "user_actor", userId: person.userId }, config);
 
-    if (!("ok" in read))
+    if (file === undefined)
     {
-        return read;
+        return { kind: "missing" };
     }
 
-    const { link } = read;
-    const key = linkPreferenceKey(link.url);
-    const openers = await linkOpeners(link.url, config);
+    // ⚠ 링크 파일은 주소를, 그 밖의 파일은 형식을 연다. 판정(`readDriveFile`)은 둘 다 위에서 한 번 지났다
+    const subject = isLinkFile(file.path, file.mediaType) ? linkSubject(file.content) : fileSubject(file, now, config);
+
+    if (!("ok" in subject))
+    {
+        return subject;
+    }
+
+    const { link, key, input } = subject;
+    const openers = await (subject.media === undefined ? linkOpeners(link.url, config) : fileOpeners(subject.media, config));
 
     if (choice.ask === true)
     {
@@ -162,7 +212,7 @@ export const openDriveLink = async (scope: SpaceScope, path: string, choice: Lin
             await config.store.saveLinkPreference(config.tenantId, { userId: person.userId, key, appId: picked.appId, now: now.toISOString() });
         }
 
-        return openWith(link, picked, choice.remember === true, config);
+        return openWith(link, picked, choice.remember === true, await input(picked.appId), config);
     }
 
     const remembered = await config.store.getLinkPreference(config.tenantId, person.userId, key);
@@ -175,6 +225,6 @@ export const openDriveLink = async (scope: SpaceScope, path: string, choice: Lin
         case "choose":
             return { kind: "choose", link, openers: chosen.openers };
         case "open":
-            return openWith(link, chosen.opener, chosen.remembered, config);
+            return openWith(link, chosen.opener, chosen.remembered, await input(chosen.opener.appId), config);
     }
 };

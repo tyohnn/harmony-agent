@@ -10,6 +10,7 @@ import { afterAll, describe, expect, it, vi } from "vitest";
 
 import { channelInfo, writeChannelFile } from "./channel-context";
 import { channelSession, WAKE_TEXT } from "./channel-session";
+import { EARLIER_WAKE_TEXTS } from "./wake-text";
 import { channelFeed, postToChannel } from "./channels";
 import { findRoot, localConfig, LOCAL_USER } from "./config";
 import { createAgent, hire } from "./instances";
@@ -108,7 +109,8 @@ describe("실물 녹취 · 팀장의 채널 세션이 사람의 말에 답하고
     {
         const content = typeof update?.input.content === "string" ? update.input.content : "";
 
-        expect(splitTurns(recordings.channel).map((turn) => turn.said)).toEqual([ASK, WAKE_TEXT]);
+        // 녹취를 뜬 날의 깨우는 말이다. 지금의 말(`WAKE_TEXT`)과 같은 말로 쳐서 재생한다
+        expect(splitTurns(recordings.channel).map((turn) => turn.said)).toEqual([ASK, EARLIER_WAKE_TEXTS[0]]);
         expect(briefedOf(wokenEvents)).toContain("## 끝난 스레드");
         expect(briefedOf(wokenEvents)).toContain("  - 마지막 답: 가을 캠핑 광고 카피 한 줄을 썼고");
         expect(callsOf(wokenEvents).map((call) => call.name)).toEqual(["mcp__os__drive_read", "mcp__os__summary_update"]);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { chooseOpener, isLinkFile, LINK_MEDIA_TYPE, linkFileName, linkOpenersFor, linkPreferenceKey, linkText, matchesOpenPattern, readLink, validOpenPattern } from "./link";
+import { chooseOpener, fileOpenersFor, isLinkFile, LINK_MEDIA_TYPE, linkFileName, linkOpenersFor, linkPreferenceKey, linkText, matchesMediaPattern, matchesOpenPattern, mediaPreferenceKey, preferenceSubject, readLink, validMediaPattern, validOpenPattern } from "./link";
 
 describe("링크 패턴의 경로 맞추기", () =>
 {
@@ -174,5 +174,49 @@ describe("링크를 열 앱 고르기", () =>
     it("열 수 있는 앱이 없으면 창 안에서 연다", () =>
     {
         expect(chooseOpener([], "notion")).toEqual({ kind: "none" });
+    });
+});
+
+describe("파일 형식으로 여는 opens", () =>
+{
+    const viewer = { id: "viewer", name: "문서 보기", permissions: ["drive.open"], opens: [{ mediaTypes: ["application/pdf"], tool: "show_pdf" }] };
+    const gallery = { id: "gallery", name: "갤러리", permissions: ["drive.open"], opens: [{ mediaTypes: ["image/*"], tool: "show_image" }, { urls: ["https://*.example.com/*"], tool: "show_link" }] };
+    const quiet = { id: "quiet", name: "조용한 앱", permissions: ["drive.read"], opens: [{ mediaTypes: ["application/pdf"], tool: "show_pdf" }] };
+
+    it("패턴은 정확한 형식이거나 종류 뒤의 `*` 뿐이고, 모든 형식을 덮는 `*/*` 와 종류 앞의 `*` 는 받지 않는다", () =>
+    {
+        expect(["application/pdf", "image/*", "application/vnd.ms-excel", "image/svg+xml"].map(validMediaPattern)).toEqual([true, true, true, true]);
+        expect(["*/*", "*/pdf", "pdf", "image/", "image/*/x", "application pdf"].map(validMediaPattern)).toEqual([false, false, false, false, false, false]);
+    });
+
+    it("형식은 대소문자와 `;charset` 덧붙임을 가리지 않고 맞추며, 종류가 다르면 맞지 않는다", () =>
+    {
+        expect(matchesMediaPattern("application/pdf", "Application/PDF; charset=binary")).toBe(true);
+        expect(matchesMediaPattern("image/*", "image/png")).toBe(true);
+        expect(matchesMediaPattern("image/*", "application/image")).toBe(false);
+        expect(matchesMediaPattern("application/pdf", "application/pdfx")).toBe(false);
+        expect(matchesMediaPattern("not a pattern", "application/pdf")).toBe(false);
+    });
+
+    it("열 수 있는 앱은 「드라이브 링크 열기」를 가진 앱 가운데 형식이 맞는 첫 줄의 도구이고, 링크의 주소 줄과 섞이지 않는다", () =>
+    {
+        expect(fileOpenersFor([viewer, gallery, quiet], "application/pdf")).toEqual([{ appId: "viewer", name: "문서 보기", tool: "show_pdf" }]);
+        expect(fileOpenersFor([viewer, gallery], "image/png")).toEqual([{ appId: "gallery", name: "갤러리", tool: "show_image" }]);
+        expect(fileOpenersFor([viewer, gallery], "text/plain")).toEqual([]);
+        expect(linkOpenersFor([viewer, gallery], "https://cards.example.com/x")).toEqual([{ appId: "gallery", name: "갤러리", tool: "show_link" }]);
+        expect(linkOpenersFor([viewer], "https://cards.example.com/x")).toEqual([]);
+    });
+
+    it("기억의 열쇠는 형식이고, 호스트와 겹치지 않는다", () =>
+    {
+        expect(mediaPreferenceKey("Application/PDF; charset=x")).toBe("type/application/pdf");
+        expect(linkPreferenceKey("https://type/application/pdf")).not.toBe(mediaPreferenceKey("application/pdf"));
+    });
+
+    it("기억의 열쇠를 읽으면 호스트의 링크인지 파일 형식인지 알 수 있다", () =>
+    {
+        expect(preferenceSubject("www.notion.so")).toEqual({ kind: "host", host: "www.notion.so" });
+        expect(preferenceSubject("127.0.0.1:3820")).toEqual({ kind: "host", host: "127.0.0.1:3820" });
+        expect(preferenceSubject(mediaPreferenceKey("Application/PDF"))).toEqual({ kind: "type", mediaType: "application/pdf" });
     });
 });

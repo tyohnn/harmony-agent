@@ -21,6 +21,7 @@ import { WidgetStage } from "../apps/WidgetStage";
  * ⚠ **「새 탭으로 열기」는 늘 선다.** 사이트가 다른 사이트 안에 뜨는 것을 막을 수 있고(`X-Frame-Options` · `frame-ancestors`), 창은 그것을 알 수 없다.
  * ⚠ 앱 없는 링크의 iframe 은 링크가 창과 같은 출처면 `allow-same-origin` 을 주지 않는다. 같은 출처의 문서가 스크립트와 함께 서면 샌드박스를 벗어난다.
  * ⚠ 화면의 무대는 세션 없는 무대다(`WidgetStage` 에 세션을 주지 않는다). 화면이 부르는 도구 · 목록 · 틀은 여는 사람의 연결로 간다.
+ * ⚠ `file` 이면 링크가 아닌 드라이브 파일을 형식으로 연다(2026-11-06). 주소 줄과 「새 탭으로 열기」는 없고(주소가 아니라 파일의 경로다), 열 수 있는 앱이 없으면 패널 대신 그렇다고 알린다.
  * ⚠ 「항상 이 앱으로 열기」는 처음부터 켜져 있다. 끄고 고르면 이번에만 그 앱으로 연다. 「다른 앱으로 열기」는 기억을 지우고 다시 고르게 한다.
  */
 type State = { readonly kind: "loading" } | { readonly kind: "error"; readonly error: string } | LinkOpening;
@@ -55,7 +56,7 @@ const sameOrigin = (url: string): boolean =>
     }
 };
 
-export function LinkView({ space, path }: { readonly space: SpaceScope; readonly path: string })
+export function LinkView({ space, path, file = false }: { readonly space: SpaceScope; readonly path: string; readonly file?: boolean })
 {
     const [state, setState] = useState<State>({ kind: "loading" });
     const [always, setAlways] = useState(true);
@@ -74,7 +75,7 @@ export function LinkView({ space, path }: { readonly space: SpaceScope; readonly
         void open();
     }, [open]);
 
-    const url = "link" in state ? state.link.url : undefined;
+    const url = !file && "link" in state ? state.link.url : undefined;
     const note = "text-[length:var(--ui-text-sm)] text-muted-foreground";
 
     return (
@@ -90,6 +91,10 @@ export function LinkView({ space, path }: { readonly space: SpaceScope; readonly
                         </a>
                     </div>
                 )}
+
+            {file && state.kind === "opened"
+                ? <div className="flex justify-end"><Button variant="ghost" size="sm" onClick={() => void open({ ask: true })}>다른 앱으로 열기</Button></div>
+                : null}
 
             {state.kind === "loading" ? <div className="min-h-32" /> : null}
             {state.kind === "error" ? <p role="alert" className="text-destructive">{state.error}</p> : null}
@@ -109,6 +114,7 @@ export function LinkView({ space, path }: { readonly space: SpaceScope; readonly
                             <Checkbox checked={always} onCheckedChange={(on) => setAlways(on)} />
                             항상 이 앱으로 열기
                         </label>
+                        <p className={note}>고른 앱은 <NextLink className="underline underline-offset-2" href={paths.linkDefaults()}>기본 앱</NextLink>에서 지울 수 있어요.</p>
                     </div>
                 )
                 : null}
@@ -116,13 +122,13 @@ export function LinkView({ space, path }: { readonly space: SpaceScope; readonly
             {state.kind === "connect"
                 ? (
                     <div className="flex flex-wrap items-center gap-2">
-                        <p className={note}>{state.opener.name}에 연결하면 이 링크를 열 수 있어요.</p>
+                        <p className={note}>{state.opener.name}에 연결하면 이 {file ? "파일" : "링크"}을 열 수 있어요.</p>
                         <Button variant="outline" size="sm" render={<NextLink href={paths.myConnections()} />}>내 연결 열기</Button>
                     </div>
                 )
                 : null}
 
-            {state.kind === "failed" ? <p role="alert" className={note}>{state.error}</p> : null}
+            {state.kind === "failed" ? <p role="alert" className={note}>{file ? state.error.replace("링크를 열", "파일을 열").replace("이 링크를", "이 파일을").replace("새 탭으로 열어 주세요.", "미리 보기와 받기로 볼 수 있어요.") : state.error}</p> : null}
 
             {state.kind === "opened"
                 ? (
@@ -132,7 +138,9 @@ export function LinkView({ space, path }: { readonly space: SpaceScope; readonly
                 )
                 : null}
 
-            {state.kind === "none"
+            {file && state.kind === "none" ? <p role="note" className={note}>이 형식의 파일을 열 수 있는 앱이 없어요. 앱의 설정에서 「드라이브 링크 열기」를 허용했는지 확인해 주세요. 지금은 「미리 보기」와 「받기」로 볼 수 있어요.</p> : null}
+
+            {!file && state.kind === "none"
                 ? (
                     <div className="-mx-4 flex flex-col gap-1">
                         <p role="note" className={`${note} px-4`}>바깥 사이트 · {hostOf(state.link.url)} · 로그인이나 입력은 새 탭에서 해 주세요.</p>
