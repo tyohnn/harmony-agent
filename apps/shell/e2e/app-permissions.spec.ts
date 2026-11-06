@@ -34,7 +34,7 @@ const installedRow = (page: Page): Locator => page.getByRole("list", { name: "�
 
 test.describe("앱에게 더 주기", () =>
 {
-    test("동의 화면에서 고른 권한으로 설치하면 앱 화면이 배포의 메모리에 쓰고 사람들에게 알리며, DM 에서는 채널의 드라이브 공간에 쓰지 못하고, 거둔 권한은 해요체 거절이고, 개발자 기록은 가명이다", async ({ page, request }) =>
+    test("동의 화면에서 고른 권한으로 설치하면 앱 화면이 배포의 메모리와 프로젝트 드라이브에 쓰고 사람들에게 알리며, 거둔 권한은 해요체 거절이고, 개발자 기록은 가명이다", async ({ page, request }) =>
     {
         const stamp = Date.now();
         const deploymentName = `카드 정리 비서 ${stamp}`;
@@ -89,16 +89,19 @@ test.describe("앱에게 더 주기", () =>
 
         const memory = (await (await request.get(`/api/instances/${deployment.id}/memory`)).json()) as { readonly memories: ReadonlyArray<{ readonly path: string; readonly content: string }>; readonly versions: ReadonlyArray<{ readonly path: string; readonly actor: string }> };
 
-        // ⚠ 기억은 범위(12b)를 든다. 사람이 「지금 실행」으로 연 세션은 그 사람의 DM 이라 그 사람의 범위에 적는다
-        expect(memory.memories).toContainEqual({ scope: expect.stringMatching(/^person:/), path: "apps/sample-todo/preferences.md", content: "# 취향\n\n카드는 아침에 정리해요.\n", updatedAt: expect.any(String) });
+        // ⚠ 기억은 범위(12b)를 든다. 「지금 실행」으로 연 세션은 배포의 실행이라(2026-11-06) 조직 공개 범위에 적는다
+        expect(memory.memories).toContainEqual({ scope: "org", path: "apps/sample-todo/preferences.md", content: "# 취향\n\n카드는 아침에 정리해요.\n", updatedAt: expect.any(String) });
         expect(memory.versions).toContainEqual(expect.objectContaining({ path: "apps/sample-todo/preferences.md", actor: "app:sample-todo" }));
 
-        // 4. 드라이브: 배포가 초대받은 프로젝트 공간이 있어도, 「지금 실행」으로 연 세션은 그 사람의 DM 이라 지금 대화보다 보는 사람이 많은
-        //    채널의 공간에는 쓰지 못한다(12b 의 쓰기 쪽). 앱의 목록에도 쓸 수 있는 공간이 없다
+        // 4. 드라이브: 배포가 초대받은 프로젝트 공간에 카드 목록을 쓰고, 판의 쓴 이는 앱이다. 「지금 실행」은 배포의 실행이라 조직의 누구나 보는
+        //    대화로 셈한다(2026-11-06)
         await view.getByRole("button", { name: "드라이브에 저장" }).click();
-        await expect(view.getByRole("status")).toHaveText("이 에이전트가 쓸 수 있는 드라이브 공간이 없어요.");
+        await expect(view.getByRole("status")).toHaveText(`「장보기 ${stamp}」에 카드 목록을 저장했어요.`);
 
-        expect((await request.get(`/api/drive/file?space=${encodeURIComponent(`project:${project.id}`)}&path=${encodeURIComponent("할-일-카드.md")}`)).status()).toBe(404);
+        const file = (await (await request.get(`/api/drive/file?space=${encodeURIComponent(`project:${project.id}`)}&path=${encodeURIComponent("할-일-카드.md")}`)).json()) as { readonly content: string; readonly by: string };
+
+        expect(file).toMatchObject({ by: "앱" });
+        expect(file.content).toContain("우유 사기");
 
         // 5. 알림: 받은편지함에 앱의 이름으로 선다
         await view.getByRole("button", { name: "사람들에게 알리기" }).click();
