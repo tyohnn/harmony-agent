@@ -292,7 +292,7 @@ export const readBundle = (given: ReadonlyMap<string, string>): BundleResult =>
 
     if (isRecord(plugin) && !/^\d+\.\d+\.\d+([-+][0-9A-Za-z.-]+)?$/.test(version))
     {
-        issues.push({ kind: "invalid-field", path: "plugin.json", field: "version", reason: "1.2.3 모양의 판을 적어 주세요." });
+        issues.push({ kind: "invalid-field", path: "plugin.json", field: "version", reason: "1.2.3 모양의 버전을 적어 주세요." });
     }
 
     const permissions = listOf(ours.permissions);

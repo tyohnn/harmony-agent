@@ -9,6 +9,7 @@ import { afterAll, describe, expect, it } from "vitest";
 
 import { decodeRecording, type SessionEvent } from "@os-playground/session";
 
+import { OFF_BUILTINS, TASK_TOOLS } from "../builtin-tools";
 import { localConfig } from "../config";
 import { runReal, turnSpec, type RealTurn } from "../real";
 import type { RunContext } from "../run";
@@ -36,6 +37,7 @@ const contextOf = (emitted: Array<SessionEvent>, signal: AbortSignal = new Abort
     signal,
     emit: (event) => emitted.push(event),
     ask: async () => "always",
+    askQuestion: async () => undefined,
 });
 
 const baseTurn: RealTurn = { attachments: [], excerpts: [], onInterrupt: () => undefined };
@@ -57,8 +59,8 @@ describe("차례 명세", () =>
             cwd,
             prompt: { text: "안녕", images: [] },
             appendSystemPrompt: "지침",
-            allowedTools: ["Read", "mcp__os__drive_list"],
-            disallowedTools: ["WebFetch"],
+            allowedTools: ["Read", "mcp__os__drive_list", ...TASK_TOOLS],
+            disallowedTools: ["WebFetch", ...OFF_BUILTINS],
             mcpServers: { docs: { type: "http", url: "http://docs" }, os },
             settings: { hooks: definition.hooks, autoMemoryEnabled: false, autoDreamEnabled: false },
             skills: [],
@@ -140,6 +142,44 @@ describe("실행기", () =>
 
         expect(finished?.type === "message" && typeof finished.message === "object" && finished.message !== null && "result" in finished.message ? JSON.parse(String(finished.message.result)) : undefined).toEqual({ behavior: "allow", updatedInput: { command: "ls" }, updatedPermissions: suggestions });
         expect(sent.at(-1)).toEqual({ type: "end" });
+    });
+
+    it("에이전트의 객관식 물음은 질문 카드로 묻고, 사람의 답을 넣은 값의 answers 에 실어 SDK 에 돌려준다. 건너뛰면 거절한다", async () =>
+    {
+        const questions = [{ question: "어느 쪽으로 갈까요?", options: [{ label: "가" }, { label: "나" }] }];
+        const sdk: SdkQuery = (params) =>
+        {
+            const fake = fakeSdk([]).sdk(params);
+
+            return Object.assign((async function* (): AsyncGenerator<SDKMessage>
+            {
+                const answered = await params.options.canUseTool?.("AskUserQuestion", { questions }, { signal: new AbortController().signal, toolUseID: "tu9", requestId: "r9", suggestions: [] });
+
+                yield resultWith(JSON.stringify(answered));
+            })(), { interrupt: fake.interrupt, stopTask: fake.stopTask, getContextUsage: fake.getContextUsage });
+        };
+        const resultOf = (events: ReadonlyArray<SessionEvent>): unknown =>
+        {
+            const finished = events.find((event) => event.kind === "session.finished");
+
+            return finished?.kind === "session.finished" && finished.result !== undefined ? JSON.parse(finished.result) : undefined;
+        };
+        const answered: Array<SessionEvent> = [];
+
+        await runReal({ ...contextOf(answered), askQuestion: async () => ({ "어느 쪽으로 갈까요?": "나" }) }, config, baseTurn, inlineHost(sdk));
+
+        expect(answered.filter((event) => event.kind.startsWith("question.") || event.kind.startsWith("permission."))).toEqual([
+            { kind: "question.asked", requestId: expect.any(String), toolUseId: "tu9", questions },
+            { kind: "question.answered", requestId: expect.any(String), answers: { "어느 쪽으로 갈까요?": "나" } },
+        ]);
+        expect(resultOf(answered)).toEqual({ behavior: "allow", updatedInput: { questions, answers: { "어느 쪽으로 갈까요?": "나" } } });
+
+        const skipped: Array<SessionEvent> = [];
+
+        await runReal(contextOf(skipped), config, baseTurn, inlineHost(sdk));
+
+        expect(skipped.find((event) => event.kind === "question.answered")).toMatchObject({ answers: {}, skipped: true });
+        expect(resultOf(skipped)).toEqual({ behavior: "deny", message: "사용자가 답하지 않고 넘어갔어요." });
     });
 
     it("Stop 훅의 답이 재라고 하면 그 사이에 문맥을 재고, 결과 바로 뒤에 context 로 보낸다", async () =>

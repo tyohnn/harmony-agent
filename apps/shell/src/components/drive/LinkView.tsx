@@ -114,6 +114,7 @@ export function LinkView({ space, path, file = false }: { readonly space: SpaceS
                             <Checkbox checked={always} onCheckedChange={(on) => setAlways(on)} />
                             항상 이 앱으로 열기
                         </label>
+                        <p className={note}>고른 앱은 <NextLink className="underline underline-offset-2" href={paths.linkDefaults()}>기본 앱</NextLink>에서 지울 수 있어요.</p>
                     </div>
                 )
                 : null}

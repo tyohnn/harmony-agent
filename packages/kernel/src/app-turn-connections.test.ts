@@ -20,7 +20,7 @@ import type { RunContext } from "./run";
 let root = "";
 let config: KernelConfig;
 
-const context = (): RunContext => ({ prompt: "p", cwd: root, emit: () => undefined, ask: async () => "deny" as const, signal: new AbortController().signal });
+const context = (): RunContext => ({ prompt: "p", cwd: root, emit: () => undefined, ask: async () => "deny" as const, askQuestion: async () => undefined, signal: new AbortController().signal });
 
 beforeAll(() =>
 {

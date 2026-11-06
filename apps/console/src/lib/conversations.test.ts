@@ -11,9 +11,9 @@ describe("공유된 대화의 줄", () =>
         expect(messageHead({ role: "tool", tool_use_id: "a", tool: "list_cards", input: {}, is_error: true, at: 3 })).toBe("도구 · list_cards · 실패");
     });
 
-    it("도구의 글은 넣은 값과 결과를 한 줄씩 적는다", () =>
+    it("도구의 글은 입력과 결과를 한 줄씩 적는다", () =>
     {
-        expect(messageBody({ role: "tool", tool_use_id: "a", tool: "add_card", input: { title: "우유" }, output: "ok", at: 1 })).toBe("넣은 값 {\"title\":\"우유\"}\n결과 ok");
+        expect(messageBody({ role: "tool", tool_use_id: "a", tool: "add_card", input: { title: "우유" }, output: "ok", at: 1 })).toBe("입력 {\"title\":\"우유\"}\n결과 ok");
         expect(messageBody({ role: "user", text: "안녕", at: 1 })).toBe("안녕");
     });
 });

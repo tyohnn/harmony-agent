@@ -1,5 +1,5 @@
 import type { ChannelScope, SpaceScope } from "@os-playground/agents";
-import { Blocks, Bot, Code, Cpu, Folder, Sparkles, LayoutDashboard, LayoutGrid, Layers, Link, MessageSquare, Plus, Rocket, Users } from "@os-playground/ui/icons";
+import { Blocks, Bot, Code, Cpu, ExternalLink, Folder, Sparkles, LayoutDashboard, LayoutGrid, Layers, Link, MessageSquare, Plus, Rocket, Users } from "@os-playground/ui/icons";
 
 import { spaceParam } from "./drive";
 
@@ -88,6 +88,10 @@ export const paths = {
     openApp: (appId: string, prompt?: string): string => `/apps/open/${enc(appId)}${prompt === undefined ? "" : `?prompt=${enc(prompt)}`}`,
     /** 앱 › 내 연결. 사람이 자기 이름으로 맺은 앱의 연결 */
     myConnections: (): string => "/apps/connections",
+    /** 앱 › 기본 앱. 「항상 이 앱으로 열기」로 고른 앱을 모아 보고 지운다 */
+    linkDefaults: (): string => "/apps/defaults",
+    /** 「항상 이 앱으로 열기」를 모아 보고(`GET`) 지운다(`DELETE ?key=`) */
+    linkDefaultsApi: (key?: string): string => `/api/drive/defaults${key === undefined ? "" : `?key=${enc(key)}`}`,
     /** 독립 스킬. 앱에 속하지 않은 스킬이고 판이 쌓인다 */
     skills: (): string => "/apps/skills",
     skill: (id: string): string => `/apps/skills/${enc(id)}`,
@@ -134,6 +138,7 @@ export const paths = {
     eventsApi: (id: string): string => `/api/sessions/${enc(id)}/events`,
     /** 승인의 답을 넘기는 창구 */
     permissionsApi: (id: string): string => `/api/sessions/${enc(id)}/permissions`,
+    questionsApi: (id: string): string => `/api/sessions/${enc(id)}/questions`,
     /** 세션에 이어 말하는 창구 */
     messagesApi: (id: string): string => `/api/sessions/${enc(id)}/messages`,
     interruptApi: (id: string): string => `/api/sessions/${enc(id)}/interrupt`,
@@ -257,6 +262,7 @@ export const paths = {
     channelApi: (kind: "team" | "project", id: string): string => `/api/channels/${kind}/${enc(id)}`,
     channelJoinApi: (kind: "team" | "project", id: string): string => `/api/channels/${kind}/${enc(id)}/join`,
     channelPurposeApi: (kind: "team" | "project", id: string): string => `/api/channels/${kind}/${enc(id)}/purpose`,
+    channelPlanApi: (kind: "team" | "project", id: string): string => `/api/channels/${kind}/${enc(id)}/plan`,
     /** 채널 스레드에 답하기. 번호는 스레드의 뿌리 메시지다 */
     threadMessagesApi: (messageId: string): string => `/api/threads/${enc(messageId)}/messages`,
     threadDoneApi: (messageId: string): string => `/api/threads/${enc(messageId)}/done`,
@@ -318,6 +324,7 @@ export const navigation = {
     apps: [
         { label: "설치한 앱", href: paths.apps(), icon: Blocks, exact: true },
         { label: "내 연결", href: paths.myConnections(), icon: Link },
+        { label: "기본 앱", href: paths.linkDefaults(), icon: ExternalLink },
         { label: "스킬", href: paths.skills(), icon: Sparkles },
         { label: "스토어", href: paths.store(), icon: LayoutGrid },
         { label: "개발자 콘솔", href: paths.console(), icon: Code },

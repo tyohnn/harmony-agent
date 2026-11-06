@@ -16,14 +16,18 @@ export const TOOL_CHOICES: ReadonlyArray<{ readonly key: ToolChoice; readonly la
     { key: "off", label: "끄기" },
 ];
 
-/** 기본 제공 도구 여덟. 이름은 Managed Agents 의 것이고, `sdk` 는 같은 일을 하는 클로드 코드의 도구다 */
+/**
+ * 기본 제공 도구 여섯. 이름은 Managed Agents 의 것이고, `sdk` 는 같은 일을 하는 클로드 코드의 도구다.
+ *
+ * ⚠ **Managed Agents 의 `glob` · `grep` 은 두지 않는다(사람의 결정, 2026-11-06).** 클로드 코드 2.1.318 은 `Glob` · `Grep` 을 등록하지
+ *    않아 `init` 의 도구 목록에 없고(녹취 `20261106-015200`), 검색은 `Bash` 로 한다. 켜도 꺼도 아무 일을 하지 않는 줄이라 걷었다.
+ *    정의에 두 줄(`configs`)이 남아 있어도 읽기는 그대로 받고, 세션에는 아무것도 싣지 않는다.
+ */
 export const BUILTIN_TOOLS = [
     { name: "bash", label: "bash 명령 실행", sdk: "Bash" },
     { name: "read", label: "파일 읽기", sdk: "Read" },
     { name: "write", label: "파일 쓰기", sdk: "Write" },
     { name: "edit", label: "파일 내 문자열 교체", sdk: "Edit" },
-    { name: "glob", label: "파일 패턴 매칭", sdk: "Glob" },
-    { name: "grep", label: "정규식으로 텍스트 검색", sdk: "Grep" },
     { name: "web_fetch", label: "URL 콘텐츠 가져오기", sdk: "WebFetch" },
     { name: "web_search", label: "웹 검색", sdk: "WebSearch" },
 ] as const;

@@ -9,6 +9,7 @@ import { appTurn, widgetImages } from "./app-turn";
 import { filesOf } from "./app-files";
 import { listApps } from "./apps";
 import { saveAttachments, type Upload } from "./attachments";
+import { seatLoad } from "./attach-seat";
 import { workspaceChanges } from "./changes";
 import { startComputer } from "./computers";
 import { ensureTenant, personOf, type KernelConfig, type KernelMode } from "./config";
@@ -207,9 +208,13 @@ const runTurn = (session: LiveSession, config: KernelConfig, sent: PreparedMessa
         });
 
         const resume = sdkSessionOf(session);
-        const apps = await listApps(config);
+        // ⚠ 배포가 있는 세션은 그 자리에 붙은 앱과 독립 스킬만 싣는다(`attach-seat.ts`). 배포 없는 세션은 설치한 앱을 모두 싣는다
+        const loadedSeat = await seatLoad(session.id, instance?.record.id, await listApps(config), config);
+        const apps = loadedSeat.apps;
         const turnApps = await appTurn(apps, session.id, context, await withSessionCredentials(session.id, config));
-        const { plugins, names } = await skillPlugins(apps, config);
+        const appSkills = await skillPlugins(apps, config);
+        const plugins = [...appSkills.plugins, ...loadedSeat.skills.plugins];
+        const names = [...appSkills.names, ...loadedSeat.skills.names];
         // ⚠ 메모리는 그 세션의 자격으로 읽는다. 읽지 못해도 차례는 돈다(메모리 없이)
         const memory = instance === undefined ? undefined : await memoryPrompt(session.id, instance.record.id, config).catch((error: unknown) =>
         {
@@ -306,6 +311,11 @@ const runTurn = (session: LiveSession, config: KernelConfig, sent: PreparedMessa
                 return;
             }
 
+            for (const resolve of session.idleWaiters.splice(0))
+            {
+                resolve();
+            }
+
             // ⚠ 코디네이터의 채널 세션이면 이 차례가 도는 동안 쌓인 스레드 끝 알림을 한 차례로 넘긴다(10c-5)
             if (session.channel !== undefined)
             {
@@ -383,10 +393,12 @@ const openSession = async (prompt: string, config: KernelConfig, options: StartO
         events: [],
         listeners: new Set(),
         pending: new Map(),
+        questions: new Map(),
         persisted: Promise.resolve(),
         persist: persister(config, id, () => live().get(id)),
         ...(config.mode === "real" ? { record: openRecorder(header, places, now) } : {}),
         queue: [],
+        idleWaiters: [],
     };
 
     live().set(id, session);

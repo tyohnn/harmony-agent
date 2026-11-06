@@ -79,6 +79,12 @@
       "skillPath": "skills/react-view-transitions/SKILL.md",
       "computedHash": "73fddafed488c308ee0799178432801fe10aa338451948ea05f4200541053040"
     },
+    "vercel-schedules": {
+      "source": "vercel/vercel-plugin",
+      "sourceType": "github",
+      "skillPath": "skills/vercel-schedules/SKILL.md",
+      "computedHash": "c14fd440aa750bd3ae909ff981e2ba0b841849ad679a1049ddaa93d3928e5819"
+    },
     "webapp-testing": {
       "source": "anthropics/skills",
       "sourceType": "github",

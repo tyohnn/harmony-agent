@@ -2,6 +2,7 @@ import { THREAD_RESULT_LIMIT, threadTitle } from "@os-playground/agents";
 import { Schema } from "effect";
 
 import { threadOfSession } from "../channel-context";
+import { completeThreadPlan } from "../plans";
 import { fail, ok } from "./channel";
 import { defineTool, type SystemTool } from "./registry";
 
@@ -10,6 +11,7 @@ import { defineTool, type SystemTool } from "./registry";
  * (`docs/decisions/2026-11-05-채널의-컨텍스트는-코디네이터와-멘션-스레드로-짠다.md` 「다시 정한 것 2」).
  *
  * - 장부에 그 스레드를 끝남으로 적는다(`closeThread`). 스레드의 대화에는 「완료했어요: 결과」 한 줄이 선다(화면이 도구의 결과로 세운다).
+ * - 그 스레드와 짝지은 채널 계획의 작업은 끝남이 된다(`../plans.ts` 의 `completeThreadPlan`).
  * - 그 차례가 끝나면 커널이 코디네이터의 채널 세션에 결과와 그 차례의 마지막 답을 알린다(`channel-wake.ts`). 도구를
  *   부르는 때에 알리지 않는 까닭은 마지막 답이 도구 뒤에 오기 때문이다.
  * - 사람에게 되묻거나 아직 하는 중인 차례(중간 차례)는 이 도구를 부르지 않고, 코디네이터에게도 아무것도 가지 않는다.
@@ -39,9 +41,19 @@ export const threadDone = defineTool({
         const { root, info } = thread;
         const closure = await config.store.closeThread(config.tenantId, { messageId: root.id, at: new Date().toISOString(), by: { type: "instance", instanceId: caller.instanceId }, result: input.result.trim() });
 
-        return closure === undefined
-            ? fail("스레드를 끝내지 못했어요. 그 스레드가 남아 있는지 확인해 주세요.")
-            : ok({ thread: root.id, title: threadTitle(root.text, info.roster.map((member) => member.name)), result: closure.result });
+        if (closure === undefined)
+        {
+            return fail("스레드를 끝내지 못했어요. 그 스레드가 남아 있는지 확인해 주세요.");
+        }
+
+        const completed = await completeThreadPlan(root.id, { type: "instance", instanceId: caller.instanceId }, config);
+
+        return ok({
+            thread: root.id,
+            title: threadTitle(root.text, info.roster.map((member) => member.name)),
+            result: closure.result,
+            ...(completed.length === 0 ? {} : { completedPlan: completed.map((item) => item.title) }),
+        });
     },
 });
 

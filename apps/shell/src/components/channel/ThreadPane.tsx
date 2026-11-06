@@ -55,6 +55,18 @@ function ThreadTranscript({ sessionId }: { readonly sessionId: string })
                     setAnswering(locked);
                     void api.answerPermission(sessionId, requestId, decision).then((ok) => setAnswering((current) => settleAnswer(current, requestId, ok)));
                 },
+                answerQuestion: (requestId, answers) =>
+                {
+                    const locked = lockAnswer(answering, requestId);
+
+                    if (locked === undefined)
+                    {
+                        return;
+                    }
+
+                    setAnswering(locked);
+                    void api.answerQuestion(sessionId, requestId, answers).then((ok) => setAnswering((current) => settleAnswer(current, requestId, ok)));
+                },
                 answering,
                 openChanges: () => undefined,
                 sendNow: (queueId) => void api.sendQueuedNow(sessionId, queueId),
