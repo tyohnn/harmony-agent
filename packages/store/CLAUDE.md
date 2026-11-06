@@ -23,8 +23,10 @@
 | `postgres-membership.ts` | 구성원 빼기 · 역할과 초대(12c, `20261105960000`). 뺀 사람은 행을 지우지 않고 `removed_at` 을 적는다(남긴 메시지 · 끝낸 스레드가 그 행을 가리킨다). 팀원 · 프로젝트의 초대를 지우고 진행 담당을 비우는 일까지 트랜잭션 하나다. 초대의 받기 · 취소는 `accepted_at is null` 인 행만 고치고, 토큰의 해시로 찾기만 조직으로 좁히지 않는다 |
 | `postgres-environments.ts` | 환경과 배포의 컴퓨터(13단계). 기본 환경은 부분 유일 색인이 조직마다 하나로 지키고, 지우기는 환경 행을 잡고 가리키는 배포 · 세션을 센다. 컴퓨터는 배포마다 한 줄이고 `environment_id` 는 외래 키가 아니라 뜬 환경의 기록이다 |
 
-- ⚠ 창은 서버가 뜰 때 하나를 고른다. `DATABASE_URL` 이 있으면 Postgres, 없으면 저장소의 `.sessions/ledger`(`apps/shell/src/instrumentation.ts`).
+- ⚠ 창은 서버가 뜰 때 하나를 고른다. `SHELL_DATABASE_URL` 이 있으면 Postgres, 없으면 저장소의 `.sessions/ledger`(`apps/shell/src/instrumentation.ts`).
   바이트 저장소도 그때 `chooseByteStore` 로 고른다. Storage 어댑터는 원격에 붙지 않고 `fetch` 를 흉내 낸 테스트(`bytes.test.ts`)로만 잰다.
+- ⚠ 앱마다 롤이 하나이고 GRANT 가 유일한 경계다(창 `shell_app` · 콘솔 `console_app`, `20261106001100_app_roles.sql`). 새 표를 만드는 마이그레이션은 두 롤의 GRANT 를
+  함께 갖고, `postgres-store.test.ts` 의 「앱마다 롤이 하나다」가 빠진 것을 잡는다. `DATABASE_URL` 은 소유자의 주소로 마이그레이션 · 스크립트 · 이 계약 테스트가 쓴다.
 - ⚠ Postgres 계약 · RLS(모두 거절) · 덧붙이기 전용 표의 테스트는 `DATABASE_URL` 이 있을 때만 돈다(turbo 에는 `turbo.json` 의 `env` 로 넘긴다). 로컬 클러스터는 `scripts/db-local.sh` 가
   띄우고 주소를 찍는다. 그 테스트는 테넌트를 통째로 비우므로 다른 일에 쓰는 DB 를 가리키지 않는다.
 - ⚠ 표를 바꾸면 `supabase/migrations/` 에 새 파일을 더한다. 지난 마이그레이션은 고치지 않는다.

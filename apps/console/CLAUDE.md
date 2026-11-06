@@ -29,6 +29,9 @@
 
 - ⚠ **콘솔은 조직을 고르지 않습니다.** 개발자 프로필 · 커넥터 · 묶음은 사람 하나의 것이고 조직의 경계를 건넙니다(7c). 관문은 창과 같은
   `asPerson`(세션 → 조직 소속)이고, 조직의 표를 읽는 일은 하지 않습니다.
+- ⚠ **DB 에는 콘솔의 롤 `console_app` 으로 붙습니다(`CONSOLE_DATABASE_URL`).** market 은 읽고 쓰고, 조직의 표는 읽기만 하며, 쓰는 것은 플레이그라운드의 설치
+  (`apps.app_installation` · `app_grant`)와 스캔이 갱신하는 금고(`apps.app_credential`)뿐입니다. 그래서 Postgres 장부면 시드를 세우지 않고 창이 세웁니다
+  (`supabase/migrations/20261106001100_app_roles.sql`). 조직의 표에 새로 쓰게 되면 그 GRANT 를 새 마이그레이션에 더합니다.
 - ⚠ **창과 같은 커널 · 장부 · `AUTH_SECRET` 을 씁니다.** 파일 장부면 저장소의 `.sessions/ledger` 를 둘이 함께 쓰므로 장부가 부를 때마다 남이
   바꿨는지 봅니다(`packages/store/src/file-store.ts`). 배포에서는 Postgres 장부를 씁니다.
 - ⚠ **다른 조직의 것은 집계와 공유된 대화만 봅니다.** 애널리틱스는 조직마다의 줄을 내지 않고, 대화는 그 조직이 「개발자에게 대화 보여 주기」를

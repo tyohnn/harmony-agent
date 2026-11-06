@@ -124,7 +124,8 @@
 - 인증 어댑터는 `AUTH_ADAPTER` 로 고릅니다(개발은 로컬, 프로덕션은 Supabase). 서버가 뜰 때 `instrumentation.ts` 가 로컬 어댑터면 시드(조직 둘 ·
   계정 셋)를 세우므로 `npm run dev` 는 로그인 화면의 「나로 들어가기」로 바로 들어갑니다.
 - ⚠ **화면의 「배포」는 코드의 인스턴스(고용)입니다.** Managed Agents 의 배포처럼 버전 · 초기 메시지 · 예산 · 트리거를 갖고, 홈 폴더와 메모리를 더 갖습니다.
-- 서버가 뜰 때 `src/instrumentation.ts` 가 커널에 장부를 넣습니다. `DATABASE_URL` 이 있으면 Postgres, 없으면 `.sessions/ledger` 입니다.
+- 서버가 뜰 때 `src/instrumentation.ts` 가 커널에 장부를 넣습니다. `SHELL_DATABASE_URL`(창의 롤 `shell_app`)이 있으면 Postgres, 없으면 `.sessions/ledger` 입니다.
+  옛 이름 `DATABASE_URL` 은 배포의 환경 변수를 옮기는 동안만 읽고 알립니다.
   드라이브의 바이트 저장소도 그때 고릅니다(개발은 `.sessions/bytes`, 프로덕션은 Supabase Storage, e2e 는 `DRIVE_BYTES=local`).
 - ⚠ **배포의 일정은 같은 파일이 서버 안에서 30초마다 깨웁니다(로컬 개발용).** 배포한 서버는 함수가 잠들므로 Vercel Cron 이 매분
   `/api/cron/tick` 을 부릅니다(`vercel.json`, 프로젝트의 환경 변수 `CRON_SECRET` 이 있어야 열린다). 둘이 함께 돌아도 장부가 실행을 먼저

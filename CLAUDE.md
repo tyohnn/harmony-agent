@@ -66,7 +66,8 @@
 
 - 의존은 한 방향입니다. 앱 → 어댑터 · 도메인 → `core` · `shared`, 블록 → `ui` · `shared`. 도메인끼리는 `ledger` → `collab` → `agents` → `org` 이고 그 아래에 `apps` · `session` 이 있으며, 패키지와 스키마는 같은 선으로 자릅니다. 층은
   `packages/shared/scripts/check-dependencies.mjs` 의 `LAYER` 표가 정하고, 새 패키지는 그 표에 줄을 더하는 것이 첫 작업입니다.
-- ⚠ **RLS 는 모두 거절입니다.** 표는 서버(커널)만 읽고 쓰며, 누가 무엇을 보는지는 서버의 비즈니스 로직이 정합니다.
+- ⚠ **RLS 는 모두 거절입니다.** 표는 서버(커널)만 읽고 쓰며, 누가 무엇을 보는지는 서버의 비즈니스 로직이 정합니다. 앱마다 DB 롤이 하나이고
+  (`shell_app` · `console_app`) GRANT 가 그 앱이 닿는 표의 경계입니다. 새 표는 두 롤의 GRANT 를 같은 마이그레이션에 둡니다.
 - 도메인 패키지는 순수 함수만 두고 `effect` 밖의 런타임 의존을 넣지 않습니다. Agent SDK · `pg` 같은 바깥 것은 어댑터에 둡니다.
 
 ## 명령
@@ -77,15 +78,16 @@ npm run dev                                   # 창(3800). 커널은 녹취를 �
 KERNEL_MODE=real npm run dev                  # 실물 세션. 열쇠는 CLAUDE_API_KEY → ANTHROPIC_API_KEY → AI_GATEWAY_API_KEY
 npx turbo typecheck lint test
 PLAYWRIGHT_CHROMIUM_PATH=/opt/pw-browsers/chromium npm run e2e -w @os-playground/shell
-scripts/db-local.sh                           # 로컬 Postgres 를 띄우고 마이그레이션을 적용한 뒤 DATABASE_URL 을 찍는다
-DATABASE_URL=… npx turbo test                 # Postgres 장부의 계약과 RLS 까지 잰다. 창과 e2e 도 같은 변수로 Postgres 위에서 돈다
+scripts/db-local.sh                           # 로컬 Postgres 를 띄우고 마이그레이션을 적용한 뒤 주소 셋(소유자 · 창 · 콘솔의 롤)을 찍는다
+DATABASE_URL=… npx turbo test                 # Postgres 장부의 계약 · RLS · 롤의 GRANT 까지 잰다(소유자의 주소)
+SHELL_DATABASE_URL=… CONSOLE_DATABASE_URL=… npm run e2e -w …   # 창과 콘솔은 제 롤로 Postgres 위에서 돈다
 ```
 
 ## 로컬 스택
 
 4단계부터 DB 를 씁니다. 도커 없이 `scripts/db-local.sh` 가 Postgres 16 클러스터를 `.sessions/pg` 에 띄우고 포트는 **5442x** 의
 DB 자리(54422)입니다. 이웃 저장소의 스택과 겹치지 않게 고른 대역입니다(resolv-ai 5432x · genwood 5434x · hathway 5436x ·
-agent-campus 5438x · scaffold 5440x). `DATABASE_URL` 이 없으면 창은 파일 장부(`.sessions/ledger`)로 돕니다.
+agent-campus 5438x · scaffold 5440x). 앱의 주소(`SHELL_DATABASE_URL` · `CONSOLE_DATABASE_URL`)가 없으면 앱은 파일 장부(`.sessions/ledger`)로 돕니다.
 
 ## 하지 않는 것
 
