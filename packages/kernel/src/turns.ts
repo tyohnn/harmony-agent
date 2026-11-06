@@ -16,6 +16,7 @@ import { definitionOptions } from "./instances";
 import { captureTurn } from "./memory-capture";
 import { memoryPrompt } from "./memory-context";
 import { runReal } from "./real";
+import { seatKey } from "./runner/host";
 import { openRecorder, recordedTurn } from "./recordings";
 import { briefingFor } from "./channel-briefing";
 import { wakeOnNotes } from "./channel-session";
@@ -214,34 +215,43 @@ const runTurn = (session: LiveSession, config: KernelConfig, sent: PreparedMessa
 
         const system = await systemTurn(session.id, instance?.record.id, config, SYSTEM_TOOLS, gate);
 
-        await runReal(turnApps.context, config, {
-            ...(resume === undefined ? {} : { resume }),
-            ...(message.options === undefined ? {} : { options: message.options }),
-            // ⚠ 화면 상태의 imageIds 는 사람의 그림 첨부와 같은 길로 모델에 그림으로 간다. 사건(`user.said`)에는 적지 않는다
-            attachments: [...message.attachments, ...widgetImages(appContext, filesOf(session.id, session.events.map((timed) => timed.event)))],
-            excerpts: message.excerpts,
-            ...(definition === undefined ? {} : { definition }),
-            ...(instance?.record.budgetUsd === undefined ? {} : { budgetUsd: instance.record.budgetUsd }),
-            ...(apps.length === 0 && appContext.length === 0
-                ? {}
-                : { apps: { servers: turnApps.servers, allowedTools: turnApps.allowedTools, disallowedTools: turnApps.disallowedTools, context: appContext, observe: turnApps.observe, prepareInput: turnApps.prepareInput, afterTool: turnApps.afterTool, ...(turnApps.note === undefined ? {} : { note: turnApps.note }) } }),
-            ...(system === undefined ? {} : { system }),
-            ...(plugins.length === 0 ? {} : { plugins }),
-            ...(briefing === undefined ? {} : { briefing: briefing.text }),
-            ...(gate === undefined ? {} : { widening: gate }),
-            onInterrupt: (interrupt) =>
-            {
-                handle.interrupt = async () =>
+        // ⚠ 시스템 도구의 차례는 끝나면 창구의 장부에서 지운다. 그 뒤로는 그 차례의 열쇠가 듣지 않는다(`system-tools/remote.ts`)
+        try
+        {
+            await runReal(turnApps.context, config, {
+                ...(resume === undefined ? {} : { resume }),
+                ...(message.options === undefined ? {} : { options: message.options }),
+                // ⚠ 화면 상태의 imageIds 는 사람의 그림 첨부와 같은 길로 모델에 그림으로 간다. 사건(`user.said`)에는 적지 않는다
+                attachments: [...message.attachments, ...widgetImages(appContext, filesOf(session.id, session.events.map((timed) => timed.event)))],
+                excerpts: message.excerpts,
+                ...(definition === undefined ? {} : { definition }),
+                ...(instance?.record.budgetUsd === undefined ? {} : { budgetUsd: instance.record.budgetUsd }),
+                ...(apps.length === 0 && appContext.length === 0
+                    ? {}
+                    : { apps: { servers: turnApps.servers, allowedTools: turnApps.allowedTools, disallowedTools: turnApps.disallowedTools, context: appContext, observe: turnApps.observe, prepareInput: turnApps.prepareInput, afterTool: turnApps.afterTool, ...(turnApps.note === undefined ? {} : { note: turnApps.note }) } }),
+                ...(system === undefined ? {} : { system }),
+                ...(plugins.length === 0 ? {} : { plugins }),
+                ...(briefing === undefined ? {} : { briefing: briefing.text }),
+                ...(gate === undefined ? {} : { widening: gate }),
+                seat: seatKey(session.id, instance?.record.id, session.seat),
+                onInterrupt: (interrupt) =>
                 {
-                    abort.abort();
-                    await interrupt();
-                };
-            },
-            onStopTask: (stop) =>
-            {
-                handle.stopTask = stop;
-            },
-        });
+                    handle.interrupt = async () =>
+                    {
+                        abort.abort();
+                        await interrupt();
+                    };
+                },
+                onStopTask: (stop) =>
+                {
+                    handle.stopTask = stop;
+                },
+            });
+        }
+        finally
+        {
+            system?.release();
+        }
         emitChanges(context);
     };
 

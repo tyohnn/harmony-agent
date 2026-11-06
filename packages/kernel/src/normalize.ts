@@ -7,7 +7,7 @@ import type { SessionEvent } from "@os-playground/session";
  * ⚠ **하위 에이전트의 메시지도 최상위와 같은 사건으로 옮기고 `parentToolUseId` 를 붙인다.** SDK 는 하위 에이전트의 메시지에 그
  *    에이전트를 부른 도구 호출의 번호(`parent_tool_use_id`)를 싣는다. 답 · 흐르는 글 · 도구 호출 · 도구 결과만 옮기고, 도구 결과가
  *    없는 user 메시지(에이전트에게 건넨 말)는 `sdk.other` 로 남긴다. 최상위 메시지에는 그 칸을 넣지 않아 지난 녹취와 모양이 같다.
- * ⚠ 하위 에이전트의 글은 `forwardSubagentText` 를 켜야 온다(`real.ts`). 끄면 SDK 는 하위 에이전트의 도구 호출과 결과만 보낸다.
+ * ⚠ 하위 에이전트의 글은 `forwardSubagentText` 를 켜야 온다(`runner/execute.ts` 의 `optionsOf`). 끄면 SDK 는 하위 에이전트의 도구 호출과 결과만 보낸다.
  * ⚠ 흘러나오는 조각은 글(`text_delta`)만 옮긴다. 메시지 번호는 조각에 없고 `message_start` 에만 있어서, 지금 흐르는
  *    메시지의 번호를 이 함수가 기억한다. 하위 에이전트의 흐름은 최상위와 섞여 올 수 있으므로 부른 호출마다 따로 기억한다.
  *    그래서 세션마다 `createNormalizer()` 로 새로 만든다. 다만 2026-11-05 녹취(`20261105-015309.jsonl`)에서는 하위 에이전트의

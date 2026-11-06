@@ -1,0 +1,86 @@
+import { spawn } from "node:child_process";
+import { join } from "node:path";
+import { createInterface } from "node:readline";
+
+import type { KernelConfig } from "../config";
+import { inlineHost, messageQueue, type RunnerHost } from "./host";
+import { decodeFromRunner, encodeLine, type FromRunner } from "./wire";
+
+/**
+ * 로컬 실행기 어댑터(실행 구조 C-1). 차례마다 자식 프로세스 하나를 띄워 `runner/main.ts` 를 돌리고, stdio 의 줄마다 JSON 으로 말한다.
+ *
+ * ⚠ **실행기는 TS 그대로 `tsx` 로 돈다.** 커널은 빌드하지 않는 패키지이고, 창의 번들 밖에서 저장소의 원본을 읽는다(`config.root`).
+ * ⚠ **자식 프로세스의 환경은 서버가 고른 것(`host.ts` 의 `runnerEnv`)과 그 차례의 `os` 열쇠다.** 모델의 열쇠도 여기로 간다. 명세에는 싣지 않는다.
+ * ⚠ 실행기의 stderr 는 서버의 stderr 로 흘린다. stdout 은 연결만 쓴다(`main.ts` 가 `console.log` 를 stderr 로 돌린다).
+ * ⚠ 어댑터 고르기(`KERNEL_RUNNER`): `process`(기본) · `inline`(같은 프로세스). Vercel 에서는 원본이 없어 `inline` 이다.
+ */
+export const RUNNER_ENTRY = join("packages", "kernel", "src", "runner", "main.ts");
+
+/** 연결을 닫은 뒤 실행기가 스스로 나가기를 기다리는 시간 */
+const CLOSE_GRACE_MS = 5000;
+
+/** 자식 프로세스로 도는 실행기. `entry` 는 테스트가 가짜 SDK 로 도는 입구를 넣을 때 쓴다 */
+export const processHost = (root: string, entry: string = join(root, RUNNER_ENTRY)): RunnerHost => ({
+    open: (_seat, env) =>
+    {
+        const queue = messageQueue<FromRunner>();
+        // ⚠ 환경은 받은 것만 준다. 창(Next)의 타입은 `NODE_ENV` 를 늘 있는 칸으로 두므로 지금 프로세스의 값을 함께 싣는다
+        const childEnv: NodeJS.ProcessEnv = { ...env, NODE_ENV: process.env.NODE_ENV };
+        const child = spawn(process.execPath, ["--import", "tsx", entry], { cwd: root, env: childEnv });
+        const lines = createInterface({ input: child.stdout });
+
+        lines.on("line", (line) =>
+        {
+            const message = decodeFromRunner(line);
+
+            if (message === undefined)
+            {
+                console.warn(`[kernel] 실행기가 모르는 말을 보냈어요: ${line.slice(0, 200)}`);
+
+                return;
+            }
+
+            queue.push(message);
+        });
+        child.stderr.pipe(process.stderr);
+        lines.on("close", queue.end);
+        child.on("error", (error: Error) =>
+        {
+            console.error("[kernel] 실행기를 띄우지 못했어요", error);
+            queue.end();
+        });
+        // ⚠ 서버가 실행기의 입력을 닫은 뒤에 쓰면 EPIPE 가 난다. 끝난 실행기에 보내는 말은 버린다
+        child.stdin.on("error", () => undefined);
+
+        return {
+            send: (message) =>
+            {
+                if (child.stdin.writable)
+                {
+                    child.stdin.write(encodeLine(message));
+                }
+            },
+            received: queue.items,
+            // ⚠ 입력을 닫으면 실행기는 차례를 마치고 나간다. 멈춰 서서 나가지 않으면 잠시 뒤에 끝낸다. 서버가 그 타이머 때문에 기다리지 않게 한다
+            close: () =>
+            {
+                child.stdin.end();
+                queue.end();
+
+                if (child.exitCode === null && child.signalCode === null)
+                {
+                    const timer = setTimeout(() => child.kill("SIGTERM"), CLOSE_GRACE_MS);
+
+                    timer.unref();
+                    child.once("exit", () => clearTimeout(timer));
+                }
+            },
+        };
+    },
+});
+
+/** 이 서버의 실행기 어댑터 */
+export const runnerHost = (config: Pick<KernelConfig, "root">, env: NodeJS.ProcessEnv = process.env): RunnerHost =>
+    env.KERNEL_RUNNER === "inline" || (env.KERNEL_RUNNER === undefined && env.VERCEL !== undefined) ? inlineHost() : processHost(config.root);
+
+export type { RunnerHost, RunnerLink, RunnerSeat } from "./host";

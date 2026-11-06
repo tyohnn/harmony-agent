@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { createSdkMcpServer, HOOK_EVENTS } from "@anthropic-ai/claude-agent-sdk";
+import { HOOK_EVENTS } from "@anthropic-ai/claude-agent-sdk";
 
-import { modelText, OBSERVED, REPLACING, SETTING_SOURCES, skillOptions, toolOptions } from "./real";
+import { modelText, skillOptions, toolOptions } from "./real";
+import { OBSERVED, REPLACING, SETTING_SOURCES } from "./runner/execute";
 
 describe("듣는 훅", () =>
 {
@@ -37,7 +38,7 @@ describe("읽는 설정", () =>
 
 describe("차례에 넘기는 MCP 서버", () =>
 {
-    const os = createSdkMcpServer({ name: "os", tools: [] });
+    const os = { type: "http" as const, url: "http://127.0.0.1:3800/api/sessions/s1/os", headers: { authorization: "Bearer 열쇠" }, alwaysLoad: true };
     const definition = { appendSystemPrompt: "", autoMemory: false as const, allowedTools: ["Read"], disallowedTools: [], alwaysAsk: [], hooks: {}, mcpServers: { os: { type: "http" as const, url: "http://예전-os" }, docs: { type: "http" as const, url: "http://docs" } } };
 
     it("배포가 연 세션의 차례는 정의 · 앱의 서버와 함께 시스템 도구의 os 서버를 싣고, 같은 이름의 다른 서버가 os 를 덮지 못한다", () =>
