@@ -1,9 +1,35 @@
 import { join } from "node:path";
 
 /**
+ * 이 앱의 롤로 붙는 주소. `SHELL_DATABASE_URL` 이 정본이고, 없으면 옛 이름 `DATABASE_URL` 을 읽되 알린다.
+ * 둘 다 없으면 파일 장부다(`undefined`).
+ *
+ * ⚠ 앱마다 롤이 다르다(`supabase/migrations/20261106001100_app_roles.sql`). `DATABASE_URL` 은 마이그레이션 · 스크립트가 쓰는 소유자의 주소라
+ *    앱이 그대로 쓰면 GRANT 의 경계를 지나지 않는다. 배포의 환경 변수를 옮기는 동안만 읽는다.
+ */
+const databaseUrl = (env: NodeJS.ProcessEnv): string | undefined =>
+{
+    const own = env.SHELL_DATABASE_URL;
+
+    if (own !== undefined && own !== "")
+    {
+        return own;
+    }
+
+    if (env.DATABASE_URL !== undefined && env.DATABASE_URL !== "")
+    {
+        console.warn("[shell] SHELL_DATABASE_URL 이 없어 DATABASE_URL 로 붙어요. 이 앱의 롤(`shell_app`)로 붙는 주소를 SHELL_DATABASE_URL 에 넣어 주세요.");
+
+        return env.DATABASE_URL;
+    }
+
+    return undefined;
+};
+
+/**
  * 서버가 뜰 때 한 번 커널에 장부를 넣고, 배포의 일정을 깨우기 시작한다.
  *
- * ⚠ `DATABASE_URL` 이 있으면 Postgres(Supabase) 장부를, 없으면 저장소의 `.sessions/ledger` 에 쓰는 파일 장부를 쓴다.
+ * ⚠ `SHELL_DATABASE_URL`(없으면 `DATABASE_URL`)이 있으면 Postgres(Supabase) 장부를, 없으면 저장소의 `.sessions/ledger` 에 쓰는 파일 장부를 쓴다.
  *    로컬 Postgres 는 `scripts/db-local.sh` 가 띄우고 그 주소를 찍는다.
  * ⚠ 드라이브 파일의 바이트는 바이트 저장소에 둔다. `DRIVE_BYTES` 와 `SUPABASE_URL` · 서버 열쇠로 고르고(`@os-playground/store` 의
  *    `chooseByteStore`), 개발은 저장소의 `.sessions/bytes`, 프로덕션은 Supabase Storage 다. 고르지 못하면 닫힌 저장소를 넣고 이유를 찍는다.
@@ -22,7 +48,7 @@ export async function register(): Promise<void>
 
     const { installByteStore, installStore, kernelEnv, prepareAuth, startScheduler } = await import("@os-playground/kernel");
     const { chooseByteStore, fileStore, postgresStore } = await import("@os-playground/store");
-    const url = process.env.DATABASE_URL;
+    const url = databaseUrl(process.env);
     const bytes = chooseByteStore(process.env, kernelEnv().root);
 
     await installStore(url === undefined || url === "" ? fileStore(join(kernelEnv().root, ".sessions", "ledger")) : postgresStore(url));
