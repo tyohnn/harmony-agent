@@ -72,6 +72,9 @@ export type { DriveDownload, DriveRead, DriveVersion, SharedMark, SpaceEntry } f
 export { driveShares, shareDriveFile, unshareDriveFile } from "./drive-shares";
 export type { ShareLine, ShareOutcome, ShareTarget, ShareView, UnshareOutcome } from "./drive-shares";
 export { moveDriveBytes } from "./drive-bytes";
+export { linkOpenerConfig, openDriveLink, readDriveLink } from "./drive-links";
+export { linkOpeners } from "./drive-link-openers";
+export type { LinkChoice, LinkOpening, LinkWidget } from "./drive-links";
 export type { DriveCaller, DriveChange, DriveEntry, DriveWrite, SpaceScope } from "./drive";
 export { appResource, appToolList, appTools, callAppTool, getApp, importLegacyApps, installApp, legacyAppsFile, listApps, uninstallApp } from "./apps";
 export { resealVault } from "./vault-rotation";
