@@ -10,6 +10,7 @@ import { Button } from "@os-playground/ui/components/button";
 import { paths } from "@/lib/paths";
 import { read } from "@/lib/request";
 
+import { CONNECTIONS_PARAM } from "./ChannelConnectionsDialog";
 import { connectionCopy } from "./connection";
 
 /**
@@ -17,7 +18,7 @@ import { connectionCopy } from "./connection";
  *
  * ⚠ **화면 안에서는 연결하지 않는다**(사람의 결정). DM 의 화면은 「내 연결」로, 비공개 팀 채널은 팀 설정으로, 공개 채널과 사람 없는 세션은
  *    설치한 앱(조직 전체 연결)으로 보낸다(`docs/decisions/2026-11-05-앱의-자격-증명은-청중을-따르고-에이전트는-로그인-대신-신원을-제시한다.md`).
- * ⚠ 맺는 자리가 다른 사람의 것(남의 DM 을 보는 소유자)이거나 프로젝트 채널이면 길을 세우지 않는다. 프로젝트에는 아직 설정 화면이 없다.
+ * ⚠ 맺는 자리가 다른 사람의 것(남의 DM 을 보는 소유자)이면 길을 세우지 않는다. 프로젝트 채널은 그 채널의 「연결」 창(`?connections=1`)으로 보낸다.
  * ⚠ 지켜지지 않는 앱이면 아무것도 그리지 않는다.
  */
 const Seen = Schema.Struct({
@@ -42,8 +43,14 @@ const placeOf = (manageAt: string): { readonly href: string; readonly label: str
     }
 
     const team = /^team:(.+)$/.exec(manageAt)?.[1];
+    const project = /^project:(.+)$/.exec(manageAt)?.[1];
 
-    return team === undefined ? undefined : { href: paths.teamSettings(team), label: "팀 설정 열기" };
+    if (team !== undefined)
+    {
+        return { href: paths.teamSettings(team), label: "팀 설정 열기" };
+    }
+
+    return project === undefined ? undefined : { href: `${paths.project(project)}?${CONNECTIONS_PARAM}=1`, label: "프로젝트 연결 열기" };
 };
 
 export function WidgetConnection({ appId, sessionId }: { readonly appId: string; readonly sessionId: string })
