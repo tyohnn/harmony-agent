@@ -14,7 +14,7 @@
 | `postgres-instances.ts` | 배포의 질의: 고용 · 상태 · 실행 기록 · 웹훅 비밀. 같은 예약 시각과 같은 웹훅 사건 번호는 부분 유일 색인이 한 번만 받는다 |
 | `postgres-app-subscriptions.ts` | 앱 이벤트 구독(8b). 앱 하나 · 배포 하나에 하나라서 다시 세우면 유일 제약에 걸려 번호를 두고 칸만 바꾼다 |
 | `postgres-app-access.ts` | 앱의 동의 · 앱이 한 일(덧붙이기만 한다) · 받은편지함 · 앱의 다시 깨우기(9단계). 다시 깨우기는 `status = 'pending'` 인 행만 끝내 깨우는 쪽이 둘이어도 하나만 받는다 |
-| `postgres-app-credentials.ts` | 앱의 자격 증명 금고(7b-2). (테넌트, 앱, 주인)이 기본 키이고(`20261105900400`, 지난 줄은 `org`), 봉인한 글은 받은 그대로 적고 돌려준다. 잠금은 트랜잭션 하나의 advisory lock(`hashtextextended`, `lock_timeout` 15초)이라 함수가 여럿이어도 하나씩 들인다 |
+| `postgres-app-credentials.ts` | 앱의 자격 증명 금고(7b-2). (테넌트, 앱, 주인)이 기본 키이고(`20261105980000`, 지난 줄은 `org`), 봉인한 글은 받은 그대로 적고 돌려준다. 잠금은 트랜잭션 하나의 advisory lock(`hashtextextended`, `lock_timeout` 15초)이라 함수가 여럿이어도 하나씩 들인다 |
 | `postgres-app-installations.ts` | 설치한 앱(`os.app_installation`, `20261105900300`). (테넌트, 앱)이 기본 키이고 매니페스트는 jsonb 그대로다. 다시 설치하면 처음 설치한 때를 둔다 |
 | `postgres-identity.ts` | 조직을 가리지 않는 읽기(12단계): 조직 모두 · 사람의 소속 · 줄의 조직(배포 · 구독) · 로컬 어댑터의 계정(`os.local_account`). 이 파일의 질의만 `tenant_id` 로 좁히지 않고, uuid 꼴이 아닌 번호는 묻지 않는다 |
 | `postgres-membership.ts` | 구성원 빼기 · 역할과 초대(12c, `20261105960000`). 뺀 사람은 행을 지우지 않고 `removed_at` 을 적는다(남긴 메시지 · 끝낸 스레드가 그 행을 가리킨다). 팀원 · 프로젝트의 초대를 지우고 진행 담당을 비우는 일까지 트랜잭션 하나다. 초대의 받기 · 취소는 `accepted_at is null` 인 행만 고치고, 토큰의 해시로 찾기만 조직으로 좁히지 않는다 |
