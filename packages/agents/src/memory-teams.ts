@@ -8,7 +8,7 @@ export type TeamLedger = Pick<Store, "ensureMember" | "listMembers" | "createTea
 /**
  * 메모리 장부의 조직의 사람과 팀(10단계).
  *
- * ⚠ 슬러그는 만들 때 조직 안의 팀을 보고 한 번 짓는다(`pickSlug`). 그 뒤로는 바꾸지 않는다.
+ * ⚠ 슬러그는 만들 때 조직 안의 팀을 보고 한 번 짓는다(`pickSlug`, 이름 + 팀 번호의 앞 여섯 자). 그 뒤로는 바꾸지 않는다.
  * ⚠ 팀장은 그 팀의 에이전트 팀원 가운데 하나다. 팀장을 팀에서 빼면 팀장 자리가 빈다. Postgres 에서는 팀장 칸이 팀원 행을
  *    가리키는 외래 키가 같은 규칙을 지킨다.
  */
@@ -48,7 +48,7 @@ export const memoryTeams = (state: LedgerState, save: () => void): TeamLedger =>
         {
             const taken = Object.values(state.teams).filter((row) => row.tenantId === tenantId).map((row) => row.slug);
 
-            return replace({ ...team, tenantId, slug: pickSlug(team.name, taken), members: [], visibility: team.visibility ?? "public" });
+            return replace({ ...team, tenantId, slug: pickSlug(team.name, team.id, taken), members: [], visibility: team.visibility ?? "public" });
         },
         getTeam: async (tenantId, id) => teamOf(tenantId, id),
         listTeams: async (tenantId) =>

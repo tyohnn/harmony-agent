@@ -5,7 +5,7 @@ import { actorValues, IN_TENANT, iso, isoText, toActor, type ActorColumns, type 
 /**
  * Postgres 장부의 조직의 사람(`os.member`)과 팀(`os.team` · `os.team_member`, 10단계).
  *
- * ⚠ 슬러그는 만들 때 조직 안의 슬러그를 읽고 골라 한 번 짓는다(`pickSlug`). `(tenant_id, slug)` 의 유일 제약이 겹침을 막는다.
+ * ⚠ 슬러그는 만들 때 이름과 팀 번호로 한 번 짓는다(`pickSlug`). 번호의 앞자리까지 같은 슬러그가 있을 때만 꼬리를 늘린다. `(tenant_id, slug)` 의 유일 제약이 겹침을 막는다.
  * ⚠ 팀장 칸은 그 팀의 에이전트 팀원 행을 가리키는 외래 키다. 팀원에서 빠지면 표가 팀장 칸을 비운다(`on delete set null`).
  *    팀원이 아닌 에이전트를 팀장으로 적는 일은 외래 키가 막기 전에 `exists` 로 먼저 걸러 `undefined` 로 답한다.
  */
@@ -83,11 +83,11 @@ export const postgresTeams = ({ rows }: Database): TeamLedger =>
         {
             const visibility = team.visibility ?? "public";
 
-            // ⚠ 두 팀을 함께 만들면 같은 슬러그를 고를 수 있다. 유일 제약에 걸린 쪽은 넣지 않고(`do nothing`) 다시 고른다
+            // ⚠ 번호의 앞자리까지 같은 팀을 함께 만들면 같은 슬러그를 고를 수 있다. 유일 제약에 걸린 쪽은 넣지 않고(`do nothing`) 다시 고른다
             for (let attempt = 0; attempt < SLUG_ATTEMPTS; attempt += 1)
             {
                 const taken = await rows<{ slug: string }>("select slug from os.team where tenant_id = $1", [tenantId]);
-                const slug = pickSlug(team.name, taken.map((row) => row.slug));
+                const slug = pickSlug(team.name, team.id, taken.map((row) => row.slug));
                 const inserted = await rows<{ id: string }>(
                     `insert into os.team (id, tenant_id, name, slug, visibility, purpose, created_at) values ($1, $2, $3, $4, $5, $6, $7)
                      on conflict (tenant_id, slug) do nothing returning id`,

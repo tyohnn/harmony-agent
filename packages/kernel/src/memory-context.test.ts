@@ -82,7 +82,7 @@ describe("세션에 넣는 메모리", () =>
         const root = await config.store.addChannelMessage(config.tenantId, { id: randomUUID(), channel: { kind: "team", teamId: cast.marketing }, author: { type: "user", userId: LOCAL_USER.id }, text: "부탁해요", at: "2026-11-06T05:00:00.000Z" });
         const prompt = await memoryPrompt(await sessionOf({ threadId: root?.id ?? "" }), cast.copy, config) ?? "";
 
-        expect(prompt).toContain("- /memories/team/마케팅/: 그 팀의 일하는 방식");
+        expect(prompt).toContain(`- /memories/team/마케팅-${cast.marketing.replace(/-/g, "").slice(0, 6)}/: 그 팀의 일하는 방식`);
         expect(prompt).not.toContain("표는 마크다운");
     });
 

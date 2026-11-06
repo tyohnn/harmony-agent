@@ -120,7 +120,7 @@ export const fileStore = (dir: string): Store =>
         const instances = Object.fromEntries(Object.entries(loaded.instances).map(([key, row]) => [key, { ...row, status: row.status ?? "active", hookTarget: row.hookTarget ?? "new_session" }]));
         const driveFiles = Object.fromEntries(Object.entries(loaded.driveFiles ?? {}).map(([space, files]) => [space, Object.fromEntries(Object.entries(files).map(([path, row]) => [path, driveFileOf(row)]))]));
         const driveLog = Object.fromEntries(Object.entries(loaded.driveLog ?? {}).map(([space, log]) => [space, log.map(versionOf)]));
-        // ⚠ 슬러그 전(2026-11-06)에 적은 팀은 슬러그가 없다. 열 때마다 같은 차례로 지어 같은 슬러그가 서고, 다음 쓰기에서 파일에 남는다
+        // ⚠ 슬러그 전(2026-11-06)에 적은 팀은 슬러그가 없다. 팀 번호로 지어 열 때마다 같은 슬러그가 서고, 다음 쓰기에서 파일에 남는다
         const teams = withSlugs(loaded.teams ?? {});
         const appGrants = Object.fromEntries(Object.entries(loaded.appGrants ?? {}).map(([key, row]) => [key, { ...row, shareConversations: row.shareConversations ?? false }]));
 

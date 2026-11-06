@@ -5,7 +5,10 @@
  *    한 이름에 여러 표기가 있어(기획 → gihoek · gihweok) 에이전트가 경로를 짐작하지 못하고, 브리핑의 팀 이름과 경로가 달라 보인다.
  *    로마자는 소문자로 바꾸고, 띄어쓰기는 하이픈으로, 경로에 쓰지 못할 기호(빗금 · 점 · 괄호 …)는 걷는다.
  * ⚠ **슬러그는 팀을 만들 때 한 번 짓고 바꾸지 않는다.** 이름을 바꿔도 그대로다. 에이전트가 적어 둔 경로가 이름을 바꿀 때마다 깨지면 안 된다.
- * ⚠ 이름이 같은 팀이 겹치면 `-2` 부터 비어 있는 첫 번호를 붙인다. 겹치는지는 장부가 조직 안에서 본다(Postgres 는 `(tenant_id, slug)` 의 유일 제약).
+ * ⚠ **슬러그는 늘 팀 번호의 앞 여섯 자를 붙인다**(`마케팅-3f9a1c`). 이름이 같은 팀이 둘이어도 겹치지 않는다. 처음에는 겹칠 때만 `-2` 를 붙였지만,
+ *    그러면 구성원이 같은 이름의 팀을 만들어 받은 슬러그로 보이지 않는 비공개 팀이 있는지 알아낸다(Vercel 보안 리뷰 2026-11-06). 슬러그가 다른 팀을
+ *    보지 않고 정해져야 그 길이 막힌다.
+ * ⚠ 번호의 앞 여섯 자까지 같은 팀이 이미 있으면(드물다) 장부가 더 긴 꼬리로 다시 짓는다(`SLUG_TAILS`). Postgres 는 `(tenant_id, slug)` 유일 제약이 지킨다.
  */
 export const SLUG_LIMIT = 40;
 
@@ -23,67 +26,46 @@ export const slugBase = (name: string): string =>
     return [...joined].slice(0, SLUG_LIMIT).join("").replace(/-+$/, "") || FALLBACK;
 };
 
-/** 이미 쓴 슬러그를 피해 새 팀의 슬러그를 고른다 */
-export const pickSlug = (name: string, taken: Iterable<string>): string =>
+/** 꼬리의 길이. 앞의 것이 겹치면 다음 것으로 다시 짓는다. 마지막은 번호 전체라 겹치지 않는다 */
+export const SLUG_TAILS: ReadonlyArray<number> = [6, 8, 12, 32];
+
+/** 팀의 슬러그. 이름의 바탕에 팀 번호(하이픈을 뺀 것)의 앞 `tail` 자를 붙인다 */
+export const teamSlug = (name: string, teamId: string, tail: number = SLUG_TAILS[0] ?? 6): string =>
 {
-    const base = slugBase(name);
+    const suffix = teamId.toLowerCase().replace(/[^0-9a-z]/g, "").slice(0, tail);
+
+    return suffix === "" ? slugBase(name) : `${slugBase(name)}-${suffix}`;
+};
+
+/** 이미 쓴 슬러그를 피해 그 팀의 슬러그를 고른다. 꼬리를 늘려 가며 처음 비는 것이다 */
+export const pickSlug = (name: string, teamId: string, taken: Iterable<string>): string =>
+{
     const used = new Set(taken);
 
-    if (!used.has(base))
-    {
-        return base;
-    }
-
-    for (let suffix = 2; ; suffix += 1)
-    {
-        const candidate = `${base}-${suffix}`;
-
-        if (!used.has(candidate))
-        {
-            return candidate;
-        }
-    }
+    return SLUG_TAILS.map((tail) => teamSlug(name, teamId, tail)).find((slug) => !used.has(slug)) ?? teamSlug(name, teamId, 32);
 };
 
 /**
- * 슬러그가 없는 옛 팀에 슬러그를 짓는다. 파일 장부가 슬러그 전에 적은 줄을 열 때 쓴다. 조직마다 만든 차례로 짓고, 이미 슬러그가 있는 팀은 그대로 둔다.
+ * 슬러그가 없는 옛 팀에 슬러그를 짓는다. 파일 장부가 슬러그 전에 적은 줄을 열 때 쓴다. 팀 번호로 짓으므로 열 때마다 같고, 이미 슬러그가 있는 팀은 그대로 둔다.
  * Postgres 는 같은 일을 마이그레이션(`20261106004000_team_slug.sql`)이 한다.
  */
-export const withSlugs = <T extends { readonly tenantId: string; readonly name: string; readonly createdAt: string; readonly slug?: string }>(
+export const withSlugs = <T extends { readonly id: string; readonly tenantId: string; readonly name: string; readonly slug?: string }>(
     rows: Readonly<Record<string, T>>,
 ): Record<string, T & { readonly slug: string }> =>
 {
-    const taken = new Map<string, Set<string>>();
-    const takenIn = (tenantId: string): Set<string> =>
-    {
-        const found = taken.get(tenantId) ?? new Set<string>();
+    const taken = new Set(Object.values(rows).flatMap((row) => (row.slug === undefined ? [] : [`${row.tenantId}/${row.slug}`])));
 
-        taken.set(tenantId, found);
-
-        return found;
-    };
-
-    for (const row of Object.values(rows))
-    {
-        if (row.slug !== undefined)
-        {
-            takenIn(row.tenantId).add(row.slug);
-        }
-    }
-
-    const ordered = Object.entries(rows).sort(([, left], [, right]) => left.createdAt.localeCompare(right.createdAt));
-
-    return Object.fromEntries(ordered.map(([key, row]) =>
+    return Object.fromEntries(Object.entries(rows).map(([key, row]) =>
     {
         if (row.slug !== undefined)
         {
             return [key, { ...row, slug: row.slug }];
         }
 
-        const used = takenIn(row.tenantId);
-        const slug = pickSlug(row.name, used);
+        const inTenant = [...taken].filter((each) => each.startsWith(`${row.tenantId}/`)).map((each) => each.slice(row.tenantId.length + 1));
+        const slug = pickSlug(row.name, row.id, inTenant);
 
-        used.add(slug);
+        taken.add(`${row.tenantId}/${slug}`);
 
         return [key, { ...row, slug }];
     }));

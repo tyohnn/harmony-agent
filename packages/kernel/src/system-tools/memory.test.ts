@@ -22,6 +22,9 @@ const config = localConfig({ PATH: process.env.PATH, KERNEL_MODE: "replay", KERN
 
 const cast = { lead: "", copy: "", marketing: "", secret: "", minji: "00000000-0000-4000-8000-0000000000c1" };
 
+/** 팀의 메모리 자리. 슬러그는 이름에 팀 번호의 앞 여섯 자를 붙인 것이다 */
+const root = (name: string, teamId: string): string => `/memories/team/${name}-${teamId.replace(/-/g, "").slice(0, 6)}`;
+
 const call = async (name: string, input: Readonly<Record<string, unknown>>, caller: ToolCaller): Promise<ToolOutcome> =>
 {
     const tool = SYSTEM_TOOLS.find((candidate) => candidate.name === name);
@@ -97,13 +100,13 @@ describe("메모리 도구 묶음", () =>
         const copy = await sessionOf(cast.copy, { threadId: await threadIn(cast.marketing) });
 
         expect(data(await call("memory.view", { path: "/memories" }, copy)).places).toEqual([
-            { path: "/memories/team/마케팅", kind: "team" },
+            { path: root("마케팅", cast.marketing), kind: "team" },
             { path: "/memories/agent", kind: "agent" },
         ]);
         expect(await call("memory.view", { path: "/memories/project" }, copy)).toEqual({ ok: false, message: NO_PLACE });
     });
 
-    it("이름이 같은 팀이 둘이면 뒤에 만든 팀은 슬러그(-2)로 부르고, 그 경로로 쓴 것은 그 팀의 공간에 선다", async () =>
+    it("이름이 같은 팀이 둘이어도 슬러그(이름 + 팀 번호의 앞 여섯 자)로 따로 부르고, 그 경로로 쓴 것은 그 팀의 공간에 선다", async () =>
     {
         const twin = (await createTeam("마케팅", config))?.id ?? "";
 
@@ -112,10 +115,10 @@ describe("메모리 도구 묶음", () =>
         const copy = await sessionOf(cast.copy, { threadId: await threadIn(twin) });
 
         expect(data(await call("memory.view", { path: "/memories" }, copy)).places).toEqual([
-            { path: "/memories/team/마케팅-2", kind: "team" },
+            { path: root("마케팅", twin), kind: "team" },
             { path: "/memories/agent", kind: "agent" },
         ]);
-        expect(await call("memory.create", { path: "/memories/team/마케팅-2/twin.md", file_text: NOTE }, copy)).toMatchObject({ ok: true });
+        expect(await call("memory.create", { path: `${root("마케팅", twin)}/twin.md`, file_text: NOTE }, copy)).toMatchObject({ ok: true });
         expect((await readDriveFile({ kind: "team", teamId: twin }, "memory/twin.md", { type: "user_actor", userId: LOCAL_USER.id }, config))?.content).toBe(NOTE);
         expect(await readDriveFile({ kind: "team", teamId: cast.marketing }, "memory/twin.md", { type: "user_actor", userId: LOCAL_USER.id }, config)).toBeUndefined();
     });
@@ -154,10 +157,10 @@ describe("메모리 도구 묶음", () =>
         const copy = await sessionOf(cast.copy, { threadId: thread });
         const lead = await sessionOf(cast.lead, { threadId: thread });
 
-        expect(await call("memory.create", { path: "/memories/team/마케팅/MEMORY.md", file_text: "- 카피가 적음" }, copy)).toEqual({ ok: false, message: NOT_COORDINATOR });
-        expect(await call("memory.create", { path: "/memories/team/마케팅/MEMORY.md", file_text: "- 마감은 금요일" }, lead)).toMatchObject({ ok: true });
-        expect(await call("memory.create", { path: "/memories/team/마케팅/MEMORY.md", file_text: "가".repeat(1_500) }, lead)).toMatchObject({ ok: false });
-        expect(await call("memory.create", { path: "/memories/team/마케팅/copy.md", file_text: NOTE }, copy)).toMatchObject({ ok: true });
+        expect(await call("memory.create", { path: `${root("마케팅", cast.marketing)}/MEMORY.md`, file_text: "- 카피가 적음" }, copy)).toEqual({ ok: false, message: NOT_COORDINATOR });
+        expect(await call("memory.create", { path: `${root("마케팅", cast.marketing)}/MEMORY.md`, file_text: "- 마감은 금요일" }, lead)).toMatchObject({ ok: true });
+        expect(await call("memory.create", { path: `${root("마케팅", cast.marketing)}/MEMORY.md`, file_text: "가".repeat(1_500) }, lead)).toMatchObject({ ok: false });
+        expect(await call("memory.create", { path: `${root("마케팅", cast.marketing)}/copy.md`, file_text: NOTE }, copy)).toMatchObject({ ok: true });
     });
 
     it("에이전트 메모리는 어느 대화에서도 쓰지 못하고 읽기만 한다. 공개 채널 · 비공개 채널 · DM 모두 거절하고 묻지도 않는다(보안 리뷰 2026-11-06)", async () =>
@@ -184,7 +187,7 @@ describe("메모리 도구 묶음", () =>
     {
         const copy = await sessionOf(cast.copy, { threadId: await threadIn(cast.secret) });
 
-        expect(await call("memory.create", { path: "/memories/team/기밀/secret.md", file_text: NOTE }, copy)).toMatchObject({ ok: true });
+        expect(await call("memory.create", { path: `${root("기밀", cast.secret)}/secret.md`, file_text: NOTE }, copy)).toMatchObject({ ok: true });
     });
 
     it("DM 에서는 그 DM 의 메모리에 묻지 않고 쓴다", async () =>

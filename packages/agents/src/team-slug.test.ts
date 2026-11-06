@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { pickSlug, slugBase, withSlugs } from "./team-slug";
+import { pickSlug, slugBase, teamSlug, withSlugs } from "./team-slug";
+
+const A = "3f9a1c2b-0000-4000-8000-000000000001";
+const B = "7d0e44aa-0000-4000-8000-000000000002";
 
 describe("팀 슬러그", () =>
 {
@@ -18,36 +21,36 @@ describe("팀 슬러그", () =>
         expect(slugBase("   ")).toBe("팀");
     });
 
-    it("겹치면 -2 부터 비어 있는 첫 번호를 붙인다", () =>
-    {
-        expect(pickSlug("마케팅", [])).toBe("마케팅");
-        expect(pickSlug("마케팅", ["마케팅"])).toBe("마케팅-2");
-        expect(pickSlug("마케팅 ", ["마케팅", "마케팅-2"])).toBe("마케팅-3");
-        expect(pickSlug("마케팅", ["마케팅-2"])).toBe("마케팅");
-    });
-
     it("긴 이름은 40자에서 자른다", () =>
     {
         expect(slugBase("가".repeat(60))).toHaveLength(40);
+    });
+
+    it("늘 팀 번호의 앞 여섯 자를 붙여, 다른 팀이 있는지와 상관없이 정해진다", () =>
+    {
+        expect(teamSlug("마케팅", A)).toBe("마케팅-3f9a1c");
+        expect(teamSlug("마케팅", B)).toBe("마케팅-7d0e44");
+        expect(pickSlug("마케팅", A, [])).toBe("마케팅-3f9a1c");
+        expect(pickSlug("마케팅", A, ["마케팅-7d0e44", "디자인-3f9a1c"])).toBe("마케팅-3f9a1c");
+    });
+
+    it("번호의 앞 여섯 자까지 같은 슬러그가 이미 있으면 꼬리를 늘린다", () =>
+    {
+        expect(pickSlug("마케팅", A, ["마케팅-3f9a1c"])).toBe("마케팅-3f9a1c2b");
     });
 });
 
 describe("옛 팀의 슬러그", () =>
 {
-    it("조직마다 만든 차례로 짓고 이미 있는 슬러그는 피한다", () =>
+    it("팀 번호로 짓고, 이미 있는 슬러그는 그대로 두며, 다시 지어도 같다", () =>
     {
         const rows = {
-            b: { tenantId: "t", name: "마케팅", createdAt: "2026-11-02" },
-            a: { tenantId: "t", name: "마케팅", createdAt: "2026-11-01" },
-            c: { tenantId: "t", name: "디자인", createdAt: "2026-11-03", slug: "마케팅-2" },
-            d: { tenantId: "u", name: "마케팅", createdAt: "2026-11-04" },
+            a: { id: A, tenantId: "t", name: "마케팅" },
+            b: { id: B, tenantId: "t", name: "마케팅", slug: "마케팅" },
         };
 
-        const filled = withSlugs(rows);
-
-        expect(filled.a?.slug).toBe("마케팅");
-        expect(filled.b?.slug).toBe("마케팅-3");
-        expect(filled.c?.slug).toBe("마케팅-2");
-        expect(filled.d?.slug).toBe("마케팅");
+        expect(withSlugs(rows).a?.slug).toBe("마케팅-3f9a1c");
+        expect(withSlugs(rows).b?.slug).toBe("마케팅");
+        expect(withSlugs(rows).a?.slug).toBe(withSlugs(rows).a?.slug);
     });
 });

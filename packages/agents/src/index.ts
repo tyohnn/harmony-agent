@@ -39,7 +39,7 @@ export type { PurposeVerdict } from "./channel-purpose";
 export { Actor, canCoordinate, ChannelVisibility, inOrg, isCoordinator, isOrgOwner, isParticipant, isTeamMember, pickCoordinator, planProject, sameActor, visibilityOf } from "./team";
 export type { AgentActor, CoordinatorPick, Invitee, Member, ProjectPlan, ProjectSpec, ProjectStaffing, Roster, Team, TeamMember } from "./team";
 export { archiveVerdict, teamRemovalVerdict } from "./coordinator-guard";
-export { pickSlug, SLUG_LIMIT, slugBase, withSlugs } from "./team-slug";
+export { pickSlug, SLUG_LIMIT, SLUG_TAILS, slugBase, teamSlug, withSlugs } from "./team-slug";
 export type { ArchiveVerdict, TeamRemovalVerdict } from "./coordinator-guard";
 export { ApprovalSlot, decodeTemplate, fitsKind, ProjectTemplate, RequiredApp, sameTemplate, SkeletonFile, Template, TemplateMember, templateOutcome, TemplateSchedule, TemplateVariable, validateTemplate, validVariableName, VariableKind } from "./template";
 export type { TeamTemplate, TemplateIssue, TemplateIssueKind, TemplateRecord, TemplateVersion } from "./template";

@@ -157,22 +157,21 @@ describe("파일 장부", () =>
         expect(await fileStore(dir).getTemplateVersion(tenantId, saved.id, 1)).toMatchObject({ content: SEO_GEO_TEAM });
     });
 
-    it("슬러그 전에 쓴 장부의 팀은 만든 차례로 슬러그를 받고, 다시 열어도 같으며, 새 팀은 그 슬러그를 피한다", async () =>
+    it("슬러그 전에 쓴 장부의 팀은 팀 번호로 슬러그를 받고, 다시 열어도 같다", async () =>
     {
         const dir = mkdtempSync(join(scratch, "slugs-"));
         const tenantId = "00000000-0000-4000-8000-0000000000ad";
-        const old = (id: string, minute: number) => ({ id, tenantId, name: "마케팅", members: [], createdAt: `2026-11-05T00:0${minute}:00.000Z` });
+        const old = { id: "3f9a1c2b-0000-4000-8000-000000000001", tenantId, name: "마케팅", members: [], createdAt: "2026-11-05T00:01:00.000Z" };
 
         writeFileSync(join(dir, "ledger.json"), JSON.stringify({
             tenants: {}, sessions: {}, projects: {}, agents: {}, versions: {}, instances: {}, memoryStores: {}, memories: {}, memoryLog: {},
-            teams: { b: old("b", 2), a: old("a", 1) },
+            teams: { [old.id]: old },
         }));
 
         const slugs = async (): Promise<ReadonlyArray<string>> => (await fileStore(dir).listTeams(tenantId)).map((team) => team.slug);
 
-        expect(await slugs()).toEqual(["마케팅", "마케팅-2"]);
-        expect(await slugs()).toEqual(["마케팅", "마케팅-2"]);
-        expect((await fileStore(dir).createTeam(tenantId, { id: "c", name: "마케팅", createdAt: "2026-11-05T00:03:00.000Z" })).slug).toBe("마케팅-3");
+        expect(await slugs()).toEqual(["마케팅-3f9a1c"]);
+        expect(await slugs()).toEqual(["마케팅-3f9a1c"]);
     });
 
     it("8단계 전에 쓴 장부의 배포는 활성이고 웹훅이 오면 새 세션을 연다", async () =>
