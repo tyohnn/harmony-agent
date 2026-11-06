@@ -221,10 +221,11 @@ export const resolveMemoryPath = (places: ReadonlyArray<MemoryPlace>, raw: strin
 export const toolPathOf = (place: MemoryPlace, path: string): string => `${place.root}${path.slice(MEMORY_FOLDER.length)}`;
 
 /** 그 에이전트가 그 자리의 MEMORY.md 를 고칠 수 있는가. 팀 · 프로젝트는 그 채널의 코디네이터만, 에이전트 · DM 은 그 에이전트가 고친다 */
-export const indexWriter = (place: MemoryPlace, roster: Roster, instanceId: string): boolean =>
-{
-    const space = place.space;
+export const indexWriter = (place: MemoryPlace, roster: Roster, instanceId: string): boolean => spaceIndexWriter(place.space, roster, instanceId);
 
+/** 그 에이전트가 그 공간의 MEMORY.md 를 고칠 수 있는가. 드라이브 API 가 세션의 쓰기를 받을 때도 같은 판정을 지난다. 공용 공간에는 메모리가 없다 */
+export const spaceIndexWriter = (space: SpaceScope, roster: Roster, instanceId: string): boolean =>
+{
     switch (space.kind)
     {
         case "team":

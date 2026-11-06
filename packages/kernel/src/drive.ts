@@ -16,8 +16,10 @@ import {
     isTextMedia,
     liveShares,
     mediaTypeOf,
+    MEMORY_INDEX,
     readableSpaces,
     SIGNED_URL_SECONDS,
+    spaceIndexWriter,
     spaceWriteVerdict,
     validDrivePath,
     validMediaType,
@@ -72,8 +74,11 @@ export type DriveWrite =
     | { readonly kind: "conflict" }
     /** 쓸 수 없는 경로 · 크기 · 형식이다. 링크 파일의 내용이 틀렸으면 그 까닭(`reason`, 해요체)을 싣는다 */
     | { readonly kind: "invalid"; readonly reason?: string }
-    /** 쓸 수 없는 공간이다. `wider` 면 쓸 자격은 있어도 그 공간이 지금 대화의 청중보다 넓다(12b 의 쓰기 쪽) */
-    | { readonly kind: "denied"; readonly wider?: true };
+    /**
+     * 쓸 수 없는 공간이다. `wider` 면 쓸 자격은 있어도 그 공간이 지금 대화의 청중보다 넓다(12b 의 쓰기 쪽). `index` 면 팀 · 프로젝트의 `memory/MEMORY.md` 를
+     * 그 채널의 코디네이터가 아닌 에이전트가 고치려 했다(2026-11-06)
+     */
+    | { readonly kind: "denied"; readonly wider?: true; readonly index?: true };
 
 /** 부른 이가 읽을 수 있는 공간 하나. 공용 공간의 이름은 「공용」이고, 팀과 프로젝트는 그 이름이다 */
 export interface SpaceSummary
@@ -331,6 +336,12 @@ export const writeDriveFile = async (scope: SpaceScope, change: DriveChange, by:
     if (!(change.content === null ? granted.owned : granted.writable))
     {
         return { kind: "denied" };
+    }
+
+    // ⚠ 팀 · 프로젝트의 핵심 메모리는 그 채널의 코디네이터만 고친다. 메모리 도구와 drive.write 가 함께 지난다. 사람은 드라이브 화면에서 고친다
+    if (change.path === MEMORY_INDEX && granted.caller.actor.type === "instance" && !spaceIndexWriter(scope, granted.roster, granted.caller.actor.instanceId))
+    {
+        return { kind: "denied", index: true };
     }
 
     // ⚠ 청중은 세션이 선 채널을 보므로, 그 채널이 다른 프로젝트여도 공개 여부를 알 수 있게 명부 전체로 잰다. 파일을 보는 공간은 주인 공간과 공유받은
