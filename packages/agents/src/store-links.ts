@@ -12,6 +12,8 @@ export interface LinkPreferenceStore
     /** 다시 적으면 처음 적은 때는 두고 앱과 고친 때만 바꾼다 */
     saveLinkPreference(tenantId: string, preference: NewLinkPreference): Promise<LinkPreference | undefined>;
     getLinkPreference(tenantId: string, userId: string, key: string): Promise<LinkPreference | undefined>;
+    /** 그 사람의 기억을 처음 적은 때 차례로 나열한다. 관리 화면(「기본 앱」)의 재료다 */
+    listLinkPreferences(tenantId: string, userId: string): Promise<ReadonlyArray<LinkPreference>>;
     /** 「다른 앱으로 열기」가 지운다. 지운 줄이 있었으면 `true` 다 */
     deleteLinkPreference(tenantId: string, userId: string, key: string): Promise<boolean>;
 }

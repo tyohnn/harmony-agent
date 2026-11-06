@@ -79,6 +79,8 @@ export { moveDriveBytes } from "./drive-bytes";
 export { moveAllOldMemory } from "./memory-move";
 export { linkOpenerConfig, openDriveLink, readDriveLink } from "./drive-links";
 export { linkOpeners } from "./drive-link-openers";
+export { clearLinkDefault, linkDefaultsOf } from "./link-defaults";
+export type { LinkDefault } from "./link-defaults";
 export { readSignedDrive } from "./drive-signed";
 export type { SignedDriveRead } from "./drive-signed";
 export type { LinkChoice, LinkOpening, LinkWidget } from "./drive-links";
