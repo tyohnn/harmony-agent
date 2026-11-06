@@ -163,10 +163,10 @@ describe("호스트 다리", () =>
         expect(readAction(notification("openai/setOpenInAppUrl", {}))).toEqual({ kind: "open-in-app" });
     });
 
-    it("화면 안의 주소 이동은 openai/navigation 으로 오고 깊이(0 이상의 정수)를 읽으며, 호스트는 openai/navigate 로 화면을 앞뒤로 옮긴다", () =>
+    it("화면 안의 주소 이동은 openai/navigation 으로 오고 깊이(0 이상의 정수)를 읽으며, 호스트는 openai/navigate 로 화면을 그 깊이로 옮긴다", () =>
     {
         expect(readAction(notification("openai/navigation", { depth: 2 }))).toEqual({ kind: "navigation", depth: 2 });
         expect(readAction(notification("openai/navigation", { depth: -1 }))).toEqual({ kind: "unknown", method: "openai/navigation" });
-        expect(navigate(-1)).toEqual({ jsonrpc: "2.0", method: "openai/navigate", params: { delta: -1 } });
+        expect(navigate(0)).toEqual({ jsonrpc: "2.0", method: "openai/navigate", params: { depth: 0 } });
     });
 });

@@ -11,7 +11,7 @@ import type { DisplayMode } from "./widget";
  * ⚠ 응답(`result` · `error`)은 동작이 아니다. 호스트가 화면에 보내는 요청은 `ui/resource-teardown` 하나이고 그 답을 기다리지 않는다.
  * ⚠ ChatGPT 의 파일 · 모달(`uploadFile` · `getFileDownloadUrl` · `selectFiles` · `requestModal`)도 흉내가 `openai/` 이름의 요청으로
  *    보낸다(7b). 화면이 고른 파일의 바이트는 흉내가 base64 로 읽어 싣는다. 다리의 메시지가 늘 JSON 이도록 한다.
- * ⚠ ChatGPT 의 `setOpenInAppUrl` 과 화면 안의 주소 이동(`openai/navigation`, 호스트가 보내는 `openai/navigate`)도 `openai/` 이름이다. MCP Apps
+ * ⚠ ChatGPT 의 `setOpenInAppUrl` 과 화면 안의 주소 이동(`openai/navigation`, 호스트가 보내는 `openai/navigate` 의 절대 깊이)도 `openai/` 이름이다. MCP Apps
  *    명세(초안)에는 주소 이동 · 앱에서 열기 · 되돌아올 곳에 해당하는 메시지가 없다. `openExternal` 의 `redirectUrl` 은 `ui/open-link` 의
  *    `_meta["openai/redirectUrl"]` 로 싣는다.
  * ⚠ 화면의 `tools/call` 에 `_meta.progressToken` 이 있으면 호스트가 진행 알림(`notifications/progress`)을 보낸다. 화면이
@@ -283,5 +283,5 @@ export const contextChanged = (changed: Readonly<Record<string, unknown>>) => no
 /** `window.openai` 흉내에게 바뀐 값을 알린다. 흉내는 받은 값을 싣고 `openai:set_globals` 사건을 낸다 */
 export const setGlobals = (globals: Readonly<Record<string, unknown>>) => notification("openai/set_globals", { globals });
 
-/** 화면을 앞뒤로 옮긴다(`history.go(delta)`). 창의 「뒤로」 단추가 보낸다 */
-export const navigate = (delta: number) => notification("openai/navigate", { delta });
+/** 화면 안의 기록을 그 깊이로 옮긴다. 창의 기록이 뒤로 · 앞으로 움직였을 때(「뒤로」 단추 · 브라우저) 보낸다 */
+export const navigate = (depth: number) => notification("openai/navigate", { depth });
