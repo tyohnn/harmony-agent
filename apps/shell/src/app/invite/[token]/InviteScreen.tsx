@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 
 import { AuthScreen } from "@os-playground/blocks/auth-screen";
+import { personName } from "@os-playground/session";
 import { Button } from "@os-playground/ui/components/button";
 import { Input } from "@os-playground/ui/components/input";
 
@@ -20,7 +21,7 @@ import type { Sent } from "@/lib/request";
  * | 처지 | 서는 것 |
  * |---|---|
  * | 초대받은 이메일로 들어와 있다 | 「참여하기」 |
- * | 다른 이메일로 들어와 있다 | 그 이메일과 「로그아웃」 |
+ * | 다른 이메일로 들어와 있다 | 그 사람(「{이름} 님(이메일)으로」)과 「로그아웃」 |
  * | 들어와 있지 않고 그 이메일의 계정이 없다(로컬 어댑터) | 이름 · 비밀번호와 「계정 만들고 참여하기」, 「로그인」 링크 |
  * | 들어와 있지 않고 계정이 있다 | 「로그인하고 참여하기」(로그인 뒤 이 자리로 돌아온다) |
  *
@@ -32,6 +33,26 @@ const ENDED: Readonly<Record<Exclude<InvitationPreview["status"], "pending">, st
     accepted: "이미 쓴 초대예요",
     revoked: "취소된 초대예요",
     expired: "기한이 지난 초대예요",
+};
+
+/**
+ * 지금 들어와 있는 사람을 부르는 말과 조사. 사람은 「{이름} 님」으로 부르고, 견줄 수 있게 이메일을 괄호에 붙인다(「김지수 님(me@playground.local)으로」).
+ * 조사는 괄호 앞의 「님」을 따른다
+ */
+const signedInLabel = ({ signedInAs, signedInName }: InvitationPreview): string =>
+{
+    const email = signedInAs ?? "";
+    const name = (signedInName ?? "").trim();
+
+    if (name === "")
+    {
+        return withRo(email === "" ? "다른 계정" : email);
+    }
+
+    const person = personName(name);
+    const particle = withRo(person).slice(person.length);
+
+    return email === "" ? `${person}${particle}` : `${person}(${email})${particle}`;
 };
 
 const field = (form: FormData, name: string): string =>
@@ -81,7 +102,7 @@ function Pending({ token, preview }: { readonly token: string; readonly preview:
     {
         return (
             <>
-                <p className="mt-4 text-sm">지금 {withRo(preview.signedInAs === "" ? "다른 계정" : preview.signedInAs)} 들어와 있어요. 초대받은 이메일로 다시 로그인해 주세요.</p>
+                <p className="mt-4 text-sm">지금 {signedInLabel(preview)} 들어와 있어요. 초대받은 이메일로 다시 로그인해 주세요.</p>
                 <Button type="button" variant="outline" className="mt-6 w-fit" onClick={() => void logout().then(() => window.location.assign(back))}>로그아웃</Button>
             </>
         );

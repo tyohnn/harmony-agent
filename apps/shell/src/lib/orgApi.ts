@@ -57,6 +57,7 @@ export const InvitationPreview = Schema.Struct({
     email: Schema.String,
     status: Schema.Literals(["pending", "accepted", "revoked", "expired"]),
     signedInAs: Schema.NullOr(Schema.String),
+    signedInName: Schema.NullOr(Schema.String),
     canSignUp: Schema.Boolean,
 });
 

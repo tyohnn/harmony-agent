@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { personName } from "@os-playground/session";
+
 import { elapsed, statusWord, tokens, usageLine, withRo } from "./format";
 
 describe("화면의 수", () =>
@@ -36,5 +38,6 @@ describe("조사", () =>
         expect(withRo("이웃")).toBe("이웃으로");
         expect(withRo("서울")).toBe("서울로");
         expect(withRo("Claude")).toBe("Claude로");
+        expect(withRo(personName("김지수"))).toBe("김지수 님으로");
     });
 });
