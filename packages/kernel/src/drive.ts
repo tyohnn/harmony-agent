@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import {
-    audienceCoversFile,
+    fileWriteVerdict,
     audienceCoversSpace,
     audienceOf,
     audienceSeesSpace,
@@ -111,21 +111,20 @@ export const listSpaces = async (by: DriveCaller, config: KernelConfig): Promise
 };
 
 /**
- * 그 세션이 그 공간에 쓰려면 DM 을 연 사람에게 물어야 하는가(2026-11-06). 세션의 배포가 쓸 수 있고, 지금 대화보다 넓으며, DM 을 연 사람이 쓸 수 있는
- * 공간이면 그 공간의 이름을, 아니면 `undefined` 를 돌려준다. 시스템 도구 `drive.write` 가 승인 카드를 세우기 전에 부른다.
+ * 그 세션이 그 파일을 쓰려면 DM 을 연 사람에게 물어야 하는가(2026-11-06). 세션의 배포가 그 파일을 쓸 수 있고, 그 파일을 보는 공간(주인 공간과 공유받은
+ * 공간) 가운데 지금 대화보다 넓은 것이 있으며, DM 을 연 사람이 그 파일을 고칠 수 있으면 주인 공간의 이름을, 아니면 `undefined` 를 돌려준다
+ * (`fileWriteVerdict`). 시스템 도구 `drive.write` 가 승인 카드를 세우기 전에 부른다. 공유하지 않은 파일이면 공간의 판정과 같다.
  */
-export const spaceToWiden = async (scope: SpaceScope, by: DriveCaller, config: KernelConfig): Promise<string | undefined> =>
+export const spaceToWiden = async (scope: SpaceScope, path: string, by: DriveCaller, config: KernelConfig): Promise<string | undefined> =>
 {
-    const granted = await access(scope, by, config);
+    const granted = await fileAccess(scope, path, by, config);
 
     if (granted?.writable !== true || granted.caller.audience === undefined)
     {
         return undefined;
     }
 
-    const roster = await fullRoster(config);
-
-    return spaceWriteVerdict(granted.caller.audience, scope, roster) === "ask" ? spaceName({ teams: roster.teams, projects: roster.rows }, scope) : undefined;
+    return fileWriteVerdict(granted.caller.audience, granted.file, granted.roster) === "ask" ? spaceName({ teams: granted.roster.teams, projects: granted.roster.rows }, scope) : undefined;
 };
 
 /** 공유받은 파일의 표시. 주인 공간과 그 이름, 공유받은 권한이다. 그 파일의 주소는 (주인 공간, 경로)다 */
@@ -319,13 +318,9 @@ export const writeDriveFile = async (scope: SpaceScope, change: DriveChange, by:
         return { kind: "denied" };
     }
 
-    // ⚠ 청중은 세션이 선 채널을 보므로, 그 채널이 다른 프로젝트여도 공개 여부를 알 수 있게 명부 전체로 잰다. DM 은 묻는 자리에서 허락받은 호출만 쓴다.
-    //    공유한 파일은 그 파일을 보는 공간(주인 공간과 공유받은 공간) 모두가 지금 대화보다 넓지 않아야 쓴다
-    const verdict = granted.caller.audience === undefined
-        ? "covered"
-        : granted.file.shares.length === 0
-            ? spaceWriteVerdict(granted.caller.audience, scope, granted.roster)
-            : audienceCoversFile(granted.caller.audience, granted.file, granted.roster) ? "covered" : "wider";
+    // ⚠ 청중은 세션이 선 채널을 보므로, 그 채널이 다른 프로젝트여도 공개 여부를 알 수 있게 명부 전체로 잰다. 파일을 보는 공간은 주인 공간과 공유받은
+    //    공간 모두다. DM 은 묻는 자리에서 허락받은 호출만 쓴다
+    const verdict = granted.caller.audience === undefined ? "covered" : fileWriteVerdict(granted.caller.audience, granted.file, granted.roster);
 
     if (verdict === "wider" || (verdict === "ask" && granted.caller.approved !== true))
     {

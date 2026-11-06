@@ -142,7 +142,7 @@ export const driveWrite = defineTool({
     readOnly: false,
     widens: async (input, caller, config) =>
     {
-        const name = await spaceToWiden(scopeOf(input.space), bySession(caller), config);
+        const name = await spaceToWiden(scopeOf(input.space), input.path, bySession(caller), config);
 
         return name === undefined ? undefined : { widening: { place: "space", name, file: input.path }, refusal: WIDER_SPACE };
     },

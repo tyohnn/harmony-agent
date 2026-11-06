@@ -134,7 +134,7 @@ const placementOf = async (scope: SpaceScope, path: string, config: KernelConfig
 export interface FileAccess
 {
     readonly caller: Caller;
-    readonly roster: Roster;
+    readonly roster: Roster & { readonly rows: ReadonlyArray<Project> };
     readonly spaceId: string | undefined;
     readonly file: FilePlacement;
     /** 그 파일의 새 판을 쓸 수 있는가. 주인 공간이나 「고치기」로 공유받은 공간에 쓸 수 있다 */

@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { ensureTenant, localConfig } from "../config";
-import { writeDriveFile } from "../drive";
+import { spaceToWiden, writeDriveFile } from "../drive";
 import { shareDriveFile } from "../drive-shares";
 import { createProject, openProject } from "../projects";
 import { addTeamMember, createTeam } from "../teams";
@@ -116,6 +116,20 @@ describe("드라이브 도구와 공유받은 파일", () =>
 
         expect(await call("drive.write", { space: `team:${ids.design}`, path: DRAFT, content: "캠페인에서 고친 시안", baseVersion: 1 }, inCampaign)).toEqual({ ok: false, message: WIDER_SPACE });
         expect(data(await call("drive.write", { space: `team:${ids.design}`, path: DRAFT, content: "마당에서 고친 시안", baseVersion: 1 }, inSquare))).toMatchObject({ version: 2, operation: "modified" });
+    });
+
+    it("DM 의 에이전트가 공유받은 파일을 고치려 하면, DM 을 연 사람이 그 파일을 고칠 수 있으면 그 사람에게 묻고 허락한 호출만 쓰며, 고칠 수 없으면 묻지 않고 거절한다", async () =>
+    {
+        const design = { kind: "team", teamId: ids.design } as const;
+        const mine = await session({ openedBy: people.minji });
+        const theirs = await session({ openedBy: people.harin });
+        const current = await call("drive.read", { space: `team:${ids.design}`, path: DRAFT }, mine);
+        const version = Number(data(current)["version"]);
+
+        expect(await spaceToWiden(design, DRAFT, { type: "session_actor", sessionId: mine.sessionId }, config)).toBe("디자인");
+        expect(await writeDriveFile(design, { path: DRAFT, content: "DM 에서 고친 시안", baseVersion: version }, { type: "session_actor", sessionId: mine.sessionId }, config)).toEqual({ kind: "denied", wider: true });
+        expect(await writeDriveFile(design, { path: DRAFT, content: "DM 에서 고친 시안", baseVersion: version }, { type: "session_actor", sessionId: mine.sessionId, approved: true }, config)).toMatchObject({ kind: "written" });
+        expect(await spaceToWiden(design, DRAFT, { type: "session_actor", sessionId: theirs.sessionId }, config)).toBeUndefined();
     });
 
     it("드라이브 도구에는 공유하는 도구가 없다. 공유를 넓히는 것은 사람만 한다", () =>
