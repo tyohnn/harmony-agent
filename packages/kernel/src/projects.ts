@@ -1,23 +1,24 @@
 import { randomUUID } from "node:crypto";
 
-import { canCoordinate, canSeeChannel, isParticipant, planProject, purposeVerdict, type Actor, type ChannelVisibility, type Project, type ProjectSpec } from "@os-playground/agents";
+import { canEditPurpose, canSeeChannel, isParticipant, pickCoordinator, planProject, purposeVerdict, type Actor, type ChannelVisibility, type Project, type ProjectPlan, type ProjectSpec } from "@os-playground/agents";
 
 import { rosterOf } from "./access";
 import { listSessions, type SessionSummary } from "./catalog";
+import { postToCoordinator } from "./channels";
 import { ensureTenant, personOf, type KernelConfig } from "./config";
 import { listTeams } from "./teams";
-import { startSession, type OutgoingMessage } from "./turns";
+import { type OutgoingMessage } from "./turns";
 
 /**
  * 프로젝트. 세션(스레드) 여럿을 묶고, 코디네이터가 스레드를 열고 그 소식을 모아 보고한다(설계 노트 항목 7).
  *
- * ⚠ **코디네이터는 아직 규칙으로 돈다(v0).** 사람이 코디네이터에게 말하면 그 말을 위임장으로 삼아 프로젝트의 스레드를 하나 연다.
- *    스레드가 승인을 기다리거나 끝나거나 멈추면 코디네이터의 대화에 보고가 선다(`coordinatorLines`). 누구에게 맡길지 정하는
- *    모델 코디네이터는 실물 열쇠로 녹취를 뜬 뒤에 들인다.
- * ⚠ 프로젝트와 코디네이터에게 한 말은 장부(`os.project` · `os.project_message`)에 둔다.
- * ⚠ **10단계부터 프로젝트는 팀과 함께 연다(`openProject`).** 팀과 프로젝트는 여럿 대 여럿이고, 연 팀은 템플릿을 고를 출처로만
- *    적는다. 진행 담당은 고르지 않으면 연 팀의 팀장 에이전트이고, 참여한 이 가운데서 바꾼다. 팀 없이 여는 `createProject` 는
- *    9단계까지의 프로젝트와 같고 그대로 돈다.
+ * ⚠ **코디네이터에게 한 말은 프로젝트 채널의 본문에 서고 코디네이터 에이전트의 채널 세션이 받는다(`tellCoordinator`, 2026-11-06).**
+ *    9단계의 규칙 코디네이터(v0)가 말을 위임장으로 삼아 연 배포 없는 세션과 그 말(`os.project_message`)은 지난 장부에만 남고,
+ *    채널 본문의 옛 메시지와 `coordinatorLines` 가 그것을 읽는다.
+ * ⚠ **프로젝트는 늘 팀과 함께 열고 코디네이터 에이전트를 둔다(`openProject`).** 팀과 프로젝트는 여럿 대 여럿이고, 연 팀은 템플릿을
+ *    고를 출처로만 적는다. 코디네이터는 고르지 않으면 연 팀의 팀장 에이전트이고, 팀장이 없으면 열지 않는다. 사람은 코디네이터를 맡지 못하고,
+ *    바꿀 때는 참여한 에이전트 가운데서 고른다. 팀 없이 여는 길은 없다
+ *    (`docs/decisions/2026-11-06-프로젝트의-코디네이터는-에이전트만-맡는다.md`).
  * ⚠ **프로젝트 채널은 공개이거나 비공개다(12b).** 목록과 상세는 부르는 쪽이 볼 수 있는 프로젝트만 준다(`canSeeChannel`). 사람이 프로젝트를
  *    열었는데 그 사람이 참여한 이가 아니면 따로 초대해 구성원으로 세운다. 채널에서 에이전트를 부르려면 구성원이어야 하기 때문이다.
  */
@@ -48,29 +49,6 @@ const withOpener = async (project: Project, config: KernelConfig, now: Date): Pr
     return (await config.store.inviteToProject(config.tenantId, project.id, opener, now.toISOString())) ?? project;
 };
 
-/** 팀 없이 프로젝트를 연다. 목적은 앞뒤 빈칸을 걷어 적고 200자를 넘으면 열지 않는다(창구가 먼저 잰다) */
-export const createProject = async (name: string, config: KernelConfig, now: Date = new Date(), visibility: ChannelVisibility = "public", purpose = ""): Promise<Project> =>
-{
-    const verdict = purposeVerdict(purpose);
-
-    if (verdict.kind === "too_long")
-    {
-        throw new Error(`프로젝트의 목적은 ${verdict.limit}자까지예요`);
-    }
-
-    await ensureTenant(config);
-
-    const created = await config.store.createProject(config.tenantId, { id: randomUUID(), name: name.trim(), createdAt: now.toISOString(), pinned: true, visibility, purpose: verdict.purpose });
-
-    // ⚠ 팀 없는 프로젝트는 장부가 거절할 까닭이 없다. 그래도 비면 장부가 어긋난 것이라 조용히 넘기지 않는다
-    if (created === undefined)
-    {
-        throw new Error("프로젝트를 만들지 못했어요");
-    }
-
-    return withOpener(created, config, now);
-};
-
 export interface ProjectOpening extends ProjectSpec
 {
     readonly name: string;
@@ -82,8 +60,8 @@ export interface ProjectOpening extends ProjectSpec
 
 export type OpenedProject =
     | { readonly kind: "opened"; readonly project: Project }
-    | { readonly kind: "unknown_team"; readonly teamId: string }
-    | { readonly kind: "outsider_coordinator" }
+    /** 없는 팀이 섞였거나, 고른 코디네이터가 맡을 수 없거나(사람 · 팀 밖의 에이전트), 연 팀에 팀장이 없다 */
+    | Exclude<ProjectPlan, { readonly kind: "planned" }>
     | { readonly kind: "long_purpose"; readonly limit: number };
 
 /**
@@ -118,7 +96,7 @@ export const openProject = async (spec: ProjectOpening, config: KernelConfig, no
         originTeamId: plan.originTeamId,
         visibility: spec.visibility ?? "public",
         purpose: purpose.purpose,
-        ...(plan.coordinator === undefined ? {} : { coordinator: plan.coordinator }),
+        coordinator: plan.coordinator,
     });
 
     if (project === undefined)
@@ -132,12 +110,19 @@ export const openProject = async (spec: ProjectOpening, config: KernelConfig, no
     return { kind: "opened", project: await withOpener(project, config, now) };
 };
 
-/** 조직의 사람이나 에이전트를 프로젝트에 따로 초대한다. 그 프로젝트 공간을 읽고 쓰게 되고, 진행 담당으로 고를 수 있다 */
+/** 조직의 사람이나 에이전트를 프로젝트에 따로 초대한다. 그 프로젝트 공간을 읽고 쓰게 되고, 에이전트면 코디네이터로 고를 수 있다 */
 export const inviteToProject = async (id: string, invitee: Actor, config: KernelConfig, now: Date = new Date()): Promise<Project | undefined> =>
     config.store.inviteToProject(config.tenantId, id, invitee, now.toISOString());
 
-/** 진행 담당을 바꾸거나 비운다(`null`). 참여한 팀의 팀원이나 초대받은 이가 아니면 `outsider` 다 */
-export const setProjectCoordinator = async (id: string, coordinator: Actor | null, config: KernelConfig): Promise<Project | "outsider" | undefined> =>
+/**
+ * 코디네이터를 바꾼다. 비우지는 못한다. 사람이면 `human`, 참여한 팀의 에이전트나 초대받은 에이전트가 아니면 `outsider` 다.
+ * 판정은 도메인의 `pickCoordinator` 가 한다.
+ */
+/**
+ * 프로젝트의 코디네이터를 바꾼다. 그 프로젝트 공간에 쓸 수 있는 사람만 바꾼다(`canEditPurpose` 와 같은 판정, 보안 리뷰 2026-11-06). 코디네이터만
+ * 그 채널의 MEMORY.md 를 고치므로, 볼 수만 있는 사람이 바꾸면 채널의 모든 에이전트 브리핑에 실릴 글을 고를 수 있게 된다.
+ */
+export const setProjectCoordinator = async (id: string, coordinator: Actor, config: KernelConfig): Promise<Project | "human" | "outsider" | "not-member" | undefined> =>
 {
     const project = await getProject(id, config);
 
@@ -146,32 +131,38 @@ export const setProjectCoordinator = async (id: string, coordinator: Actor | nul
         return undefined;
     }
 
-    if (coordinator !== null && !canCoordinate(project, await config.store.listTeams(config.tenantId), coordinator))
+    if (!canEditPurpose(config.principal, { kind: "project", projectId: id }, await rosterOf(config)))
     {
-        return "outsider";
+        return "not-member";
     }
 
-    return config.store.setProjectCoordinator(config.tenantId, id, coordinator);
+    const pick = pickCoordinator(project, await config.store.listTeams(config.tenantId), coordinator);
+
+    switch (pick.kind)
+    {
+        case "picked":
+            return config.store.setProjectCoordinator(config.tenantId, id, pick.coordinator);
+        case "human_coordinator":
+            return "human";
+        case "outsider_coordinator":
+            return "outsider";
+    }
 };
 
 export const updateProject = async (id: string, change: { readonly name?: string; readonly pinned?: boolean }, config: KernelConfig): Promise<Project | undefined> =>
     config.store.updateProject(config.tenantId, id, { ...(change.name === undefined ? {} : { name: change.name.trim() }), ...(change.pinned === undefined ? {} : { pinned: change.pinned }) });
 
-/** 코디네이터에게 말한다. 그 말로 프로젝트의 스레드를 하나 열고, 말과 스레드를 프로젝트에 적는다 */
+/**
+ * 코디네이터에게 말한다. 부른 사람의 이름으로 프로젝트 채널 본문에 그 말을 남기고, 멘션과 상관없이 코디네이터 에이전트의 채널 세션에 보낸다
+ * (`postToCoordinator`). 답은 그 메시지의 스레드에 선다. 남긴 메시지의 번호(스레드의 뿌리)를 돌려주고, 남기지 못했으면 `undefined` 다.
+ *
+ * ⚠ 2026-11-06 까지는 배포 없는 세션을 열고 말을 프로젝트(`project.messages`)에 적었다. 지난 장부의 그 말은 본문에 옛 메시지로 남는다.
+ */
 export const tellCoordinator = async (id: string, message: OutgoingMessage, config: KernelConfig, now: Date = new Date()): Promise<string | undefined> =>
 {
-    const project = await getProject(id, config);
+    const posted = await postToCoordinator({ kind: "project", projectId: id }, message, config, now);
 
-    if (project === undefined)
-    {
-        return undefined;
-    }
-
-    const started = await startSession(message, config, { projectId: id });
-
-    await config.store.addProjectMessage(config.tenantId, id, { text: message.text, threadId: started.id, at: now.toISOString() });
-
-    return started.id;
+    return posted.kind === "posted" ? posted.id : undefined;
 };
 
 export const projectThreads = async (id: string, config: KernelConfig): Promise<ReadonlyArray<SessionSummary>> => listSessions(config, { projectId: id });

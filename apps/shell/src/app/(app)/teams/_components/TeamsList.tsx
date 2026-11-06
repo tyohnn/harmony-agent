@@ -18,7 +18,7 @@ import { CreateTeamDialog } from "./CreateTeamDialog";
 /**
  * 팀 › 모든 팀. 조직의 팀 목록과 팀 만들기. 팀은 사람과 배포가 함께 있는 상설 단위이고, 팀마다 팀 채널이 하나 선다.
  *
- * ⚠ 줄을 누르면 그 팀의 설정(팀원 · 팀장 · 팀 공간)으로 가고, 「채널」은 그 팀의 채널로 간다.
+ * ⚠ 줄을 누르면 그 팀의 설정(팀원 · 팀 코디네이터 · 팀 공간)으로 가고, 「채널」은 그 팀의 채널로 간다.
  * ⚠ 실물 앱에는 없는 화면이라 모양은 에이전트 목록(Console)을 따랐다(`docs/findings.md`).
  */
 export function TeamsList()
@@ -47,7 +47,7 @@ export function TeamsList()
                                 <TableHeader>
                                     <TableRow>
                                         <TableHead>이름</TableHead>
-                                        <TableHead>팀장</TableHead>
+                                        <TableHead>팀 코디네이터</TableHead>
                                         <TableHead>팀원</TableHead>
                                         <TableHead><span className="sr-only">채널</span></TableHead>
                                     </TableRow>

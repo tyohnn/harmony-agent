@@ -1,7 +1,9 @@
 import type { SpaceScope } from "@os-playground/agents";
+import { isLinkFile, readLink } from "@os-playground/apps";
 import { Schema } from "effect";
 
 import { driveFileHistory, listSpace, listSpaces, readDriveFile, spaceToWiden, writeDriveFile, type DriveCaller } from "../drive";
+import { linkToolsFor } from "../drive-link-openers";
 import { defineTool, type SystemTool, type ToolCaller, type ToolOutcome } from "./registry";
 
 /**
@@ -17,13 +19,15 @@ import { defineTool, type SystemTool, type ToolCaller, type ToolOutcome } from "
  * ⚠ DM 에서는 DM 을 연 사람이 쓸 수 있는 공간이면 쓰기 전에 그 사람에게 묻는다(`widens`, 2026-11-06). 허락받은 호출(`approved`)만 쓰고,
  *    거절하면 같은 글(`WIDER_SPACE`)로 답한다. 목록에는 그 공간을 쓸 수 있다고 싣고 `asks` 를 붙인다.
  * ⚠ 쓰기는 지우지 않는다. 지우는 도구는 따로 두고, 그때 되돌릴 수 없는 일(`destructive`)인지 다시 정한다.
+ * ⚠ **링크 파일(`.link`)을 읽으면 주소(`link`)와 그 주소를 열 수 있는 설치한 앱(`openers`: 앱 · 이름 · 모델이 부를 도구 이름)을 함께 준다**(2026-11-06).
+ *    에이전트는 그 도구를 `{ url }` 로 바로 부른다. 열 수 있는 앱은 지금 「드라이브 링크 열기」를 가진 앱뿐이고, 그 도구를 부르는 자격은 여느 앱 도구처럼 그 세션의 것이다.
  * ⚠ **공유받은 파일은 공간의 목록에 `shared`(주인 공간 · 그 이름 · 권한)를 달고 선다.** 그 파일을 읽고 고칠 때는 주인 공간의 번호(`shared.space`)를
  *    준다. 파일의 주소는 늘 (주인 공간, 경로)라서 공유받은 공간에 같은 경로의 파일이 있어도 헷갈리지 않는다. 공유하는 도구는 두지 않는다(사람만 공유한다).
  */
-const SPACE = /^(org|team:[^\s:]+|project:[^\s:]+)$/;
+const SPACE = /^(org|team:[^\s:]+|project:[^\s:]+|agent:[^\s:]+|dm:[^\s:]+:[^\s:]+)$/;
 
 const space = Schema.String.check(Schema.isPattern(SPACE)).annotate({
-    description: "공간 번호. 공용은 `org`, 팀은 `team:<팀 번호>`, 프로젝트는 `project:<프로젝트 번호>` 다. drive_list 를 공간 없이 불러 알아낸다",
+    description: "공간 번호. 공용은 `org`, 팀은 `team:<팀 번호>`, 프로젝트는 `project:<프로젝트 번호>`, 에이전트는 `agent:<배포 번호>`, DM 은 `dm:<배포 번호>:<사람 번호>` 다. drive_list 를 공간 없이 불러 알아낸다",
 });
 
 const path = Schema.String.check(Schema.isMinLength(1)).annotate({ description: "공간 안의 상대 경로. 예: `drafts/brief.md`" });
@@ -39,13 +43,17 @@ export const spaceId = (scope: SpaceScope): string =>
             return `team:${scope.teamId}`;
         case "project":
             return `project:${scope.projectId}`;
+        case "agent":
+            return `agent:${scope.instanceId}`;
+        case "dm":
+            return `dm:${scope.instanceId}:${scope.userId}`;
     }
 };
 
-/** 공간의 글을 장부의 범위로 옮긴다. 입력은 이미 `SPACE` 의 꼴을 지났으므로 콜론은 많아야 하나다 */
+/** 공간의 글을 장부의 범위로 옮긴다. 입력은 이미 `SPACE` 의 꼴을 지났으므로 콜론은 DM 이 둘, 나머지가 많아야 하나다 */
 export const scopeOf = (id: string): SpaceScope =>
 {
-    const [kind = "", ref = ""] = id.split(":");
+    const [kind = "", ref = "", user = ""] = id.split(":");
 
     switch (kind)
     {
@@ -53,6 +61,10 @@ export const scopeOf = (id: string): SpaceScope =>
             return { kind: "team", teamId: ref };
         case "project":
             return { kind: "project", projectId: ref };
+        case "agent":
+            return { kind: "agent", instanceId: ref };
+        case "dm":
+            return { kind: "dm", instanceId: ref, userId: user };
         default:
             return { kind: "org" };
     }
@@ -110,7 +122,7 @@ export const driveList = defineTool({
 
 export const driveRead = defineTool({
     name: "drive.read",
-    description: "드라이브의 파일 하나를 읽는다. 글 파일이면 지금 내용과 판 번호를, 그림 · PDF 처럼 글이 아닌 파일(이나 1MB 를 넘는 글)이면 내용 없이 판 번호 · 형식 · 바이트 수와 받을 길을 돌려준다. 공유받은 파일은 space 에 주인 공간의 번호(drive_list 의 shared.space)를 준다. 고쳐 쓸 때는 이 판 번호를 drive_write 의 baseVersion 으로 준다.",
+    description: "드라이브의 파일 하나를 읽는다. 글 파일이면 지금 내용과 판 번호를, 그림 · PDF 처럼 글이 아닌 파일(이나 1MB 를 넘는 글)이면 내용 없이 판 번호 · 형식 · 바이트 수와 받을 길을 돌려준다. 링크 파일(.link)이면 주소(link.url · link.title)와 그 주소를 열 수 있는 설치한 앱(openers: app · name · tool)을 함께 돌려주고, 그 링크를 앱으로 열려면 openers 의 tool 을 { url } 로 부른다. 공유받은 파일은 space 에 주인 공간의 번호(drive_list 의 shared.space)를 준다. 고쳐 쓸 때는 이 판 번호를 drive_write 의 baseVersion 으로 준다.",
     input: Schema.Struct({ space, path }),
     access: "deployment",
     readOnly: true,
@@ -121,6 +133,13 @@ export const driveRead = defineTool({
         if (file === undefined)
         {
             return fail(NO_FILE);
+        }
+
+        const link = file.content !== null && isLinkFile(file.path, file.mediaType) ? readLink(file.content) : undefined;
+
+        if (link?.ok === true)
+        {
+            return ok({ space: input.space, path: file.path, version: file.version, content: file.content, link: link.link, openers: await linkToolsFor(link.link.url, config), updatedAt: file.updatedAt });
         }
 
         return file.content === null
@@ -168,7 +187,7 @@ export const driveWrite = defineTool({
             case "conflict":
                 return fail(CONFLICT);
             case "invalid":
-                return fail(INVALID);
+                return fail(written.reason ?? INVALID);
         }
     },
 });

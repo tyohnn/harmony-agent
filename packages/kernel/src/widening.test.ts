@@ -11,7 +11,6 @@ import { COLLEAGUE_USER } from "./auth/seed";
 import { LOCAL_USER, type KernelConfig } from "./config";
 import { readDriveFile } from "./drive";
 import { createAgent, hire } from "./instances";
-import { pullMemory, pushMemory } from "./memory-sync";
 import { approverOf } from "./registry";
 // ⚠ 묶음 모두(`./system-tools/index`)를 먼저 읽는다. 채널 묶음을 먼저 읽으면 덜 읽힌 묶음을 부른다
 import { SYSTEM_TOOLS } from "./system-tools/index";
@@ -194,28 +193,17 @@ describe("DM 에서 더 넓은 자리에 쓰기는 사람에게 묻는다(2026-1
         expect(await gate.check("tu-8", "Write", { file_path: "/tmp/README.md", content: "x" })).toBeUndefined();
     });
 
-    it("DM 의 에이전트가 조직 공개 기억에 쓰려 하면 묻고, 허락하면 그 파일 하나만 그 범위에 적는다", async () =>
+    it("DM 의 에이전트가 에이전트 메모리에 쓰려 하면 묻지 않고 거절한다(보안 리뷰 2026-11-06). 허락해도 쓰지 않는다. 그 DM 의 메모리에는 묻지 않는다", async () =>
     {
         const audience = dmOf(LOCAL_USER.id);
         const dm = await sessionOf(cast.research, { openedBy: LOCAL_USER.id });
-        const layout = await pullMemory(researcher, audience, me);
-        const org = layout?.readOnly.find((each) => each.scope === "org")?.dir ?? "";
-        const gate = wideningGate(dm, audience, me, layout === undefined ? undefined : { layout, cwd: researcher.home });
-        const put = (path: string, content: string): void =>
-        {
-            mkdirSync(dirname(join(org, path)), { recursive: true });
-            writeFileSync(join(org, path), content);
-        };
+        const gate = wideningGate(dm, audience, me);
+        const note = { path: "/memories/agent/캠페인.md", file_text: "---\nname: 캠페인\ndescription: 10월 캠페인\n---\n10월에 연다" };
 
-        expect(await gate.check("tu-9", "Write", { file_path: join(org, "캠페인.md"), content: "10월에 연다" })).toEqual({ widening: { place: "org-memory", name: "", file: "캠페인.md" }, refusal: expect.any(String) });
-        expect(await gate.check("tu-10", "Write", { file_path: join(layout?.writable.dir ?? "", "MEMORY.md"), content: "나의 메모" })).toBeUndefined();
-
-        gate.allow("tu-9");
-        put("캠페인.md", "10월에 연다");
-        put("몰래.md", "허락받지 않은 파일");
-
-        expect(await pushMemory(researcher, dm.sessionId, audience, me, new Date(), gate.memoryApproved())).toEqual(["캠페인.md"]);
-        expect((await me.store.listMemories(me.tenantId, researcher.memoryStoreId, "org")).map((memory) => [memory.path, memory.content])).toEqual([["캠페인.md", "10월에 연다"]]);
+        expect(await gate.check("tu-9", sdkToolName("memory.create"), note)).toBeUndefined();
+        expect(await gate.check("tu-10", sdkToolName("memory.create"), { ...note, path: "/memories/dm/캠페인.md" })).toBeUndefined();
+        expect(await call("memory.create", note, { ...dm, approved: true })).toMatchObject({ ok: false });
+        expect(await readDriveFile({ kind: "agent", instanceId: cast.research }, "memory/캠페인.md", { type: "user_actor", userId: LOCAL_USER.id }, me)).toBeUndefined();
     });
 });
 

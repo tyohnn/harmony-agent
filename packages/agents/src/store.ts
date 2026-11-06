@@ -18,11 +18,12 @@ import type {
 import type { RecordingEntry, RecordingHeader } from "@os-playground/session";
 
 import type { ChannelMessage, ChannelScope, ThreadClosure } from "./channel";
+import type { LinkPreferenceStore } from "./store-links";
 import type { MarketplaceStore } from "./store-marketplace";
 import type { Computer, NewComputer } from "./computer";
 import type { Agent, AgentConfig, AgentVersion } from "./definition";
 import type { DeploymentRun, DeploymentStatus, HookTarget, NewRun, PausedReason, RunOutcome } from "./deployment";
-import type { DriveEntry, DriveFile, DriveSpace, FileAuthor, FileVersion, InlineVersion, SpaceScope } from "./drive";
+import type { DriveEntry, DriveFile, DriveFileMeta, DriveSpace, FileAuthor, FileVersion, InlineVersion, SpaceScope } from "./drive";
 import type { DriveBlob } from "./drive-bytes";
 import type { FileShare, SharedEntry, ShareAccess } from "./drive-share";
 import type { CloudConfig, ComputerSpec, Environment, EnvironmentDraft } from "./environment";
@@ -30,7 +31,7 @@ import type { LocalAccount, Membership } from "./identity";
 import type { NewNotification, Notification } from "./inbox";
 import type { Invitation, NewInvitation } from "./organization";
 import type { Memory, MemoryActor, MemoryStore, MemoryVersion } from "./memory";
-import type { Actor, ChannelVisibility, Member, ProjectStaffing, Team } from "./team";
+import type { Actor, AgentActor, ChannelVisibility, Member, ProjectStaffing, Team } from "./team";
 import type { TeamTemplate, Template, TemplateRecord, TemplateVersion } from "./template";
 
 /**
@@ -91,9 +92,10 @@ export interface ProjectMessage
 }
 
 /**
- * 프로젝트. 스레드 여럿과 코디네이터에게 한 말에, 10단계부터 참여한 팀 · 연 팀 · 진행 담당 · 따로 초대한 이가 붙는다.
+ * 프로젝트. 스레드 여럿과 코디네이터에게 한 말에, 참여한 팀 · 연 팀 · 코디네이터 에이전트 · 따로 초대한 이가 붙는다.
  *
- * ⚠ 9단계까지 만든 프로젝트는 참여한 팀과 초대한 이가 비어 있고 연 팀과 진행 담당이 없다. 그대로 읽히고 그대로 돈다.
+ * ⚠ **코디네이터는 늘 있고 에이전트(배포)다.** 장부는 코디네이터 없이 프로젝트를 만들지 않고, 사람으로 바꾸지도 비우지도 않는다
+ *    (`docs/decisions/2026-11-06-프로젝트의-코디네이터는-에이전트만-맡는다.md`).
  * ⚠ 장부는 공개 여부(`visibility`, 12b)를 늘 채워 돌려준다. 12b 전의 프로젝트는 공개다.
  * ⚠ 목적(`purpose`)은 칸이 없으면 아직 적은 적이 없는 것이고, 빈 글은 비운 것이다. 장부는 받은 글을 그대로 둔다.
  */
@@ -115,11 +117,12 @@ export interface NewProject
     readonly name: string;
     readonly createdAt: string;
     readonly pinned: boolean;
-    /** 참여한 팀. 차례대로 선다. 비우면 팀 없는 프로젝트다 */
+    /** 참여한 팀. 차례대로 선다 */
     readonly teamIds?: ReadonlyArray<string>;
     /** 연 팀. 참여한 팀 가운데 하나여야 한다 */
     readonly originTeamId?: string;
-    readonly coordinator?: Actor;
+    /** 코디네이터 에이전트. 그 조직의 배포여야 한다 */
+    readonly coordinator: AgentActor;
     /** 프로젝트 채널의 공개 여부. 주지 않으면 공개다 */
     readonly visibility?: ChannelVisibility;
     /** 프로젝트 채널의 목적. 주지 않으면 칸이 없다 */
@@ -194,7 +197,7 @@ export interface TenantRow
     readonly id: string;
 }
 
-export interface Store extends MarketplaceStore
+export interface Store extends MarketplaceStore, LinkPreferenceStore
 {
     readonly kind: "memory" | "file" | "postgres";
 
@@ -230,7 +233,7 @@ export interface Store extends MarketplaceStore
     appendEvent(sessionId: string, entry: RecordingEntry, now: string): Promise<void>;
     readEvents(sessionId: string): Promise<ReadonlyArray<RecordingEntry>>;
 
-    /** 다른 테넌트의 팀이나 조직 밖의 진행 담당을 적었거나, 연 팀이 참여한 팀에 없으면 열지 않고 `undefined` 를 돌려준다 */
+    /** 다른 테넌트의 팀이나 조직 밖의 코디네이터를 적었거나, 연 팀이 참여한 팀에 없으면 열지 않고 `undefined` 를 돌려준다 */
     createProject(tenantId: string, project: NewProject): Promise<Project | undefined>;
     getProject(tenantId: string, id: string): Promise<Project | undefined>;
     listProjects(tenantId: string): Promise<ReadonlyArray<Project>>;
@@ -239,8 +242,8 @@ export interface Store extends MarketplaceStore
     addProjectMessage(tenantId: string, projectId: string, message: ProjectMessage): Promise<Project | undefined>;
     /** 조직의 사람이나 에이전트를 따로 초대한다. 이미 초대했으면 그대로 둔다. 조직 밖의 이는 `undefined` 다 */
     inviteToProject(tenantId: string, projectId: string, invitee: Actor, now: string): Promise<Project | undefined>;
-    /** 진행 담당을 바꾸거나 비운다(`null`). 조직 밖의 이는 `undefined` 다. 참여한 이 가운데서 고르는 일은 커널이 판정한다 */
-    setProjectCoordinator(tenantId: string, projectId: string, coordinator: Actor | null): Promise<Project | undefined>;
+    /** 코디네이터 에이전트를 바꾼다. 비우지 못한다. 조직 밖의 배포는 `undefined` 다. 참여한 에이전트 가운데서 고르는 일은 커널이 판정한다 */
+    setProjectCoordinator(tenantId: string, projectId: string, coordinator: AgentActor): Promise<Project | undefined>;
 
     /** 채널 본문에 메시지를 남긴다. 그 테넌트에 없는 팀이나 프로젝트의 채널이거나 조직 밖의 쓴 이면 `undefined` 다 */
     addChannelMessage(tenantId: string, message: Omit<ChannelMessage, "tenantId">): Promise<ChannelMessage | undefined>;
@@ -263,7 +266,7 @@ export interface Store extends MarketplaceStore
     /** 구성원의 역할을 바꾼다(12c). 구성원이 아니면(뺀 사람 · 다른 조직의 사람) `undefined` 다 */
     setMemberRole(tenantId: string, userId: string, role: Member["role"]): Promise<Member | undefined>;
     /**
-     * 구성원을 뺀다(12c). 명부와 소속에서 빠지고 팀원 · 프로젝트의 초대 · 진행 담당에서도 빠진다. 그 사람이 남긴 메시지 · 끝낸 스레드 · 연 세션은
+     * 구성원을 뺀다(12c). 명부와 소속에서 빠지고 팀원 · 프로젝트의 초대에서도 빠진다. 그 사람이 남긴 메시지 · 끝낸 스레드 · 연 세션은
      * 남는다. 구성원이 아니었으면 `false` 다
      */
     removeMember(tenantId: string, userId: string, now: string): Promise<boolean>;
@@ -290,7 +293,7 @@ export interface Store extends MarketplaceStore
     /** 팀장을 정하거나 비운다(`null`). 그 팀의 에이전트 팀원이 아니면 `undefined` 다 */
     setTeamLead(tenantId: string, teamId: string, instanceId: string | null): Promise<Team | undefined>;
 
-    /** 그 범위의 공간을 세운다. 이미 있으면 있던 공간을 돌려준다. 그 테넌트에 없는 팀이나 프로젝트면 `undefined` 다 */
+    /** 그 범위의 공간을 세운다. 이미 있으면 있던 공간을 돌려준다. 그 테넌트에 없는 팀 · 프로젝트 · 배포 · 사람이면 `undefined` 다 */
     ensureSpace(tenantId: string, space: { readonly id: string; readonly scope: SpaceScope; readonly createdAt: string }): Promise<DriveSpace | undefined>;
     getSpace(tenantId: string, scope: SpaceScope): Promise<DriveSpace | undefined>;
     /** 공간의 지금 파일. 경로 차례이고 내용은 싣지 않는다 */
@@ -304,12 +307,15 @@ export interface Store extends MarketplaceStore
      * ⚠ 바이트는 커널이 바이트 저장소에 먼저 두고 그 자리를 넘긴다. 장부는 바이트를 보지 않는다.
      * ⚠ 파일의 번호(`fileId`)는 그 경로에 판이 하나도 없을 때만 쓴다. 판이 있으면(지운 뒤에 다시 써도) 있던 번호를 이어 쓴다.
      * ⚠ 지우면 그 파일의 공유도 함께 거둔다. 같은 경로에 다시 써서 번호가 같아도 공유는 되살아나지 않는다.
+     * ⚠ `meta` 는 새 판의 frontmatter 다(메모리 파일만). 주지 않으면 지금 파일의 줄에 meta 가 없다.
      */
     writeDriveFile(
         tenantId: string,
         spaceId: string,
-        change: { readonly id: string; readonly fileId: string; readonly path: string; readonly blob: DriveBlob | null; readonly author: FileAuthor; readonly now: string; readonly baseVersion?: number },
+        change: { readonly id: string; readonly fileId: string; readonly path: string; readonly blob: DriveBlob | null; readonly author: FileAuthor; readonly now: string; readonly baseVersion?: number; readonly meta?: DriveFileMeta },
     ): Promise<FileVersion | "unchanged" | "conflict" | undefined>;
+    /** 지금 파일의 meta 를 적는다. 지금 판이 `version` 일 때만 적고 `true` 다. 판이 바뀌었거나 없는 파일이면 `false` 다(이미 있던 파일을 옮기는 길) */
+    setDriveFileMeta(tenantId: string, spaceId: string, path: string, version: number, meta: DriveFileMeta): Promise<boolean>;
     driveFileVersions(tenantId: string, spaceId: string, path: string): Promise<ReadonlyArray<FileVersion>>;
     /**
      * 옮기기 전의 판(`inline`) 하나를 바이트 저장소로 옮긴 자리(`stored`)로 바꾼다. 그 판이 지금 파일이면 지금 파일의 줄도 함께 바꾼다.

@@ -1,4 +1,4 @@
-import { audienceSeesChannel, CHANNEL_MESSAGE_LIMIT, channelOfKey, channelWriteVerdict, RELAY_LIMIT, sameChannel, SUMMARY_PATH, SUMMARY_TOKEN_LIMIT, summaryVerdict, type ChannelMessage, type ChannelScope, type WriteVerdict } from "@os-playground/agents";
+import { audienceSeesChannel, CHANNEL_MESSAGE_LIMIT, channelOfKey, channelRole, channelWriteVerdict, RELAY_LIMIT, sameChannel, type ChannelMessage, type ChannelScope, type WriteVerdict } from "@os-playground/agents";
 import { Schema } from "effect";
 
 import { rangeOfSession } from "../access";
@@ -13,14 +13,14 @@ import { defineTool, type SystemTool, type ToolCaller, type ToolOutcome } from "
 import { relayMark, relayOrStop } from "./relay-chain";
 
 /**
- * 채널의 시스템 도구 넷(10c). 7단계의 읽기 API 를 에이전트에게 연 것과, 코디네이터가 일을 넘기고 채널 요약을 고치는 도구다
+ * 채널의 시스템 도구 셋(10c). 7단계의 읽기 API 를 에이전트에게 연 것과, 코디네이터가 일을 넘기는 도구다
  * (`docs/decisions/2026-11-05-채널의-컨텍스트는-코디네이터와-멘션-스레드로-짠다.md`).
  *
  * - `channel.read` · `channel.search`: 배포가 구성원인 채널만 읽고 찾는다. 채널을 비우면 구성원인 채널의 목록을 돌려준다. `channel.search` 는 그 채널
  *   드라이브 공간의 파일 경로도 찾고, 그 공간에 공유받은 파일은 주인 공간의 번호 · 이름 · 권한(`shared`)과 함께 돌려준다. 파일은 드라이브 API 를 그
  *   세션의 자격으로 불러 받으므로 그 대화의 청중이 읽지 못하는 파일은 서지 않는다(공유 판정 그대로, 2026-11-06).
- * - `thread.open` · `summary.update`: 코디네이터만 받는다(`access: "coordinator"`). 어느 채널을 맡았는지는 부를 때마다 그 채널의
- *   코디네이터인지로 다시 판정한다. 팀장이 프로젝트 채널의 요약을 고치려 하면 거절한다.
+ * - `thread.open`: 코디네이터만 받는다(`access: "coordinator"`). 어느 채널을 맡았는지는 부를 때마다 그 채널의 코디네이터인지로 다시 판정한다.
+ * - 채널 요약을 고치던 `summary.update` 는 걷었다(2026-11-06). 채널의 핵심 메모리(`memory/MEMORY.md`)는 코디네이터가 메모리 도구로 고친다(`./memory.ts`).
  * - `thread.open` 이 보내는 위임장도 에이전트끼리 전하는 말이라 사슬을 센다(10c-4, `relay-chain.ts`). 세지 않으면 채널 세션이 받은 말마다
  *   새 스레드를 열어 고리를 끊지 못한다.
  *
@@ -29,10 +29,8 @@ import { relayMark, relayOrStop } from "./relay-chain";
  *    채널만 읽고 찾는다(`audienceSeesChannel`): 채널의 스레드와 채널 세션은 그 채널과 공개 채널, DM 은 그 사람이 볼 수 있는 채널, 사람 없이
  *    도는 세션은 공개 채널이다. 범위 밖의 채널도 「찾지 못했다」로 답한다.
  * ⚠ **지금 대화의 청중보다 넓은 채널에는 쓰지 않는다(12b 의 쓰기 쪽).** 비공개 채널의 차례는 공개 채널을 읽을 수는 있어도 거기에 스레드를 열거나
- *    요약을 고치지 못한다(`widerThanAudience`, 도메인의 `channelWriteVerdict`). 읽을 수 있는 채널이라 「찾지 못했다」가 아니라 그 까닭을 알린다.
+ *    말을 전하지 못한다(`widerThanAudience`, 도메인의 `channelWriteVerdict`). 읽을 수 있는 채널이라 「찾지 못했다」가 아니라 그 까닭을 알린다.
  *    DM 의 차례는 DM 을 연 사람이 구성원인 채널이면 쓰기 전에 그 사람에게 묻고(`widensChannel`, 2026-11-06) 허락받은 호출(`approved`)만 쓴다.
- * ⚠ **요약은 2천 토큰(어림)을 넘으면 쓰지 않는다.** 덧붙이지 않고 고쳐 쓰는 지금 상태라서, 넘치면 코디네이터가 끝난 일을 빼고 줄인다.
- *    판은 드라이브 API 로 세션의 자격(`session_actor`)으로 남긴다.
  * ⚠ 코디네이터가 사람에게 보고하는 `inbox.report` 는 받은편지함 묶음(`./inbox.ts`)에, 이미 있는 스레드와 코디네이터 사이에서 말을
  *    전하는 `thread.send` · `coordinator.send` 는 전하기 묶음(`./relay.ts`)에 있다.
  * ⚠ 도구의 답은 모델이 사람에게 옮기는 글이라 해요체로 쓴다. 설명은 모델이 읽는 글이라 평서체다.
@@ -50,15 +48,27 @@ export const fail = (message: string): ToolOutcome => ({ ok: false, message });
 export const NO_CHANNEL = "그 채널을 찾지 못했어요. 없는 채널이거나, 이 에이전트가 구성원이 아니거나, 이 대화를 보는 사람이 볼 수 없는 채널이에요. channel_read 를 채널 없이 불러 읽을 수 있는 채널을 보세요.";
 export const NO_THREAD = "그 스레드를 찾지 못했어요. channel_read 로 채널 본문을 읽어 메시지 번호를 확인해 주세요.";
 /**
- * 거절 글이 코디네이터를 부르는 이름. 거절 글은 모델이 거의 그대로 사람에게 옮기는 화면 글이라 「코디네이터」 대신 채널의 역할 이름을 쓴다.
- * 팀 채널은 팀장, 프로젝트 채널은 진행 담당이다.
+ * 거절 글이 코디네이터를 부르는 이름. 거절 글은 모델이 거의 그대로 사람에게 옮기는 화면 글이라 채널의 역할 이름을 쓴다.
+ * 팀 채널은 팀 코디네이터, 프로젝트 채널은 코디네이터다(2026-11-06 에 「진행 담당」 · 「팀장」에서 바꿨다, 도메인의 `channelRole`).
  */
-export const roleOf = (scope: ChannelScope): string => (scope.kind === "team" ? "팀장" : "진행 담당");
+export const roleOf = (scope: ChannelScope): string => channelRole(scope.kind);
+
+/**
+ * 역할 이름에 받침에 맞는 조사를 붙인다. 「이」 자리에는 「이 · 가」, 「은」 자리에는 「은 · 는」 가운데 맞는 것이 선다.
+ * 지금의 두 이름(팀 코디네이터 · 코디네이터)은 받침이 없어 「가」 · 「는」이다.
+ */
+export const roleWith = (scope: ChannelScope, particle: "이" | "은"): string =>
+{
+    const role = roleOf(scope);
+    const last = role.charCodeAt(role.length - 1);
+    const batchim = last >= 0xac00 && last <= 0xd7a3 && (last - 0xac00) % 28 !== 0;
+
+    return particle === "이" ? `${role}${batchim ? "이" : "가"}` : `${role}${batchim ? "은" : "는"}`;
+};
 
 /** 그 채널의 코디네이터가 아닌 배포가 코디네이터의 도구를 부르면 */
 export const notCoordinator = (scope: ChannelScope): string => `이 채널의 ${roleOf(scope)}만 쓸 수 있는 도구예요.`;
 export const WIDER_CHANNEL = "이 채널은 지금 대화보다 보는 사람이 많아서 여기서는 쓸 수 없어요. 그 채널에서 다시 부탁해 주세요.";
-const CONFLICT = "그 사이 다른 이가 요약을 고쳤어요. drive_read 로 지금 판을 읽고, 그 판 번호를 baseVersion 으로 주어 다시 써 주세요.";
 
 const TEXT_LIMIT = 2_000;
 
@@ -104,7 +114,7 @@ const verdictOf = async (info: ChannelInfo, caller: ToolCaller, config: KernelCo
 };
 
 /**
- * 그 채널에 쓰는 것을 막는가(12b 의 쓰기 쪽). 스레드를 열고 말을 전하고 요약을 고치는 도구가 쓰기 전에 잰다. 비공개 채널의 차례가 공개 채널에
+ * 그 채널에 쓰는 것을 막는가(12b 의 쓰기 쪽). 스레드를 열고 말을 전하는 도구가 쓰기 전에 잰다. 비공개 채널의 차례가 공개 채널에
  * 쓰면 그 채널에서 들은 것이 더 많은 사람에게 옮겨진다. DM 의 차례는 DM 을 연 사람이 허락한 호출(`approved`)이면 막지 않는다(2026-11-06)
  */
 export const widerThanAudience = async (info: ChannelInfo, caller: ToolCaller, config: KernelConfig): Promise<boolean> =>
@@ -360,67 +370,4 @@ export const threadOpen = defineTool({
     },
 });
 
-export const summaryUpdate = defineTool({
-    name: "summary.update",
-    description: `코디네이터가 채널 요약(${SUMMARY_PATH})을 통째로 고쳐 쓴다. 요약은 브리핑에 늘 들어가는 지금 상태다: 목표 · 진행 중인 일 · 결정 · 열린 질문과 최근 며칠의 일지 · 최근 스레드의 한 줄 색인. 덧붙이지 말고 고쳐 쓰며, 끝난 일은 빼고 일지(.channel/요약/<날짜>.md)에만 남긴다. 어림 ${SUMMARY_TOKEN_LIMIT.toLocaleString("en-US")} 토큰을 넘으면 쓰지 않고 거절한다. baseVersion 을 주면 그 사이 남이 고친 요약은 덮지 않는다.`,
-    input: Schema.Struct({
-        channel,
-        content: Schema.String.annotate({ description: "요약의 새 내용 전체(마크다운)" }),
-        baseVersion: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)).annotate({ description: "읽은 판 번호. 처음 쓰는 요약은 0" })),
-    }),
-    access: "coordinator",
-    readOnly: false,
-    widens: async (input, caller, config) =>
-    {
-        const info = await coordinated(input.channel, caller, config);
-
-        return info === undefined || !await widensChannel(info, caller, config) ? undefined : { widening: { place: "channel", name: info.name, file: SUMMARY_PATH }, refusal: WIDER_CHANNEL };
-    },
-    run: async (input, caller, config) =>
-    {
-        const info = await reach(input.channel, caller, config);
-
-        if (info === undefined)
-        {
-            return fail(NO_CHANNEL);
-        }
-
-        if (info.coordinator === undefined || info.coordinator.instanceId !== caller.instanceId)
-        {
-            return fail(notCoordinator(info.scope));
-        }
-
-        if (await widerThanAudience(info, caller, config))
-        {
-            return fail(WIDER_CHANNEL);
-        }
-
-        const verdict = summaryVerdict(input.content);
-
-        if (verdict.kind === "too_long")
-        {
-            return fail(`요약이 너무 길어요. 지금 약 ${verdict.tokens.toLocaleString("en-US")}토큰이고 상한은 ${verdict.limit.toLocaleString("en-US")}토큰이에요. 끝난 일과 지난 스레드의 상세는 빼고(그날 일지와 채널의 대화에 남아 있어요) 줄여서 다시 써 주세요.`);
-        }
-
-        const written = await writeDriveFile(
-            info.scope,
-            { path: SUMMARY_PATH, content: input.content, ...(input.baseVersion === undefined ? {} : { baseVersion: input.baseVersion }) },
-            { type: "session_actor", sessionId: caller.sessionId },
-            config,
-        );
-
-        switch (written?.kind)
-        {
-            case "written":
-                return ok({ channel: info.key, path: SUMMARY_PATH, version: written.version.version, tokens: verdict.tokens });
-            case "unchanged":
-                return ok({ channel: info.key, path: SUMMARY_PATH, unchanged: true, tokens: verdict.tokens });
-            case "conflict":
-                return fail(CONFLICT);
-            default:
-                return fail("요약을 쓰지 못했어요. 이 채널의 드라이브 공간에 쓸 수 있는지 drive_list 로 확인해 주세요.");
-        }
-    },
-});
-
-export const CHANNEL_TOOLS: ReadonlyArray<SystemTool> = [channelRead, channelSearch, threadOpen, summaryUpdate];
+export const CHANNEL_TOOLS: ReadonlyArray<SystemTool> = [channelRead, channelSearch, threadOpen];

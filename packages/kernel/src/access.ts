@@ -105,9 +105,22 @@ export const visibleRecords = async <T extends SeatSource>(records: ReadonlyArra
 export const visibleChannel = async (channel: ChannelScope, config: KernelConfig, roster?: Roster): Promise<boolean> =>
     canSeeChannel(config.principal, channel, roster ?? await rosterOf(config));
 
-/** 공간의 이름. 공용 공간은 「공용」이고, 팀과 프로젝트는 그 이름이다. 명부에 없으면 번호를 그대로 쓴다. 드라이브 API 와 공유 창구가 함께 쓴다 */
-export const spaceName = (roster: Pick<Roster, "teams"> & { readonly projects: ReadonlyArray<Pick<Project, "id" | "name">> }, scope: SpaceScope): string =>
+/** 공간의 이름을 지을 때 읽는 것. 배포와 사람의 이름은 에이전트 · DM 공간에만 쓰이고, 없으면 번호를 그대로 쓴다 */
+export interface SpaceNames extends Pick<Roster, "teams">
 {
+    readonly projects: ReadonlyArray<Pick<Project, "id" | "name">>;
+    readonly instances?: ReadonlyArray<{ readonly id: string; readonly name: string }>;
+    readonly people?: ReadonlyArray<{ readonly userId: string; readonly name?: string }>;
+}
+
+/**
+ * 공간의 이름. 공용 공간은 「공용」, 팀과 프로젝트는 그 이름, 에이전트 공간은 배포의 이름, DM 공간은 「배포 · 사람」이다. 명부에 없으면 번호를
+ * 그대로 쓴다. 드라이브 API 와 공유 창구가 함께 쓴다
+ */
+export const spaceName = (roster: SpaceNames, scope: SpaceScope): string =>
+{
+    const instanceName = (id: string): string => roster.instances?.find((instance) => instance.id === id)?.name ?? id;
+
     switch (scope.kind)
     {
         case "org":
@@ -116,5 +129,9 @@ export const spaceName = (roster: Pick<Roster, "teams"> & { readonly projects: R
             return roster.teams.find((team) => team.id === scope.teamId)?.name ?? scope.teamId;
         case "project":
             return roster.projects.find((project) => project.id === scope.projectId)?.name ?? scope.projectId;
+        case "agent":
+            return instanceName(scope.instanceId);
+        case "dm":
+            return `${instanceName(scope.instanceId)} · ${roster.people?.find((person) => person.userId === scope.userId)?.name ?? scope.userId}`;
     }
 };

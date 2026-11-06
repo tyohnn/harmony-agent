@@ -109,7 +109,7 @@ export const POST = asPerson(async (request, _context: unknown, kernel): Promise
         case "denied":
             return Response.json({ error: "이 공간에는 읽기만 할 수 있어요." }, { status: 403 });
         case "invalid":
-            return Response.json({ error: "경로나 파일 형식을 확인해 주세요." }, { status: 400 });
+            return Response.json({ error: written.reason ?? "경로나 파일 형식을 확인해 주세요." }, { status: 400 });
         case "conflict":
             return Response.json({ error: "같은 이름의 파일이 이미 있어요." }, { status: 409 });
         case "unchanged":

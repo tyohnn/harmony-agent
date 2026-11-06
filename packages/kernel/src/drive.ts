@@ -16,8 +16,10 @@ import {
     isTextMedia,
     liveShares,
     mediaTypeOf,
+    MEMORY_INDEX,
     readableSpaces,
     SIGNED_URL_SECONDS,
+    spaceIndexWriter,
     spaceWriteVerdict,
     validDrivePath,
     validMediaType,
@@ -32,6 +34,7 @@ import {
     type ShareAccess,
     type SpaceScope,
 } from "@os-playground/agents";
+import { isLinkFile, LINK_MEDIA_TYPE, linkText, readLink } from "@os-playground/apps";
 
 import { spaceName } from "./access";
 import { access, covers, fileAccess, fullRoster, reads, resolve, type FileAccess } from "./drive-access";
@@ -69,9 +72,13 @@ export type DriveWrite =
     | { readonly kind: "written"; readonly version: FileVersion }
     | { readonly kind: "unchanged" }
     | { readonly kind: "conflict" }
-    | { readonly kind: "invalid" }
-    /** 쓸 수 없는 공간이다. `wider` 면 쓸 자격은 있어도 그 공간이 지금 대화의 청중보다 넓다(12b 의 쓰기 쪽) */
-    | { readonly kind: "denied"; readonly wider?: true };
+    /** 쓸 수 없는 경로 · 크기 · 형식이다. 링크 파일의 내용이 틀렸으면 그 까닭(`reason`, 해요체)을 싣는다 */
+    | { readonly kind: "invalid"; readonly reason?: string }
+    /**
+     * 쓸 수 없는 공간이다. `wider` 면 쓸 자격은 있어도 그 공간이 지금 대화의 청중보다 넓다(12b 의 쓰기 쪽). `index` 면 팀 · 프로젝트의 `memory/MEMORY.md` 를
+     * 그 채널의 코디네이터가 아닌 에이전트가 고치려 했다(2026-11-06)
+     */
+    | { readonly kind: "denied"; readonly wider?: true; readonly index?: true };
 
 /** 부른 이가 읽을 수 있는 공간 하나. 공용 공간의 이름은 「공용」이고, 팀과 프로젝트는 그 이름이다 */
 export interface SpaceSummary
@@ -297,10 +304,23 @@ const guessMediaType = (change: DriveChange): string =>
     return isTextMedia(guessed) || guessed === "image/svg+xml" ? guessed : "text/plain";
 };
 
+/** 링크 파일에 쓰는 내용을 읽는다. 링크 파일이 아니거나 지우는 쓰기면 `undefined` 다 */
+const linkChange = (change: DriveChange): ReturnType<typeof readLink> | undefined =>
+{
+    if (change.content === null || !isLinkFile(change.path, change.mediaType))
+    {
+        return undefined;
+    }
+
+    return readLink(typeof change.content === "string" ? change.content : new TextDecoder("utf-8", { fatal: false }).decode(change.content));
+};
+
 /**
  * 파일 하나를 새 판으로 쓴다. 읽지 못하는 파일은 `undefined`, 읽기만 하는 파일은 `denied`, 그 파일을 보는 공간 가운데 지금 대화의 청중보다 넓은
  * 공간이 있으면 `denied` · `wider`, 쓸 수 없는 경로 · 4MB 를 넘는 내용 · 모양이 아닌 형식은 `invalid` 다.
  *
+ * ⚠ **링크 파일(`.link` 이거나 링크의 형식)은 내용이 `{ url, title? }` 이고 http · https 주소일 때만 쓴다**(2026-11-06). 사람 · 세션 · 앱이 모두 이 함수를
+ *    지나므로 세 길이 같은 검사를 받는다. 형식은 늘 링크의 형식이고, 내용은 정준 꼴(`linkText`)로 다시 써 둔다.
  * ⚠ 「고치기」로 공유받은 이는 있는 파일의 새 판만 쓴다. 지우기는 주인 공간에 쓸 수 있는 이만 하고, 공유받은 이가 주인 공간에 새 파일을 만들려 하면
  *    그 경로에 지금 파일이 없어 공유가 없으므로 읽지 못하는 파일(`undefined`)이 된다.
  */
@@ -318,6 +338,12 @@ export const writeDriveFile = async (scope: SpaceScope, change: DriveChange, by:
         return { kind: "denied" };
     }
 
+    // ⚠ 팀 · 프로젝트의 핵심 메모리는 그 채널의 코디네이터만 고친다. 메모리 도구와 drive.write 가 함께 지난다. 사람은 드라이브 화면에서 고친다
+    if (change.path === MEMORY_INDEX && granted.caller.actor.type === "instance" && !spaceIndexWriter(scope, granted.roster, granted.caller.actor.instanceId))
+    {
+        return { kind: "denied", index: true };
+    }
+
     // ⚠ 청중은 세션이 선 채널을 보므로, 그 채널이 다른 프로젝트여도 공개 여부를 알 수 있게 명부 전체로 잰다. 파일을 보는 공간은 주인 공간과 공유받은
     //    공간 모두다. DM 은 묻는 자리에서 허락받은 호출만 쓴다
     const verdict = granted.caller.audience === undefined ? "covered" : fileWriteVerdict(granted.caller.audience, granted.file, granted.roster);
@@ -327,8 +353,15 @@ export const writeDriveFile = async (scope: SpaceScope, change: DriveChange, by:
         return { kind: "denied", wider: true };
     }
 
-    const bytes = typeof change.content === "string" ? textBytes(change.content) : change.content;
-    const mediaType = change.mediaType ?? guessMediaType(change);
+    const link = linkChange(change);
+
+    if (link !== undefined && !link.ok)
+    {
+        return { kind: "invalid", reason: link.reason };
+    }
+
+    const bytes = link?.ok === true ? textBytes(linkText(link.link)) : typeof change.content === "string" ? textBytes(change.content) : change.content;
+    const mediaType = link === undefined ? change.mediaType ?? guessMediaType(change) : LINK_MEDIA_TYPE;
 
     if (!validDrivePath(change.path) || (bytes !== null && bytes.length > DRIVE_FILE_LIMIT) || !validMediaType(mediaType))
     {

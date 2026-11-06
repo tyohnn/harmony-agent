@@ -8,7 +8,8 @@ import { Schema } from "effect";
  *    - 도구: `agent_toolset_20260401`(기본 제공 도구 여덟) · `mcp_toolset`(MCP 서버 하나의 도구). 도구마다 `enabled` 와
  *      `permission_policy`(`always_allow` · `always_ask` · `auto`)를 `default_config` 와 `configs` 로 준다.
  *    - MCP 서버: `{ type: "url", name, url }`. 자격 증명은 정의에 두지 않는다(Managed Agents 의 vault 자리, 7단계).
- *    - 커스텀 도구 · 스킬 · 멀티에이전트도 Managed Agents 의 칸 그대로다. 이 창의 실행(클로드 코드)에는 아직 넘기지 않는다.
+ *    - 커스텀 도구 · 스킬 · 멀티에이전트도 Managed Agents 의 칸 그대로다. 커스텀 도구와 멀티에이전트는 이 창의 실행(클로드 코드)에 아직 넘기지 않는다.
+ *    - 스킬은 실행에 SDK 의 스킬 필터로 넘긴다(`skills.ts`). `custom` 의 `skill_id` 는 설치한 앱의 스킬을 `<앱 번호>:<스킬 이름>` 으로 가리킨다.
  * ⚠ **우리가 더한 칸은 둘이다.** Agent SDK 의 권한 방식(`permission_mode`)과 훅(`hooks`). 실행이 Anthropic 컨테이너가 아니라
  *    클로드 코드이기 때문이다.
  * ⚠ **바꾸면 새 버전이 선다.** 버전은 1 부터 차례로 붙고, 지난 버전은 고치지 않는다. 아무것도 바뀌지 않은 고침은 지금 버전을
@@ -152,8 +153,10 @@ export const updateOutcome = (current: AgentVersion, next: AgentConfig, expected
 };
 
 /**
- * 빈 정의. Console 의 「빈 에이전트에서 시작」과 같이 기본 제공 도구를 켜고 권한은 자동으로 두되, 웹 도구 둘은 끈다.
- * Managed Agents 가 권하는 시작점이다(웹 도구는 필요할 때만 켠다).
+ * 빈 정의. Console 의 「빈 에이전트에서 시작」과 같이 기본 제공 도구를 켜고 권한은 자동으로 둔다.
+ *
+ * ⚠ **웹 도구 둘(`web_fetch` · `web_search`)도 켠다.** Managed Agents 의 권장 시작점(웹 도구는 끄고 필요할 때만 켠다)과 다르다. 사람이 정했다
+ *    (2026-11-06, `docs/decisions/2026-11-06-프로젝트의-코디네이터는-에이전트만-맡는다.md` 「만들며 더 정한 것」).
  */
 export const blankConfig = (name: string, model = "claude-opus-5-5"): AgentConfig => ({
     name,
@@ -161,7 +164,6 @@ export const blankConfig = (name: string, model = "claude-opus-5-5"): AgentConfi
     tools: [{
         type: AGENT_TOOLSET,
         default_config: { enabled: true, permission_policy: { type: "auto" } },
-        configs: [{ name: "web_fetch", enabled: false }, { name: "web_search", enabled: false }],
     }],
     mcp_servers: [],
     skills: [],

@@ -1,6 +1,5 @@
 import { ORG_HOLDER, personHolder, type CredentialHolder } from "@os-playground/apps";
 
-import { memoryScopeKey, memoryWriteScope } from "./audience";
 import { channelKey, channelOfKey } from "./channel-memory";
 import type { ChannelScope } from "./channel";
 import type { Principal } from "./identity";
@@ -17,13 +16,25 @@ import { channelVisibility, isChannelMember, type Audience } from "./visibility"
  * | 비공개 채널 | `team:<번호>` · `project:<번호>` | 그 채널의 사람 구성원 |
  * | 공개 채널 · 조직(사람 없는 세션) | `org` | 조직 소유자 |
  *
- * ⚠ **주인의 열쇠는 기억의 범위와 같다**(`memoryWriteScope`). 기억이 적히는 자리와 앱이 부르는 자격이 같은 경계를 지난다.
+ * ⚠ **주인의 열쇠는 12b 의 기억의 범위와 같은 꼴이다**(`org` · `team:` · `project:` · `person:`). 기억은 2026-11-06 에 드라이브 공간의 `memory/` 로
+ *    옮겨 그 범위 장치를 걷었고, 주인을 고르는 규칙만 여기에 남았다.
  * ⚠ **사람이 맺는 줄은 자리에 붙고 에이전트(배포)에 붙지 않는다.** 같은 채널에서 멘션된 팀원 에이전트도 같은 줄을 쓰고, 채널 둘에 속한 에이전트가
  *    한 채널의 자격을 다른 채널로 들고 가지 못한다.
  * ⚠ **배포의 에이전트 계정(`agent:<배포>`, 2026-11-06)은 따로다.** 사람이 맺지 않고 조직 소유자가 앱에 등록한다(`canRegisterAgent`). 권한은 앱이 그
  *    배포에게 준 것이고, 그 배포가 채널 · 조직의 자리에서 부를 때 청중의 줄보다 먼저 실린다(`callChain`).
  */
-export const credentialHolderOf = (audience: Audience, roster: Roster): CredentialHolder => memoryScopeKey(memoryWriteScope(audience, roster));
+export const credentialHolderOf = (audience: Audience, roster: Roster): CredentialHolder =>
+{
+    switch (audience.kind)
+    {
+        case "channel":
+            return channelVisibility(roster, audience.channel) === "private" ? channelKey(audience.channel) : ORG_HOLDER;
+        case "person":
+            return personHolder(audience.userId);
+        case "org":
+            return ORG_HOLDER;
+    }
+};
 
 /** 채널의 차례가 쓸 주인. 비공개 채널은 그 채널이고, 공개 채널은 조직 공개다. 명부에 없는 채널이면 `undefined` 다 */
 export const channelHolderOf = (channel: ChannelScope, roster: Roster): CredentialHolder | undefined =>

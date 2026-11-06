@@ -51,7 +51,7 @@ export interface ApprovedCalls
 }
 
 /**
- * 도구를 누구에게 주나. `deployment` 는 배포가 연 세션 모두이고, `coordinator` 는 팀장이나 진행 담당인 배포의 세션뿐이며, `thread` 는 채널
+ * 도구를 누구에게 주나. `deployment` 는 배포가 연 세션 모두이고, `coordinator` 는 팀장이나 프로젝트의 코디네이터인 배포의 세션뿐이며, `thread` 는 채널
  * 스레드의 세션뿐이다(10c-5). 어느 채널의 코디네이터인지 · 어느 스레드인지는 처리기가 부를 때마다 다시 판정한다.
  */
 export type ToolAccess = "deployment" | "coordinator" | "thread";

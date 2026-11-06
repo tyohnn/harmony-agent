@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { createSdkMcpServer, HOOK_EVENTS } from "@anthropic-ai/claude-agent-sdk";
 
-import { modelText, OBSERVED, REPLACING, SETTING_SOURCES, toolOptions } from "./real";
+import { modelText, OBSERVED, REPLACING, SETTING_SOURCES, skillOptions, toolOptions } from "./real";
 
 describe("듣는 훅", () =>
 {
@@ -38,7 +38,7 @@ describe("읽는 설정", () =>
 describe("차례에 넘기는 MCP 서버", () =>
 {
     const os = createSdkMcpServer({ name: "os", tools: [] });
-    const definition = { appendSystemPrompt: "", allowedTools: ["Read"], disallowedTools: [], alwaysAsk: [], hooks: {}, mcpServers: { os: { type: "http" as const, url: "http://예전-os" }, docs: { type: "http" as const, url: "http://docs" } } };
+    const definition = { appendSystemPrompt: "", autoMemory: false as const, allowedTools: ["Read"], disallowedTools: [], alwaysAsk: [], hooks: {}, mcpServers: { os: { type: "http" as const, url: "http://예전-os" }, docs: { type: "http" as const, url: "http://docs" } } };
 
     it("배포가 연 세션의 차례는 정의 · 앱의 서버와 함께 시스템 도구의 os 서버를 싣고, 같은 이름의 다른 서버가 os 를 덮지 못한다", () =>
     {
@@ -59,6 +59,23 @@ describe("차례에 넘기는 MCP 서버", () =>
 
         expect(Object.keys(options.mcpServers)).toEqual(["sample-todo"]);
         expect(options.allowedTools.some((name) => name.startsWith("mcp__os__"))).toBe(false);
+    });
+});
+
+describe("차례에 넘기는 스킬 필터", () =>
+{
+    const definition = { appendSystemPrompt: "", autoMemory: false as const, allowedTools: [], disallowedTools: [], alwaysAsk: [], hooks: {}, mcpServers: {} };
+
+    it("정의가 스킬을 적었으면 그 목록을 SDK 의 skills 로 넘긴다. 모두 버려져 빈 목록이어도 넘긴다", () =>
+    {
+        expect(skillOptions({ definition: { ...definition, skills: ["sample-todo:tidy", "pdf"] } })).toEqual({ skills: ["sample-todo:tidy", "pdf"] });
+        expect(skillOptions({ definition: { ...definition, skills: [] } })).toEqual({ skills: [] });
+    });
+
+    it("정의가 스킬을 적지 않았거나 정의 없이 연 세션이면 skills 를 넘기지 않는다", () =>
+    {
+        expect(skillOptions({ definition })).toEqual({});
+        expect(skillOptions({})).toEqual({});
     });
 });
 

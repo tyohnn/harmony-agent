@@ -7,11 +7,11 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Actor } from "@os-playground/agents";
 
 import type { SessionSummary } from "./catalog";
-import { localConfig, type KernelConfig } from "./config";
-import { coordinatorLines, createProject, getProject, inviteToProject, listProjects, openProject, projectThreads, setProjectCoordinator, tellCoordinator, updateProject, type Project } from "./projects";
+import { localConfig, personOf, type KernelConfig } from "./config";
+import { coordinatorLines, getProject, inviteToProject, listProjects, openProject, projectThreads, setProjectCoordinator, tellCoordinator, updateProject, type Project } from "./projects";
 import { forgetSessions } from "./registry";
 import { addTeamMember, createTeam, setTeamLead } from "./teams";
-import { hireInLedger } from "./testing/fixtures";
+import { hireInLedger, projectInLedger } from "./testing/fixtures";
 
 let root = "";
 let config: KernelConfig;
@@ -52,28 +52,35 @@ describe("프로젝트", () =>
 {
     it("새 프로젝트는 고정된 채로 서고 목록은 늦게 만든 것부터다", async () =>
     {
-        await createProject("첫째", config, new Date("2026-11-04T00:00:00Z"));
-        await createProject("둘째", config, new Date("2026-11-04T01:00:00Z"));
+        await projectInLedger("첫째", config, { now: new Date("2026-11-04T00:00:00Z") });
+        await projectInLedger("둘째", config, { now: new Date("2026-11-04T01:00:00Z") });
 
         expect((await listProjects(config)).map((project) => [project.name, project.pinned])).toEqual([["둘째", true], ["첫째", true]]);
     });
 
     it("이름을 바꾸고 고정을 풀 수 있고, 없는 프로젝트는 바꾸지 않는다", async () =>
     {
-        const project = await createProject("셋째", config);
+        const project = await projectInLedger("셋째", config);
 
         expect(await updateProject(project.id, { name: " 넷째 ", pinned: false }, config)).toMatchObject({ name: "넷째", pinned: false });
         expect(await updateProject("00000000-0000-0000-0000-000000000000", { pinned: true }, config)).toBeUndefined();
     });
 
-    it("코디네이터에게 말하면 그 말로 프로젝트의 스레드가 열리고, 말과 스레드가 프로젝트에 남는다", async () =>
+    it("코디네이터에게 말하면 그 말이 프로젝트 채널 본문에 서고 코디네이터 에이전트의 채널 세션이 받는다. 배포 없는 세션은 열지 않는다", async () =>
     {
-        const project = await createProject("README 손보기", config);
-        const threadId = await tellCoordinator(project.id, { text: "README 의 오타를 고쳐 줘" }, config);
+        const project = await projectInLedger("README 손보기", config);
+        const messageId = await tellCoordinator(project.id, { text: "README 의 오타를 고쳐 줘" }, config);
+        const sessions = await config.store.listSessions(config.tenantId, { instanceId: project.coordinator.instanceId });
 
-        expect(threadId).toBeDefined();
-        expect((await getProject(project.id, config))?.messages).toMatchObject([{ text: "README 의 오타를 고쳐 줘", threadId }]);
-        expect((await projectThreads(project.id, config)).map((thread) => thread.id)).toEqual([threadId]);
+        expect((await config.store.listChannelMessages(config.tenantId, { kind: "project", projectId: project.id })).map((message) => [message.id, message.text])).toEqual([[messageId, "README 의 오타를 고쳐 줘"]]);
+        expect(sessions.map((session) => session.header.channel?.key)).toEqual([`project:${project.id}`]);
+        expect((await getProject(project.id, config))?.messages).toEqual([]);
+        expect((await projectThreads(project.id, config)).filter((thread) => thread.instanceId === undefined)).toEqual([]);
+    });
+
+    it("볼 수 없거나 없는 프로젝트의 코디네이터에게는 말하지 않는다", async () =>
+    {
+        expect(await tellCoordinator("00000000-0000-4000-8000-000000000000", { text: "안녕" }, config)).toBeUndefined();
     });
 });
 
@@ -95,7 +102,7 @@ describe("팀과 함께 여는 프로젝트", () =>
         return { teamId, leadId, memberId };
     };
 
-    it("연 팀의 팀장이 진행 담당을 맡고, 프로젝트 공간이 어느 팀 아래도 아닌 조직 드라이브 바로 아래에 선다", async () =>
+    it("연 팀의 팀장이 코디네이터를 맡고, 프로젝트 공간이 어느 팀 아래도 아닌 조직 드라이브 바로 아래에 선다", async () =>
     {
         const marketing = await staffedTeam("마케팅");
         const design = await staffedTeam("디자인");
@@ -106,7 +113,7 @@ describe("팀과 함께 여는 프로젝트", () =>
         expect(await config.store.getSpace(config.tenantId, { kind: "project", projectId })).toMatchObject({ scope: { kind: "project", projectId } });
     });
 
-    it("팀 밖의 에이전트를 진행 담당으로 고르면 열지 않고, 초대한 뒤에는 진행 담당으로 바꿀 수 있다", async () =>
+    it("팀 밖의 에이전트를 코디네이터로 고르면 열지 않고, 초대한 뒤에는 코디네이터로 바꿀 수 있다", async () =>
     {
         const marketing = await staffedTeam("콘텐츠");
         const outsider = await hireInLedger(config, "조사");
@@ -126,11 +133,50 @@ describe("팀과 함께 여는 프로젝트", () =>
     {
         expect(await openProject({ name: "유령", teamIds: [], originTeamId: "00000000-0000-4000-8000-00000000dead" }, config)).toEqual({ kind: "unknown_team", teamId: "00000000-0000-4000-8000-00000000dead" });
     });
+
+    it("연 팀에 팀장이 없고 코디네이터도 고르지 않으면 열지 않는다. 코디네이터 없는 프로젝트는 없다", async () =>
+    {
+        const before = (await listProjects(config)).length;
+        const leaderless = (await createTeam("팀장 없는 팀", config))?.id ?? "";
+
+        expect(await openProject({ name: "맡을 이 없는 프로젝트", teamIds: [], originTeamId: leaderless }, config)).toEqual({ kind: "no_coordinator" });
+        expect((await listProjects(config)).length).toBe(before);
+    });
+
+    it("사람은 코디네이터를 맡지 못한다. 열 때 고르면 열지 않고, 연 뒤에 바꾸려 하면 human 이며, 팀원이어도 같다", async () =>
+    {
+        const marketing = await staffedTeam("홍보");
+        const human: Actor = { type: "user", userId: personOf(config)?.userId ?? "" };
+
+        await addTeamMember(marketing.teamId, human, config);
+
+        const refused = await openProject({ name: "사람이 맡는 프로젝트", teamIds: [], originTeamId: marketing.teamId, coordinator: human }, config);
+        const opened = await openProject({ name: "에이전트가 맡는 프로젝트", teamIds: [], originTeamId: marketing.teamId }, config);
+        const projectId = opened.kind === "opened" ? opened.project.id : "";
+
+        expect(refused).toEqual({ kind: "human_coordinator" });
+        expect(await setProjectCoordinator(projectId, human, config)).toBe("human");
+        expect(await setProjectCoordinator(projectId, agent(marketing.memberId), config)).toMatchObject({ coordinator: agent(marketing.memberId) });
+    });
+
+    it("공개 프로젝트를 볼 수만 있는 사람(구성원이 아닌 사람)은 코디네이터를 바꾸지 못한다(보안 리뷰 2026-11-06)", async () =>
+    {
+        const marketing = await staffedTeam("광고");
+        const opened = await openProject({ name: "보기만 하는 프로젝트", teamIds: [], originTeamId: marketing.teamId }, config);
+        const projectId = opened.kind === "opened" ? opened.project.id : "";
+        const viewer = crypto.randomUUID();
+
+        await config.store.ensureMember(config.tenantId, { userId: viewer, role: "member", name: "구경꾼" });
+
+        const asViewer: KernelConfig = { ...config, principal: { kind: "person", userId: viewer, role: "member", name: "구경꾼" } };
+
+        expect(await setProjectCoordinator(projectId, agent(marketing.memberId), asViewer)).toBe("not-member");
+    });
 });
 
 describe("코디네이터의 대화", () =>
 {
-    const project: Project = { id: "p", tenantId: "t", name: "p", createdAt: "2026-11-04T00:00:00.000Z", pinned: true, messages: [{ text: "고쳐 줘", threadId: "a", at: "2026-11-04T00:00:01.000Z" }], teamIds: [], invitees: [] };
+    const project: Project = { id: "p", tenantId: "t", name: "p", createdAt: "2026-11-04T00:00:00.000Z", pinned: true, messages: [{ text: "고쳐 줘", threadId: "a", at: "2026-11-04T00:00:01.000Z" }], teamIds: ["팀"], originTeamId: "팀", coordinator: { type: "instance", instanceId: "팀장" }, invitees: [] };
 
     it("사람의 말과 스레드의 소식을 시각 차례로 늘어놓고, 도는 중인 스레드는 소식이 없다", () =>
     {

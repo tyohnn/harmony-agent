@@ -5,13 +5,13 @@ import { transcript } from "./helpers";
 
 /**
  * 10c-5 의 코디네이터의 채널 세션(채널마다 하나). 팀장이 있는 팀 채널에 멘션 없이 남긴 말은 팀장의 채널 세션이 받아 그 메시지의 스레드에 팀장의 말로
- * 답하고, 팀원이 `thread_done` 으로 스레드를 끝내면 그날 일지에 한 줄이 서며 팀장의 채널 세션이 곧바로 깨어 결과를 받는다. 실물 녹취 둘을 재생한다.
+ * 답하고, 팀원이 `thread_done` 으로 스레드를 끝내면 팀장의 채널 세션이 곧바로 깨어 결과를 받는다. 실물 녹취 둘을 재생한다.
  * `20261105-213334`(팀장의 채널 세션: 사람의 말에 답한 차례와 깨어나 요약을 고친 차례)와 `20261105-213338`(카피의 스레드: thread_done)이다.
  *
  * ⚠ 재생은 차례마다 같은 말로 녹취의 차례를 찾는다. 채널 세션의 첫 말은 사람이 남긴 말, 둘째는 늘 같은 깨우는 말이다.
- * ⚠ `thread_done` 은 재생에서도 처리기를 다시 부르는 도구라 이 테스트가 만든 스레드가 끝남이 되고 팀장이 깨어난다. `summary_update` 는 다시 부르지 않아
- *    요약 파일은 서지 않는다.
- * ⚠ 일지의 날짜는 채널의 시간대(설정이 없으면 서울)로 센다.
+ * ⚠ `thread_done` 은 재생에서도 처리기를 다시 부르는 도구라 이 테스트가 만든 스레드가 끝남이 되고 팀장이 깨어난다. 녹취의 `summary_update` 는 2026-11-06 에
+ *    걷은 도구이고 재생은 녹취의 호출을 그대로 낼 뿐 다시 부르지 않는다.
+ * ⚠ 날짜별 일지는 걷었다(2026-11-06). 스레드가 끝나도 채널 공간에 일지 파일이 서지 않는다.
  */
 const ASK = "이번 주에 할 일을 한 줄로 알려 줘";
 const BRIEF = "가을 캠핑 광고 카피를 한 줄만 써서 답해 줘. 다 쓰면 그 한 줄을 결과로 thread_done 을 불러 끝내 줘. 다른 도구는 쓰지 마.";
@@ -33,16 +33,9 @@ const deploy = async (request: APIRequestContext, name: string): Promise<string>
     return instance.id;
 };
 
-const seoulDay = (): string =>
-{
-    const parts = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Seoul", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date()).map((part) => [part.type, part.value]));
-
-    return `${parts["year"]}-${parts["month"]}-${parts["day"]}`;
-};
-
 test.describe("코디네이터의 채널 세션", () =>
 {
-    // ⚠ 일지의 날짜는 채널의 시간대(기본 Asia/Seoul)로 센다. 브라우저도 같은 시간대로 돌려 날짜 알약이 어긋나지 않게 한다
+    // ⚠ 알림 한 줄의 시각은 채널의 시간대(기본 Asia/Seoul)로 센다. 브라우저도 같은 시간대로 돌려 날짜 알약이 어긋나지 않게 한다
     test.use({ timezoneId: "Asia/Seoul" });
 
     test("멘션 없는 말은 팀장의 채널 세션이 받아 그 스레드에 팀장의 말로 답하고, 팀원이 스레드를 끝내면 끝난 한 줄과 일지가 서며 팀장이 깨어 결과를 받는다. 사람이 완료를 누를 수도 있다", async ({ page, request }) =>
@@ -59,9 +52,9 @@ test.describe("코디네이터의 채널 세션", () =>
 
         expect((await request.put(`/api/teams/${team.id}/lead`, { data: { instanceId: lead } })).ok()).toBe(true);
 
-        // 아직 채널 세션이 없어 채널 머리에 「팀장」이 서지 않는다
+        // 아직 채널 세션이 없어 채널 머리에 「팀 코디네이터」가 서지 않는다
         await page.goto(`/teams/${team.id}`);
-        await expect(page.locator('[data-slot="channel-header"]').getByRole("link", { name: "팀장 세션 열기", exact: true })).toHaveCount(0);
+        await expect(page.locator('[data-slot="channel-header"]').getByRole("button", { name: "팀 코디네이터 세션 열기", exact: true })).toHaveCount(0);
 
         // 멘션 없이 남긴 말은 그 메시지 아래 스레드 세션을 열지 않고 팀장의 채널 세션이 받는다. 팀장의 답은 그 스레드에 팀장의 말로 선다
         await page.getByRole("textbox", { name: "메시지" }).fill(ASK);
@@ -73,7 +66,7 @@ test.describe("코디네이터의 채널 세션", () =>
         await expect(thread.getByRole("group", { name: "답하는 에이전트" }).getByRole("button", { name: new RegExp(`팀장 ${stamp}`) })).toBeVisible();
         await expect(lines.locator('li[data-role="human"]')).toContainText(ASK);
         await expect(lines.locator('li[data-role="coordinator"]')).toContainText("가을 캠핑 인스타그램 광고 카피");
-        await expect(page.locator('[data-slot="channel-header"]').getByRole("link", { name: "팀장 세션 열기", exact: true })).toBeVisible();
+        await expect(page.locator('[data-slot="channel-header"]').getByRole("button", { name: "팀 코디네이터 세션 열기", exact: true })).toBeVisible();
 
         // 팀원을 멘션하면 그 스레드 세션이 열리고, 팀원이 thread_done 을 부르면 「완료했어요: …」와 끝난 한 줄이 선다
         await page.getByRole("textbox", { name: "메시지" }).fill(`@카피 ${stamp} ${BRIEF}`);
@@ -83,15 +76,11 @@ test.describe("코디네이터의 채널 세션", () =>
         await expect(thread.getByRole("button", { name: "완료하기", exact: true })).toHaveCount(0);
         await page.screenshot({ path: test.info().outputPath("channel-session.png") });
 
-        // 그날 일지에 끝낸 이와 결과를 단 한 줄이 선다
-        const day = seoulDay();
+        // 날짜별 일지는 걷어 채널 공간에 일지 파일이 서지 않는다
         const files = page.getByRole("navigation", { name: "파일" });
 
         await page.getByRole("tab", { name: "파일 및 링크" }).click();
-        await files.getByRole("button", { name: ".channel" }).click();
-        await files.getByRole("button", { name: "요약", exact: true }).click();
-        await files.getByRole("button", { name: `${day}.md` }).click();
-        await expect(page.getByRole("region", { name: `.channel/요약/${day}.md` }).getByLabel("파일 내용")).toContainText(`) · 카피 ${stamp} · 결과: ${RESULT}`);
+        await expect(files.getByRole("button", { name: ".channel" })).toHaveCount(0);
         await page.getByRole("tab", { name: "메시지" }).click();
 
         // 사람이 첫 스레드에서 「완료하기」를 누르면 끝난 한 줄이 선다
@@ -102,8 +91,8 @@ test.describe("코디네이터의 채널 세션", () =>
         await thread.getByRole("button", { name: "완료하기", exact: true }).click();
         await expect(thread.locator('[data-slot="thread-done"]')).toHaveText(`완료 · ${ME.name} 님`);
 
-        // 채널 머리의 「팀장」은 채널 세션 하나로 간다. 사람이 남긴 말은 남긴 사람을 달고, 스레드가 끝났다는 알림과 그 알림으로 깨운 차례가 선다
-        await page.locator('[data-slot="channel-header"]').getByRole("link", { name: "팀장 세션 열기", exact: true }).click();
+        // 채널 머리의 「팀 코디네이터」는 채널 세션 하나로 간다. 사람이 남긴 말은 남긴 사람을 달고, 스레드가 끝났다는 알림과 그 알림으로 깨운 차례가 선다
+        await page.locator('[data-slot="channel-header"]').getByRole("button", { name: "팀 코디네이터 세션 열기", exact: true }).click();
         await expect(page).toHaveURL(/\/sessions\/[0-9a-f-]{36}$/);
 
         const channelSession = page.url().split("/").at(-1) ?? "";

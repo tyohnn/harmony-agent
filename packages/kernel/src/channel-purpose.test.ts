@@ -8,8 +8,9 @@ import { COLLEAGUE_USER } from "./auth/seed";
 import { channelPurpose, purposeOf, setChannelPurpose } from "./channel-purpose";
 import { kernelFor, LOCAL_USER, type KernelConfig } from "./config";
 import { writeDriveFile } from "./drive";
-import { createProject, openProject } from "./projects";
+import { openProject } from "./projects";
 import { createTeam } from "./teams";
+import { ledTeamInLedger, projectInLedger } from "./testing/fixtures";
 import { tempRoot, type TempRoot } from "./testing/root";
 
 /**
@@ -62,15 +63,13 @@ describe("만들 때 적는 목적", () =>
         expect(await createTeam("넘치는 팀", me, new Date(), { purpose: "가".repeat(201) })).toBeUndefined();
     });
 
-    it("프로젝트도 팀과 함께 열든 팀 없이 열든 목적을 적을 수 있고, 200자를 넘으면 long_purpose 로 열지 않는다", async () =>
+    it("프로젝트도 열 때 목적을 적을 수 있고, 200자를 넘으면 long_purpose 로 열지 않는다", async () =>
     {
-        const team = await createTeam("운영", me);
-        const opened = await openProject({ name: "가을 캠페인", originTeamId: team?.id ?? "", teamIds: [], purpose: "11월 첫 주에 광고를 낸다" }, me);
-        const loose = await createProject("할일 앱", me, new Date(), "public", "할 일을 카드로 모은다");
+        const team = await ledTeamInLedger(me, "운영");
+        const opened = await openProject({ name: "가을 캠페인", originTeamId: team.teamId, teamIds: [], purpose: "11월 첫 주에 광고를 낸다" }, me);
 
         expect(opened.kind === "opened" ? opened.project.purpose : undefined).toBe("11월 첫 주에 광고를 낸다");
-        expect(loose.purpose).toBe("할 일을 카드로 모은다");
-        expect(await openProject({ name: "넘치는 프로젝트", originTeamId: team?.id ?? "", teamIds: [], purpose: "가".repeat(201) }, me)).toEqual({ kind: "long_purpose", limit: 200 });
+        expect(await openProject({ name: "넘치는 프로젝트", originTeamId: team.teamId, teamIds: [], purpose: "가".repeat(201) }, me)).toEqual({ kind: "long_purpose", limit: 200 });
     });
 });
 
@@ -99,7 +98,7 @@ describe("고치는 목적", () =>
 
     it("프로젝트의 목적도 같은 판정으로 고치고, 빈 글로 비울 수 있다", async () =>
     {
-        const project = await createProject("가을 행사", me, new Date(), "public", "행사를 연다");
+        const project = await projectInLedger("가을 행사", me, { purpose: "행사를 연다" });
         const scope = { kind: "project", projectId: project.id } as const;
 
         expect(await setChannelPurpose(scope, "", me)).toEqual({ kind: "saved", purpose: "" });

@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { canCoordinate, isCoordinator, isParticipant, planProject, type Actor, type ProjectStaffing, type Team } from "./team";
+import { canCoordinate, isCoordinator, isParticipant, pickCoordinator, planProject, type Actor, type AgentActor, type ProjectStaffing, type Team } from "./team";
 
 /**
- * 팀과 프로젝트의 참여. 프로젝트를 열 때의 팀 · 연 팀 · 진행 담당과, 누가 그 프로젝트에 참여했는지를 판정한다.
+ * 팀과 프로젝트의 참여. 프로젝트를 열 때의 팀 · 연 팀 · 코디네이터와, 누가 그 프로젝트에 참여했는지를 판정한다.
  */
 const at = "2026-11-05T00:00:00.000Z";
 
 const user = (userId: string): Actor => ({ type: "user", userId });
-const agent = (instanceId: string): Actor => ({ type: "instance", instanceId });
+const agent = (instanceId: string): AgentActor => ({ type: "instance", instanceId });
 
 const team = (id: string, members: ReadonlyArray<Actor>, leadInstanceId?: string): Team => ({
     id,
@@ -33,16 +33,22 @@ describe("프로젝트 열기", () =>
         expect(planProject({ teamIds: [], originTeamId: "design" }, teams)).toMatchObject({ kind: "planned", teamIds: ["design"] });
     });
 
-    it("진행 담당을 고르지 않으면 연 팀의 팀장 에이전트가 맡고, 연 팀에 팀장이 없으면 비워 둔다", () =>
+    it("코디네이터를 고르지 않으면 연 팀의 팀장 에이전트가 맡고, 연 팀에 팀장이 없으면 열지 않는다", () =>
     {
         expect(planProject({ teamIds: ["design"], originTeamId: "marketing" }, teams)).toMatchObject({ coordinator: agent("마케팅팀장") });
-        expect(planProject({ teamIds: ["marketing"], originTeamId: "research" }, teams)).not.toHaveProperty("coordinator");
+        expect(planProject({ teamIds: ["marketing"], originTeamId: "research" }, teams)).toEqual({ kind: "no_coordinator" });
     });
 
-    it("진행 담당은 참여한 팀의 팀원 가운데서 고르고, 팀 밖의 이를 고르면 열지 않는다. 팀 밖의 이는 연 뒤에 초대하고 바꾼다", () =>
+    it("코디네이터는 참여한 팀의 에이전트 가운데서 고르고, 팀 밖의 에이전트를 고르면 열지 않는다. 팀 밖의 에이전트는 연 뒤에 초대하고 바꾼다", () =>
     {
-        expect(planProject({ teamIds: ["design"], originTeamId: "marketing", coordinator: user("서준") }, teams)).toMatchObject({ coordinator: user("서준") });
+        expect(planProject({ teamIds: ["design"], originTeamId: "marketing", coordinator: agent("그림") }, teams)).toMatchObject({ coordinator: agent("그림") });
         expect(planProject({ teamIds: ["marketing"], originTeamId: "marketing", coordinator: agent("그림") }, teams)).toEqual({ kind: "outsider_coordinator" });
+    });
+
+    it("사람은 코디네이터를 맡지 못한다. 참여한 팀의 팀원이어도 열지 않고, 연 팀에 팀장이 없어도 사람으로 채우지 않는다", () =>
+    {
+        expect(planProject({ teamIds: ["design"], originTeamId: "marketing", coordinator: user("서준") }, teams)).toEqual({ kind: "human_coordinator" });
+        expect(planProject({ teamIds: [], originTeamId: "research", coordinator: user("하린") }, teams)).toEqual({ kind: "human_coordinator" });
     });
 
     it("조직에 없는 팀으로는 프로젝트를 열지 못한다", () =>
@@ -64,24 +70,27 @@ describe("프로젝트의 참여자", () =>
         expect(isParticipant(campaign, teams, user("하린"))).toBe(false);
     });
 
-    it("진행 담당은 팀 밖에서 왔어도 그 프로젝트에 참여한다", () =>
+    it("코디네이터는 팀 밖에서 왔어도 그 프로젝트에 참여한다", () =>
     {
-        expect(isParticipant({ ...campaign, coordinator: user("하린") }, teams, user("하린"))).toBe(true);
+        expect(isParticipant({ ...campaign, coordinator: agent("조사"), invitees: [] }, teams, agent("조사"))).toBe(true);
     });
 
-    it("팀이 없는 옛 프로젝트에는 초대한 이와 진행 담당만 참여한다", () =>
-    {
-        const legacy: ProjectStaffing = { teamIds: [], invitees: [] };
-
-        expect(isParticipant(legacy, teams, user("민지"))).toBe(false);
-        expect(isParticipant({ ...legacy, invitees: [{ ...user("민지"), invitedAt: at }] }, teams, user("민지"))).toBe(true);
-    });
-
-    it("진행 담당은 참여한 팀의 팀원이나 초대받은 이 가운데서만 바꿀 수 있다", () =>
+    it("코디네이터는 참여한 팀의 에이전트나 초대받은 에이전트 가운데서만 바꿀 수 있다", () =>
     {
         expect(canCoordinate(campaign, teams, agent("디자인팀장"))).toBe(true);
         expect(canCoordinate(campaign, teams, agent("조사"))).toBe(true);
-        expect(canCoordinate(campaign, teams, user("하린"))).toBe(false);
+        expect(pickCoordinator(campaign, teams, agent("그림"))).toEqual({ kind: "picked", coordinator: agent("그림") });
+        expect(pickCoordinator({ ...campaign, invitees: [] }, teams, agent("조사"))).toEqual({ kind: "outsider_coordinator" });
+    });
+
+    it("사람으로는 코디네이터를 바꾸지 못한다. 참여한 팀의 팀원이나 초대받은 사람이어도 같다", () =>
+    {
+        const withPerson: ProjectStaffing = { ...campaign, invitees: [{ ...user("하린"), invitedAt: at }] };
+
+        expect(canCoordinate(withPerson, teams, user("민지"))).toBe(false);
+        expect(canCoordinate(withPerson, teams, user("하린"))).toBe(false);
+        expect(pickCoordinator(withPerson, teams, user("민지"))).toEqual({ kind: "human_coordinator" });
+        expect(pickCoordinator(withPerson, teams, user("하린"))).toEqual({ kind: "human_coordinator" });
     });
 });
 
@@ -89,7 +98,7 @@ describe("채널의 코디네이터", () =>
 {
     const campaign: ProjectStaffing = { teamIds: ["marketing", "design"], originTeamId: "marketing", coordinator: agent("조사"), invitees: [] };
 
-    it("팀장 에이전트와 프로젝트의 진행 담당이 코디네이터다. 팀 채널은 팀장이, 프로젝트 채널은 진행 담당이 맡는다", () =>
+    it("팀장 에이전트와 프로젝트의 코디네이터 에이전트가 코디네이터다. 팀 채널은 팀장이, 프로젝트 채널은 프로젝트의 코디네이터가 맡는다", () =>
     {
         expect(isCoordinator(teams, [campaign], agent("디자인팀장"))).toBe(true);
         expect(isCoordinator(teams, [campaign], agent("조사"))).toBe(true);
@@ -98,7 +107,7 @@ describe("채널의 코디네이터", () =>
 
     it("팀원 에이전트와 초대받은 이는 코디네이터가 아니다. 팀장이 없는 팀의 팀원도 같다", () =>
     {
-        const invited: ProjectStaffing = { ...campaign, coordinator: user("민지"), invitees: [{ ...agent("그림"), invitedAt: at }] };
+        const invited: ProjectStaffing = { ...campaign, coordinator: agent("디자인팀장"), invitees: [{ ...agent("그림"), invitedAt: at }] };
 
         expect(isCoordinator(teams, [invited], agent("카피"))).toBe(false);
         expect(isCoordinator(teams, [invited], agent("그림"))).toBe(false);

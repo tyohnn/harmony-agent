@@ -2,7 +2,7 @@ import pg from "pg";
 import { afterAll, describe, expect, it } from "vitest";
 
 import { defaultEnvironmentDraft } from "@os-playground/agents";
-import { storeContract } from "@os-playground/agents/contract";
+import { coordinatorIn, storeContract } from "@os-playground/agents/contract";
 import { SEO_GEO_TEAM } from "@os-playground/agents/testing/seo-geo-team";
 
 import { postgresStore, type PostgresStore } from "./postgres-store";
@@ -101,7 +101,7 @@ describe.skipIf(url === undefined)("Postgres", () =>
 
         await client.end();
 
-        expect(tables.map((table) => table.name)).toEqual(expect.arrayContaining(["team", "team_member", "project_team", "project_invitee", "drive_space", "drive_file", "drive_file_version", "template", "template_version", "team_template", "app_grant", "app_call", "notification", "app_wake", "app_credential", "app_installation", "environment", "computer", "local_account", "invitation"]));
+        expect(tables.map((table) => table.name)).toEqual(expect.arrayContaining(["team", "team_member", "project_team", "project_invitee", "drive_space", "drive_file", "drive_file_version", "template", "template_version", "team_template", "app_grant", "app_call", "notification", "app_wake", "app_credential", "app_installation", "link_preference", "environment", "computer", "local_account", "invitation"]));
         expect(tables.filter((table) => !table.secured || !table.denies || table.anon || table.authenticated || !table.server).map((table) => table.name)).toEqual([]);
     });
 
@@ -210,7 +210,7 @@ describe.skipIf(url === undefined)("Postgres", () =>
 
         const design = await store.createTeam(tenantId, { id: crypto.randomUUID(), name: "디자인", createdAt: now });
         const planning = await store.createTeam(tenantId, { id: crypto.randomUUID(), name: "기획", createdAt: now });
-        const project = await store.createProject(tenantId, { id: crypto.randomUUID(), name: "캠페인", createdAt: now, pinned: false });
+        const project = await store.createProject(tenantId, { id: crypto.randomUUID(), name: "캠페인", createdAt: now, pinned: false, coordinator: await coordinatorIn(store, tenantId) });
         const space = async (scope: Parameters<typeof store.ensureSpace>[1]["scope"]): Promise<string> => (await store.ensureSpace(tenantId, { id: crypto.randomUUID(), scope, createdAt: now }))?.id ?? "";
         const owner = await space({ kind: "team", teamId: design.id });
         const kept = await space({ kind: "team", teamId: planning.id });

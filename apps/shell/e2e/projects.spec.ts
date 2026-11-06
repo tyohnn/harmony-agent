@@ -1,39 +1,57 @@
 import { expect, test } from "@playwright/test";
 
 import { ME } from "./auth";
-import { composer, README } from "./helpers";
+import { composer, ledTeam } from "./helpers";
 
 /**
- * 프로젝트 채널. 팀 없이 연 프로젝트에는 에이전트 진행 담당이 없어 코디네이터 v0(배포 없는 세션)가 아무도 부르지 않은 말을 스레드로 받는다.
+ * 프로젝트 화면에서 여는 프로젝트. 프로젝트는 팀장이 있는 팀과 함께 열고 그 팀장이 코디네이터를 맡는다. 아무도 부르지 않은 말은 코디네이터의
+ * 채널 세션이 받아 그 메시지의 스레드에 답한다. 실물 녹취 `20261105-213334`(팀장의 채널 세션이 사람의 말에 답한 차례)를 재생한다.
  *
- * ⚠ 팀과 함께 연 프로젝트 · 멘션 · 파일 및 링크는 `teams.spec.ts` 가 잰다.
+ * ⚠ 팀 화면의 「프로젝트 열기」 · 멘션 · 파일 및 링크는 `teams.spec.ts` 가 잰다.
+ * ⚠ 재생은 채널 세션의 차례마다 같은 말로 녹취의 차례를 찾는다. 그래서 남기는 말은 녹취의 말 그대로다.
  */
+const ASK = "이번 주에 할 일을 한 줄로 알려 줘";
+
 test.describe("프로젝트 채널", () =>
 {
-    test("팀 없이 연 프로젝트는 공개 채널로 서고 연 사람이 구성원이며, 남긴 말은 코디네이터가 그 메시지 아래 스레드로 받으며, 스레드 칸에서 승인하면 답글이 선다", async ({ page }) =>
+    test("프로젝트 화면에서 팀장이 있는 팀을 골라 열면 공개 채널로 서고 연 사람이 구성원이며, 팀장이 코디네이터라 멘션 없이 남긴 말을 그 스레드에서 받아 답한다", async ({ page, request }) =>
     {
-        const name = `프로젝트 ${Date.now()}`;
+        const stamp = Date.now();
+        const name = `프로젝트 ${stamp}`;
+        const { teamId, lead } = await ledTeam(request, `연 팀 ${stamp}`);
 
         await page.goto("/projects");
+        await page.getByRole("combobox", { name: "팀", exact: true }).selectOption(teamId);
         await page.getByRole("textbox", { name: "새 프로젝트 이름" }).fill(name);
         await page.getByRole("button", { name: "만들기", exact: true }).click();
         await expect(page).toHaveURL(/\/projects\/[0-9a-f-]{36}$/);
         await expect(page.locator('[data-slot="channel-header"]').getByRole("heading", { name })).toBeVisible();
-        await expect(page.getByRole("list", { name: "채널", exact: true }).getByRole("link", { name })).toBeVisible();
+        await expect(page.getByRole("list", { name: "채널", exact: true }).getByRole("link", { name: new RegExp(name) })).toBeVisible();
+        await expect(page.getByRole("region", { name: "채널의 시작" })).toContainText(`코디네이터(${lead})`);
 
-        await composer(page).fill(README);
+        await composer(page).fill(ASK);
         await composer(page).press("Enter");
 
-        const message = page.getByRole("article", { name: `${ME.name} 님의 메시지` }).filter({ hasText: README });
-        const thread = page.getByRole("region", { name: "스레드" });
+        const message = page.getByRole("article", { name: `${ME.name} 님의 메시지` }).filter({ hasText: ASK });
+        const lines = page.getByRole("region", { name: "스레드" }).locator('[data-slot="coordinator-lines"]');
 
         await expect(message).toBeVisible();
-        await expect(thread.getByRole("button", { name: /진행 담당/ })).toBeVisible();
-        await expect(message.getByRole("button", { name: "스레드 보기" })).toContainText("진행 담당 답하는 중");
+        await expect(lines.locator('li[data-role="human"]')).toContainText(ASK);
+        await expect(lines.locator('li[data-role="coordinator"]')).toContainText("가을 캠핑 인스타그램 광고 카피");
+    });
 
-        await thread.getByRole("button", { name: "허용", exact: true }).click();
-        await expect(thread.getByText("의 오타를 고쳤습니다", { exact: false })).toBeVisible();
-        await expect(message.getByRole("button", { name: /답글 1개/ })).toBeVisible({ timeout: 15_000 });
-        await expect(message.getByLabel("반응")).toContainText("✅");
+    test("프로젝트는 팀 없이 열지 못하고, 코디네이터로 사람을 고르면 열지 않는다", async ({ request }) =>
+    {
+        const stamp = Date.now();
+        const { teamId } = await ledTeam(request, `거절 ${stamp}`);
+        const { me } = await (await request.get(`/api/teams/${teamId}`)).json() as { readonly me: { readonly userId: string } };
+
+        const teamless = await request.post("/api/projects", { data: { name: `팀 없는 프로젝트 ${stamp}` } });
+        const human = await request.post("/api/projects", { data: { name: `사람이 맡는 프로젝트 ${stamp}`, originTeamId: teamId, teamIds: [], coordinator: { type: "user", userId: me.userId } } });
+
+        expect(teamless.status()).toBe(400);
+        expect(await teamless.json()).toEqual({ error: "프로젝트를 열 팀을 골라 주세요." });
+        expect(human.status()).toBe(400);
+        expect(await human.json()).toEqual({ error: "코디네이터는 에이전트만 맡을 수 있어요. 함께하는 팀의 에이전트를 골라 주세요." });
     });
 });

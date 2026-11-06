@@ -2,7 +2,7 @@ import { sameBody, sameScope, type DriveBody, type DriveFile, type DriveSpace, t
 import { ofTenant, type LedgerState } from "./ledger";
 import type { Store } from "./store";
 
-export type DriveLedger = Pick<Store, "ensureSpace" | "getSpace" | "listDriveFiles" | "readDriveFile" | "writeDriveFile" | "driveFileVersions" | "moveDriveVersion" | "listInlineDriveVersions">;
+export type DriveLedger = Pick<Store, "ensureSpace" | "getSpace" | "listDriveFiles" | "readDriveFile" | "writeDriveFile" | "setDriveFileMeta" | "driveFileVersions" | "moveDriveVersion" | "listInlineDriveVersions">;
 
 /**
  * 메모리 장부의 조직 드라이브(10단계). 공간 · 지금 파일 · 쌓인 판을 따로 둔다.
@@ -15,7 +15,7 @@ export const memoryDrive = (state: LedgerState, save: () => void): DriveLedger =
     const spaceOf = (tenantId: string, scope: SpaceScope): DriveSpace | undefined =>
         Object.values(state.spaces).find((space) => space.tenantId === tenantId && sameScope(space.scope, scope));
 
-    /** 그 범위가 가리키는 팀이나 프로젝트가 그 테넌트에 있는가 */
+    /** 그 범위가 가리키는 팀 · 프로젝트 · 배포(DM 이면 사람도)가 그 테넌트에 있는가 */
     const scopeHere = (tenantId: string, scope: SpaceScope): boolean =>
     {
         switch (scope.kind)
@@ -26,6 +26,10 @@ export const memoryDrive = (state: LedgerState, save: () => void): DriveLedger =
                 return ofTenant(state.teams, tenantId, scope.teamId) !== undefined;
             case "project":
                 return ofTenant(state.projects, tenantId, scope.projectId) !== undefined;
+            case "agent":
+                return ofTenant(state.instances, tenantId, scope.instanceId) !== undefined;
+            case "dm":
+                return ofTenant(state.instances, tenantId, scope.instanceId) !== undefined && state.members[tenantId]?.[scope.userId] !== undefined;
         }
     };
 
@@ -118,13 +122,38 @@ export const memoryDrive = (state: LedgerState, save: () => void): DriveLedger =
             }
             else
             {
-                files[change.path] = { spaceId, fileId, path: change.path, body, version: version.version, size: change.blob.size, mediaType: change.blob.mediaType, author: structuredClone(change.author), updatedAt: change.now };
+                files[change.path] = {
+                    spaceId,
+                    fileId,
+                    path: change.path,
+                    body,
+                    version: version.version,
+                    size: change.blob.size,
+                    mediaType: change.blob.mediaType,
+                    author: structuredClone(change.author),
+                    updatedAt: change.now,
+                    ...(change.meta === undefined ? {} : { meta: structuredClone(change.meta) }),
+                };
             }
 
             state.driveLog[spaceId] = [...log, version];
             save();
 
             return structuredClone(version);
+        },
+        setDriveFileMeta: async (tenantId, spaceId, path, version, meta) =>
+        {
+            const file = filesOf(tenantId, spaceId)[path];
+
+            if (file === undefined || file.version !== version)
+            {
+                return false;
+            }
+
+            (state.driveFiles[spaceId] ?? {})[path] = { ...file, meta: structuredClone(meta) };
+            save();
+
+            return true;
         },
         driveFileVersions: async (tenantId, spaceId, path) =>
             ofTenant(state.spaces, tenantId, spaceId) === undefined ? [] : (state.driveLog[spaceId] ?? []).filter((version) => version.path === path).map((version) => structuredClone(version)),

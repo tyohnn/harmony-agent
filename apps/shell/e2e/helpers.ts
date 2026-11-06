@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type APIRequestContext, type Page } from "@playwright/test";
 
 /**
  * e2e 가 함께 쓰는 걸음. 창은 녹취를 재생하는 커널(`KERNEL_MODE=replay`)과 함께 뜬다(`playwright.config.ts`).
@@ -45,4 +45,49 @@ export const idle = async (page: Page): Promise<void> =>
 {
     await expect(composer(page)).toHaveAttribute("placeholder", IDLE);
     await expect(page.getByRole("status")).toHaveCount(0);
+};
+
+/** 빈 에이전트 정의. 이름만 바꿔 배포 하나를 세울 때 쓴다 */
+export const BLANK = {
+    model: { id: "claude-opus-5-5" },
+    tools: [{ type: "agent_toolset_20260401", default_config: { enabled: true, permission_policy: { type: "auto" } } }],
+    mcp_servers: [],
+    skills: [],
+    hooks: [],
+};
+
+/** 그 이름의 에이전트를 만들고 고용해 배포 번호를 돌려준다 */
+export const deploy = async (request: APIRequestContext, name: string): Promise<string> =>
+{
+    const agent = await (await request.post("/api/agents", { data: { name, ...BLANK } })).json() as { id: string };
+    const instance = await (await request.post(`/api/agents/${agent.id}/instances`, { data: { name } })).json() as { id: string };
+
+    return instance.id;
+};
+
+/**
+ * 팀장 배포 하나를 둔 팀을 세운다. 프로젝트는 팀과 함께만 열고 그 팀의 팀장이 코디네이터를 맡으므로, 프로젝트가 필요한 테스트는 이 팀으로 연다
+ * (`docs/decisions/2026-11-06-프로젝트의-코디네이터는-에이전트만-맡는다.md`).
+ */
+export const ledTeam = async (request: APIRequestContext, name: string, visibility: "public" | "private" = "public"): Promise<{ readonly teamId: string; readonly lead: string; readonly leadId: string }> =>
+{
+    const lead = `${name} 팀장`;
+    const leadId = await deploy(request, lead);
+    const team = await (await request.post("/api/teams", { data: { name, visibility } })).json() as { id: string };
+
+    expect((await request.post(`/api/teams/${team.id}/members`, { data: { member: { type: "instance", instanceId: leadId } } })).ok()).toBe(true);
+    expect((await request.put(`/api/teams/${team.id}/lead`, { data: { instanceId: leadId } })).ok()).toBe(true);
+
+    return { teamId: team.id, lead, leadId };
+};
+
+/** 팀장이 코디네이터인 팀과 함께 프로젝트를 연다. 연 사람은 구성원으로 초대된다 */
+export const openProjectWithTeam = async (request: APIRequestContext, project: { readonly name: string; readonly visibility?: "public" | "private"; readonly purpose?: string }): Promise<{ readonly id: string }> =>
+{
+    const { teamId } = await ledTeam(request, `${project.name} 팀`, project.visibility);
+    const opened = await request.post("/api/projects", { data: { ...project, originTeamId: teamId, teamIds: [] } });
+
+    expect(opened.status()).toBe(201);
+
+    return await opened.json() as { id: string };
 };

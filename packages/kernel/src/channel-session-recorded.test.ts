@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import type { SDKMessage } from "@anthropic-ai/claude-agent-sdk";
-import { blankConfig, summaryVerdict } from "@os-playground/agents";
+import { blankConfig, roughTokens, SUMMARY_TOKEN_LIMIT } from "@os-playground/agents";
 import { decodeRecording, fold, splitTurns, type Recording, type SessionEvent } from "@os-playground/session";
 import { Result, Schema } from "effect";
 import { afterAll, describe, expect, it, vi } from "vitest";
@@ -18,6 +18,7 @@ import { forgetSessions, live } from "./registry";
 import { SYSTEM_TOOLS } from "./system-tools/index";
 import { sdkToolName } from "./system-tools/registry";
 import { addTeamMember, createTeam, setTeamLead } from "./teams";
+import { WITHDRAWN_TOOLS } from "./testing/withdrawn";
 
 /**
  * 실물 녹취 둘(10c-5): 마케팅팀 채널(팀장 · 카피)에서 코디네이터의 채널 세션이 채널마다 하나로 돈다.
@@ -112,7 +113,8 @@ describe("실물 녹취 · 팀장의 채널 세션이 사람의 말에 답하고
         expect(briefedOf(wokenEvents)).toContain("  - 마지막 답: 가을 캠핑 광고 카피 한 줄을 썼고");
         expect(callsOf(wokenEvents).map((call) => call.name)).toEqual(["mcp__os__drive_read", "mcp__os__summary_update"]);
         expect(update?.input).toMatchObject({ channel: expect.stringMatching(/^team:/), baseVersion: 1 });
-        expect(summaryVerdict(content).kind).toBe("fits");
+        // ⚠ summary_update 는 녹취를 뜬 날의 도구다. 2026-11-06 에 메모리 도구로 갈음해 걷었고 재생은 녹취의 호출을 그대로 낸다
+        expect(roughTokens(content)).toBeLessThanOrEqual(SUMMARY_TOKEN_LIMIT);
         expect(content).toContain("가을 캠핑 광고 카피");
     });
 
@@ -130,7 +132,7 @@ describe("실물 녹취 · 팀장의 채널 세션이 사람의 말에 답하고
 
     it("녹취에서 모델이 넣은 값은 지금의 Effect Schema 를 지난다", () =>
     {
-        for (const call of callsOf([...askedEvents, ...wokenEvents, ...copyEvents]).filter((each) => each.name.startsWith("mcp__os__")))
+        for (const call of callsOf([...askedEvents, ...wokenEvents, ...copyEvents]).filter((each) => each.name.startsWith("mcp__os__") && !WITHDRAWN_TOOLS.has(each.name)))
         {
             const tool = SYSTEM_TOOLS.find((candidate) => sdkToolName(candidate.name) === call.name);
 

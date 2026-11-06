@@ -7,16 +7,17 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { blankConfig, memoryStore } from "@os-playground/agents";
 import { encodeLine, type RecordingEntry, type SessionEvent } from "@os-playground/session";
 
-import { appDriveList, appDriveRead, appDriveSpaces, appDriveWrite, appMemory, appMemoryWrite, appNotify, appSchedule, type AppCaller } from "./app-api";
+import { AGENT_MEMORY_LOCKED, appDriveList, appDriveRead, appDriveSpaces, appDriveWrite, appMemory, appMemoryWrite, appNotify, appSchedule, type AppCaller } from "./app-api";
 import { installWithConsent, setAppGrant } from "./app-consent";
-import { ensureTenant, localConfig, type KernelConfig } from "./config";
+import { ensureTenant, LOCAL_USER, localConfig, type KernelConfig } from "./config";
+import { writeDriveFile } from "./drive";
 import { grantToken } from "./grants";
 import { listInbox } from "./inbox";
-import { createAgent, hire, instanceMemory } from "./instances";
+import { createAgent, hire } from "./instances";
 import { inviteToProject, openProject } from "./projects";
 import { flushSession, forgetSessions } from "./sessions";
 import { createTeam } from "./teams";
-import { hireInLedger, sessionInLedger } from "./testing/fixtures";
+import { hireInLedger, ledTeamInLedger, sessionInLedger } from "./testing/fixtures";
 import { deploymentRuns, tick } from "./wake";
 
 /**
@@ -99,21 +100,33 @@ const deployedSession = async (name = "카드 정리"): Promise<{ readonly deplo
 
 describe("앱의 메모리", () =>
 {
-    it("동의한 앱은 앱을 부른 배포의 메모리 가운데 앱 폴더에 쓰고, 판의 쓴 이는 앱과 그 세션이며, 목록과 읽기에 그 파일이 선다", async () =>
+    it("앱은 배포의 메모리(에이전트 공간 memory/)를 읽기만 한다. 쓰려 하면 403 이다. 조직 소유자가 쓴 메모리는 목록과 읽기에 선다(보안 리뷰 2026-11-06)", async () =>
     {
         const { deploymentId, sessionId } = await deployedSession();
         const caller = callerOf(sessionId);
-        const written = await appMemoryWrite(caller, { path: "preferences.md", content: "아침에 정리하기를 좋아해요" }, config, NOW);
 
-        expect(written).toMatchObject({ ok: true, status: 200, value: { path: "apps/sample-todo/preferences.md", operation: "created" } });
+        expect(await appMemoryWrite(caller, { path: "preferences.md", content: "아침에 정리하기를 좋아해요" }, config, NOW)).toEqual({ ok: false, status: 403, error: AGENT_MEMORY_LOCKED });
+
+        await writeDriveFile({ kind: "agent", instanceId: deploymentId }, { path: "memory/apps/sample-todo/preferences.md", content: "아침에 정리하기를 좋아해요" }, { type: "user_actor", userId: LOCAL_USER.id }, config, NOW);
+
         expect(await appMemory(caller, undefined, config, NOW)).toMatchObject({ ok: true, value: { memories: [{ path: "apps/sample-todo/preferences.md" }] } });
         expect(await appMemory(caller, "apps/sample-todo/preferences.md", config, NOW)).toMatchObject({ ok: true, value: { content: "아침에 정리하기를 좋아해요" } });
+    });
 
-        const memory = await instanceMemory(deploymentId, config);
-        const store = memory === undefined ? undefined : await config.store.memoryVersions(config.tenantId, memory.store.id);
+    it("에이전트 메모리는 조직의 누구나 보는 자리라, DM 에서 불린 앱은 메모리에 쓰지 못한다. 앱은 승인 카드를 세우지 못해 묻지 않고 거절된다", async () =>
+    {
+        const deploymentId = await hireInLedger(config, "카드 정리");
+        const dm = await config.store.createSession({
+            id: crypto.randomUUID(),
+            tenantId: config.tenantId,
+            header: { kind: "header", version: 1, prompt: "정리해 줘", model: "m", recordedAt: "2026-11-06T00:00:00.000Z", sdkVersion: "0" },
+            createdAt: "2026-11-06T00:00:00.000Z",
+            instanceId: deploymentId,
+            openedBy: LOCAL_USER.id,
+        });
 
-        expect(memory?.versions).toMatchObject([{ path: "apps/sample-todo/preferences.md", actor: "app:sample-todo" }]);
-        expect(store?.[0]?.actor).toEqual({ type: "app_actor", appId: "sample-todo", sessionId });
+        expect(await appMemoryWrite(callerOf(dm.id), { path: "preferences.md", content: "비밀" }, config, NOW)).toMatchObject({ ok: false, status: 403 });
+        expect(await appMemory(callerOf(dm.id), undefined, config, NOW)).toMatchObject({ ok: true, value: { memories: [] } });
     });
 
     it("memory.read 만 동의한 앱은 메모리를 읽지만 쓰지 못하고, 거절은 403 과 「메모리 쓰기」 권한을 든 해요체 글이다", async () =>
@@ -136,11 +149,11 @@ describe("앱의 메모리", () =>
         const { sessionId } = await deployedSession();
         const caller = callerOf(sessionId);
 
-        expect((await appMemoryWrite(caller, { path: "a.md", content: "하나" }, config, NOW)).ok).toBe(true);
-        await setAppGrant("sample-todo", ALL.filter((permission) => permission !== "memory.write"), config, NOW);
-        expect(await appMemoryWrite(caller, { path: "a.md", content: "둘" }, config, NOW)).toMatchObject({ ok: false, status: 403 });
+        expect((await appMemory(caller, undefined, config, NOW)).ok).toBe(true);
+        await setAppGrant("sample-todo", ALL.filter((permission) => permission !== "memory.read"), config, NOW);
+        expect(await appMemory(caller, undefined, config, NOW)).toMatchObject({ ok: false, status: 403 });
         await setAppGrant("sample-todo", ALL, config, NOW);
-        expect((await appMemoryWrite(caller, { path: "a.md", content: "셋" }, config, NOW)).ok).toBe(true);
+        expect((await appMemory(caller, undefined, config, NOW)).ok).toBe(true);
     });
 
     it("앱 폴더 밖으로 나가는 경로와 100KB 를 넘는 내용은 쓰지 못한다", async () =>
@@ -198,8 +211,8 @@ describe("앱의 드라이브", () =>
     it("앱은 그 배포가 쓸 수 있는 프로젝트 공간에 쓰고 판의 쓴 이는 앱이며, 읽기만 하는 공용 공간에는 동의가 있어도 403 이다", async () =>
     {
         const { deploymentId, sessionId } = await deployedSession();
-        const team = await createTeam("살림", config);
-        const opened = await openProject({ name: "장보기", teamIds: [], originTeamId: team?.id ?? "" }, config);
+        const team = await ledTeamInLedger(config, "살림");
+        const opened = await openProject({ name: "장보기", teamIds: [], originTeamId: team.teamId }, config);
         const projectId = opened.kind === "opened" ? opened.project.id : "";
 
         await inviteToProject(projectId, { type: "instance", instanceId: deploymentId }, config);

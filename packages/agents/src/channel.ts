@@ -7,7 +7,7 @@ import type { Actor, ProjectStaffing, Team } from "./team";
  * 그 아래에서 답하는 에이전트마다 세션이 하나 선다(`docs/decisions/2026-11-05-채널의-컨텍스트는-코디네이터와-멘션-스레드로-짠다.md`).
  *
  * ⚠ **에이전트는 채널 본문에 답하지 않는다.** 본문에서 @멘션하면 멘션된 에이전트가 그 메시지 아래 스레드로 답하고,
- *    아무도 부르지 않으면 채널의 코디네이터(팀 채널은 팀장, 프로젝트 채널은 진행 담당)가 스레드로 받는다.
+ *    아무도 부르지 않으면 채널의 코디네이터(팀 채널은 팀장, 프로젝트 채널은 프로젝트의 코디네이터 에이전트)가 스레드로 받는다.
  * ⚠ **세션의 단위는 (스레드, 에이전트) 하나다.** 같은 스레드에서 같은 에이전트를 다시 부르면 그 세션을 잇고, 다른
  *    에이전트를 부르면 그 에이전트의 세션을 새로 연다.
  * ⚠ 받는 이에게 넘기는 글에서는 멘션을 뺀다. 멘션은 누구에게 보낼지를 정하는 표시이고 일의 내용이 아니다.
@@ -67,7 +67,7 @@ export interface Callable
 const instanceIdOf = (actor: Actor): ReadonlyArray<string> => (actor.type === "instance" ? [actor.instanceId] : []);
 
 /**
- * 그 채널의 에이전트 구성원(배포 번호). 팀 채널은 팀원, 프로젝트 채널은 참여한 팀의 팀원 · 초대받은 이 · 진행 담당이다.
+ * 그 채널의 에이전트 구성원(배포 번호). 팀 채널은 팀원, 프로젝트 채널은 참여한 팀의 팀원 · 초대받은 이 · 코디네이터다.
  * 차례는 팀원이 들어온 차례이고, 같은 배포는 한 번만 선다.
  */
 export const channelAgents = (channel: ChannelScope, teams: ReadonlyArray<Team>, project?: ProjectStaffing): ReadonlyArray<string> =>
@@ -85,13 +85,13 @@ export const channelAgents = (channel: ChannelScope, teams: ReadonlyArray<Team>,
     const ids = [
         ...project.teamIds.flatMap((teamId) => teams.find((team) => team.id === teamId)?.members.flatMap(instanceIdOf) ?? []),
         ...project.invitees.flatMap(instanceIdOf),
-        ...(project.coordinator === undefined ? [] : instanceIdOf(project.coordinator)),
+        project.coordinator.instanceId,
     ];
 
     return [...new Set(ids)];
 };
 
-/** 채널의 코디네이터 에이전트(배포 번호). 팀 채널은 팀장, 프로젝트 채널은 진행 담당이 에이전트일 때 그 배포다 */
+/** 채널의 코디네이터 에이전트(배포 번호). 팀 채널은 팀장(없으면 없다), 프로젝트 채널은 그 프로젝트의 코디네이터다 */
 export const coordinatorOf = (channel: ChannelScope, teams: ReadonlyArray<Team>, project?: ProjectStaffing): string | undefined =>
 {
     if (channel.kind === "team")
@@ -99,14 +99,14 @@ export const coordinatorOf = (channel: ChannelScope, teams: ReadonlyArray<Team>,
         return teams.find((team) => team.id === channel.teamId)?.leadInstanceId;
     }
 
-    return project?.coordinator?.type === "instance" ? project.coordinator.instanceId : undefined;
+    return project?.coordinator.instanceId;
 };
 
-/** 그 배포가 코디네이터인 채널. 팀장인 팀의 팀 채널과, 진행 담당인 프로젝트의 프로젝트 채널이다 */
+/** 그 배포가 코디네이터인 채널. 팀장인 팀의 팀 채널과, 코디네이터인 프로젝트의 프로젝트 채널이다 */
 export const coordinatedChannels = (instanceId: string, teams: ReadonlyArray<Team>, projects: ReadonlyArray<ProjectStaffing & { readonly id: string }>): ReadonlyArray<ChannelScope> => [
     ...teams.filter((team) => team.leadInstanceId === instanceId).map((team): ChannelScope => ({ kind: "team", teamId: team.id })),
     ...projects
-        .filter((project) => project.coordinator?.type === "instance" && project.coordinator.instanceId === instanceId)
+        .filter((project) => project.coordinator.instanceId === instanceId)
         .map((project): ChannelScope => ({ kind: "project", projectId: project.id })),
 ];
 
@@ -137,17 +137,15 @@ export const withoutMention = (text: string, name: string): string =>
 export type Route<T extends Callable> =
     | { readonly kind: "mentioned"; readonly agent: T; readonly text: string }
     | { readonly kind: "coordinator"; readonly agent: T; readonly text: string }
-    /** 프로젝트 채널에 에이전트 진행 담당이 없다. 9단계의 코디네이터 v0 처럼 배포 없는 세션이 받는다 */
-    | { readonly kind: "unstaffed"; readonly text: string }
-    /** 팀 채널에 팀장이 없다. 메시지만 남고 아무도 받지 않는다 */
+    /** 채널에 코디네이터가 없다(팀장이 없는 팀 채널). 메시지만 남고 아무도 받지 않는다 */
     | { readonly kind: "nobody" };
 
 /**
  * 채널 본문에 남긴 말을 누가 받는가.
  *
  * - 구성원을 부르면 그 에이전트가 받는다. 코디네이터보다 앞선다.
- * - 아무도 부르지 않거나 코디네이터를 부르면 코디네이터가 받는다(팀 채널은 팀장, 프로젝트 채널은 진행 담당. 사람의 결정).
- * - 코디네이터가 없으면 프로젝트 채널은 배포 없는 세션이, 팀 채널은 아무도 받지 않는다.
+ * - 아무도 부르지 않거나 코디네이터를 부르면 코디네이터가 받는다(팀 채널은 팀장, 프로젝트 채널은 프로젝트의 코디네이터. 사람의 결정).
+ * - 코디네이터가 없으면 아무도 받지 않는다. 팀장이 없는 팀 채널이 그렇다. 프로젝트는 늘 코디네이터 에이전트를 둔다.
  */
 export const routeOf = <T extends Callable>(
     text: string,
@@ -171,7 +169,7 @@ export const routeOf = <T extends Callable>(
         return { kind: "coordinator", agent: channel.coordinator, text: text.trim() };
     }
 
-    return channel.kind === "project" ? { kind: "unstaffed", text: text.trim() } : { kind: "nobody" };
+    return { kind: "nobody" };
 };
 
 /** 스레드에서 이미 답하고 있는 세션 하나. 배포 없이 연 세션(코디네이터 v0)은 `instanceId` 가 없다 */

@@ -117,10 +117,10 @@ describe("넣은 팀원의 소개", () =>
         expect([hasFinal("기획자"), hasFinal("발행 담당"), hasFinal("GEO 검수자"), hasFinal("에이전트 3"), hasFinal("에이전트 2"), hasFinal("Sam"), hasFinal("Bob")]).toEqual([false, true, false, true, false, true, false]);
     });
 
-    it("팀장은 팀장이라고 알리고, 하는 일은 설명을 접은 한 줄이며, 설명이 없어 역할과 같으면 적지 않는다", () =>
+    it("팀 코디네이터는 팀 코디네이터라고 알리고, 하는 일은 설명을 접은 한 줄이며, 설명이 없어 역할과 같으면 적지 않는다", () =>
     {
         expect(introductionText({ name: "콘텐츠 기획자", role: "콘텐츠 기획자", line: "키워드로 이번 주의 글감과 브리프를 정하고 팀에 일을 나눈다", lead: true }))
-            .toBe("안녕하세요, 콘텐츠 기획자예요. 이 팀의 팀장이에요.\n하는 일: 키워드로 이번 주의 글감과 브리프를 정하고 팀에 일을 나눈다");
+            .toBe("안녕하세요, 콘텐츠 기획자예요. 이 팀의 팀 코디네이터예요.\n하는 일: 키워드로 이번 주의 글감과 브리프를 정하고 팀에 일을 나눈다");
         expect(introductionText({ name: "발행 담당", role: "발행 담당", line: "발행 담당", lead: false })).toBe("안녕하세요, 발행 담당이에요.");
         expect(introductionText({ name: "하늘", role: "작성자", line: "브리프대로 원고를 쓴다", lead: false })).toBe("안녕하세요, 작성자를 맡은 하늘이에요.\n하는 일: 브리프대로 원고를 쓴다");
         expect(introductionText({ name: "레오", role: "검색 담당", line: "검색 담당", lead: false })).toBe("안녕하세요, 검색 담당을 맡은 레오예요.");

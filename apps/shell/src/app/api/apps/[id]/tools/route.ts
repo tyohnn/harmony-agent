@@ -1,6 +1,6 @@
 import { Option, Schema } from "effect";
 
-import { auditWidgetTool, callWidgetTool, type WidgetCall } from "@os-playground/kernel";
+import { auditWidgetTool, callWidgetTool, linkOpenerConfig, type KernelConfig, type WidgetCall } from "@os-playground/kernel";
 
 import { failureLine, failureResponse } from "@/lib/appFailure";
 
@@ -16,11 +16,13 @@ import { asPerson } from "../../../_lib/kernel";
  *    `{ type: "error" }` 줄이 선다. 창이 요청을 끊으면(`request.signal`) 앱 서버에 보낸 호출도 끊는다(7b).
  * ⚠ 답은 MCP 의 CallToolResult 그대로다. 호스트가 화면에 그대로 돌려준다.
  * ⚠ 부름마다 앱이 한 일(`widget.tool`)로 남긴다(9단계). 개발자 기록의 쓰임새가 모델이 부른 도구와 함께 센다.
+ * ⚠ `drive: true` 면 드라이브의 링크로 연 화면이 부른 도구다. 세션 없이 부른 사람의 연결만 싣는다(`linkOpenerConfig`, 2026-11-06).
  */
 const Body = Schema.Struct({
     name: Schema.String,
     arguments: Schema.optionalKey(Schema.Record(Schema.String, Schema.Unknown)),
     sessionId: Schema.optionalKey(Schema.String),
+    drive: Schema.optionalKey(Schema.Boolean),
     locale: Schema.optionalKey(Schema.String),
     userAgent: Schema.optionalKey(Schema.String),
     timeZone: Schema.optionalKey(Schema.String),
@@ -46,10 +48,11 @@ export const POST = asPerson(async (request, { params }: { params: Promise<{ id:
     }
 
     const given = body.value;
+    const scoped: KernelConfig = given.sessionId === undefined && given.drive === true ? linkOpenerConfig(kernel) : kernel;
 
     if (given.stream !== true)
     {
-        const result = await callWidgetTool(id, given.name, given.arguments ?? {}, callOf(given, request.signal), kernel);
+        const result = await callWidgetTool(id, given.name, given.arguments ?? {}, callOf(given, request.signal), scoped);
 
         await auditWidgetTool(id, given.sessionId, given.name, result, kernel);
 
@@ -72,7 +75,7 @@ export const POST = asPerson(async (request, { params }: { params: Promise<{ id:
                     return;
                 }
             };
-            const result = await callWidgetTool(id, given.name, given.arguments ?? {}, { ...callOf(given, request.signal), onProgress: (progress) => write({ type: "progress", ...progress }) }, kernel);
+            const result = await callWidgetTool(id, given.name, given.arguments ?? {}, { ...callOf(given, request.signal), onProgress: (progress) => write({ type: "progress", ...progress }) }, scoped);
 
             await auditWidgetTool(id, given.sessionId, given.name, result, kernel);
             write(result.ok ? { type: "result", result: result.value } : failureLine(result.reason));

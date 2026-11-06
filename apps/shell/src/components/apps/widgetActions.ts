@@ -76,6 +76,10 @@ export interface ActionContext
     readonly setHeight: (height: number) => void;
 }
 
+/** 세션에 하는 일. 드라이브의 링크로 연 화면은 세션이 없어 하지 않는다 */
+const inSession = async <T>(sessionId: string | undefined, work: (sessionId: string) => Promise<Outcome<T>>): Promise<Outcome<T>> =>
+    (sessionId === undefined ? { ok: false, error: "대화 밖에서 연 화면이라 대화에 보낼 수 없어요." } : work(sessionId));
+
 const answer = async <T>(context: ActionContext, id: RequestId, work: Promise<Outcome<T>>, shape: (value: T) => unknown): Promise<void> =>
 {
     const result = await work;
@@ -209,13 +213,13 @@ export const runAction = async (action: HostAction, context: ActionContext): Pro
                 contents: [{ uri: action.uri, mimeType: read.mimeType ?? "text/html", text: read.html, ...(read.meta === undefined ? {} : { _meta: read.meta }) }],
             }));
         case "send-message":
-            return answer(context, action.id, widgetRequest(sessionId, toolUseId, { action: "message", text: action.text }), () => ({}));
+            return answer(context, action.id, inSession(sessionId, (id) => widgetRequest(id, toolUseId, { action: "message", text: action.text })), () => ({}));
         case "model-context":
-            return answer(context, action.id, widgetRequest(sessionId, toolUseId, { action: "context", text: action.text }), () => ({}));
+            return answer(context, action.id, inSession(sessionId, (id) => widgetRequest(id, toolUseId, { action: "context", text: action.text })), () => ({}));
         case "upload-file":
-            return answer(context, action.id, uploadWidgetFile(sessionId, toolUseId, { name: action.name, mimeType: action.mimeType, data: action.data }), (value) => value);
+            return answer(context, action.id, inSession(sessionId, (id) => uploadWidgetFile(id, toolUseId, { name: action.name, mimeType: action.mimeType, data: action.data })), (value) => value);
         case "file-url":
-            return answer(context, action.id, fileDownloadUrl(sessionId, action.fileId), (value) => value);
+            return answer(context, action.id, inSession(sessionId, (id) => fileDownloadUrl(id, action.fileId)), (value) => value);
         case "select-files":
             post(reply(action.id, await host.pickFiles()));
 
@@ -276,7 +280,7 @@ export const runAction = async (action: HostAction, context: ActionContext): Pro
             host.states.set(toolUseId, action.state);
             live.shown = live.shown === undefined ? undefined : { ...live.shown, state: action.state };
             clearTimeout(live.timer);
-            live.timer = setTimeout(() => void widgetRequest(sessionId, toolUseId, { action: "state", state: action.state }), 250);
+            live.timer = setTimeout(() => void inSession(sessionId, (id) => widgetRequest(id, toolUseId, { action: "state", state: action.state })), 250);
 
             return;
         case "close":

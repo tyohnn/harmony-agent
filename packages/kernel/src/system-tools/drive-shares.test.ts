@@ -5,9 +5,9 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { ensureTenant, localConfig } from "../config";
 import { spaceToWiden, writeDriveFile } from "../drive";
 import { shareDriveFile } from "../drive-shares";
-import { createProject, openProject } from "../projects";
-import { addTeamMember, createTeam } from "../teams";
-import { hireInLedger } from "../testing/fixtures";
+import { openProject } from "../projects";
+import { addTeamMember, createTeam, setTeamLead } from "../teams";
+import { hireInLedger, projectInLedger } from "../testing/fixtures";
 import { DRIVE_TOOLS, WIDER_SPACE } from "./drive";
 import type { SystemTool, ToolCaller, ToolOutcome } from "./registry";
 
@@ -74,9 +74,10 @@ beforeAll(async () =>
     await addTeamMember(ids.design, { type: "user", userId: people.seojun }, config);
     await addTeamMember(planning, { type: "user", userId: people.minji }, config);
     await addTeamMember(planning, { type: "instance", instanceId: ids.planner }, config);
+    await setTeamLead(planning, ids.planner, config);
 
     const campaign = await openProject({ name: "캠페인", teamIds: [ids.design], originTeamId: planning, visibility: "private" }, config);
-    const square = await createProject("마당", config);
+    const square = await projectInLedger("마당", config);
 
     ids.campaign = campaign.kind === "opened" ? campaign.project.id : "";
     ids.square = square.id;

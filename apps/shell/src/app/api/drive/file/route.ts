@@ -68,7 +68,7 @@ export const PUT = asPerson(async (request, _context: unknown, kernel): Promise<
         case "denied":
             return Response.json({ error: "이 공간에는 읽기만 할 수 있어요." }, { status: 403 });
         case "invalid":
-            return Response.json({ error: "경로를 확인해 주세요. 파일은 4MB까지 저장할 수 있어요." }, { status: 400 });
+            return Response.json({ error: written.reason ?? "경로를 확인해 주세요. 파일은 4MB까지 저장할 수 있어요." }, { status: 400 });
         case "conflict":
             return Response.json({ error: "그사이 다른 곳에서 새 판을 저장했어요." }, { status: 409 });
         case "unchanged":

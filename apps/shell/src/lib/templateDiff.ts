@@ -58,7 +58,7 @@ export const changeSections = (diff: TemplateDiff, before: Template, after: Temp
                 ...diff.members.changed.map((row) => ({ change: "changed" as const, label: member(row.key, "changed"), detail: row.fields.map((field) => MEMBER_FIELDS[field]).join(" · ") })),
                 ...(diff.lead === undefined
                     ? []
-                    : [{ change: "changed" as const, label: "팀장", detail: `${diff.lead.before === undefined ? "없음" : roleIn(before, diff.lead.before)} → ${diff.lead.after === undefined ? "없음" : roleIn(after, diff.lead.after)}` }]), // ux-writing: 「콘텐츠 기획자 → 소셜 담당」을 짓는 식이고 undefined 는 코드다
+                    : [{ change: "changed" as const, label: "팀 코디네이터", detail: `${diff.lead.before === undefined ? "없음" : roleIn(before, diff.lead.before)} → ${diff.lead.after === undefined ? "없음" : roleIn(after, diff.lead.after)}` }]), // ux-writing: 「콘텐츠 기획자 → 소셜 담당」을 짓는 식이고 undefined 는 코드다
             ],
         },
         { title: "일정", rows: keyedRows(diff.schedules, member) },

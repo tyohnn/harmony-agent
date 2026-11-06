@@ -145,9 +145,32 @@ export interface DeploymentDraft
 export const createDeployment = (agentId: string, draft: DeploymentDraft): Promise<{ readonly id: string } | undefined> =>
     read(Schema.Struct({ id: Schema.String }), paths.hireApi(agentId), json("POST", draft));
 
-/** 배포의 상태를 바꾼다. 바뀐 배포를 돌려주고, 없거나 보관한 배포면 `undefined` 다 */
-export const setDeploymentStatus = (id: string, action: "pause" | "unpause" | "archive"): Promise<DeploymentRow | undefined> =>
-    read(InstanceRow, paths.deploymentStatusApi(id, action), { method: "POST" });
+/** 배포의 상태를 바꾼다. 바뀐 배포를 돌려주고, 바꾸지 못했으면 화면에 보일 까닭을 돌려준다(코디네이터인 배포의 보관 등) */
+export const setDeploymentStatus = async (id: string, action: "pause" | "unpause" | "archive"): Promise<{ readonly ok: true; readonly deployment: DeploymentRow } | { readonly ok: false; readonly error: string }> =>
+{
+    const fallback = "배포의 상태를 바꾸지 못했어요. 다시 해 주세요.";
+
+    try
+    {
+        const response = await fetch(paths.deploymentStatusApi(id, action), { method: "POST" });
+        const body: unknown = await response.json().catch(() => null);
+
+        if (!response.ok)
+        {
+            const decoded = Schema.decodeUnknownOption(Schema.Struct({ error: Schema.String }))(body);
+
+            return { ok: false, error: Option.isSome(decoded) ? decoded.value.error : fallback };
+        }
+
+        const deployment = Schema.decodeUnknownOption(InstanceRow)(body);
+
+        return Option.isSome(deployment) ? { ok: true, deployment: deployment.value } : { ok: false, error: fallback };
+    }
+    catch
+    {
+        return { ok: false, error: fallback };
+    }
+};
 
 export const setHookTarget = (id: string, hookTarget: DeploymentRow["hookTarget"]): Promise<DeploymentRow | undefined> =>
     read(InstanceRow, paths.deploymentApi(id), json("PATCH", { hookTarget }));

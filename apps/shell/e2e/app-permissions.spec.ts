@@ -1,6 +1,6 @@
 import { expect, test, type FrameLocator, type Locator, type Page } from "@playwright/test";
 
-import { idle, transcript } from "./helpers";
+import { idle, openProjectWithTeam, transcript } from "./helpers";
 import { SAMPLE_APP_URL } from "./ports";
 
 /**
@@ -22,6 +22,7 @@ const MANIFEST = {
     permissions: ["conversation.read", "memory.read", "memory.write", "drive.read", "drive.write", "notify", "schedule"],
 };
 
+const AGENT_MEMORY_LOCKED = "에이전트 메모리는 정리기와 조직 소유자만 고쳐요. 앱은 읽기만 할 수 있어요.";
 const MEMORY_DENIED = "이 앱에는 「메모리 쓰기」 권한이 없어요. 앱의 권한에서 허용해 주세요.";
 const SCHEDULE_DENIED = "이 앱에는 「다시 깨우기」 권한이 없어요. 앱의 권한에서 허용해 주세요.";
 
@@ -50,7 +51,7 @@ test.describe("앱에게 더 주기", () =>
 
         await expect(dialog.getByRole("heading", { name: "할 일 카드에 허용할 권한" })).toBeVisible();
         await expect(consent.getByRole("switch")).toHaveCount(7);
-        await expect(consent.getByText("앱을 부른 에이전트의 메모리에 앱의 메모를 남겨요.")).toBeVisible();
+        await expect(consent.getByText("앱을 부른 에이전트의 메모리에 메모를 남기려 해요. 에이전트 메모리는 정리기와 조직 소유자만 고쳐서 지금은 쓰지 못해요.")).toBeVisible();
 
         for (const name of ["대화 읽기", "메모리 읽기", "메모리 쓰기", "드라이브 읽기", "드라이브 쓰기", "알림 보내기", "다시 깨우기"])
         {
@@ -70,7 +71,7 @@ test.describe("앱에게 더 주기", () =>
             data: { name: `할 일 비서 ${stamp}`, model: { id: "claude-opus-5-5" }, tools: [{ type: "agent_toolset_20260401", default_config: { enabled: true, permission_policy: { type: "auto" } } }], mcp_servers: [], skills: [], hooks: [] },
         })).json()) as { readonly id: string };
         const deployment = (await (await request.post(`/api/agents/${agent.id}/instances`, { data: { name: deploymentName, initialMessage: PROMPT } })).json()) as { readonly id: string };
-        const project = (await (await request.post("/api/projects", { data: { name: `장보기 ${stamp}` } })).json()) as { readonly id: string };
+        const project = await openProjectWithTeam(request, { name: `장보기 ${stamp}` });
 
         expect((await request.post(`/api/projects/${project.id}/invitees`, { data: { invitee: { type: "instance", instanceId: deployment.id } } })).status()).toBe(201);
 
@@ -83,15 +84,13 @@ test.describe("앱에게 더 주기", () =>
 
         await expect(view.getByRole("listitem").filter({ hasText: "우유 사기" })).toBeVisible();
 
-        // 3. 메모리: 앱의 폴더에 쓰고, 판의 쓴 이는 앱이다
+        // 3. 메모리: 앱은 에이전트 메모리를 읽기만 한다. 쓰려 하면 해요체로 거절된다(보안 리뷰 2026-11-06, 정리기와 조직 소유자만 고친다)
         await view.getByRole("button", { name: "취향 기억하기" }).click();
-        await expect(view.getByRole("status")).toHaveText("취향을 기억했어요.");
+        await expect(view.getByRole("status")).toHaveText(AGENT_MEMORY_LOCKED);
 
-        const memory = (await (await request.get(`/api/instances/${deployment.id}/memory`)).json()) as { readonly memories: ReadonlyArray<{ readonly path: string; readonly content: string }>; readonly versions: ReadonlyArray<{ readonly path: string; readonly actor: string }> };
+        const memory = (await (await request.get(`/api/instances/${deployment.id}/memory`)).json()) as { readonly memories: ReadonlyArray<{ readonly path: string }> };
 
-        // ⚠ 기억은 범위(12b)를 든다. 「지금 실행」으로 연 세션은 배포의 실행이라(2026-11-06) 조직 공개 범위에 적는다
-        expect(memory.memories).toContainEqual({ scope: "org", path: "apps/sample-todo/preferences.md", content: "# 취향\n\n카드는 아침에 정리해요.\n", updatedAt: expect.any(String) });
-        expect(memory.versions).toContainEqual(expect.objectContaining({ path: "apps/sample-todo/preferences.md", actor: "app:sample-todo" }));
+        expect(memory.memories.map((row) => row.path)).not.toContain("memory/apps/sample-todo/preferences.md");
 
         // 4. 드라이브: 배포가 초대받은 프로젝트 공간에 카드 목록을 쓰고, 판의 쓴 이는 앱이다. 「지금 실행」은 배포의 실행이라 조직의 누구나 보는
         //    대화로 셈한다(2026-11-06)

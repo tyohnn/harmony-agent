@@ -36,7 +36,7 @@ export function PlanReview({ plan }: { readonly plan: PlanView })
     return (
         <div className="flex flex-col">
             <Block title="팀">
-                <p><span className="font-medium">{plan.team.name}</span> · 팀원 {plan.members.length}명{lead === undefined ? "" : ` · 팀장 ${lead.role}`}</p>
+                <p><span className="font-medium">{plan.team.name}</span> · 팀원 {plan.members.length}명{lead === undefined ? "" : ` · 팀 코디네이터 ${lead.role}`}</p>
                 <dl className="grid gap-x-4 gap-y-1 text-[length:var(--ui-text-sm)] sm:grid-cols-[auto_minmax(0,1fr)]">
                     <dt className="text-muted-foreground">목적</dt>
                     <dd>{plan.team.purpose === "" ? "없음" : plan.team.purpose}</dd>
@@ -64,7 +64,7 @@ export function PlanReview({ plan }: { readonly plan: PlanView })
                     <TableBody>
                         {plan.members.map((member) => (
                             <TableRow key={member.key}>
-                                <TableCell><span className="flex items-center gap-2">{member.role}{member.lead ? <Badge variant="secondary">팀장</Badge> : null}</span></TableCell>
+                                <TableCell><span className="flex items-center gap-2">{member.role}{member.lead ? <Badge variant="secondary">팀 코디네이터</Badge> : null}</span></TableCell>
                                 <TableCell>{member.name}</TableCell>
                                 <TableCell className="font-mono text-[length:var(--ui-text-sm)]">{member.model}</TableCell>
                                 <TableCell className="text-[length:var(--ui-text-sm)] whitespace-normal text-muted-foreground">

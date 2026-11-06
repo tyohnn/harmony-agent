@@ -85,7 +85,7 @@ export function DeploymentCard({ deployment, onChange, onError }: { readonly dep
 
     const toggle = (chosen: Panel): void => setPanel((current) => (current === chosen ? null : chosen));
     const change = (action: "pause" | "unpause" | "archive"): void =>
-        void setDeploymentStatus(deployment.id, action).then((updated) => (updated === undefined ? onError("배포의 상태를 바꾸지 못했어요. 다시 해 주세요.") : onChange()));
+        void setDeploymentStatus(deployment.id, action).then((changed) => (changed.ok ? onChange() : onError(changed.error)));
 
     return (
         <Card data-status={deployment.status} className="gap-3 px-4 py-3">

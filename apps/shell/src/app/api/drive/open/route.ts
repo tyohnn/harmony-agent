@@ -1,0 +1,57 @@
+import { Option, Schema } from "effect";
+
+import { openDriveLink } from "@os-playground/kernel";
+
+import { NO_PATH, NO_SPACE, pathOf, spaceOf } from "../../_lib/drive";
+import { asPerson } from "../../_lib/kernel";
+
+/**
+ * 드라이브의 링크 파일 하나를 연다(2026-11-06). `POST ?space=&path=` 의 본문은 `{ appId?, remember?, ask? }` 다.
+ *
+ * ⚠ 판정은 커널의 `openDriveLink` 가 한다. 링크 파일을 읽는 판정은 드라이브 그대로이고, 열 앱은 지금 「드라이브 링크 열기」를 가진 앱 가운데 고르며,
+ *    지켜지는 앱은 부른 사람의 연결로만 부른다. 답은 그 결과를 그대로 싣는다(`none` · `choose` · `connect` · `failed` · `opened`).
+ * ⚠ 읽지 못하는 파일은 404, 링크가 아닌 파일은 400 이다. 앱이 열지 못한 것(`failed`)은 200 에 까닭의 글(`error`)을 싣는다.
+ */
+const Body = Schema.Struct({ appId: Schema.optionalKey(Schema.String), remember: Schema.optionalKey(Schema.Boolean), ask: Schema.optionalKey(Schema.Boolean) });
+
+const CANNOT_OPEN = "이 앱으로는 링크를 열 수 없어요. 새 탭으로 열어 주세요.";
+
+/** ⚠ 링크를 여는 도구가 읽기 전용이 아니면(`not-read-only`) 열지 않는다(보안 리뷰 2026-11-06). 사람에게는 열 수 없다는 것과 다음 길만 보인다 */
+const FAILED: Readonly<Record<string, string>> = {
+    "no-widget": CANNOT_OPEN,
+    "not-found": CANNOT_OPEN,
+    "not-read-only": CANNOT_OPEN,
+    "missing-app": "이 앱은 설치돼 있지 않아요. 다른 앱을 골라 주세요.",
+};
+
+export const POST = asPerson(async (request, _context: unknown, kernel): Promise<Response> =>
+{
+    const space = spaceOf(request);
+    const path = pathOf(request);
+    const body = Schema.decodeUnknownOption(Body)(await request.json().catch(() => ({})));
+
+    if (space === undefined)
+    {
+        return NO_SPACE();
+    }
+
+    if (path === null)
+    {
+        return NO_PATH();
+    }
+
+    const choice = Option.getOrElse(body, () => ({}));
+    const opened = await openDriveLink(space, path, choice, kernel);
+
+    switch (opened.kind)
+    {
+        case "missing":
+            return Response.json({ error: "파일을 찾지 못했어요." }, { status: 404 });
+        case "invalid":
+            return Response.json({ error: opened.reason }, { status: 400 });
+        case "failed":
+            return Response.json({ ...opened, error: FAILED[opened.reason] ?? "앱이 이 링크를 열지 못했어요. 새 탭으로 열어 주세요." });
+        default:
+            return Response.json(opened);
+    }
+});

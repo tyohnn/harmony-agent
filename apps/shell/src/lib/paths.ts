@@ -66,7 +66,7 @@ export const paths = {
     /** 채널(팀 채널 · 프로젝트 채널). 메시지 번호를 주면 그 스레드 칸을 연 채로 연다 */
     channel: (channel: ChannelScope, threadId?: string): string =>
         `${channel.kind === "team" ? `/teams/${enc(channel.teamId)}` : `/projects/${enc(channel.projectId)}`}${threadId === undefined ? "" : `?thread=${enc(threadId)}`}`,
-    /** 팀 설정(팀원 · 팀장 · 팀 공간) */
+    /** 팀 설정(팀원 · 팀 코디네이터 · 팀 공간) */
     teamSettings: (id: string): string => `/teams/${enc(id)}/settings`,
     /** 팀 템플릿 목록 */
     templates: (): string => "/teams/templates",
@@ -92,7 +92,21 @@ export const paths = {
     drive: (): string => "/drive",
     /** 조직 드라이브의 공간 하나 */
     driveSpace: (space: SpaceScope): string =>
-        space.kind === "org" ? "/drive" : space.kind === "team" ? `/drive/teams/${enc(space.teamId)}` : `/drive/projects/${enc(space.projectId)}`,
+    {
+        switch (space.kind)
+        {
+            case "org":
+                return "/drive";
+            case "team":
+                return `/drive/teams/${enc(space.teamId)}`;
+            case "project":
+                return `/drive/projects/${enc(space.projectId)}`;
+            case "agent":
+                return `/drive/agents/${enc(space.instanceId)}`;
+            case "dm":
+                return `/drive/agents/${enc(space.instanceId)}/dm`;
+        }
+    },
     /** 배포로 연 세션 모두 */
     agentSessions: (): string => "/agents/sessions",
     /** 모든 에이전트의 배포 */
@@ -155,8 +169,9 @@ export const paths = {
     appsApi: (): string => "/api/apps",
     /** 설치한 앱 하나와 지우기 */
     appApi: (appId: string): string => `/api/apps/${enc(appId)}`,
-    /** 앱 서버의 화면 틀. 세션을 주면 그 세션을 읽는 열쇠를 함께 받는다 */
-    appResourceApi: (appId: string, uri: string, sessionId: string): string => `/api/apps/${enc(appId)}/resource?uri=${enc(uri)}&session=${enc(sessionId)}`,
+    /** 앱 서버의 화면 틀. 세션을 주면 그 세션을 읽는 열쇠를 함께 받고, 주지 않으면 드라이브에서 연 화면이라 부른 사람의 연결로 읽는다(`drive=1`) */
+    appResourceApi: (appId: string, uri: string, sessionId: string | undefined): string =>
+        `/api/apps/${enc(appId)}/resource?uri=${enc(uri)}${sessionId === undefined ? "&drive=1" : `&session=${enc(sessionId)}`}`,
     /** 화면이 부른 도구를 그 앱 서버로 넘기는 창구 */
     appToolsApi: (appId: string): string => `/api/apps/${enc(appId)}/tools`,
     /** 설치한 앱의 동의(동의 화면의 줄 · 동의 고치기) */
@@ -191,9 +206,9 @@ export const paths = {
     sessionConnectionApi: (appId: string, sessionId: string): string => `/api/apps/${enc(appId)}/oauth?session=${enc(sessionId)}`,
     /** 화면이 세션에 하는 일(말 보내기 · 문맥 붙이기 · 화면 상태) */
     widgetApi: (sessionId: string, toolUseId: string): string => `/api/sessions/${enc(sessionId)}/widgets/${enc(toolUseId)}`,
-    /** 화면이 묻는 앱 서버의 목록(`tools` · `resources` · `templates`) */
-    appListsApi: (appId: string, kind: "tools" | "resources" | "templates", sessionId?: string): string =>
-        `/api/apps/${enc(appId)}/lists?kind=${kind}${sessionId === undefined ? "" : `&session=${enc(sessionId)}`}`,
+    /** 화면이 묻는 앱 서버의 목록(`tools` · `resources` · `templates`). 세션이 없으면 드라이브에서 연 화면이다(`drive=1`) */
+    appListsApi: (appId: string, kind: "tools" | "resources" | "templates", sessionId: string | undefined): string =>
+        `/api/apps/${enc(appId)}/lists?kind=${kind}${sessionId === undefined ? "&drive=1" : `&session=${enc(sessionId)}`}`,
     /** 화면이 올리는 파일 */
     widgetFilesApi: (sessionId: string, toolUseId: string): string => `/api/sessions/${enc(sessionId)}/widgets/${enc(toolUseId)}/files`,
     /** 세션의 파일(사람이 붙인 것과 화면이 올린 것) */
@@ -204,7 +219,7 @@ export const paths = {
     teamApi: (id: string): string => `/api/teams/${enc(id)}`,
     teamMembersApi: (id: string): string => `/api/teams/${enc(id)}/members`,
     teamLeadApi: (id: string): string => `/api/teams/${enc(id)}/lead`,
-    /** 프로젝트에 함께하는 팀 · 진행 담당 · 초대한 이 */
+    /** 프로젝트에 함께하는 팀 · 코디네이터 · 초대한 이 */
     projectStaffingApi: (id: string): string => `/api/projects/${enc(id)}/staffing`,
     projectInviteesApi: (id: string): string => `/api/projects/${enc(id)}/invitees`,
     projectCoordinatorApi: (id: string): string => `/api/projects/${enc(id)}/coordinator`,
@@ -214,6 +229,8 @@ export const paths = {
     driveFileApi: (space: SpaceScope, path?: string, version?: number): string =>
         `/api/drive/file?space=${enc(spaceParam(space))}${path === undefined ? "" : `&path=${enc(path)}`}${version === undefined ? "" : `&version=${version}`}`,
     driveHistoryApi: (space: SpaceScope, path: string): string => `/api/drive/history?space=${enc(spaceParam(space))}&path=${enc(path)}`,
+    /** 링크 파일 하나를 연다(`POST`). 열 앱을 고르고 기억하거나, 기억을 지우고 다시 고른다 */
+    driveOpenApi: (space: SpaceScope, path: string): string => `/api/drive/open?space=${enc(spaceParam(space))}&path=${enc(path)}`,
     /** 파일의 바이트. 받기(`GET`, 판을 주면 그 판)와 올리기(`POST`, 기준 판과 함께) */
     driveRawApi: (space: SpaceScope, path: string, version?: number, baseVersion?: number): string =>
         `/api/drive/raw?space=${enc(spaceParam(space))}&path=${enc(path)}${version === undefined ? "" : `&version=${version}`}${baseVersion === undefined ? "" : `&baseVersion=${baseVersion}`}`,

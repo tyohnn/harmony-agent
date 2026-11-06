@@ -25,6 +25,8 @@ export const DriveEntry = Schema.Struct({
     updatedAt: Schema.String,
     by: Schema.String,
     shared: Schema.optionalKey(SharedMark),
+    /** 메모리 파일의 frontmatter(name · description) */
+    meta: Schema.optionalKey(Schema.Struct({ name: Schema.optionalKey(Schema.String), description: Schema.optionalKey(Schema.String) })),
 });
 
 export type DriveEntry = typeof DriveEntry.Type;

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { channelAgents, channelKey, coordinatorOf, coordinatorThreads, digestPath, mediaTypeOf, rhythmOf, SETTINGS_PATH, stripMentions, type Callable, type ChannelMessage, type ChannelRhythm, type ChannelScope, type CoordinatorThread, type DriveEntry, type FileAuthor, type Project, type SessionRecord, type Team, type ThreadLine } from "@os-playground/agents";
+import { channelAgents, channelKey, coordinatorOf, coordinatorThreads, mediaTypeOf, rhythmOf, SETTINGS_PATH, stripMentions, type Callable, type ChannelMessage, type ChannelRhythm, type ChannelScope, type CoordinatorThread, type DriveEntry, type FileAuthor, type Project, type SessionRecord, type Team, type ThreadLine } from "@os-playground/agents";
 import type { Relay, SessionEvent, TurnOptions } from "@os-playground/session";
 
 import { channelSession } from "./channel-session";
@@ -288,21 +288,12 @@ export const writeChannelFile = async (
     }
 };
 
-/** 채널의 하루(날짜를 셀 시간대). `.channel/설정.json` 이 없으면 기본값(Asia/Seoul)이다 */
+/**
+ * 채널의 시간대. 브리핑의 말과 끝난 스레드의 알림 한 줄에 시각을 적을 때 쓴다. `.channel/설정.json` 이 없으면 기본값(Asia/Seoul)이다.
+ *
+ * ⚠ 날짜별 일지는 걷었지만(2026-11-06) 이 설정은 시각을 적는 데 쓰여서 남긴다.
+ */
 export const channelRhythm = async (scope: ChannelScope, config: KernelConfig): Promise<ChannelRhythm> => rhythmOf((await readChannelFile(scope, SETTINGS_PATH, config))?.content);
-
-const DIGEST_FILE = /^\.channel\/요약\/(\d{4}-\d{2}-\d{2})\.md$/;
-
-/** 가장 늦은 날의 일지(10c-5). 채널 세션의 첫 차례와 압축 뒤 첫 차례가 최근 일지 줄로 싣는다. 일지가 없으면 `undefined` 다 */
-export const latestDigest = async (scope: ChannelScope, config: KernelConfig): Promise<{ readonly day: string; readonly content: string } | undefined> =>
-{
-    const space = await config.store.getSpace(config.tenantId, scope);
-    const days = space === undefined ? [] : (await config.store.listDriveFiles(config.tenantId, space.id)).flatMap((entry) => DIGEST_FILE.exec(entry.path)?.[1] ?? []);
-    const day = [...days].sort().at(-1);
-    const file = day === undefined ? undefined : await readChannelFile(scope, digestPath(day), config);
-
-    return day === undefined || file === undefined ? undefined : { day, content: file.content };
-};
 
 /**
  * 코디네이터가 팀원에게 일을 넘긴다. 코디네이터의 이름으로 본문에 새 뿌리 메시지(`@팀원 제목`)를 남기고, 그 아래 스레드에 팀원을

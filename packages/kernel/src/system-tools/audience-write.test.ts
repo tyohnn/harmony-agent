@@ -7,14 +7,16 @@ import { blankConfig } from "@os-playground/agents";
 import { LOCAL_USER, type KernelConfig } from "../config";
 import { listSpaces, writeDriveFile } from "../drive";
 import { createAgent, hire } from "../instances";
-import { createProject, inviteToProject } from "../projects";
+import { inviteToProject } from "../projects";
 import { runDeployment } from "../wake";
 import { addTeamMember, createTeam, setTeamLead } from "../teams";
+import { projectInLedger } from "../testing/fixtures";
 import { tempRoot, type TempRoot } from "../testing/root";
 // ⚠ 묶음 모두(`./index`)를 먼저 읽는다. 채널 묶음을 먼저 읽으면 채널 → 커널의 차례 → 도구 묶음 모두 → 말 전하기 묶음이 덜 읽힌 채널 묶음을 부른다
 import { SYSTEM_TOOLS } from "./index";
 import { WIDER_CHANNEL } from "./channel";
 import { WIDER_SPACE } from "./drive";
+import { AGENT_MEMORY_READONLY } from "./memory";
 import type { ToolCaller, ToolOutcome } from "./registry";
 
 /**
@@ -101,11 +103,12 @@ describe("비공개 채널의 차례가 쓰는 자리(12b 의 쓰기 쪽)", () =
         expect(await call("thread.send", { channel: `team:${cast.marketing}`, thread: roots.marketing, member: "조사", text: "가나 커피 인수 건도 함께 봐 줘" }, secret)).toEqual(wider(WIDER_CHANNEL));
     });
 
-    it("비공개 채널에서 도는 팀장의 차례는 공개 채널의 요약을 고치지(summary.update) 못한다", async () =>
+    it("비공개 채널에서 도는 팀장의 차례는 에이전트 메모리에 쓰지 못하고(읽기 전용), 그 채널의 메모리에는 쓴다(memory.create)", async () =>
     {
         const secret = await sessionOf(cast.lead, { threadId: roots.secret, openedBy: LOCAL_USER.id });
 
-        expect(await call("summary.update", { channel: `team:${cast.marketing}`, content: "# 요약\n- 가나 커피를 인수한다" }, secret)).toEqual(wider(WIDER_CHANNEL));
+        expect(await call("memory.create", { path: "/memories/agent/MEMORY.md", file_text: "- 가나 커피를 인수한다" }, secret)).toEqual({ ok: false, message: AGENT_MEMORY_READONLY });
+        expect(await call("memory.create", { path: "/memories/team/기밀/MEMORY.md", file_text: "- 가나 커피를 인수한다" }, secret)).toMatchObject({ ok: true });
     });
 
     it("비공개 채널의 차례는 공개 채널의 공간에 쓰지 못하고, 제 채널의 공간에는 쓴다. 공개 채널의 공간은 쓸 수 없는 공간으로 보인다", async () =>
@@ -138,12 +141,12 @@ describe("DM 의 차례가 쓰는 자리(12b 의 쓰기 쪽)", () =>
 
 describe("공개 채널의 차례가 쓰는 자리(12b 의 쓰기 쪽)", () =>
 {
-    it("공개 채널의 차례는 조직의 누구나 보는 대화라 지금처럼 그 채널의 공간에 쓰고 요약을 고친다", async () =>
+    it("공개 채널의 차례는 조직의 누구나 보는 대화라 지금처럼 그 채널의 공간에 쓰고 그 채널의 핵심 메모리를 고친다", async () =>
     {
         const open = await sessionOf(cast.lead, { threadId: roots.marketing, openedBy: LOCAL_USER.id });
 
         expect(await call("drive.write", { space: `team:${cast.marketing}`, path: "일정.md", content: "10월" }, open)).toMatchObject({ ok: true });
-        expect(await call("summary.update", { channel: `team:${cast.marketing}`, content: "# 요약\n- 10월에 연다" }, open)).toMatchObject({ ok: true });
+        expect(await call("memory.create", { path: "/memories/team/마케팅/MEMORY.md", file_text: "- 10월에 연다" }, open)).toMatchObject({ ok: true });
     });
 });
 
@@ -152,7 +155,7 @@ describe("「지금 실행」으로 연 세션이 쓰는 자리(2026-11-06)", ()
     it("지금 실행으로 연 세션은 조직의 청중이라 프로젝트 공간에 쓴다", async () =>
     {
         const runner = (await hire((await createAgent(blankConfig("정리"), me)).id, { name: "정리", initialMessage: "카드 목록을 정리해 줘" }, me))?.id ?? "";
-        const project = await createProject("장보기", me);
+        const project = await projectInLedger("장보기", me);
 
         await inviteToProject(project.id, { type: "instance", instanceId: runner }, me);
 

@@ -27,7 +27,7 @@ const MESSAGES: Readonly<Record<TemplateIssueKind, string>> = {
     invalid_budget: "예산은 0보다 큰 수로 적어 주세요.",
     invalid_version: "정의의 판 번호를 확인해 주세요.",
     message_twice: "일정이 있는 팀원은 첫 말을 따로 두지 않아요. 일정의 말을 고쳐 주세요.",
-    unknown_lead: "팀장은 팀원 가운데에서 골라 주세요.",
+    unknown_lead: "팀 코디네이터는 팀원 가운데에서 골라 주세요.",
     unknown_member: "일정을 받을 팀원을 다시 골라 주세요.",
     duplicate_schedule: "팀원 하나에 일정은 하나예요.",
     invalid_cron: "cron을 다섯 칸으로 적어 주세요. 예: 0 9 * * 1",
@@ -96,7 +96,7 @@ const placeOf = (at: string, template: Template | undefined): { readonly tab: Te
         case "by":
             return { tab: "config", where: "넣는 사람", name: "" };
         case "lead":
-            return { tab: "members", where: "팀장", name: "" };
+            return { tab: "members", where: "팀 코디네이터", name: "" };
         case "schedules":
             return { tab: "schedules", where: `일정 · ${template?.members.find((member) => member.key === tail)?.role ?? tail}`, name: tail };
         default:
@@ -279,13 +279,13 @@ const isWord = (word: string): string => `${word}${hasFinal(word) ? "이에요" 
 const objectOf = (word: string): string => `${word}${hasFinal(word) ? "을" : "를"}`;
 
 /**
- * 넣은 팀원이 팀 채널에 올리는 소개. 이름과 맡은 일(이름과 다를 때) · 팀장인지 · 하는 일 한 줄이다.
+ * 넣은 팀원이 팀 채널에 올리는 소개. 이름과 맡은 일(이름과 다를 때) · 팀 코디네이터인지 · 하는 일 한 줄이다.
  * 하는 일은 정의의 설명을 한 줄로 접은 것이고, 설명이 비어 역할과 같으면 적지 않는다.
  */
 export const introductionText = (intro: Pick<Introduction, "name" | "role" | "line" | "lead">): string =>
 {
     const greeting = intro.role === intro.name ? `안녕하세요, ${isWord(intro.name)}.` : `안녕하세요, ${objectOf(intro.role)} 맡은 ${isWord(intro.name)}.`;
-    const lead = intro.lead ? " 이 팀의 팀장이에요." : "";
+    const lead = intro.lead ? " 이 팀의 팀 코디네이터예요." : "";
     const work = intro.line === intro.role ? "" : `\n하는 일: ${intro.line}`;
 
     return `${greeting}${lead}${work}`;

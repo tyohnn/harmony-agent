@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { memoryWriteScope } from "./audience";
-import { agentWritesChannel, agentWritesSpace, audienceCoversChannel, audienceCoversMemory, audienceCoversSpace, channelWriteVerdict, memoryWriteVerdict, spaceWriteVerdict } from "./audience-write";
+import { agentWritesChannel, agentWritesSpace, audienceCoversChannel, audienceCoversSpace, channelWriteVerdict, spaceWriteVerdict } from "./audience-write";
 import type { Actor, Roster, Team } from "./team";
 import type { Audience } from "./visibility";
 
@@ -49,7 +48,7 @@ const inMarketing: Audience = { kind: "channel", channel: marketing };
 const dmMinji: Audience = { kind: "person", userId: ID.minji };
 const nobody: Audience = { kind: "org" };
 
-const project = (id: string, visibility: "public" | "private"): Roster["projects"][number] => ({ id, teamIds: [], invitees: [], visibility });
+const project = (id: string, visibility: "public" | "private"): Roster["projects"][number] => ({ id, teamIds: [], invitees: [], coordinator: { type: "instance", instanceId: "코디네이터" }, visibility });
 
 describe("쓰는 채널은 지금 청중보다 넓지 않다", () =>
 {
@@ -116,26 +115,6 @@ describe("쓰는 드라이브 공간은 지금 청중보다 넓지 않다", () =
     });
 });
 
-describe("쓰는 기억은 지금 청중보다 넓지 않다", () =>
-{
-    it("비공개 채널과 DM 의 대화는 조직 공개 기억에 쓰지 않고, 다른 비공개 채널 · 다른 사람의 기억에도 쓰지 않는다", () =>
-    {
-        expect(audienceCoversMemory(inSecret, { kind: "org" }, roster)).toBe(false);
-        expect(audienceCoversMemory(inSecret, { kind: "channel", channel: vault }, roster)).toBe(false);
-        expect(audienceCoversMemory(dmMinji, { kind: "org" }, roster)).toBe(false);
-        expect(audienceCoversMemory(dmMinji, { kind: "channel", channel: secret }, roster)).toBe(false);
-        expect(audienceCoversMemory(dmMinji, { kind: "person", userId: ID.seojun }, roster)).toBe(false);
-    });
-
-    it("지금 대화의 기억을 적는 범위는 어느 청중에서나 그 청중 안이다", () =>
-    {
-        for (const audience of [inSecret, inMarketing, dmMinji, nobody])
-        {
-            expect(audienceCoversMemory(audience, memoryWriteScope(audience, roster), roster)).toBe(true);
-        }
-    });
-});
-
 describe("DM 에서 더 넓은 자리에 쓰기는 DM 을 연 사람에게 묻는다(2026-11-06)", () =>
 {
     const dmSeojun: Audience = { kind: "person", userId: ID.seojun };
@@ -162,21 +141,12 @@ describe("DM 에서 더 넓은 자리에 쓰기는 DM 을 연 사람에게 묻�
         expect(channelWriteVerdict(dmMinji, { kind: "team", teamId: "gone" }, roster)).toBe("wider");
     });
 
-    it("DM 의 대화가 조직 공개 기억이나 그 사람이 구성원인 비공개 채널의 기억에 쓰려 하면 묻고, 다른 사람의 기억 · 들지 않은 채널의 기억은 거절한다", () =>
-    {
-        expect(memoryWriteVerdict(dmMinji, { kind: "org" }, roster)).toBe("ask");
-        expect(memoryWriteVerdict(dmMinji, { kind: "channel", channel: secret }, roster)).toBe("ask");
-        expect(memoryWriteVerdict(dmMinji, { kind: "channel", channel: vault }, roster)).toBe("wider");
-        expect(memoryWriteVerdict(dmMinji, { kind: "person", userId: ID.seojun }, roster)).toBe("wider");
-    });
-
     it("비공개 채널의 대화는 더 넓은 자리에 쓰려 해도 묻지 않고 거절한다", () =>
     {
         expect(spaceWriteVerdict(inSecret, { kind: "team", teamId: "marketing" }, roster)).toBe("wider");
         expect(spaceWriteVerdict(inSecret, { kind: "org" }, roster)).toBe("wider");
         expect(channelWriteVerdict(inSecret, marketing, roster)).toBe("wider");
         expect(channelWriteVerdict(inSecret, vault, roster)).toBe("wider");
-        expect(memoryWriteVerdict(inSecret, { kind: "org" }, roster)).toBe("wider");
     });
 
     it("지금 청중 안의 자리는 묻지 않고 쓴다", () =>
@@ -184,6 +154,5 @@ describe("DM 에서 더 넓은 자리에 쓰기는 DM 을 연 사람에게 묻�
         expect(spaceWriteVerdict(inSecret, { kind: "team", teamId: "secret" }, roster)).toBe("covered");
         expect(channelWriteVerdict(inMarketing, secret, roster)).toBe("covered");
         expect(spaceWriteVerdict(nobody, { kind: "org" }, roster)).toBe("covered");
-        expect(memoryWriteVerdict(dmMinji, { kind: "person", userId: ID.minji }, roster)).toBe("covered");
     });
 });

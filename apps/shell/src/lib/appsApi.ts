@@ -79,8 +79,8 @@ const sandboxOf = (value: unknown): WidgetSandbox | undefined =>
     return { url: value.url, origin: value.origin, allow: value.allow, permissions, ...(typeof value.prefersBorder === "boolean" ? { prefersBorder: value.prefersBorder } : {}) };
 };
 
-/** 앱 서버의 화면 틀과, 세션을 주면 그 세션을 읽는 열쇠 */
-export const readResource = async (appId: string, uri: string, sessionId: string): Promise<Outcome<WidgetResource>> =>
+/** 앱 서버의 화면 틀과, 세션을 주면 그 세션을 읽는 열쇠. 세션이 없으면 드라이브에서 연 화면이라 부른 사람의 연결로 읽는다 */
+export const readResource = async (appId: string, uri: string, sessionId: string | undefined): Promise<Outcome<WidgetResource>> =>
 {
     const got = await request(paths.appResourceApi(appId, uri, sessionId));
 
@@ -172,12 +172,12 @@ const lineOf = (text: string, options: CallOptions): Outcome<unknown> | undefine
  *
  * ⚠ 답을 NDJSON 으로 흘려 받아 진행을 알린다. `signal` 로 끊으면 서버도 앱 서버에 보낸 호출을 끊는다. 끊은 호출은 `cancelled` 다.
  */
-export const callTool = async (appId: string, name: string, args: Readonly<Record<string, unknown>>, sessionId: string, options: CallOptions): Promise<Outcome<unknown> | "cancelled"> =>
+export const callTool = async (appId: string, name: string, args: Readonly<Record<string, unknown>>, sessionId: string | undefined, options: CallOptions): Promise<Outcome<unknown> | "cancelled"> =>
 {
     try
     {
         const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-        const response = await fetch(paths.appToolsApi(appId), { ...json({ name, arguments: args, sessionId, locale: options.locale, userAgent: navigator.userAgent, timeZone, stream: true }), signal: options.signal });
+        const response = await fetch(paths.appToolsApi(appId), { ...json({ name, arguments: args, ...(sessionId === undefined ? { drive: true } : { sessionId }), locale: options.locale, userAgent: navigator.userAgent, timeZone, stream: true }), signal: options.signal });
 
         if (!response.ok || response.body === null)
         {
@@ -221,8 +221,8 @@ export const callTool = async (appId: string, name: string, args: Readonly<Recor
     }
 };
 
-/** 화면이 묻는 앱 서버의 목록. 그 화면이 선 세션을 함께 보내 세션이 도는 환경의 앱 자격 증명을 따르게 한다 */
-export const widgetList = async (appId: string, kind: "tools" | "resources" | "templates", sessionId: string): Promise<Outcome<unknown>> => request(paths.appListsApi(appId, kind, sessionId));
+/** 화면이 묻는 앱 서버의 목록. 그 화면이 선 세션을 함께 보내 세션이 도는 환경의 앱 자격 증명을 따르게 한다(세션이 없으면 부른 사람의 연결) */
+export const widgetList = async (appId: string, kind: "tools" | "resources" | "templates", sessionId: string | undefined): Promise<Outcome<unknown>> => request(paths.appListsApi(appId, kind, sessionId));
 
 /** 화면이 올린 파일을 그 세션의 첨부로 둔다 */
 export const uploadWidgetFile = async (sessionId: string, toolUseId: string, file: { readonly name: string; readonly mimeType: string; readonly data: string }): Promise<Outcome<unknown>> =>

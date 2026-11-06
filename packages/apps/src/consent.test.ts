@@ -46,6 +46,14 @@ describe("설치할 때의 동의", () =>
         expect(consentItems(manifest, undefined, "install")[0]).toMatchObject({ title: "메모리 쓰기", description: PERMISSION_COPY["memory.write"].description });
     });
 
+    it("드라이브 링크 열기(drive.open)는 앱 API 가 아니라 창이 여는 일이라 동의 화면에만 서고, 동의 기록이 없는 앱은 갖지 않는다", () =>
+    {
+        expect(PERMISSION_COPY["drive.open"].title).toBe("드라이브 링크 열기");
+        expect(effectivePermissions(["drive.open"], undefined)).toEqual([]);
+        expect(effectivePermissions(["drive.open"], { permissions: ["drive.open"] })).toEqual(["drive.open"]);
+        expect(APP_APIS.map(permissionFor)).not.toContain("drive.open");
+    });
+
     it("모든 권한에 사람이 읽는 이름과 해요체 한 줄 설명이 있다", () =>
     {
         for (const permission of PERMISSIONS)

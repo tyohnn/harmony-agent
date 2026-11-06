@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type FrameLocator, type Locator, type Page } from "@playwright/test";
 
-import { idle, send, transcript } from "./helpers";
+import { idle, openProjectWithTeam, send, transcript } from "./helpers";
 import { SAMPLE_APP_URL } from "./ports";
 
 /**
@@ -130,7 +130,7 @@ test.describe("앱 연결", () =>
             await page.screenshot({ path: test.info().outputPath("apps-oauth-team.png") });
 
             // 비공개 프로젝트 채널의 ⋮ 메뉴 「연결」에서 그 채널의 연결을 맺으면 인가 서버에 다녀와 창이 다시 열리고 연결됨이 선다
-            const project = await (await request.post("/api/projects", { data: { name: `사건 ${Date.now()}`, visibility: "private" } })).json() as { readonly id: string };
+            const project = await openProjectWithTeam(request, { name: `사건 ${Date.now()}`, visibility: "private" });
             const projectRow = page.getByRole("dialog", { name: "연결" }).getByRole("list", { name: "앱 연결" }).locator('[data-app="sample-todo"]');
 
             await page.goto(`/projects/${project.id}`);

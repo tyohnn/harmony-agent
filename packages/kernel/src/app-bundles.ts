@@ -242,12 +242,22 @@ const writePlugin = (root: string, tenantId: string, version: AppVersion): strin
     return dir;
 };
 
+/** 차례에 실을 설치한 앱의 스킬. 플러그인 폴더와, 그 폴더가 실은 스킬의 SDK 이름(`<앱 번호>:<스킬 이름>`)이다 */
+export interface AppSkills
+{
+    readonly plugins: ReadonlyArray<SkillPlugin>;
+    readonly names: ReadonlyArray<string>;
+}
+
 /**
  * 설치한 앱 가운데 스토어의 판이나 써 보는 판으로 설치한 앱의 스킬을 SDK 의 플러그인으로 싣는다. 스킬이 없는 판은 싣지 않는다.
+ *
+ * ⚠ 플러그인의 이름이 앱 번호라서 SDK 는 판의 스킬을 `<앱 번호>:<스킬 이름>` 으로 부른다. 정의의 `custom` 스킬이 이 이름을 가리킨다(`skillFilter`).
  */
-export const skillPlugins = async (apps: ReadonlyArray<AppManifest>, config: KernelConfig): Promise<ReadonlyArray<SkillPlugin>> =>
+export const skillPlugins = async (apps: ReadonlyArray<AppManifest>, config: KernelConfig): Promise<AppSkills> =>
 {
     const plugins: Array<SkillPlugin> = [];
+    const names: Array<string> = [];
 
     for (const app of apps)
     {
@@ -258,10 +268,11 @@ export const skillPlugins = async (apps: ReadonlyArray<AppManifest>, config: Ker
         if (version !== undefined && version.read.skills.length > 0)
         {
             plugins.push({ type: "local", path: writePlugin(config.root, config.tenantId, version), skipMcpDiscovery: true });
+            names.push(...version.read.skills.map((skill) => `${version.read.appId}:${skill.name}`));
         }
     }
 
-    return plugins;
+    return { plugins, names };
 };
 
 /** 개발자의 묶음 하나와 그 판들 · 제출 · 스토어의 목록 */

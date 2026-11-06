@@ -29,6 +29,8 @@ import { WidgetModal } from "./WidgetModal";
  * ⚠ 화면이 연 바깥 링크가 앱이 적은 되돌아올 곳(`redirect_domains`) 밖이면 창이 사람에게 묻는다(`confirmLink`). 화면마다의 「앱에서 열기」
  *    주소(`setOpenInAppUrl`) · 화면 안의 깊이(`openai/navigation`) · 연결하라는 표시(도구가 연결이나 범위를 청했다)도 무대가 든다. 화면이 다른
  *    자리로 옮겨 다시 떠도 남는다.
+ * ⚠ 세션 없는 무대(`sessionId` 가 없음)는 드라이브의 링크를 연 화면이다(2026-11-06). 화면이 부르는 도구 · 목록 · 틀은 부른 사람의 연결로 가고,
+ *    세션에 하는 일(말 보내기 · 문맥 · 상태 저장 · 세션 파일)은 없다.
  */
 export interface ModalRequest
 {
@@ -85,7 +87,8 @@ const NO_INSETS: PaneInsets = { right: 0, bottom: 0 };
 
 export interface WidgetHost
 {
-    readonly sessionId: string;
+    /** 화면이 선 세션. 드라이브의 링크로 연 화면이면 없다 */
+    readonly sessionId: string | undefined;
     readonly modeOf: (toolUseId: string) => DisplayMode;
     readonly setMode: (toolUseId: string, mode: DisplayMode) => void;
     /** 화면이 마지막으로 저장한 상태. 장부에 닿기 전에 다시 띄운 화면도 이 값으로 연다 */
@@ -127,7 +130,7 @@ const NONE: ReadonlyArray<DisplayMode> = [];
 
 export const WidgetHostContext = createContext<WidgetHost | null>(null);
 
-export function WidgetStage({ sessionId, children }: { readonly sessionId: string; readonly children: ReactNode })
+export function WidgetStage({ sessionId, children }: { readonly sessionId?: string; readonly children: ReactNode })
 {
     const [modes, setModes] = useState<ReadonlyMap<string, DisplayMode>>(new Map());
     const [overlay, setOverlay] = useState<HTMLDivElement | null>(null);
@@ -153,7 +156,7 @@ export function WidgetStage({ sessionId, children }: { readonly sessionId: strin
 
     const pickFiles = useCallback(async (): Promise<ReadonlyArray<SessionFile>> =>
     {
-        const files = await sessionFiles(sessionId);
+        const files = sessionId === undefined ? [] : await sessionFiles(sessionId);
 
         return new Promise((resolve) => setPicking({ files, resolve }));
     }, [sessionId]);
