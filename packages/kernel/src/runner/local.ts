@@ -10,7 +10,7 @@ import { decodeFromRunner, encodeLine, type FromRunner } from "./wire";
  * 로컬 실행기 어댑터(실행 구조 C-1). 차례마다 자식 프로세스 하나를 띄워 `runner/main.ts` 를 돌리고, stdio 의 줄마다 JSON 으로 말한다.
  *
  * ⚠ **실행기는 TS 그대로 `tsx` 로 돈다.** 커널은 빌드하지 않는 패키지이고, 창의 번들 밖에서 저장소의 원본을 읽는다(`config.root`).
- * ⚠ **자식 프로세스의 환경은 서버가 고른 것(`host.ts` 의 `runnerEnv`)과 그 차례의 `os` 열쇠다.** 모델의 열쇠도 여기로 간다. 명세에는 싣지 않는다.
+ * ⚠ **자식 프로세스의 환경은 서버가 고른 것(`host.ts` 의 `runnerEnv`)과 그 차례의 `os` 열쇠와 대리 열쇠다**(C-5). 모델의 진짜 열쇠는 가지 않는다(`KERNEL_TURN_PROXY=off` 만 옛 길로 준다). 명세에는 싣지 않는다.
  * ⚠ 실행기의 stderr 는 서버의 stderr 로 흘린다. stdout 은 연결만 쓴다(`main.ts` 가 `console.log` 를 stderr 로 돌린다).
  * ⚠ 어댑터 고르기(`KERNEL_RUNNER`): `process`(기본) · `inline`(같은 프로세스). Vercel 에서는 원본이 없어 `inline` 이다.
  */

@@ -983,6 +983,18 @@ Console 열쇠(`CLAUDE_API_KEY`)로 뜬 아홉 녹취와, 그것으로 도는 e2
 - 근거(문서 · SDK 타입): 동적 예약은 큐 토픽만 겨누고, 지터 1~15분, 중복 전달이 있을 수 있다. `@vercel/queue` 소비자는 `vercel.json` 의 `experimentalTriggers` 로 푸시된다.
 - 추측: 실제 배포에서 `KERNEL_WAKE_CLOCK=vercel` 로 켰을 때 Next 라우트가 트리거로 불리는지는 확인하지 못했다. 켜기 전까지는 `tick` 이 기본이다.
 
+## 실행기 밖의 대리 창구(2026-11-06, C-5)
+
+실물로 한 번 돌렸다(SDK 로컬 프로세스 · `claude-sonnet-5-5` · 앱 서버는 가짜 MCP 서버 하나). 대리 창구(`turn-proxy.ts`)를 작은 HTTP 서버에 붙이고 `runReal` 을 `inlineHost` 로 돌려, 모델 호출과 앱 도구 호출이 모두 창구를 지나게 했다.
+
+| 본 것 | 근거 |
+|---|---|
+| `ANTHROPIC_BASE_URL` 에 창구의 `model` 길을, `ANTHROPIC_AUTH_TOKEN` 에 대리 열쇠를, `ANTHROPIC_API_KEY` 에 빈 값을 주면 클로드 코드가 모델 호출을 창구로 보내고 차례가 끝까지 돈다(`POST v1/messages`, `POST v1/messages/count_tokens`) | 실물 한 번. 사건은 `tool.called` → `tool.returned("pong-from-notes")` → `assistant.text` → `session.finished` |
+| MCP 머리의 `Bearer ${OS_PLAYGROUND_PROXY_TOKEN}` 을 `--mcp-config` 의 http 서버에서도 클로드 코드가 환경 변수로 채운다. 앱 서버는 창구가 붙인 `x-os-playground-token` 만 받고 `authorization` 은 받지 않는다 | 같은 실물. 앱 서버가 받은 머리를 찍었다 |
+| 클로드 코드는 모델 길 말고도 시작할 때 `HEAD <기준 주소>/api/hello`(연결 확인)를 보낸다. 창구는 허용하지 않아 404 로 답하고 차례는 그대로 돈다 | 같은 실물. 창구가 받은 요청 목록의 첫 줄 |
+| `count_tokens` 를 도구 수만큼 여러 번 부른다. 모델 길의 허용 목록에 `count_tokens` 가 있어야 한다 | 같은 실물 |
+| 창구는 스트림(SSE)을 그대로 돌려준다. 단 이 실물은 Next 가 아니라 `node:http` 로 붙였다 | 같은 실물. Next 라우트 위에서 끊김 없이 흐르는지는 **추측**이다 |
+
 ### SDK 의 대화 기록 옮겨 적기(`sessionStore`, 2026-11-06)
 
 결정 노트는 `docs/decisions/2026-11-06-에이전트의-차례는-Workflow-SDK-의-단계로-나눠-돌리고-durable-harness-는-쓰지-않는다.md` 입니다.
