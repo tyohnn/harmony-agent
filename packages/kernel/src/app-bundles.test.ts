@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { strToU8, zipSync } from "fflate";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { installOwnVersion, myBundles, skillPlugins, unzipBundle, uploadBundle } from "./app-bundles";
+import { ENTRY_EXPANDED_LIMIT, installOwnVersion, myBundles, skillPlugins, TOTAL_EXPANDED_LIMIT, unzipBundle, uploadBundle, ZIP_LIMIT } from "./app-bundles";
 import { getApp, uninstallApp } from "./apps";
 import { kernelEnv, kernelFor, LOCAL_TENANT, type KernelConfig } from "./config";
 import { savePublisherProfile } from "./connectors";
@@ -56,6 +56,16 @@ describe("ZIP 풀기", () =>
 
         expect(unzipped.ok ? [...unzipped.files.keys()].sort() : []).toEqual(["a-cards/assets/logo.png", "a-cards/mcp.json", "a-cards/plugin.json", "a-cards/skills/tidy/SKILL.md"]);
         expect(unzipped.ok ? unzipped.files.get("a-cards/assets/logo.png") : undefined).toBe("");
+    });
+
+    it("잘 줄어드는 ZIP 은 푸는 동안 바이트를 세어 한도를 넘는 순간 거절한다(압축한 크기만 보지 않는다)", () =>
+    {
+        const bomb = zipSync({ "plugin.json": strToU8("{}"), "big.txt": new Uint8Array(ENTRY_EXPANDED_LIMIT + 1) }, { level: 9 });
+        const many = zipSync(Object.fromEntries(Array.from({ length: 5 }, (_, index) => [`part-${index}.md`, new Uint8Array(TOTAL_EXPANDED_LIMIT / 4)])), { level: 9 });
+
+        expect(bomb.byteLength).toBeLessThan(ZIP_LIMIT);
+        expect(unzipBundle(bomb)).toEqual({ ok: false, reason: "ZIP 을 풀면 너무 커요." });
+        expect(unzipBundle(many)).toEqual({ ok: false, reason: "ZIP 을 풀면 너무 커요." });
     });
 
     it("ZIP 이 아니거나 경로가 묶음 밖을 가리키면 거절한다", () =>

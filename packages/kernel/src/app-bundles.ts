@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { unzipSync } from "fflate";
+import { Unzip, UnzipInflate, type UnzipFile } from "fflate";
 
 import {
     bundleIssueText,
@@ -35,6 +35,12 @@ export const ZIP_LIMIT = 5 * 1024 * 1024;
 
 const ENTRY_LIMIT = 500;
 
+/** 항목 하나를 풀어 둘 수 있는 바이트. 로고와 글 파일 하나에 넉넉한 크기다 */
+export const ENTRY_EXPANDED_LIMIT = 4 * 1024 * 1024;
+
+/** ZIP 하나를 풀어 둘 수 있는 바이트의 합 */
+export const TOTAL_EXPANDED_LIMIT = 16 * 1024 * 1024;
+
 const TEXT = /\.(json|md|txt)$/i;
 
 /** 그림 파일. 로고를 찾을 때만 바이트로 읽는다 */
@@ -44,7 +50,13 @@ export type UnzipResult =
     | { readonly ok: true; readonly files: ReadonlyMap<string, string>; readonly images: ReadonlyMap<string, Uint8Array> }
     | { readonly ok: false; readonly reason: string };
 
-/** ZIP 을 풀어 글 파일만 꺼낸다. 그림 같은 다른 파일은 이름만 빈 글로 둔다 */
+/**
+ * ZIP 을 풀어 글 파일만 꺼낸다. 그림 같은 다른 파일은 이름만 빈 글로 둔다.
+ *
+ * ⚠ **푸는 동안 바이트를 센다.** 압축한 크기(5MB)만 보면 잘 줄어드는 ZIP 하나가 수 GB 로 부풀어 서버의 메모리를 다 쓴다. 항목마다
+ *    `ENTRY_EXPANDED_LIMIT`, 모두 합쳐 `TOTAL_EXPANDED_LIMIT` 를 넘는 순간 멈추고 거절한다. 머리의 크기(`originalSize`)는 앱이 적는 값이라 믿지 않는다.
+ * ⚠ 글 · 그림이 아닌 항목은 풀지 않고 이름만 둔다. 항목 수도 푸는 동안 센다.
+ */
 export const unzipBundle = (bytes: Uint8Array): UnzipResult =>
 {
     if (bytes.byteLength > ZIP_LIMIT)
@@ -52,23 +64,93 @@ export const unzipBundle = (bytes: Uint8Array): UnzipResult =>
         return { ok: false, reason: "ZIP 이 너무 커요(5MB 까지)." };
     }
 
-    let entries: Readonly<Record<string, Uint8Array>>;
-
-    try
-    {
-        entries = unzipSync(bytes);
-    }
-    catch
+    // ⚠ 흐름으로 푸는 쪽은 ZIP 이 아닌 바이트를 빈 묶음으로 읽는다. 머리(`PK`)부터 본다
+    if (bytes[0] !== 0x50 || bytes[1] !== 0x4b)
     {
         return { ok: false, reason: "ZIP 을 풀지 못했어요." };
     }
 
-    const names = Object.keys(entries);
+    const entries = new Map<string, Uint8Array>();
+    let total = 0;
+    let failure: string | undefined;
 
-    if (names.length > ENTRY_LIMIT)
+    const take = (file: UnzipFile): void =>
     {
-        return { ok: false, reason: `ZIP 에 파일이 너무 많아요(${ENTRY_LIMIT}개까지).` };
+        if (failure !== undefined)
+        {
+            return;
+        }
+
+        if (entries.size >= ENTRY_LIMIT)
+        {
+            failure = `ZIP 에 파일이 너무 많아요(${ENTRY_LIMIT}개까지).`;
+
+            return;
+        }
+
+        entries.set(file.name, new Uint8Array(0));
+
+        if (!TEXT.test(file.name) && !IMAGE.test(file.name))
+        {
+            return;
+        }
+
+        const chunks: Array<Uint8Array> = [];
+        let size = 0;
+
+        file.ondata = (error, chunk, final) =>
+        {
+            if (failure !== undefined)
+            {
+                return;
+            }
+
+            if (error !== null)
+            {
+                failure = "ZIP 을 풀지 못했어요.";
+
+                return;
+            }
+
+            size += chunk.byteLength;
+            total += chunk.byteLength;
+
+            if (size > ENTRY_EXPANDED_LIMIT || total > TOTAL_EXPANDED_LIMIT)
+            {
+                failure = "ZIP 을 풀면 너무 커요.";
+                file.terminate();
+
+                return;
+            }
+
+            chunks.push(chunk);
+
+            if (final)
+            {
+                entries.set(file.name, Buffer.concat(chunks));
+            }
+        };
+        file.start();
+    };
+
+    try
+    {
+        const unzip = new Unzip(take);
+
+        unzip.register(UnzipInflate);
+        unzip.push(bytes, true);
     }
+    catch
+    {
+        return { ok: false, reason: failure ?? "ZIP 을 풀지 못했어요." };
+    }
+
+    if (failure !== undefined)
+    {
+        return { ok: false, reason: failure };
+    }
+
+    const names = [...entries.keys()];
 
     if (names.some((name) => name.startsWith("/") || name.split("/").includes("..")))
     {
@@ -79,8 +161,13 @@ export const unzipBundle = (bytes: Uint8Array): UnzipResult =>
 
     return {
         ok: true,
-        files: new Map(names.map((name) => [name, TEXT.test(name) ? decoder.decode(entries[name]) : ""])),
-        images: new Map(names.flatMap((name) => IMAGE.test(name) && entries[name] !== undefined ? [[name, entries[name]] as const] : [])),
+        files: new Map(names.map((name) => [name, TEXT.test(name) ? decoder.decode(entries.get(name)) : ""])),
+        images: new Map(names.flatMap((name) =>
+        {
+            const image = entries.get(name);
+
+            return IMAGE.test(name) && image !== undefined ? [[name, image] as const] : [];
+        })),
     };
 };
 
