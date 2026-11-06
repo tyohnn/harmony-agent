@@ -13,9 +13,10 @@ export interface CoordinatedChannel
  * 코디네이터인 배포를 보관하려 할 때의 거절 글(2026-11-06). 맡은 채널을 「이름」과 역할로 늘어놓고, 할 수 있는 길(코디네이터 바꾸기)을 알린다.
  * 팀 채널의 역할은 「팀 코디네이터」, 프로젝트 채널은 「코디네이터」다. 둘 다 받침이 없어 「예요」로 맺는다.
  */
-export const archiveRefusal = (channels: ReadonlyArray<CoordinatedChannel>): string =>
+export const archiveRefusal = (channels: ReadonlyArray<CoordinatedChannel>, hidden = 0): string =>
 {
-    const roles = channels.map((channel) => `「${channel.name}」 ${coordinatorRole(channel.scope.kind)}`);
+    // ⚠ 볼 수 없는 채널은 이름 없이 수로만 알린다(보안 리뷰 2026-11-06)
+    const roles = [...channels.map((channel) => `「${channel.name}」 ${coordinatorRole(channel.scope.kind)}`), ...(hidden > 0 ? [`볼 수 없는 채널 ${hidden}곳의 코디네이터`] : [])];
 
     return `이 배포는 ${roles.join(" · ")}예요. 먼저 다른 에이전트로 코디네이터를 바꿔 주세요.`;
 };

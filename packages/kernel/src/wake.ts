@@ -4,6 +4,7 @@ import { appWakeEvent } from "@os-playground/apps";
 import type { TurnOptions } from "@os-playground/session";
 import { acceptsTrigger, announcesRun, archiveVerdict, dueAt, hookMessage, outboundEvent, pausesOn, runEventType, statusAfter, statusEventType, type DeploymentEventType, type DeploymentRun, type ChannelScope, type DeploymentStatus, type HookTarget, type Instance, type PausedReason, type RunError, type RunOutcome, type RunSource, type RunTrigger, type StatusAction } from "@os-playground/agents";
 
+import { rosterOf, visibleChannel } from "./access";
 import { forgetAgentAccounts } from "./app-auth/agents";
 import { detachAppEvents } from "./app-events";
 import { stopComputer } from "./computers";
@@ -54,7 +55,11 @@ export type StatusResult =
     | Instance
     | "archived"
     /** 팀 코디네이터거나 프로젝트의 코디네이터라 보관하지 않았다. 먼저 다른 에이전트로 코디네이터를 바꿔야 한다 */
-    | { readonly kind: "coordinating"; readonly channels: ReadonlyArray<CoordinatedChannel> }
+    /**
+     * ⚠ `channels` 는 부르는 쪽이 볼 수 있는 채널만이고, 볼 수 없는 채널은 `hidden` 에 수로만 센다(보안 리뷰 2026-11-06). 보관을 막는 판정은 조직의
+     *    모든 채널로 하지만, 거절의 답으로 비공개 채널의 이름 · 번호가 새면 안 된다.
+     */
+    | { readonly kind: "coordinating"; readonly channels: ReadonlyArray<CoordinatedChannel>; readonly hidden: number }
     | undefined;
 
 /** 그 배포가 맡은 채널. 보관해도 되면 빈 목록이다(도메인의 `archiveVerdict`) */
@@ -95,7 +100,11 @@ export const setDeploymentStatus = async (id: string, action: StatusAction, conf
 
     if (channels.length > 0)
     {
-        return { kind: "coordinating", channels };
+        const roster = config.principal.kind === "system" ? undefined : await rosterOf(config);
+        const seen = await Promise.all(channels.map((channel) => roster === undefined || visibleChannel(channel.scope, config, roster)));
+        const visible = channels.filter((_, index) => seen[index] === true);
+
+        return { kind: "coordinating", channels: visible, hidden: channels.length - visible.length };
     }
 
     const updated = await config.store.updateInstance(config.tenantId, id, change, now.toISOString());
