@@ -23,6 +23,8 @@ export const paths = {
 
     /** 내 앱(묶음 올리기와 판) */
     apps: (): string => "/apps",
+    /** 앱 하나의 대시보드(7d-2)와 그 아래 화면들 */
+    app: (appId: string): string => `/apps/${enc(appId)}`,
     connectors: (): string => "/connectors",
     profile: (): string => "/profile",
     review: (): string => "/review",
@@ -45,4 +47,5 @@ export const paths = {
     submissionApi: (id: string): string => `/api/submissions/${enc(id)}`,
     submissionActionApi: (id: string, action: "withdraw" | "start" | "approve" | "reject" | "publish"): string => `/api/submissions/${enc(id)}/${action}`,
     reviewApi: (): string => "/api/review",
+    appAnalyticsApi: (appId: string, days: number): string => `/api/apps/${enc(appId)}/analytics?days=${days}`,
 };

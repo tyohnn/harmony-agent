@@ -132,7 +132,7 @@ export function DevApps()
                             <li key={row.bundle.id} data-bundle={row.bundle.appId}>
                                 <Card className="gap-1 px-4 py-3">
                                     <span className="flex items-center gap-2">
-                                        <span className="font-medium">{row.versions[0]?.read.displayName ?? row.bundle.appId}</span>
+                                        <Link href={paths.app(row.bundle.appId)} className="font-medium underline-offset-4 hover:underline">{row.versions[0]?.read.displayName ?? row.bundle.appId}</Link>
                                         <code className="text-[length:var(--ui-text-xs)] text-muted-foreground">{row.bundle.appId}</code>
                                         {row.listing === undefined ? null : <a href={paths.storeApp(row.listing.slug)} target="_blank" rel="noreferrer" className="ml-auto text-[length:var(--ui-text-sm)] underline-offset-4 hover:underline">스토어에서 보기</a>}
                                     </span>

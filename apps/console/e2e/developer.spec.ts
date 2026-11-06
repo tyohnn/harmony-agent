@@ -129,6 +129,16 @@ test("개발자가 콘솔에서 묶음을 올려 내고, 심사자가 승인해 
     await page.getByRole("button", { name: "조직에 설치" }).click();
     await expect(page.getByText("이 조직에 설치했어요.")).toBeVisible();
 
+    await page.goto(`/apps/${appId}`);
+
+    const installs = page.locator('[data-slot="stat-card"]').filter({ hasText: "설치한 조직" });
+
+    await expect(installs).toContainText("1");
+    await expect(page.getByRole("navigation", { name: "앱 메뉴" }).getByRole("link", { name: "대시보드" })).toHaveAttribute("aria-current", "page");
+    await expect(page.getByLabel("날마다의 도구 호출 차트")).toBeVisible();
+    await page.screenshot({ path: test.info().outputPath("console-dashboard.png"), fullPage: true });
+    await page.goto(`${SHELL_URL}/apps/store/${appId}`);
+
     await page.getByRole("link", { name: "앱 열기" }).click();
     await expect(page.getByLabel("첫 말")).toHaveValue("할 일 카드 스토어판 앱으로 할 일을 도와줘");
     await expect(page.getByRole("button", { name: "새 세션에서 열기" })).toBeEnabled();
