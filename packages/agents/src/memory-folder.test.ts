@@ -129,15 +129,15 @@ describe("세션에 넣는 메모리의 자리", () =>
         const twins: Roster = {
             ...roster,
             teams: [
-                { ...team("seoul", "마케팅", [agent("카피")]), slug: "마케팅" },
-                { ...team("busan", "마케팅", [agent("카피")]), slug: "마케팅-2", name: "마케팅" },
+                { ...team("seoul", "마케팅", [agent("카피")]), slug: "마케팅-3f9a1c" },
+                { ...team("busan", "마케팅", [agent("카피")]), slug: "마케팅-7d0e44", name: "마케팅" },
             ],
             projects: [{ id: "both", teamIds: ["seoul", "busan"], originTeamId: "seoul", coordinator: { type: "instance", instanceId: "카피" }, invitees: [] }],
         };
         const places = memoryPlaces({ kind: "channel", channel: { kind: "project", projectId: "both" } }, twins, "카피");
 
-        expect(roots(places)).toEqual(["/memories/project", "/memories/team/마케팅", "/memories/team/마케팅-2", "/memories/agent"]);
-        expect(resolveMemoryPath(places, "/memories/team/마케팅-2/tone.md")).toMatchObject({ kind: "file", place: { space: { kind: "team", teamId: "busan" } } });
+        expect(roots(places)).toEqual(["/memories/project", "/memories/team/마케팅-3f9a1c", "/memories/team/마케팅-7d0e44", "/memories/agent"]);
+        expect(resolveMemoryPath(places, "/memories/team/마케팅-7d0e44/tone.md")).toMatchObject({ kind: "file", place: { space: { kind: "team", teamId: "busan" } } });
     });
 
     it("메모리 도구의 경로를 그 자리의 공간과 `memory/` 아래 경로로 옮긴다. 이 세션에 없는 자리와 밖으로 나가는 경로는 받지 않는다", () =>

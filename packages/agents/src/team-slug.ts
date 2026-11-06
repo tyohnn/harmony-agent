@@ -6,13 +6,13 @@
  *    로마자는 소문자로 바꾸고, 띄어쓰기는 하이픈으로, 경로에 쓰지 못할 기호(빗금 · 점 · 괄호 …)는 걷는다.
  * ⚠ **슬러그는 팀을 만들 때 한 번 짓고 바꾸지 않는다.** 이름을 바꿔도 그대로다. 에이전트가 적어 둔 경로가 이름을 바꿀 때마다 깨지면 안 된다.
  * ⚠ **슬러그는 늘 팀 번호의 앞 여섯 자를 붙인다**(`마케팅-3f9a1c`). 이름이 같은 팀이 둘이어도 겹치지 않는다. 처음에는 겹칠 때만 `-2` 를 붙였지만,
- *    그러면 구성원이 같은 이름의 팀을 만들어 받은 슬러그로 보이지 않는 비공개 팀이 있는지 알아낸다(Vercel 보안 리뷰 2026-11-06). 슬러그가 다른 팀을
+ *    그러면 구성원이 같은 이름의 팀을 만들어 돌려받은 슬러그를 보고, 자기에게 보이지 않는 비공개 팀이 있는지 알아낼 수 있다(Vercel 보안 리뷰 2026-11-06). 슬러그가 다른 팀을
  *    보지 않고 정해져야 그 길이 막힌다.
  * ⚠ 번호의 앞 여섯 자까지 같은 팀이 이미 있으면(드물다) 장부가 더 긴 꼬리로 다시 짓는다(`SLUG_TAILS`). Postgres 는 `(tenant_id, slug)` 유일 제약이 지킨다.
  */
 export const SLUG_LIMIT = 40;
 
-/** 이름에서 고른 것이 비면 쓰는 슬러그 */
+/** 이름에서 남는 글자가 없을 때 쓰는 슬러그 */
 const FALLBACK = "팀";
 
 /** 이름을 슬러그의 바탕으로 옮긴다. 글자 · 숫자만 남기고 그 사이는 하이픈 하나로 잇는다 */
@@ -42,11 +42,11 @@ export const pickSlug = (name: string, teamId: string, taken: Iterable<string>):
 {
     const used = new Set(taken);
 
-    return SLUG_TAILS.map((tail) => teamSlug(name, teamId, tail)).find((slug) => !used.has(slug)) ?? teamSlug(name, teamId, 32);
+    return SLUG_TAILS.map((tail) => teamSlug(name, teamId, tail)).find((slug) => !used.has(slug)) ?? teamSlug(name, teamId, SLUG_TAILS.at(-1) ?? 32);
 };
 
 /**
- * 슬러그가 없는 옛 팀에 슬러그를 짓는다. 파일 장부가 슬러그 전에 적은 줄을 열 때 쓴다. 팀 번호로 짓으므로 열 때마다 같고, 이미 슬러그가 있는 팀은 그대로 둔다.
+ * 슬러그가 없는 옛 팀에 슬러그를 짓는다. 파일 장부가 슬러그 전에 적은 줄을 열 때 쓴다. 팀 번호로 지으므로 열 때마다 같고, 이미 슬러그가 있는 팀은 그대로 둔다.
  * Postgres 는 같은 일을 마이그레이션(`20261106004000_team_slug.sql`)이 한다.
  */
 export const withSlugs = <T extends { readonly id: string; readonly tenantId: string; readonly name: string; readonly slug?: string }>(
