@@ -1,6 +1,8 @@
 import type { StatusAction } from "@os-playground/agents";
 import { setDeploymentStatus } from "@os-playground/kernel";
 
+import { archiveRefusal } from "@/lib/deployments";
+
 import { asPerson } from "../../_lib/kernel";
 
 /**
@@ -8,6 +10,7 @@ import { asPerson } from "../../_lib/kernel";
  * `POST /v1/deployments/{id}/pause` · `unpause` · `archive` 를 따른다.
  *
  * ⚠ 보관한 배포는 바꾸지 못해 409 다. 일시 중지해도 「지금 실행」은 되고, 일정과 웹훅만 깨우지 않는다.
+ * ⚠ 팀 코디네이터 · 프로젝트의 코디네이터인 배포를 보관하면 409 와 맡은 채널(`channels`)을 돌려준다. 글은 먼저 코디네이터를 바꾸라고 안내한다(2026-11-06).
  */
 export const statusRoute = (action: StatusAction) => asPerson(async (_request, { params }: { params: Promise<{ id: string }> }, kernel): Promise<Response> =>
 {
@@ -18,5 +21,10 @@ export const statusRoute = (action: StatusAction) => asPerson(async (_request, {
         return Response.json({ error: "배포가 없어요." }, { status: 404 });
     }
 
-    return updated === "archived" ? Response.json({ error: "보관한 배포는 바꿀 수 없어요." }, { status: 409 }) : Response.json(updated);
+    if (updated === "archived")
+    {
+        return Response.json({ error: "보관한 배포는 바꿀 수 없어요." }, { status: 409 });
+    }
+
+    return "kind" in updated ? Response.json({ error: archiveRefusal(updated.channels), channels: updated.channels }, { status: 409 }) : Response.json(updated);
 });
