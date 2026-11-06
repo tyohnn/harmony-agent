@@ -8,6 +8,7 @@ import { asPerson } from "../../../_lib/kernel";
 /**
  * 코디네이터를 바꾼다. 함께하는 팀의 에이전트나 초대한 에이전트 가운데서 고르고, 비우지는 못한다.
  *
+ * ⚠ 그 프로젝트 공간에 쓸 수 없는 사람(볼 수만 있는 사람)은 403 이다(보안 리뷰 2026-11-06).
  * ⚠ 사람을 고르거나 그 밖의 에이전트를 고르면 400 이다. 팀 밖의 에이전트를 맡기려면 먼저 초대한다.
  */
 const Body = Schema.Struct({ coordinator: Actor });
@@ -22,6 +23,11 @@ export const PUT = asPerson(async (request, { params }: { params: Promise<{ id: 
     }
 
     const project = await setProjectCoordinator((await params).id, body.value.coordinator, kernel);
+
+    if (project === "not-member")
+    {
+        return Response.json({ error: "이 프로젝트에 함께하는 사람만 코디네이터를 바꿀 수 있어요.", reason: "not-member" }, { status: 403 });
+    }
 
     if (project === "human")
     {

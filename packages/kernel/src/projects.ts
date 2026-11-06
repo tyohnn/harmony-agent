@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { canSeeChannel, isParticipant, pickCoordinator, planProject, purposeVerdict, type Actor, type ChannelVisibility, type Project, type ProjectPlan, type ProjectSpec } from "@os-playground/agents";
+import { canEditPurpose, canSeeChannel, isParticipant, pickCoordinator, planProject, purposeVerdict, type Actor, type ChannelVisibility, type Project, type ProjectPlan, type ProjectSpec } from "@os-playground/agents";
 
 import { rosterOf } from "./access";
 import { listSessions, type SessionSummary } from "./catalog";
@@ -118,13 +118,22 @@ export const inviteToProject = async (id: string, invitee: Actor, config: Kernel
  * 코디네이터를 바꾼다. 비우지는 못한다. 사람이면 `human`, 참여한 팀의 에이전트나 초대받은 에이전트가 아니면 `outsider` 다.
  * 판정은 도메인의 `pickCoordinator` 가 한다.
  */
-export const setProjectCoordinator = async (id: string, coordinator: Actor, config: KernelConfig): Promise<Project | "human" | "outsider" | undefined> =>
+/**
+ * 프로젝트의 코디네이터를 바꾼다. 그 프로젝트 공간에 쓸 수 있는 사람만 바꾼다(`canEditPurpose` 와 같은 판정, 보안 리뷰 2026-11-06). 코디네이터만
+ * 그 채널의 MEMORY.md 를 고치므로, 볼 수만 있는 사람이 바꾸면 채널의 모든 에이전트 브리핑에 실릴 글을 고를 수 있게 된다.
+ */
+export const setProjectCoordinator = async (id: string, coordinator: Actor, config: KernelConfig): Promise<Project | "human" | "outsider" | "not-member" | undefined> =>
 {
     const project = await getProject(id, config);
 
     if (project === undefined)
     {
         return undefined;
+    }
+
+    if (!canEditPurpose(config.principal, { kind: "project", projectId: id }, await rosterOf(config)))
+    {
+        return "not-member";
     }
 
     const pick = pickCoordinator(project, await config.store.listTeams(config.tenantId), coordinator);
