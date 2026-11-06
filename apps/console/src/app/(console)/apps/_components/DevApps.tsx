@@ -15,7 +15,7 @@ import { json, read, send } from "@/lib/request";
 import { DevBundleView, SUBMISSION_STATUS, type VersionView } from "@/lib/store";
 
 /**
- * 개발자 화면의 내 앱(7c-2). 묶음 ZIP 을 올리고, 판마다 써 보기(제 조직에 설치) · 내기 · 제출 보기를 한다. 게시된 묶음이면 스토어의 판을 적는다.
+ * 콘솔 › 내 앱(7c-2). 묶음 ZIP 을 올리고, 판마다 써 보기(제 조직에 설치) · 내기 · 제출 보기를 한다. 게시된 묶음이면 스토어의 판을 적는다.
  *
  * ⚠ 같은 ZIP 을 다시 올리면 같은 판이다. 고쳤으면 `plugin.json` 의 판을 올려 새 ZIP 을 올린다.
  * ⚠ 검사에 걸린 ZIP 은 판이 서지 않고 고칠 곳이 모두 선다.
@@ -124,7 +124,6 @@ export function DevApps()
 
     return (
         <section aria-label="내 앱" className="flex flex-col gap-3">
-            <h2 className="font-medium">내 앱</h2>
             {bundles.length === 0
                 ? <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">아직 올린 앱이 없어요.</p>
                 : (
@@ -135,7 +134,7 @@ export function DevApps()
                                     <span className="flex items-center gap-2">
                                         <span className="font-medium">{row.versions[0]?.read.displayName ?? row.bundle.appId}</span>
                                         <code className="text-[length:var(--ui-text-xs)] text-muted-foreground">{row.bundle.appId}</code>
-                                        {row.listing === undefined ? null : <Link href={paths.storeApp(row.listing.slug)} className="ml-auto text-[length:var(--ui-text-sm)] underline-offset-4 hover:underline">스토어에서 보기</Link>}
+                                        {row.listing === undefined ? null : <a href={paths.storeApp(row.listing.slug)} target="_blank" rel="noreferrer" className="ml-auto text-[length:var(--ui-text-sm)] underline-offset-4 hover:underline">스토어에서 보기</a>}
                                     </span>
                                     <ul aria-label="판">{row.versions.map((version) => <VersionRow key={version.id} version={version} published={row.listing?.versionId === version.id} onChanged={load} />)}</ul>
                                 </Card>

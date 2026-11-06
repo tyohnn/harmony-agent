@@ -1,0 +1,39 @@
+import { Option, Schema } from "effect";
+
+import { kernelEnv, signIn } from "@os-playground/kernel";
+
+import { withCookies } from "../../_lib/kernel";
+
+/**
+ * 이메일과 비밀번호로 들어간다(로컬 어댑터). 들어가면 서명한 세션 쿠키를 싣고 조직 쿠키를 지운다.
+ *
+ * | 답 | 뜻 |
+ * |---|---|
+ * | 200 | 들어갔다 |
+ * | 400 | 이메일이나 비밀번호가 비었다 |
+ * | 401 | 이메일이나 비밀번호가 맞지 않는다. 어느 쪽인지 밝히지 않는다 |
+ * | 501 | Supabase 어댑터다. 로그인은 브라우저의 Supabase 클라이언트가 한다 |
+ */
+const Body = Schema.Struct({ email: Schema.String, password: Schema.String });
+
+export async function POST(request: Request): Promise<Response>
+{
+    const body = Schema.decodeUnknownOption(Body)(await request.json().catch(() => null));
+
+    if (Option.isNone(body) || body.value.email.trim() === "" || body.value.password === "")
+    {
+        return Response.json({ error: "이메일과 비밀번호를 적어 주세요." }, { status: 400 });
+    }
+
+    const result = await signIn(body.value.email, body.value.password, kernelEnv(), new Date());
+
+    switch (result.kind)
+    {
+        case "signed-in":
+            return withCookies({ ok: true }, result.cookies);
+        case "rejected":
+            return Response.json({ error: "이메일이나 비밀번호가 맞지 않아요." }, { status: 401 });
+        case "unsupported":
+            return Response.json({ error: "이 창은 이메일과 비밀번호로 들어가지 않아요." }, { status: 501 });
+    }
+}

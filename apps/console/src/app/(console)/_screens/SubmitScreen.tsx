@@ -105,7 +105,7 @@ export function SubmitScreen({ params }: { readonly params: Promise<{ id: string
                 {
                     const done = Schema.decodeUnknownOption(Submitted)(body);
 
-                    router.push(Option.isSome(done) ? paths.submission(done.value.id) : paths.dev());
+                    router.push(Option.isSome(done) ? paths.submission(done.value.id) : paths.apps());
 
                     return;
                 }

@@ -23,8 +23,7 @@
 | `/teams/templates/[id]/inject` | 넣기 마법사(조직 · 채울 칸 · 승인자 · 계획 보기). 넣으면 새 팀의 채널로 가고, 넣은 팀원의 소개가 그 배포의 메시지로 서 있다 |
 | `/apps` | 설치한 앱(카탈로그 커넥터 · 스토어 앱은 그 로고, 나머지는 이름의 첫 글자)과 매니페스트로 설치하기(청한 권한마다 켜고 끄는 동의를 지난다) · 권한 고치기와 최근에 한 일 · 지우기. 키를 받는 앱이면 「API 키 넣기」가 함께 선다 |
 | `/apps/store` · `/apps/store/connectors/[slug]` · `/apps/store/[slug]` | 스토어(7c): 탭 둘(커넥터 · 앱, `?tab=`). 커넥터 상세는 주소 틀 칸 · 동의 · 설치 뒤 로그인이나 API 키로 연결, 앱 상세는 해 볼 말 · 스킬 · 동의 · 설치와 업데이트 · 「앱 열기」(`?then=open` 이면 설치한 뒤 열기로 간다) |
-| `/apps/dev` · `/apps/dev/versions/[id]/submit` | 개발자: 프로필 · 내 커넥터(등록 · 도메인 도전 토큰 · 도메인 확인 · 다시 스캔) · 내 앱(ZIP 올리기 · 판마다 써 보기 · 내기 · 제출 보기), 판 내기(검사와 성공 5 · 실패 3 테스트 케이스 · 영상 · 릴리스 노트 · 리뷰 계정) |
-| `/apps/submissions/[id]` · `/apps/review` | 제출 하나(심사 기록과 1차 검토 · 검사 · 리뷰 정보 · 스킬 본문, 심사자는 심사 시작 · 승인 · 거절, 개발자는 거두기 · 게시)와 심사 대기열(심사자만, `OS_REVIEWERS`) |
+| (개발자 콘솔) | 앱을 올리고 내고 심사하는 화면과 창구는 콘솔(`apps/console`)로 옮겼다(7d). 사이드바의 「개발자 콘솔」이 `NEXT_PUBLIC_CONSOLE_URL`(기본 3830)로 간다 |
 | `/apps/open/[id]` | 딥링크 「앱 열기」(ChatGPT 의 `?open_in_app`). 설치했으면 첫 말(`?prompt=`)을 채운 새 세션 열기 화면, 아니면 스토어 상세로 보낸다. 주소만으로 세션을 열지 않는다 |
 | `/inbox` | 조직의 받은편지함(앱의 알림 · 코디네이터의 보고). 보고에는 그 세션이 선 채널 · 스레드로 가는 「스레드 보기」 · 「채널 보기」가 붙는다. 사이드바에는 아직 자리가 없다 |
 | `/drive` · `/drive/teams/[id]` · `/drive/projects/[id]` | 조직 드라이브의 공용 · 팀 · 프로젝트 공간 |
@@ -74,9 +73,6 @@
 | `GET /api/store/apps` · `GET` · `POST /api/store/apps/[slug]` · `GET …/logo` | 스토어의 앱 탭(설치 수 · 설치했는지 · 새 판 · 로고의 자리), 앱 하나와 설치 · 업데이트(`granted`). 같은 번호의 다른 앱이 있으면 409. 로고는 지금 판의 그림을 샌드박스 CSP · `nosniff` 로 낸다(`?v=` 는 판 번호) |
 | `PUT /api/apps/[id]/key` | 설치한 앱에 API 키 넣기. 금고에 `token` 으로 봉인하고 답에 싣지 않는다 |
 | `GET /api/apps/[id]/open` | 딥링크 「앱 열기」가 갈 곳(설치함 · 스토어 · 없음). 세션은 열지 않는다 |
-| `GET` · `PUT /api/dev/publisher` · `GET` · `POST /api/dev/connectors` · `POST …/[id]/verify` · `POST …/[id]/scan` | 개발자 프로필, 내 커넥터와 도전 토큰 · 등록(같은 주소를 남이 확인하지 않고 들고 있으면 409 와 `claimable`), 도메인 확인(422 면 토큰을 찾지 못함), 다시 스캔 |
-| `GET` · `POST /api/dev/apps` · `POST /api/dev/versions/[id]/install` · `GET …/checks` · `POST …/submit` | 내 묶음과 ZIP 올리기(본문은 ZIP 바이트, 걸리면 400 과 `issues`), 판 써 보기, 제출 전 검사, 내기(검사에 걸리면 422 와 `checks`) |
-| `GET /api/submissions/[id]` · `POST …/[action]` · `GET /api/review` | 제출 하나와 부른 사람의 역할(`role`), 상태 옮기기(`withdraw` · `start` · `approve` · `reject` · `publish`), 심사 대기열(심사자가 아니면 403) |
 | `GET` · `POST` · `DELETE /api/apps/[id]/oauth` | 앱의 OAuth 연결 상태(토큰은 싣지 않는다) · 연결하기(인가 주소를 돌려준다) · 연결 끊기(철회) |
 | `GET /api/apps/[id]/oauth/callback` | 인가 서버가 돌려보내는 콜백. 코드를 토큰으로 바꿔 금고에 두고, 누른 자리로 `?app-connect=<앱>:<결과>` 를 붙여 돌려보낸다 |
 | `GET /oauth/client-metadata.json` | 이 창의 OAuth Client ID Metadata Document. 설치한 앱마다의 콜백을 적는다 |
@@ -138,7 +134,7 @@
   고정 열쇠를 넘깁니다. OAuth e2e(`app-oauth.spec.ts`)는 앱 번호 `sample-todo` 를 지켜지는 자리로 다시 설치하므로, 다른 e2e 가 모두 끝난 뒤
   따로 선 프로젝트(`oauth`)로 돕니다. 시계 창구의 `CRON_SECRET` 도 e2e 만 쓰는 값을 넘깁니다(`e2e/secrets.ts`). 설치한 앱은 세션 · 배포처럼
   작업 트리의 장부(`.sessions/ledger`)에 쌓이므로 앱을 쓰는 e2e 는 그 앱을 먼저 다시 설치합니다.
-  앱 스토어 e2e(`store.spec.ts` · `app-store.spec.ts`)는 시드 계정 「나」를 심사자로 두고(`OS_REVIEWERS`), 본보기 앱의 `PUT /challenge` 로 도메인 도전을 지납니다.
+  개발자가 앱을 내고 스토어에서 설치하는 길은 콘솔의 e2e 가 창을 함께 띄워 잽니다(`apps/console/e2e`). 두 e2e 는 창을 함께 빌드하므로 하나씩 돌립니다.
   ⚠ e2e 는 로그인한 상태로 돕니다. 맨 앞의 `setup` 프로젝트(`e2e/auth.setup.ts`)가 「나」로 들어가 상태 파일을 두고 나머지가 그 상태로 돌며,
   서버에는 `AUTH_ADAPTER=local` 과 e2e 만 쓰는 `AUTH_SECRET` 을 넘깁니다. 조직을 바꾸는 e2e 와 다른 사람(「동료」)으로 보는 e2e 는 제 브라우저 문맥을 새로 엽니다(`orgs.spec.ts` · `channel-access.spec.ts`).
   세션 기록은 실행마다 쌓이므로 단언은 그 테스트가 연 세션의 주소로 좁힙니다.

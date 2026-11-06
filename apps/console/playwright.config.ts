@@ -1,0 +1,80 @@
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import { defineConfig, devices } from "@playwright/test";
+
+import { STATE } from "./e2e/auth";
+import { CONSOLE_PORT, CONSOLE_URL, SAMPLE_APP_PORT, SAMPLE_APP_URL, SHELL_PORT, SHELL_URL } from "./e2e/ports";
+import { E2E_AUTH_SECRET, E2E_CRON_SECRET } from "./e2e/secrets";
+
+/**
+ * 콘솔 e2e. 콘솔(3831)과 창(3832)과 본보기 앱(3850)을 함께 띄운다. 개발자가 콘솔에서 앱을 내면 사람이 창의 스토어에서 설치하는 길을 한 번에 잰다.
+ *
+ * ⚠ 둘 다 프로덕션 빌드다. 콘솔은 창의 주소를, 창은 콘솔의 주소를 빌드할 때 읽는다(`NEXT_PUBLIC_SHELL_URL` · `NEXT_PUBLIC_CONSOLE_URL`).
+ * ⚠ 창의 e2e 도 창을 빌드한다. 두 e2e 를 함께 돌리면 같은 `.next` 를 서로 덮으므로 하나씩 돌린다.
+ * ⚠ 두 서버는 같은 장부(`.sessions/ledger`)와 같은 `AUTH_SECRET` 을 쓴다. 그래야 콘솔에서 들어간 쿠키가 창에서도 통하고 콘솔에서 낸 앱이 창에 선다.
+ * ⚠ 심사자는 시드 계정 「나」다(`OS_REVIEWERS`). 커널은 녹취를 재생하고 실물 모델은 부르지 않는다.
+ */
+const E2E_VAULT_KEY = "ZTJlLW9ubHktdmF1bHQta2V5LW5vdC1hLXNlY3JldCE=";
+const E2E_REVIEWER = "00000000-0000-4000-8000-000000000101";
+
+const chromium = {
+    ...devices["Desktop Chrome"],
+    ...(process.env.PLAYWRIGHT_CHROMIUM_PATH ? { launchOptions: { executablePath: process.env.PLAYWRIGHT_CHROMIUM_PATH } } : {}),
+};
+
+const SERVER_ENV = {
+    KERNEL_MODE: "replay",
+    KERNEL_REPLAY_SPEED: "0",
+    KERNEL_HOMES: join(tmpdir(), "os-playground-e2e", "homes"),
+    KERNEL_VAULT_KEY: E2E_VAULT_KEY,
+    KERNEL_SCHEDULER: "off",
+    CRON_SECRET: E2E_CRON_SECRET,
+    AUTH_ADAPTER: "local",
+    AUTH_SECRET: E2E_AUTH_SECRET,
+    OS_REVIEWERS: E2E_REVIEWER,
+    NEXT_PUBLIC_SHELL_URL: SHELL_URL,
+    NEXT_PUBLIC_CONSOLE_URL: CONSOLE_URL,
+};
+
+export default defineConfig({
+    testDir: "./e2e",
+    timeout: 60_000,
+    expect: { timeout: 15_000 },
+    fullyParallel: true,
+    forbidOnly: !!process.env.CI,
+    retries: process.env.CI ? 2 : 0,
+    workers: process.env.CI ? 1 : undefined,
+    reporter: process.env.CI ? [["github"], ["html", { open: "never" }]] : [["list"]],
+
+    use: { baseURL: CONSOLE_URL, trace: "on-first-retry", screenshot: "only-on-failure" },
+
+    projects: [
+        { name: "setup", testMatch: /auth\.setup\.ts/ },
+        { name: "chromium", use: { ...chromium, storageState: STATE }, dependencies: ["setup"] },
+    ],
+
+    webServer: [
+        {
+            command: "node ../../examples/sample-app/server.mjs",
+            url: `${SAMPLE_APP_URL}/health`,
+            reuseExistingServer: !process.env.CI,
+            timeout: 30_000,
+            env: { SAMPLE_APP_PORT: String(SAMPLE_APP_PORT) },
+        },
+        {
+            command: `cd ../shell && npm run build && npx next start -p ${SHELL_PORT}`,
+            url: SHELL_URL,
+            reuseExistingServer: !process.env.CI,
+            timeout: 240_000,
+            env: { ...SERVER_ENV, OS_PUBLIC_URL: SHELL_URL },
+        },
+        {
+            command: `npm run build && npx next start -p ${CONSOLE_PORT}`,
+            url: `${CONSOLE_URL}/login`,
+            reuseExistingServer: !process.env.CI,
+            timeout: 240_000,
+            env: SERVER_ENV,
+        },
+    ],
+});

@@ -1,0 +1,196 @@
+import { expect, test, type Page } from "@playwright/test";
+import { strToU8, zipSync } from "fflate";
+
+import { SAMPLE_APP_URL, SHELL_URL } from "./ports";
+
+/**
+ * 개발자 콘솔의 길(7c → 7d-1). 개발자가 콘솔에서 커넥터를 등록해 도메인을 확인하고, 묶음 ZIP 을 올려 판을 내고, 심사자가 콘솔에서 승인하면
+ * 게시해서, 사람이 창의 스토어에서 설치하고 딥링크 「앱 열기」로 첫 말을 채운 세션 열기 화면까지 간다.
+ *
+ * ⚠ 장부는 실행마다 쌓인다. 앱 번호와 커넥터의 주소는 실행마다 새로 짓는다. 세션은 열지 않는다(재생 모드는 녹취에 없는 말로 세션을 열지 못한다).
+ * ⚠ 묶음의 서버 주소는 등록한 커넥터의 주소와 같아야 제출의 검사(커넥터 · 도메인 · 서버 · 도구 주석)를 지난다.
+ * ⚠ 본보기 앱은 `PUT /challenge` 로 넣은 토큰을 `/.well-known/os-playground-challenge` 로 돌려준다(시험용 자리).
+ */
+const bundle = (appId: string, url: string): Buffer => Buffer.from(zipSync({
+    [`${appId}/plugin.json`]: strToU8(JSON.stringify({
+        name: appId,
+        version: "1.0.0",
+        description: "할 일을 카드로 적고 고릅니다.",
+        extensions: {
+            "com.openai": { interface: { displayName: "Cards", defaultPrompt: ["할 일 카드 보여 줘"], logo: "./assets/logo.svg" } },
+            "os-playground": { displayName: "할 일 카드 스토어판", permissions: ["conversation.read"], privacyPolicyUrl: "https://example.com/privacy", supportEmail: "help@example.com" },
+        },
+    })),
+    [`${appId}/mcp.json`]: strToU8(JSON.stringify({ mcpServers: { todo: { type: "streamable-http", url } } })),
+    [`${appId}/assets/logo.svg`]: strToU8('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5" fill="#16a34a"/><path d="M8 12l3 3 5-6" stroke="#fff" stroke-width="2" fill="none"/></svg>'),
+    [`${appId}/skills/tidy/SKILL.md`]: strToU8("---\nname: tidy\ndescription: 끝낸 카드를 정리해요.\n---\n\n끝낸 카드를 목록에서 지워요.\n"),
+}));
+
+/** 개발자 프로필을 세운다. 이미 있으면 저장만 한다 */
+const ensureProfile = async (page: Page): Promise<void> =>
+{
+    await page.goto("/profile");
+    await page.getByLabel("표시 이름").fill("임팩터스");
+    await page.getByRole("button", { name: /^(만들기|저장)$/ }).click();
+    await expect(page.getByRole("heading", { name: "스토어에 보일 정보" })).toBeVisible();
+};
+
+/** 커넥터를 등록하고 도메인을 확인한다 */
+const verifiedConnector = async (page: Page, url: string, name: string, slug: string): Promise<void> =>
+{
+    await page.goto("/connectors");
+    await page.getByLabel("서버 주소").fill(url);
+    await page.getByLabel("이름", { exact: true }).fill(name);
+    await page.getByLabel("슬러그", { exact: true }).fill(slug);
+    await page.getByRole("button", { name: "등록" }).click();
+
+    const row = page.locator(`[data-connector="${slug}"]`);
+
+    await expect(row).toContainText("도메인 확인 전");
+    await expect(row).toContainText(/도구 \d+개/);
+
+    const token = (await row.locator('[data-slot="challenge-token"]').textContent()) ?? "";
+
+    await page.request.put(`${SAMPLE_APP_URL}/challenge`, { data: token });
+    await row.getByRole("button", { name: "도메인 확인" }).click();
+    await expect(row).toContainText("도메인 확인됨");
+};
+
+test("개발자가 콘솔에서 묶음을 올려 내고, 심사자가 승인해 게시하면, 창의 스토어에서 설치하고 딥링크로 연다", async ({ page }) =>
+{
+    test.setTimeout(150_000);
+
+    const tag = Math.random().toString(36).slice(2, 8);
+    const appId = `cards-${tag}`;
+    const url = `${SAMPLE_APP_URL}/mcp?store=${tag}`;
+
+    await ensureProfile(page);
+    await verifiedConnector(page, url, "할 일 카드", `conn-${tag}`);
+
+    await page.goto("/apps");
+    await page.getByLabel("묶음 ZIP").setInputFiles({ name: `${appId}.zip`, mimeType: "application/zip", buffer: bundle(appId, url) });
+    await page.getByRole("button", { name: "올리기" }).click();
+    await expect(page.getByRole("status").filter({ hasText: "판을 올렸어요." })).toBeVisible();
+    await page.screenshot({ path: test.info().outputPath("console-apps.png") });
+
+    const app = page.locator(`[data-bundle="${appId}"]`);
+
+    await app.getByRole("link", { name: "내기" }).click();
+    await expect(page.getByRole("list", { name: "검사" }).locator('[data-check="domain"]')).toContainText("통과");
+    await expect(page.getByRole("list", { name: "검사" })).not.toContainText("고칠 것");
+
+    for (const [kind, count] of [["성공 케이스", 5], ["실패 케이스", 3]] as const)
+    {
+        for (let index = 1; index <= count; index += 1)
+        {
+            await page.getByLabel(`${kind} ${index} 사람이 말한 것`).fill(`${kind} 말 ${index}`);
+            await page.getByLabel(`${kind} ${index} 보여야 할 것`).fill(`${kind} 결과 ${index}`);
+        }
+    }
+
+    await page.getByLabel("릴리스 노트").fill("첫 판이에요.");
+    await page.getByLabel("리뷰 계정 (선택)").fill("review@example.com / 시험용");
+    await page.getByRole("button", { name: "내기" }).click();
+
+    await expect(page.locator('[data-slot="submission-status"]')).toHaveText("심사 대기");
+    await expect(page.getByRole("list", { name: "심사 기록" }).locator('[data-event="agent-note"]')).toContainText("첫 판이에요.");
+    await expect(page.locator('[data-slot="review-account"]')).toHaveText("review@example.com / 시험용");
+
+    const submission = page.url();
+
+    await page.goto("/review");
+    await expect(page.getByRole("list", { name: "심사 대기열" }).locator(`[data-review="${appId}"]`)).toBeVisible();
+
+    await page.goto(submission);
+    await page.getByRole("button", { name: "승인" }).click();
+    await expect(page.locator('[data-slot="submission-status"]')).toHaveText("승인됨");
+    await page.getByRole("button", { name: "스토어에 게시" }).click();
+    await expect(page.locator('[data-slot="submission-status"]')).toHaveText("게시됨");
+    await expect(page.getByRole("link", { name: "스토어에서 보기" })).toHaveAttribute("href", `${SHELL_URL}/apps/store/${appId}`);
+
+    await page.goto(`${SHELL_URL}/apps/store?tab=apps`);
+
+    const listed = page.getByRole("list", { name: "앱" }).locator(`[data-store-app="${appId}"]`);
+
+    await expect(listed).toContainText("할 일 카드 스토어판");
+
+    const logo = listed.locator('[data-slot="logo-tile"] img');
+
+    await expect(logo).toHaveAttribute("src", new RegExp(`^/api/store/apps/${appId}/logo\\?v=`));
+    await expect.poll(() => logo.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+
+    const served = await page.request.get(`${SHELL_URL}${(await logo.getAttribute("src")) ?? ""}`);
+
+    expect(served.headers()["content-type"]).toBe("image/svg+xml");
+    expect(served.headers()["content-security-policy"]).toContain("sandbox");
+    await page.screenshot({ path: test.info().outputPath("app-store-apps.png") });
+    await listed.getByRole("link").click();
+    await expect(page.getByRole("region", { name: "스킬" })).toContainText("tidy");
+    await page.getByRole("button", { name: "조직에 설치" }).click();
+    await expect(page.getByText("이 조직에 설치했어요.")).toBeVisible();
+
+    await page.getByRole("link", { name: "앱 열기" }).click();
+    await expect(page.getByLabel("첫 말")).toHaveValue("할 일 카드 스토어판 앱으로 할 일을 도와줘");
+    await expect(page.getByRole("button", { name: "새 세션에서 열기" })).toBeEnabled();
+
+    await page.goto(`${SHELL_URL}/apps/open/${appId}?prompt=${encodeURIComponent("카드 보여 줘")}`);
+    await expect(page.getByLabel("첫 말")).toHaveValue("카드 보여 줘");
+
+    await page.goto(`${SHELL_URL}/apps`);
+    await expect(page.locator(`[data-app="${appId}"] [data-slot="logo-tile"] img`)).toHaveAttribute("src", new RegExp(`^/api/store/apps/${appId}/logo\\?v=`));
+
+    await page.request.delete(`${SHELL_URL}/api/apps/${appId}`);
+    await page.goto(`${SHELL_URL}/apps/open/${appId}`);
+    await expect(page).toHaveURL(new RegExp(`/apps/store/${appId}\\?then=open$`));
+});
+
+test("검사에 걸린 묶음은 판이 서지 않고 고칠 곳을 모두 보인다", async ({ page }) =>
+{
+    const tag = Math.random().toString(36).slice(2, 8);
+
+    await ensureProfile(page);
+    await page.goto("/apps");
+
+    const broken = Buffer.from(zipSync({ "plugin.json": strToU8(JSON.stringify({ name: `bad-${tag}`, version: "v1" })), "hooks/hooks.json": strToU8("{}") }));
+
+    await page.getByLabel("묶음 ZIP").setInputFiles({ name: "bad.zip", mimeType: "application/zip", buffer: broken });
+    await page.getByRole("button", { name: "올리기" }).click();
+
+    const issues = page.getByRole("list", { name: "고칠 곳" });
+
+    await expect(issues).toContainText("mcp.json 파일이 없어요.");
+    await expect(issues).toContainText("훅은 올릴 수 없어요.");
+    await expect(issues).toContainText("1.2.3 모양의 판을 적어 주세요.");
+});
+
+test("개발자가 본보기 앱의 주소로 커넥터를 등록해 도메인을 확인하면, 창의 스토어에서 조직에 설치해 설치한 앱에 선다", async ({ page }) =>
+{
+    const tag = Math.random().toString(36).slice(2, 8);
+    const slug = `cards-${tag}`;
+
+    await ensureProfile(page);
+    await verifiedConnector(page, `${SAMPLE_APP_URL}/mcp?e2e=${tag}`, "할 일 카드", slug);
+    await page.screenshot({ path: test.info().outputPath("console-connectors.png") });
+
+    await page.locator(`[data-connector="${slug}"]`).getByRole("link", { name: "할 일 카드" }).click();
+    await expect(page).toHaveURL(`${SHELL_URL}/apps/store/connectors/${slug}`);
+    await expect(page.getByRole("list", { name: "도구" })).toContainText("list_cards");
+    await page.getByRole("button", { name: "조직에 설치" }).click();
+    await expect(page.getByText("이 조직에 설치했어요.")).toBeVisible();
+
+    await page.goto(`${SHELL_URL}/apps`);
+    await expect(page.locator(`[data-app="${slug}"]`)).toContainText("할 일 카드");
+    await page.request.delete(`${SHELL_URL}/api/apps/${slug}`);
+});
+
+test("콘솔의 사이드바는 내 앱 · 커넥터 · 개발자 프로필이고, 심사자에게는 심사가 더 선다", async ({ page }) =>
+{
+    await page.goto("/apps");
+
+    const nav = page.locator('[data-slot="sidebar"]');
+
+    await expect(nav.getByRole("link", { name: "내 앱" })).toBeVisible();
+    await expect(nav.getByRole("link", { name: "커넥터" })).toBeVisible();
+    await expect(nav.getByRole("link", { name: "개발자 프로필" })).toBeVisible();
+    await expect(nav.getByRole("link", { name: "심사" })).toBeVisible();
+});

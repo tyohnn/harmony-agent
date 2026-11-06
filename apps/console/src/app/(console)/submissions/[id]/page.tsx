@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 
-import { SubmissionScreen } from "../../_components/SubmissionScreen";
+import { SubmissionScreen } from "../../_screens/SubmissionScreen";
 
 export const metadata: Metadata = { title: "제출" };
 

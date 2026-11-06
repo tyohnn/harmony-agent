@@ -1,0 +1,48 @@
+/**
+ * 콘솔의 주소. 화면과 창구의 주소는 이 파일 한 곳에서 만든다.
+ *
+ * ⚠ 스토어의 화면(앱 상세 · 커넥터 상세)은 창(`apps/shell`)에 있다. 창의 주소는 `NEXT_PUBLIC_SHELL_URL`(기본 `http://localhost:3800`)이고
+ *    빌드할 때 읽힌다.
+ */
+const enc = encodeURIComponent;
+
+const SHELL = (process.env.NEXT_PUBLIC_SHELL_URL ?? "") === "" ? "http://localhost:3800" : (process.env.NEXT_PUBLIC_SHELL_URL ?? "");
+
+/** 로그인 뒤 돌아갈 곳. 이 콘솔 안의 경로만 받는다 */
+export const safeNext = (given: string | null | undefined): string =>
+    given !== null && given !== undefined && given.startsWith("/") && !given.startsWith("//") && !given.includes("\\") && !given.startsWith("/login") ? given : "/apps";
+
+export const paths = {
+    home: (): string => "/apps",
+    login: (next?: string): string => (next === undefined ? "/login" : `/login?next=${enc(next)}`),
+    noAccess: (): string => "/no-access",
+    authApi: (): string => "/api/auth",
+    loginApi: (): string => "/api/auth/login",
+    logoutApi: (): string => "/api/auth/logout",
+    meApi: (): string => "/api/me",
+
+    /** 내 앱(묶음 올리기와 판) */
+    apps: (): string => "/apps",
+    connectors: (): string => "/connectors",
+    profile: (): string => "/profile",
+    review: (): string => "/review",
+    submission: (id: string): string => `/submissions/${enc(id)}`,
+    submitVersion: (versionId: string): string => `/versions/${enc(versionId)}/submit`,
+
+    /** 창의 스토어 화면 */
+    storeApp: (slug: string): string => `${SHELL}/apps/store/${enc(slug)}`,
+    storeConnector: (slug: string): string => `${SHELL}/apps/store/connectors/${enc(slug)}`,
+    shell: (): string => SHELL,
+
+    publisherApi: (): string => "/api/dev/publisher",
+    devConnectorsApi: (): string => "/api/dev/connectors",
+    devConnectorVerifyApi: (id: string): string => `/api/dev/connectors/${enc(id)}/verify`,
+    devConnectorScanApi: (id: string): string => `/api/dev/connectors/${enc(id)}/scan`,
+    devAppsApi: (): string => "/api/dev/apps",
+    devVersionInstallApi: (id: string): string => `/api/dev/versions/${enc(id)}/install`,
+    devVersionChecksApi: (id: string): string => `/api/dev/versions/${enc(id)}/checks`,
+    devVersionSubmitApi: (id: string): string => `/api/dev/versions/${enc(id)}/submit`,
+    submissionApi: (id: string): string => `/api/submissions/${enc(id)}`,
+    submissionActionApi: (id: string, action: "withdraw" | "start" | "approve" | "reject" | "publish"): string => `/api/submissions/${enc(id)}/${action}`,
+    reviewApi: (): string => "/api/review",
+};

@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 
-import { DevScreen } from "./_components/DevScreen";
+import { ConnectorsScreen } from "../_screens/ConnectorsScreen";
 
-export const metadata: Metadata = { title: "개발자" };
+export const metadata: Metadata = { title: "커넥터" };
 
 export default function Page()
 {
-    return <DevScreen />;
+    return <ConnectorsScreen />;
 }

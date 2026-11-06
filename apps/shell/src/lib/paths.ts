@@ -1,5 +1,5 @@
 import type { ChannelScope, SpaceScope } from "@os-playground/agents";
-import { Blocks, Bot, Code, Cpu, Folder, LayoutDashboard, LayoutGrid, Layers, MessageSquare, Plus, Rocket, ShieldCheck, Users } from "@os-playground/ui/icons";
+import { Blocks, Bot, Code, Cpu, Folder, LayoutDashboard, LayoutGrid, Layers, MessageSquare, Plus, Rocket, Users } from "@os-playground/ui/icons";
 
 import { spaceParam } from "./drive";
 
@@ -15,7 +15,15 @@ const enc = encodeURIComponent;
 export const safeNext = (given: string | null | undefined): string =>
     given !== null && given !== undefined && given.startsWith("/") && !given.startsWith("//") && !given.includes("\\") && !given.startsWith("/login") ? given : "/sessions";
 
+/**
+ * 개발자 콘솔(`apps/console`)의 주소. 앱을 올리고 내고 심사하는 일은 콘솔로 옮겼다(7d). 빌드할 때 `NEXT_PUBLIC_CONSOLE_URL` 을 읽고
+ * 비면 로컬 개발의 콘솔(3830)이다.
+ */
+const CONSOLE = (process.env.NEXT_PUBLIC_CONSOLE_URL ?? "") === "" ? "http://localhost:3830" : (process.env.NEXT_PUBLIC_CONSOLE_URL ?? "");
+
 export const paths = {
+    /** 개발자 콘솔. 사이드바의 「개발자 콘솔」이 간다 */
+    console: (): string => CONSOLE,
     home: (): string => "/sessions",
     /** 로그인. 들어간 뒤 돌아갈 곳(`next`)은 이 창 안의 경로만 받는다(`safeNext`) */
     login: (next?: string): string => (next === undefined ? "/login" : `/login?next=${enc(next)}`),
@@ -59,17 +67,13 @@ export const paths = {
     /** 스토어의 커넥터 하나 */
     storeConnector: (slug: string): string => `/apps/store/connectors/${enc(slug)}`,
     /** 개발자: 프로필 · 내 커넥터 · 내 앱 */
-    dev: (): string => "/apps/dev",
     /** 스토어의 앱 하나 */
     storeApp: (slug: string): string => `/apps/store/${enc(slug)}`,
     /** 딥링크 「앱 열기」(ChatGPT 의 `?open_in_app`). 설치했으면 새 세션으로, 아니면 스토어로 간다 */
     openApp: (appId: string, prompt?: string): string => `/apps/open/${enc(appId)}${prompt === undefined ? "" : `?prompt=${enc(prompt)}`}`,
     /** 판 하나를 내는 화면 */
-    submitVersion: (versionId: string): string => `/apps/dev/versions/${enc(versionId)}/submit`,
     /** 제출 하나(개발자와 심사자가 함께 본다) */
-    submission: (id: string): string => `/apps/submissions/${enc(id)}`,
     /** 심사 대기열 */
-    review: (): string => "/apps/review",
     /** 조직의 받은편지함(앱의 알림 · 에이전트의 보고). 메뉴에는 아직 자리가 없다 */
     inbox: (): string => "/inbox",
     /** 조직 드라이브의 공용 공간 */
@@ -153,20 +157,9 @@ export const paths = {
     /** 설치한 앱에 API 키 넣기 */
     appKeyApi: (appId: string): string => `/api/apps/${enc(appId)}/key`,
     /** 부른 사람의 개발자 프로필 */
-    publisherApi: (): string => "/api/dev/publisher",
     /** 내 커넥터(`GET`)와 등록하기(`POST`), 도메인 확인 · 다시 스캔 */
-    devConnectorsApi: (): string => "/api/dev/connectors",
-    devConnectorVerifyApi: (id: string): string => `/api/dev/connectors/${enc(id)}/verify`,
-    devConnectorScanApi: (id: string): string => `/api/dev/connectors/${enc(id)}/scan`,
     /** 내 묶음(`GET`)과 ZIP 올리기(`POST`), 판 써 보기 · 검사 · 내기 */
-    devAppsApi: (): string => "/api/dev/apps",
-    devVersionInstallApi: (id: string): string => `/api/dev/versions/${enc(id)}/install`,
-    devVersionChecksApi: (id: string): string => `/api/dev/versions/${enc(id)}/checks`,
-    devVersionSubmitApi: (id: string): string => `/api/dev/versions/${enc(id)}/submit`,
     /** 제출 하나와 상태 옮기기 */
-    submissionApi: (id: string): string => `/api/submissions/${enc(id)}`,
-    submissionActionApi: (id: string, action: "withdraw" | "start" | "approve" | "reject" | "publish"): string => `/api/submissions/${enc(id)}/${action}`,
-    reviewApi: (): string => "/api/review",
     /** 스토어의 앱 탭과 앱 하나(`GET`) · 설치하기(`POST`) */
     storeAppsApi: (): string => "/api/store/apps",
     storeAppApi: (slug: string): string => `/api/store/apps/${enc(slug)}`,
@@ -266,8 +259,7 @@ export const navigation = {
     apps: [
         { label: "설치한 앱", href: paths.apps(), icon: Blocks, exact: true },
         { label: "스토어", href: paths.store(), icon: LayoutGrid },
-        { label: "개발자", href: paths.dev(), icon: Code },
-        { label: "심사", href: paths.review(), icon: ShieldCheck },
+        { label: "개발자 콘솔", href: paths.console(), icon: Code },
     ],
     drive: [{ label: "공용", href: paths.drive(), icon: Folder, exact: true }],
 } as const satisfies {
