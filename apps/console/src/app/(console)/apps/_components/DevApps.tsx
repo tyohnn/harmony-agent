@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Option, Schema } from "effect";
 
+import { StatusBadge } from "@os-playground/blocks/status-badge";
 import { Badge } from "@os-playground/ui/components/badge";
 import { Button } from "@os-playground/ui/components/button";
 import { Card } from "@os-playground/ui/components/card";
@@ -98,7 +99,7 @@ function VersionRow({ version, published, onChanged }: { readonly version: Versi
         <li data-version={version.read.version} className="flex flex-wrap items-center gap-2 border-t py-2 text-[length:var(--ui-text-sm)] first:border-t-0">
             <span className="font-medium">버전 {version.read.version}</span>
             <code className="text-[length:var(--ui-text-xs)] text-muted-foreground">{version.hash.slice(0, 8)}</code>
-            {status === undefined ? null : <Badge variant={status.tone}>{status.label}</Badge>}
+            {status === undefined ? null : <StatusBadge tone={status.tone} label={status.label} />}
             {published ? <Badge variant="secondary">스토어에 게시됨</Badge> : null}
             <span className="ml-auto flex gap-1">
                 <Button variant="ghost" size="sm" onClick={tryOut}>써 보기</Button>

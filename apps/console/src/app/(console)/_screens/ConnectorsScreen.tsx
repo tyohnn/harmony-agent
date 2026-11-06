@@ -8,7 +8,8 @@ import { ScreenFrame } from "@/components/screen/ScreenFrame";
 import { paths } from "@/lib/paths";
 import { json, read, send } from "@/lib/request";
 import { DevConnectorRow, issueText, PublisherView } from "@/lib/store";
-import { Badge } from "@os-playground/ui/components/badge";
+import { StatusBadge } from "@os-playground/blocks/status-badge";
+import type { Tone } from "@os-playground/blocks/tone";
 import { Button } from "@os-playground/ui/components/button";
 import { Card } from "@os-playground/ui/components/card";
 import { Field, FieldDescription, FieldLabel } from "@os-playground/ui/components/field";
@@ -23,10 +24,10 @@ import { Input } from "@os-playground/ui/components/input";
  */
 const Registered = Schema.Struct({ connector: Schema.Struct({ id: Schema.String }) });
 
-const STATUS: Readonly<Record<DevConnectorRow["connector"]["status"], { readonly label: string; readonly tone: "secondary" | "outline" | "destructive" }>> = {
-    verified: { label: "도메인 확인됨", tone: "secondary" },
-    registered: { label: "도메인 확인 전", tone: "outline" },
-    broken: { label: "닿지 않음", tone: "destructive" },
+const STATUS: Readonly<Record<DevConnectorRow["connector"]["status"], { readonly label: string; readonly tone: Tone }>> = {
+    verified: { label: "도메인 확인됨", tone: "success" },
+    registered: { label: "도메인 확인 전", tone: "neutral" },
+    broken: { label: "닿지 않음", tone: "danger" },
 };
 
 function RegisterForm({ onRegistered }: { readonly onRegistered: () => void })
@@ -107,7 +108,7 @@ function ConnectorRow({ row, onChanged }: { readonly row: DevConnectorRow; reado
                 <span className="flex flex-wrap items-center gap-2">
                     <Link href={paths.storeConnector(row.connector.slug)} className="font-medium underline-offset-4 hover:underline">{row.connector.name}</Link>
                     <code className="text-[length:var(--ui-text-xs)] text-muted-foreground">{row.connector.slug}</code>
-                    <Badge variant={status.tone}>{status.label}</Badge>
+                    <StatusBadge tone={status.tone} label={status.label} />
                     <span className="ml-auto flex gap-1">
                         <Button variant="ghost" size="sm" disabled={busy} onClick={() => act(paths.devConnectorScanApi(row.connector.id), "다시 검사했어요.")}>다시 검사</Button>
                         {row.connector.status === "verified" ? null : <Button variant="outline" size="sm" disabled={busy} onClick={() => act(paths.devConnectorVerifyApi(row.connector.id), "도메인을 확인했어요.")}>도메인 확인</Button>}

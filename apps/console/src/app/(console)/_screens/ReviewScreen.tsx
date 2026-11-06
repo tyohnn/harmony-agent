@@ -4,8 +4,8 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Schema } from "effect";
 
+import { StatusBadge } from "@os-playground/blocks/status-badge";
 import { EmptyState } from "@os-playground/blocks/empty-state";
-import { Badge } from "@os-playground/ui/components/badge";
 import { Card } from "@os-playground/ui/components/card";
 import { ShieldCheck } from "@os-playground/ui/icons";
 
@@ -53,7 +53,7 @@ export function ReviewScreen()
                                             <Card className="flex-row items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/50">
                                                 <span className="font-medium">{row.version.read.displayName}</span>
                                                 <span className="text-[length:var(--ui-text-sm)] text-muted-foreground">버전 {row.version.read.version} · {row.publisherName ?? "개발자"}</span>
-                                                <Badge className="ml-auto" variant={SUBMISSION_STATUS[row.submission.status].tone}>{SUBMISSION_STATUS[row.submission.status].label}</Badge>
+                                                <StatusBadge className="ml-auto" tone={SUBMISSION_STATUS[row.submission.status].tone} label={SUBMISSION_STATUS[row.submission.status].label} />
                                             </Card>
                                         </Link>
                                     </li>

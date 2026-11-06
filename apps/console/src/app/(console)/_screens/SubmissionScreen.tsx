@@ -15,6 +15,7 @@ import {
     AlertDialogTitle,
     AlertDialogTrigger,
 } from "@os-playground/ui/components/alert-dialog";
+import { StatusBadge } from "@os-playground/blocks/status-badge";
 import { Badge } from "@os-playground/ui/components/badge";
 import { Button } from "@os-playground/ui/components/button";
 import { Card } from "@os-playground/ui/components/card";
@@ -100,7 +101,7 @@ export function SubmissionScreen({ params }: { readonly params: Promise<{ id: st
     return (
         <ScreenFrame title={`${version.read.displayName} ${version.read.version}`}>
             <div className="-mt-3 flex flex-wrap items-center gap-2 text-[length:var(--ui-text-sm)] text-muted-foreground">
-                <Badge variant={status.tone} data-slot="submission-status">{status.label}</Badge>
+                <span data-slot="submission-status"><StatusBadge tone={status.tone} label={status.label} /></span>
                 <span>{view.publisherName ?? "개발자"}</span>
                 <span aria-hidden>·</span>
                 <code>{version.read.appId}</code>

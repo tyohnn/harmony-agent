@@ -4,6 +4,7 @@ import { use, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
+import { StatusBadge } from "@os-playground/blocks/status-badge";
 import { EmptyState } from "@os-playground/blocks/empty-state";
 import {
     AlertDialog,
@@ -22,7 +23,7 @@ import { Field, FieldDescription, FieldLabel } from "@os-playground/ui/component
 import { Textarea } from "@os-playground/ui/components/textarea";
 
 import { ScreenFrame } from "@/components/screen/ScreenFrame";
-import { addSkillVersion, archiveSkill, decideSkillVersion, skillDetail, type SkillDetail, type SkillVersionRow } from "@/lib/attachApi";
+import { addSkillVersion, archiveSkill, decideSkillVersion, skillDetail, type SkillDetail } from "@/lib/attachApi";
 import { paths } from "@/lib/paths";
 
 /**
@@ -31,8 +32,11 @@ import { paths } from "@/lib/paths";
  * ⚠ 사람이 올린 판은 곧바로 서고 에이전트가 올린 판은 제안이다. 제안을 정하는 일은 스킬을 만든 사람과 조직 소유자만 한다. 다른 사람이 누르면 까닭이 뜬다.
  * ⚠ 보관하면 붙인 곳에서 모두 떨어지고 새 판도 받지 않는다. 이름은 다시 쓸 수 없다.
  */
-const statusLabel = (version: SkillVersionRow): string =>
-    version.status === "approved" ? "승인" : version.status === "proposed" ? "제안" : "거절";
+const STATUS = {
+    approved: { label: "승인", tone: "success" },
+    proposed: { label: "제안", tone: "info" },
+    rejected: { label: "거절", tone: "danger" },
+} as const;
 
 export function SkillScreen({ params }: { readonly params: Promise<{ id: string }> })
 {
@@ -108,7 +112,7 @@ export function SkillScreen({ params }: { readonly params: Promise<{ id: string 
                         <Card className="gap-2 px-4 py-3">
                             <div className="flex flex-wrap items-center gap-2">
                                 <span className="font-medium">{`v${version.version}`}</span>
-                                <Badge variant={version.status === "approved" ? "outline" : "secondary"}>{statusLabel(version)}</Badge>
+                                <StatusBadge tone={STATUS[version.status].tone} label={STATUS[version.status].label} />
                                 {version.version === detail.current ? <Badge>지금 버전</Badge> : null}
                                 <span className="text-[length:var(--ui-text-sm)] text-muted-foreground">{version.authoredBy.name}{version.authoredBy.type === "instance" ? " (에이전트)" : ""} · {version.description}</span>
                                 {version.status === "proposed" && !detail.archived
