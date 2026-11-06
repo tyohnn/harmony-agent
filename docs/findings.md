@@ -505,7 +505,7 @@ MCP 서버에 붙여 보지는 않았고, 본보기 앱이 문서의 모양대�
 | `Authorization: Bearer` 를 모든 요청에 싣고, 주소에 싣지 않는다(MUST) | 화면 길은 SDK 의 `authProvider`, 모델 길은 `mcpServers` 의 `headers` 로 싣는다 | 문서(「Access Token Usage」) |
 | 그 MCP 서버의 인가 서버가 준 토큰만 보낸다(MUST NOT 다른 토큰) | 금고의 `resource` 가 앱 서버 주소를 덮을 때만 보낸다. 주소가 바뀌면 보내지 않고 「다시 연결」이다 | 문서 |
 | 갱신 토큰을 전송 · 저장에서 비밀로 둔다(MUST). 갱신 토큰을 기대하지 않는다 | AES-256-GCM 으로 봉인해 장부에 둔다. 갱신 토큰이 없으면 끝날 때까지 쓰고 「다시 연결(expired)」이다 | 문서(「Refresh Tokens」 · 「Token Theft」) |
-| 403 `insufficient_scope` 면 받은 범위와 도전의 범위를 합쳐 다시 인가하고(SHOULD), 다시 시도에 한도를 둔다 | 합친 범위를 `required_scope` 에 적고 「다시 연결(scope)」로 둔다. 사람이 「다시 연결하기」를 눌러야 다시 인가한다(자동으로 되풀이하지 않는다) | 문서(「Step-Up Authorization Flow」) |
+| 403 `insufficient_scope` 면 받은 범위와 도전의 범위를 합쳐 다시 인가하고(SHOULD), 다시 시도에 한도를 둔다 | 합친 범위를 `required_scope` 에 적고 「다시 연결(scope)」로 둔다. 사람이 「다시 연결하기」를 눌러야 다시 인가한다(자동으로 되풀이하지 않는다). 2026-11-06 에 바꿨다: 연결은 그대로 두고 그 도구만 막으며, 「권한 더 받기」가 받은 범위와 모자란 범위를 합쳐 다시 인가한다(아래 「범위가 모자란 도구만 막기」) | 문서(「Step-Up Authorization Flow」) |
 | 401 이면 토큰을 다시 얻는다 | 한 번 갱신해 다시 부르고, 그래도 401 이거나 갱신이 `invalid_grant` 면 「다시 연결(revoked)」 | 문서 · SDK 2.x 의 `AuthProvider.onUnauthorized` |
 
 ### 2026-07-28 과 SDK
@@ -853,7 +853,7 @@ REST 를 흉내 낸 `fetch` 로만 쟀습니다. 문서는 2026-11-05 에 읽었
 | MCP Apps 명세에 해당하는 칸 | 초안에 주소 이동 · 앱에서 열기 · 되돌아올 곳의 메시지가 없다. `ui/open-link` 의 칸은 `url` 하나다. `ui.csp` 에도 되돌아올 곳은 없다 | 문서(`ext-apps` 의 `specification/draft/apps.mdx`) |
 | iframe 의 `pushState` 와 뒤로 가기 | 프록시가 `document.write` 로 넣은 문서에서 `pushState` 한 뒤 `history.go(-1)` 하면 같은 문서 안의 이동이 아니라 첫 항목을 다시 연다. 첫 항목을 `replaceState` 로 고쳐도 `about:blank` 대신 프록시 주소를 다시 열 뿐이다. 그래서 흉내가 기록을 들고 창이 제 기록에 비춘다. 창의 `history.back()` 과 머리의 「뒤로」가 화면을 되돌린다 | Chromium 에서 직접 잰 것 · e2e |
 | `noopener` 로 연 새 탭 | Playwright 가 `popup` 으로 받는다. 화면 안의 누름이 부모 창까지 사용자 활성화를 건네 새 탭이 막히지 않는다 | e2e(Chromium) |
-| 모델이 부른 앱 도구의 오류 결과와 `_meta` | 클로드 코드는 오류 결과의 `_meta`(`mcp/www_authenticate` · `io.modelcontextprotocol/serverInfo`)를 SDK 메시지의 `tool_use_result` 에 남긴다. 그때 `content` 는 블록이 아니라 「Error: 」를 붙인 글 하나다. user 메시지의 `tool_result` 블록에는 글과 `is_error` 만 있다. 커널이 그 도전으로 금고의 줄을 「다시 연결(scope)」로 적었다 | 녹취(`20261106-015200`, Haiku · 낮음 $0.0028) · 테스트(`chatgpt-tools.test.ts`) |
+| 모델이 부른 앱 도구의 오류 결과와 `_meta` | 클로드 코드는 오류 결과의 `_meta`(`mcp/www_authenticate` · `io.modelcontextprotocol/serverInfo`)를 SDK 메시지의 `tool_use_result` 에 남긴다. 그때 `content` 는 블록이 아니라 「Error: 」를 붙인 글 하나다. user 메시지의 `tool_result` 블록에는 글과 `is_error` 만 있다. 커널이 그 도전으로 금고의 줄을 「다시 연결(scope)」로 적었다. 2026-11-06 부터는 연결을 그대로 두고 그 도구(`clear_done_cards`)만 막는다 | 녹취(`20261106-015200`, Haiku · 낮음 $0.0028) · 테스트(`chatgpt-tools.test.ts`) |
 | 오류 결과의 훅 | PostToolUse 는 오지 않고 PostToolUseFailure 가 `error`(글)만 싣는다. PostToolBatch 의 `tool_response` 도 글이다. 훅으로는 `_meta` 를 읽지 못한다 | 녹취 · SDK 타입(`PostToolUseFailureHookInput`) |
 | 모델 길의 요청 `_meta` | 클로드 코드가 `tools/call` 의 `_meta` 를 제 것(`claudecode/toolUseId` 등)으로만 짓는다. SDK 의 `McpHttpServerConfig` 에는 `_meta` 칸이 없고 `updatedInput` 은 `arguments` 만 바꾼다 | SDK 타입 · CLI 바이너리 |
 
@@ -862,12 +862,34 @@ REST 를 흉내 낸 `fetch` 로만 쟀습니다. 문서는 2026-11-05 에 읽었
 | 무엇 | 까닭 |
 |---|---|
 | 모델이 부른 도구에 힌트(`openai/subject` 등) 싣기 | 클로드 코드가 앱 서버를 바로 부르고 요청의 `_meta` 를 제 것으로만 짓는다. SDK 의 `mcpServers` · 훅의 `updatedInput` 에는 `_meta` 를 더할 자리가 없다(위 표). `openai/locale` 과 같은 사정이다 |
-| 도구 결과의 도전으로 열린 연결의 단계 올리기를 사람 없이 하기 | 7b-2 처럼 「다시 연결」로 두고 사람이 맺는다. 화면 안에서는 연결하지 않고 맺는 자리로 가는 길만 세운다 |
+| 도구 결과의 도전으로 열린 연결의 단계 올리기를 사람 없이 하기 | 그 도구만 막고 사람이 「권한 더 받기」로 맺는다(2026-11-06). 화면 안에서는 연결하지 않고 맺는 자리로 가는 길만 세운다 |
 | `uploadFile({ library })` · `selectFiles` 의 보관함 | 보관함이 세션의 첨부라 그대로 둔다 |
 | `sendFollowUpMessage({ scrollToBottom })` | 대화는 늘 끝으로 내려간다 |
 | `safeArea` | 데스크톱이라 0 그대로다 |
 | 결제(Instant Checkout) · `ui/download-file` | 레퍼런스 밖이거나 이번 범위 밖이다 |
 | 실물 녹취 | 모델 길의 도전 하나만 떴다(`20261106-015200`). 화면 길은 e2e 가, `disallowedTools` 는 커널 테스트가 잰다 |
+
+## 범위가 모자란 도구만 막기(2026-11-06)
+
+사람의 결정으로 403 `insufficient_scope` 의 처리를 바꿨습니다. 결정은 `docs/decisions/2026-11-05-원격-앱의-OAuth-와-자격-증명-금고와-MCP-2026-07-28.md` 의
+「다시 정한 것」에 있습니다. 실물 모델은 부르지 않았고, 모델 길은 녹취 `20261106-015200` 을 실물 차례의 앱에 다시 넣어 쟀습니다.
+
+| 무엇 | 본 것 | 근거 |
+|---|---|---|
+| 범위가 모자라도 연결은 연결됨이다 | 전송의 403 과 도구 결과의 도전이 같은 처리기(`settleChallenge`)를 지나 모자란 범위를 적고 그 도구만 막는다. 같은 연결의 다른 도구는 그대로 불린다 | 테스트(`connect.test.ts` · `chatgpt-tools.test.ts`) · e2e(`app-oauth.spec.ts`) |
+| 범위를 적은 도구와 적지 않은 도구 | 적은 도구(`complete_card`: `oauth2 cards.write`)는 받은 범위로 셈해 앱에 보내지 않는다. 적지 않은 도구(`export_cards` · `clear_done_cards`)는 403 을 받은 뒤 이름으로 막고, 다시 불러도 앱에 닿지 않는다 | 테스트 · e2e |
+| 모델 길 | 녹취의 도전을 넣으면 줄은 연결됨이고, 다음 차례는 앱을 그대로 넘기며 그 도구만 `disallowedTools` 로 뺀다 | 녹취 · 테스트 |
+| SDK 2.x 의 403 | `callTool` 이 `InsufficientScopeError`(`requiredScope` 에 도전의 범위)를 던진다. 커널은 도구 호출에서 그 오류를 받아 도구 이름과 함께 적는다 | 테스트 · SDK 소스 |
+| 권한 더 받기 | 시험용 인가 서버의 「보기만 허락」으로 `cards.read` 만 받은 뒤, 「권한 더 받기」가 `cards.read cards.write` 를 함께 청하고, 허용하면 막힌 도구가 다시 불린다 | e2e |
+| 지난 줄 | `required_scope` 의 받은 범위와의 차이가 `missing_scope` 로 옮겨지고 「다시 연결(scope)」 줄이 연결됨이 된다 | 로컬 Postgres 16 에서 마이그레이션을 손으로 돌려 확인 · 테스트(`file-store.test.ts`) |
+
+### 하지 않은 것
+
+| 무엇 | 까닭 |
+|---|---|
+| 막힌 도구를 화면에 하나씩 보이기 | 연결 화면은 한 줄(「권한이 더 있어야 쓸 수 있는 기능이 있어요.」)과 「권한 더 받기」만 세운다. 도구 이름은 사람이 부르는 이름이 아니어서 화면에 싣지 않는다 |
+| 화면 아래에서 바로 다시 인가하기 | 「화면 안에서는 연결하지 않는다」를 지켜 맺는 자리로 가는 길(「권한 더 받기」)만 세운다. 두 번 누르게 되는 것은 감수했다 |
+| 모델 길에서 전송의 403 을 도구 이름과 함께 받기 | 클로드 코드가 앱 서버를 바로 부르고 HTTP 403 은 커널에 오지 않는다. 도구 결과의 도전만 읽는다 |
 
 ## 더 받아야 할 화면 사진
 

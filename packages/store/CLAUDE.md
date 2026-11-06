@@ -15,7 +15,7 @@
 | `postgres-instances.ts` | 배포의 질의: 고용 · 상태 · 실행 기록 · 웹훅 비밀. 같은 예약 시각과 같은 웹훅 사건 번호는 부분 유일 색인이 한 번만 받는다 |
 | `postgres-app-subscriptions.ts` | 앱 이벤트 구독(8b). 앱 하나 · 배포 하나에 하나라서 다시 세우면 유일 제약에 걸려 번호를 두고 칸만 바꾼다 |
 | `postgres-app-access.ts` | 앱의 동의 · 앱이 한 일(덧붙이기만 한다) · 받은편지함 · 앱의 다시 깨우기(9단계). 다시 깨우기는 `status = 'pending'` 인 행만 끝내 깨우는 쪽이 둘이어도 하나만 받는다 · 동의의 대화 공유(`share_conversations`, `20261106000500`) |
-| `postgres-app-credentials.ts` | 앱의 자격 증명 금고(7b-2). (테넌트, 앱, 주인)이 기본 키이고(`20261105990000`, 지난 줄은 `org`), 봉인한 글은 받은 그대로 적고 돌려준다. 잠금은 트랜잭션 하나의 advisory lock(`hashtextextended`, `lock_timeout` 15초)이라 함수가 여럿이어도 하나씩 들인다 · 종류(`kind`, 7c-1, 에이전트 계정 `agent` 와 주인 `agent:` 는 `20261106000800`) |
+| `postgres-app-credentials.ts` | 앱의 자격 증명 금고(7b-2). (테넌트, 앱, 주인)이 기본 키이고(`20261105990000`, 지난 줄은 `org`), 봉인한 글은 받은 그대로 적고 돌려준다. 잠금은 트랜잭션 하나의 advisory lock(`hashtextextended`, `lock_timeout` 15초)이라 함수가 여럿이어도 하나씩 들인다 · 종류(`kind`, 7c-1, 에이전트 계정 `agent` 와 주인 `agent:` 는 `20261106000800`) · 모자란 범위와 막힌 도구(`missing_scope` · `blocked_tools` jsonb, `20261106000900`, 읽을 때 모양을 확인한다) |
 | `postgres-app-installations.ts` | 설치한 앱(`os.app_installation`, `20261105900300`). (테넌트, 앱)이 기본 키이고 매니페스트는 jsonb 그대로다. 다시 설치하면 처음 설치한 때를 둔다 · 출처(`source`, 7c)도 jsonb 그대로다 |
 | `postgres-marketplace.ts` · `postgres-app-store.ts` | 앱 스토어의 전역 표(7c, `20261106000000` · `20261106000100` · `20261106000200` · `20261106000300` · `20261106000400`): 프로필 · 커넥터(정준 주소 `url_key` · 슬러그가 유일 · 로고 경로) · 스캔 · 묶음 · 판((묶음, 해시)가 유일 · 로고) · 제출 · 심사의 사건 · 목록(보일 도구). tenant_id 가 없고, 유일 제약에 걸리면 던지지 않고 메모리 장부와 같은 까닭으로 답한다 |
 | `postgres-app-evals.ts` | 평가 케이스와 평가 실행(7d-4, `20261106000600`). 묶음의 것이고 전역 표다. 실행의 결과는 jsonb 그대로 둔다 |

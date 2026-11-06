@@ -67,14 +67,14 @@ Agent SDK 어댑터입니다. 실물 세션과 녹취 재생이 같은 사건(`@
 | `scheduler.ts` | 시계. 서버 안의 30초 시계(`startScheduler`, 로컬)와 배포한 서버의 창구가 부르는 시계 한 번(`tickClock`: 배포의 일정, 이번에 잡은 실행의 수를 돌려준다). 채널은 시계로 깨우지 않는다 |
 | `hooks.ts` | 들어오는 웹훅의 Standard Webhooks 서명(`whsec_` 비밀 · `v1,` HMAC-SHA256 · 5분 · 시간이 일정한 견주기) |
 | `outbound.ts` | 밖으로 알리는 배포 사건의 갈고리(`onDeploymentEvent`). 보내는 일은 듣는 쪽이 한다 |
-| `apps.ts` | 조직마다 설치한 앱(장부의 설치한 앱 표, 지난 파일 `.sessions/apps*.json` 은 파일 · Postgres 장부에서 처음 읽을 때 옮기고 `.imported` 를 붙인다)과 그 앱의 MCP 서버. 도구 목록 · 화면 틀 읽기(목록의 `_meta` 와 합친다) · 화면이 부른 도구 넘기기. 인증에서 막히면 `auth-required` · `needs-reconnect` · `insufficient-scope` 로 답한다 |
-| `mcp-client.ts` | 앱 서버의 MCP 클라이언트(SDK 2.x). 2026-07-28 을 먼저 묻고 옛 서버에는 `initialize` 로 돌아가며, 금고의 토큰을 싣고 401 이면 한 번 갱신하고 403 이면 단계 올리기를 적는다. SDK 가 버리는 능력을 원래 모양으로 읽는다 |
+| `apps.ts` | 조직마다 설치한 앱(장부의 설치한 앱 표, 지난 파일 `.sessions/apps*.json` 은 파일 · Postgres 장부에서 처음 읽을 때 옮기고 `.imported` 를 붙인다)과 그 앱의 MCP 서버. 도구 목록 · 화면 틀 읽기(목록의 `_meta` 와 합친다) · 화면이 부른 도구 넘기기. 인증에서 막히면 `auth-required` · `needs-reconnect` · `insufficient-scope` 로 답한다. 화면이 부른 도구는 범위가 모자라거나 막혔으면 앱에 보내지 않는다 |
+| `mcp-client.ts` | 앱 서버의 MCP 클라이언트(SDK 2.x). 2026-07-28 을 먼저 묻고 옛 서버에는 `initialize` 로 돌아가며, 금고의 토큰을 싣고 401 이면 한 번 갱신하고 403 이면 모자란 범위를 적는다(도구 호출의 403 은 `scopeChallengeOf` 로 그 도구의 이름과 함께). SDK 가 버리는 능력을 원래 모양으로 읽는다 |
 | `vault.ts` | 자격 증명 금고의 봉인(AES-256-GCM, `KERNEL_VAULT_KEY`, 문맥에 묶임). 풀 때는 글의 열쇠 표지로 지금 열쇠와 앞선 열쇠들(`KERNEL_VAULT_KEY_PREVIOUS`, 쉼표로 여럿)에서 고르고, 봉인은 늘 지금 열쇠다. 열쇠가 없으면 개발에서만 `.sessions/vault.key` 를 만들고 프로덕션에서는 금고를 닫는다 |
 | `vault-rotation.ts` | 열쇠 돌리기의 마지막 걸음(`resealVault`): 모든 조직의 자격 증명 줄을 줄마다 잠그고 지금 열쇠로 다시 봉인한다. 지금 열쇠는 `KERNEL_VAULT_KEY` 로만 받고, 줄의 수와 열쇠 표지만 돌려준다. `scripts/reseal-vault.mjs` 가 부른다 |
 | `app-auth/discovery.ts` · `http.ts` | OAuth 발견(401 도전 → 보호 자원 → 인가 서버 메타데이터)과 인가 서버를 부르는 자리 |
 | `app-auth/connect.ts` | 연결하기(`startAppConnect`: 주인을 받아 맺을 수 있는 사람인지 보고, 발견 · 등록 · PKCE · 사람의 줄이면 `openid` · 흐름을 금고에 봉인) · 콜백(`finishAppConnect`: state 가 맞는 주인의 흐름을 찾아 다시 판정하고 `sub` 를 적는다) · 연결 끊기(주인 하나 · 앱을 지울 때 모두) · 화면의 연결 상태 · CIMD 문서. 두드림이 401 이 아니어도 도구가 `oauth2` 를 적었으면 잘 알려진 주소로 발견하고, 연결한 계정은 `openai/profile` 도구로 읽는다(`connectedAccount`) |
-| `app-auth/credentials.ts` | 금고의 토큰 쓰기(`bearerFor`): 부름의 금고 줄에 없는 앱은 연결하지 않은 것으로 답하기 · 이 부름의 주인(`callHolder`)과 쓸 줄(`activeCredential`: 배포의 부름이면 에이전트 계정 → 주인 → 조직 공개, DM 은 에이전트 계정을 보지 않는다) · 에이전트 계정의 줄은 `agents.ts` 로 · 풀기 · 끝나 가면 장부의 잠금 안에서 다시 읽고 갱신하기 · 거절되면 「다시 연결」 · 주소가 바뀌면 보내지 않기 · 더 필요한 범위 적기 |
-| `app-auth/challenge.ts` | Bearer 도전의 처리기 하나(`settleChallenge`): 전송의 401 · 403 과 도구 결과의 `mcp/www_authenticate` 가 함께 지나 이 부름이 실은 줄에 「다시 연결」 · 더 필요한 범위를 적는다. 도구를 고를 때 보는 지금 연결(`toolConnection`) |
+| `app-auth/credentials.ts` | 금고의 토큰 쓰기(`bearerFor`): 부름의 금고 줄에 없는 앱은 연결하지 않은 것으로 답하기 · 이 부름의 주인(`callHolder`)과 쓸 줄(`activeCredential`: 배포의 부름이면 에이전트 계정 → 주인 → 조직 공개, DM 은 에이전트 계정을 보지 않는다) · 에이전트 계정의 줄은 `agents.ts` 로 · 풀기 · 끝나 가면 장부의 잠금 안에서 다시 읽고 갱신하기 · 거절되면 「다시 연결」 · 주소가 바뀌면 보내지 않기 · 모자란 범위와 막힌 도구 적기(`noteScopeShortfall`, 연결은 그대로, 에이전트 계정의 줄에는 적지 않는다) · 다시 인가하면 모자람 지우기(`storeTokens`, 갱신은 막힌 도구를 풀지 않는다) |
+| `app-auth/challenge.ts` | Bearer 도전의 처리기 하나(`settleChallenge`): 전송의 401 · 403 과 도구 결과의 `mcp/www_authenticate` 가 함께 지나 이 부름이 실은 줄에 적는다. `insufficient_scope` 는 연결을 그대로 두고 모자란 범위와 그 도구를, 그 밖은 줄 전체를 「다시 연결」로. 도구를 고를 때 보는 지금 연결(`toolConnection`: 받은 범위 · 막힌 도구) |
 | `app-auth/connections.ts` | 연결을 모아 보는 자리(`connectionsFor`: 내 연결 · 채널의 연결, 내 연결의 앱 줄에는 조직 소유자에게만 배포마다의 에이전트 계정)와 대화 안의 앱 화면이 보일 연결(`sessionConnection`: 그 세션이 싣는 줄의 상태와 맺는 자리). 전송이 열려도 도구가 `oauth2` 를 적었으면 지켜지는 앱이다 |
 | `app-auth/agents.ts` | 배포의 에이전트 계정(2026-11-06): 등록(`registerAgent`: 조직 소유자가 내 연결의 토큰을 처음 접근 토큰으로 실어 이름과 `jwks_uri` 만 보낸다, RFC 7591) · 토큰(`agentBearer`: 우리 열쇠로 서명한 증서로 `client_credentials`, 갱신 없이 잠금 안에서 다시 서명, 거절되면 「다시 등록」) · 권한 확인(`checkAgentAccount`) · 거두기(`unregisterAgent` · 보관과 앱 지우기의 `forgetAgentAccounts`, RFC 7592) · 내 연결에 보일 상태(`agentAccounts`) · 소유자가 연결할 때 함께 청할 등록 범위(`agentScopeFor`) |
 | `assertion-keys.ts` | 에이전트 증서의 서명 열쇠(ES256, `KERNEL_ASSERTION_KEY` · `_PREVIOUS`, 개발에서는 `.sessions/assertion.key`, 프로덕션은 꼭 넣는다)와 JWKS(`publicJwks`) · 서명(`signJwt`) |
@@ -85,7 +85,7 @@ Agent SDK 어댑터입니다. 실물 세션과 녹취 재생이 같은 사건(`@
 | `widget-sandbox.ts` | 화면의 샌드박스 프록시 주소. 서버가 CSP · 부모 · allow 를 서명하고, 프록시 라우트가 토큰과 Host 를 확인한다(`WIDGET_SANDBOX_ORIGIN`) |
 | `app-events.ts` | 앱의 MCP Events 구독(8b). `events/list` · `events/subscribe` · `events/unsubscribe` 를 JSON-RPC 그대로 보낸다. 배포 화면의 고르기(`appEventChoices`) · 구독(`subscribeAppEvents`) · 끊기 · 앱을 지울 때 끊기(`removeApp`) |
 | `app-event-inbox.ts` | 앱 이벤트의 콜백(`receiveAppEvent`). 구독의 비밀로 서명을 확인하고, 확인 요청에는 challenge 를 돌려주며, 사건은 `wakeByEvent` 로 배포를 깨운다 |
-| `app-turn.ts` | 실물 차례의 앱. 앱 서버를 SDK 에 넘기고(묻지 않는 도구는 `readOnlyHint` 인 것만, 지켜지는 앱은 금고의 토큰을 `Authorization` 머리로, 연결하지 않은 앱은 넘기지 않는다), 도구 결과 메시지의 `tool_use_result` 로 `app.widget` 을 내며, 화면이 붙인 문맥과 화면 상태의 `modelContent` 를 모델 입력 앞에 붙이고 `imageIds` 는 이 세션의 그림 파일로 찾아 그림으로 보낸다(`widgetImages`). 화면만 부르는 도구(`ui.visibility` · `openai/visibility: "private"`)와 `securitySchemes` 로 보아 지금 부를 수 없는 도구는 `disallowedTools` 로 모델에게서 빼고, 오류 결과의 `mcp/www_authenticate` 는 `settleChallenge` 로 넘긴다. 훅에서 파일 칸을 고치고(PreToolUse) 화면의 설명을 덧붙인다(PostToolUse) · 스토어의 목록이 보류한 도구도 `disallowedTools` 로 막는다(7c-4) |
+| `app-turn.ts` | 실물 차례의 앱. 앱 서버를 SDK 에 넘기고(묻지 않는 도구는 `readOnlyHint` 인 것만, 지켜지는 앱은 금고의 토큰을 `Authorization` 머리로, 연결하지 않은 앱은 넘기지 않는다), 도구 결과 메시지의 `tool_use_result` 로 `app.widget` 을 내며, 화면이 붙인 문맥과 화면 상태의 `modelContent` 를 모델 입력 앞에 붙이고 `imageIds` 는 이 세션의 그림 파일로 찾아 그림으로 보낸다(`widgetImages`). 화면만 부르는 도구(`ui.visibility` · `openai/visibility: "private"`)와 `securitySchemes` 로 보아 지금 부를 수 없는 도구 · 403 을 받아 막힌 도구는 `disallowedTools` 로 모델에게서 빼고(앱은 그대로 넘긴다), 오류 결과의 `mcp/www_authenticate` 는 그 도구의 이름과 함께 `settleChallenge` 로 넘긴다. 훅에서 파일 칸을 고치고(PreToolUse) 화면의 설명을 덧붙인다(PostToolUse) · 스토어의 목록이 보류한 도구도 `disallowedTools` 로 막는다(7c-4) |
 | `grants.ts` | 앱 하나 · 세션 하나에 쓰이는 열쇠(토큰 · 읽기 API 주소 · 앱 API 의 뿌리 `apiUrl`)와 읽기 API(`appMessages`). 범위는 앱이 지금 가진 권한이 정하고, 읽을 때마다 앱이 한 일로 남긴다 |
 | `app-consent.ts` | 설치할 때의 동의(9단계): 동의와 함께 설치(`installWithConsent`) · 동의 고치기(`setAppGrant`) · 동의 화면(`appConsent`) · 앱이 지금 가진 권한(`grantedPermissions` · `withGrants`) · 개발자에게 대화 공유(`shareConversations`, 7d-3) · 앱이 한 일 남기기(`auditAppCall` · 화면의 도구 `auditWidgetTool`)와 읽기(`appCalls`) |
 | `app-api.ts` | 앱이 열쇠로 부르는 API(9단계): 메모리(`appMemory` · `appMemoryWrite`) · 드라이브(`appDriveSpaces` · `appDriveList` · `appDriveRead` · `appDriveWrite`) · 알림(`appNotify`) · 다시 깨우기(`appSchedule`). 앱 → 열쇠 → 세션 → 동의 → 배포 차례로 판정하고 부름마다 앱이 한 일로 남긴다 |
@@ -186,6 +186,9 @@ Agent SDK 어댑터입니다. 실물 세션과 녹취 재생이 같은 사건(`@
 - ⚠ **커넥터 · 프로필 · 묶음 · 판 · 제출 · 목록은 전역 표다.** 설치 · 동의 · 금고는 부른 조직의 표에 둔다. 누가 무엇을 고치는지는 커널이 판정하고
   (`ownsConnector` · `isReviewer` · 제출의 `move`), 스토어는 묶음을 사람 손으로 게시하기 전에는 다른 조직에 보이지 않는다
   (`docs/decisions/2026-11-05-앱-스토어는-커넥터-등록부와-ZIP-묶음과-개발자-프로필로-선다.md`).
+- ⚠ **범위가 모자라면 그 도구만 막는다**(2026-11-06). 403 `insufficient_scope` 는 줄을 「다시 연결」로 적지 않고 모자란 범위 · 막힌 도구를 적는다. 줄 전체를
+  「다시 연결」로 두는 것은 토큰이 무효(`invalid_token`)이거나 갱신이 거절(`invalid_grant`)됐을 때뿐이다. 범위는 사람이 「권한 더 받기」로 늘리고, 커널은 인가 흐름을 열지 않는다
+  (`docs/decisions/2026-11-05-원격-앱의-OAuth-와-자격-증명-금고와-MCP-2026-07-28.md` 「다시 정한 것」).
 - ⚠ **앱의 토큰은 그 대화의 청중이 정한 주인의 줄에서 꺼낸다.** DM 은 그 사람, 비공개 채널은 그 채널, 나머지는 조직 공개 줄이고, 주인의 줄이 없으면 조직
   공개 줄로 간다. 사람의 토큰은 채널의 차례에 싣지 않는다. 앱 화면 안에서는 연결하지 않는다
   (`docs/decisions/2026-11-05-앱의-자격-증명은-청중을-따르고-에이전트는-로그인-대신-신원을-제시한다.md`).
