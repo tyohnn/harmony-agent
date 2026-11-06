@@ -203,7 +203,9 @@ export const hiddenTools = (appId: string, tools: ReadonlyArray<AppToolInfo>, co
 /**
  * 모델이 부른 앱 도구의 오류 결과에 실린 도전. 도구 결과를 실은 SDK 메시지의 `tool_use_result` 에서 `_meta["mcp/www_authenticate"]` 를 읽는다.
  *
- * ⚠ 클로드 코드가 오류 결과의 `_meta` 를 `tool_use_result` 에 남기는지는 녹취로 재지 않았다(`docs/findings.md`). 남기지 않으면 도전이 없다.
+ * ⚠ 클로드 코드는 오류 결과의 `_meta` 를 `tool_use_result` 에만 남긴다(녹취 `20261106-015200`). 그때 `content` 는 블록이 아니라 「Error: 」를 붙인
+ *    글 하나다. user 메시지의 `tool_result` 블록과 훅에는 `_meta` 가 없고, 오류면 PostToolUse 대신 글(`error`)만 실은 PostToolUseFailure 가 온다.
+ *    그래서 도전은 이 메시지에서만 읽는다.
  */
 export const toolChallenge = (raw: unknown, toolUseId: string): BearerChallenge | undefined =>
 {

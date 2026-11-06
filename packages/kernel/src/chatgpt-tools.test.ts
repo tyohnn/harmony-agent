@@ -1,18 +1,18 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { memoryStore } from "@os-playground/agents";
 import { ORG_HOLDER } from "@os-playground/apps";
-import type { AppContext } from "@os-playground/session";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { decodeRecording, type AppContext, type RecordingEntry } from "@os-playground/session";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { appConnection, finishAppConnect, startAppConnect } from "./app-auth/connect";
 import { sessionConnection } from "./app-auth/connections";
 import type { SessionFile } from "./app-files";
 import { appTurn, toolChallenge, widgetImages, withAppContext } from "./app-turn";
 import { installApp } from "./apps";
-import { localConfig, type KernelConfig } from "./config";
+import { findRoot, localConfig, type KernelConfig } from "./config";
 import type { RunContext } from "./run";
 import { sessionInLedger } from "./testing/fixtures";
 import { startOAuthApp, type OAuthApp, type OAuthAppOptions } from "./testing/oauth-app";
@@ -225,5 +225,53 @@ describe("모델이 부른 앱 도구의 도전과 화면 상태의 그림", () 
     it("그림이 붙은 화면 상태의 틀에는 몇 장인지만 적고 번호는 싣지 않는다", () =>
     {
         expect(withAppContext("봐 줘", [{ appId: "todo", toolUseId: "t1", source: "state", text: "골랐어요", images: ["file_a"] }])).toBe("<widget-state app=\"todo\" images=\"1\">\n골랐어요\n</widget-state>\n\n봐 줘");
+    });
+});
+
+/**
+ * 실물 녹취로 잰 모델 길의 도전. 녹취는 본보기 앱의 섞인 인증 자리(`/mixed/mcp`)를 `cards.read` 만으로 연결하고, `securitySchemes` 를 적지 않은
+ * `clear_done_cards` 를 Haiku 가 부르게 해 떴다. 앱은 오류 결과의 `_meta["mcp/www_authenticate"]` 에 `insufficient_scope` 도전을 실었다.
+ *
+ * ⚠ 녹취의 도구 이름(`mcp__todo-mixed__clear_done_cards`)은 시험 앱 서버에서 같은 성격의 도구(`export_cards`: 적지 않음 · `cards.write` 가 없으면
+ *    도전)로 옮겨 낸다. SDK 메시지(`raw`)는 녹취 그대로다.
+ */
+describe("실물 녹취 · 모델이 부른 앱 도구의 오류 결과에 실린 도전", () =>
+{
+    const recordingRoot = findRoot(process.cwd());
+    const recorded = decodeRecording(readFileSync(join(recordingRoot, "recordings", "20261106-015200.jsonl"), "utf8"), { cwd: "/tmp/os-playground/sessions/test", root: recordingRoot });
+    const entries: ReadonlyArray<RecordingEntry> = recorded.ok ? recorded.recording.entries : [];
+    const returned = entries.find((entry) => entry.event.kind === "tool.returned");
+    const toolUseId = returned?.event.kind === "tool.returned" ? returned.event.toolUseId : "";
+
+    it("클로드 코드는 오류 결과의 _meta 를 tool_use_result 에만 남긴다. user 메시지의 tool_result 블록과 훅(PostToolUseFailure · PostToolBatch)에는 글뿐이다", () =>
+    {
+        expect(recorded.ok).toBe(true);
+        expect(toolChallenge(returned?.raw, toolUseId)).toMatchObject({ error: "insufficient_scope", scope: "cards.write" });
+
+        const hooks = entries.flatMap((entry) => (entry.event.kind === "hook" ? [entry.event] : []));
+
+        expect(hooks.map((hook) => hook.name)).toContain("PostToolUseFailure");
+        expect(hooks.map((hook) => hook.name)).not.toContain("PostToolUse");
+        expect(JSON.stringify(hooks)).not.toContain("mcp/www_authenticate");
+        expect(JSON.stringify((returned?.raw as { message?: unknown } | undefined)?.message)).not.toContain("mcp/www_authenticate");
+    });
+
+    it("녹취의 SDK 메시지를 실물 차례의 앱에 넣으면 그 도전이 금고의 줄을 다시 연결(scope)로 적고 더 필요한 범위를 합친다", async () =>
+    {
+        const app = await start({ grantScope: "cards.read" });
+
+        await connect();
+
+        const turn = await appTurn([{ id: "mixed-app", name: "섞인 앱", server: { url: app.url }, permissions: [] }], "s1", context(), config);
+
+        for (const entry of entries.filter((found) => found.event.kind === "tool.called" || found.event.kind === "tool.returned"))
+        {
+            turn.context.emit(entry.event.kind === "tool.called" ? { ...entry.event, name: "mcp__mixed-app__export_cards" } : entry.event, entry.raw);
+        }
+
+        await vi.waitFor(async () =>
+        {
+            expect(await config.store.getAppCredential(config.tenantId, "mixed-app", ORG_HOLDER)).toMatchObject({ status: "needs-reconnect", reason: "scope", requiredScope: expect.stringContaining("cards.write") });
+        });
     });
 });
