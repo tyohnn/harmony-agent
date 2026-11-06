@@ -1,4 +1,4 @@
-import { chainOf, nextRelay, turnRef, type RelayChain, type RelayVerdict } from "@os-playground/agents";
+import { chainOf, nextRelay, turnRef, type RelayChain, type RelayVerdict } from "@os-playground/collab";
 import type { Relay, SessionEvent, TurnOptions } from "@os-playground/session";
 
 import type { KernelConfig } from "../config";

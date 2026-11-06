@@ -1,4 +1,5 @@
-import { templateOutcome, type Store, type TeamTemplate, type Template, type TemplateRecord, type TemplateVersion } from "@os-playground/agents";
+import { templateOutcome, type TeamTemplate, type Template, type TemplateRecord, type TemplateVersion } from "@os-playground/collab";
+import { type Store } from "@os-playground/ledger";
 
 import { iso, type Database } from "./postgres-db";
 

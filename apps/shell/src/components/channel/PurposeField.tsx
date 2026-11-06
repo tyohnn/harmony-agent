@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useState } from "react";
 
-import { PURPOSE_LIMIT } from "@os-playground/agents";
+import { PURPOSE_LIMIT } from "@os-playground/collab";
 import { Button } from "@os-playground/ui/components/button";
 import { Label } from "@os-playground/ui/components/label";
 import { Textarea } from "@os-playground/ui/components/textarea";

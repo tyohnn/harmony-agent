@@ -4,7 +4,8 @@ import { join } from "node:path";
 
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { blankConfig, memoryStore } from "@os-playground/agents";
+import { blankConfig } from "@os-playground/agents";
+import { memoryStore } from "@os-playground/ledger";
 import { encodeLine, type RecordingEntry, type SessionEvent } from "@os-playground/session";
 
 import { appDriveList, appDriveRead, appDriveSpaces, appDriveWrite, appMemory, appMemoryWrite, appNotify, appSchedule, type AppCaller } from "./app-api";

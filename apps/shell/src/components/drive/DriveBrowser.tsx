@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 
 import { EmptyState } from "@os-playground/blocks/empty-state";
-import type { SpaceScope } from "@os-playground/agents";
+import type { SpaceScope } from "@os-playground/collab";
 import { Button } from "@os-playground/ui/components/button";
 import { Plus, Share, Upload } from "@os-playground/ui/icons";
 import { cn } from "@os-playground/ui/lib/utils";

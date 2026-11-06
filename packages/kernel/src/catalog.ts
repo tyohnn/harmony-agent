@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
-import type { SessionRecord } from "@os-playground/agents";
+import type { SessionRecord } from "@os-playground/ledger";
 import { decodeRecording, fold, type SessionEvent, type SessionStatus } from "@os-playground/session";
 
 import { seatOf, seesSeat, visibleRecords } from "./access";

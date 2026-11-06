@@ -1,4 +1,4 @@
-import { channelOfKey, compactedSince, composeBriefing, composeChannelBriefing, pendingNotes, replyThreadOf, SUMMARY_PATH, threadTitle, type Briefing, type BriefingChannel, type BriefingSharedFile, type ChannelScope, type ReceivedRelay } from "@os-playground/agents";
+import { channelOfKey, compactedSince, composeBriefing, composeChannelBriefing, pendingNotes, replyThreadOf, SUMMARY_PATH, threadTitle, type Briefing, type BriefingChannel, type BriefingSharedFile, type ChannelScope, type ReceivedRelay } from "@os-playground/collab";
 import type { Relay, SessionEvent } from "@os-playground/session";
 
 import { channelInfo, channelRhythm, delegatedBy, latestDigest, readChannelFile, rootLine, threadLines, threadOfSession, type ChannelInfo } from "./channel-context";

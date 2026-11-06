@@ -1,6 +1,6 @@
 import { Schema } from "effect";
 
-import type { Actor } from "@os-playground/agents";
+import type { Actor } from "@os-playground/org";
 
 import { paths } from "./paths";
 import { json, read, send, type Sent } from "./request";

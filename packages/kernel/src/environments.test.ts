@@ -1,6 +1,7 @@
 import { afterAll, describe, expect, it } from "vitest";
 
-import { blankConfig, blankEnvironmentDraft, memoryStore, type Computer, type EnvironmentDraft } from "@os-playground/agents";
+import { blankConfig, blankEnvironmentDraft, type Computer, type EnvironmentDraft } from "@os-playground/agents";
+import { memoryStore } from "@os-playground/ledger";
 
 import { computerView, installComputerHost, localComputers, startComputer, type ComputerHost } from "./computers";
 import { archiveEnvironment, createEnvironment, defaultEnvironmentOf, deleteEnvironment, environmentDeployments, listEnvironments, setDeploymentEnvironment, updateEnvironment } from "./environments";

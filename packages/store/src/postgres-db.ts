@@ -1,6 +1,6 @@
 import type pg from "pg";
 
-import type { Actor } from "@os-playground/agents";
+import type { Actor } from "@os-playground/org";
 
 /**
  * Postgres 장부의 질의 도구. 표의 묶음마다 나눈 파일(`postgres-*.ts`)이 같은 풀을 함께 쓴다.

@@ -1,18 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 
-import {
-    bodyMediaType,
-    bodySize,
-    DRIVE_TEXT_LIMIT,
-    driveObjectKey,
-    isTextMedia,
-    type DriveBlob,
-    type DriveBody,
-    type DriveEntry,
-    type FileAuthor,
-    type FileVersion,
-    type InlineVersion,
-} from "@os-playground/agents";
+import { bodyMediaType, bodySize, DRIVE_TEXT_LIMIT, driveObjectKey, isTextMedia, type DriveBlob, type DriveBody, type DriveEntry, type FileAuthor, type FileVersion, type InlineVersion } from "@os-playground/collab";
 import { type KernelConfig } from "./config";
 
 /**

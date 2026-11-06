@@ -2,7 +2,9 @@ import { createHash } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { bodyMediaType, emptyLedger, memoryStore, type DriveBody, type DriveFile, type FileVersion, type Instance, type LedgerState, type Store } from "@os-playground/agents";
+import { type Instance } from "@os-playground/agents";
+import { bodyMediaType, type DriveBody, type DriveFile, type FileVersion } from "@os-playground/collab";
+import { emptyLedger, memoryStore, type LedgerState, type Store } from "@os-playground/ledger";
 import type { AppGrant } from "@os-playground/apps";
 import { RecordingEntry } from "@os-playground/session";
 import { Option, Schema } from "effect";

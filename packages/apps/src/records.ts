@@ -1,7 +1,6 @@
 import type { SessionEvent } from "@os-playground/session";
 
-import type { AuditedApi } from "./audit";
-import { callOutcome } from "./audit";
+import { type AuditedApi, callOutcome } from "./audit";
 import type { AppMessage } from "./conversation";
 import { appToolOf } from "./tools";
 

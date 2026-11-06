@@ -1,4 +1,4 @@
-import { CHANNEL_MESSAGE_LIMIT, RELAY_LIMIT, sameChannel, type Callable } from "@os-playground/agents";
+import { CHANNEL_MESSAGE_LIMIT, RELAY_LIMIT, sameChannel, type Callable } from "@os-playground/collab";
 import { Schema } from "effect";
 
 import { threadOfSession, threadSessions } from "../channel-context";

@@ -1,7 +1,6 @@
 "use client";
 
-import type { PersonaState } from "@/components/ai-elements/persona";
-import { Persona } from "@/components/ai-elements/persona";
+import { Persona, type PersonaState } from "@/components/ai-elements/persona";
 import { Button } from "@/components/ui/button";
 import { ButtonGroup } from "@/components/ui/button-group";
 import {
@@ -9,14 +8,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import type { LucideIcon } from "lucide-react";
-import {
-  BrainIcon,
-  CircleIcon,
-  EyeClosedIcon,
-  MegaphoneIcon,
-  MicIcon,
-} from "lucide-react";
+import { BrainIcon, CircleIcon, EyeClosedIcon, type LucideIcon, MegaphoneIcon, MicIcon } from "lucide-react";
 import { memo, useCallback, useState } from "react";
 
 interface StateButtonProps {

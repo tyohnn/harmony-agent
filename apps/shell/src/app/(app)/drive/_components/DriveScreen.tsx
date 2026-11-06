@@ -3,7 +3,7 @@
 import { use, useEffect, useMemo, useState } from "react";
 import { Schema } from "effect";
 
-import type { SpaceScope } from "@os-playground/agents";
+import type { SpaceScope } from "@os-playground/collab";
 
 import { DriveBrowser } from "@/components/drive/DriveBrowser";
 import { ScreenFrame } from "@/components/screen/ScreenFrame";

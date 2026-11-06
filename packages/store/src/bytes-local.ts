@@ -1,7 +1,7 @@
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
-import { validObjectKey, type ByteStore } from "@os-playground/agents";
+import { validObjectKey, type ByteStore } from "@os-playground/collab";
 
 /**
  * 바이트 저장소의 로컬 어댑터. 개발 · 테스트 · e2e 의 기본이다. 객체 하나를 `<뿌리>/<열쇠>` 파일 하나로 둔다(창은 `.sessions/bytes`).

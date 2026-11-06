@@ -1,4 +1,4 @@
-import type { SpaceScope } from "@os-playground/agents";
+import type { SpaceScope } from "@os-playground/collab";
 import { Schema } from "effect";
 
 import { driveFileHistory, listSpace, listSpaces, readDriveFile, spaceToWiden, writeDriveFile, type DriveCaller } from "../drive";

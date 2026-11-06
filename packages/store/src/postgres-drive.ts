@@ -1,4 +1,5 @@
-import { mediaTypeOf, type DriveBlob, type DriveBody, type DriveEntry, type DriveFile, type DriveSpace, type FileAuthor, type FileVersion, type SpaceScope, type Store } from "@os-playground/agents";
+import { mediaTypeOf, type DriveBlob, type DriveBody, type DriveEntry, type DriveFile, type DriveSpace, type FileAuthor, type FileVersion, type SpaceScope } from "@os-playground/collab";
+import { type Store } from "@os-playground/ledger";
 
 import { iso, type Database } from "./postgres-db";
 

@@ -1,7 +1,7 @@
 import pg from "pg";
 import { afterAll, describe, expect, it } from "vitest";
 
-import type { DriveBlob } from "@os-playground/agents";
+import type { DriveBlob } from "@os-playground/collab";
 
 import { postgresStore, type PostgresStore } from "./postgres-store";
 

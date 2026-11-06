@@ -1,13 +1,6 @@
 "use client";
 
-import type { AttachmentData } from "@/components/ai-elements/attachments";
-import {
-  Attachment,
-  AttachmentInfo,
-  AttachmentPreview,
-  AttachmentRemove,
-  Attachments,
-} from "@/components/ai-elements/attachments";
+import { Attachment, type AttachmentData, AttachmentInfo, AttachmentPreview, AttachmentRemove, Attachments } from "@/components/ai-elements/attachments";
 import {
   ModelSelector,
   ModelSelectorContent,
@@ -21,34 +14,7 @@ import {
   ModelSelectorName,
   ModelSelectorTrigger,
 } from "@/components/ai-elements/model-selector";
-import type { PromptInputMessage } from "@/components/ai-elements/prompt-input";
-import {
-  PromptInput,
-  PromptInputBody,
-  PromptInputButton,
-  PromptInputCommand,
-  PromptInputCommandEmpty,
-  PromptInputCommandGroup,
-  PromptInputCommandInput,
-  PromptInputCommandItem,
-  PromptInputCommandList,
-  PromptInputCommandSeparator,
-  PromptInputFooter,
-  PromptInputHeader,
-  PromptInputHoverCard,
-  PromptInputHoverCardContent,
-  PromptInputHoverCardTrigger,
-  PromptInputProvider,
-  PromptInputSubmit,
-  PromptInputTab,
-  PromptInputTabBody,
-  PromptInputTabItem,
-  PromptInputTabLabel,
-  PromptInputTextarea,
-  PromptInputTools,
-  usePromptInputAttachments,
-  usePromptInputReferencedSources,
-} from "@/components/ai-elements/prompt-input";
+import { PromptInput, PromptInputBody, PromptInputButton, PromptInputCommand, PromptInputCommandEmpty, PromptInputCommandGroup, PromptInputCommandInput, PromptInputCommandItem, PromptInputCommandList, PromptInputCommandSeparator, PromptInputFooter, PromptInputHeader, PromptInputHoverCard, PromptInputHoverCardContent, PromptInputHoverCardTrigger, type PromptInputMessage, PromptInputProvider, PromptInputSubmit, PromptInputTab, PromptInputTabBody, PromptInputTabItem, PromptInputTabLabel, PromptInputTextarea, PromptInputTools, usePromptInputAttachments, usePromptInputReferencedSources } from "@/components/ai-elements/prompt-input";
 import { Button } from "@/components/ui/button";
 import type { SourceDocumentUIPart } from "ai";
 import {

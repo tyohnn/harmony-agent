@@ -1,4 +1,4 @@
-import { audienceSeesChannel, CHANNEL_MESSAGE_LIMIT, channelOfKey, channelWriteVerdict, RELAY_LIMIT, sameChannel, SUMMARY_PATH, SUMMARY_TOKEN_LIMIT, summaryVerdict, type ChannelMessage, type ChannelScope, type WriteVerdict } from "@os-playground/agents";
+import { audienceSeesChannel, CHANNEL_MESSAGE_LIMIT, channelOfKey, channelWriteVerdict, RELAY_LIMIT, sameChannel, SUMMARY_PATH, SUMMARY_TOKEN_LIMIT, summaryVerdict, type ChannelMessage, type ChannelScope, type WriteVerdict } from "@os-playground/collab";
 import { Schema } from "effect";
 
 import { rangeOfSession } from "../access";

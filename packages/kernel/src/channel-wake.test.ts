@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { blankConfig, localDay, type ChannelScope, type Principal } from "@os-playground/agents";
+import { blankConfig } from "@os-playground/agents";
+import { localDay, type ChannelScope } from "@os-playground/collab";
+import { type Principal } from "@os-playground/org";
 import type { SessionEvent } from "@os-playground/session";
 
 import { COLLEAGUE_USER } from "./auth/seed";

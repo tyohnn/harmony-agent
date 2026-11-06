@@ -28,7 +28,8 @@ import {
     type ScanIssue,
     type ScannedTool,
 } from "@os-playground/apps";
-import { canConnectHolder, type Store } from "@os-playground/agents";
+import { canConnectHolder } from "@os-playground/collab";
+import { type Store } from "@os-playground/ledger";
 
 import { listAllTools } from "./app-catalog";
 import { installWithConsent } from "./app-consent";

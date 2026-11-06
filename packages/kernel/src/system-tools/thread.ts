@@ -1,4 +1,4 @@
-import { THREAD_RESULT_LIMIT, threadTitle } from "@os-playground/agents";
+import { THREAD_RESULT_LIMIT, threadTitle } from "@os-playground/collab";
 import { Schema } from "effect";
 
 import { threadOfSession } from "../channel-context";

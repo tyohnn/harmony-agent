@@ -1,21 +1,6 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 
-import {
-    acceptVerdict,
-    invitationExpiry,
-    invitationStatus,
-    inviteVerdict,
-    memberChangeVerdict,
-    normalizeEmail,
-    organizationName,
-    type AcceptVerdict,
-    type Invitation,
-    type InvitationStatus,
-    type Member,
-    type MemberChange,
-    type MemberRole,
-    type Tenant,
-} from "@os-playground/agents";
+import { acceptVerdict, invitationExpiry, invitationStatus, inviteVerdict, memberChangeVerdict, normalizeEmail, organizationName, type AcceptVerdict, type Invitation, type InvitationStatus, type Member, type MemberChange, type MemberRole, type Tenant } from "@os-playground/org";
 
 import { kernelFor, personOf, type KernelConfig, type KernelEnv } from "./config";
 import { defaultEnvironmentOf } from "./environments";

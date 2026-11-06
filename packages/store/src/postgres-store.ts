@@ -1,6 +1,7 @@
 import pg from "pg";
 
-import { ORG_MEMORY, updateOutcome, type Agent, type AgentConfig, type AgentVersion, type Memory, type MemoryActor, type MemoryStore, type MemoryVersion, type SessionRecord, type Store } from "@os-playground/agents";
+import { ORG_MEMORY, updateOutcome, type Agent, type AgentConfig, type AgentVersion, type Memory, type MemoryActor, type MemoryStore, type MemoryVersion } from "@os-playground/agents";
+import { type SessionRecord, type Store } from "@os-playground/ledger";
 import type { RecordingEntry, RecordingHeader } from "@os-playground/session";
 
 import { postgresAppAccess } from "./postgres-app-access";

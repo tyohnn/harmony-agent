@@ -1,4 +1,4 @@
-import type { Introduction, Template, TemplateIssue, TemplateIssueKind } from "@os-playground/agents";
+import type { Introduction, Template, TemplateIssue, TemplateIssueKind } from "@os-playground/collab";
 import { PERMISSION_COPY, PERMISSIONS } from "@os-playground/apps";
 
 /**

@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { beforeAll, describe, expect, it } from "vitest";
 
-import type { SpaceScope } from "@os-playground/agents";
+import type { SpaceScope } from "@os-playground/collab";
 
 import { briefingFor } from "./channel-briefing";
 import { ensureTenant, localConfig } from "./config";

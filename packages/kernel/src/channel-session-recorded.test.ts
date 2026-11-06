@@ -3,7 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import type { SDKMessage } from "@anthropic-ai/claude-agent-sdk";
-import { blankConfig, summaryVerdict } from "@os-playground/agents";
+import { blankConfig } from "@os-playground/agents";
+import { summaryVerdict } from "@os-playground/collab";
 import { decodeRecording, fold, splitTurns, type Recording, type SessionEvent } from "@os-playground/session";
 import { Result, Schema } from "effect";
 import { afterAll, describe, expect, it, vi } from "vitest";

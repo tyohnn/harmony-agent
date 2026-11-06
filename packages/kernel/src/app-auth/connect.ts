@@ -31,7 +31,7 @@ import {
     type CredentialHolder,
     type RegisteredClient,
 } from "@os-playground/apps";
-import { canConnectHolder } from "@os-playground/agents";
+import { canConnectHolder } from "@os-playground/collab";
 import { Option, Schema } from "effect";
 
 import { rosterOf } from "../access";

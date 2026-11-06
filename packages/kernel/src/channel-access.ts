@@ -1,4 +1,4 @@
-import { canCallAgents, canJoinChannel, canSeeChannel, channelVisibility, type ChannelScope, type ChannelVisibility } from "@os-playground/agents";
+import { canCallAgents, canJoinChannel, canSeeChannel, channelVisibility, type ChannelScope, type ChannelVisibility } from "@os-playground/collab";
 
 import { rosterOf } from "./access";
 import { ensureTenant, personOf, type KernelConfig } from "./config";

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import type { Template } from "@os-playground/agents";
-import { SEO_GEO_TEAM } from "@os-playground/agents/testing/seo-geo-team";
+import type { Template } from "@os-playground/collab";
+import { SEO_GEO_TEAM } from "@os-playground/collab/testing/seo-geo-team";
 
 import { cleanTemplate, fieldIssue, firstBlockedStep, hasFinal, introductionText, issuesForStep, issueView, permissionLabel, splitList, stepOfIssue, templateLabel } from "./templates";
 

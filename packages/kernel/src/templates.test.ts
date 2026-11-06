@@ -4,8 +4,9 @@ import { join } from "node:path";
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { memoryStore, validateTemplate, type Template } from "@os-playground/agents";
-import { SEO_GEO_TEAM } from "@os-playground/agents/testing/seo-geo-team";
+import { validateTemplate, type Template } from "@os-playground/collab";
+import { memoryStore } from "@os-playground/ledger";
+import { SEO_GEO_TEAM } from "@os-playground/collab/testing/seo-geo-team";
 
 import { localConfig, type KernelConfig } from "./config";
 import { listSpace, readDriveFile, writeDriveFile } from "./drive";

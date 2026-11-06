@@ -4,7 +4,8 @@ import { join } from "node:path";
 
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { blankConfig, memoryStore, type OutboundEvent } from "@os-playground/agents";
+import { blankConfig, type OutboundEvent } from "@os-playground/agents";
+import { memoryStore } from "@os-playground/ledger";
 import { encodeLine, type RecordingEntry, type SessionEvent } from "@os-playground/session";
 
 import { localConfig, type KernelConfig } from "./config";

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { memoryStore } from "@os-playground/agents";
+import { memoryStore } from "@os-playground/ledger";
 
 import { jarOf, LOCAL_SESSION_COOKIE } from "./cookies";
 import { authSecret, localAuth, readSession, sessionValue } from "./local";

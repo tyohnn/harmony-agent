@@ -1,6 +1,6 @@
 import { join } from "node:path";
 
-import type { ByteStore } from "@os-playground/agents";
+import type { ByteStore } from "@os-playground/collab";
 
 import { localBytes } from "./bytes-local";
 import { supabaseBytes } from "./bytes-supabase";

@@ -1,6 +1,6 @@
 import { Option, Schema } from "effect";
 
-import { Template, type TemplateDiff, type TemplateIssue } from "@os-playground/agents";
+import { Template, type TemplateDiff, type TemplateIssue } from "@os-playground/collab";
 
 import { paths } from "./paths";
 import { json, read, send, type Sent } from "./request";

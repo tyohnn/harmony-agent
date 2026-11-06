@@ -1,4 +1,5 @@
-import type { DeploymentRun, DeploymentStatus, HookTarget, Instance, PausedReason, RunError, RunSource, RunStatus, RunTrigger, Store } from "@os-playground/agents";
+import type { DeploymentRun, DeploymentStatus, HookTarget, Instance, PausedReason, RunError, RunSource, RunStatus, RunTrigger } from "@os-playground/agents";
+import type { Store } from "@os-playground/ledger";
 
 import { iso, type Database } from "./postgres-db";
 

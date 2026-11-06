@@ -1,4 +1,4 @@
-import type { Member, Membership } from "@os-playground/agents";
+import type { Member, Membership } from "@os-playground/org";
 
 import { personOf, type KernelConfig } from "./config";
 

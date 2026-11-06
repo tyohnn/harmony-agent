@@ -1,4 +1,4 @@
-import type { ChannelScope, SpaceScope } from "@os-playground/agents";
+import type { ChannelScope, SpaceScope } from "@os-playground/collab";
 import { Blocks, Bot, Code, Cpu, Folder, LayoutDashboard, LayoutGrid, Layers, Link, MessageSquare, Plus, Rocket, Users } from "@os-playground/ui/icons";
 
 import { spaceParam } from "./drive";

@@ -1,4 +1,4 @@
-import { isCoordinator, type ChannelScope } from "@os-playground/agents";
+import { isCoordinator, type ChannelScope } from "@os-playground/collab";
 import { NOTICE_BODY_LIMIT, NOTICE_TITLE_LIMIT } from "@os-playground/apps";
 import { Schema } from "effect";
 

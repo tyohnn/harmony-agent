@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { memoryStore } from "@os-playground/agents";
+import { memoryStore } from "@os-playground/ledger";
 import type { SessionEvent } from "@os-playground/session";
 
 import { appMemoryWrite } from "./app-api";

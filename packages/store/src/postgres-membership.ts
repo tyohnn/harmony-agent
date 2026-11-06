@@ -1,4 +1,5 @@
-import type { Invitation, Store } from "@os-playground/agents";
+import type { Store } from "@os-playground/ledger";
+import type { Invitation } from "@os-playground/org";
 
 import { iso, type Database } from "./postgres-db";
 import { toMember, type MemberRow } from "./postgres-teams";

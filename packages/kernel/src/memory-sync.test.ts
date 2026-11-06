@@ -3,7 +3,9 @@ import { join } from "node:path";
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { blankConfig, type Audience, type Instance, type MemoryStore, type Principal } from "@os-playground/agents";
+import { blankConfig, type Instance, type MemoryStore } from "@os-playground/agents";
+import { type Audience } from "@os-playground/collab";
+import { type Principal } from "@os-playground/org";
 
 import { COLLEAGUE_USER } from "./auth/seed";
 import { kernelFor, LOCAL_USER, type KernelConfig } from "./config";

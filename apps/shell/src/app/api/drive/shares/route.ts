@@ -1,7 +1,7 @@
 import { connection } from "next/server";
 import { Option, Schema } from "effect";
 
-import { ShareAccess } from "@os-playground/agents";
+import { ShareAccess } from "@os-playground/collab";
 import { driveShares, shareDriveFile, unshareDriveFile } from "@os-playground/kernel";
 
 import { parseSpace, spaceParam } from "@/lib/drive";

@@ -1,7 +1,9 @@
 import { createHash } from "node:crypto";
 
 import { ORG_HOLDER } from "@os-playground/apps";
-import { audienceOf, credentialHolderOf, specOf, specText, type AppCredentialAccess, type EnvironmentSpec, type SessionRecord } from "@os-playground/agents";
+import { specOf, specText, type AppCredentialAccess, type EnvironmentSpec } from "@os-playground/agents";
+import { audienceOf, credentialHolderOf } from "@os-playground/collab";
+import { type SessionRecord } from "@os-playground/ledger";
 
 import { rosterOf, seatOf } from "./access";
 

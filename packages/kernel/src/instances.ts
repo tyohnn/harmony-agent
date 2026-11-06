@@ -3,7 +3,8 @@ import { mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
-import { BUILTIN_TOOLS, mcpChoice, MEMORY_DIR, memoryNote, personSeesMemory, toolChoice, validSchedule, type Agent, type AgentConfig, type AgentVersion, type HookTarget, type Instance, type MemoryActor, type MemoryStore, type ToolChoice } from "@os-playground/agents";
+import { BUILTIN_TOOLS, mcpChoice, MEMORY_DIR, memoryNote, toolChoice, validSchedule, type Agent, type AgentConfig, type AgentVersion, type HookTarget, type Instance, type MemoryActor, type MemoryStore, type ToolChoice } from "@os-playground/agents";
+import { personSeesMemory } from "@os-playground/collab";
 
 import { rosterOf } from "./access";
 import { startComputer } from "./computers";

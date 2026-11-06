@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-import { PURPOSE_LIMIT, type Template } from "@os-playground/agents";
+import { PURPOSE_LIMIT, type Template } from "@os-playground/collab";
 import { TagInput } from "@os-playground/blocks/tag-input";
 import { Textarea } from "@os-playground/ui/components/textarea";
 

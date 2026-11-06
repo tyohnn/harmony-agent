@@ -7,7 +7,8 @@ import { join } from "node:path";
 
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
-import { blankConfig, memoryStore } from "@os-playground/agents";
+import { blankConfig } from "@os-playground/agents";
+import { memoryStore } from "@os-playground/ledger";
 import { encodeLine, type RecordingEntry, type SessionEvent } from "@os-playground/session";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 

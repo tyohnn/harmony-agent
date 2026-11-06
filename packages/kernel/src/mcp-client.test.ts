@@ -8,7 +8,7 @@ import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
-import { memoryStore } from "@os-playground/agents";
+import { memoryStore } from "@os-playground/ledger";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { localConfig, type KernelConfig } from "./config";

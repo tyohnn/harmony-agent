@@ -4,7 +4,7 @@ import { use, useCallback, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
-import type { Template, TemplateIssue } from "@os-playground/agents";
+import type { Template, TemplateIssue } from "@os-playground/collab";
 import { EmptyState } from "@os-playground/blocks/empty-state";
 import { CodeBlock } from "@os-playground/ui/blocks/code-block";
 import { Button } from "@os-playground/ui/components/button";

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
-import type { Actor } from "@os-playground/agents";
+import type { Actor } from "@os-playground/org";
 import { EmptyState } from "@os-playground/blocks/empty-state";
 import { Badge } from "@os-playground/ui/components/badge";
 import { Button } from "@os-playground/ui/components/button";

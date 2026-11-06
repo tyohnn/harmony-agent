@@ -1,6 +1,6 @@
 import { Schema } from "effect";
 
-import { DRIVE_FILE_LIMIT, ShareAccess, type SpaceScope } from "@os-playground/agents";
+import { DRIVE_FILE_LIMIT, ShareAccess, type SpaceScope } from "@os-playground/collab";
 
 import { spaceParam } from "./drive";
 import { paths } from "./paths";

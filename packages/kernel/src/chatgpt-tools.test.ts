@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { memoryStore } from "@os-playground/agents";
+import { memoryStore } from "@os-playground/ledger";
 import { ORG_HOLDER } from "@os-playground/apps";
 import { decodeRecording, type AppContext, type RecordingEntry } from "@os-playground/session";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";

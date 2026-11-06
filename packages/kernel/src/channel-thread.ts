@@ -1,4 +1,4 @@
-import type { CoordinatorThread } from "@os-playground/agents";
+import type { CoordinatorThread } from "@os-playground/collab";
 
 import type { ChannelInfo, CoordinatorThreads } from "./channel-context";
 import type { ThreadReply } from "./channels";

@@ -1,5 +1,5 @@
 import type { McpSdkServerConfigWithInstance } from "@anthropic-ai/claude-agent-sdk";
-import { isCoordinator } from "@os-playground/agents";
+import { isCoordinator } from "@os-playground/collab";
 
 import type { KernelConfig } from "../config";
 import type { ToolCalled } from "../replay";

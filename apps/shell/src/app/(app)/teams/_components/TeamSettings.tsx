@@ -4,7 +4,7 @@ import { use, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
-import type { SpaceScope } from "@os-playground/agents";
+import type { SpaceScope } from "@os-playground/collab";
 import { EmptyState } from "@os-playground/blocks/empty-state";
 import { Badge } from "@os-playground/ui/components/badge";
 import { Button } from "@os-playground/ui/components/button";

@@ -1,4 +1,4 @@
-import { appendDigestLine, clipTokens, digestLine, digestPath, localDay, NOTE_REPLY_LIMIT, noteEnding, threadHref, threadTitle, type ChannelMessage, type FileAuthor, type ThreadClosure, type WrittenFile } from "@os-playground/agents";
+import { appendDigestLine, clipTokens, digestLine, digestPath, localDay, NOTE_REPLY_LIMIT, noteEnding, threadHref, threadTitle, type ChannelMessage, type FileAuthor, type ThreadClosure, type WrittenFile } from "@os-playground/collab";
 import type { SessionEvent } from "@os-playground/session";
 
 import { channelInfo, channelRhythm, readChannelFile, threadLines, threadOfSession, timelineOf, writeChannelFile, type ChannelInfo, type Timeline } from "./channel-context";

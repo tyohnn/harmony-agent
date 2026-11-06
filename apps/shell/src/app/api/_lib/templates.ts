@@ -1,6 +1,6 @@
 import { Option, Schema } from "effect";
 
-import type { InjectionPlan } from "@os-playground/agents";
+import type { InjectionPlan } from "@os-playground/collab";
 import { kernelFor, listPeople, membershipsOf, personOf, type InjectionRequest, type KernelConfig, type TemplateIssue } from "@os-playground/kernel";
 
 /**

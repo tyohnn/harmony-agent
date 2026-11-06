@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 
-import type { SkeletonFile, Template, TemplateSchedule } from "@os-playground/agents";
+import type { SkeletonFile, Template, TemplateSchedule } from "@os-playground/collab";
 import { Button } from "@os-playground/ui/components/button";
 import { Input } from "@os-playground/ui/components/input";
 import { NativeSelect, NativeSelectOption } from "@os-playground/ui/components/native-select";

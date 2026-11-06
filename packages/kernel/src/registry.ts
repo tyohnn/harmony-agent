@@ -1,7 +1,9 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { canApprove, type AgentConfig, type Instance, type MemoryStore, type SessionRecord, type SessionSeat } from "@os-playground/agents";
+import { type AgentConfig, type Instance, type MemoryStore } from "@os-playground/agents";
+import { canApprove, type SessionSeat } from "@os-playground/collab";
+import { type SessionRecord } from "@os-playground/ledger";
 import { speakerOf, type Attachment, type ChannelInbound, type Decision, type Places, type RecordingEntry, type Relay, type SessionEvent, type SpeakerRef, type TimedEvent, type TurnOptions } from "@os-playground/session";
 
 import { seatOf, seesSeat } from "./access";

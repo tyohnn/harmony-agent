@@ -1,19 +1,5 @@
-import {
-    audienceOf,
-    audienceSeesSpace,
-    audienceCoversSpace,
-    canEditFile,
-    canRead,
-    canReadFile,
-    canWrite,
-    type Actor,
-    type Audience,
-    type FileAuthor,
-    type FilePlacement,
-    type Project,
-    type Roster,
-    type SpaceScope,
-} from "@os-playground/agents";
+import { audienceOf, audienceSeesSpace, audienceCoversSpace, canEditFile, canRead, canReadFile, canWrite, type Audience, type FileAuthor, type FilePlacement, type Project, type Roster, type SpaceScope } from "@os-playground/collab";
+import { type Actor } from "@os-playground/org";
 
 import { seatOf } from "./access";
 import { type KernelConfig } from "./config";

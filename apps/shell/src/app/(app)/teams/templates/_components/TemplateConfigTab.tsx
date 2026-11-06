@@ -1,7 +1,7 @@
 "use client";
 
 import { PERMISSIONS } from "@os-playground/apps";
-import { PURPOSE_LIMIT, type Template, type TemplateVariable } from "@os-playground/agents";
+import { PURPOSE_LIMIT, type Template, type TemplateVariable } from "@os-playground/collab";
 import { TagInput } from "@os-playground/blocks/tag-input";
 import { Checkbox } from "@os-playground/ui/components/checkbox";
 import { Input } from "@os-playground/ui/components/input";

@@ -2,7 +2,7 @@ import { canonicalResource, resourceCovers } from "./oauth-discovery";
 import { coversScope, scopeShortfall, scopeUnion } from "./oauth-flow";
 
 /**
- * 앱의 자격 증명 금고(7b-2). 테넌트 하나 · 앱 하나 · 주인(`holder`) 하나에 한 줄이고, 장부의 포트(`@os-playground/agents` 의 `Store`)가 이 모양을 둔다.
+ * 앱의 자격 증명 금고(7b-2). 테넌트 하나 · 앱 하나 · 주인(`holder`) 하나에 한 줄이고, 장부의 포트(`@os-playground/ledger` 의 `Store`)가 이 모양을 둔다.
  *
  * ⚠ **자격 증명은 대화가 열린 자리(청중)의 것이다.** 주인은 기억의 범위와 같은 열쇠(`org` · `team:<번호>` · `project:<번호>` · `person:<사람 번호>`)이고,
  *    DM 의 차례는 그 사람의 줄을, 비공개 채널의 차례는 그 채널의 줄을, 공개 채널과 사람 없는 차례는 조직 공개 줄을 싣는다

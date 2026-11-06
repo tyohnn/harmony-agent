@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { diffTemplates, type Template } from "@os-playground/agents";
-import { SEO_GEO_TEAM } from "@os-playground/agents/testing/seo-geo-team";
+import { diffTemplates, type Template } from "@os-playground/collab";
+import { SEO_GEO_TEAM } from "@os-playground/collab/testing/seo-geo-team";
 
 import { changeSections, lineDiff } from "./templateDiff";
 

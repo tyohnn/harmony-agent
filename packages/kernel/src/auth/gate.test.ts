@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { emptyLedger, memoryStore } from "@os-playground/agents";
+import { emptyLedger, memoryStore } from "@os-playground/ledger";
 
 import { kernelEnv, LOCAL_TENANT, LOCAL_USER, type KernelEnv } from "../config";
 import { jarOf, LOCAL_SESSION_COOKIE, ORG_COOKIE } from "./cookies";

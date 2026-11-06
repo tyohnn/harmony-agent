@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 
-import type { Template, TemplateMember } from "@os-playground/agents";
+import type { Template, TemplateMember } from "@os-playground/collab";
 import { EFFORTS, MODELS } from "@os-playground/session";
 import { CodeBlock } from "@os-playground/ui/blocks/code-block";
 import { Badge } from "@os-playground/ui/components/badge";

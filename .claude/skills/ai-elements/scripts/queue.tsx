@@ -1,23 +1,6 @@
 "use client";
 
-import type { QueueMessage, QueueTodo } from "@/components/ai-elements/queue";
-import {
-  Queue,
-  QueueItem,
-  QueueItemAction,
-  QueueItemActions,
-  QueueItemAttachment,
-  QueueItemContent,
-  QueueItemDescription,
-  QueueItemFile,
-  QueueItemImage,
-  QueueItemIndicator,
-  QueueList,
-  QueueSection,
-  QueueSectionContent,
-  QueueSectionLabel,
-  QueueSectionTrigger,
-} from "@/components/ai-elements/queue";
+import { Queue, QueueItem, QueueItemAction, QueueItemActions, QueueItemAttachment, QueueItemContent, QueueItemDescription, QueueItemFile, QueueItemImage, QueueItemIndicator, QueueList, type QueueMessage, QueueSection, QueueSectionContent, QueueSectionLabel, QueueSectionTrigger, type QueueTodo } from "@/components/ai-elements/queue";
 import { ArrowUp, Trash2 } from "lucide-react";
 import { memo, useCallback, useState } from "react";
 

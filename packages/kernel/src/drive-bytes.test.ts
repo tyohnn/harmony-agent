@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { DRIVE_FILE_LIMIT, emptyLedger, memoryBytes, memoryStore, type ByteStore, type FileAuthor, type FileVersion, type LedgerState, type SpaceScope } from "@os-playground/agents";
+import { DRIVE_FILE_LIMIT, memoryBytes, type ByteStore, type FileAuthor, type FileVersion, type SpaceScope } from "@os-playground/collab";
+import { emptyLedger, memoryStore, type LedgerState } from "@os-playground/ledger";
 
 import { ensureTenant, LOCAL_TENANT, LOCAL_USER, localConfig, type KernelConfig } from "./config";
 import { driveDownload, driveFileHistory, readDriveBytes, readDriveFile, writeDriveFile, type DriveCaller } from "./drive";

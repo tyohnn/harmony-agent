@@ -19,6 +19,9 @@
         "@modelcontextprotocol/sdk": "1.31.0",
         "@os-playground/agents": "*",
         "@os-playground/apps": "*",
+        "@os-playground/collab": "*",
+        "@os-playground/ledger": "*",
+        "@os-playground/org": "*",
         "@os-playground/session": "*",
         "effect": "4.0.0-rc.112",
         "fflate": "0.8.2"

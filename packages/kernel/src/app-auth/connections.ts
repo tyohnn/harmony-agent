@@ -1,5 +1,5 @@
 import { connectionView, holderPerson, personHolder, protectedByTools, type AppManifest, type ConnectionView, type CredentialHolder } from "@os-playground/apps";
-import { canRegisterAgent, canSeeChannel, channelHolderOf, channelOfKey } from "@os-playground/agents";
+import { canRegisterAgent, canSeeChannel, channelHolderOf, channelOfKey } from "@os-playground/collab";
 
 import { rosterOf, seatOf, seesSeat } from "../access";
 import { appTools, listApps } from "../apps";

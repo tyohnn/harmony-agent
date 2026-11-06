@@ -1,4 +1,4 @@
-import { channelOfKey, replyThreadOf } from "@os-playground/agents";
+import { channelOfKey, replyThreadOf } from "@os-playground/collab";
 
 import { channelInfo, threadOfSession, timelineOf, type ChannelInfo } from "./channel-context";
 import { channelMarkOf } from "./channel-session";

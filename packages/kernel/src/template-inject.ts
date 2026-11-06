@@ -1,4 +1,4 @@
-import { canWrite, planInjection, type InjectionPlan, type InstalledApp, type Introduction, type MissingApp, type Placeholder, type Project, type Roster, type SpaceScope, type Team, type TeamTemplate, type TemplateIssue, type TemplateValues } from "@os-playground/agents";
+import { canWrite, planInjection, type InjectionPlan, type InstalledApp, type Introduction, type MissingApp, type Placeholder, type Project, type Roster, type SpaceScope, type Team, type TeamTemplate, type TemplateIssue, type TemplateValues } from "@os-playground/collab";
 
 import { grantedPermissions } from "./app-consent";
 import { listApps } from "./apps";

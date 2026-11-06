@@ -1,5 +1,5 @@
 import type { AppSubscription, SubscriptionStatus } from "@os-playground/apps";
-import type { Store } from "@os-playground/agents";
+import type { Store } from "@os-playground/ledger";
 
 import { iso, type Database } from "./postgres-db";
 

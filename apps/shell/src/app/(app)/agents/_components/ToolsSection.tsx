@@ -2,25 +2,7 @@
 
 import { useState } from "react";
 
-import {
-    agentToolset,
-    BUILTIN_TOOLS,
-    customTools,
-    mcpChoice,
-    TOOL_CHOICES,
-    toolChoice,
-    withAgentToolset,
-    withAllTools,
-    withCustomTool,
-    withMcpChoice,
-    withMcpServer,
-    withoutAgentToolset,
-    withoutCustomTool,
-    withoutMcpServer,
-    withToolChoice,
-    type AgentConfig,
-    type ToolChoice,
-} from "@os-playground/agents";
+import { agentToolset, BUILTIN_TOOLS, customTools, mcpChoice, TOOL_CHOICES, toolChoice, withAgentToolset, withAllTools, withCustomTool, withMcpChoice, withMcpServer, withoutAgentToolset, withoutCustomTool, withoutMcpServer, withToolChoice, type AgentConfig, type ToolChoice } from "@os-playground/agents";
 import { Button } from "@os-playground/ui/components/button";
 import { Card } from "@os-playground/ui/components/card";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@os-playground/ui/components/dropdown-menu";

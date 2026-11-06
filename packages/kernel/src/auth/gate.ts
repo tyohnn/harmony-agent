@@ -1,4 +1,5 @@
-import { admit, switchTenant, type Admission, type Identity, type Store } from "@os-playground/agents";
+import { type Store } from "@os-playground/ledger";
+import { admit, switchTenant, type Admission, type Identity } from "@os-playground/org";
 
 import { kernelFor, type KernelConfig, type KernelEnv } from "../config";
 import { nameFromEmail, type Person } from "../organizations";

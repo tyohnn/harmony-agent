@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 
-import { diffTemplates, validateTemplate, type Instance, type TeamTemplate, type Template, type TemplateDiff, type TemplateIssue, type TemplateMember, type TemplateRecord, type TemplateSchedule, type TemplateVersion } from "@os-playground/agents";
+import { type Instance } from "@os-playground/agents";
+import { diffTemplates, validateTemplate, type TeamTemplate, type Template, type TemplateDiff, type TemplateIssue, type TemplateMember, type TemplateRecord, type TemplateSchedule, type TemplateVersion } from "@os-playground/collab";
 
 import { purposeOf } from "./channel-purpose";
 import { type KernelConfig } from "./config";
@@ -17,7 +18,7 @@ import { readSpaceFile, textOf } from "./drive-bytes";
  * ⚠ 팀원의 열쇠는 배포의 이름이다. 이름이 겹치면 뒤에 번호를 붙인다. 템플릿을 넣어 만든 팀이면 넣을 때의 열쇠를 그대로 쓴다.
  * ⚠ 누가 뽑고 저장할 수 있는지는 아직 판정하지 않는다. 팀의 관리 동작과 같이 창의 사람이 부른다.
  */
-export type { TeamTemplate, Template, TemplateDiff, TemplateIssue, TemplateRecord, TemplateVersion } from "@os-playground/agents";
+export type { TeamTemplate, Template, TemplateDiff, TemplateIssue, TemplateRecord, TemplateVersion } from "@os-playground/collab";
 
 export const listTemplates = async (config: KernelConfig): Promise<ReadonlyArray<TemplateRecord>> => config.store.listTemplates(config.tenantId);
 

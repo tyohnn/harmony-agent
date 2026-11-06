@@ -1,5 +1,5 @@
 import type { AppBundle, AppListing, AppSubmission, AppVersion, BundleLogo, BundleRead, CheckResult, ReviewActor, ReviewEvent, ReviewEventKind, ReviewInfo, SubmissionStatus } from "@os-playground/apps";
-import type { MarketplaceStore } from "@os-playground/agents";
+import type { MarketplaceStore } from "@os-playground/ledger";
 
 import { iso, type Database } from "./postgres-db";
 

@@ -1,4 +1,4 @@
-import { validObjectKey, type ByteStore } from "@os-playground/agents";
+import { validObjectKey, type ByteStore } from "@os-playground/collab";
 
 /**
  * 바이트 저장소의 Supabase Storage 어댑터. Storage 의 REST(`/storage/v1/object/…`)를 서버 열쇠로 부른다. supabase-js 를 들이지 않는다.

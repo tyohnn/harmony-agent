@@ -4,7 +4,7 @@ import { join } from "node:path";
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import type { Actor } from "@os-playground/agents";
+import type { Actor } from "@os-playground/org";
 
 import type { SessionSummary } from "./catalog";
 import { localConfig, type KernelConfig } from "./config";

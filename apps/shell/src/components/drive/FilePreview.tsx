@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
-import type { SpaceScope } from "@os-playground/agents";
+import type { SpaceScope } from "@os-playground/collab";
 import { cn } from "@os-playground/ui/lib/utils";
 
 import { PREVIEW_PATH, readFrameMessage, type PreviewKind, type ShowMessage } from "@/lib/drivePreview";

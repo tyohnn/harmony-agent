@@ -2,7 +2,10 @@ import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 import type { CredentialHolder } from "@os-playground/apps";
-import { memoryBytes, memoryStore, systemPrincipal, type AppCredentialAccess, type ByteStore, type Member, type Principal, type Store, type SystemPath, type Tenant, type TenantRow } from "@os-playground/agents";
+import { type AppCredentialAccess } from "@os-playground/agents";
+import { memoryBytes, type ByteStore } from "@os-playground/collab";
+import { memoryStore, type Store, type TenantRow } from "@os-playground/ledger";
+import { systemPrincipal, type Member, type Principal, type SystemPath, type Tenant } from "@os-playground/org";
 
 /**
  * 커널이 환경 변수에서 읽는 설정.

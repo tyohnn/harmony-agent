@@ -1,0 +1,241 @@
+import { Schema } from "effect";
+
+import type { Actor } from "@os-playground/org";
+import type { ProjectStaffing, Team } from "./team";
+
+/**
+ * 채널(10b). 팀마다 팀 채널이 하나, 프로젝트마다 프로젝트 채널이 하나 있다. 채널 본문의 메시지 하나가 스레드의 뿌리이고,
+ * 그 아래에서 답하는 에이전트마다 세션이 하나 선다(`docs/decisions/2026-11-05-채널의-컨텍스트는-코디네이터와-멘션-스레드로-짠다.md`).
+ *
+ * ⚠ **에이전트는 채널 본문에 답하지 않는다.** 본문에서 @멘션하면 멘션된 에이전트가 그 메시지 아래 스레드로 답하고,
+ *    아무도 부르지 않으면 채널의 코디네이터(팀 채널은 팀장, 프로젝트 채널은 진행 담당)가 스레드로 받는다.
+ * ⚠ **세션의 단위는 (스레드, 에이전트) 하나다.** 같은 스레드에서 같은 에이전트를 다시 부르면 그 세션을 잇고, 다른
+ *    에이전트를 부르면 그 에이전트의 세션을 새로 연다.
+ * ⚠ 받는 이에게 넘기는 글에서는 멘션을 뺀다. 멘션은 누구에게 보낼지를 정하는 표시이고 일의 내용이 아니다.
+ * ⚠ **코디네이터에게 가는 말은 스레드 세션이 아니라 코디네이터의 채널 세션으로 간다(10c-5).** 본문에 멘션 없이 남긴 말, 본문이나 스레드에서
+ *    코디네이터를 부른 말, 코디네이터가 마지막으로 받은 스레드에 멘션 없이 남긴 답이 모두 그렇다. 코디네이터의 답은 그 스레드에 선다.
+ */
+export const ChannelScope = Schema.Union([
+    Schema.Struct({ kind: Schema.Literal("team"), teamId: Schema.String }),
+    Schema.Struct({ kind: Schema.Literal("project"), projectId: Schema.String }),
+]);
+
+export type ChannelScope = typeof ChannelScope.Type;
+
+export const sameChannel = (left: ChannelScope, right: ChannelScope): boolean =>
+    left.kind === "team" ? right.kind === "team" && right.teamId === left.teamId : right.kind === "project" && right.projectId === left.projectId;
+
+/** 채널 본문의 메시지 하나. 스레드의 뿌리다. 스레드의 답은 이 메시지를 가리키는 세션들(`threadId`)이다 */
+export interface ChannelMessage
+{
+    readonly id: string;
+    readonly tenantId: string;
+    readonly channel: ChannelScope;
+    readonly author: Actor;
+    readonly text: string;
+    readonly at: string;
+}
+
+/** 메시지 한 줄의 길이. 넘으면 받지 않는다 */
+export const CHANNEL_MESSAGE_LIMIT = 20_000;
+
+/**
+ * 스레드가 끝났다는 기록(10c-5). 스레드의 에이전트가 일을 마쳤다고 `thread.done` 을 부르거나 사람이 스레드 칸에서 「완료」를 누르면 선다.
+ * 끝난 스레드에 사람이 새 말을 남기면 지운다(다시 열림). 스레드는 메시지 하나라 그 뿌리 메시지마다 하나다.
+ */
+export interface ThreadClosure
+{
+    readonly tenantId: string;
+    /** 스레드의 뿌리 메시지 */
+    readonly messageId: string;
+    readonly at: string;
+    /** 끝낸 이. 에이전트(배포)이거나 사람이다 */
+    readonly by: Actor;
+    /** 결과 한두 줄. 사람이 「완료」를 눌렀으면 빈 글이다 */
+    readonly result: string;
+}
+
+/** 스레드를 끝낼 때 남기는 결과의 길이 */
+export const THREAD_RESULT_LIMIT = 300;
+
+/** 채널에서 부를 수 있는 에이전트. 배포의 번호와 이름이다 */
+export interface Callable
+{
+    readonly instanceId: string;
+    readonly name: string;
+}
+
+const instanceIdOf = (actor: Actor): ReadonlyArray<string> => (actor.type === "instance" ? [actor.instanceId] : []);
+
+/**
+ * 그 채널의 에이전트 구성원(배포 번호). 팀 채널은 팀원, 프로젝트 채널은 참여한 팀의 팀원 · 초대받은 이 · 진행 담당이다.
+ * 차례는 팀원이 들어온 차례이고, 같은 배포는 한 번만 선다.
+ */
+export const channelAgents = (channel: ChannelScope, teams: ReadonlyArray<Team>, project?: ProjectStaffing): ReadonlyArray<string> =>
+{
+    if (channel.kind === "team")
+    {
+        return teams.find((team) => team.id === channel.teamId)?.members.flatMap(instanceIdOf) ?? [];
+    }
+
+    if (project === undefined)
+    {
+        return [];
+    }
+
+    const ids = [
+        ...project.teamIds.flatMap((teamId) => teams.find((team) => team.id === teamId)?.members.flatMap(instanceIdOf) ?? []),
+        ...project.invitees.flatMap(instanceIdOf),
+        ...(project.coordinator === undefined ? [] : instanceIdOf(project.coordinator)),
+    ];
+
+    return [...new Set(ids)];
+};
+
+/** 채널의 코디네이터 에이전트(배포 번호). 팀 채널은 팀장, 프로젝트 채널은 진행 담당이 에이전트일 때 그 배포다 */
+export const coordinatorOf = (channel: ChannelScope, teams: ReadonlyArray<Team>, project?: ProjectStaffing): string | undefined =>
+{
+    if (channel.kind === "team")
+    {
+        return teams.find((team) => team.id === channel.teamId)?.leadInstanceId;
+    }
+
+    return project?.coordinator?.type === "instance" ? project.coordinator.instanceId : undefined;
+};
+
+/** 그 배포가 코디네이터인 채널. 팀장인 팀의 팀 채널과, 진행 담당인 프로젝트의 프로젝트 채널이다 */
+export const coordinatedChannels = (instanceId: string, teams: ReadonlyArray<Team>, projects: ReadonlyArray<ProjectStaffing & { readonly id: string }>): ReadonlyArray<ChannelScope> => [
+    ...teams.filter((team) => team.leadInstanceId === instanceId).map((team): ChannelScope => ({ kind: "team", teamId: team.id })),
+    ...projects
+        .filter((project) => project.coordinator?.type === "instance" && project.coordinator.instanceId === instanceId)
+        .map((project): ChannelScope => ({ kind: "project", projectId: project.id })),
+];
+
+/**
+ * 글에서 부른 구성원. `@이름` 이 여럿이면 먼저 적은 것이고, 같은 자리에서 둘이 맞으면(「리서처」와 「리서처 2」) 이름이 긴 것이다.
+ *
+ * ⚠ 이름에 띄어쓰기가 있어도 그대로 찾는다. 낱말로 끊지 않고 구성원의 이름 전체를 글에서 찾는다.
+ */
+export const mentionOf = <T extends { readonly name: string }>(text: string, roster: ReadonlyArray<T>): T | undefined =>
+    roster
+        .flatMap((member) =>
+        {
+            const at = text.indexOf(`@${member.name}`);
+
+            return at < 0 || member.name === "" ? [] : [{ member, at }];
+        })
+        .sort((left, right) => left.at - right.at || right.member.name.length - left.member.name.length)[0]?.member;
+
+/** 받는 이에게 넘길 글. 멘션 하나와 그 둘레의 빈칸을 뺀다. 멘션만 적었으면 적은 그대로 넘긴다 */
+export const withoutMention = (text: string, name: string): string =>
+{
+    const at = text.indexOf(`@${name}`);
+    const rest = at < 0 ? "" : `${text.slice(0, at).trimEnd()} ${text.slice(at + name.length + 1).trimStart()}`.trim();
+
+    return rest === "" ? text.trim() : rest;
+};
+
+export type Route<T extends Callable> =
+    | { readonly kind: "mentioned"; readonly agent: T; readonly text: string }
+    | { readonly kind: "coordinator"; readonly agent: T; readonly text: string }
+    /** 프로젝트 채널에 에이전트 진행 담당이 없다. 9단계의 코디네이터 v0 처럼 배포 없는 세션이 받는다 */
+    | { readonly kind: "unstaffed"; readonly text: string }
+    /** 팀 채널에 팀장이 없다. 메시지만 남고 아무도 받지 않는다 */
+    | { readonly kind: "nobody" };
+
+/**
+ * 채널 본문에 남긴 말을 누가 받는가.
+ *
+ * - 구성원을 부르면 그 에이전트가 받는다. 코디네이터보다 앞선다.
+ * - 아무도 부르지 않거나 코디네이터를 부르면 코디네이터가 받는다(팀 채널은 팀장, 프로젝트 채널은 진행 담당. 사람의 결정).
+ * - 코디네이터가 없으면 프로젝트 채널은 배포 없는 세션이, 팀 채널은 아무도 받지 않는다.
+ */
+export const routeOf = <T extends Callable>(
+    text: string,
+    channel: { readonly kind: ChannelScope["kind"]; readonly roster: ReadonlyArray<T>; readonly coordinator?: T },
+): Route<T> =>
+{
+    const mentioned = mentionOf(text, channel.roster);
+
+    if (mentioned !== undefined && mentioned.instanceId === channel.coordinator?.instanceId)
+    {
+        return { kind: "coordinator", agent: mentioned, text: withoutMention(text, mentioned.name) };
+    }
+
+    if (mentioned !== undefined)
+    {
+        return { kind: "mentioned", agent: mentioned, text: withoutMention(text, mentioned.name) };
+    }
+
+    if (channel.coordinator !== undefined)
+    {
+        return { kind: "coordinator", agent: channel.coordinator, text: text.trim() };
+    }
+
+    return channel.kind === "project" ? { kind: "unstaffed", text: text.trim() } : { kind: "nobody" };
+};
+
+/** 스레드에서 이미 답하고 있는 세션 하나. 배포 없이 연 세션(코디네이터 v0)은 `instanceId` 가 없다 */
+export interface ThreadSession
+{
+    readonly sessionId: string;
+    readonly instanceId?: string;
+}
+
+export type Reply<T extends Callable> =
+    | { readonly kind: "continue"; readonly sessionId: string; readonly text: string }
+    | { readonly kind: "start"; readonly agent: T; readonly text: string }
+    | { readonly kind: "nobody" };
+
+/**
+ * 스레드에 남긴 답을 누가 받는가. 세션은 (스레드, 에이전트)마다 하나다.
+ *
+ * - 구성원을 부르면 그 에이전트다. 그 스레드에 그 에이전트의 세션이 있으면 잇고, 없으면 새로 연다.
+ * - 아무도 부르지 않으면 그 스레드에서 마지막으로 부른 세션을 잇는다(`sessions` 는 연 차례다).
+ * - 스레드에 세션이 없고 아무도 부르지 않으면 아무도 받지 않는다.
+ */
+export const replyOf = <T extends Callable>(text: string, roster: ReadonlyArray<T>, sessions: ReadonlyArray<ThreadSession>): Reply<T> =>
+{
+    const mentioned = mentionOf(text, roster);
+
+    if (mentioned !== undefined)
+    {
+        const existing = sessions.find((session) => session.instanceId === mentioned.instanceId);
+        const rest = withoutMention(text, mentioned.name);
+
+        return existing === undefined ? { kind: "start", agent: mentioned, text: rest } : { kind: "continue", sessionId: existing.sessionId, text: rest };
+    }
+
+    const last = sessions.at(-1);
+
+    return last === undefined ? { kind: "nobody" } : { kind: "continue", sessionId: last.sessionId, text: text.trim() };
+};
+
+/** 스레드의 답을 코디네이터가 받는다. 코디네이터의 채널 세션으로 간다(10c-5) */
+export type ThreadAnswer<T extends Callable> = Reply<T> | { readonly kind: "coordinator"; readonly agent: T; readonly text: string };
+
+/**
+ * 스레드에 남긴 답을 누가 받는가(10c-5). `replyOf` 에 코디네이터의 채널 세션을 더한다.
+ *
+ * - 코디네이터를 부르면 코디네이터의 채널 세션이다. 그 스레드에 코디네이터의 옛 스레드 세션이 있어도 그렇다.
+ * - 아무도 부르지 않았는데 그 스레드에서 마지막으로 부른 이가 코디네이터면 코디네이터의 채널 세션이다.
+ * - 그 밖은 `replyOf` 그대로다.
+ *
+ * ⚠ `sessions` 에는 코디네이터가 그 스레드의 말을 처음 받은 자리에 코디네이터의 줄(채널 세션)을 함께 넣는다. 연 차례가 「마지막으로 부른 이」를 정한다.
+ */
+export const threadReplyOf = <T extends Callable>(text: string, roster: ReadonlyArray<T>, sessions: ReadonlyArray<ThreadSession>, coordinator?: T): ThreadAnswer<T> =>
+{
+    if (coordinator === undefined)
+    {
+        return replyOf(text, roster, sessions);
+    }
+
+    const mentioned = mentionOf(text, roster);
+
+    if (mentioned?.instanceId === coordinator.instanceId)
+    {
+        return { kind: "coordinator", agent: coordinator, text: withoutMention(text, coordinator.name) };
+    }
+
+    return mentioned === undefined && sessions.at(-1)?.instanceId === coordinator.instanceId ? { kind: "coordinator", agent: coordinator, text: text.trim() } : replyOf(text, roster, sessions);
+};

@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 
 import { apiUsage, conversationFor, developerSession, modelToolFacts, pseudonymTable, toolUsage, type ApiUsage, type AppConversation, type DeveloperSession, type Named, type NamedKind, type ToolCallFact, type ToolUsage } from "@os-playground/apps";
-import type { SessionRecord } from "@os-playground/agents";
+import type { SessionRecord } from "@os-playground/ledger";
 
 import { withGrants } from "./app-consent";
 import { getApp } from "./apps";

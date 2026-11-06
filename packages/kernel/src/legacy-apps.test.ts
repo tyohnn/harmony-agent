@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { memoryStore, type Store } from "@os-playground/agents";
+import { memoryStore, type Store } from "@os-playground/ledger";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { getApp, installApp, legacyAppsFile, listApps, uninstallApp } from "./apps";

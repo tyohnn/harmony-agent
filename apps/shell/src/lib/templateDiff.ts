@@ -1,4 +1,4 @@
-import type { GeneralField, KeyedChanges, MemberField, Template, TemplateDiff } from "@os-playground/agents";
+import type { GeneralField, KeyedChanges, MemberField, Template, TemplateDiff } from "@os-playground/collab";
 
 /**
  * 판 내력의 차이를 화면의 줄로 옮긴다. 렌더링됨은 도메인의 차이(`diffTemplates`)를 단락마다 「더함 · 뺌 · 바뀜」 줄로 펴고,

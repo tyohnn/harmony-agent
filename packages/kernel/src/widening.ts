@@ -1,7 +1,8 @@
 import { chmodSync, existsSync } from "node:fs";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 
-import { memoryScopeOfKey, memoryWriteVerdict, validMemoryPath, type Audience, type ChannelScope } from "@os-playground/agents";
+import { validMemoryPath } from "@os-playground/agents";
+import { memoryScopeOfKey, memoryWriteVerdict, type Audience, type ChannelScope } from "@os-playground/collab";
 import type { Widening } from "@os-playground/session";
 
 import { rosterOf, type FullRoster } from "./access";

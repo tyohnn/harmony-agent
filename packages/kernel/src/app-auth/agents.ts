@@ -19,7 +19,7 @@ import {
     type AppManifest,
     type CredentialHolder,
 } from "@os-playground/apps";
-import { canRegisterAgent } from "@os-playground/agents";
+import { canRegisterAgent } from "@os-playground/collab";
 import { Option, Schema } from "effect";
 
 import { rosterOf } from "../access";

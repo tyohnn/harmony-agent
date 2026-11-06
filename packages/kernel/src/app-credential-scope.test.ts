@@ -3,7 +3,8 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { blankEnvironmentDraft, defaultEnvironmentDraft, memoryStore, specOf, type AppCredentialAccess } from "@os-playground/agents";
+import { blankEnvironmentDraft, defaultEnvironmentDraft, specOf, type AppCredentialAccess } from "@os-playground/agents";
+import { memoryStore } from "@os-playground/ledger";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { finishAppConnect, startAppConnect } from "./app-auth/connect";

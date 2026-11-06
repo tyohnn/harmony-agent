@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
 
-import { channelSessionName, pendingNotes, systemPrincipal, wakesNow, type SessionRecord } from "@os-playground/agents";
+import { channelSessionName, pendingNotes, wakesNow } from "@os-playground/collab";
+import { type SessionRecord } from "@os-playground/ledger";
+import { systemPrincipal } from "@os-playground/org";
 import type { SessionEvent } from "@os-playground/session";
 
 import type { ChannelInfo } from "./channel-context";

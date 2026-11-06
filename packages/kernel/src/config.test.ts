@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { emptyLedger, memoryStore } from "@os-playground/agents";
+import { emptyLedger, memoryStore } from "@os-playground/ledger";
 
 import { ensureTenant, localConfig } from "./config";
 

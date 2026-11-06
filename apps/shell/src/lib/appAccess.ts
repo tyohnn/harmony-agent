@@ -1,5 +1,5 @@
 import { callOutcome, type AuditedApi } from "@os-playground/apps";
-import type { NoticeSource } from "@os-playground/agents";
+import type { NoticeSource } from "@os-playground/collab";
 
 import { paths } from "./paths";
 

@@ -1,0 +1,307 @@
+import type { RecordingEntry } from "@os-playground/session";
+
+import { type Agent, type DeploymentRun, type Instance, type MemoryStore, type MemoryVersion, ORG_MEMORY, updateOutcome } from "@os-playground/agents";
+import { emptyLedger, ofTenant, type LedgerHooks, type LedgerState } from "./ledger";
+import { memoryAppAccess } from "./memory-app-access";
+import { memoryAppCredentials } from "./memory-app-credentials";
+import { memoryAppInstallations } from "./memory-app-installations";
+import { memoryMarketplace } from "./memory-marketplace";
+import { memoryAppSubscriptions } from "./memory-app-subscriptions";
+import { memoryChannels } from "./memory-channels";
+import { memoryDeployments } from "./memory-deployments";
+import { memoryDrive } from "./memory-drive";
+import { memoryDriveShares } from "./memory-drive-shares";
+import { memoryEnvironments, usableEnvironment } from "./memory-environments";
+import { memoryIdentity } from "./memory-identity";
+import { memoryInbox } from "./memory-inbox";
+import { memoryMembership } from "./memory-membership";
+import { memoryProjects } from "./memory-projects";
+import { memoryTeams } from "./memory-teams";
+import { memoryTemplates } from "./memory-templates";
+import type { SessionRecord, Store } from "./store";
+
+/**
+ * 메모리 장부. 계약 테스트의 기준이자 커널 테스트의 장부다. 상태의 모양과 갈고리는 `./ledger` 에 있다.
+ *
+ * ⚠ 밖으로 내주는 값은 늘 새 객체다. 받은 쪽이 고쳐도 장부가 바뀌지 않는다.
+ * ⚠ 연산이 많아 표의 묶음마다 파일을 나눈다(`memory-projects.ts` · `memory-teams.ts` · `memory-drive.ts` · `memory-drive-shares.ts` · `memory-deployments.ts` · `memory-templates.ts` · `memory-app-subscriptions.ts` · `memory-channels.ts` · `memory-app-access.ts` · `memory-inbox.ts` · `memory-app-credentials.ts` · `memory-app-installations.ts` · `memory-environments.ts` · `memory-identity.ts` · `memory-membership.ts`). 이 파일은 그 묶음을 모아 포트 하나로 낸다.
+ * ⚠ 배포가 새로 가리키는 환경은 그 테넌트의 보관하지 않은 환경이어야 하고, 아니면 고용은 `undefined` 를 돌려준다. 세션이 적는 환경은
+ *    프로젝트 · 배포처럼 따로 재지 않는다. Postgres 에서는 외래 키 (environment_id, tenant_id) 가 막는다.
+ */
+const newestFirst = (left: SessionRecord, right: SessionRecord): number => right.updatedAt.localeCompare(left.updatedAt);
+
+/** 세션 번호를 뺀 실행. 세션을 지우면 실행 기록은 남고 번호만 빠진다 */
+const withoutSession = ({ sessionId: _removed, ...run }: DeploymentRun): DeploymentRun => run;
+
+/** 기억의 열쇠. 조직 공개는 경로 그대로라 12b 전의 줄이 같은 열쇠로 읽힌다 */
+const memoryKey = (scope: string, path: string): string => (scope === ORG_MEMORY ? path : `${scope}\u0000${path}`);
+
+/** 범위가 없는 지난 줄을 조직 공개로 읽는다 */
+const scoped = <T extends { readonly scope?: string }>(row: T): T & { readonly scope: string } => ({ ...row, scope: row.scope ?? ORG_MEMORY });
+
+const inMemoryEvents = (): Omit<LedgerHooks, "save"> =>
+{
+    const events = new Map<string, Array<RecordingEntry>>();
+
+    return {
+        appendEvent: (sessionId, entry) => events.set(sessionId, [...(events.get(sessionId) ?? []), structuredClone(entry)]),
+        readEvents: (sessionId) => structuredClone(events.get(sessionId) ?? []),
+        removeEvents: (sessionId) => events.delete(sessionId),
+    };
+};
+
+export const memoryStore = (state: LedgerState = emptyLedger(), hooks: LedgerHooks = { save: () => undefined, ...inMemoryEvents() }): Store =>
+{
+    const save = (): void => hooks.save(state);
+
+    const sessionOf = (tenantId: string, id: string): SessionRecord | undefined => ofTenant(state.sessions, tenantId, id);
+
+    return {
+        kind: "memory",
+        ensureTenant: async (tenant) =>
+        {
+            state.tenants[tenant.id] = { ...tenant };
+            save();
+        },
+
+        createSession: async (session) =>
+        {
+            const record: SessionRecord = { ...session, archived: false, pinned: session.pinned ?? false, updatedAt: session.createdAt };
+
+            state.sessions[record.id] = record;
+            save();
+
+            return { ...record };
+        },
+        getSession: async (tenantId, id) =>
+        {
+            const found = sessionOf(tenantId, id);
+
+            return found === undefined ? undefined : { ...found };
+        },
+        listSessions: async (tenantId, filter = {}) =>
+            Object.values(state.sessions)
+                .filter((row) => row.tenantId === tenantId && row.archived === (filter.archived ?? false))
+                .filter((row) => filter.projectId === undefined || row.projectId === filter.projectId)
+                .filter((row) => filter.instanceId === undefined || row.instanceId === filter.instanceId)
+                .filter((row) => filter.threadIds === undefined || (row.threadId !== undefined && filter.threadIds.includes(row.threadId)))
+                .sort(newestFirst)
+                .map((row) => ({ ...row })),
+        updateSession: async (tenantId, id, patch, now) =>
+        {
+            const found = sessionOf(tenantId, id);
+
+            if (found === undefined)
+            {
+                return undefined;
+            }
+
+            const next: SessionRecord = {
+                ...found,
+                ...(patch.title === undefined ? {} : { title: patch.title }),
+                ...(patch.archived === undefined ? {} : { archived: patch.archived }),
+                ...(patch.pinned === undefined ? {} : { pinned: patch.pinned }),
+                updatedAt: now,
+            };
+
+            state.sessions[id] = next;
+            save();
+
+            return { ...next };
+        },
+        deleteSession: async (tenantId, id) =>
+        {
+            if (sessionOf(tenantId, id) === undefined)
+            {
+                return false;
+            }
+
+            delete state.sessions[id];
+            state.runs = state.runs.map((run) => (run.sessionId === id ? withoutSession(run) : run));
+            hooks.removeEvents(id);
+            save();
+
+            return true;
+        },
+        appendEvent: async (sessionId, entry, now) =>
+        {
+            const found = state.sessions[sessionId];
+
+            if (found === undefined)
+            {
+                return;
+            }
+
+            hooks.appendEvent(sessionId, entry);
+            state.sessions[sessionId] = { ...found, updatedAt: now };
+            save();
+        },
+        readEvents: async (sessionId) => (state.sessions[sessionId] === undefined ? [] : [...hooks.readEvents(sessionId)]),
+
+        ...memoryProjects(state, save),
+        ...memoryTeams(state, save),
+        ...memoryDrive(state, save),
+        ...memoryDriveShares(state, save),
+        ...memoryDeployments(state, save),
+        ...memoryTemplates(state, save),
+        ...memoryAppSubscriptions(state, save),
+        ...memoryChannels(state, save),
+        ...memoryAppAccess(state, save),
+        ...memoryInbox(state, save),
+        ...memoryAppCredentials(state, save),
+        ...memoryAppInstallations(state, save),
+        ...memoryMarketplace(state, save),
+        ...memoryEnvironments(state, save),
+        ...memoryIdentity(state, save),
+        ...memoryMembership(state, save),
+
+        createAgent: async (tenantId, agent) =>
+        {
+            const record: Agent = { id: agent.id, tenantId, version: 1, config: structuredClone(agent.config), createdAt: agent.now, updatedAt: agent.now, archived: false };
+
+            state.agents[record.id] = record;
+            state.versions[record.id] = [{ agentId: record.id, version: 1, config: structuredClone(agent.config), createdAt: agent.now }];
+            save();
+
+            return structuredClone(record);
+        },
+        updateAgent: async (tenantId, id, config, now, expectedVersion) =>
+        {
+            const found = ofTenant(state.agents, tenantId, id);
+            const history = state.versions[id] ?? [];
+            const current = history.at(-1);
+
+            if (found === undefined || current === undefined)
+            {
+                return undefined;
+            }
+
+            const outcome = updateOutcome(current, config, expectedVersion);
+
+            if (outcome.kind === "conflict")
+            {
+                return "conflict";
+            }
+
+            if (outcome.kind === "unchanged")
+            {
+                return structuredClone(found);
+            }
+
+            const next: Agent = { ...found, version: outcome.version, config: structuredClone(config), updatedAt: now };
+
+            state.versions[id] = [...history, { agentId: id, version: outcome.version, config: structuredClone(config), createdAt: now }];
+            state.agents[id] = next;
+            save();
+
+            return structuredClone(next);
+        },
+        getAgent: async (tenantId, id) =>
+        {
+            const found = ofTenant(state.agents, tenantId, id);
+
+            return found === undefined ? undefined : structuredClone(found);
+        },
+        getAgentVersion: async (tenantId, id, version) =>
+            ofTenant(state.agents, tenantId, id) === undefined ? undefined : structuredClone(state.versions[id]?.find((row) => row.version === version)),
+        listAgents: async (tenantId) => Object.values(state.agents).filter((row) => row.tenantId === tenantId).map((row) => structuredClone(row)),
+        listAgentVersions: async (tenantId, id) => (ofTenant(state.agents, tenantId, id) === undefined ? [] : structuredClone(state.versions[id] ?? [])),
+
+        hire: async (tenantId, instance) =>
+        {
+            const environmentOk = instance.environmentId === undefined || usableEnvironment(state, tenantId, instance.environmentId);
+
+            if (ofTenant(state.agents, tenantId, instance.agentId) === undefined || ofTenant(state.memoryStores, tenantId, instance.memoryStoreId) === undefined || !environmentOk)
+            {
+                return undefined;
+            }
+
+            const record: Instance = { ...instance, tenantId, status: "active", hookTarget: instance.hookTarget ?? "new_session" };
+
+            state.instances[record.id] = record;
+            save();
+
+            return { ...record };
+        },
+        getInstance: async (tenantId, id) =>
+        {
+            const found = ofTenant(state.instances, tenantId, id);
+
+            return found === undefined ? undefined : { ...found };
+        },
+        listInstances: async (tenantId, agentId) =>
+            Object.values(state.instances).filter((row) => row.tenantId === tenantId && (agentId === undefined || row.agentId === agentId)).map((row) => ({ ...row })),
+
+        createMemoryStore: async (tenantId, store) =>
+        {
+            const record: MemoryStore = { ...store, tenantId };
+
+            state.memoryStores[record.id] = record;
+            state.memories[record.id] = {};
+            state.memoryLog[record.id] = [];
+            save();
+
+            return { ...record };
+        },
+        getMemoryStore: async (tenantId, id) =>
+        {
+            const found = ofTenant(state.memoryStores, tenantId, id);
+
+            return found === undefined ? undefined : { ...found };
+        },
+        listMemories: async (tenantId, storeId, scope) =>
+            ofTenant(state.memoryStores, tenantId, storeId) === undefined
+                ? []
+                : Object.values(state.memories[storeId] ?? {})
+                    .map(scoped)
+                    .filter((row) => scope === undefined || row.scope === scope)
+                    .sort((left, right) => left.scope.localeCompare(right.scope) || left.path.localeCompare(right.path)),
+        writeMemory: async (tenantId, storeId, change) =>
+        {
+            const files = state.memories[storeId];
+
+            if (ofTenant(state.memoryStores, tenantId, storeId) === undefined || files === undefined)
+            {
+                return undefined;
+            }
+
+            const scope = change.scope ?? ORG_MEMORY;
+            const key = memoryKey(scope, change.path);
+            const before = files[key];
+
+            if ((before === undefined && change.content === null) || before?.content === change.content)
+            {
+                return undefined;
+            }
+
+            const version: MemoryVersion = {
+                id: change.id,
+                storeId,
+                scope,
+                path: change.path,
+                operation: change.content === null ? "deleted" : before === undefined ? "created" : "modified",
+                content: change.content,
+                actor: change.actor,
+                createdAt: change.now,
+            };
+
+            if (change.content === null)
+            {
+                delete files[key];
+            }
+            else
+            {
+                files[key] = { storeId, scope, path: change.path, content: change.content, updatedAt: change.now };
+            }
+
+            state.memoryLog[storeId] = [...(state.memoryLog[storeId] ?? []), version];
+            save();
+
+            return { ...version };
+        },
+        memoryVersions: async (tenantId, storeId, path, scope) =>
+            ofTenant(state.memoryStores, tenantId, storeId) === undefined
+                ? []
+                : (state.memoryLog[storeId] ?? []).map(scoped).filter((version) => (path === undefined || version.path === path) && (scope === undefined || version.scope === scope)),
+    };
+};

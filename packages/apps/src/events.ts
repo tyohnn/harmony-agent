@@ -22,7 +22,7 @@ export const EVENTS_EXTENSION = "io.modelcontextprotocol/events";
 export type SubscriptionStatus = "pending" | "active";
 
 /**
- * 앱 하나가 배포 하나를 깨우는 구독. 받을 사건의 이름 여럿을 갖는다. 장부의 포트(`@os-playground/agents` 의 `Store`)가 이 모양을 둔다.
+ * 앱 하나가 배포 하나를 깨우는 구독. 받을 사건의 이름 여럿을 갖는다. 장부의 포트(`@os-playground/ledger` 의 `Store`)가 이 모양을 둔다.
  *
  * ⚠ 콜백 주소는 저장하지 않는다. 앱 번호와 구독 번호로 늘 같은 자리가 서므로(`callbackPath`) 창의 바깥 주소가 바뀌어도 구독을 고치지 않는다.
  */

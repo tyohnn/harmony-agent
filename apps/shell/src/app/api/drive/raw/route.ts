@@ -1,6 +1,6 @@
 import { connection } from "next/server";
 
-import { DRIVE_FILE_LIMIT, plainMediaType } from "@os-playground/agents";
+import { DRIVE_FILE_LIMIT, plainMediaType } from "@os-playground/collab";
 import { driveDownload, writeDriveFile } from "@os-playground/kernel";
 
 import { NO_PATH, NO_SPACE, pathOf, spaceOf, UNREADABLE, callerOf, versionOf } from "../../_lib/drive";

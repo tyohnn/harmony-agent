@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 
-import { channelAgents, channelKey, coordinatorOf, coordinatorThreads, digestPath, mediaTypeOf, rhythmOf, SETTINGS_PATH, stripMentions, type Callable, type ChannelMessage, type ChannelRhythm, type ChannelScope, type CoordinatorThread, type DriveEntry, type FileAuthor, type Project, type SessionRecord, type Team, type ThreadLine } from "@os-playground/agents";
+import { channelAgents, channelKey, coordinatorOf, coordinatorThreads, digestPath, mediaTypeOf, rhythmOf, SETTINGS_PATH, stripMentions, type Callable, type ChannelMessage, type ChannelRhythm, type ChannelScope, type CoordinatorThread, type DriveEntry, type FileAuthor, type Project, type Team, type ThreadLine } from "@os-playground/collab";
+import { type SessionRecord } from "@os-playground/ledger";
 import type { Relay, SessionEvent, TurnOptions } from "@os-playground/session";
 
 import { channelSession } from "./channel-session";

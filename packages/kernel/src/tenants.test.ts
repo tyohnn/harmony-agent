@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { blankConfig, type Principal } from "@os-playground/agents";
-import { SEO_GEO_TEAM } from "@os-playground/agents/testing/seo-geo-team";
+import { blankConfig } from "@os-playground/agents";
+import { type Principal } from "@os-playground/org";
+import { SEO_GEO_TEAM } from "@os-playground/collab/testing/seo-geo-team";
 
 import { installApp, getApp, listApps } from "./apps";
 import { NEIGHBOR_TENANT, NEIGHBOR_USER } from "./auth/seed";

@@ -1,6 +1,6 @@
 import { connection } from "next/server";
 
-import { sameActor, type Actor } from "@os-playground/agents";
+import { sameActor, type Actor } from "@os-playground/org";
 import { getProject, listTeams } from "@os-playground/kernel";
 
 import { actorNames, named } from "../../../_lib/people";
@@ -9,7 +9,7 @@ import { asPerson } from "../../../_lib/kernel";
 /**
  * 프로젝트에 누가 함께하는가. 함께하는 팀(연 팀이 맨 앞) · 진행 담당 · 따로 초대한 이와, 진행 담당으로 고를 수 있는 이를 준다.
  *
- * ⚠ 진행 담당으로 고를 수 있는 이는 함께하는 팀의 팀원과 초대한 이다(`@os-playground/agents` 의 `canCoordinate`). 그 밖의 이를
+ * ⚠ 진행 담당으로 고를 수 있는 이는 함께하는 팀의 팀원과 초대한 이다(`@os-playground/collab` 의 `canCoordinate`). 그 밖의 이를
  *    맡기려면 먼저 초대한다.
  * ⚠ 팀이 없는 옛 프로젝트는 팀이 빈 목록이다. 초대한 이와 진행 담당만 함께한다.
  */

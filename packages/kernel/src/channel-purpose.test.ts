@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import type { Principal } from "@os-playground/agents";
+import type { Principal } from "@os-playground/org";
 
 import { COLLEAGUE_USER } from "./auth/seed";
 import { channelPurpose, purposeOf, setChannelPurpose } from "./channel-purpose";

@@ -2,7 +2,8 @@ import { randomUUID } from "node:crypto";
 import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
 
-import { fitsMemory, MEMORY_DIR, memoryReadScopes, memoryScopeKey, validMemoryPath, type Audience, type Instance, type MemoryStore } from "@os-playground/agents";
+import { fitsMemory, MEMORY_DIR, validMemoryPath, type Instance, type MemoryStore } from "@os-playground/agents";
+import { memoryReadScopes, memoryScopeKey, type Audience } from "@os-playground/collab";
 
 import { rosterOf } from "./access";
 import type { KernelConfig } from "./config";

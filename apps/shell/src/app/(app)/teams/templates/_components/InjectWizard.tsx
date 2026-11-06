@@ -4,7 +4,7 @@ import { Fragment, use, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
-import type { Template, TemplateIssue, TemplateVariable } from "@os-playground/agents";
+import type { Template, TemplateIssue, TemplateVariable } from "@os-playground/collab";
 import { EmptyState } from "@os-playground/blocks/empty-state";
 import { Stepper } from "@os-playground/blocks/stepper";
 import { Button } from "@os-playground/ui/components/button";

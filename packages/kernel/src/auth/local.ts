@@ -2,7 +2,8 @@ import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { normalizeEmail, type Identity, type Store } from "@os-playground/agents";
+import { type Store } from "@os-playground/ledger";
+import { normalizeEmail, type Identity } from "@os-playground/org";
 
 import { LOCAL_SESSION_COOKIE, type CookieJar, type SetCookie } from "./cookies";
 import { hashPassword, verifyPassword } from "./password";

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { canSeeChannel, canSeeSession, type NoticeSource, type Notification, type Roster } from "@os-playground/agents";
+import { canSeeChannel, canSeeSession, type NoticeSource, type Notification, type Roster } from "@os-playground/collab";
 import { readNotice, type NoticeInput } from "@os-playground/apps";
 
 import { rosterOf, seatOf } from "./access";

@@ -1,5 +1,5 @@
 import type { AppCredential, BlockedTool, CredentialHolder, CredentialStatus, ReconnectReason } from "@os-playground/apps";
-import type { Store } from "@os-playground/agents";
+import type { Store } from "@os-playground/ledger";
 import { Option, Schema } from "effect";
 
 import { iso, type Database } from "./postgres-db";

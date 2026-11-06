@@ -2,7 +2,8 @@ import { randomUUID } from "node:crypto";
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { blankConfig, roughTokens } from "@os-playground/agents";
+import { blankConfig } from "@os-playground/agents";
+import { roughTokens } from "@os-playground/collab";
 import type { SessionEvent } from "@os-playground/session";
 
 import { channelFeed, postToChannel } from "../channels";

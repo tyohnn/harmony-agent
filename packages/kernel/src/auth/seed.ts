@@ -1,4 +1,4 @@
-import type { MemberRole, Tenant } from "@os-playground/agents";
+import type { MemberRole, Tenant } from "@os-playground/org";
 
 import { LOCAL_TENANT, LOCAL_USER, type KernelEnv } from "../config";
 import { foundTenant } from "../organizations";

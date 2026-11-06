@@ -1,5 +1,5 @@
 import type { EvalCase, EvalKind, EvalResult, EvalRun, EvalSource } from "@os-playground/apps";
-import type { MarketplaceStore } from "@os-playground/agents";
+import type { MarketplaceStore } from "@os-playground/ledger";
 
 import { iso, type Database } from "./postgres-db";
 

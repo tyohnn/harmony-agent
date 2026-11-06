@@ -13,7 +13,7 @@ export type InstallationSource =
     | { readonly kind: "version"; readonly bundleId: string; readonly versionId: string };
 
 /**
- * 조직이 설치한 앱 한 줄. 장부의 포트(`@os-playground/agents` 의 `Store`)가 이 모양을 둔다. 테넌트 하나 · 앱 번호 하나에 한 줄이다.
+ * 조직이 설치한 앱 한 줄. 장부의 포트(`@os-playground/ledger` 의 `Store`)가 이 모양을 둔다. 테넌트 하나 · 앱 번호 하나에 한 줄이다.
  *
  * ⚠ 7 · 12단계에는 조직마다 파일 하나(`.sessions/apps.json` · `apps.<조직>.json`)였다. 배포한 창(Vercel)의 함수는 파일을 남기지 않아서
  *    장부로 옮겼다. 지난 파일은 커널이 처음 읽을 때 장부로 옮긴다(`legacyAppsOf` 가 그 파일을 읽는다).

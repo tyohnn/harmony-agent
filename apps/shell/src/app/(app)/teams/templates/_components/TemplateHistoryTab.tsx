@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 
-import type { TemplateDiff } from "@os-playground/agents";
+import type { TemplateDiff } from "@os-playground/collab";
 import { StatusBadge } from "@os-playground/blocks/status-badge";
 import type { Tone } from "@os-playground/blocks/tone";
 import { DiffView } from "@os-playground/ui/blocks/diff-view";

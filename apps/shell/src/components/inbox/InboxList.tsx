@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Schema } from "effect";
 
-import { ChannelScope } from "@os-playground/agents";
+import { ChannelScope } from "@os-playground/collab";
 import { EmptyState } from "@os-playground/blocks/empty-state";
 import { Button } from "@os-playground/ui/components/button";
 import { Inbox } from "@os-playground/ui/icons";

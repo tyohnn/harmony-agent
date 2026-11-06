@@ -2,8 +2,8 @@ import { mkdtempSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { driveObjectKey } from "@os-playground/agents";
-import { byteStoreContract } from "@os-playground/agents/contract-bytes";
+import { driveObjectKey } from "@os-playground/collab";
+import { byteStoreContract } from "@os-playground/collab/contract-bytes";
 import { describe, expect, it } from "vitest";
 
 import { chooseByteStore } from "./bytes-choose";

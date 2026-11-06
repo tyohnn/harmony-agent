@@ -1,4 +1,5 @@
-import type { ChannelMessage, ChannelScope, Store, ThreadClosure } from "@os-playground/agents";
+import type { ChannelMessage, ChannelScope, ThreadClosure } from "@os-playground/collab";
+import type { Store } from "@os-playground/ledger";
 
 import { actorValues, IN_TENANT, iso, toActor, type Database } from "./postgres-db";
 

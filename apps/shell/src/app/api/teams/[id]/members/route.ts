@@ -1,6 +1,6 @@
 import { Option, Schema } from "effect";
 
-import { Actor } from "@os-playground/agents";
+import { Actor } from "@os-playground/org";
 import { addTeamMember, getTeam, removeTeamMember } from "@os-playground/kernel";
 
 import { asPerson } from "../../../_lib/kernel";

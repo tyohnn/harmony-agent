@@ -1,5 +1,6 @@
 import type { AppCall, AppGrant, AppPermission, AppWake, AppWakeStatus, AuditedApi } from "@os-playground/apps";
-import type { NoticeSource, Notification, Store } from "@os-playground/agents";
+import type { NoticeSource, Notification } from "@os-playground/collab";
+import type { Store } from "@os-playground/ledger";
 
 import { iso, type Database } from "./postgres-db";
 

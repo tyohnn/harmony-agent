@@ -1,7 +1,8 @@
 import { connection } from "next/server";
 import { Option, Schema } from "effect";
 
-import { Actor, ChannelVisibility, purposeVerdict } from "@os-playground/agents";
+import { ChannelVisibility, purposeVerdict } from "@os-playground/collab";
+import { Actor } from "@os-playground/org";
 import { createProject, listProjects, openProject } from "@os-playground/kernel";
 
 import { asPerson } from "../_lib/kernel";

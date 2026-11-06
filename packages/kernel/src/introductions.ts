@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { CHANNEL_MESSAGE_LIMIT, isTeamMember } from "@os-playground/agents";
+import { CHANNEL_MESSAGE_LIMIT, isTeamMember } from "@os-playground/collab";
 
 import { type KernelConfig } from "./config";
 

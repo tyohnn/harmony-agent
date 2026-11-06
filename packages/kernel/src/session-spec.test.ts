@@ -1,6 +1,7 @@
 import { afterAll, describe, expect, it } from "vitest";
 
-import { blankConfig, blankEnvironmentDraft, memoryStore, type EnvironmentDraft } from "@os-playground/agents";
+import { blankConfig, blankEnvironmentDraft, type EnvironmentDraft } from "@os-playground/agents";
+import { memoryStore } from "@os-playground/ledger";
 
 import { sessionSummary } from "./catalog";
 import { startComputer } from "./computers";

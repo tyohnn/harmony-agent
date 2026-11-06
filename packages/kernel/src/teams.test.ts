@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { Actor } from "@os-playground/agents";
+import type { Actor } from "@os-playground/org";
 
 import { ensureTenant, LOCAL_USER, localConfig } from "./config";
 import { addTeamMember, createTeam, listTeams, removeTeamMember, setTeamLead } from "./teams";

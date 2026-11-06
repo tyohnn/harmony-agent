@@ -2,7 +2,8 @@ import { randomUUID } from "node:crypto";
 
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { blankConfig, type ChannelScope } from "@os-playground/agents";
+import { blankConfig } from "@os-playground/agents";
+import { type ChannelScope } from "@os-playground/collab";
 import type { Relay, SessionEvent } from "@os-playground/session";
 
 import { channelInfo } from "../channel-context";

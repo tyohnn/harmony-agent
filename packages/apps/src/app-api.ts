@@ -137,7 +137,7 @@ export interface AppScheduleSource
 /** `pending` 은 아직 때가 오지 않았다. 때가 오면 배포를 깨웠는지(`fired`), 배포가 멈췄거나 없어 건너뛰었는지(`skipped`) 남긴다 */
 export type AppWakeStatus = "pending" | "fired" | "skipped";
 
-/** 앱이 청한 다시 깨우기 한 번. 장부의 포트(`@os-playground/agents` 의 `Store`)가 이 모양을 둔다 */
+/** 앱이 청한 다시 깨우기 한 번. 장부의 포트(`@os-playground/ledger` 의 `Store`)가 이 모양을 둔다 */
 export interface AppWake
 {
     readonly id: string;

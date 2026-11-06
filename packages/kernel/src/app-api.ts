@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
 
-import { audienceOf, fitsMemory, memoryReadScopes, memoryScopeKey, validMemoryPath, type SessionRecord } from "@os-playground/agents";
+import { fitsMemory, validMemoryPath } from "@os-playground/agents";
+import { audienceOf, memoryReadScopes, memoryScopeKey } from "@os-playground/collab";
+import { type SessionRecord } from "@os-playground/ledger";
 import { appMemoryPath, judgeApi, readDriveWrite, readMemoryWrite, readNotice, readWake, validSpaceId, type AppApi, type AppManifest, type AppPermission } from "@os-playground/apps";
 
 import { rosterOf, seatOf } from "./access";

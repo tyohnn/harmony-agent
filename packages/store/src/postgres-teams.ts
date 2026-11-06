@@ -1,4 +1,6 @@
-import type { ChannelVisibility, Member, Store, Team } from "@os-playground/agents";
+import type { ChannelVisibility, Team } from "@os-playground/collab";
+import type { Store } from "@os-playground/ledger";
+import type { Member } from "@os-playground/org";
 
 import { actorValues, IN_TENANT, iso, isoText, toActor, type ActorColumns, type Database } from "./postgres-db";
 

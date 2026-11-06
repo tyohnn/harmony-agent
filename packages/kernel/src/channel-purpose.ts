@@ -1,4 +1,4 @@
-import { canEditPurpose, canSeeChannel, LEGACY_CANVAS_PATH, purposeFromCanvas, purposeVerdict, type ChannelScope } from "@os-playground/agents";
+import { canEditPurpose, canSeeChannel, LEGACY_CANVAS_PATH, purposeFromCanvas, purposeVerdict, type ChannelScope } from "@os-playground/collab";
 
 import { rosterOf } from "./access";
 import { readChannelFile } from "./channel-context";

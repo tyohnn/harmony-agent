@@ -1,4 +1,4 @@
-import type { FileAuthor, FileVersion, SpaceScope } from "@os-playground/agents";
+import type { FileAuthor, FileVersion, SpaceScope } from "@os-playground/collab";
 
 /**
  * 조직 드라이브를 화면과 창구가 함께 읽는 모양. 공간을 주소의 한 칸으로 적고 다시 읽으며, 판을 쓴 이와 판의 동작을 사람이 읽는 말로 옮긴다.

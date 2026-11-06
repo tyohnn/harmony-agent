@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 
-import { canCoordinate, canSeeChannel, isParticipant, planProject, purposeVerdict, type Actor, type ChannelVisibility, type Project, type ProjectSpec } from "@os-playground/agents";
+import { canCoordinate, canSeeChannel, isParticipant, planProject, purposeVerdict, type ChannelVisibility, type Project, type ProjectSpec } from "@os-playground/collab";
+import { type Actor } from "@os-playground/org";
 
 import { rosterOf } from "./access";
 import { listSessions, type SessionSummary } from "./catalog";
@@ -21,7 +22,7 @@ import { startSession, type OutgoingMessage } from "./turns";
  * ⚠ **프로젝트 채널은 공개이거나 비공개다(12b).** 목록과 상세는 부르는 쪽이 볼 수 있는 프로젝트만 준다(`canSeeChannel`). 사람이 프로젝트를
  *    열었는데 그 사람이 참여한 이가 아니면 따로 초대해 구성원으로 세운다. 채널에서 에이전트를 부르려면 구성원이어야 하기 때문이다.
  */
-export type { Project, ProjectMessage } from "@os-playground/agents";
+export type { Project, ProjectMessage } from "@os-playground/collab";
 
 /** 부르는 쪽이 볼 수 있는 프로젝트. 최근에 연 것이 앞이다 */
 export const listProjects = async (config: KernelConfig): Promise<ReadonlyArray<Project>> =>

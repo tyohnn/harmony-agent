@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { DRIVE_FILE_LIMIT, type Actor, type SpaceScope } from "@os-playground/agents";
+import { DRIVE_FILE_LIMIT, type SpaceScope } from "@os-playground/collab";
+import { type Actor } from "@os-playground/org";
 
 import { ensureTenant, LOCAL_USER, localConfig } from "./config";
 import { driveFileHistory, listSpace, listSpaces, readDriveFile, writeDriveFile, type DriveCaller } from "./drive";

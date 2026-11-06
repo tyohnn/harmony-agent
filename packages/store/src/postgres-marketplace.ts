@@ -1,5 +1,5 @@
 import { connectorKey, type Connector, type ConnectorAuth, type ConnectorScan, type ConnectorStatus, type Publisher, type UrlVariable } from "@os-playground/apps";
-import type { MarketplaceStore } from "@os-playground/agents";
+import type { MarketplaceStore } from "@os-playground/ledger";
 
 import { postgresAppEvals } from "./postgres-app-evals";
 import { postgresAppStore } from "./postgres-app-store";

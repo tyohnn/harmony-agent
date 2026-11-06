@@ -1,0 +1,177 @@
+import type { AppBundle, AppCall, AppCredential, AppGrant, AppInstallation, AppListing, AppSubmission, AppSubscription, AppVersion, AppWake, Connector, ConnectorScan, EvalCase, EvalRun, Publisher, ReviewEvent } from "@os-playground/apps";
+import type { RecordingEntry } from "@os-playground/session";
+
+import type { ChannelMessage, DriveFile, DriveSpace, FileShare, FileVersion, Invitee, Notification, Project, Team, TeamTemplate, TemplateRecord, TemplateVersion, ThreadClosure } from "@os-playground/collab";
+import type { Agent, AgentVersion, Computer, DeploymentRun, Environment, Instance, Memory, MemoryStore, MemoryVersion } from "@os-playground/agents";
+import type { Actor, Invitation, LocalAccount, Member, Tenant } from "@os-playground/org";
+import type { SessionRecord } from "./store";
+
+/**
+ * 메모리 장부의 상태. 계약 테스트의 기준이자 커널 테스트의 장부다.
+ *
+ * ⚠ 밖으로 내주는 값은 늘 새 객체다. 받은 쪽이 고쳐도 장부가 바뀌지 않는다.
+ * ⚠ 파일 장부는 이 장부에 갈고리(`LedgerHooks`)를 걸어 만든다. 바뀔 때마다 상태 전체를 저장하고, 사건만 따로 덧붙여 둔다.
+ *    그래서 상태는 JSON 으로 그대로 옮길 수 있는 모양(객체와 배열)이다.
+ * ⚠ **표가 늘면 칸을 더하고 옛 칸은 고치지 않는다.** 옛 `ledger.json` 에 없는 표는 파일 장부가 빈 표로 채운다. 그래서 프로젝트의
+ *    참여한 팀과 초대한 이는 프로젝트 행에 넣지 않고 따로 둔다(`projectTeams` · `invitees`). 9단계까지의 프로젝트 행은
+ *    그대로 읽히고, 그 프로젝트의 팀과 초대는 빈 것으로 답한다.
+ */
+export type StoredProject = Omit<Project, "teamIds" | "invitees">;
+
+/** 장부에 둔 기억과 판. 12b 전에 적은 줄은 범위가 없고 조직 공개로 읽는다 */
+export type StoredMemory = Omit<Memory, "scope"> & { readonly scope?: string };
+
+export type StoredMemoryVersion = Omit<MemoryVersion, "scope"> & { readonly scope?: string };
+
+/** 장부에 둔 공유 한 줄. 경로와 두 공간의 범위는 읽을 때 지금 파일과 공간에서 채운다 */
+export type StoredDriveShare = Omit<FileShare, "owner" | "path" | "target"> & { readonly tenantId: string };
+
+export interface LedgerState
+{
+    tenants: Record<string, Tenant>;
+    sessions: Record<string, SessionRecord>;
+    projects: Record<string, StoredProject>;
+    agents: Record<string, Agent>;
+    versions: Record<string, Array<AgentVersion>>;
+    instances: Record<string, Instance>;
+    memoryStores: Record<string, MemoryStore>;
+    /** 저장소마다 기억. 열쇠는 조직 공개면 경로, 다른 범위면 `범위\u0000경로`다(`memoryKey`). 12b 전의 줄에는 범위가 없다 */
+    memories: Record<string, Record<string, StoredMemory>>;
+    memoryLog: Record<string, Array<StoredMemoryVersion>>;
+    /** 테넌트마다 사람 번호로 */
+    members: Record<string, Record<string, Member>>;
+    teams: Record<string, Team>;
+    /** 프로젝트마다 참여한 팀의 번호. 차례대로 선다 */
+    projectTeams: Record<string, Array<string>>;
+    /** 프로젝트마다 따로 초대한 이 */
+    invitees: Record<string, Array<Invitee>>;
+    spaces: Record<string, DriveSpace>;
+    /** 공간마다 경로로. 지금 파일만 둔다 */
+    driveFiles: Record<string, Record<string, DriveFile>>;
+    /** 공간마다 쌓인 판 */
+    driveLog: Record<string, Array<FileVersion>>;
+    /** 번호마다 드라이브 파일의 공유. 지운 파일의 공유는 함께 지운다 */
+    driveShares: Record<string, StoredDriveShare>;
+    /** 배포의 실행 기록. 잡은 차례대로 쌓는다(8단계) */
+    runs: Array<DeploymentRun>;
+    /** 배포 번호마다 들어오는 웹훅의 비밀 */
+    hookSecrets: Record<string, { readonly tenantId: string; readonly secret: string; readonly createdAt: string }>;
+    /** 팀 템플릿과 그 버전들(11단계) */
+    templates: Record<string, TemplateRecord>;
+    templateVersions: Record<string, Array<TemplateVersion>>;
+    /** 팀 번호마다 그 팀이 도는 템플릿 */
+    teamTemplates: Record<string, TeamTemplate>;
+    /** 구독 번호마다 앱이 배포를 깨우는 MCP Events 구독(8b) */
+    appSubscriptions: Record<string, AppSubscription>;
+    /** 채널 본문의 메시지. 남긴 차례대로 쌓는다(10b) */
+    channelMessages: Array<ChannelMessage>;
+    /** `<테넌트>/<뿌리 메시지>` 마다 끝난 스레드의 기록(10c-5) */
+    threadClosures: Record<string, ThreadClosure>;
+    /** `<테넌트>/<앱>` 마다 앱의 동의(9단계) */
+    appGrants: Record<string, AppGrant>;
+    /** 앱이 한 일. 덧붙인 차례대로 쌓는다 */
+    appCalls: Array<AppCall>;
+    /** 알림 번호마다 받은편지함의 알림 */
+    notifications: Record<string, Notification>;
+    /** 번호마다 앱이 청한 다시 깨우기 */
+    appWakes: Record<string, AppWake>;
+
+    /** `<테넌트>/<앱>` 마다 앱의 자격 증명(7b-2). 토큰은 봉인한 글로만 둔다 */
+    appCredentials: Record<string, AppCredential>;
+    /** `<테넌트>/<앱>` 마다 조직이 설치한 앱. 12단계까지는 조직마다 파일이었다 */
+    appInstallations: Record<string, AppInstallation>;
+
+    /** 번호마다 환경(13단계) */
+    environments: Record<string, Environment>;
+    /** 배포 번호마다 그 배포의 컴퓨터. 어느 설정으로 떴는지를 든다 */
+    computers: Record<string, Computer>;
+    /** 이메일마다 로컬 어댑터의 계정(12단계). 조직을 가리지 않는다 */
+    localAccounts: Record<string, LocalAccount>;
+
+    /** 번호마다 개발자 프로필(7c). 조직을 가리지 않는다 */
+    publishers: Record<string, Publisher>;
+    /** 번호마다 커넥터(7c). 조직을 가리지 않는다 */
+    connectors: Record<string, Connector>;
+    /** 커넥터 번호마다 스캔. 덧붙인 차례다 */
+    connectorScans: Record<string, Array<ConnectorScan>>;
+    /** 번호마다 앱 묶음 · 판 · 제출 · 스토어의 목록(7c). 조직을 가리지 않는다 */
+    appBundles: Record<string, AppBundle>;
+    appVersions: Record<string, AppVersion>;
+    appSubmissions: Record<string, AppSubmission>;
+    /** 제출 번호마다 심사의 사건. 덧붙인 차례다 */
+    reviewEvents: Record<string, Array<ReviewEvent>>;
+    appListings: Record<string, AppListing>;
+    /** 번호마다 평가 케이스와 평가 실행(7d-4). 묶음의 것이고 조직을 가리지 않는다 */
+    evalCases: Record<string, EvalCase>;
+    evalRuns: Record<string, EvalRun>;
+    /** 번호마다 조직의 초대(12c). 토큰은 해시로만 둔다 */
+    invitations: Record<string, Invitation>;
+}
+
+export interface LedgerHooks
+{
+    readonly save: (state: LedgerState) => void;
+    readonly appendEvent: (sessionId: string, entry: RecordingEntry) => void;
+    readonly readEvents: (sessionId: string) => ReadonlyArray<RecordingEntry>;
+    readonly removeEvents: (sessionId: string) => void;
+}
+
+export const emptyLedger = (): LedgerState => ({
+    tenants: {},
+    sessions: {},
+    projects: {},
+    agents: {},
+    versions: {},
+    instances: {},
+    memoryStores: {},
+    memories: {},
+    memoryLog: {},
+    members: {},
+    teams: {},
+    projectTeams: {},
+    invitees: {},
+    spaces: {},
+    driveFiles: {},
+    driveLog: {},
+    driveShares: {},
+    runs: [],
+    hookSecrets: {},
+    templates: {},
+    templateVersions: {},
+    teamTemplates: {},
+    appSubscriptions: {},
+    channelMessages: [],
+    threadClosures: {},
+    appGrants: {},
+    appCalls: [],
+    notifications: {},
+    appWakes: {},
+    appCredentials: {},
+    appInstallations: {},
+    publishers: {},
+    connectors: {},
+    connectorScans: {},
+    appBundles: {},
+    appVersions: {},
+    appSubmissions: {},
+    reviewEvents: {},
+    appListings: {},
+    evalCases: {},
+    evalRuns: {},
+    environments: {},
+    computers: {},
+    localAccounts: {},
+    invitations: {},
+});
+
+/** 표에서 번호로 찾되 그 테넌트의 행만 돌려준다. 다른 테넌트의 행은 없는 것으로 답한다 */
+export const ofTenant = <T extends { readonly tenantId: string }>(table: Record<string, T>, tenantId: string, id: string): T | undefined =>
+{
+    const found = table[id];
+
+    return found?.tenantId === tenantId ? found : undefined;
+};
+
+/** 그 테넌트의 사람이거나 그 테넌트가 고용한 에이전트인가 */
+export const inTenant = (state: LedgerState, tenantId: string, actor: Actor): boolean =>
+    actor.type === "user" ? state.members[tenantId]?.[actor.userId] !== undefined : ofTenant(state.instances, tenantId, actor.instanceId) !== undefined;

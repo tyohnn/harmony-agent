@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 
-import { canCallAgents, canSeeChannel, CHANNEL_MESSAGE_LIMIT, channelAgents, channelKey, coordinatedChannels, coordinatorOf, routeOf, threadReplyOf, type Actor, type Callable, type ChannelMessage, type ChannelScope, type CoordinatorLine, type Project, type Route, type ThreadClosure } from "@os-playground/agents";
+import { canCallAgents, canSeeChannel, CHANNEL_MESSAGE_LIMIT, channelAgents, channelKey, coordinatedChannels, coordinatorOf, routeOf, threadReplyOf, type Callable, type ChannelMessage, type ChannelScope, type CoordinatorLine, type Project, type Route, type ThreadClosure } from "@os-playground/collab";
+import { type Actor } from "@os-playground/org";
 
 import { listSessions, type SessionSummary } from "./catalog";
 import { coordinatorThreadsOf, type ChannelInfo } from "./channel-context";
@@ -28,7 +29,7 @@ const PERSON = "사람";
  *    본문에서 답하지 않고 세션 화면에서 잇는다.
  * ⚠ 메시지를 쓰는 이는 부른 사람(`personOf`)이다. 시스템은 본문에 사람의 말을 남기지 못한다.
  */
-export type { ChannelMessage, ChannelScope } from "@os-playground/agents";
+export type { ChannelMessage, ChannelScope } from "@os-playground/collab";
 
 /** 스레드에서 답하는 세션 하나. 배포 없이 연 세션은 `instanceId` 가 없고 이름이 「코디네이터」다 */
 export interface ThreadReply

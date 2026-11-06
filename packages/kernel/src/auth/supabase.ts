@@ -1,6 +1,6 @@
 import { createPublicKey, verify, type JsonWebKey, type KeyObject } from "node:crypto";
 
-import type { Identity } from "@os-playground/agents";
+import type { Identity } from "@os-playground/org";
 
 import type { CookieJar, SetCookie } from "./cookies";
 

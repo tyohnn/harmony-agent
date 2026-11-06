@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-import { inlineSafe, type SpaceScope } from "@os-playground/agents";
+import { inlineSafe, type SpaceScope } from "@os-playground/collab";
 import { Alert, AlertAction, AlertDescription } from "@os-playground/ui/components/alert";
 import { Badge } from "@os-playground/ui/components/badge";
 import { Button, buttonVariants } from "@os-playground/ui/components/button";

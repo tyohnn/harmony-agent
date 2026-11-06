@@ -1,4 +1,4 @@
-import { mentionOf } from "@os-playground/agents";
+import { mentionOf } from "@os-playground/collab";
 import { personName } from "@os-playground/session";
 
 import type { ChannelKind } from "./channelApi";

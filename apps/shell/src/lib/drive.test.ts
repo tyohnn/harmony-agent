@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { FileVersion } from "@os-playground/agents";
+import type { FileVersion } from "@os-playground/collab";
 
 import { authorLabel, operationLabel, parseSpace, spaceParam } from "./drive";
 

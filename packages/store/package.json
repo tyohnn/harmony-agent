@@ -2,7 +2,7 @@
     "name": "@os-playground/store",
     "version": "0.0.1",
     "private": true,
-    "//": "장부의 어댑터. 파일(.sessions) 과 Postgres(Supabase). 포트와 계약은 @os-playground/agents 에 있다. 규약은 CLAUDE.md.",
+    "//": "장부의 어댑터. 파일(.sessions) 과 Postgres(Supabase). 포트와 계약은 @os-playground/ledger 에 있다. 규약은 CLAUDE.md.",
     "type": "module",
     "exports": {
         ".": "./src/index.ts"
@@ -15,6 +15,9 @@
     "dependencies": {
         "@os-playground/agents": "*",
         "@os-playground/apps": "*",
+        "@os-playground/collab": "*",
+        "@os-playground/ledger": "*",
+        "@os-playground/org": "*",
         "@os-playground/session": "*",
         "effect": "4.0.0-rc.112",
         "pg": "8.23.1"

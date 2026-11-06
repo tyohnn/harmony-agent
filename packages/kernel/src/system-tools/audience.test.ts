@@ -2,7 +2,8 @@ import { randomUUID } from "node:crypto";
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { blankConfig, type Principal } from "@os-playground/agents";
+import { blankConfig } from "@os-playground/agents";
+import { type Principal } from "@os-playground/org";
 
 import { COLLEAGUE_USER } from "../auth/seed";
 import { kernelFor, LOCAL_USER, systemKernel, type KernelConfig } from "../config";

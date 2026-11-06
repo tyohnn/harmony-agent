@@ -1,17 +1,7 @@
 import { randomUUID } from "node:crypto";
 
-import {
-    canManageShares,
-    canReadFile,
-    readableSpaces,
-    sameScope,
-    sharesFor,
-    shareVerdict,
-    type Actor,
-    type FileShare,
-    type ShareAccess,
-    type SpaceScope,
-} from "@os-playground/agents";
+import { canManageShares, canReadFile, readableSpaces, sameScope, sharesFor, shareVerdict, type FileShare, type ShareAccess, type SpaceScope } from "@os-playground/collab";
+import { type Actor } from "@os-playground/org";
 
 import { rosterOf, spaceName } from "./access";
 import { type KernelConfig } from "./config";

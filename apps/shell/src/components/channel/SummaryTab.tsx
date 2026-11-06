@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-import { SUMMARY_PATH, type SpaceScope } from "@os-playground/agents";
+import { SUMMARY_PATH, type SpaceScope } from "@os-playground/collab";
 import { EmptyState } from "@os-playground/blocks/empty-state";
 
 import { FileView } from "@/components/drive/FileView";

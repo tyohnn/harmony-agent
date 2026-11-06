@@ -1,43 +1,12 @@
 import { randomUUID } from "node:crypto";
 
-import {
-    fileWriteVerdict,
-    audienceCoversSpace,
-    audienceOf,
-    audienceSeesSpace,
-    bodyMediaType,
-    bodySize,
-    canEditFile,
-    canRead,
-    canReadFile,
-    canWrite,
-    DRIVE_FILE_LIMIT,
-    inlineSafe,
-    isTextMedia,
-    liveShares,
-    mediaTypeOf,
-    readableSpaces,
-    SIGNED_URL_SECONDS,
-    spaceWriteVerdict,
-    validDrivePath,
-    validMediaType,
-    type Actor,
-    type Audience,
-    type DriveEntry,
-    type FileAuthor,
-    type FilePlacement,
-    type FileVersion,
-    type Project,
-    type Roster,
-    type ShareAccess,
-    type SpaceScope,
-} from "@os-playground/agents";
+import { fileWriteVerdict, audienceCoversSpace, audienceOf, audienceSeesSpace, bodyMediaType, bodySize, canEditFile, canRead, canReadFile, canWrite, DRIVE_FILE_LIMIT, inlineSafe, isTextMedia, liveShares, mediaTypeOf, readableSpaces, SIGNED_URL_SECONDS, spaceWriteVerdict, validDrivePath, validMediaType, type Audience, type DriveEntry, type FileAuthor, type FilePlacement, type FileVersion, type Project, type Roster, type ShareAccess, type SpaceScope } from "@os-playground/collab";
+import { type Actor } from "@os-playground/org";
 
 import { spaceName } from "./access";
-import { access, covers, fileAccess, fullRoster, reads, resolve, type FileAccess } from "./drive-access";
+import { access, covers, type DriveCaller, fileAccess, type FileAccess, fullRoster, reads, resolve } from "./drive-access";
 import { type KernelConfig } from "./config";
 import { readSpaceFile, textBytes, textOf, writeSpaceFile, type SpaceFileRead } from "./drive-bytes";
-import { type DriveCaller } from "./drive-access";
 
 /**
  * 서버의 드라이브 API(10단계). 조직 드라이브의 공간(공용 · 팀 · 프로젝트)을 나열하고, 파일을 읽고, 새 판을 쓰고, 내력을 본다
@@ -61,7 +30,7 @@ import { type DriveCaller } from "./drive-access";
  *    `canReadFile` · `canEditFile`). 파일의 주소는 늘 (주인 공간, 경로)이고, 공간의 목록에는 공유받은 파일이 그 표시(`shared`)와 함께 선다.
  *    새 파일을 만들거나 지우는 것은 주인 공간에 쓸 수 있는 이만 한다. 세션이 고칠 때는 그 파일을 보는 공간 모두가 지금 대화보다 넓지 않아야 한다.
  */
-export type { DriveEntry, SpaceScope } from "@os-playground/agents";
+export type { DriveEntry, SpaceScope } from "@os-playground/collab";
 export { spaceName } from "./access";
 export type { DriveCaller } from "./drive-access";
 

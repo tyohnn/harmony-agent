@@ -1,4 +1,5 @@
-import type { FileAuthor, FileShare, ShareAccess, SpaceScope, Store } from "@os-playground/agents";
+import type { FileAuthor, FileShare, ShareAccess, SpaceScope } from "@os-playground/collab";
+import type { Store } from "@os-playground/ledger";
 
 import { toEntry, toScope } from "./postgres-drive";
 import { iso, type Database } from "./postgres-db";

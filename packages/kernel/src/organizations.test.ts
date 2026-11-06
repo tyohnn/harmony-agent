@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { emptyLedger, memoryStore, type Principal } from "@os-playground/agents";
+import { emptyLedger, memoryStore } from "@os-playground/ledger";
+import { type Principal } from "@os-playground/org";
 
 import { jarOf, LOCAL_SESSION_COOKIE, ORG_COOKIE, type SetCookie } from "./auth/cookies";
 import { gate, prepareAuth, signIn, whoIs } from "./auth/gate";

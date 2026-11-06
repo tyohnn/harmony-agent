@@ -1,7 +1,7 @@
 import { connection } from "next/server";
 import { Option, Schema } from "effect";
 
-import { Template } from "@os-playground/agents";
+import { Template } from "@os-playground/collab";
 import { getTemplate, saveTemplate, templateVersions } from "@os-playground/kernel";
 
 import { invalid, NO_TEMPLATE } from "../../_lib/templates";

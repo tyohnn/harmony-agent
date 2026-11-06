@@ -4,7 +4,8 @@ import { dirname, join } from "node:path";
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { blankConfig, type Audience, type Instance } from "@os-playground/agents";
+import { blankConfig, type Instance } from "@os-playground/agents";
+import { type Audience } from "@os-playground/collab";
 import type { TimedEvent } from "@os-playground/session";
 
 import { COLLEAGUE_USER } from "./auth/seed";

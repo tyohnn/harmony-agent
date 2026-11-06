@@ -17,8 +17,7 @@ import {
   VoiceSelectorTrigger,
 } from "@/components/ai-elements/voice-selector";
 import { Button } from "@/components/ui/button";
-import type { ComponentProps } from "react";
-import { memo, useCallback, useRef, useState } from "react";
+import { type ComponentProps, memo, useCallback, useRef, useState } from "react";
 
 const voices: {
   id: string;

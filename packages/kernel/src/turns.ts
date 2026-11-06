@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { audienceOf } from "@os-playground/agents";
+import { audienceOf } from "@os-playground/collab";
 import { fold, type ChannelInbound, type Relay, type TurnOptions } from "@os-playground/session";
 
 import { seatOf } from "./access";

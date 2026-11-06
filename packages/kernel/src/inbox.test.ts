@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { memoryStore } from "@os-playground/agents";
+import { memoryStore } from "@os-playground/ledger";
 
 import { ensureTenant, localConfig, type KernelConfig } from "./config";
 import { listInbox, postToInbox, readNotification } from "./inbox";

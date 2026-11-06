@@ -1,7 +1,7 @@
 import { connection } from "next/server";
 import { Option, Schema } from "effect";
 
-import { ChannelVisibility, purposeVerdict } from "@os-playground/agents";
+import { ChannelVisibility, purposeVerdict } from "@os-playground/collab";
 import { createTeam, listTeams } from "@os-playground/kernel";
 
 import { actorNames, leadName } from "../_lib/people";

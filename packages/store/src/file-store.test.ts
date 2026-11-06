@@ -4,8 +4,8 @@ import { join } from "node:path";
 
 import { afterAll, describe, expect, it } from "vitest";
 
-import { storeContract } from "@os-playground/agents/contract";
-import { SEO_GEO_TEAM } from "@os-playground/agents/testing/seo-geo-team";
+import { storeContract } from "@os-playground/ledger/contract";
+import { SEO_GEO_TEAM } from "@os-playground/collab/testing/seo-geo-team";
 
 import { fileStore } from "./file-store";
 

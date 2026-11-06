@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, renameSync } from "node:fs";
 import { join } from "node:path";
 
-import type { Store } from "@os-playground/agents";
+import type { Store } from "@os-playground/ledger";
 import { decodeManifest, legacyAppsOf, mergeResourceMeta, resultChallenge, securitySchemesOf, toolAccess, widgetCallable, type AppManifest, type InstallationSource, type ManifestResult } from "@os-playground/apps";
 
 import { settleChallenge, toolConnection } from "./app-auth/challenge";

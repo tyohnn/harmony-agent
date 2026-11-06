@@ -1,4 +1,5 @@
-import { audienceOf, canSeeChannel, canSeeSession, channelOfKey, type Audience, type ChannelScope, type Project, type Roster, type SessionRecord, type SessionSeat, type SpaceScope } from "@os-playground/agents";
+import { audienceOf, canSeeChannel, canSeeSession, channelOfKey, type Audience, type ChannelScope, type Project, type Roster, type SessionSeat, type SpaceScope } from "@os-playground/collab";
+import { type SessionRecord } from "@os-playground/ledger";
 
 import type { KernelConfig } from "./config";
 

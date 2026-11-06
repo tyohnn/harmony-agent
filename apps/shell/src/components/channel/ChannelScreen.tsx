@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 
-import { CHANNEL_DIR, type SpaceScope } from "@os-playground/agents";
+import { CHANNEL_DIR, type SpaceScope } from "@os-playground/collab";
 import { ChatSplit } from "@os-playground/blocks/chat-shell";
 import { FileText, Folder, MessageCircle } from "@os-playground/ui/icons";
 

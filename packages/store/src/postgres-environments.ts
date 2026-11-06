@@ -1,4 +1,5 @@
-import type { CloudConfig, Computer, ComputerHostKind, ComputerSpec, ComputerStatus, Environment, EnvironmentSpec, NewEnvironment, Store } from "@os-playground/agents";
+import type { CloudConfig, Computer, ComputerHostKind, ComputerSpec, ComputerStatus, Environment, EnvironmentSpec, NewEnvironment } from "@os-playground/agents";
+import type { Store } from "@os-playground/ledger";
 
 import { iso, type Database } from "./postgres-db";
 

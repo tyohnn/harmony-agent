@@ -4,7 +4,8 @@ import { join } from "node:path";
 
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { blankConfig, blankEnvironmentDraft, type ChannelScope } from "@os-playground/agents";
+import { blankConfig, blankEnvironmentDraft } from "@os-playground/agents";
+import { type ChannelScope } from "@os-playground/collab";
 import type { Relay, SessionEvent } from "@os-playground/session";
 
 import { audienceOfSession } from "./access";
