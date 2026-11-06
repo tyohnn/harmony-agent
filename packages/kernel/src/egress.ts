@@ -127,9 +127,30 @@ export const destinationAllowed = async (url: string, env: NodeJS.ProcessEnv = p
 
 const isRedirect = (status: number): boolean => [301, 302, 303, 307, 308].includes(status);
 
+/** 다른 출처로 넘겨줄 때 남기는 머리. 나머지(Authorization · 쿠키 · 앱이 정한 열쇠 머리)는 버린다 */
+const CROSS_ORIGIN_HEADERS = new Set(["accept", "accept-language", "content-type", "user-agent", "mcp-protocol-version"]);
+
+const withoutCredentials = (headers: RequestInit["headers"]): Headers =>
+{
+    const kept = new Headers();
+
+    new Headers(headers).forEach((value, name) =>
+    {
+        if (CROSS_ORIGIN_HEADERS.has(name.toLowerCase()))
+        {
+            kept.set(name, value);
+        }
+    });
+
+    return kept;
+};
+
 /**
  * 관문을 지나는 fetch. 막힌 주소면 `BlockedDestinationError` 를 던진다. `redirect: "error"` · `"manual"` 은 fetch 와 같고,
  * 따라가기(기본)는 걸음마다 판정한다. 303 이거나 POST 의 301 · 302 는 GET 으로 바꾸고 몸을 버린다(fetch 와 같다).
+ *
+ * ⚠ **다른 출처로 넘겨주면 자격 증명 머리를 버린다.** 손으로 따라가므로 fetch 가 해 주던 것을 여기서 한다. 남기면 연결한 앱 서버가 넘겨준
+ *    바깥 출처에 접근 토큰 · API 열쇠가 실려 나간다. 남기는 머리는 `CROSS_ORIGIN_HEADERS` 뿐이다.
  */
 export const createGuardedFetch = (env: NodeJS.ProcessEnv = process.env, resolve: Resolve = resolveAll, send: FetchLike = fetch): FetchLike => async (input, init = {}) =>
 {
@@ -165,8 +186,12 @@ export const createGuardedFetch = (env: NodeJS.ProcessEnv = process.env, resolve
         const method = (step.method ?? "GET").toUpperCase();
         const toGet = response.status === 303 || ((response.status === 301 || response.status === 302) && method === "POST");
 
-        url = new URL(location, url).toString();
+        const next = new URL(location, url);
+        const crossOrigin = next.origin !== new URL(url).origin;
+
+        url = next.toString();
         step = toGet ? { ...step, method: "GET", body: null } : step;
+        step = crossOrigin ? { ...step, headers: withoutCredentials(step.headers) } : step;
     }
 
     throw new TypeError("넘겨주기가 너무 많아요.");

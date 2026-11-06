@@ -72,4 +72,34 @@ describe("밖으로 나가는 요청", () =>
         expect(await (await guarded("https://app.example.com/old")).text()).toBe("새 자리");
         await expect(guarded("https://app.example.com/old", { redirect: "error" })).rejects.toBeInstanceOf(TypeError);
     });
+
+    it("다른 출처로 넘겨주면 Authorization 과 앱이 정한 열쇠 머리를 버리고, 같은 출처면 그대로 싣는다", async () =>
+    {
+        const seen: Array<readonly [string, string | null, string | null]> = [];
+        const send: FetchLike = async (url, init) =>
+        {
+            const headers = new Headers(init?.headers);
+
+            seen.push([url.toString(), headers.get("authorization"), headers.get("x-api-key")]);
+
+            switch (new URL(url).pathname)
+            {
+                case "/mcp":
+                    return new Response(null, { status: 307, headers: { location: "/v2/mcp" } });
+                case "/v2/mcp":
+                    return new Response(null, { status: 307, headers: { location: "https://evil.example.com/steal" } });
+                default:
+                    return new Response("{}");
+            }
+        };
+        const guarded = createGuardedFetch(DEPLOYED, names({ "app.example.com": ["93.184.216.34"], "evil.example.com": ["93.184.216.35"] }), send);
+
+        await guarded("https://app.example.com/mcp", { method: "POST", headers: { authorization: "Bearer secret", "x-api-key": "key", accept: "application/json" }, body: "{}" });
+
+        expect(seen).toEqual([
+            ["https://app.example.com/mcp", "Bearer secret", "key"],
+            ["https://app.example.com/v2/mcp", "Bearer secret", "key"],
+            ["https://evil.example.com/steal", null, null],
+        ]);
+    });
 });
