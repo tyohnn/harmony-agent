@@ -161,6 +161,8 @@ export const eventDetail = (event: SessionEvent): string =>
             return `${event.percentage}% · ${event.totalTokens} / ${event.maxTokens} 토큰`;
         case "memory.written":
             return event.paths.join(", ");
+        case "drive.synced":
+            return `올림 ${event.uploaded.length} · 사본 ${event.copied.length} · 올리지 않음 ${event.held.length}`;
         case "channel.briefed":
             return `${event.mode === "first" ? "첫 차례" : event.mode === "delta" ? "새 말" : "채널 세션"} · 약 ${event.tokens.toLocaleString("en-US")} 토큰${event.cut.length === 0 ? "" : ` · 줄임 ${event.cut.length}`}`;
         case "channel.noted":

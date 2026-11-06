@@ -239,6 +239,28 @@ const memoryLabel = (path: string): string =>
     return bare === "MEMORY.md" ? "핵심 메모리" : bare.replace(/\.md$/u, "");
 };
 
+/** 드라이브에 올리지 않은 까닭의 글. 알림은 까닭마다 하나다 */
+const HELD_TEXT = {
+    wider: "이 대화보다 보는 사람이 많은 공간이라 올리지 않았어요",
+    readonly: "쓸 수 없는 공간이라 올리지 않았어요",
+    invalid: "드라이브에 둘 수 없는 파일이라 올리지 않았어요",
+    outside: "새 파일을 둘 수 없는 폴더라 올리지 않았어요",
+} as const;
+
+/** 차례 끝에 드라이브에 올린 것의 알림들(실행 구조 C-3). 올린 것 → 사본 → 올리지 않은 것을 까닭마다 차례로 세우고, 빈 묶음은 세우지 않는다 */
+const driveNotices = (view: SessionView, event: Extract<SessionEvent, { kind: "drive.synced" }>): SessionView =>
+{
+    const at = view.turns.length;
+    const groups: ReadonlyArray<readonly [string, string, ReadonlyArray<string>]> = [
+        ["uploaded", "드라이브에 올렸어요", event.uploaded],
+        ["copied", "그사이 다른 사람이 고쳐서 사본으로 올렸어요", event.copied.map((each) => each.copy)],
+        ...(["wider", "readonly", "invalid", "outside"] as const).map((reason) => [reason, HELD_TEXT[reason], event.held.filter((each) => each.reason === reason).map((each) => each.file)] as const),
+    ];
+    const notices = groups.filter(([, , files]) => files.length > 0).map(([key, text, files]) => ({ kind: "notice" as const, id: `drive:${at}:${key}`, text: `${text} · ${files.join(", ")}` }));
+
+    return notices.length === 0 ? view : { ...view, turns: [...view.turns, ...notices] };
+};
+
 export const reduce = (view: SessionView, event: SessionEvent): SessionView =>
 {
     // ⚠ 하위 에이전트의 사건은 이 세션의 대화에 넣지 않는다. 그 에이전트의 페이지가 `subagentEvents` 로 따로 접는다
@@ -283,6 +305,8 @@ export const reduce = (view: SessionView, event: SessionEvent): SessionView =>
             return { ...view, background: event.tasks };
         case "memory.written":
             return { ...view, turns: [...view.turns, { kind: "notice", id: `memory:${view.turns.length}`, text: `메모리에 적었어요 · ${event.paths.map(memoryLabel).join(", ")}` }] };
+        case "drive.synced":
+            return driveNotices(view, event);
         case "channel.briefed":
             return { ...view, turns: [...view.turns, { kind: "notice", id: `briefed:${view.turns.length}`, text: event.mode === "delta" ? "스레드에 새로 온 말을 함께 보냈어요" : "채널 브리핑을 함께 보냈어요" }] };
         case "channel.noted":
