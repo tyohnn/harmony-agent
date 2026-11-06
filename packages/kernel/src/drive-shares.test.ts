@@ -111,7 +111,8 @@ describe("드라이브 파일의 공유", () =>
         const view = await driveShares(spaces.design, DRAFT, seojun, config);
 
         expect(view?.canShare).toBe(true);
-        expect(view?.targets.map((target) => target.name)).toEqual(["공용", "캠페인"]);
+        // 「전체」 팀은 조직의 사람이 모두 팀원이라 서준에게도 보인다
+        expect(view?.targets.map((target) => target.name)).toEqual(["공용", "전체", "캠페인"]);
         expect(await shareDriveFile(spaces.design, DRAFT, spaces.design, "view", seojun, config)).toEqual({ kind: "invalid", reason: "same-space" });
         expect(await shareDriveFile(spaces.design, DRAFT, spaces.planning, "view", seojun, config)).toEqual({ kind: "invalid", reason: "missing-target" });
         expect(await shareDriveFile(spaces.design, "없는 파일.md", spaces.campaign, "view", seojun, config)).toEqual({ kind: "missing" });
