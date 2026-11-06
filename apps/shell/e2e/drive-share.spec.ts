@@ -53,6 +53,7 @@ test.describe("드라이브 파일의 공유", () =>
         await dialog.getByLabel("권한").selectOption({ label: "보기" });
         await dialog.getByRole("button", { name: "공유하기" }).click();
         await expect(dialog.getByRole("list", { name: "공유한 공간" })).toContainText(`캠페인 ${stamp}보기`);
+        await page.screenshot({ path: test.info().outputPath("drive-share-dialog.png") });
         await dialog.getByRole("button", { name: "닫기" }).click();
 
         // 2. 동료: 프로젝트 공간의 「공유받은 파일」에서 열어 읽지만 「고치기」와 「공유」는 없고, 창구도 고치기와 팀 공간을 막는다
@@ -65,6 +66,7 @@ test.describe("드라이브 파일의 공유", () =>
         await expect(shared.getByText(`디자인 ${stamp}에서 공유`)).toBeVisible();
         await expect(shared.getByRole("button", { name: "고치기" })).toHaveCount(0);
         await expect(shared.getByRole("button", { name: "공유" })).toHaveCount(0);
+        await colleague.screenshot({ path: test.info().outputPath("drive-shared-file.png") });
         expect((await colleague.request.put(`/api/drive/file?space=${space}`, { data: { path: file, content: "# 몰래 고친 시안", baseVersion: 1 } })).status()).toBe(403);
         expect((await colleague.request.get(`/api/drive?space=${space}`)).status()).toBe(404);
 
