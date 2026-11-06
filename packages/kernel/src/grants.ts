@@ -36,17 +36,25 @@ const secret = (): Buffer =>
 
 const sign = (body: string): string => createHmac("sha256", secret()).update(body).digest("base64url");
 
-export const grantToken = (appId: string, sessionId: string, tenantId: string, now: Date): string =>
+/**
+ * 서버의 비밀로 서명한 열쇠. 본문은 `claims` 이고 `e` 가 끝나는 때(밀리초)다. 앱의 열쇠와 시스템 도구의 열쇠(`system-tools/remote.ts`)가 함께 쓴다.
+ *
+ * ⚠ 열쇠의 종류는 본문의 칸으로 가른다. 앱의 열쇠는 `a`(앱) 를, 시스템 도구의 열쇠는 `k: "os"` 를 싣고, 읽는 쪽이 제 칸을 확인한다.
+ */
+export const signedToken = (claims: Readonly<Record<string, unknown>>): string =>
 {
-    const body = Buffer.from(JSON.stringify({ a: appId, s: sessionId, t: tenantId, e: now.getTime() + LIFETIME_MS }), "utf8").toString("base64url");
+    const body = Buffer.from(JSON.stringify(claims), "utf8").toString("base64url");
 
     return `${body}.${sign(body)}`;
 };
 
+export const grantToken = (appId: string, sessionId: string, tenantId: string, now: Date): string =>
+    signedToken({ a: appId, s: sessionId, t: tenantId, e: now.getTime() + LIFETIME_MS });
+
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 
 /** 서명이 맞고 끝나지 않은 열쇠의 본문. 아니면 `undefined` 다 */
-const claimsOf = (token: string, now: Date): Record<string, unknown> | undefined =>
+export const claimsOf = (token: string, now: Date): Record<string, unknown> | undefined =>
 {
     const [body, signature, ...rest] = token.split(".");
 
