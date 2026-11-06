@@ -53,7 +53,7 @@
 | `packages/apps` | 도메인. 앱 매니페스트 · 동의와 권한마다의 API · 웹훅 · 읽기 범위 · 화면 틀 고르기 · 화면과 호스트 사이 다리 · MCP Events 구독 · 개발자 기록 · OAuth 와 자격 증명 금고의 순수 규칙 |
 | `packages/agents` | 도메인. 정의 · 인스턴스 · 메모리와 장부의 포트 · 계약 테스트. 모양은 Managed Agents API 를 따른다 |
 | `packages/store` | 어댑터. 파일 장부와 Postgres 장부, 드라이브의 바이트 저장소(로컬 파일 시스템 · Supabase Storage) |
-| `supabase/migrations` | `os` 스키마의 표. RLS 는 모두 거절이고 서버만 읽는다. 로컬은 `scripts/db-local.sh` 가 도커 없이 Postgres 16 에 적용한다 |
+| `supabase/migrations` | 도메인별 스키마(org · agents · collab · sessions · apps · market)의 표. RLS 는 모두 거절이고 서버만 읽는다. 로컬은 `scripts/db-local.sh` 가 도커 없이 Postgres 16 에 적용한다 |
 | `packages/ui` | tyohnn 에서 받은 컴포넌트와 3층 CSS. 손으로 고치지 않고 다시 받습니다 |
 | `packages/blocks` | ui 를 조합한 화면 형태(앱 셸 · 대화 · 도구 호출 · 입력칸 등). 규약은 그 폴더의 `CLAUDE.md` |
 | `packages/shared` | 도메인이 아닌 공용 모듈과 저장소 검사 스크립트 |

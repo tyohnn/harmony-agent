@@ -8,7 +8,7 @@
 
 ## 무엇을 정했나
 
-`os.environment` 표만 있고 아무도 읽지 않던 환경을 Managed Agents 의 Environment 와 같은 객체로 세웠다. 13단계 가운데 샌드박스 없이
+`agents.environment` 표만 있고 아무도 읽지 않던 환경을 Managed Agents 의 Environment 와 같은 객체로 세웠다. 13단계 가운데 샌드박스 없이
 할 수 있는 몫이다. 컴퓨터를 실제로 샌드박스에 띄우는 일(Vercel Sandbox 어댑터)은 13단계의 남은 몫으로 둔다.
 
 1. **환경은 따로 있는 객체이고 배포가 환경을 가리킨다.** 컴퓨터는 배포마다 하나(지속)이고, 그 규격이 환경이다. 같은 정의라도 배포마다
