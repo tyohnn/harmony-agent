@@ -5,6 +5,7 @@ import type { Store } from "@os-playground/agents";
 import { decodeManifest, legacyAppsOf, mergeResourceMeta, widgetCallable, type AppManifest, type InstallationSource, type ManifestResult } from "@os-playground/apps";
 
 import { listAllTools, listingMeta, requestOptions, type CallOptions } from "./app-catalog";
+import { toolFilterOf } from "./app-tool-filter";
 
 import { ensureTenant, LOCAL_TENANT, type KernelConfig } from "./config";
 import { AppAuthError, withAppClient, type AppSession, type AuthFailure } from "./mcp-client";
@@ -175,11 +176,18 @@ export type AppFailure = "missing-app" | "unreachable" | "not-found" | "forbidde
 /** 앱 서버를 부르다 난 오류의 까닭. 인증에서 막혔으면 그 까닭이고, 그 밖에는 닿지 않은 것이다 */
 export const failureOf = (error: unknown): AppFailure => (error instanceof AppAuthError ? error.reason : "unreachable");
 
-/** 앱 서버의 도구 목록. 인증에서 막히면 그 까닭을 돌려준다(실물 차례는 연결하지 않은 앱을 모델에 넘기지 않는다) */
+/**
+ * 앱 서버의 도구 목록. 인증에서 막히면 그 까닭을 돌려준다(실물 차례는 연결하지 않은 앱을 모델에 넘기지 않는다).
+ *
+ * ⚠ 스토어의 목록으로 설치한 앱이면 보류한 도구를 뺀다(7c-4, `app-tool-filter.ts`).
+ */
 export const appToolList = async (app: AppManifest, config: KernelConfig): Promise<AppResult<ReadonlyArray<AppToolInfo>>> =>
-    withClient(app, config, async (client): Promise<AppResult<ReadonlyArray<AppToolInfo>>> => ({
+{
+    const shown = await toolFilterOf(app, config);
+
+    return withClient(app, config, async (client): Promise<AppResult<ReadonlyArray<AppToolInfo>>> => ({
         ok: true,
-        value: (await listAllTools(client)).map((tool) => ({
+        value: (await listAllTools(client)).filter((tool) => shown === undefined || shown(tool.name)).map((tool) => ({
             name: tool.name,
             ...(tool.description === undefined ? {} : { description: tool.description }),
             inputSchema: tool.inputSchema,
@@ -187,6 +195,7 @@ export const appToolList = async (app: AppManifest, config: KernelConfig): Promi
             ...(tool._meta === undefined ? {} : { meta: tool._meta }),
         })),
     })).catch((error: unknown) => ({ ok: false, reason: failureOf(error) }));
+};
 
 /** 앱 서버의 도구 목록. 서버에 닿지 않거나 인증에서 막히면 빈 목록이다 */
 export const appTools = async (app: AppManifest, config: KernelConfig): Promise<ReadonlyArray<AppToolInfo>> =>
@@ -260,7 +269,8 @@ export const callAppTool = async (appId: string, name: string, args: Readonly<Re
     {
         return await withClient(app, config, async (client): Promise<AppResult<unknown>> =>
         {
-            const tool = (await listAllTools(client)).find((found) => found.name === name);
+            const shown = await toolFilterOf(app, config);
+            const tool = (await listAllTools(client)).find((found) => found.name === name && (shown === undefined || shown(found.name)));
 
             if (tool === undefined)
             {

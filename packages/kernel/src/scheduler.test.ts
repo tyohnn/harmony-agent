@@ -52,9 +52,9 @@ describe("시계 한 번", () =>
 {
     it("배포의 일정과 채널의 하루를 차례로 깨우고 깨운 수를 돌려준다. 깨울 것이 없으면 모두 0 이다", async () =>
     {
-        expect(await tickClock(config, NINE)).toEqual({ deployments: 1, channels: 0, woke: 1 });
-        expect(await tickClock(config, EVENING)).toEqual({ deployments: 0, channels: 1, woke: 1 });
-        expect(await tickClock(config, new Date("2026-11-05T12:00:00.000Z"))).toEqual({ deployments: 0, channels: 0, woke: 0 });
+        expect(await tickClock(config, NINE)).toEqual({ deployments: 1, channels: 0, woke: 1, rescanned: 0 });
+        expect(await tickClock(config, EVENING)).toEqual({ deployments: 0, channels: 1, woke: 1, rescanned: 0 });
+        expect(await tickClock(config, new Date("2026-11-05T12:00:00.000Z"))).toEqual({ deployments: 0, channels: 0, woke: 0, rescanned: 0 });
     });
 
     it("로컬 시계와 배포한 서버의 창구가 같은 때 함께 불러도 장부가 실행을 먼저 잡아 같은 예약 시각 · 같은 하루는 한 번만 깨운다", async () =>

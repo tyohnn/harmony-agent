@@ -1,3 +1,4 @@
+import { rescanListings } from "./app-listings";
 import { tickChannelDays } from "./channel-wake";
 import { eachTenant, kernelEnv, type KernelEnv } from "./config";
 import { startScheduler as startClock, tick } from "./wake";
@@ -28,6 +29,8 @@ export interface ClockTick
     readonly deployments: number;
     readonly channels: number;
     readonly woke: number;
+    /** 하루 한 번 다시 스캔해 보일 도구를 고친 스토어의 목록 수(7c-4). 깨운 수에는 넣지 않는다 */
+    readonly rescanned: number;
 }
 
 /** 시계 한 번. 조직마다 배포의 일정을 깨운 뒤 조직마다 채널의 하루를 깨운다 */
@@ -36,5 +39,12 @@ export const tickClock = async (env: KernelEnv, now: Date = new Date()): Promise
     const deployments = (await eachTenant(env, "schedule", async (config) => (await tick(config, now)).length)).reduce((sum, count) => sum + count, 0);
     const channels = (await eachTenant(env, "channel-day", async (config) => (await tickChannelDays(config, now)).filter((day) => day.result.kind === "ran").length)).reduce((sum, count) => sum + count, 0);
 
-    return { deployments, channels, woke: deployments + channels };
+    const rescanned = await rescanListings(env, now).catch((error: unknown) =>
+    {
+        console.error("[kernel] 스토어의 목록을 다시 스캔하지 못했어요", error instanceof Error ? error.message : error);
+
+        return 0;
+    });
+
+    return { deployments, channels, woke: deployments + channels, rescanned };
 };

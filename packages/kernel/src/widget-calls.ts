@@ -2,6 +2,7 @@ import type { Progress } from "@modelcontextprotocol/client";
 import { fileParamsOf, SESSION_META } from "@os-playground/apps";
 
 import { listAllResources, listAllTemplates, listAllTools, widgetTools } from "./app-catalog";
+import { toolFilterOf } from "./app-tool-filter";
 import { resolveToolFiles } from "./app-files";
 import { callAppTool, failureOf, getApp, withClient, type AppResult } from "./apps";
 import { type KernelConfig } from "./config";
@@ -58,6 +59,9 @@ export const widgetList = async (appId: string, kind: WidgetList, config: Kernel
         return { ok: false, reason: "missing-app" };
     }
 
+    // ⚠ 스토어의 목록으로 설치한 앱이면 보류한 도구를 뺀다(7c-4)
+    const shown = await toolFilterOf(app, config);
+
     try
     {
         return {
@@ -67,7 +71,7 @@ export const widgetList = async (appId: string, kind: WidgetList, config: Kernel
                 switch (kind)
                 {
                     case "tools":
-                        return { tools: widgetTools(await listAllTools(client)) };
+                        return { tools: widgetTools((await listAllTools(client)).filter((tool) => shown === undefined || shown(tool.name))) };
                     case "resources":
                         return { resources: await listAllResources(client) };
                     case "templates":

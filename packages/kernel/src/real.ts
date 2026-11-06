@@ -64,7 +64,7 @@ export interface RealTurn
         readonly servers: Readonly<Record<string, McpServerConfig>>;
         readonly allowedTools: ReadonlyArray<string>;
         readonly context: ReadonlyArray<AppContext>;
-    } & Partial<Pick<AppTurn, "observe" | "prepareInput" | "afterTool">>;
+    } & Partial<Pick<AppTurn, "observe" | "prepareInput" | "afterTool" | "disallowedTools">>;
     /** 설치한 앱의 스킬을 담은 플러그인 폴더(7c-2, `app-bundles.ts`). MCP 는 커널이 싣고 SDK 는 스킬만 읽는다 */
     readonly plugins?: ReadonlyArray<{ readonly type: "local"; readonly path: string; readonly skipMcpDiscovery: true }>;
     /** 채널 스레드의 세션이면 그 차례의 브리핑(`channel-briefing.ts`). 모델 입력 맨 앞에 붙는다 */
@@ -151,6 +151,7 @@ export const runReal = async (context: RunContext, config: KernelConfig, turn: R
         ...(definition?.memoryDirectory === undefined ? {} : { autoMemoryDirectory: definition.memoryDirectory }),
     };
     const { allowedTools, mcpServers } = toolOptions(turn);
+    const disallowedTools = [...(definition?.disallowedTools ?? []), ...(turn.apps?.disallowedTools ?? [])];
     let finished = false;
     let measured: SDKControlGetContextUsageResponse | undefined;
 
@@ -198,7 +199,7 @@ export const runReal = async (context: RunContext, config: KernelConfig, turn: R
             ...(Object.keys(settings).length === 0 ? {} : { settings }),
             systemPrompt: { type: "preset", preset: "claude_code", ...(definition === undefined || definition.appendSystemPrompt === "" ? {} : { append: definition.appendSystemPrompt }) },
             ...(allowedTools.length === 0 ? {} : { allowedTools }),
-            ...(definition === undefined || definition.disallowedTools.length === 0 ? {} : { disallowedTools: [...definition.disallowedTools] }),
+            ...(disallowedTools.length === 0 ? {} : { disallowedTools }),
             ...(Object.keys(mcpServers).length === 0 ? {} : { mcpServers }),
             ...(turn.plugins === undefined || turn.plugins.length === 0 ? {} : { plugins: turn.plugins.map((plugin) => ({ ...plugin })) }),
             ...(turn.budgetUsd === undefined ? {} : { maxBudgetUsd: turn.budgetUsd }),

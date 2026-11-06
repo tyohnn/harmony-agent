@@ -3,9 +3,11 @@ import { appToolName, fileParamsOf, modelVisible, templateOf, widgetDescriptionO
 import type { AppContext, SessionEvent } from "@os-playground/session";
 
 import { bearerFor } from "./app-auth/credentials";
+import { listAllTools } from "./app-catalog";
 import { callWatcher, type AppToolEntry } from "./app-calls";
 import { resolveToolFiles } from "./app-files";
-import { appResource, appToolList, type AppToolInfo } from "./apps";
+import { toolFilterOf } from "./app-tool-filter";
+import { appResource, appToolList, withClient, type AppToolInfo } from "./apps";
 import { type KernelConfig } from "./config";
 import { grantHeaders, sessionGrant } from "./grants";
 import type { RunContext } from "./run";
@@ -40,6 +42,8 @@ export interface AppTurn
     readonly context: RunContext;
     readonly servers: Readonly<Record<string, McpHttpServerConfig>>;
     readonly allowedTools: ReadonlyArray<string>;
+    /** 모델이 부르지 못할 앱 도구(7c-4). 스토어의 목록이 보류한 새 도구다. SDK 가 서버에 바로 붙어 목록을 받으므로 `disallowedTools` 로 막는다 */
+    readonly disallowedTools: ReadonlyArray<string>;
     /** SDK 메시지 하나를 본다. 흐름의 조각에서 앱 도구 호출의 시작과 넣은 값을 낸다 */
     readonly observe: (raw: unknown) => void;
     /** 모델이 부른 앱 도구의 넣은 값을 고친다. 고칠 것이 없으면 `undefined` */
@@ -202,6 +206,21 @@ export const modelHeaders = (appId: string, sessionId: string, tenantId: string,
  * 차례 하나의 앱. 앱마다 토큰을 맞추고 도구 목록을 읽어 화면 틀이 있는 도구를 찾는다. 닿지 않는 앱은 화면 없이 도구만 넘기고, 인증에서
  * 막힌 앱(연결하지 않음 · 다시 연결 · 범위 모자람)은 넘기지 않는다.
  */
+/** 스토어의 목록이 보류한 도구의 이름. 거를 것이 없으면 서버를 부르지 않는다 */
+const heldTools = async (app: AppManifest, config: KernelConfig): Promise<ReadonlyArray<string>> =>
+{
+    const shown = await toolFilterOf(app, config);
+
+    if (shown === undefined)
+    {
+        return [];
+    }
+
+    const all = await withClient(app, config, async (client) => listAllTools(client)).catch(() => []);
+
+    return all.map((tool) => tool.name).filter((name) => !shown(name));
+};
+
 export const appTurn = async (apps: ReadonlyArray<AppManifest>, sessionId: string, context: RunContext, config: KernelConfig): Promise<AppTurn> =>
 {
     const catalogs = await Promise.all(apps.map(async (app) =>
@@ -212,6 +231,7 @@ export const appTurn = async (apps: ReadonlyArray<AppManifest>, sessionId: strin
         return { app, token: bearer.kind === "token" ? bearer.token : undefined, blocked: !listed.ok && AUTH_FAILURES.has(listed.reason), tools: listed.ok ? listed.value : [] };
     }));
     const usable = catalogs.filter((catalog) => !catalog.blocked);
+    const held = (await Promise.all(usable.map(async ({ app }) => (await heldTools(app, config)).map((name) => appToolName(app.id, name))))).flat();
     const entries = new Map(usable.flatMap(({ app, tools }) => tools.map((tool): readonly [string, AppToolEntry] =>
     {
         const template = templateOf(tool.meta);
@@ -240,6 +260,7 @@ export const appTurn = async (apps: ReadonlyArray<AppManifest>, sessionId: strin
         },
         servers,
         allowedTools: usable.flatMap(({ app, tools }) => autoAllowedTools(app.id, tools)),
+        disallowedTools: held,
         observe: (raw) =>
         {
             for (const extra of calls.onMessage(raw))

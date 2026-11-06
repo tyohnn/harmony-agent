@@ -193,7 +193,7 @@ const runTurn = (session: LiveSession, config: KernelConfig, message: PreparedMe
             ...(instance?.record.budgetUsd === undefined ? {} : { budgetUsd: instance.record.budgetUsd }),
             ...(apps.length === 0 && appContext.length === 0
                 ? {}
-                : { apps: { servers: turnApps.servers, allowedTools: turnApps.allowedTools, context: appContext, observe: turnApps.observe, prepareInput: turnApps.prepareInput, afterTool: turnApps.afterTool } }),
+                : { apps: { servers: turnApps.servers, allowedTools: turnApps.allowedTools, context: appContext, observe: turnApps.observe, prepareInput: turnApps.prepareInput, afterTool: turnApps.afterTool, disallowedTools: turnApps.disallowedTools } }),
             ...(system === undefined ? {} : { system }),
             ...(plugins.length === 0 ? {} : { plugins }),
             ...(briefing === undefined ? {} : { briefing: briefing.text }),
