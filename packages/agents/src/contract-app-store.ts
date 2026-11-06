@@ -42,6 +42,7 @@ const version = (bundleId: string, appId: string, hash: string, now: string): Ne
     read: read(appId),
     skillFiles: { "skills/tidy/SKILL.md": "---\nname: tidy\n---\n정리" },
     connectorId: "conn_todo",
+    logo: { contentType: "image/svg+xml", base64: "PHN2Zy8+" },
     now,
 });
 
@@ -72,7 +73,7 @@ export const appStoreContract = (make: () => Promise<Store>): void =>
         expect((await store.listBundles(publisherId)).map((row) => row.appId)).toEqual([appId, second]);
     });
 
-    it("판은 덧붙이기만 하고, 같은 묶음에 같은 해시를 다시 올리면 같은 판을 돌려주며, 판들은 최근 것이 앞이다", async () =>
+    it("판은 덧붙이기만 하고(로고까지 받은 그대로 돌려준다), 같은 묶음에 같은 해시를 다시 올리면 같은 판을 돌려주며, 판들은 최근 것이 앞이다", async () =>
     {
         const { store, bundleId, appId } = await ready(make);
         const first = version(bundleId, appId, "h1", "2026-11-05T01:00:00.000Z");

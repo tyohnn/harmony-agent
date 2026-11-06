@@ -1,4 +1,4 @@
-import type { AppBundle, AppListing, AppSubmission, AppVersion, BundleRead, CheckResult, ReviewActor, ReviewEvent, ReviewEventKind, ReviewInfo, SubmissionStatus } from "@os-playground/apps";
+import type { AppBundle, AppListing, AppSubmission, AppVersion, BundleLogo, BundleRead, CheckResult, ReviewActor, ReviewEvent, ReviewEventKind, ReviewInfo, SubmissionStatus } from "@os-playground/apps";
 import type { MarketplaceStore } from "@os-playground/agents";
 
 import { iso, type Database } from "./postgres-db";
@@ -31,6 +31,7 @@ interface VersionRow
     read: BundleRead;
     skill_files: Readonly<Record<string, string>>;
     connector_id: string | null;
+    logo: BundleLogo | null;
     created_at: Date;
 }
 
@@ -79,6 +80,7 @@ const toVersion = (row: VersionRow): AppVersion => ({
     read: row.read,
     skillFiles: row.skill_files,
     ...(row.connector_id === null ? {} : { connectorId: row.connector_id }),
+    ...(row.logo === null ? {} : { logo: row.logo }),
     createdAt: iso(row.created_at),
 });
 
@@ -162,10 +164,10 @@ export const postgresAppStore = ({ rows }: Database): Pick<MarketplaceStore, Met
         try
         {
             const inserted = await rows<VersionRow>(
-                `insert into os.app_version (id, bundle_id, hash, read, skill_files, connector_id, created_at) values ($1, $2, $3, $4, $5, $6, $7)
+                `insert into os.app_version (id, bundle_id, hash, read, skill_files, connector_id, logo, created_at) values ($1, $2, $3, $4, $5, $6, $7, $8)
                  on conflict (bundle_id, hash) do nothing
                  returning *`,
-                [version.id, version.bundleId, version.hash, JSON.stringify(version.read), JSON.stringify(version.skillFiles), version.connectorId ?? null, version.now],
+                [version.id, version.bundleId, version.hash, JSON.stringify(version.read), JSON.stringify(version.skillFiles), version.connectorId ?? null, version.logo === undefined ? null : JSON.stringify(version.logo), version.now],
             );
             const [row] = inserted;
 
