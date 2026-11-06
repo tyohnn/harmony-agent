@@ -267,7 +267,7 @@ export const appDriveWrite = async (caller: AppCaller, body: unknown, config: Ke
             case "denied":
                 return fail(403, "이 공간에는 쓸 수 없어요. 앱을 부른 에이전트가 쓸 수 있는 공간을 골라 주세요.");
             case "invalid":
-                return fail(400, "경로는 공간 안의 상대 경로로, 내용은 4MB 안으로 보내 주세요.");
+                return fail(400, written.reason ?? "경로는 공간 안의 상대 경로로, 내용은 4MB 안으로 보내 주세요.");
             case "conflict":
                 return fail(409, "그 사이 다른 쪽이 파일을 고쳤어요. 지금 판을 다시 읽고 써 주세요.");
             case "unchanged":

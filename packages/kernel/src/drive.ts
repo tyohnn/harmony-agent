@@ -32,6 +32,7 @@ import {
     type ShareAccess,
     type SpaceScope,
 } from "@os-playground/agents";
+import { isLinkFile, LINK_MEDIA_TYPE, linkText, readLink } from "@os-playground/apps";
 
 import { spaceName } from "./access";
 import { access, covers, fileAccess, fullRoster, reads, resolve, type FileAccess } from "./drive-access";
@@ -69,7 +70,8 @@ export type DriveWrite =
     | { readonly kind: "written"; readonly version: FileVersion }
     | { readonly kind: "unchanged" }
     | { readonly kind: "conflict" }
-    | { readonly kind: "invalid" }
+    /** 쓸 수 없는 경로 · 크기 · 형식이다. 링크 파일의 내용이 틀렸으면 그 까닭(`reason`, 해요체)을 싣는다 */
+    | { readonly kind: "invalid"; readonly reason?: string }
     /** 쓸 수 없는 공간이다. `wider` 면 쓸 자격은 있어도 그 공간이 지금 대화의 청중보다 넓다(12b 의 쓰기 쪽) */
     | { readonly kind: "denied"; readonly wider?: true };
 
@@ -297,10 +299,23 @@ const guessMediaType = (change: DriveChange): string =>
     return isTextMedia(guessed) || guessed === "image/svg+xml" ? guessed : "text/plain";
 };
 
+/** 링크 파일에 쓰는 내용을 읽는다. 링크 파일이 아니거나 지우는 쓰기면 `undefined` 다 */
+const linkChange = (change: DriveChange): ReturnType<typeof readLink> | undefined =>
+{
+    if (change.content === null || !isLinkFile(change.path, change.mediaType))
+    {
+        return undefined;
+    }
+
+    return readLink(typeof change.content === "string" ? change.content : new TextDecoder("utf-8", { fatal: false }).decode(change.content));
+};
+
 /**
  * 파일 하나를 새 판으로 쓴다. 읽지 못하는 파일은 `undefined`, 읽기만 하는 파일은 `denied`, 그 파일을 보는 공간 가운데 지금 대화의 청중보다 넓은
  * 공간이 있으면 `denied` · `wider`, 쓸 수 없는 경로 · 4MB 를 넘는 내용 · 모양이 아닌 형식은 `invalid` 다.
  *
+ * ⚠ **링크 파일(`.link` 이거나 링크의 형식)은 내용이 `{ url, title? }` 이고 http · https 주소일 때만 쓴다**(2026-11-06). 사람 · 세션 · 앱이 모두 이 함수를
+ *    지나므로 세 길이 같은 검사를 받는다. 형식은 늘 링크의 형식이고, 내용은 정준 꼴(`linkText`)로 다시 써 둔다.
  * ⚠ 「고치기」로 공유받은 이는 있는 파일의 새 판만 쓴다. 지우기는 주인 공간에 쓸 수 있는 이만 하고, 공유받은 이가 주인 공간에 새 파일을 만들려 하면
  *    그 경로에 지금 파일이 없어 공유가 없으므로 읽지 못하는 파일(`undefined`)이 된다.
  */
@@ -327,8 +342,15 @@ export const writeDriveFile = async (scope: SpaceScope, change: DriveChange, by:
         return { kind: "denied", wider: true };
     }
 
-    const bytes = typeof change.content === "string" ? textBytes(change.content) : change.content;
-    const mediaType = change.mediaType ?? guessMediaType(change);
+    const link = linkChange(change);
+
+    if (link !== undefined && !link.ok)
+    {
+        return { kind: "invalid", reason: link.reason };
+    }
+
+    const bytes = link?.ok === true ? textBytes(linkText(link.link)) : typeof change.content === "string" ? textBytes(change.content) : change.content;
+    const mediaType = link === undefined ? change.mediaType ?? guessMediaType(change) : LINK_MEDIA_TYPE;
 
     if (!validDrivePath(change.path) || (bytes !== null && bytes.length > DRIVE_FILE_LIMIT) || !validMediaType(mediaType))
     {
