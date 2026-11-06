@@ -142,7 +142,7 @@ const linkIndex = async (place: MemoryPlace, plans: ReadonlyArray<FilePlan>, by:
 export const compileCapture = async (capture: MemoryCapture, compiler: Compiler, config: KernelConfig, now: Date = new Date()): Promise<CompileOutcome> =>
 {
     const roster = await fullRoster(config);
-    const targets = compileTargets(capture, roster, { teamName: (teamId) => roster.teams.find((team) => team.id === teamId)?.name });
+    const targets = compileTargets(capture, roster);
     const text = targets.length === 0 ? undefined : await uploadText(capture, config);
 
     if (targets.length === 0 || text === undefined || text.trim() === "")

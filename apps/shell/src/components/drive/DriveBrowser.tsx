@@ -28,6 +28,7 @@ import { buildTree } from "./tree";
  * ⚠ 칸은 테두리 · 둥근 모서리 없이 놓인 자리(드라이브 화면의 본문 · 채널의 「파일 및 링크」 탭)를 그대로 채운다. 위쪽 경계는 놓는 쪽이 정한다.
  * ⚠ 이 공간이 공유받은 파일은 파일 나무 밑의 「공유받은 파일」에 어느 공간에서 왔는지와 함께 따로 선다. 경로가 이 공간의 파일과 겹쳐도 두 줄이 따로 서고,
  *    공유받은 파일은 주인 공간의 주소로 연다. 그래서 연 파일은 경로만이 아니라 공간과 경로로 기억한다.
+ * ⚠ 쓰지 못하는 공간(`readOnly`, 소유자가 아닌 사람의 에이전트 공간)은 만들기 단추 없이 읽기만 한다. 창구도 같은 판정으로 거절한다.
  * ⚠ 「링크 붙여 넣기」는 주소를 링크 파일(`.link`)로 공간의 맨 위에 둔다(2026-11-06). 같은 이름의 링크가 있으면 그 파일을 연다.
  */
 type Listing = { readonly kind: "loading" } | { readonly kind: "unreadable" } | { readonly kind: "failed"; readonly error: string } | { readonly kind: "ready"; readonly entries: ReadonlyArray<DriveEntry> };
@@ -39,10 +40,12 @@ interface Opened
     readonly shared?: SharedMark;
 }
 
-export function DriveBrowser({ space: given, openPath, className }: {
+export function DriveBrowser({ space: given, openPath, readOnly, className }: {
     readonly space: SpaceScope;
     /** 처음 열어 둘 파일. 채널의 파일 카드가 넘긴다 */
     readonly openPath?: string;
+    /** 이 공간에 쓰지 못하는 까닭. 주면 만들기 · 올리기 · 링크 단추를 걷고 그 글을 파일 나무 위에 적는다 */
+    readonly readOnly?: string;
     readonly className?: string;
 })
 {
@@ -135,7 +138,7 @@ export function DriveBrowser({ space: given, openPath, className }: {
 
     if (listing.kind === "unreadable")
     {
-        return <EmptyState className={className} title="이 공간을 찾지 못했어요" description="팀이나 프로젝트가 지워졌거나, 볼 수 있는 공간이 아니에요." />;
+        return <EmptyState className={className} title="이 공간을 찾지 못했어요" description="지워졌거나 볼 수 없는 공간이에요." />;
     }
 
     const entries = listing.kind === "ready" ? listing.entries : [];
@@ -160,25 +163,30 @@ export function DriveBrowser({ space: given, openPath, className }: {
             <nav aria-label="파일" className="flex min-h-0 flex-col gap-1 overflow-y-auto border-r border-border p-2 text-[length:var(--ui-text-sm)]">
                 <div className="flex items-center justify-between pl-1.5">
                     <span className="font-medium text-muted-foreground">파일</span>
-                    <span className="flex items-center">
-                        <Button variant="ghost" size="icon-sm" aria-label="파일 올리기" title="파일 올리기" onClick={() => picker.current?.click()}><Upload aria-hidden /></Button>
-                        <input ref={picker} type="file" hidden aria-label="올릴 파일" onChange={(event) => void upload(event)} />
-                        <Button
-                            variant="ghost"
-                            size="icon-sm"
-                            aria-label="링크 붙여 넣기"
-                            title="링크 붙여 넣기"
-                            onClick={() =>
-                            {
-                                setError(null);
-                                setCreating("link");
-                            }}
-                        >
-                            <Link aria-hidden />
-                        </Button>
-                        {newFile}
-                    </span>
+                    {readOnly === undefined
+                        ? (
+                            <span className="flex items-center">
+                                <Button variant="ghost" size="icon-sm" aria-label="파일 올리기" title="파일 올리기" onClick={() => picker.current?.click()}><Upload aria-hidden /></Button>
+                                <input ref={picker} type="file" hidden aria-label="올릴 파일" onChange={(event) => void upload(event)} />
+                                <Button
+                                    variant="ghost"
+                                    size="icon-sm"
+                                    aria-label="링크 붙여 넣기"
+                                    title="링크 붙여 넣기"
+                                    onClick={() =>
+                                    {
+                                        setError(null);
+                                        setCreating("link");
+                                    }}
+                                >
+                                    <Link aria-hidden />
+                                </Button>
+                                {newFile}
+                            </span>
+                        )
+                        : null}
                 </div>
+                {readOnly === undefined ? null : <p className="px-1.5 pb-1 text-muted-foreground">{readOnly}</p>}
                 <FileTree
                     nodes={buildTree(own.map((entry) => entry.path))}
                     open={creating !== false || open?.shared !== undefined ? null : (open?.path ?? null)}
@@ -233,7 +241,9 @@ export function DriveBrowser({ space: given, openPath, className }: {
                     : open !== null
                         ? <FileView key={`${spaceParam(openSpace)}:${open.path}`} space={openSpace} path={open.path} {...(open.shared === undefined ? {} : { shared: open.shared })} onSaved={() => void reload()} />
                         : listing.kind === "ready" && entries.length === 0
-                            ? <EmptyState className="m-auto" title="아직 파일이 없어요" description="새 파일을 만들어 첫 판을 저장해 보세요." action={newFile} />
+                            ? readOnly === undefined
+                                ? <EmptyState className="m-auto" title="아직 파일이 없어요" description="새 파일을 만들어 첫 판을 저장해 보세요." action={newFile} />
+                                : <EmptyState className="m-auto" title="아직 파일이 없어요" />
                             : listing.kind === "ready"
                                 ? <p className="m-auto text-muted-foreground">왼쪽에서 파일을 골라 주세요.</p>
                                 : null}

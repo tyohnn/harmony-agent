@@ -22,7 +22,7 @@ import { hireInLedger } from "./testing/fixtures";
  */
 const config = localConfig({ PATH: process.env.PATH, KERNEL_MODE: "replay", KERNEL_REPLAY_SPEED: "0" });
 
-const cast = { lead: "", copy: "", marketing: "", secret: "", minji: "00000000-0000-4000-8000-0000000000d1" };
+const cast = { lead: "", copy: "", marketing: "", secret: "", marketingRoot: "", secretRoot: "", minji: "00000000-0000-4000-8000-0000000000d1" };
 
 const NOW = new Date("2026-11-06T06:00:00.000Z");
 
@@ -92,8 +92,14 @@ beforeAll(async () =>
     await ensureTenant(config);
     cast.lead = await hireInLedger(config, "팀장");
     cast.copy = await hireInLedger(config, "카피");
-    cast.marketing = (await createTeam("마케팅", config))?.id ?? "";
-    cast.secret = (await createTeam("기밀", config, new Date(), { visibility: "private" }))?.id ?? "";
+    const marketing = await createTeam("마케팅", config);
+    const secret = await createTeam("기밀", config, new Date(), { visibility: "private" });
+
+    cast.marketing = marketing?.id ?? "";
+    cast.secret = secret?.id ?? "";
+    // ⚠ 팀의 메모리 자리는 이름이 아니라 슬러그다(`/memories/team/<슬러그>`)
+    cast.marketingRoot = `/memories/team/${marketing?.slug ?? ""}`;
+    cast.secretRoot = `/memories/team/${secret?.slug ?? ""}`;
     await config.store.ensureMember(config.tenantId, { userId: cast.minji, role: "member", name: "민지" });
 
     for (const team of [cast.marketing, cast.secret])
@@ -151,13 +157,13 @@ describe("정리기는 날것의 청중이 덮는 자리에만 쓴다", () =>
     {
         const capture = await turnIn({ channel: { kind: "team", teamId: cast.marketing } }, "표 대신 목록으로 써 주세요");
         const compiler = scripted([
-            { place: "/memories/team/마케팅", claim: "보고서는 표 대신 목록으로 쓴다", type: "feedback", name: "보고서 형식", description: "보고서를 쓰는 틀" },
+            { place: `${cast.marketingRoot}`, claim: "보고서는 표 대신 목록으로 쓴다", type: "feedback", name: "보고서 형식", description: "보고서를 쓰는 틀" },
             { place: "/memories/agent", claim: "목록은 다섯 줄을 넘기지 않는다", type: "feedback", name: "목록 요령", description: "목록을 쓰는 요령" },
         ]);
         const outcome = await compileCapture(capture, compiler, config, NOW);
 
-        expect(compiler.seen[0]?.places.map((place) => place.root)).toEqual(["/memories/team/마케팅", "/memories/agent"]);
-        expect(outcome.written).toEqual(["/memories/team/마케팅/보고서-형식.md", "/memories/agent/목록-요령.md"]);
+        expect(compiler.seen[0]?.places.map((place) => place.root)).toEqual([`${cast.marketingRoot}`, "/memories/agent"]);
+        expect(outcome.written).toEqual([`${cast.marketingRoot}/보고서-형식.md`, "/memories/agent/목록-요령.md"]);
 
         const team = await readDriveFile({ kind: "team", teamId: cast.marketing }, "memory/보고서-형식.md", owner, config);
         const history = await config.store.driveFileVersions(config.tenantId, team?.spaceId ?? "", "memory/보고서-형식.md");
@@ -174,12 +180,12 @@ describe("정리기는 날것의 청중이 덮는 자리에만 쓴다", () =>
         const capture = await turnIn({ channel: { kind: "team", teamId: cast.secret } }, "출시일은 비밀이에요");
         const compiler = scripted([
             { place: "/memories/agent", claim: "출시일은 12월 1일", type: "project", name: "새어 나간 출시일", description: "새면 안 된다" },
-            { place: "/memories/team/기밀", claim: "출시일은 12월 1일", type: "project", name: "출시일", description: "기밀 출시일" },
+            { place: `${cast.secretRoot}`, claim: "출시일은 12월 1일", type: "project", name: "출시일", description: "기밀 출시일" },
         ]);
         const outcome = await compileCapture(capture, compiler, config, NOW);
 
-        expect(compiler.seen[0]?.places.map((place) => place.root)).toEqual(["/memories/team/기밀"]);
-        expect(outcome.written).toEqual(["/memories/team/기밀/출시일.md"]);
+        expect(compiler.seen[0]?.places.map((place) => place.root)).toEqual([`${cast.secretRoot}`]);
+        expect(outcome.written).toEqual([`${cast.secretRoot}/출시일.md`]);
         expect((await listSpace(agentSpace(), owner, config))?.some((entry) => entry.path.includes("출시일"))).toBe(false);
 
         const direct = await writeDriveFile(agentSpace(), { path: "memory/몰래.md", content: "---\nname: 몰래\ndescription: 몰래\n---\n" }, { type: "compiler_actor", captureId: capture.id, compiler: { instanceId: cast.copy, audience: capture.audience } }, config, NOW);
@@ -195,7 +201,7 @@ describe("정리기는 날것의 청중이 덮는 자리에만 쓴다", () =>
         expect(await shareDriveFile(secret, "memory/일정.md", { kind: "team", teamId: cast.marketing }, "view", owner, config, NOW)).toMatchObject({ kind: "shared" });
 
         const capture = await turnIn({ channel: secret }, "출시는 12월이에요");
-        const outcome = await compileCapture(capture, scripted([{ place: "/memories/team/기밀", claim: "출시는 12월", type: "project", file: "/memories/team/기밀/일정.md" }]), config, NOW);
+        const outcome = await compileCapture(capture, scripted([{ place: `${cast.secretRoot}`, claim: "출시는 12월", type: "project", file: `${cast.secretRoot}/일정.md` }]), config, NOW);
 
         expect(outcome.written).toEqual([]);
         expect((await readDriveFile(secret, "memory/일정.md", owner, config))?.content).not.toContain("12월");
@@ -226,11 +232,11 @@ describe("충돌", () =>
 
         const capture = await turnIn({ channel: { kind: "team", teamId: cast.marketing } }, "마감이 금요일로 바뀌었어요");
         const compiler = scripted(
-            [{ place: "/memories/team/마케팅", claim: "마감은 금요일", type: "decision", file: "/memories/team/마케팅/deadline.md" }],
+            [{ place: `${cast.marketingRoot}`, claim: "마감은 금요일", type: "decision", file: `${cast.marketingRoot}/deadline.md` }],
             (input) => ({ content: (input.current ?? "").replace("목요일", "금요일"), contested: [{ claim: "마감은 금요일", existing: "마감은 목요일" }] }),
         );
 
-        expect(await compileCapture(capture, compiler, config, NOW)).toEqual({ written: [], contested: ["/memories/team/마케팅/deadline.md"] });
+        expect(await compileCapture(capture, compiler, config, NOW)).toEqual({ written: [], contested: [`${cast.marketingRoot}/deadline.md`] });
 
         const file = await readDriveFile(space, "memory/deadline.md", owner, config);
         const contest = file?.meta?.contested?.[0];
@@ -264,7 +270,7 @@ describe("충돌", () =>
         const file = await readDriveFile(space, "memory/deadline.md", owner, config);
         const capture = await turnIn({ channel: { kind: "team", teamId: cast.marketing } }, "마감이 다시 수요일이래요");
         const compiler = scripted(
-            [{ place: "/memories/team/마케팅", claim: "마감은 수요일", type: "decision", file: "/memories/team/마케팅/deadline.md" }],
+            [{ place: `${cast.marketingRoot}`, claim: "마감은 수요일", type: "decision", file: `${cast.marketingRoot}/deadline.md` }],
             (input) => ({ content: input.current ?? "", contested: [{ claim: "마감은 수요일", existing: "마감은 금요일" }] }),
         );
 

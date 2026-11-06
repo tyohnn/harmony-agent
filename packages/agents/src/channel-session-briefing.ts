@@ -52,7 +52,7 @@ export interface ChannelBriefingInput
 
 /** 할 일의 한 줄. 그 채널의 핵심 메모리를 고치는 것은 코디네이터의 몫이다 */
 const memoryLine = (channel: BriefingChannel): string =>
-    `- 채널의 상태(목표 · 진행 중인 일 · 결정 · 열린 질문)가 바뀌었으면 이 채널의 핵심 메모리(${channelMemoryRoot(channel.kind, channel.name)}/MEMORY.md)를 mcp__os__memory_str_replace 나 mcp__os__memory_create 로 고친다. 바뀐 것이 없으면 고치지 않는다.`;
+    `- 채널의 상태(목표 · 진행 중인 일 · 결정 · 열린 질문)가 바뀌었으면 이 채널의 핵심 메모리(${channelMemoryRoot(channel.kind, channel.slug ?? channel.name)}/MEMORY.md)를 mcp__os__memory_str_replace 나 mcp__os__memory_create 로 고친다. 바뀐 것이 없으면 고치지 않는다.`;
 
 const intro = (input: ChannelBriefingInput): string =>
 {

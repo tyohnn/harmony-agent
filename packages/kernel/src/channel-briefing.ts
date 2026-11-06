@@ -41,6 +41,7 @@ const briefingChannel = (info: ChannelInfo, purpose?: string): BriefingChannel =
     key: info.key,
     name: info.name,
     kind: info.scope.kind,
+    ...(info.slug === undefined ? {} : { slug: info.slug }),
     ...(purpose === undefined ? {} : { purpose }),
     members: info.roster.map((member) => member.name),
     ...(info.coordinator === undefined ? {} : { coordinator: info.coordinator.name }),

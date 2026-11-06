@@ -26,5 +26,5 @@ export const statusRoute = (action: StatusAction) => asPerson(async (_request, {
         return Response.json({ error: "보관한 배포는 바꿀 수 없어요." }, { status: 409 });
     }
 
-    return "kind" in updated ? Response.json({ error: archiveRefusal(updated.channels), channels: updated.channels }, { status: 409 }) : Response.json(updated);
+    return "kind" in updated ? Response.json({ error: archiveRefusal(updated.channels, updated.hidden), channels: updated.channels, hidden: updated.hidden }, { status: 409 }) : Response.json(updated);
 });

@@ -16,6 +16,7 @@ const roster: Roster = {
         id: "t1",
         tenantId: "org",
         name: "마케팅",
+        slug: "마케팅",
         members: [{ type: "user", userId: "minji", joinedAt: "2026-11-01T00:00:00.000Z" }, { type: "instance", instanceId: "copy", joinedAt: "2026-11-01T00:00:00.000Z" }],
         visibility: "public",
         createdAt: "2026-11-01T00:00:00.000Z",

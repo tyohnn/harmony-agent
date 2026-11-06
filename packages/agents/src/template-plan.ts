@@ -151,7 +151,7 @@ const injectorIssues = (template: Template, input: InjectionInput): ReadonlyArra
     }
 
     const approvers = template.approvals.flatMap((slot) => input.approvers[slot.key] ?? []);
-    const planned: Team = { id: "planned", tenantId: "", name: "", createdAt: "", members: [...new Set(approvers)].map((userId) => ({ type: "user", userId, joinedAt: "" })) };
+    const planned: Team = { id: "planned", tenantId: "", name: "", slug: "", createdAt: "", members: [...new Set(approvers)].map((userId) => ({ type: "user", userId, joinedAt: "" })) };
     const roster: Roster = { members: input.people, instanceIds: [], teams: [planned], projects: [] };
 
     return canWrite(roster, { type: "user", userId: input.by }, { kind: "team", teamId: planned.id }) ? [] : [{ kind: "injector_cannot_write", at: "by" }];

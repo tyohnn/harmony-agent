@@ -29,7 +29,7 @@ import { defineTool, type SystemTool, type ToolCaller, type ToolOutcome, type Wi
  * ⚠ **모양은 Anthropic API 의 memory tool(`memory_20250818`)의 명령을 따른다.** view · create · str_replace · insert · delete · rename 이고 칸 이름도
  *    같다(`path` · `view_range` · `file_text` · `old_str` · `new_str` · `insert_line` · `insert_text` · `old_path` · `new_path`). 모델이 익숙한 모양이라서다.
  *    다만 명령 하나가 도구 하나다. 묻지 않는 것을 view 하나로 두려면 도구가 갈라져야 한다.
- * ⚠ **경로는 자리로 부른다**(`/memories/project` · `/memories/team/<팀 이름>` · `/memories/agent` · `/memories/dm`). 도메인의 `memoryPlaces` 가 그 세션의
+ * ⚠ **경로는 자리로 부른다**(`/memories/project` · `/memories/team/<팀 슬러그>` · `/memories/agent` · `/memories/dm`). 도메인의 `memoryPlaces` 가 그 세션의
  *    청중으로 자리를 고르고, `resolveMemoryPath` 가 그 자리의 공간 안 `memory/…` 로 옮긴다. 이 세션에 없는 자리는 없는 것으로 답한다.
  * ⚠ **판정은 드라이브 API 그대로다.** 세션의 자격으로 부르므로 청중 판정 · DM 에서 묻기(`widens` → `spaceToWiden`) · 비공개 채널에서 에이전트 메모리를
  *    거절하는 일이 드라이브의 문 하나에서 일어난다. 이 파일이 더 지키는 것은 셋이다: MEMORY.md 밖의 파일은 frontmatter 의 name · description 이 있어야
@@ -37,7 +37,7 @@ import { defineTool, type SystemTool, type ToolCaller, type ToolOutcome, type Wi
  * ⚠ 쓰기는 모두 읽은 판을 기준 판으로 준다. 그 사이 사람이 드라이브 화면에서 고쳤으면 덮지 않는다.
  */
 const memoryPath = Schema.String.check(Schema.isMinLength(1)).annotate({
-    description: "메모리의 경로. /memories/project/… · /memories/team/<팀 이름>/… · /memories/agent/… · /memories/dm/… 가운데 이 대화에 있는 자리다. /memories 를 보면 자리의 목록이 나온다",
+    description: "메모리의 경로. /memories/project/… · /memories/team/<팀 슬러그>/… · /memories/agent/… · /memories/dm/… 가운데 이 대화에 있는 자리다. /memories 를 보면 자리의 목록이 나온다",
 });
 
 const fileText = Schema.String.annotate({ description: "파일의 내용 전체. MEMORY.md 가 아니면 맨 앞에 frontmatter(---, name: …, description: …, ---)를 단다" });

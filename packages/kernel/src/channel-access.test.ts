@@ -19,6 +19,7 @@ import { ledTeamInLedger, projectInLedger } from "./testing/fixtures";
 import { tempRoot, type TempRoot } from "./testing/root";
 import { interruptSession } from "./turn-controls";
 import { startInstanceSession, startSession } from "./turns";
+import { setDeploymentStatus } from "./wake";
 import { callWidgetTool, widgetList } from "./widget-calls";
 import { widgetGrant } from "./widgets";
 
@@ -271,5 +272,12 @@ describe("Vercel 보안 검토가 짚은 자리(2026-11-06)", () =>
         expect((await withSessionCredentials(cast.dm, colleague)).credentialHolder).toBe("org");
         expect(await callWidgetTool("sample-todo", "add_card", {}, { sessionId: cast.dm }, colleague)).toEqual({ ok: false, reason: "forbidden" });
         expect(await widgetList("sample-todo", "tools", colleague, cast.dm)).toEqual({ ok: false, reason: "forbidden" });
+    });
+
+    it("볼 수 없는 비공개 팀의 코디네이터인 배포를 보관하려 하면, 거절은 그 팀의 이름 · 번호 없이 수로만 알린다", async () =>
+    {
+        const hidden = await ledTeamInLedger(me, "숨은 팀", "private");
+
+        expect(await setDeploymentStatus(hidden.leadId, "archive", colleague)).toEqual({ kind: "coordinating", channels: [], hidden: 1 });
     });
 });

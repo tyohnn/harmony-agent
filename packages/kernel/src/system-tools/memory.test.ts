@@ -2,6 +2,8 @@ import { randomUUID } from "node:crypto";
 
 import { beforeAll, describe, expect, it } from "vitest";
 
+import { teamSlug } from "@os-playground/agents";
+
 import { ensureTenant, LOCAL_USER, localConfig } from "../config";
 import { readDriveFile } from "../drive";
 import { addTeamMember, createTeam, setTeamLead } from "../teams";
@@ -13,7 +15,7 @@ import type { ToolCaller, ToolOutcome } from "./registry";
 
 /**
  * 메모리 도구 묶음(2026-11-06). Anthropic API 의 memory tool(`memory_20250818`)의 명령(view · create · str_replace · insert · delete · rename)을
- * 도구 하나씩으로 연다. 경로는 자리(`/memories/project` · `/memories/team/<팀 이름>` · `/memories/agent` · `/memories/dm`)로 부르고, 커널이 그 자리의
+ * 도구 하나씩으로 연다. 경로는 자리(`/memories/project` · `/memories/team/<팀 슬러그>` · `/memories/agent` · `/memories/dm`)로 부르고, 커널이 그 자리의
  * 드라이브 공간 `memory/` 로 옮긴다. 판정은 드라이브 API 그대로이고 도구가 더 지키는 것은 frontmatter · MEMORY.md 의 쓰는 이 · 크기다.
  *
  * 배포 팀장은 마케팅(공개) · 기밀(비공개) 팀의 팀장이고 카피는 두 팀의 팀원이다. 민지는 두 팀의 사람 팀원이다.
@@ -21,6 +23,9 @@ import type { ToolCaller, ToolOutcome } from "./registry";
 const config = localConfig({ PATH: process.env.PATH, KERNEL_MODE: "replay", KERNEL_REPLAY_SPEED: "0" });
 
 const cast = { lead: "", copy: "", marketing: "", secret: "", minji: "00000000-0000-4000-8000-0000000000c1" };
+
+/** 팀의 메모리 자리 */
+const root = (name: string, teamId: string): string => `/memories/team/${teamSlug(name, teamId)}`;
 
 const call = async (name: string, input: Readonly<Record<string, unknown>>, caller: ToolCaller): Promise<ToolOutcome> =>
 {
@@ -98,10 +103,27 @@ describe("메모리 도구 묶음", () =>
         const copy = await sessionOf(cast.copy, { threadId: await threadIn(cast.marketing) });
 
         expect(data(await call("memory.view", { path: "/memories" }, copy)).places).toEqual([
-            { path: "/memories/team/마케팅", kind: "team" },
+            { path: root("마케팅", cast.marketing), kind: "team" },
             { path: "/memories/agent", kind: "agent" },
         ]);
         expect(await call("memory.view", { path: "/memories/project" }, copy)).toEqual({ ok: false, message: NO_PLACE });
+    });
+
+    it("이름이 같은 팀이 둘이어도 슬러그(이름 + 팀 번호의 앞 여섯 자)로 따로 부르고, 그 경로로 쓴 것은 그 팀의 공간에 선다", async () =>
+    {
+        const twin = (await createTeam("마케팅", config))?.id ?? "";
+
+        await addTeamMember(twin, { type: "instance", instanceId: cast.copy }, config);
+
+        const copy = await sessionOf(cast.copy, { threadId: await threadIn(twin) });
+
+        expect(data(await call("memory.view", { path: "/memories" }, copy)).places).toEqual([
+            { path: root("마케팅", twin), kind: "team" },
+            { path: "/memories/agent", kind: "agent" },
+        ]);
+        expect(await call("memory.create", { path: `${root("마케팅", twin)}/twin.md`, file_text: NOTE }, copy)).toMatchObject({ ok: true });
+        expect((await readDriveFile({ kind: "team", teamId: twin }, "memory/twin.md", { type: "user_actor", userId: LOCAL_USER.id }, config))?.content).toBe(NOTE);
+        expect(await readDriveFile({ kind: "team", teamId: cast.marketing }, "memory/twin.md", { type: "user_actor", userId: LOCAL_USER.id }, config)).toBeUndefined();
     });
 
     it("다른 메모리 파일은 frontmatter 의 name · description 이 있어야 만든다. 만든 파일은 자리의 목록에 그 이름 · 설명과 함께 서고 본문은 view 로 연다", async () =>
@@ -138,10 +160,10 @@ describe("메모리 도구 묶음", () =>
         const copy = await sessionOf(cast.copy, { threadId: thread });
         const lead = await sessionOf(cast.lead, { threadId: thread });
 
-        expect(await call("memory.create", { path: "/memories/team/마케팅/MEMORY.md", file_text: "- 카피가 적음" }, copy)).toEqual({ ok: false, message: NOT_COORDINATOR });
-        expect(await call("memory.create", { path: "/memories/team/마케팅/MEMORY.md", file_text: "- 마감은 금요일" }, lead)).toMatchObject({ ok: true });
-        expect(await call("memory.create", { path: "/memories/team/마케팅/MEMORY.md", file_text: "가".repeat(1_500) }, lead)).toMatchObject({ ok: false });
-        expect(await call("memory.create", { path: "/memories/team/마케팅/copy.md", file_text: NOTE }, copy)).toMatchObject({ ok: true });
+        expect(await call("memory.create", { path: `${root("마케팅", cast.marketing)}/MEMORY.md`, file_text: "- 카피가 적음" }, copy)).toEqual({ ok: false, message: NOT_COORDINATOR });
+        expect(await call("memory.create", { path: `${root("마케팅", cast.marketing)}/MEMORY.md`, file_text: "- 마감은 금요일" }, lead)).toMatchObject({ ok: true });
+        expect(await call("memory.create", { path: `${root("마케팅", cast.marketing)}/MEMORY.md`, file_text: "가".repeat(1_500) }, lead)).toMatchObject({ ok: false });
+        expect(await call("memory.create", { path: `${root("마케팅", cast.marketing)}/copy.md`, file_text: NOTE }, copy)).toMatchObject({ ok: true });
     });
 
     it("에이전트 메모리는 어느 대화에서도 쓰지 못하고 읽기만 한다. 공개 채널 · 비공개 채널 · DM 모두 거절하고 묻지도 않는다(보안 리뷰 2026-11-06)", async () =>
@@ -168,7 +190,7 @@ describe("메모리 도구 묶음", () =>
     {
         const copy = await sessionOf(cast.copy, { threadId: await threadIn(cast.secret) });
 
-        expect(await call("memory.create", { path: "/memories/team/기밀/secret.md", file_text: NOTE }, copy)).toMatchObject({ ok: true });
+        expect(await call("memory.create", { path: `${root("기밀", cast.secret)}/secret.md`, file_text: NOTE }, copy)).toMatchObject({ ok: true });
     });
 
     it("DM 에서는 그 DM 의 메모리에 묻지 않고 쓴다", async () =>

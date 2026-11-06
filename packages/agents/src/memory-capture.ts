@@ -159,7 +159,7 @@ const compilerOwns = (roster: Roster, compiler: CompilerScope, space: SpaceScope
  * ⚠ 비공개 채널의 날것은 그 채널의 자리에만, DM 의 날것은 그 DM 공간에만 간다. 공개 채널과 사람 없는 실행의 날것만 에이전트 공간에 오른다.
  * ⚠ 조직에서 빠진 배포 · 사람의 자리는 없다.
  */
-export const compileTargets = (capture: Pick<MemoryCapture, "audience" | "instanceId" | "source">, roster: Roster, names: { readonly teamName: (teamId: string) => string | undefined }): ReadonlyArray<MemoryPlace> =>
+export const compileTargets = (capture: Pick<MemoryCapture, "audience" | "instanceId" | "source">, roster: Roster): ReadonlyArray<MemoryPlace> =>
 {
     const scope: CompilerScope = { audience: capture.audience, ...(capture.instanceId === undefined ? {} : { instanceId: capture.instanceId }) };
 
@@ -182,7 +182,7 @@ export const compileTargets = (capture: Pick<MemoryCapture, "audience" | "instan
     const place: MemoryPlace | undefined = space.kind === "project"
         ? { kind: "project", root: `${MEMORY_ROOT}/project`, space }
         : space.kind === "team"
-            ? { kind: "team", root: channelMemoryRoot("team", names.teamName(space.teamId) ?? "팀"), space }
+            ? { kind: "team", root: channelMemoryRoot("team", roster.teams.find((team) => team.id === space.teamId)?.slug ?? "팀"), space }
             : undefined;
 
     return place !== undefined && compilerReads(roster, scope, place.space, MEMORY_INDEX) ? [place] : [];

@@ -4,6 +4,7 @@
  * ⚠ 같은 이름의 파일과 폴더가 함께 설 수 있다(`notes` 와 `notes/a.md`). 장부가 경로를 한 줄씩 따로 두기 때문이다.
  *    그래서 줄의 열쇠는 경로만이 아니라 종류와 경로를 함께 쓴다(`nodeKey`).
  * ⚠ 한 폴더 안에서는 폴더가 먼저, 그다음 파일이 이름 차례로 선다.
+ * ⚠ 공간 맨 위의 `memory/` 는 그 공간의 메모리다(2026-11-06). 「메모리」라는 이름으로 맨 앞에 선다. 경로는 그대로 `memory/…` 다.
  */
 export interface DriveNode
 {
@@ -12,6 +13,9 @@ export interface DriveNode
     readonly path: string;
     readonly children: ReadonlyArray<DriveNode>;
 }
+
+/** 공간 맨 위의 메모리 폴더 */
+const MEMORY_DIR = "memory";
 
 interface Building
 {
@@ -26,7 +30,8 @@ const join = (parent: string, name: string): string => (parent === "" ? name : `
 const freeze = (node: Building, parent: string): ReadonlyArray<DriveNode> =>
 {
     const byName = (left: string, right: string): number => left.localeCompare(right);
-    const dirs = [...node.dirs.keys()].sort(byName).map((name): DriveNode => ({
+    const memoryFirst = (left: string, right: string): number => (parent === "" ? Number(right === MEMORY_DIR) - Number(left === MEMORY_DIR) : 0) || byName(left, right);
+    const dirs = [...node.dirs.keys()].sort(memoryFirst).map((name): DriveNode => ({
         kind: "dir",
         name,
         path: join(parent, name),
@@ -76,3 +81,9 @@ export const ancestors = (path: string): ReadonlyArray<string> =>
 };
 
 export const nodeKey = (node: Pick<DriveNode, "kind" | "path">): string => `${node.kind}:${node.path}`;
+
+/** 공간 맨 위의 메모리 폴더인가 */
+export const isMemoryFolder = (node: Pick<DriveNode, "kind" | "path">): boolean => node.kind === "dir" && node.path === MEMORY_DIR;
+
+/** 나무에 보이는 이름. 메모리 폴더는 「메모리」다 */
+export const nodeLabel = (node: DriveNode): string => (isMemoryFolder(node) ? "메모리" : node.name);

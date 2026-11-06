@@ -88,6 +88,38 @@ describe("드라이브 API", () =>
         expect(await listSpaces(await sessionOf(), config)).toBeUndefined();
     });
 
+    it("창에서 여는 DM 공간은 그 사람만 읽고 쓴다. 조직 소유자와 다른 사람에게는 없는 공간이고, 목록에도 서지 않는다(2026-11-06)", async () =>
+    {
+        const dm: SpaceScope = { kind: "dm", instanceId: cast.copy, userId: cast.minji };
+        const minji: DriveCaller = { type: "user_actor", userId: cast.minji };
+        const stranger: DriveCaller = { type: "user_actor", userId: "00000000-0000-4000-8000-0000000000a8" };
+
+        await config.store.ensureMember(config.tenantId, { userId: "00000000-0000-4000-8000-0000000000a8", role: "member", name: "준호" });
+
+        expect(await writeDriveFile(dm, { path: "memory/MEMORY.md", content: "- 민지 님은 아침에 본다" }, minji, config)).toMatchObject({ kind: "written" });
+        expect((await listSpace(dm, minji, config))?.map((entry) => entry.path)).toEqual(["memory/MEMORY.md"]);
+
+        for (const other of [owner, stranger])
+        {
+            expect(await listSpace(dm, other, config)).toBeUndefined();
+            expect(await readDriveFile(dm, "memory/MEMORY.md", other, config)).toBeUndefined();
+            expect(await writeDriveFile(dm, { path: "memory/MEMORY.md", content: "덮기" }, other, config)).toBeUndefined();
+        }
+
+        expect((await listSpaces(minji, config))?.map((space) => space.scope.kind)).not.toContain("dm");
+    });
+
+    it("창에서 여는 에이전트 공간은 조직의 사람 누구나 읽고, 쓰는 것은 조직 소유자뿐이다", async () =>
+    {
+        const space: SpaceScope = { kind: "agent", instanceId: cast.lead };
+        const minji: DriveCaller = { type: "user_actor", userId: cast.minji };
+
+        expect(await writeDriveFile(space, { path: "memory/MEMORY.md", content: "- 보고는 짧게" }, owner, config)).toMatchObject({ kind: "written" });
+        expect(await readDriveFile(space, "memory/MEMORY.md", minji, config)).toMatchObject({ content: "- 보고는 짧게", writable: false });
+        expect(await writeDriveFile(space, { path: "memory/MEMORY.md", content: "고치기" }, minji, config)).toEqual({ kind: "denied" });
+        expect(await listSpace({ kind: "agent", instanceId: "00000000-0000-4000-8000-0000000000ff" }, minji, config)).toBeUndefined();
+    });
+
     it("배포 없이 연 세션은 드라이브의 어느 공간도 읽거나 쓰지 못한다", async () =>
     {
         const bare = await sessionOf();

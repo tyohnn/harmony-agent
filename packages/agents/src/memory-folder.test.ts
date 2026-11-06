@@ -35,6 +35,7 @@ const team = (id: string, name: string, members: ReadonlyArray<Actor>, leadInsta
     id,
     tenantId: "t",
     name,
+    slug: name,
     createdAt: at,
     members: members.map((member) => ({ ...member, joinedAt: at })),
     ...(leadInstanceId === undefined ? {} : { leadInstanceId }),
@@ -115,12 +116,35 @@ describe("세션에 넣는 메모리의 자리", () =>
         ]);
     });
 
+    it("공개 프로젝트에 참여한 비공개 팀은 그 프로젝트의 대화에 자리를 싣지 않아, 팀의 이름이 브리핑에 새지 않는다", () =>
+    {
+        const hidden: Roster = { ...roster, teams: roster.teams.map((each) => (each.id === "design" ? { ...each, visibility: "private" as const } : each)) };
+
+        expect(roots(memoryPlaces(inCampaign, hidden, "카피"))).toEqual(["/memories/project", "/memories/team/마케팅", "/memories/agent"]);
+    });
+
     it("팀 채널의 대화는 팀 → 에이전트, DM 은 에이전트 → 그 DM, 채널에 서지 않은 대화는 에이전트뿐이다", () =>
     {
         expect(roots(memoryPlaces(inMarketing, roster, "카피"))).toEqual(["/memories/team/마케팅", "/memories/agent"]);
         expect(memoryPlaces(dmMinji, roster, "카피").map((place) => place.space)).toEqual([{ kind: "agent", instanceId: "카피" }, { kind: "dm", instanceId: "카피", userId: "민지" }]);
         expect(roots(memoryPlaces(dmMinji, roster, "카피"))).toEqual(["/memories/agent", "/memories/dm"]);
         expect(roots(memoryPlaces(nobody, roster, "카피"))).toEqual(["/memories/agent"]);
+    });
+
+    it("팀 자리는 이름이 아니라 슬러그로 부른다. 이름이 같은 두 팀도 경로가 겹치지 않는다", () =>
+    {
+        const twins: Roster = {
+            ...roster,
+            teams: [
+                { ...team("seoul", "마케팅", [agent("카피")]), slug: "마케팅-3f9a1c" },
+                { ...team("busan", "마케팅", [agent("카피")]), slug: "마케팅-7d0e44", name: "마케팅" },
+            ],
+            projects: [{ id: "both", teamIds: ["seoul", "busan"], originTeamId: "seoul", coordinator: { type: "instance", instanceId: "카피" }, invitees: [] }],
+        };
+        const places = memoryPlaces({ kind: "channel", channel: { kind: "project", projectId: "both" } }, twins, "카피");
+
+        expect(roots(places)).toEqual(["/memories/project", "/memories/team/마케팅-3f9a1c", "/memories/team/마케팅-7d0e44", "/memories/agent"]);
+        expect(resolveMemoryPath(places, "/memories/team/마케팅-7d0e44/tone.md")).toMatchObject({ kind: "file", place: { space: { kind: "team", teamId: "busan" } } });
     });
 
     it("메모리 도구의 경로를 그 자리의 공간과 `memory/` 아래 경로로 옮긴다. 이 세션에 없는 자리와 밖으로 나가는 경로는 받지 않는다", () =>

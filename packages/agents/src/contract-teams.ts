@@ -52,10 +52,23 @@ export const teamContract = (ready: () => Promise<Store>, a: string, b: string):
         const store = await ready();
         const team = await store.createTeam(a, { id: id(), name: "마케팅", createdAt: at(1) });
 
-        expect(team).toEqual({ id: team.id, tenantId: a, name: "마케팅", members: [], visibility: "public", createdAt: at(1) });
+        expect(team).toEqual({ id: team.id, tenantId: a, name: "마케팅", slug: team.slug, members: [], visibility: "public", createdAt: at(1) });
         expect(await store.getTeam(a, team.id)).toEqual(team);
         expect(await store.getTeam(b, team.id)).toBeUndefined();
         expect((await store.listTeams(b)).map((row) => row.id)).not.toContain(team.id);
+    });
+
+    it("팀의 슬러그는 이름에 팀 번호의 앞 여섯 자를 붙인 것이고, 같은 이름의 팀도 겹치지 않으며 다른 팀이 있는지와 상관없이 정해진다", async () =>
+    {
+        const store = await ready();
+        const name = `동명 ${id().slice(0, 8)}`;
+        const slugOf = (teamId: string): string => `${name.replace(" ", "-")}-${teamId.replace(/-/g, "").slice(0, 6)}`;
+        const first = await store.createTeam(a, { id: id(), name, createdAt: at(1) });
+        const second = await store.createTeam(a, { id: id(), name, createdAt: at(2) });
+
+        expect([first.slug, second.slug]).toEqual([slugOf(first.id), slugOf(second.id)]);
+        expect((await store.getTeam(a, second.id))?.slug).toBe(slugOf(second.id));
+        expect((await store.listTeams(a)).filter((team) => team.name === name).map((team) => team.slug)).toEqual([slugOf(first.id), slugOf(second.id)]);
     });
 
     it("팀과 프로젝트는 채널의 공개 여부를 그대로 돌려주고, 주지 않으면 공개다(12b)", async () =>

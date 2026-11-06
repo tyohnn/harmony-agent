@@ -104,9 +104,11 @@ export const paths = {
             case "agent":
                 return `/drive/agents/${enc(space.instanceId)}`;
             case "dm":
-                return `/drive/agents/${enc(space.instanceId)}/dm`;
+                return paths.driveDm(space.instanceId);
         }
     },
+    /** 들어온 사람과 그 배포의 DM 공간. 사람 번호는 주소에 싣지 않고 화면이 들어온 사람으로 채운다. 그래서 남의 DM 은 주소로 가리키지 못한다 */
+    driveDm: (instanceId: string): string => `/drive/agents/${enc(instanceId)}/dm`,
     /** 배포로 연 세션 모두 */
     agentSessions: (): string => "/agents/sessions",
     /** 모든 에이전트의 배포 */

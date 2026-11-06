@@ -29,6 +29,7 @@ const team = (id: string, name: string, members: ReadonlyArray<Actor>, extra: Pa
     id,
     tenantId: "t",
     name,
+    slug: name,
     createdAt: at,
     members: members.map((member) => ({ ...member, joinedAt: at })),
     ...extra,
@@ -47,8 +48,6 @@ const roster: Roster = {
     ],
 };
 
-const names = { teamName: (teamId: string): string | undefined => roster.teams.find((each) => each.id === teamId)?.name };
-
 const capture = (audience: Audience, extra: Partial<MemoryCapture> = {}): Pick<MemoryCapture, "audience" | "instanceId" | "source"> => ({
     audience,
     instanceId: "카피",
@@ -56,7 +55,7 @@ const capture = (audience: Audience, extra: Partial<MemoryCapture> = {}): Pick<M
     ...extra,
 });
 
-const roots = (audience: Audience, extra: Partial<MemoryCapture> = {}): ReadonlyArray<string> => compileTargets(capture(audience, extra), roster, names).map((place) => place.root);
+const roots = (audience: Audience, extra: Partial<MemoryCapture> = {}): ReadonlyArray<string> => compileTargets(capture(audience, extra), roster).map((place) => place.root);
 
 describe("메모리의 날것", () =>
 {
@@ -106,7 +105,7 @@ describe("정리기가 쓰는 자리는 날것의 청중이 덮는 자리다", (
 
     it("DM 의 날것은 그 DM 공간에만 쓴다", () =>
     {
-        const places = compileTargets(capture({ kind: "person", userId: "민지" }), roster, names);
+        const places = compileTargets(capture({ kind: "person", userId: "민지" }), roster);
 
         expect(places.map((place) => place.space)).toEqual([{ kind: "dm", instanceId: "카피", userId: "민지" }]);
     });
@@ -125,7 +124,7 @@ describe("정리기가 쓰는 자리는 날것의 청중이 덮는 자리다", (
     it("파일의 날것은 그 파일이 있는 팀 · 프로젝트 공간에만 쓴다. 공용 공간에는 메모리가 없다", () =>
     {
         const noInstance = (space: { readonly kind: "team"; readonly teamId: string } | { readonly kind: "org" }, audience: Audience): ReadonlyArray<string> =>
-            compileTargets({ audience, source: { type: "file", space, path: "a.md", fileId: "f", version: 1 } }, roster, names).map((place) => place.root);
+            compileTargets({ audience, source: { type: "file", space, path: "a.md", fileId: "f", version: 1 } }, roster).map((place) => place.root);
 
         expect(noInstance({ kind: "team", teamId: "secret" }, { kind: "channel", channel: { kind: "team", teamId: "secret" } })).toEqual(["/memories/team/비밀"]);
         expect(noInstance({ kind: "org" }, { kind: "org" })).toEqual([]);

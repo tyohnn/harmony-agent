@@ -4,7 +4,7 @@ import Link from "next/link";
 
 import { NativeSelect, NativeSelectOption } from "@os-playground/ui/components/native-select";
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@os-playground/ui/components/sidebar";
-import { ArrowLeft, Folder, Hash, Settings } from "@os-playground/ui/icons";
+import { ArrowLeft, Bot, Folder, Hash, MessageSquare, Settings } from "@os-playground/ui/icons";
 
 import { activeHref, type Root } from "@/lib/nav";
 import { navigation, paths, type NavItem } from "@/lib/paths";
@@ -17,7 +17,8 @@ import { NavSection } from "./NavSection";
  *
  * ⚠ 「←」는 주소를 바꾸지 않고 사이드바만 맨 위 겹으로 돌린다. 보던 화면은 그대로다.
  * ⚠ 작업 공간은 지금 하나(「Default」)다. 조직에 작업 공간이 여럿이 되면 이 칸이 고른다.
- * ⚠ 팀 겹은 팀마다 팀 설정이, 드라이브 겹은 팀 공간과 프로젝트 공간이 메뉴 아래에 더 선다.
+ * ⚠ 팀 겹은 팀마다 팀 설정이, 드라이브 겹은 팀 공간 · 프로젝트 공간 · 에이전트 공간(배포마다) · 다이렉트 메시지(배포마다 나와 그 배포의 DM 공간)가
+ *    메뉴 아래에 더 선다. DM 공간은 주소에 사람 번호가 없어 들어온 사람의 것만 연다(2026-11-06).
  */
 interface Named
 {
@@ -43,19 +44,22 @@ function Menu({ items, active }: { readonly items: ReadonlyArray<NavItem>; reado
     );
 }
 
-export function DrillLayer({ root, pathname, teams, projects, onBack }: {
+export function DrillLayer({ root, pathname, teams, projects, deployments, onBack }: {
     readonly root: Root;
     readonly pathname: string;
     readonly teams: ReadonlyArray<Named>;
     readonly projects: ReadonlyArray<Named>;
+    readonly deployments: ReadonlyArray<Named>;
     readonly onBack: () => void;
 })
 {
     const teamItems: ReadonlyArray<NavItem> = teams.map((team) => ({ label: team.name, href: paths.teamSettings(team.id), icon: Settings }));
     const teamSpaces: ReadonlyArray<NavItem> = teams.map((team) => ({ label: team.name, href: paths.driveSpace({ kind: "team", teamId: team.id }), icon: Folder }));
     const projectSpaces: ReadonlyArray<NavItem> = projects.map((project) => ({ label: project.name, href: paths.driveSpace({ kind: "project", projectId: project.id }), icon: Hash }));
+    const agentSpaces: ReadonlyArray<NavItem> = deployments.map((deployment) => ({ label: deployment.name, href: paths.driveSpace({ kind: "agent", instanceId: deployment.id }), icon: Bot }));
+    const directSpaces: ReadonlyArray<NavItem> = deployments.map((deployment) => ({ label: deployment.name, href: paths.driveDm(deployment.id), icon: MessageSquare }));
     const items = navigation[root];
-    const active = activeHref([...items, ...teamItems, ...teamSpaces, ...projectSpaces], pathname);
+    const active = activeHref([...items, ...teamItems, ...teamSpaces, ...projectSpaces, ...agentSpaces, ...directSpaces], pathname);
 
     return (
         <div data-slot="drill-layer" className="flex flex-col gap-2">
@@ -76,6 +80,8 @@ export function DrillLayer({ root, pathname, teams, projects, onBack }: {
             {root === "teams" && teamItems.length > 0 ? <NavSection label="팀 설정"><Menu items={teamItems} active={active} /></NavSection> : null}
             {root === "drive" && teamSpaces.length > 0 ? <NavSection label="팀 공간"><Menu items={teamSpaces} active={active} /></NavSection> : null}
             {root === "drive" && projectSpaces.length > 0 ? <NavSection label="프로젝트 공간"><Menu items={projectSpaces} active={active} /></NavSection> : null}
+            {root === "drive" && agentSpaces.length > 0 ? <NavSection label="에이전트 공간"><Menu items={agentSpaces} active={active} /></NavSection> : null}
+            {root === "drive" && directSpaces.length > 0 ? <NavSection label="다이렉트 메시지"><Menu items={directSpaces} active={active} /></NavSection> : null}
         </div>
     );
 }
