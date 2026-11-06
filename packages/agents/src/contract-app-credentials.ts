@@ -75,6 +75,40 @@ export const appCredentialContract = (ready: () => Promise<Store>, A: string, B:
         expect(await store.getAppCredential(A, "sample-todo", "org")).toEqual(marked);
     });
 
+    it("범위가 모자란 연결은 연결됨 그대로 모자란 범위와 막힌 도구를 적고, 막힌 도구를 비워 적으면 그 칸이 없어진다", async () =>
+    {
+        const store = await ready();
+        const noted = await store.saveAppCredential(A, {
+            appId: "sample-todo",
+            holder: "org",
+            status: "connected",
+            scope: "cards.read",
+            missingScope: "cards.write",
+            blockedTools: [{ tool: "export_cards", scope: "cards.write" }, { tool: "purge" }],
+            sealed: SEALED,
+            now: "2026-11-05T01:00:00.000Z",
+        });
+
+        expect(noted).toEqual({
+            tenantId: A,
+            appId: "sample-todo",
+            holder: "org",
+            status: "connected",
+            scope: "cards.read",
+            missingScope: "cards.write",
+            blockedTools: [{ tool: "export_cards", scope: "cards.write" }, { tool: "purge" }],
+            sealed: SEALED,
+            createdAt: "2026-11-05T01:00:00.000Z",
+            updatedAt: "2026-11-05T01:00:00.000Z",
+        });
+        expect(await store.getAppCredential(A, "sample-todo", "org")).toEqual(noted);
+
+        const cleared = await store.saveAppCredential(A, { appId: "sample-todo", holder: "org", status: "connected", scope: "cards.read cards.write", blockedTools: [], sealed: SEALED, now: "2026-11-05T02:00:00.000Z" });
+
+        expect(cleared).not.toHaveProperty("missingScope");
+        expect(cleared).not.toHaveProperty("blockedTools");
+    });
+
     it("자격 증명의 목록은 그 테넌트의 것만 앱 번호 차례로 주고, 지운 줄은 다시 읽히지 않는다", async () =>
     {
         const store = await ready();

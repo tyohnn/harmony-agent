@@ -13,7 +13,7 @@ export type AppCredentialLedger = Pick<Store, "saveAppCredential" | "getAppCrede
  *    조직 공개로 채워 돌려준다.
  *
  * ⚠ 봉인한 글은 풀지 않는다. 장부는 그 글이 무엇인지 모른다.
- * ⚠ 받지 않은 칸은 비운다. 흐름을 마친 뒤 `pending` 을 빼고 적으면 진행 중인 흐름이 지워진다.
+ * ⚠ 받지 않은 칸은 비운다. 흐름을 마친 뒤 `pending` 을 빼고 적으면 진행 중인 흐름이 지워진다. 막힌 도구가 하나도 없으면 칸을 두지 않는다.
  * ⚠ 잠금은 이 장부 안에서만 지킨다. 메모리 장부는 테스트의 것이고, 파일 장부는 한 프로세스만 쓴다고 본다(`file-store.ts`). 잠금마다 앞선 잠금이
  *    풀리기를 기다리는 사슬을 둔다.
  */
@@ -82,6 +82,8 @@ export const memoryAppCredentials = (state: LedgerState, save: () => void): AppC
             ...(credential.resource === undefined ? {} : { resource: credential.resource }),
             ...(credential.scope === undefined ? {} : { scope: credential.scope }),
             ...(credential.requiredScope === undefined ? {} : { requiredScope: credential.requiredScope }),
+            ...(credential.missingScope === undefined ? {} : { missingScope: credential.missingScope }),
+            ...(credential.blockedTools === undefined || credential.blockedTools.length === 0 ? {} : { blockedTools: credential.blockedTools }),
             ...(credential.expiresAt === undefined ? {} : { expiresAt: credential.expiresAt }),
             ...(credential.subject === undefined ? {} : { subject: credential.subject }),
             ...(credential.sealed === undefined ? {} : { sealed: credential.sealed }),
