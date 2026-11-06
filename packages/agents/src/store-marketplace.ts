@@ -6,11 +6,14 @@ import type {
     Connector,
     ConnectorOwner,
     ConnectorScan,
+    EvalCase,
+    EvalRun,
     NewAppBundle,
     NewAppListing,
     NewAppSubmission,
     NewAppVersion,
     NewConnector,
+    NewEvalCase,
     NewPublisher,
     Publisher,
     ReviewEvent,
@@ -91,4 +94,18 @@ export interface MarketplaceStore
     listListings(): Promise<ReadonlyArray<AppListing>>;
     /** 그 목록으로 설치한 조직의 수 */
     countListingInstalls(listingId: string): Promise<number>;
+
+    /**
+     * 평가 케이스를 적는다(7d-4). 묶음의 것이고 번호마다 한 줄이다. 다시 적으면 만든 때는 둔다.
+     */
+    saveEvalCase(evalCase: NewEvalCase): Promise<EvalCase>;
+    /** 묶음의 평가 케이스. 만든 차례다 */
+    listEvalCases(bundleId: string): Promise<ReadonlyArray<EvalCase>>;
+    /** 묶음의 케이스 하나를 지운다. 다른 묶음의 번호면 지우지 않는다 */
+    deleteEvalCase(bundleId: string, id: string): Promise<boolean>;
+    /** 평가 실행을 적는다. 번호마다 한 줄이고 다시 적으면 바꾼다(도는 중 → 끝남) */
+    saveEvalRun(run: EvalRun): Promise<EvalRun>;
+    getEvalRun(id: string): Promise<EvalRun | undefined>;
+    /** 묶음의 평가 실행. 최근에 시작한 것이 앞이다 */
+    listEvalRuns(bundleId: string): Promise<ReadonlyArray<EvalRun>>;
 }
