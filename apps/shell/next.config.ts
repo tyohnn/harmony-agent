@@ -35,6 +35,22 @@ const nextConfig: NextConfig =
     // ⚠ 앱 화면의 출처(`<이름>.sandbox.localhost`)는 창과 같은 서버에 닿는다. 그 출처로 온 요청은 샌드박스 프록시(`/sandbox`) 말고는
     //    토큰 없는 `/sandbox` 로 돌려 404 로 끝낸다. 막지 않으면 화면이 제 출처의 `/api/…` 를 같은 출처 요청으로 불러 창의 세션을 읽는다.
     //    프록시(`proxy.ts`)를 쓰지 않은 까닭은 모든 요청의 몸을 10MB 까지 메모리에 담기 때문이다(첨부 올리기가 그 길을 지난다)
+    // ⚠ 드라이브 문서의 미리 보기 틀(`/drive-preview`)은 출처 없이 선다(`sandbox allow-scripts`, allow-same-origin 이 없다). iframe 의
+    //    sandbox 속성과 함께 두 겹이라, 주소로 바로 열어도 창의 쿠키 · 저장소 · 창구에 닿지 못한다. 나가는 요청(`connect-src`)도 막는다.
+    //    인라인 스크립트는 Next 가 문서에 싣는 RSC 조각 때문에 연다. 개발 서버는 HMR 이 eval · 웹소켓을 쓰므로 sandbox 와 frame-ancestors 만 건다
+    headers: async () => [{
+        source: "/drive-preview",
+        headers: [
+            {
+                key: "Content-Security-Policy",
+                value: process.env.NODE_ENV === "development"
+                    ? "sandbox allow-scripts; frame-ancestors 'self'"
+                    : "sandbox allow-scripts; default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' blob: data:; connect-src 'none'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'",
+            },
+            { key: "X-Content-Type-Options", value: "nosniff" },
+        ],
+    }],
+
     rewrites: async () => ({
         beforeFiles: [{
             source: "/:path((?!sandbox$).*)",

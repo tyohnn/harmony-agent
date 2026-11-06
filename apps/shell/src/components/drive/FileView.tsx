@@ -10,10 +10,12 @@ import { Download, History, Pencil } from "@os-playground/ui/icons";
 
 import { fileHistory, readFile, writeFile, type DriveFile, type FileVersionRow, type SharedMark } from "@/lib/driveApi";
 import { operationLabel } from "@/lib/drive";
+import { previewKindOf } from "@/lib/drivePreview";
 import { paths } from "@/lib/paths";
 import { ago } from "@/lib/format";
 
 import { FileEditor } from "./FileEditor";
+import { FilePreview } from "./FilePreview";
 import { ShareDialog } from "./ShareDialog";
 
 /**
@@ -23,7 +25,8 @@ import { ShareDialog } from "./ShareDialog";
  *    그때는 덮지 않고 최신 판을 다시 불러오며, 사람이 쓰던 글은 버리지 않고 「내 글로 다시 고치기」로 되살린다.
  * ⚠ 내력의 판을 누르면 그 판의 내용을 읽기만 한다. 지난 판을 보는 동안에는 고치지 않는다(어느 판을 기준으로 고치는지 헷갈린다).
  *    지난 판의 내용은 누를 때 한 번 읽는다(바이트는 바이트 저장소에 있어 내력에 싣지 않는다).
- * ⚠ 글이 아닌 파일(그림 · PDF)은 고치지 않는다. 그림은 바이트 창구(`/api/drive/raw`)의 주소로 보이고, 나머지는 「받기」로만 받는다.
+ * ⚠ 글이 아닌 파일(그림 · 문서)은 고치지 않는다. 그림은 바이트 창구(`/api/drive/raw`)의 주소로 보이고, PDF · DOCX · PPTX · XLSX 는
+ *    출처 없는 틀에서 미리 보며(`FilePreview`), 나머지와 그리지 못한 문서는 「받기」로만 받는다.
  * ⚠ 「고치기」는 그 파일의 새 판을 쓸 수 있는 사람에게만 선다(`writable`). 「보기」로 공유받은 파일과 읽기만 하는 공간의 파일이 그렇다.
  * ⚠ 공유받은 파일(`shared`)은 주인 공간의 주소(`space`)로 열고 어느 공간에서 왔는지를 보인다. 공유받은 공간은 다시 공유하지 못하므로 「공유」를 두지 않는다.
  */
@@ -195,9 +198,10 @@ export function FileView({ space, path, shared, onSaved }: { readonly space: Spa
 }
 
 /**
- * 파일의 내용 자리. 글은 그대로, 그림은 바이트 창구의 주소로, 그 밖의 파일은 형식과 크기만 보인다.
+ * 파일의 내용 자리. 글은 그대로, 그림은 바이트 창구의 주소로, 문서(PDF · DOCX · PPTX · XLSX)는 출처 없는 미리 보기 틀로 보이고,
+ * 그 밖의 파일이나 그리지 못한 문서는 형식과 크기만 보인다(머리의 「받기」로 받는다).
  *
- * ⚠ 내용 칸에 상자를 한 겹 더 두지 않는다. 글과 그림은 칸에 바로 선다.
+ * ⚠ 내용 칸에 상자를 한 겹 더 두지 않는다. 글과 그림은 칸에 바로 서고, 미리 보기 틀만 제 바탕을 갖는다.
  */
 function FileBody({ space, path, file, deleted, loading }: {
     readonly space: SpaceScope;
@@ -233,7 +237,19 @@ function FileBody({ space, path, file, deleted, loading }: {
         );
     }
 
-    return <p aria-label="파일 내용" className={note}>미리 볼 수 없는 파일이에요 · {file.mediaType} · {sizeLabel(file.size)}</p>;
+    const unavailable = `미리 볼 수 없는 파일이에요 · ${file.mediaType} · ${sizeLabel(file.size)}`;
+    const kind = previewKindOf(file.mediaType, path);
+
+    if (kind === undefined)
+    {
+        return <p aria-label="파일 내용" className={note}>{unavailable}</p>;
+    }
+
+    return (
+        <div aria-label="파일 내용" className="-mx-4 flex">
+            <FilePreview key={`${path}:${file.version}`} space={space} path={path} version={file.version} kind={kind} fallback={<p className={`${note} px-4`}>{unavailable}</p>} className="h-[70vh] min-h-96" />
+        </div>
+    );
 }
 
 const sizeLabel = (size: number): string =>

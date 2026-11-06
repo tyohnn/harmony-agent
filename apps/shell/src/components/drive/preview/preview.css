@@ -1,0 +1,64 @@
+/*
+ * 미리 보기 틀 안에서만 읽히는 모양. pdf.js 의 글 층(`pdf_viewer.css` 의 `.textLayer` 에서 쓰는 몫만 옮겼다)과 docx-preview 의 바탕.
+ */
+.pdf-page {
+    position: relative;
+    background: #ffffff;
+    box-shadow: 0 1px 3px rgb(0 0 0 / 0.3);
+}
+
+.pdf-page canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+.pdf-page .textLayer {
+    position: absolute;
+    inset: 0;
+    overflow: clip;
+    line-height: 1;
+    text-align: initial;
+    transform-origin: 0 0;
+    --min-font-size: 1;
+    --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size));
+    --min-font-size-inv: calc(1 / var(--min-font-size));
+}
+
+.pdf-page .textLayer :is(span, br) {
+    position: absolute;
+    color: transparent;
+    white-space: pre;
+    cursor: text;
+    transform-origin: 0% 0%;
+}
+
+.pdf-page .textLayer > :not(.markedContent),
+.pdf-page .textLayer .markedContent span:not(.markedContent) {
+    --font-height: 0;
+    --scale-x: 1;
+    --rotate: 0deg;
+    font-size: calc(var(--text-scale-factor) * var(--font-height));
+    transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv));
+}
+
+.pdf-page .textLayer .markedContent {
+    display: contents;
+}
+
+.pdf-page .textLayer ::selection {
+    background: rgb(0 100 255 / 0.25);
+}
+
+.docx-host .docx-wrapper {
+    background: transparent;
+    padding: 16px;
+}
+
+/* ⚠ 틀의 문서는 어두운 테마라, 쪽의 바탕과 글자색을 문서의 기본(흰 종이 · 검은 글)으로 다시 건다 */
+.docx-host section.docx {
+    color-scheme: light;
+    background: #ffffff;
+    color: #000000;
+    box-shadow: 0 1px 3px rgb(0 0 0 / 0.3);
+}
