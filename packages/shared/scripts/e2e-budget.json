@@ -1,0 +1,104 @@
+{
+    "apps/console/e2e/developer.spec.ts": {
+        "tests": 4
+    },
+    "apps/shell/e2e/agents.spec.ts": {
+        "tests": 3
+    },
+    "apps/shell/e2e/app-events.spec.ts": {
+        "tests": 1
+    },
+    "apps/shell/e2e/app-oauth.spec.ts": {
+        "tests": 4
+    },
+    "apps/shell/e2e/app-permissions.spec.ts": {
+        "tests": 1
+    },
+    "apps/shell/e2e/apps.spec.ts": {
+        "tests": 1
+    },
+    "apps/shell/e2e/channel-access.spec.ts": {
+        "tests": 1
+    },
+    "apps/shell/e2e/channel-purpose.spec.ts": {
+        "tests": 1
+    },
+    "apps/shell/e2e/channel-relay.spec.ts": {
+        "tests": 1
+    },
+    "apps/shell/e2e/channel-session.spec.ts": {
+        "tests": 1
+    },
+    "apps/shell/e2e/chatgpt-extensions.spec.ts": {
+        "tests": 4
+    },
+    "apps/shell/e2e/composer.spec.ts": {
+        "tests": 5
+    },
+    "apps/shell/e2e/coordinator-archive.spec.ts": {
+        "tests": 1
+    },
+    "apps/shell/e2e/cron.spec.ts": {
+        "tests": 1
+    },
+    "apps/shell/e2e/drive-links.spec.ts": {
+        "tests": 5
+    },
+    "apps/shell/e2e/drive-share.spec.ts": {
+        "tests": 1
+    },
+    "apps/shell/e2e/drive-spaces.spec.ts": {
+        "tests": 1
+    },
+    "apps/shell/e2e/drive.spec.ts": {
+        "tests": 4
+    },
+    "apps/shell/e2e/environments.spec.ts": {
+        "tests": 4
+    },
+    "apps/shell/e2e/inbox-report.spec.ts": {
+        "tests": 1
+    },
+    "apps/shell/e2e/memory-tab.spec.ts": {
+        "tests": 1
+    },
+    "apps/shell/e2e/org-membership.spec.ts": {
+        "tests": 1
+    },
+    "apps/shell/e2e/orgs.spec.ts": {
+        "tests": 4
+    },
+    "apps/shell/e2e/panels.spec.ts": {
+        "tests": 5
+    },
+    "apps/shell/e2e/projects.spec.ts": {
+        "tests": 2
+    },
+    "apps/shell/e2e/recorded.spec.ts": {
+        "tests": 7
+    },
+    "apps/shell/e2e/session.spec.ts": {
+        "tests": 5
+    },
+    "apps/shell/e2e/smoke.spec.ts": {
+        "tests": 6
+    },
+    "apps/shell/e2e/store.spec.ts": {
+        "tests": 3
+    },
+    "apps/shell/e2e/teams.spec.ts": {
+        "tests": 1
+    },
+    "apps/shell/e2e/templates.spec.ts": {
+        "tests": 1
+    },
+    "apps/shell/e2e/wake.spec.ts": {
+        "tests": 1
+    },
+    "apps/shell/e2e/widening.spec.ts": {
+        "tests": 1
+    },
+    "apps/shell/e2e/widgets.spec.ts": {
+        "tests": 4
+    }
+}
