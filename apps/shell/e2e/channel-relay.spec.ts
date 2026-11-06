@@ -64,7 +64,7 @@ test.describe("말 전하기", () =>
         await expect(thread.getByText("팀장에게 전했어요")).toBeVisible();
 
         // 그 말이 팀장의 채널 세션을 열어 채널 머리에 「팀 코디네이터」가 서고, 누르면 그 세션으로 간다
-        await page.getByRole("link", { name: "팀 코디네이터 세션 열기", exact: true }).click();
+        await page.getByRole("button", { name: "팀 코디네이터 세션 열기", exact: true }).click();
         await expect(page).toHaveURL(/\/sessions\/[0-9a-f-]{36}$/);
 
         const daySession = page.url().split("/").at(-1) ?? "";

@@ -162,7 +162,7 @@ test.describe("팀 템플릿", () =>
         await page.goto(templateUrl);
 
         // 넣기: 조직 → 채울 칸 → 승인자 → 계획 보기
-        await page.getByRole("link", { name: "넣기" }).click();
+        await page.getByRole("button", { name: "넣기" }).click();
         await expect(page).toHaveURL(new RegExp(`${templateUrl}/inject$`));
         await expect(page.getByRole("heading", { level: 1, name: "템플릿 넣기" })).toBeVisible();
         await expect(page.getByRole("combobox", { name: "넣을 조직" }).locator("option:checked")).toHaveText("Playground");

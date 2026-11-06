@@ -54,7 +54,7 @@ test.describe("코디네이터의 채널 세션", () =>
 
         // 아직 채널 세션이 없어 채널 머리에 「팀 코디네이터」가 서지 않는다
         await page.goto(`/teams/${team.id}`);
-        await expect(page.locator('[data-slot="channel-header"]').getByRole("link", { name: "팀 코디네이터 세션 열기", exact: true })).toHaveCount(0);
+        await expect(page.locator('[data-slot="channel-header"]').getByRole("button", { name: "팀 코디네이터 세션 열기", exact: true })).toHaveCount(0);
 
         // 멘션 없이 남긴 말은 그 메시지 아래 스레드 세션을 열지 않고 팀장의 채널 세션이 받는다. 팀장의 답은 그 스레드에 팀장의 말로 선다
         await page.getByRole("textbox", { name: "메시지" }).fill(ASK);
@@ -66,7 +66,7 @@ test.describe("코디네이터의 채널 세션", () =>
         await expect(thread.getByRole("group", { name: "답하는 에이전트" }).getByRole("button", { name: new RegExp(`팀장 ${stamp}`) })).toBeVisible();
         await expect(lines.locator('li[data-role="human"]')).toContainText(ASK);
         await expect(lines.locator('li[data-role="coordinator"]')).toContainText("가을 캠핑 인스타그램 광고 카피");
-        await expect(page.locator('[data-slot="channel-header"]').getByRole("link", { name: "팀 코디네이터 세션 열기", exact: true })).toBeVisible();
+        await expect(page.locator('[data-slot="channel-header"]').getByRole("button", { name: "팀 코디네이터 세션 열기", exact: true })).toBeVisible();
 
         // 팀원을 멘션하면 그 스레드 세션이 열리고, 팀원이 thread_done 을 부르면 「완료했어요: …」와 끝난 한 줄이 선다
         await page.getByRole("textbox", { name: "메시지" }).fill(`@카피 ${stamp} ${BRIEF}`);
@@ -92,7 +92,7 @@ test.describe("코디네이터의 채널 세션", () =>
         await expect(thread.locator('[data-slot="thread-done"]')).toHaveText(`완료 · ${ME.name} 님`);
 
         // 채널 머리의 「팀 코디네이터」는 채널 세션 하나로 간다. 사람이 남긴 말은 남긴 사람을 달고, 스레드가 끝났다는 알림과 그 알림으로 깨운 차례가 선다
-        await page.locator('[data-slot="channel-header"]').getByRole("link", { name: "팀 코디네이터 세션 열기", exact: true }).click();
+        await page.locator('[data-slot="channel-header"]').getByRole("button", { name: "팀 코디네이터 세션 열기", exact: true }).click();
         await expect(page).toHaveURL(/\/sessions\/[0-9a-f-]{36}$/);
 
         const channelSession = page.url().split("/").at(-1) ?? "";
