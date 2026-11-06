@@ -62,11 +62,22 @@ const diskPath = (root: string, file: string): string | undefined =>
     return file.includes("\\") || parts.some((part) => part === "" || part === "." || part === "..") ? undefined : join(root, ...parts);
 };
 
-/** 그 폴더가 드라이브 안에 풀리는가. 중간 폴더가 링크로 밖을 가리키면 아니다 */
+/**
+ * 그 폴더가 드라이브 안에 풀리는가. 아직 없는 폴더면 있는 가장 가까운 윗 폴더로 잰다. 중간 폴더가 링크로 밖을 가리키면 아니다.
+ *
+ * ⚠ 폴더를 만들기 전에 잰다. `mkdirSync` 는 윗 폴더의 링크를 따라가므로, 만든 뒤에 재면 드라이브 밖에 빈 폴더가 이미 선 뒤다.
+ */
 const insideRoot = (root: string, folder: string): boolean =>
 {
     const base = realpathSync(root);
-    const real = realpathSync(folder);
+    let probe = folder;
+
+    while (!existsSync(probe) && dirname(probe) !== probe)
+    {
+        probe = dirname(probe);
+    }
+
+    const real = realpathSync(probe);
 
     return real === base || real.startsWith(`${base}${sep}`);
 };
@@ -157,12 +168,12 @@ const isFileAt = (path: string): boolean | undefined =>
 /** 받은 바이트를 디스크에 둔다. 그 자리의 링크는 지우고 쓰고, 폴더가 드라이브 밖으로 풀리면 쓰지 않는다 */
 const place = (root: string, path: string, bytes: Uint8Array): boolean =>
 {
-    mkdirSync(dirname(path), { recursive: true });
-
     if (!insideRoot(root, dirname(path)))
     {
         return false;
     }
+
+    mkdirSync(dirname(path), { recursive: true });
 
     // ⚠ 그 자리에 링크가 있으면 따라가지 않고 링크를 지운다(끊긴 링크는 existsSync 가 못 본다)
     if (isFileAt(path) !== undefined)

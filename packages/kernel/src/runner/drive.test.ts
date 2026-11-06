@@ -127,9 +127,10 @@ describe("차례 앞에 받기", () =>
         symlinkSync(join(outside, "secret.txt"), join(drive.root, "project", "a.md"));
         symlinkSync(outside, join(drive.root, "team"));
 
-        await pullDrive(drive, async () => pull([{ file: "project/a.md", version: 1, source: data("a") }, { file: "team/secret.txt", version: 1, source: data("덮기") }]));
+        await pullDrive(drive, async () => pull([{ file: "project/a.md", version: 1, source: data("a") }, { file: "team/secret.txt", version: 1, source: data("덮기") }, { file: "team/새/b.md", version: 1, source: data("b") }]));
 
         expect(readFileSync(join(outside, "secret.txt"), "utf8")).toBe("비밀");
+        expect(existsSync(join(outside, "새"))).toBe(false);
         expect(readFileSync(join(drive.root, "project", "a.md"), "utf8")).toBe("a");
     });
 });
