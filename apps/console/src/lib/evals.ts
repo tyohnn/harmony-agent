@@ -51,7 +51,7 @@ export const EvalSetView = Schema.Struct({
 
 export type EvalSetView = typeof EvalSetView.Type;
 
-export const KIND_LABEL: Readonly<Record<EvalCaseView["kind"], string>> = { positive: "도구를 불러야 할 말", negative: "도구를 부르지 말아야 할 말" };
+export const KIND_LABEL: Readonly<Record<EvalCaseView["kind"], string>> = { positive: "트리거 발화", negative: "트리거 무시 발화" };
 
 export const SOURCE_LABEL: Readonly<Record<EvalCaseView["source"], string>> = { review: "제출", message: "대화", manual: "직접" };
 
