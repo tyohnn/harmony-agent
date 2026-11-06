@@ -8,7 +8,7 @@
 
 | 파일 | 맡는 것 |
 |---|---|
-| `manifest.ts` | 매니페스트의 칸과 읽기, 앱 번호의 규칙(`validAppId`), 앱이 청하는 권한(`conversation.read` · `memory.read` · `memory.write` · `drive.read` · `drive.write` · `notify` · `schedule` · `agent.wake`), 인가 서버에 미리 등록한 클라이언트 번호(`oauth.clientId`), 에이전트의 계정을 받는지(`agents`: 등록 범위 · 권한 화면의 주소) |
+| `manifest.ts` | 매니페스트의 칸과 읽기, 앱 번호의 규칙(`validAppId`), 앱이 청하는 권한(`conversation.read` · `memory.read` · `memory.write` · `drive.read` · `drive.write` · `notify` · `schedule` · `agent.wake` · `drive.open`), 열 수 있는 링크(`opens`: 패턴과 도구, 2026-11-06), 인가 서버에 미리 등록한 클라이언트 번호(`oauth.clientId`), 에이전트의 계정을 받는지(`agents`: 등록 범위 · 권한 화면의 주소) |
 | `consent.ts` | 설치할 때의 동의(9단계): 동의의 모양(`AppGrant`), 앱이 가진 권한 = 청한 것 ∩ 동의한 것(`effectivePermissions`, 동의 기록이 없으면 `conversation.read` · `agent.wake` 만), 동의 화면의 줄(`consentItems`)과 권한의 해요체 이름 · 설명, **어느 권한이 어느 API 를 허용하는지(`permissionFor` · `judgeApi`)** · 7d-3 의 「개발자에게 대화 공유」(`shareConversations`) |
 | `app-api.ts` | 앱 API 의 요청 읽기(메모리 쓰기 · 드라이브 쓰기 · 알림 · 다시 깨우기), 메모리의 앱 폴더(`appMemoryPath`), 다시 깨우기의 모양(`AppWake`)과 그것을 깨우기의 사건으로 옮기기(`appWakeEvent`) |
 | `audit.ts` | 앱이 한 일 한 줄(`AppCall`)과 그 결과(허용 · 거절 · 실패) |
@@ -29,6 +29,7 @@
 | `openai-tools.ts` | ChatGPT 의 도구 칸: 도구의 `securitySchemes`(`securitySchemesOf` · `toolAccess`: 열림 · 연결부터 · 단계 올리기, 도구 이름을 주면 막힌 도구도 단계 올리기) · 오류 결과의 `mcp/www_authenticate`(`resultChallenge`) · 화면 번호(`withWidgetSession`) · 연결한 계정(`profileToolOf` · `readProfile`) · 호출의 힌트(`callHints` · `userLocationOf`, 좌표 없이 시간대와 나라만) |
 | `external-link.ts` | 화면이 여는 바깥 링크(`externalLink`): `openai/widgetCSP.redirect_domains` 에 든 곳만 바로 열고 `redirectUrl` 을 붙인다. 그 밖은 사람에게 묻는다 |
 | `installation.ts` | 조직이 설치한 앱 한 줄(`AppInstallation`, 장부의 표)과 장부로 옮기기 전의 파일(`{ apps: [...] }`)을 읽는 규칙(`legacyAppsOf`) · 설치의 출처(`InstallationSource`: 커넥터 · 스토어의 목록 · 써 보는 판, 없으면 사설 앱, 7c) |
+| `link.ts` | 드라이브의 링크(2026-11-06): 링크 파일의 모양과 읽기(`readLink` · `checkLink`: `{ url, title? }`, http · https 만, 아이디 · 비밀번호 거절) · 형식(`LINK_MEDIA_TYPE`) · 새 파일 이름(`linkFileName`) · 「항상 이 앱으로 열기」의 열쇠(`linkPreferenceKey`: 호스트) · `opens` 의 패턴(`validOpenPattern` · `matchesOpenPattern`: 호스트 맨 앞 `*.` 과 경로의 `*` 만) · 열 수 있는 앱(`linkOpenersFor`: `drive.open` 을 가진 앱의 첫 맞는 줄)과 고르기(`chooseOpener`) |
 | `connector.ts` | 커넥터 등록부(7c-1): 정준 주소(`connectorKey`) · 주소 틀 채우기(`fillUrl`, origin 을 벗어나지 못한다) · 스캔 읽기(`scannedTool` · `authOfStatus`) · 도구 검사(`toolIssues`: 제목과 세 힌트) · 도메인 도전(`challengeUrl` · `challengeMatches`) · 커넥터 → 매니페스트(`connectorManifest`, 스킬 없는 앱) · 연결 방식(`connectMethods`) · 운영 커넥터의 비밀 환경 변수 이름 · 개발자의 등록 읽기 |
 | `connector-catalog.ts` | 운영이 미리 넣는 기본 커넥터 카탈로그(`CONNECTOR_CATALOG`, 문서로 확인한 공개 MCP 서버, 로고는 svgl 에서 받은 창의 `/connector-logos/` 경로)와 그 줄을 커넥터로 옮기기(`catalogConnector`) |
 | `publisher.ts` | 개발자 프로필(사람 하나에 하나)의 모양과 칸 읽기(`readPublisher`) |
