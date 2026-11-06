@@ -6,48 +6,36 @@
 // | `GET /.well-known/oauth-protected-resource/secure/mcp` | 보호 자원 메타데이터(RFC 9728). 인가 서버는 `/oauth` 하나다 |
 // | `GET /.well-known/oauth-authorization-server/oauth` | 인가 서버 메타데이터(RFC 8414). issuer 에 경로가 있어 경로를 끼운 주소에 선다 |
 // | `GET` · `POST /oauth/authorize` | 동의 화면과 그 답. 허용하면 code · state · iss 를 실어 콜백으로 넘긴다(RFC 9207) |
-// | `POST /oauth/token` | 인가 코드(PKCE S256 · redirect_uri · resource 를 견준다)와 갱신(갱신 토큰을 돌려 새로 준다), 채널의 신원 증서(JWT bearer, RFC 7523) |
-// | `POST /oauth/register` | 동적 등록(RFC 7591). 공개 클라이언트만 받는다 |
+// | `POST /oauth/token` | 인가 코드(PKCE S256 · redirect_uri · resource 를 견준다)와 갱신(갱신 토큰을 돌려 새로 준다), 에이전트의 `client_credentials`(`agents.mjs`) |
+// | `POST /oauth/register` | 동적 등록(RFC 7591). 공개 클라이언트만 받는다. 소유자의 토큰을 실으면 에이전트 등록이다(`agents.mjs`) |
+// | `DELETE /oauth/register/<번호>` · `GET` · `POST /secure/agents` | 에이전트 등록 지우기(RFC 7592)와 에이전트의 권한 화면(`agents.mjs`) |
 // | `POST /oauth/revoke` | 철회(RFC 7009) |
 // | `POST /oauth/test/expire` · `POST /oauth/test/revoke` · `GET /oauth/test/stats` | 시험의 손잡이: 접근 토큰을 끝내기, 모두 철회하기, 토큰으로 부른 도구의 수 |
 //
 // ⚠ 범위는 `cards.read`(보기 · 화면 · 대화 읽기)와 `cards.write`(만들기 · 끝내기)다. 401 의 도전이 둘 다 청하고, 쓰는 도구를 `cards.read`
 //    만 가진 토큰으로 부르면 403 `insufficient_scope` 로 답한다.
 // ⚠ 토큰과 코드와 클라이언트는 이 프로세스의 메모리에만 있다. 서버가 다시 뜨면 모두 사라져 창은 「다시 연결」을 보게 된다.
-// ⚠ **채널의 신원**(`docs/decisions/2026-11-05-앱의-자격-증명은-청중을-따르고-에이전트는-로그인-대신-신원을-제시한다.md`): 믿는 창의 주소를
-//    `SAMPLE_APP_TRUSTED_ISSUERS`(쉼표로 여럿)에 적으면, 그 창이 `<창>/oauth/jwks.json` 의 열쇠로 서명한 증서를 받아 짧은 토큰(갱신 토큰 없음)을 준다.
-//    서명 · 발급자 · 받는 이(이 토큰 끝점) · 끝나는 때 · 한 번 쓰는 번호를 확인하고, 증서의 구성원(`os:audience`)과 맺지 않은 사람의 수(`os:unlinked`)를
-//    토큰에 묶는다. 실제 앱은 요청마다 그 구성원 모두가 볼 수 있는 행만 돌려준다. 이 본보기는 카드에 주인이 없어 거르지 않고 `/oauth/test/stats` 에 남기기만 한다.
+// ⚠ **에이전트의 계정**(`agents.mjs`, `docs/decisions/2026-11-06-에이전트는-소유자가-앱에-등록한-제-계정으로-들어간다.md`): `agents.write` 를 담은
+//    사람의 토큰으로 에이전트를 등록하고, 에이전트는 등록한 공개 열쇠로 서명한 증서로 토큰을 받는다. 그 토큰의 범위는 권한 화면에서 정한 것이다.
 // ⚠ **OpenID Connect**: `openid` 를 청하면 동의 화면의 「사용자」를 `sub` 로 실은 ID 토큰을 준다. 서명하지 않는다(시험용). 창은 토큰 끝점에서 바로 받은
 //    ID 토큰의 iss · aud · exp 만 본다.
 // ⚠ **섞인 인증의 자리**(`/mixed/mcp`, ChatGPT 의 `securitySchemes`): 같은 인가 서버가 그 자원의 토큰도 준다. 그 자리는 토큰 없이도 열리고, 실린
 //    토큰이 틀리면 401 이다(`mixedGuard`). 도구마다의 판정은 `chatgpt.mjs` 가 `grantOf` 로 토큰을 찾아 한다.
 // ⚠ 실제 인가 서버는 사람을 로그인시키고, 동의 화면에 클라이언트의 이름과 콜백의 호스트를 보이며, CIMD 를 가져올 때 사설 주소를 막는다.
 //    여기서는 로그인이 없고 CIMD 문서를 어느 주소에서든 가져온다(시험용이라서다).
-import { createHash, createPublicKey, randomBytes, verify } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
+
+import { AGENT_SCOPE, createAgentDesk } from "./agents.mjs";
 
 const WRITE_TOOLS = new Set(["add_card", "complete_card"]);
 const SCOPES = ["cards.read", "cards.write"];
 const CODE_TTL_MS = 60_000;
-const JWT_BEARER = "urn:ietf:params:oauth:grant-type:jwt-bearer";
 
 const html = (text) => String(text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 const token = (prefix) => `${prefix}_${randomBytes(18).toString("base64url")}`;
 
-const partOf = (part) =>
-{
-    try
-    {
-        return JSON.parse(Buffer.from(part ?? "", "base64url").toString("utf8"));
-    }
-    catch
-    {
-        return undefined;
-    }
-};
-
-export const createOAuth = ({ origin, tokenTtlSec, trustedIssuers = [] }) =>
+export const createOAuth = ({ origin, tokenTtlSec }) =>
 {
     const issuer = `${origin}/oauth`;
     const resource = `${origin}/secure/mcp`;
@@ -58,8 +46,8 @@ export const createOAuth = ({ origin, tokenTtlSec, trustedIssuers = [] }) =>
     const codes = new Map();
     const access = new Map();
     const refresh = new Map();
-    const stats = { authorized: {}, rejected: 0, refreshed: 0, revoked: 0, assertions: [] };
-    const usedJti = new Set();
+    const stats = { authorized: {}, rejected: 0, refreshed: 0, revoked: 0 };
+    const desk = createAgentDesk({ issuer });
 
     const challenge = () => `Bearer resource_metadata="${metadataUrl}", scope="${SCOPES.join(" ")}"`;
 
@@ -97,32 +85,6 @@ export const createOAuth = ({ origin, tokenTtlSec, trustedIssuers = [] }) =>
         return { access_token: accessToken, token_type: "Bearer", expires_in: tokenTtlSec, refresh_token: refreshToken, scope: grant.scope, ...openid };
     };
 
-    /** 채널의 신원 증서를 확인한다. 믿는 발급자의 JWKS 열쇠로 서명을 보고, 받는 이 · 끝나는 때 · 한 번 쓰는 번호를 본다. 지나면 그 칸들이다 */
-    const asserted = async (assertion) =>
-    {
-        const [head, body, signature] = String(assertion ?? "").split(".");
-        const header = partOf(head);
-        const claims = partOf(body);
-
-        if (header?.alg !== "ES256" || claims === undefined || !trustedIssuers.includes(claims.iss) || claims.aud !== `${issuer}/token` || typeof claims.exp !== "number" || claims.exp * 1000 <= Date.now() || typeof claims.jti !== "string" || usedJti.has(claims.jti))
-        {
-            return undefined;
-        }
-
-        const jwks = await fetch(`${claims.iss}/oauth/jwks.json`).then((response) => (response.ok ? response.json() : undefined)).catch(() => undefined);
-        const jwk = jwks?.keys?.find((key) => key.kid === header.kid);
-        const signed = jwk !== undefined && verify("sha256", Buffer.from(`${head}.${body}`), { key: createPublicKey({ key: jwk, format: "jwk" }), dsaEncoding: "ieee-p1363" }, Buffer.from(signature ?? "", "base64url"));
-
-        if (!signed)
-        {
-            return undefined;
-        }
-
-        usedJti.add(claims.jti);
-
-        return claims;
-    };
-
     const authorizeQuery = async (params) =>
     {
         const client = await clientOf(params.get("client_id") ?? "");
@@ -143,7 +105,7 @@ export const createOAuth = ({ origin, tokenTtlSec, trustedIssuers = [] }) =>
         return `<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>할 일 카드 연결</title>
 <style>body{font-family:system-ui,sans-serif;max-width:28rem;margin:4rem auto;padding:0 1rem;color:#222}button{font-size:1rem;padding:.5rem 1rem;margin-right:.5rem}</style></head>
 <body><h1>할 일 카드에 연결할까요?</h1>
-<p>${html(client.name)}이 카드를 ${scopes.includes("cards.write") ? "보고 만들" : "볼"} 수 있게 돼요.</p>
+<p>${html(client.name)}이 카드를 ${scopes.includes("cards.write") ? "보고 만들" : "볼"} 수 있게 돼요.${(params.get("scope") ?? "").split(" ").includes(AGENT_SCOPE) ? " 이 공간에 에이전트를 들일 수도 있어요. 에이전트의 권한은 이 앱에서 정해요." : ""}</p>
 <p>돌아갈 곳: ${html(new URL(params.get("redirect_uri")).host)}</p>
 <form method="post" action="/oauth/authorize">${hidden}${(params.get("scope") ?? "").split(" ").includes("openid") ? '<p><label>사용자 <input name="user" value="user-1"></label></p>' : ""}<button name="decision" value="allow">허용</button><button name="decision" value="deny">거절</button></form>
 </body></html>`;
@@ -155,32 +117,29 @@ export const createOAuth = ({ origin, tokenTtlSec, trustedIssuers = [] }) =>
         token_endpoint: `${issuer}/token`,
         registration_endpoint: `${issuer}/register`,
         revocation_endpoint: `${issuer}/revoke`,
-        scopes_supported: [...SCOPES, "offline_access", "openid"],
+        scopes_supported: [...SCOPES, "offline_access", "openid", AGENT_SCOPE],
         response_types_supported: ["code"],
-        grant_types_supported: ["authorization_code", "refresh_token", ...(trustedIssuers.length === 0 ? [] : [JWT_BEARER])],
+        grant_types_supported: ["authorization_code", "refresh_token", "client_credentials"],
         code_challenge_methods_supported: ["S256"],
-        token_endpoint_auth_methods_supported: ["none"],
+        token_endpoint_auth_methods_supported: ["none", "private_key_jwt"],
+        token_endpoint_auth_signing_alg_values_supported: ["ES256"],
         client_id_metadata_document_supported: true,
         authorization_response_iss_parameter_supported: true,
     });
 
     const tokenGrant = async (form) =>
     {
-        if (form.get("grant_type") === JWT_BEARER)
+        if (form.get("grant_type") === "client_credentials")
         {
-            const claims = await asserted(form.get("assertion"));
+            const agent = await desk.authenticate(form);
 
-            if (claims === undefined || form.get("resource") !== resource)
+            if (agent === undefined || form.get("resource") !== resource)
             {
-                return { status: 400, body: { error: "invalid_grant" } };
+                return { status: 401, body: { error: "invalid_client" } };
             }
 
-            const audience = Array.isArray(claims["os:audience"]) ? claims["os:audience"].filter((item) => typeof item === "string") : [];
-            const scope = typeof claims.scope === "string" ? claims.scope.split(" ").filter((name) => SCOPES.includes(name)).join(" ") : "cards.read";
-
-            stats.assertions.push({ sub: claims.sub, act: claims.act?.sub, channel: claims["os:channel"], audience, unlinked: claims["os:unlinked"] ?? 0 });
-
-            const { refresh_token: _none, ...issued } = issue({ clientId: claims.iss, scope, resource, audience, unlinked: claims["os:unlinked"] ?? 0 });
+            // ⚠ 에이전트의 토큰은 갱신 토큰 없이 준다. 끝나면 다시 서명해 받는다
+            const { refresh_token: _none, ...issued } = issue({ clientId: agent.clientId, scope: desk.scopeOf(agent), resource, subject: agent.clientId, agent: true });
 
             return { status: 200, body: issued };
         }
@@ -235,6 +194,12 @@ export const createOAuth = ({ origin, tokenTtlSec, trustedIssuers = [] }) =>
         }
 
         const tool = body?.method === "tools/call" ? String(body.params?.name ?? "") : undefined;
+
+        // ⚠ 에이전트는 이 앱이 권한 화면에서 준 만큼만 부른다. 아무 권한도 받지 못한 에이전트는 카드를 보지도 못한다
+        if (tool !== undefined && grant.agent === true && !grant.scope.split(" ").includes("cards.read"))
+        {
+            return { status: 403, headers: { "www-authenticate": `Bearer error="insufficient_scope", scope="cards.read", resource_metadata="${metadataUrl}"` }, body: { error: "insufficient_scope" } };
+        }
 
         if (tool !== undefined && WRITE_TOOLS.has(tool) && !grant.scope.split(" ").includes("cards.write"))
         {
@@ -320,7 +285,7 @@ export const createOAuth = ({ origin, tokenTtlSec, trustedIssuers = [] }) =>
             if (form.get("decision") === "allow")
             {
                 const code = token("code");
-                const scope = (form.get("scope") ?? "").split(" ").filter((name) => SCOPES.includes(name) || name === "offline_access" || name === "openid").join(" ");
+                const scope = (form.get("scope") ?? "").split(" ").filter((name) => SCOPES.includes(name) || name === "offline_access" || name === "openid" || name === AGENT_SCOPE).join(" ");
                 const subject = scope.split(" ").includes("openid") ? (form.get("user") ?? "").trim() || "user-1" : undefined;
 
                 codes.set(code, { clientId: form.get("client_id"), redirectUri: form.get("redirect_uri"), challenge: form.get("code_challenge"), resource: form.get("resource") ?? "", scope, subject, expiresAt: Date.now() + CODE_TTL_MS });
@@ -337,6 +302,34 @@ export const createOAuth = ({ origin, tokenTtlSec, trustedIssuers = [] }) =>
         if (path === "/oauth/token" && request.method === "POST")
         {
             return await tokenGrant(new URLSearchParams(await readText()));
+        }
+
+        if (path === "/oauth/register" && request.method === "POST" && request.headers.authorization !== undefined)
+        {
+            const presented = access.get(request.headers.authorization.replace(/^Bearer /, ""));
+            // ⚠ 누가 등록하는지는 토큰의 범위(`agents.write`)로만 판정한다. 사람이든 그 범위를 받은 에이전트든 같다
+            const owner = presented !== undefined && presented.expiresAt > Date.now() && presented.resource === resource ? presented : undefined;
+
+            return desk.register(owner, JSON.parse((await readText()) || "{}"));
+        }
+
+        if (path.startsWith("/oauth/register/") && request.method === "DELETE")
+        {
+            return desk.remove(path.slice("/oauth/register/".length), request.headers.authorization);
+        }
+
+        if (path === "/secure/agents" && request.method === "GET")
+        {
+            return { status: 200, html: desk.page() };
+        }
+
+        if (path === "/secure/agents" && request.method === "POST")
+        {
+            const form = new URLSearchParams(await readText());
+
+            desk.setPermission(form.get("clientId") ?? "", form.get("permission") ?? "");
+
+            return { status: 303, headers: { location: "/secure/agents" } };
         }
 
         if (path === "/oauth/register" && request.method === "POST")
@@ -389,7 +382,7 @@ export const createOAuth = ({ origin, tokenTtlSec, trustedIssuers = [] }) =>
 
         if (path === "/oauth/test/stats" && request.method === "GET")
         {
-            return { status: 200, body: { ...stats, tokens: access.size } };
+            return { status: 200, body: { ...stats, tokens: access.size, agents: desk.list(), agentDesk: desk.stats } };
         }
 
         return undefined;
