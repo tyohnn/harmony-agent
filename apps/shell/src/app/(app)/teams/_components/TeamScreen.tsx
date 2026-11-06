@@ -18,10 +18,10 @@ import { MembersTab } from "./MembersTab";
 import { OpenProjectDialog } from "./OpenProjectDialog";
 
 /**
- * 팀 채널. 팀마다 하나이고 공개면 #, 비공개면 🔒 다(12b). 코디네이터는 팀장 에이전트이고, 아무도 부르지 않은 말은 팀장이 스레드로 받는다.
+ * 팀 채널. 팀마다 하나이고 공개면 #, 비공개면 🔒 다(12b). 코디네이터는 팀 코디네이터 에이전트이고, 아무도 부르지 않은 말은 팀 코디네이터가 스레드로 받는다.
  *
  * ⚠ 본문 사이에 팀의 일(팀을 만든 때 · 팀원이 들어온 때 · 프로젝트를 연 때)이 시스템 줄로 선다.
- * ⚠ 팀원은 머리의 사람 수를 눌러 연 창에서 더하고 빼고 팀장을 정한다(Slack 의 채널 멤버 창). 팀 설정 화면에서도 같다.
+ * ⚠ 팀원은 머리의 사람 수를 눌러 연 창에서 더하고 빼고 팀 코디네이터를 정한다(Slack 의 채널 멤버 창). 팀 설정 화면에서도 같다.
  */
 const systemLines = (detail: TeamDetail): ReadonlyArray<ChannelItem> => [
     { kind: "system", id: "created", at: detail.team.createdAt, body: "팀을 만들었어요." },
@@ -83,7 +83,7 @@ export function TeamScreen({ params }: { readonly params: Promise<{ id: string }
                     <section aria-label="채널의 시작" className="flex flex-col gap-2 px-5 pt-8 pb-2">
                         <h2 className="flex items-center gap-2 text-[length:var(--ui-text-2xl)] font-semibold">{feed.visibility === "private" ? <Lock className="size-6 text-muted-foreground" aria-label="비공개" /> : <Hash className="size-6 text-muted-foreground" aria-hidden />}{feed.name}</h2>
                         <p className="text-muted-foreground">
-                            {feed.coordinator === undefined ? "팀장을 정하면 아무도 부르지 않은 말을 팀장이 받아요." : `아무도 부르지 않은 말은 팀장(${feed.coordinator.name})에게 가요. 다른 팀원은 @로 불러요.`}
+                            {feed.coordinator === undefined ? "팀 코디네이터를 정하면 아무도 부르지 않은 말을 팀 코디네이터가 받아요." : `아무도 부르지 않은 말은 팀 코디네이터(${feed.coordinator.name})에게 가요. 다른 팀원은 @로 불러요.`}
                         </p>
                         <div className="flex gap-2 pt-1">
                             <Button variant="outline" size="sm" disabled={detail === null} onClick={() => setMembers(true)}><UserPlus data-icon="inline-start" aria-hidden />팀원 더하기</Button>

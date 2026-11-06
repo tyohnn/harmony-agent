@@ -90,5 +90,5 @@ export const replyInThread = (messageId: string, text: string, options?: TurnOpt
 
 const Completed = Schema.Struct({ at: Schema.String, result: Schema.String });
 
-/** 스레드를 끝낸다(사람의 「완료」). 팀장 · 진행 담당에게 알림이 간다 */
+/** 스레드를 끝낸다(사람의 「완료」). 팀 코디네이터 · 코디네이터에게 알림이 간다 */
 export const completeThread = (messageId: string): Promise<Sent<typeof Completed.Type>> => send(Completed, paths.threadDoneApi(messageId), json("POST", {}));

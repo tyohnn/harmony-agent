@@ -5,7 +5,7 @@ import { sameActor, visibilityOf } from "./team";
 export type ProjectLedger = Pick<Store, "createProject" | "getProject" | "listProjects" | "updateProject" | "addProjectMessage" | "inviteToProject" | "setProjectCoordinator">;
 
 /**
- * 메모리 장부의 프로젝트와 코디네이터에게 한 말, 그리고 참여한 팀 · 연 팀 · 진행 담당 · 초대(10단계).
+ * 메모리 장부의 프로젝트와 코디네이터에게 한 말, 그리고 참여한 팀 · 연 팀 · 코디네이터 · 초대(10단계).
  *
  * ⚠ 참여한 팀과 초대는 프로젝트 행 밖의 표에 두고 읽을 때 붙인다. 옛 장부의 프로젝트 행이 그대로 읽히게 하려는 것이다(`ledger.ts`).
  */
@@ -37,7 +37,7 @@ export const memoryProjects = (state: LedgerState, save: () => void): ProjectLed
             const teamIds = [...new Set(project.teamIds ?? [])];
             const teamsHere = teamIds.every((teamId) => ofTenant(state.teams, tenantId, teamId) !== undefined);
             const originHere = project.originTeamId === undefined || teamIds.includes(project.originTeamId);
-            const coordinatorHere = project.coordinator === undefined || inTenant(state, tenantId, project.coordinator);
+            const coordinatorHere = inTenant(state, tenantId, project.coordinator);
 
             if (!teamsHere || !originHere || !coordinatorHere)
             {
@@ -108,14 +108,12 @@ export const memoryProjects = (state: LedgerState, save: () => void): ProjectLed
         {
             const found = ofTenant(state.projects, tenantId, projectId);
 
-            if (found === undefined || (coordinator !== null && !inTenant(state, tenantId, coordinator)))
+            if (found === undefined || !inTenant(state, tenantId, coordinator))
             {
                 return undefined;
             }
 
-            const { coordinator: _previous, ...rest } = found;
-
-            replace(projectId, coordinator === null ? rest : { ...rest, coordinator: { ...coordinator } });
+            replace(projectId, { ...found, coordinator: { type: "instance", instanceId: coordinator.instanceId } });
 
             return projectOf(tenantId, projectId);
         },

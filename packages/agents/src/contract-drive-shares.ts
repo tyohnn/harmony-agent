@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 
+import { coordinatorIn } from "./contract-fixtures";
 import type { FileAuthor, SpaceScope } from "./drive";
 import { driveObjectKey, type DriveBlob } from "./drive-bytes";
 import type { Store } from "./store";
@@ -35,7 +36,7 @@ export const driveShareContract = (ready: () => Promise<Store>, a: string, b: st
 
         const design = await store.createTeam(tenantId, { id: id(), name: "디자인", createdAt: at(0) });
         const planning = await store.createTeam(tenantId, { id: id(), name: "기획", createdAt: at(0) });
-        const project = await store.createProject(tenantId, { id: id(), name: "캠페인", createdAt: at(0), pinned: false, teamIds: [design.id, planning.id], originTeamId: design.id });
+        const project = await store.createProject(tenantId, { id: id(), name: "캠페인", createdAt: at(0), pinned: false, teamIds: [design.id, planning.id], originTeamId: design.id, coordinator: await coordinatorIn(store, tenantId) });
         const space = async (scope: SpaceScope): Promise<string> => (await store.ensureSpace(tenantId, { id: id(), scope, createdAt: at(0) }))?.id ?? "";
         const owner = await space({ kind: "team", teamId: design.id });
         const other = await space({ kind: "team", teamId: planning.id });

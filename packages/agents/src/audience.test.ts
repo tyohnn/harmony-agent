@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { agentReadsChannel, agentReadsSpace, audienceSeesChannel, memoryReadScopes, memoryScopeKey, memoryScopeOfKey, memoryWriteScope, ORG_MEMORY, personSeesMemory } from "./audience";
+import { agentReadsChannel, agentReadsSpace, audienceSeesChannel } from "./audience";
 import type { Actor, Roster, Team } from "./team";
 import type { Audience } from "./visibility";
 
@@ -93,47 +93,5 @@ describe("청중이 함께 볼 수 있는 드라이브 공간(12b)", () =>
         expect(agentReadsSpace(roster, "카피", inMarketing, { kind: "team", teamId: "secret" })).toBe(false);
         expect(agentReadsSpace(roster, "카피", inSecret, { kind: "team", teamId: "secret" })).toBe(true);
         expect(agentReadsSpace(roster, "카피", dmSeojun, { kind: "team", teamId: "marketing" })).toBe(true);
-    });
-});
-
-describe("기억의 범위(12b)", () =>
-{
-    it("범위는 조직 공개 · 비공개 채널마다 · DM 의 사람마다이고, 열쇠로 오간다. 범위 없는 지난 기억은 조직 공개다", () =>
-    {
-        expect(memoryScopeKey({ kind: "org" })).toBe(ORG_MEMORY);
-        expect(memoryScopeKey({ kind: "channel", channel: secret })).toBe("team:secret");
-        expect(memoryScopeKey({ kind: "person", userId: ID.minji })).toBe(`person:${ID.minji}`);
-        expect(memoryScopeOfKey(`person:${ID.minji}`)).toEqual({ kind: "person", userId: ID.minji });
-        expect(memoryScopeOfKey("project:p")).toEqual({ kind: "channel", channel: { kind: "project", projectId: "p" } });
-        expect(memoryScopeOfKey("틀린 열쇠")).toBeUndefined();
-    });
-
-    it("쓰기는 지금 대화의 범위에만 한다. 비공개 채널은 그 채널, 공개 채널과 사람 없는 세션은 조직 공개, DM 은 그 사람이다", () =>
-    {
-        expect(memoryWriteScope(inSecret, roster)).toEqual({ kind: "channel", channel: secret });
-        expect(memoryWriteScope(inMarketing, roster)).toEqual({ kind: "org" });
-        expect(memoryWriteScope(nobody, roster)).toEqual({ kind: "org" });
-        expect(memoryWriteScope(dmMinji, roster)).toEqual({ kind: "person", userId: ID.minji });
-    });
-
-    it("비공개 채널에서 쓴 기억은 공개 채널의 차례에 펼쳐지지 않는다", () =>
-    {
-        expect(memoryReadScopes(inMarketing, roster).map(memoryScopeKey)).toEqual([ORG_MEMORY]);
-        expect(memoryReadScopes(inSecret, roster).map(memoryScopeKey)).toEqual(["team:secret", ORG_MEMORY]);
-    });
-
-    it("DM 에는 그 사람의 기억과 조직 공개와 그 사람이 볼 수 있는 비공개 채널의 기억이 펼쳐지고, 다른 사람의 DM 기억은 펼쳐지지 않는다", () =>
-    {
-        expect(memoryReadScopes(dmMinji, roster).map(memoryScopeKey)).toEqual([`person:${ID.minji}`, ORG_MEMORY, "team:secret"]);
-        expect(memoryReadScopes(dmSeojun, roster).map(memoryScopeKey)).toEqual([`person:${ID.seojun}`, ORG_MEMORY]);
-    });
-
-    it("사람이 배포의 메모리를 들여다보면 조직 공개 · 자기 DM · 볼 수 있는 비공개 채널의 기억만 보고, 소유자는 모두 본다", () =>
-    {
-        expect(personSeesMemory(roster, ID.seojun, ORG_MEMORY)).toBe(true);
-        expect(personSeesMemory(roster, ID.seojun, "team:secret")).toBe(false);
-        expect(personSeesMemory(roster, ID.seojun, `person:${ID.minji}`)).toBe(false);
-        expect(personSeesMemory(roster, ID.minji, "team:secret")).toBe(true);
-        expect(personSeesMemory(roster, ID.owner, `person:${ID.minji}`)).toBe(true);
     });
 });

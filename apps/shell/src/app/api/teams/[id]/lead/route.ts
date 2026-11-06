@@ -5,9 +5,9 @@ import { getTeam, setTeamLead } from "@os-playground/kernel";
 import { asPerson } from "../../../_lib/kernel";
 
 /**
- * 팀장을 정하거나 비운다(`instanceId: null`). 팀장은 그 팀의 에이전트 팀원 가운데 하나다.
+ * 팀 코디네이터를 정하거나 비운다(`instanceId: null`). 팀 코디네이터는 그 팀의 에이전트 팀원 가운데 하나다.
  *
- * ⚠ 팀원이 아닌 배포를 고르면 400 이다. 팀 밖의 배포를 팀장으로 두려면 먼저 팀원으로 더한다.
+ * ⚠ 팀원이 아닌 배포를 고르면 400 이다. 팀 밖의 배포를 팀 코디네이터로 두려면 먼저 팀원으로 더한다.
  */
 const Body = Schema.Struct({ instanceId: Schema.NullOr(Schema.String) });
 
@@ -18,7 +18,7 @@ export const PUT = asPerson(async (request, { params }: { params: Promise<{ id: 
 
     if (Option.isNone(body))
     {
-        return Response.json({ error: "팀장으로 둘 배포를 골라 주세요." }, { status: 400 });
+        return Response.json({ error: "팀 코디네이터로 둘 배포를 골라 주세요." }, { status: 400 });
     }
 
     if (await getTeam(id, kernel) === undefined)
@@ -28,5 +28,5 @@ export const PUT = asPerson(async (request, { params }: { params: Promise<{ id: 
 
     const team = await setTeamLead(id, body.value.instanceId, kernel);
 
-    return team === undefined ? Response.json({ error: "팀의 에이전트 팀원만 팀장이 될 수 있어요." }, { status: 400 }) : Response.json(team);
+    return team === undefined ? Response.json({ error: "팀의 에이전트 팀원만 팀 코디네이터가 될 수 있어요." }, { status: 400 }) : Response.json(team);
 });

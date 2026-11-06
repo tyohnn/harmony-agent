@@ -20,9 +20,9 @@ const Named = Schema.Struct({ id: Schema.String, name: Schema.String });
 
 const nameOf = async (space: SpaceScope): Promise<string | undefined> =>
 {
-    if (space.kind === "org")
+    if (space.kind !== "team" && space.kind !== "project")
     {
-        return "공용";
+        return space.kind === "org" ? "공용" : undefined;
     }
 
     const list = await read(Schema.Array(Named), space.kind === "team" ? paths.teamsApi() : paths.projectsApi());
@@ -31,7 +31,7 @@ const nameOf = async (space: SpaceScope): Promise<string | undefined> =>
     return list?.find((row) => row.id === id)?.name;
 };
 
-export function DriveScreen({ params, kind }: { readonly params?: Promise<{ id: string }>; readonly kind: SpaceScope["kind"] })
+export function DriveScreen({ params, kind }: { readonly params?: Promise<{ id: string }>; readonly kind: "org" | "team" | "project" })
 {
     const id = params === undefined ? "" : use(params).id;
     const space = useMemo((): SpaceScope => (kind === "team" ? { kind, teamId: id } : kind === "project" ? { kind, projectId: id } : { kind: "org" }), [kind, id]);

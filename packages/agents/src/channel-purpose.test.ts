@@ -20,7 +20,7 @@ const roster: Roster = {
         visibility: "public",
         createdAt: "2026-11-01T00:00:00.000Z",
     }],
-    projects: [{ id: "p1", teamIds: ["t1"], originTeamId: "t1", invitees: [], visibility: "public" }],
+    projects: [{ id: "p1", teamIds: ["t1"], originTeamId: "t1", coordinator: { type: "instance", instanceId: "copy" }, invitees: [], visibility: "public" }],
 };
 
 const person = (userId: string): Principal => ({ kind: "person", userId, role: userId === "owner" ? "owner" : "member", name: userId });

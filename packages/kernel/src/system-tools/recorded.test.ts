@@ -10,6 +10,7 @@ import { findRoot } from "../config";
 import { createNormalizer } from "../normalize";
 import { SYSTEM_TOOLS } from "./index";
 import { sdkToolName } from "./registry";
+import { WITHDRAWN_TOOLS } from "../testing/withdrawn";
 
 /**
  * 실물 녹취 `20261105-042952`: 마케팅팀의 카피 배포가 연 세션에 「가을 캠페인 프로젝트의 드라이브 공간에 brief.md 를 만들어 캠페인
@@ -96,7 +97,7 @@ describe("실물 녹취 · 배포의 세션이 드라이브에 브리프를 쓴�
 
     it("녹취에서 모델이 넣은 값은 지금의 Effect Schema 를 지난다", () =>
     {
-        for (const call of calls.filter((each) => each.name.startsWith("mcp__os__")))
+        for (const call of calls.filter((each) => each.name.startsWith("mcp__os__") && !WITHDRAWN_TOOLS.has(each.name)))
         {
             const tool = SYSTEM_TOOLS.find((candidate) => sdkToolName(candidate.name) === call.name);
 

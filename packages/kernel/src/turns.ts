@@ -13,7 +13,7 @@ import { workspaceChanges } from "./changes";
 import { startComputer } from "./computers";
 import { ensureTenant, personOf, type KernelConfig, type KernelMode } from "./config";
 import { definitionOptions } from "./instances";
-import { pullMemory, pushMemory, type MemoryLayout } from "./memory-sync";
+import { memoryPrompt } from "./memory-context";
 import { runReal } from "./real";
 import { openRecorder, recordedTurn } from "./recordings";
 import { briefingFor } from "./channel-briefing";
@@ -37,15 +37,15 @@ import { prepareWorkspace } from "./workspace";
  *    이 창은 차례마다 SDK 를 새로 여는 구조라 끼워 넣지 못한다. 그 차이는 `docs/findings.md` 에 적었다.
  * ⚠ 멈추면 기다리던 승인을 거부로 풀고, 그 차례가 끝난 뒤 `turn.interrupted` 를 낸다.
  * ⚠ 실물 차례가 끝나면 작업 폴더의 바뀐 파일을 `files.changed` 로 낸다. 재생은 녹취에 적힌 것을 그대로 낸다.
- * ⚠ **인스턴스로 연 세션은 차례 앞뒤로 메모리를 맞춘다.** 앞에서 저장소의 메모리를 홈에 펼치고, 뒤에서 바뀐 파일을 그 세션의
- *    판으로 적은 뒤 `memory.written` 을 낸다(`instances.ts`). 실물 차례에는 고정한 정의의 버전을 SDK 선택으로 옮겨 넘긴다.
+ * ⚠ **인스턴스로 연 세션은 차례 앞에 메모리를 시스템 프롬프트에 넣는다**(`memory-context.ts`, 2026-11-06). 홈에 펼치지 않고 차례 뒤에 올리지도 않는다.
+ *    메모리는 메모리 도구가 부를 때 드라이브에 바로 쓴다. 실물 차례에는 고정한 정의의 버전을 SDK 선택으로 옮겨 넘긴다.
  * ⚠ **실물 차례는 설치한 앱의 MCP 서버를 함께 넘긴다**(`app-turn.ts`). 화면이 붙여 둔 문맥은 사람의 말을 내기 전에 모아 그 차례의
  *    모델 입력 앞에 붙인다. 사람의 말(`user.said`)은 그대로라 재생도 같은 말로 차례를 맞춘다.
  * ⚠ **배포가 연 세션의 실물 차례에는 시스템 도구의 `os` 서버를 붙인다**(`system-tools/turn.ts`). 배포 없이 연 세션에는 붙이지 않는다.
  *    재생 차례는 도구를 돌리지 않고, 재생에서도 도는 시스템 도구(`replays`, 받은편지함 보고)만 녹취의 입력으로 처리기를 다시 부른다.
  * ⚠ **세션은 그 세션이 돈 환경을 적는다**(`environments.ts`). 배포가 연 세션은 그 배포의 환경을, 배포 없는 세션은 조직의 기본 환경을 적고,
  *    배포가 연 세션은 그 배포의 컴퓨터를 먼저 세운다(`computers.ts`).
- * ⚠ **채널 스레드의 세션이면 차례마다 브리핑을 짓는다**(`channel-briefing.ts`). 첫 차례는 채널(목적 포함) · 요약 · 스레드의 지금까지,
+ * ⚠ **채널 스레드의 세션이면 차례마다 브리핑을 짓는다**(`channel-briefing.ts`). 첫 차례는 채널(목적 포함) · 메모리 · 스레드의 지금까지,
  *    다음 차례는 그 뒤 다른 세션에 새로 온 말이다. `channel.briefed` 로 남기고 실물 차례의 모델 입력 맨 앞에 붙인다.
  * ⚠ **에이전트가 전한 말은 꼬리표(`relay`)를 달고 간다**(10c-4). 대기열에 서도 꼬리표가 남아 그 말로 시작한 차례가 사슬을 잇는다.
  * ⚠ **창의 사람이 보낸 말은 보낸 이(`by`)를 단다**(12b). 그 말로 시작한 차례의 승인은 그 사람만 한다(`registry.ts` 의 `answer`).
@@ -152,19 +152,12 @@ const runTurn = (session: LiveSession, config: KernelConfig, sent: PreparedMessa
     });
 
     const instance = session.instance;
-    // ⚠ 기억은 그 세션의 청중이 볼 수 있는 범위만 펼치고, 지금 대화의 범위에만 적는다(12b)
     const audience = audienceOf(session.seat);
-    let layout: MemoryLayout | undefined;
-    // ⚠ DM 에서 더 넓은 자리에 쓰기의 허락 장부는 실물 차례마다 하나다(2026-11-06). 차례 뒤 기억을 적을 때 허락받은 파일도 함께 적는다
+    // ⚠ DM 에서 더 넓은 자리에 쓰기의 허락 장부는 실물 차례마다 하나다(2026-11-06)
     let gate: WideningGate | undefined;
 
     const run = async (): Promise<void> =>
     {
-        if (instance !== undefined)
-        {
-            layout = await pullMemory(instance.record, audience, config);
-        }
-
         const briefing = instance === undefined ? undefined : await briefingFor(session, await systemToolNames(session.id, instance.record.id, config), config).catch((error: unknown) =>
         {
             console.error(`[kernel] 채널 브리핑을 짓지 못했어요(${session.id})`, error);
@@ -199,9 +192,24 @@ const runTurn = (session: LiveSession, config: KernelConfig, sent: PreparedMessa
         const resume = sdkSessionOf(session);
         const apps = await listApps(config);
         const turnApps = await appTurn(apps, session.id, context, await withSessionCredentials(session.id, config));
-        const plugins = await skillPlugins(apps, config);
+        const { plugins, names } = await skillPlugins(apps, config);
+        // ⚠ 메모리는 그 세션의 자격으로 읽는다. 읽지 못해도 차례는 돈다(메모리 없이)
+        const memory = instance === undefined ? undefined : await memoryPrompt(session.id, instance.record.id, config).catch((error: unknown) =>
+        {
+            console.error(`[kernel] 메모리를 읽지 못했어요(${session.id})`, error);
 
-        gate = instance === undefined ? undefined : wideningGate({ sessionId: session.id, instanceId: instance.record.id }, audience, config, layout === undefined ? undefined : { layout, cwd: context.cwd });
+            return undefined;
+        });
+        const definition = instance?.definition === undefined ? undefined : definitionOptions(instance.definition, memory, names);
+
+        // ⚠ 정의가 적었지만 싣지 못한 스킬은 알릴 사건 종류가 없어 서버 기록에만 남긴다. 세션 화면에는 보이지 않는다
+        //   (`docs/decisions/2026-11-06-정의의-스킬은-설치한-앱의-스킬을-가리키고-SDK-의-필터로-넘긴다.md`)
+        if (definition?.droppedSkills !== undefined)
+        {
+            console.warn(`[kernel] 정의의 스킬을 싣지 않았어요(${session.id}): ${definition.droppedSkills.map((dropped) => `${dropped.skill.skill_id}(${dropped.reason})`).join(", ")}`);
+        }
+
+        gate = instance === undefined ? undefined : wideningGate({ sessionId: session.id, instanceId: instance.record.id }, audience, config);
 
         const system = await systemTurn(session.id, instance?.record.id, config, SYSTEM_TOOLS, gate);
 
@@ -211,7 +219,7 @@ const runTurn = (session: LiveSession, config: KernelConfig, sent: PreparedMessa
             // ⚠ 화면 상태의 imageIds 는 사람의 그림 첨부와 같은 길로 모델에 그림으로 간다. 사건(`user.said`)에는 적지 않는다
             attachments: [...message.attachments, ...widgetImages(appContext, filesOf(session.id, session.events.map((timed) => timed.event)))],
             excerpts: message.excerpts,
-            ...(instance?.definition === undefined ? {} : { definition: definitionOptions(instance.definition, instance.memory, layout === undefined ? undefined : { home: instance.record.home, layout }) }),
+            ...(definition === undefined ? {} : { definition }),
             ...(instance?.record.budgetUsd === undefined ? {} : { budgetUsd: instance.record.budgetUsd }),
             ...(apps.length === 0 && appContext.length === 0
                 ? {}
@@ -236,22 +244,7 @@ const runTurn = (session: LiveSession, config: KernelConfig, sent: PreparedMessa
         emitChanges(context);
     };
 
-    const syncMemory = async (): Promise<void> =>
-    {
-        if (instance === undefined)
-        {
-            return;
-        }
-
-        const paths = await pushMemory(instance.record, session.id, audience, config, new Date(), gate?.memoryApproved() ?? []).catch(() => []);
-
-        if (paths.length > 0)
-        {
-            context.emit({ kind: "memory.written", paths: [...paths] });
-        }
-    };
-
-    // ⚠ 채널 스레드의 차례가 끝나면 그날 일지에 한 줄을 쓰고 코디네이터의 채널 세션에 알린다(10c-5). 멈춘 차례는 알리지 않는다. 실패해도 세션은 그대로 간다
+    // ⚠ 채널 스레드가 그 차례에서 끝났으면 코디네이터의 채널 세션에 알린다(10c-5). 멈춘 차례는 알리지 않는다. 실패해도 세션은 그대로 간다
     const settleThread = async (): Promise<void> =>
     {
         if (abort.signal.aborted || !session.events.slice(start).some((timed) => timed.event.kind === "session.finished" || timed.event.kind === "session.failed"))
@@ -259,12 +252,11 @@ const runTurn = (session: LiveSession, config: KernelConfig, sent: PreparedMessa
             return;
         }
 
-        await recordThreadTurn(session.id, config).catch((error: unknown) => console.error(`[kernel] 채널 일지를 쓰지 못했어요(${session.id})`, error));
+        await recordThreadTurn(session.id, config).catch((error: unknown) => console.error(`[kernel] 끝난 스레드를 알리지 못했어요(${session.id})`, error));
     };
 
     void run()
         .catch((error: unknown) => context.emit({ kind: "session.failed", message: error instanceof Error ? error.message : String(error) }))
-        .then(syncMemory)
         .then(settleThread)
         .finally(() =>
         {

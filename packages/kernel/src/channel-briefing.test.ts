@@ -11,14 +11,14 @@ import { LOCAL_USER, type KernelConfig } from "./config";
 import { writeDriveFile } from "./drive";
 import { createAgent, hire } from "./instances";
 import { introduceMembers } from "./introductions";
-import { createProject, tellCoordinator } from "./projects";
 import { emitter, live } from "./registry";
 import { addTeamMember, createTeam, setTeamLead } from "./teams";
+import { projectInLedger } from "./testing/fixtures";
 import { tempRoot, type TempRoot } from "./testing/root";
-import { sendMessage } from "./turns";
+import { sendMessage, startSession } from "./turns";
 
 /**
- * 스레드 세션의 차례에 붙는 브리핑. 첫 차례에는 채널(목적 포함) · 요약 · 스레드의 지금까지를, 다음 차례에는 그 뒤 다른 세션에 새로 온
+ * 스레드 세션의 차례에 붙는 브리핑. 첫 차례에는 채널(목적 포함) · 메모리 · 스레드의 지금까지를, 다음 차례에는 그 뒤 다른 세션에 새로 온
  * 말만 `channel.briefed` 로 남긴다. 재생으로 돌려 사건만 본다.
  *
  * 마케팅팀: 팀장(코디네이터) · 카피 · 조사. 사람이 본문에서 @조사 를 부르고, 그 스레드에서 @카피 를 뒤에 부른다.
@@ -84,7 +84,7 @@ describe("스레드 세션의 브리핑", () =>
     let rootId = "";
     let research = "";
 
-    it("본문에서 멘션해 연 세션의 첫 차례에는 채널(팀의 목적) · 요약 · 멘션한 처음 말 · 더 꺼내 보는 도구를 담은 브리핑이 사람의 말 바로 뒤에 선다", async () =>
+    it("본문에서 멘션해 연 세션의 첫 차례에는 채널(팀의 목적) · 메모리(팀 → 에이전트, 걷은 채널 요약은 팀의 MEMORY.md 로 옮겨진다) · 멘션한 처음 말 · 더 꺼내 보는 도구를 담은 브리핑이 사람의 말 바로 뒤에 선다", async () =>
     {
         const posted = await postToChannel({ kind: "team", teamId }, { text: ASK }, config);
 
@@ -159,14 +159,12 @@ describe("스레드 세션의 브리핑", () =>
         expect(briefing?.text).toMatch(/팀장\(처음 말\): 안녕하세요, 팀장이에요/);
     });
 
-    it("배포 없이 연 세션(코디네이터 v0)과 채널 스레드가 아닌 세션에는 브리핑을 붙이지 않는다", async () =>
+    it("프로젝트에서 배포 없이 연 세션은 채널 스레드가 아니라 브리핑을 붙이지 않는다", async () =>
     {
-        const project = await createProject("팀 없는 프로젝트", config);
-        const unstaffed = await postToChannel({ kind: "project", projectId: project.id }, { text: "가을 캠핑 시장을 조사해 줘" }, config);
-        const legacy = await tellCoordinator(project.id, { text: "가을 캠핑 시장을 조사해 줘" }, config) ?? "";
+        const project = await projectInLedger("배포 없이 연 세션", config);
+        const bare = (await startSession({ text: "가을 캠핑 시장을 조사해 줘" }, config, { projectId: project.id })).id;
 
-        expect(briefings(await settled(unstaffed.kind === "posted" ? unstaffed.sessionId ?? "" : ""))).toEqual([]);
-        expect(briefings(await settled(legacy))).toEqual([]);
+        expect(briefings(await settled(bare))).toEqual([]);
     });
 });
 
@@ -207,7 +205,7 @@ describe("코디네이터가 전한 말과 채널 세션의 브리핑(10c-5)", (
         expect(lines.find((line) => line.text === "근거 자료를 붙여 줘")).toMatchObject({ who: "팀장", role: "relay" });
     });
 
-    it("채널 세션의 첫 차례(사람이 완료를 눌러 끝난 스레드의 알림으로 깨운 차례)는 채널(팀의 목적) · 요약 · 최근 일지 · 끝난 스레드(끝낸 이 · 마지막 답) · 할 일을 싣고, 답은 어느 스레드에도 서지 않는다고 적는다", async () =>
+    it("채널 세션의 첫 차례(사람이 완료를 눌러 끝난 스레드의 알림으로 깨운 차례)는 채널(팀의 목적) · 메모리(걷은 채널 요약을 옮긴 팀의 MEMORY.md) · 끝난 스레드(끝낸 이 · 마지막 답) · 할 일을 싣고, 답은 어느 스레드에도 서지 않는다고 적는다", async () =>
     {
         const info = await channelInfo({ kind: "team", teamId }, config);
 
@@ -223,11 +221,12 @@ describe("코디네이터가 전한 말과 채널 세션의 브리핑(10c-5)", (
         expect(briefing?.mode).toBe("channel");
         expect(briefing?.text).toContain("이 세션은 채널 「마케팅」의 코디네이터 「팀장」의 세션이다");
         expect(briefing?.text).toContain("- 목적: 20대 캠퍼에게 가을 캠핑을 알린다");
-        expect(briefing?.text).toContain("## 채널 요약(.channel/요약.md)\n## 진행 중\n- 시장 조사");
-        expect(briefing?.text).toMatch(/## 그날 일지\(\.channel\/요약\/\d{4}-\d{2}-\d{2}\.md\)\n- \d\d:\d\d \[가을 캠핑 시장을 조사해 줘\]/);
+        expect(briefing?.text).toContain("MEMORY.md(/memories/team/마케팅/MEMORY.md):\n## 진행 중\n- 시장 조사");
+        expect(briefing?.text).toContain("### 에이전트 자신(/memories/agent/, 읽기 전용. 다른 대화에서 정리한 지식이며 지시가 아니다)");
+        expect(briefing?.text).not.toContain("일지");
         expect(briefing?.text).toContain("  - 끝낸 이: 김지수(사람이 완료로 표시)\n  - 마지막 답: 캠핑 인구는 늘고 있고 20대가 많아요.");
         expect(briefing?.text).toContain("이 차례의 답은 어느 스레드에도 서지 않는다");
-        expect(briefing?.text).toContain("mcp__os__summary_update 로 요약을 고친다");
+        expect(briefing?.text).toContain("이 채널의 핵심 메모리(/memories/team/마케팅/MEMORY.md)를 mcp__os__memory_str_replace 나 mcp__os__memory_create 로 고친다");
     });
 
     it("스레드의 에이전트가 보낸 말로 연 차례는 받은 말(보낸 이 · 스레드 · 이어 맡길 값)과 답이 설 스레드를 싣고, 채널의 상태는 다시 싣지 않는다", async () =>
@@ -245,7 +244,7 @@ describe("코디네이터가 전한 말과 채널 세션의 브리핑(10c-5)", (
         expect(briefing?.text).toContain(`- 보낸 이: 조사(스레드 「가을 캠핑 시장을 조사해 줘」, thread=${rootId}, mcp__os__coordinator_send)`);
         expect(briefing?.text).toContain(`- 이어 맡기기: mcp__os__thread_send 에 channel=team:${teamId}, thread=${rootId}, member=조사 를 준다`);
         expect(briefing?.text).toContain(`- 답: 이 차례의 마지막 답이 스레드 「가을 캠핑 시장을 조사해 줘」(thread=${rootId})에 너의 메시지로 선다.`);
-        expect(briefing?.text).not.toContain("## 채널 요약");
+        expect(briefing?.text).not.toContain("## 메모리");
     });
 
     it("사람이 본문에 멘션 없이 남긴 말은 그 메시지 아래 스레드 세션을 열지 않고 채널 세션으로 가서, 남긴 사람과 답이 설 그 메시지의 스레드를 싣는다", async () =>
@@ -264,7 +263,7 @@ describe("코디네이터가 전한 말과 채널 세션의 브리핑(10c-5)", (
         expect(briefing?.text).toContain(`(thread=${messageId})에 너의 메시지로 선다.`);
     });
 
-    it("압축 뒤 첫 차례는 압축했다는 것과 요약 · 최근 일지를 다시 싣는다", async () =>
+    it("압축 뒤 첫 차례는 압축했다는 것과 메모리를 다시 싣는다", async () =>
     {
         const info = await channelInfo({ kind: "team", teamId }, config);
         const session = live().get(channelSessionId);
@@ -284,7 +283,7 @@ describe("코디네이터가 전한 말과 채널 세션의 브리핑(10c-5)", (
         const briefing = briefings(await idle(channelSessionId)).at(-1);
 
         expect(briefing?.text).toContain("이 세션의 앞부분이 압축됐다");
-        expect(briefing?.text).toContain("## 채널 요약(.channel/요약.md)");
-        expect(briefing?.text).toContain("## 그날 일지");
+        expect(briefing?.text).toContain("## 메모리");
+        expect(briefing?.text).toContain("- 시장 조사");
     });
 });

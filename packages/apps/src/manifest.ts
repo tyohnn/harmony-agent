@@ -1,5 +1,7 @@
 import { Option, Schema } from "effect";
 
+import { OpenRule, validOpenPattern } from "./link";
+
 /**
  * 앱 매니페스트. 앱은 MCP 서버 하나(도구와 화면 틀)와 웹훅 구독과 권한으로 선다(7단계 App SDK v0).
  *
@@ -29,6 +31,7 @@ export type WebhookEvent = typeof WebhookEvent.Type;
  * | `notify` | 조직 사람들의 받은편지함에 알림을 올린다(9단계) |
  * | `schedule` | 앱을 부른 배포를 정한 때에 한 번 깨운다(9단계) |
  * | `agent.wake` | 앱의 MCP Events 로 배포를 깨운다(8b). 사람이 배포마다 받을 사건을 골라 구독해야 깨우고, 없으면 구독하지 못한다 |
+ * | `drive.open` | 드라이브의 링크 가운데 매니페스트의 `opens` 에 맞는 것을 그 앱의 화면으로 연다(2026-11-06). 앱 API 가 아니라 창이 여는 일이다 |
  *
  * ⚠ **매니페스트의 권한은 청하는 것이고, 앱이 갖는 것은 사람이 설치할 때 동의한 것이다**(`consent.ts`). 어느 권한이 어느 API 를
  *    허용하는지도 그 파일이 정한다.
@@ -38,7 +41,7 @@ export type WebhookEvent = typeof WebhookEvent.Type;
  *    읽는 일, 배포의 메모리와 드라이브를 읽고 쓰는 일, 사람에게 알리는 일, 그리고 사람이 부르지 않았는데 배포의 세션을 여는 일이다.
  * ⚠ 예전 권한 이름(`message.send` · `context.add`)을 적은 매니페스트도 읽는다. 그 이름은 걸러 버린다(`RETIRED`).
  */
-export const PERMISSIONS = ["conversation.read", "memory.read", "memory.write", "drive.read", "drive.write", "notify", "schedule", "agent.wake"] as const;
+export const PERMISSIONS = ["conversation.read", "memory.read", "memory.write", "drive.read", "drive.write", "notify", "schedule", "agent.wake", "drive.open"] as const;
 
 const RETIRED: ReadonlyArray<string> = ["message.send", "context.add"];
 
@@ -65,6 +68,11 @@ export const AppManifest = Schema.Struct({
      * 증서로 토큰을 받는다(MCP OAuth Client Credentials 확장). 권한은 앱이 제 화면에서 정하고, `manageUrl` 은 그 화면이다(창이 링크로 건다).
      */
     agents: Schema.optionalKey(Schema.Struct({ scope: Schema.String, manageUrl: Schema.optionalKey(Schema.String) })),
+    /**
+     * 열 수 있는 링크(2026-11-06). 드라이브의 링크 주소가 패턴에 맞으면 그 도구를 `{ url }` 로 불러 화면을 세운다. 패턴의 문법은 `link.ts` 이고,
+     * 여는 일은 사람이 `drive.open` 에 동의해야 한다.
+     */
+    opens: Schema.optionalKey(Schema.Array(OpenRule)),
 });
 
 export type AppManifest = typeof AppManifest.Type;
@@ -117,6 +125,13 @@ export const decodeManifest = (input: unknown): ManifestResult =>
     if (manifest.agents?.manageUrl !== undefined && !WEB.test(manifest.agents.manageUrl))
     {
         return { ok: false, reason: "에이전트 권한 화면의 주소는 http 나 https 로 시작해야 해요." };
+    }
+
+    const wrong = manifest.opens?.flatMap((rule) => rule.urls).find((pattern) => !validOpenPattern(pattern));
+
+    if (wrong !== undefined)
+    {
+        return { ok: false, reason: `열 수 있는 주소 「${wrong}」의 모양이 맞지 않아요. 예: https://www.notion.so/*` };
     }
 
     return { ok: true, manifest };

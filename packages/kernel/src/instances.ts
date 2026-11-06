@@ -1,15 +1,14 @@
 import { randomUUID } from "node:crypto";
-import { mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
-import { BUILTIN_TOOLS, mcpChoice, MEMORY_DIR, memoryNote, personSeesMemory, toolChoice, validSchedule, type Agent, type AgentConfig, type AgentVersion, type HookTarget, type Instance, type MemoryActor, type MemoryStore, type ToolChoice } from "@os-playground/agents";
+import { BUILTIN_TOOLS, isMemoryPath, mcpChoice, MEMORY_DIR, skillFilter, toolChoice, validSchedule, type Agent, type AgentConfig, type AgentVersion, type DroppedSkill, type FileAuthor, type HookTarget, type Instance, type MemoryStore, type SpaceScope, type ToolChoice } from "@os-playground/agents";
 
-import { rosterOf } from "./access";
 import { startComputer } from "./computers";
 import { ensureTenant, type KernelConfig } from "./config";
+import { driveFileHistory, listSpace, readDriveFile, type DriveCaller } from "./drive";
 import { chooseEnvironment } from "./environments";
-import { memoryDirOf, scopedMemoryNote, type MemoryLayout } from "./memory-sync";
+import { moveOldMemory } from "./memory-move";
 import { seedFolder } from "./workspace";
 
 /**
@@ -21,13 +20,11 @@ import { seedFolder } from "./workspace";
  *    에이전트가 이 저장소의 CLAUDE.md 를 읽는다(`workspace.ts`). 처음 고용할 때 본보기 저장소를 펼친다.
  * ⚠ **배포는 환경을 가리키고, 고용할 때 그 배포의 컴퓨터가 환경의 설정으로 선다**(`computers.ts`). 환경을 고르지 않으면 조직의 기본 환경이다.
  *    보관한 환경으로는 고용하지 않는다.
- * ⚠ **메모리는 차례마다 맞춘다**(`memory-sync.ts`). 차례를 시작할 때 저장소의 메모리를 홈의 `.memory/<저장소 이름>/<범위>/` 에 펼치고
- *    (어긋나면 저장소가 이긴다), 차례가 끝나면 지금 대화의 범위의 폴더에서 바뀐 파일을 그 세션이 쓴 판으로 저장소에 적는다. Managed Agents
- *    의 자체 호스팅 샌드박스가 저장소를 내려받아 맞추는 방식과 같다. 100KB 를 넘는 파일과 쓸 수 없는 경로는 건너뛴다.
- * ⚠ **기억은 공개 범위마다 나뉜다(12b).** 배포의 메모리를 들여다보는 사람은 자기가 볼 수 있는 범위(조직 공개 · 자기 DM · 볼 수 있는 비공개
- *    채널)의 기억만 본다(`personSeesMemory`).
+ * ⚠ **메모리는 드라이브 공간의 `memory/` 폴더다(2026-11-06).** 배포의 메모리는 그 배포의 에이전트 공간에 있고, DM 에서 배운 것은 그 DM 공간에 있다.
+ *    홈에 펼치지 않고 클로드 코드의 자동 메모리도 끈다. 차례 앞에 커널이 자리마다의 MEMORY.md 와 목록을 시스템 프롬프트나 브리핑에 넣고
+ *    (`memory-context.ts`), 에이전트는 메모리 도구로 고친다(`system-tools/memory.ts`). 고용할 때 서는 옛 메모리 저장소는 표의 참조 때문에 남는다.
+ * ⚠ 배포의 메모리를 들여다보는 사람은 드라이브의 판정 그대로 본다. 에이전트 공간은 조직의 사람 모두, DM 공간은 그 사람 자신만이다.
  */
-export { memoryDirOf, scopeDirOf } from "./memory-sync";
 export const homesDir = (env: NodeJS.ProcessEnv = process.env): string =>
     (env.KERNEL_HOMES ?? "") === "" ? join(homedir(), ".os-playground", "homes") : (env.KERNEL_HOMES ?? "");
 
@@ -83,7 +80,6 @@ export const hire = async (agentId: string, spec: DeploymentSpec, config: Kernel
     const memory = await config.store.createMemoryStore(config.tenantId, { id: randomUUID(), name: storeName(spec.name), description: `「${spec.name.trim()}」(${agent.config.name})의 기억`, createdAt: now.toISOString() });
 
     seedFolder(config.root, home, [`${MEMORY_DIR}/`]);
-    mkdirSync(memoryDirOf(home, memory), { recursive: true });
 
     const hired = await config.store.hire(config.tenantId, {
         id,
@@ -115,27 +111,51 @@ export const getInstance = async (id: string, config: KernelConfig): Promise<Ins
 
 export interface InstanceMemory
 {
-    readonly store: MemoryStore;
-    /** 기억마다 범위(`org` · `team:<번호>` · `project:<번호>` · `person:<사람 번호>`)를 든다. 부르는 사람이 볼 수 있는 범위만 싣는다 */
+    readonly store: Pick<MemoryStore, "id" | "name" | "description">;
+    /**
+     * 메모리 파일마다 자리(`agent`: 그 배포의 에이전트 공간, `dm`: 부른 사람과 그 배포의 DM 공간)와 공간 안의 경로(`memory/…`)를 든다. 부르는 사람이
+     * 드라이브에서 읽을 수 있는 자리만 싣는다
+     */
     readonly memories: ReadonlyArray<{ readonly scope: string; readonly path: string; readonly content: string; readonly updatedAt: string }>;
     readonly versions: ReadonlyArray<{ readonly scope: string; readonly path: string; readonly operation: string; readonly actor: string; readonly createdAt: string }>;
 }
 
 /** 판을 쓴 이의 글. 세션은 세션 번호, 사람은 사람 번호, 앱은 `app:<앱 번호>` 다 */
-const actorLabel = (actor: MemoryActor): string =>
+const actorLabel = (author: FileAuthor): string =>
 {
-    switch (actor.type)
+    switch (author.type)
     {
         case "session_actor":
-            return actor.sessionId;
+            return author.sessionId;
         case "user_actor":
-            return actor.userId;
+            return author.userId;
         case "app_actor":
-            return `app:${actor.appId}`;
+            return `app:${author.appId}`;
     }
 };
 
-/** 인스턴스의 메모리와 그 판. 곁칸이 보인다. 사람이 부르면 그 사람이 볼 수 있는 범위만 싣는다 */
+/** 자리 하나의 메모리 파일과 그 판. 읽을 수 없는 자리는 비어 있다 */
+const memoryAt = async (scope: string, space: SpaceScope, by: DriveCaller, config: KernelConfig): Promise<Pick<InstanceMemory, "memories" | "versions">> =>
+{
+    const entries = ((await listSpace(space, by, config)) ?? []).filter((entry) => entry.shared === undefined && isMemoryPath(entry.path));
+    const files = await Promise.all(entries.map(async (entry) =>
+    {
+        const [read, history] = await Promise.all([readDriveFile(space, entry.path, by, config), driveFileHistory(space, entry.path, by, config)]);
+
+        return { entry, content: read?.content ?? "", history: history ?? [] };
+    }));
+
+    return {
+        memories: files.map(({ entry, content }) => ({ scope, path: entry.path, content, updatedAt: entry.updatedAt })),
+        versions: files.flatMap(({ history }) => history.map((version) => ({ scope, path: version.path, operation: version.operation, actor: actorLabel(version.author), createdAt: version.createdAt }))),
+    };
+};
+
+/**
+ * 인스턴스의 메모리와 그 판. 곁칸이 보인다. 그 배포의 에이전트 공간 `memory/` 와, 사람이 부르면 그 사람과의 DM 공간 `memory/` 를 싣는다.
+ *
+ * ⚠ 읽기는 부른 이의 자격으로 드라이브 API 를 지난다. 그래서 조직 소유자도 남의 DM 공간은 보지 못한다.
+ */
 export const instanceMemory = async (id: string, config: KernelConfig): Promise<InstanceMemory | undefined> =>
 {
     const instance = await getInstance(id, config);
@@ -146,32 +166,40 @@ export const instanceMemory = async (id: string, config: KernelConfig): Promise<
         return undefined;
     }
 
-    const [memories, versions, roster] = await Promise.all([config.store.listMemories(config.tenantId, store.id), config.store.memoryVersions(config.tenantId, store.id), rosterOf(config)]);
+    await moveOldMemory(instance.id, config).catch(() => 0);
+
+    // ⚠ 사람 없이 부르면(시스템) 드라이브의 판정을 받을 자격이 없어 메모리를 싣지 않는다
     const principal = config.principal;
-    const sees = (scope: string): boolean => principal.kind === "system" || personSeesMemory(roster, principal.userId, scope);
+    const by: DriveCaller | undefined = principal.kind === "person" ? { type: "user_actor", userId: principal.userId } : undefined;
+    const read = by === undefined || principal.kind !== "person"
+        ? []
+        : await Promise.all([memoryAt("agent", { kind: "agent", instanceId: instance.id }, by, config), memoryAt("dm", { kind: "dm", instanceId: instance.id, userId: principal.userId }, by, config)]);
 
     return {
-        store,
-        memories: memories.filter((memory) => sees(memory.scope)).map(({ scope, path, content, updatedAt }) => ({ scope, path, content, updatedAt })),
-        versions: versions.filter((version) => sees(version.scope)).map((version) => ({ scope: version.scope, path: version.path, operation: version.operation, actor: actorLabel(version.actor), createdAt: version.createdAt })),
+        store: { id: store.id, name: store.name, ...(store.description === undefined ? {} : { description: store.description }) },
+        memories: read.flatMap((each) => each.memories),
+        versions: read.flatMap((each) => each.versions),
     };
 };
 
 /**
  * 정의의 버전을 Agent SDK 의 선택으로 옮긴다.
  *
- * - 시스템 프롬프트: 클로드 코드의 기본 프롬프트 뒤에 정의의 프롬프트와 메모리 저장소의 자리를 덧붙인다.
+ * - 시스템 프롬프트: 클로드 코드의 기본 프롬프트 뒤에 정의의 프롬프트와 메모리(안내와, 채널 밖의 대화면 자리마다의 메모리, `memory-context.ts`)를 덧붙인다.
  * - 기본 제공 도구(`agent_toolset_20260401`): Managed Agents 의 이름을 클로드 코드의 도구로 옮긴다(bash → Bash 등).
  *   늘 허용은 `allowedTools`, 끄기는 `disallowedTools`, 늘 묻기는 PreToolUse 훅이 「묻기」로 돌려보낸다(`alwaysAsk`).
  *   자동은 그대로 두어 클로드 코드의 권한 방식(「자동」이면 분류기)이 정한다. 묶음을 뺐으면 여덟을 모두 끈다.
  * - MCP(`mcp_toolset`): 서버 하나의 도구 묶음은 `mcp__<서버>` 로, 도구 하나는 `mcp__<서버>__<도구>` 로 옮긴다. 서버는 HTTP 로 붙는다.
  * - 훅: 세션 설정의 `hooks` 로 넘긴다.
- * - 메모리: 홈의 `.memory/<저장소>/<지금 대화의 범위>/` 를 클로드 코드의 자동 메모리 자리(`autoMemoryDirectory`)로 넘긴다. 클로드
- *   코드가 세션을 열 때 그 자리의 `MEMORY.md` 를 스스로 읽고, 메모리를 찾는 곳도 그 한 곳이 된다. 함께 읽을 다른 범위의 폴더는
- *   시스템 프롬프트에 읽기 전용으로 알린다(12b).
+ * - 메모리: 클로드 코드의 자동 메모리를 끈다(`autoMemory: false`, SDK 설정의 `autoMemoryEnabled`). 메모리는 서버가 조합해 넣고 메모리 도구로 고친다.
+ *
+ * - 스킬: 정의가 적은 스킬을 SDK 의 스킬 필터(`skills`)로 넘긴다(도메인의 `skillFilter`). `custom` 은 이 차례에 플러그인으로 실린 설치한 앱의
+ *   스킬(`loadedSkills`, `app-bundles.ts` 의 `skillPlugins`)에 있을 때만 넘기고, 없으면 `droppedSkills` 로 돌려준다.
  *
  * ⚠ 모델 · 노력 · 권한 방식은 정의가 기본값을 주고, 사람이 입력칸에서 고른 것이 이긴다(`NewSession` 이 정의의 값으로 채운다).
- * ⚠ 스킬은 장부에만 둔다. SDK 에 넘기는 일은 실물 녹취로 확인한 뒤에 한다.
+ * ⚠ **정의에 스킬이 없으면 필터를 두지 않는다.** 설치한 앱의 스킬이 모두 실리던 지금의 동작을 그대로 둔다. 하나라도 적었으면 적은 것만 모델에
+ *    보이고, 작업 폴더의 스킬과 클로드 코드가 스스로 찾은 스킬도 가려진다. 필터는 가리기만 하므로 파일은 셸로 읽을 수 있다.
+ * ⚠ 실물 녹취로는 아직 재지 않았다. SDK 의 타입 설명(`Options.skills`)을 근거로 지었다.
  */
 export interface DefinitionOptions
 {
@@ -182,8 +210,12 @@ export interface DefinitionOptions
     readonly alwaysAsk: ReadonlyArray<string>;
     readonly mcpServers: Readonly<Record<string, { type: "http"; url: string }>>;
     readonly hooks: Readonly<Record<string, Array<{ hooks: Array<{ type: "command"; command: string }> }>>>;
-    /** 클로드 코드의 자동 메모리 자리. 배포의 메모리 저장소를 펼친 폴더다 */
-    readonly memoryDirectory?: string;
+    /** 클로드 코드의 자동 메모리를 쓰는가. 배포의 세션은 늘 끈다(2026-11-06) */
+    readonly autoMemory: false;
+    /** SDK 의 스킬 필터. 정의가 스킬을 적었을 때만 있고, 모두 버려졌으면 빈 목록이다 */
+    readonly skills?: ReadonlyArray<string>;
+    /** 정의가 적었지만 넘기지 않은 스킬. 하나라도 있을 때만 있다 */
+    readonly droppedSkills?: ReadonlyArray<DroppedSkill>;
 }
 
 interface Placed
@@ -211,13 +243,6 @@ const place = (into: Placed, name: string, choice: ToolChoice): void =>
     }
 };
 
-/** 차례 앞에 펼친 기억의 자리. 홈과 범위마다의 폴더다(`memory-sync.ts` 의 `pullMemory`) */
-export interface PlacedMemory
-{
-    readonly home: string;
-    readonly layout: MemoryLayout;
-}
-
 /**
  * 정의의 명령 훅을 창의 서버에서 돌려도 되는가. 기본은 끈다.
  *
@@ -226,9 +251,14 @@ export interface PlacedMemory
  */
 export const commandHooksAllowed = (env: NodeJS.ProcessEnv = process.env): boolean => env.KERNEL_COMMAND_HOOKS === "on";
 
-export const definitionOptions = (definition: AgentConfig, memory: Pick<MemoryStore, "name" | "description"> | undefined, spread?: PlacedMemory, allowHooks: boolean = commandHooksAllowed()): DefinitionOptions =>
+/**
+ * `memory` 는 시스템 프롬프트에 붙일 메모리의 글(`memoryPrompt`)이다. `loadedSkills` 는 이 차례에 플러그인으로 실린 설치한 앱의 스킬 이름
+ * (`<앱 번호>:<스킬 이름>`)이다. 주지 않으면 실린 것이 없다고 본다
+ */
+export const definitionOptions = (definition: AgentConfig, memory?: string, loadedSkills: ReadonlyArray<string> = [], allowHooks: boolean = commandHooksAllowed()): DefinitionOptions =>
 {
     const placed: Placed = { allowed: [], disallowed: [], ask: [] };
+    const skills = skillFilter(definition.skills, loadedSkills);
 
     for (const tool of BUILTIN_TOOLS)
     {
@@ -254,12 +284,14 @@ export const definitionOptions = (definition: AgentConfig, memory: Pick<MemorySt
     }
 
     return {
-        appendSystemPrompt: [definition.system ?? "", memory === undefined ? "" : spread === undefined ? memoryNote(memory) : scopedMemoryNote(memory, spread.layout, spread.home)].filter((part) => part.trim() !== "").join("\n\n"),
+        appendSystemPrompt: [definition.system ?? "", memory ?? ""].filter((part) => part.trim() !== "").join("\n\n"),
         allowedTools: placed.allowed,
         disallowedTools: placed.disallowed,
         alwaysAsk: placed.ask,
         mcpServers: Object.fromEntries(definition.mcp_servers.map((server) => [server.name, { type: "http" as const, url: server.url }])),
-        ...(memory === undefined || spread === undefined ? {} : { memoryDirectory: spread.layout.writable.dir }),
+        autoMemory: false,
+        ...(skills.skills === undefined ? {} : { skills: skills.skills }),
+        ...(skills.dropped.length === 0 ? {} : { droppedSkills: skills.dropped }),
         hooks: (allowHooks ? definition.hooks : []).reduce<Record<string, Array<{ hooks: Array<{ type: "command"; command: string }> }>>>((all, hook) => ({ ...all, [hook.event]: [...(all[hook.event] ?? []), { hooks: [{ type: "command", command: hook.command }] }] }), {}),
     };
 };

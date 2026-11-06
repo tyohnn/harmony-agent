@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { appWakeEvent } from "@os-playground/apps";
 import type { TurnOptions } from "@os-playground/session";
-import { acceptsTrigger, announcesRun, dueAt, hookMessage, outboundEvent, pausesOn, runEventType, statusAfter, statusEventType, type DeploymentEventType, type DeploymentRun, type DeploymentStatus, type HookTarget, type Instance, type PausedReason, type RunError, type RunOutcome, type RunSource, type RunTrigger, type StatusAction } from "@os-playground/agents";
+import { acceptsTrigger, announcesRun, archiveVerdict, dueAt, hookMessage, outboundEvent, pausesOn, runEventType, statusAfter, statusEventType, type DeploymentEventType, type DeploymentRun, type ChannelScope, type DeploymentStatus, type HookTarget, type Instance, type PausedReason, type RunError, type RunOutcome, type RunSource, type RunTrigger, type StatusAction } from "@os-playground/agents";
 
 import { forgetAgentAccounts } from "./app-auth/agents";
 import { detachAppEvents } from "./app-events";
@@ -43,9 +43,38 @@ const opened = (started: StartedSession | undefined): RunOutcome => (started ===
 const openWith = async (deployment: Instance, message: OutgoingMessage, config: KernelConfig): Promise<RunOutcome> =>
     opened(await startInstanceSession(deployment.id, message, config, { run: true }));
 
-export type StatusResult = Instance | "archived" | undefined;
+/** 그 배포가 코디네이터를 맡은 채널 하나. 보관을 막을 때 화면이 이름으로 알린다 */
+export interface CoordinatedChannel
+{
+    readonly scope: ChannelScope;
+    readonly name: string;
+}
 
-/** 상태를 바꾼다(일시 중지 · 다시 시작 · 보관). 없는 배포는 `undefined`, 보관한 배포는 바꾸지 않고 `archived` 다 */
+export type StatusResult =
+    | Instance
+    | "archived"
+    /** 팀 코디네이터거나 프로젝트의 코디네이터라 보관하지 않았다. 먼저 다른 에이전트로 코디네이터를 바꿔야 한다 */
+    | { readonly kind: "coordinating"; readonly channels: ReadonlyArray<CoordinatedChannel> }
+    | undefined;
+
+/** 그 배포가 맡은 채널. 보관해도 되면 빈 목록이다(도메인의 `archiveVerdict`) */
+const coordinating = async (id: string, config: KernelConfig): Promise<ReadonlyArray<CoordinatedChannel>> =>
+{
+    const [teams, projects] = await Promise.all([config.store.listTeams(config.tenantId), config.store.listProjects(config.tenantId)]);
+    const verdict = archiveVerdict(id, teams, projects);
+
+    return verdict.kind === "allowed" ? [] : verdict.channels.map((scope) => ({
+        scope,
+        name: (scope.kind === "team" ? teams.find((team) => team.id === scope.teamId)?.name : projects.find((project) => project.id === scope.projectId)?.name) ?? "",
+    }));
+};
+
+/**
+ * 상태를 바꾼다(일시 중지 · 다시 시작 · 보관). 없는 배포는 `undefined`, 보관한 배포는 바꾸지 않고 `archived` 다.
+ *
+ * ⚠ 팀 코디네이터나 프로젝트의 코디네이터인 배포는 보관하지 않고 맡은 채널을 돌려준다(`coordinating`, 2026-11-06). 맡은 이가 사라진 채널은
+ *    멘션 없는 말과 스레드 끝을 받지 못하기 때문이다. 일시 중지는 일정과 웹훅만 막으므로 막지 않는다.
+ */
 export const setDeploymentStatus = async (id: string, action: StatusAction, config: KernelConfig, now: Date = new Date(), reason?: PausedReason): Promise<StatusResult> =>
 {
     const deployment = await config.store.getInstance(config.tenantId, id);
@@ -60,6 +89,13 @@ export const setDeploymentStatus = async (id: string, action: StatusAction, conf
     if (change === undefined)
     {
         return "archived";
+    }
+
+    const channels = change.status === "archived" ? await coordinating(id, config) : [];
+
+    if (channels.length > 0)
+    {
+        return { kind: "coordinating", channels };
     }
 
     const updated = await config.store.updateInstance(config.tenantId, id, change, now.toISOString());
@@ -82,7 +118,7 @@ export const setDeploymentStatus = async (id: string, action: StatusAction, conf
 };
 
 /** 웹훅이 오면 새 세션을 열지, 마지막 세션에 이어 말할지 바꾼다 */
-export const setHookTarget = async (id: string, hookTarget: HookTarget, config: KernelConfig, now: Date = new Date()): Promise<StatusResult> =>
+export const setHookTarget = async (id: string, hookTarget: HookTarget, config: KernelConfig, now: Date = new Date()): Promise<Instance | "archived" | undefined> =>
     config.store.updateInstance(config.tenantId, id, { hookTarget }, now.toISOString());
 
 /**

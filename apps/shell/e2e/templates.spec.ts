@@ -104,7 +104,7 @@ test.describe("팀 템플릿", () =>
 
         const lead = page.getByRole("region", { name: planner });
 
-        await expect(lead.getByRole("checkbox", { name: "팀장으로 정하기" })).toBeChecked();
+        await expect(lead.getByRole("checkbox", { name: "팀 코디네이터로 정하기" })).toBeChecked();
         await lead.getByRole("textbox", { name: /^설명/ }).fill("{{company}}의 이번 주 글감을 정한다");
         await page.getByRole("tab", { name: "일정" }).click();
         await expect(page.getByRole("region", { name: "팀 일정" }).getByRole("textbox", { name: "cron" })).toHaveValue("0 9 * * 1");
@@ -162,7 +162,7 @@ test.describe("팀 템플릿", () =>
         await page.goto(templateUrl);
 
         // 넣기: 조직 → 채울 칸 → 승인자 → 계획 보기
-        await page.getByRole("link", { name: "넣기" }).click();
+        await page.getByRole("button", { name: "넣기" }).click();
         await expect(page).toHaveURL(new RegExp(`${templateUrl}/inject$`));
         await expect(page.getByRole("heading", { level: 1, name: "템플릿 넣기" })).toBeVisible();
         await expect(page.getByRole("combobox", { name: "넣을 조직" }).locator("option:checked")).toHaveText("Playground");
@@ -206,7 +206,7 @@ test.describe("팀 템플릿", () =>
         await expect(review.getByRole("table", { name: "넣을 팀원" })).toContainText("0 9 * * 1 · Asia/Seoul");
         await expect(review.getByRole("region", { name: "승인자" })).toContainText(`승인 마케터 · ${ME.name}`);
         await expect(review.getByRole("list", { name: "빠진 앱" })).toContainText("search-console");
-        await expect(review.getByRole("list", { name: "빠진 앱" }).getByRole("link", { name: "설치하기" })).toHaveAttribute("href", "/apps");
+        await expect(review.getByRole("list", { name: "빠진 앱" }).getByRole("button", { name: "설치하기" })).toHaveAttribute("href", "/apps");
         await expect(review.getByRole("list", { name: "소개" })).toContainText("가나 커피의 이번 주 글감을 정한다");
 
         if (SHOTS !== undefined)
@@ -222,7 +222,7 @@ test.describe("팀 템플릿", () =>
         const plannerIntro = page.getByRole("article", { name: `${planner}의 메시지` });
         const writerIntro = page.getByRole("article", { name: `${writer}의 메시지` });
 
-        await expect(plannerIntro).toContainText("이 팀의 팀장이에요.");
+        await expect(plannerIntro).toContainText("이 팀의 팀 코디네이터예요.");
         await expect(plannerIntro).toContainText("하는 일: 가나 커피의 이번 주 글감을 정한다");
         await expect(writerIntro).toContainText("하는 일: 브리프대로 원고를 쓴다");
         await expect(page.locator('[data-slot="message"]').filter({ hasText: "안녕하세요" }).first()).toHaveAttribute("aria-label", `${planner}의 메시지`);
@@ -247,7 +247,7 @@ test.describe("팀 템플릿", () =>
         await dialog.getByRole("button", { name: "열기" }).click();
         await expect(page).toHaveURL(/\/projects\/[0-9a-f-]{36}$/);
         await expect(page.locator('[data-slot="channel-header"]').getByRole("heading", { name: `11월 콘텐츠 ${stamp}` })).toBeVisible();
-        await expect(page.getByRole("region", { name: "채널의 시작" })).toContainText(`진행 담당(${planner})`);
+        await expect(page.getByRole("region", { name: "채널의 시작" })).toContainText(`코디네이터(${planner})`);
 
         const projectId = new URL(page.url()).pathname.split("/").at(-1) ?? "";
 

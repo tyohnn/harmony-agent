@@ -147,8 +147,8 @@ describe("코디네이터에게 전하기(coordinator.send)", () =>
         const design = await threadSession(scope(scopes.design), cast.designer);
         const own = await threadSession(scope(scopes.marketing), cast.lead);
 
-        expect(await call("coordinator.send", { text: "질문" }, { sessionId: await sessionInLedger(config, cast.copy), instanceId: cast.copy })).toEqual({ ok: false, message: "채널 스레드의 에이전트만 팀장이나 진행 담당에게 말을 전할 수 있어요." });
-        expect(await call("coordinator.send", { text: "질문" }, { sessionId: design.sessionId, instanceId: cast.designer })).toEqual({ ok: false, message: expect.stringContaining("이 채널에는 팀장이 없어요") });
+        expect(await call("coordinator.send", { text: "질문" }, { sessionId: await sessionInLedger(config, cast.copy), instanceId: cast.copy })).toEqual({ ok: false, message: "채널 스레드의 에이전트만 코디네이터에게 말을 전할 수 있어요." });
+        expect(await call("coordinator.send", { text: "질문" }, { sessionId: design.sessionId, instanceId: cast.designer })).toEqual({ ok: false, message: expect.stringContaining("이 채널에는 팀 코디네이터가 없어요") });
         expect(await call("coordinator.send", { text: "질문" }, { sessionId: own.sessionId, instanceId: cast.lead })).toEqual({ ok: false, message: "다른 스레드의 에이전트에게 전해 주세요. 자기에게는 말을 전할 수 없어요." });
     });
 });
@@ -193,7 +193,7 @@ describe("스레드에 전하기(thread.send)", () =>
         const elsewhere = await threadSession(scope(scopes.design), cast.designer);
         const lead = { sessionId: await sessionInLedger(config, cast.lead), instanceId: cast.lead };
 
-        expect(await call("thread.send", { channel: keyOf(marketing), thread: thread.messageId, text: "정리해 주세요" }, { sessionId: await sessionInLedger(config, cast.copy), instanceId: cast.copy })).toEqual({ ok: false, message: "이 채널의 팀장만 쓸 수 있는 도구예요." });
+        expect(await call("thread.send", { channel: keyOf(marketing), thread: thread.messageId, text: "정리해 주세요" }, { sessionId: await sessionInLedger(config, cast.copy), instanceId: cast.copy })).toEqual({ ok: false, message: "이 채널의 팀 코디네이터만 쓸 수 있는 도구예요." });
         expect(await call("thread.send", { channel: keyOf(marketing), thread: elsewhere.messageId, text: "정리해 주세요" }, lead)).toEqual({ ok: false, message: expect.stringContaining("스레드를 찾지 못했어요") });
         expect(await call("thread.send", { channel: keyOf(marketing), thread: thread.messageId, member: "팀장", text: "정리해 주세요" }, lead)).toEqual({ ok: false, message: expect.stringContaining("자기에게는") });
     });

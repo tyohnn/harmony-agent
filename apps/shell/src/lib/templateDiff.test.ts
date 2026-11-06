@@ -27,7 +27,7 @@ describe("판 내력의 차이(렌더링됨)", () =>
         ]);
     });
 
-    it("팀원은 역할로 적고, 뺀 팀원은 앞 판에서 찾으며, 바뀐 팀원은 바뀐 칸을 · 팀장은 전과 후를 적는다", () =>
+    it("팀원은 역할로 적고, 뺀 팀원은 앞 판에서 찾으며, 바뀐 팀원은 바뀐 칸을 · 팀 코디네이터는 전과 후를 적는다", () =>
     {
         const [researcher, planner, writer] = SEO_GEO_TEAM.members;
         const after: Template = {
@@ -43,7 +43,7 @@ describe("판 내력의 차이(렌더링됨)", () =>
             { change: "added", label: "소셜 담당" },
             ...["작성자", "GEO 검수자", "발행 담당", "성과 분석가"].map((label) => ({ change: "removed", label })),
             { change: "changed", label: "콘텐츠 기획자", detail: "예산" },
-            { change: "changed", label: "팀장", detail: "콘텐츠 기획자 → 소셜 담당" },
+            { change: "changed", label: "팀 코디네이터", detail: "콘텐츠 기획자 → 소셜 담당" },
         ]);
         expect(sections.find((section) => section.title === "일정")?.rows).toEqual([{ change: "removed", label: "성과 분석가" }]);
         expect(sections.find((section) => section.title === "채울 칸")?.rows).toEqual([{ change: "removed", label: "언어" }]);

@@ -240,7 +240,7 @@ export type OpenedFromTemplate =
         readonly project: Project;
         /** 프로젝트 공간에 쓴 틀 파일의 경로. 폴더는 `<폴더>/.keep` 이다 */
         readonly files: ReadonlyArray<string>;
-        /** 첫 말로 연 스레드. 프로젝트 템플릿에 첫 말이 없으면 없다 */
+        /** 첫 말을 남긴 프로젝트 채널의 메시지(스레드의 뿌리). 프로젝트 템플릿에 첫 말이 없으면 없다 */
         readonly threadId?: string;
         /**
          * 프로젝트 템플릿의 일정. ⚠ 아직 걸지 않는다. 배포 하나가 일정 하나를 들고 그 자리는 팀 일정이 쓰므로, 프로젝트의 일정을 둘
@@ -250,24 +250,27 @@ export type OpenedFromTemplate =
     }
     | { readonly kind: "unknown_team" }
     | { readonly kind: "no_template" }
+    /** 그 팀에 팀장이 없다. 프로젝트의 코디네이터를 맡을 에이전트가 없어 열지 않는다 */
+    | { readonly kind: "no_lead" }
     | { readonly kind: "denied" };
 
-/** 그 팀이 연 프로젝트의 공간에 그 사람이 쓸 수 있는가. 서기 전의 프로젝트로 드라이브의 `canWrite` 에 묻는다 */
-const canFill = async (team: Team, by: string, config: KernelConfig): Promise<boolean> =>
+/** 팀장(`lead`)이 코디네이터인, 그 팀이 연 프로젝트의 공간에 그 사람이 쓸 수 있는가. 서기 전의 프로젝트로 드라이브의 `canWrite` 에 묻는다 */
+const canFill = async (team: Team, lead: string, by: string, config: KernelConfig): Promise<boolean> =>
 {
     const [members, instances, teams] = await Promise.all([config.store.listMembers(config.tenantId), config.store.listInstances(config.tenantId), config.store.listTeams(config.tenantId)]);
-    const planned = { id: "planned", teamIds: [team.id], originTeamId: team.id, invitees: [], ...(team.leadInstanceId === undefined ? {} : { coordinator: { type: "instance", instanceId: team.leadInstanceId } as const }) };
+    const planned = { id: "planned", teamIds: [team.id], originTeamId: team.id, invitees: [], coordinator: { type: "instance", instanceId: lead } as const };
     const roster: Roster = { members, instanceIds: instances.map((instance) => instance.id), teams, projects: [planned] };
 
     return canWrite(roster, { type: "user", userId: by }, { kind: "project", projectId: planned.id });
 };
 
 /**
- * 팀이 도는 템플릿의 프로젝트 템플릿으로 새 프로젝트를 연다. 그 팀이 연 팀이 되고, 진행 담당은 그 팀의 팀장이며, 목적은 넣을 때 채운
+ * 팀이 도는 템플릿의 프로젝트 템플릿으로 새 프로젝트를 연다. 그 팀이 연 팀이 되고, 코디네이터는 그 팀의 팀장이며, 목적은 넣을 때 채운
  * 프로젝트 템플릿의 목적이다(없으면 빈 글). 프로젝트 공간에
- * 폴더와 틀 파일을 쓰고, 첫 말이 있으면 코디네이터에게 말해 스레드를 연다.
+ * 폴더와 틀 파일을 쓰고, 첫 말이 있으면 프로젝트 채널 본문에 남겨 코디네이터의 채널 세션에 보낸다(`tellCoordinator`). `threadId` 는 그 메시지의 번호다.
  *
  * ⚠ 틀 파일을 쓰는 사람(`by`)은 그 프로젝트 공간에 쓸 수 있어야 한다. 그 팀의 팀원이거나 조직의 소유자다. 쓰지 못하면 열지 않는다.
+ * ⚠ 팀장이 없는 팀은 열지 않는다(`no_lead`). 프로젝트는 늘 코디네이터 에이전트를 둔다.
  */
 export const openProjectFromTemplate = async (teamId: string, name: string, by: string, config: KernelConfig, now: Date = new Date()): Promise<OpenedFromTemplate> =>
 {
@@ -285,7 +288,12 @@ export const openProjectFromTemplate = async (teamId: string, name: string, by: 
         return { kind: "no_template" };
     }
 
-    if (!await canFill(team, by, config))
+    if (team.leadInstanceId === undefined)
+    {
+        return { kind: "no_lead" };
+    }
+
+    if (!await canFill(team, team.leadInstanceId, by, config))
     {
         return { kind: "denied" };
     }

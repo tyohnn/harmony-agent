@@ -104,7 +104,10 @@ const holdsTokens = (credential: AppCredential | undefined): credential is AppCr
  */
 export const activeCredential = async (appId: string, config: KernelConfig): Promise<AppCredential | undefined> =>
 {
-    for (const holder of callChain(callHolder(config), config.credentialActor))
+    // ⚠ 주인의 줄만 싣는 부름(드라이브의 링크를 사람이 열 때)은 조직 공개 줄로 내려가지 않는다
+    const chain = config.credentialHolderOnly === true ? [callHolder(config)] : callChain(callHolder(config), config.credentialActor);
+
+    for (const holder of chain)
     {
         const credential = await config.store.getAppCredential(config.tenantId, appId, holder);
 

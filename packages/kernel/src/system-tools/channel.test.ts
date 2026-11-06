@@ -14,13 +14,13 @@ import { flushSession } from "../registry";
 import { addTeamMember, createTeam, setTeamLead } from "../teams";
 import { sessionInLedger } from "../testing/fixtures";
 import { tempRoot, type TempRoot } from "../testing/root";
-import { CHANNEL_TOOLS } from "./channel";
+import { CHANNEL_TOOLS, notCoordinator, roleWith } from "./channel";
 import type { ToolCaller, ToolOutcome } from "./registry";
 
 /**
  * 채널의 시스템 도구 넷. 읽기 · 찾기는 구성원인 채널만, 스레드 열기 · 요약 고치기는 그 채널의 코디네이터만 받는다.
  *
- * 마케팅팀: 팀장(코디네이터) · 카피 · 조사. 영업팀: 영업팀장. 가을 캠페인은 마케팅팀이 연 프로젝트라 팀장이 진행 담당이다.
+ * 마케팅팀: 팀장(코디네이터) · 카피 · 조사. 영업팀: 영업팀장. 가을 캠페인은 마케팅팀이 연 프로젝트라 팀장이 그 프로젝트의 코디네이터다.
  * 바깥 배포는 어느 채널에도 들지 않는다.
  */
 let temp: TempRoot;
@@ -104,6 +104,19 @@ beforeAll(async () =>
 });
 
 afterAll(() => temp.cleanup());
+
+describe("거절 글의 역할 이름", () =>
+{
+    it("팀 채널은 팀 코디네이터, 프로젝트 채널은 코디네이터로 부르고 받침에 맞는 조사를 붙인다", () =>
+    {
+        const team = { kind: "team", teamId: "t" } as const;
+        const project = { kind: "project", projectId: "p" } as const;
+
+        expect([roleWith(team, "이"), roleWith(team, "은"), roleWith(project, "이"), roleWith(project, "은")]).toEqual(["팀 코디네이터가", "팀 코디네이터는", "코디네이터가", "코디네이터는"]);
+        expect(notCoordinator(team)).toBe("이 채널의 팀 코디네이터만 쓸 수 있는 도구예요.");
+        expect(notCoordinator(project)).toBe("이 채널의 코디네이터만 쓸 수 있는 도구예요.");
+    });
+});
 
 describe("채널 읽기", () =>
 {
@@ -210,50 +223,21 @@ describe("스레드 열기(코디네이터)", () =>
         expect((await config.store.getSession(config.tenantId, String(data(opened).sessionId)))?.header.prompt).toBe("가을 캠페인 카피를 세 줄로 써 줘");
     });
 
-    it("코디네이터가 아닌 구성원 · 맡지 않은 채널 · 없는 구성원 · 자기 자신은 거절하고 고칠 길을 알린다. 거절 글은 「코디네이터」 대신 역할 이름(팀장)으로 부른다", async () =>
+    it("코디네이터가 아닌 구성원 · 맡지 않은 채널 · 없는 구성원 · 자기 자신은 거절하고 고칠 길을 알린다. 거절 글은 「코디네이터」 대신 역할 이름(팀 코디네이터)으로 부른다", async () =>
     {
         const brief = { title: "일", brief: "해 줘" };
 
-        expect(await call("thread.open", { channel: channels.team, member: "조사", ...brief }, await as(cast.copy))).toEqual({ ok: false, message: "이 채널의 팀장만 쓸 수 있는 도구예요." });
+        expect(await call("thread.open", { channel: channels.team, member: "조사", ...brief }, await as(cast.copy))).toEqual({ ok: false, message: "이 채널의 팀 코디네이터만 쓸 수 있는 도구예요." });
         expect(await call("thread.open", { channel: channels.sales, member: "영업팀장", ...brief }, await as(cast.lead))).toEqual({ ok: false, message: expect.stringContaining("찾지 못했어요") });
         expect(await call("thread.open", { channel: channels.team, member: "디자이너", ...brief }, await as(cast.lead))).toEqual({ ok: false, message: expect.stringContaining("팀장 · 카피 · 조사") });
         expect(await call("thread.open", { channel: channels.team, member: "팀장", ...brief }, await as(cast.lead))).toEqual({ ok: false, message: expect.stringContaining("자기에게는") });
     });
 });
 
-describe("요약 고치기(코디네이터)", () =>
+describe("채널 요약의 도구(걷었다)", () =>
 {
-    it("코디네이터가 채널 공간의 .channel/요약.md 를 새 판으로 고쳐 쓰고, 판에는 그 세션과 배포가 남는다", async () =>
+    it("채널 요약을 고치던 summary.update 는 없다. 채널의 핵심 메모리(memory/MEMORY.md)는 코디네이터가 메모리 도구로 고친다(2026-11-06)", () =>
     {
-        const lead = await as(cast.lead);
-
-        const content = "## 진행 중\n- 가을 카피(카피)";
-
-        expect(await call("summary.update", { channel: channels.team, content, baseVersion: 0 }, lead)).toEqual({ ok: true, data: { channel: channels.team, path: ".channel/요약.md", version: 1, tokens: roughTokens(content) } });
-        expect(await call("summary.update", { channel: channels.team, content: "## 진행 중\n- 없음" }, lead)).toMatchObject({ ok: true, data: { version: 2 } });
-        expect(await readDriveFile({ kind: "team", teamId: ids.team }, ".channel/요약.md", { type: "user_actor", userId: "00000000-0000-4000-8000-000000000101" }, config)).toMatchObject({
-            content: "## 진행 중\n- 없음",
-            version: 2,
-            author: { type: "session_actor", sessionId: lead.sessionId, instanceId: cast.lead },
-        });
-    });
-
-    it("진행 담당은 프로젝트 채널의 요약도 고친다", async () =>
-    {
-        expect(await call("summary.update", { channel: channels.project, content: "# 가을 캠페인" }, await as(cast.lead))).toMatchObject({ ok: true, data: { channel: channels.project, version: 1 } });
-    });
-
-    it("2천 토큰(어림)을 넘는 요약은 쓰지 않고, 지금 크기와 상한을 알려 줄여서 다시 쓰게 한다", async () =>
-    {
-        const outcome = await call("summary.update", { channel: channels.project, content: "가".repeat(1_334) }, await as(cast.lead));
-
-        expect(outcome).toEqual({ ok: false, message: expect.stringContaining("요약이 너무 길어요. 지금 약 2,001토큰이고 상한은 2,000토큰이에요") });
-        expect((await readDriveFile({ kind: "project", projectId: ids.project }, ".channel/요약.md", { type: "user_actor", userId: "00000000-0000-4000-8000-000000000101" }, config))?.version).toBe(1);
-    });
-
-    it("기준 판이 어긋나면 덮지 않는다. 코디네이터가 아닌 구성원은 쓰지 못한다", async () =>
-    {
-        expect(await call("summary.update", { channel: channels.team, content: "옛 판 위에", baseVersion: 1 }, await as(cast.lead))).toEqual({ ok: false, message: expect.stringContaining("baseVersion") });
-        expect(await call("summary.update", { channel: channels.team, content: "내 요약" }, await as(cast.copy))).toEqual({ ok: false, message: "이 채널의 팀장만 쓸 수 있는 도구예요." });
+        expect(CHANNEL_TOOLS.map((tool) => tool.name)).toEqual(["channel.read", "channel.search", "thread.open"]);
     });
 });

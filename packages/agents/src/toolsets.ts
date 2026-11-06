@@ -79,7 +79,7 @@ export const withAllTools = (config: AgentConfig, choice: ToolChoice): AgentConf
 
 export const withoutAgentToolset = (config: AgentConfig): AgentConfig => ({ ...config, tools: config.tools.filter((tool) => !isAgentToolset(tool)) });
 
-/** 기본 제공 도구 묶음을 다시 더한다. 빈 정의와 같은 시작점(자동, 웹 도구 끔)이다 */
+/** 기본 제공 도구 묶음을 다시 더한다. 빈 정의와 같은 시작점(웹 도구까지 모두 자동)이다 */
 export const withAgentToolset = (config: AgentConfig): AgentConfig =>
     agentToolset(config) === undefined ? { ...config, tools: [...(blankConfig(config.name).tools), ...config.tools] } : config;
 

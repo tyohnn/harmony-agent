@@ -48,6 +48,12 @@ test.describe("에이전트", () =>
     {
         await fromBlank(page);
 
+        // ⚠ 빈 에이전트는 웹 도구 둘까지 자동으로 켠다(사람이 정했다, 2026-11-06)
+        for (const tool of ["web_fetch", "web_search"])
+        {
+            await expect(page.getByRole("radiogroup", { name: `${tool} 권한` }).getByRole("radio", { name: "자동" })).toHaveAttribute("aria-checked", "true");
+        }
+
         await page.getByRole("radiogroup", { name: "bash 권한" }).getByRole("radio", { name: "늘 묻기" }).click();
         await page.getByRole("button", { name: "MCP 서버 추가" }).click();
         await page.getByRole("textbox", { name: "MCP 서버 이름" }).fill("linear");

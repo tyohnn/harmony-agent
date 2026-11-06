@@ -360,7 +360,7 @@ describe("새 버전과 올리기", () =>
 
 describe("템플릿으로 프로젝트 열기", () =>
 {
-    it("팀의 템플릿으로 연 프로젝트에는 폴더와 채운 틀 파일이 서고, 첫 말로 스레드가 열리며, 진행 담당은 팀장이다", async () =>
+    it("팀의 템플릿으로 연 프로젝트에는 폴더와 채운 틀 파일이 서고, 첫 말은 프로젝트 채널 본문에 서서 코디네이터(팀장)의 채널 세션이 받는다", async () =>
     {
         const opened = await openProjectFromTemplate(teamB(), "11월 콘텐츠", MINJI, b, NOW);
         const project = opened.kind === "opened" ? opened.project : undefined;
@@ -369,7 +369,9 @@ describe("템플릿으로 프로젝트 열기", () =>
 
         expect(opened).toMatchObject({ kind: "opened", files: ["리서치/.keep", "원고/.keep", "보고서/.keep", "브리프.md"], threadId: expect.any(String) });
         expect(project).toMatchObject({ name: "11월 콘텐츠", originTeamId: teamB(), coordinator: { type: "instance", instanceId: lead } });
-        expect(project?.messages.map((message) => message.text)).toEqual(["https://dara.coffee 에 이번 달에 올릴 글의 계획을 세워 주세요. 팀 공간의 브랜드 톤 가이드를 먼저 읽어 주세요."]);
+        expect(project?.messages).toEqual([]);
+        expect((await b.store.listChannelMessages(B, scope)).map((message) => [message.id, message.text])).toEqual([[opened.kind === "opened" ? opened.threadId : "", "https://dara.coffee 에 이번 달에 올릴 글의 계획을 세워 주세요. 팀 공간의 브랜드 톤 가이드를 먼저 읽어 주세요."]]);
+        expect((await b.store.listSessions(B, { instanceId: lead ?? "" })).map((session) => session.header.channel?.key)).toEqual([`project:${project?.id ?? ""}`]);
         expect((await readDriveFile(scope, "브리프.md", { type: "user_actor", userId: B_OWNER }, b))?.content).toBe("# 다라 커피 콘텐츠 브리프\n\n- 키워드: {{키워드}}\n- 사이트: https://dara.coffee\n- 독자가 묻는 질문:\n");
     });
 
@@ -397,5 +399,18 @@ describe("템플릿으로 프로젝트 열기", () =>
         expect(await openProjectFromTemplate(teamB(), "몰래 연 프로젝트", SEOJUN, b, NOW)).toEqual({ kind: "denied" });
         expect(await openProjectFromTemplate(crypto.randomUUID(), "유령", B_OWNER, b, NOW)).toEqual({ kind: "unknown_team" });
         expect((await b.store.listProjects(B)).length).toBe(projects);
+    });
+
+    it("팀장이 없는 팀은 템플릿으로 프로젝트를 열지 않는다. 코디네이터를 맡을 에이전트가 없기 때문이다", async () =>
+    {
+        const projects = (await b.store.listProjects(B)).length;
+        const lead = (await b.store.getTeam(B, teamB()))?.leadInstanceId ?? "";
+
+        await b.store.setTeamLead(B, teamB(), null);
+
+        expect(await openProjectFromTemplate(teamB(), "팀장 없는 프로젝트", B_OWNER, b, NOW)).toEqual({ kind: "no_lead" });
+        expect((await b.store.listProjects(B)).length).toBe(projects);
+
+        await b.store.setTeamLead(B, teamB(), lead);
     });
 });

@@ -120,7 +120,7 @@ describe("묶음 올리기", () =>
 
 describe("써 보는 판과 스킬", () =>
 {
-    it("개발자가 제 판을 제 조직에 설치하면 출처는 판이고, 그 판의 스킬이 플러그인 폴더로 실린다", async () =>
+    it("개발자가 제 판을 제 조직에 설치하면 출처는 판이고, 그 판의 스킬이 플러그인 폴더로 실리며 SDK 는 <앱 번호>:<스킬 이름> 으로 부른다", async () =>
     {
         const config = await developer();
         const appId = `s-${tag()}`;
@@ -135,10 +135,11 @@ describe("써 보는 판과 스킬", () =>
         expect((await config.store.getAppInstallation(config.tenantId, appId))?.source).toEqual({ kind: "version", bundleId: uploaded.bundle.id, versionId: uploaded.version.id });
 
         const app = await getApp(appId, config);
-        const plugins = app === undefined ? [] : await skillPlugins([app], config);
+        const { plugins, names } = app === undefined ? { plugins: [], names: [] } : await skillPlugins([app], config);
         const [plugin] = plugins;
 
         expect(plugins).toHaveLength(1);
+        expect(names).toEqual([`${appId}:tidy`]);
         expect(plugin?.skipMcpDiscovery).toBe(true);
         expect(readFileSync(join(plugin?.path ?? "", "skills", "tidy", "SKILL.md"), "utf8")).toContain("끝낸 카드를 지워요.");
         expect(JSON.parse(readFileSync(join(plugin?.path ?? "", ".claude-plugin", "plugin.json"), "utf8"))).toMatchObject({ name: appId, version: "1.0.0" });
@@ -152,6 +153,6 @@ describe("써 보는 판과 스킬", () =>
         const uploaded = await uploadBundle(zip(`o-${tag()}`), config);
 
         expect(await installOwnVersion(uploaded.ok ? uploaded.version.id : "", undefined, await developer())).toMatchObject({ ok: false, status: 404 });
-        expect(await skillPlugins([{ id: "pasted", name: "x", server: { url: "https://x.example.com/mcp" }, permissions: [] }], config)).toEqual([]);
+        expect(await skillPlugins([{ id: "pasted", name: "x", server: { url: "https://x.example.com/mcp" }, permissions: [] }], config)).toEqual({ plugins: [], names: [] });
     });
 });

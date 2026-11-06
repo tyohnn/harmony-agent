@@ -18,6 +18,7 @@ import { forgetSessions, live } from "../registry";
 import { addTeamMember, createTeam, setTeamLead } from "../teams";
 import { SYSTEM_TOOLS } from "./index";
 import { sdkToolName } from "./registry";
+import { WITHDRAWN_TOOLS } from "../testing/withdrawn";
 
 /**
  * 실물 녹취 셋(10c-4): 마케팅팀 채널에서 사람이 「@카피 … 코디네이터에게 리서처한테서 근거를 받아 달라고 전해 줘」를 남겼다.
@@ -143,7 +144,7 @@ describe("실물 녹취 · 팀원이 코디네이터에게 전하고 코디네�
 
     it("녹취에서 모델이 넣은 값은 지금의 Effect Schema 를 지난다", () =>
     {
-        for (const call of callsOf([...copyEvents, ...dayEvents, ...researchEvents]).filter((each) => each.name.startsWith("mcp__os__")))
+        for (const call of callsOf([...copyEvents, ...dayEvents, ...researchEvents]).filter((each) => each.name.startsWith("mcp__os__") && !WITHDRAWN_TOOLS.has(each.name)))
         {
             const tool = SYSTEM_TOOLS.find((candidate) => sdkToolName(candidate.name) === call.name);
 

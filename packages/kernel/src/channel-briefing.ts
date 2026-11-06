@@ -1,21 +1,24 @@
-import { channelOfKey, compactedSince, composeBriefing, composeChannelBriefing, pendingNotes, replyThreadOf, SUMMARY_PATH, threadTitle, type Briefing, type BriefingChannel, type BriefingSharedFile, type ChannelScope, type ReceivedRelay } from "@os-playground/agents";
+import { channelOfKey, compactedSince, composeBriefing, composeChannelBriefing, pendingNotes, replyThreadOf, threadTitle, type Briefing, type BriefingChannel, type BriefingSharedFile, type ChannelScope, type PlacedMemory, type ReceivedRelay } from "@os-playground/agents";
 import type { Relay, SessionEvent } from "@os-playground/session";
 
-import { channelInfo, channelRhythm, delegatedBy, latestDigest, readChannelFile, rootLine, threadLines, threadOfSession, type ChannelInfo } from "./channel-context";
+import { channelInfo, channelRhythm, delegatedBy, rootLine, threadLines, threadOfSession, type ChannelInfo } from "./channel-context";
 import { purposeOf } from "./channel-purpose";
 import { channelMarkOf } from "./channel-session";
 import type { KernelConfig } from "./config";
 import { listSpace } from "./drive";
+import { placedMemory, sessionPlaces } from "./memory-context";
 import { spaceId } from "./system-tools/drive";
 
 /**
  * 채널 세션들의 차례에 붙일 브리핑을 모은다(10c). 글을 짜는 규칙은 도메인의 `composeBriefing` · `composeChannelBriefing` 이 갖고, 여기서는
  * 장부와 채널 공간에서 재료를 읽어 넘긴다.
  *
- * - **스레드 세션**: 채널(목적 포함) · 요약 · 스레드의 말 · 위임. 코디네이터가 전한 말(`thread.send` · `thread.open`)로 시작한 차례면
+ * - **스레드 세션**: 채널(목적 포함) · 메모리 · 스레드의 말 · 위임. 코디네이터가 전한 말(`thread.send` · `thread.open`)로 시작한 차례면
  *   누가 전했는지와 사슬을 더한다(10c-4).
- * - **코디네이터의 채널 세션(10c-5)**: 첫 차례와 압축 뒤 첫 차례는 채널(목적 포함) · 요약 · 최근 일지를 싣고, 차례마다 받은 말(사람이 채널에
+ * - **코디네이터의 채널 세션(10c-5)**: 첫 차례와 압축 뒤 첫 차례는 채널(목적 포함) · 메모리를 싣고, 차례마다 받은 말(사람이 채널에
  *   남긴 말이면 그 사람, `coordinator.send` 면 보낸 이)과 답이 설 스레드, 아직 실리지 않은 스레드 끝 알림을 싣는다.
+ * - **메모리(2026-11-06)**: 채널 요약과 날짜별 일지를 걷은 자리다. 프로젝트 채널은 프로젝트 → 이 에이전트가 속한 참여 팀 → 에이전트, 팀 채널은 팀 →
+ *   에이전트의 `MEMORY.md` 와 다른 메모리 파일의 목록을 그 세션의 자격으로 읽어 싣는다(`memory-context.ts`).
  *
  * ⚠ **채널의 상태를 싣는 차례(스레드의 첫 차례 · 채널 세션의 첫 차례와 압축 뒤 첫 차례)에는 이 채널 공간에 공유받은 파일도 싣는다.** 드라이브 API 의
  *    목록을 그 세션의 자격으로 불러 받으므로, 그 대화의 청중이 읽지 못하는 파일은 싣지 않는다(공유 판정 그대로, 2026-11-06). 몫과 넘칠 때 먼저 빼는
@@ -47,6 +50,14 @@ const briefingChannel = (info: ChannelInfo, purpose?: string): BriefingChannel =
 const sharedFilesOf = async (scope: ChannelScope, sessionId: string, config: KernelConfig): Promise<ReadonlyArray<BriefingSharedFile>> =>
     ((await listSpace(scope, { type: "session_actor", sessionId }, config)) ?? []).flatMap((file) =>
         file.shared === undefined ? [] : [{ path: file.path, space: spaceId(file.shared.owner), owner: file.shared.name, access: file.shared.access, updatedAt: file.updatedAt }]);
+
+/** 그 세션이 받을 메모리. 세션이 없으면 비어 있다 */
+const memoryOf = async (sessionId: string, instanceId: string, config: KernelConfig): Promise<ReadonlyArray<PlacedMemory>> =>
+{
+    const found = await sessionPlaces(sessionId, instanceId, config);
+
+    return found === undefined ? [] : placedMemory(found.places, sessionId, instanceId, config);
+};
 
 /** 지금 차례를 연 말 */
 const openingOf = (session: BriefingSession): Extract<SessionEvent, { kind: "user.said" }> | undefined =>
@@ -89,10 +100,10 @@ const channelBriefing = async (session: BriefingSession, tools: ReadonlyArray<st
     const events = session.events.map(({ event }) => event);
     const opening = openingOf(session);
     const refresh = events.filter((event) => event.kind === "user.said").length <= 1 ? "first" : compactedSince(events) ? "compacted" : undefined;
-    const [purpose, summary, digest, received, replyThread, sharedFiles] = await Promise.all([
+    const instanceId = record.instanceId;
+    const [purpose, memory, received, replyThread, sharedFiles] = await Promise.all([
         refresh === undefined ? Promise.resolve(undefined) : purposeOf(info.scope, config),
-        refresh === undefined ? Promise.resolve(undefined) : readChannelFile(info.scope, SUMMARY_PATH, config),
-        refresh === undefined ? Promise.resolve(undefined) : latestDigest(info.scope, config),
+        refresh === undefined ? Promise.resolve([]) : memoryOf(session.id, instanceId, config),
         opening?.relay?.via === "coordinator.send" ? receivedOf(opening.relay, info, config) : Promise.resolve(undefined),
         threadOf(replyThreadOf(opening), info, config),
         refresh === undefined ? Promise.resolve([]) : sharedFilesOf(info.scope, session.id, config),
@@ -103,8 +114,7 @@ const channelBriefing = async (session: BriefingSession, tools: ReadonlyArray<st
         channel: briefingChannel(info, purpose),
         agent: info.names.get(record.instanceId) ?? "코디네이터",
         ...(refresh === undefined ? {} : { refresh }),
-        ...(summary === undefined ? {} : { summary: summary.content }),
-        ...(digest === undefined ? {} : { digest }),
+        ...(memory.length === 0 ? {} : { memory }),
         ...(sharedFiles.length === 0 ? {} : { sharedFiles }),
         ...(received === undefined ? person === undefined ? {} : { from: { kind: "person", name: person.name } } : { from: { kind: "relay", relay: received } }),
         ...(replyThread === undefined ? {} : { replyThread }),
@@ -140,11 +150,11 @@ export const briefingFor = async (session: BriefingSession, tools: ReadonlyArray
     const relay = openingOf(session)?.relay;
     const { root, info } = thread;
     const first = previous === undefined;
-    const [lines, rhythm, purpose, summary, sharedFiles] = await Promise.all([
+    const [lines, rhythm, purpose, memory, sharedFiles] = await Promise.all([
         threadLines(root, info, config, session.id),
         channelRhythm(info.scope, config),
         first ? purposeOf(info.scope, config) : Promise.resolve(undefined),
-        first ? readChannelFile(info.scope, SUMMARY_PATH, config) : Promise.resolve(undefined),
+        first ? memoryOf(session.id, instanceId, config) : Promise.resolve([]),
         first ? sharedFilesOf(info.scope, session.id, config) : Promise.resolve([]),
     ]);
     const delegator = delegatedBy(root, info, instanceId);
@@ -154,7 +164,7 @@ export const briefingFor = async (session: BriefingSession, tools: ReadonlyArray
         agent: info.names.get(instanceId) ?? "에이전트",
         root: rootLine(root, info),
         lines,
-        ...(summary === undefined ? {} : { summary: summary.content }),
+        ...(memory.length === 0 ? {} : { memory }),
         ...(sharedFiles.length === 0 ? {} : { sharedFiles }),
         ...(delegator === undefined ? {} : { delegatedBy: delegator.name }),
         ...(relay === undefined || relay.via === "coordinator.send" ? {} : { relayed: { from: relay.from.name, via: relay.via, hops: relay.hops } }),

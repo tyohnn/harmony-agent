@@ -48,7 +48,7 @@ export { signHook } from "./hooks";
 export { onDeploymentEvent } from "./outbound";
 export type { OutboundListener } from "./outbound";
 export type { Capabilities, OutgoingMessage, SendResult, SessionSummary, StartedSession, StartOptions } from "./sessions";
-export { coordinatorLines, createProject, getProject, inviteToProject, listProjects, openProject, projectThreads, setProjectCoordinator, tellCoordinator, updateProject } from "./projects";
+export { coordinatorLines, getProject, inviteToProject, listProjects, openProject, projectThreads, setProjectCoordinator, tellCoordinator, updateProject } from "./projects";
 export type { CoordinatorLine, OpenedProject, Project, ProjectMessage, ProjectOpening } from "./projects";
 export { callIntoThread, channelFeed, channelMessages, coordinatedBy, postToChannel, replyInThread, UNSTAFFED_NAME } from "./channels";
 export type { ChannelFeed, ChannelSessionRef, ChannelMessage, ChannelPost, ChannelScope, Posted, Replied, ThreadReply } from "./channels";
@@ -72,6 +72,10 @@ export type { DriveDownload, DriveRead, DriveVersion, SharedMark, SpaceEntry } f
 export { driveShares, shareDriveFile, unshareDriveFile } from "./drive-shares";
 export type { ShareLine, ShareOutcome, ShareTarget, ShareView, UnshareOutcome } from "./drive-shares";
 export { moveDriveBytes } from "./drive-bytes";
+export { moveAllOldMemory } from "./memory-move";
+export { linkOpenerConfig, openDriveLink, readDriveLink } from "./drive-links";
+export { linkOpeners } from "./drive-link-openers";
+export type { LinkChoice, LinkOpening, LinkWidget } from "./drive-links";
 export type { DriveCaller, DriveChange, DriveEntry, DriveWrite, SpaceScope } from "./drive";
 export { appResource, appToolList, appTools, callAppTool, getApp, importLegacyApps, installApp, legacyAppsFile, listApps, uninstallApp } from "./apps";
 export { resealVault } from "./vault-rotation";
@@ -114,7 +118,7 @@ export { installConnector, myConnectors, renameConnection, saveAppKey, storeConn
 export type { ConnectorInstall, ConnectorInstallInput, KeyResult, RenameResult, StoreConnector } from "./connector-installs";
 export { appLogos, listingLogoFile } from "./app-logos";
 export { installOwnVersion, myBundles, skillPlugins, unzipBundle, uploadBundle, versionManifest, ZIP_LIMIT } from "./app-bundles";
-export type { DevBundle, SkillPlugin, UnzipResult, UploadResult, VersionInstall } from "./app-bundles";
+export type { AppSkills, DevBundle, SkillPlugin, UnzipResult, UploadResult, VersionInstall } from "./app-bundles";
 export { approveSubmission, isReviewer, rejectSubmission, reviewQueue, startReview, submissionView, submitVersion, versionChecks, withdrawSubmission } from "./app-submissions";
 export type { DecideResult, SubmissionView, SubmitResult } from "./app-submissions";
 export { followListing, grantedFor, installListing, openTarget, publishSubmission, rescanListings, storeApp, storeApps } from "./app-listings";

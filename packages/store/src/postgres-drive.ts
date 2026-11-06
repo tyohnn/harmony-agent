@@ -1,4 +1,4 @@
-import { mediaTypeOf, type DriveBlob, type DriveBody, type DriveEntry, type DriveFile, type DriveSpace, type FileAuthor, type FileVersion, type SpaceScope, type Store } from "@os-playground/agents";
+import { mediaTypeOf, type DriveBlob, type DriveBody, type DriveEntry, type DriveFile, type DriveFileMeta, type DriveSpace, type FileAuthor, type FileVersion, type SpaceScope, type Store } from "@os-playground/agents";
 
 import { iso, type Database } from "./postgres-db";
 
@@ -17,6 +17,8 @@ interface SpaceRow
     kind: SpaceScope["kind"];
     team_id: string | null;
     project_id: string | null;
+    instance_id: string | null;
+    user_id: string | null;
     created_at: Date;
 }
 
@@ -40,6 +42,8 @@ export interface EntryRow
     media_type: string | null;
     author: FileAuthor;
     updated_at: Date;
+    /** 메모리 파일의 frontmatter(`20261106002000`). null 은 아직 읽지 않은 것이다 */
+    meta?: DriveFileMeta | null;
 }
 
 type FileRow = Omit<EntryRow, "size" | "media_type"> & BodyRow & { entry_size: number };
@@ -70,8 +74,8 @@ const toBody = (row: BodyRow): DriveBody | null =>
 const blobValues = (blob: DriveBlob | null): readonly [string | null, number | null, string | null, string | null] =>
     blob === null ? [null, null, null, null] : [blob.key, blob.size, blob.sha256, blob.mediaType];
 
-/** 공간의 칸 셋을 범위로. 공유의 질의(`postgres-drive-shares.ts`)도 함께 쓴다 */
-export const toScope = (row: Pick<SpaceRow, "kind" | "team_id" | "project_id">): SpaceScope =>
+/** 공간의 칸을 범위로. 공유의 질의(`postgres-drive-shares.ts`)도 함께 쓴다 */
+export const toScope = (row: Pick<SpaceRow, "kind" | "team_id" | "project_id" | "instance_id" | "user_id">): SpaceScope =>
 {
     switch (row.kind)
     {
@@ -81,44 +85,75 @@ export const toScope = (row: Pick<SpaceRow, "kind" | "team_id" | "project_id">):
             return { kind: "team", teamId: row.team_id ?? "" };
         case "project":
             return { kind: "project", projectId: row.project_id ?? "" };
+        case "agent":
+            return { kind: "agent", instanceId: row.instance_id ?? "" };
+        case "dm":
+            return { kind: "dm", instanceId: row.instance_id ?? "", userId: row.user_id ?? "" };
     }
 };
 
 const toSpace = (row: SpaceRow): DriveSpace => ({ id: row.id, tenantId: row.tenant_id, scope: toScope(row), createdAt: iso(row.created_at) });
 
 export const toEntry = (row: EntryRow): DriveEntry =>
-    ({ spaceId: row.space_id, fileId: row.file_id, path: row.path, version: row.version, size: row.size, mediaType: row.media_type ?? mediaTypeOf(row.path), author: row.author, updatedAt: iso(row.updated_at) });
+    ({
+        spaceId: row.space_id,
+        fileId: row.file_id,
+        path: row.path,
+        version: row.version,
+        size: row.size,
+        mediaType: row.media_type ?? mediaTypeOf(row.path),
+        author: row.author,
+        updatedAt: iso(row.updated_at),
+        ...(row.meta === undefined || row.meta === null ? {} : { meta: row.meta }),
+    });
 
 const toVersion = (row: VersionRow): FileVersion =>
     ({ id: row.id, spaceId: row.space_id, fileId: row.file_id, path: row.path, version: row.version, operation: row.operation, body: toBody(row), author: row.author, createdAt: iso(row.created_at) });
 
-/** 범위를 질의의 칸 셋(`kind` · `team_id` · `project_id`)으로 */
-const scopeValues = (scope: SpaceScope): readonly [string, string | null, string | null] =>
+/** 범위를 질의의 칸 다섯(`kind` · `team_id` · `project_id` · `instance_id` · `user_id`)으로 */
+const scopeValues = (scope: SpaceScope): readonly [string, string | null, string | null, string | null, string | null] =>
 {
     switch (scope.kind)
     {
         case "org":
-            return ["org", null, null];
+            return ["org", null, null, null, null];
         case "team":
-            return ["team", scope.teamId, null];
+            return ["team", scope.teamId, null, null, null];
         case "project":
-            return ["project", null, scope.projectId];
+            return ["project", null, scope.projectId, null, null];
+        case "agent":
+            return ["agent", null, null, scope.instanceId, null];
+        case "dm":
+            return ["dm", null, null, scope.instanceId, scope.userId];
     }
 };
 
-const SPACE_BY_SCOPE = "select * from os.drive_space where tenant_id = $1 and kind = $2 and team_id is not distinct from $3::uuid and project_id is not distinct from $4::uuid";
+/** uuid 꼴이 아닌 번호는 묻지 않는다. 물으면 Postgres 가 형 변환에서 던진다 */
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-const ENTRY_COLUMNS = "space_id, file_id, path, version, coalesce(size, octet_length(content))::integer as size, media_type, author, updated_at";
+const askable = (values: ReadonlyArray<string | null>): boolean => values.slice(1).every((value) => value === null || UUID.test(value));
 
-const FILE_COLUMNS = "space_id, file_id, path, version, coalesce(size, octet_length(content))::integer as entry_size, content, blob_key, size, sha256, media_type, author, updated_at";
+const SPACE_BY_SCOPE = `select * from os.drive_space where tenant_id = $1 and kind = $2 and team_id is not distinct from $3::uuid and project_id is not distinct from $4::uuid
+    and instance_id is not distinct from $5::uuid and user_id is not distinct from $6::uuid`;
 
-export type DriveLedger = Pick<Store, "ensureSpace" | "getSpace" | "listDriveFiles" | "readDriveFile" | "writeDriveFile" | "driveFileVersions" | "moveDriveVersion" | "listInlineDriveVersions">;
+const ENTRY_COLUMNS = "space_id, file_id, path, version, coalesce(size, octet_length(content))::integer as size, media_type, author, updated_at, meta";
+
+const FILE_COLUMNS = "space_id, file_id, path, version, coalesce(size, octet_length(content))::integer as entry_size, content, blob_key, size, sha256, media_type, author, updated_at, meta";
+
+export type DriveLedger = Pick<Store, "ensureSpace" | "getSpace" | "listDriveFiles" | "readDriveFile" | "writeDriveFile" | "setDriveFileMeta" | "driveFileVersions" | "moveDriveVersion" | "listInlineDriveVersions">;
 
 export const postgresDrive = ({ rows, transaction }: Database): DriveLedger =>
 {
     const spaceOf = async (tenantId: string, scope: SpaceScope): Promise<DriveSpace | undefined> =>
     {
-        const [row] = await rows<SpaceRow>(SPACE_BY_SCOPE, [tenantId, ...scopeValues(scope)]);
+        const values = scopeValues(scope);
+
+        if (!askable(values))
+        {
+            return undefined;
+        }
+
+        const [row] = await rows<SpaceRow>(SPACE_BY_SCOPE, [tenantId, ...values]);
 
         return row === undefined ? undefined : toSpace(row);
     };
@@ -126,16 +161,24 @@ export const postgresDrive = ({ rows, transaction }: Database): DriveLedger =>
     return {
         ensureSpace: async (tenantId, space) =>
         {
-            const [kind, teamId, projectId] = scopeValues(space.scope);
+            const values = scopeValues(space.scope);
+            const [kind, teamId, projectId, instanceId, userId] = values;
+
+            if (!askable(values))
+            {
+                return undefined;
+            }
 
             // ⚠ 겹치는 공간은 부분 고유 색인이 막고 `do nothing` 이 조용히 넘긴다. 그 뒤에 있던 공간을 다시 읽는다
             await rows(
-                `insert into os.drive_space (id, tenant_id, kind, team_id, project_id, created_at)
-                 select $1, $2, $3, $4, $5, $6
+                `insert into os.drive_space (id, tenant_id, kind, team_id, project_id, instance_id, user_id, created_at)
+                 select $1, $2, $3, $4, $5, $6, $7, $8
                  where ($4::uuid is null or exists (select 1 from os.team where tenant_id = $2 and id = $4))
                    and ($5::uuid is null or exists (select 1 from os.project where tenant_id = $2 and id = $5))
+                   and ($6::uuid is null or exists (select 1 from os.instance where tenant_id = $2 and id = $6))
+                   and ($7::uuid is null or exists (select 1 from os.member where tenant_id = $2 and user_id = $7 and removed_at is null))
                  on conflict do nothing`,
-                [space.id, tenantId, kind, teamId, projectId, space.createdAt],
+                [space.id, tenantId, kind, teamId, projectId, instanceId, userId, space.createdAt],
             );
 
             return spaceOf(tenantId, space.scope);
@@ -192,10 +235,10 @@ export const postgresDrive = ({ rows, transaction }: Database): DriveLedger =>
             else
             {
                 await client.query(
-                    `insert into os.drive_file (space_id, tenant_id, file_id, path, content, blob_key, size, sha256, media_type, version, author, updated_at) values ($1, $2, $3, $4, null, $5, $6, $7, $8, $9, $10, $11)
+                    `insert into os.drive_file (space_id, tenant_id, file_id, path, content, blob_key, size, sha256, media_type, version, author, updated_at, meta) values ($1, $2, $3, $4, null, $5, $6, $7, $8, $9, $10, $11, $12)
                      on conflict (space_id, path) do update set content = null, blob_key = excluded.blob_key, size = excluded.size, sha256 = excluded.sha256, media_type = excluded.media_type,
-                         version = excluded.version, author = excluded.author, updated_at = excluded.updated_at`,
-                    [spaceId, tenantId, fileId, change.path, ...blob, version, author, change.now],
+                         version = excluded.version, author = excluded.author, updated_at = excluded.updated_at, meta = excluded.meta`,
+                    [spaceId, tenantId, fileId, change.path, ...blob, version, author, change.now, change.meta === undefined ? null : JSON.stringify(change.meta)],
                 );
             }
 
@@ -208,6 +251,11 @@ export const postgresDrive = ({ rows, transaction }: Database): DriveLedger =>
 
             return row === undefined ? undefined : toVersion(row);
         }),
+        setDriveFileMeta: async (tenantId, spaceId, path, version, meta) =>
+            (await rows<{ path: string }>(
+                "update os.drive_file set meta = $5 where tenant_id = $1 and space_id = $2 and path = $3 and version = $4 returning path",
+                [tenantId, spaceId, path, version, JSON.stringify(meta)],
+            )).length > 0,
         driveFileVersions: async (tenantId, spaceId, path) =>
             (await rows<VersionRow>("select * from os.drive_file_version where tenant_id = $1 and space_id = $2 and path = $3 order by version", [tenantId, spaceId, path])).map(toVersion),
         moveDriveVersion: async (tenantId, spaceId, versionId, blob) => transaction(async (client) =>

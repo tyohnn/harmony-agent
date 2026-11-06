@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { appendDigestLine, digestLine, threadHref, type DigestLine } from "./channel-digest";
-import { DIGEST_TOKEN_LIMIT } from "./channel-memory";
+import { digestLine, threadHref, type DigestLine } from "./channel-digest";
 
 /**
  * 그날 일지의 한 줄(10c-4). 스레드의 차례가 끝나면 커널이 모델을 부르지 않고 때 · 스레드로 가는 링크를 단 제목 · 에이전트 · 쓴 파일 한 줄만
@@ -47,19 +46,5 @@ describe("그날 일지의 한 줄(10c-4)", () =>
     {
         expect(threadHref({ kind: "team", teamId: "t1" }, "m1")).toBe("/teams/t1?thread=m1");
         expect(threadHref({ kind: "project", projectId: "p 1" }, "m/2")).toBe("/projects/p%201?thread=m%2F2");
-    });
-
-    it("일지가 없는 날은 머리를 세우고 한 줄을 더하며, 있는 날은 끝에 이어 붙인다", () =>
-    {
-        const first = appendDigestLine(undefined, "- 14:32 첫째", "2026-11-05");
-        const second = first.kind === "full" ? first : appendDigestLine(first.content, "- 15:00 둘째", "2026-11-05");
-
-        expect(first).toEqual({ kind: "appended", content: "# 2026-11-05 채널 일지\n\n스레드가 끝날 때마다 한 줄씩 더해요.\n\n- 14:32 첫째\n", added: "- 14:32 첫째" });
-        expect(second.kind === "full" ? "" : second.content).toMatch(/- 14:32 첫째\n- 15:00 둘째\n$/);
-    });
-
-    it("하루 상한을 넘으면 더하지 않는다", () =>
-    {
-        expect(appendDigestLine("가".repeat(DIGEST_TOKEN_LIMIT), "- 14:32 넘침", "2026-11-05")).toEqual({ kind: "full" });
     });
 });

@@ -1,4 +1,4 @@
-import type { AppBundle, AppCall, AppCredential, AppGrant, AppInstallation, AppListing, AppSubmission, AppSubscription, AppVersion, AppWake, Connector, ConnectorScan, EvalCase, EvalRun, Publisher, ReviewEvent } from "@os-playground/apps";
+import type { AppBundle, AppCall, AppCredential, AppGrant, AppInstallation, AppListing, LinkPreference, AppSubmission, AppSubscription, AppVersion, AppWake, Connector, ConnectorScan, EvalCase, EvalRun, Publisher, ReviewEvent } from "@os-playground/apps";
 import type { RecordingEntry } from "@os-playground/session";
 
 import type { ChannelMessage, ThreadClosure } from "./channel";
@@ -23,8 +23,8 @@ import type { TeamTemplate, TemplateRecord, TemplateVersion } from "./template";
  * ⚠ 파일 장부는 이 장부에 갈고리(`LedgerHooks`)를 걸어 만든다. 바뀔 때마다 상태 전체를 저장하고, 사건만 따로 덧붙여 둔다.
  *    그래서 상태는 JSON 으로 그대로 옮길 수 있는 모양(객체와 배열)이다.
  * ⚠ **표가 늘면 칸을 더하고 옛 칸은 고치지 않는다.** 옛 `ledger.json` 에 없는 표는 파일 장부가 빈 표로 채운다. 그래서 프로젝트의
- *    참여한 팀과 초대한 이는 프로젝트 행에 넣지 않고 따로 둔다(`projectTeams` · `invitees`). 9단계까지의 프로젝트 행은
- *    그대로 읽히고, 그 프로젝트의 팀과 초대는 빈 것으로 답한다.
+ *    참여한 팀과 초대한 이는 프로젝트 행에 넣지 않고 따로 둔다(`projectTeams` · `invitees`). 다만 코디네이터 에이전트가 없는 옛 프로젝트 행은
+ *    채워 넣지 않는다. 파일 장부가 읽을 때 던진다(`docs/decisions/2026-11-06-프로젝트의-코디네이터는-에이전트만-맡는다.md`).
  */
 export type StoredProject = Omit<Project, "teamIds" | "invitees">;
 
@@ -90,6 +90,8 @@ export interface LedgerState
     appCredentials: Record<string, AppCredential>;
     /** `<테넌트>/<앱>` 마다 조직이 설치한 앱. 12단계까지는 조직마다 파일이었다 */
     appInstallations: Record<string, AppInstallation>;
+    /** `<테넌트>/<사람>/<호스트>` 마다 드라이브 링크의 「항상 이 앱으로 열기」(2026-11-06) */
+    linkPreferences: Record<string, LinkPreference>;
 
     /** 번호마다 환경(13단계) */
     environments: Record<string, Environment>;
@@ -158,6 +160,7 @@ export const emptyLedger = (): LedgerState => ({
     appWakes: {},
     appCredentials: {},
     appInstallations: {},
+    linkPreferences: {},
     publishers: {},
     connectors: {},
     connectorScans: {},

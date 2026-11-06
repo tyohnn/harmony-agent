@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { channelKey, channelOfKey, clipTokens, digestPath, localDay, localTime, rhythmOf, roughTokens, SUMMARY_PATH, SUMMARY_TOKEN_LIMIT, summaryVerdict, threadTitle } from "./channel-memory";
+import { channelKey, channelOfKey, clipTokens, localDay, localTime, rhythmOf, roughTokens, threadTitle } from "./channel-memory";
 
 /**
- * 채널의 기억. 요약 · 일지의 경로, 어림 토큰과 요약의 상한, 날짜를 세는 시간대, 하루 한 번 깨우는 설정.
+ * 채널의 글과 시각. 어림 토큰, 채널의 글, 스레드의 제목, 시각을 적는 시간대.
  */
-describe("어림 토큰과 요약의 상한", () =>
+describe("어림 토큰", () =>
 {
     it("한글은 한 글자에 1.5, 영문과 숫자는 0.3, 빈칸 · 부호 · 줄바꿈은 0.6 으로 넉넉히 세고 올림한다", () =>
     {
@@ -20,13 +20,6 @@ describe("어림 토큰과 요약의 상한", () =>
         expect(clipTokens("가나다라마", 5)).toBe("가나다");
         expect(clipTokens("짧은 글", 100)).toBe("짧은 글");
     });
-
-    it("요약은 2천 토큰까지 받고, 넘으면 어림 크기와 상한을 함께 알려 줄이게 한다", () =>
-    {
-        expect(summaryVerdict("가".repeat(1_333))).toEqual({ kind: "fits", tokens: SUMMARY_TOKEN_LIMIT });
-        expect(summaryVerdict("가".repeat(1_334))).toEqual({ kind: "too_long", tokens: 2_001, limit: 2_000 });
-        expect(summaryVerdict("")).toEqual({ kind: "fits", tokens: 0 });
-    });
 });
 
 describe("채널의 글과 경로", () =>
@@ -38,12 +31,6 @@ describe("채널의 글과 경로", () =>
         expect(channelOfKey("org")).toBeUndefined();
         expect(channelOfKey("team:")).toBeUndefined();
         expect(channelOfKey("team:a:b")).toBeUndefined();
-    });
-
-    it("요약은 .channel/요약.md, 그날 일지는 .channel/요약/<날짜>.md 다", () =>
-    {
-        expect(SUMMARY_PATH).toBe(".channel/요약.md");
-        expect(digestPath("2026-11-05")).toBe(".channel/요약/2026-11-05.md");
     });
 
     it("스레드의 제목은 뿌리 메시지의 첫 줄에서 멘션을 빼고 40자까지다. 이름이 긴 구성원의 멘션부터 뺀다", () =>

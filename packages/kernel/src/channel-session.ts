@@ -14,7 +14,7 @@ import { openInstanceSession, sendMessage, startInstanceSession, type OutgoingMe
  *
  * - 코디네이터에게 가는 말은 모두 이 세션에 온다(`sendToChannel`): 사람이 채널에서 코디네이터에게 남긴 말과 `coordinator.send` 로 온 말이다.
  *   한 번에 한 차례만 돌고, 도는 동안 온 말은 대기열에 선다.
- * - 스레드의 차례가 끝나면 알림이 곧바로 이 세션에 닿는다(`noteToChannel`). Claude Code 의 agent teams 처럼 팀원이 끝나면 팀장에게 알림이 가는
+ * - 스레드의 차례가 끝나면 알림이 곧바로 이 세션에 닿는다(`noteToChannel`). Claude Code 의 agent teams 처럼 팀원이 끝나면 팀 코디네이터에게 알림이 가는
  *   모양이다. 쉬고 있으면 그 알림으로 곧바로 한 차례를 열고(`WAKE_TEXT`), 돌고 있으면 그 차례가 끝난 뒤 쌓인 알림을 한 차례로 넘긴다
  *   (`wakeOnNotes`, `turns.ts` 가 차례 끝에 부른다). 시간으로 모으지 않는다.
  * - 세션 기록의 머리(`header.channel`)에 채널을 적는다. 표를 고치지 않고 장부 셋이 머리를 그대로 돌려주므로 마이그레이션이 없다. 「최근 세션」과
@@ -93,7 +93,7 @@ export type ChannelDelivery =
     /** 코디네이터가 없거나 그 배포가 사라졌다 */
     | { readonly kind: "missing" };
 
-/** 채널 세션에 말을 보낸다. 있으면 잇고(도는 중이면 대기열), 없으면 코디네이터의 배포로 「채널 이름 · 팀장」을 연다 */
+/** 채널 세션에 말을 보낸다. 있으면 잇고(도는 중이면 대기열), 없으면 코디네이터의 배포로 「채널 이름 · 팀 코디네이터」(프로젝트는 「… · 코디네이터」)를 연다 */
 export const sendToChannel = async (info: ChannelInfo, message: OutgoingMessage, config: KernelConfig): Promise<ChannelDelivery> =>
 {
     const coordinator = info.coordinator;

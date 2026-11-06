@@ -10,11 +10,12 @@ import { kernelFor, LOCAL_USER, type KernelConfig } from "./config";
 import { listSpace, listSpaces } from "./drive";
 import { listInbox, postToInbox, readNotification } from "./inbox";
 import { createAgent, hire } from "./instances";
-import { createProject, getProject, listProjects, openProject, updateProject } from "./projects";
+import { getProject, listProjects, openProject, updateProject } from "./projects";
 import { flushSession, subscribe } from "./registry";
 import { sessionVisible, withSessionCredentials } from "./session-spec";
 import { addTeamMember, createTeam, getTeam, listTeams, removeTeamMember } from "./teams";
 import { exportTeam } from "./templates";
+import { ledTeamInLedger, projectInLedger } from "./testing/fixtures";
 import { tempRoot, type TempRoot } from "./testing/root";
 import { interruptSession } from "./turn-controls";
 import { startInstanceSession, startSession } from "./turns";
@@ -203,9 +204,9 @@ describe("채널을 만든 사람(12b)", () =>
     it("사람이 팀이나 프로젝트를 열면 그 사람이 첫 구성원이라 바로 에이전트를 부를 수 있다", async () =>
     {
         const team = await createTeam("동료의 팀", colleague, new Date(), { visibility: "private" });
-        const loose = await createProject("동료의 프로젝트", colleague, new Date(), "private");
-        const bare = await createTeam("사람 없는 팀", me, new Date(), { joinCreator: false });
-        const opened = await openProject({ name: "팀과 연 프로젝트", teamIds: [], originTeamId: bare?.id ?? "", visibility: "private" }, me);
+        const loose = await projectInLedger("동료의 프로젝트", colleague, { visibility: "private" });
+        const bare = await ledTeamInLedger(me, "사람 없는 팀");
+        const opened = await openProject({ name: "팀과 연 프로젝트", teamIds: [], originTeamId: bare.teamId, visibility: "private" }, me);
 
         expect(team?.members).toEqual([expect.objectContaining({ type: "user", userId: COLLEAGUE_USER.id })]);
         expect(await channelStanding({ kind: "project", projectId: loose.id }, colleague)).toMatchObject({ visibility: "private", member: true });
@@ -214,7 +215,7 @@ describe("채널을 만든 사람(12b)", () =>
 
     it("비공개 프로젝트는 참여한 이가 아닌 사람의 목록에서 빠지고 상세는 없다", async () =>
     {
-        const secret = await createProject("기밀 프로젝트", me, new Date(), "private");
+        const secret = await projectInLedger("기밀 프로젝트", me, { visibility: "private" });
 
         expect((await listProjects(colleague)).map((project) => project.id)).not.toContain(secret.id);
         expect(await getProject(secret.id, colleague)).toBeUndefined();
@@ -257,7 +258,7 @@ describe("Vercel 보안 검토가 짚은 자리(2026-11-06)", () =>
 
     it("비공개 프로젝트를 볼 수 없는 사람은 그 프로젝트를 고치지 못하고 답으로 내용을 받지 못한다", async () =>
     {
-        const secret = await createProject("인수 실사", me, new Date(), "private");
+        const secret = await projectInLedger("인수 실사", me, { visibility: "private" });
 
         expect(await updateProject(secret.id, { name: "바꿨지롱", pinned: false }, colleague)).toBeUndefined();
         expect((await getProject(secret.id, me))?.name).toBe("인수 실사");

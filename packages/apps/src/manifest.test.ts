@@ -83,6 +83,21 @@ describe("앱 매니페스트", () =>
         expect(hasPermission({ permissions: ["conversation.read"] }, "agent.wake")).toBe(false);
     });
 
+    it("링크를 여는 앱은 opens 에 열 수 있는 주소의 패턴과 화면을 세우는 도구를 적고, 그 일은 설치할 때 동의받는 drive.open 이다", () =>
+    {
+        const result = decodeManifest({ ...sample, permissions: ["drive.open"], opens: [{ urls: ["https://www.notion.so/*", "https://*.notion.site/*"], tool: "open_page" }] });
+
+        expect(result.ok ? result.manifest.opens : undefined).toEqual([{ urls: ["https://www.notion.so/*", "https://*.notion.site/*"], tool: "open_page" }]);
+        expect(result.ok && hasPermission(result.manifest, "drive.open")).toBe(true);
+    });
+
+    it("opens 의 패턴이 틀렸거나 비었거나 도구가 없으면 까닭과 함께 읽지 않는다", () =>
+    {
+        expect(decodeManifest({ ...sample, opens: [{ urls: ["*://www.notion.so/*"], tool: "open_page" }] })).toEqual({ ok: false, reason: "열 수 있는 주소 「*://www.notion.so/*」의 모양이 맞지 않아요. 예: https://www.notion.so/*" });
+        expect(decodeManifest({ ...sample, opens: [{ urls: [], tool: "open_page" }] }).ok).toBe(false);
+        expect(decodeManifest({ ...sample, opens: [{ urls: ["https://www.notion.so/*"] }] }).ok).toBe(false);
+    });
+
     it("예전 권한 message.send · context.add 를 적은 매니페스트도 읽되, 그 권한은 버린다. 말 보내기와 문맥 붙이기는 권한 없이 된다", () =>
     {
         const result = decodeManifest({ ...sample, permissions: ["message.send", "conversation.read", "context.add"] });

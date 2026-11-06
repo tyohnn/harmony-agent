@@ -62,6 +62,11 @@ export interface KernelConfig extends KernelEnv
      * 묶인 부름에만 있다
      */
     readonly credentialActor?: string;
+    /**
+     * 주인의 줄만 싣는다(2026-11-06). 드라이브의 링크를 사람이 열 때처럼 그 사람의 연결로만 부르는 길이 켠다. 주인의 줄이 없어도 조직 공개 줄로 내려가지
+     * 않고 연결하지 않은 것으로 답한다(`activeCredential`)
+     */
+    readonly credentialHolderOnly?: true;
 }
 
 const GATEWAY_URL = "https://ai-gateway.vercel.sh/claude-code";

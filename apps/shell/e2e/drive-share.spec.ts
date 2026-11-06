@@ -1,6 +1,7 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
 
 import { COLLEAGUE, SEED_PASSWORD } from "./auth";
+import { openProjectWithTeam } from "./helpers";
 
 /**
  * 드라이브 파일의 공유(`docs/decisions/2026-11-05-드라이브의-파일은-공간-하나가-소유하고-다른-공간에-공유한다.md`). 같은 조직의 「나」(소유자)와
@@ -29,7 +30,7 @@ test.describe("드라이브 파일의 공유", () =>
     {
         const stamp = Date.now();
         const team = await json<{ id: string }>(page.request.post("/api/teams", { data: { name: `디자인 ${stamp}`, visibility: "private" } }));
-        const project = await json<{ id: string }>(page.request.post("/api/projects", { data: { name: `캠페인 ${stamp}` } }));
+        const project = await openProjectWithTeam(page.request, { name: `캠페인 ${stamp}` });
         const file = `시안-${stamp}.md`;
         const space = encodeURIComponent(`team:${team.id}`);
         const fileApi = `/api/drive/file?space=${space}&path=${encodeURIComponent(file)}`;

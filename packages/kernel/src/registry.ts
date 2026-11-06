@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { canApprove, type AgentConfig, type Instance, type MemoryStore, type SessionRecord, type SessionSeat } from "@os-playground/agents";
+import { canApprove, type AgentConfig, type Instance, type SessionRecord, type SessionSeat } from "@os-playground/agents";
 import { speakerOf, type Attachment, type ChannelInbound, type Decision, type Places, type RecordingEntry, type Relay, type SessionEvent, type SpeakerRef, type TimedEvent, type TurnOptions } from "@os-playground/session";
 
 import { seatOf, seesSeat } from "./access";
@@ -58,7 +58,6 @@ export interface InstanceBinding
 {
     readonly record: Instance;
     readonly definition?: AgentConfig;
-    readonly memory?: MemoryStore;
 }
 
 /** 세션이 묶인 인스턴스와 그 세션이 고정한 정의의 버전을 장부에서 읽는다 */
@@ -71,12 +70,9 @@ export const bindingOf = async (config: KernelConfig, record: Pick<SessionRecord
         return undefined;
     }
 
-    const [version, memory] = await Promise.all([
-        record.agentVersion === undefined ? undefined : config.store.getAgentVersion(config.tenantId, record.agentId ?? instance.agentId, record.agentVersion),
-        config.store.getMemoryStore(config.tenantId, instance.memoryStoreId),
-    ]);
+    const version = record.agentVersion === undefined ? undefined : await config.store.getAgentVersion(config.tenantId, record.agentId ?? instance.agentId, record.agentVersion);
 
-    return { record: instance, ...(version === undefined ? {} : { definition: version.config }), ...(memory === undefined ? {} : { memory }) };
+    return { record: instance, ...(version === undefined ? {} : { definition: version.config }) };
 };
 
 export interface LiveSession

@@ -3,7 +3,7 @@ import type { FileAuthor, FileVersion, SpaceScope } from "@os-playground/agents"
 /**
  * 조직 드라이브를 화면과 창구가 함께 읽는 모양. 공간을 주소의 한 칸으로 적고 다시 읽으며, 판을 쓴 이와 판의 동작을 사람이 읽는 말로 옮긴다.
  *
- * ⚠ 공간은 `?space=` 한 칸으로 싣는다: `org` · `team:<번호>` · `project:<번호>`. 공용 공간에는 번호가 없어 경로 조각으로 적으면
+ * ⚠ 공간은 `?space=` 한 칸으로 싣는다: `org` · `team:<번호>` · `project:<번호>` · `agent:<배포 번호>` · `dm:<배포 번호>:<사람 번호>`. 공용 공간에는 번호가 없어 경로 조각으로 적으면
  *    자리가 비기 때문이다.
  * ⚠ 쓴 이의 이름은 서버가 장부에서 찾아 넘긴다. 이름을 찾지 못한 배포는 지운 배포로 친다. 판은 덧붙이기만 해서 쓴 배포가
  *    사라진 뒤에도 남는다.
@@ -18,6 +18,10 @@ export const spaceParam = (scope: SpaceScope): string =>
             return `team:${scope.teamId}`;
         case "project":
             return `project:${scope.projectId}`;
+        case "agent":
+            return `agent:${scope.instanceId}`;
+        case "dm":
+            return `dm:${scope.instanceId}:${scope.userId}`;
     }
 };
 
@@ -29,14 +33,27 @@ export const parseSpace = (value: string | null): SpaceScope | undefined =>
         return { kind: "org" };
     }
 
-    const match = /^(team|project):(.+)$/.exec(value ?? "");
+    const dm = /^dm:([^:]+):([^:]+)$/.exec(value ?? "");
 
-    if (match === null)
+    if (dm !== null)
     {
-        return undefined;
+        return { kind: "dm", instanceId: dm[1] ?? "", userId: dm[2] ?? "" };
     }
 
-    return match[1] === "team" ? { kind: "team", teamId: match[2] } : { kind: "project", projectId: match[2] };
+    const match = /^(team|project|agent):(.+)$/.exec(value ?? "");
+    const [, kind, ref = ""] = match ?? [];
+
+    switch (kind)
+    {
+        case "team":
+            return { kind: "team", teamId: ref };
+        case "project":
+            return { kind: "project", projectId: ref };
+        case "agent":
+            return { kind: "agent", instanceId: ref };
+        default:
+            return undefined;
+    }
 };
 
 /** 쓴 이의 이름을 찾는 표. 사람은 사람 번호로, 배포는 배포 번호로 찾는다 */

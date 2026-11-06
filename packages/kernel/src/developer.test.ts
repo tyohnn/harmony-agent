@@ -140,7 +140,7 @@ describe("개발자 기록", () =>
             { tool: "add_card", calls: 2, failures: 1, retries: 1, by_model: 2, by_widget: 0 },
             { tool: "complete_card", calls: 1, failures: 0, retries: 0, by_model: 0, by_widget: 1 },
         ]);
-        expect(records?.usage.api).toEqual([{ api: "memory.write", calls: 2, denied: 1, failed: 0 }]);
+        expect(records?.usage.api).toEqual([{ api: "memory.write", calls: 2, denied: 2, failed: 0 }]);
     });
 
     it("가명을 끈 기록은 이름을 그대로 두고, 설치하지 않은 앱의 기록은 없다", async () =>
