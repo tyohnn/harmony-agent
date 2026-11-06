@@ -8,6 +8,7 @@ import type { Agent, AgentVersion } from "./definition";
 import type { DeploymentRun } from "./deployment";
 import type { DriveFile, DriveSpace, FileVersion } from "./drive";
 import type { FileShare } from "./drive-share";
+import type { DriveDownload } from "./store-drive-downloads";
 import type { Environment } from "./environment";
 import type { LocalAccount } from "./identity";
 import type { Notification } from "./inbox";
@@ -93,6 +94,8 @@ export interface LedgerState
     appInstallations: Record<string, AppInstallation>;
     /** `<테넌트>/<사람>/<호스트>` 마다 드라이브 링크의 「항상 이 앱으로 열기」(2026-11-06) */
     linkPreferences: Record<string, LinkPreference>;
+    /** 토큰의 해시마다 드라이브 파일의 내려받기 주소(2026-11-06) */
+    driveDownloads: Record<string, DriveDownload>;
     /** 번호마다 메모리의 날것(2026-11-06) */
     memoryCaptures: Record<string, MemoryCapture>;
 
@@ -164,6 +167,7 @@ export const emptyLedger = (): LedgerState => ({
     appCredentials: {},
     appInstallations: {},
     linkPreferences: {},
+    driveDownloads: {},
     memoryCaptures: {},
     publishers: {},
     connectors: {},
