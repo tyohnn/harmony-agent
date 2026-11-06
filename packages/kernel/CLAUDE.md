@@ -4,7 +4,7 @@ Agent SDK 어댑터입니다. 실물 세션과 녹취 재생이 같은 사건(`@
 
 | 파일 | 맡는 것 |
 |---|---|
-| `config.ts` | 프로세스의 설정(`kernelEnv`: 환경 변수 `KERNEL_MODE` · `KERNEL_MODEL` · `KERNEL_REPLAY_SPEED` · 열쇠, SDK 에 넘길 환경, 장부)과 한 번 부르는 설정(`kernelFor`: + 조직 · 부르는 쪽). 사람 없이 도는 길의 설정(`systemKernel` · 장부의 줄로 조직을 찾는 `kernelForRow` · 조직마다 도는 `eachTenant`), 부른 사람(`personOf`), 로컬 조직의 소유자(`localConfig`, 테스트). 장부는 `installStore`, 바이트 저장소는 `installByteStore` 로 넣고 안 넣으면 메모리 구현이다. 주인의 줄만 싣는 부름(`credentialHolderOnly`, 드라이브의 링크)은 조직 공개 줄로 내려가지 않는다 |
+| `config.ts` | 프로세스의 설정(`kernelEnv`: 환경 변수 `KERNEL_MODE` · `KERNEL_MODEL` · `KERNEL_REPLAY_SPEED` · 열쇠, SDK 에 넘길 환경, 장부. 실행기 어댑터를 고르는 `KERNEL_RUNNER` 는 `runner/local.ts` 가 읽는다)과 한 번 부르는 설정(`kernelFor`: + 조직 · 부르는 쪽). 사람 없이 도는 길의 설정(`systemKernel` · 장부의 줄로 조직을 찾는 `kernelForRow` · 조직마다 도는 `eachTenant`), 부른 사람(`personOf`), 로컬 조직의 소유자(`localConfig`, 테스트). 장부는 `installStore`, 바이트 저장소는 `installByteStore` 로 넣고 안 넣으면 메모리 구현이다. 주인의 줄만 싣는 부름(`credentialHolderOnly`, 드라이브의 링크)은 조직 공개 줄로 내려가지 않는다 |
 | `auth/cookies.ts` | 세션 · 조직 쿠키의 이름과 `Set-Cookie` 글, 쿠키를 읽는 창(`CookieJar`). 프록시가 읽는 가벼운 하위 경로(`@os-playground/kernel/auth/cookies`)다 |
 | `auth/local.ts` · `password.ts` | 로컬 어댑터: 장부의 계정 · scrypt 해시 · HMAC 으로 서명한 httpOnly 세션 쿠키(7일). 비밀은 `AUTH_SECRET`, 개발에서만 `.sessions/auth.key` |
 | `auth/supabase.ts` | Supabase 어댑터: `@supabase/ssr` 의 세션 쿠키(`sb-<ref>-auth-token`, 나뉜 쿠키 · `base64-`)의 접근 토큰을 JWKS 로 확인한다(ES256 · RS256 · `iss` · `aud` · `role` · `exp` · `sub`). 원격에는 붙지 않고 단위 테스트로 잰다 |
@@ -18,7 +18,7 @@ Agent SDK 어댑터입니다. 실물 세션과 녹취 재생이 같은 사건(`@
 | `people.ts` | 부른 사람의 소속(`membershipsOf`)과 그 조직의 사람(`listPeople`) |
 | `real.ts` | 실물 차례의 서버 쪽(실행 구조 C-1). 차례 명세(`turnSpec`)를 조합해 실행기(`runner/`, 규약은 그 폴더의 `CLAUDE.md`)에 넘기고, 받은 차례대로 사건을 낸다. 훅의 답(DM 의 더 넓은 쓰기 `widening.ts` · 앱의 넣은 값 · 정의의 늘 묻기 · Stop 의 문맥 재기)과 승인(`canUseTool` 의 물음 → `ask`)은 서버가 판정한다. 이어 갈 때는 `resume`. 정의가 스킬을 적었으면 SDK 의 `skills` 필터로 넘긴다(`skillOptions`, 빈 목록도) |
 | `normalize.ts` | SDK 메시지를 사건으로 옮긴다. 하위 에이전트의 메시지는 `parentToolUseId` 를 붙여 옮기고, 작업 목록의 작업에는 `task_started` 에서 기억한 도구 호출의 번호를 붙인다. 문맥 크기는 최상위 흐름의 `message_start` 에서 잰다 |
-| `context-usage.ts` | 차례 끝에 SDK 에 물은 문맥의 항목별 크기(`getContextUsage()`)를 `context.usage` 로 옮긴다. `real.ts` 가 Stop 훅에서 묻는다 |
+| `context-usage.ts` | 차례 끝에 SDK 에 물은 문맥의 항목별 크기(`getContextUsage()`)를 `context.usage` 로 옮긴다. 실행기(`runner/execute.ts`)가 서버의 `measure` 답을 받아 Stop 훅에서 잰다 |
 | `replay.ts` | 녹취의 한 차례를 다시 낸다. 승인은 지금 사람에게 묻는다. 도구는 돌리지 않고, 갈고리(`onToolCalled`)를 주면 녹취의 결과를 내기 직전에 그 호출로 부른다(지금 거부한 호출 · 녹취에서 실패한 호출은 빼고) |
 | `run.ts` | 실물과 재생이 함께 따르는 모양(`emit` · `ask`) |
 | `recordings.ts` | `recordings/` 의 녹취를 찾고 새 녹취를 연다. 코디네이터의 채널 세션은 세션의 첫 말이 아니라 차례마다 같은 말의 녹취 차례를 찾는다(`findTurn` · `recordedTurn`, 같은 말이 여러 번이면 몇 번째인지로 고른다) |
@@ -63,7 +63,7 @@ Agent SDK 어댑터입니다. 실물 세션과 녹취 재생이 같은 사건(`@
 | `system-tools/thread.ts` | 스레드의 시스템 도구 `thread.done`. 채널 스레드의 세션에만 주고, 결과 한두 줄로 장부에 그 스레드를 끝남으로 적는다(알림은 그 차례가 끝날 때 커널이 보낸다). 재생에서도 처리기를 다시 부른다(`replays`) |
 | `system-tools/memory.ts` | 메모리 도구 묶음(2026-11-06): Anthropic 의 memory tool 명령을 하나씩 연 `memory.view`(묻지 않는다) · `memory.create` · `memory.str_replace` · `memory.insert` · `memory.delete` · `memory.rename`. 경로는 자리(`/memories/project` · `team/<팀 슬러그>` · `agent` · `dm`)로 받아 그 공간의 `memory/` 로 옮기고, 드라이브 API 를 세션의 자격으로 부른다(청중 판정 · DM 에서 묻기 `widens` · 비공개 채널에서 에이전트 메모리 거절). 도구가 더 지키는 것: frontmatter · 팀 · 프로젝트의 MEMORY.md 는 코디네이터만 · 크기 |
 | `system-tools/index.ts` | 시스템 도구 모두(`SYSTEM_TOOLS`): 드라이브 넷 · 채널 셋 · 받은편지함 하나 · 말 전하기 둘 · 스레드 끝내기 하나 · 메모리 여섯. 새 묶음은 여기에 한 줄을 더한다 |
-| `system-tools/remote.ts` · `mcp.ts` | 시스템 도구의 `os` 서버를 커널의 HTTP MCP 창구(`POST /api/sessions/[id]/os`)로 붙인다(C-2). 차례마다 그 차례를 메모리의 장부에 적고 서명한 짧은 열쇠를 머리에 싣는다. 열쇠는 그 세션의 도는 차례에만 듣고 차례가 끝나면(`release`) 지운다. 창구는 MCP 2.x 처리기(두 시대)로 답하고, 도구의 모양은 Effect Schema 의 JSON Schema 그대로다. 허락의 장부를 받으면 부를 때마다 허락을 꺼내 `approved` 로 싣는다 |
+| `system-tools/remote.ts` · `mcp.ts` | 시스템 도구의 `os` 서버를 커널의 HTTP MCP 창구(`POST /api/sessions/[id]/os`)로 붙인다(C-2). 차례마다 그 차례를 메모리의 장부에 적고 서명한 짧은 열쇠를 실행기의 환경에 싣는다(머리에는 `${…}` 자리만). 열쇠는 그 세션의 도는 차례에만 듣고 차례가 끝나면(`release`) 지운다. 창구는 서버가 `PreToolUse` 훅으로 적어 둔 호출(`expect`)만 한 번 처리하고, 끝났거나 거절된 호출은 지운다(`settle`). 창구는 MCP 2.x 처리기(두 시대)로 답하고, 도구의 모양은 Effect Schema 의 JSON Schema 그대로다. 허락의 장부를 받으면 부를 때마다 허락을 꺼내 `approved` 로 싣는다 |
 | `system-tools/turn.ts` | 실물 차례 하나에 붙일 시스템 도구. 배포가 연 세션에만 `os` 서버(창구의 주소와 그 차례의 열쇠)를 붙이고, 코디네이터만 쓰는 도구는 팀 코디네이터 · 프로젝트의 코디네이터에게만, 스레드의 도구(`thread.done`)는 채널 스레드의 세션에만 준다. 재생 차례에는 `replays` 를 켠 도구만 녹취의 입력으로 지금의 세션의 자격으로 처리기를 다시 부른다(`replayedTools`) |
 | `wake.ts` | 깨우기. 일정(`tick`) · 사건(`wakeByEvent`, 첨부의 이름과 차례의 고를 것을 받는다) · 들어오는 웹훅(`receiveHook`) · 지금 실행이 실행 한 줄을 잡고 세션을 열거나 잇는다. 배포의 세션은 모두 배포의 실행으로 열어 연 사람을 적지 않는다(청중은 조직, 「지금 실행」을 누른 사람은 첫 말의 보낸 이로만 남는다). `tick` 은 때가 온 앱의 다시 깨우기(9단계)도 웹훅의 길로 깨운다. 상태 바꾸기(보관하면 앱 이벤트 구독을 끊는다. 팀 코디네이터 · 프로젝트의 코디네이터인 배포는 보관하지 않고 맡은 채널을 이름과 함께 돌려준다(`coordinating`, 도메인의 `archiveVerdict`, 2026-11-06)) · 웹훅 비밀 · 할 일을 차례로 부르는 30초 시계 |
 | `scheduler.ts` | 시계. 서버 안의 30초 시계(`startScheduler`, 로컬)와 배포한 서버의 창구가 부르는 시계 한 번(`tickClock`: 배포의 일정, 이번에 잡은 실행의 수를 돌려준다). 채널은 시계로 깨우지 않는다 |
