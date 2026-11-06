@@ -818,6 +818,19 @@ REST 를 흉내 낸 `fetch` 로만 쟀습니다. 문서는 2026-11-05 에 읽었
 | `channel.search` 는 채널 공간의 파일과 그 공간에 공유받은 파일을 경로로 찾아 주인 공간의 번호와 함께 돌려주고, 스레드 · 채널 세션의 브리핑은 공유받은 파일을 따로 싣는다. 공개 프로젝트의 대화는 비공개 프로젝트에 공유받은 파일을 찾지 못한다 | 테스트(`packages/kernel/src/channel-shared-files.test.ts`). 모델이 그 줄을 보고 주인 공간의 번호로 여는지는 실물로 확인하지 않았다(추측) |
 | 브리핑은 공유받은 파일이 많거나 스레드 · 알림이 길어도 어림 4천 토큰을 넘지 않고, 넘치면 공유받은 파일 목록부터 줄인다 | 테스트(`packages/agents/src/channel-briefing.test.ts` · `channel-session-briefing.test.ts`) |
 
+## 팀 템플릿의 목적(2026-11-06)
+
+템플릿이 팀과 프로젝트의 목적을 담고, 넣을 때 채울 칸을 넣게 했습니다. 결정은 `docs/decisions/2026-11-05-팀-템플릿-v0-의-모양.md` 「만들며 더 정한 것:
+템플릿이 팀의 목적을 담는다」에 있습니다. 모델이 끼지 않는 일이라 녹취는 새로 뜨지 않았습니다.
+
+| 본 것 | 근거 |
+|---|---|
+| 팀에서 뽑은 템플릿은 그 팀의 목적을 담고, 목적이 빈 팀의 초안에는 목적 칸이 없다 | 테스트(`packages/kernel/src/templates.test.ts`), e2e(`templates.spec.ts`) |
+| 넣으면 만든 팀과 그 템플릿으로 연 프로젝트의 목적이 칸을 채운 글로 선다. 목적 없는 지난 판도 넣어지고 목적은 빈 글이다 | 테스트(`templates.test.ts` · `template-plan.test.ts`), e2e |
+| 칸을 채워 200자를 넘으면 계획 보기의 고칠 곳에 「일반 · 목적」으로 서고 「넣기」가 꺼지며, 넣기 창구도 아무것도 만들지 않는다 | 테스트(`templates.test.ts`), e2e |
+| 목적이 든 템플릿이 메모리 · 파일 · Postgres 장부를 그대로 오간다(본보기 팀의 목적으로 계약이 잰다) | 테스트(로컬 Postgres 16, `contract-templates.ts`) |
+| 템플릿 상세의 「목적」 칸 자리와 계획 보기 「팀」의 목적 줄 | 추측. 실물 앱에 팀 템플릿 화면이 없다 |
+
 ## ChatGPT Apps SDK 와 견준 빈자리(2026-11-06)
 
 정본은 OpenAI 의 레퍼런스(`developers.openai.com/apps-sdk/reference`)이고, 2026-11-06 에 다시 읽었습니다. `build/auth` · `build/state-management` 도

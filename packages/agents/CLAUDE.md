@@ -31,10 +31,10 @@ Managed Agents API 를 따릅니다(`docs/decisions/2026-11-04-DB-는-Managed-Ag
 | `drive-bytes.ts` | 바이트 저장소의 포트(`ByteStore`: 두기 · 받기 · 지우기 · 서명한 주소)와 메모리 구현(`memoryBytes`), 바이트의 자리(`DriveBlob`), 덮어쓰지 않는 객체 열쇠(`driveObjectKey`: `drive/<조직>/<공간>/<파일 번호>/<판 번호>`)와 받는 열쇠의 모양(`validObjectKey`), 미디어 형식(`mediaTypeOf` · `isTextMedia` · 같은 출처에서 보여도 되는 그림 `inlineSafe`). 계약은 `contract-bytes.ts`(`@os-playground/agents/contract-bytes`) |
 | `cron.ts` | 다섯 칸 cron 을 IANA 시간대의 벽시계로 맞추고 다음 실행(`upcomingRuns`)과 창 안의 마지막 실행(`latestRunIn`)을 셈한다. `Intl` 만 쓴다 |
 | `deployment.ts` | 배포의 깨우기: 상태(활성 · 일시 중지 · 보관)와 그 바꾸기, 실행(run)의 모양(앱 이벤트나 앱의 다시 깨우기가 깨웠으면 `source`), 지금 돌 예약 시각(`dueAt`), 웹훅의 말, 밖으로 내는 사건의 이름(`deployment.*` · `deployment_run.*`) |
-| `template.ts` | 팀 템플릿의 칸(Effect Schema: 팀원 · 팀장 · 필요한 앱 · 팀 일정 · 승인 자리 · 팀 공간의 틀 · 프로젝트 템플릿 · 채울 칸)과 검사(`validateTemplate`), 버전 규칙(`templateOutcome`), 팀이 도는 템플릿(`TeamTemplate`) |
-| `template-render.ts` | 채울 칸의 값을 `{{이름}}` 에 한 번에 넣는다(`renderTemplate`). 빠진 필수 칸 · 맞지 않는 값 · 선언하지 않은 칸은 막고, 선언하지 않은 자리표시는 그대로 두고 알린다 |
-| `template-plan.ts` | 넣을 계획(`planInjection`): 정의 · 배포 · 팀장 · 일정 · 틀 · 승인자 · 빠진 앱, 넣는 사람의 판정(`canWrite`), 팀 채널에 올릴 소개(`introductionsOf`) |
-| `template-diff.ts` | 템플릿 두 버전의 차이(`diffTemplates`). 바뀐 이름 · 설명과, 열쇠로 견준 팀원 · 일정 · 틀 · 프로젝트 · 앱 · 승인 자리 · 칸 |
+| `template.ts` | 팀 템플릿의 칸(Effect Schema: 팀원 · 팀장 · 필요한 앱 · 팀 일정 · 승인 자리 · 팀 공간의 틀 · 프로젝트 템플릿 · 채울 칸, 팀과 프로젝트 템플릿의 목적은 없어도 된다)과 검사(`validateTemplate`, 목적 200자 `purpose_too_long`), 버전 규칙(`templateOutcome`), 팀이 도는 템플릿(`TeamTemplate`) |
+| `template-render.ts` | 채울 칸의 값을 `{{이름}}` 에 한 번에 넣는다(`renderTemplate`, 팀 · 프로젝트의 목적에도). 빠진 필수 칸 · 맞지 않는 값 · 선언하지 않은 칸은 막고, 선언하지 않은 자리표시는 그대로 두고 알린다 |
+| `template-plan.ts` | 넣을 계획(`planInjection`): 팀(이름 · 칸을 채운 목적, 채워서 200자를 넘으면 `purpose_overflow` 로 서지 않는다) · 정의 · 배포 · 팀장 · 일정 · 틀 · 승인자 · 빠진 앱, 넣는 사람의 판정(`canWrite`), 팀 채널에 올릴 소개(`introductionsOf`) |
+| `template-diff.ts` | 템플릿 두 버전의 차이(`diffTemplates`). 바뀐 이름 · 설명 · 목적(프로젝트의 목적은 `project.purpose`)과, 열쇠로 견준 팀원 · 일정 · 틀 · 프로젝트 · 앱 · 승인 자리 · 칸 |
 | `environment.ts` | 환경(13단계)의 칸(Effect Schema). Managed Agents 의 `config`(`cloud` · `packages` · `networking`)는 이름과 모양 그대로, 우리가 더한 칸은 `computer`(자원 · 드라이브 · 금고 줄)에 따로 모은다. Managed Agents 가 400 으로 막는 검사(`environmentIssues`)와 허용 호스트의 모양(`validHost`) · 맞는지(`hostAllowed`), 금고 줄이 앱 하나를 쓰게 하는지(`credentialAllowed`), 조직의 기본 환경(`defaultEnvironmentDraft`, Unrestricted)과 새 환경 양식의 첫 값(`blankEnvironmentDraft`, Limited · 허용 없음), Managed Agents 로 넘길 본문(`managedAgentsBody`) |
 | `computer.ts` | 배포의 컴퓨터 한 줄(뜬 환경 · 설정의 사본 · 뜬 때 · 상태)과 지금 환경과 맞는지(`computerDrift`: 지금 · 바뀜 · 옮겨 감), 바뀐 자리(`driftedParts`), 칸의 차례와 상관없는 설정 글(`specText`, 커널이 그 해시를 세션 머리에 남긴다) |
 | `testing/seo-geo-team.ts` | 본보기 템플릿 「SEO/GEO 콘텐츠 팀」(`@os-playground/agents/testing/seo-geo-team`). 도메인 · 장부 · 커널 테스트가 함께 쓴다 |
