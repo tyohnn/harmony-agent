@@ -14,6 +14,8 @@ export { bodyMediaType, bodySize, byteSize, canRead, canWrite, channelOfSpace, D
 export type { DriveBody, DriveEntry, DriveFile, DriveSpace, FileAuthor, FileVersion, InlineVersion, ReadableSpace } from "./drive";
 export { driveObjectKey, inlineSafe, isTextMedia, mediaTypeOf, memoryBytes, plainMediaType, SIGNED_URL_SECONDS, validMediaType, validObjectKey } from "./drive-bytes";
 export type { ByteStore, DriveBlob } from "./drive-bytes";
+export { audienceCoversFile, canEditFile, canManageShares, canReadFile, liveShares, ShareAccess, shareVerdict } from "./drive-share";
+export type { FilePlacement, FileShare, SharedEntry, ShareVerdict } from "./drive-share";
 export { CHANNEL_MESSAGE_LIMIT, ChannelScope, channelAgents, coordinatedChannels, coordinatorOf, mentionOf, replyOf, routeOf, sameChannel, THREAD_RESULT_LIMIT, threadReplyOf, withoutMention } from "./channel";
 export type { Callable, ChannelMessage, Reply, Route, ThreadAnswer, ThreadClosure, ThreadSession } from "./channel";
 export { appendDigestLine, digestLine, threadHref } from "./channel-digest";
