@@ -16,6 +16,7 @@ import { ScreenFrame } from "@/components/screen/ScreenFrame";
 import { computerLabel, networkLabel, packagesLabel, resourcesLabel } from "@/lib/environments";
 import { listEnvironments, type EnvironmentRow } from "@/lib/environmentsApi";
 import { paths } from "@/lib/paths";
+import { useNow } from "@/components/panels/useNow";
 
 import { since } from "../../_components/labels";
 
@@ -29,11 +30,10 @@ export function EnvironmentsList()
 {
     const router = useRouter();
     const [environments, setEnvironments] = useState<ReadonlyArray<EnvironmentRow> | null | undefined>(null);
-    const [now, setNow] = useState(0);
+    const now = useNow(60_000, false) ?? 0;
 
     useEffect(() =>
     {
-        setNow(Date.now());
         void listEnvironments().then(setEnvironments);
     }, []);
 

@@ -14,6 +14,7 @@ import { DetailFrame } from "@/components/config/DetailFrame";
 import { agentDetail, createAgent, saveAgent, type AgentDetail } from "@/lib/agentsApi";
 import { paths } from "@/lib/paths";
 import { ScreenPending } from "@/components/screen/ScreenPending";
+import { useNow } from "@/components/panels/useNow";
 
 import { ConfigTab } from "./ConfigTab";
 import { DeploymentsTab, SessionsTab } from "./DeploymentsTab";
@@ -33,13 +34,12 @@ export function AgentDetailScreen({ params }: { readonly params: Promise<{ id: s
     const [detail, setDetail] = useState<AgentDetail | undefined | null>(null);
     const [tab, setTab] = useState("config");
     const [notice, setNotice] = useState<string | null>(null);
-    const [now, setNow] = useState(0);
+    const now = useNow(60_000, false) ?? 0;
 
     const load = useCallback(() => void agentDetail(id).then(setDetail), [id]);
 
     useEffect(() =>
     {
-        setNow(Date.now());
         load();
     }, [load]);
 

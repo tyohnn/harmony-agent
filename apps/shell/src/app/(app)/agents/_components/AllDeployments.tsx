@@ -12,6 +12,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { ScreenFrame } from "@/components/screen/ScreenFrame";
 import { listInstances, type InstanceChoice } from "@/lib/agentsApi";
 import { paths } from "@/lib/paths";
+import { useNow } from "@/components/panels/useNow";
 
 import { nextRunAt, wallTime } from "./labels";
 
@@ -31,11 +32,10 @@ export function AllDeployments()
 {
     const router = useRouter();
     const [deployments, setDeployments] = useState<ReadonlyArray<InstanceChoice> | null>(null);
-    const [now, setNow] = useState(0);
+    const now = useNow(60_000, false) ?? 0;
 
     useEffect(() =>
     {
-        setNow(Date.now());
         void listInstances().then(setDeployments);
     }, []);
 

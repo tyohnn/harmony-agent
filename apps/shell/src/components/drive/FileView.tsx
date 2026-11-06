@@ -14,6 +14,7 @@ import { operationLabel } from "@/lib/drive";
 import { previewKindOf } from "@/lib/drivePreview";
 import { paths } from "@/lib/paths";
 import { ago } from "@/lib/format";
+import { useNow } from "@/components/panels/useNow";
 
 import { FileEditor } from "./FileEditor";
 import { FilePreview } from "./FilePreview";
@@ -45,7 +46,7 @@ export function FileView({ space, path, shared, onSaved }: { readonly space: Spa
     const [editing, setEditing] = useState<{ readonly draft: string; readonly base: number } | null>(null);
     const [conflict, setConflict] = useState<string | null>(null);
     const [notice, setNotice] = useState<string | null>(null);
-    const [now, setNow] = useState(0);
+    const now = useNow(60_000, false) ?? 0;
     const [appOpen, setAppOpen] = useState(false);
 
     const load = useCallback(async (): Promise<void> =>
@@ -54,7 +55,6 @@ export function FileView({ space, path, shared, onSaved }: { readonly space: Spa
 
         setLoaded(file === undefined ? { kind: "missing" } : { kind: "ready", file });
         setHistory(versions);
-        setNow(Date.now());
     }, [space, path]);
 
     useEffect(() =>

@@ -12,6 +12,7 @@ import { Plus } from "@os-playground/ui/icons";
 import { ScreenFrame } from "@/components/screen/ScreenFrame";
 import { listAgents, type AgentRow } from "@/lib/agentsApi";
 import { paths } from "@/lib/paths";
+import { useNow } from "@/components/panels/useNow";
 
 import { modelLine, since } from "./labels";
 
@@ -24,11 +25,10 @@ export function AgentsList()
 {
     const router = useRouter();
     const [agents, setAgents] = useState<ReadonlyArray<AgentRow> | null>(null);
-    const [now, setNow] = useState(0);
+    const now = useNow(60_000, false) ?? 0;
 
     useEffect(() =>
     {
-        setNow(Date.now());
         void listAgents().then(setAgents);
     }, []);
 

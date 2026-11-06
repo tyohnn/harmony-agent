@@ -16,6 +16,7 @@ import { validSchedule } from "@os-playground/agents";
 import { agentDetail, createDeployment, type AgentDetail } from "@/lib/agentsApi";
 import { listEnvironments, type EnvironmentRow } from "@/lib/environmentsApi";
 import { paths } from "@/lib/paths";
+import { useNow } from "@/components/panels/useNow";
 
 import { nextRunAt, wallTime } from "./labels";
 
@@ -70,13 +71,12 @@ export function DeployForm({ params }: { readonly params: Promise<{ id: string }
     const [timezone, setTimezone] = useState("Asia/Seoul");
     const [error, setError] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
-    const [now, setNow] = useState(0);
+    const now = useNow(60_000, false) ?? 0;
     const [environments, setEnvironments] = useState<ReadonlyArray<EnvironmentRow>>([]);
     const [environmentId, setEnvironmentId] = useState("");
 
     useEffect(() =>
     {
-        setNow(Date.now());
         void agentDetail(id).then(setDetail);
         void listEnvironments().then((rows) =>
         {

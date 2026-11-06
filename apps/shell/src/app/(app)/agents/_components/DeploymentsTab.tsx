@@ -9,6 +9,7 @@ import { Plus } from "@os-playground/ui/icons";
 
 import { agentSessions, type AgentDetail, type AgentSession } from "@/lib/agentsApi";
 import { paths } from "@/lib/paths";
+import { useNow } from "@/components/panels/useNow";
 
 import { DeploymentCard } from "./DeploymentCard";
 import { since } from "./labels";
@@ -49,11 +50,10 @@ export function DeploymentsTab({ detail, onChange }: { readonly detail: AgentDet
 export function SessionsTab({ agentId }: { readonly agentId: string })
 {
     const [sessions, setSessions] = useState<ReadonlyArray<AgentSession> | null>(null);
-    const [now, setNow] = useState(0);
+    const now = useNow(60_000, false) ?? 0;
 
     useEffect(() =>
     {
-        setNow(Date.now());
         void agentSessions(agentId).then(setSessions);
     }, [agentId]);
 

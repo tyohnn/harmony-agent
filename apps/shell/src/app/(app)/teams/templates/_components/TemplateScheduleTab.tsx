@@ -1,12 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
-
 import { PURPOSE_LIMIT, type Template } from "@os-playground/agents";
 import { TagInput } from "@os-playground/blocks/tag-input";
 import { Textarea } from "@os-playground/ui/components/textarea";
 
 import { ConfigField, ConfigSection } from "@/components/config/ConfigSection";
+import { useNow } from "@/components/panels/useNow";
 
 import { FileListEditor, ScheduleRows } from "./TemplateParts";
 
@@ -20,18 +19,9 @@ import { FileListEditor, ScheduleRows } from "./TemplateParts";
 const DEFAULT_CRON = "0 9 * * 1";
 const DEFAULT_TIMEZONE = "Asia/Seoul";
 
-const useNow = (): number =>
-{
-    const [now, setNow] = useState(0);
-
-    useEffect(() => setNow(Date.now()), []);
-
-    return now;
-};
-
 export function TemplateScheduleTab({ shown, readOnly, onChange }: { readonly shown: Template; readonly readOnly: boolean; readonly onChange: (next: Template) => void })
 {
-    const now = useNow();
+    const now = useNow(60_000, false) ?? 0;
     const add = (): void =>
     {
         const taken = new Set(shown.schedules.map((schedule) => schedule.member));
@@ -60,7 +50,7 @@ export function TemplateScheduleTab({ shown, readOnly, onChange }: { readonly sh
 
 export function TemplateSpaceTab({ shown, readOnly, onChange }: { readonly shown: Template; readonly readOnly: boolean; readonly onChange: (next: Template) => void })
 {
-    const now = useNow();
+    const now = useNow(60_000, false) ?? 0;
     const project = shown.project;
     const setProject = (next: Partial<Template["project"]>): void => onChange({ ...shown, project: { ...project, ...next } });
 
