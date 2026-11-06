@@ -305,6 +305,11 @@ export interface StartOptions
     readonly agentVersion?: number;
     readonly channel?: { readonly key: string };
     readonly title?: string;
+    /**
+     * 배포의 실행으로 연다(「지금 실행」, 2026-11-06). 일정 · 웹훅 · 앱 이벤트로 깨운 실행과 같이 연 사람을 적지 않아 청중이 조직이고, 누른 사람은
+     * 첫 말의 보낸 이(`by`)로만 남아 그 차례의 승인을 한다
+     */
+    readonly run?: true;
 }
 
 /** 세션을 연다. 차례는 돌리지 않는다. 머리의 첫 말은 `prompt` 다 */
@@ -317,9 +322,9 @@ const openSession = async (prompt: string, config: KernelConfig, options: StartO
     await ensureTenant(config);
 
     const { environmentId, computer } = await sessionSetting(config, options.instanceId);
-    const person = personOf(config);
-    const { channel, ...bindings } = options;
-    // ⚠ 사람이 연 세션에는 연 사람을 적는다. 사람 없이 연 세션(일정 · 웹훅 · 앱 이벤트 · 채널 세션)에는 없다
+    const { channel, run, ...bindings } = options;
+    const person = run === true ? undefined : personOf(config);
+    // ⚠ 사람이 연 세션에는 연 사람을 적는다. 사람 없이 연 세션(일정 · 웹훅 · 앱 이벤트 · 채널 세션)과 배포의 실행(「지금 실행」)에는 없다
     const record = await config.store.createSession({ id, tenantId: config.tenantId, header: { ...header, mode: config.mode, ...(channel === undefined ? {} : { channel }), ...(computer === undefined ? {} : { computer }) }, createdAt: now.toISOString(), ...bindings, environmentId, ...(person === undefined ? {} : { openedBy: person.userId }) });
     const [places, instance, seat] = await Promise.all([placesOf(config, record), bindingOf(config, record), seatOf(record, config)]);
 
@@ -362,7 +367,7 @@ export const startSession = async (message: OutgoingMessage, config: KernelConfi
     return { id: session.id, mode: config.mode };
 };
 
-type InstanceOptions = Pick<StartOptions, "projectId" | "threadId" | "channel" | "title">;
+type InstanceOptions = Pick<StartOptions, "projectId" | "threadId" | "channel" | "title" | "run">;
 
 /** 인스턴스로 열 때의 묶음. 그 배포의 컴퓨터를 세우고(멈춰 있으면 이어 쓴다) 정의의 지금 버전을 고정한다. 없는 인스턴스면 `undefined` */
 const instanceOptions = async (instanceId: string, config: KernelConfig, options: InstanceOptions): Promise<StartOptions | undefined> =>

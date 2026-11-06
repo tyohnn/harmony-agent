@@ -7,6 +7,8 @@ import { blankConfig } from "@os-playground/agents";
 import { LOCAL_USER, type KernelConfig } from "../config";
 import { listSpaces, writeDriveFile } from "../drive";
 import { createAgent, hire } from "../instances";
+import { createProject, inviteToProject } from "../projects";
+import { runDeployment } from "../wake";
 import { addTeamMember, createTeam, setTeamLead } from "../teams";
 import { tempRoot, type TempRoot } from "../testing/root";
 // ⚠ 묶음 모두(`./index`)를 먼저 읽는다. 채널 묶음을 먼저 읽으면 채널 → 커널의 차례 → 도구 묶음 모두 → 말 전하기 묶음이 덜 읽힌 채널 묶음을 부른다
@@ -142,5 +144,20 @@ describe("공개 채널의 차례가 쓰는 자리(12b 의 쓰기 쪽)", () =>
 
         expect(await call("drive.write", { space: `team:${cast.marketing}`, path: "일정.md", content: "10월" }, open)).toMatchObject({ ok: true });
         expect(await call("summary.update", { channel: `team:${cast.marketing}`, content: "# 요약\n- 10월에 연다" }, open)).toMatchObject({ ok: true });
+    });
+});
+
+describe("「지금 실행」으로 연 세션이 쓰는 자리(2026-11-06)", () =>
+{
+    it("지금 실행으로 연 세션은 조직의 청중이라 프로젝트 공간에 쓴다", async () =>
+    {
+        const runner = (await hire((await createAgent(blankConfig("정리"), me)).id, { name: "정리", initialMessage: "카드 목록을 정리해 줘" }, me))?.id ?? "";
+        const project = await createProject("장보기", me);
+
+        await inviteToProject(project.id, { type: "instance", instanceId: runner }, me);
+
+        const started = await runDeployment(runner, me);
+
+        expect(await call("drive.write", { space: `project:${project.id}`, path: "할-일-카드.md", content: "우유 사기" }, { sessionId: started?.id ?? "", instanceId: runner })).toMatchObject({ ok: true, data: { version: 1 } });
     });
 });

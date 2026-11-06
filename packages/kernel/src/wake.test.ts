@@ -263,6 +263,22 @@ describe("깨우기", () =>
         expect(heard).toEqual([]);
     });
 
+    it("지금 실행으로 연 세션은 배포의 실행이라 연 사람을 적지 않고(조직의 청중), 누른 사람은 그 실행을 시작한 사람으로만 남는다", async () =>
+    {
+        const id = await deploy();
+        const started = await runDeployment(id, config, NINE);
+        const events: Array<SessionEvent> = [];
+
+        await subscribe(started?.id ?? "", 0, (timed) => events.push(timed.event), config);
+        await settle(started?.id ?? "");
+
+        const record = await config.store.getSession(config.tenantId, started?.id ?? "");
+
+        expect(record).toBeDefined();
+        expect(record).not.toHaveProperty("openedBy");
+        expect(events.find((event) => event.kind === "user.said")).toMatchObject({ text: TODAY, by: { userId: config.principal.kind === "person" ? config.principal.userId : "" } });
+    });
+
     it("보관한 배포는 일정 · 웹훅 · 지금 실행 어느 것으로도 깨우지 않고, 다시 되살리지 못한다", async () =>
     {
         const id = await deploy();
