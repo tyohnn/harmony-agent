@@ -74,13 +74,14 @@ npm run dev                                   # 창(3800). 커널은 녹취를 �
 KERNEL_MODE=real npm run dev                  # 실물 세션. 열쇠는 CLAUDE_API_KEY → ANTHROPIC_API_KEY → AI_GATEWAY_API_KEY
 npx turbo typecheck lint test
 PLAYWRIGHT_CHROMIUM_PATH=/opt/pw-browsers/chromium npm run e2e -w @os-playground/shell
-scripts/db-local.sh                           # 로컬 Postgres 를 띄우고 마이그레이션을 적용한 뒤 DATABASE_URL 을 찍는다
+scripts/db-local.sh                           # 로컬 Postgres 를 띄우고 마이그레이션을 적용한 뒤 DATABASE_URL 을 찍는다(리눅스)
+scripts/db-docker.sh                          # 같은 일을 도커로 한다(맥 · 윈도). stop · reset 도 받는다
 DATABASE_URL=… npx turbo test                 # Postgres 장부의 계약과 RLS 까지 잰다. 창과 e2e 도 같은 변수로 Postgres 위에서 돈다
 ```
 
 ## 로컬 스택
 
-4단계부터 DB 를 씁니다. 도커 없이 `scripts/db-local.sh` 가 Postgres 16 클러스터를 `.sessions/pg` 에 띄우고 포트는 **5442x** 의
+4단계부터 DB 를 씁니다. 리눅스에서는 도커 없이 `scripts/db-local.sh` 가 Postgres 16 클러스터를 `.sessions/pg` 에 띄우고 포트는 **5442x** 의
 DB 자리(54422)입니다. 이웃 저장소의 스택과 겹치지 않게 고른 대역입니다(resolv-ai 5432x · genwood 5434x · hathway 5436x ·
 agent-campus 5438x · scaffold 5440x). `DATABASE_URL` 이 없으면 창은 파일 장부(`.sessions/ledger`)로 돕니다.
 

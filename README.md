@@ -8,7 +8,8 @@ npx -y npm@11.6.2 install
 npm run dev
 ```
 
-창은 <http://127.0.0.1:3800> 에 뜹니다.
+창은 <http://127.0.0.1:3800> 에 뜹니다. Postgres 위에서 돌리려면 맥 · 윈도는 `scripts/db-docker.sh`,
+리눅스는 `scripts/db-local.sh` 가 찍어 주는 `DATABASE_URL` 을 붙입니다.
 
 ```
 npx turbo typecheck lint test
