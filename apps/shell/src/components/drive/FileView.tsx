@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { inlineSafe, type SpaceScope } from "@os-playground/agents";
+import { isLinkFile } from "@os-playground/apps";
 import { Alert, AlertAction, AlertDescription } from "@os-playground/ui/components/alert";
 import { Badge } from "@os-playground/ui/components/badge";
 import { Button, buttonVariants } from "@os-playground/ui/components/button";
@@ -16,6 +17,7 @@ import { ago } from "@/lib/format";
 
 import { FileEditor } from "./FileEditor";
 import { FilePreview } from "./FilePreview";
+import { LinkView } from "./LinkView";
 import { ShareDialog } from "./ShareDialog";
 
 /**
@@ -28,6 +30,7 @@ import { ShareDialog } from "./ShareDialog";
  * ⚠ 글이 아닌 파일(그림 · 문서)은 고치지 않는다. 그림은 바이트 창구(`/api/drive/raw`)의 주소로 보이고, PDF · DOCX · PPTX · XLSX 는
  *    출처 없는 틀에서 미리 보며(`FilePreview`), 나머지와 그리지 못한 문서는 「받기」로만 받는다.
  * ⚠ 「고치기」는 그 파일의 새 판을 쓸 수 있는 사람에게만 선다(`writable`). 「보기」로 공유받은 파일과 읽기만 하는 공간의 파일이 그렇다.
+ * ⚠ 링크 파일(`.link`)의 지금 판은 내용 대신 링크를 연 자리(`LinkView`)가 선다. 앱의 화면이나 창 안의 패널로 열고, 지난 판은 글로 읽는다(2026-11-06).
  * ⚠ 공유받은 파일(`shared`)은 주인 공간의 주소(`space`)로 열고 어느 공간에서 왔는지를 보인다. 공유받은 공간은 다시 공유하지 못하므로 「공유」를 두지 않는다.
  */
 type Loaded = { readonly kind: "loading" } | { readonly kind: "missing" } | { readonly kind: "ready"; readonly file: DriveFile };
@@ -168,7 +171,9 @@ export function FileView({ space, path, shared, onSaved }: { readonly space: Spa
                     </p>
                 )}
 
-            {editing === null
+            {editing === null && old === undefined && isLinkFile(path, file.mediaType)
+                ? <LinkView space={space} path={path} />
+                : editing === null
                 ? <FileBody space={space} path={path} file={shown} deleted={old?.operation === "deleted"} loading={old !== undefined && past?.version !== old.version} />
                 : <FileEditor key={`${editing.base}-${editing.draft.length}`} path={path} content={editing.draft} submit="새 판으로 저장" onSave={save} onClose={() => setEditing(null)} />}
 

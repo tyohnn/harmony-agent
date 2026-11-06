@@ -5,15 +5,17 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } f
 import { EmptyState } from "@os-playground/blocks/empty-state";
 import type { SpaceScope } from "@os-playground/agents";
 import { Button } from "@os-playground/ui/components/button";
-import { Plus, Share, Upload } from "@os-playground/ui/icons";
+import { Link, Plus, Share, Upload } from "@os-playground/ui/icons";
 import { cn } from "@os-playground/ui/lib/utils";
 
 import { listSpace, uploadFile, writeFile, type DriveEntry, type SharedMark } from "@/lib/driveApi";
 import { parseSpace, spaceParam } from "@/lib/drive";
+import { saveLink } from "@/lib/linkApi";
 
 import { FileEditor } from "./FileEditor";
 import { FileTree } from "./FileTree";
 import { FileView } from "./FileView";
+import { LinkPaste } from "./LinkPaste";
 import { buildTree } from "./tree";
 
 /**
@@ -26,6 +28,7 @@ import { buildTree } from "./tree";
  * ⚠ 칸은 테두리 · 둥근 모서리 없이 놓인 자리(드라이브 화면의 본문 · 채널의 「파일 및 링크」 탭)를 그대로 채운다. 위쪽 경계는 놓는 쪽이 정한다.
  * ⚠ 이 공간이 공유받은 파일은 파일 나무 밑의 「공유받은 파일」에 어느 공간에서 왔는지와 함께 따로 선다. 경로가 이 공간의 파일과 겹쳐도 두 줄이 따로 서고,
  *    공유받은 파일은 주인 공간의 주소로 연다. 그래서 연 파일은 경로만이 아니라 공간과 경로로 기억한다.
+ * ⚠ 「링크 붙여 넣기」는 주소를 링크 파일(`.link`)로 공간의 맨 위에 둔다(2026-11-06). 같은 이름의 링크가 있으면 그 파일을 연다.
  */
 type Listing = { readonly kind: "loading" } | { readonly kind: "unreadable" } | { readonly kind: "failed"; readonly error: string } | { readonly kind: "ready"; readonly entries: ReadonlyArray<DriveEntry> };
 
@@ -49,7 +52,7 @@ export function DriveBrowser({ space: given, openPath, className }: {
     const space = useMemo(() => given, [key]);
     const [listing, setListing] = useState<Listing>({ kind: "loading" });
     const [open, setOpen] = useState<Opened | null>(openPath === undefined ? null : { path: openPath });
-    const [creating, setCreating] = useState(false);
+    const [creating, setCreating] = useState<"file" | "link" | false>(false);
     const [error, setError] = useState<string | null>(null);
     const picker = useRef<HTMLInputElement>(null);
     const sharedFrom = open?.shared?.space;
@@ -84,6 +87,23 @@ export function DriveBrowser({ space: given, openPath, className }: {
         setError(saved.kind === "conflict" ? "같은 경로에 파일이 이미 있어서 그 파일을 열었어요." : null);
         setCreating(false);
         setOpen({ path });
+        await reload();
+    };
+
+    const paste = async (url: string, title: string): Promise<void> =>
+    {
+        const saved = await saveLink(space, { url, ...(title === "" ? {} : { title }) });
+
+        if (saved.kind === "failed")
+        {
+            setError(saved.error);
+
+            return;
+        }
+
+        setError(saved.kind === "conflict" ? "같은 이름의 링크가 이미 있어서 그 링크를 열었어요." : null);
+        setCreating(false);
+        setOpen({ path: saved.path });
         await reload();
     };
 
@@ -128,7 +148,7 @@ export function DriveBrowser({ space: given, openPath, className }: {
             onClick={() =>
             {
                 setError(null);
-                setCreating(true);
+                setCreating("file");
             }}
         >
             <Plus data-icon="inline-start" aria-hidden />새 파일
@@ -143,12 +163,25 @@ export function DriveBrowser({ space: given, openPath, className }: {
                     <span className="flex items-center">
                         <Button variant="ghost" size="icon-sm" aria-label="파일 올리기" title="파일 올리기" onClick={() => picker.current?.click()}><Upload aria-hidden /></Button>
                         <input ref={picker} type="file" hidden aria-label="올릴 파일" onChange={(event) => void upload(event)} />
+                        <Button
+                            variant="ghost"
+                            size="icon-sm"
+                            aria-label="링크 붙여 넣기"
+                            title="링크 붙여 넣기"
+                            onClick={() =>
+                            {
+                                setError(null);
+                                setCreating("link");
+                            }}
+                        >
+                            <Link aria-hidden />
+                        </Button>
                         {newFile}
                     </span>
                 </div>
                 <FileTree
                     nodes={buildTree(own.map((entry) => entry.path))}
-                    open={creating || open?.shared !== undefined ? null : (open?.path ?? null)}
+                    open={creating !== false || open?.shared !== undefined ? null : (open?.path ?? null)}
                     onOpen={(path) =>
                     {
                         setError(null);
@@ -164,7 +197,7 @@ export function DriveBrowser({ space: given, openPath, className }: {
                             <ul aria-label="공유받은 파일" className="flex flex-col">
                                 {shared.map((entry) =>
                                 {
-                                    const current = !creating && open?.shared?.space === entry.shared.space && open.path === entry.path;
+                                    const current = creating === false && open?.shared?.space === entry.shared.space && open.path === entry.path;
 
                                     return (
                                         <li key={`${entry.shared.space}:${entry.path}`}>
@@ -193,7 +226,9 @@ export function DriveBrowser({ space: given, openPath, className }: {
             <div className="flex min-h-0 min-w-0 flex-col gap-3 overflow-y-auto p-4">
                 {listing.kind === "failed" ? <p role="alert" className="text-destructive">{listing.error}</p> : null}
                 {error === null ? null : <p role="alert" className="text-[length:var(--ui-text-sm)] text-destructive">{error}</p>}
-                {creating
+                {creating === "link"
+                    ? <LinkPaste onSave={paste} onClose={() => setCreating(false)} />
+                    : creating === "file"
                     ? <FileEditor content="" submit="파일 만들기" onSave={create} onClose={() => setCreating(false)} />
                     : open !== null
                         ? <FileView key={`${spaceParam(openSpace)}:${open.path}`} space={openSpace} path={open.path} {...(open.shared === undefined ? {} : { shared: open.shared })} onSaved={() => void reload()} />

@@ -215,6 +215,8 @@ export const paths = {
     driveFileApi: (space: SpaceScope, path?: string, version?: number): string =>
         `/api/drive/file?space=${enc(spaceParam(space))}${path === undefined ? "" : `&path=${enc(path)}`}${version === undefined ? "" : `&version=${version}`}`,
     driveHistoryApi: (space: SpaceScope, path: string): string => `/api/drive/history?space=${enc(spaceParam(space))}&path=${enc(path)}`,
+    /** 링크 파일 하나를 연다(`POST`). 열 앱을 고르고 기억하거나, 기억을 지우고 다시 고른다 */
+    driveOpenApi: (space: SpaceScope, path: string): string => `/api/drive/open?space=${enc(spaceParam(space))}&path=${enc(path)}`,
     /** 파일의 바이트. 받기(`GET`, 판을 주면 그 판)와 올리기(`POST`, 기준 판과 함께) */
     driveRawApi: (space: SpaceScope, path: string, version?: number, baseVersion?: number): string =>
         `/api/drive/raw?space=${enc(spaceParam(space))}&path=${enc(path)}${version === undefined ? "" : `&version=${version}`}${baseVersion === undefined ? "" : `&baseVersion=${baseVersion}`}`,
