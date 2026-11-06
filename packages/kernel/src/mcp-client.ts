@@ -4,6 +4,7 @@ import { MCP_APP_MIME, type AppManifest, type BearerChallenge } from "@os-playgr
 import { settleChallenge } from "./app-auth/challenge";
 import { bearerFor } from "./app-auth/credentials";
 import type { KernelConfig } from "./config";
+import { guardedFetch } from "./egress";
 
 /**
  * 커널이 설치한 앱의 MCP 서버를 부르는 클라이언트(7b-2). 화면 틀 읽기 · 화면이 부른 도구 · 앱 이벤트 구독이 모두 여기를 지난다.
@@ -119,7 +120,7 @@ export const withAppClient = async <T>(app: AppManifest, config: KernelConfig, w
         { name: "os-playground", version: "0.1.0" },
         { capabilities: { extensions: { "io.modelcontextprotocol/ui": { mimeTypes: [MCP_APP_MIME] } } }, versionNegotiation: { mode: "auto" } },
     );
-    const transport = new StreamableHTTPClientTransport(new URL(app.server.url), { authProvider: authFor(app, config, bearer.kind === "token" ? bearer.token : undefined, connected) });
+    const transport = new StreamableHTTPClientTransport(new URL(app.server.url), { fetch: guardedFetch, authProvider: authFor(app, config, bearer.kind === "token" ? bearer.token : undefined, connected) });
     let initialized: unknown;
 
     transport.onmessage = (message) =>

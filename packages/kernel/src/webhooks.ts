@@ -3,6 +3,7 @@ import type { SessionEvent } from "@os-playground/session";
 
 import { listApps } from "./apps";
 import type { KernelConfig } from "./config";
+import { guardedFetch } from "./egress";
 import { messagesUrl, sessionGrant } from "./grants";
 
 /**
@@ -41,7 +42,7 @@ const deliver = (deliveries: ReadonlyArray<WebhookDelivery>, tenantId: string, s
 };
 
 /** 장부에 덧붙은 사건 하나를 구독한 앱에 알린다 */
-export const notifyApps = async (config: KernelConfig, sessionId: string, event: SessionEvent, firstStart: boolean, send: Send = fetch): Promise<void> =>
+export const notifyApps = async (config: KernelConfig, sessionId: string, event: SessionEvent, firstStart: boolean, send: Send = guardedFetch): Promise<void> =>
 {
     const owner = event.kind === "tool.called" ? appToolOf(event.name)?.appId ?? "" : "";
 
@@ -54,5 +55,5 @@ export const notifyApps = async (config: KernelConfig, sessionId: string, event:
 };
 
 /** 세션을 보관하거나 지웠다 */
-export const notifyEnded = async (config: KernelConfig, sessionId: string, send: Send = fetch): Promise<void> =>
+export const notifyEnded = async (config: KernelConfig, sessionId: string, send: Send = guardedFetch): Promise<void> =>
     deliver(endedWebhooks(await listApps(config), sessionId, new Date().toISOString()), config.tenantId, send);
