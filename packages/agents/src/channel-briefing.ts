@@ -40,6 +40,8 @@ export interface BriefingChannel
     readonly key: string;
     readonly name: string;
     readonly kind: "team" | "project";
+    /** 팀 채널이면 그 팀의 슬러그. 메모리 경로(`/memories/team/<슬러그>`)가 쓴다. 프로젝트 채널에는 없다 */
+    readonly slug?: string;
     /** 채널의 목적(팀 · 프로젝트의 칸, 200자). 비었거나 없으면 「아직 없다」고 적는다 */
     readonly purpose?: string;
     readonly members: ReadonlyArray<string>;

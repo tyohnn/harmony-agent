@@ -1,3 +1,4 @@
+import { audienceSeesChannel } from "./audience";
 import { clipTokens, roughTokens, SUMMARY_TOKEN_LIMIT } from "./channel-memory";
 import { validDrivePath, type SpaceScope } from "./drive";
 import { isTeamMember, sameActor, type Roster } from "./team";
@@ -13,7 +14,7 @@ import type { Audience } from "./visibility";
  *
  * ⚠ **세션에 넣는 자리는 대화가 선 자리가 정한다**(`memoryPlaces`). 프로젝트 채널은 프로젝트 → 그 프로젝트에 참여한 팀 가운데 이 에이전트가 속한
  *    팀 → 에이전트, 팀 채널은 팀 → 에이전트, DM 은 에이전트 → 그 DM, 채널에 서지 않은 대화는 에이전트뿐이다.
- * ⚠ **에이전트는 공간 번호가 아니라 자리의 경로로 부른다.** `/memories/project` · `/memories/team/<팀 이름>` · `/memories/agent` · `/memories/dm` 이고
+ * ⚠ **에이전트는 공간 번호가 아니라 자리의 경로로 부른다.** `/memories/project` · `/memories/team/<팀 슬러그>` · `/memories/agent` · `/memories/dm` 이고
  *    커널의 메모리 도구가 그 자리의 공간 `memory/` 로 옮긴다(`resolveMemoryPath`). 이 세션에 없는 자리는 없는 것이다.
  * ⚠ 누가 그 공간에 쓰는지 · 지금 대화보다 넓은지는 드라이브의 판정 그대로다. 여기에 더한 규칙은 둘이다. 팀 · 프로젝트의 `MEMORY.md` 는 그 채널의
  *    코디네이터만 고친다(`indexWriter`). 다른 메모리 파일은 frontmatter 의 `name` · `description` 이 있어야 쓴다(`memoryFileIssue`).
@@ -126,17 +127,19 @@ export const memoryFileIssue = (path: string, content: string): MemoryFileIssue 
 export interface MemoryPlace
 {
     readonly kind: "project" | "team" | "agent" | "dm";
-    /** 메모리 도구의 경로 뿌리(`/memories/project` · `/memories/team/<팀 이름>` · `/memories/agent` · `/memories/dm`) */
+    /** 메모리 도구의 경로 뿌리(`/memories/project` · `/memories/team/<팀 슬러그>` · `/memories/agent` · `/memories/dm`) */
     readonly root: string;
     /** 그 자리의 드라이브 공간 */
     readonly space: SpaceScope;
 }
 
-/** 경로 한 조각으로 쓸 팀 이름. 빗금은 쓸 수 없어 하이픈으로 바꾼다 */
-const teamSegment = (name: string): string => name.trim().replace(/[\\/]+/g, "-") || "팀";
-
-/** 채널의 메모리 자리의 경로. 팀 채널은 `/memories/team/<팀 이름>`, 프로젝트 채널은 `/memories/project` 다 */
-export const channelMemoryRoot = (kind: "team" | "project", name: string): string => (kind === "project" ? `${MEMORY_ROOT}/project` : `${MEMORY_ROOT}/team/${teamSegment(name)}`);
+/**
+ * 채널의 메모리 자리의 경로. 팀 채널은 `/memories/team/<팀 슬러그>`, 프로젝트 채널은 `/memories/project` 다.
+ *
+ * ⚠ 팀은 이름이 아니라 슬러그로 부른다(2026-11-06). 이름이 같은 팀이 한 조직에 둘 서면 경로가 겹치고, 이름을 바꾸면 적어 둔 경로가 깨지기 때문이다.
+ *    슬러그는 장부가 만들 때 짓는다(`team-slug.ts`).
+ */
+export const channelMemoryRoot = (kind: "team" | "project", slug: string): string => (kind === "project" ? `${MEMORY_ROOT}/project` : `${MEMORY_ROOT}/team/${slug}`);
 
 /** 그 대화에 메모리를 넣는 자리. 앞에 선 자리가 먼저다 */
 export const memoryPlaces = (audience: Audience, roster: Roster, instanceId: string): ReadonlyArray<MemoryPlace> =>
@@ -146,7 +149,7 @@ export const memoryPlaces = (audience: Audience, roster: Roster, instanceId: str
     {
         const team = roster.teams.find((each) => each.id === teamId);
 
-        return team === undefined ? undefined : { kind: "team", root: channelMemoryRoot("team", team.name), space: { kind: "team", teamId } };
+        return team === undefined ? undefined : { kind: "team", root: channelMemoryRoot("team", team.slug), space: { kind: "team", teamId } };
     };
 
     switch (audience.kind)
@@ -166,7 +169,9 @@ export const memoryPlaces = (audience: Audience, roster: Roster, instanceId: str
 
             const project = roster.projects.find((each) => each.id === channel.projectId);
             const teams = (project?.teamIds ?? [])
-                .filter((teamId) => roster.teams.some((team) => team.id === teamId && isTeamMember(team, { type: "instance", instanceId })))
+                // ⚠ 청중이 볼 수 없는 팀(공개 프로젝트에 참여한 비공개 팀)은 자리를 빈 자리로도 싣지 않는다(보안 리뷰 2026-11-06). 자리의 경로에
+                //    팀 이름이 들어 있어 브리핑만으로 숨은 팀의 이름이 새기 때문이다
+                .filter((teamId) => roster.teams.some((team) => team.id === teamId && isTeamMember(team, { type: "instance", instanceId })) && audienceSeesChannel(audience, { kind: "team", teamId }, roster))
                 .map(teamPlace)
                 .filter((place) => place !== undefined);
 

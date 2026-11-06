@@ -28,6 +28,8 @@ export interface ChannelInfo
     readonly scope: ChannelScope;
     readonly key: string;
     readonly name: string;
+    /** 팀 채널이면 그 팀의 슬러그(메모리 경로가 쓴다) */
+    readonly slug?: string;
     readonly roster: ReadonlyArray<Callable>;
     readonly coordinator?: Callable;
     /** 배포 번호와 사람 번호로 찾는 이름 */
@@ -60,7 +62,8 @@ const snapshotOf = async (config: KernelConfig): Promise<Snapshot> =>
 const infoOf = (scope: ChannelScope, snapshot: Snapshot): ChannelInfo | undefined =>
 {
     const project = scope.kind === "project" ? snapshot.projects.find((each) => each.id === scope.projectId) : undefined;
-    const name = scope.kind === "team" ? snapshot.teams.find((team) => team.id === scope.teamId)?.name : project?.name;
+    const team = scope.kind === "team" ? snapshot.teams.find((each) => each.id === scope.teamId) : undefined;
+    const name = scope.kind === "team" ? team?.name : project?.name;
 
     if (name === undefined)
     {
@@ -76,7 +79,7 @@ const infoOf = (scope: ChannelScope, snapshot: Snapshot): ChannelInfo | undefine
     const coordinatorId = coordinatorOf(scope, snapshot.teams, project);
     const coordinator = roster.find((member) => member.instanceId === coordinatorId);
 
-    return { scope, key: channelKey(scope), name, roster, names: snapshot.names, ...(coordinator === undefined ? {} : { coordinator }) };
+    return { scope, key: channelKey(scope), name, ...(team === undefined ? {} : { slug: team.slug }), roster, names: snapshot.names, ...(coordinator === undefined ? {} : { coordinator }) };
 };
 
 /** 채널 하나의 이름 · 구성원 · 코디네이터. 그 테넌트에 없는 채널이면 `undefined` 다 */

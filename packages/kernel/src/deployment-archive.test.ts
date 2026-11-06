@@ -59,6 +59,7 @@ describe("코디네이터인 배포의 보관", () =>
                 { scope: { kind: "team", teamId: project.originTeamId }, name: "가을 캠페인 팀" },
                 { scope: { kind: "project", projectId: project.id }, name: "가을 캠페인" },
             ],
+            hidden: 0,
         });
         expect((await config.store.getInstance(config.tenantId, lead))?.status).toBe("active");
     });

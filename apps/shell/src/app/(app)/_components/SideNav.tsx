@@ -166,7 +166,7 @@ export function SideNav()
                         onCreateTeam={() => setCreatingTeam(true)}
                     />
                 )
-                : <DrillLayer root={layer} pathname={pathname} teams={teams} projects={projects} onBack={() => setShown({ pathname, layer: "home" })} />}
+                : <DrillLayer root={layer} pathname={pathname} teams={teams} projects={projects} deployments={deployments} onBack={() => setShown({ pathname, layer: "home" })} />}
 
             <SearchDialog open={searching} onOpenChange={setSearching} items={searchItems} onChanged={() => setReload((count) => count + 1)} />
             <CreateTeamDialog open={creatingTeam} onOpenChange={setCreatingTeam} />

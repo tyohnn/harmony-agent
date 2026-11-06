@@ -24,6 +24,7 @@ const team = (id: string, members: ReadonlyArray<Actor>, visibility?: Team["visi
     id,
     tenantId: "t",
     name: id,
+    slug: id,
     createdAt: at,
     members: members.map((member) => ({ ...member, joinedAt: at })),
     ...(visibility === undefined ? {} : { visibility }),
