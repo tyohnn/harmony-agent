@@ -109,7 +109,7 @@ describe("스레드가 끝날 때", () =>
         const feed = await channelFeed(team(teams.marketing), config);
 
         expect(await config.store.listThreadClosures(config.tenantId, [rootId])).toMatchObject([{ messageId: rootId, by: { type: "instance", instanceId: cast.copy }, result: "카피 세 줄을 drafts/카피.md 에 정리했어요" }]);
-        expect(feed?.posts.find((post) => post.id === rootId)?.done).toMatchObject({ by: "카피", result: "카피 세 줄을 drafts/카피.md 에 정리했어요" });
+        expect(feed?.posts.find((post) => post.id === rootId)?.done).toMatchObject({ type: "instance", by: "카피", result: "카피 세 줄을 drafts/카피.md 에 정리했어요" });
         expect(note).toMatchObject({ threadId: rootId, title: "가을 카피를 세 줄로 써 줘", agent: "카피", result: "카피 세 줄을 drafts/카피.md 에 정리했어요", reply: "카피 세 줄을 drafts/카피.md 에 썼어요." });
         expect(note?.line).toMatch(new RegExp(`^- \\d\\d:\\d\\d \\[가을 카피를 세 줄로 써 줘\\]\\(/teams/${teams.marketing}\\?thread=${rootId}\\) · 카피$`));
         await settled(record?.id ?? "");
