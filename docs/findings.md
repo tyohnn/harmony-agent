@@ -788,19 +788,21 @@ REST 를 흉내 낸 `fetch` 로만 쟀습니다. 문서는 2026-11-05 에 읽었
 | MCP Apps 명세에 해당하는 칸 | 초안에 주소 이동 · 앱에서 열기 · 되돌아올 곳의 메시지가 없다. `ui/open-link` 의 칸은 `url` 하나다. `ui.csp` 에도 되돌아올 곳은 없다 | 문서(`ext-apps` 의 `specification/draft/apps.mdx`) |
 | iframe 의 `pushState` 와 뒤로 가기 | 프록시가 `document.write` 로 넣은 문서에서 `pushState` 한 뒤 `history.go(-1)` 하면 같은 문서 안의 이동이 아니라 첫 항목을 다시 연다. 첫 항목을 `replaceState` 로 고쳐도 `about:blank` 대신 프록시 주소를 다시 열 뿐이다. 그래서 흉내가 기록을 들고 창이 제 기록에 비춘다. 창의 `history.back()` 과 머리의 「뒤로」가 화면을 되돌린다 | Chromium 에서 직접 잰 것 · e2e |
 | `noopener` 로 연 새 탭 | Playwright 가 `popup` 으로 받는다. 화면 안의 누름이 부모 창까지 사용자 활성화를 건네 새 탭이 막히지 않는다 | e2e(Chromium) |
+| 모델이 부른 앱 도구의 오류 결과와 `_meta` | 클로드 코드는 오류 결과의 `_meta`(`mcp/www_authenticate` · `io.modelcontextprotocol/serverInfo`)를 SDK 메시지의 `tool_use_result` 에 남긴다. 그때 `content` 는 블록이 아니라 「Error: 」를 붙인 글 하나다. user 메시지의 `tool_result` 블록에는 글과 `is_error` 만 있다. 커널이 그 도전으로 금고의 줄을 「다시 연결(scope)」로 적었다 | 녹취(`20261106-015200`, Haiku · 낮음 $0.0028) · 테스트(`chatgpt-tools.test.ts`) |
+| 오류 결과의 훅 | PostToolUse 는 오지 않고 PostToolUseFailure 가 `error`(글)만 싣는다. PostToolBatch 의 `tool_response` 도 글이다. 훅으로는 `_meta` 를 읽지 못한다 | 녹취 · SDK 타입(`PostToolUseFailureHookInput`) |
+| 모델 길의 요청 `_meta` | 클로드 코드가 `tools/call` 의 `_meta` 를 제 것(`claudecode/toolUseId` 등)으로만 짓는다. SDK 의 `McpHttpServerConfig` 에는 `_meta` 칸이 없고 `updatedInput` 은 `arguments` 만 바꾼다 | SDK 타입 · CLI 바이너리 |
 
 ### 하지 않은 것
 
 | 무엇 | 까닭 |
 |---|---|
-| 모델이 부른 도구에 힌트(`openai/subject` 등) 싣기 | 클로드 코드가 앱 서버를 바로 부르고 SDK 의 `mcpServers` 에는 `_meta` 를 더할 자리가 없다. `openai/locale` 과 같은 사정이다 |
-| 모델이 부른 도구의 결과에 실린 도전 | 커널은 `tool_use_result` 의 `_meta` 에서 읽어 금고에 적는다. 클로드 코드가 오류 결과의 `_meta` 를 남기는지는 녹취로 재지 않았다(추측) |
+| 모델이 부른 도구에 힌트(`openai/subject` 등) 싣기 | 클로드 코드가 앱 서버를 바로 부르고 요청의 `_meta` 를 제 것으로만 짓는다. SDK 의 `mcpServers` · 훅의 `updatedInput` 에는 `_meta` 를 더할 자리가 없다(위 표). `openai/locale` 과 같은 사정이다 |
 | 도구 결과의 도전으로 열린 연결의 단계 올리기를 사람 없이 하기 | 7b-2 처럼 「다시 연결」로 두고 사람이 맺는다. 화면 안에서는 연결하지 않고 맺는 자리로 가는 길만 세운다 |
 | `uploadFile({ library })` · `selectFiles` 의 보관함 | 보관함이 세션의 첨부라 그대로 둔다 |
 | `sendFollowUpMessage({ scrollToBottom })` | 대화는 늘 끝으로 내려간다 |
 | `safeArea` | 데스크톱이라 0 그대로다 |
 | 결제(Instant Checkout) · `ui/download-file` | 레퍼런스 밖이거나 이번 범위 밖이다 |
-| 실물 녹취 | 모델은 부르지 않았다. 화면 길은 e2e 가, 모델 길(`disallowedTools` · 도전)은 커널 테스트가 잰다 |
+| 실물 녹취 | 모델 길의 도전 하나만 떴다(`20261106-015200`). 화면 길은 e2e 가, `disallowedTools` 는 커널 테스트가 잰다 |
 
 ## 더 받아야 할 화면 사진
 
