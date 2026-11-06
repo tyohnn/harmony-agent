@@ -1,4 +1,4 @@
-import { createHash, createPublicKey, randomBytes, verify } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 
@@ -8,6 +8,7 @@ import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprot
 import { createMcpHandler, McpServer } from "@modelcontextprotocol/server";
 
 import { mixedHandler } from "./mixed-tools";
+import { agentDesk, type AgentClient, type AgentDeskOptions } from "./oauth-agents";
 
 /**
  * OAuth 로 지켜지는 시험 앱 서버(7b-2). 같은 HTTP 서버가 MCP 서버 · 보호 자원 메타데이터 · 작은 인가 서버를 함께 맡는다. 커널 테스트만 쓴다.
@@ -18,7 +19,8 @@ import { mixedHandler } from "./mixed-tools";
  * | `GET /.well-known/oauth-protected-resource/mcp` | 보호 자원 메타데이터 |
  * | `GET /.well-known/oauth-authorization-server/as` | 인가 서버 메타데이터(issuer 에 경로 `/as` 가 있다) |
  * | `GET /as/authorize` | 사람이 동의했다고 보고 바로 콜백으로 넘긴다 |
- * | `POST /as/token` · `/as/register` · `/as/revoke` | 토큰(인가 코드 · 갱신) · 동적 등록 · 철회 |
+ * | `POST /as/token` · `/as/register` · `/as/revoke` | 토큰(인가 코드 · 갱신 · 에이전트의 `client_credentials`) · 동적 등록(소유자의 토큰을 실으면 에이전트 등록) · 철회 |
+ * | `DELETE /as/register/<번호>` | 에이전트 등록 지우기(RFC 7592, `oauth-agents.ts`) |
  *
  * ⚠ 도구 `add_card` 는 `cards.write` 가 있어야 한다. 없으면 403 `insufficient_scope` 로 답한다.
  * ⚠ `mixed` 면 전송이 토큰 없이도 열리고 도구마다 `securitySchemes` 를 적는다(`mixed-tools.ts`). 실린 토큰이 틀리면 그때만 401 이다.
@@ -42,9 +44,9 @@ export interface OAuthAppOptions
     preRegistered?: { readonly clientId: string; readonly redirectUris: ReadonlyArray<string> };
     /** OpenID Connect 를 받는다. `openid` 를 알리고, 청하면 ID 토큰(서명 없음)에 지금 로그인한 사람(`signIn`)의 `sub` 를 싣는다 */
     openid: boolean;
-    /** 채널의 신원 증서(JWT bearer)를 받는다. 이 발급자를 믿고 그 공개 열쇠로 확인한다 */
-    identity?: { readonly issuer: string; readonly jwks: () => { readonly keys: ReadonlyArray<Readonly<Record<string, string>>> } };
-    /** `list_cards` 가 돌려줄 카드와 그 카드를 볼 수 있는 사용자. 사람의 토큰은 그 사람이, 채널의 토큰은 증서의 구성원 모두가 볼 수 있는 카드만 받는다 */
+    /** 에이전트의 계정을 받는다(2026-11-06). 이 범위를 담은 소유자의 토큰으로 등록하고, 에이전트는 등록한 공개 열쇠로 서명한 증서로 토큰을 받는다 */
+    agents?: AgentDeskOptions;
+    /** `list_cards` 가 돌려줄 카드와 그 카드를 볼 수 있는 사용자. 토큰의 사용자(사람이면 동의한 사람, 에이전트면 그 클라이언트 번호)가 볼 수 있는 카드만 받는다 */
     cards?: ReadonlyArray<{ readonly title: string; readonly owners: ReadonlyArray<string> }>;
 }
 
@@ -57,8 +59,10 @@ export interface OAuthAppRecords
     /** MCP 요청마다 실려 온 `Authorization` 과 `MCP-Protocol-Version` */
     readonly mcp: Array<{ readonly authorization?: string; readonly version?: string; readonly method?: string }>;
     readonly calls: Array<string>;
-    /** 받은 증서의 칸 */
+    /** 에이전트의 증서로 받은 칸 */
     readonly assertions: Array<Readonly<Record<string, unknown>>>;
+    /** 에이전트 등록에 실려 온 본문과 `Authorization` */
+    readonly agentRegistrations: Array<{ readonly body: unknown; readonly authorization?: string }>;
     /** 섞인 인증 모드에서 서버에 닿은 도구와 받은 `_meta` */
     readonly mixedCalls: Array<{ readonly name: string; readonly meta: unknown }>;
 }
@@ -78,6 +82,10 @@ export interface OAuthApp
     readonly signIn: (subject: string) => void;
     /** 접근 토큰마다 동의한 사람 */
     readonly subjectOf: (accessToken: string) => string | undefined;
+    /** 등록된 에이전트 */
+    readonly agentClients: () => ReadonlyArray<AgentClient>;
+    /** 앱의 관리자가 그 카드를 그 사용자(에이전트면 클라이언트 번호)에게 배정한다 */
+    readonly assign: (title: string, subject: string) => void;
     readonly close: () => Promise<void>;
 }
 
@@ -87,30 +95,7 @@ interface Grant
     readonly scope: string;
     readonly resource: string;
     readonly subject: string;
-    /** 채널의 증서로 받은 토큰이면 그 증서의 구성원과 연결하지 않은 사람의 수 */
-    readonly audience?: ReadonlyArray<string>;
-    readonly unlinked?: number;
 }
-
-/** 그 토큰이 볼 수 있는 카드인가. 채널의 토큰은 구성원 모두가 볼 수 있어야 하고, 연결하지 않은 사람이 있으면 아무것도 보지 못한다 */
-const sees = (grant: Grant, owners: ReadonlyArray<string>): boolean =>
-    grant.audience === undefined
-        ? owners.includes(grant.subject)
-        : (grant.unlinked ?? 0) === 0 && grant.audience.length > 0 && grant.audience.every((subject) => owners.includes(subject));
-
-const claimsOf = (part: string | undefined): Record<string, unknown> | undefined =>
-{
-    try
-    {
-        const read: unknown = JSON.parse(Buffer.from(part ?? "", "base64url").toString("utf8"));
-
-        return typeof read === "object" && read !== null ? read as Record<string, unknown> : undefined;
-    }
-    catch
-    {
-        return undefined;
-    }
-};
 
 const textOf = async (request: IncomingMessage): Promise<string> =>
 {
@@ -139,8 +124,9 @@ const TOOLS = [
 export const startOAuthApp = async (overrides: Partial<OAuthAppOptions> = {}): Promise<OAuthApp> =>
 {
     const options: OAuthAppOptions = { era: "legacy", tokenTtlSec: 3600, iss: "include", issSupported: true, cimd: false, registration: true, revocation: true, rotate: true, openid: false, ...overrides };
-    const records: OAuthAppRecords = { authorize: [], token: [], register: [], revoke: [], mcp: [], calls: [], assertions: [], mixedCalls: [] };
-    const usedJti = new Set<string>();
+    const desk = agentDesk(options.agents ?? { scope: "agents.write", jwks: () => undefined });
+    const records: OAuthAppRecords = { authorize: [], token: [], register: [], revoke: [], mcp: [], calls: [], assertions: desk.assertions, agentRegistrations: [], mixedCalls: [] };
+    const owners = new Map((options.cards ?? []).map((card) => [card.title, [...card.owners]]));
     const clients = new Map<string, { readonly redirectUris: ReadonlyArray<string> }>(options.preRegistered === undefined ? [] : [[options.preRegistered.clientId, { redirectUris: options.preRegistered.redirectUris }]]);
     const codes = new Map<string, Grant & { readonly redirectUri: string; readonly challenge: string }>();
     const access = new Map<string, Grant & { readonly expiresAt: number }>();
@@ -170,39 +156,10 @@ export const startOAuthApp = async (overrides: Partial<OAuthAppOptions> = {}): P
 
         if (name === "list_cards" && options.cards !== undefined && grant !== undefined)
         {
-            return { content: [{ type: "text", text: JSON.stringify(options.cards.filter((card) => sees(grant, card.owners)).map((card) => card.title)) }] };
+            return { content: [{ type: "text", text: JSON.stringify(options.cards.filter((card) => (owners.get(card.title) ?? []).includes(grant.subject)).map((card) => card.title)) }] };
         }
 
         return { content: [{ type: "text", text: `${name} 했어요` }] };
-    };
-
-    /** 채널의 신원 증서(RFC 7523). 믿는 발급자 · 그 열쇠의 서명 · 받는 이(토큰 끝점) · 끝나는 때 · 한 번 쓰는 번호를 확인한다 */
-    const asserted = (form: URLSearchParams): Grant | undefined =>
-    {
-        const [head, body, signature] = (form.get("assertion") ?? "").split(".");
-        const header = claimsOf(head);
-        const claims = claimsOf(body);
-        const jwk = options.identity?.jwks().keys.find((key) => key.kid === header?.kid);
-
-        if (options.identity === undefined || header?.alg !== "ES256" || claims === undefined || jwk === undefined || signature === undefined)
-        {
-            return undefined;
-        }
-
-        const signed = verify("sha256", Buffer.from(`${head}.${body}`), { key: createPublicKey({ key: { ...jwk }, format: "jwk" }), dsaEncoding: "ieee-p1363" }, Buffer.from(signature, "base64url"));
-        const jti = typeof claims.jti === "string" ? claims.jti : "";
-
-        if (!signed || claims.iss !== options.identity.issuer || claims.aud !== `${base}/as/token` || typeof claims.exp !== "number" || claims.exp * 1000 <= Date.now() || jti === "" || usedJti.has(jti))
-        {
-            return undefined;
-        }
-
-        usedJti.add(jti);
-        records.assertions.push(claims);
-
-        const audience = Array.isArray(claims["os:audience"]) ? claims["os:audience"].filter((item): item is string => typeof item === "string") : [];
-
-        return { clientId: String(claims.iss), scope: typeof claims.scope === "string" ? claims.scope : "cards.read", resource: form.get("resource") ?? "", subject: String(claims.sub), audience, unlinked: typeof claims["os:unlinked"] === "number" ? claims["os:unlinked"] : 0 };
     };
 
     const legacyServer = (grant?: Grant): Server =>
@@ -341,18 +298,18 @@ export const startOAuthApp = async (overrides: Partial<OAuthAppOptions> = {}): P
             return;
         }
 
-        if (form.get("grant_type") === "urn:ietf:params:oauth:grant-type:jwt-bearer")
+        if (form.get("grant_type") === "client_credentials" && options.agents !== undefined)
         {
-            const grant = asserted(form);
+            const client = desk.authenticate(form, `${base}/as`);
 
-            if (grant === undefined || grant.resource !== `${base}/mcp`)
+            if (client === undefined || form.get("resource") !== `${base}/mcp`)
             {
-                json(response, 400, { error: "invalid_grant" });
+                json(response, 400, { error: "invalid_client" });
 
                 return;
             }
 
-            const { refresh_token: _none, ...issued } = issue(grant);
+            const { refresh_token: _none, ...issued } = issue({ clientId: client.clientId, scope: "cards.read cards.write", resource: `${base}/mcp`, subject: client.clientId });
 
             json(response, 200, issued);
 
@@ -415,9 +372,9 @@ export const startOAuthApp = async (overrides: Partial<OAuthAppOptions> = {}): P
                         token_endpoint: `${base}/as/token`,
                         ...(options.registration ? { registration_endpoint: `${base}/as/register` } : {}),
                         ...(options.revocation ? { revocation_endpoint: `${base}/as/revoke` } : {}),
-                        scopes_supported: ["cards.read", "cards.write", "offline_access", ...(options.openid ? ["openid"] : [])],
+                        scopes_supported: ["cards.read", "cards.write", "offline_access", ...(options.openid ? ["openid"] : []), ...(options.agents === undefined ? [] : [options.agents.scope])],
                         code_challenge_methods_supported: ["S256"],
-                        token_endpoint_auth_methods_supported: ["none"],
+                        token_endpoint_auth_methods_supported: options.agents === undefined ? ["none"] : ["none", "private_key_jwt"],
                         client_id_metadata_document_supported: options.cimd,
                         authorization_response_iss_parameter_supported: options.issSupported,
                     });
@@ -435,6 +392,17 @@ export const startOAuthApp = async (overrides: Partial<OAuthAppOptions> = {}): P
                 {
                     const body: unknown = JSON.parse(await textOf(request));
                     const clientId = `client_${randomBytes(6).toString("hex")}`;
+
+                    if (request.headers.authorization !== undefined && options.agents !== undefined)
+                    {
+                        const owner = access.get(request.headers.authorization.replace(/^Bearer /, ""));
+                        const answer = desk.register(owner === undefined || owner.expiresAt <= Date.now() ? undefined : owner, body, base);
+
+                        records.agentRegistrations.push({ body, authorization: request.headers.authorization });
+                        json(response, answer.status, answer.body);
+
+                        return;
+                    }
 
                     records.register.push(body);
                     clients.set(clientId, { redirectUris: isRecord(body) && Array.isArray(body.redirect_uris) ? body.redirect_uris.map(String) : [] });
@@ -454,6 +422,13 @@ export const startOAuthApp = async (overrides: Partial<OAuthAppOptions> = {}): P
                     return;
                 }
                 default:
+                    if (url.pathname.startsWith("/as/register/") && request.method === "DELETE")
+                    {
+                        response.writeHead(desk.remove(url.pathname.slice("/as/register/".length), request.headers.authorization)).end();
+
+                        return;
+                    }
+
                     json(response, 404, { error: "없어요" });
             }
         };
@@ -480,6 +455,8 @@ export const startOAuthApp = async (overrides: Partial<OAuthAppOptions> = {}): P
             signedIn = subject;
         },
         subjectOf: (accessToken) => access.get(accessToken)?.subject,
+        agentClients: () => [...desk.clients.values()],
+        assign: (title, subject) => owners.get(title)?.push(subject),
         expireAll: () =>
         {
             for (const [token, grant] of access)

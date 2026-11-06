@@ -1,11 +1,12 @@
 import { connectionView, holderPerson, personHolder, protectedByTools, type AppManifest, type ConnectionView, type CredentialHolder } from "@os-playground/apps";
-import { canSeeChannel, channelHolderOf, channelOfKey } from "@os-playground/agents";
+import { canRegisterAgent, canSeeChannel, channelHolderOf, channelOfKey } from "@os-playground/agents";
 
 import { rosterOf, seatOf, seesSeat } from "../access";
 import { appTools, listApps } from "../apps";
 import type { KernelConfig } from "../config";
 import { withSessionCredentials } from "../session-spec";
 import { probe } from "./discovery";
+import { agentAccounts, type AgentAccounts } from "./agents";
 import { activeCredential } from "./credentials";
 import { appConnection, type AppConnection } from "./connect";
 
@@ -16,13 +17,14 @@ import { appConnection, type AppConnection } from "./connect";
  * ⚠ 지켜지지 않는 앱은 싣지 않는다. 연결할 것이 없다.
  * ⚠ 개인의 연결은 DM 안이 아니라 이 자리에서 맺는다(사람의 결정). 연결은 조직 · 앱 · 주인에 걸친 상태라 대화 하나의 자리가 아니다.
  * ⚠ 볼 수 없는 채널은 없는 것으로 답한다(부재).
+ * ⚠ 「내 연결」의 앱 줄에는 조직 소유자에게만, 에이전트의 계정을 받는 앱에만 배포마다의 등록(`agents`)을 싣는다(2026-11-06).
  */
 export interface ConnectionRow extends AppConnection
 {
     readonly appId: string;
     readonly name: string;
-    /** 채널의 신원을 받는 앱이라 이 채널은 사람이 연결하지 않고 커널이 증서로 잇는다. 그 줄은 맺고 끊지 않는다 */
-    readonly automatic: boolean;
+    /** 이 앱에 등록한 배포의 에이전트 계정. 「내 연결」에서 조직 소유자가 볼 때만 있다 */
+    readonly agents?: AgentAccounts;
 }
 
 export interface Connections
@@ -62,13 +64,11 @@ export const connectionsFor = async (target: ConnectionsTarget, config: KernelCo
         return undefined;
     }
 
-    const channel = channelOfKey(holder) !== undefined;
     const rows = await Promise.all((await listApps(config)).map(async (app): Promise<ConnectionRow> =>
     {
-        const automatic = channel && app.identity !== undefined;
-        const seen = await appConnection(app, holder, config);
+        const [seen, agents] = await Promise.all([appConnection(app, holder, config), target === "me" ? agentAccounts(app, config) : undefined]);
 
-        return { appId: app.id, name: app.name, ...seen, automatic, ...(automatic ? { manageable: false } : {}) };
+        return { appId: app.id, name: app.name, ...seen, ...(agents === undefined ? {} : { agents }) };
     }));
 
     return { holder, rows: rows.filter((row) => row.protected) };
@@ -99,11 +99,16 @@ export const sessionConnection = async (app: AppManifest, sessionId: string, con
     }
 
     const scoped = await withSessionCredentials(sessionId, config);
+    const active = await activeCredential(app.id, scoped);
+    // ⚠ 에이전트 계정의 줄이면 그 등록은 조직 소유자가 「내 연결」에서 다룬다
+    const agent = active?.kind === "agent";
     const holder = scoped.credentialHolder ?? "org";
     const person = holderPerson(holder);
-    const manageAt = person === undefined ? holder : "me";
-    const mine = person === undefined || (config.principal.kind === "person" && config.principal.userId === person);
-    const view = connectionView(await activeCredential(app.id, scoped), app.server.url);
+    const manageAt = person === undefined && !agent ? holder : "me";
+    const mine = agent
+        ? config.principal.kind === "person" && canRegisterAgent(config.principal, await rosterOf(config))
+        : person === undefined || (config.principal.kind === "person" && config.principal.userId === person);
+    const view = connectionView(active, app.server.url);
 
     if (view.state !== "not-connected")
     {
