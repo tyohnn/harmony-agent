@@ -16,6 +16,7 @@ Managed Agents API 를 따릅니다(`docs/decisions/2026-11-04-DB-는-Managed-Ag
 | `visibility.ts` | 조직 안에서 채널 · 스레드 · 세션을 볼 수 있는지(12b). 채널의 구성원(`isChannelMember`)과 보는지(`seesChannel`: 공개는 조직의 사람 모두, 비공개는 구성원, 에이전트는 구성원인 채널만, 소유자는 모두) · `canSeeChannel` · 에이전트를 부를 수 있는지(`canCallAgents`: 구성원) · 들어올 수 있는지(`canJoinChannel`), 세션이 선 자리(`SessionSeat`)와 대화를 보는 사람들(`Audience`: 채널 · 사람 · 조직, `audienceOf`) · `canSeeSession`, 승인할 수 있는 사람(`canApprove`: 그 차례를 시작한 사람) |
 | `audience.ts` | 청중이 함께 볼 수 있는 채널 · 드라이브 공간(`audienceSeesChannel` · `audienceSeesSpace`)과 그 대화의 에이전트가 읽어도 되는지(`agentReadsChannel` · `agentReadsSpace`), 기억의 범위(`MemoryScope`: 조직 공개 · 비공개 채널마다 · DM 의 사람마다)와 열쇠, 적는 범위(`memoryWriteScope`)와 펼치는 범위(`memoryReadScopes`), 사람이 배포의 기억을 들여다볼 때 보는 범위(`personSeesMemory`) |
 | `audience-write.ts` | 쓰는 자리가 지금 대화의 청중보다 넓지 않은지(12b 의 쓰기 쪽): 채널(`audienceCoversChannel`) · 드라이브 공간(`audienceCoversSpace`) · 기억(`audienceCoversMemory`)과 그 대화의 에이전트가 써도 되는지(`agentWritesChannel` · `agentWritesSpace`). 비공개 채널은 그 채널에만, DM 은 어느 채널 · 공간에도 쓰지 않는다 |
+| `credential-holder.ts` | 앱의 자격 증명의 주인: 청중 → 주인(`credentialHolderOf`, 기억의 범위와 같다) · 채널 설정이 맺는 주인(`channelHolderOf`) · 누가 맺고 끊는가(`canConnectHolder`: 사람은 자기 줄, 조직 공개는 소유자, 비공개 채널은 그 사람 구성원) · 채널의 증서가 실을 사람(`audiencePeople`) |
 | `team.ts` | 판정받는 쪽(`Actor`: 사람 · 배포), 조직의 사람 · 팀 · 프로젝트의 참여와 채널의 공개 여부(`ChannelVisibility`, 없으면 공개), 판정에 쓰는 조직의 명부(`Roster` · `inOrg` · `isOrgOwner`). 프로젝트를 열 때의 팀과 진행 담당(`planProject`), 누가 참여하는가(`isParticipant` · `canCoordinate`), 채널의 코디네이터인가(`isCoordinator`: 팀장 · 진행 담당) |
 | `channel.ts` | 채널(팀 · 프로젝트)의 본문 메시지, 구성원과 코디네이터(`channelAgents` · `coordinatorOf` · 배포가 코디네이터인 채널 `coordinatedChannels`), 멘션과 받는 이(`routeOf`: 부른 이 · 코디네이터(코디네이터를 부른 말도) · 코디네이터 v0 · 아무도, `replyOf`: (스레드, 배포)마다 세션 하나, `threadReplyOf`: 코디네이터를 부르거나 코디네이터가 마지막으로 받은 스레드면 채널 세션), 끝난 스레드의 기록(`ThreadClosure`) |
 | `channel-memory.ts` | 채널의 기억: 요약 · 그날 일지 · 설정의 경로(`.channel/`), 채널을 모델과 주고받는 글(`team:<번호>` · `project:<번호>`), 어림 토큰(`roughTokens`, 실물에 맞춘 비율)과 요약의 상한(`summaryVerdict`), 일지의 날짜를 세는 시간대(`rhythmOf`, 설정은 시간대 하나) |
@@ -48,4 +49,5 @@ Managed Agents API 를 따릅니다(`docs/decisions/2026-11-04-DB-는-Managed-Ag
 - ⚠ 장부는 참조가 맞는지(그 테넌트의 팀 · 사람 · 배포인지)만 지킨다. 누가 무엇을 읽고 쓰고 맡는지는 `team.ts` · `drive.ts` 가 판정한다.
 - ⚠ 템플릿의 지난 버전은 고치지 않는다. 팀이 도는 템플릿은 출처를 번호로만 적고 채운 내용을 통째로 들어, 출처가 바뀌거나 사라져도 넣은 버전으로 돈다.
 - ⚠ 장부는 기본 환경이 조직마다 하나인지와, 배포가 새로 가리키는 환경이 그 테넌트의 보관하지 않은 것인지만 지킨다. 기본 환경을 언제 세우고 세션이 어느 환경을 적는지는 커널이 정한다.
+- ⚠ 자격 증명의 줄은 (테넌트, 앱, 주인)마다 하나이고 잠금도 주인마다다. 주인을 싣기 전의 줄은 조직 공개(`org`)로 읽는다.
 - ⚠ 자격 증명의 잠금(`lockAppCredential`)은 서버가 여럿이어도 하나씩 들여야 한다. 메모리 · 파일 장부는 프로세스 안에서, Postgres 는 DB 의 advisory lock 으로 지킨다.
