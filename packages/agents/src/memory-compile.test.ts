@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { closeness, dropDuplicateFacts, finishedContent, planFacts, proposalPath, slugOf, typeOf, withFrontmatter, type CompileFile, type FilePlan } from "./memory-compile";
+import { approvalPath, closeness, dropDuplicateFacts, finishedContent, isApprovalPath, needsApproval, planFacts, proposalPath, slugOf, typeOf, withFrontmatter, type CompileFile, type FilePlan } from "./memory-compile";
 import { frontmatterOf, isMemoryFile, type MemoryPlace } from "./memory-folder";
 
 /**
@@ -93,6 +93,18 @@ describe("쓸 글", () =>
         expect(path).toBe("memory/.contested/deadline-12345678.md");
         expect(isMemoryFile(path)).toBe(false);
         expect(isMemoryFile("memory/PROFILE.md")).toBe(false);
+    });
+
+    it("승인을 기다리는 제안도 숨은 폴더에 두고, 에이전트 자리만 승인을 받는다", () =>
+    {
+        const path = approvalPath("memory/보고-순서.md", "1234567890");
+
+        expect(path).toBe("memory/.proposed/보고-순서-12345678.md");
+        expect(isApprovalPath(path)).toBe(true);
+        expect(isMemoryFile(path)).toBe(false);
+        expect(isApprovalPath("memory/.contested/deadline-12345678.md")).toBe(false);
+        expect(isApprovalPath("memory/보고-순서.md")).toBe(false);
+        expect(["agent", "team", "project", "dm"].filter((kind) => needsApproval({ kind: kind as "agent" }))).toEqual(["agent"]);
     });
 
     it("파일 이름은 글자 · 숫자만 하이픈으로 잇고, 모르는 type 은 reference 로 둔다", () =>

@@ -9,6 +9,7 @@
  * | `pinned` | frontmatter | 고정한 것. 프롬프트 인덱스의 맨 앞에 서고 낡음 처리하지 않는다 |
  * | `lastReferencedAt` | 커널(장부에만) | 에이전트가 그 파일을 실제로 연 때. 목록에 실리거나 검색에 걸린 것으로는 오르지 않는다 |
  * | `contested` | 정리기(장부에만) | 새로 배운 것과 적힌 것이 맞지 않은 자리. 사람이 고를 때까지 남는다 |
+ * | `proposal` | 정리기(장부에만) | 에이전트 공간에 쓰려던 글이 소유자의 승인을 기다리는 제안 파일(`memory/.proposed/…`)의 표시. 어디에 쓰려던 것인지 담는다 |
  *
  * ⚠ **장부에만 있는 두 칸은 새 판을 써도 이어진다**(`nextMeta`). frontmatter 를 읽어 meta 를 새로 적을 때 지난 줄의 두 칸을 옮긴다. 판이 오를 때마다
  *    읽은 때나 충돌이 사라지면 낡음 판정과 사람의 고르기가 흔들린다. 충돌을 걷는 길은 사람이 고르는 것(`settleContest`) 하나다.
@@ -36,6 +37,19 @@ export interface ContestedClaim
     readonly at: string;
 }
 
+/** 에이전트 공간에 쓰려는 정리의 제안 하나. 제안 파일(`memory/.proposed/…`)의 meta 에 담고, 조직 소유자가 받아들이면 `target` 에 쓴다 */
+export interface ProposedWrite
+{
+    readonly id: string;
+    /** 받아들이면 쓸 파일(공간 안의 `memory/…`) */
+    readonly target: string;
+    /** 제안을 만들 때 그 파일의 판. 없던 파일이면 0 이다. 받아들일 때 이 판이 그대로여야 쓴다 */
+    readonly baseVersion: number;
+    /** 이 제안을 낸 capture */
+    readonly captureId: string;
+    readonly at: string;
+}
+
 export interface MemoryMeta
 {
     readonly name?: string;
@@ -45,6 +59,7 @@ export interface MemoryMeta
     readonly pinned?: boolean;
     readonly lastReferencedAt?: string;
     readonly contested?: ReadonlyArray<ContestedClaim>;
+    readonly proposal?: ProposedWrite;
 }
 
 const isType = (value: string): value is MemoryType => (MEMORY_TYPES as ReadonlyArray<string>).includes(value);
@@ -74,6 +89,7 @@ export const nextMeta = (previous: MemoryMeta | undefined, written: MemoryMeta):
     ...written,
     ...(previous?.lastReferencedAt === undefined ? {} : { lastReferencedAt: previous.lastReferencedAt }),
     ...(previous?.contested === undefined || previous.contested.length === 0 ? {} : { contested: previous.contested }),
+    ...(previous?.proposal === undefined ? {} : { proposal: previous.proposal }),
 });
 
 /** 에이전트가 그 파일을 실제로 열었다. 읽은 때만 바꾼다 */

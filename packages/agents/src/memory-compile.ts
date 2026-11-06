@@ -241,6 +241,20 @@ export const finishedContent = (plan: FilePlan, content: string): string | undef
 export const proposalPath = (path: string, contestId: string): string =>
     `${MEMORY_FOLDER}/.contested/${(path.split("/").at(-1) ?? "note.md").replace(/\.md$/, "")}-${contestId.slice(0, 8)}.md`;
 
+/** 승인을 기다리는 제안을 두는 자리. 같은 공간의 숨은 폴더이고 목록에 서지 않는다 */
+export const approvalPath = (target: string, id: string): string =>
+    `${MEMORY_FOLDER}/.proposed/${(target.split("/").at(-1) ?? "note.md").replace(/\.md$/, "")}-${id.slice(0, 8)}.md`;
+
+/** 제안 파일의 자리인가 */
+export const isApprovalPath = (path: string): boolean => path.startsWith(`${MEMORY_FOLDER}/.proposed/`) && path.endsWith(".md") && validDrivePath(path);
+
+/**
+ * 정리기가 그 자리에 바로 쓰지 못하고 소유자의 승인을 받는 자리인가(2026-11-06). 에이전트 공간은 그 배포의 모든 대화에 실리고 조직 모두가 읽으므로,
+ * 공개 채널 · 사람 없는 실행의 날것에서 뽑은 사실이 사람의 눈 없이 거기 오르지 않게 한다. 팀 · 프로젝트 · DM 의 자리는 그 공간을 보는 이의 대화에서
+ * 나온 것이라 바로 쓴다.
+ */
+export const needsApproval = (place: Pick<MemoryPlace, "kind">): boolean => place.kind === "agent";
+
 /** 사람이 충돌을 고르는 셋. 새 주장(제안)으로 · 지금 그대로 · 사람이 쓴 글로 */
 export const CONTEST_CHOICES = ["new", "old", "manual"] as const;
 
