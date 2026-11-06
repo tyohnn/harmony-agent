@@ -7,7 +7,8 @@ import { coordinatorThreadsOf, memberChannel, memberChannels, openThreadFor, roo
 import { coordinatorReplies } from "../channel-thread";
 import { UNSTAFFED_NAME } from "../channels";
 import type { KernelConfig } from "../config";
-import { writeDriveFile } from "../drive";
+import { listSpace, writeDriveFile } from "../drive";
+import { spaceId } from "./drive";
 import { defineTool, type SystemTool, type ToolCaller, type ToolOutcome } from "./registry";
 import { relayMark, relayOrStop } from "./relay-chain";
 
@@ -15,7 +16,9 @@ import { relayMark, relayOrStop } from "./relay-chain";
  * 채널의 시스템 도구 넷(10c). 7단계의 읽기 API 를 에이전트에게 연 것과, 코디네이터가 일을 넘기고 채널 요약을 고치는 도구다
  * (`docs/decisions/2026-11-05-채널의-컨텍스트는-코디네이터와-멘션-스레드로-짠다.md`).
  *
- * - `channel.read` · `channel.search`: 배포가 구성원인 채널만 읽고 찾는다. 채널을 비우면 구성원인 채널의 목록을 돌려준다.
+ * - `channel.read` · `channel.search`: 배포가 구성원인 채널만 읽고 찾는다. 채널을 비우면 구성원인 채널의 목록을 돌려준다. `channel.search` 는 그 채널
+ *   드라이브 공간의 파일 경로도 찾고, 그 공간에 공유받은 파일은 주인 공간의 번호 · 이름 · 권한(`shared`)과 함께 돌려준다. 파일은 드라이브 API 를 그
+ *   세션의 자격으로 불러 받으므로 그 대화의 청중이 읽지 못하는 파일은 서지 않는다(공유 판정 그대로, 2026-11-06).
  * - `thread.open` · `summary.update`: 코디네이터만 받는다(`access: "coordinator"`). 어느 채널을 맡았는지는 부를 때마다 그 채널의
  *   코디네이터인지로 다시 판정한다. 팀장이 프로젝트 채널의 요약을 고치려 하면 거절한다.
  * - `thread.open` 이 보내는 위임장도 에이전트끼리 전하는 말이라 사슬을 센다(10c-4, `relay-chain.ts`). 세지 않으면 채널 세션이 받은 말마다
@@ -227,7 +230,7 @@ const SEARCH_LIMIT = 30;
 
 export const channelSearch = defineTool({
     name: "channel.search",
-    description: "이 에이전트가 구성원인 채널에서 본문 메시지의 글과 스레드 세션의 제목을 찾는다(대소문자를 가리지 않는 부분 일치). channel 을 주면 그 채널에서만 찾는다. 최근 것부터 메시지 번호 · 채널 · 시각 · 쓴 이 · 찾은 글 둘레를 돌려준다. 스레드의 전체는 channel_read 에 thread 를 주어 읽는다.",
+    description: "이 에이전트가 구성원인 채널에서 본문 메시지의 글과 스레드 세션의 제목, 그 채널 드라이브 공간의 파일 경로를 찾는다(대소문자를 가리지 않는 부분 일치). channel 을 주면 그 채널에서만 찾는다. 최근 것부터 돌려주고, 메시지 · 스레드는 메시지 번호 · 채널 · 시각 · 쓴 이 · 찾은 글 둘레를, 파일(match: file)은 채널 · 고친 시각 · 공간 번호(space) · 경로를 싣는다. 다른 공간에서 공유받은 파일은 shared(주인 공간의 번호 space · 이름 · 권한 view/edit)가 붙고 space 가 주인 공간이다. 파일은 drive_read 의 space · path 에 그대로 주어 읽는다. 스레드의 전체는 channel_read 에 thread 를 주어 읽는다.",
     input: Schema.Struct({
         query: Schema.String.check(Schema.isMinLength(1)).annotate({ description: "찾을 말" }),
         channel: Schema.optionalKey(channel),
@@ -262,7 +265,19 @@ export const channelSearch = defineTool({
                     : [{ match: "thread" as const, channel: info.key, name: info.name, messageId: root.id, at: session.createdAt, author: session.instanceId === undefined ? UNSTAFFED_NAME : (info.names.get(session.instanceId) ?? "지운 배포"), text: snippet(title, input.query) }];
             });
 
-            return [...byMessage, ...byThread];
+            const files = await listSpace(info.scope, { type: "session_actor", sessionId: caller.sessionId }, config) ?? [];
+            // ⚠ 공유받은 파일의 주소는 늘 (주인 공간, 경로)라서 space 에 주인 공간을 싣는다. 이 채널 공간에 같은 경로의 파일이 있어도 둘이 따로 선다
+            const byFile = files.filter((file) => file.path.toLowerCase().includes(needle)).map((file) => ({
+                match: "file" as const,
+                channel: info.key,
+                name: info.name,
+                at: file.updatedAt,
+                space: spaceId(file.shared?.owner ?? info.scope),
+                path: file.path,
+                ...(file.shared === undefined ? {} : { shared: { space: spaceId(file.shared.owner), name: file.shared.name, access: file.shared.access } }),
+            }));
+
+            return [...byMessage, ...byThread, ...byFile];
         }));
         const hits = found.flat().sort((left, right) => right.at.localeCompare(left.at)).slice(0, input.limit ?? 10);
 
