@@ -56,7 +56,7 @@ export function EnvironmentsList()
                     <section aria-labelledby="presets" className="flex flex-col gap-3">
                         <div>
                             <h2 id="presets" className="font-medium">프리셋</h2>
-                            <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">작업 종류에 맞춰 미리 짠 환경이에요. 복사해서 우리 조직의 환경으로 고쳐 써요.</p>
+                            <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">미리 짜 둔 환경이에요. 복사해서 고쳐 써요.</p>
                         </div>
                         <ul className="grid gap-3 sm:grid-cols-2">
                             {ENVIRONMENT_PRESETS.map((preset) => (

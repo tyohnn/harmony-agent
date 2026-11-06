@@ -40,7 +40,7 @@ export interface ComputerHost
 /**
  * 로컬 어댑터. 고용할 때 본보기 저장소를 펼친 홈 폴더(`instances.ts` 의 `hire`)를 그대로 쓴다. 세우기도 멈추기도 폴더를 건드리지 않는다.
  *
- * ⚠ 설정의 네트워크 · 패키지 · 자원 · 드라이브 · 금고 줄은 지키지 않는다. 받은 설정은 장부에 적힐 뿐이다.
+ * ⚠ 설정의 네트워크 · 패키지 · 자원 · 금고 줄은 지키지 않는다. 받은 설정은 장부에 적힐 뿐이다.
  */
 export const localComputers: ComputerHost = {
     kind: "local",

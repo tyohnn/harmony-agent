@@ -123,7 +123,7 @@ test.describe("환경", () =>
         await expect(page.getByRole("textbox", { name: "환경 이름" })).toHaveValue("영상");
         await expect(page.getByRole("combobox", { name: "vCPU" })).toHaveValue("8");
         await expect(page.getByRole("textbox", { name: "apt 패키지" })).toHaveValue(/ffmpeg/);
-        await expect(page.getByText("함께 쓰면 좋은 스킬: remotion.")).toBeVisible();
+        await expect(page.getByText("에이전트에 이 스킬을 함께 붙이면 좋아요: remotion")).toBeVisible();
         await page.getByRole("textbox", { name: "환경 이름" }).fill(environment);
         await page.getByRole("button", { name: "환경 만들기" }).click();
         await expect(page).toHaveURL(/\/agents\/environments\/[0-9a-f-]{36}$/);

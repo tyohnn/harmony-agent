@@ -104,8 +104,8 @@ export function EnvironmentEditor({ params, searchParams }: { readonly params?: 
                             <Alert className="mt-4">
                                 <Info aria-hidden />
                                 <AlertDescription>
-                                    {`${preset.name} 프리셋을 복사했어요. 고쳐서 저장하면 우리 조직의 환경이 되고, 프리셋은 그대로예요.`}
-                                    {preset.skills.length === 0 && preset.appSkillNames.length === 0 ? null : ` 함께 쓰면 좋은 스킬: ${[...preset.skills.map((skill) => skill.skill_id), ...preset.appSkillNames].join(" · ")}.`}
+                                    {`${preset.name} 프리셋을 복사했어요. 저장하면 환경 목록에 더해지고, 프리셋은 그대로예요.`}
+                                    {preset.skills.length === 0 && preset.appSkillNames.length === 0 ? null : ` 에이전트에 이 스킬을 함께 붙이면 좋아요: ${[...preset.skills.map((skill) => skill.skill_id), ...preset.appSkillNames].join(" · ")}.`}
                                 </AlertDescription>
                             </Alert>
                         )}

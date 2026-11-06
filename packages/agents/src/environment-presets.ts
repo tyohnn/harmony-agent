@@ -50,7 +50,7 @@ export const ENVIRONMENT_PRESETS: ReadonlyArray<EnvironmentPreset> = [
     {
         id: "docs",
         name: "문서",
-        description: "워드 · 파워포인트 · 엑셀 · PDF 문서를 읽고 고치고 만드는 일에 맞춰요.",
+        description: "워드 · 파워포인트 · 엑셀 · PDF 문서를 읽고 고치고 만들 때 써요.",
         installs: ["LibreOffice", "pandoc", "python-docx · python-pptx · openpyxl", "PDF 도구", "한글 글꼴"],
         skills: [{ type: "anthropic", skill_id: "docx" }, { type: "anthropic", skill_id: "pptx" }, { type: "anthropic", skill_id: "xlsx" }, { type: "anthropic", skill_id: "pdf" }],
         appSkillNames: [],
@@ -60,7 +60,7 @@ export const ENVIRONMENT_PRESETS: ReadonlyArray<EnvironmentPreset> = [
     {
         id: "dev",
         name: "개발",
-        description: "코드를 받아 짓고 시험하고, 브라우저로 화면까지 확인하는 일에 맞춰요.",
+        description: "코드를 받아 빌드하고 시험하고, 브라우저로 화면을 확인할 때 써요.",
         installs: ["git", "빌드 도구", "Chromium · Playwright"],
         skills: [],
         appSkillNames: [],
@@ -70,7 +70,7 @@ export const ENVIRONMENT_PRESETS: ReadonlyArray<EnvironmentPreset> = [
     {
         id: "graphics",
         name: "그래픽",
-        description: "HTML · CSS 를 이미지로 렌더하고 사진을 다듬는 일에 맞춰요.",
+        description: "HTML · CSS 를 이미지로 만들고 사진을 다듬을 때 써요.",
         installs: ["Chromium", "ImageMagick · sharp", "한글 글꼴"],
         skills: [],
         appSkillNames: [],
@@ -80,7 +80,7 @@ export const ENVIRONMENT_PRESETS: ReadonlyArray<EnvironmentPreset> = [
     {
         id: "video",
         name: "영상",
-        description: "ffmpeg 로 합치고 Remotion 으로 렌더하는 일에 맞춰요. 차례가 끝나면 컴퓨터를 곧바로 멈춰요.",
+        description: "ffmpeg 로 합치고 Remotion 으로 렌더할 때 써요. 차례가 끝나면 컴퓨터를 곧바로 멈춰 비용을 아껴요.",
         installs: ["ffmpeg", "Remotion", "자막 도구", "한글 글꼴"],
         skills: [],
         appSkillNames: ["remotion"],
