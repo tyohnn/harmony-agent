@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
 
-import { COLLEAGUE, SEED_PASSWORD } from "./auth";
+import { COLLEAGUE, ME, SEED_PASSWORD } from "./auth";
 import { README } from "./helpers";
 
 /**
@@ -98,7 +98,7 @@ test.describe("조직 안의 채널 접근", () =>
         const card = thread.locator('[data-slot="approval"]');
 
         await expect(card).toBeVisible();
-        await expect(card.getByRole("status")).toHaveText("나 님의 승인을 기다리고 있어요.");
+        await expect(card.getByRole("status")).toHaveText(`${ME.name} 님의 승인을 기다리고 있어요.`);
         await expect(card.getByRole("button", { name: "허용", exact: true })).toHaveCount(0);
 
         // 시작한 사람이 승인하면 차례가 이어지고, 동료의 스레드 칸에도 답이 선다. 서버가 막는 것은 커널 테스트(approvals.test.ts)가 잰다

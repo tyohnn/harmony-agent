@@ -1,5 +1,7 @@
 import { expect, test, type APIRequestContext } from "@playwright/test";
 
+import { ME } from "./auth";
+
 /**
  * 11b 의 완료 조건. 배포 둘과 팀장이 있는 팀에서 템플릿을 뽑고, 설명 · 목적 · 채울 칸 · 필요한 앱 · 승인 자리 · 프로젝트의 목적과
  * 폴더를 고쳐 v2 로 저장한 뒤, 판을 고르고 v1 과 v2 의 차이를 본다. 넣기 마법사로 칸을 채우고 승인자를 골라 넣으면 새 팀의 채널에
@@ -183,7 +185,7 @@ test.describe("팀 템플릿", () =>
         await expect(approvers.getByText("이 자리를 맡을 사람을 골라 주세요.")).toHaveCount(0);
         await page.getByRole("button", { name: "다음" }).click();
         await expect(approvers.getByText("이 자리를 맡을 사람을 골라 주세요.")).toBeVisible();
-        await approvers.getByRole("combobox", { name: "승인 마케터" }).selectOption({ label: "나" });
+        await approvers.getByRole("combobox", { name: "승인 마케터" }).selectOption({ label: ME.name });
         await page.getByRole("button", { name: "다음" }).click();
 
         const review = page.getByRole("region", { name: "계획 보기" });
@@ -202,7 +204,7 @@ test.describe("팀 템플릿", () =>
 
         await expect(review.getByRole("table", { name: "넣을 팀원" }).getByRole("row")).toHaveCount(3);
         await expect(review.getByRole("table", { name: "넣을 팀원" })).toContainText("0 9 * * 1 · Asia/Seoul");
-        await expect(review.getByRole("region", { name: "승인자" })).toContainText("승인 마케터 · 나");
+        await expect(review.getByRole("region", { name: "승인자" })).toContainText(`승인 마케터 · ${ME.name}`);
         await expect(review.getByRole("list", { name: "빠진 앱" })).toContainText("search-console");
         await expect(review.getByRole("list", { name: "빠진 앱" }).getByRole("link", { name: "설치하기" })).toHaveAttribute("href", "/apps");
         await expect(review.getByRole("list", { name: "소개" })).toContainText("가나 커피의 이번 주 글감을 정한다");

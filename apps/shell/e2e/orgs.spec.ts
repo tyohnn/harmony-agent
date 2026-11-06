@@ -48,7 +48,7 @@ test.describe("로그인", () =>
         await expect(page).toHaveURL(/\/login\?next=%2Fteams$/);
         expect((await page.request.get("/api/teams")).status()).toBe(401);
 
-        await page.getByRole("button", { name: `${ME.name}로 들어가기` }).click();
+        await page.getByRole("button", { name: `${ME.name} 님으로 들어가기` }).click();
 
         await expect(page).toHaveURL(/\/teams$/);
         await expect(rail(page).getByRole("link", { name: new RegExp(`^${PLAYGROUND.name}`) })).toHaveAttribute("aria-current", "true");
