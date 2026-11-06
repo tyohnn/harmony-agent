@@ -123,9 +123,11 @@
 - ⚠ **화면의 문은 셋입니다.** 프록시(`src/proxy.ts`)는 세션 쿠키가 있는지만 보고 `/login?next=` 로 보내며 창구 · 로그인 · 샌드박스 출처는 지나지
   않습니다. 셸의 `Gate` 가 서명 · 소속을, 창구마다의 관문이 다시 같은 것을 봅니다. 조직은 쿠키(`os-org`)에 두고 주소에 두지 않습니다.
 - 인증 어댑터는 `AUTH_ADAPTER` 로 고릅니다(개발은 로컬, 프로덕션은 Supabase). 서버가 뜰 때 `instrumentation.ts` 가 로컬 어댑터면 시드(조직 둘 ·
-  계정 셋)를 세우므로 `npm run dev` 는 로그인 화면의 「나로 들어가기」로 바로 들어갑니다.
+  계정 셋)를 세우므로 `npm run dev` 는 로그인 화면의 「나로 들어가기」로 바로 들어갑니다. Supabase 어댑터면 로그인 창구가 공개 열쇠
+  (`SUPABASE_PUBLISHABLE_KEY`)로 Supabase Auth 에 들어가 `sb-<ref>-auth-token` 쿠키를 싣고, 프록시가 끝난 토큰을 새로 고칩니다(`src/lib/supabase.ts`).
 - ⚠ **화면의 「배포」는 코드의 인스턴스(고용)입니다.** Managed Agents 의 배포처럼 버전 · 초기 메시지 · 예산 · 트리거를 갖고, 홈 폴더와 메모리를 더 갖습니다.
 - 서버가 뜰 때 `src/instrumentation.ts` 가 커널에 장부를 넣습니다. `DATABASE_URL` 이 있으면 Postgres, 없으면 `.sessions/ledger` 입니다.
+  주소의 모양이 틀렸거나 Vercel 에서 주소가 없으면 이유를 적고 멈춥니다(`chooseLedger`). 배포한 창은 앱 롤 `shell_app` 으로 붙습니다.
   드라이브의 바이트 저장소도 그때 고릅니다(개발은 `.sessions/bytes`, 프로덕션은 Supabase Storage, e2e 는 `DRIVE_BYTES=local`).
 - ⚠ **배포의 일정은 같은 파일이 서버 안에서 30초마다 깨웁니다(로컬 개발용).** 배포한 서버는 함수가 잠들므로 Vercel Cron 이 매분
   `/api/cron/tick` 을 부릅니다(`vercel.json`, 프로젝트의 환경 변수 `CRON_SECRET` 이 있어야 열린다). 둘이 함께 돌아도 장부가 실행을 먼저

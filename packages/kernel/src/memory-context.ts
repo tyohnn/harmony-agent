@@ -1,4 +1,4 @@
-import { channelOfSpace, composeMemory, frontmatterOf, isMemoryFile, MEMORY_INDEX, MEMORY_SHARE, memoryGuide, memoryPlaces, type Audience, type MemoryPlace, type PlacedMemory } from "@os-playground/agents";
+import { channelOfSpace, composeMemory, frontmatterOf, isMemoryFile, MEMORY_INDEX, MEMORY_SHARE, memoryGuide, memoryPlaces, promptIndex, type Audience, type MemoryPlace, type PlacedMemory } from "@os-playground/agents";
 
 import { rangeOfSession } from "./access";
 import { readChannelFile, writeChannelFile } from "./channel-context";
@@ -47,7 +47,7 @@ const moveChannelSummary = async (place: MemoryPlace, config: KernelConfig): Pro
 };
 
 /** 자리 하나의 재료. 읽을 수 없는 자리는 빈 자리로 싣는다(쓰기 전의 자리와 같다) */
-const placed = async (place: MemoryPlace, by: DriveCaller, config: KernelConfig): Promise<PlacedMemory> =>
+const placed = async (place: MemoryPlace, by: DriveCaller, config: KernelConfig, now: Date): Promise<PlacedMemory> =>
 {
     if (place.kind === "team" || place.kind === "project")
     {
@@ -61,7 +61,7 @@ const placed = async (place: MemoryPlace, by: DriveCaller, config: KernelConfig)
     {
         if (entry.meta !== undefined)
         {
-            return { path: entry.path, ...entry.meta };
+            return { path: entry.path, meta: entry.meta, updatedAt: entry.updatedAt };
         }
 
         const read = await readDriveFile(place.space, entry.path, by, config);
@@ -69,20 +69,27 @@ const placed = async (place: MemoryPlace, by: DriveCaller, config: KernelConfig)
 
         await config.store.setDriveFileMeta(config.tenantId, entry.spaceId, entry.path, entry.version, meta);
 
-        return { path: entry.path, ...meta };
+        return { path: entry.path, meta, updatedAt: entry.updatedAt };
+    }));
+    // ⚠ 프롬프트 인덱스의 차례로 싣는다(2026-11-06): 고정한 것이 먼저이고, 폐기 · 보관한 것은 빼며, 40개까지다
+    const shown = promptIndex(files, now).shown.map((entry) => ({
+        path: entry.path,
+        ...(entry.meta?.name === undefined ? {} : { name: entry.meta.name }),
+        ...(entry.meta?.description === undefined ? {} : { description: entry.meta.description }),
+        ...(entry.status === "active" ? {} : { status: entry.status }),
     }));
 
-    return { place, ...(index === undefined || index === null ? {} : { index }), files };
+    return { place, ...(index === undefined || index === null ? {} : { index }), files: shown };
 };
 
 /** 그 세션이 자리마다 읽은 메모리. 자리의 차례 그대로다 */
-export const placedMemory = async (places: ReadonlyArray<MemoryPlace>, sessionId: string, instanceId: string, config: KernelConfig): Promise<ReadonlyArray<PlacedMemory>> =>
+export const placedMemory = async (places: ReadonlyArray<MemoryPlace>, sessionId: string, instanceId: string, config: KernelConfig, now: Date = new Date()): Promise<ReadonlyArray<PlacedMemory>> =>
 {
     await moveOldMemory(instanceId, config).catch((error: unknown) => console.warn(`[kernel] 옛 기억을 옮기지 못했어요(${instanceId}): ${error instanceof Error ? error.message : String(error)}`));
 
     const by: DriveCaller = { type: "session_actor", sessionId };
 
-    return Promise.all(places.map((place) => placed(place, by, config)));
+    return Promise.all(places.map((place) => placed(place, by, config, now)));
 };
 
 /**

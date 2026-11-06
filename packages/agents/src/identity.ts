@@ -11,7 +11,7 @@ import type { Member } from "./team";
  *    바이트 옮기기)는 `script` 로 조직마다 돈다.
  * ⚠ 조직을 고르는 쿠키는 고를 뿐이다. 쿠키의 조직이 소속에 없으면 첫 소속으로 들어가고, 바꾸는 창구는 구성원이 아닌 조직을 거절한다.
  */
-export type SystemPath = "schedule" | "channel" | "hook" | "app-event" | "app-key" | "download" | "oauth-metadata" | "script" | "app-store";
+export type SystemPath = "schedule" | "channel" | "hook" | "app-event" | "app-key" | "download" | "oauth-metadata" | "script" | "app-store" | "memory";
 
 export type MemberRole = Member["role"];
 

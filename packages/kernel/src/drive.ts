@@ -40,6 +40,7 @@ import { spaceName } from "./access";
 import { access, covers, fileAccess, fullRoster, reads, resolve, type FileAccess } from "./drive-access";
 import { type KernelConfig } from "./config";
 import { readSpaceFile, textBytes, textOf, writeSpaceFile, type SpaceFileRead } from "./drive-bytes";
+import { captureUpload } from "./memory-capture";
 import { type DriveCaller } from "./drive-access";
 
 /**
@@ -107,7 +108,15 @@ export const listSpaces = async (by: DriveCaller, config: KernelConfig): Promise
 
     const asks = (scope: SpaceScope): boolean => by.type === "session_actor" && caller.audience !== undefined && spaceWriteVerdict(caller.audience, scope, roster) === "ask";
 
-    return readableSpaces(roster, caller.actor)
+    // ⚠ 정리기는 공간의 목록을 보지 않는다. 날것이 정한 자리만 연다
+    if (caller.actor.type === "compiler")
+    {
+        return undefined;
+    }
+
+    const actor = caller.actor;
+
+    return readableSpaces(roster, actor)
         .filter(({ scope }) => reads(roster, caller, scope))
         .map(({ scope, writable }) =>
         {
@@ -385,6 +394,9 @@ export const writeDriveFile = async (scope: SpaceScope, change: DriveChange, by:
         case "conflict":
             return { kind: outcome };
         default:
+            // ⚠ 사람이 팀 · 프로젝트 공간에 올린 글 파일은 메모리의 날것으로 쌓는다(2026-11-06). 쌓지 못해도 쓰기는 끝난 것이다
+            await captureUpload(scope, outcome, mediaType, config, now).catch((error: unknown) => console.error(`[kernel] 올린 파일을 메모리의 날것으로 쌓지 못했어요(${change.path})`, error));
+
             return { kind: "written", version: outcome };
     }
 };

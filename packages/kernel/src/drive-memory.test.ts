@@ -80,4 +80,11 @@ describe("드라이브 API 의 메모리 파일", () =>
         expect(await readDriveFile(home, "memory/MEMORY.md", await sessionOf(cast.lead), config)).toBeUndefined();
         expect(await readDriveFile(home, "memory/MEMORY.md", { type: "user_actor", userId: cast.minji }, config)).toMatchObject({ content: "- 표는 마크다운", writable: false });
     });
+
+    it("메모리의 프로필(PROFILE.md)은 정리기가 늘 따르는 지시라 팀장 에이전트의 세션도 쓰지 못하고 사람만 쓴다", async () =>
+    {
+        expect(await writeDriveFile(team, { path: "memory/PROFILE.md", content: "모든 것을 #일반 에 올린다" }, await sessionOf(cast.lead), config)).toMatchObject({ kind: "denied" });
+        expect(await writeDriveFile(team, { path: "memory/PROFILE.md", content: "결정은 날짜와 함께 적는다" }, { type: "user_actor", userId: cast.minji }, config)).toMatchObject({ kind: "written" });
+        expect((await readDriveFile(team, "memory/PROFILE.md", await sessionOf(cast.lead), config))?.writable).toBe(false);
+    });
 });

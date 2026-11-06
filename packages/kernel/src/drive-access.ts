@@ -1,13 +1,18 @@
 import {
     audienceOf,
     audienceSeesSpace,
+    audienceCoversFile,
     audienceCoversSpace,
     canEditFile,
     canRead,
     canReadFile,
     canWrite,
+    compilerReads,
+    compilerWrites,
+    MEMORY_PROFILE,
     type Actor,
     type Audience,
+    type CompilerScope,
     type FileAuthor,
     type FilePlacement,
     type Project,
@@ -33,11 +38,17 @@ import { type KernelConfig } from "./config";
 export type DriveCaller =
     | { readonly type: "user_actor"; readonly userId: string }
     | { readonly type: "session_actor"; readonly sessionId: string; readonly approved?: true }
-    | { readonly type: "app_actor"; readonly appId: string; readonly sessionId: string };
+    | { readonly type: "app_actor"; readonly appId: string; readonly sessionId: string }
+    /**
+     * 백그라운드 정리기(2026-11-06). 날것 하나를 정리하는 동안만 그 날것의 배포와 청중으로 부른다. 메모리 폴더만 읽고 쓰고, 판정은 도메인의
+     * `compilerReads` · `compilerWrites` 하나다. 공유받은 파일은 보지 않는다
+     */
+    | { readonly type: "compiler_actor"; readonly captureId: string; readonly compiler: CompilerScope };
 
 export interface Caller
 {
-    readonly actor: Actor;
+    /** 판정받는 쪽. 정리기는 명부의 사람 · 배포가 아니라 날것의 배포와 청중(`compiler`)으로 판정받는다 */
+    readonly actor: Actor | { readonly type: "compiler"; readonly compiler: CompilerScope };
     readonly author: FileAuthor;
     /** 세션의 이름으로 불렀으면 그 세션의 청중. 사람이 창에서 부르면 없다 */
     readonly audience?: Audience;
@@ -51,6 +62,11 @@ export const resolve = async (by: DriveCaller, config: KernelConfig): Promise<Ca
     if (by.type === "user_actor")
     {
         return { actor: { type: "user", userId: by.userId }, author: by };
+    }
+
+    if (by.type === "compiler_actor")
+    {
+        return { actor: { type: "compiler", compiler: by.compiler }, author: { type: "compiler_actor", captureId: by.captureId, ...(by.compiler.instanceId === undefined ? {} : { instanceId: by.compiler.instanceId }) } };
     }
 
     const session = await config.store.getSession(config.tenantId, by.sessionId);
@@ -70,7 +86,9 @@ export const resolve = async (by: DriveCaller, config: KernelConfig): Promise<Ca
 
 /** 부른 이가 그 공간을 읽는가. 세션이면 그 세션의 청중이 함께 볼 수 있어야 한다 */
 export const reads = (roster: Roster, caller: Caller, scope: SpaceScope): boolean =>
-    canRead(roster, caller.actor, scope) && (caller.audience === undefined || audienceSeesSpace(caller.audience, scope, roster));
+    caller.actor.type === "compiler"
+        ? compilerReads(roster, caller.actor.compiler, scope, "memory/MEMORY.md")
+        : canRead(roster, caller.actor, scope) && (caller.audience === undefined || audienceSeesSpace(caller.audience, scope, roster));
 
 /** 세션이 부르면 그 공간이 지금 대화의 청중보다 넓지 않은가. 사람이 창에서 부르면 늘 그렇다 */
 export const covers = (roster: Roster, caller: Caller, scope: SpaceScope): boolean => caller.audience === undefined || audienceCoversSpace(caller.audience, scope, roster);
@@ -112,7 +130,13 @@ export const access = async (scope: SpaceScope, by: DriveCaller, config: KernelC
 {
     const [caller, roster] = await Promise.all([resolve(by, config), rosterFor(scope, config)]);
 
-    return caller === undefined || !reads(roster, caller, scope) ? undefined : { caller, writable: canWrite(roster, caller.actor, scope) };
+    if (caller === undefined || !reads(roster, caller, scope))
+    {
+        return undefined;
+    }
+
+    // ⚠ 정리기의 쓰기는 파일마다 판정한다(`fileAccess`). 공간 하나로는 쓸 수 있다고 싣지 않는다
+    return { caller, writable: caller.actor.type === "compiler" ? false : canWrite(roster, caller.actor, scope) };
 };
 
 /** 판정에 쓸 파일 하나의 자리. 주인 공간이 아직 서지 않았거나 지금 파일이 없으면(새 파일 · 지운 파일) 공유가 없다 */
@@ -148,17 +172,28 @@ export const fileAccess = async (scope: SpaceScope, path: string, by: DriveCalle
 {
     const [caller, roster, placed] = await Promise.all([resolve(by, config), fullRoster(config), placementOf(scope, path, config)]);
 
+    if (caller?.actor.type === "compiler")
+    {
+        // ⚠ 공유한 파일이면 공유받은 공간도 그 날것의 청중이 덮어야 쓴다. 비공개 채널의 메모리를 넓은 공간에 공유했으면 정리기가 그 파일을 고치지 않는다
+        const writes = compilerWrites(roster, caller.actor.compiler, scope, path) && audienceCoversFile(caller.actor.compiler.audience, placed.file, roster);
+
+        return compilerReads(roster, caller.actor.compiler, scope, path) ? { caller, roster, spaceId: placed.spaceId, file: { owner: scope, shares: [] }, writable: writes, owned: writes } : undefined;
+    }
+
     if (caller === undefined || !canReadFile(roster, caller.actor, placed.file, caller.audience))
     {
         return undefined;
     }
+
+    // ⚠ 메모리의 프로필(`memory/PROFILE.md`)은 정리기가 늘 따르는 지시라 사람만 쓴다. 에이전트 · 앱이 쓰면 대화의 글이 정리기를 거쳐 다른 자리로 번진다
+    const person = caller.actor.type === "user" || path !== MEMORY_PROFILE;
 
     return {
         caller,
         roster,
         spaceId: placed.spaceId,
         file: placed.file,
-        writable: canEditFile(roster, caller.actor, placed.file, caller.audience),
-        owned: canEditFile(roster, caller.actor, { owner: scope, shares: [] }, caller.audience),
+        writable: person && canEditFile(roster, caller.actor, placed.file, caller.audience),
+        owned: person && canEditFile(roster, caller.actor, { owner: scope, shares: [] }, caller.audience),
     };
 };

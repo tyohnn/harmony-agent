@@ -13,6 +13,7 @@ import { workspaceChanges } from "./changes";
 import { startComputer } from "./computers";
 import { ensureTenant, personOf, type KernelConfig, type KernelMode } from "./config";
 import { definitionOptions } from "./instances";
+import { captureTurn } from "./memory-capture";
 import { memoryPrompt } from "./memory-context";
 import { runReal } from "./real";
 import { seatKey } from "./runner/host";
@@ -277,7 +278,10 @@ const runTurn = (session: LiveSession, config: KernelConfig, sent: PreparedMessa
             return;
         }
 
-        await recordThreadTurn(session.id, config).catch((error: unknown) => console.error(`[kernel] 끝난 스레드를 알리지 못했어요(${session.id})`, error));
+        const closed = await recordThreadTurn(session.id, config).catch((error: unknown) => console.error(`[kernel] 끝난 스레드를 알리지 못했어요(${session.id})`, error));
+
+        // ⚠ 끝난 차례를 메모리의 날것으로 쌓는다(2026-11-06). 정리는 시계의 정리기가 한다
+        await captureTurn({ sessionId: session.id, seat: session.seat, ...(instance === undefined ? {} : { instanceId: instance.record.id }), events: session.events.slice(start).map((timed) => timed.event), turn: index, closed: closed !== undefined }, config).catch((error: unknown) => console.error(`[kernel] 차례를 메모리의 날것으로 쌓지 못했어요(${session.id})`, error));
     };
 
     void run()

@@ -10,7 +10,7 @@ describe("시스템 도구 모두", () =>
         expect(catalogIssues(SYSTEM_TOOLS)).toEqual([]);
     });
 
-    it("모델에게는 os 서버의 드라이브 도구 넷 · 채널 도구 셋 · 받은편지함 보고 하나 · 말 전하기 둘 · 스레드 끝내기 하나 · 메모리 여섯으로 보인다", () =>
+    it("모델에게는 os 서버의 드라이브 도구 넷 · 채널 도구 셋 · 받은편지함 보고 하나 · 말 전하기 둘 · 스레드 끝내기 하나 · 메모리 일곱(보기 · 찾기 · 쓰기 다섯)으로 보인다", () =>
     {
         expect(SYSTEM_TOOLS.map((tool) => sdkToolName(tool.name))).toEqual([
             "mcp__os__drive_list",
@@ -25,6 +25,7 @@ describe("시스템 도구 모두", () =>
             "mcp__os__coordinator_send",
             "mcp__os__thread_done",
             "mcp__os__memory_view",
+            "mcp__os__memory_search",
             "mcp__os__memory_create",
             "mcp__os__memory_str_replace",
             "mcp__os__memory_insert",
