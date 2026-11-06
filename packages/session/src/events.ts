@@ -225,7 +225,9 @@ export const SessionEvent = Schema.Union([
         kind: Schema.Literal("drive.synced"),
         uploaded: Schema.Array(Schema.String),
         copied: Schema.Array(Schema.Struct({ file: Schema.String, copy: Schema.String })),
-        held: Schema.Array(Schema.Struct({ file: Schema.String, reason: Schema.Literals(["wider", "readonly", "invalid", "outside"]) })),
+        held: Schema.Array(Schema.Struct({ file: Schema.String, reason: Schema.Literals(["wider", "readonly", "conflict", "invalid", "outside"]) })),
+        /** 디스크의 폴더마다 사람에게 보이는 공간의 이름. 알림이 경로의 첫 마디를 이 이름으로 바꾼다 */
+        spaces: Schema.optionalKey(Schema.Array(Schema.Struct({ folder: Schema.String, name: Schema.String }))),
     }),
     Schema.Struct({
         kind: Schema.Literal("tasks.background"),
