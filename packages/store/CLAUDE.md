@@ -8,6 +8,7 @@
 | `postgres-store.ts` | Postgres 장부(Supabase 의 `os` 스키마). RLS 는 모두 거절이라 이 서버만 읽고, 모든 질의가 `tenant_id` 로 좁힌다 |
 | `postgres-db.ts` | 풀 도구(`rows` · `transaction` · `iso`)와 사람이나 배포를 가리키는 두 칸(`user_id` · `instance_id`)의 변환 |
 | `postgres-projects.ts` · `postgres-teams.ts` · `postgres-drive.ts` | 표의 묶음. 프로젝트와 그 참여, 조직의 사람과 팀, 드라이브의 공간 · 파일 · 판(바이트 대신 자리 · 파일 번호, `20261105970000`. 옮기기 전의 줄은 글을 들고, 판의 줄은 「글 → 자리」만 고친다) |
+| `postgres-drive-shares.ts` | 드라이브 파일의 공유(`os.drive_share`, `20261105980000`). 외래 키 (file_id, tenant_id, space_id)가 주인 공간의 지금 파일을 가리켜 파일을 지우면 공유도 빠지고, 공유받는 공간 · 팀 · 프로젝트를 지워도 함께 지워진다. 다시 공유하면 유일 제약에 걸려 권한 · 공유한 사람 · 바꾼 때만 바꾼다. 읽는 질의는 지금 파일과 두 공간을 이어 경로와 범위를 싣는다 |
 | `bytes-local.ts` · `bytes-supabase.ts` · `bytes-choose.ts` | 바이트 저장소의 어댑터 둘(파일 시스템 · Supabase Storage REST, 서버 열쇠는 `sb_secret_` 면 `apikey` 머리에만)과 고르기(`chooseByteStore`: `DRIVE_BYTES` · `SUPABASE_URL` · `SUPABASE_SECRET_KEY` · `DRIVE_BUCKET`, Vercel 에서는 로컬을 켜지 않고 프로덕션은 적어야 켠다, 고르지 못하면 닫힌 저장소) |
 | `postgres-templates.ts` | 팀 템플릿과 그 버전(덧붙이기만 한다), 팀이 도는 템플릿. 승인자와 팀원의 배포는 jsonb 라 그 테넌트의 사람 · 배포인지는 적는 질의가 지킨다 |
 | `postgres-channels.ts` | 채널 메시지(덧붙이기만 한다). 세션의 스레드 뿌리(`thread_id`)는 `postgres-store.ts` 가 읽고, (스레드, 배포)마다 세션 하나를 부분 유일 색인이 지킨다 |
