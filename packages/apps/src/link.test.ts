@@ -79,6 +79,17 @@ describe("앱이 열 수 있는 주소의 패턴", () =>
         expect(validOpenPattern("https://www.notion.so/*?x=*")).toBe(false);
     });
 
+    it("호스트 와일드카드 뒤가 공개 접미사뿐이거나 점이 없는 패턴은 받지 않는다(보안 리뷰 2026-11-06)", () =>
+    {
+        for (const wide of ["https://*.com/*", "http://*.co.kr/*", "https://*.io/*", "https://*.vercel.app/*", "https://*.example/*"])
+        {
+            expect(validOpenPattern(wide)).toBe(false);
+        }
+
+        expect(validOpenPattern("https://*.notion.site/*")).toBe(true);
+        expect(validOpenPattern("https://*.impacters.co.kr/*")).toBe(true);
+    });
+
     it("호스트 맨 앞의 *. 은 그 아래 이름만 덮고 그 이름 자체는 덮지 않는다", () =>
     {
         expect(matchesOpenPattern("https://*.notion.site/*", "https://team.notion.site/plan")).toBe(true);

@@ -65,7 +65,7 @@ export const chosenPermissions = (requested: ReadonlyArray<AppPermission>, chose
 export const PERMISSION_COPY: Readonly<Record<AppPermission, { readonly title: string; readonly description: string }>> = {
     "conversation.read": { title: "대화 읽기", description: "이 앱의 도구를 부른 차례의 말과 답을 읽어요." },
     "memory.read": { title: "메모리 읽기", description: "앱을 부른 에이전트가 기억하는 것을 읽어요." },
-    "memory.write": { title: "메모리 쓰기", description: "앱을 부른 에이전트의 메모리에 앱의 메모를 남겨요." },
+    "memory.write": { title: "메모리 쓰기", description: "앱을 부른 에이전트의 메모리에 메모를 남기려 해요. 에이전트 메모리는 정리기와 조직 소유자만 고쳐서 지금은 쓰지 못해요." },
     "drive.read": { title: "드라이브 읽기", description: "앱을 부른 에이전트가 볼 수 있는 드라이브 파일을 읽어요." },
     "drive.write": { title: "드라이브 쓰기", description: "앱을 부른 에이전트가 쓸 수 있는 드라이브 공간에 파일을 저장해요." },
     notify: { title: "알림 보내기", description: "조직 사람들의 받은편지함에 알림을 보내요." },
@@ -85,12 +85,23 @@ export interface ConsentItem
     readonly granted: boolean;
 }
 
-/** 동의 화면의 줄. 청한 권한마다 하나다 */
-export const consentItems = (manifest: Pick<AppManifest, "permissions">, grant: Pick<AppGrant, "permissions"> | undefined, mode: ConsentMode): ReadonlyArray<ConsentItem> =>
+/**
+ * 동의 화면의 줄. 청한 권한마다 하나다.
+ *
+ * ⚠ `drive.open` 의 줄은 그 앱이 여는 주소의 패턴을 함께 적는다(보안 리뷰 2026-11-06). 사람이 무엇에 동의하는지 보이지 않으면 넓은 패턴이 그대로 지나간다.
+ */
+export const consentItems = (manifest: Pick<AppManifest, "permissions" | "opens">, grant: Pick<AppGrant, "permissions"> | undefined, mode: ConsentMode): ReadonlyArray<ConsentItem> =>
 {
     const granted = mode === "install" ? manifest.permissions : (grant?.permissions ?? []);
+    const patterns = unique(manifest.opens?.flatMap((rule) => rule.urls) ?? []);
 
-    return unique(manifest.permissions).map((permission) => ({ permission, ...PERMISSION_COPY[permission], granted: granted.includes(permission) }));
+    return unique(manifest.permissions).map((permission) =>
+    {
+        const copy = PERMISSION_COPY[permission];
+        const description = permission === "drive.open" && patterns.length > 0 ? `${copy.description} 이런 주소를 열어요: ${patterns.join(", ")}` : copy.description;
+
+        return { permission, title: copy.title, description, granted: granted.includes(permission) };
+    });
 };
 
 /**

@@ -118,6 +118,22 @@ interface Pattern
 
 const DEFAULT_PORT: Readonly<Record<string, string>> = { "http:": "80", "https:": "443" };
 
+/**
+ * 와일드카드(`*.`) 뒤에 올 수 없는 공개 접미사(보안 리뷰 2026-11-06). `https://*.com/*` 같은 패턴을 받으면 그 앱이 고를 수 있는 링크가 사실상 모든 주소가
+ * 되어, 공유 토큰이 든 주소 전체가 그 앱 서버로 간다.
+ *
+ * ⚠ 작은 고정 목록이다. Public Suffix List 전체가 아니므로 목록에 없는 접미사(예: 일부 국가 도메인의 둘째 단계)는 걸러지지 않는다. 의존성을 들이지
+ *    않으려는 선택이고, 목록 밖의 와일드카드도 점이 하나뿐인 호스트(`*.example`)는 막는다.
+ */
+const PUBLIC_SUFFIXES: ReadonlySet<string> = new Set([
+    "com", "net", "org", "io", "co", "ai", "app", "dev", "me", "info", "biz", "xyz", "site", "online", "cloud", "page",
+    "kr", "co.kr", "or.kr", "go.kr", "ac.kr", "ne.kr", "jp", "co.jp", "uk", "co.uk", "cn", "com.cn", "de", "fr", "us", "eu",
+    "vercel.app", "netlify.app", "github.io", "pages.dev", "workers.dev", "herokuapp.com", "web.app", "firebaseapp.com",
+]);
+
+/** 와일드카드가 받을 수 있는 호스트인가. 공개 접미사 자체거나 점이 없는 호스트면 아니다 */
+const wildcardHostOk = (host: string): boolean => host.includes(".") && !PUBLIC_SUFFIXES.has(host);
+
 const escape = (value: string): string => value.replace(/[.+?^${}()|[\]\\]/g, "\\$&");
 
 const patternOf = (pattern: string): Pattern | undefined =>
@@ -130,6 +146,11 @@ const patternOf = (pattern: string): Pattern | undefined =>
     }
 
     const protocol = `${match[1].toLowerCase()}:`;
+
+    if (match[2] !== undefined && !wildcardHostOk(match[3].toLowerCase()))
+    {
+        return undefined;
+    }
 
     return {
         protocol,
