@@ -76,6 +76,23 @@ export const SpeakerRef = Schema.Struct({ userId: Schema.String, name: Schema.St
 export type SpeakerRef = typeof SpeakerRef.Type;
 
 /**
+ * DM 의 에이전트가 대화를 보는 사람보다 넓은 자리에 쓰려 해서 DM 을 연 사람에게 묻는 자리(12b 의 쓰기 쪽, 사람의 결정 2026-11-06).
+ * 승인 물음(`permission.asked`)에 실려 승인 카드가 어디에 무엇을 쓰려는지 보인다.
+ *
+ * - `place`: 드라이브 공간 · 채널 · 조직 공개 기억 · 비공개 채널의 기억
+ * - `name`: 그 자리의 이름. 팀 · 프로젝트 이름이고 공용 공간은 「공용」이다. 조직 공개 기억에는 쓰지 않는다
+ * - `file` · `message`: 쓰려는 파일의 경로, 남기려는 말의 앞부분
+ */
+export const Widening = Schema.Struct({
+    place: Schema.Literals(["space", "channel", "org-memory", "channel-memory"]),
+    name: Schema.String,
+    file: Schema.optionalKey(Schema.String),
+    message: Schema.optionalKey(Schema.String),
+});
+
+export type Widening = typeof Widening.Type;
+
+/**
  * 코디네이터의 채널 세션(10c-5)에 온 말이 어디서 왔는지. 사람이 채널에 남긴 말(멘션 없이 본문에 남긴 말 · 스레드에서 코디네이터를 부른
  * 말)이면 그 스레드와 남긴 사람을 싣는다. 코디네이터의 답은 이 스레드에 코디네이터의 메시지로 선다.
  *
@@ -238,6 +255,8 @@ export const SessionEvent = Schema.Union([
         input: ToolInput,
         /** SDK 가 「다시 묻지 않기」에 쓸 규칙(`suggestions`)을 함께 주었다 */
         canAlwaysAllow: Schema.optionalKey(Schema.Boolean),
+        /** DM 의 에이전트가 더 넓은 자리에 쓰려 해서 묻는 것이면 그 자리. 이 물음은 DM 을 연 사람만 답한다 */
+        widening: Schema.optionalKey(Widening),
     }),
     Schema.Struct({
         kind: Schema.Literal("permission.answered"),

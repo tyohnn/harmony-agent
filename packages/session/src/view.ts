@@ -311,6 +311,7 @@ export const reduce = (view: SessionView, event: SessionEvent): SessionView =>
                 input: event.input,
                 canAlwaysAllow: event.canAlwaysAllow === true,
                 ...(startedBy === undefined ? {} : { startedBy }),
+                ...(event.widening === undefined ? {} : { widening: event.widening }),
             };
 
             return { ...asked, status: "waiting", turns: [...asked.turns, turn] };

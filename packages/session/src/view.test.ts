@@ -175,6 +175,15 @@ describe("세션 화면 상태", () =>
         expect(view.turns.at(-1)).toEqual({ kind: "notice", id: "notice:3", text: "멈췄어요" });
     });
 
+    it("DM 의 에이전트가 더 넓은 자리에 쓰려 해서 묻는 것이면 그 자리를 승인 카드에 싣는다", () =>
+    {
+        const widening = { place: "space", name: "마케팅", file: "brief.md" } as const;
+        const view = fold([started, said, edit, { ...asked, widening }]);
+
+        expect(pendingApproval(view)?.widening).toEqual(widening);
+        expect(pendingApproval(fold([started, said, edit, asked]))).not.toHaveProperty("widening");
+    });
+
     it("항상 허용으로 답하면 승인처럼 도구가 다시 돈다", () =>
     {
         const view = fold([started, said, edit, { ...asked, canAlwaysAllow: true }, { kind: "permission.answered", requestId: "p1", decision: "always" }]);

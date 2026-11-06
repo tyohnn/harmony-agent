@@ -48,6 +48,32 @@ describe("승인의 칸", () =>
     });
 });
 
+describe("DM 에서 더 넓은 자리에 쓰는 물음(2026-11-06)", () =>
+{
+    it("DM 의 에이전트가 더 넓은 자리에 쓰려 하면 도구가 아니라 그 자리의 이름으로 묻는다", () =>
+    {
+        const input = { space: "team:t1", path: "drafts/brief.md", content: "가을 캠페인" };
+
+        expect(approvalTitle("mcp__os__drive_write", input, { place: "space", name: "마케팅", file: "drafts/brief.md" })).toBe("마케팅 공간에 써도 될까요?");
+        expect(approvalTitle("mcp__os__thread_open", {}, { place: "channel", name: "마케팅", message: "가을 캠페인" })).toBe("마케팅 채널에 써도 될까요?");
+        expect(approvalTitle("Write", {}, { place: "org-memory", name: "", file: "MEMORY.md" })).toBe("조직 공개 기억에 써도 될까요?");
+        expect(approvalTitle("Write", {}, { place: "channel-memory", name: "기밀", file: "MEMORY.md" })).toBe("기밀 채널의 기억에 써도 될까요?");
+    });
+
+    it("더 넓은 자리에 쓰는 물음은 쓸 파일이나 남길 말을 먼저 보이고, 겹치는 파일 칸은 빼고 내용을 보인다", () =>
+    {
+        expect(approvalItems({ space: "team:t1", path: "drafts/brief.md", content: "가을 캠페인" }, { full: true }, { place: "space", name: "마케팅", file: "drafts/brief.md" })).toEqual([
+            { label: "파일", value: "drafts/brief.md" },
+            { label: "내용", value: "가을 캠페인" },
+        ]);
+        expect(approvalItems({ file_path: "/h/.memory/s/org/MEMORY.md", content: "- 10월에 연다" }, { full: true }, { place: "org-memory", name: "", file: "MEMORY.md" })).toEqual([
+            { label: "파일", value: "MEMORY.md" },
+            { label: "내용", value: "- 10월에 연다" },
+        ]);
+        expect(approvalItems({ channel: "team:t1", member: "조사", title: "가을", brief: "조사해 줘" }, { full: true }, { place: "channel", name: "마케팅", message: "가을 · 조사해 줘" })).toEqual([{ label: "말", value: "가을 · 조사해 줘" }]);
+    });
+});
+
 describe("사건 곁칸의 한 줄", () =>
 {
     it("훅은 그 훅의 이름을, 도구는 도구의 한 줄을 붙인다", () =>

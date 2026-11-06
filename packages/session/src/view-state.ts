@@ -1,4 +1,4 @@
-import type { Attachment, ChangedFile, Decision, Relay, SessionEvent, SpeakerRef, TurnOptions } from "./events";
+import type { Attachment, ChangedFile, Decision, Relay, SessionEvent, SpeakerRef, TurnOptions, Widening } from "./events";
 import type { Todo } from "./tasks";
 
 /**
@@ -92,6 +92,8 @@ export type Turn =
         readonly decision?: Decision;
         /** 그 차례를 시작한 사람(12b). 이 사람만 답한다. 사람 없이 시작한 차례면 없다 */
         readonly startedBy?: SpeakerRef;
+        /** DM 의 에이전트가 더 넓은 자리에 쓰려 해서 묻는 것이면 그 자리(2026-11-06) */
+        readonly widening?: Widening;
     }
     | { readonly kind: "changes"; readonly id: string; readonly files: ReadonlyArray<ChangedFile>; readonly patch: string }
     | { readonly kind: "notice"; readonly id: string; readonly text: string };

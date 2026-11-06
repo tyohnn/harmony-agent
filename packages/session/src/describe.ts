@@ -1,4 +1,4 @@
-import type { SessionEvent } from "./events";
+import type { SessionEvent, Widening } from "./events";
 
 /**
  * 도구 호출을 사람이 읽는 한 줄로 옮긴다. 클로드 코드가 `Read(README.md)` 처럼 도구 이름과 대상을 함께 보이는 것을 따른다.
@@ -38,9 +38,40 @@ export const formatInput = (input: Readonly<Record<string, unknown>>): string =>
 
 const EDIT_TOOLS = new Set(["Edit", "MultiEdit", "Write", "NotebookEdit"]);
 
-/** 승인을 물을 때의 제목. 화면의 글이라 해요체다 */
-export const approvalTitle = (toolName: string, input: Readonly<Record<string, unknown>>): string =>
+/** 더 넓은 자리에 쓰는 물음의 제목. 어디에 쓰려는지를 그 자리의 이름으로 묻는다 */
+const wideningTitle = (widening: Widening): string =>
 {
+    switch (widening.place)
+    {
+        case "space":
+            return `${widening.name} 공간에 써도 될까요?`;
+        case "channel":
+            return `${widening.name} 채널에 써도 될까요?`;
+        case "org-memory":
+            return "조직 공개 기억에 써도 될까요?";
+        case "channel-memory":
+            return `${widening.name} 채널의 기억에 써도 될까요?`;
+    }
+};
+
+/**
+ * 더 넓은 자리에 쓰는 물음에 함께 보이는 한 줄. DM 은 그 사람만 보는 대화라서, 허락하면 무엇이 달라지는지(다른 사람도 본다)를 알린다.
+ * 화면의 글이라 해요체다.
+ */
+export const WIDENING_NOTE = "다른 사람도 볼 수 있는 자리예요.";
+
+/**
+ * 승인을 물을 때의 제목. 화면의 글이라 해요체다.
+ *
+ * ⚠ DM 의 에이전트가 더 넓은 자리에 쓰려 해서 묻는 것(`widening`)이면 도구가 아니라 그 자리의 이름으로 묻는다(2026-11-06).
+ */
+export const approvalTitle = (toolName: string, input: Readonly<Record<string, unknown>>, widening?: Widening): string =>
+{
+    if (widening !== undefined)
+    {
+        return wideningTitle(widening);
+    }
+
     const target = callTarget(input);
 
     if (EDIT_TOOLS.has(toolName))
@@ -76,8 +107,20 @@ export interface ApprovalItem
     readonly value: string;
 }
 
-export const approvalItems = (input: Readonly<Record<string, unknown>>, options: { readonly full?: boolean } = {}): ReadonlyArray<ApprovalItem> =>
-    APPROVAL_FIELDS.flatMap(([key, label]) =>
+/** 더 넓은 자리에 쓰는 물음이 먼저 보이는 칸: 쓰려는 파일, 남기려는 말의 앞부분 */
+const wideningItems = (widening: Widening | undefined): ReadonlyArray<ApprovalItem> =>
+    widening === undefined
+        ? []
+        : [
+            ...(widening.file === undefined ? [] : [{ label: "파일", value: widening.file }]),
+            ...(widening.message === undefined ? [] : [{ label: "말", value: widening.message }]),
+        ];
+
+/**
+ * ⚠ 더 넓은 자리에 쓰는 물음(`widening`)이면 쓰려는 파일이나 말을 먼저 보이고, 도구 입력의 파일 칸은 겹치므로 빼고 나머지(내용 등)를 보인다.
+ */
+export const approvalItems = (input: Readonly<Record<string, unknown>>, options: { readonly full?: boolean } = {}, widening?: Widening): ReadonlyArray<ApprovalItem> =>
+    [...wideningItems(widening), ...APPROVAL_FIELDS.filter(([key]) => !(key === "file_path" && widening?.file !== undefined)).flatMap(([key, label]) =>
     {
         const value = input[key];
 
@@ -92,7 +135,7 @@ export const approvalItems = (input: Readonly<Record<string, unknown>>, options:
         }
 
         return [{ label, value: options.full === true ? value : short(value, 200) }];
-    });
+    })];
 
 const flat = (text: string): string => text.replace(/\s+/g, " ");
 
