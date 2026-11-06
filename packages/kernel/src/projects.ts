@@ -154,8 +154,14 @@ export const setProjectCoordinator = async (id: string, coordinator: Actor | nul
     return config.store.setProjectCoordinator(config.tenantId, id, coordinator);
 };
 
+/**
+ * 프로젝트의 이름 · 고정을 고친다. 없거나 부르는 쪽이 볼 수 없는 프로젝트면 `undefined` 다(부재).
+ *
+ * ⚠ **부르는 쪽이 그 프로젝트를 보는지 먼저 판정한다**(12b). 비공개 프로젝트의 번호만 알면 이름을 바꾸고, 답으로 목적 · 초대한 이 · 코디네이터의
+ *    말까지 읽게 된다.
+ */
 export const updateProject = async (id: string, change: { readonly name?: string; readonly pinned?: boolean }, config: KernelConfig): Promise<Project | undefined> =>
-    config.store.updateProject(config.tenantId, id, { ...(change.name === undefined ? {} : { name: change.name.trim() }), ...(change.pinned === undefined ? {} : { pinned: change.pinned }) });
+    (await getProject(id, config)) === undefined ? undefined : config.store.updateProject(config.tenantId, id, { ...(change.name === undefined ? {} : { name: change.name.trim() }), ...(change.pinned === undefined ? {} : { pinned: change.pinned }) });
 
 /** 코디네이터에게 말한다. 그 말로 프로젝트의 스레드를 하나 열고, 말과 스레드를 프로젝트에 적는다 */
 export const tellCoordinator = async (id: string, message: OutgoingMessage, config: KernelConfig, now: Date = new Date()): Promise<string | undefined> =>
