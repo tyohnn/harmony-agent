@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { audiencePeople, canConnectHolder, channelHolderOf, credentialHolderOf } from "./credential-holder";
+import { audiencePeople, canConnectHolder, canRegisterAgent, channelHolderOf, credentialHolderOf } from "./credential-holder";
 import type { Principal } from "./identity";
 import type { Actor, Roster, Team } from "./team";
 
@@ -80,6 +80,22 @@ describe("누가 줄을 맺는가", () =>
     it("사람 없이 도는 길은 아무 줄도 맺지 못한다", () =>
     {
         expect(canConnectHolder({ kind: "system", via: "schedule" }, "org", roster)).toBe(false);
+    });
+});
+
+describe("누가 배포를 앱에 에이전트로 등록하는가", () =>
+{
+    it("조직 소유자만 배포를 앱에 등록하고 거두며, 구성원과 사람 없이 도는 길은 하지 못한다", () =>
+    {
+        expect(canRegisterAgent(person(ID.owner, "owner"), roster)).toBe(true);
+        expect(canRegisterAgent(person(ID.minji), roster)).toBe(false);
+        expect(canRegisterAgent({ kind: "system", via: "channel" }, roster)).toBe(false);
+    });
+
+    it("에이전트 계정의 줄은 연결 흐름으로 맺지 못한다. 소유자도 마찬가지다", () =>
+    {
+        expect(canConnectHolder(person(ID.owner, "owner"), "agent:카피", roster)).toBe(false);
+        expect(canConnectHolder(person(ID.minji), "agent:카피", roster)).toBe(false);
     });
 });
 
