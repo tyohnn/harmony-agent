@@ -80,7 +80,7 @@ export const postgresCaptures = ({ rows }: Database): CaptureStore => ({
         )).map(toCapture).sort((left, right) => left.createdAt.localeCompare(right.createdAt) || left.id.localeCompare(right.id)),
     settleCapture: async (tenantId, id, settle) =>
         UUID.test(id) && (await rows<{ id: string }>(
-            `update os.memory_capture set status = $3, updated_at = $4, error = $5
+            `update os.memory_capture set status = $3, updated_at = $4, error = $5, text = case when $3::text = 'pending' then text else null end
              where tenant_id = $1 and id = $2 and status = 'compiling' and claimed_at = $6
              returning id`,
             [tenantId, id, settle.status, settle.now, settle.error ?? null, settle.claimedAt],
