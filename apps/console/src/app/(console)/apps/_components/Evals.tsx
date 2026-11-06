@@ -49,9 +49,9 @@ function RunResults({ run, cases }: { readonly run: EvalRunView; readonly cases:
     return (
         <Card className="gap-3 px-4 py-4" data-slot="eval-run">
             <span className="flex flex-wrap items-center gap-2">
-                <h3 className="font-medium">판 {run.versionLabel} · {time(run.startedAt)}</h3>
+                <h3 className="font-medium">버전 {run.versionLabel} · {time(run.startedAt)}</h3>
                 <Badge variant="outline">{RUNNER_LABEL[run.runner]}</Badge>
-                <span className="ml-auto text-[length:var(--ui-text-sm)]" data-slot="eval-summary">통과 {run.summary.passed} · 떨어짐 {run.summary.failed}</span>
+                <span className="ml-auto text-[length:var(--ui-text-sm)]" data-slot="eval-summary">통과 {run.summary.passed} · 실패 {run.summary.failed}</span>
             </span>
             <ul aria-label="케이스마다의 결과" className="flex flex-col divide-y rounded-lg border">
                 {run.results.map((result) =>
@@ -62,7 +62,7 @@ function RunResults({ run, cases }: { readonly run: EvalRunView; readonly cases:
                     return (
                         <li key={result.caseId} data-eval-result={result.passed ? "pass" : "fail"} className="flex flex-col gap-1 px-4 py-3">
                             <span className="flex flex-wrap items-center gap-2">
-                                <Badge variant={result.passed ? "secondary" : "destructive"}>{result.passed ? "통과" : "떨어짐"}</Badge>
+                                <Badge variant={result.passed ? "secondary" : "destructive"}>{result.passed ? "통과" : "실패"}</Badge>
                                 {change === undefined ? null : <Badge variant="outline">{change}</Badge>}
                                 <span className="font-medium">{evalCase?.prompt ?? "지운 케이스"}</span>
                             </span>
@@ -144,21 +144,21 @@ export function Evals({ params }: { readonly params: Promise<{ appId: string }> 
                     <Button className="ml-auto" variant="outline" size="sm" onClick={importCases}>제출의 테스트 케이스 가져오기</Button>
                 </span>
                 {data.cases.length === 0
-                    ? <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">아직 담은 케이스가 없어요. 제출의 테스트 케이스를 가져오거나, 메시지 탭에서 대화를 담거나, 아래에 적어 주세요.</p>
+                    ? <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">담은 케이스가 없어요. 제출한 케이스를 가져오거나 아래에서 담아 주세요.</p>
                     : <ul aria-label="평가 케이스" className="flex flex-col divide-y rounded-lg border">{data.cases.map((evalCase) => <CaseRow key={evalCase.id} appId={appId} evalCase={evalCase} onRemoved={load} />)}</ul>}
                 <EvalCaseForm appId={appId} onAdded={load} />
             </section>
             <section aria-label="돌리기" className="flex flex-col gap-3">
-                <h2 className="font-medium">판에 돌리기</h2>
+                <h2 className="font-medium">버전 골라 돌리기</h2>
                 {data.runner === null
-                    ? <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">평가는 실물 모드(KERNEL_MODE=real)에서 돌려요. 지금은 녹취를 재생하는 중이에요.</p>
+                    ? <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">이 환경에서는 평가를 돌릴 수 없어요.</p>
                     : (
                         <div className="flex flex-wrap items-center gap-2">
-                            <NativeSelect aria-label="판" value={versionId} onChange={(event) => setVersionId(event.target.value)}>
-                                {data.versions.map((version) => <NativeSelectOption key={version.id} value={version.id}>판 {version.version}</NativeSelectOption>)}
+                            <NativeSelect aria-label="버전" value={versionId} onChange={(event) => setVersionId(event.target.value)}>
+                                {data.versions.map((version) => <NativeSelectOption key={version.id} value={version.id}>버전 {version.version}</NativeSelectOption>)}
                             </NativeSelect>
-                            <Button disabled={busy || versionId === "" || data.cases.length === 0} onClick={run}>{busy ? "도는 중…" : "돌리기"}</Button>
-                            <span className="text-[length:var(--ui-text-xs)] text-muted-foreground">{data.runner === "scripted" ? "시험 실행기: 모델 없이 불러야 할 도구만 불러요." : "케이스마다 모델을 불러요. 비용이 들어요."}</span>
+                            <Button disabled={busy || versionId === "" || data.cases.length === 0} onClick={run}>{busy ? "도는 중" : "돌리기"}</Button>
+                            <span className="text-[length:var(--ui-text-xs)] text-muted-foreground">{data.runner === "scripted" ? "모델 없이 불러야 할 도구만 불러요." : "케이스마다 모델이 답해요. 비용이 들어요."}</span>
                         </div>
                     )}
                 {note === null ? null : <p role="status" className="text-[length:var(--ui-text-sm)]">{note}</p>}
@@ -170,7 +170,7 @@ export function Evals({ params }: { readonly params: Promise<{ appId: string }> 
                     <section aria-label="지난 실행" className="flex flex-col gap-2">
                         <h2 className="font-medium">지난 실행</h2>
                         <ul className="flex flex-col divide-y rounded-lg border text-[length:var(--ui-text-sm)]">
-                            {past.map((row) => <li key={row.id} className="flex items-center gap-3 px-4 py-2"><span>판 {row.versionLabel}</span><span className="text-muted-foreground">{time(row.startedAt)} · {RUNNER_LABEL[row.runner]}</span><span className="ml-auto">통과 {row.summary.passed} · 떨어짐 {row.summary.failed}</span></li>)}
+                            {past.map((row) => <li key={row.id} className="flex items-center gap-3 px-4 py-2"><span>버전 {row.versionLabel}</span><span className="text-muted-foreground">{time(row.startedAt)} · {RUNNER_LABEL[row.runner]}</span><span className="ml-auto">통과 {row.summary.passed} · 실패 {row.summary.failed}</span></li>)}
                         </ul>
                     </section>
                 )}
