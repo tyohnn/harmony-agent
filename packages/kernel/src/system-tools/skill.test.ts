@@ -4,7 +4,7 @@ import { blankConfig } from "@os-playground/agents";
 
 import type { KernelConfig } from "../config";
 import { createAgent, hire } from "../instances";
-import { archiveOrgSkill, createOrgSkill, decideOrgSkillVersion, listOrgSkills } from "../org-skills";
+import { archiveOrgSkill, createOrgSkill, decideOrgSkillVersion, listOrgSkills, PENDING_PROPOSAL_LIMIT } from "../org-skills";
 import { sessionInLedger } from "../testing/fixtures";
 import { tempRoot, type TempRoot } from "../testing/root";
 import { skillPropose } from "./skill";
@@ -71,5 +71,31 @@ describe("skill.propose", () =>
         expect(await skillPropose.call({ name: "old-skill", content: body("old-skill") }, caller, config)).toMatchObject({ ok: false });
         expect(await skillPropose.call({ name: "shape-skill", content: "그냥 글" }, caller, config)).toMatchObject({ ok: false });
         expect(await skillPropose.call({ name: "shape-skill", content: body("other-name") }, caller, config)).toMatchObject({ ok: false });
+    });
+
+    it("기다리는 제안이 한도에 닿으면 더 받지 않고, 사람이 정하면 다시 받는다", async () =>
+    {
+        const id = await created("flooded");
+
+        for (let index = 0; index < PENDING_PROPOSAL_LIMIT; index += 1)
+        {
+            expect(await skillPropose.call({ name: "flooded", content: body("flooded", `제안 ${index}`) }, caller, config)).toMatchObject({ ok: true });
+        }
+
+        expect(await skillPropose.call({ name: "flooded", content: body("flooded", "넘치는 제안") }, caller, config)).toMatchObject({ ok: false });
+
+        await decideOrgSkillVersion(id, 2, "rejected", config);
+
+        expect(await skillPropose.call({ name: "flooded", content: body("flooded", "다시 낸 제안") }, caller, config)).toMatchObject({ ok: true });
+    });
+
+    it("올린 이는 부른 배포이고, 다른 조직의 스킬은 찾지 못한다", async () =>
+    {
+        const id = await created("authored");
+
+        await skillPropose.call({ name: "authored", content: body("authored", "제안") }, caller, config);
+
+        expect((await config.store.listSkillVersions(config.tenantId, id)).find((each) => each.version === 2)?.authoredBy).toEqual({ type: "instance", instanceId: deployment });
+        expect(await skillPropose.call({ name: "authored", content: body("authored") }, caller, { ...config, tenantId: "other-tenant" })).toMatchObject({ ok: false });
     });
 });
