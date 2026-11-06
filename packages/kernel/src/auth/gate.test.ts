@@ -29,7 +29,8 @@ describe("어댑터 고르기", () =>
 {
     it("고르지 않으면 개발은 로컬, 프로덕션은 Supabase 다", () =>
     {
-        expect(authenticator(fresh(), {}).kind).toBe("local");
+        // ⚠ 뿌리가 `/` 라 비밀을 안 주면 `/.sessions` 에 키 파일을 만들려다 권한이 없어 떨어진다. 비밀만 주고 어댑터는 고르지 않는다
+        expect(authenticator(fresh(), { AUTH_SECRET: LOCAL.AUTH_SECRET }).kind).toBe("local");
         expect(authenticator(fresh(), { NODE_ENV: "production", SUPABASE_URL: "https://abcdefghijklmnopqrst.supabase.co" }).kind).toBe("supabase");
     });
 
