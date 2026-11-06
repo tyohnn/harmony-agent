@@ -25,6 +25,7 @@ import { environmentContract } from "./contract-environments";
 import { coordinatorIn } from "./contract-fixtures";
 import { identityContract } from "./contract-identity";
 import { membershipContract } from "./contract-membership";
+import { everyoneTeamContract } from "./contract-everyone";
 import { teamContract } from "./contract-teams";
 import { templateContract } from "./contract-templates";
 import { blankConfig } from "./definition";
@@ -267,6 +268,7 @@ export const storeContract = (name: string, make: () => Promise<Store>): void =>
         });
 
         teamContract(ready, A, B);
+        everyoneTeamContract(ready, A, B);
         driveContract(ready, A, B);
         memorySpaceContract(ready, A, B);
         driveShareContract(ready, A, B);

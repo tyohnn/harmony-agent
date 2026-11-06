@@ -46,8 +46,8 @@ export { CHANNEL_DIR, channelKey, channelOfKey, ChannelSettings, clipTokens, DEF
 export type { ChannelRhythm } from "./channel-memory";
 export { canEditPurpose, LEGACY_CANVAS_PATH, PURPOSE_LIMIT, purposeFromCanvas, purposeVerdict } from "./channel-purpose";
 export type { PurposeVerdict } from "./channel-purpose";
-export { Actor, canCoordinate, ChannelVisibility, inOrg, isCoordinator, isOrgOwner, isParticipant, isTeamMember, pickCoordinator, planProject, sameActor, visibilityOf } from "./team";
-export type { AgentActor, CoordinatorPick, Invitee, Member, ProjectPlan, ProjectSpec, ProjectStaffing, Roster, Team, TeamMember } from "./team";
+export { Actor, canCoordinate, ChannelVisibility, EVERYONE_TEAM_NAME, inOrg, isCoordinator, isEveryoneTeam, isOrgOwner, isParticipant, isTeamMember, pickCoordinator, planProject, sameActor, teamRemoval, visibilityOf } from "./team";
+export type { AgentActor, CoordinatorPick, Invitee, Member, ProjectPlan, ProjectSpec, ProjectStaffing, Roster, Team, TeamMember, TeamRemoval } from "./team";
 export { archiveVerdict, teamRemovalVerdict } from "./coordinator-guard";
 export type { ArchiveVerdict, TeamRemovalVerdict } from "./coordinator-guard";
 export { pickSlug, SLUG_LIMIT, SLUG_TAILS, slugBase, teamSlug, withSlugs } from "./team-slug";

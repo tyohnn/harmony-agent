@@ -153,8 +153,10 @@ const holder = globalThis as typeof globalThis & { osPlaygroundLedger?: Store; o
  */
 export const installStore = async (store: Store): Promise<void> =>
 {
-    await store.ensureTenant(LOCAL_TENANT);
-    await store.ensureMember(LOCAL_TENANT.id, LOCAL_MEMBER);
+    const now = new Date().toISOString();
+
+    await store.ensureTenant(LOCAL_TENANT, now);
+    await store.ensureMember(LOCAL_TENANT.id, LOCAL_MEMBER, now);
 
     holder.osPlaygroundLedger = store;
 };
@@ -195,8 +197,10 @@ export const ensureTenant = async (config: KernelConfig): Promise<void> =>
         return;
     }
 
-    await config.store.ensureTenant(LOCAL_TENANT);
-    await config.store.ensureMember(config.tenantId, LOCAL_MEMBER);
+    const now = new Date().toISOString();
+
+    await config.store.ensureTenant(LOCAL_TENANT, now);
+    await config.store.ensureMember(config.tenantId, LOCAL_MEMBER, now);
 };
 
 /** 프로세스의 설정. 환경 변수와 장부만 읽고, 어느 조직 · 누구인지는 담지 않는다 */

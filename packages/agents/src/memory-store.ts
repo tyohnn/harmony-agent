@@ -25,7 +25,7 @@ import { memoryIdentity } from "./memory-identity";
 import { memoryInbox } from "./memory-inbox";
 import { memoryMembership } from "./memory-membership";
 import { memoryProjects } from "./memory-projects";
-import { memoryTeams } from "./memory-teams";
+import { ensureEveryoneTeam, memoryTeams } from "./memory-teams";
 import { memoryTemplates } from "./memory-templates";
 import type { Instance, SessionRecord, Store } from "./store";
 import type { TranscriptEntry } from "./store-transcripts";
@@ -87,9 +87,10 @@ export const memoryStore = (state: LedgerState = emptyLedger(), hooks: LedgerHoo
 
     return {
         kind: "memory",
-        ensureTenant: async (tenant) =>
+        ensureTenant: async (tenant, now) =>
         {
             state.tenants[tenant.id] = { ...tenant };
+            ensureEveryoneTeam(state, tenant.id, now);
             save();
         },
 

@@ -44,7 +44,30 @@ describe("팀", () =>
         await addTeamMember(teamId, lead, config);
 
         expect(await setTeamLead(teamId, leadId, config)).toMatchObject({ leadInstanceId: leadId });
-        expect((await removeTeamMember(teamId, lead, config))?.leadInstanceId).toBeUndefined();
+
+        const removal = await removeTeamMember(teamId, lead, config);
+
+        expect(removal).toMatchObject({ kind: "removed" });
+        expect(removal.kind === "removed" ? removal.team : undefined).not.toHaveProperty("leadInstanceId");
         expect((await listTeams(config)).find((row) => row.id === teamId)?.members.map((member) => member.type)).toEqual(["user"]);
+    });
+
+    it("조직의 「전체」 팀은 창의 사람에게 보이고, 사람은 빼지 못하며(everyone), 에이전트는 빼고, 없는 팀은 missing 이다", async () =>
+    {
+        await ensureTenant(config);
+
+        const everyone = (await listTeams(config)).find((team) => team.everyone === true);
+        const me: Actor = { type: "user", userId: LOCAL_USER.id };
+        const guide: Actor = { type: "instance", instanceId: await hired("안내") };
+        const teamId = everyone?.id ?? "";
+
+        expect(everyone).toMatchObject({ name: "전체", visibility: "public", members: expect.arrayContaining([expect.objectContaining(me)]) });
+        expect(await removeTeamMember(teamId, me, config)).toEqual({ kind: "everyone" });
+        expect((await listTeams(config)).find((team) => team.id === teamId)?.members).toContainEqual(expect.objectContaining(me));
+
+        await addTeamMember(teamId, guide, config);
+
+        expect(await removeTeamMember(teamId, guide, config)).toMatchObject({ kind: "removed" });
+        expect(await removeTeamMember(crypto.randomUUID(), me, config)).toEqual({ kind: "missing" });
     });
 });

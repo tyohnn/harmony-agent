@@ -225,7 +225,11 @@ export interface Store extends MarketplaceStore, LinkPreferenceStore, AgendaStor
     /** 토큰의 해시로 초대를 찾는다(12c). 링크를 연 사람은 아직 어느 조직인지 모르므로 조직을 가리지 않는다 */
     findInvitation(tokenHash: string): Promise<Invitation | undefined>;
 
-    ensureTenant(tenant: Tenant): Promise<void>;
+    /**
+     * 조직을 세운다. 조직의 「전체」 팀이 없으면 함께 세우고 조직의 사람을 모두 넣는다(`team.ts` 의 `EVERYONE_TEAM_NAME`).
+     * `now` 는 그 팀을 세운 때와 팀원이 된 때다. 주지 않으면 메모리 장부는 `LEDGER_EPOCH` 를, Postgres 는 DB 의 시각을 적는다
+     */
+    ensureTenant(tenant: Tenant, now?: string): Promise<void>;
 
     createSession(session: NewSession): Promise<SessionRecord>;
     getSession(tenantId: string, id: string): Promise<SessionRecord | undefined>;
@@ -265,8 +269,8 @@ export interface Store extends MarketplaceStore, LinkPreferenceStore, AgendaStor
     /** 그 뿌리 메시지들 가운데 끝난 스레드의 기록 */
     listThreadClosures(tenantId: string, messageIds: ReadonlyArray<string>): Promise<ReadonlyArray<ThreadClosure>>;
 
-    /** 조직의 사람을 세운다. 이미 있으면 역할과 이름을 바꾼다. 조직에서 뺀 사람이면 다시 구성원이 된다 */
-    ensureMember(tenantId: string, member: Omit<Member, "tenantId">): Promise<Member>;
+    /** 조직의 사람을 세운다. 이미 있으면 역할과 이름을 바꾼다. 조직에서 뺀 사람이면 다시 구성원이 된다. 그 사람은 조직의 「전체」 팀에 든다(`now` 는 `ensureTenant` 와 같다) */
+    ensureMember(tenantId: string, member: Omit<Member, "tenantId">, now?: string): Promise<Member>;
     /** 조직의 사람. 뺀 사람은 없다 */
     listMembers(tenantId: string): Promise<ReadonlyArray<Member>>;
     /** 구성원의 역할을 바꾼다(12c). 구성원이 아니면(뺀 사람 · 다른 조직의 사람) `undefined` 다 */
