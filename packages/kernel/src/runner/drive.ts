@@ -1,0 +1,313 @@
+import { createHash } from "node:crypto";
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { dirname, join, relative, sep } from "node:path";
+
+import { Result, Schema } from "effect";
+
+import type { SpecDrive } from "./spec";
+import type { DriveChange, DrivePull, DriveSaved } from "./wire";
+
+/**
+ * 자리의 디스크에 맞춘 드라이브의 디스크 쪽 일(실행 구조 C-3). 실행기가 차례 앞에 받고(`pullDrive`) 차례 끝에 바뀐 파일을 올린다(`pushDrive`).
+ *
+ * ⚠ **판정하지 않는다.** 받을 것 · 어느 공간의 어느 경로인지 · 올려도 되는지는 서버가 정하고, 여기는 바이트를 디스크에 두고 해시로 바뀐 것을 찾는다.
+ * ⚠ **어디까지 받았는지는 맞춘 목록(`manifest`)에 적는다.** 파일마다 받은 판 · 그때의 해시 · 크기 · 고친 때다. 크기와 고친 때가 같으면 해시를 다시 재지 않는다.
+ *    올리지 못한 파일은 그 해시(`held`)를 적어 같은 내용을 차례마다 다시 올리지 않는다.
+ * ⚠ **같은 자리의 차례는 맞추기를 하나씩 한다.** 코디네이터의 채널 세션과 그 채널 스레드의 세션이 같은 디스크를 쓰므로 맞춘 목록 옆의 잠금 폴더로 막는다.
+ * ⚠ **심볼릭 링크는 따라가지 않는다.** 올릴 때는 건너뛰고, 받을 때는 그 자리의 링크를 지우고 쓴다. 쓸 폴더가 드라이브 밖으로 풀리면 쓰지 않는다.
+ * ⚠ 디스크에서 지운 파일은 드라이브에서 지우지 않는다. 다음 차례 앞에 다시 받는다. `rm -rf` 한 번이 공간을 비우지 않게 한다.
+ */
+const ManifestEntry = Schema.Struct({
+    version: Schema.Number,
+    hash: Schema.optionalKey(Schema.String),
+    held: Schema.optionalKey(Schema.String),
+    size: Schema.Number,
+    mtimeMs: Schema.Number,
+});
+
+const Manifest = Schema.Struct({ files: Schema.Record(Schema.String, ManifestEntry) });
+
+type ManifestEntry = typeof ManifestEntry.Type;
+
+type Files = Record<string, ManifestEntry>;
+
+const readManifest = (path: string): Files =>
+{
+    try
+    {
+        const decoded = Schema.decodeUnknownResult(Manifest)(JSON.parse(readFileSync(path, "utf8")));
+
+        return Result.isSuccess(decoded) ? { ...decoded.success.files } : {};
+    }
+    catch
+    {
+        return {};
+    }
+};
+
+const writeManifest = (path: string, files: Files): void =>
+{
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(`${path}.next`, JSON.stringify({ files }));
+    renameSync(`${path}.next`, path);
+};
+
+const hashOf = (bytes: Uint8Array): string => createHash("sha256").update(bytes).digest("hex");
+
+/** 드라이브 뿌리 아래의 자리를 디스크 경로로 옮긴다. 밖으로 나가는 자리는 `undefined` 다 */
+const diskPath = (root: string, file: string): string | undefined =>
+{
+    const parts = file.split("/");
+
+    return file.includes("\\") || parts.some((part) => part === "" || part === "." || part === "..") ? undefined : join(root, ...parts);
+};
+
+/** 그 폴더가 드라이브 안에 풀리는가. 중간 폴더가 링크로 밖을 가리키면 아니다 */
+const insideRoot = (root: string, folder: string): boolean =>
+{
+    const base = realpathSync(root);
+    const real = realpathSync(folder);
+
+    return real === base || real.startsWith(`${base}${sep}`);
+};
+
+const LOCK_STALE_MS = 120_000;
+
+const LOCK_WAIT_MS = 60_000;
+
+/** 잠금 폴더를 세워 맞추기를 하나씩 한다. 오래된 잠금(앞 실행기가 죽었다)은 걷는다. 기다려도 못 잡으면 `undefined` 다 */
+const withLock = async <A>(path: string, run: () => Promise<A>): Promise<A | undefined> =>
+{
+    const lock = `${path}.lock`;
+    const until = Date.now() + LOCK_WAIT_MS;
+
+    mkdirSync(dirname(lock), { recursive: true });
+
+    while (true)
+    {
+        try
+        {
+            mkdirSync(lock);
+            break;
+        }
+        catch
+        {
+            const age = existsSync(lock) ? Date.now() - statSync(lock).mtimeMs : 0;
+
+            if (age > LOCK_STALE_MS)
+            {
+                rmSync(lock, { recursive: true, force: true });
+                continue;
+            }
+
+            if (Date.now() > until)
+            {
+                return undefined;
+            }
+
+            await new Promise((resolve) => setTimeout(resolve, 100));
+        }
+    }
+
+    try
+    {
+        return await run();
+    }
+    finally
+    {
+        rmSync(lock, { recursive: true, force: true });
+    }
+};
+
+/** 서명한 주소에서 바이트를 받는다. 테스트는 가짜를 넣는다 */
+export type FetchBytes = (url: string) => Promise<Uint8Array>;
+
+const fetchBytes: FetchBytes = async (url) =>
+{
+    const response = await fetch(url);
+
+    if (!response.ok)
+    {
+        throw new Error(`드라이브의 바이트를 받지 못했어요(${response.status})`);
+    }
+
+    return new Uint8Array(await response.arrayBuffer());
+};
+
+const stamp = (path: string): Pick<ManifestEntry, "size" | "mtimeMs"> =>
+{
+    const stat = statSync(path);
+
+    return { size: stat.size, mtimeMs: stat.mtimeMs };
+};
+
+/** 그 자리에 무엇이 있는지. 링크는 따라가지 않는다. 보통 파일이면 `true`, 다른 것이면 `false`, 없으면 `undefined` 다 */
+const isFileAt = (path: string): boolean | undefined =>
+{
+    try
+    {
+        return lstatSync(path).isFile();
+    }
+    catch
+    {
+        return undefined;
+    }
+};
+
+/** 받은 바이트를 디스크에 둔다. 그 자리의 링크는 지우고 쓰고, 폴더가 드라이브 밖으로 풀리면 쓰지 않는다 */
+const place = (root: string, path: string, bytes: Uint8Array): boolean =>
+{
+    mkdirSync(dirname(path), { recursive: true });
+
+    if (!insideRoot(root, dirname(path)))
+    {
+        return false;
+    }
+
+    // ⚠ 그 자리에 링크가 있으면 따라가지 않고 링크를 지운다(끊긴 링크는 existsSync 가 못 본다)
+    if (isFileAt(path) !== undefined)
+    {
+        rmSync(path, { recursive: true, force: true });
+    }
+
+    writeFileSync(path, bytes);
+
+    return true;
+};
+
+/**
+ * 차례 앞에 받는다. 디스크에 있는 판을 서버에 알리고(`ask`), 받은 답대로 지우고 받는다. 받지 못한 파일은 맞춘 목록을 고치지 않아 다음 차례에 다시 받는다.
+ */
+export const pullDrive = async (drive: SpecDrive, ask: (files: ReadonlyArray<{ readonly file: string; readonly version: number }>) => Promise<DrivePull | undefined>, fetcher: FetchBytes = fetchBytes): Promise<void> =>
+{
+    mkdirSync(drive.root, { recursive: true });
+
+    await withLock(drive.manifest, async () =>
+    {
+        const files = readManifest(drive.manifest);
+        const present = Object.entries(files).filter(([file]) =>
+        {
+            const path = diskPath(drive.root, file);
+
+            return path !== undefined && isFileAt(path) === true;
+        });
+        const answer = await ask(present.map(([file, entry]) => ({ file, version: entry.version })));
+
+        if (answer === undefined)
+        {
+            return;
+        }
+
+        for (const file of answer.remove)
+        {
+            const path = diskPath(drive.root, file);
+
+            if (path !== undefined && insideRoot(drive.root, dirname(path)))
+            {
+                rmSync(path, { force: true });
+            }
+
+            delete files[file];
+        }
+
+        await Promise.all(answer.put.map(async (each) =>
+        {
+            const path = diskPath(drive.root, each.file);
+
+            if (path === undefined)
+            {
+                return;
+            }
+
+            try
+            {
+                const bytes = "data" in each.source ? new Uint8Array(Buffer.from(each.source.data, "base64")) : await fetcher(each.source.url);
+
+                if (place(drive.root, path, bytes))
+                {
+                    files[each.file] = { version: each.version, hash: hashOf(bytes), ...stamp(path) };
+                }
+            }
+            catch (error)
+            {
+                console.error(`[runner] 드라이브의 파일을 받지 못했어요(${each.file}): ${error instanceof Error ? error.message : String(error)}`);
+            }
+        }));
+
+        writeManifest(drive.manifest, files);
+    });
+};
+
+/** 드라이브 안의 보통 파일 모두(드라이브 뿌리 아래의 자리). 링크는 건너뛴다 */
+const walk = (root: string, folder: string = root): ReadonlyArray<string> =>
+    readdirSync(folder, { withFileTypes: true }).flatMap((entry) =>
+    {
+        const path = join(folder, entry.name);
+
+        if (entry.isDirectory())
+        {
+            return walk(root, path);
+        }
+
+        return entry.isFile() ? [relative(root, path).split(sep).join("/")] : [];
+    });
+
+/**
+ * 차례 끝에 올린다. 받은 때와 해시가 다른 파일과 새 파일을 서버에 보내고(`ask`), 새 판으로 적힌 파일만 맞춘 목록의 판을 올린다. 사본으로 올렸으면 그대로 두어
+ * 다음 차례 앞에 원본의 새 판을 받고, 올리지 않았으면 그 해시를 적어 같은 내용을 다시 보내지 않는다.
+ */
+export const pushDrive = async (drive: SpecDrive, ask: (files: ReadonlyArray<DriveChange>) => Promise<DriveSaved | undefined>): Promise<void> =>
+{
+    if (!existsSync(drive.root))
+    {
+        return;
+    }
+
+    await withLock(drive.manifest, async () =>
+    {
+        const files = readManifest(drive.manifest);
+        const changes: Array<DriveChange & { readonly hash: string; readonly seen: Pick<ManifestEntry, "size" | "mtimeMs"> }> = [];
+
+        for (const file of walk(drive.root))
+        {
+            const path = join(drive.root, ...file.split("/"));
+            const entry = files[file];
+            const seen = stamp(path);
+
+            if (entry !== undefined && entry.size === seen.size && entry.mtimeMs === seen.mtimeMs)
+            {
+                continue;
+            }
+
+            const bytes = readFileSync(path);
+            const hash = hashOf(bytes);
+
+            if (entry !== undefined && (entry.hash === hash || entry.held === hash))
+            {
+                files[file] = { ...entry, ...seen };
+                continue;
+            }
+
+            changes.push({ file, baseVersion: entry?.version ?? 0, size: bytes.length, ...(bytes.length > drive.limit ? {} : { data: bytes.toString("base64") }), hash, seen });
+        }
+
+        const answer = changes.length === 0 ? undefined : await ask(changes.map(({ hash: _hash, seen: _seen, ...change }) => change));
+
+        for (const result of answer?.results ?? [])
+        {
+            const change = changes.find((each) => each.file === result.file);
+            const entry = files[result.file];
+
+            if (change === undefined || result.outcome === "copied")
+            {
+                continue;
+            }
+
+            files[result.file] = result.outcome === "written"
+                ? { version: result.version, hash: change.hash, ...change.seen }
+                : { ...(entry ?? { version: 0 }), held: change.hash, ...change.seen };
+        }
+
+        writeManifest(drive.manifest, files);
+    });
+};

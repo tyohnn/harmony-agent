@@ -46,6 +46,12 @@ export const SpecSettings = Schema.Struct({
 
 export const SpecPlugin = Schema.Struct({ type: Schema.Literal("local"), path: Schema.String, skipMcpDiscovery: Schema.Literal(true) });
 
+/**
+ * 자리의 디스크에 맞춘 드라이브(실행 구조 C-3). 실행기가 차례 앞에 서버에 물어 바뀐 판을 받고, 차례 끝에 바뀐 파일을 서버에 올린다(`drive.ts`).
+ * `root` 는 공간들이 서는 폴더이고 `manifest` 는 어디까지 받았는지를 적는 파일이다(드라이브 밖). `limit` 은 올릴 수 있는 파일 하나의 바이트 수다.
+ */
+export const SpecDrive = Schema.Struct({ root: Schema.String, manifest: Schema.String, limit: Schema.Number });
+
 export const TurnSpec = Schema.Struct({
     /** 작업 폴더. 실행기의 디스크 위 자리다 */
     cwd: Schema.String,
@@ -65,6 +71,10 @@ export const TurnSpec = Schema.Struct({
     maxBudgetUsd: Schema.optionalKey(Schema.Number),
     /** SDK 의 세션 번호. 주면 그 대화를 이어 간다 */
     resume: Schema.optionalKey(Schema.String),
+    /** 배포의 세션이면 자리의 디스크에 맞춘 드라이브. 클로드 코드가 작업 폴더 밖인 그 폴더도 읽고 쓰게 한다 */
+    drive: Schema.optionalKey(SpecDrive),
 });
 
 export type TurnSpec = typeof TurnSpec.Type;
+
+export type SpecDrive = typeof SpecDrive.Type;
