@@ -51,7 +51,7 @@ test.describe("앱에게 더 주기", () =>
 
         await expect(dialog.getByRole("heading", { name: "할 일 카드에 허용할 권한" })).toBeVisible();
         await expect(consent.getByRole("switch")).toHaveCount(7);
-        await expect(consent.getByText("앱을 부른 에이전트의 메모리에 앱의 메모를 남겨요.")).toBeVisible();
+        await expect(consent.getByText("앱을 부른 에이전트의 메모리에 메모를 남기려 해요. 에이전트 메모리는 정리기와 조직 소유자만 고쳐서 지금은 쓰지 못해요.")).toBeVisible();
 
         for (const name of ["대화 읽기", "메모리 읽기", "메모리 쓰기", "드라이브 읽기", "드라이브 쓰기", "알림 보내기", "다시 깨우기"])
         {
