@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Schema } from "effect";
 
 import { EmptyState } from "@os-playground/blocks/empty-state";
+import { Badge } from "@os-playground/ui/components/badge";
 import { Card } from "@os-playground/ui/components/card";
 import { Link as LinkIcon } from "@os-playground/ui/icons";
 
@@ -18,6 +19,7 @@ import { AppConnection } from "./AppConnection";
  * ⚠ 개인의 연결은 DM 안이 아니라 이 목록에서 맺는다. 연결은 조직 · 앱 · 주인에 걸친 상태다
  *    (`docs/decisions/2026-11-05-앱의-자격-증명은-청중을-따르고-에이전트는-로그인-대신-신원을-제시한다.md`).
  * ⚠ 공개 채널은 조직 전체 연결을 쓴다. 그 연결은 조직 소유자만 맺어서 다른 사람에게는 상태만 선다.
+ * ⚠ 채널의 신원을 받는 앱은 비공개 채널에서 사람이 연결하지 않는다. 「자동 연결」만 선다. 구성원 각자가 「내 연결」을 맺어야 그 사람이 볼 수 있는 것이 채널에 든다.
  */
 const Row = Schema.Struct({
     appId: Schema.String,
@@ -26,6 +28,7 @@ const Row = Schema.Struct({
     protected: Schema.Boolean,
     reason: Schema.optionalKey(Schema.String),
     manageable: Schema.Boolean,
+    automatic: Schema.Boolean,
 });
 
 const Listed = Schema.Struct({ holder: Schema.String, rows: Schema.Array(Row) });
@@ -73,7 +76,9 @@ export function ConnectionList({ target, note, orgNote }: {
                             <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted font-semibold">{row.name.slice(0, 1)}</span>
                             <span className="font-medium">{row.name}</span>
                             <span className="ml-auto flex shrink-0 items-center gap-1">
-                                <AppConnection appId={row.appId} appName={row.name} holder={target === "me" ? "me" : listed.holder} initial={row} />
+                                {row.automatic
+                                    ? <Badge variant="secondary">자동 연결</Badge>
+                                    : <AppConnection appId={row.appId} appName={row.name} holder={target === "me" ? "me" : listed.holder} initial={row} />}
                             </span>
                         </Card>
                     </li>
