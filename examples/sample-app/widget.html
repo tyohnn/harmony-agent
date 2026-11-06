@@ -332,6 +332,9 @@
             .catch(function () { say("파일을 올리지 못했어요."); });
     });
 
+    // 호스트가 준 높이(window.openai.maxHeight · MCP Apps 의 containerDimensions.maxHeight)를 적어 둔다. e2e 가 크게 볼 때의 높이를 잰다
+    var measure = function (height) { if (typeof height === "number") { $("status").dataset.maxHeight = String(height); } };
+
     $("mode").addEventListener("click", function ()
     {
         var wanted = mode === "inline" ? "fullscreen" : "inline";
@@ -362,6 +365,7 @@
         remember(openai.toolResponseMetadata, "widgetSession");
         applyTheme(openai.theme);
         mode = openai.displayMode || "inline";
+        measure(openai.maxHeight);
         $("mode").textContent = mode === "inline" ? "크게 보기" : "작게 보기";
         window.addEventListener("openai:set_globals", function (event)
         {
@@ -369,6 +373,7 @@
 
             applyTheme(globals && globals.theme);
             remember(globals && globals.toolResponseMetadata, "widgetSession");
+            measure(globals && globals.maxHeight);
 
             if (globals && globals.displayMode)
             {
@@ -409,6 +414,7 @@
         if (message.method === "ui/notifications/host-context-changed" && message.params)
         {
             applyTheme(message.params.theme);
+            measure(message.params.containerDimensions && message.params.containerDimensions.maxHeight);
 
             if (message.params.displayMode)
             {
@@ -432,6 +438,7 @@
     {
         applyTheme(result && result.hostContext && result.hostContext.theme);
         mode = (result && result.hostContext && result.hostContext.displayMode) || "inline";
+        measure(result && result.hostContext && result.hostContext.containerDimensions && result.hostContext.containerDimensions.maxHeight);
         $("mode").textContent = mode === "inline" ? "크게 보기" : "작게 보기";
         notify("ui/notifications/initialized", {});
     });
