@@ -14,18 +14,8 @@ import { appLogos } from "./app-logos";
 import { bearerFor } from "./app-auth/credentials";
 import { getApp, installApp, uninstallApp } from "./apps";
 import { kernelEnv, kernelFor, LOCAL_OWNER, LOCAL_TENANT, type KernelConfig } from "./config";
-import {
-    challengeToken,
-    ensureCatalog,
-    installConnector,
-    platformClientSecret,
-    registerConnector,
-    saveAppKey,
-    savePublisherProfile,
-    storeConnector,
-    storeConnectors,
-    verifyConnector,
-} from "./connectors";
+import { installConnector, platformClientSecret, saveAppKey, storeConnector, storeConnectors } from "./connector-installs";
+import { challengeToken, ensureCatalog, registerConnector, savePublisherProfile, verifyConnector } from "./connectors";
 
 /**
  * 커넥터 등록부와 기본 카탈로그(7c-1). 앱 서버는 이 테스트가 띄우는 작은 서버다. 지켜지지 않는 MCP 서버 · 401 을 주는 서버 · 도전 파일을 함께 낸다.
