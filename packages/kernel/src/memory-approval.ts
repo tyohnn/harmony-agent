@@ -59,12 +59,15 @@ export const proposeWrite = async (
 
     if (granted?.spaceId === undefined || !(await config.store.setDriveFileMeta(config.tenantId, granted.spaceId, path, written.version.version, { proposal })))
     {
+        // ⚠ 표시가 없는 제안 파일은 고를 수 없는 고아가 되므로 방금 쓴 파일을 지운다
+        await writeDriveFile(scope, { path, content: null, baseVersion: written.version.version }, by, config, now).catch(() => undefined);
+
         return { kind: "conflict" };
     }
 
     await postToInbox(
-        { title: "에이전트 메모리 승인하기", body: `「${found.name}」을 에이전트 메모리에 적자는 제안이 있어요. 조직 소유자가 에이전트 공간의 드라이브에서 받아들이거나 거절해 주세요.` },
-        { type: "memory_compiler", space: scope, path: target },
+        { title: "에이전트 메모리 승인하기", body: `「${found.name}」을 에이전트 메모리에 적자는 제안이 있어요. 조직 소유자가 에이전트 공간의 드라이브에서 ${path} 를 열어 받아들이거나 거절해 주세요.` },
+        { type: "memory_compiler", space: scope, path },
         config,
         now,
     ).catch((error: unknown) => console.warn(`[kernel] 메모리 제안을 받은편지함에 알리지 못했어요(${target}): ${error instanceof Error ? error.message : String(error)}`));
@@ -143,8 +146,13 @@ export const resolveApproval = async (scope: SpaceScope, proposalFile: string, c
         }
     }
 
-    // ⚠ 제안은 고른 뒤에 지운다. 지우지 못해도 목록에 서지 않는 자리라 고르기는 끝난 것이다
-    await writeDriveFile(scope, { path: proposalFile, content: null, baseVersion: current.version }, by, config, now).catch(() => undefined);
+    // ⚠ 제안은 고른 뒤에 지운다. 드라이브 목록에는 숨은 폴더도 서므로 지우지 못하면 단추가 남는다. 남으면 다시 눌러도 같은 글이라 해가 없지만 알아볼 수 있게 적는다
+    const removed = await writeDriveFile(scope, { path: proposalFile, content: null, baseVersion: current.version }, by, config, now).catch(() => undefined);
+
+    if (removed?.kind !== "written")
+    {
+        console.warn(`[kernel] 고른 메모리 제안을 지우지 못했어요(${proposalFile})`);
+    }
 
     return { kind: "resolved", written };
 };

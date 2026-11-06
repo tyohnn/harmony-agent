@@ -327,7 +327,7 @@ describe("에이전트 공간은 소유자가 승인한 뒤에만 적는다", ()
     const FACT: ReadonlyArray<ExtractedFact> = [{ place: "/memories/agent", claim: "보고는 결론부터 쓴다", type: "feedback", name: "보고 순서", description: "보고의 순서" }];
 
     /** 제안 하나를 만든다. 제안 파일의 경로와 meta 를 돌려준다 */
-    const proposeOne = async (said: string, facts: ReadonlyArray<ExtractedFact> = FACT): Promise<{ readonly path: string; readonly captureId: string }> =>
+    const proposeOne = async (said: string, facts: ReadonlyArray<ExtractedFact> = FACT): Promise<{ readonly path: string; readonly captureId: string; readonly audience: MemoryCapture["audience"] }> =>
     {
         const capture = await turnIn({ channel: { kind: "team", teamId: cast.marketing } }, said);
 
@@ -335,7 +335,7 @@ describe("에이전트 공간은 소유자가 승인한 뒤에만 적는다", ()
 
         const entry = (await listSpace(agentSpace(), owner, config))?.find((each) => each.meta?.proposal?.captureId === capture.id);
 
-        return { path: entry?.path ?? "", captureId: capture.id };
+        return { path: entry?.path ?? "", captureId: capture.id, audience: capture.audience };
     };
 
     it("공개 채널의 날것에서 뽑은 사실은 에이전트 공간에 숨은 제안으로 두고, 받은편지함에 알리며, 목록의 메모리 파일로 서지 않는다", async () =>
@@ -347,7 +347,7 @@ describe("에이전트 공간은 소유자가 승인한 뒤에만 적는다", ()
         expect(proposal?.content).toContain("- 보고는 결론부터 쓴다");
         expect(proposal?.meta?.proposal).toMatchObject({ target: "memory/보고-순서.md", baseVersion: 0, captureId });
         expect(await readDriveFile(agentSpace(), "memory/보고-순서.md", owner, config)).toBeUndefined();
-        expect((await listInbox(config)).some((notice) => notice.source.type === "memory_compiler" && notice.source.path === "memory/보고-순서.md")).toBe(true);
+        expect((await listInbox(config)).some((notice) => notice.source.type === "memory_compiler" && notice.source.path === path && notice.body?.includes(path) === true)).toBe(true);
     });
 
     it("같은 날것이 다시 잡혀도 같은 파일을 두 번 제안하지 않는다", async () =>
@@ -387,11 +387,11 @@ describe("에이전트 공간은 소유자가 승인한 뒤에만 적는다", ()
 
     it("소유자가 아닌 사람 · 에이전트 · 정리기는 고르지 못하고, 제안은 그대로 남는다", async () =>
     {
-        const { path, captureId } = await proposeOne("메일은 존댓말로 써 주세요", [{ place: "/memories/agent", claim: "메일은 존댓말로 쓴다", type: "feedback", name: "메일 말투", description: "메일 말투" }]);
+        const { path, captureId, audience } = await proposeOne("메일은 존댓말로 써 주세요", [{ place: "/memories/agent", claim: "메일은 존댓말로 쓴다", type: "feedback", name: "메일 말투", description: "메일 말투" }]);
 
         await config.store.ensureMember(config.tenantId, { userId: stranger, role: "member", name: "손님" });
 
-        const compiler: DriveCaller = { type: "compiler_actor", captureId, compiler: { instanceId: cast.copy, audience: { kind: "org" } as never } };
+        const compiler: DriveCaller = { type: "compiler_actor", captureId, compiler: { instanceId: cast.copy, audience } };
 
         expect(await resolveApproval(agentSpace(), path, "approve", { type: "user_actor", userId: stranger }, config, NOW)).toEqual({ kind: "denied" });
         expect(await resolveApproval(agentSpace(), path, "approve", compiler, config, NOW)).toEqual({ kind: "denied" });
@@ -412,6 +412,32 @@ describe("에이전트 공간은 소유자가 승인한 뒤에만 적는다", ()
         expect(await resolveApproval(agentSpace(), path, "approve", owner, config, NOW)).toEqual({ kind: "conflict" });
         expect((await readDriveFile(agentSpace(), "memory/표기.md", owner, config))?.content).not.toContain("날짜는");
         expect((await readDriveFile(agentSpace(), path, owner, config))?.meta?.proposal).toBeDefined();
+    });
+
+    it("제안이 아닌 파일 · 규칙에 어긋난 제안은 받아들이지 못하고, 없던 목표 파일이 먼저 생겼으면 충돌로 답한다", async () =>
+    {
+        expect(await resolveApproval(agentSpace(), "memory/표기.md", "approve", owner, config, NOW)).toEqual({ kind: "missing" });
+        expect(await resolveApproval(agentSpace(), "memory/.proposed/없음-12345678.md", "approve", owner, config, NOW)).toEqual({ kind: "missing" });
+
+        const { path } = await proposeOne("호칭은 님으로 해 주세요", [{ place: "/memories/agent", claim: "호칭은 님으로 통일한다", type: "feedback", name: "호칭", description: "호칭 규칙" }]);
+        const proposal = await readDriveFile(agentSpace(), path, owner, config);
+
+        // 제안의 글을 비운 판으로 바꾸면(meta 의 표시는 이어진다) 받아들일 수 없다
+        await writeDriveFile(agentSpace(), { path, content: "  ", baseVersion: proposal?.version ?? 0 }, owner, config, NOW);
+        expect(await resolveApproval(agentSpace(), path, "approve", owner, config, NOW)).toEqual({ kind: "invalid" });
+        await writeDriveFile(agentSpace(), { path, content: proposal?.content ?? "", baseVersion: (proposal?.version ?? 0) + 1 }, owner, config, NOW);
+        await writeDriveFile(agentSpace(), { path: "memory/호칭.md", content: "---\nname: 호칭\ndescription: 먼저 생긴 파일\n---\n- 먼저 적었다" }, owner, config, NOW);
+        expect(await resolveApproval(agentSpace(), path, "approve", owner, config, NOW)).toEqual({ kind: "conflict" });
+    });
+
+    it("읽기만 하는 조직 사람은 고르지 못한다", async () =>
+    {
+        const { path } = await proposeOne("서명은 이름만 써 주세요", [{ place: "/memories/agent", claim: "서명은 이름만 쓴다", type: "feedback", name: "서명", description: "서명 규칙" }]);
+        const reader = { type: "user_actor", userId: cast.minji } as const;
+
+        expect(await readDriveFile(agentSpace(), path, reader, config)).toBeDefined();
+        expect(await resolveApproval(agentSpace(), path, "approve", reader, config, NOW)).toEqual({ kind: "denied" });
+        expect(await readDriveFile(agentSpace(), "memory/서명.md", owner, config)).toBeUndefined();
     });
 
     it("팀 · DM 공간에는 승인 없이 바로 쓴다", async () =>

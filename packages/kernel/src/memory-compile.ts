@@ -200,7 +200,7 @@ export const compileCapture = async (capture: MemoryCapture, compiler: Compiler,
 
             if (mark.kind === "conflict")
             {
-                throw new Error(`제안을 두는 사이 ${path} 가 바뀌었어요`);
+                throw new Error(`제안을 두지 못했어요(${path})`);
             }
 
             if (mark.kind === "proposed")

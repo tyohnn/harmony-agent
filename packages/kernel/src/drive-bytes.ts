@@ -6,6 +6,7 @@ import {
     DRIVE_TEXT_LIMIT,
     driveObjectKey,
     frontmatterOf,
+    isApprovalPath,
     isMemoryFile,
     isTextMedia,
     nextMeta,
@@ -187,7 +188,9 @@ export const writeSpaceFile = async (spaceId: string, change: SpaceFileChange, a
 
     const blob = change.bytes === null ? null : await storeBytes(spaceId, fileId, versionId, change.bytes, change.mediaType, config);
     const written = memoryMetaOf(change.path, change.bytes);
-    const meta = written === undefined ? undefined : nextMeta(current?.meta, written);
+    // ⚠ 승인을 기다리는 제안(`memory/.proposed/…`)은 소유자가 고쳐 저장해도 표시(`proposal`)가 이어져야 받아들일 수 있다
+    const kept = change.bytes !== null && isApprovalPath(change.path) && current?.meta?.proposal !== undefined ? { proposal: current.meta.proposal } : undefined;
+    const meta = written === undefined ? kept : nextMeta(current?.meta, written);
     const outcome = await config.store.writeDriveFile(config.tenantId, spaceId, {
         id: versionId,
         fileId,
