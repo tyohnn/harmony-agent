@@ -1,5 +1,5 @@
 import type { ChannelScope, SpaceScope } from "@os-playground/agents";
-import { Blocks, Bot, Code, Cpu, Folder, LayoutDashboard, LayoutGrid, Layers, Link, MessageSquare, Plus, Rocket, Users } from "@os-playground/ui/icons";
+import { Blocks, Bot, Code, Cpu, ExternalLink, Folder, LayoutDashboard, LayoutGrid, Layers, Link, MessageSquare, Plus, Rocket, Users } from "@os-playground/ui/icons";
 
 import { spaceParam } from "./drive";
 
@@ -86,6 +86,10 @@ export const paths = {
     openApp: (appId: string, prompt?: string): string => `/apps/open/${enc(appId)}${prompt === undefined ? "" : `?prompt=${enc(prompt)}`}`,
     /** 앱 › 내 연결. 사람이 자기 이름으로 맺은 앱의 연결 */
     myConnections: (): string => "/apps/connections",
+    /** 앱 › 기본 앱. 「항상 이 앱으로 열기」로 고른 앱을 모아 보고 지운다 */
+    linkDefaults: (): string => "/apps/defaults",
+    /** 「항상 이 앱으로 열기」를 모아 보고(`GET`) 지운다(`DELETE ?key=`) */
+    linkDefaultsApi: (key?: string): string => `/api/drive/defaults${key === undefined ? "" : `?key=${enc(key)}`}`,
     /** 조직의 받은편지함(앱의 알림 · 에이전트의 보고). 메뉴에는 아직 자리가 없다 */
     inbox: (): string => "/inbox",
     /** 조직 드라이브의 공용 공간 */
@@ -307,6 +311,7 @@ export const navigation = {
     apps: [
         { label: "설치한 앱", href: paths.apps(), icon: Blocks, exact: true },
         { label: "내 연결", href: paths.myConnections(), icon: Link },
+        { label: "기본 앱", href: paths.linkDefaults(), icon: ExternalLink },
         { label: "스토어", href: paths.store(), icon: LayoutGrid },
         { label: "개발자 콘솔", href: paths.console(), icon: Code },
     ],
