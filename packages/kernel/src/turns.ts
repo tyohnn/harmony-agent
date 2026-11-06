@@ -27,6 +27,7 @@ import { bindingOf, contextOf, live, loadSession, persister, placesOf, sdkVersio
 import { runReplay } from "./replay";
 import { sessionSetting, withSessionCredentials } from "./session-spec";
 import type { RunContext } from "./run";
+import { openProxy } from "./turn-proxy";
 import { replayedTools, systemToolNames, systemTurn } from "./system-tools/turn";
 import { SYSTEM_TOOLS } from "./system-tools/index";
 import { turnOptionsFor } from "./turn-options";
@@ -229,6 +230,8 @@ const runTurn = (session: LiveSession, config: KernelConfig, sent: PreparedMessa
         gate = instance === undefined ? undefined : wideningGate({ sessionId: session.id, instanceId: instance.record.id }, audience, config);
 
         const system = await systemTurn(session.id, instance?.record.id, config, SYSTEM_TOOLS, gate);
+        // ⚠ 모델의 열쇠와 앱 서버의 열쇠는 실행기에 주지 않고 서버의 대리 창구 뒤에 둔다(`turn-proxy.ts`). `os` 서버는 제 열쇠가 따로 있어 넣지 않는다
+        const proxy = process.env.KERNEL_TURN_PROXY === "off" ? undefined : openProxy({ sessionId: session.id, tenantId: config.tenantId, sdkEnv: config.sdkEnv, servers: { ...(definition?.mcpServers ?? {}), ...turnApps.servers } });
 
         // ⚠ 시스템 도구의 차례는 끝나면 창구의 장부에서 지운다. 그 뒤로는 그 차례의 열쇠가 듣지 않는다(`system-tools/remote.ts`)
         try
@@ -245,6 +248,7 @@ const runTurn = (session: LiveSession, config: KernelConfig, sent: PreparedMessa
                     ? {}
                     : { apps: { servers: turnApps.servers, allowedTools: turnApps.allowedTools, disallowedTools: turnApps.disallowedTools, context: appContext, observe: turnApps.observe, prepareInput: turnApps.prepareInput, afterTool: turnApps.afterTool, ...(turnApps.note === undefined ? {} : { note: turnApps.note }) } }),
                 ...(system === undefined ? {} : { system }),
+                ...(proxy === undefined ? {} : { proxy }),
                 ...(plugins.length === 0 ? {} : { plugins }),
                 ...(briefing === undefined ? {} : { briefing: briefing.text }),
                 ...(gate === undefined ? {} : { widening: gate }),
@@ -267,6 +271,7 @@ const runTurn = (session: LiveSession, config: KernelConfig, sent: PreparedMessa
         finally
         {
             system?.release();
+            proxy?.release();
         }
         emitChanges(context);
     };
