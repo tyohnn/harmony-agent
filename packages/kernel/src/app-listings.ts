@@ -173,7 +173,7 @@ export type ListingInstall = { readonly ok: true; readonly appId: string } | { r
 /**
  * 스토어의 앱을 이 조직에 설치하거나 새 판으로 올린다. 동의는 사람이 고른 권한이다. 같은 번호의 다른 앱(사설 앱 · 커넥터)이 있으면 덮지 않는다.
  */
-export const installListing = async (slug: string, granted: ReadonlyArray<string> | undefined, config: KernelConfig, now: Date = new Date()): Promise<ListingInstall> =>
+export const installListing = async (slug: string, granted: ReadonlyArray<string> | undefined, config: KernelConfig, now: Date = new Date(), shareConversations?: boolean): Promise<ListingInstall> =>
 {
     const listing = await config.store.listingBySlug(slug);
     const version = listing === undefined ? undefined : await config.store.getVersion(listing.versionId);
@@ -191,7 +191,7 @@ export const installListing = async (slug: string, granted: ReadonlyArray<string
     }
 
     const manifest = versionManifest(version);
-    const installed = await installWithConsent(manifest, granted ?? manifest.permissions, config, now, listingSource(listing));
+    const installed = await installWithConsent(manifest, granted ?? manifest.permissions, config, now, listingSource(listing), shareConversations);
 
     return installed.ok ? { ok: true, appId: slug } : { ok: false, status: 400, reason: installed.reason };
 };

@@ -11,6 +11,8 @@ import { strToU8, zipSync } from "fflate";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { consoleAnalytics } from "./app-analytics";
+import { setAppGrant } from "./app-consent";
+import { sharedConversations } from "./app-conversations";
 import { installOwnVersion, uploadBundle } from "./app-bundles";
 import { appLogos, listingLogoFile } from "./app-logos";
 import { installListing, openTarget, publishSubmission, rescanListings, storeApp, storeApps } from "./app-listings";
@@ -414,5 +416,41 @@ describe("콘솔의 애널리틱스", () =>
 
         await uninstallApp(dev.appId, customer);
         await uninstallApp(dev.appId, dev.config);
+    });
+});
+
+describe("콘솔의 공유된 대화", () =>
+{
+    it("「개발자에게 대화 공유」를 켠 조직의 대화만 조직의 가명과 함께 읽고, 끄면 다음 부름부터 빠진다", async () =>
+    {
+        const dev = await developer(tenant);
+        const customer = person("고객", other);
+        const now = new Date();
+
+        await publishFirst(dev, ["conversation.read"]);
+        await installListing(dev.appId, ["conversation.read"], customer);
+
+        const sessionId = crypto.randomUUID();
+
+        await customer.store.createSession({ id: sessionId, tenantId: other, header: { kind: "header", version: 1, prompt: "카드 보여 줘", model: "m", recordedAt: now.toISOString(), sdkVersion: "0" }, createdAt: now.toISOString() });
+        await customer.store.appendEvent(sessionId, { kind: "event", at: 0, event: { kind: "user.said", text: "카드 보여 줘" } }, now.toISOString());
+        await customer.store.appendEvent(sessionId, { kind: "event", at: 1, event: { kind: "tool.called", toolUseId: "a", name: `mcp__${dev.appId}__list_cards`, input: {} } }, now.toISOString());
+        await customer.store.appendEvent(sessionId, { kind: "event", at: 2, event: { kind: "tool.returned", toolUseId: "a", output: "[]", isError: false } }, now.toISOString());
+
+        expect(await sharedConversations(dev.appId, {}, dev.config)).toMatchObject({ installs: 1, sharing: 0, sessions: [] });
+
+        await setAppGrant(dev.appId, ["conversation.read"], customer, now, true);
+
+        const shared = await sharedConversations(dev.appId, {}, dev.config);
+
+        expect(shared).toMatchObject({ installs: 1, sharing: 1, insights: { sessions: 1, toolCalls: 1 } });
+        expect(shared?.sessions[0]?.org).toMatch(/^조직 [0-9a-f]{6}$/);
+        expect(shared?.sessions[0]?.messages).toEqual(expect.arrayContaining([expect.objectContaining({ role: "user", text: "카드 보여 줘" })]));
+        expect((await sharedConversations(dev.appId, { tool: "add_card" }, dev.config))?.sessions).toEqual([]);
+        expect(await sharedConversations(dev.appId, {}, person("남", tenant))).toBeUndefined();
+
+        await setAppGrant(dev.appId, ["conversation.read"], customer, now, false);
+        expect(await sharedConversations(dev.appId, {}, dev.config)).toMatchObject({ sharing: 0, sessions: [] });
+        await uninstallApp(dev.appId, customer);
     });
 });

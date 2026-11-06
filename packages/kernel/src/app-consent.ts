@@ -27,7 +27,7 @@ export type ConsentInstall =
     | Extract<ManifestResult, { readonly ok: false }>;
 
 /** 사람이 동의 화면에서 켠 권한과 함께 앱을 설치한다. 청하지 않은 권한은 켜도 버린다 */
-export const installWithConsent = async (input: unknown, chosen: ReadonlyArray<string>, config: KernelConfig, now: Date = new Date(), source?: InstallationSource): Promise<ConsentInstall> =>
+export const installWithConsent = async (input: unknown, chosen: ReadonlyArray<string>, config: KernelConfig, now: Date = new Date(), source?: InstallationSource, shareConversations?: boolean): Promise<ConsentInstall> =>
 {
     const installed = await installApp(input, config, now, source);
 
@@ -38,13 +38,18 @@ export const installWithConsent = async (input: unknown, chosen: ReadonlyArray<s
 
     await ensureTenant(config);
 
-    const grant = await config.store.saveAppGrant(config.tenantId, { appId: installed.manifest.id, permissions: chosenPermissions(installed.manifest.permissions, chosen), now: now.toISOString() });
+    const grant = await config.store.saveAppGrant(config.tenantId, {
+        appId: installed.manifest.id,
+        permissions: chosenPermissions(installed.manifest.permissions, chosen),
+        ...(shareConversations === undefined ? {} : { shareConversations }),
+        now: now.toISOString(),
+    });
 
     return { ok: true, manifest: installed.manifest, grant };
 };
 
 /** 설치한 앱의 동의를 고친다. 거둔 권한은 이미 나간 열쇠로 부른 다음 요청부터 막힌다. 설치하지 않은 앱은 `undefined` 다 */
-export const setAppGrant = async (appId: string, chosen: ReadonlyArray<string>, config: KernelConfig, now: Date = new Date()): Promise<AppGrant | undefined> =>
+export const setAppGrant = async (appId: string, chosen: ReadonlyArray<string>, config: KernelConfig, now: Date = new Date(), shareConversations?: boolean): Promise<AppGrant | undefined> =>
 {
     const app = await getApp(appId, config);
 
@@ -55,7 +60,12 @@ export const setAppGrant = async (appId: string, chosen: ReadonlyArray<string>, 
 
     await ensureTenant(config);
 
-    return config.store.saveAppGrant(config.tenantId, { appId, permissions: chosenPermissions(app.permissions, chosen), now: now.toISOString() });
+    return config.store.saveAppGrant(config.tenantId, {
+        appId,
+        permissions: chosenPermissions(app.permissions, chosen),
+        ...(shareConversations === undefined ? {} : { shareConversations }),
+        now: now.toISOString(),
+    });
 };
 
 export interface AppConsent
@@ -67,6 +77,10 @@ export interface AppConsent
     readonly items: ReadonlyArray<ConsentItem>;
     /** 동의를 적은 적이 있는가. 없으면 7 · 8단계에 허용하던 권한만 갖는다 */
     readonly recorded: boolean;
+    /** 개발자에게 대화 공유를 켰는가(7d-3) */
+    readonly shareConversations: boolean;
+    /** 대화를 공유할 개발자가 있는가. 스토어의 목록으로 설치한 앱만 그렇다 */
+    readonly shareable: boolean;
 }
 
 /** 설치한 앱의 동의 화면. 설치하지 않은 앱은 `undefined` 다 */
@@ -82,7 +96,16 @@ export const appConsent = async (appId: string, config: KernelConfig): Promise<A
     const grant = await appGrantOf(appId, config);
     const granted = effectivePermissions(app.permissions, grant);
 
-    return { app, granted, items: consentItems(app, { permissions: granted }, "manage"), recorded: grant !== undefined };
+    const installation = await config.store.getAppInstallation(config.tenantId, appId);
+
+    return {
+        app,
+        granted,
+        items: consentItems(app, { permissions: granted }, "manage"),
+        recorded: grant !== undefined,
+        shareConversations: grant?.shareConversations ?? false,
+        shareable: installation?.source?.kind === "listing",
+    };
 };
 
 /** 앱을 지울 때 그 앱의 동의를 지운다 */

@@ -103,3 +103,5 @@ export { followListing, grantedFor, installListing, openTarget, publishSubmissio
 export type { ListingInstall, OpenTarget, PublishResult, StoreApp } from "./app-listings";
 export { consoleAnalytics } from "./app-analytics";
 export type { ConsoleAnalytics } from "./app-analytics";
+export { orgPseudonym, sharedConversations } from "./app-conversations";
+export type { SharedConversations } from "./app-conversations";
