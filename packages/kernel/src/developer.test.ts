@@ -5,7 +5,8 @@ import type { SessionEvent } from "@os-playground/session";
 
 import { appMemoryWrite } from "./app-api";
 import { auditWidgetTool, installWithConsent, setAppGrant } from "./app-consent";
-import { ensureTenant, LOCAL_USER, localConfig, type KernelConfig } from "./config";
+import { COLLEAGUE_USER } from "./auth/seed";
+import { ensureTenant, kernelFor, LOCAL_USER, localConfig, type KernelConfig } from "./config";
 import { developerRecords } from "./developer";
 import { grantToken } from "./grants";
 import { hireInLedger, sessionInLedger } from "./testing/fixtures";
@@ -92,6 +93,21 @@ describe("개발자 기록", () =>
 
         expect(mine?.sessions[0]?.person).not.toBe(theirs?.sessions[0]?.person);
         expect(mine?.sessions[0]?.agent).not.toBe(theirs?.sessions[0]?.agent);
+    });
+
+    it("사람이 부르면 그 사람이 볼 수 있는 세션만 싣는다. 남의 DM 의 대화는 가명이어도 싣지 않는다(12b)", async () =>
+    {
+        const sessionId = await sessionInLedger(config, await hireInLedger(config, "카드 정리 비서"), LOCAL_USER.id);
+
+        await turn(sessionId, "주환이 부탁한 카드를 만들어 줘", [["t1", "sample-todo", "add_card", false]]);
+        await nameOwner();
+        await config.store.ensureMember(config.tenantId, { userId: COLLEAGUE_USER.id, role: "member", name: COLLEAGUE_USER.name });
+
+        const colleague = kernelFor(config.tenantId, { kind: "person", userId: COLLEAGUE_USER.id, role: "member", name: COLLEAGUE_USER.name }, config);
+
+        expect((await developerRecords("sample-todo", {}, config, ENV))?.sessions).toHaveLength(1);
+        expect((await developerRecords("sample-todo", {}, colleague, ENV))?.sessions).toEqual([]);
+        expect((await developerRecords("sample-todo", {}, colleague, ENV))?.usage.tools).toEqual([]);
     });
 
     it("기록의 범위는 지금의 동의다. conversation.read 를 거두면 그 앱의 도구 호출과 답만 싣는다", async () =>

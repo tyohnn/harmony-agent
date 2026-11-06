@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { apiUsage, conversationFor, developerSession, modelToolFacts, pseudonymTable, toolUsage, type ApiUsage, type AppConversation, type DeveloperSession, type Named, type NamedKind, type ToolCallFact, type ToolUsage } from "@os-playground/apps";
 import type { SessionRecord } from "@os-playground/agents";
 
+import { visibleRecords } from "./access";
 import { withGrants } from "./app-consent";
 import { getApp } from "./apps";
 import { type KernelConfig } from "./config";
@@ -50,11 +51,17 @@ const namesOf = async (config: KernelConfig): Promise<ReadonlyArray<Named>> =>
     ];
 };
 
+/**
+ * 부르는 쪽이 볼 수 있는 세션(보관한 것도). 시스템(앱 스토어의 대화 공유)은 모두 본다.
+ *
+ * ⚠ **사람이 부르면 그 사람이 볼 수 있는 세션만 읽는다**(12b). 가명은 권한이 아니다. 남의 DM · 비공개 채널의 대화를 기록에 싣지 않는다.
+ */
 const allSessions = async (config: KernelConfig): Promise<ReadonlyArray<SessionRecord>> =>
 {
     const [open, archived] = await Promise.all([config.store.listSessions(config.tenantId), config.store.listSessions(config.tenantId, { archived: true })]);
+    const visible = await visibleRecords([...open, ...archived], config);
 
-    return [...open, ...archived].sort((left, right) => left.createdAt.localeCompare(right.createdAt));
+    return [...visible].sort((left, right) => left.createdAt.localeCompare(right.createdAt));
 };
 
 /**
@@ -97,9 +104,11 @@ export const developerRecords = async (appId: string, options: { readonly pseudo
         }
     }
 
+    const seen = new Set(sessions.map((session) => session.id));
+
     for (const call of calls)
     {
-        if (call.api === "widget.tool" && call.sessionId !== undefined && call.detail?.tool !== undefined)
+        if (call.api === "widget.tool" && call.sessionId !== undefined && seen.has(call.sessionId) && call.detail?.tool !== undefined)
         {
             facts.push({ sessionId: call.sessionId, tool: call.detail.tool, source: "widget", ok: call.status < 400 && call.detail.outcome !== "error", at: Date.parse(call.at) });
         }

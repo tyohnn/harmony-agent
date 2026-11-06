@@ -21,7 +21,7 @@ export const hireInLedger = async (config: KernelConfig, name: string): Promise<
 };
 
 /** 세션 하나를 장부에 연다. 배포를 주면 그 배포가 연 세션이다 */
-export const sessionInLedger = async (config: KernelConfig, instanceId?: string): Promise<string> =>
+export const sessionInLedger = async (config: KernelConfig, instanceId?: string, openedBy?: string): Promise<string> =>
 {
     const id = randomUUID();
 
@@ -31,6 +31,7 @@ export const sessionInLedger = async (config: KernelConfig, instanceId?: string)
         header: { kind: "header", version: 1, prompt: "결과를 드라이브에 써 줘", model: "m", recordedAt: "2026-11-05T00:00:00.000Z", sdkVersion: "0" },
         createdAt: "2026-11-05T00:00:00.000Z",
         ...(instanceId === undefined ? {} : { instanceId }),
+        ...(openedBy === undefined ? {} : { openedBy }),
     });
 
     return id;
