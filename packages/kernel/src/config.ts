@@ -148,11 +148,15 @@ const holder = globalThis as typeof globalThis & { osPlaygroundLedger?: Store; o
  * 커널이 쓸 장부를 넣는다. 창은 서버가 뜰 때 한 번 부른다(`apps/shell/src/instrumentation.ts`). 로컬 조직의 행을 먼저 세운다.
  *
  * ⚠ 넣지 않으면 메모리 장부로 돈다. 테스트는 그대로 쓰고, 서버가 다시 뜨면 비는 것을 받아들인다.
+ * ⚠ `seed: false` 면 로컬 조직을 세우지 않는다. 조직의 표에 쓰지 못하는 롤로 붙는 앱(콘솔의 `console_app`)이 쓴다.
  */
-export const installStore = async (store: Store): Promise<void> =>
+export const installStore = async (store: Store, options: { readonly seed?: boolean } = {}): Promise<void> =>
 {
-    await store.ensureTenant(LOCAL_TENANT);
-    await store.ensureMember(LOCAL_TENANT.id, LOCAL_MEMBER);
+    if (options.seed !== false)
+    {
+        await store.ensureTenant(LOCAL_TENANT);
+        await store.ensureMember(LOCAL_TENANT.id, LOCAL_MEMBER);
+    }
 
     holder.osPlaygroundLedger = store;
 };
@@ -189,6 +193,12 @@ const byteStore = (): ByteStore =>
 export const ensureTenant = async (config: KernelConfig): Promise<void> =>
 {
     if (config.tenantId !== LOCAL_TENANT.id)
+    {
+        return;
+    }
+
+    // ⚠ 이미 섰으면 쓰지 않는다. 조직의 표에 쓰지 못하는 롤(콘솔의 `console_app`)로 붙은 앱도 이 길을 지난다
+    if ((await config.store.listMembers(config.tenantId)).some((member) => member.userId === LOCAL_MEMBER.userId))
     {
         return;
     }
