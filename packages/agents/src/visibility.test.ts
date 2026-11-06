@@ -8,7 +8,7 @@ import { audienceOf, canApprove, canCallAgents, canJoinChannel, canSeeChannel, c
  * 조직 안에서 보기(12 · 12b). 채널은 공개와 비공개이고, DM 은 연 사람 것이며, 채널의 스레드는 채널 것이다.
  *
  * 명부: 주환은 소유자, 민지 · 서준은 구성원이다. 마케팅 팀(공개)에는 민지와 배포 카피가, 기밀 팀(비공개)에는 민지만 있다. 캠페인 프로젝트
- * (공개)는 마케팅 팀이 참여하고, 인수 프로젝트(비공개)는 서준만 초대했다.
+ * (공개)는 마케팅 팀이 참여하고 카피가 코디네이터다. 인수 프로젝트(비공개)는 배포 법무봇만 있는 법무 팀이 참여하고 사람은 서준만 초대했다.
  */
 const at = "2026-11-05T00:00:00.000Z";
 
@@ -31,11 +31,15 @@ const team = (id: string, members: ReadonlyArray<Actor>, visibility?: Team["visi
 
 const roster: Roster = {
     members: [{ userId: ID.owner, role: "owner" }, { userId: ID.minji, role: "member" }, { userId: ID.seojun, role: "member" }],
-    instanceIds: ["카피"],
-    teams: [team("marketing", [user(ID.minji), { type: "instance", instanceId: "카피" }]), team("secret", [user(ID.minji)], "private")],
+    instanceIds: ["카피", "법무봇"],
+    teams: [
+        team("marketing", [user(ID.minji), { type: "instance", instanceId: "카피" }]),
+        team("secret", [user(ID.minji)], "private"),
+        team("legal", [{ type: "instance", instanceId: "법무봇" }], "private"),
+    ],
     projects: [
-        { id: "campaign", teamIds: ["marketing"], originTeamId: "marketing", invitees: [] },
-        { id: "merger", teamIds: [], invitees: [{ ...user(ID.seojun), invitedAt: at }], visibility: "private" },
+        { id: "campaign", teamIds: ["marketing"], originTeamId: "marketing", coordinator: { type: "instance", instanceId: "카피" }, invitees: [] },
+        { id: "merger", teamIds: ["legal"], originTeamId: "legal", coordinator: { type: "instance", instanceId: "법무봇" }, invitees: [{ ...user(ID.seojun), invitedAt: at }], visibility: "private" },
     ],
 };
 
@@ -84,7 +88,7 @@ describe("채널을 보기(12b)", () =>
         expect(canSeeChannel(person("00000000-0000-4000-8000-000000000199"), marketing, roster)).toBe(false);
     });
 
-    it("채널의 구성원은 팀 채널이면 팀원, 프로젝트 채널이면 참여한 팀의 팀원 · 초대받은 이 · 진행 담당이다", () =>
+    it("채널의 구성원은 팀 채널이면 팀원, 프로젝트 채널이면 참여한 팀의 팀원 · 초대받은 이 · 코디네이터다", () =>
     {
         expect(isChannelMember(roster, campaign, user(ID.minji))).toBe(true);
         expect(isChannelMember(roster, campaign, user(ID.seojun))).toBe(false);

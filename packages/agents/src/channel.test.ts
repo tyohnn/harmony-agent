@@ -28,7 +28,7 @@ describe("채널의 구성원과 코디네이터", () =>
         expect(coordinatorOf({ kind: "team", teamId: "디자인" }, teams)).toBeUndefined();
     });
 
-    it("프로젝트 채널의 구성원은 참여한 모든 팀의 배포 · 초대받은 배포 · 진행 담당이고, 같은 배포는 한 번만 선다", () =>
+    it("프로젝트 채널의 구성원은 참여한 모든 팀의 배포 · 초대받은 배포 · 코디네이터이고, 같은 배포는 한 번만 선다", () =>
     {
         const project = {
             teamIds: ["콘텐츠", "디자인"],
@@ -40,21 +40,15 @@ describe("채널의 구성원과 코디네이터", () =>
         expect(coordinatorOf({ kind: "project", projectId: "p" }, teams, project)).toBe("d-3");
     });
 
-    it("배포가 코디네이터인 채널은 팀장인 팀의 채널과 진행 담당인 프로젝트의 채널이다", () =>
+    it("배포가 코디네이터인 채널은 팀장인 팀의 채널과 코디네이터인 프로젝트의 채널이다", () =>
     {
         const projects = [
             { id: "p-1", teamIds: ["콘텐츠"], invitees: [], coordinator: { type: "instance" as const, instanceId: "d-3" } },
-            { id: "p-2", teamIds: ["콘텐츠"], invitees: [], coordinator: { type: "user" as const, userId: "u-1" } },
+            { id: "p-2", teamIds: ["콘텐츠"], invitees: [], coordinator: { type: "instance" as const, instanceId: "d-2" } },
         ];
 
         expect(coordinatedChannels("d-3", teams, projects)).toEqual([{ kind: "team", teamId: "콘텐츠" }, { kind: "project", projectId: "p-1" }]);
         expect(coordinatedChannels("d-1", teams, projects)).toEqual([]);
-    });
-
-    it("사람이 진행 담당이거나 진행 담당이 없는 프로젝트는 코디네이터 에이전트가 없다", () =>
-    {
-        expect(coordinatorOf({ kind: "project", projectId: "p" }, teams, { teamIds: [], invitees: [], coordinator: { type: "user", userId: "u-1" } })).toBeUndefined();
-        expect(coordinatorOf({ kind: "project", projectId: "p" }, teams, { teamIds: [], invitees: [] })).toBeUndefined();
     });
 });
 
@@ -83,15 +77,15 @@ describe("채널 본문의 말을 받는 이", () =>
         expect(routeOf("@리서처 조사해 줘", { kind: "team", roster, coordinator: writer })).toEqual({ kind: "mentioned", agent: researcher, text: "조사해 줘" });
     });
 
-    it("아무도 부르지 않으면 팀 채널은 팀장, 프로젝트 채널은 진행 담당이 받는다", () =>
+    it("아무도 부르지 않으면 팀 채널은 팀장, 프로젝트 채널은 프로젝트의 코디네이터가 받는다", () =>
     {
         expect(routeOf("조사해 줘", { kind: "team", roster, coordinator: writer })).toEqual({ kind: "coordinator", agent: writer, text: "조사해 줘" });
         expect(routeOf("조사해 줘", { kind: "project", roster, coordinator: researcher })).toEqual({ kind: "coordinator", agent: researcher, text: "조사해 줘" });
     });
 
-    it("코디네이터가 없으면 프로젝트 채널은 배포 없는 세션이 받고, 팀 채널은 아무도 받지 않는다", () =>
+    it("코디네이터가 없으면 아무도 받지 않는다. 배포 없는 세션으로 받지 않는다", () =>
     {
-        expect(routeOf("조사해 줘", { kind: "project", roster })).toEqual({ kind: "unstaffed", text: "조사해 줘" });
+        expect(routeOf("조사해 줘", { kind: "project", roster })).toEqual({ kind: "nobody" });
         expect(routeOf("조사해 줘", { kind: "team", roster })).toEqual({ kind: "nobody" });
     });
 

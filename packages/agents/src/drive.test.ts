@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { bodyMediaType, bodySize, canRead, canWrite, DRIVE_FILE_LIMIT, fitsDrive, readableSpaces, sameBody, validDrivePath, type DriveBody, type Roster, type SpaceScope } from "./drive";
-import type { Actor, Team } from "./team";
+import type { Actor, AgentActor, Team } from "./team";
 import { canSeeChannel } from "./visibility";
 
 /**
@@ -12,7 +12,7 @@ import { canSeeChannel } from "./visibility";
 const at = "2026-11-05T00:00:00.000Z";
 
 const user = (userId: string): Actor => ({ type: "user", userId });
-const agent = (instanceId: string): Actor => ({ type: "instance", instanceId });
+const agent = (instanceId: string): AgentActor => ({ type: "instance", instanceId });
 
 const team = (id: string, members: ReadonlyArray<Actor>, leadInstanceId?: string): Team => ({
     id,
@@ -30,15 +30,16 @@ const roster: Roster = {
         { userId: "서준", role: "member" },
         { userId: "하린", role: "member" },
     ],
-    instanceIds: ["카피", "마케팅팀장", "그림", "디자인팀장", "조사"],
+    instanceIds: ["카피", "마케팅팀장", "그림", "디자인팀장", "조사", "법무봇"],
     teams: [
         team("marketing", [user("민지"), agent("카피"), agent("마케팅팀장")], "마케팅팀장"),
         team("design", [user("서준"), agent("그림"), agent("디자인팀장")], "디자인팀장"),
         team("research", [user("하린"), agent("조사")]),
+        team("legal", [agent("법무봇")], "법무봇"),
     ],
     projects: [
         { id: "campaign", teamIds: ["marketing", "design"], originTeamId: "marketing", coordinator: agent("마케팅팀장"), invitees: [{ ...agent("조사"), invitedAt: at }] },
-        { id: "legacy", teamIds: [], invitees: [{ ...user("하린"), invitedAt: at }], visibility: "private" },
+        { id: "merger", teamIds: ["legal"], originTeamId: "legal", coordinator: agent("법무봇"), invitees: [{ ...user("하린"), invitedAt: at }], visibility: "private" },
     ],
 };
 
@@ -47,7 +48,7 @@ const marketingSpace: SpaceScope = { kind: "team", teamId: "marketing" };
 const researchSpace: SpaceScope = { kind: "team", teamId: "research" };
 const designSpace: SpaceScope = { kind: "team", teamId: "design" };
 const campaignSpace: SpaceScope = { kind: "project", projectId: "campaign" };
-const legacySpace: SpaceScope = { kind: "project", projectId: "legacy" };
+const mergerSpace: SpaceScope = { kind: "project", projectId: "merger" };
 
 describe("드라이브 공간의 판정", () =>
 {
@@ -66,7 +67,7 @@ describe("드라이브 공간의 판정", () =>
 
     it("조직의 소유자는 팀에 들지 않아도 모든 공간을 읽고 쓴다. 조직의 데이터를 책임지는 사람이다", () =>
     {
-        for (const space of [org, marketingSpace, researchSpace, campaignSpace, legacySpace])
+        for (const space of [org, marketingSpace, researchSpace, campaignSpace, mergerSpace])
         {
             expect(canRead(roster, user("주환"), space)).toBe(true);
             expect(canWrite(roster, user("주환"), space)).toBe(true);
@@ -116,20 +117,20 @@ describe("드라이브 공간의 판정", () =>
     it("프로젝트에 따로 초대한 이는 그 프로젝트 공간을 읽고 쓰지만, 자기 팀이 참여하지 않았으면 다른 프로젝트는 읽지 못한다", () =>
     {
         expect(canWrite(roster, agent("조사"), campaignSpace)).toBe(true);
-        expect(canRead(roster, agent("조사"), legacySpace)).toBe(false);
+        expect(canRead(roster, agent("조사"), mergerSpace)).toBe(false);
     });
 
-    it("진행 담당은 팀 밖에서 왔어도 프로젝트 공간을 읽고 쓴다", () =>
+    it("코디네이터는 팀 밖에서 왔어도 프로젝트 공간을 읽고 쓴다", () =>
     {
-        const outsider: Roster = { ...roster, projects: [{ id: "campaign", teamIds: ["marketing"], originTeamId: "marketing", coordinator: user("서준"), invitees: [] }] };
+        const outsider: Roster = { ...roster, projects: [{ id: "campaign", teamIds: ["marketing"], originTeamId: "marketing", coordinator: agent("그림"), invitees: [] }] };
 
-        expect(canWrite(outsider, user("서준"), campaignSpace)).toBe(true);
+        expect(canWrite(outsider, agent("그림"), campaignSpace)).toBe(true);
     });
 
-    it("팀이 없는 비공개 프로젝트의 공간은 소유자와 초대한 이만 읽고 쓴다", () =>
+    it("비공개 프로젝트의 공간은 참여한 팀 밖에서는 소유자와 초대한 이만 읽고 쓴다", () =>
     {
-        expect(canWrite(roster, user("하린"), legacySpace)).toBe(true);
-        expect(canRead(roster, user("민지"), legacySpace)).toBe(false);
+        expect(canWrite(roster, user("하린"), mergerSpace)).toBe(true);
+        expect(canRead(roster, user("민지"), mergerSpace)).toBe(false);
     });
 
     it("없는 팀이나 프로젝트의 공간은 소유자도 읽거나 쓰지 못한다. 없는 공간에 쓰면 아무도 찾지 못하는 파일이 남는다", () =>

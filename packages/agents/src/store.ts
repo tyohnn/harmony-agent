@@ -30,7 +30,7 @@ import type { LocalAccount, Membership } from "./identity";
 import type { NewNotification, Notification } from "./inbox";
 import type { Invitation, NewInvitation } from "./organization";
 import type { Memory, MemoryActor, MemoryStore, MemoryVersion } from "./memory";
-import type { Actor, ChannelVisibility, Member, ProjectStaffing, Team } from "./team";
+import type { Actor, AgentActor, ChannelVisibility, Member, ProjectStaffing, Team } from "./team";
 import type { TeamTemplate, Template, TemplateRecord, TemplateVersion } from "./template";
 
 /**
@@ -91,9 +91,10 @@ export interface ProjectMessage
 }
 
 /**
- * 프로젝트. 스레드 여럿과 코디네이터에게 한 말에, 10단계부터 참여한 팀 · 연 팀 · 진행 담당 · 따로 초대한 이가 붙는다.
+ * 프로젝트. 스레드 여럿과 코디네이터에게 한 말에, 참여한 팀 · 연 팀 · 코디네이터 에이전트 · 따로 초대한 이가 붙는다.
  *
- * ⚠ 9단계까지 만든 프로젝트는 참여한 팀과 초대한 이가 비어 있고 연 팀과 진행 담당이 없다. 그대로 읽히고 그대로 돈다.
+ * ⚠ **코디네이터는 늘 있고 에이전트(배포)다.** 장부는 코디네이터 없이 프로젝트를 만들지 않고, 사람으로 바꾸지도 비우지도 않는다
+ *    (`docs/decisions/2026-11-06-프로젝트의-코디네이터는-에이전트만-맡는다.md`).
  * ⚠ 장부는 공개 여부(`visibility`, 12b)를 늘 채워 돌려준다. 12b 전의 프로젝트는 공개다.
  * ⚠ 목적(`purpose`)은 칸이 없으면 아직 적은 적이 없는 것이고, 빈 글은 비운 것이다. 장부는 받은 글을 그대로 둔다.
  */
@@ -115,11 +116,12 @@ export interface NewProject
     readonly name: string;
     readonly createdAt: string;
     readonly pinned: boolean;
-    /** 참여한 팀. 차례대로 선다. 비우면 팀 없는 프로젝트다 */
+    /** 참여한 팀. 차례대로 선다 */
     readonly teamIds?: ReadonlyArray<string>;
     /** 연 팀. 참여한 팀 가운데 하나여야 한다 */
     readonly originTeamId?: string;
-    readonly coordinator?: Actor;
+    /** 코디네이터 에이전트. 그 조직의 배포여야 한다 */
+    readonly coordinator: AgentActor;
     /** 프로젝트 채널의 공개 여부. 주지 않으면 공개다 */
     readonly visibility?: ChannelVisibility;
     /** 프로젝트 채널의 목적. 주지 않으면 칸이 없다 */
@@ -230,7 +232,7 @@ export interface Store extends MarketplaceStore
     appendEvent(sessionId: string, entry: RecordingEntry, now: string): Promise<void>;
     readEvents(sessionId: string): Promise<ReadonlyArray<RecordingEntry>>;
 
-    /** 다른 테넌트의 팀이나 조직 밖의 진행 담당을 적었거나, 연 팀이 참여한 팀에 없으면 열지 않고 `undefined` 를 돌려준다 */
+    /** 다른 테넌트의 팀이나 조직 밖의 코디네이터를 적었거나, 연 팀이 참여한 팀에 없으면 열지 않고 `undefined` 를 돌려준다 */
     createProject(tenantId: string, project: NewProject): Promise<Project | undefined>;
     getProject(tenantId: string, id: string): Promise<Project | undefined>;
     listProjects(tenantId: string): Promise<ReadonlyArray<Project>>;
@@ -239,8 +241,8 @@ export interface Store extends MarketplaceStore
     addProjectMessage(tenantId: string, projectId: string, message: ProjectMessage): Promise<Project | undefined>;
     /** 조직의 사람이나 에이전트를 따로 초대한다. 이미 초대했으면 그대로 둔다. 조직 밖의 이는 `undefined` 다 */
     inviteToProject(tenantId: string, projectId: string, invitee: Actor, now: string): Promise<Project | undefined>;
-    /** 진행 담당을 바꾸거나 비운다(`null`). 조직 밖의 이는 `undefined` 다. 참여한 이 가운데서 고르는 일은 커널이 판정한다 */
-    setProjectCoordinator(tenantId: string, projectId: string, coordinator: Actor | null): Promise<Project | undefined>;
+    /** 코디네이터 에이전트를 바꾼다. 비우지 못한다. 조직 밖의 배포는 `undefined` 다. 참여한 에이전트 가운데서 고르는 일은 커널이 판정한다 */
+    setProjectCoordinator(tenantId: string, projectId: string, coordinator: AgentActor): Promise<Project | undefined>;
 
     /** 채널 본문에 메시지를 남긴다. 그 테넌트에 없는 팀이나 프로젝트의 채널이거나 조직 밖의 쓴 이면 `undefined` 다 */
     addChannelMessage(tenantId: string, message: Omit<ChannelMessage, "tenantId">): Promise<ChannelMessage | undefined>;
@@ -263,7 +265,7 @@ export interface Store extends MarketplaceStore
     /** 구성원의 역할을 바꾼다(12c). 구성원이 아니면(뺀 사람 · 다른 조직의 사람) `undefined` 다 */
     setMemberRole(tenantId: string, userId: string, role: Member["role"]): Promise<Member | undefined>;
     /**
-     * 구성원을 뺀다(12c). 명부와 소속에서 빠지고 팀원 · 프로젝트의 초대 · 진행 담당에서도 빠진다. 그 사람이 남긴 메시지 · 끝낸 스레드 · 연 세션은
+     * 구성원을 뺀다(12c). 명부와 소속에서 빠지고 팀원 · 프로젝트의 초대에서도 빠진다. 그 사람이 남긴 메시지 · 끝낸 스레드 · 연 세션은
      * 남는다. 구성원이 아니었으면 `false` 다
      */
     removeMember(tenantId: string, userId: string, now: string): Promise<boolean>;

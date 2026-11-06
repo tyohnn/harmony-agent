@@ -6,9 +6,10 @@ import { Schema } from "effect";
  *
  * ⚠ **팀과 프로젝트는 여럿 대 여럿이다.** 프로젝트는 연 팀(`originTeamId`)을 적지만 그것은 템플릿을 고를 출처일 뿐이고,
  *    참여한 팀들은 같은 자격으로 참여한다.
- * ⚠ **진행 담당(`coordinator`)은 프로젝트마다 하나다.** 고르지 않으면 연 팀의 팀장 에이전트가 맡고, 바꿀 때는 그 프로젝트에
- *    참여한 이 가운데서 고른다. 팀 밖의 이를 맡기려면 먼저 초대한다.
- * ⚠ 팀이 없는 옛 프로젝트(9단계까지 만든 것)는 참여한 팀이 비어 있을 뿐 그대로 돈다. 초대한 이와 진행 담당만 참여한다.
+ * ⚠ **코디네이터(`coordinator`)는 프로젝트마다 하나이고 에이전트(배포)만 맡는다.** 사람은 자동으로 돌지 못하므로 맡지 못한다. 고르지 않으면
+ *    연 팀의 팀장 에이전트가 맡고, 연 팀에 팀장이 없으면 프로젝트를 열지 않는다. 그래서 코디네이터가 없는 프로젝트는 없다. 바꿀 때는
+ *    그 프로젝트에 참여한 에이전트 가운데서 고르고, 팀 밖의 에이전트를 맡기려면 먼저 초대한다
+ *    (`docs/decisions/2026-11-06-프로젝트의-코디네이터는-에이전트만-맡는다.md`).
  */
 
 /**
@@ -21,6 +22,9 @@ export const Actor = Schema.Union([
 ]);
 
 export type Actor = typeof Actor.Type;
+
+/** 에이전트(배포)인 판정받는 쪽. 프로젝트의 코디네이터는 이것만 맡는다 */
+export type AgentActor = Extract<Actor, { readonly type: "instance" }>;
 
 /**
  * 채널의 공개 여부(12b). 팀 채널은 팀에, 프로젝트 채널은 프로젝트에 적는다. 공개 채널은 조직의 누구나 읽고 들어올 수 있고, 비공개 채널은
@@ -62,12 +66,12 @@ export interface Team
 
 export type Invitee = Actor & { readonly invitedAt: string };
 
-/** 프로젝트에 누가 참여하는가. 참여한 팀 · 연 팀 · 진행 담당 · 따로 초대한 이다 */
+/** 프로젝트에 누가 참여하는가. 참여한 팀 · 연 팀 · 코디네이터 에이전트 · 따로 초대한 이다 */
 export interface ProjectStaffing
 {
     readonly teamIds: ReadonlyArray<string>;
     readonly originTeamId?: string;
-    readonly coordinator?: Actor;
+    readonly coordinator: AgentActor;
     readonly invitees: ReadonlyArray<Invitee>;
     /** 프로젝트 채널의 공개 여부. 참여한 이가 아닌 사람도 보는지를 정한다. 없으면 공개다 */
     readonly visibility?: ChannelVisibility;
@@ -98,24 +102,50 @@ export const sameActor = (left: Actor, right: Actor): boolean =>
 
 export const isTeamMember = (team: Pick<Team, "members">, actor: Actor): boolean => team.members.some((member) => sameActor(member, actor));
 
-/** 참여한 팀의 팀원이거나 따로 초대받은 이. 진행 담당을 바꿀 때 고를 수 있는 사람과 에이전트다 */
-export const canCoordinate = (project: ProjectStaffing, teams: ReadonlyArray<Team>, actor: Actor): boolean =>
+/** 참여한 팀의 팀원이거나 따로 초대받은 이인가. 코디네이터는 따로 본다 */
+const joined = (project: Pick<ProjectStaffing, "teamIds" | "invitees">, teams: ReadonlyArray<Team>, actor: Actor): boolean =>
     project.teamIds.some((teamId) => teams.some((team) => team.id === teamId && isTeamMember(team, actor)))
     || project.invitees.some((invitee) => sameActor(invitee, actor));
 
-/** 그 프로젝트에 참여하는가. 참여한 팀의 팀원 · 초대받은 이 · 진행 담당이다 */
+/** 코디네이터로 고를 수 있는가. 참여한 팀의 에이전트 팀원이거나 따로 초대받은 에이전트다. 사람은 고르지 못한다 */
+export const canCoordinate = (project: Pick<ProjectStaffing, "teamIds" | "invitees">, teams: ReadonlyArray<Team>, actor: Actor): boolean =>
+    actor.type === "instance" && joined(project, teams, actor);
+
+/** 그 프로젝트에 참여하는가. 참여한 팀의 팀원 · 초대받은 이 · 코디네이터다 */
 export const isParticipant = (project: ProjectStaffing, teams: ReadonlyArray<Team>, actor: Actor): boolean =>
-    canCoordinate(project, teams, actor) || (project.coordinator !== undefined && sameActor(project.coordinator, actor));
+    joined(project, teams, actor) || sameActor(project.coordinator, actor);
 
 /**
- * 채널의 코디네이터인가. 팀 채널은 그 팀의 팀장 에이전트가, 프로젝트 채널은 그 프로젝트의 진행 담당이 맡는다
+ * 채널의 코디네이터인가. 팀 채널은 그 팀의 팀장 에이전트가, 프로젝트 채널은 그 프로젝트의 코디네이터 에이전트가 맡는다
  * (`docs/decisions/2026-11-05-채널의-컨텍스트는-코디네이터와-멘션-스레드로-짠다.md`). 코디네이터만 쓰는 시스템 도구를 줄지 이것으로 정한다.
  *
  * ⚠ 어느 채널의 코디네이터인지는 보지 않는다. 그 채널을 맡았는지는 도구가 부를 때 채널마다 다시 판정한다.
  */
 export const isCoordinator = (teams: ReadonlyArray<Pick<Team, "leadInstanceId">>, projects: ReadonlyArray<Pick<ProjectStaffing, "coordinator">>, actor: Actor): boolean =>
     (actor.type === "instance" && teams.some((team) => team.leadInstanceId === actor.instanceId))
-    || projects.some((project) => project.coordinator !== undefined && sameActor(project.coordinator, actor));
+    || projects.some((project) => sameActor(project.coordinator, actor));
+
+export type CoordinatorPick =
+    | { readonly kind: "picked"; readonly coordinator: AgentActor }
+    /** 사람을 골랐다. 코디네이터는 에이전트만 맡는다 */
+    | { readonly kind: "human_coordinator" }
+    /** 참여한 팀의 팀원도, 초대받은 이도 아닌 에이전트를 골랐다 */
+    | { readonly kind: "outsider_coordinator" };
+
+/**
+ * 고른 이가 그 프로젝트의 코디네이터를 맡을 수 있는가. 프로젝트를 열 때와 코디네이터를 바꿀 때 함께 쓴다.
+ *
+ * ⚠ 사람을 먼저 거절한다. 참여한 팀의 팀원이어도 사람은 맡지 못한다.
+ */
+export const pickCoordinator = (project: Pick<ProjectStaffing, "teamIds" | "invitees">, teams: ReadonlyArray<Team>, actor: Actor): CoordinatorPick =>
+{
+    if (actor.type === "user")
+    {
+        return { kind: "human_coordinator" };
+    }
+
+    return joined(project, teams, actor) ? { kind: "picked", coordinator: { type: "instance", instanceId: actor.instanceId } } : { kind: "outsider_coordinator" };
+};
 
 /** 프로젝트를 열 때 사람이 고르는 것 */
 export interface ProjectSpec
@@ -126,16 +156,18 @@ export interface ProjectSpec
 }
 
 export type ProjectPlan =
-    | { readonly kind: "planned"; readonly teamIds: ReadonlyArray<string>; readonly originTeamId: string; readonly coordinator?: Actor }
+    | { readonly kind: "planned"; readonly teamIds: ReadonlyArray<string>; readonly originTeamId: string; readonly coordinator: AgentActor }
     | { readonly kind: "unknown_team"; readonly teamId: string }
-    | { readonly kind: "outsider_coordinator" };
+    | Exclude<CoordinatorPick, { readonly kind: "picked" }>
+    /** 코디네이터를 고르지 않았고 연 팀에 팀장도 없다 */
+    | { readonly kind: "no_coordinator" };
 
 /**
- * 새 프로젝트의 팀과 진행 담당을 정한다. 연 팀은 참여한 팀의 맨 앞에 서고, 같은 팀은 한 번만 선다.
- * 진행 담당을 고르지 않으면 연 팀의 팀장 에이전트가 맡고, 팀장이 없으면 비워 둔다.
+ * 새 프로젝트의 팀과 코디네이터를 정한다. 연 팀은 참여한 팀의 맨 앞에 서고, 같은 팀은 한 번만 선다.
+ * 코디네이터를 고르지 않으면 연 팀의 팀장 에이전트가 맡고, 팀장이 없으면 열지 않는다.
  *
  * ⚠ `teams` 는 이 조직의 팀이다. 없는 팀이 하나라도 있으면 열지 않는다.
- * ⚠ 고른 진행 담당은 참여한 팀의 팀원이어야 한다. 연 순간에는 초대한 이가 없기 때문이다.
+ * ⚠ 고른 코디네이터는 참여한 팀의 에이전트 팀원이어야 한다. 연 순간에는 초대한 이가 없기 때문이다.
  */
 export const planProject = (spec: ProjectSpec, teams: ReadonlyArray<Team>): ProjectPlan =>
 {
@@ -147,16 +179,14 @@ export const planProject = (spec: ProjectSpec, teams: ReadonlyArray<Team>): Proj
         return { kind: "unknown_team", teamId: unknown };
     }
 
-    const staffing: ProjectStaffing = { teamIds, originTeamId: spec.originTeamId, invitees: [] };
-
     if (spec.coordinator !== undefined)
     {
-        return canCoordinate(staffing, teams, spec.coordinator)
-            ? { kind: "planned", teamIds, originTeamId: spec.originTeamId, coordinator: spec.coordinator }
-            : { kind: "outsider_coordinator" };
+        const pick = pickCoordinator({ teamIds, invitees: [] }, teams, spec.coordinator);
+
+        return pick.kind === "picked" ? { kind: "planned", teamIds, originTeamId: spec.originTeamId, coordinator: pick.coordinator } : pick;
     }
 
     const lead = teams.find((team) => team.id === spec.originTeamId)?.leadInstanceId;
 
-    return { kind: "planned", teamIds, originTeamId: spec.originTeamId, ...(lead === undefined ? {} : { coordinator: { type: "instance", instanceId: lead } }) };
+    return lead === undefined ? { kind: "no_coordinator" } : { kind: "planned", teamIds, originTeamId: spec.originTeamId, coordinator: { type: "instance", instanceId: lead } };
 };

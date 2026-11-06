@@ -60,13 +60,6 @@ export const memoryMembership = (state: LedgerState, save: () => void): Membersh
             for (const project of Object.values(state.projects).filter((row) => row.tenantId === tenantId))
             {
                 state.invitees[project.id] = (state.invitees[project.id] ?? []).filter((invitee) => !(invitee.type === "user" && invitee.userId === userId));
-
-                if (project.coordinator?.type === "user" && project.coordinator.userId === userId)
-                {
-                    const { coordinator: _previous, ...without } = project;
-
-                    state.projects[project.id] = without;
-                }
             }
 
             save();

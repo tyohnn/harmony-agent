@@ -49,7 +49,7 @@ const inMarketing: Audience = { kind: "channel", channel: marketing };
 const dmMinji: Audience = { kind: "person", userId: ID.minji };
 const nobody: Audience = { kind: "org" };
 
-const project = (id: string, visibility: "public" | "private"): Roster["projects"][number] => ({ id, teamIds: [], invitees: [], visibility });
+const project = (id: string, visibility: "public" | "private"): Roster["projects"][number] => ({ id, teamIds: [], invitees: [], coordinator: { type: "instance", instanceId: "코디네이터" }, visibility });
 
 describe("쓰는 채널은 지금 청중보다 넓지 않다", () =>
 {

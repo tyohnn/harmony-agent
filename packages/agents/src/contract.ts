@@ -14,12 +14,15 @@ import { deploymentContract } from "./contract-deployments";
 import { driveContract } from "./contract-drive";
 import { driveShareContract } from "./contract-drive-shares";
 import { environmentContract } from "./contract-environments";
+import { coordinatorIn } from "./contract-fixtures";
 import { identityContract } from "./contract-identity";
 import { membershipContract } from "./contract-membership";
 import { teamContract } from "./contract-teams";
 import { templateContract } from "./contract-templates";
 import { blankConfig } from "./definition";
 import type { NewSession, Store } from "./store";
+
+export { coordinatorIn } from "./contract-fixtures";
 
 /**
  * 장부의 계약. 메모리 · 파일 · Postgres 구현이 같은 테스트 한 벌을 지난다. **테스트 이름이 장부의 규칙이다.**
@@ -76,7 +79,7 @@ export const storeContract = (name: string, make: () => Promise<Store>): void =>
         it("목록은 최근에 바뀐 것이 앞이고, 보관한 세션은 보관 목록에만 서며, 프로젝트와 인스턴스로 좁힐 수 있다", async () =>
         {
             const store = await ready();
-            const projectId = (await store.createProject(A, { id: id(), name: "묶음", createdAt: "2026-11-04T00:00:00.000Z", pinned: false }))?.id ?? "";
+            const projectId = (await store.createProject(A, { id: id(), name: "묶음", createdAt: "2026-11-04T00:00:00.000Z", pinned: false, coordinator: await coordinatorIn(store, A) }))?.id ?? "";
             const agent = await store.createAgent(A, { id: id(), config: blankConfig("비서"), now: "2026-11-04T00:00:00.000Z" });
             const memory = await store.createMemoryStore(A, { id: id(), name: "비서", createdAt: "2026-11-04T00:00:00.000Z" });
             const instanceId = (await store.hire(A, { id: id(), agentId: agent.id, name: "비서", home: "/homes/0", memoryStoreId: memory.id, hiredAt: "2026-11-04T00:00:00.000Z" }))?.id;
@@ -136,7 +139,7 @@ export const storeContract = (name: string, make: () => Promise<Store>): void =>
         it("프로젝트에 한 말은 차례대로 쌓이고, 다른 테넌트에서는 그 프로젝트가 없다", async () =>
         {
             const store = await ready();
-            const created = await store.createProject(A, { id: id(), name: "할일 앱", createdAt: "2026-11-04T01:00:00.000Z", pinned: true });
+            const created = await store.createProject(A, { id: id(), name: "할일 앱", createdAt: "2026-11-04T01:00:00.000Z", pinned: true, coordinator: await coordinatorIn(store, A) });
             const project = { id: created?.id ?? "" };
             const first = { text: "README 고쳐 줘", threadId: id(), at: "2026-11-04T01:01:00.000Z" };
             const second = { text: "remove 더해 줘", threadId: id(), at: "2026-11-04T01:02:00.000Z" };

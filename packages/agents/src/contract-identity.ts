@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 
+import { coordinatorIn } from "./contract-fixtures";
 import { blankConfig } from "./definition";
 import type { Store } from "./store";
 
@@ -102,7 +103,7 @@ export const identityContract = (ready: () => Promise<Store>, A: string, B: stri
         await store.ensureMember(A, { userId: author, role: "owner", name: "가의 사람" });
 
         const team = await store.createTeam(A, { id: id(), name: "가 팀", createdAt: at(0) });
-        const project = await store.createProject(A, { id: id(), name: "가 프로젝트", createdAt: at(0), pinned: false });
+        const project = await store.createProject(A, { id: id(), name: "가 프로젝트", createdAt: at(0), pinned: false, coordinator: await coordinatorIn(store, A) });
         const message = await store.addChannelMessage(A, { id: id(), channel: { kind: "team", teamId: team.id }, author: { type: "user", userId: author }, text: "가의 말", at: at(1) });
         const agent = await store.createAgent(A, { id: id(), config: blankConfig("가 비서"), now: at(0) });
         const memory = await store.createMemoryStore(A, { id: id(), name: "가 비서", createdAt: at(0) });

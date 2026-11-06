@@ -34,8 +34,8 @@ export { CHANNEL_DIR, channelKey, channelOfKey, ChannelSettings, clipTokens, DEF
 export type { ChannelRhythm, SummaryVerdict } from "./channel-memory";
 export { canEditPurpose, LEGACY_CANVAS_PATH, PURPOSE_LIMIT, purposeFromCanvas, purposeVerdict } from "./channel-purpose";
 export type { PurposeVerdict } from "./channel-purpose";
-export { Actor, canCoordinate, ChannelVisibility, inOrg, isCoordinator, isOrgOwner, isParticipant, isTeamMember, planProject, sameActor, visibilityOf } from "./team";
-export type { Invitee, Member, ProjectPlan, ProjectSpec, ProjectStaffing, Roster, Team, TeamMember } from "./team";
+export { Actor, canCoordinate, ChannelVisibility, inOrg, isCoordinator, isOrgOwner, isParticipant, isTeamMember, pickCoordinator, planProject, sameActor, visibilityOf } from "./team";
+export type { AgentActor, CoordinatorPick, Invitee, Member, ProjectPlan, ProjectSpec, ProjectStaffing, Roster, Team, TeamMember } from "./team";
 export { ApprovalSlot, decodeTemplate, fitsKind, ProjectTemplate, RequiredApp, sameTemplate, SkeletonFile, Template, TemplateMember, templateOutcome, TemplateSchedule, TemplateVariable, validateTemplate, validVariableName, VariableKind } from "./template";
 export type { TeamTemplate, TemplateIssue, TemplateIssueKind, TemplateRecord, TemplateVersion } from "./template";
 export { placeholdersIn, renderTemplate } from "./template-render";

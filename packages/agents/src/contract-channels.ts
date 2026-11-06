@@ -2,6 +2,7 @@ import { expect, it } from "vitest";
 
 import type { RecordingHeader } from "@os-playground/session";
 
+import { coordinatorIn } from "./contract-fixtures";
 import { blankConfig } from "./definition";
 import type { Store } from "./store";
 import type { Actor } from "./team";
@@ -29,7 +30,7 @@ export const channelContract = (ready: () => Promise<Store>, a: string, b: strin
         const me = await person(store, a);
         const team = await store.createTeam(a, { id: id(), name: "콘텐츠", createdAt: at(0) });
         const other = await store.createTeam(a, { id: id(), name: "디자인", createdAt: at(0) });
-        const project = await store.createProject(a, { id: id(), name: "캠페인", createdAt: at(0), pinned: false, teamIds: [team.id], originTeamId: team.id });
+        const project = await store.createProject(a, { id: id(), name: "캠페인", createdAt: at(0), pinned: false, teamIds: [team.id], originTeamId: team.id, coordinator: await coordinatorIn(store, a) });
         const channel = { kind: "team", teamId: team.id } as const;
         const first = await store.addChannelMessage(a, { id: id(), channel, author: me, text: "첫 말", at: at(1) });
 
