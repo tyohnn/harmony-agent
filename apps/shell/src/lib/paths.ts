@@ -1,5 +1,5 @@
 import type { ChannelScope, SpaceScope } from "@os-playground/agents";
-import { Blocks, Bot, Code, Cpu, ExternalLink, Folder, LayoutDashboard, LayoutGrid, Layers, Link, MessageSquare, Plus, Rocket, Users } from "@os-playground/ui/icons";
+import { Blocks, Bot, Code, Cpu, ExternalLink, Folder, Sparkles, LayoutDashboard, LayoutGrid, Layers, Link, MessageSquare, Plus, Rocket, Users } from "@os-playground/ui/icons";
 
 import { spaceParam } from "./drive";
 
@@ -27,8 +27,10 @@ export const paths = {
     home: (): string => "/sessions",
     /** 로그인. 들어간 뒤 돌아갈 곳(`next`)은 이 창 안의 경로만 받는다(`safeNext`) */
     login: (next?: string): string => (next === undefined ? "/login" : `/login?next=${enc(next)}`),
-    /** 어느 조직의 구성원도 아닐 때 */
-    noAccess: (): string => "/no-access",
+    /** 온보딩. 들어왔지만 어느 조직의 구성원도 아닐 때 이름과 첫 조직을 받는다 */
+    welcome: (): string => "/welcome",
+    /** 온보딩이 이름을 미리 채우는 사람(이름 · 이메일) */
+    mePersonApi: (): string => "/api/me/person",
     /** 어느 인증 어댑터인지와 로컬 어댑터의 시드 계정 */
     authApi: (): string => "/api/auth",
     loginApi: (): string => "/api/auth/login",
@@ -90,6 +92,9 @@ export const paths = {
     linkDefaults: (): string => "/apps/defaults",
     /** 「항상 이 앱으로 열기」를 모아 보고(`GET`) 지운다(`DELETE ?key=`) */
     linkDefaultsApi: (key?: string): string => `/api/drive/defaults${key === undefined ? "" : `?key=${enc(key)}`}`,
+    /** 독립 스킬. 앱에 속하지 않은 스킬이고 판이 쌓인다 */
+    skills: (): string => "/apps/skills",
+    skill: (id: string): string => `/apps/skills/${enc(id)}`,
     /** 조직의 받은편지함(앱의 알림 · 에이전트의 보고). 메뉴에는 아직 자리가 없다 */
     inbox: (): string => "/inbox",
     /** 조직 드라이브의 공용 공간 */
@@ -174,6 +179,12 @@ export const paths = {
     deploymentComputerApi: (id: string): string => `/api/deployments/${enc(id)}/computer`,
     /** 설치한 앱의 목록과 설치 */
     appsApi: (): string => "/api/apps",
+    /** 붙이기: 자리(`team:<번호>` · `project:<번호>` · `agent:<번호>`)에 붙은 것. 붙이고 뗄 때는 붙인 것(`app:<번호>` · `skill:<번호>`)을 함께 준다 */
+    attachmentsApi: (target?: string, item?: string): string =>
+        target === undefined ? "/api/attachments" : `/api/attachments?target=${enc(target)}${item === undefined ? "" : `&item=${enc(item)}`}`,
+    skillsApi: (archived = false): string => (archived ? "/api/skills?archived=1" : "/api/skills"),
+    skillApi: (id: string): string => `/api/skills/${enc(id)}`,
+    skillVersionApi: (id: string, version: number): string => `/api/skills/${enc(id)}/versions/${version}`,
     /** 설치한 앱 하나와 지우기 */
     appApi: (appId: string): string => `/api/apps/${enc(appId)}`,
     /** 앱 서버의 화면 틀. 세션을 주면 그 세션을 읽는 열쇠를 함께 받고, 주지 않으면 드라이브에서 연 화면이라 부른 사람의 연결로 읽는다(`drive=1`) */
@@ -312,6 +323,7 @@ export const navigation = {
         { label: "설치한 앱", href: paths.apps(), icon: Blocks, exact: true },
         { label: "내 연결", href: paths.myConnections(), icon: Link },
         { label: "기본 앱", href: paths.linkDefaults(), icon: ExternalLink },
+        { label: "스킬", href: paths.skills(), icon: Sparkles },
         { label: "스토어", href: paths.store(), icon: LayoutGrid },
         { label: "개발자 콘솔", href: paths.console(), icon: Code },
     ],

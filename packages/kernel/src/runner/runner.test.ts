@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -13,11 +13,12 @@ import { localConfig } from "../config";
 import { runReal, turnSpec, type RealTurn } from "../real";
 import type { RunContext } from "../run";
 import { fakeSdk, type FakeStep } from "../testing/fake-sdk";
-import { executeTurn } from "./execute";
+import type { SeatDrive } from "../seat-drive";
+import { executeTurn, optionsOf } from "./execute";
 import { inlineHost, seatKey, type RunnerHost } from "./host";
 import type { SdkQuery } from "./sdk";
 import { TurnSpec } from "./spec";
-import type { FromRunner } from "./wire";
+import type { DriveChange, FromRunner } from "./wire";
 
 /**
  * 실행기와 서버의 나눔(실행 구조 C-1). 명세가 직렬화할 수 있는 값인지, 실행기가 판정 없이 서버의 답을 SDK 에 그대로 돌려주는지,
@@ -303,5 +304,60 @@ describe("실행기에 넘기는 환경", () =>
 
         expect(given[0]).toMatchObject({ PATH: "/bin", HOME: "/home/u", ANTHROPIC_API_KEY: "열쇠-비밀", OS_PLAYGROUND_TURN_TOKEN: "차례-열쇠" });
         expect(Object.keys(given[0] ?? {}).some((name) => name === "DATABASE_URL" || name === "KERNEL_APP_SECRET")).toBe(false);
+    });
+});
+
+describe("자리의 드라이브", () =>
+{
+    it("명세에 드라이브가 있으면 SDK 를 열기 전에 받고, 끝을 알리기 전에 바뀐 파일을 올려 drive.synced 를 낸다", async () =>
+    {
+        const seat = mkdtempSync(join(tmpdir(), "os-playground-runner-seat-"));
+        const root = join(seat, "drive");
+        const saved: Array<ReadonlyArray<DriveChange>> = [];
+        const drive: SeatDrive = {
+            spec: { root, manifest: join(seat, "drive-sync.json"), limit: 1024, batch: { files: 10, bytes: 4096 } },
+            guide: "드라이브 안내",
+            pull: async () => ({ type: "drive.pull", put: [{ file: "project/a.md", version: 1, source: { data: Buffer.from("처음").toString("base64") } }], remove: [] }),
+            save: async (changes) =>
+            {
+                saved.push(changes);
+
+                return { answer: { type: "drive.saved", results: [{ file: "project/a.md", outcome: "written", version: 2 }] }, event: { kind: "drive.synced", uploaded: ["project/a.md"], copied: [], held: [] } };
+            },
+        };
+        // ⚠ 모델이 차례 안에서 받은 파일을 고친 것처럼, SDK 가 결과를 내기 전에 디스크의 파일을 고친다
+        const editing: SdkQuery = (params) =>
+        {
+            const inner = fakeSdk([{ kind: "message", message: result }], usage).sdk(params);
+
+            return Object.assign((async function* (): AsyncGenerator<SDKMessage>
+            {
+                expect(readFileSync(join(root, "project", "a.md"), "utf8")).toBe("처음");
+                writeFileSync(join(root, "project", "a.md"), "고침");
+                yield* inner;
+            })(), { interrupt: inner.interrupt, stopTask: inner.stopTask, getContextUsage: inner.getContextUsage });
+        };
+        const emitted: Array<SessionEvent> = [];
+
+        try
+        {
+            await runReal(contextOf(emitted), config, { ...baseTurn, drive }, inlineHost(editing));
+        }
+        finally
+        {
+            rmSync(seat, { recursive: true, force: true });
+        }
+
+        expect(emitted.map((event) => event.kind)).toEqual(["session.finished", "context.usage", "drive.synced"]);
+        expect(saved).toEqual([[{ file: "project/a.md", baseVersion: 1, size: 6, data: Buffer.from("고침").toString("base64") }]]);
+    });
+
+    it("명세는 드라이브의 자리를 싣고, 클로드 코드가 작업 폴더 밖인 그 폴더를 읽고 쓰게 하며, 안내를 시스템 프롬프트에 덧붙인다", () =>
+    {
+        const spec = turnSpec(contextOf([]), config, { ...baseTurn, drive: { spec: { root: "/seat/drive", manifest: "/seat/drive-sync.json", limit: 1, batch: { files: 1, bytes: 1 } }, guide: "드라이브 안내", pull: async () => ({ type: "drive.pull", put: [], remove: [] }), save: async () => ({ answer: { type: "drive.saved", results: [] } }) } });
+
+        expect(spec.drive).toEqual({ root: "/seat/drive", manifest: "/seat/drive-sync.json", limit: 1, batch: { files: 1, bytes: 1 } });
+        expect(spec.appendSystemPrompt).toBe("드라이브 안내");
+        expect(optionsOf(spec).additionalDirectories).toEqual(["/seat/drive"]);
     });
 });

@@ -1,6 +1,7 @@
 import type { AppInstallation } from "@os-playground/apps";
 
 import type { LedgerState } from "./ledger";
+import { dropAppAttachments } from "./memory-attachments";
 import type { Store } from "./store";
 
 export type AppInstallationLedger = Pick<Store, "saveAppInstallation" | "getAppInstallation" | "listAppInstallations" | "deleteAppInstallation">;
@@ -53,6 +54,8 @@ export const memoryAppInstallations = (state: LedgerState, save: () => void): Ap
         }
 
         delete state.appInstallations[key];
+        // ⚠ 지운 앱에 붙인 줄도 함께 지운다. Postgres 의 외래 키(`on delete cascade`)와 같은 규칙이다
+        dropAppAttachments(state, tenantId, appId);
         save();
 
         return true;

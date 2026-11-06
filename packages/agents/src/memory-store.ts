@@ -7,6 +7,7 @@ import type { DeploymentRun } from "./deployment";
 import { memoryAppAccess } from "./memory-app-access";
 import { memoryAppCredentials } from "./memory-app-credentials";
 import { memoryAppInstallations } from "./memory-app-installations";
+import { memoryAttachments } from "./memory-attachments";
 import { memoryDriveDownloads } from "./memory-drive-downloads";
 import { memoryLinkPreferences } from "./memory-link-preferences";
 import { memoryCaptures } from "./memory-captures";
@@ -156,6 +157,7 @@ export const memoryStore = (state: LedgerState = emptyLedger(), hooks: LedgerHoo
         ...memoryAppCredentials(state, save),
         ...memoryAppInstallations(state, save),
         ...memoryLinkPreferences(state, save),
+        ...memoryAttachments(state, save),
         ...memoryDriveDownloads(state, save),
         ...memoryCaptures(state, save),
         ...memoryMarketplace(state, save),

@@ -2,6 +2,7 @@ import {
     afterFailure,
     CLAIM_TIMEOUT_MS,
     compileTargets,
+    dropDuplicateFacts,
     fileLines,
     finishedContent,
     isMemoryFile,
@@ -164,7 +165,7 @@ export const compileCapture = async (capture: MemoryCapture, compiler: Compiler,
 
         return found.filter((fact) => roots.has(fact.place.replace(/\/+$/u, "")));
     }))).flat();
-    const plans = planFacts(facts, targets, new Map(read.map((each) => [each.place.root, each.files])));
+    const plans = planFacts(dropDuplicateFacts(facts, new Map(read.flatMap((each) => (each.view.index === undefined ? [] : [[each.place.root, each.view.index] as const])))), targets, new Map(read.map((each) => [each.place.root, each.files])));
     const written: Array<string> = [];
     const contested: Array<string> = [];
 

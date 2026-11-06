@@ -3,6 +3,8 @@ import { join } from "node:path";
 
 import { decodeRecording, encodeLine, samePrompt, splitTurns, type Places, type RecordedTurn, type Recording, type RecordingEntry, type RecordingHeader } from "@os-playground/session";
 
+import { sameSaid } from "./wake-text";
+
 /**
  * 녹취 파일. 저장소의 `recordings/` 에 `<날짜>-<시각>.jsonl` 로 쌓이고 커밋한다. 테스트의 재료다.
  *
@@ -41,12 +43,22 @@ export const findRecording = (prompt: string, places: Places): Recording | undef
  *
  * ⚠ 같은 말이 여러 번 오면(알림으로 깨운 차례는 늘 같은 말이다) 이 세션에서 몇 번째로 온 그 말인지(`occurrence`, 0 부터)로 녹취의 같은 말
  *    차례를 고른다. 그만큼 그 말이 든 녹취가 없으면 그 말이 든 가장 늦은 녹취의 마지막 차례를 다시 쓴다.
+ * ⚠ 이 세션이 앞서 받은 말(`earlier`)이 모두 든 녹취를 먼저 고른다(2026-11-06). 깨운 차례의 말은 채널마다 같아서, 뒤에 뜬 다른 채널의 녹취가
+ *    앞 녹취의 그 차례를 가로챘다. 그런 녹취가 없으면 위와 같이 고른다.
  */
-export const findTurn = (said: string, occurrence: number, places: Places): RecordedTurn | undefined =>
+export const findTurn = (said: string, occurrence: number, places: Places, earlier: ReadonlyArray<string> = []): RecordedTurn | undefined =>
 {
-    const matches = allRecordings(places).map((recording) => splitTurns(recording).filter((turn) => turn.said.trim() === said.trim())).filter((turns) => turns.length > 0);
+    const recordings = allRecordings(places).map(splitTurns);
+    const known = earlier.map((text) => text.trim()).filter((text) => text !== "" && !sameSaid(text, said));
+    const sameSession = known.length === 0 ? [] : recordings.filter((turns) => known.every((text) => turns.some((turn) => sameSaid(turn.said, text))));
+    const pick = (candidates: ReadonlyArray<ReadonlyArray<RecordedTurn>>): RecordedTurn | undefined =>
+    {
+        const matches = candidates.map((turns) => turns.filter((turn) => sameSaid(turn.said, said))).filter((turns) => turns.length > 0);
 
-    return matches.find((turns) => turns.length > occurrence)?.[occurrence] ?? matches[0]?.at(-1);
+        return matches.find((turns) => turns.length > occurrence)?.[occurrence] ?? matches[0]?.at(-1);
+    };
+
+    return pick(sameSession) ?? pick(recordings);
 };
 
 /**
@@ -59,7 +71,7 @@ export const recordedTurn = (session: { readonly prompt: string; readonly places
 
     if (session.channel !== undefined)
     {
-        return findTurn(text, Math.max(session.said.filter((each) => each.trim() === text.trim()).length - 1, 0), session.places) ?? "missing";
+        return findTurn(text, Math.max(session.said.filter((each) => sameSaid(each, text)).length - 1, 0), session.places, session.said.slice(0, -1)) ?? "missing";
     }
 
     const recording = findRecording(session.prompt, session.places);

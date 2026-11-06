@@ -7,6 +7,7 @@ import type { ChannelInfo } from "./channel-context";
 import type { KernelConfig } from "./config";
 import { emitter, liveIn, loadSession, type LiveSession } from "./registry";
 import { openInstanceSession, sendMessage, startInstanceSession, type OutgoingMessage } from "./turns";
+import { WAKE_TEXT } from "./wake-text";
 
 /**
  * 코디네이터의 채널 세션(10c-5). 채널마다 하나이고 날마다 끊지 않는다. 길어지면 SDK 의 압축에 맡긴다
@@ -29,10 +30,7 @@ import { openInstanceSession, sendMessage, startInstanceSession, type OutgoingMe
  *    세션의 차례가 부르는 도구도 시스템의 자격으로 돈다. 말마다 남긴 사람은 그 말의 `inbound` 에 적는다.
  * ⚠ 채널 세션도 배포가 연 세션이라 코디네이터의 배포가 가리키는 환경(없으면 조직의 기본 환경)을 적고 그 배포의 컴퓨터에서 돈다(`turns.ts`).
  */
-export const WAKE_TEXT = [
-    "스레드의 차례가 끝났다는 알림이 왔다. 브리핑의 「끝난 스레드」에서 누가 어느 스레드에서 무엇을 답했는지 읽는다.",
-    "이어 맡길 일이 있으면 mcp__os__thread_send 나 mcp__os__thread_open 으로 전하고, 채널의 상태가 바뀌었으면 mcp__os__summary_update 로 요약을 고친다. 할 일이 없으면 한 줄로 답하고 끝낸다.",
-].join("\n");
+export { WAKE_TEXT } from "./wake-text";
 
 /** 세션 기록의 채널 세션 표시. `day` 는 하루치 채널 세션(10c-4)에만 있다 */
 export interface ChannelMark
