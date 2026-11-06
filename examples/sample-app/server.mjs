@@ -15,7 +15,7 @@
 // | `GET /health` | 떠 있는지 |
 // | `POST /mixed/mcp` | 같은 MCP 서버를 섞인 인증(ChatGPT 의 `securitySchemes`)으로 한 벌 더. 토큰 없이도 열리고 도구마다 인증을 적는다(`chatgpt.mjs`) |
 // | `GET /hints` | 화면이 부른 도구에 실려 온 힌트(`openai/subject` · `openai/session` · `openai/organization` · `openai/userLocation`) |
-// | `POST /secure/mcp` · `/oauth/*` | OAuth 로 지켜지는 같은 MCP 서버와 그 시험용 인가 서버(7b-2, `oauth.mjs`). 토큰의 수명은 `SAMPLE_APP_TOKEN_TTL`(초), 채널의 신원 증서를 받을 창은 `SAMPLE_APP_TRUSTED_ISSUERS` |
+// | `POST /secure/mcp` · `/oauth/*` | OAuth 로 지켜지는 같은 MCP 서버와 그 시험용 인가 서버(7b-2, `oauth.mjs`), 에이전트의 계정과 권한 화면(`/secure/agents`, `agents.mjs`). 토큰의 수명은 `SAMPLE_APP_TOKEN_TTL`(초) |
 //
 // ⚠ 화면 틀은 HTML 하나(`widget.html`)를 두 리소스로 낸다. MCP Apps 의 틀(`text/html;profile=mcp-app`)은 MCP Apps 다리로,
 //    ChatGPT 의 틀(`text/html+skybridge`)은 `window.openai` 로 움직이게 `data-api` 를 달리 적는다. 실제 앱은 하나만 골라도 된다.
@@ -68,7 +68,6 @@ const events = createEvents();
 const oauth = createOAuth({
     origin: `http://127.0.0.1:${PORT}`,
     tokenTtlSec: Number(process.env.SAMPLE_APP_TOKEN_TTL ?? "3600"),
-    trustedIssuers: (process.env.SAMPLE_APP_TRUSTED_ISSUERS ?? "").split(",").map((issuer) => issuer.trim()).filter((issuer) => issuer !== ""),
 });
 const sessions = new Map();
 /** SDK 가 고른 시대마다 세운 서버의 수와 `MCP-Protocol-Version` 머리의 판마다 받은 요청의 수(`GET /protocols`) */
