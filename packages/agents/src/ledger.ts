@@ -12,6 +12,8 @@ import type { LocalAccount } from "./identity";
 import type { Notification } from "./inbox";
 import type { Memory, MemoryStore, MemoryVersion } from "./memory";
 import type { Invitation } from "./organization";
+import type { PlanItem } from "./plan";
+import type { SessionWake } from "./session-wake";
 import type { Instance, Project, SessionRecord, Tenant } from "./store";
 import type { Actor, Invitee, Member, Team } from "./team";
 import type { TeamTemplate, TemplateRecord, TemplateVersion } from "./template";
@@ -85,6 +87,10 @@ export interface LedgerState
     notifications: Record<string, Notification>;
     /** 번호마다 앱이 청한 다시 깨우기 */
     appWakes: Record<string, AppWake>;
+    /** 번호마다 채널의 계획의 작업(2026-11-06) */
+    planItems: Record<string, PlanItem>;
+    /** 번호마다 세션을 잇는 예약(2026-11-06) */
+    sessionWakes: Record<string, SessionWake>;
 
     /** `<테넌트>/<앱>` 마다 앱의 자격 증명(7b-2). 토큰은 봉인한 글로만 둔다 */
     appCredentials: Record<string, AppCredential>;
@@ -158,6 +164,8 @@ export const emptyLedger = (): LedgerState => ({
     appCalls: [],
     notifications: {},
     appWakes: {},
+    planItems: {},
+    sessionWakes: {},
     appCredentials: {},
     appInstallations: {},
     linkPreferences: {},

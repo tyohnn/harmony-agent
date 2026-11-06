@@ -6,6 +6,7 @@ import type { RecordingEntry, RecordingHeader } from "@os-playground/session";
 import { postgresAppAccess } from "./postgres-app-access";
 import { postgresAppCredentials } from "./postgres-app-credentials";
 import { postgresAppInstallations } from "./postgres-app-installations";
+import { postgresAgenda } from "./postgres-agenda";
 import { postgresLinkPreferences } from "./postgres-link-preferences";
 import { postgresMarketplace } from "./postgres-marketplace";
 import { postgresAppSubscriptions } from "./postgres-app-subscriptions";
@@ -279,6 +280,7 @@ export const postgresStore = (connectionString: string): PostgresStore =>
         ...postgresAppCredentials(db),
         ...postgresAppInstallations(db),
         ...postgresLinkPreferences(db),
+        ...postgresAgenda(db),
         ...postgresMarketplace(db),
         ...postgresEnvironments(db),
         ...postgresIdentity(db),
