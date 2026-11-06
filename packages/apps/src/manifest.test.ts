@@ -98,6 +98,16 @@ describe("앱 매니페스트", () =>
         expect(decodeManifest({ ...sample, opens: [{ urls: ["https://www.notion.so/*"] }] }).ok).toBe(false);
     });
 
+    it("파일을 여는 앱은 opens 에 mediaTypes 를 적고, 틀린 형식이나 주소도 형식도 없는 줄은 까닭과 함께 읽지 않는다", () =>
+    {
+        const ok = decodeManifest({ ...sample, permissions: ["drive.open"], opens: [{ mediaTypes: ["application/pdf", "image/*"], tool: "show" }, { urls: ["https://www.notion.so/*"], tool: "open_page" }] });
+
+        expect(ok.ok).toBe(true);
+        expect(decodeManifest({ ...sample, opens: [{ mediaTypes: ["*/*"], tool: "show" }] })).toEqual({ ok: false, reason: "열 수 있는 파일 형식 「*/*」의 모양이 맞지 않아요. 예: application/pdf, image/*" });
+        expect(decodeManifest({ ...sample, opens: [{ tool: "show" }] })).toEqual({ ok: false, reason: "opens 의 한 줄에는 열 수 있는 주소(urls)나 파일 형식(mediaTypes)을 적어 주세요." });
+        expect(decodeManifest({ ...sample, opens: [{ mediaTypes: [], tool: "show" }] }).ok).toBe(false);
+    });
+
     it("예전 권한 message.send · context.add 를 적은 매니페스트도 읽되, 그 권한은 버린다. 말 보내기와 문맥 붙이기는 권한 없이 된다", () =>
     {
         const result = decodeManifest({ ...sample, permissions: ["message.send", "conversation.read", "context.add"] });

@@ -9,6 +9,7 @@ import { Option, Schema } from "effect";
  *    `*.`(그 아래 이름만)과 경로의 `*` 둘뿐이다. 쿼리와 조각은 견주지 않는다. 포트를 적지 않은 패턴은 그 스킴의 기본 포트만 덮는다.
  * ⚠ 열 수 있는 앱은 사람이 설치할 때 「드라이브 링크 열기」(`drive.open`)에 동의한 앱뿐이다. 판정은 열 때마다 지금 가진 권한으로 한다(커널이 동의를 다시 읽어 넘긴다).
  * ⚠ 「항상 이 앱으로 열기」는 사람 × 호스트로 한 줄이다(`linkPreferenceKey`). 패턴은 앱의 판마다 바뀔 수 있어 열쇠로 삼지 않는다.
+ * ⚠ **링크가 아닌 드라이브 파일도 `opens` 의 `mediaTypes` 로 연다**(2026-11-06). 앱은 파일의 서명한 내려받기 주소를 받고, 기억의 열쇠는 사람 × 형식이다(`mediaPreferenceKey`).
  */
 export const LINK_MEDIA_TYPE = "application/vnd.os-playground.link+json";
 
@@ -235,9 +236,31 @@ export const matchesOpenPattern = (pattern: string, url: string): boolean =>
 };
 
 /** 매니페스트의 `opens` 한 줄. 열 수 있는 주소의 패턴과, 주소(`{ url }`)를 받아 화면을 세우는 도구다 */
-export const OpenRule = Schema.Struct({ urls: Schema.Array(Schema.String).check(Schema.isMinLength(1)), tool: Schema.String.check(Schema.isMinLength(1)) });
+export const OpenRule = Schema.Struct({
+    urls: Schema.optionalKey(Schema.Array(Schema.String).check(Schema.isMinLength(1))),
+    /** 열 수 있는 파일 형식(2026-11-06). `application/pdf` 처럼 정확히 적거나 `image/*` 처럼 종류 뒤에만 `*` 를 쓴다 */
+    mediaTypes: Schema.optionalKey(Schema.Array(Schema.String).check(Schema.isMinLength(1))),
+    tool: Schema.String.check(Schema.isMinLength(1)),
+});
 
 export type OpenRule = typeof OpenRule.Type;
+
+const MEDIA_PATTERN = /^([a-z0-9][a-z0-9.+-]*)\/(\*|[a-z0-9][a-z0-9.+-]*)$/;
+
+/** 매니페스트가 적어도 되는 형식의 패턴인가. 정확한 형식이나 `종류/*` 만 받고 `*` / `*` 은 받지 않는다 */
+export const validMediaPattern = (pattern: string): boolean => MEDIA_PATTERN.test(pattern);
+
+/** 파일의 형식이 패턴에 맞는가. 형식의 `;charset=…` 같은 덧붙임은 보지 않고 대소문자도 가리지 않는다 */
+export const matchesMediaPattern = (pattern: string, mediaType: string): boolean =>
+{
+    const rule = MEDIA_PATTERN.exec(pattern);
+    const actual = MEDIA_PATTERN.exec(plain(mediaType));
+
+    return rule !== null && actual !== null && rule[1] === actual[1] && (rule[2] === "*" || rule[2] === actual[2]);
+};
+
+/** 파일을 「항상 이 앱으로 열기」로 기억하는 열쇠. 형식 하나가 한 줄이다. 호스트는 `/` 를 담지 않아 링크의 열쇠와 겹치지 않는다 */
+export const mediaPreferenceKey = (mediaType: string): string => `type/${plain(mediaType)}`;
 
 /** 링크를 열 수 있는 앱 하나 */
 export interface LinkOpener
@@ -260,7 +283,16 @@ export interface OpeningApp
 export const linkOpenersFor = (apps: ReadonlyArray<OpeningApp>, url: string): ReadonlyArray<LinkOpener> =>
     apps.flatMap((app) =>
     {
-        const rule = app.permissions.includes("drive.open") ? app.opens?.find((each) => each.urls.some((pattern) => matchesOpenPattern(pattern, url))) : undefined;
+        const rule = app.permissions.includes("drive.open") ? app.opens?.find((each) => (each.urls ?? []).some((pattern) => matchesOpenPattern(pattern, url))) : undefined;
+
+        return rule === undefined ? [] : [{ appId: app.id, name: app.name, tool: rule.tool }];
+    });
+
+/** 파일 형식을 열 수 있는 앱. 설치한 차례이고, 앱마다 형식이 맞는 첫 `opens` 줄 하나다 */
+export const fileOpenersFor = (apps: ReadonlyArray<OpeningApp>, mediaType: string): ReadonlyArray<LinkOpener> =>
+    apps.flatMap((app) =>
+    {
+        const rule = app.permissions.includes("drive.open") ? app.opens?.find((each) => (each.mediaTypes ?? []).some((pattern) => matchesMediaPattern(pattern, mediaType))) : undefined;
 
         return rule === undefined ? [] : [{ appId: app.id, name: app.name, tool: rule.tool }];
     });
