@@ -12,6 +12,8 @@ export { fitsMemory, MEMORY_DIR, MEMORY_LIMIT, memoryNote, validMemoryPath } fro
 export { unreadCount } from "./inbox";
 export type { NewNotification, NoticeSource, Notification } from "./inbox";
 export type { Memory, MemoryActor, MemoryStore, MemoryVersion } from "./memory";
+export { CHANNEL_INDEX_TOKENS, clipIndex, composeMemory, frontmatterOf, indexWriter, isMemoryFile, isMemoryPath, MEMORY_FILE_BYTES, MEMORY_FOLDER, MEMORY_INDEX, MEMORY_INDEX_BYTES, MEMORY_INDEX_LINES, MEMORY_ROOT, memoryFileIssue, memoryGuide, memoryPlaces, resolveMemoryPath, toolPathOf } from "./memory-folder";
+export type { MemoryFileIssue, MemoryMeta, MemoryPlace, PlacedMemory, ResolvedMemoryPath } from "./memory-folder";
 export { bodyMediaType, bodySize, byteSize, canRead, canWrite, channelOfSpace, DRIVE_FILE_LIMIT, DRIVE_TEXT_LIMIT, fitsDrive, fitsText, readableSpaces, sameBody, sameScope, SpaceScope, validDrivePath } from "./drive";
 export type { DriveBody, DriveEntry, DriveFile, DriveFileMeta, DriveSpace, FileAuthor, FileVersion, InlineVersion, ReadableSpace } from "./drive";
 export { driveObjectKey, inlineSafe, isTextMedia, mediaTypeOf, memoryBytes, plainMediaType, SIGNED_URL_SECONDS, validMediaType, validObjectKey } from "./drive-bytes";
