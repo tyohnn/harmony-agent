@@ -257,7 +257,7 @@ export const firstReview = (input: { readonly read: BundleRead; readonly checks:
 {
     const added = input.published === undefined ? input.read.permissions : addedPermissions(input.read, input.published.permissions);
     const lines = [
-        input.published === undefined ? "첫 판이에요." : input.read.server.url === input.published.server.url ? "서버 주소는 그대로예요." : "서버 주소가 바뀌었어요.",
+        input.published === undefined ? "첫 버전이에요." : input.read.server.url === input.published.server.url ? "서버 주소는 그대로예요." : "서버 주소가 바뀌었어요.",
         added.length === 0 ? "새로 청하는 권한이 없어요." : `새로 청하는 권한: ${added.join(", ")}.`,
         `도구 ${input.toolCount}개 · 스킬 ${input.read.skills.length}개예요.`,
         checksPass(input.checks) ? "검사를 모두 지났어요. 테스트 케이스대로 써 보고 승인해도 좋아요." : "검사에 걸린 것이 있어요. 거절을 권해요.",

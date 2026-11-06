@@ -69,11 +69,11 @@ export function Playground({ params }: { readonly params: Promise<{ appId: strin
 
     return (
         <Card className="gap-4 px-4 py-4" data-slot="playground">
-            <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">고른 판을 이 조직에 설치하고, 창에서 새 대화를 열어요.</p>
+            <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">고른 버전을 이 조직에 설치하고, 창에서 새 대화를 열어요.</p>
             <Field>
-                <FieldLabel htmlFor="playground-version">판</FieldLabel>
+                <FieldLabel htmlFor="playground-version">버전</FieldLabel>
                 <NativeSelect id="playground-version" value={versionId} onChange={(event) => setVersionId(event.target.value)}>
-                    {bundle.versions.map((version) => <NativeSelectOption key={version.id} value={version.id}>판 {version.read.version}</NativeSelectOption>)}
+                    {bundle.versions.map((version) => <NativeSelectOption key={version.id} value={version.id}>버전 {version.read.version}</NativeSelectOption>)}
                 </NativeSelect>
             </Field>
             <Field>

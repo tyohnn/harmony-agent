@@ -15,7 +15,7 @@ import { read } from "@/lib/request";
 
 /**
  * 앱 하나의 대시보드(7d-2). 설치한 조직들의 집계: 핵심 수 넷(설치한 조직 · 7일 활성 조직 · 기간의 도구 호출 · 실패율) → 날마다의 도구 호출 →
- * 도구마다의 쓰임새 → 판마다의 설치.
+ * 도구마다의 쓰임새 → 버전별 설치.
  *
  * ⚠ **차트는 강조 하나다.** 성공은 회색(본문의 보조 글색), 실패는 위험 색이다. 이 차트의 일은 「실패가 언제 났나」라서 실패만 색을 갖는다
  *    (dataviz 의 emphasis). 두 색은 밝은 · 어두운 판 모두 카드 면에 3:1 을 넘는다. 색 말고도 범례 · 툴팁 · 표 보기로 읽힌다.
@@ -126,9 +126,9 @@ export function Dashboard({ params }: { readonly params: Promise<{ appId: string
                 ? null
                 : (
                     <Card className="gap-3 px-4 py-4">
-                        <h2 className="font-medium">판마다의 설치</h2>
-                        <Table aria-label="판마다의 설치">
-                            <TableHeader><TableRow><TableHead>판 번호</TableHead><TableHead>설치한 조직</TableHead></TableRow></TableHeader>
+                        <h2 className="font-medium">버전별 설치</h2>
+                        <Table aria-label="버전별 설치">
+                            <TableHeader><TableRow><TableHead>버전</TableHead><TableHead>설치한 조직</TableHead></TableRow></TableHeader>
                             <TableBody>
                                 {data.installs.byVersion.map((row) => <TableRow key={row.versionId}><TableCell><code>{row.versionId.slice(0, 8)}</code></TableCell><TableCell>{number(row.installs)}</TableCell></TableRow>)}
                             </TableBody>

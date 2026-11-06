@@ -15,7 +15,7 @@ import { json, read, send } from "@/lib/request";
 import { DevBundleView, SUBMISSION_STATUS, type VersionView } from "@/lib/store";
 
 /**
- * 콘솔 › 내 앱(7c-2). 묶음 ZIP 을 올리고, 판마다 써 보기(제 조직에 설치) · 내기 · 제출 보기를 한다. 게시된 묶음이면 스토어의 판을 적는다.
+ * 콘솔 › 내 앱(7c-2). 묶음 ZIP 을 올리고, 판마다 써 보기(제 조직에 설치) · 내기 · 제출 보기를 한다. 게시된 묶음이면 스토어에 게시됨을 적는다.
  *
  * ⚠ 같은 ZIP 을 다시 올리면 같은 판이다. 고쳤으면 `plugin.json` 의 판을 올려 새 ZIP 을 올린다.
  * ⚠ 검사에 걸린 ZIP 은 판이 서지 않고 고칠 곳이 모두 선다.
@@ -52,7 +52,7 @@ function Upload({ onUploaded }: { readonly onUploaded: () => void })
             {
                 const decoded = Schema.decodeUnknownOption(Uploaded)(body);
 
-                setNote(Option.isSome(decoded) ? `${decoded.value.version.read.appId} ${decoded.value.version.read.version} ${decoded.value.created ? "판을 올렸어요." : "판은 이미 있어요."}` : "올렸어요.");
+                setNote(Option.isSome(decoded) ? `${decoded.value.version.read.appId} ${decoded.value.version.read.version} ${decoded.value.created ? "버전을 올렸어요." : "이미 올린 버전이에요."}` : "올렸어요.");
                 onUploaded();
 
                 return;
@@ -96,10 +96,10 @@ function VersionRow({ version, published, onChanged }: { readonly version: Versi
 
     return (
         <li data-version={version.read.version} className="flex flex-wrap items-center gap-2 border-t py-2 text-[length:var(--ui-text-sm)] first:border-t-0">
-            <span className="font-medium">판 {version.read.version}</span>
+            <span className="font-medium">버전 {version.read.version}</span>
             <code className="text-[length:var(--ui-text-xs)] text-muted-foreground">{version.hash.slice(0, 8)}</code>
             {status === undefined ? null : <Badge variant={status.tone}>{status.label}</Badge>}
-            {published ? <Badge variant="secondary">스토어의 판</Badge> : null}
+            {published ? <Badge variant="secondary">스토어에 게시됨</Badge> : null}
             <span className="ml-auto flex gap-1">
                 <Button variant="ghost" size="sm" onClick={tryOut}>써 보기</Button>
                 {version.submission === undefined
@@ -136,7 +136,7 @@ export function DevApps()
                                         <code className="text-[length:var(--ui-text-xs)] text-muted-foreground">{row.bundle.appId}</code>
                                         {row.listing === undefined ? null : <a href={paths.storeApp(row.listing.slug)} target="_blank" rel="noreferrer" className="ml-auto text-[length:var(--ui-text-sm)] underline-offset-4 hover:underline">스토어에서 보기</a>}
                                     </span>
-                                    <ul aria-label="판">{row.versions.map((version) => <VersionRow key={version.id} version={version} published={row.listing?.versionId === version.id} onChanged={load} />)}</ul>
+                                    <ul aria-label="버전">{row.versions.map((version) => <VersionRow key={version.id} version={version} published={row.listing?.versionId === version.id} onChanged={load} />)}</ul>
                                 </Card>
                             </li>
                         ))}

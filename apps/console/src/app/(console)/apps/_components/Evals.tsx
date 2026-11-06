@@ -49,7 +49,7 @@ function RunResults({ run, cases }: { readonly run: EvalRunView; readonly cases:
     return (
         <Card className="gap-3 px-4 py-4" data-slot="eval-run">
             <span className="flex flex-wrap items-center gap-2">
-                <h3 className="font-medium">판 {run.versionLabel} · {time(run.startedAt)}</h3>
+                <h3 className="font-medium">버전 {run.versionLabel} · {time(run.startedAt)}</h3>
                 <Badge variant="outline">{RUNNER_LABEL[run.runner]}</Badge>
                 <span className="ml-auto text-[length:var(--ui-text-sm)]" data-slot="eval-summary">통과 {run.summary.passed} · 실패 {run.summary.failed}</span>
             </span>
@@ -149,13 +149,13 @@ export function Evals({ params }: { readonly params: Promise<{ appId: string }> 
                 <EvalCaseForm appId={appId} onAdded={load} />
             </section>
             <section aria-label="돌리기" className="flex flex-col gap-3">
-                <h2 className="font-medium">판에 돌리기</h2>
+                <h2 className="font-medium">버전 골라 돌리기</h2>
                 {data.runner === null
                     ? <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">이 환경에서는 평가를 돌릴 수 없어요.</p>
                     : (
                         <div className="flex flex-wrap items-center gap-2">
-                            <NativeSelect aria-label="판" value={versionId} onChange={(event) => setVersionId(event.target.value)}>
-                                {data.versions.map((version) => <NativeSelectOption key={version.id} value={version.id}>판 {version.version}</NativeSelectOption>)}
+                            <NativeSelect aria-label="버전" value={versionId} onChange={(event) => setVersionId(event.target.value)}>
+                                {data.versions.map((version) => <NativeSelectOption key={version.id} value={version.id}>버전 {version.version}</NativeSelectOption>)}
                             </NativeSelect>
                             <Button disabled={busy || versionId === "" || data.cases.length === 0} onClick={run}>{busy ? "도는 중" : "돌리기"}</Button>
                             <span className="text-[length:var(--ui-text-xs)] text-muted-foreground">{data.runner === "scripted" ? "모델 없이 불러야 할 도구만 불러요." : "케이스마다 모델이 답해요. 비용이 들어요."}</span>
@@ -170,7 +170,7 @@ export function Evals({ params }: { readonly params: Promise<{ appId: string }> 
                     <section aria-label="지난 실행" className="flex flex-col gap-2">
                         <h2 className="font-medium">지난 실행</h2>
                         <ul className="flex flex-col divide-y rounded-lg border text-[length:var(--ui-text-sm)]">
-                            {past.map((row) => <li key={row.id} className="flex items-center gap-3 px-4 py-2"><span>판 {row.versionLabel}</span><span className="text-muted-foreground">{time(row.startedAt)} · {RUNNER_LABEL[row.runner]}</span><span className="ml-auto">통과 {row.summary.passed} · 실패 {row.summary.failed}</span></li>)}
+                            {past.map((row) => <li key={row.id} className="flex items-center gap-3 px-4 py-2"><span>버전 {row.versionLabel}</span><span className="text-muted-foreground">{time(row.startedAt)} · {RUNNER_LABEL[row.runner]}</span><span className="ml-auto">통과 {row.summary.passed} · 실패 {row.summary.failed}</span></li>)}
                         </ul>
                     </section>
                 )}

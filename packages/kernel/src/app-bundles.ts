@@ -283,7 +283,7 @@ export const installOwnVersion = async (versionId: string, granted: ReadonlyArra
 
     if (publisher === undefined || version === undefined || bundle === undefined || bundle.publisherId !== publisher.id)
     {
-        return { ok: false, status: 404, reason: "판을 찾지 못했어요." };
+        return { ok: false, status: 404, reason: "버전을 찾지 못했어요." };
     }
 
     const existing = await config.store.getAppInstallation(config.tenantId, bundle.appId);

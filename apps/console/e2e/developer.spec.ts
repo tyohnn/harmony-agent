@@ -70,7 +70,7 @@ test("개발자가 콘솔에서 묶음을 올려 내고, 심사자가 승인해 
     await page.goto("/apps");
     await page.getByLabel("묶음 ZIP").setInputFiles({ name: `${appId}.zip`, mimeType: "application/zip", buffer: bundle(appId, url) });
     await page.getByRole("button", { name: "올리기" }).click();
-    await expect(page.getByRole("status").filter({ hasText: "판을 올렸어요." })).toBeVisible();
+    await expect(page.getByRole("status").filter({ hasText: "버전을 올렸어요." })).toBeVisible();
     await page.screenshot({ path: test.info().outputPath("console-apps.png") });
 
     const app = page.locator(`[data-bundle="${appId}"]`);
@@ -88,12 +88,12 @@ test("개발자가 콘솔에서 묶음을 올려 내고, 심사자가 승인해 
         }
     }
 
-    await page.getByLabel("릴리스 노트").fill("첫 판이에요.");
+    await page.getByLabel("릴리스 노트").fill("첫 버전이에요.");
     await page.getByLabel("리뷰 계정 (선택)").fill("review@example.com / 시험용");
     await page.getByRole("button", { name: "내기" }).click();
 
     await expect(page.locator('[data-slot="submission-status"]')).toHaveText("심사 대기");
-    await expect(page.getByRole("list", { name: "심사 기록" }).locator('[data-event="agent-note"]')).toContainText("첫 판이에요.");
+    await expect(page.getByRole("list", { name: "심사 기록" }).locator('[data-event="agent-note"]')).toContainText("첫 버전이에요.");
     await expect(page.locator('[data-slot="review-account"]')).toHaveText("review@example.com / 시험용");
 
     const submission = page.url();
@@ -206,7 +206,7 @@ test("검사에 걸린 묶음은 판이 서지 않고 고칠 곳을 모두 보�
 
     await expect(issues).toContainText("mcp.json 파일이 없어요.");
     await expect(issues).toContainText("훅은 올릴 수 없어요.");
-    await expect(issues).toContainText("1.2.3 모양의 판을 적어 주세요.");
+    await expect(issues).toContainText("1.2.3 모양의 버전을 적어 주세요.");
 });
 
 test("개발자가 본보기 앱의 주소로 커넥터를 등록해 도메인을 확인하면, 창의 스토어에서 조직에 설치해 설치한 앱에 선다", async ({ page }) =>
