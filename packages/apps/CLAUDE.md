@@ -15,7 +15,7 @@
 | `tools.ts` | 클로드 코드의 도구 이름(`mcp__<앱>__<도구>`)과 그 앱 |
 | `webhooks.ts` | 장부의 사건을 번호와 종류만 실은 앱 웹훅으로 옮긴다 |
 | `conversation.ts` | 읽기 API 가 돌려주는 범위. 앱의 권한이 정한다 |
-| `widget.ts` · `bridge.ts` | 화면 틀 고르기(MCP Apps · ChatGPT), CSP(창과 화면 출처는 열지 않는 `CspGuard`), 화면의 설명 · 도는 동안의 글, 화면과 호스트 사이 다리의 메시지(파일 · 모달 · 목록 · 진행 · 취소 · `tool-input-partial` · `tool-cancelled` 까지) |
+| `widget.ts` · `bridge.ts` | 화면 틀 고르기(MCP Apps · ChatGPT), CSP(창과 화면 출처는 열지 않는 `CspGuard`), 화면의 설명 · 도는 동안의 글, 화면과 호스트 사이 다리의 메시지(파일 · 모달 · 목록 · 진행 · 취소 · `tool-input-partial` · `tool-cancelled` 까지, ChatGPT 의 앱에서 열기 · 화면 안의 이동 · `openExternal` 의 되돌아올 곳). 옛 이름 `openai/visibility: "private"` 도 모델에게 숨긴다 |
 | `sandbox.ts` | 화면의 출처(7b-1): 이름 짓기(`ui.domain` · `openai/widgetDomain` 이나 `app--<앱 번호>`) · 출처의 틀 · Host 에서 이름 읽기, `ui.permissions` → `allow`, 테두리, 목록과 읽은 답의 `_meta` 합치기, 프록시에 보내는 리소스 알림 |
 | `catalog.ts` | 앱 서버의 목록 여러 쪽(`nextCursor`)과 리소스 틀이 주소에 맞는지 |
 | `files.ts` | ChatGPT 의 파일 칸(`openai/fileParams`)을 서버의 파일로 다시 채우는 규칙과, 쓰는 중인 넣은 값을 닫아 읽기(`recoverJson`) |
@@ -25,6 +25,8 @@
 | `credential.ts` | 자격 증명 금고의 한 줄(`AppCredential`: 주인 `holder` · 인가 서버의 사용자 `subject`)과 화면의 연결 상태(`connectionView`), 봉인의 문맥(`sealContext`, 주인마다), 주인의 열쇠(`org` · `team:` · `project:` · `person:`)와 줄을 보는 차례(`holderChain`: 주인 → 조직 공개) |
 | `oauth-identity.ts` | 사람의 줄을 맺을 때 `openid` 를 청할지(`withOpenId`)와 토큰 끝점이 준 ID 토큰의 `sub`(`idTokenSubject`, iss · aud · exp 를 견준다) |
 | `assertion.ts` | 채널의 신원 증서(RFC 7523 JWT bearer)의 칸(`assertionClaims`: 채널의 신원 · 부른 배포 · 구성원의 `sub` · 맺지 않은 사람의 수)과 구성원의 지문(`audienceMark`), 토큰 끝점에 보낼 본문 |
+| `openai-tools.ts` | ChatGPT 의 도구 칸: 도구의 `securitySchemes`(`securitySchemesOf` · `toolAccess`: 열림 · 연결부터 · 단계 올리기) · 오류 결과의 `mcp/www_authenticate`(`resultChallenge`) · 화면 번호(`withWidgetSession`) · 연결한 계정(`profileToolOf` · `readProfile`) · 호출의 힌트(`callHints` · `userLocationOf`, 좌표 없이 시간대와 나라만) |
+| `external-link.ts` | 화면이 여는 바깥 링크(`externalLink`): `openai/widgetCSP.redirect_domains` 에 든 곳만 바로 열고 `redirectUrl` 을 붙인다. 그 밖은 사람에게 묻는다 |
 | `installation.ts` | 조직이 설치한 앱 한 줄(`AppInstallation`, 장부의 표)과 장부로 옮기기 전의 파일(`{ apps: [...] }`)을 읽는 규칙(`legacyAppsOf`) |
 
 - ⚠ 구독 · 자격 증명 · 설치한 앱의 모양은 여기서 정하고 장부의 포트(`@os-playground/agents` 의 `Store`)가 그 모양을 둔다. 의존은 `agents` → `apps` 한 방향이다.
@@ -37,4 +39,6 @@
   (`docs/decisions/2026-11-05-앱이-배포를-깨우는-길은-MCP-Events-의-웹훅-하나다.md`). 다시 깨우기의 메모도 같다.
 - ⚠ 앱의 자격 증명은 대화가 열린 자리(청중)의 것이다. 증서에는 이름 · 이메일을 싣지 않고 상대가 준 사용자 번호만 싣는다
   (`docs/decisions/2026-11-05-앱의-자격-증명은-청중을-따르고-에이전트는-로그인-대신-신원을-제시한다.md`).
+- ⚠ 호출의 힌트(`openai/subject` · `openai/session` · `openai/organization` · `openai/userLocation`)는 판정에 쓰지 않는다. `securitySchemes` 도 고르기일 뿐이고
+  앱 서버가 부를 때마다 토큰을 확인한다(`docs/decisions/2026-11-06-ChatGPT-확장의-칸은-표준을-먼저-읽고-힌트는-판정에-쓰지-않는다.md`).
 - ⚠ 새 API 를 앱에게 열면 `consent.ts` 의 `APP_APIS` 와 그 API 를 허용하는 권한을 먼저 적는다. 표에 없는 API 는 동의 없이 부를 수 없어야 한다.

@@ -763,6 +763,42 @@ REST 를 흉내 낸 `fetch` 로만 쟀습니다. 문서는 2026-11-05 에 읽었
 | 에이전트는 공유받은 공간을 거쳐 그 파일을 읽고, 대화를 보는 사람이 그 공간을 보지 못하면 꺼내지 않는다. 비공개 프로젝트의 대화는 비공개 팀의 파일을 고치지 못하고, 공개 프로젝트의 대화는 고친다 | 테스트(`packages/kernel/src/system-tools/drive-shares.test.ts`). 모델이 `shared.space` 를 보고 주인 공간의 번호로 부르는지는 실물로 확인하지 않았다(추측) |
 | 공유 대화 상자의 모양(공간 · 권한 고르기, 공유한 공간과 「거두기」)과 「공유받은 파일」의 자리 | 추측. 실물 앱에 드라이브가 없어 따라 만들 화면 사진이 없다 |
 
+## ChatGPT Apps SDK 와 견준 빈자리(2026-11-06)
+
+정본은 OpenAI 의 레퍼런스(`developers.openai.com/apps-sdk/reference`)이고, 2026-11-06 에 다시 읽었습니다. `build/auth` · `build/state-management` 도
+함께 읽었습니다. 근거가 **문서**인 줄은 그 문서에서 읽은 것이고, **e2e** · **테스트**는 이 저장소에서 잰 것이며, **추측**은 아직 확인하지 못한 것입니다.
+결정은 `docs/decisions/2026-11-06-ChatGPT-확장의-칸은-표준을-먼저-읽고-힌트는-판정에-쓰지-않는다.md` 에 적었습니다.
+
+| 무엇 | 본 것 | 근거 |
+|---|---|---|
+| `openai/visibility` | `"public"`(기본) · `"private"` 이고 옛 이름이다. 새 앱은 `ui.visibility` 를 쓰라고 한다 | 문서 |
+| `openai/widgetSessionId` | 호스트가 짓는 「마운트한 화면 하나의 번호」이고 내릴 때까지 같다. 도구 결과의 `_meta` 에 실려 화면에만 간다 | 문서 · e2e |
+| `mcp/www_authenticate` | 오류 결과의 `_meta` 에 RFC 7235 도전을 글 하나나 배열로 싣는다. `error` 와 `error_description` 을 함께 싣고, 문서의 예는 토큰이 없을 때도 `insufficient_scope` 를 쓴다. 메타데이터(`securitySchemes` · PRM)와 이 도전이 함께 있어야 ChatGPT 가 연결 화면을 띄운다 | 문서 |
+| `securitySchemes` | 도구마다 `noauth` · `oauth2`(범위)를 적는다. 둘 다 적으면 익명으로 시작하고 연결하면 더 한다. 적지 않으면 서버의 기본을 따른다. `_meta.securitySchemes` 는 옛 클라이언트를 위한 거울이다 | 문서 |
+| SDK 가 맨 위 `securitySchemes` 를 버린다 | `@modelcontextprotocol/client` 2.4.0 의 도구 틀이 `z.object` 라 모르는 칸을 걷는다. 그래서 `_meta` 의 거울을 읽는다 | 테스트(`chatgpt-tools.test.ts`) · SDK 소스 |
+| `openai/profile` | 꼭 `true` 여야 하고(글 · 수 · null 은 아니다) 읽기 전용이어야 한다. 답은 `id`(필수) · `name` · `email` · `nickname` 이고 `outputSchema` 를 적는다. 모델에게 숨기라는 말은 없다 | 문서 |
+| 호출의 힌트 | `openai/subject`(익명 사용자) · `openai/session`(익명 대화) · `openai/organization` · `openai/userLocation`(`city` · `region` · `country` · `timezone` · 좌표). 힌트이고 판정에 쓰지 말라고 한다 | 문서 |
+| 화면 상태의 모양 | `modelContent`(모델이 보는 글 · JSON) · `privateContent`(화면만) · `imageIds`(다음 차례에 모델이 받는 파일 번호). 번호는 올렸거나 골랐거나 도구가 주고받은 파일만 된다 | 문서 |
+| `openExternal` | `redirect_domains` 에 든 곳이면 `?redirectUrl=…` 를 붙이고 `redirectUrl: false` 면 붙이지 않는다. `ui.csp` 에는 그 칸이 없어 `openai/widgetCSP.redirect_domains` 에만 적는다. 붙이는 값이 무엇인지는 문서에 없다 | 문서 · 붙이는 값은 추측(대화의 주소) |
+| `setOpenInAppUrl` | 크게 볼 때의 바깥 대상을 바꾼다. 적지 않으면 iframe 의 지금 경로를 연다 | 문서 |
+| 화면 안의 이동 | 샌드박스가 iframe 의 이동 기록을 ChatGPT 의 화면에 비추고 앞뒤 단추를 맞춘다고만 적었다. 메시지의 이름은 없다 | 문서 |
+| MCP Apps 명세에 해당하는 칸 | 초안에 주소 이동 · 앱에서 열기 · 되돌아올 곳의 메시지가 없다. `ui/open-link` 의 칸은 `url` 하나다. `ui.csp` 에도 되돌아올 곳은 없다 | 문서(`ext-apps` 의 `specification/draft/apps.mdx`) |
+| iframe 의 `pushState` 와 뒤로 가기 | 프록시가 `document.write` 로 넣은 문서에서 `pushState` 한 뒤 `history.go(-1)` 하면 같은 문서 안의 이동이 아니라 첫 항목을 다시 연다. 첫 항목을 `replaceState` 로 고쳐도 `about:blank` 대신 프록시 주소를 다시 열 뿐이다. 그래서 흉내가 기록을 들고 창이 제 기록에 비춘다. 창의 `history.back()` 과 머리의 「뒤로」가 화면을 되돌린다 | Chromium 에서 직접 잰 것 · e2e |
+| `noopener` 로 연 새 탭 | Playwright 가 `popup` 으로 받는다. 화면 안의 누름이 부모 창까지 사용자 활성화를 건네 새 탭이 막히지 않는다 | e2e(Chromium) |
+
+### 하지 않은 것
+
+| 무엇 | 까닭 |
+|---|---|
+| 모델이 부른 도구에 힌트(`openai/subject` 등) 싣기 | 클로드 코드가 앱 서버를 바로 부르고 SDK 의 `mcpServers` 에는 `_meta` 를 더할 자리가 없다. `openai/locale` 과 같은 사정이다 |
+| 모델이 부른 도구의 결과에 실린 도전 | 커널은 `tool_use_result` 의 `_meta` 에서 읽어 금고에 적는다. 클로드 코드가 오류 결과의 `_meta` 를 남기는지는 녹취로 재지 않았다(추측) |
+| 도구 결과의 도전으로 열린 연결의 단계 올리기를 사람 없이 하기 | 7b-2 처럼 「다시 연결」로 두고 사람이 맺는다. 화면 안에서는 연결하지 않고 맺는 자리로 가는 길만 세운다 |
+| `uploadFile({ library })` · `selectFiles` 의 보관함 | 보관함이 세션의 첨부라 그대로 둔다 |
+| `sendFollowUpMessage({ scrollToBottom })` | 대화는 늘 끝으로 내려간다 |
+| `safeArea` | 데스크톱이라 0 그대로다 |
+| 결제(Instant Checkout) · `ui/download-file` | 레퍼런스 밖이거나 이번 범위 밖이다 |
+| 실물 녹취 | 모델은 부르지 않았다. 화면 길은 e2e 가, 모델 길(`disallowedTools` · 도전)은 커널 테스트가 잰다 |
+
 ## 더 받아야 할 화면 사진
 
 - 권한 방식 메뉴(「자동」을 눌렀을 때)
