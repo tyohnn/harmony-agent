@@ -12,9 +12,11 @@ import { asPerson } from "../../_lib/kernel";
 
 /**
  * 파일 하나의 공유(`?space=<주인 공간>&path=`). `GET` 은 공유 화면(공유할 수 있는지 · 지금 공유 · 고를 수 있는 공간), `PUT` 은 공유하거나 권한을
- * 바꾸고(`{ target, access }`), `DELETE ?…&target=` 는 공유를 거둔다.
+ * 바꾸고(`{ target, access }`), `DELETE ?…&share=<공유의 번호>`(또는 `&target=<공유받은 공간>`)는 공유를 거둔다.
  *
  * ⚠ 공유는 사람만 한다. 창의 사람의 자격으로만 부르고, 판정은 커널의 공유 창구(도메인의 `shareVerdict`)가 한다. 주인 공간에 쓸 수 없으면 403 이다.
+ * ⚠ 파일을 관리하는 사람에게는 자기가 볼 수 없는 대상 공간의 공유도 싣되 공간과 이름은 `null` 로 둔다(2026-11-06). 비공개 공간의 이름이 새지 않게
+ *    하려는 것이고, 거둘 때는 공유의 번호로 가리킨다.
  * ⚠ 그 파일을 읽지 못하는 사람에게는 파일이 없는 것으로 답한다(404). 볼 수 없는 공간에 공유하려 해도 그 공간이 없는 것으로 답한다(404).
  */
 const Body = Schema.Struct({ target: Schema.String, access: ShareAccess });
@@ -46,7 +48,14 @@ export const GET = asPerson(async (request, _context: unknown, kernel): Promise<
         ? MISSING()
         : Response.json({
             canShare: view.canShare,
-            shares: view.shares.map((share) => ({ space: spaceParam(share.target), name: share.name, access: share.access, by: names.users[share.sharedBy] ?? "사람", updatedAt: share.updatedAt })),
+            shares: view.shares.map((share) => ({
+                id: share.id,
+                space: share.visible ? spaceParam(share.target) : null,
+                name: share.visible ? share.name : null,
+                access: share.access,
+                by: names.users[share.sharedBy] ?? "사람",
+                updatedAt: share.updatedAt,
+            })),
             targets: view.targets.map((target) => ({ space: spaceParam(target.scope), name: target.name })),
         });
 });
@@ -94,7 +103,9 @@ export const DELETE = asPerson(async (request, _context: unknown, kernel): Promi
 {
     const space = spaceOf(request);
     const path = pathOf(request);
-    const target = parseSpace(new URL(request.url).searchParams.get("target"));
+    const params = new URL(request.url).searchParams;
+    const share = params.get("share");
+    const target = share === null || share === "" ? parseSpace(params.get("target")) : { share };
 
     if (space === undefined || target === undefined)
     {

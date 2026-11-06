@@ -107,10 +107,13 @@ export const uploadFile = async (space: SpaceScope, path: string, file: Blob, ba
     return sent.status === 409 ? { kind: "conflict" } : { kind: "failed", error: sent.error };
 };
 
-/** 파일 하나의 공유 화면. 공유할 수 있는지, 지금 공유(공유받은 공간 · 권한), 고를 수 있는 공간이다 */
+/**
+ * 파일 하나의 공유 화면. 공유할 수 있는지, 지금 공유(번호 · 공유받은 공간 · 권한), 고를 수 있는 공간이다. 보는 사람이 볼 수 없는 대상 공간이면
+ * 공간과 이름이 `null` 이다.
+ */
 export const ShareView = Schema.Struct({
     canShare: Schema.Boolean,
-    shares: Schema.Array(Schema.Struct({ space: Schema.String, name: Schema.String, access: ShareAccess, by: Schema.String, updatedAt: Schema.String })),
+    shares: Schema.Array(Schema.Struct({ id: Schema.String, space: Schema.NullOr(Schema.String), name: Schema.NullOr(Schema.String), access: ShareAccess, by: Schema.String, updatedAt: Schema.String })),
     targets: Schema.Array(Schema.Struct({ space: Schema.String, name: Schema.String })),
 });
 
@@ -130,10 +133,10 @@ export const shareFile = async (space: SpaceScope, path: string, target: SpaceSc
 
 const Removed = Schema.Struct({ kind: Schema.Literal("removed") });
 
-/** 그 공간에 건 공유를 거둔다. 실패하면 창구가 적은 까닭을 돌려준다 */
-export const unshareFile = async (space: SpaceScope, path: string, target: SpaceScope): Promise<string | null> =>
+/** 공유 하나를 그 번호로 거둔다. 볼 수 없는 대상 공간의 공유도 같다. 실패하면 창구가 적은 까닭을 돌려준다 */
+export const unshareFile = async (space: SpaceScope, path: string, share: string): Promise<string | null> =>
 {
-    const sent = await send(Removed, paths.driveSharesApi(space, path, target), { method: "DELETE" });
+    const sent = await send(Removed, paths.driveSharesApi(space, path, share), { method: "DELETE" });
 
     return sent.ok ? null : sent.error;
 };

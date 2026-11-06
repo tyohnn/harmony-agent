@@ -18,8 +18,11 @@ import { parseSpace } from "@/lib/drive";
  * ⚠ 단추는 그 파일이 있는 공간에 쓸 수 있는 사람에게만 선다(공유 화면의 `canShare`). 공유받은 공간에서 연 파일에는 부르는 쪽이 이 단추를 두지 않는다.
  *    공유받은 공간은 다시 공유하지 못하기 때문이다.
  * ⚠ 이미 공유한 공간을 다시 고르면 줄이 더해지지 않고 권한만 바뀐다.
+ * ⚠ 자기가 볼 수 없게 된 대상 공간의 공유도 「볼 수 없는 공간」으로 서고 거둘 수 있다(2026-11-06). 그 공간의 이름은 창구가 싣지 않는다.
  */
 const ACCESS_LABEL: Readonly<Record<ShareAccess, string>> = { view: "보기", edit: "고치기" };
+
+const HIDDEN_SPACE = "볼 수 없는 공간";
 
 export function ShareDialog({ space, path }: { readonly space: SpaceScope; readonly path: string })
 {
@@ -83,22 +86,14 @@ export function ShareDialog({ space, path }: { readonly space: SpaceScope; reado
                         {view.shares.length === 0
                             ? <li className="text-[length:var(--ui-text-sm)] text-muted-foreground">아직 공유한 공간이 없어요.</li>
                             : view.shares.map((share) => (
-                                <li key={share.space} className="flex items-center gap-2">
-                                    <span className="min-w-0 flex-1 truncate">{share.name}</span>
+                                <li key={share.id} className="flex items-center gap-2">
+                                    <span className={share.name === null ? "min-w-0 flex-1 truncate text-muted-foreground" : "min-w-0 flex-1 truncate"}>{share.name ?? HIDDEN_SPACE}</span>
                                     <Badge variant="outline">{ACCESS_LABEL[share.access]}</Badge>
                                     <Button
                                         variant="ghost"
                                         size="sm"
-                                        aria-label={`${share.name} 공유 거두기`}
-                                        onClick={() =>
-                                        {
-                                            const scope = parseSpace(share.space);
-
-                                            if (scope !== undefined)
-                                            {
-                                                void act(unshareFile(space, path, scope));
-                                            }
-                                        }}
+                                        aria-label={`${share.name ?? HIDDEN_SPACE} 공유 거두기`}
+                                        onClick={() => void act(unshareFile(space, path, share.id))}
                                     >
                                         거두기
                                     </Button>
