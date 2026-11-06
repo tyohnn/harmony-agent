@@ -14,7 +14,7 @@ import { appLogos } from "./app-logos";
 import { bearerFor } from "./app-auth/credentials";
 import { getApp, installApp, uninstallApp } from "./apps";
 import { kernelEnv, kernelFor, LOCAL_OWNER, LOCAL_TENANT, type KernelConfig } from "./config";
-import { installConnector, platformClientSecret, saveAppKey, storeConnector, storeConnectors } from "./connector-installs";
+import { installConnector, platformClientSecret, renameConnection, saveAppKey, storeConnector, storeConnectors } from "./connector-installs";
 import { challengeToken, ensureCatalog, registerConnector, savePublisherProfile, verifyConnector } from "./connectors";
 
 /**
@@ -268,6 +268,115 @@ describe("커넥터를 조직에 설치하기", () =>
         {
             await uninstallApp(id, config);
         }
+    });
+});
+
+describe("같은 커넥터를 여러 계정으로 연결하기", () =>
+{
+    const owner = (): KernelConfig => kernelFor(LOCAL_TENANT.id, LOCAL_OWNER, kernelEnv({ PATH: process.env.PATH, KERNEL_MODE: "replay" }, root));
+
+    it("같은 커넥터를 연결 이름을 달아 한 조직에 두 번 설치하면 둘째는 <슬러그>-<무작위 4자> 의 앱 번호로 따로 서고, 앱 이름에 연결 이름이 붙는다", async () =>
+    {
+        const config = await withProfile(person("나"));
+        const slug = `m-${tag()}`;
+
+        await registerConnector({ url: `${base}/mcp?m=${slug}`, name: "카드", slug }, config);
+
+        expect(await installConnector(slug, {}, config)).toEqual({ ok: true, appId: slug });
+
+        const second = await installConnector(slug, { label: "베타 조직" }, config);
+        const appId = second.ok ? second.appId : "";
+
+        expect(appId).toMatch(new RegExp(`^${slug}-[a-z0-9]{4}$`));
+        expect(await getApp(appId, config)).toMatchObject({ id: appId, name: "카드 · 베타 조직", server: { url: `${base}/mcp?m=${slug}` } });
+        expect((await config.store.getAppInstallation(config.tenantId, appId))?.source).toMatchObject({ kind: "connector", label: "베타 조직" });
+        expect(await getApp(slug, config)).toMatchObject({ id: slug, name: "카드" });
+        await uninstallApp(slug, config);
+        await uninstallApp(appId, config);
+    });
+
+    it("연결 이름을 비우면 지금처럼 슬러그가 앱 번호이고, 다시 설치하면 그 연결을 고친다", async () =>
+    {
+        const config = await withProfile(person("나"));
+        const slug = `n-${tag()}`;
+
+        await registerConnector({ url: `${base}/mcp?n=${slug}`, name: "카드", slug }, config);
+        await installConnector(slug, {}, config);
+
+        expect(await installConnector(slug, {}, config)).toEqual({ ok: true, appId: slug });
+        expect((await config.store.listAppInstallations(config.tenantId)).filter((row) => row.manifest.id.startsWith(slug))).toHaveLength(1);
+        await uninstallApp(slug, config);
+    });
+
+    it("같은 연결 이름으로 다시 설치하면 409 로, 40자를 넘는 연결 이름은 400 으로 거절한다", async () =>
+    {
+        const config = await withProfile(person("나"));
+        const slug = `o-${tag()}`;
+
+        await registerConnector({ url: `${base}/mcp?o=${slug}`, name: "카드", slug }, config);
+        await installConnector(slug, { label: "회사" }, config);
+
+        expect(await installConnector(slug, { label: " 회사 " }, config)).toMatchObject({ ok: false, status: 409 });
+        expect(await installConnector(slug, { label: "가".repeat(41) }, config)).toMatchObject({ ok: false, status: 400 });
+        await uninstallApp(slug, config);
+    });
+
+    it("두 연결의 키는 금고에 따로 봉인되고, 하나를 지워도 다른 하나는 남는다", async () =>
+    {
+        const config = owner();
+
+        await ensureCatalog(config);
+        await installConnector("linear", {}, config);
+
+        const second = await installConnector("linear", { label: "개인" }, config);
+        const appId = second.ok ? second.appId : "";
+
+        expect(await saveAppKey("linear", "lin_company", config)).toEqual({ ok: true });
+        expect(await saveAppKey(appId, "lin_personal", config)).toEqual({ ok: true });
+
+        const [company, personal] = await Promise.all([getApp("linear", config), getApp(appId, config)]);
+
+        expect(company === undefined ? undefined : await bearerFor(company, config)).toEqual({ kind: "token", token: "lin_company" });
+        expect(personal === undefined ? undefined : await bearerFor(personal, config)).toEqual({ kind: "token", token: "lin_personal" });
+
+        await uninstallApp("linear", config);
+
+        const left = await getApp(appId, config);
+
+        expect(left === undefined ? undefined : await bearerFor(left, config)).toEqual({ kind: "token", token: "lin_personal" });
+        await uninstallApp(appId, config);
+    });
+
+    it("스토어의 커넥터는 그 커넥터에서 온 연결을 설치한 차례로 모두 보인다", async () =>
+    {
+        const config = await withProfile(person("나"));
+        const slug = `q-${tag()}`;
+
+        await registerConnector({ url: `${base}/mcp?q=${slug}`, name: "카드", slug }, config);
+        await installConnector(slug, {}, config, new Date("2026-11-06T00:00:00.000Z"));
+
+        const second = await installConnector(slug, { label: "베타" }, config, new Date("2026-11-06T00:01:00.000Z"));
+        const appId = second.ok ? second.appId : "";
+
+        expect(await storeConnector(slug, config)).toMatchObject({ installed: true, connections: [{ appId: slug }, { appId, label: "베타" }] });
+        await uninstallApp(slug, config);
+        await uninstallApp(appId, config);
+    });
+
+    it("연결 이름을 고치면 앱 이름과 출처의 이름이 바뀌고 앱 번호는 그대로다", async () =>
+    {
+        const config = await withProfile(person("나"));
+        const slug = `r-${tag()}`;
+
+        await registerConnector({ url: `${base}/mcp?r=${slug}`, name: "카드", slug }, config);
+        await installConnector(slug, {}, config);
+
+        expect(await renameConnection(slug, "회사", config)).toEqual({ ok: true });
+        expect(await getApp(slug, config)).toMatchObject({ id: slug, name: "카드 · 회사" });
+        expect((await config.store.getAppInstallation(config.tenantId, slug))?.source).toMatchObject({ label: "회사" });
+        expect(await renameConnection(slug, "", config)).toMatchObject({ ok: false, status: 400 });
+        expect(await renameConnection(`none-${tag()}`, "회사", config)).toMatchObject({ ok: false, status: 404 });
+        await uninstallApp(slug, config);
     });
 });
 

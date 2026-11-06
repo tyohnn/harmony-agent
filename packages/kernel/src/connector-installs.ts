@@ -1,14 +1,19 @@
 import {
     canonicalResource,
     challengeUrl,
+    connectionAppName,
+    connectionsOf,
     connectorManifest,
     connectMethods,
     fillUrl,
+    newConnectionId,
     ORG_HOLDER,
     ownsConnector,
     platformSecretEnv,
+    readConnectionLabel,
     sealContext,
     validHolder,
+    type Connection,
     type Connector,
     type CredentialHolder,
     type ConnectorScan,
@@ -35,18 +40,22 @@ export interface StoreConnector
     readonly connector: Connector;
     readonly scan?: ConnectorScan;
     readonly installed: boolean;
+    /** 이 조직에 그 커넥터로 설치한 연결들. 설치한 차례다 */
+    readonly connections: ReadonlyArray<Connection>;
     readonly mine: boolean;
     readonly methods: ReadonlyArray<"oauth" | "api_key">;
 }
 
 const storeRow = async (connector: Connector, config: KernelConfig, publisher: Publisher | undefined): Promise<StoreConnector> =>
 {
-    const [scan, installation] = await Promise.all([config.store.latestConnectorScan(connector.id), config.store.getAppInstallation(config.tenantId, connector.slug)]);
+    const [scan, installations] = await Promise.all([config.store.latestConnectorScan(connector.id), config.store.listAppInstallations(config.tenantId)]);
+    const connections = connectionsOf(installations, connector.id);
 
     return {
         connector,
         ...(scan === undefined ? {} : { scan }),
-        installed: installation?.source?.kind === "connector" && installation.source.connectorId === connector.id,
+        installed: connections.length > 0,
+        connections,
         mine: ownsConnector(connector, publisher?.id),
         methods: connectMethods(connector.auth),
     };
@@ -100,12 +109,23 @@ export type ConnectorInstall =
     | { readonly ok: true; readonly appId: string }
     | { readonly ok: false; readonly reason: string; readonly status: 400 | 404 | 409 };
 
+/** 설치할 때 받는 칸. `label` 을 주면 그 이름의 연결을 하나 더 세운다 */
+export interface ConnectorInstallInput
+{
+    readonly values?: Readonly<Record<string, string>>;
+    readonly granted?: ReadonlyArray<string>;
+    readonly label?: unknown;
+}
+
 /**
  * 커넥터를 이 조직에 스킬 없는 앱으로 설치한다. 주소 틀이면 사람이 채운 값으로 설치 주소를 짓고, 커넥터로 지은 매니페스트를 동의와 함께 설치한다.
  *
- * ⚠ 같은 번호의 사설 앱이 있으면 덮지 않고 409 다. 사람이 먼저 지워야 한다(다른 서버의 앱을 모르고 바꾸지 않게 한다).
+ * ⚠ 연결 이름(`label`)이 없으면 앱 번호는 슬러그이고, 그 커넥터의 첫 연결을 세우거나 고친다. 같은 번호의 다른 앱이 있으면 덮지 않고 409 다.
+ *    사람이 먼저 지워야 한다(다른 서버의 앱을 모르고 바꾸지 않게 한다).
+ * ⚠ 연결 이름이 있으면 연결을 하나 더 세운다(2026-11-06). 슬러그가 비어 있으면 슬러그를, 아니면 `<슬러그>-<무작위 4자>` 를 앱 번호로 쓴다
+ *    (`newConnectionId`). 같은 커넥터에 같은 이름의 연결이 있으면 409 다. 앱 번호에는 뜻을 싣지 않고, 이름은 앱 이름과 출처에만 둔다.
  */
-export const installConnector = async (slug: string, input: { readonly values?: Readonly<Record<string, string>>; readonly granted?: ReadonlyArray<string> }, config: KernelConfig, now: Date = new Date()): Promise<ConnectorInstall> =>
+export const installConnector = async (slug: string, input: ConnectorInstallInput, config: KernelConfig, now: Date = new Date(), draw?: () => string): Promise<ConnectorInstall> =>
 {
     const row = await storeConnector(slug, config);
 
@@ -121,18 +141,86 @@ export const installConnector = async (slug: string, input: { readonly values?: 
         return { ok: false, reason: filled.reason === "missing" ? `${row.connector.variables?.find((variable) => variable.name === filled.variable)?.label ?? filled.variable ?? "칸"}을 채워 주세요.` : "채운 값으로 주소를 지을 수 없어요.", status: 400 };
     }
 
-    const existing = await config.store.getAppInstallation(config.tenantId, row.connector.slug);
+    const target = await connectionTarget(row.connector, input.label, config, draw);
 
-    if (existing !== undefined && (existing.source?.kind !== "connector" || existing.source.connectorId !== row.connector.id))
+    if (!target.ok)
     {
-        return { ok: false, reason: `이미 같은 번호(${row.connector.slug})의 앱이 설치되어 있어요. 그 앱을 지운 뒤 설치해 주세요.`, status: 409 };
+        return target;
     }
 
-    const manifest = connectorManifest(row.connector, filled.url, row.scan);
+    const manifest = { ...connectorManifest(row.connector, filled.url, row.scan), id: target.appId, name: connectionAppName(row.connector.name, target.label) };
     const values = Object.fromEntries(Object.entries(input.values ?? {}).filter(([, value]) => value.trim() !== ""));
-    const installed = await installWithConsent(manifest, input.granted ?? manifest.permissions, config, now, { kind: "connector", connectorId: row.connector.id, ...(Object.keys(values).length === 0 ? {} : { values }) });
+    const source = { kind: "connector" as const, connectorId: row.connector.id, ...(Object.keys(values).length === 0 ? {} : { values }), ...(target.label === undefined ? {} : { label: target.label }) };
+    const installed = await installWithConsent(manifest, input.granted ?? manifest.permissions, config, now, source);
 
     return installed.ok ? { ok: true, appId: manifest.id } : { ok: false, reason: installed.reason, status: 400 };
+};
+
+type Target = { readonly ok: true; readonly appId: string; readonly label?: string } | { readonly ok: false; readonly reason: string; readonly status: 400 | 409 };
+
+/** 설치할 앱 번호와 연결 이름. 연결 이름이 없으면 슬러그의 첫 연결이다 */
+const connectionTarget = async (connector: Connector, rawLabel: unknown, config: KernelConfig, draw?: () => string): Promise<Target> =>
+{
+    const installations = await config.store.listAppInstallations(config.tenantId);
+    const taken = new Set(installations.map((row) => row.manifest.id));
+    const atSlug = installations.find((row) => row.manifest.id === connector.slug);
+    const fromConnector = atSlug?.source?.kind === "connector" && atSlug.source.connectorId === connector.id;
+
+    if (rawLabel === undefined)
+    {
+        if (atSlug !== undefined && !fromConnector)
+        {
+            return { ok: false, reason: `이미 같은 번호(${connector.slug})의 앱이 설치되어 있어요. 그 앱을 지운 뒤 설치해 주세요.`, status: 409 };
+        }
+
+        const label = atSlug?.source?.kind === "connector" ? atSlug.source.label : undefined;
+
+        return { ok: true, appId: connector.slug, ...(label === undefined ? {} : { label }) };
+    }
+
+    const read = readConnectionLabel(rawLabel);
+
+    if (!read.ok)
+    {
+        return { ok: false, reason: read.reason, status: 400 };
+    }
+
+    if (connectionsOf(installations, connector.id).some((connection) => connection.label === read.label))
+    {
+        return { ok: false, reason: `「${read.label}」 연결이 이미 있어요. 다른 이름을 적어 주세요.`, status: 409 };
+    }
+
+    return { ok: true, appId: taken.has(connector.slug) ? newConnectionId(connector.slug, taken, draw) : connector.slug, label: read.label };
+};
+
+export type RenameResult = { readonly ok: true } | { readonly ok: false; readonly reason: string; readonly status: 400 | 404 };
+
+/** 커넥터로 세운 연결의 이름을 고친다. 앱 이름과 출처의 이름이 바뀌고 앱 번호는 그대로다 */
+export const renameConnection = async (appId: string, rawLabel: unknown, config: KernelConfig, now: Date = new Date()): Promise<RenameResult> =>
+{
+    const installation = await config.store.getAppInstallation(config.tenantId, appId);
+    const source = installation?.source;
+    const connector = source?.kind === "connector" ? await config.store.getConnector(source.connectorId) : undefined;
+
+    if (installation === undefined || source?.kind !== "connector" || connector === undefined)
+    {
+        return { ok: false, reason: "커넥터로 설치한 앱을 찾지 못했어요.", status: 404 };
+    }
+
+    const read = readConnectionLabel(rawLabel);
+
+    if (!read.ok)
+    {
+        return { ok: false, reason: read.reason, status: 400 };
+    }
+
+    await config.store.saveAppInstallation(config.tenantId, {
+        manifest: { ...installation.manifest, name: connectionAppName(connector.name, read.label) },
+        source: { ...source, label: read.label },
+        now: now.toISOString(),
+    });
+
+    return { ok: true };
 };
 
 export type KeyResult = { readonly ok: true } | { readonly ok: false; readonly reason: string; readonly status: 400 | 403 | 404 | 503 };
