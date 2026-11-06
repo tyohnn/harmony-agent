@@ -11,6 +11,7 @@ import { strToU8, zipSync } from "fflate";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { uploadBundle } from "./app-bundles";
+import { appLogos, listingLogoFile } from "./app-logos";
 import { installListing, openTarget, publishSubmission, rescanListings, storeApp, storeApps } from "./app-listings";
 import { approveSubmission, rejectSubmission, reviewQueue, submissionView, submitVersion } from "./app-submissions";
 import { appToolList, callAppTool, getApp, uninstallApp } from "./apps";
@@ -73,8 +74,11 @@ const mcp = (): Server =>
     return app;
 };
 
+const LOGO = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><rect width="1" height="1" fill="#16a34a"/></svg>';
+
 const bundle = (appId: string, url: string, version: string, permissions: ReadonlyArray<string>): Uint8Array => zipSync({
-    "plugin.json": strToU8(JSON.stringify({ name: appId, version, extensions: { "os-playground": { displayName: "할 일 카드", permissions, privacyPolicyUrl: "https://example.com/privacy", supportEmail: "help@example.com" } } })),
+    "assets/logo.svg": strToU8(LOGO),
+    "plugin.json": strToU8(JSON.stringify({ name: appId, version, extensions: { "com.openai": { interface: { logo: "./assets/logo.svg" } }, "os-playground": { displayName: "할 일 카드", permissions, privacyPolicyUrl: "https://example.com/privacy", supportEmail: "help@example.com" } } })),
     "mcp.json": strToU8(JSON.stringify({ mcpServers: { todo: { type: "streamable-http", url } } })),
 });
 
@@ -349,6 +353,31 @@ describe("앱 열기 딥링크", () =>
         expect(await openTarget(dev.appId, "카드 보여 줘", customer)).toEqual({ kind: "installed", appId: dev.appId, name: "할 일 카드", prompt: "카드 보여 줘" });
         expect(await openTarget(dev.appId, undefined, customer)).toMatchObject({ prompt: "할 일 카드 앱으로 할 일을 도와줘" });
         expect(await openTarget("nobody-here", undefined, customer)).toEqual({ kind: "missing" });
+        await uninstallApp(dev.appId, customer);
+    });
+});
+
+describe("스토어 앱의 로고", () =>
+{
+    it("묶음의 로고는 판에 담겨 스토어의 앱과 그 목록으로 설치한 앱에 서고, 창구는 지금 판의 바이트를 낸다", async () =>
+    {
+        const dev = await developer(tenant);
+        const customer = person("고객", other);
+
+        await publishFirst(dev, ["conversation.read"]);
+
+        const row = await storeApp(dev.appId, customer);
+
+        expect(row?.logo).toEqual({ kind: "listing", slug: dev.appId, versionId: row?.listing.versionId });
+
+        const file = await listingLogoFile(dev.appId, customer);
+
+        expect(file?.contentType).toBe("image/svg+xml");
+        expect(Buffer.from(file?.bytes ?? new Uint8Array()).toString("utf8")).toBe(LOGO);
+        expect(await listingLogoFile(`none-${tag()}`, customer)).toBeUndefined();
+
+        await installListing(dev.appId, undefined, customer);
+        expect((await appLogos(customer))[dev.appId]).toEqual(row?.logo);
         await uninstallApp(dev.appId, customer);
     });
 });

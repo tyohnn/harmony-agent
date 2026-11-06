@@ -7,12 +7,14 @@ import { unzipSync } from "fflate";
 import {
     bundleIssueText,
     bundleManifest,
+    checkLogo,
     normalizePaths,
     readBundle,
     type AppBundle,
     type AppManifest,
     type AppVersion,
     type BundleIssue,
+    type BundleLogo,
 } from "@os-playground/apps";
 
 import { installWithConsent } from "./app-consent";
@@ -35,7 +37,12 @@ const ENTRY_LIMIT = 500;
 
 const TEXT = /\.(json|md|txt)$/i;
 
-export type UnzipResult = { readonly ok: true; readonly files: ReadonlyMap<string, string> } | { readonly ok: false; readonly reason: string };
+/** 그림 파일. 로고를 찾을 때만 바이트로 읽는다 */
+const IMAGE = /\.(png|jpe?g|webp|svg)$/i;
+
+export type UnzipResult =
+    | { readonly ok: true; readonly files: ReadonlyMap<string, string>; readonly images: ReadonlyMap<string, Uint8Array> }
+    | { readonly ok: false; readonly reason: string };
 
 /** ZIP 을 풀어 글 파일만 꺼낸다. 그림 같은 다른 파일은 이름만 빈 글로 둔다 */
 export const unzipBundle = (bytes: Uint8Array): UnzipResult =>
@@ -70,7 +77,35 @@ export const unzipBundle = (bytes: Uint8Array): UnzipResult =>
 
     const decoder = new TextDecoder("utf-8", { fatal: false });
 
-    return { ok: true, files: new Map(names.map((name) => [name, TEXT.test(name) ? decoder.decode(entries[name]) : ""])) };
+    return {
+        ok: true,
+        files: new Map(names.map((name) => [name, TEXT.test(name) ? decoder.decode(entries[name]) : ""])),
+        images: new Map(names.flatMap((name) => IMAGE.test(name) && entries[name] !== undefined ? [[name, entries[name]] as const] : [])),
+    };
+};
+
+/**
+ * 묶음이 가리키는 로고를 판에 담을 모양으로 읽는다. ZIP 이 폴더 하나로 감싸여 있으면 그 폴더 아래에서도 찾는다(`normalizePaths` 와 같다).
+ * 가리키지 않았으면 로고 없이 간다.
+ */
+const bundleLogo = (path: string | undefined, unzipped: Extract<UnzipResult, { ok: true }>): { readonly ok: true; readonly logo?: BundleLogo } | { readonly ok: false; readonly issue: string } =>
+{
+    if (path === undefined)
+    {
+        return { ok: true };
+    }
+
+    const top = unzipped.files.has("plugin.json") ? "" : [...unzipped.files.keys()].find((name) => /^[^/]+\/plugin\.json$/.test(name))?.replace(/plugin\.json$/, "") ?? "";
+    const bytes = unzipped.images.get(`${top}${path}`) ?? unzipped.images.get(path);
+
+    if (bytes === undefined)
+    {
+        return { ok: false, issue: `plugin.json 이 가리키는 로고(${path})를 찾지 못했어요.` };
+    }
+
+    const checked = checkLogo(bytes);
+
+    return checked.ok ? { ok: true, logo: { contentType: checked.contentType, base64: Buffer.from(bytes).toString("base64") } } : { ok: false, issue: checked.reason };
 };
 
 export type UploadResult =
@@ -103,6 +138,13 @@ export const uploadBundle = async (bytes: Uint8Array, config: KernelConfig, now:
         return { ok: false, status: 400, reason: "묶음에 고칠 곳이 있어요.", issues: read.issues.map((issue: BundleIssue) => bundleIssueText(issue)) };
     }
 
+    const logo = bundleLogo(read.bundle.logo, unzipped);
+
+    if (!logo.ok)
+    {
+        return { ok: false, status: 400, reason: "묶음에 고칠 곳이 있어요.", issues: [logo.issue] };
+    }
+
     const existing = await config.store.bundleByAppId(read.bundle.appId);
 
     if (existing !== undefined && existing.publisherId !== publisher.id)
@@ -127,6 +169,7 @@ export const uploadBundle = async (bytes: Uint8Array, config: KernelConfig, now:
         read: read.bundle,
         skillFiles,
         ...(connector === undefined ? {} : { connectorId: connector.id }),
+        ...(logo.logo === undefined ? {} : { logo: logo.logo }),
         now: now.toISOString(),
     });
 

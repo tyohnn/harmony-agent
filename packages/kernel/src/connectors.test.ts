@@ -270,7 +270,7 @@ describe("커넥터를 조직에 설치하기", () =>
 
         const logos = await appLogos(config);
 
-        expect(logos["linear"]).toBe("/connector-logos/linear.svg");
+        expect(logos["linear"]).toEqual({ kind: "file", path: "/connector-logos/linear.svg" });
         expect(logos[own]).toBeUndefined();
         expect(logos[slug]).toBeUndefined();
 

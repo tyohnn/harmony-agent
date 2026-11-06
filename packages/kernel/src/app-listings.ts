@@ -4,12 +4,14 @@ import {
     effectivePermissions,
     move,
     type AppListing,
+    type AppLogo,
     type AppManifest,
     type AppVersion,
     type BundleRead,
 } from "@os-playground/apps";
 
 import { versionManifest } from "./app-bundles";
+import { listingLogo } from "./app-logos";
 import { installWithConsent } from "./app-consent";
 import { isReviewer, toolsToApprove } from "./app-submissions";
 import { installApp } from "./apps";
@@ -115,6 +117,8 @@ export interface StoreApp
     readonly read: BundleRead;
     readonly publisherName: string;
     readonly installs: number;
+    /** 로고의 자리(`listingLogo`). 없으면 화면이 이름의 첫 글자로 그린다 */
+    readonly logo?: AppLogo;
     /** 이 조직이 설치했는가와 그 판. 새 판이 있으면 `outdated` 다 */
     readonly installed?: { readonly versionId: string; readonly outdated: boolean; readonly addedPermissions: ReadonlyArray<string> };
 }
@@ -134,12 +138,14 @@ const storeRow = async (listing: AppListing, config: KernelConfig): Promise<Stor
     }
 
     const mine = installation?.source?.kind === "listing" && installation.source.listingId === listing.id ? installation : undefined;
+    const logo = await listingLogo(listing, version, config);
 
     return {
         listing,
         read: version.read,
         publisherName: publisher?.displayName ?? "개발자",
         installs,
+        ...(logo === undefined ? {} : { logo }),
         ...(mine === undefined || mine.source?.kind !== "listing"
             ? {}
             : { installed: { versionId: mine.source.versionId, outdated: mine.source.versionId !== listing.versionId, addedPermissions: addedPermissions(version.read, mine.manifest.permissions) } }),

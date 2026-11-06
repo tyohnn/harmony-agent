@@ -77,6 +77,21 @@ describe("묶음 올리기", () =>
         expect(await uploadBundle(zip(`h-${tag()}`, { "hooks/hooks.json": "{}" }), await developer())).toEqual({ ok: false, status: 400, reason: "묶음에 고칠 곳이 있어요.", issues: ["훅은 올릴 수 없어요. hooks 를 빼 주세요."] });
     });
 
+    it("plugin.json 이 가리키는 로고는 판에 담고, 없거나 스크립트가 든 SVG 면 고칠 곳으로 돌려준다", async () =>
+    {
+        const config = await developer();
+        const withLogo = (appId: string, svg?: string): Uint8Array => zipSync({
+            [`${appId}/plugin.json`]: strToU8(JSON.stringify({ name: appId, version: "1.0.0", extensions: { "com.openai": { interface: { logo: "./assets/logo.svg" } }, "os-playground": { permissions: [], supportEmail: "help@example.com" } } })),
+            [`${appId}/mcp.json`]: strToU8(JSON.stringify({ mcpServers: { todo: { type: "streamable-http", url: `https://${appId}.example.com/mcp` } } })),
+            ...(svg === undefined ? {} : { [`${appId}/assets/logo.svg`]: strToU8(svg) }),
+        });
+        const good = await uploadBundle(withLogo(`l-${tag()}`, '<svg xmlns="http://www.w3.org/2000/svg"/>'), config);
+
+        expect(good.ok ? good.version.logo : undefined).toEqual({ contentType: "image/svg+xml", base64: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>').toString("base64") });
+        expect(await uploadBundle(withLogo(`m-${tag()}`), config)).toEqual({ ok: false, status: 400, reason: "묶음에 고칠 곳이 있어요.", issues: ["plugin.json 이 가리키는 로고(assets/logo.svg)를 찾지 못했어요."] });
+        expect(await uploadBundle(withLogo(`s-${tag()}`, '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'), config)).toMatchObject({ ok: false, status: 400, issues: ["로고 SVG 에 스크립트나 바깥 주소가 있어요. 그림만 남겨 주세요."] });
+    });
+
     it("올리면 묶음과 판이 서고, 같은 ZIP 을 다시 올리면 같은 판이며, 다른 개발자는 그 앱 번호로 올리지 못한다", async () =>
     {
         const config = await developer();
