@@ -6,7 +6,8 @@ import type { KernelConfig } from "./config";
 import { driveDownload, listSpace, writeDriveFile, type DriveCaller, type DriveWrite } from "./drive";
 import { sessionPlaces } from "./memory-context";
 import type { SpecDrive } from "./runner/spec";
-import type { DriveChange, DrivePull, DriveSaved } from "./runner/wire";
+import type { DriveChange, DrivePull, DriveSaved, FromRunner } from "./runner/wire";
+import type { RunContext } from "./run";
 import type { SeatPlaces } from "./seats";
 
 /**
@@ -231,4 +232,43 @@ export const seatDrive = async (sessionId: string, agent: { readonly id: string;
     };
 
     return { spec: { root: places.drive, manifest: places.manifest, limit: DRIVE_FILE_LIMIT, batch: SEAT_SYNC_LIMIT }, guide: driveGuide(places.drive, slots, agent.name), pull, save };
+};
+
+/**
+ * 드라이브 맞추기의 물음 하나에 답한다(`real.ts` 가 실행기의 말을 받아 부른다). 올린 것은 `drive.synced` 로 낸다. 판정이 실패하면 빈 답을 보내 실행기가 맞추기를 건너뛰게 한다
+ * (받을 것 없음 · 아무것도 적히지 않음). 맞춘 목록이 그대로라 다음 차례에 다시 한다.
+ */
+export const driveAnswer = async (context: Pick<RunContext, "emit">, drive: SeatDrive | undefined, message: Extract<FromRunner, { type: "drive.have" | "drive.changed" }>): Promise<DrivePull | DriveSaved> =>
+{
+    const empty = message.type === "drive.have" ? { type: "drive.pull" as const, put: [], remove: [] } : { type: "drive.saved" as const, results: [] };
+
+    if (drive === undefined)
+    {
+        console.error(`[kernel] 드라이브가 없는 차례에 실행기가 물었어요(${message.type})`);
+
+        return empty;
+    }
+
+    try
+    {
+        if (message.type === "drive.have")
+        {
+            return await drive.pull(message.files);
+        }
+
+        const saved = await drive.save(message.files);
+
+        if (saved.event !== undefined)
+        {
+            context.emit(saved.event);
+        }
+
+        return saved.answer;
+    }
+    catch (error)
+    {
+        console.error(`[kernel] 드라이브를 맞추지 못했어요(${message.type})`, error);
+
+        return empty;
+    }
 };

@@ -15,9 +15,9 @@ import { DENIED, questionAnswer } from "./question";
 import { runnerEnv } from "./runner/host";
 import { runnerHost, type RunnerHost, type RunnerLink } from "./runner/local";
 import type { TurnSpec } from "./runner/spec";
-import type { DrivePull, DriveSaved, FromRunner, HookOutput, PermissionAnswer } from "./runner/wire";
+import type { FromRunner, HookOutput, PermissionAnswer } from "./runner/wire";
 import { runningTasks } from "./running-tasks";
-import type { SeatDrive } from "./seat-drive";
+import { driveAnswer, type SeatDrive } from "./seat-drive";
 import type { WideningGate } from "./widening";
 
 
@@ -305,45 +305,6 @@ const expectSystemCall = (turn: RealTurn, name: string, input: unknown): void =>
 };
 
 /**
- * 드라이브 맞추기의 물음 하나에 답한다(`seat-drive.ts`). 올린 것은 `drive.synced` 로 낸다. 판정이 실패하면 빈 답을 보내 실행기가 맞추기를 건너뛰게 한다
- * (받을 것 없음 · 아무것도 적히지 않음). 맞춘 목록이 그대로라 다음 차례에 다시 한다.
- */
-const driveAnswer = async (context: RunContext, turn: RealTurn, message: Extract<FromRunner, { type: "drive.have" | "drive.changed" }>): Promise<DrivePull | DriveSaved> =>
-{
-    const empty = message.type === "drive.have" ? { type: "drive.pull" as const, put: [], remove: [] } : { type: "drive.saved" as const, results: [] };
-
-    if (turn.drive === undefined)
-    {
-        console.error(`[kernel] 드라이브가 없는 차례에 실행기가 물었어요(${message.type})`);
-
-        return empty;
-    }
-
-    try
-    {
-        if (message.type === "drive.have")
-        {
-            return await turn.drive.pull(message.files);
-        }
-
-        const saved = await turn.drive.save(message.files);
-
-        if (saved.event !== undefined)
-        {
-            context.emit(saved.event);
-        }
-
-        return saved.answer;
-    }
-    catch (error)
-    {
-        console.error(`[kernel] 드라이브를 맞추지 못했어요(${message.type})`, error);
-
-        return empty;
-    }
-};
-
-/**
  * 실물 차례 하나. 서버가 명세를 조합해 실행기에 넘기고, 실행기가 보낸 말을 받은 차례대로 사건으로 옮긴다(실행 구조 C-1).
  *
  * ⚠ **사건은 받은 차례대로 낸다.** 훅 · 승인의 물음은 받자마자 사건을 내고, 답은 따로 지어 보낸다. 승인을 기다리는 사이에도
@@ -465,7 +426,7 @@ export const runReal = async (context: RunContext, config: KernelConfig, turn: R
                     break;
                 case "drive.have":
                 case "drive.changed":
-                    void driveAnswer(context, turn, message).then((answer) => link.send(answer));
+                    void driveAnswer(context, turn.drive, message).then((answer) => link.send(answer));
                     break;
                 case "end":
                     ended = message.error === undefined ? {} : { error: message.error };
