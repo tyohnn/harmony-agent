@@ -153,8 +153,10 @@ export const updateOutcome = (current: AgentVersion, next: AgentConfig, expected
 };
 
 /**
- * 빈 정의. Console 의 「빈 에이전트에서 시작」과 같이 기본 제공 도구를 켜고 권한은 자동으로 두되, 웹 도구 둘은 끈다.
- * Managed Agents 가 권하는 시작점이다(웹 도구는 필요할 때만 켠다).
+ * 빈 정의. Console 의 「빈 에이전트에서 시작」과 같이 기본 제공 도구를 켜고 권한은 자동으로 둔다.
+ *
+ * ⚠ **웹 도구 둘(`web_fetch` · `web_search`)도 켠다.** Managed Agents 의 권장 시작점(웹 도구는 끄고 필요할 때만 켠다)과 다르다. 사람이 정했다
+ *    (2026-11-06, `docs/decisions/2026-11-06-프로젝트의-코디네이터는-에이전트만-맡는다.md` 「만들며 더 정한 것」).
  */
 export const blankConfig = (name: string, model = "claude-opus-5-5"): AgentConfig => ({
     name,
@@ -162,7 +164,6 @@ export const blankConfig = (name: string, model = "claude-opus-5-5"): AgentConfi
     tools: [{
         type: AGENT_TOOLSET,
         default_config: { enabled: true, permission_policy: { type: "auto" } },
-        configs: [{ name: "web_fetch", enabled: false }, { name: "web_search", enabled: false }],
     }],
     mcp_servers: [],
     skills: [],

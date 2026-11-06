@@ -5,13 +5,13 @@ import { customTools, fromDescription, mcpChoice, multiagentFlags, toolChoice, w
 
 describe("도구 권한", () =>
 {
-    it("빈 정의는 기본 제공 도구를 자동으로 켜고 웹 도구 둘은 끈다", () =>
+    it("빈 정의는 웹 도구 둘(web_fetch · web_search)까지 기본 제공 도구를 모두 자동으로 켠다(사람이 정했다, 2026-11-06)", () =>
     {
         const config = blankConfig("리뷰어");
 
         expect(toolChoice(config, "bash")).toBe("auto");
-        expect(toolChoice(config, "web_fetch")).toBe("off");
-        expect(toolChoice(config, "web_search")).toBe("off");
+        expect(toolChoice(config, "web_fetch")).toBe("auto");
+        expect(toolChoice(config, "web_search")).toBe("auto");
     });
 
     it("한 도구의 권한은 그 도구의 줄 → 기본값 → Managed Agents 의 기본값(늘 허용) 차례로 정한다", () =>
@@ -28,7 +28,7 @@ describe("도구 권한", () =>
         const one = withToolChoice(blankConfig("가"), "web_fetch", "always_ask");
 
         expect(toolChoice(one, "web_fetch")).toBe("always_ask");
-        expect(toolChoice(one, "web_search")).toBe("off");
+        expect(toolChoice(one, "web_search")).toBe("auto");
 
         const all = withAllTools(one, "always_allow");
 

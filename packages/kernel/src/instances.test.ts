@@ -185,7 +185,7 @@ describe("정의와 인스턴스", () =>
 
         expect(options.appendSystemPrompt).toBe("꼼꼼히 봐요.\n\n# 메모리\n- /memories/agent/: 일솜씨");
         expect(options.allowedTools).toEqual(["Read", "mcp__linear"]);
-        expect(options.disallowedTools).toEqual(["Edit", "WebFetch", "WebSearch"]);
+        expect(options.disallowedTools).toEqual(["Edit"]);
         expect(options.alwaysAsk).toEqual(["Bash", "mcp__docs__"]);
         expect(options.mcpServers).toEqual({ docs: { type: "http", url: "https://example.com/mcp" }, linear: { type: "http", url: "https://mcp.linear.app/mcp" } });
         expect(options.hooks).toEqual({ PostToolUse: [{ hooks: [{ type: "command", command: "echo done" }] }] });
