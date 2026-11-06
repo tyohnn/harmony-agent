@@ -11,9 +11,7 @@ import { SAMPLE_APP_URL } from "./ports";
  * ⚠ 조직 쿠키는 그 브라우저 문맥에만 있다. 조직을 바꾸는 테스트는 제 문맥을 새로 열어 다른 테스트의 조직을 바꾸지 않는다.
  */
 const BLANK = {
-    description: null,
-    model: { id: "claude-opus-5-5", speed: "standard" },
-    system: null,
+    model: { id: "claude-opus-5-5" },
     tools: [{ type: "agent_toolset_20260401", default_config: { enabled: true, permission_policy: { type: "auto" } } }],
     mcp_servers: [],
     skills: [],
