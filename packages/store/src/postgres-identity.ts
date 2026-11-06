@@ -62,11 +62,12 @@ export const postgresIdentity = ({ rows }: Database): IdentityLedger => ({
 
         return found?.tenant_id;
     },
+    // ⚠ 충돌 대상을 적지 않는다. 서버 둘이 같은 시드를 동시에 세우면 이메일이 아니라 기본 키(user_id)에서 먼저 부딪혀 오류가 난다
     ensureLocalAccount: async (account) =>
     {
         await rows(
             `insert into os.local_account (user_id, email, name, password_hash, created_at) values ($1, $2, $3, $4, $5)
-             on conflict (email) do nothing`,
+             on conflict do nothing`,
             [account.userId, account.email, account.name, account.passwordHash, account.createdAt],
         );
 
