@@ -32,6 +32,7 @@
 | `bundle-logo.ts` | 묶음의 로고: 판에 담는 모양(`BundleLogo`) · 바이트 검사(`checkLogo`: 머리로 PNG · JPEG · WebP · SVG, 256KB, 안전하지 않은 SVG 거절) · 화면이 그릴 로고의 자리(`AppLogo`: 정적 파일 · 스토어 목록의 판) |
 | `analytics.ts` | 콘솔의 애널리틱스(7d-2): 설치한 조직들의 쓰임새를 UTC 의 날마다 · 도구마다 · 판마다 모은다(`appAnalytics`). 조직을 가리는 칸은 받지 않는다 |
 | `shared-conversations.ts` | 콘솔의 공유된 대화(7d-3): 세션 거르기(`filterSessions`: 도구 · 실패 · 글)와 요약(`conversationInsights`) |
+| `evals.ts` | 콘솔의 평가(7d-4): 케이스와 실행의 모양, 케이스 읽기(`readEvalCase`) · 제출의 테스트 케이스 옮기기(`reviewCases`), 도구로만 하는 판정(`gradeCase`), 요약(`runSummary`)과 지난 실행과 견주기(`compareRuns`) |
 | `submission.ts` | 제출 · 심사 · 게시(7c-3 · 7c-4): 리뷰 정보(성공 5 · 실패 3) · 상태 기계(`move`) · 사람이 볼 판(`needsReviewer`) · 제출의 검사(`submissionChecks`, 도메인 확인 포함) · 스킬 검사 · 1차 검토(`firstReview`, 규칙) · 스토어의 목록(`AppListing`)과 보일 도구(`approveTools`) |
 
 - ⚠ 구독 · 자격 증명 · 설치한 앱의 모양은 여기서 정하고 장부의 포트(`@os-playground/agents` 의 `Store`)가 그 모양을 둔다. 의존은 `agents` → `apps` 한 방향이다.

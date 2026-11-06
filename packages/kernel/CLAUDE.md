@@ -86,6 +86,9 @@ Agent SDK 어댑터입니다. 실물 세션과 녹취 재생이 같은 사건(`@
 | `app-listings.ts` | 게시와 스토어(7c-4): 게시(`publishSubmission`: 목록과 보일 도구) · 판 따라가기(`followListing`: 권한이 같으면 조용히, 늘면 받은편지함에 알리고 옛 판) · 스토어의 앱 탭 · 설치와 업데이트(`installListing`) · 하루 한 번의 다시 스캔(`rescanListings`, 시계가 부른다) · 딥링크 「앱 열기」가 갈 곳(`openTarget`) |
 | `app-analytics.ts` | 콘솔의 애널리틱스(`consoleAnalytics`, 7d-2): 제 묶음인지 보고, 스토어의 목록으로 설치한 조직마다 세션의 사건과 앱이 한 일에서 도구 호출을 모아 도메인의 `appAnalytics` 에 넘긴다 |
 | `app-conversations.ts` | 콘솔의 공유된 대화(`sharedConversations`, 7d-3): 대화 공유를 켠 조직만 개발자 기록(`developerRecords`)으로 읽고 조직의 가명(`orgPseudonym`)을 붙여 거른다 |
+| `own-bundle.ts` | 콘솔이 앱 하나를 볼 때의 첫 판정(`ownBundle`): 부른 사람의 프로필이 그 앱 번호의 묶음을 가졌는가. 애널리틱스 · 공유된 대화 · 평가가 지난다 |
+| `app-evals.ts` | 콘솔의 평가(7d-4): 평가 세트(`evalSet`, 최근 실행 10개와 견준 바뀜) · 케이스 담기(`addEvalCase`, 같은 말은 409) · 제출의 테스트 케이스 가져오기(`importReviewCases`) · 빼기 · 판에 돌리기(`runEval`, 30개까지) |
+| `eval-runners.ts` | 평가의 실행기(`CaseRunner`): 실물(`realRunner`, Agent SDK 로 그 판의 서버 하나만 붙인다) · 시험(`scriptedRunner`, 모델 없이 기대한 도구를 부른다) · 고르기(`evalRunnerFor`: `KERNEL_EVAL_RUNNER=scripted` → 실물 모드 → 없음) |
 | `app-tool-filter.ts` | 스토어의 목록으로 설치한 앱의 보일 도구(`toolFilterOf`). 도구 목록 · 화면의 도구 부르기 · 화면의 목록이 함께 거른다 |
 | `sessions.ts` | `registry` · `turns` · `catalog` · `instances` · `wake` 를 모아 내보낸다 |
 
