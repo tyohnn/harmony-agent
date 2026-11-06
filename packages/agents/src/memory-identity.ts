@@ -2,7 +2,7 @@ import type { Membership } from "./identity";
 import type { LedgerState } from "./ledger";
 import type { Store } from "./store";
 
-export type IdentityLedger = Pick<Store, "listTenants" | "listMemberships" | "locateTenant" | "ensureLocalAccount" | "findLocalAccount" | "findLocalAccountByUser" | "findInvitation">;
+export type IdentityLedger = Pick<Store, "listTenants" | "listMemberships" | "locateTenant" | "ensureLocalAccount" | "findLocalAccount" | "renameLocalAccount" | "findLocalAccountByUser" | "findInvitation">;
 
 /**
  * 메모리 장부의 조직을 가리지 않는 읽기(12단계): 조직 모두 · 사람의 소속 · 줄의 조직 · 로컬 계정, 토큰의 해시로 찾는 초대(12c).
@@ -52,6 +52,20 @@ export const memoryIdentity = (state: LedgerState, save: () => void): IdentityLe
         const found = state.localAccounts[email];
 
         return found === undefined ? undefined : { ...found };
+    },
+    renameLocalAccount: async (email, name) =>
+    {
+        const found = state.localAccounts[email];
+
+        if (found === undefined)
+        {
+            return undefined;
+        }
+
+        state.localAccounts[email] = { ...found, name };
+        save();
+
+        return { ...found, name };
     },
     findLocalAccountByUser: async (userId) =>
     {

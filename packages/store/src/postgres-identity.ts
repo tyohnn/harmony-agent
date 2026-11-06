@@ -2,7 +2,7 @@ import type { LocalAccount, Membership, Store, Tenant } from "@os-playground/age
 
 import { iso, type Database } from "./postgres-db";
 
-export type IdentityLedger = Pick<Store, "listTenants" | "listMemberships" | "locateTenant" | "ensureLocalAccount" | "findLocalAccount" | "findLocalAccountByUser">;
+export type IdentityLedger = Pick<Store, "listTenants" | "listMemberships" | "locateTenant" | "ensureLocalAccount" | "findLocalAccount" | "renameLocalAccount" | "findLocalAccountByUser">;
 
 /**
  * Postgres 장부의 조직을 가리지 않는 읽기(12단계): 조직 모두 · 사람의 소속 · 줄의 조직 · 로컬 계정(`os.local_account`).
@@ -77,6 +77,12 @@ export const postgresIdentity = ({ rows }: Database): IdentityLedger => ({
     findLocalAccount: async (email) =>
     {
         const [row] = await rows<AccountRow>("select * from os.local_account where email = $1", [email]);
+
+        return row === undefined ? undefined : toAccount(row);
+    },
+    renameLocalAccount: async (email, name) =>
+    {
+        const [row] = await rows<AccountRow>("update os.local_account set name = $2 where email = $1 returning *", [email, name]);
 
         return row === undefined ? undefined : toAccount(row);
     },

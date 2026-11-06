@@ -69,6 +69,18 @@ export const identityContract = (ready: () => Promise<Store>, A: string, B: stri
         expect(await store.findLocalAccount(`${id()}@playground.local`)).toBeUndefined();
     });
 
+    it("로컬 계정의 이름 바꾸기는 이름만 바꾸고 번호 · 이메일 · 비밀번호는 그대로 두며, 없는 이메일은 없는 것으로 답한다", async () =>
+    {
+        const store = await ready();
+        const email = `${id()}@playground.local`;
+        const first = await store.ensureLocalAccount({ userId: id(), email, name: "나", passwordHash: "scrypt$16384$8$1$c2FsdA$aGFzaA", createdAt: at(0) });
+
+        expect(await store.renameLocalAccount(email, "김지수")).toEqual({ ...first, name: "김지수" });
+        expect(await store.findLocalAccount(email)).toEqual({ ...first, name: "김지수" });
+        expect(await store.findLocalAccountByUser(first.userId)).toEqual({ ...first, name: "김지수" });
+        expect(await store.renameLocalAccount(`${id()}@playground.local`, "없음")).toBeUndefined();
+    });
+
     it("세션은 연 사람을 적어 두고 그대로 돌려주며, 사람 없이 연 세션에는 연 사람이 없다", async () =>
     {
         const store = await ready();

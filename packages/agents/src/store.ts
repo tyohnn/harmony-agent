@@ -209,6 +209,8 @@ export interface Store extends MarketplaceStore
     /** 로컬 계정을 세운다. 같은 이메일의 계정이 있으면 덮지 않고 있던 것을 돌려준다 */
     ensureLocalAccount(account: LocalAccount): Promise<LocalAccount>;
     findLocalAccount(email: string): Promise<LocalAccount | undefined>;
+    /** 로컬 계정의 이름을 바꾼다. 이메일 · 번호 · 비밀번호는 그대로다. 없는 이메일이면 `undefined` 다 */
+    renameLocalAccount(email: string, name: string): Promise<LocalAccount | undefined>;
     /** 사람 번호로 로컬 계정을 찾는다. 초대를 받는 사람의 이메일을 알아낼 때 쓴다(12c) */
     findLocalAccountByUser(userId: string): Promise<LocalAccount | undefined>;
     /** 토큰의 해시로 초대를 찾는다(12c). 링크를 연 사람은 아직 어느 조직인지 모르므로 조직을 가리지 않는다 */
