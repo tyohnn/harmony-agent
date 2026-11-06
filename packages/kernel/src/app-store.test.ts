@@ -10,7 +10,8 @@ import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprot
 import { strToU8, zipSync } from "fflate";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { uploadBundle } from "./app-bundles";
+import { consoleAnalytics } from "./app-analytics";
+import { installOwnVersion, uploadBundle } from "./app-bundles";
 import { appLogos, listingLogoFile } from "./app-logos";
 import { installListing, openTarget, publishSubmission, rescanListings, storeApp, storeApps } from "./app-listings";
 import { approveSubmission, rejectSubmission, reviewQueue, submissionView, submitVersion } from "./app-submissions";
@@ -379,5 +380,39 @@ describe("스토어 앱의 로고", () =>
         await installListing(dev.appId, undefined, customer);
         expect((await appLogos(customer))[dev.appId]).toEqual(row?.logo);
         await uninstallApp(dev.appId, customer);
+    });
+});
+
+describe("콘솔의 애널리틱스", () =>
+{
+    it("스토어의 목록으로 설치한 조직의 설치와 도구 호출만 세고, 제 판을 써 본 설치는 세지 않으며, 남의 앱은 없는 것이다", async () =>
+    {
+        const dev = await developer(tenant);
+        const customer = person("고객", other);
+        const now = new Date();
+
+        await publishFirst(dev, ["conversation.read"]);
+        await installListing(dev.appId, undefined, customer);
+
+        const sessionId = crypto.randomUUID();
+
+        await customer.store.createSession({ id: sessionId, tenantId: other, header: { kind: "header", version: 1, prompt: "카드", model: "m", recordedAt: now.toISOString(), sdkVersion: "0" }, createdAt: now.toISOString() });
+        await customer.store.appendEvent(sessionId, { kind: "event", at: 1, event: { kind: "tool.called", toolUseId: "a", name: `mcp__${dev.appId}__list_cards`, input: {} } }, now.toISOString());
+        await customer.store.appendEvent(sessionId, { kind: "event", at: 2, event: { kind: "tool.returned", toolUseId: "a", output: "[]", isError: true } }, now.toISOString());
+
+        const bundles = await dev.config.store.bundleByAppId(dev.appId);
+        const versions = await dev.config.store.listVersions(bundles?.id ?? "");
+
+        await installOwnVersion(versions[0]?.id ?? "", undefined, dev.config);
+
+        const result = await consoleAnalytics(dev.appId, dev.config, now, 7);
+
+        expect(result).toMatchObject({ appId: dev.appId, listed: true, installs: { total: 1 }, activeOrgs: { last7: 1, last30: 1 }, calls: { total: 1, failed: 1, sessions: 1 } });
+        expect(result?.tools).toEqual([expect.objectContaining({ tool: "list_cards", calls: 1, failures: 1 })]);
+        expect(result?.series.at(-1)).toMatchObject({ installs: 1, ok: 0, failed: 1 });
+        expect(await consoleAnalytics(dev.appId, person("남", tenant), now)).toBeUndefined();
+
+        await uninstallApp(dev.appId, customer);
+        await uninstallApp(dev.appId, dev.config);
     });
 });

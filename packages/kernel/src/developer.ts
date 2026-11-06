@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 
-import { apiUsage, appToolOf, conversationFor, developerSession, pseudonymTable, toolUsage, type ApiUsage, type AppConversation, type DeveloperSession, type Named, type NamedKind, type ToolCallFact, type ToolUsage } from "@os-playground/apps";
+import { apiUsage, conversationFor, developerSession, modelToolFacts, pseudonymTable, toolUsage, type ApiUsage, type AppConversation, type DeveloperSession, type Named, type NamedKind, type ToolCallFact, type ToolUsage } from "@os-playground/apps";
 import type { SessionRecord } from "@os-playground/agents";
 
 import { withGrants } from "./app-consent";
@@ -78,18 +78,8 @@ export const developerRecords = async (appId: string, options: { readonly pseudo
         const entries = await config.store.readEvents(session.id);
         const events = entries.flatMap((entry) => (entry.kind === "event" ? [{ at: entry.at, event: entry.event }] : []));
         const conversation = conversationFor(app, events);
-        const started = Date.parse(session.createdAt);
-        const failed = new Set(events.flatMap(({ event }) => (event.kind === "tool.returned" && event.isError ? [event.toolUseId] : [])));
 
-        for (const { at, event } of events)
-        {
-            const tool = event.kind === "tool.called" ? appToolOf(event.name) : undefined;
-
-            if (event.kind === "tool.called" && tool?.appId === app.id)
-            {
-                facts.push({ sessionId: session.id, tool: tool.tool, source: "model", ok: !failed.has(event.toolUseId), at: started + at });
-            }
-        }
+        facts.push(...modelToolFacts(app.id, session.id, Date.parse(session.createdAt), events));
 
         if (conversation.messages.length > 0)
         {

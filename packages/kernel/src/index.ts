@@ -101,3 +101,5 @@ export { approveSubmission, isReviewer, rejectSubmission, reviewQueue, startRevi
 export type { DecideResult, SubmissionView, SubmitResult } from "./app-submissions";
 export { followListing, grantedFor, installListing, openTarget, publishSubmission, rescanListings, storeApp, storeApps } from "./app-listings";
 export type { ListingInstall, OpenTarget, PublishResult, StoreApp } from "./app-listings";
+export { consoleAnalytics } from "./app-analytics";
+export type { ConsoleAnalytics } from "./app-analytics";
