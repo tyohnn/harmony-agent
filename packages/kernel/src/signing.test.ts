@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { openClaims, sealClaims, signatureMatches, signature } from "./signing";
+import { createHmac } from "node:crypto";
+
+import { deriveSecret, openClaims, sealClaims, signatureMatches, signature } from "./signing";
 
 const secret = Buffer.alloc(32, 7);
 const other = Buffer.alloc(32, 8);
@@ -37,5 +39,13 @@ describe("서명", () =>
     {
         expect(signatureMatches(secret, "body", "short")).toBe(false);
         expect(signatureMatches(secret, "body", signature(secret, "body"))).toBe(true);
+    });
+
+    it("앱의 열쇠는 KERNEL_APP_SECRET 을 그대로 쓰고, 다른 쓰임새는 쓰임새 이름으로 HMAC 을 걸어 나눈다", () =>
+    {
+        expect(deriveSecret("raw", "s3cret")).toEqual(Buffer.from("s3cret", "utf8"));
+        expect(deriveSecret("os-playground/file-url", "s3cret")).toEqual(createHmac("sha256", "s3cret").update("os-playground/file-url").digest());
+        expect(deriveSecret("os-playground/widget-sandbox", "s3cret")).not.toEqual(deriveSecret("os-playground/file-url", "s3cret"));
+        expect(deriveSecret("raw", "")).toBeUndefined();
     });
 });

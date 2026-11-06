@@ -15,8 +15,19 @@ type Purpose = "raw" | "os-playground/widget-sandbox" | "os-playground/file-url"
 
 const holder = globalThis as typeof globalThis & { osPlaygroundSecrets?: Map<Purpose, Buffer> };
 
-/** 쓰임새의 비밀 */
-export const serverSecret = (purpose: Purpose, env: NodeJS.ProcessEnv = process.env): Buffer =>
+/** `KERNEL_APP_SECRET` 값에서 쓰임새의 비밀을 짓는다. 값이 비면 `undefined` 다(그때는 `serverSecret` 이 무작위로 짓는다) */
+export const deriveSecret = (purpose: Purpose, fromEnv: string): Buffer | undefined =>
+{
+    if (fromEnv === "")
+    {
+        return undefined;
+    }
+
+    return purpose === "raw" ? Buffer.from(fromEnv, "utf8") : createHmac("sha256", fromEnv).update(purpose).digest();
+};
+
+/** 이 프로세스의 쓰임새마다의 비밀. 처음 읽을 때 `process.env` 에서 짓고 프로세스가 끝날 때까지 둔다 */
+export const serverSecret = (purpose: Purpose): Buffer =>
 {
     holder.osPlaygroundSecrets ??= new Map();
 
@@ -27,8 +38,7 @@ export const serverSecret = (purpose: Purpose, env: NodeJS.ProcessEnv = process.
         return cached;
     }
 
-    const fromEnv = env.KERNEL_APP_SECRET ?? "";
-    const made = fromEnv === "" ? randomBytes(32) : purpose === "raw" ? Buffer.from(fromEnv, "utf8") : createHmac("sha256", fromEnv).update(purpose).digest();
+    const made = deriveSecret(purpose, process.env.KERNEL_APP_SECRET ?? "") ?? randomBytes(32);
 
     holder.osPlaygroundSecrets.set(purpose, made);
 
