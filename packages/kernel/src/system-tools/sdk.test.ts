@@ -74,6 +74,12 @@ describe("os 서버", () =>
             ["thread_send", false, false],
             ["coordinator_send", false, false],
             ["thread_done", false, false],
+            ["memory_view", true, false],
+            ["memory_create", false, false],
+            ["memory_str_replace", false, false],
+            ["memory_insert", false, false],
+            ["memory_delete", false, false],
+            ["memory_rename", false, false],
         ]);
         expect(tools.map((tool) => tool.description)).toEqual(SYSTEM_TOOLS.map((tool) => tool.description));
         expect(tools.every((tool) => tool._meta?.["anthropic/alwaysLoad"] === true)).toBe(true);

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { agentReadsSpace, audienceSeesSpace } from "./audience";
 import { audienceCoversSpace, spaceWriteVerdict } from "./audience-write";
 import { canRead, canWrite, readableSpaces, type SpaceScope } from "./drive";
-import { canReadFile } from "./drive-share";
+import { canReadFile, fileWriteVerdict } from "./drive-share";
 import type { Actor, Roster, Team } from "./team";
 import type { Audience } from "./visibility";
 
@@ -157,6 +157,13 @@ describe("청중과 에이전트 · DM 공간", () =>
         expect(spaceWriteVerdict(inSecret, copyHome, roster)).toBe("wider");
         expect(spaceWriteVerdict(dmMinji, copyHome, roster)).toBe("ask");
         expect(spaceWriteVerdict(dmSeojun, copyHome, roster)).toBe("ask");
+    });
+
+    it("에이전트 공간의 파일 하나를 고칠 때도 DM 은 그 사람에게 묻는다", () =>
+    {
+        expect(fileWriteVerdict(dmSeojun, { owner: copyHome, shares: [] }, roster)).toBe("ask");
+        expect(fileWriteVerdict(inSecret, { owner: copyHome, shares: [] }, roster)).toBe("wider");
+        expect(fileWriteVerdict(dmMinji, { owner: minjiDm, shares: [] }, roster)).toBe("covered");
     });
 
     it("DM 공간에는 그 DM 에서 묻지 않고 쓴다. 다른 사람의 DM 에서는 거절한다", () =>

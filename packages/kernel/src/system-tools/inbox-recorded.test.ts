@@ -17,6 +17,7 @@ import { forgetSessions, live } from "../registry";
 import { addTeamMember, createTeam, setTeamLead } from "../teams";
 import { SYSTEM_TOOLS } from "./index";
 import { sdkToolName } from "./registry";
+import { MEMORY_TOOLS } from "./memory";
 import { RELAY_TOOLS } from "./relay";
 import { THREAD_TOOLS } from "./thread";
 
@@ -81,9 +82,9 @@ describe("실물 녹취 · 코디네이터가 받은편지함에 보고한다", 
     it("팀장의 세션에는 os 서버가 붙고, 모델의 도구 목록에 받은편지함 보고를 함께 그때의 시스템 도구가 모두 선다", () =>
     {
         const started = events.find((event) => event.kind === "session.started");
-        // ⚠ 녹취를 뜬 때는 말 전하기 도구(`thread.send` · `coordinator.send`, 10c-4)와 스레드 끝내기(`thread.done`, 10c-5)가 아직 없었다. 그 뒤에 더한
-        //    도구는 이 녹취의 목록에 없다
-        const then = SYSTEM_TOOLS.filter((tool) => !RELAY_TOOLS.includes(tool) && !THREAD_TOOLS.includes(tool)).map((tool) => sdkToolName(tool.name));
+        // ⚠ 녹취를 뜬 때는 말 전하기 도구(`thread.send` · `coordinator.send`, 10c-4) · 스레드 끝내기(`thread.done`, 10c-5) · 메모리 도구(2026-11-06)가 아직
+        //    없었다. 그 뒤에 더한 도구는 이 녹취의 목록에 없다
+        const then = SYSTEM_TOOLS.filter((tool) => !RELAY_TOOLS.includes(tool) && !THREAD_TOOLS.includes(tool) && !MEMORY_TOOLS.includes(tool)).map((tool) => sdkToolName(tool.name));
 
         expect(started?.kind === "session.started" ? started.tools.filter((name) => name.startsWith("mcp__os__")).sort() : []).toEqual([...then].sort());
     });

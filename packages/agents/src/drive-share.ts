@@ -3,7 +3,7 @@ import { Schema } from "effect";
 import { audienceSeesSpace } from "./audience";
 import { audienceCoversSpace, type WriteVerdict } from "./audience-write";
 import { canRead, canWrite, sameScope, type DriveEntry, type SpaceScope } from "./drive";
-import { type Actor, type Roster } from "./team";
+import { inOrg, type Actor, type Roster } from "./team";
 import { type Audience } from "./visibility";
 
 /**
@@ -115,7 +115,7 @@ export const audienceCoversFile = (audience: Audience, file: FilePlacement, rost
  * - `ask`: DM 의 대화이고 DM 을 연 사람이 그 파일을 고칠 수 있다(주인 공간에 쓰거나 고치기로 공유받은 공간에 쓴다). 그 사람에게 묻는다.
  * - `wider`: 묻지 않고 거절한다. 비공개 채널의 대화이거나, DM 을 연 사람도 그 파일을 고칠 수 없다.
  *
- * ⚠ 공유하지 않은 파일이면 `spaceWriteVerdict` 와 같은 답이다.
+ * ⚠ 공유하지 않은 파일이면 `spaceWriteVerdict` 와 같은 답이다. 그래서 에이전트 공간의 파일은 조직의 사람이면 누구나 허락할 수 있다(2026-11-06).
  */
 export const fileWriteVerdict = (audience: Audience, file: FilePlacement, roster: Roster): WriteVerdict =>
 {
@@ -124,7 +124,15 @@ export const fileWriteVerdict = (audience: Audience, file: FilePlacement, roster
         return "covered";
     }
 
-    return audience.kind === "person" && canEditFile(roster, { type: "user", userId: audience.userId }, file) ? "ask" : "wider";
+    if (audience.kind !== "person")
+    {
+        return "wider";
+    }
+
+    const person: Actor = { type: "user", userId: audience.userId };
+    const allows = file.owner.kind === "agent" && file.shares.length === 0 ? inOrg(roster, person) : canEditFile(roster, person, file);
+
+    return allows ? "ask" : "wider";
 };
 
 /** 그 공간에 둔 파일의 공유를 만들고 바꾸고 거둘 수 있는가. 주인 공간에 쓸 수 있는 사람이다. 에이전트는 늘 아니다 */
