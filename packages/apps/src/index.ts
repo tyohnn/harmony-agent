@@ -32,6 +32,7 @@ export type { FileParamsResult, FileRef } from "./files";
 export { authorizationServerMetadataUrls, canonicalResource, loopbackUrl, parseBearerChallenge, protectedResourceMetadataUrls, readAuthorizationServer, readProtectedResource, resourceCovers, secureUrl } from "./oauth-discovery";
 export type { AuthorizationServer, AuthorizationServerFailure, BearerChallenge, OAuthRead, ProtectedResource } from "./oauth-discovery";
 export { authorizationUrl, chooseRegistration, clientMetadataDocument, codeExchangeBody, coversScope, freshness, readCallback, readRegistration, readTokens, refreshBody, registrationRequest, requestedScope, scopeUnion, tokenErrorOf, validClientMetadataUrl } from "./oauth-flow";
+export { idTokenSubject, OPENID, withOpenId } from "./oauth-identity";
 export type { AppTokens, CallbackFailure, CallbackParams, ClientAuth, Freshness, RegisteredClient, Registration, TokenError } from "./oauth-flow";
 export { connectionView, credentialFits, holderChain, holderPerson, ORG_HOLDER, personHolder, sealContext, validHolder } from "./credential";
 export { legacyAppsOf } from "./installation";
