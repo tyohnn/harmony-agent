@@ -110,6 +110,8 @@ export const captureContract = (ready: () => Promise<Store>, A: string, B: strin
         const done = (await store.listCaptures(A, { status: "completed", limit: 100 })).find((each) => each.originRef === ref);
 
         expect(done?.status).toBe("completed");
+        expect(done?.text).toBeUndefined();
+        expect(back?.text).toBe(saved?.text);
         expect(done?.error).toBeUndefined();
         expect((await store.listCaptures(B, { limit: 100 })).some((each) => each.originRef === ref)).toBe(false);
     });

@@ -112,7 +112,8 @@ export const planFacts = (facts: ReadonlyArray<ExtractedFact>, targets: Readonly
         const used = taken.get(place.root) ?? new Set(own.map((file) => file.path));
         const named = fact.file === undefined ? undefined : resolveMemoryPath([place], fact.file);
         const chosen = named?.kind === "file" && validDrivePath(named.path) ? named.path : undefined;
-        const indexOk = place.kind === "agent" || place.kind === "dm";
+        // ⚠ 에이전트의 MEMORY.md 는 모든 대화에 실리므로 사실로 고쳐 쓰지 않는다. 새 파일을 잇는 한 줄만 더한다(커널의 `linkIndex`)
+        const indexOk = place.kind === "dm";
         const nearest = own
             .filter((file) => isMemoryFile(file.path))
             .map((file) => ({ file, score: closeness(claim, file) }))
@@ -202,7 +203,9 @@ export const proposalPath = (path: string, contestId: string): string =>
     `${MEMORY_FOLDER}/.contested/${(path.split("/").at(-1) ?? "note.md").replace(/\.md$/, "")}-${contestId.slice(0, 8)}.md`;
 
 /** 사람이 충돌을 고르는 셋. 새 주장(제안)으로 · 지금 그대로 · 사람이 쓴 글로 */
-export type ContestChoice = "new" | "old" | "manual";
+export const CONTEST_CHOICES = ["new", "old", "manual"] as const;
+
+export type ContestChoice = (typeof CONTEST_CHOICES)[number];
 
 /** 모델에 보일 파일 줄. 경로는 메모리 도구의 경로다 */
 export const fileLines = (place: MemoryPlace, files: ReadonlyArray<CompileFile>): ReadonlyArray<string> =>
