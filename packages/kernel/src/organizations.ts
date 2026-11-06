@@ -2,6 +2,7 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 
 import {
     acceptVerdict,
+    canManageMembers,
     invitationExpiry,
     invitationStatus,
     inviteVerdict,
@@ -114,7 +115,7 @@ const memberView = (member: Member): MemberView => ({ userId: member.userId, nam
 /** 조직의 구성원과 기다리는 초대. 소유자가 먼저이고 같은 역할 안에서는 이름 차례다 */
 export const membersPage = async (config: KernelConfig, now: Date = new Date()): Promise<MembersPage> =>
 {
-    const canManage = config.principal.kind === "person" && config.principal.role === "owner";
+    const canManage = canManageMembers(config.principal);
     const members = [...await config.store.listMembers(config.tenantId)]
         .sort((left, right) => (left.role === right.role ? (left.name ?? "").localeCompare(right.name ?? "") : left.role === "owner" ? -1 : 1))
         .map(memberView);
@@ -168,7 +169,7 @@ export const inviteMember = async (config: KernelConfig, request: { readonly ema
 /** 받지 않은 초대를 취소한다. 소유자만 하고, 없거나 이미 받은 초대는 `not-found` 다 */
 export const revokeInvitation = async (config: KernelConfig, id: string, now: Date = new Date()): Promise<"revoked" | "not-owner" | "not-found"> =>
 {
-    if (!(config.principal.kind === "person" && config.principal.role === "owner"))
+    if (!canManageMembers(config.principal))
     {
         return "not-owner";
     }
