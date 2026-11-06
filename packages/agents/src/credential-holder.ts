@@ -71,26 +71,3 @@ export const canConnectHolder = (principal: Principal, holder: CredentialHolder,
  */
 export const canRegisterAgent = (principal: Principal, roster: Roster): boolean =>
     principal.kind === "person" && isOrgOwner(roster, { type: "user", userId: principal.userId });
-
-/**
- * 그 청중을 이루는 사람들. 채널의 증서가 구성원 목록을 실을 때 쓴다. 비공개 채널은 그 채널의 사람 구성원, 사람은 그 사람, 공개 채널과 조직은
- * 조직의 사람 모두다.
- *
- * ⚠ 소유자는 비공개 채널을 보지만(12b) 구성원이 아니면 넣지 않는다. 대화에 들어 있지 않은 사람의 권한으로 범위를 좁힐 까닭이 없다.
- */
-export const audiencePeople = (audience: Audience, roster: Roster): ReadonlyArray<string> =>
-{
-    if (audience.kind === "person")
-    {
-        return [audience.userId];
-    }
-
-    const everyone = roster.members.map((member) => member.userId);
-
-    if (audience.kind === "org" || channelVisibility(roster, audience.channel) !== "private")
-    {
-        return everyone;
-    }
-
-    return everyone.filter((userId) => isChannelMember(roster, audience.channel, { type: "user", userId }));
-};
