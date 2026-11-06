@@ -21,8 +21,10 @@
     header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
     h1 { margin: 0; font-size: 15px; }
     ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+    h2 { margin: 0; font-size: 14px; }
+    li button.name { border: 0; padding: 0; background: transparent; text-decoration: underline; }
     li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; font-size: 14px; }
-    li[data-done="true"] span { text-decoration: line-through; color: var(--muted); }
+    li[data-done="true"] .name { text-decoration: line-through; color: var(--muted); }
     button { font: inherit; font-size: 13px; padding: 4px 10px; border-radius: 6px; border: 1px solid var(--line); background: transparent; color: var(--fg); cursor: pointer; }
     button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
     .actions { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -40,12 +42,20 @@
         <button type="button" id="mode">크게 보기</button>
     </header>
     <ul id="cards"></ul>
+    <section id="card-detail" hidden>
+        <h2 id="card-title"></h2>
+    </section>
     <div class="actions">
         <button type="button" id="read">대화 읽기</button>
         <button type="button" id="follow" class="primary">정리 부탁하기</button>
         <button type="button" id="origin">출처 확인</button>
         <button type="button" id="detail">자세히 보기</button>
         <label class="file">파일 올리기 <input type="file" id="upload"></label>
+    </div>
+    <div class="actions">
+        <button type="button" id="refresh">새로 고침</button>
+        <button type="button" id="checkout">결제 열기</button>
+        <button type="button" id="help">도움말 열기</button>
     </div>
     <div class="actions" aria-label="앱에게 더 준 것">
         <button type="button" id="remember">취향 기억하기</button>
@@ -122,11 +132,14 @@
         cards.forEach(function (card)
         {
             var item = document.createElement("li");
-            var name = document.createElement("span");
+            var name = document.createElement("button");
             var done = document.createElement("button");
 
             item.dataset.done = String(card.done === true);
+            name.type = "button";
+            name.className = "name";
             name.textContent = card.title;
+            name.addEventListener("click", function () { openCard(card); });
             done.type = "button";
             done.textContent = card.done ? "끝냄" : "끝내기";
             done.disabled = card.done === true;
@@ -138,6 +151,38 @@
         if (cards.length === 0)
         {
             say("카드가 없어요.");
+        }
+
+        route();
+    }
+
+    // 화면 안의 주소 이동. 카드를 누르면 ?card= 로 옮기고, 뒤로 가면 목록으로 돌아온다. 호스트는 이 이동을 제 뒤로 가기와 맞춘다
+    function route()
+    {
+        var id = new URLSearchParams(window.location.search).get("card");
+        var card = id === null ? undefined : cards.find(function (item) { return item.id === id; });
+
+        $("cards").hidden = card !== undefined;
+        $("card-detail").hidden = card === undefined;
+        $("card-title").textContent = card === undefined ? "" : "카드 · " + card.title;
+    }
+
+    function openCard(card)
+    {
+        window.history.pushState({ card: card.id }, "", "?card=" + encodeURIComponent(card.id));
+        route();
+    }
+
+    window.addEventListener("popstate", route);
+
+    // 화면 하나의 번호(openai/widgetSessionId). 호스트가 화면에 가는 도구 결과의 _meta 에만 싣는다
+    function remember(meta, slot)
+    {
+        var id = meta && meta["openai/widgetSessionId"];
+
+        if (typeof id === "string")
+        {
+            $("status").dataset[slot] = id;
         }
     }
 
@@ -193,6 +238,32 @@
         }).catch(function () { say("앱 API 를 부르지 못했어요."); });
     }
 
+    // 옛 이름(openai/visibility: private)으로 모델에게 숨긴 도구. 화면만 부른다
+    $("refresh").addEventListener("click", function ()
+    {
+        callTool("refresh_board", {}).then(function (result)
+        {
+            remember(result && result._meta, "callSession");
+            say(result && result.content && result.content[0] ? result.content[0].text : "보드를 읽지 못했어요.");
+        }).catch(function () { say("보드를 읽지 못했어요."); });
+    });
+
+    // 바깥 링크. 앱의 제 사이트(redirect_domains)는 바로 열리고 되돌아올 곳이 붙으며, 그 밖은 호스트가 사람에게 묻는다
+    function external(href)
+    {
+        if (api === "openai")
+        {
+            window.openai.openExternal({ href: href });
+
+            return;
+        }
+
+        request("ui/open-link", { url: href }).catch(function () { say("링크를 열지 않았어요."); });
+    }
+
+    $("checkout").addEventListener("click", function () { external("https://sample-todo.example.com/checkout"); });
+    $("help").addEventListener("click", function () { external("https://example.org/help"); });
+
     $("remember").addEventListener("click", function () { act("remember_preference", { note: "카드는 아침에 정리해요." }); });
     $("save").addEventListener("click", function () { act("save_cards", { cards: cards }); });
     $("notify").addEventListener("click", function () { act("notify_people", { cards: cards }); });
@@ -244,6 +315,12 @@
 
         window.openai.uploadFile(file).then(function (uploaded)
         {
+            // 그림이면 화면 상태의 imageIds 에 싣는다. 다음 차례에 모델이 그 그림을 본다. privateContent 는 화면에만 남는다
+            if (/^image\//.test(file.type))
+            {
+                window.openai.setWidgetState({ cards: cards, modelContent: "사람이 올린 그림을 봐 주세요.", privateContent: { view: "image" }, imageIds: [uploaded.fileId] });
+            }
+
             return window.openai.getFileDownloadUrl({ fileId: uploaded.fileId }).then(function (url)
             {
                 $("status").dataset.fileId = uploaded.fileId;
@@ -263,6 +340,12 @@
         asked.then(function (answer) { mode = (answer && answer.mode) || wanted; $("mode").textContent = mode === "inline" ? "크게 보기" : "작게 보기"; });
     });
 
+    // 크게 볼 때 「앱에서 열기」가 열 주소(ChatGPT 의 setOpenInAppUrl)
+    if (openai && typeof openai.setOpenInAppUrl === "function")
+    {
+        openai.setOpenInAppUrl({ href: "https://sample-todo.example.com/board" });
+    }
+
     // 모달 안의 화면은 view.mode 가 modal 이고, 연 화면이 준 값은 view.params 에 있다
     if (openai && openai.view && openai.view.mode === "modal")
     {
@@ -276,6 +359,7 @@
     if (api === "openai")
     {
         absorb(openai.toolOutput, openai.widgetState);
+        remember(openai.toolResponseMetadata, "widgetSession");
         applyTheme(openai.theme);
         mode = openai.displayMode || "inline";
         $("mode").textContent = mode === "inline" ? "크게 보기" : "작게 보기";
@@ -284,6 +368,7 @@
             var globals = event.detail && event.detail.globals;
 
             applyTheme(globals && globals.theme);
+            remember(globals && globals.toolResponseMetadata, "widgetSession");
 
             if (globals && globals.displayMode)
             {
@@ -318,6 +403,7 @@
         if (message.method === "ui/notifications/tool-result")
         {
             absorb(message.params && message.params.structuredContent, window.openai && window.openai.widgetState);
+            remember(message.params && message.params._meta, "widgetSession");
         }
 
         if (message.method === "ui/notifications/host-context-changed" && message.params)

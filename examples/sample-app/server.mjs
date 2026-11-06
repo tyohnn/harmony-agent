@@ -13,6 +13,8 @@
 // | `GET /origin` | 요청의 `Origin` 머리를 돌려준다. 화면이 제 출처로 요청을 보내는지 e2e 가 여기서 잰다(7b) |
 // | `GET /protocols` | MCP 요청마다 SDK 가 고른 시대(`modern` 은 2026-07-28, `legacy` 는 2025-11-25 이하)를 센 수와 `MCP-Protocol-Version` 머리의 판. 커널이 2026-07-28 로 붙는지 e2e 가 여기서 잰다 |
 // | `GET /health` | 떠 있는지 |
+// | `POST /mixed/mcp` | 같은 MCP 서버를 섞인 인증(ChatGPT 의 `securitySchemes`)으로 한 벌 더. 토큰 없이도 열리고 도구마다 인증을 적는다(`chatgpt.mjs`) |
+// | `GET /hints` | 화면이 부른 도구에 실려 온 힌트(`openai/subject` · `openai/session` · `openai/organization` · `openai/userLocation`) |
 // | `POST /secure/mcp` · `/oauth/*` | OAuth 로 지켜지는 같은 MCP 서버와 그 시험용 인가 서버(7b-2, `oauth.mjs`). 토큰의 수명은 `SAMPLE_APP_TOKEN_TTL`(초), 채널의 신원 증서를 받을 창은 `SAMPLE_APP_TRUSTED_ISSUERS` |
 //
 // ⚠ 화면 틀은 HTML 하나(`widget.html`)를 두 리소스로 낸다. MCP Apps 의 틀(`text/html;profile=mcp-app`)은 MCP Apps 다리로,
@@ -40,6 +42,7 @@ import { fileURLToPath } from "node:url";
 import { createMcpHandler, ProtocolError, ResourceNotFoundError, Server } from "@modelcontextprotocol/server";
 
 import { appApi } from "./api.mjs";
+import { chatgptCall, hints, placeOf, toolsFor } from "./chatgpt.mjs";
 import { parseJson, serveFetch } from "./bridge.mjs";
 import { createEvents } from "./events.mjs";
 import { createOAuth } from "./oauth.mjs";
@@ -51,6 +54,8 @@ const WIDGET = readFileSync(join(here, "widget.html"), "utf8");
 const BOARD_MCP = "ui://sample-todo/board.html";
 const BOARD_OPENAI = "ui://sample-todo/board.skybridge.html";
 const SELF = `http://127.0.0.1:${PORT}`;
+/** 화면이 openExternal 로 바로 여는 곳(되돌아올 곳이 붙는다). 앱의 제 사이트라는 뜻이다 */
+const REDIRECT = "https://sample-todo.example.com";
 const DESCRIPTION = "할 일 카드 보드예요. 카드의 이름과 끝냈는지가 보여요.";
 const FILE = { type: "object", properties: { download_url: { type: "string" }, file_id: { type: "string" }, mime_type: { type: "string" }, file_name: { type: "string" } }, required: ["download_url", "file_id"], additionalProperties: false };
 const SESSION_META = "os-playground/session";
@@ -197,9 +202,17 @@ const TOOLS = [
 const call = async (request, ctx) =>
 {
     const args = request.params.arguments ?? {};
+    const answered = chatgptCall(request, ctx, oauth);
+
+    if (answered !== undefined)
+    {
+        return answered;
+    }
 
     switch (request.params.name)
     {
+        case "refresh_board":
+            return result(`보드를 새로 읽었어요 · 카드 ${cards.size}개`, { cards: board() });
         case "add_card":
         {
             const title = String(args.title ?? "").trim() || "이름 없는 카드";
@@ -281,7 +294,7 @@ const mcpServer = ({ era }) =>
     const server = new Server({ name: "sample-todo", version: "0.1.0" }, { capabilities: { tools: {}, resources: {}, events: {} } });
 
     protocols[era] += 1;
-    server.setRequestHandler("tools/list", async () => ({ tools: TOOLS }));
+    server.setRequestHandler("tools/list", async (_request, ctx) => ({ tools: toolsFor(placeOf(ctx), TOOLS) }));
     server.setRequestHandler("tools/call", call);
 
     for (const method of EVENT_METHODS)
@@ -309,6 +322,8 @@ const mcpServer = ({ era }) =>
                         text: widgetHtml("mcp"),
                         _meta: {
                             ui: { prefersBorder: true, domain: "https://sample-todo.example.com", csp: { connectDomains: [SELF] }, permissions: { clipboardWrite: {} } },
+                            // ⚠ openExternal 의 되돌아올 곳은 ui.csp 에 칸이 없어 옛 이름에만 적는다(OpenAI 레퍼런스)
+                            "openai/widgetCSP": { redirect_domains: [REDIRECT] },
                             "openai/ui": modes,
                             "openai/widgetDescription": DESCRIPTION,
                         },
@@ -320,7 +335,7 @@ const mcpServer = ({ era }) =>
                         uri: BOARD_OPENAI,
                         mimeType: "text/html+skybridge",
                         text: widgetHtml("openai"),
-                        _meta: { "openai/widgetPrefersBorder": true, "openai/widgetCSP": { connect_domains: [SELF], resource_domains: [] }, "openai/ui": modes, "openai/widgetDescription": DESCRIPTION },
+                        _meta: { "openai/widgetPrefersBorder": true, "openai/widgetCSP": { connect_domains: [SELF], resource_domains: [], redirect_domains: [REDIRECT] }, "openai/ui": modes, "openai/widgetDescription": DESCRIPTION },
                     }],
                 };
             default:
@@ -429,6 +444,22 @@ const httpServer = createServer(async (request, response) =>
             return;
         }
 
+        if (url.pathname === "/mixed/mcp" && request.method === "POST")
+        {
+            const blocked = oauth.mixedGuard(request);
+
+            if (blocked !== undefined)
+            {
+                sendAnswer(response, blocked);
+
+                return;
+            }
+
+            await serveMcp(request, response, await readText(request));
+
+            return;
+        }
+
         if (url.pathname === "/secure/mcp" && request.method === "POST")
         {
             const text = await readText(request);
@@ -455,7 +486,7 @@ const httpServer = createServer(async (request, response) =>
             return;
         }
 
-        if (url.pathname === "/mcp" || url.pathname === "/secure/mcp")
+        if (url.pathname === "/mcp" || url.pathname === "/secure/mcp" || url.pathname === "/mixed/mcp")
         {
             json(response, 405, { error: "POST 로만 받아요." });
 
@@ -508,6 +539,13 @@ const httpServer = createServer(async (request, response) =>
         if (url.pathname === "/protocols" && request.method === "GET")
         {
             json(response, 200, protocols);
+
+            return;
+        }
+
+        if (url.pathname === "/hints" && request.method === "GET")
+        {
+            json(response, 200, { hints });
 
             return;
         }

@@ -20,6 +20,8 @@
 //    토큰에 묶는다. 실제 앱은 요청마다 그 구성원 모두가 볼 수 있는 행만 돌려준다. 이 본보기는 카드에 주인이 없어 거르지 않고 `/oauth/test/stats` 에 남기기만 한다.
 // ⚠ **OpenID Connect**: `openid` 를 청하면 동의 화면의 「사용자」를 `sub` 로 실은 ID 토큰을 준다. 서명하지 않는다(시험용). 창은 토큰 끝점에서 바로 받은
 //    ID 토큰의 iss · aud · exp 만 본다.
+// ⚠ **섞인 인증의 자리**(`/mixed/mcp`, ChatGPT 의 `securitySchemes`): 같은 인가 서버가 그 자원의 토큰도 준다. 그 자리는 토큰 없이도 열리고, 실린
+//    토큰이 틀리면 401 이다(`mixedGuard`). 도구마다의 판정은 `chatgpt.mjs` 가 `grantOf` 로 토큰을 찾아 한다.
 // ⚠ 실제 인가 서버는 사람을 로그인시키고, 동의 화면에 클라이언트의 이름과 콜백의 호스트를 보이며, CIMD 를 가져올 때 사설 주소를 막는다.
 //    여기서는 로그인이 없고 CIMD 문서를 어느 주소에서든 가져온다(시험용이라서다).
 import { createHash, createPublicKey, randomBytes, verify } from "node:crypto";
@@ -49,6 +51,8 @@ export const createOAuth = ({ origin, tokenTtlSec, trustedIssuers = [] }) =>
 {
     const issuer = `${origin}/oauth`;
     const resource = `${origin}/secure/mcp`;
+    const mixedResource = `${origin}/mixed/mcp`;
+    const mixedMetadataUrl = `${origin}/.well-known/oauth-protected-resource/mixed/mcp`;
     const metadataUrl = `${origin}/.well-known/oauth-protected-resource/secure/mcp`;
     const clients = new Map();
     const codes = new Map();
@@ -245,6 +249,32 @@ export const createOAuth = ({ origin, tokenTtlSec, trustedIssuers = [] }) =>
         return undefined;
     };
 
+    /** 섞인 인증의 자리에 실린 토큰. 없거나 끝났거나 다른 자원의 토큰이면 `undefined` 다 */
+    const grantOf = (authorization) =>
+    {
+        const grant = typeof authorization === "string" && authorization.startsWith("Bearer ") ? access.get(authorization.slice(7)) : undefined;
+
+        return grant !== undefined && grant.expiresAt > Date.now() && grant.resource === mixedResource ? grant : undefined;
+    };
+
+    /** 섞인 인증의 자리가 도구 결과에 실을 도전(`mcp/www_authenticate`). error · error_description 을 함께 싣는다(OpenAI 문서) */
+    const mixedChallenge = (error, scope) => `Bearer resource_metadata="${mixedMetadataUrl}", error="${error}", error_description="You need to login to continue", scope="${scope}"`;
+
+    /** `/mixed/mcp` 의 문. 토큰이 없으면 지나고, 실렸는데 틀리면 401 이다 */
+    const mixedGuard = (request) =>
+    {
+        const header = request.headers.authorization;
+
+        if (header === undefined || grantOf(header) !== undefined)
+        {
+            return undefined;
+        }
+
+        stats.rejected += 1;
+
+        return { status: 401, headers: { "www-authenticate": `Bearer resource_metadata="${mixedMetadataUrl}", scope="${SCOPES.join(" ")}"` }, body: { error: "invalid_token" } };
+    };
+
     /** OAuth 의 자리를 맡는다. 맡지 않는 주소면 `undefined` 다 */
     const handle = async (url, request, readText) =>
     {
@@ -253,6 +283,11 @@ export const createOAuth = ({ origin, tokenTtlSec, trustedIssuers = [] }) =>
         if (path === "/.well-known/oauth-protected-resource/secure/mcp" && request.method === "GET")
         {
             return { status: 200, body: { resource, authorization_servers: [issuer], scopes_supported: SCOPES, resource_name: "할 일 카드" } };
+        }
+
+        if (path === "/.well-known/oauth-protected-resource/mixed/mcp" && request.method === "GET")
+        {
+            return { status: 200, body: { resource: mixedResource, authorization_servers: [issuer], scopes_supported: SCOPES, resource_name: "할 일 카드" } };
         }
 
         if (path === "/.well-known/oauth-authorization-server/oauth" && request.method === "GET")
@@ -360,5 +395,5 @@ export const createOAuth = ({ origin, tokenTtlSec, trustedIssuers = [] }) =>
         return undefined;
     };
 
-    return { handle, guard };
+    return { handle, guard, grantOf, mixedChallenge, mixedGuard, stats };
 };
