@@ -93,7 +93,7 @@ describe("초대", () =>
         expect((await membersPage(owner, NOW)).invitations.map((row) => row.email)).toEqual([PEER.email]);
     });
 
-    it("구성원은 초대하지 못해 403 이고 기다리는 초대도 보지 못하며, 같은 이메일에 기다리는 초대가 있으면 409 다", async () =>
+    it("구성원은 초대하지 못하고 기다리는 초대도 보지 못하며, 같은 이메일에 기다리는 초대가 있으면 거절한다", async () =>
     {
         const env = fresh();
         const owner = await founded(env);
@@ -236,7 +236,7 @@ describe("구성원 빼기와 역할", () =>
         expect((await membersPage(owner, LATER)).members.map((row) => row.userId)).not.toContain(peerId);
     });
 
-    it("마지막 소유자는 빼거나 내리지 못해 409 다. 다른 사람을 소유자로 올린 뒤에는 자기를 내린다", async () =>
+    it("마지막 소유자는 빼거나 내리지 못한다. 다른 사람을 소유자로 올린 뒤에는 자기를 내린다", async () =>
     {
         const env = fresh();
         const owner = await founded(env);
@@ -250,7 +250,7 @@ describe("구성원 빼기와 역할", () =>
         expect((await env.store.listMembers(owner.tenantId)).map((row) => [row.userId, row.role])).toEqual([[OWNER.userId, "member"], [PEER.userId, "owner"]]);
     });
 
-    it("구성원은 다른 사람을 빼거나 역할을 바꾸지 못해 403 이고, 없는 사람은 404 다", async () =>
+    it("구성원은 다른 사람을 빼거나 역할을 바꾸지 못하고, 없는 사람은 없는 것으로 답한다", async () =>
     {
         const env = fresh();
         const owner = await founded(env);
