@@ -12,6 +12,7 @@ import { memoryAttachments } from "./memory-attachments";
 import { memoryDriveDownloads } from "./memory-drive-downloads";
 import { memoryLinkPreferences } from "./memory-link-preferences";
 import { memoryCaptures } from "./memory-captures";
+import { memoryTranscripts } from "./memory-transcripts";
 import { memoryMarketplace } from "./memory-marketplace";
 import { memoryAppSubscriptions } from "./memory-app-subscriptions";
 import { memoryChannels } from "./memory-channels";
@@ -26,6 +27,7 @@ import { memoryProjects } from "./memory-projects";
 import { memoryTeams } from "./memory-teams";
 import { memoryTemplates } from "./memory-templates";
 import type { Instance, SessionRecord, Store } from "./store";
+import type { TranscriptEntry } from "./store-transcripts";
 
 /**
  * 메모리 장부. 계약 테스트의 기준이자 커널 테스트의 장부다. 상태의 모양과 갈고리는 `./ledger` 에 있다.
@@ -49,11 +51,30 @@ const scoped = <T extends { readonly scope?: string }>(row: T): T & { readonly s
 const inMemoryEvents = (): Omit<LedgerHooks, "save"> =>
 {
     const events = new Map<string, Array<RecordingEntry>>();
+    const transcripts = new Map<string, Map<string, Array<TranscriptEntry>>>();
 
     return {
         appendEvent: (sessionId, entry) => events.set(sessionId, [...(events.get(sessionId) ?? []), structuredClone(entry)]),
         readEvents: (sessionId) => structuredClone(events.get(sessionId) ?? []),
-        removeEvents: (sessionId) => events.delete(sessionId),
+        removeEvents: (sessionId) =>
+        {
+            events.delete(sessionId);
+            transcripts.delete(sessionId);
+        },
+        appendTranscript: (sessionId, key, entries) =>
+        {
+            const keys = transcripts.get(sessionId) ?? new Map<string, Array<TranscriptEntry>>();
+
+            keys.set(key, [...(keys.get(key) ?? []), ...structuredClone(entries)]);
+            transcripts.set(sessionId, keys);
+        },
+        readTranscript: (sessionId, key) =>
+        {
+            const found = transcripts.get(sessionId)?.get(key);
+
+            return found === undefined ? undefined : structuredClone(found);
+        },
+        hasTranscript: (sessionId) => [...(transcripts.get(sessionId)?.values() ?? [])].some((entries) => entries.length > 0),
     };
 };
 
@@ -164,6 +185,7 @@ export const memoryStore = (state: LedgerState = emptyLedger(), hooks: LedgerHoo
         ...memoryAttachments(state, save),
         ...memoryDriveDownloads(state, save),
         ...memoryCaptures(state, save),
+        ...memoryTranscripts(state, hooks),
         ...memoryMarketplace(state, save),
         ...memoryEnvironments(state, save),
         ...memoryIdentity(state, save),

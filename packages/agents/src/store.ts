@@ -24,6 +24,7 @@ import type { CaptureStore } from "./store-captures";
 import type { DriveDownloadStore } from "./store-drive-downloads";
 import type { LinkPreferenceStore } from "./store-links";
 import type { MarketplaceStore } from "./store-marketplace";
+import type { TranscriptStore } from "./store-transcripts";
 import type { Computer, NewComputer } from "./computer";
 import type { Agent, AgentConfig, AgentVersion } from "./definition";
 import type { DeploymentRun, DeploymentStatus, HookTarget, NewRun, PausedReason, RunOutcome } from "./deployment";
@@ -201,7 +202,7 @@ export interface TenantRow
     readonly id: string;
 }
 
-export interface Store extends MarketplaceStore, LinkPreferenceStore, AgendaStore, DriveDownloadStore, CaptureStore, AttachmentStore
+export interface Store extends MarketplaceStore, LinkPreferenceStore, AgendaStore, DriveDownloadStore, CaptureStore, AttachmentStore, TranscriptStore
 {
     readonly kind: "memory" | "file" | "postgres";
 
