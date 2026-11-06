@@ -47,7 +47,7 @@ export type { LinkOptions } from "./external-link";
 export type { InstallationSource } from "./installation";
 export { authOfStatus, challengeMatches, challengeUrl, connectMethods, connectorKey, connectorManifest, ConnectorAuth, ConnectorOwner, fillUrl, ownsConnector, platformSecretEnv, readConnectorRegistration, scannedTool, serverUrlAllowed, templateVariables, toolIssues, UrlVariable, validConnectorId, validLogoPath } from "./connector";
 export type { Connector, ConnectorScan, ConnectorStatus, FillResult, NewConnector, RegistrationInput, ScanIssue, ScannedTool } from "./connector";
-export { connectionAppName, connectionsOf, newConnectionId, randomSuffix, readConnectionLabel } from "./connection";
+export { connectionAppName, connectionNote, connectionsOf, newConnectionId, randomSuffix, readConnectionLabel } from "./connection";
 export type { Connection, LabelResult } from "./connection";
 export { catalogConnector, CONNECTOR_CATALOG } from "./connector-catalog";
 export type { CatalogEntry } from "./connector-catalog";

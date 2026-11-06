@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { connectionAppName, connectionsOf, newConnectionId, readConnectionLabel } from "./connection";
+import { connectionAppName, connectionNote, connectionsOf, newConnectionId, readConnectionLabel } from "./connection";
 import type { AppInstallation } from "./installation";
 
-const installation = (id: string, source?: AppInstallation["source"]): AppInstallation => ({
+const installation = (id: string, source?: AppInstallation["source"], name: string = id): AppInstallation => ({
     tenantId: "t",
-    manifest: { id, name: id, server: { url: "https://example.com/mcp" }, permissions: [] },
+    manifest: { id, name, server: { url: "https://example.com/mcp" }, permissions: [] },
     ...(source === undefined ? {} : { source }),
     installedAt: "2026-11-06T00:00:00.000Z",
     updatedAt: "2026-11-06T00:00:00.000Z",
@@ -63,5 +63,31 @@ describe("커넥터의 연결들", () =>
         ];
 
         expect(connectionsOf(rows, "conn_github")).toEqual([{ appId: "github" }, { appId: "github-k7x2", label: "베타" }]);
+    });
+});
+
+describe("차례 앞의 연결 목록", () =>
+{
+    const rows = [
+        installation("github", { kind: "connector", connectorId: "conn_github" }, "깃허브"),
+        installation("github-k7x2", { kind: "connector", connectorId: "conn_github", label: "베타" }, "깃허브 · 베타"),
+        installation("linear", { kind: "connector", connectorId: "conn_linear" }),
+        installation("private"),
+    ];
+
+    it("같은 커넥터의 연결이 둘 이상이면 연결마다 서버 이름과 앱 이름 한 줄을 싣고, 하나뿐인 커넥터와 사설 앱은 싣지 않는다", () =>
+    {
+        expect(connectionNote(rows, new Set(["github", "github-k7x2", "linear", "private"]))).toBe([
+            "<app-connections>",
+            "같은 서비스에 연결이 여럿이에요. 도구 이름 가운데의 서버 이름으로 어느 연결인지 골라 주세요.",
+            "- github: 깃허브",
+            "- github-k7x2: 깃허브 · 베타",
+            "</app-connections>",
+        ].join("\n"));
+    });
+
+    it("이번 차례에 싣지 않는 연결은 세지 않아, 남는 연결이 하나면 목록을 싣지 않는다", () =>
+    {
+        expect(connectionNote(rows, new Set(["github", "linear"]))).toBeUndefined();
     });
 });

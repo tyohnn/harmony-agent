@@ -65,3 +65,29 @@ export const connectionsOf = (installations: ReadonlyArray<AppInstallation>, con
         .filter((row) => row.source?.kind === "connector" && row.source.connectorId === connectorId)
         .sort((a, b) => a.installedAt.localeCompare(b.installedAt))
         .map((row) => ({ appId: row.manifest.id, ...(row.source?.kind === "connector" && row.source.label !== undefined ? { label: row.source.label } : {}) }));
+
+/**
+ * 차례 앞에 붙일 연결 목록. 이번 차례에 싣는 앱 가운데 같은 커넥터의 연결이 둘 이상인 것만 서버 이름과 앱 이름으로 적는다. 없으면 `undefined` 다.
+ *
+ * ⚠ 무작위 꼬리의 앱 번호에는 뜻이 없어서, 모델은 이 목록으로 어느 연결인지 고른다. 목록은 사람의 말 쪽에 붙어 캐시한 앞머리를 흔들지 않는다.
+ */
+export const connectionNote = (installations: ReadonlyArray<AppInstallation>, loaded: ReadonlySet<string>): string | undefined =>
+{
+    const groups = new Map<string, Array<AppInstallation>>();
+
+    for (const row of installations)
+    {
+        if (row.source?.kind === "connector" && loaded.has(row.manifest.id))
+        {
+            groups.set(row.source.connectorId, [...(groups.get(row.source.connectorId) ?? []), row]);
+        }
+    }
+
+    const lines = [...groups.values()]
+        .filter((rows) => rows.length > 1)
+        .flatMap((rows) => rows.sort((a, b) => a.installedAt.localeCompare(b.installedAt)).map((row) => `- ${row.manifest.id}: ${row.manifest.name}`));
+
+    return lines.length === 0
+        ? undefined
+        : ["<app-connections>", "같은 서비스에 연결이 여럿이에요. 도구 이름 가운데의 서버 이름으로 어느 연결인지 골라 주세요.", ...lines, "</app-connections>"].join("\n");
+};
