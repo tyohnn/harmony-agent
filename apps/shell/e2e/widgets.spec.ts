@@ -21,7 +21,7 @@ const MANIFEST = {
     permissions: ["conversation.read"],
 };
 
-const BOARD_ORIGIN = `http://sample-todo-example-com.sandbox.localhost:${E2E_PORT}`;
+const BOARD_ORIGIN = `http://sample-todo-example-com--sample-todo.sandbox.localhost:${E2E_PORT}`;
 const LIST_ORIGIN = `http://app--sample-todo.sandbox.localhost:${E2E_PORT}`;
 
 const widgets = (page: Page): Locator => transcript(page).locator('[data-slot="app-widget"]');
