@@ -23,7 +23,7 @@ export { APP_MEMORY_DIR, appMemoryPath, appWakeEvent, NOTICE_BODY_LIMIT, NOTICE_
 export type { AppScheduleSource, AppWake, AppWakeEvent, AppWakeStatus, DriveWrite, MemoryWrite, NewAppWake, NoticeInput, Read, WakeInput } from "./app-api";
 export { callOutcome } from "./audit";
 export type { AppCall, AuditedApi, CallOutcome, NewAppCall } from "./audit";
-export { apiUsage, developerSession, pseudonymTable, scrub, toolUsage } from "./records";
+export { apiUsage, developerSession, modelToolFacts, pseudonymTable, scrub, toolUsage } from "./records";
 export type { ApiUsage, DeveloperSession, Named, NamedKind, PseudonymRow, SessionFacts, ToolCallFact, ToolUsage } from "./records";
 export { listingMetaOf, matchesTemplate, MAX_PAGES, nextCursor } from "./catalog";
 export type { ListedResource, ListedTemplate } from "./catalog";
@@ -50,3 +50,6 @@ export type { AppLogo, BundleLogo, LogoCheck, LogoType } from "./bundle-logo";
 export type { AppBundle, AppVersion, BundleIssue, BundleRead, BundleResult, BundleSkill, NewAppBundle, NewAppVersion } from "./bundle";
 export { addedPermissions, approveTools, CHECK_LABELS, checksPass, firstReview, move, NEGATIVE_CASES, needsReviewer, POSITIVE_CASES, readReviewInfo, ReviewInfo, skillFindings, submissionChecks, TestCase } from "./submission";
 export type { AppListing, AppSubmission, CheckName, CheckResult, Move, NewAppListing, NewAppSubmission, ReviewActor, ReviewEvent, ReviewEventKind, ReviewRead, SubmissionStatus } from "./submission";
+
+export { appAnalytics, dayOf } from "./analytics";
+export type { AppAnalytics, DayUsage, OrgUsage } from "./analytics";

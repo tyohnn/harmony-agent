@@ -1,6 +1,9 @@
+import type { SessionEvent } from "@os-playground/session";
+
 import type { AuditedApi } from "./audit";
 import { callOutcome } from "./audit";
 import type { AppMessage } from "./conversation";
+import { appToolOf } from "./tools";
 
 /**
  * 개발자 대시보드의 기록(9단계). 앱 개발자가 쌓인 대화에서 제 앱이 어떻게 쓰였는지 본다. 실행 중의 읽기 API(7단계)와 따로 선다.
@@ -139,6 +142,22 @@ export interface ToolCallFact
     readonly ok: boolean;
     readonly at: number;
 }
+
+/**
+ * 세션 하나의 사건에서 그 앱의 도구를 모델이 부른 것을 모은다. 실패는 그 호출의 `tool.returned` 가 오류인 것이다.
+ * 개발자 기록(9단계)과 콘솔의 애널리틱스(7d-2)가 함께 쓴다.
+ */
+export const modelToolFacts = (appId: string, sessionId: string, startedAt: number, events: ReadonlyArray<{ readonly at: number; readonly event: SessionEvent }>): ReadonlyArray<ToolCallFact> =>
+{
+    const failed = new Set(events.flatMap(({ event }) => (event.kind === "tool.returned" && event.isError ? [event.toolUseId] : [])));
+
+    return events.flatMap(({ at, event }) =>
+    {
+        const tool = event.kind === "tool.called" ? appToolOf(event.name) : undefined;
+
+        return event.kind === "tool.called" && tool?.appId === appId ? [{ sessionId, tool: tool.tool, source: "model" as const, ok: !failed.has(event.toolUseId), at: startedAt + at }] : [];
+    });
+};
 
 export interface ToolUsage
 {
