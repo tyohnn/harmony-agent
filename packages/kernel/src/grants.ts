@@ -39,7 +39,8 @@ const sign = (body: string): string => createHmac("sha256", secret()).update(bod
 /**
  * 서버의 비밀로 서명한 열쇠. 본문은 `claims` 이고 `e` 가 끝나는 때(밀리초)다. 앱의 열쇠와 시스템 도구의 열쇠(`system-tools/remote.ts`)가 함께 쓴다.
  *
- * ⚠ 열쇠의 종류는 본문의 칸으로 가른다. 앱의 열쇠는 `a`(앱) 를, 시스템 도구의 열쇠는 `k: "os"` 를 싣고, 읽는 쪽이 제 칸을 확인한다.
+ * ⚠ 열쇠의 종류는 본문의 `k` 로 구분한다. 앱의 열쇠는 `k: "app"` 과 `a`(앱)를, 시스템 도구의 열쇠는 `k: "os"` 를 싣고, 읽는 쪽이 제 종류인지
+ *    확인한다. 한 종류의 열쇠를 다른 창구에 내도 듣지 않는다.
  */
 export const signedToken = (claims: Readonly<Record<string, unknown>>): string =>
 {
@@ -48,8 +49,10 @@ export const signedToken = (claims: Readonly<Record<string, unknown>>): string =
     return `${body}.${sign(body)}`;
 };
 
+const APP_TOKEN = "app";
+
 export const grantToken = (appId: string, sessionId: string, tenantId: string, now: Date): string =>
-    signedToken({ a: appId, s: sessionId, t: tenantId, e: now.getTime() + LIFETIME_MS });
+    signedToken({ k: APP_TOKEN, a: appId, s: sessionId, t: tenantId, e: now.getTime() + LIFETIME_MS });
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 
@@ -88,7 +91,7 @@ export const verifyGrant = (token: string, appId: string, sessionId: string, ten
 {
     const claims = claimsOf(token, now);
 
-    return claims !== undefined && claims.a === appId && claims.s === sessionId && claims.t === tenantId;
+    return claims !== undefined && claims.k === APP_TOKEN && claims.a === appId && claims.s === sessionId && claims.t === tenantId;
 };
 
 /** 열쇠가 정한 조직. 서명이 틀리거나 끝났으면 `undefined` 다. 앱 API 의 창구가 이 조직의 시스템으로 커널을 부른다 */
@@ -96,7 +99,7 @@ export const grantTenant = (token: string, now: Date = new Date()): string | und
 {
     const claims = claimsOf(token, now);
 
-    return typeof claims?.t === "string" ? claims.t : undefined;
+    return claims?.k === APP_TOKEN && typeof claims.t === "string" ? claims.t : undefined;
 };
 
 /** 창의 바깥 주소. 앱이 읽기 API 를 부를 자리다. `OS_PUBLIC_URL` 이 없으면 개발 포트다 */
