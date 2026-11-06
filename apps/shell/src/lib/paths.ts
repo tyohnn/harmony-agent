@@ -1,5 +1,5 @@
 import type { ChannelScope, SpaceScope } from "@os-playground/agents";
-import { Blocks, Bot, Cpu, Folder, LayoutDashboard, Layers, MessageSquare, Plus, Rocket, Users } from "@os-playground/ui/icons";
+import { Blocks, Bot, Cpu, Folder, LayoutDashboard, Layers, Link, MessageSquare, Plus, Rocket, Users } from "@os-playground/ui/icons";
 
 import { spaceParam } from "./drive";
 
@@ -54,6 +54,8 @@ export const paths = {
     injectTemplate: (id: string): string => `/teams/templates/${enc(id)}/inject`,
     /** 설치한 앱 */
     apps: (): string => "/apps",
+    /** 앱 › 내 연결. 사람이 자기 이름으로 맺은 앱의 연결 */
+    myConnections: (): string => "/apps/connections",
     /** 조직의 받은편지함(앱의 알림 · 에이전트의 보고). 메뉴에는 아직 자리가 없다 */
     inbox: (): string => "/inbox",
     /** 조직 드라이브의 공용 공간 */
@@ -135,7 +137,11 @@ export const paths = {
     inboxApi: (): string => "/api/inbox",
     notificationApi: (id: string): string => `/api/inbox/${enc(id)}`,
     /** 앱의 OAuth 연결: 상태 읽기(`GET`) · 연결하기(`POST`, 인가 주소를 돌려준다) · 연결 끊기(`DELETE`) */
-    appConnectionApi: (appId: string): string => `/api/apps/${enc(appId)}/oauth`,
+    appConnectionApi: (appId: string, holder?: string): string => `/api/apps/${enc(appId)}/oauth${holder === undefined ? "" : `?holder=${enc(holder)}`}`,
+    /** 연결을 모아 본다. `me` 는 부른 사람, `team:<번호>` · `project:<번호>` 는 그 채널의 차례가 쓰는 연결이다 */
+    connectionsApi: (target: string): string => `/api/connections?for=${enc(target)}`,
+    /** 대화 안의 앱 화면이 보일 연결(그 세션의 차례가 싣는 연결과 맺는 자리) */
+    sessionConnectionApi: (appId: string, sessionId: string): string => `/api/apps/${enc(appId)}/oauth?session=${enc(sessionId)}`,
     /** 화면이 세션에 하는 일(말 보내기 · 문맥 붙이기 · 화면 상태) */
     widgetApi: (sessionId: string, toolUseId: string): string => `/api/sessions/${enc(sessionId)}/widgets/${enc(toolUseId)}`,
     /** 화면이 묻는 앱 서버의 목록(`tools` · `resources` · `templates`) */
@@ -220,7 +226,10 @@ export const navigation = {
         { label: "모든 팀", href: paths.teams(), icon: Users, exact: true },
         { label: "템플릿", href: paths.templates(), icon: Layers },
     ],
-    apps: [{ label: "설치한 앱", href: paths.apps(), icon: Blocks, exact: true }],
+    apps: [
+        { label: "설치한 앱", href: paths.apps(), icon: Blocks, exact: true },
+        { label: "내 연결", href: paths.myConnections(), icon: Link },
+    ],
     drive: [{ label: "공용", href: paths.drive(), icon: Folder, exact: true }],
 } as const satisfies {
     readonly roots: ReadonlyArray<NavItem & { readonly root: "agents" | "teams" | "apps" | "drive" }>;

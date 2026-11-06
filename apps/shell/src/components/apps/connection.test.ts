@@ -35,4 +35,11 @@ describe("앱의 연결 상태", () =>
         expect(returnPath("/apps", "?app-connect=sample-todo:denied&tab=1")).toBe("/apps?tab=1");
         expect(returnPath("/sessions/abc", "?app-connect=sample-todo:connected")).toBe("/sessions/abc");
     });
+
+    it("맺고 끊을 수 없는 사람에게는 상태만 세우고 단추를 두지 않는다", () =>
+    {
+        expect(connectionCopy({ state: "connected", protected: true, manageable: false })).toEqual({ badge: "연결됨", tone: "secondary" });
+        expect(connectionCopy({ state: "not-connected", protected: true, manageable: false })).toEqual({ badge: "연결 안 됨", tone: "outline" });
+        expect(connectionCopy({ state: "not-connected", protected: true }, "forbidden")).toMatchObject({ note: "이 연결은 맺을 수 없어요." });
+    });
 });

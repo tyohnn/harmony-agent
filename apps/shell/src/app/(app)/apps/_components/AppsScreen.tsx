@@ -170,7 +170,7 @@ export function AppsScreen()
                                                 <span className="truncate text-[length:var(--ui-text-sm)] text-muted-foreground">{app.description ?? app.server.url}</span>
                                             </span>
                                             <span className="ml-auto flex shrink-0 items-center gap-1">
-                                                <AppConnection appId={app.id} appName={app.name} />
+                                                <AppConnection appId={app.id} appName={app.name} label="조직 전체" />
                                                 {app.granted.map((permission) => <Badge key={permission} variant="outline">{PERMISSION_COPY[permission].title}</Badge>)}
                                                 <Button variant="ghost" size="sm" onClick={() => setManaging(app.id)}>권한</Button>
                                                 <Button variant="ghost" size="sm" onClick={() => void fetch(paths.appApi(app.id), { method: "DELETE" }).then(load)}>지우기</Button>
