@@ -155,8 +155,9 @@ export const paths = {
     appsApi: (): string => "/api/apps",
     /** 설치한 앱 하나와 지우기 */
     appApi: (appId: string): string => `/api/apps/${enc(appId)}`,
-    /** 앱 서버의 화면 틀. 세션을 주면 그 세션을 읽는 열쇠를 함께 받는다 */
-    appResourceApi: (appId: string, uri: string, sessionId: string): string => `/api/apps/${enc(appId)}/resource?uri=${enc(uri)}&session=${enc(sessionId)}`,
+    /** 앱 서버의 화면 틀. 세션을 주면 그 세션을 읽는 열쇠를 함께 받고, 주지 않으면 드라이브에서 연 화면이라 부른 사람의 연결로 읽는다(`drive=1`) */
+    appResourceApi: (appId: string, uri: string, sessionId: string | undefined): string =>
+        `/api/apps/${enc(appId)}/resource?uri=${enc(uri)}${sessionId === undefined ? "&drive=1" : `&session=${enc(sessionId)}`}`,
     /** 화면이 부른 도구를 그 앱 서버로 넘기는 창구 */
     appToolsApi: (appId: string): string => `/api/apps/${enc(appId)}/tools`,
     /** 설치한 앱의 동의(동의 화면의 줄 · 동의 고치기) */
@@ -191,9 +192,9 @@ export const paths = {
     sessionConnectionApi: (appId: string, sessionId: string): string => `/api/apps/${enc(appId)}/oauth?session=${enc(sessionId)}`,
     /** 화면이 세션에 하는 일(말 보내기 · 문맥 붙이기 · 화면 상태) */
     widgetApi: (sessionId: string, toolUseId: string): string => `/api/sessions/${enc(sessionId)}/widgets/${enc(toolUseId)}`,
-    /** 화면이 묻는 앱 서버의 목록(`tools` · `resources` · `templates`) */
-    appListsApi: (appId: string, kind: "tools" | "resources" | "templates", sessionId?: string): string =>
-        `/api/apps/${enc(appId)}/lists?kind=${kind}${sessionId === undefined ? "" : `&session=${enc(sessionId)}`}`,
+    /** 화면이 묻는 앱 서버의 목록(`tools` · `resources` · `templates`). 세션이 없으면 드라이브에서 연 화면이다(`drive=1`) */
+    appListsApi: (appId: string, kind: "tools" | "resources" | "templates", sessionId: string | undefined): string =>
+        `/api/apps/${enc(appId)}/lists?kind=${kind}${sessionId === undefined ? "&drive=1" : `&session=${enc(sessionId)}`}`,
     /** 화면이 올리는 파일 */
     widgetFilesApi: (sessionId: string, toolUseId: string): string => `/api/sessions/${enc(sessionId)}/widgets/${enc(toolUseId)}/files`,
     /** 세션의 파일(사람이 붙인 것과 화면이 올린 것) */
