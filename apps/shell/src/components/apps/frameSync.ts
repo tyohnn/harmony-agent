@@ -15,6 +15,8 @@ export interface FrameSnapshot
 {
     readonly theme: "light" | "dark";
     readonly displayMode: DisplayMode;
+    /** 화면이 받는 높이(`window.openai.maxHeight` · MCP Apps 의 `containerDimensions.maxHeight`) */
+    readonly maxHeight: number;
     readonly state: unknown;
     readonly input: Readonly<Record<string, unknown>>;
     /** 모델이 아직 넣은 값을 쓰는 중이다 */
@@ -64,6 +66,12 @@ export const frameUpdates = (shown: FrameSnapshot, next: FrameSnapshot, initiali
     {
         globals.displayMode = next.displayMode;
         context.displayMode = next.displayMode;
+    }
+
+    if (shown.maxHeight !== next.maxHeight)
+    {
+        globals.maxHeight = next.maxHeight;
+        context.containerDimensions = { maxHeight: next.maxHeight };
     }
 
     if (!sameJson(shown.state, next.state))
