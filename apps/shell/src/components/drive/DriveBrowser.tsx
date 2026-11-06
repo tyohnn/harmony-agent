@@ -51,6 +51,9 @@ export function DriveBrowser({ space: given, openPath, className }: {
     const [creating, setCreating] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const picker = useRef<HTMLInputElement>(null);
+    const sharedFrom = open?.shared?.space;
+    // ⚠ 공유받은 파일은 주인 공간에서 연다. 그릴 때마다 새 객체를 넘기면 연 파일과 고치던 글이 처음으로 돌아가므로 주인 공간이 같으면 같은 값으로 둔다
+    const openSpace = useMemo(() => (sharedFrom === undefined ? space : (parseSpace(sharedFrom) ?? space)), [space, sharedFrom]);
 
     const reload = useCallback(async (): Promise<void> =>
     {
@@ -117,7 +120,6 @@ export function DriveBrowser({ space: given, openPath, className }: {
     const entries = listing.kind === "ready" ? listing.entries : [];
     const own = entries.filter((entry) => entry.shared === undefined);
     const shared = entries.flatMap((entry) => (entry.shared === undefined ? [] : [{ path: entry.path, shared: entry.shared }]));
-    const openSpace = open?.shared === undefined ? space : (parseSpace(open.shared.space) ?? space);
     const newFile = (
         <Button
             variant="ghost"
