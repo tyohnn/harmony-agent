@@ -41,7 +41,7 @@ const serve = async (options: Partial<OAuthAppOptions> = {}, manifest: Record<st
 /** 「연결하기」부터 콜백까지. 사람의 브라우저 대신 인가 주소를 부르고 넘겨받은 콜백을 커널에 준다 */
 const connect = async (appId = "secure-app", tamper: (params: URLSearchParams) => void = () => undefined): Promise<ConnectFinish> =>
 {
-    const started = await startAppConnect(appId, { returnTo: "/sessions/abc" }, config);
+    const started = await startAppConnect(appId, { returnTo: "/sessions/abc", holder: "org" }, config);
 
     if (!started.ok)
     {
@@ -101,7 +101,7 @@ describe("연결하기", () =>
     it("401 의 도전에서 보호 자원과 인가 서버를 찾아 동적 등록하고, PKCE S256 · state · resource · 범위를 실은 인가 주소를 준다", async () =>
     {
         const server = await serve();
-        const started = await startAppConnect("secure-app", { returnTo: "/apps" }, config);
+        const started = await startAppConnect("secure-app", { returnTo: "/apps", holder: "org" }, config);
         const url = new URL(started.ok ? started.authorizationUrl : "http://x");
 
         expect(started.ok).toBe(true);
@@ -132,7 +132,7 @@ describe("연결하기", () =>
         // ⚠ 봉인한 글(base64url)에도 `at_` · `rt_` 가 우연히 들어갈 수 있다. 시험 서버가 내주는 토큰의 모양(접두어와 hex 24자)이 앞뒤에 다른
         //    base64url 글자 없이 선 것만 찾는다
         expect(JSON.stringify(credential)).not.toMatch(/(?<![A-Za-z0-9_-])(?:at|rt)_[0-9a-f]{24}(?![0-9a-f])/);
-        expect(await appConnection({ id: "secure-app", name: "x", server: { url: server.url }, permissions: [] }, config)).toMatchObject({ state: "connected", protected: true });
+        expect(await appConnection({ id: "secure-app", name: "x", server: { url: server.url }, permissions: [] }, "org", config)).toMatchObject({ state: "connected", protected: true });
     });
 
     it("지켜지지 않는 서버는 연결하기가 발견에서 멈추고, 화면은 연결하기를 세우지 않는다", async () =>
@@ -141,8 +141,8 @@ describe("연결하기", () =>
 
         await installApp({ id: "open-app", name: "열린 앱", server: { url: `${server.base}/plain` }, permissions: [] }, config);
 
-        expect(await startAppConnect("open-app", {}, config)).toEqual({ ok: false, reason: "unprotected" });
-        expect(await appConnection({ id: "open-app", name: "x", server: { url: `${server.base}/plain` }, permissions: [] }, config)).toEqual({ state: "not-connected", protected: false });
+        expect(await startAppConnect("open-app", { holder: "org" }, config)).toEqual({ ok: false, reason: "unprotected" });
+        expect(await appConnection({ id: "open-app", name: "x", server: { url: `${server.base}/plain` }, permissions: [] }, "org", config)).toEqual({ state: "not-connected", protected: false, holder: "org", manageable: true });
     });
 
     it("CIMD 를 받는 인가 서버에 창이 https 로 서 있으면 CIMD 주소를 client_id 로 쓰고 등록하지 않는다", async () =>
@@ -181,7 +181,7 @@ describe("연결하기", () =>
     it("콜백의 state 가 다르면 흐름을 지우지 않아, 사람이 진행 중인 흐름은 그대로 마친다", async () =>
     {
         const server = await serve();
-        const started = await startAppConnect("secure-app", {}, config);
+        const started = await startAppConnect("secure-app", { holder: "org" }, config);
         const location = new URL((await fetch(started.ok ? started.authorizationUrl : "", { redirect: "manual" })).headers.get("location") ?? "");
         const params = Object.fromEntries(location.searchParams);
 
@@ -224,7 +224,7 @@ describe("토큰을 쓰는 두 길", () =>
         expect(await callAppTool("secure-app", "list_cards", {}, {}, config)).toEqual({ ok: false, reason: "auth-required" });
         expect(await widgetList("secure-app", "tools", config)).toEqual({ ok: false, reason: "auth-required" });
         expect(turn.servers).toEqual({});
-        expect(await appConnection({ id: "secure-app", name: "x", server: { url: server.url }, permissions: [] }, config)).toEqual({ state: "not-connected", protected: true });
+        expect(await appConnection({ id: "secure-app", name: "x", server: { url: server.url }, permissions: [] }, "org", config)).toEqual({ state: "not-connected", protected: true, holder: "org", manageable: true });
     });
 });
 
@@ -349,7 +349,7 @@ describe("갱신과 다시 연결", () =>
         const manifest = { id: "secure-app", name: "x", server: { url: server.url }, permissions: [] };
 
         expect(await callAppTool("secure-app", "list_cards", {}, {}, config)).toEqual({ ok: false, reason: "needs-reconnect" });
-        expect(await appConnection(manifest, config)).toMatchObject({ state: "needs-reconnect", reason: "revoked" });
+        expect(await appConnection(manifest, "org", config)).toMatchObject({ state: "needs-reconnect", reason: "revoked" });
         expect((await appTurn([manifest], "s1", context(), config)).servers).toEqual({});
     });
 
@@ -426,12 +426,12 @@ describe("갱신과 다시 연결", () =>
 
         await connect();
 
-        expect(await disconnectApp("secure-app", config)).toBe(true);
+        expect(await disconnectApp("secure-app", "org", config)).toBe("disconnected");
         expect(server.records.revoke).toHaveLength(1);
         expect(server.records.revoke[0]?.get("token")).toMatch(/^rt_/);
         expect(server.records.revoke[0]?.get("token_type_hint")).toBe("refresh_token");
         expect(await config.store.getAppCredential(config.tenantId, "secure-app", "org")).toBeUndefined();
-        expect(await disconnectApp("secure-app", config)).toBe(false);
+        expect(await disconnectApp("secure-app", "org", config)).toBe("absent");
         expect(await callAppTool("secure-app", "list_cards", {}, {}, config)).toEqual({ ok: false, reason: "auth-required" });
     });
 });

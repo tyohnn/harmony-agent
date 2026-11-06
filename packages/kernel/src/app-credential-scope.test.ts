@@ -39,7 +39,7 @@ const manifests = (app: OAuthApp) => [
 /** 지켜지는 앱을 연결한다. 사람의 브라우저 대신 인가 주소를 부르고 넘겨받은 콜백을 커널에 준다 */
 const connectSecure = async (): Promise<void> =>
 {
-    const started = await startAppConnect("secure-app", {}, config);
+    const started = await startAppConnect("secure-app", { holder: "org" }, config);
 
     if (!started.ok)
     {

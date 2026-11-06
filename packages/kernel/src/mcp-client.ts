@@ -1,7 +1,7 @@
 import { Client, InsufficientScopeError, SdkHttpError, StreamableHTTPClientTransport, type AuthProvider, type StandardSchemaV1 } from "@modelcontextprotocol/client";
 import { MCP_APP_MIME, type AppManifest } from "@os-playground/apps";
 
-import { bearerFor, markReconnect, noteInsufficientScope } from "./app-auth/credentials";
+import { activeCredential, bearerFor, markReconnect, noteInsufficientScope } from "./app-auth/credentials";
 import type { KernelConfig } from "./config";
 
 /**
@@ -87,7 +87,7 @@ const settleAuth = async (error: unknown, app: AppManifest, config: KernelConfig
 
     if (error instanceof SdkHttpError && error.status === 401)
     {
-        const credential = connected ? await config.store.getAppCredential(config.tenantId, app.id, "org") : undefined;
+        const credential = connected ? await activeCredential(app.id, config) : undefined;
 
         if (credential !== undefined)
         {

@@ -16,7 +16,7 @@ import {
     type SubscribeFailure,
 } from "@os-playground/apps";
 
-import { disconnectApp } from "./app-auth/connect";
+import { forgetAppCredentials } from "./app-auth/connect";
 import { forgetAppGrant, withGrants } from "./app-consent";
 import { getApp, listApps, uninstallApp } from "./apps";
 import { type KernelConfig } from "./config";
@@ -308,7 +308,7 @@ export const removeApp = async (appId: string, config: KernelConfig): Promise<bo
 
     await detachAppEvents({ appId }, config);
     await forgetAppGrant(appId, config);
-    await disconnectApp(appId, config);
+    await forgetAppCredentials(appId, config);
 
     return uninstallApp(appId, config);
 };

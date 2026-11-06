@@ -2,6 +2,9 @@ import {
     coversScope,
     credentialFits,
     freshness,
+    holderChain,
+    ORG_HOLDER,
+    personHolder,
     readTokens,
     refreshBody,
     sealContext,
@@ -10,6 +13,7 @@ import {
     type AppCredential,
     type AppManifest,
     type AppTokens,
+    type CredentialHolder,
     type ReconnectReason,
 } from "@os-playground/apps";
 import { credentialAllowed } from "@os-playground/agents";
@@ -32,6 +36,9 @@ import { postForm } from "./http";
  *    잠가 서버리스의 함수가 여럿이어도 하나씩이고, 메모리 · 파일 장부는 프로세스 안에서 잠근다. 잠금을 기다린 쪽은 줄을 다시 읽어, 봉인한
  *    글이 그사이 바뀌었으면(다른 쪽이 갱신했으면) 그 토큰을 쓰고 갱신하지 않는다.
  * ⚠ 잠금을 얻지 못하면(DB 의 기다림 15초를 넘김) 갱신하지 않는다. 끝나지 않은 토큰은 그대로 쓰고, 끝났으면 잠시 쓸 수 없는 것으로 답한다.
+ * ⚠ **부름이 실을 줄은 그 대화의 청중이 정한다**(`callHolder`). DM 은 그 사람의 줄, 비공개 채널은 그 채널의 줄이고, 그 줄이 없으면 조직 공개 줄로
+ *    간다. 조직 공개 청중은 조직 공개 줄만 싣는다. 사람의 토큰은 채널의 차례에 실리지 않는다
+ *    (`docs/decisions/2026-11-05-앱의-자격-증명은-청중을-따르고-에이전트는-로그인-대신-신원을-제시한다.md`).
  */
 const ClientAuthSchema = Schema.Literals(["none", "client_secret_basic", "client_secret_post"]);
 
@@ -62,6 +69,34 @@ export const openVault = (config: Pick<KernelConfig, "root">): Vault =>
 
 const decodeSecrets = Schema.decodeUnknownOption(Schema.fromJsonString(TokenSecrets));
 
+/** 이 부름의 주인. 세션 · 배포에 묶인 부름은 설정이 싣고, 아니면 부른 사람의 줄이다. 사람 없이 도는 길은 조직 공개 줄이다 */
+export const callHolder = (config: Pick<KernelConfig, "credentialHolder" | "principal">): CredentialHolder =>
+    config.credentialHolder ?? (config.principal.kind === "person" ? personHolder(config.principal.userId) : ORG_HOLDER);
+
+/** 토큰이 든 줄인가. 흐름만 시작한 줄은 아직 아니다 */
+const holdsTokens = (credential: AppCredential | undefined): credential is AppCredential & { readonly sealed: string } =>
+    credential !== undefined && credential.sealed !== undefined && credential.status !== "pending";
+
+/**
+ * 이 부름이 쓸 금고의 줄. 주인의 줄에 토큰이 있으면 그 줄이고(다시 연결해야 해도 그 줄이다), 없으면 조직 공개 줄이다. 둘 다 없으면 `undefined` 다.
+ *
+ * ⚠ 주인의 줄이 「다시 연결」이어도 조직 공개 줄로 넘어가지 않는다. 사람이 연결한 자격이 조용히 조직의 자격으로 바뀌면 왜 결과가 줄었는지 알 수 없다.
+ */
+export const activeCredential = async (appId: string, config: KernelConfig): Promise<AppCredential | undefined> =>
+{
+    for (const holder of holderChain(callHolder(config)))
+    {
+        const credential = await config.store.getAppCredential(config.tenantId, appId, holder);
+
+        if (holdsTokens(credential))
+        {
+            return credential;
+        }
+    }
+
+    return undefined;
+};
+
 /** 봉인한 토큰 묶음을 푼다. 꾸러미에 맞는 열쇠가 없거나 문맥이 다르거나 모양이 틀리면 `undefined` 다 */
 export const openSecrets = (keys: ReadonlyArray<Buffer>, sealed: string | undefined, context: string): TokenSecrets | undefined =>
 {
@@ -86,7 +121,7 @@ export const storeTokens = async (config: KernelConfig, key: Buffer, credential:
 {
     const { reason: _reason, requiredScope, expiresAt: _expires, ...rest } = credentialFields(credential);
     const still = requiredScope !== undefined && !coversScope(tokens.scope, requiredScope) ? { requiredScope } : {};
-    const sealed = sealJson(key, { ...secrets, accessToken: tokens.accessToken, ...(tokens.refreshToken === undefined ? {} : { refreshToken: tokens.refreshToken }) }, sealContext(config.tenantId, credential.appId, "tokens"));
+    const sealed = sealJson(key, { ...secrets, accessToken: tokens.accessToken, ...(tokens.refreshToken === undefined ? {} : { refreshToken: tokens.refreshToken }) }, sealContext(config.tenantId, credential.appId, "tokens", credential.holder));
 
     return config.store.saveAppCredential(config.tenantId, {
         ...rest,
@@ -165,9 +200,9 @@ const stillUsable = (credential: AppCredential, secrets: TokenSecrets, now: Date
  * 잠그고 갱신한다. 잠근 뒤에 줄을 다시 읽어, 그사이 다른 쪽이 갱신했거나(봉인한 글이 바뀜) 다시 연결로 적었으면 그것을 따른다.
  */
 const refreshLocked = async (app: AppManifest, config: KernelConfig, vault: Extract<Vault, { readonly ok: true }>, seen: AppCredential, secrets: TokenSecrets, now: Date): Promise<Bearer> =>
-    config.store.lockAppCredential(config.tenantId, app.id, "org", async (): Promise<Bearer> =>
+    config.store.lockAppCredential(config.tenantId, app.id, seen.holder, async (): Promise<Bearer> =>
     {
-        const latest = await config.store.getAppCredential(config.tenantId, app.id, "org");
+        const latest = await config.store.getAppCredential(config.tenantId, app.id, seen.holder);
 
         if (latest === undefined || latest.sealed === undefined || latest.status === "pending")
         {
@@ -184,7 +219,7 @@ const refreshLocked = async (app: AppManifest, config: KernelConfig, vault: Extr
             return refresh(config, vault.key, latest, secrets, now);
         }
 
-        const renewed = openSecrets(vault.keys, latest.sealed, sealContext(config.tenantId, app.id, "tokens"));
+        const renewed = openSecrets(vault.keys, latest.sealed, sealContext(config.tenantId, app.id, "tokens", latest.holder));
 
         return renewed === undefined ? { kind: "unavailable" } : { kind: "token", token: renewed.accessToken };
     }).catch((error: unknown) =>
@@ -216,9 +251,9 @@ export const bearerFor = async (app: AppManifest, config: KernelConfig, options:
         return { kind: "absent" };
     }
 
-    const credential = await config.store.getAppCredential(config.tenantId, app.id, "org");
+    const credential = await activeCredential(app.id, config);
 
-    if (credential === undefined || credential.sealed === undefined || credential.status === "pending")
+    if (credential === undefined)
     {
         return { kind: "absent" };
     }
@@ -245,7 +280,7 @@ export const bearerFor = async (app: AppManifest, config: KernelConfig, options:
         return { kind: "unavailable" };
     }
 
-    const secrets = openSecrets(vault.keys, credential.sealed, sealContext(config.tenantId, app.id, "tokens"));
+    const secrets = openSecrets(vault.keys, credential.sealed, sealContext(config.tenantId, app.id, "tokens", credential.holder));
 
     if (secrets === undefined)
     {
@@ -274,7 +309,7 @@ export const bearerFor = async (app: AppManifest, config: KernelConfig, options:
 /** 서버가 403 `insufficient_scope` 로 더 필요한 범위를 알렸다. 받은 범위와 합쳐 적고 「다시 연결」로 둔다(단계 올리기는 사람이 다시 동의한다) */
 export const noteInsufficientScope = async (app: AppManifest, config: KernelConfig, scope: string | undefined, now: Date = new Date()): Promise<void> =>
 {
-    const credential = await config.store.getAppCredential(config.tenantId, app.id, "org");
+    const credential = await activeCredential(app.id, config);
 
     if (credential !== undefined)
     {
