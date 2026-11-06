@@ -85,6 +85,8 @@ export { receiveAppEvent } from "./app-event-inbox";
 export { appConnection, clientMetadata, disconnectApp, finishAppConnect, oauthCallbackUrl, safeReturnTo, startAppConnect } from "./app-auth/connect";
 export type { AppConnection, ConnectFailure, ConnectFinish, ConnectStart, DisconnectResult, FinishFailure } from "./app-auth/connect";
 export { connectionsFor, sessionConnection } from "./app-auth/connections";
+export { agentAccounts, registerAgent, unregisterAgent } from "./app-auth/agents";
+export type { AgentAccount, AgentAccounts, AgentRegisterFailure, AgentRegisterResult, AgentUnregisterResult } from "./app-auth/agents";
 export { publicJwks } from "./assertion-keys";
 export type { ConnectionRow, Connections, SessionConnection } from "./app-auth/connections";
 export type { AppEventResult } from "./app-event-inbox";

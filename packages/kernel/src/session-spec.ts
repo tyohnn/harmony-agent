@@ -20,7 +20,7 @@ import { defaultEnvironmentOf, environmentForSession, environmentOfDeployment } 
  * ⚠ 세션 · 배포에 묶이지 않은 부름(앱 목록의 연결 상태 · 연결하기 · 세션 없이 부른 화면의 목록)은 금고 줄을 싣지 않아 조직의 자격 증명을 쓴다.
  * ⚠ **세션에 묶인 부름은 그 세션의 청중이 정한 주인의 줄을 싣는다**(`credentialHolder`). 부른 사람이 아니라 세션이 선 자리다. 소유자가 남의 DM 을
  *    열어 화면의 도구를 불러도 그 DM 의 주인(연 사람)의 줄이고, 채널의 스레드는 누가 말해도 그 채널의 줄이다. 배포에 묶인 부름(앱 이벤트 구독)은 채널에
- *    서지 않고 연 사람도 없어 조직 공개 줄이다.
+ *    서지 않고 연 사람도 없어 조직 공개 줄이다. 배포가 연 세션과 배포에 묶인 부름은 그 배포의 에이전트 계정을 먼저 싣는다(`credentialActor`, DM 은 빼고).
  * ⚠ **배포의 세션은 열 때 그 컴퓨터가 뜬 환경 · 설정의 지문 · 뜬 때를 세션의 머리에 남긴다**(`sessionSetting`). 환경에는 버전이 없어서, 컴퓨터를
  *    다시 띄운 뒤에도 지난 세션이 어느 설정으로 돌았는지 가리려면 연 때 적어야 한다. 사본이 아니라 지문인 까닭은 사본이 컴퓨터의 줄에 이미 있어서다.
  *    지금 컴퓨터의 지문과 같으면 지금 설정이고, 다르면 그 세션 뒤에 다시 띄운 것이다(`sessionEnvironment`).
@@ -135,6 +135,9 @@ export const withSessionCredentials = async (sessionId: string, config: KernelCo
     };
 };
 
-/** 배포에 묶인 부름(앱 이벤트 구독)의 설정. 그 배포의 컴퓨터가 뜬 설정의 금고 줄만 쓴다. 없는 배포면 어느 토큰도 쓰지 않는다 */
+/**
+ * 배포에 묶인 부름(앱 이벤트 구독)의 설정. 그 배포의 컴퓨터가 뜬 설정의 금고 줄만 쓴다. 없는 배포면 어느 토큰도 쓰지 않는다. 그 배포의 에이전트 계정이
+ * 있으면 그것이 먼저다(2026-11-06)
+ */
 export const withDeploymentCredentials = async (deploymentId: string, config: KernelConfig): Promise<KernelConfig> =>
-    ({ ...config, appCredentials: (await deploymentSpec(deploymentId, config))?.computer.app_credentials ?? NO_CREDENTIALS, credentialHolder: ORG_HOLDER });
+    ({ ...config, appCredentials: (await deploymentSpec(deploymentId, config))?.computer.app_credentials ?? NO_CREDENTIALS, credentialHolder: ORG_HOLDER, credentialActor: deploymentId });

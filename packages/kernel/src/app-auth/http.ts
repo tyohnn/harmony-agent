@@ -72,9 +72,9 @@ export const postForm = async (url: string, form: Readonly<Record<string, string
     return call(url, { method: "POST", headers, body: body.toString(), redirect: "error" });
 };
 
-/** 등록 끝점에 JSON 을 보낸다 */
-export const postJson = async (url: string, body: unknown): Promise<HttpAnswer> =>
-    call(url, { method: "POST", headers: { "content-type": "application/json", accept: "application/json" }, body: JSON.stringify(body), redirect: "error" });
+/** 등록 끝점에 JSON 을 보낸다. 에이전트의 등록은 소유자의 토큰을 처음 접근 토큰으로 싣는다(RFC 7591 §3) */
+export const postJson = async (url: string, body: unknown, headers: Readonly<Record<string, string>> = {}): Promise<HttpAnswer> =>
+    call(url, { method: "POST", headers: { "content-type": "application/json", accept: "application/json", ...headers }, body: JSON.stringify(body), redirect: "error" });
 
 /**
  * 글 하나를 읽는다(도메인 소유 확인의 도전, 7c). 닿지 않거나 늦거나 200 이 아니면 빈 글이다.

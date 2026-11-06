@@ -38,6 +38,7 @@ import { appToolList, appTools, getApp, listApps, withClient } from "../apps";
 import { eachTenant, type KernelConfig, type KernelEnv } from "../config";
 import { publicUrl } from "../grants";
 import { unseal } from "../vault";
+import { agentScopeFor } from "./agents";
 import { credentialFields, openSecrets, openVault, sealJson, storeTokens, TokenSecrets } from "./credentials";
 import { discover, probe, type DiscoveryFailure } from "./discovery";
 import { postForm, postJson } from "./http";
@@ -217,7 +218,8 @@ export const startAppConnect = async (appId: string, options: { readonly returnT
         ...(server.scopesSupported === undefined ? {} : { serverScopes: server.scopesSupported }),
         ...(sameResource ? { previous: scopeUnion(credential?.scope, credential?.requiredScope) } : {}),
     });
-    const scope = holderPerson(holder) === undefined ? requested : withOpenId(requested, server.scopesSupported);
+    // ⚠ 사람의 줄은 openid 를, 조직 소유자의 줄은 앱이 받으면 에이전트 등록의 범위를 함께 청한다(`agents.ts`)
+    const scope = holderPerson(holder) === undefined ? requested : withOpenId(scopeUnion(requested, await agentScopeFor(app, holder, config)), server.scopesSupported);
     const redirectUri = oauthCallbackUrl(appId);
     const registration = chooseRegistration(server, { ...(app.oauth === undefined ? {} : { preRegisteredClientId: app.oauth.clientId }), clientMetadataUrl: clientMetadataUrl() });
 
