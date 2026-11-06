@@ -1,3 +1,4 @@
+import type { Widening } from "@os-playground/session";
 import { Result, Schema } from "effect";
 
 import type { KernelConfig } from "../config";
@@ -25,6 +26,28 @@ export interface ToolCaller
 {
     readonly sessionId: string;
     readonly instanceId: string;
+    /**
+     * DM 을 연 사람이 이 호출 하나를 승인 카드로 허락했다(12b 의 쓰기 쪽, 2026-11-06). 처리기는 이것이 있을 때만 지금 대화보다 넓은 자리에
+     * 쓰고, 그때도 그 자리가 여전히 「묻는 자리」(`*WriteVerdict` 의 `ask`)인지 다시 잰다. SDK 어댑터가 허락의 장부(`ApprovedCalls`)에서
+     * 꺼내 싣고, 모델이 넘긴 값으로는 서지 않는다.
+     */
+    readonly approved?: true;
+}
+
+/**
+ * DM 의 에이전트가 더 넓은 자리에 쓰려 할 때 사람에게 물을 것(2026-11-06). 승인 카드에 실을 자리(`widening`)와, 사람이 거절했을 때 모델에
+ * 돌려줄 해요체 글(`refusal`, 지금의 거절 글)이다.
+ */
+export interface WideningAsk
+{
+    readonly widening: Widening;
+    readonly refusal: string;
+}
+
+/** 사람이 허락한 호출의 장부. 차례마다 하나이고, 허락 하나는 같은 도구 · 같은 입력의 호출 하나에만 쓰인다(`widening.ts`) */
+export interface ApprovedCalls
+{
+    readonly take: (toolName: string, input: unknown) => boolean;
 }
 
 /**
@@ -67,6 +90,11 @@ export interface ToolSpec<Input extends ToolInput>
      * 지금의 장부에서도 뜻이 같은 도구만 켠다. 받은편지함 보고(`inbox.report`)와 코디네이터에게 전하기(`coordinator.send`)가 그렇다
      */
     readonly replays?: boolean;
+    /**
+     * 쓰는 도구가 이 호출에서 DM 을 연 사람에게 물어야 하는가. 에이전트가 쓸 수 있고, 지금 대화보다 넓으며, DM 을 연 사람이 쓸 수 있는 자리일
+     * 때만 물을 것을 돌려준다. 실물 차례의 PreToolUse 훅이 부르고, 돌려주면 권한 방식이 「자동」이어도 사람에게 묻는다
+     */
+    readonly widens?: (input: Input["Type"], caller: ToolCaller, config: KernelConfig) => Promise<WideningAsk | undefined>;
     readonly run: (input: Input["Type"], caller: ToolCaller, config: KernelConfig) => Promise<ToolOutcome>;
 }
 
@@ -82,9 +110,29 @@ export interface SystemTool
     readonly destructive: boolean;
     readonly replays: boolean;
     readonly call: (raw: unknown, caller: ToolCaller, config: KernelConfig) => Promise<ToolOutcome>;
+    /** 물어야 하면 물을 것. 입력이 맞지 않거나 묻지 않는 도구면 `undefined` 다 */
+    readonly widens: (raw: unknown, caller: ToolCaller, config: KernelConfig) => Promise<WideningAsk | undefined>;
+    /** 같은 호출인지 견줄 열쇠. 입력을 Effect Schema 로 확인한 값을 칸 이름 차례로 적은 글이다. 입력이 맞지 않으면 `undefined` 다 */
+    readonly keyOf: (raw: unknown) => string | undefined;
 }
 
 const messageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error));
+
+/** 칸 이름 차례로 적은 JSON. SDK 의 zod 를 지난 값과 모델이 넘긴 값이 칸의 차례만 달라도 같은 열쇠가 되게 한다 */
+const stableJson = (value: unknown): string =>
+{
+    if (Array.isArray(value))
+    {
+        return `[${value.map(stableJson).join(",")}]`;
+    }
+
+    if (typeof value === "object" && value !== null)
+    {
+        return `{${Object.entries(value).filter(([, each]) => each !== undefined).sort(([left], [right]) => left.localeCompare(right)).map(([key, each]) => `${JSON.stringify(key)}:${stableJson(each)}`).join(",")}}`;
+    }
+
+    return JSON.stringify(value) ?? "null";
+};
 
 export const defineTool = <Input extends ToolInput>(spec: ToolSpec<Input>): SystemTool =>
 {
@@ -98,6 +146,18 @@ export const defineTool = <Input extends ToolInput>(spec: ToolSpec<Input>): Syst
         readOnly: spec.readOnly,
         destructive: spec.destructive ?? false,
         replays: spec.replays ?? false,
+        widens: async (raw, caller, config) =>
+        {
+            const decoded = decode(raw);
+
+            return spec.widens === undefined || Result.isFailure(decoded) ? undefined : spec.widens(decoded.success, caller, config).catch(() => undefined);
+        },
+        keyOf: (raw) =>
+        {
+            const decoded = decode(raw);
+
+            return Result.isFailure(decoded) ? undefined : `${spec.name}:${stableJson(decoded.success)}`;
+        },
         call: async (raw, caller, config) =>
         {
             const decoded = decode(raw);

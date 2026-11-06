@@ -14,6 +14,7 @@ import {
     mediaTypeOf,
     readableSpaces,
     SIGNED_URL_SECONDS,
+    spaceWriteVerdict,
     validDrivePath,
     validMediaType,
     type Actor,
@@ -44,6 +45,7 @@ import { readSpaceFile, textBytes, textOf, writeSpaceFile, type SpaceFileRead } 
  *    세션의 청중이 함께 볼 수 있는 공간만 읽고 쓴다(`audienceSeesSpace`). 범위 밖의 공간은 없는 것으로 답한다.
  * ⚠ **세션은 지금 대화의 청중보다 넓은 공간에 쓰지 않는다(12b 의 쓰기 쪽).** 비공개 채널의 대화는 제 채널의 공간에만, DM 은 어느 공간에도
  *    쓰지 않는다(`audienceCoversSpace`). 읽을 수 있는 공간이라 없는 것이 아니라 쓰기의 거절(`denied` · `wider`)로 답하고, 목록은 쓸 수 없다고 싣는다.
+ *    다만 DM 의 세션은 DM 을 연 사람이 쓸 수 있는 공간이면 그 사람이 승인 카드로 허락한 호출(`approved`)만 쓴다(2026-11-06, `spaceWriteVerdict`).
  * ⚠ **바이트는 바이트 저장소에 있고 장부는 그 자리만 든다**(`drive-bytes.ts`). 바이트를 읽는 길(내용 · 바이트 · 서명한 주소)도 모두 이 파일의
  *    판정을 먼저 지난다. 버킷은 비공개이고 서명한 주소는 판정을 지난 바로 그 부름에 60초만 산다.
  */
@@ -57,7 +59,7 @@ export type { DriveEntry, SpaceScope } from "@os-playground/agents";
  */
 export type DriveCaller =
     | { readonly type: "user_actor"; readonly userId: string }
-    | { readonly type: "session_actor"; readonly sessionId: string }
+    | { readonly type: "session_actor"; readonly sessionId: string; readonly approved?: true }
     | { readonly type: "app_actor"; readonly appId: string; readonly sessionId: string };
 
 export type DriveWrite =
@@ -74,6 +76,8 @@ interface Caller
     readonly author: FileAuthor;
     /** 세션의 이름으로 불렀으면 그 세션의 청중. 사람이 창에서 부르면 없다 */
     readonly audience?: Audience;
+    /** DM 을 연 사람이 이 쓰기를 허락했다. 시스템 도구의 처리기가 허락의 장부에서 꺼내 싣는다. 앱의 쓰기에는 서지 않는다 */
+    readonly approved?: true;
 }
 
 /** 부른 이를 판정받는 쪽과 판에 적을 쓴 이로 옮긴다. 배포 없이 연 세션과 없는 세션(과 그 세션에서 불린 앱)은 `undefined` 다 */
@@ -95,6 +99,7 @@ const resolve = async (by: DriveCaller, config: KernelConfig): Promise<Caller | 
         actor: { type: "instance", instanceId: session.instanceId },
         author: by.type === "app_actor" ? { type: "app_actor", appId: by.appId } : { type: "session_actor", sessionId: by.sessionId, instanceId: session.instanceId },
         audience: audienceOf(await seatOf(session, config)),
+        ...(by.type === "session_actor" && by.approved === true ? { approved: true } : {}),
     };
 };
 
@@ -151,12 +156,15 @@ export interface SpaceSummary
     readonly scope: SpaceScope;
     readonly name: string;
     readonly writable: boolean;
+    /** DM 의 세션이 쓰려면 DM 을 연 사람에게 먼저 묻는 공간이다(2026-11-06). 쓸 수 있는 공간으로 싣고 이 표시를 단다 */
+    readonly asks?: true;
 }
 
 /**
  * 부른 이가 읽을 수 있는 공간을 공용 · 팀 · 프로젝트 차례로 돌려준다. 배포 없이 연 세션과 없는 세션은 `undefined` 다.
  *
  * ⚠ 에이전트가 드라이브 도구로 공간의 번호를 알아내는 자리다. 목록에 서는 공간과 문의 판정은 도메인의 `readableSpaces` 하나로 같다.
+ * ⚠ DM 의 세션이 물으면 쓸 수 있는 공간(`asks`)도 쓸 수 있다고 싣는다. 그 세션에서 불린 앱은 승인 카드를 세우지 못하므로 쓸 수 없다고 싣는다.
  */
 export const listSpaces = async (by: DriveCaller, config: KernelConfig): Promise<ReadonlyArray<SpaceSummary> | undefined> =>
 {
@@ -167,22 +175,48 @@ export const listSpaces = async (by: DriveCaller, config: KernelConfig): Promise
         return undefined;
     }
 
-    const nameOf = (scope: SpaceScope): string =>
-    {
-        switch (scope.kind)
-        {
-            case "org":
-                return "공용";
-            case "team":
-                return roster.teams.find((team) => team.id === scope.teamId)?.name ?? scope.teamId;
-            case "project":
-                return roster.rows.find((project) => project.id === scope.projectId)?.name ?? scope.projectId;
-        }
-    };
+    const asks = (scope: SpaceScope): boolean => by.type === "session_actor" && caller.audience !== undefined && spaceWriteVerdict(caller.audience, scope, roster) === "ask";
 
     return readableSpaces(roster, caller.actor)
         .filter(({ scope }) => reads(roster, caller, scope))
-        .map(({ scope, writable }) => ({ scope, name: nameOf(scope), writable: writable && covers(roster, caller, scope) }));
+        .map(({ scope, writable }) =>
+        {
+            const asked = writable && asks(scope);
+
+            return { scope, name: spaceName(roster, scope), writable: writable && (covers(roster, caller, scope) || asked), ...(asked ? { asks: true as const } : {}) };
+        });
+};
+
+/** 공간의 이름. 공용 공간은 「공용」이고, 팀과 프로젝트는 그 이름이다 */
+const spaceName = (roster: Roster & { readonly rows: ReadonlyArray<Project> }, scope: SpaceScope): string =>
+{
+    switch (scope.kind)
+    {
+        case "org":
+            return "공용";
+        case "team":
+            return roster.teams.find((team) => team.id === scope.teamId)?.name ?? scope.teamId;
+        case "project":
+            return roster.rows.find((project) => project.id === scope.projectId)?.name ?? scope.projectId;
+    }
+};
+
+/**
+ * 그 세션이 그 공간에 쓰려면 DM 을 연 사람에게 물어야 하는가(2026-11-06). 세션의 배포가 쓸 수 있고, 지금 대화보다 넓으며, DM 을 연 사람이 쓸 수 있는
+ * 공간이면 그 공간의 이름을, 아니면 `undefined` 를 돌려준다. 시스템 도구 `drive.write` 가 승인 카드를 세우기 전에 부른다.
+ */
+export const spaceToWiden = async (scope: SpaceScope, by: DriveCaller, config: KernelConfig): Promise<string | undefined> =>
+{
+    const granted = await access(scope, by, config);
+
+    if (granted?.writable !== true || granted.caller.audience === undefined)
+    {
+        return undefined;
+    }
+
+    const roster = await fullRoster(config);
+
+    return spaceWriteVerdict(granted.caller.audience, scope, roster) === "ask" ? spaceName(roster, scope) : undefined;
 };
 
 /** 공간의 지금 파일. 경로 차례이고 내용은 싣지 않는다 */
@@ -338,8 +372,10 @@ export const writeDriveFile = async (scope: SpaceScope, change: DriveChange, by:
         return { kind: "denied" };
     }
 
-    // ⚠ 청중은 세션이 선 채널을 보므로, 그 채널이 다른 프로젝트여도 공개 여부를 알 수 있게 명부 전체로 잰다
-    if (granted.caller.audience !== undefined && !covers(await fullRoster(config), granted.caller, scope))
+    // ⚠ 청중은 세션이 선 채널을 보므로, 그 채널이 다른 프로젝트여도 공개 여부를 알 수 있게 명부 전체로 잰다. DM 은 묻는 자리에서 허락받은 호출만 쓴다
+    const verdict = granted.caller.audience === undefined ? "covered" : spaceWriteVerdict(granted.caller.audience, scope, await fullRoster(config));
+
+    if (verdict === "wider" || (verdict === "ask" && granted.caller.approved !== true))
     {
         return { kind: "denied", wider: true };
     }

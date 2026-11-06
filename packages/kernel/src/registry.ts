@@ -299,6 +299,18 @@ export const starterOf = (events: ReadonlyArray<TimedEvent>, requestId: string):
 };
 
 /**
+ * 그 승인 물음에 답할 사람. DM 에서 더 넓은 자리에 쓰는 물음(`widening`)은 DM 을 연 사람이고(2026-11-06), 나머지는 그 차례를 시작한 사람이다.
+ *
+ * ⚠ 넓히는 물음은 DM 을 연 사람의 자격으로 셈한 것이라 그 사람만 허락한다. 사람 없이 시작한 차례여도, 남의 DM 을 보는 소유자여도 답하지 못한다.
+ */
+export const approverOf = (events: ReadonlyArray<TimedEvent>, requestId: string, openedBy: string | undefined): string | undefined =>
+{
+    const asked = events.find((timed) => timed.event.kind === "permission.asked" && timed.event.requestId === requestId)?.event;
+
+    return asked?.kind === "permission.asked" && asked.widening !== undefined && openedBy !== undefined ? openedBy : starterOf(events, requestId);
+};
+
+/**
  * 승인의 답. 넘겼으면 `answered`, 기다리는 물음이 없거나 부르는 쪽이 볼 수 없는 세션이면 `missing`, 그 차례를 시작한 사람이 아니면
  * `not-starter` 다(12b, 도메인의 `canApprove`). 공유 스레드에서 남이 시작한 차례는 기다리는 중으로만 보인다.
  */
@@ -314,7 +326,7 @@ export const answer = async (id: string, requestId: string, decision: Decision, 
         return "missing";
     }
 
-    if (!canApprove(config.principal, starterOf(session.events, requestId)))
+    if (!canApprove(config.principal, approverOf(session.events, requestId, session.seat.openedBy)))
     {
         return "not-starter";
     }

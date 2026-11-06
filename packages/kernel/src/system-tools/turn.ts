@@ -4,7 +4,7 @@ import { isCoordinator } from "@os-playground/agents";
 import type { KernelConfig } from "../config";
 import type { ToolCalled } from "../replay";
 import { SYSTEM_TOOLS } from "./index";
-import { autoAllowed, OS_SERVER, sdkToolName, toolsFor, type SystemTool } from "./registry";
+import { autoAllowed, OS_SERVER, sdkToolName, toolsFor, type ApprovedCalls, type SystemTool } from "./registry";
 import { osServer } from "./sdk";
 
 /**
@@ -37,7 +37,7 @@ const grantedTools = async (instanceId: string, sessionId: string, config: Kerne
 export const systemToolNames = async (sessionId: string, instanceId: string, config: KernelConfig, tools: ReadonlyArray<SystemTool> = SYSTEM_TOOLS): Promise<ReadonlyArray<string>> =>
     (await grantedTools(instanceId, sessionId, config, tools)).map((tool) => sdkToolName(tool.name));
 
-export const systemTurn = async (sessionId: string, instanceId: string | undefined, config: KernelConfig, tools: ReadonlyArray<SystemTool> = SYSTEM_TOOLS): Promise<SystemTurn | undefined> =>
+export const systemTurn = async (sessionId: string, instanceId: string | undefined, config: KernelConfig, tools: ReadonlyArray<SystemTool> = SYSTEM_TOOLS, approvals?: ApprovedCalls): Promise<SystemTurn | undefined> =>
 {
     if (instanceId === undefined)
     {
@@ -49,7 +49,7 @@ export const systemTurn = async (sessionId: string, instanceId: string | undefin
     return granted.length === 0
         ? undefined
         : {
-            servers: { [OS_SERVER]: osServer(granted, { sessionId, instanceId }, config) },
+            servers: { [OS_SERVER]: osServer(granted, { sessionId, instanceId }, config, approvals) },
             allowedTools: autoAllowed(granted),
             tools: granted.map((tool) => sdkToolName(tool.name)),
         };

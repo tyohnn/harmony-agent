@@ -1,7 +1,7 @@
 import type { SpaceScope } from "@os-playground/agents";
 import { Schema } from "effect";
 
-import { driveFileHistory, listSpace, listSpaces, readDriveFile, writeDriveFile, type DriveCaller } from "../drive";
+import { driveFileHistory, listSpace, listSpaces, readDriveFile, spaceToWiden, writeDriveFile, type DriveCaller } from "../drive";
 import { defineTool, type SystemTool, type ToolCaller, type ToolOutcome } from "./registry";
 
 /**
@@ -14,6 +14,8 @@ import { defineTool, type SystemTool, type ToolCaller, type ToolOutcome } from "
  * ⚠ 공간은 글 하나(`org` · `team:<팀 번호>` · `project:<프로젝트 번호>`)로 주고받는다. 모델은 `drive.list` 를 공간 없이 불러
  *    번호를 알아낸다.
  * ⚠ 지금 대화의 청중보다 넓은 공간(비공개 채널에서 공개 채널의 공간 · DM 에서 채널의 공간)에 쓰면 드라이브 API 가 막고, 그 까닭을 따로 알린다(`WIDER_SPACE`).
+ * ⚠ DM 에서는 DM 을 연 사람이 쓸 수 있는 공간이면 쓰기 전에 그 사람에게 묻는다(`widens`, 2026-11-06). 허락받은 호출(`approved`)만 쓰고,
+ *    거절하면 같은 글(`WIDER_SPACE`)로 답한다. 목록에는 그 공간을 쓸 수 있다고 싣고 `asks` 를 붙인다.
  * ⚠ 쓰기는 지우지 않는다. 지우는 도구는 따로 두고, 그때 되돌릴 수 없는 일(`destructive`)인지 다시 정한다.
  */
 const SPACE = /^(org|team:[^\s:]+|project:[^\s:]+)$/;
@@ -54,7 +56,7 @@ export const scopeOf = (id: string): SpaceScope =>
     }
 };
 
-const bySession = (caller: ToolCaller): DriveCaller => ({ type: "session_actor", sessionId: caller.sessionId });
+const bySession = (caller: ToolCaller): DriveCaller => ({ type: "session_actor", sessionId: caller.sessionId, ...(caller.approved === true ? { approved: true } : {}) });
 
 const ok = (data: Readonly<Record<string, unknown>>): ToolOutcome => ({ ok: true, data });
 
@@ -73,7 +75,7 @@ const notText = (mediaType: string, size: number): string =>
 
 export const driveList = defineTool({
     name: "drive.list",
-    description: "조직 드라이브를 본다. space 를 비우면 이 에이전트가 읽을 수 있는 공간(번호 · 이름 · 쓸 수 있는지)을, space 를 주면 그 공간의 지금 파일(경로 · 판 · 바이트 수 · 형식 · 고친 시각)을 돌려준다. 내용은 싣지 않는다.",
+    description: "조직 드라이브를 본다. space 를 비우면 이 에이전트가 읽을 수 있는 공간(번호 · 이름 · 쓸 수 있는지 · 쓰기 전에 이 대화를 연 사람에게 묻는지)을, space 를 주면 그 공간의 지금 파일(경로 · 판 · 바이트 수 · 형식 · 고친 시각)을 돌려준다. 내용은 싣지 않는다.",
     input: Schema.Struct({ space: Schema.optionalKey(space) }),
     access: "deployment",
     readOnly: true,
@@ -83,7 +85,7 @@ export const driveList = defineTool({
         {
             const found = await listSpaces(bySession(caller), config);
 
-            return found === undefined ? fail(NO_SPACE) : ok({ spaces: found.map((each) => ({ space: spaceId(each.scope), name: each.name, writable: each.writable })) });
+            return found === undefined ? fail(NO_SPACE) : ok({ spaces: found.map((each) => ({ space: spaceId(each.scope), name: each.name, writable: each.writable, ...(each.asks === true ? { asks: true } : {}) })) });
         }
 
         const files = await listSpace(scopeOf(input.space), bySession(caller), config);
@@ -117,7 +119,7 @@ export const driveRead = defineTool({
 
 export const driveWrite = defineTool({
     name: "drive.write",
-    description: "드라이브에 파일 하나를 새 판으로 쓴다. 지난 판은 지우지 않고 내력에 남는다. baseVersion 을 주면 그 사이 남이 고친 파일은 덮지 않는다(새 파일은 0). 쓸 수 있는 공간은 drive_list 의 writable 이 true 인 공간뿐이다.",
+    description: "드라이브에 파일 하나를 새 판으로 쓴다. 지난 판은 지우지 않고 내력에 남는다. baseVersion 을 주면 그 사이 남이 고친 파일은 덮지 않는다(새 파일은 0). 쓸 수 있는 공간은 drive_list 의 writable 이 true 인 공간뿐이다. asks 가 true 인 공간은 쓰기 전에 이 대화를 연 사람에게 묻고, 허락받으면 쓴다.",
     input: Schema.Struct({
         space,
         path,
@@ -126,6 +128,12 @@ export const driveWrite = defineTool({
     }),
     access: "deployment",
     readOnly: false,
+    widens: async (input, caller, config) =>
+    {
+        const name = await spaceToWiden(scopeOf(input.space), bySession(caller), config);
+
+        return name === undefined ? undefined : { widening: { place: "space", name, file: input.path }, refusal: WIDER_SPACE };
+    },
     run: async (input, caller, config) =>
     {
         const written = await writeDriveFile(

@@ -22,7 +22,9 @@ import { runReplay } from "./replay";
 import { sessionSetting, withSessionCredentials } from "./session-spec";
 import type { RunContext } from "./run";
 import { replayedTools, systemToolNames, systemTurn } from "./system-tools/turn";
+import { SYSTEM_TOOLS } from "./system-tools/index";
 import { turnOptionsFor } from "./turn-options";
+import { wideningGate, type WideningGate } from "./widening";
 import { prepareWorkspace } from "./workspace";
 
 /**
@@ -151,6 +153,8 @@ const runTurn = (session: LiveSession, config: KernelConfig, sent: PreparedMessa
     // ⚠ 기억은 그 세션의 청중이 볼 수 있는 범위만 펼치고, 지금 대화의 범위에만 적는다(12b)
     const audience = audienceOf(session.seat);
     let layout: MemoryLayout | undefined;
+    // ⚠ DM 에서 더 넓은 자리에 쓰기의 허락 장부는 실물 차례마다 하나다(2026-11-06). 차례 뒤 기억을 적을 때 허락받은 파일도 함께 적는다
+    let gate: WideningGate | undefined;
 
     const run = async (): Promise<void> =>
     {
@@ -193,7 +197,9 @@ const runTurn = (session: LiveSession, config: KernelConfig, sent: PreparedMessa
         const resume = sdkSessionOf(session);
         const apps = await listApps(config);
         const turnApps = await appTurn(apps, session.id, context, await withSessionCredentials(session.id, config));
-        const system = await systemTurn(session.id, instance?.record.id, config);
+        gate = instance === undefined ? undefined : wideningGate({ sessionId: session.id, instanceId: instance.record.id }, audience, config, layout === undefined ? undefined : { layout, cwd: context.cwd });
+
+        const system = await systemTurn(session.id, instance?.record.id, config, SYSTEM_TOOLS, gate);
 
         await runReal(turnApps.context, config, {
             ...(resume === undefined ? {} : { resume }),
@@ -207,6 +213,7 @@ const runTurn = (session: LiveSession, config: KernelConfig, sent: PreparedMessa
                 : { apps: { servers: turnApps.servers, allowedTools: turnApps.allowedTools, context: appContext, observe: turnApps.observe, prepareInput: turnApps.prepareInput, afterTool: turnApps.afterTool } }),
             ...(system === undefined ? {} : { system }),
             ...(briefing === undefined ? {} : { briefing: briefing.text }),
+            ...(gate === undefined ? {} : { widening: gate }),
             onInterrupt: (interrupt) =>
             {
                 handle.interrupt = async () =>
@@ -230,7 +237,7 @@ const runTurn = (session: LiveSession, config: KernelConfig, sent: PreparedMessa
             return;
         }
 
-        const paths = await pushMemory(instance.record, session.id, audience, config).catch(() => []);
+        const paths = await pushMemory(instance.record, session.id, audience, config, new Date(), gate?.memoryApproved() ?? []).catch(() => []);
 
         if (paths.length > 0)
         {

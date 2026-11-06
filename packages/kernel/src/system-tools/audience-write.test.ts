@@ -125,7 +125,7 @@ describe("비공개 채널의 차례가 쓰는 자리(12b 의 쓰기 쪽)", () =
 
 describe("DM 의 차례가 쓰는 자리(12b 의 쓰기 쪽)", () =>
 {
-    it("DM 의 차례는 그 사람이 구성원인 채널의 공간에도 쓰지 못한다. 그 채널의 다른 구성원이 함께 보는 자리다", async () =>
+    it("DM 의 차례는 DM 을 연 사람이 허락하지 않으면 그 사람이 구성원인 채널의 공간에도 쓰지 못한다. 그 채널의 다른 구성원이 함께 보는 자리다", async () =>
     {
         const dm = await sessionOf(cast.research, { openedBy: LOCAL_USER.id });
 
