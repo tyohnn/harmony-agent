@@ -4,7 +4,7 @@
 
 | 파일 | 맡는 것 |
 |---|---|
-| `file-store.ts` | 파일 장부. DB 없이 도는 개발용이다. 상태는 `ledger.json`, 사건은 `events/<세션>.jsonl` 에 둔다. 바이트 저장소 전의 드라이브(글을 든 파일 · 판)는 옮기기 전의 몸으로 읽고 (공간, 경로)의 해시로 파일 번호를 짓는다. 창과 콘솔이 같은 폴더를 쓰므로 부를 때마다 남이 바꿨는지(inode · 크기 · 시각) 보고 다시 읽으며, 상태는 옆 파일에 다 쓴 뒤 이름을 바꿔 쓴다. 코디네이터가 에이전트가 아닌 옛 프로젝트 줄은 채우지 않고 그 번호를 알리며 던진다. 슬러그 전의 팀 줄은 `withSlugs` 가 팀 번호로 채운다 |
+| `file-store.ts` | 파일 장부. DB 없이 도는 개발용이다. 상태는 `ledger.json`, 사건은 `events/<세션>.jsonl`, SDK 대화 기록은 `transcripts/<세션>/<열쇠의 해시>.jsonl` 에 둔다. 바이트 저장소 전의 드라이브(글을 든 파일 · 판)는 옮기기 전의 몸으로 읽고 (공간, 경로)의 해시로 파일 번호를 짓는다. 창과 콘솔이 같은 폴더를 쓰므로 부를 때마다 남이 바꿨는지(inode · 크기 · 시각) 보고 다시 읽으며, 상태는 옆 파일에 다 쓴 뒤 이름을 바꿔 쓴다. 코디네이터가 에이전트가 아닌 옛 프로젝트 줄은 채우지 않고 그 번호를 알리며 던진다. 슬러그 전의 팀 줄은 `withSlugs` 가 팀 번호로 채운다 |
 | `postgres-store.ts` | Postgres 장부(Supabase 의 `os` 스키마). RLS 는 모두 거절이라 이 서버만 읽고, 모든 질의가 `tenant_id` 로 좁힌다 |
 | `postgres-db.ts` | 풀 도구(`rows` · `transaction` · `iso`)와 사람이나 배포를 가리키는 두 칸(`user_id` · `instance_id`)의 변환 |
 | `postgres-projects.ts` · `postgres-teams.ts` · `postgres-drive.ts` | 표의 묶음. 프로젝트와 그 참여(코디네이터는 늘 있는 배포 하나 `coordinator_instance_id`, `20261106001000`. 사람이 맡았거나 빈 줄이 있으면 마이그레이션이 실패한다), 조직의 사람과 팀(팀 · 프로젝트의 목적 칸은 `20261106000700`, `null` 은 아직 적은 적이 없는 것. 팀의 슬러그는 `20261106004000` 이 채우고 `(tenant_id, slug)` 가 유일하며, 동시에 만들어 겹치면 `SLUG_ATTEMPTS` 번까지 다시 고른다), 드라이브의 공간 · 파일 · 판(바이트 대신 자리 · 파일 번호, `20261105970000`. 옮기기 전의 줄은 글을 들고, 판의 줄은 「글 → 자리」만 고친다) · 에이전트 공간 · DM 공간(`instance_id` · `user_id`, 배포마다 · (배포, 사람)마다 부분 유일 색인)과 메모리 파일의 frontmatter(`drive_file.meta`, null 은 아직 읽지 않은 것, `20261106002000`) |
@@ -23,6 +23,7 @@
 | `postgres-identity.ts` | 조직을 가리지 않는 읽기(12단계): 조직 모두 · 사람의 소속 · 줄의 조직(배포 · 구독) · 로컬 어댑터의 계정(`os.local_account`). 이 파일의 질의만 `tenant_id` 로 좁히지 않고, uuid 꼴이 아닌 번호는 묻지 않는다 |
 | `postgres-membership.ts` | 구성원 빼기 · 역할과 초대(12c, `20261105960000`). 뺀 사람은 행을 지우지 않고 `removed_at` 을 적는다(남긴 메시지 · 끝낸 스레드가 그 행을 가리킨다). 팀원 · 프로젝트의 초대를 지우는 일까지 트랜잭션 하나다. 사람은 코디네이터를 맡지 못해 코디네이터는 건드리지 않는다. 초대의 받기 · 취소는 `accepted_at is null` 인 행만 고치고, 토큰의 해시로 찾기만 조직으로 좁히지 않는다 |
 | `postgres-captures.ts` | 메모리의 날것(`os.memory_capture`, `20261106004100`). (테넌트, `origin_ref`)가 유일해 같은 것을 다시 넣지 않고, 정리기는 `for update skip locked` 로 한 번만 잡으며, 잡은 때(`claimed_at`)가 맞는 줄만 끝낸다. 오래 잡힌 줄은 다시 잡힌다 |
+| `postgres-transcripts.ts` | SDK 의 대화 기록(`os.sdk_transcript`, `20261106008000`). 커널의 세션 · SDK 세션 · 하위 경로마다 `seq` 차례로 쌓고, 같은 `uuid` 는 유일 색인과 `on conflict do nothing` 으로 한 번만 쌓는다. ⚠ 모델이 본 도구 결과가 모두 실리므로 `session_event` 만큼 민감하다 |
 | `postgres-environments.ts` | 환경과 배포의 컴퓨터(13단계). 기본 환경은 부분 유일 색인이 조직마다 하나로 지키고, 지우기는 환경 행을 잡고 가리키는 배포 · 세션을 센다. 컴퓨터는 배포마다 한 줄이고 `environment_id` 는 외래 키가 아니라 뜬 환경의 기록이다 |
 
 - ⚠ 창은 서버가 뜰 때 하나를 고른다. `DATABASE_URL` 이 있으면 Postgres, 없으면 저장소의 `.sessions/ledger`(`apps/shell/src/instrumentation.ts`).

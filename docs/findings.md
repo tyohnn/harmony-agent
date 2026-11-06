@@ -982,3 +982,14 @@ Console 열쇠(`CLAUDE_API_KEY`)로 뜬 아홉 녹취와, 그것으로 도는 e2
 
 - 근거(문서 · SDK 타입): 동적 예약은 큐 토픽만 겨누고, 지터 1~15분, 중복 전달이 있을 수 있다. `@vercel/queue` 소비자는 `vercel.json` 의 `experimentalTriggers` 로 푸시된다.
 - 추측: 실제 배포에서 `KERNEL_WAKE_CLOCK=vercel` 로 켰을 때 Next 라우트가 트리거로 불리는지는 확인하지 못했다. 켜기 전까지는 `tick` 이 기본이다.
+
+### SDK 의 대화 기록 옮겨 적기(`sessionStore`, 2026-11-06)
+
+결정 노트는 `docs/decisions/2026-11-06-에이전트의-차례는-Workflow-SDK-의-단계로-나눠-돌리고-durable-harness-는-쓰지-않는다.md` 입니다.
+
+| 본 것 | 근거 |
+|---|---|
+| `resume` 과 `sessionStore` 를 함께 주면 SDK 는 `query()` 를 열기 전에 `load` 를 한 번 부르고, 받은 줄로 이어 간다. 줄을 주면 디스크에 그 세션이 없어도 대화가 이어진다 | 실물 탐침 한 번(0.3.318, 녹취는 남기지 않았다) |
+| `load` 가 `null` 이면 「No conversation found with session ID」로 끝난다. 디스크의 파일은 보지 않는다 | 실물 탐침(같은 때) |
+| `append` 는 차례 동안 묶음으로 여러 번 오고, 쓰기는 디스크에 먼저 하고 그 뒤에 온다(dual-write) | 실물 탐침, SDK 타입의 설명 |
+| 실패한 `append` 는 세 번까지 다시 오고, 끝내 못 적은 묶음은 버린 채 차례를 그대로 돈다 | SDK 타입의 설명. 실물로는 보지 않았다 |
