@@ -18,7 +18,8 @@ import { Fold } from "./Fold";
  * 환경 · 컨텍스트 · 커넥터 · 결과물이 가는 선으로 나뉘어 위에서 아래로 서고, 머리도 닫기 단추도 없다.
  *
  * ⚠ 환경은 세션이 돈 환경(13단계)의 이름과 작업 폴더의 저장소 · 가지다. 실물은 클라우드 환경과 붙인 저장소들을 보인다. 배포의 세션이면 연 때
- *    컴퓨터를 띄운 때와 그 설정의 지문을 적고, 그 뒤 컴퓨터를 다른 설정으로 다시 띄웠으면 그렇다고 한 줄 더한다. 환경을 읽기 전에는 「로컬」이다.
+ *    컴퓨터를 띄운 때를 적고, 그 뒤 컴퓨터를 다른 설정으로 다시 띄웠으면 그렇다고 한 줄 더한다. 설정의 지문은 사람이 읽을 말이 아니라 세우지 않는다.
+ *    환경을 읽기 전에는 「로컬」이다.
  * ⚠ 결과물은 이 세션에서 바뀐 파일과 붙인 파일이다. 누르면 「파일」 곁칸에서 연다. 곁칸이 열리면 레일은 물러난다.
  * ⚠ 인스턴스로 연 세션은 환경에 그 인스턴스의 홈 폴더를, 「메모리」에 그 저장소의 파일을 보인다(5단계). 차례가 끝날 때마다 다시 읽는다.
  * ⚠ 칸의 이름(`aria-label`)은 「세션 정보」다. e2e 가 그 이름으로 레일을 찾는다.
@@ -99,8 +100,8 @@ export function InfoPanel({ view, instanceId, environment, contextUpdatedAt, onO
                     ? null
                     : (
                         <div data-slot="session-computer" className="-mt-1.5 flex flex-col gap-0.5 pl-6 text-[length:var(--ui-text-xs)] text-muted-foreground">
-                            <span className="truncate">{bootedLabel(environment.computer.bootedAt)} · <span className="font-mono">{environment.computer.spec}</span></span>
-                            {environment.computer.current ? null : <span>지금 컴퓨터는 다른 설정으로 떠 있어요.</span>}
+                            <span className="truncate">{bootedLabel(environment.computer.bootedAt)}</span>
+                            {environment.computer.current ? null : <span>그 뒤 다른 설정으로 컴퓨터를 다시 띄웠어요.</span>}
                         </div>
                     )}
                 <IconRow icon={<BookOpen aria-hidden />}>

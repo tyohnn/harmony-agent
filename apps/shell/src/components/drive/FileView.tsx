@@ -2,17 +2,19 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-import type { SpaceScope } from "@os-playground/agents";
+import { inlineSafe, type SpaceScope } from "@os-playground/agents";
 import { Alert, AlertAction, AlertDescription } from "@os-playground/ui/components/alert";
 import { Badge } from "@os-playground/ui/components/badge";
-import { Button } from "@os-playground/ui/components/button";
-import { History, Pencil } from "@os-playground/ui/icons";
+import { Button, buttonVariants } from "@os-playground/ui/components/button";
+import { Download, History, Pencil } from "@os-playground/ui/icons";
 
-import { fileHistory, readFile, writeFile, type DriveFile, type FileVersionRow } from "@/lib/driveApi";
+import { fileHistory, readFile, writeFile, type DriveFile, type FileVersionRow, type SharedMark } from "@/lib/driveApi";
 import { operationLabel } from "@/lib/drive";
+import { paths } from "@/lib/paths";
 import { ago } from "@/lib/format";
 
 import { FileEditor } from "./FileEditor";
+import { ShareDialog } from "./ShareDialog";
 
 /**
  * 연 파일 하나. 지금 판의 내용과 「고치기」, 그리고 내력(판 번호 · 동작 · 쓴 이 · 시각)이 선다.
@@ -20,14 +22,19 @@ import { FileEditor } from "./FileEditor";
  * ⚠ **저장은 늘 기준 판과 함께 간다.** 그사이 다른 곳(에이전트의 세션이나 다른 창)에서 새 판을 저장했으면 창구가 409 로 답한다.
  *    그때는 덮지 않고 최신 판을 다시 불러오며, 사람이 쓰던 글은 버리지 않고 「내 글로 다시 고치기」로 되살린다.
  * ⚠ 내력의 판을 누르면 그 판의 내용을 읽기만 한다. 지난 판을 보는 동안에는 고치지 않는다(어느 판을 기준으로 고치는지 헷갈린다).
+ *    지난 판의 내용은 누를 때 한 번 읽는다(바이트는 바이트 저장소에 있어 내력에 싣지 않는다).
+ * ⚠ 글이 아닌 파일(그림 · PDF)은 고치지 않는다. 그림은 바이트 창구(`/api/drive/raw`)의 주소로 보이고, 나머지는 「받기」로만 받는다.
+ * ⚠ 「고치기」는 그 파일의 새 판을 쓸 수 있는 사람에게만 선다(`writable`). 「보기」로 공유받은 파일과 읽기만 하는 공간의 파일이 그렇다.
+ * ⚠ 공유받은 파일(`shared`)은 주인 공간의 주소(`space`)로 열고 어느 공간에서 왔는지를 보인다. 공유받은 공간은 다시 공유하지 못하므로 「공유」를 두지 않는다.
  */
 type Loaded = { readonly kind: "loading" } | { readonly kind: "missing" } | { readonly kind: "ready"; readonly file: DriveFile };
 
-export function FileView({ space, path, onSaved }: { readonly space: SpaceScope; readonly path: string; readonly onSaved: () => void })
+export function FileView({ space, path, shared, onSaved }: { readonly space: SpaceScope; readonly path: string; readonly shared?: SharedMark; readonly onSaved: () => void })
 {
     const [loaded, setLoaded] = useState<Loaded>({ kind: "loading" });
     const [history, setHistory] = useState<ReadonlyArray<FileVersionRow>>([]);
     const [viewing, setViewing] = useState<number | null>(null);
+    const [past, setPast] = useState<{ readonly version: number; readonly file: DriveFile | undefined } | null>(null);
     const [editing, setEditing] = useState<{ readonly draft: string; readonly base: number } | null>(null);
     const [conflict, setConflict] = useState<string | null>(null);
     const [notice, setNotice] = useState<string | null>(null);
@@ -46,6 +53,7 @@ export function FileView({ space, path, onSaved }: { readonly space: SpaceScope;
     {
         setLoaded({ kind: "loading" });
         setViewing(null);
+        setPast(null);
         setEditing(null);
         setConflict(null);
         setNotice(null);
@@ -84,6 +92,16 @@ export function FileView({ space, path, onSaved }: { readonly space: SpaceScope;
         await load();
     };
 
+    const view = async (version: number): Promise<void> =>
+    {
+        setViewing(version);
+        setPast(null);
+
+        const file = await readFile(space, path, version);
+
+        setPast({ version, file });
+    };
+
     if (loaded.kind === "loading")
     {
         return null;
@@ -96,16 +114,24 @@ export function FileView({ space, path, onSaved }: { readonly space: SpaceScope;
 
     const { file } = loaded;
     const old = viewing === null || viewing === file.version ? undefined : history.find((row) => row.version === viewing);
+    const shown = old === undefined ? file : past?.version === old.version ? past.file : undefined;
 
     return (
         <section aria-label={path} className="flex min-h-0 flex-1 flex-col gap-4">
             <header className="flex flex-wrap items-center gap-2">
                 <h3 className="min-w-0 truncate font-mono font-medium">{path}</h3>
                 <Badge variant="outline">판 {old?.version ?? file.version}</Badge>
+                {shared === undefined ? null : <Badge variant="secondary">{shared.name}에서 공유</Badge>}
                 <span className="text-[length:var(--ui-text-sm)] text-muted-foreground">{old?.by ?? file.by} · {ago(old?.createdAt ?? file.updatedAt, now)}</span>
-                {editing === null && old === undefined
-                    ? <Button variant="outline" size="sm" className="ml-auto" onClick={() => setEditing({ draft: file.content, base: file.version })}><Pencil data-icon="inline-start" aria-hidden />고치기</Button>
-                    : null}
+                <span className="ml-auto flex items-center gap-2">
+                    {shared === undefined && old === undefined ? <ShareDialog space={space} path={path} /> : null}
+                    {shown === undefined
+                        ? null
+                        : <a className={buttonVariants({ variant: "ghost", size: "sm" })} href={paths.driveRawApi(space, path, old?.version)} download><Download data-icon="inline-start" aria-hidden />받기</a>}
+                    {editing === null && old === undefined && file.content !== null && file.writable
+                        ? <Button variant="outline" size="sm" onClick={() => setEditing({ draft: file.content ?? "", base: file.version })}><Pencil data-icon="inline-start" aria-hidden />고치기</Button>
+                        : null}
+                </span>
             </header>
 
             {conflict === null
@@ -140,11 +166,7 @@ export function FileView({ space, path, onSaved }: { readonly space: SpaceScope;
                 )}
 
             {editing === null
-                ? (
-                    <pre aria-label="파일 내용" className="min-h-32 overflow-auto whitespace-pre-wrap rounded-md bg-muted/40 p-3 font-mono text-[length:var(--ui-text-sm)]">
-                        {old === undefined ? file.content : (old.content ?? "이 판에서 파일을 지웠어요.")}
-                    </pre>
-                )
+                ? <FileBody space={space} path={path} file={shown} deleted={old?.operation === "deleted"} loading={old !== undefined && past?.version !== old.version} />
                 : <FileEditor key={`${editing.base}-${editing.draft.length}`} path={path} content={editing.draft} submit="새 판으로 저장" onSave={save} onClose={() => setEditing(null)} />}
 
             <div className="flex flex-col gap-1">
@@ -156,7 +178,7 @@ export function FileView({ space, path, onSaved }: { readonly space: SpaceScope;
                                 type="button"
                                 aria-current={(old?.version ?? file.version) === row.version ? "true" : undefined}
                                 className={`flex w-full items-center gap-3 rounded-md px-2 py-1.5 text-left text-[length:var(--ui-text-sm)] hover:bg-muted/60 ${(old?.version ?? file.version) === row.version ? "bg-muted" : ""}`}
-                                onClick={() => setViewing(row.version)}
+                                onClick={() => void view(row.version)}
                             >
                                 <span className="w-12 shrink-0 font-medium">판 {row.version}</span>
                                 <span className="w-10 shrink-0 text-muted-foreground">{operationLabel(row.operation)}</span>
@@ -171,3 +193,44 @@ export function FileView({ space, path, onSaved }: { readonly space: SpaceScope;
         </section>
     );
 }
+
+/** 파일의 내용 자리. 글은 그대로, 그림은 바이트 창구의 주소로, 그 밖의 파일은 형식과 크기만 보인다 */
+function FileBody({ space, path, file, deleted, loading }: {
+    readonly space: SpaceScope;
+    readonly path: string;
+    readonly file: DriveFile | undefined;
+    readonly deleted: boolean;
+    readonly loading: boolean;
+})
+{
+    const box = "min-h-32 overflow-auto rounded-md bg-muted/40 p-3 text-[length:var(--ui-text-sm)]";
+
+    if (deleted)
+    {
+        return <p aria-label="파일 내용" className={`${box} text-muted-foreground`}>이 판에서 파일을 지웠어요.</p>;
+    }
+
+    if (loading || file === undefined)
+    {
+        return loading ? <div aria-label="파일 내용" className={box} /> : <p aria-label="파일 내용" className={`${box} text-muted-foreground`}>이 판을 읽지 못했어요.</p>;
+    }
+
+    if (file.content !== null)
+    {
+        return <pre aria-label="파일 내용" className={`${box} whitespace-pre-wrap font-mono`}>{file.content}</pre>;
+    }
+
+    if (inlineSafe(file.mediaType))
+    {
+        return (
+            <div aria-label="파일 내용" className={`${box} flex justify-center`}>
+                <img src={paths.driveRawApi(space, path, file.version)} alt={path} className="max-h-[32rem] max-w-full object-contain" />
+            </div>
+        );
+    }
+
+    return <p aria-label="파일 내용" className={`${box} text-muted-foreground`}>미리 볼 수 없는 파일이에요 · {file.mediaType} · {sizeLabel(file.size)}</p>;
+}
+
+const sizeLabel = (size: number): string =>
+    size < 1024 ? `${size}B` : size < 1024 * 1024 ? `${(size / 1024).toFixed(1)}KB` : `${(size / 1024 / 1024).toFixed(1)}MB`;

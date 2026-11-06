@@ -36,8 +36,8 @@ export interface SessionSummary
     readonly instanceId?: string;
     /** 채널 스레드의 세션이면 그 스레드의 뿌리 메시지 */
     readonly threadId?: string;
-    /** 코디네이터의 채널 세션이면 그 채널과 날짜(10c-4). 「최근 세션」과 DM 은 이 세션을 뺀다 */
-    readonly channel?: { readonly key: string; readonly day: string };
+    /** 코디네이터의 채널 세션이면 그 채널(10c-5, 하루치 채널 세션이면 날짜도). 「최근 세션」과 DM 은 이 세션을 뺀다 */
+    readonly channel?: { readonly key: string; readonly day?: string };
     /** 인스턴스로 연 세션이 고정한 정의의 버전 */
     readonly agentVersion?: number;
     /** 세션이 돈 환경과 배포의 세션이면 연 때 컴퓨터가 뜬 설정(13단계). 세션 하나의 요약(`sessionSummary`)에만 싣는다 */

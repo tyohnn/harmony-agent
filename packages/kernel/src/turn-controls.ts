@@ -1,0 +1,99 @@
+import type { KernelConfig } from "./config";
+import { contextOf, liveIn } from "./registry";
+
+/**
+ * 도는 차례를 다루는 손잡이: 멈추기(`interruptSession`) · 백그라운드 작업 하나 멈추기(`stopTask`) · 대기열에서 빼기(`unqueue`) · 지금 보내기
+ * (`sendNow`). 차례를 열고 잇는 일은 `turns.ts` 가 한다.
+ *
+ * ⚠ 메모리의 세션은 번호로 찾을 때 늘 `liveIn` 을 지난다. 부르는 조직의 세션이 아니면 없는 것으로 답한다.
+ */
+/** 도는 차례를 멈춘다. 도는 차례가 없으면 `false` */
+export const interruptSession = async (id: string, config: KernelConfig): Promise<boolean> =>
+{
+    const turn = (await liveIn(config, id))?.turn;
+
+    if (turn === undefined)
+    {
+        return false;
+    }
+
+    await turn.interrupt();
+
+    return true;
+};
+
+/** SDK 가 작업을 멈추라는 요청에 답하기를 이만큼 기다린다 */
+const STOP_TIMEOUT_MS = 5000;
+
+/**
+ * 도는 차례의 백그라운드 작업 하나를 멈춘다. `taskId` 는 곁칸 줄의 번호(SDK 의 작업 번호, 또는 그 작업을 띄운 도구 호출의 번호)다.
+ * 멈추라는 요청을 SDK 가 받아들이면 `true` 이고, 작업은 SDK 가 목록에서 빼면 곁칸에서 끝난다.
+ *
+ * ⚠ **`false` 인 때는 넷이다.** 세션이 없거나 도는 차례가 없을 때, 차례가 재생이라 SDK 의 흐름이 없을 때, 그 차례가 모르는(이미
+ *    끝난) 작업일 때, SDK 가 거절하거나 5초 안에 답하지 않을 때다. SDK 는 입력이 닫힌 뒤의 요청을 말없이 버려서 답이 영영 오지
+ *    않으므로 기다림에 끝을 둔다.
+ */
+export const stopTask = async (id: string, taskId: string, config: KernelConfig): Promise<boolean> =>
+{
+    const stop = (await liveIn(config, id))?.turn?.stopTask;
+
+    if (stop === undefined)
+    {
+        return false;
+    }
+
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<boolean>((resolve) =>
+    {
+        timer = setTimeout(() => resolve(false), STOP_TIMEOUT_MS);
+    });
+
+    try
+    {
+        return await Promise.race([stop(taskId).catch(() => false), timeout]);
+    }
+    finally
+    {
+        clearTimeout(timer);
+    }
+};
+
+/** 대기열에서 말을 뺀다 */
+export const unqueue = async (id: string, queueId: string, config: KernelConfig): Promise<boolean> =>
+{
+    const session = await liveIn(config, id);
+    const index = session?.queue.findIndex((item) => item.queueId === queueId) ?? -1;
+
+    if (session === undefined || index === -1)
+    {
+        return false;
+    }
+
+    session.queue.splice(index, 1);
+    contextOf(session, "", new AbortController().signal).emit({ kind: "user.unqueued", queueId });
+
+    return true;
+};
+
+/** 대기열의 말을 맨 앞으로 옮기고 도는 차례를 멈춰 바로 보낸다 */
+export const sendNow = async (id: string, queueId: string, config: KernelConfig): Promise<boolean> =>
+{
+    const session = await liveIn(config, id);
+    const index = session?.queue.findIndex((item) => item.queueId === queueId) ?? -1;
+
+    if (session === undefined || index === -1)
+    {
+        return false;
+    }
+
+    const [item] = session.queue.splice(index, 1);
+
+    if (item !== undefined)
+    {
+        session.queue.unshift(item);
+    }
+
+    await interruptSession(id, config);
+
+    return true;
+};

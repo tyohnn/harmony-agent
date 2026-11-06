@@ -4,7 +4,7 @@ import { Schema } from "effect";
 import * as z from "zod/v4";
 
 import type { KernelConfig } from "../config";
-import { mcpToolName, OS_SERVER, type SystemTool, type ToolCaller, type ToolInput, type ToolOutcome } from "./registry";
+import { mcpToolName, OS_SERVER, sdkToolName, type ApprovedCalls, type SystemTool, type ToolCaller, type ToolInput, type ToolOutcome } from "./registry";
 
 /**
  * 시스템 도구를 Agent SDK 에 넘기는 어댑터. 장부의 도구로 커널 프로세스 안의 MCP 서버(`createSdkMcpServer`)를 세운다.
@@ -160,8 +160,12 @@ const callResult = (outcome: ToolOutcome): CallToolResult =>
         ? { content: [{ type: "text", text: JSON.stringify(outcome.data) }], structuredContent: { ...outcome.data } }
         : { content: [{ type: "text", text: outcome.message }], isError: true };
 
-/** 세션 하나의 `os` 서버. 처리기는 그 세션과 그 세션을 연 배포의 자격으로 불린다 */
-export const osServer = (tools: ReadonlyArray<SystemTool>, caller: ToolCaller, config: KernelConfig): McpSdkServerConfigWithInstance =>
+/**
+ * 세션 하나의 `os` 서버. 처리기는 그 세션과 그 세션을 연 배포의 자격으로 불린다.
+ *
+ * ⚠ 허락의 장부(`approvals`)를 주면 부를 때마다 사람이 그 호출을 허락했는지 꺼내 `approved` 로 싣는다(DM 에서 더 넓은 자리에 쓰기, 2026-11-06).
+ */
+export const osServer = (tools: ReadonlyArray<SystemTool>, caller: ToolCaller, config: KernelConfig, approvals?: ApprovedCalls): McpSdkServerConfigWithInstance =>
     createSdkMcpServer({
         name: OS_SERVER,
         version: "0.1.0",
@@ -170,7 +174,7 @@ export const osServer = (tools: ReadonlyArray<SystemTool>, caller: ToolCaller, c
             mcpToolName(systemTool.name),
             systemTool.description,
             zodShape(systemTool.input, systemTool.name),
-            async (args) => callResult(await systemTool.call(args, caller, config)),
+            async (args) => callResult(await systemTool.call(args, approvals?.take(sdkToolName(systemTool.name), args) === true ? { ...caller, approved: true } : caller, config)),
             { annotations: { readOnlyHint: systemTool.readOnly, destructiveHint: systemTool.destructive } },
         )),
     });

@@ -69,7 +69,8 @@ export default defineConfig({
             url: SHELL_URL,
             reuseExistingServer: !process.env.CI,
             timeout: 240_000,
-            env: { ...SERVER_ENV, OS_PUBLIC_URL: SHELL_URL },
+            // ⚠ 창의 프로덕션 빌드는 적어야 로컬 바이트 저장소(.sessions/bytes)를 켠다
+            env: { ...SERVER_ENV, OS_PUBLIC_URL: SHELL_URL, DRIVE_BYTES: "local" },
         },
         {
             command: `npm run build && npx next start -p ${CONSOLE_PORT}`,

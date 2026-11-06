@@ -89,7 +89,8 @@ test.describe("앱 이벤트", () =>
         const runs = card.getByRole("list", { name: "실행 기록" }).getByRole("listitem");
 
         await expect(runs).toHaveCount(1);
-        await expect(runs.first()).toContainText("앱 이벤트 · 할 일 카드 · card.added");
+        await expect(runs.first()).toContainText("앱 이벤트 · 할 일 카드");
+        await expect(runs.first()).not.toContainText("card.added");
 
         await card.getByRole("button", { name: "앱 이벤트" }).click();
         await row.getByRole("button", { name: "구독 끊기" }).click();

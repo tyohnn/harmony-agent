@@ -36,9 +36,11 @@ const announce = (type: DeploymentEventType, subject: string, config: KernelConf
 
 const opened = (started: StartedSession | undefined): RunOutcome => (started === undefined ? { error: MISSING_AGENT } : { sessionId: started.id });
 
-/** 배포의 초기 메시지로 새 세션을 연다 */
+/**
+ * 배포의 초기 메시지로 새 세션을 연다. 배포의 실행이라 연 사람을 적지 않는다(청중은 조직). 「지금 실행」이면 누른 사람이 첫 말의 보낸 이로 남는다.
+ */
 const openWith = async (deployment: Instance, message: OutgoingMessage, config: KernelConfig): Promise<RunOutcome> =>
-    opened(await startInstanceSession(deployment.id, message, config));
+    opened(await startInstanceSession(deployment.id, message, config, { run: true }));
 
 export type StatusResult = Instance | "archived" | undefined;
 
@@ -188,6 +190,9 @@ const wakeForApps = async (config: KernelConfig, now: Date): Promise<ReadonlyArr
 
 /**
  * 배포를 지금 실행한다(Console 의 「지금 실행」). 초기 메시지로 세션을 열고 수동 실행으로 남긴다.
+ *
+ * ⚠ **「지금 실행」은 배포의 실행이다**(사람의 결정, 2026-11-06). 일정 · 웹훅 · 앱 이벤트로 깨운 실행과 같이 조직의 청중으로 셈하고, 누른 사람은
+ *    그 실행을 시작한 사람(첫 말의 `by`)으로만 남아 그 차례의 승인을 한다. 누른 사람의 DM 으로 셈하면 그 배포가 맡은 채널의 공간에 쓰지 못한다.
  * 없는 배포 · 보관한 배포 · 초기 메시지가 없는 배포면 실행을 남기지 않고 `undefined` 다. 멈춘 배포도 지금 실행은 된다.
  */
 export const runDeployment = async (instanceId: string, config: KernelConfig, now: Date = new Date()): Promise<StartedSession | undefined> =>
@@ -262,11 +267,6 @@ export interface WakeEvent
     readonly attachment?: string;
     /** 깨운 차례의 모델 · 노력 · 권한 방식. 없으면 커널의 기본값이다 */
     readonly options?: TurnOptions;
-    /**
-     * 말을 어느 세션으로 보낼지. 주면 배포가 고른 이을 곳(`target`) 대신 이 함수가 세션을 잇거나 연다. 코디네이터의 채널 세션(10c-4)처럼
-     * 채널 · 날짜로 찾는 세션이 쓴다. 실행을 먼저 잡는 일과 같은 사건 번호를 한 번만 받는 일은 그대로다
-     */
-    readonly deliver?: (message: OutgoingMessage) => Promise<RunOutcome>;
 }
 
 /**
@@ -295,8 +295,7 @@ export const wakeByEvent = async (deploymentId: string, event: WakeEvent, config
     const text = event.text ?? hookMessage(deployment.initialMessage, parsed);
     const target = event.target ?? deployment.hookTarget;
     const keys = { eventId: event.id, ...(event.source === undefined ? {} : { source: event.source }) };
-    const send = (message: OutgoingMessage): Promise<RunOutcome> => (event.deliver === undefined ? deliver(deployment, message, target, config) : event.deliver(message));
-    const run = await runOnce(deployment, "webhook", keys, async () => (text === undefined ? { error: MISSING_MESSAGE } : send({ text, uploads, ...(event.options === undefined ? {} : { options: event.options }) })), config, now);
+    const run = await runOnce(deployment, "webhook", keys, async () => (text === undefined ? { error: MISSING_MESSAGE } : deliver(deployment, { text, uploads, ...(event.options === undefined ? {} : { options: event.options }) }, target, config)), config, now);
 
     return run === undefined ? { kind: "duplicate" } : { kind: "ran", run };
 };

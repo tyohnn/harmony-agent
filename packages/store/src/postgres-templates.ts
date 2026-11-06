@@ -121,7 +121,7 @@ export const postgresTemplates = ({ rows, transaction }: Database): TemplateLedg
              where exists (select 1 from os.team where tenant_id = $1 and id = $2)
                and not exists (
                    select 1 from jsonb_array_elements($7::jsonb) approver
-                   where not exists (select 1 from os.member m where m.tenant_id = $1 and m.user_id::text = approver ->> 'userId'))
+                   where not exists (select 1 from os.member m where m.tenant_id = $1 and m.removed_at is null and m.user_id::text = approver ->> 'userId'))
                and not exists (
                    select 1 from jsonb_array_elements($8::jsonb) member
                    where not exists (select 1 from os.instance i where i.tenant_id = $1 and i.id::text = member ->> 'instanceId' and i.agent_id::text = member ->> 'agentId'))

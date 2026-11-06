@@ -1,11 +1,12 @@
 import type { Progress } from "@modelcontextprotocol/client";
-import { fileParamsOf, SESSION_META } from "@os-playground/apps";
+import { callHints, fileParamsOf, SESSION_META, userLocationOf } from "@os-playground/apps";
 
 import { listAllResources, listAllTemplates, listAllTools, widgetTools } from "./app-catalog";
 import { toolFilterOf } from "./app-tool-filter";
 import { resolveToolFiles } from "./app-files";
 import { callAppTool, failureOf, getApp, withClient, type AppResult } from "./apps";
-import { type KernelConfig } from "./config";
+import { personOf, type KernelConfig } from "./config";
+import { pseudonymDigest } from "./developer";
 import { withSessionCredentials } from "./session-spec";
 import { widgetGrant } from "./widgets";
 
@@ -14,6 +15,9 @@ import { widgetGrant } from "./widgets";
  *
  * ⚠ **화면이 부른 도구에는 ChatGPT 가 싣는 힌트(`openai/locale` · `openai/userAgent`)를 `_meta` 에 싣는다.** 앱 서버는 이 값을
  *    표시 형식에만 쓰고 판정에 쓰지 않는다(OpenAI 문서). 모델이 부른 도구는 SDK 가 앱 서버를 바로 불러서 `_meta` 를 더할 수 없다.
+ * ⚠ **가명 · 세션 · 지역의 힌트도 싣는다**(`openai/subject` · `openai/organization` · `openai/session` · `openai/userLocation`). 가명은 개발자
+ *    기록과 같은 다이제스트(`pseudonymDigest`)라 앱마다 다르고, 지역은 좌표 없이 사람의 시간대와 locale 의 나라뿐이다. 모두 힌트이고 이 창도
+ *    앱도 판정에 쓰지 않는다. 모델이 부른 도구에는 같은 까닭으로 싣지 못한다.
  * ⚠ 파일 칸(`openai/fileParams`)은 세션의 파일로 다시 채운다. 화면이 넣은 `download_url` 은 버린다(`app-files.ts`).
  * ⚠ 화면의 `tools/list` 에는 화면이 부를 수 있는 도구만 돌려준다. 여러 쪽은 호스트가 모두 읽어 한 번에 준다.
  * ⚠ 세션에서 부른 화면은 그 세션이 도는 환경의 「앱 자격 증명」을 따른다(`withSessionCredentials`). 빠진 지켜지는 앱은 연결부터 하라는 답이다.
@@ -23,6 +27,8 @@ export interface WidgetCall
     readonly sessionId?: string;
     readonly locale?: string;
     readonly userAgent?: string;
+    /** 사람의 브라우저 시간대(IANA). `openai/userLocation` 의 `timezone` 이 된다 */
+    readonly timeZone?: string;
     readonly signal?: AbortSignal;
     readonly onProgress?: (progress: Progress) => void;
 }
@@ -30,10 +36,19 @@ export interface WidgetCall
 export const callWidgetTool = async (appId: string, name: string, args: Readonly<Record<string, unknown>>, call: WidgetCall, config: KernelConfig): Promise<AppResult<unknown>> =>
 {
     const grant = call.sessionId === undefined ? undefined : await widgetGrant(appId, call.sessionId, config);
+    const digest = pseudonymDigest(config.tenantId, appId);
+    const person = personOf(config);
+    const location = userLocationOf(call.locale, call.timeZone);
     const meta = {
         ...(grant === undefined ? {} : { [SESSION_META]: grant }),
         ...(call.locale === undefined ? {} : { "openai/locale": call.locale }),
         ...(call.userAgent === undefined ? {} : { "openai/userAgent": call.userAgent }),
+        ...callHints({
+            ...(person === undefined ? {} : { subject: digest("person", person.userId).slice(0, 32) }),
+            organization: digest("organization", config.tenantId).slice(0, 32),
+            ...(call.sessionId === undefined ? {} : { session: digest("session", call.sessionId).slice(0, 32) }),
+            ...(location === undefined ? {} : { userLocation: location }),
+        }),
     };
     const sessionId = grant?.id;
     const scoped = call.sessionId === undefined ? config : await withSessionCredentials(call.sessionId, config);

@@ -26,7 +26,7 @@ export const POST = asPerson(async (request, { params }: { params: Promise<{ id:
         case "answered":
             return new Response(null, { status: 204 });
         case "not-starter":
-            return Response.json({ error: "이 차례를 시작한 사람만 승인할 수 있어요.", reason: "not-starter" }, { status: 403 });
+            return Response.json({ error: "이 말을 보낸 사람만 승인할 수 있어요.", reason: "not-starter" }, { status: 403 });
         case "missing":
             return Response.json({ error: "기다리는 물음이 없어요." }, { status: 404 });
     }

@@ -8,7 +8,7 @@ import { actorValues, IN_TENANT, iso, isoText, toActor, type ActorColumns, type 
  * ⚠ 팀장 칸은 그 팀의 에이전트 팀원 행을 가리키는 외래 키다. 팀원에서 빠지면 표가 팀장 칸을 비운다(`on delete set null`).
  *    팀원이 아닌 에이전트를 팀장으로 적는 일은 외래 키가 막기 전에 `exists` 로 먼저 걸러 `undefined` 로 답한다.
  */
-interface MemberRow
+export interface MemberRow
 {
     tenant_id: string;
     user_id: string;
@@ -35,7 +35,7 @@ const TEAM_QUERY = `
     where t.tenant_id = $1 and ($2::uuid is null or t.id = $2)
     order by t.created_at`;
 
-const toMember = (row: MemberRow): Member => ({ tenantId: row.tenant_id, userId: row.user_id, role: row.role, ...(row.name === null ? {} : { name: row.name }) });
+export const toMember = (row: MemberRow): Member => ({ tenantId: row.tenant_id, userId: row.user_id, role: row.role, ...(row.name === null ? {} : { name: row.name }) });
 
 const toTeam = (row: TeamRow): Team => ({
     id: row.id,
@@ -63,13 +63,13 @@ export const postgresTeams = ({ rows }: Database): TeamLedger =>
         {
             const [row] = await rows<MemberRow>(
                 `insert into os.member (tenant_id, user_id, role, name) values ($1, $2, $3, $4)
-                 on conflict (tenant_id, user_id) do update set role = excluded.role, name = excluded.name returning *`,
+                 on conflict (tenant_id, user_id) do update set role = excluded.role, name = excluded.name, removed_at = null returning *`,
                 [tenantId, member.userId, member.role, member.name ?? null],
             );
 
             return row === undefined ? { ...member, tenantId } : toMember(row);
         },
-        listMembers: async (tenantId) => (await rows<MemberRow>("select * from os.member where tenant_id = $1 order by user_id", [tenantId])).map(toMember),
+        listMembers: async (tenantId) => (await rows<MemberRow>("select * from os.member where tenant_id = $1 and removed_at is null order by user_id", [tenantId])).map(toMember),
 
         createTeam: async (tenantId, team) =>
         {

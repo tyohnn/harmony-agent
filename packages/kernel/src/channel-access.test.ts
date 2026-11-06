@@ -14,7 +14,8 @@ import { createProject, getProject, listProjects, openProject } from "./projects
 import { flushSession, subscribe } from "./registry";
 import { addTeamMember, createTeam, getTeam, listTeams } from "./teams";
 import { tempRoot, type TempRoot } from "./testing/root";
-import { interruptSession, startInstanceSession, startSession } from "./turns";
+import { interruptSession } from "./turn-controls";
+import { startInstanceSession, startSession } from "./turns";
 import { widgetGrant } from "./widgets";
 
 /**

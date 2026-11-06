@@ -124,6 +124,16 @@ describe("세션을 보기(12b)", () =>
         expect(canSeeSession(owner, { openedBy: ID.minji }, roster)).toBe(true);
     });
 
+    it("조직에서 빠진 사람이 연 DM 은 남지만 그 사람도 다른 구성원도 보지 못하고, 소유자 규칙은 그대로다(12c)", () =>
+    {
+        const departed = person("00000000-0000-4000-8000-000000000105");
+        const dm = { openedBy: "00000000-0000-4000-8000-000000000105" };
+
+        expect(canSeeSession(departed, dm, roster)).toBe(false);
+        expect(canSeeSession(minji, dm, roster)).toBe(false);
+        expect(canSeeSession(owner, dm, roster)).toBe(true);
+    });
+
     it("채널의 스레드는 연 사람과 상관없이 그 채널을 볼 수 있는 사람이 모두 본다", () =>
     {
         expect(canSeeSession(seojun, { openedBy: ID.minji, channel: marketing }, roster)).toBe(true);

@@ -13,7 +13,7 @@ import { appConnection } from "./app-auth/connect";
 import { appLogos } from "./app-logos";
 import { bearerFor } from "./app-auth/credentials";
 import { getApp, installApp, uninstallApp } from "./apps";
-import { kernelEnv, kernelFor, LOCAL_TENANT, type KernelConfig } from "./config";
+import { kernelEnv, kernelFor, LOCAL_OWNER, LOCAL_TENANT, type KernelConfig } from "./config";
 import {
     challengeToken,
     ensureCatalog,
@@ -285,25 +285,27 @@ describe("API 키", () =>
 {
     it("키를 넣은 앱은 그 키를 Authorization 으로 싣고 연결 상태가 api_key 이며, 서버 주소가 바뀌면 키를 보내지 않는다", async () =>
     {
-        const config = person("나");
+        // ⚠ 키는 조직 공개 줄에 들어가므로 조직의 소유자만 넣는다. 구성원이 아닌 사람은 403 이다
+        const config = kernelFor(LOCAL_TENANT.id, LOCAL_OWNER, kernelEnv({ PATH: process.env.PATH, KERNEL_MODE: "replay" }, root));
         const slug = `k-${tag()}`;
 
         await installApp({ id: slug, name: "키 앱", server: { url: `${base}/protected/${slug}/mcp` }, permissions: [] }, config);
 
         expect(await saveAppKey(slug, "  ", config)).toMatchObject({ ok: false, status: 400 });
+        expect(await saveAppKey(slug, "lin_api_123", { ...config, principal: { kind: "person", userId: crypto.randomUUID(), role: "owner", name: "남" } })).toMatchObject({ ok: false, status: 403 });
         expect(await saveAppKey(slug, "lin_api_123", config)).toEqual({ ok: true });
 
         const app = await getApp(slug, config);
 
         expect(app === undefined ? undefined : await bearerFor(app, config)).toEqual({ kind: "token", token: "lin_api_123" });
-        expect(app === undefined ? undefined : await appConnection(app, config)).toMatchObject({ state: "connected", method: "api_key", protected: true, methods: ["oauth"] });
+        expect(app === undefined ? undefined : await appConnection(app, "org", config)).toMatchObject({ state: "connected", method: "api_key", protected: true, methods: ["oauth"] });
 
         await installApp({ id: slug, name: "키 앱", server: { url: `${base}/protected/other/mcp` }, permissions: [] }, config);
 
         const moved = await getApp(slug, config);
 
         expect(moved === undefined ? undefined : await bearerFor(moved, config)).toEqual({ kind: "reconnect", reason: "server-changed" });
-        expect(JSON.stringify(await config.store.getAppCredential(config.tenantId, slug))).not.toContain("lin_api_123");
+        expect(JSON.stringify(await config.store.getAppCredential(config.tenantId, slug, "org"))).not.toContain("lin_api_123");
         await uninstallApp(slug, config);
     });
 

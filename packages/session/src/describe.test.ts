@@ -48,6 +48,32 @@ describe("승인의 칸", () =>
     });
 });
 
+describe("DM 에서 더 넓은 자리에 쓰는 물음(2026-11-06)", () =>
+{
+    it("DM 의 에이전트가 더 넓은 자리에 쓰려 하면 도구가 아니라 그 자리의 이름으로 묻는다", () =>
+    {
+        const input = { space: "team:t1", path: "drafts/brief.md", content: "가을 캠페인" };
+
+        expect(approvalTitle("mcp__os__drive_write", input, { place: "space", name: "마케팅", file: "drafts/brief.md" })).toBe("마케팅 공간에 써도 될까요?");
+        expect(approvalTitle("mcp__os__thread_open", {}, { place: "channel", name: "마케팅", message: "가을 캠페인" })).toBe("마케팅 채널에 써도 될까요?");
+        expect(approvalTitle("Write", {}, { place: "org-memory", name: "", file: "MEMORY.md" })).toBe("조직 공개 기억에 써도 될까요?");
+        expect(approvalTitle("Write", {}, { place: "channel-memory", name: "기밀", file: "MEMORY.md" })).toBe("기밀 채널의 기억에 써도 될까요?");
+    });
+
+    it("더 넓은 자리에 쓰는 물음은 쓸 파일이나 남길 말을 먼저 보이고, 겹치는 파일 칸은 빼고 내용을 보인다", () =>
+    {
+        expect(approvalItems({ space: "team:t1", path: "drafts/brief.md", content: "가을 캠페인" }, { full: true }, { place: "space", name: "마케팅", file: "drafts/brief.md" })).toEqual([
+            { label: "파일", value: "drafts/brief.md" },
+            { label: "내용", value: "가을 캠페인" },
+        ]);
+        expect(approvalItems({ file_path: "/h/.memory/s/org/MEMORY.md", content: "- 10월에 연다" }, { full: true }, { place: "org-memory", name: "", file: "MEMORY.md" })).toEqual([
+            { label: "파일", value: "MEMORY.md" },
+            { label: "내용", value: "- 10월에 연다" },
+        ]);
+        expect(approvalItems({ channel: "team:t1", member: "조사", title: "가을", brief: "조사해 줘" }, { full: true }, { place: "channel", name: "마케팅", message: "가을 · 조사해 줘" })).toEqual([{ label: "말", value: "가을 · 조사해 줘" }]);
+    });
+});
+
 describe("사건 곁칸의 한 줄", () =>
 {
     it("훅은 그 훅의 이름을, 도구는 도구의 한 줄을 붙인다", () =>
@@ -62,10 +88,16 @@ describe("사건 곁칸의 한 줄", () =>
         expect(eventDetail({ kind: "user.said", text: "가".repeat(60) })).toHaveLength(48);
     });
 
-    it("채널 브리핑은 첫 차례인지 새 말인지와 어림 크기, 줄인 것의 수를 붙인다", () =>
+    it("채널 브리핑은 첫 차례인지 새 말인지 채널 세션인지와 어림 크기, 줄인 것의 수를 붙인다", () =>
     {
         expect(eventDetail({ kind: "channel.briefed", mode: "first", text: "…", tokens: 1234, cut: [] })).toBe("첫 차례 · 약 1,234 토큰");
         expect(eventDetail({ kind: "channel.briefed", mode: "delta", text: "…", tokens: 80, cut: ["스레드의 앞선 말 2개"] })).toBe("새 말 · 약 80 토큰 · 줄임 1");
+        expect(eventDetail({ kind: "channel.briefed", mode: "channel", text: "…", tokens: 700, cut: [] })).toBe("채널 세션 · 약 700 토큰");
+    });
+
+    it("스레드가 끝났다는 알림은 스레드 제목과 답한 에이전트다", () =>
+    {
+        expect(eventDetail({ kind: "channel.noted", id: "n1", at: "2026-11-05T05:00:00.000Z", threadId: "m1", title: "가을 카피 초안", agent: "카피", line: "- 14:00 …" })).toBe("가을 카피 초안 · 카피");
     });
 });
 

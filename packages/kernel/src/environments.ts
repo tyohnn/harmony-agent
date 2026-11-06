@@ -6,7 +6,7 @@ import { type KernelConfig } from "./config";
 
 /**
  * 환경(13단계 가운데 샌드박스 없이 하는 몫). Managed Agents 의 Environment 처럼 따로 있는 객체이고, 배포가 환경을 가리킨다. 세션은 그
- * 세션이 돈 환경을 적는다: 배포가 연 세션은 그 배포의 환경을, 배포 없는 세션은 조직의 기본 환경을 적는다.
+ * 세션이 돈 환경을 적는다: 배포가 연 세션은 그 배포의 컴퓨터가 뜬 환경을(`session-spec.ts`), 배포 없는 세션은 조직의 기본 환경을 적는다.
  *
  * ⚠ 조직은 부른 쪽이 경계에서 넘긴 설정(`config.tenantId`)이다(12단계). 사람이면 관문이, 시스템이면 장부의 줄이 정했다.
  * ⚠ **기본 환경은 처음 부를 때 선다**(`defaultEnvironmentOf`). 조직을 세우는 자리(로컬 테넌트 · 템플릿을 넣는 조직)가 여럿이라 그 자리마다
@@ -34,7 +34,7 @@ export const getEnvironment = async (id: string, config: KernelConfig): Promise<
 export const environmentOfDeployment = async (deployment: Pick<Instance, "environmentId">, config: KernelConfig): Promise<Environment> =>
     (deployment.environmentId === undefined ? undefined : await config.store.getEnvironment(config.tenantId, deployment.environmentId)) ?? defaultEnvironmentOf(config);
 
-/** 세션이 적을 환경. 배포가 연 세션은 그 배포의 환경이고, 배포 없는 세션은 조직의 기본 환경이다 */
+/** 컴퓨터가 없을 때 세션이 적을 환경. 배포가 연 세션은 그 배포가 가리키는 환경이고, 배포 없는 세션은 조직의 기본 환경이다 */
 export const environmentForSession = async (config: KernelConfig, instanceId?: string): Promise<string> =>
 {
     const deployment = instanceId === undefined ? undefined : await config.store.getInstance(config.tenantId, instanceId);

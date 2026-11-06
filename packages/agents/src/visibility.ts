@@ -151,7 +151,8 @@ export const inAudience = (principal: Principal, audience: Audience, roster: Ros
         case "channel":
             return canSeeChannel(principal, audience.channel, roster);
         case "person":
-            return audience.userId === principal.userId || isOrgOwner(roster, personActor(principal));
+            // ⚠ 연 사람도 명부에 있어야 한다. 조직에서 빠진 사람의 DM 은 남지만 그 사람에게도 보이지 않는다(12c)
+            return (audience.userId === principal.userId && inOrg(roster, personActor(principal))) || isOrgOwner(roster, personActor(principal));
         case "org":
             return inOrg(roster, personActor(principal));
     }

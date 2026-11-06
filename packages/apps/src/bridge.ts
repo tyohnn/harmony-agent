@@ -11,6 +11,9 @@ import type { DisplayMode } from "./widget";
  * ⚠ 응답(`result` · `error`)은 동작이 아니다. 호스트가 화면에 보내는 요청은 `ui/resource-teardown` 하나이고 그 답을 기다리지 않는다.
  * ⚠ ChatGPT 의 파일 · 모달(`uploadFile` · `getFileDownloadUrl` · `selectFiles` · `requestModal`)도 흉내가 `openai/` 이름의 요청으로
  *    보낸다(7b). 화면이 고른 파일의 바이트는 흉내가 base64 로 읽어 싣는다. 다리의 메시지가 늘 JSON 이도록 한다.
+ * ⚠ ChatGPT 의 `setOpenInAppUrl` 과 화면 안의 주소 이동(`openai/navigation`, 호스트가 보내는 `openai/navigate` 의 절대 깊이)도 `openai/` 이름이다. MCP Apps
+ *    명세(초안)에는 주소 이동 · 앱에서 열기 · 되돌아올 곳에 해당하는 메시지가 없다. `openExternal` 의 `redirectUrl` 은 `ui/open-link` 의
+ *    `_meta["openai/redirectUrl"]` 로 싣는다.
  * ⚠ 화면의 `tools/call` 에 `_meta.progressToken` 이 있으면 호스트가 진행 알림(`notifications/progress`)을 보낸다. 화면이
  *    `notifications/cancelled` 를 보내면 그 요청을 멈춘다(MCP 의 취소).
  */
@@ -37,7 +40,9 @@ export type HostAction =
     | { readonly kind: "send-message"; readonly id: RequestId; readonly text: string }
     | { readonly kind: "model-context"; readonly id: RequestId; readonly text: string }
     | { readonly kind: "display-mode"; readonly id: RequestId; readonly mode: DisplayMode }
-    | { readonly kind: "open-link"; readonly id: RequestId; readonly url: string }
+    | { readonly kind: "open-link"; readonly id: RequestId; readonly url: string; readonly redirect?: true }
+    | { readonly kind: "open-in-app"; readonly href?: string }
+    | { readonly kind: "navigation"; readonly depth: number }
     | { readonly kind: "set-state"; readonly state: unknown }
     | { readonly kind: "close"; readonly id?: RequestId }
     | { readonly kind: "size"; readonly height?: number }
@@ -50,6 +55,8 @@ const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
 const isId = (value: unknown): value is RequestId => typeof value === "string" || typeof value === "number";
 
 const isMode = (value: unknown): value is DisplayMode => DISPLAY_MODES.some((mode) => mode === value);
+
+const WEB_URL = /^https?:\/\//;
 
 /** 글 블록만 이어 붙인다. 블록이 하나만 와도(명세의 예) 배열처럼 읽는다 */
 const textOf = (content: unknown): string =>
@@ -114,7 +121,12 @@ const requestAction = (id: RequestId, method: string, params: Readonly<Record<st
         case "ui/request-display-mode":
             return isMode(params.mode) ? { kind: "display-mode", id, mode: params.mode } : { kind: "invalid", id, message: "Invalid display mode" };
         case "ui/open-link":
-            return typeof params.url === "string" && /^https?:\/\//.test(params.url) ? { kind: "open-link", id, url: params.url } : { kind: "invalid", id, message: "Invalid URL" };
+        {
+            // ⚠ 되돌아올 곳은 window.openai.openExternal 이 `_meta` 로 청할 때만 붙인다. MCP Apps 의 ui/open-link 에는 그런 칸이 없다
+            const redirect = isRecord(params._meta) && params._meta["openai/redirectUrl"] === true;
+
+            return typeof params.url === "string" && WEB_URL.test(params.url) ? { kind: "open-link", id, url: params.url, ...(redirect ? { redirect: true as const } : {}) } : { kind: "invalid", id, message: "Invalid URL" };
+        }
         case "openai/requestClose":
             return { kind: "close", id };
         default:
@@ -139,6 +151,10 @@ const notificationAction = (method: string, params: Readonly<Record<string, unkn
             return isId(params.requestId) ? { kind: "cancel", requestId: params.requestId } : { kind: "unknown", method };
         case "notifications/message":
             return { kind: "log" };
+        case "openai/setOpenInAppUrl":
+            return typeof params.href === "string" && WEB_URL.test(params.href) ? { kind: "open-in-app", href: params.href } : { kind: "open-in-app" };
+        case "openai/navigation":
+            return typeof params.depth === "number" && Number.isInteger(params.depth) && params.depth >= 0 ? { kind: "navigation", depth: params.depth } : { kind: "unknown", method };
         default:
             return { kind: "unknown", method };
     }
@@ -266,3 +282,6 @@ export const contextChanged = (changed: Readonly<Record<string, unknown>>) => no
 
 /** `window.openai` 흉내에게 바뀐 값을 알린다. 흉내는 받은 값을 싣고 `openai:set_globals` 사건을 낸다 */
 export const setGlobals = (globals: Readonly<Record<string, unknown>>) => notification("openai/set_globals", { globals });
+
+/** 화면 안의 기록을 그 깊이로 옮긴다. 창의 기록이 뒤로 · 앞으로 움직였을 때(「뒤로」 단추 · 브라우저) 보낸다 */
+export const navigate = (depth: number) => notification("openai/navigate", { depth });

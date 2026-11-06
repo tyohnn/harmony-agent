@@ -7,7 +7,7 @@ import { README } from "./helpers";
  * 조직 안의 채널 접근(12b). 같은 조직의 두 사람, 「나」(소유자)와 「동료」(구성원)로 잰다.
  *
  * - 비공개 채널과 남의 DM 은 동료의 목록에 없고 상세는 404 다.
- * - 공개 채널은 동료가 구성원이 아니어도 보고, 「채널에 참여」로 한 번에 들어온다.
+ * - 공개 채널은 동료가 구성원이 아니어도 보고, 「참여하기」로 한 번에 들어온다.
  * - 나가 시작한 차례의 승인 카드는 동료에게 단추 없이 기다리는 중으로만 선다.
  *
  * ⚠ 「나」는 소유자라 비공개 채널과 남의 DM 을 본다(12b 가 바꾸지 않은 규칙). 그래서 보지 못하는 쪽은 늘 동료로 잰다.
@@ -87,7 +87,7 @@ test.describe("조직 안의 채널 접근", () =>
         await expect(join).toBeVisible();
         await expect(colleague.getByRole("textbox", { name: "메시지" })).toHaveCount(0);
         expect((await colleague.request.post(`/api/channels/team/${open.id}`, { data: { text: "끼어들기" } })).status()).toBe(403);
-        await join.getByRole("button", { name: "채널에 참여" }).click();
+        await join.getByRole("button", { name: "참여하기", exact: true }).click();
         await expect(colleague.getByRole("textbox", { name: "메시지" })).toBeVisible();
         await expect(join).toHaveCount(0);
 
@@ -98,7 +98,7 @@ test.describe("조직 안의 채널 접근", () =>
         const card = thread.locator('[data-slot="approval"]');
 
         await expect(card).toBeVisible();
-        await expect(card.getByRole("status")).toHaveText("나 님의 승인을 기다리고 있어요.");
+        await expect(card.getByRole("status")).toHaveText("나의 승인을 기다리고 있어요.");
         await expect(card.getByRole("button", { name: "허용", exact: true })).toHaveCount(0);
 
         // 시작한 사람이 승인하면 차례가 이어지고, 동료의 스레드 칸에도 답이 선다. 서버가 막는 것은 커널 테스트(approvals.test.ts)가 잰다

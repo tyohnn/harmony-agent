@@ -3,6 +3,8 @@
  *
  * ⚠ 지켜지지 않는 앱(`protected: false`)에는 아무것도 세우지 않는다. 연결할 것이 없다.
  * ⚠ 콜백의 결과는 주소의 `app-connect=<앱>:<결과>` 로 돌아온다. 그 앱의 것일 때만 읽는다.
+ * ⚠ 그 연결을 맺고 끊을 수 없는 사람(`manageable: false`, 조직 전체 연결을 보는 구성원 등)에게는 상태만 보이고 단추를 세우지 않는다.
+ * ⚠ 앱이 `openai/profile` 도구를 두었으면 연결됨 옆에 그 계정의 이름을 한 줄로 세운다(「김하나 계정」). 계정이 여럿인 사람이 어느 계정인지 안다.
  */
 export type ConnectionState = "not-connected" | "connected" | "needs-reconnect";
 
@@ -15,6 +17,10 @@ export interface ConnectionInfo
     readonly method?: "api_key";
     /** 사람이 고를 수 있는 연결 방식. 없으면 로그인(OAuth) 하나다 */
     readonly methods?: ReadonlyArray<"oauth" | "api_key">;
+    /** 부른 사람이 이 연결을 맺고 끊을 수 있는가. 없으면 그럴 수 있다고 본다 */
+    readonly manageable?: boolean;
+    /** 연결한 계정(앱의 `openai/profile` 도구가 알려 준 것). 연결됨일 때만 쓴다 */
+    readonly account?: { readonly label: string };
 }
 
 export interface ConnectionCopy
@@ -23,8 +29,9 @@ export interface ConnectionCopy
     readonly tone: "outline" | "secondary" | "destructive";
     /** 다시 연결해야 하는 까닭이나 콜백에서 실패한 까닭. 없으면 서지 않는다 */
     readonly note?: string;
-    readonly action: "connect" | "reconnect" | "disconnect";
-    readonly actionLabel: string;
+    /** 누를 단추. 맺고 끊을 수 없는 사람에게는 없다 */
+    readonly action?: "connect" | "reconnect" | "disconnect";
+    readonly actionLabel?: string;
 }
 
 export const CONNECTION_LABELS = {
@@ -54,6 +61,20 @@ const REASONS: Readonly<Record<string, string>> = {
 const FAILURES: Readonly<Record<string, string>> = {
     denied: "연결을 거절했어요.",
     "expired-flow": "시간이 지나 연결하지 못했어요. 다시 해 주세요.",
+    forbidden: "이 연결은 맺을 수 없어요.",
+};
+
+/** 맺고 끊을 수 없는 사람에게는 상태만 남긴다 */
+const viewOnly = (copy: ConnectionCopy, info: ConnectionInfo): ConnectionCopy =>
+{
+    if (info.manageable !== false)
+    {
+        return copy;
+    }
+
+    const { action: _action, actionLabel: _label, ...rest } = copy;
+
+    return rest;
 };
 
 /** 주소의 `app-connect` 에서 이 앱의 결과를 읽는다. 다른 앱의 것이거나 없으면 `undefined` 다 */
@@ -73,9 +94,14 @@ export const connectionCopy = (info: ConnectionInfo, callback?: string): Connect
         return undefined;
     }
 
+    return viewOnly(copyOf(info, callback), info);
+};
+
+const copyOf = (info: ConnectionInfo, callback: string | undefined): ConnectionCopy =>
+{
     if (info.state === "connected")
     {
-        return { badge: CONNECTION_LABELS.connected, tone: "secondary", action: "disconnect", actionLabel: CONNECTION_LABELS.disconnect };
+        return { badge: CONNECTION_LABELS.connected, tone: "secondary", ...(info.account === undefined ? {} : { note: `${info.account.label} 계정` }), action: "disconnect", actionLabel: CONNECTION_LABELS.disconnect };
     }
 
     if (info.state === "needs-reconnect")

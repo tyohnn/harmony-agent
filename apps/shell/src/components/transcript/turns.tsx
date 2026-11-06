@@ -6,7 +6,7 @@ import { Bubble, BubbleContent } from "@os-playground/ui/components/bubble";
 import { Button } from "@os-playground/ui/components/button";
 import { Card } from "@os-playground/ui/components/card";
 import { Check, ChevronRight, Circle, CircleDashed, FileText, ShieldCheck, Terminal, X } from "@os-playground/ui/icons";
-import { approvalItems, approvalTitle, type Activity, type Attachment, type ChangedFile, type Decision, type QueuedMessage, type RelayedBy as RelayedByView, type Todo } from "@os-playground/session";
+import { approvalItems, approvalTitle, WIDENING_NOTE, type Activity, type Attachment, type ChangedFile, type Decision, type QueuedMessage, type RelayedBy as RelayedByView, type Todo, type Widening } from "@os-playground/session";
 
 import { hasFinal } from "@/lib/templates";
 
@@ -62,17 +62,29 @@ function RelayedBy({ relay }: { readonly relay: RelayedByView })
     );
 }
 
-export function SaidTurn({ text, attachments, excerpts, relay, sessionFile }: {
+/**
+ * 사람이 채널에서 남겨 코디네이터의 채널 세션(10c-5)에 온 말의 머리. 채널 세션에는 여러 사람의 말이 오므로 남긴 사람의 이름을 단다.
+ * 이름 뒤에 조사를 붙이지 않는다(「나」에는 「가」가 맞지 않는다).
+ */
+function LeftBy({ person }: { readonly person: string })
+{
+    return <p data-slot="left-by" className="text-[length:var(--ui-text-xs)] font-medium text-muted-foreground">{person}</p>;
+}
+
+export function SaidTurn({ text, attachments, excerpts, relay, person, sessionFile }: {
     readonly text: string;
     readonly attachments: ReadonlyArray<Attachment>;
     readonly excerpts: ReadonlyArray<string>;
     readonly relay?: RelayedByView;
+    /** 사람이 채널에서 남긴 말이면 그 사람의 이름 */
+    readonly person?: string;
     readonly sessionFile: (path: string) => string;
 })
 {
     return (
         <div className="flex flex-col items-end gap-2">
             {relay === undefined ? null : <RelayedBy relay={relay} />}
+            {person === undefined ? null : <LeftBy person={person} />}
             {attachments.length + excerpts.length === 0
                 ? null
                 : (
@@ -86,24 +98,30 @@ export function SaidTurn({ text, attachments, excerpts, relay, sessionFile }: {
     );
 }
 
-export function ApprovalCard({ toolName, input, canAlwaysAllow, pending, onAnswer, waitingFor }: {
+/**
+ * 승인 카드. DM 의 에이전트가 더 넓은 자리에 쓰려 해서 묻는 것(`widening`)이면 그 자리의 이름으로 묻고, 다른 사람도 보게 된다는 한 줄을 함께
+ * 세운다(2026-11-06).
+ */
+export function ApprovalCard({ toolName, input, canAlwaysAllow, pending, onAnswer, waitingFor, widening }: {
     readonly toolName: string;
     readonly input: Readonly<Record<string, unknown>>;
     readonly canAlwaysAllow: boolean;
+    readonly widening?: Widening;
     readonly pending: boolean;
     readonly onAnswer: (decision: Decision) => void;
     /** 남이 시작한 차례면 그 사람의 이름(12b). 단추 대신 기다리는 중으로 선다 */
     readonly waitingFor?: string;
 })
 {
-    const items = approvalItems(input, { full: true });
+    const items = approvalItems(input, { full: true }, widening);
 
     return (
-        <Card data-slot="approval" className="gap-3 border-warning px-4 py-4">
+        <Card data-slot="approval" {...(widening === undefined ? {} : { "data-widening": widening.place })} className="gap-3 border-warning px-4 py-4">
             <p className="flex items-center gap-2 font-medium">
                 <ShieldCheck className="size-4 text-warning" aria-hidden />
-                {approvalTitle(toolName, input)}
+                {approvalTitle(toolName, input, widening)}
             </p>
+            {widening === undefined ? null : <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">{WIDENING_NOTE}</p>}
             {items.length === 0
                 ? null
                 : (
@@ -125,7 +143,7 @@ export function ApprovalCard({ toolName, input, canAlwaysAllow, pending, onAnswe
                             <Button size="sm" variant="ghost" disabled={pending} onClick={() => onAnswer("deny")}>거부</Button>
                         </>
                     )
-                    : <p role="status" className="text-[length:var(--ui-text-sm)] text-muted-foreground">{waitingFor} 님의 승인을 기다리고 있어요.</p>}
+                    : <p role="status" className="text-[length:var(--ui-text-sm)] text-muted-foreground">{waitingFor}의 승인을 기다리고 있어요.</p>}
                 <span className="ml-auto text-[length:var(--ui-text-xs)] text-muted-foreground">{toolName}</span>
             </div>
         </Card>
@@ -282,6 +300,7 @@ export function QueuedTurn({ queued, onSendNow, onRemove }: { readonly queued: Q
     return (
         <div data-slot="queued" className="group flex flex-col items-end gap-1">
             {queued.relay === undefined ? null : <RelayedBy relay={queued.relay} />}
+            {queued.person === undefined ? null : <LeftBy person={queued.person} />}
             {queued.excerpts.length === 0 ? null : <div className="flex max-w-[80%] flex-wrap justify-end gap-2"><Excerpts excerpts={queued.excerpts} /></div>}
             <Bubble variant="default" className="max-w-[80%] opacity-70"><BubbleContent className="whitespace-pre-wrap">{queued.text}</BubbleContent></Bubble>
             <div className="flex items-center gap-1 text-[length:var(--ui-text-xs)]">

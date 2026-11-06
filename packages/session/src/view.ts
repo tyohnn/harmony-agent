@@ -1,5 +1,9 @@
-import type { Attachment, ChangedFile, Decision, Relay, SessionEvent, SpeakerRef, TurnOptions } from "./events";
-import { nextTodos, type Todo } from "./tasks";
+import { speakerOf, type ChannelInbound, type Decision, type Relay, type SessionEvent, type SpeakerRef } from "./events";
+import { nextTodos } from "./tasks";
+import { initialView, type CallWidget, type CallApp, type Call, type AppContext, type RelayedBy, type Turn, type SessionView } from "./view-state";
+
+export { initialView } from "./view-state";
+export type { CallStatus, CallWidget, CallApp, Call, AppContext, RelayedBy, Turn, SessionStatus, SessionResult, QueuedMessage, BackgroundTask, ContextUsage, SessionView } from "./view-state";
 
 /**
  * 사건을 화면 상태로 접는다. 창은 받은 사건을 차례대로 이 함수에 넣고, 나온 상태만 그린다.
@@ -14,147 +18,10 @@ import { nextTodos, type Todo } from "./tasks";
  *    화면이 저장한 상태(`app.state`)도 그 호출의 화면에 붙고, 화면이 붙인 문맥(`app.context`)은 사람이 다음 말을 보낼 때까지 남는다.
  * ⚠ **에이전트가 전한 말(10c-4)은 보낸 에이전트의 이름을 달고 선다.** 말을 전하는 도구가 성공하면 그 호출 뒤에 「팀장에게 전했어요」
  *    한 줄이 선다. 받는 이의 이름은 도구의 답(`to`)에서 읽으므로 녹취를 재생해도 같은 줄이 선다.
+ * ⚠ **코디네이터의 채널 세션(10c-5)에 사람이 채널에서 남긴 말은 남긴 사람의 이름을 달고 선다.** 스레드가 끝났다는 알림
+ *    (`channel.noted`)은 그 자체로 차례가 아니라서 상태를 바꾸지 않고 대화에 한 줄만 세운다. 스레드를 끝내는 도구(`thread_done`)가 성공하면
+ *    그 스레드의 대화에 「완료했어요: 결과」 한 줄이 선다.
  */
-export type CallStatus = "running" | "awaiting_approval" | "succeeded" | "rejected" | "failed";
-
-/** 도구 호출에 붙은 앱의 화면. 사건 `app.widget` 의 칸에, 화면이 저장한 상태를 더한 것이다 */
-export interface CallWidget
-{
-    readonly appId: string;
-    readonly tool: string;
-    readonly resourceUri: string;
-    readonly flavor: "mcp-app" | "openai";
-    readonly input: Readonly<Record<string, unknown>>;
-    readonly result: unknown;
-    readonly toolMeta?: unknown;
-    readonly state?: unknown;
-    /** 답을 기다리는 화면. 도구를 부르기 시작할 때(`app.call`) 서고, `app.widget` 이 오면 지운다 */
-    readonly pending?: true;
-    /** 기다리던 도구가 끝나지 못한 까닭. 화면에 `ui/notifications/tool-cancelled` 로 알린다 */
-    readonly cancelled?: string;
-}
-
-/** 앱의 도구 호출. 어느 앱의 어느 도구인지와 그 도구 설명의 `_meta` */
-export interface CallApp
-{
-    readonly appId: string;
-    readonly tool: string;
-    readonly toolMeta?: unknown;
-}
-
-export interface Call
-{
-    readonly id: string;
-    readonly name: string;
-    readonly input: Readonly<Record<string, unknown>>;
-    readonly status: CallStatus;
-    readonly output?: string;
-    readonly widget?: CallWidget;
-    readonly app?: CallApp;
-    /** 모델이 아직 넣은 값을 쓰는 중이다(`app.input`). `tool.called` 가 오면 지운다 */
-    readonly inputPartial?: true;
-}
-
-/**
- * 화면이 붙인 다음 차례의 문맥. 화면과 출처마다 마지막 것 하나다.
- * `source` 가 없으면 `ui/update-model-context` 의 문맥이고, `state` 면 화면 상태의 `modelContent`(ChatGPT)다.
- */
-export interface AppContext
-{
-    readonly appId: string;
-    readonly toolUseId: string;
-    readonly text: string;
-    readonly source?: "state";
-}
-
-/** 에이전트가 전한 말의 보낸 이. 사람의 말에는 없다 */
-export interface RelayedBy
-{
-    readonly name: string;
-    readonly via: Relay["via"];
-}
-
-export type Turn =
-    | {
-        readonly kind: "said";
-        readonly id: string;
-        readonly text: string;
-        readonly attachments: ReadonlyArray<Attachment>;
-        readonly excerpts: ReadonlyArray<string>;
-        readonly relay?: RelayedBy;
-        /** 창의 사람이 보낸 말이면 그 사람(12b) */
-        readonly by?: SpeakerRef;
-    }
-    | { readonly kind: "replied"; readonly id: string; readonly text: string; readonly streaming: boolean }
-    | { readonly kind: "calls"; readonly id: string; readonly calls: ReadonlyArray<Call> }
-    | {
-        readonly kind: "approval";
-        readonly id: string;
-        readonly requestId: string;
-        readonly toolUseId: string;
-        readonly toolName: string;
-        readonly input: Readonly<Record<string, unknown>>;
-        readonly canAlwaysAllow: boolean;
-        readonly decision?: Decision;
-        /** 그 차례를 시작한 사람(12b). 이 사람만 답한다. 사람 없이 시작한 차례면 없다 */
-        readonly startedBy?: SpeakerRef;
-    }
-    | { readonly kind: "changes"; readonly id: string; readonly files: ReadonlyArray<ChangedFile>; readonly patch: string }
-    | { readonly kind: "notice"; readonly id: string; readonly text: string };
-
-export type SessionStatus = "starting" | "running" | "waiting" | "finished" | "failed";
-
-export interface SessionResult
-{
-    readonly isError: boolean;
-    readonly costUsd: number;
-    readonly durationMs: number;
-    readonly turns: number;
-    readonly inputTokens: number;
-    readonly outputTokens: number;
-}
-
-/** 대기열의 말. 도는 차례가 끝나면 차례대로 보낸다 */
-export interface QueuedMessage
-{
-    readonly queueId: string;
-    readonly text: string;
-    readonly excerpts: ReadonlyArray<string>;
-    readonly attachments: ReadonlyArray<Attachment>;
-    readonly relay?: RelayedBy;
-}
-
-
-export type BackgroundTask = Extract<SessionEvent, { kind: "tasks.background" }>["tasks"][number];
-
-export type ContextUsage = Omit<Extract<SessionEvent, { kind: "context.usage" }>, "kind">;
-
-export interface SessionView
-{
-    readonly status: SessionStatus;
-    readonly sessionId?: string;
-    readonly model?: string;
-    readonly turns: ReadonlyArray<Turn>;
-    readonly queue: ReadonlyArray<QueuedMessage>;
-    readonly hooks: ReadonlyArray<string>;
-    readonly todos: ReadonlyArray<Todo>;
-    /** 살아 있는 백그라운드 작업. SDK 가 목록 전체를 보내 오면 통째로 바꾼다 */
-    readonly background: ReadonlyArray<BackgroundTask>;
-    readonly slashCommands: ReadonlyArray<string>;
-    readonly mcpServers: ReadonlyArray<{ readonly name: string; readonly status: string }>;
-    /** 사람이 마지막으로 보낸 말에 고른 것. 입력칸이 다음 말의 기본값으로 쓴다 */
-    readonly lastOptions?: TurnOptions;
-    /** 마지막 모델 호출이 읽은 문맥의 크기 */
-    readonly contextTokens?: number;
-    /** 마지막으로 잰 문맥의 항목별 크기. 차례가 끝날 때마다 새로 온다 */
-    readonly contextUsage?: ContextUsage;
-    /** 앱의 화면이 붙여 두고 아직 보내지 않은 문맥. 사람이 다음 말을 보내면 비운다 */
-    readonly appContext: ReadonlyArray<AppContext>;
-    readonly result?: SessionResult;
-    readonly error?: string;
-}
-
-export const initialView: SessionView = { status: "starting", turns: [], queue: [], hooks: [], todos: [], background: [], slashCommands: [], mcpServers: [], appContext: [] };
 
 const replyId = (messageId: string, index: number): string => `${messageId}:${index}`;
 
@@ -226,30 +93,35 @@ const returned = (call: Call, output: string, isError: boolean): Call =>
     return isError ? cancel({ ...call, output, status: "failed" }, "tool call failed") : { ...call, output, status: "succeeded" };
 };
 
-/** 화면 상태에서 모델에 보낼 글. ChatGPT 의 모양(`modelContent` · `privateContent` · `imageIds`)일 때만 있다 */
-const modelContentOf = (state: unknown): string | undefined =>
+/**
+ * 화면 상태에서 모델에 보낼 것. ChatGPT 의 구조화한 모양(`modelContent` · `privateContent` · `imageIds`)일 때만 있다.
+ *
+ * ⚠ `privateContent` 는 화면에만 남고 모델에 보내지 않는다. `imageIds` 는 글에 섞지 않고 그림 번호로 둔다. 실물 차례가 그 번호를 이 세션의
+ *    파일에서 찾아 그림으로 모델에 보낸다(`packages/kernel` 의 `widgetImages`).
+ */
+const modelContentOf = (state: unknown): { readonly text: string; readonly images: ReadonlyArray<string> } =>
 {
-    if (typeof state !== "object" || state === null || !("modelContent" in state) || state.modelContent === undefined || state.modelContent === null)
+    if (typeof state !== "object" || state === null)
     {
-        return undefined;
+        return { text: "", images: [] };
     }
 
-    const content = state.modelContent;
-    const text = typeof content === "string" ? content : JSON.stringify(content);
+    const content = "modelContent" in state ? state.modelContent : undefined;
+    const text = content === undefined || content === null ? "" : typeof content === "string" ? content : JSON.stringify(content);
     const images = "imageIds" in state && Array.isArray(state.imageIds) ? state.imageIds.filter((id): id is string => typeof id === "string") : [];
 
-    return images.length === 0 ? text : `${text}\nimageIds: ${images.join(", ")}`;
+    return { text, images };
 };
 
 const callOf = (view: SessionView, toolUseId: string): Call | undefined =>
     view.turns.flatMap((turn) => (turn.kind === "calls" ? turn.calls : [])).find((call) => call.id === toolUseId);
 
-/** 문맥 하나를 그 화면 · 출처의 자리에 바꿔 넣는다. 글이 비면 지운다 */
+/** 문맥 하나를 그 화면 · 출처의 자리에 바꿔 넣는다. 글도 그림도 비면 지운다 */
 const withContext = (view: SessionView, context: AppContext): SessionView =>
 {
     const others = view.appContext.filter((kept) => kept.toolUseId !== context.toolUseId || kept.source !== context.source);
 
-    return { ...view, appContext: context.text === "" ? others : [...others, context] };
+    return { ...view, appContext: context.text === "" && (context.images ?? []).length === 0 ? others : [...others, context] };
 };
 
 /** 앱의 도구를 부르기 시작했다. 호출이 없으면 세우고, 화면 틀이 있으면 답을 기다리는 화면을 붙인다 */
@@ -270,6 +142,24 @@ const appCalled = (view: SessionView, event: Extract<SessionEvent, { kind: "app.
 
 const relayedBy = (relay: Relay | undefined): { readonly relay?: RelayedBy } => (relay === undefined ? {} : { relay: { name: relay.from.name, via: relay.via } });
 
+/** 그 말을 한 사람(`speakerOf`). 승인 물음이 그 차례를 시작한 사람으로 읽는다 */
+const speaker = (message: { readonly by?: SpeakerRef; readonly inbound?: ChannelInbound }): { readonly by?: SpeakerRef } =>
+{
+    const by = speakerOf(message);
+
+    return by === undefined ? {} : { by };
+};
+
+const leftBy = (inbound: ChannelInbound | undefined): { readonly person?: string } => (inbound?.person === undefined ? {} : { person: inbound.person.name });
+
+/** 이름 뒤의 주격 조사. 한글 마지막 글자에 받침이 있으면 「이」, 없거나 한글이 아니면 「가」다 */
+const subject = (name: string): string =>
+{
+    const code = (name.trim().at(-1) ?? "").codePointAt(0) ?? 0;
+
+    return `${name}${code >= 0xac00 && code <= 0xd7a3 && (code - 0xac00) % 28 !== 0 ? "이" : "가"}`;
+};
+
 /** 말을 전하는 시스템 도구. 성공하면 받는 이의 이름(`to`)을 답에 싣는다 */
 const RELAY_TOOLS: ReadonlySet<string> = new Set(["mcp__os__coordinator_send", "mcp__os__thread_send"]);
 
@@ -288,10 +178,20 @@ const relayedTo = (output: string): string | undefined =>
     }
 };
 
-/** 말을 전하는 도구가 성공했으면 그 호출 뒤에 한 줄을 세운다 */
+/** 스레드를 끝내는 시스템 도구(10c-5). 성공하면 「완료했어요: 결과」 한 줄이 선다 */
+const DONE_TOOL = "mcp__os__thread_done";
+
+/** 말을 전하는 도구 · 스레드를 끝내는 도구가 성공했으면 그 호출 뒤에 한 줄을 세운다 */
 const relayNotice = (view: SessionView, event: Extract<SessionEvent, { kind: "tool.returned" }>): SessionView =>
 {
     const call = callOf(view, event.toolUseId);
+
+    if (!event.isError && call?.status === "succeeded" && call.name === DONE_TOOL)
+    {
+        const result = typeof call.input.result === "string" ? call.input.result.replace(/\s+/g, " ").trim() : "";
+
+        return { ...view, turns: [...view.turns, { kind: "notice", id: `done:${event.toolUseId}`, text: result === "" ? "완료했어요" : `완료했어요: ${result}` }] };
+    }
 
     if (event.isError || call === undefined || call.status !== "succeeded" || !RELAY_TOOLS.has(call.name))
     {
@@ -313,7 +213,8 @@ const said = (view: SessionView, event: Extract<SessionEvent, { kind: "user.said
         attachments: event.attachments ?? [],
         excerpts: event.excerpts ?? [],
         ...relayedBy(event.relay),
-        ...(event.by === undefined ? {} : { by: event.by }),
+        ...speaker(event),
+        ...leftBy(event.inbound),
     };
 
     return {
@@ -361,7 +262,7 @@ export const reduce = (view: SessionView, event: SessionEvent): SessionView =>
         case "user.queued":
             return {
                 ...view,
-                queue: [...view.queue, { queueId: event.queueId, text: event.text, excerpts: event.excerpts ?? [], attachments: event.attachments ?? [], ...relayedBy(event.relay) }],
+                queue: [...view.queue, { queueId: event.queueId, text: event.text, excerpts: event.excerpts ?? [], attachments: event.attachments ?? [], ...relayedBy(event.relay), ...leftBy(event.inbound) }],
             };
         case "user.unqueued":
             return { ...view, queue: view.queue.filter((queued) => queued.queueId !== event.queueId) };
@@ -383,6 +284,8 @@ export const reduce = (view: SessionView, event: SessionEvent): SessionView =>
             return { ...view, turns: [...view.turns, { kind: "notice", id: `memory:${view.turns.length}`, text: `메모리에 적었어요 · ${event.paths.join(", ")}` }] };
         case "channel.briefed":
             return { ...view, turns: [...view.turns, { kind: "notice", id: `briefed:${view.turns.length}`, text: event.mode === "delta" ? "스레드에 새로 온 말을 함께 보냈어요" : "채널 브리핑을 함께 보냈어요" }] };
+        case "channel.noted":
+            return { ...view, turns: [...view.turns, { kind: "notice", id: `noted:${event.id}`, text: `${subject(event.by ?? event.agent)} 스레드를 완료했어요: ${event.title}` }] };
         case "tool.called":
         {
             // ⚠ 앱의 도구는 `app.call` 이 호출을 먼저 세웠을 수 있다. 그때는 같은 호출을 완성된 넣은 값으로 바꾼다
@@ -413,6 +316,7 @@ export const reduce = (view: SessionView, event: SessionEvent): SessionView =>
                 input: event.input,
                 canAlwaysAllow: event.canAlwaysAllow === true,
                 ...(startedBy === undefined ? {} : { startedBy }),
+                ...(event.widening === undefined ? {} : { widening: event.widening }),
             };
 
             return { ...asked, status: "waiting", turns: [...asked.turns, turn] };
@@ -437,8 +341,9 @@ export const reduce = (view: SessionView, event: SessionEvent): SessionView =>
         {
             const stored = setCall(view, event.toolUseId, (call) => (call.widget === undefined ? call : { ...call, widget: { ...call.widget, state: event.state } }));
             const appId = callOf(view, event.toolUseId)?.widget?.appId;
+            const content = modelContentOf(event.state);
 
-            return appId === undefined ? stored : withContext(stored, { appId, toolUseId: event.toolUseId, source: "state", text: modelContentOf(event.state) ?? "" });
+            return appId === undefined ? stored : withContext(stored, { appId, toolUseId: event.toolUseId, source: "state", text: content.text, ...(content.images.length === 0 ? {} : { images: content.images }) });
         }
         case "app.context":
             return withContext(view, { appId: event.appId, toolUseId: event.toolUseId, text: event.text });

@@ -2,7 +2,11 @@ import { canonicalResource, resourceCovers } from "./oauth-discovery";
 import { coversScope } from "./oauth-flow";
 
 /**
- * 앱의 자격 증명 금고(7b-2). 테넌트 하나 · 앱 하나에 한 줄이고, 장부의 포트(`@os-playground/agents` 의 `Store`)가 이 모양을 둔다.
+ * 앱의 자격 증명 금고(7b-2). 테넌트 하나 · 앱 하나 · 주인(`holder`) 하나에 한 줄이고, 장부의 포트(`@os-playground/agents` 의 `Store`)가 이 모양을 둔다.
+ *
+ * ⚠ **자격 증명은 대화가 열린 자리(청중)의 것이다.** 주인은 기억의 범위와 같은 열쇠(`org` · `team:<번호>` · `project:<번호>` · `person:<사람 번호>`)이고,
+ *    DM 의 차례는 그 사람의 줄을, 비공개 채널의 차례는 그 채널의 줄을, 공개 채널과 사람 없는 차례는 조직 공개 줄을 싣는다
+ *    (`docs/decisions/2026-11-05-앱의-자격-증명은-청중을-따르고-에이전트는-로그인-대신-신원을-제시한다.md`).
  *
  * ⚠ **토큰과 비밀은 봉인한 글(`sealed` · `pending`)로만 둔다.** 장부는 그 글을 풀지 않고 받은 그대로 돌려준다. 봉인과 풀기는 커널이
  *    `KERNEL_VAULT_KEY` 로 한다(`packages/kernel/src/vault.ts`). 화면 · 모델 · 앱의 화면에는 봉인한 글도 토큰도 나가지 않는다.
@@ -14,6 +18,29 @@ export type CredentialStatus = "pending" | "connected" | "needs-reconnect";
 /** 다시 연결해야 하는 까닭 */
 export type ReconnectReason = "expired" | "revoked" | "scope" | "server-changed" | "unreadable";
 
+/** 자격 증명의 주인: `org` · `team:<팀 번호>` · `project:<프로젝트 번호>` · `person:<사람 번호>` */
+export type CredentialHolder = string;
+
+/** 조직 공개 자격. 범위 없이 적힌 지난 줄(7b-2)도 이 주인이다 */
+export const ORG_HOLDER: CredentialHolder = "org";
+
+const HOLDER = /^(org|(team|project|person):[^\s:/]+)$/;
+
+export const validHolder = (holder: string): boolean => HOLDER.test(holder);
+
+export const personHolder = (userId: string): CredentialHolder => `person:${userId}`;
+
+/** 주인이 사람이면 그 사람의 번호 */
+export const holderPerson = (holder: CredentialHolder): string | undefined => (holder.startsWith("person:") ? holder.slice("person:".length) : undefined);
+
+/**
+ * 부름이 실을 줄의 차례. 주인의 줄이 먼저이고 없으면 조직 공개 줄이다. 조직 공개 줄에는 조직의 누구나 볼 수 있는 것만 담기므로, DM 이든 비공개
+ * 채널이든 그 청중이 볼 수 있는 범위 안이다(12b 에서 DM 과 비공개 채널이 조직 공개 기억을 함께 펼치는 것과 같은 까닭).
+ *
+ * ⚠ 거꾸로는 없다. 조직 공개 청중에게 사람이나 채널의 줄을 싣지 않는다.
+ */
+export const holderChain = (holder: CredentialHolder): ReadonlyArray<CredentialHolder> => (holder === ORG_HOLDER ? [ORG_HOLDER] : [holder, ORG_HOLDER]);
+
 export interface AppCredential
 {
     readonly tenantId: string;
@@ -23,6 +50,8 @@ export interface AppCredential
      * `{ token }` 하나다(`TokenKey`)
      */
     readonly kind?: "oauth" | "token";
+    /** 자격 증명의 주인. 주인을 싣기 전(7b-2)에 적힌 줄은 조직 공개(`org`)다 */
+    readonly holder: CredentialHolder;
     /** `pending` 은 아직 한 번도 연결하지 않고 흐름만 시작한 상태다 */
     readonly status: CredentialStatus;
     readonly reason?: ReconnectReason;
@@ -36,6 +65,10 @@ export interface AppCredential
     /** 서버가 더 필요하다고 한 범위까지 더한 범위(단계 올리기). 다시 연결할 때 이 범위를 청한다 */
     readonly requiredScope?: string;
     readonly expiresAt?: string;
+    /**
+     * 인가 서버가 아는 이 연결의 사용자(OIDC 의 ID 토큰 `sub`). 사람의 줄이면 채널의 증서가 구성원 목록을 이 값으로 싣는다. 이메일을 맞추지 않는다
+     */
+    readonly subject?: string;
     /** 봉인한 토큰 묶음(접근 · 갱신 토큰, 클라이언트 비밀, 토큰 끝점) */
     readonly sealed?: string;
     /** 봉인한, 진행 중인 인가 흐름(state · PKCE 의 code_verifier · 적어 둔 issuer · 돌아갈 곳) */
@@ -97,8 +130,14 @@ export const connectionView = (credential: AppCredential | undefined, serverUrl:
     return { state: "connected", ...scope, ...(credential.expiresAt === undefined ? {} : { expiresAt: credential.expiresAt }) };
 };
 
-/** 봉인한 글을 앱과 쓰임에 묶는 문맥. 다른 앱의 줄이나 다른 쓰임의 글로 바꿔 끼우면 풀리지 않는다 */
-export const sealContext = (tenantId: string, appId: string, purpose: "tokens" | "pending"): string => `os-playground/app-credential/${tenantId}/${appId}/${purpose}`;
+/**
+ * 봉인한 글을 앱 · 주인 · 쓰임에 묶는 문맥. 다른 앱 · 다른 주인의 줄이나 다른 쓰임의 글로 바꿔 끼우면 풀리지 않는다. 그래서 DB 를 고칠 수 있는
+ * 사람이 사람의 토큰을 채널의 줄로 옮겨 적어도 풀리지 않는다.
+ *
+ * ⚠ 조직 공개 줄의 문맥은 주인을 싣기 전(7b-2)의 글 그대로다. 지난 줄을 다시 봉인하지 않고 읽는다.
+ */
+export const sealContext = (tenantId: string, appId: string, purpose: "tokens" | "pending", holder: CredentialHolder = ORG_HOLDER): string =>
+    holder === ORG_HOLDER ? `os-playground/app-credential/${tenantId}/${appId}/${purpose}` : `os-playground/app-credential/${tenantId}/${appId}/${holder}/${purpose}`;
 
 /** 금고의 자원이 지금 서버 주소에 쓸 수 있는가. 주소를 읽지 못하면 쓰지 않는다 */
 export const credentialFits = (credential: Pick<AppCredential, "resource">, serverUrl: string): boolean =>

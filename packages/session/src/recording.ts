@@ -32,10 +32,10 @@ export const RecordingHeader = Schema.Struct({
     /** 이 세션이 실물로 돌았는지 녹취를 재생했는지. 세션 기록(`.sessions/log`)에만 적는다 */
     mode: Schema.optionalKey(Schema.Literals(["real", "replay"])),
     /**
-     * 코디네이터의 채널 세션(10c-4)이면 그 채널(`team:<번호>` · `project:<번호>`)과 날짜(그 채널의 시간대로 센 `2026-11-05`).
-     * 채널마다 하루에 하나다. `mode` 처럼 세션 기록에만 적고 녹취 파일에는 적지 않는다
+     * 코디네이터의 채널 세션이면 그 채널(`team:<번호>` · `project:<번호>`). 채널마다 하나다(10c-5). `day` 는 채널마다 하루에 하나이던 때(10c-4)의
+     * 세션에만 있는 옛 칸이다(그 채널의 시간대로 센 `2026-11-05`). `mode` 처럼 세션 기록에만 적고 녹취 파일에는 적지 않는다
      */
-    channel: Schema.optionalKey(Schema.Struct({ key: Schema.String, day: Schema.String })),
+    channel: Schema.optionalKey(Schema.Struct({ key: Schema.String, day: Schema.optionalKey(Schema.String) })),
     /**
      * 배포의 세션이면 연 때 그 배포의 컴퓨터가 뜬 환경과 그 설정(13단계)의 지문(설정 글의 SHA-256 앞 12자리)과 뜬 때. 컴퓨터를 다시 띄운
      * 뒤에도 이 세션이 어느 설정으로 돌았는지 가린다. 배포가 다른 환경을 가리켜도 다시 띄우기 전에는 뜬 환경이라 세션 기록의 환경과 다를 수

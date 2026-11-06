@@ -1,15 +1,17 @@
 import type { AppBundle, AppCall, AppCredential, AppGrant, AppInstallation, AppListing, AppSubmission, AppSubscription, AppVersion, AppWake, Connector, ConnectorScan, EvalCase, EvalRun, Publisher, ReviewEvent } from "@os-playground/apps";
 import type { RecordingEntry } from "@os-playground/session";
 
-import type { ChannelMessage } from "./channel";
+import type { ChannelMessage, ThreadClosure } from "./channel";
 import type { Computer } from "./computer";
 import type { Agent, AgentVersion } from "./definition";
 import type { DeploymentRun } from "./deployment";
 import type { DriveFile, DriveSpace, FileVersion } from "./drive";
+import type { FileShare } from "./drive-share";
 import type { Environment } from "./environment";
 import type { LocalAccount } from "./identity";
 import type { Notification } from "./inbox";
 import type { Memory, MemoryStore, MemoryVersion } from "./memory";
+import type { Invitation } from "./organization";
 import type { Instance, Project, SessionRecord, Tenant } from "./store";
 import type { Actor, Invitee, Member, Team } from "./team";
 import type { TeamTemplate, TemplateRecord, TemplateVersion } from "./template";
@@ -30,6 +32,9 @@ export type StoredProject = Omit<Project, "teamIds" | "invitees">;
 export type StoredMemory = Omit<Memory, "scope"> & { readonly scope?: string };
 
 export type StoredMemoryVersion = Omit<MemoryVersion, "scope"> & { readonly scope?: string };
+
+/** 장부에 둔 공유 한 줄. 경로와 두 공간의 범위는 읽을 때 지금 파일과 공간에서 채운다 */
+export type StoredDriveShare = Omit<FileShare, "owner" | "path" | "target"> & { readonly tenantId: string };
 
 export interface LedgerState
 {
@@ -55,6 +60,8 @@ export interface LedgerState
     driveFiles: Record<string, Record<string, DriveFile>>;
     /** 공간마다 쌓인 판 */
     driveLog: Record<string, Array<FileVersion>>;
+    /** 번호마다 드라이브 파일의 공유. 지운 파일의 공유는 함께 지운다 */
+    driveShares: Record<string, StoredDriveShare>;
     /** 배포의 실행 기록. 잡은 차례대로 쌓는다(8단계) */
     runs: Array<DeploymentRun>;
     /** 배포 번호마다 들어오는 웹훅의 비밀 */
@@ -68,6 +75,8 @@ export interface LedgerState
     appSubscriptions: Record<string, AppSubscription>;
     /** 채널 본문의 메시지. 남긴 차례대로 쌓는다(10b) */
     channelMessages: Array<ChannelMessage>;
+    /** `<테넌트>/<뿌리 메시지>` 마다 끝난 스레드의 기록(10c-5) */
+    threadClosures: Record<string, ThreadClosure>;
     /** `<테넌트>/<앱>` 마다 앱의 동의(9단계) */
     appGrants: Record<string, AppGrant>;
     /** 앱이 한 일. 덧붙인 차례대로 쌓는다 */
@@ -105,6 +114,8 @@ export interface LedgerState
     /** 번호마다 평가 케이스와 평가 실행(7d-4). 묶음의 것이고 조직을 가리지 않는다 */
     evalCases: Record<string, EvalCase>;
     evalRuns: Record<string, EvalRun>;
+    /** 번호마다 조직의 초대(12c). 토큰은 해시로만 둔다 */
+    invitations: Record<string, Invitation>;
 }
 
 export interface LedgerHooks
@@ -132,6 +143,7 @@ export const emptyLedger = (): LedgerState => ({
     spaces: {},
     driveFiles: {},
     driveLog: {},
+    driveShares: {},
     runs: [],
     hookSecrets: {},
     templates: {},
@@ -139,6 +151,7 @@ export const emptyLedger = (): LedgerState => ({
     teamTemplates: {},
     appSubscriptions: {},
     channelMessages: [],
+    threadClosures: {},
     appGrants: {},
     appCalls: [],
     notifications: {},
@@ -158,6 +171,7 @@ export const emptyLedger = (): LedgerState => ({
     environments: {},
     computers: {},
     localAccounts: {},
+    invitations: {},
 });
 
 /** 표에서 번호로 찾되 그 테넌트의 행만 돌려준다. 다른 테넌트의 행은 없는 것으로 답한다 */

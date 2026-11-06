@@ -11,16 +11,47 @@ interface Posted
 }
 
 /** 흉내를 가짜 창에서 돌린다. 호스트가 받은 메시지와, 호스트가 화면에 메시지를 보내는 손잡이를 돌려준다 */
-const run = (initial: Record<string, unknown>) =>
+/** 가짜 창의 기록. pushState · replaceState · go 를 적는다 */
+const fakeHistory = () =>
+{
+    const calls: Array<readonly [string, unknown, string | undefined]> = [];
+
+    return {
+        calls,
+        history: {
+            state: null as unknown,
+            pushState: (state: unknown, _title: string, url?: string) => calls.push(["push", state, url]),
+            replaceState: (state: unknown, _title: string, url?: string) => calls.push(["replace", state, url]),
+            back: (): void => undefined,
+            forward: (): void => undefined,
+            go: (delta: number) => calls.push(["go", delta, undefined]),
+        },
+    };
+};
+
+const run = (initial: Record<string, unknown>, history?: ReturnType<typeof fakeHistory>["history"]) =>
 {
     const posted: Array<Posted> = [];
-    const listeners: Array<(event: { data: unknown; source: unknown }) => void> = [];
+    type Listener = (event: { readonly data?: unknown; readonly source?: unknown; readonly state?: unknown }) => void;
+    const listeners: Array<Listener> = [];
+    const popListeners: Array<Listener> = [];
     const announced: Array<unknown> = [];
+    const popped: Array<unknown> = [];
     const host = { postMessage: (message: Posted) => posted.push(message) };
     const win: Record<string, unknown> = {
         parent: host,
-        addEventListener: (_type: string, listener: (event: { data: unknown; source: unknown }) => void) => listeners.push(listener),
-        dispatchEvent: (event: { detail: unknown }) => announced.push(event.detail),
+        addEventListener: (type: string, listener: Listener) => (type === "popstate" ? popListeners.push(listener) : listeners.push(listener)),
+        ...(history === undefined ? {} : { history, location: { href: "about:srcdoc" } }),
+        dispatchEvent: (event: { detail?: unknown; state?: unknown }) => (event.detail === undefined ? popped.push(event.state) : announced.push(event.detail)),
+        PopStateEvent: class
+        {
+            readonly state: unknown;
+
+            constructor(_type: string, init: { state: unknown })
+            {
+                this.state = init.state;
+            }
+        },
         CustomEvent: class
         {
             readonly detail: unknown;
@@ -37,7 +68,9 @@ const run = (initial: Record<string, unknown>) =>
     const openai = win.openai as Record<string, (...args: Array<unknown>) => Promise<unknown>> & Record<string, unknown>;
     const send = (data: unknown) => listeners.forEach((listener) => listener({ data, source: host }));
 
-    return { posted, announced, openai, send };
+    const pop = (state: unknown) => popListeners.forEach((listener) => listener({ state }));
+
+    return { posted, announced, popped, openai, send, pop };
 };
 
 describe("window.openai 흉내", () =>
@@ -73,9 +106,55 @@ describe("window.openai 흉내", () =>
         expect(posted.map((message) => [message.method, message.params])).toEqual([
             ["ui/message", { role: "user", content: [{ type: "text", text: "정리해 줘" }] }],
             ["ui/request-display-mode", { mode: "fullscreen" }],
-            ["ui/open-link", { url: "https://example.com" }],
+            ["ui/open-link", { url: "https://example.com", _meta: { "openai/redirectUrl": true } }],
             ["ui/notifications/size-changed", { height: 320 }],
         ]);
+    });
+
+    it("openExternal({ redirectUrl: false }) 는 되돌아올 곳을 붙이지 말라고 알린다", () =>
+    {
+        const { posted, openai } = run({});
+
+        void openai.openExternal({ href: "https://example.com/pay", redirectUrl: false });
+
+        expect(posted[0]?.params).toEqual({ url: "https://example.com/pay", _meta: { "openai/redirectUrl": false } });
+    });
+
+    it("setOpenInAppUrl 은 앱에서 열기의 주소를 openai/setOpenInAppUrl 알림으로 보낸다", () =>
+    {
+        const { posted, openai } = run({});
+
+        void openai.setOpenInAppUrl({ href: "https://todo.example/board" });
+
+        expect(posted[0]).toEqual({ jsonrpc: "2.0", method: "openai/setOpenInAppUrl", params: { href: "https://todo.example/board" } });
+    });
+
+    it("화면의 pushState 는 진짜 기록을 늘리지 않고 주소만 바꾸며 깊이를 openai/navigation 으로 알리고, back 은 흉내의 목록 안에서 옮겨 popstate 를 낸다", () =>
+    {
+        const fake = fakeHistory();
+        const { posted, popped, openai } = run({}, fake.history);
+
+        fake.history.pushState({ idx: 1 }, "", "?card=milk");
+        fake.history.back();
+
+        expect(fake.calls.map((call) => call[0])).toEqual(["replace", "replace"]);
+        expect(fake.calls[1]?.[2]).toBe("about:srcdoc");
+        expect(popped).toHaveLength(1);
+        expect(posted.map((message) => [message.method, message.params])).toEqual([["openai/navigation", { depth: 1 }], ["openai/navigation", { depth: 0 }]]);
+        expect(typeof openai.navigateTo).toBe("function");
+    });
+
+    it("호스트의 openai/navigate 는 그 깊이로 옮기고 다시 알리지 않으며, 목록 밖의 깊이는 무시한다", () =>
+    {
+        const fake = fakeHistory();
+        const { posted, popped, send } = run({}, fake.history);
+
+        fake.history.pushState({ idx: 1 }, "", "?card=milk");
+        send({ jsonrpc: "2.0", method: "openai/navigate", params: { depth: 0 } });
+        send({ jsonrpc: "2.0", method: "openai/navigate", params: { depth: 5 } });
+
+        expect(popped).toHaveLength(1);
+        expect(posted).toHaveLength(1);
     });
 
     it("setWidgetState 는 바로 값을 바꾸고 호스트에 알리며 openai:set_globals 를 낸다", () =>

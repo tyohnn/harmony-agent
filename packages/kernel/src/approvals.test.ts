@@ -8,11 +8,13 @@ import { encodeLine, type SessionEvent } from "@os-playground/session";
 
 import { COLLEAGUE_USER } from "./auth/seed";
 import { joinChannel } from "./channel-access";
+import { channelInfo } from "./channel-context";
+import { sendToChannel } from "./channel-session";
 import { postToChannel } from "./channels";
 import { kernelFor, LOCAL_USER, type KernelConfig } from "./config";
 import { createAgent, hire } from "./instances";
 import { answer, subscribe } from "./registry";
-import { addTeamMember, createTeam } from "./teams";
+import { addTeamMember, createTeam, setTeamLead } from "./teams";
 import { tempRoot, type TempRoot } from "./testing/root";
 
 /**
@@ -25,7 +27,7 @@ const COLLEAGUE: Principal = { kind: "person", userId: COLLEAGUE_USER.id, role: 
 let temp: TempRoot;
 let me: KernelConfig;
 let colleague: KernelConfig;
-const cast = { team: "" };
+const cast = { team: "", led: "", relayed: "" };
 
 const event = (at: number, payload: SessionEvent): { readonly kind: "event"; readonly at: number; readonly event: SessionEvent } => ({ kind: "event", at, event: payload });
 
@@ -83,6 +85,17 @@ beforeAll(async () =>
     cast.team = (await createTeam("콘텐츠", me))?.id ?? "";
     await addTeamMember(cast.team, { type: "instance", instanceId: deployment }, me);
     await joinChannel({ kind: "team", teamId: cast.team }, colleague);
+
+    const lead = (await hire((await createAgent(blankConfig("팀장"), me)).id, { name: "팀장" }, me))?.id ?? "";
+
+    cast.led = (await createTeam("마케팅", me))?.id ?? "";
+    await addTeamMember(cast.led, { type: "instance", instanceId: lead }, me);
+    await setTeamLead(cast.led, lead, me);
+    await joinChannel({ kind: "team", teamId: cast.led }, colleague);
+
+    cast.relayed = (await createTeam("영업", me))?.id ?? "";
+    await addTeamMember(cast.relayed, { type: "instance", instanceId: lead }, me);
+    await setTeamLead(cast.relayed, lead, me);
 });
 
 afterAll(() => temp.cleanup());
@@ -117,6 +130,33 @@ describe("공유 스레드의 승인(12b)", () =>
 
         expect(await answer(session, requestOf(run.events), "deny", me)).toBe("not-starter");
         expect(await answer(session, requestOf(run.events), "deny", colleague)).toBe("answered");
+        await run.until("session.finished");
+    });
+
+    it("팀장의 채널 세션은 시스템이 연 세션이라도, 사람이 채널에 남긴 말로 시작한 차례의 승인은 그 말을 남긴 사람만 한다", async () =>
+    {
+        const posted = await postToChannel({ kind: "team", teamId: cast.led }, { text: FIX, options: { mode: "default" } }, colleague);
+        const session = posted.kind === "posted" ? posted.sessionId ?? "" : "";
+        const run = await watch(session, me);
+
+        await run.until("permission.asked");
+
+        expect(run.events.find((each) => each.kind === "user.said")).toMatchObject({ inbound: { person: { userId: COLLEAGUE_USER.id } } });
+        expect(await answer(session, requestOf(run.events), "allow", me)).toBe("not-starter");
+        expect(await answer(session, requestOf(run.events), "allow", colleague)).toBe("answered");
+        await run.until("session.finished");
+    });
+
+    it("팀장의 채널 세션에서 사람이 남기지 않은 말(에이전트가 전한 말 · 스레드 끝 알림)로 시작한 차례는 그 세션을 볼 수 있는 사람이 승인한다", async () =>
+    {
+        const info = await channelInfo({ kind: "team", teamId: cast.relayed }, me);
+        const sent = info === undefined ? undefined : await sendToChannel(info, { text: FIX, options: { mode: "default" } }, me);
+        const session = sent === undefined || sent.kind === "missing" ? "" : sent.sessionId;
+        const run = await watch(session, colleague);
+
+        await run.until("permission.asked");
+
+        expect(await answer(session, requestOf(run.events), "allow", colleague)).toBe("answered");
         await run.until("session.finished");
     });
 });

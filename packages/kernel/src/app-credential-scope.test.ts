@@ -39,7 +39,7 @@ const manifests = (app: OAuthApp) => [
 /** 지켜지는 앱을 연결한다. 사람의 브라우저 대신 인가 주소를 부르고 넘겨받은 콜백을 커널에 준다 */
 const connectSecure = async (): Promise<void> =>
 {
-    const started = await startAppConnect("secure-app", {}, config);
+    const started = await startAppConnect("secure-app", { holder: "org" }, config);
 
     if (!started.ok)
     {
@@ -135,7 +135,7 @@ describe("환경의 앱 자격 증명", () =>
         expect(await callWidgetTool("secure-app", "list_cards", {}, { sessionId: withheld }, config)).toEqual({ ok: false, reason: "auth-required" });
         expect(app.records.mcp.slice(sent).every((request) => request.authorization === undefined)).toBe(true);
         expect((await callWidgetTool("secure-app", "list_cards", {}, { sessionId: await sessionIn({ type: "all" }) }, config)).ok).toBe(true);
-        expect(await config.store.getAppCredential(config.tenantId, "secure-app")).toMatchObject({ status: "connected" });
+        expect(await config.store.getAppCredential(config.tenantId, "secure-app", "org")).toMatchObject({ status: "connected" });
     });
 
     it("배포의 세션은 그 배포의 컴퓨터가 뜬 설정의 금고 줄을 따르고, 배포 없는 세션은 조직의 기본 환경(모든 앱)을 따르며, 없는 세션은 어느 토큰도 쓰지 않는다", async () =>

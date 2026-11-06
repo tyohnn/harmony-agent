@@ -5,12 +5,12 @@ import { kernelEnv, tickClock } from "@os-playground/kernel";
 import { cronAuthorized } from "../../_lib/cron";
 
 /**
- * 배포한 서버의 시계. Vercel Cron 이 매분 `GET` 으로 부르고(`vercel.json` 의 `crons`), 커널의 시계 한 번(`tickClock`: 배포의 일정 →
- * 채널의 하루)을 돌려 깨운 수를 준다.
+ * 배포한 서버의 시계. Vercel Cron 이 매분 `GET` 으로 부르고(`vercel.json` 의 `crons`), 커널의 시계 한 번(`tickClock`: 배포의 일정)을 돌려
+ * 깨운 수를 준다. 채널은 시계로 깨우지 않는다(10c-5).
  *
  * | 답 | 뜻 |
  * |---|---|
- * | 200 | 시계를 돌렸다. `{ deployments, channels, woke }` 는 이번 부름이 잡은 실행의 수이고, `rescanned` 는 하루 한 번 다시 스캔해 보일 도구를 고친 스토어의 목록 수다(7c-4) |
+ * | 200 | 시계를 돌렸다. `{ deployments, woke }` 는 이번 부름이 잡은 실행의 수이고, `rescanned` 는 하루 한 번 다시 스캔해 보일 도구를 고친 스토어의 목록 수다(7c-4) |
  * | 401 | `Authorization: Bearer <CRON_SECRET>` 이 아니거나, 서버에 `CRON_SECRET` 이 없다 |
  *
  * ⚠ **로컬의 30초 시계(`instrumentation.ts`)와 함께 돌아도 세션은 하나다.** 장부가 같은 예약 시각 · 같은 사건 번호의 실행을 한 번만

@@ -16,11 +16,11 @@ test.describe("시계 창구", () =>
         const wrong = await request.get("/api/cron/tick", { headers: { authorization: `Bearer ${E2E_CRON_SECRET}-wrong` } });
         const bare = await request.get("/api/cron/tick", { headers: { authorization: E2E_CRON_SECRET } });
         const right = await request.get("/api/cron/tick", { headers: { authorization: `Bearer ${E2E_CRON_SECRET}` } });
-        const woke = await right.json() as { deployments: number; channels: number; woke: number; rescanned: number };
+        const woke = await right.json() as { deployments: number; woke: number; rescanned: number };
 
         expect([missing.status(), wrong.status(), bare.status()]).toEqual([401, 401, 401]);
         expect(await missing.json()).toEqual({ error: "시계를 부를 비밀이 맞지 않아요." });
         expect(right.status()).toBe(200);
-        expect(woke).toEqual({ deployments: expect.any(Number), channels: expect.any(Number), woke: woke.deployments + woke.channels, rescanned: expect.any(Number) });
+        expect(woke).toEqual({ deployments: expect.any(Number), woke: woke.deployments, rescanned: expect.any(Number) });
     });
 });

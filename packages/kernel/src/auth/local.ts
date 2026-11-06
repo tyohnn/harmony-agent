@@ -28,6 +28,8 @@ export interface LocalAuth
     readonly identify: (jar: CookieJar, now: Date) => Promise<Identity | undefined>;
     readonly signIn: (email: string, password: string, now: Date) => Promise<{ readonly ok: true; readonly identity: Identity; readonly cookie: SetCookie } | { readonly ok: false }>;
     readonly signOut: () => ReadonlyArray<SetCookie>;
+    /** 방금 세운 계정(초대 링크에서 만든 계정, 12c)의 세션 쿠키 */
+    readonly issue: (userId: string, now: Date) => SetCookie;
 }
 
 export type AuthSecret = { readonly ok: true; readonly secret: Buffer } | { readonly ok: false; readonly reason: "missing" | "short" };
@@ -145,5 +147,6 @@ export const localAuth = (store: Store, secret: Buffer, options: { readonly secu
             };
         },
         signOut: () => [{ name: LOCAL_SESSION_COOKIE, value: "", maxAge: 0, httpOnly: true, secure: options.secure }],
+        issue: (userId, now) => ({ name: LOCAL_SESSION_COOKIE, value: sessionValue(secret, userId, now), maxAge: LIFETIME_S, httpOnly: true, secure: options.secure }),
     };
 };

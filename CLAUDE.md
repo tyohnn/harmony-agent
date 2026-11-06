@@ -52,13 +52,13 @@
 | `packages/kernel` | 어댑터. Agent SDK 로 실물 세션을 돌리거나 녹취를 재생하고, 장부의 포트로 세션 · 인스턴스를 읽고 쓴다 |
 | `packages/apps` | 도메인. 앱 매니페스트 · 동의와 권한마다의 API · 웹훅 · 읽기 범위 · 화면 틀 고르기 · 화면과 호스트 사이 다리 · MCP Events 구독 · 개발자 기록 · OAuth 와 자격 증명 금고의 순수 규칙 |
 | `packages/agents` | 도메인. 정의 · 인스턴스 · 메모리와 장부의 포트 · 계약 테스트. 모양은 Managed Agents API 를 따른다 |
-| `packages/store` | 어댑터. 파일 장부와 Postgres 장부 |
+| `packages/store` | 어댑터. 파일 장부와 Postgres 장부, 드라이브의 바이트 저장소(로컬 파일 시스템 · Supabase Storage) |
 | `supabase/migrations` | `os` 스키마의 표. RLS 는 모두 거절이고 서버만 읽는다. 로컬은 `scripts/db-local.sh` 가 도커 없이 Postgres 16 에 적용한다 |
 | `packages/ui` | tyohnn 에서 받은 컴포넌트와 3층 CSS. 손으로 고치지 않고 다시 받습니다 |
 | `packages/blocks` | ui 를 조합한 화면 형태(앱 셸 · 대화 · 도구 호출 · 입력칸 등). 규약은 그 폴더의 `CLAUDE.md` |
 | `packages/shared` | 도메인이 아닌 공용 모듈과 저장소 검사 스크립트 |
 | `examples/sample-project` | 에이전트가 손댈 본보기 저장소. 세션마다 임시 폴더에 복사되어 제 git 저장소로 선다 |
-| `examples/sample-app` | 본보기 앱「할 일 카드」. MCP 서버(SDK 2.x, 2026-07-28 과 옛 판을 함께 받는다)와 화면 하나가 MCP Apps · ChatGPT 둘 다로 서고, 받은 웹훅을 세며, 카드의 사건을 MCP Events 로 낸다. OAuth 로 지켜지는 같은 서버(`/secure/mcp`)와 시험용 인가 서버도 둔다(포트 3820) |
+| `examples/sample-app` | 본보기 앱「할 일 카드」. MCP 서버(SDK 2.x, 2026-07-28 과 옛 판을 함께 받는다)와 화면 하나가 MCP Apps · ChatGPT 둘 다로 서고, 받은 웹훅을 세며, 카드의 사건을 MCP Events 로 낸다. OAuth 로 지켜지는 같은 서버(`/secure/mcp`) · 도구마다 인증을 적는 섞인 인증의 서버(`/mixed/mcp`)와 시험용 인가 서버도 둔다(포트 3820) |
 | `recordings/` | 실물 세션의 녹취(JSONL). 커밋한다. 재생과 테스트의 재료다 |
 
 - 의존은 한 방향입니다. 앱 → 어댑터 · 도메인 → `core` · `shared`, 블록 → `ui` · `shared`. 층은

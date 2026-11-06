@@ -1,6 +1,7 @@
 import type {
     AppCall,
     AppCredential,
+    CredentialHolder,
     AppGrant,
     AppInstallation,
     AppSubscription,
@@ -16,15 +17,18 @@ import type {
 } from "@os-playground/apps";
 import type { RecordingEntry, RecordingHeader } from "@os-playground/session";
 
-import type { ChannelMessage, ChannelScope } from "./channel";
+import type { ChannelMessage, ChannelScope, ThreadClosure } from "./channel";
 import type { MarketplaceStore } from "./store-marketplace";
 import type { Computer, NewComputer } from "./computer";
 import type { Agent, AgentConfig, AgentVersion } from "./definition";
 import type { DeploymentRun, DeploymentStatus, HookTarget, NewRun, PausedReason, RunOutcome } from "./deployment";
-import type { DriveEntry, DriveFile, DriveSpace, FileAuthor, FileVersion, SpaceScope } from "./drive";
+import type { DriveEntry, DriveFile, DriveSpace, FileAuthor, FileVersion, InlineVersion, SpaceScope } from "./drive";
+import type { DriveBlob } from "./drive-bytes";
+import type { FileShare, SharedEntry, ShareAccess } from "./drive-share";
 import type { CloudConfig, ComputerSpec, Environment, EnvironmentDraft } from "./environment";
 import type { LocalAccount, Membership } from "./identity";
 import type { NewNotification, Notification } from "./inbox";
+import type { Invitation, NewInvitation } from "./organization";
 import type { Memory, MemoryActor, MemoryStore, MemoryVersion } from "./memory";
 import type { Actor, ChannelVisibility, Member, ProjectStaffing, Team } from "./team";
 import type { TeamTemplate, Template, TemplateRecord, TemplateVersion } from "./template";
@@ -200,6 +204,10 @@ export interface Store extends MarketplaceStore
     /** 로컬 계정을 세운다. 같은 이메일의 계정이 있으면 덮지 않고 있던 것을 돌려준다 */
     ensureLocalAccount(account: LocalAccount): Promise<LocalAccount>;
     findLocalAccount(email: string): Promise<LocalAccount | undefined>;
+    /** 사람 번호로 로컬 계정을 찾는다. 초대를 받는 사람의 이메일을 알아낼 때 쓴다(12c) */
+    findLocalAccountByUser(userId: string): Promise<LocalAccount | undefined>;
+    /** 토큰의 해시로 초대를 찾는다(12c). 링크를 연 사람은 아직 어느 조직인지 모르므로 조직을 가리지 않는다 */
+    findInvitation(tokenHash: string): Promise<Invitation | undefined>;
 
     ensureTenant(tenant: Tenant): Promise<void>;
 
@@ -231,10 +239,35 @@ export interface Store extends MarketplaceStore
     getChannelMessage(tenantId: string, id: string): Promise<ChannelMessage | undefined>;
     /** 그 채널의 본문. 남긴 차례다 */
     listChannelMessages(tenantId: string, channel: ChannelScope): Promise<ReadonlyArray<ChannelMessage>>;
+    /**
+     * 스레드가 끝났다고 적는다(10c-5). 이미 끝났으면 이번 기록으로 바꾼다. 그 테넌트에 없는 메시지이거나 조직 밖의 끝낸 이면 `undefined` 다.
+     */
+    closeThread(tenantId: string, closure: Omit<ThreadClosure, "tenantId">): Promise<ThreadClosure | undefined>;
+    /** 끝난 스레드를 다시 연다(끝남을 지운다). 끝나 있지 않았으면 `false` 다 */
+    reopenThread(tenantId: string, messageId: string): Promise<boolean>;
+    /** 그 뿌리 메시지들 가운데 끝난 스레드의 기록 */
+    listThreadClosures(tenantId: string, messageIds: ReadonlyArray<string>): Promise<ReadonlyArray<ThreadClosure>>;
 
-    /** 조직의 사람을 세운다. 이미 있으면 역할과 이름을 바꾼다 */
+    /** 조직의 사람을 세운다. 이미 있으면 역할과 이름을 바꾼다. 조직에서 뺀 사람이면 다시 구성원이 된다 */
     ensureMember(tenantId: string, member: Omit<Member, "tenantId">): Promise<Member>;
+    /** 조직의 사람. 뺀 사람은 없다 */
     listMembers(tenantId: string): Promise<ReadonlyArray<Member>>;
+    /** 구성원의 역할을 바꾼다(12c). 구성원이 아니면(뺀 사람 · 다른 조직의 사람) `undefined` 다 */
+    setMemberRole(tenantId: string, userId: string, role: Member["role"]): Promise<Member | undefined>;
+    /**
+     * 구성원을 뺀다(12c). 명부와 소속에서 빠지고 팀원 · 프로젝트의 초대 · 진행 담당에서도 빠진다. 그 사람이 남긴 메시지 · 끝낸 스레드 · 연 세션은
+     * 남는다. 구성원이 아니었으면 `false` 다
+     */
+    removeMember(tenantId: string, userId: string, now: string): Promise<boolean>;
+
+    /** 초대를 적는다(12c). 초대한 이가 그 조직의 구성원이 아니면 `undefined` 다 */
+    createInvitation(tenantId: string, invitation: NewInvitation): Promise<Invitation | undefined>;
+    /** 그 조직의 초대 모두. 만든 차례다 */
+    listInvitations(tenantId: string): Promise<ReadonlyArray<Invitation>>;
+    /** 받지 않은 초대를 취소한다. 이미 취소했으면 처음 취소한 때를 둔다. 받은 초대나 없는 초대는 `undefined` 다 */
+    revokeInvitation(tenantId: string, id: string, now: string): Promise<Invitation | undefined>;
+    /** 받지도 취소하지도 않은 초대를 받았다고 적는다. 둘이 함께 받아도 하나만 받는다. 아니면 `undefined` 다. 만료는 도메인이 판정한다 */
+    acceptInvitation(tenantId: string, id: string, accepted: { readonly userId: string; readonly now: string }): Promise<Invitation | undefined>;
 
     /** 팀을 만든다. 공개 여부를 주지 않으면 공개다. 팀과 프로젝트의 읽기는 공개 여부를 늘 채워 돌려준다(12b 전의 줄은 공개) */
     createTeam(tenantId: string, team: { readonly id: string; readonly name: string; readonly createdAt: string; readonly visibility?: ChannelVisibility }): Promise<Team>;
@@ -252,17 +285,48 @@ export interface Store extends MarketplaceStore
     getSpace(tenantId: string, scope: SpaceScope): Promise<DriveSpace | undefined>;
     /** 공간의 지금 파일. 경로 차례이고 내용은 싣지 않는다 */
     listDriveFiles(tenantId: string, spaceId: string): Promise<ReadonlyArray<DriveEntry>>;
+    /** 지금 파일 한 줄. 내용 대신 몸(바이트의 자리, 옮기기 전의 판이면 그 글)을 든다 */
     readDriveFile(tenantId: string, spaceId: string, path: string): Promise<DriveFile | undefined>;
     /**
-     * 쓰거나(`content`) 지운다(`null`). 판 번호가 하나 오른 판을 돌려준다. 바뀐 것이 없으면 `unchanged`, 기준 판(`baseVersion`,
-     * 처음 쓰는 파일은 0)이 지금 판과 다르면 같은 내용이어도 `conflict`, 그 테넌트에 없는 공간이면 `undefined` 다.
+     * 쓰거나(바이트의 자리 `blob`) 지운다(`null`). 판 번호가 하나 오른 판을 돌려준다. 바뀐 것이 없으면(같은 해시와 형식) `unchanged`,
+     * 기준 판(`baseVersion`, 처음 쓰는 파일은 0)이 지금 판과 다르면 같은 내용이어도 `conflict`, 그 테넌트에 없는 공간이면 `undefined` 다.
+     *
+     * ⚠ 바이트는 커널이 바이트 저장소에 먼저 두고 그 자리를 넘긴다. 장부는 바이트를 보지 않는다.
+     * ⚠ 파일의 번호(`fileId`)는 그 경로에 판이 하나도 없을 때만 쓴다. 판이 있으면(지운 뒤에 다시 써도) 있던 번호를 이어 쓴다.
+     * ⚠ 지우면 그 파일의 공유도 함께 거둔다. 같은 경로에 다시 써서 번호가 같아도 공유는 되살아나지 않는다.
      */
     writeDriveFile(
         tenantId: string,
         spaceId: string,
-        change: { readonly id: string; readonly path: string; readonly content: string | null; readonly author: FileAuthor; readonly now: string; readonly baseVersion?: number },
+        change: { readonly id: string; readonly fileId: string; readonly path: string; readonly blob: DriveBlob | null; readonly author: FileAuthor; readonly now: string; readonly baseVersion?: number },
     ): Promise<FileVersion | "unchanged" | "conflict" | undefined>;
     driveFileVersions(tenantId: string, spaceId: string, path: string): Promise<ReadonlyArray<FileVersion>>;
+    /**
+     * 옮기기 전의 판(`inline`) 하나를 바이트 저장소로 옮긴 자리(`stored`)로 바꾼다. 그 판이 지금 파일이면 지금 파일의 줄도 함께 바꾼다.
+     * 바꿨으면 `true`, 이미 옮겼거나 없는 판이면 `false` 다.
+     *
+     * ⚠ 판의 다른 칸(번호 · 동작 · 쓴 이 · 때)은 그대로다. 덧붙이기만 하는 판에서 고칠 수 있는 것은 이 한 가지뿐이다.
+     */
+    moveDriveVersion(tenantId: string, spaceId: string, versionId: string, blob: DriveBlob): Promise<boolean>;
+    /** 그 조직에서 아직 옮기지 않은 판. 오래된 차례로 `limit` 개까지다. 옮기는 스크립트가 쓴다 */
+    listInlineDriveVersions(tenantId: string, limit: number): Promise<ReadonlyArray<InlineVersion>>;
+    /**
+     * 파일 하나를 다른 공간에 공유하거나, 이미 공유했으면 그 권한을 바꾼다. 파일 하나 · 공유받는 공간 하나에 한 줄이라 다시 공유하면 번호와
+     * 처음 공유한 때는 두고 권한 · 공유한 사람 · 바꾼 때만 바꾼다. 그 공간(`spaceId`)의 지금 파일이 아닌 번호, 주인 공간 자신, 그 테넌트에
+     * 없는 공간, 그 테넌트의 사람이 아닌 이면 `undefined` 다.
+     *
+     * ⚠ 누가 공유할 수 있는지는 도메인의 `shareVerdict` 가 판정한다. 장부는 참조가 맞는지만 지킨다.
+     */
+    shareDriveFile(
+        tenantId: string,
+        share: { readonly id: string; readonly spaceId: string; readonly fileId: string; readonly targetSpaceId: string; readonly access: ShareAccess; readonly sharedBy: string; readonly now: string },
+    ): Promise<FileShare | undefined>;
+    /** 공유를 거둔다. 거뒀으면 `true`, 없는 공유면 `false` 다 */
+    unshareDriveFile(tenantId: string, fileId: string, targetSpaceId: string): Promise<boolean>;
+    /** 파일 하나의 공유. 처음 공유한 차례다 */
+    listFileShares(tenantId: string, fileId: string): Promise<ReadonlyArray<FileShare>>;
+    /** 그 공간이 공유받은 파일. 주인 공간의 지금 파일 줄과 함께 경로 차례로 준다 */
+    listSharedInto(tenantId: string, targetSpaceId: string): Promise<ReadonlyArray<SharedEntry>>;
 
     createAgent(tenantId: string, agent: { readonly id: string; readonly config: AgentConfig; readonly now: string }): Promise<Agent>;
     /** 바꾸면 새 버전을, 바뀐 것이 없으면 지금을, 버전이 어긋나면 `conflict` 를 돌려준다 */
@@ -363,20 +427,22 @@ export interface Store extends MarketplaceStore
     listAppWakes(tenantId: string, filter?: { readonly deploymentId?: string; readonly appId?: string }): Promise<ReadonlyArray<AppWake>>;
 
     /**
-     * 앱의 자격 증명 금고(7b-2). 테넌트 하나 · 앱 하나에 한 줄이다. 다시 적으면 만든 때는 두고 나머지 칸을 받은 대로 바꾸며, 받지 않은 칸은
-     * 비운다. 봉인한 글(`sealed` · `pending`)은 풀지 않고 받은 그대로 돌려준다
+     * 앱의 자격 증명 금고(7b-2). 테넌트 하나 · 앱 하나 · 주인(`holder`: `org` · `team:` · `project:` · `person:`) 하나에 한 줄이다. 다시 적으면
+     * 만든 때는 두고 나머지 칸을 받은 대로 바꾸며, 받지 않은 칸은 비운다. 봉인한 글(`sealed` · `pending`)은 풀지 않고 받은 그대로 돌려준다.
+     * 주인을 싣기 전에 적힌 줄은 조직 공개(`org`)로 읽는다
      */
     saveAppCredential(tenantId: string, credential: NewAppCredential): Promise<AppCredential>;
-    getAppCredential(tenantId: string, appId: string): Promise<AppCredential | undefined>;
-    /** 그 테넌트의 자격 증명. 앱 번호 차례다 */
+    getAppCredential(tenantId: string, appId: string, holder: CredentialHolder): Promise<AppCredential | undefined>;
+    /** 그 테넌트의 자격 증명. 앱 번호, 그다음 주인의 바이트 차례다 */
     listAppCredentials(tenantId: string): Promise<ReadonlyArray<AppCredential>>;
-    deleteAppCredential(tenantId: string, appId: string): Promise<boolean>;
+    deleteAppCredential(tenantId: string, appId: string, holder: CredentialHolder): Promise<boolean>;
     /**
-     * 앱 하나의 자격 증명을 잠그고 `work` 를 돌린다. 같은 테넌트 · 같은 앱의 잠금은 하나씩만 들어오고, 기다린 쪽은 앞선 쪽이 끝난 뒤에
+     * 자격 증명 한 줄을 잠그고 `work` 를 돌린다. 같은 테넌트 · 같은 앱 · 같은 주인의 잠금은 하나씩만 들어오고, 기다린 쪽은 앞선 쪽이 끝난 뒤에
      * 들어와 앞선 쪽이 적은 줄을 읽는다. 토큰 갱신이 서버 여럿에서 겹치지 않게 하는 자리다(돌리는 갱신 토큰을 두 번 내밀면 인가 서버가
-     * 연결을 철회한다). `work` 가 던지면 잠금을 풀고 그대로 던진다. 메모리 · 파일 장부는 프로세스 안에서, Postgres 는 DB 에서 잠근다
+     * 연결을 철회한다). 주인이 다르면 토큰도 달라서 서로 기다리지 않는다. `work` 가 던지면 잠금을 풀고 그대로 던진다. 메모리 · 파일 장부는
+     * 프로세스 안에서, Postgres 는 DB 에서 잠근다
      */
-    lockAppCredential<T>(tenantId: string, appId: string, work: () => Promise<T>): Promise<T>;
+    lockAppCredential<T>(tenantId: string, appId: string, holder: CredentialHolder, work: () => Promise<T>): Promise<T>;
 
     /**
      * 조직이 설치한 앱(12단계까지는 조직마다 파일이었다). 테넌트 하나 · 앱 번호 하나에 한 줄이다. 다시 설치하면 처음 설치한 때는 두고

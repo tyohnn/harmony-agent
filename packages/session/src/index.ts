@@ -1,6 +1,6 @@
-export { Attachment, Decision, Relay, SessionEvent, SpeakerRef, TimedEvent, TurnOptions } from "./events";
+export { Attachment, ChannelInbound, Decision, Relay, SessionEvent, speakerOf, SpeakerRef, TimedEvent, TurnOptions, Widening } from "./events";
 export type { ChangedFile } from "./events";
-export { approvalItems, approvalTitle, callsSummary, callTarget, describeCall, eventDetail, formatInput } from "./describe";
+export { approvalItems, approvalTitle, callsSummary, callTarget, describeCall, eventDetail, formatInput, WIDENING_NOTE } from "./describe";
 export type { ApprovalItem, CallsSummary } from "./describe";
 export { DEFAULT_EFFORT, DEFAULT_MODE, DEFAULT_MODEL, EFFORTS, effortOf, modeOf, MODELS, modelById, modelOf, MODES } from "./models";
 export type { EffortChoice, ModeChoice, ModelChoice } from "./models";

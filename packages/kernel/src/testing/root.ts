@@ -18,17 +18,24 @@ export interface TempRoot
     readonly cleanup: () => void;
 }
 
-/** 재생할 녹취 한 차례: 사람의 말과 그 차례의 마지막 답 */
+/** 재생할 녹취 한 차례: 사람의 말과 그 차례의 마지막 답. `done` 을 주면 그 결과로 스레드를 끝내는 도구(`thread_done`)를 부른 차례다 */
 export interface RecordedReply
 {
     readonly prompt: string;
     readonly result: string;
+    readonly done?: string;
 }
 
 const lines = (reply: RecordedReply): string =>
     [
         { kind: "header", version: 1, prompt: reply.prompt, model: "m", recordedAt: "2026-11-05T00:00:00.000Z", sdkVersion: "0" },
         { kind: "event", at: 1, event: { kind: "user.said", text: reply.prompt } },
+        ...(reply.done === undefined
+            ? []
+            : [
+                { kind: "event", at: 2, event: { kind: "tool.called", toolUseId: "done-1", name: "mcp__os__thread_done", input: { result: reply.done } } },
+                { kind: "event", at: 3, event: { kind: "tool.returned", toolUseId: "done-1", output: JSON.stringify({ result: reply.done }), isError: false } },
+            ]),
         { kind: "event", at: 5, event: { kind: "session.finished", subtype: "success", isError: false, costUsd: 0.001, durationMs: 4, turns: 1, usage: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 }, result: reply.result } },
     ].map((line) => JSON.stringify(line)).join("\n");
 

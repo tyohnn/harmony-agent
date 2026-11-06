@@ -73,6 +73,7 @@ describe("os 서버", () =>
             ["inbox_report", false, false],
             ["thread_send", false, false],
             ["coordinator_send", false, false],
+            ["thread_done", false, false],
         ]);
         expect(tools.map((tool) => tool.description)).toEqual(SYSTEM_TOOLS.map((tool) => tool.description));
         expect(tools.every((tool) => tool._meta?.["anthropic/alwaysLoad"] === true)).toBe(true);

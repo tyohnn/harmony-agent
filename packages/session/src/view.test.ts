@@ -71,6 +71,14 @@ describe("세션 화면 상태", () =>
         expect(pendingApproval(relayed)?.startedBy).toBeUndefined();
     });
 
+    it("사람이 채널에 남겨 코디네이터의 채널 세션에 온 말로 시작한 차례의 승인 물음은 남긴 사람을 시작한 사람으로 든다", () =>
+    {
+        const minji = { userId: "u-minji", name: "민지" };
+        const view = fold([started, { ...said, inbound: { threadId: "m1", person: minji } }, read, edit, asked]);
+
+        expect(pendingApproval(view)?.startedBy).toEqual(minji);
+    });
+
     it("승인하면 도구가 다시 돌고, 결과가 오면 마친다", () =>
     {
         const view = fold([
@@ -167,6 +175,15 @@ describe("세션 화면 상태", () =>
         expect(view.turns.at(-1)).toEqual({ kind: "notice", id: "notice:3", text: "멈췄어요" });
     });
 
+    it("DM 의 에이전트가 더 넓은 자리에 쓰려 해서 묻는 것이면 그 자리를 승인 카드에 싣는다", () =>
+    {
+        const widening = { place: "space", name: "마케팅", file: "brief.md" } as const;
+        const view = fold([started, said, edit, { ...asked, widening }]);
+
+        expect(pendingApproval(view)?.widening).toEqual(widening);
+        expect(pendingApproval(fold([started, said, edit, asked]))).not.toHaveProperty("widening");
+    });
+
     it("항상 허용으로 답하면 승인처럼 도구가 다시 돈다", () =>
     {
         const view = fold([started, said, edit, { ...asked, canAlwaysAllow: true }, { kind: "permission.answered", requestId: "p1", decision: "always" }]);
@@ -253,11 +270,60 @@ describe("세션 화면 상태", () =>
         expect(delta.turns.at(-1)).toMatchObject({ text: "스레드에 새로 온 말을 함께 보냈어요" });
     });
 
-    it("코디네이터의 채널 세션에 커널이 하루의 브리핑을 붙여도 사람의 말 뒤에 채널 브리핑 알림이 선다", () =>
+    it("코디네이터의 채널 세션에 커널이 브리핑을 붙여도 사람의 말 뒤에 채널 브리핑 알림이 선다. 지난 녹취의 하루 브리핑(day)도 같다", () =>
     {
-        const view = fold([started, said, { kind: "channel.briefed", mode: "day", text: "<channel-briefing>…</channel-briefing>", tokens: 700, cut: [] }]);
+        const now = fold([started, said, { kind: "channel.briefed", mode: "channel", text: "<channel-briefing>…</channel-briefing>", tokens: 700, cut: [] }]);
+        const past = fold([started, said, { kind: "channel.briefed", mode: "day", text: "<channel-briefing>…</channel-briefing>", tokens: 700, cut: [] }]);
 
-        expect(view.turns.at(-1)).toEqual({ kind: "notice", id: "briefed:1", text: "채널 브리핑을 함께 보냈어요" });
+        expect(now.turns.at(-1)).toEqual({ kind: "notice", id: "briefed:1", text: "채널 브리핑을 함께 보냈어요" });
+        expect(past.turns.at(-1)).toEqual(now.turns.at(-1));
+    });
+
+    it("사람이 채널에 남겨 코디네이터의 채널 세션에 온 말은 남긴 사람의 이름과 함께 서고, 대기열에 서도 그 이름이 남는다", () =>
+    {
+        const inbound = { threadId: "m1", person: { userId: "u1", name: "민지" } };
+        const view = fold([started, { kind: "user.said", text: "이번 주 할 일을 정리해 줘", inbound }, { kind: "user.queued", queueId: "q1", text: "근거도 붙여 줘", inbound }]);
+
+        expect(view.turns[0]).toMatchObject({ kind: "said", text: "이번 주 할 일을 정리해 줘", person: "민지" });
+        expect(view.queue).toEqual([expect.objectContaining({ queueId: "q1", person: "민지" })]);
+        expect(fold([started, said]).turns[0]).not.toHaveProperty("person");
+    });
+
+    it("스레드가 끝났다는 알림은 그 자체로 차례가 아니라 상태를 바꾸지 않고, 누가 어느 스레드를 완료했는지 한 줄만 세운다. 사람이 완료로 끝냈으면 그 사람이고, 조사는 이름의 받침을 따른다", () =>
+    {
+        const finished: SessionEvent = { kind: "session.finished", subtype: "success", isError: false, costUsd: 0.01, durationMs: 1, turns: 1, usage };
+        const note = (id: string, agent: string, title: string, extra: { readonly reply?: string; readonly error?: string; readonly by?: string }): SessionEvent =>
+            ({ kind: "channel.noted", id, at: "2026-11-05T05:00:00.000Z", threadId: "m1", title, agent, line: `- 14:00 [${title}](/teams/t1?thread=m1) · ${agent}`, ...extra });
+        const view = fold([
+            started,
+            said,
+            finished,
+            note("n1", "카피", "가을 카피 초안", { reply: "세 줄 썼어요" }),
+            note("n2", "리서처", "시장 조사", { error: "녹취가 없어요" }),
+            note("n3", "리서처", "근거", { by: "주환", reply: "근거 셋이에요" }),
+        ]);
+
+        expect(view.status).toBe("finished");
+        expect(view.turns.slice(-3)).toEqual([
+            { kind: "notice", id: "noted:n1", text: "카피가 스레드를 완료했어요: 가을 카피 초안" },
+            { kind: "notice", id: "noted:n2", text: "리서처가 스레드를 완료했어요: 시장 조사" },
+            { kind: "notice", id: "noted:n3", text: "주환이 스레드를 완료했어요: 근거" },
+        ]);
+    });
+
+    it("스레드를 끝내는 도구(thread_done)가 성공하면 그 묶음 뒤에 「완료했어요: 결과」 한 줄이 서고, 실패하면 서지 않는다", () =>
+    {
+        const done = (toolUseId: string): SessionEvent => ({ kind: "tool.called", toolUseId, name: "mcp__os__thread_done", input: { result: "카피 세 줄을\n정리했어요" } });
+        const view = fold([
+            started,
+            said,
+            done("d1"),
+            { kind: "tool.returned", toolUseId: "d1", output: "채널 스레드의 에이전트만 끝낼 수 있어요.", isError: true },
+            done("d2"),
+            { kind: "tool.returned", toolUseId: "d2", output: "{}", isError: false },
+        ]);
+
+        expect(view.turns.filter((turn) => turn.kind === "notice").map((turn) => (turn.kind === "notice" ? turn.text : ""))).toEqual(["완료했어요: 카피 세 줄을 정리했어요"]);
     });
 
     it("에이전트가 전한 말은 보낸 에이전트의 이름과 함께 서고, 대기열에 서도 그 이름이 남는다. 사람의 말에는 이름이 없다", () =>

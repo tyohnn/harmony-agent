@@ -176,7 +176,7 @@ describe("채널 읽기", () =>
 
 describe("채널 찾기", () =>
 {
-    it("구성원인 채널에서 본문의 글과 스레드 제목을 대소문자 없이 찾아 최근 것부터 돌려주고, 남의 채널은 찾지 않는다", async () =>
+    it("구성원인 채널에서 본문의 글과 스레드 제목을 대소문자 없이 찾아 최근 것부터 돌려주고, 남의 채널은 찾지 않는다. 코디네이터가 채널 세션에서 받은 말은 스레드 세션이 없어 본문의 글로만 찾는다", async () =>
     {
         await postToChannel({ kind: "team", teamId: ids.salesTeam }, { text: "영업도 Autumn 캠페인" }, config);
         await postToChannel({ kind: "team", teamId: ids.team }, { text: "AUTUMN 카피 회의" }, config);
@@ -184,10 +184,7 @@ describe("채널 찾기", () =>
         const hits = data(await call("channel.search", { query: "autumn" }, await as(cast.copy))).hits;
         const rows = Array.isArray(hits) ? hits.map((hit: Readonly<Record<string, unknown>>) => [hit.match, hit.channel, hit.author, hit.text]) : [];
 
-        expect(rows.sort()).toEqual([
-            ["message", channels.team, "나", "AUTUMN 카피 회의"],
-            ["thread", channels.team, "팀장", "AUTUMN 카피 회의"],
-        ]);
+        expect(rows.sort()).toEqual([["message", channels.team, "나", "AUTUMN 카피 회의"]]);
         expect(JSON.stringify(hits)).not.toContain("영업도");
     });
 
@@ -213,11 +210,11 @@ describe("스레드 열기(코디네이터)", () =>
         expect((await config.store.getSession(config.tenantId, String(data(opened).sessionId)))?.header.prompt).toBe("가을 캠페인 카피를 세 줄로 써 줘");
     });
 
-    it("코디네이터가 아닌 구성원 · 맡지 않은 채널 · 없는 구성원 · 자기 자신은 거절하고 고칠 길을 알린다", async () =>
+    it("코디네이터가 아닌 구성원 · 맡지 않은 채널 · 없는 구성원 · 자기 자신은 거절하고 고칠 길을 알린다. 거절 글은 「코디네이터」 대신 역할 이름(팀장)으로 부른다", async () =>
     {
         const brief = { title: "일", brief: "해 줘" };
 
-        expect(await call("thread.open", { channel: channels.team, member: "조사", ...brief }, await as(cast.copy))).toEqual({ ok: false, message: expect.stringContaining("코디네이터만") });
+        expect(await call("thread.open", { channel: channels.team, member: "조사", ...brief }, await as(cast.copy))).toEqual({ ok: false, message: "이 채널의 팀장만 쓸 수 있는 도구예요." });
         expect(await call("thread.open", { channel: channels.sales, member: "영업팀장", ...brief }, await as(cast.lead))).toEqual({ ok: false, message: expect.stringContaining("찾지 못했어요") });
         expect(await call("thread.open", { channel: channels.team, member: "디자이너", ...brief }, await as(cast.lead))).toEqual({ ok: false, message: expect.stringContaining("팀장 · 카피 · 조사") });
         expect(await call("thread.open", { channel: channels.team, member: "팀장", ...brief }, await as(cast.lead))).toEqual({ ok: false, message: expect.stringContaining("자기에게는") });
@@ -257,6 +254,6 @@ describe("요약 고치기(코디네이터)", () =>
     it("기준 판이 어긋나면 덮지 않는다. 코디네이터가 아닌 구성원은 쓰지 못한다", async () =>
     {
         expect(await call("summary.update", { channel: channels.team, content: "옛 판 위에", baseVersion: 1 }, await as(cast.lead))).toEqual({ ok: false, message: expect.stringContaining("baseVersion") });
-        expect(await call("summary.update", { channel: channels.team, content: "내 요약" }, await as(cast.copy))).toEqual({ ok: false, message: expect.stringContaining("코디네이터만") });
+        expect(await call("summary.update", { channel: channels.team, content: "내 요약" }, await as(cast.copy))).toEqual({ ok: false, message: "이 채널의 팀장만 쓸 수 있는 도구예요." });
     });
 });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { channelKey, channelOfKey, clipTokens, DEFAULT_DAILY, digestPath, localDay, localTime, rhythmOf, roughTokens, SUMMARY_PATH, SUMMARY_TOKEN_LIMIT, summaryVerdict, threadTitle } from "./channel-memory";
+import { channelKey, channelOfKey, clipTokens, digestPath, localDay, localTime, rhythmOf, roughTokens, SUMMARY_PATH, SUMMARY_TOKEN_LIMIT, summaryVerdict, threadTitle } from "./channel-memory";
 
 /**
  * 채널의 기억. 요약 · 일지의 경로, 어림 토큰과 요약의 상한, 날짜를 세는 시간대, 하루 한 번 깨우는 설정.
@@ -54,7 +54,7 @@ describe("채널의 글과 경로", () =>
     });
 });
 
-describe("날짜와 하루 한 번 깨우는 설정", () =>
+describe("날짜와 채널의 설정", () =>
 {
     it("날짜와 시각은 그 채널의 시간대로 센다. UTC 로 저녁 3시 반이면 서울은 다음 날 0시 반이다", () =>
     {
@@ -65,30 +65,21 @@ describe("날짜와 하루 한 번 깨우는 설정", () =>
         expect(localDay(at, "Mars/Olympus")).toBe("2026-11-05");
     });
 
-    it("설정 파일이 없으면 서울의 밤 11시 50분에 깨우고 날짜도 서울로 센다", () =>
+    it("설정 파일이 없으면 날짜를 서울로 센다", () =>
     {
-        expect(rhythmOf(undefined)).toEqual({ timezone: "Asia/Seoul", daily: DEFAULT_DAILY });
-        expect(DEFAULT_DAILY).toEqual({ expression: "50 23 * * *", timezone: "Asia/Seoul" });
+        expect(rhythmOf(undefined)).toEqual({ timezone: "Asia/Seoul" });
     });
 
-    it("설정의 일정은 8단계 일정의 모양(cron 다섯 칸과 IANA 시간대)이고, 날짜는 따로 적지 않으면 그 일정의 시간대로 센다", () =>
+    it("설정은 일지의 날짜를 셀 시간대 하나다. 옛 파일의 하루 끝 정리 일정(daily)은 읽지 않는다(10c-5)", () =>
     {
-        expect(rhythmOf(JSON.stringify({ daily: { expression: "0 18 * * 1-5", timezone: "Europe/London" } }))).toEqual({
-            timezone: "Europe/London",
-            daily: { expression: "0 18 * * 1-5", timezone: "Europe/London" },
-        });
-        expect(rhythmOf(JSON.stringify({ timezone: "UTC" }))).toEqual({ timezone: "UTC", daily: { expression: "50 23 * * *", timezone: "UTC" } });
+        expect(rhythmOf(JSON.stringify({ timezone: "UTC" }))).toEqual({ timezone: "UTC" });
+        expect(rhythmOf(JSON.stringify({ timezone: "Europe/London", daily: { expression: "0 18 * * 1-5", timezone: "Europe/London" } }))).toEqual({ timezone: "Europe/London" });
+        expect(rhythmOf(JSON.stringify({ daily: null }))).toEqual({ timezone: "Asia/Seoul" });
     });
 
-    it("일정을 null 로 두면 깨우지 않고 날짜만 센다", () =>
+    it("읽지 못하는 설정이나 틀린 시간대는 기본값으로 돌고 그 까닭을 싣는다. 사람이 파일을 잘못 고쳐도 일지가 멈추지 않는다", () =>
     {
-        expect(rhythmOf(JSON.stringify({ daily: null, timezone: "UTC" }))).toEqual({ timezone: "UTC" });
-    });
-
-    it("읽지 못하는 설정이나 틀린 cron · 시간대는 기본값으로 돌고 그 까닭을 싣는다. 사람이 파일을 잘못 고쳐도 일지가 멈추지 않는다", () =>
-    {
-        expect(rhythmOf("{")).toMatchObject({ timezone: "Asia/Seoul", daily: DEFAULT_DAILY, issue: expect.stringContaining("기본값") });
-        expect(rhythmOf(JSON.stringify({ daily: { expression: "매일 저녁", timezone: "Asia/Seoul" } }))).toMatchObject({ daily: DEFAULT_DAILY, issue: expect.stringContaining("cron") });
-        expect(rhythmOf(JSON.stringify({ daily: { expression: "0 18 * * *", timezone: "Mars/Olympus" } }))).toMatchObject({ daily: DEFAULT_DAILY });
+        expect(rhythmOf("{")).toMatchObject({ timezone: "Asia/Seoul", issue: expect.stringContaining("기본값") });
+        expect(rhythmOf(JSON.stringify({ timezone: "Mars/Olympus" }))).toMatchObject({ timezone: "Asia/Seoul", issue: expect.stringContaining("시간대") });
     });
 });

@@ -1,6 +1,7 @@
 import { admit, switchTenant, type Admission, type Identity, type Store } from "@os-playground/agents";
 
 import { kernelFor, type KernelConfig, type KernelEnv } from "../config";
+import { nameFromEmail, type Person } from "../organizations";
 import { ORG_COOKIE, type CookieJar, type SetCookie } from "./cookies";
 import { authSecret, localAuth, type LocalAuth } from "./local";
 import { seedLocalAuth } from "./seed";
@@ -117,9 +118,31 @@ export const chooseTenant = async (jar: CookieJar, target: string, kernel: Kerne
 
     const chosen = switchTenant(await kernel.store.listMemberships(identity.userId), identity.userId, target);
 
-    return chosen.kind === "not-member"
-        ? chosen
-        : { kind: "switched", tenantId: chosen.tenantId, cookie: { name: ORG_COOKIE, value: chosen.tenantId, maxAge: ORG_MAX_AGE_S, httpOnly: true, secure: secureOf(env) } };
+    return chosen.kind === "not-member" ? chosen : { kind: "switched", tenantId: chosen.tenantId, cookie: orgCookie(chosen.tenantId, env) };
+};
+
+/** 조직을 고르는 쿠키. 조직을 바꾸거나 · 만들거나 · 초대를 받아 그 조직으로 옮길 때 싣는다 */
+export const orgCookie = (tenantId: string, env: NodeJS.ProcessEnv = process.env): SetCookie => ({ name: ORG_COOKIE, value: tenantId, maxAge: ORG_MAX_AGE_S, httpOnly: true, secure: secureOf(env) });
+
+/**
+ * 세션 쿠키가 가리키는 사람과 그 이메일 · 이름(12c). 아직 어느 조직의 구성원도 아닐 수 있는 길(조직 만들기 · 초대 받기)이 쓴다. 세션이 없으면 `undefined` 다.
+ *
+ * ⚠ 로컬 어댑터의 쿠키에는 이메일이 없어서 장부의 계정에서 읽는다. Supabase 어댑터는 접근 토큰의 `email` 이고, 이름은 그 앞부분이다.
+ */
+export const whoIs = async (jar: CookieJar, kernel: KernelEnv, now: Date, env: NodeJS.ProcessEnv = process.env): Promise<Person | undefined> =>
+{
+    const identity = await identify(authenticator(kernel, env), jar, now);
+
+    if (identity === undefined)
+    {
+        return undefined;
+    }
+
+    const account = await kernel.store.findLocalAccountByUser(identity.userId);
+    const email = identity.email ?? account?.email;
+    const name = account?.name ?? (await kernel.store.listMemberships(identity.userId))[0]?.name ?? (email === undefined ? "사람" : nameFromEmail(email));
+
+    return { userId: identity.userId, name, ...(email === undefined ? {} : { email }) };
 };
 
 export type SignIn = { readonly kind: "signed-in"; readonly cookies: ReadonlyArray<SetCookie> } | { readonly kind: "rejected" } | { readonly kind: "unsupported"; readonly adapter: Authenticator["kind"] };
@@ -159,7 +182,7 @@ export const prepareAuth = async (kernel: KernelEnv, env: NodeJS.ProcessEnv = pr
 
     if (auth.kind === "local")
     {
-        await seedLocalAuth(kernel.store);
+        await seedLocalAuth(kernel);
     }
 
     return auth.kind;

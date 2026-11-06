@@ -72,12 +72,22 @@ export const widgetCallable = (toolMeta: unknown): boolean =>
     return !Array.isArray(visibility) || strings(visibility).includes("app");
 };
 
-/** 모델이 보는 도구인가. MCP Apps 의 `visibility` 에 `model` 이 있어야 하고, 적지 않았으면 기본값(`["model", "app"]`)이다 */
+/**
+ * 모델이 보는 도구인가. MCP Apps 의 `visibility` 에 `model` 이 있어야 하고, 적지 않았으면 기본값(`["model", "app"]`)이다.
+ *
+ * ⚠ `ui.visibility` 를 적지 않은 도구는 ChatGPT 의 옛 이름 `openai/visibility` 를 본다. `"private"` 는 `["app"]` 과 같아서 모델에게
+ *    숨기고 화면에서만 부른다(OpenAI 레퍼런스: 기본값은 `"public"`, 새 앱은 `ui.visibility` 를 쓰라고 한다). 둘 다 적었으면 표준을 따른다.
+ */
 export const modelVisible = (toolMeta: unknown): boolean =>
 {
     const visibility = field(field(toolMeta, "ui"), "visibility");
 
-    return !Array.isArray(visibility) || strings(visibility).includes("model");
+    if (Array.isArray(visibility))
+    {
+        return strings(visibility).includes("model");
+    }
+
+    return field(toolMeta, "openai/visibility") !== "private";
 };
 
 /**
@@ -215,5 +225,6 @@ export const openAiGlobals = (input: GlobalsInput): Readonly<Record<string, unkn
     locale: input.locale,
     userAgent: { device: { type: "desktop" }, capabilities: { hover: true, touch: false } },
     safeArea: { insets: { top: 0, bottom: 0, left: 0, right: 0 } },
-    view: { mode: input.displayMode === "inline" ? "inline" : "modal" },
+    // ⚠ `view` 는 모달(`requestModal`)로 띄운 화면인지를 말한다. 크게 보기 · 작은 창은 표시 방식(`displayMode`)이고 모달이 아니다
+    view: { mode: "inline" },
 });

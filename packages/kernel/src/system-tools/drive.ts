@@ -1,7 +1,7 @@
 import type { SpaceScope } from "@os-playground/agents";
 import { Schema } from "effect";
 
-import { driveFileHistory, listSpace, listSpaces, readDriveFile, writeDriveFile, type DriveCaller } from "../drive";
+import { driveFileHistory, listSpace, listSpaces, readDriveFile, spaceToWiden, writeDriveFile, type DriveCaller } from "../drive";
 import { defineTool, type SystemTool, type ToolCaller, type ToolOutcome } from "./registry";
 
 /**
@@ -13,7 +13,12 @@ import { defineTool, type SystemTool, type ToolCaller, type ToolOutcome } from "
  *    못하는 공간에만 쓰기를 거절한다.
  * ⚠ 공간은 글 하나(`org` · `team:<팀 번호>` · `project:<프로젝트 번호>`)로 주고받는다. 모델은 `drive.list` 를 공간 없이 불러
  *    번호를 알아낸다.
+ * ⚠ 지금 대화의 청중보다 넓은 공간(비공개 채널에서 공개 채널의 공간 · DM 에서 채널의 공간)에 쓰면 드라이브 API 가 막고, 그 까닭을 따로 알린다(`WIDER_SPACE`).
+ * ⚠ DM 에서는 DM 을 연 사람이 쓸 수 있는 공간이면 쓰기 전에 그 사람에게 묻는다(`widens`, 2026-11-06). 허락받은 호출(`approved`)만 쓰고,
+ *    거절하면 같은 글(`WIDER_SPACE`)로 답한다. 목록에는 그 공간을 쓸 수 있다고 싣고 `asks` 를 붙인다.
  * ⚠ 쓰기는 지우지 않는다. 지우는 도구는 따로 두고, 그때 되돌릴 수 없는 일(`destructive`)인지 다시 정한다.
+ * ⚠ **공유받은 파일은 공간의 목록에 `shared`(주인 공간 · 그 이름 · 권한)를 달고 선다.** 그 파일을 읽고 고칠 때는 주인 공간의 번호(`shared.space`)를
+ *    준다. 파일의 주소는 늘 (주인 공간, 경로)라서 공유받은 공간에 같은 경로의 파일이 있어도 헷갈리지 않는다. 공유하는 도구는 두지 않는다(사람만 공유한다).
  */
 const SPACE = /^(org|team:[^\s:]+|project:[^\s:]+)$/;
 
@@ -53,7 +58,7 @@ export const scopeOf = (id: string): SpaceScope =>
     }
 };
 
-const bySession = (caller: ToolCaller): DriveCaller => ({ type: "session_actor", sessionId: caller.sessionId });
+const bySession = (caller: ToolCaller): DriveCaller => ({ type: "session_actor", sessionId: caller.sessionId, ...(caller.approved === true ? { approved: true } : {}) });
 
 const ok = (data: Readonly<Record<string, unknown>>): ToolOutcome => ({ ok: true, data });
 
@@ -62,12 +67,17 @@ const fail = (message: string): ToolOutcome => ({ ok: false, message });
 const NO_SPACE = "그 공간을 찾지 못했어요. 없는 공간이거나 이 에이전트가 읽을 수 없는 공간이에요. drive_list 를 공간 없이 불러 읽을 수 있는 공간을 보세요.";
 const NO_FILE = "그 파일을 찾지 못했어요. 없는 파일이거나 이 에이전트가 읽을 수 없는 공간이에요. drive_list 로 공간의 파일을 보세요.";
 const DENIED = "이 공간에는 쓸 수 없어요. 읽기만 할 수 있는 공간이에요. drive_list 를 공간 없이 불러 writable 이 true 인 공간을 고르세요.";
+export const WIDER_SPACE = "이 공간은 지금 대화보다 보는 사람이 많아서 여기서는 쓸 수 없어요. 이 대화의 채널 공간에 쓰거나, 그 공간의 채널에서 다시 부탁해 주세요.";
 const CONFLICT = "그 사이 다른 이가 이 파일을 고쳤어요. drive_read 로 지금 판을 읽고, 그 판 번호를 baseVersion 으로 주어 다시 쓰세요.";
-const INVALID = "쓸 수 없는 경로이거나 1MB 를 넘는 내용이에요. 경로는 공간 안의 상대 경로(`..` 없이)로 적어 주세요.";
+const INVALID = "쓸 수 없는 경로이거나 4MB 를 넘는 내용이에요. 경로는 공간 안의 상대 경로(`..` 없이)로 적어 주세요.";
+
+/** 글로 넘기지 못하는 파일의 안내. 받을 길은 사람의 드라이브 화면이다 */
+const notText = (mediaType: string, size: number): string =>
+    `글로 읽을 수 없는 파일이에요(${mediaType}, ${size}바이트). 그림 · PDF 같은 파일이거나 1MB 를 넘는 글이에요. 사람은 드라이브 화면에서 이 파일을 열거나 받을 수 있어요.`;
 
 export const driveList = defineTool({
     name: "drive.list",
-    description: "조직 드라이브를 본다. space 를 비우면 이 에이전트가 읽을 수 있는 공간(번호 · 이름 · 쓸 수 있는지)을, space 를 주면 그 공간의 지금 파일(경로 · 판 · 바이트 수 · 고친 시각)을 돌려준다. 내용은 싣지 않는다.",
+    description: "조직 드라이브를 본다. space 를 비우면 이 에이전트가 읽을 수 있는 공간(번호 · 이름 · 쓸 수 있는지 · 쓰기 전에 이 대화를 연 사람에게 묻는지)을, space 를 주면 그 공간의 지금 파일(경로 · 판 · 바이트 수 · 형식 · 고친 시각)을 돌려준다. 다른 공간에서 공유받은 파일은 shared(주인 공간의 번호 space · 이름 · 권한 view/edit)가 붙어 뒤에 서고, 그 파일은 drive_read · drive_write 의 space 에 shared.space 를 주어 읽고 고친다. 내용은 싣지 않는다.",
     input: Schema.Struct({ space: Schema.optionalKey(space) }),
     access: "deployment",
     readOnly: true,
@@ -77,20 +87,30 @@ export const driveList = defineTool({
         {
             const found = await listSpaces(bySession(caller), config);
 
-            return found === undefined ? fail(NO_SPACE) : ok({ spaces: found.map((each) => ({ space: spaceId(each.scope), name: each.name, writable: each.writable })) });
+            return found === undefined ? fail(NO_SPACE) : ok({ spaces: found.map((each) => ({ space: spaceId(each.scope), name: each.name, writable: each.writable, ...(each.asks === true ? { asks: true } : {}) })) });
         }
 
         const files = await listSpace(scopeOf(input.space), bySession(caller), config);
 
         return files === undefined
             ? fail(NO_SPACE)
-            : ok({ space: input.space, files: files.map((file) => ({ path: file.path, version: file.version, size: file.size, updatedAt: file.updatedAt })) });
+            : ok({
+                space: input.space,
+                files: files.map((file) => ({
+                    path: file.path,
+                    version: file.version,
+                    size: file.size,
+                    mediaType: file.mediaType,
+                    updatedAt: file.updatedAt,
+                    ...(file.shared === undefined ? {} : { shared: { space: spaceId(file.shared.owner), name: file.shared.name, access: file.shared.access } }),
+                })),
+            });
     },
 });
 
 export const driveRead = defineTool({
     name: "drive.read",
-    description: "드라이브의 파일 하나를 읽는다. 지금 내용과 판 번호를 돌려준다. 고쳐 쓸 때는 이 판 번호를 drive_write 의 baseVersion 으로 준다.",
+    description: "드라이브의 파일 하나를 읽는다. 글 파일이면 지금 내용과 판 번호를, 그림 · PDF 처럼 글이 아닌 파일(이나 1MB 를 넘는 글)이면 내용 없이 판 번호 · 형식 · 바이트 수와 받을 길을 돌려준다. 공유받은 파일은 space 에 주인 공간의 번호(drive_list 의 shared.space)를 준다. 고쳐 쓸 때는 이 판 번호를 drive_write 의 baseVersion 으로 준다.",
     input: Schema.Struct({ space, path }),
     access: "deployment",
     readOnly: true,
@@ -98,23 +118,34 @@ export const driveRead = defineTool({
     {
         const file = await readDriveFile(scopeOf(input.space), input.path, bySession(caller), config);
 
-        return file === undefined
-            ? fail(NO_FILE)
+        if (file === undefined)
+        {
+            return fail(NO_FILE);
+        }
+
+        return file.content === null
+            ? ok({ space: input.space, path: file.path, version: file.version, mediaType: file.mediaType, size: file.size, content: null, note: notText(file.mediaType, file.size), updatedAt: file.updatedAt })
             : ok({ space: input.space, path: file.path, version: file.version, content: file.content, updatedAt: file.updatedAt });
     },
 });
 
 export const driveWrite = defineTool({
     name: "drive.write",
-    description: "드라이브에 파일 하나를 새 판으로 쓴다. 지난 판은 지우지 않고 내력에 남는다. baseVersion 을 주면 그 사이 남이 고친 파일은 덮지 않는다(새 파일은 0). 쓸 수 있는 공간은 drive_list 의 writable 이 true 인 공간뿐이다.",
+    description: "드라이브에 파일 하나를 새 판으로 쓴다. 지난 판은 지우지 않고 내력에 남는다. baseVersion 을 주면 그 사이 남이 고친 파일은 덮지 않는다(새 파일은 0). 쓸 수 있는 공간은 drive_list 의 writable 이 true 인 공간뿐이다. asks 가 true 인 공간은 쓰기 전에 이 대화를 연 사람에게 묻고, 허락받으면 쓴다. 고치기(edit)로 공유받은 파일은 space 에 주인 공간의 번호(shared.space)를 주어 고치고, 그 파일의 새 판으로 쌓인다.",
     input: Schema.Struct({
         space,
         path,
-        content: Schema.String.annotate({ description: "파일의 새 내용 전체. 1MB 까지다" }),
+        content: Schema.String.annotate({ description: "파일의 새 내용 전체(글). 4MB 까지다" }),
         baseVersion: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)).annotate({ description: "읽은 판 번호. 새 파일은 0" })),
     }),
     access: "deployment",
     readOnly: false,
+    widens: async (input, caller, config) =>
+    {
+        const name = await spaceToWiden(scopeOf(input.space), input.path, bySession(caller), config);
+
+        return name === undefined ? undefined : { widening: { place: "space", name, file: input.path }, refusal: WIDER_SPACE };
+    },
     run: async (input, caller, config) =>
     {
         const written = await writeDriveFile(
@@ -133,7 +164,7 @@ export const driveWrite = defineTool({
             case "unchanged":
                 return ok({ space: input.space, path: input.path, unchanged: true });
             case "denied":
-                return fail(DENIED);
+                return fail(written.wider === true ? WIDER_SPACE : DENIED);
             case "conflict":
                 return fail(CONFLICT);
             case "invalid":

@@ -79,4 +79,47 @@ export const channelContract = (ready: () => Promise<Store>, a: string, b: strin
         expect(await store.listSessions(a, { threadIds: [] })).toEqual([]);
         expect(await store.listSessions(b, { threadIds: [root?.id ?? ""] })).toEqual([]);
     });
+
+    it("스레드를 끝남으로 적으면 그 뿌리 메시지의 끝남(때 · 끝낸 이 · 결과)이 읽히고, 다시 끝내면 마지막 기록으로 바뀌며, 다시 열면 지워진다", async () =>
+    {
+        const store = await ready();
+        const me = await person(store, a);
+        const team = await store.createTeam(a, { id: id(), name: "콘텐츠", createdAt: at(0) });
+        const agent = await store.createAgent(a, { id: id(), config: blankConfig("리서처"), now: at(0) });
+        const memory = await store.createMemoryStore(a, { id: id(), name: "리서처", createdAt: at(0) });
+        const instanceId = (await store.hire(a, { id: id(), agentId: agent.id, name: "리서처", home: "/homes/r", memoryStoreId: memory.id, hiredAt: at(0) }))?.id ?? "";
+        const channel = { kind: "team", teamId: team.id } as const;
+        const root = await store.addChannelMessage(a, { id: id(), channel, author: me, text: "조사해 줘", at: at(1) });
+        const open = await store.addChannelMessage(a, { id: id(), channel, author: me, text: "아직 도는 일", at: at(2) });
+        const messageId = root?.id ?? "";
+        const byAgent = await store.closeThread(a, { messageId, at: at(3), by: { type: "instance", instanceId }, result: "근거 셋을 정리했어요" });
+
+        expect(byAgent).toEqual({ tenantId: a, messageId, at: at(3), by: { type: "instance", instanceId }, result: "근거 셋을 정리했어요" });
+        expect(await store.listThreadClosures(a, [messageId, open?.id ?? ""])).toEqual([byAgent]);
+
+        const byPerson = await store.closeThread(a, { messageId, at: at(4), by: me, result: "" });
+
+        expect(await store.listThreadClosures(a, [messageId])).toEqual([byPerson]);
+        expect(await store.reopenThread(a, messageId)).toBe(true);
+        expect(await store.listThreadClosures(a, [messageId])).toEqual([]);
+        expect(await store.reopenThread(a, messageId)).toBe(false);
+    });
+
+    it("없는 메시지 · 다른 테넌트의 메시지 · 조직 밖의 끝낸 이로는 스레드를 끝내지 못하고, 다른 테넌트에서는 끝남이 없는 것으로 답한다", async () =>
+    {
+        const store = await ready();
+        const me = await person(store, a);
+        const stranger = await person(store, b);
+        const team = await store.createTeam(a, { id: id(), name: "콘텐츠", createdAt: at(0) });
+        const root = await store.addChannelMessage(a, { id: id(), channel: { kind: "team", teamId: team.id }, author: me, text: "조사해 줘", at: at(1) });
+        const messageId = root?.id ?? "";
+
+        expect(await store.closeThread(a, { messageId: id(), at: at(2), by: me, result: "" })).toBeUndefined();
+        expect(await store.closeThread(b, { messageId, at: at(2), by: stranger, result: "" })).toBeUndefined();
+        expect(await store.closeThread(a, { messageId, at: at(2), by: stranger, result: "" })).toBeUndefined();
+        expect(await store.closeThread(a, { messageId, at: at(2), by: me, result: "" })).toMatchObject({ messageId });
+        expect(await store.listThreadClosures(b, [messageId])).toEqual([]);
+        expect(await store.reopenThread(b, messageId)).toBe(false);
+        expect(await store.listThreadClosures(a, [messageId])).toHaveLength(1);
+    });
 };

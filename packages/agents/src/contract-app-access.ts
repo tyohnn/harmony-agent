@@ -70,7 +70,7 @@ export const appAccessContract = (ready: () => Promise<Store>, A: string, B: str
         const memory = await store.createMemoryStore(A, { id: id(), name: "앱 메모", createdAt: at(0) });
         const space = await store.ensureSpace(A, { id: id(), scope: { kind: "org" }, createdAt: at(0) });
         const remembered = await store.writeMemory(A, memory.id, { id: id(), path: "apps/sample-todo/preferences.md", content: "아침형", actor: { type: "app_actor", appId: "sample-todo", sessionId }, now: at(1) });
-        const saved = await store.writeDriveFile(A, space?.id ?? "", { id: id(), path: "cards.md", content: "- 우유 사기", author: { type: "app_actor", appId: "sample-todo" }, now: at(1) });
+        const saved = await store.writeDriveFile(A, space?.id ?? "", { id: id(), fileId: id(), path: "cards.md", blob: { key: `drive/${A}/${space?.id ?? ""}/${"c".repeat(64)}/${id()}`, size: 13, sha256: "d".repeat(64), mediaType: "text/markdown" }, author: { type: "app_actor", appId: "sample-todo" }, now: at(1) });
 
         expect(remembered).toMatchObject({ operation: "created", actor: { type: "app_actor", appId: "sample-todo", sessionId } });
         expect((await store.memoryVersions(A, memory.id))[0]?.actor).toEqual({ type: "app_actor", appId: "sample-todo", sessionId });

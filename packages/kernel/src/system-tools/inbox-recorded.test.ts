@@ -18,6 +18,7 @@ import { addTeamMember, createTeam, setTeamLead } from "../teams";
 import { SYSTEM_TOOLS } from "./index";
 import { sdkToolName } from "./registry";
 import { RELAY_TOOLS } from "./relay";
+import { THREAD_TOOLS } from "./thread";
 
 /**
  * 실물 녹취 `20261105-090646`: 마케팅팀 채널에 사람이 아무도 부르지 않고 「오늘 정한 것과 내가 정해야 할 것을 받은편지함으로 보고해
@@ -80,8 +81,9 @@ describe("실물 녹취 · 코디네이터가 받은편지함에 보고한다", 
     it("팀장의 세션에는 os 서버가 붙고, 모델의 도구 목록에 받은편지함 보고를 함께 그때의 시스템 도구가 모두 선다", () =>
     {
         const started = events.find((event) => event.kind === "session.started");
-        // ⚠ 녹취를 뜬 때는 말 전하기 도구(`thread.send` · `coordinator.send`, 10c-4)가 아직 없었다. 그 뒤에 더한 도구는 이 녹취의 목록에 없다
-        const then = SYSTEM_TOOLS.filter((tool) => !RELAY_TOOLS.includes(tool)).map((tool) => sdkToolName(tool.name));
+        // ⚠ 녹취를 뜬 때는 말 전하기 도구(`thread.send` · `coordinator.send`, 10c-4)와 스레드 끝내기(`thread.done`, 10c-5)가 아직 없었다. 그 뒤에 더한
+        //    도구는 이 녹취의 목록에 없다
+        const then = SYSTEM_TOOLS.filter((tool) => !RELAY_TOOLS.includes(tool) && !THREAD_TOOLS.includes(tool)).map((tool) => sdkToolName(tool.name));
 
         expect(started?.kind === "session.started" ? started.tools.filter((name) => name.startsWith("mcp__os__")).sort() : []).toEqual([...then].sort());
     });
@@ -134,7 +136,7 @@ describe("실물 녹취 · 코디네이터가 받은편지함에 보고한다", 
         }
     });
 
-    it("재생으로 팀 채널에 같은 말을 남기면 팀장의 스레드 세션이 이 녹취를 찾아 inbox_report 를 다시 내고, 처리기를 다시 불러 받은편지함에 팀장이 보낸 보고가 지금의 채널 · 스레드와 함께 선다", async () =>
+    it("재생으로 팀 채널에 같은 말을 남기면 팀장의 채널 세션(10c-5)이 그 말로 이 녹취의 차례를 찾아 inbox_report 를 다시 내고, 처리기를 다시 불러 받은편지함에 팀장이 보낸 보고가 지금의 채널 · 그 말이 선 스레드와 함께 선다", async () =>
     {
         vi.stubEnv("KERNEL_HOMES", join(scratch, "homes"));
         vi.stubEnv("KERNEL_WORKSPACES", join(scratch, "workspaces"));
@@ -156,6 +158,7 @@ describe("실물 녹취 · 코디네이터가 받은편지함에 보고한다", 
         await vi.waitFor(() => expect(replayed().some((event) => event.kind === "session.finished")).toBe(true));
         vi.unstubAllEnvs();
 
+        expect((await config.store.getSession(config.tenantId, sessionId))?.header.channel).toEqual({ key: `team:${scope.teamId}` });
         expect(replayed().filter((event) => event.kind === "tool.called").map((event) => (event.kind === "tool.called" ? event.name : ""))).toEqual(["mcp__os__inbox_report"]);
         expect(await listInbox(config)).toEqual([
             expect.objectContaining({

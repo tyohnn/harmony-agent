@@ -8,6 +8,7 @@ import { Button } from "@os-playground/ui/components/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@os-playground/ui/components/dropdown-menu";
 import { Hash, Lock, MoreVertical, Users } from "@os-playground/ui/icons";
 
+import { ChannelConnectionsDialog, connectionsRequested, syncConnectionsParam } from "@/components/apps/ChannelConnectionsDialog";
 import { ChannelScreen } from "@/components/channel/ChannelScreen";
 import type { ChannelItem } from "@/components/channel/MessageList";
 import { paths } from "@/lib/paths";
@@ -23,6 +24,7 @@ import { participantCount, ProjectPeopleDialog } from "./ProjectPeople";
  * ⚠ ☆ 는 프로젝트의 고정이다. 고정한 채널은 사이드바의 「채널」 맨 앞에 선다.
  * ⚠ 함께하는 팀 · 진행 담당 · 초대한 이는 머리의 사람 수를 눌러 연 창에서 본다.
  * ⚠ 9단계에 코디네이터에게 한 말은 스레드 하나짜리 옛 메시지로 함께 선다.
+ * ⚠ 프로젝트에는 설정 화면이 없어 앱의 연결은 ⋮ 메뉴의 「연결」 창에서 맺는다. `?connections=1` 이면 그 창을 연 채로 연다.
  */
 interface Header
 {
@@ -41,6 +43,18 @@ export function ProjectScreen({ params }: { readonly params: Promise<{ id: strin
     const [header, setHeader] = useState<Header | undefined>(undefined);
     const [staffing, setStaffing] = useState<Staffing | null>(null);
     const [people, setPeople] = useState(false);
+    const [connections, setConnections] = useState(false);
+
+    useEffect(() =>
+    {
+        setConnections(connectionsRequested(window.location.search));
+    }, [id]);
+
+    const openConnections = (open: boolean): void =>
+    {
+        syncConnectionsParam(open);
+        setConnections(open);
+    };
 
     const loadHeader = useCallback((): void =>
     {
@@ -88,6 +102,7 @@ export function ProjectScreen({ params }: { readonly params: Promise<{ id: strin
                         <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label="채널 메뉴" />}><MoreVertical aria-hidden /></DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
                             <DropdownMenuItem onClick={() => setPeople(true)}>함께하는 이 보기</DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => openConnections(true)}>연결</DropdownMenuItem>
                             <DropdownMenuItem render={<Link href={paths.driveSpace({ kind: "project", projectId: id })} />}>드라이브에서 보기</DropdownMenuItem>
                         </DropdownMenuContent>
                     </DropdownMenu>
@@ -100,7 +115,7 @@ export function ProjectScreen({ params }: { readonly params: Promise<{ id: strin
                                 {feed.visibility === "private" ? <Lock className="size-6 text-muted-foreground" aria-label="비공개" /> : <Hash className="size-6 text-muted-foreground" aria-hidden />}{feed.name}
                             </h2>
                             <p className="text-muted-foreground">
-                                {feed.coordinator === undefined ? "아무도 부르지 않은 말은 코디네이터가 스레드로 받아요." : `아무도 부르지 않은 말은 진행 담당(${feed.coordinator.name})에게 가요. 다른 에이전트는 @로 불러요.`}
+                                {feed.coordinator === undefined ? "아무도 부르지 않은 말은 그 아래 스레드에서 답해요. 에이전트는 @로 불러요." : `아무도 부르지 않은 말은 진행 담당(${feed.coordinator.name})에게 가요. 다른 에이전트는 @로 불러요.`}
                             </p>
                         </section>
                     );
@@ -108,6 +123,7 @@ export function ProjectScreen({ params }: { readonly params: Promise<{ id: strin
                 system={system}
                 onMissing={<EmptyState className="h-full" title="프로젝트가 없어요" description="지워졌거나 볼 수 없는 프로젝트예요." action={<Button render={<Link href={paths.projects()} />}>프로젝트 목록 보기</Button>} />}
             />
+            <ChannelConnectionsDialog channel={`project:${id}`} open={connections} onOpenChange={openConnections} />
             {staffing === null ? null : <ProjectPeopleDialog projectId={id} staffing={staffing} open={people} onOpenChange={setPeople} onChanged={loadStaffing} />}
         </>
     );

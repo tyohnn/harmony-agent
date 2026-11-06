@@ -1,5 +1,6 @@
 import { clipTokens, digestPath, localDay, localTime, roughTokens, SUMMARY_PATH, SUMMARY_TOKEN_LIMIT } from "./channel-memory";
 import { RELAY_LIMIT } from "./channel-relay";
+import type { ShareAccess } from "./drive-share";
 
 /**
  * 멘션되거나 불린 에이전트가 스레드에서 받는 브리핑(10c). 채널 전체가 아니라 그 스레드로 좁힌 짧은 글이고, 더 필요한 것은 에이전트가
@@ -9,11 +10,13 @@ import { RELAY_LIMIT } from "./channel-relay";
  *   보는 도구.
  * - **다음 차례**: 지난 차례를 시작한 뒤 그 스레드의 다른 세션에 새로 온 말만 싣는다. 새 말이 없으면 브리핑을 붙이지 않는다.
  * - **코디네이터가 전한 말로 시작한 차례(10c-4)**: 누가 전했는지와 코디네이터에게 돌려줄 길, 사슬의 남은 횟수를 더한다.
- * - **코디네이터의 채널 세션(10c-4)**: `composeDayBriefing`. 첫 차례는 채널 · 캔버스 · 요약 · 그날 일지 · 받은 말, 다음 차례는
- *   받은 말만, 하루 끝 차례는 그날 일지를 싣는다.
+ * - **코디네이터의 채널 세션(10c-5)**: `channel-session-briefing.ts` 의 `composeChannelBriefing` 이 이 파일의 조각(채널 · 문서 · 일지 · 사슬)을 함께 쓴다.
  *
  * ⚠ **크기는 늘 상한 안이다(어림 4천 토큰).** 캔버스와 요약은 정한 몫만큼 자르고, 스레드는 뿌리 메시지를 늘 두고 최근 말부터 남은 몫을
  *    채운다. 자른 것은 브리핑 끝과 `cut` 에 적어 에이전트가 무엇을 더 꺼내야 하는지 안다.
+ * ⚠ **공유받은 파일은 몫 안에서 싣고, 넘치면 가장 먼저 줄인다.** 다른 공간이 이 채널 공간에 공유한 파일은 채널 공간의 목록에만 서서 에이전트가
+ *    모르고 지나치기 쉽다. 그래서 첫 차례에 주인 공간과 함께 싣되, 스레드의 말(채널 세션이면 끝난 스레드의 알림)이 먼저 어림 800 토큰을 지키고
+ *    남은 것에서 많아야 400 토큰만 쓴다. 최근에 고친 파일부터 싣고, 다 싣지 못한 파일은 수만 적어 `drive_list` 로 보게 한다.
  * ⚠ 자기 세션의 말은 싣지 않는다. 에이전트는 SDK 의 이어 가기로 제 대화를 이미 안다.
  * ⚠ 모델이 읽는 글이라 평서체로 쓰고 도구 이름은 모델이 보는 이름 그대로 적는다.
  */
@@ -70,11 +73,25 @@ export interface BriefingInput
     readonly since?: string;
     /** 이번 차례가 코디네이터가 전한 말로 시작했으면 그 꼬리표 */
     readonly relayed?: ReceivedRelay;
+    /** 이 채널 공간에 공유받은 파일. 커널이 그 대화의 청중이 읽을 수 있는 것만 넘긴다 */
+    readonly sharedFiles?: ReadonlyArray<BriefingSharedFile>;
+}
+
+/** 다른 공간이 이 채널 공간에 공유한 파일 하나. 그 파일의 주소는 (주인 공간, 경로)다 */
+export interface BriefingSharedFile
+{
+    readonly path: string;
+    /** 주인 공간의 번호(`org` · `team:<번호>` · `project:<번호>`). 드라이브 도구의 space 에 그대로 준다 */
+    readonly space: string;
+    /** 주인 공간의 이름 */
+    readonly owner: string;
+    readonly access: ShareAccess;
+    readonly updatedAt: string;
 }
 
 export interface Briefing
 {
-    readonly mode: "first" | "delta" | "day";
+    readonly mode: "first" | "delta" | "day" | "channel";
     readonly text: string;
     readonly tokens: number;
     /** 상한 때문에 뺀 것. 사람이 읽는 말이다 */
@@ -94,11 +111,12 @@ const MEMBER_LIMIT = 20;
 
 const TOOL_NOTES: Readonly<Record<string, string>> = {
     mcp__os__channel_read: "채널 본문과 스레드를 차례대로 읽는다",
-    mcp__os__channel_search: "채널의 말과 스레드 제목을 찾는다",
+    mcp__os__channel_search: "채널의 말과 스레드 제목, 채널 공간의 파일(공유받은 파일도) 경로를 찾는다",
     mcp__os__drive_read: "캔버스 · 요약 · 일지 · 채널 공간의 파일을 연다",
     mcp__os__thread_open: "팀원에게 위임장을 쓰고 스레드를 연다",
     mcp__os__thread_send: "이미 있는 스레드의 에이전트에게 말을 전한다",
-    mcp__os__coordinator_send: "코디네이터에게 말을 전한다. 그날 코디네이터의 채널 세션에 닿는다",
+    mcp__os__coordinator_send: "코디네이터에게 말을 전한다. 코디네이터의 채널 세션에 닿는다",
+    mcp__os__thread_done: "맡은 일을 마쳤으면 결과 한두 줄로 이 스레드를 끝낸다. 코디네이터에게 결과가 간다. 되묻거나 아직 하는 중이면 부르지 않는다",
     mcp__os__summary_update: "채널 요약을 고쳐 쓴다",
     mcp__os__inbox_report: "사람의 받은편지함에 보고한다",
 };
@@ -147,7 +165,7 @@ const lineText = (line: ThreadLine, timezone: string): Clipped =>
     return { text: `- ${stamp(line.at, timezone)} ${roleLabel(line)}: ${body.text}${body.clipped ? " …(뒷부분 줄임)" : ""}`, clipped: body.clipped };
 };
 
-const toolsNote = (tools: ReadonlyArray<string>): string =>
+export const toolsNote = (tools: ReadonlyArray<string>): string =>
 {
     const listed = tools.filter((name) => name !== "mcp__os__drive_write");
 
@@ -158,6 +176,104 @@ const toolsNote = (tools: ReadonlyArray<string>): string =>
             ...listed.map((name) => `- ${name}${TOOL_NOTES[name] === undefined ? "" : `: ${TOOL_NOTES[name]}`}`),
             "- 일지는 `.channel/요약/<날짜>.md` 에 있다. 스레드의 상세는 mcp__os__channel_read 에 thread 를 주어 읽는다.",
         ].join("\n");
+};
+
+/** 스레드의 말이 늘 받는 몫(어림 토큰). 고정한 단락이 상한을 거의 다 써도 이만큼은 싣는다 */
+const THREAD_FLOOR = 200;
+
+/** 공유받은 파일 목록의 몫(어림 토큰). 남은 몫이 넉넉해도 이보다 많이 쓰지 않는다 */
+export const SHARED_FILES_SHARE = 400;
+
+/** 공유받은 파일 목록보다 먼저 지키는 몫(어림 토큰). 스레드의 말이나 끝난 스레드의 알림이 이만큼을 먼저 쓴다 */
+export const SHARED_FILES_FLOOR = 800;
+
+/** 상한에서 고정한 단락을 뺀 남은 몫으로 공유받은 파일 목록이 쓸 몫을 정한다 */
+export const sharedFilesBudget = (left: number): number => Math.min(SHARED_FILES_SHARE, Math.max(left - SHARED_FILES_FLOOR, 0));
+
+const ACCESS_LABEL: Readonly<Record<ShareAccess, string>> = { view: "보기", edit: "고치기" };
+
+/**
+ * 이 채널 공간에 공유받은 파일의 단락. 최근에 고친 것부터 몫 안에서 싣고, 다 싣지 못한 파일은 수만 적는다. 몫이 0 이어도 몇 개가 있는지는 적는다.
+ * 공유받은 파일이 없으면 단락을 두지 않는다.
+ */
+export const sharedFilesSection = (files: ReadonlyArray<BriefingSharedFile>, budget: number): { readonly text: string; readonly cut: ReadonlyArray<string> } =>
+{
+    if (files.length === 0)
+    {
+        return { text: "", cut: [] };
+    }
+
+    const title = "## 이 채널 공간에 공유받은 파일";
+    const how = "다른 공간이 이 채널의 드라이브 공간에 공유한 파일이다. mcp__os__drive_read 의 space 에 주인 공간의 번호를 주어 읽고, 고치기로 공유받은 파일만 mcp__os__drive_write 로 고친다.";
+    const recent = [...files].sort((left, right) => right.updatedAt.localeCompare(left.updatedAt));
+    const kept: Array<string> = [];
+    let used = roughTokens(how);
+
+    for (const file of recent)
+    {
+        const line = `- ${file.path} · 주인 ${file.owner}(space=${file.space}) · ${ACCESS_LABEL[file.access]}`;
+        const cost = roughTokens(line) + 1;
+
+        if (used + cost > budget)
+        {
+            break;
+        }
+
+        kept.push(line);
+        used += cost;
+    }
+
+    const dropped = recent.length - kept.length;
+
+    if (kept.length === 0)
+    {
+        return { text: `${title}\n- 공유받은 파일이 ${dropped}개 있다. mcp__os__drive_list 에 이 채널의 번호를 주어 본다.`, cut: [`공유받은 파일 ${dropped}개`] };
+    }
+
+    return {
+        text: [title, how, ...kept, ...(dropped > 0 ? [`- …(${dropped}개는 줄였다. mcp__os__drive_list 에 이 채널의 번호를 주어 본다)`] : [])].join("\n"),
+        cut: dropped > 0 ? [`공유받은 파일 ${dropped}개`] : [],
+    };
+};
+
+/**
+ * 남은 몫으로 지은 브리핑이 단락 사이의 빈 줄과 「상한 때문에 줄인 것」 때문에 상한을 넘으면, 몫을 받는 쪽(스레드의 말 · 알림)이 실제로 쓴 몫에서
+ * 넘은 만큼 줄여 다시 짓는다. 그쪽이 그만큼 앞선 것을 더 빼고, 그쪽의 바닥 몫에 닿으면 멈춘다. `used` 는 그 쪽이 쓴 몫이다.
+ */
+export const withinLimit = (build: (budget: number) => { readonly briefing: Briefing; readonly used: number }, budget: number): Briefing =>
+{
+    let built = build(budget);
+    let next = budget;
+
+    while (built.briefing.tokens > BRIEFING_TOKEN_LIMIT && next > 0)
+    {
+        next = Math.min(next, built.used) - (built.briefing.tokens - BRIEFING_TOKEN_LIMIT);
+        built = build(next);
+    }
+
+    return built.briefing;
+};
+
+/** 줄인 것 하나가 브리핑 끝의 「상한 때문에 줄인 것」에서 쓰는 몫 */
+const cutCost = (cut: ReadonlyArray<string>): number => (cut.length === 0 ? 0 : roughTokens(cut.join(", ")) + 2);
+
+/**
+ * 고정한 단락을 뺀 남은 몫(`left`)에서 공유받은 파일의 단락을 짓는다. 그 뒤에도 스레드의 말이나 알림이 적어도 `reserve` 만큼은 남아야 하고,
+ * 수만 적은 한 줄도 그 몫을 깎으면 단락을 빼고 `cut` 에만 적는다. `tokens` 는 단락과 그 줄인 것의 표시가 브리핑에서 쓰는 몫이다.
+ */
+export const sharedFilesWithin = (files: ReadonlyArray<BriefingSharedFile>, left: number, reserve: number): { readonly text: string; readonly cut: ReadonlyArray<string>; readonly tokens: number } =>
+{
+    const section = sharedFilesSection(files, sharedFilesBudget(left));
+    const tokens = (section.text === "" ? 0 : roughTokens(section.text) + 2) + cutCost(section.cut);
+
+    if (section.text === "" || left - tokens >= reserve)
+    {
+        return { ...section, tokens };
+    }
+
+    const cut = [`공유받은 파일 ${files.length}개`];
+
+    return { text: "", cut, tokens: cutCost(cut) };
 };
 
 /** 스레드의 말을 남은 몫 안에서 고른다. 뿌리 메시지를 늘 두고 최근 말부터 채운다 */
@@ -196,7 +312,7 @@ const threadSection = (root: ThreadLine | undefined, lines: ReadonlyArray<Thread
     return { text: body.join("\n"), cut };
 };
 
-const channelSection = (channel: BriefingChannel): string =>
+export const channelSection = (channel: BriefingChannel): string =>
 {
     const members = channel.members.slice(0, MEMBER_LIMIT).join(" · ");
     const more = channel.members.length > MEMBER_LIMIT ? ` 외 ${channel.members.length - MEMBER_LIMIT}` : "";
@@ -209,7 +325,7 @@ const channelSection = (channel: BriefingChannel): string =>
     ].join("\n");
 };
 
-const docSection = (title: string, content: string | undefined, share: number, cutName: string): { readonly text: string; readonly cut: ReadonlyArray<string> } =>
+export const docSection = (title: string, content: string | undefined, share: number, cutName: string): { readonly text: string; readonly cut: ReadonlyArray<string> } =>
 {
     if (content === undefined || content.trim() === "")
     {
@@ -224,7 +340,7 @@ const docSection = (title: string, content: string | undefined, share: number, c
         : { text: `## ${title}\n${kept.text}`, cut: [] };
 };
 
-const wrap = (parts: ReadonlyArray<string>, cut: ReadonlyArray<string>): string =>
+export const wrap = (parts: ReadonlyArray<string>, cut: ReadonlyArray<string>): string =>
     [
         "<channel-briefing>",
         ...parts.filter((part) => part !== ""),
@@ -233,7 +349,7 @@ const wrap = (parts: ReadonlyArray<string>, cut: ReadonlyArray<string>): string 
     ].join("\n\n");
 
 /** 사슬의 한 줄. 몇 번째로 전한 말이고 이 말에서 몇 번 더 전할 수 있는지다 */
-const chainLine = (hops: number): string =>
+export const chainLine = (hops: number): string =>
 {
     const left = RELAY_LIMIT - hops;
 
@@ -261,12 +377,18 @@ const firstBriefing = (input: BriefingInput): Briefing =>
     const summary = docSection(`채널 요약(${SUMMARY_PATH})`, input.summary, SUMMARY_TOKEN_LIMIT, "채널 요약");
     const relay = relayedSection(input.relayed);
     const fixed = [intro, channelSection(input.channel), delegation, relay, canvas.text, summary.text, toolsNote(input.tools)];
-    const budget = BRIEFING_TOKEN_LIMIT - roughTokens(fixed.join("\n\n")) - 80;
-    const thread = threadSection(input.root, input.lines, Math.max(budget, 200), input.timezone);
-    const cut = [...canvas.cut, ...summary.cut, ...thread.cut];
-    const text = wrap([intro, channelSection(input.channel), delegation, relay, canvas.text, summary.text, `## 스레드의 지금까지\n${thread.text}`, toolsNote(input.tools)], cut);
+    const left = BRIEFING_TOKEN_LIMIT - roughTokens(fixed.join("\n\n")) - 80;
+    const shared = sharedFilesWithin(input.sharedFiles ?? [], left, THREAD_FLOOR);
+    const build = (budget: number): { readonly briefing: Briefing; readonly used: number } =>
+    {
+        const thread = threadSection(input.root, input.lines, Math.max(budget, THREAD_FLOOR), input.timezone);
+        const cut = [...canvas.cut, ...summary.cut, ...shared.cut, ...thread.cut];
+        const text = wrap([intro, channelSection(input.channel), delegation, relay, canvas.text, summary.text, shared.text, `## 스레드의 지금까지\n${thread.text}`, toolsNote(input.tools)], cut);
 
-    return { mode: "first", text, tokens: roughTokens(text), cut };
+        return { briefing: { mode: "first", text, tokens: roughTokens(text), cut }, used: roughTokens(thread.text) };
+    };
+
+    return withinLimit(build, left - shared.tokens);
 };
 
 const deltaBriefing = (input: BriefingInput, since: string): Briefing | undefined =>
@@ -293,28 +415,8 @@ export const composeBriefing = (input: BriefingInput): Briefing | undefined =>
 /** 그날 일지의 몫(어림 토큰). 넘으면 최근 줄을 남기고 앞선 줄을 자른다 */
 export const DIGEST_SHARE = 1_500;
 
-/** 코디네이터의 채널 세션이 받는 브리핑의 재료 */
-export interface DayBriefingInput
-{
-    readonly channel: BriefingChannel;
-    /** 코디네이터의 이름 */
-    readonly agent: string;
-    readonly day: string;
-    /** 그 세션의 첫 차례인가 */
-    readonly first: boolean;
-    /** 하루 끝 정리의 차례인가 */
-    readonly closing: boolean;
-    readonly canvas?: string;
-    readonly summary?: string;
-    /** 그날 일지의 글 */
-    readonly digest?: string;
-    /** 이번 차례가 스레드의 에이전트가 보낸 말로 시작했으면 그 꼬리표 */
-    readonly received?: ReceivedRelay;
-    readonly tools: ReadonlyArray<string>;
-}
-
 /** 그날 일지의 줄(`- ` 로 시작하는 줄)을 몫 안에서 최근 것부터 고른다 */
-const digestSection = (day: string, digest: string | undefined): { readonly text: string; readonly cut: ReadonlyArray<string> } =>
+export const digestSection = (day: string, digest: string | undefined): { readonly text: string; readonly cut: ReadonlyArray<string> } =>
 {
     const title = `## 그날 일지(${digestPath(day)})`;
     const lines = (digest ?? "").split("\n").filter((line) => line.startsWith("- "));
@@ -345,52 +447,4 @@ const digestSection = (day: string, digest: string | undefined): { readonly text
         text: [title, ...(dropped > 0 ? [`- …(앞선 줄 ${dropped}개는 줄였다. mcp__os__drive_read 로 읽는다)`] : []), ...kept].join("\n"),
         cut: dropped > 0 ? [`그날 일지의 앞선 줄 ${dropped}개`] : [],
     };
-};
-
-/** 채널 세션이 받은 말: 보낸 이와 스레드, 되돌려 보낼 값, 사슬 */
-const receivedSection = (received: ReceivedRelay | undefined, channel: BriefingChannel): string =>
-{
-    if (received === undefined)
-    {
-        return "";
-    }
-
-    const thread = received.thread;
-
-    return [
-        "## 받은 말",
-        `- 보낸 이: ${received.from}(${thread === undefined ? "" : `스레드 「${thread.title}」, thread=${thread.messageId}, `}mcp__os__coordinator_send)`,
-        ...(thread === undefined ? [] : [`- 되돌려 보내기: mcp__os__thread_send 에 channel=${channel.key}, thread=${thread.messageId}, member=${received.from} 를 준다`]),
-        chainLine(received.hops),
-    ].join("\n");
-};
-
-/**
- * 코디네이터의 채널 세션에 붙일 브리핑(10c-4). 채널 세션은 채널마다 하루에 하나이고 그날 안에서는 같은 세션을 이어 간다.
- *
- * ⚠ 첫 차례만 채널 · 캔버스 · 요약 · 그날 일지를 싣는다. 다음 차례는 SDK 의 이어 가기로 앞선 차례를 이미 알므로 받은 말만 싣고,
- *    하루 끝 차례는 정리할 재료인 그날 일지를 다시 싣는다.
- */
-export const composeDayBriefing = (input: DayBriefingInput): Briefing =>
-{
-    const role = `너는 이 채널의 코디네이터 「${input.agent}」다. 스레드의 에이전트가 보낸 말을 받아 답을 돌려보내거나 다른 스레드에 전하고(mcp__os__thread_send), 새 일이면 스레드를 열고(mcp__os__thread_open), 사람이 알아야 할 것만 보고한다(mcp__os__inbox_report). 하루 끝에는 그날 일지를 읽고 채널 요약을 고친다.`;
-    const intro = input.closing
-        ? `채널 「${input.channel.name}」의 하루가 끝났다. 이 세션은 그 채널의 ${input.day} 채널 세션이다.`
-        : `이 세션은 채널 「${input.channel.name}」의 ${input.day} 채널 세션이다. 그날 안에서는 이 세션을 이어 간다.`;
-    const received = receivedSection(input.received, input.channel);
-    const digest = input.first || input.closing ? digestSection(input.day, input.digest) : { text: "", cut: [] };
-
-    if (!input.first)
-    {
-        const text = wrap([intro, digest.text, received], digest.cut);
-
-        return { mode: "day", text, tokens: roughTokens(text), cut: digest.cut };
-    }
-
-    const canvas = docSection("캔버스(캔버스.md)", input.canvas, CANVAS_SHARE, "캔버스");
-    const summary = docSection(`채널 요약(${SUMMARY_PATH})`, input.summary, SUMMARY_TOKEN_LIMIT, "채널 요약");
-    const cut = [...canvas.cut, ...summary.cut, ...digest.cut];
-    const text = wrap([intro, role, channelSection(input.channel), canvas.text, summary.text, digest.text, received, toolsNote(input.tools)], cut);
-
-    return { mode: "day", text, tokens: roughTokens(text), cut };
 };

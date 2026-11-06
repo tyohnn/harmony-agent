@@ -12,6 +12,7 @@ import {
     connectMethods,
     fillUrl,
     hasEventsCapability,
+    ORG_HOLDER,
     ownsConnector,
     platformSecretEnv,
     readConnectorRegistration,
@@ -19,19 +20,22 @@ import {
     scannedTool,
     sealContext,
     toolIssues,
+    validHolder,
     type Connector,
+    type CredentialHolder,
     type ConnectorScan,
     type Publisher,
     type ScanIssue,
     type ScannedTool,
 } from "@os-playground/apps";
-import type { Store } from "@os-playground/agents";
+import { canConnectHolder, type Store } from "@os-playground/agents";
 
 import { listAllTools } from "./app-catalog";
 import { installWithConsent } from "./app-consent";
 import { probe } from "./app-auth/discovery";
 import { getText } from "./app-auth/http";
 import { openVault, sealJson } from "./app-auth/credentials";
+import { rosterOf } from "./access";
 import { getApp } from "./apps";
 import { ensureTenant, personOf, type KernelConfig } from "./config";
 import { withAppClient } from "./mcp-client";
@@ -412,14 +416,15 @@ export const installConnector = async (slug: string, input: { readonly values?: 
     return installed.ok ? { ok: true, appId: manifest.id } : { ok: false, reason: installed.reason, status: 400 };
 };
 
-export type KeyResult = { readonly ok: true } | { readonly ok: false; readonly reason: string; readonly status: 400 | 404 | 503 };
+export type KeyResult = { readonly ok: true } | { readonly ok: false; readonly reason: string; readonly status: 400 | 403 | 404 | 503 };
 
 /**
  * 설치한 앱에 API 키를 넣는다. 금고에 `token` 종류로 봉인하고, 자원은 지금 서버 주소다(주소가 바뀌면 키를 보내지 않는다).
  *
  * ⚠ 키는 화면에 다시 보이지 않는다. 바꾸려면 새 키를 넣고, 지우려면 「연결 끊기」를 누른다.
+ * ⚠ 키도 OAuth 연결처럼 주인(`holder`) 하나의 줄이다. 비우면 조직 공개 줄이고, 그 주인의 연결을 맺을 수 있는 사람만 넣는다(`canConnectHolder`).
  */
-export const saveAppKey = async (appId: string, key: unknown, config: KernelConfig, now: Date = new Date()): Promise<KeyResult> =>
+export const saveAppKey = async (appId: string, key: unknown, config: KernelConfig, now: Date = new Date(), holder: CredentialHolder = ORG_HOLDER): Promise<KeyResult> =>
 {
     const app = await getApp(appId, config);
 
@@ -435,6 +440,11 @@ export const saveAppKey = async (appId: string, key: unknown, config: KernelConf
         return { ok: false, reason: "키를 공백 없이 붙여 넣어 주세요.", status: 400 };
     }
 
+    if (!validHolder(holder) || !canConnectHolder(config.principal, holder, await rosterOf(config)))
+    {
+        return { ok: false, reason: "이 연결에 키를 넣을 수 없어요.", status: 403 };
+    }
+
     const vault = openVault(config);
     const resource = canonicalResource(app.server.url);
 
@@ -446,10 +456,11 @@ export const saveAppKey = async (appId: string, key: unknown, config: KernelConf
     await ensureTenant(config);
     await config.store.saveAppCredential(config.tenantId, {
         appId,
+        holder,
         kind: "token",
         status: "connected",
         resource,
-        sealed: sealJson(vault.key, { token }, sealContext(config.tenantId, appId, "tokens")),
+        sealed: sealJson(vault.key, { token }, sealContext(config.tenantId, appId, "tokens", holder)),
         now: now.toISOString(),
     });
 

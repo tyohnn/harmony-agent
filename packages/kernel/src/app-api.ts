@@ -215,7 +215,18 @@ export const appDriveList = async (caller: AppCaller, space: string, config: Ker
 
         return files === undefined
             ? fail(404, "그 공간을 찾지 못했어요.")
-            : ok({ space, files: files.map((file) => ({ path: file.path, version: file.version, size: file.size, updated_at: file.updatedAt })) });
+            : ok({
+                space,
+                // ⚠ 공유받은 파일은 주인 공간의 번호(`shared.space`)로 읽는다. 앱에는 공유하는 길을 두지 않는다(사람만 공유한다)
+                files: files.map((file) => ({
+                    path: file.path,
+                    version: file.version,
+                    size: file.size,
+                    media_type: file.mediaType,
+                    updated_at: file.updatedAt,
+                    ...(file.shared === undefined ? {} : { shared: { space: spaceId(file.shared.owner), name: file.shared.name, access: file.shared.access } }),
+                })),
+            });
     }, config, now);
 
 export const appDriveRead = async (caller: AppCaller, space: string, path: string, config: KernelConfig, now: Date = new Date()): Promise<AppApiResult> =>
@@ -228,7 +239,10 @@ export const appDriveRead = async (caller: AppCaller, space: string, path: strin
 
         const file = await readDriveFile(scopeOf(space), path, byApp(caller), config);
 
-        return file === undefined ? fail(404, "그 파일을 찾지 못했어요.") : ok({ space, path: file.path, version: file.version, content: file.content, updated_at: file.updatedAt });
+        // ⚠ 글이 아닌 파일(그림 · PDF)과 1MB 를 넘는 글은 내용 없이(`content: null`) 형식과 크기만 준다
+        return file === undefined
+            ? fail(404, "그 파일을 찾지 못했어요.")
+            : ok({ space, path: file.path, version: file.version, content: file.content, media_type: file.mediaType, size: file.size, updated_at: file.updatedAt });
     }, config, now);
 
 /** 새 판을 쓴다. 기준 판을 주면 그 사이 남이 고친 파일은 덮지 않고 409 다 */
@@ -253,7 +267,7 @@ export const appDriveWrite = async (caller: AppCaller, body: unknown, config: Ke
             case "denied":
                 return fail(403, "이 공간에는 쓸 수 없어요. 앱을 부른 에이전트가 쓸 수 있는 공간을 골라 주세요.");
             case "invalid":
-                return fail(400, "경로는 공간 안의 상대 경로로, 내용은 1MB 안으로 보내 주세요.");
+                return fail(400, "경로는 공간 안의 상대 경로로, 내용은 4MB 안으로 보내 주세요.");
             case "conflict":
                 return fail(409, "그 사이 다른 쪽이 파일을 고쳤어요. 지금 판을 다시 읽고 써 주세요.");
             case "unchanged":

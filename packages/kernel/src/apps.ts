@@ -2,11 +2,12 @@ import { existsSync, readFileSync, renameSync } from "node:fs";
 import { join } from "node:path";
 
 import type { Store } from "@os-playground/agents";
-import { decodeManifest, legacyAppsOf, mergeResourceMeta, widgetCallable, type AppManifest, type InstallationSource, type ManifestResult } from "@os-playground/apps";
+import { decodeManifest, legacyAppsOf, mergeResourceMeta, resultChallenge, securitySchemesOf, toolAccess, widgetCallable, type AppManifest, type InstallationSource, type ManifestResult } from "@os-playground/apps";
 
+import { settleChallenge, toolConnection } from "./app-auth/challenge";
+import { noteInsufficientScope } from "./app-auth/credentials";
 import { listAllTools, listingMeta, requestOptions, type CallOptions } from "./app-catalog";
 import { toolFilterOf } from "./app-tool-filter";
-
 import { ensureTenant, LOCAL_TENANT, type KernelConfig } from "./config";
 import { AppAuthError, withAppClient, type AppSession, type AuthFailure } from "./mcp-client";
 
@@ -22,6 +23,9 @@ import { AppAuthError, withAppClient, type AppSession, type AuthFailure } from "
  *    있으면 싣는다(7b-2). 인증에서 막히면 `auth-required` · `needs-reconnect` · `insufficient-scope` 로 답한다.
  * ⚠ 클라이언트는 MCP Apps 확장(`io.modelcontextprotocol/ui`)을 받는다고 알린다. 앱 서버가 그것을 보고 화면 틀이 있는 도구를 낸다.
  * ⚠ 화면이 부르는 도구는 그 앱의 서버로만 간다(다른 앱으로 건너가지 못한다). `visibility` 에 `app` 이 없는 도구는 거절한다.
+ * ⚠ 도구의 `securitySchemes`(ChatGPT)를 읽는다. SDK 는 도구 설명의 모르는 칸을 버리므로 `_meta.securitySchemes`(레퍼런스가 둔 거울)를 읽는다.
+ *    연결하지 않은 앱의 `oauth2` 도구는 서버에 보내지 않고 연결부터 청하며, 범위가 모자라면 단계 올리기로 잇는다. 도구가 오류 결과에
+ *    `mcp/www_authenticate` 를 실으면 401 과 같은 처리기(`app-auth/challenge.ts`)로 넘긴다.
  */
 const TIMEOUT_MS = 8_000;
 
@@ -169,6 +173,8 @@ export interface AppToolInfo
     /** MCP 의 도구 주석(`readOnlyHint` · `destructiveHint` 등). 앱이 스스로 적은 것이라 힌트로만 읽는다 */
     readonly annotations?: { readonly readOnlyHint?: boolean; readonly destructiveHint?: boolean };
     readonly meta?: unknown;
+    /** 도구 설명의 `securitySchemes`. SDK 가 모르는 칸을 버려 대개 비고, `meta.securitySchemes` 의 거울을 읽는다 */
+    readonly securitySchemes?: unknown;
 }
 
 export type AppFailure = "missing-app" | "unreachable" | "not-found" | "forbidden" | "invalid" | "cancelled" | AuthFailure;
@@ -193,6 +199,7 @@ export const appToolList = async (app: AppManifest, config: KernelConfig): Promi
             inputSchema: tool.inputSchema,
             ...(tool.annotations === undefined ? {} : { annotations: tool.annotations }),
             ...(tool._meta === undefined ? {} : { meta: tool._meta }),
+            ...("securitySchemes" in tool ? { securitySchemes: tool.securitySchemes } : {}),
         })),
     })).catch((error: unknown) => ({ ok: false, reason: failureOf(error) }));
 };
@@ -265,6 +272,8 @@ export const callAppTool = async (appId: string, name: string, args: Readonly<Re
         return { ok: false, reason: "missing-app" };
     }
 
+    const connection = await toolConnection(app, config);
+
     try
     {
         return await withClient(app, config, async (client): Promise<AppResult<unknown>> =>
@@ -282,6 +291,21 @@ export const callAppTool = async (appId: string, name: string, args: Readonly<Re
                 return { ok: false, reason: "forbidden" };
             }
 
+            const schemes = securitySchemesOf({ ...("securitySchemes" in tool ? { securitySchemes: tool.securitySchemes } : {}), meta: tool._meta });
+            const access = toolAccess(schemes, connection);
+
+            if (access === "connect")
+            {
+                return { ok: false, reason: "auth-required" };
+            }
+
+            if (access === "scope")
+            {
+                await noteInsufficientScope(app, config, schemes?.oauth2?.join(" "));
+
+                return { ok: false, reason: "insufficient-scope" };
+            }
+
             const prepared = options.prepare === undefined ? args : await options.prepare(tool._meta, args);
 
             if (prepared === undefined)
@@ -289,7 +313,10 @@ export const callAppTool = async (appId: string, name: string, args: Readonly<Re
                 return { ok: false, reason: "invalid" };
             }
 
-            return { ok: true, value: await client.callTool({ name, arguments: { ...prepared }, _meta: { ...meta } }, { ...requestOptions(options), toolDefinition: tool }) };
+            const value = await client.callTool({ name, arguments: { ...prepared }, _meta: { ...meta } }, { ...requestOptions(options), toolDefinition: tool });
+            const challenge = resultChallenge(value);
+
+            return challenge === undefined ? { ok: true, value } : { ok: false, reason: await settleChallenge(app, config, challenge, connection.connected) };
         });
     }
     catch (error)

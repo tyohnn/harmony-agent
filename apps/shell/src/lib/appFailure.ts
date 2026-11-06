@@ -21,11 +21,11 @@ const STATUS: Readonly<Record<AppFailure, number>> = {
 const REASON: Readonly<Record<AppFailure, string>> = {
     "missing-app": "설치한 앱이 아니에요.",
     "not-found": "앱에 그 화면이나 도구가 없어요.",
-    unreachable: "앱 서버에 닿지 않아요.",
+    unreachable: "앱에 연결하지 못했어요. 잠시 뒤 다시 시도해 주세요.",
     forbidden: "화면에서 부를 수 없는 도구예요.",
     invalid: "도구에 넘길 파일을 찾지 못했어요.",
     cancelled: "도구 호출을 멈췄어요.",
-    "auth-required": "앱에 연결해야 써요.",
+    "auth-required": "앱에 연결해 주세요.",
     "needs-reconnect": "앱에 다시 연결해 주세요.",
     "insufficient-scope": "이 일을 하려면 앱에 다시 연결해 권한을 더 허용해 주세요.",
 };
@@ -36,4 +36,5 @@ export const failureResponse = (reason: AppFailure): Response =>
     Response.json({ error: REASON[reason], ...(CONNECT.has(reason) ? { connect: true } : {}) }, { status: STATUS[reason] });
 
 /** 흘려 보내는 답(NDJSON)의 마지막 줄에 싣는 실패 */
-export const failureLine = (reason: AppFailure): { readonly type: "error"; readonly status: number; readonly error: string } => ({ type: "error", status: STATUS[reason], error: REASON[reason] });
+export const failureLine = (reason: AppFailure): { readonly type: "error"; readonly status: number; readonly error: string; readonly connect?: true } =>
+    ({ type: "error", status: STATUS[reason], error: REASON[reason], ...(CONNECT.has(reason) ? { connect: true as const } : {}) });

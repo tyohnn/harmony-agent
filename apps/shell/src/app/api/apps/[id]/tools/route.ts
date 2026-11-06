@@ -10,7 +10,8 @@ import { asPerson } from "../../../_lib/kernel";
  * 화면이 부른 도구를 그 앱의 MCP 서버로 넘긴다(`tools/call` · `window.openai.callTool`). 모델을 지나지 않는다.
  *
  * ⚠ `sessionId` 를 주면 그 세션을 읽는 열쇠를 도구 호출의 `_meta["os-playground/session"]` 에 실어 보낸다. 앱 서버가 그것으로
- *    읽기 API 를 부른다. `locale` · `userAgent` 는 `_meta["openai/locale"]` · `_meta["openai/userAgent"]` 로 간다.
+ *    읽기 API 를 부른다. `locale` · `userAgent` 는 `_meta["openai/locale"]` · `_meta["openai/userAgent"]` 로, `timeZone` 은 locale 의 나라와 함께
+ *    `_meta["openai/userLocation"]` 으로 간다. 앱마다 다른 가명(`openai/subject` · `openai/organization` · `openai/session`)은 커널이 싣는다.
  * ⚠ `stream: true` 면 답을 NDJSON 으로 흘린다. 앱이 진행을 알리면 `{ type: "progress" }` 줄이, 끝나면 `{ type: "result" }` 나
  *    `{ type: "error" }` 줄이 선다. 창이 요청을 끊으면(`request.signal`) 앱 서버에 보낸 호출도 끊는다(7b).
  * ⚠ 답은 MCP 의 CallToolResult 그대로다. 호스트가 화면에 그대로 돌려준다.
@@ -22,6 +23,7 @@ const Body = Schema.Struct({
     sessionId: Schema.optionalKey(Schema.String),
     locale: Schema.optionalKey(Schema.String),
     userAgent: Schema.optionalKey(Schema.String),
+    timeZone: Schema.optionalKey(Schema.String),
     stream: Schema.optionalKey(Schema.Boolean),
 });
 
@@ -30,6 +32,7 @@ const callOf = (body: typeof Body.Type, signal: AbortSignal): WidgetCall => ({
     ...(body.sessionId === undefined ? {} : { sessionId: body.sessionId }),
     ...(body.locale === undefined ? {} : { locale: body.locale.slice(0, 35) }),
     ...(body.userAgent === undefined ? {} : { userAgent: body.userAgent.slice(0, 200) }),
+    ...(body.timeZone === undefined ? {} : { timeZone: body.timeZone.slice(0, 64) }),
 });
 
 export const POST = asPerson(async (request, { params }: { params: Promise<{ id: string }> }, kernel): Promise<Response> =>

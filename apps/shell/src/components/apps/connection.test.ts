@@ -35,6 +35,19 @@ describe("앱의 연결 상태", () =>
         expect(returnPath("/apps", "?app-connect=sample-todo:denied&tab=1")).toBe("/apps?tab=1");
         expect(returnPath("/sessions/abc", "?app-connect=sample-todo:connected")).toBe("/sessions/abc");
     });
+
+    it("연결됨이면 앱의 openai/profile 이 알려 준 계정의 이름을 한 줄로 세우고, 연결되지 않았으면 계정을 세우지 않는다", () =>
+    {
+        expect(connectionCopy({ state: "connected", protected: true, account: { label: "김하나" } })).toMatchObject({ badge: "연결됨", note: "김하나 계정" });
+        expect(connectionCopy({ state: "not-connected", protected: true, account: { label: "김하나" } })).not.toHaveProperty("note");
+    });
+
+    it("맺고 끊을 수 없는 사람에게는 상태만 세우고 단추를 두지 않는다", () =>
+    {
+        expect(connectionCopy({ state: "connected", protected: true, manageable: false })).toEqual({ badge: "연결됨", tone: "secondary" });
+        expect(connectionCopy({ state: "not-connected", protected: true, manageable: false })).toEqual({ badge: "연결 안 됨", tone: "outline" });
+        expect(connectionCopy({ state: "not-connected", protected: true }, "forbidden")).toMatchObject({ note: "이 연결은 맺을 수 없어요." });
+    });
 });
 
 describe("키를 받는 앱(7c-1)", () =>

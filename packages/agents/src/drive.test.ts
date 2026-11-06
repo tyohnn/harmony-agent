@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { canRead, canWrite, DRIVE_FILE_LIMIT, fitsDrive, readableSpaces, validDrivePath, type Roster, type SpaceScope } from "./drive";
+import { bodyMediaType, bodySize, canRead, canWrite, DRIVE_FILE_LIMIT, fitsDrive, readableSpaces, sameBody, validDrivePath, type DriveBody, type Roster, type SpaceScope } from "./drive";
 import type { Actor, Team } from "./team";
 import { canSeeChannel } from "./visibility";
 
@@ -45,6 +45,7 @@ const roster: Roster = {
 const org: SpaceScope = { kind: "org" };
 const marketingSpace: SpaceScope = { kind: "team", teamId: "marketing" };
 const researchSpace: SpaceScope = { kind: "team", teamId: "research" };
+const designSpace: SpaceScope = { kind: "team", teamId: "design" };
 const campaignSpace: SpaceScope = { kind: "project", projectId: "campaign" };
 const legacySpace: SpaceScope = { kind: "project", projectId: "legacy" };
 
@@ -88,12 +89,17 @@ describe("드라이브 공간의 판정", () =>
         expect(canRead(roster, agent("조사"), marketingSpace)).toBe(false);
     });
 
-    it("팀 공간에는 팀의 사람과 팀장 에이전트가 쓰고, 다른 에이전트 팀원은 읽기만 한다. 지침과 틀은 팀 전체가 일하는 방식을 바꾼다", () =>
+    it("팀원 에이전트는 자기 팀 공간에 새 판을 쓴다. 팀의 사람과 팀장 에이전트도 쓴다", () =>
     {
         expect(canWrite(roster, user("민지"), marketingSpace)).toBe(true);
         expect(canWrite(roster, agent("마케팅팀장"), marketingSpace)).toBe(true);
-        expect(canWrite(roster, agent("카피"), marketingSpace)).toBe(false);
-        expect(canWrite(roster, agent("조사"), researchSpace)).toBe(false);
+        expect(canWrite(roster, agent("카피"), marketingSpace)).toBe(true);
+    });
+
+    it("에이전트는 다른 팀의 공간에는 쓰지 못한다", () =>
+    {
+        expect(canWrite(roster, agent("카피"), designSpace)).toBe(false);
+        expect(canWrite(roster, agent("조사"), marketingSpace)).toBe(false);
     });
 
     it("프로젝트 공간은 참여한 모든 팀의 팀원이 읽고 쓴다. 연 팀만의 것이 아니다", () =>
@@ -179,7 +185,7 @@ describe("읽을 수 있는 공간", () =>
     {
         expect(readableSpaces(roster, agent("카피"))).toEqual([
             { scope: org, writable: false },
-            { scope: marketingSpace, writable: false },
+            { scope: marketingSpace, writable: true },
             { scope: campaignSpace, writable: true },
         ]);
         expect(readableSpaces(roster, agent("마케팅팀장")).map((space) => space.writable)).toEqual([false, true, true]);
@@ -202,9 +208,30 @@ describe("드라이브 파일", () =>
         expect(validDrivePath("a//b.md")).toBe(false);
     });
 
-    it("파일 하나는 1MB 까지다. v0 은 내용을 표에 그대로 둔다", () =>
+    it("파일 하나는 4MB 까지다. 바이트는 바이트 저장소에 두고, 창의 서버 함수가 받는 본문(4.5MB) 안에 든다", () =>
     {
         expect(fitsDrive("가".repeat(Math.floor(DRIVE_FILE_LIMIT / 3)))).toBe(true);
         expect(fitsDrive("가".repeat(Math.floor(DRIVE_FILE_LIMIT / 3) + 1))).toBe(false);
+    });
+});
+
+describe("판의 몸", () =>
+{
+    const stored = (sha256: string, mediaType: string = "text/markdown"): DriveBody => ({ kind: "stored", blob: { key: "k", size: 3, sha256, mediaType } });
+
+    it("옮긴 몸은 바이트의 자리에서, 옮기기 전의 몸은 글에서 크기와 형식을 읽는다", () =>
+    {
+        expect(bodySize(stored("a"))).toBe(3);
+        expect(bodySize({ kind: "inline", text: "가" })).toBe(3);
+        expect(bodyMediaType(stored("a", "image/png"), "a.md")).toBe("image/png");
+        expect(bodyMediaType({ kind: "inline", text: "가" }, "a.csv")).toBe("text/csv");
+    });
+
+    it("같은 몸은 해시와 형식이 같은 것이고, 열쇠가 달라도 같다. 옮긴 몸과 옮기기 전의 몸은 같다고 하지 않는다", () =>
+    {
+        expect(sameBody(stored("a"), { kind: "stored", blob: { key: "다른 열쇠", size: 3, sha256: "a", mediaType: "text/markdown" } })).toBe(true);
+        expect(sameBody(stored("a"), stored("a", "text/plain"))).toBe(false);
+        expect(sameBody(stored("a"), { kind: "inline", text: "a" })).toBe(false);
+        expect(sameBody({ kind: "inline", text: "a" }, { kind: "inline", text: "a" })).toBe(true);
     });
 });

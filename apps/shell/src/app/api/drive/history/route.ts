@@ -9,7 +9,8 @@ import { actorNames } from "../../_lib/people";
 import { asPerson } from "../../_lib/kernel";
 
 /**
- * 파일 하나의 내력(`?space=&path=`). 판마다 번호 · 동작 · 쓴 이 · 시각 · 그 판의 내용을 준다. 새 판이 맨 앞이다.
+ * 파일 하나의 내력(`?space=&path=`). 판마다 번호 · 동작 · 쓴 이 · 시각 · 크기 · 형식을 준다. 새 판이 맨 앞이다. 그 판의 내용은
+ * `/api/drive/file?…&version=` 으로 따로 읽는다(바이트는 바이트 저장소에 있어 판마다 한 번씩 받는다).
  *
  * ⚠ 판은 덧붙이기만 하므로 지운 판도 서고, 쓴 배포가 사라졌어도 판은 남는다.
  */
@@ -37,7 +38,8 @@ export const GET = asPerson(async (request, _context: unknown, kernel): Promise<
         : Response.json([...versions].sort((left, right) => right.version - left.version).map((version) => ({
             version: version.version,
             operation: version.operation,
-            content: version.content,
+            size: version.size,
+            mediaType: version.mediaType,
             createdAt: version.createdAt,
             by: authorLabel(version.author, names),
         })));

@@ -27,8 +27,8 @@ test.describe("프로젝트 채널", () =>
         const thread = page.getByRole("region", { name: "스레드" });
 
         await expect(message).toBeVisible();
-        await expect(thread.getByRole("button", { name: /코디네이터/ })).toBeVisible();
-        await expect(message.getByRole("button", { name: "스레드 보기" })).toContainText("코디네이터 답하는 중");
+        await expect(thread.getByRole("button", { name: /진행 담당/ })).toBeVisible();
+        await expect(message.getByRole("button", { name: "스레드 보기" })).toContainText("진행 담당 답하는 중");
 
         await thread.getByRole("button", { name: "허용", exact: true }).click();
         await expect(thread.getByText("의 오타를 고쳤습니다", { exact: false })).toBeVisible();

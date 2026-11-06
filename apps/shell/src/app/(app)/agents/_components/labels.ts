@@ -1,7 +1,6 @@
 import { upcomingRuns, type AgentConfig, type RunTrigger, type Schedule } from "@os-playground/agents";
 import { EFFORTS } from "@os-playground/session";
 
-import { roleDayLabel } from "@/lib/channel";
 import { ago } from "@/lib/format";
 
 /**
@@ -28,17 +27,11 @@ export const since = (iso: string, now: number): string =>
 const TRIGGERS: Readonly<Record<RunTrigger, string>> = { schedule: "일정", webhook: "웹훅", manual: "수동" };
 
 /**
- * 채널의 하루 끝 정리가 코디네이터의 채널 세션을 깨운 실행의 사건 번호(`channel/<채널>/daily/<날짜>`). 채널의 열쇠가 `team:` · `project:` 로
- * 시작해 채널의 종류를 함께 읽는다.
- */
-const CHANNEL_DAY = /^channel\/(team|project):[^/]+\/daily\//;
-
-/**
- * 실행을 깨운 것. 「일정」 · 「웹훅」 · 「수동」, 앱 이벤트가 깨웠으면 「앱 이벤트 · 할 일 카드 · card.added」, 앱이 청한 깨우기면
- * 「앱이 청한 깨우기 · 할 일 카드」, 채널의 하루 끝 정리가 코디네이터의 채널 세션을 깨웠으면 채널 머리의 단추와 같은 「팀장의 하루」
- * (프로젝트 채널은 「진행 담당의 하루」)다.
+ * 실행을 깨운 것. 「일정」 · 「웹훅」 · 「수동」, 앱 이벤트가 깨웠으면 「앱 이벤트 · 할 일 카드」, 앱이 청한 깨우기면
+ * 「앱이 청한 깨우기 · 할 일 카드」다. 사건의 이름(`card.added`)은 사람이 읽을 말이 아니라 배지에 세우지 않는다.
  *
- * ⚠ 스레드가 끝날 때마다 코디네이터를 깨우던 길(`channel/<채널>/thread/…`)은 10c-4 에서 걷었다. 그 옛 실행은 웹훅으로 읽는다.
+ * ⚠ 코디네이터의 채널 세션은 실행으로 깨우지 않는다(10c-5). 스레드가 끝났다는 알림이 그 세션에 곧바로 가고, 하루 끝 정리(`channel/<채널>/daily/…`)와
+ *    스레드마다 깨우던 길(`channel/<채널>/thread/…`)은 걷었다. 그 옛 실행은 웹훅으로 읽는다.
  */
 export const triggerLabel = (
     trigger: RunTrigger,
@@ -46,14 +39,12 @@ export const triggerLabel = (
     eventId?: string,
 ): string =>
 {
-    const day = eventId === undefined ? undefined : CHANNEL_DAY.exec(eventId)?.[1];
-
     switch (source?.type)
     {
         case undefined:
-            return day === "team" || day === "project" ? roleDayLabel(day) : TRIGGERS[trigger];
+            return TRIGGERS[trigger];
         case "app_event":
-            return `앱 이벤트 · ${source.appName} · ${source.event}`;
+            return `앱 이벤트 · ${source.appName}`;
         case "app_schedule":
             return `앱이 청한 깨우기 · ${source.appName}`;
     }

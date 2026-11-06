@@ -236,6 +236,8 @@ export interface AppTokens
     /** 접근 토큰이 끝나는 때(ISO). 인가 서버가 `expires_in` 을 주지 않으면 없다 */
     readonly expiresAt?: string;
     readonly scope?: string;
+    /** `openid` 를 청했으면 인가 서버가 함께 준 ID 토큰. 사용자 번호(`sub`)만 읽고 금고에는 두지 않는다(`oauth-identity.ts`) */
+    readonly idToken?: string;
 }
 
 const TokenDocument = Schema.Struct({
@@ -244,6 +246,7 @@ const TokenDocument = Schema.Struct({
     expires_in: Schema.optionalKey(Schema.Number),
     refresh_token: Schema.optionalKey(Schema.String),
     scope: Schema.optionalKey(Schema.String),
+    id_token: Schema.optionalKey(Schema.String),
 });
 
 /**
@@ -279,6 +282,7 @@ export const readTokens = (body: unknown, now: Date, previous: { readonly refres
             ...(refreshToken === undefined ? {} : { refreshToken }),
             ...(expiresAt === undefined ? {} : { expiresAt }),
             ...(scope === undefined ? {} : { scope }),
+            ...(document.id_token === undefined || document.id_token === "" ? {} : { idToken: document.id_token }),
         },
     };
 };

@@ -89,11 +89,12 @@ test.describe("앱에게 더 주기", () =>
 
         const memory = (await (await request.get(`/api/instances/${deployment.id}/memory`)).json()) as { readonly memories: ReadonlyArray<{ readonly path: string; readonly content: string }>; readonly versions: ReadonlyArray<{ readonly path: string; readonly actor: string }> };
 
-        // ⚠ 기억은 범위(12b)를 든다. 사람이 「지금 실행」으로 연 세션은 그 사람의 DM 이라 그 사람의 범위에 적는다
-        expect(memory.memories).toContainEqual({ scope: expect.stringMatching(/^person:/), path: "apps/sample-todo/preferences.md", content: "# 취향\n\n카드는 아침에 정리해요.\n", updatedAt: expect.any(String) });
+        // ⚠ 기억은 범위(12b)를 든다. 「지금 실행」으로 연 세션은 배포의 실행이라(2026-11-06) 조직 공개 범위에 적는다
+        expect(memory.memories).toContainEqual({ scope: "org", path: "apps/sample-todo/preferences.md", content: "# 취향\n\n카드는 아침에 정리해요.\n", updatedAt: expect.any(String) });
         expect(memory.versions).toContainEqual(expect.objectContaining({ path: "apps/sample-todo/preferences.md", actor: "app:sample-todo" }));
 
-        // 4. 드라이브: 배포가 초대받은 프로젝트 공간에 카드 목록을 쓰고, 판의 쓴 이는 앱이다
+        // 4. 드라이브: 배포가 초대받은 프로젝트 공간에 카드 목록을 쓰고, 판의 쓴 이는 앱이다. 「지금 실행」은 배포의 실행이라 조직의 누구나 보는
+        //    대화로 셈한다(2026-11-06)
         await view.getByRole("button", { name: "드라이브에 저장" }).click();
         await expect(view.getByRole("status")).toHaveText(`「장보기 ${stamp}」에 카드 목록을 저장했어요.`);
 

@@ -27,7 +27,11 @@ export interface DeveloperRecords
     readonly usage: { readonly tools: ReadonlyArray<ToolUsage>; readonly api: ReadonlyArray<ApiUsage> };
 }
 
-const digestFor = (tenantId: string, appId: string, env: NodeJS.ProcessEnv): ((kind: NamedKind, id: string) => string) =>
+/**
+ * 앱 하나에서만 이어지는 가명의 다이제스트. 개발자 기록의 가명과 화면이 부른 도구의 힌트(`openai/subject` · `openai/organization` ·
+ * `openai/session`)가 같은 비밀 · 같은 방식으로 짓는다. 앱이 다르면 같은 사람도 다른 값이다.
+ */
+export const pseudonymDigest = (tenantId: string, appId: string, env: NodeJS.ProcessEnv = process.env): ((kind: NamedKind | "organization" | "session", id: string) => string) =>
 {
     const secret = env.KERNEL_PSEUDONYM_SECRET ?? env.KERNEL_APP_SECRET ?? "";
 
@@ -68,7 +72,7 @@ export const developerRecords = async (appId: string, options: { readonly pseudo
     const app = await withGrants(installed, config);
     const pseudonymize = options.pseudonymize ?? true;
     const [names, members, sessions, calls] = await Promise.all([namesOf(config), config.store.listMembers(config.tenantId), allSessions(config), config.store.listAppCalls(config.tenantId, { appId })]);
-    const table = pseudonymTable(names, digestFor(config.tenantId, appId, env));
+    const table = pseudonymTable(names, pseudonymDigest(config.tenantId, appId, env));
     const owner = members.find((member) => member.role === "owner")?.userId;
     const facts: Array<ToolCallFact> = [];
     const records: Array<DeveloperSession> = [];

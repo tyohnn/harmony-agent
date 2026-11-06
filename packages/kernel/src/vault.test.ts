@@ -34,7 +34,10 @@ describe("금고의 봉인", () =>
     {
         const sealed = seal(KEY, "비밀", "t/a/tokens");
         const [version, id, iv, body] = sealed.split(".");
-        const flipped = `${version}.${id}.${iv}.${(body ?? "").slice(0, -2)}${(body ?? "").endsWith("AA") ? "AB" : "AA"}`;
+        // ⚠ 글자를 바꾸면 base64url 의 끝 글자에 쓰이지 않는 비트만 바뀌어 같은 바이트로 풀릴 때가 있다. 풀어 낸 바이트 하나를 뒤집는다
+        const bytes = Buffer.from(body ?? "", "base64url");
+        bytes[0] = (bytes[0] ?? 0) ^ 0x01;
+        const flipped = `${version}.${id}.${iv}.${bytes.toString("base64url")}`;
 
         expect(unseal([OTHER], sealed, "t/a/tokens")).toBeUndefined();
         expect(unseal([KEY], sealed, "t/b/tokens")).toBeUndefined();

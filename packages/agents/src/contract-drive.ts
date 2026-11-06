@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 
-import type { FileAuthor } from "./drive";
+import type { DriveBody, FileAuthor } from "./drive";
+import { driveObjectKey, type DriveBlob } from "./drive-bytes";
 import type { Store } from "./store";
 
 /**
@@ -8,6 +9,7 @@ import type { Store } from "./store";
  *
  * ⚠ 장부는 공간이 그 테넌트의 것인지와 판이 차례대로 쌓이는지만 지킨다. 누가 어느 공간을 읽고 쓰는지는 도메인의
  *    `canRead` · `canWrite` 가 판정하고, 커널의 드라이브 API 가 그 판정을 지난 것만 장부에 적는다.
+ * ⚠ 장부는 바이트를 들지 않고 바이트의 자리(`DriveBlob`)만 든다. 여기서는 자리를 지어 넘기고, 해시는 글을 16진수로 늘인 흉내다.
  */
 const id = (): string => crypto.randomUUID();
 
@@ -16,6 +18,20 @@ const at = (minute: number): string => `2026-11-05T02:${String(minute).padStart(
 const session: FileAuthor = { type: "session_actor", sessionId: "00000000-0000-4000-8000-0000000000f1", instanceId: "00000000-0000-4000-8000-0000000000f2" };
 
 const person: FileAuthor = { type: "user_actor", userId: "00000000-0000-4000-8000-0000000000f3" };
+
+/** 글 하나의 흉내 해시. 같은 글이면 같고 앞 32바이트가 다르면 다르다 */
+const fakeSha = (text: string): string => [...new TextEncoder().encode(`${text}\u0000`)].map((byte) => byte.toString(16).padStart(2, "0")).join("").padEnd(64, "0").slice(0, 64);
+
+/** 글 하나를 판 하나의 바이트 자리로. 열쇠에는 판마다 다른 번호가 들어간다 */
+const blob = (text: string, mediaType: string = "text/markdown"): DriveBlob => ({
+    key: driveObjectKey({ tenantId: "00000000-0000-4000-8000-0000000000aa", spaceId: "00000000-0000-4000-8000-0000000000bb", fileId: id(), versionId: id() }),
+    size: new TextEncoder().encode(text).length,
+    sha256: fakeSha(text),
+    mediaType,
+});
+
+/** 판의 몸이 그 글의 자리인가 */
+const holds = (body: DriveBody | null | undefined, text: string): boolean => body?.kind === "stored" && body.blob.sha256 === fakeSha(text);
 
 export const driveContract = (ready: () => Promise<Store>, a: string, b: string): void =>
 {
@@ -55,23 +71,71 @@ export const driveContract = (ready: () => Promise<Store>, a: string, b: string)
     {
         const store = await ready();
         const spaceId = await orgSpace(store, a);
-        const write = (content: string | null, author: FileAuthor, minute: number) => store.writeDriveFile(a, spaceId, { id: id(), path: "briefs/가을.md", content, author, now: at(minute) });
+        const write = (content: string | null, author: FileAuthor, minute: number) => store.writeDriveFile(a, spaceId, { id: id(), fileId: id(), path: "briefs/가을.md", blob: content === null ? null : blob(content), author, now: at(minute) });
 
-        expect(await write("초안", session, 1)).toMatchObject({ version: 1, operation: "created", content: "초안", author: session, createdAt: at(1) });
+        expect(await write("초안", session, 1)).toMatchObject({ version: 1, operation: "created", body: { kind: "stored", blob: { sha256: fakeSha("초안") } }, author: session, createdAt: at(1) });
         expect(await write("고친 안", person, 2)).toMatchObject({ version: 2, operation: "modified", author: person });
-        expect(await write(null, person, 3)).toMatchObject({ version: 3, operation: "deleted", content: null });
+        expect(await write(null, person, 3)).toMatchObject({ version: 3, operation: "deleted", body: null });
         expect(await write("다시 쓴 안", session, 4)).toMatchObject({ version: 4, operation: "created" });
         expect((await store.driveFileVersions(a, spaceId, "briefs/가을.md")).map((version) => [version.version, version.operation, version.author.type]))
             .toEqual([[1, "created", "session_actor"], [2, "modified", "user_actor"], [3, "deleted", "user_actor"], [4, "created", "session_actor"]]);
-        expect(await store.readDriveFile(a, spaceId, "briefs/가을.md")).toMatchObject({ content: "다시 쓴 안", version: 4, author: session, updatedAt: at(4) });
+        expect(await store.readDriveFile(a, spaceId, "briefs/가을.md")).toMatchObject({ version: 4, author: session, updatedAt: at(4) });
+        expect(holds((await store.readDriveFile(a, spaceId, "briefs/가을.md"))?.body, "다시 쓴 안")).toBe(true);
     });
 
-    it("바뀐 것이 없는 쓰기는 판을 쌓지 않고, 기준 판이 지금 판과 다른 쓰기는 같은 내용이어도 거절한다. 여럿이 함께 쓰는 공간에서 남의 고침을 덮지 않는다", async () =>
+    it("파일의 번호는 처음 쓸 때 받은 번호로 서고, 고치고 지우고 다시 써도 같은 경로에서는 그대로다. 다른 경로는 다른 번호다", async () =>
+    {
+        const store = await ready();
+        const spaceId = await orgSpace(store, a);
+        const first = id();
+        const write = (path: string, content: string | null, minute: number) => store.writeDriveFile(a, spaceId, { id: id(), fileId: path === "a.md" && minute === 1 ? first : id(), path, blob: content === null ? null : blob(content), author: person, now: at(minute) });
+
+        await write("a.md", "처음", 1);
+        await write("a.md", "고침", 2);
+        await write("a.md", null, 3);
+        await write("a.md", "다시", 4);
+        await write("b.md", "다른 파일", 5);
+
+        expect((await store.driveFileVersions(a, spaceId, "a.md")).map((version) => version.fileId)).toEqual([first, first, first, first]);
+        expect((await store.readDriveFile(a, spaceId, "a.md"))?.fileId).toBe(first);
+        expect((await store.listDriveFiles(a, spaceId)).map((entry) => entry.fileId === first)).toEqual([true, false]);
+    });
+
+    it("판마다 바이트의 자리(열쇠 · 크기 · 해시 · 형식)를 받은 그대로 들고, 지난 판의 자리도 내력에 그대로 남는다. 글이 아닌 파일도 같다", async () =>
+    {
+        const store = await ready();
+        const spaceId = await orgSpace(store, a);
+        const first = blob("PNG 첫 판", "image/png");
+        const second = blob("PNG 둘째 판", "image/png");
+
+        await store.writeDriveFile(a, spaceId, { id: id(), fileId: id(), path: "그림/표지.png", blob: first, author: person, now: at(1) });
+        await store.writeDriveFile(a, spaceId, { id: id(), fileId: id(), path: "그림/표지.png", blob: second, author: person, now: at(2) });
+
+        expect(await store.readDriveFile(a, spaceId, "그림/표지.png")).toMatchObject({ size: second.size, mediaType: "image/png", body: { kind: "stored", blob: second } });
+        expect((await store.driveFileVersions(a, spaceId, "그림/표지.png")).map((version) => version.body)).toEqual([{ kind: "stored", blob: first }, { kind: "stored", blob: second }]);
+        expect(await store.listDriveFiles(a, spaceId)).toEqual([{ spaceId, fileId: expect.any(String), path: "그림/표지.png", version: 2, size: second.size, mediaType: "image/png", author: person, updatedAt: at(2) }]);
+    });
+
+    it("새로 쓴 판은 옮길 것이 없다. 옮기기 전의 판의 목록은 비어 있고, 옮긴 판이나 없는 판이나 다른 테넌트의 판을 옮기라 해도 바꾸지 않는다", async () =>
+    {
+        const store = await ready();
+        const spaceId = await orgSpace(store, a);
+        const written = await store.writeDriveFile(a, spaceId, { id: id(), fileId: id(), path: "a.md", blob: blob("판"), author: person, now: at(1) });
+        const versionId = typeof written === "object" ? written.id : "";
+
+        expect(await store.listInlineDriveVersions(a, 10)).toEqual([]);
+        expect(await store.moveDriveVersion(a, spaceId, versionId, blob("다른 판"))).toBe(false);
+        expect(await store.moveDriveVersion(a, spaceId, id(), blob("없는 판"))).toBe(false);
+        expect(await store.moveDriveVersion(b, spaceId, versionId, blob("남의 판"))).toBe(false);
+        expect(holds((await store.readDriveFile(a, spaceId, "a.md"))?.body, "판")).toBe(true);
+    });
+
+    it("바뀐 것이 없는 쓰기(같은 해시와 형식, 열쇠는 달라도)는 판을 쌓지 않고, 기준 판이 지금 판과 다른 쓰기는 같은 내용이어도 거절한다. 여럿이 함께 쓰는 공간에서 남의 고침을 덮지 않는다", async () =>
     {
         const store = await ready();
         const spaceId = await orgSpace(store, a);
         const write = (content: string | null, baseVersion?: number) =>
-            store.writeDriveFile(a, spaceId, { id: id(), path: "guide.md", content, author: person, now: at(5), ...(baseVersion === undefined ? {} : { baseVersion }) });
+            store.writeDriveFile(a, spaceId, { id: id(), fileId: id(), path: "guide.md", blob: content === null ? null : blob(content), author: person, now: at(5), ...(baseVersion === undefined ? {} : { baseVersion }) });
 
         expect(await write(null)).toBe("unchanged");
         expect(await write("지침", 0)).toMatchObject({ version: 1 });
@@ -80,13 +144,14 @@ export const driveContract = (ready: () => Promise<Store>, a: string, b: string)
         expect(await write("고친 지침", 0)).toBe("conflict");
         expect(await write("고친 지침", 1)).toMatchObject({ version: 2 });
         expect((await store.driveFileVersions(a, spaceId, "guide.md")).length).toBe(2);
+        expect(await store.writeDriveFile(a, spaceId, { id: id(), fileId: id(), path: "guide.md", blob: blob("고친 지침", "text/plain"), author: person, now: at(6) })).toMatchObject({ version: 3, operation: "modified" });
     });
 
-    it("공간의 목록은 경로 차례이고 내용 없이 판 번호 · 바이트 수 · 마지막에 쓴 이를 주며, 지운 파일은 목록에서 빠진다", async () =>
+    it("공간의 목록은 경로 차례이고 내용 없이 판 번호 · 바이트 수 · 형식 · 마지막에 쓴 이를 주며, 지운 파일은 목록에서 빠진다", async () =>
     {
         const store = await ready();
         const spaceId = await orgSpace(store, a);
-        const write = (path: string, content: string | null, minute: number) => store.writeDriveFile(a, spaceId, { id: id(), path, content, author: person, now: at(minute) });
+        const write = (path: string, content: string | null, minute: number) => store.writeDriveFile(a, spaceId, { id: id(), fileId: id(), path, blob: content === null ? null : blob(content), author: person, now: at(minute) });
 
         await write("b.md", "둘", 1);
         await write("a/c.md", "셋", 2);
@@ -95,8 +160,8 @@ export const driveContract = (ready: () => Promise<Store>, a: string, b: string)
         await write("gone.md", null, 5);
 
         expect(await store.listDriveFiles(a, spaceId)).toEqual([
-            { spaceId, path: "a/c.md", version: 2, size: 10, author: person, updatedAt: at(3) },
-            { spaceId, path: "b.md", version: 1, size: 3, author: person, updatedAt: at(1) },
+            { spaceId, fileId: expect.any(String), path: "a/c.md", version: 2, size: 10, mediaType: "text/markdown", author: person, updatedAt: at(3) },
+            { spaceId, fileId: expect.any(String), path: "b.md", version: 1, size: 3, mediaType: "text/markdown", author: person, updatedAt: at(1) },
         ]);
     });
 
@@ -107,13 +172,13 @@ export const driveContract = (ready: () => Promise<Store>, a: string, b: string)
         const mine = await orgSpace(store, a);
         const other = (await store.ensureSpace(a, { id: id(), scope: { kind: "team", teamId: team.id }, createdAt: at(0) }))?.id ?? "";
 
-        await store.writeDriveFile(a, mine, { id: id(), path: "a.md", content: "공용", author: person, now: at(1) });
+        await store.writeDriveFile(a, mine, { id: id(), fileId: id(), path: "a.md", blob: blob("공용"), author: person, now: at(1) });
 
         expect(await store.listDriveFiles(a, other)).toEqual([]);
         expect(await store.readDriveFile(a, other, "a.md")).toBeUndefined();
         expect(await store.listDriveFiles(b, mine)).toEqual([]);
         expect(await store.readDriveFile(b, mine, "a.md")).toBeUndefined();
         expect(await store.driveFileVersions(b, mine, "a.md")).toEqual([]);
-        expect(await store.writeDriveFile(b, mine, { id: id(), path: "a.md", content: "덮어쓰기", author: person, now: at(2) })).toBeUndefined();
+        expect(await store.writeDriveFile(b, mine, { id: id(), fileId: id(), path: "a.md", blob: blob("덮어쓰기"), author: person, now: at(2) })).toBeUndefined();
     });
 };

@@ -62,11 +62,13 @@ const threadSession = async (scope: ChannelScope, instanceId: string): Promise<{
 };
 
 /** 코디네이터의 채널 세션 하나를 장부에 바로 적는다. 머리에 그 채널과 날짜를 적는다 */
-const daySession = async (instanceId: string, key: string): Promise<string> =>
+/** 코디네이터의 채널 세션(10c-5). `threadId` 를 주면 지금 차례가 사람이 그 스레드에서 남긴 말로 열렸다 */
+const channelSessionOf = async (instanceId: string, key: string, threadId?: string): Promise<string> =>
 {
     const sessionId = randomUUID();
 
-    await config.store.createSession({ id: sessionId, tenantId: config.tenantId, header: { kind: "header", version: 1, prompt: "근거 자료가 필요해요", model: "m", recordedAt: "2026-11-05T05:10:00.000Z", sdkVersion: "0", channel: { key, day: "2026-11-05" } }, createdAt: "2026-11-05T05:10:00.000Z", instanceId });
+    await config.store.createSession({ id: sessionId, tenantId: config.tenantId, header: { kind: "header", version: 1, prompt: "근거 자료가 필요해요", model: "m", recordedAt: "2026-11-05T05:10:00.000Z", sdkVersion: "0", channel: { key } }, createdAt: "2026-11-05T05:10:00.000Z", instanceId });
+    await config.store.appendEvent(sessionId, { kind: "event", at: 0, event: { kind: "user.said", text: "근거 자료가 필요해요", ...(threadId === undefined ? {} : { inbound: { threadId, person: { userId: "u1", name: "민지" } } }) } }, "2026-11-05T05:10:00.000Z");
 
     return sessionId;
 };
@@ -124,18 +126,30 @@ describe("받은편지함 보고(코디네이터)", () =>
         });
     });
 
-    it("코디네이터의 채널 세션에서 보고하면 그 채널만 싣고 스레드는 싣지 않는다. 다른 채널의 채널 세션이면 그 채널의 코디네이터가 아니라 거절한다", async () =>
+    it("코디네이터의 채널 세션에서 보고하면 그 채널을 싣고, 지금 차례가 사람이 스레드에서 남긴 말로 열렸으면 그 스레드도 싣는다. 알림으로 깨운 차례면 스레드는 싣지 않는다", async () =>
     {
         const project = channelOf(scopes.project);
-        const sales = channelOf(scopes.sales);
         const key = `project:${project.kind === "project" ? project.projectId : ""}`;
-        const day = await daySession(cast.lead, key);
-        const elsewhere = await daySession(cast.lead, `team:${sales.kind === "team" ? sales.teamId : ""}`);
+        const woken = await channelSessionOf(cast.lead, key);
+        const asked = await channelSessionOf(cast.lead, key, "m-asked");
 
-        await report({ title: "오늘 일지를 정리했어요" }, { sessionId: day, instanceId: cast.lead });
-        expect(await latest()).toMatchObject({ source: { sessionId: day, channel: project } });
+        await report({ title: "끝난 스레드를 정리했어요" }, { sessionId: woken, instanceId: cast.lead });
+        expect(await latest()).toMatchObject({ source: { sessionId: woken, channel: project } });
         expect(await latest()).not.toHaveProperty("source.threadId");
-        expect(await report({ title: "영업 채널의 하루" }, { sessionId: elsewhere, instanceId: cast.lead })).toEqual({ ok: false, message: expect.stringContaining("영업팀장") });
+        await report({ title: "이번 주 할 일이에요" }, { sessionId: asked, instanceId: cast.lead });
+        expect(await latest()).toMatchObject({ source: { sessionId: asked, channel: project, threadId: "m-asked" } });
+    });
+
+    it("다른 채널의 채널 세션이면 그 채널의 코디네이터가 아니라 거절한다. 하루치 채널 세션(10c-4)도 머리의 채널로 판정한다", async () =>
+    {
+        const sales = channelOf(scopes.sales);
+        const elsewhere = await channelSessionOf(cast.lead, `team:${sales.kind === "team" ? sales.teamId : ""}`);
+        const day = randomUUID();
+
+        await config.store.createSession({ id: day, tenantId: config.tenantId, header: { kind: "header", version: 1, prompt: "근거 자료가 필요해요", model: "m", recordedAt: "2026-11-05T05:10:00.000Z", sdkVersion: "0", channel: { key: `team:${sales.kind === "team" ? sales.teamId : ""}`, day: "2026-11-05" } }, createdAt: "2026-11-05T05:10:00.000Z", instanceId: cast.lead });
+
+        expect(await report({ title: "영업 채널의 일" }, { sessionId: elsewhere, instanceId: cast.lead })).toEqual({ ok: false, message: expect.stringContaining("영업팀장") });
+        expect(await report({ title: "영업 채널의 하루" }, { sessionId: day, instanceId: cast.lead })).toEqual({ ok: false, message: expect.stringContaining("영업팀장") });
     });
 
     it("채널에 서지 않은 세션(사람이 연 세션)의 코디네이터도 보고하고, 그 보고에는 채널 · 스레드가 없다", async () =>
@@ -159,8 +173,8 @@ describe("받은편지함 보고(코디네이터)", () =>
     {
         const before = (await listInbox(config)).length;
 
-        expect(await report({ title: "몰래 보고" }, { sessionId: await sessionInLedger(config, cast.outsider), instanceId: cast.outsider })).toEqual({ ok: false, message: expect.stringContaining("코디네이터만") });
-        expect(await report({ title: "팀원의 보고" }, { sessionId: (await threadSession(channelOf(scopes.team), cast.copy)).sessionId, instanceId: cast.copy })).toEqual({ ok: false, message: expect.stringContaining("팀장") });
+        expect(await report({ title: "몰래 보고" }, { sessionId: await sessionInLedger(config, cast.outsider), instanceId: cast.outsider })).toEqual({ ok: false, message: "받은편지함 보고는 팀장이나 진행 담당만 할 수 있어요. 결과는 스레드에 답해 주세요." });
+        expect(await report({ title: "팀원의 보고" }, { sessionId: (await threadSession(channelOf(scopes.team), cast.copy)).sessionId, instanceId: cast.copy })).toEqual({ ok: false, message: expect.stringMatching(/^이 채널의 팀장은 .+ 님이에요\. 결과는 스레드에 답하고, 사람이 알아야 할 것은 coordinator_send 로 팀장에게 전해 주세요\.$/) });
         expect(await listInbox(config)).toHaveLength(before);
     });
 

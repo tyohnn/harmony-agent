@@ -1,5 +1,5 @@
 import type { ChannelScope, SpaceScope } from "@os-playground/agents";
-import { Blocks, Bot, Code, Cpu, Folder, LayoutDashboard, LayoutGrid, Layers, MessageSquare, Plus, Rocket, Users } from "@os-playground/ui/icons";
+import { Blocks, Bot, Code, Cpu, Folder, LayoutDashboard, LayoutGrid, Layers, Link, MessageSquare, Plus, Rocket, Users } from "@os-playground/ui/icons";
 
 import { spaceParam } from "./drive";
 
@@ -37,6 +37,20 @@ export const paths = {
     meApi: (): string => "/api/me",
     /** 조직 바꾸기 */
     meOrgApi: (): string => "/api/me/org",
+    /** 지금 조직의 구성원과 초대(12c) */
+    members: (): string => "/members",
+    /** 초대 링크를 연 자리. 셸 밖이고 로그인하지 않아도 열린다 */
+    invite: (token: string): string => `/invite/${enc(token)}`,
+    /** 조직 만들기 */
+    orgsApi: (): string => "/api/orgs",
+    orgMembersApi: (): string => "/api/org/members",
+    orgMemberApi: (userId: string): string => `/api/org/members/${enc(userId)}`,
+    orgInvitationsApi: (): string => "/api/org/invitations",
+    orgInvitationApi: (id: string): string => `/api/org/invitations/${enc(id)}`,
+    /** 초대 링크의 미리 보기 · 받기 · 링크에서 계정 만들기 */
+    invitationApi: (token: string): string => `/api/invitations/${enc(token)}`,
+    invitationAcceptApi: (token: string): string => `/api/invitations/${enc(token)}/accept`,
+    invitationAccountApi: (token: string): string => `/api/invitations/${enc(token)}/account`,
     sessions: (): string => "/sessions",
     session: (id: string): string => `/sessions/${enc(id)}`,
     projects: (): string => "/projects",
@@ -66,14 +80,12 @@ export const paths = {
     store: (tab?: "connectors" | "apps"): string => (tab === undefined ? "/apps/store" : `/apps/store?tab=${tab}`),
     /** 스토어의 커넥터 하나 */
     storeConnector: (slug: string): string => `/apps/store/connectors/${enc(slug)}`,
-    /** 개발자: 프로필 · 내 커넥터 · 내 앱 */
     /** 스토어의 앱 하나 */
     storeApp: (slug: string): string => `/apps/store/${enc(slug)}`,
     /** 딥링크 「앱 열기」(ChatGPT 의 `?open_in_app`). 설치했으면 새 세션으로, 아니면 스토어로 간다 */
     openApp: (appId: string, prompt?: string): string => `/apps/open/${enc(appId)}${prompt === undefined ? "" : `?prompt=${enc(prompt)}`}`,
-    /** 판 하나를 내는 화면 */
-    /** 제출 하나(개발자와 심사자가 함께 본다) */
-    /** 심사 대기열 */
+    /** 앱 › 내 연결. 사람이 자기 이름으로 맺은 앱의 연결 */
+    myConnections: (): string => "/apps/connections",
     /** 조직의 받은편지함(앱의 알림 · 에이전트의 보고). 메뉴에는 아직 자리가 없다 */
     inbox: (): string => "/inbox",
     /** 조직 드라이브의 공용 공간 */
@@ -171,7 +183,11 @@ export const paths = {
     inboxApi: (): string => "/api/inbox",
     notificationApi: (id: string): string => `/api/inbox/${enc(id)}`,
     /** 앱의 OAuth 연결: 상태 읽기(`GET`) · 연결하기(`POST`, 인가 주소를 돌려준다) · 연결 끊기(`DELETE`) */
-    appConnectionApi: (appId: string): string => `/api/apps/${enc(appId)}/oauth`,
+    appConnectionApi: (appId: string, holder?: string): string => `/api/apps/${enc(appId)}/oauth${holder === undefined ? "" : `?holder=${enc(holder)}`}`,
+    /** 연결을 모아 본다. `me` 는 부른 사람, `team:<번호>` · `project:<번호>` 는 그 채널의 차례가 쓰는 연결이다 */
+    connectionsApi: (target: string): string => `/api/connections?for=${enc(target)}`,
+    /** 대화 안의 앱 화면이 보일 연결(그 세션의 차례가 싣는 연결과 맺는 자리) */
+    sessionConnectionApi: (appId: string, sessionId: string): string => `/api/apps/${enc(appId)}/oauth?session=${enc(sessionId)}`,
     /** 화면이 세션에 하는 일(말 보내기 · 문맥 붙이기 · 화면 상태) */
     widgetApi: (sessionId: string, toolUseId: string): string => `/api/sessions/${enc(sessionId)}/widgets/${enc(toolUseId)}`,
     /** 화면이 묻는 앱 서버의 목록(`tools` · `resources` · `templates`) */
@@ -194,13 +210,21 @@ export const paths = {
     /** 공간 하나의 지금 파일 */
     driveApi: (space: SpaceScope): string => `/api/drive?space=${enc(spaceParam(space))}`,
     /** 파일 하나를 읽는 주소(경로를 주면)와 새 판을 쓰는 주소(주지 않으면) */
-    driveFileApi: (space: SpaceScope, path?: string): string => `/api/drive/file?space=${enc(spaceParam(space))}${path === undefined ? "" : `&path=${enc(path)}`}`,
+    driveFileApi: (space: SpaceScope, path?: string, version?: number): string =>
+        `/api/drive/file?space=${enc(spaceParam(space))}${path === undefined ? "" : `&path=${enc(path)}`}${version === undefined ? "" : `&version=${version}`}`,
     driveHistoryApi: (space: SpaceScope, path: string): string => `/api/drive/history?space=${enc(spaceParam(space))}&path=${enc(path)}`,
+    /** 파일의 바이트. 받기(`GET`, 판을 주면 그 판)와 올리기(`POST`, 기준 판과 함께) */
+    driveRawApi: (space: SpaceScope, path: string, version?: number, baseVersion?: number): string =>
+        `/api/drive/raw?space=${enc(spaceParam(space))}&path=${enc(path)}${version === undefined ? "" : `&version=${version}`}${baseVersion === undefined ? "" : `&baseVersion=${baseVersion}`}`,
+    /** 파일 하나의 공유. 공유 화면 · 공유하기(`PUT`) · 거두기(`DELETE`, 공유의 번호를 주면) */
+    driveSharesApi: (space: SpaceScope, path: string, share?: string): string =>
+        `/api/drive/shares?space=${enc(spaceParam(space))}&path=${enc(path)}${share === undefined ? "" : `&share=${enc(share)}`}`,
     /** 채널 하나의 본문과 스레드, 본문에 말 남기기 */
     channelApi: (kind: "team" | "project", id: string): string => `/api/channels/${kind}/${enc(id)}`,
     channelJoinApi: (kind: "team" | "project", id: string): string => `/api/channels/${kind}/${enc(id)}/join`,
     /** 채널 스레드에 답하기. 번호는 스레드의 뿌리 메시지다 */
     threadMessagesApi: (messageId: string): string => `/api/threads/${enc(messageId)}/messages`,
+    threadDoneApi: (messageId: string): string => `/api/threads/${enc(messageId)}/done`,
     /** 템플릿 목록과 만들기(팀을 뽑거나 내용을 그대로) */
     templatesApi: (): string => "/api/templates",
     /** 템플릿 하나와 판의 내력, 새 판으로 저장 */
@@ -258,6 +282,7 @@ export const navigation = {
     ],
     apps: [
         { label: "설치한 앱", href: paths.apps(), icon: Blocks, exact: true },
+        { label: "내 연결", href: paths.myConnections(), icon: Link },
         { label: "스토어", href: paths.store(), icon: LayoutGrid },
         { label: "개발자 콘솔", href: paths.console(), icon: Code },
     ],

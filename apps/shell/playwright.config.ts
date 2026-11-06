@@ -89,6 +89,8 @@ export default defineConfig({
                 AUTH_SECRET: E2E_AUTH_SECRET,
                 // ⚠ 심사자는 플랫폼의 역할이다(7c-3). e2e 는 시드 계정 「나」가 앱을 내고 심사도 한다
                 OS_REVIEWERS: E2E_REVIEWER,
+                // ⚠ 프로덕션 빌드는 적어야 로컬 바이트 저장소(.sessions/bytes)를 켠다
+                DRIVE_BYTES: "local",
             },
         },
     ],

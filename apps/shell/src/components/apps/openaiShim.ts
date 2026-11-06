@@ -12,6 +12,13 @@
  * ⚠ 값이 바뀌면 호스트가 `openai/set_globals` 알림을 보내고, 흉내는 값을 싣고 `openai:set_globals` 사건(`detail.globals`)을 낸다.
  * ⚠ ChatGPT 의 파일과 모달(`uploadFile` · `selectFiles` · `getFileDownloadUrl` · `requestModal`)은 `openai/` 이름의 요청으로 보낸다(7b).
  *    `uploadFile` 은 파일을 base64 로 읽어 싣는다. 다리의 메시지를 늘 JSON 으로 두려는 것이다. 결제(`requestCheckout`)는 두지 않는다.
+ * ⚠ `openExternal({ href, redirectUrl })` 은 `ui/open-link` 의 `_meta["openai/redirectUrl"]` 로 되돌아올 곳을 붙일지 알린다. 어디를 바로 열지는
+ *    호스트가 리소스의 `redirect_domains` 로 정한다. `setOpenInAppUrl` 은 `openai/setOpenInAppUrl` 알림이다.
+ * ⚠ **화면 안의 주소 이동은 흉내가 기록을 들고, 창이 그 기록을 제 기록에 비춘다.** 프록시가 `document.write` 로 넣은 문서는 브라우저의 기록을
+ *    거슬러 돌아오면 같은 문서 안의 이동이 아니라 빈 문서(`about:blank`)나 프록시를 다시 연다(`docs/findings.md`). 그래서 `pushState` 는 진짜
+ *    `replaceState` 로 주소만 바꾸고 기록은 흉내의 목록에 둔다. `back` · `forward` · `go` 도 그 목록 안에서 옮기고 `popstate` 를 낸다. 깊이가
+ *    바뀌면 `openai/navigation` 을 보내고, 창은 앞으로 간 만큼 제 기록에 항목을 더해 브라우저의 뒤로 · 앞으로가 화면을 옮기게 한다. 창이 보내는
+ *    `openai/navigate` 는 옮길 깊이(절대값)이고, 그 이동은 다시 알리지 않는다.
  * ⚠ `callTool` 의 답 모양은 문서에 없다. CallToolResult 에 글을 모은 `result` 를 더해 돌려준다(`docs/findings.md`).
  */
 export const OPENAI_SHIM = String.raw`
@@ -74,15 +81,60 @@ openai.requestDisplayMode = function (options) { return request("ui/request-disp
 openai.openExternal = function (options)
 {
     var href = typeof options === "string" ? options : options && options.href;
+    var redirect = !(options && typeof options === "object" && options.redirectUrl === false);
 
-    request("ui/open-link", { url: String(href || "") }).catch(function () { return undefined; });
+    request("ui/open-link", { url: String(href || ""), _meta: { "openai/redirectUrl": redirect } }).catch(function () { return undefined; });
 };
 
 openai.notifyIntrinsicHeight = function (height) { notify("ui/notifications/size-changed", { height: Number(height) }); };
 
 openai.requestClose = function () { return request("openai/requestClose", {}).then(function () { return undefined; }); };
 
-openai.setOpenInAppUrl = function () { return undefined; };
+openai.setOpenInAppUrl = function (options)
+{
+    var href = typeof options === "string" ? options : options && options.href;
+
+    notify("openai/setOpenInAppUrl", { href: typeof href === "string" ? href : "" });
+};
+
+if (window.history && typeof window.history.replaceState === "function")
+{
+    var history = window.history;
+    var replace = history.replaceState.bind(history);
+    var stack = [{ state: history.state, url: window.location.href }];
+    var at = 0;
+
+    var moveTo = function (target, quiet)
+    {
+        if (target < 0 || target >= stack.length || target === at) { return; }
+
+        at = target;
+        replace(stack[at].state, "", stack[at].url);
+        window.dispatchEvent(new window.PopStateEvent("popstate", { state: stack[at].state }));
+
+        if (!quiet) { notify("openai/navigation", { depth: at }); }
+    };
+
+    history.pushState = function (state, title, url)
+    {
+        replace(state, title, url);
+        stack = stack.slice(0, at + 1).concat([{ state: history.state, url: window.location.href }]);
+        at += 1;
+        notify("openai/navigation", { depth: at });
+    };
+
+    history.replaceState = function (state, title, url)
+    {
+        replace(state, title, url);
+        stack[at] = { state: history.state, url: window.location.href };
+    };
+
+    history.back = function () { moveTo(at - 1, false); };
+    history.forward = function () { moveTo(at + 1, false); };
+    history.go = function (delta) { if (Number(delta)) { moveTo(at + Number(delta), false); } };
+
+    openai.navigateTo = function (depth) { moveTo(depth, true); };
+}
 
 function readBase64(file)
 {
@@ -131,6 +183,15 @@ window.addEventListener("message", function (event)
 
     if (event.source !== host || !message || message.jsonrpc !== "2.0")
     {
+        return;
+    }
+
+    if (message.method === "openai/navigate")
+    {
+        var depth = message.params && Number(message.params.depth);
+
+        if (typeof openai.navigateTo === "function" && depth >= 0) { openai.navigateTo(depth); }
+
         return;
     }
 

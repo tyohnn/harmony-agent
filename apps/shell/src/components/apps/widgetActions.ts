@@ -1,5 +1,6 @@
 import {
     acceptedModes,
+    externalLink,
     failure,
     initializeResult,
     nextMode,
@@ -8,11 +9,13 @@ import {
     type DisplayMode,
     type HostAction,
     type RequestId,
+    withWidgetSession,
 } from "@os-playground/apps";
 import type { CallWidget } from "@os-playground/session";
 
 import { callTool, fileDownloadUrl, readResource, uploadWidgetFile, widgetList, widgetRequest, type Outcome, type WidgetResource } from "@/lib/appsApi";
 
+import { historyStep, widgetEntry } from "./frameHistory";
 import { initialMessages, type FrameSnapshot } from "./frameSync";
 import type { WidgetHost } from "./WidgetStage";
 
@@ -24,6 +27,9 @@ import type { WidgetHost } from "./WidgetStage";
  *    `resetTimeoutOnProgress` 로 기다린다). 화면이 `notifications/cancelled` 를 보내면 그 요청을 끊고 답하지 않는다(MCP 의 취소).
  * ⚠ 모달 안의 화면(`variant.kind === "modal"`)이 닫기를 부르면 모달을 닫는다. 표시 방식은 바꾸지 않는다.
  * ⚠ 화면 상태는 250ms 모아 한 번 저장한다. ChatGPT 문서가 상호작용마다 부르라고 해서 자주 온다.
+ * ⚠ 화면이 부른 도구의 답에도 화면 번호(`_meta["openai/widgetSessionId"]`)를 싣는다. 도구가 연결이나 더 넓은 범위를 청하면(securitySchemes ·
+ *    `mcp/www_authenticate` · 401 · 403) 그 화면 아래에 연결하기를 세운다.
+ * ⚠ 바깥 링크는 앱이 적은 되돌아올 곳(`redirect_domains`)이면 바로 열고 `redirectUrl` 을 붙이며, 그 밖은 사람에게 묻는다(`externalLink`).
  */
 export const INLINE_MAX = 560;
 
@@ -44,6 +50,10 @@ export interface Live
     /** 화면이 지금 아는 값. 문서를 지을 때 처음 정하고, 바뀐 값을 보낼 때마다 고친다 */
     shown?: FrameSnapshot;
     timer?: ReturnType<typeof setTimeout>;
+    /** 화면 안의 기록에서 지금 깊이. 창의 기록과 맞춘다(`frameHistory.ts`) */
+    depth?: number;
+    /** 이 화면(마운트) 하나의 번호(`openai/widgetSessionId`). 문서를 지을 때 짓고, 다시 뜨면 새로 짓는다 */
+    widgetSessionId?: string;
     /** 도는 도구 호출. 화면이 멈추면 끊는다 */
     readonly calls: Map<string, AbortController>;
 }
@@ -107,10 +117,41 @@ const callWithProgress = async (context: ActionContext, action: Extract<HostActi
     clearInterval(beat);
     context.live.calls.delete(key);
 
-    if (result !== "cancelled")
+    if (result === "cancelled")
     {
-        context.post(result.ok ? reply(action.id, result.value) : failure(action.id, -32000, result.error));
+        return;
     }
+
+    if (!result.ok && result.connect === true)
+    {
+        context.host.needConnect(context.toolUseId);
+    }
+
+    const sessionId = context.live.widgetSessionId;
+
+    context.post(result.ok ? reply(action.id, sessionId === undefined ? result.value : withWidgetSession(result.value, sessionId)) : failure(action.id, -32000, result.error));
+};
+
+/** 바깥 링크. 되돌아올 곳의 목록에 든 곳은 바로 열고, 그 밖은 사람에게 묻는다. 열지 않으면 화면에 거절로 답한다 */
+const openLink = async (context: ActionContext, action: Extract<HostAction, { kind: "open-link" }>): Promise<void> =>
+{
+    const link = externalLink(action.url, context.got.meta, { redirect: action.redirect === true, returnUrl: window.location.href });
+
+    if (link === undefined)
+    {
+        context.post(failure(action.id, -32602, "Invalid URL"));
+
+        return;
+    }
+
+    const open = link.trusted || await context.host.confirmLink(context.got.name ?? context.widget.tool, link.url);
+
+    if (open)
+    {
+        window.open(link.url, "_blank", "noopener,noreferrer");
+    }
+
+    context.post(open ? reply(action.id, {}) : failure(action.id, -32000, "Link declined"));
 };
 
 export const runAction = async (action: HostAction, context: ActionContext): Promise<void> =>
@@ -196,10 +237,38 @@ export const runAction = async (action: HostAction, context: ActionContext): Pro
             return;
         }
         case "open-link":
-            window.open(action.url, "_blank", "noopener,noreferrer");
-            post(reply(action.id, {}));
+            return openLink(context, action);
+        case "open-in-app":
+            if (variant.kind === "main")
+            {
+                host.setOpenInApp(toolUseId, action.href);
+            }
 
             return;
+        case "navigation":
+        {
+            if (variant.kind !== "main")
+            {
+                return;
+            }
+
+            // ⚠ 화면이 앞으로 갔으면 창의 기록에 항목을 더하고, 스스로 뒤로 갔으면 창의 기록도 그만큼 거스른다
+            const step = historyStep(live.depth ?? 0, action.depth);
+
+            live.depth = action.depth;
+            host.setDepth(toolUseId, action.depth);
+
+            if (step.kind === "push")
+            {
+                window.history.pushState(widgetEntry(window.history.state, toolUseId, action.depth), "");
+            }
+            else if (step.kind === "go")
+            {
+                window.history.go(step.delta);
+            }
+
+            return;
+        }
         case "set-state":
             // ⚠ 화면이 저장한 값은 화면이 이미 안다. 장부를 돌아온 같은 값을 다시 알리지 않게 `shown` 도 고친다
             host.states.set(toolUseId, action.state);

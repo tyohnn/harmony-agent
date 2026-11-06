@@ -1,7 +1,7 @@
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { decodeRecording, encodeLine, samePrompt, type Places, type Recording, type RecordingEntry, type RecordingHeader } from "@os-playground/session";
+import { decodeRecording, encodeLine, samePrompt, splitTurns, type Places, type RecordedTurn, type Recording, type RecordingEntry, type RecordingHeader } from "@os-playground/session";
 
 /**
  * 녹취 파일. 저장소의 `recordings/` 에 `<날짜>-<시각>.jsonl` 로 쌓이고 커밋한다. 테스트의 재료다.
@@ -10,23 +10,61 @@ import { decodeRecording, encodeLine, samePrompt, type Places, type Recording, t
  */
 export const recordingsDir = (root: string): string => join(root, "recordings");
 
-export const findRecording = (prompt: string, places: Places): Recording | undefined =>
+/** 녹취 모두. 파일 이름이 늦은 것이 먼저다 */
+const allRecordings = (places: Places): ReadonlyArray<Recording> =>
 {
     const dir = recordingsDir(places.root);
 
     if (!existsSync(dir))
     {
-        return undefined;
+        return [];
     }
 
-    const found = readdirSync(dir)
+    return readdirSync(dir)
         .filter((name) => name.endsWith(".jsonl"))
         .sort()
         .reverse()
-        .map((name) => decodeRecording(readFileSync(join(dir, name), "utf8"), places))
-        .find((result) => result.ok && samePrompt(result.recording.header, prompt));
+        .flatMap((name) =>
+        {
+            const result = decodeRecording(readFileSync(join(dir, name), "utf8"), places);
 
-    return found !== undefined && found.ok ? found.recording : undefined;
+            return result.ok ? [result.recording] : [];
+        });
+};
+
+export const findRecording = (prompt: string, places: Places): Recording | undefined =>
+    allRecordings(places).find((recording) => samePrompt(recording.header, prompt));
+
+/**
+ * 같은 말의 녹취 차례를 찾는다(10c-5). 코디네이터의 채널 세션은 채널마다 하나라 사람의 말 · 전한 말 · 알림으로 깨운 차례가 어떤 차례로 올지
+ * 모른다. 그래서 세션의 첫 말이 아니라 차례마다 그 말로 녹취를 찾는다.
+ *
+ * ⚠ 같은 말이 여러 번 오면(알림으로 깨운 차례는 늘 같은 말이다) 이 세션에서 몇 번째로 온 그 말인지(`occurrence`, 0 부터)로 녹취의 같은 말
+ *    차례를 고른다. 그만큼 그 말이 든 녹취가 없으면 그 말이 든 가장 늦은 녹취의 마지막 차례를 다시 쓴다.
+ */
+export const findTurn = (said: string, occurrence: number, places: Places): RecordedTurn | undefined =>
+{
+    const matches = allRecordings(places).map((recording) => splitTurns(recording).filter((turn) => turn.said.trim() === said.trim())).filter((turns) => turns.length > 0);
+
+    return matches.find((turns) => turns.length > occurrence)?.[occurrence] ?? matches[0]?.at(-1);
+};
+
+/**
+ * 이번 차례(`index`, 0 부터)에 재생할 녹취 차례. 코디네이터의 채널 세션(`channel`)은 이번 말로(`findTurn`), 그 밖의 세션은 첫 말의 녹취에서
+ * 그 차례로 찾는다. 찾을 녹취가 없으면 `missing`, 녹취가 거기서 끝나면 `undefined` 다. `said` 는 지금 차례의 말까지 이 세션에서 온 말이다.
+ */
+export const recordedTurn = (session: { readonly prompt: string; readonly places: Places; readonly said: ReadonlyArray<string>; readonly channel?: string }, index: number): RecordedTurn | "missing" | undefined =>
+{
+    const text = session.said.at(-1) ?? session.prompt;
+
+    if (session.channel !== undefined)
+    {
+        return findTurn(text, Math.max(session.said.filter((each) => each.trim() === text.trim()).length - 1, 0), session.places) ?? "missing";
+    }
+
+    const recording = findRecording(session.prompt, session.places);
+
+    return recording === undefined ? "missing" : splitTurns(recording)[index];
 };
 
 const stamp = (date: Date): string => date.toISOString().replace(/[-:]/g, "").replace("T", "-").slice(0, 15);

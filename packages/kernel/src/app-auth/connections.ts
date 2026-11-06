@@ -1,0 +1,117 @@
+import { connectionView, holderPerson, personHolder, protectedByTools, type AppManifest, type ConnectionView, type CredentialHolder } from "@os-playground/apps";
+import { canSeeChannel, channelHolderOf, channelOfKey } from "@os-playground/agents";
+
+import { rosterOf, seatOf, seesSeat } from "../access";
+import { appTools, listApps } from "../apps";
+import type { KernelConfig } from "../config";
+import { withSessionCredentials } from "../session-spec";
+import { probe } from "./discovery";
+import { activeCredential } from "./credentials";
+import { appConnection, type AppConnection } from "./connect";
+
+/**
+ * 연결을 모아 보는 자리(`docs/decisions/2026-11-05-앱의-자격-증명은-청중을-따르고-에이전트는-로그인-대신-신원을-제시한다.md` 「화면」). 앱 › 내 연결은 부른
+ * 사람의 줄을, 채널 설정의 연결은 그 채널의 차례가 쓰는 줄(비공개 채널은 그 채널, 공개 채널은 조직 공개)을 앱마다 보인다.
+ *
+ * ⚠ 지켜지지 않는 앱은 싣지 않는다. 연결할 것이 없다.
+ * ⚠ 개인의 연결은 DM 안이 아니라 이 자리에서 맺는다(사람의 결정). 연결은 조직 · 앱 · 주인에 걸친 상태라 대화 하나의 자리가 아니다.
+ * ⚠ 볼 수 없는 채널은 없는 것으로 답한다(부재).
+ */
+export interface ConnectionRow extends AppConnection
+{
+    readonly appId: string;
+    readonly name: string;
+    /** 채널의 신원을 받는 앱이라 이 채널은 사람이 연결하지 않고 커널이 증서로 잇는다. 그 줄은 맺고 끊지 않는다 */
+    readonly automatic: boolean;
+}
+
+export interface Connections
+{
+    readonly holder: CredentialHolder;
+    readonly rows: ReadonlyArray<ConnectionRow>;
+}
+
+/** 보는 자리: `me`(부른 사람) 이거나 채널의 열쇠(`team:<번호>` · `project:<번호>`) */
+export type ConnectionsTarget = string;
+
+/** 그 자리의 주인. 사람 없이 부르거나 볼 수 없는 채널 · 모양이 틀린 자리면 `undefined` 다 */
+const holderFor = async (target: ConnectionsTarget, config: KernelConfig): Promise<CredentialHolder | undefined> =>
+{
+    if (config.principal.kind !== "person")
+    {
+        return undefined;
+    }
+
+    if (target === "me")
+    {
+        return personHolder(config.principal.userId);
+    }
+
+    const channel = channelOfKey(target);
+    const roster = await rosterOf(config);
+
+    return channel === undefined || !canSeeChannel(config.principal, channel, roster) ? undefined : channelHolderOf(channel, roster);
+};
+
+export const connectionsFor = async (target: ConnectionsTarget, config: KernelConfig): Promise<Connections | undefined> =>
+{
+    const holder = await holderFor(target, config);
+
+    if (holder === undefined)
+    {
+        return undefined;
+    }
+
+    const channel = channelOfKey(holder) !== undefined;
+    const rows = await Promise.all((await listApps(config)).map(async (app): Promise<ConnectionRow> =>
+    {
+        const automatic = channel && app.identity !== undefined;
+        const seen = await appConnection(app, holder, config);
+
+        return { appId: app.id, name: app.name, ...seen, automatic, ...(automatic ? { manageable: false } : {}) };
+    }));
+
+    return { holder, rows: rows.filter((row) => row.protected) };
+};
+
+/**
+ * 대화 안의 앱 화면이 보일 연결. 그 세션의 차례가 실제로 싣는 줄(주인의 줄, 없으면 조직 전체)의 상태와, 그 연결을 맺는 자리(`manageAt`: `me` ·
+ * `team:<번호>` · `project:<번호>` · `org`)다. 세션이 없거나 볼 수 없으면 `undefined` 다.
+ *
+ * ⚠ 화면 안에서는 연결하지 않는다(사람의 결정). 화면은 상태와 맺는 자리로 가는 길만 세운다. 연결은 조직 · 앱 · 주인에 걸친 상태다.
+ * ⚠ 남의 DM 을 보는 소유자에게도 맺는 자리는 그 DM 을 연 사람의 「내 연결」이다. 그 줄은 그 사람만 맺는다.
+ */
+export interface SessionConnection extends ConnectionView
+{
+    readonly protected: boolean;
+    readonly manageAt: string;
+    /** 맺는 자리가 부른 사람의 것인가. 아니면 화면은 길을 세우지 않는다 */
+    readonly mine: boolean;
+}
+
+export const sessionConnection = async (app: AppManifest, sessionId: string, config: KernelConfig): Promise<SessionConnection | undefined> =>
+{
+    const record = await config.store.getSession(config.tenantId, sessionId);
+
+    if (record === undefined || !(await seesSeat(await seatOf(record, config), config)))
+    {
+        return undefined;
+    }
+
+    const scoped = await withSessionCredentials(sessionId, config);
+    const holder = scoped.credentialHolder ?? "org";
+    const person = holderPerson(holder);
+    const manageAt = person === undefined ? holder : "me";
+    const mine = person === undefined || (config.principal.kind === "person" && config.principal.userId === person);
+    const view = connectionView(await activeCredential(app.id, scoped), app.server.url);
+
+    if (view.state !== "not-connected")
+    {
+        return { ...view, manageAt, mine, protected: true };
+    }
+
+    // ⚠ 전송이 열려 있어도 도구가 `securitySchemes` 로 oauth2 를 적었으면 지켜지는 앱이다(ChatGPT 의 섞인 인증)
+    const probed = await probe(app.server.url);
+
+    return { ...view, manageAt, mine, protected: probed.status === 401 || (probed.status !== 0 && protectedByTools(await appTools(app, scoped))) };
+};

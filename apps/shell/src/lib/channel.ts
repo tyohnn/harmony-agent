@@ -1,7 +1,6 @@
 import { mentionOf } from "@os-playground/agents";
 
-import type { ChannelKind, ThreadStatus } from "./channelApi";
-import { statusWord } from "./format";
+import type { ChannelKind } from "./channelApi";
 
 /**
  * 채널 화면의 순수 규칙. Slack 의 채널을 따른다(화면 사진): 날마다 가운데에 날짜 알약(「10월 23일 금요일」 · 「오늘」)이 서고,
@@ -38,37 +37,12 @@ export const dayLabel = (iso: string, now: number): string =>
     return date.getFullYear() === today.getFullYear() ? day : `${date.getFullYear()}년 ${day}`;
 };
 
-/**
- * 코디네이터의 채널 세션의 날짜(`2026-11-05`, 그 채널의 시간대로 센 날)를 날짜 알약과 같은 말로 적는다. 그리기 전(`now` 가 0)에는
- * 오늘 · 어제를 가리지 않고 「11월 5일 목요일」이다.
- */
-export const channelDayLabel = (day: string, now: number): string =>
-{
-    const [year = 1970, month = 1, date = 1] = day.split("-").map(Number);
-    const noon = new Date(year, month - 1, date, 12);
-
-    return now === 0 ? `${month}월 ${date}일 ${WEEKDAYS[noon.getDay()]}` : dayLabel(noon.toISOString(), now);
-};
-
 /** 화면이 코디네이터를 부르는 이름. 팀 채널은 팀장, 프로젝트 채널은 진행 담당이고, 화면에는 「코디네이터」라는 말을 세우지 않는다 */
 export const coordinatorRole = (kind: ChannelKind): string => (kind === "team" ? "팀장" : "진행 담당");
 
-/** 코디네이터의 채널 세션을 여는 단추와 하루 끝 정리 실행의 배지. 「팀장의 하루」 · 「진행 담당의 하루」다 */
-export const roleDayLabel = (kind: ChannelKind): string => `${coordinatorRole(kind)}의 하루`;
-
-/**
- * 하루 메뉴의 머리에 세울 코디네이터의 이름. 이름이 역할과 같으면(「팀장」이라는 이름의 팀장) 단추가 이미 말했으므로 세우지 않는다.
- * 띄어쓰기는 가리지 않는다.
- */
-export const dayMenuName = (name: string, kind: ChannelKind): string | undefined =>
-    name.replace(/\s/g, "") === coordinatorRole(kind).replace(/\s/g, "") ? undefined : name;
-
-/**
- * 하루 줄 오른쪽의 상태. 도는 하루는 비우고, 끝났거나 멈췄거나 승인을 기다리는 하루만 적는다.
- *
- * ⚠ 승인 대기는 도는 중이어도 적는다. 채널 세션은 「최근 세션」 · DM 에 서지 않아 사람이 승인하러 갈 길이 이 메뉴뿐이다.
- */
-export const dayStatusLabel = (status: ThreadStatus): string => (status === "starting" || status === "running" ? "" : statusWord(status));
+/** 끝난 스레드의 한 줄(10c-5). 「완료 · 카피 · 결과」이고, 사람이 「완료하기」를 눌러 결과가 없으면 끝낸 이까지다 */
+export const doneLabel = (done: { readonly by: string; readonly result: string }): string =>
+    ["완료", done.by, ...(done.result.trim() === "" ? [] : [done.result.replace(/\s+/g, " ").trim()])].join(" · ");
 
 /** 「오후 3:04」. 메시지 이름 옆의 시각이다 */
 export const clockLabel = (iso: string): string => new Intl.DateTimeFormat("ko-KR", { hour: "numeric", minute: "2-digit" }).format(new Date(iso));

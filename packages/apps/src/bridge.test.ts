@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { acceptedModes, DISPLAY_MODES, initializeResult, nextMode, progress, readAction, switchModes, teardown, toolCancelled, toolInput, toolInputPartial, toolResult } from "./bridge";
+import { acceptedModes, DISPLAY_MODES, initializeResult, navigate, nextMode, progress, readAction, switchModes, teardown, toolCancelled, toolInput, toolInputPartial, toolResult } from "./bridge";
 
 const request = (id: number | string, method: string, params?: unknown) => ({ jsonrpc: "2.0", id, method, ...(params === undefined ? {} : { params }) });
 
@@ -148,5 +148,25 @@ describe("호스트 다리", () =>
         const result = initializeResult({ toolUseId: "t1", tool: { name: "add_card" }, theme: "dark", displayMode: "inline", maxHeight: 560, locale: "ko-KR", permissions: { camera: {} } });
 
         expect(result.hostCapabilities).toMatchObject({ updateModelContext: { text: {}, structuredContent: {} }, message: { text: {} }, sandbox: { permissions: { camera: {} } } });
+    });
+
+    it("window.openai.openExternal 의 링크는 ui/open-link 로 오고, _meta 의 openai/redirectUrl 이 true 일 때만 되돌아올 곳을 붙이라는 표시가 선다", () =>
+    {
+        expect(readAction(request(1, "ui/open-link", { url: "https://example.com", _meta: { "openai/redirectUrl": true } }))).toEqual({ kind: "open-link", id: 1, url: "https://example.com", redirect: true });
+        expect(readAction(request(2, "ui/open-link", { url: "https://example.com", _meta: { "openai/redirectUrl": false } }))).toEqual({ kind: "open-link", id: 2, url: "https://example.com" });
+    });
+
+    it("setOpenInAppUrl 은 http(s) 주소일 때만 앱에서 열기의 주소가 되고, 빈 값은 지운다", () =>
+    {
+        expect(readAction(notification("openai/setOpenInAppUrl", { href: "https://todo.example/board" }))).toEqual({ kind: "open-in-app", href: "https://todo.example/board" });
+        expect(readAction(notification("openai/setOpenInAppUrl", { href: "javascript:alert(1)" }))).toEqual({ kind: "open-in-app" });
+        expect(readAction(notification("openai/setOpenInAppUrl", {}))).toEqual({ kind: "open-in-app" });
+    });
+
+    it("화면 안의 주소 이동은 openai/navigation 으로 오고 깊이(0 이상의 정수)를 읽으며, 호스트는 openai/navigate 로 화면을 그 깊이로 옮긴다", () =>
+    {
+        expect(readAction(notification("openai/navigation", { depth: 2 }))).toEqual({ kind: "navigation", depth: 2 });
+        expect(readAction(notification("openai/navigation", { depth: -1 }))).toEqual({ kind: "unknown", method: "openai/navigation" });
+        expect(navigate(0)).toEqual({ jsonrpc: "2.0", method: "openai/navigate", params: { depth: 0 } });
     });
 });

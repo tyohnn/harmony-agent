@@ -23,7 +23,7 @@ describe("떠 있는 화면에 바뀐 값 알리기", () =>
     it("테마나 표시 방식이 바뀌면 window.openai 와, 초기화를 마친 MCP Apps 화면에 host-context-changed 로 알린다", () =>
     {
         expect(frameUpdates(shown, { ...shown, theme: "light", displayMode: "fullscreen" }, true)).toEqual([
-            { jsonrpc: "2.0", method: "openai/set_globals", params: { globals: { theme: "light", displayMode: "fullscreen", view: { mode: "modal" } } } },
+            { jsonrpc: "2.0", method: "openai/set_globals", params: { globals: { theme: "light", displayMode: "fullscreen" } } },
             { jsonrpc: "2.0", method: "ui/notifications/host-context-changed", params: { theme: "light", displayMode: "fullscreen" } },
         ]);
     });

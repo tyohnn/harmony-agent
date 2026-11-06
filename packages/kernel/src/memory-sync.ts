@@ -140,16 +140,30 @@ export const pullMemory = async (instance: Instance, audience: Audience, config:
     return layout;
 };
 
-/** 차례 뒤에 쓰는 범위의 폴더에서 바뀐 파일을 그 세션이 쓴 판으로 저장소에 적는다. 적은 경로를 돌려준다 */
-export const pushMemory = async (instance: Instance, sessionId: string, audience: Audience, config: KernelConfig, now: Date = new Date()): Promise<ReadonlyArray<string>> =>
+/** 허락받은 기억 파일 하나(`widening.ts`). 범위의 열쇠와 그 범위 안의 경로다 */
+export interface ApprovedFile
 {
+    readonly scope: string;
+    readonly path: string;
+}
+
+/**
+ * 차례 뒤에 쓰는 범위의 폴더에서 바뀐 파일을 그 세션이 쓴 판으로 저장소에 적는다. 적은 경로를 돌려준다.
+ *
+ * ⚠ DM 을 연 사람이 승인 카드로 허락한 파일(`approved`)은 읽기 전용으로 펼친 범위의 것이어도 그 파일 하나만 그 범위에 적는다(2026-11-06).
+ *    허락받지 않은 읽기 전용 폴더의 파일은 지금처럼 적지 않고 다음 차례에 덮인다.
+ */
+export const pushMemory = async (instance: Instance, sessionId: string, audience: Audience, config: KernelConfig, now: Date = new Date(), approved: ReadonlyArray<ApprovedFile> = []): Promise<ReadonlyArray<string>> =>
+{
+    const widened = await pushApproved(instance, sessionId, approved, config, now);
+
     const [store, roster] = await Promise.all([config.store.getMemoryStore(config.tenantId, instance.memoryStoreId), rosterOf(config)]);
     const scope = memoryReadScopes(audience, roster).map(memoryScopeKey)[0] ?? "org";
     const dir = store === undefined ? undefined : scopeDirOf(instance.home, store, scope);
 
     if (store === undefined || dir === undefined || !existsSync(dir))
     {
-        return [];
+        return widened;
     }
 
     const actor = { type: "session_actor", sessionId } as const;
@@ -160,6 +174,29 @@ export const pushMemory = async (instance: Instance, sessionId: string, audience
         ...stored.filter((memory) => !local.has(memory.path)).map((memory) => ({ path: memory.path, content: null })),
     ];
     const written = await Promise.all(changes.map((change) => config.store.writeMemory(config.tenantId, store.id, { id: randomUUID(), ...change, scope, actor, now: now.toISOString() })));
+
+    return [...widened, ...written.flatMap((version) => (version === undefined ? [] : [version.path]))];
+};
+
+/** 허락받은 파일을 그 범위에 적는다. 파일이 없거나 경로 · 크기의 규칙에 맞지 않으면 건너뛴다 */
+const pushApproved = async (instance: Instance, sessionId: string, approved: ReadonlyArray<ApprovedFile>, config: KernelConfig, now: Date): Promise<ReadonlyArray<string>> =>
+{
+    const store = approved.length === 0 ? undefined : await config.store.getMemoryStore(config.tenantId, instance.memoryStoreId);
+
+    if (store === undefined)
+    {
+        return [];
+    }
+
+    const written = await Promise.all(approved.map(async ({ scope, path }) =>
+    {
+        const file = join(scopeDirOf(instance.home, store, scope), path);
+        const content = validMemoryPath(path) && existsSync(file) ? readFileSync(file, "utf8") : undefined;
+
+        return content === undefined || !fitsMemory(content)
+            ? undefined
+            : config.store.writeMemory(config.tenantId, store.id, { id: randomUUID(), path, content, scope, actor: { type: "session_actor", sessionId }, now: now.toISOString() });
+    }));
 
     return written.flatMap((version) => (version === undefined ? [] : [version.path]));
 };

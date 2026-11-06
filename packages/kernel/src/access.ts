@@ -1,4 +1,4 @@
-import { audienceOf, canSeeChannel, canSeeSession, channelOfKey, type Audience, type ChannelScope, type Project, type Roster, type SessionRecord, type SessionSeat } from "@os-playground/agents";
+import { audienceOf, canSeeChannel, canSeeSession, channelOfKey, type Audience, type ChannelScope, type Project, type Roster, type SessionRecord, type SessionSeat, type SpaceScope } from "@os-playground/agents";
 
 import type { KernelConfig } from "./config";
 
@@ -104,3 +104,17 @@ export const visibleRecords = async <T extends SeatSource>(records: ReadonlyArra
 /** 부르는 쪽이 그 채널을 보는가 */
 export const visibleChannel = async (channel: ChannelScope, config: KernelConfig, roster?: Roster): Promise<boolean> =>
     canSeeChannel(config.principal, channel, roster ?? await rosterOf(config));
+
+/** 공간의 이름. 공용 공간은 「공용」이고, 팀과 프로젝트는 그 이름이다. 명부에 없으면 번호를 그대로 쓴다. 드라이브 API 와 공유 창구가 함께 쓴다 */
+export const spaceName = (roster: Pick<Roster, "teams"> & { readonly projects: ReadonlyArray<Pick<Project, "id" | "name">> }, scope: SpaceScope): string =>
+{
+    switch (scope.kind)
+    {
+        case "org":
+            return "공용";
+        case "team":
+            return roster.teams.find((team) => team.id === scope.teamId)?.name ?? scope.teamId;
+        case "project":
+            return roster.projects.find((project) => project.id === scope.projectId)?.name ?? scope.projectId;
+    }
+};

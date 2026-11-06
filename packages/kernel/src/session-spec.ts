@@ -1,6 +1,9 @@
 import { createHash } from "node:crypto";
 
-import { specOf, specText, type AppCredentialAccess, type EnvironmentSpec, type SessionRecord } from "@os-playground/agents";
+import { ORG_HOLDER } from "@os-playground/apps";
+import { audienceOf, credentialHolderOf, specOf, specText, type AppCredentialAccess, type EnvironmentSpec, type SessionRecord } from "@os-playground/agents";
+
+import { rosterOf, seatOf } from "./access";
 
 import { type KernelConfig } from "./config";
 import { defaultEnvironmentOf, environmentForSession, environmentOfDeployment } from "./environments";
@@ -15,29 +18,37 @@ import { defaultEnvironmentOf, environmentForSession, environmentOfDeployment } 
  * ⚠ 배포의 세션은 배포가 지금 가리키는 환경이 아니라 컴퓨터가 뜬 설정을 따른다. 환경을 고쳐도 다시 띄우기 전까지는 뜬 설정이고, 배포 카드가
  *    옛 설정이라고 알린다. 다른 칸(네트워크 · 패키지 · 자원 · 드라이브)과 같은 규칙이다.
  * ⚠ 세션 · 배포에 묶이지 않은 부름(앱 목록의 연결 상태 · 연결하기 · 세션 없이 부른 화면의 목록)은 금고 줄을 싣지 않아 조직의 자격 증명을 쓴다.
+ * ⚠ **세션에 묶인 부름은 그 세션의 청중이 정한 주인의 줄을 싣는다**(`credentialHolder`). 부른 사람이 아니라 세션이 선 자리다. 소유자가 남의 DM 을
+ *    열어 화면의 도구를 불러도 그 DM 의 주인(연 사람)의 줄이고, 채널의 스레드는 누가 말해도 그 채널의 줄이다. 배포에 묶인 부름(앱 이벤트 구독)은 채널에
+ *    서지 않고 연 사람도 없어 조직 공개 줄이다.
  * ⚠ **배포의 세션은 열 때 그 컴퓨터가 뜬 환경 · 설정의 지문 · 뜬 때를 세션의 머리에 남긴다**(`sessionSetting`). 환경에는 버전이 없어서, 컴퓨터를
  *    다시 띄운 뒤에도 지난 세션이 어느 설정으로 돌았는지 가리려면 연 때 적어야 한다. 사본이 아니라 지문인 까닭은 사본이 컴퓨터의 줄에 이미 있어서다.
  *    지금 컴퓨터의 지문과 같으면 지금 설정이고, 다르면 그 세션 뒤에 다시 띄운 것이다(`sessionEnvironment`).
- * ⚠ 세션 기록의 환경(`environmentId`)은 지금까지처럼 배포가 가리킨 환경이다(환경 지우기를 막는 참조). 배포가 다른 환경을 가리키게 된 뒤 다시
- *    띄우기 전에 연 세션은 둘이 다르고, 곁칸은 머리의 뜬 환경을 보인다.
+ * ⚠ **세션 기록의 환경(`environmentId`)은 실제로 돈 환경이다.** 배포에 컴퓨터가 있으면 그 컴퓨터가 뜬 환경이라 머리의 `computer.environmentId` 와
+ *    같다. 배포가 다른 환경을 가리키게 되어도 다시 띄우기 전에 연 세션은 옛 환경을 적는다. 기록의 환경은 환경 지우기를 막는 참조(외래 키)라서,
+ *    뜬 환경이 그사이 지워졌으면 배포가 가리키는 환경을 적는다. 컴퓨터가 없으면 지금까지처럼 배포의 환경이나 기본 환경이다.
  */
 const NO_CREDENTIALS: AppCredentialAccess = { type: "listed", app_ids: [] };
 
 /** 설정의 지문. 칸의 차례와 상관없는 설정 글(`specText`)의 SHA-256 앞 12자리다 */
 export const specHash = (spec: EnvironmentSpec): string => createHash("sha256").update(specText(spec)).digest("hex").slice(0, 12);
 
-/** 세션을 열 때 적을 것: 세션이 돈 환경과, 배포의 세션이면 그 컴퓨터가 뜬 설정의 지문과 뜬 때 */
+/** 세션을 열 때 적을 것: 세션이 실제로 돈 환경과, 배포의 세션이면 그 컴퓨터가 뜬 설정의 지문과 뜬 때 */
 export interface SessionSetting
 {
     readonly environmentId: string;
     readonly computer?: { readonly environmentId: string; readonly spec: string; readonly bootedAt: string };
 }
 
-/** 세션을 열 때 적을 설정. 환경은 지금까지처럼 적고(`environmentForSession`), 배포의 컴퓨터가 있으면 그 컴퓨터가 뜬 환경 · 지문 · 뜬 때를 더한다 */
+/**
+ * 세션을 열 때 적을 설정. 배포의 컴퓨터가 있으면 그 컴퓨터가 뜬 환경을 기록의 환경으로 적고 지문 · 뜬 때를 머리에 더한다. 뜬 환경이 지워졌거나
+ * 컴퓨터가 없으면 기록의 환경은 `environmentForSession` 이다
+ */
 export const sessionSetting = async (config: KernelConfig, instanceId?: string): Promise<SessionSetting> =>
 {
     const computer = instanceId === undefined ? undefined : await config.store.getComputer(config.tenantId, instanceId);
-    const environmentId = await environmentForSession(config, instanceId);
+    const booted = computer === undefined ? undefined : await config.store.getEnvironment(config.tenantId, computer.environmentId);
+    const environmentId = booted?.id ?? await environmentForSession(config, instanceId);
 
     return computer === undefined ? { environmentId } : { environmentId, computer: { environmentId: computer.environmentId, spec: specHash(computer.spec), bootedAt: computer.bootedAt } };
 };
@@ -109,9 +120,21 @@ export const withSessionCredentials = async (sessionId: string, config: KernelCo
 {
     const record = await config.store.getSession(config.tenantId, sessionId);
 
-    return { ...config, appCredentials: record === undefined ? NO_CREDENTIALS : (await sessionSpec(record, config)).computer.app_credentials };
+    if (record === undefined)
+    {
+        return { ...config, appCredentials: NO_CREDENTIALS, credentialHolder: ORG_HOLDER };
+    }
+
+    const [spec, seat, roster] = await Promise.all([sessionSpec(record, config), seatOf(record, config), rosterOf(config)]);
+
+    return {
+        ...config,
+        appCredentials: spec.computer.app_credentials,
+        credentialHolder: credentialHolderOf(audienceOf(seat), roster),
+        ...(record.instanceId === undefined ? {} : { credentialActor: record.instanceId }),
+    };
 };
 
 /** 배포에 묶인 부름(앱 이벤트 구독)의 설정. 그 배포의 컴퓨터가 뜬 설정의 금고 줄만 쓴다. 없는 배포면 어느 토큰도 쓰지 않는다 */
 export const withDeploymentCredentials = async (deploymentId: string, config: KernelConfig): Promise<KernelConfig> =>
-    ({ ...config, appCredentials: (await deploymentSpec(deploymentId, config))?.computer.app_credentials ?? NO_CREDENTIALS });
+    ({ ...config, appCredentials: (await deploymentSpec(deploymentId, config))?.computer.app_credentials ?? NO_CREDENTIALS, credentialHolder: ORG_HOLDER });

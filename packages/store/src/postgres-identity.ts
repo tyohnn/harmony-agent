@@ -2,7 +2,7 @@ import type { LocalAccount, Membership, Store, Tenant } from "@os-playground/age
 
 import { iso, type Database } from "./postgres-db";
 
-export type IdentityLedger = Pick<Store, "listTenants" | "listMemberships" | "locateTenant" | "ensureLocalAccount" | "findLocalAccount">;
+export type IdentityLedger = Pick<Store, "listTenants" | "listMemberships" | "locateTenant" | "ensureLocalAccount" | "findLocalAccount" | "findLocalAccountByUser">;
 
 /**
  * Postgres 장부의 조직을 가리지 않는 읽기(12단계): 조직 모두 · 사람의 소속 · 줄의 조직 · 로컬 계정(`os.local_account`).
@@ -47,7 +47,7 @@ export const postgresIdentity = ({ rows }: Database): IdentityLedger => ({
         UUID.test(userId)
             ? (await rows<MembershipRow>(
                 `select m.tenant_id, t.name as tenant_name, m.user_id, m.role, m.name
-                 from os.member m join os.tenant t on t.id = m.tenant_id where m.user_id = $1 order by m.tenant_id`,
+                 from os.member m join os.tenant t on t.id = m.tenant_id where m.user_id = $1 and m.removed_at is null order by m.tenant_id`,
                 [userId],
             )).map(toMembership)
             : [],
@@ -77,6 +77,17 @@ export const postgresIdentity = ({ rows }: Database): IdentityLedger => ({
     findLocalAccount: async (email) =>
     {
         const [row] = await rows<AccountRow>("select * from os.local_account where email = $1", [email]);
+
+        return row === undefined ? undefined : toAccount(row);
+    },
+    findLocalAccountByUser: async (userId) =>
+    {
+        if (!UUID.test(userId))
+        {
+            return undefined;
+        }
+
+        const [row] = await rows<AccountRow>("select * from os.local_account where user_id = $1", [userId]);
 
         return row === undefined ? undefined : toAccount(row);
     },

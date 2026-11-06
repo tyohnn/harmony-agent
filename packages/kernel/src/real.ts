@@ -11,6 +11,7 @@ import { mustAsk, type DefinitionOptions } from "./instances";
 import { createNormalizer } from "./normalize";
 import type { RunContext } from "./run";
 import { runningTasks } from "./running-tasks";
+import type { WideningGate } from "./widening";
 
 /**
  * 훅은 SDK 가 아는 것을 모두 듣는다. 이벤트를 적고 `{}` 를 돌려줘 SDK 의 기본 동작을 그대로 둔다.
@@ -63,6 +64,8 @@ export interface RealTurn
     readonly apps?: {
         readonly servers: Readonly<Record<string, McpServerConfig>>;
         readonly allowedTools: ReadonlyArray<string>;
+        /** 모델의 맥락에서 뺄 앱의 도구(`app-turn.ts` 의 `hiddenTools`) */
+        readonly disallowedTools?: ReadonlyArray<string>;
         readonly context: ReadonlyArray<AppContext>;
     } & Partial<Pick<AppTurn, "observe" | "prepareInput" | "afterTool" | "disallowedTools">>;
     /** 설치한 앱의 스킬을 담은 플러그인 폴더(7c-2, `app-bundles.ts`). MCP 는 커널이 싣고 SDK 는 스킬만 읽는다 */
@@ -74,6 +77,8 @@ export interface RealTurn
         readonly servers: Readonly<Record<string, McpServerConfig>>;
         readonly allowedTools: ReadonlyArray<string>;
     };
+    /** DM 에서 더 넓은 자리에 쓰기의 허락 장부(`widening.ts`). 주면 그 쓰기를 권한 방식과 상관없이 사람에게 묻는다 */
+    readonly widening?: WideningGate;
     /** 차례를 멈추는 손잡이를 넘겨받는다. 사람이 멈춤 단추를 누르면 부른다 */
     readonly onInterrupt: (interrupt: () => Promise<void>) => void;
     /** 백그라운드 작업 하나를 멈추는 손잡이를 넘겨받는다. 곁칸의 멈춤 단추가 부른다 */
@@ -100,12 +105,13 @@ export const sdkOptions = (config: KernelConfig, options: TurnOptions | undefine
 };
 
 /**
- * 차례에 넘길 MCP 서버와 묻지 않을 도구. 정의의 서버 · 설치한 앱의 서버 · 시스템 도구의 `os` 서버를 모은다.
+ * 차례에 넘길 MCP 서버와 묻지 않을 도구 · 모델에게서 뺄 도구. 정의의 서버 · 설치한 앱의 서버 · 시스템 도구의 `os` 서버를 모은다.
  *
  * ⚠ **`os` 서버를 맨 뒤에 싣는다.** 정의나 앱이 같은 이름의 서버를 적어도 시스템 도구가 덮이지 않는다. 그 이름은 커널이 쓴다.
  */
-export const toolOptions = (turn: Pick<RealTurn, "definition" | "apps" | "system">): { allowedTools: Array<string>; mcpServers: Record<string, McpServerConfig> } => ({
+export const toolOptions = (turn: Pick<RealTurn, "definition" | "apps" | "system">): { allowedTools: Array<string>; disallowedTools: Array<string>; mcpServers: Record<string, McpServerConfig> } => ({
     allowedTools: [...(turn.definition?.allowedTools ?? []), ...(turn.apps?.allowedTools ?? []), ...(turn.system?.allowedTools ?? [])],
+    disallowedTools: [...(turn.definition?.disallowedTools ?? []), ...(turn.apps?.disallowedTools ?? [])],
     mcpServers: { ...(turn.definition?.mcpServers ?? {}), ...(turn.apps?.servers ?? {}), ...(turn.system?.servers ?? {}) },
 });
 
@@ -150,8 +156,7 @@ export const runReal = async (context: RunContext, config: KernelConfig, turn: R
         ...(definition === undefined || Object.keys(definition.hooks).length === 0 ? {} : { hooks: { ...definition.hooks } }),
         ...(definition?.memoryDirectory === undefined ? {} : { autoMemoryDirectory: definition.memoryDirectory }),
     };
-    const { allowedTools, mcpServers } = toolOptions(turn);
-    const disallowedTools = [...(definition?.disallowedTools ?? []), ...(turn.apps?.disallowedTools ?? [])];
+    const { allowedTools, disallowedTools, mcpServers } = toolOptions(turn);
     let finished = false;
     let measured: SDKControlGetContextUsageResponse | undefined;
 
@@ -161,6 +166,14 @@ export const runReal = async (context: RunContext, config: KernelConfig, turn: R
         hooks: [async (input) =>
         {
             context.emit({ kind: "hook", name, input });
+
+            // ⚠ DM 에서 더 넓은 자리에 쓰는 호출은 정의의 「늘 묻기」와 같은 길로 사람에게 돌려보낸다(2026-11-06). 권한 방식이 「자동」이어도 묻는다
+            const widened = input.hook_event_name === "PreToolUse" && turn.widening !== undefined ? await turn.widening.check(input.tool_use_id, input.tool_name, input.tool_input) : undefined;
+
+            if (widened !== undefined)
+            {
+                return { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "ask", permissionDecisionReason: "지금 대화보다 보는 사람이 많은 자리에 써요." } };
+            }
 
             const ask = name === "PreToolUse" && "tool_name" in input && typeof input.tool_name === "string" && mustAsk(alwaysAsk, input.tool_name);
             const apps = turn.apps?.prepareInput === undefined || turn.apps.afterTool === undefined ? undefined : { prepareInput: turn.apps.prepareInput, afterTool: turn.apps.afterTool };
@@ -212,9 +225,11 @@ export const runReal = async (context: RunContext, config: KernelConfig, turn: R
             canUseTool: async (toolName, input, options): Promise<PermissionResult> =>
             {
                 const requestId = randomUUID();
-                const suggestions = options.suggestions ?? [];
+                const widened = turn.widening?.asked(options.toolUseID);
+                // ⚠ 더 넓은 자리에 쓰는 물음은 「항상 허용」을 두지 않는다. 허락 하나는 그 호출 하나에만 쓰인다
+                const suggestions = widened === undefined ? options.suggestions ?? [] : [];
 
-                context.emit({ kind: "permission.asked", requestId, toolUseId: options.toolUseID, toolName, input, canAlwaysAllow: suggestions.length > 0 });
+                context.emit({ kind: "permission.asked", requestId, toolUseId: options.toolUseID, toolName, input, canAlwaysAllow: suggestions.length > 0, ...(widened === undefined ? {} : { widening: widened.widening }) });
 
                 const decision = await context.ask(requestId);
 
@@ -224,6 +239,18 @@ export const runReal = async (context: RunContext, config: KernelConfig, turn: R
                 }
 
                 context.emit({ kind: "permission.answered", requestId, decision });
+
+                if (widened !== undefined)
+                {
+                    if (decision === "deny")
+                    {
+                        return { behavior: "deny", message: widened.refusal };
+                    }
+
+                    turn.widening?.allow(options.toolUseID);
+
+                    return { behavior: "allow", updatedInput: input };
+                }
 
                 switch (decision)
                 {
