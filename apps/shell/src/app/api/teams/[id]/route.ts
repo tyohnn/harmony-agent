@@ -9,6 +9,7 @@ import { asPerson } from "../../_lib/kernel";
  * 팀 하나. 팀원(사람과 배포)의 이름 · 팀 코디네이터 · 이 팀이 함께하는 프로젝트를 함께 준다.
  *
  * ⚠ 팀원은 들어온 차례이고, 팀 코디네이터는 팀원 가운데 하나다. 프로젝트는 이 팀이 연 것만이 아니라 함께하는 것을 모두 준다.
+ * ⚠ 「전체」 팀이면 `everyone` 이 참이다. 화면은 그 팀의 사람에게 「팀에서 빼기」를 보이지 않는다.
  * ⚠ 창의 사람(`me`)을 함께 준다. 화면이 「나」를 팀원으로 더할 때 쓴다. 로그인이 들어오면 세션의 사람이 된다.
  */
 export const GET = asPerson(async (_request, { params }: { params: Promise<{ id: string }> }, kernel): Promise<Response> =>
@@ -25,7 +26,7 @@ export const GET = asPerson(async (_request, { params }: { params: Promise<{ id:
     const [projects, names] = await Promise.all([listProjects(kernel), actorNames(kernel)]);
 
     return Response.json({
-        team: { id: team.id, name: team.name, createdAt: team.createdAt, visibility: team.visibility ?? "public", lead: leadName(team, names), ...(team.leadInstanceId === undefined ? {} : { leadInstanceId: team.leadInstanceId }) },
+        team: { id: team.id, name: team.name, createdAt: team.createdAt, visibility: team.visibility ?? "public", everyone: team.everyone === true, lead: leadName(team, names), ...(team.leadInstanceId === undefined ? {} : { leadInstanceId: team.leadInstanceId }) },
         members: team.members.map((member) => ({ ...named(member, names), joinedAt: member.joinedAt })),
         projects: projects
             .filter((project) => project.teamIds.includes(team.id))

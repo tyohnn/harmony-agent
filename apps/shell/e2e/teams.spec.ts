@@ -114,4 +114,18 @@ test.describe("팀 · 채널", () =>
         await expect(page.getByRole("list", { name: "채널", exact: true }).getByRole("link", { name: new RegExp(project) })).toBeVisible();
         await expect(page).toHaveURL(/\/agents\/overview$/);
     });
+
+    test("조직의 「전체」 팀은 사이드바에 서고, 나는 처음부터 팀원이며, 사람에게는 「팀에서 빼기」가 없다", async ({ page }) =>
+    {
+        await page.goto("/sessions");
+        await page.getByRole("list", { name: "팀", exact: true }).getByRole("link", { name: "전체", exact: true }).click();
+        await expect(page).toHaveURL(/\/teams\/[0-9a-f-]{36}$/);
+        await page.getByRole("button", { name: /^팀원 \d+명$/ }).click();
+
+        const members = page.getByRole("dialog");
+
+        await expect(members.getByText("조직의 모든 사람이 들어 있는 팀이에요.", { exact: false })).toBeVisible();
+        await expect(members.getByRole("list", { name: "팀원" })).toContainText(ME.name);
+        await expect(members.getByRole("button", { name: "팀에서 빼기" })).toHaveCount(0);
+    });
 });

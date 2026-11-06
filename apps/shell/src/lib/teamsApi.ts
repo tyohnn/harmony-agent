@@ -36,7 +36,7 @@ const TeamMemberRow = Schema.Union([
 ]);
 
 export const TeamDetail = Schema.Struct({
-    team: Schema.Struct({ id: Schema.String, name: Schema.String, createdAt: Schema.String, visibility: Visibility, lead: Schema.NullOr(Schema.String), leadInstanceId: Schema.optionalKey(Schema.String) }),
+    team: Schema.Struct({ id: Schema.String, name: Schema.String, createdAt: Schema.String, visibility: Visibility, everyone: Schema.Boolean, lead: Schema.NullOr(Schema.String), leadInstanceId: Schema.optionalKey(Schema.String) }),
     members: Schema.Array(TeamMemberRow),
     projects: Schema.Array(Schema.Struct({ id: Schema.String, name: Schema.String, createdAt: Schema.String, origin: Schema.Boolean })),
     /** 창의 사람. 팀원으로 더할 수 있는 사람이다 */

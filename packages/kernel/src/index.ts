@@ -61,7 +61,7 @@ export { channelStanding, joinChannel } from "./channel-access";
 export { channelPurpose, purposeOf, setChannelPurpose } from "./channel-purpose";
 export type { PurposeChange } from "./channel-purpose";
 export type { ChannelStanding, Joined } from "./channel-access";
-export type { Actor, Team } from "./teams";
+export type { Actor, Team, TeamMemberRemoval } from "./teams";
 export { compareTemplateVersions, exportTeam, getTemplate, listTemplates, saveTemplate, teamTemplate, templateVersions } from "./templates";
 export type { SavedTemplate, TeamTemplate, Template, TemplateDiff, TemplateIssue, TemplateRecord, TemplateVersion } from "./templates";
 export { injectTemplate, openProjectFromTemplate, previewInjection } from "./template-inject";
