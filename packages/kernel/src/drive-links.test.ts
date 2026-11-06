@@ -307,6 +307,9 @@ describe("여는 사람의 자격", () =>
 
 describe("드라이브의 파일을 형식으로 열기", () =>
 {
+    /** 조직이 정해지지 않은 시스템의 설정. 창구가 토큰만 받는 길과 같다 */
+    const systemConfig = (): KernelConfig => ({ ...config, tenantId: "" });
+
     const argsOf = (opened: Awaited<ReturnType<typeof openDriveLink>>): { readonly url: string; readonly name: string; readonly mediaType: string } =>
     {
         if (opened.kind !== "opened")
@@ -317,12 +320,7 @@ describe("드라이브의 파일을 형식으로 열기", () =>
         return opened.widget.input as { readonly url: string; readonly name: string; readonly mediaType: string };
     };
 
-    const queryOf = (url: string): { readonly app: string; readonly space: string; readonly path: string; readonly version: string; readonly expires: string; readonly signature: string } =>
-    {
-        const query = new URL(url).searchParams;
-
-        return { app: query.get("app") ?? "", space: query.get("space") ?? "", path: query.get("path") ?? "", version: query.get("version") ?? "", expires: query.get("expires") ?? "", signature: query.get("signature") ?? "" };
-    };
+    const tokenOf = (url: string): string => new URL(url).searchParams.get("token") ?? "";
 
     it("열 수 있는 앱이 없는 형식은 앱 서버를 부르지 않고 none 으로 답한다(창이 미리 보기로 둔다)", async () =>
     {
@@ -348,24 +346,69 @@ describe("드라이브의 파일을 형식으로 열기", () =>
         expect(calls.at(-1)).toEqual({ name: "show_pdf", args: input });
     });
 
-    it("서명한 주소는 그 판의 바이트를 5분 동안만 주고, 바꾼 경로 · 공간 · 판 · 조직과 지난 때는 받지 못한다", async () =>
+    it("주소는 불투명한 토큰이라 조직 · 공간 · 경로를 싣지 않고, 그 판의 바이트를 5분 동안만 준다", async () =>
     {
         const path = await saveFile("계약/주소.pdf", "%PDF 원본", "application/pdf");
-        const query = queryOf(argsOf(await openDriveLink(org, path, { appId: "pdf-a" }, config)).url);
+        const url = argsOf(await openDriveLink(org, path, { appId: "pdf-a" }, config)).url;
+        const token = tokenOf(url);
         const now = Date.now();
 
-        const read = await readSignedDrive(query, config, now);
+        expect([...new URL(url).searchParams.keys()]).toEqual(["token"]);
+        expect(url).not.toContain(encodeURIComponent("계약"));
+        expect(url).not.toContain(config.tenantId);
+        expect(token).toMatch(/^[A-Za-z0-9_-]{43}$/);
+
+        const read = await readSignedDrive(token, systemConfig(), now);
 
         expect(read.ok && new TextDecoder().decode(read.bytes)).toBe("%PDF 원본");
         expect(read).toMatchObject({ ok: true, name: "주소.pdf", mediaType: "application/pdf" });
-        expect(await readSignedDrive(query, config, now + 6 * 60 * 1000)).toEqual({ ok: false, reason: "expired" });
-        expect(await readSignedDrive({ ...query, path: "계약/다른.pdf" }, config, now)).toEqual({ ok: false, reason: "forbidden" });
-        expect(await readSignedDrive({ ...query, version: "2" }, config, now)).toEqual({ ok: false, reason: "forbidden" });
-        expect(await readSignedDrive({ ...query, space: "other" }, config, now)).toEqual({ ok: false, reason: "forbidden" });
-        expect(await readSignedDrive({ ...query, signature: "x".repeat(query.signature.length) }, config, now)).toEqual({ ok: false, reason: "forbidden" });
-        expect(await readSignedDrive(query, { ...config, tenantId: "other-tenant" }, now)).toEqual({ ok: false, reason: "forbidden" });
-        expect(await readSignedDrive({ ...query, app: "pdf-b" }, config, now)).toEqual({ ok: false, reason: "forbidden" });
-        expect(await readSignedDrive({ ...query, version: "1e0" }, config, now)).toEqual({ ok: false, reason: "forbidden" });
+        expect(await readSignedDrive(token, systemConfig(), now + 6 * 60 * 1000)).toEqual({ ok: false, reason: "expired" });
+        expect(await readSignedDrive(`${token.slice(0, -1)}${token.endsWith("A") ? "B" : "A"}`, systemConfig(), now)).toEqual({ ok: false, reason: "forbidden" });
+        expect(await readSignedDrive("짧음", systemConfig(), now)).toEqual({ ok: false, reason: "forbidden" });
+        expect(await readSignedDrive(`${token}\n`, systemConfig(), now)).toEqual({ ok: false, reason: "forbidden" });
+        expect(await readSignedDrive(`${token}A`, systemConfig(), now)).toEqual({ ok: false, reason: "forbidden" });
+        expect(await readSignedDrive("A".repeat(43), systemConfig(), now)).toEqual({ ok: false, reason: "forbidden" });
+        expect(await readSignedDrive("", systemConfig(), now)).toEqual({ ok: false, reason: "forbidden" });
+    });
+
+    it("앱이 처음 받은 때가 장부에 남고, 그 앱의 받은 줄로 나열된다", async () =>
+    {
+        const path = await saveFile("계약/기록.pdf", "%PDF 기록", "application/pdf");
+        const token = tokenOf(argsOf(await openDriveLink(org, path, { appId: "pdf-b" }, config)).url);
+        const before = (await config.store.listDriveDownloads(config.tenantId, "pdf-b")).filter((row) => row.path === path);
+
+        expect(before).toMatchObject([{ appId: "pdf-b", path, version: 1 }]);
+        expect(before[0]?.receivedAt).toBeUndefined();
+        expect((await readSignedDrive(token, systemConfig())).ok).toBe(true);
+        expect((await config.store.listDriveDownloads(config.tenantId, "pdf-b")).find((row) => row.path === path)?.receivedAt).toBeDefined();
+    });
+
+    it("받지 못한 부름(동의를 거뒀거나 파일이 없는)은 받은 때를 남기지 않고, 5분 안에는 같은 토큰으로 다시 받을 수 있다", async () =>
+    {
+        const path = await saveFile("계약/오기록.pdf", "%PDF 오기록", "application/pdf");
+
+        await installWithConsent(fileApp("pdf-gone", "사라질 보기", ["application/pdf"]), ["drive.open"], config);
+
+        const token = tokenOf(argsOf(await openDriveLink(org, path, { appId: "pdf-gone" }, config)).url);
+
+        await setAppGrant("pdf-gone", [], config);
+
+        expect(await readSignedDrive(token, systemConfig())).toEqual({ ok: false, reason: "forbidden" });
+        expect((await config.store.listDriveDownloads(config.tenantId, "pdf-gone"))[0]?.receivedAt).toBeUndefined();
+
+        const again = tokenOf(argsOf(await openDriveLink(org, path, { appId: "pdf-b" }, config)).url);
+
+        expect((await readSignedDrive(again, systemConfig())).ok).toBe(true);
+        expect((await readSignedDrive(again, systemConfig())).ok).toBe(true);
+    });
+
+    it("토큰이 가리키는 조직의 파일만 읽고, 다른 조직의 설정으로 불러도 그 줄의 조직으로 읽는다", async () =>
+    {
+        const path = await saveFile("계약/조직.pdf", "%PDF 조직", "application/pdf");
+        const token = tokenOf(argsOf(await openDriveLink(org, path, { appId: "pdf-a" }, config)).url);
+        const read = await readSignedDrive(token, { ...config, tenantId: "other-tenant" });
+
+        expect(read.ok && new TextDecoder().decode(read.bytes)).toBe("%PDF 조직");
     });
 
     it("받는 때에 그 앱이 「드라이브 링크 열기」 동의를 거뒀으면 5분이 남았어도 받지 못한다", async () =>
@@ -374,13 +417,13 @@ describe("드라이브의 파일을 형식으로 열기", () =>
 
         await installWithConsent(fileApp("pdf-temp", "잠깐 보기", ["application/pdf"]), ["drive.open"], config);
 
-        const query = queryOf(argsOf(await openDriveLink(org, path, { appId: "pdf-temp" }, config)).url);
+        const token = tokenOf(argsOf(await openDriveLink(org, path, { appId: "pdf-temp" }, config)).url);
 
-        expect((await readSignedDrive(query, config)).ok).toBe(true);
+        expect((await readSignedDrive(token, systemConfig())).ok).toBe(true);
 
         await setAppGrant("pdf-temp", [], config);
 
-        expect(await readSignedDrive(query, config)).toEqual({ ok: false, reason: "forbidden" });
+        expect(await readSignedDrive(token, systemConfig())).toEqual({ ok: false, reason: "forbidden" });
     });
 
     it("파일 이름의 제어 문자와 방향을 바꾸는 문자는 앱에 넘기기 전에 걷는다", async () =>
@@ -393,11 +436,11 @@ describe("드라이브의 파일을 형식으로 열기", () =>
     it("주소를 지은 뒤 파일을 고쳐도 주소는 지은 때의 판을 준다", async () =>
     {
         const path = await saveFile("계약/판.pdf", "%PDF 첫 판", "application/pdf");
-        const query = queryOf(argsOf(await openDriveLink(org, path, { appId: "pdf-a" }, config)).url);
+        const token = tokenOf(argsOf(await openDriveLink(org, path, { appId: "pdf-a" }, config)).url);
 
         await writeDriveFile(org, { path, content: new TextEncoder().encode("%PDF 둘째 판"), mediaType: "application/pdf", baseVersion: 1 }, { type: "user_actor", userId: LOCAL_USER.id }, config);
 
-        const read = await readSignedDrive(query, config);
+        const read = await readSignedDrive(token, systemConfig());
 
         expect(read.ok && new TextDecoder().decode(read.bytes)).toBe("%PDF 첫 판");
     });

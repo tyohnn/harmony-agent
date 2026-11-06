@@ -85,6 +85,52 @@ const sessions = new Map();
 const protocols = { modern: 0, legacy: 0, versions: {} };
 let totalWebhooks = 0;
 
+/**
+ * 창이 준 내려받기 주소로 파일을 받아 바이트 수를 글로 돌려준다. 앱 서버가 실제로 받을 수 있는지 보이려는 것이다.
+ *
+ * ⚠ 본보기라도 앱 서버가 받은 주소를 그대로 두드리면 내부망을 두드리는 길(SSRF)이 된다. 창의 주소(`OS_PUBLIC_URL`, 없으면 이 컴퓨터)의 `/api/drive/signed` 만 받고,
+ *    리다이렉트를 따르지 않으며, 시간과 크기에 상한을 둔다. 실제 앱은 설치할 때 창의 주소를 정해 두고 같은 검사를 한다.
+ */
+const WINDOW_ORIGINS = (process.env.OS_PUBLIC_URL ?? "") === "" ? ["http://127.0.0.1:3800", "http://127.0.0.1:3801", "http://localhost:3800", "http://localhost:3801"] : [new URL(process.env.OS_PUBLIC_URL).origin];
+const DOWNLOAD_LIMIT = 10 * 1024 * 1024;
+
+const download = async (given) =>
+{
+    try
+    {
+        const url = new URL(given);
+
+        if (!WINDOW_ORIGINS.includes(url.origin) || url.pathname !== "/api/drive/signed")
+        {
+            return "받지 않음(창의 주소가 아니에요)";
+        }
+
+        const response = await fetch(url, { redirect: "manual", signal: AbortSignal.timeout(5000) });
+
+        if (!response.ok)
+        {
+            return `받지 못함(${response.status})`;
+        }
+
+        let size = 0;
+
+        for await (const chunk of response.body ?? [])
+        {
+            size += chunk.byteLength;
+
+            if (size > DOWNLOAD_LIMIT)
+            {
+                return "받지 않음(너무 커요)";
+            }
+        }
+
+        return `${size}바이트 받음`;
+    }
+    catch
+    {
+        return "받지 못함";
+    }
+};
 const slug = (title) => title.trim().toLowerCase().replace(/\s+/g, "-").slice(0, 40) || "card";
 
 const board = () => [...cards.values()];
@@ -265,9 +311,10 @@ const call = async (request, ctx) =>
         {
             const name = String(args.name ?? "").trim() || "이름 없는 파일";
             const mediaType = String(args.mediaType ?? "").trim();
-            const card = { id: slug(`file-${name}`), title: mediaType === "" ? name : `${name} · ${mediaType}`, done: false };
+            const received = await download(String(args.url ?? ""));
+            const card = { id: slug(`file-${name}`), title: `${mediaType === "" ? name : `${name} · ${mediaType}`} · ${received}`, done: false };
 
-            // ⚠ 읽기 전용 도구라 보드에 남기지 않는다. 서명한 주소(args.url)는 받기만 하고 화면에도 적지 않는다
+            // ⚠ 읽기 전용 도구라 보드에 남기지 않는다. 서명한 주소(args.url)는 화면에 적지 않고, 내려받은 바이트 수만 카드에 보인다
             return result(`「${name}」 파일을 카드로 열었어요.`, { cards: [...board().filter((each) => each.id !== card.id), card], opened: name });
         }
         case "clear_done_cards":
