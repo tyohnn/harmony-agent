@@ -21,7 +21,8 @@ const fire = async (wake: SessionWake, config: KernelConfig, now: Date, clock: W
 {
     const deployment = await config.store.getInstance(config.tenantId, wake.instanceId);
     const live = deployment !== undefined && deployment.status === "active";
-    const next = live ? nextWakeAt(wake, now) : undefined;
+    // ⚠ 때보다 일찍 불려도(시계 차이) 다음 때는 이 예약의 때 뒤로 잡는다. 그러지 않으면 같은 때로 옮겨 두 번 깨운다
+    const next = live ? nextWakeAt(wake, new Date(Math.max(now.getTime(), Date.parse(wake.at)))) : undefined;
     const claimed = await config.store.advanceSessionWake(config.tenantId, wake.id, {
         from: wake.at,
         ...(next === undefined ? {} : { next }),

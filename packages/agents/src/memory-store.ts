@@ -122,6 +122,8 @@ export const memoryStore = (state: LedgerState = emptyLedger(), hooks: LedgerHoo
             }
 
             delete state.sessions[id];
+            // Postgres 는 외래 키의 cascade 로 지운다. 같은 일을 한다
+            state.sessionWakes = Object.fromEntries(Object.entries(state.sessionWakes).filter(([, wake]) => wake.sessionId !== id));
             state.runs = state.runs.map((run) => (run.sessionId === id ? withoutSession(run) : run));
             hooks.removeEvents(id);
             save();

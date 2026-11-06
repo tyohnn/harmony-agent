@@ -113,6 +113,15 @@ describe("바깥 시계가 깨운 예약", () =>
         expect(api.deleted.at(-1)).toEqual({ name: "wake-지워진-예약", namespace: `tenant-${config.tenantId}` });
     });
 
+    it("때보다 30초 일찍 불린 되풀이는 같은 때로 옮기지 않고 다음 때로 간다", async () =>
+    {
+        const sessionId = await sessionInLedger(config, deployment);
+        const wake = await config.store.scheduleSessionWake(config.tenantId, { id: crypto.randomUUID(), sessionId, instanceId: deployment, prompt: "매시간", at: at(40), schedule: { expression: "40 * * * *", timezone: "UTC" }, expiresAt: "2026-11-13T03:00:00.000Z", createdAt: at(0) });
+        const early = new Date(Date.parse(at(40)) - 30_000);
+
+        expect(await fireScheduledWake({ tenantId: config.tenantId, wakeId: wake?.id ?? "" }, config, early, vercelWakeClock(fakeApi()))).toMatchObject({ status: "pending", at: "2026-11-06T04:40:00.000Z" });
+    });
+
     it("바깥 시계를 쓰면 시계 한 번은 그 시계가 놓친(10분이 지난) 예약만 대신 보낸다", async () =>
     {
         const clock = vercelWakeClock(fakeApi());

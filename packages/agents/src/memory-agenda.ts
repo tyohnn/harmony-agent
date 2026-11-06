@@ -85,7 +85,7 @@ export const memoryAgenda = (state: LedgerState, save: () => void): AgendaStore 
             orderedPlan(Object.values(state.planItems).filter((item) => item.tenantId === tenantId && item.threadId === threadId)).map((item) => structuredClone(item)),
 
         scheduleSessionWake: async (tenantId, wake) =>
-            (!sessionHere(tenantId, wake.sessionId) || state.sessionWakes[wake.id] !== undefined
+            (!sessionHere(tenantId, wake.sessionId) || state.instances[wake.instanceId]?.tenantId !== tenantId || state.sessionWakes[wake.id] !== undefined
                 ? undefined
                 : keep(structuredClone({ ...wake, tenantId, status: "pending", fired: 0 }))),
         listSessionWakes: async (tenantId, filter = {}) =>
