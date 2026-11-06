@@ -102,7 +102,7 @@ export function Messages({ params }: { readonly params: Promise<{ appId: string 
 
     if (data === null)
     {
-        return <p role="alert" className="text-destructive">메시지를 읽지 못했어요. 새로 고쳐 주세요.</p>;
+        return <p role="alert" className="text-destructive">메시지를 읽지 못했어요. 새로고침해 주세요.</p>;
     }
 
     const { insights } = data;
@@ -110,7 +110,7 @@ export function Messages({ params }: { readonly params: Promise<{ appId: string 
     return (
         <div className="flex flex-col gap-4" data-slot="messages">
             <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">
-                설치한 조직 {data.installs}곳 가운데 {data.sharing}곳이 대화를 보여 주고 있어요. 이름은 모두 가명이에요.
+                설치한 조직 {data.installs}곳 가운데 {data.sharing}곳이 대화를 보여 주고 있어요. 이름은 가려져요.
             </p>
             {data.sharing === 0
                 ? <Card className="px-4 py-4 text-[length:var(--ui-text-sm)]">대화를 보여 주는 조직이 아직 없어요. 조직이 「개발자에게 대화 보여 주기」를 켜면 여기에 보여요.</Card>

@@ -19,7 +19,7 @@ test.describe("스킬 붙이기", () =>
         await page.getByLabel("SKILL.md").fill(`---\nname: ${name}\ndescription: 한국어 커밋 메시지를 쓴다\n---\n\n본문\n`);
         await page.getByRole("button", { name: "만들기", exact: true }).click();
         await expect(page.getByRole("heading", { name })).toBeVisible();
-        await expect(page.getByText("지금 판", { exact: true })).toBeVisible();
+        await expect(page.getByText("지금 버전", { exact: true })).toBeVisible();
         await page.screenshot({ path: test.info().outputPath("skill.png") });
 
         await page.goto("/apps/skills");

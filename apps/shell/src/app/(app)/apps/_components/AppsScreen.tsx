@@ -5,6 +5,7 @@ import { Schema } from "effect";
 
 import { AppManifest, AppPermission, consentItems, decodeManifest, PERMISSION_COPY } from "@os-playground/apps";
 import { EmptyState } from "@os-playground/blocks/empty-state";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@os-playground/ui/components/alert-dialog";
 import { Badge } from "@os-playground/ui/components/badge";
 import { Button } from "@os-playground/ui/components/button";
 import { Card } from "@os-playground/ui/components/card";
@@ -143,6 +144,7 @@ export function AppsScreen()
     const [apps, setApps] = useState<ReadonlyArray<InstalledApp> | undefined | null>(null);
     const [installing, setInstalling] = useState(false);
     const [managing, setManaging] = useState<string | null>(null);
+    const [removing, setRemoving] = useState<InstalledApp | null>(null);
 
     const load = useCallback((): void =>
     {
@@ -158,7 +160,7 @@ export function AppsScreen()
             {apps === null
                 ? null
                 : apps === undefined
-                    ? <p role="alert" className="text-destructive">앱 목록을 읽지 못했어요. 새로 고쳐 주세요.</p>
+                    ? <p role="alert" className="text-destructive">앱 목록을 읽지 못했어요. 새로고침해 주세요.</p>
                     : apps.length === 0
                         ? <EmptyState media={<Blocks className="size-6" aria-hidden />} title="아직 설치한 앱이 없어요" action={install} />
                         : (
@@ -175,7 +177,7 @@ export function AppsScreen()
                                                 <AppConnection appId={app.id} appName={app.name} label="조직 전체" />
                                                 {app.granted.map((permission) => <Badge key={permission} variant="outline">{PERMISSION_COPY[permission].title}</Badge>)}
                                                 <Button variant="ghost" size="sm" onClick={() => setManaging(app.id)}>권한</Button>
-                                                <Button variant="ghost" size="sm" onClick={() => void fetch(paths.appApi(app.id), { method: "DELETE" }).then(load)}>지우기</Button>
+                                                <Button variant="ghost" size="sm" onClick={() => setRemoving(app)}>삭제</Button>
                                             </span>
                                         </Card>
                                     </li>
@@ -184,6 +186,31 @@ export function AppsScreen()
                         )}
             <InstallDialog open={installing} onOpenChange={setInstalling} onInstalled={load} />
             {managing === null ? null : <AppPermissionsDialog appId={managing} open onOpenChange={(open) => setManaging(open ? managing : null)} onSaved={load} />}
+            <AlertDialog open={removing !== null} onOpenChange={(open) => { if (!open) setRemoving(null); }}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>{`「${removing?.name ?? ""}」 앱을 삭제할까요?`}</AlertDialogTitle>
+                        <AlertDialogDescription>이 조직의 에이전트가 더는 이 앱을 쓰지 못해요.</AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>닫기</AlertDialogCancel>
+                        <AlertDialogAction
+                            variant="destructive"
+                            onClick={() =>
+                            {
+                                const target = removing;
+                                setRemoving(null);
+                                if (target !== null)
+                                {
+                                    void fetch(paths.appApi(target.id), { method: "DELETE" }).then(load);
+                                }
+                            }}
+                        >
+                            삭제
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
         </ScreenFrame>
     );
 }

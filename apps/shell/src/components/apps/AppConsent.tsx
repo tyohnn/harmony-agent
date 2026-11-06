@@ -46,7 +46,7 @@ export function ShareConversations({ checked, onChange, disabled = false }: { re
         <div data-slot="share-conversations" className="flex items-center gap-3 rounded-lg border px-4 py-3">
             <span className="flex min-w-0 flex-1 flex-col">
                 <span className="font-medium">개발자에게 대화 보여 주기</span>
-                <span className="text-[length:var(--ui-text-sm)] text-muted-foreground">켜면 이 앱을 만든 개발자가 이 조직에서 앱과 나눈 대화를 볼 수 있어요. 사람과 에이전트 이름은 가리고, 앱이 대화를 읽도록 허용한 범위까지만 보여요.</span>
+                <span className="text-[length:var(--ui-text-sm)] text-muted-foreground">켜면 이 앱의 개발자가 이 조직에서 앱과 나눈 대화를 볼 수 있어요. 이름은 가려져요.</span>
             </span>
             <Switch aria-label="개발자에게 대화 보여 주기" checked={checked} disabled={disabled} onCheckedChange={onChange} />
         </div>

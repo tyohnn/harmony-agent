@@ -159,7 +159,7 @@ export function SubmitScreen({ params }: { readonly params: Promise<{ id: string
                 <FieldDescription>심사자에게만 보여요. 추가 인증 없이 들어가는 계정이어야 해요.</FieldDescription>
             </Field>
             {error === null ? null : <p role="alert" className="text-[length:var(--ui-text-sm)] text-destructive">{error}</p>}
-            <div><Button disabled={busy || !passed} onClick={submit}>내기</Button></div>
+            <div><Button disabled={busy || !passed} onClick={submit}>제출하기</Button></div>
         </ScreenFrame>
     );
 }

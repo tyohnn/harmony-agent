@@ -48,7 +48,7 @@ export const POST = asPerson(async (request, { params }: { params: Promise<{ id:
 
     if (Option.isNone(body))
     {
-        return Response.json({ error: "SKILL.md 를 적어 주세요." }, { status: 400 });
+        return Response.json({ error: "SKILL.md를 적어 주세요." }, { status: 400 });
     }
 
     const added = await addOrgSkillVersion((await params).id, body.value.content, kernel);

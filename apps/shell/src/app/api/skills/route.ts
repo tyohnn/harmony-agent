@@ -28,7 +28,7 @@ export const POST = asPerson(async (request, _context: unknown, kernel): Promise
 
     if (Option.isNone(body))
     {
-        return Response.json({ error: "스킬 이름과 SKILL.md 를 적어 주세요." }, { status: 400 });
+        return Response.json({ error: "스킬 이름과 SKILL.md를 적어 주세요." }, { status: 400 });
     }
 
     const made = await createOrgSkill(body.value.name.trim(), body.value.content, kernel);

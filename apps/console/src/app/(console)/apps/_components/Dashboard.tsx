@@ -14,8 +14,8 @@ import { paths } from "@/lib/paths";
 import { read } from "@/lib/request";
 
 /**
- * 앱 하나의 대시보드(7d-2). 설치한 조직들의 집계: 핵심 수 넷(설치한 조직 · 7일 활성 조직 · 기간의 도구 호출 · 실패율) → 날마다의 도구 호출 →
- * 도구마다의 쓰임새 → 버전별 설치.
+ * 앱 하나의 대시보드(7d-2). 설치한 조직들의 집계: 핵심 수 넷(설치한 조직 · 7일 활성 조직 · 기간의 도구 호출 · 실패율) → 날짜별 도구 호출 →
+ * 도구별 쓰임새 → 버전별 설치.
  *
  * ⚠ **차트는 강조 하나다.** 성공은 회색(본문의 보조 글색), 실패는 위험 색이다. 이 차트의 일은 「실패가 언제 났나」라서 실패만 색을 갖는다
  *    (dataviz 의 emphasis). 두 색은 밝은 · 어두운 판 모두 카드 면에 3:1 을 넘는다. 색 말고도 범례 · 툴팁 · 표 보기로 읽힌다.
@@ -37,8 +37,8 @@ function CallsChart({ data }: { readonly data: AnalyticsView })
 
     return (
         <Card className="gap-3 px-4 py-4">
-            <h2 className="font-medium">날마다의 도구 호출</h2>
-            <ChartContainer config={CONFIG} className="aspect-auto h-64 w-full" aria-label="날마다의 도구 호출 차트">
+            <h2 className="font-medium">날짜별 도구 호출</h2>
+            <ChartContainer config={CONFIG} className="aspect-auto h-64 w-full" aria-label="날짜별 도구 호출 차트">
                 <BarChart data={rows} margin={{ left: 0, right: 8, top: 8 }}>
                     <CartesianGrid vertical={false} />
                     <XAxis dataKey="label" tickLine={false} axisLine={false} minTickGap={16} />
@@ -52,7 +52,7 @@ function CallsChart({ data }: { readonly data: AnalyticsView })
             <details>
                 <summary className="cursor-pointer text-[length:var(--ui-text-sm)] text-muted-foreground">표로 보기</summary>
                 <Table aria-label="날마다의 쓰임새">
-                    <TableHeader><TableRow><TableHead>날</TableHead><TableHead>새 설치</TableHead><TableHead>성공</TableHead><TableHead>실패</TableHead></TableRow></TableHeader>
+                    <TableHeader><TableRow><TableHead>날짜</TableHead><TableHead>새 설치</TableHead><TableHead>성공</TableHead><TableHead>실패</TableHead></TableRow></TableHeader>
                     <TableBody>
                         {data.series.map((row) => (
                             <TableRow key={row.day}><TableCell>{row.day}</TableCell><TableCell>{row.installs}</TableCell><TableCell>{row.ok}</TableCell><TableCell>{row.failed}</TableCell></TableRow>
@@ -82,7 +82,7 @@ export function Dashboard({ params }: { readonly params: Promise<{ appId: string
 
     if (data === null)
     {
-        return <p role="alert" className="text-destructive">애널리틱스를 읽지 못했어요. 새로 고쳐 주세요.</p>;
+        return <p role="alert" className="text-destructive">애널리틱스를 읽지 못했어요. 새로고침해 주세요.</p>;
     }
 
     return (
@@ -93,7 +93,7 @@ export function Dashboard({ params }: { readonly params: Promise<{ appId: string
                 ))}
                 <span className="ml-auto text-[length:var(--ui-text-xs)] text-muted-foreground">{data.window.from} ~ {data.window.to} · UTC</span>
             </div>
-            {data.listed ? null : <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">아직 스토어에 게시하지 않았어요. 게시하면 설치한 조직의 쓰임새가 여기에 서요.</p>}
+            {data.listed ? null : <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">아직 스토어에 게시하지 않았어요. 게시하면 설치한 조직의 쓰임새를 볼 수 있어요.</p>}
             <StatGrid columns={4}>
                 <StatCard label="설치한 조직" value={number(data.installs.total)} />
                 <StatCard label="7일 활성 조직" value={number(data.activeOrgs.last7)} description={`30일 ${number(data.activeOrgs.last30)}곳`} />
@@ -102,11 +102,11 @@ export function Dashboard({ params }: { readonly params: Promise<{ appId: string
             </StatGrid>
             <CallsChart data={data} />
             <Card className="gap-3 px-4 py-4">
-                <h2 className="font-medium">도구마다의 쓰임새</h2>
+                <h2 className="font-medium">도구별 쓰임새</h2>
                 {data.tools.length === 0
                     ? <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">이 기간에 불린 도구가 없어요.</p>
                     : (
-                        <Table aria-label="도구마다의 쓰임새">
+                        <Table aria-label="도구별 쓰임새">
                             <TableHeader><TableRow><TableHead>도구</TableHead><TableHead>호출</TableHead><TableHead>실패율</TableHead><TableHead>다시 부름</TableHead><TableHead>모델 · 화면</TableHead></TableRow></TableHeader>
                             <TableBody>
                                 {data.tools.map((row) => (

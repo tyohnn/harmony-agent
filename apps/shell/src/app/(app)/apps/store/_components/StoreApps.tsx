@@ -33,12 +33,12 @@ export function StoreApps()
 
     if (rows === undefined)
     {
-        return <p role="alert" className="text-destructive">앱을 읽지 못했어요. 새로 고쳐 주세요.</p>;
+        return <p role="alert" className="text-destructive">앱을 읽지 못했어요. 새로고침해 주세요.</p>;
     }
 
     if (rows.length === 0)
     {
-        return <EmptyState media={<LayoutGrid className="size-6" aria-hidden />} title="아직 게시된 앱이 없어요" description="개발자가 올린 앱이 심사를 지나면 여기에 서요." />;
+        return <EmptyState media={<LayoutGrid className="size-6" aria-hidden />} title="아직 게시된 앱이 없어요" />;
     }
 
     return (

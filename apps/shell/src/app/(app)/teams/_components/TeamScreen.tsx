@@ -86,7 +86,7 @@ export function TeamScreen({ params }: { readonly params: Promise<{ id: string }
                             {feed.coordinator === undefined ? "팀 코디네이터를 정하면 아무도 부르지 않은 말을 팀 코디네이터가 받아요." : `아무도 부르지 않은 말은 팀 코디네이터(${feed.coordinator.name})에게 가요. 다른 팀원은 @로 불러요.`}
                         </p>
                         <div className="flex gap-2 pt-1">
-                            <Button variant="outline" size="sm" disabled={detail === null} onClick={() => setMembers(true)}><UserPlus data-icon="inline-start" aria-hidden />팀원 더하기</Button>
+                            <Button variant="outline" size="sm" disabled={detail === null} onClick={() => setMembers(true)}><UserPlus data-icon="inline-start" aria-hidden />팀원 추가</Button>
                             <Button variant="outline" size="sm" disabled={detail === null} onClick={() => setOpening(true)}>프로젝트 만들기</Button>
                         </div>
                     </section>

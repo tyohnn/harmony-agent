@@ -25,7 +25,7 @@ const MESSAGES: Readonly<Record<TemplateIssueKind, string>> = {
     empty_key: "팀원의 열쇠를 적어 주세요.",
     duplicate_member: "같은 열쇠의 팀원이 둘이에요.",
     invalid_budget: "예산은 0보다 큰 수로 적어 주세요.",
-    invalid_version: "정의의 판 번호를 확인해 주세요.",
+    invalid_version: "정의의 버전 번호를 확인해 주세요.",
     message_twice: "일정이 있는 팀원은 첫 말을 따로 두지 않아요. 일정의 말을 고쳐 주세요.",
     unknown_lead: "팀 코디네이터는 팀원 가운데에서 골라 주세요.",
     unknown_member: "일정을 받을 팀원을 다시 골라 주세요.",

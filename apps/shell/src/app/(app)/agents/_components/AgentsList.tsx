@@ -16,7 +16,7 @@ import { paths } from "@/lib/paths";
 import { modelLine, since } from "./labels";
 
 /**
- * 에이전트 목록. Console 의 에이전트 목록을 따른다: 이름과 설명 · 모델 · 버전 · 인스턴스 · 마지막 업데이트.
+ * 에이전트 목록. Console 의 에이전트 목록을 따른다: 이름과 설명 · 모델 · 버전 · 배포 · 마지막 업데이트.
  *
  * ⚠ 줄을 누르면 그 정의의 상세(구성 탭)로 간다. 「만들기」는 설명이나 템플릿으로 시작하는 만들기 화면이다.
  */
@@ -55,7 +55,7 @@ export function AgentsList()
                                             <TableHead>이름</TableHead>
                                             <TableHead>모델</TableHead>
                                             <TableHead>버전</TableHead>
-                                            <TableHead>인스턴스</TableHead>
+                                            <TableHead>배포</TableHead>
                                             <TableHead>마지막 업데이트</TableHead>
                                         </TableRow>
                                     </TableHeader>

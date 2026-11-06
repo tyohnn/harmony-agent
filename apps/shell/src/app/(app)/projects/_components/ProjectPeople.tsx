@@ -62,7 +62,7 @@ export function ProjectPeopleDialog({ projectId, staffing, open, onOpenChange, o
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent className="sm:max-w-lg">
-                <DialogHeader><DialogTitle>함께하는 이</DialogTitle></DialogHeader>
+                <DialogHeader><DialogTitle>참여자</DialogTitle></DialogHeader>
                 <div className="flex flex-col gap-5 text-[length:var(--ui-text-sm)]">
                     <section aria-label="함께하는 팀" className="flex flex-col gap-2">
                         <h3 className="font-medium text-muted-foreground">함께하는 팀</h3>

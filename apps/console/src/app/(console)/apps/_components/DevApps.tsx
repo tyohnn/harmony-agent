@@ -71,7 +71,7 @@ function Upload({ onUploaded }: { readonly onUploaded: () => void })
             <Field>
                 <FieldLabel htmlFor="bundle-zip">묶음 ZIP</FieldLabel>
                 <Input id="bundle-zip" type="file" accept=".zip,application/zip" onChange={(event) => setFile(event.target.files?.[0] ?? null)} />
-                <FieldDescription>plugin.json, mcp.json, skills가 든 폴더를 ZIP으로 묶어 주세요. ChatGPT용 묶음도 돼요.</FieldDescription>
+                <FieldDescription>plugin.json, mcp.json, skills가 든 폴더를 ZIP으로 묶어 주세요.</FieldDescription>
             </Field>
             {note === null ? null : <p role="status" className="text-[length:var(--ui-text-sm)]">{note}</p>}
             {issues.length === 0 ? null : <ul aria-label="고칠 곳" className="flex flex-col gap-0.5 text-[length:var(--ui-text-sm)] text-destructive">{issues.map((issue) => <li key={issue}>{issue}</li>)}</ul>}
@@ -103,7 +103,7 @@ function VersionRow({ version, published, onChanged }: { readonly version: Versi
             <span className="ml-auto flex gap-1">
                 <Button variant="ghost" size="sm" onClick={tryOut}>써 보기</Button>
                 {version.submission === undefined
-                    ? <Button variant="outline" size="sm" nativeButton={false} render={<Link href={paths.submitVersion(version.id)} />}>내기</Button>
+                    ? <Button variant="outline" size="sm" nativeButton={false} render={<Link href={paths.submitVersion(version.id)} />}>제출하기</Button>
                     : <Button variant="outline" size="sm" nativeButton={false} render={<Link href={paths.submission(version.submission.id)} />}>제출 보기</Button>}
             </span>
             {note === null ? null : <span role="status" className="w-full text-[length:var(--ui-text-xs)] text-muted-foreground">{note}</span>}

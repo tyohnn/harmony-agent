@@ -88,7 +88,7 @@ export function NewSession({ projectId, heading }: { readonly projectId?: string
                                 </label>
                             )}
                         <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">
-                            {heading ?? (instance === undefined ? "본보기 저장소(할일 메모)를 복사한 폴더에서 일해요." : `「${instance.name}」의 홈 폴더에서 일해요. 메모리가 세션 사이에 남아요.`)}
+                            {heading ?? (instance === undefined ? "본보기 저장소(할일 메모)를 복사한 폴더에서 일해요." : `「${instance.name}」의 홈 폴더에서 일해요.`)}
                         </p>
                     </div>
                     <Composer

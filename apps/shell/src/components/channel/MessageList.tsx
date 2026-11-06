@@ -129,7 +129,7 @@ export function MessageList({ items, names, activeThread, onOpenThread, onOpenFi
                                 <Face name={item.author} agent={item.agent} />
                                 <div className="flex min-w-0 flex-1 flex-col gap-1">
                                     <Header name={item.author} at={item.at} now={now} />
-                                    <p className="text-muted-foreground">{item.version === 1 ? "파일을 올렸어요." : "새 판을 올렸어요."}</p>
+                                    <p className="text-muted-foreground">{item.version === 1 ? "파일을 올렸어요." : "새 버전을 올렸어요."}</p>
                                     <button
                                         type="button"
                                         onClick={() => onOpenFile(item.path)}
@@ -138,7 +138,7 @@ export function MessageList({ items, names, activeThread, onOpenThread, onOpenFi
                                         <FileText className="size-7 shrink-0 text-primary" aria-hidden />
                                         <span className="flex min-w-0 flex-col">
                                             <span className="truncate font-medium">{item.path}</span>
-                                            <span className="text-[length:var(--ui-text-xs)] text-muted-foreground">판 {item.version}</span>
+                                            <span className="text-[length:var(--ui-text-xs)] text-muted-foreground">버전 {item.version}</span>
                                         </span>
                                     </button>
                                 </div>

@@ -72,7 +72,7 @@ function InviteForm({ onInvited }: { readonly onInvited: () => void })
             >
                 <Input type="email" aria-label="초대할 이메일" placeholder="예: name@company.com" className="min-w-64 flex-1" value={email} onChange={(event) => setEmail(event.target.value)} />
                 <NativeSelect aria-label="역할" value={role} onChange={(event) => setRoleChoice(event.target.value === "owner" ? "owner" : "member")}>
-                    <NativeSelectOption value="member">구성원</NativeSelectOption>
+                    <NativeSelectOption value="member">멤버</NativeSelectOption>
                     <NativeSelectOption value="owner">소유자</NativeSelectOption>
                 </NativeSelect>
                 <Button type="submit" disabled={saving || email.trim() === ""}>초대 링크 만들기</Button>
@@ -115,7 +115,7 @@ function MemberRow({ member, page, run }: { readonly member: Member; readonly pa
                             value={member.role}
                             onChange={(event) => run(setRole(member.userId, event.target.value === "owner" ? "owner" : "member"))}
                         >
-                            <NativeSelectOption value="member">구성원</NativeSelectOption>
+                            <NativeSelectOption value="member">멤버</NativeSelectOption>
                             <NativeSelectOption value="owner">소유자</NativeSelectOption>
                         </NativeSelect>
                         <Button type="button" variant="ghost" aria-label={`${member.name} 빼기`} onClick={() => setRemoving(true)}>빼기</Button>
@@ -187,14 +187,14 @@ export function MembersScreen()
     };
 
     return (
-        <ScreenFrame title="구성원">
+        <ScreenFrame title="멤버">
             {page?.canManage === true ? <InviteForm onInvited={load} /> : null}
             {error === null ? null : <p role="alert" className="text-[length:var(--ui-text-sm)] text-destructive">{error}</p>}
             {page === undefined
                 ? null
                 : (
                     <Card className="p-0">
-                        <ul aria-label="구성원" className="divide-y">
+                        <ul aria-label="멤버" className="divide-y">
                             {page.members.map((member) => <MemberRow key={member.userId} member={member} page={page} run={run} />)}
                         </ul>
                     </Card>

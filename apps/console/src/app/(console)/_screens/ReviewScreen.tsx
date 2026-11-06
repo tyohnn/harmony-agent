@@ -42,7 +42,7 @@ export function ReviewScreen()
             {forbidden
                 ? <p role="alert" className="text-muted-foreground">심사자만 볼 수 있어요.</p>
                 : rows === undefined
-                    ? <p role="alert" className="text-destructive">심사 대기열을 읽지 못했어요. 새로 고쳐 주세요.</p>
+                    ? <p role="alert" className="text-destructive">심사 대기열을 읽지 못했어요. 새로고침해 주세요.</p>
                     : rows.length === 0
                         ? <EmptyState media={<ShieldCheck className="size-6" aria-hidden />} title="심사할 앱이 없어요" />
                         : (

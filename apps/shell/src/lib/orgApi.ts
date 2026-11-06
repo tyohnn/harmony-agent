@@ -79,4 +79,4 @@ export const signUpAndJoin = async (token: string, name: string, password: strin
     send(Moved, paths.invitationAccountApi(token), json("POST", { name, password }));
 
 /** 역할의 이름 */
-export const roleLabel = (role: Role): string => (role === "owner" ? "소유자" : "구성원");
+export const roleLabel = (role: Role): string => (role === "owner" ? "소유자" : "멤버");

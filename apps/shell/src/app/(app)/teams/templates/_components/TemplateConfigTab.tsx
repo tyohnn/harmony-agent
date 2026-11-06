@@ -62,7 +62,7 @@ export function TemplateConfigTab({ shown, readOnly, onChange }: { readonly show
                         </label>
                     </RowCard>
                 ))}
-                <AddButton label="칸 더하기" readOnly={readOnly} onClick={() => onChange({ ...shown, variables: [...shown.variables, { name: "", label: "", kind: "text", required: true }] })} />
+                <AddButton label="칸 추가" readOnly={readOnly} onClick={() => onChange({ ...shown, variables: [...shown.variables, { name: "", label: "", kind: "text", required: true }] })} />
             </ConfigSection>
 
             <ConfigSection title="필요한 앱" optional description="팀원이 쓰는 앱과 그 앱에 줄 권한이에요. 빠진 앱이 있어도 넣을 수 있고, 넣은 뒤에 설치해요.">
@@ -85,7 +85,7 @@ export function TemplateConfigTab({ shown, readOnly, onChange }: { readonly show
                         <ConfigField label="쓰는 까닭" optional><Input value={app.reason ?? ""} onChange={(event) => setApp(index, { ...app, reason: event.target.value })} /></ConfigField>
                     </RowCard>
                 ))}
-                <AddButton label="앱 더하기" readOnly={readOnly} onClick={() => onChange({ ...shown, apps: [...shown.apps, { appId: "", permissions: [] }] })} />
+                <AddButton label="앱 추가" readOnly={readOnly} onClick={() => onChange({ ...shown, apps: [...shown.apps, { appId: "", permissions: [] }] })} />
             </ConfigSection>
 
             <ConfigSection title="승인 자리" optional description="넣는 조직이 자리마다 사람 하나를 골라요. 고른 사람은 팀원으로 들어와요.">
@@ -98,7 +98,7 @@ export function TemplateConfigTab({ shown, readOnly, onChange }: { readonly show
                         <ConfigField label="하는 일" optional><Input value={slot.description ?? ""} onChange={(event) => setSlot(index, { ...slot, description: event.target.value })} /></ConfigField>
                     </RowCard>
                 ))}
-                <AddButton label="자리 더하기" readOnly={readOnly} onClick={() => onChange({ ...shown, approvals: [...shown.approvals, { key: "", label: "" }] })} />
+                <AddButton label="자리 추가" readOnly={readOnly} onClick={() => onChange({ ...shown, approvals: [...shown.approvals, { key: "", label: "" }] })} />
             </ConfigSection>
         </>
     );

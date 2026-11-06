@@ -173,7 +173,7 @@ export function AgentAccounts({ appId, appName, initial }: {
                                             ? (
                                                 <>
                                                     <Button size="sm" variant="ghost" disabled={busy !== null} aria-label={`${agent.name} 권한 확인`} onClick={() => check(agent.deploymentId, agent.name)}>권한 확인</Button>
-                                                    <Button size="sm" variant="ghost" disabled={busy !== null} aria-label={`${agent.name} 등록 거두기`} onClick={() => unregister(agent.deploymentId)}>등록 거두기</Button>
+                                                    <Button size="sm" variant="ghost" disabled={busy !== null} aria-label={`${agent.name} 등록 해제`} onClick={() => unregister(agent.deploymentId)}>등록 해제</Button>
                                                 </>
                                             )
                                             : (

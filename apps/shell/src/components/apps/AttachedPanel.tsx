@@ -79,7 +79,7 @@ export function AttachedPanel({ target: given, subject }: {
 
     if (view === undefined)
     {
-        return <p role="alert" className="text-destructive">붙인 것을 읽지 못했어요. 새로 고쳐 주세요.</p>;
+        return <p role="alert" className="text-destructive">붙인 것을 읽지 못했어요. 새로고침해 주세요.</p>;
     }
 
     const choices = unattached(view);

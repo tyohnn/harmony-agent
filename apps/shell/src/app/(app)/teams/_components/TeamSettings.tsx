@@ -146,7 +146,7 @@ export function TeamSettings({ params }: { readonly params: Promise<{ id: string
                 </TabsContent>
                 <TabsContent value="attached"><AttachedPanel target={{ kind: "team", teamId: id }} subject="이 팀" /></TabsContent>
                 <TabsContent value="connections">
-                    <ConnectionList target={`team:${id}`} note="이 연결로 가져온 내용은 채널의 구성원 모두가 봐요." orgNote="공개 채널은 조직 전체 연결을 써요." />
+                    <ConnectionList target={`team:${id}`} note="이 연결로 가져온 내용은 채널의 멤버 모두가 봐요." orgNote="공개 채널은 조직 전체 연결을 써요." />
                 </TabsContent>
             </Tabs>
             <OpenProjectDialog team={detail} open={opening} onOpenChange={setOpening} />

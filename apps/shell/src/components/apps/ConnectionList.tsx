@@ -59,7 +59,7 @@ export function ConnectionList({ target, note, orgNote }: {
 
     if (listed === undefined)
     {
-        return <p role="alert" className="text-destructive">연결을 읽지 못했어요. 새로 고쳐 주세요.</p>;
+        return <p role="alert" className="text-destructive">연결을 읽지 못했어요. 새로고침해 주세요.</p>;
     }
 
     const shown = listed.holder === "org" && orgNote !== undefined ? orgNote : note;

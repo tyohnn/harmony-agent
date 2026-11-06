@@ -109,7 +109,7 @@ export function Evals({ params }: { readonly params: Promise<{ appId: string }> 
 
     if (data === null)
     {
-        return <p role="alert" className="text-destructive">평가를 읽지 못했어요. 새로 고쳐 주세요.</p>;
+        return <p role="alert" className="text-destructive">평가를 읽지 못했어요. 새로고침해 주세요.</p>;
     }
 
     const importCases = (): void =>

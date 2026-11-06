@@ -92,10 +92,10 @@ export function ShareDialog({ space, path }: { readonly space: SpaceScope; reado
                                     <Button
                                         variant="ghost"
                                         size="sm"
-                                        aria-label={`${share.name ?? HIDDEN_SPACE} 공유 거두기`}
+                                        aria-label={`${share.name ?? HIDDEN_SPACE} 공유 끊기`}
                                         onClick={() => void act(unshareFile(space, path, share.id))}
                                     >
-                                        거두기
+                                        공유 끊기
                                     </Button>
                                 </li>
                             ))}

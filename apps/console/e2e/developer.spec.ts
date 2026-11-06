@@ -75,7 +75,7 @@ test("개발자가 콘솔에서 묶음을 올려 내고, 심사자가 승인해 
 
     const app = page.locator(`[data-bundle="${appId}"]`);
 
-    await app.getByRole("button", { name: "내기" }).click();
+    await app.getByRole("button", { name: "제출하기" }).click();
     await expect(page.getByRole("list", { name: "검사" }).locator('[data-check="domain"]')).toContainText("통과");
     await expect(page.getByRole("list", { name: "검사" })).not.toContainText("고칠 것");
 
@@ -90,7 +90,7 @@ test("개발자가 콘솔에서 묶음을 올려 내고, 심사자가 승인해 
 
     await page.getByLabel("릴리스 노트").fill("첫 버전이에요.");
     await page.getByLabel("리뷰 계정 (선택)").fill("review@example.com / 시험용");
-    await page.getByRole("button", { name: "내기" }).click();
+    await page.getByRole("button", { name: "제출하기" }).click();
 
     await expect(page.locator('[data-slot="submission-status"]')).toHaveText("심사 대기");
     await expect(page.getByRole("list", { name: "심사 기록" }).locator('[data-event="agent-note"]')).toContainText("첫 버전이에요.");
@@ -136,7 +136,7 @@ test("개발자가 콘솔에서 묶음을 올려 내고, 심사자가 승인해 
 
     await expect(installs).toContainText("1");
     await expect(page.getByRole("navigation", { name: "앱 메뉴" }).getByRole("link", { name: "대시보드" })).toHaveAttribute("aria-current", "page");
-    await expect(page.getByLabel("날마다의 도구 호출 차트")).toBeVisible();
+    await expect(page.getByLabel("날짜별 도구 호출 차트")).toBeVisible();
     await page.screenshot({ path: test.info().outputPath("console-dashboard.png"), fullPage: true });
 
     await page.getByRole("navigation", { name: "앱 메뉴" }).getByRole("link", { name: "메시지" }).click();

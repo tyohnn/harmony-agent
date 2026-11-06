@@ -30,7 +30,7 @@ export const sessionEnvironmentOf = (summary: unknown): SessionEnvironment | und
 
 /** 「11월 5일 오전 9:02에 띄운 설정」. 배포 카드의 컴퓨터 줄과 같은 말이다. 시간대를 주지 않으면 이 창의 시간대다 */
 export const bootedLabel = (bootedAt: string, timeZone?: string): string =>
-    `${new Intl.DateTimeFormat("ko-KR", { month: "long", day: "numeric", hour: "numeric", minute: "2-digit", ...(timeZone === undefined ? {} : { timeZone }) }).format(new Date(bootedAt))}에 띄운 설정`;
+    `${new Intl.DateTimeFormat("ko-KR", { month: "long", day: "numeric", hour: "numeric", minute: "2-digit", ...(timeZone === undefined ? {} : { timeZone }) }).format(new Date(bootedAt))}에 띄운 설정`; // ux-writing: 「띄운」은 컴퓨터를 켠 때를 말한다
 
 const ISSUES: Readonly<Record<EnvironmentIssue["kind"], string>> = {
     empty_name: "이름을 적어 주세요.",

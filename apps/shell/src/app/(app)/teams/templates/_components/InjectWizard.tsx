@@ -211,7 +211,7 @@ export function InjectWizard({ params }: { readonly params: Promise<{ id: string
                                             {(context?.organizations ?? []).map((organization) => <NativeSelectOption key={organization.id} value={organization.id}>{organization.name}</NativeSelectOption>)}
                                         </NativeSelect>
                                     </ConfigField>
-                                    <ConfigField label="판">
+                                    <ConfigField label="버전">
                                         <NativeSelect
                                             className="w-full"
                                             value={String(draft.version)}

@@ -118,8 +118,8 @@ export function PlanTab({ kind, id, names }: { readonly kind: ChannelKind; reado
             {plan.editable
                 ? (
                     <form onSubmit={(event) => void add(event)} className="flex gap-2">
-                        <Input value={draft} onChange={(event) => setDraft(event.target.value)} placeholder="작업 더하기" aria-label="새 작업" maxLength={200} />
-                        <Button type="submit" variant="outline" disabled={draft.trim() === ""}>더하기</Button>
+                        <Input value={draft} onChange={(event) => setDraft(event.target.value)} placeholder="작업 추가" aria-label="새 작업" maxLength={200} />
+                        <Button type="submit" variant="outline" disabled={draft.trim() === ""}>추가</Button>
                     </form>
                 )
                 : null}

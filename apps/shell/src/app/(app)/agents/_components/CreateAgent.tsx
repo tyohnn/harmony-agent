@@ -18,7 +18,7 @@ import { paths } from "@/lib/paths";
 import { TEMPLATES } from "./templates";
 
 /**
- * 만들기. Console 의 「무엇을 만들고 싶으신가요?」를 따른다: 설명 한 칸, 템플릿 카드, 「빈 에이전트에서 시작하세요」.
+ * 만들기. Console 의 만들기 화면을 따른다: 설명 한 칸, 템플릿 카드, 「빈 에이전트로 시작」.
  *
  * ⚠ Console 은 설명으로 모델이 초안을 짓는다. 이 창은 실물 열쇠가 생기기 전까지 설명을 이름 · 설명 · 프롬프트로 옮겨 만든다
  *    (`fromDescription`). 만들면 그 정의의 구성 탭으로 가서 고친다.
@@ -60,8 +60,7 @@ export function CreateAgent()
             <div className="min-h-0 flex-1 overflow-y-auto">
                 <div className="mx-auto flex w-full max-w-5xl flex-col items-center gap-8 px-6 py-12">
                     <div className="flex flex-col items-center gap-2 text-center">
-                        <h1 className="text-[length:var(--ui-text-2xl)] font-semibold">무엇을 만들고 싶으신가요?</h1>
-                        <p className="text-muted-foreground">에이전트를 설명하거나 시작할 템플릿을 선택하세요.</p>
+                        <h1 className="text-[length:var(--ui-text-2xl)] font-semibold">어떤 에이전트를 만들까요?</h1>
                     </div>
                     <form
                         className="relative w-full max-w-3xl"
@@ -75,7 +74,7 @@ export function CreateAgent()
                             aria-label="에이전트 설명"
                             rows={3}
                             value={text}
-                            placeholder="README 와 코드가 다른 곳을 찾아 고치고, 고친 이유를 짧게 남기는 문서 에이전트…"
+                            placeholder="README와 코드가 다른 곳을 찾아 고치고, 고친 이유를 짧게 남기는 문서 에이전트…"
                             className="min-h-28 resize-none pr-14"
                             onChange={(event) => setText(event.target.value)}
                             onKeyDown={(event) =>
@@ -105,7 +104,7 @@ export function CreateAgent()
                     </ul>
                     <p className="text-muted-foreground">
                         또는{" "}
-                        <button type="button" className="text-primary underline-offset-4 hover:underline" disabled={busy} onClick={() => create(blankConfig("새 에이전트"))}>빈 에이전트에서 시작하세요</button>.
+                        <button type="button" className="text-primary underline-offset-4 hover:underline" disabled={busy} onClick={() => create(blankConfig("새 에이전트"))}>빈 에이전트로 시작</button>.
                     </p>
                 </div>
             </div>

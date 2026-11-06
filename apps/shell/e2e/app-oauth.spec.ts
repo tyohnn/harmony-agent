@@ -125,7 +125,7 @@ test.describe("앱 연결", () =>
 
             await page.goto(`/teams/${team.id}/settings`);
             await page.getByRole("tab", { name: "연결" }).click();
-            await expect(page.getByText("이 연결로 가져온 내용은 채널의 구성원 모두가 봐요.")).toBeVisible();
+            await expect(page.getByText("이 연결로 가져온 내용은 채널의 멤버 모두가 봐요.")).toBeVisible();
             await expect(page.getByRole("list", { name: "앱 연결" }).locator('[data-app="sample-todo"]')).toContainText("연결 안 됨");
             await page.screenshot({ path: test.info().outputPath("apps-oauth-team.png") });
 
@@ -137,7 +137,7 @@ test.describe("앱 연결", () =>
             await page.getByRole("button", { name: "채널 메뉴" }).click();
             await page.getByRole("menuitem", { name: "연결" }).click();
             await expect(page).toHaveURL(new RegExp(`/projects/${project.id}\\?connections=1$`));
-            await expect(page.getByRole("dialog", { name: "연결" })).toContainText("이 연결로 가져온 내용은 채널의 구성원 모두가 봐요.");
+            await expect(page.getByRole("dialog", { name: "연결" })).toContainText("이 연결로 가져온 내용은 채널의 멤버 모두가 봐요.");
             await expect(projectRow).toContainText("연결 안 됨");
             await projectRow.getByRole("button", { name: "할 일 카드 연결하기", exact: true }).click();
             await expect(page.getByRole("heading", { name: "할 일 카드에 연결할까요?" })).toBeVisible();
@@ -295,7 +295,7 @@ test.describe("앱 연결", () =>
             await page.screenshot({ path: test.info().outputPath("apps-agent-accounts.png") });
 
             // 등록을 거두면 앱에서도 빠진다
-            await mine.getByRole("button", { name: `${name} 등록 거두기` }).click();
+            await mine.getByRole("button", { name: `${name} 등록 해제` }).click();
             await expect(mine).toContainText("등록 안 함");
             expect((await stats(request)).agents.map((each) => each.name)).not.toContain(name);
         }

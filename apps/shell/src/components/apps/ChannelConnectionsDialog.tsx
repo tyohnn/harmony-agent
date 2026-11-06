@@ -46,7 +46,7 @@ export function ChannelConnectionsDialog({ channel, open, onOpenChange }: {
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent className="sm:max-w-lg">
                 <DialogHeader><DialogTitle>연결</DialogTitle></DialogHeader>
-                {open ? <ConnectionList target={channel} note="이 연결로 가져온 내용은 채널의 구성원 모두가 봐요." orgNote="공개 채널은 조직 전체 연결을 써요." /> : null}
+                {open ? <ConnectionList target={channel} note="이 연결로 가져온 내용은 채널의 멤버 모두가 봐요." orgNote="공개 채널은 조직 전체 연결을 써요." /> : null}
             </DialogContent>
         </Dialog>
     );

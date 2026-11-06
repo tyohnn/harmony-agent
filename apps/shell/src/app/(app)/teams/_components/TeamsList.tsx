@@ -39,7 +39,7 @@ export function TeamsList()
             {teams === null
                 ? null
                 : teams === undefined
-                    ? <p role="alert" className="text-destructive">팀 목록을 읽지 못했어요. 새로 고쳐 주세요.</p>
+                    ? <p role="alert" className="text-destructive">팀 목록을 읽지 못했어요. 새로고침해 주세요.</p>
                     : teams.length === 0
                         ? <EmptyState media={<Users className="size-6" aria-hidden />} title="아직 팀이 없어요" description="팀을 만들고 사람과 배포를 팀원으로 더해 보세요." action={create} />
                         : (

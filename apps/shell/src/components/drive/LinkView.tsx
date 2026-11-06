@@ -138,7 +138,7 @@ export function LinkView({ space, path, file = false }: { readonly space: SpaceS
                 )
                 : null}
 
-            {file && state.kind === "none" ? <p role="note" className={note}>이 형식의 파일을 열 수 있는 앱이 없어요. 앱의 설정에서 「드라이브 링크 열기」를 허용했는지 확인해 주세요. 지금은 「미리 보기」와 「받기」로 볼 수 있어요.</p> : null}
+            {file && state.kind === "none" ? <p role="note" className={note}>이 파일을 열 수 있는 앱이 없어요.</p> : null}
 
             {!file && state.kind === "none"
                 ? (

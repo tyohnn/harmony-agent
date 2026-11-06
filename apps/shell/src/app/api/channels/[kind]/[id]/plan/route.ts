@@ -36,7 +36,7 @@ const answer = (changed: PlanChangeResult): Response =>
         case "missing":
             return Response.json(MISSING, { status: 404 });
         case "not-member":
-            return Response.json({ error: "채널의 구성원만 계획을 고칠 수 있어요.", reason: "not-member" }, { status: 403 });
+            return Response.json({ error: "채널의 멤버만 계획을 고칠 수 있어요.", reason: "not-member" }, { status: 403 });
         case "bad-title":
             return Response.json({ error: "작업은 200자 안의 글로 적어 주세요." }, { status: 400 });
         case "full":

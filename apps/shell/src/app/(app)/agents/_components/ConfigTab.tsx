@@ -30,9 +30,9 @@ import { ToolsSection } from "./ToolsSection";
 const HOOK_EVENTS = ["PreToolUse", "PostToolUse", "UserPromptSubmit", "Stop", "SessionStart", "Notification"] as const;
 
 const MULTIAGENT = [
-    { key: "workflows", label: "Workflows", note: "스스로 일을 나누고, 여러 에이전트가 함께 도는 워크플로로 돌립니다." },
-    { key: "subagents", label: "Subagents", note: "일을 다른 에이전트에게 맡기고, 저마다 제 스레드에서 돕니다." },
-    { key: "advisor", label: "어드바이저", note: "차례 도중에 더 센 모델에게 묻습니다." },
+    { key: "workflows", label: "Workflows", note: "일을 나눠 여러 에이전트가 함께 해요." },
+    { key: "subagents", label: "Subagents", note: "일을 다른 에이전트에게 맡겨요. 맡은 에이전트는 따로 일해요." },
+    { key: "advisor", label: "어드바이저", note: "답하는 도중에 더 센 모델에게 물어봐요." },
 ] as const;
 
 const isMode = (value: string): value is NonNullable<AgentConfig["permission_mode"]> => MODES.some((mode) => mode.key === value);
@@ -73,7 +73,7 @@ export function ConfigTab({ detail, notice, onSave }: { readonly detail: AgentDe
                 ? <div className="py-4"><CodeBlock size="sm" title={`agent v${version}.json`} code={JSON.stringify(shown, null, 2)} /></div>
                 : (
                     <fieldset disabled={readOnly} className="flex flex-col">
-                        <ConfigSection title="일반" description="이 에이전트가 무엇이며 어떤 방식으로 프롬프트를 받는지 설명합니다.">
+                        <ConfigSection title="일반">
                             <ConfigField label="이름"><Input value={shown.name} onChange={(event) => change({ ...draft, name: event.target.value })} /></ConfigField>
                             <ConfigField label="모델">
                                 <div className="flex gap-2">
@@ -90,11 +90,11 @@ export function ConfigTab({ detail, notice, onSave }: { readonly detail: AgentDe
                             <ConfigField label="시스템 프롬프트" optional><Textarea rows={12} value={shown.system ?? ""} onChange={(event) => change({ ...draft, system: event.target.value })} /></ConfigField>
                         </ConfigSection>
 
-                        <ConfigSection title="도구" optional description="이 에이전트가 사용할 수 있는 기본 제공 도구, MCP 서버 및 사용자 지정 도구입니다.">
+                        <ConfigSection title="도구" optional>
                             <ToolsSection config={shown} readOnly={readOnly} onChange={change} />
                         </ConfigSection>
 
-                        <ConfigSection title="Skills" optional description="이 에이전트가 필요할 때 로드하는 지침 및 스크립트입니다.">
+                        <ConfigSection title="Skills" optional>
                             {shown.skills.map((item) => (
                                 <div key={item.skill_id} className="flex items-center gap-2 rounded-md border border-border px-3 py-2">
                                     <Badge variant="outline">{item.type}</Badge>
@@ -108,7 +108,7 @@ export function ConfigTab({ detail, notice, onSave }: { readonly detail: AgentDe
                             </div>
                         </ConfigSection>
 
-                        <ConfigSection title="멀티에이전트" optional description="이 에이전트가 작업을 맡길 수 있는 서브에이전트입니다.">
+                        <ConfigSection title="멀티에이전트" optional>
                             {MULTIAGENT.map((item) => (
                                 <label key={item.key} className="flex items-start gap-3">
                                     <Checkbox checked={flags[item.key]} onCheckedChange={(checked) => change(withMultiagent(draft, { ...multiagentFlags(draft), [item.key]: checked === true }))} />
@@ -120,7 +120,7 @@ export function ConfigTab({ detail, notice, onSave }: { readonly detail: AgentDe
                             ))}
                         </ConfigSection>
 
-                        <ConfigSection title="Agent SDK" optional description="클로드 코드로 돌릴 때만 쓰는 칸이에요. Managed Agents 에는 없어요.">
+                        <ConfigSection title="Agent SDK" optional description="클로드 코드로 돌릴 때만 쓰는 칸이에요.">
                             <ConfigField label="권한 방식">
                                 <NativeSelect
                                     value={shown.permission_mode ?? ""}

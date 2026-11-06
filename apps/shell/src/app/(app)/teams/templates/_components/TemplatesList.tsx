@@ -38,7 +38,7 @@ export function TemplatesList()
             {templates === null
                 ? null
                 : templates === undefined
-                    ? <p role="alert" className="text-destructive">템플릿 목록을 읽지 못했어요. 새로 고쳐 주세요.</p>
+                    ? <p role="alert" className="text-destructive">템플릿 목록을 읽지 못했어요. 새로고침해 주세요.</p>
                     : templates.length === 0
                         ? (
                             <EmptyState
@@ -54,7 +54,7 @@ export function TemplatesList()
                                     <TableRow>
                                         <TableHead>이름</TableHead>
                                         <TableHead>팀원</TableHead>
-                                        <TableHead>판</TableHead>
+                                        <TableHead>버전</TableHead>
                                         <TableHead>마지막 업데이트</TableHead>
                                     </TableRow>
                                 </TableHeader>

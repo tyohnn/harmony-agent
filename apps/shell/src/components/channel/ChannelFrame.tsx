@@ -85,7 +85,7 @@ export function ChannelFrame({ closed, name, starred, onStar, lead, members, men
                 <TabsList variant="line" className="h-9">
                     {tabs.map((tab) => <TabsTrigger key={tab.value} value={tab.value} className="gap-1.5 px-2">{tab.icon}{tab.label}</TabsTrigger>)}
                 </TabsList>
-                <Idle label="탭 더하기"><Plus aria-hidden /></Idle>
+                <Idle label="탭 추가"><Plus aria-hidden /></Idle>
             </div>
             {tabs.map((tab) => <TabsContent key={tab.value} value={tab.value} className="flex min-h-0 flex-1 flex-col">{tab.content}</TabsContent>)}
         </Tabs>

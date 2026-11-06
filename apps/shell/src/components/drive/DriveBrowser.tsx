@@ -242,7 +242,7 @@ export function DriveBrowser({ space: given, openPath, readOnly, className }: {
                         ? <FileView key={`${spaceParam(openSpace)}:${open.path}`} space={openSpace} path={open.path} {...(open.shared === undefined ? {} : { shared: open.shared })} onSaved={() => void reload()} />
                         : listing.kind === "ready" && entries.length === 0
                             ? readOnly === undefined
-                                ? <EmptyState className="m-auto" title="아직 파일이 없어요" description="새 파일을 만들어 첫 판을 저장해 보세요." action={newFile} />
+                                ? <EmptyState className="m-auto" title="아직 파일이 없어요" action={newFile} />
                                 : <EmptyState className="m-auto" title="아직 파일이 없어요" />
                             : listing.kind === "ready"
                                 ? <p className="m-auto text-muted-foreground">왼쪽에서 파일을 골라 주세요.</p>

@@ -19,7 +19,7 @@ export const POST = asPerson(async (_request, { params }: { params: Promise<{ ki
         case "joined":
             return Response.json(joined.standing);
         case "closed":
-            return Response.json({ error: "비공개 채널은 구성원이 초대하면 들어올 수 있어요." }, { status: 403 });
+            return Response.json({ error: "비공개 채널은 멤버가 초대하면 들어올 수 있어요." }, { status: 403 });
         case "missing":
             return Response.json({ error: "채널이 없어요." }, { status: 404 });
     }

@@ -132,7 +132,7 @@ export function TemplateDetailScreen({ params }: { readonly params: Promise<{ id
 
             if (sent.ok)
             {
-                setNotice(sent.value.version === latest ? "바뀐 것이 없어 판을 그대로 두었어요." : `새 판으로 저장했어요 · v${sent.value.version}`);
+                setNotice(sent.value.version === latest ? "바뀐 것이 없어 버전을 그대로 두었어요." : `새 버전으로 저장했어요 · v${sent.value.version}`);
                 load();
 
                 return;
@@ -159,8 +159,8 @@ export function TemplateDetailScreen({ params }: { readonly params: Promise<{ id
             {readOnly
                 ? (
                     <div role="status" className="flex flex-wrap items-center gap-3 rounded-md border border-border bg-muted/40 px-4 py-3 text-[length:var(--ui-text-sm)]">
-                        지난 판(v{version})을 보고 있어요. 지난 판은 고칠 수 없어요.
-                        <Button type="button" size="sm" variant="outline" className="ml-auto" disabled={saving} onClick={() => save(shown)}>이 판으로 되돌리기</Button>
+                        지난 버전(v{version})을 보고 있어요. 지난 버전은 고칠 수 없어요.
+                        <Button type="button" size="sm" variant="outline" className="ml-auto" disabled={saving} onClick={() => save(shown)}>이 버전으로 되돌리기</Button>
                     </div>
                 )
                 : null}
@@ -174,7 +174,7 @@ export function TemplateDetailScreen({ params }: { readonly params: Promise<{ id
                         <div data-slot="save-bar" className="sticky bottom-0 mt-4 flex items-center gap-3 rounded-lg border border-border bg-card px-4 py-3 shadow-sm">
                             <span className="text-[length:var(--ui-text-sm)] text-muted-foreground">저장하지 않은 변경 사항이 있어요.</span>
                             <Button type="button" variant="ghost" className="ml-auto" disabled={saving} onClick={() => { setDraft(record.content); setIssues([]); }}>되돌리기</Button>
-                            <Button type="button" disabled={saving} onClick={() => save(draft)}>새 판으로 저장</Button>
+                            <Button type="button" disabled={saving} onClick={() => save(draft)}>새 버전으로 저장</Button>
                         </div>
                     )
                     : null}
@@ -196,7 +196,7 @@ export function TemplateDetailScreen({ params }: { readonly params: Promise<{ id
                     <DropdownMenu>
                         <DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label="더 보기" />}><MoreHorizontal aria-hidden /></DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
-                            <DropdownMenuItem disabled={!dirty || readOnly || saving} onClick={() => save(draft)}>새 판으로 저장</DropdownMenuItem>
+                            <DropdownMenuItem disabled={!dirty || readOnly || saving} onClick={() => save(draft)}>새 버전으로 저장</DropdownMenuItem>
                             <DropdownMenuItem onClick={duplicate}>복제</DropdownMenuItem>
                             <DropdownMenuItem onClick={() => void navigator.clipboard?.writeText(JSON.stringify(shown, null, 2)).catch(() => undefined)}>원본 복사</DropdownMenuItem>
                         </DropdownMenuContent>
@@ -218,7 +218,7 @@ export function TemplateDetailScreen({ params }: { readonly params: Promise<{ id
                     <TabsTrigger value="members">팀원</TabsTrigger>
                     <TabsTrigger value="schedules">일정</TabsTrigger>
                     <TabsTrigger value="space">공간 틀</TabsTrigger>
-                    <TabsTrigger value="history">판 내력</TabsTrigger>
+                    <TabsTrigger value="history">버전 기록</TabsTrigger>
                 </TabsList>
                 <TabsContent value="config">{editor(<TemplateConfigTab shown={shown} readOnly={readOnly} onChange={setDraft} />)}</TabsContent>
                 <TabsContent value="members">{editor(<TemplateMembersTab shown={shown} readOnly={readOnly} onChange={setDraft} />)}</TabsContent>

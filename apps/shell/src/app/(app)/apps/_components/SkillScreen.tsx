@@ -93,29 +93,29 @@ export function SkillScreen({ params }: { readonly params: Promise<{ id: string 
                 ? null
                 : (
                     <Field>
-                        <FieldLabel htmlFor="skill-next">새 판 올리기</FieldLabel>
+                        <FieldLabel htmlFor="skill-next">새 버전 올리기</FieldLabel>
                         <Textarea id="skill-next" rows={12} className="font-mono text-[length:var(--ui-text-sm)]" value={text} onChange={(event) => setDraft(event.target.value)} />
-                        <FieldDescription>올리면 곧바로 지금 판이 돼요. 맨 앞의 name 은 스킬 이름과 같아야 해요.</FieldDescription>
+                        <FieldDescription>올리면 곧바로 지금 버전이 돼요. 맨 앞의 name은 스킬 이름과 같아야 해요.</FieldDescription>
                         <div className="flex gap-2">
-                            <Button disabled={busy || text === (current?.content ?? "")} onClick={() => run(() => addSkillVersion(id, text), () => setDraft(null))}>판 올리기</Button>
+                            <Button disabled={busy || text === (current?.content ?? "")} onClick={() => run(() => addSkillVersion(id, text), () => setDraft(null))}>버전 올리기</Button>
                             {draft === null ? null : <Button variant="ghost" onClick={() => setDraft(null)}>되돌리기</Button>}
                         </div>
                     </Field>
                 )}
-            <ul aria-label="판" className="flex flex-col gap-2">
+            <ul aria-label="버전" className="flex flex-col gap-2">
                 {[...detail.versions].reverse().map((version) => (
                     <li key={version.version} data-version={version.version}>
                         <Card className="gap-2 px-4 py-3">
                             <div className="flex flex-wrap items-center gap-2">
                                 <span className="font-medium">{`v${version.version}`}</span>
                                 <Badge variant={version.status === "approved" ? "outline" : "secondary"}>{statusLabel(version)}</Badge>
-                                {version.version === detail.current ? <Badge>지금 판</Badge> : null}
+                                {version.version === detail.current ? <Badge>지금 버전</Badge> : null}
                                 <span className="text-[length:var(--ui-text-sm)] text-muted-foreground">{version.authoredBy.name}{version.authoredBy.type === "instance" ? " (에이전트)" : ""} · {version.description}</span>
                                 {version.status === "proposed" && !detail.archived
                                     ? (
                                         <div className="ml-auto flex gap-1">
-                                            <Button size="sm" disabled={busy} aria-label={`${version.version}판 승인`} onClick={() => run(() => decideSkillVersion(id, version.version, "approved"))}>승인</Button>
-                                            <Button size="sm" variant="outline" disabled={busy} aria-label={`${version.version}판 거절`} onClick={() => run(() => decideSkillVersion(id, version.version, "rejected"))}>거절</Button>
+                                            <Button size="sm" disabled={busy} aria-label={`버전 ${version.version} 승인`} onClick={() => run(() => decideSkillVersion(id, version.version, "approved"))}>승인</Button>
+                                            <Button size="sm" variant="outline" disabled={busy} aria-label={`버전 ${version.version} 거절`} onClick={() => run(() => decideSkillVersion(id, version.version, "rejected"))}>거절</Button>
                                         </div>
                                     )
                                     : null}
@@ -129,7 +129,7 @@ export function SkillScreen({ params }: { readonly params: Promise<{ id: string 
                 <AlertDialogContent>
                     <AlertDialogHeader>
                         <AlertDialogTitle>스킬을 보관할까요?</AlertDialogTitle>
-                        <AlertDialogDescription>보관하면 붙인 곳에서 모두 떨어지고 새 판도 올릴 수 없어요. 이름은 다시 쓸 수 없어요.</AlertDialogDescription>
+                        <AlertDialogDescription>보관하면 붙인 곳에서 모두 떨어지고 새 버전도 올릴 수 없어요. 이름은 다시 쓸 수 없어요.</AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
                         <AlertDialogCancel>닫기</AlertDialogCancel>

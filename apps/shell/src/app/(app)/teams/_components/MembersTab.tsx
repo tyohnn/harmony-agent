@@ -54,7 +54,7 @@ export function MembersTab({ detail, onChanged }: { readonly detail: TeamDetail;
 
     const add = (
         <DropdownMenu>
-            <DropdownMenuTrigger render={<Button variant="outline" />}><UserPlus data-icon="inline-start" aria-hidden />팀원 더하기</DropdownMenuTrigger>
+            <DropdownMenuTrigger render={<Button variant="outline" />}><UserPlus data-icon="inline-start" aria-hidden />팀원 추가</DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="min-w-56">
                 {joined.has(actorKey(me))
                     ? null

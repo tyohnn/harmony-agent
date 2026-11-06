@@ -187,11 +187,11 @@ export const changeMember = async (config: KernelConfig, userId: string, change:
     switch (verdict.kind)
     {
         case "not-owner":
-            return { kind: "refused", status: 403, error: "조직의 소유자만 구성원을 바꿀 수 있어요." };
+            return { kind: "refused", status: 403, error: "조직의 소유자만 멤버를 바꿀 수 있어요." };
         case "not-member":
-            return { kind: "refused", status: 404, error: "그 구성원을 찾지 못했어요." };
+            return { kind: "refused", status: 404, error: "그 멤버를 찾지 못했어요." };
         case "last-owner":
-            return { kind: "refused", status: 409, error: change.kind === "remove" ? "마지막 소유자는 뺄 수 없어요. 다른 사람을 먼저 소유자로 정해 주세요." : "마지막 소유자는 구성원으로 바꿀 수 없어요. 다른 사람을 먼저 소유자로 정해 주세요." };
+            return { kind: "refused", status: 409, error: change.kind === "remove" ? "마지막 소유자는 뺄 수 없어요. 다른 사람을 먼저 소유자로 정해 주세요." : "마지막 소유자는 멤버로 바꿀 수 없어요. 다른 사람을 먼저 소유자로 정해 주세요." };
         case "unchanged":
             return { kind: "changed" };
         case "ok":
@@ -202,7 +202,7 @@ export const changeMember = async (config: KernelConfig, userId: string, change:
         ? await config.store.removeMember(config.tenantId, userId, now.toISOString())
         : (await config.store.setMemberRole(config.tenantId, userId, change.role)) !== undefined;
 
-    return done ? { kind: "changed" } : { kind: "refused", status: 404, error: "그 구성원을 찾지 못했어요." };
+    return done ? { kind: "changed" } : { kind: "refused", status: 404, error: "그 멤버를 찾지 못했어요." };
 };
 
 export interface InvitationPreview

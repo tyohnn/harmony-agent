@@ -106,8 +106,7 @@ export function FilesPanel({ sessionId, openPath, onOpen }: { readonly sessionId
                     ? (
                         <div className="m-auto flex max-w-xs flex-col items-center gap-2 text-center">
                             <Folder className="size-6 text-muted-foreground" aria-hidden />
-                            <p className="font-medium">열린 파일이 여기에 표시됩니다</p>
-                            <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">트리에서 파일을 선택하거나, 대화 내의 파일 경로를 클릭하세요.</p>
+                            <p className="font-medium">열린 파일이 없어요</p>
                         </div>
                     )
                     : "text" in content

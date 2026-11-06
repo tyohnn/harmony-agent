@@ -24,7 +24,7 @@ import { paths } from "@/lib/paths";
  * ⚠ 스킬은 `SKILL.md` 하나다. 맨 앞의 `name` 이 스킬 이름과 같아야 하고 `description` 이 있어야 한다.
  * ⚠ 스킬을 붙이는 일은 팀 · 프로젝트 · 배포의 「앱 · 스킬」에서 한다. 여기서는 붙이지 않는다.
  */
-const template = (name: string): string => `---\nname: ${name === "" ? "my-skill" : name}\ndescription: 이 스킬을 언제 쓰는지 한 줄로 적어 주세요.\n---\n\n여기에 스킬이 알려 줄 내용을 적어 주세요.\n`;
+const template = (name: string): string => `---\nname: ${name === "" ? "my-skill" : name}\ndescription: 이 스킬을 언제 쓰는지 한 줄로 적어 주세요.\n---\n\n여기에 스킬이 알려 줄 내용을 적어 주세요.\n`; // ux-writing: 새 스킬의 본보기 SKILL.md 다. 사람이 고쳐 쓰는 원문이다
 
 function CreateDialog({ open, onOpenChange, onCreated }: { readonly open: boolean; readonly onOpenChange: (open: boolean) => void; readonly onCreated: (id: string) => void })
 {
@@ -97,7 +97,7 @@ export function SkillsScreen()
             {skills === null
                 ? null
                 : skills === undefined
-                    ? <p role="alert" className="text-destructive">스킬을 읽지 못했어요. 새로 고쳐 주세요.</p>
+                    ? <p role="alert" className="text-destructive">스킬을 읽지 못했어요. 새로고침해 주세요.</p>
                     : skills.length === 0
                         ? <EmptyState media={<Sparkles className="size-6" aria-hidden />} title="아직 만든 스킬이 없어요" description="앱에 속하지 않은 스킬을 만들어 팀 · 프로젝트 · 배포에 붙일 수 있어요." action={<Button onClick={() => setCreating(true)}>스킬 만들기</Button>} />
                         : (
@@ -111,7 +111,7 @@ export function SkillsScreen()
                                             </div>
                                             <div className="ml-auto flex items-center gap-2">
                                                 {skill.pending === 0 ? null : <Badge variant="secondary">{`제안 ${skill.pending}`}</Badge>}
-                                                <Badge variant="outline">{skill.current === undefined ? "승인한 판 없음" : `v${skill.current}`}</Badge>
+                                                <Badge variant="outline">{skill.current === undefined ? "승인한 버전 없음" : `v${skill.current}`}</Badge>
                                             </div>
                                         </Card>
                                     </li>

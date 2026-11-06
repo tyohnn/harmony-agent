@@ -10,7 +10,7 @@ import { approveAll, README } from "./helpers";
 const fromBlank = async (page: Page): Promise<string> =>
 {
     await page.goto("/agents/new");
-    await page.getByRole("button", { name: "빈 에이전트에서 시작하세요" }).click();
+    await page.getByRole("button", { name: "빈 에이전트로 시작" }).click();
     await expect(page).toHaveURL(/\/agents\/[0-9a-f-]{36}$/);
 
     return new URL(page.url()).pathname;
@@ -33,7 +33,7 @@ test.describe("에이전트", () =>
         await expect(page.getByRole("list", { name: "에이전트 메뉴" }).getByRole("link")).toHaveText(["개요", "만들기", "에이전트", "세션", "배포", "환경"]);
         await page.getByRole("list", { name: "에이전트 메뉴" }).getByRole("link", { name: "만들기" }).click();
 
-        await expect(page.getByRole("heading", { name: "무엇을 만들고 싶으신가요?" })).toBeVisible();
+        await expect(page.getByRole("heading", { name: "어떤 에이전트를 만들까요?" })).toBeVisible();
         await expect(page.getByRole("textbox", { name: "에이전트 설명" })).toBeVisible();
         await page.getByRole("list", { name: "템플릿" }).getByRole("button", { name: /코드 리뷰어/ }).click();
 

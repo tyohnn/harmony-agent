@@ -31,7 +31,7 @@ test.describe("머리와 곁칸", () =>
         await page.getByRole("button", { name: "파일", exact: true }).click();
         await expect(info).toHaveCount(0);
         await expect(toggle).toHaveAttribute("aria-pressed", "false");
-        await expect(files.getByText("열린 파일이 여기에 표시됩니다")).toBeVisible();
+        await expect(files.getByText("열린 파일이 없어요")).toBeVisible();
 
         await files.getByRole("button", { name: "README.md" }).click();
         await expect(files).toContainText("# 할일 메모");
@@ -109,7 +109,7 @@ test.describe("머리와 곁칸", () =>
 
         await page.getByRole("button", { name: "세션 메뉴" }).click();
 
-        for (const label of ["다음에서 열기", "이름 변경", "링크 복사", "트랜스크립트 보기", "클라우드 환경 편집", "보관", "삭제"])
+        for (const label of ["이름 변경", "링크 복사", "트랜스크립트 보기", "보관", "삭제"])
         {
             await expect(page.getByRole("menuitem", { name: new RegExp(label) })).toBeVisible();
         }

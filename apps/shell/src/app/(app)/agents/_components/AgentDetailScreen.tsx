@@ -49,7 +49,7 @@ export function AgentDetailScreen({ params }: { readonly params: Promise<{ id: s
 
     if (detail === undefined)
     {
-        return <EmptyState className="h-full" title="에이전트가 없어요" description="지워졌거나 다른 테넌트의 에이전트예요." action={<Button nativeButton={false} render={<Link href={paths.agents()} />}>에이전트 목록</Button>} />;
+        return <EmptyState className="h-full" title="에이전트가 없어요" description="지워졌거나 볼 수 없는 에이전트예요." action={<Button nativeButton={false} render={<Link href={paths.agents()} />}>에이전트 목록</Button>} />;
     }
 
     const { agent } = detail;
@@ -108,7 +108,7 @@ export function AgentDetailScreen({ params }: { readonly params: Promise<{ id: s
                 <TabsContent value="sessions"><SessionsTab agentId={id} /></TabsContent>
                 <TabsContent value="deployments"><DeploymentsTab detail={detail} onChange={load} /></TabsContent>
                 <TabsContent value="observability">
-                    <EmptyState className="py-12" title="아직 모은 것이 없어요" description="이 에이전트의 세션에서 오간 사건 · 도구 호출 · 비용을 모아 보여 줄 자리예요." />
+                    <EmptyState className="py-12" title="아직 모은 것이 없어요" />
                 </TabsContent>
             </Tabs>
         </DetailFrame>
