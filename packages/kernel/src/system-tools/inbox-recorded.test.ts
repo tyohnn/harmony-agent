@@ -20,6 +20,7 @@ import { sdkToolName } from "./registry";
 import { MEMORY_TOOLS } from "./memory";
 import { RELAY_TOOLS } from "./relay";
 import { THREAD_TOOLS } from "./thread";
+import { WITHDRAWN_TOOLS } from "../testing/withdrawn";
 
 /**
  * 실물 녹취 `20261105-090646`: 마케팅팀 채널에 사람이 아무도 부르지 않고 「오늘 정한 것과 내가 정해야 할 것을 받은편지함으로 보고해
@@ -86,7 +87,7 @@ describe("실물 녹취 · 코디네이터가 받은편지함에 보고한다", 
         //    없었다. 그 뒤에 더한 도구는 이 녹취의 목록에 없다
         const then = SYSTEM_TOOLS.filter((tool) => !RELAY_TOOLS.includes(tool) && !THREAD_TOOLS.includes(tool) && !MEMORY_TOOLS.includes(tool)).map((tool) => sdkToolName(tool.name));
 
-        expect(started?.kind === "session.started" ? started.tools.filter((name) => name.startsWith("mcp__os__")).sort() : []).toEqual([...then].sort());
+        expect(started?.kind === "session.started" ? started.tools.filter((name) => name.startsWith("mcp__os__")).sort() : []).toEqual([...then, ...WITHDRAWN_TOOLS].sort());
     });
 
     it("모델은 브리핑의 채널 요약만 보고 inbox_report 를 한 번 불러 정한 것과 사람이 정할 것을 담았고, 답에는 그 채널과 스레드가 붙었다", () =>
@@ -114,7 +115,7 @@ describe("실물 녹취 · 코디네이터가 받은편지함에 보고한다", 
 
     it("녹취에서 모델이 넣은 값은 지금의 Effect Schema 를 지난다", () =>
     {
-        for (const call of calls.filter((each) => each.name.startsWith("mcp__os__")))
+        for (const call of calls.filter((each) => each.name.startsWith("mcp__os__") && !WITHDRAWN_TOOLS.has(each.name)))
         {
             const tool = SYSTEM_TOOLS.find((candidate) => sdkToolName(candidate.name) === call.name);
 

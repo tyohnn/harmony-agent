@@ -95,7 +95,7 @@ describe("실물 차례의 시스템 도구", () =>
     {
         const lead = await systemTurn(await sessionInLedger(config, cast.lead), cast.lead, config);
         const copy = await systemTurn(await sessionInLedger(config, cast.copy), cast.copy, config);
-        const coordinatorOnly = ["mcp__os__thread_open", "mcp__os__summary_update", "mcp__os__inbox_report", "mcp__os__thread_send"];
+        const coordinatorOnly = ["mcp__os__thread_open", "mcp__os__inbox_report", "mcp__os__thread_send"];
 
         expect(lead?.tools.filter((name) => coordinatorOnly.includes(name))).toEqual(coordinatorOnly);
         expect(lead?.allowedTools.filter((name) => coordinatorOnly.includes(name))).toEqual([]);

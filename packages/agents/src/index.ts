@@ -22,8 +22,8 @@ export { audienceCoversFile, canEditFile, canManageShares, canReadFile, fileWrit
 export type { FilePlacement, FileShare, SharedEntry, ShareListing, ShareVerdict } from "./drive-share";
 export { CHANNEL_MESSAGE_LIMIT, ChannelScope, channelAgents, coordinatedChannels, coordinatorOf, mentionOf, replyOf, routeOf, sameChannel, THREAD_RESULT_LIMIT, threadReplyOf, withoutMention } from "./channel";
 export type { Callable, ChannelMessage, Reply, Route, ThreadAnswer, ThreadClosure, ThreadSession } from "./channel";
-export { appendDigestLine, digestLine, threadHref } from "./channel-digest";
-export type { DigestLine, DigestLineAppend, WrittenFile } from "./channel-digest";
+export { digestLine, threadHref } from "./channel-digest";
+export type { DigestLine, WrittenFile } from "./channel-digest";
 export { BRIEFING_TOKEN_LIMIT, composeBriefing, LINE_LIMIT, MEMORY_SHARE, SHARED_FILES_FLOOR, SHARED_FILES_SHARE } from "./channel-briefing";
 export type { Briefing, BriefingChannel, BriefingInput, BriefingSharedFile, ReceivedRelay, ThreadLine } from "./channel-briefing";
 export { composeChannelBriefing } from "./channel-session-briefing";
@@ -32,8 +32,8 @@ export { channelRole, channelSessionName, compactedSince, coordinatorThreads, NO
 export type { CoordinatorLine, CoordinatorThread, Opening } from "./channel-session";
 export { chainOf, nextRelay, RELAY_LIMIT, turnRef } from "./channel-relay";
 export type { RelayChain, RelayVerdict } from "./channel-relay";
-export { CHANNEL_DIR, channelKey, channelOfKey, ChannelSettings, clipTokens, DEFAULT_TIMEZONE, DIGEST_TOKEN_LIMIT, digestPath, localDay, localTime, rhythmOf, roughTokens, SETTINGS_PATH, SUMMARY_PATH, stripMentions, SUMMARY_TOKEN_LIMIT, summaryVerdict, threadTitle } from "./channel-memory";
-export type { ChannelRhythm, SummaryVerdict } from "./channel-memory";
+export { CHANNEL_DIR, channelKey, channelOfKey, ChannelSettings, clipTokens, DEFAULT_TIMEZONE, localDay, localTime, rhythmOf, roughTokens, SETTINGS_PATH, stripMentions, SUMMARY_TOKEN_LIMIT, threadTitle } from "./channel-memory";
+export type { ChannelRhythm } from "./channel-memory";
 export { canEditPurpose, LEGACY_CANVAS_PATH, PURPOSE_LIMIT, purposeFromCanvas, purposeVerdict } from "./channel-purpose";
 export type { PurposeVerdict } from "./channel-purpose";
 export { Actor, canCoordinate, ChannelVisibility, inOrg, isCoordinator, isOrgOwner, isParticipant, isTeamMember, pickCoordinator, planProject, sameActor, visibilityOf } from "./team";

@@ -244,7 +244,7 @@ const runTurn = (session: LiveSession, config: KernelConfig, sent: PreparedMessa
         emitChanges(context);
     };
 
-    // ⚠ 채널 스레드의 차례가 끝나면 그날 일지에 한 줄을 쓰고 코디네이터의 채널 세션에 알린다(10c-5). 멈춘 차례는 알리지 않는다. 실패해도 세션은 그대로 간다
+    // ⚠ 채널 스레드가 그 차례에서 끝났으면 코디네이터의 채널 세션에 알린다(10c-5). 멈춘 차례는 알리지 않는다. 실패해도 세션은 그대로 간다
     const settleThread = async (): Promise<void> =>
     {
         if (abort.signal.aborted || !session.events.slice(start).some((timed) => timed.event.kind === "session.finished" || timed.event.kind === "session.failed"))
@@ -252,7 +252,7 @@ const runTurn = (session: LiveSession, config: KernelConfig, sent: PreparedMessa
             return;
         }
 
-        await recordThreadTurn(session.id, config).catch((error: unknown) => console.error(`[kernel] 채널 일지를 쓰지 못했어요(${session.id})`, error));
+        await recordThreadTurn(session.id, config).catch((error: unknown) => console.error(`[kernel] 끝난 스레드를 알리지 못했어요(${session.id})`, error));
     };
 
     void run()

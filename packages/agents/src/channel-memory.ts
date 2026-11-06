@@ -4,13 +4,11 @@ import type { ChannelScope } from "./channel";
 import { validTimezone } from "./cron";
 
 /**
- * 채널의 기억(10c). 채널 요약은 그 채널의 드라이브 공간(팀 채널은 팀 공간, 프로젝트 채널은 프로젝트 공간)의 `.channel/` 에 날짜별
- * 층을 더해 둔다(`docs/decisions/2026-11-05-시스템-도구는-SDK-의-프로세스-안-MCP-서버로-붙이고-채널-요약은-드라이브에-둔다.md` 3번).
+ * 채널의 글과 시각(10c). 채널을 모델과 주고받는 글, 어림 토큰, 스레드의 제목, 채널의 시간대를 둔다.
  *
- * - `.channel/요약.md`: 지금 상태. 코디네이터만 `summary.update` 로 고쳐 쓰고, 2천 토큰쯤을 넘기면 거절한다. 하루 끝 정리는 없고(10c-5) 코디네이터가
- *   평소 차례에서 채널의 상태가 바뀌었을 때 고친다.
- * - `.channel/요약/<날짜>.md`: 그날의 일지(색인). 스레드가 끝날 때마다 커널이 한 줄을 덧붙인다.
- * - `.channel/설정.json`: 일지의 날짜를 셀 시간대 하나(10c-5). 하루 끝 정리의 일정(`daily`)은 걷었고 옛 파일의 그 칸은 읽지 않는다.
+ * ⚠ **채널 요약(`.channel/요약.md`)과 날짜별 일지(`.channel/요약/<날짜>.md`)는 걷었다**(2026-11-06). 채널의 기억은 그 채널 공간의 `memory/` 이고,
+ *    `MEMORY.md` 는 코디네이터만 메모리 도구로 고친다(`memory-folder.ts`). 걷은 요약은 처음 읽을 때 커널이 MEMORY.md 로 옮긴다.
+ * - `.channel/설정.json`: 채널의 시간대 하나(10c-5). 브리핑의 말과 끝난 스레드의 알림에 시각을 적을 때 쓴다.
  *
  * ⚠ 스레드 하나의 상세 파일(`.channel/스레드/`)은 두지 않는다(10c-4). 스레드의 상세는 장부의 메시지가 원본이고 `channel.read` 로 읽는다.
  *
@@ -19,15 +17,10 @@ import { validTimezone } from "./cron";
  */
 export const CHANNEL_DIR = ".channel";
 
-export const SUMMARY_PATH = `${CHANNEL_DIR}/요약.md`;
-
 export const SETTINGS_PATH = `${CHANNEL_DIR}/설정.json`;
 
-/** `summary.update` 가 받는 요약의 상한(어림 토큰) */
+/** 걷은 채널 요약의 상한(어림 토큰). 팀 · 프로젝트의 MEMORY.md 와 브리핑의 메모리 몫이 이어받는다 */
 export const SUMMARY_TOKEN_LIMIT = 2_000;
-
-/** 하루 일지의 상한(어림 토큰). 넘으면 더하지 않는다 */
-export const DIGEST_TOKEN_LIMIT = 6_000;
 
 const ALNUM = /[A-Za-z0-9]/;
 
@@ -87,18 +80,6 @@ export const clipTokens = (text: string, limit: number): string =>
     return chars.slice(0, low).join("");
 };
 
-export type SummaryVerdict =
-    | { readonly kind: "fits"; readonly tokens: number }
-    | { readonly kind: "too_long"; readonly tokens: number; readonly limit: number };
-
-/** 요약이 상한 안에 드는가. 빈 요약은 받는다(코디네이터가 지금 상태를 비울 수도 있다) */
-export const summaryVerdict = (content: string): SummaryVerdict =>
-{
-    const tokens = roughTokens(content);
-
-    return tokens <= SUMMARY_TOKEN_LIMIT ? { kind: "fits", tokens } : { kind: "too_long", tokens, limit: SUMMARY_TOKEN_LIMIT };
-};
-
 /** 채널을 모델과 주고받는 글. 드라이브 도구의 공간 번호와 같은 꼴이라 채널의 공간을 그대로 가리킨다 */
 export const channelKey = (channel: ChannelScope): string => (channel.kind === "team" ? `team:${channel.teamId}` : `project:${channel.projectId}`);
 
@@ -120,9 +101,6 @@ export const channelOfKey = (key: string): ChannelScope | undefined =>
             return undefined;
     }
 };
-
-/** 그날의 일지 */
-export const digestPath = (day: string): string => `${CHANNEL_DIR}/요약/${day}.md`;
 
 const TITLE_LIMIT = 40;
 
