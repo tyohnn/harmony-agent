@@ -1,9 +1,10 @@
 import { rescanListings } from "./app-listings";
 import { eachTenant, kernelEnv, type KernelEnv } from "./config";
+import { wakeSessions } from "./session-wakes";
 import { startScheduler as startClock, tick } from "./wake";
 
 /**
- * 시계. 배포의 일정(`tick`, 앱이 청한 다시 깨우기를 함께)을 깨운다.
+ * 시계. 배포의 일정(`tick`, 앱이 청한 다시 깨우기를 함께)을 깨우고, 에이전트가 예약한 세션의 다시 깨우기(`wakeSessions`)를 보낸다.
  *
  * - 로컬: 창의 `instrumentation.ts` 가 서버 안에서 30초마다 부른다(`startScheduler`).
  * - 배포한 서버(Vercel): 요청이 없으면 함수가 잠들어 시계가 서지 않으므로 Vercel Cron 이 매분 창의 창구(`/api/cron/tick`)를 부르고, 그
@@ -17,7 +18,10 @@ import { startScheduler as startClock, tick } from "./wake";
 export const startScheduler = (options: { readonly intervalMs?: number } = {}): (() => void) =>
     startClock({
         ...options,
-        jobs: [() => eachTenant(kernelEnv(), "schedule", async (config) => tick(config))],
+        jobs: [
+            () => eachTenant(kernelEnv(), "schedule", async (config) => tick(config)),
+            () => eachTenant(kernelEnv(), "schedule", async (config) => wakeSessions(config)),
+        ],
     });
 
 /** 시계 한 번에 깨운 수. 이번 부름이 잡은 실행만 센다(다른 쪽이 먼저 잡은 것은 세지 않는다) */
@@ -27,12 +31,16 @@ export interface ClockTick
     readonly woke: number;
     /** 하루 한 번 다시 스캔해 보일 도구를 고친 스토어의 목록 수(7c-4). 깨운 수에는 넣지 않는다 */
     readonly rescanned: number;
+    /** 예약한 말을 보낸 세션의 수(2026-11-06). 깨운 수에는 넣지 않는다. 새 실행이 아니라 이어가기다 */
+    readonly sessions: number;
 }
 
 /** 시계 한 번. 조직마다 배포의 일정을 깨운다 */
 export const tickClock = async (env: KernelEnv, now: Date = new Date()): Promise<ClockTick> =>
 {
     const deployments = (await eachTenant(env, "schedule", async (config) => (await tick(config, now)).length)).reduce((sum, count) => sum + count, 0);
+
+    const sessions = (await eachTenant(env, "schedule", async (config) => (await wakeSessions(config, now)).length)).reduce((sum, count) => sum + count, 0);
 
     const rescanned = await rescanListings(env, now).catch((error: unknown) =>
     {
@@ -41,5 +49,5 @@ export const tickClock = async (env: KernelEnv, now: Date = new Date()): Promise
         return 0;
     });
 
-    return { deployments, woke: deployments, rescanned };
+    return { deployments, woke: deployments, rescanned, sessions };
 };

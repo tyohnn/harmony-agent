@@ -46,13 +46,13 @@ describe("시계 한 번", () =>
 {
     it("배포의 일정을 깨우고 깨운 수를 돌려준다. 깨울 것이 없으면 0 이다", async () =>
     {
-        expect(await tickClock(config, NINE)).toEqual({ deployments: 1, woke: 1, rescanned: 0 });
-        expect(await tickClock(config, new Date("2026-11-05T12:00:00.000Z"))).toEqual({ deployments: 0, woke: 0, rescanned: 0 });
+        expect(await tickClock(config, NINE)).toEqual({ deployments: 1, woke: 1, rescanned: 0, sessions: 0 });
+        expect(await tickClock(config, new Date("2026-11-05T12:00:00.000Z"))).toEqual({ deployments: 0, woke: 0, rescanned: 0, sessions: 0 });
     });
 
     it("하루 끝 정리를 걷어 채널은 시계로 깨우지 않는다. 서울의 밤 11시 50분에도 팀장의 실행이 서지 않는다", async () =>
     {
-        expect(await tickClock(config, MIDNIGHT)).toEqual({ deployments: 0, woke: 0, rescanned: 0 });
+        expect(await tickClock(config, MIDNIGHT)).toEqual({ deployments: 0, woke: 0, rescanned: 0, sessions: 0 });
         expect(await config.store.listRuns(config.tenantId, cast.lead)).toEqual([]);
     });
 
