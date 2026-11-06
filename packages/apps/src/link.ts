@@ -103,6 +103,14 @@ export const linkFileName = (link: DriveLink): string =>
     return `${name === "" ? "링크" : name}.${LINK_EXTENSION}`;
 };
 
+/** 기억의 열쇠가 말하는 것. 호스트(링크)이거나 파일 형식이다. 관리 화면(「기본 앱」)이 줄마다 무엇을 열 때의 기본인지 적는 데 쓴다 */
+export type PreferenceSubject = { readonly kind: "host"; readonly host: string } | { readonly kind: "type"; readonly mediaType: string };
+
+const MEDIA_KEY = "type/";
+
+export const preferenceSubject = (key: string): PreferenceSubject =>
+    key.startsWith(MEDIA_KEY) ? { kind: "type", mediaType: key.slice(MEDIA_KEY.length) } : { kind: "host", host: key };
+
 /** 「항상 이 앱으로 열기」를 기억하는 열쇠. 주소의 호스트(기본이 아닌 포트를 붙인다, 소문자)다 */
 export const linkPreferenceKey = (url: string): string => parseUrl(url)?.host.toLowerCase() ?? "";
 
@@ -260,7 +268,7 @@ export const matchesMediaPattern = (pattern: string, mediaType: string): boolean
 };
 
 /** 파일을 「항상 이 앱으로 열기」로 기억하는 열쇠. 형식 하나가 한 줄이다. 호스트는 `/` 를 담지 않아 링크의 열쇠와 겹치지 않는다 */
-export const mediaPreferenceKey = (mediaType: string): string => `type/${plain(mediaType)}`;
+export const mediaPreferenceKey = (mediaType: string): string => `${MEDIA_KEY}${plain(mediaType)}`;
 
 /** 링크를 열 수 있는 앱 하나 */
 export interface LinkOpener
