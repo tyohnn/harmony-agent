@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Schema } from "effect";
 
-import { ChannelScope } from "@os-playground/agents";
+import { ChannelScope, SpaceScope } from "@os-playground/agents";
 import { EmptyState } from "@os-playground/blocks/empty-state";
 import { Button } from "@os-playground/ui/components/button";
 import { Inbox } from "@os-playground/ui/icons";
@@ -24,6 +24,7 @@ import { read, send } from "@/lib/request";
 const Source = Schema.Union([
     Schema.Struct({ type: Schema.Literal("app_actor"), appId: Schema.String, appName: Schema.String, sessionId: Schema.optionalKey(Schema.String), deploymentId: Schema.optionalKey(Schema.String) }),
     Schema.Struct({ type: Schema.Literal("session_actor"), sessionId: Schema.String, instanceId: Schema.String, channel: Schema.optionalKey(ChannelScope), threadId: Schema.optionalKey(Schema.String) }),
+    Schema.Struct({ type: Schema.Literal("memory_compiler"), space: SpaceScope, path: Schema.String }),
 ]);
 
 const Notice = Schema.Struct({ id: Schema.String, title: Schema.String, body: Schema.optionalKey(Schema.String), source: Source, createdAt: Schema.String, readAt: Schema.optionalKey(Schema.String) });
