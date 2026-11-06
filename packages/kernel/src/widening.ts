@@ -2,7 +2,7 @@ import type { Audience } from "@os-playground/agents";
 
 import type { KernelConfig } from "./config";
 import { SYSTEM_TOOLS } from "./system-tools/index";
-import { sdkToolName, type ApprovedCalls, type SystemTool, type ToolCaller, type WideningAsk } from "./system-tools/registry";
+import { sdkToolName, type SystemTool, type ToolCaller, type WideningAsk } from "./system-tools/registry";
 
 /**
  * DM 에서 더 넓은 자리에 쓰기는 사람에게 묻는다(12b 의 쓰기 쪽, 사람의 결정 2026-11-06). 실물 차례 하나에 서는 허락의 장부다.
@@ -11,7 +11,8 @@ import { sdkToolName, type ApprovedCalls, type SystemTool, type ToolCaller, type
  *    「자동」이어도 `canUseTool` 이 불린다. 정의의 「늘 묻기」와 같은 길이다.
  * 2. `canUseTool` 이 `asked` 로 그 물음을 꺼내 승인 카드에 자리(`widening`)를 싣는다. 사람이 허락하면 `allow` 로 적고, 거절하면 지금의 해요체
  *    거절 글(`refusal`)로 답한다.
- * 3. 시스템 도구의 처리기는 SDK 어댑터가 `take` 로 꺼낸 허락(`ToolCaller.approved`)이 있을 때만 그 자리에 쓴다. 메모리도 메모리 도구(`memory.*`)라서
+ * 3. 허락은 `os` 창구의 장부에 적는다(`approve`, `system-tools/remote.ts`). 창구가 그 호출을 받으면 장부에서 허락을 꺼내(`takeApproval`)
+ *    `ToolCaller.approved` 로 싣고, 처리기는 그것이 있을 때만 그 자리에 쓴다. 창구가 다른 인스턴스에서 받아도 같다. 메모리도 메모리 도구(`memory.*`)라서
  *    같은 길을 지난다(2026-11-06).
  *
  * ⚠ **허락이 없으면 쓰지 않는 쪽으로 닫힌다.** 훅의 「묻기」가 SDK 의 다른 규칙에 밀려 `canUseTool` 이 불리지 않아도 처리기는 허락을 찾지
@@ -21,20 +22,21 @@ import { sdkToolName, type ApprovedCalls, type SystemTool, type ToolCaller, type
  * ⚠ **처리기는 허락이 있어도 다시 잰다.** 허락한 뒤 채널에서 빠졌으면 그 자리는 더 이상 묻는 자리가 아니라서 쓰지 않는다.
  * ⚠ 홈에 메모리를 펼치지 않으므로 파일 도구를 재는 기억의 문은 걷었다(2026-11-06). 메모리를 쓰는 길은 메모리 도구뿐이다.
  */
-export interface WideningGate extends ApprovedCalls
+export interface WideningGate
 {
     readonly check: (toolUseId: string, toolName: string, input: unknown) => Promise<WideningAsk | undefined>;
     readonly asked: (toolUseId: string) => WideningAsk | undefined;
-    readonly allow: (toolUseId: string) => void;
+    /** 사람이 허락한 물음을 창구의 장부에 적는다. 적기가 끝난 뒤에 승인의 답을 보낸다 */
+    readonly allow: (toolUseId: string) => Promise<void>;
 }
 
 /**
- * 차례 하나의 허락 장부. `caller` 는 그 세션과 배포, `audience` 는 그 세션의 청중이다.
+ * 차례 하나의 허락 장부. `caller` 는 그 세션과 배포, `audience` 는 그 세션의 청중이고, `approve` 는 그 차례의 `os` 창구 장부에 허락을 적는다
+ * (`SystemTurn.approve`). 묻는 중인 물음(`asks`)은 훅과 `canUseTool` 이 함께 도는 차례 안에만 있으면 되어 메모리에 둔다.
  */
-export const wideningGate = (caller: ToolCaller, audience: Audience, config: KernelConfig, tools: ReadonlyArray<SystemTool> = SYSTEM_TOOLS): WideningGate =>
+export const wideningGate = (caller: ToolCaller, audience: Audience, config: KernelConfig, approve: (key: string) => Promise<void>, tools: ReadonlyArray<SystemTool> = SYSTEM_TOOLS): WideningGate =>
 {
     const asks = new Map<string, WideningAsk & { readonly key: string }>();
-    const approved: Array<string> = [];
     const toolOf = (name: string): SystemTool | undefined => tools.find((each) => sdkToolName(each.name) === name);
 
     return {
@@ -60,7 +62,7 @@ export const wideningGate = (caller: ToolCaller, audience: Audience, config: Ker
             return ask;
         },
         asked: (toolUseId) => asks.get(toolUseId),
-        allow: (toolUseId) =>
+        allow: async (toolUseId) =>
         {
             const ask = asks.get(toolUseId);
 
@@ -68,22 +70,8 @@ export const wideningGate = (caller: ToolCaller, audience: Audience, config: Ker
 
             if (ask !== undefined)
             {
-                approved.push(ask.key);
+                await approve(ask.key);
             }
-        },
-        take: (toolName, input) =>
-        {
-            const key = toolOf(toolName)?.keyOf(input);
-            const index = key === undefined ? -1 : approved.indexOf(key);
-
-            if (index < 0)
-            {
-                return false;
-            }
-
-            approved.splice(index, 1);
-
-            return true;
         },
     };
 };
