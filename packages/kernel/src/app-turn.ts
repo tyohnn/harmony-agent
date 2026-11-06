@@ -1,13 +1,14 @@
 import type { McpHttpServerConfig } from "@anthropic-ai/claude-agent-sdk";
 import { appToolName, fileParamsOf, modelVisible, resultChallenge, securitySchemesOf, templateOf, toolAccess, widgetDescriptionOf, type AppManifest, type BearerChallenge, type ToolConnection, type WidgetTemplate } from "@os-playground/apps";
-import type { AppContext, SessionEvent } from "@os-playground/session";
+import type { AppContext, Attachment, SessionEvent } from "@os-playground/session";
 
 import { settleChallenge, toolConnection } from "./app-auth/challenge";
 import { bearerFor } from "./app-auth/credentials";
 import { callWatcher, type AppToolEntry } from "./app-calls";
-import { resolveToolFiles } from "./app-files";
+import { resolveToolFiles, type SessionFile } from "./app-files";
 import { appResource, appToolList, type AppToolInfo } from "./apps";
 import { type KernelConfig } from "./config";
+import { isImageType } from "./attachments";
 import { grantHeaders, sessionGrant } from "./grants";
 import type { RunContext } from "./run";
 
@@ -211,6 +212,19 @@ export const toolChallenge = (raw: unknown, toolUseId: string): BearerChallenge 
     return result === undefined ? undefined : resultChallenge({ ...result, isError: true });
 };
 
+/**
+ * 화면 상태의 `imageIds` 를 이 세션의 그림 파일로 바꾼다. 실물 차례가 사람의 그림 첨부와 같은 길로 모델에 그림을 보낸다.
+ *
+ * ⚠ 이 세션의 파일(사람이 말에 붙인 것 · 화면이 올린 것)에 있는 번호만 받는다. 앱이 지어 낸 번호나 다른 세션의 파일은 버린다. 그림이 아닌
+ *    파일도 버린다. 같은 파일은 한 번만 싣는다.
+ */
+export const widgetImages = (contexts: ReadonlyArray<AppContext>, files: ReadonlyArray<SessionFile>): ReadonlyArray<Attachment> =>
+{
+    const wanted = new Set(contexts.flatMap((context) => context.images ?? []));
+
+    return files.filter((file) => wanted.has(file.fileId) && isImageType(file.mediaType)).map((file): Attachment => ({ kind: "image", name: file.name, mediaType: file.mediaType, size: file.size, path: file.path }));
+};
+
 /** 앱이 준 글을 틀 안에 넣을 수 있게 바꿔 적는다. 글에 `</app-context>` 가 있어도 틀을 닫지 못한다 */
 const escapeFrame = (text: string): string => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
@@ -352,8 +366,10 @@ export const withAppContext = (text: string, contexts: ReadonlyArray<AppContext>
         {
             // ⚠ 화면 상태의 modelContent(ChatGPT)는 문맥과 다른 틀로 싣는다. 모델이 어느 쪽에서 온 글인지 가릴 수 있게 한다
             const tag = context.source === "state" ? "widget-state" : "app-context";
+            // ⚠ 화면 상태의 그림(imageIds)은 그림 블록으로 따로 간다(`widgetImages`). 틀에는 몇 장인지만 적는다
+            const images = (context.images ?? []).length === 0 ? "" : ` images="${(context.images ?? []).length}"`;
 
-            return `<${tag} app="${context.appId}">\n${escapeFrame(context.text)}\n</${tag}>`;
+            return `<${tag} app="${context.appId}"${images}>\n${escapeFrame(context.text)}\n</${tag}>`;
         }), text].join("\n\n");
 
 /**

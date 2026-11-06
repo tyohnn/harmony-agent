@@ -4,7 +4,8 @@ import { audienceOf } from "@os-playground/agents";
 import { fold, type ChannelInbound, type Relay, type TurnOptions } from "@os-playground/session";
 
 import { seatOf } from "./access";
-import { appTurn } from "./app-turn";
+import { appTurn, widgetImages } from "./app-turn";
+import { filesOf } from "./app-files";
 import { listApps } from "./apps";
 import { saveAttachments, type Upload } from "./attachments";
 import { workspaceChanges } from "./changes";
@@ -204,7 +205,8 @@ const runTurn = (session: LiveSession, config: KernelConfig, sent: PreparedMessa
         await runReal(turnApps.context, config, {
             ...(resume === undefined ? {} : { resume }),
             ...(message.options === undefined ? {} : { options: message.options }),
-            attachments: message.attachments,
+            // ⚠ 화면 상태의 imageIds 는 사람의 그림 첨부와 같은 길로 모델에 그림으로 간다. 사건(`user.said`)에는 적지 않는다
+            attachments: [...message.attachments, ...widgetImages(appContext, filesOf(session.id, session.events.map((timed) => timed.event)))],
             excerpts: message.excerpts,
             ...(instance?.definition === undefined ? {} : { definition: definitionOptions(instance.definition, instance.memory, layout === undefined ? undefined : { home: instance.record.home, layout }) }),
             ...(instance?.record.budgetUsd === undefined ? {} : { budgetUsd: instance.record.budgetUsd }),

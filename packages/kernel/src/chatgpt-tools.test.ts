@@ -4,10 +4,12 @@ import { join } from "node:path";
 
 import { memoryStore } from "@os-playground/agents";
 import { ORG_HOLDER } from "@os-playground/apps";
+import type { AppContext } from "@os-playground/session";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { appConnection, finishAppConnect, startAppConnect } from "./app-auth/connect";
-import { appTurn, toolChallenge } from "./app-turn";
+import type { SessionFile } from "./app-files";
+import { appTurn, toolChallenge, widgetImages, withAppContext } from "./app-turn";
 import { installApp } from "./apps";
 import { localConfig, type KernelConfig } from "./config";
 import type { RunContext } from "./run";
@@ -186,7 +188,7 @@ describe("화면이 부른 도구의 힌트", () =>
     });
 });
 
-describe("모델이 부른 앱 도구의 도전", () =>
+describe("모델이 부른 앱 도구의 도전과 화면 상태의 그림", () =>
 {
     it("도구 결과를 실은 SDK 메시지의 tool_use_result 에서 mcp/www_authenticate 도전을 읽고, 다른 호출의 결과는 보지 않는다", () =>
     {
@@ -198,5 +200,21 @@ describe("모델이 부른 앱 도구의 도전", () =>
 
         expect(toolChallenge(raw, "t1")).toEqual({ error: "invalid_token" });
         expect(toolChallenge(raw, "t2")).toBeUndefined();
+    });
+
+    it("화면 상태의 imageIds 는 이 세션의 그림 파일만 그림 첨부가 되고, 앱이 지어 낸 번호와 그림이 아닌 파일은 버린다", () =>
+    {
+        const files: ReadonlyArray<SessionFile> = [
+            { fileId: "file_a", name: "board.png", mediaType: "image/png", size: 3, path: ".attachments/1-board.png", source: "widget" },
+            { fileId: "file_b", name: "memo.txt", mediaType: "text/plain", size: 3, path: ".attachments/2-memo.txt", source: "widget" },
+        ];
+        const contexts: ReadonlyArray<AppContext> = [{ appId: "todo", toolUseId: "t1", source: "state", text: "골랐어요", images: ["file_a", "file_b", "file_made_up"] }];
+
+        expect(widgetImages(contexts, files)).toEqual([{ kind: "image", name: "board.png", mediaType: "image/png", size: 3, path: ".attachments/1-board.png" }]);
+    });
+
+    it("그림이 붙은 화면 상태의 틀에는 몇 장인지만 적고 번호는 싣지 않는다", () =>
+    {
+        expect(withAppContext("봐 줘", [{ appId: "todo", toolUseId: "t1", source: "state", text: "골랐어요", images: ["file_a"] }])).toBe("<widget-state app=\"todo\" images=\"1\">\n골랐어요\n</widget-state>\n\n봐 줘");
     });
 });
