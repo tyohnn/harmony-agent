@@ -92,7 +92,7 @@ export function ChannelComposer({ placeholder, label = "메시지", names, onSub
                                     onMouseDown={(event) => event.preventDefault()}
                                     onClick={() => edit((value) => applyMention(value, query.start, cursor, name))}
                                 >
-                                    <span aria-hidden className="flex size-5 items-center justify-center rounded-[4px] bg-muted text-[10px] font-semibold">{name.slice(0, 1)}</span>
+                                    <span aria-hidden className="flex size-5 items-center justify-center rounded-sm bg-muted text-[length:var(--ui-text-xs)] font-semibold">{name.slice(0, 1)}</span>
                                     {name}
                                 </button>
                             </li>

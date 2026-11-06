@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 
 import { CodeBlock } from "@os-playground/ui/blocks/code-block";
 import { Input } from "@os-playground/ui/components/input";
-import { Folder, Search } from "@os-playground/ui/icons";
+import { ChevronDown, ChevronRight, Folder, Search } from "@os-playground/ui/icons";
 
 import { paths } from "@/lib/paths";
 
@@ -52,7 +52,7 @@ function Tree({ nodes, filter, open, onOpen, depth }: {
                             ? setExpanded((current) => (current.has(node.path) ? new Set([...current].filter((path) => path !== node.path)) : new Set([...current, node.path])))
                             : onOpen(node.path))}
                     >
-                        <span aria-hidden className="w-3 text-muted-foreground">{node.kind === "dir" ? (expanded.has(node.path) || filter !== "" ? "▾" : "▸") : ""}</span>
+                        <span aria-hidden className="flex w-3 text-muted-foreground">{node.kind !== "dir" ? null : expanded.has(node.path) || filter !== "" ? <ChevronDown className="size-3" /> : <ChevronRight className="size-3" />}</span>
                         <span className="truncate">{node.name}</span>
                     </button>
                     {node.kind === "dir" && (expanded.has(node.path) || filter !== "")

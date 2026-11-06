@@ -34,7 +34,7 @@ export type ChannelItem =
 function Face({ name, agent, size = "md" }: { readonly name: string; readonly agent: boolean; readonly size?: "md" | "sm" })
 {
     return (
-        <span aria-hidden className={`flex shrink-0 items-center justify-center rounded-md bg-muted font-semibold text-muted-foreground ${size === "md" ? "size-9" : "size-5 text-[10px]"}`}>
+        <span aria-hidden className={`flex shrink-0 items-center justify-center rounded-md bg-muted font-semibold text-muted-foreground ${size === "md" ? "size-9" : "size-5 text-[length:var(--ui-text-xs)]"}`}>
             {agent && size === "md" ? <Bot className="size-5" /> : name.slice(0, 1)}
         </span>
     );
