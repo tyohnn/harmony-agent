@@ -66,7 +66,7 @@ export const markContested = async (
     }
 
     await postToInbox(
-        { title: "메모리에 서로 다른 내용이 있어요", body: `「${current.meta?.name ?? path}」에 새로 배운 것과 지금 적힌 것이 달라요. 메모리 탭에서 어느 쪽으로 둘지 골라 주세요.` },
+        { title: "메모리 충돌 고르기", body: `「${current.meta?.name ?? path.replace(/^memory\//u, "").replace(/\.md$/u, "")}」에 새로 알게 된 것과 지금 적힌 것이 충돌해요. 메모리 탭에서 어느 쪽을 남길지 골라 주세요.` },
         { type: "memory_compiler", space: scope, path },
         config,
         now,

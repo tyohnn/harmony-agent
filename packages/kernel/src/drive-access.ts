@@ -8,6 +8,7 @@ import {
     canWrite,
     compilerReads,
     compilerWrites,
+    MEMORY_PROFILE,
     type Actor,
     type Audience,
     type CompilerScope,
@@ -182,12 +183,15 @@ export const fileAccess = async (scope: SpaceScope, path: string, by: DriveCalle
         return undefined;
     }
 
+    // ⚠ 메모리의 프로필(`memory/PROFILE.md`)은 정리기가 늘 따르는 지시라 사람만 쓴다. 에이전트 · 앱이 쓰면 대화의 글이 정리기를 거쳐 다른 자리로 번진다
+    const person = caller.actor.type === "user" || path !== MEMORY_PROFILE;
+
     return {
         caller,
         roster,
         spaceId: placed.spaceId,
         file: placed.file,
-        writable: canEditFile(roster, caller.actor, placed.file, caller.audience),
-        owned: canEditFile(roster, caller.actor, { owner: scope, shares: [] }, caller.audience),
+        writable: person && canEditFile(roster, caller.actor, placed.file, caller.audience),
+        owned: person && canEditFile(roster, caller.actor, { owner: scope, shares: [] }, caller.audience),
     };
 };

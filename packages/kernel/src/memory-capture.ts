@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import {
     audienceOf,
     captureText,
+    channelOfSpace,
     fileOriginRef,
     isMemoryPath,
     isTextMedia,
@@ -108,7 +109,9 @@ export const captureTurn = async (turn: TurnToCapture, config: KernelConfig, now
  */
 export const captureUpload = async (scope: SpaceScope, version: FileVersion, mediaType: string, config: KernelConfig, now: Date = new Date()): Promise<MemoryCapture | undefined> =>
 {
-    if ((scope.kind !== "team" && scope.kind !== "project") || version.author.type !== "user_actor" || version.operation === "deleted" || isMemoryPath(version.path) || !isTextMedia(mediaType))
+    const channel = channelOfSpace(scope);
+
+    if (channel === undefined || version.author.type !== "user_actor" || version.operation === "deleted" || isMemoryPath(version.path) || !isTextMedia(mediaType))
     {
         return undefined;
     }
@@ -117,7 +120,7 @@ export const captureUpload = async (scope: SpaceScope, version: FileVersion, med
         id: randomUUID(),
         kind: "file",
         source: { type: "file", space: scope, path: version.path, fileId: version.fileId, version: version.version },
-        audience: { kind: "channel", channel: scope.kind === "team" ? { kind: "team", teamId: scope.teamId } : { kind: "project", projectId: scope.projectId } },
+        audience: { kind: "channel", channel },
         originRef: fileOriginRef(version.fileId, version.version),
         createdAt: now.toISOString(),
     });
