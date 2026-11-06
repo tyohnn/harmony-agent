@@ -104,7 +104,13 @@ describe("바깥 시계가 깨운 예약", () =>
         expect(await fireScheduledWake(payload, config, new Date(at(10)), clock)).toMatchObject({ id: wake?.id, status: "fired", fired: 1 });
         expect(await fireScheduledWake(payload, config, new Date(at(10)), clock)).toBeUndefined();
         expect(await fireScheduledWake({ tenantId: "없는-조직", wakeId: wake?.id ?? "" }, config, new Date(at(10)), clock)).toBeUndefined();
-        expect(api.deleted).toEqual([{ name: `wake-${wake?.id ?? ""}`, namespace: `tenant-${config.tenantId}` }]);
+
+        // 장부에 없는 예약이 불리면 바깥 시계에 남은 찌꺼기라서 거둔다
+        const gone = { name: `wake-${wake?.id ?? ""}`, namespace: `tenant-${config.tenantId}` };
+
+        expect(api.deleted).toEqual([gone]);
+        expect(await fireScheduledWake({ tenantId: config.tenantId, wakeId: "지워진-예약" }, config, new Date(at(10)), clock)).toBeUndefined();
+        expect(api.deleted.at(-1)).toEqual({ name: "wake-지워진-예약", namespace: `tenant-${config.tenantId}` });
     });
 
     it("바깥 시계를 쓰면 시계 한 번은 그 시계가 놓친(10분이 지난) 예약만 대신 보낸다", async () =>

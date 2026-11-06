@@ -90,7 +90,15 @@ export const fireScheduledWake = async (
     const wake = (await config.store.listSessionWakes(config.tenantId, { status: "pending" })).find((each) => each.id === payload.wakeId);
 
     // ⚠ 큐가 보낸 값만 믿지 않는다. 장부의 그 예약이 기다리는 중이고 때가 왔을 때만(지터를 생각해 1분 이르게까지) 처리한다
-    if (wake === undefined || Date.parse(wake.at) > now.getTime() + 60_000)
+    if (wake === undefined)
+    {
+        // 장부에 없거나 끝난 예약이 아직 불리면 바깥 시계에 남은 찌꺼기다. 거두고 끝낸다
+        await clock.disarm({ id: payload.wakeId, tenantId: payload.tenantId }).catch((error: unknown) => console.error(`[kernel] 남은 예약을 바깥 시계에서 거두지 못했어요(${payload.wakeId})`, error instanceof Error ? error.message : error));
+
+        return undefined;
+    }
+
+    if (Date.parse(wake.at) > now.getTime() + 60_000)
     {
         return undefined;
     }
