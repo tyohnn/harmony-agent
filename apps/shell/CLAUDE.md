@@ -39,7 +39,7 @@
 | `POST /api/sessions/[id]/messages` | 이어 말한다. 도는 차례가 있으면 대기열에 서고 `202 · queued` 다 |
 | `POST /api/sessions/[id]/interrupt` | 도는 차례를 멈춘다 |
 | `POST` · `DELETE /api/sessions/[id]/queue/[queueId]` | 대기열의 말을 지금 보내거나 뺀다 |
-| `POST /api/sessions/[id]/permissions` | 승인의 답(허용 · 항상 허용 · 거부)을 넘긴다. 그 차례를 시작한 사람이 아니면 403 · `reason: "not-starter"` |
+| `POST /api/sessions/[id]/permissions` | 승인의 답(허용 · 항상 허용 · 거부)을 넘긴다. 그 차례를 시작한 사람이 아니면 403 · `reason: "not-starter"`. DM 에서 더 넓은 자리에 쓰는 물음은 DM 을 연 사람만 답한다 |
 | `POST /api/sessions/[id]/tasks/[taskId]/stop` | 백그라운드 작업 하나를 멈춘다(곁칸의 ■). 멈출 작업이 없으면 404 |
 | `GET /api/sessions/[id]/events` | 사건을 SSE 로 흘린다. 줄의 `id` 가 사건의 차례라 끊겼다 붙으면 그다음부터 받는다. 차례가 끝나도 닫지 않는다 |
 | `GET /api/sessions/[id]/files` · `files/content` · `files/raw` | 작업 폴더의 나무, 파일의 글, 그림의 바이트 |
@@ -54,7 +54,7 @@
 | `GET` · `POST /api/templates/[id]/inject` | 넣을 조직과 사람, 넣기. 넣은 직후 팀원의 소개를 팀 채널에 그 배포의 메시지로 올린다(`introduceMembers`) |
 | `GET /api/teams/[id]/template` · `POST …/template/projects` | 팀이 도는 템플릿(없으면 `null`), 그 프로젝트 템플릿으로 프로젝트 열기 |
 | `/api/agents` · `/api/agents/[id]` · `/api/agents/[id]/instances` · `/api/agents/[id]/sessions` | 정의 목록 · 만들기, 정의와 버전 내력과 배포 · 고치기(새 버전, 어긋나면 409), 배포 만들기, 그 정의의 세션 |
-| `POST /api/deployments/[id]/run` | 배포를 지금 실행한다. 초기 메시지로 세션을 열고 수동 실행으로 남긴다 |
+| `POST /api/deployments/[id]/run` | 배포를 지금 실행한다. 초기 메시지로 세션을 열고 수동 실행으로 남긴다. 배포의 실행이라 누른 사람의 DM 이 아니고(조직의 청중), 누른 사람은 첫 말의 보낸 이로 남아 승인한다 |
 | `POST /api/deployments/[id]/hooks` | 배포를 깨우는 들어오는 웹훅. Standard Webhooks 서명을 받은 바이트 그대로 확인한다. 202 · 200(이미 받은 번호) · 401 · 409 · 413 · 422 |
 | `POST /api/deployments/[id]/pause` · `unpause` · `archive` | 배포의 상태를 바꾼다(Managed Agents 와 같은 이름). 보관한 배포는 409 |
 | `PATCH /api/deployments/[id]` · `POST …/secret` · `GET …/runs` | 웹훅이 오면 새 세션 · 마지막 세션 잇기 또는 배포가 가리키는 환경(없는 환경 404 · 보관한 환경 409), 웹훅 비밀 보기(`rotate` 면 새로), 실행 기록 |
@@ -94,7 +94,7 @@
 | `(app)/teams/templates/_components` | 템플릿 목록 · 상세(탭마다 한 파일, 탭이 함께 쓰는 줄 상자 · 파일 편집기 · 일정 줄은 `TemplateParts`) · 넣기 마법사와 계획 보기(`PlanReview`) |
 | `src/components/config` | Console 모양 상세의 조각: 화면 틀(이동 경로 · 제목 · 번호 · 마지막 업데이트 · 만든 사람 · 단추, `DetailFrame`) · 「버전」과 「렌더링됨 · 원본」 줄(`VersionBar`) · 왼쪽 제목과 오른쪽 칸의 단락(`ConfigSection` · `ConfigField`). 에이전트 상세와 템플릿 상세가 함께 쓴다 |
 | `src/components/channel` | 채널 화면(`ChannelScreen`)과 그 조각: 머리와 탭 · 메시지 줄과 스레드 줄 · 서식 줄이 있는 입력칸 · 스레드 칸(팀원은 그 세션의 대화를 `Transcript` 로, 팀장 · 진행 담당은 채널 세션이 그 스레드에서 받은 말과 답을 메시지 줄로 그리고 「완료하기」와 끝난 한 줄 「완료 · …」를 둔다) · 캔버스 탭(캔버스와 채널 요약 `.channel/요약.md` 를 오간다) · 머리의 「팀장」 · 「진행 담당」(`ChannelSessionLink`, 채널 세션 하나로 간다, 읽어 주는 이름은 「… 세션 열기」). 요약의 층(`.channel/`)은 본문의 파일 카드로 세우지 않는다. 공개 범위 고르기(`VisibilityChoice`)와 구성원이 아닌 사람의 입력칸 자리(`JoinBar`, 12b, 그 자리에는 「완료하기」도 서지 않는다) |
-| `src/components/transcript` | 대화의 줄(말 · 답 · 도구 호출 · 승인 카드 · 바뀐 파일 · 백그라운드 칩 · 대기열 · 도는 중)과 답글(발췌). 남이 시작한 차례의 승인 카드는 단추 없이 기다리는 중으로 선다(`approvalSide`, 12b). 에이전트가 전한 말은 보낸 이의 이름(「카피가 전했어요」)을, 사람이 채널에서 남겨 채널 세션에 온 말은 남긴 사람의 이름을 단다. 접힌 도구 호출 묶음은 종류별 요약과 줄 수를 적는다(`CallsGroup`) |
+| `src/components/transcript` | 대화의 줄(말 · 답 · 도구 호출 · 승인 카드 · 바뀐 파일 · 백그라운드 칩 · 대기열 · 도는 중)과 답글(발췌). 남이 시작한 차례의 승인 카드는 단추 없이 기다리는 중으로 선다(`approvalSide`, 12b). DM 의 에이전트가 더 넓은 자리에 쓰려 해서 묻는 카드는 그 자리의 이름과 「다른 사람도 볼 수 있는 자리예요.」를 세우고 「항상 허용」을 두지 않는다(`data-widening`). 에이전트가 전한 말은 보낸 이의 이름(「카피가 전했어요」)을, 사람이 채널에서 남겨 채널 세션에 온 말은 남긴 사람의 이름을 단다. 접힌 도구 호출 묶음은 종류별 요약과 줄 수를 적는다(`CallsGroup`) |
 | `src/components/composer` | 입력칸과 그 메뉴(모델 · 노력 · 권한 방식 · 「+」 · 문맥 고리) |
 | `src/components/session` | 세션 머리(제목 메뉴 · 레일과 곁칸 단추)와 입력칸이 고른 값의 저장 |
 | `src/components/apps` | 대화 안의 앱 화면. 다른 출처의 샌드박스 프록시 안에 MCP Apps 다리와 `window.openai` 흉내를 함께 주고(`WidgetFrame` · `widgetActions`), 크게 보기 · 작은 창은 대화를 덮는 층(`WidgetStage`)에, 모달과 파일 고르기는 대화 상자에 띄운다. 문서는 한 번만 짓고 바뀐 값은 메시지로 보낸다(`frameSync`). 앱의 권한 동의(`AppConsent`, 다른 화면이 끼워 쓴다)와 설치한 앱의 권한 대화 상자(`AppPermissionsDialog`), 앱의 OAuth 연결 상태와 단추(`AppConnection`, 앱 목록과 띄우지 못한 앱 화면에 끼운다)도 여기 있다 |

@@ -15,7 +15,7 @@ Agent SDK 어댑터입니다. 실물 세션과 녹취 재생이 같은 사건(`@
 | `access.ts` | 보는 판정의 재료(12b): 조직의 명부(`rosterOf`) · 세션이 선 자리(`seatOf`: 스레드의 채널 · 채널 세션의 채널 · 옛 프로젝트의 채널) · 그 세션의 청중(`audienceOfSession`) · 시스템 도구와 드라이브 API 가 쓰는 세션의 범위(`rangeOfSession`) · 볼 수 있는 세션만 남기기(`visibleRecords`) |
 | `channel-access.ts` | 채널 화면이 보일 처지(`channelStanding`: 공개 여부 · 구성원인지 · 들어올 수 있는지)와 공개 채널에 들어오기(`joinChannel`: 팀은 팀원, 프로젝트는 초대) |
 | `people.ts` | 부른 사람의 소속(`membershipsOf`)과 그 조직의 사람(`listPeople`) |
-| `real.ts` | `query()` 로 실물 세션을 돌린다. 승인은 `canUseTool`, 훅은 SDK 의 `HOOK_EVENTS` 를 모두 듣는다. 이어 갈 때는 `resume`. 하위 에이전트의 글도 받는다(`forwardSubagentText`) |
+| `real.ts` | `query()` 로 실물 세션을 돌린다. 승인은 `canUseTool`, 훅은 SDK 의 `HOOK_EVENTS` 를 모두 듣는다. DM 에서 더 넓은 자리에 쓰는 호출은 PreToolUse 에서 「묻기」로 돌려보내고 승인 카드에 그 자리를 싣는다(`widening.ts`). 이어 갈 때는 `resume`. 하위 에이전트의 글도 받는다(`forwardSubagentText`) |
 | `normalize.ts` | SDK 메시지를 사건으로 옮긴다. 하위 에이전트의 메시지는 `parentToolUseId` 를 붙여 옮기고, 작업 목록의 작업에는 `task_started` 에서 기억한 도구 호출의 번호를 붙인다. 문맥 크기는 최상위 흐름의 `message_start` 에서 잰다 |
 | `context-usage.ts` | 차례 끝에 SDK 에 물은 문맥의 항목별 크기(`getContextUsage()`)를 `context.usage` 로 옮긴다. `real.ts` 가 Stop 훅에서 묻는다 |
 | `replay.ts` | 녹취의 한 차례를 다시 낸다. 승인은 지금 사람에게 묻는다. 도구는 돌리지 않고, 갈고리(`onToolCalled`)를 주면 녹취의 결과를 내기 직전에 그 호출로 부른다(지금 거부한 호출 · 녹취에서 실패한 호출은 빼고) |
@@ -25,14 +25,15 @@ Agent SDK 어댑터입니다. 실물 세션과 녹취 재생이 같은 사건(`@
 | `attachments.ts` | 말에 붙인 파일을 작업 폴더의 `.attachments/` 에 두고, 그림은 모델에 그림으로 보낸다 |
 | `changes.ts` | 작업 폴더에서 바뀐 파일(첫 커밋과 견준다)과 패치 |
 | `files.ts` | 작업 폴더의 파일 나무와 내용. 작업 폴더 밖은 읽지 않는다 |
-| `registry.ts` | 도는 세션 · 대기열 · 구독 · 승인의 답. 사건을 낸 차례대로 장부에 덧붙이고, 메모리에 없으면 장부에서 다시 세운다. 메모리의 세션을 번호로 찾는 `liveIn` 은 조직과 보기 판정을 함께 견주고(명부를 읽느라 기다린다), 승인의 답(`answer`)은 그 차례를 시작한 사람(`starterOf`: 창에서 보낸 이, 채널 세션이면 채널에 그 말을 남긴 사람)만 넘긴다 |
+| `registry.ts` | 도는 세션 · 대기열 · 구독 · 승인의 답. 사건을 낸 차례대로 장부에 덧붙이고, 메모리에 없으면 장부에서 다시 세운다. 메모리의 세션을 번호로 찾는 `liveIn` 은 조직과 보기 판정을 함께 견주고(명부를 읽느라 기다린다), 승인의 답(`answer`)은 그 차례를 시작한 사람(`starterOf`: 창에서 보낸 이, 채널 세션이면 채널에 그 말을 남긴 사람)만 넘긴다. DM 에서 더 넓은 자리에 쓰는 물음은 DM 을 연 사람만 넘긴다(`approverOf`) |
 | `turns.ts` | 차례. 열기 · 이어 말하기 · 대기열. 차례 없이 열기(`openInstanceSession`, 채널 세션이 알림을 먼저 받을 때). 창의 사람이 보낸 말에 보낸 이(`by`)를 싣는다. 코디네이터의 채널 세션은 차례가 끝나고 대기열이 비었으면 쌓인 스레드 끝 알림으로 한 번 더 깨운다(`wakeOnNotes`) |
 | `turn-options.ts` | 차례가 돌 모델 · 노력 · 권한 방식(`turnOptionsFor`). 깨운 차례는 그 세션의 지난 차례를 잇고, 없으면 실려 온 것, 그다음 배포의 정의(`definitionTurnOptions`, 모델은 목록의 열쇠로 옮긴다). 사람이 보낸 말은 사람이 고른 것이 먼저다 |
 | `turn-controls.ts` | 도는 차례의 손잡이: 멈추기(`interruptSession`) · 백그라운드 작업 하나 멈추기(`stopTask`) · 대기열에서 빼기(`unqueue`) · 지금 보내기(`sendNow`) |
 | `running-tasks.ts` | 도는 실물 차례가 아는 작업. 곁칸 줄의 번호(작업 번호 · 띄운 도구 호출의 번호)로 SDK 의 작업 번호를 찾는다 |
 | `catalog.ts` | 세션의 목록과 꼬리표 바꾸기 · 지우기, 작업 폴더의 파일, 입력칸이 쓸 능력(슬래시 명령 · 커넥터) |
 | `instances.ts` | 정의 만들기 · 고치기, 고용(홈 폴더 · 메모리 저장소 · 고른 환경, 고용하면 컴퓨터가 선다), 배포의 메모리 보기(보는 사람이 볼 수 있는 범위만), 정의를 SDK 선택으로 옮기기 |
-| `memory-sync.ts` | 메모리 맞추기(12b): 차례 앞에 그 세션의 청중이 볼 수 있는 범위만 홈의 `.memory/<저장소>/<범위>/` 에 펼치고(지금 범위는 자동 메모리 자리로 쓸 수 있게, 나머지는 읽기 전용, 볼 수 없는 범위의 폴더는 지운다), 차례 뒤에 지금 범위의 폴더만 적는다. 시스템 프롬프트의 기억 안내(`scopedMemoryNote`) |
+| `memory-sync.ts` | 메모리 맞추기(12b): 차례 앞에 그 세션의 청중이 볼 수 있는 범위만 홈의 `.memory/<저장소>/<범위>/` 에 펼치고(지금 범위는 자동 메모리 자리로 쓸 수 있게, 나머지는 읽기 전용, 볼 수 없는 범위의 폴더는 지운다), 차례 뒤에 지금 범위의 폴더와 DM 을 연 사람이 허락한 파일만 적는다. 시스템 프롬프트의 기억 안내(`scopedMemoryNote`) |
+| `widening.ts` | DM 에서 더 넓은 자리에 쓰기의 허락 장부(2026-11-06, `wideningGate`). 실물 차례마다 하나이고, PreToolUse 훅이 물을 쓰기인지 재고(`check`: 시스템 도구의 `widens` · 읽기 전용 기억 폴더에 쓰는 파일 도구) `canUseTool` 이 승인 카드에 자리를 실어 허락을 적으며(`allow`), SDK 어댑터가 처리기를 부를 때 허락을 꺼낸다(`take`, 호출 하나에 한 번). 기억은 허락받은 파일을 차례 뒤 그 범위에 적는다(`memoryApproved`) |
 | `environments.ts` | 환경(13단계): 만들기 · 고치기(검사에 걸리면 고칠 곳) · 보관 · 지우기, 조직의 기본 환경(`defaultEnvironmentOf`, 처음 부를 때 선다), 배포의 환경 · 세션이 적을 환경 · 새 배포가 고를 수 있는지(`chooseEnvironment`) · 배포의 환경 바꾸기 |
 | `computers.ts` | 배포의 컴퓨터. 어댑터의 포트(`ComputerHost`: `start` · `stop`)와 로컬 어댑터(홈 폴더 그대로, 설정은 기록만 하고 지키지 않는다), 세우기 · 이어 쓰기 · 새 설정으로 다시 띄우기(`startComputer`) · 멈추기 · 배포 화면이 보는 뜬 설정과 옛 설정(`computerView`) |
 | `projects.ts` | 프로젝트와 규칙으로 도는 코디네이터 v0. 볼 수 있는 프로젝트의 목록 · 상세, 팀과 함께 열기(`openProject`, 공개 여부를 고르고 연 사람이 구성원이 아니면 초대한다) · 초대 · 진행 담당 바꾸기 |
@@ -46,20 +47,20 @@ Agent SDK 어댑터입니다. 실물 세션과 녹취 재생이 같은 사건(`@
 | `templates.ts` | 팀 템플릿. 팀을 뽑아 초안 만들기(`exportTeam`, 기억 · 프로젝트 파일 · 대화는 담지 않는다) · 버전으로 저장하기(`saveTemplate`) · 두 버전 견주기 |
 | `template-inject.ts` | 템플릿을 다른 조직에 넣기(`injectTemplate`: 도메인의 계획대로 팀 · 정의 · 배포 · 팀장 · 틀 · 승인자를 만들고 소개와 빠진 앱을 돌려준다), 넣기 전에 같은 계획만 세우기(`previewInjection`), 팀의 프로젝트 템플릿으로 프로젝트 열기(`openProjectFromTemplate`) |
 | `introductions.ts` | 넣은 팀원의 소개를 팀 채널 본문에 그 배포가 쓴 메시지로 올린다(`introduceMembers`). 받는 이를 고르지 않아 세션이 열리지 않고, 그 팀의 배포 팀원만 올린다 |
-| `drive.ts` | 서버의 드라이브 API. 읽을 수 있는 공간(`listSpaces`) · 공간의 파일 · 파일 읽기 · 새 판 쓰기 · 내력. 판정은 `canRead` · `canWrite` 이고, 세션과 그 세션에서 불린 앱(`app_actor`)은 그 배포의 자격으로 부르되 그 세션의 청중이 볼 수 있는 공간만 읽고(12b), 청중보다 넓은 공간에는 쓰지 않는다(`denied` · `wider`). 앱이 쓴 판의 쓴 이는 앱이다. 글 파일은 글로, 글이 아닌 파일(4MB 까지)은 형식 · 크기로 읽고(`readDriveFile`), 바이트(`readDriveBytes`)와 받는 길(`driveDownload`: 서명한 주소나 바이트)도 판정을 먼저 지난다 |
+| `drive.ts` | 서버의 드라이브 API. 읽을 수 있는 공간(`listSpaces`) · 공간의 파일 · 파일 읽기 · 새 판 쓰기 · 내력. 판정은 `canRead` · `canWrite` 이고, 세션과 그 세션에서 불린 앱(`app_actor`)은 그 배포의 자격으로 부르되 그 세션의 청중이 볼 수 있는 공간만 읽고(12b), 청중보다 넓은 공간에는 쓰지 않는다(`denied` · `wider`). DM 의 세션은 DM 을 연 사람이 쓸 수 있는 공간이면 허락받은 쓰기(`approved`)만 쓰고, 목록은 그 공간을 쓸 수 있다고 싣고 `asks` 를 붙이며, 물을지는 `spaceToWiden` 이 잰다. 앱이 쓴 판의 쓴 이는 앱이다. 글 파일은 글로, 글이 아닌 파일(4MB 까지)은 형식 · 크기로 읽고(`readDriveFile`), 바이트(`readDriveBytes`)와 받는 길(`driveDownload`: 서명한 주소나 바이트)도 판정을 먼저 지난다 |
 | `drive-bytes.ts` | 드라이브 파일의 바이트(판정 없이 장부와 바이트 저장소를 잇는다): 바이트를 먼저 두고 장부에 자리를 적기(`writeSpaceFile`, 장부가 받지 않으면 둔 바이트를 지운다) · 판의 바이트 읽기(`readSpaceFile`) · 글로 넘기기(`textOf`, 1MB) · 옮기기 전의 판을 처음 읽을 때 옮기기(`moveInline`) · 조직의 지난 판을 옮기는 길(`moveDriveBytes`, `scripts/move-drive-bytes.mjs`) |
-| `system-tools/registry.ts` | 시스템 도구의 장부. 도구 하나의 모양(이름 · 한국어 설명 · Effect Schema 입력 · 줄 대상(배포 모두 · 코디네이터 · 채널 스레드의 세션) · 읽기만 하는지 · 재생에서도 처리기를 다시 부르는지(`replays`) · 처리기)과 고르기(`toolsFor`) · 묻지 않을 도구(`autoAllowed`) · 모델이 보는 이름(`mcp__os__<묶음>_<동작>`). SDK 와 zod 를 모른다 |
+| `system-tools/registry.ts` | 시스템 도구의 장부. 도구 하나의 모양(이름 · 한국어 설명 · Effect Schema 입력 · 줄 대상(배포 모두 · 코디네이터 · 채널 스레드의 세션) · 읽기만 하는지 · 재생에서도 처리기를 다시 부르는지(`replays`) · DM 을 연 사람에게 물을지(`widens`) · 처리기)과 같은 호출의 열쇠(`keyOf`) · 고르기(`toolsFor`) · 묻지 않을 도구(`autoAllowed`) · 모델이 보는 이름(`mcp__os__<묶음>_<동작>`). SDK 와 zod 를 모른다 |
 | `channel-thread.ts` | 스레드에 서는 코디네이터의 줄(`coordinatorReplies`). 채널 세션이 그 스레드에서 받은 말과 답을 스레드의 답하는 이 하나로 세우고, 세션 번호는 채널 세션이다 |
-| `system-tools/drive.ts` | 드라이브의 시스템 도구 넷(`drive.list` · `drive.read` · `drive.write` · `drive.history`). 세션의 자격으로 드라이브 API 를 부르고 없음 · 거절 · 청중보다 넓음(`WIDER_SPACE`) · 어긋남 · 쓸 수 없음을 한국어로 알린다 |
-| `system-tools/channel.ts` | 채널의 시스템 도구 넷. 구성원이고 그 세션의 청중이 볼 수 있는 채널만 읽고 찾는 `channel.read`(채널 없이 부르면 그 채널의 목록) · `channel.search`(`reach` · `reachable`, 12b), 코디네이터만 받는 `thread.open`(본문에 `@팀원 제목` 을 남기고 위임장으로 스레드를 연다, 사슬을 센다) · `summary.update`(`.channel/요약.md` 를 고쳐 쓰고 어림 2천 토큰을 넘으면 거절한다). 쓰는 도구는 지금 대화의 청중보다 넓은 채널을 거절한다(`widerThanAudience`). 거절 글은 역할 이름(`roleOf`: 팀장 · 진행 담당)으로 부른다 |
+| `system-tools/drive.ts` | 드라이브의 시스템 도구 넷(`drive.list` · `drive.read` · `drive.write` · `drive.history`). 세션의 자격으로 드라이브 API 를 부르고 없음 · 거절 · 청중보다 넓음(`WIDER_SPACE`) · 어긋남 · 쓸 수 없음을 한국어로 알린다. `drive.write` 는 DM 을 연 사람에게 물을 공간이면 `widens` 로 물을 것을 준다 |
+| `system-tools/channel.ts` | 채널의 시스템 도구 넷. 구성원이고 그 세션의 청중이 볼 수 있는 채널만 읽고 찾는 `channel.read`(채널 없이 부르면 그 채널의 목록) · `channel.search`(`reach` · `reachable`, 12b), 코디네이터만 받는 `thread.open`(본문에 `@팀원 제목` 을 남기고 위임장으로 스레드를 연다, 사슬을 센다) · `summary.update`(`.channel/요약.md` 를 고쳐 쓰고 어림 2천 토큰을 넘으면 거절한다). 쓰는 도구는 지금 대화의 청중보다 넓은 채널을 거절하고(`widerThanAudience`), DM 을 연 사람이 구성원인 채널이면 먼저 묻는다(`widensChannel`, 허락받은 호출만 쓴다). 거절 글은 역할 이름(`roleOf`: 팀장 · 진행 담당)으로 부른다 |
 | `system-tools/inbox.ts` | 받은편지함의 시스템 도구 `inbox.report`. 코디네이터(팀장 · 진행 담당)만 받고, `postToInbox` 로 그 배포가 보낸 보고를 올리며 그 세션이 선 채널 · 스레드(`channelOfSession`)를 싣는다. 제목 80자 · 본문 1000자는 처리기가 재고 해요체로 거절한다. 재생에서도 처리기를 다시 부른다(`replays`) |
 | `system-tools/relay.ts` | 말 전하기의 시스템 도구 둘. 코디네이터만 받는 `thread.send`(이미 있는 스레드의 그 에이전트 세션을 그 말로 잇는다, 받는 이를 비우면 마지막으로 연 다른 에이전트) · 채널 스레드의 에이전트가 쓰는 `coordinator.send`(코디네이터의 채널 세션에 보내고 답은 보낸 스레드에 선다, 재생에서도 처리기를 다시 부른다) |
 | `system-tools/relay-chain.ts` | 말 전하기의 사슬. 지금 차례를 연 말의 꼬리표로 사슬을 읽고(`turnChain`), 한 번 더 전해도 되는지 잰다(`relayOrStop`: 사람의 말 하나 뒤 세 번, 넘으면 해요체로 거절만 한다). 전한 말은 보낸 차례의 고른 것을 싣는다 |
 | `system-tools/thread.ts` | 스레드의 시스템 도구 `thread.done`. 채널 스레드의 세션에만 주고, 결과 한두 줄로 장부에 그 스레드를 끝남으로 적는다(알림은 그 차례가 끝날 때 커널이 보낸다). 재생에서도 처리기를 다시 부른다(`replays`) |
 | `system-tools/index.ts` | 시스템 도구 모두(`SYSTEM_TOOLS`): 드라이브 넷 · 채널 넷 · 받은편지함 하나 · 말 전하기 둘 · 스레드 끝내기 하나. 새 묶음은 여기에 한 줄을 더한다 |
-| `system-tools/sdk.ts` | 장부의 도구로 SDK 의 프로세스 안 MCP 서버 `os` 를 세운다(`createSdkMcpServer` + `tool()`). **zod 를 쓰는 유일한 파일**이고, zod 의 모양은 Effect Schema 의 JSON Schema 에서 옮긴다 |
+| `system-tools/sdk.ts` | 장부의 도구로 SDK 의 프로세스 안 MCP 서버 `os` 를 세운다(`createSdkMcpServer` + `tool()`). **zod 를 쓰는 유일한 파일**이고, zod 의 모양은 Effect Schema 의 JSON Schema 에서 옮긴다. 허락의 장부를 받으면 부를 때마다 허락을 꺼내 `approved` 로 싣는다 |
 | `system-tools/turn.ts` | 실물 차례 하나에 붙일 시스템 도구. 배포가 연 세션에만 `os` 서버를 붙이고, 코디네이터만 쓰는 도구는 팀장 · 진행 담당에게만, 스레드의 도구(`thread.done`)는 채널 스레드의 세션에만 준다. 재생 차례에는 `replays` 를 켠 도구만 녹취의 입력으로 지금의 세션의 자격으로 처리기를 다시 부른다(`replayedTools`) |
-| `wake.ts` | 깨우기. 일정(`tick`) · 사건(`wakeByEvent`, 첨부의 이름과 차례의 고를 것을 받는다) · 들어오는 웹훅(`receiveHook`) · 지금 실행이 실행 한 줄을 잡고 세션을 열거나 잇는다. `tick` 은 때가 온 앱의 다시 깨우기(9단계)도 웹훅의 길로 깨운다. 상태 바꾸기(보관하면 앱 이벤트 구독을 끊는다) · 웹훅 비밀 · 할 일을 차례로 부르는 30초 시계 |
+| `wake.ts` | 깨우기. 일정(`tick`) · 사건(`wakeByEvent`, 첨부의 이름과 차례의 고를 것을 받는다) · 들어오는 웹훅(`receiveHook`) · 지금 실행이 실행 한 줄을 잡고 세션을 열거나 잇는다. 배포의 세션은 모두 배포의 실행으로 열어 연 사람을 적지 않는다(청중은 조직, 「지금 실행」을 누른 사람은 첫 말의 보낸 이로만 남는다). `tick` 은 때가 온 앱의 다시 깨우기(9단계)도 웹훅의 길로 깨운다. 상태 바꾸기(보관하면 앱 이벤트 구독을 끊는다) · 웹훅 비밀 · 할 일을 차례로 부르는 30초 시계 |
 | `scheduler.ts` | 시계. 서버 안의 30초 시계(`startScheduler`, 로컬)와 배포한 서버의 창구가 부르는 시계 한 번(`tickClock`: 배포의 일정, 이번에 잡은 실행의 수를 돌려준다). 채널은 시계로 깨우지 않는다 |
 | `hooks.ts` | 들어오는 웹훅의 Standard Webhooks 서명(`whsec_` 비밀 · `v1,` HMAC-SHA256 · 5분 · 시간이 일정한 견주기) |
 | `outbound.ts` | 밖으로 알리는 배포 사건의 갈고리(`onDeploymentEvent`). 보내는 일은 듣는 쪽이 한다 |
@@ -105,8 +106,9 @@ Agent SDK 어댑터입니다. 실물 세션과 녹취 재생이 같은 사건(`@
   (`docs/decisions/2026-11-05-조직은-사람이-세우고-초대는-이메일에-묶인-링크로-하며-뺀-사람은-다음-요청부터-막는다.md`).
 - ⚠ **에이전트는 그 대화를 보는 사람이 볼 수 없는 것을 꺼내지 않는다(12b).** 시스템 도구의 채널(`reach`) · 드라이브 API · 펼치는 기억이 그 세션의 청중
   (`audienceOf`)의 범위로 좁혀진다. 새로 무언가를 꺼내는 도구를 더하면 같은 범위(`rangeOfSession`)를 지나게 한다.
-- ⚠ **에이전트는 지금 대화의 청중보다 넓은 자리에 쓰지 않는다(12b 의 쓰기 쪽).** 비공개 채널의 차례는 그 채널에만, DM 은 어느 채널 · 공간에도 쓰지 않는다.
-  채널에 쓰는 도구는 `widerThanAudience` 를, 드라이브 쓰기는 드라이브 API 를 지난다(도메인의 `audience-write.ts`). 새로 쓰는 도구를 더하면 같은 판정을 지나게 한다.
+- ⚠ **에이전트는 지금 대화의 청중보다 넓은 자리에 쓰지 않는다(12b 의 쓰기 쪽).** 비공개 채널의 차례는 그 채널에만 쓴다. DM 은 DM 을 연 사람이 쓸 수 있는 자리면
+  권한 방식과 상관없이 그 사람에게 묻고, 허락한 호출만 쓴다(2026-11-06, `widening.ts`). 채널에 쓰는 도구는 `widerThanAudience` 를, 드라이브 쓰기는 드라이브 API 를
+  지난다(도메인의 `*WriteVerdict`). 새로 쓰는 도구를 더하면 같은 판정을 지나게 하고, 물을 자리면 `widens` 를 둔다. 허락이 없으면 처리기가 거절하는 쪽으로 닫혀야 한다.
 - ⚠ **깨운 차례는 그 세션이 쓰던 모델 · 노력 · 권한 방식을 잇는다**(`turn-options.ts`). 정한 것은 그 차례의 `user.said` 에 적는다.
 
 - ⚠ **세션 · 사건 · 프로젝트 · 정의 · 인스턴스 · 팀 · 드라이브는 장부(`config.store`)에 둔다.** 커널은 장부의 포트만 알고 어댑터를 부르지
