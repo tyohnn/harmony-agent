@@ -18,6 +18,7 @@ import type { TurnSpec } from "./runner/spec";
 import type { FromRunner, HookOutput, PermissionAnswer } from "./runner/wire";
 import { runningTasks } from "./running-tasks";
 import { driveAnswer, type SeatDrive } from "./seat-drive";
+import { transcriptAnswer, type TurnTranscripts } from "./transcripts";
 import type { WideningGate } from "./widening";
 
 
@@ -73,6 +74,8 @@ export interface RealTurn
     readonly widening?: WideningGate;
     /** 배포의 세션이면 자리의 디스크에 맞춘 드라이브(실행 구조 C-3, `seat-drive.ts`). 실행기가 차례 앞에 받고 차례 끝에 올린다 */
     readonly drive?: SeatDrive;
+    /** 대화 기록을 옮겨 적을 그 세션의 장부(`transcripts.ts`). 주면 실행기가 SDK 의 `sessionStore` 로 기록을 장부에 적고 `resume` 도 장부에서 한다 */
+    readonly transcripts?: TurnTranscripts;
     /** 실행기의 자리(`runner/host.ts` 의 `seatKey`). 배포가 있으면 `<배포>/<자리>`, 없으면 `session/<세션>` 이다. 주지 않으면(테스트) `session` 이다 */
     readonly seat?: string;
     /** 차례를 멈추는 손잡이를 넘겨받는다. 사람이 멈춤 단추를 누르면 부른다 */
@@ -175,6 +178,7 @@ export const turnSpec = (context: RunContext, config: KernelConfig, turn: RealTu
         ...(turn.budgetUsd === undefined ? {} : { maxBudgetUsd: turn.budgetUsd }),
         ...(turn.resume === undefined ? {} : { resume: turn.resume }),
         ...(turn.drive === undefined ? {} : { drive: turn.drive.spec }),
+        ...(turn.transcripts === undefined ? {} : { transcripts: true }),
     };
 };
 
@@ -320,6 +324,8 @@ export const runReal = async (context: RunContext, config: KernelConfig, turn: R
     const link: RunnerLink = host.open({ key: turn.seat ?? "session" }, { ...runnerEnv(config.sdkEnv), ...(turn.system?.env ?? {}) });
     let finished = false;
     let ended: { readonly error?: string } | undefined;
+    // ⚠ 대화 기록의 쓰기는 받은 차례대로 하나씩 한다(`transcripts.ts`)
+    let transcribed: Promise<unknown> = Promise.resolve();
 
     turn.onInterrupt(async () =>
     {
@@ -427,6 +433,18 @@ export const runReal = async (context: RunContext, config: KernelConfig, turn: R
                 case "drive.have":
                 case "drive.changed":
                     void driveAnswer(context, turn.drive, message).then((answer) => link.send(answer));
+                    break;
+                case "transcript.append":
+                {
+                    const answered = transcribed.then(() => transcriptAnswer(turn.transcripts, message));
+
+                    transcribed = answered;
+                    void answered.then((answer) => link.send(answer));
+                    break;
+                }
+                // ⚠ 읽기는 줄을 세우지 않는다. SDK 는 `query()` 를 열기 전에 한 번만 읽으므로 앞선 쓰기가 없다
+                case "transcript.load":
+                    void transcriptAnswer(turn.transcripts, message).then((answer) => link.send(answer));
                     break;
                 case "end":
                     ended = message.error === undefined ? {} : { error: message.error };
