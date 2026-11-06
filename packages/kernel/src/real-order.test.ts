@@ -9,6 +9,8 @@ import { decodeRecording, type Decision, type RecordingEntry, type SessionEvent 
 
 import { localConfig } from "./config";
 import { runReal, type RealTurn } from "./real";
+import { inlineHost, type RunnerHost } from "./runner/host";
+import { processHost } from "./runner/local";
 import { fakeSdk, stepsOf } from "./testing/fake-sdk";
 
 /**
@@ -78,10 +80,8 @@ const hookFollows = (entries: ReadonlyArray<RecordingEntry>, toolUseId: string):
 };
 
 /** 가짜 SDK 로 실물 차례 하나를 돌린다. 승인은 녹취의 답으로 답하고, 녹취에서 `PermissionRequest` 훅이 먼저 돌았으면 그 뒤에 답한다 */
-export const replayThroughReal = async (entries: ReadonlyArray<RecordingEntry>, run: typeof runReal = runReal): Promise<ReadonlyArray<SessionEvent>> =>
+const replayThroughReal = async (entries: ReadonlyArray<RecordingEntry>, host: RunnerHost): Promise<ReadonlyArray<SessionEvent>> =>
 {
-    const usage = entries.find((entry) => entry.event.kind === "context.usage")?.raw;
-    const fake = fakeSdk(stepsOf(entries), usage === undefined ? undefined : JSON.parse(JSON.stringify(usage)));
     const emitted: Array<SessionEvent> = [];
     const asked = new Map<string, string>();
     const waiting = new Map<string, (decision: Decision) => void>();
@@ -89,7 +89,7 @@ export const replayThroughReal = async (entries: ReadonlyArray<RecordingEntry>, 
     const config = localConfig({ PATH: process.env.PATH ?? "", CLAUDE_API_KEY: "k" }, root);
     const turn: RealTurn = { attachments: [], excerpts: [], onInterrupt: () => undefined };
 
-    await run({
+    await runReal({
         prompt: "녹취의 말",
         cwd,
         signal: controller.signal,
@@ -124,19 +124,44 @@ export const replayThroughReal = async (entries: ReadonlyArray<RecordingEntry>, 
 
             resolve(answerOf(entries, toolUseId));
         }),
-    }, config, turn, fake.sdk);
+    }, config, turn, host);
 
     return emitted;
 };
+
+/** 같은 프로세스의 실행기에 녹취를 다시 내는 가짜 SDK 를 넣는다 */
+const inlineFake = (entries: ReadonlyArray<RecordingEntry>): RunnerHost =>
+{
+    const usage = entries.find((entry) => entry.event.kind === "context.usage")?.raw;
+
+    return inlineHost(fakeSdk(stepsOf(entries), usage === undefined ? undefined : JSON.parse(JSON.stringify(usage))).sdk);
+};
+
+/** 자식 프로세스의 실행기. 가짜 SDK 로 도는 입구(`testing/fake-runner.ts`)에 녹취를 환경 변수로 넘긴다 */
+const processFake = (name: string): RunnerHost =>
+{
+    const host = processHost(root, fileURLToPath(new URL("./testing/fake-runner.ts", import.meta.url)));
+
+    return { open: (seat, env) => host.open(seat, { ...env, FAKE_RECORDING: join(root, "recordings", name), FAKE_CWD: cwd, FAKE_ROOT: root }) };
+};
+
+const expectedOf = (entries: ReadonlyArray<RecordingEntry>): ReadonlyArray<unknown> => entries.map((entry) => entry.event).filter((event) => !KERNEL_ONLY.has(event.kind)).map(comparable);
 
 describe("실물 차례의 사건 차례", () =>
 {
     it.each(["20261105-042952.jsonl", "20261105-002634.jsonl", "20261105-002551.jsonl", "20261105-002601.jsonl", "20261105-002619.jsonl", "20261105-003021.jsonl", "20261105-013642.jsonl", "20261105-015309.jsonl", "20261105-090646.jsonl", "20261106-015200.jsonl", "20261105-213338.jsonl"])("녹취 %s 를 가짜 SDK 로 다시 내면 같은 사건이 같은 차례로 선다", async (name) =>
     {
         const entries = recorded(name);
-        const expected = entries.map((entry) => entry.event).filter((event) => !KERNEL_ONLY.has(event.kind)).map(comparable);
-        const emitted = await replayThroughReal(entries);
+        const emitted = await replayThroughReal(entries, inlineFake(entries));
 
-        expect(emitted.map(comparable)).toEqual(expected);
+        expect(emitted.map(comparable)).toEqual(expectedOf(entries));
     });
+
+    it.each(["20261105-042952.jsonl", "20261105-002634.jsonl"])("자식 프로세스의 실행기로 돌아도 녹취 %s 와 같은 사건이 같은 차례로 선다", async (name) =>
+    {
+        const entries = recorded(name);
+        const emitted = await replayThroughReal(entries, processFake(name));
+
+        expect(emitted.map(comparable)).toEqual(expectedOf(entries));
+    }, 30_000);
 });

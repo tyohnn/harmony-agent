@@ -1,0 +1,154 @@
+import { query } from "@anthropic-ai/claude-agent-sdk";
+import type { SessionSeat } from "@os-playground/agents";
+
+import { executeTurn, type RunnerTurn } from "./execute";
+import type { SdkQuery } from "./sdk";
+import { decodeFromRunner, decodeToRunner, encodeLine, type FromRunner, type ToRunner } from "./wire";
+
+/**
+ * 「배포 × 자리의 실행기를 띄운다」 포트(실행 구조 C-1). 서버(`real.ts`)는 이 포트로 실행기와 연결 하나를 맺고 차례 하나를 넘긴다.
+ *
+ * ⚠ **자리(`RunnerSeat`)는 배포 × 자리(프로젝트 채널 | 팀 채널 | DM)다.** 배포 없이 연 세션은 세션 하나가 자리다. 샌드박스 어댑터는
+ *    자리마다 지속 샌드박스 하나를 켠다. 로컬 어댑터는 자리를 이름으로만 쓰고 차례마다 자식 프로세스를 띄운다(`local.ts`).
+ * ⚠ **환경(`env`)은 어댑터가 실행기 프로세스에 준다.** 명세에는 비밀을 싣지 않는다. 지금은 모델의 열쇠가 여기로 간다(C-5 에서 짧은
+ *    열쇠로 바꾼다).
+ * ⚠ 어댑터는 셋이다. 자식 프로세스(`local.ts`, 기본) · 같은 프로세스(`inlineHost`, Vercel 처럼 자식 프로세스로 TS 를 돌리지 못하는 곳과
+ *    테스트) · 샌드박스(C-6, 짓지 않았다).
+ */
+export interface RunnerSeat
+{
+    /** 자리의 이름. 배포가 있으면 `<배포>/<자리>`, 없으면 `session/<세션>` 이다(`seatKey`) */
+    readonly key: string;
+}
+
+/**
+ * 세션 하나가 도는 실행기의 자리. 배포의 세션이면 배포 × 자리(프로젝트 채널 · 팀 채널 · DM 을 연 사람)이고, 배포 없이 연 세션이면 그 세션이다.
+ *
+ * ⚠ 코디네이터의 채널 세션과 그 채널 스레드의 세션은 같은 배포면 같은 자리다. 디스크(작업 폴더 · 나중의 `/drive/`)를 함께 쓴다.
+ */
+export const seatKey = (sessionId: string, instanceId: string | undefined, seat: SessionSeat): string =>
+{
+    if (instanceId === undefined)
+    {
+        return `session/${sessionId}`;
+    }
+
+    const channel = seat.channel;
+    const place = channel === undefined ? `dm:${seat.openedBy ?? "system"}` : channel.kind === "team" ? `team:${channel.teamId}` : `project:${channel.projectId}`;
+
+    return `${instanceId}/${place}`;
+};
+
+export interface RunnerLink
+{
+    readonly send: (message: ToRunner) => void;
+    /** 실행기가 보낸 말. 실행기가 끝나거나 연결이 닫히면 끝난다 */
+    readonly received: AsyncIterable<FromRunner>;
+    readonly close: () => void;
+}
+
+export interface RunnerHost
+{
+    readonly open: (seat: RunnerSeat, env: Readonly<Record<string, string | undefined>>) => RunnerLink;
+}
+
+/** 넣는 대로 꺼내는 비동기 줄. 끝을 알리면 남은 것을 다 꺼낸 뒤 끝난다 */
+export const messageQueue = <A>(): { readonly push: (item: A) => void; readonly end: () => void; readonly items: AsyncIterable<A> } =>
+{
+    const buffered: Array<A> = [];
+    let wake: (() => void) | undefined;
+    let ended = false;
+
+    const notify = (): void =>
+    {
+        const waiting = wake;
+
+        wake = undefined;
+        waiting?.();
+    };
+
+    return {
+        push: (item) =>
+        {
+            if (!ended)
+            {
+                buffered.push(item);
+                notify();
+            }
+        },
+        end: () =>
+        {
+            ended = true;
+            notify();
+        },
+        items: {
+            [Symbol.asyncIterator]: async function* (): AsyncGenerator<A>
+            {
+                while (true)
+                {
+                    const next = buffered.shift();
+
+                    if (next !== undefined)
+                    {
+                        yield next;
+                        continue;
+                    }
+
+                    if (ended)
+                    {
+                        return;
+                    }
+
+                    await new Promise<void>((resolve) =>
+                    {
+                        wake = resolve;
+                    });
+                }
+            },
+        },
+    };
+};
+
+/**
+ * 같은 프로세스에서 도는 실행기. 말은 줄로 옮겼다가 다시 읽어 넘긴다. 자식 프로세스와 같은 모양만 오가게 해, 명세나 말에 직렬화하지
+ * 못하는 것이 섞이면 여기서도 드러난다.
+ */
+export const inlineHost = (sdk: SdkQuery = query): RunnerHost => ({
+    open: (_seat, env) =>
+    {
+        const queue = messageQueue<FromRunner>();
+        let turn: RunnerTurn | undefined;
+
+        const toServer = (message: FromRunner): void =>
+        {
+            const decoded = decodeFromRunner(encodeLine(message));
+
+            if (decoded !== undefined)
+            {
+                queue.push(decoded);
+            }
+        };
+
+        return {
+            send: (message) =>
+            {
+                const decoded = decodeToRunner(encodeLine(message));
+
+                if (decoded?.type === "start" && turn === undefined)
+                {
+                    turn = executeTurn(decoded.spec, env, toServer, sdk);
+                    void turn.done.finally(queue.end);
+
+                    return;
+                }
+
+                if (decoded !== undefined)
+                {
+                    turn?.deliver(decoded);
+                }
+            },
+            received: queue.items,
+            close: queue.end,
+        };
+    },
+});

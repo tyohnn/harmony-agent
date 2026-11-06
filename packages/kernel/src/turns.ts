@@ -15,6 +15,7 @@ import { ensureTenant, personOf, type KernelConfig, type KernelMode } from "./co
 import { definitionOptions } from "./instances";
 import { memoryPrompt } from "./memory-context";
 import { runReal } from "./real";
+import { seatKey } from "./runner/host";
 import { openRecorder, recordedTurn } from "./recordings";
 import { briefingFor } from "./channel-briefing";
 import { wakeOnNotes } from "./channel-session";
@@ -231,6 +232,7 @@ const runTurn = (session: LiveSession, config: KernelConfig, sent: PreparedMessa
                 ...(plugins.length === 0 ? {} : { plugins }),
                 ...(briefing === undefined ? {} : { briefing: briefing.text }),
                 ...(gate === undefined ? {} : { widening: gate }),
+                seat: seatKey(session.id, instance?.record.id, session.seat),
                 onInterrupt: (interrupt) =>
                 {
                     handle.interrupt = async () =>
