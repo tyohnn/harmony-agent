@@ -50,7 +50,7 @@ export { audienceOf, canApprove, canCallAgents, canJoinChannel, canSeeChannel, c
 export type { Audience, SessionSeat } from "./visibility";
 export { agentReadsChannel, agentReadsSpace, audienceSeesChannel, audienceSeesSpace, memoryReadScopes, memoryScopeKey, memoryScopeOfKey, memoryWriteScope, ORG_MEMORY, personSeesMemory } from "./audience";
 export type { MemoryScope } from "./audience";
-export { agentWritesChannel, agentWritesSpace, audienceCoversChannel, audienceCoversMemory, audienceCoversSpace } from "./audience-write";
+export { agentWritesChannel, agentWritesSpace, audienceCoversChannel, audienceCoversMemory, audienceCoversSpace, channelWriteVerdict, memoryWriteVerdict, spaceWriteVerdict, type WriteVerdict } from "./audience-write";
 export { audiencePeople, canConnectHolder, channelHolderOf, credentialHolderOf } from "./credential-holder";
 export { emptyLedger } from "./ledger";
 export type { LedgerHooks, LedgerState } from "./ledger";

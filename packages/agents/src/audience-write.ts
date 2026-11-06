@@ -1,8 +1,8 @@
 import { type MemoryScope } from "./audience";
 import { sameChannel, type ChannelScope } from "./channel";
 import { canWrite, channelOfSpace, type SpaceScope } from "./drive";
-import { type Roster } from "./team";
-import { channelVisibility, seesChannel, type Audience } from "./visibility";
+import { inOrg, type Roster } from "./team";
+import { channelVisibility, isChannelMember, seesChannel, type Audience } from "./visibility";
 
 /**
  * 에이전트는 지금 대화의 청중보다 넓은 자리에 쓰지 않는다(12b 의 쓰기 쪽). 읽기(`audience.ts`)는 「청중이 함께 볼 수 있는 것만 꺼낸다」이고,
@@ -17,8 +17,9 @@ import { channelVisibility, seesChannel, type Audience } from "./visibility";
  *
  * ⚠ **에이전트의 자격이 먼저다.** 청중은 상한일 뿐이고, 에이전트는 그 안에서도 구성원인 채널 · 쓸 수 있는 공간(`canWrite`)에만 쓴다.
  * ⚠ **비공개 채널의 대화는 다른 비공개 채널에도 쓰지 않는다.** 그 채널의 구성원이 지금은 모두 이 채널에 들어 있어도 그렇다. 구성원은 바뀐다.
- * ⚠ **DM 은 어느 채널 · 공간에도 쓰지 않는다.** 그 사람이 구성원인 채널이어도 다른 구성원이 함께 본다. DM 의 에이전트는 그 사람이 볼 수 있는
- *    비공개 채널을 읽으므로, 쓰게 하면 읽은 것이 그 채널 밖으로 옮겨진다.
+ * ⚠ **DM 은 혼자서는 어느 채널 · 공간에도 쓰지 않는다.** 그 사람이 구성원인 채널이어도 다른 구성원이 함께 본다. DM 의 에이전트는 그 사람이
+ *    볼 수 있는 비공개 채널을 읽으므로, 묻지 않고 쓰게 하면 읽은 것이 그 채널 밖으로 옮겨진다. 그래서 DM 을 연 사람이 그 자리에 쓸 수
+ *    있으면 그 사람에게 묻고, 허락하면 쓴다(`*WriteVerdict`, 사람의 결정 2026-11-06). 공유를 넓히는 일은 사람만 한다.
  */
 
 /** 청중이 조직의 누구나인가. 공개 채널의 대화와 사람 없는 세션이다 */
@@ -70,3 +71,51 @@ export const agentWritesChannel = (roster: Roster, instanceId: string, audience:
 /** 그 배포가 그 대화에서 그 공간에 써도 되는가. 배포가 쓸 수 있는 공간(`canWrite`) 가운데 지금 청중보다 넓지 않은 것이다 */
 export const agentWritesSpace = (roster: Roster, instanceId: string, audience: Audience, space: SpaceScope): boolean =>
     canWrite(roster, { type: "instance", instanceId }, space) && audienceCoversSpace(audience, space, roster);
+
+/**
+ * 지금 대화의 청중보다 넓은 자리에 쓰려 할 때 어떻게 하는가(사람의 결정, 2026-11-06).
+ *
+ * - `covered`: 청중 안의 자리다. 묻지 않고 쓴다.
+ * - `ask`: DM 의 대화이고 DM 을 연 사람이 그 자리에 쓸 수 있다. 그 사람에게 묻고, 허락하면 쓴다.
+ * - `wider`: 묻지 않고 거절한다. 비공개 채널의 대화이거나, DM 을 연 사람도 쓸 수 없는 자리다.
+ *
+ * ⚠ **묻는 것은 DM 뿐이다.** 비공개 채널의 대화는 구성원이 여럿이라 한 사람의 허락으로 그 채널에서 들은 것을 밖으로 옮기지 않는다.
+ * ⚠ 에이전트의 자격(구성원인 채널 · `canWrite`)은 이 판정 앞에서 따로 잰다. 에이전트가 쓸 수 없는 자리는 물을 것도 없다.
+ */
+export type WriteVerdict = "covered" | "ask" | "wider";
+
+const verdict = (covered: boolean, audience: Audience, personWrites: (userId: string) => boolean): WriteVerdict =>
+{
+    if (covered)
+    {
+        return "covered";
+    }
+
+    return audience.kind === "person" && personWrites(audience.userId) ? "ask" : "wider";
+};
+
+/** 사람이 그 채널에 쓸 수 있는가. 채널에 말을 남기는 것과 같아서 그 채널의 구성원이어야 한다(`canCallAgents`) */
+const personWritesChannel = (roster: Roster, userId: string, channel: ChannelScope): boolean =>
+    inOrg(roster, { type: "user", userId }) && isChannelMember(roster, channel, { type: "user", userId });
+
+export const channelWriteVerdict = (audience: Audience, channel: ChannelScope, roster: Roster): WriteVerdict =>
+    verdict(audienceCoversChannel(audience, channel, roster), audience, (userId) => personWritesChannel(roster, userId, channel));
+
+/** 공간은 드라이브의 쓰기 판정(`canWrite`)을 그 사람에게 그대로 묻는다 */
+export const spaceWriteVerdict = (audience: Audience, space: SpaceScope, roster: Roster): WriteVerdict =>
+    verdict(audienceCoversSpace(audience, space, roster), audience, (userId) => canWrite(roster, { type: "user", userId }, space));
+
+/** 기억은 조직 공개면 조직의 사람이, 비공개 채널이면 그 채널의 구성원이, DM 이면 그 사람만 쓸 수 있는 자리로 본다 */
+export const memoryWriteVerdict = (audience: Audience, scope: MemoryScope, roster: Roster): WriteVerdict =>
+    verdict(audienceCoversMemory(audience, scope, roster), audience, (userId) =>
+    {
+        switch (scope.kind)
+        {
+            case "org":
+                return inOrg(roster, { type: "user", userId });
+            case "channel":
+                return personWritesChannel(roster, userId, scope.channel);
+            case "person":
+                return scope.userId === userId;
+        }
+    });
