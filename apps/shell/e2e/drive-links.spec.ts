@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import { expect, test, type FrameLocator, type Locator, type Page } from "@playwright/test";
 
 import { SAMPLE_APP_URL } from "./ports";
@@ -8,12 +11,13 @@ import { SAMPLE_APP_URL } from "./ports";
  * 않고 연다. 열 수 있는 앱이 없는 링크는 창 안의 패널(샌드박스 iframe)과 「새 탭으로 열기」로 연다.
  *
  * ⚠ 본보기 앱의 매니페스트(`/manifest.json`)를 번호만 바꿔 둘로 설치한다. 공유 앱 `sample-todo` 의 동의를 바꾸지 않으려는 것이다.
+ * ⚠ 파일의 기억은 사람 × 형식이라 실행마다 쌓인다. PDF 테스트는 시작할 때 「다른 앱으로 열기」(`ask`)로 그 형식의 기억을 지워 첫 열기가 늘 고르기가 되게 한다.
  * ⚠ 기억은 사람 × 호스트라 실행마다 쌓인다. 링크의 호스트에 실행의 표지를 넣어 첫 열기가 늘 고르기가 되게 한다.
  */
 const install = async (page: Page, id: string, name: string): Promise<void> =>
 {
-    const manifest = (await (await page.request.get(`${SAMPLE_APP_URL}/manifest.json`)).json()) as Record<string, unknown>;
-    const installed = await page.request.post("/api/apps", { data: { manifest: { id, name, server: manifest.server, permissions: ["drive.open"], opens: manifest.opens }, granted: ["drive.open"] } });
+    const manifest = (await (await page.request.get(`${SAMPLE_APP_URL}/manifest.json`)).json()) as { readonly server: unknown; readonly opens: ReadonlyArray<{ readonly urls?: ReadonlyArray<string> }> };
+    const installed = await page.request.post("/api/apps", { data: { manifest: { id, name, server: manifest.server, permissions: ["drive.open"], opens: manifest.opens.filter((rule) => rule.urls !== undefined) }, granted: ["drive.open"] } });
 
     expect(installed.status()).toBe(201);
 };
@@ -93,6 +97,73 @@ test.describe("드라이브의 링크", () =>
         await expect(file.getByRole("link", { name: "새 탭으로 열기" })).toHaveAttribute("href", url);
         await expect(file.getByRole("group", { name: "앱 고르기" })).toHaveCount(0);
         await page.screenshot({ path: test.info().outputPath("panel.png") });
+    });
+
+    test("PDF 를 올리고 「앱으로 열기」로 열면 형식이 맞는 앱을 고르게 하고, 그 앱의 화면이 서며, 앱에 넘긴 서명한 주소로 그 판의 바이트를 받는다", async ({ page, request }) =>
+    {
+        const stamp = Date.now();
+        const name = `계약-${stamp}.pdf`;
+        const pdf = readFileSync(join(__dirname, "fixtures", "preview.pdf"));
+        const manifest = (await (await page.request.get(`${SAMPLE_APP_URL}/manifest.json`)).json()) as { readonly server: unknown; readonly opens: ReadonlyArray<{ readonly mediaTypes?: ReadonlyArray<string> }> };
+        const installed = await page.request.post("/api/apps", {
+            data: { manifest: { id: "pdf-board", name: "PDF 보드", server: manifest.server, permissions: ["drive.open"], opens: manifest.opens.filter((rule) => rule.mediaTypes !== undefined) }, granted: ["drive.open"] },
+        });
+
+        expect(installed.status()).toBe(201);
+
+        await page.goto("/drive");
+        await page.getByLabel("올릴 파일").setInputFiles({ name, mimeType: "application/pdf", buffer: pdf });
+
+        const file = page.getByRole("region", { name });
+
+        // 1. 미리 보기가 먼저 서고, 「앱으로 열기」를 누르면 열 수 있는 앱을 고르게 한다
+        await expect(file.locator(`iframe[title="${name} 미리 보기"]`)).toHaveAttribute("data-state", "shown");
+        expect((await page.request.post(`/api/drive/open?space=org&path=${encodeURIComponent(name)}`, { data: { ask: true } })).ok()).toBe(true);
+        await file.getByRole("button", { name: "앱으로 열기" }).click();
+
+        const choose = file.getByRole("group", { name: "앱 고르기" });
+
+        await expect(choose.getByRole("button", { name: "PDF 보드" }).first()).toBeVisible();
+        await page.screenshot({ path: test.info().outputPath("file-choose.png") });
+
+        // 2. 고르면 그 앱의 화면이 서고, 화면은 파일의 이름과 형식을 카드로 보인다
+        const opening = page.waitForResponse((response) => response.url().includes("/api/drive/open") && response.request().method() === "POST" && response.ok());
+
+        await choose.getByRole("button", { name: "PDF 보드" }).first().click();
+
+        const opened = (await (await opening).json()) as { readonly widget: { readonly input: { readonly url: string; readonly name: string; readonly mediaType: string } } };
+
+        await expect(viewOf(file).getByRole("listitem").filter({ hasText: `${name} · application/pdf · ${pdf.length}바이트 받음` })).toBeVisible();
+        await expect(file.getByRole("link", { name: "새 탭으로 열기" })).toHaveCount(0);
+        await page.screenshot({ path: test.info().outputPath("file-opened.png") });
+
+        // 3. 앱에 넘긴 서명한 주소는 쿠키 없이 그 판의 바이트를 내려받기로 주고, 주소를 고치면 거절한다
+        const signed = opened.widget.input.url;
+        const received = await request.get(signed, { headers: { cookie: "" } });
+
+        expect(received.status()).toBe(200);
+        expect(received.headers()["content-disposition"]).toMatch(/^attachment;/);
+        expect(received.headers()["x-content-type-options"]).toBe("nosniff");
+        expect(Buffer.compare(await received.body(), pdf)).toBe(0);
+        expect([...new URL(signed).searchParams.keys()]).toEqual(["token"]);
+        expect(signed).not.toContain(encodeURIComponent(name));
+        expect((await request.get(signed.replace(/token=[^&]*/, "token=abcdefghijklmnopqrstuvwxyz"))).status()).toBe(403);
+        expect((await request.get(signed.replace(/token=[^&]*/, "token=abc"))).status()).toBe(403);
+    });
+
+    test("열 수 있는 앱이 없는 형식의 파일은 「앱으로 열기」를 눌러도 그렇다고 알리고 미리 보기를 지킨다", async ({ page }) =>
+    {
+        const name = `메모-${Date.now()}.md`;
+
+        await page.goto("/drive");
+        await page.getByLabel("올릴 파일").setInputFiles({ name, mimeType: "text/markdown", buffer: Buffer.from("# 안녕") });
+
+        const file = page.getByRole("region", { name });
+
+        await file.getByRole("button", { name: "앱으로 열기" }).click();
+        await expect(file.getByRole("note").filter({ hasText: "이 형식의 파일을 열 수 있는 앱이 없어요." })).toBeVisible();
+        await file.getByRole("button", { name: "미리 보기" }).click();
+        await expect(file.getByLabel("파일 내용")).toContainText("안녕");
     });
 
     test("http · https 가 아닌 주소는 링크로 두지 않는다", async ({ page }) =>

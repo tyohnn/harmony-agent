@@ -33,7 +33,7 @@ export type EnvironmentDetail = typeof EnvironmentDetail.Type;
 const Issue = Schema.Struct({
     kind: Schema.Literals([
         "empty_name", "name_too_long", "description_too_long", "packages_need_package_managers", "empty_package", "invalid_host", "duplicate_host",
-        "invalid_vcpus", "duplicate_drive", "invalid_app_id", "duplicate_app",
+        "invalid_vcpus", "invalid_app_id", "duplicate_app",
     ]),
     at: Schema.String,
 });
@@ -105,7 +105,7 @@ export const ComputerView = Schema.Struct({
         updatedAt: Schema.String,
     })),
     drift: Schema.Literals(["current", "changed", "moved", "none"]),
-    changed: Schema.Array(Schema.Literals(["networking", "packages", "resources", "drives", "app_credentials"])),
+    changed: Schema.Array(Schema.Literals(["networking", "packages", "resources", "app_credentials"])),
     /** 컴퓨터가 뜬 환경의 이름. 배포가 다른 환경으로 옮겨 갔을 때 적는다 */
     bootedFrom: Schema.optionalKey(Schema.String),
 });

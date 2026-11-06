@@ -1,4 +1,4 @@
-import { appToolName, linkOpenersFor, type LinkOpener } from "@os-playground/apps";
+import { appToolName, fileOpenersFor, linkOpenersFor, type LinkOpener } from "@os-playground/apps";
 
 import { withGrants } from "./app-consent";
 import { listApps } from "./apps";
@@ -12,6 +12,10 @@ import { type KernelConfig } from "./config";
  */
 export const linkOpeners = async (url: string, config: KernelConfig): Promise<ReadonlyArray<LinkOpener>> =>
     linkOpenersFor(await Promise.all((await listApps(config)).map((app) => withGrants(app, config))), url);
+
+/** 드라이브 파일(링크가 아닌)의 형식을 열 수 있는 앱. 링크와 같이 열 때마다 동의를 다시 셈한다(2026-11-06) */
+export const fileOpeners = async (mediaType: string, config: KernelConfig): Promise<ReadonlyArray<LinkOpener>> =>
+    fileOpenersFor(await Promise.all((await listApps(config)).map((app) => withGrants(app, config))), mediaType);
 
 /** 에이전트가 링크 파일을 읽을 때 함께 줄 열 수 있는 앱. 모델이 부를 도구 이름(`mcp__<앱>__<도구>`)을 싣는다 */
 export const linkToolsFor = async (url: string, config: KernelConfig): Promise<ReadonlyArray<{ readonly app: string; readonly name: string; readonly tool: string }>> =>

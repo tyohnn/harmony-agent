@@ -71,7 +71,7 @@ export const PERMISSION_COPY: Readonly<Record<AppPermission, { readonly title: s
     notify: { title: "알림 보내기", description: "조직 사람들의 받은편지함에 알림을 보내요." },
     schedule: { title: "다시 깨우기", description: "앱을 부른 에이전트를 정한 때에 한 번 깨워요." },
     "agent.wake": { title: "배포 깨우기", description: "앱에서 일이 생기면 고른 배포를 깨워요." },
-    "drive.open": { title: "드라이브 링크 열기", description: "드라이브의 링크를 이 앱의 화면으로 열어요." },
+    "drive.open": { title: "드라이브 링크 열기", description: "드라이브의 링크와 파일을 이 앱의 화면으로 열어요." },
 };
 
 export type ConsentMode = "install" | "manage";
@@ -93,12 +93,16 @@ export interface ConsentItem
 export const consentItems = (manifest: Pick<AppManifest, "permissions" | "opens">, grant: Pick<AppGrant, "permissions"> | undefined, mode: ConsentMode): ReadonlyArray<ConsentItem> =>
 {
     const granted = mode === "install" ? manifest.permissions : (grant?.permissions ?? []);
-    const patterns = unique(manifest.opens?.flatMap((rule) => rule.urls) ?? []);
+    const patterns = unique(manifest.opens?.flatMap((rule) => rule.urls ?? []) ?? []);
+    const types = unique(manifest.opens?.flatMap((rule) => rule.mediaTypes ?? []) ?? []);
 
     return unique(manifest.permissions).map((permission) =>
     {
         const copy = PERMISSION_COPY[permission];
-        const description = permission === "drive.open" && patterns.length > 0 ? `${copy.description} 이런 주소를 열어요: ${patterns.join(", ")}` : copy.description;
+        const urlNote = permission === "drive.open" && patterns.length > 0 ? ` 이런 주소를 열어요: ${patterns.join(", ")}${types.length > 0 ? "." : ""}` : "";
+        // ⚠ 파일을 열면 앱 서버가 그 파일의 5분짜리 내려받기 주소를 받는다. 사람이 무엇에 동의하는지 글에 적는다
+        const typeNote = permission === "drive.open" && types.length > 0 ? ` 이런 형식의 파일을 열어요: ${types.join(", ")}. 파일을 열면 앱이 5분 동안 받을 수 있는 내려받기 주소를 받고, 앱 서버에 파일의 사본이 남을 수 있어요.` : "";
+        const description = `${copy.description}${urlNote}${typeNote}`;
 
         return { permission, title: copy.title, description, granted: granted.includes(permission) };
     });

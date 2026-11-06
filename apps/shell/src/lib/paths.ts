@@ -1,5 +1,5 @@
 import type { ChannelScope, SpaceScope } from "@os-playground/agents";
-import { Blocks, Bot, Code, Cpu, Folder, LayoutDashboard, LayoutGrid, Layers, Link, MessageSquare, Plus, Rocket, Users } from "@os-playground/ui/icons";
+import { Blocks, Bot, Code, Cpu, Folder, Sparkles, LayoutDashboard, LayoutGrid, Layers, Link, MessageSquare, Plus, Rocket, Users } from "@os-playground/ui/icons";
 
 import { spaceParam } from "./drive";
 
@@ -86,6 +86,9 @@ export const paths = {
     openApp: (appId: string, prompt?: string): string => `/apps/open/${enc(appId)}${prompt === undefined ? "" : `?prompt=${enc(prompt)}`}`,
     /** 앱 › 내 연결. 사람이 자기 이름으로 맺은 앱의 연결 */
     myConnections: (): string => "/apps/connections",
+    /** 독립 스킬. 앱에 속하지 않은 스킬이고 판이 쌓인다 */
+    skills: (): string => "/apps/skills",
+    skill: (id: string): string => `/apps/skills/${enc(id)}`,
     /** 조직의 받은편지함(앱의 알림 · 에이전트의 보고). 메뉴에는 아직 자리가 없다 */
     inbox: (): string => "/inbox",
     /** 조직 드라이브의 공용 공간 */
@@ -117,7 +120,8 @@ export const paths = {
     deploy: (agentId: string): string => `/agents/${enc(agentId)}/deploy`,
     /** 환경(Console 의 Environments): 목록 · 만들기 · 하나 · 고치기 */
     environments: (): string => "/agents/environments",
-    newEnvironment: (): string => "/agents/environments/new",
+    /** 프리셋을 주면 그 프리셋을 복사한 양식으로 열린다 */
+    newEnvironment: (preset?: string): string => (preset === undefined ? "/agents/environments/new" : `/agents/environments/new?preset=${encodeURIComponent(preset)}`),
     environment: (id: string): string => `/agents/environments/${enc(id)}`,
     editEnvironment: (id: string): string => `/agents/environments/${enc(id)}/edit`,
     /** 새 세션을 열고 목록을 읽는 창구 */
@@ -169,6 +173,12 @@ export const paths = {
     deploymentComputerApi: (id: string): string => `/api/deployments/${enc(id)}/computer`,
     /** 설치한 앱의 목록과 설치 */
     appsApi: (): string => "/api/apps",
+    /** 붙이기: 자리(`team:<번호>` · `project:<번호>` · `agent:<번호>`)에 붙은 것. 붙이고 뗄 때는 붙인 것(`app:<번호>` · `skill:<번호>`)을 함께 준다 */
+    attachmentsApi: (target?: string, item?: string): string =>
+        target === undefined ? "/api/attachments" : `/api/attachments?target=${enc(target)}${item === undefined ? "" : `&item=${enc(item)}`}`,
+    skillsApi: (archived = false): string => (archived ? "/api/skills?archived=1" : "/api/skills"),
+    skillApi: (id: string): string => `/api/skills/${enc(id)}`,
+    skillVersionApi: (id: string, version: number): string => `/api/skills/${enc(id)}/versions/${version}`,
     /** 설치한 앱 하나와 지우기 */
     appApi: (appId: string): string => `/api/apps/${enc(appId)}`,
     /** 앱 서버의 화면 틀. 세션을 주면 그 세션을 읽는 열쇠를 함께 받고, 주지 않으면 드라이브에서 연 화면이라 부른 사람의 연결로 읽는다(`drive=1`) */
@@ -306,6 +316,7 @@ export const navigation = {
     apps: [
         { label: "설치한 앱", href: paths.apps(), icon: Blocks, exact: true },
         { label: "내 연결", href: paths.myConnections(), icon: Link },
+        { label: "스킬", href: paths.skills(), icon: Sparkles },
         { label: "스토어", href: paths.store(), icon: LayoutGrid },
         { label: "개발자 콘솔", href: paths.console(), icon: Code },
     ],

@@ -24,7 +24,7 @@ import { Cpu, MoreHorizontal, Pencil } from "@os-playground/ui/icons";
 import { PACKAGE_MANAGERS } from "@os-playground/agents";
 
 import { DetailFrame } from "@/components/config/DetailFrame";
-import { driveLabel, networkLabel, resourcesLabel, vaultLabel } from "@/lib/environments";
+import { networkLabel, resourcesLabel, vaultLabel } from "@/lib/environments";
 import { archiveEnvironment, deleteEnvironment, environmentDetail, type EnvironmentDetail as Detail } from "@/lib/environmentsApi";
 import { paths } from "@/lib/paths";
 
@@ -161,7 +161,6 @@ export function EnvironmentDetail({ params }: { readonly params: Promise<{ id: s
 
             <Section title="컴퓨터">
                 <Row label="사양">{resourcesLabel(environment.computer.resources)}</Row>
-                <Row label="드라이브">{environment.computer.drives.length === 0 ? "없음" : environment.computer.drives.map(driveLabel).join(", ")}</Row>
                 <Row label="앱 자격 증명">{vaultLabel(environment.computer.app_credentials)}</Row>
             </Section>
 
