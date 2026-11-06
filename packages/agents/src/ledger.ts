@@ -1,4 +1,4 @@
-import type { AppBundle, AppCall, AppCredential, AppGrant, AppInstallation, AppListing, AppSubmission, AppSubscription, AppVersion, AppWake, Connector, ConnectorScan, EvalCase, EvalRun, Publisher, ReviewEvent } from "@os-playground/apps";
+import type { AppBundle, AppCall, AppCredential, AppGrant, AppInstallation, AppListing, LinkPreference, AppSubmission, AppSubscription, AppVersion, AppWake, Connector, ConnectorScan, EvalCase, EvalRun, Publisher, ReviewEvent } from "@os-playground/apps";
 import type { RecordingEntry } from "@os-playground/session";
 
 import type { ChannelMessage, ThreadClosure } from "./channel";
@@ -90,6 +90,8 @@ export interface LedgerState
     appCredentials: Record<string, AppCredential>;
     /** `<테넌트>/<앱>` 마다 조직이 설치한 앱. 12단계까지는 조직마다 파일이었다 */
     appInstallations: Record<string, AppInstallation>;
+    /** `<테넌트>/<사람>/<호스트>` 마다 드라이브 링크의 「항상 이 앱으로 열기」(2026-11-06) */
+    linkPreferences: Record<string, LinkPreference>;
 
     /** 번호마다 환경(13단계) */
     environments: Record<string, Environment>;
@@ -158,6 +160,7 @@ export const emptyLedger = (): LedgerState => ({
     appWakes: {},
     appCredentials: {},
     appInstallations: {},
+    linkPreferences: {},
     publishers: {},
     connectors: {},
     connectorScans: {},
