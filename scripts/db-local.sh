@@ -6,7 +6,8 @@
 #
 # ⚠ 클러스터는 .sessions/pg 에 둔다(커밋하지 않는다). 포트는 이 저장소의 대역 5442x 의 DB 자리(54422)다.
 # ⚠ Postgres 는 root 로 돌지 않아서 postgres 사용자로 띄운다.
-# ⚠ 다 뜨면 붙을 주소를 찍는다: DATABASE_URL=postgres://postgres@127.0.0.1:54422/os_playground
+# ⚠ 다 뜨면 붙을 주소 셋을 찍는다: 소유자(마이그레이션 · 스크립트 · 장부의 계약 테스트) DATABASE_URL, 창의 롤 SHELL_DATABASE_URL,
+#    콘솔의 롤 CONSOLE_DATABASE_URL
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -39,4 +40,9 @@ for file in "$ROOT"/supabase/migrations/*.sql; do
     "${PSQL[@]}" -d "$DB" -f "$file"
 done
 
+# 앱의 롤을 로컬에서만 붙을 수 있게 한다. 마이그레이션은 이름과 GRANT 만 만든다(20261106001100_app_roles.sql)
+"${PSQL[@]}" -d "$DB" -c "alter role shell_app login password 'postgres' bypassrls" -c "alter role console_app login password 'postgres' bypassrls"
+
 echo "DATABASE_URL=postgres://postgres@127.0.0.1:$PORT/$DB"
+echo "SHELL_DATABASE_URL=postgres://shell_app:postgres@127.0.0.1:$PORT/$DB"
+echo "CONSOLE_DATABASE_URL=postgres://console_app:postgres@127.0.0.1:$PORT/$DB"

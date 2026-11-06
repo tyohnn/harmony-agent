@@ -105,6 +105,32 @@ describe.skipIf(url === undefined)("Postgres", () =>
         expect(tables.filter((table) => !table.secured || !table.denies || table.anon || table.authenticated || !table.server).map((table) => table.name)).toEqual([]);
     });
 
+    it("앱마다 롤이 하나다: 창(shell_app)은 모든 표를 읽고 쓰고, 콘솔(console_app)은 market 과 플레이그라운드의 설치 · 금고만 쓰며 배포의 웹훅 비밀은 읽지 못한다. 새로 더한 표도 같다", async () =>
+    {
+        const client = new pg.Client({ connectionString: url });
+
+        await client.connect();
+
+        const tables = (await client.query<{ name: string; shell: boolean; consoleReads: boolean; consoleWrites: boolean }>(
+            `select n.nspname || '.' || c.relname as name,
+                    has_table_privilege('shell_app', c.oid, 'select') and has_table_privilege('shell_app', c.oid, 'insert')
+                      and has_table_privilege('shell_app', c.oid, 'update') and has_table_privilege('shell_app', c.oid, 'delete') as shell,
+                    has_table_privilege('console_app', c.oid, 'select') as "consoleReads",
+                    has_table_privilege('console_app', c.oid, 'insert') or has_table_privilege('console_app', c.oid, 'update')
+                      or has_table_privilege('console_app', c.oid, 'delete') as "consoleWrites"
+             from pg_class c join pg_namespace n on n.oid = c.relnamespace
+             where n.nspname in ('org', 'agents', 'collab', 'sessions', 'apps', 'market') and c.relkind = 'r' order by 1`,
+        )).rows;
+
+        await client.end();
+
+        const consoleWrites = (name: string): boolean => name.startsWith("market.") || ["apps.app_installation", "apps.app_grant", "apps.app_credential"].includes(name);
+
+        expect(tables.filter((table) => !table.shell).map((table) => table.name)).toEqual([]);
+        expect(tables.filter((table) => table.consoleWrites !== consoleWrites(table.name)).map((table) => table.name)).toEqual([]);
+        expect(tables.filter((table) => table.consoleReads !== (table.name !== "agents.deployment_secret")).map((table) => table.name)).toEqual([]);
+    });
+
     it("서버 둘(풀 둘)이 같은 앱의 자격 증명을 함께 잠가도 DB 가 하나씩 들이고, 뒤의 쪽은 앞선 쪽이 적은 줄을 읽는다", async () =>
     {
         const first = await fresh();
