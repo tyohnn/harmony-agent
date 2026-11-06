@@ -622,6 +622,26 @@ Vercel 에는 붙지 않았습니다. 결정은 `docs/decisions/2026-11-05-배�
 | 공개 여부 바꾸기 · 채널에서 나가기 · 프로젝트의 초대한 이 빼기 | 연산도 화면도 없다 |
 | 조직 소유자의 열람 | 지금 규칙 그대로 모두 본다 |
 
+## 7c: 앱 스토어(커넥터 등록부 · 묶음 · 심사 · 스토어)
+
+OpenAI Plugins · Anthropic 디렉터리 · MCP Registry 와 공개 MCP 서버 아홉의 문서를 2026-11-05 에 읽고 지었습니다. 결정은
+`docs/decisions/2026-11-05-앱-스토어는-커넥터-등록부와-ZIP-묶음과-개발자-프로필로-선다.md` 에, 리서치의 표는 앱 스토어 계획 아티팩트에 있습니다.
+
+| 확인한 것 | 근거 |
+|---|---|
+| ChatGPT 는 「Add custom MCP server」로 연결을 만들면 번호(`plugin_asdk_app_…`)가 서고, 플러그인 묶음(`plugin.json` · `mcp.json` · `skills/`)을 ZIP 으로 올려 낸다. 저장소는 묻지 않는다 | 문서(developers.openai.com/plugins/build/plugins · deploy/submission) |
+| ChatGPT 의 제출은 서버를 이을 때 `/.well-known/openai-apps-challenge` 의 도메인 도전, 성공 5 · 실패 3 테스트 케이스 · 영상 · 리뷰 계정을 받는다. 게시한 MCP 도구는 하루 한 번 스캔해 걸린 새 도구를 보류한다 | 문서(deploy/submission · deploy/app-review) |
+| Claude 디렉터리의 플러그인 번들은 GitHub 저장소이고 게시 전에 공개여야 한다. 커넥터는 주소만으로 내고 슬러그는 게시 뒤 영구다 | 문서(claude.com/docs/plugins/submit · connectors/building/submission) |
+| Agent SDK 0.3.318 의 `plugins` 는 `{ type: "local", path, skipMcpDiscovery? }` 이고, `skipMcpDiscovery` 면 스킬 · 훅 · 에이전트만 읽고 MCP 는 읽지 않는다 | 코드(`node_modules/@anthropic-ai/claude-agent-sdk/sdk.d.ts` 의 `SdkPluginConfig`) |
+| 버셀 MCP 는 CIMD 이거나 버셀이 검토한 클라이언트만 받는다. 수파베이스 · 리니어는 동적 등록과 Bearer 키를 함께 받는다 | 문서(vercel.com/docs/agent-resources/vercel-mcp · supabase.com · linear.app/docs/mcp) |
+
+| 아직 열린 것 | 지금 |
+|---|---|
+| SDK 가 `skipMcpDiscovery` 플러그인 폴더의 스킬을 실물 세션에서 읽는지 | 추측. 커널 테스트는 폴더와 SDK 선택까지만 잰다 |
+| 보류한 도구를 `disallowedTools` 로 막으면 모델이 그 도구를 보지 못하는지 | 추측. SDK 의 이름 규칙(`mcp__<앱>__<도구>`)을 따랐다 |
+| 운영 카탈로그의 커넥터를 실물로 연결해 본 녹취 | 없다. e2e 는 바깥에 닿지 않아 키 넣기로만 잰다 |
+| 깃허브가 PKCE 공개 클라이언트를 받는지 · 피그마 · 허브스팟 · 아틀라시안 · 세일즈포스의 주소와 등록 방식 | 확인하지 못해 카탈로그에서 뺐거나 키 넣기만 열었다 |
+
 ## 더 받아야 할 화면 사진
 
 - 권한 방식 메뉴(「자동」을 눌렀을 때)

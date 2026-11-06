@@ -1,7 +1,8 @@
 # apps
 
 앱의 도메인입니다. 앱은 MCP 서버 하나와 우리가 주는 웹훅 · 읽기 API · MCP Events 구독 · 앱 API(메모리 · 드라이브 · 알림 · 다시 깨우기)로
-섭니다(`docs/decisions/2026-11-05-앱은-MCP-서버와-웹훅과-읽기-API-로-선다.md`, 9단계는
+섭니다(`docs/decisions/2026-11-05-앱은-MCP-서버와-웹훅과-읽기-API-로-선다.md`, 7c 의 커넥터 등록부 · 묶음 · 스토어는
+`docs/decisions/2026-11-05-앱-스토어는-커넥터-등록부와-ZIP-묶음과-개발자-프로필로-선다.md`, 9단계는
 `docs/decisions/2026-11-05-앱에게-더-주는-것은-설치할-때-동의받고-부를-때마다-판정한다.md`). 순수 규칙만 두고 `effect` 밖의 런타임 의존을 넣지 않습니다.
 앱 서버를 부르고 서명을 확인하는 일은 커널이 합니다.
 
@@ -23,7 +24,12 @@
 | `oauth-discovery.ts` | OAuth 발견(7b-2): 401 의 Bearer 도전 읽기, 보호 자원 · 인가 서버 메타데이터의 주소 차례와 읽기(`resource` · `issuer` · S256 · https 검사), 정준 자원 주소 |
 | `oauth-flow.ts` | OAuth 흐름(7b-2): 등록 고르기(미리 받은 번호 → CIMD → 동적 등록), 범위와 단계 올리기, 인가 주소, 콜백 확인(state → iss → error), 토큰 요청과 답, 갱신 규칙(`freshness`) |
 | `credential.ts` | 자격 증명 금고의 한 줄(`AppCredential`)과 화면의 연결 상태(`connectionView`), 봉인의 문맥(`sealContext`) |
-| `installation.ts` | 조직이 설치한 앱 한 줄(`AppInstallation`, 장부의 표)과 장부로 옮기기 전의 파일(`{ apps: [...] }`)을 읽는 규칙(`legacyAppsOf`) |
+| `installation.ts` | 조직이 설치한 앱 한 줄(`AppInstallation`, 장부의 표)과 설치의 출처(`InstallationSource`: 커넥터 · 스토어의 목록 · 써 보는 판, 없으면 사설 앱), 장부로 옮기기 전의 파일(`{ apps: [...] }`)을 읽는 규칙(`legacyAppsOf`) |
+| `connector.ts` | 커넥터 등록부(7c-1): 정준 주소(`connectorKey`) · 주소 틀 채우기(`fillUrl`, origin 을 벗어나지 못한다) · 스캔 읽기(`scannedTool` · `authOfStatus`) · 도구 검사(`toolIssues`: 제목과 세 힌트) · 도메인 도전(`challengeUrl` · `challengeMatches`) · 커넥터 → 매니페스트(`connectorManifest`, 스킬 없는 앱) · 연결 방식(`connectMethods`) · 운영 커넥터의 비밀 환경 변수 이름 · 개발자의 등록 읽기 |
+| `connector-catalog.ts` | 운영이 미리 넣는 기본 커넥터 카탈로그(`CONNECTOR_CATALOG`, 문서로 확인한 공개 MCP 서버)와 그 줄을 커넥터로 옮기기(`catalogConnector`) |
+| `publisher.ts` | 개발자 프로필(사람 하나에 하나)의 모양과 칸 읽기(`readPublisher`) |
+| `bundle.ts` | 앱 묶음(7c-2): Agent Plugins 포터블 형식의 ZIP 을 풀어 둔 글을 읽고 검사(`readBundle`: 서버 하나 · 훅 없음 · 스킬 머리 · 우리 칸 `extensions["os-playground"]`), 묶음 → 매니페스트, 판의 모양(`AppVersion`) |
+| `submission.ts` | 제출 · 심사 · 게시(7c-3 · 7c-4): 리뷰 정보(성공 5 · 실패 3) · 상태 기계(`move`) · 사람이 볼 판(`needsReviewer`) · 제출의 검사(`submissionChecks`, 도메인 확인 포함) · 스킬 검사 · 1차 검토(`firstReview`, 규칙) · 스토어의 목록(`AppListing`)과 보일 도구(`approveTools`) |
 
 - ⚠ 구독 · 자격 증명 · 설치한 앱의 모양은 여기서 정하고 장부의 포트(`@os-playground/agents` 의 `Store`)가 그 모양을 둔다. 의존은 `agents` → `apps` 한 방향이다.
 - ⚠ 화면의 출처 이름은 앱 번호에 없는 하이픈 둘(`app--`)로 기본값을 나눈다. 앱이 적은 출처에서 하이픈 둘이 나오면 버린다
@@ -33,4 +39,7 @@
   (`docs/decisions/2026-11-05-원격-앱의-OAuth-와-자격-증명-금고와-MCP-2026-07-28.md`).
 - ⚠ 앱 이벤트의 data 는 말에 넣지 않는다. 깨운 세션의 말은 배포의 초기 메시지이고 data 는 파일로 붙는다
   (`docs/decisions/2026-11-05-앱이-배포를-깨우는-길은-MCP-Events-의-웹훅-하나다.md`). 다시 깨우기의 메모도 같다.
+- ⚠ 커넥터 · 묶음 · 판 · 제출 · 목록은 조직의 경계를 지나는 전역 객체다. 누가 고칠 수 있는지(`ownsConnector` · `move`)는 여기서 정하고 커널이 부른다
+  (`docs/decisions/2026-11-05-앱-스토어는-커넥터-등록부와-ZIP-묶음과-개발자-프로필로-선다.md`).
+- ⚠ 묶음은 훅 · 로컬 서버 · API 키 인증 · 틀 주소를 받지 않는다. 비밀은 묶음에 두지 않는다.
 - ⚠ 새 API 를 앱에게 열면 `consent.ts` 의 `APP_APIS` 와 그 API 를 허용하는 권한을 먼저 적는다. 표에 없는 API 는 동의 없이 부를 수 없어야 한다.

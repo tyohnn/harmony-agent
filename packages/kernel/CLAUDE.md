@@ -70,7 +70,7 @@ Agent SDK 어댑터입니다. 실물 세션과 녹취 재생이 같은 사건(`@
 | `widget-sandbox.ts` | 화면의 샌드박스 프록시 주소. 서버가 CSP · 부모 · allow 를 서명하고, 프록시 라우트가 토큰과 Host 를 확인한다(`WIDGET_SANDBOX_ORIGIN`) |
 | `app-events.ts` | 앱의 MCP Events 구독(8b). `events/list` · `events/subscribe` · `events/unsubscribe` 를 JSON-RPC 그대로 보낸다. 배포 화면의 고르기(`appEventChoices`) · 구독(`subscribeAppEvents`) · 끊기 · 앱을 지울 때 끊기(`removeApp`) |
 | `app-event-inbox.ts` | 앱 이벤트의 콜백(`receiveAppEvent`). 구독의 비밀로 서명을 확인하고, 확인 요청에는 challenge 를 돌려주며, 사건은 `wakeByEvent` 로 배포를 깨운다 |
-| `app-turn.ts` | 실물 차례의 앱. 앱 서버를 SDK 에 넘기고(묻지 않는 도구는 `readOnlyHint` 인 것만, 지켜지는 앱은 금고의 토큰을 `Authorization` 머리로, 연결하지 않은 앱은 넘기지 않는다), 도구 결과 메시지의 `tool_use_result` 로 `app.widget` 을 내며, 화면이 붙인 문맥과 화면 상태의 `modelContent` 를 모델 입력 앞에 붙인다. 훅에서 파일 칸을 고치고(PreToolUse) 화면의 설명을 덧붙인다(PostToolUse) |
+| `app-turn.ts` | 실물 차례의 앱. 앱 서버를 SDK 에 넘기고(묻지 않는 도구는 `readOnlyHint` 인 것만, 지켜지는 앱은 금고의 토큰을 `Authorization` 머리로, 연결하지 않은 앱은 넘기지 않는다), 도구 결과 메시지의 `tool_use_result` 로 `app.widget` 을 내며, 화면이 붙인 문맥과 화면 상태의 `modelContent` 를 모델 입력 앞에 붙인다. 훅에서 파일 칸을 고치고(PreToolUse) 화면의 설명을 덧붙인다(PostToolUse). 스토어의 목록이 보류한 도구는 `disallowedTools` 로 막는다(7c-4) |
 | `grants.ts` | 앱 하나 · 세션 하나에 쓰이는 열쇠(토큰 · 읽기 API 주소 · 앱 API 의 뿌리 `apiUrl`)와 읽기 API(`appMessages`). 범위는 앱이 지금 가진 권한이 정하고, 읽을 때마다 앱이 한 일로 남긴다 |
 | `app-consent.ts` | 설치할 때의 동의(9단계): 동의와 함께 설치(`installWithConsent`) · 동의 고치기(`setAppGrant`) · 동의 화면(`appConsent`) · 앱이 지금 가진 권한(`grantedPermissions` · `withGrants`) · 앱이 한 일 남기기(`auditAppCall` · 화면의 도구 `auditWidgetTool`)와 읽기(`appCalls`) |
 | `app-api.ts` | 앱이 열쇠로 부르는 API(9단계): 메모리(`appMemory` · `appMemoryWrite`) · 드라이브(`appDriveSpaces` · `appDriveList` · `appDriveRead` · `appDriveWrite`) · 알림(`appNotify`) · 다시 깨우기(`appSchedule`). 앱 → 열쇠 → 세션 → 동의 → 배포 차례로 판정하고 부름마다 앱이 한 일로 남긴다 |
@@ -79,6 +79,11 @@ Agent SDK 어댑터입니다. 실물 세션과 녹취 재생이 같은 사건(`@
 | `webhooks.ts` | 장부에 덧붙은 사건을 번호와 종류만 실은 웹훅으로 구독한 앱에 보낸다. 훅은 보내지 않는다 |
 | `widgets.ts` | 화면이 세션에 하는 일(말 보내기 · 문맥 붙이기 · 화면 상태). 어느 앱의 화면인지는 장부의 `app.widget` 이 정한다 |
 | `session-spec.ts` | 세션이 도는 설정(배포의 세션은 컴퓨터가 뜬 설정, 배포 없는 세션은 적은 환경이나 기본 환경). 세션 · 배포에 묶인 부름의 금고 줄(`withSessionCredentials` · `withDeploymentCredentials`), 세션을 열 때 머리에 남길 컴퓨터의 지문(`sessionSetting` · `specHash`), 곁칸의 환경 줄(`sessionEnvironment`) |
+| `connectors.ts` | 커넥터 등록부와 기본 카탈로그(7c-1): 카탈로그를 장부마다 한 번 넣기(`ensureCatalog`, 바깥 서버는 두드리지 않는다) · 개발자 프로필(`myPublisher` · `savePublisherProfile`) · 등록하고 바로 스캔(`registerConnector`, 남이 확인하지 않은 주소면 `claimable`) · 두드려 스캔(`scanConnector` · `rescanConnector`) · 도메인 소유 확인(`verifyConnector`, 토큰은 (프로필, 정준 주소)로 늘 같다) · 스토어의 커넥터 탭 · 커넥터를 스킬 없는 앱으로 설치(`installConnector`) · API 키를 금고에 `token` 으로 봉인(`saveAppKey`) · 운영 커넥터만 쓰는 클라이언트 비밀(`platformClientSecret`) |
+| `app-bundles.ts` | 앱 묶음과 판(7c-2): ZIP 풀기(`unzipBundle`, fflate, 5MB · 500개 · 묶음 밖 경로 거절) · 올리기(`uploadBundle`, 같은 ZIP 은 같은 판, 서버 주소로 커넥터를 잇는다) · 개발자가 제 판을 써 보기(`installOwnVersion`) · 판의 스킬을 `.sessions/plugins/` 에 쓰고 SDK 의 `plugins`(`skipMcpDiscovery`)로 싣기(`skillPlugins`) |
+| `app-submissions.ts` | 제출과 심사(7c-3): 심사자 판정(`isReviewer`, `OS_REVIEWERS`) · 검사(`versionChecks`, 커넥터를 한 번 스캔한다) · 내기(`submitVersion`: 검사 · 사람이 볼 판인지 · 1차 검토 사건 · 리뷰 계정 봉인) · 거두기 · 심사 시작 · 승인 · 거절 · 심사 대기열 · 제출 하나(리뷰 계정은 심사자에게만) |
+| `app-listings.ts` | 게시와 스토어(7c-4): 게시(`publishSubmission`: 목록과 보일 도구) · 판 따라가기(`followListing`: 권한이 같으면 조용히, 늘면 받은편지함에 알리고 옛 판) · 스토어의 앱 탭 · 설치와 업데이트(`installListing`) · 하루 한 번의 다시 스캔(`rescanListings`, 시계가 부른다) · 딥링크 「앱 열기」가 갈 곳(`openTarget`) |
+| `app-tool-filter.ts` | 스토어의 목록으로 설치한 앱의 보일 도구(`toolFilterOf`). 도구 목록 · 화면의 도구 부르기 · 화면의 목록이 함께 거른다 |
 | `sessions.ts` | `registry` · `turns` · `catalog` · `instances` · `wake` 를 모아 내보낸다 |
 
 ## 지키는 것
@@ -142,6 +147,9 @@ Agent SDK 어댑터입니다. 실물 세션과 녹취 재생이 같은 사건(`@
 - ⚠ **배포는 환경을 가리키고, 배포마다 컴퓨터 하나가 그 설정으로 뜬다.** 고용하면 세우고, 배포의 세션을 열 때 이어 쓰며(멈춰 있으면 뜬 설정 그대로),
   보관하면 멈춘다. 세션은 돈 환경을 적고(배포 없는 세션은 기본 환경), 배포의 세션은 머리에 컴퓨터가 뜬 환경 · 설정의 지문 · 뜬 때를 남긴다.
   로컬 어댑터는 네트워크 · 패키지 · 자원 · 드라이브를 지키지 않는다(`docs/decisions/2026-11-05-환경은-Managed-Agents-모양을-따르고-배포가-가리킨다.md`).
+- ⚠ **커넥터 · 프로필 · 묶음 · 판 · 제출 · 목록은 전역 표다.** 설치 · 동의 · 금고는 부른 조직의 표에 둔다. 누가 무엇을 고치는지는 커널이 판정하고
+  (`ownsConnector` · `isReviewer` · 제출의 `move`), 스토어는 묶음을 사람 손으로 게시하기 전에는 다른 조직에 보이지 않는다
+  (`docs/decisions/2026-11-05-앱-스토어는-커넥터-등록부와-ZIP-묶음과-개발자-프로필로-선다.md`).
 - ⚠ **환경의 금고 줄(「앱 자격 증명」)은 커널이 지킨다.** 세션 · 배포에 묶인 앱 서버 부름은 `withSessionCredentials` · `withDeploymentCredentials` 를
   지난 설정으로 부르고, 새 길을 더하면 같은 함수를 지나게 한다. 빠진 앱은 연결하지 않은 앱과 같은 길로 간다
   (`docs/decisions/2026-11-05-배포한-창에서-앱이-깨지는-자리를-장부와-DB-잠금과-열쇠-꾸러미로-막는다.md`).
