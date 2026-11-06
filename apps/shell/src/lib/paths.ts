@@ -170,6 +170,8 @@ export const paths = {
     /** 스토어의 앱 탭과 앱 하나(`GET`) · 설치하기(`POST`) */
     storeAppsApi: (): string => "/api/store/apps",
     storeAppApi: (slug: string): string => `/api/store/apps/${enc(slug)}`,
+    /** 스토어 앱의 로고. 판 번호를 붙여 새 판이 게시되면 다시 받는다 */
+    storeAppLogoApi: (slug: string, versionId: string): string => `/api/store/apps/${enc(slug)}/logo?v=${enc(versionId)}`,
     /** 딥링크 「앱 열기」가 갈 곳 */
     appOpenApi: (appId: string, prompt?: string): string => `/api/apps/${enc(appId)}/open${prompt === undefined ? "" : `?prompt=${enc(prompt)}`}`,
     /** 받은편지함과 알림 하나(읽음으로 적기) */

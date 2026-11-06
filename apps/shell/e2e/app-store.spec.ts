@@ -17,11 +17,12 @@ const bundle = (appId: string, url: string): Buffer => Buffer.from(zipSync({
         version: "1.0.0",
         description: "할 일을 카드로 적고 고릅니다.",
         extensions: {
-            "com.openai": { interface: { displayName: "Cards", defaultPrompt: ["할 일 카드 보여 줘"] } },
+            "com.openai": { interface: { displayName: "Cards", defaultPrompt: ["할 일 카드 보여 줘"], logo: "./assets/logo.svg" } },
             "os-playground": { displayName: "할 일 카드 스토어판", permissions: ["conversation.read"], privacyPolicyUrl: "https://example.com/privacy", supportEmail: "help@example.com" },
         },
     })),
     [`${appId}/mcp.json`]: strToU8(JSON.stringify({ mcpServers: { todo: { type: "streamable-http", url } } })),
+    [`${appId}/assets/logo.svg`]: strToU8('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5" fill="#16a34a"/><path d="M8 12l3 3 5-6" stroke="#fff" stroke-width="2" fill="none"/></svg>'),
     [`${appId}/skills/tidy/SKILL.md`]: strToU8("---\nname: tidy\ndescription: 끝낸 카드를 정리해요.\n---\n\n끝낸 카드를 목록에서 지워요.\n"),
 }));
 
@@ -94,6 +95,16 @@ test("개발자가 묶음을 올려 내고, 심사자가 승인해 게시하면,
     const listed = page.getByRole("list", { name: "앱" }).locator(`[data-store-app="${appId}"]`);
 
     await expect(listed).toContainText("할 일 카드 스토어판");
+
+    const logo = listed.locator('[data-slot="logo-tile"] img');
+
+    await expect(logo).toHaveAttribute("src", new RegExp(`^/api/store/apps/${appId}/logo\\?v=`));
+    await expect.poll(() => logo.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+
+    const served = await page.request.get((await logo.getAttribute("src")) ?? "");
+
+    expect(served.headers()["content-type"]).toBe("image/svg+xml");
+    expect(served.headers()["content-security-policy"]).toContain("sandbox");
     await page.screenshot({ path: test.info().outputPath("app-store-apps.png") });
     await listed.getByRole("link").click();
     await expect(page.getByRole("region", { name: "스킬" })).toContainText("tidy");
@@ -106,6 +117,9 @@ test("개발자가 묶음을 올려 내고, 심사자가 승인해 게시하면,
 
     await page.goto(`/apps/open/${appId}?prompt=${encodeURIComponent("카드 보여 줘")}`);
     await expect(page.getByLabel("첫 말")).toHaveValue("카드 보여 줘");
+
+    await page.goto("/apps");
+    await expect(page.locator(`[data-app="${appId}"] [data-slot="logo-tile"] img`)).toHaveAttribute("src", new RegExp(`^/api/store/apps/${appId}/logo\\?v=`));
 
     await page.request.delete(`/api/apps/${appId}`);
     await page.goto(`/apps/open/${appId}`);

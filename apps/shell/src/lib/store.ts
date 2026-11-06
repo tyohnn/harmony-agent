@@ -1,5 +1,7 @@
 import { Schema } from "effect";
 
+import { paths } from "./paths";
+
 /**
  * 스토어 · 개발자 화면이 읽는 답의 모양(7c). 커널의 `StoreConnector` 를 화면에 필요한 칸만 읽는다. 모르는 칸은 버린다.
  */
@@ -9,6 +11,18 @@ export const Variable = Schema.Struct({
     description: Schema.optionalKey(Schema.String),
     required: Schema.Boolean,
 });
+
+/** 앱의 로고 자리(커널의 `AppLogo`): 창의 정적 파일이거나 스토어 목록의 판에 담긴 로고 */
+export const AppLogoView = Schema.Union([
+    Schema.Struct({ kind: Schema.Literal("file"), path: Schema.String }),
+    Schema.Struct({ kind: Schema.Literal("listing"), slug: Schema.String, versionId: Schema.String }),
+]);
+
+export type AppLogoView = typeof AppLogoView.Type;
+
+/** 로고 자리를 `<img>` 의 주소로 바꾼다 */
+export const logoSrc = (logo: AppLogoView | undefined): string | undefined =>
+    logo === undefined ? undefined : logo.kind === "file" ? logo.path : paths.storeAppLogoApi(logo.slug, logo.versionId);
 
 export const ConnectorView = Schema.Struct({
     id: Schema.String,
@@ -185,6 +199,7 @@ export const StoreAppView = Schema.Struct({
     read: BundleReadView,
     publisherName: Schema.String,
     installs: Schema.Number,
+    logo: Schema.optionalKey(AppLogoView),
     installed: Schema.optionalKey(Schema.Struct({ versionId: Schema.String, outdated: Schema.Boolean, addedPermissions: Schema.Array(Schema.String) })),
 });
 

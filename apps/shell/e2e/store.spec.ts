@@ -18,7 +18,7 @@ test("스토어의 커넥터 탭에 기본 카탈로그가 svgl 로고와 함께
     const notion = page.getByRole("list", { name: "커넥터" }).locator('[data-connector="notion"]');
 
     await expect(notion).toContainText("노션");
-    await expect(notion.locator('[data-slot="connector-logo"] img')).toHaveAttribute("src", "/connector-logos/notion.svg");
+    await expect(notion.locator('[data-slot="logo-tile"] img')).toHaveAttribute("src", "/connector-logos/notion.svg");
     await expect(page.getByRole("list", { name: "커넥터" }).locator('[data-connector="supabase"]')).toContainText("로그인 · API 키");
     await page.screenshot({ path: test.info().outputPath("store-connectors.png") });
 
@@ -37,7 +37,7 @@ test("스토어의 커넥터 탭에 기본 카탈로그가 svgl 로고와 함께
 
     await page.goto("/apps");
     await expect(page.locator('[data-app="notion"]')).toContainText("연결됨");
-    await expect(page.locator('[data-app="notion"] [data-slot="connector-logo"] img')).toHaveAttribute("src", "/connector-logos/notion.svg");
+    await expect(page.locator('[data-app="notion"] [data-slot="logo-tile"] img')).toHaveAttribute("src", "/connector-logos/notion.svg");
     await page.screenshot({ path: test.info().outputPath("installed-apps.png") });
 });
 

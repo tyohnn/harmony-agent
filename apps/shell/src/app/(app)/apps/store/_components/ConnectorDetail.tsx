@@ -6,7 +6,7 @@ import { Schema } from "effect";
 
 import { AppConsent, toggled } from "@/components/apps/AppConsent";
 import { AppConnection } from "@/components/apps/AppConnection";
-import { ConnectorLogo } from "@/components/apps/ConnectorLogo";
+import { LogoTile } from "@/components/apps/LogoTile";
 import { ScreenFrame } from "@/components/screen/ScreenFrame";
 import { paths } from "@/lib/paths";
 import { json, read, send } from "@/lib/request";
@@ -123,7 +123,7 @@ export function ConnectorDetail({ params }: { readonly params: Promise<{ slug: s
     return (
         <ScreenFrame title={connector.name}>
             <div className="-mt-3 flex flex-wrap items-center gap-2 text-[length:var(--ui-text-sm)] text-muted-foreground">
-                <ConnectorLogo connector={connector} />
+                <LogoTile name={connector.name} src={connector.logo} />
                 <span>{connector.category ?? "기타"}</span>
                 <span aria-hidden>·</span>
                 <span>{authLabel(row.methods)}</span>

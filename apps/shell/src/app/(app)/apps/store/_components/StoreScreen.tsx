@@ -8,7 +8,7 @@ import { Badge } from "@os-playground/ui/components/badge";
 import { Card } from "@os-playground/ui/components/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@os-playground/ui/components/tabs";
 
-import { ConnectorLogo } from "@/components/apps/ConnectorLogo";
+import { LogoTile } from "@/components/apps/LogoTile";
 import { ScreenFrame } from "@/components/screen/ScreenFrame";
 import { paths } from "@/lib/paths";
 import { read } from "@/lib/request";
@@ -31,7 +31,7 @@ function ConnectorCard({ row }: { readonly row: StoreConnectorRow })
             <Link href={paths.storeConnector(connector.slug)} className="block h-full rounded-xl focus-visible:outline-2 focus-visible:outline-ring">
                 <Card className="h-full gap-2 px-4 py-4 transition-colors hover:bg-muted/50">
                     <span className="flex items-center gap-3">
-                        <ConnectorLogo connector={connector} />
+                        <LogoTile name={connector.name} src={connector.logo} />
                         <span className="flex min-w-0 flex-col">
                             <span className="font-medium">{connector.name}</span>
                             <span className="text-[length:var(--ui-text-xs)] text-muted-foreground">{connector.category ?? "기타"} · {authLabel(row.methods)}</span>

@@ -11,10 +11,11 @@ import { Card } from "@os-playground/ui/components/card";
 
 import { AppConnection } from "@/components/apps/AppConnection";
 import { AppConsent, toggled } from "@/components/apps/AppConsent";
+import { LogoTile } from "@/components/apps/LogoTile";
 import { ScreenFrame } from "@/components/screen/ScreenFrame";
 import { paths } from "@/lib/paths";
 import { json, read, send } from "@/lib/request";
-import { StoreAppView } from "@/lib/store";
+import { logoSrc, StoreAppView } from "@/lib/store";
 
 /**
  * 스토어의 앱 하나(7c-4). 무엇을 하는지 · 만든 이 · 해 볼 말 · 청하는 권한 · 스킬을 보이고, 동의를 지나 설치한다. 설치했으면 연결과 「앱 열기」가
@@ -101,6 +102,7 @@ export function StoreAppDetail({ params }: { readonly params: Promise<{ slug: st
     return (
         <ScreenFrame title={app.displayName}>
             <div className="-mt-3 flex flex-wrap items-center gap-2 text-[length:var(--ui-text-sm)] text-muted-foreground">
+                <LogoTile name={app.displayName} src={logoSrc(row.logo)} />
                 <span>{row.publisherName}</span>
                 <span aria-hidden>·</span>
                 <span>판 {app.version}</span>
