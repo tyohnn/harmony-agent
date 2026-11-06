@@ -6,11 +6,11 @@ import { setProjectCoordinator } from "@os-playground/kernel";
 import { asPerson } from "../../../_lib/kernel";
 
 /**
- * 진행 담당을 바꾸거나 비운다(`coordinator: null`). 함께하는 팀의 팀원이나 초대한 이 가운데서 고른다.
+ * 코디네이터를 바꾼다. 함께하는 팀의 에이전트나 초대한 에이전트 가운데서 고르고, 비우지는 못한다.
  *
- * ⚠ 그 밖의 이를 고르면 400 이다. 팀 밖의 이를 맡기려면 먼저 초대한다.
+ * ⚠ 사람을 고르거나 그 밖의 에이전트를 고르면 400 이다. 팀 밖의 에이전트를 맡기려면 먼저 초대한다.
  */
-const Body = Schema.Struct({ coordinator: Schema.NullOr(Actor) });
+const Body = Schema.Struct({ coordinator: Actor });
 
 export const PUT = asPerson(async (request, { params }: { params: Promise<{ id: string }> }, kernel): Promise<Response> =>
 {
@@ -18,14 +18,19 @@ export const PUT = asPerson(async (request, { params }: { params: Promise<{ id: 
 
     if (Option.isNone(body))
     {
-        return Response.json({ error: "진행 담당을 골라 주세요." }, { status: 400 });
+        return Response.json({ error: "코디네이터를 골라 주세요." }, { status: 400 });
     }
 
     const project = await setProjectCoordinator((await params).id, body.value.coordinator, kernel);
 
+    if (project === "human")
+    {
+        return Response.json({ error: "코디네이터는 에이전트만 맡을 수 있어요." }, { status: 400 });
+    }
+
     if (project === "outsider")
     {
-        return Response.json({ error: "진행 담당은 프로젝트에 함께하는 사람이나 배포 가운데서 골라 주세요." }, { status: 400 });
+        return Response.json({ error: "코디네이터는 프로젝트에 함께하는 에이전트 가운데서 골라 주세요." }, { status: 400 });
     }
 
     return project === undefined ? Response.json({ error: "프로젝트가 없어요." }, { status: 404 }) : Response.json(project);

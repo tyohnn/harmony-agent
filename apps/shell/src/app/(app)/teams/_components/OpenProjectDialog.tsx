@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { Button } from "@os-playground/ui/components/button";
 import { Checkbox } from "@os-playground/ui/components/checkbox";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@os-playground/ui/components/dialog";
-import { Field, FieldLabel, FieldLegend, FieldSet } from "@os-playground/ui/components/field";
+import { Field, FieldDescription, FieldLabel, FieldLegend, FieldSet } from "@os-playground/ui/components/field";
 import { Input } from "@os-playground/ui/components/input";
 import { NativeSelect, NativeSelectOption } from "@os-playground/ui/components/native-select";
 
@@ -16,14 +16,19 @@ import { paths } from "@/lib/paths";
 import { actorKey, listTeams, openProject, teamDetail, type TeamDetail, type TeamRow, type Visibility } from "@/lib/teamsApi";
 
 /**
- * 팀 › 프로젝트 열기. 이름 · 함께할 다른 팀 · 진행 담당을 고르고 열면 그 프로젝트의 화면으로 간다.
+ * 팀 › 프로젝트 열기. 이름 · 함께할 다른 팀 · 코디네이터를 고르고 열면 그 프로젝트의 화면으로 간다.
  *
  * ⚠ 이 팀이 연 팀이 되어 참여한 팀의 맨 앞에 선다. 함께하는 팀들은 같은 자격으로 프로젝트 공간을 읽고 쓴다.
- * ⚠ 진행 담당을 고르지 않으면 이 팀의 팀장이 맡는다(팀장이 없으면 비워 둔다). 고를 수 있는 이는 이 팀과 고른 팀의 팀원이다.
+ * ⚠ 코디네이터는 에이전트만 맡는다. 고르지 않으면 이 팀의 팀장이 맡고, 팀장이 없으면 골라야 연다. 고를 수 있는 이는 이 팀과 고른 팀의
+ *    에이전트 팀원이다(`docs/decisions/2026-11-06-프로젝트의-코디네이터는-에이전트만-맡는다.md`).
  */
 type Member = TeamDetail["members"][number];
 
-const keyOf = (member: Member): string => actorKey(member.type === "user" ? { type: "user", userId: member.userId } : { type: "instance", instanceId: member.instanceId });
+type AgentMember = Extract<Member, { readonly type: "instance" }>;
+
+const isAgent = (member: Member): member is AgentMember => member.type === "instance";
+
+const keyOf = (member: AgentMember): string => actorKey({ type: "instance", instanceId: member.instanceId });
 
 export function OpenProjectDialog({ team, open, onOpenChange }: { readonly team: TeamDetail; readonly open: boolean; readonly onOpenChange: (open: boolean) => void })
 {
@@ -56,8 +61,10 @@ export function OpenProjectDialog({ team, open, onOpenChange }: { readonly team:
     }, [open, team.team.id]);
 
     const candidates = [...team.members, ...[...picked].flatMap((id) => rosters[id] ?? [])]
+        .filter(isAgent)
         .filter((member, index, all) => all.findIndex((other) => keyOf(other) === keyOf(member)) === index);
     const chosen = candidates.find((member) => keyOf(member) === coordinator);
+    const lead = team.team.lead;
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
@@ -76,7 +83,7 @@ export function OpenProjectDialog({ team, open, onOpenChange }: { readonly team:
                             teamIds: [...picked],
                             visibility,
                             purpose,
-                            ...(chosen === undefined ? {} : { coordinator: chosen.type === "user" ? { type: "user", userId: chosen.userId } : { type: "instance", instanceId: chosen.instanceId } }),
+                            ...(chosen === undefined ? {} : { coordinator: { type: "instance", instanceId: chosen.instanceId } }),
                         }).then((sent) =>
                         {
                             setSaving(false);
@@ -112,16 +119,17 @@ export function OpenProjectDialog({ team, open, onOpenChange }: { readonly team:
                             </FieldSet>
                         )}
                     <Field>
-                        <FieldLabel htmlFor="project-coordinator">진행 담당</FieldLabel>
+                        <FieldLabel htmlFor="project-coordinator">코디네이터</FieldLabel>
                         <NativeSelect id="project-coordinator" className="w-full" value={chosen === undefined ? "" : coordinator} onChange={(event) => setCoordinator(event.target.value)}>
-                            <NativeSelectOption value="">{team.team.lead === null ? "나중에 정하기" : `팀장 · ${team.team.lead}`}</NativeSelectOption>
+                            <NativeSelectOption value="" disabled={lead === null}>{lead === null ? "에이전트 고르기" : `팀장 · ${lead}`}</NativeSelectOption>
                             {candidates.map((member) => <NativeSelectOption key={keyOf(member)} value={keyOf(member)}>{member.name}</NativeSelectOption>)}
                         </NativeSelect>
+                        {lead === null && candidates.length === 0 ? <FieldDescription>에이전트를 팀원으로 더하면 코디네이터로 고를 수 있어요.</FieldDescription> : null}
                     </Field>
                     {error === null ? null : <p role="alert" className="text-[length:var(--ui-text-sm)] text-destructive">{error}</p>}
                     <DialogFooter>
                         <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>닫기</Button>
-                        <Button type="submit" disabled={saving || name.trim() === ""}>열기</Button>
+                        <Button type="submit" disabled={saving || name.trim() === "" || (lead === null && chosen === undefined)}>열기</Button>
                     </DialogFooter>
                 </form>
             </DialogContent>

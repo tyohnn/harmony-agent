@@ -1,6 +1,6 @@
 import { expect, test, type FrameLocator, type Locator, type Page } from "@playwright/test";
 
-import { idle, transcript } from "./helpers";
+import { idle, openProjectWithTeam, transcript } from "./helpers";
 import { SAMPLE_APP_URL } from "./ports";
 
 /**
@@ -70,7 +70,7 @@ test.describe("앱에게 더 주기", () =>
             data: { name: `할 일 비서 ${stamp}`, model: { id: "claude-opus-5-5" }, tools: [{ type: "agent_toolset_20260401", default_config: { enabled: true, permission_policy: { type: "auto" } } }], mcp_servers: [], skills: [], hooks: [] },
         })).json()) as { readonly id: string };
         const deployment = (await (await request.post(`/api/agents/${agent.id}/instances`, { data: { name: deploymentName, initialMessage: PROMPT } })).json()) as { readonly id: string };
-        const project = (await (await request.post("/api/projects", { data: { name: `장보기 ${stamp}` } })).json()) as { readonly id: string };
+        const project = await openProjectWithTeam(request, { name: `장보기 ${stamp}` });
 
         expect((await request.post(`/api/projects/${project.id}/invitees`, { data: { invitee: { type: "instance", instanceId: deployment.id } } })).status()).toBe(201);
 

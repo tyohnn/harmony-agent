@@ -19,11 +19,11 @@ import { participantCount, ProjectPeopleDialog } from "./ProjectPeople";
 import { ProjectSettingsDialog } from "./ProjectSettingsDialog";
 
 /**
- * 프로젝트 채널. 공개면 #, 비공개면 🔒 다(12b). 코디네이터는 진행 담당이고, 아무도 부르지 않은 말은 진행 담당이
- * 스레드로 받는다. 에이전트 진행 담당이 없으면 9단계의 코디네이터 v0(배포 없는 세션)가 받는다.
+ * 프로젝트 채널. 공개면 #, 비공개면 🔒 다(12b). 아무도 부르지 않은 말은 프로젝트의 코디네이터 에이전트가 스레드로 받는다.
+ * 프로젝트는 늘 코디네이터 에이전트를 둔다(`docs/decisions/2026-11-06-프로젝트의-코디네이터는-에이전트만-맡는다.md`).
  *
  * ⚠ ☆ 는 프로젝트의 고정이다. 고정한 채널은 사이드바의 「채널」 맨 앞에 선다.
- * ⚠ 함께하는 팀 · 진행 담당 · 초대한 이는 머리의 사람 수를 눌러 연 창에서 본다.
+ * ⚠ 함께하는 팀 · 코디네이터 · 초대한 이는 머리의 사람 수를 눌러 연 창에서 본다.
  * ⚠ 9단계에 코디네이터에게 한 말은 스레드 하나짜리 옛 메시지로 함께 선다.
  * ⚠ 프로젝트에는 설정 화면이 없어 앱의 연결은 ⋮ 메뉴의 「연결」 창에서 맺는다. `?connections=1` 이면 그 창을 연 채로 연다.
  * ⚠ 채널의 목적은 ⋮ 메뉴의 「프로젝트 설정」 창에서 고친다(걷은 캔버스의 자리, 2026-11-06).
@@ -119,7 +119,7 @@ export function ProjectScreen({ params }: { readonly params: Promise<{ id: strin
                                 {feed.visibility === "private" ? <Lock className="size-6 text-muted-foreground" aria-label="비공개" /> : <Hash className="size-6 text-muted-foreground" aria-hidden />}{feed.name}
                             </h2>
                             <p className="text-muted-foreground">
-                                {feed.coordinator === undefined ? "아무도 부르지 않은 말은 그 아래 스레드에서 답해요. 에이전트는 @로 불러요." : `아무도 부르지 않은 말은 진행 담당(${feed.coordinator.name})에게 가요. 다른 에이전트는 @로 불러요.`}
+                                {feed.coordinator === undefined ? "에이전트는 @로 불러요." : `아무도 부르지 않은 말은 코디네이터(${feed.coordinator.name})에게 가요. 다른 에이전트는 @로 불러요.`}
                             </p>
                         </section>
                     );

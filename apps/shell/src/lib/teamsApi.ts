@@ -45,10 +45,12 @@ export const TeamDetail = Schema.Struct({
 
 export type TeamDetail = typeof TeamDetail.Type;
 
+/** 프로젝트에 함께하는 이. `members` 는 함께하는 팀의 팀원과 초대한 이 모두이고, `candidates` 는 그 가운데 코디네이터로 고를 수 있는 배포다 */
 export const Staffing = Schema.Struct({
     teams: Schema.Array(Schema.Struct({ id: Schema.String, name: Schema.String, origin: Schema.Boolean })),
-    coordinator: Schema.NullOr(NamedActor),
+    coordinator: NamedActor,
     invitees: Schema.Array(NamedActor),
+    members: Schema.Array(NamedActor),
     candidates: Schema.Array(NamedActor),
 });
 
@@ -98,5 +100,5 @@ export const projectStaffing = (id: string): Promise<Sent<Staffing>> => send(Sta
 
 export const invite = (projectId: string, invitee: Actor): Promise<Sent<unknown>> => send(Ok, paths.projectInviteesApi(projectId), json("POST", { invitee }));
 
-export const setCoordinator = (projectId: string, coordinator: Actor | null): Promise<Sent<unknown>> =>
+export const setCoordinator = (projectId: string, coordinator: Actor): Promise<Sent<unknown>> =>
     send(Ok, paths.projectCoordinatorApi(projectId), json("PUT", { coordinator }));
