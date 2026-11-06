@@ -42,7 +42,19 @@
   다시 내보내는 재생 모드로 돌아서 토큰을 쓰지 않습니다. 토큰은 실물 모드를 켤 때만 씁니다.
 - **실물에서 본 것**은 `docs/findings.md` 에 근거(녹취 · 문서 · 추측)와 함께 적습니다. 추측이 줄어드는 것이 진척입니다.
 - **한 단계의 끝은 넷입니다.** 실물 한 번, 녹취 하나, 그 녹취로 도는 e2e 하나, 화면 사진 하나.
-- **절차는 없습니다.** 이슈 트래커 · PR 리뷰 · 점검 스크립트 없이 `main` 에 바로 커밋하고, 단계가 초록이 되면 밉니다.
+
+## 개발 과정
+
+작업 요청은 아래 여섯 단계를 지납니다(이슈 트래커는 쓰지 않습니다). 묻기만 하는 질문은 건너뛰고, 건너뛴 단계는 PR 본문에 까닭을 적습니다.
+
+1. **테스트 이름부터.** 되돌리기 비싼 것(관문 · 조직과 채널의 범위 · 상태 전이 · 스키마 · 밖으로 나가는 것)은 `it(...)` 목록과
+   공개 인터페이스를 먼저 확인받고(`spec-by-test`), 화면과 문안은 바로 만듭니다. **테스트 이름이 도메인 규칙의 정본입니다.**
+2. **구현.** 위 「짧은 사이클」로 빨간 테스트 하나씩 세우며 고칩니다(`tdd`). 커밋은 책임 하나이고 **로컬에 모읍니다.**
+3. **로컬에서 모든 테스트.** `npm run pr:check` 가 Postgres 를 새로 세워 바뀐 것의 검사와 e2e 를 돌리고 `.pr-check/result.md` 에 표를 남깁니다.
+4. **규약 점검.** 만든 대화를 모르는 리뷰어 셋(`security-reviewer` · `convention-reviewer` · 문안이 바뀌면 `ux-writing-reviewer`)에게
+   **볼 범위만** 넘겨 함께 띄웁니다. `✗` 는 고치고 3단계를 다시, `△` 는 혼자 정하지 않고 push 전에 추천을 붙여 사람에게 묻습니다.
+5. **PR 은 한 번에.** `main` 을 한 번 받고 **한 번만 push** 해 초안 PR 을 엽니다. 3 · 4 · 5단계의 정본은 `pr-check` 스킬입니다.
+6. **머지는 사람이 확인한 뒤에** 합니다. 마이그레이션 번호는 머지 직전에 `main` 의 맨 뒤로 보냅니다(`.claude/rules/database.md`).
 
 ## 워크스페이스와 의존
 
@@ -79,19 +91,20 @@ PLAYWRIGHT_CHROMIUM_PATH=/opt/pw-browsers/chromium npm run e2e -w @os-playground
 scripts/db-local.sh                           # 로컬 Postgres 를 띄우고 마이그레이션을 적용한 뒤 DATABASE_URL 을 찍는다(리눅스)
 scripts/db-docker.sh                          # 같은 일을 도커로 한다(맥 · 윈도). stop · reset 도 받는다
 DATABASE_URL=… npx turbo test                 # Postgres 장부의 계약과 RLS 까지 잰다. 창과 e2e 도 같은 변수로 Postgres 위에서 돈다
+npm run pr:check                              # PR 전의 게이트(개발 과정 3단계). npm run test:scripts 는 그 스크립트의 시험
 ```
 
 ## 로컬 스택
 
-4단계부터 DB 를 씁니다. 리눅스에서는 도커 없이 `scripts/db-local.sh` 가 Postgres 16 클러스터를 `.sessions/pg` 에 띄우고 포트는 **5442x** 의
-DB 자리(54422)입니다. 이웃 저장소의 스택과 겹치지 않게 고른 대역입니다(resolv-ai 5432x · genwood 5434x · hathway 5436x ·
-agent-campus 5438x · scaffold 5440x). `DATABASE_URL` 이 없으면 창은 파일 장부(`.sessions/ledger`)로 돕니다.
+리눅스에서는 도커 없이 `scripts/db-local.sh` 가 Postgres 16 을 `.sessions/pg` 에 띄우고 포트는 **5442x** 의 DB 자리(54422)입니다. 이웃 저장소와
+겹치지 않는 대역입니다(resolv-ai 5432x · genwood 5434x · hathway 5436x · agent-campus 5438x · scaffold 5440x). `DATABASE_URL` 이 없으면 창은 파일 장부(`.sessions/ledger`)로 돕니다.
 
 ## 하지 않는 것
 
 - ❌ 원격 DB 에 쓰기. 원격 Supabase 프로젝트를 고치는 일은 사람의 확인을 받습니다.
 - ❌ 검사를 끄거나 장부(크기 · CLAUDE.md · ESLint 억제)를 늘려 초록을 만들기. 장부는 줄어들기만 합니다.
 - ❌ 테스트에서 실물 모델 부르기. 테스트는 녹취를 재생하고, 실물은 사람이 켤 때만 돕니다.
+- ❌ 작업 중의 push, 그리고 `pr:check` 를 백그라운드로 돌려 놓고 턴을 끝내기. 클라우드 스레드는 깨어날 때 돌던 검사와 Postgres 를 잃습니다.
 
 ## 코드 스타일
 
