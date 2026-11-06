@@ -73,7 +73,7 @@ describe("메모리 파일의 자리와 모양", () =>
     it("frontmatter 의 name · description 을 읽는다. 따옴표를 걷고, frontmatter 가 없으면 아무것도 읽지 않는다", () =>
     {
         expect(frontmatterOf("---\nname: 말투\ndescription: \"보고서는 해요체\"\n---\n본문")).toEqual({ name: "말투", description: "보고서는 해요체" });
-        expect(frontmatterOf("---\r\nname: 'tone'\r\ntype: feedback\r\n---\r\n")).toEqual({ name: "tone" });
+        expect(frontmatterOf("---\r\nname: 'tone'\r\ntype: feedback\r\n---\r\n")).toEqual({ name: "tone", type: "feedback" });
         expect(frontmatterOf("본문만 있다")).toBeUndefined();
         expect(frontmatterOf("---\nname: 닫지 않음\n")).toBeUndefined();
     });

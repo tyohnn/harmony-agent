@@ -1,5 +1,6 @@
 import { clipTokens, roughTokens, SUMMARY_TOKEN_LIMIT } from "./channel-memory";
 import { validDrivePath, type SpaceScope } from "./drive";
+import { metaOfFields, type MemoryMeta, type MemoryStatus } from "./memory-meta";
 import { isTeamMember, sameActor, type Roster } from "./team";
 import type { Audience } from "./visibility";
 
@@ -22,6 +23,12 @@ export const MEMORY_FOLDER = "memory";
 
 export const MEMORY_INDEX = `${MEMORY_FOLDER}/MEMORY.md`;
 
+/**
+ * 그 자리의 정리기가 늘 지킬 지시(2026-11-06, Living Brain 의 프로필). 사람이 적고 정리기가 읽는다. 세션에는 싣지 않고 목록에도 서지 않는다.
+ * 바뀐 프로필은 그 뒤의 정리에만 걸린다.
+ */
+export const MEMORY_PROFILE = `${MEMORY_FOLDER}/PROFILE.md`;
+
 /** 메모리 도구가 주고받는 경로의 뿌리. Anthropic API 의 memory tool 과 같은 자리다 */
 export const MEMORY_ROOT = "/memories";
 
@@ -42,15 +49,14 @@ export const CHANNEL_INDEX_TOKENS = SUMMARY_TOKEN_LIMIT;
 /** `memory/` 아래 경로인가 */
 export const isMemoryPath = (path: string): boolean => path.startsWith(`${MEMORY_FOLDER}/`) && validDrivePath(path);
 
-/** 목록에 서는 메모리 파일인가. `memory/` 아래 `.md` 이고 MEMORY.md 가 아니다 */
-export const isMemoryFile = (path: string): boolean => isMemoryPath(path) && path.endsWith(".md") && path !== MEMORY_INDEX;
+/** 점으로 시작하는 조각이 있는 경로. 정리기가 충돌의 제안을 두는 `memory/.contested/…` 처럼 목록에 세우지 않는 자리다 */
+const hiddenSegment = (path: string): boolean => path.split("/").some((part) => part.startsWith("."));
 
-/** frontmatter 에서 읽은 것. 드라이브 파일 줄의 `meta` 칸과 같은 모양이다 */
-export interface MemoryMeta
-{
-    readonly name?: string;
-    readonly description?: string;
-}
+/** 목록에 서는 메모리 파일인가. `memory/` 아래 `.md` 이고 MEMORY.md · PROFILE.md 가 아니며 숨은 자리가 아니다 */
+export const isMemoryFile = (path: string): boolean => isMemoryPath(path) && path.endsWith(".md") && path !== MEMORY_INDEX && path !== MEMORY_PROFILE && !hiddenSegment(path);
+
+/** frontmatter 에서 읽은 것과 장부의 칸. 드라이브 파일 줄의 `meta` 칸과 같은 모양이다(`memory-meta.ts`) */
+export type { MemoryMeta } from "./memory-meta";
 
 const FRONTMATTER = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/;
 
@@ -62,9 +68,9 @@ const unquote = (value: string): string =>
 };
 
 /**
- * 글 맨 앞의 frontmatter 에서 `name` · `description` 을 읽는다. frontmatter 가 없거나 닫히지 않았으면 `undefined` 다.
+ * 글 맨 앞의 frontmatter 에서 `name` · `description` · `type` · `status` · `pinned` 를 읽는다. frontmatter 가 없거나 닫히지 않았으면 `undefined` 다.
  *
- * ⚠ YAML 을 모두 읽지 않는다. 한 줄의 `열쇠: 값` 만 읽고 따옴표를 걷는다. 메모리 파일에 필요한 것은 두 칸뿐이다.
+ * ⚠ YAML 을 모두 읽지 않는다. 한 줄의 `열쇠: 값` 만 읽고 따옴표를 걷는다. 모르는 type · status 는 버린다.
  */
 export const frontmatterOf = (text: string): MemoryMeta | undefined =>
 {
@@ -81,10 +87,8 @@ export const frontmatterOf = (text: string): MemoryMeta | undefined =>
 
         return at <= 0 ? [] : [[line.slice(0, at).trim(), unquote(line.slice(at + 1))]];
     }));
-    const name = fields.get("name");
-    const description = fields.get("description");
 
-    return { ...(name === undefined || name === "" ? {} : { name }), ...(description === undefined || description === "" ? {} : { description }) };
+    return metaOfFields(fields);
 };
 
 /** MEMORY.md 의 앞부분. 200줄과 25,000바이트 가운데 먼저 닿는 데서 자른다 */
@@ -112,7 +116,7 @@ export const memoryFileIssue = (path: string, content: string): MemoryFileIssue 
         return "too_large";
     }
 
-    if (path === MEMORY_INDEX)
+    if (path === MEMORY_INDEX || path === MEMORY_PROFILE)
     {
         return undefined;
     }
@@ -265,6 +269,7 @@ export const memoryGuide = (places: ReadonlyArray<MemoryPlace>): string =>
             ...places.map((place) => `- ${place.root}/: ${GUIDE_LINE[place.kind]}`),
             "- 각 자리의 MEMORY.md 는 늘 대화에 실리는 핵심이다. 짧게 다듬고, 자세한 것은 다른 파일에 두고 [[파일 이름]] 으로 가리킨다. 팀 · 프로젝트의 MEMORY.md 는 그 채널의 코디네이터만 고친다.",
             "- 다른 메모리 파일은 맨 앞에 frontmatter(---, name: 짧은 이름, description: 언제 읽을지 한 줄, ---)를 단다. 대화에는 그 목록만 실리고 본문은 필요할 때 memory_view 로 연다.",
+            "- 목록에 없는 것은 mcp__os__memory_search 에 낱말을 주어 이 자리들의 메모리에서 찾는다. 「충돌」이 붙은 파일은 사람이 고를 때까지 두 주장을 다 믿지 않는다.",
             "- 지금 대화를 보는 사람보다 넓은 자리에 쓰면 거절되거나 사람에게 묻는다. 비밀번호나 열쇠는 적지 않는다.",
         ].join("\n");
 
@@ -274,8 +279,11 @@ export interface PlacedMemory
     readonly place: MemoryPlace;
     /** MEMORY.md 의 글. 없으면 아직 적지 않았다 */
     readonly index?: string;
-    /** 다른 메모리 파일. 경로는 공간 안의 `memory/…` 이고 name · description 은 드라이브 줄의 meta 다 */
-    readonly files: ReadonlyArray<{ readonly path: string } & MemoryMeta>;
+    /**
+     * 다른 메모리 파일. 경로는 공간 안의 `memory/…` 이고 name · description 은 드라이브 줄의 meta 다. 커널이 프롬프트 인덱스(`promptIndex`)의 차례로
+     * 넘기고, 지금의 상태가 `active` 가 아니면 `status` 를 싣는다
+     */
+    readonly files: ReadonlyArray<{ readonly path: string; readonly status?: MemoryStatus } & Pick<MemoryMeta, "name" | "description">>;
 }
 
 /** 자리 하나의 머리. 모델이 읽는 글이라 평서체다 */
@@ -294,11 +302,18 @@ const placeTitle = (place: MemoryPlace): string =>
     }
 };
 
+/** 목록의 줄에 붙이는 상태. 모델이 읽는 글이라 평서체다 */
+const STATUS_NOTE: Readonly<Partial<Record<MemoryStatus, string>>> = {
+    contested: "(충돌: 서로 다른 주장이 있어 사람이 고르는 중이다)",
+    stale: "(오래 읽히지 않았다. 쓰기 전에 지금도 맞는지 본다)",
+};
+
 const fileLine = (place: MemoryPlace, file: PlacedMemory["files"][number]): string =>
 {
     const label = [file.name, file.description].filter((part) => part !== undefined && part.trim() !== "").join(": ");
+    const note = file.status === undefined ? undefined : STATUS_NOTE[file.status];
 
-    return `- ${toolPathOf(place, file.path)}${label === "" ? "" : ` · ${label.replace(/\s*\n\s*/g, " ")}`}`;
+    return `- ${toolPathOf(place, file.path)}${label === "" ? "" : ` · ${label.replace(/\s*\n\s*/g, " ")}`}${note === undefined ? "" : ` ${note}`}`;
 };
 
 /** 자리 하나를 몫 안에서 짓는다. 목록을 먼저 지키고(많으면 앞의 것만), 남은 몫으로 MEMORY.md 를 자른다 */
