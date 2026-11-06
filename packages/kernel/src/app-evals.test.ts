@@ -77,9 +77,13 @@ describe("콘솔의 평가", () =>
     {
         const dev = await developer();
 
-        expect(await importReviewCases(dev.appId, dev.config)).toBe(2);
-        expect(await importReviewCases(dev.appId, dev.config)).toBe(0);
-        expect(await addEvalCase(dev.appId, { kind: "positive", prompt: "카드 만들어 줘", expectTools: ["add_card"] }, "manual", dev.config)).toMatchObject({ ok: true, evalCase: { source: "manual", expectTools: ["add_card"] } });
+        // ⚠ 케이스는 만든 때로 정렬한다. 실제 시계를 쓰면 같은 밀리초에 담겨 차례가 id 로 갈린다. 때를 못 박아 차례를 고정한다
+        const at = new Date("2026-11-06T00:00:00.000Z");
+        const later = new Date(at.getTime() + 1000);
+
+        expect(await importReviewCases(dev.appId, dev.config, at)).toBe(2);
+        expect(await importReviewCases(dev.appId, dev.config, at)).toBe(0);
+        expect(await addEvalCase(dev.appId, { kind: "positive", prompt: "카드 만들어 줘", expectTools: ["add_card"] }, "manual", dev.config, later)).toMatchObject({ ok: true, evalCase: { source: "manual", expectTools: ["add_card"] } });
         expect(await addEvalCase(dev.appId, { kind: "positive", prompt: "카드 보여 줘" }, "message", dev.config)).toMatchObject({ ok: false, status: 409 });
         expect(await addEvalCase(dev.appId, { kind: "positive", prompt: "" }, "manual", dev.config)).toMatchObject({ ok: false, status: 400 });
         expect(await addEvalCase(dev.appId, { kind: "positive", prompt: "x" }, "manual", person())).toMatchObject({ ok: false, status: 404 });
