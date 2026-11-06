@@ -1,10 +1,11 @@
-import { BRIEFING_TOKEN_LIMIT, CANVAS_SHARE, chainLine, channelSection, digestSection, docSection, toolsNote, wrap, type Briefing, type BriefingChannel, type ReceivedRelay } from "./channel-briefing";
+import { BRIEFING_TOKEN_LIMIT, CANVAS_SHARE, chainLine, channelSection, digestSection, docSection, sharedFilesWithin, withinLimit, toolsNote, wrap, type Briefing, type BriefingChannel, type BriefingSharedFile, type ReceivedRelay } from "./channel-briefing";
 import { roughTokens, SUMMARY_PATH, SUMMARY_TOKEN_LIMIT } from "./channel-memory";
 
 /**
  * 코디네이터의 채널 세션(10c-5)의 차례마다 붙는 브리핑. 채널마다 하나인 세션이라 SDK 의 이어 가기로 앞선 차례를 이미 안다.
  *
- * - **첫 차례 · 압축 뒤 첫 차례(`refresh`)**: 이 세션이 무엇인지와 채널 · 캔버스 · 요약 · 최근 일지 · 더 꺼내 볼 도구를 싣는다. 압축하면
+ * - **첫 차례 · 압축 뒤 첫 차례(`refresh`)**: 이 세션이 무엇인지와 채널 · 캔버스 · 요약 · 최근 일지 · 이 채널 공간에 공유받은 파일 · 더 꺼내 볼
+ *   도구를 싣는다. 압축하면
  *   앞선 차례의 상세가 줄어드므로 채널의 상태를 다시 받아 되찾는다.
  * - **받은 말**: 사람이 채널에 남긴 말이면 남긴 사람과 스레드, `coordinator.send` 로 온 말이면 보낸 이 · 스레드 · 이어 맡길 값 · 사슬이다.
  *   이 차례의 마지막 답이 설 스레드는 커널이 정하고 여기에 적는다. 모델이 고르지 않는다.
@@ -12,7 +13,8 @@ import { roughTokens, SUMMARY_PATH, SUMMARY_TOKEN_LIMIT } from "./channel-memory
  *   까닭)을 싣는다. 알림으로 깨운 차례의 답은 어느 스레드에도 서지 않는다.
  * - **할 일**: 차례마다 「채널의 상태가 바뀌었으면 요약을 고친다」 한 줄을 싣는다. 하루 끝 정리가 없어서, 정보가 문맥에 있을 때 고치게 한다.
  *
- * ⚠ 크기는 어림 4천 토큰 안이다. 알림이 많으면 최근 것부터 몫을 채우고 앞선 알림의 수를 적는다.
+ * ⚠ 크기는 어림 4천 토큰 안이다. 알림이 많으면 최근 것부터 몫을 채우고 앞선 알림의 수를 적는다. 공유받은 파일 목록은 알림이 어림 800 토큰을
+ *    먼저 지킨 뒤 남은 몫에서 많아야 400 토큰을 쓰고, 넘치면 가장 먼저 줄인다(`sharedFilesWithin`).
  * ⚠ 모델이 읽는 글이라 평서체로 쓰고 도구 이름은 모델이 보는 이름 그대로 적는다.
  */
 export interface ChannelNoteLine
@@ -39,6 +41,8 @@ export interface ChannelBriefingInput
     readonly summary?: string;
     /** 최근 일지(가장 늦은 날의 일지 파일) */
     readonly digest?: { readonly day: string; readonly content: string };
+    /** 이 채널 공간에 공유받은 파일. 커널이 그 대화의 청중이 읽을 수 있는 것만 넘긴다. 채널의 상태를 다시 싣는 차례에만 싣는다 */
+    readonly sharedFiles?: ReadonlyArray<BriefingSharedFile>;
     /** 이번 차례를 연 말: 사람이 채널에 남긴 말이거나 스레드의 에이전트가 보낸 말 */
     readonly from?: { readonly kind: "person"; readonly name: string } | { readonly kind: "relay"; readonly relay: ReceivedRelay };
     /** 이 차례의 답이 설 스레드 */
@@ -149,12 +153,20 @@ export const composeChannelBriefing = (input: ChannelBriefingInput): Briefing =>
     const canvas = refresh ? docSection("캔버스(캔버스.md)", input.canvas, CANVAS_SHARE, "캔버스") : { text: "", cut: [] };
     const summary = refresh ? docSection(`채널 요약(${SUMMARY_PATH})`, input.summary, SUMMARY_TOKEN_LIMIT, "채널 요약") : { text: "", cut: [] };
     const digest = refresh && input.digest !== undefined ? digestSection(input.digest.day, input.digest.content) : { text: "", cut: [] };
-    const head = [intro(input), refresh ? ROLE : "", refresh ? channelSection(input.channel) : "", canvas.text, summary.text, digest.text, fromSection(input)];
+    const state = [intro(input), refresh ? ROLE : "", refresh ? channelSection(input.channel) : "", canvas.text, summary.text, digest.text];
+    const from = fromSection(input);
+    const head = [...state, from];
     const tail = ["## 할 일\n" + SUMMARY_LINE, refresh ? toolsNote(input.tools) : ""];
-    const budget = BRIEFING_TOKEN_LIMIT - roughTokens([...head, ...tail].join("\n\n")) - 120;
-    const notes = notesSection(input, Math.max(budget, 200));
-    const cut = [...canvas.cut, ...summary.cut, ...digest.cut, ...notes.cut];
-    const text = wrap([...head, notes.text, ...tail], cut);
+    const left = BRIEFING_TOKEN_LIMIT - roughTokens([...head, ...tail].join("\n\n")) - 120;
+    const shared = refresh ? sharedFilesWithin(input.sharedFiles ?? [], left, 200) : { text: "", cut: [], tokens: 0 };
+    const build = (budget: number): { readonly briefing: Briefing; readonly used: number } =>
+    {
+        const notes = notesSection(input, Math.max(budget, 200));
+        const cut = [...canvas.cut, ...summary.cut, ...digest.cut, ...shared.cut, ...notes.cut];
+        const text = wrap([...state, shared.text, from, notes.text, ...tail], cut);
 
-    return { mode: "channel", text, tokens: roughTokens(text), cut };
+        return { briefing: { mode: "channel", text, tokens: roughTokens(text), cut }, used: roughTokens(notes.text) };
+    };
+
+    return withinLimit(build, left - shared.tokens);
 };

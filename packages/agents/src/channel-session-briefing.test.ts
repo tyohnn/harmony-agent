@@ -134,6 +134,32 @@ describe("끝난 스레드의 알림", () =>
     });
 });
 
+describe("이 채널 공간에 공유받은 파일", () =>
+{
+    const shared = [{ path: "시안/D.md", space: "team:design", owner: "디자인", access: "edit" as const, updatedAt: "2026-11-05T04:00:00.000Z" }];
+
+    it("채널의 상태를 다시 싣는 차례에는 최근 일지 뒤에 공유받은 파일을 주인 공간과 권한과 함께 싣고, 다음 차례에는 싣지 않는다", () =>
+    {
+        const text = composeChannelBriefing(input({ refresh: "first", sharedFiles: shared })).text;
+        const order = ["## 그날 일지(.channel/요약/2026-11-05.md)", "## 이 채널 공간에 공유받은 파일", "- 시안/D.md · 주인 디자인(space=team:design) · 고치기", "## 할 일"].map((mark) => text.indexOf(mark));
+
+        expect(order.every((at, index) => at >= 0 && (index === 0 || at > (order[index - 1] ?? 0)))).toBe(true);
+        expect(composeChannelBriefing(input({ refresh: "compacted", sharedFiles: shared })).text).toContain("- 시안/D.md");
+        expect(composeChannelBriefing(input({ sharedFiles: shared, from: { kind: "person", name: "민지" } })).text).not.toContain("공유받은 파일");
+    });
+
+    it("알림이 많아 넘치면 공유받은 파일 목록을 먼저 줄여 줄인 것에 적고, 브리핑은 4천 토큰을 넘지 않는다", () =>
+    {
+        const many = Array.from({ length: 80 }, (_, index) => ({ line: `- 10:${String(index % 60).padStart(2, "0")} [${index}번째 스레드](/teams/t1?thread=m${index}) · 카피`, reply: "가".repeat(150) }));
+        const long = Array.from({ length: 12 }, (_, index) => `- 1${index}:00 ${"일".repeat(40)}`).join("\n");
+        const briefing = composeChannelBriefing(input({ refresh: "first", notes: many, canvas: "캔".repeat(1_000), summary: "요".repeat(1_000), digest: { day: "2026-11-05", content: long }, sharedFiles: shared }));
+
+        expect(roughTokens(briefing.text)).toBeLessThanOrEqual(BRIEFING_TOKEN_LIMIT);
+        expect(briefing.text).not.toContain("- 시안/D.md");
+        expect(briefing.cut).toContain("공유받은 파일 1개");
+    });
+});
+
 describe("요약을 고치는 때", () =>
 {
     it("차례마다 채널의 상태(목표 · 진행 중인 일 · 결정 · 열린 질문)가 바뀌었을 때 summary_update 로 요약을 고치라고 한 줄 싣는다", () =>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { BRIEFING_TOKEN_LIMIT, composeBriefing, type BriefingInput, type ThreadLine } from "./channel-briefing";
+import { BRIEFING_TOKEN_LIMIT, composeBriefing, SHARED_FILES_SHARE, type BriefingInput, type BriefingSharedFile, type ThreadLine } from "./channel-briefing";
 import { roughTokens } from "./channel-memory";
 
 /**
@@ -114,6 +114,56 @@ describe("첫 차례의 브리핑", () =>
 
         expect(briefing?.text).toContain("…(뒷부분 줄임)");
         expect(briefing?.cut).toEqual(["긴 말 1개의 뒷부분"]);
+    });
+});
+
+describe("이 채널 공간에 공유받은 파일", () =>
+{
+    const shared: ReadonlyArray<BriefingSharedFile> = [
+        { path: "시안/D.md", space: "team:design", owner: "디자인", access: "edit", updatedAt: "2026-11-05T04:00:00.000Z" },
+        { path: "가격표.md", space: "project:p2", owner: "영업 계획", access: "view", updatedAt: "2026-11-05T03:00:00.000Z" },
+    ];
+
+    it("브리핑의 파일 목록에 공유받은 파일이 주인 공간의 이름 · 번호와 권한과 함께 선다. 요약 뒤 · 스레드의 지금까지 앞에 서고, 최근에 고친 것이 먼저다", () =>
+    {
+        const text = composeBriefing(input({ sharedFiles: shared }))?.text ?? "";
+        const order = ["## 채널 요약(.channel/요약.md)", "## 이 채널 공간에 공유받은 파일", "- 시안/D.md · 주인 디자인(space=team:design) · 고치기", "- 가격표.md · 주인 영업 계획(space=project:p2) · 보기", "## 스레드의 지금까지"].map((mark) => text.indexOf(mark));
+
+        expect(order.every((at, index) => at >= 0 && (index === 0 || at > (order[index - 1] ?? 0)))).toBe(true);
+        expect(text).toContain("mcp__os__drive_read 의 space 에 주인 공간의 번호를 주어 읽고");
+    });
+
+    it("공유받은 파일이 없으면 그 단락을 두지 않고, 다음 차례(차이)에는 싣지 않는다", () =>
+    {
+        expect(composeBriefing(input())?.text).not.toContain("## 이 채널 공간에 공유받은 파일");
+        expect(composeBriefing(input({ sharedFiles: shared, since: "2026-11-05T05:01:30.000Z" }))?.text).not.toContain("## 이 채널 공간에 공유받은 파일");
+    });
+
+    it("공유받은 파일이 많으면 400 토큰의 몫 안에서 최근에 고친 것부터 싣고, 나머지는 수만 적어 drive_list 로 보게 한다", () =>
+    {
+        const many = Array.from({ length: 40 }, (_, index): BriefingSharedFile => ({ path: `자료/${String(index).padStart(2, "0")}번째 문서.md`, space: "team:design", owner: "디자인", access: "view", updatedAt: new Date(Date.parse("2026-11-01T00:00:00.000Z") + index * 60_000).toISOString() }));
+        const briefing = composeBriefing(input({ sharedFiles: many }));
+        const text = briefing?.text ?? "";
+        const section = text.slice(text.indexOf("## 이 채널 공간에 공유받은 파일"), text.indexOf("## 스레드의 지금까지"));
+
+        expect(roughTokens(section)).toBeLessThanOrEqual(SHARED_FILES_SHARE + 60);
+        expect(section).toContain("자료/39번째 문서.md");
+        expect(section).not.toContain("자료/00번째 문서.md");
+        expect(section).toMatch(/- …\(\d+개는 줄였다\. mcp__os__drive_list 에 이 채널의 번호를 주어 본다\)/);
+        expect(briefing?.cut.find((each) => each.startsWith("공유받은 파일"))).toMatch(/^공유받은 파일 \d+개$/);
+    });
+
+    it("넘치면 공유받은 파일 목록을 먼저 줄인다. 스레드가 길고 캔버스 · 요약이 몫을 다 쓰면 목록은 수만 적어 drive_list 로 보게 하고, 스레드의 최근 말은 남으며 브리핑은 4천 토큰을 넘지 않는다", () =>
+    {
+        const many: ReadonlyArray<ThreadLine> = Array.from({ length: 60 }, (_, index) => ({ at: new Date(Date.parse("2026-11-05T06:00:00.000Z") + index * 60_000).toISOString(), who: "조사", role: "agent", text: `${index}번째 답 ${"가".repeat(200)}`, sessionId: "s-research" }));
+        const briefing = composeBriefing(input({ lines: many, canvas: "캔".repeat(1_000), summary: "요".repeat(2_500), sharedFiles: shared }));
+        const text = briefing?.text ?? "";
+
+        expect(roughTokens(text)).toBeLessThanOrEqual(BRIEFING_TOKEN_LIMIT);
+        expect(text).toContain("- 공유받은 파일이 2개 있다. mcp__os__drive_list 에 이 채널의 번호를 주어 본다.");
+        expect(text).not.toContain("- 시안/D.md");
+        expect(text).toContain("59번째 답");
+        expect(briefing?.cut).toContain("공유받은 파일 2개");
     });
 });
 

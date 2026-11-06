@@ -20,8 +20,8 @@ export { CHANNEL_MESSAGE_LIMIT, ChannelScope, channelAgents, coordinatedChannels
 export type { Callable, ChannelMessage, Reply, Route, ThreadAnswer, ThreadClosure, ThreadSession } from "./channel";
 export { appendDigestLine, digestLine, threadHref } from "./channel-digest";
 export type { DigestLine, DigestLineAppend, WrittenFile } from "./channel-digest";
-export { BRIEFING_TOKEN_LIMIT, CANVAS_SHARE, composeBriefing, DIGEST_SHARE, LINE_LIMIT } from "./channel-briefing";
-export type { Briefing, BriefingChannel, BriefingInput, ReceivedRelay, ThreadLine } from "./channel-briefing";
+export { BRIEFING_TOKEN_LIMIT, CANVAS_SHARE, composeBriefing, DIGEST_SHARE, LINE_LIMIT, SHARED_FILES_FLOOR, SHARED_FILES_SHARE } from "./channel-briefing";
+export type { Briefing, BriefingChannel, BriefingInput, BriefingSharedFile, ReceivedRelay, ThreadLine } from "./channel-briefing";
 export { composeChannelBriefing } from "./channel-session-briefing";
 export type { ChannelBriefingInput, ChannelNoteLine } from "./channel-session-briefing";
 export { channelRole, channelSessionName, compactedSince, coordinatorThreads, NOTE_REPLY_LIMIT, noteEnding, pendingNotes, replyThreadOf, wakesNow } from "./channel-session";
