@@ -18,10 +18,11 @@
 | `/agents/[id]/deploy` | 배포 만들기(이름 · 버전 · 환경 · 초기 메시지 · 예산 · 트리거 · 리소스). 배포는 코드 안의 인스턴스다. 환경은 보관하지 않은 것 가운데 고르고 처음에는 기본 환경이다 |
 | `/agents/environments` · `/agents/environments/new` · `/agents/environments/[id]` · `…/[id]/edit` | 환경(Console 의 Environments): 목록, 만들기(이름 · 네트워크 제한/제한 없음과 위험 안내 · 허용 호스트 · 패키지 관리자 · MCP 서버 · 패키지 관리자마다의 패키지, 「OS Playground」 꼬리표의 컴퓨터 칸: vCPU · 드라이브 · 앱 자격 증명), 상세(설정 · 원본 · 이 환경을 쓰는 배포 · 보관 · 지우기), 고치기 |
 | `/scheduled` | 옛 주소. `/agents/deployments` 로 보낸다 |
-| `/teams` · `/teams/[id]/settings` | 모든 팀과 팀 만들기, 팀 설정(팀원 · 팀장 · 팀 공간 · 프로젝트, 「이 팀으로 템플릿 만들기」, 템플릿으로 만든 팀이면 출처와 「템플릿으로 프로젝트 열기」) |
+| `/teams` · `/teams/[id]/settings` | 모든 팀과 팀 만들기, 팀 설정(팀원 · 팀장 · 팀 공간 · 프로젝트 · 연결, 「이 팀으로 템플릿 만들기」, 템플릿으로 만든 팀이면 출처와 「템플릿으로 프로젝트 열기」) |
 | `/teams/templates` · `/teams/templates/[id]` | 팀 템플릿 목록과 상세. Console 의 에이전트 상세를 따른다: 「넣기」 · ⋯(새 판으로 저장 · 복제 · 원본 복사), 탭(구성 · 팀원 · 일정 · 공간 틀 · 판 내력), 「버전」과 「렌더링됨 · 원본」 |
 | `/teams/templates/[id]/inject` | 넣기 마법사(조직 · 채울 칸 · 승인자 · 계획 보기). 넣으면 새 팀의 채널로 가고, 넣은 팀원의 소개가 그 배포의 메시지로 서 있다 |
-| `/apps` | 설치한 앱과 매니페스트로 설치하기(청한 권한마다 켜고 끄는 동의를 지난다) · 권한 고치기와 최근에 한 일 · 지우기 |
+| `/apps` | 설치한 앱과 매니페스트로 설치하기(청한 권한마다 켜고 끄는 동의를 지난다) · 권한 고치기와 최근에 한 일 · 지우기. 카드의 연결은 조직 전체 연결이고 소유자만 맺는다 |
+| `/apps/connections` | 내 연결. 지켜지는 앱마다 내 이름의 연결을 맺고 끊는다. 나와 에이전트의 대화에서만 쓰인다. 대화 안의 앱 화면은 연결하지 않고 이리로(채널이면 팀 설정의 「연결」 탭으로) 보낸다 |
 | `/inbox` | 조직의 받은편지함(앱의 알림 · 코디네이터의 보고). 보고에는 그 세션이 선 채널 · 스레드로 가는 「스레드 보기」 · 「채널 보기」가 붙는다. 사이드바에는 아직 자리가 없다 |
 | `/drive` · `/drive/teams/[id]` · `/drive/projects/[id]` | 조직 드라이브의 공용 · 팀 · 프로젝트 공간 |
 | `GET /api/auth` · `POST /api/auth/login` · `POST /api/auth/logout` | 어느 인증 어댑터인지(로컬이면 시드 계정), 들어가기(세션 쿠키를 싣고 조직 쿠키를 지운다, 401 · Supabase 어댑터면 501), 나가기 |
@@ -66,7 +67,9 @@
 | `POST /api/sessions/[id]/widgets/[toolUseId]/files` | 화면이 올린 파일(`uploadFile`). 세션의 `.attachments/` 에 두고 서버가 지은 번호를 돌려준다 |
 | `GET /api/sessions/[id]/attachments` · `POST …/attachments/[fileId]/url` | 세션의 파일(말에 붙인 것과 화면이 올린 것), 그 파일 하나의 서명한 5분짜리 내려받기 주소 |
 | `GET /api/files/[fileId]` | 서명한 내려받기 주소. 403(서명) · 410(때가 지남) · 404 |
-| `GET` · `POST` · `DELETE /api/apps/[id]/oauth` | 앱의 OAuth 연결 상태(토큰은 싣지 않는다) · 연결하기(인가 주소를 돌려준다) · 연결 끊기(철회) |
+| `GET` · `POST` · `DELETE /api/apps/[id]/oauth` | 앱의 OAuth 연결 상태(토큰은 싣지 않는다) · 연결하기(인가 주소를 돌려준다) · 연결 끊기(철회). 주인은 `holder`(`me` · `org` · `team:` · `project:`, 비우면 `org`)이고 맺을 수 없는 줄은 403 이다. `GET ?session=` 은 그 세션이 싣는 연결과 맺는 자리 |
+| `GET /api/connections` | 연결을 모아 본다(`?for=me` · `?for=team:<번호>` · `?for=project:<번호>`). 볼 수 없는 채널은 404 |
+| `GET /oauth/jwks.json` | 채널의 신원 증서를 확인할 공개 열쇠들. 사람의 쿠키 없이 들어온다 |
 | `GET /api/apps/[id]/oauth/callback` | 인가 서버가 돌려보내는 콜백. 코드를 토큰으로 바꿔 금고에 두고, 누른 자리로 `?app-connect=<앱>:<결과>` 를 붙여 돌려보낸다 |
 | `GET /oauth/client-metadata.json` | 이 창의 OAuth Client ID Metadata Document. 설치한 앱마다의 콜백을 적는다 |
 | `GET /api/apps/[id]/sessions/[sessionId]/messages` | 읽기 API. `Authorization: Bearer <토큰>` 이 그 앱 · 그 세션의 것이어야 하고, 범위는 앱의 권한이 정한다 |

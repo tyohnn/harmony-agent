@@ -61,8 +61,11 @@ Agent SDK 어댑터입니다. 실물 세션과 녹취 재생이 같은 사건(`@
 | `vault.ts` | 자격 증명 금고의 봉인(AES-256-GCM, `KERNEL_VAULT_KEY`, 문맥에 묶임). 풀 때는 글의 열쇠 표지로 지금 열쇠와 앞선 열쇠들(`KERNEL_VAULT_KEY_PREVIOUS`, 쉼표로 여럿)에서 고르고, 봉인은 늘 지금 열쇠다. 열쇠가 없으면 개발에서만 `.sessions/vault.key` 를 만들고 프로덕션에서는 금고를 닫는다 |
 | `vault-rotation.ts` | 열쇠 돌리기의 마지막 걸음(`resealVault`): 모든 조직의 자격 증명 줄을 줄마다 잠그고 지금 열쇠로 다시 봉인한다. 지금 열쇠는 `KERNEL_VAULT_KEY` 로만 받고, 줄의 수와 열쇠 표지만 돌려준다. `scripts/reseal-vault.mjs` 가 부른다 |
 | `app-auth/discovery.ts` · `http.ts` | OAuth 발견(401 도전 → 보호 자원 → 인가 서버 메타데이터)과 인가 서버를 부르는 자리 |
-| `app-auth/connect.ts` | 연결하기(`startAppConnect`: 발견 · 등록 · PKCE · 흐름을 금고에 봉인) · 콜백(`finishAppConnect`) · 연결 끊기(철회) · 화면의 연결 상태 · CIMD 문서 |
-| `app-auth/credentials.ts` | 금고의 토큰 쓰기(`bearerFor`): 부름의 금고 줄에 없는 앱은 연결하지 않은 것으로 답하기 · 풀기 · 끝나 가면 장부의 잠금(`lockAppCredential`) 안에서 다시 읽고 갱신하기 · 거절되면 「다시 연결」 · 주소가 바뀌면 보내지 않기 · 더 필요한 범위 적기 |
+| `app-auth/connect.ts` | 연결하기(`startAppConnect`: 주인을 받아 맺을 수 있는 사람인지 보고, 발견 · 등록 · PKCE · 사람의 줄이면 `openid` · 흐름을 금고에 봉인) · 콜백(`finishAppConnect`: state 가 맞는 주인의 흐름을 찾아 다시 판정하고 `sub` 를 적는다) · 연결 끊기(주인 하나 · 앱을 지울 때 모두) · 화면의 연결 상태 · CIMD 문서 |
+| `app-auth/credentials.ts` | 금고의 토큰 쓰기(`bearerFor`): 부름의 금고 줄에 없는 앱은 연결하지 않은 것으로 답하기 · 이 부름의 주인(`callHolder`)과 쓸 줄(`activeCredential`: 주인 → 조직 공개) · 채널의 신원을 받는 앱은 증서로 · 풀기 · 끝나 가면 장부의 잠금 안에서 다시 읽고 갱신하기 · 거절되면 「다시 연결」 · 주소가 바뀌면 보내지 않기 · 더 필요한 범위 적기 |
+| `app-auth/connections.ts` | 연결을 모아 보는 자리(`connectionsFor`: 내 연결 · 채널의 연결, 채널의 신원을 받는 앱은 「자동」)와 대화 안의 앱 화면이 보일 연결(`sessionConnection`: 그 세션이 싣는 줄의 상태와 맺는 자리) |
+| `app-auth/assertion.ts` | 채널의 신원 증서로 토큰 받기(`assertedBearer`): 그 채널의 사람 구성원이 맺은 줄의 `sub` 를 싣고 서명해 토큰 끝점에 내밀고, 받은 토큰은 그 채널의 줄에 봉인해 구성원이 같고 끝나기 전까지 다시 쓴다 |
+| `assertion-keys.ts` | 증서의 서명 열쇠(ES256, `KERNEL_ASSERTION_KEY` · `_PREVIOUS`, 개발에서는 `.sessions/assertion.key`)와 JWKS(`publicJwks`) · 서명(`signJwt`) |
 | `app-catalog.ts` | 앱 서버의 목록을 여러 쪽까지 읽기(도구 · 리소스 · 리소스 틀)와, 화면이 부른 도구의 기다림(진행 없이 60초 · 모두 10분)과 진행 · 멈춤 |
 | `app-calls.ts` | 실물 차례에서 앱 도구 호출의 시작(`app.call`)과 흐르는 넣은 값(`app.input`)을 낸다. 흐름이 없으면 `tool.called` 뒤에 낸다 |
 | `app-files.ts` | 세션의 파일(말에 붙인 것 · 화면이 올린 것). 화면이 올린 파일 두기(`app.file`), 서명한 5분짜리 내려받기 주소, 파일 칸을 세션의 파일로 채우기 |
@@ -78,7 +81,7 @@ Agent SDK 어댑터입니다. 실물 세션과 녹취 재생이 같은 사건(`@
 | `developer.ts` | 개발자 기록(`developerRecords`): 앱이 쓰인 세션을 지금의 동의 범위로, 사람과 에이전트를 앱마다 다른 가명으로, 도구 · API 의 쓰임새와 함께 |
 | `webhooks.ts` | 장부에 덧붙은 사건을 번호와 종류만 실은 웹훅으로 구독한 앱에 보낸다. 훅은 보내지 않는다 |
 | `widgets.ts` | 화면이 세션에 하는 일(말 보내기 · 문맥 붙이기 · 화면 상태). 어느 앱의 화면인지는 장부의 `app.widget` 이 정한다 |
-| `session-spec.ts` | 세션이 도는 설정(배포의 세션은 컴퓨터가 뜬 설정, 배포 없는 세션은 적은 환경이나 기본 환경). 세션 · 배포에 묶인 부름의 금고 줄(`withSessionCredentials` · `withDeploymentCredentials`), 세션을 열 때 머리에 남길 컴퓨터의 지문(`sessionSetting` · `specHash`), 곁칸의 환경 줄(`sessionEnvironment`) |
+| `session-spec.ts` | 세션이 도는 설정(배포의 세션은 컴퓨터가 뜬 설정, 배포 없는 세션은 적은 환경이나 기본 환경). 세션 · 배포에 묶인 부름의 금고 줄과 그 대화의 청중이 정한 자격 증명의 주인 · 부른 배포(`withSessionCredentials` · `withDeploymentCredentials`), 세션을 열 때 머리에 남길 컴퓨터의 지문(`sessionSetting` · `specHash`), 곁칸의 환경 줄(`sessionEnvironment`) |
 | `sessions.ts` | `registry` · `turns` · `catalog` · `instances` · `wake` 를 모아 내보낸다 |
 
 ## 지키는 것
@@ -142,6 +145,9 @@ Agent SDK 어댑터입니다. 실물 세션과 녹취 재생이 같은 사건(`@
 - ⚠ **배포는 환경을 가리키고, 배포마다 컴퓨터 하나가 그 설정으로 뜬다.** 고용하면 세우고, 배포의 세션을 열 때 이어 쓰며(멈춰 있으면 뜬 설정 그대로),
   보관하면 멈춘다. 세션은 돈 환경을 적고(배포 없는 세션은 기본 환경), 배포의 세션은 머리에 컴퓨터가 뜬 환경 · 설정의 지문 · 뜬 때를 남긴다.
   로컬 어댑터는 네트워크 · 패키지 · 자원 · 드라이브를 지키지 않는다(`docs/decisions/2026-11-05-환경은-Managed-Agents-모양을-따르고-배포가-가리킨다.md`).
+- ⚠ **앱의 토큰은 그 대화의 청중이 정한 주인의 줄에서 꺼낸다.** DM 은 그 사람, 비공개 채널은 그 채널, 나머지는 조직 공개 줄이고, 주인의 줄이 없으면 조직
+  공개 줄로 간다. 사람의 토큰은 채널의 차례에 싣지 않는다. 채널의 신원을 받는 앱은 비공개 채널에서 증서로 토큰을 받는다. 앱 화면 안에서는 연결하지 않는다
+  (`docs/decisions/2026-11-05-앱의-자격-증명은-청중을-따르고-에이전트는-로그인-대신-신원을-제시한다.md`).
 - ⚠ **환경의 금고 줄(「앱 자격 증명」)은 커널이 지킨다.** 세션 · 배포에 묶인 앱 서버 부름은 `withSessionCredentials` · `withDeploymentCredentials` 를
   지난 설정으로 부르고, 새 길을 더하면 같은 함수를 지나게 한다. 빠진 앱은 연결하지 않은 앱과 같은 길로 간다
   (`docs/decisions/2026-11-05-배포한-창에서-앱이-깨지는-자리를-장부와-DB-잠금과-열쇠-꾸러미로-막는다.md`).
