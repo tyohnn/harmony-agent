@@ -1,10 +1,15 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import type { FetchLike } from "./egress";
+
 import { answerProxy, directModelEnv, modelUpstream, openProxy, PROXY_TOKEN_ENV, proxyTurnOf, type OpenedProxy } from "./turn-proxy";
 
 /**
  * 대리 창구(실행 구조 C-5). 실행기에는 짧은 열쇠만 가고, 비밀은 서버가 붙여 위로 보낸다. 위 서버는 가짜 `fetch` 로 갈음하고 모델은 부르지 않는다.
  */
+// ⚠ 서버 밖으로 나가는 길(`egress.ts`)은 DNS 를 풀므로 갈음한다. 어떤 옵션으로 불렀는지는 가짜 `fetch` 의 호출에 남는다
+vi.mock("./egress", () => ({ guardedFetch: ((url, init) => globalThis.fetch(url, init)) satisfies FetchLike }));
+
 const sdkEnv = { ANTHROPIC_API_KEY: "sk-real-key" };
 const appServer = { type: "http" as const, url: "http://app.example/mcp", headers: { "x-os-playground-token": "app-key", Authorization: "Bearer vault-token" }, alwaysLoad: true };
 const open = (sessionId = "s1", tenantId = "t1"): OpenedProxy => openProxy({ sessionId, tenantId, sdkEnv, servers: { 노트: appServer, docs: { type: "http", url: "http://docs.example/mcp" } } });
@@ -120,6 +125,42 @@ describe("모델 호출", () =>
         opened.release();
         expect((await answerProxy("s1", ["model", "v1", "messages"], new Request("http://x", { method: "POST", headers: bearer(opened) }))).status).toBe(401);
         expect(calls).toHaveLength(0);
+    });
+
+    it("허용한 끝점 밖의 길과 메서드는 위로 보내지 않는다", async () =>
+    {
+        const { calls } = upstream();
+        const opened = open();
+        const status = async (method: string, path: Array<string>): Promise<number> => (await answerProxy("s1", path, new Request("http://x", { method, headers: bearer(opened), ...(method === "GET" ? {} : { body: "{}" }) }))).status;
+
+        expect(await status("POST", ["model", "v1", "files"])).toBe(404);
+        expect(await status("POST", ["model", "v1", "messages", "batches"])).toBe(404);
+        expect(await status("GET", ["model", "v1", "messages"])).toBe(404);
+        expect(await status("DELETE", ["model", "v1", "messages"])).toBe(404);
+        expect(calls).toHaveLength(0);
+        expect(await status("POST", ["model", "v1", "messages", "count_tokens"])).toBe(200);
+        expect(await status("GET", ["model", "v1", "models"])).toBe(200);
+        opened.release();
+    });
+
+    it("허용한 머리만 위로 보내고 넘겨주기는 따라가지 않는다", async () =>
+    {
+        const { calls } = upstream();
+        const opened = open();
+
+        await answerProxy("s1", ["model", "v1", "messages"], new Request("http://x", { method: "POST", headers: { ...bearer(opened), "proxy-authorization": "Basic x", "x-forwarded-for": "1.2.3.4", "x-vercel-id": "v", "x-real-ip": "1.2.3.4", origin: "http://x", "anthropic-beta": "b", "x-stainless-os": "linux" }, body: "{}" }));
+
+        const headers = sent(calls[0]);
+
+        for (const name of ["proxy-authorization", "x-forwarded-for", "x-vercel-id", "x-real-ip", "origin"])
+        {
+            expect(headers.get(name)).toBeNull();
+        }
+
+        expect(headers.get("anthropic-beta")).toBe("b");
+        expect(headers.get("x-stainless-os")).toBe("linux");
+        expect(calls[0]?.init.redirect).toBe("error");
+        opened.release();
     });
 
     it("위 서버의 다른 자리를 부르는 길 조각은 거절한다", async () =>

@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import type { McpHttpServerConfig } from "@anthropic-ai/claude-agent-sdk";
 
+import { guardedFetch, type FetchLike } from "./egress";
 import { claimsOf, publicUrl, signedToken } from "./grants";
 
 /**
@@ -142,22 +143,31 @@ export const proxyTurnOf = (sessionId: string, authorization: string | null, now
     return turn !== undefined && turn.sessionId === sessionId && turn.tenantId === claims.t ? turn : undefined;
 };
 
-/** 실행기의 열쇠와 쿠키는 앞으로 보내지 않는다. 비밀은 서버가 붙인다. 길이와 연결의 머리는 `fetch` 가 정한다 */
-const WITHHELD = /^(authorization|x-api-key|cookie|host|connection|keep-alive|transfer-encoding|upgrade|content-length|accept-encoding|x-forwarded-.*|forwarded|via)$/i;
+/**
+ * 위로 보내는 요청 머리의 허용 목록. 실행기가 보낸 인증 머리 · 쿠키 · 서버의 망이 붙인 머리(`x-forwarded-*` · `x-vercel-*` 등)는 보내지 않고 비밀은 서버가 붙인다.
+ * 모델 길(Anthropic 의 SDK 가 싣는 `anthropic-*` · `x-app` · `x-stainless-*`)과 MCP 길(`mcp-*` · `last-event-id`)이 쓰는 것만 둔다.
+ */
+const FORWARDED = /^(accept|content-type|user-agent|last-event-id|idempotency-key|mcp-.+|anthropic-.+|x-app|x-stainless-.+)$/i;
 
 /** 돌려보내지 않는 답의 머리. `fetch` 가 몸을 이미 풀어서 길이와 인코딩이 맞지 않는다 */
 const ANSWER_WITHHELD = /^(content-encoding|content-length|transfer-encoding|connection|keep-alive|set-cookie)$/i;
 
+/** 모델 길에서 닿는 끝점. 같은 열쇠가 닿는 다른 끝점(파일 · 일괄 처리 등)은 열지 않는다 */
+const MODEL_ROUTES: ReadonlyArray<{ readonly method: string; readonly path: RegExp }> = [
+    { method: "POST", path: /^v1\/messages(\/count_tokens)?$/ },
+    { method: "GET", path: /^v1\/models(\/[^/]+)?$/ },
+];
+
 const UNAUTHORIZED = { error: "이 대화의 대리 열쇠가 아니에요. 차례가 끝났거나 다른 대화의 열쇠예요." };
 
 /** 실행기의 요청을 서버의 비밀을 붙여 위로 보내고 답을 그대로 흘려보낸다(스트림 포함) */
-export const forward = async (url: string, request: Request, secrets: Readonly<Record<string, string>>): Promise<Response> =>
+export const forward = async (url: string, request: Request, secrets: Readonly<Record<string, string>>, send: FetchLike = guardedFetch): Promise<Response> =>
 {
     const headers = new Headers();
 
     request.headers.forEach((value, name) =>
     {
-        if (!WITHHELD.test(name))
+        if (FORWARDED.test(name))
         {
             headers.set(name, value);
         }
@@ -173,7 +183,9 @@ export const forward = async (url: string, request: Request, secrets: Readonly<R
 
     try
     {
-        upstream = await fetch(url, { method: request.method, headers, signal: request.signal, ...(hasBody ? { body: request.body, duplex: "half" } : {}) });
+        // ⚠ 서버가 보내는 요청이므로 앱 서버의 주소도 밖으로 나가는 다른 요청처럼 사설 · 루프백 주소를 막고(`egress.ts`) 넘겨주기는 따라가지 않는다.
+        //    넘겨주기로 서버 안쪽을 부르게 해 그 답을 실행기의 모델에게 돌려주는 길을 닫는다
+        upstream = await send(url, { method: request.method, headers, signal: request.signal, redirect: "error", ...(hasBody ? { body: request.body, duplex: "half" } : {}) });
     }
     catch (error)
     {
@@ -206,7 +218,7 @@ const search = (request: Request): string => new URL(request.url).search;
  * 대리 창구 하나. `path` 는 `/proxy` 뒤의 조각이다: `["model", "v1", "messages"]` 는 모델로, `["apps", "<이름>"]` 은 그 MCP 서버로 간다.
  * 열쇠가 그 세션의 도는 차례를 가리키지 않으면 위로 아무것도 보내지 않고 401 이다.
  */
-export const answerProxy = async (sessionId: string, path: ReadonlyArray<string>, request: Request, now: Date = new Date()): Promise<Response> =>
+export const answerProxy = async (sessionId: string, path: ReadonlyArray<string>, request: Request, now: Date = new Date(), send: FetchLike = guardedFetch): Promise<Response> =>
 {
     const turn = proxyTurnOf(sessionId, request.headers.get("authorization"), now);
 
@@ -219,20 +231,23 @@ export const answerProxy = async (sessionId: string, path: ReadonlyArray<string>
 
     if (kind === "model" && turn.model !== undefined)
     {
-        // ⚠ 모델에게 보내는 길은 `/v1/…` 뿐이다. `..` 같은 조각으로 위 서버의 다른 자리를 부르지 못하게 한다
-        if (rest.length === 0 || rest.some((part) => part === ".." || part === "." || part === ""))
+        // ⚠ 모델에게 보내는 길은 허용한 끝점뿐이다(`MODEL_ROUTES`). `..` 같은 조각으로 위 서버의 다른 자리를 부르지 못하게 한다
+        const route = rest.join("/");
+
+        if (rest.some((part) => part === ".." || part === "." || part === "") || !MODEL_ROUTES.some((allowed) => allowed.method === request.method && allowed.path.test(route)))
         {
             return Response.json({ error: "모델의 길이 아니에요." }, { status: 404 });
         }
 
-        return forward(`${turn.model.url}/${rest.map(encodeURIComponent).join("/")}${search(request)}`, request, turn.model.headers);
+        return forward(`${turn.model.url}/${rest.map(encodeURIComponent).join("/")}${search(request)}`, request, turn.model.headers, send);
     }
 
     const app = kind === "apps" && rest.length === 1 ? turn.apps.get(rest[0] ?? "") : undefined;
 
     if (app !== undefined)
     {
-        return forward(app.url, request, app.headers);
+        // ⚠ 앱 서버의 주소는 설치한 그대로 보낸다. 실행기가 붙인 쿼리는 버린다(MCP 의 길은 쿼리를 쓰지 않는다)
+        return forward(app.url, request, app.headers, send);
     }
 
     return Response.json({ error: "이 차례에 없는 대리 길이에요." }, { status: 404 });

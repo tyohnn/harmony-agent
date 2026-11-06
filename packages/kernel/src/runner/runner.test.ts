@@ -16,7 +16,7 @@ import type { RunContext } from "../run";
 import { fakeSdk, type FakeStep } from "../testing/fake-sdk";
 import type { SeatDrive } from "../seat-drive";
 import { executeTurn, optionsOf } from "./execute";
-import { inlineHost, seatKey, type RunnerHost } from "./host";
+import { inlineHost, runnerEnv, seatKey, type RunnerHost } from "./host";
 import type { SdkQuery } from "./sdk";
 import { TurnSpec } from "./spec";
 import type { DriveChange, FromRunner } from "./wire";
@@ -310,6 +310,13 @@ describe("실행기에 넘기는 환경", () =>
 
 describe("대리 창구 뒤의 비밀(C-5)", () =>
 {
+    it("실행기에 넘길 환경 이름에 모델의 열쇠가 없다", () =>
+    {
+        const given = runnerEnv({ PATH: "/bin", ANTHROPIC_API_KEY: "k", ANTHROPIC_AUTH_TOKEN: "t", ANTHROPIC_BASE_URL: "u", CLAUDE_CONFIG_DIR: "/c" });
+
+        expect(given).toEqual({ PATH: "/bin", CLAUDE_CONFIG_DIR: "/c" });
+    });
+
     it("대리를 열면 실행기의 환경에도 명세에도 연결의 말에도 모델의 열쇠와 앱의 열쇠가 없고, 짧은 열쇠와 창구의 주소만 간다", async () =>
     {
         const serverConfig = localConfig({ PATH: "/bin", CLAUDE_API_KEY: "sk-real-key" }, cwd);
