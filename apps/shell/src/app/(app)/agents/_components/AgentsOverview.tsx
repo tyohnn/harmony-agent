@@ -11,7 +11,7 @@ import { ScreenFrame } from "@/components/screen/ScreenFrame";
 import { listAgents, listInstances, type AgentRow, type InstanceChoice } from "@/lib/agentsApi";
 import { statusWord } from "@/lib/format";
 import { paths } from "@/lib/paths";
-import { useNow } from "@/components/panels/useNow";
+import { useNowOnce } from "@/lib/useNow";
 
 import { since } from "./labels";
 import { DeploymentSessionList, readDeploymentSessions, type DeploymentSession } from "./DeploymentSessions";
@@ -28,7 +28,7 @@ export function AgentsOverview()
     const [agents, setAgents] = useState<ReadonlyArray<AgentRow> | null>(null);
     const [deployments, setDeployments] = useState<ReadonlyArray<InstanceChoice>>([]);
     const [sessions, setSessions] = useState<ReadonlyArray<DeploymentSession>>([]);
-    const now = useNow(60_000, false) ?? 0;
+    const now = useNowOnce();
 
     useEffect(() =>
     {

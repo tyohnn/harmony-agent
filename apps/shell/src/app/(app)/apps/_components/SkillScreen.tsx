@@ -22,10 +22,9 @@ import { Card } from "@os-playground/ui/components/card";
 import { Field, FieldDescription, FieldLabel } from "@os-playground/ui/components/field";
 import { Textarea } from "@os-playground/ui/components/textarea";
 
-import { ScreenFrame } from "@/components/screen/ScreenFrame";
+import { ScreenFrame, ScreenPending } from "@/components/screen/ScreenFrame";
 import { addSkillVersion, archiveSkill, decideSkillVersion, skillDetail, type SkillDetail } from "@/lib/attachApi";
 import { paths } from "@/lib/paths";
-import { ScreenPending } from "@/components/screen/ScreenPending";
 import { ErrorText } from "@/components/screen/ErrorText";
 
 /**

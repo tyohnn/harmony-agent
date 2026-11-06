@@ -16,12 +16,11 @@ import { ConnectionList } from "@/components/apps/ConnectionList";
 import { PurposeField } from "@/components/channel/PurposeField";
 import { visibilityHint } from "@/components/channel/VisibilityChoice";
 import { DriveBrowser } from "@/components/drive/DriveBrowser";
-import { ScreenFrame } from "@/components/screen/ScreenFrame";
+import { ScreenFrame, ScreenPending } from "@/components/screen/ScreenFrame";
 import { paths } from "@/lib/paths";
 import { teamDetail, type TeamDetail } from "@/lib/teamsApi";
 import { issueView } from "@/lib/templates";
 import { teamTemplateOf, templateFromTeam, type TeamTemplateView } from "@/lib/templatesApi";
-import { ScreenPending } from "@/components/screen/ScreenPending";
 import { ErrorText } from "@/components/screen/ErrorText";
 
 import { MembersTab } from "./MembersTab";

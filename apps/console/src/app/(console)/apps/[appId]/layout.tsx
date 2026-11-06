@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 
-import { ScreenPending } from "@/components/screen/ScreenPending";
+import { ScreenPending } from "@/components/screen/ScreenFrame";
 
 import { AppFrameFromParams } from "../_components/AppFrameFromParams";
 

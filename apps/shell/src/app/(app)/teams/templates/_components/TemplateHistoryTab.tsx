@@ -14,7 +14,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import type { ConfigView } from "@/components/config/VersionBar";
 import { changeSections, lineDiff, type ChangeKind } from "@/lib/templateDiff";
 import { templateDiff, type TemplateDetail } from "@/lib/templatesApi";
-import { useNow } from "@/components/panels/useNow";
+import { useNowOnce } from "@/lib/useNow";
 import { ErrorText } from "@/components/screen/ErrorText";
 
 import { since } from "../../../agents/_components/labels";
@@ -39,7 +39,7 @@ export function TemplateHistoryTab({ detail, onOpenVersion }: { readonly detail:
     const [to, setTo] = useState(latest);
     const [view, setView] = useState<ConfigView>("rendered");
     const [diff, setDiff] = useState<TemplateDiff | undefined | null>(null);
-    const now = useNow(60_000, false) ?? 0;
+    const now = useNowOnce();
     const versions = [...detail.versions].sort((left, right) => right.version - left.version);
     const before = detail.versions.find((item) => item.version === from)?.content;
     const after = detail.versions.find((item) => item.version === to)?.content;

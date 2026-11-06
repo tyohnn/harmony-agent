@@ -12,7 +12,7 @@ import { Layers } from "@os-playground/ui/icons";
 import { ScreenFrame } from "@/components/screen/ScreenFrame";
 import { paths } from "@/lib/paths";
 import { listTemplates, type TemplateRow } from "@/lib/templatesApi";
-import { useNow } from "@/components/panels/useNow";
+import { useNowOnce } from "@/lib/useNow";
 import { ErrorText } from "@/components/screen/ErrorText";
 
 import { since } from "../../../agents/_components/labels";
@@ -27,7 +27,7 @@ export function TemplatesList()
 {
     const router = useRouter();
     const [templates, setTemplates] = useState<ReadonlyArray<TemplateRow> | undefined | null>(null);
-    const now = useNow(60_000, false) ?? 0;
+    const now = useNowOnce();
 
     useEffect(() =>
     {

@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 
-import { ScreenPending } from "@/components/screen/ScreenPending";
+import { ScreenPending } from "@/components/screen/ScreenFrame";
 
 import { DriveScreen } from "../../_components/DriveScreen";
 

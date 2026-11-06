@@ -23,7 +23,7 @@ import { ArrowRight, History, MoreHorizontal, Webhook, Zap } from "@os-playgroun
 import { AttachedPanel } from "@/components/apps/AttachedPanel";
 import { instanceMemory, runDeployment, setDeploymentStatus, type DeploymentRow, type MemoryView } from "@/lib/agentsApi";
 import { paths } from "@/lib/paths";
-import { useNow } from "@/components/panels/useNow";
+import { useNowOnce } from "@/lib/useNow";
 
 import { AppEventsPanel } from "./AppEventsPanel";
 import { DeploymentComputer } from "./DeploymentComputer";
@@ -76,7 +76,7 @@ export function DeploymentCard({ deployment, onChange, onError }: { readonly dep
     const router = useRouter();
     const [panel, setPanel] = useState<Panel | null>(null);
     const [archiving, setArchiving] = useState(false);
-    const now = useNow(60_000, false) ?? 0;
+    const now = useNowOnce();
     const archived = deployment.status === "archived";
     const paused = deployment.status === "paused";
     const next = deployment.schedule === undefined || deployment.status !== "active" ? undefined : nextRunAt(deployment.schedule, now);

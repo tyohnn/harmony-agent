@@ -29,3 +29,6 @@ export const useNow = (intervalMs: number, active: boolean): number | undefined 
 
     return now;
 };
+
+/** 화면이 설 때 한 번 읽은 지금 시각(ms). 첫 렌더에는 0 이다. 목록의 「3분 전」처럼 째깍거리지 않아도 되는 글이 쓴다 */
+export const useNowOnce = (): number => useNow(60_000, false) ?? 0;

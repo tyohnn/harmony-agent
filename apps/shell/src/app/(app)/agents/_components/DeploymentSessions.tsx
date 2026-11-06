@@ -13,7 +13,7 @@ import { listInstances, type InstanceChoice } from "@/lib/agentsApi";
 import { statusWord } from "@/lib/format";
 import { paths } from "@/lib/paths";
 import { read } from "@/lib/request";
-import { useNow } from "@/components/panels/useNow";
+import { useNowOnce } from "@/lib/useNow";
 
 import { since } from "./labels";
 
@@ -78,7 +78,7 @@ export function DeploymentSessionList({ sessions, when }: { readonly sessions: R
 export function DeploymentSessions()
 {
     const [sessions, setSessions] = useState<ReadonlyArray<DeploymentSession> | null>(null);
-    const now = useNow(60_000, false) ?? 0;
+    const now = useNowOnce();
 
     useEffect(() =>
     {

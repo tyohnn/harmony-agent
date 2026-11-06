@@ -8,11 +8,10 @@ import { Button } from "@os-playground/ui/components/button";
 import { Field, FieldLabel } from "@os-playground/ui/components/field";
 import { Textarea } from "@os-playground/ui/components/textarea";
 
-import { ScreenFrame } from "@/components/screen/ScreenFrame";
+import { ScreenFrame, ScreenPending } from "@/components/screen/ScreenFrame";
 import { paths } from "@/lib/paths";
 import { json, read, send } from "@/lib/request";
 import { OpenTargetView } from "@/lib/store";
-import { ScreenPending } from "@/components/screen/ScreenPending";
 import { ErrorText } from "@/components/screen/ErrorText";
 
 /**
