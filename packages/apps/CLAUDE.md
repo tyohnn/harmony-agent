@@ -39,7 +39,7 @@
 | `evals.ts` | 콘솔의 평가(7d-4): 케이스와 실행의 모양, 케이스 읽기(`readEvalCase`) · 제출의 테스트 케이스 옮기기(`reviewCases`), 도구로만 하는 판정(`gradeCase`), 요약(`runSummary`)과 지난 실행과 견주기(`compareRuns`) |
 | `submission.ts` | 제출 · 심사 · 게시(7c-3 · 7c-4): 리뷰 정보(성공 5 · 실패 3) · 상태 기계(`move`) · 사람이 볼 판(`needsReviewer`) · 제출의 검사(`submissionChecks`, 도메인 확인 포함) · 스킬 검사 · 1차 검토(`firstReview`, 규칙) · 스토어의 목록(`AppListing`)과 보일 도구(`approveTools`) |
 
-- ⚠ 구독 · 자격 증명 · 설치한 앱의 모양은 여기서 정하고 장부의 포트(`@os-playground/agents` 의 `Store`)가 그 모양을 둔다. 의존은 `agents` → `apps` 한 방향이다.
+- ⚠ 구독 · 자격 증명 · 설치한 앱의 모양은 여기서 정하고 장부의 포트(`@os-playground/ledger` 의 `Store`)가 그 모양을 둔다. 의존은 `agents` → `apps` 한 방향이다.
 - ⚠ 화면의 출처 이름은 앱 번호에 없는 하이픈 둘(`app--`)로 기본값을 나눈다. 앱이 적은 출처에서 하이픈 둘이 나오면 버린다
   (`docs/decisions/2026-11-05-화면은-앱마다-다른-하위-도메인의-샌드박스-프록시에-선다.md`).
 - ⚠ 파일 칸의 `download_url` 은 늘 서버가 다시 짓는다. 넣은 값에서 믿는 것은 `file_id` 하나다.

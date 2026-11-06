@@ -1,6 +1,6 @@
 # store
 
-장부의 어댑터입니다. 포트와 계약은 `@os-playground/agents` 에 있습니다.
+장부의 어댑터입니다. 포트와 계약은 `@os-playground/ledger` 에 있습니다.
 
 | 파일 | 맡는 것 |
 |---|---|
