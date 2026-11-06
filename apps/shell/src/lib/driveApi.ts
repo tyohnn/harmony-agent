@@ -1,7 +1,8 @@
 import { Schema } from "effect";
 
-import { DRIVE_FILE_LIMIT, type SpaceScope } from "@os-playground/agents";
+import { DRIVE_FILE_LIMIT, ShareAccess, type SpaceScope } from "@os-playground/agents";
 
+import { spaceParam } from "./drive";
 import { paths } from "./paths";
 import { json, read, send, type Sent } from "./request";
 
@@ -10,7 +11,21 @@ import { json, read, send, type Sent } from "./request";
  *
  * ⚠ 쓰기는 기준 판을 함께 보낸다. 처음 쓰는 파일은 0 이다. 그사이 다른 곳에서 새 판을 저장했으면 `conflict` 로 답한다.
  */
-export const DriveEntry = Schema.Struct({ path: Schema.String, version: Schema.Number, size: Schema.Number, mediaType: Schema.String, updatedAt: Schema.String, by: Schema.String });
+/** 공유받은 파일의 표시. 주인 공간(`space`, `spaceParam` 의 모양)과 그 이름, 공유받은 권한이다 */
+export const SharedMark = Schema.Struct({ space: Schema.String, name: Schema.String, access: ShareAccess });
+
+export type SharedMark = typeof SharedMark.Type;
+
+/** 공간의 목록 한 줄. 공유받은 파일이면 `shared` 가 붙고, 그 파일은 주인 공간의 주소로 읽는다 */
+export const DriveEntry = Schema.Struct({
+    path: Schema.String,
+    version: Schema.Number,
+    size: Schema.Number,
+    mediaType: Schema.String,
+    updatedAt: Schema.String,
+    by: Schema.String,
+    shared: Schema.optionalKey(SharedMark),
+});
 
 export type DriveEntry = typeof DriveEntry.Type;
 
@@ -23,6 +38,8 @@ export const DriveFile = Schema.Struct({
     mediaType: Schema.String,
     updatedAt: Schema.String,
     by: Schema.String,
+    /** 부른 사람이 이 파일의 새 판을 쓸 수 있는가 */
+    writable: Schema.Boolean,
 });
 
 export type DriveFile = typeof DriveFile.Type;
@@ -88,4 +105,35 @@ export const uploadFile = async (space: SpaceScope, path: string, file: Blob, ba
     }
 
     return sent.status === 409 ? { kind: "conflict" } : { kind: "failed", error: sent.error };
+};
+
+/** 파일 하나의 공유 화면. 공유할 수 있는지, 지금 공유(공유받은 공간 · 권한), 고를 수 있는 공간이다 */
+export const ShareView = Schema.Struct({
+    canShare: Schema.Boolean,
+    shares: Schema.Array(Schema.Struct({ space: Schema.String, name: Schema.String, access: ShareAccess, by: Schema.String, updatedAt: Schema.String })),
+    targets: Schema.Array(Schema.Struct({ space: Schema.String, name: Schema.String })),
+});
+
+export type ShareView = typeof ShareView.Type;
+
+export const fileShares = (space: SpaceScope, path: string): Promise<ShareView | undefined> => read(ShareView, paths.driveSharesApi(space, path));
+
+const Shared = Schema.Struct({ space: Schema.String, access: ShareAccess });
+
+/** 파일 하나를 그 공간에 공유하거나 권한을 바꾼다. 실패하면 창구가 적은 까닭을 돌려준다 */
+export const shareFile = async (space: SpaceScope, path: string, target: SpaceScope, access: ShareAccess): Promise<string | null> =>
+{
+    const sent = await send(Shared, paths.driveSharesApi(space, path), json("PUT", { target: spaceParam(target), access }));
+
+    return sent.ok ? null : sent.error;
+};
+
+const Removed = Schema.Struct({ kind: Schema.Literal("removed") });
+
+/** 그 공간에 건 공유를 거둔다. 실패하면 창구가 적은 까닭을 돌려준다 */
+export const unshareFile = async (space: SpaceScope, path: string, target: SpaceScope): Promise<string | null> =>
+{
+    const sent = await send(Removed, paths.driveSharesApi(space, path, target), { method: "DELETE" });
+
+    return sent.ok ? null : sent.error;
 };

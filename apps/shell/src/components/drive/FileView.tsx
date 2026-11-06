@@ -8,12 +8,13 @@ import { Badge } from "@os-playground/ui/components/badge";
 import { Button, buttonVariants } from "@os-playground/ui/components/button";
 import { Download, History, Pencil } from "@os-playground/ui/icons";
 
-import { fileHistory, readFile, writeFile, type DriveFile, type FileVersionRow } from "@/lib/driveApi";
+import { fileHistory, readFile, writeFile, type DriveFile, type FileVersionRow, type SharedMark } from "@/lib/driveApi";
 import { operationLabel } from "@/lib/drive";
 import { paths } from "@/lib/paths";
 import { ago } from "@/lib/format";
 
 import { FileEditor } from "./FileEditor";
+import { ShareDialog } from "./ShareDialog";
 
 /**
  * 연 파일 하나. 지금 판의 내용과 「고치기」, 그리고 내력(판 번호 · 동작 · 쓴 이 · 시각)이 선다.
@@ -23,10 +24,12 @@ import { FileEditor } from "./FileEditor";
  * ⚠ 내력의 판을 누르면 그 판의 내용을 읽기만 한다. 지난 판을 보는 동안에는 고치지 않는다(어느 판을 기준으로 고치는지 헷갈린다).
  *    지난 판의 내용은 누를 때 한 번 읽는다(바이트는 바이트 저장소에 있어 내력에 싣지 않는다).
  * ⚠ 글이 아닌 파일(그림 · PDF)은 고치지 않는다. 그림은 바이트 창구(`/api/drive/raw`)의 주소로 보이고, 나머지는 「받기」로만 받는다.
+ * ⚠ 「고치기」는 그 파일의 새 판을 쓸 수 있는 사람에게만 선다(`writable`). 「보기」로 공유받은 파일과 읽기만 하는 공간의 파일이 그렇다.
+ * ⚠ 공유받은 파일(`shared`)은 주인 공간의 주소(`space`)로 열고 어느 공간에서 왔는지를 보인다. 공유받은 공간은 다시 공유하지 못하므로 「공유」를 두지 않는다.
  */
 type Loaded = { readonly kind: "loading" } | { readonly kind: "missing" } | { readonly kind: "ready"; readonly file: DriveFile };
 
-export function FileView({ space, path, onSaved }: { readonly space: SpaceScope; readonly path: string; readonly onSaved: () => void })
+export function FileView({ space, path, shared, onSaved }: { readonly space: SpaceScope; readonly path: string; readonly shared?: SharedMark; readonly onSaved: () => void })
 {
     const [loaded, setLoaded] = useState<Loaded>({ kind: "loading" });
     const [history, setHistory] = useState<ReadonlyArray<FileVersionRow>>([]);
@@ -118,12 +121,14 @@ export function FileView({ space, path, onSaved }: { readonly space: SpaceScope;
             <header className="flex flex-wrap items-center gap-2">
                 <h3 className="min-w-0 truncate font-mono font-medium">{path}</h3>
                 <Badge variant="outline">판 {old?.version ?? file.version}</Badge>
+                {shared === undefined ? null : <Badge variant="secondary">{shared.name}에서 공유</Badge>}
                 <span className="text-[length:var(--ui-text-sm)] text-muted-foreground">{old?.by ?? file.by} · {ago(old?.createdAt ?? file.updatedAt, now)}</span>
                 <span className="ml-auto flex items-center gap-2">
+                    {shared === undefined && old === undefined ? <ShareDialog space={space} path={path} /> : null}
                     {shown === undefined
                         ? null
                         : <a className={buttonVariants({ variant: "ghost", size: "sm" })} href={paths.driveRawApi(space, path, old?.version)} download><Download data-icon="inline-start" aria-hidden />받기</a>}
-                    {editing === null && old === undefined && file.content !== null
+                    {editing === null && old === undefined && file.content !== null && file.writable
                         ? <Button variant="outline" size="sm" onClick={() => setEditing({ draft: file.content ?? "", base: file.version })}><Pencil data-icon="inline-start" aria-hidden />고치기</Button>
                         : null}
                 </span>

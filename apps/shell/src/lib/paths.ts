@@ -184,6 +184,9 @@ export const paths = {
     /** 파일의 바이트. 받기(`GET`, 판을 주면 그 판)와 올리기(`POST`, 기준 판과 함께) */
     driveRawApi: (space: SpaceScope, path: string, version?: number, baseVersion?: number): string =>
         `/api/drive/raw?space=${enc(spaceParam(space))}&path=${enc(path)}${version === undefined ? "" : `&version=${version}`}${baseVersion === undefined ? "" : `&baseVersion=${baseVersion}`}`,
+    /** 파일 하나의 공유. 공유 화면 · 공유하기(`PUT`) · 거두기(`DELETE`, 공유받은 공간을 주면) */
+    driveSharesApi: (space: SpaceScope, path: string, target?: SpaceScope): string =>
+        `/api/drive/shares?space=${enc(spaceParam(space))}&path=${enc(path)}${target === undefined ? "" : `&target=${enc(spaceParam(target))}`}`,
     /** 채널 하나의 본문과 스레드, 본문에 말 남기기 */
     channelApi: (kind: "team" | "project", id: string): string => `/api/channels/${kind}/${enc(id)}`,
     channelJoinApi: (kind: "team" | "project", id: string): string => `/api/channels/${kind}/${enc(id)}/join`,
