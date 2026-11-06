@@ -117,7 +117,8 @@ export const paths = {
     deploy: (agentId: string): string => `/agents/${enc(agentId)}/deploy`,
     /** 환경(Console 의 Environments): 목록 · 만들기 · 하나 · 고치기 */
     environments: (): string => "/agents/environments",
-    newEnvironment: (): string => "/agents/environments/new",
+    /** 프리셋을 주면 그 프리셋을 복사한 양식으로 열린다 */
+    newEnvironment: (preset?: string): string => (preset === undefined ? "/agents/environments/new" : `/agents/environments/new?preset=${encodeURIComponent(preset)}`),
     environment: (id: string): string => `/agents/environments/${enc(id)}`,
     editEnvironment: (id: string): string => `/agents/environments/${enc(id)}/edit`,
     /** 새 세션을 열고 목록을 읽는 창구 */

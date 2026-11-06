@@ -12,7 +12,7 @@ describe("컴퓨터가 뜬 설정의 글", () =>
 {
     it("칸의 차례와 비운 칸이 달라도 같은 설정이면 같은 글이고, 설정이 바뀌면 다른 글이다", () =>
     {
-        const shuffled: EnvironmentSpec = { computer: { app_credentials: spec.computer.app_credentials, drives: spec.computer.drives, resources: spec.computer.resources }, config: { networking: spec.config.networking, type: "cloud", packages: undefined } };
+        const shuffled: EnvironmentSpec = { computer: { app_credentials: spec.computer.app_credentials, resources: spec.computer.resources }, config: { networking: spec.config.networking, type: "cloud", packages: undefined } };
 
         expect(specText(shuffled)).toBe(specText(spec));
         expect(specText({ ...spec, computer: { ...spec.computer, resources: { vcpus: 4 } } })).not.toBe(specText(spec));
