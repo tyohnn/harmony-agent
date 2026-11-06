@@ -1,4 +1,4 @@
-import type { FileAuthor, FileShare, ShareAccess, SpaceScope, Store } from "@os-playground/agents";
+import type { DriveFileMeta, FileAuthor, FileShare,ShareAccess, SpaceScope, Store } from "@os-playground/agents";
 
 import { toEntry, toScope } from "./postgres-drive";
 import { iso, type Database } from "./postgres-db";
@@ -25,9 +25,13 @@ interface ShareRow
     owner_kind: SpaceScope["kind"];
     owner_team_id: string | null;
     owner_project_id: string | null;
+    owner_instance_id: string | null;
+    owner_user_id: string | null;
     target_kind: SpaceScope["kind"];
     target_team_id: string | null;
     target_project_id: string | null;
+    target_instance_id: string | null;
+    target_user_id: string | null;
 }
 
 interface SharedRow extends ShareRow
@@ -37,13 +41,14 @@ interface SharedRow extends ShareRow
     media_type: string | null;
     author: FileAuthor;
     file_updated_at: Date;
+    meta: DriveFileMeta | null;
 }
 
 const SHARE_COLUMNS = `s.id, s.file_id, s.space_id, s.target_space_id, s.access, s.shared_by, s.created_at, s.updated_at, f.path,
-    o.kind as owner_kind, o.team_id as owner_team_id, o.project_id as owner_project_id,
-    t.kind as target_kind, t.team_id as target_team_id, t.project_id as target_project_id`;
+    o.kind as owner_kind, o.team_id as owner_team_id, o.project_id as owner_project_id, o.instance_id as owner_instance_id, o.user_id as owner_user_id,
+    t.kind as target_kind, t.team_id as target_team_id, t.project_id as target_project_id, t.instance_id as target_instance_id, t.user_id as target_user_id`;
 
-const ENTRY_COLUMNS = "f.version, coalesce(f.size, octet_length(f.content))::integer as entry_size, f.media_type, f.author, f.updated_at as file_updated_at";
+const ENTRY_COLUMNS = "f.version, coalesce(f.size, octet_length(f.content))::integer as entry_size, f.media_type, f.author, f.updated_at as file_updated_at, f.meta";
 
 const JOINED = `os.drive_share s
     join os.drive_file f on f.tenant_id = s.tenant_id and f.space_id = s.space_id and f.file_id = s.file_id
@@ -54,10 +59,10 @@ const toShare = (row: ShareRow): FileShare => ({
     id: row.id,
     fileId: row.file_id,
     spaceId: row.space_id,
-    owner: toScope({ kind: row.owner_kind, team_id: row.owner_team_id, project_id: row.owner_project_id }),
+    owner: toScope({ kind: row.owner_kind, team_id: row.owner_team_id, project_id: row.owner_project_id, instance_id: row.owner_instance_id, user_id: row.owner_user_id }),
     path: row.path,
     targetSpaceId: row.target_space_id,
-    target: toScope({ kind: row.target_kind, team_id: row.target_team_id, project_id: row.target_project_id }),
+    target: toScope({ kind: row.target_kind, team_id: row.target_team_id, project_id: row.target_project_id, instance_id: row.target_instance_id, user_id: row.target_user_id }),
     access: row.access,
     sharedBy: row.shared_by,
     createdAt: iso(row.created_at),
@@ -100,6 +105,6 @@ export const postgresDriveShares = ({ rows }: Database): DriveShareLedger => ({
             [tenantId, targetSpaceId],
         )).map((row) => ({
             share: toShare(row),
-            entry: toEntry({ space_id: row.space_id, file_id: row.file_id, path: row.path, version: row.version, size: row.entry_size, media_type: row.media_type, author: row.author, updated_at: row.file_updated_at }),
+            entry: toEntry({ space_id: row.space_id, file_id: row.file_id, path: row.path, version: row.version, size: row.entry_size, media_type: row.media_type, author: row.author, updated_at: row.file_updated_at, meta: row.meta }),
         })),
 });

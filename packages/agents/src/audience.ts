@@ -42,9 +42,17 @@ export const audienceSeesChannel = (audience: Audience, channel: ChannelScope, r
     }
 };
 
-/** 청중이 함께 볼 수 있는 드라이브 공간인가. 팀 · 프로젝트 공간은 그 채널을 따른다 */
+/**
+ * 청중이 함께 볼 수 있는 드라이브 공간인가. 팀 · 프로젝트 공간은 그 채널을 따른다. 공용 · 에이전트 공간은 조직의 누구나 보고, DM 공간은
+ * 그 사람의 DM 에서만 본다.
+ */
 export const audienceSeesSpace = (audience: Audience, space: SpaceScope, roster: Roster): boolean =>
 {
+    if (space.kind === "dm")
+    {
+        return audience.kind === "person" && audience.userId === space.userId;
+    }
+
     const channel = channelOfSpace(space);
 
     return channel === undefined || audienceSeesChannel(audience, channel, roster);

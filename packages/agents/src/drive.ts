@@ -15,12 +15,16 @@ import { isChannelMember, seesChannel } from "./visibility";
  *    에이전트의 샌드박스에는 공간이 읽기 전용으로 붙고, 결과는 그 API 로 쓴다.
  * ⚠ **파일은 바꿀 때마다 불변 판이 쌓인다**(메모리의 판과 같다). 판 번호는 파일마다 1 부터 오르고, 지운 것도 판 하나이며,
  *    누가 썼는지(세션 · 사람 · 앱)를 적는다.
- * ⚠ 에이전트의 홈 Drive(메모리 포함)는 조직 드라이브의 공간이 아니다. 배포마다 따로 붙는다.
+ * ⚠ **에이전트 공간(`agent`)과 DM 공간(`dm`)도 조직 드라이브의 칸이다**(2026-11-06, 사람의 결정). 에이전트 공간은 배포마다 하나이고
+ *    조직의 사람이 읽고 그 배포와 조직 소유자가 쓴다. DM 공간은 (사람, 배포)마다 하나이고 그 사람과 그 배포만 읽고 쓴다. 소유자도 보지 못한다.
+ *    에이전트의 메모리는 이 공간들의 `memory/` 폴더다(`memory.ts`).
  */
 export const SpaceScope = Schema.Union([
     Schema.Struct({ kind: Schema.Literal("org") }),
     Schema.Struct({ kind: Schema.Literal("team"), teamId: Schema.String }),
     Schema.Struct({ kind: Schema.Literal("project"), projectId: Schema.String }),
+    Schema.Struct({ kind: Schema.Literal("agent"), instanceId: Schema.String }),
+    Schema.Struct({ kind: Schema.Literal("dm"), instanceId: Schema.String, userId: Schema.String }),
 ]);
 
 export type SpaceScope = typeof SpaceScope.Type;
@@ -52,6 +56,16 @@ export type DriveBody =
     | { readonly kind: "stored"; readonly blob: DriveBlob }
     | { readonly kind: "inline"; readonly text: string };
 
+/**
+ * 메모리 파일(`memory/*.md`)의 frontmatter 에서 읽은 것(2026-11-06). 드라이브 쓰기가 적어 두어 메모리의 목록이 바이트 저장소를 열지 않고 나온다.
+ * 칸이 없는 줄(`meta` 없음)은 아직 읽지 않은 것이다.
+ */
+export interface DriveFileMeta
+{
+    readonly name?: string;
+    readonly description?: string;
+}
+
 /** 공간의 목록에 서는 한 줄. 내용은 싣지 않는다 */
 export interface DriveEntry
 {
@@ -69,6 +83,8 @@ export interface DriveEntry
     readonly mediaType: string;
     readonly author: FileAuthor;
     readonly updatedAt: string;
+    /** 지금 판의 frontmatter. 메모리 파일만 적고, 없으면 아직 읽지 않았다 */
+    readonly meta?: DriveFileMeta;
 }
 
 /** 장부의 지금 파일 한 줄. 내용 대신 몸(`body`)을 든다. 바이트를 읽는 일은 커널의 드라이브 API 가 바이트 저장소에서 한다 */
@@ -137,22 +153,32 @@ export const sameScope = (left: SpaceScope, right: SpaceScope): boolean =>
             return right.kind === "team" && right.teamId === left.teamId;
         case "project":
             return right.kind === "project" && right.projectId === left.projectId;
+        case "agent":
+            return right.kind === "agent" && right.instanceId === left.instanceId;
+        case "dm":
+            return right.kind === "dm" && right.instanceId === left.instanceId && right.userId === left.userId;
     }
 };
 
 export type { Roster } from "./team";
 
-/** 팀 · 프로젝트 공간이 짝을 이루는 채널. 공용 공간은 채널이 없다 */
+type ChannelSpace = Extract<SpaceScope, { readonly kind: "team" | "project" }>;
+
+/** 팀 · 프로젝트 공간의 채널 */
+const channelOf = (space: ChannelSpace): ChannelScope => (space.kind === "team" ? { kind: "team", teamId: space.teamId } : { kind: "project", projectId: space.projectId });
+
+/** 팀 · 프로젝트 공간이 짝을 이루는 채널. 공용 · 에이전트 · DM 공간은 채널이 없다 */
 export const channelOfSpace = (space: SpaceScope): ChannelScope | undefined =>
 {
     switch (space.kind)
     {
         case "org":
+        case "agent":
+        case "dm":
             return undefined;
         case "team":
-            return { kind: "team", teamId: space.teamId };
         case "project":
-            return { kind: "project", projectId: space.projectId };
+            return channelOf(space);
     }
 };
 
@@ -163,13 +189,26 @@ export const channelOfSpace = (space: SpaceScope): ChannelScope | undefined =>
  * - 팀 · 프로젝트 공간: 그 채널을 볼 수 있는 이(`seesChannel`, 12b). 채널을 볼 수 있는 사람이 곧 그 공간을 읽을 수 있는 사람이다.
  *   공개 채널이면 조직의 사람 모두, 비공개 채널이면 그 채널의 구성원(팀 채널은 팀원, 프로젝트 채널은 참여한 팀의 팀원 · 초대받은 이 ·
  *   코디네이터)이다. 에이전트는 공개 여부와 상관없이 구성원인 채널의 공간만 읽는다.
- * - 조직의 소유자는 모든 공간을 읽는다. 명부에 없는 팀이나 프로젝트의 공간은 소유자도 읽지 못한다.
+ * - 에이전트 공간: 조직의 사람 모두와 그 배포. 다른 배포는 읽지 않는다. 배포끼리 기억이 섞이지 않게 한다.
+ * - DM 공간: 그 사람과 그 배포뿐이다. 조직의 소유자도 읽지 못한다(사람의 결정, 2026-11-06).
+ * - 조직의 소유자는 DM 공간 밖의 모든 공간을 읽는다. 명부에 없는 팀 · 프로젝트 · 배포의 공간은 소유자도 읽지 못한다.
  */
 export const canRead = (roster: Roster, actor: Actor, space: SpaceScope): boolean =>
 {
-    const channel = channelOfSpace(space);
-
-    return channel === undefined ? inOrg(roster, actor) : seesChannel(roster, actor, channel);
+    switch (space.kind)
+    {
+        case "org":
+            return inOrg(roster, actor);
+        case "agent":
+            return roster.instanceIds.includes(space.instanceId) && inOrg(roster, actor) && (actor.type === "user" || actor.instanceId === space.instanceId);
+        case "dm":
+            return inOrg(roster, { type: "user", userId: space.userId })
+                && inOrg(roster, { type: "instance", instanceId: space.instanceId })
+                && (actor.type === "user" ? actor.userId === space.userId : actor.instanceId === space.instanceId);
+        case "team":
+        case "project":
+            return seesChannel(roster, actor, channelOf(space));
+    }
 };
 
 /**
@@ -179,7 +218,9 @@ export const canRead = (roster: Roster, actor: Actor, space: SpaceScope): boolea
  * - 팀 · 프로젝트 공간: 그 채널의 구성원 모두. 팀 공간은 그 팀의 사람과 에이전트 팀원이 어디에나 쓴다(사람의 결정, 10a 의 「팀장만」을 바꿨다).
  *   팀원이 결과를 쓸 자리가 없으면 홈 폴더에 써서 팀이 읽지 못한다. 프로젝트 공간은 그 프로젝트에 참여한 이 모두다.
  * - 공개 채널의 공간을 읽는 구성원 밖의 사람은 쓰지 못한다. 채널에 들어오면 쓴다.
- * - 조직의 소유자는 모든 공간에 쓴다.
+ * - 에이전트 공간: 그 배포와 조직의 소유자. 다른 사람은 읽기만 한다.
+ * - DM 공간: 읽는 이(그 사람과 그 배포)가 쓴다.
+ * - 조직의 소유자는 읽을 수 있는 모든 공간에 쓴다.
  */
 export const canWrite = (roster: Roster, actor: Actor, space: SpaceScope): boolean =>
 {
@@ -188,19 +229,21 @@ export const canWrite = (roster: Roster, actor: Actor, space: SpaceScope): boole
         return false;
     }
 
-    if (isOrgOwner(roster, actor))
+    if (space.kind === "dm" || isOrgOwner(roster, actor))
     {
         return true;
     }
 
-    const channel = channelOfSpace(space);
-
-    if (channel === undefined)
+    switch (space.kind)
     {
-        return actor.type === "user";
+        case "org":
+            return actor.type === "user";
+        case "agent":
+            return actor.type === "instance";
+        case "team":
+        case "project":
+            return isChannelMember(roster, channelOf(space), actor);
     }
-
-    return isChannelMember(roster, channel, actor);
 };
 
 /** 부른 이가 읽을 수 있는 공간 하나와, 그 공간에 쓸 수 있는지 */
@@ -212,9 +255,11 @@ export interface ReadableSpace
 
 /**
  * 부른 이가 읽을 수 있는 공간. 공용 공간, 명부의 팀 차례, 명부의 프로젝트 차례로 싣는다. 에이전트가 드라이브 도구로 어느 공간을
- * 쓸 수 있는지 알아내는 자리다.
+ * 쓸 수 있는지 알아내는 자리고, 사람이 파일을 공유할 대상을 고르는 자리다.
  *
  * ⚠ 판정은 `canRead` · `canWrite` 를 그대로 부른다. 여기서 따로 정하면 목록과 문이 어긋난다.
+ * ⚠ 에이전트 공간과 DM 공간은 싣지 않는다(2026-11-06). 두 공간은 메모리를 담는 칸이라 에이전트는 메모리 도구로, 사람은 배포 화면에서 그
+ *    공간을 가리켜 연다. 배포마다 · 사람마다 서는 공간을 모두 늘어놓으면 목록과 공유의 대상이 덮인다.
  */
 export const readableSpaces = (roster: Roster, actor: Actor): ReadonlyArray<ReadableSpace> =>
     [

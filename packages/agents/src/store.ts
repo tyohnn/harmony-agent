@@ -23,7 +23,7 @@ import type { MarketplaceStore } from "./store-marketplace";
 import type { Computer, NewComputer } from "./computer";
 import type { Agent, AgentConfig, AgentVersion } from "./definition";
 import type { DeploymentRun, DeploymentStatus, HookTarget, NewRun, PausedReason, RunOutcome } from "./deployment";
-import type { DriveEntry, DriveFile, DriveSpace, FileAuthor, FileVersion, InlineVersion, SpaceScope } from "./drive";
+import type { DriveEntry, DriveFile, DriveFileMeta, DriveSpace, FileAuthor, FileVersion, InlineVersion, SpaceScope } from "./drive";
 import type { DriveBlob } from "./drive-bytes";
 import type { FileShare, SharedEntry, ShareAccess } from "./drive-share";
 import type { CloudConfig, ComputerSpec, Environment, EnvironmentDraft } from "./environment";
@@ -293,7 +293,7 @@ export interface Store extends MarketplaceStore, LinkPreferenceStore
     /** 팀장을 정하거나 비운다(`null`). 그 팀의 에이전트 팀원이 아니면 `undefined` 다 */
     setTeamLead(tenantId: string, teamId: string, instanceId: string | null): Promise<Team | undefined>;
 
-    /** 그 범위의 공간을 세운다. 이미 있으면 있던 공간을 돌려준다. 그 테넌트에 없는 팀이나 프로젝트면 `undefined` 다 */
+    /** 그 범위의 공간을 세운다. 이미 있으면 있던 공간을 돌려준다. 그 테넌트에 없는 팀 · 프로젝트 · 배포 · 사람이면 `undefined` 다 */
     ensureSpace(tenantId: string, space: { readonly id: string; readonly scope: SpaceScope; readonly createdAt: string }): Promise<DriveSpace | undefined>;
     getSpace(tenantId: string, scope: SpaceScope): Promise<DriveSpace | undefined>;
     /** 공간의 지금 파일. 경로 차례이고 내용은 싣지 않는다 */
@@ -307,12 +307,15 @@ export interface Store extends MarketplaceStore, LinkPreferenceStore
      * ⚠ 바이트는 커널이 바이트 저장소에 먼저 두고 그 자리를 넘긴다. 장부는 바이트를 보지 않는다.
      * ⚠ 파일의 번호(`fileId`)는 그 경로에 판이 하나도 없을 때만 쓴다. 판이 있으면(지운 뒤에 다시 써도) 있던 번호를 이어 쓴다.
      * ⚠ 지우면 그 파일의 공유도 함께 거둔다. 같은 경로에 다시 써서 번호가 같아도 공유는 되살아나지 않는다.
+     * ⚠ `meta` 는 새 판의 frontmatter 다(메모리 파일만). 주지 않으면 지금 파일의 줄에 meta 가 없다.
      */
     writeDriveFile(
         tenantId: string,
         spaceId: string,
-        change: { readonly id: string; readonly fileId: string; readonly path: string; readonly blob: DriveBlob | null; readonly author: FileAuthor; readonly now: string; readonly baseVersion?: number },
+        change: { readonly id: string; readonly fileId: string; readonly path: string; readonly blob: DriveBlob | null; readonly author: FileAuthor; readonly now: string; readonly baseVersion?: number; readonly meta?: DriveFileMeta },
     ): Promise<FileVersion | "unchanged" | "conflict" | undefined>;
+    /** 지금 파일의 meta 를 적는다. 지금 판이 `version` 일 때만 적고 `true` 다. 판이 바뀌었거나 없는 파일이면 `false` 다(이미 있던 파일을 옮기는 길) */
+    setDriveFileMeta(tenantId: string, spaceId: string, path: string, version: number, meta: DriveFileMeta): Promise<boolean>;
     driveFileVersions(tenantId: string, spaceId: string, path: string): Promise<ReadonlyArray<FileVersion>>;
     /**
      * 옮기기 전의 판(`inline`) 하나를 바이트 저장소로 옮긴 자리(`stored`)로 바꾼다. 그 판이 지금 파일이면 지금 파일의 줄도 함께 바꾼다.

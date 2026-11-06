@@ -13,7 +13,7 @@ export { unreadCount } from "./inbox";
 export type { NewNotification, NoticeSource, Notification } from "./inbox";
 export type { Memory, MemoryActor, MemoryStore, MemoryVersion } from "./memory";
 export { bodyMediaType, bodySize, byteSize, canRead, canWrite, channelOfSpace, DRIVE_FILE_LIMIT, DRIVE_TEXT_LIMIT, fitsDrive, fitsText, readableSpaces, sameBody, sameScope, SpaceScope, validDrivePath } from "./drive";
-export type { DriveBody, DriveEntry, DriveFile, DriveSpace, FileAuthor, FileVersion, InlineVersion, ReadableSpace } from "./drive";
+export type { DriveBody, DriveEntry, DriveFile, DriveFileMeta, DriveSpace, FileAuthor, FileVersion, InlineVersion, ReadableSpace } from "./drive";
 export { driveObjectKey, inlineSafe, isTextMedia, mediaTypeOf, memoryBytes, plainMediaType, SIGNED_URL_SECONDS, validMediaType, validObjectKey } from "./drive-bytes";
 export type { ByteStore, DriveBlob } from "./drive-bytes";
 export { audienceCoversFile, canEditFile, canManageShares, canReadFile, fileWriteVerdict, liveShares, ShareAccess, sharesFor, shareVerdict } from "./drive-share";

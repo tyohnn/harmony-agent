@@ -1,0 +1,167 @@
+import { describe, expect, it } from "vitest";
+
+import { agentReadsSpace, audienceSeesSpace } from "./audience";
+import { audienceCoversSpace, spaceWriteVerdict } from "./audience-write";
+import { canRead, canWrite, readableSpaces, type SpaceScope } from "./drive";
+import { canReadFile } from "./drive-share";
+import type { Actor, Roster, Team } from "./team";
+import type { Audience } from "./visibility";
+
+/**
+ * 에이전트 공간과 DM 공간(2026-11-06, 사람의 결정). 드라이브는 조직마다 하나이고 공간은 그 드라이브를 권한으로 나눈 칸이다. 공용 · 팀 · 프로젝트에
+ * 둘을 더한다.
+ *
+ * - 에이전트 공간(`agent`): 배포마다 하나. 조직의 사람이 읽고, 그 배포와 조직 소유자가 쓴다.
+ * - DM 공간(`dm`): (사람, 배포)마다 하나. 그 사람과 그 배포만 읽고 쓴다. 조직 소유자도 보지 못한다.
+ *
+ * 명부: 주환은 소유자, 민지 · 서준은 구성원이다. 배포 카피는 마케팅 팀(공개)과 기밀 팀(비공개)의 팀원이고, 배포 그림은 어느 팀에도 들지 않았다.
+ */
+const at = "2026-11-06T00:00:00.000Z";
+
+const ID = { owner: "u-owner", minji: "u-minji", seojun: "u-seojun" } as const;
+
+const user = (userId: string): Actor => ({ type: "user", userId });
+const agent = (instanceId: string): Actor => ({ type: "instance", instanceId });
+
+const team = (id: string, members: ReadonlyArray<Actor>, visibility?: Team["visibility"]): Team => ({
+    id,
+    tenantId: "t",
+    name: id,
+    createdAt: at,
+    members: members.map((member) => ({ ...member, joinedAt: at })),
+    ...(visibility === undefined ? {} : { visibility }),
+});
+
+const roster: Roster = {
+    members: [{ userId: ID.owner, role: "owner" }, { userId: ID.minji, role: "member" }, { userId: ID.seojun, role: "member" }],
+    instanceIds: ["카피", "그림"],
+    teams: [
+        team("marketing", [user(ID.minji), user(ID.seojun), agent("카피")]),
+        team("secret", [user(ID.minji), agent("카피")], "private"),
+    ],
+    projects: [],
+};
+
+const copyHome: SpaceScope = { kind: "agent", instanceId: "카피" };
+const drawHome: SpaceScope = { kind: "agent", instanceId: "그림" };
+const minjiDm: SpaceScope = { kind: "dm", instanceId: "카피", userId: ID.minji };
+const marketing = { kind: "team", teamId: "marketing" } as const;
+const secret = { kind: "team", teamId: "secret" } as const;
+
+const dmMinji: Audience = { kind: "person", userId: ID.minji };
+const dmSeojun: Audience = { kind: "person", userId: ID.seojun };
+const inMarketing: Audience = { kind: "channel", channel: marketing };
+const inSecret: Audience = { kind: "channel", channel: secret };
+const nobody: Audience = { kind: "org" };
+
+describe("에이전트 공간은 조직의 사람이 읽고 그 배포와 소유자가 쓴다", () =>
+{
+    it("조직의 사람은 누구나 에이전트 공간을 읽는다. 쓰는 것은 그 배포와 조직 소유자뿐이다", () =>
+    {
+        for (const id of Object.values(ID))
+        {
+            expect(canRead(roster, user(id), copyHome)).toBe(true);
+        }
+
+        expect(canWrite(roster, agent("카피"), copyHome)).toBe(true);
+        expect(canWrite(roster, user(ID.owner), copyHome)).toBe(true);
+        expect(canWrite(roster, user(ID.minji), copyHome)).toBe(false);
+    });
+
+    it("다른 배포는 그 에이전트 공간을 읽지도 쓰지도 못한다. 배포끼리 기억이 섞이지 않는다", () =>
+    {
+        expect(canRead(roster, agent("그림"), copyHome)).toBe(false);
+        expect(canWrite(roster, agent("그림"), copyHome)).toBe(false);
+        expect(canRead(roster, agent("카피"), drawHome)).toBe(false);
+    });
+
+    it("명부에 없는 배포의 에이전트 공간은 아무도 읽지 못한다", () =>
+    {
+        const gone: SpaceScope = { kind: "agent", instanceId: "떠난배포" };
+
+        expect(canRead(roster, user(ID.owner), gone)).toBe(false);
+        expect(canRead(roster, agent("떠난배포"), gone)).toBe(false);
+    });
+
+});
+
+describe("DM 공간은 그 사람과 그 배포만 읽고 쓴다", () =>
+{
+    it("DM 을 연 사람과 그 배포가 읽고 쓴다", () =>
+    {
+        expect(canRead(roster, user(ID.minji), minjiDm)).toBe(true);
+        expect(canWrite(roster, user(ID.minji), minjiDm)).toBe(true);
+        expect(canRead(roster, agent("카피"), minjiDm)).toBe(true);
+        expect(canWrite(roster, agent("카피"), minjiDm)).toBe(true);
+    });
+
+    it("조직 소유자도, 다른 사람도, 다른 배포도 남의 DM 공간을 보지 못한다", () =>
+    {
+        for (const actor of [user(ID.owner), user(ID.seojun), agent("그림")])
+        {
+            expect(canRead(roster, actor, minjiDm)).toBe(false);
+            expect(canWrite(roster, actor, minjiDm)).toBe(false);
+        }
+    });
+
+    it("조직에서 빠진 사람의 DM 공간은 그 배포도 읽지 못한다", () =>
+    {
+        const left: Roster = { ...roster, members: roster.members.filter((member) => member.userId !== ID.minji) };
+
+        expect(canRead(left, agent("카피"), minjiDm)).toBe(false);
+        expect(canRead(left, user(ID.minji), minjiDm)).toBe(false);
+    });
+
+    it("에이전트 공간과 DM 공간은 읽을 수 있는 공간의 목록(드라이브 도구 · 공유의 대상)에 서지 않는다. 메모리 도구와 배포 화면이 그 공간을 가리켜 연다", () =>
+    {
+        for (const actor of [user(ID.minji), user(ID.owner), agent("카피")])
+        {
+            expect(readableSpaces(roster, actor).some(({ scope }) => scope.kind === "agent" || scope.kind === "dm")).toBe(false);
+        }
+    });
+
+    it("공유받은 파일의 판정도 DM 공간을 그 사람과 배포에게만 연다", () =>
+    {
+        const file = { owner: minjiDm, shares: [] };
+
+        expect(canReadFile(roster, user(ID.minji), file)).toBe(true);
+        expect(canReadFile(roster, user(ID.owner), file)).toBe(false);
+    });
+});
+
+describe("청중과 에이전트 · DM 공간", () =>
+{
+    it("에이전트 공간은 조직의 누구나 보므로 어느 대화의 청중도 함께 본다. 그 배포는 어느 대화에서든 제 공간을 읽는다", () =>
+    {
+        for (const audience of [dmMinji, inMarketing, inSecret, nobody])
+        {
+            expect(audienceSeesSpace(audience, copyHome, roster)).toBe(true);
+            expect(agentReadsSpace(roster, "카피", audience, copyHome)).toBe(true);
+        }
+    });
+
+    it("DM 공간은 그 사람의 DM 에서만 꺼낸다. 다른 사람의 DM 과 채널의 대화에서는 꺼내지 않는다", () =>
+    {
+        expect(agentReadsSpace(roster, "카피", dmMinji, minjiDm)).toBe(true);
+
+        for (const audience of [dmSeojun, inMarketing, inSecret, nobody])
+        {
+            expect(agentReadsSpace(roster, "카피", audience, minjiDm)).toBe(false);
+        }
+    });
+
+    it("에이전트 공간에 쓰는 것은 조직의 누구나 보는 대화에서만 덮인다. 비공개 채널은 거절하고, DM 은 그 사람에게 묻는다", () =>
+    {
+        expect(audienceCoversSpace(inMarketing, copyHome, roster)).toBe(true);
+        expect(audienceCoversSpace(nobody, copyHome, roster)).toBe(true);
+        expect(spaceWriteVerdict(inSecret, copyHome, roster)).toBe("wider");
+        expect(spaceWriteVerdict(dmMinji, copyHome, roster)).toBe("ask");
+        expect(spaceWriteVerdict(dmSeojun, copyHome, roster)).toBe("ask");
+    });
+
+    it("DM 공간에는 그 DM 에서 묻지 않고 쓴다. 다른 사람의 DM 에서는 거절한다", () =>
+    {
+        expect(spaceWriteVerdict(dmMinji, minjiDm, roster)).toBe("covered");
+        expect(spaceWriteVerdict(dmSeojun, minjiDm, roster)).toBe("wider");
+    });
+});

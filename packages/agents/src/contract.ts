@@ -13,6 +13,7 @@ import { appSubscriptionContract } from "./contract-app-subscriptions";
 import { channelContract } from "./contract-channels";
 import { deploymentContract } from "./contract-deployments";
 import { driveContract } from "./contract-drive";
+import { memorySpaceContract } from "./contract-memory-spaces";
 import { driveShareContract } from "./contract-drive-shares";
 import { environmentContract } from "./contract-environments";
 import { coordinatorIn } from "./contract-fixtures";
@@ -261,6 +262,7 @@ export const storeContract = (name: string, make: () => Promise<Store>): void =>
 
         teamContract(ready, A, B);
         driveContract(ready, A, B);
+        memorySpaceContract(ready, A, B);
         driveShareContract(ready, A, B);
         deploymentContract(ready, A, B);
         appSubscriptionContract(ready, A, B);

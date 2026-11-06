@@ -92,7 +92,21 @@ export const paths = {
     drive: (): string => "/drive",
     /** 조직 드라이브의 공간 하나 */
     driveSpace: (space: SpaceScope): string =>
-        space.kind === "org" ? "/drive" : space.kind === "team" ? `/drive/teams/${enc(space.teamId)}` : `/drive/projects/${enc(space.projectId)}`,
+    {
+        switch (space.kind)
+        {
+            case "org":
+                return "/drive";
+            case "team":
+                return `/drive/teams/${enc(space.teamId)}`;
+            case "project":
+                return `/drive/projects/${enc(space.projectId)}`;
+            case "agent":
+                return `/drive/agents/${enc(space.instanceId)}`;
+            case "dm":
+                return `/drive/agents/${enc(space.instanceId)}/dm`;
+        }
+    },
     /** 배포로 연 세션 모두 */
     agentSessions: (): string => "/agents/sessions",
     /** 모든 에이전트의 배포 */
