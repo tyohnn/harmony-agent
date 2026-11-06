@@ -109,6 +109,12 @@ export const memoryDrive = (state: LedgerState, save: () => void): DriveLedger =
             if (change.blob === null || body === null)
             {
                 delete files[change.path];
+
+                // ⚠ 지운 파일의 공유도 거둔다. 같은 경로에 다시 쓰면 번호가 같아서, 남겨 두면 공유가 저절로 되살아난다
+                for (const share of Object.values(state.driveShares).filter((row) => row.fileId === fileId))
+                {
+                    delete state.driveShares[share.id];
+                }
             }
             else
             {

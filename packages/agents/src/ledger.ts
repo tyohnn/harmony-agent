@@ -6,6 +6,7 @@ import type { Computer } from "./computer";
 import type { Agent, AgentVersion } from "./definition";
 import type { DeploymentRun } from "./deployment";
 import type { DriveFile, DriveSpace, FileVersion } from "./drive";
+import type { FileShare } from "./drive-share";
 import type { Environment } from "./environment";
 import type { LocalAccount } from "./identity";
 import type { Notification } from "./inbox";
@@ -32,6 +33,9 @@ export type StoredMemory = Omit<Memory, "scope"> & { readonly scope?: string };
 
 export type StoredMemoryVersion = Omit<MemoryVersion, "scope"> & { readonly scope?: string };
 
+/** 장부에 둔 공유 한 줄. 경로와 두 공간의 범위는 읽을 때 지금 파일과 공간에서 채운다 */
+export type StoredDriveShare = Omit<FileShare, "owner" | "path" | "target"> & { readonly tenantId: string };
+
 export interface LedgerState
 {
     tenants: Record<string, Tenant>;
@@ -56,6 +60,8 @@ export interface LedgerState
     driveFiles: Record<string, Record<string, DriveFile>>;
     /** 공간마다 쌓인 판 */
     driveLog: Record<string, Array<FileVersion>>;
+    /** 번호마다 드라이브 파일의 공유. 지운 파일의 공유는 함께 지운다 */
+    driveShares: Record<string, StoredDriveShare>;
     /** 배포의 실행 기록. 잡은 차례대로 쌓는다(8단계) */
     runs: Array<DeploymentRun>;
     /** 배포 번호마다 들어오는 웹훅의 비밀 */
@@ -120,6 +126,7 @@ export const emptyLedger = (): LedgerState => ({
     spaces: {},
     driveFiles: {},
     driveLog: {},
+    driveShares: {},
     runs: [],
     hookSecrets: {},
     templates: {},

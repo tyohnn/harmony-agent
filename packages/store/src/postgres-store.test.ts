@@ -197,4 +197,52 @@ describe.skipIf(url === undefined)("Postgres", () =>
         expect(republish).toMatch(/덧붙이기만 하는 표/);
         expect(forged).toMatch(/덧붙이기만 하는 표/);
     });
+
+    it("주인 공간의 팀을 지우면 그 팀이 공유한 파일의 공유도 함께 지워지고, 공유받은 프로젝트를 지우면 그 공유가 지워진다", async () =>
+    {
+        const store = await fresh();
+        const tenantId = "00000000-0000-4000-8000-0000000000e2";
+        const person = "00000000-0000-4000-8000-0000000000e3";
+        const now = "2026-11-06T00:00:00.000Z";
+
+        await store.ensureTenant({ id: tenantId, name: "가" });
+        await store.ensureMember(tenantId, { userId: person, role: "member", name: "서준" });
+
+        const design = await store.createTeam(tenantId, { id: crypto.randomUUID(), name: "디자인", createdAt: now });
+        const planning = await store.createTeam(tenantId, { id: crypto.randomUUID(), name: "기획", createdAt: now });
+        const project = await store.createProject(tenantId, { id: crypto.randomUUID(), name: "캠페인", createdAt: now, pinned: false });
+        const space = async (scope: Parameters<typeof store.ensureSpace>[1]["scope"]): Promise<string> => (await store.ensureSpace(tenantId, { id: crypto.randomUUID(), scope, createdAt: now }))?.id ?? "";
+        const owner = await space({ kind: "team", teamId: design.id });
+        const kept = await space({ kind: "team", teamId: planning.id });
+        const target = await space({ kind: "project", projectId: project?.id ?? "" });
+        const write = async (spaceId: string, path: string): Promise<string> =>
+        {
+            const written = await store.writeDriveFile(tenantId, spaceId, { id: crypto.randomUUID(), fileId: crypto.randomUUID(), path, blob: { key: `drive/${tenantId}/${spaceId}/f/${crypto.randomUUID()}`, size: 3, sha256: "b".repeat(64), mediaType: "text/markdown" }, author: { type: "user_actor", userId: person }, now });
+
+            return typeof written === "object" ? written.fileId : "";
+        };
+        const shared = await write(owner, "D.md");
+        const plan = await write(kept, "계획.md");
+
+        await store.shareDriveFile(tenantId, { id: crypto.randomUUID(), spaceId: owner, fileId: shared, targetSpaceId: target, access: "view", sharedBy: person, now });
+        await store.shareDriveFile(tenantId, { id: crypto.randomUUID(), spaceId: kept, fileId: plan, targetSpaceId: target, access: "edit", sharedBy: person, now });
+
+        const client = new pg.Client({ connectionString: url });
+        const count = async (): Promise<number> => (await client.query<{ n: number }>("select count(*)::integer as n from os.drive_share where tenant_id = $1", [tenantId])).rows[0]?.n ?? -1;
+
+        await client.connect();
+        await client.query("delete from os.team where id = $1", [design.id]);
+
+        const afterOwner = await count();
+
+        await client.query("delete from os.project where id = $1", [project?.id]);
+
+        const afterTarget = await count();
+
+        await client.end();
+
+        expect(afterOwner).toBe(1);
+        expect(afterTarget).toBe(0);
+        expect(await store.listFileShares(tenantId, plan)).toEqual([]);
+    });
 });

@@ -30,7 +30,7 @@ interface BodyRow
     media_type: string | null;
 }
 
-interface EntryRow
+export interface EntryRow
 {
     space_id: string;
     file_id: string;
@@ -70,7 +70,8 @@ const toBody = (row: BodyRow): DriveBody | null =>
 const blobValues = (blob: DriveBlob | null): readonly [string | null, number | null, string | null, string | null] =>
     blob === null ? [null, null, null, null] : [blob.key, blob.size, blob.sha256, blob.mediaType];
 
-const toScope = (row: SpaceRow): SpaceScope =>
+/** 공간의 칸 셋을 범위로. 공유의 질의(`postgres-drive-shares.ts`)도 함께 쓴다 */
+export const toScope = (row: Pick<SpaceRow, "kind" | "team_id" | "project_id">): SpaceScope =>
 {
     switch (row.kind)
     {
@@ -85,7 +86,7 @@ const toScope = (row: SpaceRow): SpaceScope =>
 
 const toSpace = (row: SpaceRow): DriveSpace => ({ id: row.id, tenantId: row.tenant_id, scope: toScope(row), createdAt: iso(row.created_at) });
 
-const toEntry = (row: EntryRow): DriveEntry =>
+export const toEntry = (row: EntryRow): DriveEntry =>
     ({ spaceId: row.space_id, fileId: row.file_id, path: row.path, version: row.version, size: row.size, mediaType: row.media_type ?? mediaTypeOf(row.path), author: row.author, updatedAt: iso(row.updated_at) });
 
 const toVersion = (row: VersionRow): FileVersion =>

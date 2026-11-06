@@ -10,6 +10,7 @@ import { postgresAppSubscriptions } from "./postgres-app-subscriptions";
 import { postgresChannels } from "./postgres-channels";
 import { database, iso } from "./postgres-db";
 import { postgresDrive } from "./postgres-drive";
+import { postgresDriveShares } from "./postgres-drive-shares";
 import { postgresEnvironments } from "./postgres-environments";
 import { postgresIdentity } from "./postgres-identity";
 import { postgresMembership } from "./postgres-membership";
@@ -218,6 +219,7 @@ export const postgresStore = (connectionString: string): PostgresStore =>
         ...postgresProjects(db),
         ...postgresTeams(db),
         ...postgresDrive(db),
+        ...postgresDriveShares(db),
         ...postgresTemplates(db),
         ...postgresChannels(db),
 
