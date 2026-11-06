@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 
 import { AuthScreen, PasswordSignIn } from "@os-playground/blocks/auth-screen";
+import { personName } from "@os-playground/session";
 import { Alert, AlertTitle } from "@os-playground/ui/components/alert";
 import { Button } from "@os-playground/ui/components/button";
 
@@ -15,7 +16,7 @@ import { safeNext } from "@/lib/paths";
  * 로그인. 블록의 틀(`AuthScreen`)과 이메일 · 비밀번호 칸(`PasswordSignIn`)을 쓰고, 보내기는 창구(`/api/auth/login`)가 받는다.
  *
  * ⚠ 들어가면 문서를 통째로 다시 읽어 돌아갈 곳(`next`)으로 간다. 앞 사람의 화면 상태가 남지 않게 한다.
- * ⚠ 로컬 어댑터일 때만 시드 계정마다 「…로 들어가기」 단추가 선다. 로컬 어댑터는 배포한 창에서 켜지지 않는다.
+ * ⚠ 로컬 어댑터일 때만 시드 계정마다 「{이름} 님으로 들어가기」 단추가 선다(사람은 「{이름} 님」으로 부른다). 로컬 어댑터는 배포한 창에서 켜지지 않는다.
  */
 const BRAND = { strong: "OS", rest: "개발자 콘솔" };
 
@@ -61,7 +62,7 @@ export function LoginScreen()
                     <div role="group" aria-label="바로 들어가기" className="mt-6 flex flex-col gap-2">
                         {info.seeds.map((seed) => (
                             <Button key={seed.email} type="button" variant="outline" onClick={() => void enter(seed.email, info.seedPassword ?? "")}>
-                                {withRo(seed.name)} 들어가기
+                                {withRo(personName(seed.name))} 들어가기
                             </Button>
                         ))}
                     </div>
