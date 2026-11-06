@@ -10,6 +10,7 @@ import { ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { appConnection } from "./app-auth/connect";
+import { appLogos } from "./app-logos";
 import { bearerFor } from "./app-auth/credentials";
 import { getApp, installApp, uninstallApp } from "./apps";
 import { kernelEnv, kernelFor, LOCAL_TENANT, type KernelConfig } from "./config";
@@ -253,6 +254,30 @@ describe("커넥터를 조직에 설치하기", () =>
         expect((await getApp("supabase", config))?.server.url).toBe("https://mcp.supabase.com/mcp?project_ref=abc123");
         expect((await config.store.getAppInstallation(config.tenantId, "supabase"))?.source).toEqual({ kind: "connector", connectorId: "conn_supabase", values: { project_ref: "abc123" } });
         await uninstallApp("supabase", config);
+    });
+
+    it("카탈로그 커넥터로 설치한 앱은 그 커넥터의 로고를 싣고, 사설 앱과 로고 없는 개발자 커넥터의 앱은 싣지 않는다", async () =>
+    {
+        const config = await withProfile(person("나"));
+        const slug = `x-${tag()}`;
+        const own = `y-${tag()}`;
+
+        await ensureCatalog(config);
+        await installConnector("linear", {}, config);
+        await registerConnector({ url: `${base}/mcp?x=${own}`, name: "카드", slug: own }, config);
+        await installConnector(own, {}, config);
+        await installApp({ id: slug, name: "사설", server: { url: "http://127.0.0.1:1/mcp" }, permissions: [] }, config);
+
+        const logos = await appLogos(config);
+
+        expect(logos["linear"]).toBe("/connector-logos/linear.svg");
+        expect(logos[own]).toBeUndefined();
+        expect(logos[slug]).toBeUndefined();
+
+        for (const id of ["linear", own, slug])
+        {
+            await uninstallApp(id, config);
+        }
     });
 });
 
