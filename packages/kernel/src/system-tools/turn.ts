@@ -1,11 +1,10 @@
-import type { McpSdkServerConfigWithInstance } from "@anthropic-ai/claude-agent-sdk";
 import { isCoordinator } from "@os-playground/agents";
 
 import type { KernelConfig } from "../config";
 import type { ToolCalled } from "../replay";
 import { SYSTEM_TOOLS } from "./index";
 import { autoAllowed, OS_SERVER, sdkToolName, toolsFor, type ApprovedCalls, type SystemTool } from "./registry";
-import { osServer } from "./sdk";
+import { openSystemTurn, type OpenedSystemTurn } from "./remote";
 
 /**
  * 실물 차례 하나에 붙일 시스템 도구. `turns.ts` 가 차례마다 부르고 `real.ts` 가 SDK 의 `mcpServers` · `allowedTools` 에 싣는다.
@@ -13,16 +12,27 @@ import { osServer } from "./sdk";
  * ⚠ **배포가 연 세션(인스턴스 세션)에만 붙인다.** 배포 없이 연 세션은 드라이브의 어느 공간도 읽지 못하므로 도구를 보여 주지 않는다.
  * ⚠ **묻지 않는 도구는 읽기만 하는 것뿐이다.** 쓰는 도구(`drive.write`)는 세션의 권한 방식을 따른다. 「자동」이면 클로드 코드의
  *    분류기가, 「승인 요청」이면 사람이 정한다.
- * ⚠ 서버는 차례마다 새로 세운다. 처리기가 그 세션의 자격을 들고, 팀장 · 프로젝트의 코디네이터가 바뀌면 다음 차례부터 코디네이터의 도구가 바뀐다.
+ * ⚠ **서버는 커널의 HTTP MCP 창구다(실행 구조 C-2, `remote.ts` · `mcp.ts`).** 차례마다 그 차례를 장부에 적고 짧게 사는 열쇠를 머리에 싣는다.
+ *    처리기는 그 세션의 자격을 들고, 팀장 · 프로젝트의 코디네이터가 바뀌면 다음 차례부터 코디네이터의 도구가 바뀐다. 차례가 끝나면 부르는 쪽이
+ *    `release` 로 지워 그 열쇠가 더는 듣지 않게 한다.
  * ⚠ 스레드를 끝내는 도구(`thread.done`, 10c-5)는 채널 스레드의 세션에만 준다. 코디네이터의 채널 세션 · 사람이 연 세션에는 서지 않는다.
  * ⚠ 재생 차례에는 서버를 세우지 않는다. `replays` 를 켠 도구만 녹취의 호출로 처리기를 다시 부른다(`replayedTools`).
  */
 export interface SystemTurn
 {
-    readonly servers: Readonly<Record<string, McpSdkServerConfigWithInstance>>;
+    readonly servers: Readonly<Record<string, OpenedSystemTurn["server"]>>;
     readonly allowedTools: ReadonlyArray<string>;
     /** 모델이 보는 도구의 이름 */
     readonly tools: ReadonlyArray<string>;
+    /** 실행기의 환경에 더할 것(그 차례의 열쇠) */
+    readonly env: OpenedSystemTurn["env"];
+    /** 훅으로 알린 호출을 적고 지운다. 창구는 적어 둔 호출만 처리한다(`remote.ts`) */
+    readonly expect: OpenedSystemTurn["expect"];
+    readonly hold: OpenedSystemTurn["hold"];
+    readonly clear: OpenedSystemTurn["clear"];
+    readonly settle: OpenedSystemTurn["settle"];
+    /** 차례를 창구의 장부에서 지운다. 차례가 끝나면 부른다 */
+    readonly release: () => void;
 }
 
 /** 그 배포의 세션에 줄 도구. 코디네이터만 쓰는 도구는 팀장 · 프로젝트의 코디네이터에게만, 스레드의 도구는 채널 스레드의 세션에만 준다 */
@@ -46,13 +56,24 @@ export const systemTurn = async (sessionId: string, instanceId: string | undefin
 
     const granted = await grantedTools(instanceId, sessionId, config, tools);
 
-    return granted.length === 0
-        ? undefined
-        : {
-            servers: { [OS_SERVER]: osServer(granted, { sessionId, instanceId }, config, approvals) },
-            allowedTools: autoAllowed(granted),
-            tools: granted.map((tool) => sdkToolName(tool.name)),
-        };
+    if (granted.length === 0)
+    {
+        return undefined;
+    }
+
+    const opened = openSystemTurn({ caller: { sessionId, instanceId }, tools: granted, config, ...(approvals === undefined ? {} : { approvals }) });
+
+    return {
+        servers: { [OS_SERVER]: opened.server },
+        allowedTools: autoAllowed(granted),
+        tools: granted.map((tool) => sdkToolName(tool.name)),
+        env: opened.env,
+        expect: opened.expect,
+        hold: opened.hold,
+        clear: opened.clear,
+        settle: opened.settle,
+        release: opened.release,
+    };
 };
 
 /**
