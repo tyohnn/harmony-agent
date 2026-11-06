@@ -176,7 +176,7 @@ export const postgresDrive = ({ rows, transaction }: Database): DriveLedger =>
                  where ($4::uuid is null or exists (select 1 from os.team where tenant_id = $2 and id = $4))
                    and ($5::uuid is null or exists (select 1 from os.project where tenant_id = $2 and id = $5))
                    and ($6::uuid is null or exists (select 1 from os.instance where tenant_id = $2 and id = $6))
-                   and ($7::uuid is null or exists (select 1 from os.member where tenant_id = $2 and user_id = $7))
+                   and ($7::uuid is null or exists (select 1 from os.member where tenant_id = $2 and user_id = $7 and removed_at is null))
                  on conflict do nothing`,
                 [space.id, tenantId, kind, teamId, projectId, instanceId, userId, space.createdAt],
             );
