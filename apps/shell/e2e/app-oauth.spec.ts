@@ -50,7 +50,7 @@ const connectFromWidget = async (page: Page, label: "연결하기" | "다시 연
 
 test.describe("앱 연결", () =>
 {
-    test("OAuth 로 지켜지는 본보기 앱을 「내 연결」에서 시험용 인가 서버로 연결하면 녹취의 화면이 서고 화면의 도구가 토큰으로 불리며, 철회되면 다시 연결하고, 조직 전체와 비공개 팀의 연결은 따로이며, 연결을 끊으면 다시 막힌다", async ({ page, request }) =>
+    test("OAuth 로 지켜지는 본보기 앱을 「내 연결」에서 시험용 인가 서버로 연결하면 녹취의 화면이 서고 화면의 도구가 토큰으로 불리며, 철회되면 다시 연결하고, 조직 전체와 비공개 팀의 연결은 따로이고 비공개 프로젝트는 채널 메뉴에서 연결하며, 연결을 끊으면 다시 막힌다", async ({ page, request }) =>
     {
         expect((await request.post("/api/apps", { data: SECURE })).status()).toBe(201);
         await request.delete("/api/apps/sample-todo/oauth");
@@ -105,6 +105,25 @@ test.describe("앱 연결", () =>
             await expect(page.getByText("이 연결로 가져온 내용은 채널의 구성원 모두가 봐요.")).toBeVisible();
             await expect(page.getByRole("list", { name: "앱 연결" }).locator('[data-app="sample-todo"]')).toContainText("연결 안 됨");
             await page.screenshot({ path: test.info().outputPath("apps-oauth-team.png") });
+
+            // 비공개 프로젝트 채널의 ⋮ 메뉴 「연결」에서 그 채널의 연결을 맺으면 인가 서버에 다녀와 창이 다시 열리고 연결됨이 선다
+            const project = await (await request.post("/api/projects", { data: { name: `사건 ${Date.now()}`, visibility: "private" } })).json() as { readonly id: string };
+            const projectRow = page.getByRole("dialog", { name: "연결" }).getByRole("list", { name: "앱 연결" }).locator('[data-app="sample-todo"]');
+
+            await page.goto(`/projects/${project.id}`);
+            await page.getByRole("button", { name: "채널 메뉴" }).click();
+            await page.getByRole("menuitem", { name: "연결" }).click();
+            await expect(page).toHaveURL(new RegExp(`/projects/${project.id}\\?connections=1$`));
+            await expect(page.getByRole("dialog", { name: "연결" })).toContainText("이 연결로 가져온 내용은 채널의 구성원 모두가 봐요.");
+            await expect(projectRow).toContainText("연결 안 됨");
+            await projectRow.getByRole("button", { name: "할 일 카드 연결하기", exact: true }).click();
+            await expect(page.getByRole("heading", { name: "할 일 카드에 연결할까요?" })).toBeVisible();
+            await page.getByRole("button", { name: "허용" }).click();
+            await expect(page).toHaveURL(new RegExp(`/projects/${project.id}\\?connections=1&app-connect=sample-todo%3Aconnected$`));
+            await expect(projectRow).toContainText("연결됨");
+            await page.screenshot({ path: test.info().outputPath("apps-oauth-project.png") });
+            await projectRow.getByRole("button", { name: "할 일 카드 연결 끊기" }).click();
+            await expect(projectRow).toContainText("연결 안 됨");
 
             // 「내 연결」에서 연결을 끊으면 인가 서버에 철회를 알리고, 세션의 화면은 다시 막힌다
             const revokedBefore = (await stats(request)).revoked;
