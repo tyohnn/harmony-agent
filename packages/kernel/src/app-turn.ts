@@ -1,6 +1,7 @@
 import type { McpHttpServerConfig } from "@anthropic-ai/claude-agent-sdk";
 import { appToolName, connectionNote, fileParamsOf, modelVisible, resultChallenge, securitySchemesOf, templateOf, toolAccess, widgetDescriptionOf, type AppManifest, type BearerChallenge, type ToolConnection, type WidgetTemplate } from "@os-playground/apps";
 import type { AppContext, Attachment, SessionEvent } from "@os-playground/session";
+import { Option, Schema } from "effect";
 
 import { settleChallenge, toolConnection } from "./app-auth/challenge";
 import { bearerFor } from "./app-auth/credentials";
@@ -75,18 +76,11 @@ interface Template
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 
+const decodeObject = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Record(Schema.String, Schema.Unknown)));
+
 const jsonObject = (text: string): Record<string, unknown> | undefined =>
 {
-    try
-    {
-        const parsed: unknown = JSON.parse(text);
-
-        return isRecord(parsed) ? parsed : undefined;
-    }
-    catch
-    {
-        return undefined;
-    }
+    return Option.getOrUndefined(decodeObject(text));
 };
 
 const textBlocks = (text: string): ReadonlyArray<unknown> => [{ type: "text", text }];

@@ -1,5 +1,7 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 
+import { Option, Schema } from "effect";
+
 /**
  * 서버의 비밀로 서명하고 확인하는 한 자리. 앱의 열쇠(`grants.ts`) · 화면 샌드박스의 주소(`widget-sandbox.ts`) · 파일 내려받기 주소
  * (`app-files.ts`) · 로컬 로그인의 쿠키(`auth/local.ts`)가 함께 쓴다.
@@ -53,7 +55,7 @@ export const sealClaims = (secret: Buffer, claims: Readonly<Record<string, unkno
     return `${body}.${signature(secret, body)}`;
 };
 
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
+const decodeClaims = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Record(Schema.String, Schema.Unknown)));
 
 /** 서명이 맞는 토큰의 값. 꼴이 틀리거나 서명이 맞지 않으면 `undefined` 다. 끝나는 때는 읽는 쪽이 본다 */
 export const openClaims = (secret: Buffer, token: string): Record<string, unknown> | undefined =>
@@ -65,14 +67,5 @@ export const openClaims = (secret: Buffer, token: string): Record<string, unknow
         return undefined;
     }
 
-    try
-    {
-        const claims: unknown = JSON.parse(Buffer.from(body, "base64url").toString("utf8"));
-
-        return isRecord(claims) ? claims : undefined;
-    }
-    catch
-    {
-        return undefined;
-    }
+    return Option.getOrUndefined(decodeClaims(Buffer.from(body, "base64url").toString("utf8")));
 };

@@ -1,5 +1,6 @@
 import { clipTokens, digestLine, NOTE_REPLY_LIMIT, noteEnding, threadHref, threadTitle, type ChannelMessage, type ThreadClosure, type WrittenFile } from "@os-playground/agents";
 import type { SessionEvent } from "@os-playground/session";
+import { Option, Schema } from "effect";
 
 import { channelInfo, channelRhythm, threadLines, threadOfSession, timelineOf, type ChannelInfo, type Timeline } from "./channel-context";
 import { channelStanding } from "./channel-access";
@@ -35,16 +36,11 @@ export interface ThreadRecord
 
 type Timed = Timeline["events"][number];
 
+const decodeJson = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown));
+
 const parsed = (text: string): unknown =>
 {
-    try
-    {
-        return JSON.parse(text);
-    }
-    catch
-    {
-        return undefined;
-    }
+    return Option.getOrUndefined(decodeJson(text));
 };
 
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> => typeof value === "object" && value !== null && !Array.isArray(value);
