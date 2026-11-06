@@ -41,6 +41,13 @@ describe("미디어 형식", () =>
         expect(mediaTypeOf("data.bin", "application/octet-stream")).toBe("application/octet-stream");
     });
 
+    it("링크 파일(.link)의 형식은 링크의 형식 하나이고 글로 넘긴다", () =>
+    {
+        expect(mediaTypeOf("자료/분기 계획.link")).toBe("application/vnd.os-playground.link+json");
+        expect(mediaTypeOf("자료/분기 계획.link", "application/octet-stream")).toBe("application/vnd.os-playground.link+json");
+        expect(isTextMedia("application/vnd.os-playground.link+json")).toBe(true);
+    });
+
     it("글로 넘길 수 있는 형식은 text/* 와 JSON · YAML · XML 계열이고, SVG 와 그림 · PDF 는 아니다", () =>
     {
         expect(["text/markdown", "text/csv", "application/json", "application/ld+json", "application/yaml"].every(isTextMedia)).toBe(true);

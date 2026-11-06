@@ -9,6 +9,8 @@
  * ⚠ 이 파일은 순수하다. 해시는 커널이 셈해 넘긴다.
  */
 
+import { LINK_EXTENSION, LINK_MEDIA_TYPE } from "@os-playground/apps";
+
 /** 바이트의 자리. 장부가 판마다 드는 것이다 */
 export interface DriveBlob
 {
@@ -111,6 +113,8 @@ const BY_EXTENSION: Readonly<Record<string, string>> = {
     docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    // ⚠ 드라이브의 링크(2026-11-06). 형식은 `@os-playground/apps` 의 `link.ts` 가 정한다
+    [LINK_EXTENSION]: LINK_MEDIA_TYPE,
 };
 
 /** 경로의 확장자로 고른 미디어 형식. 모르는 확장자는 `fallback`(글로 쓴 파일은 `text/plain`, 올린 파일은 `application/octet-stream`)이다 */
