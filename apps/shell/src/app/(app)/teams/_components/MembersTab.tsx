@@ -109,7 +109,7 @@ export function MembersTab({ detail, onChanged }: { readonly detail: TeamDetail;
                                             {member.type === "instance"
                                                 ? <Button variant="ghost" size="sm" onClick={() => run(setLead(teamId, lead ? null : member.instanceId))}>{lead ? "팀 코디네이터에서 빼기" : "팀 코디네이터로 정하기"}</Button>
                                                 : null}
-                                            {detail.team.everyone && member.type === "user"
+                                            {!member.removable
                                                 ? null
                                                 : <Button variant="ghost" size="sm" onClick={() => run(removeMember(teamId, actorOfMember(member)))}>팀에서 빼기</Button>}
                                         </div>

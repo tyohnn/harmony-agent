@@ -47,7 +47,8 @@ describe("팀", () =>
 
         const removal = await removeTeamMember(teamId, lead, config);
 
-        expect(removal.kind === "removed" ? removal.team.leadInstanceId : "not removed").toBeUndefined();
+        expect(removal).toMatchObject({ kind: "removed" });
+        expect(removal.kind === "removed" ? removal.team : undefined).not.toHaveProperty("leadInstanceId");
         expect((await listTeams(config)).find((row) => row.id === teamId)?.members.map((member) => member.type)).toEqual(["user"]);
     });
 
