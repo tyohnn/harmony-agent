@@ -255,9 +255,9 @@ describe("세션 화면 상태", () =>
 
     it("인스턴스가 메모리에 적으면 대화에 무엇을 적었는지 알림이 선다", () =>
     {
-        const view = fold([started, said, { kind: "memory.written", paths: ["notes/user.md", "todo.md"] }]);
+        const view = fold([started, said, { kind: "memory.written", paths: ["MEMORY.md", "notes/user.md", "memory/todo.md"] }]);
 
-        expect(view.turns.at(-1)).toEqual({ kind: "notice", id: "memory:1", text: "메모리에 적었어요 · notes/user.md, todo.md" });
+        expect(view.turns.at(-1)).toEqual({ kind: "notice", id: "memory:1", text: "메모리에 적었어요 · 핵심 메모리, notes/user, todo" });
     });
 
     it("채널 스레드의 차례에 커널이 브리핑을 붙이면 사람의 말 뒤에 알림이 서고, 사람의 말은 그대로다", () =>
