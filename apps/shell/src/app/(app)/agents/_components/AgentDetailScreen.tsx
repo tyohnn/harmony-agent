@@ -49,7 +49,7 @@ export function AgentDetailScreen({ params }: { readonly params: Promise<{ id: s
 
     if (detail === undefined)
     {
-        return <EmptyState className="h-full" title="에이전트가 없어요" description="지워졌거나 다른 테넌트의 에이전트예요." action={<Button render={<Link href={paths.agents()} />}>에이전트 목록</Button>} />;
+        return <EmptyState className="h-full" title="에이전트가 없어요" description="지워졌거나 다른 테넌트의 에이전트예요." action={<Button nativeButton={false} render={<Link href={paths.agents()} />}>에이전트 목록</Button>} />;
     }
 
     const { agent } = detail;

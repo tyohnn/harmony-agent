@@ -108,7 +108,7 @@ export function TemplateDetailScreen({ params }: { readonly params: Promise<{ id
 
     if (detail === undefined)
     {
-        return <EmptyState className="h-full" title="템플릿이 없어요" description="지워졌거나 다른 조직의 템플릿이에요." action={<Button render={<Link href={paths.templates()} />}>템플릿 목록</Button>} />;
+        return <EmptyState className="h-full" title="템플릿이 없어요" description="지워졌거나 다른 조직의 템플릿이에요." action={<Button nativeButton={false} render={<Link href={paths.templates()} />}>템플릿 목록</Button>} />;
     }
 
     if (detail === null || draft === null)
@@ -192,7 +192,7 @@ export function TemplateDetailScreen({ params }: { readonly params: Promise<{ id
             updated={since(record.updatedAt, now)}
             actions={
                 <>
-                    <Button render={<Link href={paths.injectTemplate(id)} />}><Download data-icon="inline-start" aria-hidden />넣기</Button>
+                    <Button nativeButton={false} render={<Link href={paths.injectTemplate(id)} />}><Download data-icon="inline-start" aria-hidden />넣기</Button>
                     <DropdownMenu>
                         <DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label="더 보기" />}><MoreHorizontal aria-hidden /></DropdownMenuTrigger>
                         <DropdownMenuContent align="end">

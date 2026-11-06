@@ -194,7 +194,7 @@ export function DeployForm({ params }: { readonly params: Promise<{ id: string }
 
                     {error === null ? null : <p role="alert" className="pt-4 text-destructive">{error}</p>}
                     <div className="sticky bottom-0 flex justify-end gap-2 bg-background py-4">
-                        <Button type="button" variant="secondary" render={<Link href={paths.agent(id)} />}>취소</Button>
+                        <Button type="button" variant="secondary" nativeButton={false} render={<Link href={paths.agent(id)} />}>취소</Button>
                         <Button type="submit" disabled={!valid || busy}>배포 만들기</Button>
                     </div>
                 </div>

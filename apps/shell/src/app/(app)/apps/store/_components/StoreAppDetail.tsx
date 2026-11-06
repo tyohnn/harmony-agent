@@ -120,8 +120,8 @@ export function StoreAppDetail({ params }: { readonly params: Promise<{ slug: st
                     <section aria-label="연결" className="flex flex-col gap-3">
                         <AppConnection appId={row.listing.slug} appName={app.displayName} />
                         <div className="flex gap-2">
-                            <Button render={<Link href={paths.openApp(row.listing.slug)} />}>앱 열기</Button>
-                            <Button variant="ghost" render={<Link href={paths.apps()} />}>설치한 앱에서 보기</Button>
+                            <Button nativeButton={false} render={<Link href={paths.openApp(row.listing.slug)} />}>앱 열기</Button>
+                            <Button variant="ghost" nativeButton={false} render={<Link href={paths.apps()} />}>설치한 앱에서 보기</Button>
                         </div>
                     </section>
                 )
