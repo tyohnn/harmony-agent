@@ -23,9 +23,6 @@ export const SUMMARY_PATH = `${CHANNEL_DIR}/요약.md`;
 
 export const SETTINGS_PATH = `${CHANNEL_DIR}/설정.json`;
 
-/** 채널의 캔버스. 채널 화면의 「캔버스」 탭이 여는 문서 하나다 */
-export const CANVAS_PATH = "캔버스.md";
-
 /** `summary.update` 가 받는 요약의 상한(어림 토큰) */
 export const SUMMARY_TOKEN_LIMIT = 2_000;
 

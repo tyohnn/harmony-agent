@@ -13,25 +13,25 @@ import { storedOptions } from "@/components/session/useCapabilities";
 import { channelFeed, completeThread, joinChannel, postToChannel, replyInThread, type ChannelFeed, type ChannelKind } from "@/lib/channelApi";
 import { listSpace, type DriveEntry } from "@/lib/driveApi";
 
-import { CanvasTab } from "./CanvasTab";
 import { ChannelComposer } from "./ChannelComposer";
 import { ChannelFrame } from "./ChannelFrame";
 import { ChannelSessionLink } from "./ChannelSessionLink";
 import { JoinBar } from "./JoinBar";
 import { MessageList, type ChannelItem } from "./MessageList";
+import { SummaryTab } from "./SummaryTab";
 import { ThreadPane } from "./ThreadPane";
 
 /**
- * 채널 화면 하나(팀 채널 · 프로젝트 채널이 함께 쓴다). 머리와 탭(메시지 · 캔버스 · 파일 및 링크), 본문의 메시지와 입력칸, 오른쪽의 스레드 칸.
+ * 채널 화면 하나(팀 채널 · 프로젝트 채널이 함께 쓴다). 머리와 탭(메시지 · 요약 · 파일 및 링크), 본문의 메시지와 입력칸, 오른쪽의 스레드 칸.
  *
  * ⚠ **본문에 말을 남기면 받는 이는 서버가 고른다.** 부른 에이전트는 그 메시지 아래 스레드의 세션으로, 아무도 부르지 않으면 코디네이터(팀장 ·
  *    진행 담당)가 채널 세션으로 받는다(10c-5). 받는 이의 답은 본문이 아니라 그 메시지의 스레드에 선다.
  * ⚠ 2초마다 본문을 다시 읽는다. 스레드의 상태(반응 · 답글 수)와 그 채널 공간의 파일 카드가 따라온다.
  * ⚠ 본문에 남긴 말이 스레드를 열었으면 그 스레드 칸을 바로 연다. 주소에 `?thread=<메시지 번호>` 가 있으면 그 스레드 칸을 연 채로 연다
  *    (받은편지함의 「스레드 보기」, `paths.channel`). `useSearchParams` 를 읽으므로 이 화면은 `<Suspense>` 안에 선다.
- * ⚠ 「파일 및 링크」는 그 채널의 드라이브 공간(팀 공간 · 프로젝트 공간)이고 그 공간이 공유받은 파일도 함께 선다. 「캔버스」는 그 공간의 문서 하나다.
+ * ⚠ 「파일 및 링크」는 그 채널의 드라이브 공간(팀 공간 · 프로젝트 공간)이고 그 공간이 공유받은 파일도 함께 선다. 「요약」은 그 공간의 채널 요약(`.channel/요약.md`) 하나다.
  * ⚠ 채널 요약의 층(`.channel/` 의 요약 · 그날 일지)은 본문에 파일 카드로 세우지 않는다. 스레드가 끝날 때마다 판이 올라
- *    본문이 그 카드로 덮인다. 「파일 및 링크」와 캔버스 탭의 「요약」에서 본다.
+ *    본문이 그 카드로 덮인다. 「요약」 탭과 「파일 및 링크」에서 본다.
  * ⚠ 코디네이터의 채널 세션(10c-5, 채널마다 하나)이 서 있으면 머리에 그 세션으로 가는 「팀장」 · 「진행 담당」이 선다(`ChannelSessionLink`).
  * ⚠ **채널은 공개이거나 비공개다(12b).** 머리의 #/🔒 는 서버가 준 공개 여부를 따른다. 들어온 사람이 구성원이 아니면 본문과 스레드의 입력칸
  *    대신 「채널에 참여」 막대가 선다(`JoinBar`). 에이전트를 부르려면 구성원이어야 해서다.
@@ -160,7 +160,7 @@ export function ChannelScreen({ kind, id, starred, onStar, members, menu, intro,
                         </>
                     ),
                 },
-                { value: "canvas", label: "캔버스", icon: <FileText aria-hidden />, content: <CanvasTab space={space} /> },
+                { value: "summary", label: "요약", icon: <FileText aria-hidden />, content: <SummaryTab space={space} /> },
                 {
                     value: "files",
                     label: "파일 및 링크",
