@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import type { HookEvent, McpHttpServerConfig, SDKMessage } from "@anthropic-ai/claude-agent-sdk";
-import { effortOf, modelOf, modeOf, QUESTION_TOOL, questionsOf, SessionEvent, type AppContext, type Attachment, type TurnOptions } from "@os-playground/session";
+import { effortOf, modelOf, modeOf, QUESTION_TOOL, SessionEvent, type AppContext, type Attachment, type TurnOptions } from "@os-playground/session";
 import { Result, Schema } from "effect";
 
 import { appHookOutput, withAppContext, type AppTurn } from "./app-turn";
@@ -11,14 +11,15 @@ import type { KernelConfig } from "./config";
 import { mustAsk, type DefinitionOptions } from "./instances";
 import { createNormalizer } from "./normalize";
 import type { RunContext } from "./run";
+import { DENIED, questionAnswer } from "./question";
 import { runnerEnv } from "./runner/host";
 import { runnerHost, type RunnerHost, type RunnerLink } from "./runner/local";
 import type { TurnSpec } from "./runner/spec";
-import type { FromRunner, HookOutput, PermissionAnswer } from "./runner/wire";
+import type { DrivePull, DriveSaved, FromRunner, HookOutput, PermissionAnswer } from "./runner/wire";
 import { runningTasks } from "./running-tasks";
+import type { SeatDrive } from "./seat-drive";
 import type { WideningGate } from "./widening";
 
-const DENIED = "사용자가 이 도구를 쓰지 않기로 했어요.";
 
 /**
  * 차례가 끝날 때 문맥의 항목별 크기를 재는 훅이다. 잰 것은 결과(`session.finished`) 바로 뒤에 `context.usage` 로 낸다.
@@ -70,6 +71,8 @@ export interface RealTurn
     };
     /** DM 에서 더 넓은 자리에 쓰기의 허락 장부(`widening.ts`). 주면 그 쓰기를 권한 방식과 상관없이 사람에게 묻는다 */
     readonly widening?: WideningGate;
+    /** 배포의 세션이면 자리의 디스크에 맞춘 드라이브(실행 구조 C-3, `seat-drive.ts`). 실행기가 차례 앞에 받고 차례 끝에 올린다 */
+    readonly drive?: SeatDrive;
     /** 실행기의 자리(`runner/host.ts` 의 `seatKey`). 배포가 있으면 `<배포>/<자리>`, 없으면 `session/<세션>` 이다. 주지 않으면(테스트) `session` 이다 */
     readonly seat?: string;
     /** 차례를 멈추는 손잡이를 넘겨받는다. 사람이 멈춤 단추를 누르면 부른다 */
@@ -158,7 +161,7 @@ export const turnSpec = (context: RunContext, config: KernelConfig, turn: RealTu
             ...(definition === undefined || Object.keys(definition.hooks).length === 0 ? {} : { hooks: definition.hooks }),
             ...(definition === undefined ? {} : { autoMemoryEnabled: definition.autoMemory, autoDreamEnabled: false }),
         },
-        appendSystemPrompt: definition?.appendSystemPrompt ?? "",
+        appendSystemPrompt: [definition?.appendSystemPrompt ?? "", turn.drive?.guide ?? ""].filter((part) => part !== "").join("\n\n"),
         allowedTools,
         disallowedTools,
         mcpServers: Object.fromEntries(Object.entries(mcpServers).map(([name, server]) => [name, {
@@ -171,6 +174,7 @@ export const turnSpec = (context: RunContext, config: KernelConfig, turn: RealTu
         ...skillOptions(turn),
         ...(turn.budgetUsd === undefined ? {} : { maxBudgetUsd: turn.budgetUsd }),
         ...(turn.resume === undefined ? {} : { resume: turn.resume }),
+        ...(turn.drive === undefined ? {} : { drive: turn.drive.spec }),
     };
 };
 
@@ -219,30 +223,6 @@ const hookAnswer = async (context: RunContext, turn: RealTurn, name: string, inp
     }
 
     return { output: {}, measure: name === MEASURED_AT && !context.signal.aborted };
-};
-
-const SKIPPED = "사용자가 답하지 않고 넘어갔어요.";
-
-/**
- * 객관식 물음 하나를 사람에게 묻는다(`question.asked` → `askQuestion` → `question.answered`). 답하면 그 답을 실어 허락하고, 건너뛰거나
- * 멈추면 거절해 모델이 그 까닭을 읽는다.
- */
-const questionAnswer = async (context: RunContext, requestId: string, asked: Extract<FromRunner, { type: "permission" }>): Promise<PermissionAnswer> =>
-{
-    context.emit({ kind: "question.asked", requestId, toolUseId: asked.toolUseId, questions: questionsOf(asked.input) });
-
-    const answers = await context.askQuestion(requestId);
-
-    if (context.signal.aborted)
-    {
-        return { behavior: "deny", message: DENIED, interrupt: true };
-    }
-
-    const skipped = answers === undefined || Object.keys(answers).length === 0;
-
-    context.emit({ kind: "question.answered", requestId, answers: answers ?? {}, ...(skipped ? { skipped: true } : {}) });
-
-    return skipped ? { behavior: "deny", message: SKIPPED } : { behavior: "allow", keepRules: false, answers: { ...answers } };
 };
 
 /**
@@ -321,6 +301,45 @@ const expectSystemCall = (turn: RealTurn, name: string, input: unknown): void =>
     else if (SETTLING.includes(name))
     {
         turn.system.settle?.(call.toolUseId);
+    }
+};
+
+/**
+ * 드라이브 맞추기의 물음 하나에 답한다(`seat-drive.ts`). 올린 것은 `drive.synced` 로 낸다. 판정이 실패하면 빈 답을 보내 실행기가 맞추기를 건너뛰게 한다
+ * (받을 것 없음 · 아무것도 적히지 않음). 맞춘 목록이 그대로라 다음 차례에 다시 한다.
+ */
+const driveAnswer = async (context: RunContext, turn: RealTurn, message: Extract<FromRunner, { type: "drive.have" | "drive.changed" }>): Promise<DrivePull | DriveSaved> =>
+{
+    const empty = message.type === "drive.have" ? { type: "drive.pull" as const, put: [], remove: [] } : { type: "drive.saved" as const, results: [] };
+
+    if (turn.drive === undefined)
+    {
+        console.error(`[kernel] 드라이브가 없는 차례에 실행기가 물었어요(${message.type})`);
+
+        return empty;
+    }
+
+    try
+    {
+        if (message.type === "drive.have")
+        {
+            return await turn.drive.pull(message.files);
+        }
+
+        const saved = await turn.drive.save(message.files);
+
+        if (saved.event !== undefined)
+        {
+            context.emit(saved.event);
+        }
+
+        return saved.answer;
+    }
+    catch (error)
+    {
+        console.error(`[kernel] 드라이브를 맞추지 못했어요(${message.type})`, error);
+
+        return empty;
     }
 };
 
@@ -443,6 +462,10 @@ export const runReal = async (context: RunContext, config: KernelConfig, turn: R
                 case "task.stopped":
                     stops.get(message.id)?.();
                     stops.delete(message.id);
+                    break;
+                case "drive.have":
+                case "drive.changed":
+                    void driveAnswer(context, turn, message).then((answer) => link.send(answer));
                     break;
                 case "end":
                     ended = message.error === undefined ? {} : { error: message.error };

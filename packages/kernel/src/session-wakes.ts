@@ -1,7 +1,8 @@
 import { nextWakeAt, type SessionWake } from "@os-playground/agents";
 
 import { kernelEnv, systemKernel, type KernelConfig, type KernelEnv } from "./config";
-import { sendMessage, whenIdle } from "./turns";
+import { whenIdle } from "./idle";
+import { sendMessage } from "./turns";
 import { SAFETY_NET_MS, wakeClock, type WakeClock } from "./wake-clock";
 
 /**

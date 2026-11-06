@@ -4,9 +4,11 @@ import { join } from "node:path";
 import { canApprove, type AgentConfig, type Instance, type SessionRecord, type SessionSeat } from "@os-playground/agents";
 import { speakerOf, type Answers, type Attachment, type ChannelInbound, type Decision, type Places, type RecordingEntry, type Relay, type SessionEvent, type SpeakerRef, type TimedEvent, type TurnOptions } from "@os-playground/session";
 
-import { seatOf, seesSeat } from "./access";
+import { seatOf, seesSeat, type SeatSource } from "./access";
 import { type KernelConfig, type KernelMode } from "./config";
 import type { RunContext } from "./run";
+import { seatKey } from "./runner/host";
+import { seatPlaces } from "./seats";
 import { notifyApps } from "./webhooks";
 import { workspacePath } from "./workspace";
 
@@ -148,12 +150,20 @@ export const sdkVersion = (root: string): string =>
     return typeof manifest === "object" && manifest !== null && "version" in manifest && typeof manifest.version === "string" ? manifest.version : "unknown";
 };
 
-/** 세션의 작업 폴더. 인스턴스로 연 세션은 그 인스턴스의 홈 폴더에서, 아니면 세션마다 펼친 임시 폴더에서 일한다 */
-export const placesOf = async (config: KernelConfig, record: Pick<SessionRecord, "id" | "instanceId">): Promise<Places> =>
+/**
+ * 세션의 작업 폴더. 배포의 세션은 그 자리의 작업 폴더에서(`seats.ts`), 배포 없는 세션은 세션마다 펼친 임시 폴더에서 일한다.
+ * 자리는 세션을 열 때 머리에 적은 `seat` 이고, 없으면 그 세션의 자리에서 다시 정한다.
+ */
+export const placesOf = async (config: KernelConfig, record: Pick<SessionRecord, "id" | "instanceId"> & SeatSource): Promise<Places> =>
 {
-    const instance = record.instanceId === undefined ? undefined : await config.store.getInstance(config.tenantId, record.instanceId);
+    if (record.instanceId === undefined)
+    {
+        return { cwd: workspacePath(record.id), root: config.root };
+    }
 
-    return { cwd: instance?.home ?? workspacePath(record.id), root: config.root };
+    const seat = seatPlaces(record.header.seat ?? seatKey(record.id, record.instanceId, await seatOf(record, config)));
+
+    return { cwd: seat?.work ?? workspacePath(record.id), root: config.root };
 };
 
 /**

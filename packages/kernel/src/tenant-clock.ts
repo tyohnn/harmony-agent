@@ -1,6 +1,6 @@
 import { type KernelEnv, systemKernel } from "./config";
 import { wakeSessions } from "./session-wakes";
-import { whenIdle } from "./turns";
+import { whenIdle } from "./idle";
 import { tick } from "./wake";
 
 /**

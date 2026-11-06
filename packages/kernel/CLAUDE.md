@@ -22,10 +22,10 @@ Agent SDK 어댑터입니다. 실물 세션과 녹취 재생이 같은 사건(`@
 | `replay.ts` | 녹취의 한 차례를 다시 낸다. 승인은 지금 사람에게 묻는다. 도구는 돌리지 않고, 갈고리(`onToolCalled`)를 주면 녹취의 결과를 내기 직전에 그 호출로 부른다(지금 거부한 호출 · 녹취에서 실패한 호출은 빼고) |
 | `run.ts` | 실물과 재생이 함께 따르는 모양(`emit` · `ask`) |
 | `recordings.ts` | `recordings/` 의 녹취를 찾고 새 녹취를 연다. 코디네이터의 채널 세션은 세션의 첫 말이 아니라 차례마다 같은 말의 녹취 차례를 찾는다(`findTurn` · `recordedTurn`, 같은 말이 여러 번이면 몇 번째인지로 고른다) |
-| `workspace.ts` | 본보기 저장소를 폴더에 펼치고 git 저장소로 만든다(세션의 임시 폴더 · 인스턴스의 홈) |
+| `workspace.ts` · `seats.ts` | 본보기 저장소를 폴더에 펼치고 git 저장소로 만든다(세션의 임시 폴더 · 인스턴스의 옛 홈 · 자리의 작업 폴더). 배포 × 자리의 디스크(실행 구조 C-3)는 자리마다 작업 폴더 `work/` · 드라이브 `drive/` · 맞춘 목록 `drive-sync.json` 이다(`seatPlaces` · `prepareSeat`, 옛 홈 옆의 `seats/`, `KERNEL_SEATS`) |
+| `seat-drive.ts` | 자리의 디스크에 공간을 맞추는 서버 쪽 일(실행 구조 C-3). 실행기가 알린 판에 받을 것을 답하고(`pull`: 그 세션의 자격으로 읽은 목록, 서명한 주소나 바이트), 차례 끝에 바뀐 파일을 드라이브 쓰기로 올린다(`save`). 공간 · 경로는 서버가 정하고, 그사이 원본이 바뀌면 「(에이전트 이름 고침)」 사본을 올린다. 넓은 공간 · 쓸 수 없는 공간 · 상한을 넘는 파일은 올리지 않고 `drive.synced` 로 알린다. 차례마다 한 번씩만 답하고 올리기에는 상한이 있다. 시스템 프롬프트의 안내는 `driveGuide` 다 |
 | `attachments.ts` | 말에 붙인 파일을 작업 폴더의 `.attachments/` 에 두고, 그림은 모델에 그림으로 보낸다 |
-| `changes.ts` | 작업 폴더에서 바뀐 파일(첫 커밋과 견준다)과 패치 |
-| `files.ts` | 작업 폴더의 파일 나무와 내용. 작업 폴더 밖은 읽지 않는다 |
+| `changes.ts` · `files.ts` | 작업 폴더에서 바뀐 파일(첫 커밋과 견준다)과 패치, 작업 폴더의 파일 나무와 내용. 작업 폴더 밖은 읽지 않는다 |
 | `registry.ts` | 도는 세션 · 대기열 · 구독 · 승인의 답. 사건을 낸 차례대로 장부에 덧붙이고, 메모리에 없으면 장부에서 다시 세운다. 메모리의 세션을 번호로 찾는 `liveIn` 은 조직과 보기 판정을 함께 견주고(명부를 읽느라 기다린다), 승인의 답(`answer`)은 그 차례를 시작한 사람(`starterOf`: 창에서 보낸 이, 채널 세션이면 채널에 그 말을 남긴 사람)만 넘긴다. DM 에서 더 넓은 자리에 쓰는 물음은 DM 을 연 사람만 넘긴다(`approverOf`) |
 | `turns.ts` | 차례. 열기 · 이어 말하기 · 대기열. 차례 없이 열기(`openInstanceSession`, 채널 세션이 알림을 먼저 받을 때). 창의 사람이 보낸 말에 보낸 이(`by`)를 싣는다. 코디네이터의 채널 세션은 차례가 끝나고 대기열이 비었으면 쌓인 스레드 끝 알림으로 한 번 더 깨운다(`wakeOnNotes`) |
 | `turn-options.ts` | 차례가 돌 모델 · 노력 · 권한 방식(`turnOptionsFor`). 깨운 차례는 그 세션의 지난 차례를 잇고, 없으면 실려 온 것, 그다음 배포의 정의(`definitionTurnOptions`, 모델은 목록의 열쇠로 옮긴다). 사람이 보낸 말은 사람이 고른 것이 먼저다 |
@@ -67,7 +67,7 @@ Agent SDK 어댑터입니다. 실물 세션과 녹취 재생이 같은 사건(`@
 | `system-tools/remote.ts` · `mcp.ts` | 시스템 도구의 `os` 서버를 커널의 HTTP MCP 창구(`POST /api/sessions/[id]/os`)로 붙인다(C-2). 차례마다 그 차례를 메모리의 장부에 적고 서명한 짧은 열쇠를 실행기의 환경에 싣는다(머리에는 `${…}` 자리만). 열쇠는 그 세션의 도는 차례에만 듣고 차례가 끝나면(`release`) 지운다. 창구는 서버가 `PreToolUse` 훅으로 적어 둔 호출(`expect`, 클로드 코드가 `_meta` 에 싣는 도구 호출 번호로 찾는다)만 한 번 처리하고, 사람에게 묻는 동안은 붙들며(`hold` · `clear`), 끝났거나 거절된 호출은 지운다(`settle`). 창구는 MCP 2.x 처리기(두 시대)로 답하고, 도구의 모양은 Effect Schema 의 JSON Schema 그대로다. 허락의 장부를 받으면 부를 때마다 허락을 꺼내 `approved` 로 싣는다 |
 | `system-tools/turn.ts` | 실물 차례 하나에 붙일 시스템 도구. 배포가 연 세션에만 `os` 서버(창구의 주소와 그 차례의 열쇠)를 붙이고, 코디네이터만 쓰는 도구는 팀 코디네이터 · 프로젝트의 코디네이터에게만, 스레드의 도구(`thread.done`)는 채널 스레드의 세션에만 준다. 재생 차례에는 `replays` 를 켠 도구만 녹취의 입력으로 지금의 세션의 자격으로 처리기를 다시 부른다(`replayedTools`) |
 | `wake.ts` | 깨우기. 일정(`tick`) · 사건(`wakeByEvent`, 첨부의 이름과 차례의 고를 것을 받는다) · 들어오는 웹훅(`receiveHook`) · 지금 실행이 실행 한 줄을 잡고 세션을 열거나 잇는다. 배포의 세션은 모두 배포의 실행으로 열어 연 사람을 적지 않는다(청중은 조직, 「지금 실행」을 누른 사람은 첫 말의 보낸 이로만 남는다). `tick` 은 때가 온 앱의 다시 깨우기(9단계)도 웹훅의 길로 깨운다. 상태 바꾸기(보관하면 앱 이벤트 구독을 끊는다. 팀 코디네이터 · 프로젝트의 코디네이터인 배포는 보관하지 않고 맡은 채널을 이름과 함께 돌려준다(`coordinating`, 도메인의 `archiveVerdict`, 2026-11-06)) · 웹훅 비밀 · 할 일을 차례로 부르는 30초 시계 |
-| `scheduler.ts` | 시계. 서버 안의 30초 시계(`startScheduler`, 로컬)와 배포한 서버의 창구가 부르는 시계 한 번(`tickClock`: 배포의 일정, 이번에 잡은 실행의 수를 돌려준다. 세션의 다시 깨우기도 함께 보낸다). 채널은 시계로 깨우지 않는다. `session-wakes.ts` 는 때가 온 세션의 예약마다 장부에서 먼저 넘기고(`advanceSessionWake`, 한 번만) 그 세션에 말을 보낸다(`wakeSessions`). 되풀이는 다음 때로 옮기고, 멈춘 배포의 예약은 보내지 않고 끝낸다. `wake-clock.ts` 는 예약을 거는 포트다: 기본 `tick` 은 아무것도 걸지 않고 30초 시계가 잡고, `KERNEL_WAKE_CLOCK=vercel` 이면 Vercel Schedules 에 걸어 큐 `session-wake` 로 `fireScheduledWake` 가 부른다(10분 안전망). 메모리의 정리(`compileAll`)도 이 시계가 돈다(실물 모드에서만). 배포한 서버(`KERNEL_DISPATCH=queue`)에서는 `tickClock` 이 조직마다 큐에 내기만 하고, 소비 함수가 `tenant-clock.ts` 의 `runTenantClock` 으로 처리하며 띄운 차례가 끝날 때까지 기다린다(`whenIdle`: `sendMessage` 는 차례를 띄워 두고 돌아오므로 함수가 도중에 멈추지 않게) |
+| `scheduler.ts` | 시계. 서버 안의 30초 시계(`startScheduler`, 로컬)와 배포한 서버의 창구가 부르는 시계 한 번(`tickClock`: 배포의 일정, 이번에 잡은 실행의 수를 돌려준다. 세션의 다시 깨우기도 함께 보낸다). 채널은 시계로 깨우지 않는다. `session-wakes.ts` 는 때가 온 세션의 예약마다 장부에서 먼저 넘기고(`advanceSessionWake`, 한 번만) 그 세션에 말을 보낸다(`wakeSessions`). 되풀이는 다음 때로 옮기고, 멈춘 배포의 예약은 보내지 않고 끝낸다. `wake-clock.ts` 는 예약을 거는 포트다: 기본 `tick` 은 아무것도 걸지 않고 30초 시계가 잡고, `KERNEL_WAKE_CLOCK=vercel` 이면 Vercel Schedules 에 걸어 큐 `session-wake` 로 `fireScheduledWake` 가 부른다(10분 안전망). 메모리의 정리(`compileAll`)도 이 시계가 돈다(실물 모드에서만). 배포한 서버(`KERNEL_DISPATCH=queue`)에서는 `tickClock` 이 조직마다 큐에 내기만 하고, 소비 함수가 `tenant-clock.ts` 의 `runTenantClock` 으로 처리하며 띄운 차례가 끝날 때까지 기다린다(`idle.ts` 의 `whenIdle`: `sendMessage` 는 차례를 띄워 두고 돌아오므로 함수가 도중에 멈추지 않게) |
 | `plans.ts` | 창의 「계획」 탭이 부르는 채널의 계획(`channelPlan`: 볼 수 있는 사람만, 고칠 수 있는지는 목적과 같다 · `changePlan`: 더하기 · 고치기 · 지우기)과 끝난 스레드의 작업을 끝남으로 바꾸기(`completeThreadPlan`, `thread.done` 과 사람의 「완료」가 부른다) |
 | `hooks.ts` | 들어오는 웹훅의 Standard Webhooks 서명(`whsec_` 비밀 · `v1,` HMAC-SHA256 · 5분 · 시간이 일정한 견주기) |
 | `outbound.ts` | 밖으로 알리는 배포 사건의 갈고리(`onDeploymentEvent`). 보내는 일은 듣는 쪽이 한다 |
@@ -137,8 +137,8 @@ Agent SDK 어댑터입니다. 실물 세션과 녹취 재생이 같은 사건(`@
 - ⚠ **드라이브 파일의 바이트는 바이트 저장소(`config.bytes`)에 있고 장부는 판마다 그 자리만 든다.** 드라이브의 파일을 읽고 쓰는 새 길은
   `drive-bytes.ts` 를 지나게 하고 장부의 드라이브 메서드를 바로 부르지 않는다. 바이트를 먼저 두고 장부에 적는 차례를 지켜야 장부의 판이 없는
   바이트를 가리키지 않는다(`docs/decisions/2026-11-05-드라이브의-바이트는-바이트-저장소에-두고-장부는-자리만-든다.md`).
-- ⚠ **인스턴스로 연 세션은 홈 폴더(`~/.os-playground/homes`, 테스트는 `KERNEL_HOMES`)에서 일하고 정의의 버전을 고정한다.** 메모리는 홈에 펼치지 않고 서버가
-  조합해 넣으며(`memory-context.ts`) 자동 메모리는 끈다(`docs/decisions/2026-11-06-메모리는-공간의-memory-폴더이고-세션은-프로젝트-팀-에이전트의-MEMORY-md-를-받는다.md`).
+- ⚠ **배포의 세션은 머리의 `seat` 이 가리키는 자리의 작업 폴더에서 일하고(`seats.ts`, 공간은 `seat-drive.ts` 가 맞춘다) 정의의 버전을 고정한다.** `seat` 이 없으면 그 세션의
+  자리를 다시 정한다. 옛 홈(`~/.os-playground/homes`, 테스트는 `KERNEL_HOMES`)은 컴퓨터와 배포 카드만 가리키고 세션은 그곳에서 일하지 않는다(실행 구조 노트의 C-3). 메모리는 홈에 펼치지 않고 서버가 조합해 넣으며(`memory-context.ts`) 자동 메모리는 끈다(`docs/decisions/2026-11-06-메모리는-공간의-memory-폴더이고-세션은-프로젝트-팀-에이전트의-MEMORY-md-를-받는다.md`).
 - ⚠ **작업 폴더는 저장소 밖이다.** 저장소 안에 두면 에이전트가 이 저장소의 CLAUDE.md 를 읽고 git 뿌리가 이 저장소가 된다.
 - ⚠ **SDK 에 넘기는 환경을 새로 짠다.** 바깥 클로드 코드 세션의 `CLAUDE*` · `ANTHROPIC_*` 를 걷고, `CLAUDE_CONFIG_DIR` 을
   `.sessions/.claude` 로 돌린다. 사람의 `~/.claude` 설정은 읽지 않고 작업 폴더의 설정과 로컬 설정만 읽는다(`SETTING_SOURCES`).

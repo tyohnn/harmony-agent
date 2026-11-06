@@ -17,6 +17,8 @@ import { captureTurn } from "./memory-capture";
 import { memoryPrompt } from "./memory-context";
 import { runReal } from "./real";
 import { seatKey } from "./runner/host";
+import { seatDrive } from "./seat-drive";
+import { prepareSeat, seatPlaces } from "./seats";
 import { openRecorder, recordedTurn } from "./recordings";
 import { briefingFor } from "./channel-briefing";
 import { wakeOnNotes } from "./channel-session";
@@ -192,6 +194,18 @@ const runTurn = (session: LiveSession, config: KernelConfig, sent: PreparedMessa
             prepareWorkspace(config.root, session.id);
         }
 
+        const seat = seatKey(session.id, instance?.record.id, session.seat);
+        // ⚠ 배포의 세션은 그 자리의 디스크에 공간을 맞춘다(`seat-drive.ts`). 맞추지 못해도 차례는 돈다(드라이브 없이)
+        //    작업 폴더(머리의 `seat`)와 드라이브의 자리(지금 정한 자리)가 어긋나면 드라이브를 붙이지 않는다. 둘이 다른 자리를 가리키면 안 된다
+        const seated = seatPlaces(seat);
+        const seatDisk = instance === undefined || seated === undefined || seated.work !== session.places.cwd ? undefined : prepareSeat(config.root, seat);
+        const drive = instance === undefined || seatDisk === undefined ? undefined : await seatDrive(session.id, { id: instance.record.id, name: instance.record.name }, seatDisk, config).catch((error: unknown) =>
+        {
+            console.error(`[kernel] 자리의 드라이브를 정하지 못했어요(${session.id})`, error);
+
+            return undefined;
+        });
+
         const resume = sdkSessionOf(session);
         const apps = await listApps(config);
         const turnApps = await appTurn(apps, session.id, context, await withSessionCredentials(session.id, config));
@@ -234,7 +248,8 @@ const runTurn = (session: LiveSession, config: KernelConfig, sent: PreparedMessa
                 ...(plugins.length === 0 ? {} : { plugins }),
                 ...(briefing === undefined ? {} : { briefing: briefing.text }),
                 ...(gate === undefined ? {} : { widening: gate }),
-                seat: seatKey(session.id, instance?.record.id, session.seat),
+                ...(drive === undefined ? {} : { drive }),
+                seat,
                 onInterrupt: (interrupt) =>
                 {
                     handle.interrupt = async () =>
@@ -342,13 +357,21 @@ const openSession = async (prompt: string, config: KernelConfig, options: StartO
     const { environmentId, computer } = await sessionSetting(config, options.instanceId);
     const { channel, run, ...bindings } = options;
     const person = run === true ? undefined : personOf(config);
+    // ⚠ 배포의 세션은 그 자리(배포 × 채널 · DM)의 작업 폴더에서 일한다. 자리는 세션을 적기 전에 그 세션이 설 자리로 정해 머리에 남긴다(`seats.ts`)
+    const opened = person === undefined ? {} : { openedBy: person.userId };
+    const seat = await seatOf({ ...bindings, ...opened, header: { ...header, ...(channel === undefined ? {} : { channel }) } }, config);
+    const seatName = bindings.instanceId === undefined ? undefined : seatKey(id, bindings.instanceId, seat);
     // ⚠ 사람이 연 세션에는 연 사람을 적는다. 사람 없이 연 세션(일정 · 웹훅 · 앱 이벤트 · 채널 세션)과 배포의 실행(「지금 실행」)에는 없다
-    const record = await config.store.createSession({ id, tenantId: config.tenantId, header: { ...header, mode: config.mode, ...(channel === undefined ? {} : { channel }), ...(computer === undefined ? {} : { computer }) }, createdAt: now.toISOString(), ...bindings, environmentId, ...(person === undefined ? {} : { openedBy: person.userId }) });
-    const [places, instance, seat] = await Promise.all([placesOf(config, record), bindingOf(config, record), seatOf(record, config)]);
+    const record = await config.store.createSession({ id, tenantId: config.tenantId, header: { ...header, mode: config.mode, ...(channel === undefined ? {} : { channel }), ...(computer === undefined ? {} : { computer }), ...(seatName === undefined ? {} : { seat: seatName }) }, createdAt: now.toISOString(), ...bindings, environmentId, ...opened });
+    const [places, instance] = await Promise.all([placesOf(config, record), bindingOf(config, record)]);
 
     if (record.instanceId === undefined)
     {
         prepareWorkspace(config.root, id);
+    }
+    else if (seatName !== undefined)
+    {
+        prepareSeat(config.root, seatName);
     }
 
     const session: LiveSession = {
@@ -426,23 +449,6 @@ export const openInstanceSession = async (instanceId: string, config: KernelConf
 };
 
 export type SendResult = "sent" | "queued" | "missing";
-
-/**
- * 도는 차례와 대기열이 모두 끝날 때까지 기다린다. 이미 쉬고 있거나 이 프로세스에 없는 세션이면 곧바로 돌아온다.
- *
- * `sendMessage` 는 차례를 띄워 두고 돌아오므로, 서버리스 함수(큐 소비 라우트)는 이것을 기다려야 차례가 끝나기 전에 함수가 멈추지 않는다.
- */
-export const whenIdle = async (id: string): Promise<void> =>
-{
-    const session = live().get(id);
-
-    if (session === undefined || (session.turn === undefined && session.queue.length === 0))
-    {
-        return;
-    }
-
-    await new Promise<void>((resolve) => session.idleWaiters.push(resolve));
-};
 
 /** 세션에 이어 말한다. 도는 차례가 있으면 대기열에 세운다 */
 export const sendMessage = async (id: string, message: OutgoingMessage, config: KernelConfig): Promise<SendResult> =>
