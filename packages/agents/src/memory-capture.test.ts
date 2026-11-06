@@ -146,7 +146,9 @@ describe("정리기의 드라이브 판정", () =>
     {
         const space = { kind: "agent", instanceId: "카피" } as const;
 
-        expect(compilerWrites(roster, { instanceId: "카피", audience: publicTeam }, space, "memory/tone.md")).toBe(true);
+        expect(compilerWrites(roster, { instanceId: "카피", audience: publicTeam }, space, "memory/.proposed/tone-12345678.md")).toBe(true);
+        // ⚠ 에이전트 공간에는 제안 폴더만 쓴다. 메모리 파일에 바로 쓰지 않는다
+        expect(compilerWrites(roster, { instanceId: "카피", audience: publicTeam }, space, "memory/tone.md")).toBe(false);
         expect(compilerWrites(roster, { instanceId: "카피", audience: privateTeam }, space, "memory/tone.md")).toBe(false);
         expect(compilerWrites(roster, { instanceId: "카피", audience: { kind: "person", userId: "민지" } }, space, "memory/tone.md")).toBe(false);
         expect(compilerWrites(roster, { instanceId: "팀장", audience: publicTeam }, space, "memory/tone.md")).toBe(false);
@@ -161,14 +163,14 @@ describe("정리기의 드라이브 판정", () =>
         expect(compilerWrites(roster, { instanceId: "카피", audience: publicTeam }, space, "memory/minji.md")).toBe(false);
     });
 
-    it("팀 · 프로젝트의 MEMORY.md 와 모든 자리의 PROFILE.md 는 읽기만 한다. 에이전트 · DM 의 MEMORY.md 는 다듬는다", () =>
+    it("팀 · 프로젝트의 MEMORY.md 와 모든 자리의 PROFILE.md 는 읽기만 한다. DM 의 MEMORY.md 는 다듬고 에이전트 공간에는 제안 폴더만 쓴다", () =>
     {
         const compiler = { instanceId: "카피", audience: publicTeam };
 
         expect(compilerReads(roster, compiler, { kind: "team", teamId: "marketing" }, "memory/MEMORY.md")).toBe(true);
         expect(compilerWrites(roster, compiler, { kind: "team", teamId: "marketing" }, "memory/MEMORY.md")).toBe(false);
         expect(compilerWrites(roster, compiler, { kind: "team", teamId: "marketing" }, "memory/PROFILE.md")).toBe(false);
-        expect(compilerWrites(roster, compiler, { kind: "agent", instanceId: "카피" }, "memory/MEMORY.md")).toBe(true);
+        expect(compilerWrites(roster, compiler, { kind: "agent", instanceId: "카피" }, "memory/MEMORY.md")).toBe(false);
         expect(compilerWrites(roster, compiler, { kind: "agent", instanceId: "카피" }, "memory/PROFILE.md")).toBe(false);
     });
 

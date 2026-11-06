@@ -1,5 +1,6 @@
 import { audienceCoversSpace } from "./audience-write";
 import { canRead, type SpaceScope } from "./drive";
+import { isApprovalPath } from "./memory-compile";
 import { channelMemoryRoot, isMemoryPath, MEMORY_INDEX, MEMORY_PROFILE, MEMORY_ROOT, memoryPlaces, type MemoryPlace } from "./memory-folder";
 import { inOrg, type Roster } from "./team";
 import type { Audience } from "./visibility";
@@ -126,14 +127,17 @@ export const compilerReads = (roster: Roster, compiler: CompilerScope, space: Sp
  * 정리기가 그 파일을 써도 되는가(2026-11-06). 읽기의 판정에 둘을 더한다.
  *
  * - PROFILE.md 는 사람이 적는 지시라 쓰지 않는다.
- * - 팀 · 프로젝트의 MEMORY.md 는 그 채널의 코디네이터가 고치는 자리라 쓰지 않는다. 에이전트 · DM 의 MEMORY.md 는 정리기가 다듬는다.
+ * - 팀 · 프로젝트의 MEMORY.md 는 그 채널의 코디네이터가 고치는 자리라 쓰지 않는다. DM 의 MEMORY.md 는 정리기가 다듬는다.
+ * - 에이전트 공간에는 소유자의 승인을 기다리는 제안(`memory/.proposed/…`)만 둔다.
  *
  * ⚠ 쓰기는 드라이브 API(`writeDriveFile`)가 이 판정 하나로 받는다. 에이전트 공간은 대화에서 쓰지 못하고 조직 소유자와 이 정리기만 쓴다(보안 리뷰 2026-11-06).
  */
 export const compilerWrites = (roster: Roster, compiler: CompilerScope, space: SpaceScope, path: string): boolean =>
     compilerReads(roster, compiler, space, path)
     && path !== MEMORY_PROFILE
-    && !(path === MEMORY_INDEX && (space.kind === "team" || space.kind === "project"));
+    && !(path === MEMORY_INDEX && (space.kind === "team" || space.kind === "project"))
+    // ⚠ 에이전트 공간에는 바로 쓰지 않고 소유자가 받아들일 제안(`memory/.proposed/…`)만 둔다(2026-11-06). 판정 층에서도 강제해 새 정리 경로가 우회하지 못하게 한다
+    && (space.kind !== "agent" || isApprovalPath(path));
 
 /** 그 공간의 메모리를 그 정리기가 맡는가. 배포의 날것은 그 배포의 자리, 배포 없는 날것(파일)은 팀 · 프로젝트 공간이다 */
 const compilerOwns = (roster: Roster, compiler: CompilerScope, space: SpaceScope): boolean =>
