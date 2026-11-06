@@ -15,6 +15,7 @@ import type { CallWidget } from "@os-playground/session";
 
 import { callTool, fileDownloadUrl, readResource, uploadWidgetFile, widgetList, widgetRequest, type Outcome, type WidgetResource } from "@/lib/appsApi";
 
+import { historyStep, widgetEntry } from "./frameHistory";
 import { initialMessages, type FrameSnapshot } from "./frameSync";
 import type { WidgetHost } from "./WidgetStage";
 
@@ -49,6 +50,8 @@ export interface Live
     /** 화면이 지금 아는 값. 문서를 지을 때 처음 정하고, 바뀐 값을 보낼 때마다 고친다 */
     shown?: FrameSnapshot;
     timer?: ReturnType<typeof setTimeout>;
+    /** 화면 안의 기록에서 지금 깊이. 창의 기록과 맞춘다(`frameHistory.ts`) */
+    depth?: number;
     /** 이 화면(마운트) 하나의 번호(`openai/widgetSessionId`). 문서를 지을 때 짓고, 다시 뜨면 새로 짓는다 */
     widgetSessionId?: string;
     /** 도는 도구 호출. 화면이 멈추면 끊는다 */
@@ -243,12 +246,29 @@ export const runAction = async (action: HostAction, context: ActionContext): Pro
 
             return;
         case "navigation":
-            if (variant.kind === "main")
+        {
+            if (variant.kind !== "main")
             {
-                host.setDepth(toolUseId, action.depth);
+                return;
+            }
+
+            // ⚠ 화면이 앞으로 갔으면 창의 기록에 항목을 더하고, 스스로 뒤로 갔으면 창의 기록도 그만큼 거스른다
+            const step = historyStep(live.depth ?? 0, action.depth);
+
+            live.depth = action.depth;
+            host.setDepth(toolUseId, action.depth);
+
+            if (step.kind === "push")
+            {
+                window.history.pushState(widgetEntry(window.history.state, toolUseId, action.depth), "");
+            }
+            else if (step.kind === "go")
+            {
+                window.history.go(step.delta);
             }
 
             return;
+        }
         case "set-state":
             // ⚠ 화면이 저장한 값은 화면이 이미 안다. 장부를 돌아온 같은 값을 다시 알리지 않게 `shown` 도 고친다
             host.states.set(toolUseId, action.state);

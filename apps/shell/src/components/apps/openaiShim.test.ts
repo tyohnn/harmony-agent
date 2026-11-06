@@ -22,6 +22,8 @@ const fakeHistory = () =>
             state: null as unknown,
             pushState: (state: unknown, _title: string, url?: string) => calls.push(["push", state, url]),
             replaceState: (state: unknown, _title: string, url?: string) => calls.push(["replace", state, url]),
+            back: (): void => undefined,
+            forward: (): void => undefined,
             go: (delta: number) => calls.push(["go", delta, undefined]),
         },
     };
@@ -34,12 +36,22 @@ const run = (initial: Record<string, unknown>, history?: ReturnType<typeof fakeH
     const listeners: Array<Listener> = [];
     const popListeners: Array<Listener> = [];
     const announced: Array<unknown> = [];
+    const popped: Array<unknown> = [];
     const host = { postMessage: (message: Posted) => posted.push(message) };
     const win: Record<string, unknown> = {
         parent: host,
         addEventListener: (type: string, listener: Listener) => (type === "popstate" ? popListeners.push(listener) : listeners.push(listener)),
-        ...(history === undefined ? {} : { history }),
-        dispatchEvent: (event: { detail: unknown }) => announced.push(event.detail),
+        ...(history === undefined ? {} : { history, location: { href: "about:srcdoc" } }),
+        dispatchEvent: (event: { detail?: unknown; state?: unknown }) => (event.detail === undefined ? popped.push(event.state) : announced.push(event.detail)),
+        PopStateEvent: class
+        {
+            readonly state: unknown;
+
+            constructor(_type: string, init: { state: unknown })
+            {
+                this.state = init.state;
+            }
+        },
         CustomEvent: class
         {
             readonly detail: unknown;
@@ -58,7 +70,7 @@ const run = (initial: Record<string, unknown>, history?: ReturnType<typeof fakeH
 
     const pop = (state: unknown) => popListeners.forEach((listener) => listener({ state }));
 
-    return { posted, announced, openai, send, pop };
+    return { posted, announced, popped, openai, send, pop };
 };
 
 describe("window.openai 흉내", () =>
@@ -117,27 +129,32 @@ describe("window.openai 흉내", () =>
         expect(posted[0]).toEqual({ jsonrpc: "2.0", method: "openai/setOpenInAppUrl", params: { href: "https://todo.example/board" } });
     });
 
-    it("화면의 pushState 는 깊이를 상태에 적고 openai/navigation 으로 알리며, 뒤로 간 popstate 는 상태의 깊이를 알린다", () =>
+    it("화면의 pushState 는 진짜 기록을 늘리지 않고 주소만 바꾸며 깊이를 openai/navigation 으로 알리고, back 은 흉내의 목록 안에서 옮겨 popstate 를 낸다", () =>
     {
         const fake = fakeHistory();
-        const { posted, pop } = run({}, fake.history);
+        const { posted, popped, openai } = run({}, fake.history);
 
         fake.history.pushState({ idx: 1 }, "", "?card=milk");
-        fake.history.replaceState(null, "", "?card=milk&tab=2");
-        pop(null);
+        fake.history.back();
 
-        expect(fake.calls).toEqual([["push", { idx: 1, __openaiDepth: 1 }, "?card=milk"], ["replace", { __openaiDepth: 1 }, "?card=milk&tab=2"]]);
+        expect(fake.calls.map((call) => call[0])).toEqual(["replace", "replace"]);
+        expect(fake.calls[1]?.[2]).toBe("about:srcdoc");
+        expect(popped).toHaveLength(1);
         expect(posted.map((message) => [message.method, message.params])).toEqual([["openai/navigation", { depth: 1 }], ["openai/navigation", { depth: 0 }]]);
+        expect(typeof openai.navigateTo).toBe("function");
     });
 
-    it("호스트의 openai/navigate 는 화면의 history.go 를 부른다", () =>
+    it("호스트의 openai/navigate 는 그 깊이로 옮기고 다시 알리지 않으며, 목록 밖의 깊이는 무시한다", () =>
     {
         const fake = fakeHistory();
-        const { send } = run({}, fake.history);
+        const { posted, popped, send } = run({}, fake.history);
 
-        send({ jsonrpc: "2.0", method: "openai/navigate", params: { delta: -1 } });
+        fake.history.pushState({ idx: 1 }, "", "?card=milk");
+        send({ jsonrpc: "2.0", method: "openai/navigate", params: { depth: 0 } });
+        send({ jsonrpc: "2.0", method: "openai/navigate", params: { depth: 5 } });
 
-        expect(fake.calls).toEqual([["go", -1, undefined]]);
+        expect(popped).toHaveLength(1);
+        expect(posted).toHaveLength(1);
     });
 
     it("setWidgetState 는 바로 값을 바꾸고 호스트에 알리며 openai:set_globals 를 낸다", () =>

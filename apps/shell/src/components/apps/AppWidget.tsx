@@ -22,7 +22,7 @@ function Overlay({ host, toolUseId, mode, name, children }: { readonly host: Wid
 {
     // ⚠ 화면이 받는다고 적은 방식만 단추로 세운다(MCP Apps 명세의 MUST NOT). 대화로 돌리는 「닫기」는 늘 선다
     const others = switchModes(host.acceptedOf(toolUseId), mode);
-    // ⚠ 화면 안에서 주소를 옮겼으면 「뒤로」를, 크게 볼 때 화면이 주소를 정했으면(setOpenInAppUrl) 「앱에서 열기」를 세운다
+    // ⚠ 화면 안에서 주소를 옮겼으면 「뒤로」를(창의 기록을 거슬러 브라우저의 뒤로와 같은 길로 화면을 옮긴다), 크게 볼 때 화면이 주소를 정했으면(setOpenInAppUrl) 「앱에서 열기」를 세운다
     const canGoBack = host.depthOf(toolUseId) > 0;
     const openInApp = mode === "fullscreen" ? host.openInAppOf(toolUseId) : undefined;
 
@@ -35,7 +35,7 @@ function Overlay({ host, toolUseId, mode, name, children }: { readonly host: Wid
                 : "pointer-events-auto absolute right-4 bottom-4 flex h-80 w-96 flex-col overflow-hidden rounded-lg border border-border bg-card shadow-lg"}
         >
             <div className="flex h-10 shrink-0 items-center gap-2 border-b border-border px-3 text-[length:var(--ui-text-sm)]">
-                {canGoBack ? <Button variant="ghost" size="xs" onClick={() => host.navigators.get(toolUseId)?.(-1)}>{WIDGET_LABELS.back}</Button> : null}
+                {canGoBack ? <Button variant="ghost" size="xs" onClick={() => window.history.back()}>{WIDGET_LABELS.back}</Button> : null}
                 <span className="truncate font-medium">{name}</span>
                 <span className="ml-auto" />
                 {openInApp === undefined ? null : (

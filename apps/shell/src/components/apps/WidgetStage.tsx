@@ -94,8 +94,6 @@ export interface WidgetHost
     /** 화면 안의 깊이(`history.pushState` 를 몇 번 했는지). 0 보다 크면 「뒤로」를 세운다 */
     readonly depthOf: (toolUseId: string) => number;
     readonly setDepth: (toolUseId: string, depth: number) => void;
-    /** 지금 떠 있는 화면에 앞뒤 이동을 보내는 손잡이. 화면이 뜰 때 걸고 내릴 때 뗀다 */
-    readonly navigators: Map<string, (delta: number) => void>;
     /** 도구가 연결이나 더 넓은 범위를 청한 화면. 그 화면 아래에 연결하기를 세운다 */
     readonly connectNeeded: (toolUseId: string) => boolean;
     readonly needConnect: (toolUseId: string) => void;
@@ -118,7 +116,6 @@ export function WidgetStage({ sessionId, children }: { readonly sessionId: strin
     const [openInApp, setOpenInAppMap] = useState<ReadonlyMap<string, string>>(new Map());
     const [depths, setDepths] = useState<ReadonlyMap<string, number>>(new Map());
     const [connects, setConnects] = useState<ReadonlyMap<string, true>>(new Map());
-    const [navigators] = useState(() => new Map<string, (delta: number) => void>());
 
     const declare = useCallback((toolUseId: string, modes: ReadonlyArray<DisplayMode>) => setAccepted((current) =>
         (current.get(toolUseId) ?? NONE).join() === modes.join() ? current : new Map([...current, [toolUseId, modes]])), []);
@@ -159,10 +156,9 @@ export function WidgetStage({ sessionId, children }: { readonly sessionId: strin
         setOpenInApp: (toolUseId, href) => setOpenInAppMap((current) => withEntry(current, toolUseId, href)),
         depthOf: (toolUseId) => depths.get(toolUseId) ?? 0,
         setDepth: (toolUseId, depth) => setDepths((current) => withEntry(current, toolUseId, depth === 0 ? undefined : depth)),
-        navigators,
         connectNeeded: (toolUseId) => connects.has(toolUseId),
         needConnect: (toolUseId) => setConnects((current) => withEntry(current, toolUseId, true)),
-    }), [sessionId, modes, overlay, states, resources, accepted, declare, pickFiles, confirmLink, openInApp, depths, navigators, connects]);
+    }), [sessionId, modes, overlay, states, resources, accepted, declare, pickFiles, confirmLink, openInApp, depths, connects]);
 
     const finishPicking = (files: ReadonlyArray<SessionFile>): void =>
     {

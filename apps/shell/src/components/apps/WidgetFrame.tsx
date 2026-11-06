@@ -8,6 +8,7 @@ import type { CallWidget } from "@os-playground/session";
 import { readResource, type SessionGrant, type WidgetResource } from "@/lib/appsApi";
 
 import { WidgetConnection } from "./WidgetConnection";
+import { targetDepth } from "./frameHistory";
 import { frameUpdates, type FrameSnapshot } from "./frameSync";
 import { WIDGET_LABELS } from "./labels";
 import { widgetDocument } from "./openaiShim";
@@ -247,8 +248,18 @@ export function WidgetFrame({ host, toolUseId, widget, mode, inputPartial, varia
         return () => window.removeEventListener("message", listener);
     }, [resource]);
 
-    // ⚠ 창의 「뒤로」가 이 화면을 옮기는 손잡이. 큰 화면 · 작은 창의 머리가 쓴다
-    const goTo = useEffectEvent((delta: number): void => post(navigate(delta)));
+    // ⚠ 창의 기록이 움직이면(「뒤로」 단추 · 브라우저의 뒤로 · 앞으로) 그 항목의 깊이로 화면을 옮긴다(`frameHistory.ts`)
+    const followHistory = useEffectEvent((state: unknown): void =>
+    {
+        const target = targetDepth(state, toolUseId);
+
+        if (target !== (live.current.depth ?? 0))
+        {
+            live.current.depth = target;
+            host.setDepth(toolUseId, target);
+            post(navigate(target));
+        }
+    });
 
     useEffect(() =>
     {
@@ -257,19 +268,12 @@ export function WidgetFrame({ host, toolUseId, widget, mode, inputPartial, varia
             return;
         }
 
-        const navigators = host.navigators;
-        const move = (delta: number): void => goTo(delta);
+        const listener = (event: PopStateEvent): void => followHistory(event.state);
 
-        navigators.set(toolUseId, move);
+        window.addEventListener("popstate", listener);
 
-        return () =>
-        {
-            if (navigators.get(toolUseId) === move)
-            {
-                navigators.delete(toolUseId);
-            }
-        };
-    }, [host.navigators, toolUseId, variant.kind]);
+        return () => window.removeEventListener("popstate", listener);
+    }, [variant.kind]);
 
     // ⚠ 요소를 지우기 전에 부르도록 레이아웃 효과의 정리에서 보낸다. 그때는 iframe 이 아직 문서에 있다. 도는 도구 호출도 끊는다
     useLayoutEffect(() =>
