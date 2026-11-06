@@ -112,9 +112,8 @@ describe("차례 앞에 받기", () =>
 
     it("받은 판과 같으면 다시 받지 않고, 드라이브에서 사라진 파일은 지우라고 답한다", async () =>
     {
-        const drive = await threadDrive();
-        const first = await drive.pull([]);
-        const again = await drive.pull([...first.put.map((each) => ({ file: each.file, version: each.version })), { file: "project/지운.md", version: 2 }]);
+        const first = await (await threadDrive()).pull([]);
+        const again = await (await threadDrive()).pull([...first.put.map((each) => ({ file: each.file, version: each.version })), { file: "project/지운.md", version: 2 }]);
 
         expect(again).toEqual({ type: "drive.pull", put: [], remove: ["project/지운.md"] });
     });
@@ -123,10 +122,11 @@ describe("차례 앞에 받기", () =>
     {
         const drive = await threadDrive();
 
-        expect(drive.spec).toEqual({ root: places.drive, manifest: places.manifest, limit: 4 * 1024 * 1024 });
+        expect(drive.spec).toEqual({ root: places.drive, manifest: places.manifest, limit: 4 * 1024 * 1024, batch: { files: 100, bytes: 32 * 1024 * 1024 } });
         expect(drive.guide).toContain(`드라이브 공간을 ${places.drive} 에 맞춰 두었다`);
         expect(drive.guide).toContain(`- team/${slugs.planning}/: 팀 공간`);
-        expect(drive.guide).toContain("「(이름 고침)」 사본");
+        expect(drive.guide).toContain("`보고서 (기획봇 고침).md` 같은 사본");
+        expect(drive.guide).toContain("shared/: 다른 공간에서 공유받은 파일");
     });
 });
 
@@ -142,7 +142,8 @@ describe("차례 끝에 올리기", () =>
         const read = await readDriveFile({ kind: "project", projectId: ids.campaign }, "새/글.md", { type: "user_actor", userId: people.minji }, config);
 
         expect(saved.answer.results).toEqual([{ file: "project/메모.md", outcome: "written", version: 2 }, { file: "project/새/글.md", outcome: "written", version: 1 }]);
-        expect(saved.event).toEqual({ kind: "drive.synced", uploaded: ["project/메모.md", "project/새/글.md"], copied: [], held: [] });
+        expect(saved.event).toMatchObject({ kind: "drive.synced", uploaded: ["project/메모.md", "project/새/글.md"], copied: [], held: [] });
+        expect(saved.event?.spaces).toEqual(expect.arrayContaining([{ folder: "project", name: "캠페인 공간" }, { folder: "agent", name: "기획봇 공간" }, { folder: `shared/team-${slugs.design}`, name: "디자인 공간(공유)" }]));
         expect(read?.content).toBe("새 글");
         expect(read?.author).toMatchObject({ type: "session_actor" });
     });
@@ -182,6 +183,21 @@ describe("차례 끝에 올리기", () =>
             { file: "dm/x.md", reason: "outside" },
             { file: "project/큰.bin", reason: "invalid" },
         ]);
+    });
+
+    it("차례 하나에 한 번만 답하고, 같은 파일의 거듭은 처음 것만 올린다", async () =>
+    {
+        const drive = await threadDrive();
+        const first = await drive.save([
+            { file: "project/거듭.md", baseVersion: 0, size: 1, data: encode("1") },
+            { file: "project/거듭.md", baseVersion: 0, size: 1, data: encode("2") },
+        ]);
+        const again = await drive.save([{ file: "project/또.md", baseVersion: 0, size: 1, data: encode("x") }]);
+
+        expect(first.answer.results).toEqual([{ file: "project/거듭.md", outcome: "written", version: 1 }]);
+        expect(again).toEqual({ answer: { type: "drive.saved", results: [] } });
+        expect((await drive.pull([])).put.length).toBeGreaterThan(0);
+        expect(await drive.pull([])).toEqual({ type: "drive.pull", put: [], remove: [] });
     });
 
     it("올릴 것이 없으면 알리지 않는다", async () =>

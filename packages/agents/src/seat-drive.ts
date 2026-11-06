@@ -20,6 +20,14 @@ export interface SeatSlot
     readonly folder: string;
 }
 
+/**
+ * 차례 하나에 올리는 상한. 파일 수와 바이트를 넘는 나머지는 다음 차례에 올린다. 실행기가 이만큼만 싣고, 서버도 넘는 것은 답하지 않는다.
+ * 경로가 `SEAT_PATH_LIMIT` 를 넘는 파일은 올리지도 알리지도 않는다.
+ */
+export const SEAT_SYNC_LIMIT = { files: 100, bytes: 32 * 1024 * 1024 } as const;
+
+export const SEAT_PATH_LIMIT = 1024;
+
 /** 공유받은 파일을 두는 폴더의 뿌리 */
 export const SHARED_FOLDER = "shared";
 
@@ -107,7 +115,7 @@ export const mirrorFiles = (slots: ReadonlyArray<SeatSlot>, listings: ReadonlyAr
 };
 
 /** 디스크에 있다고 실행기가 알린 파일 하나. 판 0 은 아직 올리지 않은 새 파일이다 */
-export interface HeldFile
+export interface HaveFile
 {
     readonly file: string;
     readonly version: number;
@@ -117,14 +125,14 @@ export interface HeldFile
  * 차례 앞에 받을 것과 지울 것. 판이 다르거나 디스크에 없는 파일만 받는다. 드라이브에서 사라진 파일(지웠거나 이 자리에서 더 보이지 않는다)은 지운다.
  * 아직 올리지 않은 새 파일(판 0)은 그대로 둔다.
  */
-export const pullPlan = (remote: ReadonlyArray<MirrorFile>, held: ReadonlyArray<HeldFile>): { readonly put: ReadonlyArray<MirrorFile>; readonly remove: ReadonlyArray<string> } =>
+export const pullPlan = (remote: ReadonlyArray<MirrorFile>, disk: ReadonlyArray<HaveFile>): { readonly put: ReadonlyArray<MirrorFile>; readonly remove: ReadonlyArray<string> } =>
 {
-    const have = new Map(held.map((each) => [each.file, each.version]));
+    const have = new Map(disk.map((each) => [each.file, each.version]));
     const present = new Set(remote.map((each) => each.file));
 
     return {
         put: remote.filter((each) => have.get(each.file) !== each.version),
-        remove: held.filter((each) => each.version > 0 && !present.has(each.file)).map((each) => each.file),
+        remove: disk.filter((each) => each.version > 0 && !present.has(each.file)).map((each) => each.file),
     };
 };
 

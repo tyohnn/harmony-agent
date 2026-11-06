@@ -37,13 +37,13 @@ export const PermissionAnswer = Schema.Union([
 
 export type PermissionAnswer = typeof PermissionAnswer.Type;
 
+const DriveSource = Schema.Union([Schema.Struct({ url: Schema.String }), Schema.Struct({ data: Schema.String })]);
+
 /**
  * 드라이브 맞추기의 말(실행 구조 C-3). 실행기는 차례 앞에 디스크에 있는 판(`drive.have`)을 알리고 서버가 받을 것(`drive.pull`)을 답한다. 바이트는
  * 서명한 주소(`url`, 실행기가 Storage 에서 바로 받는다)로 오고, 서명한 주소를 주지 않는 바이트 저장소(로컬)면 base64(`data`)로 실려 온다.
  * 차례 끝에는 바뀐 파일(`drive.changed`)을 올리고 서버가 파일마다의 결과(`drive.saved`)를 답한다.
  */
-const DriveSource = Schema.Union([Schema.Struct({ url: Schema.String }), Schema.Struct({ data: Schema.String })]);
-
 export const DrivePull = Schema.Struct({
     type: Schema.Literal("drive.pull"),
     put: Schema.Array(Schema.Struct({ file: Schema.String, version: Schema.Number, source: DriveSource })),

@@ -8,7 +8,7 @@
 |---|---|
 | `spec.ts` | 차례 명세(`TurnSpec`, Effect Schema). 작업 폴더 · 모델 입력(글과 base64 그림) · 모델 · 노력 · 권한 방식 · 세션 설정(울트라코드 · 정의의 명령 훅 · 자동 메모리) · 덧붙일 시스템 프롬프트 · 도구 허용과 끄기 · MCP(주소 · 머리) · 플러그인 · 스킬 필터 · 예산 · `resume` · 자리의 드라이브(`SpecDrive`) |
 | `wire.ts` | 연결의 말(줄마다 JSON). 서버 → 실행기: `start` · `hook.answer` · `permission.answer` · `interrupt` · `stop-task` · `drive.pull` · `drive.saved`. 실행기 → 서버: `message` · `hook` · `permission` · `context` · `task.stopped` · `drive.have` · `drive.changed` · `end` |
-| `drive.ts` | 자리의 디스크에 맞춘 드라이브의 디스크 쪽 일(실행 구조 C-3). 차례 앞에 디스크의 판을 알리고 받은 답대로 받고 지운다(`pullDrive`: 서명한 주소면 바로 받는다), 차례 끝에 해시가 바뀐 파일과 새 파일을 보낸다(`pushDrive`). 맞춘 목록 · 잠금 폴더 · 링크를 따라가지 않기 |
+| `drive.ts` | 자리의 디스크에 맞춘 드라이브의 디스크 쪽 일(실행 구조 C-3). 차례 앞에 디스크의 판을 알리고 받은 답대로 받고 지운다(`pullDrive`: 서명한 주소면 바로 받는다). 차례 끝에는 해시가 바뀐 파일과 새 파일을 차례 하나의 상한(`batch`)까지 보낸다(`pushDrive`). 맞춘 목록과 잠금 폴더를 두고, 링크와 하드 링크는 따라가지 않는다 |
 | `execute.ts` | 실행기의 몸통(`executeTurn`). 명세에 드라이브가 있으면 SDK 를 열기 전에 받고 `end` 앞에 올린다. 명세를 SDK 옵션으로 옮기고(`optionsOf`), 훅은 SDK 의 `HOOK_EVENTS` 를 모두(`OBSERVED`) 듣고 서버에 묻는다. 승인은 서버에 묻는다. 넣은 값과 「항상 허용」의 규칙은 실행기가 들고 있다가 서버가 `keepRules` 라고 하면 싣는다. Stop 훅의 답이 재라고 하면 문맥을 재고 결과 뒤에 `context` 로 보낸다 |
 | `host.ts` | 「배포 × 자리의 실행기를 띄운다」 포트(`RunnerHost`) · 자리의 이름(`seatKey`) · 실행기에 넘길 환경 고르기(`runnerEnv`) · 같은 프로세스 어댑터(`inlineHost`, 말을 줄로 옮겼다 다시 읽는다) · 비동기 줄(`messageQueue`) |
 | `local.ts` | 로컬 어댑터(`processHost`): 차례마다 `node --import tsx runner/main.ts` 자식 프로세스. 연결을 닫고 5초 안에 나가지 않으면 끝낸다. 어댑터 고르기(`runnerHost`: `KERNEL_RUNNER=inline` 이거나 Vercel 이면 같은 프로세스) |

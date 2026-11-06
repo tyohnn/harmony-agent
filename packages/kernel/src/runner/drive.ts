@@ -1,5 +1,5 @@
-import { createHash } from "node:crypto";
-import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { createHash, randomUUID } from "node:crypto";
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
 
 import { Result, Schema } from "effect";
@@ -54,7 +54,10 @@ const writeManifest = (path: string, files: Files): void =>
 
 const hashOf = (bytes: Uint8Array): string => createHash("sha256").update(bytes).digest("hex");
 
-/** 드라이브 뿌리 아래의 자리를 디스크 경로로 옮긴다. 밖으로 나가는 자리는 `undefined` 다 */
+/**
+ * 드라이브 뿌리 아래의 자리를 디스크 경로로 옮긴다. 밖으로 나가는 자리는 `undefined` 다.
+ * ⚠ 조각 검사는 `@os-playground/agents` 의 `seatFolder` 와 같다. 실행기는 샌드박스 안에서 도는 작은 프로그램이라 도메인 패키지를 싣지 않고 따로 둔다.
+ */
 const diskPath = (root: string, file: string): string | undefined =>
 {
     const parts = file.split("/");
@@ -86,10 +89,29 @@ const LOCK_STALE_MS = 120_000;
 
 const LOCK_WAIT_MS = 60_000;
 
-/** 잠금 폴더를 세워 맞추기를 하나씩 한다. 오래된 잠금(앞 실행기가 죽었다)은 걷는다. 기다려도 못 잡으면 `undefined` 다 */
+/** 잠금을 쥔 동안 그 시각을 고치는 간격. 답을 오래 기다려도(`DRIVE_WAIT_MS`) 잠금이 오래된 것으로 보이지 않는다 */
+const LOCK_BEAT_MS = 10_000;
+
+const lockOwner = (lock: string): string | undefined =>
+{
+    try
+    {
+        return readFileSync(join(lock, "owner"), "utf8");
+    }
+    catch
+    {
+        return undefined;
+    }
+};
+
+/**
+ * 잠금 폴더를 세워 맞추기를 하나씩 한다. 오래된 잠금(앞 실행기가 죽었다)은 걷는다. 기다려도 못 잡으면 `undefined` 다.
+ * ⚠ 쥔 동안 잠금의 시각을 고쳐 살아 있음을 알리고, 끝에는 제 표(`owner`)가 그대로일 때만 잠금을 지운다. 남이 걷고 다시 세운 잠금을 지우지 않는다.
+ */
 const withLock = async <A>(path: string, run: () => Promise<A>): Promise<A | undefined> =>
 {
     const lock = `${path}.lock`;
+    const owner = randomUUID();
     const until = Date.now() + LOCK_WAIT_MS;
 
     mkdirSync(dirname(lock), { recursive: true });
@@ -99,6 +121,7 @@ const withLock = async <A>(path: string, run: () => Promise<A>): Promise<A | und
         try
         {
             mkdirSync(lock);
+            writeFileSync(join(lock, "owner"), owner);
             break;
         }
         catch
@@ -120,13 +143,32 @@ const withLock = async <A>(path: string, run: () => Promise<A>): Promise<A | und
         }
     }
 
+    const beat = setInterval(() =>
+    {
+        try
+        {
+            const now = new Date();
+
+            utimesSync(lock, now, now);
+        }
+        catch
+        {
+            // 잠금이 걷혔으면 고칠 것이 없다
+        }
+    }, LOCK_BEAT_MS);
+
     try
     {
         return await run();
     }
     finally
     {
-        rmSync(lock, { recursive: true, force: true });
+        clearInterval(beat);
+
+        if (lockOwner(lock) === owner)
+        {
+            rmSync(lock, { recursive: true, force: true });
+        }
     }
 };
 
@@ -249,7 +291,7 @@ export const pullDrive = async (drive: SpecDrive, ask: (files: ReadonlyArray<{ r
     });
 };
 
-/** 드라이브 안의 보통 파일 모두(드라이브 뿌리 아래의 자리). 링크는 건너뛴다 */
+/** 드라이브 안의 보통 파일 모두(드라이브 뿌리 아래의 자리). 링크와 하드 링크(이름이 둘 이상인 파일, 드라이브 밖의 파일일 수 있다)는 건너뛴다 */
 const walk = (root: string, folder: string = root): ReadonlyArray<string> =>
     readdirSync(folder, { withFileTypes: true }).flatMap((entry) =>
     {
@@ -260,7 +302,7 @@ const walk = (root: string, folder: string = root): ReadonlyArray<string> =>
             return walk(root, path);
         }
 
-        return entry.isFile() ? [relative(root, path).split(sep).join("/")] : [];
+        return entry.isFile() && lstatSync(path).nlink === 1 ? [relative(root, path).split(sep).join("/")] : [];
     });
 
 /**
@@ -278,6 +320,7 @@ export const pushDrive = async (drive: SpecDrive, ask: (files: ReadonlyArray<Dri
     {
         const files = readManifest(drive.manifest);
         const changes: Array<DriveChange & { readonly hash: string; readonly seen: Pick<ManifestEntry, "size" | "mtimeMs"> }> = [];
+        let load = 0;
 
         for (const file of walk(drive.root))
         {
@@ -299,6 +342,15 @@ export const pushDrive = async (drive: SpecDrive, ask: (files: ReadonlyArray<Dri
                 continue;
             }
 
+            // ⚠ 차례 하나에 싣는 상한(`batch`)을 넘는 파일은 맞춘 목록을 고치지 않고 두어 다음 차례에 올린다
+            const carried = bytes.length > drive.limit ? 0 : bytes.length;
+
+            if (changes.length >= drive.batch.files || load + carried > drive.batch.bytes)
+            {
+                continue;
+            }
+
+            load += carried;
             changes.push({ file, baseVersion: entry?.version ?? 0, size: bytes.length, ...(bytes.length > drive.limit ? {} : { data: bytes.toString("base64") }), hash, seen });
         }
 

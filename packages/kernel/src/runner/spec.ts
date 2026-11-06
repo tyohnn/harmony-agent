@@ -48,9 +48,10 @@ export const SpecPlugin = Schema.Struct({ type: Schema.Literal("local"), path: S
 
 /**
  * 자리의 디스크에 맞춘 드라이브(실행 구조 C-3). 실행기가 차례 앞에 서버에 물어 바뀐 판을 받고, 차례 끝에 바뀐 파일을 서버에 올린다(`drive.ts`).
- * `root` 는 공간들이 서는 폴더이고 `manifest` 는 어디까지 받았는지를 적는 파일이다(드라이브 밖). `limit` 은 올릴 수 있는 파일 하나의 바이트 수다.
+ * `root` 는 공간들이 서는 폴더이고 `manifest` 는 어디까지 받았는지를 적는 파일이다(드라이브 밖). `limit` 은 올릴 수 있는 파일 하나의 바이트 수이고,
+ * `batch` 는 차례 하나에 올리는 파일 수와 바이트다. 넘는 나머지는 다음 차례에 올린다.
  */
-export const SpecDrive = Schema.Struct({ root: Schema.String, manifest: Schema.String, limit: Schema.Number });
+export const SpecDrive = Schema.Struct({ root: Schema.String, manifest: Schema.String, limit: Schema.Number, batch: Schema.Struct({ files: Schema.Number, bytes: Schema.Number }) });
 
 export const TurnSpec = Schema.Struct({
     /** 작업 폴더. 실행기의 디스크 위 자리다 */

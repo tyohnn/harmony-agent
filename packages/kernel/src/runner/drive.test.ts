@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -25,7 +25,7 @@ const seat = (): SpecDrive =>
 
     seats.push(dir);
 
-    return { root: join(dir, "drive"), manifest: join(dir, "drive-sync.json"), limit: 16 };
+    return { root: join(dir, "drive"), manifest: join(dir, "drive-sync.json"), limit: 16, batch: { files: 3, bytes: 20 } };
 };
 
 const data = (text: string): { readonly data: string } => ({ data: Buffer.from(text).toString("base64") });
@@ -220,14 +220,17 @@ describe("차례 끝에 올리기", () =>
         expect([...asked].sort((left, right) => left.file.localeCompare(right.file))).toEqual([{ file: "agent/a.md", version: 1 }, { file: "project/b.md", version: 4 }]);
     });
 
-    it("상한을 넘는 파일은 바이트 없이 크기만 보내고, 링크는 올리지 않는다", async () =>
+    it("상한을 넘는 파일은 바이트 없이 크기만 보내고, 링크와 하드 링크는 올리지 않는다", async () =>
     {
         const drive = seat();
+        const outside = join(drive.root, "..", "비밀.env");
         let sent: ReadonlyArray<DriveChange> = [];
 
         mkdirSync(join(drive.root, "project"), { recursive: true });
         writeFileSync(join(drive.root, "project", "큰.bin"), "x".repeat(40));
         symlinkSync("/etc/hostname", join(drive.root, "project", "링크"));
+        writeFileSync(outside, "KEY=1");
+        linkSync(outside, join(drive.root, "project", "하드.env"));
 
         await pushDrive(drive, async (files) =>
         {
@@ -237,5 +240,52 @@ describe("차례 끝에 올리기", () =>
         });
 
         expect(sent).toEqual([{ file: "project/큰.bin", baseVersion: 0, size: 40 }]);
+    });
+
+    it("차례 하나에 싣는 상한을 넘는 파일은 다음 차례에 올린다", async () =>
+    {
+        const drive = seat();
+        const sent: Array<ReadonlyArray<string>> = [];
+
+        mkdirSync(join(drive.root, "project"), { recursive: true });
+
+        for (const name of ["a", "b", "c", "d"])
+        {
+            writeFileSync(join(drive.root, "project", `${name}.md`), name.repeat(6));
+        }
+
+        const ask = async (files: ReadonlyArray<DriveChange>): Promise<DriveSaved> =>
+        {
+            sent.push(files.map((each) => each.file));
+
+            return saved(files.map((each) => ({ file: each.file, outcome: "written" as const, version: 1 })));
+        };
+
+        await pushDrive(drive, ask);
+        await pushDrive(drive, ask);
+
+        expect(sent.map((each) => each.length)).toEqual([3, 1]);
+        expect(new Set(sent.flat()).size).toBe(4);
+    });
+
+    it("맞추기를 마치면 잠금을 걷고, 그사이 남이 다시 세운 잠금은 지우지 않는다", async () =>
+    {
+        const drive = seat();
+        const lock = `${drive.manifest}.lock`;
+
+        await pullDrive(drive, async () => pull([{ file: "project/a.md", version: 1, source: data("a") }]));
+
+        expect(existsSync(lock)).toBe(false);
+
+        await pullDrive(drive, async () =>
+        {
+            rmSync(lock, { recursive: true, force: true });
+            mkdirSync(lock);
+            writeFileSync(join(lock, "owner"), "다른 실행기");
+
+            return pull([]);
+        });
+
+        expect(readFileSync(join(lock, "owner"), "utf8")).toBe("다른 실행기");
     });
 });

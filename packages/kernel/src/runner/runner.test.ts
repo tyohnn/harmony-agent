@@ -315,7 +315,7 @@ describe("자리의 드라이브", () =>
         const root = join(seat, "drive");
         const saved: Array<ReadonlyArray<DriveChange>> = [];
         const drive: SeatDrive = {
-            spec: { root, manifest: join(seat, "drive-sync.json"), limit: 1024 },
+            spec: { root, manifest: join(seat, "drive-sync.json"), limit: 1024, batch: { files: 10, bytes: 4096 } },
             guide: "드라이브 안내",
             pull: async () => ({ type: "drive.pull", put: [{ file: "project/a.md", version: 1, source: { data: Buffer.from("처음").toString("base64") } }], remove: [] }),
             save: async (changes) =>
@@ -354,9 +354,9 @@ describe("자리의 드라이브", () =>
 
     it("명세는 드라이브의 자리를 싣고, 클로드 코드가 작업 폴더 밖인 그 폴더를 읽고 쓰게 하며, 안내를 시스템 프롬프트에 덧붙인다", () =>
     {
-        const spec = turnSpec(contextOf([]), config, { ...baseTurn, drive: { spec: { root: "/seat/drive", manifest: "/seat/drive-sync.json", limit: 1 }, guide: "드라이브 안내", pull: async () => ({ type: "drive.pull", put: [], remove: [] }), save: async () => ({ answer: { type: "drive.saved", results: [] } }) } });
+        const spec = turnSpec(contextOf([]), config, { ...baseTurn, drive: { spec: { root: "/seat/drive", manifest: "/seat/drive-sync.json", limit: 1, batch: { files: 1, bytes: 1 } }, guide: "드라이브 안내", pull: async () => ({ type: "drive.pull", put: [], remove: [] }), save: async () => ({ answer: { type: "drive.saved", results: [] } }) } });
 
-        expect(spec.drive).toEqual({ root: "/seat/drive", manifest: "/seat/drive-sync.json", limit: 1 });
+        expect(spec.drive).toEqual({ root: "/seat/drive", manifest: "/seat/drive-sync.json", limit: 1, batch: { files: 1, bytes: 1 } });
         expect(spec.appendSystemPrompt).toBe("드라이브 안내");
         expect(optionsOf(spec).additionalDirectories).toEqual(["/seat/drive"]);
     });

@@ -301,13 +301,15 @@ const expectSystemCall = (turn: RealTurn, name: string, input: unknown): void =>
  */
 const driveAnswer = async (context: RunContext, turn: RealTurn, message: Extract<FromRunner, { type: "drive.have" | "drive.changed" }>): Promise<DrivePull | DriveSaved> =>
 {
+    const empty = message.type === "drive.have" ? { type: "drive.pull" as const, put: [], remove: [] } : { type: "drive.saved" as const, results: [] };
+
+    if (turn.drive === undefined)
+    {
+        return empty;
+    }
+
     try
     {
-        if (turn.drive === undefined)
-        {
-            throw new Error("이 차례에는 드라이브가 없어요.");
-        }
-
         if (message.type === "drive.have")
         {
             return await turn.drive.pull(message.files);
@@ -326,7 +328,7 @@ const driveAnswer = async (context: RunContext, turn: RealTurn, message: Extract
     {
         console.error(`[kernel] 드라이브를 맞추지 못했어요(${message.type})`, error);
 
-        return message.type === "drive.have" ? { type: "drive.pull", put: [], remove: [] } : { type: "drive.saved", results: [] };
+        return empty;
     }
 };
 
