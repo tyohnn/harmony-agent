@@ -1,5 +1,6 @@
 import type { Attachment, ChangedFile, Decision, Relay, SessionEvent, SpeakerRef, TurnOptions, Widening } from "./events";
 import type { Todo } from "./tasks";
+import type { Answers, Question } from "./questions";
 
 /**
  * 세션의 화면 상태의 모양. 사건을 접는 함수(`view.ts` 의 `reduce` · `fold`)가 이 모양을 만들고, 창은 이 모양만 그린다.
@@ -96,6 +97,18 @@ export type Turn =
         readonly startedBy?: SpeakerRef;
         /** DM 의 에이전트가 더 넓은 자리에 쓰려 해서 묻는 것이면 그 자리(2026-11-06) */
         readonly widening?: Widening;
+    }
+    | {
+        /** 에이전트의 객관식 물음(`AskUserQuestion`). 답하면 `answers` 가 서고, 건너뛰면 `skipped` 다 */
+        readonly kind: "question";
+        readonly id: string;
+        readonly requestId: string;
+        readonly toolUseId: string;
+        readonly questions: ReadonlyArray<Question>;
+        readonly answers?: Answers;
+        readonly skipped?: boolean;
+        /** 그 차례를 시작한 사람. 이 사람만 답한다. 사람 없이 시작한 차례면 없다 */
+        readonly startedBy?: SpeakerRef;
     }
     | { readonly kind: "changes"; readonly id: string; readonly files: ReadonlyArray<ChangedFile>; readonly patch: string }
     | { readonly kind: "notice"; readonly id: string; readonly text: string };

@@ -18,6 +18,8 @@ import type {
 import type { RecordingEntry, RecordingHeader } from "@os-playground/session";
 
 import type { ChannelMessage, ChannelScope, ThreadClosure } from "./channel";
+import type { AgendaStore } from "./store-agenda";
+import type { AttachmentStore } from "./store-attachments";
 import type { CaptureStore } from "./store-captures";
 import type { DriveDownloadStore } from "./store-drive-downloads";
 import type { LinkPreferenceStore } from "./store-links";
@@ -199,7 +201,7 @@ export interface TenantRow
     readonly id: string;
 }
 
-export interface Store extends MarketplaceStore, LinkPreferenceStore, DriveDownloadStore, CaptureStore
+export interface Store extends MarketplaceStore, LinkPreferenceStore, AgendaStore, DriveDownloadStore, CaptureStore, AttachmentStore
 {
     readonly kind: "memory" | "file" | "postgres";
 

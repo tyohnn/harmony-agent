@@ -20,6 +20,7 @@ import { Card } from "@os-playground/ui/components/card";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@os-playground/ui/components/dropdown-menu";
 import { ArrowRight, History, MoreHorizontal, Webhook, Zap } from "@os-playground/ui/icons";
 
+import { AttachedPanel } from "@/components/apps/AttachedPanel";
 import { instanceMemory, runDeployment, setDeploymentStatus, type DeploymentRow, type MemoryView } from "@/lib/agentsApi";
 import { paths } from "@/lib/paths";
 
@@ -31,13 +32,13 @@ import { WebhookPanel } from "./WebhookPanel";
 
 /**
  * 배포 탭의 배포 하나. Console 의 배포처럼 이름 · 상태 · 고정 버전 · 트리거 · 예산과 다음 실행, 환경과 컴퓨터(`DeploymentComputer`)를 보이고, 「메모리」 · 「웹훅」 ·
- * 「앱 이벤트」 · 「실행 기록」을 펼치며, 「새 세션」 · 「일시 중지」(다시 시작) · 「지금 실행」 · 「보관」을 둔다.
+ * 「앱 이벤트」 · 「실행 기록」 · 「앱 · 스킬」(이 배포에 붙인 앱과 독립 스킬, 조직 소유자가 붙인다)을 펼치며, 「새 세션」 · 「일시 중지」(다시 시작) · 「지금 실행」 · 「보관」을 둔다.
  *
  * ⚠ 「지금 실행」은 초기 메시지로 세션을 열고 그 세션으로 간다. 초기 메시지가 없는 배포는 「새 세션」으로 말을 직접 적는다.
  * ⚠ 일시 중지는 일정과 웹훅만 막고 「지금 실행」은 그대로 둔다(Managed Agents 와 같다). 보관은 되돌릴 수 없어 확인 창을 띄운다.
  * ⚠ 다음 실행은 그린 뒤에 셈한다. 렌더 중에 시각을 읽지 않는다.
  */
-type Panel = "memory" | "webhook" | "events" | "runs";
+type Panel = "memory" | "attached" | "webhook" | "events" | "runs";
 
 function Memory({ deploymentId }: { readonly deploymentId: string })
 {
@@ -99,6 +100,7 @@ export function DeploymentCard({ deployment, onChange, onError }: { readonly dep
                 {deployment.budgetUsd === undefined ? null : <Badge variant="outline">{`예산 US$${deployment.budgetUsd}`}</Badge>}
                 <div className="ml-auto flex flex-wrap gap-1">
                     <Button variant="ghost" size="sm" aria-pressed={panel === "memory"} onClick={() => toggle("memory")}>메모리</Button>
+                    <Button variant="ghost" size="sm" aria-pressed={panel === "attached"} onClick={() => toggle("attached")}>앱 · 스킬</Button>
                     <Button variant="ghost" size="sm" aria-pressed={panel === "webhook"} onClick={() => toggle("webhook")}><Webhook data-icon="inline-start" aria-hidden />웹훅</Button>
                     <Button variant="ghost" size="sm" aria-pressed={panel === "events"} onClick={() => toggle("events")}><Zap data-icon="inline-start" aria-hidden />앱 이벤트</Button>
                     <Button variant="ghost" size="sm" aria-pressed={panel === "runs"} onClick={() => toggle("runs")}><History data-icon="inline-start" aria-hidden />실행 기록</Button>
@@ -130,6 +132,7 @@ export function DeploymentCard({ deployment, onChange, onError }: { readonly dep
             <p className="truncate font-mono text-[length:var(--ui-text-xs)] text-muted-foreground">{deployment.home}</p>
             <DeploymentComputer deployment={deployment} onChange={onChange} />
             {panel === "memory" ? <Memory deploymentId={deployment.id} /> : null}
+            {panel === "attached" ? <AttachedPanel target={{ kind: "agent", instanceId: deployment.id }} subject="이 배포" /> : null}
             {panel === "webhook" ? <WebhookPanel deployment={deployment} onChange={onChange} /> : null}
             {panel === "events" ? <AppEventsPanel deployment={deployment} /> : null}
             {panel === "runs" ? <RunHistory deploymentId={deployment.id} /> : null}

@@ -48,6 +48,27 @@ export const linkPreferenceContract = (ready: () => Promise<Store>, A: string, B
         expect((await store.getLinkPreference(A, colleague, "www.notion.so"))?.appId).toBe("board");
     });
 
+    it("사람의 기억을 처음 적은 차례로 나열하고, 다른 사람과 다른 조직의 줄은 싣지 않으며, 지운 줄은 빠진다", async () =>
+    {
+        const store = await ready();
+        const me = id();
+        const colleague = id();
+
+        await store.ensureMember(A, { userId: me, role: "member", name: "지수" });
+        await store.ensureMember(A, { userId: colleague, role: "member", name: "서연" });
+        await store.saveLinkPreference(A, { userId: me, key: "type/application/pdf", appId: "pdf", now: "2026-11-06T02:00:00.000Z" });
+        await store.saveLinkPreference(A, { userId: me, key: "www.notion.so", appId: "notion", now: "2026-11-06T01:00:00.000Z" });
+        await store.saveLinkPreference(A, { userId: colleague, key: "www.notion.so", appId: "board", now: "2026-11-06T01:00:00.000Z" });
+        await store.saveLinkPreference(A, { userId: me, key: "www.notion.so", appId: "board", now: "2026-11-06T03:00:00.000Z" });
+
+        expect((await store.listLinkPreferences(A, me)).map((row) => [row.key, row.appId])).toEqual([["www.notion.so", "board"], ["type/application/pdf", "pdf"]]);
+        expect(await store.listLinkPreferences(B, me)).toEqual([]);
+        expect((await store.listLinkPreferences(A, colleague)).map((row) => row.appId)).toEqual(["board"]);
+        expect(await store.deleteLinkPreference(A, me, "www.notion.so")).toBe(true);
+        expect((await store.listLinkPreferences(A, me)).map((row) => row.key)).toEqual(["type/application/pdf"]);
+        expect(await store.listLinkPreferences(A, "not-a-uuid")).toEqual([]);
+    });
+
     it("그 조직의 사람이 아니면 적지 않고, 다른 조직의 줄은 읽거나 지우지 못한다", async () =>
     {
         const store = await ready();

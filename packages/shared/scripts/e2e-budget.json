@@ -17,7 +17,13 @@
     "apps/shell/e2e/apps.spec.ts": {
         "tests": 1
     },
+    "apps/shell/e2e/attachments.spec.ts": {
+        "tests": 1
+    },
     "apps/shell/e2e/channel-access.spec.ts": {
+        "tests": 1
+    },
+    "apps/shell/e2e/channel-plan.spec.ts": {
         "tests": 1
     },
     "apps/shell/e2e/channel-purpose.spec.ts": {
@@ -42,7 +48,7 @@
         "tests": 1
     },
     "apps/shell/e2e/drive-links.spec.ts": {
-        "tests": 5
+        "tests": 6
     },
     "apps/shell/e2e/drive-share.spec.ts": {
         "tests": 1
@@ -55,9 +61,6 @@
     },
     "apps/shell/e2e/environments.spec.ts": {
         "tests": 4
-    },
-    "apps/shell/e2e/inbox-report.spec.ts": {
-        "tests": 1
     },
     "apps/shell/e2e/memory-tab.spec.ts": {
         "tests": 1

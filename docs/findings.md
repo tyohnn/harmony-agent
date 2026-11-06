@@ -691,7 +691,7 @@ OpenAI Plugins · Anthropic 디렉터리 · MCP Registry 와 공개 MCP 서버 �
 
 | 본 것 | 근거 |
 |---|---|
-| 나가 레일의 「+」로 만든 조직에서 초대 링크를 만들고, 로그인하지 않은 동료가 링크에서 계정을 만들면 그 조직이 레일에 선다. 나가 동료를 빼면 동료의 다음 화면은 `/no-access` 이고 `/api/me` 는 403 이다 | e2e(`apps/shell/e2e/org-membership.spec.ts`) |
+| 나가 레일의 「+」로 만든 조직에서 초대 링크를 만들고, 로그인하지 않은 동료가 링크에서 계정을 만들면 그 조직이 레일에 선다. 나가 동료를 빼면 동료의 다음 화면은 온보딩(`/welcome`)이고 `/api/me` 는 403 이다 | e2e(`apps/shell/e2e/org-membership.spec.ts`) |
 | Postgres 에서 구성원 행을 지우면 그 사람이 남긴 채널 메시지 · 끝낸 스레드가 `on delete cascade` 로 함께 지워진다. 그래서 뺀 때(`removed_at`)를 적는다 | 마이그레이션(`20261105500100_channel_messages.sql` · `20261105950000_thread_closure.sql`) · 계약 테스트(뺀 뒤에도 메시지 · 끝낸 스레드가 남는다) |
 | 블록의 확인 창(`AlertDialogAction`)은 누른다고 저절로 닫히지 않는다. 열린 창이 뒤의 오류 글을 가린다 | e2e 의 실패 사진(마지막 소유자를 빼지 못한 까닭이 창 뒤에 섰다) |
 | 로컬 어댑터의 세션 쿠키에는 이메일이 없다. 초대를 받는 사람의 이메일은 장부의 계정에서 읽는다 | 코드(`packages/kernel/src/auth/local.ts` 의 `readSession`) |
@@ -912,6 +912,7 @@ REST 를 흉내 낸 `fetch` 로만 쟀습니다. 문서는 2026-11-05 에 읽었
 | 「어느 앱으로 열까요?」 · 「항상 이 앱으로 열기」 · 「다른 앱으로 열기」의 자리와 글 | 추측 | 구글 드라이브 · macOS 의 「다음으로 열기」를 떠올려 지었다. 화면 사진으로 견주지 않았다 |
 | 링크가 아닌 파일을 `mediaTypes` 로 열고, 앱 도구가 서명한 주소를 받는 길 | 테스트 · e2e | `packages/kernel/src/drive-links.test.ts` 와 `apps/shell/e2e/drive-links.spec.ts`(PDF 를 올리고 「앱으로 열기」 → 고르기 → 앱 화면, 앱에 넘긴 주소로 쿠키 없이 받기, 고친 주소는 403). 화면 사진 2장(2026-11-06) |
 | 앱 서버가 서명한 주소로 파일을 내려받는지 | e2e | 본보기 앱의 `open_file` 이 받은 주소를 앱 서버에서 `fetch` 해 바이트 수를 카드에 보이고, e2e 가 올린 PDF 의 크기와 같음을 잰다(`drive-links.spec.ts`). 받은 때는 `os.drive_download.received_at` 에 남는다 |
+| 「기본 앱」 화면의 자리 · 글(사이드바 「기본 앱」, 「지우기」, 「지금은 쓸 수 없어요」) | 추측 | 실물 서비스의 기본 앱 설정을 견주지 않고 지었다. 지운 앱·거둔 권한의 줄을 보이는 쪽을 골랐다. 동작은 커널 테스트와 e2e(`drive-links.spec.ts`), 화면 사진 1장(2026-11-06) |
 | 실제 PDF 앱이 그 주소로 PDF 를 그리는지 | 추측 | 본보기 앱은 바이트 수만 센다. 실제 PDF 앱의 도구 모양(`{ url, name, mediaType }`)은 우리 매니페스트의 칸이다 |
 | 내려받기 주소의 5분이 화면이 오래 열려 있을 때도 맞는지 | 추측 | 화면을 연 뒤 5분이 지나면 화면이 들고 있는 주소가 끝난다. 다시 열면 새 주소를 받는다. 오래 열어 두는 화면은 아직 보지 못했다 |
 
@@ -946,13 +947,38 @@ Console 열쇠(`CLAUDE_API_KEY`)로 뜬 아홉 녹취와, 그것으로 도는 e2
 ## 메모리 공간(2026-11-06)
 
 메모리를 드라이브 공간의 `memory/` 로 옮기고 서버가 조합하게 했습니다(`docs/decisions/2026-11-06-메모리는-공간의-memory-폴더이고-세션은-프로젝트-팀-에이전트의-MEMORY-md-를-받는다.md`).
-실물 녹취는 새로 뜨지 않았습니다. 아래는 근거를 나눠 적은 것입니다.
+2026-11-06 14:15~14:19(UTC)에 실물로 돌렸습니다(Sonnet 5.5 · 낮음, 파일 장부, 녹취 `20261106-141543` · `141623` · `141708` · `141815`, 넷을 합쳐 $0.27). 테스트는 `packages/kernel/src/memory-real-recorded.test.ts` 입니다.
+⚠ 깨운 차례의 말(`WAKE_TEXT`)이 채널마다 같아 재생(`findTurn`)이 가장 늦은 녹취의 그 차례를 골라 `channel-session-recorded.test.ts` 를 깨뜨렸습니다. 이 세션이 앞서 받은 말이 든 녹취를 먼저 고르게 고친 뒤 `141543` 도 커밋했습니다.
 
 | 본 것 | 근거 |
 |---|---|
 | 클로드 코드 2.1.318 은 자동 메모리의 `MEMORY.md` 를 앞의 200줄 · 25,000바이트까지 싣는다. 실행 파일에 `var Yp="MEMORY.md",cN=200,BZ=25000` 이 함께 선언되어 있다 | 실행 파일의 글(`node_modules/@anthropic-ai/claude-agent-sdk-linux-x64/claude` 를 `strings` 로 읽었다). 두 값을 어디서 쓰는지는 묶인 코드라 끝까지 따라가지 못했다(추측이 섞였다) |
 | 자동 메모리를 끄는 SDK 설정은 `autoMemoryEnabled`(false 면 자동 메모리 자리를 읽지도 쓰지도 않는다)이고, 백그라운드 정리는 `autoDreamEnabled` 다 | SDK 0.3.318 의 타입 설명(`sdk.d.ts` 의 설정 칸) |
-| 끈 뒤 클로드 코드의 기본 프롬프트에서 자동 메모리의 안내가 빠지는지, 모델이 우리 안내(`memoryGuide`)를 보고 메모리 도구를 고르는지 | 추측. 실물로 확인하지 않았다 |
-| 모델이 Anthropic memory tool 과 같은 칸 이름(`path` · `file_text` · `old_str` · `new_str` · `insert_line` · `insert_text` · `old_path` · `new_path` · `view_range`)을 도구가 나뉘어 있어도 그대로 쓰는지 | 추측. 칸 이름은 Anthropic API 의 memory tool(`memory_20250818`) 문서를 기억에 기대 맞췄고 이번에 문서를 다시 열어 보지 않았다 |
+| 자동 메모리를 끈 뒤에도 모델은 「기억해 둬」에 `mcp__os__memory_*` 를 골랐다. 녹취 넷에서 `Write` · `Edit` 로 메모리를 쓴 일은 없다. 기본 프롬프트에서 자동 메모리 안내가 빠졌는지는 녹취에 시스템 프롬프트가 없어 보지 못했다 | 녹취 넷(도구 호출). 프롬프트는 추측 |
+| 도구가 나뉘어 있어도 모델은 `path` · `file_text` · `old_str` · `new_str` · `insert_line` · `insert_text` 를 그대로 썼고 모두 지금의 Schema 를 지났다(`old_path` · `new_path` · `view_range` 는 쓰지 않았다) | 녹취 넷(Schema 는 테스트로 잼) |
+| 자리에 맞게 썼다. 프로젝트 스레드의 「기억해 둬」는 `/memories/project/MEMORY.md`, DM 의 「기억해」는 `/memories/dm/MEMORY.md` 로 갔다 | 녹취 `141543` · 녹취 `141815` |
+| 다음 세션이 기억을 쓴다. 새 스레드의 도움이는 메모리 도구를 부르지 않고 브리핑에 실린 프로젝트의 MEMORY.md 만으로 PDF 라 답했다. ⚠ 같은 코디네이터의 채널 세션은 세션 하나로 이어 가므로 둘째 스레드의 답은 대화의 앞부분에서 왔을 수 있다. 이어 간 차례의 브리핑에는 메모리 단락이 다시 서지 않는다 | 녹취 `141623` · 녹취 `141543` 의 둘째 브리핑 |
+| 따로 남기라는 말에는 `name` · `description` frontmatter 를 단 새 파일(`/memories/project/고객-담당자-연락은-이메일로만.md`)을 만들었다 | 녹취 `141708` |
+| 코디네이터가 아닌 에이전트의 MEMORY.md 고치기(`memory_insert`)는 「코디네이터만 고쳐요」로 거절됐고, 모델은 그 글대로 `coordinator_send` 로 넘겼다. 코디네이터가 `memory_str_replace` 로 더했다 | 녹취 `141708` · 녹취 `141543` |
+| DM 에서 `/memories/agent/…` 에 쓰기(`memory_create`)는 「읽기 전용」으로 거절됐고, 모델은 DM 메모리에 대신 적을지 물었다 | 녹취 `141815` |
+| 깨우는 말(`WAKE_TEXT`)이 걷은 `mcp__os__summary_update` 를 가리켰다. 모델은 부르지 않았지만 정리기가 그 문장을 에이전트 메모리에 옮겨 적었다. 메모리 도구를 가리키게 고쳤고, 지난 녹취의 말은 같은 말로 쳐서 재생한다(`wake-text.ts`) | 녹취 `141543` 의 셋째 차례 · 장부 |
+| 백그라운드 정리기는 실물 모드에서 30초마다 돌았고 날것 열 개를 모두 정리했다. 다음 다섯 가지가 나왔다. ① 프로젝트의 사실을 두 배포의 **에이전트 공간**에도 적었다(공개 프로젝트라 청중 안이지만 배운 자리가 아니다. 비공개 채널의 날것은 `compileTargets` 가 에이전트 공간에 올리지 않으므로 새지는 않는다) ② 깨우는 말 · 차례의 경과를 에이전트 메모리로 적었다 ③ MEMORY.md 에 이미 있는 사실을 새 파일로 겹쳐 적었다 ④ 모델이 이름 · 설명을 주지 않으면 사실의 앞 여섯 낱말에서 끊은 이름(`firstWords`)과 「…에 대해 배운 것」이 선다 ⑤ 한 파일을 사실마다 따로 고쳐 써서 한 번에 판이 2에서 4로 올랐다. ①②③은 고쳤다(깨우는 말로 연 차례는 쌓지 않고, `dropDuplicateFacts` 가 겹치는 사실을 버리고, 프롬프트에 경과 · 중복 · 에이전트 자리의 범위를 적었다). ④⑤는 열린 채다. 고친 뒤의 실물 확인은 하지 않았다(가짜 정리기 테스트로만 잼) | 장부(`.sessions/ledger`)의 `driveLog` · 파일 본문. 정리기의 비용은 녹취에 없어 재지 못했다 |
 | 채널의 브리핑에 실린 「메모리」 단락과 시스템 프롬프트의 메모리가 실물 차례에서 어림 2천 토큰 안에 드는지 | 도메인 테스트(`memory-folder.test.ts` · `channel-briefing.test.ts`)로만 쟀다. 실물의 토큰 수는 재지 않았다 |
 | 녹취를 재생해도 브리핑은 지금의 장부로 다시 지어져 메모리 단락이 서고, 녹취의 `summary_update` 호출은 그대로 선다 | 커널 테스트(`channel-session-recorded.test.ts`) · e2e(`channel-session.spec.ts`) |
+
+## 내장 도구의 다시 정의(2026-11-06)
+
+`docs/decisions/2026-11-06-내장-도구를-다시-정의하고-계획과-예약은-장부에-둔다.md` 입니다. 실물 녹취는 새로 뜨지 않았습니다.
+
+| 본 것 | 근거 |
+|---|---|
+| SDK 0.3.318 · CLI 2.1.318 의 `init` 에 `Glob` · `Grep` 이 없다 | 녹취(`recordings/` 의 23개 모두, `init` 의 `tools` 를 grep 으로 셌다) |
+| 같은 `init` 에 `TaskCreate` · `TaskGet` · `TaskList` · `TaskUpdate` 도 없다. `allowedTools` 에 넣으면 켜진다고 본다 | 녹취로는 없음을 보았고, 켜지는지는 문서와 추측이다. SDK 에 `CLAUDE_CODE_ENABLE_TASKS` 가 있어 그 변수가 필요할 수도 있다. 다음 실물에서 `init` 을 본다 |
+| 클로드 코드의 예약(`CronCreate`)은 세션 안의 것이라 세션이 끝나면 사라지고 7일 뒤 끝나며, `CLAUDE_CODE_DISABLE_CRON` 으로 끈다. `ScheduleWakeup` 은 `/loop` 의 몸통이다 | Claude Code 공식 문서(2026-11-06 에 읽음) |
+| `AskUserQuestion` 은 `canUseTool` 로 오고, 허락할 때 `updatedInput.answers`(물음의 글 → 고른 보기의 이름, 여럿이면 쉼표)를 실으면 모델이 그 답을 읽는다 | SDK 문서와 타입. 실물 녹취로는 보지 못했다. 질문 카드의 e2e 는 다음 실물 녹취와 함께 둔다 |
+| 모델이 `wake.schedule` · `plan.update` 를 내장 도구 대신 고르는지 | 추측. 도구 설명과 채널 브리핑의 한 줄만 적었다 |
+
+### 세션 예약의 Vercel Schedules 길(2026-11-06)
+
+- 근거(문서 · SDK 타입): 동적 예약은 큐 토픽만 겨누고, 지터 1~15분, 중복 전달이 있을 수 있다. `@vercel/queue` 소비자는 `vercel.json` 의 `experimentalTriggers` 로 푸시된다.
+- 추측: 실제 배포에서 `KERNEL_WAKE_CLOCK=vercel` 로 켰을 때 Next 라우트가 트리거로 불리는지는 확인하지 못했다. 켜기 전까지는 `tick` 이 기본이다.

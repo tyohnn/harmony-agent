@@ -39,6 +39,11 @@ export const memoryLinkPreferences = (state: LedgerState, save: () => void): Lin
 
         return found === undefined ? undefined : { ...found };
     },
+    listLinkPreferences: async (tenantId, userId) =>
+        Object.values(state.linkPreferences)
+            .filter((row) => row.tenantId === tenantId && row.userId === userId)
+            .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.key.localeCompare(b.key))
+            .map((row) => ({ ...row })),
     deleteLinkPreference: async (tenantId, userId, key) =>
     {
         const id = keyOf(tenantId, userId, key);

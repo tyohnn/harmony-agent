@@ -62,9 +62,8 @@ function RegisterForm({ onRegistered }: { readonly onRegistered: () => void })
     return (
         <Card className="gap-4 px-4 py-4">
             <h2 className="font-medium">커넥터 등록</h2>
-            <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">원격 MCP 서버의 주소를 넣으면 바로 두드려 도구를 읽어요.</p>
             <Field>
-                <FieldLabel htmlFor="connector-url">서버 주소</FieldLabel>
+                <FieldLabel htmlFor="connector-url">커넥터 주소</FieldLabel>
                 <Input id="connector-url" value={url} onChange={(event) => setUrl(event.target.value)} placeholder="https://example.com/mcp" />
             </Field>
             <div className="grid gap-4 sm:grid-cols-2">
@@ -73,9 +72,9 @@ function RegisterForm({ onRegistered }: { readonly onRegistered: () => void })
                     <Input id="connector-name" value={name} onChange={(event) => setName(event.target.value)} />
                 </Field>
                 <Field>
-                    <FieldLabel htmlFor="connector-slug">슬러그</FieldLabel>
+                    <FieldLabel htmlFor="connector-slug">앱 번호</FieldLabel>
                     <Input id="connector-slug" value={slug} onChange={(event) => setSlug(event.target.value)} placeholder="my-app" />
-                    <FieldDescription>설치한 앱의 번호가 돼요. 영문 소문자 · 숫자 · 하이픈만 써요.</FieldDescription>
+                    <FieldDescription>영문 소문자, 숫자, 하이픈만 쓸 수 있어요.</FieldDescription>
                 </Field>
             </div>
             {error === null ? null : <p role="alert" className="text-[length:var(--ui-text-sm)] text-destructive">{error}</p>}
@@ -110,7 +109,7 @@ function ConnectorRow({ row, onChanged }: { readonly row: DevConnectorRow; reado
                     <code className="text-[length:var(--ui-text-xs)] text-muted-foreground">{row.connector.slug}</code>
                     <Badge variant={status.tone}>{status.label}</Badge>
                     <span className="ml-auto flex gap-1">
-                        <Button variant="ghost" size="sm" disabled={busy} onClick={() => act(paths.devConnectorScanApi(row.connector.id), "다시 스캔했어요.")}>다시 스캔</Button>
+                        <Button variant="ghost" size="sm" disabled={busy} onClick={() => act(paths.devConnectorScanApi(row.connector.id), "다시 검사했어요.")}>다시 검사</Button>
                         {row.connector.status === "verified" ? null : <Button variant="outline" size="sm" disabled={busy} onClick={() => act(paths.devConnectorVerifyApi(row.connector.id), "도메인을 확인했어요.")}>도메인 확인</Button>}
                     </span>
                 </span>
@@ -119,15 +118,15 @@ function ConnectorRow({ row, onChanged }: { readonly row: DevConnectorRow; reado
                     ? null
                     : (
                         <div className="flex flex-col gap-1 rounded-md bg-muted px-3 py-2 text-[length:var(--ui-text-xs)]">
-                            <span>아래 주소가 이 토큰을 글 그대로 돌려주면 확인돼요.</span>
+                            <span>아래 주소가 이 값을 그대로 보여 주면 확인돼요.</span>
                             <code className="break-all">{row.challenge.url}</code>
                             <code data-slot="challenge-token" className="break-all font-medium">{row.challenge.token}</code>
                         </div>
                     )}
                 <span className="text-[length:var(--ui-text-xs)] text-muted-foreground">
-                    {row.scan === undefined ? "스캔 전" : row.scan.listed ? `도구 ${row.scan.tools.length}개` : row.scan.auth === "oauth" ? "로그인해야 도구를 읽어요" : "도구를 읽지 못했어요"}
+                    {row.scan === undefined ? "검사 전" : row.scan.listed ? `도구 ${row.scan.tools.length}개` : row.scan.auth === "oauth" ? "로그인해야 도구를 읽어요" : "도구를 읽지 못했어요"}
                 </span>
-                {(row.scan?.issues.length ?? 0) === 0 ? null : <ul aria-label="스캔이 든 것" className="flex flex-col gap-0.5 text-[length:var(--ui-text-xs)] text-muted-foreground">{row.scan?.issues.map((issue, index) => <li key={index}>{issueText(issue)}</li>)}</ul>}
+                {(row.scan?.issues.length ?? 0) === 0 ? null : <ul aria-label="검사 결과" className="flex flex-col gap-0.5 text-[length:var(--ui-text-xs)] text-muted-foreground">{row.scan?.issues.map((issue, index) => <li key={index}>{issueText(issue)}</li>)}</ul>}
                 {note === null ? null : <p role="status" className="text-[length:var(--ui-text-xs)]">{note}</p>}
             </Card>
         </li>

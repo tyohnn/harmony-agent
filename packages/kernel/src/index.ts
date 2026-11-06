@@ -11,6 +11,7 @@ export type { Upload } from "./attachments";
 export type { FileNode, FileRead } from "./files";
 export {
     answer,
+    answerQuestion,
     capabilities,
     deleteSession,
     hasSession,
@@ -59,6 +60,11 @@ export type { ChannelFeed, ChannelSessionRef, ChannelMessage, ChannelPost, Chann
 export { addTeamMember, createTeam, getTeam, listTeams, removeTeamMember, setTeamLead } from "./teams";
 export { channelStanding, joinChannel } from "./channel-access";
 export { channelPurpose, purposeOf, setChannelPurpose } from "./channel-purpose";
+export { changePlan, channelPlan, completeThreadPlan } from "./plans";
+export { fireScheduledWake } from "./session-wakes";
+export { runTenantClock } from "./tenant-clock";
+export { SESSION_WAKE_TOPIC, type WakePayload } from "./wake-clock";
+export type { PlanChange, PlanChangeResult } from "./plans";
 export type { PurposeChange } from "./channel-purpose";
 export type { ChannelStanding, Joined } from "./channel-access";
 export type { Actor, Team } from "./teams";
@@ -79,6 +85,8 @@ export { moveDriveBytes } from "./drive-bytes";
 export { moveAllOldMemory } from "./memory-move";
 export { linkOpenerConfig, openDriveLink, readDriveLink } from "./drive-links";
 export { linkOpeners } from "./drive-link-openers";
+export { clearLinkDefault, linkDefaultsOf } from "./link-defaults";
+export type { LinkDefault } from "./link-defaults";
 export { readSignedDrive } from "./drive-signed";
 export type { SignedDriveRead } from "./drive-signed";
 export type { LinkChoice, LinkOpening, LinkWidget } from "./drive-links";
@@ -138,3 +146,7 @@ export type { CaseAdd, EvalRunView, EvalSet, RunStart } from "./app-evals";
 export { evalRunnerFor, realRunner, scriptedRunner } from "./eval-runners";
 export type { CaseRunner } from "./eval-runners";
 export { answerSystemTools } from "./system-tools/mcp";
+export { attach, attachable, attachAllowed, detach, listAttached, loadedForSeat } from "./attach";
+export type { Attachable, AttachOutcome, DetachOutcome } from "./attach";
+export { addOrgSkillVersion, archiveOrgSkill, createOrgSkill, decideOrgSkillVersion, listOrgSkills, orgSkillDetail } from "./org-skills";
+export type { SkillDetail, SkillOutcome, SkillSummary } from "./org-skills";

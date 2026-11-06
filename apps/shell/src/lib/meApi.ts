@@ -6,7 +6,7 @@ import { json, send, type Sent } from "./request";
 /**
  * 들어온 사람과 조직(12단계). 셸의 조직 레일과 계정 메뉴, 로그인 화면이 부른다.
  *
- * ⚠ 401 은 세션이 없는 것, 403 은 어느 조직의 구성원도 아닌 것이다. 셸은 앞의 것이면 로그인으로, 뒤의 것이면 `/no-access` 로 보낸다.
+ * ⚠ 401 은 세션이 없는 것, 403 은 어느 조직의 구성원도 아닌 것이다. 셸은 앞의 것이면 로그인으로, 뒤의 것이면 온보딩(`/welcome`)으로 보낸다.
  */
 const Organization = Schema.Struct({ id: Schema.String, name: Schema.String, role: Schema.Literals(["owner", "member"]) });
 

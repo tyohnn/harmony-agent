@@ -1,5 +1,7 @@
 import { Schema } from "effect";
 
+import { Answers, Question } from "./questions";
+
 /**
  * 세션에서 일어난 일 하나. 실물 세션과 녹취 재생이 같은 모양의 사건을 내고, 창은 이 사건만 보고 화면을 그린다.
  *
@@ -216,6 +218,19 @@ export const SessionEvent = Schema.Union([
         kind: Schema.Literal("memory.written"),
         paths: Schema.Array(Schema.String),
     }),
+    /**
+     * 차례 끝에 자리의 디스크(`/drive/`)에서 바뀐 파일을 드라이브에 올렸다(실행 구조 C-3). 경로는 드라이브 뿌리 아래의 자리다(`project/보고서.md`).
+     * 그사이 원본이 바뀐 파일은 사본(`copy`)으로 올렸고, 올리지 않은 파일은 그 까닭과 함께 싣는다: 이 대화보다 넓은 공간(`wider`) · 쓸 수 없는 공간
+     * (`readonly`) · 드라이브에 둘 수 없는 파일(크기 · 경로 · 형식, `invalid`) · 새 파일을 둘 수 없는 폴더(`outside`)
+     */
+    Schema.Struct({
+        kind: Schema.Literal("drive.synced"),
+        uploaded: Schema.Array(Schema.String),
+        copied: Schema.Array(Schema.Struct({ file: Schema.String, copy: Schema.String })),
+        held: Schema.Array(Schema.Struct({ file: Schema.String, reason: Schema.Literals(["wider", "readonly", "conflict", "invalid", "outside"]) })),
+        /** 디스크의 폴더마다 사람에게 보이는 공간의 이름. 알림이 경로의 첫 마디를 이 이름으로 바꾼다 */
+        spaces: Schema.optionalKey(Schema.Array(Schema.Struct({ folder: Schema.String, name: Schema.String }))),
+    }),
     Schema.Struct({
         kind: Schema.Literal("tasks.background"),
         tasks: Schema.Array(Schema.Struct({
@@ -262,6 +277,20 @@ export const SessionEvent = Schema.Union([
         kind: Schema.Literal("permission.answered"),
         requestId: Schema.String,
         decision: Decision,
+    }),
+    /** 에이전트가 사람에게 객관식으로 묻는다(`AskUserQuestion`). 답(`question.answered`)이 올 때까지 세션이 멈춘다 */
+    Schema.Struct({
+        kind: Schema.Literal("question.asked"),
+        requestId: Schema.String,
+        toolUseId: Schema.String,
+        questions: Schema.Array(Question),
+    }),
+    /** 사람의 답. 답하지 않은 물음은 빠진다. 모두 건너뛰었으면 `skipped` 다 */
+    Schema.Struct({
+        kind: Schema.Literal("question.answered"),
+        requestId: Schema.String,
+        answers: Answers,
+        skipped: Schema.optionalKey(Schema.Boolean),
     }),
     /** 훅 하나가 불렸다. 입력은 SDK 가 넘긴 그대로다 */
     Schema.Struct({

@@ -4,6 +4,7 @@ import type { RecordingEntry } from "@os-playground/session";
 
 import type { ChannelMessage, ThreadClosure } from "./channel";
 import type { Computer } from "./computer";
+import type { Attachment } from "./attachment";
 import type { Agent, AgentVersion } from "./definition";
 import type { DeploymentRun } from "./deployment";
 import type { DriveFile, DriveSpace, FileVersion } from "./drive";
@@ -14,6 +15,9 @@ import type { LocalAccount } from "./identity";
 import type { Notification } from "./inbox";
 import type { Memory, MemoryStore, MemoryVersion } from "./memory";
 import type { Invitation } from "./organization";
+import type { PlanItem } from "./plan";
+import type { SessionWake } from "./session-wake";
+import type { OrgSkill, SkillVersion } from "./skill";
 import type { Instance, Project, SessionRecord, Tenant } from "./store";
 import type { Actor, Invitee, Member, Team } from "./team";
 import type { TeamTemplate, TemplateRecord, TemplateVersion } from "./template";
@@ -87,6 +91,10 @@ export interface LedgerState
     notifications: Record<string, Notification>;
     /** 번호마다 앱이 청한 다시 깨우기 */
     appWakes: Record<string, AppWake>;
+    /** 번호마다 채널의 계획의 작업(2026-11-06) */
+    planItems: Record<string, PlanItem>;
+    /** 번호마다 세션을 잇는 예약(2026-11-06) */
+    sessionWakes: Record<string, SessionWake>;
 
     /** `<테넌트>/<앱>` 마다 앱의 자격 증명(7b-2). 토큰은 봉인한 글로만 둔다 */
     appCredentials: Record<string, AppCredential>;
@@ -94,6 +102,11 @@ export interface LedgerState
     appInstallations: Record<string, AppInstallation>;
     /** `<테넌트>/<사람>/<호스트>` 마다 드라이브 링크의 「항상 이 앱으로 열기」(2026-11-06) */
     linkPreferences: Record<string, LinkPreference>;
+    /** 열쇠(`attachmentKey`)마다 앱 · 독립 스킬을 팀 · 프로젝트 · 배포에 붙인 줄(2026-11-06). 테넌트가 열쇠 앞에 붙는다 */
+    attachments: Record<string, Attachment>;
+    /** 번호마다 조직의 독립 스킬과, 스킬 번호마다 쌓인 판(2026-11-06) */
+    orgSkills: Record<string, OrgSkill>;
+    skillVersions: Record<string, Array<SkillVersion>>;
     /** 토큰의 해시마다 드라이브 파일의 내려받기 주소(2026-11-06) */
     driveDownloads: Record<string, DriveDownload>;
     /** 번호마다 메모리의 날것(2026-11-06) */
@@ -164,9 +177,14 @@ export const emptyLedger = (): LedgerState => ({
     appCalls: [],
     notifications: {},
     appWakes: {},
+    planItems: {},
+    sessionWakes: {},
     appCredentials: {},
     appInstallations: {},
     linkPreferences: {},
+    attachments: {},
+    orgSkills: {},
+    skillVersions: {},
     driveDownloads: {},
     memoryCaptures: {},
     publishers: {},

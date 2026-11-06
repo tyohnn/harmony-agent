@@ -51,7 +51,7 @@ export const EvalSetView = Schema.Struct({
 
 export type EvalSetView = typeof EvalSetView.Type;
 
-export const KIND_LABEL: Readonly<Record<EvalCaseView["kind"], string>> = { positive: "나서야 할 말", negative: "나서지 말아야 할 말" };
+export const KIND_LABEL: Readonly<Record<EvalCaseView["kind"], string>> = { positive: "트리거 발화", negative: "트리거 무시 발화" };
 
 export const SOURCE_LABEL: Readonly<Record<EvalCaseView["source"], string>> = { review: "제출", message: "대화", manual: "직접" };
 
@@ -59,7 +59,7 @@ export const RUNNER_LABEL: Readonly<Record<EvalRunView["runner"], string>> = { r
 
 /** 지난 실행과 견준 바뀜. 그대로면 적지 않는다 */
 export const changeLabel = (change: CaseChange | undefined): string | undefined =>
-    change === "new-fail" ? "새로 떨어짐" : change === "new-pass" ? "새로 통과" : change === "new-case" ? "새 케이스" : undefined;
+    change === "new-fail" ? "새로 실패" : change === "new-pass" ? "새로 통과" : change === "new-case" ? "새 케이스" : undefined;
 
 /** 쉼표나 띄어쓰기로 적은 도구 이름들 */
 export const toolList = (text: string): ReadonlyArray<string> => text.split(/[\s,]+/).map((tool) => tool.trim()).filter((tool) => tool !== "");

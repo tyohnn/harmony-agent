@@ -4,9 +4,9 @@ import { changeLabel, toolList } from "./evals";
 
 describe("평가의 글", () =>
 {
-    it("지난 실행과 견준 바뀜은 새로 떨어짐 · 새로 통과 · 새 케이스만 적는다", () =>
+    it("지난 실행과 견준 바뀜은 새로 실패 · 새로 통과 · 새 케이스만 적는다", () =>
     {
-        expect(changeLabel("new-fail")).toBe("새로 떨어짐");
+        expect(changeLabel("new-fail")).toBe("새로 실패");
         expect(changeLabel("new-pass")).toBe("새로 통과");
         expect(changeLabel("new-case")).toBe("새 케이스");
         expect(changeLabel("still-pass")).toBeUndefined();

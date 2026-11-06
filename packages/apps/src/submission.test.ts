@@ -116,7 +116,7 @@ describe("1차 검토", () =>
     {
         const checks = submissionChecks({ read, skillFiles: {}, connector: { verified: true, platform: false }, scan: { reachable: true, issues: [] } });
 
-        expect(firstReview({ read, checks, toolCount: 2 })).toBe("첫 판이에요. 새로 청하는 권한: conversation.read. 도구 2개 · 스킬 0개예요. 검사를 모두 지났어요. 테스트 케이스대로 써 보고 승인해도 좋아요.");
+        expect(firstReview({ read, checks, toolCount: 2 })).toBe("첫 버전이에요. 새로 청하는 권한: conversation.read. 도구 2개 · 스킬 0개예요. 검사를 모두 지났어요. 테스트 케이스대로 써 보고 승인해도 좋아요.");
     });
 });
 

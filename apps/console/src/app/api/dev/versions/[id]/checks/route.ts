@@ -18,7 +18,7 @@ export const GET = asPerson(async (_request, { params }: Params, kernel): Promis
 
     if (version === undefined || bundle === undefined || publisher === undefined || bundle.publisherId !== publisher.id)
     {
-        return Response.json({ error: "판을 찾지 못했어요." }, { status: 404 });
+        return Response.json({ error: "버전을 찾지 못했어요." }, { status: 404 });
     }
 
     return Response.json({ version: { ...version, skillFiles: {} }, checks: await versionChecks(version, kernel) });
