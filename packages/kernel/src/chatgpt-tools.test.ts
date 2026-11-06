@@ -8,6 +8,7 @@ import { decodeRecording, type AppContext, type RecordingEntry } from "@os-playg
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { appConnection, finishAppConnect, startAppConnect } from "./app-auth/connect";
+import { settleChallenge } from "./app-auth/challenge";
 import { sessionConnection } from "./app-auth/connections";
 import type { SessionFile } from "./app-files";
 import { appTurn, toolChallenge, widgetImages, withAppContext } from "./app-turn";
@@ -131,16 +132,7 @@ describe("도구의 인증 방식(securitySchemes)과 도구 결과의 도전(mc
         expect(await config.store.getAppCredential(config.tenantId, "mixed-app", ORG_HOLDER)).toBeUndefined();
     });
 
-    it("연결한 앱의 도구가 insufficient_scope 도전을 실으면 받은 범위와 도전의 범위를 합쳐 적고 다시 연결(scope)로 둔다", async () =>
-    {
-        await start({ grantScope: "cards.read" });
-        await connect();
-
-        expect(await callWidgetTool("mixed-app", "export_cards", {}, {}, config)).toEqual({ ok: false, reason: "insufficient-scope" });
-        expect(await config.store.getAppCredential(config.tenantId, "mixed-app", ORG_HOLDER)).toMatchObject({ status: "needs-reconnect", reason: "scope", requiredScope: expect.stringContaining("cards.write") });
-    });
-
-    it("연결한 앱이라도 받은 범위가 도구의 oauth2 범위를 담지 못하면 서버에 보내지 않고 범위를 적어 단계 올리기로 잇는다", async () =>
+    it("도구 하나가 범위가 모자라면 그 도구만 막히고 같은 연결의 다른 도구는 그대로 불린다", async () =>
     {
         const app = await start({ grantScope: "cards.read" });
 
@@ -148,7 +140,76 @@ describe("도구의 인증 방식(securitySchemes)과 도구 결과의 도전(mc
 
         expect(await callWidgetTool("mixed-app", "add_card", {}, {}, config)).toEqual({ ok: false, reason: "insufficient-scope" });
         expect(reached(app)).not.toContain("add_card");
-        expect((await config.store.getAppCredential(config.tenantId, "mixed-app", ORG_HOLDER))?.requiredScope).toContain("cards.write");
+        expect(await config.store.getAppCredential(config.tenantId, "mixed-app", ORG_HOLDER)).toMatchObject({ status: "connected", missingScope: "cards.write" });
+        expect(await callWidgetTool("mixed-app", "read_conversation", {}, {}, config)).toMatchObject({ ok: true });
+        expect(await callWidgetTool("mixed-app", "whoami", {}, {}, config)).toMatchObject({ ok: true });
+
+        const turn = await appTurn([{ id: "mixed-app", name: "섞인 앱", server: { url: app.url }, permissions: [] }], "s1", context(), config);
+
+        expect(Object.keys(turn.servers)).toEqual(["mixed-app"]);
+        expect([...turn.disallowedTools].sort()).toEqual(["mcp__mixed-app__add_card", "mcp__mixed-app__secret_tool"]);
+    });
+
+    it("범위를 적지 않은 도구는 403 을 받은 그 도구만 막힌다", async () =>
+    {
+        const app = await start({ grantScope: "cards.read" });
+
+        await connect();
+
+        expect(await callWidgetTool("mixed-app", "export_cards", {}, {}, config)).toEqual({ ok: false, reason: "insufficient-scope" });
+        expect(await config.store.getAppCredential(config.tenantId, "mixed-app", ORG_HOLDER)).toMatchObject({ status: "connected", missingScope: "cards.write", blockedTools: [{ tool: "export_cards", scope: "cards.write" }] });
+
+        const reachedBefore = reached(app).length;
+
+        expect(await callWidgetTool("mixed-app", "export_cards", {}, {}, config)).toEqual({ ok: false, reason: "insufficient-scope" });
+        expect(reached(app)).toHaveLength(reachedBefore);
+        expect(await callWidgetTool("mixed-app", "read_conversation", {}, {}, config)).toMatchObject({ ok: true });
+
+        const turn = await appTurn([{ id: "mixed-app", name: "섞인 앱", server: { url: app.url }, permissions: [] }], "s1", context(), config);
+
+        expect(turn.disallowedTools).toContain("mcp__mixed-app__export_cards");
+        expect(turn.disallowedTools).not.toContain("mcp__mixed-app__read_conversation");
+    });
+
+    it("권한 더 받기로 범위를 받으면 막힌 도구가 다시 불린다", async () =>
+    {
+        const app = await start({ grantScope: "cards.read" });
+
+        await connect();
+        await callWidgetTool("mixed-app", "export_cards", {}, {}, config);
+        await callWidgetTool("mixed-app", "add_card", {}, {}, config);
+
+        delete app.options.grantScope;
+
+        const asked = await connect();
+
+        expect(asked.get("scope")?.split(" ")).toEqual(expect.arrayContaining(["cards.read", "cards.write"]));
+        expect(await config.store.getAppCredential(config.tenantId, "mixed-app", ORG_HOLDER)).not.toHaveProperty("blockedTools");
+        expect(await callWidgetTool("mixed-app", "export_cards", {}, {}, config)).toMatchObject({ ok: true });
+        expect(await callWidgetTool("mixed-app", "add_card", {}, {}, config)).toMatchObject({ ok: true });
+    });
+
+    it("배포의 에이전트 계정 줄은 범위가 모자라다는 답을 받아도 적지 않는다(그 권한은 앱이 제 화면에서 정한다)", async () =>
+    {
+        const agentRow = { appId: "mixed-app", holder: "agent:d1", kind: "agent" as const, status: "connected" as const, scope: "cards.read", resource: "http://127.0.0.1/mcp", sealed: "v1.a.b.c" };
+        const saved = await config.store.saveAppCredential(config.tenantId, { ...agentRow, now: "2026-11-06T00:00:00.000Z" });
+        const scoped: KernelConfig = { ...config, credentialHolder: ORG_HOLDER, credentialActor: "d1" };
+        const app = { id: "mixed-app", name: "섞인 앱", server: { url: "http://127.0.0.1/mcp" }, permissions: [] };
+
+        expect(await settleChallenge(app, scoped, { error: "insufficient_scope", scope: "cards.write" }, true, "export_cards")).toBe("insufficient-scope");
+        expect(await config.store.getAppCredential(config.tenantId, "mixed-app", "agent:d1")).toEqual(saved);
+    });
+
+    it("토큰이 무효면 지금처럼 연결 전체가 다시 연결이다", async () =>
+    {
+        const app = await start();
+
+        await connect();
+        app.revokeAll();
+
+        expect(await callWidgetTool("mixed-app", "read_conversation", {}, {}, config)).toEqual({ ok: false, reason: "needs-reconnect" });
+        expect(await config.store.getAppCredential(config.tenantId, "mixed-app", ORG_HOLDER)).toMatchObject({ status: "needs-reconnect", reason: "revoked" });
+        expect(await callWidgetTool("mixed-app", "list_cards", {}, {}, config)).toEqual({ ok: false, reason: "needs-reconnect" });
     });
 
     it("실물 차례는 화면만 부르는 도구(openai/visibility: private)와 연결하지 않은 앱의 oauth2 도구를 모델의 맥락에서 빼고, 묻지 않는 도구에도 넣지 않는다", async () =>
@@ -256,7 +317,7 @@ describe("실물 녹취 · 모델이 부른 앱 도구의 오류 결과에 실�
         expect(JSON.stringify((returned?.raw as { message?: unknown } | undefined)?.message)).not.toContain("mcp/www_authenticate");
     });
 
-    it("녹취의 SDK 메시지를 실물 차례의 앱에 넣으면 그 도전이 금고의 줄을 다시 연결(scope)로 적고 더 필요한 범위를 합친다", async () =>
+    it("녹취의 SDK 메시지를 실물 차례의 앱에 넣으면 그 도전이 연결은 그대로 두고 그 도구만 막으며, 다음 차례는 그 도구만 모델에게서 뺀다", async () =>
     {
         const app = await start({ grantScope: "cards.read" });
 
@@ -271,7 +332,13 @@ describe("실물 녹취 · 모델이 부른 앱 도구의 오류 결과에 실�
 
         await vi.waitFor(async () =>
         {
-            expect(await config.store.getAppCredential(config.tenantId, "mixed-app", ORG_HOLDER)).toMatchObject({ status: "needs-reconnect", reason: "scope", requiredScope: expect.stringContaining("cards.write") });
+            expect(await config.store.getAppCredential(config.tenantId, "mixed-app", ORG_HOLDER)).toMatchObject({ status: "connected", missingScope: "cards.write", blockedTools: [{ tool: "export_cards", scope: "cards.write" }] });
         });
+
+        const next = await appTurn([{ id: "mixed-app", name: "섞인 앱", server: { url: app.url }, permissions: [] }], "s2", context(), config);
+
+        expect(Object.keys(next.servers)).toEqual(["mixed-app"]);
+        expect(next.disallowedTools).toContain("mcp__mixed-app__export_cards");
+        expect(next.allowedTools).toContain("mcp__mixed-app__read_conversation");
     });
 });

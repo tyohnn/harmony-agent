@@ -353,24 +353,54 @@ describe("갱신과 다시 연결", () =>
         expect((await appTurn([manifest], "s1", context(), config)).servers).toEqual({});
     });
 
-    it("403 insufficient_scope 면 더 필요한 범위를 적고 다시 연결해야 하며, 다시 연결은 받은 범위와 합쳐 청한다", async () =>
+    it("전송의 403 insufficient_scope 는 그 도구만 막고 연결은 연결됨 그대로이며 같은 연결의 다른 도구는 그대로 불린다", async () =>
     {
         const server = await serve({ grantScope: "cards.read" });
 
         await connect();
 
         expect(await callAppTool("secure-app", "add_card", {}, {}, config)).toEqual({ ok: false, reason: "insufficient-scope" });
-        expect(await config.store.getAppCredential(config.tenantId, "secure-app", "org")).toMatchObject({ status: "needs-reconnect", reason: "scope", scope: "cards.read", requiredScope: "cards.read cards.write" });
+        expect(await config.store.getAppCredential(config.tenantId, "secure-app", "org")).toMatchObject({ status: "connected", scope: "cards.read", missingScope: "cards.write", blockedTools: [{ tool: "add_card", scope: "cards.write" }] });
+        expect(await config.store.getAppCredential(config.tenantId, "secure-app", "org")).not.toHaveProperty("reason");
+        expect((await callAppTool("secure-app", "list_cards", {}, {}, config)).ok).toBe(true);
+
+        const sent = server.records.mcp.filter((record) => record.method === "tools/call").length;
+
+        // ⚠ 막힌 도구는 다시 부르면 앱에 보내지 않는다
+        expect(await callAppTool("secure-app", "add_card", {}, {}, config)).toEqual({ ok: false, reason: "insufficient-scope" });
+        expect(server.records.mcp.filter((record) => record.method === "tools/call")).toHaveLength(sent);
+        expect(await appConnection({ id: "secure-app", name: "x", server: { url: server.url }, permissions: [] }, "org", config)).toMatchObject({ state: "connected", missingScope: "cards.write", blockedTools: ["add_card"] });
+    });
+
+    it("권한 더 받기는 받은 범위와 모자란 범위를 합쳐 다시 인가하고, 범위를 받으면 모자란 범위와 막힌 도구를 지워 막힌 도구가 다시 불린다", async () =>
+    {
+        const server = await serve({ grantScope: "cards.read" });
+
+        await connect();
+        await callAppTool("secure-app", "add_card", {}, {}, config);
 
         delete server.options.grantScope;
 
         const again = await connect();
         const scopes = (server.records.authorize.at(-1)?.get("scope") ?? "").split(" ");
+        const credential = await config.store.getAppCredential(config.tenantId, "secure-app", "org");
 
         expect(again.ok).toBe(true);
         expect(scopes).toEqual(expect.arrayContaining(["cards.read", "cards.write"]));
-        expect(await config.store.getAppCredential(config.tenantId, "secure-app", "org")).toMatchObject({ status: "connected" });
+        expect(credential).toMatchObject({ status: "connected" });
+        expect(credential).not.toHaveProperty("missingScope");
+        expect(credential).not.toHaveProperty("blockedTools");
         expect((await callAppTool("secure-app", "add_card", {}, {}, config)).ok).toBe(true);
+    });
+
+    it("갱신은 막힌 도구를 풀지 않는다(범위가 그대로다)", async () =>
+    {
+        await serve({ grantScope: "cards.read" });
+        await connect();
+        await callAppTool("secure-app", "add_card", {}, {}, config);
+
+        expect((await bearerFor({ id: "secure-app", name: "x", server: { url: app?.url ?? "" }, permissions: [] }, config, { force: true })).kind).toBe("token");
+        expect(await config.store.getAppCredential(config.tenantId, "secure-app", "org")).toMatchObject({ status: "connected", blockedTools: [{ tool: "add_card", scope: "cards.write" }] });
     });
 
     it("앱의 서버 주소가 토큰의 자원 밖으로 바뀌면 그 주소에 토큰을 보내지 않고 다시 연결해야 한다", async () =>

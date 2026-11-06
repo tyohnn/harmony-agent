@@ -195,13 +195,13 @@ const OPEN: ToolConnection = { connected: true };
 
 /** 모델이 지금 부를 수 있는 도구인가. 모델이 보는 도구이고, `securitySchemes` 로 보아 지금 연결 · 범위로 부를 수 있어야 한다 */
 const modelCallable = (tool: AppToolInfo, connection: ToolConnection): boolean =>
-    modelVisible(tool.meta) && toolAccess(securitySchemesOf(tool), connection) === "open";
+    modelVisible(tool.meta) && toolAccess(securitySchemesOf(tool), connection, tool.name) === "open";
 
 /** 모델이 부르면 묻지 않을 앱의 도구. 읽기만 한다고 적었고(`readOnlyHint`) 모델이 지금 부를 수 있는 도구만 고른다 */
 export const autoAllowedTools = (appId: string, tools: ReadonlyArray<AppToolInfo>, connection: ToolConnection = OPEN): ReadonlyArray<string> =>
     tools.filter((tool) => tool.annotations?.readOnlyHint === true && modelCallable(tool, connection)).map((tool) => appToolName(appId, tool.name));
 
-/** 모델의 맥락에서 뺄 앱의 도구. 화면만 부르는 도구와 지금 연결 · 범위로 부를 수 없는 도구다 */
+/** 모델의 맥락에서 뺄 앱의 도구. 화면만 부르는 도구와 지금 연결 · 범위로 부를 수 없는 도구(범위가 모자란 도구 · 403 을 받아 막힌 도구)다 */
 export const hiddenTools = (appId: string, tools: ReadonlyArray<AppToolInfo>, connection: ToolConnection = OPEN): ReadonlyArray<string> =>
     tools.filter((tool) => !modelCallable(tool, connection)).map((tool) => appToolName(appId, tool.name));
 
@@ -289,7 +289,7 @@ export const appTurn = async (apps: ReadonlyArray<AppManifest>, sessionId: strin
         (entry.template === undefined ? [] : [[name, { appId: entry.appId, tool: entry.tool, template: entry.template }]])));
     const watch = widgetWatcher(templates);
     const calls = callWatcher(entries);
-    const appOfCall = new Map<string, AppManifest>();
+    const appOfCall = new Map<string, { readonly app: AppManifest; readonly tool: string }>();
     const appsById = new Map(usable.map(({ app, connection }) => [app.id, { app, connection }]));
 
     // ⚠ 모델이 부른 앱 도구의 결과에 도전이 실려 오면 금고에 적는다. 차례를 붙잡지 않게 기다리지 않는다
@@ -300,20 +300,23 @@ export const appTurn = async (apps: ReadonlyArray<AppManifest>, sessionId: strin
             const entry = entries.get(event.name);
             const found = entry === undefined ? undefined : appsById.get(entry.appId);
 
-            if (found !== undefined)
+            if (found !== undefined && entry !== undefined)
             {
-                appOfCall.set(event.toolUseId, found.app);
+                appOfCall.set(event.toolUseId, { app: found.app, tool: entry.tool.name });
             }
 
             return;
         }
 
-        const app = event.kind === "tool.returned" && event.isError ? appOfCall.get(event.toolUseId) : undefined;
-        const challenge = app === undefined || event.kind !== "tool.returned" ? undefined : toolChallenge(raw, event.toolUseId);
+        const call = event.kind === "tool.returned" && event.isError ? appOfCall.get(event.toolUseId) : undefined;
+        const challenge = call === undefined || event.kind !== "tool.returned" ? undefined : toolChallenge(raw, event.toolUseId);
 
-        if (app !== undefined && challenge !== undefined)
+        // ⚠ 범위가 모자라면 그 도구만 막는다. 다음 차례부터 그 도구가 모델의 맥락에서 빠지고, 같은 앱의 다른 도구는 그대로다
+        if (call !== undefined && challenge !== undefined)
         {
-            void settleChallenge(app, config, challenge, appsById.get(app.id)?.connection.connected === true).catch((error: unknown) => console.error(`[kernel] 앱의 도전을 적지 못했어요(${app.id})`, error));
+            const { app, tool } = call;
+
+            void settleChallenge(app, config, challenge, appsById.get(app.id)?.connection.connected === true, tool).catch((error: unknown) => console.error(`[kernel] 앱의 도전을 적지 못했어요(${app.id})`, error));
         }
     };
     const descriptions = new Map<string, Promise<string | undefined>>();

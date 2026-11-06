@@ -5,11 +5,11 @@ import type { Store } from "@os-playground/agents";
 import { decodeManifest, legacyAppsOf, mergeResourceMeta, resultChallenge, securitySchemesOf, toolAccess, widgetCallable, type AppManifest, type InstallationSource, type ManifestResult } from "@os-playground/apps";
 
 import { settleChallenge, toolConnection } from "./app-auth/challenge";
-import { noteInsufficientScope } from "./app-auth/credentials";
+import { noteScopeShortfall } from "./app-auth/credentials";
 import { listAllTools, listingMeta, requestOptions, type CallOptions } from "./app-catalog";
 import { toolFilterOf } from "./app-tool-filter";
 import { ensureTenant, LOCAL_TENANT, type KernelConfig } from "./config";
-import { AppAuthError, withAppClient, type AppSession, type AuthFailure } from "./mcp-client";
+import { AppAuthError, scopeChallengeOf, withAppClient, type AppSession, type AuthFailure } from "./mcp-client";
 
 /**
  * 설치한 앱과 그 앱의 MCP 서버(7단계 App SDK v0).
@@ -24,8 +24,8 @@ import { AppAuthError, withAppClient, type AppSession, type AuthFailure } from "
  * ⚠ 클라이언트는 MCP Apps 확장(`io.modelcontextprotocol/ui`)을 받는다고 알린다. 앱 서버가 그것을 보고 화면 틀이 있는 도구를 낸다.
  * ⚠ 화면이 부르는 도구는 그 앱의 서버로만 간다(다른 앱으로 건너가지 못한다). `visibility` 에 `app` 이 없는 도구는 거절한다.
  * ⚠ 도구의 `securitySchemes`(ChatGPT)를 읽는다. SDK 는 도구 설명의 모르는 칸을 버리므로 `_meta.securitySchemes`(레퍼런스가 둔 거울)를 읽는다.
- *    연결하지 않은 앱의 `oauth2` 도구는 서버에 보내지 않고 연결부터 청하며, 범위가 모자라면 단계 올리기로 잇는다. 도구가 오류 결과에
- *    `mcp/www_authenticate` 를 실으면 401 과 같은 처리기(`app-auth/challenge.ts`)로 넘긴다.
+ *    연결하지 않은 앱의 `oauth2` 도구는 서버에 보내지 않고 연결부터 청하며, 범위가 모자라면 그 도구만 막고 「권한 더 받기」로 잇는다. 도구가 오류
+ *    결과에 `mcp/www_authenticate` 를 싣거나 전송이 403 을 받으면 401 과 같은 처리기(`app-auth/challenge.ts`)로 그 도구의 이름과 함께 넘긴다.
  */
 const TIMEOUT_MS = 8_000;
 
@@ -292,16 +292,22 @@ export const callAppTool = async (appId: string, name: string, args: Readonly<Re
             }
 
             const schemes = securitySchemesOf({ ...("securitySchemes" in tool ? { securitySchemes: tool.securitySchemes } : {}), meta: tool._meta });
-            const access = toolAccess(schemes, connection);
+            const access = toolAccess(schemes, connection, name);
 
             if (access === "connect")
             {
                 return { ok: false, reason: "auth-required" };
             }
 
+            // ⚠ 범위가 모자란 도구는 앱에 보내지 않는다. 적은 범위가 모자라면 그 범위를 적어 「권한 더 받기」를 세우고, 이미 막힌 도구는 다시 적지 않는다
             if (access === "scope")
             {
-                await noteInsufficientScope(app, config, schemes?.oauth2?.join(" "));
+                const declared = schemes?.oauth2?.join(" ");
+
+                if (declared !== undefined && declared !== "")
+                {
+                    await noteScopeShortfall(app, config, { scope: declared });
+                }
 
                 return { ok: false, reason: "insufficient-scope" };
             }
@@ -313,10 +319,21 @@ export const callAppTool = async (appId: string, name: string, args: Readonly<Re
                 return { ok: false, reason: "invalid" };
             }
 
-            const value = await client.callTool({ name, arguments: { ...prepared }, _meta: { ...meta } }, { ...requestOptions(options), toolDefinition: tool });
-            const challenge = resultChallenge(value);
+            const called = await client.callTool({ name, arguments: { ...prepared }, _meta: { ...meta } }, { ...requestOptions(options), toolDefinition: tool })
+                .then((value) => ({ value, challenge: resultChallenge(value) }), (error: unknown) =>
+                {
+                    // ⚠ 전송의 403 `insufficient_scope` 도 이 도구의 것이다. 그 도구만 막게 이름과 함께 적는다
+                    const scoped = scopeChallengeOf(error);
 
-            return challenge === undefined ? { ok: true, value } : { ok: false, reason: await settleChallenge(app, config, challenge, connection.connected) };
+                    if (scoped === undefined)
+                    {
+                        throw error;
+                    }
+
+                    return { value: undefined, challenge: scoped };
+                });
+
+            return called.challenge === undefined ? { ok: true, value: called.value } : { ok: false, reason: await settleChallenge(app, config, called.challenge, connection.connected, name) };
         });
     }
     catch (error)

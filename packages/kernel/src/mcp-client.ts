@@ -1,5 +1,5 @@
 import { Client, InsufficientScopeError, SdkHttpError, StreamableHTTPClientTransport, type AuthProvider, type StandardSchemaV1 } from "@modelcontextprotocol/client";
-import { MCP_APP_MIME, type AppManifest } from "@os-playground/apps";
+import { MCP_APP_MIME, type AppManifest, type BearerChallenge } from "@os-playground/apps";
 
 import { settleChallenge } from "./app-auth/challenge";
 import { bearerFor } from "./app-auth/credentials";
@@ -12,7 +12,8 @@ import type { KernelConfig } from "./config";
  *    `versionNegotiation: "auto"` 가 `server/discover` 로 두드리고, 새 서버면 요청마다 `_meta` 를 실어 상태 없이 부르고, 옛 서버면
  *    `initialize` 로 붙는다(`docs/decisions/2026-11-05-원격-앱의-OAuth-와-자격-증명-금고와-MCP-2026-07-28.md`).
  * ⚠ **금고의 토큰을 `Authorization: Bearer` 로 모든 요청에 싣는다.** 401 이면 한 번 갱신해 다시 부르고, 그래도 401 이면 「다시 연결」로 적는다.
- *    403 `insufficient_scope` 면 더 필요한 범위를 적고 「다시 연결」로 둔다. 사람이 동의해야 범위가 늘어나서, 여기서 인가 흐름을 열지 않는다.
+ *    403 `insufficient_scope` 면 연결은 그대로 두고 모자란 범위를 적는다. 도구 호출의 403 은 부른 쪽이 도구 이름과 함께 적는다(`scopeChallengeOf`).
+ *    사람이 「권한 더 받기」로 동의해야 범위가 늘어나서, 여기서 인가 흐름을 열지 않는다.
  * ⚠ **부를 때마다 붙고 끊는다.** 새 서버는 상태가 없고, 화면 틀과 화면의 도구 호출은 드물다.
  */
 export type AuthFailure = "auth-required" | "needs-reconnect" | "insufficient-scope";
@@ -71,6 +72,10 @@ const authFor = (app: AppManifest, config: KernelConfig, first: string | undefin
     };
 };
 
+/** SDK 가 던진 403 `insufficient_scope` 를 도전으로 옮긴다. 그 오류가 아니면 `undefined` 다. 도구 호출이 그 도구의 이름과 함께 적으려고 쓴다 */
+export const scopeChallengeOf = (error: unknown): BearerChallenge | undefined =>
+    error instanceof InsufficientScopeError ? { error: "insufficient_scope", ...(error.requiredScope === undefined ? {} : { scope: error.requiredScope }) } : undefined;
+
 /** SDK 가 던진 인증의 실패를 금고에 적고 우리 까닭으로 옮긴다. 인증의 실패가 아니면 그대로 던진다 */
 const settleAuth = async (error: unknown, app: AppManifest, config: KernelConfig, connected: boolean): Promise<never> =>
 {
@@ -79,10 +84,12 @@ const settleAuth = async (error: unknown, app: AppManifest, config: KernelConfig
         throw error;
     }
 
-    // ⚠ 도구 결과의 도전(`mcp/www_authenticate`)과 같은 처리기를 지난다(`app-auth/challenge.ts`)
-    if (error instanceof InsufficientScopeError)
+    // ⚠ 도구 결과의 도전(`mcp/www_authenticate`)과 같은 처리기를 지난다(`app-auth/challenge.ts`). 도구가 아닌 요청이라 막을 도구는 없다
+    const scoped = scopeChallengeOf(error);
+
+    if (scoped !== undefined)
     {
-        throw new AppAuthError(await settleChallenge(app, config, { error: "insufficient_scope", ...(error.requiredScope === undefined ? {} : { scope: error.requiredScope }) }, true));
+        throw new AppAuthError(await settleChallenge(app, config, scoped, true));
     }
 
     if (error instanceof SdkHttpError && error.status === 401)

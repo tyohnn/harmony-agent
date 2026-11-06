@@ -20,6 +20,7 @@ import {
     resourceCovers,
     scopeUnion,
     sealContext,
+    stepUpScope,
     validHolder,
     withOpenId,
     type AppCredential,
@@ -216,7 +217,7 @@ export const startAppConnect = async (appId: string, options: { readonly returnT
         ...(found.value.challengeScope === undefined ? {} : { challenge: found.value.challengeScope }),
         ...(found.value.scopesSupported === undefined ? {} : { scopesSupported: found.value.scopesSupported }),
         ...(server.scopesSupported === undefined ? {} : { serverScopes: server.scopesSupported }),
-        ...(sameResource ? { previous: scopeUnion(credential?.scope, credential?.requiredScope) } : {}),
+        ...(sameResource ? { previous: stepUpScope(credential) } : {}),
     });
     // ⚠ 사람의 줄은 openid 를, 조직 소유자의 줄은 앱이 받으면 에이전트 등록의 범위를 함께 청한다(`agents.ts`)
     const scope = holderPerson(holder) === undefined ? requested : withOpenId(scopeUnion(requested, await agentScopeFor(app, holder, config)), server.scopesSupported);

@@ -1,14 +1,14 @@
 import {
     callChain,
-    coversScope,
     credentialFits,
     freshness,
+    noteShortfall,
     ORG_HOLDER,
     personHolder,
     readTokens,
     refreshBody,
     sealContext,
-    scopeUnion,
+    shortfallAfterGrant,
     tokenErrorOf,
     type AppCredential,
     type AppManifest,
@@ -136,11 +136,15 @@ export const credentialFields = (credential: AppCredential): Omit<AppCredential,
     return fields;
 };
 
-/** 토큰을 받은 뒤 금고에 적는다. 다시 연결해야 하는 까닭은 지우고, 더 필요하던 범위를 받았으면 그것도 지운다 */
-export const storeTokens = async (config: KernelConfig, key: Buffer, credential: AppCredential, tokens: AppTokens, secrets: Omit<TokenSecrets, "accessToken" | "refreshToken">, now: Date): Promise<AppCredential> =>
+/**
+ * 토큰을 받은 뒤 금고에 적는다. 다시 연결해야 하는 까닭은 지우고, 받은 범위가 담은 모자란 범위도 지운다.
+ *
+ * ⚠ 사람이 다시 인가했으면(`regranted`: 연결하기 · 권한 더 받기 · 증서) 막힌 도구를 모두 풀어 다시 불러 보게 한다. 갱신은 받은 범위가 담은 도구만 푼다.
+ */
+export const storeTokens = async (config: KernelConfig, key: Buffer, credential: AppCredential, tokens: AppTokens, secrets: Omit<TokenSecrets, "accessToken" | "refreshToken">, now: Date, regranted = true): Promise<AppCredential> =>
 {
-    const { reason: _reason, requiredScope, expiresAt: _expires, ...rest } = credentialFields(credential);
-    const still = requiredScope !== undefined && !coversScope(tokens.scope, requiredScope) ? { requiredScope } : {};
+    const { reason: _reason, requiredScope: _required, missingScope: _missing, blockedTools: _blocked, expiresAt: _expires, ...rest } = credentialFields(credential);
+    const still = shortfallAfterGrant(credential, tokens.scope, regranted);
     const sealed = sealJson(key, { ...secrets, accessToken: tokens.accessToken, ...(tokens.refreshToken === undefined ? {} : { refreshToken: tokens.refreshToken }) }, sealContext(config.tenantId, credential.appId, "tokens", credential.holder));
 
     return config.store.saveAppCredential(config.tenantId, {
@@ -155,12 +159,11 @@ export const storeTokens = async (config: KernelConfig, key: Buffer, credential:
 };
 
 /** 「다시 연결」로 적는다. 토큰은 지우지 않는다(사람이 다시 연결할 때 같은 인가 서버의 클라이언트 번호를 다시 쓴다) */
-export const markReconnect = async (config: KernelConfig, credential: AppCredential, reason: ReconnectReason, now: Date, requiredScope?: string): Promise<AppCredential> =>
+export const markReconnect = async (config: KernelConfig, credential: AppCredential, reason: ReconnectReason, now: Date): Promise<AppCredential> =>
     config.store.saveAppCredential(config.tenantId, {
         ...credentialFields(credential),
         status: credential.sealed === undefined ? credential.status : "needs-reconnect",
         reason,
-        ...(requiredScope === undefined ? {} : { requiredScope }),
         now: now.toISOString(),
     });
 
@@ -196,7 +199,7 @@ const refresh = async (config: KernelConfig, key: Buffer, credential: AppCredent
         {
             const { accessToken: _access, refreshToken: _refresh, ...rest } = secrets;
 
-            await storeTokens(config, key, credential, tokens.value, rest, now);
+            await storeTokens(config, key, credential, tokens.value, rest, now, false);
 
             return { kind: "token", token: tokens.value.accessToken };
         }
@@ -347,16 +350,23 @@ export const bearerFor = async (app: AppManifest, config: KernelConfig, options:
 };
 
 /**
- * 서버가 403 `insufficient_scope` 로 더 필요한 범위를 알렸다. 받은 범위와 합쳐 적고 「다시 연결」로 둔다(단계 올리기는 사람이 다시 동의한다). 에이전트
- * 계정의 줄은 적지 않는다.
+ * 범위가 모자랐다(403 `insufficient_scope` · 도구 결과의 같은 도전 · 도구가 적은 범위를 받은 범위가 담지 못함). 이 부름이 실은 줄에 모자란 범위를
+ * 더하고, 도구 이름을 주면 그 도구를 막는다.
+ *
+ * ⚠ **연결 상태와 까닭은 그대로 둔다.** 같은 연결의 다른 도구는 계속 부른다. 범위는 사람이 「권한 더 받기」로 다시 동의해야 늘어서, 여기서 인가 흐름을
+ *    열지 않는다(2026-11-06 에 다시 정함).
+ * ⚠ 에이전트 계정의 줄에는 적지 않는다. 그 권한은 앱이 제 화면에서 정하고 「권한 더 받기」로 넓어지지 않는다.
  */
-export const noteInsufficientScope = async (app: AppManifest, config: KernelConfig, scope: string | undefined, now: Date = new Date()): Promise<void> =>
+export const noteScopeShortfall = async (app: AppManifest, config: KernelConfig, challenge: { readonly scope?: string; readonly tool?: string }, now: Date = new Date()): Promise<void> =>
 {
     const credential = await activeCredential(app.id, config);
 
-    // ⚠ 에이전트 계정의 권한은 앱이 제 화면에서 정한다. 다시 연결해도 넓어지지 않으므로 줄을 막지 않는다
-    if (credential !== undefined && credential.kind !== "agent")
+    if (credential === undefined || credential.kind === "agent")
     {
-        await markReconnect(config, credential, "scope", now, scopeUnion(credential.requiredScope, credential.scope, scope));
+        return;
     }
+
+    const { missingScope: _missing, blockedTools: _blocked, ...rest } = credentialFields(credential);
+
+    await config.store.saveAppCredential(config.tenantId, { ...rest, ...noteShortfall(credential, challenge), now: now.toISOString() });
 };
