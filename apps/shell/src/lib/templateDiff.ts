@@ -1,4 +1,4 @@
-import type { KeyedChanges, MemberField, Template, TemplateDiff } from "@os-playground/agents";
+import type { GeneralField, KeyedChanges, MemberField, Template, TemplateDiff } from "@os-playground/agents";
 
 /**
  * 판 내력의 차이를 화면의 줄로 옮긴다. 렌더링됨은 도메인의 차이(`diffTemplates`)를 단락마다 「더함 · 뺌 · 바뀜」 줄로 펴고,
@@ -25,6 +25,8 @@ export interface ChangeSection
 
 const MEMBER_FIELDS: Readonly<Record<MemberField, string>> = { role: "역할", agent: "정의", initialMessage: "첫 말", budgetUsd: "예산" };
 
+const GENERAL_LABELS: Readonly<Record<GeneralField, string>> = { name: "이름", description: "설명", purpose: "목적" };
+
 const roleIn = (template: Template, key: string): string => template.members.find((member) => member.key === key)?.role ?? key;
 
 const keyedRows = (changes: KeyedChanges, label: (key: string, change: ChangeKind) => string): ReadonlyArray<ChangeRow> => [
@@ -44,7 +46,7 @@ export const changeSections = (diff: TemplateDiff, before: Template, after: Temp
             title: "일반",
             rows: diff.general.map((field) => ({
                 change: "changed" as const,
-                label: field === "name" ? "이름" : "설명",
+                label: GENERAL_LABELS[field],
                 detail: `${quote(before[field])} → ${quote(after[field])}`,
             })),
         },
@@ -66,6 +68,7 @@ export const changeSections = (diff: TemplateDiff, before: Template, after: Temp
             rows: [
                 ...keyedRows(diff.project.folders, (folder) => `${folder}/`),
                 ...keyedRows(diff.project.files, (path) => path),
+                ...(diff.project.purpose ? [{ change: "changed" as const, label: "목적", detail: `${quote(before.project.purpose)} → ${quote(after.project.purpose)}` }] : []),
                 ...(diff.project.firstMessage ? [{ change: "changed" as const, label: "첫 말" }] : []),
                 ...keyedRows(diff.project.schedules, (key) => `일정 · ${roleIn(after, key.split(" ")[0] ?? key)} ${key.split(" ").slice(1, 6).join(" ")}`),
             ],

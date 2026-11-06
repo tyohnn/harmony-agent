@@ -13,7 +13,7 @@ import { introductionText, permissionLabel } from "@/lib/templates";
 import type { PlanView } from "@/lib/templatesApi";
 
 /**
- * 넣기 › 계획 보기. 넣으면 무엇이 생기는지를 한 장으로 보인다: 팀 · 팀원(역할 · 정의 · 모델 · 일정) · 승인자 · 팀 공간의 틀 · 빠진 앱 ·
+ * 넣기 › 계획 보기. 넣으면 무엇이 생기는지를 한 장으로 보인다: 팀(이름 · 칸을 채운 목적) · 팀원(역할 · 정의 · 모델 · 일정) · 승인자 · 팀 공간의 틀 · 빠진 앱 ·
  * 그대로 남는 자리표시 · 팀 채널에 올라갈 소개.
  *
  * ⚠ 빠진 앱은 넣기를 막지 않는다. 앱 화면으로 가는 「설치하기」를 함께 둔다.
@@ -37,6 +37,18 @@ export function PlanReview({ plan }: { readonly plan: PlanView })
         <div className="flex flex-col">
             <Block title="팀">
                 <p><span className="font-medium">{plan.team.name}</span> · 팀원 {plan.members.length}명{lead === undefined ? "" : ` · 팀장 ${lead.role}`}</p>
+                <dl className="grid gap-x-4 gap-y-1 text-[length:var(--ui-text-sm)] sm:grid-cols-[auto_minmax(0,1fr)]">
+                    <dt className="text-muted-foreground">목적</dt>
+                    <dd>{plan.team.purpose === "" ? "없음" : plan.team.purpose}</dd>
+                    {plan.projectPurpose === ""
+                        ? null
+                        : (
+                            <>
+                                <dt className="text-muted-foreground">프로젝트의 목적</dt>
+                                <dd>{plan.projectPurpose}</dd>
+                            </>
+                        )}
+                </dl>
             </Block>
 
             <Block title="팀원">

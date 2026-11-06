@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-import type { Template } from "@os-playground/agents";
+import { PURPOSE_LIMIT, type Template } from "@os-playground/agents";
 import { TagInput } from "@os-playground/blocks/tag-input";
 import { Textarea } from "@os-playground/ui/components/textarea";
 
@@ -12,7 +12,7 @@ import { FileListEditor, ScheduleRows } from "./TemplateParts";
 
 /**
  * 템플릿 › 일정과 공간 틀. 일정 탭은 팀 일정(팀원의 배포를 그 시각에 깨우고 말을 보낸다), 공간 틀 탭은 팀 공간의 틀 파일과 프로젝트
- * 템플릿(폴더 · 파일 · 첫 말 · 일정)이다.
+ * 템플릿(목적 · 폴더 · 파일 · 첫 말 · 일정)이다.
  *
  * ⚠ 팀원 하나에 팀 일정은 하나다. 첫 말이 있는 팀원에게 일정을 더하면 그 첫 말이 일정의 말이 된다(둘을 함께 두지 않는다).
  * ⚠ 프로젝트 템플릿의 일정은 아직 걸리지 않는다. 템플릿을 넣어 연 프로젝트는 걸어야 할 일정을 돌려받기만 한다(결정 노트의 열린 것).
@@ -69,7 +69,8 @@ export function TemplateSpaceTab({ shown, readOnly, onChange }: { readonly shown
             <ConfigSection title="팀 공간의 틀" optional description="넣으면 새 팀 공간에 이 파일들이 첫 판으로 서요. {{이름}} 자리에는 채운 값이 들어가요.">
                 <FileListEditor label="팀 공간의 틀" files={shown.space} readOnly={readOnly} onChange={(space) => onChange({ ...shown, space })} />
             </ConfigSection>
-            <ConfigSection title="프로젝트 템플릿" optional description="이 템플릿으로 만든 팀이 새 프로젝트를 열 때 생길 폴더 · 파일 · 첫 말이에요.">
+            <ConfigSection title="프로젝트 템플릿" optional description="이 템플릿으로 만든 팀이 새 프로젝트를 열 때 생길 목적 · 폴더 · 파일 · 첫 말이에요.">
+                <ConfigField label="목적" optional><Textarea rows={2} maxLength={PURPOSE_LIMIT} value={project.purpose ?? ""} onChange={(event) => setProject({ purpose: event.target.value })} /></ConfigField>
                 <div className="flex flex-col gap-1.5">
                     <span className="font-medium">폴더</span>
                     <TagInput label="폴더" placeholder="적고 Enter" value={project.folders} disabled={readOnly} onValueChange={(folders) => setProject({ folders })} />

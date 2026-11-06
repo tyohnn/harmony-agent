@@ -27,6 +27,18 @@ describe("고칠 곳의 문구와 자리", () =>
     });
 });
 
+describe("목적의 고칠 곳", () =>
+{
+    it("템플릿의 목적이 길면 그 탭에서, 칸을 채워 넘치면 계획 보기에서 알린다", () =>
+    {
+        expect(issueView({ kind: "purpose_too_long", at: "purpose" }, SEO_GEO_TEAM)).toEqual({ tab: "config", where: "일반 · 목적", message: "목적은 200자까지 적을 수 있어요." });
+        expect(issueView({ kind: "purpose_too_long", at: "project.purpose" }, SEO_GEO_TEAM)).toMatchObject({ tab: "space", where: "프로젝트 템플릿 · 목적" });
+        expect(issueView({ kind: "purpose_overflow", at: "purpose" }, SEO_GEO_TEAM).message).toBe("채운 값을 넣으면 200자를 넘어요. 값을 줄이거나 템플릿의 목적을 고쳐 주세요.");
+        expect(stepOfIssue({ kind: "purpose_overflow", at: "project.purpose" })).toBe("review");
+        expect(firstBlockedStep([{ kind: "purpose_overflow", at: "purpose" }])).toBe("review");
+    });
+});
+
 describe("넣기 마법사의 걸음", () =>
 {
     it("빠진 값은 채울 칸, 승인자는 승인자, 팀 이름과 넣는 사람은 조직, 템플릿 자체의 문제는 계획 보기의 고칠 곳이다", () =>
@@ -78,6 +90,16 @@ describe("저장 전의 다듬기", () =>
             { name: "company", label: "회사 이름", kind: "text", required: true },
             { name: "language", label: "언어", kind: "choice", required: true, default: "한국어", options: ["한국어", "English"] },
         ]);
+    });
+
+    it("목적은 앞뒤 빈칸을 걷고, 비운 팀 · 프로젝트의 목적은 칸째 뺀다", () =>
+    {
+        const spaced = cleanTemplate({ ...SEO_GEO_TEAM, purpose: "  매주 글을 내요 ", project: { ...SEO_GEO_TEAM.project, purpose: " 이번 달 글을 내요 " } });
+        const emptied = cleanTemplate({ ...SEO_GEO_TEAM, purpose: " ", project: { ...SEO_GEO_TEAM.project, purpose: "" } });
+
+        expect([spaced.purpose, spaced.project.purpose]).toEqual(["매주 글을 내요", "이번 달 글을 내요"]);
+        expect(emptied).not.toHaveProperty("purpose");
+        expect(emptied.project).not.toHaveProperty("purpose");
     });
 
     it("본보기 템플릿은 다듬어도 그대로이고, 목록은 쉼표와 줄로 나눈다", () =>

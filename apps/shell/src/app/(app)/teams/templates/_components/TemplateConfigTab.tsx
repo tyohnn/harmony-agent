@@ -1,7 +1,7 @@
 "use client";
 
 import { PERMISSIONS } from "@os-playground/apps";
-import type { Template, TemplateVariable } from "@os-playground/agents";
+import { PURPOSE_LIMIT, type Template, type TemplateVariable } from "@os-playground/agents";
 import { TagInput } from "@os-playground/blocks/tag-input";
 import { Checkbox } from "@os-playground/ui/components/checkbox";
 import { Input } from "@os-playground/ui/components/input";
@@ -14,7 +14,7 @@ import { permissionLabel, VARIABLE_KINDS } from "@/lib/templates";
 import { AddButton, RowCard } from "./TemplateParts";
 
 /**
- * 템플릿 › 구성. Console 의 구성처럼 왼쪽에 제목과 설명, 오른쪽에 칸이 서는 단락 넷이다: 일반 · 채울 칸 · 필요한 앱 · 승인 자리.
+ * 템플릿 › 구성. Console 의 구성처럼 왼쪽에 제목과 설명, 오른쪽에 칸이 서는 단락 넷이다: 일반(이름 · 설명 · 팀의 목적) · 채울 칸 · 필요한 앱 · 승인 자리.
  *
  * ⚠ 채울 칸의 이름은 프롬프트 · 일정의 말 · 틀 파일의 `{{이름}}` 자리에 쓰인다. 이름을 바꾸면 그 자리도 함께 고쳐야 한다.
  * ⚠ 고르는 칸이 아니면 고를 것을 받지 않는다. 저장할 때 다듬는다(`cleanTemplate`).
@@ -29,12 +29,13 @@ export function TemplateConfigTab({ shown, readOnly, onChange }: { readonly show
 
     return (
         <>
-            <ConfigSection title="일반" description="이 템플릿이 어떤 팀을 만드는지 적어요. 넣으면 팀 이름의 기본값이 돼요.">
+            <ConfigSection title="일반" description="넣으면 이름은 팀 이름의 기본값이, 목적은 그 팀의 목적이 돼요.">
                 <ConfigField label="이름"><Input value={shown.name} onChange={(event) => onChange({ ...shown, name: event.target.value })} /></ConfigField>
                 <ConfigField label="설명" optional><Textarea rows={2} value={shown.description ?? ""} onChange={(event) => onChange({ ...shown, description: event.target.value })} /></ConfigField>
+                <ConfigField label="목적" optional><Textarea rows={2} maxLength={PURPOSE_LIMIT} placeholder="예: {{company}}의 글이 검색에 잡히도록 매주 발행해요" value={shown.purpose ?? ""} onChange={(event) => onChange({ ...shown, purpose: event.target.value })} /></ConfigField>
             </ConfigSection>
 
-            <ConfigSection title="채울 칸" optional description="넣는 조직이 채우는 값이에요. 프롬프트 · 일정의 말 · 틀 파일의 {{이름}} 자리에 들어가요.">
+            <ConfigSection title="채울 칸" optional description="넣는 조직이 채우는 값이에요. 프롬프트 · 목적 · 일정의 말 · 틀 파일의 {{이름}} 자리에 들어가요.">
                 {shown.variables.map((variable, index) => (
                     <RowCard key={index} title={variable.label === "" ? "새 칸" : variable.label} removeLabel={`${variable.label === "" ? "새 칸" : variable.label} 빼기`} readOnly={readOnly} onRemove={() => onChange({ ...shown, variables: shown.variables.filter((_, at) => at !== index) })}>
                         <div className="grid gap-3 sm:grid-cols-2">

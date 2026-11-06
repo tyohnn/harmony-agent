@@ -17,6 +17,16 @@ describe("판 내력의 차이(렌더링됨)", () =>
         expect(changeSections(diffTemplates(SEO_GEO_TEAM, SEO_GEO_TEAM), SEO_GEO_TEAM, SEO_GEO_TEAM)).toEqual([]);
     });
 
+    it("팀의 목적은 일반에, 프로젝트 템플릿의 목적은 프로젝트 템플릿에 전과 후를 적은 바뀜 줄로 선다", () =>
+    {
+        const after: Template = { ...SEO_GEO_TEAM, purpose: "매주 글 세 편을 내요.", project: { ...SEO_GEO_TEAM.project, purpose: "" } };
+
+        expect(changeSections(diffTemplates(SEO_GEO_TEAM, after), SEO_GEO_TEAM, after)).toEqual([
+            { title: "일반", rows: [{ change: "changed", label: "목적", detail: `「${SEO_GEO_TEAM.purpose ?? ""}」 → 「매주 글 세 편을 내요.」` }] },
+            { title: "프로젝트 템플릿", rows: [{ change: "changed", label: "목적", detail: `「${SEO_GEO_TEAM.project.purpose ?? ""}」 → 비어 있음` }] },
+        ]);
+    });
+
     it("팀원은 역할로 적고, 뺀 팀원은 앞 판에서 찾으며, 바뀐 팀원은 바뀐 칸을 · 팀장은 전과 후를 적는다", () =>
     {
         const [researcher, planner, writer] = SEO_GEO_TEAM.members;

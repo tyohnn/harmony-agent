@@ -59,7 +59,9 @@ const MissingApp = Schema.Struct({ appId: Schema.String, installed: Schema.Boole
 
 export const PlanView = Schema.Struct({
     kind: Schema.Literal("planned"),
-    team: Schema.Struct({ name: Schema.String }),
+    team: Schema.Struct({ name: Schema.String, purpose: Schema.String }),
+    /** 이 팀이 템플릿으로 여는 프로젝트의 목적. 칸을 채운 글이고, 없으면 빈 글이다 */
+    projectPurpose: Schema.String,
     members: Schema.Array(Schema.Struct({
         key: Schema.String,
         role: Schema.String,

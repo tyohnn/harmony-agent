@@ -89,6 +89,8 @@ const placeOf = (at: string, template: Template | undefined): { readonly tab: Te
             return { tab: "config", where: `필요한 앱 · ${tail}`, name: tail };
         case "name":
             return { tab: "config", where: "일반 · 이름", name: "" };
+        case "purpose":
+            return { tab: "config", where: "일반 · 목적", name: "" };
         case "teamName":
             return { tab: "config", where: "팀 이름", name: "" };
         case "by":
@@ -111,6 +113,11 @@ const placeOf = (at: string, template: Template | undefined): { readonly tab: Te
     if (head.startsWith("project.schedules") || at.startsWith("project.schedules"))
     {
         return { tab: "space", where: "프로젝트 템플릿 · 일정", name: "" };
+    }
+
+    if (at === "project.purpose")
+    {
+        return { tab: "space", where: "프로젝트 템플릿 · 목적", name: "" };
     }
 
     if (at.startsWith("space/"))
@@ -176,20 +183,23 @@ export const fieldIssue = (issues: ReadonlyArray<TemplateIssue>, at: string, tem
 const optionalText = (value: string | undefined): string | undefined => (value === undefined || value.trim() === "" ? undefined : value.trim());
 
 /**
- * 저장 전에 초안을 다듬는다. 이름 · 열쇠 · 경로의 앞뒤 빈칸을 걷고, 비운 선택 칸(설명 · 기본값 · 첫 말 · 이유)은 칸째 뺀다.
+ * 저장 전에 초안을 다듬는다. 이름 · 열쇠 · 경로의 앞뒤 빈칸을 걷고, 비운 선택 칸(설명 · 목적 · 기본값 · 첫 말 · 이유)은 칸째 뺀다.
  * 고르는 칸이 아닌 칸의 고를 것도 뺀다. 화면이 빈 글을 남기면 기본값 · 첫 말의 규칙에 걸리기 때문이다.
  */
 export const cleanTemplate = (draft: Template): Template =>
 {
     const description = optionalText(draft.description);
+    const purpose = optionalText(draft.purpose);
     const firstMessage = optionalText(draft.project.firstMessage);
-    const { description: _description, ...rest } = draft;
-    const { firstMessage: _firstMessage, ...project } = draft.project;
+    const projectPurpose = optionalText(draft.project.purpose);
+    const { description: _description, purpose: _purpose, ...rest } = draft;
+    const { firstMessage: _firstMessage, purpose: _projectPurpose, ...project } = draft.project;
 
     return {
         ...rest,
         name: draft.name.trim(),
         ...(description === undefined ? {} : { description }),
+        ...(purpose === undefined ? {} : { purpose }),
         members: draft.members.map(({ initialMessage, ...member }) =>
         {
             const message = optionalText(initialMessage);
@@ -214,6 +224,7 @@ export const cleanTemplate = (draft: Template): Template =>
             folders: project.folders.map((folder) => folder.trim()).filter((folder) => folder !== ""),
             files: project.files.map((file) => ({ ...file, path: file.path.trim() })),
             ...(firstMessage === undefined ? {} : { firstMessage }),
+            ...(projectPurpose === undefined ? {} : { purpose: projectPurpose }),
         },
         variables: draft.variables.map(({ default: fallback, options, description: about, ...variable }) =>
         {
