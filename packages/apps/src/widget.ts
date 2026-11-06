@@ -225,5 +225,6 @@ export const openAiGlobals = (input: GlobalsInput): Readonly<Record<string, unkn
     locale: input.locale,
     userAgent: { device: { type: "desktop" }, capabilities: { hover: true, touch: false } },
     safeArea: { insets: { top: 0, bottom: 0, left: 0, right: 0 } },
-    view: { mode: input.displayMode === "inline" ? "inline" : "modal" },
+    // ⚠ `view` 는 모달(`requestModal`)로 띄운 화면인지를 말한다. 크게 보기 · 작은 창은 표시 방식(`displayMode`)이고 모달이 아니다
+    view: { mode: "inline" },
 });

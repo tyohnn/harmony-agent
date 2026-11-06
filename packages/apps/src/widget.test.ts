@@ -124,4 +124,9 @@ describe("화면 틀", () =>
         expect(globals).toMatchObject({ toolInput: { title: "우유 사기" }, toolOutput: { cards: [] }, toolResponseMetadata: { ids: ["c1"] }, widgetState: { selected: "c1" }, theme: "dark", displayMode: "inline", maxHeight: 560, locale: "ko-KR" });
         expect(openAiGlobals({ input: {}, result: {}, state: undefined, theme: "light", displayMode: "pip", maxHeight: 400, locale: "ko-KR" })).toMatchObject({ toolOutput: null, toolResponseMetadata: null, widgetState: null });
     });
+
+    it("크게 보기 · 작은 창도 window.openai.view 는 inline 이다. 모달(view.mode: modal)은 requestModal 로 띄운 화면뿐이다", () =>
+    {
+        expect(openAiGlobals({ input: {}, result: {}, state: null, theme: "dark", displayMode: "fullscreen", maxHeight: 560, locale: "ko-KR" }).view).toEqual({ mode: "inline" });
+    });
 });

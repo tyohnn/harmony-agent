@@ -63,7 +63,6 @@ export const frameUpdates = (shown: FrameSnapshot, next: FrameSnapshot, initiali
     if (shown.displayMode !== next.displayMode)
     {
         globals.displayMode = next.displayMode;
-        globals.view = { mode: next.displayMode === "inline" ? "inline" : "modal" };
         context.displayMode = next.displayMode;
     }
 
