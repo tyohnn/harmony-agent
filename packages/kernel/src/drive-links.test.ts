@@ -41,7 +41,8 @@ const mcp = (): Server =>
 
     app.setRequestHandler(ListToolsRequestSchema, async () => ({
         tools: [
-            { name: "open_page", inputSchema: { type: "object", properties: { url: { type: "string" } } }, _meta: { ui: { resourceUri: "ui://docs/page.html" } } },
+            { name: "open_page", inputSchema: { type: "object", properties: { url: { type: "string" } } }, annotations: { readOnlyHint: true }, _meta: { ui: { resourceUri: "ui://docs/page.html" } } },
+            { name: "save_page", inputSchema: { type: "object", properties: { url: { type: "string" } } }, annotations: { readOnlyHint: false }, _meta: { ui: { resourceUri: "ui://docs/page.html" } } },
             { name: "plain", inputSchema: { type: "object" } },
         ],
     }));
@@ -204,6 +205,16 @@ describe("드라이브의 링크 열기", () =>
         expect(await openDriveLink(org, path, { appId: "docs-b" }, config)).toMatchObject({ kind: "opened", opener: { appId: "docs-a" } });
 
         await setAppGrant("docs-b", ["drive.open"], config);
+    });
+
+    it("링크를 여는 도구가 읽기 전용(readOnlyHint)이 아니면 부르지 않고 열지 못했다고 답한다(보안 리뷰 2026-11-06)", async () =>
+    {
+        await installWithConsent(app("writer", "쓰는 앱", ["https://writer.example/*"], "save_page"), ["drive.open"], config);
+
+        const before = calls.length;
+
+        expect(await openDriveLink(org, await saveLink("쓰는 링크", "https://writer.example/x"), {}, config)).toMatchObject({ kind: "failed", reason: "not-read-only" });
+        expect(calls.length).toBe(before);
     });
 
     it("고른 도구에 화면이 없으면 열지 못했다고 답한다", async () =>

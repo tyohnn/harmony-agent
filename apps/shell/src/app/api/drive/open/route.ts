@@ -14,10 +14,14 @@ import { asPerson } from "../../_lib/kernel";
  */
 const Body = Schema.Struct({ appId: Schema.optionalKey(Schema.String), remember: Schema.optionalKey(Schema.Boolean), ask: Schema.optionalKey(Schema.Boolean) });
 
+const CANNOT_OPEN = "이 앱으로는 링크를 열 수 없어요. 새 탭으로 열어 주세요.";
+
+/** ⚠ 링크를 여는 도구가 읽기 전용이 아니면(`not-read-only`) 열지 않는다(보안 리뷰 2026-11-06). 사람에게는 열 수 없다는 것과 다음 길만 보인다 */
 const FAILED: Readonly<Record<string, string>> = {
-    "no-widget": "이 앱은 링크를 화면으로 열지 않아요.",
-    "not-found": "앱에서 링크를 여는 도구를 찾지 못했어요.",
-    "missing-app": "설치한 앱이 아니에요.",
+    "no-widget": CANNOT_OPEN,
+    "not-found": CANNOT_OPEN,
+    "not-read-only": CANNOT_OPEN,
+    "missing-app": "이 앱은 설치돼 있지 않아요. 다른 앱을 골라 주세요.",
 };
 
 export const POST = asPerson(async (request, _context: unknown, kernel): Promise<Response> =>
@@ -46,7 +50,7 @@ export const POST = asPerson(async (request, _context: unknown, kernel): Promise
         case "invalid":
             return Response.json({ error: opened.reason }, { status: 400 });
         case "failed":
-            return Response.json({ ...opened, error: FAILED[opened.reason] ?? "앱이 이 링크를 열지 못했어요. 새 탭에서 열어 보세요." });
+            return Response.json({ ...opened, error: FAILED[opened.reason] ?? "앱이 이 링크를 열지 못했어요. 새 탭으로 열어 주세요." });
         default:
             return Response.json(opened);
     }

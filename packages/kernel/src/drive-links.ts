@@ -37,7 +37,7 @@ export type LinkOpening =
     | { readonly kind: "choose"; readonly link: DriveLink; readonly openers: ReadonlyArray<LinkOpener> }
     /** 그 사람이 연결하지 않았거나 다시 연결해야 하는 지켜지는 앱 */
     | { readonly kind: "connect"; readonly link: DriveLink; readonly opener: LinkOpener }
-    | { readonly kind: "failed"; readonly link: DriveLink; readonly opener: LinkOpener; readonly reason: AppFailure | "no-widget" }
+    | { readonly kind: "failed"; readonly link: DriveLink; readonly opener: LinkOpener; readonly reason: AppFailure | "no-widget" | "not-read-only" }
     | { readonly kind: "opened"; readonly link: DriveLink; readonly opener: LinkOpener; readonly remembered: boolean; readonly widget: LinkWidget };
 
 /** 사람이 고른 것. `appId` 로 고르고 `remember` 면 기억하며, `ask` 면 기억을 지우고 다시 고르게 한다 */
@@ -96,6 +96,13 @@ const openWith = async (link: DriveLink, opener: LinkOpener, remembered: boolean
     if (tool === undefined || template === undefined)
     {
         return { kind: "failed", link, opener, reason: tool === undefined ? "not-found" : "no-widget" };
+    }
+
+    // ⚠ 링크를 여는 도구는 읽기 전용이어야 부른다(보안 리뷰 2026-11-06). 링크 파일은 에이전트와 앱도 쓰므로, 누가 써 둔 링크를 누르는 순간 연 사람의
+    //    자격으로 쓰는 도구가 돌면 안 된다. 앱이 적은 힌트라 앱 서버를 믿는 범위의 막기다
+    if (tool.annotations?.readOnlyHint !== true)
+    {
+        return { kind: "failed", link, opener, reason: "not-read-only" };
     }
 
     const input = { url: link.url };

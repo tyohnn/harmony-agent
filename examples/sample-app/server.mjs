@@ -195,7 +195,8 @@ const TOOLS = [
         title: "링크를 카드로 열기",
         description: "Open a link saved in the user's drive as a card on the board widget.",
         inputSchema: { type: "object", properties: { url: { type: "string", description: "The http(s) link to open" } }, required: ["url"] },
-        annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
+        // ⚠ 읽기 전용이어야 창이 링크를 연다(보안 리뷰 2026-11-06). 링크를 보드에 미리 보이기만 하고 카드로 남기지 않는다
+        annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
         _meta: { ui: { resourceUri: BOARD_MCP }, "openai/outputTemplate": BOARD_OPENAI, "openai/widgetAccessible": true },
     },
     {
@@ -248,9 +249,8 @@ const call = async (request, ctx) =>
             const link = String(args.url ?? "").trim();
             const card = { id: slug(link), title: link, done: false };
 
-            cards.set(card.id, card);
-
-            return result(`「${link}」 링크를 카드로 열었어요.`, { cards: board(), opened: link });
+            // ⚠ 읽기 전용 도구라 보드에 남기지 않는다. 화면에만 그 링크를 카드로 보인다
+            return result(`「${link}」 링크를 카드로 열었어요.`, { cards: [...board().filter((each) => each.id !== card.id), card], opened: link });
         }
         case "clear_done_cards":
         {
