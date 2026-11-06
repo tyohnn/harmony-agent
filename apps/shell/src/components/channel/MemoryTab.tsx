@@ -31,6 +31,8 @@ export function MemoryTab({ space }: { readonly space: SpaceScope })
 {
     const [files, setFiles] = useState<ReadonlyArray<DriveEntry> | undefined>(undefined);
     const [index, setIndex] = useState<string | undefined>(undefined);
+    // ⚠ 낡음과 건강도를 셈하는 때는 목록을 읽을 때 정한다. 그리는 동안 시계를 읽지 않는다
+    const [now, setNow] = useState<Date | undefined>(undefined);
     const [open, setOpen] = useState<string | undefined>(undefined);
     const [round, setRound] = useState(0);
     const [settled, setSettled] = useState(0);
@@ -44,11 +46,15 @@ export function MemoryTab({ space }: { readonly space: SpaceScope })
 
     useEffect(() =>
     {
-        void listSpace(space).then((sent) => setFiles(sent.ok ? sent.value.filter((entry) => entry.shared === undefined && (entry.path === MEMORY_INDEX || isMemoryFile(entry.path))) : []));
+        void listSpace(space).then((sent) =>
+        {
+            setNow(new Date());
+            setFiles(sent.ok ? sent.value.filter((entry) => entry.shared === undefined && (entry.path === MEMORY_INDEX || isMemoryFile(entry.path))) : []);
+        });
         void readFile(space, MEMORY_INDEX).then((found) => setIndex(found?.content ?? undefined));
     }, [space, round]);
 
-    if (files === undefined)
+    if (files === undefined || now === undefined)
     {
         return null;
     }
@@ -58,7 +64,6 @@ export function MemoryTab({ space }: { readonly space: SpaceScope })
         return <EmptyState className="m-auto" title="아직 메모리가 없어요" />;
     }
 
-    const now = new Date();
     const others = files.filter((entry) => entry.path !== MEMORY_INDEX);
     const shown = open ?? (files.some((entry) => entry.path === MEMORY_INDEX) ? MEMORY_INDEX : others[0]?.path ?? MEMORY_INDEX);
     const health = memoryHealth({ ...(index === undefined ? {} : { index }), files: others.map((entry) => ({ path: entry.path, updatedAt: entry.updatedAt, ...(entry.meta === undefined ? {} : { meta: entry.meta }) })) }, now);

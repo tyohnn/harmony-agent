@@ -4,7 +4,7 @@ import { ledTeam } from "./helpers";
 
 /**
  * 메모리 탭의 건강도와 상태 표시(2026-11-06). 팀 공간에 MEMORY.md 와 메모리 파일을 쓰면 「메모리」 탭 맨 위에 점수와 제안이 서고, 고정한 파일에는
- * 「고정」이 붙는다.
+ * 「고정됨」이 붙는다.
  *
  * ⚠ 충돌(`contested`)은 정리기가 실물 모드에서만 남기므로 여기서 재지 않는다. 고르기는 커널의 `resolveContest` 테스트가 잰다.
  */
@@ -29,11 +29,11 @@ test("메모리 탭이 공간의 건강도와 제안을 보이고, 고정한 파
 
     await expect(health).toContainText("점");
     await expect(health).toContainText("설명이 없는 파일이 1개 있어요.");
-    await expect(health).toContainText("MEMORY.md 가 가리키는 파일을 찾지 못했어요: 없는 파일");
-    await expect(health).toContainText("MEMORY.md 가 가리키지 않는 파일이 1개 있어요.");
+    await expect(health).toContainText("핵심 메모리가 가리키는 파일 1개를 찾지 못했어요. (없는 파일)");
+    await expect(health).toContainText("핵심 메모리가 가리키지 않는 파일이 1개 있어요.");
 
     const files = page.getByRole("navigation", { name: "메모리 파일" });
 
-    await expect(files.getByRole("button", { name: /배포/ })).toContainText("고정");
-    await expect(files.getByRole("button", { name: /회의/ })).not.toContainText("고정");
+    await expect(files.getByRole("button", { name: /배포/ })).toContainText("고정됨");
+    await expect(files.getByRole("button", { name: /회의/ })).not.toContainText("고정됨");
 });
