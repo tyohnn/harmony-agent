@@ -744,6 +744,11 @@ REST 를 흉내 낸 `fetch` 로만 쟀습니다. 문서는 2026-11-05 에 읽었
 | Vercel 함수의 요청 본문과 응답 본문은 4.5MB 까지이고, 넘으면 413 `FUNCTION_PAYLOAD_TOO_LARGE` 다. 그래서 창을 지나는 올리기와 로컬 받기의 상한을 4MB 로 두었다 | 문서(Vercel Functions · Limitations · Request body size) |
 | 바이트 저장소 전의 판은 처음 읽힐 때 옮겨지고, 저장소가 닫혀 있어도 그 글로 읽힌다. 옮기는 스크립트는 다시 돌려도 할 일이 없다 | 테스트(`packages/kernel/src/drive-bytes.test.ts`), 로컬 Postgres 에 지난 줄을 지어 넣고 `scripts/move-drive-bytes.mjs` 를 두 번 돌렸다(옮김 1 → 0) |
 | 그림을 올리면 창에서 미리 보이고, PDF 는 `attachment` 와 `application/octet-stream` 으로만 받는다 | e2e(`apps/shell/e2e/drive.spec.ts`) |
+| PDF · DOCX · PPTX · XLSX 는 출처 없는 틀(`sandbox allow-scripts`, 출처 `"null"`)에서 pdf.js · docx-preview · 직접 읽은 PPTX · XLSX 로 그려지고, 지난 판도 그 판의 바이트로 미리 보이며, 그리지 못한 판(망가진 PDF)은 「미리 볼 수 없는 파일이에요」로 넘어간다 | e2e(`apps/shell/e2e/drive.spec.ts`) · 화면 사진(2026-11-06) |
+| pdf.js 6 은 출처 없는 틀에서 워커를 띄우지 못해도 `globalThis.pdfjsWorker` 에 처리기를 두면 문서 안에서 돈다. Next 의 정적 쪽도 출처 없는 틀에서 `script-src 'self'` 로 뜬다(CSP 의 `'self'` 는 주소의 출처로 견준다) | e2e · 프로덕션 빌드(`next start`)에서 확인 |
+| 개발 서버(`next dev`)는 출처가 `null` 인 웹소켓을 막아 틀 안의 HMR 은 붙지 않는다. 정적 조각은 Referer 의 호스트(`localhost`)로 지나간다 | Next 16.3.4 의 `block-cross-site-dev.js` 를 읽었다. 틀이 뜨는 것은 개발 서버로 재지 않았다 |
+| Chromium 은 sandbox 틀 안에서 내장 PDF 보기를 띄우지 않고, 헤드리스 Chromium 에는 PDF 보기가 없다 | 추측(알려진 동작). 이번에 재지 않았다 |
+| 이 컴퓨터의 LibreOffice 는 313MB(`/usr/lib/libreoffice`)라 Vercel 함수의 묶음 상한(압축 전 250MB)을 넘는다 | 잰 것(`du`) · 문서(Vercel Functions Limitations, 상한은 기억에 기댔고 이번 검색으로 다시 찾지 못했다) |
 
 ## 앱의 자격 증명과 청중(내 연결 · 채널의 신원)
 
