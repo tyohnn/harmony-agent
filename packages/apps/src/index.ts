@@ -33,8 +33,6 @@ export { authorizationServerMetadataUrls, canonicalResource, loopbackUrl, parseB
 export type { AuthorizationServer, AuthorizationServerFailure, BearerChallenge, OAuthRead, ProtectedResource } from "./oauth-discovery";
 export { authorizationUrl, chooseRegistration, clientMetadataDocument, codeExchangeBody, coversScope, freshness, readCallback, readRegistration, readTokens, refreshBody, registrationRequest, requestedScope, scopeUnion, tokenErrorOf, validClientMetadataUrl } from "./oauth-flow";
 export { idTokenSubject, OPENID, withOpenId } from "./oauth-identity";
-export { ASSERTION_TTL_SEC, assertionBody, assertionClaims, audienceMark, JWT_BEARER } from "./assertion";
-export type { AssertionInput } from "./assertion";
 export type { AppTokens, CallbackFailure, CallbackParams, ClientAuth, Freshness, RegisteredClient, Registration, TokenError } from "./oauth-flow";
 export { agentHolder, callChain, connectionView, credentialFits, holderAgent, holderChain, holderPerson, ORG_HOLDER, personHolder, sealContext, validHolder } from "./credential";
 export { acceptsAgentClients, agentRegistrationRequest, CLIENT_ASSERTION_TTL_SEC, CLIENT_ASSERTION_TYPE, CLIENT_CREDENTIALS, clientAssertionClaims, clientCredentialsBody, PRIVATE_KEY_JWT, readAgentRegistration } from "./agent-client";

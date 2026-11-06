@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { audiencePeople, canConnectHolder, canRegisterAgent, channelHolderOf, credentialHolderOf } from "./credential-holder";
+import { canConnectHolder, canRegisterAgent, channelHolderOf, credentialHolderOf } from "./credential-holder";
 import type { Principal } from "./identity";
 import type { Actor, Roster, Team } from "./team";
 
@@ -96,20 +96,5 @@ describe("누가 배포를 앱에 에이전트로 등록하는가", () =>
     {
         expect(canConnectHolder(person(ID.owner, "owner"), "agent:카피", roster)).toBe(false);
         expect(canConnectHolder(person(ID.minji), "agent:카피", roster)).toBe(false);
-    });
-});
-
-describe("청중을 이루는 사람", () =>
-{
-    it("비공개 채널은 그 채널의 사람 구성원이고, 소유자라도 구성원이 아니면 넣지 않는다", () =>
-    {
-        expect(audiencePeople({ kind: "channel", channel: { kind: "team", teamId: "secret" } }, roster)).toEqual([ID.minji]);
-    });
-
-    it("공개 채널과 사람 없는 차례는 조직의 사람 모두이고, DM 은 그 사람이다", () =>
-    {
-        expect(audiencePeople({ kind: "channel", channel: { kind: "team", teamId: "marketing" } }, roster)).toEqual([ID.owner, ID.minji, ID.seojun]);
-        expect(audiencePeople({ kind: "org" }, roster)).toEqual([ID.owner, ID.minji, ID.seojun]);
-        expect(audiencePeople({ kind: "person", userId: ID.seojun }, roster)).toEqual([ID.seojun]);
     });
 });
