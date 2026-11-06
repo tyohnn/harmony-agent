@@ -37,6 +37,8 @@ test("스토어의 커넥터 탭에 기본 카탈로그가 svgl 로고와 함께
 
     await page.goto("/apps");
     await expect(page.locator('[data-app="notion"]')).toContainText("연결됨");
+    await expect(page.locator('[data-app="notion"] [data-slot="connector-logo"] img')).toHaveAttribute("src", "/connector-logos/notion.svg");
+    await page.screenshot({ path: test.info().outputPath("installed-apps.png") });
 });
 
 test("수파베이스는 설치할 때 프로젝트 ref 를 받아 설치 주소에 넣는다", async ({ page }) =>

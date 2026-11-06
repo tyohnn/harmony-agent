@@ -16,6 +16,7 @@ import { Blocks, Plus } from "@os-playground/ui/icons";
 import { AppConnection } from "@/components/apps/AppConnection";
 import { AppConsent, toggled } from "@/components/apps/AppConsent";
 import { AppPermissionsDialog } from "@/components/apps/AppPermissionsDialog";
+import { ConnectorLogo } from "@/components/apps/ConnectorLogo";
 import { ScreenFrame } from "@/components/screen/ScreenFrame";
 import { paths } from "@/lib/paths";
 import { json, read, send } from "@/lib/request";
@@ -29,7 +30,7 @@ import { json, read, send } from "@/lib/request";
  * ⚠ 목록의 배지는 앱이 지금 가진 권한이다. 매니페스트가 청하기만 한 권한은 서지 않는다.
  * ⚠ 화면이 말을 보내거나 문맥을 붙이는 일은 권한이 아니다(`packages/apps/src/manifest.ts`).
  */
-const InstalledApp = Schema.Struct({ ...AppManifest.fields, granted: Schema.Array(AppPermission) });
+const InstalledApp = Schema.Struct({ ...AppManifest.fields, granted: Schema.Array(AppPermission), logo: Schema.optionalKey(Schema.String) });
 
 type InstalledApp = typeof InstalledApp.Type;
 
@@ -164,7 +165,7 @@ export function AppsScreen()
                                 {apps.map((app) => (
                                     <li key={app.id} data-app={app.id}>
                                         <Card className="flex-row items-center gap-3 px-4 py-3">
-                                            <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted font-semibold">{app.name.slice(0, 1)}</span>
+                                            <ConnectorLogo connector={app} />
                                             <span className="flex min-w-0 flex-col">
                                                 <span className="font-medium">{app.name}</span>
                                                 <span className="truncate text-[length:var(--ui-text-sm)] text-muted-foreground">{app.description ?? app.server.url}</span>

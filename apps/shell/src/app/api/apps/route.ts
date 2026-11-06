@@ -1,7 +1,7 @@
 import { connection } from "next/server";
 import { Option, Schema } from "effect";
 
-import { grantedPermissions, installApp, installWithConsent, listApps } from "@os-playground/kernel";
+import { appLogos, grantedPermissions, installApp, installWithConsent, listApps } from "@os-playground/kernel";
 
 import { asPerson } from "../_lib/kernel";
 
@@ -11,6 +11,7 @@ import { asPerson } from "../_lib/kernel";
  * ⚠ **동의 화면을 지난 설치는 `{ manifest, granted }` 를 보낸다**(9단계). `granted` 는 사람이 켠 권한이고, 청하지 않은 이름은 버린다.
  *    매니페스트만 보낸 설치(7 · 8단계의 API)는 동의를 적지 않아 그때 허용하던 권한(`conversation.read` · `agent.wake`)만 갖는다.
  * ⚠ 목록과 설치의 답에는 앱이 지금 가진 권한(`granted`)을 함께 싣는다. 매니페스트의 `permissions` 는 앱이 청한 것이다.
+ * ⚠ 목록의 답에는 커넥터로 설치한 앱의 로고(`logo`, 운영 카탈로그만)를 싣는다. 없으면 화면이 이름의 첫 글자로 그린다.
  * ⚠ 같은 번호로 다시 설치하면 매니페스트를 바꾼다. 로그인이 없는 창이라 누구나 설치한다(`apps/shell/CLAUDE.md`).
  */
 const Consented = Schema.Struct({ manifest: Schema.Unknown, granted: Schema.Array(Schema.String) });
@@ -19,7 +20,9 @@ export const GET = asPerson(async (_request, _context: unknown, kernel): Promise
 {
     await connection();
 
-    return Response.json(await Promise.all((await listApps(kernel)).map(async (app) => ({ ...app, granted: await grantedPermissions(app, kernel) }))));
+    const [apps, logos] = await Promise.all([listApps(kernel), appLogos(kernel)]);
+
+    return Response.json(await Promise.all(apps.map(async (app) => ({ ...app, granted: await grantedPermissions(app, kernel), ...(logos[app.id] === undefined ? {} : { logo: logos[app.id] }) }))));
 });
 
 export const POST = asPerson(async (request, _context: unknown, kernel): Promise<Response> =>

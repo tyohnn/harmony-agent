@@ -21,7 +21,7 @@
 | `/teams` · `/teams/[id]/settings` | 모든 팀과 팀 만들기, 팀 설정(팀원 · 팀장 · 팀 공간 · 프로젝트, 「이 팀으로 템플릿 만들기」, 템플릿으로 만든 팀이면 출처와 「템플릿으로 프로젝트 열기」) |
 | `/teams/templates` · `/teams/templates/[id]` | 팀 템플릿 목록과 상세. Console 의 에이전트 상세를 따른다: 「넣기」 · ⋯(새 판으로 저장 · 복제 · 원본 복사), 탭(구성 · 팀원 · 일정 · 공간 틀 · 판 내력), 「버전」과 「렌더링됨 · 원본」 |
 | `/teams/templates/[id]/inject` | 넣기 마법사(조직 · 채울 칸 · 승인자 · 계획 보기). 넣으면 새 팀의 채널로 가고, 넣은 팀원의 소개가 그 배포의 메시지로 서 있다 |
-| `/apps` | 설치한 앱과 매니페스트로 설치하기(청한 권한마다 켜고 끄는 동의를 지난다) · 권한 고치기와 최근에 한 일 · 지우기. 키를 받는 앱이면 「API 키 넣기」가 함께 선다 |
+| `/apps` | 설치한 앱(카탈로그 커넥터로 설치한 앱은 그 로고, 나머지는 이름의 첫 글자)과 매니페스트로 설치하기(청한 권한마다 켜고 끄는 동의를 지난다) · 권한 고치기와 최근에 한 일 · 지우기. 키를 받는 앱이면 「API 키 넣기」가 함께 선다 |
 | `/apps/store` · `/apps/store/connectors/[slug]` · `/apps/store/[slug]` | 스토어(7c): 탭 둘(커넥터 · 앱, `?tab=`). 커넥터 상세는 주소 틀 칸 · 동의 · 설치 뒤 로그인이나 API 키로 연결, 앱 상세는 해 볼 말 · 스킬 · 동의 · 설치와 업데이트 · 「앱 열기」(`?then=open` 이면 설치한 뒤 열기로 간다) |
 | `/apps/dev` · `/apps/dev/versions/[id]/submit` | 개발자: 프로필 · 내 커넥터(등록 · 도메인 도전 토큰 · 도메인 확인 · 다시 스캔) · 내 앱(ZIP 올리기 · 판마다 써 보기 · 내기 · 제출 보기), 판 내기(검사와 성공 5 · 실패 3 테스트 케이스 · 영상 · 릴리스 노트 · 리뷰 계정) |
 | `/apps/submissions/[id]` · `/apps/review` | 제출 하나(심사 기록과 1차 검토 · 검사 · 리뷰 정보 · 스킬 본문, 심사자는 심사 시작 · 승인 · 거절, 개발자는 거두기 · 게시)와 심사 대기열(심사자만, `OS_REVIEWERS`) |
@@ -57,7 +57,7 @@
 | `GET` · `POST /api/environments` · `GET` · `PATCH` · `DELETE /api/environments/[id]` · `POST …/archive` | 환경의 목록(기본 환경이 없으면 이때 선다)과 만들기, 하나(가리키는 배포와 함께) · 고치기 · 지우기, 보관. 검사에 걸리면 400 과 `issues`, 보관한 환경 고치기 · 쓰는 환경과 기본 환경 지우기 · 기본 환경 보관은 409 |
 | `GET /api/deployments/[id]/app-events` · `PUT` · `DELETE …/app-events/[appId]` | 설치한 앱마다 보내는 이벤트와 이 배포의 구독(비밀은 싣지 않는다), 고른 이벤트로 구독하기 · 바꾸기, 끊기 |
 | `/api/instances` · `/api/instances/[id]/memory` | 배포 목록(새 세션의 「누구에게」), 배포의 메모리와 판 |
-| `GET` · `POST /api/apps` · `GET` · `DELETE /api/apps/[id]` | 설치한 앱의 목록(지금 가진 권한 `granted` 와 함께)과 설치(매니페스트, 동의를 지나면 `{ manifest, granted }`), 앱 하나와 지우기(그 앱의 이벤트 구독을 먼저 끊고 동의도 지운다) |
+| `GET` · `POST /api/apps` · `GET` · `DELETE /api/apps/[id]` | 설치한 앱의 목록(지금 가진 권한 `granted` · 로고 `logo` 와 함께)과 설치(매니페스트, 동의를 지나면 `{ manifest, granted }`), 앱 하나와 지우기(그 앱의 이벤트 구독을 먼저 끊고 동의도 지운다) |
 | `GET` · `PUT /api/apps/[id]/grants` · `GET /api/apps/[id]/calls` | 동의 화면의 줄과 동의 고치기(거둔 권한은 그 자리에서 막힌다), 앱이 한 일(최근 100줄, 내용 없이 자리만) |
 | `/api/apps/[id]/sessions/[sessionId]/memory` · `drive` · `notify` · `schedule` | 앱 API(9단계). 읽기 API 와 같은 열쇠로 부르고, 동의하지 않은 권한은 403 과 해요체 글 · `permission` 이다. 판정은 커널의 `app-api.ts` |
 | `GET /api/inbox` · `PATCH /api/inbox/[id]` | 받은편지함(`?unread=1`), 알림 하나를 읽음으로 적기 |
