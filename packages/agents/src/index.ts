@@ -88,6 +88,8 @@ export type { AttachmentStore } from "./store-attachments";
 export { DRIVE_DOWNLOAD_KEEP_MS } from "./store-drive-downloads";
 export type { DriveDownload, DriveDownloadStore, NewDriveDownload } from "./store-drive-downloads";
 export type { CaptureStore } from "./store-captures";
+export { freshEntries, isTranscriptEntry, transcriptKeyOf } from "./store-transcripts";
+export type { TranscriptEntry, TranscriptKey, TranscriptStore } from "./store-transcripts";
 export { AttachItem, AttachTarget, attachmentKey, attachRefusal, attachTargetsFor, attachVerdict, itemRefusal, itemVerdict, loadedApps, loadedFor, loadedSkills, sameItem, sameTarget } from "./attachment";
 export type { Attachment, AttachPlace, AttachVerdict, ItemVerdict, Loaded, NewAttachment } from "./attachment";
 export { canManageSkill, currentVersionOf, decideRefusal, decideVerdict, SKILL_CONTENT_LIMIT, SKILL_DESCRIPTION_LIMIT, SKILL_NAME_LIMIT, skillIssue, skillIssueText, statusOfNew, validSkillName } from "./skill";

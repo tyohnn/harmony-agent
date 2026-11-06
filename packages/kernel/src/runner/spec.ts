@@ -72,6 +72,11 @@ export const TurnSpec = Schema.Struct({
     resume: Schema.optionalKey(Schema.String),
     /** 배포의 세션이면 자리의 디스크에 맞춘 드라이브. 클로드 코드가 작업 폴더 밖인 그 폴더도 읽고 쓰게 한다 */
     drive: Schema.optionalKey(SpecDrive),
+    /**
+     * 대화 기록을 서버의 장부에 옮겨 적을지(SDK 의 `sessionStore`, `transcripts.ts`). 켜면 `resume` 도 장부의 기록에서 이어 간다. 차례가 다른 기계에서 이어져도
+     * 같은 대화를 잇기 위해서다(`docs/decisions/2026-11-06-에이전트의-차례는-Workflow-SDK-의-단계로-나눠-돌리고-durable-harness-는-쓰지-않는다.md`)
+     */
+    transcripts: Schema.optionalKey(Schema.Boolean),
 });
 
 export type TurnSpec = typeof TurnSpec.Type;

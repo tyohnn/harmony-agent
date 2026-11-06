@@ -31,6 +31,7 @@ import type { RunContext } from "./run";
 import { openProxy } from "./turn-proxy";
 import { replayedTools, systemToolNames, systemTurn } from "./system-tools/turn";
 import { SYSTEM_TOOLS } from "./system-tools/index";
+import { turnTranscripts } from "./transcripts";
 import { turnOptionsFor } from "./turn-options";
 import { wideningGate, type WideningGate } from "./widening";
 import { sameSaid } from "./wake-text";
@@ -258,6 +259,7 @@ const runTurn = (session: LiveSession, config: KernelConfig, sent: PreparedMessa
                 ...(briefing === undefined ? {} : { briefing: briefing.text }),
                 ...(gate === undefined ? {} : { widening: gate }),
                 ...(drive === undefined ? {} : { drive }),
+                transcripts: turnTranscripts(session.id, config),
                 seat,
                 onInterrupt: (interrupt) =>
                 {

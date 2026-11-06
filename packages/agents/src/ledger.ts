@@ -10,6 +10,7 @@ import type { DeploymentRun } from "./deployment";
 import type { DriveFile, DriveSpace, FileVersion } from "./drive";
 import type { FileShare } from "./drive-share";
 import type { DriveDownload } from "./store-drive-downloads";
+import type { TranscriptEntry } from "./store-transcripts";
 import type { Environment } from "./environment";
 import type { LocalAccount } from "./identity";
 import type { Notification } from "./inbox";
@@ -145,6 +146,10 @@ export interface LedgerHooks
     readonly appendEvent: (sessionId: string, entry: RecordingEntry) => void;
     readonly readEvents: (sessionId: string) => ReadonlyArray<RecordingEntry>;
     readonly removeEvents: (sessionId: string) => void;
+    /** SDK 의 대화 기록(`memory-transcripts.ts`). 열쇠는 `transcriptKeyOf` 이고, 적은 적 없는 열쇠면 `undefined` 다 */
+    readonly appendTranscript: (sessionId: string, key: string, entries: ReadonlyArray<TranscriptEntry>) => void;
+    readonly readTranscript: (sessionId: string, key: string) => ReadonlyArray<TranscriptEntry> | undefined;
+    readonly hasTranscript: (sessionId: string) => boolean;
 }
 
 export const emptyLedger = (): LedgerState => ({
