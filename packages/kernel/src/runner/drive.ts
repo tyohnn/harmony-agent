@@ -6,6 +6,7 @@ import { Result, Schema } from "effect";
 
 import type { SpecDrive } from "./spec";
 import type { DriveChange, DrivePull, DriveSaved } from "./wire";
+import { errorText } from "../failure";
 
 /**
  * 자리의 디스크에 맞춘 드라이브의 디스크 쪽 일(실행 구조 C-3). 실행기가 차례 앞에 받고(`pullDrive`) 차례 끝에 바뀐 파일을 올린다(`pushDrive`).
@@ -299,7 +300,7 @@ export const pullDrive = async (drive: SpecDrive, ask: (files: ReadonlyArray<{ r
             }
             catch (error)
             {
-                console.error(`[runner] 드라이브의 파일을 지우지 못했어요(${file}): ${error instanceof Error ? error.message : String(error)}`);
+                console.error(`[runner] 드라이브의 파일을 지우지 못했어요(${file}): ${errorText(error)}`);
             }
 
             delete files[file];
@@ -327,7 +328,7 @@ export const pullDrive = async (drive: SpecDrive, ask: (files: ReadonlyArray<{ r
             }
             catch (error)
             {
-                console.error(`[runner] 드라이브의 파일을 받지 못했어요(${each.file}): ${error instanceof Error ? error.message : String(error)}`);
+                console.error(`[runner] 드라이브의 파일을 받지 못했어요(${each.file}): ${errorText(error)}`);
             }
         };
 

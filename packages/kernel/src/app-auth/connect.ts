@@ -45,6 +45,7 @@ import { discover, probe, type DiscoveryFailure } from "./discovery";
 import { postForm, postJson } from "./http";
 import { appConnectMethods } from "../connector-installs";
 import { preRegisteredClient } from "./pre-registered";
+import { loggedAs } from "../failure";
 
 /**
  * 설치한 원격 앱을 OAuth 2.1 로 잇는다(7b-2). 「연결하기」(`startAppConnect`) → 사람이 인가 서버에서 동의 → 콜백(`finishAppConnect`) →
@@ -464,7 +465,7 @@ export const connectedAccount = async (app: AppManifest, holder: CredentialHolde
         return undefined;
     }
 
-    const profile = await withClient(app, scoped, async (client) => readProfile(await client.callTool({ name: tool.name, arguments: {} }))).catch(() => undefined);
+    const profile = await withClient(app, scoped, async (client) => readProfile(await client.callTool({ name: tool.name, arguments: {} }))).catch(loggedAs(`앱 계정의 프로필을 읽지 못했어요(${app.id})`, undefined));
 
     return profile === undefined ? undefined : { id: profile.id, label: profile.label };
 };

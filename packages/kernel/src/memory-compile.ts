@@ -26,6 +26,7 @@ import { listSpace, readDriveFile, writeDriveFile, type DriveCaller } from "./dr
 import { fullRoster } from "./drive-access";
 import { readSpaceFile, textOf } from "./drive-bytes";
 import { markContested } from "./memory-contest";
+import { errorText } from "./failure";
 
 /**
  * 백그라운드 정리기(compile, 2026-11-06, Living Brain 의 compile, `docs/decisions/2026-11-06-메모리는-날것을-쌓고-백그라운드에서-정리한다.md`).
@@ -249,7 +250,7 @@ export const compileMemories = async (config: KernelConfig, compiler: Compiler, 
         }
         catch (error)
         {
-            const message = error instanceof Error ? error.message : String(error);
+            const message = errorText(error);
 
             console.warn(`[kernel] 메모리의 날것을 정리하지 못했어요(${capture.id}, ${capture.attempts}번째): ${message}`);
             await config.store.settleCapture(config.tenantId, capture.id, { claimedAt, status: afterFailure(capture.attempts), now: new Date().toISOString(), error: message.slice(0, 500) });

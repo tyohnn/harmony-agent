@@ -10,6 +10,7 @@ import { driveFileHistory, listSpace, readDriveFile, type DriveCaller } from "./
 import { chooseEnvironment } from "./environments";
 import { moveOldMemory } from "./memory-move";
 import { seedFolder } from "./workspace";
+import { loggedAs } from "./failure";
 
 /**
  * 정의와 인스턴스. 정의를 만들고 고치면 버전이 쌓이고, 고용하면 인스턴스가 선다(5단계).
@@ -168,7 +169,7 @@ export const instanceMemory = async (id: string, config: KernelConfig): Promise<
         return undefined;
     }
 
-    await moveOldMemory(instance.id, config).catch(() => 0);
+    await moveOldMemory(instance.id, config).catch(loggedAs(`옛 기억을 옮기지 못했어요(${instance.id})`, 0));
 
     // ⚠ 사람 없이 부르면(시스템) 드라이브의 판정을 받을 자격이 없어 메모리를 싣지 않는다
     const principal = config.principal;

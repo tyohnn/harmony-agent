@@ -33,6 +33,7 @@ import { turnOptionsFor } from "./turn-options";
 import { wideningGate, type WideningGate } from "./widening";
 import { sameSaid } from "./wake-text";
 import { prepareWorkspace } from "./workspace";
+import { errorText } from "./failure";
 
 /**
  * 차례. 사람의 말 하나로 SDK 를(실물) 또는 녹취의 그 차례를(재생) 돌린다.
@@ -286,7 +287,7 @@ const runTurn = (session: LiveSession, config: KernelConfig, sent: PreparedMessa
     };
 
     void run()
-        .catch((error: unknown) => context.emit({ kind: "session.failed", message: error instanceof Error ? error.message : String(error) }))
+        .catch((error: unknown) => context.emit({ kind: "session.failed", message: errorText(error) }))
         .then(settleThread)
         .finally(() =>
         {

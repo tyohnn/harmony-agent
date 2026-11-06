@@ -13,6 +13,7 @@ import { type KernelConfig } from "./config";
 import { isImageType } from "./attachments";
 import { grantHeaders, sessionGrant } from "./grants";
 import type { RunContext } from "./run";
+import { loggedAs } from "./failure";
 
 /**
  * 실물 차례 하나에서 앱이 하는 일. 앱의 MCP 서버를 SDK 에 넘기고, 앱의 도구가 화면 틀을 가진 채 답하면 `app.widget` 을 낸다.
@@ -266,7 +267,7 @@ const heldTools = async (app: AppManifest, config: KernelConfig): Promise<Readon
         return [];
     }
 
-    const all = await withClient(app, config, async (client) => listAllTools(client)).catch(() => []);
+    const all = await withClient(app, config, async (client) => listAllTools(client)).catch(loggedAs(`앱의 도구 목록을 읽지 못했어요(${app.id})`, []));
 
     return all.map((tool) => tool.name).filter((name) => !shown(name));
 };

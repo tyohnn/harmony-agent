@@ -19,6 +19,7 @@ import type { DrivePull, DriveSaved, FromRunner, HookOutput, PermissionAnswer } 
 import { runningTasks } from "./running-tasks";
 import type { SeatDrive } from "./seat-drive";
 import type { WideningGate } from "./widening";
+import { errorText } from "./failure";
 
 
 /**
@@ -434,7 +435,7 @@ export const runReal = async (context: RunContext, config: KernelConfig, turn: R
                 case "permission":
                     turn.system?.hold?.(message.toolUseId);
                     void permissionAnswer(context, turn, message)
-                        .catch((error: unknown): PermissionAnswer => ({ behavior: "deny", message: error instanceof Error ? error.message : String(error) }))
+                        .catch((error: unknown): PermissionAnswer => ({ behavior: "deny", message: errorText(error) }))
                         .then((answer) =>
                         {
                             if (answer.behavior === "deny")

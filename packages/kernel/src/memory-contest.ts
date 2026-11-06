@@ -6,6 +6,7 @@ import type { KernelConfig } from "./config";
 import { readDriveFile, writeDriveFile, type DriveCaller } from "./drive";
 import { fileAccess } from "./drive-access";
 import { postToInbox } from "./inbox";
+import { loggedAs } from "./failure";
 
 /**
  * 메모리의 충돌(2026-11-06, Living Brain 의 `contested` · `resolve`, `docs/decisions/2026-11-06-메모리는-날것을-쌓고-백그라운드에서-정리한다.md`).
@@ -148,7 +149,7 @@ export const resolveContest = async (scope: SpaceScope, path: string, contestId:
 
     if (proposal !== undefined)
     {
-        await writeDriveFile(scope, { path: contest.proposal, content: null, baseVersion: proposal.version }, by, config, now).catch(() => undefined);
+        await writeDriveFile(scope, { path: contest.proposal, content: null, baseVersion: proposal.version }, by, config, now).catch(loggedAs(`고른 뒤 제안을 지우지 못했어요(${contest.proposal})`, undefined));
     }
 
     return { kind: "resolved", version };

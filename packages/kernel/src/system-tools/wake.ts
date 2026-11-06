@@ -5,6 +5,7 @@ import { planWake, SESSION_WAKE_LIMIT, WAKE_PROMPT_LIMIT, type SessionWake, type
 import { wakeClock } from "../wake-clock";
 import { fail, ok } from "./channel";
 import { defineTool, type SystemTool } from "./registry";
+import { errorText } from "../failure";
 
 /**
  * 이 세션을 이어가기로 깨우는 예약의 시스템 도구(2026-11-06, 사람의 결정). 클로드 코드의 `ScheduleWakeup` · `CronCreate` · `CronList` · `CronDelete`
@@ -82,7 +83,7 @@ export const wakeSchedule = defineTool({
         }
 
         // ⚠ 바깥 시계에 걸지 못해도 예약은 남긴다. 시계 한 번의 안전망이 늦게라도 깨운다(`../wake-clock.ts`)
-        await wakeClock().arm(wake).catch((error: unknown) => console.error(`[kernel] 예약을 바깥 시계에 걸지 못했어요(${wake.id})`, error instanceof Error ? error.message : error));
+        await wakeClock().arm(wake).catch((error: unknown) => console.error(`[kernel] 예약을 바깥 시계에 걸지 못했어요(${wake.id})`, errorText(error)));
 
         return ok({ wake: wakeLine(wake) });
     },
@@ -118,7 +119,7 @@ export const wakeCancel = defineTool({
         }
 
         // ⚠ 바깥 시계에서 거두지 못해도 장부가 거둔 예약이라 깨어나도 보내지 않는다
-        await wakeClock().disarm(cancelled).catch((error: unknown) => console.error(`[kernel] 예약을 바깥 시계에서 거두지 못했어요(${cancelled.id})`, error instanceof Error ? error.message : error));
+        await wakeClock().disarm(cancelled).catch((error: unknown) => console.error(`[kernel] 예약을 바깥 시계에서 거두지 못했어요(${cancelled.id})`, errorText(error)));
 
         return ok({ cancelled: cancelled.id });
     },

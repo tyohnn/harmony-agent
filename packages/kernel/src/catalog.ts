@@ -15,6 +15,7 @@ import { sessionEnvironment, type SessionEnvironment } from "./session-spec";
 import { live, loadSession, placesOf } from "./registry";
 import { notifyEnded } from "./webhooks";
 import { workspacePath } from "./workspace";
+import { errorText } from "./failure";
 
 /**
  * 세션의 목록과 꼬리표, 작업 폴더의 파일, 입력칸이 쓸 능력(슬래시 명령 · 커넥터).
@@ -152,7 +153,7 @@ export const deleteSession = async (id: string, config: KernelConfig): Promise<b
 
     for (const wake of await config.store.listSessionWakes(config.tenantId, { sessionId: id, status: "pending" }))
     {
-        await clock.disarm(wake).catch((error: unknown) => console.error(`[kernel] 지운 세션의 예약을 바깥 시계에서 거두지 못했어요(${wake.id})`, error instanceof Error ? error.message : error));
+        await clock.disarm(wake).catch((error: unknown) => console.error(`[kernel] 지운 세션의 예약을 바깥 시계에서 거두지 못했어요(${wake.id})`, errorText(error)));
     }
 
     return config.store.deleteSession(config.tenantId, id);

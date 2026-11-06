@@ -2,6 +2,7 @@ import type { Widening } from "@os-playground/session";
 import { Result, Schema } from "effect";
 
 import type { KernelConfig } from "../config";
+import { errorText, loggedAs } from "../failure";
 
 /**
  * 시스템 도구의 장부(10c). 에이전트가 세션 안에서 부르는 OS 의 도구다. 커널 프로세스 안의 MCP 서버(`os`)로 붙고, 모델에게는
@@ -116,7 +117,7 @@ export interface SystemTool
     readonly keyOf: (raw: unknown) => string | undefined;
 }
 
-const messageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error));
+const messageOf = (error: unknown): string => (errorText(error));
 
 /** 칸 이름 차례로 적은 JSON. SDK 의 zod 를 지난 값과 모델이 넘긴 값이 칸의 차례만 달라도 같은 열쇠가 되게 한다 */
 const stableJson = (value: unknown): string =>
@@ -150,7 +151,7 @@ export const defineTool = <Input extends ToolInput>(spec: ToolSpec<Input>): Syst
         {
             const decoded = decode(raw);
 
-            return spec.widens === undefined || Result.isFailure(decoded) ? undefined : spec.widens(decoded.success, caller, config).catch(() => undefined);
+            return spec.widens === undefined || Result.isFailure(decoded) ? undefined : spec.widens(decoded.success, caller, config).catch(loggedAs("도구가 넓히는 범위를 읽지 못했어요", undefined));
         },
         keyOf: (raw) =>
         {

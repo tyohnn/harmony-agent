@@ -5,6 +5,7 @@ import { listApps } from "./apps";
 import type { KernelConfig } from "./config";
 import { guardedFetch } from "./egress";
 import { messagesUrl, sessionGrant } from "./grants";
+import { loggedAs } from "./failure";
 
 /**
  * 앱에 웹훅을 보낸다. 장부에 사건이 덧붙은 뒤(`registry.ts` 의 `persister`)와 세션을 보관하거나 지운 뒤(`catalog.ts`)에 부른다.
@@ -37,7 +38,7 @@ const deliver = (deliveries: ReadonlyArray<WebhookDelivery>, tenantId: string, s
             headers: { "content-type": "application/json", "x-os-playground-token": grant.token },
             body: JSON.stringify({ ...delivery.payload, messages_url: messagesUrl(delivery.app.id, delivery.payload.session_id) }),
             signal: AbortSignal.timeout(TIMEOUT_MS),
-        }).catch(() => undefined);
+        }).catch(loggedAs(`앱에 웹훅을 보내지 못했어요(${delivery.app.id})`, undefined));
     }
 };
 
