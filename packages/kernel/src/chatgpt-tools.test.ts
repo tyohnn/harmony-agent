@@ -11,6 +11,7 @@ import { appTurn, toolChallenge } from "./app-turn";
 import { installApp } from "./apps";
 import { localConfig, type KernelConfig } from "./config";
 import type { RunContext } from "./run";
+import { sessionInLedger } from "./testing/fixtures";
 import { startOAuthApp, type OAuthApp, type OAuthAppOptions } from "./testing/oauth-app";
 import { callWidgetTool } from "./widget-calls";
 
@@ -158,6 +159,30 @@ describe("도구의 인증 방식(securitySchemes)과 도구 결과의 도전(mc
 
         expect(turn.disallowedTools).toEqual(["mcp__mixed-app__secret_tool"]);
         expect(turn.allowedTools).toContain("mcp__mixed-app__whoami");
+    });
+});
+
+describe("화면이 부른 도구의 힌트", () =>
+{
+    it("_meta 에 앱마다 다른 가명(openai/subject · openai/organization) · 세션의 가명 · 좌표 없는 지역을 싣는다", async () =>
+    {
+        const app = await start();
+        const sessionId = await sessionInLedger(config);
+
+        await installApp({ id: "other-app", name: "다른 앱", server: { url: app.url }, permissions: [] }, config);
+        await callWidgetTool("mixed-app", "list_cards", {}, { sessionId, locale: "ko-KR", timeZone: "Asia/Seoul" }, config);
+        await callWidgetTool("other-app", "list_cards", {}, { sessionId, locale: "ko-KR", timeZone: "Asia/Seoul" }, config);
+
+        const [first, second] = app.records.mixedCalls.map((call) => call.meta as Record<string, unknown>);
+
+        expect(first).toMatchObject({ "openai/locale": "ko-KR", "openai/userLocation": { timezone: "Asia/Seoul", country: "KR" } });
+        expect(first?.["openai/subject"]).toMatch(/^[0-9a-f]{32}$/);
+        expect(first?.["openai/organization"]).toMatch(/^[0-9a-f]{32}$/);
+        expect(first?.["openai/session"]).toMatch(/^[0-9a-f]{32}$/);
+        expect(first?.["openai/session"]).not.toBe(sessionId);
+        expect(second?.["openai/subject"]).not.toBe(first?.["openai/subject"]);
+        expect(second?.["openai/organization"]).not.toBe(first?.["openai/organization"]);
+        expect(JSON.stringify(first?.["openai/userLocation"])).not.toMatch(/latitude|longitude|city/);
     });
 });
 
