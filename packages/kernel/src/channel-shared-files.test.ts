@@ -4,6 +4,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import type { SpaceScope } from "@os-playground/agents";
 
+import { briefingFor } from "./channel-briefing";
 import { ensureTenant, localConfig } from "./config";
 import { writeDriveFile } from "./drive";
 import { shareDriveFile } from "./drive-shares";
@@ -14,7 +15,7 @@ import { addTeamMember, createTeam } from "./teams";
 import { hireInLedger } from "./testing/fixtures";
 
 /**
- * 드라이브의 공유받은 파일이 채널의 검색(`channel.search`)에 서는지(2026-11-06, 사람의 결정). 판정은 지금의 공유 판정 그대로라, 그 대화의
+ * 드라이브의 공유받은 파일이 채널의 검색(`channel.search`)과 브리핑에 서는지(2026-11-06, 사람의 결정). 판정은 지금의 공유 판정 그대로라, 그 대화의
  * 청중이 읽을 수 있는 파일만 서고 볼 수 없는 것은 없는 것처럼 빠진다. 실물 모델은 부르지 않는다.
  *
  * 디자인팀(비공개)은 서준, 기획팀(비공개)은 민지와 기획봇이다. 비공개 프로젝트 「캠페인」을 두 팀이 함께 하고, 공개 프로젝트 「마당」에는 기획봇이
@@ -26,6 +27,7 @@ const people = { seojun: "00000000-0000-4000-8000-0000000000d1", minji: "0000000
 const ids = { planner: "", design: "", campaign: "", square: "" };
 const DRAFT = "시안/D.md";
 const MEMO = "시안-메모.md";
+const TOOLS = ["mcp__os__drive_list", "mcp__os__drive_read", "mcp__os__channel_read", "mcp__os__channel_search"];
 
 const search = async (input: Readonly<Record<string, unknown>>, caller: ToolCaller): Promise<ReadonlyArray<Readonly<Record<string, unknown>>>> =>
 {
@@ -54,6 +56,9 @@ const threadIn = async (projectId: string): Promise<ToolCaller> =>
 
     return { sessionId: id, instanceId: ids.planner };
 };
+
+const briefed = async (caller: ToolCaller): Promise<string> =>
+    (await briefingFor({ id: caller.sessionId, startedAt: Date.parse("2026-11-06T01:00:00.000Z"), events: [{ at: 0, event: { kind: "user.said", text: "시안을 봐 줘" } }] }, TOOLS, config))?.text ?? "";
 
 beforeAll(async () =>
 {
@@ -109,5 +114,26 @@ describe("채널 검색과 공유받은 파일", () =>
 
         expect(hits.some((hit) => hit["path"] === DRAFT)).toBe(false);
         expect(hits.some((hit) => hit["channel"] === `project:${ids.campaign}`)).toBe(false);
+    });
+});
+
+describe("브리핑과 공유받은 파일", () =>
+{
+    it("브리핑의 파일 목록에 공유받은 파일이 주인 공간의 이름 · 번호와 권한과 함께 선다", async () =>
+    {
+        const text = await briefed(await threadIn(ids.campaign));
+
+        expect(text).toContain("## 이 채널 공간에 공유받은 파일");
+        expect(text).toContain(`- ${DRAFT} · 주인 디자인(space=team:${ids.design}) · 고치기`);
+        expect(text).not.toContain(MEMO);
+    });
+
+    it("청중이 읽지 못하는 공유는 브리핑에 서지 않는다. 공유받지 않은 채널의 스레드에는 그 단락이 없다", async () =>
+    {
+        const text = await briefed(await threadIn(ids.square));
+
+        expect(text).toContain("<channel-briefing>");
+        expect(text).not.toContain("## 이 채널 공간에 공유받은 파일");
+        expect(text).not.toContain(DRAFT);
     });
 });

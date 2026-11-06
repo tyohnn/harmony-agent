@@ -1,9 +1,11 @@
-import { CANVAS_PATH, channelOfKey, compactedSince, composeBriefing, composeChannelBriefing, pendingNotes, replyThreadOf, SUMMARY_PATH, threadTitle, type Briefing, type BriefingChannel, type ReceivedRelay } from "@os-playground/agents";
+import { CANVAS_PATH, channelOfKey, compactedSince, composeBriefing, composeChannelBriefing, pendingNotes, replyThreadOf, SUMMARY_PATH, threadTitle, type Briefing, type BriefingChannel, type BriefingSharedFile, type ChannelScope, type ReceivedRelay } from "@os-playground/agents";
 import type { Relay, SessionEvent } from "@os-playground/session";
 
 import { channelInfo, channelRhythm, delegatedBy, latestDigest, readChannelFile, rootLine, threadLines, threadOfSession, type ChannelInfo } from "./channel-context";
 import { channelMarkOf } from "./channel-session";
 import type { KernelConfig } from "./config";
+import { listSpace } from "./drive";
+import { spaceId } from "./system-tools/drive";
 
 /**
  * 채널 세션들의 차례에 붙일 브리핑을 모은다(10c). 글을 짜는 규칙은 도메인의 `composeBriefing` · `composeChannelBriefing` 이 갖고, 여기서는
@@ -14,6 +16,9 @@ import type { KernelConfig } from "./config";
  * - **코디네이터의 채널 세션(10c-5)**: 첫 차례와 압축 뒤 첫 차례는 채널 · 캔버스 · 요약 · 최근 일지를 싣고, 차례마다 받은 말(사람이 채널에
  *   남긴 말이면 그 사람, `coordinator.send` 면 보낸 이)과 답이 설 스레드, 아직 실리지 않은 스레드 끝 알림을 싣는다.
  *
+ * ⚠ **채널의 상태를 싣는 차례(스레드의 첫 차례 · 채널 세션의 첫 차례와 압축 뒤 첫 차례)에는 이 채널 공간에 공유받은 파일도 싣는다.** 드라이브 API 의
+ *    목록을 그 세션의 자격으로 불러 받으므로, 그 대화의 청중이 읽지 못하는 파일은 싣지 않는다(공유 판정 그대로, 2026-11-06). 몫과 넘칠 때 먼저 빼는
+ *    것은 도메인이 정한다.
  * ⚠ **첫 차례인지는 그 세션의 사람의 말(`user.said`) 수로 정한다.** 지금 차례의 말은 이미 사건에 있으므로, 둘 이상이면 바로 앞 말의
  *    시각 뒤에 다른 세션에 새로 온 말만 싣는다. 그래서 스레드에 둘째로 불린 에이전트도 첫 차례에 앞선 말을 모두 받는다.
  * ⚠ 배포가 연 세션에만 붙인다. 배포 없는 코디네이터 v0 은 더 꺼내 볼 도구가 없다.
@@ -34,6 +39,11 @@ const briefingChannel = (info: ChannelInfo): BriefingChannel => ({
     members: info.roster.map((member) => member.name),
     ...(info.coordinator === undefined ? {} : { coordinator: info.coordinator.name }),
 });
+
+/** 이 채널 공간에 공유받은 파일. 볼 수 없는 것은 없는 것처럼 빠진다 */
+const sharedFilesOf = async (scope: ChannelScope, sessionId: string, config: KernelConfig): Promise<ReadonlyArray<BriefingSharedFile>> =>
+    ((await listSpace(scope, { type: "session_actor", sessionId }, config)) ?? []).flatMap((file) =>
+        file.shared === undefined ? [] : [{ path: file.path, space: spaceId(file.shared.owner), owner: file.shared.name, access: file.shared.access, updatedAt: file.updatedAt }]);
 
 /** 지금 차례를 연 말 */
 const openingOf = (session: BriefingSession): Extract<SessionEvent, { kind: "user.said" }> | undefined =>
@@ -76,12 +86,13 @@ const channelBriefing = async (session: BriefingSession, tools: ReadonlyArray<st
     const events = session.events.map(({ event }) => event);
     const opening = openingOf(session);
     const refresh = events.filter((event) => event.kind === "user.said").length <= 1 ? "first" : compactedSince(events) ? "compacted" : undefined;
-    const [canvas, summary, digest, received, replyThread] = await Promise.all([
+    const [canvas, summary, digest, received, replyThread, sharedFiles] = await Promise.all([
         refresh === undefined ? Promise.resolve(undefined) : readChannelFile(info.scope, CANVAS_PATH, config),
         refresh === undefined ? Promise.resolve(undefined) : readChannelFile(info.scope, SUMMARY_PATH, config),
         refresh === undefined ? Promise.resolve(undefined) : latestDigest(info.scope, config),
         opening?.relay?.via === "coordinator.send" ? receivedOf(opening.relay, info, config) : Promise.resolve(undefined),
         threadOf(replyThreadOf(opening), info, config),
+        refresh === undefined ? Promise.resolve([]) : sharedFilesOf(info.scope, session.id, config),
     ]);
     const person = opening?.inbound?.person;
 
@@ -92,6 +103,7 @@ const channelBriefing = async (session: BriefingSession, tools: ReadonlyArray<st
         ...(canvas === undefined ? {} : { canvas: canvas.content }),
         ...(summary === undefined ? {} : { summary: summary.content }),
         ...(digest === undefined ? {} : { digest }),
+        ...(sharedFiles.length === 0 ? {} : { sharedFiles }),
         ...(received === undefined ? person === undefined ? {} : { from: { kind: "person", name: person.name } } : { from: { kind: "relay", relay: received } }),
         ...(replyThread === undefined ? {} : { replyThread }),
         notes: pendingNotes(events).map((note) => ({
@@ -126,11 +138,12 @@ export const briefingFor = async (session: BriefingSession, tools: ReadonlyArray
     const relay = openingOf(session)?.relay;
     const { root, info } = thread;
     const first = previous === undefined;
-    const [lines, rhythm, canvas, summary] = await Promise.all([
+    const [lines, rhythm, canvas, summary, sharedFiles] = await Promise.all([
         threadLines(root, info, config, session.id),
         channelRhythm(info.scope, config),
         first ? readChannelFile(info.scope, CANVAS_PATH, config) : Promise.resolve(undefined),
         first ? readChannelFile(info.scope, SUMMARY_PATH, config) : Promise.resolve(undefined),
+        first ? sharedFilesOf(info.scope, session.id, config) : Promise.resolve([]),
     ]);
     const delegator = delegatedBy(root, info, instanceId);
 
@@ -141,6 +154,7 @@ export const briefingFor = async (session: BriefingSession, tools: ReadonlyArray
         lines,
         ...(canvas === undefined ? {} : { canvas: canvas.content }),
         ...(summary === undefined ? {} : { summary: summary.content }),
+        ...(sharedFiles.length === 0 ? {} : { sharedFiles }),
         ...(delegator === undefined ? {} : { delegatedBy: delegator.name }),
         ...(relay === undefined || relay.via === "coordinator.send" ? {} : { relayed: { from: relay.from.name, via: relay.via, hops: relay.hops } }),
         tools,
