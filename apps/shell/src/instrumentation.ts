@@ -1,7 +1,8 @@
 /**
  * 서버가 뜰 때 한 번 커널에 장부를 넣고, 배포의 일정을 깨우기 시작한다.
  *
- * ⚠ `DATABASE_URL` 이 있으면 Postgres(Supabase) 장부를, 없으면 저장소의 `.sessions/ledger` 에 쓰는 파일 장부를 쓴다.
+ * ⚠ `DATABASE_URL` 이 있으면 Postgres(Supabase) 장부를, 없으면 저장소의 `.sessions/ledger` 에 쓰는 파일 장부를 쓴다(`@os-playground/store` 의
+ *    `chooseLedger`). 주소의 모양이 틀렸거나 Vercel 에서 주소가 없으면 이유를 적은 오류로 멈춘다. 파일 장부로 물러나지 않는다.
  *    로컬 Postgres 는 `scripts/db-local.sh` 가 띄우고 그 주소를 찍는다.
  * ⚠ 드라이브 파일의 바이트는 바이트 저장소에 둔다. `DRIVE_BYTES` 와 `SUPABASE_URL` · 서버 열쇠로 고르고(`@os-playground/store` 의
  *    `chooseByteStore`), 개발은 저장소의 `.sessions/bytes`, 프로덕션은 Supabase Storage 다. 고르지 못하면 닫힌 저장소를 넣고 이유를 찍는다.
@@ -19,11 +20,16 @@ export async function register(): Promise<void>
     }
 
     const { installByteStore, installStore, kernelEnv, prepareAuth, startScheduler } = await import("@os-playground/kernel");
-    const { chooseByteStore, fileStore, postgresStore } = await import("@os-playground/store");
-    const url = process.env.DATABASE_URL;
+    const { chooseByteStore, chooseLedger } = await import("@os-playground/store");
+    const ledger = chooseLedger(process.env, kernelEnv().root);
     const bytes = chooseByteStore(process.env, kernelEnv().root);
 
-    await installStore(url === undefined || url === "" ? fileStore(`${kernelEnv().root}/.sessions/ledger`) : postgresStore(url));
+    if (!ledger.ok)
+    {
+        throw new Error(`[shell] 장부를 열지 못했어요: ${ledger.reason}`);
+    }
+
+    await installStore(ledger.store);
     installByteStore(bytes.bytes);
 
     if (!bytes.ok)
