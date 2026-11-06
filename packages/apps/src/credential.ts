@@ -18,13 +18,13 @@ export type CredentialStatus = "pending" | "connected" | "needs-reconnect";
 /** 다시 연결해야 하는 까닭 */
 export type ReconnectReason = "expired" | "revoked" | "scope" | "server-changed" | "unreadable";
 
-/** 자격 증명의 주인: `org` · `team:<팀 번호>` · `project:<프로젝트 번호>` · `person:<사람 번호>` */
+/** 자격 증명의 주인: `org` · `team:<팀 번호>` · `project:<프로젝트 번호>` · `person:<사람 번호>` · `agent:<배포 번호>` */
 export type CredentialHolder = string;
 
 /** 조직 공개 자격. 범위 없이 적힌 지난 줄(7b-2)도 이 주인이다 */
 export const ORG_HOLDER: CredentialHolder = "org";
 
-const HOLDER = /^(org|(team|project|person):[^\s:/]+)$/;
+const HOLDER = /^(org|(team|project|person|agent):[^\s:/]+)$/;
 
 export const validHolder = (holder: string): boolean => HOLDER.test(holder);
 
@@ -32,6 +32,12 @@ export const personHolder = (userId: string): CredentialHolder => `person:${user
 
 /** 주인이 사람이면 그 사람의 번호 */
 export const holderPerson = (holder: CredentialHolder): string | undefined => (holder.startsWith("person:") ? holder.slice("person:".length) : undefined);
+
+/** 배포의 에이전트 계정(2026-11-06). 소유자가 앱에 등록한 그 배포의 클라이언트가 이 줄에 선다 */
+export const agentHolder = (deploymentId: string): CredentialHolder => `agent:${deploymentId}`;
+
+/** 주인이 배포의 에이전트 계정이면 그 배포의 번호 */
+export const holderAgent = (holder: CredentialHolder): string | undefined => (holder.startsWith("agent:") ? holder.slice("agent:".length) : undefined);
 
 /**
  * 부름이 실을 줄의 차례. 주인의 줄이 먼저이고 없으면 조직 공개 줄이다. 조직 공개 줄에는 조직의 누구나 볼 수 있는 것만 담기므로, DM 이든 비공개
@@ -41,15 +47,24 @@ export const holderPerson = (holder: CredentialHolder): string | undefined => (h
  */
 export const holderChain = (holder: CredentialHolder): ReadonlyArray<CredentialHolder> => (holder === ORG_HOLDER ? [ORG_HOLDER] : [holder, ORG_HOLDER]);
 
+/**
+ * 배포가 부를 때 볼 줄의 차례(2026-11-06). 배포가 채널 · 조직의 자리에서 부르면 그 배포의 에이전트 계정이 먼저이고, 없으면 청중의 줄 → 조직 공개다.
+ *
+ * ⚠ **DM(사람의 줄)에서는 에이전트 계정을 보지 않는다.** DM 은 그 사람의 자리라 그 사람이 맺은 연결로 부른다. 에이전트 계정은 앱의 소유자가 그 배포에게
+ *    준 권한이라, 조직의 누구나 여는 DM 에서 그 권한을 빌려 쓰게 두지 않는다.
+ */
+export const callChain = (holder: CredentialHolder, deploymentId?: string): ReadonlyArray<CredentialHolder> =>
+    deploymentId === undefined || holderPerson(holder) !== undefined ? holderChain(holder) : [agentHolder(deploymentId), ...holderChain(holder)];
+
 export interface AppCredential
 {
     readonly tenantId: string;
     readonly appId: string;
     /**
      * 자격 증명의 종류(7c-1). 없으면 `oauth` 다. `token` 은 사람이 붙여 넣은 API 키를 봉인한 줄이고 갱신 · 철회가 없다. 봉인한 글은
-     * `{ token }` 하나다(`TokenKey`)
+     * `{ token }` 하나다(`TokenKey`). `agent` 는 배포의 에이전트 계정(2026-11-06)이고, 봉인한 글은 등록의 관리 토큰과 마지막으로 받은 접근 토큰이다
      */
-    readonly kind?: "oauth" | "token";
+    readonly kind?: "oauth" | "token" | "agent";
     /** 자격 증명의 주인. 주인을 싣기 전(7b-2)에 적힌 줄은 조직 공개(`org`)다 */
     readonly holder: CredentialHolder;
     /** `pending` 은 아직 한 번도 연결하지 않고 흐름만 시작한 상태다 */
@@ -120,6 +135,11 @@ export const connectionView = (credential: AppCredential | undefined, serverUrl:
     if (credential.kind === "token")
     {
         return { state: "connected", method: "api_key" };
+    }
+
+    if (credential.kind === "agent")
+    {
+        return { state: "connected", ...(credential.scope === undefined ? {} : { scope: credential.scope }) };
     }
 
     if (!coversScope(credential.scope, credential.requiredScope))

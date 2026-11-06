@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { connectionView, credentialFits, holderChain, holderPerson, personHolder, sealContext, validHolder, type AppCredential } from "./credential";
+import { agentHolder, callChain, connectionView, credentialFits, holderAgent, holderChain, holderPerson, personHolder, sealContext, validHolder, type AppCredential } from "./credential";
 
 /**
  * 앱의 자격 증명 금고에서 화면이 보는 연결 상태. 봉인한 글은 화면에 나가지 않는다.
@@ -63,12 +63,14 @@ describe("연결 상태", () =>
 
 describe("자격 증명의 주인", () =>
 {
-    it("주인은 조직 공개 · 팀 · 프로젝트 · 사람의 열쇠만 받는다", () =>
+    it("주인은 조직 공개 · 팀 · 프로젝트 · 사람 · 배포의 에이전트 계정의 열쇠만 받는다", () =>
     {
-        expect(["org", "team:t1", "project:p1", "person:u1"].every(validHolder)).toBe(true);
-        expect(["", "me", "team:", "person:a:b", "person:a/b", "org:1", "user:u1"].some(validHolder)).toBe(false);
+        expect(["org", "team:t1", "project:p1", "person:u1", "agent:d1"].every(validHolder)).toBe(true);
+        expect(["", "me", "team:", "person:a:b", "person:a/b", "org:1", "user:u1", "agent:"].some(validHolder)).toBe(false);
         expect(holderPerson(personHolder("u1"))).toBe("u1");
         expect(holderPerson("team:t1")).toBeUndefined();
+        expect(holderAgent(agentHolder("d1"))).toBe("d1");
+        expect(holderAgent("person:d1")).toBeUndefined();
     });
 
     it("부름은 주인의 줄을 먼저 보고 없으면 조직 공개 줄을 보며, 조직 공개 청중은 조직 공개 줄만 본다", () =>
@@ -76,6 +78,23 @@ describe("자격 증명의 주인", () =>
         expect(holderChain("person:u1")).toEqual(["person:u1", "org"]);
         expect(holderChain("team:t1")).toEqual(["team:t1", "org"]);
         expect(holderChain("org")).toEqual(["org"]);
+    });
+
+    it("배포가 채널 · 조직의 자리에서 부르면 그 배포의 에이전트 계정을 먼저 보고, DM 에서는 에이전트 계정을 보지 않는다", () =>
+    {
+        expect(callChain("team:t1", "d1")).toEqual(["agent:d1", "team:t1", "org"]);
+        expect(callChain("org", "d1")).toEqual(["agent:d1", "org"]);
+        expect(callChain("person:u1", "d1")).toEqual(["person:u1", "org"]);
+        expect(callChain("team:t1")).toEqual(["team:t1", "org"]);
+    });
+
+    it("에이전트 계정의 줄은 등록이 서 있으면 연결됨이고, 앱이 등록을 지웠으면 다시 등록해야 한다", () =>
+    {
+        const agent: AppCredential = { tenantId: "t", appId: "cards", holder: "agent:d1", kind: "agent", status: "connected", resource: SERVER, clientId: "agent-1", sealed: "v1.k.i.c", createdAt: connected.createdAt, updatedAt: connected.updatedAt };
+
+        expect(connectionView(agent, SERVER)).toEqual({ state: "connected" });
+        expect(connectionView({ ...agent, scope: "cards.read" }, SERVER)).toEqual({ state: "connected", scope: "cards.read" });
+        expect(connectionView({ ...agent, status: "needs-reconnect", reason: "revoked" }, SERVER)).toEqual({ state: "needs-reconnect", reason: "revoked" });
     });
 });
 
