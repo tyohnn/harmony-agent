@@ -691,7 +691,7 @@ OpenAI Plugins · Anthropic 디렉터리 · MCP Registry 와 공개 MCP 서버 �
 
 | 본 것 | 근거 |
 |---|---|
-| 나가 레일의 「+」로 만든 조직에서 초대 링크를 만들고, 로그인하지 않은 동료가 링크에서 계정을 만들면 그 조직이 레일에 선다. 나가 동료를 빼면 동료의 다음 화면은 `/no-access` 이고 `/api/me` 는 403 이다 | e2e(`apps/shell/e2e/org-membership.spec.ts`) |
+| 나가 레일의 「+」로 만든 조직에서 초대 링크를 만들고, 로그인하지 않은 동료가 링크에서 계정을 만들면 그 조직이 레일에 선다. 나가 동료를 빼면 동료의 다음 화면은 온보딩(`/welcome`)이고 `/api/me` 는 403 이다 | e2e(`apps/shell/e2e/org-membership.spec.ts`) |
 | Postgres 에서 구성원 행을 지우면 그 사람이 남긴 채널 메시지 · 끝낸 스레드가 `on delete cascade` 로 함께 지워진다. 그래서 뺀 때(`removed_at`)를 적는다 | 마이그레이션(`20261105500100_channel_messages.sql` · `20261105950000_thread_closure.sql`) · 계약 테스트(뺀 뒤에도 메시지 · 끝낸 스레드가 남는다) |
 | 블록의 확인 창(`AlertDialogAction`)은 누른다고 저절로 닫히지 않는다. 열린 창이 뒤의 오류 글을 가린다 | e2e 의 실패 사진(마지막 소유자를 빼지 못한 까닭이 창 뒤에 섰다) |
 | 로컬 어댑터의 세션 쿠키에는 이메일이 없다. 초대를 받는 사람의 이메일은 장부의 계정에서 읽는다 | 코드(`packages/kernel/src/auth/local.ts` 의 `readSession`) |
