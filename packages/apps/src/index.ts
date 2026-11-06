@@ -34,12 +34,12 @@ export type { AuthorizationServer, AuthorizationServerFailure, BearerChallenge, 
 export { authorizationUrl, chooseRegistration, clientMetadataDocument, codeExchangeBody, coversScope, freshness, readCallback, readRegistration, readTokens, refreshBody, registrationRequest, requestedScope, scopeShortfall, scopeUnion, tokenErrorOf, validClientMetadataUrl } from "./oauth-flow";
 export { idTokenSubject, OPENID, withOpenId } from "./oauth-identity";
 export type { AppTokens, CallbackFailure, CallbackParams, ClientAuth, Freshness, RegisteredClient, Registration, TokenError } from "./oauth-flow";
-export { agentHolder, callChain, connectionView, credentialFits, holderAgent, holderChain, holderPerson, noteShortfall, ORG_HOLDER, personHolder, sealContext, shortfallAfterGrant, stepUpScope, validHolder } from "./credential";
+export { agentHolder, callChain, connectionView, credentialFits, fromLegacyScope, holderAgent, holderChain, holderPerson, noteShortfall, ORG_HOLDER, personHolder, sealContext, shortfallAfterGrant, stepUpScope, validHolder } from "./credential";
 export { acceptsAgentClients, agentRegistrationRequest, CLIENT_ASSERTION_TTL_SEC, CLIENT_ASSERTION_TYPE, CLIENT_CREDENTIALS, clientAssertionClaims, clientCredentialsBody, PRIVATE_KEY_JWT, readAgentRegistration } from "./agent-client";
 export type { AgentRegistration } from "./agent-client";
 export { legacyAppsOf } from "./installation";
 export type { AppInstallation, NewAppInstallation } from "./installation";
-export type { AppCredential, BlockedTool, ConnectionState, ConnectionView, CredentialHolder, CredentialStatus, NewAppCredential, ReconnectReason, Shortfall } from "./credential";
+export type { AppCredential, BlockedTool, ConnectionState, ConnectionView, CredentialHolder, CredentialStatus, LegacyScopeRow, NewAppCredential, ReconnectReason, Shortfall } from "./credential";
 export { callHints, oauthScopesOf, PROFILE_META, profileToolOf, protectedByTools, readProfile, resultChallenge, securitySchemesOf, toolAccess, userLocationOf, WIDGET_SESSION_META, withWidgetSession, WWW_AUTHENTICATE_META } from "./openai-tools";
 export type { AppProfile, HintInput, ProfileCandidate, SecuritySchemes, ToolConnection, ToolDescriptor, UserLocation } from "./openai-tools";
 export { externalLink, redirectDomainsOf } from "./external-link";

@@ -143,7 +143,7 @@ export const credentialFields = (credential: AppCredential): Omit<AppCredential,
  */
 export const storeTokens = async (config: KernelConfig, key: Buffer, credential: AppCredential, tokens: AppTokens, secrets: Omit<TokenSecrets, "accessToken" | "refreshToken">, now: Date, regranted = true): Promise<AppCredential> =>
 {
-    const { reason: _reason, requiredScope: _required, missingScope: _missing, blockedTools: _blocked, expiresAt: _expires, ...rest } = credentialFields(credential);
+    const { reason: _reason, missingScope: _missing, blockedTools: _blocked, expiresAt: _expires, ...rest } = credentialFields(credential);
     const still = shortfallAfterGrant(credential, tokens.scope, regranted);
     const sealed = sealJson(key, { ...secrets, accessToken: tokens.accessToken, ...(tokens.refreshToken === undefined ? {} : { refreshToken: tokens.refreshToken }) }, sealContext(config.tenantId, credential.appId, "tokens", credential.holder));
 

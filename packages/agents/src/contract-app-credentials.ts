@@ -63,15 +63,15 @@ export const appCredentialContract = (ready: () => Promise<Store>, A: string, B:
         expect(await store.getAppCredential(A, "sample-todo", "org")).toEqual(connected);
     });
 
-    it("다시 연결해야 하는 까닭과 더 필요한 범위를 적고, 받지 않은 칸은 비운다", async () =>
+    it("다시 연결해야 하는 까닭을 적고, 받지 않은 칸은 비운다", async () =>
     {
         const store = await ready();
 
         await store.saveAppCredential(A, { appId: "sample-todo", holder: "org", status: "connected", scope: "cards.read", expiresAt: "2026-11-05T03:00:00.000Z", sealed: SEALED, pending: SEALED, now: "2026-11-05T01:00:00.000Z" });
 
-        const marked = await store.saveAppCredential(A, { appId: "sample-todo", holder: "org", status: "needs-reconnect", reason: "scope", scope: "cards.read", requiredScope: "cards.read cards.write", sealed: SEALED, now: "2026-11-05T02:00:00.000Z" });
+        const marked = await store.saveAppCredential(A, { appId: "sample-todo", holder: "org", status: "needs-reconnect", reason: "revoked", scope: "cards.read", sealed: SEALED, now: "2026-11-05T02:00:00.000Z" });
 
-        expect(marked).toEqual({ tenantId: A, appId: "sample-todo", holder: "org", status: "needs-reconnect", reason: "scope", scope: "cards.read", requiredScope: "cards.read cards.write", sealed: SEALED, createdAt: "2026-11-05T01:00:00.000Z", updatedAt: "2026-11-05T02:00:00.000Z" });
+        expect(marked).toEqual({ tenantId: A, appId: "sample-todo", holder: "org", status: "needs-reconnect", reason: "revoked", scope: "cards.read", sealed: SEALED, createdAt: "2026-11-05T01:00:00.000Z", updatedAt: "2026-11-05T02:00:00.000Z" });
         expect(await store.getAppCredential(A, "sample-todo", "org")).toEqual(marked);
     });
 

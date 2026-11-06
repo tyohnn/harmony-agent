@@ -16,7 +16,7 @@ import { coversScope, scopeShortfall, scopeUnion } from "./oauth-flow";
 export type CredentialStatus = "pending" | "connected" | "needs-reconnect";
 
 /** 다시 연결해야 하는 까닭 */
-export type ReconnectReason = "expired" | "revoked" | "scope" | "server-changed" | "unreadable";
+export type ReconnectReason = "expired" | "revoked" | "server-changed" | "unreadable";
 
 /** 자격 증명의 주인: `org` · `team:<팀 번호>` · `project:<프로젝트 번호>` · `person:<사람 번호>` · `agent:<배포 번호>` */
 export type CredentialHolder = string;
@@ -87,8 +87,6 @@ export interface AppCredential
     readonly resource?: string;
     /** 받은 범위 */
     readonly scope?: string;
-    /** 서버가 더 필요하다고 한 범위까지 더한 범위(단계 올리기). 다시 연결할 때 이 범위를 청한다 */
-    readonly requiredScope?: string;
     /**
      * 모자란 범위: 서버가 청한 범위 가운데 받은 범위에 없는 것. 범위가 모자라다는 답을 받아도 연결은 「연결됨」 그대로이고, 사람이 「권한 더 받기」로
      * 받은 범위와 이 범위를 합쳐 다시 인가한다
@@ -138,7 +136,8 @@ const shortfallOf = (credential: Pick<AppCredential, "missingScope" | "blockedTo
 /**
  * 화면에 보일 연결 상태. 토큰이 없으면 연결하지 않은 것이고, 앱 서버의 주소가 토큰의 자원 밖으로 바뀌었으면 다시 연결해야 한다.
  *
- * ⚠ 서버가 더 필요하다고 한 범위를 받은 범위가 담지 못하면 다시 연결해야 한다(단계 올리기는 사람이 다시 동의해야 이뤄진다).
+ * ⚠ 범위가 모자라도 연결됨이다. 모자란 범위와 막힌 도구를 실어 화면이 「권한 더 받기」를 세운다(2026-11-06 에 다시 정함). 토큰이 무효이거나
+ *    갱신이 거절되었을 때만 「다시 연결」이다.
  */
 export const connectionView = (credential: AppCredential | undefined, serverUrl: string): ConnectionView =>
 {
@@ -167,11 +166,6 @@ export const connectionView = (credential: AppCredential | undefined, serverUrl:
     if (credential.kind === "agent")
     {
         return { state: "connected", ...(credential.scope === undefined ? {} : { scope: credential.scope }) };
-    }
-
-    if (!coversScope(credential.scope, credential.requiredScope))
-    {
-        return { state: "needs-reconnect", reason: "scope", ...scope };
     }
 
     return { state: "connected", ...scope, ...(credential.expiresAt === undefined ? {} : { expiresAt: credential.expiresAt }), ...shortfallOf(credential) };
@@ -216,8 +210,29 @@ export const shortfallAfterGrant = (credential: Pick<AppCredential, "missingScop
     );
 
 /** 「권한 더 받기」에서 청할 범위: 받은 범위와 모자란 범위(막힌 도구가 청한 범위를 포함한다) */
-export const stepUpScope = (credential: Pick<AppCredential, "scope" | "missingScope" | "requiredScope"> | undefined): string | undefined =>
-    credential === undefined ? undefined : scopeUnion(credential.scope, credential.requiredScope, credential.missingScope);
+export const stepUpScope = (credential: Pick<AppCredential, "scope" | "missingScope"> | undefined): string | undefined =>
+    credential === undefined ? undefined : scopeUnion(credential.scope, credential.missingScope);
+
+/** 범위를 다시 정하기(2026-11-06) 전에 적힌 줄. 「다시 연결(scope)」과 그때 더 필요하다던 범위(받은 범위를 합친 것)를 실었다 */
+export type LegacyScopeRow = Omit<AppCredential, "reason"> & { readonly reason?: ReconnectReason | "scope"; readonly requiredScope?: string };
+
+/**
+ * 지난 줄을 지금 모양으로 읽는다. 「다시 연결(scope)」은 연결됨으로, 더 필요하던 범위는 받은 범위와의 차이(모자란 범위)로 옮긴다. Postgres 는
+ * 마이그레이션(20261106000900)이 같은 규칙으로 옮기고, 파일 장부는 읽을 때 이 함수를 지난다.
+ */
+export const fromLegacyScope = (row: LegacyScopeRow): AppCredential =>
+{
+    const { reason, requiredScope, missingScope, ...rest } = row;
+    const missing = scopeUnion(missingScope, scopeShortfall(rest.scope, requiredScope));
+    const scoped = reason === "scope";
+
+    return {
+        ...rest,
+        ...(scoped && rest.status === "needs-reconnect" ? { status: "connected" as const } : {}),
+        ...(reason === undefined || reason === "scope" ? {} : { reason }),
+        ...(missing === undefined ? {} : { missingScope: missing }),
+    };
+};
 
 /**
  * 봉인한 글을 앱 · 주인 · 쓰임에 묶는 문맥. 다른 앱 · 다른 주인의 줄이나 다른 쓰임의 글로 바꿔 끼우면 풀리지 않는다. 그래서 DB 를 고칠 수 있는

@@ -1,4 +1,4 @@
-import { ORG_HOLDER, type AppCredential, type CredentialHolder } from "@os-playground/apps";
+import { fromLegacyScope, ORG_HOLDER, type AppCredential, type CredentialHolder, type LegacyScopeRow } from "@os-playground/apps";
 
 import type { LedgerState } from "./ledger";
 import type { Store } from "./store";
@@ -19,8 +19,11 @@ export type AppCredentialLedger = Pick<Store, "saveAppCredential" | "getAppCrede
  */
 const keyOf = (tenantId: string, appId: string, holder: CredentialHolder): string => (holder === ORG_HOLDER ? `${tenantId}/${appId}` : `${tenantId}/${appId}/${holder}`);
 
-/** 지난 줄(주인 없음)은 조직 공개로 읽는다 */
-const withHolder = (row: AppCredential): AppCredential => structuredClone({ ...row, holder: (row as Partial<AppCredential>).holder ?? ORG_HOLDER });
+/**
+ * 지난 줄은 지금 모양으로 읽는다. 주인이 없으면 조직 공개이고, 범위를 다시 정하기(2026-11-06) 전의 「다시 연결(scope)」은 연결됨과 모자란 범위다
+ * (`fromLegacyScope`, 파일 장부에 남은 줄)
+ */
+const withHolder = (row: LegacyScopeRow): AppCredential => structuredClone(fromLegacyScope({ ...row, holder: (row as Partial<AppCredential>).holder ?? ORG_HOLDER }));
 
 const byAppThenHolder = (left: AppCredential, right: AppCredential): number =>
 {
@@ -81,7 +84,6 @@ export const memoryAppCredentials = (state: LedgerState, save: () => void): AppC
             ...(credential.clientId === undefined ? {} : { clientId: credential.clientId }),
             ...(credential.resource === undefined ? {} : { resource: credential.resource }),
             ...(credential.scope === undefined ? {} : { scope: credential.scope }),
-            ...(credential.requiredScope === undefined ? {} : { requiredScope: credential.requiredScope }),
             ...(credential.missingScope === undefined ? {} : { missingScope: credential.missingScope }),
             ...(credential.blockedTools === undefined || credential.blockedTools.length === 0 ? {} : { blockedTools: credential.blockedTools }),
             ...(credential.expiresAt === undefined ? {} : { expiresAt: credential.expiresAt }),

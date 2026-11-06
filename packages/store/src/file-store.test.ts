@@ -139,6 +139,19 @@ describe("파일 장부", () =>
         expect((await fileStore(dir).listAppCredentials(tenantId)).map((row) => [row.holder, row.sealed])).toEqual([["org", "v1.old"], ["person:u1", "v1.person"]]);
     });
 
+    it("범위를 다시 정하기 전에 「다시 연결(scope)」로 적힌 자격 증명은 연결됨과 받은 범위와의 차이(모자란 범위)로 읽힌다", async () =>
+    {
+        const dir = mkdtempSync(join(scratch, "scope-"));
+        const tenantId = "00000000-0000-4000-8000-0000000000ad";
+        const old = { tenantId, appId: "sample-todo", holder: "org", status: "needs-reconnect", reason: "scope", scope: "cards.read", requiredScope: "cards.read cards.write", sealed: "v1.a.b.c", createdAt: "2026-11-05T00:00:00.000Z", updatedAt: "2026-11-05T00:00:00.000Z" };
+
+        writeFileSync(join(dir, "ledger.json"), JSON.stringify({ tenants: {}, sessions: {}, projects: {}, agents: {}, versions: {}, instances: {}, memoryStores: {}, memories: {}, memoryLog: {}, appCredentials: { [`${tenantId}/sample-todo`]: old } }));
+
+        const read = await fileStore(dir).getAppCredential(tenantId, "sample-todo", "org");
+
+        expect(read).toEqual({ tenantId, appId: "sample-todo", holder: "org", status: "connected", scope: "cards.read", missingScope: "cards.write", sealed: "v1.a.b.c", createdAt: "2026-11-05T00:00:00.000Z", updatedAt: "2026-11-05T00:00:00.000Z" });
+    });
+
     it("11단계 전에 쓴 장부를 열면 템플릿이 비어 있고, 템플릿을 저장하면 다시 열어도 그대로다", async () =>
     {
         const dir = mkdtempSync(join(scratch, "templates-"));

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { agentHolder, callChain, connectionView, credentialFits, holderAgent, holderChain, holderPerson, noteShortfall, personHolder, sealContext, shortfallAfterGrant, stepUpScope, validHolder, type AppCredential } from "./credential";
+import { agentHolder, callChain, connectionView, credentialFits, fromLegacyScope, holderAgent, holderChain, holderPerson, noteShortfall, personHolder, sealContext, shortfallAfterGrant, stepUpScope, validHolder, type AppCredential } from "./credential";
 
 /**
  * 앱의 자격 증명 금고에서 화면이 보는 연결 상태. 봉인한 글은 화면에 나가지 않는다.
@@ -34,11 +34,6 @@ describe("연결 상태", () =>
     it("갱신이 거절되었으면 그 까닭과 함께 다시 연결해야 한다", () =>
     {
         expect(connectionView({ ...connected, status: "needs-reconnect", reason: "revoked" }, SERVER)).toEqual({ state: "needs-reconnect", reason: "revoked", scope: "cards.read cards.write" });
-    });
-
-    it("서버가 더 필요하다고 한 범위를 받은 범위가 담지 못하면 다시 연결해야 한다", () =>
-    {
-        expect(connectionView({ ...connected, scope: "cards.read", requiredScope: "cards.read cards.write" }, SERVER)).toEqual({ state: "needs-reconnect", reason: "scope", scope: "cards.read" });
     });
 
     it("앱의 서버 주소가 토큰의 자원 밖으로 바뀌면 다시 연결해야 하고, 그 토큰은 새 주소에 쓰지 않는다", () =>
@@ -86,6 +81,14 @@ describe("범위가 모자란 도구(2026-11-06 에 다시 정함)", () =>
         expect(shortfallAfterGrant(noted, "cards.read cards.write", true)).toEqual({ missingScope: "cards.admin" });
         expect(shortfallAfterGrant(noted, "cards.read cards.write", false)).toEqual({ missingScope: "cards.admin", blockedTools: [{ tool: "purge" }] });
         expect(shortfallAfterGrant(noted, "cards.read", false)).toEqual(noted);
+    });
+
+    it("다시 정하기 전의 「다시 연결(scope)」 줄은 연결됨으로, 더 필요하던 범위는 받은 범위와의 차이로 읽는다", () =>
+    {
+        const legacy = { ...connected, status: "needs-reconnect" as const, reason: "scope" as const, scope: "cards.read", requiredScope: "cards.read cards.write" };
+
+        expect(fromLegacyScope(legacy)).toEqual({ ...connected, scope: "cards.read", missingScope: "cards.write" });
+        expect(fromLegacyScope({ ...connected, status: "needs-reconnect", reason: "revoked" })).toEqual({ ...connected, status: "needs-reconnect", reason: "revoked" });
     });
 
     it("권한 더 받기는 받은 범위와 모자란 범위를 합쳐 청한다", () =>

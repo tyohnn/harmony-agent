@@ -28,7 +28,6 @@ interface CredentialRow
     client_id: string | null;
     resource: string | null;
     scope: string | null;
-    required_scope: string | null;
     missing_scope: string | null;
     blocked_tools: unknown;
     expires_at: Date | null;
@@ -65,7 +64,6 @@ const toCredential = (row: CredentialRow): AppCredential =>
         ...(row.client_id === null ? {} : { clientId: row.client_id }),
         ...(row.resource === null ? {} : { resource: row.resource }),
         ...(row.scope === null ? {} : { scope: row.scope }),
-        ...(row.required_scope === null ? {} : { requiredScope: row.required_scope }),
         ...(row.missing_scope === null ? {} : { missingScope: row.missing_scope }),
         ...(blocked.length === 0 ? {} : { blockedTools: blocked }),
         ...(row.expires_at === null ? {} : { expiresAt: iso(row.expires_at) }),
@@ -95,11 +93,11 @@ export const postgresAppCredentials = ({ rows, transaction }: Database): Pick<St
     saveAppCredential: async (tenantId, credential) =>
     {
         const [row] = await rows<CredentialRow>(
-            `insert into os.app_credential (tenant_id, app_id, holder, status, reason, issuer, client_id, resource, scope, required_scope, expires_at, subject, sealed, pending, created_at, updated_at, kind, missing_scope, blocked_tools)
-             values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $15, $16, $17, $18)
+            `insert into os.app_credential (tenant_id, app_id, holder, status, reason, issuer, client_id, resource, scope, expires_at, subject, sealed, pending, created_at, updated_at, kind, missing_scope, blocked_tools)
+             values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $14, $15, $16, $17)
              on conflict (tenant_id, app_id, holder) do update set
                  status = excluded.status, reason = excluded.reason, issuer = excluded.issuer, client_id = excluded.client_id,
-                 resource = excluded.resource, scope = excluded.scope, required_scope = excluded.required_scope, expires_at = excluded.expires_at,
+                 resource = excluded.resource, scope = excluded.scope, expires_at = excluded.expires_at,
                  subject = excluded.subject, sealed = excluded.sealed, pending = excluded.pending, updated_at = excluded.updated_at, kind = excluded.kind,
                  missing_scope = excluded.missing_scope, blocked_tools = excluded.blocked_tools
              returning *`,
@@ -113,7 +111,6 @@ export const postgresAppCredentials = ({ rows, transaction }: Database): Pick<St
                 credential.clientId ?? null,
                 credential.resource ?? null,
                 credential.scope ?? null,
-                credential.requiredScope ?? null,
                 credential.expiresAt ?? null,
                 credential.subject ?? null,
                 credential.sealed ?? null,
