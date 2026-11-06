@@ -17,16 +17,25 @@ export interface AppGrant
     readonly tenantId: string;
     readonly appId: string;
     readonly permissions: ReadonlyArray<AppPermission>;
+    /**
+     * 개발자에게 대화 공유(7d-3). 켜면 스토어의 앱을 만든 개발자가 콘솔에서 이 조직의 대화를 가명으로, 앱의 `conversation.read` 범위 안에서 본다.
+     * 기본은 꺼짐이다. 앱이 실행 중에 읽는 것과는 따로 묻는다.
+     */
+    readonly shareConversations: boolean;
     /** 처음 동의한 때. 동의를 고쳐도 바뀌지 않는다 */
     readonly grantedAt: string;
     readonly updatedAt: string;
 }
 
-/** 동의를 적거나 고칠 때 받는 칸. 같은 앱의 기록이 있으면 처음 동의한 때는 두고 권한만 바꾼다 */
+/**
+ * 동의를 적거나 고칠 때 받는 칸. 같은 앱의 기록이 있으면 처음 동의한 때는 두고 권한만 바꾼다.
+ * 대화 공유를 주지 않으면 지난 값을 두고, 처음 적는 동의면 꺼짐이다.
+ */
 export interface NewAppGrant
 {
     readonly appId: string;
     readonly permissions: ReadonlyArray<AppPermission>;
+    readonly shareConversations?: boolean;
     readonly now: string;
 }
 

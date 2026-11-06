@@ -53,3 +53,5 @@ export type { AppListing, AppSubmission, CheckName, CheckResult, Move, NewAppLis
 
 export { appAnalytics, dayOf } from "./analytics";
 export type { AppAnalytics, DayUsage, OrgUsage } from "./analytics";
+export { conversationInsights, filterSessions } from "./shared-conversations";
+export type { ConversationFilter, ConversationInsights, SharedSession } from "./shared-conversations";
