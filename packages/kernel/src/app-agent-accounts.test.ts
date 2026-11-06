@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { memoryStore } from "@os-playground/agents";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { agentAccounts, registerAgent, unregisterAgent } from "./app-auth/agents";
+import { agentAccounts, checkAgentAccount, registerAgent, unregisterAgent } from "./app-auth/agents";
 import { finishAppConnect, startAppConnect } from "./app-auth/connect";
 import { connectionsFor } from "./app-auth/connections";
 import { removeApp } from "./app-events";
@@ -232,6 +232,17 @@ describe("에이전트 계정으로 부르기", () =>
         expect(await cardsIn(await dmOf(LOCAL_USER.id))).toEqual(["메디웨이 자문", "B사 소송"]);
         expect(await cardsIn(await dmOf(COLLEAGUE_USER.id))).not.toEqual(expect.any(Array));
         expect(app().records.assertions).toEqual([]);
+    });
+
+    it("소유자가 「권한 확인」을 누르면 받아 둔 토큰을 버리고 다시 서명해 앱이 지금 준 범위를 받고, 구성원은 누르지 못한다", async () =>
+    {
+        await seated();
+        await cardsIn(await inChannel(`team:${cast.secret}`));
+
+        expect(await checkAgentAccount("case-records", cast.deployment, me)).toEqual({ ok: true, scope: "cards.read cards.write" });
+        expect(app().records.assertions).toHaveLength(2);
+        expect(await checkAgentAccount("case-records", cast.deployment, colleague)).toEqual({ ok: false, reason: "forbidden" });
+        expect(await checkAgentAccount("case-records", "없는-배포", me)).toEqual({ ok: false, reason: "absent" });
     });
 
     it("받아 둔 토큰은 끝나기 전까지 다시 쓰고, 앱이 그 토큰을 401 로 거절하면 갱신 토큰 없이 다시 서명해 받는다", async () =>
