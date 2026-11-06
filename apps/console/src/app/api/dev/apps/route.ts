@@ -22,7 +22,7 @@ export const POST = asPerson(async (request, _context: unknown, kernel): Promise
 
     if (length > ZIP_LIMIT)
     {
-        return Response.json({ error: "ZIP 이 너무 커요(5MB 까지)." }, { status: 413 });
+        return Response.json({ error: "ZIP이 너무 커요. 5MB 이하로 올려 주세요." }, { status: 413 });
     }
 
     const bytes = new Uint8Array(await request.arrayBuffer());
