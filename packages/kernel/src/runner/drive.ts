@@ -108,6 +108,40 @@ const lockOwner = (lock: string): string | undefined =>
 };
 
 /**
+ * 오래된 잠금(앞 실행기가 죽었다)을 걷는다. 걷기 전에 제 이름으로 옮겨 하나만 이기게 한다. 둘이 함께 오래됐다고 보고 지우면, 먼저 이긴 쪽이 새로 세운 잠금을
+ * 나중 쪽이 지워 둘이 함께 쥐게 된다. 옮긴 뒤에 다시 재서 오래되지 않았으면(그사이 살아났다) 돌려놓는다.
+ */
+const takeOver = (lock: string, owner: string): boolean =>
+{
+    try
+    {
+        if (!existsSync(lock) || Date.now() - statSync(lock).mtimeMs <= LOCK_STALE_MS)
+        {
+            return false;
+        }
+
+        const moved = `${lock}.${owner}`;
+
+        renameSync(lock, moved);
+
+        if (Date.now() - statSync(moved).mtimeMs <= LOCK_STALE_MS)
+        {
+            renameSync(moved, lock);
+
+            return false;
+        }
+
+        rmSync(moved, { recursive: true, force: true });
+
+        return true;
+    }
+    catch
+    {
+        return false;
+    }
+};
+
+/**
  * 잠금 폴더를 세워 맞추기를 하나씩 한다. 오래된 잠금(앞 실행기가 죽었다)은 걷는다. 기다려도 못 잡으면 `undefined` 다.
  * ⚠ 쥔 동안 잠금의 시각을 고쳐 살아 있음을 알리고, 끝에는 제 표(`owner`)가 그대로일 때만 잠금을 지운다. 남이 걷고 다시 세운 잠금을 지우지 않는다.
  */
@@ -129,11 +163,8 @@ const withLock = async <A>(path: string, run: () => Promise<A>): Promise<A | und
         }
         catch
         {
-            const age = existsSync(lock) ? Date.now() - statSync(lock).mtimeMs : 0;
-
-            if (age > LOCK_STALE_MS)
+            if (takeOver(lock, owner))
             {
-                rmSync(lock, { recursive: true, force: true });
                 continue;
             }
 
@@ -258,9 +289,17 @@ export const pullDrive = async (drive: SpecDrive, ask: (files: ReadonlyArray<{ r
         {
             const path = diskPath(drive.root, file);
 
-            if (path !== undefined && insideRoot(drive.root, dirname(path)))
+            // ⚠ 지울 자리가 폴더로 바뀌었어도 이 한 파일에서 멈추고 나머지 맞추기는 이어 간다
+            try
             {
-                rmSync(path, { force: true });
+                if (path !== undefined && insideRoot(drive.root, dirname(path)))
+                {
+                    rmSync(path, { recursive: true, force: true });
+                }
+            }
+            catch (error)
+            {
+                console.error(`[runner] 드라이브의 파일을 지우지 못했어요(${file}): ${error instanceof Error ? error.message : String(error)}`);
             }
 
             delete files[file];

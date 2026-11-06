@@ -1,8 +1,8 @@
-import { existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { pullDrive, pushDrive } from "./drive";
 import type { SpecDrive } from "./spec";
@@ -266,6 +266,65 @@ describe("차례 끝에 올리기", () =>
 
         expect(sent.map((each) => each.length)).toEqual([3, 1]);
         expect(new Set(sent.flat()).size).toBe(4);
+    });
+
+    it("잠금을 쥐고 오래 기다려도 잠금의 시각을 고쳐 오래된 잠금으로 보이지 않게 한다", async () =>
+    {
+        vi.useFakeTimers();
+
+        try
+        {
+            const drive = seat();
+            const lock = `${drive.manifest}.lock`;
+            let before = 0;
+            let after = 0;
+            const running = pullDrive(drive, async () =>
+            {
+                before = statSync(lock).mtimeMs;
+                await new Promise((resolve) => setTimeout(resolve, 25_000));
+                after = statSync(lock).mtimeMs;
+
+                return pull([]);
+            });
+
+            await vi.advanceTimersByTimeAsync(26_000);
+            await running;
+
+            expect(after).toBeGreaterThan(before);
+        }
+        finally
+        {
+            vi.useRealTimers();
+        }
+    });
+
+    it("서버가 지우라는 자리가 폴더로 바뀌었어도 나머지 맞추기는 이어 간다", async () =>
+    {
+        const drive = seat();
+
+        await pullDrive(drive, async () => pull([{ file: "project/a.md", version: 1, source: data("a") }]));
+        rmSync(join(drive.root, "project", "a.md"));
+        mkdirSync(join(drive.root, "project", "a.md"));
+        writeFileSync(join(drive.root, "project", "a.md", "안.txt"), "x");
+
+        await pullDrive(drive, async () => pull([{ file: "project/b.md", version: 1, source: data("b") }], ["project/a.md"]));
+
+        expect(readFileSync(join(drive.root, "project", "b.md"), "utf8")).toBe("b");
+        expect(existsSync(join(drive.root, "project", "a.md"))).toBe(false);
+    });
+
+    it("오래된 잠금은 걷고 맞추기를 이어 간다", async () =>
+    {
+        const drive = seat();
+        const lock = `${drive.manifest}.lock`;
+
+        mkdirSync(lock, { recursive: true });
+        utimesSync(lock, new Date(Date.now() - 5 * 60_000), new Date(Date.now() - 5 * 60_000));
+
+        await pullDrive(drive, async () => pull([{ file: "project/a.md", version: 1, source: data("a") }]));
+
+        expect(readFileSync(join(drive.root, "project", "a.md"), "utf8")).toBe("a");
+        expect(existsSync(lock)).toBe(false);
     });
 
     it("맞추기를 마치면 잠금을 걷고, 그사이 남이 다시 세운 잠금은 지우지 않는다", async () =>
