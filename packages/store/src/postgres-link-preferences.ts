@@ -61,6 +61,10 @@ export const postgresLinkPreferences = ({ rows }: Database): LinkPreferenceStore
 
         return row === undefined ? undefined : toPreference(row);
     },
+    listLinkPreferences: async (tenantId, userId) =>
+        UUID.test(userId)
+            ? (await rows<PreferenceRow>("select * from os.link_preference where tenant_id = $1 and user_id = $2 order by created_at, key", [tenantId, userId])).map(toPreference)
+            : [],
     deleteLinkPreference: async (tenantId, userId, key) =>
         UUID.test(userId) && (await rows<{ key: string }>("delete from os.link_preference where tenant_id = $1 and user_id = $2 and key = $3 returning key", [tenantId, userId, key])).length > 0,
 });
