@@ -94,7 +94,7 @@ export function HomeLayer({ pathname, current, activeSession, sections, onSearch
                 {sections.teams.length === 0 ? <li className="px-2 py-1 text-[length:var(--ui-text-xs)] text-muted-foreground">팀을 만들면 팀 채널이 생겨요.</li> : null}
             </NavSection>
 
-            <NavSection label="채널" action={<Button variant="ghost" size="icon-xs" aria-label="프로젝트 목록" render={<Link href={paths.projects()} />}><Plus aria-hidden /></Button>}>
+            <NavSection label="채널" action={<Button variant="ghost" size="icon-xs" aria-label="프로젝트 목록" nativeButton={false} render={<Link href={paths.projects()} />}><Plus aria-hidden /></Button>}>
                 {sections.channels.map((channel) =>
                 {
                     const Mark = channel.closed ? Lock : Hash;

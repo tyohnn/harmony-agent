@@ -75,7 +75,7 @@ export function EnvironmentDetail({ params }: { readonly params: Promise<{ id: s
 
     if (detail === undefined)
     {
-        return <EmptyState className="h-full" title="환경을 찾을 수 없어요" action={<Button render={<Link href={paths.environments()} />}>환경 목록 보기</Button>} />;
+        return <EmptyState className="h-full" title="환경을 찾을 수 없어요" action={<Button nativeButton={false} render={<Link href={paths.environments()} />}>환경 목록 보기</Button>} />;
     }
 
     const { environment, deployments } = detail;
@@ -118,7 +118,7 @@ export function EnvironmentDetail({ params }: { readonly params: Promise<{ id: s
             updated={since(environment.updatedAt, now)}
             actions={
                 <>
-                    {archived ? null : <Button variant="outline" render={<Link href={paths.editEnvironment(id)} />}><Pencil data-icon="inline-start" aria-hidden />고치기</Button>}
+                    {archived ? null : <Button variant="outline" nativeButton={false} render={<Link href={paths.editEnvironment(id)} />}><Pencil data-icon="inline-start" aria-hidden />고치기</Button>}
                     <DropdownMenu>
                         <DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label="더 보기" />}><MoreHorizontal aria-hidden /></DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
