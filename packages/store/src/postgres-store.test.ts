@@ -37,6 +37,25 @@ describe.skipIf(url === undefined)("Postgres", () =>
 {
     storeContract("Postgres", fresh);
 
+    it("서버 둘이 같은 로컬 계정을 동시에 세워도 하나만 남고 둘 다 같은 계정을 돌려준다(첫 기동 때 창과 콘솔이 함께 시드를 세운다)", async () =>
+    {
+        const client = new pg.Client({ connectionString: url });
+        const account = { userId: "00000000-0000-4000-8000-0000000001a1", email: "race@playground.local", name: "경합", passwordHash: "scrypt$test", createdAt: "2026-11-06T00:00:00.000Z" };
+
+        await client.connect();
+        await client.query("delete from os.local_account where email = $1", [account.email]);
+
+        const stores = [await fresh(), await fresh(), await fresh(), await fresh()];
+        const results = await Promise.all(stores.map((store) => store.ensureLocalAccount(account)));
+        const { rows } = await client.query("select user_id from os.local_account where email = $1", [account.email]);
+
+        await client.query("delete from os.local_account where email = $1", [account.email]);
+        await client.end();
+
+        expect(rows).toHaveLength(1);
+        expect(results.map((row) => row.userId)).toEqual(stores.map(() => account.userId));
+    });
+
     it("RLS 는 모두 거절한다: 로그인한 사람도 표를 직접 읽거나 쓰지 못하고, 권한을 실수로 주어도 행이 보이지 않는다", async () =>
     {
         const store = await fresh();
