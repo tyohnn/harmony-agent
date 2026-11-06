@@ -29,6 +29,7 @@
 | `connector-catalog.ts` | 운영이 미리 넣는 기본 커넥터 카탈로그(`CONNECTOR_CATALOG`, 문서로 확인한 공개 MCP 서버, 로고는 svgl 에서 받은 창의 `/connector-logos/` 경로)와 그 줄을 커넥터로 옮기기(`catalogConnector`) |
 | `publisher.ts` | 개발자 프로필(사람 하나에 하나)의 모양과 칸 읽기(`readPublisher`) |
 | `bundle.ts` | 앱 묶음(7c-2): Agent Plugins 포터블 형식의 ZIP 을 풀어 둔 글을 읽고 검사(`readBundle`: 서버 하나 · 훅 없음 · 스킬 머리 · 우리 칸 `extensions["os-playground"]`), 묶음 → 매니페스트, 판의 모양(`AppVersion`) |
+| `bundle-logo.ts` | 묶음의 로고: 판에 담는 모양(`BundleLogo`) · 바이트 검사(`checkLogo`: 머리로 PNG · JPEG · WebP · SVG, 256KB, 안전하지 않은 SVG 거절) · 화면이 그릴 로고의 자리(`AppLogo`: 정적 파일 · 스토어 목록의 판) |
 | `submission.ts` | 제출 · 심사 · 게시(7c-3 · 7c-4): 리뷰 정보(성공 5 · 실패 3) · 상태 기계(`move`) · 사람이 볼 판(`needsReviewer`) · 제출의 검사(`submissionChecks`, 도메인 확인 포함) · 스킬 검사 · 1차 검토(`firstReview`, 규칙) · 스토어의 목록(`AppListing`)과 보일 도구(`approveTools`) |
 
 - ⚠ 구독 · 자격 증명 · 설치한 앱의 모양은 여기서 정하고 장부의 포트(`@os-playground/agents` 의 `Store`)가 그 모양을 둔다. 의존은 `agents` → `apps` 한 방향이다.
