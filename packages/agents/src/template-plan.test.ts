@@ -98,6 +98,36 @@ describe("템플릿을 넣을 계획", () =>
     });
 });
 
+describe("넣을 팀의 목적", () =>
+{
+    it("템플릿을 넣으면 만든 팀의 목적이 칸을 채운 글로 선다", () =>
+    {
+        const plan = planInjection(SEO_GEO_TEAM, input);
+
+        expect(plan).toMatchObject({ team: { purpose: "가나 커피의 글이 검색과 AI 답변에 함께 잡히도록 매주 기획하고 쓰고 발행해요." } });
+        expect(plan.kind === "planned" ? plan.content.project.purpose : "").toBe("https://gana.coffee 에 이번 달 올릴 글을 기획하고 발행해요.");
+    });
+
+    it("칸을 채워 200자를 넘으면 그 자리를 알리고 계획을 세우지 않는다. 팀과 프로젝트의 목적을 따로 잰다", () =>
+    {
+        const company = "가".repeat(180);
+        const site = `https://${"a".repeat(180)}.coffee`;
+
+        expect(planInjection(SEO_GEO_TEAM, { ...input, values: { ...input.values, company } })).toEqual({ kind: "invalid", issues: [{ kind: "purpose_overflow", at: "purpose" }] });
+        expect(planInjection(SEO_GEO_TEAM, { ...input, values: { ...input.values, company, site } })).toEqual({
+            kind: "invalid",
+            issues: [{ kind: "purpose_overflow", at: "purpose" }, { kind: "purpose_overflow", at: "project.purpose" }],
+        });
+    });
+
+    it("목적 없는 지난 판의 템플릿도 계획이 서고, 만들 팀의 목적은 빈 글이다", () =>
+    {
+        const { purpose: _purpose, ...older } = SEO_GEO_TEAM;
+
+        expect(planInjection(older, input)).toMatchObject({ kind: "planned", team: { name: "SEO/GEO 콘텐츠 팀", purpose: "" } });
+    });
+});
+
 describe("넣지 못하는 때", () =>
 {
     it("모든 승인 자리에 넣는 조직의 사람이 서야 한다. 비운 자리 · 없는 자리 · 조직 밖의 사람은 받지 않는다", () =>

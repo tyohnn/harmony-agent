@@ -76,6 +76,7 @@ describe("템플릿 버전의 차이", () =>
             folders: { added: ["소셜"], removed: ["보고서"], changed: [] },
             files: { added: [], removed: [], changed: [] },
             firstMessage: true,
+            purpose: false,
             schedules: { added: [], removed: ["analyst 0 18 * * 5 Asia/Seoul"], changed: [] },
         });
     });
@@ -89,6 +90,18 @@ describe("템플릿 버전의 차이", () =>
         expect(diffTemplates(SEO_GEO_TEAM, { ...SEO_GEO_TEAM, name: "콘텐츠 팀", description: "매주 글 세 편을 내는 팀" }).general).toEqual(["name", "description"]);
         expect(diffTemplates(undescribed, SEO_GEO_TEAM).general).toEqual(["description"]);
         expect(isEmptyDiff(diffTemplates(SEO_GEO_TEAM, { ...SEO_GEO_TEAM, description: "매주 글 세 편을 내는 팀" }))).toBe(false);
+    });
+
+    it("팀의 목적이 바뀌면 일반에 서고, 프로젝트 템플릿의 목적이 바뀌면 프로젝트 템플릿에 선다. 목적을 처음 적어도 바뀐 것이다", () =>
+    {
+        const { purpose: _purpose, ...older } = SEO_GEO_TEAM;
+        const project = { ...SEO_GEO_TEAM.project, purpose: "이번 달 글 세 편을 내요." };
+
+        expect(diffTemplates(SEO_GEO_TEAM, { ...SEO_GEO_TEAM, purpose: "매주 글 세 편을 내요." }).general).toEqual(["purpose"]);
+        expect(diffTemplates(older, SEO_GEO_TEAM).general).toEqual(["purpose"]);
+        expect(diffTemplates(SEO_GEO_TEAM, { ...SEO_GEO_TEAM, project }).project.purpose).toBe(true);
+        expect(diffTemplates(SEO_GEO_TEAM, SEO_GEO_TEAM).project.purpose).toBe(false);
+        expect(isEmptyDiff(diffTemplates(SEO_GEO_TEAM, { ...SEO_GEO_TEAM, project }))).toBe(false);
     });
 
     it("필요한 앱 · 승인 자리 · 채울 칸의 더하고 빼고 바뀐 것도 준다. 넣은 조직이 새로 설치하거나 채울 것이다", () =>

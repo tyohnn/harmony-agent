@@ -101,6 +101,27 @@ describe("템플릿의 검사", () =>
     });
 });
 
+describe("템플릿의 목적", () =>
+{
+    it("팀과 프로젝트 템플릿의 목적은 200자까지이고, 넘으면 그 자리를 알린다. 앞뒤 빈칸은 세지 않는다", () =>
+    {
+        const long = "가".repeat(201);
+
+        expect(kinds({ ...SEO_GEO_TEAM, purpose: ` ${"가".repeat(200)} ` })).toEqual([]);
+        expect(kinds({ ...SEO_GEO_TEAM, purpose: long, project: { ...SEO_GEO_TEAM.project, purpose: long } })).toEqual(["purpose_too_long purpose", "purpose_too_long project.purpose"]);
+    });
+
+    it("목적 없는 지난 판의 템플릿도 검사를 지나고 그 모양 그대로 읽힌다", () =>
+    {
+        const { purpose: _purpose, ...older } = SEO_GEO_TEAM;
+        const { purpose: _project, ...project } = SEO_GEO_TEAM.project;
+        const legacy: Template = { ...older, project };
+
+        expect(validateTemplate(legacy)).toEqual([]);
+        expect(Option.getOrUndefined(decodeTemplate(JSON.parse(JSON.stringify(legacy))))).toEqual(legacy);
+    });
+});
+
 describe("템플릿의 버전", () =>
 {
     const current = { templateId: "t", version: 2, content: SEO_GEO_TEAM, createdAt: "2026-11-05T00:00:00.000Z" };

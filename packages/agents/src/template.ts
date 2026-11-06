@@ -2,6 +2,7 @@ import { AppPermission, validAppId } from "@os-playground/apps";
 import { Schema } from "effect";
 
 import { parseCron, validTimezone } from "./cron";
+import { PURPOSE_LIMIT } from "./channel-purpose";
 import { AgentConfig, sameJson, type UpdateOutcome } from "./definition";
 import { fitsText, validDrivePath } from "./drive";
 
@@ -16,11 +17,13 @@ import { fitsText, validDrivePath } from "./drive";
  * - 승인 자리: 넣는 조직이 사람에게 주는 이름 붙은 자리.
  * - 팀 공간의 틀: 경로와 내용(지침 · 틀).
  * - 프로젝트 템플릿: 새 프로젝트를 열 때 생길 폴더 · 파일 · 첫 말 · 일정.
- * - 채울 칸: 이름 · 표시 이름 · 종류 · 필수 · 기본값. 프롬프트 · 첫 말 · 일정의 말 · 파일 내용의 `{{이름}}` 에 들어간다(`template-render.ts`).
+ * - 팀의 목적과 프로젝트 템플릿의 목적(2026-11-06): 넣으면 만든 팀 · 연 프로젝트의 목적이 된다. 200자까지다(`channel-purpose.ts`).
+ * - 채울 칸: 이름 · 표시 이름 · 종류 · 필수 · 기본값. 프롬프트 · 첫 말 · 일정의 말 · 파일 내용 · 목적의 `{{이름}}` 에 들어간다(`template-render.ts`).
  *
  * ⚠ **기억 · 틀 밖의 드라이브 파일 · 대화는 들어가지 않는다.** 템플릿은 일하는 방식이고, 그 조직이 쌓은 것은 그 조직의 것이다.
  * ⚠ **템플릿은 정의처럼 버전이 쌓이고 지난 버전은 고치지 않는다.** v1 을 넣은 조직은 올리기로 고를 때까지 v1 을 돌린다.
  * ⚠ 팀원 · 팀장 · 일정은 템플릿 안에서 팀원의 열쇠(`key`)로 서로를 가리킨다. 넣을 때 그 열쇠가 새 정의와 배포의 번호로 바뀐다.
+ * ⚠ 목적은 없어도 된다(`optionalKey`). 목적 칸이 서기 전에 저장한 판도 그대로 읽히고, 넣으면 목적이 빈 팀 · 프로젝트가 선다.
  */
 export const VariableKind = Schema.Literals(["text", "url", "list", "choice"]);
 
@@ -87,6 +90,8 @@ export type SkeletonFile = typeof SkeletonFile.Type;
 
 /** 새 프로젝트를 열 때 생길 것. 폴더는 드라이브에 폴더가 따로 없어서 `<폴더>/.keep` 파일로 세운다 */
 export const ProjectTemplate = Schema.Struct({
+    /** 연 프로젝트 채널의 목적. 채울 칸이 들어간다 */
+    purpose: Schema.optionalKey(Schema.String),
     folders: Schema.Array(Schema.String),
     files: Schema.Array(SkeletonFile),
     firstMessage: Schema.optionalKey(Schema.String),
@@ -98,6 +103,8 @@ export type ProjectTemplate = typeof ProjectTemplate.Type;
 export const Template = Schema.Struct({
     name: Schema.String,
     description: Schema.optionalKey(Schema.String),
+    /** 넣어 만든 팀 채널의 목적. 채울 칸이 들어간다 */
+    purpose: Schema.optionalKey(Schema.String),
     members: Schema.Array(TemplateMember),
     lead: Schema.optionalKey(Schema.String),
     apps: Schema.Array(RequiredApp),
@@ -209,10 +216,12 @@ export type TemplateIssueKind =
     | "invalid_app_id"
     | "duplicate_app"
     | "duplicate_approval"
+    | "purpose_too_long"
     // 채운 값(`renderTemplate`)
     | "missing_value"
     | "invalid_value"
     | "unknown_variable"
+    | "purpose_overflow"
     // 넣을 계획(`planInjection`)
     | "empty_team_name"
     | "unassigned_approval"
@@ -342,6 +351,9 @@ const appIssues = (apps: ReadonlyArray<RequiredApp>): ReadonlyArray<TemplateIssu
     });
 };
 
+/** 목적이 상한을 넘는가. 앞뒤 빈칸은 세지 않는다(`purposeVerdict` 와 같다) */
+export const purposeOverLimit = (purpose: string | undefined): boolean => purpose !== undefined && [...purpose.trim()].length > PURPOSE_LIMIT;
+
 const duplicates = (values: ReadonlyArray<string>, kind: TemplateIssueKind, prefix: string): ReadonlyArray<TemplateIssue> =>
 {
     const repeated = seenBefore();
@@ -362,6 +374,8 @@ export const validateTemplate = (template: Template): ReadonlyArray<TemplateIssu
     return [
         ...(template.name.trim() === "" ? [{ kind: "empty_name", at: "name" } as const] : []),
         ...(template.members.length === 0 ? [{ kind: "no_members", at: "members" } as const] : []),
+        ...(purposeOverLimit(template.purpose) ? [{ kind: "purpose_too_long", at: "purpose" } as const] : []),
+        ...(purposeOverLimit(template.project.purpose) ? [{ kind: "purpose_too_long", at: "project.purpose" } as const] : []),
         ...memberIssues(template),
         ...(template.lead !== undefined && !keys.has(template.lead) ? [{ kind: "unknown_lead", at: "lead" } as const] : []),
         ...scheduleIssues(template.schedules, keys, (schedule) => `schedules.${schedule.member}`, true),

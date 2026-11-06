@@ -34,7 +34,7 @@ export type TemplateDetail = typeof TemplateDetail.Type;
 const Changes = Schema.Struct({ added: Schema.Array(Schema.String), removed: Schema.Array(Schema.String), changed: Schema.Array(Schema.String) });
 
 const Diff = Schema.Struct({
-    general: Schema.Array(Schema.Literals(["name", "description"])),
+    general: Schema.Array(Schema.Literals(["name", "description", "purpose"])),
     members: Schema.Struct({
         added: Schema.Array(Schema.String),
         removed: Schema.Array(Schema.String),
@@ -43,7 +43,7 @@ const Diff = Schema.Struct({
     lead: Schema.optionalKey(Schema.Struct({ before: Schema.optionalKey(Schema.String), after: Schema.optionalKey(Schema.String) })),
     schedules: Changes,
     space: Changes,
-    project: Schema.Struct({ folders: Changes, files: Changes, firstMessage: Schema.Boolean, schedules: Changes }),
+    project: Schema.Struct({ folders: Changes, files: Changes, firstMessage: Schema.Boolean, purpose: Schema.Boolean, schedules: Changes }),
     apps: Changes,
     approvals: Changes,
     variables: Changes,

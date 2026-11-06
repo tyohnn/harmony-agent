@@ -27,6 +27,7 @@ const agent = (name: string, description: string, system: string, web = false): 
 export const SEO_GEO_TEAM: Template = {
     name: "SEO/GEO 콘텐츠 팀",
     description: "검색과 AI 답변에 함께 잡히는 콘텐츠를 매주 기획하고 쓰고 발행하는 사내 마케팅 팀",
+    purpose: "{{company}}의 글이 검색과 AI 답변에 함께 잡히도록 매주 기획하고 쓰고 발행해요.",
     members: [
         {
             key: "researcher",
@@ -115,6 +116,7 @@ export const SEO_GEO_TEAM: Template = {
         },
     ],
     project: {
+        purpose: "{{site}} 에 이번 달 올릴 글을 기획하고 발행해요.",
         folders: ["리서치", "원고", "보고서"],
         files: [
             { path: "브리프.md", content: "# {{company}} 콘텐츠 브리프\n\n- 키워드: {{키워드}}\n- 사이트: {{site}}\n- 독자가 묻는 질문:\n" },

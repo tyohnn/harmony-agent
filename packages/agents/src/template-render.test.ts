@@ -74,6 +74,14 @@ describe("채울 칸 넣기", () =>
         expect(outcome.kind === "rendered" ? outcome.template.project.files[0]?.content : "").toContain("- 키워드: {{키워드}}");
     });
 
+    it("팀과 프로젝트의 목적에도 채운 값이 들어간다", () =>
+    {
+        const template = rendered(SEO_GEO_TEAM, filled);
+
+        expect(template.purpose).toBe("가나 커피의 글이 검색과 AI 답변에 함께 잡히도록 매주 기획하고 쓰고 발행해요.");
+        expect(template.project.purpose).toBe("https://gana.coffee 에 이번 달 올릴 글을 기획하고 발행해요.");
+    });
+
     it("값 안의 자리표시는 다시 채우지 않는다. 넣는 조직이 적은 글이 다른 칸을 끌어오지 못한다", () =>
     {
         const outcome = renderTemplate(SEO_GEO_TEAM, { ...filled, company: "{{site}}" });

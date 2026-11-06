@@ -4,11 +4,12 @@ import { fitsKind, type SkeletonFile, type Template, type TemplateIssue, type Te
  * 채울 칸을 템플릿에 넣는다(11단계). 넣는 조직이 채운 값이 자리표시(`{{이름}}`)에 들어간다.
  *
  * 넣는 자리는 팀원 정의의 프롬프트(`system`)와 설명, 팀원의 첫 말, 팀 · 프로젝트 일정의 말, 팀 공간과 프로젝트의 파일 내용,
- * 프로젝트의 첫 말이다. 경로 · 열쇠 · 도구 · 모델처럼 기계가 읽는 칸에는 넣지 않는다.
+ * 프로젝트의 첫 말, 팀과 프로젝트의 목적이다. 경로 · 열쇠 · 도구 · 모델처럼 기계가 읽는 칸에는 넣지 않는다.
  *
  * ⚠ **한 번에 넣는다.** 값 안에 `{{site}}` 가 있어도 다시 채우지 않는다. 넣는 조직이 적은 글이 다른 칸을 끌어오지 못하게 한다.
  * ⚠ **선언하지 않은 자리표시는 그대로 두고 알린다.** 팀 공간의 틀에는 글쓴이 에이전트가 채울 자리가 있을 수 있다.
  * ⚠ 선언하지 않은 칸의 값은 받지 않는다. 칸 이름의 오타를 조용히 넘기면 그 칸은 빈 채로 넣어진다.
+ * ⚠ 목적은 채운 뒤에 200자를 넘을 수 있다. 여기서는 채우기만 하고, 넘치는지는 넣을 계획(`planInjection`)이 잰다.
  */
 export type TemplateValues = Readonly<Record<string, string>>;
 
@@ -104,10 +105,11 @@ export const renderTemplate = (template: Template, given: TemplateValues): Rende
     const space = template.space.map((file) => fillFile(file, "space"));
     const project = {
         ...template.project,
+        ...(template.project.purpose === undefined ? {} : { purpose: fill(template.project.purpose, "project.purpose") }),
         files: template.project.files.map((file) => fillFile(file, "project")),
         ...(template.project.firstMessage === undefined ? {} : { firstMessage: fill(template.project.firstMessage, "project.firstMessage") }),
         schedules: template.project.schedules.map((schedule, index) => fillSchedule(schedule, `project.schedules[${index}]`)),
     };
 
-    return { kind: "rendered", template: { ...template, members, schedules, space, project }, values, unknownPlaceholders: unknown };
+    return { kind: "rendered", template: { ...template, ...(template.purpose === undefined ? {} : { purpose: fill(template.purpose, "purpose") }), members, schedules, space, project }, values, unknownPlaceholders: unknown };
 };
