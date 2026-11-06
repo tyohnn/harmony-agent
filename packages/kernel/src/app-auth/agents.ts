@@ -366,6 +366,37 @@ export const agentBearer = async (app: AppManifest, seen: AppCredential, config:
     });
 };
 
+export type AgentCheck = { readonly ok: true; readonly scope: string } | { readonly ok: false; readonly reason: "forbidden" | "missing-app" | "absent" | "reconnect" | "unavailable" };
+
+/**
+ * 「권한 확인」. 소유자가 앱에서 에이전트의 권한을 바꾼 뒤 누른다. 받아 둔 토큰을 버리고 다시 서명해 받아, 앱이 지금 그 배포에게 준 범위를 돌려준다.
+ */
+export const checkAgentAccount = async (appId: string, deploymentId: string, config: KernelConfig, now: Date = new Date()): Promise<AgentCheck> =>
+{
+    if ((await ownerOf(config)) === undefined)
+    {
+        return { ok: false, reason: "forbidden" };
+    }
+
+    const app = await getApp(appId, config);
+    const credential = app === undefined ? undefined : await config.store.getAppCredential(config.tenantId, appId, agentHolder(deploymentId));
+
+    if (app === undefined)
+    {
+        return { ok: false, reason: "missing-app" };
+    }
+
+    if (credential === undefined || credential.kind !== "agent")
+    {
+        return { ok: false, reason: "absent" };
+    }
+
+    const bearer = await agentBearer(app, credential, config, { now, marginMs: 0, force: true });
+    const latest = await config.store.getAppCredential(config.tenantId, appId, agentHolder(deploymentId));
+
+    return bearer.kind === "token" ? { ok: true, scope: latest?.scope ?? "" } : { ok: false, reason: bearer.kind === "reconnect" ? "reconnect" : bearer.kind === "absent" ? "absent" : "unavailable" };
+};
+
 /** 「내 연결」의 앱 줄 아래 설 배포 하나의 등록 */
 export interface AgentAccount
 {
