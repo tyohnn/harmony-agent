@@ -40,3 +40,5 @@ export { connectionView, credentialFits, holderChain, holderPerson, ORG_HOLDER, 
 export { legacyAppsOf } from "./installation";
 export type { AppInstallation, NewAppInstallation } from "./installation";
 export type { AppCredential, ConnectionState, ConnectionView, CredentialHolder, CredentialStatus, NewAppCredential, ReconnectReason } from "./credential";
+export { callHints, oauthScopesOf, PROFILE_META, profileToolOf, protectedByTools, readProfile, resultChallenge, securitySchemesOf, toolAccess, userLocationOf, WIDGET_SESSION_META, withWidgetSession, WWW_AUTHENTICATE_META } from "./openai-tools";
+export type { AppProfile, HintInput, ProfileCandidate, SecuritySchemes, ToolConnection, ToolDescriptor, UserLocation } from "./openai-tools";
