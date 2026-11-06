@@ -156,6 +156,36 @@ export const shareVerdict = (roster: Roster, actor: Actor, owner: SpaceScope, ta
     return canRead(roster, actor, target) ? "ok" : "missing-target";
 };
 
+/** 공유 목록의 한 줄과, 보는 사람이 그 대상 공간을 볼 수 있는지. 볼 수 없으면 대상 공간의 이름과 번호를 싣지 않는다 */
+export interface ShareListing<T>
+{
+    readonly share: T;
+    readonly visible: boolean;
+}
+
+/**
+ * 파일 하나의 공유 목록에 무엇을 싣는가. **공유의 관리는 파일을 가진 쪽을 기준으로 한다(사람의 결정, 2026-11-06).**
+ *
+ * - 그 파일을 관리할 수 있는 사람(`canManageShares`: 주인 공간에 쓸 수 있는 사람)에게는 그 파일의 공유를 모두 싣는다. 공유한 사람이 나중에 대상 공간을
+ *   볼 수 없게 되어도 자기가 건 공유를 거둘 수 있어야 하기 때문이다. 그 사람이 볼 수 없는 대상 공간은 `visible: false` 로 싣고, 부르는 쪽은 이름과
+ *   번호 대신 「볼 수 없는 공간」으로 적는다. 비공개 공간의 이름이 새지 않게 하려는 것이다.
+ * - 주인 공간을 읽기만 하는 사람에게는 볼 수 있는 대상 공간의 공유만 싣는다. 거두지 못하는 사람에게 숨은 공유가 있다는 것까지 알릴 까닭이 없다.
+ * - 주인 공간을 읽지 못하는 사람(공유받은 공간에서 그 파일을 보는 사람)에게는 싣지 않는다.
+ *
+ * ⚠ 새로 공유를 거는 대상은 지금처럼 그 사람이 볼 수 있는 공간뿐이다(`shareVerdict`).
+ */
+export const sharesFor = <T extends { readonly target: SpaceScope }>(roster: Roster, actor: Actor, owner: SpaceScope, shares: ReadonlyArray<T>): ReadonlyArray<ShareListing<T>> =>
+{
+    if (!canRead(roster, actor, owner))
+    {
+        return [];
+    }
+
+    const listed = shares.map((share) => ({ share, visible: canRead(roster, actor, share.target) }));
+
+    return canManageShares(roster, actor, owner) ? listed : listed.filter((each) => each.visible);
+};
+
 /** 주인 공간과 공유받은 공간이 모두 명부에 있는 공유만 남긴다. 한쪽이 사라진 공유는 없는 것이다 */
 export const liveShares = <T extends { readonly owner: SpaceScope; readonly target: SpaceScope }>(roster: Roster, shares: ReadonlyArray<T>): ReadonlyArray<T> =>
     shares.filter((share) => spaceExists(roster, share.owner) && spaceExists(roster, share.target));

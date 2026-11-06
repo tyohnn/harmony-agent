@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { canRead, type SpaceScope } from "./drive";
-import { audienceCoversFile, canEditFile, canManageShares, canReadFile, fileWriteVerdict, liveShares, shareVerdict, type FilePlacement } from "./drive-share";
+import { audienceCoversFile, canEditFile, canManageShares, canReadFile, fileWriteVerdict, liveShares, sharesFor, shareVerdict, type FilePlacement } from "./drive-share";
 import type { Actor, Roster, Team } from "./team";
 import type { Audience } from "./visibility";
 
@@ -173,5 +173,23 @@ describe("공유를 만드는 이와 대상", () =>
         expect(shareVerdict(roster, user("서준"), design, { kind: "team", teamId: "ghost" })).toBe("missing-target");
         expect(shareVerdict(roster, user("서준"), design, other)).toBe("missing-target");
         expect(shareVerdict(roster, user("주환"), design, other)).toBe("ok");
+    });
+});
+
+describe("공유 목록은 파일을 가진 쪽을 기준으로 한다(2026-11-06)", () =>
+{
+    /** 주환(소유자)이 디자인팀의 파일을 캠페인과 「다른 일」에 공유했다. 서준은 디자인팀에 쓰지만 「다른 일」은 볼 수 없다 */
+    const shares = [{ target: campaign, access: "view" as const }, { target: other, access: "edit" as const }];
+
+    it("파일을 관리하는 사람은 자기가 볼 수 없는 대상 공간의 공유도 목록에서 본다. 그 공간은 볼 수 없다고 표시한다", () =>
+    {
+        expect(sharesFor(roster, user("서준"), design, shares)).toEqual([{ share: shares[0], visible: true }, { share: shares[1], visible: false }]);
+        expect(sharesFor(roster, user("주환"), design, shares).every((each) => each.visible)).toBe(true);
+    });
+
+    it("주인 공간을 읽지 못하는 사람과 에이전트에게는 숨은 공유를 싣지 않는다", () =>
+    {
+        expect(sharesFor(roster, user("민지"), design, shares)).toEqual([]);
+        expect(sharesFor(roster, agent("그림"), design, shares)).toEqual([{ share: shares[0], visible: true }]);
     });
 });
