@@ -55,7 +55,7 @@ test.describe("환경", () =>
         await expect(page).toHaveURL(new RegExp(`${environmentPath}$`));
         await expect(page.getByRole("list", { name: "이 환경을 쓰는 배포" })).toContainText(deployment);
 
-        await page.getByRole("link", { name: "고치기" }).click();
+        await page.getByRole("button", { name: "고치기" }).click();
         await expect(page).toHaveURL(new RegExp(`${environmentPath}/edit$`));
         await expect(page.getByRole("textbox", { name: "환경 이름" })).toHaveValue(environment);
         await page.getByRole("checkbox", { name: "패키지 관리자 허용" }).click();

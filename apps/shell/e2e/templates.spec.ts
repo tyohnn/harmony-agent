@@ -206,7 +206,7 @@ test.describe("팀 템플릿", () =>
         await expect(review.getByRole("table", { name: "넣을 팀원" })).toContainText("0 9 * * 1 · Asia/Seoul");
         await expect(review.getByRole("region", { name: "승인자" })).toContainText(`승인 마케터 · ${ME.name}`);
         await expect(review.getByRole("list", { name: "빠진 앱" })).toContainText("search-console");
-        await expect(review.getByRole("list", { name: "빠진 앱" }).getByRole("link", { name: "설치하기" })).toHaveAttribute("href", "/apps");
+        await expect(review.getByRole("list", { name: "빠진 앱" }).getByRole("button", { name: "설치하기" })).toHaveAttribute("href", "/apps");
         await expect(review.getByRole("list", { name: "소개" })).toContainText("가나 커피의 이번 주 글감을 정한다");
 
         if (SHOTS !== undefined)
