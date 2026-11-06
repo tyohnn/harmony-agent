@@ -5,6 +5,8 @@ import { Schema } from "effect";
 
 import type { SpaceScope } from "@os-playground/agents";
 
+import { EmptyState } from "@os-playground/blocks/empty-state";
+
 import { DriveBrowser } from "@/components/drive/DriveBrowser";
 import { ScreenFrame } from "@/components/screen/ScreenFrame";
 import { fetchMe } from "@/lib/meApi";
@@ -12,13 +14,14 @@ import { paths } from "@/lib/paths";
 import { read } from "@/lib/request";
 
 /**
- * 드라이브. 조직 드라이브의 공간 하나(공용 · 팀 · 프로젝트 · 에이전트 · 내 DM)를 본다. 공간은 사이드바의 드라이브 겹에서 고른다.
+ * 드라이브. 조직 드라이브의 공간 하나(공용 · 팀 · 프로젝트 · 에이전트 · 다이렉트 메시지)를 본다. 공간은 사이드바의 드라이브 겹에서 고른다.
  *
  * ⚠ 읽지 못하는 공간은 없는 것으로 답한다(드라이브 창구의 404). 공용 공간은 조직의 사람이 쓰고 에이전트는 읽기만 한다.
  * ⚠ 에이전트 공간(`/drive/agents/<배포>`)은 조직의 사람 누구나 읽고, 쓰는 것은 조직 소유자뿐이다(보안 리뷰 2026-11-06). 소유자가 아니면
  *    만들기 · 올리기 단추를 걷고 읽기 전용이라고 알린다. 창구도 같은 판정으로 거절한다.
- * ⚠ 내 DM 공간(`/drive/agents/<배포>/dm`)은 들어온 사람과 그 배포의 공간이다. 주소에 사람 번호가 없어 남의 DM 을 가리키지 못하고, 창구에
- *    남의 번호를 실어 부르면 없는 공간으로 답한다. 들어온 사람을 읽기 전에는 칸을 그리지 않는다.
+ *    소유자인지 읽기 전에는 칸을 그리지 않는다. 그 사이에 단추나 읽기 전용 글이 잘못 서지 않게 한다.
+ * ⚠ 다이렉트 메시지 공간(`/drive/agents/<배포>/dm`)은 들어온 사람과 그 배포의 공간이다. 주소에 사람 번호가 없어 남의 DM 을 가리키지 못하고, 창구에
+ *    남의 번호를 실어 부르면 없는 공간으로 답한다. 들어온 사람을 읽기 전에는 칸을 그리지 않고, 읽지 못하면 찾지 못했다고 알린다.
  * ⚠ 채널의 「파일 및 링크」는 그 채널의 공간 하나만 같은 칸으로 본다.
  */
 export type DriveKind = "org" | "team" | "project" | "agent" | "dm";
@@ -35,7 +38,7 @@ const nameOf = async (kind: DriveKind, id: string): Promise<string | undefined> 
     const url = kind === "team" ? paths.teamsApi() : kind === "project" ? paths.projectsApi() : paths.instancesApi();
     const name = (await read(Schema.Array(Named), url))?.find((row) => row.id === id)?.name;
 
-    return name === undefined || kind !== "dm" ? name : `내 DM · ${name}`;
+    return name === undefined || kind !== "dm" ? name : `${name} · 다이렉트 메시지`;
 };
 
 interface Viewer
@@ -55,7 +58,7 @@ const scopeOf = (kind: DriveKind, id: string, viewer: Viewer | undefined): Space
         case "project":
             return { kind, projectId: id };
         case "agent":
-            return { kind, instanceId: id };
+            return viewer === undefined ? undefined : { kind, instanceId: id };
         case "dm":
             return viewer === undefined ? undefined : { kind, instanceId: id, userId: viewer.userId };
     }
@@ -64,8 +67,9 @@ const scopeOf = (kind: DriveKind, id: string, viewer: Viewer | undefined): Space
 export function DriveScreen({ params, kind }: { readonly params?: Promise<{ id: string }>; readonly kind: DriveKind })
 {
     const id = params === undefined ? "" : use(params).id;
-    const [viewer, setViewer] = useState<Viewer | undefined>(undefined);
-    const space = useMemo(() => scopeOf(kind, id, viewer), [kind, id, viewer]);
+    const [viewer, setViewer] = useState<Viewer | "failed" | undefined>(undefined);
+    const known = viewer === "failed" ? undefined : viewer;
+    const space = useMemo(() => scopeOf(kind, id, known), [kind, id, known]);
     const [name, setName] = useState(kind === "org" ? "공용" : "");
 
     useEffect(() =>
@@ -84,9 +88,9 @@ export function DriveScreen({ params, kind }: { readonly params?: Promise<{ id: 
 
         void fetchMe().then((answer) =>
         {
-            if (current && answer.kind === "ready")
+            if (current)
             {
-                setViewer({ userId: answer.me.user.id, owner: answer.me.current.role === "owner" });
+                setViewer(answer.kind === "ready" ? { userId: answer.me.user.id, owner: answer.me.current.role === "owner" } : "failed");
             }
         });
 
@@ -96,17 +100,17 @@ export function DriveScreen({ params, kind }: { readonly params?: Promise<{ id: 
         };
     }, [kind]);
 
-    const readOnly = kind === "agent" && viewer?.owner !== true;
+    const readOnly = kind === "agent" && known?.owner === false;
 
     return (
         <ScreenFrame title={name} fill>
             {space === undefined
-                ? null
+                ? viewer === "failed" ? <EmptyState className="m-auto" title="이 공간을 찾지 못했어요" description="잠시 뒤 다시 열어 주세요." /> : null
                 : (
                     <DriveBrowser
                         space={space}
                         className="min-h-0 flex-1"
-                        {...(readOnly ? { readOnly: "에이전트 공간은 조직 소유자만 고칠 수 있어요." } : {})}
+                        {...(readOnly ? { readOnly: "조직 소유자만 파일을 올리고 만들 수 있어요." } : {})}
                     />
                 )}
         </ScreenFrame>

@@ -17,8 +17,8 @@ import { NavSection } from "./NavSection";
  *
  * ⚠ 「←」는 주소를 바꾸지 않고 사이드바만 맨 위 겹으로 돌린다. 보던 화면은 그대로다.
  * ⚠ 작업 공간은 지금 하나(「Default」)다. 조직에 작업 공간이 여럿이 되면 이 칸이 고른다.
- * ⚠ 팀 겹은 팀마다 팀 설정이, 드라이브 겹은 팀 공간 · 프로젝트 공간 · 에이전트(배포마다 그 공간) · 내 DM(배포마다 나와 그 배포의 공간)이
- *    메뉴 아래에 더 선다. 내 DM 은 주소에 사람 번호가 없어 들어온 사람의 것만 연다(2026-11-06).
+ * ⚠ 팀 겹은 팀마다 팀 설정이, 드라이브 겹은 팀 공간 · 프로젝트 공간 · 에이전트 공간(배포마다) · 다이렉트 메시지(배포마다 나와 그 배포의 DM 공간)가
+ *    메뉴 아래에 더 선다. DM 공간은 주소에 사람 번호가 없어 들어온 사람의 것만 연다(2026-11-06).
  */
 interface Named
 {
@@ -80,8 +80,8 @@ export function DrillLayer({ root, pathname, teams, projects, deployments, onBac
             {root === "teams" && teamItems.length > 0 ? <NavSection label="팀 설정"><Menu items={teamItems} active={active} /></NavSection> : null}
             {root === "drive" && teamSpaces.length > 0 ? <NavSection label="팀 공간"><Menu items={teamSpaces} active={active} /></NavSection> : null}
             {root === "drive" && projectSpaces.length > 0 ? <NavSection label="프로젝트 공간"><Menu items={projectSpaces} active={active} /></NavSection> : null}
-            {root === "drive" && agentSpaces.length > 0 ? <NavSection label="에이전트"><Menu items={agentSpaces} active={active} /></NavSection> : null}
-            {root === "drive" && directSpaces.length > 0 ? <NavSection label="내 DM"><Menu items={directSpaces} active={active} /></NavSection> : null}
+            {root === "drive" && agentSpaces.length > 0 ? <NavSection label="에이전트 공간"><Menu items={agentSpaces} active={active} /></NavSection> : null}
+            {root === "drive" && directSpaces.length > 0 ? <NavSection label="다이렉트 메시지"><Menu items={directSpaces} active={active} /></NavSection> : null}
         </div>
     );
 }

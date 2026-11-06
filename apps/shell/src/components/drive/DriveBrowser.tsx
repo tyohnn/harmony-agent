@@ -138,7 +138,7 @@ export function DriveBrowser({ space: given, openPath, readOnly, className }: {
 
     if (listing.kind === "unreadable")
     {
-        return <EmptyState className={className} title="이 공간을 찾지 못했어요" description="팀이나 프로젝트가 지워졌거나, 볼 수 있는 공간이 아니에요." />;
+        return <EmptyState className={className} title="이 공간을 찾지 못했어요" description="지워졌거나 볼 수 없는 공간이에요." />;
     }
 
     const entries = listing.kind === "ready" ? listing.entries : [];
@@ -243,7 +243,7 @@ export function DriveBrowser({ space: given, openPath, readOnly, className }: {
                         : listing.kind === "ready" && entries.length === 0
                             ? readOnly === undefined
                                 ? <EmptyState className="m-auto" title="아직 파일이 없어요" description="새 파일을 만들어 첫 판을 저장해 보세요." action={newFile} />
-                                : <EmptyState className="m-auto" title="아직 파일이 없어요" description={readOnly} />
+                                : <EmptyState className="m-auto" title="아직 파일이 없어요" />
                             : listing.kind === "ready"
                                 ? <p className="m-auto text-muted-foreground">왼쪽에서 파일을 골라 주세요.</p>
                                 : null}

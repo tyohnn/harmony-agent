@@ -6,7 +6,6 @@
  * ⚠ 한 폴더 안에서는 폴더가 먼저, 그다음 파일이 이름 차례로 선다.
  * ⚠ 공간 맨 위의 `memory/` 는 그 공간의 메모리다(2026-11-06). 「메모리」라는 이름으로 맨 앞에 선다. 경로는 그대로 `memory/…` 다.
  */
-const MEMORY_DIR = "memory";
 export interface DriveNode
 {
     readonly kind: "dir" | "file";
@@ -14,6 +13,9 @@ export interface DriveNode
     readonly path: string;
     readonly children: ReadonlyArray<DriveNode>;
 }
+
+/** 공간 맨 위의 메모리 폴더 */
+const MEMORY_DIR = "memory";
 
 interface Building
 {

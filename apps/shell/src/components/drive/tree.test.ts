@@ -30,7 +30,10 @@ describe("파일 나무", () =>
 
         expect(nodes.map(nodeLabel)).toEqual(["메모리", "a", "notes", "brief.md"]);
         expect(nodes.map(isMemoryFolder)).toEqual([true, false, false, false]);
-        expect(isMemoryFolder(nodes[2]?.children[0] ?? nodes[0] as DriveNode)).toBe(false);
+        const nested = nodes[2]?.children[0];
+
+        expect(nested?.path).toBe("notes/memory");
+        expect(nested !== undefined && isMemoryFolder(nested)).toBe(false);
     });
 
     it("폴더와 파일의 경로는 뿌리부터 이어 적는다", () =>
