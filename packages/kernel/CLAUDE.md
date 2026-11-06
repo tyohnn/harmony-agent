@@ -72,7 +72,7 @@ Agent SDK 어댑터입니다. 실물 세션과 녹취 재생이 같은 사건(`@
 | `app-event-inbox.ts` | 앱 이벤트의 콜백(`receiveAppEvent`). 구독의 비밀로 서명을 확인하고, 확인 요청에는 challenge 를 돌려주며, 사건은 `wakeByEvent` 로 배포를 깨운다 |
 | `app-turn.ts` | 실물 차례의 앱. 앱 서버를 SDK 에 넘기고(묻지 않는 도구는 `readOnlyHint` 인 것만, 지켜지는 앱은 금고의 토큰을 `Authorization` 머리로, 연결하지 않은 앱은 넘기지 않는다), 도구 결과 메시지의 `tool_use_result` 로 `app.widget` 을 내며, 화면이 붙인 문맥과 화면 상태의 `modelContent` 를 모델 입력 앞에 붙인다. 훅에서 파일 칸을 고치고(PreToolUse) 화면의 설명을 덧붙인다(PostToolUse). 스토어의 목록이 보류한 도구는 `disallowedTools` 로 막는다(7c-4) |
 | `grants.ts` | 앱 하나 · 세션 하나에 쓰이는 열쇠(토큰 · 읽기 API 주소 · 앱 API 의 뿌리 `apiUrl`)와 읽기 API(`appMessages`). 범위는 앱이 지금 가진 권한이 정하고, 읽을 때마다 앱이 한 일로 남긴다 |
-| `app-consent.ts` | 설치할 때의 동의(9단계): 동의와 함께 설치(`installWithConsent`) · 동의 고치기(`setAppGrant`) · 동의 화면(`appConsent`) · 앱이 지금 가진 권한(`grantedPermissions` · `withGrants`) · 앱이 한 일 남기기(`auditAppCall` · 화면의 도구 `auditWidgetTool`)와 읽기(`appCalls`) |
+| `app-consent.ts` | 설치할 때의 동의(9단계): 동의와 함께 설치(`installWithConsent`) · 동의 고치기(`setAppGrant`) · 동의 화면(`appConsent`) · 앱이 지금 가진 권한(`grantedPermissions` · `withGrants`) · 개발자에게 대화 공유(`shareConversations`, 7d-3) · 앱이 한 일 남기기(`auditAppCall` · 화면의 도구 `auditWidgetTool`)와 읽기(`appCalls`) |
 | `app-api.ts` | 앱이 열쇠로 부르는 API(9단계): 메모리(`appMemory` · `appMemoryWrite`) · 드라이브(`appDriveSpaces` · `appDriveList` · `appDriveRead` · `appDriveWrite`) · 알림(`appNotify`) · 다시 깨우기(`appSchedule`). 앱 → 열쇠 → 세션 → 동의 → 배포 차례로 판정하고 부름마다 앱이 한 일로 남긴다 |
 | `inbox.ts` | 조직의 받은편지함(9단계). 올리기(`postToInbox`: 앱의 `notify` 와 시스템 도구 `inbox.report` 가 함께 쓴다) · 읽기 · 읽음으로 적기. 알림은 그 알림이 나온 대화를 볼 수 있는 사람에게만 선다(12b) |
 | `developer.ts` | 개발자 기록(`developerRecords`): 앱이 쓰인 세션을 지금의 동의 범위로, 사람과 에이전트를 앱마다 다른 가명으로, 도구 · API 의 쓰임새와 함께 |
@@ -84,6 +84,8 @@ Agent SDK 어댑터입니다. 실물 세션과 녹취 재생이 같은 사건(`@
 | `app-bundles.ts` | 앱 묶음과 판(7c-2): ZIP 풀기(`unzipBundle`, fflate, 5MB · 500개 · 묶음 밖 경로 거절) · 올리기(`uploadBundle`, 같은 ZIP 은 같은 판, 서버 주소로 커넥터를 잇는다, `interface.logo` 의 그림을 판에 담는다) · 개발자가 제 판을 써 보기(`installOwnVersion`) · 판의 스킬을 `.sessions/plugins/` 에 쓰고 SDK 의 `plugins`(`skipMcpDiscovery`)로 싣기(`skillPlugins`) |
 | `app-submissions.ts` | 제출과 심사(7c-3): 심사자 판정(`isReviewer`, `OS_REVIEWERS`) · 검사(`versionChecks`, 커넥터를 한 번 스캔한다) · 내기(`submitVersion`: 검사 · 사람이 볼 판인지 · 1차 검토 사건 · 리뷰 계정 봉인) · 거두기 · 심사 시작 · 승인 · 거절 · 심사 대기열 · 제출 하나(리뷰 계정은 심사자에게만) |
 | `app-listings.ts` | 게시와 스토어(7c-4): 게시(`publishSubmission`: 목록과 보일 도구) · 판 따라가기(`followListing`: 권한이 같으면 조용히, 늘면 받은편지함에 알리고 옛 판) · 스토어의 앱 탭 · 설치와 업데이트(`installListing`) · 하루 한 번의 다시 스캔(`rescanListings`, 시계가 부른다) · 딥링크 「앱 열기」가 갈 곳(`openTarget`) |
+| `app-analytics.ts` | 콘솔의 애널리틱스(`consoleAnalytics`, 7d-2): 제 묶음인지 보고, 스토어의 목록으로 설치한 조직마다 세션의 사건과 앱이 한 일에서 도구 호출을 모아 도메인의 `appAnalytics` 에 넘긴다 |
+| `app-conversations.ts` | 콘솔의 공유된 대화(`sharedConversations`, 7d-3): 대화 공유를 켠 조직만 개발자 기록(`developerRecords`)으로 읽고 조직의 가명(`orgPseudonym`)을 붙여 거른다 |
 | `app-tool-filter.ts` | 스토어의 목록으로 설치한 앱의 보일 도구(`toolFilterOf`). 도구 목록 · 화면의 도구 부르기 · 화면의 목록이 함께 거른다 |
 | `sessions.ts` | `registry` · `turns` · `catalog` · `instances` · `wake` 를 모아 내보낸다 |
 
