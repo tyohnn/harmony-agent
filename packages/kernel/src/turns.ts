@@ -199,7 +199,15 @@ const runTurn = (session: LiveSession, config: KernelConfig, sent: PreparedMessa
         const resume = sdkSessionOf(session);
         const apps = await listApps(config);
         const turnApps = await appTurn(apps, session.id, context, await withSessionCredentials(session.id, config));
-        const { plugins } = await skillPlugins(apps, config);
+        const { plugins, names } = await skillPlugins(apps, config);
+        const definition = instance?.definition === undefined ? undefined : definitionOptions(instance.definition, instance.memory, layout === undefined ? undefined : { home: instance.record.home, layout }, names);
+
+        // ⚠ 정의가 적었지만 싣지 못한 스킬은 알릴 사건 종류가 없어 서버 기록에만 남긴다. 세션 화면에는 보이지 않는다
+        //   (`docs/decisions/2026-11-06-정의의-스킬은-설치한-앱의-스킬을-가리키고-SDK-의-필터로-넘긴다.md`)
+        if (definition?.droppedSkills !== undefined)
+        {
+            console.warn(`[kernel] 정의의 스킬을 싣지 않았어요(${session.id}): ${definition.droppedSkills.map((dropped) => `${dropped.skill.skill_id}(${dropped.reason})`).join(", ")}`);
+        }
 
         gate = instance === undefined ? undefined : wideningGate({ sessionId: session.id, instanceId: instance.record.id }, audience, config, layout === undefined ? undefined : { layout, cwd: context.cwd });
 
@@ -211,7 +219,7 @@ const runTurn = (session: LiveSession, config: KernelConfig, sent: PreparedMessa
             // ⚠ 화면 상태의 imageIds 는 사람의 그림 첨부와 같은 길로 모델에 그림으로 간다. 사건(`user.said`)에는 적지 않는다
             attachments: [...message.attachments, ...widgetImages(appContext, filesOf(session.id, session.events.map((timed) => timed.event)))],
             excerpts: message.excerpts,
-            ...(instance?.definition === undefined ? {} : { definition: definitionOptions(instance.definition, instance.memory, layout === undefined ? undefined : { home: instance.record.home, layout }) }),
+            ...(definition === undefined ? {} : { definition }),
             ...(instance?.record.budgetUsd === undefined ? {} : { budgetUsd: instance.record.budgetUsd }),
             ...(apps.length === 0 && appContext.length === 0
                 ? {}

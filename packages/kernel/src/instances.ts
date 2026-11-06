@@ -3,7 +3,7 @@ import { mkdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
-import { BUILTIN_TOOLS, mcpChoice, MEMORY_DIR, memoryNote, personSeesMemory, toolChoice, validSchedule, type Agent, type AgentConfig, type AgentVersion, type HookTarget, type Instance, type MemoryActor, type MemoryStore, type ToolChoice } from "@os-playground/agents";
+import { BUILTIN_TOOLS, mcpChoice, MEMORY_DIR, memoryNote, personSeesMemory, skillFilter, toolChoice, validSchedule, type Agent, type AgentConfig, type AgentVersion, type DroppedSkill, type HookTarget, type Instance, type MemoryActor, type MemoryStore, type ToolChoice } from "@os-playground/agents";
 
 import { rosterOf } from "./access";
 import { startComputer } from "./computers";
@@ -170,8 +170,13 @@ export const instanceMemory = async (id: string, config: KernelConfig): Promise<
  *   코드가 세션을 열 때 그 자리의 `MEMORY.md` 를 스스로 읽고, 메모리를 찾는 곳도 그 한 곳이 된다. 함께 읽을 다른 범위의 폴더는
  *   시스템 프롬프트에 읽기 전용으로 알린다(12b).
  *
+ * - 스킬: 정의가 적은 스킬을 SDK 의 스킬 필터(`skills`)로 넘긴다(도메인의 `skillFilter`). `custom` 은 이 차례에 플러그인으로 실린 설치한 앱의
+ *   스킬(`loadedSkills`, `app-bundles.ts` 의 `skillPlugins`)에 있을 때만 넘기고, 없으면 `droppedSkills` 로 돌려준다.
+ *
  * ⚠ 모델 · 노력 · 권한 방식은 정의가 기본값을 주고, 사람이 입력칸에서 고른 것이 이긴다(`NewSession` 이 정의의 값으로 채운다).
- * ⚠ 스킬은 장부에만 둔다. SDK 에 넘기는 일은 실물 녹취로 확인한 뒤에 한다.
+ * ⚠ **정의에 스킬이 없으면 필터를 두지 않는다.** 설치한 앱의 스킬이 모두 실리던 지금의 동작을 그대로 둔다. 하나라도 적었으면 적은 것만 모델에
+ *    보이고, 작업 폴더의 스킬과 클로드 코드가 스스로 찾은 스킬도 가려진다. 필터는 가리기만 하므로 파일은 셸로 읽을 수 있다.
+ * ⚠ 실물 녹취로는 아직 재지 않았다. SDK 의 타입 설명(`Options.skills`)을 근거로 지었다.
  */
 export interface DefinitionOptions
 {
@@ -184,6 +189,10 @@ export interface DefinitionOptions
     readonly hooks: Readonly<Record<string, Array<{ hooks: Array<{ type: "command"; command: string }> }>>>;
     /** 클로드 코드의 자동 메모리 자리. 배포의 메모리 저장소를 펼친 폴더다 */
     readonly memoryDirectory?: string;
+    /** SDK 의 스킬 필터. 정의가 스킬을 적었을 때만 있고, 모두 버려졌으면 빈 목록이다 */
+    readonly skills?: ReadonlyArray<string>;
+    /** 정의가 적었지만 넘기지 않은 스킬. 하나라도 있을 때만 있다 */
+    readonly droppedSkills?: ReadonlyArray<DroppedSkill>;
 }
 
 interface Placed
@@ -218,9 +227,11 @@ export interface PlacedMemory
     readonly layout: MemoryLayout;
 }
 
-export const definitionOptions = (definition: AgentConfig, memory: Pick<MemoryStore, "name" | "description"> | undefined, spread?: PlacedMemory): DefinitionOptions =>
+/** `loadedSkills` 는 이 차례에 플러그인으로 실린 설치한 앱의 스킬 이름(`<앱 번호>:<스킬 이름>`)이다. 주지 않으면 실린 것이 없다고 본다 */
+export const definitionOptions = (definition: AgentConfig, memory: Pick<MemoryStore, "name" | "description"> | undefined, spread?: PlacedMemory, loadedSkills: ReadonlyArray<string> = []): DefinitionOptions =>
 {
     const placed: Placed = { allowed: [], disallowed: [], ask: [] };
+    const skills = skillFilter(definition.skills, loadedSkills);
 
     for (const tool of BUILTIN_TOOLS)
     {
@@ -252,6 +263,8 @@ export const definitionOptions = (definition: AgentConfig, memory: Pick<MemorySt
         alwaysAsk: placed.ask,
         mcpServers: Object.fromEntries(definition.mcp_servers.map((server) => [server.name, { type: "http" as const, url: server.url }])),
         ...(memory === undefined || spread === undefined ? {} : { memoryDirectory: spread.layout.writable.dir }),
+        ...(skills.skills === undefined ? {} : { skills: skills.skills }),
+        ...(skills.dropped.length === 0 ? {} : { droppedSkills: skills.dropped }),
         hooks: definition.hooks.reduce<Record<string, Array<{ hooks: Array<{ type: "command"; command: string }> }>>>((all, hook) => ({ ...all, [hook.event]: [...(all[hook.event] ?? []), { hooks: [{ type: "command", command: hook.command }] }] }), {}),
     };
 };

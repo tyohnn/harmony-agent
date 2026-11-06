@@ -4,7 +4,7 @@ import { join } from "node:path";
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { blankConfig, withMcpChoice, withMcpServer, withoutAgentToolset, withToolChoice } from "@os-playground/agents";
+import { blankConfig, withMcpChoice, withMcpServer, withoutAgentToolset, withSkill, withToolChoice } from "@os-playground/agents";
 import { encodeLine, type RecordingEntry, type SessionEvent } from "@os-playground/session";
 
 import { LOCAL_USER, localConfig, type KernelConfig } from "./config";
@@ -214,6 +214,23 @@ describe("정의와 인스턴스", () =>
 
         expect(definitionOptions(blankConfig("가"), { name: "리뷰어" }, { home: "/homes/a", layout }).memoryDirectory).toBe(join("/homes/a", ".memory", "리뷰어", "org"));
         expect(definitionOptions(blankConfig("가"), undefined, { home: "/homes/a", layout }).memoryDirectory).toBeUndefined();
+    });
+
+    it("정의에 스킬이 없으면 SDK 의 스킬 필터를 두지 않아 설치한 앱의 스킬이 모두 실린다", () =>
+    {
+        const options = definitionOptions(blankConfig("가"), undefined, undefined, ["sample-todo:tidy"]);
+
+        expect(options.skills).toBeUndefined();
+        expect(options.droppedSkills).toBeUndefined();
+    });
+
+    it("정의의 스킬은 이 차례에 실린 설치한 앱의 스킬과 anthropic 스킬만 필터로 넘기고, 실리지 않은 custom 스킬은 버린 것으로 남긴다", () =>
+    {
+        const definition = withSkill(withSkill(withSkill(blankConfig("가"), { type: "custom", skill_id: "sample-todo:tidy" }), { type: "anthropic", skill_id: "pdf" }), { type: "custom", skill_id: "linear:triage" });
+        const options = definitionOptions(definition, undefined, undefined, ["sample-todo:tidy", "sample-todo:triage"]);
+
+        expect(options.skills).toEqual(["sample-todo:tidy", "pdf"]);
+        expect(options.droppedSkills).toEqual([{ skill: { type: "custom", skill_id: "linear:triage" }, reason: "not-installed" }]);
     });
 
     it("늘 묻는 도구는 이름이 같거나, MCP 서버 줄이면 그 서버의 도구 모두다. 기본 제공 도구 묶음을 빼면 여덟을 모두 끈다", () =>

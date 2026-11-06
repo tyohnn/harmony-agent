@@ -56,7 +56,7 @@ export interface RealTurn
     readonly options?: TurnOptions;
     readonly attachments: ReadonlyArray<Attachment>;
     readonly excerpts: ReadonlyArray<string>;
-    /** 인스턴스로 연 세션이면 그 정의의 버전을 옮긴 선택(시스템 프롬프트 · 도구 · MCP · 훅) */
+    /** 인스턴스로 연 세션이면 그 정의의 버전을 옮긴 선택(시스템 프롬프트 · 도구 · MCP · 훅 · 스킬 필터) */
     readonly definition?: DefinitionOptions;
     /** 배포의 예산(달러). SDK 의 `maxBudgetUsd` 로 넘겨 넘으면 세션이 멈춘다 */
     readonly budgetUsd?: number;
@@ -114,6 +114,15 @@ export const toolOptions = (turn: Pick<RealTurn, "definition" | "apps" | "system
     disallowedTools: [...(turn.definition?.disallowedTools ?? []), ...(turn.apps?.disallowedTools ?? [])],
     mcpServers: { ...(turn.definition?.mcpServers ?? {}), ...(turn.apps?.servers ?? {}), ...(turn.system?.servers ?? {}) },
 });
+
+/**
+ * 차례에 넘길 SDK 의 스킬 필터. 정의가 스킬을 적었을 때만 넘기고(`instances.ts` 의 `definitionOptions`), 적지 않았으면 넘기지 않아 설치한 앱의
+ * 스킬이 모두 실린다.
+ *
+ * ⚠ **빈 목록도 넘긴다.** 정의가 적은 스킬이 모두 버려졌을 때 필터를 빼면 정의가 적지 않은 스킬이 모두 보이게 된다.
+ */
+export const skillOptions = (turn: Pick<RealTurn, "definition">): { skills?: Array<string> } =>
+    turn.definition?.skills === undefined ? {} : { skills: [...turn.definition.skills] };
 
 /**
  * 그림이 있으면 SDK 의 흐름 입력(메시지 하나)으로, 없으면 글 그대로 넘긴다.
@@ -215,6 +224,7 @@ export const runReal = async (context: RunContext, config: KernelConfig, turn: R
             ...(disallowedTools.length === 0 ? {} : { disallowedTools }),
             ...(Object.keys(mcpServers).length === 0 ? {} : { mcpServers }),
             ...(turn.plugins === undefined || turn.plugins.length === 0 ? {} : { plugins: turn.plugins.map((plugin) => ({ ...plugin })) }),
+            ...skillOptions(turn),
             ...(turn.budgetUsd === undefined ? {} : { maxBudgetUsd: turn.budgetUsd }),
             settingSources: [...SETTING_SOURCES],
             includePartialMessages: true,
