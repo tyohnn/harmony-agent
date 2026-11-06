@@ -217,7 +217,7 @@ describe.skipIf(url === undefined)("Postgres", () =>
         expect(forged).toMatch(/덧붙이기만 하는 표/);
     });
 
-    it("「전체」 팀은 표가 지킨다: 지우거나 비공개로 바꾸거나 「전체」 칸을 바꾸지 못하고, 조직의 사람을 빼지 못하며, 조직을 지우면 함께 지워진다", async () =>
+    it("「전체」 팀은 표가 지킨다: 지우거나 비공개로 바꾸거나 「전체」 칸을 바꾸지 못하고, 조직의 사람을 빼거나 다른 팀으로 옮기지 못하며, 조직을 지우면 함께 지워진다", async () =>
     {
         const store = await fresh();
         const tenantId = "00000000-0000-4000-8000-0000000000e5";
@@ -237,6 +237,7 @@ describe.skipIf(url === undefined)("Postgres", () =>
         const hidden = await attempt("update os.team set visibility = 'private' where id = $1", [everyone?.id ?? ""]);
         const promoted = await attempt("update os.team set everyone = true where id = $1", [other.id]);
         const left = await attempt("delete from os.team_member where team_id = $1 and user_id = $2", [everyone?.id ?? "", person]);
+        const moved = await attempt("update os.team_member set team_id = $1 where team_id = $2 and user_id = $3", [other.id, everyone?.id ?? "", person]);
         const dropped = await attempt("delete from os.tenant where id = $1", [tenantId]);
         const { rows } = await client.query("select count(*)::int as count from os.team where tenant_id = $1", [tenantId]);
 
@@ -246,6 +247,7 @@ describe.skipIf(url === undefined)("Postgres", () =>
         expect(hidden).toMatch(/team_everyone_public/);
         expect(promoted).toMatch(/바꾸지 못해요/);
         expect(left).toMatch(/빼지 못해요/);
+        expect(moved).toMatch(/빼지 못해요/);
         expect(dropped).toBe("done");
         expect(rows).toEqual([{ count: 0 }]);
     });

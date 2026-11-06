@@ -6,7 +6,7 @@
 -- ⚠ 팀을 세우고 사람을 넣는 일은 장부(packages/store 의 postgresTeams)가 한다. 조직을 세울 때 팀을 세우고, 사람을 세울 때 그 사람을 넣는다.
 --    여기서는 지난 조직을 채우고, 장부가 놓쳐도 깨지지 않을 규칙만 표에 건다.
 -- ⚠ 「전체」 팀은 늘 공개다(team_everyone_public). 지우지 못하고(조직을 지울 때의 연쇄만 된다), 다른 팀이 「전체」 팀이 되거나 그 반대로 바뀌지 못한다.
--- ⚠ 「전체」 팀에서 사람을 빼지 못한다. 조직에서 뺀 사람(removed_at 이 찬 사람)과 조직을 지울 때의 연쇄만 빠진다. 에이전트는 다른 팀처럼 빠진다.
+-- ⚠ 「전체」 팀에서 사람을 빼거나 다른 팀으로 옮기지 못한다. 조직에서 뺀 사람(removed_at 이 찬 사람)과 조직을 지울 때의 연쇄만 빠진다. 에이전트는 다른 팀처럼 빠진다.
 -- ⚠ 지난 조직의 「전체」 팀 슬러그는 서버의 pickSlug 처럼 「전체-<팀 번호의 앞 여섯 자>」다. 겹치면 8 · 12 · 32 자로 늘린다.
 -- ⚠ RLS 는 그대로다(os.team · os.team_member 는 20261105100000 에서 모두 거절이다).
 
@@ -46,7 +46,7 @@ join os.team t on t.tenant_id = m.tenant_id and t.everyone
 where m.removed_at is null
 on conflict do nothing;
 
--- 「전체」 팀을 지우거나 「전체」 칸을 바꾸지 못한다. 조직을 지울 때의 연쇄는 조직 행이 먼저 지워져 지난다
+-- 「전체」 팀을 지우거나 「전체」 칸과 조직을 바꾸지 못한다. 조직을 지울 때의 연쇄는 조직 행이 먼저 지워져 지난다
 create function os.team_everyone_guard() returns trigger
     language plpgsql
     set search_path = ''
@@ -54,8 +54,8 @@ as
 $$
 begin
     if tg_op = 'UPDATE' then
-        if new.everyone is distinct from old.everyone then
-            raise exception '「전체」 팀인지는 바꾸지 못해요';
+        if new.everyone is distinct from old.everyone or (old.everyone and new.tenant_id is distinct from old.tenant_id) then
+            raise exception '「전체」 팀인지와 그 조직은 바꾸지 못해요';
         end if;
 
         return new;
@@ -89,3 +89,22 @@ end;
 $$;
 
 create trigger team_everyone_member_guard before delete on os.team_member for each row execute function os.team_everyone_member_guard();
+
+-- 「전체」 팀의 사람 행을 다른 팀이나 다른 사람으로 옮기지 못한다. 옮기면 빼는 것과 같기 때문이다
+create function os.team_everyone_member_move_guard() returns trigger
+    language plpgsql
+    set search_path = ''
+as
+$$
+begin
+    if old.user_id is not null
+        and (new.team_id is distinct from old.team_id or new.user_id is distinct from old.user_id or new.tenant_id is distinct from old.tenant_id)
+        and exists (select 1 from os.team where id = old.team_id and everyone) then
+        raise exception '「전체」 팀에서는 사람을 빼지 못해요';
+    end if;
+
+    return new;
+end;
+$$;
+
+create trigger team_everyone_member_move_guard before update on os.team_member for each row execute function os.team_everyone_member_move_guard();
