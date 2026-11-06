@@ -115,6 +115,13 @@ describe("세션에 넣는 메모리의 자리", () =>
         ]);
     });
 
+    it("공개 프로젝트에 참여한 비공개 팀은 그 프로젝트의 대화에 자리를 싣지 않아, 팀의 이름이 브리핑에 새지 않는다", () =>
+    {
+        const hidden: Roster = { ...roster, teams: roster.teams.map((each) => (each.id === "design" ? { ...each, visibility: "private" as const } : each)) };
+
+        expect(roots(memoryPlaces(inCampaign, hidden, "카피"))).toEqual(["/memories/project", "/memories/team/마케팅", "/memories/agent"]);
+    });
+
     it("팀 채널의 대화는 팀 → 에이전트, DM 은 에이전트 → 그 DM, 채널에 서지 않은 대화는 에이전트뿐이다", () =>
     {
         expect(roots(memoryPlaces(inMarketing, roster, "카피"))).toEqual(["/memories/team/마케팅", "/memories/agent"]);
