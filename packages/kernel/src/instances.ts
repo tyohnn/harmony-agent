@@ -131,6 +131,8 @@ const actorLabel = (author: FileAuthor): string =>
             return author.userId;
         case "app_actor":
             return `app:${author.appId}`;
+        case "compiler_actor":
+            return `compiler:${author.captureId}`;
     }
 };
 
