@@ -19,8 +19,8 @@ import type { SeatPlaces } from "./seats";
  * ⚠ **올리기는 자동이고 사람에게 묻지 않는다.** 그래서 DM 에서 승인 카드로만 쓰는 공간(`ask`)도 이 대화보다 넓은 공간으로 보고 올리지 않는다. 판정은
  *    드라이브 쓰기 그대로다(`wider` · 쓸 수 없는 공간 · 코디네이터가 아닌 에이전트의 MEMORY.md).
  * ⚠ **그사이 원본이 바뀌었으면 덮어쓰지 않고 `<이름> (<에이전트 이름> 고침).<확장자>` 로 새 파일을 올린다.** 그 이름도 있으면 번호를 단다.
- * ⚠ **차례 하나에 받기 · 올리기를 한 번씩만 답한다.** 실행기가 거듭 물어 서버가 목록 · 서명 · 쓰기를 되풀이하지 않게 한다. 올리기는 `SEAT_SYNC_LIMIT` 까지이고
- *    넘는 나머지 · 같은 파일의 거듭 · 너무 긴 경로는 답하지 않는다. 답하지 않은 파일은 실행기가 다음 차례에 다시 올린다.
+ * ⚠ **차례 하나에 받기 · 올리기를 한 번씩만 답한다.** 실행기가 거듭 물어 서버가 목록 · 서명 · 쓰기를 되풀이하지 않게 한다. 받기는 `SEAT_PULL_LIMIT`, 올리기는 `SEAT_SYNC_LIMIT` 까지이고
+ *    넘는 나머지 · 같은 파일의 거듭 · 너무 긴 경로는 답하지 않는다. 답하지 않은 파일은 실행기가 다음 차례에 다시 올리고, 받지 않은 파일은 다음 차례 앞에 받는다.
  */
 const COPY_ATTEMPTS = 5;
 
@@ -59,7 +59,7 @@ const mirrorOf = async (slots: ReadonlyArray<SeatSlot>, agent: { readonly id: st
     ]);
     const names = { teams: roster.teams, projects: roster.projects, instances: [agent] };
     const shared = listings.flatMap(({ entries }) => entries.flatMap((entry) => (entry.shared === undefined ? [] : [{ folder: sharedFolder(entry.shared.owner, roster.teams), name: labelOf(entry.shared.owner, entry.shared.name, true) }])));
-    const remote = mirrorFiles(slots, listings.map(({ slot, entries }) => ({ slot, entries: entries.map((entry) => ({ path: entry.path, version: entry.version, ...(entry.shared === undefined ? {} : { shared: { owner: entry.shared.owner } }) })) })), roster.teams);
+    const remote = mirrorFiles(slots, listings.map(({ slot, entries }) => ({ slot, entries: entries.map((entry) => ({ path: entry.path, version: entry.version, size: entry.size, ...(entry.shared === undefined ? {} : { shared: { owner: entry.shared.owner } }) })) })), roster.teams);
 
     return { remote, spaces: [...slots.map((slot) => ({ folder: slot.folder, name: labelOf(slot.scope, spaceName(names, slot.scope), false) })), ...shared.filter((each, index) => shared.findIndex((other) => other.folder === each.folder) === index)] };
 };

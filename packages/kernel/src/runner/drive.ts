@@ -85,6 +85,9 @@ const insideRoot = (root: string, folder: string): boolean =>
     return real === base || real.startsWith(`${base}${sep}`);
 };
 
+/** 차례 앞에 함께 받는 파일 수 */
+const PULL_WORKERS = 4;
+
 const LOCK_STALE_MS = 120_000;
 
 const LOCK_WAIT_MS = 60_000;
@@ -263,7 +266,9 @@ export const pullDrive = async (drive: SpecDrive, ask: (files: ReadonlyArray<{ r
             delete files[file];
         }
 
-        await Promise.all(answer.put.map(async (each) =>
+        // ⚠ 한꺼번에 받지 않고 몇 개씩 받아 연결과 메모리가 받을 파일 수만큼 늘지 않게 한다
+        const queue = [...answer.put];
+        const receive = async (each: DrivePull["put"][number]): Promise<void> =>
         {
             const path = diskPath(drive.root, each.file);
 
@@ -284,6 +289,14 @@ export const pullDrive = async (drive: SpecDrive, ask: (files: ReadonlyArray<{ r
             catch (error)
             {
                 console.error(`[runner] 드라이브의 파일을 받지 못했어요(${each.file}): ${error instanceof Error ? error.message : String(error)}`);
+            }
+        };
+
+        await Promise.all(Array.from({ length: PULL_WORKERS }, async () =>
+        {
+            for (let each = queue.shift(); each !== undefined; each = queue.shift())
+            {
+                await receive(each);
             }
         }));
 

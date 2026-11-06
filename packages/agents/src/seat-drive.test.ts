@@ -88,6 +88,8 @@ describe("받을 것과 지울 것", () =>
         expect(pullPlan(remote, [{ file: "project/a.md", version: 1 }, { file: "project/b.md", version: 1 }])).toEqual({ put: [remote[0]], remove: [] });
         expect(pullPlan(remote, [{ file: "project/a.md", version: 2 }, { file: "project/b.md", version: 1 }])).toEqual({ put: [], remove: [] });
         expect(pullPlan(remote, [])).toEqual({ put: remote, remove: [] });
+        expect(pullPlan([file({ file: "project/큰.bin", path: "큰.bin", size: 9 }), ...remote], [], { files: 5, bytes: 8 }).put).toEqual(remote);
+        expect(pullPlan(remote, [], { files: 1, bytes: 8 }).put).toEqual([remote[0]]);
     });
 
     it("드라이브에서 사라진 파일은 디스크에서도 지운다. 아직 올리지 않은 새 파일(판 0)은 둔다", () =>

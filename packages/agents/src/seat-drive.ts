@@ -28,6 +28,9 @@ export const SEAT_SYNC_LIMIT = { files: 100, bytes: 32 * 1024 * 1024 } as const;
 
 export const SEAT_PATH_LIMIT = 1024;
 
+/** 차례 하나 앞에 받는 상한. 넘는 나머지는 다음 차례 앞에 받는다. 공간이 아주 커도 한 차례의 내려받기와 디스크 쓰기가 끝없이 늘지 않게 한다 */
+export const SEAT_PULL_LIMIT = { files: 200, bytes: 128 * 1024 * 1024 } as const;
+
 /** 공유받은 파일을 두는 폴더의 뿌리 */
 export const SHARED_FOLDER = "shared";
 
@@ -75,13 +78,15 @@ export interface MirrorFile
     readonly scope: SpaceScope;
     readonly path: string;
     readonly version: number;
+    /** 바이트 수. 받기의 상한(`SEAT_PULL_LIMIT`)을 잰다 */
+    readonly size?: number;
 }
 
 /** 공간 하나를 읽은 목록. 공유받은 줄에는 주인 공간이 붙는다 */
 export interface SlotListing
 {
     readonly slot: SeatSlot;
-    readonly entries: ReadonlyArray<{ readonly path: string; readonly version: number; readonly shared?: { readonly owner: SpaceScope } }>;
+    readonly entries: ReadonlyArray<{ readonly path: string; readonly version: number; readonly size?: number; readonly shared?: { readonly owner: SpaceScope } }>;
 }
 
 /** 자리의 디스크에 맞출 파일 모두. 공간의 차례대로, 공유받은 파일은 처음 나온 자리에 한 번만 선다 */
@@ -106,7 +111,7 @@ export const mirrorFiles = (slots: ReadonlyArray<SeatSlot>, listings: ReadonlyAr
             if (!seen.has(file))
             {
                 seen.add(file);
-                mirrored.push({ file, scope: owner ?? slot.scope, path: entry.path, version: entry.version });
+                mirrored.push({ file, scope: owner ?? slot.scope, path: entry.path, version: entry.version, ...(entry.size === undefined ? {} : { size: entry.size }) });
             }
         }
     }
@@ -123,15 +128,28 @@ export interface HaveFile
 
 /**
  * 차례 앞에 받을 것과 지울 것. 판이 다르거나 디스크에 없는 파일만 받는다. 드라이브에서 사라진 파일(지웠거나 이 자리에서 더 보이지 않는다)은 지운다.
- * 아직 올리지 않은 새 파일(판 0)은 그대로 둔다.
+ * 아직 올리지 않은 새 파일(판 0)은 그대로 둔다. 받을 것은 `limit` 의 파일 수와 바이트까지이고, 나머지는 다음 차례 앞에 받는다.
  */
-export const pullPlan = (remote: ReadonlyArray<MirrorFile>, disk: ReadonlyArray<HaveFile>): { readonly put: ReadonlyArray<MirrorFile>; readonly remove: ReadonlyArray<string> } =>
+export const pullPlan = (remote: ReadonlyArray<MirrorFile>, disk: ReadonlyArray<HaveFile>, limit: { readonly files: number; readonly bytes: number } = SEAT_PULL_LIMIT): { readonly put: ReadonlyArray<MirrorFile>; readonly remove: ReadonlyArray<string> } =>
 {
     const have = new Map(disk.map((each) => [each.file, each.version]));
     const present = new Set(remote.map((each) => each.file));
+    const put: Array<MirrorFile> = [];
+    let load = 0;
+
+    for (const each of remote)
+    {
+        if (have.get(each.file) === each.version || put.length >= limit.files || load + (each.size ?? 0) > limit.bytes)
+        {
+            continue;
+        }
+
+        load += each.size ?? 0;
+        put.push(each);
+    }
 
     return {
-        put: remote.filter((each) => have.get(each.file) !== each.version),
+        put,
         remove: disk.filter((each) => each.version > 0 && !present.has(each.file)).map((each) => each.file),
     };
 };
