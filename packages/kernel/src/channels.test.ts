@@ -93,7 +93,7 @@ describe("채널 본문", () =>
         expect(await config.store.listSessions(config.tenantId, { threadIds: [posted.kind === "posted" ? posted.id : ""] })).toEqual([]);
         expect(feed?.coordinator?.instanceId).toBe(writer);
         expect(feed?.posts.map((post) => [post.text, post.author.name, post.threads.map((thread) => [thread.instanceId, thread.sessionId, thread.lines?.map((line) => line.text)])])).toEqual([
-            ["이번 주 글감을 정리해 줘", "나", [[writer, session?.id, ["이번 주 글감을 정리해 줘"]]]],
+            ["이번 주 글감을 정리해 줘", "김지수", [[writer, session?.id, ["이번 주 글감을 정리해 줘"]]]],
         ]);
     });
 

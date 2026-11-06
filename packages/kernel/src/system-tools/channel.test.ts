@@ -132,8 +132,8 @@ describe("채널 읽기", () =>
 
         expect(latest).toMatchObject({ channel: channels.project, name: "가을 캠페인", total: 4, from: 2, earlier: 0 });
         expect(latest.messages).toMatchObject([
-            { text: "셋째 말", author: "나", threads: [{ agent: "팀장" }] },
-            { text: "@조사 넷째 말", author: "나", threads: [{ agent: "조사" }] },
+            { text: "셋째 말", author: "김지수", threads: [{ agent: "팀장" }] },
+            { text: "@조사 넷째 말", author: "김지수", threads: [{ agent: "조사" }] },
         ]);
         expect(earlier).toMatchObject({ from: 0, later: 2, messages: [{ text: "첫째 말" }, { text: "둘째 말" }] });
     });
@@ -151,8 +151,8 @@ describe("채널 읽기", () =>
 
         expect(read).toMatchObject({ channel: channels.project, thread: root?.id, total: 3 });
         expect(read.lines).toMatchObject([
-            { who: "나", role: "root", text: "@조사 넷째 말" },
-            { who: "나", role: "human", text: "@카피 카피도 붙여 줘" },
+            { who: "김지수", role: "root", text: "@조사 넷째 말" },
+            { who: "김지수", role: "human", text: "@카피 카피도 붙여 줘" },
             { who: "카피", role: "agent", text: "카피 세 줄을 썼어요." },
         ]);
     });
@@ -184,7 +184,7 @@ describe("채널 찾기", () =>
         const hits = data(await call("channel.search", { query: "autumn" }, await as(cast.copy))).hits;
         const rows = Array.isArray(hits) ? hits.map((hit: Readonly<Record<string, unknown>>) => [hit.match, hit.channel, hit.author, hit.text]) : [];
 
-        expect(rows.sort()).toEqual([["message", channels.team, "나", "AUTUMN 카피 회의"]]);
+        expect(rows.sort()).toEqual([["message", channels.team, "김지수", "AUTUMN 카피 회의"]]);
         expect(JSON.stringify(hits)).not.toContain("영업도");
     });
 

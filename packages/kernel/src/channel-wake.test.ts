@@ -155,9 +155,9 @@ describe("스레드가 끝날 때", () =>
         const note = (await notesOf(teams.marketing)).at(-1);
 
         expect(completed).toMatchObject({ kind: "completed", record: { closure: { by: { type: "user", userId: LOCAL_USER.id }, result: "" } } });
-        expect(note).toMatchObject({ threadId: rootId, agent: "조사", by: "나", reply: "어떤 연령대의 근거가 필요한가요?" });
+        expect(note).toMatchObject({ threadId: rootId, agent: "조사", by: "김지수", reply: "어떤 연령대의 근거가 필요한가요?" });
         expect(note).not.toHaveProperty("result");
-        expect(await digestOf(teams.marketing)).toContain(`?thread=${rootId}) · 나`);
+        expect(await digestOf(teams.marketing)).toContain(`?thread=${rootId}) · 김지수`);
         expect(await completeThread("00000000-0000-4000-8000-000000000000", config)).toEqual({ kind: "missing" });
     });
 

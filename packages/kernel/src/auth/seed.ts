@@ -9,23 +9,26 @@ import { hashPassword } from "./password";
  *
  * | 계정 | 이메일 | 조직 |
  * |---|---|---|
- * | 나 | `me@playground.local` | Playground(소유자) · 이웃 조직(구성원) |
- * | 동료 | `colleague@playground.local` | Playground(구성원) |
- * | 이웃 | `neighbor@playground.local` | 이웃 조직(소유자) |
+ * | 김지수 | `me@playground.local` | Playground(소유자) · 이웃 조직(구성원) |
+ * | 이서연(동료) | `colleague@playground.local` | Playground(구성원) |
+ * | 박민준(이웃) | `neighbor@playground.local` | 이웃 조직(소유자) |
  *
+ * ⚠ 이름은 사람 이름처럼 짓는다(2026-11-06). 화면은 사람을 「{이름} 님」으로 부르는데, 「나 님」 · 「동료 님」은 어색했다.
+ *    이메일 · 사람 번호는 그대로라 이미 쌓인 장부와 녹취는 번호로 같은 사람을 가리킨다.
  * ⚠ 동료는 12b 에 더했다. 같은 조직의 사람 둘이 있어야 비공개 채널 · 남의 DM · 남이 시작한 차례의 승인을 잴 수 있다. 소유자가 아니라서
  *    소유자가 모두 보는 규칙에 가리지 않는다.
  *
  * ⚠ **비밀번호는 로컬 개발용이고 모두 같다(`SEED_PASSWORD`).** 로컬 어댑터는 Vercel 에서 켜지지 않으므로(`auth.ts`) 이 계정으로 배포한
  *    창에 들어가는 길은 없다. 로그인 화면이 시드 계정을 단추로 보이는 것도 로컬 어댑터일 때뿐이다.
- * ⚠ 다시 세워도 있던 계정과 구성원을 덮지 않는다. 다만 조직의 이름과 시드 구성원의 역할은 시드대로 맞춘다.
+ * ⚠ 다시 세워도 있던 계정과 구성원을 덮지 않는다. 다만 조직의 이름, 시드 구성원의 역할과 이름, 시드 계정의 이름은 시드대로 맞춘다.
+ *    옛 이름(「나」 · 「동료」 · 「이웃」)으로 시드된 로컬 장부도 다음에 서버가 뜰 때 새 이름이 된다. 비밀번호는 덮지 않는다.
  * ⚠ 조직은 소유자의 차례에 「조직 만들기」와 같은 함수(`foundTenant`: 조직 · 소유자 · 기본 환경)로 세운다(12c).
  */
 export const NEIGHBOR_TENANT: Tenant = { id: "00000000-0000-4000-8000-000000000002", name: "이웃 조직" };
 
-export const NEIGHBOR_USER: { readonly id: string; readonly name: string } = { id: "00000000-0000-4000-8000-000000000102", name: "이웃" };
+export const NEIGHBOR_USER: { readonly id: string; readonly name: string } = { id: "00000000-0000-4000-8000-000000000102", name: "박민준" };
 
-export const COLLEAGUE_USER: { readonly id: string; readonly name: string } = { id: "00000000-0000-4000-8000-000000000103", name: "동료" };
+export const COLLEAGUE_USER: { readonly id: string; readonly name: string } = { id: "00000000-0000-4000-8000-000000000103", name: "이서연" };
 
 export const SEED_PASSWORD = "playground";
 
@@ -62,9 +65,15 @@ export const seedLocalAuth = async (kernel: KernelEnv, now: Date = new Date()): 
             await store.ensureMember(tenant.id, { userId: account.userId, role, name: account.name });
         }
 
-        if (await store.findLocalAccount(account.email) === undefined)
+        const found = await store.findLocalAccount(account.email);
+
+        if (found === undefined)
         {
             await store.ensureLocalAccount({ userId: account.userId, email: account.email, name: account.name, passwordHash: await hashPassword(SEED_PASSWORD), createdAt: now.toISOString() });
+        }
+        else if (found.userId === account.userId && found.name !== account.name)
+        {
+            await store.renameLocalAccount(account.email, account.name);
         }
     }
 };

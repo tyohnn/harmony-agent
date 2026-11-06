@@ -131,7 +131,7 @@ export const LOCAL_TENANT: Tenant = { id: "00000000-0000-4000-8000-000000000001"
  *
  * ⚠ 소유자는 조직 드라이브의 모든 공간을 읽고 쓴다(`canRead` · `canWrite`). 팀에 들지 않아도 창에서 모든 팀과 프로젝트의 공간을 본다.
  */
-export const LOCAL_USER: { readonly id: string; readonly name: string } = { id: "00000000-0000-4000-8000-000000000101", name: "나" };
+export const LOCAL_USER: { readonly id: string; readonly name: string } = { id: "00000000-0000-4000-8000-000000000101", name: "김지수" };
 
 const LOCAL_MEMBER: Omit<Member, "tenantId"> = { userId: LOCAL_USER.id, role: "owner", name: LOCAL_USER.name };
 

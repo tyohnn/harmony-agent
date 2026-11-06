@@ -101,7 +101,7 @@ describe("스레드 세션의 브리핑", () =>
         expect(briefing?.text).toContain("너는 「조사」이고");
         expect(briefing?.text).toContain("- 목적: 20대 캠퍼에게 가을 캠핑을 알린다");
         expect(briefing?.text).toContain("- 시장 조사");
-        expect(briefing?.text).toMatch(/나\(처음 말\): @조사 가을 캠핑 시장을 조사해 줘/);
+        expect(briefing?.text).toMatch(/김지수\(처음 말\): @조사 가을 캠핑 시장을 조사해 줘/);
         expect(briefing?.text).toContain("mcp__os__channel_read");
         expect(briefing?.tokens).toBeGreaterThan(0);
         expect(events.some((event) => event.kind === "session.finished")).toBe(true);
@@ -114,7 +114,7 @@ describe("스레드 세션의 브리핑", () =>
         const [briefing] = briefings(await settled(copy));
 
         expect(briefing?.text).toContain("조사: 캠핑 인구는 늘고 있고 20대가 많아요.");
-        expect(briefing?.text).toMatch(/나\(처음 말\): @조사 가을 캠핑 시장을 조사해 줘/);
+        expect(briefing?.text).toMatch(/김지수\(처음 말\): @조사 가을 캠핑 시장을 조사해 줘/);
         expect(briefing?.text).not.toContain("카피도 붙여 줘");
         expect(copy).toBe(await sessionOf(rootId, "카피"));
     });
@@ -127,7 +127,7 @@ describe("스레드 세션의 브리핑", () =>
 
         expect(delta?.mode).toBe("delta");
         expect(delta?.text).toContain("카피: 카피 세 줄을 썼어요.");
-        expect(delta?.text).toContain("나(사람): 카피도 붙여 줘");
+        expect(delta?.text).toContain("김지수(사람): 카피도 붙여 줘");
         expect(delta?.text).not.toContain("캠핑 인구는");
 
         await sendMessage(research, { text: "고마워" }, config);
@@ -225,7 +225,7 @@ describe("코디네이터가 전한 말과 채널 세션의 브리핑(10c-5)", (
         expect(briefing?.text).toContain("- 목적: 20대 캠퍼에게 가을 캠핑을 알린다");
         expect(briefing?.text).toContain("## 채널 요약(.channel/요약.md)\n## 진행 중\n- 시장 조사");
         expect(briefing?.text).toMatch(/## 그날 일지\(\.channel\/요약\/\d{4}-\d{2}-\d{2}\.md\)\n- \d\d:\d\d \[가을 캠핑 시장을 조사해 줘\]/);
-        expect(briefing?.text).toContain("  - 끝낸 이: 나(사람이 완료로 표시)\n  - 마지막 답: 캠핑 인구는 늘고 있고 20대가 많아요.");
+        expect(briefing?.text).toContain("  - 끝낸 이: 김지수(사람이 완료로 표시)\n  - 마지막 답: 캠핑 인구는 늘고 있고 20대가 많아요.");
         expect(briefing?.text).toContain("이 차례의 답은 어느 스레드에도 서지 않는다");
         expect(briefing?.text).toContain("mcp__os__summary_update 로 요약을 고친다");
     });
@@ -278,7 +278,7 @@ describe("코디네이터가 전한 말과 채널 세션의 브리핑(10c-5)", (
 
         if (info !== undefined)
         {
-            await sendToChannel(info, { text: "이번 주 할 일을 정리해 줘", inbound: { threadId: rootId, person: { userId: LOCAL_USER.id, name: "나" } } }, config);
+            await sendToChannel(info, { text: "이번 주 할 일을 정리해 줘", inbound: { threadId: rootId, person: { userId: LOCAL_USER.id, name: "김지수" } } }, config);
         }
 
         const briefing = briefings(await idle(channelSessionId)).at(-1);
