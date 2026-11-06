@@ -7,6 +7,7 @@ import { postgresAppAccess } from "./postgres-app-access";
 import { postgresAppCredentials } from "./postgres-app-credentials";
 import { postgresAppInstallations } from "./postgres-app-installations";
 import { postgresCaptures } from "./postgres-captures";
+import { postgresDriveDownloads } from "./postgres-drive-downloads";
 import { postgresLinkPreferences } from "./postgres-link-preferences";
 import { postgresMarketplace } from "./postgres-marketplace";
 import { postgresAppSubscriptions } from "./postgres-app-subscriptions";
@@ -280,6 +281,7 @@ export const postgresStore = (connectionString: string): PostgresStore =>
         ...postgresAppCredentials(db),
         ...postgresAppInstallations(db),
         ...postgresLinkPreferences(db),
+        ...postgresDriveDownloads(db),
         ...postgresCaptures(db),
         ...postgresMarketplace(db),
         ...postgresEnvironments(db),
