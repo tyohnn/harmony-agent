@@ -27,6 +27,7 @@ export const paths = {
     app: (appId: string): string => `/apps/${enc(appId)}`,
     appMessages: (appId: string): string => `/apps/${enc(appId)}/messages`,
     appEvals: (appId: string): string => `/apps/${enc(appId)}/evals`,
+    appPlayground: (appId: string): string => `/apps/${enc(appId)}/playground`,
     connectors: (): string => "/connectors",
     profile: (): string => "/profile",
     review: (): string => "/review",
@@ -36,6 +37,8 @@ export const paths = {
     /** 창의 스토어 화면 */
     storeApp: (slug: string): string => `${SHELL}/apps/store/${enc(slug)}`,
     storeConnector: (slug: string): string => `${SHELL}/apps/store/connectors/${enc(slug)}`,
+    /** 창의 「앱 열기」(설치한 앱이면 첫 말을 채운 새 세션 열기 화면) */
+    shellOpenApp: (appId: string, prompt: string): string => `${SHELL}/apps/open/${enc(appId)}?prompt=${enc(prompt)}`,
     shell: (): string => SHELL,
 
     publisherApi: (): string => "/api/dev/publisher",

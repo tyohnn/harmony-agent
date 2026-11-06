@@ -20,6 +20,7 @@ export const APP_TABS = (appId: string): ReadonlyArray<{ readonly label: string;
     { label: "대시보드", href: paths.app(appId) },
     { label: "메시지", href: paths.appMessages(appId) },
     { label: "평가", href: paths.appEvals(appId) },
+    { label: "플레이그라운드", href: paths.appPlayground(appId) },
 ];
 
 export function AppFrame({ appId, children }: { readonly appId: string; readonly children: ReactNode })

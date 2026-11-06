@@ -180,6 +180,14 @@ test("개발자가 콘솔에서 묶음을 올려 내고, 심사자가 승인해 
     await page.request.delete(`${SHELL_URL}/api/apps/${appId}`);
     await page.goto(`${SHELL_URL}/apps/open/${appId}`);
     await expect(page).toHaveURL(new RegExp(`/apps/store/${appId}\\?then=open$`));
+
+    await page.goto(`/apps/${appId}/playground`);
+    await expect(page.getByLabel("첫 말")).toHaveValue("할 일 카드 보여 줘");
+    await page.getByLabel("첫 말").fill("카드 보여 줘");
+    await page.getByRole("button", { name: "창에서 써 보기" }).click();
+    await expect(page).toHaveURL(`${SHELL_URL}/apps/open/${appId}?prompt=${encodeURIComponent("카드 보여 줘")}`);
+    await expect(page.getByLabel("첫 말")).toHaveValue("카드 보여 줘");
+    await page.request.delete(`${SHELL_URL}/api/apps/${appId}`);
 });
 
 test("검사에 걸린 묶음은 판이 서지 않고 고칠 곳을 모두 보인다", async ({ page }) =>
