@@ -5,7 +5,7 @@
 // |---|---|
 // | `GET /.well-known/oauth-protected-resource/secure/mcp` | 보호 자원 메타데이터(RFC 9728). 인가 서버는 `/oauth` 하나다 |
 // | `GET /.well-known/oauth-authorization-server/oauth` | 인가 서버 메타데이터(RFC 8414). issuer 에 경로가 있어 경로를 끼운 주소에 선다 |
-// | `GET` · `POST /oauth/authorize` | 동의 화면과 그 답. 허용하면 code · state · iss 를 실어 콜백으로 넘긴다(RFC 9207) |
+// | `GET` · `POST /oauth/authorize` | 동의 화면과 그 답. 허용하면 code · state · iss 를 실어 콜백으로 넘긴다(RFC 9207). 「보기만 허락」은 `cards.write` 를 뺀 범위를 준다 |
 // | `POST /oauth/token` | 인가 코드(PKCE S256 · redirect_uri · resource 를 견준다)와 갱신(갱신 토큰을 돌려 새로 준다), 에이전트의 `client_credentials`(`agents.mjs`) |
 // | `POST /oauth/register` | 동적 등록(RFC 7591). 공개 클라이언트만 받는다. 소유자의 토큰을 실으면 에이전트 등록이다(`agents.mjs`) |
 // | `DELETE /oauth/register/<번호>` · `GET` · `POST /secure/agents` | 에이전트 등록 지우기(RFC 7592)와 에이전트의 권한 화면(`agents.mjs`) |
@@ -107,7 +107,7 @@ export const createOAuth = ({ origin, tokenTtlSec }) =>
 <body><h1>할 일 카드에 연결할까요?</h1>
 <p>${html(client.name)}이 카드를 ${scopes.includes("cards.write") ? "보고 만들" : "볼"} 수 있게 돼요.${(params.get("scope") ?? "").split(" ").includes(AGENT_SCOPE) ? " 이 공간에 에이전트를 들일 수도 있어요. 에이전트의 권한은 이 앱에서 정해요." : ""}</p>
 <p>돌아갈 곳: ${html(new URL(params.get("redirect_uri")).host)}</p>
-<form method="post" action="/oauth/authorize">${hidden}${(params.get("scope") ?? "").split(" ").includes("openid") ? '<p><label>사용자 <input name="user" value="user-1"></label></p>' : ""}<button name="decision" value="allow">허용</button><button name="decision" value="deny">거절</button></form>
+<form method="post" action="/oauth/authorize">${hidden}${(params.get("scope") ?? "").split(" ").includes("openid") ? '<p><label>사용자 <input name="user" value="user-1"></label></p>' : ""}<button name="decision" value="allow">허용</button>${scopes.includes("cards.write") ? '<button name="decision" value="read-only">보기만 허락</button>' : ""}<button name="decision" value="deny">거절</button></form>
 </body></html>`;
     };
 
@@ -282,10 +282,13 @@ export const createOAuth = ({ origin, tokenTtlSec }) =>
             target.searchParams.set("state", form.get("state") ?? "");
             target.searchParams.set("iss", issuer);
 
-            if (form.get("decision") === "allow")
+            // ⚠ 「보기만 허락」은 사람이 범위 일부만 허용한 것이다. 청한 범위에서 `cards.write` 를 빼고 내준다(e2e 의 범위가 모자란 연결)
+            const decision = form.get("decision");
+
+            if (decision === "allow" || decision === "read-only")
             {
                 const code = token("code");
-                const scope = (form.get("scope") ?? "").split(" ").filter((name) => SCOPES.includes(name) || name === "offline_access" || name === "openid" || name === AGENT_SCOPE).join(" ");
+                const scope = (form.get("scope") ?? "").split(" ").filter((name) => (SCOPES.includes(name) || name === "offline_access" || name === "openid" || name === AGENT_SCOPE) && !(decision === "read-only" && name === "cards.write")).join(" ");
                 const subject = scope.split(" ").includes("openid") ? (form.get("user") ?? "").trim() || "user-1" : undefined;
 
                 codes.set(code, { clientId: form.get("client_id"), redirectUri: form.get("redirect_uri"), challenge: form.get("code_challenge"), resource: form.get("resource") ?? "", scope, subject, expiresAt: Date.now() + CODE_TTL_MS });
