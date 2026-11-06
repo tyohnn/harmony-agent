@@ -6,6 +6,8 @@ export { AGENT_TOOLSET, AgentConfig, AgentToolset, blankConfig, canonicalJson, C
 export type { Agent, AgentVersion, UpdateOutcome } from "./definition";
 export { ADVISOR_MODEL, agentToolset, BUILTIN_TOOLS, customTools, fromDescription, mcpChoice, mcpToolset, multiagentFlags, TOOL_CHOICES, toolChoice, withAgentToolset, withAllTools, withCustomTool, withMcpChoice, withMcpServer, withMultiagent, withoutAgentToolset, withoutCustomTool, withoutMcpServer, withoutSkill, withSkill, withToolChoice } from "./toolsets";
 export type { MultiagentFlags, ToolChoice } from "./toolsets";
+export { skillFilter } from "./skills";
+export type { AgentSkill, DroppedReason, DroppedSkill, SkillFilter } from "./skills";
 export { fitsMemory, MEMORY_DIR, MEMORY_LIMIT, memoryNote, validMemoryPath } from "./memory";
 export { unreadCount } from "./inbox";
 export type { NewNotification, NoticeSource, Notification } from "./inbox";

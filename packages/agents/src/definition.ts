@@ -8,7 +8,8 @@ import { Schema } from "effect";
  *    - 도구: `agent_toolset_20260401`(기본 제공 도구 여덟) · `mcp_toolset`(MCP 서버 하나의 도구). 도구마다 `enabled` 와
  *      `permission_policy`(`always_allow` · `always_ask` · `auto`)를 `default_config` 와 `configs` 로 준다.
  *    - MCP 서버: `{ type: "url", name, url }`. 자격 증명은 정의에 두지 않는다(Managed Agents 의 vault 자리, 7단계).
- *    - 커스텀 도구 · 스킬 · 멀티에이전트도 Managed Agents 의 칸 그대로다. 이 창의 실행(클로드 코드)에는 아직 넘기지 않는다.
+ *    - 커스텀 도구 · 스킬 · 멀티에이전트도 Managed Agents 의 칸 그대로다. 커스텀 도구와 멀티에이전트는 이 창의 실행(클로드 코드)에 아직 넘기지 않는다.
+ *    - 스킬은 실행에 SDK 의 스킬 필터로 넘긴다(`skills.ts`). `custom` 의 `skill_id` 는 설치한 앱의 스킬을 `<앱 번호>:<스킬 이름>` 으로 가리킨다.
  * ⚠ **우리가 더한 칸은 둘이다.** Agent SDK 의 권한 방식(`permission_mode`)과 훅(`hooks`). 실행이 Anthropic 컨테이너가 아니라
  *    클로드 코드이기 때문이다.
  * ⚠ **바꾸면 새 버전이 선다.** 버전은 1 부터 차례로 붙고, 지난 버전은 고치지 않는다. 아무것도 바뀌지 않은 고침은 지금 버전을
