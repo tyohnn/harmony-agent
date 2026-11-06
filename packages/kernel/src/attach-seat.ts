@@ -2,11 +2,12 @@ import { createHash, randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { currentVersionOf, loadedApps, loadedSkills, validSkillName } from "@os-playground/agents";
+import { channelOfKey, currentVersionOf, loadedApps, loadedSkills, validSkillName, type ChannelScope } from "@os-playground/agents";
 import type { AppManifest } from "@os-playground/apps";
 
 import { loadedForSeat } from "./attach";
-import { channelOfSession } from "./channel-origin";
+import { threadOfSession } from "./channel-context";
+import { channelMarkOf } from "./channel-session";
 import type { KernelConfig } from "./config";
 
 /**
@@ -14,7 +15,7 @@ import type { KernelConfig } from "./config";
  *
  * ⚠ **배포가 있는 세션만 붙은 것의 합을 싣는다.** 어디에도 붙이지 않은 앱은 싣지 않는다. 배포 없이 여는 일반 세션은 붙을 자리가 없어 지금처럼
  *    설치한 앱을 모두 싣고, 독립 스킬은 싣지 않는다(사람의 결정, 2026-11-06).
- * ⚠ 세션이 선 채널은 세션의 기록에서 찾는다(`channelOfSession`). 모델이 넘긴 값으로 정하지 않는다.
+ * ⚠ 세션이 선 채널은 세션의 기록에서 찾는다(`channelOfSeat`). 모델이 넘긴 값으로 정하지 않는다.
  * ⚠ 독립 스킬은 SDK 의 플러그인 하나(이름 `org`)로 싣는다. SDK 가 스킬을 `<플러그인>:<스킬 이름>` 으로 부르므로 세션이 보는 이름은 `org:<이름>` 이다.
  */
 export interface SeatLoad
@@ -35,16 +36,32 @@ export const seatLoad = async (sessionId: string, instanceId: string | undefined
     }
 
     // ⚠ 채널을 찾지 못하면 채널이 아닌 배포 자리만 본다. 프로젝트 · 팀에 붙은 것이 더 실리는 쪽이 아니라 덜 실리는 쪽으로 어긋난다
-    const channel = await channelOfSession(sessionId, config).catch((error: unknown) =>
+    const channel = await channelOfSeat(sessionId, config).catch((error: unknown) =>
     {
         console.error(`[kernel] 세션이 선 채널을 찾지 못해 배포 자리만 봐요(${sessionId})`, error);
 
         return undefined;
     });
-    const loaded = await loadedForSeat({ instanceId, ...(channel === undefined ? {} : { channel: channel.info.scope }) }, config);
+    const loaded = await loadedForSeat({ instanceId, ...(channel === undefined ? {} : { channel }) }, config);
     const appIds = new Set(loadedApps(loaded));
 
     return { apps: installed.filter((app) => appIds.has(app.id)), skills: await orgSkillPlugin(loadedSkills(loaded), config) };
+};
+
+/** 세션이 선 채널. 채널 스레드의 세션은 그 뿌리 메시지의 채널이고, 코디네이터의 채널 세션은 머리에 적은 채널이다. 그 밖은 없다 */
+const channelOfSeat = async (sessionId: string, config: KernelConfig): Promise<ChannelScope | undefined> =>
+{
+    const thread = await threadOfSession(sessionId, config);
+
+    if (thread !== undefined)
+    {
+        return thread.info.scope;
+    }
+
+    const record = await config.store.getSession(config.tenantId, sessionId);
+    const mark = record === undefined ? undefined : channelMarkOf(record);
+
+    return mark === undefined ? undefined : channelOfKey(mark.key);
 };
 
 /** 승인한 지금 판의 독립 스킬을 플러그인 폴더 하나로 쓴다. 같은 글이면 같은 폴더라 다시 쓰지 않는다 */

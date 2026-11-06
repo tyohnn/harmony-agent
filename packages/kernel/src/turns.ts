@@ -209,12 +209,12 @@ const runTurn = (session: LiveSession, config: KernelConfig, sent: PreparedMessa
 
         const resume = sdkSessionOf(session);
         // ⚠ 배포가 있는 세션은 그 자리에 붙은 앱과 독립 스킬만 싣는다(`attach-seat.ts`). 배포 없는 세션은 설치한 앱을 모두 싣는다
-        const seat = await seatLoad(session.id, instance?.record.id, await listApps(config), config);
-        const apps = seat.apps;
+        const loadedSeat = await seatLoad(session.id, instance?.record.id, await listApps(config), config);
+        const apps = loadedSeat.apps;
         const turnApps = await appTurn(apps, session.id, context, await withSessionCredentials(session.id, config));
         const appSkills = await skillPlugins(apps, config);
-        const plugins = [...appSkills.plugins, ...seat.skills.plugins];
-        const names = [...appSkills.names, ...seat.skills.names];
+        const plugins = [...appSkills.plugins, ...loadedSeat.skills.plugins];
+        const names = [...appSkills.names, ...loadedSeat.skills.names];
         // ⚠ 메모리는 그 세션의 자격으로 읽는다. 읽지 못해도 차례는 돈다(메모리 없이)
         const memory = instance === undefined ? undefined : await memoryPrompt(session.id, instance.record.id, config).catch((error: unknown) =>
         {
