@@ -8,6 +8,7 @@ import type { AppContext } from "@os-playground/session";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { appConnection, finishAppConnect, startAppConnect } from "./app-auth/connect";
+import { sessionConnection } from "./app-auth/connections";
 import type { SessionFile } from "./app-files";
 import { appTurn, toolChallenge, widgetImages, withAppContext } from "./app-turn";
 import { installApp } from "./apps";
@@ -94,6 +95,14 @@ describe("도구의 인증 방식(securitySchemes)과 도구 결과의 도전(mc
 
         expect(asked.get("scope")?.split(" ")).toEqual(expect.arrayContaining(["cards.read", "cards.write"]));
         expect(asked.get("resource")).toBe(app.url);
+    });
+
+    it("대화 안의 화면이 보일 연결도 전송이 열린 앱의 도구가 oauth2 를 적었으면 지켜지는 앱으로 알고, 맺는 자리를 가리킨다", async () =>
+    {
+        const app = await start();
+        const sessionId = await sessionInLedger(config);
+
+        expect(await sessionConnection({ id: "mixed-app", name: "섞인 앱", server: { url: app.url }, permissions: [] }, sessionId, config)).toMatchObject({ state: "not-connected", protected: true });
     });
 
     it("연결한 앱의 연결 상태는 openai/profile 이 붙은 읽기 전용 도구로 읽은 계정의 이름을 싣는다", async () =>

@@ -1,8 +1,8 @@
-import { connectionView, holderPerson, personHolder, type AppManifest, type ConnectionView, type CredentialHolder } from "@os-playground/apps";
+import { connectionView, holderPerson, personHolder, protectedByTools, type AppManifest, type ConnectionView, type CredentialHolder } from "@os-playground/apps";
 import { canSeeChannel, channelHolderOf, channelOfKey } from "@os-playground/agents";
 
 import { rosterOf, seatOf, seesSeat } from "../access";
-import { listApps } from "../apps";
+import { appTools, listApps } from "../apps";
 import type { KernelConfig } from "../config";
 import { withSessionCredentials } from "../session-spec";
 import { probe } from "./discovery";
@@ -105,5 +105,13 @@ export const sessionConnection = async (app: AppManifest, sessionId: string, con
     const mine = person === undefined || (config.principal.kind === "person" && config.principal.userId === person);
     const view = connectionView(await activeCredential(app.id, scoped), app.server.url);
 
-    return { ...view, manageAt, mine, protected: view.state !== "not-connected" || (await probe(app.server.url)).status === 401 };
+    if (view.state !== "not-connected")
+    {
+        return { ...view, manageAt, mine, protected: true };
+    }
+
+    // ⚠ 전송이 열려 있어도 도구가 `securitySchemes` 로 oauth2 를 적었으면 지켜지는 앱이다(ChatGPT 의 섞인 인증)
+    const probed = await probe(app.server.url);
+
+    return { ...view, manageAt, mine, protected: probed.status === 401 || (probed.status !== 0 && protectedByTools(await appTools(app, scoped))) };
 };
