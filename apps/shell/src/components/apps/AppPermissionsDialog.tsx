@@ -12,7 +12,7 @@ import { callLabel, outcomeLabel, wallTimeOf } from "@/lib/appAccess";
 import { paths } from "@/lib/paths";
 import { json, read, send } from "@/lib/request";
 
-import { AppConsent, toggled } from "./AppConsent";
+import { AppConsent, ShareConversations, toggled } from "./AppConsent";
 
 /**
  * 설치한 앱의 권한(9단계). 지금 허용한 권한을 켜고 끄고, 그 앱이 최근에 한 일을 본다.
@@ -22,7 +22,7 @@ import { AppConsent, toggled } from "./AppConsent";
  */
 const Item = Schema.Struct({ permission: AppPermission, title: Schema.String, description: Schema.String, granted: Schema.Boolean });
 
-const Consent = Schema.Struct({ app: AppManifest, granted: Schema.Array(AppPermission), items: Schema.Array(Item), recorded: Schema.Boolean });
+const Consent = Schema.Struct({ app: AppManifest, granted: Schema.Array(AppPermission), items: Schema.Array(Item), recorded: Schema.Boolean, shareConversations: Schema.Boolean, shareable: Schema.Boolean });
 
 const Call = Schema.Struct({
     id: Schema.String,
@@ -44,6 +44,7 @@ export function AppPermissionsDialog({ appId, open, onOpenChange, onSaved }: {
     const [items, setItems] = useState<ReadonlyArray<ConsentItem> | undefined | null>(null);
     const [name, setName] = useState("");
     const [chosen, setChosen] = useState<ReadonlySet<AppPermission>>(new Set());
+    const [share, setShare] = useState<boolean | undefined>(undefined);
     const [calls, setCalls] = useState<ReadonlyArray<typeof Call.Type>>([]);
     const [error, setError] = useState<string | null>(null);
     const [saving, setSaving] = useState(false);
@@ -60,6 +61,7 @@ export function AppPermissionsDialog({ appId, open, onOpenChange, onSaved }: {
             setItems(consent?.items);
             setName(consent?.app.name ?? "");
             setChosen(new Set(consent?.granted ?? []));
+            setShare(consent?.shareable === true ? consent.shareConversations : undefined);
         });
         void read(Schema.Array(Call), paths.appCallsApi(appId)).then((found) => setCalls((found ?? []).slice(0, RECENT)));
     }, [appId, open]);
@@ -68,7 +70,7 @@ export function AppPermissionsDialog({ appId, open, onOpenChange, onSaved }: {
     {
         setSaving(true);
         setError(null);
-        void send(Schema.Unknown, paths.appGrantsApi(appId), json("PUT", { permissions: [...chosen] })).then((sent) =>
+        void send(Schema.Unknown, paths.appGrantsApi(appId), json("PUT", { permissions: [...chosen], ...(share === undefined ? {} : { shareConversations: share }) })).then((sent) =>
         {
             setSaving(false);
 
@@ -93,6 +95,7 @@ export function AppPermissionsDialog({ appId, open, onOpenChange, onSaved }: {
                     : items === undefined
                         ? <p role="alert" className="text-destructive">권한을 읽지 못했어요. 다시 열어 주세요.</p>
                         : <AppConsent items={items} chosen={chosen} disabled={saving} onToggle={(permission, on) => setChosen((current) => toggled(current, permission, on))} />}
+                {share === undefined ? null : <ShareConversations checked={share} disabled={saving} onChange={setShare} />}
                 {calls.length === 0
                     ? null
                     : (

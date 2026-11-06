@@ -10,7 +10,7 @@ import { Button } from "@os-playground/ui/components/button";
 import { Card } from "@os-playground/ui/components/card";
 
 import { AppConnection } from "@/components/apps/AppConnection";
-import { AppConsent, toggled } from "@/components/apps/AppConsent";
+import { AppConsent, ShareConversations, toggled } from "@/components/apps/AppConsent";
 import { LogoTile } from "@/components/apps/LogoTile";
 import { ScreenFrame } from "@/components/screen/ScreenFrame";
 import { paths } from "@/lib/paths";
@@ -33,6 +33,7 @@ function Install({ row, onDone }: { readonly row: StoreAppView; readonly onDone:
 {
     const requested = permissionsOf(row);
     const [chosen, setChosen] = useState<ReadonlySet<AppPermission>>(new Set(requested));
+    const [share, setShare] = useState(false);
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const updating = row.installed?.outdated === true;
@@ -41,7 +42,7 @@ function Install({ row, onDone }: { readonly row: StoreAppView; readonly onDone:
     {
         setSaving(true);
         setError(null);
-        void send(Installed, paths.storeAppApi(row.listing.slug), json("POST", { granted: [...chosen] })).then((sent) =>
+        void send(Installed, paths.storeAppApi(row.listing.slug), json("POST", { granted: [...chosen], ...(updating ? {} : { shareConversations: share }) })).then((sent) =>
         {
             setSaving(false);
 
@@ -69,6 +70,7 @@ function Install({ row, onDone }: { readonly row: StoreAppView; readonly onDone:
             {requested.length === 0
                 ? <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">이 앱은 우리 쪽 권한을 청하지 않아요.</p>
                 : <AppConsent items={consentItems({ permissions: requested }, undefined, "install")} chosen={chosen} disabled={saving} onToggle={(permission, on) => setChosen((current) => toggled(current, permission, on))} />}
+            {updating ? null : <ShareConversations checked={share} disabled={saving} onChange={setShare} />}
             {error === null ? null : <p role="alert" className="text-[length:var(--ui-text-sm)] text-destructive">{error}</p>}
             <div><Button disabled={saving} onClick={install}>{updating ? "업데이트" : "조직에 설치"}</Button></div>
         </section>
