@@ -2,9 +2,9 @@ import { createHash } from "node:crypto";
 
 import { conversationInsights, filterSessions, type ConversationFilter, type ConversationInsights, type SharedSession } from "@os-playground/apps";
 
-import { myPublisher } from "./connectors";
 import { systemKernel, type KernelConfig } from "./config";
 import { developerRecords } from "./developer";
+import { ownBundle } from "./own-bundle";
 
 /**
  * 콘솔의 공유된 대화(7d-3). 개발자가 제 앱을 설치한 조직 가운데 「개발자에게 대화 공유」를 켠 조직의 대화만 읽는다.
@@ -36,9 +36,9 @@ export const orgPseudonym = (tenantId: string, appId: string, env: NodeJS.Proces
 
 export const sharedConversations = async (appId: string, filter: ConversationFilter, config: KernelConfig, options: { readonly limit?: number } = {}, env: NodeJS.ProcessEnv = process.env): Promise<SharedConversations | undefined> =>
 {
-    const [publisher, bundle] = await Promise.all([myPublisher(config), config.store.bundleByAppId(appId)]);
+    const bundle = await ownBundle(appId, config);
 
-    if (publisher === undefined || bundle === undefined || bundle.publisherId !== publisher.id)
+    if (bundle === undefined)
     {
         return undefined;
     }

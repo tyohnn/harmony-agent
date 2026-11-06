@@ -1,7 +1,7 @@
 import { appAnalytics, modelToolFacts, type AppAnalytics, type OrgUsage, type ToolCallFact } from "@os-playground/apps";
 
-import { myPublisher } from "./connectors";
 import type { KernelConfig } from "./config";
+import { ownBundle } from "./own-bundle";
 
 /**
  * 콘솔의 애널리틱스(7d-2). 개발자가 제 앱을 설치한 조직들의 쓰임새를 모아 본다.
@@ -44,9 +44,9 @@ const factsIn = async (tenantId: string, appId: string, config: Pick<KernelConfi
 
 export const consoleAnalytics = async (appId: string, config: KernelConfig, now: Date = new Date(), days = 30): Promise<ConsoleAnalytics | undefined> =>
 {
-    const [publisher, bundle] = await Promise.all([myPublisher(config), config.store.bundleByAppId(appId)]);
+    const bundle = await ownBundle(appId, config);
 
-    if (publisher === undefined || bundle === undefined || bundle.publisherId !== publisher.id)
+    if (bundle === undefined)
     {
         return undefined;
     }

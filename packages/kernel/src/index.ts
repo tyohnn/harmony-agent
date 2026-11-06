@@ -105,3 +105,7 @@ export { consoleAnalytics } from "./app-analytics";
 export type { ConsoleAnalytics } from "./app-analytics";
 export { orgPseudonym, sharedConversations } from "./app-conversations";
 export type { SharedConversations } from "./app-conversations";
+export { addEvalCase, evalSet, importReviewCases, removeEvalCase, RUN_LIMIT, runEval } from "./app-evals";
+export type { CaseAdd, EvalRunView, EvalSet, RunStart } from "./app-evals";
+export { evalRunnerFor, realRunner, scriptedRunner } from "./eval-runners";
+export type { CaseRunner } from "./eval-runners";
