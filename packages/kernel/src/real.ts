@@ -17,6 +17,7 @@ import { runnerHost, type RunnerHost, type RunnerLink } from "./runner/local";
 import type { TurnSpec } from "./runner/spec";
 import type { DrivePull, DriveSaved, FromRunner, HookOutput, PermissionAnswer } from "./runner/wire";
 import { runningTasks } from "./running-tasks";
+import { behindProxy, modelEnvOf, type OpenedProxy } from "./turn-proxy";
 import type { SeatDrive } from "./seat-drive";
 import type { WideningGate } from "./widening";
 
@@ -69,6 +70,11 @@ export interface RealTurn
         readonly clear?: (toolUseId: string) => void;
         readonly settle?: (toolUseId: string) => void;
     };
+    /**
+     * 모델의 길과 앱 서버의 비밀을 서버의 대리 창구 뒤로 옮긴 차례(`turn-proxy.ts`). 주면 실행기에는 짧은 대리 열쇠만 가고 앱 서버는 창구를 가리킨다.
+     * 주지 않으면(테스트 · `KERNEL_TURN_PROXY=off`) 모델의 열쇠를 실행기의 환경으로, 앱의 열쇠를 MCP 머리로 준다
+     */
+    readonly proxy?: OpenedProxy;
     /** DM 에서 더 넓은 자리에 쓰기의 허락 장부(`widening.ts`). 주면 그 쓰기를 권한 방식과 상관없이 사람에게 묻는다 */
     readonly widening?: WideningGate;
     /** 배포의 세션이면 자리의 디스크에 맞춘 드라이브(실행 구조 C-3, `seat-drive.ts`). 실행기가 차례 앞에 받고 차례 끝에 올린다 */
@@ -148,7 +154,9 @@ export const turnSpec = (context: RunContext, config: KernelConfig, turn: RealTu
 {
     const chosen = sdkOptions(config, turn.options);
     const definition = turn.definition;
-    const { allowedTools, disallowedTools, mcpServers } = toolOptions(turn);
+    const { allowedTools, disallowedTools, mcpServers: direct } = toolOptions(turn);
+    // ⚠ 대리 창구 뒤로 옮긴 서버는 주소와 머리를 창구의 것으로 바꾼다. `os` 서버는 건드리지 않는다
+    const mcpServers = behindProxy(direct, turn.proxy, turn.system?.servers);
 
     return {
         cwd: context.cwd,
@@ -356,7 +364,7 @@ export const runReal = async (context: RunContext, config: KernelConfig, turn: R
     const tasks = runningTasks();
     const stops = new Map<string, () => void>();
     // ⚠ 실행기에는 고른 환경과 그 차례의 열쇠만 넘긴다. 실행기 안의 모델이 셸로 환경을 읽을 수 있다(`runner/host.ts` 의 `runnerEnv`)
-    const link: RunnerLink = host.open({ key: turn.seat ?? "session" }, { ...runnerEnv(config.sdkEnv), ...(turn.system?.env ?? {}) });
+    const link: RunnerLink = host.open({ key: turn.seat ?? "session" }, { ...runnerEnv(config.sdkEnv), ...modelEnvOf(config.sdkEnv, turn.proxy), ...(turn.system?.env ?? {}) });
     let finished = false;
     let ended: { readonly error?: string } | undefined;
 
