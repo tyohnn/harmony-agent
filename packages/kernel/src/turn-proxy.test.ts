@@ -1,0 +1,179 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { answerProxy, directModelEnv, modelUpstream, openProxy, PROXY_TOKEN_ENV, proxyTurnOf, type OpenedProxy } from "./turn-proxy";
+
+/**
+ * 대리 창구(실행 구조 C-5). 실행기에는 짧은 열쇠만 가고, 비밀은 서버가 붙여 위로 보낸다. 위 서버는 가짜 `fetch` 로 갈음하고 모델은 부르지 않는다.
+ */
+const sdkEnv = { ANTHROPIC_API_KEY: "sk-real-key" };
+const appServer = { type: "http" as const, url: "http://app.example/mcp", headers: { "x-os-playground-token": "app-key", Authorization: "Bearer vault-token" }, alwaysLoad: true };
+const open = (sessionId = "s1", tenantId = "t1"): OpenedProxy => openProxy({ sessionId, tenantId, sdkEnv, servers: { 노트: appServer, docs: { type: "http", url: "http://docs.example/mcp" } } });
+const tokenOf = (opened: OpenedProxy): string => opened.env[PROXY_TOKEN_ENV] ?? "";
+const bearer = (opened: OpenedProxy): Record<string, string> => ({ authorization: `Bearer ${tokenOf(opened)}` });
+
+const upstream = (): { readonly calls: Array<{ readonly url: string; readonly init: RequestInit }> } =>
+{
+    const calls: Array<{ readonly url: string; readonly init: RequestInit }> = [];
+
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) =>
+    {
+        calls.push({ url: String(input), init: init ?? {} });
+
+        return new Response("data: 안녕\n\n", { status: 200, headers: { "content-type": "text/event-stream", "content-encoding": "gzip" } });
+    });
+
+    return { calls };
+};
+
+const sent = (call: { readonly init: RequestInit } | undefined): Headers => new Headers(call?.init.headers);
+
+afterEach(() =>
+{
+    vi.restoreAllMocks();
+});
+
+describe("대리 열고 닫기", () =>
+{
+    it("실행기의 환경에는 짧은 열쇠와 창구의 주소만 가고 모델의 진짜 열쇠는 가지 않는다", () =>
+    {
+        const opened = open();
+
+        expect(opened.env.ANTHROPIC_API_KEY).toBe("");
+        expect(opened.env.ANTHROPIC_AUTH_TOKEN).toBe(tokenOf(opened));
+        expect(opened.env.ANTHROPIC_BASE_URL).toMatch(/\/api\/sessions\/s1\/proxy\/model$/);
+        expect(JSON.stringify(opened.env)).not.toContain("sk-real-key");
+        opened.release();
+    });
+
+    it("머리가 있던 앱 서버만 창구 뒤로 옮기고, 머리에는 열쇠 자리만 적는다. 머리가 없던 서버는 그대로다", () =>
+    {
+        const opened = open();
+
+        expect(Object.keys(opened.servers)).toEqual(["노트"]);
+        expect(opened.servers.노트?.url).toMatch(/\/api\/sessions\/s1\/proxy\/apps\/%EB%85%B8%ED%8A%B8$/);
+        expect(opened.servers.노트?.headers).toEqual({ authorization: `Bearer \${${PROXY_TOKEN_ENV}}` });
+        expect(opened.servers.노트?.alwaysLoad).toBe(true);
+        expect(JSON.stringify(opened.servers)).not.toContain("app-key");
+        expect(JSON.stringify(opened.servers)).not.toContain("vault-token");
+        opened.release();
+    });
+
+    it("모델의 열쇠가 하나도 없으면 모델의 길은 싣지 않는다", () =>
+    {
+        const opened = openProxy({ sessionId: "s1", tenantId: "t1", sdkEnv: {}, servers: {} });
+
+        expect(opened.env.ANTHROPIC_BASE_URL).toBeUndefined();
+        expect(opened.env[PROXY_TOKEN_ENV]).toBeDefined();
+        opened.release();
+    });
+
+    it("게이트웨이 길의 열쇠는 Authorization 으로, Console 열쇠는 x-api-key 로 붙는다", () =>
+    {
+        expect(modelUpstream({ ANTHROPIC_BASE_URL: "https://gw.example/claude-code/", ANTHROPIC_AUTH_TOKEN: "gw", ANTHROPIC_API_KEY: "" })).toEqual({ url: "https://gw.example/claude-code", headers: { authorization: "Bearer gw" } });
+        expect(modelUpstream(sdkEnv)).toEqual({ url: "https://api.anthropic.com", headers: { "x-api-key": "sk-real-key" } });
+        expect(modelUpstream({})).toBeUndefined();
+        expect(directModelEnv({ ...sdkEnv, DATABASE_URL: "x" })).toEqual(sdkEnv);
+    });
+});
+
+describe("열쇠 확인", () =>
+{
+    it("그 세션의 도는 차례의 열쇠만 듣는다. 다른 세션 · 끝난 차례 · 서명이 틀린 열쇠는 듣지 않는다", () =>
+    {
+        const opened = open();
+
+        expect(proxyTurnOf("s1", `Bearer ${tokenOf(opened)}`)?.sessionId).toBe("s1");
+        expect(proxyTurnOf("s2", `Bearer ${tokenOf(opened)}`)).toBeUndefined();
+        expect(proxyTurnOf("s1", `Bearer ${tokenOf(opened)}x`)).toBeUndefined();
+        expect(proxyTurnOf("s1", null)).toBeUndefined();
+        expect(proxyTurnOf("s1", `Bearer ${tokenOf(opened)}`, new Date(Date.now() + 7 * 60 * 60 * 1000))).toBeUndefined();
+        opened.release();
+        expect(proxyTurnOf("s1", `Bearer ${tokenOf(opened)}`)).toBeUndefined();
+    });
+});
+
+describe("모델 호출", () =>
+{
+    it("실행기의 열쇠를 떼고 서버의 진짜 열쇠를 붙여 위로 보내고, 답을 스트림 그대로 돌려준다", async () =>
+    {
+        const { calls } = upstream();
+        const opened = open();
+        const response = await answerProxy("s1", ["model", "v1", "messages"], new Request("http://x/api/sessions/s1/proxy/model/v1/messages?beta=true", { method: "POST", headers: { ...bearer(opened), "x-api-key": "runner-value", "anthropic-version": "2023-06-01", "content-type": "application/json", cookie: "a=b" }, body: "{\"model\":\"m\"}" }));
+
+        expect(calls[0]?.url).toBe("https://api.anthropic.com/v1/messages?beta=true");
+        expect(sent(calls[0]).get("x-api-key")).toBe("sk-real-key");
+        expect(sent(calls[0]).get("authorization")).toBeNull();
+        expect(sent(calls[0]).get("cookie")).toBeNull();
+        expect(sent(calls[0]).get("anthropic-version")).toBe("2023-06-01");
+        expect(response.status).toBe(200);
+        expect(response.headers.get("content-encoding")).toBeNull();
+        expect(await response.text()).toBe("data: 안녕\n\n");
+        opened.release();
+    });
+
+    it("열쇠가 없거나 끝났으면 위로 아무것도 보내지 않고 401 이다", async () =>
+    {
+        const { calls } = upstream();
+        const opened = open();
+
+        expect((await answerProxy("s1", ["model", "v1", "messages"], new Request("http://x", { method: "POST" }))).status).toBe(401);
+        opened.release();
+        expect((await answerProxy("s1", ["model", "v1", "messages"], new Request("http://x", { method: "POST", headers: bearer(opened) }))).status).toBe(401);
+        expect(calls).toHaveLength(0);
+    });
+
+    it("위 서버의 다른 자리를 부르는 길 조각은 거절한다", async () =>
+    {
+        const { calls } = upstream();
+        const opened = open();
+
+        expect((await answerProxy("s1", ["model", "..", "admin"], new Request("http://x", { method: "GET", headers: bearer(opened) }))).status).toBe(404);
+        expect((await answerProxy("s1", ["model"], new Request("http://x", { method: "GET", headers: bearer(opened) }))).status).toBe(404);
+        expect(calls).toHaveLength(0);
+        opened.release();
+    });
+
+    it("위 서버에 닿지 못하면 502 로 답하고 비밀은 싣지 않는다", async () =>
+    {
+        vi.spyOn(console, "error").mockImplementation(() => undefined);
+        vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("sk-real-key 로 연결 실패"));
+
+        const opened = open();
+        const response = await answerProxy("s1", ["model", "v1", "messages"], new Request("http://x", { method: "POST", headers: bearer(opened), body: "{}" }));
+
+        expect(response.status).toBe(502);
+        expect(await response.text()).not.toContain("sk-real-key");
+        opened.release();
+    });
+});
+
+describe("앱 서버 호출", () =>
+{
+    it("앱의 열쇠와 금고의 토큰을 서버가 붙여 그 서버로 보낸다", async () =>
+    {
+        const { calls } = upstream();
+        const opened = open();
+
+        await answerProxy("s1", ["apps", "노트"], new Request("http://x", { method: "POST", headers: { ...bearer(opened), "content-type": "application/json", "mcp-session-id": "m1" }, body: "{}" }));
+
+        expect(calls[0]?.url).toBe("http://app.example/mcp");
+        expect(sent(calls[0]).get("x-os-playground-token")).toBe("app-key");
+        expect(sent(calls[0]).get("authorization")).toBe("Bearer vault-token");
+        expect(sent(calls[0]).get("mcp-session-id")).toBe("m1");
+        opened.release();
+    });
+
+    it("이 차례에 없는 앱이나 모델의 길이 없는 차례는 404 다", async () =>
+    {
+        const { calls } = upstream();
+        const opened = open();
+        const bare = openProxy({ sessionId: "s2", tenantId: "t1", sdkEnv: {}, servers: {} });
+
+        expect((await answerProxy("s1", ["apps", "없는앱"], new Request("http://x", { method: "POST", headers: bearer(opened) }))).status).toBe(404);
+        expect((await answerProxy("s1", ["apps", "docs"], new Request("http://x", { method: "POST", headers: bearer(opened) }))).status).toBe(404);
+        expect((await answerProxy("s2", ["model", "v1", "messages"], new Request("http://x", { method: "POST", headers: bearer(bare) }))).status).toBe(404);
+        expect(calls).toHaveLength(0);
+        opened.release();
+        bare.release();
+    });
+});

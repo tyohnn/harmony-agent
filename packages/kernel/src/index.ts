@@ -138,6 +138,7 @@ export type { CaseAdd, EvalRunView, EvalSet, RunStart } from "./app-evals";
 export { evalRunnerFor, realRunner, scriptedRunner } from "./eval-runners";
 export type { CaseRunner } from "./eval-runners";
 export { answerSystemTools } from "./system-tools/mcp";
+export { answerProxy } from "./turn-proxy";
 export { attach, attachable, attachAllowed, detach, listAttached, loadedForSeat } from "./attach";
 export type { Attachable, AttachOutcome, DetachOutcome } from "./attach";
 export { addOrgSkillVersion, archiveOrgSkill, createOrgSkill, decideOrgSkillVersion, listOrgSkills, orgSkillDetail } from "./org-skills";
