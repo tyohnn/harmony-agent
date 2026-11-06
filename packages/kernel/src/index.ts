@@ -72,7 +72,9 @@ export { appEventChoices, appEvents, callbackUrl, detachAppEvents, removeApp, su
 export type { AppEventChoice, AppEventsFailure, AppEventsResult, AppSubscriptionView } from "./app-events";
 export { receiveAppEvent } from "./app-event-inbox";
 export { appConnection, clientMetadata, disconnectApp, finishAppConnect, oauthCallbackUrl, safeReturnTo, startAppConnect } from "./app-auth/connect";
-export type { AppConnection, ConnectFailure, ConnectFinish, ConnectStart, FinishFailure } from "./app-auth/connect";
+export type { AppConnection, ConnectFailure, ConnectFinish, ConnectStart, DisconnectResult, FinishFailure } from "./app-auth/connect";
+export { connectionsFor, sessionConnection } from "./app-auth/connections";
+export type { ConnectionRow, Connections, SessionConnection } from "./app-auth/connections";
 export type { AppEventResult } from "./app-event-inbox";
 export { appApiUrl, appMessages, grantHeaders, grantTenant, messagesUrl, publicUrl, SESSION_META, sessionGrant, verifyGrant } from "./grants";
 export type { MessagesResult, SessionGrant } from "./grants";

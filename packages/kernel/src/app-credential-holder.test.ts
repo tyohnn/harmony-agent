@@ -7,6 +7,7 @@ import { memoryStore } from "@os-playground/agents";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { appConnection, disconnectApp, finishAppConnect, startAppConnect, type ConnectFinish } from "./app-auth/connect";
+import { connectionsFor, sessionConnection } from "./app-auth/connections";
 import { bearerFor } from "./app-auth/credentials";
 import { appTurn } from "./app-turn";
 import { removeApp } from "./app-events";
@@ -224,5 +225,47 @@ describe("누가 줄을 맺는가", () =>
         expect(await removeApp("secure-app", me)).toBe(true);
         expect(await me.store.listAppCredentials(me.tenantId)).toEqual([]);
         expect((server as OAuthApp).records.revoke).toHaveLength(3);
+    });
+});
+
+describe("연결을 모아 보는 자리", () =>
+{
+    it("내 연결은 부른 사람의 줄을 앱마다 보이고, 비공개 채널은 그 채널의 줄, 공개 채널은 조직 공개 줄을 보이며 볼 수 없는 채널은 없다", async () =>
+    {
+        await connectAs(colleague, `person:${COLLEAGUE_USER.id}`, "lawyer-lee");
+
+        expect(await connectionsFor("me", colleague)).toMatchObject({ holder: `person:${COLLEAGUE_USER.id}`, rows: [{ appId: "secure-app", name: "사건 기록", state: "connected", manageable: true }] });
+        expect(await connectionsFor("me", me)).toMatchObject({ holder: `person:${LOCAL_USER.id}`, rows: [{ appId: "secure-app", state: "not-connected", manageable: true }] });
+        expect(await connectionsFor(`team:${cast.secret}`, colleague)).toMatchObject({ holder: `team:${cast.secret}`, rows: [{ state: "not-connected", manageable: true }] });
+        expect(await connectionsFor(`team:${cast.open}`, colleague)).toMatchObject({ holder: "org", rows: [{ manageable: false }] });
+
+        const outsider = await createTeam("둘만의 방", me, new Date(), { visibility: "private" });
+
+        expect(await connectionsFor(`team:${outsider?.id ?? ""}`, colleague)).toBeUndefined();
+        expect(await connectionsFor("nowhere", colleague)).toBeUndefined();
+    });
+});
+
+describe("대화 안의 앱 화면이 보일 연결", () =>
+{
+    it("DM 의 화면은 그 사람의 연결을, 없으면 조직 전체 연결의 상태를 보이고 맺는 자리는 내 연결이다", async () =>
+    {
+        const dm = await dmOf(LOCAL_USER.id);
+
+        expect(await sessionConnection(manifest(server as OAuthApp), dm, me)).toMatchObject({ state: "not-connected", protected: true, manageAt: "me", mine: true });
+
+        await connectAs(me, "org", "firm-admin");
+        expect(await sessionConnection(manifest(server as OAuthApp), dm, me)).toMatchObject({ state: "connected", manageAt: "me" });
+    });
+
+    it("비공개 채널의 화면은 그 채널의 설정에서 맺고, 남의 DM 을 보는 소유자에게는 맺는 길이 그 사람의 것이며, 볼 수 없는 세션은 없다", async () =>
+    {
+        expect(await sessionConnection(manifest(server as OAuthApp), await inChannel(`team:${cast.secret}`), colleague)).toMatchObject({ manageAt: `team:${cast.secret}`, mine: true });
+        expect(await sessionConnection(manifest(server as OAuthApp), await inChannel(`team:${cast.open}`), colleague)).toMatchObject({ manageAt: "org" });
+
+        const theirs = await dmOf(COLLEAGUE_USER.id);
+
+        expect(await sessionConnection(manifest(server as OAuthApp), theirs, me)).toMatchObject({ manageAt: "me", mine: false });
+        expect(await sessionConnection(manifest(server as OAuthApp), await dmOf(LOCAL_USER.id), colleague)).toBeUndefined();
     });
 });
