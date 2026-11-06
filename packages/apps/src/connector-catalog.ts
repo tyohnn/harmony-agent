@@ -9,6 +9,11 @@ import type { Connector, ConnectorAuth, UrlVariable } from "./connector";
  *    못한 서비스(피그마 · 허브스팟 · 아틀라시안 · 세일즈포스)는 넣지 않는다.
  * ⚠ 깃허브는 동적 등록이 없다. 운영이 만든 OAuth 앱의 번호를 `GITHUB_OAUTH_CLIENT_ID` 로 넣은 서버에서만 연결하기가 선다. 번호가 없으면 키 넣기만 된다.
  * ⚠ 줄의 번호는 `conn_<슬러그>` 로 늘 같다. 슬러그는 설치한 앱의 번호라 바꾸지 않는다.
+ * ⚠ **로고는 [svgl](https://svgl.app) 에서 받은 그대로다**(`https://api.svgl.app?search=<이름>`, 2026-11-06). 파일은 창의
+ *    `apps/shell/public/connector-logos/` 에 두고 손대지 않는다. svgl 의 원본은 `library/<이름>.svg` 이고, 밝은 판과 어두운 판이 나뉜
+ *    서비스는 밝은 판(`github_light`)을 받는다. 화면은 로고를 늘 흰 타일에 올린다. 센트리처럼 svgl 에 어두운 색 한 판만 있는 로고도 어두운
+ *    화면에서 보이게 하려는 것이다. 로고는 각 회사의 상표다. 새 서비스를 더하면 같은 방법으로 받아 `logo` 를 적고, svgl 에 없으면 로고 없이
+ *    둔다(화면은 이름의 첫 글자를 보인다).
  */
 export interface CatalogEntry
 {
@@ -20,7 +25,10 @@ export interface CatalogEntry
     readonly auth: ConnectorAuth;
     readonly category: string;
     readonly docsUrl: string;
+    readonly logo: string;
 }
+
+const logo = (name: string): string => `/connector-logos/${name}.svg`;
 
 export const CONNECTOR_CATALOG: ReadonlyArray<CatalogEntry> = [
     {
@@ -31,6 +39,7 @@ export const CONNECTOR_CATALOG: ReadonlyArray<CatalogEntry> = [
         auth: { type: "oauth", apiKey: true },
         category: "문서",
         docsUrl: "https://developers.notion.com/guides/mcp/get-started-with-mcp",
+        logo: logo("notion"),
     },
     {
         slug: "vercel",
@@ -40,6 +49,7 @@ export const CONNECTOR_CATALOG: ReadonlyArray<CatalogEntry> = [
         auth: { type: "oauth" },
         category: "개발",
         docsUrl: "https://vercel.com/docs/agent-resources/vercel-mcp",
+        logo: logo("vercel"),
     },
     {
         slug: "supabase",
@@ -53,6 +63,7 @@ export const CONNECTOR_CATALOG: ReadonlyArray<CatalogEntry> = [
         auth: { type: "oauth", apiKey: true },
         category: "개발",
         docsUrl: "https://supabase.com/docs/guides/getting-started/mcp",
+        logo: logo("supabase"),
     },
     {
         slug: "linear",
@@ -62,6 +73,7 @@ export const CONNECTOR_CATALOG: ReadonlyArray<CatalogEntry> = [
         auth: { type: "oauth", apiKey: true },
         category: "업무 관리",
         docsUrl: "https://linear.app/docs/mcp",
+        logo: logo("linear"),
     },
     {
         slug: "stripe",
@@ -71,6 +83,7 @@ export const CONNECTOR_CATALOG: ReadonlyArray<CatalogEntry> = [
         auth: { type: "oauth", apiKey: true },
         category: "결제",
         docsUrl: "https://docs.stripe.com/mcp",
+        logo: logo("stripe"),
     },
     {
         slug: "sentry",
@@ -80,6 +93,7 @@ export const CONNECTOR_CATALOG: ReadonlyArray<CatalogEntry> = [
         auth: { type: "oauth" },
         category: "개발",
         docsUrl: "https://mcp.sentry.dev/",
+        logo: logo("sentry"),
     },
     {
         slug: "cloudflare",
@@ -89,6 +103,7 @@ export const CONNECTOR_CATALOG: ReadonlyArray<CatalogEntry> = [
         auth: { type: "oauth", apiKey: true },
         category: "개발",
         docsUrl: "https://developers.cloudflare.com/agents/model-context-protocol/mcp-servers-for-cloudflare/",
+        logo: logo("cloudflare"),
     },
     {
         slug: "github",
@@ -98,6 +113,7 @@ export const CONNECTOR_CATALOG: ReadonlyArray<CatalogEntry> = [
         auth: { type: "api_key" },
         category: "개발",
         docsUrl: "https://github.com/github/github-mcp-server",
+        logo: logo("github"),
     },
 ];
 
@@ -120,6 +136,7 @@ export const catalogConnector = (entry: CatalogEntry, now: string, clientIds: Re
         auth,
         category: entry.category,
         docsUrl: entry.docsUrl,
+        logo: entry.logo,
         status: "verified",
         now,
     };

@@ -38,7 +38,7 @@ export { legacyAppsOf } from "./installation";
 export type { AppInstallation, NewAppInstallation } from "./installation";
 export type { AppCredential, ConnectionState, ConnectionView, CredentialStatus, NewAppCredential, ReconnectReason } from "./credential";
 export type { InstallationSource } from "./installation";
-export { authOfStatus, challengeMatches, challengeUrl, connectMethods, connectorKey, connectorManifest, ConnectorAuth, ConnectorOwner, fillUrl, ownsConnector, platformSecretEnv, readConnectorRegistration, scannedTool, serverUrlAllowed, templateVariables, toolIssues, UrlVariable, validConnectorId } from "./connector";
+export { authOfStatus, challengeMatches, challengeUrl, connectMethods, connectorKey, connectorManifest, ConnectorAuth, ConnectorOwner, fillUrl, ownsConnector, platformSecretEnv, readConnectorRegistration, scannedTool, serverUrlAllowed, templateVariables, toolIssues, UrlVariable, validConnectorId, validLogoPath } from "./connector";
 export type { Connector, ConnectorScan, ConnectorStatus, FillResult, NewConnector, RegistrationInput, ScanIssue, ScannedTool } from "./connector";
 export { catalogConnector, CONNECTOR_CATALOG } from "./connector-catalog";
 export type { CatalogEntry } from "./connector-catalog";

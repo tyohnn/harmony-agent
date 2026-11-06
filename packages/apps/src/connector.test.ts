@@ -13,6 +13,7 @@ import {
     readConnectorRegistration,
     scannedTool,
     toolIssues,
+    validLogoPath,
     type Connector,
 } from "./connector";
 import { catalogConnector, CONNECTOR_CATALOG } from "./connector-catalog";
@@ -224,5 +225,17 @@ describe("기본 카탈로그", () =>
         const github = CONNECTOR_CATALOG.find((entry) => entry.slug === "github");
 
         expect(github === undefined ? undefined : catalogConnector(github, "t", { github: "Iv1.abc" }).auth).toEqual({ type: "oauth", clientId: "Iv1.abc", apiKey: true });
+    });
+
+    it("카탈로그의 로고는 창의 /connector-logos/ 아래 svg 이고, 바깥 주소는 로고로 받지 않는다", () =>
+    {
+        for (const entry of CONNECTOR_CATALOG)
+        {
+            expect(validLogoPath(entry.logo)).toBe(true);
+            expect(catalogConnector(entry, "t").logo).toEqual(entry.logo);
+        }
+
+        expect(validLogoPath("https://svgl.app/library/notion.svg")).toBe(false);
+        expect(validLogoPath("/connector-logos/../secret.svg")).toBe(false);
     });
 });

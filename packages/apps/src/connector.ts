@@ -44,6 +44,9 @@ export type UrlVariable = typeof UrlVariable.Type;
 
 export type ConnectorStatus = "registered" | "verified" | "broken";
 
+/** 로고 경로의 모양. 창의 `/connector-logos/` 아래 svg 하나다(바깥 주소를 받지 않는다) */
+export const validLogoPath = (path: string): boolean => /^\/connector-logos\/[a-z0-9-]+\.svg$/.test(path);
+
 export interface Connector
 {
     /** `conn_` 로 시작한다. 카탈로그는 `conn_<슬러그>` 로 늘 같다 */
@@ -59,6 +62,8 @@ export interface Connector
     readonly auth: ConnectorAuth;
     readonly category?: string;
     readonly docsUrl?: string;
+    /** 로고. 창의 정적 파일 경로(`/connector-logos/<이름>.svg`)이고 운영 카탈로그만 둔다. 없으면 화면은 이름의 첫 글자로 선다 */
+    readonly logo?: string;
     readonly status: ConnectorStatus;
     /** 도메인 소유를 확인한 때(제출의 조건) */
     readonly verifiedAt?: string;
