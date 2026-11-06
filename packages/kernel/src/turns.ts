@@ -199,7 +199,7 @@ const runTurn = (session: LiveSession, config: KernelConfig, sent: PreparedMessa
         const resume = sdkSessionOf(session);
         const apps = await listApps(config);
         const turnApps = await appTurn(apps, session.id, context, await withSessionCredentials(session.id, config));
-        const plugins = await skillPlugins(apps, config);
+        const { plugins } = await skillPlugins(apps, config);
 
         gate = instance === undefined ? undefined : wideningGate({ sessionId: session.id, instanceId: instance.record.id }, audience, config, layout === undefined ? undefined : { layout, cwd: context.cwd });
 
