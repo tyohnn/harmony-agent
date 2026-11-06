@@ -29,6 +29,7 @@ const Row = Schema.Struct({
     reason: Schema.optionalKey(Schema.String),
     manageable: Schema.Boolean,
     automatic: Schema.Boolean,
+    account: Schema.optionalKey(Schema.Struct({ id: Schema.String, label: Schema.String })),
 });
 
 const Listed = Schema.Struct({ holder: Schema.String, rows: Schema.Array(Row) });

@@ -4,6 +4,7 @@
  * ⚠ 지켜지지 않는 앱(`protected: false`)에는 아무것도 세우지 않는다. 연결할 것이 없다.
  * ⚠ 콜백의 결과는 주소의 `app-connect=<앱>:<결과>` 로 돌아온다. 그 앱의 것일 때만 읽는다.
  * ⚠ 그 연결을 맺고 끊을 수 없는 사람(`manageable: false`, 조직 전체 연결을 보는 구성원 등)에게는 상태만 보이고 단추를 세우지 않는다.
+ * ⚠ 앱이 `openai/profile` 도구를 두었으면 연결됨 옆에 그 계정의 이름을 한 줄로 세운다(「김하나 계정」). 계정이 여럿인 사람이 어느 계정인지 안다.
  */
 export type ConnectionState = "not-connected" | "connected" | "needs-reconnect";
 
@@ -14,6 +15,8 @@ export interface ConnectionInfo
     readonly reason?: string;
     /** 부른 사람이 이 연결을 맺고 끊을 수 있는가. 없으면 그럴 수 있다고 본다 */
     readonly manageable?: boolean;
+    /** 연결한 계정(앱의 `openai/profile` 도구가 알려 준 것). 연결됨일 때만 쓴다 */
+    readonly account?: { readonly label: string };
 }
 
 export interface ConnectionCopy
@@ -88,7 +91,7 @@ const copyOf = (info: ConnectionInfo, callback: string | undefined): ConnectionC
 {
     if (info.state === "connected")
     {
-        return { badge: CONNECTION_LABELS.connected, tone: "secondary", action: "disconnect", actionLabel: CONNECTION_LABELS.disconnect };
+        return { badge: CONNECTION_LABELS.connected, tone: "secondary", ...(info.account === undefined ? {} : { note: `${info.account.label} 계정` }), action: "disconnect", actionLabel: CONNECTION_LABELS.disconnect };
     }
 
     if (info.state === "needs-reconnect")

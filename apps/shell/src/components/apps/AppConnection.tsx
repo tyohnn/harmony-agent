@@ -26,6 +26,7 @@ const Info = Schema.Struct({
     protected: Schema.Boolean,
     reason: Schema.optionalKey(Schema.String),
     manageable: Schema.optionalKey(Schema.Boolean),
+    account: Schema.optionalKey(Schema.Struct({ id: Schema.String, label: Schema.String })),
 });
 
 const Started = Schema.Struct({ authorizationUrl: Schema.String });
