@@ -43,7 +43,7 @@ import { agentScopeFor } from "./agents";
 import { credentialFields, openSecrets, openVault, sealJson, storeTokens, TokenSecrets } from "./credentials";
 import { discover, probe, type DiscoveryFailure } from "./discovery";
 import { postForm, postJson } from "./http";
-import { appConnectMethods } from "../connectors";
+import { appConnectMethods } from "../connector-installs";
 import { preRegisteredClient } from "./pre-registered";
 
 /**

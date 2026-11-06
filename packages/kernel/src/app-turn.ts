@@ -1,5 +1,5 @@
 import type { McpHttpServerConfig } from "@anthropic-ai/claude-agent-sdk";
-import { appToolName, fileParamsOf, modelVisible, resultChallenge, securitySchemesOf, templateOf, toolAccess, widgetDescriptionOf, type AppManifest, type BearerChallenge, type ToolConnection, type WidgetTemplate } from "@os-playground/apps";
+import { appToolName, connectionNote, fileParamsOf, modelVisible, resultChallenge, securitySchemesOf, templateOf, toolAccess, widgetDescriptionOf, type AppManifest, type BearerChallenge, type ToolConnection, type WidgetTemplate } from "@os-playground/apps";
 import type { AppContext, Attachment, SessionEvent } from "@os-playground/session";
 
 import { settleChallenge, toolConnection } from "./app-auth/challenge";
@@ -18,8 +18,10 @@ import type { RunContext } from "./run";
  * 실물 차례 하나에서 앱이 하는 일. 앱의 MCP 서버를 SDK 에 넘기고, 앱의 도구가 화면 틀을 가진 채 답하면 `app.widget` 을 낸다.
  *
  * ⚠ **훅을 앱에 보내지 않는다.** 훅은 커널 안의 동기 제어와 녹취에만 쓴다. 앱은 웹훅과 읽기 API 로 장부의 대화를 읽는다.
- * ⚠ **앱 서버의 이름은 앱 번호다.** 클로드 코드는 그 도구를 `mcp__<번호>__<도구>` 로 부른다. 도구 검색 뒤로 미루지 않게
- *    `alwaysLoad` 를 켠다.
+ * ⚠ **앱 서버의 이름은 앱 번호다.** 클로드 코드는 그 도구를 `mcp__<번호>__<도구>` 로 부른다. 붙여 넣은 사설 앱 · 스토어의 앱은 도구 검색
+ *    뒤로 미루지 않게 `alwaysLoad` 를 켜고, **커넥터에서 온 앱은 미룬다**(2026-11-06). 같은 커넥터를 여러 계정으로 이으면 도구가 연결마다 한 벌씩
+ *    늘고, 미룬 서버는 차례 사이에 더해도 캐시한 앞머리를 흔들지 않는다(`docs/findings.md`). 같은 커넥터의 연결이 여럿이면 차례 앞에
+ *    연결 목록(`note`, `connectionNote`)을 붙여 모델이 서버 이름으로 연결을 고르게 한다.
  * ⚠ **묻지 않는 도구는 `readOnlyHint` 가 참인 것뿐이다.** 서버를 통째로 `allowedTools` 에 넣으면 지우는 도구까지 묻지 않고
  *    돈다. 나머지는 세션의 권한 방식과 정의의 도구 정책(늘 묻기 · 막기)을 그대로 따른다.
  * ⚠ MCP 요청의 머리에 이 세션을 읽는 열쇠를 싣는다(`grants.ts`). 모델이 도구 인자로 대화를 옮겨 주지 않아도 앱이 읽는다.
@@ -59,6 +61,8 @@ export interface AppTurn
     readonly prepareInput: (toolName: string, input: unknown) => Promise<PreparedInput | undefined>;
     /** 앱 도구가 답한 뒤 모델에 덧붙일 글. 없으면 `undefined` */
     readonly afterTool: (toolName: string) => Promise<string | undefined>;
+    /** 같은 커넥터의 연결이 여럿이면 모델 입력 앞에 붙일 연결 목록. 없으면 `undefined` */
+    readonly note?: string;
 }
 
 interface Template
@@ -320,7 +324,11 @@ export const appTurn = async (apps: ReadonlyArray<AppManifest>, sessionId: strin
         }
     };
     const descriptions = new Map<string, Promise<string | undefined>>();
-    const servers = Object.fromEntries(usable.map(({ app, token }): [string, McpHttpServerConfig] => [app.id, { type: "http", url: app.server.url, headers: { ...modelHeaders(app.id, sessionId, config.tenantId, token) }, alwaysLoad: true }]));
+    const installations = await config.store.listAppInstallations(config.tenantId);
+    const fromConnector = new Set(installations.filter((row) => row.source?.kind === "connector").map((row) => row.manifest.id));
+    const servers = Object.fromEntries(usable.map(({ app, token }): [string, McpHttpServerConfig] =>
+        [app.id, { type: "http", url: app.server.url, headers: { ...modelHeaders(app.id, sessionId, config.tenantId, token) }, alwaysLoad: !fromConnector.has(app.id) }]));
+    const note = connectionNote(installations, new Set(Object.keys(servers)));
 
     return {
         context: {
@@ -377,6 +385,7 @@ export const appTurn = async (apps: ReadonlyArray<AppManifest>, sessionId: strin
 
             return text === undefined ? undefined : `<widget-description app="${entry.appId}">\n${escapeFrame(text)}\n</widget-description>`;
         },
+        ...(note === undefined ? {} : { note }),
     };
 };
 

@@ -16,6 +16,6 @@ describe("스토어의 글", () =>
     {
         expect(issueText({ kind: "missing-title", tool: "add_card" })).toBe("add_card에 제목이 없어요.");
         expect(issueText({ kind: "missing-hint", tool: "add_card", hint: "openWorldHint" })).toBe("add_card에 openWorldHint 주석이 없어요.");
-        expect(issueText({ kind: "unreachable" })).toBe("서버에 닿지 않아요.");
+        expect(issueText({ kind: "unreachable" })).toBe("연결 주소에 닿지 않아요.");
     });
 });

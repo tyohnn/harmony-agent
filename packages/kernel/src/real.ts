@@ -67,7 +67,7 @@ export interface RealTurn
         /** 모델의 맥락에서 뺄 앱의 도구(`app-turn.ts` 의 `hiddenTools`) */
         readonly disallowedTools?: ReadonlyArray<string>;
         readonly context: ReadonlyArray<AppContext>;
-    } & Partial<Pick<AppTurn, "observe" | "prepareInput" | "afterTool" | "disallowedTools">>;
+    } & Partial<Pick<AppTurn, "observe" | "prepareInput" | "afterTool" | "disallowedTools" | "note">>;
     /** 설치한 앱의 스킬을 담은 플러그인 폴더(7c-2, `app-bundles.ts`). MCP 는 커널이 싣고 SDK 는 스킬만 읽는다 */
     readonly plugins?: ReadonlyArray<{ readonly type: "local"; readonly path: string; readonly skipMcpDiscovery: true }>;
     /** 채널 스레드의 세션이면 그 차례의 브리핑(`channel-briefing.ts`). 모델 입력 맨 앞에 붙는다 */
@@ -116,6 +116,14 @@ export const toolOptions = (turn: Pick<RealTurn, "definition" | "apps" | "system
 });
 
 /**
+ * 모델 입력의 글. 채널의 브리핑 → 같은 커넥터의 연결 목록(`app-turn.ts` 의 `note`) → 사람의 말 차례다.
+ *
+ * ⚠ 둘 다 사람의 말 쪽에 붙어 캐시한 앞머리(시스템 · 도구)를 흔들지 않는다. `user.said` 에는 적지 않아 재생이 같은 말로 녹취를 찾는다.
+ */
+export const modelText = (said: string, briefing: string | undefined, note: string | undefined): string =>
+    [briefing, note, said].filter((part): part is string => part !== undefined).join("\n\n");
+
+/**
  * 그림이 있으면 SDK 의 흐름 입력(메시지 하나)으로, 없으면 글 그대로 넘긴다.
  *
  * ⚠ 채널의 브리핑은 맨 앞에 붙인다. 사람의 말 · 발췌 · 첨부 · 앱의 문맥은 그 뒤에 그대로 선다.
@@ -123,7 +131,7 @@ export const toolOptions = (turn: Pick<RealTurn, "definition" | "apps" | "system
 const promptOf = (context: RunContext, turn: RealTurn): string | AsyncIterable<SDKUserMessage> =>
 {
     const said = withAppContext(composePrompt(context.prompt, turn.excerpts, turn.attachments), turn.apps?.context ?? []);
-    const text = turn.briefing === undefined ? said : `${turn.briefing}\n\n${said}`;
+    const text = modelText(said, turn.briefing, turn.apps?.note);
     const images = imageBlocks(context.cwd, turn.attachments);
 
     if (images.length === 0)
