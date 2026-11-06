@@ -165,7 +165,7 @@ export function ChannelScreen({ kind, id, starred, onStar, members, menu, intro,
                     value: "files",
                     label: "파일 및 링크",
                     icon: <Folder aria-hidden />,
-                    content: <div className="flex min-h-0 flex-1 flex-col p-4"><DriveBrowser space={space} {...(openPath === undefined ? {} : { openPath })} className="min-h-0 flex-1" /></div>,
+                    content: <DriveBrowser space={space} {...(openPath === undefined ? {} : { openPath })} className="min-h-0 flex-1" />,
                 },
             ]}
         />

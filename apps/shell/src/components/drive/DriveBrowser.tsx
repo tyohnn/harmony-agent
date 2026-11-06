@@ -23,6 +23,7 @@ import { buildTree } from "./tree";
  * ⚠ 새 파일과 올린 파일은 기준 판 0 으로 쓴다. 같은 경로에 이미 파일이 있으면 창구가 충돌로 답하고, 그때는 그 파일을 연다.
  * ⚠ 올린 파일은 공간의 맨 위에 그 파일의 이름으로 선다. 그림 · PDF 같은 글이 아닌 파일도 받고, 4MB 까지다.
  * ⚠ 읽지 못하는 공간은 창구가 없는 것으로 답한다(404). 그 공간이 있는지는 알리지 않는다.
+ * ⚠ 칸은 테두리 · 둥근 모서리 없이 놓인 자리(드라이브 화면의 본문 · 채널의 「파일 및 링크」 탭)를 그대로 채운다. 위쪽 경계는 놓는 쪽이 정한다.
  * ⚠ 이 공간이 공유받은 파일은 파일 나무 밑의 「공유받은 파일」에 어느 공간에서 왔는지와 함께 따로 선다. 경로가 이 공간의 파일과 겹쳐도 두 줄이 따로 서고,
  *    공유받은 파일은 주인 공간의 주소로 연다. 그래서 연 파일은 경로만이 아니라 공간과 경로로 기억한다.
  */
@@ -135,7 +136,7 @@ export function DriveBrowser({ space: given, openPath, className }: {
     );
 
     return (
-        <div data-slot="drive" className={cn("grid min-h-96 grid-cols-[minmax(12rem,16rem)_1fr] overflow-hidden rounded-lg border border-border", className)}>
+        <div data-slot="drive" className={cn("grid min-h-96 grid-cols-[minmax(12rem,16rem)_1fr] overflow-hidden", className)}>
             <nav aria-label="파일" className="flex min-h-0 flex-col gap-1 overflow-y-auto border-r border-border p-2 text-[length:var(--ui-text-sm)]">
                 <div className="flex items-center justify-between pl-1.5">
                     <span className="font-medium text-muted-foreground">파일</span>

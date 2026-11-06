@@ -194,7 +194,11 @@ export function FileView({ space, path, shared, onSaved }: { readonly space: Spa
     );
 }
 
-/** 파일의 내용 자리. 글은 그대로, 그림은 바이트 창구의 주소로, 그 밖의 파일은 형식과 크기만 보인다 */
+/**
+ * 파일의 내용 자리. 글은 그대로, 그림은 바이트 창구의 주소로, 그 밖의 파일은 형식과 크기만 보인다.
+ *
+ * ⚠ 내용 칸에 상자를 한 겹 더 두지 않는다. 글과 그림은 칸에 바로 선다.
+ */
 function FileBody({ space, path, file, deleted, loading }: {
     readonly space: SpaceScope;
     readonly path: string;
@@ -203,33 +207,33 @@ function FileBody({ space, path, file, deleted, loading }: {
     readonly loading: boolean;
 })
 {
-    const box = "min-h-32 overflow-auto rounded-md bg-muted/40 p-3 text-[length:var(--ui-text-sm)]";
+    const note = "text-[length:var(--ui-text-sm)] text-muted-foreground";
 
     if (deleted)
     {
-        return <p aria-label="파일 내용" className={`${box} text-muted-foreground`}>이 판에서 파일을 지웠어요.</p>;
+        return <p aria-label="파일 내용" className={note}>이 판에서 파일을 지웠어요.</p>;
     }
 
     if (loading || file === undefined)
     {
-        return loading ? <div aria-label="파일 내용" className={box} /> : <p aria-label="파일 내용" className={`${box} text-muted-foreground`}>이 판을 읽지 못했어요.</p>;
+        return loading ? <div aria-label="파일 내용" className="min-h-32" /> : <p aria-label="파일 내용" className={note}>이 판을 읽지 못했어요.</p>;
     }
 
     if (file.content !== null)
     {
-        return <pre aria-label="파일 내용" className={`${box} whitespace-pre-wrap font-mono`}>{file.content}</pre>;
+        return <pre aria-label="파일 내용" className="min-h-32 overflow-x-auto font-mono text-[length:var(--ui-text-sm)] whitespace-pre-wrap">{file.content}</pre>;
     }
 
     if (inlineSafe(file.mediaType))
     {
         return (
-            <div aria-label="파일 내용" className={`${box} flex justify-center`}>
+            <div aria-label="파일 내용" className="flex justify-center">
                 <img src={paths.driveRawApi(space, path, file.version)} alt={path} className="max-h-[32rem] max-w-full object-contain" />
             </div>
         );
     }
 
-    return <p aria-label="파일 내용" className={`${box} text-muted-foreground`}>미리 볼 수 없는 파일이에요 · {file.mediaType} · {sizeLabel(file.size)}</p>;
+    return <p aria-label="파일 내용" className={note}>미리 볼 수 없는 파일이에요 · {file.mediaType} · {sizeLabel(file.size)}</p>;
 }
 
 const sizeLabel = (size: number): string =>
