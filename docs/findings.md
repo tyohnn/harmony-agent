@@ -964,3 +964,8 @@ Console 열쇠(`CLAUDE_API_KEY`)로 뜬 아홉 녹취와, 그것으로 도는 e2
 | 클로드 코드의 예약(`CronCreate`)은 세션 안의 것이라 세션이 끝나면 사라지고 7일 뒤 끝나며, `CLAUDE_CODE_DISABLE_CRON` 으로 끈다. `ScheduleWakeup` 은 `/loop` 의 몸통이다 | Claude Code 공식 문서(2026-11-06 에 읽음) |
 | `AskUserQuestion` 은 `canUseTool` 로 오고, 허락할 때 `updatedInput.answers`(물음의 글 → 고른 보기의 이름, 여럿이면 쉼표)를 실으면 모델이 그 답을 읽는다 | SDK 문서와 타입. 실물 녹취로는 보지 못했다. 질문 카드의 e2e 는 다음 실물 녹취와 함께 둔다 |
 | 모델이 `wake.schedule` · `plan.update` 를 내장 도구 대신 고르는지 | 추측. 도구 설명과 채널 브리핑의 한 줄만 적었다 |
+
+### 세션 예약의 Vercel Schedules 길(2026-11-06)
+
+- 근거(문서 · SDK 타입): 동적 예약은 큐 토픽만 겨누고, 지터 1~15분, 중복 전달이 있을 수 있다. `@vercel/queue` 소비자는 `vercel.json` 의 `experimentalTriggers` 로 푸시된다.
+- 추측: 실제 배포에서 `KERNEL_WAKE_CLOCK=vercel` 로 켰을 때 Next 라우트가 트리거로 불리는지는 확인하지 못했다. 켜기 전까지는 `tick` 이 기본이다.

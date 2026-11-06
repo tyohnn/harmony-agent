@@ -78,7 +78,8 @@ export const planWake = (request: { readonly delayMinutes?: number; readonly cro
             return { ok: false, reason: "too_late" };
         }
 
-        return { ok: true, at: new Date(now.getTime() + Math.round(request.delayMinutes) * MINUTE_MS).toISOString() };
+        // ⚠ 분의 경계로 올린다. 바깥 시계(Vercel Schedules)는 분 단위로 깨우므로 초가 남으면 그 분에 깨어도 아직 때가 아니다
+        return { ok: true, at: new Date(Math.ceil((now.getTime() + Math.round(request.delayMinutes) * MINUTE_MS) / MINUTE_MS) * MINUTE_MS).toISOString() };
     }
 
     const schedule: Schedule = { expression: (request.cron ?? "").trim(), timezone: request.timezone?.trim() || "UTC" };

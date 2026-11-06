@@ -2,13 +2,14 @@ import { Schema } from "effect";
 
 import { planWake, SESSION_WAKE_LIMIT, WAKE_PROMPT_LIMIT, type SessionWake, type WakePlan } from "@os-playground/agents";
 
+import { wakeClock } from "../wake-clock";
 import { fail, ok } from "./channel";
 import { defineTool, type SystemTool } from "./registry";
 
 /**
  * 이 세션을 이어가기로 깨우는 예약의 시스템 도구(2026-11-06, 사람의 결정). 클로드 코드의 `ScheduleWakeup` · `CronCreate` · `CronList` · `CronDelete`
  * 를 끈 자리다. 그 넷은 도는 클로드 코드 프로세스 안의 예약이라 차례가 끝나면 사라진다. 이 도구는 장부(`session_wake`)에 적고, 시계가 때가 되면 이
- * 세션에 그 말을 보낸다(`../session-wakes.ts`).
+ * 세션에 그 말을 보낸다(`../session-wakes.ts`). 바깥 시계(Vercel Schedules)를 쓰면 예약마다 그 시계에도 건다(`../wake-clock.ts`).
  *
  * ⚠ **이 세션만 깨운다.** 배포의 일정(새 세션을 연다)과 다르다. 부른 세션의 예약만 보고 거둔다.
  * ⚠ 한 번(`delay_minutes`, 1분 ~ 7일)이나 되풀이(`cron`, 다섯 칸 · 시간대) 가운데 하나다. 되풀이는 7일 뒤에 저절로 끝난다.
@@ -75,7 +76,15 @@ export const wakeSchedule = defineTool({
             createdAt: now.toISOString(),
         });
 
-        return wake === undefined ? fail("이 세션을 장부에서 찾지 못해 예약하지 못했어요.") : ok({ wake: wakeLine(wake) });
+        if (wake === undefined)
+        {
+            return fail("이 세션을 장부에서 찾지 못해 예약하지 못했어요.");
+        }
+
+        // ⚠ 바깥 시계에 걸지 못해도 예약은 남긴다. 시계 한 번의 안전망이 늦게라도 깨운다(`../wake-clock.ts`)
+        await wakeClock().arm(wake).catch((error: unknown) => console.error(`[kernel] 예약을 바깥 시계에 걸지 못했어요(${wake.id})`, error instanceof Error ? error.message : error));
+
+        return ok({ wake: wakeLine(wake) });
     },
 });
 
@@ -103,7 +112,15 @@ export const wakeCancel = defineTool({
     {
         const cancelled = await config.store.cancelSessionWake(config.tenantId, caller.sessionId, input.id, new Date().toISOString());
 
-        return cancelled === undefined ? fail("이 세션의 기다리는 예약 가운데 그 번호가 없어요. wake_list 로 번호를 확인해 주세요.") : ok({ cancelled: cancelled.id });
+        if (cancelled === undefined)
+        {
+            return fail("이 세션의 기다리는 예약 가운데 그 번호가 없어요. wake_list 로 번호를 확인해 주세요.");
+        }
+
+        // ⚠ 바깥 시계에서 거두지 못해도 장부가 거둔 예약이라 깨어나도 보내지 않는다
+        await wakeClock().disarm(cancelled).catch((error: unknown) => console.error(`[kernel] 예약을 바깥 시계에서 거두지 못했어요(${cancelled.id})`, error instanceof Error ? error.message : error));
+
+        return ok({ cancelled: cancelled.id });
     },
 });
 
