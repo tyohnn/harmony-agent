@@ -68,7 +68,7 @@ export type { Introduced, IntroductionLine } from "./introductions";
 export { driveDownload, driveFileHistory, listSpace, readDriveBytes, readDriveFile, spaceName, writeDriveFile } from "./drive";
 export type { DriveDownload, DriveRead, DriveVersion, SharedMark, SpaceEntry } from "./drive";
 export { driveShares, shareDriveFile, unshareDriveFile } from "./drive-shares";
-export type { ShareLine, ShareOutcome, ShareView, UnshareOutcome } from "./drive-shares";
+export type { ShareLine, ShareOutcome, ShareTarget, ShareView, UnshareOutcome } from "./drive-shares";
 export { moveDriveBytes } from "./drive-bytes";
 export type { DriveCaller, DriveChange, DriveEntry, DriveWrite, SpaceScope } from "./drive";
 export { appResource, appToolList, appTools, callAppTool, getApp, importLegacyApps, installApp, legacyAppsFile, listApps, uninstallApp } from "./apps";

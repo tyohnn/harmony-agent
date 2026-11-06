@@ -2,10 +2,10 @@ import { randomUUID } from "node:crypto";
 
 import {
     canManageShares,
-    canRead,
     canReadFile,
     readableSpaces,
     sameScope,
+    sharesFor,
     shareVerdict,
     type Actor,
     type FileShare,
@@ -38,21 +38,27 @@ export type UnshareOutcome =
     | { readonly kind: "missing" }
     | { readonly kind: "denied"; readonly reason: "agent" | "not-writer" };
 
-/** 공유 목록의 한 줄. 공유받은 공간과 그 이름, 권한, 공유한 사람, 바꾼 때다 */
-export interface ShareLine
-{
-    readonly target: SpaceScope;
-    readonly name: string;
+/**
+ * 공유 목록의 한 줄. 공유의 번호, 권한, 공유한 사람, 바꾼 때와, 보는 사람이 볼 수 있는 대상 공간이면 그 공간과 이름이다. 볼 수 없는 대상 공간이면
+ * (`visible: false`) 공간도 이름도 싣지 않고, 거둘 때는 공유의 번호로 가리킨다.
+ */
+export type ShareLine = {
+    readonly id: string;
     readonly access: ShareAccess;
     readonly sharedBy: string;
     readonly updatedAt: string;
-}
+} & ({ readonly visible: true; readonly target: SpaceScope; readonly name: string } | { readonly visible: false });
+
+/** 거둘 공유. 공유받은 공간으로 가리키거나, 볼 수 없는 대상 공간이면 공유 목록의 번호로 가리킨다 */
+export type ShareTarget = SpaceScope | { readonly share: string };
 
 /**
  * 파일 하나의 공유 화면. 공유할 수 있는지, 지금 공유, 고를 수 있는 공간이다.
  *
- * ⚠ 지금 공유는 주인 공간을 읽는 사람에게만 싣고, 그 사람이 볼 수 있는 공간만 싣는다. 비공개 프로젝트에 공유했다는 것도 그 프로젝트를 보지 못하는
- *    사람에게는 알리지 않는다. 공유받은 공간에서 그 파일을 보는 사람은 다른 공간에 무엇이 걸려 있는지 보지 않는다.
+ * ⚠ **공유의 관리는 파일을 가진 쪽을 기준으로 한다(2026-11-06, 사람의 결정, 도메인의 `sharesFor`).** 그 파일을 관리할 수 있는 사람(주인 공간에 쓸 수
+ *    있는 사람)에게는 공유를 모두 싣는다. 공유한 사람이 나중에 대상 공간을 볼 수 없게 되어도 거둘 수 있게 하려는 것이다. 그 사람이 볼 수 없는 대상
+ *    공간은 이름도 공간도 싣지 않고(`visible: false`) 권한과 공유의 번호만 싣는다. 주인 공간을 읽기만 하는 사람에게는 볼 수 있는 공간의 공유만 싣고,
+ *    공유받은 공간에서 그 파일을 보는 사람은 다른 공간에 무엇이 걸려 있는지 보지 않는다.
  */
 export interface ShareView
 {
@@ -116,8 +122,8 @@ export const shareDriveFile = async (owner: SpaceScope, path: string, target: Sp
     return share === undefined ? { kind: "missing" } : { kind: "shared", share };
 };
 
-/** 그 공간에 건 공유를 거둔다 */
-export const unshareDriveFile = async (owner: SpaceScope, path: string, target: SpaceScope, by: DriveCaller, config: KernelConfig): Promise<UnshareOutcome> =>
+/** 그 공간에 건 공유를 거둔다. 그 파일을 관리할 수 있으면 자기가 볼 수 없는 대상 공간의 공유도 공유의 번호로 거둔다 */
+export const unshareDriveFile = async (owner: SpaceScope, path: string, target: ShareTarget, by: DriveCaller, config: KernelConfig): Promise<UnshareOutcome> =>
 {
     const actor = personOf(by);
 
@@ -138,7 +144,7 @@ export const unshareDriveFile = async (owner: SpaceScope, path: string, target: 
         return { kind: "denied", reason: "not-writer" };
     }
 
-    const found = file.shares.find((share) => sameScope(share.target, target));
+    const found = file.shares.find((share) => ("share" in target ? share.id === target.share : sameScope(share.target, target)));
 
     return found !== undefined && await config.store.unshareDriveFile(config.tenantId, file.fileId, found.targetSpaceId) ? { kind: "removed" } : { kind: "missing" };
 };
@@ -154,18 +160,16 @@ export const driveShares = async (owner: SpaceScope, path: string, by: DriveCall
         return undefined;
     }
 
-    if (!canRead(roster, actor, owner))
-    {
-        return { canShare: false, shares: [], targets: [] };
-    }
-
     const canShare = canManageShares(roster, actor, owner);
 
     return {
         canShare,
-        shares: file.shares
-            .filter((share) => canRead(roster, actor, share.target))
-            .map((share) => ({ target: share.target, name: spaceName(roster, share.target), access: share.access, sharedBy: share.sharedBy, updatedAt: share.updatedAt })),
+        shares: sharesFor(roster, actor, owner, file.shares).map(({ share, visible }): ShareLine =>
+        {
+            const line = { id: share.id, access: share.access, sharedBy: share.sharedBy, updatedAt: share.updatedAt };
+
+            return visible ? { ...line, visible: true, target: share.target, name: spaceName(roster, share.target) } : { ...line, visible: false };
+        }),
         targets: canShare
             ? readableSpaces(roster, actor).filter(({ scope }) => !sameScope(scope, owner)).map(({ scope }) => ({ scope, name: spaceName(roster, scope) }))
             : [],

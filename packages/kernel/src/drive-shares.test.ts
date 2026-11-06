@@ -6,7 +6,7 @@ import { ensureTenant, localConfig } from "./config";
 import { driveFileHistory, listSpace, readDriveFile, writeDriveFile, type DriveCaller } from "./drive";
 import { driveShares, shareDriveFile, unshareDriveFile } from "./drive-shares";
 import { openProject } from "./projects";
-import { addTeamMember, createTeam } from "./teams";
+import { addTeamMember, createTeam, removeTeamMember } from "./teams";
 import { hireInLedger, sessionInLedger } from "./testing/fixtures";
 
 /**
@@ -83,7 +83,7 @@ describe("드라이브 파일의 공유", () =>
         expect(current?.writable).toBe(true);
         expect(await writeDriveFile(spaces.design, { path: DRAFT, content: "기획팀이 고친 시안", baseVersion: current?.version ?? 0 }, minji, config)).toMatchObject({ kind: "written", version: { version: (current?.version ?? 0) + 1, author: { type: "user_actor", userId: people.minji } } });
         expect(await readDriveFile(spaces.design, DRAFT, seojun, config)).toMatchObject({ content: "기획팀이 고친 시안" });
-        expect((await driveShares(spaces.design, DRAFT, seojun, config))?.shares.map((share) => [share.name, share.access])).toEqual([["캠페인", "edit"]]);
+        expect((await driveShares(spaces.design, DRAFT, seojun, config))?.shares.map((share) => [share.visible ? share.name : "", share.access])).toEqual([["캠페인", "edit"]]);
         expect(await writeDriveFile(spaces.design, { path: DRAFT, content: null }, minji, config)).toEqual({ kind: "denied" });
         expect(await writeDriveFile(spaces.design, { path: "기획팀의 새 파일.md", content: "끼워 넣기" }, minji, config)).toBeUndefined();
     });
@@ -122,5 +122,41 @@ describe("드라이브 파일의 공유", () =>
         expect((await listSpace(spaces.campaign, minji, config))?.some((entry) => entry.path === DRAFT)).toBe(false);
         expect(await readDriveFile(spaces.design, DRAFT, minji, config)).toBeUndefined();
         expect(await unshareDriveFile(spaces.design, DRAFT, spaces.campaign, seojun, config)).toEqual({ kind: "missing" });
+    });
+});
+
+describe("공유의 관리는 파일을 가진 쪽을 기준으로 한다(2026-11-06)", () =>
+{
+    /** 서준이 팀원이던 비공개 영업팀에 D 를 공유한 뒤 영업팀에서 빠진다. 영업팀의 이름이 새는지 보려고 이름을 따로 둔다 */
+    const SALES = "영업 비밀 작전";
+    const sales: { scope: SpaceScope } = { scope: { kind: "org" } };
+
+    beforeAll(async () =>
+    {
+        const team = (await createTeam(SALES, config, new Date(), { visibility: "private" }))?.id ?? "";
+
+        sales.scope = { kind: "team", teamId: team };
+        await addTeamMember(team, { type: "user", userId: people.seojun }, config);
+        await shareDriveFile(spaces.design, DRAFT, sales.scope, "view", seojun, config);
+        await removeTeamMember(team, { type: "user", userId: people.seojun }, config);
+    });
+
+    it("볼 수 없는 대상 공간의 이름은 목록에 서지 않는다. 그 줄은 권한과 공유의 번호만 싣고, 새로 공유할 수 있는 공간에도 서지 않는다", async () =>
+    {
+        const view = await driveShares(spaces.design, DRAFT, seojun, config);
+        const hidden = view?.shares.find((share) => !share.visible);
+
+        expect(hidden).toEqual({ id: expect.any(String), visible: false, access: "view", sharedBy: people.seojun, updatedAt: expect.any(String) });
+        expect(JSON.stringify(view)).not.toContain(SALES);
+        expect(JSON.stringify(view)).not.toContain(sales.scope.kind === "team" ? sales.scope.teamId : "");
+    });
+
+    it("파일을 관리하는 사람은 자기가 볼 수 없게 된 대상 공간의 공유도 목록에서 보고 거둔다", async () =>
+    {
+        const hidden = (await driveShares(spaces.design, DRAFT, seojun, config))?.shares.find((share) => !share.visible);
+
+        expect(await unshareDriveFile(spaces.design, DRAFT, { share: "없는 공유" }, seojun, config)).toEqual({ kind: "missing" });
+        expect(await unshareDriveFile(spaces.design, DRAFT, { share: hidden?.id ?? "" }, seojun, config)).toEqual({ kind: "removed" });
+        expect((await driveShares(spaces.design, DRAFT, seojun, config))?.shares.some((share) => !share.visible)).toBe(false);
     });
 });
