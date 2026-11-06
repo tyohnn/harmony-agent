@@ -959,7 +959,7 @@ Console 열쇠(`CLAUDE_API_KEY`)로 뜬 아홉 녹취와, 그것으로 도는 e2
 
 | 본 것 | 근거 |
 |---|---|
-| SDK 0.3.318 · CLI 2.1.318 의 `init` 에 `Glob` · `Grep` 이 없다 | 녹취(`20261105-101942` 외 `init` 의 `tools`) |
+| SDK 0.3.318 · CLI 2.1.318 의 `init` 에 `Glob` · `Grep` 이 없다 | 녹취(`recordings/` 의 23개 모두, `init` 의 `tools` 를 grep 으로 셌다) |
 | 같은 `init` 에 `TaskCreate` · `TaskGet` · `TaskList` · `TaskUpdate` 도 없다. `allowedTools` 에 넣으면 켜진다고 본다 | 녹취로는 없음을 보았고, 켜지는지는 문서와 추측이다. SDK 에 `CLAUDE_CODE_ENABLE_TASKS` 가 있어 그 변수가 필요할 수도 있다. 다음 실물에서 `init` 을 본다 |
 | 클로드 코드의 예약(`CronCreate`)은 세션 안의 것이라 세션이 끝나면 사라지고 7일 뒤 끝나며, `CLAUDE_CODE_DISABLE_CRON` 으로 끈다. `ScheduleWakeup` 은 `/loop` 의 몸통이다 | Claude Code 공식 문서(2026-11-06 에 읽음) |
 | `AskUserQuestion` 은 `canUseTool` 로 오고, 허락할 때 `updatedInput.answers`(물음의 글 → 고른 보기의 이름, 여럿이면 쉼표)를 실으면 모델이 그 답을 읽는다 | SDK 문서와 타입. 실물 녹취로는 보지 못했다. 질문 카드의 e2e 는 다음 실물 녹취와 함께 둔다 |
