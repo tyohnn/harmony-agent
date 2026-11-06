@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 
+import type { CredentialHolder } from "@os-playground/apps";
 import { memoryStore, systemPrincipal, type AppCredentialAccess, type Member, type Principal, type Store, type SystemPath, type Tenant, type TenantRow } from "@os-playground/agents";
 
 /**
@@ -49,6 +50,11 @@ export interface KernelConfig extends KernelEnv
      * 모두 쓴다(앱 목록의 연결 상태 · 연결하기)
      */
     readonly appCredentials?: AppCredentialAccess;
+    /**
+     * 이 부름이 실을 자격 증명의 주인. 세션 · 배포에 묶인 부름은 그 대화의 청중이 정하고(`session-spec.ts`), 없으면 부른 사람의 줄(사람 없이
+     * 도는 길은 조직 공개 줄)이다. 주인의 줄이 없으면 조직 공개 줄로 간다(`holderChain`)
+     */
+    readonly credentialHolder?: CredentialHolder;
 }
 
 const GATEWAY_URL = "https://ai-gateway.vercel.sh/claude-code";

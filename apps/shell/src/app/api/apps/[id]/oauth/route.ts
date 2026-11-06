@@ -1,7 +1,8 @@
 import { connection } from "next/server";
 import { Option, Schema } from "effect";
 
-import { appConnection, disconnectApp, getApp, startAppConnect, type ConnectFailure } from "@os-playground/kernel";
+import { ORG_HOLDER, personHolder } from "@os-playground/apps";
+import { appConnection, disconnectApp, getApp, startAppConnect, type ConnectFailure, type KernelConfig } from "@os-playground/kernel";
 
 import { asPerson } from "../../../_lib/kernel";
 
@@ -10,6 +11,8 @@ import { asPerson } from "../../../_lib/kernel";
  *
  * ⚠ 답에는 토큰도 봉인한 글도 싣지 않는다. 상태 · 다시 연결해야 하는 까닭 · 받은 범위 · 끝나는 때뿐이다.
  * ⚠ 연결하기의 `returnTo` 는 이 창 안의 경로만 받는다. 커널이 다른 값을 `/apps` 로 바꾼다(열린 넘겨주기를 막는다).
+ * ⚠ **연결은 주인(`holder`) 하나의 줄이다.** `me` 는 부른 사람의 줄(앱 › 내 연결), `org` 는 조직 공개 줄(설치한 앱의 카드), `team:<번호>` ·
+ *    `project:<번호>` 는 비공개 채널의 줄이다. 비우면 조직 공개 줄이다. 누가 어느 줄을 맺고 끊는지는 커널이 판정한다(403).
  */
 type Params = { params: Promise<{ id: string }> };
 
@@ -20,6 +23,7 @@ const UNSAFE = "앱의 로그인이 안전하지 않아 연결을 멈췄어요. 
 
 const REASON: Readonly<Record<ConnectFailure, string>> = {
     "missing-app": "설치한 앱이 아니에요.",
+    forbidden: "이 연결은 맺을 수 없어요.",
     vault: "연결 정보를 저장할 수 없어요. 관리자에게 알려 주세요.",
     unprotected: "이 앱은 연결하지 않아도 써요.",
     unreachable: "앱에 닿지 않아요. 잠시 뒤 다시 해 주세요.",
@@ -35,31 +39,43 @@ const REASON: Readonly<Record<ConnectFailure, string>> = {
     registration: "앱이 이 창의 연결을 받지 않았어요. 앱을 만든 곳에 알려 주세요.",
 };
 
-const STATUS: Readonly<Partial<Record<ConnectFailure, number>>> = { "missing-app": 404, vault: 503, unprotected: 409, unreachable: 502 };
+const STATUS: Readonly<Partial<Record<ConnectFailure, number>>> = { "missing-app": 404, forbidden: 403, vault: 503, unprotected: 409, unreachable: 502 };
 
-const Body = Schema.Struct({ returnTo: Schema.optionalKey(Schema.String) });
+const Body = Schema.Struct({ returnTo: Schema.optionalKey(Schema.String), holder: Schema.optionalKey(Schema.String) });
 
-export const GET = asPerson(async (_request, { params }: Params, kernel): Promise<Response> =>
+/** 주는 주인을 장부의 열쇠로. `me` 는 부른 사람의 줄이고, 비우면 조직 공개 줄이다 */
+const holderOf = (given: string | null | undefined, kernel: KernelConfig): string =>
+{
+    if (given === "me")
+    {
+        return kernel.principal.kind === "person" ? personHolder(kernel.principal.userId) : "";
+    }
+
+    return given === null || given === undefined || given === "" ? ORG_HOLDER : given;
+};
+
+export const GET = asPerson(async (request, { params }: Params, kernel): Promise<Response> =>
 {
     await connection();
 
     const app = await getApp((await params).id, kernel);
 
-    return app === undefined ? missing() : Response.json(await appConnection(app, kernel));
+    return app === undefined ? missing() : Response.json(await appConnection(app, holderOf(new URL(request.url).searchParams.get("holder"), kernel), kernel));
 });
 
 export const POST = asPerson(async (request, { params }: Params, kernel): Promise<Response> =>
 {
     const { id } = await params;
     const body = Schema.decodeUnknownOption(Body)(await request.json().catch(() => ({})));
-    const started = await startAppConnect(id, Option.isSome(body) && body.value.returnTo !== undefined ? { returnTo: body.value.returnTo } : {}, kernel);
+    const given = Option.isSome(body) ? body.value : {};
+    const started = await startAppConnect(id, { holder: holderOf(given.holder, kernel), ...(given.returnTo === undefined ? {} : { returnTo: given.returnTo }) }, kernel);
 
     return started.ok
         ? Response.json({ authorizationUrl: started.authorizationUrl })
         : Response.json({ error: REASON[started.reason] }, { status: STATUS[started.reason] ?? 502 });
 });
 
-export const DELETE = asPerson(async (_request, { params }: Params, kernel): Promise<Response> =>
+export const DELETE = asPerson(async (request, { params }: Params, kernel): Promise<Response> =>
 {
     const { id } = await params;
 
@@ -68,7 +84,7 @@ export const DELETE = asPerson(async (_request, { params }: Params, kernel): Pro
         return missing();
     }
 
-    await disconnectApp(id, kernel);
+    const result = await disconnectApp(id, holderOf(new URL(request.url).searchParams.get("holder"), kernel), kernel);
 
-    return new Response(null, { status: 204 });
+    return result === "forbidden" ? Response.json({ error: REASON.forbidden }, { status: 403 }) : new Response(null, { status: 204 });
 });

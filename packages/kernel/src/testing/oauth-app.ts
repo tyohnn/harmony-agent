@@ -35,6 +35,8 @@ export interface OAuthAppOptions
     rotate: boolean;
     /** 미리 등록해 둔 클라이언트(번호와 콜백) */
     preRegistered?: { readonly clientId: string; readonly redirectUris: ReadonlyArray<string> };
+    /** OpenID Connect 를 받는다. `openid` 를 알리고, 청하면 ID 토큰(서명 없음)에 지금 로그인한 사람(`signIn`)의 `sub` 를 싣는다 */
+    openid: boolean;
 }
 
 export interface OAuthAppRecords
@@ -59,6 +61,10 @@ export interface OAuthApp
     readonly revokeAll: () => void;
     /** 내준 접근 토큰을 모두 끝낸다(갱신 토큰은 둔다) */
     readonly expireAll: () => void;
+    /** 다음 동의 화면에 로그인한 사람. ID 토큰의 `sub` 가 된다 */
+    readonly signIn: (subject: string) => void;
+    /** 접근 토큰마다 동의한 사람 */
+    readonly subjectOf: (accessToken: string) => string | undefined;
     readonly close: () => Promise<void>;
 }
 
@@ -67,6 +73,7 @@ interface Grant
     readonly clientId: string;
     readonly scope: string;
     readonly resource: string;
+    readonly subject: string;
 }
 
 const textOf = async (request: IncomingMessage): Promise<string> =>
@@ -95,13 +102,17 @@ const TOOLS = [
 
 export const startOAuthApp = async (overrides: Partial<OAuthAppOptions> = {}): Promise<OAuthApp> =>
 {
-    const options: OAuthAppOptions = { era: "legacy", tokenTtlSec: 3600, iss: "include", issSupported: true, cimd: false, registration: true, revocation: true, rotate: true, ...overrides };
+    const options: OAuthAppOptions = { era: "legacy", tokenTtlSec: 3600, iss: "include", issSupported: true, cimd: false, registration: true, revocation: true, rotate: true, openid: false, ...overrides };
     const records: OAuthAppRecords = { authorize: [], token: [], register: [], revoke: [], mcp: [], calls: [] };
     const clients = new Map<string, { readonly redirectUris: ReadonlyArray<string> }>(options.preRegistered === undefined ? [] : [[options.preRegistered.clientId, { redirectUris: options.preRegistered.redirectUris }]]);
     const codes = new Map<string, Grant & { readonly redirectUri: string; readonly challenge: string }>();
     const access = new Map<string, Grant & { readonly expiresAt: number }>();
     const refresh = new Map<string, Grant>();
     let base = "";
+    let signedIn = "user-1";
+
+    const idToken = (grant: Grant): string =>
+        ["eyJhbGciOiJub25lIn0", Buffer.from(JSON.stringify({ iss: `${base}/as`, sub: grant.subject, aud: grant.clientId, exp: Math.floor(Date.now() / 1000) + 300 })).toString("base64url"), ""].join(".");
 
     const issue = (grant: Grant): Record<string, unknown> =>
     {
@@ -111,7 +122,9 @@ export const startOAuthApp = async (overrides: Partial<OAuthAppOptions> = {}): P
         access.set(accessToken, { ...grant, expiresAt: Date.now() + options.tokenTtlSec * 1000 });
         refresh.set(refreshToken, grant);
 
-        return { access_token: accessToken, token_type: "Bearer", expires_in: options.tokenTtlSec, refresh_token: refreshToken, scope: grant.scope };
+        const openid = options.openid && grant.scope.split(" ").includes("openid") ? { id_token: idToken(grant) } : {};
+
+        return { access_token: accessToken, token_type: "Bearer", expires_in: options.tokenTtlSec, refresh_token: refreshToken, scope: grant.scope, ...openid };
     };
 
     const tool = async (name: string): Promise<{ content: Array<{ type: "text"; text: string }> }> =>
@@ -220,7 +233,7 @@ export const startOAuthApp = async (overrides: Partial<OAuthAppOptions> = {}): P
         const code = `code_${randomBytes(12).toString("hex")}`;
         const target = new URL(redirectUri);
 
-        codes.set(code, { clientId, redirectUri, challenge: query.get("code_challenge") ?? "", resource: query.get("resource") ?? "", scope: options.grantScope ?? query.get("scope") ?? "" });
+        codes.set(code, { clientId, redirectUri, challenge: query.get("code_challenge") ?? "", resource: query.get("resource") ?? "", scope: options.grantScope ?? query.get("scope") ?? "", subject: signedIn });
         target.searchParams.set("code", code);
         target.searchParams.set("state", query.get("state") ?? "");
 
@@ -311,7 +324,7 @@ export const startOAuthApp = async (overrides: Partial<OAuthAppOptions> = {}): P
                         token_endpoint: `${base}/as/token`,
                         ...(options.registration ? { registration_endpoint: `${base}/as/register` } : {}),
                         ...(options.revocation ? { revocation_endpoint: `${base}/as/revoke` } : {}),
-                        scopes_supported: ["cards.read", "cards.write", "offline_access"],
+                        scopes_supported: ["cards.read", "cards.write", "offline_access", ...(options.openid ? ["openid"] : [])],
                         code_challenge_methods_supported: ["S256"],
                         token_endpoint_auth_methods_supported: ["none"],
                         client_id_metadata_document_supported: options.cimd,
@@ -371,6 +384,11 @@ export const startOAuthApp = async (overrides: Partial<OAuthAppOptions> = {}): P
             access.clear();
             refresh.clear();
         },
+        signIn: (subject) =>
+        {
+            signedIn = subject;
+        },
+        subjectOf: (accessToken) => access.get(accessToken)?.subject,
         expireAll: () =>
         {
             for (const [token, grant] of access)

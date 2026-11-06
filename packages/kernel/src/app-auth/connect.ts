@@ -6,6 +6,8 @@ import {
     clientMetadataDocument,
     codeExchangeBody,
     connectionView,
+    holderPerson,
+    idTokenSubject,
     readCallback,
     readRegistration,
     readTokens,
@@ -14,15 +16,20 @@ import {
     resourceCovers,
     scopeUnion,
     sealContext,
+    validHolder,
+    withOpenId,
     type AppCredential,
     type AppManifest,
     type CallbackFailure,
     type CallbackParams,
     type ConnectionView,
+    type CredentialHolder,
     type RegisteredClient,
 } from "@os-playground/apps";
+import { canConnectHolder } from "@os-playground/agents";
 import { Option, Schema } from "effect";
 
+import { rosterOf } from "../access";
 import { getApp, listApps } from "../apps";
 import { eachTenant, type KernelConfig, type KernelEnv } from "../config";
 import { publicUrl } from "../grants";
@@ -38,6 +45,9 @@ import { postForm, postJson } from "./http";
  * ⚠ **진행 중인 흐름(state · code_verifier · 적어 둔 issuer)은 봉인해 금고의 줄(`pending`)에 둔다.** 서버리스로 배포하면 콜백을 받는 함수가
  *    시작한 함수와 다를 수 있어서 프로세스의 메모리에 두지 않는다. 흐름은 10분 뒤에 끝난다.
  * ⚠ **issuer 는 발견에서 검사를 지난 메타데이터의 것을 적는다.** 콜백의 `iss` 를 그것과 견주어 다른 인가 서버가 끼어든 응답(mix-up)을 버린다.
+ * ⚠ **연결은 주인(`holder`) 하나의 줄을 맺는다.** 사람의 줄은 그 사람만, 조직 공개 줄은 소유자만, 비공개 채널의 줄은 그 채널의 사람 구성원만
+ *    맺고 끊는다(도메인의 `canConnectHolder`). 콜백은 주인을 모르므로 그 앱의 진행 중인 흐름 가운데 state 가 맞는 줄을 찾고, 그 줄의 주인을 다시 판정한다.
+ * ⚠ 사람의 줄을 맺을 때 인가 서버가 `openid` 를 알리면 함께 청해 ID 토큰의 `sub` 를 줄에 적는다(`subject`). 채널의 증서가 구성원을 이 값으로 싣는다.
  * ⚠ 동적 등록으로 받은 클라이언트 번호는 같은 인가 서버 · 같은 콜백일 때만 다시 쓴다. 인가 서버가 바뀌면 다시 등록한다(명세 「Authorization
  *    Server Binding」). 클라이언트 번호는 인가 서버마다 따로라서다.
  */
@@ -69,7 +79,7 @@ const decodePending = Schema.decodeUnknownOption(Schema.fromJsonString(PendingFl
 
 const openPending = (keys: ReadonlyArray<Buffer>, credential: AppCredential, tenantId: string): PendingFlow | undefined =>
 {
-    const text = credential.pending === undefined ? undefined : unseal(keys, credential.pending, sealContext(tenantId, credential.appId, "pending"));
+    const text = credential.pending === undefined ? undefined : unseal(keys, credential.pending, sealContext(tenantId, credential.appId, "pending", credential.holder));
     const decoded = text === undefined ? Option.none() : decodePending(text);
 
     return Option.isSome(decoded) ? decoded.value : undefined;
@@ -107,7 +117,11 @@ export const clientMetadata = async (env: KernelEnv) => clientMetadataDocument({
 export const safeReturnTo = (given: string | undefined, fallback = "/apps"): string =>
     given !== undefined && given.startsWith("/") && !given.startsWith("//") && !given.includes("\\") ? given : fallback;
 
-export type ConnectFailure = "missing-app" | "vault" | "no-registration" | "registration" | DiscoveryFailure;
+export type ConnectFailure = "missing-app" | "forbidden" | "vault" | "no-registration" | "registration" | DiscoveryFailure;
+
+/** 부른 사람이 그 주인의 줄을 맺거나 끊을 수 있는가. 주인의 모양이 틀리면 아니다 */
+export const mayConnect = async (holder: string, config: KernelConfig): Promise<boolean> =>
+    validHolder(holder) && canConnectHolder(config.principal, holder, await rosterOf(config));
 
 export type ConnectStart = { readonly ok: true; readonly authorizationUrl: string } | { readonly ok: false; readonly reason: ConnectFailure };
 
@@ -132,13 +146,20 @@ const dynamicClient = async (endpoint: string, issuer: string, redirectUri: stri
  *
  * ⚠ 다시 연결할 때는 지난번에 받은 범위와 서버가 더 필요하다고 한 범위를 함께 청한다(단계 올리기). 토큰은 새 토큰이 올 때까지 둔다.
  */
-export const startAppConnect = async (appId: string, options: { readonly returnTo?: string } = {}, config: KernelConfig, now: Date = new Date()): Promise<ConnectStart> =>
+export const startAppConnect = async (appId: string, options: { readonly returnTo?: string; readonly holder: CredentialHolder }, config: KernelConfig, now: Date = new Date()): Promise<ConnectStart> =>
 {
     const app = await getApp(appId, config);
 
     if (app === undefined)
     {
         return { ok: false, reason: "missing-app" };
+    }
+
+    const { holder } = options;
+
+    if (!(await mayConnect(holder, config)))
+    {
+        return { ok: false, reason: "forbidden" };
     }
 
     const vault = openVault(config);
@@ -156,15 +177,16 @@ export const startAppConnect = async (appId: string, options: { readonly returnT
     }
 
     const { authorizationServer: server, resource } = found.value;
-    const credential = await config.store.getAppCredential(config.tenantId, appId, "org");
-    const secrets = credential === undefined ? undefined : openSecrets(vault.keys, credential.sealed, sealContext(config.tenantId, appId, "tokens"));
+    const credential = await config.store.getAppCredential(config.tenantId, appId, holder);
+    const secrets = credential === undefined ? undefined : openSecrets(vault.keys, credential.sealed, sealContext(config.tenantId, appId, "tokens", holder));
     const sameResource = credential?.resource !== undefined && resourceCovers(credential.resource, app.server.url) && credential.issuer === server.issuer;
-    const scope = requestedScope({
+    const requested = requestedScope({
         ...(found.value.challengeScope === undefined ? {} : { challenge: found.value.challengeScope }),
         ...(found.value.scopesSupported === undefined ? {} : { scopesSupported: found.value.scopesSupported }),
         ...(server.scopesSupported === undefined ? {} : { serverScopes: server.scopesSupported }),
         ...(sameResource ? { previous: scopeUnion(credential?.scope, credential?.requiredScope) } : {}),
     });
+    const scope = holderPerson(holder) === undefined ? requested : withOpenId(requested, server.scopesSupported);
     const redirectUri = oauthCallbackUrl(appId);
     const registration = chooseRegistration(server, { ...(app.oauth === undefined ? {} : { preRegisteredClientId: app.oauth.clientId }), clientMetadataUrl: clientMetadataUrl() });
 
@@ -201,15 +223,15 @@ export const startAppConnect = async (appId: string, options: { readonly returnT
         returnTo: safeReturnTo(options.returnTo),
         startedAt: now.toISOString(),
     };
-    const pending = sealJson(vault.key, flow, sealContext(config.tenantId, appId, "pending"));
-    const fields = credential === undefined ? { appId, holder: "org", status: "pending" as const } : credentialFields(credential);
+    const pending = sealJson(vault.key, flow, sealContext(config.tenantId, appId, "pending", holder));
+    const fields = credential === undefined ? { appId, holder, status: "pending" as const } : credentialFields(credential);
 
     await config.store.saveAppCredential(config.tenantId, { ...fields, pending, now: now.toISOString() });
 
     return { ok: true, authorizationUrl: authorizationUrl(server, { clientId: client.clientId, redirectUri, codeChallenge: pkce.challenge, state, resource, ...(scope === undefined ? {} : { scope }) }) };
 };
 
-export type FinishFailure = "missing-app" | "vault" | "no-flow" | "expired-flow" | "exchange" | CallbackFailure;
+export type FinishFailure = "missing-app" | "forbidden" | "vault" | "no-flow" | "expired-flow" | "exchange" | CallbackFailure;
 
 export type ConnectFinish = { readonly ok: true; readonly returnTo: string } | { readonly ok: false; readonly reason: FinishFailure; readonly returnTo: string };
 
@@ -218,8 +240,28 @@ const withoutPending = (config: KernelConfig, credential: AppCredential, now: Da
     const { pending: _pending, ...fields } = credentialFields(credential);
 
     return credential.sealed === undefined
-        ? config.store.deleteAppCredential(config.tenantId, credential.appId, "org").then(() => credential)
+        ? config.store.deleteAppCredential(config.tenantId, credential.appId, credential.holder).then(() => credential)
         : config.store.saveAppCredential(config.tenantId, { ...fields, now: now.toISOString() });
+};
+
+/**
+ * 콜백이 이을 흐름. 그 앱의 주인마다의 진행 중인 흐름 가운데 state 가 같은 것이고, 흐름이 하나뿐이면 state 가 달라도 그것을 돌려준다(그러면
+ * `readCallback` 이 state 가 어긋났다고 답하고 흐름은 지우지 않는다). 없으면 `undefined` 다.
+ *
+ * ⚠ 주인을 콜백 주소나 state 에 싣지 않는다. 콜백 주소는 인가 서버에 등록한 그대로여야 하고, state 에 사람의 번호를 실으면 인가 서버에 드러난다.
+ */
+const pendingFlowFor = async (appId: string, state: string | undefined, keys: ReadonlyArray<Buffer>, config: KernelConfig): Promise<{ readonly credential: AppCredential; readonly flow: PendingFlow } | undefined> =>
+{
+    const flows = (await config.store.listAppCredentials(config.tenantId))
+        .filter((credential) => credential.appId === appId && credential.pending !== undefined)
+        .flatMap((credential) =>
+        {
+            const flow = openPending(keys, credential, config.tenantId);
+
+            return flow === undefined ? [] : [{ credential, flow }];
+        });
+
+    return flows.find((found) => state !== undefined && found.flow.state === state) ?? (flows.length === 1 ? flows[0] : undefined);
 };
 
 /**
@@ -243,12 +285,18 @@ export const finishAppConnect = async (appId: string, params: CallbackParams, co
         return { ok: false, reason: "vault", returnTo: fallback };
     }
 
-    const credential = await config.store.getAppCredential(config.tenantId, appId, "org");
-    const flow = credential === undefined ? undefined : openPending(vault.keys, credential, config.tenantId);
+    const found = await pendingFlowFor(appId, params.state, vault.keys, config);
 
-    if (credential === undefined || flow === undefined)
+    if (found === undefined)
     {
         return { ok: false, reason: "no-flow", returnTo: fallback };
+    }
+
+    const { credential, flow } = found;
+
+    if (!(await mayConnect(credential.holder, config)))
+    {
+        return { ok: false, reason: "forbidden", returnTo: flow.returnTo };
     }
 
     const verdict = readCallback(params, { state: flow.state, issuer: flow.issuer, issParameter: flow.issParameter });
@@ -283,9 +331,10 @@ export const finishAppConnect = async (appId: string, params: CallbackParams, co
         return { ok: false, reason: "exchange", returnTo: flow.returnTo };
     }
 
-    const { pending: _pending, ...rest } = credential;
+    const { pending: _pending, subject: _subject, ...rest } = credential;
+    const subject = holderPerson(credential.holder) === undefined || tokens.value.idToken === undefined ? undefined : idTokenSubject(tokens.value.idToken, { issuer: flow.issuer, clientId: flow.clientId, now });
 
-    await storeTokens(config, vault.key, { ...rest, issuer: flow.issuer, clientId: flow.clientId, resource: flow.resource }, tokens.value, {
+    await storeTokens(config, vault.key, { ...rest, issuer: flow.issuer, clientId: flow.clientId, resource: flow.resource, ...(subject === undefined ? {} : { subject }) }, tokens.value, {
         tokenEndpoint: flow.tokenEndpoint,
         ...(flow.revocationEndpoint === undefined ? {} : { revocationEndpoint: flow.revocationEndpoint }),
         ...(flow.clientSecret === undefined ? {} : { clientSecret: flow.clientSecret }),
@@ -297,21 +346,11 @@ export const finishAppConnect = async (appId: string, params: CallbackParams, co
     return { ok: true, returnTo: flow.returnTo };
 };
 
-/**
- * 「연결 끊기」. 인가 서버가 철회 끝점(RFC 7009)을 주었으면 갱신 토큰(없으면 접근 토큰)의 철회를 알리고, 금고의 줄을 지운다. 철회가
- * 닿지 않아도 줄은 지운다. 없던 줄이면 `false` 다.
- */
-export const disconnectApp = async (appId: string, config: KernelConfig): Promise<boolean> =>
+/** 금고의 줄 하나를 철회하고 지운다. 철회가 닿지 않아도 줄은 지운다 */
+const revokeAndDelete = async (credential: AppCredential, config: KernelConfig): Promise<boolean> =>
 {
-    const credential = await config.store.getAppCredential(config.tenantId, appId, "org");
-
-    if (credential === undefined)
-    {
-        return false;
-    }
-
     const vault = openVault(config);
-    const secrets = vault.ok ? openSecrets(vault.keys, credential.sealed, sealContext(config.tenantId, appId, "tokens")) : undefined;
+    const secrets = vault.ok ? openSecrets(vault.keys, credential.sealed, sealContext(config.tenantId, credential.appId, "tokens", credential.holder)) : undefined;
 
     if (secrets?.revocationEndpoint !== undefined && credential.clientId !== undefined)
     {
@@ -324,29 +363,68 @@ export const disconnectApp = async (appId: string, config: KernelConfig): Promis
         });
     }
 
-    return config.store.deleteAppCredential(config.tenantId, appId, "org");
+    return config.store.deleteAppCredential(config.tenantId, credential.appId, credential.holder);
+};
+
+export type DisconnectResult = "disconnected" | "absent" | "forbidden";
+
+/**
+ * 「연결 끊기」. 그 주인의 줄 하나를 끊는다. 인가 서버가 철회 끝점(RFC 7009)을 주었으면 갱신 토큰(없으면 접근 토큰)의 철회를 알리고, 금고의 줄을
+ * 지운다. 그 줄을 맺을 수 없는 사람이면 `forbidden`, 없던 줄이면 `absent` 다.
+ */
+export const disconnectApp = async (appId: string, holder: CredentialHolder, config: KernelConfig): Promise<DisconnectResult> =>
+{
+    if (!(await mayConnect(holder, config)))
+    {
+        return "forbidden";
+    }
+
+    const credential = await config.store.getAppCredential(config.tenantId, appId, holder);
+
+    return credential === undefined ? "absent" : (await revokeAndDelete(credential, config)) ? "disconnected" : "absent";
+};
+
+/** 앱을 지울 때 그 앱의 모든 주인의 줄을 철회하고 지운다. 사람의 판정 없이 지운다(앱을 지우는 판정을 이미 지났다). 지운 줄의 수다 */
+export const forgetAppCredentials = async (appId: string, config: KernelConfig): Promise<number> =>
+{
+    const rows = (await config.store.listAppCredentials(config.tenantId)).filter((credential) => credential.appId === appId);
+    let removed = 0;
+
+    for (const credential of rows)
+    {
+        removed += (await revokeAndDelete(credential, config)) ? 1 : 0;
+    }
+
+    return removed;
 };
 
 export interface AppConnection extends ConnectionView
 {
     /** 앱 서버가 OAuth 로 지켜지는가. 지켜지지 않으면 화면이 연결하기를 세우지 않는다 */
     readonly protected: boolean;
+    /** 이 연결의 주인 */
+    readonly holder: CredentialHolder;
+    /** 부른 사람이 이 줄을 맺거나 끊을 수 있는가. 아니면 화면은 상태만 보인다 */
+    readonly manageable: boolean;
+    /** 인가 서버가 아는 이 연결의 사용자. 사람의 줄에서 OpenID Connect 로 받았을 때만 있다 */
+    readonly subject?: string;
 }
 
 /**
- * 화면의 연결 상태. 금고에 줄이 없으면 앱 서버를 한 번 두드려 지켜지는 서버인지 본다.
+ * 화면의 연결 상태. 그 주인의 줄을 보고, 줄이 없으면 앱 서버를 한 번 두드려 지켜지는 서버인지 본다.
  *
  * ⚠ 서버에 닿지 않으면 지켜지지 않는 것으로 답한다. 연결하기를 눌러도 발견에서 멈추기 때문이다.
  */
-export const appConnection = async (app: AppManifest, config: KernelConfig): Promise<AppConnection> =>
+export const appConnection = async (app: AppManifest, holder: CredentialHolder, config: KernelConfig): Promise<AppConnection> =>
 {
-    const credential = await config.store.getAppCredential(config.tenantId, app.id, "org");
+    const credential = await config.store.getAppCredential(config.tenantId, app.id, holder);
     const view = connectionView(credential, app.server.url);
+    const about = { holder, manageable: await mayConnect(holder, config), ...(credential?.subject === undefined || view.state === "not-connected" ? {} : { subject: credential.subject }) };
 
     if (view.state !== "not-connected")
     {
-        return { ...view, protected: true };
+        return { ...view, ...about, protected: true };
     }
 
-    return { ...view, protected: (await probe(app.server.url)).status === 401 };
+    return { ...view, ...about, protected: (await probe(app.server.url)).status === 401 };
 };
