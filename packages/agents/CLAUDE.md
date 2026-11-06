@@ -9,6 +9,7 @@ Managed Agents API 를 따릅니다(`docs/decisions/2026-11-04-DB-는-Managed-Ag
 | 파일 | 맡는 것 |
 |---|---|
 | `definition.ts` | 정의의 칸(Effect Schema)과 버전 규칙. 바뀐 것이 없는 고침 · 버전이 어긋난 고침을 가린다(`updateOutcome`) |
+| `skills.ts` | 정의의 스킬을 Agent SDK 의 스킬 필터로 옮기기(`skillFilter`): `custom` 은 설치한 앱의 스킬 `<앱 번호>:<스킬 이름>` 이고 그 차례에 실렸을 때만, `anthropic` 은 이름 그대로 넘긴다. 넘기지 않은 스킬은 까닭(`not-installed` · `malformed`)과 함께 돌려주고, 정의에 스킬이 없으면 필터를 두지 않는다(`docs/decisions/2026-11-06-정의의-스킬은-설치한-앱의-스킬을-가리키고-SDK-의-필터로-넘긴다.md`) |
 | `memory.ts` | 메모리 저장소 · 메모리 · 판의 모양(쓴 이: 세션 · 사람 · 앱, 범위 `scope`), 경로와 크기의 규칙, 조직 공개 범위의 열쇠(`ORG_MEMORY`), 시스템 프롬프트에 붙이는 메모리의 자리(`memoryNote`) |
 | `inbox.ts` | 조직의 받은편지함(9단계). 알림의 모양과 보낸 이(`NoticeSource`: 앱 · 배포의 세션) |
 | `identity.ts` | 부르는 쪽(`Principal`: 사람 · 시스템)과 관문의 판정(`admit`: 세션 → 조직 소속, 고른 조직이 소속에 없으면 첫 소속), 조직 바꾸기(`switchTenant`), 소속 · 로컬 계정의 모양(12단계) |

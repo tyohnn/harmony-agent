@@ -16,7 +16,7 @@ Agent SDK 어댑터입니다. 실물 세션과 녹취 재생이 같은 사건(`@
 | `channel-purpose.ts` | 채널의 목적(2026-11-06). 장부의 그 채널 줄에서 읽고, 적은 적 없는 지난 채널은 처음 읽을 때 그 채널 공간의 `캔버스.md` 첫 단락(없으면 빈 글)을 옮겨 적는다(`purposeOf`). 화면이 볼 목적과 고칠 수 있는지(`channelPurpose`) · 고치기(`setChannelPurpose`: 볼 수 없으면 `missing`, 도메인의 `canEditPurpose` 에 걸리면 `not-member`, 200자를 넘으면 `too-long`) |
 | `channel-access.ts` | 채널 화면이 보일 처지(`channelStanding`: 공개 여부 · 구성원인지 · 들어올 수 있는지)와 공개 채널에 들어오기(`joinChannel`: 팀은 팀원, 프로젝트는 초대) |
 | `people.ts` | 부른 사람의 소속(`membershipsOf`)과 그 조직의 사람(`listPeople`) |
-| `real.ts` | `query()` 로 실물 세션을 돌린다. 승인은 `canUseTool`, 훅은 SDK 의 `HOOK_EVENTS` 를 모두 듣는다. DM 에서 더 넓은 자리에 쓰는 호출은 PreToolUse 에서 「묻기」로 돌려보내고 승인 카드에 그 자리를 싣는다(`widening.ts`). 이어 갈 때는 `resume`. 하위 에이전트의 글도 받는다(`forwardSubagentText`) |
+| `real.ts` | `query()` 로 실물 세션을 돌린다. 승인은 `canUseTool`, 훅은 SDK 의 `HOOK_EVENTS` 를 모두 듣는다. DM 에서 더 넓은 자리에 쓰는 호출은 PreToolUse 에서 「묻기」로 돌려보내고 승인 카드에 그 자리를 싣는다(`widening.ts`). 이어 갈 때는 `resume`. 하위 에이전트의 글도 받는다(`forwardSubagentText`). 정의가 스킬을 적었으면 SDK 의 `skills` 필터로 넘긴다(`skillOptions`, 빈 목록도) |
 | `normalize.ts` | SDK 메시지를 사건으로 옮긴다. 하위 에이전트의 메시지는 `parentToolUseId` 를 붙여 옮기고, 작업 목록의 작업에는 `task_started` 에서 기억한 도구 호출의 번호를 붙인다. 문맥 크기는 최상위 흐름의 `message_start` 에서 잰다 |
 | `context-usage.ts` | 차례 끝에 SDK 에 물은 문맥의 항목별 크기(`getContextUsage()`)를 `context.usage` 로 옮긴다. `real.ts` 가 Stop 훅에서 묻는다 |
 | `replay.ts` | 녹취의 한 차례를 다시 낸다. 승인은 지금 사람에게 묻는다. 도구는 돌리지 않고, 갈고리(`onToolCalled`)를 주면 녹취의 결과를 내기 직전에 그 호출로 부른다(지금 거부한 호출 · 녹취에서 실패한 호출은 빼고) |
@@ -32,7 +32,7 @@ Agent SDK 어댑터입니다. 실물 세션과 녹취 재생이 같은 사건(`@
 | `turn-controls.ts` | 도는 차례의 손잡이: 멈추기(`interruptSession`) · 백그라운드 작업 하나 멈추기(`stopTask`) · 대기열에서 빼기(`unqueue`) · 지금 보내기(`sendNow`) |
 | `running-tasks.ts` | 도는 실물 차례가 아는 작업. 곁칸 줄의 번호(작업 번호 · 띄운 도구 호출의 번호)로 SDK 의 작업 번호를 찾는다 |
 | `catalog.ts` | 세션의 목록과 꼬리표 바꾸기 · 지우기, 작업 폴더의 파일, 입력칸이 쓸 능력(슬래시 명령 · 커넥터) |
-| `instances.ts` | 정의 만들기 · 고치기, 고용(홈 폴더 · 메모리 저장소 · 고른 환경, 고용하면 컴퓨터가 선다), 배포의 메모리 보기(보는 사람이 볼 수 있는 범위만), 정의를 SDK 선택으로 옮기기 |
+| `instances.ts` | 정의 만들기 · 고치기, 고용(홈 폴더 · 메모리 저장소 · 고른 환경, 고용하면 컴퓨터가 선다), 배포의 메모리 보기(보는 사람이 볼 수 있는 범위만), 정의를 SDK 선택으로 옮기기(스킬은 이 차례에 실린 설치한 앱의 스킬로 도메인의 `skillFilter` 를 불러 `skills` · `droppedSkills`, 정의에 스킬이 없으면 필터를 두지 않는다) |
 | `memory-sync.ts` | 메모리 맞추기(12b): 차례 앞에 그 세션의 청중이 볼 수 있는 범위만 홈의 `.memory/<저장소>/<범위>/` 에 펼치고(지금 범위는 자동 메모리 자리로 쓸 수 있게, 나머지는 읽기 전용, 볼 수 없는 범위의 폴더는 지운다), 차례 뒤에 지금 범위의 폴더와 DM 을 연 사람이 허락한 파일만 적는다. 시스템 프롬프트의 기억 안내(`scopedMemoryNote`) |
 | `widening.ts` | DM 에서 더 넓은 자리에 쓰기의 허락 장부(2026-11-06, `wideningGate`). 실물 차례마다 하나이고, PreToolUse 훅이 물을 쓰기인지 재고(`check`: 시스템 도구의 `widens` · 읽기 전용 기억 폴더에 쓰는 파일 도구) `canUseTool` 이 승인 카드에 자리를 실어 허락을 적으며(`allow`), SDK 어댑터가 처리기를 부를 때 허락을 꺼낸다(`take`, 호출 하나에 한 번). 기억은 허락받은 파일을 차례 뒤 그 범위에 적는다(`memoryApproved`) |
 | `environments.ts` | 환경(13단계): 만들기 · 고치기(검사에 걸리면 고칠 곳) · 보관 · 지우기, 조직의 기본 환경(`defaultEnvironmentOf`, 처음 부를 때 선다), 배포의 환경 · 세션이 적을 환경 · 새 배포가 고를 수 있는지(`chooseEnvironment`) · 배포의 환경 바꾸기 |
@@ -96,7 +96,7 @@ Agent SDK 어댑터입니다. 실물 세션과 녹취 재생이 같은 사건(`@
 | `session-spec.ts` | 세션이 도는 설정(배포의 세션은 컴퓨터가 뜬 설정, 배포 없는 세션은 적은 환경이나 기본 환경). 세션 기록의 환경도 컴퓨터가 뜬 환경이다(지워졌으면 배포의 환경). 세션 · 배포에 묶인 부름의 금고 줄과 그 대화의 청중이 정한 자격 증명의 주인 · 부른 배포(`withSessionCredentials` · `withDeploymentCredentials`), 세션을 열 때 머리에 남길 컴퓨터의 지문(`sessionSetting` · `specHash`), 곁칸의 환경 줄(`sessionEnvironment`) |
 | `connectors.ts` | 커넥터 등록부와 기본 카탈로그(7c-1): 카탈로그를 장부마다 한 번 넣기(`ensureCatalog`, 바깥 서버는 두드리지 않는다) · 개발자 프로필(`myPublisher` · `savePublisherProfile`) · 등록하고 바로 스캔(`registerConnector`, 남이 확인하지 않은 주소면 `claimable`) · 두드려 스캔(`scanConnector` · `rescanConnector`) · 도메인 소유 확인(`verifyConnector`, 토큰은 (프로필, 정준 주소)로 늘 같다) · 스토어의 커넥터 탭 · 커넥터를 스킬 없는 앱으로 설치(`installConnector`) · API 키를 금고에 `token` 으로 봉인(`saveAppKey`) · 운영 커넥터만 쓰는 클라이언트 비밀(`platformClientSecret`) |
 | `app-logos.ts` | 로고의 자리(`AppLogo`, 주소는 창이 짓는다). 스토어 목록은 판에 담긴 묶음의 로고, 없으면 이은 커넥터의 로고(`listingLogo`), 설치한 앱마다는 커넥터 · 스토어 목록의 출처로(`appLogos`), 창구가 낼 지금 판의 바이트(`listingLogoFile`) |
-| `app-bundles.ts` | 앱 묶음과 판(7c-2): ZIP 풀기(`unzipBundle`, fflate, 5MB · 500개 · 묶음 밖 경로 거절) · 올리기(`uploadBundle`, 같은 ZIP 은 같은 판, 서버 주소로 커넥터를 잇는다, `interface.logo` 의 그림을 판에 담는다) · 개발자가 제 판을 써 보기(`installOwnVersion`) · 판의 스킬을 `.sessions/plugins/` 에 쓰고 SDK 의 `plugins`(`skipMcpDiscovery`)로 싣기(`skillPlugins`) |
+| `app-bundles.ts` | 앱 묶음과 판(7c-2): ZIP 풀기(`unzipBundle`, fflate, 5MB · 500개 · 묶음 밖 경로 거절) · 올리기(`uploadBundle`, 같은 ZIP 은 같은 판, 서버 주소로 커넥터를 잇는다, `interface.logo` 의 그림을 판에 담는다) · 개발자가 제 판을 써 보기(`installOwnVersion`) · 판의 스킬을 `.sessions/plugins/` 에 쓰고 SDK 의 `plugins`(`skipMcpDiscovery`)로 싣기(`skillPlugins`, 실은 스킬의 SDK 이름 `<앱 번호>:<스킬 이름>` 도 돌려준다) |
 | `app-submissions.ts` | 제출과 심사(7c-3): 심사자 판정(`isReviewer`, `OS_REVIEWERS`) · 검사(`versionChecks`, 커넥터를 한 번 스캔한다) · 내기(`submitVersion`: 검사 · 사람이 볼 판인지 · 1차 검토 사건 · 리뷰 계정 봉인) · 거두기 · 심사 시작 · 승인 · 거절 · 심사 대기열 · 제출 하나(리뷰 계정은 심사자에게만) |
 | `app-listings.ts` | 게시와 스토어(7c-4): 게시(`publishSubmission`: 목록과 보일 도구) · 판 따라가기(`followListing`: 권한이 같으면 조용히, 늘면 받은편지함에 알리고 옛 판) · 스토어의 앱 탭 · 설치와 업데이트(`installListing`) · 하루 한 번의 다시 스캔(`rescanListings`, 시계가 부른다) · 딥링크 「앱 열기」가 갈 곳(`openTarget`) |
 | `app-analytics.ts` | 콘솔의 애널리틱스(`consoleAnalytics`, 7d-2): 제 묶음인지 보고, 스토어의 목록으로 설치한 조직마다 세션의 사건과 앱이 한 일에서 도구 호출을 모아 도메인의 `appAnalytics` 에 넘긴다 |
