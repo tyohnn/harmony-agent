@@ -11,6 +11,7 @@ import { mustAsk, type DefinitionOptions } from "./instances";
 import { createNormalizer } from "./normalize";
 import type { RunContext } from "./run";
 import { runningTasks } from "./running-tasks";
+import type { SdkQuery } from "./runner/sdk";
 import type { WideningGate } from "./widening";
 
 /**
@@ -161,7 +162,7 @@ const promptOf = (context: RunContext, turn: RealTurn): string | AsyncIterable<S
     })();
 };
 
-export const runReal = async (context: RunContext, config: KernelConfig, turn: RealTurn): Promise<void> =>
+export const runReal = async (context: RunContext, config: KernelConfig, turn: RealTurn, sdk: SdkQuery = query): Promise<void> =>
 {
     const abortController = new AbortController();
     const normalize = createNormalizer();
@@ -217,7 +218,7 @@ export const runReal = async (context: RunContext, config: KernelConfig, turn: R
         }],
     }]]));
 
-    const session = query({
+    const session = sdk({
         prompt: promptOf(context, turn),
         options: {
             cwd: context.cwd,
