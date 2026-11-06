@@ -8,12 +8,13 @@ import { asPerson } from "../../_lib/kernel";
 /**
  * 드라이브의 링크 파일 하나를 연다(2026-11-06). `POST ?space=&path=` 의 본문은 `{ appId?, remember?, ask? }` 다.
  *
- * ⚠ 판정은 커널의 `openDriveLink` 가 한다. 링크 파일을 읽는 판정은 드라이브 그대로이고, 열 앱은 지금 「드라이브 링크 열기」를 가진 앱 가운데 고르며,
+ * ⚠ 판정은 커널의 `openDriveLink` 가 한다. 파일을 읽는 판정은 드라이브 그대로이고, 열 앱은 지금 「드라이브 링크 열기」를 가진 앱 가운데 고르며,
  *    지켜지는 앱은 부른 사람의 연결로만 부른다. 답은 그 결과를 그대로 싣는다(`none` · `choose` · `connect` · `failed` · `opened`).
- * ⚠ 읽지 못하는 파일은 404, 링크가 아닌 파일은 400 이다. 앱이 열지 못한 것(`failed`)은 200 에 까닭의 글(`error`)을 싣는다.
+ * ⚠ 링크가 아닌 파일도 연다(2026-11-06). 파일은 형식으로 열 앱을 고르고 없으면 `none`(200)이다. 읽지 못하는 파일은 404, 내용을 읽지 못하는 링크 파일은 400 이다. 앱이 열지 못한 것(`failed`)은 200 에 까닭의 글(`error`)을 싣는다.
  */
 const Body = Schema.Struct({ appId: Schema.optionalKey(Schema.String), remember: Schema.optionalKey(Schema.Boolean), ask: Schema.optionalKey(Schema.Boolean) });
 
+// ⚠ 링크와 파일이 함께 쓰는 글이다. 창의 파일 방식(`LinkView`)이 「링크」 · 「새 탭」을 파일에 맞게 바꿔 보인다
 const CANNOT_OPEN = "이 앱으로는 링크를 열 수 없어요. 새 탭으로 열어 주세요.";
 
 /** ⚠ 링크를 여는 도구가 읽기 전용이 아니면(`not-read-only`) 열지 않는다(보안 리뷰 2026-11-06). 사람에게는 열 수 없다는 것과 다음 길만 보인다 */

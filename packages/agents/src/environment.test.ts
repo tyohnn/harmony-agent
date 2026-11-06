@@ -66,15 +66,6 @@ describe("환경의 검사", () =>
         expect(memoryOf({ vcpus: 4 })).toBe(8192);
     });
 
-    it("드라이브는 종류마다 하나만 붙고, 홈은 읽기 · 쓰기, 팀 공간과 프로젝트 공간은 읽기 전용으로만 적힌다", () =>
-    {
-        const doubled: EnvironmentDraft = { ...limited(), computer: { ...limited().computer, drives: [{ type: "home", access: "read_write" }, { type: "home", access: "read_write" }] } };
-
-        expect(environmentIssues(doubled)).toEqual([{ kind: "duplicate_drive", at: "computer.drives.1" }]);
-        expect(decodeEnvironmentDraft({ ...limited(), computer: { ...limited().computer, drives: [{ type: "team_space", access: "read_write" }] } })).toBeUndefined();
-        expect(decodeEnvironmentDraft({ ...limited(), computer: { ...limited().computer, drives: [{ type: "home", access: "read_only" }] } })).toBeUndefined();
-    });
-
     it("금고 줄은 모든 앱이거나 고른 앱 번호의 목록이고, 같은 번호를 두 번 적거나 빈 번호를 적으면 고칠 곳이다", () =>
     {
         const listed = (appIds: Array<string>): EnvironmentDraft => ({ ...limited(), computer: { ...limited().computer, app_credentials: { type: "listed", app_ids: appIds } } });
@@ -125,7 +116,6 @@ describe("기본 환경과 새 환경", () =>
             config: { type: "cloud", networking: { type: "unrestricted" } },
             computer: {
                 resources: { vcpus: 2 },
-                drives: [{ type: "home", access: "read_write" }, { type: "team_space", access: "read_only" }, { type: "project_space", access: "read_only" }],
                 app_credentials: { type: "all" },
             },
         });

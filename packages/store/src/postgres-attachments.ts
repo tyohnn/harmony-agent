@@ -3,7 +3,7 @@ import type { AttachItem, Attachment, AttachmentStore, AttachTarget, OrgSkill, S
 import { actorValues, iso, toActor, type ActorColumns, type Database } from "./postgres-db";
 
 /**
- * Postgres 장부의 붙이기와 독립 스킬(`os.attachment` · `os.org_skill` · `os.org_skill_version`, `20261106006000`). `postgres-store.ts` 가 같은 풀을 넘겨 이 메서드들을 장부에 펼친다.
+ * Postgres 장부의 붙이기와 독립 스킬(`os.attachment` · `os.org_skill` · `os.org_skill_version`, `20261106007000`). `postgres-store.ts` 가 같은 풀을 넘겨 이 메서드들을 장부에 펼친다.
  *
  * ⚠ 모든 질의가 tenant_id 로 좁힌다. RLS 는 모두 거절이라 누가 무엇을 보는지는 여기서 정한다.
  * ⚠ 외래 키가 던지기 전에 조건으로 먼저 걸러 `undefined` 로 답한다(자리 · 붙일 것 · 붙인 사람이 이 조직에 있는지). 번호가 uuid 꼴이 아니면 Postgres 가 던지므로 묻기 전에 걸러 없는 것으로 답한다.

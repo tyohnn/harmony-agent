@@ -12,7 +12,7 @@
 // | `GET /subscriptions` | 이 앱을 구독한 콜백(번호 · 이름 · 주소). 비밀은 싣지 않는다 |
 // | `GET /origin` | 요청의 `Origin` 머리를 돌려준다. 화면이 제 출처로 요청을 보내는지 e2e 가 여기서 잰다(7b) |
 // | `GET /protocols` | MCP 요청마다 SDK 가 고른 시대(`modern` 은 2026-07-28, `legacy` 는 2025-11-25 이하)를 센 수와 `MCP-Protocol-Version` 머리의 판. 커널이 2026-07-28 로 붙는지 e2e 가 여기서 잰다 |
-// | `GET /manifest.json` | 이 앱의 매니페스트. 드라이브의 링크(`https://*.sample-todo.example.com/*`)를 `open_link` 로 여는 `opens` 를 적는다(2026-11-06) |
+// | `GET /manifest.json` | 이 앱의 매니페스트. 드라이브의 링크(`https://*.sample-todo.example.com/*`)를 `open_link` 로, PDF 파일(`application/pdf`)을 `open_file` 로 여는 `opens` 를 적는다(2026-11-06) |
 // | `GET /health` | 떠 있는지 |
 // | `POST /mixed/mcp` | 같은 MCP 서버를 섞인 인증(ChatGPT 의 `securitySchemes`)으로 한 벌 더. 토큰 없이도 열리고 도구마다 인증을 적는다(`chatgpt.mjs`) |
 // | `GET /hints` | 화면이 부른 도구에 실려 온 힌트(`openai/subject` · `openai/session` · `openai/organization` · `openai/userLocation`) |
@@ -66,7 +66,7 @@ const MANIFEST = {
     server: { url: `${SELF}/mcp` },
     webhook: { url: `${SELF}/webhooks`, events: ["session.started", "session.turn_finished", "app.tool_called", "session.ended"] },
     permissions: ["conversation.read", "memory.read", "memory.write", "drive.read", "drive.write", "notify", "schedule", "drive.open"],
-    opens: [{ urls: ["https://*.sample-todo.example.com/*"], tool: "open_link" }],
+    opens: [{ urls: ["https://*.sample-todo.example.com/*"], tool: "open_link" }, { mediaTypes: ["application/pdf"], tool: "open_file" }],
 };
 const FILE = { type: "object", properties: { download_url: { type: "string" }, file_id: { type: "string" }, mime_type: { type: "string" }, file_name: { type: "string" } }, required: ["download_url", "file_id"], additionalProperties: false };
 const SESSION_META = "os-playground/session";
@@ -200,6 +200,15 @@ const TOOLS = [
         _meta: { ui: { resourceUri: BOARD_MCP }, "openai/outputTemplate": BOARD_OPENAI, "openai/widgetAccessible": true },
     },
     {
+        name: "open_file",
+        title: "드라이브 파일을 카드로 열기",
+        description: "Open a file saved in the user's drive as a card on the board widget. `url` is a signed download address that ends five minutes after it is made.",
+        inputSchema: { type: "object", properties: { url: { type: "string", description: "Signed download address of the file" }, name: { type: "string" }, mediaType: { type: "string" } }, required: ["url"] },
+        // ⚠ 읽기 전용이어야 창이 파일을 연다. 파일을 보드에 미리 보이기만 하고 카드로 남기지 않으며, 서명한 주소는 화면에 적지 않는다
+        annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
+        _meta: { ui: { resourceUri: BOARD_MCP }, "openai/outputTemplate": BOARD_OPENAI, "openai/widgetAccessible": true },
+    },
+    {
         name: "inspect_file",
         title: "파일 살펴보기",
         description: "Read a file the user uploaded and report its size.",
@@ -251,6 +260,15 @@ const call = async (request, ctx) =>
 
             // ⚠ 읽기 전용 도구라 보드에 남기지 않는다. 화면에만 그 링크를 카드로 보인다
             return result(`「${link}」 링크를 카드로 열었어요.`, { cards: [...board().filter((each) => each.id !== card.id), card], opened: link });
+        }
+        case "open_file":
+        {
+            const name = String(args.name ?? "").trim() || "이름 없는 파일";
+            const mediaType = String(args.mediaType ?? "").trim();
+            const card = { id: slug(`file-${name}`), title: mediaType === "" ? name : `${name} · ${mediaType}`, done: false };
+
+            // ⚠ 읽기 전용 도구라 보드에 남기지 않는다. 서명한 주소(args.url)는 받기만 하고 화면에도 적지 않는다
+            return result(`「${name}」 파일을 카드로 열었어요.`, { cards: [...board().filter((each) => each.id !== card.id), card], opened: name });
         }
         case "clear_done_cards":
         {
