@@ -138,6 +138,7 @@ export const paths = {
     eventsApi: (id: string): string => `/api/sessions/${enc(id)}/events`,
     /** 승인의 답을 넘기는 창구 */
     permissionsApi: (id: string): string => `/api/sessions/${enc(id)}/permissions`,
+    questionsApi: (id: string): string => `/api/sessions/${enc(id)}/questions`,
     /** 세션에 이어 말하는 창구 */
     messagesApi: (id: string): string => `/api/sessions/${enc(id)}/messages`,
     interruptApi: (id: string): string => `/api/sessions/${enc(id)}/interrupt`,
@@ -261,6 +262,7 @@ export const paths = {
     channelApi: (kind: "team" | "project", id: string): string => `/api/channels/${kind}/${enc(id)}`,
     channelJoinApi: (kind: "team" | "project", id: string): string => `/api/channels/${kind}/${enc(id)}/join`,
     channelPurposeApi: (kind: "team" | "project", id: string): string => `/api/channels/${kind}/${enc(id)}/purpose`,
+    channelPlanApi: (kind: "team" | "project", id: string): string => `/api/channels/${kind}/${enc(id)}/plan`,
     /** 채널 스레드에 답하기. 번호는 스레드의 뿌리 메시지다 */
     threadMessagesApi: (messageId: string): string => `/api/threads/${enc(messageId)}/messages`,
     threadDoneApi: (messageId: string): string => `/api/threads/${enc(messageId)}/done`,

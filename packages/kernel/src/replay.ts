@@ -45,7 +45,7 @@ export const runReplay = async (context: RunContext, entries: ReadonlyArray<Reco
         const event = entry.event;
 
         // ⚠ 브리핑은 커널이 지금의 장부로 다시 지어 차례 앞에 냈다. 녹취의 것을 또 내면 알림이 둘 선다. 스레드 끝 알림도 지금의 장부가 낸다
-        if (event.kind === "user.said" || event.kind === "permission.answered" || event.kind === "channel.briefed" || event.kind === "channel.noted")
+        if (event.kind === "user.said" || event.kind === "permission.answered" || event.kind === "question.answered" || event.kind === "channel.briefed" || event.kind === "channel.noted")
         {
             continue;
         }
@@ -79,6 +79,20 @@ export const runReplay = async (context: RunContext, entries: ReadonlyArray<Reco
             }
 
             context.emit({ kind: "permission.answered", requestId: event.requestId, decision });
+        }
+
+        if (event.kind === "question.asked")
+        {
+            const answers = await context.askQuestion(event.requestId);
+
+            if (context.signal.aborted)
+            {
+                return;
+            }
+
+            const skipped = answers === undefined || Object.keys(answers).length === 0;
+
+            context.emit({ kind: "question.answered", requestId: event.requestId, answers: answers ?? {}, ...(skipped ? { skipped: true } : {}) });
         }
     }
 };

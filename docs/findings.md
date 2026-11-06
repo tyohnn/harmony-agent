@@ -965,3 +965,20 @@ Console 열쇠(`CLAUDE_API_KEY`)로 뜬 아홉 녹취와, 그것으로 도는 e2
 | 백그라운드 정리기는 실물 모드에서 30초마다 돌았고 날것 열 개를 모두 정리했다. 다음 다섯 가지가 나왔다. ① 프로젝트의 사실을 두 배포의 **에이전트 공간**에도 적었다(공개 프로젝트라 청중 안이지만 배운 자리가 아니다. 비공개 채널의 날것은 `compileTargets` 가 에이전트 공간에 올리지 않으므로 새지는 않는다) ② 깨우는 말 · 차례의 경과를 에이전트 메모리로 적었다 ③ MEMORY.md 에 이미 있는 사실을 새 파일로 겹쳐 적었다 ④ 모델이 이름 · 설명을 주지 않으면 사실의 앞 여섯 낱말에서 끊은 이름(`firstWords`)과 「…에 대해 배운 것」이 선다 ⑤ 한 파일을 사실마다 따로 고쳐 써서 한 번에 판이 2에서 4로 올랐다. ①②③은 고쳤다(깨우는 말로 연 차례는 쌓지 않고, `dropDuplicateFacts` 가 겹치는 사실을 버리고, 프롬프트에 경과 · 중복 · 에이전트 자리의 범위를 적었다). ④⑤는 열린 채다. 고친 뒤의 실물 확인은 하지 않았다(가짜 정리기 테스트로만 잼) | 장부(`.sessions/ledger`)의 `driveLog` · 파일 본문. 정리기의 비용은 녹취에 없어 재지 못했다 |
 | 채널의 브리핑에 실린 「메모리」 단락과 시스템 프롬프트의 메모리가 실물 차례에서 어림 2천 토큰 안에 드는지 | 도메인 테스트(`memory-folder.test.ts` · `channel-briefing.test.ts`)로만 쟀다. 실물의 토큰 수는 재지 않았다 |
 | 녹취를 재생해도 브리핑은 지금의 장부로 다시 지어져 메모리 단락이 서고, 녹취의 `summary_update` 호출은 그대로 선다 | 커널 테스트(`channel-session-recorded.test.ts`) · e2e(`channel-session.spec.ts`) |
+
+## 내장 도구의 다시 정의(2026-11-06)
+
+`docs/decisions/2026-11-06-내장-도구를-다시-정의하고-계획과-예약은-장부에-둔다.md` 입니다. 실물 녹취는 새로 뜨지 않았습니다.
+
+| 본 것 | 근거 |
+|---|---|
+| SDK 0.3.318 · CLI 2.1.318 의 `init` 에 `Glob` · `Grep` 이 없다 | 녹취(`recordings/` 의 23개 모두, `init` 의 `tools` 를 grep 으로 셌다) |
+| 같은 `init` 에 `TaskCreate` · `TaskGet` · `TaskList` · `TaskUpdate` 도 없다. `allowedTools` 에 넣으면 켜진다고 본다 | 녹취로는 없음을 보았고, 켜지는지는 문서와 추측이다. SDK 에 `CLAUDE_CODE_ENABLE_TASKS` 가 있어 그 변수가 필요할 수도 있다. 다음 실물에서 `init` 을 본다 |
+| 클로드 코드의 예약(`CronCreate`)은 세션 안의 것이라 세션이 끝나면 사라지고 7일 뒤 끝나며, `CLAUDE_CODE_DISABLE_CRON` 으로 끈다. `ScheduleWakeup` 은 `/loop` 의 몸통이다 | Claude Code 공식 문서(2026-11-06 에 읽음) |
+| `AskUserQuestion` 은 `canUseTool` 로 오고, 허락할 때 `updatedInput.answers`(물음의 글 → 고른 보기의 이름, 여럿이면 쉼표)를 실으면 모델이 그 답을 읽는다 | SDK 문서와 타입. 실물 녹취로는 보지 못했다. 질문 카드의 e2e 는 다음 실물 녹취와 함께 둔다 |
+| 모델이 `wake.schedule` · `plan.update` 를 내장 도구 대신 고르는지 | 추측. 도구 설명과 채널 브리핑의 한 줄만 적었다 |
+
+### 세션 예약의 Vercel Schedules 길(2026-11-06)
+
+- 근거(문서 · SDK 타입): 동적 예약은 큐 토픽만 겨누고, 지터 1~15분, 중복 전달이 있을 수 있다. `@vercel/queue` 소비자는 `vercel.json` 의 `experimentalTriggers` 로 푸시된다.
+- 추측: 실제 배포에서 `KERNEL_WAKE_CLOCK=vercel` 로 켰을 때 Next 라우트가 트리거로 불리는지는 확인하지 못했다. 켜기 전까지는 `tick` 이 기본이다.

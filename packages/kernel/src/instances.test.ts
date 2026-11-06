@@ -228,11 +228,11 @@ describe("정의와 인스턴스", () =>
         expect(options.droppedSkills).toEqual([{ skill: { type: "custom", skill_id: "linear:triage" }, reason: "not-installed" }]);
     });
 
-    it("늘 묻는 도구는 이름이 같거나, MCP 서버 줄이면 그 서버의 도구 모두다. 기본 제공 도구 묶음을 빼면 여덟을 모두 끈다", () =>
+    it("늘 묻는 도구는 이름이 같거나, MCP 서버 줄이면 그 서버의 도구 모두다. 기본 제공 도구 묶음을 빼면 여섯을 모두 끈다", () =>
     {
         expect(mustAsk(["Bash", "mcp__docs__"], "Bash")).toBe(true);
         expect(mustAsk(["Bash", "mcp__docs__"], "mcp__docs__search")).toBe(true);
         expect(mustAsk(["Bash", "mcp__docs__"], "mcp__linear__list")).toBe(false);
-        expect(definitionOptions(withoutAgentToolset(blankConfig("가")), undefined).disallowedTools).toHaveLength(8);
+        expect(definitionOptions(withoutAgentToolset(blankConfig("가")), undefined).disallowedTools).toHaveLength(6);
     });
 });

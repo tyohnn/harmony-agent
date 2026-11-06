@@ -11,6 +11,7 @@ export type { Upload } from "./attachments";
 export type { FileNode, FileRead } from "./files";
 export {
     answer,
+    answerQuestion,
     capabilities,
     deleteSession,
     hasSession,
@@ -59,6 +60,11 @@ export type { ChannelFeed, ChannelSessionRef, ChannelMessage, ChannelPost, Chann
 export { addTeamMember, createTeam, getTeam, listTeams, removeTeamMember, setTeamLead } from "./teams";
 export { channelStanding, joinChannel } from "./channel-access";
 export { channelPurpose, purposeOf, setChannelPurpose } from "./channel-purpose";
+export { changePlan, channelPlan, completeThreadPlan } from "./plans";
+export { fireScheduledWake } from "./session-wakes";
+export { runTenantClock } from "./tenant-clock";
+export { SESSION_WAKE_TOPIC, type WakePayload } from "./wake-clock";
+export type { PlanChange, PlanChangeResult } from "./plans";
 export type { PurposeChange } from "./channel-purpose";
 export type { ChannelStanding, Joined } from "./channel-access";
 export type { Actor, Team } from "./teams";

@@ -1,4 +1,4 @@
-import type { Decision, SessionEvent } from "@os-playground/session";
+import type { Answers, Decision, SessionEvent } from "@os-playground/session";
 
 /**
  * 실물 세션과 녹취 재생이 함께 따르는 모양. 둘 다 사건을 `emit` 으로 내고, 승인이 필요하면 `ask` 로 사람의 답을 기다린다.
@@ -11,6 +11,8 @@ export interface RunContext
     readonly cwd: string;
     readonly emit: (event: SessionEvent, raw?: unknown) => void;
     readonly ask: (requestId: string) => Promise<Decision>;
+    /** 에이전트의 객관식 물음(`question.asked`)에 사람이 답하기를 기다린다. 건너뛰었거나 멈췄으면 `undefined` 다 */
+    readonly askQuestion: (requestId: string) => Promise<Answers | undefined>;
     /** 이 차례의 신호. 사람이 멈추면 선다 */
     readonly signal: AbortSignal;
 }

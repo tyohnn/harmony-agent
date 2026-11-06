@@ -106,7 +106,7 @@ export const optionsOf = (spec: TurnSpec): Options =>
 /** 서버의 승인 답을 SDK 의 답으로 옮긴다. 넣은 값과 「항상 허용」의 규칙은 실행기가 들고 있던 것이다 */
 const permissionResult = (answer: PermissionAnswer, input: Record<string, unknown>, suggestions: Array<PermissionUpdate>): PermissionResult =>
     answer.behavior === "allow"
-        ? { behavior: "allow", updatedInput: input, ...(answer.keepRules ? { updatedPermissions: suggestions } : {}) }
+        ? { behavior: "allow", updatedInput: answer.answers === undefined ? input : { ...input, answers: answer.answers }, ...(answer.keepRules ? { updatedPermissions: suggestions } : {}) }
         : { behavior: "deny", message: answer.message, ...(answer.interrupt === true ? { interrupt: true } : {}) };
 
 /**

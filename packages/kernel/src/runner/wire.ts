@@ -29,9 +29,10 @@ export type HookOutput = typeof HookOutput.Type;
 /**
  * 승인의 답. 넣은 값은 실행기가 물은 그대로 돌려주고, 「항상 허용」의 규칙(SDK 의 제안)도 실행기가 들고 있다가 `keepRules` 면 싣는다.
  * 그래서 SDK 의 규칙 모양이 연결에 오가지 않는다.
+ * ⚠ 에이전트의 객관식 물음(`AskUserQuestion`)을 허락할 때만 사람의 답(`answers`, 물음 → 답)을 싣는다. 실행기가 넣은 값에 붙인다.
  */
 export const PermissionAnswer = Schema.Union([
-    Schema.Struct({ behavior: Schema.Literal("allow"), keepRules: Schema.Boolean }),
+    Schema.Struct({ behavior: Schema.Literal("allow"), keepRules: Schema.Boolean, answers: Schema.optionalKey(Schema.Record(Schema.String, Schema.String)) }),
     Schema.Struct({ behavior: Schema.Literal("deny"), message: Schema.String, interrupt: Schema.optionalKey(Schema.Boolean) }),
 ]);
 

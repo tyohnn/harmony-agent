@@ -1,6 +1,6 @@
 "use client";
 
-import type { Decision, TurnOptions } from "@os-playground/session";
+import type { Answers, Decision, TurnOptions } from "@os-playground/session";
 
 import { paths } from "@/lib/paths";
 
@@ -63,6 +63,10 @@ export const sendMessage = async (id: string, draft: OutgoingDraft): Promise<"se
 
 export const answerPermission = async (id: string, requestId: string, decision: Decision): Promise<boolean> =>
     (await send(paths.permissionsApi(id), "POST", { requestId, decision }))?.ok === true;
+
+/** 객관식 물음에 답한다. `answers` 를 주지 않으면 건너뛴 것이다 */
+export const answerQuestion = async (id: string, requestId: string, answers: Answers | undefined): Promise<boolean> =>
+    (await send(paths.questionsApi(id), "POST", { requestId, ...(answers === undefined ? {} : { answers }) }))?.ok === true;
 
 export const interrupt = async (id: string): Promise<boolean> => (await send(paths.interruptApi(id), "POST"))?.ok === true;
 
