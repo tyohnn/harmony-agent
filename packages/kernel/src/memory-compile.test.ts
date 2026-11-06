@@ -10,6 +10,7 @@ import { listInbox } from "./inbox";
 import { captureTurn, captureUpload } from "./memory-capture";
 import { compileCapture, compileMemories, type Compiler, type ExtractInput, type RewriteInput } from "./memory-compile";
 import { resolveContest } from "./memory-contest";
+import { shareDriveFile } from "./drive-shares";
 import { addTeamMember, createTeam, setTeamLead } from "./teams";
 import { hireInLedger } from "./testing/fixtures";
 
@@ -184,6 +185,20 @@ describe("정리기는 날것의 청중이 덮는 자리에만 쓴다", () =>
         const direct = await writeDriveFile(agentSpace(), { path: "memory/몰래.md", content: "---\nname: 몰래\ndescription: 몰래\n---\n" }, { type: "compiler_actor", captureId: capture.id, compiler: { instanceId: cast.copy, audience: capture.audience } }, config, NOW);
 
         expect(direct).toBeUndefined();
+    });
+
+    it("비공개 팀 공간의 메모리 파일을 공개 팀 공간에 공유했으면, 비공개 채널의 날것으로 그 파일을 고치지 않는다", async () =>
+    {
+        const secret = { kind: "team", teamId: cast.secret } as const;
+
+        await writeDriveFile(secret, { path: "memory/일정.md", content: "---\nname: 일정\ndescription: 팀 일정\n---\n\n- 회의는 화요일\n" }, owner, config, NOW);
+        expect(await shareDriveFile(secret, "memory/일정.md", { kind: "team", teamId: cast.marketing }, "view", owner, config, NOW)).toMatchObject({ kind: "shared" });
+
+        const capture = await turnIn({ channel: secret }, "출시는 12월이에요");
+        const outcome = await compileCapture(capture, scripted([{ place: "/memories/team/기밀", claim: "출시는 12월", type: "project", file: "/memories/team/기밀/일정.md" }]), config, NOW);
+
+        expect(outcome.written).toEqual([]);
+        expect((await readDriveFile(secret, "memory/일정.md", owner, config))?.content).not.toContain("12월");
     });
 
     it("DM 의 날것은 그 DM 공간에만 쓴다", async () =>

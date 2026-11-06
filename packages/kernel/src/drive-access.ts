@@ -1,6 +1,7 @@
 import {
     audienceOf,
     audienceSeesSpace,
+    audienceCoversFile,
     audienceCoversSpace,
     canEditFile,
     canRead,
@@ -173,7 +174,8 @@ export const fileAccess = async (scope: SpaceScope, path: string, by: DriveCalle
 
     if (caller?.actor.type === "compiler")
     {
-        const writes = compilerWrites(roster, caller.actor.compiler, scope, path);
+        // ⚠ 공유한 파일이면 공유받은 공간도 그 날것의 청중이 덮어야 쓴다. 비공개 채널의 메모리를 넓은 공간에 공유했으면 정리기가 그 파일을 고치지 않는다
+        const writes = compilerWrites(roster, caller.actor.compiler, scope, path) && audienceCoversFile(caller.actor.compiler.audience, placed.file, roster);
 
         return compilerReads(roster, caller.actor.compiler, scope, path) ? { caller, roster, spaceId: placed.spaceId, file: { owner: scope, shares: [] }, writable: writes, owned: writes } : undefined;
     }
