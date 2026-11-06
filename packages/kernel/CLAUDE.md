@@ -44,7 +44,6 @@ Agent SDK 어댑터입니다. 실물 세션과 녹취 재생이 같은 사건(`@
 | `channel-briefing.ts` | 채널 세션들의 차례에 붙일 브리핑(`briefingFor`). 스레드 세션은 재료(채널 · 스레드의 말 · 위임 · 전한 말의 꼬리표, 첫 차례면 채널의 목적(`purposeOf`) · 메모리(`memory-context.ts`) · 이 채널 공간에 공유받은 파일)를 모아 도메인의 `composeBriefing` 에, 코디네이터의 채널 세션은 첫 차례와 압축 뒤 첫 차례(`compactedSince`)에 채널(목적 포함) · 메모리 · 공유받은 파일을, 차례마다 받은 말(남긴 사람 · `coordinator.send` 의 꼬리표) · 답이 설 스레드(`replyThreadOf`) · 아직 실리지 않은 스레드 끝 알림을 `composeChannelBriefing` 에 넘긴다. 공유받은 파일은 드라이브 API 의 `listSpace` 를 그 세션의 자격으로 불러 받아 청중이 읽지 못하는 공유는 싣지 않는다 |
 | `channel-wake.ts` | 스레드가 끝났을 때. 에이전트가 `thread.done` 으로 끝낸 차례가 끝나면(`recordThreadTurn`) · 사람이 「완료하기」를 누르면(`completeThread`) 코디네이터의 채널 세션에 그 한 줄(때 · 링크를 단 제목 · 끝낸 이 · 그 스레드에 쓴 파일) · 결과 · 마지막 답을 알린다. 날짜별 일지는 2026-11-06 에 걷었다. 끝난 스레드에 사람이 답하면 다시 연다(`reopenThread`). 중간 차례와 코디네이터가 끝낸 스레드는 알리지 않는다. 하루 끝 정리는 없다 |
 | `channel-session.ts` | 코디네이터의 채널 세션(채널마다 하나, 머리의 `channel` 에 날짜 없이 채널). 찾기(`channelSession`, 하루치 채널 세션은 찾지 않는다 · `channelMarkOf`) · 보내기(`sendToChannel`: 있으면 잇고 없으면 「채널 이름 · 팀 코디네이터」로 연다) · 스레드 끝 알림(`noteToChannel`: 없으면 차례 없이 열고 `channel.noted` 를 덧붙여 쉬고 있으면 늘 같은 말 `WAKE_TEXT` 로 곧바로 깨운다, 돌고 있으면 그 차례 뒤 `wakeOnNotes`). 같은 채널의 일은 한 줄로 세우고, 사람이 보내도 그 조직의 시스템(`channel`)으로 열고 잇는다(연 사람 없음) |
-| `channel-origin.ts` | 세션이 선 채널과 스레드(`channelOfSession`). 스레드 세션이면 그 스레드, 코디네이터의 채널 세션이면 머리에 적은 채널과 지금 차례를 연 말이 온 스레드(알림으로 깨운 차례면 없다)다. 모델이 넘긴 값으로 정하지 않는다 |
 | `templates.ts` | 팀 템플릿. 팀을 뽑아 초안 만들기(`exportTeam`, 팀의 목적은 담고 기억 · 프로젝트 파일 · 대화는 담지 않는다) · 버전으로 저장하기(`saveTemplate`) · 두 버전 견주기 |
 | `template-inject.ts` | 템플릿을 다른 조직에 넣기(`injectTemplate`: 도메인의 계획대로 팀(칸을 채운 목적) · 정의 · 배포 · 팀 코디네이터 · 틀 · 승인자를 만들고 소개와 빠진 앱을 돌려준다), 넣기 전에 같은 계획만 세우기(`previewInjection`), 팀의 프로젝트 템플릿으로 프로젝트 열기(`openProjectFromTemplate`, 넣을 때 채운 프로젝트의 목적으로, 팀 코디네이터가 없는 팀은 `no_lead`) |
 | `introductions.ts` | 넣은 팀원의 소개를 팀 채널 본문에 그 배포가 쓴 메시지로 올린다(`introduceMembers`). 받는 이를 고르지 않아 세션이 열리지 않고, 그 팀의 배포 팀원만 올린다 |
@@ -57,7 +56,6 @@ Agent SDK 어댑터입니다. 실물 세션과 녹취 재생이 같은 사건(`@
 | `channel-thread.ts` | 스레드에 서는 코디네이터의 줄(`coordinatorReplies`). 채널 세션이 그 스레드에서 받은 말과 답을 스레드의 답하는 이 하나로 세우고, 세션 번호는 채널 세션이다 |
 | `system-tools/drive.ts` | 드라이브의 시스템 도구 넷(`drive.list` · `drive.read` · `drive.write` · `drive.history`). `drive.list` 는 공유받은 파일에 `shared`(주인 공간의 번호 · 이름 · 권한)를 싣고, 그 파일은 주인 공간의 번호로 읽고 고친다. 공유하는 도구는 두지 않는다. 세션의 자격으로 드라이브 API 를 부르고 없음 · 거절 · 청중보다 넓음(`WIDER_SPACE`) · 어긋남 · 쓸 수 없음을 한국어로 알린다. `drive.write` 는 DM 을 연 사람에게 물을 공간이면 `widens` 로 물을 것을 준다. `drive.read` 는 링크 파일이면 주소(`link`)와 열 수 있는 앱의 도구 이름(`openers`)을 함께 준다 |
 | `system-tools/channel.ts` | 채널의 시스템 도구 셋(`summary.update` 는 2026-11-06 에 메모리 도구로 갈음해 걷었다). 구성원이고 그 세션의 청중이 볼 수 있는 채널만 읽고 찾는 `channel.read`(채널 없이 부르면 그 채널의 목록) · `channel.search`(`reach` · `reachable`, 12b, 그 채널 공간의 파일 경로도 찾고 공유받은 파일은 주인 공간의 번호 · `shared` 와 함께, 드라이브 API 를 세션의 자격으로 불러), 코디네이터만 받는 `thread.open`(본문에 `@팀원 제목` 을 남기고 위임장으로 스레드를 연다, 사슬을 센다). 쓰는 도구는 지금 대화의 청중보다 넓은 채널을 거절하고(`widerThanAudience`), DM 을 연 사람이 구성원인 채널이면 먼저 묻는다(`widensChannel`, 허락받은 호출만 쓴다). 거절 글은 역할 이름(`roleOf`: 팀 코디네이터 · 코디네이터, 조사는 `roleWith`)으로 부른다 |
-| `system-tools/inbox.ts` | 받은편지함의 시스템 도구 `inbox.report`. 코디네이터(팀 코디네이터 · 프로젝트의 코디네이터)만 받고, `postToInbox` 로 그 배포가 보낸 보고를 올리며 그 세션이 선 채널 · 스레드(`channelOfSession`)를 싣는다. 제목 80자 · 본문 1000자는 처리기가 재고 해요체로 거절한다. 재생에서도 처리기를 다시 부른다(`replays`) |
 | `system-tools/relay.ts` | 말 전하기의 시스템 도구 둘. 코디네이터만 받는 `thread.send`(이미 있는 스레드의 그 에이전트 세션을 그 말로 잇는다, 받는 이를 비우면 마지막으로 연 다른 에이전트) · 채널 스레드의 에이전트가 쓰는 `coordinator.send`(코디네이터의 채널 세션에 보내고 답은 보낸 스레드에 선다, 재생에서도 처리기를 다시 부른다) |
 | `system-tools/relay-chain.ts` | 말 전하기의 사슬. 지금 차례를 연 말의 꼬리표로 사슬을 읽고(`turnChain`), 한 번 더 전해도 되는지 잰다(`relayOrStop`: 사람의 말 하나 뒤 세 번, 넘으면 해요체로 거절만 한다). 전한 말은 보낸 차례의 고른 것을 싣는다 |
 | `system-tools/thread.ts` | 스레드의 시스템 도구 `thread.done`. 채널 스레드의 세션에만 주고, 결과 한두 줄로 장부에 그 스레드를 끝남으로 적는다(알림은 그 차례가 끝날 때 커널이 보낸다). 재생에서도 처리기를 다시 부른다(`replays`) |
@@ -91,7 +89,7 @@ Agent SDK 어댑터입니다. 실물 세션과 녹취 재생이 같은 사건(`@
 | `grants.ts` | 앱 하나 · 세션 하나에 쓰이는 열쇠(토큰 · 읽기 API 주소 · 앱 API 의 뿌리 `apiUrl`)와 읽기 API(`appMessages`). 범위는 앱이 지금 가진 권한이 정하고, 읽을 때마다 앱이 한 일로 남긴다 |
 | `app-consent.ts` | 설치할 때의 동의(9단계): 동의와 함께 설치(`installWithConsent`) · 동의 고치기(`setAppGrant`) · 동의 화면(`appConsent`) · 앱이 지금 가진 권한(`grantedPermissions` · `withGrants`) · 개발자에게 대화 공유(`shareConversations`, 7d-3) · 앱이 한 일 남기기(`auditAppCall` · 화면의 도구 `auditWidgetTool`)와 읽기(`appCalls`) |
 | `app-api.ts` | 앱이 열쇠로 부르는 API(9단계): 메모리(`appMemory` · `appMemoryWrite`, 그 배포의 에이전트 공간 `memory/` 를 드라이브 API 로, 앱의 폴더는 `memory/apps/<앱>/`) · 드라이브(`appDriveSpaces` · `appDriveList` · `appDriveRead` · `appDriveWrite`) · 알림(`appNotify`) · 다시 깨우기(`appSchedule`). 앱 → 열쇠 → 세션 → 동의 → 배포 차례로 판정하고 부름마다 앱이 한 일로 남긴다 |
-| `inbox.ts` | 조직의 받은편지함(9단계). 올리기(`postToInbox`: 앱의 `notify` 와 시스템 도구 `inbox.report` 가 함께 쓴다) · 읽기 · 읽음으로 적기. 알림은 그 알림이 나온 대화를 볼 수 있는 사람에게만 선다(12b) |
+| `inbox.ts` | 조직의 받은편지함(9단계). 올리기(`postToInbox`: 앱의 `notify` 와 지금은 앱의 `notify` 만 쓴다) · 읽기 · 읽음으로 적기. 알림은 그 알림이 나온 대화를 볼 수 있는 사람에게만 선다(12b) |
 | `developer.ts` | 개발자 기록(`developerRecords`): 앱이 쓰인 세션을 지금의 동의 범위로, 사람과 에이전트를 앱마다 다른 가명으로, 도구 · API 의 쓰임새와 함께 |
 | `webhooks.ts` | 장부에 덧붙은 사건을 번호와 종류만 실은 웹훅으로 구독한 앱에 보낸다. 훅은 보내지 않는다 |
 | `widgets.ts` | 화면이 세션에 하는 일(말 보내기 · 문맥 붙이기 · 화면 상태). 어느 앱의 화면인지는 장부의 `app.widget` 이 정한다 |
@@ -159,10 +157,8 @@ Agent SDK 어댑터입니다. 실물 세션과 녹취 재생이 같은 사건(`@
   `toolOptions`). 묻지 않는 것은 읽기만 하는 도구뿐이고, 들어온 값은 SDK 의 zod 검사를 지났어도 Effect Schema 로 다시 확인한다
   (`docs/decisions/2026-11-05-시스템-도구는-SDK-의-프로세스-안-MCP-서버로-붙이고-채널-요약은-드라이브에-둔다.md`).
 - ⚠ **재생은 도구를 돌리지 않는 것이 기본이다.** 녹취의 결과를 그대로 낸다. 입력에 녹취를 뜬 날의 장부 번호가 없는 시스템 도구만 `replays` 를
-  켜고, 재생에서도 녹취의 입력으로 지금의 세션의 자격으로 처리기를 다시 부른다(`inbox.report` · `coordinator.send` · `thread.done`). 사건은 여전히 녹취의 것을 낸다.
-- ⚠ **받은편지함 보고는 코디네이터만 하고, 링크는 커널이 세션에서 찾는다**(`system-tools/inbox.ts` · `channel-origin.ts`). 팀원은 스레드에 답하고,
-  그 채널의 코디네이터가 아닌 세션이 부르면 위로 흘러가는 길을 알리고 거절한다
-  (`docs/decisions/2026-11-05-시스템-도구는-SDK-의-프로세스-안-MCP-서버로-붙이고-채널-요약은-드라이브에-둔다.md` 「10c-3」).
+  켜고, 재생에서도 녹취의 입력으로 지금의 세션의 자격으로 처리기를 다시 부른다(`coordinator.send` · `thread.done`). 사건은 여전히 녹취의 것을 낸다.
+- ⚠ **에이전트는 받은편지함에 올리지 않는다(2026-11-06, 사람의 결정).** 받은편지함은 앱의 `notify` 가 쓰는 자리이고, 시스템 도구 `inbox.report` 는 걷었다.
 - ⚠ **채널 스레드의 세션은 차례마다 브리핑을 받는다**(`turns.ts`). 브리핑은 모델 입력 맨 앞에 붙고 `user.said` 는 그대로라 재생도 같은 말로 녹취를
   찾는다. **코디네이터의 채널 세션은 채널마다 하나이고 끊지 않는다.** 코디네이터에게 가는 말(멘션 없는 말 · 코디네이터를 부른 말 · `coordinator.send`)이
   모두 그 세션에 오고 답은 그 말이 온 스레드에 선다. 스레드가 끝나면(`thread.done` · 사람의 「완료하기」) 커널이 그 세션을 곧바로

@@ -121,7 +121,6 @@ const TOOL_NOTES: Readonly<Record<string, string>> = {
     mcp__os__coordinator_send: "코디네이터에게 말을 전한다. 코디네이터의 채널 세션에 닿는다",
     mcp__os__thread_done: "맡은 일을 마쳤으면 결과 한두 줄로 이 스레드를 끝낸다. 코디네이터에게 결과가 간다. 되묻거나 아직 하는 중이면 부르지 않는다",
     mcp__os__memory_view: "메모리의 자리 · 목록 · 본문을 본다. 메모리를 고치는 것은 memory_create · memory_str_replace · memory_insert 다",
-    mcp__os__inbox_report: "사람의 받은편지함에 보고한다",
 };
 
 const roleLabel = (line: ThreadLine): string =>
