@@ -1,0 +1,149 @@
+import { describe, expect, it } from "vitest";
+
+import { chooseOpener, isLinkFile, LINK_MEDIA_TYPE, linkFileName, linkOpenersFor, linkPreferenceKey, linkText, matchesOpenPattern, readLink, validOpenPattern } from "./link";
+
+describe("드라이브의 링크 파일", () =>
+{
+    it("링크 파일의 내용은 { url, title? } JSON 이고 http · https 주소만 받는다", () =>
+    {
+        expect(readLink('{"url":"https://www.notion.so/team/plan-1","title":"분기 계획"}')).toEqual({ ok: true, link: { url: "https://www.notion.so/team/plan-1", title: "분기 계획" } });
+        expect(readLink('{"url":"http://127.0.0.1:3820/cards"}')).toEqual({ ok: true, link: { url: "http://127.0.0.1:3820/cards" } });
+        expect(readLink('{"url":"javascript:alert(1)"}').ok).toBe(false);
+        expect(readLink('{"url":"file:///etc/passwd"}').ok).toBe(false);
+        expect(readLink('{"url":"notion.so/plan"}').ok).toBe(false);
+        expect(readLink("https://www.notion.so/plan").ok).toBe(false);
+        expect(readLink('{"title":"주소 없음"}').ok).toBe(false);
+    });
+
+    it("주소에 사용자 이름이나 비밀번호를 담은 링크는 받지 않는다", () =>
+    {
+        expect(readLink('{"url":"https://me:secret@www.notion.so/plan"}')).toEqual({ ok: false, reason: "주소에 아이디나 비밀번호를 넣지 말아 주세요." });
+    });
+
+    it("제목은 앞뒤 빈칸을 걷고, 비었으면 없는 것으로 읽으며, 200자를 넘으면 받지 않는다", () =>
+    {
+        expect(readLink('{"url":"https://a.example/","title":"  계획  "}')).toEqual({ ok: true, link: { url: "https://a.example/", title: "계획" } });
+        expect(readLink('{"url":"https://a.example/","title":"   "}')).toEqual({ ok: true, link: { url: "https://a.example/" } });
+        expect(readLink(JSON.stringify({ url: "https://a.example/", title: "가".repeat(201) })).ok).toBe(false);
+    });
+
+    it("주소는 정준 꼴로 읽어, 호스트는 소문자이고 경로가 비면 / 이다", () =>
+    {
+        expect(readLink('{"url":"HTTPS://WWW.Notion.SO"}')).toEqual({ ok: true, link: { url: "https://www.notion.so/" } });
+    });
+
+    it("링크를 쓴 글은 다시 읽으면 같은 링크다", () =>
+    {
+        const link = { url: "https://www.notion.so/plan", title: "계획" };
+
+        expect(readLink(linkText(link))).toEqual({ ok: true, link });
+        expect(linkText({ url: "https://a.example/" })).toBe('{\n  "url": "https://a.example/"\n}\n');
+    });
+
+    it("경로가 .link 로 끝나거나 형식이 링크의 형식이면 링크 파일이다", () =>
+    {
+        expect(isLinkFile("자료/계획.link")).toBe(true);
+        expect(isLinkFile("자료/계획.LINK")).toBe(true);
+        expect(isLinkFile("자료/계획.md", LINK_MEDIA_TYPE)).toBe(true);
+        expect(isLinkFile("자료/계획.md", `${LINK_MEDIA_TYPE}; charset=utf-8`)).toBe(true);
+        expect(isLinkFile("자료/계획.md", "text/markdown")).toBe(false);
+    });
+
+    it("링크 파일의 이름은 제목, 없으면 주소의 호스트로 짓고 경로에 쓰지 못하는 글자를 걷는다", () =>
+    {
+        expect(linkFileName({ url: "https://www.notion.so/plan", title: "분기 계획" })).toBe("분기 계획.link");
+        expect(linkFileName({ url: "https://www.notion.so/plan" })).toBe("www.notion.so.link");
+        expect(linkFileName({ url: "https://a.example/", title: "a/b: c?" })).toBe("a b c.link");
+        expect(linkFileName({ url: "https://a.example/", title: "///" })).toBe("a.example.link");
+    });
+
+    it("「항상 이 앱으로 열기」의 열쇠는 주소의 호스트(소문자)다", () =>
+    {
+        expect(linkPreferenceKey("https://WWW.notion.so/team/plan?x=1")).toBe("www.notion.so");
+        expect(linkPreferenceKey("http://127.0.0.1:3820/cards")).toBe("127.0.0.1:3820");
+    });
+});
+
+describe("앱이 열 수 있는 주소의 패턴", () =>
+{
+    it("패턴은 http(s) 의 스킴 · 호스트 · 경로로 적고, 호스트 맨 앞의 *. 과 경로의 * 만 와일드카드다", () =>
+    {
+        expect(validOpenPattern("https://www.notion.so/*")).toBe(true);
+        expect(validOpenPattern("https://*.notion.site/*")).toBe(true);
+        expect(validOpenPattern("http://127.0.0.1:3820/cards/*")).toBe(true);
+        expect(validOpenPattern("https://www.notion.so")).toBe(false);
+        expect(validOpenPattern("*://www.notion.so/*")).toBe(false);
+        expect(validOpenPattern("https://*/*")).toBe(false);
+        expect(validOpenPattern("https://www.*.so/*")).toBe(false);
+        expect(validOpenPattern("ftp://files.example/*")).toBe(false);
+        expect(validOpenPattern("https://www.notion.so/*?x=*")).toBe(false);
+    });
+
+    it("호스트 맨 앞의 *. 은 그 아래 이름만 덮고 그 이름 자체는 덮지 않는다", () =>
+    {
+        expect(matchesOpenPattern("https://*.notion.site/*", "https://team.notion.site/plan")).toBe(true);
+        expect(matchesOpenPattern("https://*.notion.site/*", "https://a.b.notion.site/plan")).toBe(true);
+        expect(matchesOpenPattern("https://*.notion.site/*", "https://notion.site/plan")).toBe(false);
+        expect(matchesOpenPattern("https://*.notion.site/*", "https://evilnotion.site/plan")).toBe(false);
+    });
+
+    it("경로의 * 는 / 를 넘어 무엇이든 덮고, 쿼리와 조각은 견주지 않는다", () =>
+    {
+        expect(matchesOpenPattern("https://www.notion.so/*", "https://www.notion.so/")).toBe(true);
+        expect(matchesOpenPattern("https://www.notion.so/team/*", "https://www.notion.so/team/a/b?x=1#c")).toBe(true);
+        expect(matchesOpenPattern("https://www.notion.so/team/*", "https://www.notion.so/other/a")).toBe(false);
+        expect(matchesOpenPattern("https://www.notion.so/team", "https://www.notion.so/team/a")).toBe(false);
+    });
+
+    it("스킴이나 포트가 다르면 맞지 않고, 호스트는 대소문자를 가리지 않는다", () =>
+    {
+        expect(matchesOpenPattern("https://www.notion.so/*", "http://www.notion.so/plan")).toBe(false);
+        expect(matchesOpenPattern("https://www.notion.so/*", "https://www.notion.so:8443/plan")).toBe(false);
+        expect(matchesOpenPattern("https://www.notion.so/*", "https://www.notion.so:443/plan")).toBe(true);
+        expect(matchesOpenPattern("http://127.0.0.1:3820/*", "http://127.0.0.1:3820/cards")).toBe(true);
+        expect(matchesOpenPattern("https://WWW.Notion.so/*", "https://www.NOTION.so/plan")).toBe(true);
+        expect(matchesOpenPattern("not a pattern", "https://www.notion.so/plan")).toBe(false);
+    });
+});
+
+describe("링크를 열 앱 고르기", () =>
+{
+    const notion = { id: "notion", name: "노션", permissions: ["drive.open"], opens: [{ urls: ["https://www.notion.so/*"], tool: "open_page" }] };
+    const board = { id: "board", name: "보드", permissions: ["drive.read", "drive.open"], opens: [{ urls: ["https://*.example.com/*"], tool: "show" }, { urls: ["https://www.notion.so/*"], tool: "import_page" }] };
+    const quiet = { id: "quiet", name: "조용한 앱", permissions: ["drive.read"], opens: [{ urls: ["https://www.notion.so/*"], tool: "open_page" }] };
+
+    it("열 수 있는 앱은 「드라이브 링크 열기」를 가진 앱 가운데 주소가 맞는 첫 opens 줄의 도구이고, 앱마다 하나다", () =>
+    {
+        expect(linkOpenersFor([notion, board, quiet], "https://www.notion.so/plan")).toEqual([
+            { appId: "notion", name: "노션", tool: "open_page" },
+            { appId: "board", name: "보드", tool: "import_page" },
+        ]);
+        expect(linkOpenersFor([notion, board], "https://cards.example.com/x")).toEqual([{ appId: "board", name: "보드", tool: "show" }]);
+        expect(linkOpenersFor([{ id: "plain", name: "평범한 앱", permissions: ["drive.open"] }], "https://www.notion.so/plan")).toEqual([]);
+    });
+
+    it("열 수 있는 앱이 하나면 고르지 않고 그 앱으로 연다", () =>
+    {
+        expect(chooseOpener([{ appId: "notion", name: "노션", tool: "open_page" }], undefined)).toEqual({ kind: "open", opener: { appId: "notion", name: "노션", tool: "open_page" }, remembered: false });
+    });
+
+    it("열 수 있는 앱이 여럿이면 처음에는 고르게 하고, 기억한 앱이 그 가운데 있으면 고르지 않고 연다", () =>
+    {
+        const openers = [{ appId: "notion", name: "노션", tool: "open_page" }, { appId: "board", name: "보드", tool: "import_page" }];
+
+        expect(chooseOpener(openers, undefined)).toEqual({ kind: "choose", openers });
+        expect(chooseOpener(openers, "board")).toEqual({ kind: "open", opener: openers[1], remembered: true });
+    });
+
+    it("기억한 앱이 더는 열 수 없으면(지웠거나 권한을 거뒀으면) 다시 고르게 한다", () =>
+    {
+        const openers = [{ appId: "notion", name: "노션", tool: "open_page" }, { appId: "board", name: "보드", tool: "import_page" }];
+
+        expect(chooseOpener(openers, "gone")).toEqual({ kind: "choose", openers });
+    });
+
+    it("열 수 있는 앱이 없으면 창 안에서 연다", () =>
+    {
+        expect(chooseOpener([], "notion")).toEqual({ kind: "none" });
+    });
+});
