@@ -17,7 +17,7 @@ describe("드라이브의 링크 파일", () =>
 
     it("주소에 사용자 이름이나 비밀번호를 담은 링크는 받지 않는다", () =>
     {
-        expect(readLink('{"url":"https://me:secret@www.notion.so/plan"}')).toEqual({ ok: false, reason: "주소에 아이디나 비밀번호를 넣지 말아 주세요." });
+        expect(readLink('{"url":"https://me:secret@www.notion.so/plan"}')).toEqual({ ok: false, reason: "아이디와 비밀번호를 뺀 주소를 넣어 주세요." });
     });
 
     it("제목은 앞뒤 빈칸을 걷고, 비었으면 없는 것으로 읽으며, 200자를 넘으면 받지 않는다", () =>

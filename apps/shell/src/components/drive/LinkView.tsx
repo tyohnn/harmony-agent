@@ -96,7 +96,7 @@ export function LinkView({ space, path }: { readonly space: SpaceScope; readonly
 
             {state.kind === "choose"
                 ? (
-                    <div role="group" aria-label="열 앱" className="flex flex-col gap-3">
+                    <div role="group" aria-label="앱 고르기" className="flex flex-col gap-3">
                         <p className="font-medium">어느 앱으로 열까요?</p>
                         <ul className="flex flex-wrap gap-2">
                             {state.openers.map((opener) => (

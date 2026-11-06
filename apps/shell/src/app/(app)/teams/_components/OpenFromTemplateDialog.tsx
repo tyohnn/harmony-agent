@@ -34,7 +34,7 @@ export function OpenFromTemplateDialog({ teamId, template, open, onOpenChange }:
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent>
-                <DialogHeader><DialogTitle>템플릿으로 프로젝트 열기</DialogTitle></DialogHeader>
+                <DialogHeader><DialogTitle>템플릿으로 프로젝트 만들기</DialogTitle></DialogHeader>
                 <form
                     className="flex flex-col gap-5"
                     onSubmit={(event) =>
@@ -69,7 +69,7 @@ export function OpenFromTemplateDialog({ teamId, template, open, onOpenChange }:
                     {error === null ? null : <p role="alert" className="text-[length:var(--ui-text-sm)] text-destructive">{error}</p>}
                     <DialogFooter>
                         <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>닫기</Button>
-                        <Button type="submit" disabled={saving || name.trim() === ""}>열기</Button>
+                        <Button type="submit" disabled={saving || name.trim() === ""}>만들기</Button>
                     </DialogFooter>
                 </form>
             </DialogContent>

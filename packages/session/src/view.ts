@@ -231,6 +231,14 @@ const answered = (view: SessionView, requestId: string, decision: Decision): Ses
     return { ...next, status: "running" };
 };
 
+/** 대화의 메모리 줄에 서는 이름. `MEMORY.md` 는 「핵심 메모리」, 나머지는 `memory/` 와 확장자 `.md` 를 뗀다 */
+const memoryLabel = (path: string): string =>
+{
+    const bare = path.replace(/^memory\//u, "");
+
+    return bare === "MEMORY.md" ? "핵심 메모리" : bare.replace(/\.md$/u, "");
+};
+
 export const reduce = (view: SessionView, event: SessionEvent): SessionView =>
 {
     // ⚠ 하위 에이전트의 사건은 이 세션의 대화에 넣지 않는다. 그 에이전트의 페이지가 `subagentEvents` 로 따로 접는다
@@ -274,7 +282,7 @@ export const reduce = (view: SessionView, event: SessionEvent): SessionView =>
         case "tasks.background":
             return { ...view, background: event.tasks };
         case "memory.written":
-            return { ...view, turns: [...view.turns, { kind: "notice", id: `memory:${view.turns.length}`, text: `메모리에 적었어요 · ${event.paths.join(", ")}` }] };
+            return { ...view, turns: [...view.turns, { kind: "notice", id: `memory:${view.turns.length}`, text: `메모리에 적었어요 · ${event.paths.map(memoryLabel).join(", ")}` }] };
         case "channel.briefed":
             return { ...view, turns: [...view.turns, { kind: "notice", id: `briefed:${view.turns.length}`, text: event.mode === "delta" ? "스레드에 새로 온 말을 함께 보냈어요" : "채널 브리핑을 함께 보냈어요" }] };
         case "channel.noted":

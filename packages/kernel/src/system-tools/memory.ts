@@ -38,21 +38,21 @@ const memoryPath = Schema.String.check(Schema.isMinLength(1)).annotate({
 
 const fileText = Schema.String.annotate({ description: "파일의 내용 전체. MEMORY.md 가 아니면 맨 앞에 frontmatter(---, name: …, description: …, ---)를 단다" });
 
-export const NO_PLACE = "그 메모리 자리를 찾지 못했어요. 이 대화에 없는 자리예요. memory_view 에 /memories 를 주어 이 대화의 자리를 보세요.";
-export const NO_FILE = "그 메모리 파일을 찾지 못했어요. memory_view 로 그 자리의 파일을 보세요.";
-export const NOT_FILE = "메모리 파일의 경로는 .md 로 끝나야 해요. 예: /memories/project/tone.md";
-export const INVALID_PATH = "쓸 수 없는 경로예요. /memories/<자리>/<파일>.md 처럼 적고 .. 로 나가지 마세요.";
-export const NO_FRONTMATTER = "MEMORY.md 가 아닌 메모리 파일은 맨 앞에 frontmatter 가 있어야 해요. ---, name: 짧은 이름, description: 언제 읽을지 한 줄, --- 을 달아 다시 써 주세요.";
-export const TOO_LARGE = "메모리 파일 하나는 100KB 까지예요. 나눠서 써 주세요.";
-export const NOT_COORDINATOR = "팀 · 프로젝트의 MEMORY.md 는 그 채널의 코디네이터만 고쳐요. 이 자리의 다른 메모리 파일(frontmatter 를 단 .md)에 쓰거나 mcp__os__coordinator_send 로 코디네이터에게 전해 주세요.";
-export const WIDER_MEMORY = "이 메모리는 지금 대화보다 보는 사람이 많아서 여기서는 쓸 수 없어요. 이 대화의 자리(채널이면 그 채널, DM 이면 /memories/dm)에 써 주세요.";
+export const NO_PLACE = "이 대화에 없는 메모리 자리예요. 이 대화의 자리를 먼저 살펴 주세요. (memory_view /memories)";
+export const NO_FILE = "그 메모리 파일을 찾지 못했어요. 그 자리의 파일을 먼저 살펴 주세요. (memory_view)";
+export const NOT_FILE = "메모리 파일은 마크다운 파일이어야 해요. (.md, 예: /memories/project/tone.md)";
+export const INVALID_PATH = "쓸 수 없는 경로예요. 자리 안의 파일 경로로 적어 주세요. (/memories/<자리>/<파일>.md, .. 는 쓰지 않아요)";
+export const NO_FRONTMATTER = "핵심 메모리가 아닌 파일은 맨 앞에 이름과 설명을 달아 주세요. (frontmatter: ---, name: 짧은 이름, description: 언제 읽을지 한 줄, ---)";
+export const TOO_LARGE = "메모리 파일이 너무 커요. 여러 파일로 나눠 주세요. (파일 하나에 100KB까지)";
+export const NOT_COORDINATOR = "팀 · 프로젝트의 핵심 메모리는 그 채널의 코디네이터만 고쳐요. 이 자리의 다른 메모리 파일에 쓰거나 코디네이터에게 전해 주세요. (MEMORY.md, mcp__os__coordinator_send)";
+export const WIDER_MEMORY = "이 메모리는 지금 대화보다 보는 사람이 많아서 여기서는 쓸 수 없어요. 이 대화의 자리에 써 주세요. (채널이면 그 채널, DM 이면 /memories/dm)";
 /**
  * 에이전트 메모리는 대화에서 쓰지 않는다(보안 리뷰 2026-11-06, 사람의 결정). 공개 채널의 누구나 시켜서 쓴 것이 다른 사람의 DM 차례에 실려 지시를
  * 심는 통로가 되기 때문이다. 어디서나 쓸 일솜씨는 백그라운드 정리기가 대화에서 골라 적고, 조직 소유자는 드라이브 화면에서 고친다.
  */
 export const AGENT_MEMORY_READONLY = "에이전트 메모리는 대화에서 고칠 수 없어요. 이 자리의 메모리(프로젝트 · 팀 · DM)에 적어 주세요. (/memories/agent 는 읽기 전용)";
 const DENIED = "이 메모리 자리에는 쓸 수 없어요. 읽기만 할 수 있는 자리예요.";
-const CONFLICT = "그 사이 다른 이가 이 메모리를 고쳤어요. memory_view 로 지금 내용을 읽고 다시 고쳐 주세요.";
+const CONFLICT = "그사이 누군가 이 메모리를 고쳤어요. 지금 내용을 읽고 다시 고쳐 주세요. (memory_view)";
 const EXISTS = "옮길 자리에 이미 파일이 있어요. 다른 경로를 고르거나 그 파일을 먼저 지워 주세요.";
 const FOLDER = "폴더는 지우지 않아요. 파일을 하나씩 지워 주세요.";
 
@@ -63,12 +63,12 @@ const indexTooLong = (place: MemoryPlace, content: string): string | undefined =
         const tokens = roughTokens(content);
 
         return tokens > CHANNEL_INDEX_TOKENS
-            ? `팀 · 프로젝트의 MEMORY.md 는 어림 ${CHANNEL_INDEX_TOKENS.toLocaleString("en-US")} 토큰까지예요(지금 ${tokens.toLocaleString("en-US")}). 줄이고, 자세한 것은 다른 메모리 파일로 옮겨 가리켜 주세요.`
+            ? `핵심 메모리가 너무 길어요. 줄이고, 자세한 것은 다른 메모리 파일로 옮겨 가리켜 주세요. (MEMORY.md, 어림 ${CHANNEL_INDEX_TOKENS.toLocaleString("en-US")} 토큰까지, 지금 ${tokens.toLocaleString("en-US")})`
             : undefined;
     }
 
     return content.split("\n").length > MEMORY_INDEX_LINES || new TextEncoder().encode(content).length > MEMORY_INDEX_BYTES
-        ? `MEMORY.md 는 ${MEMORY_INDEX_LINES}줄 · ${MEMORY_INDEX_BYTES.toLocaleString("en-US")}바이트까지 대화에 실려요. 줄이고, 자세한 것은 다른 메모리 파일로 옮겨 가리켜 주세요.`
+        ? `핵심 메모리가 너무 길어서 대화에 다 실리지 않아요. 줄이고, 자세한 것은 다른 메모리 파일로 옮겨 가리켜 주세요. (MEMORY.md, ${MEMORY_INDEX_LINES}줄 · ${MEMORY_INDEX_BYTES.toLocaleString("en-US")}바이트까지)`
         : undefined;
 };
 
@@ -300,7 +300,7 @@ export const memoryStrReplace = defineTool({
         {
             const count = current.split(input.old_str).length - 1;
 
-            return count === 1 ? current.replace(input.old_str, input.new_str) : { fail: count === 0 ? "바꿀 글(old_str)을 찾지 못했어요. memory_view 로 지금 내용을 읽고 그대로 적어 주세요." : `바꿀 글(old_str)이 ${count}번 나와요. 앞뒤를 더 붙여 한 번만 나오게 적어 주세요.` };
+            return count === 1 ? current.replace(input.old_str, input.new_str) : { fail: count === 0 ? "바꿀 글을 찾지 못했어요. 지금 내용을 읽고 그대로 옮겨 적어 주세요. (old_str, memory_view)" : `바꿀 글이 여러 번 나와요. 앞뒤를 더 붙여 한 번만 나오게 적어 주세요. (old_str, ${count}번)` };
         }),
 });
 
@@ -318,7 +318,7 @@ export const memoryInsert = defineTool({
 
             if (input.insert_line > lines.length)
             {
-                return { fail: `그 파일은 ${lines.length}줄이에요. insert_line 은 0 부터 ${lines.length} 까지예요.` };
+                return { fail: `파일에 없는 줄이에요. 파일 안의 줄 번호를 골라 주세요. (insert_line, 0 부터 ${lines.length} 까지)` };
             }
 
             return [...lines.slice(0, input.insert_line), input.insert_text.replace(/\n$/, ""), ...lines.slice(input.insert_line)].join("\n");

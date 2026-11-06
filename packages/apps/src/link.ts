@@ -53,12 +53,12 @@ export const checkLink = (given: { readonly url: string; readonly title?: string
 
     if (url === undefined || !web(url))
     {
-        return { ok: false, reason: "http 나 https 로 시작하는 주소를 넣어 주세요." };
+        return { ok: false, reason: "http나 https로 시작하는 주소를 넣어 주세요." };
     }
 
     if (url.username !== "" || url.password !== "")
     {
-        return { ok: false, reason: "주소에 아이디나 비밀번호를 넣지 말아 주세요." };
+        return { ok: false, reason: "아이디와 비밀번호를 뺀 주소를 넣어 주세요." };
     }
 
     const title = given.title?.trim() ?? "";
@@ -76,7 +76,7 @@ export const readLink = (text: string): LinkRead =>
 {
     const body = decodeBody(text);
 
-    return Option.isNone(body) ? { ok: false, reason: "링크 파일은 { \"url\": \"https://…\" } 꼴이어야 해요." } : checkLink(body.value);
+    return Option.isNone(body) ? { ok: false, reason: "링크 파일의 형식이 맞지 않아요. 주소를 다시 확인해 주세요." } : checkLink(body.value);
 };
 
 /** 링크 파일에 쓸 글 */
