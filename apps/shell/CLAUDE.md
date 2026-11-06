@@ -12,7 +12,7 @@
 | `/members` | 지금 조직의 구성원(계정 메뉴의 「구성원」). 소유자는 초대 링크를 만들어 복사하고(링크는 만든 직후에만 보인다) 기다리는 초대를 취소하며 구성원의 역할을 바꾸거나 뺀다 |
 | `/sessions` | 새 세션. 첫 말을 보내면 세션을 열고 그 세션의 화면으로 간다 |
 | `/sessions/[id]` | 세션 하나. 사건을 받아 `fold` 로 접어 대화로 그리고, 머리의 단추로 오른쪽 곁칸을 위아래로 나눠 연다 |
-| `/teams/[id]` · `/projects/[id]` | 팀 채널과 프로젝트 채널(공개는 #, 비공개는 🔒, 12b). 구성원이 아니면 입력칸 대신 「참여하기」 막대가 선다. Slack 의 채널: 머리 · 탭(메시지 · 요약 · 파일 및 링크) · 메시지와 스레드 줄 · 입력칸, 누르면 오른쪽에 스레드 칸. `?thread=<메시지 번호>` 면 그 스레드 칸을 연 채로 연다. 코디네이터의 채널 세션이 있으면 머리의 「팀장」 · 「코디네이터」가 그 세션 하나로 간다. 프로젝트 채널은 ⋮ 메뉴의 「연결」 창에서 앱의 연결을 맺고(`?connections=1` 이면 그 창을 연 채로 연다), 「프로젝트 설정」 창에서 채널의 목적을 고친다 |
+| `/teams/[id]` · `/projects/[id]` | 팀 채널과 프로젝트 채널(공개는 #, 비공개는 🔒, 12b). 구성원이 아니면 입력칸 대신 「참여하기」 막대가 선다. Slack 의 채널: 머리 · 탭(메시지 · 메모리 · 파일 및 링크) · 메시지와 스레드 줄 · 입력칸, 누르면 오른쪽에 스레드 칸. `?thread=<메시지 번호>` 면 그 스레드 칸을 연 채로 연다. 코디네이터의 채널 세션이 있으면 머리의 「팀장」 · 「코디네이터」가 그 세션 하나로 간다. 프로젝트 채널은 ⋮ 메뉴의 「연결」 창에서 앱의 연결을 맺고(`?connections=1` 이면 그 창을 연 채로 연다), 「프로젝트 설정」 창에서 채널의 목적을 고친다 |
 | `/projects` | 프로젝트 목록과 만들기(팀장이 있는 팀 · 이름 · 공개 범위 · 목적). 그 팀의 팀장이 코디네이터를 맡고, 팀장이 있는 팀이 없으면 팀에서 팀장을 정하라고 알린다 |
 | `/agents/overview` · `/agents/sessions` · `/agents/deployments` | 에이전트 겹의 개요 · 배포로 연 세션 · 모든 배포(일정 · 다음 실행) |
 | `/agents` · `/agents/new` | 에이전트 목록과 만들기(설명 · 템플릿 · 빈 에이전트). Console 의 에이전트 화면을 따른다 |
@@ -30,7 +30,7 @@
 | `/apps/open/[id]` | 딥링크 「앱 열기」(ChatGPT 의 `?open_in_app`). 설치했으면 첫 말(`?prompt=`)을 채운 새 세션 열기 화면, 아니면 스토어 상세로 보낸다. 주소만으로 세션을 열지 않는다 |
 | `/inbox` | 조직의 받은편지함(앱의 알림 · 코디네이터의 보고). 보고에는 그 세션이 선 채널 · 스레드로 가는 「스레드 보기」 · 「채널 보기」가 붙는다. 사이드바에는 아직 자리가 없다 |
 | `/drive` · `/drive/teams/[id]` · `/drive/projects/[id]` | 조직 드라이브의 공용 · 팀 · 프로젝트 공간. 파일 칸의 「파일 올리기」(4MB 까지), 글 파일은 고치고(고칠 수 있는 사람에게만 「고치기」) 그림은 미리 보며, PDF · DOCX · PPTX · XLSX 는 출처 없는 미리 보기 틀에서 보고(그리지 못하면 「받기」 안내) 그 밖은 「받기」, 내력의 판을 누르면 그 판을 따로 읽고 미리 본다. 파일 칸과 내용 칸은 테두리 상자 없이 콘텐츠 칸을 채운다. 주인 공간에 쓸 수 있는 사람은 파일의 「공유」로 다른 공간에 보기 · 고치기로 공유하고 거둔다. 공유받은 파일은 파일 나무 밑 「공유받은 파일」에 어느 공간에서 왔는지와 함께 서고, 주인 공간의 주소로 열린다. 채널의 「파일 및 링크」도 같은 칸이다. 「링크 붙여 넣기」는 주소(와 제목)를 링크 파일(`.link`)로 두고, 링크의 지금 판은 열 수 있는 앱의 화면으로(여럿이면 처음에 「어느 앱으로 열까요?」와 「항상 이 앱으로 열기」, 연 뒤에는 「다른 앱으로 열기」), 앱이 없으면 창 안의 샌드박스 iframe 패널로 열며 「새 탭으로 열기」가 늘 선다(2026-11-06) |
-| `GET` · `PUT` · `DELETE /api/drive/shares` | 파일 하나의 공유(`?space=<주인 공간>&path=`). 공유 화면(공유할 수 있는지 · 공유한 공간 · 고를 수 있는 공간, 읽지 못하는 파일은 404) · 공유하기와 권한 바꾸기(`{ target, access }`, 주인 공간에 쓸 수 없으면 403 · 주인 공간 자신 400 · 볼 수 없는 공간 404) · 거두기(`&target=`). 공간의 목록(`GET /api/drive`)은 공유받은 줄에 `shared` 를, 파일 읽기는 `writable` 을 싣는다 |
+| `GET` · `PUT` · `DELETE /api/drive/shares` | 파일 하나의 공유(`?space=<주인 공간>&path=`). 공유 화면(공유할 수 있는지 · 공유한 공간 · 고를 수 있는 공간, 읽지 못하는 파일은 404) · 공유하기와 권한 바꾸기(`{ target, access }`, 주인 공간에 쓸 수 없으면 403 · 주인 공간 자신 400 · 볼 수 없는 공간 404) · 거두기(`&target=`). 공간의 목록(`GET /api/drive`)은 공유받은 줄에 `shared` 를, 메모리 파일에 frontmatter 의 `meta` 를, 파일 읽기는 `writable` 을 싣는다 |
 | `/drive-preview` | 드라이브 문서의 미리 보기 틀. 데이터 없는 정적 쪽이고 프록시를 지나지 않는다. `next.config.ts` 의 `headers` 가 CSP `sandbox allow-scripts` · `connect-src 'none'` 를 걸어 출처 없이 서고, 창(`FilePreview`)이 받기 창구에서 받은 바이트를 메시지로만 받는다 |
 | `GET` · `POST /api/drive/raw` | 파일의 바이트. 받기(`?space=&path=[&version=]`, 판정 뒤 Supabase 면 60초짜리 서명한 주소로 302, 로컬이면 바이트. 그림만 `inline` 이고 나머지는 `attachment`, 늘 `nosniff` · 샌드박스 CSP)와 올리기(본문은 바이트, 형식은 `Content-Type`, `&baseVersion=`, 4MB 를 넘으면 413 · 같은 이름이면 409) |
 | `POST /api/drive/open` | 링크 파일 하나를 연다(`?space=&path=`, 본문 `{ appId?, remember?, ask? }`). 커널의 `openDriveLink` 그대로 `none` · `choose` · `connect` · `failed`(까닭의 글 `error`) · `opened`(화면)로 답한다. 읽지 못하는 파일 404 · 링크가 아닌 파일 400 |
@@ -55,7 +55,7 @@
 | `POST /api/channels/[kind]/[id]/join` | 공개 채널에 들어온다(팀은 팀원, 프로젝트는 초대). 비공개 채널은 403 |
 | `GET` · `PUT /api/channels/[kind]/[id]/purpose` | 채널의 목적(200자)과 부른 사람이 고칠 수 있는지(`editable`), 고치기. 적은 적 없는 지난 채널은 처음 읽을 때 `캔버스.md` 의 첫 단락이 옮겨진다. 볼 수 없는 채널 404 · 구성원이 아니면 403 · `reason: "not-member"` · 200자를 넘으면 400. 팀 · 프로젝트를 만드는 창구도 `purpose` 를 받는다 |
 | `POST /api/threads/[id]/messages` | 스레드(뿌리 메시지)에 답한다. 부른 에이전트의 세션을 잇거나 열고, 아무도 부르지 않으면 마지막으로 부른 이가 받는다(코디네이터면 채널 세션). 끝난 스레드면 다시 연다. 받는 이가 없으면 409, 구성원이 아니면 403 |
-| `POST /api/threads/[id]/done` | 사람의 「완료하기」. 스레드를 끝내고 그날 일지에 쓰며 팀장 · 코디네이터에게 알린다. 구성원이 아니면 403 · `reason: "not-member"`, 없는 스레드는 404 |
+| `POST /api/threads/[id]/done` | 사람의 「완료하기」. 스레드를 끝내고 팀장 · 코디네이터에게 알린다. 구성원이 아니면 403 · `reason: "not-member"`, 없는 스레드는 404 |
 | `GET` · `POST /api/templates` · `GET` · `PATCH /api/templates/[id]` | 템플릿 목록과 만들기(`teamId` 면 팀을 뽑아, `content` 면 그대로), 템플릿과 판의 내력 · 새 판(어긋나면 409, 고칠 곳은 422 의 `issues`) |
 | `GET /api/templates/[id]/diff` · `POST …/plan` | 두 판의 차이(`?from=&to=`), 넣기 전의 계획(아무것도 만들지 않는다) |
 | `GET` · `POST /api/templates/[id]/inject` | 넣을 조직과 사람, 넣기. 넣은 직후 팀원의 소개를 팀 채널에 그 배포의 메시지로 올린다(`introduceMembers`) |
@@ -68,7 +68,7 @@
 | `GET` · `POST /api/deployments/[id]/computer` | 배포의 컴퓨터: 지금 환경 · 뜬 설정 · 맞는지(`drift`)와 바뀐 자리, 옮겨 갔으면 뜬 환경의 이름(`bootedFrom`). `{ action: "restart" }` 는 지금 환경의 설정으로 다시 띄운다(보관한 배포는 409) |
 | `GET` · `POST /api/environments` · `GET` · `PATCH` · `DELETE /api/environments/[id]` · `POST …/archive` | 환경의 목록(기본 환경이 없으면 이때 선다)과 만들기, 하나(가리키는 배포와 함께) · 고치기 · 지우기, 보관. 검사에 걸리면 400 과 `issues`, 보관한 환경 고치기 · 쓰는 환경과 기본 환경 지우기 · 기본 환경 보관은 409 |
 | `GET /api/deployments/[id]/app-events` · `PUT` · `DELETE …/app-events/[appId]` | 설치한 앱마다 보내는 이벤트와 이 배포의 구독(비밀은 싣지 않는다), 고른 이벤트로 구독하기 · 바꾸기, 끊기 |
-| `/api/instances` · `/api/instances/[id]/memory` | 배포 목록(새 세션의 「누구에게」), 배포의 메모리와 판 |
+| `/api/instances` · `/api/instances/[id]/memory` | 배포 목록(새 세션의 「누구에게」), 배포의 메모리와 판(그 배포의 에이전트 공간과 부른 사람과의 DM 공간 `memory/`, 2026-11-06) |
 | `GET` · `POST /api/apps` · `GET` · `DELETE /api/apps/[id]` | 설치한 앱의 목록(지금 가진 권한 `granted` · 로고 `logo` 와 함께)과 설치(매니페스트, 동의를 지나면 `{ manifest, granted }`), 앱 하나와 지우기(그 앱의 이벤트 구독을 먼저 끊고 동의도 지운다) |
 | `GET` · `PUT /api/apps/[id]/grants` · `GET /api/apps/[id]/calls` | 동의 화면의 줄과 동의 고치기(거둔 권한은 그 자리에서 막힌다), 앱이 한 일(최근 100줄, 내용 없이 자리만) |
 | `/api/apps/[id]/sessions/[sessionId]/memory` · `drive` · `notify` · `schedule` | 앱 API(9단계). 읽기 API 와 같은 열쇠로 부르고, 동의하지 않은 권한은 403 과 해요체 글 · `permission` 이다. 판정은 커널의 `app-api.ts` |
@@ -105,7 +105,7 @@
 | `(app)/_components` | 셸. 관문(`Gate`, `<Suspense>` 안에서 세션 · 소속을 보고 `/login` · `/no-access` 로 보낸다), 조직 레일(`OrgRail`: 속한 조직들, 누르면 조직을 바꾸고 문서를 다시 읽는다, 끝의 「+」는 조직 만들기 `CreateOrgDialog`)과 겹으로 바뀌는 사이드바(`SideNav`: 맨 위 겹 `HomeLayer` · 들어간 겹 `DrillLayer`), 계정 메뉴(조직 바꾸기 · 로그아웃). 채널의 스레드와 코디네이터의 채널 세션은 DM · 「최근 세션」에 서지 않는다(`sidebarSections`) |
 | `(app)/teams/templates/_components` | 템플릿 목록 · 상세(탭마다 한 파일, 탭이 함께 쓰는 줄 상자 · 파일 편집기 · 일정 줄은 `TemplateParts`) · 넣기 마법사와 계획 보기(`PlanReview`) |
 | `src/components/config` | Console 모양 상세의 조각: 화면 틀(이동 경로 · 제목 · 번호 · 마지막 업데이트 · 만든 사람 · 단추, `DetailFrame`) · 「버전」과 「렌더링됨 · 원본」 줄(`VersionBar`) · 왼쪽 제목과 오른쪽 칸의 단락(`ConfigSection` · `ConfigField`). 에이전트 상세와 템플릿 상세가 함께 쓴다 |
-| `src/components/channel` | 채널 화면(`ChannelScreen`)과 그 조각: 머리와 탭 · 메시지 줄과 스레드 줄 · 서식 줄이 있는 입력칸 · 스레드 칸(팀원은 그 세션의 대화를 `Transcript` 로, 팀장 · 코디네이터는 채널 세션이 그 스레드에서 받은 말과 답을 메시지 줄로 그리고 「완료하기」와 끝난 한 줄 「완료 · …」를 둔다) · 「요약」 탭(채널 요약 `.channel/요약.md`, `SummaryTab`) · 채널의 목적(만들 때의 `PurposeInput`, 팀 설정 · 「프로젝트 설정」 창의 `PurposeField`) · 머리의 「팀장」 · 「코디네이터」(`ChannelSessionLink`, 채널 세션 하나로 간다, 읽어 주는 이름은 「… 세션 열기」). 요약의 층(`.channel/`)은 본문의 파일 카드로 세우지 않는다. 공개 범위 고르기(`VisibilityChoice`)와 구성원이 아닌 사람의 입력칸 자리(`JoinBar`, 12b, 그 자리에는 「완료하기」도 서지 않는다) |
+| `src/components/channel` | 채널 화면(`ChannelScreen`)과 그 조각: 머리와 탭 · 메시지 줄과 스레드 줄 · 서식 줄이 있는 입력칸 · 스레드 칸(팀원은 그 세션의 대화를 `Transcript` 로, 팀장 · 코디네이터는 채널 세션이 그 스레드에서 받은 말과 답을 메시지 줄로 그리고 「완료하기」와 끝난 한 줄 「완료 · …」를 둔다) · 「메모리」 탭(그 채널 공간의 `memory/`: MEMORY.md 와 이름 · 설명으로 서는 메모리 파일, `MemoryTab`, 2026-11-06) · 채널의 목적(만들 때의 `PurposeInput`, 팀 설정 · 「프로젝트 설정」 창의 `PurposeField`) · 머리의 「팀장」 · 「코디네이터」(`ChannelSessionLink`, 채널 세션 하나로 간다, 읽어 주는 이름은 「… 세션 열기」). 메모리(`memory/`)와 지난 요약의 층(`.channel/`)은 본문의 파일 카드로 세우지 않는다. 공개 범위 고르기(`VisibilityChoice`)와 구성원이 아닌 사람의 입력칸 자리(`JoinBar`, 12b, 그 자리에는 「완료하기」도 서지 않는다) |
 | `src/components/transcript` | 대화의 줄(말 · 답 · 도구 호출 · 승인 카드 · 바뀐 파일 · 백그라운드 칩 · 대기열 · 도는 중)과 답글(발췌). 남이 시작한 차례의 승인 카드는 단추 없이 기다리는 중으로 선다(`approvalSide`, 12b). DM 의 에이전트가 더 넓은 자리에 쓰려 해서 묻는 카드는 그 자리의 이름과 「다른 사람도 볼 수 있는 자리예요.」를 세우고 「항상 허용」을 두지 않는다(`data-widening`). 에이전트가 전한 말은 보낸 이의 이름(「카피가 전했어요」)을, 사람이 채널에서 남겨 채널 세션에 온 말은 남긴 사람의 이름을 단다. 접힌 도구 호출 묶음은 종류별 요약과 줄 수를 적는다(`CallsGroup`) |
 | `src/components/composer` | 입력칸과 그 메뉴(모델 · 노력 · 권한 방식 · 「+」 · 문맥 고리) |
 | `src/components/session` | 세션 머리(제목 메뉴 · 레일과 곁칸 단추)와 입력칸이 고른 값의 저장 |

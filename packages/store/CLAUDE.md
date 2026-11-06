@@ -7,7 +7,7 @@
 | `file-store.ts` | 파일 장부. DB 없이 도는 개발용이다. 상태는 `ledger.json`, 사건은 `events/<세션>.jsonl` 에 둔다. 바이트 저장소 전의 드라이브(글을 든 파일 · 판)는 옮기기 전의 몸으로 읽고 (공간, 경로)의 해시로 파일 번호를 짓는다. 창과 콘솔이 같은 폴더를 쓰므로 부를 때마다 남이 바꿨는지(inode · 크기 · 시각) 보고 다시 읽으며, 상태는 옆 파일에 다 쓴 뒤 이름을 바꿔 쓴다. 코디네이터가 에이전트가 아닌 옛 프로젝트 줄은 채우지 않고 그 번호를 알리며 던진다 |
 | `postgres-store.ts` | Postgres 장부(Supabase 의 `os` 스키마). RLS 는 모두 거절이라 이 서버만 읽고, 모든 질의가 `tenant_id` 로 좁힌다 |
 | `postgres-db.ts` | 풀 도구(`rows` · `transaction` · `iso`)와 사람이나 배포를 가리키는 두 칸(`user_id` · `instance_id`)의 변환 |
-| `postgres-projects.ts` · `postgres-teams.ts` · `postgres-drive.ts` | 표의 묶음. 프로젝트와 그 참여(코디네이터는 늘 있는 배포 하나 `coordinator_instance_id`, `20261106001000`. 사람이 맡았거나 빈 줄이 있으면 마이그레이션이 실패한다), 조직의 사람과 팀(팀 · 프로젝트의 목적 칸은 `20261106000700`, `null` 은 아직 적은 적이 없는 것), 드라이브의 공간 · 파일 · 판(바이트 대신 자리 · 파일 번호, `20261105970000`. 옮기기 전의 줄은 글을 들고, 판의 줄은 「글 → 자리」만 고친다) |
+| `postgres-projects.ts` · `postgres-teams.ts` · `postgres-drive.ts` | 표의 묶음. 프로젝트와 그 참여(코디네이터는 늘 있는 배포 하나 `coordinator_instance_id`, `20261106001000`. 사람이 맡았거나 빈 줄이 있으면 마이그레이션이 실패한다), 조직의 사람과 팀(팀 · 프로젝트의 목적 칸은 `20261106000700`, `null` 은 아직 적은 적이 없는 것), 드라이브의 공간 · 파일 · 판(바이트 대신 자리 · 파일 번호, `20261105970000`. 옮기기 전의 줄은 글을 들고, 판의 줄은 「글 → 자리」만 고친다) · 에이전트 공간 · DM 공간(`instance_id` · `user_id`, 배포마다 · (배포, 사람)마다 부분 유일 색인)과 메모리 파일의 frontmatter(`drive_file.meta`, null 은 아직 읽지 않은 것, `20261106002000`) |
 | `postgres-drive-shares.ts` | 드라이브 파일의 공유(`os.drive_share`, `20261105990000`). 외래 키 (file_id, tenant_id, space_id)가 주인 공간의 지금 파일을 가리켜 파일을 지우면 공유도 빠지고, 공유받는 공간 · 팀 · 프로젝트를 지워도 함께 지워진다. 다시 공유하면 유일 제약에 걸려 권한 · 공유한 사람 · 바꾼 때만 바꾼다. 읽는 질의는 지금 파일과 두 공간을 이어 경로와 범위를 싣는다 |
 | `bytes-local.ts` · `bytes-supabase.ts` · `bytes-choose.ts` | 바이트 저장소의 어댑터 둘(파일 시스템 · Supabase Storage REST, 서버 열쇠는 `sb_secret_` 면 `apikey` 머리에만)과 고르기(`chooseByteStore`: `DRIVE_BYTES` · `SUPABASE_URL` · `SUPABASE_SECRET_KEY` · `DRIVE_BUCKET`, Vercel 에서는 로컬을 켜지 않고 프로덕션은 적어야 켠다, 고르지 못하면 닫힌 저장소) |
 | `postgres-templates.ts` | 팀 템플릿과 그 버전(덧붙이기만 한다), 팀이 도는 템플릿. 승인자와 팀원의 배포는 jsonb 라 그 테넌트의 사람 · 배포인지는 적는 질의가 지킨다 |
@@ -30,4 +30,5 @@
   띄우고 주소를 찍는다. 그 테스트는 테넌트를 통째로 비우므로 다른 일에 쓰는 DB 를 가리키지 않는다.
 - ⚠ 표를 바꾸면 `supabase/migrations/` 에 새 파일을 더한다. 지난 마이그레이션은 고치지 않는다.
 - ⚠ 「조직의 사람」을 묻는 질의는 뺀 사람(`os.member.removed_at`)을 세지 않는다(`IN_TENANT` · 명부 · 소속). `os.member` 를 새로 읽는 질의를 더하면 같은 조건을 건다(12c).
-- ⚠ 기억의 기본 키는 (저장소, 범위, 경로)다(12b, `20261105900200_channel_access.sql`). 범위 없이 쌓인 지난 기억은 칸의 기본값(`org`)으로 조직 공개가 됐다.
+- ⚠ 옛 기억(`os.memory`)의 기본 키는 (저장소, 범위, 경로)다(12b, `20261105900200_channel_access.sql`). 2026-11-06 부터 메모리는 드라이브 공간의 `memory/` 이고 옛 표는
+  옮기는 길(커널의 `memory-move.ts`)만 읽는다. 표를 지우는 일은 다음 마이그레이션의 몫이다.

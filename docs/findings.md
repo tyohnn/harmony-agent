@@ -932,3 +932,17 @@ Console 열쇠(`CLAUDE_API_KEY`)로 뜬 아홉 녹취와, 그것으로 도는 e2
 | `003021` · `003036` · `003045` 배포의 메모리 | 처음에는 메모리를 두 곳(우리 폴더와 클로드 코드의 자동 메모리)에서 찾았다 | 배포의 메모리를 `autoMemoryDirectory` 로 넘긴다 |
 
 아직 녹취로 보지 못한 것은 모델이 `TaskCreate` 를 쓰는 차례입니다. 하위 에이전트는 `20261105-015309`(Haiku, $0.004)로 떴습니다. SDK 0.3.318 은 하위 에이전트를 `Agent` 도구로 부르고, 그 에이전트의 Read · Bash · `SubagentHandback` 은 모두 `parent_tool_use_id` 로 Agent 호출을 가리킵니다. 앞에서 도는 하위 에이전트도 `task_started`(`local_agent`) · `task_progress` · `task_updated` · `task_notification` 을 받지만 `background_tasks_changed` 에는 서지 않습니다.
+
+## 메모리 공간(2026-11-06)
+
+메모리를 드라이브 공간의 `memory/` 로 옮기고 서버가 조합하게 했습니다(`docs/decisions/2026-11-06-메모리는-공간의-memory-폴더이고-세션은-프로젝트-팀-에이전트의-MEMORY-md-를-받는다.md`).
+실물 녹취는 새로 뜨지 않았습니다. 아래는 근거를 나눠 적은 것입니다.
+
+| 본 것 | 근거 |
+|---|---|
+| 클로드 코드 2.1.318 은 자동 메모리의 `MEMORY.md` 를 앞의 200줄 · 25,000바이트까지 싣는다. 실행 파일에 `var Yp="MEMORY.md",cN=200,BZ=25000` 이 함께 선언되어 있다 | 실행 파일의 글(`node_modules/@anthropic-ai/claude-agent-sdk-linux-x64/claude` 를 `strings` 로 읽었다). 두 값을 어디서 쓰는지는 묶인 코드라 끝까지 따라가지 못했다(추측이 섞였다) |
+| 자동 메모리를 끄는 SDK 설정은 `autoMemoryEnabled`(false 면 자동 메모리 자리를 읽지도 쓰지도 않는다)이고, 백그라운드 정리는 `autoDreamEnabled` 다 | SDK 0.3.318 의 타입 설명(`sdk.d.ts` 의 설정 칸) |
+| 끈 뒤 클로드 코드의 기본 프롬프트에서 자동 메모리의 안내가 빠지는지, 모델이 우리 안내(`memoryGuide`)를 보고 메모리 도구를 고르는지 | 추측. 실물로 확인하지 않았다 |
+| 모델이 Anthropic memory tool 과 같은 칸 이름(`path` · `file_text` · `old_str` · `new_str` · `insert_line` · `insert_text` · `old_path` · `new_path` · `view_range`)을 도구가 나뉘어 있어도 그대로 쓰는지 | 추측. 칸 이름은 Anthropic API 의 memory tool(`memory_20250818`) 문서를 기억에 기대 맞췄고 이번에 문서를 다시 열어 보지 않았다 |
+| 채널의 브리핑에 실린 「메모리」 단락과 시스템 프롬프트의 메모리가 실물 차례에서 어림 2천 토큰 안에 드는지 | 도메인 테스트(`memory-folder.test.ts` · `channel-briefing.test.ts`)로만 쟀다. 실물의 토큰 수는 재지 않았다 |
+| 녹취를 재생해도 브리핑은 지금의 장부로 다시 지어져 메모리 단락이 서고, 녹취의 `summary_update` 호출은 그대로 선다 | 커널 테스트(`channel-session-recorded.test.ts`) · e2e(`channel-session.spec.ts`) |
