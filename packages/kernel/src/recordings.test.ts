@@ -1,0 +1,57 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import { afterAll, describe, expect, it } from "vitest";
+
+import { findTurn, recordingsDir } from "./recordings";
+
+/**
+ * 코디네이터의 채널 세션은 차례마다 그 말로 녹취를 찾는다(`findTurn`). 깨운 차례는 늘 같은 말이라, 뒤에 뜬 다른 채널의 녹취가 앞 녹취의 그 차례를
+ * 가로채지 않게 이 세션이 앞서 받은 말이 든 녹취를 먼저 고른다.
+ */
+const root = mkdtempSync(join(tmpdir(), "kernel-recordings-"));
+const places = { cwd: "/tmp/os-playground/homes/test", root };
+const WAKE = "깨운다";
+
+const line = (value: unknown): string => JSON.stringify(value);
+
+const write = (name: string, said: ReadonlyArray<string>, answer: string): void =>
+{
+    const lines = [line({ kind: "header", version: 1, prompt: said[0] ?? "", model: "claude-sonnet-5-5", recordedAt: "2026-11-06T00:00:00.000Z", sdkVersion: "0.3.318" })];
+
+    said.forEach((text, index) =>
+    {
+        lines.push(line({ kind: "event", at: index * 10, event: { kind: "user.said", text } }));
+        lines.push(line({ kind: "event", at: index * 10 + 1, event: { kind: "assistant.text", messageId: `m${index}`, index: 0, text: `${answer} ${index}` } }));
+    });
+
+    writeFileSync(join(recordingsDir(root), name), `${lines.join("\n")}\n`);
+};
+
+mkdirSync(recordingsDir(root), { recursive: true });
+write("20261105-000000.jsonl", ["앞 채널의 말", WAKE], "앞");
+write("20261106-000000.jsonl", ["뒤 채널의 말", WAKE], "뒤");
+
+afterAll(() =>
+{
+    rmSync(root, { recursive: true, force: true });
+});
+
+const answerOf = (turn: ReturnType<typeof findTurn>): string =>
+    turn?.entries.flatMap((entry) => (entry.event.kind === "assistant.text" ? [entry.event.text] : [])).join("") ?? "";
+
+describe("녹취 차례 찾기", () =>
+{
+    it("같은 말의 차례가 여러 녹취에 있으면 이 세션이 앞서 받은 말이 든 녹취를 고른다", () =>
+    {
+        expect(answerOf(findTurn(WAKE, 0, places, ["앞 채널의 말"]))).toBe("앞 1");
+        expect(answerOf(findTurn(WAKE, 0, places, ["뒤 채널의 말"]))).toBe("뒤 1");
+    });
+
+    it("앞서 받은 말이 든 녹취가 없으면 지금처럼 가장 늦은 녹취를 고른다", () =>
+    {
+        expect(answerOf(findTurn(WAKE, 0, places, ["처음 보는 말"]))).toBe("뒤 1");
+        expect(answerOf(findTurn(WAKE, 0, places))).toBe("뒤 1");
+    });
+});
