@@ -69,6 +69,7 @@ describe("os 서버", () =>
             ["channel_read", true, false],
             ["channel_search", true, false],
             ["thread_open", false, false],
+            ["agent_list", true, false],
             ["thread_send", false, false],
             ["coordinator_send", false, false],
             ["thread_done", false, false],

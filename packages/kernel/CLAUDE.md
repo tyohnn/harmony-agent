@@ -16,7 +16,8 @@ Agent SDK 어댑터입니다. 실물 세션과 녹취 재생이 같은 사건(`@
 | `channel-purpose.ts` | 채널의 목적(2026-11-06). 장부의 그 채널 줄에서 읽고, 적은 적 없는 지난 채널은 처음 읽을 때 그 채널 공간의 `캔버스.md` 첫 단락(없으면 빈 글)을 옮겨 적는다(`purposeOf`). 화면이 볼 목적과 고칠 수 있는지(`channelPurpose`) · 고치기(`setChannelPurpose`: 볼 수 없으면 `missing`, 도메인의 `canEditPurpose` 에 걸리면 `not-member`, 200자를 넘으면 `too-long`) |
 | `channel-access.ts` | 채널 화면이 보일 처지(`channelStanding`: 공개 여부 · 구성원인지 · 들어올 수 있는지)와 공개 채널에 들어오기(`joinChannel`: 팀은 팀원, 프로젝트는 초대) |
 | `people.ts` | 부른 사람의 소속(`membershipsOf`)과 그 조직의 사람(`listPeople`) |
-| `real.ts` | `query()` 로 실물 세션을 돌린다. 승인은 `canUseTool`, 훅은 SDK 의 `HOOK_EVENTS` 를 모두 듣는다. DM 에서 더 넓은 자리에 쓰는 호출은 PreToolUse 에서 「묻기」로 돌려보내고 승인 카드에 그 자리를 싣는다(`widening.ts`). 이어 갈 때는 `resume`. 하위 에이전트의 글도 받는다(`forwardSubagentText`). 정의가 스킬을 적었으면 SDK 의 `skills` 필터로 넘긴다(`skillOptions`, 빈 목록도) |
+| `real.ts` | `query()` 로 실물 세션을 돌린다. 승인은 `canUseTool`, 훅은 SDK 의 `HOOK_EVENTS` 를 모두 듣는다. DM 에서 더 넓은 자리에 쓰는 호출은 PreToolUse 에서 「묻기」로 돌려보내고 승인 카드에 그 자리를 싣는다(`widening.ts`). 이어 갈 때는 `resume`. 하위 에이전트의 글도 받는다(`forwardSubagentText`). 정의가 스킬을 적었으면 SDK 의 `skills` 필터로 넘긴다(`skillOptions`, 빈 목록도). `AskUserQuestion` 은 승인 대신 질문 카드(`question.asked`)로 묻고 답을 `answers` 에 싣는다 |
+| `builtin-tools.ts` | 모든 실물 차례에 켜는 작업 목록 도구(`TASK_TOOLS`)와 끄는 내장 도구(`OFF_BUILTINS`: 예약 · 알림 · 말 보내기 · 작업 트리 · Workflow) |
 | `normalize.ts` | SDK 메시지를 사건으로 옮긴다. 하위 에이전트의 메시지는 `parentToolUseId` 를 붙여 옮기고, 작업 목록의 작업에는 `task_started` 에서 기억한 도구 호출의 번호를 붙인다. 문맥 크기는 최상위 흐름의 `message_start` 에서 잰다 |
 | `context-usage.ts` | 차례 끝에 SDK 에 물은 문맥의 항목별 크기(`getContextUsage()`)를 `context.usage` 로 옮긴다. `real.ts` 가 Stop 훅에서 묻는다 |
 | `replay.ts` | 녹취의 한 차례를 다시 낸다. 승인은 지금 사람에게 묻는다. 도구는 돌리지 않고, 갈고리(`onToolCalled`)를 주면 녹취의 결과를 내기 직전에 그 호출로 부른다(지금 거부한 호출 · 녹취에서 실패한 호출은 빼고) |
@@ -56,6 +57,7 @@ Agent SDK 어댑터입니다. 실물 세션과 녹취 재생이 같은 사건(`@
 | `channel-thread.ts` | 스레드에 서는 코디네이터의 줄(`coordinatorReplies`). 채널 세션이 그 스레드에서 받은 말과 답을 스레드의 답하는 이 하나로 세우고, 세션 번호는 채널 세션이다 |
 | `system-tools/drive.ts` | 드라이브의 시스템 도구 넷(`drive.list` · `drive.read` · `drive.write` · `drive.history`). `drive.list` 는 공유받은 파일에 `shared`(주인 공간의 번호 · 이름 · 권한)를 싣고, 그 파일은 주인 공간의 번호로 읽고 고친다. 공유하는 도구는 두지 않는다. 세션의 자격으로 드라이브 API 를 부르고 없음 · 거절 · 청중보다 넓음(`WIDER_SPACE`) · 어긋남 · 쓸 수 없음을 한국어로 알린다. `drive.write` 는 DM 을 연 사람에게 물을 공간이면 `widens` 로 물을 것을 준다. `drive.read` 는 링크 파일이면 주소(`link`)와 열 수 있는 앱의 도구 이름(`openers`)을 함께 준다 |
 | `system-tools/channel.ts` | 채널의 시스템 도구 셋(`summary.update` 는 2026-11-06 에 메모리 도구로 갈음해 걷었다). 구성원이고 그 세션의 청중이 볼 수 있는 채널만 읽고 찾는 `channel.read`(채널 없이 부르면 그 채널의 목록) · `channel.search`(`reach` · `reachable`, 12b, 그 채널 공간의 파일 경로도 찾고 공유받은 파일은 주인 공간의 번호 · `shared` 와 함께, 드라이브 API 를 세션의 자격으로 불러), 코디네이터만 받는 `thread.open`(본문에 `@팀원 제목` 을 남기고 위임장으로 스레드를 연다, 사슬을 센다). 쓰는 도구는 지금 대화의 청중보다 넓은 채널을 거절하고(`widerThanAudience`), DM 을 연 사람이 구성원인 채널이면 먼저 묻는다(`widensChannel`, 허락받은 호출만 쓴다). 거절 글은 역할 이름(`roleOf`: 팀 코디네이터 · 코디네이터, 조사는 `roleWith`)으로 부른다 |
+| `system-tools/agents.ts` | 코디네이터가 일을 넘길 수 있는 에이전트를 나열하는 `agent.list`(읽기). 클로드 코드의 `ListAgents` 를 끈 자리다 |
 | `system-tools/relay.ts` | 말 전하기의 시스템 도구 둘. 코디네이터만 받는 `thread.send`(이미 있는 스레드의 그 에이전트 세션을 그 말로 잇는다, 받는 이를 비우면 마지막으로 연 다른 에이전트) · 채널 스레드의 에이전트가 쓰는 `coordinator.send`(코디네이터의 채널 세션에 보내고 답은 보낸 스레드에 선다, 재생에서도 처리기를 다시 부른다) |
 | `system-tools/relay-chain.ts` | 말 전하기의 사슬. 지금 차례를 연 말의 꼬리표로 사슬을 읽고(`turnChain`), 한 번 더 전해도 되는지 잰다(`relayOrStop`: 사람의 말 하나 뒤 세 번, 넘으면 해요체로 거절만 한다). 전한 말은 보낸 차례의 고른 것을 싣는다 |
 | `system-tools/thread.ts` | 스레드의 시스템 도구 `thread.done`. 채널 스레드의 세션에만 주고, 결과 한두 줄로 장부에 그 스레드를 끝남으로 적는다(알림은 그 차례가 끝날 때 커널이 보낸다). 재생에서도 처리기를 다시 부른다(`replays`) |
