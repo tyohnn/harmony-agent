@@ -75,7 +75,7 @@ test("개발자가 콘솔에서 묶음을 올려 내고, 심사자가 승인해 
 
     const app = page.locator(`[data-bundle="${appId}"]`);
 
-    await app.getByRole("link", { name: "내기" }).click();
+    await app.getByRole("button", { name: "내기" }).click();
     await expect(page.getByRole("list", { name: "검사" }).locator('[data-check="domain"]')).toContainText("통과");
     await expect(page.getByRole("list", { name: "검사" })).not.toContainText("고칠 것");
 
@@ -167,7 +167,7 @@ test("개발자가 콘솔에서 묶음을 올려 내고, 심사자가 승인해 
     await page.screenshot({ path: test.info().outputPath("console-evals.png") });
     await page.goto(`${SHELL_URL}/apps/store/${appId}`);
 
-    await page.getByRole("link", { name: "앱 열기" }).click();
+    await page.getByRole("button", { name: "앱 열기" }).click();
     await expect(page.getByLabel("첫 말")).toHaveValue("할 일 카드 스토어판 앱으로 할 일을 도와줘");
     await expect(page.getByRole("button", { name: "새 세션에서 열기" })).toBeEnabled();
 
