@@ -95,12 +95,15 @@ export interface ProjectMessage
  *
  * ⚠ 9단계까지 만든 프로젝트는 참여한 팀과 초대한 이가 비어 있고 연 팀과 진행 담당이 없다. 그대로 읽히고 그대로 돈다.
  * ⚠ 장부는 공개 여부(`visibility`, 12b)를 늘 채워 돌려준다. 12b 전의 프로젝트는 공개다.
+ * ⚠ 목적(`purpose`)은 칸이 없으면 아직 적은 적이 없는 것이고, 빈 글은 비운 것이다. 장부는 받은 글을 그대로 둔다.
  */
 export interface Project extends ProjectStaffing
 {
     readonly id: string;
     readonly tenantId: string;
     readonly name: string;
+    /** 프로젝트 채널의 목적(200자). 없으면 아직 적은 적이 없다 */
+    readonly purpose?: string;
     readonly createdAt: string;
     readonly pinned: boolean;
     readonly messages: ReadonlyArray<ProjectMessage>;
@@ -119,6 +122,8 @@ export interface NewProject
     readonly coordinator?: Actor;
     /** 프로젝트 채널의 공개 여부. 주지 않으면 공개다 */
     readonly visibility?: ChannelVisibility;
+    /** 프로젝트 채널의 목적. 주지 않으면 칸이 없다 */
+    readonly purpose?: string;
 }
 
 /**
@@ -227,7 +232,8 @@ export interface Store extends MarketplaceStore
     createProject(tenantId: string, project: NewProject): Promise<Project | undefined>;
     getProject(tenantId: string, id: string): Promise<Project | undefined>;
     listProjects(tenantId: string): Promise<ReadonlyArray<Project>>;
-    updateProject(tenantId: string, id: string, patch: { readonly name?: string; readonly pinned?: boolean }): Promise<Project | undefined>;
+    /** 이름 · 고정 · 목적을 고친다. 준 칸만 바꾼다 */
+    updateProject(tenantId: string, id: string, patch: { readonly name?: string; readonly pinned?: boolean; readonly purpose?: string }): Promise<Project | undefined>;
     addProjectMessage(tenantId: string, projectId: string, message: ProjectMessage): Promise<Project | undefined>;
     /** 조직의 사람이나 에이전트를 따로 초대한다. 이미 초대했으면 그대로 둔다. 조직 밖의 이는 `undefined` 다 */
     inviteToProject(tenantId: string, projectId: string, invitee: Actor, now: string): Promise<Project | undefined>;
@@ -269,8 +275,10 @@ export interface Store extends MarketplaceStore
     /** 받지도 취소하지도 않은 초대를 받았다고 적는다. 둘이 함께 받아도 하나만 받는다. 아니면 `undefined` 다. 만료는 도메인이 판정한다 */
     acceptInvitation(tenantId: string, id: string, accepted: { readonly userId: string; readonly now: string }): Promise<Invitation | undefined>;
 
-    /** 팀을 만든다. 공개 여부를 주지 않으면 공개다. 팀과 프로젝트의 읽기는 공개 여부를 늘 채워 돌려준다(12b 전의 줄은 공개) */
-    createTeam(tenantId: string, team: { readonly id: string; readonly name: string; readonly createdAt: string; readonly visibility?: ChannelVisibility }): Promise<Team>;
+    /** 팀을 만든다. 공개 여부를 주지 않으면 공개다. 팀과 프로젝트의 읽기는 공개 여부를 늘 채워 돌려준다(12b 전의 줄은 공개). 목적은 주지 않으면 칸이 없다 */
+    createTeam(tenantId: string, team: { readonly id: string; readonly name: string; readonly createdAt: string; readonly visibility?: ChannelVisibility; readonly purpose?: string }): Promise<Team>;
+    /** 팀 채널의 목적을 적는다(빈 글은 비운 것). 그 테넌트에 없는 팀이면 `undefined` 다. 상한은 도메인의 `purposeVerdict` 가 잰다 */
+    setTeamPurpose(tenantId: string, teamId: string, purpose: string): Promise<Team | undefined>;
     getTeam(tenantId: string, id: string): Promise<Team | undefined>;
     listTeams(tenantId: string): Promise<ReadonlyArray<Team>>;
     /** 조직의 사람이나 고용한 에이전트를 팀원으로 더한다. 이미 팀원이면 그대로 둔다. 없는 팀이나 조직 밖의 이는 `undefined` 다 */

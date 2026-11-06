@@ -55,6 +55,8 @@ export interface Team
     readonly members: ReadonlyArray<TeamMember>;
     /** 팀 채널의 공개 여부. 없으면 공개다 */
     readonly visibility?: ChannelVisibility;
+    /** 팀 채널의 목적(200자, `channel-purpose.ts`). 없으면 아직 적은 적이 없고, 빈 글은 비운 것이다 */
+    readonly purpose?: string;
     readonly createdAt: string;
 }
 

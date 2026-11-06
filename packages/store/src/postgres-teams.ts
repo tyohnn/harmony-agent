@@ -23,12 +23,13 @@ interface TeamRow
     name: string;
     lead_instance_id: string | null;
     visibility: ChannelVisibility;
+    purpose: string | null;
     created_at: Date;
     members: Array<ActorColumns & { joined_at: string }>;
 }
 
 const TEAM_QUERY = `
-    select t.id, t.tenant_id, t.name, t.lead_instance_id, t.visibility, t.created_at,
+    select t.id, t.tenant_id, t.name, t.lead_instance_id, t.visibility, t.purpose, t.created_at,
            coalesce((select json_agg(json_build_object('user_id', m.user_id, 'instance_id', m.instance_id, 'joined_at', m.joined_at) order by m.joined_at)
                      from os.team_member m where m.team_id = t.id), '[]') as members
     from os.team t
@@ -44,10 +45,11 @@ const toTeam = (row: TeamRow): Team => ({
     createdAt: iso(row.created_at),
     members: row.members.map((member) => ({ ...toActor(member), joinedAt: isoText(member.joined_at) })),
     visibility: row.visibility,
+    ...(row.purpose === null ? {} : { purpose: row.purpose }),
     ...(row.lead_instance_id === null ? {} : { leadInstanceId: row.lead_instance_id }),
 });
 
-export type TeamLedger = Pick<Store, "ensureMember" | "listMembers" | "createTeam" | "getTeam" | "listTeams" | "addTeamMember" | "removeTeamMember" | "setTeamLead">;
+export type TeamLedger = Pick<Store, "ensureMember" | "listMembers" | "createTeam" | "getTeam" | "listTeams" | "addTeamMember" | "removeTeamMember" | "setTeamLead" | "setTeamPurpose">;
 
 export const postgresTeams = ({ rows }: Database): TeamLedger =>
 {
@@ -75,7 +77,10 @@ export const postgresTeams = ({ rows }: Database): TeamLedger =>
         {
             const visibility = team.visibility ?? "public";
 
-            await rows("insert into os.team (id, tenant_id, name, visibility, created_at) values ($1, $2, $3, $4, $5)", [team.id, tenantId, team.name, visibility, team.createdAt]);
+            await rows(
+                "insert into os.team (id, tenant_id, name, visibility, purpose, created_at) values ($1, $2, $3, $4, $5, $6)",
+                [team.id, tenantId, team.name, visibility, team.purpose ?? null, team.createdAt],
+            );
 
             return { ...team, tenantId, members: [], visibility };
         },
@@ -110,6 +115,12 @@ export const postgresTeams = ({ rows }: Database): TeamLedger =>
                  where tenant_id = $1 and id = $2 and ($3::uuid is null or exists (select 1 from os.team_member where team_id = $2 and instance_id = $3)) returning id`,
                 [tenantId, teamId, instanceId],
             );
+
+            return changed.length === 0 ? undefined : teamOf(tenantId, teamId);
+        },
+        setTeamPurpose: async (tenantId, teamId, purpose) =>
+        {
+            const changed = await rows<{ id: string }>("update os.team set purpose = $3 where tenant_id = $1 and id = $2 returning id", [tenantId, teamId, purpose]);
 
             return changed.length === 0 ? undefined : teamOf(tenantId, teamId);
         },

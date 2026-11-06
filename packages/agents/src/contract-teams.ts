@@ -72,6 +72,44 @@ export const teamContract = (ready: () => Promise<Store>, a: string, b: string):
         expect((await store.listProjects(a)).find((row) => row.id === loose?.id)?.visibility).toBe("public");
     });
 
+    it("팀과 프로젝트는 만들 때 적은 목적을 돌려주고, 적지 않으면 목적의 칸이 없다", async () =>
+    {
+        const store = await ready();
+        const team = await store.createTeam(a, { id: id(), name: "마케팅", createdAt: at(1), purpose: "20대 캠퍼에게 가을 캠핑을 알린다" });
+        const bare = await store.createTeam(a, { id: id(), name: "디자인", createdAt: at(1) });
+        const project = await store.createProject(a, { id: id(), name: "가을 캠페인", createdAt: at(1), pinned: false, teamIds: [team.id], originTeamId: team.id, purpose: "11월 첫 주에 광고를 낸다" });
+        const loose = await store.createProject(a, { id: id(), name: "할일 앱", createdAt: at(1), pinned: false });
+
+        expect((await store.getTeam(a, team.id))?.purpose).toBe("20대 캠퍼에게 가을 캠핑을 알린다");
+        expect((await store.listTeams(a)).find((row) => row.id === bare.id)).not.toHaveProperty("purpose");
+        expect((await store.getProject(a, project?.id ?? ""))?.purpose).toBe("11월 첫 주에 광고를 낸다");
+        expect((await store.listProjects(a)).find((row) => row.id === loose?.id)).not.toHaveProperty("purpose");
+    });
+
+    it("팀의 목적을 고치면(setTeamPurpose) 그 팀만 바뀌고 빈 글로 비울 수 있으며, 없는 팀이나 다른 테넌트의 팀은 undefined 다", async () =>
+    {
+        const store = await ready();
+        const team = await store.createTeam(a, { id: id(), name: "마케팅", createdAt: at(1) });
+        const other = await store.createTeam(a, { id: id(), name: "디자인", createdAt: at(1), purpose: "화면을 그린다" });
+
+        expect((await store.setTeamPurpose(a, team.id, "가을 캠핑을 알린다"))?.purpose).toBe("가을 캠핑을 알린다");
+        expect((await store.getTeam(a, other.id))?.purpose).toBe("화면을 그린다");
+        expect((await store.setTeamPurpose(a, team.id, ""))?.purpose).toBe("");
+        expect(await store.setTeamPurpose(b, team.id, "남의 목적")).toBeUndefined();
+        expect(await store.setTeamPurpose(a, id(), "없는 팀")).toBeUndefined();
+        expect((await store.getTeam(a, team.id))?.purpose).toBe("");
+    });
+
+    it("프로젝트의 목적은 updateProject 로 고치고 다른 칸은 그대로이며, 다른 테넌트에서는 고치지 못한다", async () =>
+    {
+        const store = await ready();
+        const project = await store.createProject(a, { id: id(), name: "할일 앱", createdAt: at(1), pinned: true });
+
+        expect(await store.updateProject(a, project?.id ?? "", { purpose: "할 일을 카드로 모은다" })).toMatchObject({ name: "할일 앱", pinned: true, purpose: "할 일을 카드로 모은다" });
+        expect(await store.updateProject(b, project?.id ?? "", { purpose: "남의 목적" })).toBeUndefined();
+        expect(await store.updateProject(a, project?.id ?? "", { pinned: false })).toMatchObject({ pinned: false, purpose: "할 일을 카드로 모은다" });
+    });
+
     it("팀원으로 조직의 사람과 고용한 에이전트를 더하고 뺄 수 있고, 같은 팀원을 두 번 더해도 한 번만 선다", async () =>
     {
         const store = await ready();

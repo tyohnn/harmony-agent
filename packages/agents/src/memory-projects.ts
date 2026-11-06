@@ -65,7 +65,12 @@ export const memoryProjects = (state: LedgerState, save: () => void): ProjectLed
                 return undefined;
             }
 
-            replace(id, { ...found, ...(patch.name === undefined ? {} : { name: patch.name }), ...(patch.pinned === undefined ? {} : { pinned: patch.pinned }) });
+            replace(id, {
+                ...found,
+                ...(patch.name === undefined ? {} : { name: patch.name }),
+                ...(patch.pinned === undefined ? {} : { pinned: patch.pinned }),
+                ...(patch.purpose === undefined ? {} : { purpose: patch.purpose }),
+            });
 
             return projectOf(tenantId, id);
         },

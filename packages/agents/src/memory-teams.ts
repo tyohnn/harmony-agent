@@ -2,7 +2,7 @@ import { inTenant, ofTenant, type LedgerState } from "./ledger";
 import type { Store } from "./store";
 import { sameActor, visibilityOf, type Member, type Team } from "./team";
 
-export type TeamLedger = Pick<Store, "ensureMember" | "listMembers" | "createTeam" | "getTeam" | "listTeams" | "addTeamMember" | "removeTeamMember" | "setTeamLead">;
+export type TeamLedger = Pick<Store, "ensureMember" | "listMembers" | "createTeam" | "getTeam" | "listTeams" | "addTeamMember" | "removeTeamMember" | "setTeamLead" | "setTeamPurpose">;
 
 /**
  * 메모리 장부의 조직의 사람과 팀(10단계).
@@ -84,6 +84,12 @@ export const memoryTeams = (state: LedgerState, save: () => void): TeamLedger =>
             const { leadInstanceId: _previous, ...rest } = found;
 
             return replace(instanceId === null ? rest : { ...rest, leadInstanceId: instanceId });
+        },
+        setTeamPurpose: async (tenantId, teamId, purpose) =>
+        {
+            const found = ofTenant(state.teams, tenantId, teamId);
+
+            return found === undefined ? undefined : replace({ ...found, purpose });
         },
     };
 };
