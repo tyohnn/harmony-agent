@@ -126,6 +126,7 @@ test("개발자가 콘솔에서 묶음을 올려 내고, 심사자가 승인해 
     await page.screenshot({ path: test.info().outputPath("app-store-apps.png") });
     await listed.getByRole("link").click();
     await expect(page.getByRole("region", { name: "스킬" })).toContainText("tidy");
+    await page.getByRole("switch", { name: "개발자에게 대화 보여 주기" }).click();
     await page.getByRole("button", { name: "조직에 설치" }).click();
     await expect(page.getByText("이 조직에 설치했어요.")).toBeVisible();
 
@@ -137,6 +138,9 @@ test("개발자가 콘솔에서 묶음을 올려 내고, 심사자가 승인해 
     await expect(page.getByRole("navigation", { name: "앱 메뉴" }).getByRole("link", { name: "대시보드" })).toHaveAttribute("aria-current", "page");
     await expect(page.getByLabel("날마다의 도구 호출 차트")).toBeVisible();
     await page.screenshot({ path: test.info().outputPath("console-dashboard.png"), fullPage: true });
+
+    await page.getByRole("navigation", { name: "앱 메뉴" }).getByRole("link", { name: "메시지" }).click();
+    await expect(page.locator('[data-slot="messages"]')).toContainText("설치한 조직 1곳 가운데 1곳이 대화를 보여 주고 있어요.");
     await page.goto(`${SHELL_URL}/apps/store/${appId}`);
 
     await page.getByRole("link", { name: "앱 열기" }).click();

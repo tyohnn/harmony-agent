@@ -25,6 +25,7 @@ export const paths = {
     apps: (): string => "/apps",
     /** 앱 하나의 대시보드(7d-2)와 그 아래 화면들 */
     app: (appId: string): string => `/apps/${enc(appId)}`,
+    appMessages: (appId: string): string => `/apps/${enc(appId)}/messages`,
     connectors: (): string => "/connectors",
     profile: (): string => "/profile",
     review: (): string => "/review",
@@ -48,4 +49,27 @@ export const paths = {
     submissionActionApi: (id: string, action: "withdraw" | "start" | "approve" | "reject" | "publish"): string => `/api/submissions/${enc(id)}/${action}`,
     reviewApi: (): string => "/api/review",
     appAnalyticsApi: (appId: string, days: number): string => `/api/apps/${enc(appId)}/analytics?days=${days}`,
+    appConversationsApi: (appId: string, filter: { readonly tool?: string; readonly failedOnly?: boolean; readonly query?: string }): string =>
+    {
+        const search = new URLSearchParams();
+
+        if (filter.tool !== undefined && filter.tool !== "")
+        {
+            search.set("tool", filter.tool);
+        }
+
+        if (filter.failedOnly === true)
+        {
+            search.set("failed", "1");
+        }
+
+        if (filter.query !== undefined && filter.query.trim() !== "")
+        {
+            search.set("q", filter.query.trim());
+        }
+
+        const query = search.toString();
+
+        return `/api/apps/${enc(appId)}/conversations${query === "" ? "" : `?${query}`}`;
+    },
 };
