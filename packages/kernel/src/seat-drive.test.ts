@@ -200,6 +200,24 @@ describe("차례 끝에 올리기", () =>
         expect(await drive.pull([])).toEqual({ type: "drive.pull", put: [], remove: [] });
     });
 
+    it("올리기는 파일 100개까지만 답하고, 너무 긴 경로는 답하지 않는다", async () =>
+    {
+        const many = Array.from({ length: 103 }, (_, index) => ({ file: `project/많이/${index}.md`, baseVersion: 0, size: 1, data: encode("x") }));
+        const saved = await (await threadDrive()).save([{ file: `project/${"가".repeat(1100)}.md`, baseVersion: 0, size: 1, data: encode("x") }, ...many]);
+
+        expect(saved.answer.results).toHaveLength(100);
+        expect(saved.answer.results.map((each) => each.file)).not.toContain(`project/${"가".repeat(1100)}.md`);
+    });
+
+    it("올리기는 바이트가 32MB 를 넘기 전까지만 답한다", async () =>
+    {
+        const big = Buffer.alloc(3 * 1024 * 1024, 1).toString("base64");
+        const saved = await (await threadDrive()).save(Array.from({ length: 12 }, (_, index) => ({ file: `project/큰/${index}.bin`, baseVersion: 0, size: 3 * 1024 * 1024, data: big })));
+
+        expect(saved.answer.results.length).toBeLessThanOrEqual(10);
+        expect(saved.answer.results.length).toBeGreaterThan(0);
+    });
+
     it("올릴 것이 없으면 알리지 않는다", async () =>
     {
         expect((await (await threadDrive()).save([])).event).toBeUndefined();

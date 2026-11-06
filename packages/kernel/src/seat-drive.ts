@@ -1,4 +1,4 @@
-import { copyPath, DRIVE_FILE_LIMIT, mirrorFiles, pullPlan, SEAT_PATH_LIMIT, SEAT_SYNC_LIMIT, seatSlots, sharedFolder, targetOf, type HaveFile, type MirrorFile, type SeatSlot, type SpaceScope } from "@os-playground/agents";
+import { copyLabel, copyPath, DRIVE_FILE_LIMIT, mirrorFiles, pullPlan, SEAT_PATH_LIMIT, SEAT_SYNC_LIMIT, seatSlots, sharedFolder, targetOf, type HaveFile, type MirrorFile, type SeatSlot, type SpaceScope } from "@os-playground/agents";
 import type { SessionEvent } from "@os-playground/session";
 
 import { rosterOf, spaceName } from "./access";
@@ -43,7 +43,7 @@ export const driveGuide = (root: string, slots: ReadonlyArray<SeatSlot>, agentNa
     ...slots.map((slot) => `- ${slot.folder}/: ${FOLDER_NAMES[slot.scope.kind]}`),
     "- shared/: 다른 공간에서 공유받은 파일. 있는 파일은 고칠 수 있지만 새 파일은 만들지 못한다",
     `차례가 끝나면 위 폴더 안에서 고친 파일과 새 파일이 드라이브에 새 판으로 올라간다. 파일 하나는 ${DRIVE_FILE_LIMIT / 1024 / 1024}MB 까지다. ${root} 바로 아래나 다른 폴더에 둔 파일은 올라가지 않는다.`,
-    `그사이 다른 사람이 고친 파일은 덮어쓰지 않고 \`보고서 (${copyPath("x", agentName).slice(3, -1)}).md\` 같은 사본으로 올라간다. 더 많은 사람이 보는 공간 · 읽기만 하는 공간의 파일은 올라가지 않는다. 디스크에서 지운 파일은 드라이브에서 지워지지 않고 다음 차례에 다시 받는다.`,
+    `그사이 다른 사람이 고친 파일은 덮어쓰지 않고 \`보고서 (${copyLabel(agentName)}).md\` 같은 사본으로 올라간다. 더 많은 사람이 보는 공간 · 읽기만 하는 공간의 파일은 올라가지 않는다. 디스크에서 지운 파일은 드라이브에서 지워지지 않고 다음 차례에 다시 받는다.`,
 ].join("\n");
 
 /** 사람에게 보이는 공간의 이름. 알림의 경로 첫 마디를 이 이름으로 바꾼다(`drive.synced` 의 `spaces`) */
@@ -61,7 +61,7 @@ const mirrorOf = async (slots: ReadonlyArray<SeatSlot>, agent: { readonly id: st
     const shared = listings.flatMap(({ entries }) => entries.flatMap((entry) => (entry.shared === undefined ? [] : [{ folder: sharedFolder(entry.shared.owner, roster.teams), name: labelOf(entry.shared.owner, entry.shared.name, true) }])));
     const remote = mirrorFiles(slots, listings.map(({ slot, entries }) => ({ slot, entries: entries.map((entry) => ({ path: entry.path, version: entry.version, size: entry.size, ...(entry.shared === undefined ? {} : { shared: { owner: entry.shared.owner } }) })) })), roster.teams);
 
-    return { remote, spaces: [...slots.map((slot) => ({ folder: slot.folder, name: labelOf(slot.scope, spaceName(names, slot.scope), false) })), ...shared.filter((each, index) => shared.findIndex((other) => other.folder === each.folder) === index)] };
+    return { remote, spaces: [...slots.map((slot) => ({ folder: slot.folder, name: labelOf(slot.scope, spaceName(names, slot.scope), false) })), ...new Map(shared.map((each) => [each.folder, each])).values()] };
 };
 
 const heldReason = (write: DriveWrite | undefined): HeldReason =>
@@ -190,7 +190,8 @@ export const seatDrive = async (sessionId: string, agent: { readonly id: string;
                 continue;
             }
 
-            if (change.data === undefined || change.size > DRIVE_FILE_LIMIT)
+            // ⚠ 실행기가 적은 `size` 를 믿지 않고 싣은 바이트로도 상한을 잰다
+            if (change.data === undefined || change.size > DRIVE_FILE_LIMIT || Math.ceil(change.data.length * 3 / 4) > DRIVE_FILE_LIMIT)
             {
                 hold(change.file, "invalid");
                 continue;

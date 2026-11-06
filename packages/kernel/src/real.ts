@@ -305,6 +305,8 @@ const driveAnswer = async (context: RunContext, turn: RealTurn, message: Extract
 
     if (turn.drive === undefined)
     {
+        console.error(`[kernel] 드라이브가 없는 차례에 실행기가 물었어요(${message.type})`);
+
         return empty;
     }
 
