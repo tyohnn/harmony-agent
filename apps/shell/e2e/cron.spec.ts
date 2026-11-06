@@ -5,6 +5,7 @@ import { E2E_CRON_SECRET } from "./secrets";
 /**
  * 배포한 서버의 시계 창구. Vercel Cron 이 매분 `GET /api/cron/tick` 을 `Authorization: Bearer <CRON_SECRET>` 으로 부른다.
  *
+ * ⚠ 메모리의 정리(`compiled`)는 실물 모드에서만 돌므로 e2e 에서는 늘 0 이다.
  * ⚠ e2e 서버에도 로컬의 30초 시계(`instrumentation.ts`)가 돌아 이 창구와 함께 깨운다. 누가 먼저 실행을 잡을지 정해지지 않으므로 여기서는
  *    문과 답의 모양만 잰다. 깨운 수와 「두 번 깨우지 않는다」는 시계를 넣어 커널 테스트(`packages/kernel/src/scheduler.test.ts`)가 잰다.
  */
@@ -21,6 +22,6 @@ test.describe("시계 창구", () =>
         expect([missing.status(), wrong.status(), bare.status()]).toEqual([401, 401, 401]);
         expect(await missing.json()).toEqual({ error: "시계를 부를 비밀이 맞지 않아요." });
         expect(right.status()).toBe(200);
-        expect(woke).toEqual({ deployments: expect.any(Number), woke: woke.deployments, rescanned: expect.any(Number), sessions: expect.any(Number) });
+        expect(woke).toEqual({ deployments: expect.any(Number), woke: woke.deployments, rescanned: expect.any(Number), sessions: expect.any(Number), compiled: 0 });
     });
 });

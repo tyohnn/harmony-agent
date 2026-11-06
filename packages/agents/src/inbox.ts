@@ -1,4 +1,5 @@
 import type { ChannelScope } from "./channel";
+import type { SpaceScope } from "./drive";
 
 /**
  * 조직의 받은편지함(9단계). 사람이 부르지 않은 일이 사람에게 알릴 것을 한곳에 모은다.
@@ -7,6 +8,7 @@ import type { ChannelScope } from "./channel";
  * |---|---|
  * | 앱(`app_actor`) | 9단계의 `notify` 권한으로 앱이 알림을 보낼 때. 앱을 부른 세션과 그 배포가 함께 남는다 |
  * | 배포의 세션(`session_actor`) | 10c 의 시스템 도구 `inbox.report` 가 쓰던 자리다. 그 도구는 2026-11-06 에 걷었고, 남은 행을 읽을 수 있게 모양은 둔다 |
+ * | 메모리 정리기(`memory_compiler`) | 정리하다 메모리 파일의 충돌을 찾았을 때(2026-11-06). 그 공간과 파일이 함께 남는다 |
  *
  * ⚠ **받는 이는 조직의 사람 모두다.** 로그인 전의 창은 사람이 하나라서 읽음 표시도 조직에 하나다. 사람이 여럿이 되면 사람마다의
  *    읽음을 따로 둔다.
@@ -24,7 +26,12 @@ export type NoticeSource =
         readonly channel?: ChannelScope;
         /** 보고한 세션이 선 스레드(뿌리 메시지의 번호). 채널이 있을 때만 있다 */
         readonly threadId?: string;
-    };
+    }
+    /**
+     * 백그라운드 정리기(2026-11-06). 메모리 파일에 새로 배운 것과 적힌 것이 맞지 않을 때 알린다. 그 공간을 읽을 수 있는 사람에게만 서고, 알림의 글에는
+     * 두 주장을 싣지 않는다(메모리 탭에서 본다)
+     */
+    | { readonly type: "memory_compiler"; readonly space: SpaceScope; readonly path: string; readonly sessionId?: undefined };
 
 export interface Notification
 {

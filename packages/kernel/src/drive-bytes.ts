@@ -8,9 +8,11 @@ import {
     frontmatterOf,
     isMemoryFile,
     isTextMedia,
+    nextMeta,
     type DriveBlob,
     type DriveBody,
     type DriveEntry,
+    type DriveFileMeta,
     type FileAuthor,
     type FileVersion,
     type InlineVersion,
@@ -144,8 +146,9 @@ export const textOf = (read: SpaceFileRead): string | null =>
 /**
  * 메모리 파일(`memory/*.md`)이면 frontmatter 의 name · description. 장부의 파일 줄에 적어 메모리의 목록이 바이트를 열지 않고 나온다(2026-11-06).
  * frontmatter 가 없는 메모리 파일은 빈 것(`{}`)이라 「읽었는데 없다」로 적고, 메모리 밖의 파일은 적지 않는다.
+ * ⚠ 새 판을 쓸 때는 지난 줄의 장부 칸(읽은 때 · 충돌)을 옮긴다(`nextMeta`, 2026-11-06).
  */
-export const memoryMetaOf = (path: string, bytes: Uint8Array | null): { readonly name?: string; readonly description?: string } | undefined =>
+export const memoryMetaOf = (path: string, bytes: Uint8Array | null): DriveFileMeta | undefined =>
     bytes === null || !isMemoryFile(path) ? undefined : (frontmatterOf(new TextDecoder().decode(bytes)) ?? {});
 
 /** 쓸 것. 바이트가 `null` 이면 지운다 */
@@ -183,7 +186,8 @@ export const writeSpaceFile = async (spaceId: string, change: SpaceFileChange, a
     }
 
     const blob = change.bytes === null ? null : await storeBytes(spaceId, fileId, versionId, change.bytes, change.mediaType, config);
-    const meta = memoryMetaOf(change.path, change.bytes);
+    const written = memoryMetaOf(change.path, change.bytes);
+    const meta = written === undefined ? undefined : nextMeta(current?.meta, written);
     const outcome = await config.store.writeDriveFile(config.tenantId, spaceId, {
         id: versionId,
         fileId,

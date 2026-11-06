@@ -1,3 +1,4 @@
+import type { MemoryCapture } from "./memory-capture";
 import type { AppBundle, AppCall, AppCredential, AppGrant, AppInstallation, AppListing, LinkPreference, AppSubmission, AppSubscription, AppVersion, AppWake, Connector, ConnectorScan, EvalCase, EvalRun, Publisher, ReviewEvent } from "@os-playground/apps";
 import type { RecordingEntry } from "@os-playground/session";
 
@@ -98,6 +99,8 @@ export interface LedgerState
     appInstallations: Record<string, AppInstallation>;
     /** `<테넌트>/<사람>/<호스트>` 마다 드라이브 링크의 「항상 이 앱으로 열기」(2026-11-06) */
     linkPreferences: Record<string, LinkPreference>;
+    /** 번호마다 메모리의 날것(2026-11-06) */
+    memoryCaptures: Record<string, MemoryCapture>;
 
     /** 번호마다 환경(13단계) */
     environments: Record<string, Environment>;
@@ -169,6 +172,7 @@ export const emptyLedger = (): LedgerState => ({
     appCredentials: {},
     appInstallations: {},
     linkPreferences: {},
+    memoryCaptures: {},
     publishers: {},
     connectors: {},
     connectorScans: {},

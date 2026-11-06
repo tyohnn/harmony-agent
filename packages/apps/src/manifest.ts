@@ -1,6 +1,6 @@
 import { Option, Schema } from "effect";
 
-import { OpenRule, validOpenPattern } from "./link";
+import { OpenRule, validMediaPattern, validOpenPattern } from "./link";
 
 /**
  * 앱 매니페스트. 앱은 MCP 서버 하나(도구와 화면 틀)와 웹훅 구독과 권한으로 선다(7단계 App SDK v0).
@@ -127,7 +127,19 @@ export const decodeManifest = (input: unknown): ManifestResult =>
         return { ok: false, reason: "에이전트 권한 화면의 주소는 http 나 https 로 시작해야 해요." };
     }
 
-    const wrong = manifest.opens?.flatMap((rule) => rule.urls).find((pattern) => !validOpenPattern(pattern));
+    if (manifest.opens?.some((rule) => (rule.urls ?? []).length === 0 && (rule.mediaTypes ?? []).length === 0) === true)
+    {
+        return { ok: false, reason: "opens 의 한 줄에는 열 수 있는 주소(urls)나 파일 형식(mediaTypes)을 적어 주세요." };
+    }
+
+    const wrongType = manifest.opens?.flatMap((rule) => rule.mediaTypes ?? []).find((pattern) => !validMediaPattern(pattern));
+
+    if (wrongType !== undefined)
+    {
+        return { ok: false, reason: `열 수 있는 파일 형식 「${wrongType}」의 모양이 맞지 않아요. 예: application/pdf, image/*` };
+    }
+
+    const wrong = manifest.opens?.flatMap((rule) => rule.urls ?? []).find((pattern) => !validOpenPattern(pattern));
 
     if (wrong !== undefined)
     {

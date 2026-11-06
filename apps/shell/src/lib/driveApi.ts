@@ -1,6 +1,6 @@
 import { Schema } from "effect";
 
-import { DRIVE_FILE_LIMIT, ShareAccess, type SpaceScope } from "@os-playground/agents";
+import { DRIVE_FILE_LIMIT, MEMORY_STATUSES, type ContestChoice, MEMORY_TYPES, ShareAccess, type SpaceScope } from "@os-playground/agents";
 
 import { spaceParam } from "./drive";
 import { paths } from "./paths";
@@ -16,6 +16,20 @@ export const SharedMark = Schema.Struct({ space: Schema.String, name: Schema.Str
 
 export type SharedMark = typeof SharedMark.Type;
 
+/** 메모리 파일의 충돌 하나. 새 주장 · 적힌 주장 · 새 주장을 받아들인 판의 자리다 */
+export const ContestedClaim = Schema.Struct({ id: Schema.String, claim: Schema.String, existing: Schema.String, captureId: Schema.String, proposal: Schema.String, at: Schema.String });
+
+/** 메모리 파일의 meta(frontmatter 와 장부가 더한 것). ⚠ 칸은 `@os-playground/agents` 의 `MemoryMeta`(`memory-meta.ts`)를 따른다 */
+export const MemoryMeta = Schema.Struct({
+    name: Schema.optionalKey(Schema.String),
+    description: Schema.optionalKey(Schema.String),
+    type: Schema.optionalKey(Schema.Literals(MEMORY_TYPES)),
+    status: Schema.optionalKey(Schema.Literals(MEMORY_STATUSES)),
+    pinned: Schema.optionalKey(Schema.Boolean),
+    lastReferencedAt: Schema.optionalKey(Schema.String),
+    contested: Schema.optionalKey(Schema.Array(ContestedClaim)),
+});
+
 /** 공간의 목록 한 줄. 공유받은 파일이면 `shared` 가 붙고, 그 파일은 주인 공간의 주소로 읽는다 */
 export const DriveEntry = Schema.Struct({
     path: Schema.String,
@@ -25,8 +39,8 @@ export const DriveEntry = Schema.Struct({
     updatedAt: Schema.String,
     by: Schema.String,
     shared: Schema.optionalKey(SharedMark),
-    /** 메모리 파일의 frontmatter(name · description) */
-    meta: Schema.optionalKey(Schema.Struct({ name: Schema.optionalKey(Schema.String), description: Schema.optionalKey(Schema.String) })),
+    /** 메모리 파일의 meta(이름 · 설명 · type · 상태 · 고정 · 읽은 때 · 충돌) */
+    meta: Schema.optionalKey(MemoryMeta),
 });
 
 export type DriveEntry = typeof DriveEntry.Type;
@@ -142,3 +156,7 @@ export const unshareFile = async (space: SpaceScope, path: string, share: string
 
     return sent.ok ? null : sent.error;
 };
+
+/** 메모리 파일의 충돌 하나를 고른다. `manual` 이면 `text` 가 새 판의 글이다 */
+export const resolveContest = async (space: SpaceScope, change: { readonly path: string; readonly contest: string; readonly choice: ContestChoice; readonly text?: string }): Promise<Sent<unknown>> =>
+    send(Schema.Unknown, paths.driveContestApi(space), json("POST", change));

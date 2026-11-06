@@ -1,5 +1,7 @@
 import { rescanListings } from "./app-listings";
+import { anthropicCompiler } from "./compiler-anthropic";
 import { eachTenant, kernelEnv, type KernelEnv } from "./config";
+import { compileMemories, type Compiler } from "./memory-compile";
 import { wakeSessions } from "./session-wakes";
 import { startScheduler as startClock, tick } from "./wake";
 
@@ -14,6 +16,7 @@ import { startScheduler as startClock, tick } from "./wake";
  *    (`docs/decisions/2026-11-05-깨우기는-실행을-먼저-잡고-Standard-Webhooks-로-받는다.md`).
  * ⚠ 사람 없이 도는 길이라 조직마다 시스템으로 부른다(`eachTenant`). 깨울 때마다 프로세스의 설정과 조직의 목록을 새로 읽는다.
  * ⚠ 채널은 시계로 깨우지 않는다(10c-5). 하루 끝 정리를 걷었고, 스레드가 끝났다는 알림은 그 차례가 끝날 때 코디네이터의 채널 세션에 곧바로 간다.
+ * ⚠ **메모리의 날것을 정리한다**(2026-11-06, `memory-compile.ts`). 실물 모드이고 열쇠가 있을 때만 돈다. 녹취 재생 · 테스트는 모델을 부르지 않는다.
  */
 export const startScheduler = (options: { readonly intervalMs?: number } = {}): (() => void) =>
     startClock({
@@ -21,6 +24,7 @@ export const startScheduler = (options: { readonly intervalMs?: number } = {}): 
         jobs: [
             () => eachTenant(kernelEnv(), "schedule", async (config) => tick(config)),
             () => eachTenant(kernelEnv(), "schedule", async (config) => wakeSessions(config)),
+            async () => compileAll(kernelEnv()),
         ],
     });
 
@@ -33,7 +37,28 @@ export interface ClockTick
     readonly rescanned: number;
     /** 예약한 말을 보낸 세션의 수(2026-11-06). 깨운 수에는 넣지 않는다. 새 실행이 아니라 이어가기다 */
     readonly sessions: number;
+    /** 정리한 메모리의 날것 수(2026-11-06). 실물 모드가 아니면 0 이다 */
+    readonly compiled: number;
 }
+
+/** 실물 모드의 정리기. 녹취 재생이거나 열쇠가 없으면 없다 */
+const compilerOf = (env: KernelEnv): Compiler | undefined => (env.mode === "real" ? anthropicCompiler(env) : undefined);
+
+/** 조직마다 기다리는 메모리의 날것을 정리한다. 정리한 수를 돌려준다. 실패해도 시계는 그대로 간다 */
+export const compileAll = async (env: KernelEnv, now: Date = new Date(), compiler: Compiler | undefined = compilerOf(env)): Promise<number> =>
+{
+    if (compiler === undefined)
+    {
+        return 0;
+    }
+
+    return (await eachTenant(env, "memory", async (config) => compileMemories(config, compiler, now).catch((error: unknown) =>
+    {
+        console.error("[kernel] 메모리를 정리하지 못했어요", error instanceof Error ? error.message : error);
+
+        return 0;
+    }))).reduce((sum, count) => sum + count, 0);
+};
 
 /** 시계 한 번. 조직마다 배포의 일정을 깨운다 */
 export const tickClock = async (env: KernelEnv, now: Date = new Date()): Promise<ClockTick> =>
@@ -49,5 +74,7 @@ export const tickClock = async (env: KernelEnv, now: Date = new Date()): Promise
         return 0;
     });
 
-    return { deployments, woke: deployments, rescanned, sessions };
+    const compiled = await compileAll(env, now);
+
+    return { deployments, woke: deployments, rescanned, sessions, compiled };
 };

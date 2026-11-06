@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { canSeeChannel, canSeeSession, type NoticeSource, type Notification, type Roster } from "@os-playground/agents";
+import { canRead, canSeeChannel, canSeeSession, type NoticeSource, type Notification, type Roster } from "@os-playground/agents";
 import { readNotice, type NoticeInput } from "@os-playground/apps";
 
 import { rosterOf, seatOf } from "./access";
@@ -44,6 +44,12 @@ export const postToInbox = async (notice: NoticeInput, source: NoticeSource, con
 /** 부르는 쪽이 그 알림이 나온 대화를 보는가 */
 const seesSource = async (source: NoticeSource, roster: Roster, config: KernelConfig): Promise<boolean> =>
 {
+    // ⚠ 메모리의 충돌은 그 공간을 읽는 사람에게만 선다. DM 공간은 그 사람만 본다(조직 소유자도 아니다)
+    if (source.type === "memory_compiler")
+    {
+        return config.principal.kind === "person" && canRead(roster, { type: "user", userId: config.principal.userId }, source.space);
+    }
+
     const record = source.sessionId === undefined ? undefined : await config.store.getSession(config.tenantId, source.sessionId);
 
     if (record !== undefined)

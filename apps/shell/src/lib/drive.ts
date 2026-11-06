@@ -63,7 +63,7 @@ export interface ActorNames
     readonly instances: Readonly<Record<string, string>>;
 }
 
-/** 판을 쓴 이. 사람은 그 이름, 세션은 그 세션을 연 배포의 세션, 앱은 「앱」이다 */
+/** 판을 쓴 이. 사람은 그 이름, 세션은 그 세션을 연 배포의 세션, 앱은 「앱」, 백그라운드 정리기는 「메모리 정리」다 */
 export const authorLabel = (author: FileAuthor, names: ActorNames): string =>
 {
     switch (author.type)
@@ -74,6 +74,8 @@ export const authorLabel = (author: FileAuthor, names: ActorNames): string =>
             return `${names.instances[author.instanceId] ?? "지운 배포"}의 세션`;
         case "app_actor":
             return "앱";
+        case "compiler_actor":
+            return "메모리 정리";
     }
 };
 
