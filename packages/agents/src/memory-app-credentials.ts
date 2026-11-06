@@ -73,7 +73,7 @@ export const memoryAppCredentials = (state: LedgerState, save: () => void): AppC
         const record: AppCredential = {
             tenantId,
             appId: credential.appId,
-            ...(credential.kind === "token" ? { kind: "token" as const } : {}),
+            ...(credential.kind === undefined || credential.kind === "oauth" ? {} : { kind: credential.kind }),
             holder: credential.holder,
             status: credential.status,
             ...(credential.reason === undefined ? {} : { reason: credential.reason }),

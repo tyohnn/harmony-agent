@@ -232,4 +232,22 @@ export const appCredentialContract = (ready: () => Promise<Store>, A: string, B:
 
         expect(oauth).not.toHaveProperty("kind");
     });
+
+    it("배포의 에이전트 계정은 주인 agent:<배포> 의 줄에 종류 agent 로 적히고, 같은 앱의 다른 주인의 줄과 따로 읽고 지운다", async () =>
+    {
+        const store = await ready();
+
+        await store.saveAppCredential(A, { appId: "sample-todo", holder: "person:u1", status: "connected", sealed: `${SEALED}.owner`, now: "2026-11-06T01:00:00.000Z" });
+
+        const agent = await store.saveAppCredential(A, { appId: "sample-todo", holder: "agent:d1", kind: "agent", status: "connected", issuer: "https://as.example", clientId: "agent-1", resource: "https://app.example/mcp", sealed: `${SEALED}.agent`, now: "2026-11-06T02:00:00.000Z" });
+
+        expect(agent).toEqual({ tenantId: A, appId: "sample-todo", holder: "agent:d1", kind: "agent", status: "connected", issuer: "https://as.example", clientId: "agent-1", resource: "https://app.example/mcp", sealed: `${SEALED}.agent`, createdAt: "2026-11-06T02:00:00.000Z", updatedAt: "2026-11-06T02:00:00.000Z" });
+        expect(await store.getAppCredential(A, "sample-todo", "agent:d1")).toEqual(agent);
+        expect((await store.listAppCredentials(A)).map((row) => row.holder)).toEqual(["agent:d1", "person:u1"]);
+
+        await store.deleteAppCredential(A, "sample-todo", "agent:d1");
+
+        expect(await store.getAppCredential(A, "sample-todo", "agent:d1")).toBeUndefined();
+        expect(await store.getAppCredential(A, "sample-todo", "person:u1")).toMatchObject({ sealed: `${SEALED}.owner` });
+    });
 };
