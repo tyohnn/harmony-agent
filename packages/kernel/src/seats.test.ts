@@ -11,7 +11,7 @@ import { prepareSeat, seatPlaces, seatsDir } from "./seats";
 import { hireInLedger } from "./testing/fixtures";
 
 /**
- * 배포 × 자리의 디스크(실행 구조 C-3). 자리마다 작업 폴더 · 드라이브 · 맞춘 목록이 따로 서고, 자리를 나누기 전에 연 세션은 옛 홈에서 이어 간다.
+ * 배포 × 자리의 디스크(실행 구조 C-3). 자리마다 작업 폴더 · 드라이브 · 맞춘 목록이 따로 서고, 배포의 세션은 모두 그 자리에서 일한다.
  */
 const root = fileURLToPath(new URL("../../..", import.meta.url));
 const scratch = mkdtempSync(join(tmpdir(), "os-playground-seats-"));
@@ -61,13 +61,12 @@ describe("자리의 폴더", () =>
 
 describe("세션의 작업 폴더", () =>
 {
-    it("배포의 세션은 머리의 자리에서, 자리를 나누기 전에 연 세션은 옛 홈에서 일한다", async () =>
+    it("배포의 세션은 머리의 자리에서 일하고, 머리에 자리가 없으면 그 세션의 자리를 다시 정한다", async () =>
     {
         const instanceId = await hireInLedger(config, "비서");
-        const home = (await config.store.getInstance(config.tenantId, instanceId))?.home;
 
         expect((await placesOf(config, { id: "s1", instanceId, header: { ...header, seat: `${instanceId}/dm:u1` } })).cwd).toBe(seatPlaces(`${instanceId}/dm:u1`)?.work);
-        expect((await placesOf(config, { id: "s2", instanceId, header })).cwd).toBe(home);
+        expect((await placesOf(config, { id: "s2", instanceId, openedBy: "u2", header })).cwd).toBe(seatPlaces(`${instanceId}/dm:u2`)?.work);
     });
 
     it("배포 없는 세션은 머리에 자리가 있어도 세션의 임시 폴더다", async () =>

@@ -18,7 +18,7 @@ import { memoryPrompt } from "./memory-context";
 import { runReal } from "./real";
 import { seatKey } from "./runner/host";
 import { seatDrive } from "./seat-drive";
-import { prepareSeat, seatPlaces } from "./seats";
+import { prepareSeat } from "./seats";
 import { openRecorder, recordedTurn } from "./recordings";
 import { briefingFor } from "./channel-briefing";
 import { wakeOnNotes } from "./channel-session";
@@ -194,10 +194,8 @@ const runTurn = (session: LiveSession, config: KernelConfig, sent: PreparedMessa
         }
 
         const seat = seatKey(session.id, instance?.record.id, session.seat);
-        // ⚠ 배포의 세션은 그 자리의 디스크에 공간을 맞춘다(`seat-drive.ts`). 맞추지 못해도 차례는 돈다(드라이브 없이).
-        //    자리를 나누기 전에 연 세션(옛 홈에서 일한다)에는 붙이지 않는다. 여러 자리의 파일이 섞인 옛 홈에서 이 자리의 공간으로 올리지 않게 한다
-        const seated = seatPlaces(seat);
-        const seatDisk = instance === undefined || seated === undefined || seated.work !== session.places.cwd ? undefined : prepareSeat(config.root, seat);
+        // ⚠ 배포의 세션은 그 자리의 디스크에 공간을 맞춘다(`seat-drive.ts`). 맞추지 못해도 차례는 돈다(드라이브 없이)
+        const seatDisk = instance === undefined ? undefined : prepareSeat(config.root, seat);
         const drive = instance === undefined || seatDisk === undefined ? undefined : await seatDrive(session.id, { id: instance.record.id, name: instance.record.name }, seatDisk, config).catch((error: unknown) =>
         {
             console.error(`[kernel] 자리의 드라이브를 정하지 못했어요(${session.id})`, error);
