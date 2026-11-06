@@ -1,37 +1,41 @@
 {
-    "name": "os-playground",
-    "version": "0.1.0",
-    "private": true,
-    "packageManager": "npm@11.6.2",
-    "engines": {
-        "node": "22.x"
-    },
-    "workspaces": [
-        "apps/*",
-        "packages/*"
-    ],
-    "scripts": {
-        "dev": "turbo dev",
-        "build": "turbo build",
-        "lint": "turbo lint",
-        "test": "turbo test",
-        "typecheck": "turbo typecheck",
-        "e2e": "turbo e2e"
-    },
-    "overrides": {
-        "nanoid@5.1.6": "5.1.16",
-        "minimatch@^10": "11.0.5"
-    },
-    "allowScripts": {
-        "@swc/core": true,
-        "esbuild": true
-    },
-    "devDependencies": {
-        "@modelcontextprotocol/server": "2.4.0",
-        "@types/node": "20.19.43",
-        "eslint": "10.14.0",
-        "turbo": "2.11.5",
-        "typescript-eslint": "8.72.1",
-        "vitest": "4.1.12"
-    }
+  "name": "os-playground",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "npm@11.6.2",
+  "engines": {
+    "node": "22.x"
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "turbo dev",
+    "build": "turbo build",
+    "lint": "turbo lint",
+    "test": "turbo test",
+    "typecheck": "turbo typecheck",
+    "e2e": "turbo e2e",
+    "pr:check": "node scripts/pr-check.mjs",
+    "pr:review": "node scripts/pr-review.mjs",
+    "test:scripts": "node --test scripts/*.test.mjs scripts/pr-check/*.test.mjs",
+    "check:skeleton": "node scripts/skeleton-check.mjs"
+  },
+  "overrides": {
+    "nanoid@5.1.6": "5.1.16",
+    "minimatch@^10": "11.0.5"
+  },
+  "allowScripts": {
+    "@swc/core": true,
+    "esbuild": true
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/server": "2.4.0",
+    "@types/node": "20.19.43",
+    "eslint": "10.14.0",
+    "turbo": "2.11.5",
+    "typescript-eslint": "8.72.1",
+    "vitest": "4.1.12"
+  }
 }
