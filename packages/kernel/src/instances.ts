@@ -218,7 +218,15 @@ export interface PlacedMemory
     readonly layout: MemoryLayout;
 }
 
-export const definitionOptions = (definition: AgentConfig, memory: Pick<MemoryStore, "name" | "description"> | undefined, spread?: PlacedMemory): DefinitionOptions =>
+/**
+ * 정의의 명령 훅을 창의 서버에서 돌려도 되는가. 기본은 끈다.
+ *
+ * ⚠ **명령 훅은 창의 서버 프로세스에서 서버의 권한과 환경 변수(장부 · 열쇠)로 돈다.** 정의는 조직의 구성원 누구나 쓰므로, 켜 두면
+ *    구성원 한 사람이 서버와 다른 조직을 함께 뚫는다. 조직마다 격리한 컴퓨터가 서기 전에는 혼자 쓰는 로컬에서만 `KERNEL_COMMAND_HOOKS=on` 으로 켠다.
+ */
+export const commandHooksAllowed = (env: NodeJS.ProcessEnv = process.env): boolean => env.KERNEL_COMMAND_HOOKS === "on";
+
+export const definitionOptions = (definition: AgentConfig, memory: Pick<MemoryStore, "name" | "description"> | undefined, spread?: PlacedMemory, allowHooks: boolean = commandHooksAllowed()): DefinitionOptions =>
 {
     const placed: Placed = { allowed: [], disallowed: [], ask: [] };
 
@@ -252,7 +260,7 @@ export const definitionOptions = (definition: AgentConfig, memory: Pick<MemorySt
         alwaysAsk: placed.ask,
         mcpServers: Object.fromEntries(definition.mcp_servers.map((server) => [server.name, { type: "http" as const, url: server.url }])),
         ...(memory === undefined || spread === undefined ? {} : { memoryDirectory: spread.layout.writable.dir }),
-        hooks: definition.hooks.reduce<Record<string, Array<{ hooks: Array<{ type: "command"; command: string }> }>>>((all, hook) => ({ ...all, [hook.event]: [...(all[hook.event] ?? []), { hooks: [{ type: "command", command: hook.command }] }] }), {}),
+        hooks: (allowHooks ? definition.hooks : []).reduce<Record<string, Array<{ hooks: Array<{ type: "command"; command: string }> }>>>((all, hook) => ({ ...all, [hook.event]: [...(all[hook.event] ?? []), { hooks: [{ type: "command", command: hook.command }] }] }), {}),
     };
 };
 
