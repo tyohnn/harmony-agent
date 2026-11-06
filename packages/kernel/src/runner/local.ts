@@ -10,11 +10,14 @@ import { decodeFromRunner, encodeLine, type FromRunner } from "./wire";
  * 로컬 실행기 어댑터(실행 구조 C-1). 차례마다 자식 프로세스 하나를 띄워 `runner/main.ts` 를 돌리고, stdio 의 줄마다 JSON 으로 말한다.
  *
  * ⚠ **실행기는 TS 그대로 `tsx` 로 돈다.** 커널은 빌드하지 않는 패키지이고, 창의 번들 밖에서 저장소의 원본을 읽는다(`config.root`).
- * ⚠ **자식 프로세스의 환경은 SDK 에 넘기던 환경(`config.sdkEnv`) 그대로다.** 모델의 열쇠도 여기로 간다. 명세에는 싣지 않는다.
+ * ⚠ **자식 프로세스의 환경은 서버가 고른 것(`host.ts` 의 `runnerEnv`)과 그 차례의 `os` 열쇠다.** 모델의 열쇠도 여기로 간다. 명세에는 싣지 않는다.
  * ⚠ 실행기의 stderr 는 서버의 stderr 로 흘린다. stdout 은 연결만 쓴다(`main.ts` 가 `console.log` 를 stderr 로 돌린다).
  * ⚠ 어댑터 고르기(`KERNEL_RUNNER`): `process`(기본) · `inline`(같은 프로세스). Vercel 에서는 원본이 없어 `inline` 이다.
  */
 export const RUNNER_ENTRY = join("packages", "kernel", "src", "runner", "main.ts");
+
+/** 연결을 닫은 뒤 실행기가 스스로 나가기를 기다리는 시간 */
+const CLOSE_GRACE_MS = 5000;
 
 /** 자식 프로세스로 도는 실행기. `entry` 는 테스트가 가짜 SDK 로 도는 입구를 넣을 때 쓴다 */
 export const processHost = (root: string, entry: string = join(root, RUNNER_ENTRY)): RunnerHost => ({
@@ -58,10 +61,19 @@ export const processHost = (root: string, entry: string = join(root, RUNNER_ENTR
                 }
             },
             received: queue.items,
+            // ⚠ 입력을 닫으면 실행기는 차례를 마치고 나간다. 멈춰 서서 나가지 않으면 잠시 뒤에 끝낸다. 서버가 그 타이머 때문에 기다리지 않게 한다
             close: () =>
             {
                 child.stdin.end();
                 queue.end();
+
+                if (child.exitCode === null && child.signalCode === null)
+                {
+                    const timer = setTimeout(() => child.kill("SIGTERM"), CLOSE_GRACE_MS);
+
+                    timer.unref();
+                    child.once("exit", () => clearTimeout(timer));
+                }
             },
         };
     },
