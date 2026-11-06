@@ -2,6 +2,7 @@ import { AGENT_TOOLS } from "./agents";
 import { CHANNEL_TOOLS } from "./channel";
 import { DRIVE_TOOLS } from "./drive";
 import { MEMORY_TOOLS } from "./memory";
+import { PLAN_TOOLS } from "./plan";
 import type { SystemTool } from "./registry";
 import { RELAY_TOOLS } from "./relay";
 import { THREAD_TOOLS } from "./thread";
@@ -10,7 +11,7 @@ import { WAKE_TOOLS } from "./wake";
 /**
  * 배포가 연 세션에 붙는 시스템 도구 모두. 새 묶음은 그 묶음의 파일에서 `defineTool` 로 만들고 여기에 한 줄을 더한다.
  * 드라이브 넷 · 채널 셋 · 에이전트 나열 하나(`agent.list`) · 말 전하기 둘(`thread.send` · `coordinator.send`) · 스레드 끝내기 하나(`thread.done`, 10c-5) ·
- * 메모리 여섯(`memory.*`, 2026-11-06) · 이 세션의 다시 깨우기 셋(`wake.*`, 2026-11-06)이다.
+ * 메모리 여섯(`memory.*`, 2026-11-06) · 채널의 계획 둘(`plan.*`, 2026-11-06) · 이 세션의 다시 깨우기 셋(`wake.*`, 2026-11-06)이다.
  */
 export const SYSTEM_TOOLS: ReadonlyArray<SystemTool> = [
     ...DRIVE_TOOLS,
@@ -19,5 +20,6 @@ export const SYSTEM_TOOLS: ReadonlyArray<SystemTool> = [
     ...RELAY_TOOLS,
     ...THREAD_TOOLS,
     ...MEMORY_TOOLS,
+    ...PLAN_TOOLS,
     ...WAKE_TOOLS,
 ];

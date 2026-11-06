@@ -68,7 +68,7 @@ export { memoryStore } from "./memory-store";
 export type { EnvironmentPatch, Instance, InstancePatch, NewEnvironment, NewInstance, NewProject, NewSession, Project, ProjectMessage, SessionPatch, SessionRecord, Store, Tenant, TenantRow } from "./store";
 export type { BundleSave, ConnectorSave, MarketplaceStore, PublisherSave } from "./store-marketplace";
 export type { LinkPreferenceStore } from "./store-links";
-export { isPlanStatus, nextOrdinal, orderedPlan, patched, PLAN_LIMIT, PLAN_STATUSES, PLAN_TITLE_LIMIT } from "./plan";
+export { isPlanStatus, nextOrdinal, orderedPlan, patched, PLAN_LIMIT, PLAN_STATUSES, PLAN_TITLE_LIMIT, planTitle } from "./plan";
 export type { NewPlanItem, PlanItem, PlanPatch, PlanStatus } from "./plan";
 export { DELAY_RANGE, nextWakeAt, planWake, RECURRING_DAYS, SESSION_WAKE_LIMIT, WAKE_PROMPT_LIMIT } from "./session-wake";
 export type { NewSessionWake, SessionWake, SessionWakeStatus, WakePlan } from "./session-wake";

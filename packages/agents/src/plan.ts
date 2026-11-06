@@ -85,3 +85,11 @@ export const patched = (item: PlanItem, patch: PlanPatch): PlanItem =>
         updatedAt: patch.now,
     };
 };
+
+/** 작업 제목을 다듬는다. 앞뒤 빈칸을 떼고, 비었거나 길이를 넘으면 `undefined` 다 */
+export const planTitle = (title: string): string | undefined =>
+{
+    const trimmed = title.trim();
+
+    return trimmed === "" || trimmed.length > PLAN_TITLE_LIMIT ? undefined : trimmed;
+};
