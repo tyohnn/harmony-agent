@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { closeness, finishedContent, planFacts, proposalPath, slugOf, typeOf, withFrontmatter, type CompileFile, type FilePlan } from "./memory-compile";
+import { closeness, dropDuplicateFacts, finishedContent, planFacts, proposalPath, slugOf, typeOf, withFrontmatter, type CompileFile, type FilePlan } from "./memory-compile";
 import { frontmatterOf, isMemoryFile, type MemoryPlace } from "./memory-folder";
 
 /**
@@ -102,5 +102,45 @@ describe("쓸 글", () =>
         expect(typeOf("decision")).toBe("decision");
         expect(typeOf("mood")).toBe("reference");
         expect(closeness("캠페인 마감", { path: "memory/x.md", meta: { name: "캠페인 마감" } })).toBe(1);
+    });
+});
+
+describe("겹치는 사실을 버린다", () =>
+{
+    const dm: MemoryPlace = { kind: "dm", root: "/memories/dm", space: { kind: "dm", instanceId: "카피", userId: "나" } };
+
+    it("그 자리의 MEMORY.md 에 이미 적힌 사실은 새 파일로 만들지 않는다. 띄어쓰기 · 문장부호 · 조사 앞뒤가 달라도 같은 사실이다", () =>
+    {
+        const facts = dropDuplicateFacts([
+            { place: "/memories/project", claim: "이 고객은 계약서를 PDF로만 받는다.", type: "entity" },
+            { place: "/memories/project", claim: "납기는 매월 말일이다", type: "decision" },
+        ], new Map([["/memories/project", "# 핵심 메모리\n- 이 고객은 계약서를 PDF 로만 받는다. (김지수, 2026-11-06)"]]));
+
+        expect(facts.map((fact) => fact.claim)).toEqual(["납기는 매월 말일이다"]);
+    });
+
+    it("에이전트 자리의 사실이 같은 날것에서 다른 자리에 뽑은 사실과 겹치면 에이전트 자리의 것을 버린다. 겹치지 않는 일솜씨는 남긴다", () =>
+    {
+        const facts = dropDuplicateFacts([
+            { place: "/memories/project", claim: "이 고객은 계약서를 PDF로만 받는다", type: "entity" },
+            { place: "/memories/agent", claim: "이 고객은 계약서를 PDF로만 받는다", type: "entity" },
+            { place: "/memories/agent", claim: "보고서는 결론을 첫 줄에 쓴다", type: "feedback" },
+            { place: "/memories/dm", claim: "짧은 보고를 좋아한다", type: "feedback" },
+        ], new Map());
+
+        expect(facts.map((fact) => [fact.place, fact.claim])).toEqual([
+            ["/memories/project", "이 고객은 계약서를 PDF로만 받는다"],
+            ["/memories/agent", "보고서는 결론을 첫 줄에 쓴다"],
+            ["/memories/dm", "짧은 보고를 좋아한다"],
+        ]);
+        expect(dm.root).toBe("/memories/dm");
+    });
+
+    it("같은 날것에서 같은 자리에 같은 사실이 둘 나오면 하나만 남긴다", () =>
+    {
+        expect(dropDuplicateFacts([
+            { place: "/memories/project", claim: "마감은 금요일", type: "decision" },
+            { place: "/memories/project", claim: "마감은 금요일.", type: "decision" },
+        ], new Map())).toHaveLength(1);
     });
 });

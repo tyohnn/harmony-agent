@@ -157,6 +157,44 @@ export const planFacts = (facts: ReadonlyArray<ExtractedFact>, targets: Readonly
     return [...plans.values()];
 };
 
+/** 사실을 견주려고 글자 · 숫자만 남긴다. 띄어쓰기 · 문장부호 · 대소문자가 달라도 같은 사실로 본다 */
+const flat = (text: string): string => text.toLowerCase().normalize("NFC").replace(/[^\p{L}\p{N}]+/gu, "");
+
+/** 너무 짧은 사실은 우연히 겹치므로 견주지 않는다 */
+const MIN_COMPARABLE = 6;
+
+const overlaps = (left: string, right: string): boolean => left.length >= MIN_COMPARABLE && right.length >= MIN_COMPARABLE && (left.includes(right) || right.includes(left));
+
+/**
+ * 겹치는 사실을 버린다(2026-11-06 실물 시험). 모델이 뽑은 사실 가운데
+ * - 그 자리의 MEMORY.md(`indexes`, 자리의 뿌리 → 글)에 이미 적힌 것은 새 파일로 또 만들지 않고,
+ * - 같은 날것에서 다른 자리에 이미 뽑은 사실과 겹치는 에이전트 자리의 것은 버리며(프로젝트의 사실이 에이전트 공간에 복사되지 않게),
+ * - 같은 자리의 같은 사실은 하나만 남긴다.
+ * 순서는 지킨다.
+ */
+export const dropDuplicateFacts = (facts: ReadonlyArray<ExtractedFact>, indexes: ReadonlyMap<string, string>): ReadonlyArray<ExtractedFact> =>
+{
+    const rootOf = (fact: ExtractedFact): string => fact.place.replace(/\/+$/, "");
+    const isAgent = (fact: ExtractedFact): boolean => /^\/memories\/agent$/.test(rootOf(fact));
+    const kept: Array<ExtractedFact> = [];
+
+    for (const fact of facts)
+    {
+        const claim = flat(fact.claim);
+        const root = rootOf(fact);
+        const covered = claim.length >= MIN_COMPARABLE && flat(indexes.get(root) ?? "").includes(claim);
+        const elsewhere = isAgent(fact) && facts.some((other) => !isAgent(other) && overlaps(flat(other.claim), claim));
+        const twice = kept.some((other) => rootOf(other) === root && flat(other.claim) === claim);
+
+        if (!covered && !elsewhere && !twice)
+        {
+            kept.push(fact);
+        }
+    }
+
+    return kept;
+};
+
 /** 모델이 다시 쓴 것. 맞지 않는 주장이 있으면 `contested` 에 두 주장을 싣는다 */
 export interface Rewritten
 {
