@@ -78,6 +78,8 @@ export type { EnvironmentPatch, Instance, InstancePatch, NewEnvironment, NewInst
 export type { BundleSave, ConnectorSave, MarketplaceStore, PublisherSave } from "./store-marketplace";
 export type { LinkPreferenceStore } from "./store-links";
 export type { AttachmentStore } from "./store-attachments";
+export { DRIVE_DOWNLOAD_KEEP_MS } from "./store-drive-downloads";
+export type { DriveDownload, DriveDownloadStore, NewDriveDownload } from "./store-drive-downloads";
 export type { CaptureStore } from "./store-captures";
 export { AttachItem, AttachTarget, attachmentKey, attachRefusal, attachTargetsFor, attachVerdict, itemRefusal, itemVerdict, loadedApps, loadedFor, loadedSkills, sameItem, sameTarget } from "./attachment";
 export type { Attachment, AttachPlace, AttachVerdict, ItemVerdict, Loaded, NewAttachment } from "./attachment";

@@ -9,6 +9,7 @@ import type { Agent, AgentVersion } from "./definition";
 import type { DeploymentRun } from "./deployment";
 import type { DriveFile, DriveSpace, FileVersion } from "./drive";
 import type { FileShare } from "./drive-share";
+import type { DriveDownload } from "./store-drive-downloads";
 import type { Environment } from "./environment";
 import type { LocalAccount } from "./identity";
 import type { Notification } from "./inbox";
@@ -100,6 +101,8 @@ export interface LedgerState
     /** 번호마다 조직의 독립 스킬과, 스킬 번호마다 쌓인 판(2026-11-06) */
     orgSkills: Record<string, OrgSkill>;
     skillVersions: Record<string, Array<SkillVersion>>;
+    /** 토큰의 해시마다 드라이브 파일의 내려받기 주소(2026-11-06) */
+    driveDownloads: Record<string, DriveDownload>;
     /** 번호마다 메모리의 날것(2026-11-06) */
     memoryCaptures: Record<string, MemoryCapture>;
 
@@ -174,6 +177,7 @@ export const emptyLedger = (): LedgerState => ({
     attachments: {},
     orgSkills: {},
     skillVersions: {},
+    driveDownloads: {},
     memoryCaptures: {},
     publishers: {},
     connectors: {},
