@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { blankConfig } from "@os-playground/agents";
+import { blankConfig, teamSlug } from "@os-playground/agents";
 
 import { LOCAL_USER, type KernelConfig } from "../config";
 import { listSpaces, writeDriveFile } from "../drive";
@@ -108,7 +108,7 @@ describe("비공개 채널의 차례가 쓰는 자리(12b 의 쓰기 쪽)", () =
         const secret = await sessionOf(cast.lead, { threadId: roots.secret, openedBy: LOCAL_USER.id });
 
         expect(await call("memory.create", { path: "/memories/agent/MEMORY.md", file_text: "- 가나 커피를 인수한다" }, secret)).toEqual({ ok: false, message: AGENT_MEMORY_READONLY });
-        expect(await call("memory.create", { path: "/memories/team/기밀/MEMORY.md", file_text: "- 가나 커피를 인수한다" }, secret)).toMatchObject({ ok: true });
+        expect(await call("memory.create", { path: `/memories/team/${teamSlug("기밀", cast.secret)}/MEMORY.md`, file_text: "- 가나 커피를 인수한다" }, secret)).toMatchObject({ ok: true });
     });
 
     it("비공개 채널의 차례는 공개 채널의 공간에 쓰지 못하고, 제 채널의 공간에는 쓴다. 공개 채널의 공간은 쓸 수 없는 공간으로 보인다", async () =>
@@ -146,7 +146,7 @@ describe("공개 채널의 차례가 쓰는 자리(12b 의 쓰기 쪽)", () =>
         const open = await sessionOf(cast.lead, { threadId: roots.marketing, openedBy: LOCAL_USER.id });
 
         expect(await call("drive.write", { space: `team:${cast.marketing}`, path: "일정.md", content: "10월" }, open)).toMatchObject({ ok: true });
-        expect(await call("memory.create", { path: "/memories/team/마케팅/MEMORY.md", file_text: "- 10월에 연다" }, open)).toMatchObject({ ok: true });
+        expect(await call("memory.create", { path: `/memories/team/${teamSlug("마케팅", cast.marketing)}/MEMORY.md`, file_text: "- 10월에 연다" }, open)).toMatchObject({ ok: true });
     });
 });
 

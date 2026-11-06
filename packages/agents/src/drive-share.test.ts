@@ -22,6 +22,7 @@ const team = (id: string, members: ReadonlyArray<Actor>): Team => ({
     id,
     tenantId: "t",
     name: id,
+    slug: id,
     createdAt: at,
     visibility: "private",
     members: members.map((member) => ({ ...member, joinedAt: at })),
