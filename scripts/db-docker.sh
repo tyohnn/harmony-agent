@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 도커로 로컬 Postgres 16 을 띄우고 마이그레이션을 적용한다. db-local.sh 의 맥 · 윈도판이다.
+# 도커로 로컬 Postgres 17 을 띄우고 마이그레이션을 적용한다. db-local.sh 의 맥 · 윈도판이다.
 #
 #   scripts/db-docker.sh          # 띄우고(이미 떠 있으면 그대로) 빈 DB 에 마이그레이션을 다시 적용한다
 #   scripts/db-docker.sh stop     # 내린다(데이터는 볼륨에 남는다)
