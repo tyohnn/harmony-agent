@@ -1,5 +1,3 @@
-import { join } from "node:path";
-
 /**
  * 서버가 뜰 때 한 번 커널에 장부를 넣고, 배포의 일정을 깨우기 시작한다.
  *
@@ -25,7 +23,7 @@ export async function register(): Promise<void>
     const url = process.env.DATABASE_URL;
     const bytes = chooseByteStore(process.env, kernelEnv().root);
 
-    await installStore(url === undefined || url === "" ? fileStore(join(kernelEnv().root, ".sessions", "ledger")) : postgresStore(url));
+    await installStore(url === undefined || url === "" ? fileStore(`${kernelEnv().root}/.sessions/ledger`) : postgresStore(url));
     installByteStore(bytes.bytes);
 
     if (!bytes.ok)

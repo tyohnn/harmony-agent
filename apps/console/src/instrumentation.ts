@@ -1,5 +1,3 @@
-import { join } from "node:path";
-
 /**
  * 서버가 뜰 때 한 번 커널에 장부를 넣고 인증을 준비한다. 창(`apps/shell`)과 같은 장부를 고른다.
  *
@@ -17,6 +15,6 @@ export async function register(): Promise<void>
     const { fileStore, postgresStore } = await import("@os-playground/store");
     const url = process.env.DATABASE_URL;
 
-    await installStore(url === undefined || url === "" ? fileStore(join(kernelEnv().root, ".sessions", "ledger")) : postgresStore(url));
+    await installStore(url === undefined || url === "" ? fileStore(`${kernelEnv().root}/.sessions/ledger`) : postgresStore(url));
     await prepareAuth(kernelEnv());
 }
