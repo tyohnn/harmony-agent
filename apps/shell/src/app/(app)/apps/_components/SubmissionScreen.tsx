@@ -1,0 +1,160 @@
+"use client";
+
+import { use, useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { Schema } from "effect";
+
+import { Badge } from "@os-playground/ui/components/badge";
+import { Button } from "@os-playground/ui/components/button";
+import { Card } from "@os-playground/ui/components/card";
+import { Field, FieldLabel } from "@os-playground/ui/components/field";
+import { Textarea } from "@os-playground/ui/components/textarea";
+
+import { ScreenFrame } from "@/components/screen/ScreenFrame";
+import { paths } from "@/lib/paths";
+import { json, read, send } from "@/lib/request";
+import { CHECK_NAMES, eventText, SUBMISSION_STATUS, SubmissionScreenView } from "@/lib/store";
+
+/**
+ * 제출 하나(7c-3 · 7c-4). 개발자와 심사자가 함께 본다. 검사 · 1차 검토와 심사의 사건 · 테스트 케이스 · 스킬의 본문을 보이고, 할 수 있는 이에게만 단추가
+ * 선다: 심사자는 심사 시작 · 승인 · 거절(까닭), 개발자는 거두기 · 게시.
+ *
+ * ⚠ 리뷰 계정은 심사자에게만 풀려 온다. 개발자에게는 넣었는지만 보인다.
+ */
+const Moved = Schema.Unknown;
+
+function Cases({ title, cases }: { readonly title: string; readonly cases: SubmissionScreenView["submission"]["review"]["positive"] })
+{
+    return (
+        <section aria-label={title} className="flex flex-col gap-1">
+            <h3 className="text-[length:var(--ui-text-sm)] font-medium">{title}</h3>
+            <ol className="flex list-decimal flex-col gap-1 pl-5 text-[length:var(--ui-text-sm)]">
+                {cases.map((entry, index) => <li key={index}>「{entry.prompt}」{entry.tool === undefined ? "" : ` → ${entry.tool}`} → {entry.expected}</li>)}
+            </ol>
+        </section>
+    );
+}
+
+export function SubmissionScreen({ params }: { readonly params: Promise<{ id: string }> })
+{
+    const { id } = use(params);
+    const [view, setView] = useState<SubmissionScreenView | undefined | null>(null);
+    const [note, setNote] = useState("");
+    const [error, setError] = useState<string | null>(null);
+    const [busy, setBusy] = useState(false);
+
+    const load = useCallback((): void =>
+    {
+        void read(SubmissionScreenView, paths.submissionApi(id)).then(setView);
+    }, [id]);
+
+    useEffect(load, [load]);
+
+    if (view === null)
+    {
+        return null;
+    }
+
+    if (view === undefined)
+    {
+        return <ScreenFrame title="제출"><p role="alert" className="text-destructive">제출을 찾지 못했어요.</p></ScreenFrame>;
+    }
+
+    const act = (action: "withdraw" | "start" | "approve" | "reject" | "publish"): void =>
+    {
+        setBusy(true);
+        setError(null);
+        void send(Moved, paths.submissionActionApi(id, action), json("POST", note.trim() === "" ? {} : { note })).then((sent) =>
+        {
+            setBusy(false);
+
+            if (!sent.ok)
+            {
+                setError(sent.error);
+
+                return;
+            }
+
+            setNote("");
+            load();
+        });
+    };
+
+    const { submission, version } = view;
+    const status = SUBMISSION_STATUS[submission.status];
+    const reviewer = view.role?.reviewer === true;
+    const owner = view.role?.owner === true;
+    const deciding = reviewer && (submission.status === "submitted" || submission.status === "in_review");
+
+    return (
+        <ScreenFrame title={`${version.read.displayName} ${version.read.version}`}>
+            <div className="-mt-3 flex flex-wrap items-center gap-2 text-[length:var(--ui-text-sm)] text-muted-foreground">
+                <Badge variant={status.tone} data-slot="submission-status">{status.label}</Badge>
+                <span>{view.publisherName ?? "개발자"}</span>
+                <span aria-hidden>·</span>
+                <code>{version.read.appId}</code>
+                {submission.needsReviewer ? <span>심사자가 보는 판이에요.</span> : <span>검사만으로 승인된 판이에요.</span>}
+                {submission.status === "published" ? <Link href={paths.storeApp(version.read.appId)} className="underline-offset-4 hover:underline">스토어에서 보기</Link> : null}
+            </div>
+            <Card className="gap-2 px-4 py-4">
+                <h2 className="font-medium">심사 기록</h2>
+                <ol aria-label="심사 기록" className="flex flex-col gap-2 text-[length:var(--ui-text-sm)]">
+                    {view.events.map((event, index) => (
+                        <li key={index} data-event={event.kind}>
+                            <span className="font-medium">{eventText(event)}</span>
+                            {event.note === undefined ? null : <p className="text-muted-foreground">{event.note}</p>}
+                        </li>
+                    ))}
+                </ol>
+            </Card>
+            <Card className="gap-2 px-4 py-4">
+                <h2 className="font-medium">검사</h2>
+                <ul className="flex flex-col gap-1 text-[length:var(--ui-text-sm)]">
+                    {submission.checks.map((check) => <li key={check.name}><Badge variant={check.ok ? "secondary" : "destructive"}>{check.ok ? "통과" : "고칠 것"}</Badge> {CHECK_NAMES[check.name] ?? check.name}</li>)}
+                </ul>
+            </Card>
+            <Card className="gap-3 px-4 py-4">
+                <h2 className="font-medium">리뷰 정보</h2>
+                <p className="text-[length:var(--ui-text-sm)]">{submission.review.releaseNotes}</p>
+                <Cases title="성공 케이스" cases={submission.review.positive} />
+                <Cases title="실패 케이스" cases={submission.review.negative} />
+                {submission.review.videoUrl === undefined ? null : <a href={submission.review.videoUrl} target="_blank" rel="noreferrer" className="text-[length:var(--ui-text-sm)] underline-offset-4 hover:underline">데모 영상</a>}
+                {view.account === undefined
+                    ? <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">{view.hasAccount ? "리뷰 계정을 넣었어요. 심사자에게만 보여요." : "리뷰 계정이 없어요."}</p>
+                    : <p className="text-[length:var(--ui-text-sm)]"><span className="text-muted-foreground">리뷰 계정</span> <span data-slot="review-account">{view.account}</span></p>}
+            </Card>
+            {Object.keys(view.skillFiles).length === 0
+                ? null
+                : (
+                    <Card className="gap-2 px-4 py-4">
+                        <h2 className="font-medium">스킬</h2>
+                        {Object.entries(view.skillFiles).map(([path, body]) => <details key={path}><summary className="text-[length:var(--ui-text-sm)]">{path}</summary><pre className="overflow-x-auto whitespace-pre-wrap text-[length:var(--ui-text-xs)]">{body}</pre></details>)}
+                    </Card>
+                )}
+            {deciding
+                ? (
+                    <section aria-label="결정" className="flex flex-col gap-3">
+                        <Field>
+                            <FieldLabel htmlFor="review-note">메모 (거절할 때는 까닭)</FieldLabel>
+                            <Textarea id="review-note" rows={2} value={note} onChange={(event) => setNote(event.target.value)} />
+                        </Field>
+                        <div className="flex gap-2">
+                            {submission.status === "submitted" ? <Button variant="ghost" disabled={busy} onClick={() => act("start")}>심사 시작</Button> : null}
+                            <Button disabled={busy} onClick={() => act("approve")}>승인</Button>
+                            <Button variant="outline" disabled={busy} onClick={() => act("reject")}>거절</Button>
+                        </div>
+                    </section>
+                )
+                : null}
+            {owner
+                ? (
+                    <div className="flex gap-2">
+                        {submission.status === "approved" ? <Button disabled={busy} onClick={() => act("publish")}>스토어에 게시</Button> : null}
+                        {submission.status === "submitted" || submission.status === "in_review" ? <Button variant="ghost" disabled={busy} onClick={() => act("withdraw")}>거두기</Button> : null}
+                    </div>
+                )
+                : null}
+            {error === null ? null : <p role="alert" className="text-[length:var(--ui-text-sm)] text-destructive">{error}</p>}
+        </ScreenFrame>
+    );
+}

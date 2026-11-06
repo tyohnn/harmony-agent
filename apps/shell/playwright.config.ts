@@ -19,6 +19,7 @@ import { E2E_AUTH_SECRET, E2E_CRON_SECRET } from "./e2e/secrets";
  *    같이 이 작업 트리의 장부(`.sessions/ledger`)에 쌓인다. 앱을 쓰는 e2e 는 그 앱을 먼저 다시 설치한다.
  * ⚠ 프로덕션 빌드는 금고의 열쇠가 없으면 금고를 닫는다(7b-2). e2e 만 쓰는 고정 열쇠를 `KERNEL_VAULT_KEY` 로 넘긴다.
  * ⚠ 시계 창구(`/api/cron/tick`)는 `CRON_SECRET` 이 없으면 늘 거절한다. e2e 만 쓰는 값을 넘긴다(`e2e/secrets.ts`).
+ * ⚠ 앱 스토어의 심사자(`OS_REVIEWERS`)는 시드 계정 「나」다(7c-3). 프로덕션 빌드는 심사자를 정하지 않으면 아무도 심사하지 못한다.
  * ⚠ **로그인한 상태로 돈다(12단계).** 프로덕션 빌드는 로컬 어댑터를 `AUTH_ADAPTER=local` 과 `AUTH_SECRET` 이 있을 때만 켠다. 맨 앞의 `setup`
  *    프로젝트가 시드 계정 「나」로 들어가 상태 파일(`e2e/auth.ts` 의 `STATE`)을 두고, 나머지 프로젝트가 그 상태로 돈다.
  */
@@ -26,6 +27,8 @@ const PORT = E2E_PORT;
 /** e2e 만 쓰는 금고의 열쇠(32바이트). 실제 열쇠가 아니다 */
 const E2E_VAULT_KEY = "ZTJlLW9ubHktdmF1bHQta2V5LW5vdC1hLXNlY3JldCE=";
 const URL = `http://127.0.0.1:${PORT}`;
+/** 시드 계정 「나」의 번호(`packages/kernel/src/config.ts` 의 `LOCAL_USER`) */
+const E2E_REVIEWER = "00000000-0000-4000-8000-000000000101";
 
 const chromium = {
     ...devices["Desktop Chrome"],
@@ -84,6 +87,8 @@ export default defineConfig({
                 CRON_SECRET: E2E_CRON_SECRET,
                 AUTH_ADAPTER: "local",
                 AUTH_SECRET: E2E_AUTH_SECRET,
+                // ⚠ 심사자는 플랫폼의 역할이다(7c-3). e2e 는 시드 계정 「나」가 앱을 내고 심사도 한다
+                OS_REVIEWERS: E2E_REVIEWER,
             },
         },
     ],
