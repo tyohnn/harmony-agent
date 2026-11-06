@@ -1,10 +1,11 @@
-import type { ChannelVisibility, Member, Store, Team } from "@os-playground/agents";
+import { pickSlug, type ChannelVisibility, type Member, type Store, type Team } from "@os-playground/agents";
 
 import { actorValues, IN_TENANT, iso, isoText, toActor, type ActorColumns, type Database } from "./postgres-db";
 
 /**
  * Postgres 장부의 조직의 사람(`os.member`)과 팀(`os.team` · `os.team_member`, 10단계).
  *
+ * ⚠ 슬러그는 만들 때 조직 안의 슬러그를 읽고 골라 한 번 짓는다(`pickSlug`). `(tenant_id, slug)` 의 유일 제약이 겹침을 막는다.
  * ⚠ 팀장 칸은 그 팀의 에이전트 팀원 행을 가리키는 외래 키다. 팀원에서 빠지면 표가 팀장 칸을 비운다(`on delete set null`).
  *    팀원이 아닌 에이전트를 팀장으로 적는 일은 외래 키가 막기 전에 `exists` 로 먼저 걸러 `undefined` 로 답한다.
  */
@@ -21,6 +22,7 @@ interface TeamRow
     id: string;
     tenant_id: string;
     name: string;
+    slug: string;
     lead_instance_id: string | null;
     visibility: ChannelVisibility;
     purpose: string | null;
@@ -29,7 +31,7 @@ interface TeamRow
 }
 
 const TEAM_QUERY = `
-    select t.id, t.tenant_id, t.name, t.lead_instance_id, t.visibility, t.purpose, t.created_at,
+    select t.id, t.tenant_id, t.name, t.slug, t.lead_instance_id, t.visibility, t.purpose, t.created_at,
            coalesce((select json_agg(json_build_object('user_id', m.user_id, 'instance_id', m.instance_id, 'joined_at', m.joined_at) order by m.joined_at)
                      from os.team_member m where m.team_id = t.id), '[]') as members
     from os.team t
@@ -42,12 +44,16 @@ const toTeam = (row: TeamRow): Team => ({
     id: row.id,
     tenantId: row.tenant_id,
     name: row.name,
+    slug: row.slug,
     createdAt: iso(row.created_at),
     members: row.members.map((member) => ({ ...toActor(member), joinedAt: isoText(member.joined_at) })),
     visibility: row.visibility,
     ...(row.purpose === null ? {} : { purpose: row.purpose }),
     ...(row.lead_instance_id === null ? {} : { leadInstanceId: row.lead_instance_id }),
 });
+
+/** 함께 만든 팀과 슬러그가 겹쳐 다시 고르는 횟수 */
+const SLUG_ATTEMPTS = 5;
 
 export type TeamLedger = Pick<Store, "ensureMember" | "listMembers" | "createTeam" | "getTeam" | "listTeams" | "addTeamMember" | "removeTeamMember" | "setTeamLead" | "setTeamPurpose">;
 
@@ -77,12 +83,24 @@ export const postgresTeams = ({ rows }: Database): TeamLedger =>
         {
             const visibility = team.visibility ?? "public";
 
-            await rows(
-                "insert into os.team (id, tenant_id, name, visibility, purpose, created_at) values ($1, $2, $3, $4, $5, $6)",
-                [team.id, tenantId, team.name, visibility, team.purpose ?? null, team.createdAt],
-            );
+            // ⚠ 두 팀을 함께 만들면 같은 슬러그를 고를 수 있다. 유일 제약에 걸린 쪽은 넣지 않고(`do nothing`) 다시 고른다
+            for (let attempt = 0; attempt < SLUG_ATTEMPTS; attempt += 1)
+            {
+                const taken = await rows<{ slug: string }>("select slug from os.team where tenant_id = $1", [tenantId]);
+                const slug = pickSlug(team.name, taken.map((row) => row.slug));
+                const inserted = await rows<{ id: string }>(
+                    `insert into os.team (id, tenant_id, name, slug, visibility, purpose, created_at) values ($1, $2, $3, $4, $5, $6, $7)
+                     on conflict (tenant_id, slug) do nothing returning id`,
+                    [team.id, tenantId, team.name, slug, visibility, team.purpose ?? null, team.createdAt],
+                );
 
-            return { ...team, tenantId, members: [], visibility };
+                if (inserted.length > 0)
+                {
+                    return { ...team, tenantId, slug, members: [], visibility };
+                }
+            }
+
+            throw new Error(`팀의 슬러그를 고르지 못했어요: ${team.name}`);
         },
         getTeam: teamOf,
         listTeams: async (tenantId) => (await rows<TeamRow>(TEAM_QUERY, [tenantId, null])).map(toTeam),

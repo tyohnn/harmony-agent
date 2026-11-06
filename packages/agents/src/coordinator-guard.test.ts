@@ -16,6 +16,7 @@ const team = (id: string, members: ReadonlyArray<Actor>, leadInstanceId?: string
     id,
     tenantId: "t",
     name: id,
+    slug: id,
     createdAt: at,
     members: members.map((member) => ({ ...member, joinedAt: at })),
     ...(leadInstanceId === undefined ? {} : { leadInstanceId }),

@@ -55,6 +55,8 @@ export interface Team
     readonly id: string;
     readonly tenantId: string;
     readonly name: string;
+    /** 조직 안에서 유일한 짧은 이름(`team-slug.ts`). 만들 때 장부가 한 번 짓고, 이름을 바꿔도 그대로다. 메모리 경로 `/memories/team/<슬러그>` 가 쓴다 */
+    readonly slug: string;
     readonly leadInstanceId?: string;
     readonly members: ReadonlyArray<TeamMember>;
     /** 팀 채널의 공개 여부. 없으면 공개다 */
