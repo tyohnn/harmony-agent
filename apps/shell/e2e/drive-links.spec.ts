@@ -31,7 +31,7 @@ const pasteLink = async (page: Page, url: string, title?: string): Promise<Locat
         await form.getByRole("textbox", { name: "제목(선택)" }).fill(title);
     }
 
-    await form.getByRole("button", { name: "링크 저장" }).click();
+    await form.getByRole("button", { name: "저장하기" }).click();
 
     return page.getByRole("region", { name: `${title ?? new URL(url).hostname}.link` });
 };
@@ -53,7 +53,7 @@ test.describe("드라이브의 링크", () =>
 
         // 1. 붙여 넣으면 링크 파일이 서고, 열 수 있는 앱이 둘이라 고르게 한다
         const file = await pasteLink(page, url, title);
-        const choose = file.getByRole("group", { name: "열 앱" });
+        const choose = file.getByRole("group", { name: "앱 고르기" });
 
         await expect(choose.getByRole("button", { name: "링크 보드" })).toBeVisible();
         await expect(choose.getByRole("button", { name: "링크 노트" })).toBeVisible();
@@ -71,11 +71,11 @@ test.describe("드라이브의 링크", () =>
         await page.reload();
         await page.getByRole("navigation", { name: "파일" }).getByRole("button", { name: `${title}.link` }).click();
         await expect(viewOf(file).getByRole("listitem").filter({ hasText: url })).toBeVisible();
-        await expect(file.getByRole("group", { name: "열 앱" })).toHaveCount(0);
+        await expect(file.getByRole("group", { name: "앱 고르기" })).toHaveCount(0);
 
         // 4. 「다른 앱으로 열기」는 다시 고르게 한다
         await file.getByRole("button", { name: "다른 앱으로 열기" }).click();
-        await expect(file.getByRole("group", { name: "열 앱" }).getByRole("button", { name: "링크 노트" })).toBeVisible();
+        await expect(file.getByRole("group", { name: "앱 고르기" }).getByRole("button", { name: "링크 노트" })).toBeVisible();
     });
 
     test("열 수 있는 앱이 없는 링크는 창 안의 패널에 열리고 「새 탭으로 열기」가 늘 함께 선다", async ({ page }) =>
@@ -91,7 +91,7 @@ test.describe("드라이브의 링크", () =>
         await expect(frame).toHaveAttribute("src", url);
         await expect(frame).toHaveAttribute("sandbox", /allow-scripts/);
         await expect(file.getByRole("link", { name: "새 탭으로 열기" })).toHaveAttribute("href", url);
-        await expect(file.getByRole("group", { name: "열 앱" })).toHaveCount(0);
+        await expect(file.getByRole("group", { name: "앱 고르기" })).toHaveCount(0);
         await page.screenshot({ path: test.info().outputPath("panel.png") });
     });
 
@@ -103,7 +103,7 @@ test.describe("드라이브의 링크", () =>
         const form = page.getByRole("form", { name: "링크 붙여 넣기" });
 
         await form.getByRole("textbox", { name: "주소" }).fill("javascript:alert(1)");
-        await form.getByRole("button", { name: "링크 저장" }).click();
-        await expect(page.getByRole("alert").filter({ hasText: "http 나 https 로 시작하는 주소를 넣어 주세요." })).toBeVisible();
+        await form.getByRole("button", { name: "저장하기" }).click();
+        await expect(page.getByRole("alert").filter({ hasText: "http나 https로 시작하는 주소를 넣어 주세요." })).toBeVisible();
     });
 });

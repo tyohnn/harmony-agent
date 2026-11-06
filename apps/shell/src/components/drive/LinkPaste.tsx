@@ -31,7 +31,7 @@ export function LinkPaste({ onSave, onClose }: { readonly onSave: (url: string, 
             <Input aria-label="제목(선택)" value={title} onChange={(event) => setTitle(event.target.value)} />
             <div className="flex justify-end gap-2">
                 <Button type="button" variant="ghost" onClick={onClose}>닫기</Button>
-                <Button type="submit" disabled={saving || url.trim() === ""}>링크 저장</Button>
+                <Button type="submit" disabled={saving || url.trim() === ""}>저장하기</Button>
             </div>
         </form>
     );
