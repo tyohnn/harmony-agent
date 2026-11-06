@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { canCoordinate, isCoordinator, isParticipant, pickCoordinator, planProject, type Actor, type AgentActor, type ProjectStaffing, type Team } from "./team";
+import { canCoordinate, isCoordinator, isParticipant, pickCoordinator, planProject, teamRemoval, type Actor, type AgentActor, type ProjectStaffing, type Team } from "./team";
 
 /**
  * 팀과 프로젝트의 참여. 프로젝트를 열 때의 팀 · 연 팀 · 코디네이터와, 누가 그 프로젝트에 참여했는지를 판정한다.
@@ -113,5 +113,18 @@ describe("채널의 코디네이터", () =>
         expect(isCoordinator(teams, [invited], agent("카피"))).toBe(false);
         expect(isCoordinator(teams, [invited], agent("그림"))).toBe(false);
         expect(isCoordinator(teams, [invited], agent("조사"))).toBe(false);
+    });
+});
+
+describe("「전체」 팀에서 빼기", () =>
+{
+    it("「전체」 팀의 사람은 빼지 못하고(everyone), 「전체」 팀의 에이전트와 다른 팀의 사람은 뺀다", () =>
+    {
+        const person: Actor = { type: "user", userId: "u" };
+        const agent: Actor = { type: "instance", instanceId: "i" };
+
+        expect(teamRemoval({ everyone: true }, person)).toEqual({ kind: "everyone" });
+        expect(teamRemoval({ everyone: true }, agent)).toEqual({ kind: "ok" });
+        expect(teamRemoval({}, person)).toEqual({ kind: "ok" });
     });
 });

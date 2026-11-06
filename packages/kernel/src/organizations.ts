@@ -40,8 +40,8 @@ export interface Person
 /** 조직이 처음 설 때 필요한 것을 세운다: 조직 행 · 소유자 · 기본 환경. 다시 불러도 덮지 않고 이름과 소유자의 역할만 맞춘다 */
 export const foundTenant = async (env: KernelEnv, tenant: Tenant, owner: Pick<Person, "userId" | "name">, now: Date): Promise<void> =>
 {
-    await env.store.ensureTenant(tenant);
-    await env.store.ensureMember(tenant.id, { userId: owner.userId, role: "owner", name: owner.name });
+    await env.store.ensureTenant(tenant, now.toISOString());
+    await env.store.ensureMember(tenant.id, { userId: owner.userId, role: "owner", name: owner.name }, now.toISOString());
     await defaultEnvironmentOf(kernelFor(tenant.id, { kind: "person", userId: owner.userId, role: "owner", name: owner.name }, env), now);
 };
 
@@ -252,7 +252,7 @@ export const acceptInvitation = async (env: KernelEnv, person: Person, token: st
 
     if (verdict.kind === "join")
     {
-        await env.store.ensureMember(invitation.tenantId, { userId: person.userId, role: verdict.role, name: person.name });
+        await env.store.ensureMember(invitation.tenantId, { userId: person.userId, role: verdict.role, name: person.name }, at);
     }
 
     return { kind: verdict.kind === "join" ? "joined" : "already-member", tenantId: invitation.tenantId };

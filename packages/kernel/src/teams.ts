@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { canSeeChannel, purposeVerdict, type Actor, type ChannelVisibility, type Team } from "@os-playground/agents";
+import { canSeeChannel, purposeVerdict, teamRemoval, type Actor, type ChannelVisibility, type Team } from "@os-playground/agents";
 
 import { rosterOf } from "./access";
 import { ensureTenant, personOf, type KernelConfig } from "./config";
@@ -15,6 +15,8 @@ import { ensureTenant, personOf, type KernelConfig } from "./config";
  * ⚠ 누가 팀을 만들고 고칠 수 있는지는 아직 판정하지 않는다. 지금은 창의 사람(로컬 테넌트의 소유자) 하나만 부른다.
  * ⚠ **팀 채널은 공개이거나 비공개다(12b).** 목록과 상세는 부르는 쪽이 볼 수 있는 팀만 준다(`canSeeChannel`). 비공개 팀은 구성원이 아닌
  *    사람에게 없는 팀이다. 사람이 팀을 만들면 그 사람이 첫 팀원이 된다. 채널에서 에이전트를 부르려면 구성원이어야 하기 때문이다.
+ * ⚠ **조직마다 「전체」 팀이 하나 있다.** 장부가 조직과 함께 세우고 조직의 사람을 모두 넣는다. 여기서 만들지 않고, 사람은 빼지 못한다
+ *    (`@os-playground/agents` 의 `teamRemoval`).
  */
 export type { Actor, Team } from "@os-playground/agents";
 
@@ -77,13 +79,35 @@ export const createTeam = async (name: string, config: KernelConfig, now: Date =
 export const addTeamMember = async (teamId: string, member: Actor, config: KernelConfig, now: Date = new Date()): Promise<Team | undefined> =>
     config.store.addTeamMember(config.tenantId, teamId, member, now.toISOString());
 
+export type TeamMemberRemoval =
+    | { readonly kind: "removed"; readonly team: Team }
+    /** 「전체」 팀의 사람이다. 조직에서 빼야 빠진다 */
+    | { readonly kind: "everyone" }
+    | { readonly kind: "missing" };
+
 /**
- * 팀원을 뺀다. 없거나 부르는 쪽이 볼 수 없는 팀이면 `undefined` 다(부재).
+ * 팀원을 뺀다. 없거나 부르는 쪽이 볼 수 없는 팀이면 `missing` 이다(부재). 「전체」 팀의 사람은 빼지 않는다(`everyone`).
  *
  * ⚠ **부르는 쪽이 그 팀을 보는지 먼저 판정한다**(12b). 비공개 팀의 번호만 알면 팀원을 빼고, 답으로 팀의 명부까지 읽게 된다.
  */
-export const removeTeamMember = async (teamId: string, member: Actor, config: KernelConfig): Promise<Team | undefined> =>
-    (await getTeam(teamId, config)) === undefined ? undefined : config.store.removeTeamMember(config.tenantId, teamId, member);
+export const removeTeamMember = async (teamId: string, member: Actor, config: KernelConfig): Promise<TeamMemberRemoval> =>
+{
+    const team = await getTeam(teamId, config);
+
+    if (team === undefined)
+    {
+        return { kind: "missing" };
+    }
+
+    if (teamRemoval(team, member).kind === "everyone")
+    {
+        return { kind: "everyone" };
+    }
+
+    const removed = await config.store.removeTeamMember(config.tenantId, teamId, member);
+
+    return removed === undefined ? { kind: "missing" } : { kind: "removed", team: removed };
+};
 
 /** 팀장을 정하거나 비운다(`null`). 그 팀의 에이전트 팀원이 아니면 `undefined` 다 */
 export const setTeamLead = async (teamId: string, instanceId: string | null, config: KernelConfig): Promise<Team | undefined> =>

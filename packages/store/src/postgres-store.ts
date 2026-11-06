@@ -143,6 +143,7 @@ export const postgresStore = (connectionString: string): PostgresStore =>
 
     const db = database(pool);
     const { rows, transaction } = db;
+    const { ensureEveryone, ...teams } = postgresTeams(db);
 
     const agentOf = async (tenantId: string, id: string): Promise<Agent | undefined> =>
     {
@@ -154,9 +155,10 @@ export const postgresStore = (connectionString: string): PostgresStore =>
     return {
         kind: "postgres",
         close: () => pool.end(),
-        ensureTenant: async (tenant) =>
+        ensureTenant: async (tenant, now) =>
         {
             await rows("insert into os.tenant (id, name) values ($1, $2) on conflict (id) do update set name = excluded.name", [tenant.id, tenant.name]);
+            await ensureEveryone(tenant.id, now);
         },
 
         createSession: async (session) =>
@@ -224,7 +226,7 @@ export const postgresStore = (connectionString: string): PostgresStore =>
         readEvents: async (sessionId) => (await rows<{ entry: RecordingEntry }>("select entry from os.session_event where session_id = $1 order by seq", [sessionId])).map((row) => row.entry),
 
         ...postgresProjects(db),
-        ...postgresTeams(db),
+        ...teams,
         ...postgresDrive(db),
         ...postgresDriveShares(db),
         ...postgresTemplates(db),

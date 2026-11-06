@@ -253,7 +253,7 @@ describe("Vercel 보안 검토가 짚은 자리(2026-11-06)", () =>
     {
         expect(await exportTeam(cast.secret, colleague)).toBeUndefined();
         expect(await exportTeam(cast.secret, me)).toBeDefined();
-        expect(await removeTeamMember(cast.secret, { type: "instance", instanceId: cast.copy }, colleague)).toBeUndefined();
+        expect(await removeTeamMember(cast.secret, { type: "instance", instanceId: cast.copy }, colleague)).toEqual({ kind: "missing" });
         expect((await getTeam(cast.secret, me))?.members).toContainEqual(expect.objectContaining({ type: "instance", instanceId: cast.copy }));
     });
 
