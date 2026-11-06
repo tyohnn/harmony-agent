@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { diffTemplates, validateTemplate, type Instance, type TeamTemplate, type Template, type TemplateDiff, type TemplateIssue, type TemplateMember, type TemplateRecord, type TemplateSchedule, type TemplateVersion } from "@os-playground/agents";
 
+import { purposeOf } from "./channel-purpose";
 import { type KernelConfig } from "./config";
 import { readSpaceFile, textOf } from "./drive-bytes";
 
@@ -10,7 +11,7 @@ import { readSpaceFile, textOf } from "./drive-bytes";
  * 다른 조직에 넣는 일과 템플릿으로 프로젝트를 여는 일은 `template-inject.ts` 가 한다.
  *
  * ⚠ **뽑은 초안에는 일하는 방식만 담는다.** 팀원의 정의(배포가 고정한 판, 고정하지 않았으면 지금 판) · 팀장 · 배포의 일정과 첫 말 ·
- *    지금 팀 공간의 파일이다. 기억 · 프로젝트 공간의 파일 · 대화는 담지 않는다.
+ *    지금 팀 공간의 파일 · 팀의 목적이다. 목적이 빈 팀의 초안에는 목적 칸을 두지 않는다. 기억 · 프로젝트 공간의 파일 · 대화는 담지 않는다.
  * ⚠ 초안의 채울 칸 · 승인 자리 · 필요한 앱 · 프로젝트 템플릿은 비어 있다. 만든 사람이 채운 뒤 저장한다. 템플릿을 넣어 만든 팀이면
  *    그 팀이 도는 템플릿의 앱 · 승인 자리 · 프로젝트 템플릿을 그대로 담는다. 값은 이미 채워져 있으므로 채울 칸은 담지 않는다.
  * ⚠ 팀원의 열쇠는 배포의 이름이다. 이름이 겹치면 뒤에 번호를 붙인다. 템플릿을 넣어 만든 팀이면 넣을 때의 열쇠를 그대로 쓴다.
@@ -163,10 +164,13 @@ export const exportTeam = async (teamId: string, config: KernelConfig): Promise<
     }
 
     const lead = team.leadInstanceId === undefined ? undefined : keys.get(team.leadInstanceId);
+    // ⚠ 목적을 적은 적 없는 지난 팀이면 `purposeOf` 가 지난 캔버스에서 한 번 옮겨 적는다
+    const purpose = await purposeOf({ kind: "team", teamId }, config) ?? "";
 
     return {
         name: team.name,
         ...(link?.content.description === undefined ? {} : { description: link.content.description }),
+        ...(purpose === "" ? {} : { purpose }),
         members,
         ...(lead === undefined ? {} : { lead }),
         apps: link?.content.apps ?? [],

@@ -12,6 +12,7 @@ import { listSpace, readDriveFile, writeDriveFile } from "./drive";
 import { createAgent, hire, updateAgent } from "./instances";
 import { openProject } from "./projects";
 import { forgetSessions } from "./registry";
+import { purposeOf } from "./channel-purpose";
 import { injectTemplate, openProjectFromTemplate, previewInjection, type Injection } from "./template-inject";
 import { compareTemplateVersions, exportTeam, saveTemplate, teamTemplate, type SavedTemplate } from "./templates";
 import { addTeamMember, createTeam, setTeamLead } from "./teams";
@@ -52,7 +53,7 @@ const census = async (config: KernelConfig): Promise<string> =>
 /** A 가 템플릿 본보기의 팀원과 틀로 팀을 꾸린다. 기억과 프로젝트 파일도 남긴다. 뽑을 때 담기지 않아야 하는 것이다 */
 const buildAuthorTeam = async (): Promise<void> =>
 {
-    const team = await createTeam("콘텐츠 팀", a, NOW);
+    const team = await createTeam("콘텐츠 팀", a, NOW, { purpose: SEO_GEO_TEAM.purpose });
     const teamId = team?.id ?? "";
 
     for (const member of SEO_GEO_TEAM.members)
@@ -171,6 +172,14 @@ describe("팀 뽑기와 저장", () =>
         expect(saved).toMatchObject({ kind: "saved", template: { tenantId: A, version: 1, content: { variables: SEO_GEO_TEAM.variables } } });
     });
 
+    it("팀에서 뽑은 템플릿은 그 팀의 목적을 담는다. 목적이 빈 팀의 초안에는 목적 칸이 없다", async () =>
+    {
+        const quiet = await createTeam("조용한 팀", a, NOW);
+
+        expect(draft.purpose).toBe("{{company}}의 글이 검색과 AI 답변에 함께 잡히도록 매주 기획하고 쓰고 발행해요.");
+        expect(Object.hasOwn(await exportTeam(quiet?.id ?? "", a) ?? { purpose: "뽑지 못했다" }, "purpose")).toBe(false);
+    });
+
     it("검사를 지나지 못한 초안은 저장하지 않고, 없는 템플릿에는 새 버전을 저장하지 못한다", async () =>
     {
         expect(await saveTemplate({ ...draft, lead: "ghost" }, {}, a)).toEqual({ kind: "invalid", issues: [{ kind: "unknown_lead", at: "lead" }] });
@@ -286,6 +295,41 @@ describe("다른 조직에 넣기", () =>
     });
 });
 
+describe("넣은 팀의 목적", () =>
+{
+    const request = { version: 1, tenantId: B, values: VALUES, approvers: { marketer: MINJI }, by: B_OWNER };
+
+    it("템플릿을 넣으면 만든 팀의 목적이 칸을 채운 글로 선다", async () =>
+    {
+        expect(await purposeOf({ kind: "team", teamId: teamB() }, b)).toBe("다라 커피의 글이 검색과 AI 답변에 함께 잡히도록 매주 기획하고 쓰고 발행해요.");
+        expect((await teamTemplate(teamB(), b))?.content.project.purpose).toBe("https://dara.coffee 에 이번 달 올릴 글을 기획하고 발행해요.");
+    });
+
+    it("칸을 채워 200자를 넘으면 계획 보기에서 알리고 넣지 않는다", async () =>
+    {
+        const before = await census(b);
+        const long = { ...request, templateId: world.templateId, values: { ...VALUES, company: "다".repeat(190) } };
+
+        expect(await previewInjection(long, a)).toEqual({ kind: "invalid", issues: [{ kind: "purpose_overflow", at: "purpose" }] });
+        expect(await injectTemplate(long, a, NOW)).toEqual({ kind: "invalid", issues: [{ kind: "purpose_overflow", at: "purpose" }] });
+        expect(await census(b)).toBe(before);
+    });
+
+    it("목적 없는 지난 판의 템플릿도 넣어지고, 넣은 팀과 그 템플릿으로 연 프로젝트의 목적은 빈 글이다", async () =>
+    {
+        const v1 = saved.kind === "saved" ? saved.template.content : draft;
+        const { purpose: _purpose, ...older } = v1;
+        const { purpose: _project, ...project } = v1.project;
+        const legacy = await saveTemplate({ ...older, project }, {}, a, NOW);
+        const put = await injectTemplate({ ...request, templateId: legacy.kind === "saved" ? legacy.template.id : "", teamName: "지난 판 팀" }, a, NOW);
+        const teamId = put.kind === "injected" ? put.team.id : "";
+        const opened = await openProjectFromTemplate(teamId, "지난 판 프로젝트", B_OWNER, b, NOW);
+
+        expect(put).toMatchObject({ kind: "injected", team: { name: "지난 판 팀", purpose: "" } });
+        expect(opened).toMatchObject({ kind: "opened", project: { purpose: "" } });
+    });
+});
+
 describe("새 버전과 올리기", () =>
 {
     it("템플릿에 새 버전을 저장해도 넣은 팀은 v1 을 돌리고, 두 버전의 차이는 더하고 뺀 팀원 · 바뀐 프롬프트 · 일정 · 틀 파일을 준다", async () =>
@@ -327,6 +371,13 @@ describe("템플릿으로 프로젝트 열기", () =>
         expect(project).toMatchObject({ name: "11월 콘텐츠", originTeamId: teamB(), coordinator: { type: "instance", instanceId: lead } });
         expect(project?.messages.map((message) => message.text)).toEqual(["https://dara.coffee 에 이번 달에 올릴 글의 계획을 세워 주세요. 팀 공간의 브랜드 톤 가이드를 먼저 읽어 주세요."]);
         expect((await readDriveFile(scope, "브리프.md", { type: "user_actor", userId: B_OWNER }, b))?.content).toBe("# 다라 커피 콘텐츠 브리프\n\n- 키워드: {{키워드}}\n- 사이트: https://dara.coffee\n- 독자가 묻는 질문:\n");
+    });
+
+    it("팀의 템플릿으로 연 프로젝트의 목적은 넣을 때 프로젝트 템플릿의 목적에 칸을 채운 글이다", async () =>
+    {
+        const opened = await openProjectFromTemplate(teamB(), "1월 콘텐츠", B_OWNER, b, NOW);
+
+        expect(opened).toMatchObject({ kind: "opened", project: { purpose: "https://dara.coffee 에 이번 달 올릴 글을 기획하고 발행해요." } });
     });
 
     it("프로젝트 템플릿의 일정은 팀원의 배포를 가리켜 돌려준다. 프로젝트의 일정을 둘 자리가 아직 없어 걸지는 않는다", async () =>

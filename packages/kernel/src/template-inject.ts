@@ -21,6 +21,8 @@ import { addTeamMember, createTeam, setTeamLead } from "./teams";
  *    트랜잭션으로 묶지 못해 앞에서 만든 것은 남는다.
  * ⚠ **넣는 조직은 부른 사람이 구성원인 조직이어야 한다(12단계).** 넣는 조직의 설정은 그 조직에서의 역할로 다시 세우고, 넣는 사람(`by`)은
  *    부른 사람이다. 구성원이 아닌 조직이면 아무것도 만들지 않고 `not_member` 다. 설치한 앱은 넣는 조직의 것으로 견준다.
+ * ⚠ **만든 팀의 목적은 계획이 채운 글이다.** 칸을 채워 200자를 넘으면 계획이 서지 않아 아무것도 만들지 않는다. 템플릿으로 연 프로젝트의
+ *    목적도 넣을 때 채운 프로젝트 템플릿의 목적이다(`openProjectFromTemplate`).
  * ⚠ **넣는 동안 세션을 열지 않는다.** 배포는 활성으로 서서 일정이 오면 깨지만, 팀원의 소개는 결과에 싣기만 하고 팀 채널에 올리는
  *    일은 뒤의 화면이 한다.
  */
@@ -155,7 +157,7 @@ export const injectTemplate = async (request: InjectionRequest, config: KernelCo
     }
 
     // ⚠ 넣는 사람은 팀원으로 세우지 않는다. 팀의 사람은 계획의 승인자다
-    const team = await createTeam(plan.team.name, target, now, { joinCreator: false });
+    const team = await createTeam(plan.team.name, target, now, { joinCreator: false, purpose: plan.team.purpose });
 
     if (team === undefined)
     {
@@ -261,7 +263,8 @@ const canFill = async (team: Team, by: string, config: KernelConfig): Promise<bo
 };
 
 /**
- * 팀이 도는 템플릿의 프로젝트 템플릿으로 새 프로젝트를 연다. 그 팀이 연 팀이 되고, 진행 담당은 그 팀의 팀장이다. 프로젝트 공간에
+ * 팀이 도는 템플릿의 프로젝트 템플릿으로 새 프로젝트를 연다. 그 팀이 연 팀이 되고, 진행 담당은 그 팀의 팀장이며, 목적은 넣을 때 채운
+ * 프로젝트 템플릿의 목적이다(없으면 빈 글). 프로젝트 공간에
  * 폴더와 틀 파일을 쓰고, 첫 말이 있으면 코디네이터에게 말해 스레드를 연다.
  *
  * ⚠ 틀 파일을 쓰는 사람(`by`)은 그 프로젝트 공간에 쓸 수 있어야 한다. 그 팀의 팀원이거나 조직의 소유자다. 쓰지 못하면 열지 않는다.
@@ -287,7 +290,7 @@ export const openProjectFromTemplate = async (teamId: string, name: string, by: 
         return { kind: "denied" };
     }
 
-    const opened = await openProject({ name, teamIds: [], originTeamId: teamId }, config, now);
+    const opened = await openProject({ name, teamIds: [], originTeamId: teamId, ...(link.content.project.purpose === undefined ? {} : { purpose: link.content.project.purpose }) }, config, now);
 
     if (opened.kind !== "opened")
     {
