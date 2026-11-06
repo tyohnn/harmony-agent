@@ -7,7 +7,7 @@ import { resolveToolFiles } from "./app-files";
 import { callAppTool, failureOf, getApp, withClient, type AppResult } from "./apps";
 import { personOf, type KernelConfig } from "./config";
 import { pseudonymDigest } from "./developer";
-import { withSessionCredentials } from "./session-spec";
+import { sessionVisible, withSessionCredentials } from "./session-spec";
 import { widgetGrant } from "./widgets";
 
 /**
@@ -35,6 +35,12 @@ export interface WidgetCall
 
 export const callWidgetTool = async (appId: string, name: string, args: Readonly<Record<string, unknown>>, call: WidgetCall, config: KernelConfig): Promise<AppResult<unknown>> =>
 {
+    // ⚠ 볼 수 없는 세션의 번호로 부르면 거절한다. 그 세션의 자격 증명으로 앱을 부르지 않는다
+    if (call.sessionId !== undefined && !await sessionVisible(call.sessionId, config))
+    {
+        return { ok: false, reason: "forbidden" };
+    }
+
     const grant = call.sessionId === undefined ? undefined : await widgetGrant(appId, call.sessionId, config);
     const digest = pseudonymDigest(config.tenantId, appId);
     const person = personOf(config);
@@ -66,6 +72,11 @@ export type WidgetList = "tools" | "resources" | "templates";
 /** 화면이 묻는 목록. MCP 의 답 모양(`tools` · `resources` · `resourceTemplates`)으로 돌려준다. 세션에서 물었으면 그 세션의 금고 줄을 따른다 */
 export const widgetList = async (appId: string, kind: WidgetList, config: KernelConfig, sessionId?: string): Promise<AppResult<unknown>> =>
 {
+    if (sessionId !== undefined && !await sessionVisible(sessionId, config))
+    {
+        return { ok: false, reason: "forbidden" };
+    }
+
     const app = await getApp(appId, config);
     const scoped = sessionId === undefined ? config : await withSessionCredentials(sessionId, config);
 

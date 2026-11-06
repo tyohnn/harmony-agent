@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { ORG_HOLDER } from "@os-playground/apps";
 import { audienceOf, credentialHolderOf, specOf, specText, type AppCredentialAccess, type EnvironmentSpec, type SessionRecord } from "@os-playground/agents";
 
-import { rosterOf, seatOf } from "./access";
+import { rosterOf, seatOf, seesSeat } from "./access";
 
 import { type KernelConfig } from "./config";
 import { defaultEnvironmentOf, environmentForSession, environmentOfDeployment } from "./environments";
@@ -115,17 +115,23 @@ export const sessionSpec = async (record: Pick<SessionRecord, "instanceId" | "en
     return specOf(recorded ?? (await defaultEnvironmentOf(config)));
 };
 
-/** 세션에 묶인 부름의 설정. 그 세션이 도는 설정의 금고 줄만 쓴다. 없는 세션이면 어느 토큰도 쓰지 않는다 */
+/**
+ * 세션에 묶인 부름의 설정. 그 세션이 도는 설정의 금고 줄만 쓴다. 없는 세션이거나 부르는 쪽이 볼 수 없는 세션이면 어느 토큰도 쓰지 않는다.
+ *
+ * ⚠ **부르는 쪽이 그 세션을 보는지 먼저 판정한다**(12b). 세션 번호만 알면 남의 DM · 비공개 채널의 자격 증명(그 사람의 연결)으로 앱을
+ *    부르게 된다. 화면 · 목록 · 리소스 창구는 `sessionVisible` 로 먼저 거절하고, 이 함수도 닫힌 쪽으로 둔다.
+ */
 export const withSessionCredentials = async (sessionId: string, config: KernelConfig): Promise<KernelConfig> =>
 {
     const record = await config.store.getSession(config.tenantId, sessionId);
+    const [seat, roster] = record === undefined ? [undefined, undefined] : await Promise.all([seatOf(record, config), rosterOf(config)]);
 
-    if (record === undefined)
+    if (record === undefined || seat === undefined || roster === undefined || !await seesSeat(seat, config, roster))
     {
         return { ...config, appCredentials: NO_CREDENTIALS, credentialHolder: ORG_HOLDER };
     }
 
-    const [spec, seat, roster] = await Promise.all([sessionSpec(record, config), seatOf(record, config), rosterOf(config)]);
+    const spec = await sessionSpec(record, config);
 
     return {
         ...config,
@@ -133,6 +139,14 @@ export const withSessionCredentials = async (sessionId: string, config: KernelCo
         credentialHolder: credentialHolderOf(audienceOf(seat), roster),
         ...(record.instanceId === undefined ? {} : { credentialActor: record.instanceId }),
     };
+};
+
+/** 부르는 쪽이 그 세션을 볼 수 있는가. 없는 세션도 `false` 다 */
+export const sessionVisible = async (sessionId: string, config: KernelConfig): Promise<boolean> =>
+{
+    const record = await config.store.getSession(config.tenantId, sessionId);
+
+    return record !== undefined && await seesSeat(await seatOf(record, config), config);
 };
 
 /**
