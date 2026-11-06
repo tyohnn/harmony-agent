@@ -30,7 +30,7 @@ const toMessage = (row: MessageRow): ChannelMessage => ({
 });
 
 /** 질의에 넘길 채널의 두 칸. `[team_id, project_id]` 차례다 */
-const channelValues = (channel: ChannelScope): readonly [string | null, string | null] => (channel.kind === "team" ? [channel.teamId, null] : [null, channel.projectId]);
+export const channelValues = (channel: ChannelScope): readonly [string | null, string | null] => (channel.kind === "team" ? [channel.teamId, null] : [null, channel.projectId]);
 
 const COLUMNS = "id, tenant_id, team_id, project_id, author_user_id, author_instance_id, text, at";
 

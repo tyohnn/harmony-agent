@@ -11,5 +11,23 @@
             "path": "/api/cron/tick",
             "schedule": "* * * * *"
         }
-    ]
+    ],
+    "functions": {
+        "src/app/api/queues/session-wake/route.ts": {
+            "experimentalTriggers": [
+                {
+                    "type": "queue/v2beta",
+                    "topic": "session-wake"
+                }
+            ]
+        },
+        "src/app/api/queues/clock-tick/route.ts": {
+            "experimentalTriggers": [
+                {
+                    "type": "queue/v2beta",
+                    "topic": "clock-tick"
+                }
+            ]
+        }
+    }
 }

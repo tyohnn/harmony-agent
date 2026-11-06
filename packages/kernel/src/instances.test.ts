@@ -9,6 +9,7 @@ import { encodeLine, type RecordingEntry, type SessionEvent } from "@os-playgrou
 
 import { LOCAL_USER, localConfig, type KernelConfig } from "./config";
 import { writeDriveFile } from "./drive";
+import { seatPlaces } from "./seats";
 import { commandHooksAllowed, createAgent, definitionOptions, hire, instanceMemory, mustAsk, updateAgent } from "./instances";
 import { answer, flushSession, forgetSessions, runDeployment, startInstanceSession, subscribe } from "./sessions";
 
@@ -127,7 +128,7 @@ describe("정의와 인스턴스", () =>
         expect(await hire("00000000-0000-4000-8000-000000000000", { name: "없는 정의" }, config)).toBeUndefined();
     });
 
-    it("인스턴스로 연 세션은 그 홈에서 일하고 그때의 정의 버전을 고정하며, 정의를 고친 뒤에 연 세션만 새 버전을 쓴다", async () =>
+    it("인스턴스로 연 세션은 그 자리(배포 × DM)의 작업 폴더에서 일하고 그때의 정의 버전을 고정하며, 정의를 고친 뒤에 연 세션만 새 버전을 쓴다", async () =>
     {
         const agent = await createAgent(blankConfig("리뷰어"), config);
         const instance = await hire(agent.id, { name: "리뷰어" }, config);
@@ -138,7 +139,10 @@ describe("정의와 인스턴스", () =>
         const after = await run(instance?.id ?? "");
         const called = before.events.find((event) => event.kind === "tool.called");
 
-        expect(called?.kind === "tool.called" && called.input).toEqual({ file_path: join(instance?.home ?? "", ".memory/x/user.md") });
+        const seat = (await config.store.getSession(config.tenantId, before.id))?.header.seat ?? "";
+
+        expect(seat).toBe(`${instance?.id ?? ""}/dm:${LOCAL_USER.id}`);
+        expect(called?.kind === "tool.called" && called.input).toEqual({ file_path: join(seatPlaces(seat)?.work ?? "", ".memory/x/user.md") });
         expect((await config.store.getSession(config.tenantId, before.id))?.agentVersion).toBe(1);
         expect((await config.store.getSession(config.tenantId, after.id))?.agentVersion).toBe(2);
     });
@@ -224,11 +228,11 @@ describe("정의와 인스턴스", () =>
         expect(options.droppedSkills).toEqual([{ skill: { type: "custom", skill_id: "linear:triage" }, reason: "not-installed" }]);
     });
 
-    it("늘 묻는 도구는 이름이 같거나, MCP 서버 줄이면 그 서버의 도구 모두다. 기본 제공 도구 묶음을 빼면 여덟을 모두 끈다", () =>
+    it("늘 묻는 도구는 이름이 같거나, MCP 서버 줄이면 그 서버의 도구 모두다. 기본 제공 도구 묶음을 빼면 여섯을 모두 끈다", () =>
     {
         expect(mustAsk(["Bash", "mcp__docs__"], "Bash")).toBe(true);
         expect(mustAsk(["Bash", "mcp__docs__"], "mcp__docs__search")).toBe(true);
         expect(mustAsk(["Bash", "mcp__docs__"], "mcp__linear__list")).toBe(false);
-        expect(definitionOptions(withoutAgentToolset(blankConfig("가")), undefined).disallowedTools).toHaveLength(8);
+        expect(definitionOptions(withoutAgentToolset(blankConfig("가")), undefined).disallowedTools).toHaveLength(6);
     });
 });

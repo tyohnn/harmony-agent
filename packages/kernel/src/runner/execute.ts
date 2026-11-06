@@ -3,9 +3,10 @@ import { randomUUID } from "node:crypto";
 import { HOOK_EVENTS, type HookCallbackMatcher, type HookEvent, type Options, type PermissionResult, type PermissionUpdate, type SDKControlGetContextUsageResponse, type SDKUserMessage } from "@anthropic-ai/claude-agent-sdk";
 
 import { contextUsageEvent, measureContext } from "../context-usage";
+import { pullDrive, pushDrive } from "./drive";
 import type { SdkQuery, SdkSession } from "./sdk";
 import type { TurnSpec } from "./spec";
-import type { FromRunner, HookOutput, PermissionAnswer, ToRunner } from "./wire";
+import type { DrivePull, DriveSaved, FromRunner, HookOutput, PermissionAnswer, ToRunner } from "./wire";
 
 /**
  * 실행기의 몸통(실행 구조 C-1). 차례 명세 하나로 SDK 의 `query()` 를 열고, 흐름과 콜백을 연결의 말로 옮긴다.
@@ -13,6 +14,8 @@ import type { FromRunner, HookOutput, PermissionAnswer, ToRunner } from "./wire"
  * ⚠ **판정하지 않는다.** 훅과 승인은 서버에 묻고 받은 답을 SDK 에 돌려준다. 실행기가 스스로 하는 것은 디스크 위의 일(SDK 가 도구를
  *    돌린다)과 문맥 재기(SDK 의 손잡이가 실행기에만 있다)뿐이다.
  * ⚠ 차례 하나가 끝나면 `end` 를 보내고 끝난다. 실행기 프로세스는 차례마다 새로 뜬다(`local.ts`).
+ * ⚠ **명세에 드라이브가 있으면 SDK 를 열기 전에 받고, `end` 를 보내기 전에 올린다**(실행 구조 C-3, `drive.ts`). 멈춘 차례도 올린다. 맞추기가 실패해도
+ *    차례는 돈다(드라이브 없이).
  */
 
 /**
@@ -35,6 +38,9 @@ export const OBSERVED: ReadonlyArray<HookEvent> = HOOK_EVENTS.filter((name) => !
  * ⚠ 사람의 `~/.claude` 설정(`user`)은 읽지 않는다.
  */
 export const SETTING_SOURCES: ReadonlyArray<"project" | "local"> = ["project", "local"];
+
+/** 드라이브 맞추기의 답을 기다리는 상한 */
+const DRIVE_WAIT_MS = 120_000;
 
 /** 실행기가 서버와 주고받는 손잡이. 서버의 말은 `deliver` 로 넣는다 */
 export interface RunnerTurn
@@ -93,13 +99,14 @@ export const optionsOf = (spec: TurnSpec): Options =>
         // 하위 에이전트의 글도 받는다. 끄면 SDK 는 하위 에이전트의 도구 호출과 결과만 보내 그 에이전트의 페이지에 답이 서지 않는다
         forwardSubagentText: true,
         ...(spec.resume === undefined ? {} : { resume: spec.resume }),
+        ...(spec.drive === undefined ? {} : { additionalDirectories: [spec.drive.root] }),
     };
 };
 
 /** 서버의 승인 답을 SDK 의 답으로 옮긴다. 넣은 값과 「항상 허용」의 규칙은 실행기가 들고 있던 것이다 */
 const permissionResult = (answer: PermissionAnswer, input: Record<string, unknown>, suggestions: Array<PermissionUpdate>): PermissionResult =>
     answer.behavior === "allow"
-        ? { behavior: "allow", updatedInput: input, ...(answer.keepRules ? { updatedPermissions: suggestions } : {}) }
+        ? { behavior: "allow", updatedInput: answer.answers === undefined ? input : { ...input, answers: answer.answers }, ...(answer.keepRules ? { updatedPermissions: suggestions } : {}) }
         : { behavior: "deny", message: answer.message, ...(answer.interrupt === true ? { interrupt: true } : {}) };
 
 /**
@@ -115,6 +122,48 @@ export const executeTurn = (spec: TurnSpec, env: Readonly<Record<string, string 
     let session: SdkSession | undefined;
     let interrupted = false;
     let measured: SDKControlGetContextUsageResponse | undefined;
+    const driveAnswers: { pull?: (answer: DrivePull | undefined) => void; saved?: (answer: DriveSaved | undefined) => void } = {};
+
+    /** 드라이브 맞추기의 물음 하나. 서버가 답하지 않으면 2분 뒤 답 없이 끝난다(맞추기를 건너뛴다) */
+    const askDrive = <A>(message: FromRunner, hold: (resolve: (answer: A | undefined) => void) => void): Promise<A | undefined> =>
+        new Promise<A | undefined>((resolve) =>
+        {
+            const timer = setTimeout(() => resolve(undefined), DRIVE_WAIT_MS);
+
+            hold((answer) =>
+            {
+                clearTimeout(timer);
+                resolve(answer);
+            });
+            send(message);
+        });
+
+    const syncDrive = async (phase: "pull" | "push"): Promise<void> =>
+    {
+        const drive = spec.drive;
+
+        if (drive === undefined || (phase === "pull" && interrupted))
+        {
+            return;
+        }
+
+        try
+        {
+            await (phase === "pull"
+                ? pullDrive(drive, (files) => askDrive<DrivePull>({ type: "drive.have", files: [...files] }, (resolve) =>
+                {
+                    driveAnswers.pull = resolve;
+                }))
+                : pushDrive(drive, (files) => askDrive<DriveSaved>({ type: "drive.changed", files: [...files] }, (resolve) =>
+                {
+                    driveAnswers.saved = resolve;
+                })));
+        }
+        catch (error)
+        {
+            console.error(`[runner] 드라이브를 맞추지 못했어요(${phase}): ${error instanceof Error ? error.message : String(error)}`);
+        }
+    };
 
     const stopTask = (id: string, taskId: string): void =>
     {
@@ -143,6 +192,16 @@ export const executeTurn = (spec: TurnSpec, env: Readonly<Record<string, string 
             case "interrupt":
                 interrupted = true;
                 void session?.interrupt().catch(() => undefined);
+                // ⚠ 받는 중에 멈추면 받기를 그만두고 차례를 끝낸다. 올리기는 멈춘 차례도 끝까지 한다
+                driveAnswers.pull?.(undefined);
+                break;
+            case "drive.pull":
+                driveAnswers.pull?.(message);
+                driveAnswers.pull = undefined;
+                break;
+            case "drive.saved":
+                driveAnswers.saved?.(message);
+                driveAnswers.saved = undefined;
                 break;
             case "stop-task":
                 stopTask(message.id, message.taskId);
@@ -174,6 +233,12 @@ export const executeTurn = (spec: TurnSpec, env: Readonly<Record<string, string 
 
     const run = async (): Promise<void> =>
     {
+        // ⚠ 드라이브가 없으면 기다리지 않는다. SDK 를 연 손잡이가 바로 서야 곧바로 온 멈춤을 받는다
+        if (spec.drive !== undefined)
+        {
+            await syncDrive("pull");
+        }
+
         const abortController = new AbortController();
         const opened = sdk({
             prompt: promptOf(spec),
@@ -199,6 +264,12 @@ export const executeTurn = (spec: TurnSpec, env: Readonly<Record<string, string 
 
         session = opened;
 
+        // ⚠ 받는 동안 온 멈춤은 연 SDK 에 바로 넘긴다
+        if (interrupted)
+        {
+            void opened.interrupt().catch(() => undefined);
+        }
+
         for (const waiting of pendingStops.splice(0))
         {
             stopTask(waiting.id, waiting.taskId);
@@ -223,10 +294,12 @@ export const executeTurn = (spec: TurnSpec, env: Readonly<Record<string, string 
                 }
             }
 
+            await syncDrive("push");
             send({ type: "end" });
         }
         catch (error)
         {
+            await syncDrive("push");
             send({ type: "end", error: error instanceof Error ? error.message : String(error) });
         }
     };

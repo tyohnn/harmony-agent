@@ -29,13 +29,45 @@ export type HookOutput = typeof HookOutput.Type;
 /**
  * 승인의 답. 넣은 값은 실행기가 물은 그대로 돌려주고, 「항상 허용」의 규칙(SDK 의 제안)도 실행기가 들고 있다가 `keepRules` 면 싣는다.
  * 그래서 SDK 의 규칙 모양이 연결에 오가지 않는다.
+ * ⚠ 에이전트의 객관식 물음(`AskUserQuestion`)을 허락할 때만 사람의 답(`answers`, 물음 → 답)을 싣는다. 실행기가 넣은 값에 붙인다.
  */
 export const PermissionAnswer = Schema.Union([
-    Schema.Struct({ behavior: Schema.Literal("allow"), keepRules: Schema.Boolean }),
+    Schema.Struct({ behavior: Schema.Literal("allow"), keepRules: Schema.Boolean, answers: Schema.optionalKey(Schema.Record(Schema.String, Schema.String)) }),
     Schema.Struct({ behavior: Schema.Literal("deny"), message: Schema.String, interrupt: Schema.optionalKey(Schema.Boolean) }),
 ]);
 
 export type PermissionAnswer = typeof PermissionAnswer.Type;
+
+const DriveSource = Schema.Union([Schema.Struct({ url: Schema.String }), Schema.Struct({ data: Schema.String })]);
+
+/**
+ * 드라이브 맞추기의 말(실행 구조 C-3). 실행기는 차례 앞에 디스크에 있는 판(`drive.have`)을 알리고 서버가 받을 것(`drive.pull`)을 답한다. 바이트는
+ * 서명한 주소(`url`, 실행기가 Storage 에서 바로 받는다)로 오고, 서명한 주소를 주지 않는 바이트 저장소(로컬)면 base64(`data`)로 실려 온다.
+ * 차례 끝에는 바뀐 파일(`drive.changed`)을 올리고 서버가 파일마다의 결과(`drive.saved`)를 답한다.
+ */
+export const DrivePull = Schema.Struct({
+    type: Schema.Literal("drive.pull"),
+    put: Schema.Array(Schema.Struct({ file: Schema.String, version: Schema.Number, source: DriveSource })),
+    remove: Schema.Array(Schema.String),
+});
+
+export type DrivePull = typeof DrivePull.Type;
+
+/** 올린 결과. `written` 은 새 판, `copied` 는 그사이 원본이 바뀌어 사본으로 올렸다, `held` 는 올리지 않았다 */
+export const DriveSaved = Schema.Struct({
+    type: Schema.Literal("drive.saved"),
+    results: Schema.Array(Schema.Union([
+        Schema.Struct({ file: Schema.String, outcome: Schema.Literal("written"), version: Schema.Number }),
+        Schema.Struct({ file: Schema.String, outcome: Schema.Literals(["copied", "held"]) }),
+    ])),
+});
+
+export type DriveSaved = typeof DriveSaved.Type;
+
+/** 바뀐 파일 하나. 상한(`SpecDrive.limit`)을 넘으면 바이트(`data`) 없이 크기만 싣는다 */
+export const DriveChange = Schema.Struct({ file: Schema.String, baseVersion: Schema.Number, size: Schema.Number, data: Schema.optionalKey(Schema.String) });
+
+export type DriveChange = typeof DriveChange.Type;
 
 /** 서버가 실행기에 보내는 말 */
 export const ToRunner = Schema.Union([
@@ -45,6 +77,8 @@ export const ToRunner = Schema.Union([
     Schema.Struct({ type: Schema.Literal("permission.answer"), id: Schema.String, answer: PermissionAnswer }),
     Schema.Struct({ type: Schema.Literal("interrupt") }),
     Schema.Struct({ type: Schema.Literal("stop-task"), id: Schema.String, taskId: Schema.String }),
+    DrivePull,
+    DriveSaved,
 ]);
 
 export type ToRunner = typeof ToRunner.Type;
@@ -60,6 +94,8 @@ export const FromRunner = Schema.Union([
      */
     Schema.Struct({ type: Schema.Literal("context"), event: Schema.Unknown, usage: Schema.Unknown }),
     Schema.Struct({ type: Schema.Literal("task.stopped"), id: Schema.String }),
+    Schema.Struct({ type: Schema.Literal("drive.have"), files: Schema.Array(Schema.Struct({ file: Schema.String, version: Schema.Number })) }),
+    Schema.Struct({ type: Schema.Literal("drive.changed"), files: Schema.Array(DriveChange) }),
     /** 차례가 끝났다. SDK 가 던졌으면 그 글이 실린다 */
     Schema.Struct({ type: Schema.Literal("end"), error: Schema.optionalKey(Schema.String) }),
 ]);

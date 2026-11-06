@@ -7,7 +7,7 @@ import { listInbox, postToInbox, readNotification } from "./inbox";
 import { hireInLedger, sessionInLedger } from "./testing/fixtures";
 
 /**
- * 조직의 받은편지함(9단계). 앱의 `notify` 와 시스템 도구(10c)의 `inbox.report` 가 같은 함수로 올린다.
+ * 조직의 받은편지함(9단계). 앱의 `notify` 가 올린다.
  */
 let config: KernelConfig;
 const NOW = new Date("2026-11-05T09:00:00.000Z");

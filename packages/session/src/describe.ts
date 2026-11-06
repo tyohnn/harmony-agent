@@ -161,6 +161,8 @@ export const eventDetail = (event: SessionEvent): string =>
             return `${event.percentage}% · ${event.totalTokens} / ${event.maxTokens} 토큰`;
         case "memory.written":
             return event.paths.join(", ");
+        case "drive.synced":
+            return `올림 ${event.uploaded.length} · 사본 ${event.copied.length} · 올리지 않음 ${event.held.length}`;
         case "channel.briefed":
             return `${event.mode === "first" ? "첫 차례" : event.mode === "delta" ? "새 말" : "채널 세션"} · 약 ${event.tokens.toLocaleString("en-US")} 토큰${event.cut.length === 0 ? "" : ` · 줄임 ${event.cut.length}`}`;
         case "channel.noted":
@@ -191,6 +193,10 @@ export const eventDetail = (event: SessionEvent): string =>
             return describeCall(event.toolName, event.input);
         case "permission.answered":
             return event.decision === "deny" ? "거부" : event.decision === "always" ? "항상 허용" : "승인";
+        case "question.asked":
+            return short(flat(event.questions.map((question) => question.question).join(" · ")), 48);
+        case "question.answered":
+            return event.skipped === true ? "건너뜀" : short(flat(Object.values(event.answers).join(" · ")), 48);
         case "hook":
             return event.name;
         case "sdk.other":

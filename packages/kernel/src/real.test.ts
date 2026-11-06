@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { HOOK_EVENTS } from "@anthropic-ai/claude-agent-sdk";
 
+import { TASK_TOOLS } from "./builtin-tools";
 import { modelText, skillOptions, toolOptions } from "./real";
 import { OBSERVED, REPLACING, SETTING_SOURCES } from "./runner/execute";
 
@@ -51,7 +52,17 @@ describe("차례에 넘기는 MCP 서버", () =>
 
         expect(Object.keys(options.mcpServers)).toEqual(["os", "docs", "sample-todo"]);
         expect(options.mcpServers.os).toBe(os);
-        expect(options.allowedTools).toEqual(["Read", "mcp__sample-todo__list_cards", "mcp__os__drive_list"]);
+        expect(options.allowedTools).toEqual(["Read", "mcp__sample-todo__list_cards", "mcp__os__drive_list", ...TASK_TOOLS]);
+    });
+
+    it("모든 차례에 작업 목록 도구를 켜고, 세션 밖에서 살 수 없는 내장 도구(예약 · 알림 · 말 보내기 · 작업 트리 · Workflow)를 뺀다", () =>
+    {
+        const options = toolOptions({});
+
+        expect(options.allowedTools).toEqual(["TaskCreate", "TaskGet", "TaskList", "TaskUpdate"]);
+        expect(options.disallowedTools).toEqual(expect.arrayContaining(["CronCreate", "ScheduleWakeup", "PushNotification", "SendMessage", "ListAgents", "EnterWorktree", "Workflow"]));
+        expect(options.disallowedTools).not.toContain("Monitor");
+        expect(options.disallowedTools).not.toContain("AskUserQuestion");
     });
 
     it("배포 없이 연 세션의 차례에는 os 서버도 시스템 도구의 허용도 없다", () =>

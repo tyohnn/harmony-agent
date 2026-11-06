@@ -5,6 +5,7 @@ import { channelInfo, channelRhythm, threadLines, threadOfSession, timelineOf, t
 import { channelStanding } from "./channel-access";
 import { noteToChannel, type NoteDelivery } from "./channel-session";
 import { personOf, type KernelConfig } from "./config";
+import { completeThreadPlan } from "./plans";
 
 /**
  * 스레드가 끝났을 때(10c-5). 스레드의 에이전트가 `thread.done` 을 부르거나 사람이 스레드 칸에서 「완료」를 누르면 스레드가 끝난다. 그때 커널이
@@ -183,6 +184,8 @@ export const completeThread = async (messageId: string, config: KernelConfig, no
     {
         return { kind: "missing" };
     }
+
+    await completeThreadPlan(messageId, { type: "user", userId: person.userId }, config, now);
 
     const sessions = await config.store.listSessions(config.tenantId, { threadIds: [messageId] });
     const timelines = await Promise.all(sessions.map((record) => timelineOf(record, config)));

@@ -42,6 +42,11 @@ export const RecordingHeader = Schema.Struct({
      * 있다. `mode` 처럼 세션 기록에만 적고 녹취 파일에는 적지 않는다
      */
     computer: Schema.optionalKey(Schema.Struct({ environmentId: Schema.String, spec: Schema.String, bootedAt: Schema.String })),
+    /**
+     * 배포의 세션이면 그 세션이 일하는 자리(배포 × 프로젝트 채널 · 팀 채널 · DM, 실행 구조 C-3). 작업 폴더가 그 자리의 디스크다. 자리를 나누기 전에 연
+     * 세션에는 없고, 그 세션은 옛 홈 폴더에서 이어 간다. `mode` 처럼 세션 기록에만 적고 녹취 파일에는 적지 않는다
+     */
+    seat: Schema.optionalKey(Schema.String),
 });
 
 export type RecordingHeader = typeof RecordingHeader.Type;

@@ -40,6 +40,7 @@ const collect = (decision: Decision): { readonly context: RunContext; readonly e
 
                 return decision;
             },
+            askQuestion: async () => undefined,
             signal: new AbortController().signal,
         },
     };
@@ -102,6 +103,26 @@ describe("녹취 재생", () =>
         expect(hooked).toEqual(["t1:3"]);
         expect(allowed.events[3]).toMatchObject({ kind: "tool.returned", toolUseId: "t1" });
         expect(none).toEqual([]);
+    });
+
+    it("객관식 물음도 녹취의 답을 쓰지 않고 지금 사람에게 물어 그 답을 낸다. 답하지 않으면 건너뛴 것으로 낸다", async () =>
+    {
+        const questions = [{ question: "어느 쪽으로 갈까요?", options: [{ label: "가" }, { label: "나" }] }];
+        const entries: ReadonlyArray<Recording["entries"][number]> = [
+            { kind: "event", at: 0, event: { kind: "question.asked", requestId: "q1", toolUseId: "t9", questions } },
+            { kind: "event", at: 10, event: { kind: "question.answered", requestId: "q1", answers: { "어느 쪽으로 갈까요?": "가" } } },
+        ];
+        const run = collect("allow");
+
+        await runReplay({ ...run.context, askQuestion: async () => ({ "어느 쪽으로 갈까요?": "나" }) }, entries, 0);
+
+        expect(run.events).toEqual([entries[0]?.event, { kind: "question.answered", requestId: "q1", answers: { "어느 쪽으로 갈까요?": "나" } }]);
+
+        const skipped = collect("allow");
+
+        await runReplay(skipped.context, entries, 0);
+
+        expect(skipped.events.at(-1)).toEqual({ kind: "question.answered", requestId: "q1", answers: {}, skipped: true });
     });
 
     it("멈추라는 신호가 오면 남은 사건을 내지 않는다", async () =>

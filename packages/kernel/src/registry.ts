@@ -2,11 +2,13 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { canApprove, type AgentConfig, type Instance, type SessionRecord, type SessionSeat } from "@os-playground/agents";
-import { speakerOf, type Attachment, type ChannelInbound, type Decision, type Places, type RecordingEntry, type Relay, type SessionEvent, type SpeakerRef, type TimedEvent, type TurnOptions } from "@os-playground/session";
+import { speakerOf, type Answers, type Attachment, type ChannelInbound, type Decision, type Places, type RecordingEntry, type Relay, type SessionEvent, type SpeakerRef, type TimedEvent, type TurnOptions } from "@os-playground/session";
 
-import { seatOf, seesSeat } from "./access";
+import { seatOf, seesSeat, type SeatSource } from "./access";
 import { type KernelConfig, type KernelMode } from "./config";
 import type { RunContext } from "./run";
+import { seatKey } from "./runner/host";
+import { seatPlaces } from "./seats";
 import { notifyApps } from "./webhooks";
 import { workspacePath } from "./workspace";
 
@@ -95,11 +97,15 @@ export interface LiveSession
     readonly events: Array<TimedEvent>;
     readonly listeners: Set<Listener>;
     readonly pending: Map<string, (decision: Decision) => void>;
+    /** 사람의 답을 기다리는 객관식 물음. 건너뛰면 `undefined` 로 푼다 */
+    readonly questions: Map<string, (answers: Answers | undefined) => void>;
     /** 장부에 덧붙이는 사슬. 테스트와 지우기가 이것을 기다린다 */
     persisted: Promise<void>;
     readonly persist: (entry: RecordingEntry) => void;
     readonly record?: (entry: RecordingEntry) => void;
     readonly queue: Array<QueuedItem>;
+    /** 도는 차례와 대기열이 모두 끝나길 기다리는 쪽. 서버리스 함수가 차례가 끝날 때까지 살아 있으려고 쓴다(`whenIdle`) */
+    readonly idleWaiters: Array<() => void>;
     turn?: TurnHandle;
 }
 
@@ -144,12 +150,20 @@ export const sdkVersion = (root: string): string =>
     return typeof manifest === "object" && manifest !== null && "version" in manifest && typeof manifest.version === "string" ? manifest.version : "unknown";
 };
 
-/** 세션의 작업 폴더. 인스턴스로 연 세션은 그 인스턴스의 홈 폴더에서, 아니면 세션마다 펼친 임시 폴더에서 일한다 */
-export const placesOf = async (config: KernelConfig, record: Pick<SessionRecord, "id" | "instanceId">): Promise<Places> =>
+/**
+ * 세션의 작업 폴더. 배포의 세션은 그 자리의 작업 폴더에서(`seats.ts`), 배포 없는 세션은 세션마다 펼친 임시 폴더에서 일한다.
+ * 자리는 세션을 열 때 머리에 적은 `seat` 이고, 없으면 그 세션의 자리에서 다시 정한다.
+ */
+export const placesOf = async (config: KernelConfig, record: Pick<SessionRecord, "id" | "instanceId"> & SeatSource): Promise<Places> =>
 {
-    const instance = record.instanceId === undefined ? undefined : await config.store.getInstance(config.tenantId, record.instanceId);
+    if (record.instanceId === undefined)
+    {
+        return { cwd: workspacePath(record.id), root: config.root };
+    }
 
-    return { cwd: instance?.home ?? workspacePath(record.id), root: config.root };
+    const seat = seatPlaces(record.header.seat ?? seatKey(record.id, record.instanceId, await seatOf(record, config)));
+
+    return { cwd: seat?.work ?? workspacePath(record.id), root: config.root };
 };
 
 /**
@@ -194,6 +208,17 @@ export const contextOf = (session: LiveSession, prompt: string, signal: AbortSig
             if (session.pending.delete(requestId))
             {
                 resolve("deny");
+            }
+        }, { once: true });
+    }),
+    askQuestion: (requestId) => new Promise((resolve) =>
+    {
+        session.questions.set(requestId, resolve);
+        signal.addEventListener("abort", () =>
+        {
+            if (session.questions.delete(requestId))
+            {
+                resolve(undefined);
             }
         }, { once: true });
     }),
@@ -251,9 +276,11 @@ export const loadSession = async (id: string, config: KernelConfig): Promise<Liv
         events: entries.map((entry) => ({ at: entry.at, event: entry.event })),
         listeners: new Set(),
         pending: new Map(),
+        questions: new Map(),
         persisted: Promise.resolve(),
         persist: persister(config, id, () => live().get(id)),
         queue: [],
+        idleWaiters: [],
     };
 
     live().set(id, session);
@@ -288,7 +315,7 @@ export const subscribe = async (id: string, from: number, listener: Listener, co
  */
 export const starterOf = (events: ReadonlyArray<TimedEvent>, requestId: string): string | undefined =>
 {
-    const asked = events.findIndex((timed) => timed.event.kind === "permission.asked" && timed.event.requestId === requestId);
+    const asked = events.findIndex((timed) => (timed.event.kind === "permission.asked" || timed.event.kind === "question.asked") && timed.event.requestId === requestId);
     const opening = events.slice(0, asked < 0 ? events.length : asked).map((timed) => timed.event).reverse().find((event) => event.kind === "user.said");
 
     return opening?.kind === "user.said" ? speakerOf(opening)?.userId : undefined;
@@ -329,6 +356,30 @@ export const answer = async (id: string, requestId: string, decision: Decision, 
 
     session.pending.delete(requestId);
     resolve(decision);
+
+    return "answered";
+};
+
+/**
+ * 객관식 물음의 답(2026-11-06). 승인과 같이 그 차례를 시작한 사람만 답한다. `answers` 가 없으면 건너뛴 것이다.
+ */
+export const answerQuestion = async (id: string, requestId: string, answers: Answers | undefined, config: KernelConfig): Promise<Answered> =>
+{
+    const session = await liveIn(config, id);
+    const resolve = session?.questions.get(requestId);
+
+    if (session === undefined || resolve === undefined)
+    {
+        return "missing";
+    }
+
+    if (!canApprove(config.principal, starterOf(session.events, requestId)))
+    {
+        return "not-starter";
+    }
+
+    session.questions.delete(requestId);
+    resolve(answers);
 
     return "answered";
 };
