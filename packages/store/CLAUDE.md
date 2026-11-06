@@ -22,6 +22,7 @@
 | `postgres-app-evals.ts` | 평가 케이스와 평가 실행(7d-4, `20261106000600`). 묶음의 것이고 전역 표다. 실행의 결과는 jsonb 그대로 둔다 |
 | `postgres-identity.ts` | 조직을 가리지 않는 읽기(12단계): 조직 모두 · 사람의 소속 · 줄의 조직(배포 · 구독) · 로컬 어댑터의 계정(`os.local_account`). 이 파일의 질의만 `tenant_id` 로 좁히지 않고, uuid 꼴이 아닌 번호는 묻지 않는다 |
 | `postgres-membership.ts` | 구성원 빼기 · 역할과 초대(12c, `20261105960000`). 뺀 사람은 행을 지우지 않고 `removed_at` 을 적는다(남긴 메시지 · 끝낸 스레드가 그 행을 가리킨다). 팀원 · 프로젝트의 초대를 지우는 일까지 트랜잭션 하나다. 사람은 코디네이터를 맡지 못해 코디네이터는 건드리지 않는다. 초대의 받기 · 취소는 `accepted_at is null` 인 행만 고치고, 토큰의 해시로 찾기만 조직으로 좁히지 않는다 |
+| `postgres-captures.ts` | 메모리의 날것(`os.memory_capture`, `20261106004100`). (테넌트, `origin_ref`)가 유일해 같은 것을 다시 넣지 않고, 정리기는 `for update skip locked` 로 한 번만 잡으며, 잡은 때(`claimed_at`)가 맞는 줄만 끝낸다. 오래 잡힌 줄은 다시 잡힌다 |
 | `postgres-environments.ts` | 환경과 배포의 컴퓨터(13단계). 기본 환경은 부분 유일 색인이 조직마다 하나로 지키고, 지우기는 환경 행을 잡고 가리키는 배포 · 세션을 센다. 컴퓨터는 배포마다 한 줄이고 `environment_id` 는 외래 키가 아니라 뜬 환경의 기록이다 |
 
 - ⚠ 창은 서버가 뜰 때 하나를 고른다. `DATABASE_URL` 이 있으면 Postgres, 없으면 저장소의 `.sessions/ledger`(`apps/shell/src/instrumentation.ts`).

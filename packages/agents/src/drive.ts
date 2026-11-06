@@ -3,6 +3,7 @@ import { Schema } from "effect";
 import type { ChannelScope } from "./channel";
 import { DRIVE_FILE_LIMIT, DRIVE_TEXT_LIMIT, mediaTypeOf, type DriveBlob } from "./drive-bytes";
 import { validMemoryPath } from "./memory";
+import type { MemoryMeta } from "./memory-meta";
 import { inOrg, isOrgOwner, type Actor, type Roster } from "./team";
 import { isChannelMember, seesChannel } from "./visibility";
 
@@ -44,7 +45,12 @@ export interface DriveSpace
 export type FileAuthor =
     | { readonly type: "session_actor"; readonly sessionId: string; readonly instanceId: string }
     | { readonly type: "user_actor"; readonly userId: string }
-    | { readonly type: "app_actor"; readonly appId: string };
+    | { readonly type: "app_actor"; readonly appId: string }
+    /**
+     * 백그라운드 정리기(2026-11-06). 날것(capture) 하나를 정리해 쓴 판이다. 그 capture 가 출처(세션 · 스레드 · 파일)를 들고 있어 판마다 출처를 따라간다.
+     * 배포의 날것이면 그 배포를 함께 적는다
+     */
+    | { readonly type: "compiler_actor"; readonly captureId: string; readonly instanceId?: string };
 
 /**
  * 판의 몸. 바이트 저장소로 옮긴 판은 바이트의 자리(`stored`)를, 옮기기 전의 판(v0 에 글로 표에 둔 것)은 그 글(`inline`)을 든다.
@@ -57,14 +63,10 @@ export type DriveBody =
     | { readonly kind: "inline"; readonly text: string };
 
 /**
- * 메모리 파일(`memory/*.md`)의 frontmatter 에서 읽은 것(2026-11-06). 드라이브 쓰기가 적어 두어 메모리의 목록이 바이트 저장소를 열지 않고 나온다.
- * 칸이 없는 줄(`meta` 없음)은 아직 읽지 않은 것이다.
+ * 메모리 파일(`memory/*.md`)의 frontmatter 에서 읽은 것과 장부에만 두는 칸(읽은 때 · 충돌, 2026-11-06, `memory-meta.ts`). 드라이브 쓰기가 적어 두어
+ * 메모리의 목록이 바이트 저장소를 열지 않고 나온다. 칸이 없는 줄(`meta` 없음)은 아직 읽지 않은 것이다.
  */
-export interface DriveFileMeta
-{
-    readonly name?: string;
-    readonly description?: string;
-}
+export type DriveFileMeta = MemoryMeta;
 
 /** 공간의 목록에 서는 한 줄. 내용은 싣지 않는다 */
 export interface DriveEntry

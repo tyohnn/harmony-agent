@@ -34,7 +34,11 @@ export {
 export { agentVersions, createAgent, getAgent, getInstance, hire, instanceMemory, listAgents, listInstances, updateAgent } from "./sessions";
 export type { DeploymentSpec, InstanceMemory } from "./sessions";
 export { deploymentRuns, hookSecret, receiveHook, setDeploymentStatus, setHookTarget, tick, wakeByEvent } from "./sessions";
-export { startScheduler, tickClock } from "./scheduler";
+export { compileAll, startScheduler, tickClock } from "./scheduler";
+export { compileCapture, compileMemories } from "./memory-compile";
+export type { Compiler, CompileOutcome } from "./memory-compile";
+export { resolveContest } from "./memory-contest";
+export type { ContestResolution } from "./memory-contest";
 export type { ClockTick } from "./scheduler";
 export { archiveEnvironment, chooseEnvironment, createEnvironment, defaultEnvironmentOf, deleteEnvironment, environmentDeployments, getEnvironment, listEnvironments, setDeploymentEnvironment, updateEnvironment } from "./environments";
 export type { DeploymentEnvironmentResult, EnvironmentChoice, EnvironmentWrite } from "./environments";

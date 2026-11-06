@@ -236,6 +236,8 @@ export const paths = {
     /** 파일의 바이트. 받기(`GET`, 판을 주면 그 판)와 올리기(`POST`, 기준 판과 함께) */
     driveRawApi: (space: SpaceScope, path: string, version?: number, baseVersion?: number): string =>
         `/api/drive/raw?space=${enc(spaceParam(space))}&path=${enc(path)}${version === undefined ? "" : `&version=${version}`}${baseVersion === undefined ? "" : `&baseVersion=${baseVersion}`}`,
+    /** 메모리 파일의 충돌 하나를 고른다(`POST`) */
+    driveContestApi: (space: SpaceScope): string => `/api/drive/contest?space=${enc(spaceParam(space))}`,
     /** 파일 하나의 공유. 공유 화면 · 공유하기(`PUT`) · 거두기(`DELETE`, 공유의 번호를 주면) */
     driveSharesApi: (space: SpaceScope, path: string, share?: string): string =>
         `/api/drive/shares?space=${enc(spaceParam(space))}&path=${enc(path)}${share === undefined ? "" : `&share=${enc(share)}`}`,

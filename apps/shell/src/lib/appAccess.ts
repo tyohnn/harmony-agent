@@ -1,5 +1,5 @@
 import { callOutcome, type AuditedApi } from "@os-playground/apps";
-import type { NoticeSource } from "@os-playground/agents";
+import { channelOfSpace, type NoticeSource } from "@os-playground/agents";
 
 import { paths } from "./paths";
 
@@ -39,6 +39,8 @@ export const noticeFrom = (source: NoticeSource, deployments: Readonly<Record<st
             return source.appName;
         case "session_actor":
             return deployments[source.instanceId] ?? "에이전트";
+        case "memory_compiler":
+            return "메모리 정리";
     }
 };
 
@@ -47,9 +49,19 @@ export const noticeFrom = (source: NoticeSource, deployments: Readonly<Record<st
  * ⚠ 링크는 커널이 세션에서 찾아 실은 칸으로만 짓는다. 알림의 글은 링크로 읽지 않는다.
  */
 export const noticeLink = (source: NoticeSource): { readonly href: string; readonly label: string } | undefined =>
-    source.type === "session_actor" && source.channel !== undefined
+{
+    if (source.type === "memory_compiler")
+    {
+        // ⚠ 메모리의 충돌은 팀 · 프로젝트면 그 채널로 잇는다. 고르기는 채널의 「메모리」 탭에서 한다
+        const channel = channelOfSpace(source.space);
+
+        return channel === undefined ? undefined : { href: paths.channel(channel), label: "채널 보기" };
+    }
+
+    return source.type === "session_actor" && source.channel !== undefined
         ? { href: paths.channel(source.channel, source.threadId), label: source.threadId === undefined ? "채널 보기" : "스레드 보기" }
         : undefined;
+};
 
 /** 「11월 5일 오전 9:00」. 앱이 한 일과 알림의 때다 */
 export const wallTimeOf = (iso: string): string =>
