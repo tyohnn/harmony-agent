@@ -42,12 +42,12 @@ export function AgentsList()
                 <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-6 py-8">
                     <div className="flex items-center gap-3">
                         <h1 className="text-[length:var(--ui-text-xl)] font-semibold">에이전트</h1>
-                        <Button className="ml-auto" render={<Link href={paths.newAgent()} />}><Plus data-icon="inline-start" aria-hidden />만들기</Button>
+                        <Button className="ml-auto" nativeButton={false} render={<Link href={paths.newAgent()} />}><Plus data-icon="inline-start" aria-hidden />만들기</Button>
                     </div>
                     {agents === null
                         ? null
                         : agents.length === 0
-                            ? <EmptyState title="아직 에이전트가 없어요" description="설명을 적거나 템플릿을 골라 첫 에이전트를 만들어 보세요." action={<Button render={<Link href={paths.newAgent()} />}>첫 에이전트 만들기</Button>} />
+                            ? <EmptyState title="아직 에이전트가 없어요" description="설명을 적거나 템플릿을 골라 첫 에이전트를 만들어 보세요." action={<Button nativeButton={false} render={<Link href={paths.newAgent()} />}>첫 에이전트 만들기</Button>} />
                             : (
                                 <Table aria-label="에이전트">
                                     <TableHeader>

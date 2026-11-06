@@ -59,7 +59,7 @@ export function TeamsList()
                                             <TableCell className={team.lead === null ? "text-muted-foreground" : ""}>{team.lead ?? "없음"}</TableCell>
                                             <TableCell>{team.members}명</TableCell>
                                             <TableCell className="text-right">
-                                                <Button variant="ghost" size="sm" render={<Link href={paths.team(team.id)} onClick={(event) => event.stopPropagation()} />}>채널 열기</Button>
+                                                <Button variant="ghost" size="sm" nativeButton={false} render={<Link href={paths.team(team.id)} onClick={(event) => event.stopPropagation()} />}>채널 열기</Button>
                                             </TableCell>
                                         </TableRow>
                                     ))}

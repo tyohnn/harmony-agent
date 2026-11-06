@@ -44,7 +44,7 @@ export function AgentsOverview()
     const waiting = sessions.filter((session) => session.status === "waiting").length;
 
     return (
-        <ScreenFrame title="개요" actions={<Button render={<Link href={paths.newAgent()} />}><Plus data-icon="inline-start" aria-hidden />만들기</Button>}>
+        <ScreenFrame title="개요" actions={<Button nativeButton={false} render={<Link href={paths.newAgent()} />}><Plus data-icon="inline-start" aria-hidden />만들기</Button>}>
             <StatGrid columns={4}>
                 <Link href={paths.agents()}><StatCard icon={<Bot aria-hidden />} label="에이전트" value={agents === null ? "" : `${agents.length}개`} /></Link>
                 <Link href={paths.deployments()}><StatCard icon={<Rocket aria-hidden />} label="활성 배포" value={`${active}개`} /></Link>

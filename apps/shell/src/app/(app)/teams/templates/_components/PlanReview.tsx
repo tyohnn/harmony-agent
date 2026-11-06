@@ -110,7 +110,7 @@ export function PlanReview({ plan }: { readonly plan: PlanView })
                                         <span className="text-[length:var(--ui-text-sm)] text-muted-foreground">
                                             {app.installed ? "더 줄 권한" : "설치 안 함"} · {app.permissions.map(permissionLabel).join(", ")}
                                         </span>
-                                        <Button variant="outline" size="sm" className="ml-auto" render={<Link href={paths.apps()} />}>설치하기</Button>
+                                        <Button variant="outline" size="sm" className="ml-auto" nativeButton={false} render={<Link href={paths.apps()} />}>설치하기</Button>
                                     </li>
                                 ))}
                             </ul>

@@ -91,7 +91,7 @@ export function InjectWizard({ params }: { readonly params: Promise<{ id: string
 
     if (detail === undefined)
     {
-        return <EmptyState className="h-full" title="템플릿이 없어요" description="지워졌거나 다른 조직의 템플릿이에요." action={<Button render={<Link href={paths.templates()} />}>템플릿 목록</Button>} />;
+        return <EmptyState className="h-full" title="템플릿이 없어요" description="지워졌거나 다른 조직의 템플릿이에요." action={<Button nativeButton={false} render={<Link href={paths.templates()} />}>템플릿 목록</Button>} />;
     }
 
     if (detail === null || draft === null)
@@ -293,7 +293,7 @@ export function InjectWizard({ params }: { readonly params: Promise<{ id: string
                     {error === null ? null : <p role="alert" className="text-[length:var(--ui-text-sm)] text-destructive">{error}</p>}
 
                     <div className="flex items-center gap-2 border-t border-border pt-4">
-                        <Button variant="ghost" render={<Link href={paths.template(id)} />}>닫기</Button>
+                        <Button variant="ghost" nativeButton={false} render={<Link href={paths.template(id)} />}>닫기</Button>
                         <div className="ml-auto flex gap-2">
                             {step === 0 ? null : <Button type="button" variant="outline" disabled={busy} onClick={() => setStep(step - 1)}>이전</Button>}
                             {current === "review"
