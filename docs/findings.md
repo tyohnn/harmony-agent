@@ -952,3 +952,15 @@ Console 열쇠(`CLAUDE_API_KEY`)로 뜬 아홉 녹취와, 그것으로 도는 e2
 | 모델이 Anthropic memory tool 과 같은 칸 이름(`path` · `file_text` · `old_str` · `new_str` · `insert_line` · `insert_text` · `old_path` · `new_path` · `view_range`)을 도구가 나뉘어 있어도 그대로 쓰는지 | 추측. 칸 이름은 Anthropic API 의 memory tool(`memory_20250818`) 문서를 기억에 기대 맞췄고 이번에 문서를 다시 열어 보지 않았다 |
 | 채널의 브리핑에 실린 「메모리」 단락과 시스템 프롬프트의 메모리가 실물 차례에서 어림 2천 토큰 안에 드는지 | 도메인 테스트(`memory-folder.test.ts` · `channel-briefing.test.ts`)로만 쟀다. 실물의 토큰 수는 재지 않았다 |
 | 녹취를 재생해도 브리핑은 지금의 장부로 다시 지어져 메모리 단락이 서고, 녹취의 `summary_update` 호출은 그대로 선다 | 커널 테스트(`channel-session-recorded.test.ts`) · e2e(`channel-session.spec.ts`) |
+
+## 내장 도구의 다시 정의(2026-11-06)
+
+`docs/decisions/2026-11-06-내장-도구를-다시-정의하고-계획과-예약은-장부에-둔다.md` 입니다. 실물 녹취는 새로 뜨지 않았습니다.
+
+| 본 것 | 근거 |
+|---|---|
+| SDK 0.3.318 · CLI 2.1.318 의 `init` 에 `Glob` · `Grep` 이 없다 | 녹취(`20261105-101942` 외 `init` 의 `tools`) |
+| 같은 `init` 에 `TaskCreate` · `TaskGet` · `TaskList` · `TaskUpdate` 도 없다. `allowedTools` 에 넣으면 켜진다고 본다 | 녹취로는 없음을 보았고, 켜지는지는 문서와 추측이다. SDK 에 `CLAUDE_CODE_ENABLE_TASKS` 가 있어 그 변수가 필요할 수도 있다. 다음 실물에서 `init` 을 본다 |
+| 클로드 코드의 예약(`CronCreate`)은 세션 안의 것이라 세션이 끝나면 사라지고 7일 뒤 끝나며, `CLAUDE_CODE_DISABLE_CRON` 으로 끈다. `ScheduleWakeup` 은 `/loop` 의 몸통이다 | Claude Code 공식 문서(2026-11-06 에 읽음) |
+| `AskUserQuestion` 은 `canUseTool` 로 오고, 허락할 때 `updatedInput.answers`(물음의 글 → 고른 보기의 이름, 여럿이면 쉼표)를 실으면 모델이 그 답을 읽는다 | SDK 문서와 타입. 실물 녹취로는 보지 못했다. 질문 카드의 e2e 는 다음 실물 녹취와 함께 둔다 |
+| 모델이 `wake.schedule` · `plan.update` 를 내장 도구 대신 고르는지 | 추측. 도구 설명과 채널 브리핑의 한 줄만 적었다 |
