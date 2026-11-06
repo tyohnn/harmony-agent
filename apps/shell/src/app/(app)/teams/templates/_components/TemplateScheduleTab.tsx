@@ -5,7 +5,7 @@ import { TagInput } from "@os-playground/blocks/tag-input";
 import { Textarea } from "@os-playground/ui/components/textarea";
 
 import { ConfigField, ConfigSection } from "@/components/config/ConfigSection";
-import { useNow } from "@/components/panels/useNow";
+import { useNowOnce } from "@/lib/useNow";
 
 import { FileListEditor, ScheduleRows } from "./TemplateParts";
 
@@ -21,7 +21,7 @@ const DEFAULT_TIMEZONE = "Asia/Seoul";
 
 export function TemplateScheduleTab({ shown, readOnly, onChange }: { readonly shown: Template; readonly readOnly: boolean; readonly onChange: (next: Template) => void })
 {
-    const now = useNow(60_000, false) ?? 0;
+    const now = useNowOnce();
     const add = (): void =>
     {
         const taken = new Set(shown.schedules.map((schedule) => schedule.member));
@@ -50,13 +50,13 @@ export function TemplateScheduleTab({ shown, readOnly, onChange }: { readonly sh
 
 export function TemplateSpaceTab({ shown, readOnly, onChange }: { readonly shown: Template; readonly readOnly: boolean; readonly onChange: (next: Template) => void })
 {
-    const now = useNow(60_000, false) ?? 0;
+    const now = useNowOnce();
     const project = shown.project;
     const setProject = (next: Partial<Template["project"]>): void => onChange({ ...shown, project: { ...project, ...next } });
 
     return (
         <>
-            <ConfigSection title="팀 공간의 틀" optional description="넣으면 새 팀 공간에 이 파일들이 첫 버전으로 서요. {{이름}} 자리에는 채운 값이 들어가요.">
+            <ConfigSection title="팀 공간의 틀" optional description="넣으면 새 팀 공간에 이 파일들이 첫 버전으로 들어가요. {{이름}} 자리에는 채운 값이 들어가요.">
                 <FileListEditor label="팀 공간의 틀" files={shown.space} readOnly={readOnly} onChange={(space) => onChange({ ...shown, space })} />
             </ConfigSection>
             <ConfigSection title="프로젝트 템플릿" optional description="이 템플릿으로 만든 팀이 새 프로젝트를 열 때 생길 목적 · 폴더 · 파일 · 첫 말이에요.">

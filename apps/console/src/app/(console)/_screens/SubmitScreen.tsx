@@ -80,12 +80,12 @@ export function SubmitScreen({ params }: { readonly params: Promise<{ id: string
 
     if (state === null)
     {
-        return <ScreenFrame title="앱 내기"><p className="text-muted-foreground">검사하는 중이에요</p></ScreenFrame>;
+        return <ScreenFrame title="앱 제출"><p className="text-muted-foreground">검사하는 중이에요</p></ScreenFrame>;
     }
 
     if (state === undefined)
     {
-        return <ScreenFrame title="앱 내기"><ErrorText>버전을 찾지 못했어요.</ErrorText></ScreenFrame>;
+        return <ScreenFrame title="앱 제출"><ErrorText>버전을 찾지 못했어요.</ErrorText></ScreenFrame>;
     }
 
     const passed = state.checks.every((entry) => entry.ok);

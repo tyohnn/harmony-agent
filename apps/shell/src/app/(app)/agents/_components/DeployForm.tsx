@@ -16,7 +16,7 @@ import { validSchedule } from "@os-playground/agents";
 import { agentDetail, createDeployment, type AgentDetail } from "@/lib/agentsApi";
 import { listEnvironments, type EnvironmentRow } from "@/lib/environmentsApi";
 import { paths } from "@/lib/paths";
-import { useNow } from "@/components/panels/useNow";
+import { useNowOnce } from "@/lib/useNow";
 
 import { nextRunAt, wallTime } from "./labels";
 
@@ -71,7 +71,7 @@ export function DeployForm({ params }: { readonly params: Promise<{ id: string }
     const [timezone, setTimezone] = useState("Asia/Seoul");
     const [error, setError] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
-    const now = useNow(60_000, false) ?? 0;
+    const now = useNowOnce();
     const [environments, setEnvironments] = useState<ReadonlyArray<EnvironmentRow>>([]);
     const [environmentId, setEnvironmentId] = useState("");
 
@@ -170,7 +170,7 @@ export function DeployForm({ params }: { readonly params: Promise<{ id: string }
                             <Button type="button" role="radio" aria-checked={trigger === "schedule"} variant={trigger === "schedule" ? "secondary" : "ghost"} onClick={() => setTrigger("schedule")}><Calendar data-icon="inline-start" aria-hidden />일정</Button>
                         </div>
                         {trigger === "manual"
-                            ? <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">에이전트 화면의 「지금 실행」으로 실행해요. 배포 탭의 「웹훅」으로도 깨울 수 있어요.</p>
+                            ? <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">에이전트 화면의 「지금 실행」이나 배포 탭의 「웹훅」으로 실행해요.</p>
                             : (
                                 <div className="grid gap-3 sm:grid-cols-2">
                                     <Field label="cron"><Input aria-label="cron" className="font-mono" value={cron} onChange={(event) => setCron(event.target.value)} /></Field>

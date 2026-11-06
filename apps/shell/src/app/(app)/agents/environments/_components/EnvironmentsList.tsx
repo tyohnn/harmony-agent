@@ -16,7 +16,7 @@ import { ScreenFrame } from "@/components/screen/ScreenFrame";
 import { computerLabel, networkLabel, packagesLabel, resourcesLabel } from "@/lib/environments";
 import { listEnvironments, type EnvironmentRow } from "@/lib/environmentsApi";
 import { paths } from "@/lib/paths";
-import { useNow } from "@/components/panels/useNow";
+import { useNowOnce } from "@/lib/useNow";
 import { ErrorText } from "@/components/screen/ErrorText";
 
 import { since } from "../../_components/labels";
@@ -31,7 +31,7 @@ export function EnvironmentsList()
 {
     const router = useRouter();
     const [environments, setEnvironments] = useState<ReadonlyArray<EnvironmentRow> | null | undefined>(null);
-    const now = useNow(60_000, false) ?? 0;
+    const now = useNowOnce();
 
     useEffect(() =>
     {
@@ -47,7 +47,7 @@ export function EnvironmentsList()
             <section aria-labelledby="presets" className="flex flex-col gap-3">
                 <div>
                     <h2 id="presets" className="font-medium">프리셋</h2>
-                    <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">미리 짜 둔 환경이에요. 복사해서 고쳐 써요.</p>
+                    <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">미리 짜 둔 환경이에요.</p>
                 </div>
                 <ul className="grid gap-3 sm:grid-cols-2">
                     {ENVIRONMENT_PRESETS.map((preset) => (

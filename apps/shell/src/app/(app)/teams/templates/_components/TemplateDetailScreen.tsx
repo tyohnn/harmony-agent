@@ -17,8 +17,8 @@ import { VersionBar, type ConfigView } from "@/components/config/VersionBar";
 import { paths } from "@/lib/paths";
 import { cleanTemplate, issueView, templateLabel, type TemplateTab } from "@/lib/templates";
 import { copyTemplate, saveTemplate, templateDetail, type TemplateDetail } from "@/lib/templatesApi";
-import { ScreenPending } from "@/components/screen/ScreenPending";
-import { useNow } from "@/components/panels/useNow";
+import { ScreenPending } from "@/components/screen/ScreenFrame";
+import { useNowOnce } from "@/lib/useNow";
 
 import { since } from "../../../agents/_components/labels";
 import { TemplateConfigTab } from "./TemplateConfigTab";
@@ -83,7 +83,7 @@ export function TemplateDetailScreen({ params }: { readonly params: Promise<{ id
     const [notice, setNotice] = useState<string | null>(null);
     const [issues, setIssues] = useState<ReadonlyArray<TemplateIssue>>([]);
     const [saving, setSaving] = useState(false);
-    const now = useNow(60_000, false) ?? 0;
+    const now = useNowOnce();
 
     const load = useCallback((): void =>
     {
@@ -133,7 +133,7 @@ export function TemplateDetailScreen({ params }: { readonly params: Promise<{ id
 
             if (sent.ok)
             {
-                setNotice(sent.value.version === latest ? "바뀐 것이 없어 버전을 그대로 두었어요." : `새 버전으로 저장했어요 · v${sent.value.version}`);
+                setNotice(sent.value.version === latest ? "바뀐 것이 없어 버전을 그대로 뒀어요." : `새 버전으로 저장했어요 · v${sent.value.version}`);
                 load();
 
                 return;

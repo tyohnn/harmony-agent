@@ -207,7 +207,7 @@ export function ToolsSection({ config, readOnly, onChange }: { readonly config: 
                                     }
                                     catch
                                     {
-                                        setError("입력 스키마를 JSON으로 읽지 못했어요.");
+                                        setError("입력 스키마가 올바른 JSON인지 확인해 주세요.");
                                     }
                                 }}
                             >

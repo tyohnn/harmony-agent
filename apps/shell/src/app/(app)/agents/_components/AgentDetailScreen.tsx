@@ -13,8 +13,8 @@ import { Bot, MoreHorizontal, Send } from "@os-playground/ui/icons";
 import { DetailFrame } from "@/components/config/DetailFrame";
 import { agentDetail, createAgent, saveAgent, type AgentDetail } from "@/lib/agentsApi";
 import { paths } from "@/lib/paths";
-import { ScreenPending } from "@/components/screen/ScreenPending";
-import { useNow } from "@/components/panels/useNow";
+import { ScreenPending } from "@/components/screen/ScreenFrame";
+import { useNowOnce } from "@/lib/useNow";
 
 import { ConfigTab } from "./ConfigTab";
 import { DeploymentsTab, SessionsTab } from "./DeploymentsTab";
@@ -34,7 +34,7 @@ export function AgentDetailScreen({ params }: { readonly params: Promise<{ id: s
     const [detail, setDetail] = useState<AgentDetail | undefined | null>(null);
     const [tab, setTab] = useState("config");
     const [notice, setNotice] = useState<string | null>(null);
-    const now = useNow(60_000, false) ?? 0;
+    const now = useNowOnce();
 
     const load = useCallback(() => void agentDetail(id).then(setDetail), [id]);
 
@@ -100,7 +100,7 @@ export function AgentDetailScreen({ params }: { readonly params: Promise<{ id: s
                             const result = await saveAgent(id, config, agent.version);
 
                             setNotice(result.kind === "saved"
-                                ? (result.version === agent.version ? "바뀐 것이 없어 버전을 그대로 두었어요." : `새 버전으로 저장했어요 · v${result.version}`)
+                                ? (result.version === agent.version ? "바뀐 것이 없어 버전을 그대로 뒀어요." : `새 버전으로 저장했어요 · v${result.version}`)
                                 : result.kind === "conflict" ? "그사이 다른 곳에서 고쳤어요. 새로 읽었으니 다시 고쳐 주세요." : "저장하지 못했어요.");
                             load();
                         }}

@@ -14,7 +14,7 @@ import { operationLabel } from "@/lib/drive";
 import { previewKindOf } from "@/lib/drivePreview";
 import { paths } from "@/lib/paths";
 import { ago } from "@/lib/format";
-import { useNow } from "@/components/panels/useNow";
+import { useNowOnce } from "@/lib/useNow";
 
 import { FileEditor } from "./FileEditor";
 import { FilePreview } from "./FilePreview";
@@ -46,7 +46,7 @@ export function FileView({ space, path, shared, onSaved }: { readonly space: Spa
     const [editing, setEditing] = useState<{ readonly draft: string; readonly base: number } | null>(null);
     const [conflict, setConflict] = useState<string | null>(null);
     const [notice, setNotice] = useState<string | null>(null);
-    const now = useNow(60_000, false) ?? 0;
+    const now = useNowOnce();
     const [appOpen, setAppOpen] = useState(false);
 
     const load = useCallback(async (): Promise<void> =>
@@ -87,7 +87,7 @@ export function FileView({ space, path, shared, onSaved }: { readonly space: Spa
                 break;
             case "unchanged":
                 setEditing(null);
-                setNotice("바뀐 것이 없어 버전을 그대로 두었어요.");
+                setNotice("바뀐 것이 없어 버전을 그대로 뒀어요.");
                 break;
             case "conflict":
                 setEditing(null);
