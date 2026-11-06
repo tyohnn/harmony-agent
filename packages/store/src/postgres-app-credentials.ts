@@ -19,7 +19,7 @@ interface CredentialRow
     tenant_id: string;
     app_id: string;
     holder: CredentialHolder;
-    kind: "oauth" | "token";
+    kind: "oauth" | "token" | "agent";
     status: CredentialStatus;
     reason: ReconnectReason | null;
     issuer: string | null;
@@ -39,7 +39,7 @@ const toCredential = (row: CredentialRow): AppCredential => ({
     tenantId: row.tenant_id,
     appId: row.app_id,
     holder: row.holder,
-    ...(row.kind === "token" ? { kind: "token" as const } : {}),
+    ...(row.kind === "oauth" ? {} : { kind: row.kind }),
     status: row.status,
     ...(row.reason === null ? {} : { reason: row.reason }),
     ...(row.issuer === null ? {} : { issuer: row.issuer }),
