@@ -13,6 +13,7 @@ import { ScreenFrame } from "@/components/screen/ScreenFrame";
 import { paths } from "@/lib/paths";
 import { listTemplates, type TemplateRow } from "@/lib/templatesApi";
 import { useNow } from "@/components/panels/useNow";
+import { ErrorText } from "@/components/screen/ErrorText";
 
 import { since } from "../../../agents/_components/labels";
 
@@ -38,7 +39,7 @@ export function TemplatesList()
             {templates === null
                 ? null
                 : templates === undefined
-                    ? <p role="alert" className="text-destructive">템플릿 목록을 읽지 못했어요. 새로고침해 주세요.</p>
+                    ? <ErrorText>템플릿 목록을 읽지 못했어요. 새로고침해 주세요.</ErrorText>
                     : templates.length === 0
                         ? (
                             <EmptyState

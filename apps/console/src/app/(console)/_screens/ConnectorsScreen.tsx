@@ -8,6 +8,7 @@ import { ScreenFrame } from "@/components/screen/ScreenFrame";
 import { paths } from "@/lib/paths";
 import { json, read, send } from "@/lib/request";
 import { DevConnectorRow, issueText, PublisherView } from "@/lib/store";
+import { ErrorText } from "@/components/screen/ErrorText";
 import { StatusBadge } from "@os-playground/blocks/status-badge";
 import type { Tone } from "@os-playground/blocks/tone";
 import { Button } from "@os-playground/ui/components/button";
@@ -78,7 +79,7 @@ function RegisterForm({ onRegistered }: { readonly onRegistered: () => void })
                     <FieldDescription>영문 소문자, 숫자, 하이픈만 쓸 수 있어요.</FieldDescription>
                 </Field>
             </div>
-            {error === null ? null : <p role="alert" className="text-[length:var(--ui-text-sm)] text-destructive">{error}</p>}
+            {error === null ? null : <ErrorText size="sm">{error}</ErrorText>}
             <div><Button disabled={saving || url.trim() === "" || name.trim() === "" || slug.trim() === ""} onClick={register}>등록</Button></div>
         </Card>
     );

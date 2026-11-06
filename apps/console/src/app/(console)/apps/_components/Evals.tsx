@@ -11,6 +11,7 @@ import { NativeSelect, NativeSelectOption } from "@os-playground/ui/components/n
 import { changeLabel, EvalSetView, KIND_LABEL, RUNNER_LABEL, SOURCE_LABEL, type EvalCaseView, type EvalRunView } from "@/lib/evals";
 import { paths } from "@/lib/paths";
 import { json, read, send } from "@/lib/request";
+import { ErrorText } from "@/components/screen/ErrorText";
 
 import { EvalCaseForm } from "./EvalCaseForm";
 
@@ -109,7 +110,7 @@ export function Evals({ params }: { readonly params: Promise<{ appId: string }> 
 
     if (data === null)
     {
-        return <p role="alert" className="text-destructive">평가를 읽지 못했어요. 새로고침해 주세요.</p>;
+        return <ErrorText>평가를 읽지 못했어요. 새로고침해 주세요.</ErrorText>;
     }
 
     const importCases = (): void =>

@@ -12,6 +12,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { AnalyticsView, failureRate, shortDay } from "@/lib/analytics";
 import { paths } from "@/lib/paths";
 import { read } from "@/lib/request";
+import { ErrorText } from "@/components/screen/ErrorText";
 
 /**
  * 앱 하나의 대시보드(7d-2). 설치한 조직들의 집계: 핵심 수 넷(설치한 조직 · 7일 활성 조직 · 기간의 도구 호출 · 실패율) → 날짜별 도구 호출 →
@@ -92,7 +93,7 @@ export function Dashboard({ params }: { readonly params: Promise<{ appId: string
 
     if (data === null)
     {
-        return <div className="flex flex-col gap-4" data-slot="dashboard">{periods}<p role="alert" className="text-destructive">애널리틱스를 읽지 못했어요. 새로고침해 주세요.</p></div>;
+        return <div className="flex flex-col gap-4" data-slot="dashboard">{periods}<ErrorText>애널리틱스를 읽지 못했어요. 새로고침해 주세요.</ErrorText></div>;
     }
 
     return (

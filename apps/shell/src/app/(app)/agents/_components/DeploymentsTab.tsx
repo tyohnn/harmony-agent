@@ -10,6 +10,7 @@ import { Plus } from "@os-playground/ui/icons";
 import { agentSessions, type AgentDetail, type AgentSession } from "@/lib/agentsApi";
 import { paths } from "@/lib/paths";
 import { useNow } from "@/components/panels/useNow";
+import { ErrorText } from "@/components/screen/ErrorText";
 
 import { DeploymentCard } from "./DeploymentCard";
 import { since } from "./labels";
@@ -31,7 +32,7 @@ export function DeploymentsTab({ detail, onChange }: { readonly detail: AgentDet
                 <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">배포마다 자기 홈 폴더와 메모리를 가져요. 같은 에이전트를 둘 배포하면 기억이 따로 쌓여요.</p>
                 <Button className="ml-auto" nativeButton={false} render={<Link href={paths.deploy(detail.agent.id)} />}><Plus data-icon="inline-start" aria-hidden />배포 만들기</Button>
             </div>
-            {error === null ? null : <p role="alert" className="text-destructive">{error}</p>}
+            {error === null ? null : <ErrorText>{error}</ErrorText>}
             {detail.instances.length === 0
                 ? <EmptyState title="아직 배포가 없어요" description="배포를 만들면 이 에이전트를 정해 둔 버전 · 초기 메시지 · 예산으로 실행할 수 있어요." />
                 : (

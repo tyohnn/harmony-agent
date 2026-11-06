@@ -22,6 +22,7 @@ import { ScreenFrame } from "@/components/screen/ScreenFrame";
 import { paths } from "@/lib/paths";
 import { json, read, send } from "@/lib/request";
 import { AppLogoView, logoSrc } from "@/lib/store";
+import { ErrorText } from "@/components/screen/ErrorText";
 
 /**
  * 앱 › 설치한 앱. 7단계의 앱(MCP 서버 + 번호만 실은 웹훅 + 읽기 API)을 매니페스트로 설치하고, 설치한 앱을 보고 지운다.
@@ -125,7 +126,7 @@ function InstallDialog({ open, onOpenChange, onInstalled }: { readonly open: boo
                         </Field>
                     )
                     : <AppConsent items={consentItems(manifest.app, undefined, "install")} chosen={chosen} disabled={saving} onToggle={(permission, on) => setChosen((current) => toggled(current, permission, on))} />}
-                {error === null ? null : <p role="alert" className="text-[length:var(--ui-text-sm)] text-destructive">{error}</p>}
+                {error === null ? null : <ErrorText size="sm">{error}</ErrorText>}
                 <DialogFooter>
                     {manifest === null
                         ? <Button variant="ghost" onClick={() => close(false)}>닫기</Button>
@@ -160,7 +161,7 @@ export function AppsScreen()
             {apps === null
                 ? null
                 : apps === undefined
-                    ? <p role="alert" className="text-destructive">앱 목록을 읽지 못했어요. 새로고침해 주세요.</p>
+                    ? <ErrorText>앱 목록을 읽지 못했어요. 새로고침해 주세요.</ErrorText>
                     : apps.length === 0
                         ? <EmptyState media={<Blocks className="size-6" aria-hidden />} title="아직 설치한 앱이 없어요" action={install} />
                         : (

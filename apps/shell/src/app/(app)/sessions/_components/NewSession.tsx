@@ -13,6 +13,7 @@ import { listInstances, type InstanceChoice } from "@/lib/agentsApi";
 import { onDraft, takeDraft } from "@/lib/draft";
 import { paths } from "@/lib/paths";
 import * as api from "@/lib/sessionApi";
+import { ErrorText } from "@/components/screen/ErrorText";
 
 /**
  * 새 세션. 가운데에 입력칸 하나가 서고, 첫 말을 보내면 세션을 열고 그 세션의 화면으로 간다.
@@ -124,7 +125,7 @@ export function NewSession({ projectId, heading }: { readonly projectId?: string
                             return true;
                         }}
                     />
-                    {error === null ? null : <p role="alert" className="text-[length:var(--ui-text-sm)] text-destructive">{error}</p>}
+                    {error === null ? null : <ErrorText size="sm">{error}</ErrorText>}
                 </div>
             </div>
         </div>

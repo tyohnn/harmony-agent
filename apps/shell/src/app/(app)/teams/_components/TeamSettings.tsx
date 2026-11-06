@@ -22,6 +22,7 @@ import { teamDetail, type TeamDetail } from "@/lib/teamsApi";
 import { issueView } from "@/lib/templates";
 import { teamTemplateOf, templateFromTeam, type TeamTemplateView } from "@/lib/templatesApi";
 import { ScreenPending } from "@/components/screen/ScreenPending";
+import { ErrorText } from "@/components/screen/ErrorText";
 
 import { MembersTab } from "./MembersTab";
 import { OpenFromTemplateDialog } from "./OpenFromTemplateDialog";
@@ -99,7 +100,7 @@ export function TeamSettings({ params }: { readonly params: Promise<{ id: string
                 </>
             }
         >
-            {problem === null ? null : <p role="alert" className="text-[length:var(--ui-text-sm)] text-destructive">템플릿을 만들지 못했어요. {problem}</p>}
+            {problem === null ? null : <ErrorText size="sm">템플릿을 만들지 못했어요. {problem}</ErrorText>}
             {link === undefined || link === null
                 ? null
                 : (

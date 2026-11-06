@@ -26,6 +26,7 @@ import { ScreenFrame } from "@/components/screen/ScreenFrame";
 import { addSkillVersion, archiveSkill, decideSkillVersion, skillDetail, type SkillDetail } from "@/lib/attachApi";
 import { paths } from "@/lib/paths";
 import { ScreenPending } from "@/components/screen/ScreenPending";
+import { ErrorText } from "@/components/screen/ErrorText";
 
 /**
  * 앱 › 스킬 하나. 지금 판과 판의 목록, 새 판 올리기, 기다리는 제안을 승인하거나 거절하기, 보관.
@@ -93,7 +94,7 @@ export function SkillScreen({ params }: { readonly params: Promise<{ id: string 
     return (
         <ScreenFrame title={detail.name} actions={detail.archived ? <Badge variant="secondary">보관됨</Badge> : <Button variant="outline" onClick={() => setArchiving(true)}>보관</Button>}>
             <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">{detail.createdBy} 님이 만들었어요. 붙인 곳은 팀 · 프로젝트 · 배포의 「앱 · 스킬」에서 정해요.</p>
-            {problem === null ? null : <p role="alert" className="text-[length:var(--ui-text-sm)] text-destructive">{problem}</p>}
+            {problem === null ? null : <ErrorText size="sm">{problem}</ErrorText>}
             {detail.archived
                 ? null
                 : (

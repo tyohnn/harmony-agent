@@ -17,6 +17,7 @@ import { ConfigField } from "@/components/config/ConfigSection";
 import { paths } from "@/lib/paths";
 import { fieldIssue, firstBlockedStep, issuesForStep, issueView, WIZARD_STEPS, type WizardStep } from "@/lib/templates";
 import { inject, injectContext, planInjection, templateDetail, type InjectContext, type InjectDraft, type PlanView, type TemplateDetail } from "@/lib/templatesApi";
+import { ErrorText } from "@/components/screen/ErrorText";
 
 import { PlanReview } from "./PlanReview";
 
@@ -290,7 +291,7 @@ export function InjectWizard({ params }: { readonly params: Promise<{ id: string
                             : null}
                     </section>
 
-                    {error === null ? null : <p role="alert" className="text-[length:var(--ui-text-sm)] text-destructive">{error}</p>}
+                    {error === null ? null : <ErrorText size="sm">{error}</ErrorText>}
 
                     <div className="flex items-center gap-2 border-t border-border pt-4">
                         <Button variant="ghost" nativeButton={false} render={<Link href={paths.template(id)} />}>닫기</Button>

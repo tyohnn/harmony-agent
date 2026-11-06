@@ -13,6 +13,7 @@ import { LogoTile } from "@/components/apps/LogoTile";
 import { paths } from "@/lib/paths";
 import { read } from "@/lib/request";
 import { logoSrc, StoreAppView } from "@/lib/store";
+import { ErrorText } from "@/components/screen/ErrorText";
 
 /**
  * 스토어의 앱 탭(7c-4). 심사를 지나 게시된 앱 묶음이다. 설치했으면 「설치됨」, 새 판이 있으면 「업데이트」가 선다.
@@ -33,7 +34,7 @@ export function StoreApps()
 
     if (rows === undefined)
     {
-        return <p role="alert" className="text-destructive">앱을 읽지 못했어요. 새로고침해 주세요.</p>;
+        return <ErrorText>앱을 읽지 못했어요. 새로고침해 주세요.</ErrorText>;
     }
 
     if (rows.length === 0)

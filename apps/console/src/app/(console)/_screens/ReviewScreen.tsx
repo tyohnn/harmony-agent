@@ -13,6 +13,7 @@ import { ScreenFrame } from "@/components/screen/ScreenFrame";
 import { paths } from "@/lib/paths";
 import { send } from "@/lib/request";
 import { SUBMISSION_STATUS, SubmissionScreenView } from "@/lib/store";
+import { ErrorText } from "@/components/screen/ErrorText";
 
 /**
  * 앱 › 심사(7c-3). 심사자만 본다. 사람이 볼 판(첫 판 · 권한이 는 판 · 서버 주소가 바뀐 판) 가운데 낸 것과 심사 중인 것이고 오래된 것이 앞이다.
@@ -42,7 +43,7 @@ export function ReviewScreen()
             {forbidden
                 ? <p role="alert" className="text-muted-foreground">심사자만 볼 수 있어요.</p>
                 : rows === undefined
-                    ? <p role="alert" className="text-destructive">심사 대기열을 읽지 못했어요. 새로고침해 주세요.</p>
+                    ? <ErrorText>심사 대기열을 읽지 못했어요. 새로고침해 주세요.</ErrorText>
                     : rows.length === 0
                         ? <EmptyState media={<ShieldCheck className="size-6" aria-hidden />} title="심사할 앱이 없어요" />
                         : (

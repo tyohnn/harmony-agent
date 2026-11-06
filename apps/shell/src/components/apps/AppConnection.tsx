@@ -11,6 +11,7 @@ import { Input } from "@os-playground/ui/components/input";
 
 import { paths } from "@/lib/paths";
 import { json, read, send } from "@/lib/request";
+import { ErrorText } from "@/components/screen/ErrorText";
 
 import { callbackResult, CONNECTION_LABELS, connectionCopy, keyAction, returnPath, showsLogin, type ConnectionInfo } from "./connection";
 
@@ -84,7 +85,7 @@ function KeyDialog({ appId, appName, open, onOpenChange, onSaved }: {
                     <FieldLabel htmlFor={`app-key-${appId}`}>{CONNECTION_LABELS.keyLabel}</FieldLabel>
                     <Input id={`app-key-${appId}`} type="password" autoComplete="off" value={key} onChange={(event) => setKey(event.target.value)} />
                 </Field>
-                {error === null ? null : <p role="alert" className="text-[length:var(--ui-text-sm)] text-destructive">{error}</p>}
+                {error === null ? null : <ErrorText size="sm">{error}</ErrorText>}
                 <DialogFooter>
                     <Button variant="ghost" onClick={() => onOpenChange(false)}>{CONNECTION_LABELS.cancel}</Button>
                     <Button disabled={saving || key.trim() === ""} onClick={save}>{CONNECTION_LABELS.saveKey}</Button>

@@ -14,6 +14,7 @@ import { Plus, Sparkles } from "@os-playground/ui/icons";
 import { attachedTo, attachTo, detachFrom, type AttachedItem, type AttachedView } from "@/lib/attachApi";
 import { itemKey, parseTarget, targetKey } from "@/lib/attachKeys";
 import { paths } from "@/lib/paths";
+import { ErrorText } from "@/components/screen/ErrorText";
 
 /**
  * 팀 · 프로젝트 · 배포에 붙인 앱과 독립 스킬을 보고, 붙이고, 뗀다(2026-11-06). 팀 설정 · 프로젝트 설정 · 배포 카드가 끼운다.
@@ -79,7 +80,7 @@ export function AttachedPanel({ target: given, subject }: {
 
     if (view === undefined)
     {
-        return <p role="alert" className="text-destructive">붙인 것을 읽지 못했어요. 새로고침해 주세요.</p>;
+        return <ErrorText>붙인 것을 읽지 못했어요. 새로고침해 주세요.</ErrorText>;
     }
 
     const choices = unattached(view);
@@ -129,7 +130,7 @@ export function AttachedPanel({ target: given, subject }: {
                 </DropdownMenu>
             </div>
             {view.canAttach ? null : <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">붙이고 떼는 일은 이 자리를 맡은 사람만 할 수 있어요.</p>}
-            {problem === null ? null : <p role="alert" className="text-[length:var(--ui-text-sm)] text-destructive">{problem}</p>}
+            {problem === null ? null : <ErrorText size="sm">{problem}</ErrorText>}
             {view.attached.length === 0
                 ? (
                     <EmptyState

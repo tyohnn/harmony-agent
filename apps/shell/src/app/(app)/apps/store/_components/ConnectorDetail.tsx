@@ -11,6 +11,7 @@ import { ScreenFrame } from "@/components/screen/ScreenFrame";
 import { paths } from "@/lib/paths";
 import { json, read, send } from "@/lib/request";
 import { authLabel, issueText, StoreConnectorRow } from "@/lib/store";
+import { ErrorText } from "@/components/screen/ErrorText";
 import { consentItems, type AppPermission } from "@os-playground/apps";
 import { Badge } from "@os-playground/ui/components/badge";
 import { Button } from "@os-playground/ui/components/button";
@@ -101,7 +102,7 @@ function Installer({ row, another = false, onInstalled, onClose }: { readonly ro
             {requested.length === 0
                 ? null
                 : <AppConsent items={consentItems({ permissions: requested }, undefined, "install")} chosen={chosen} disabled={saving} onToggle={(permission, on) => setChosen((current) => toggled(current, permission, on))} />}
-            {error === null ? null : <p role="alert" className="text-[length:var(--ui-text-sm)] text-destructive">{error}</p>}
+            {error === null ? null : <ErrorText size="sm">{error}</ErrorText>}
             <div className="flex gap-2">
                 <Button disabled={saving || (another && label.trim() === "")} onClick={install}>{another ? "연결하기" : "조직에 설치하기"}</Button>
                 {onClose === undefined ? null : <Button variant="ghost" disabled={saving} onClick={onClose}>닫기</Button>}
@@ -154,7 +155,7 @@ function ConnectionName({ appId, name, onRenamed }: { readonly appId: string; re
                 <Button size="sm" disabled={saving || draft.trim() === ""} onClick={save}>저장하기</Button>
                 <Button size="sm" variant="ghost" disabled={saving} onClick={() => setDraft(null)}>닫기</Button>
             </div>
-            {error === null ? null : <p role="alert" className="text-[length:var(--ui-text-sm)] text-destructive">{error}</p>}
+            {error === null ? null : <ErrorText size="sm">{error}</ErrorText>}
         </div>
     );
 }
@@ -205,7 +206,7 @@ export function ConnectorDetail({ params }: { readonly params: Promise<{ slug: s
 
     if (row === undefined)
     {
-        return <ScreenFrame title="커넥터"><p role="alert" className="text-destructive">커넥터를 찾지 못했어요.</p></ScreenFrame>;
+        return <ScreenFrame title="커넥터"><ErrorText>커넥터를 찾지 못했어요.</ErrorText></ScreenFrame>;
     }
 
     const { connector } = row;

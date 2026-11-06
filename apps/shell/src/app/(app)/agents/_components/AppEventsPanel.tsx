@@ -7,6 +7,7 @@ import { Button } from "@os-playground/ui/components/button";
 import { Checkbox } from "@os-playground/ui/components/checkbox";
 
 import { appEventChoices, subscribeAppEvents, unsubscribeAppEvents, type AppEventChoice, type DeploymentRow } from "@/lib/agentsApi";
+import { ErrorText } from "@/components/screen/ErrorText";
 
 /**
  * 배포 카드의 「앱 이벤트」(8b). 설치한 앱이 보내는 MCP Events 가운데 이 배포를 깨울 것을 고르고 구독하거나 끊는다.
@@ -97,7 +98,7 @@ function AppRow({ deploymentId, choice, archived, onChange }: { readonly deploym
                     </>
                 )
                 : <p className="text-muted-foreground">{UNAVAILABLE[choice.unavailable]}</p>}
-            {error === null ? null : <p role="alert" className="text-destructive">{error}</p>}
+            {error === null ? null : <ErrorText>{error}</ErrorText>}
         </li>
     );
 }

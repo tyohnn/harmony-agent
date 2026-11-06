@@ -10,6 +10,7 @@ import { ExternalLink } from "@os-playground/ui/icons";
 
 import { openLink, type LinkChoice, type LinkOpening } from "@/lib/linkApi";
 import { paths } from "@/lib/paths";
+import { ErrorText } from "@/components/screen/ErrorText";
 
 import { AppWidget } from "../apps/AppWidget";
 import { WidgetStage } from "../apps/WidgetStage";
@@ -97,7 +98,7 @@ export function LinkView({ space, path, file = false }: { readonly space: SpaceS
                 : null}
 
             {state.kind === "loading" ? <div className="min-h-32" /> : null}
-            {state.kind === "error" ? <p role="alert" className="text-destructive">{state.error}</p> : null}
+            {state.kind === "error" ? <ErrorText>{state.error}</ErrorText> : null}
 
             {state.kind === "choose"
                 ? (

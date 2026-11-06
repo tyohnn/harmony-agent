@@ -24,6 +24,7 @@ import { monthDay } from "@/lib/format";
 import { fetchMembers, invite, removeMember, revokeInvite, roleLabel, setRole, type MembersPage, type Role } from "@/lib/orgApi";
 import { paths } from "@/lib/paths";
 import type { Sent } from "@/lib/request";
+import { ErrorText } from "@/components/screen/ErrorText";
 
 /**
  * 조직의 구성원(12c). 소유자는 이메일로 초대 링크를 만들고, 구성원의 역할을 바꾸거나 빼고, 기다리는 초대를 취소한다. 구성원은 목록만 본다.
@@ -77,7 +78,7 @@ function InviteForm({ onInvited }: { readonly onInvited: () => void })
                 </NativeSelect>
                 <Button type="submit" disabled={saving || email.trim() === ""}>초대 링크 만들기</Button>
             </form>
-            {error === null ? null : <p role="alert" className="text-[length:var(--ui-text-sm)] text-destructive">{error}</p>}
+            {error === null ? null : <ErrorText size="sm">{error}</ErrorText>}
             {link === null
                 ? null
                 : (
@@ -189,7 +190,7 @@ export function MembersScreen()
     return (
         <ScreenFrame title="멤버">
             {page?.canManage === true ? <InviteForm onInvited={load} /> : null}
-            {error === null ? null : <p role="alert" className="text-[length:var(--ui-text-sm)] text-destructive">{error}</p>}
+            {error === null ? null : <ErrorText size="sm">{error}</ErrorText>}
             {page === undefined
                 ? null
                 : (

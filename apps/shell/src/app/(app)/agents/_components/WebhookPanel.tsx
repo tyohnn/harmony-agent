@@ -18,6 +18,7 @@ import { Copy, Eye, RefreshCw } from "@os-playground/ui/icons";
 
 import { deploymentSecret, setHookTarget, type DeploymentRow } from "@/lib/agentsApi";
 import { paths } from "@/lib/paths";
+import { ErrorText } from "@/components/screen/ErrorText";
 
 /**
  * 배포 카드의 「웹훅」. 이 배포를 깨우는 주소, 서명 비밀(보기 · 다시 만들기), 웹훅이 오면 할 일(새 세션 · 마지막 세션 잇기).
@@ -97,7 +98,7 @@ export function WebhookPanel({ deployment, onChange }: { readonly deployment: De
                 Standard Webhooks 서명(<code className="font-mono">webhook-id</code> · <code className="font-mono">webhook-timestamp</code> · <code className="font-mono">webhook-signature</code>)을 붙여 POST 로 보내 주세요.
                 본문에 <code className="font-mono">message</code> 가 있으면 그 말을, 없으면 초기 메시지를 보내고 본문은 파일로 붙여요.
             </p>
-            {error === null ? null : <p role="alert" className="text-destructive">{error}</p>}
+            {error === null ? null : <ErrorText>{error}</ErrorText>}
             <AlertDialog open={rotating} onOpenChange={setRotating}>
                 <AlertDialogContent>
                     <AlertDialogHeader>

@@ -14,6 +14,7 @@ import { ArrowUp } from "@os-playground/ui/icons";
 
 import { createAgent } from "@/lib/agentsApi";
 import { paths } from "@/lib/paths";
+import { ErrorText } from "@/components/screen/ErrorText";
 
 import { TEMPLATES } from "./templates";
 
@@ -88,7 +89,7 @@ export function CreateAgent()
                         />
                         <Button type="submit" size="icon-sm" aria-label="설명으로 만들기" className="absolute right-3 bottom-3" disabled={busy || text.trim() === ""}><ArrowUp aria-hidden /></Button>
                     </form>
-                    {error === null ? null : <p role="alert" className="text-destructive">{error}</p>}
+                    {error === null ? null : <ErrorText>{error}</ErrorText>}
                     <ul aria-label="템플릿" className="grid w-full gap-4 sm:grid-cols-2 lg:grid-cols-3">
                         {TEMPLATES.map((template) => (
                             <li key={template.key}>

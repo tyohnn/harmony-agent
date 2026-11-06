@@ -15,6 +15,7 @@ import type { ConfigView } from "@/components/config/VersionBar";
 import { changeSections, lineDiff, type ChangeKind } from "@/lib/templateDiff";
 import { templateDiff, type TemplateDetail } from "@/lib/templatesApi";
 import { useNow } from "@/components/panels/useNow";
+import { ErrorText } from "@/components/screen/ErrorText";
 
 import { since } from "../../../agents/_components/labels";
 
@@ -115,7 +116,7 @@ export function TemplateHistoryTab({ detail, onOpenVersion }: { readonly detail:
                         : diff === null
                             ? null
                             : diff === undefined
-                                ? <p role="alert" className="text-destructive">차이를 읽지 못했어요. 다시 골라 주세요.</p>
+                                ? <ErrorText>차이를 읽지 못했어요. 다시 골라 주세요.</ErrorText>
                                 : sections.length === 0
                                     ? <p className="text-muted-foreground">두 버전이 같아요.</p>
                                     : sections.map((section) => (

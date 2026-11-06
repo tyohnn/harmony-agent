@@ -15,6 +15,7 @@ import { listInstances, type InstanceChoice } from "@/lib/agentsApi";
 import { paths } from "@/lib/paths";
 import type { Sent } from "@/lib/request";
 import { actorKey, addMember, removeMember, setLead, type TeamDetail } from "@/lib/teamsApi";
+import { ErrorText } from "@/components/screen/ErrorText";
 
 /**
  * 팀 › 팀원 탭. 사람과 배포가 한 목록에 들어온 차례로 선다.
@@ -85,7 +86,7 @@ export function MembersTab({ detail, onChanged }: { readonly detail: TeamDetail;
                 <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">팀원은 팀 공간과 팀이 함께하는 프로젝트 공간을 볼 수 있어요. 팀 공간에는 사람과 팀 코디네이터만 써요.</p>
                 <div className="ml-auto shrink-0">{add}</div>
             </div>
-            {error === null ? null : <p role="alert" className="text-destructive">{error}</p>}
+            {error === null ? null : <ErrorText>{error}</ErrorText>}
             {detail.members.length === 0
                 ? <EmptyState title="아직 팀원이 없어요" description="배포를 팀원으로 더하고 그 가운데 하나를 팀 코디네이터로 정해 보세요." />
                 : (

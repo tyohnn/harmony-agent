@@ -8,6 +8,7 @@ import { Input } from "@os-playground/ui/components/input";
 import { Check, Circle, CircleDashed, Trash } from "@os-playground/ui/icons";
 
 import { addPlanItem, channelPlan, removePlanItem, updatePlanItem, type ChannelKind, type ChannelPlan, type PlanItem } from "@/lib/channelApi";
+import { ErrorText } from "@/components/screen/ErrorText";
 
 /**
  * 채널의 「계획」 탭(2026-11-06, 사람의 결정). 그 채널의 작업 목록이고 장부의 `plan_item` 이 정본이다. 코디네이터가 `plan.update` 로 더하고 고치며,
@@ -123,7 +124,7 @@ export function PlanTab({ kind, id, names }: { readonly kind: ChannelKind; reado
                     </form>
                 )
                 : null}
-            {error === null ? null : <p role="alert" className="text-[length:var(--ui-text-sm)] text-destructive">{error}</p>}
+            {error === null ? null : <ErrorText size="sm">{error}</ErrorText>}
         </div>
     );
 }

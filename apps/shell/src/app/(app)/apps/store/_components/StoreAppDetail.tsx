@@ -16,6 +16,7 @@ import { ScreenFrame } from "@/components/screen/ScreenFrame";
 import { paths } from "@/lib/paths";
 import { json, read, send } from "@/lib/request";
 import { logoSrc, StoreAppView } from "@/lib/store";
+import { ErrorText } from "@/components/screen/ErrorText";
 
 /**
  * 스토어의 앱 하나(7c-4). 무엇을 하는지 · 만든 이 · 해 볼 말 · 청하는 권한 · 스킬을 보이고, 동의를 지나 설치한다. 설치했으면 연결과 「앱 열기」가
@@ -72,7 +73,7 @@ function Install({ row, onDone }: { readonly row: StoreAppView; readonly onDone:
                 ? null
                 : <AppConsent items={consentItems({ permissions: requested }, undefined, "install")} chosen={chosen} disabled={saving} onToggle={(permission, on) => setChosen((current) => toggled(current, permission, on))} />}
             {updating ? null : <ShareConversations checked={share} disabled={saving} onChange={setShare} />}
-            {error === null ? null : <p role="alert" className="text-[length:var(--ui-text-sm)] text-destructive">{error}</p>}
+            {error === null ? null : <ErrorText size="sm">{error}</ErrorText>}
             <div><Button disabled={saving} onClick={install}>{updating ? "업데이트하기" : "조직에 설치하기"}</Button></div>
         </section>
     );
@@ -97,7 +98,7 @@ export function StoreAppDetail({ params }: { readonly params: Promise<{ slug: st
 
     if (row === undefined)
     {
-        return <ScreenFrame title="앱"><p role="alert" className="text-destructive">이 앱을 찾을 수 없어요.</p></ScreenFrame>;
+        return <ScreenFrame title="앱"><ErrorText>이 앱을 찾을 수 없어요.</ErrorText></ScreenFrame>;
     }
 
     const { read: app } = row;

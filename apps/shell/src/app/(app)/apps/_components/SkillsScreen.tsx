@@ -17,6 +17,7 @@ import { Plus, Sparkles } from "@os-playground/ui/icons";
 import { ScreenFrame } from "@/components/screen/ScreenFrame";
 import { createSkill, listSkills, type SkillRow } from "@/lib/attachApi";
 import { paths } from "@/lib/paths";
+import { ErrorText } from "@/components/screen/ErrorText";
 
 /**
  * 앱 › 스킬. 앱에 속하지 않은 독립 스킬을 만들고 본다(2026-11-06). 판이 쌓이고, 사람이 올린 판은 곧바로 서며, 에이전트가 올린 판은 제안으로 사람이 정하기를 기다린다.
@@ -69,7 +70,7 @@ function CreateDialog({ open, onOpenChange, onCreated }: { readonly open: boolea
                     <Textarea id="skill-content" rows={10} className="font-mono text-[length:var(--ui-text-sm)]" placeholder={template(name.trim())} value={content} onChange={(event) => setContent(event.target.value)} />
                     <FieldDescription>비워 두면 예시 글로 만들어요.</FieldDescription>
                 </Field>
-                {error === null ? null : <p role="alert" className="text-[length:var(--ui-text-sm)] text-destructive">{error}</p>}
+                {error === null ? null : <ErrorText size="sm">{error}</ErrorText>}
                 <DialogFooter>
                     <Button variant="ghost" onClick={() => onOpenChange(false)}>닫기</Button>
                     <Button disabled={saving || name.trim() === ""} onClick={save}>만들기</Button>
@@ -97,7 +98,7 @@ export function SkillsScreen()
             {skills === null
                 ? null
                 : skills === undefined
-                    ? <p role="alert" className="text-destructive">스킬을 읽지 못했어요. 새로고침해 주세요.</p>
+                    ? <ErrorText>스킬을 읽지 못했어요. 새로고침해 주세요.</ErrorText>
                     : skills.length === 0
                         ? <EmptyState media={<Sparkles className="size-6" aria-hidden />} title="아직 만든 스킬이 없어요" description="앱에 속하지 않은 스킬을 만들어 팀 · 프로젝트 · 배포에 붙일 수 있어요." action={<Button onClick={() => setCreating(true)}>스킬 만들기</Button>} />
                         : (

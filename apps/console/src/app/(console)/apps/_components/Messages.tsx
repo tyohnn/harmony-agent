@@ -14,6 +14,7 @@ import { Switch } from "@os-playground/ui/components/switch";
 import { ConversationsView, messageBody, messageHead, type SharedSessionView } from "@/lib/conversations";
 import { paths } from "@/lib/paths";
 import { json, read, send } from "@/lib/request";
+import { ErrorText } from "@/components/screen/ErrorText";
 
 /**
  * 앱 하나의 메시지(7d-3). 「개발자에게 대화 보여 주기」를 켠 조직의 대화를 읽고 거른다. 요약(공유한 조직 · 세션 · 사람의 말 · 도구 실패) →
@@ -102,7 +103,7 @@ export function Messages({ params }: { readonly params: Promise<{ appId: string 
 
     if (data === null)
     {
-        return <p role="alert" className="text-destructive">메시지를 읽지 못했어요. 새로고침해 주세요.</p>;
+        return <ErrorText>메시지를 읽지 못했어요. 새로고침해 주세요.</ErrorText>;
     }
 
     const { insights } = data;

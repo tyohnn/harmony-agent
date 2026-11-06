@@ -11,6 +11,7 @@ import { cn } from "@os-playground/ui/lib/utils";
 import { listSpace, uploadFile, writeFile, type DriveEntry, type SharedMark } from "@/lib/driveApi";
 import { parseSpace, spaceParam } from "@/lib/drive";
 import { saveLink } from "@/lib/linkApi";
+import { ErrorText } from "@/components/screen/ErrorText";
 
 import { FileEditor } from "./FileEditor";
 import { FileTree } from "./FileTree";
@@ -232,8 +233,8 @@ export function DriveBrowser({ space: given, openPath, readOnly, className }: {
                     )}
             </nav>
             <div className="flex min-h-0 min-w-0 flex-col gap-3 overflow-y-auto p-4">
-                {listing.kind === "failed" ? <p role="alert" className="text-destructive">{listing.error}</p> : null}
-                {error === null ? null : <p role="alert" className="text-[length:var(--ui-text-sm)] text-destructive">{error}</p>}
+                {listing.kind === "failed" ? <ErrorText>{listing.error}</ErrorText> : null}
+                {error === null ? null : <ErrorText size="sm">{error}</ErrorText>}
                 {creating === "link"
                     ? <LinkPaste onSave={paste} onClose={() => setCreating(false)} />
                     : creating === "file"

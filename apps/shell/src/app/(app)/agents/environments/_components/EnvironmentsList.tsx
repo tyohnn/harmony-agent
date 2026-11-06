@@ -17,6 +17,7 @@ import { computerLabel, networkLabel, packagesLabel, resourcesLabel } from "@/li
 import { listEnvironments, type EnvironmentRow } from "@/lib/environmentsApi";
 import { paths } from "@/lib/paths";
 import { useNow } from "@/components/panels/useNow";
+import { ErrorText } from "@/components/screen/ErrorText";
 
 import { since } from "../../_components/labels";
 
@@ -65,7 +66,7 @@ export function EnvironmentsList()
                     ))}
                 </ul>
             </section>
-            {environments === undefined ? <p role="alert" className="text-destructive">환경을 읽지 못했어요. 다시 열어 주세요.</p> : null}
+            {environments === undefined ? <ErrorText>환경을 읽지 못했어요. 다시 열어 주세요.</ErrorText> : null}
             {environments === null || environments === undefined
                 ? null
                 : (

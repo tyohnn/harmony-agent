@@ -9,6 +9,7 @@ import { Card } from "@os-playground/ui/components/card";
 import { ExternalLink } from "@os-playground/ui/icons";
 
 import { clearLinkDefault, fetchLinkDefaults, type LinkDefault } from "@/lib/linkApi";
+import { ErrorText } from "@/components/screen/ErrorText";
 
 /**
  * 드라이브에서 링크나 파일을 열 때 「항상 이 앱으로 열기」로 고른 앱의 목록(2026-11-06). 줄마다 무엇을 열 때(사이트 · 파일 형식)의 기본인지, 어느 앱인지,
@@ -58,7 +59,7 @@ export function LinkDefaults()
 
     if (rows === undefined)
     {
-        return <p role="alert" className="text-destructive">기본 앱을 읽지 못했어요. 새로고침해 주세요.</p>;
+        return <ErrorText>기본 앱을 읽지 못했어요. 새로고침해 주세요.</ErrorText>;
     }
 
     if (rows.length === 0)
@@ -75,7 +76,7 @@ export function LinkDefaults()
     return (
         <div data-slot="link-defaults" className="flex flex-col gap-3">
             <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">드라이브에서 링크나 파일을 열 때 묻지 않고 바로 여는 앱이에요. 지우면 다음에 열 때 다시 물어요.</p>
-            {error === null ? null : <p role="alert" className="text-destructive">{error}</p>}
+            {error === null ? null : <ErrorText>{error}</ErrorText>}
             <ul aria-label="기본 앱" className="flex flex-col gap-2">
                 {rows.map((row) => (
                     <li key={row.key} data-key={row.key} data-usable={row.usable}>
