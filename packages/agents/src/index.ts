@@ -76,6 +76,7 @@ export { memoryStore } from "./memory-store";
 export type { EnvironmentPatch, Instance, InstancePatch, NewEnvironment, NewInstance, NewProject, NewSession, Project, ProjectMessage, SessionPatch, SessionRecord, Store, Tenant, TenantRow } from "./store";
 export type { BundleSave, ConnectorSave, MarketplaceStore, PublisherSave } from "./store-marketplace";
 export type { LinkPreferenceStore } from "./store-links";
+export type { AttachmentStore } from "./store-attachments";
 export type { CaptureStore } from "./store-captures";
 export { AttachItem, AttachTarget, attachmentKey, attachRefusal, attachTargetsFor, attachVerdict, itemRefusal, itemVerdict, loadedApps, loadedFor, loadedSkills, sameItem, sameTarget } from "./attachment";
 export type { Attachment, AttachPlace, AttachVerdict, ItemVerdict, Loaded, NewAttachment } from "./attachment";

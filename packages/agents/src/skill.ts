@@ -44,6 +44,8 @@ export interface SkillVersion
 export interface NewSkillVersion
 {
     readonly content: string;
+    /** frontmatter 의 `description`. 커널이 `skillIssue` 를 지난 글에서 읽어 넘긴다 */
+    readonly description: string;
     readonly authoredBy: Actor;
     readonly now: string;
 }
