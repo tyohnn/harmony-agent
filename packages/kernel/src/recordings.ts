@@ -71,7 +71,7 @@ export const recordedTurn = (session: { readonly prompt: string; readonly places
 
     if (session.channel !== undefined)
     {
-        return findTurn(text, Math.max(session.said.filter((each) => each.trim() === text.trim()).length - 1, 0), session.places, session.said.slice(0, -1)) ?? "missing";
+        return findTurn(text, Math.max(session.said.filter((each) => sameSaid(each, text)).length - 1, 0), session.places, session.said.slice(0, -1)) ?? "missing";
     }
 
     const recording = findRecording(session.prompt, session.places);

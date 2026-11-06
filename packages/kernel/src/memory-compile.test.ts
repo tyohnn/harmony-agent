@@ -187,13 +187,13 @@ describe("정리기는 날것의 청중이 덮는 자리에만 쓴다", () =>
 
     it("팀 자리에 뽑은 사실을 에이전트 자리에 또 적지 않고, 그 자리의 MEMORY.md 에 이미 있는 사실은 새 파일로 만들지 않는다", async () =>
     {
-        await writeDriveFile({ kind: "team", teamId: cast.marketing }, { path: "memory/MEMORY.md", content: "# 마케팅\n- 시안은 세 장씩 낸다", baseVersion: 0 }, owner, config, NOW);
+        await writeDriveFile({ kind: "team", teamId: cast.marketing }, { path: "memory/MEMORY.md", content: "# 마케팅\n- 광고 시안은 항상 세 장씩 낸다", baseVersion: 0 }, owner, config, NOW);
 
-        const capture = await turnIn({ channel: { kind: "team", teamId: cast.marketing } }, "시안은 세 장씩 내고, 캡션은 두 줄을 넘기지 않아 주세요");
+        const capture = await turnIn({ channel: { kind: "team", teamId: cast.marketing } }, "광고 시안은 항상 세 장씩 내고, 캡션은 두 줄을 넘기지 않아 주세요");
         const compiler = scripted([
-            { place: cast.marketingRoot, claim: "시안은 세 장씩 낸다.", type: "feedback", name: "시안 수", description: "시안 장수" },
-            { place: cast.marketingRoot, claim: "캡션은 두 줄을 넘기지 않는다", type: "feedback", name: "캡션 길이", description: "캡션의 길이" },
-            { place: "/memories/agent", claim: "캡션은 두 줄을 넘기지 않는다", type: "feedback", name: "캡션 요령", description: "캡션 쓰는 요령" },
+            { place: cast.marketingRoot, claim: "광고 시안은 항상 세 장씩 낸다.", type: "feedback", name: "시안 수", description: "시안 장수" },
+            { place: cast.marketingRoot, claim: "광고 캡션은 두 줄을 넘기지 않게 쓴다", type: "feedback", name: "캡션 길이", description: "캡션의 길이" },
+            { place: "/memories/agent", claim: "광고 캡션은 두 줄을 넘기지 않게 쓴다", type: "feedback", name: "캡션 요령", description: "캡션 쓰는 요령" },
             { place: "/memories/agent", claim: "보고는 결론부터 쓴다", type: "feedback", name: "보고 순서", description: "보고의 순서" },
         ]);
         const outcome = await compileCapture(capture, compiler, config, NOW);

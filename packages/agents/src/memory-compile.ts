@@ -160,10 +160,11 @@ export const planFacts = (facts: ReadonlyArray<ExtractedFact>, targets: Readonly
 /** 사실을 견주려고 글자 · 숫자만 남긴다. 띄어쓰기 · 문장부호 · 대소문자가 달라도 같은 사실로 본다 */
 const flat = (text: string): string => text.toLowerCase().normalize("NFC").replace(/[^\p{L}\p{N}]+/gu, "");
 
-/** 너무 짧은 사실은 우연히 겹치므로 견주지 않는다 */
-const MIN_COMPARABLE = 6;
+/** 이보다 짧은 사실은 낱말 경계를 넘어 우연히 겹치므로 견주지 않는다(한글 열두 자쯤, 두세 낱말) */
+const MIN_COMPARABLE = 12;
 
-const overlaps = (left: string, right: string): boolean => left.length >= MIN_COMPARABLE && right.length >= MIN_COMPARABLE && (left.includes(right) || right.includes(left));
+/** 새 사실(`claim`)이 이미 있는 글(`existing`)에 들어 있는가. 반대 방향은 보지 않는다. 짧은 일솜씨가 긴 사실에 묻혀 버려지지 않게 */
+const containedIn = (claim: string, existing: string): boolean => claim.length >= MIN_COMPARABLE && existing.includes(claim);
 
 /**
  * 겹치는 사실을 버린다(2026-11-06 실물 시험). 모델이 뽑은 사실 가운데
@@ -182,8 +183,8 @@ export const dropDuplicateFacts = (facts: ReadonlyArray<ExtractedFact>, indexes:
     {
         const claim = flat(fact.claim);
         const root = rootOf(fact);
-        const covered = claim.length >= MIN_COMPARABLE && flat(indexes.get(root) ?? "").includes(claim);
-        const elsewhere = isAgent(fact) && facts.some((other) => !isAgent(other) && overlaps(flat(other.claim), claim));
+        const covered = containedIn(claim, flat(indexes.get(root) ?? ""));
+        const elsewhere = isAgent(fact) && facts.some((other) => !isAgent(other) && containedIn(claim, flat(other.claim)));
         const twice = kept.some((other) => rootOf(other) === root && flat(other.claim) === claim);
 
         if (!covered && !elsewhere && !twice)

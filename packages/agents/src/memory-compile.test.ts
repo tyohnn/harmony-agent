@@ -143,4 +143,15 @@ describe("겹치는 사실을 버린다", () =>
             { place: "/memories/project", claim: "마감은 금요일.", type: "decision" },
         ], new Map())).toHaveLength(1);
     });
+
+    it("짧은 사실이나 긴 사실에 묻히는 일솜씨는 버리지 않는다", () =>
+    {
+        const facts = dropDuplicateFacts([
+            { place: "/memories/project", claim: "테스트를 먼저 돌린 뒤 올린다는 약속은 이 프로젝트의 배포 규칙이다", type: "decision" },
+            { place: "/memories/agent", claim: "테스트를 먼저 돌린다", type: "feedback" },
+            { place: "/memories/project", claim: "금요일", type: "decision" },
+        ], new Map([["/memories/project", "# 핵심\n- 매주 금요일 오후에 모인다"]]));
+
+        expect(facts.map((fact) => fact.claim)).toEqual(["테스트를 먼저 돌린 뒤 올린다는 약속은 이 프로젝트의 배포 규칙이다", "테스트를 먼저 돌린다", "금요일"]);
+    });
 });
