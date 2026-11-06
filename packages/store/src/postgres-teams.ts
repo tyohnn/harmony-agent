@@ -1,4 +1,6 @@
-import { pickSlug, type ChannelVisibility, type Member, type Store, type Team } from "@os-playground/agents";
+import { randomUUID } from "node:crypto";
+
+import { EVERYONE_TEAM_NAME, pickSlug, type ChannelVisibility, type Member, type Store, type Team } from "@os-playground/agents";
 
 import { actorValues, IN_TENANT, iso, isoText, toActor, type ActorColumns, type Database } from "./postgres-db";
 
@@ -8,6 +10,8 @@ import { actorValues, IN_TENANT, iso, isoText, toActor, type ActorColumns, type 
  * ⚠ 슬러그는 만들 때 이름과 팀 번호로 한 번 짓는다(`pickSlug`). 번호의 앞자리까지 같은 슬러그가 있을 때만 꼬리를 늘린다. `(tenant_id, slug)` 의 유일 제약이 겹침을 막는다.
  * ⚠ 팀장 칸은 그 팀의 에이전트 팀원 행을 가리키는 외래 키다. 팀원에서 빠지면 표가 팀장 칸을 비운다(`on delete set null`).
  *    팀원이 아닌 에이전트를 팀장으로 적는 일은 외래 키가 막기 전에 `exists` 로 먼저 걸러 `undefined` 로 답한다.
+ * ⚠ 조직을 세울 때와 사람을 세울 때 「전체」 팀을 세우고 조직의 사람을 모두 넣는다(`ensureEveryone`). 「전체」 팀에서 사람을 빼는 일은
+ *    질의가 먼저 거르고, 놓쳐도 표의 트리거가 막는다(`20261106008000_everyone_team.sql`).
  */
 export interface MemberRow
 {
@@ -26,12 +30,13 @@ interface TeamRow
     lead_instance_id: string | null;
     visibility: ChannelVisibility;
     purpose: string | null;
+    everyone: boolean;
     created_at: Date;
     members: Array<ActorColumns & { joined_at: string }>;
 }
 
 const TEAM_QUERY = `
-    select t.id, t.tenant_id, t.name, t.slug, t.lead_instance_id, t.visibility, t.purpose, t.created_at,
+    select t.id, t.tenant_id, t.name, t.slug, t.lead_instance_id, t.visibility, t.purpose, t.everyone, t.created_at,
            coalesce((select json_agg(json_build_object('user_id', m.user_id, 'instance_id', m.instance_id, 'joined_at', m.joined_at) order by m.joined_at)
                      from os.team_member m where m.team_id = t.id), '[]') as members
     from os.team t
@@ -49,16 +54,50 @@ const toTeam = (row: TeamRow): Team => ({
     members: row.members.map((member) => ({ ...toActor(member), joinedAt: isoText(member.joined_at) })),
     visibility: row.visibility,
     ...(row.purpose === null ? {} : { purpose: row.purpose }),
+    ...(row.everyone ? { everyone: true as const } : {}),
     ...(row.lead_instance_id === null ? {} : { leadInstanceId: row.lead_instance_id }),
 });
 
 /** 동시에 만든 팀과 슬러그가 겹칠 때 다시 고르는 횟수의 상한 */
 const SLUG_ATTEMPTS = 5;
 
-export type TeamLedger = Pick<Store, "ensureMember" | "listMembers" | "createTeam" | "getTeam" | "listTeams" | "addTeamMember" | "removeTeamMember" | "setTeamLead" | "setTeamPurpose">;
+export type TeamLedger = Pick<Store, "ensureMember" | "listMembers" | "createTeam" | "getTeam" | "listTeams" | "addTeamMember" | "removeTeamMember" | "setTeamLead" | "setTeamPurpose"> & {
+    /** 그 조직의 「전체」 팀을 세우고 조직의 사람을 모두 넣는다. 이미 있으면 빠진 사람만 더한다. 장부의 `ensureTenant` 가 부른다 */
+    readonly ensureEveryone: (tenantId: string, now?: string) => Promise<void>;
+};
 
 export const postgresTeams = ({ rows }: Database): TeamLedger =>
 {
+    const ensureEveryone = async (tenantId: string, now?: string): Promise<void> =>
+    {
+        // ⚠ 둘이 함께 세우면 한쪽은 `team_everyone_unique` 에 걸려 넣지 않는다(`do nothing`). 슬러그가 겹쳤을 때만 다시 고른다
+        for (let attempt = 0; attempt < SLUG_ATTEMPTS; attempt += 1)
+        {
+            const taken = await rows<{ slug: string; everyone: boolean }>("select slug, everyone from os.team where tenant_id = $1", [tenantId]);
+
+            if (taken.some((row) => row.everyone))
+            {
+                break;
+            }
+
+            const id = randomUUID();
+
+            await rows(
+                `insert into os.team (id, tenant_id, name, slug, visibility, everyone, created_at) values ($1, $2, $3, $4, 'public', true, coalesce($5::timestamptz, now()))
+                 on conflict do nothing`,
+                [id, tenantId, EVERYONE_TEAM_NAME, pickSlug(EVERYONE_TEAM_NAME, id, taken.map((row) => row.slug)), now ?? null],
+            );
+        }
+
+        await rows(
+            `insert into os.team_member (team_id, tenant_id, user_id, instance_id, joined_at)
+             select t.id, m.tenant_id, m.user_id, null, coalesce($2::timestamptz, now()) from os.member m join os.team t on t.tenant_id = m.tenant_id and t.everyone
+             where m.tenant_id = $1 and m.removed_at is null
+             on conflict do nothing`,
+            [tenantId, now ?? null],
+        );
+    };
+
     const teamOf = async (tenantId: string, id: string): Promise<Team | undefined> =>
     {
         const [row] = await rows<TeamRow>(TEAM_QUERY, [tenantId, id]);
@@ -67,13 +106,16 @@ export const postgresTeams = ({ rows }: Database): TeamLedger =>
     };
 
     return {
-        ensureMember: async (tenantId, member) =>
+        ensureEveryone,
+        ensureMember: async (tenantId, member, now) =>
         {
             const [row] = await rows<MemberRow>(
                 `insert into os.member (tenant_id, user_id, role, name) values ($1, $2, $3, $4)
                  on conflict (tenant_id, user_id) do update set role = excluded.role, name = excluded.name, removed_at = null returning *`,
                 [tenantId, member.userId, member.role, member.name ?? null],
             );
+
+            await ensureEveryone(tenantId, now);
 
             return row === undefined ? { ...member, tenantId } : toMember(row);
         },
@@ -122,7 +164,12 @@ export const postgresTeams = ({ rows }: Database): TeamLedger =>
         {
             const [userId, instanceId] = actorValues(member);
 
-            await rows("delete from os.team_member where tenant_id = $1 and team_id = $2 and (user_id = $3 or instance_id = $4)", [tenantId, teamId, userId, instanceId]);
+            // 「전체」 팀의 사람은 빼지 않는다(`teamRemoval`). 놓쳐도 표의 트리거가 막는다
+            await rows(
+                `delete from os.team_member m where m.tenant_id = $1 and m.team_id = $2 and (m.user_id = $3 or m.instance_id = $4)
+                 and not (m.user_id is not null and exists (select 1 from os.team t where t.id = m.team_id and t.everyone))`,
+                [tenantId, teamId, userId, instanceId],
+            );
 
             return teamOf(tenantId, teamId);
         },
