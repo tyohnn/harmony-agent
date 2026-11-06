@@ -52,7 +52,7 @@ const toTeam = (row: TeamRow): Team => ({
     ...(row.lead_instance_id === null ? {} : { leadInstanceId: row.lead_instance_id }),
 });
 
-/** 함께 만든 팀과 슬러그가 겹쳐 다시 고르는 횟수 */
+/** 동시에 만든 팀과 슬러그가 겹칠 때 다시 고르는 횟수의 상한 */
 const SLUG_ATTEMPTS = 5;
 
 export type TeamLedger = Pick<Store, "ensureMember" | "listMembers" | "createTeam" | "getTeam" | "listTeams" | "addTeamMember" | "removeTeamMember" | "setTeamLead" | "setTeamPurpose">;
