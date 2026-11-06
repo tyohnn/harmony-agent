@@ -33,6 +33,8 @@ const SERVER_ENV = {
     AUTH_ADAPTER: "local",
     AUTH_SECRET: E2E_AUTH_SECRET,
     OS_REVIEWERS: E2E_REVIEWER,
+    // ⚠ 평가는 모델을 부르지 않는 시험 실행기로 돈다(7d-4). 기대한 도구를 본보기 앱에 빈 입력으로 직접 부른다
+    KERNEL_EVAL_RUNNER: "scripted",
     NEXT_PUBLIC_SHELL_URL: SHELL_URL,
     NEXT_PUBLIC_CONSOLE_URL: CONSOLE_URL,
 };

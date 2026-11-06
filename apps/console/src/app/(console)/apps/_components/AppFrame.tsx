@@ -19,6 +19,7 @@ import { DevBundleView } from "@/lib/store";
 export const APP_TABS = (appId: string): ReadonlyArray<{ readonly label: string; readonly href: string }> => [
     { label: "대시보드", href: paths.app(appId) },
     { label: "메시지", href: paths.appMessages(appId) },
+    { label: "평가", href: paths.appEvals(appId) },
 ];
 
 export function AppFrame({ appId, children }: { readonly appId: string; readonly children: ReactNode })

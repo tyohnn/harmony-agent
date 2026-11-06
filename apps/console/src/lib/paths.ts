@@ -26,6 +26,7 @@ export const paths = {
     /** 앱 하나의 대시보드(7d-2)와 그 아래 화면들 */
     app: (appId: string): string => `/apps/${enc(appId)}`,
     appMessages: (appId: string): string => `/apps/${enc(appId)}/messages`,
+    appEvals: (appId: string): string => `/apps/${enc(appId)}/evals`,
     connectors: (): string => "/connectors",
     profile: (): string => "/profile",
     review: (): string => "/review",
@@ -49,6 +50,11 @@ export const paths = {
     submissionActionApi: (id: string, action: "withdraw" | "start" | "approve" | "reject" | "publish"): string => `/api/submissions/${enc(id)}/${action}`,
     reviewApi: (): string => "/api/review",
     appAnalyticsApi: (appId: string, days: number): string => `/api/apps/${enc(appId)}/analytics?days=${days}`,
+    appEvalsApi: (appId: string): string => `/api/apps/${enc(appId)}/evals`,
+    appEvalCasesApi: (appId: string): string => `/api/apps/${enc(appId)}/evals/cases`,
+    appEvalCaseApi: (appId: string, caseId: string): string => `/api/apps/${enc(appId)}/evals/cases/${enc(caseId)}`,
+    appEvalImportApi: (appId: string): string => `/api/apps/${enc(appId)}/evals/import`,
+    appEvalRunsApi: (appId: string): string => `/api/apps/${enc(appId)}/evals/runs`,
     appConversationsApi: (appId: string, filter: { readonly tool?: string; readonly failedOnly?: boolean; readonly query?: string }): string =>
     {
         const search = new URLSearchParams();

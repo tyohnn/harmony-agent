@@ -1,9 +1,11 @@
 "use client";
 
 import { use, useEffect, useState } from "react";
+import { Schema } from "effect";
 
 import { StatCard, StatGrid } from "@os-playground/blocks/stat-card";
 import { Badge } from "@os-playground/ui/components/badge";
+import { Button } from "@os-playground/ui/components/button";
 import { Card } from "@os-playground/ui/components/card";
 import { Input } from "@os-playground/ui/components/input";
 import { NativeSelect, NativeSelectOption } from "@os-playground/ui/components/native-select";
@@ -11,7 +13,7 @@ import { Switch } from "@os-playground/ui/components/switch";
 
 import { ConversationsView, messageBody, messageHead, type SharedSessionView } from "@/lib/conversations";
 import { paths } from "@/lib/paths";
-import { read } from "@/lib/request";
+import { json, read, send } from "@/lib/request";
 
 /**
  * 앱 하나의 메시지(7d-3). 「개발자에게 대화 보여 주기」를 켠 조직의 대화를 읽고 거른다. 요약(공유한 조직 · 세션 · 사람의 말 · 도구 실패) →
@@ -23,8 +25,29 @@ import { read } from "@/lib/request";
  */
 const time = (iso: string): string => new Date(iso).toLocaleString("ko-KR", { dateStyle: "medium", timeStyle: "short" });
 
-function SessionCard({ session }: { readonly session: SharedSessionView })
+/** 대화에서 평가 케이스로 담을 것: 사람의 첫 말과 그 세션이 부른 도구(7d-4) */
+const caseOf = (session: SharedSessionView): { readonly prompt: string; readonly expectTools: ReadonlyArray<string> } | undefined =>
 {
+    const first = session.messages.find((message) => message.role === "user");
+
+    return first === undefined || first.role !== "user" ? undefined : { prompt: first.text, expectTools: [...new Set(session.messages.flatMap((message) => (message.role === "tool" ? [message.tool] : [])))] };
+};
+
+function SessionCard({ appId, session }: { readonly appId: string; readonly session: SharedSessionView })
+{
+    const [note, setNote] = useState<string | null>(null);
+    const picked = caseOf(session);
+
+    const keep = (): void =>
+    {
+        if (picked === undefined)
+        {
+            return;
+        }
+
+        void send(Schema.Unknown, paths.appEvalCasesApi(appId), json("POST", { kind: "positive", prompt: picked.prompt, expectTools: picked.expectTools, source: "message" })).then((sent) => setNote(sent.ok ? "평가 세트에 담았어요." : sent.error));
+    };
+
     return (
         <li data-shared-session={session.session_id}>
             <Card className="gap-3 px-4 py-4">
@@ -33,7 +56,9 @@ function SessionCard({ session }: { readonly session: SharedSessionView })
                     {session.person === undefined ? null : <span>{session.person}</span>}
                     {session.agent === undefined ? null : <span className="text-muted-foreground">· {session.agent}</span>}
                     <span className="ml-auto text-muted-foreground">{time(session.started_at)}</span>
+                    {picked === undefined ? null : <Button variant="outline" size="sm" onClick={keep}>평가 세트에 담기</Button>}
                 </span>
+                {note === null ? null : <p role="status" className="text-[length:var(--ui-text-xs)]">{note}</p>}
                 <ol aria-label="대화" className="flex flex-col gap-2">
                     {session.messages.map((message, index) => (
                         <li key={index} data-role={message.role} className="flex flex-col gap-0.5 rounded-md bg-muted/40 px-3 py-2">
@@ -134,7 +159,7 @@ export function Messages({ params }: { readonly params: Promise<{ appId: string 
                             )}
                         {data.sessions.length === 0
                             ? <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">조건에 맞는 대화가 없어요.</p>
-                            : <ul aria-label="공유된 대화" className="flex flex-col gap-3">{data.sessions.map((session) => <SessionCard key={session.session_id} session={session} />)}</ul>}
+                            : <ul aria-label="공유된 대화" className="flex flex-col gap-3">{data.sessions.map((session) => <SessionCard key={session.session_id} appId={appId} session={session} />)}</ul>}
                     </>
                 )}
         </div>

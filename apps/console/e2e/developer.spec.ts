@@ -141,6 +141,30 @@ test("개발자가 콘솔에서 묶음을 올려 내고, 심사자가 승인해 
 
     await page.getByRole("navigation", { name: "앱 메뉴" }).getByRole("link", { name: "메시지" }).click();
     await expect(page.locator('[data-slot="messages"]')).toContainText("설치한 조직 1곳 가운데 1곳이 대화를 보여 주고 있어요.");
+
+    await page.getByRole("navigation", { name: "앱 메뉴" }).getByRole("link", { name: "평가" }).click();
+    await page.getByRole("button", { name: "제출의 테스트 케이스 가져오기" }).click();
+    await expect(page.getByRole("status")).toHaveText("제출의 테스트 케이스 8개를 담았어요.");
+
+    for (const [prompt, tool] of [["카드 보여 줘", "list_cards"], ["카드 보관해 줘", "archive_card"]] as const)
+    {
+        await page.getByLabel("사람이 말한 것").fill(prompt);
+        await page.getByLabel("불러야 할 도구 (선택)").fill(tool);
+        await page.getByRole("button", { name: "담기" }).click();
+        await expect(page.getByRole("list", { name: "평가 케이스" })).toContainText(prompt);
+    }
+
+    await expect(page.getByRole("heading", { name: "평가 세트 · 10개" })).toBeVisible();
+    await page.getByRole("button", { name: "돌리기" }).click();
+
+    const run = page.locator('[data-slot="eval-run"]');
+
+    await expect(run.locator('[data-slot="eval-summary"]')).toHaveText("통과 4 · 떨어짐 6");
+    await expect(run.locator('[data-eval-result="pass"]').filter({ hasText: "카드 보여 줘" })).toContainText("부른 도구 list_cards");
+    await expect(run.locator('[data-eval-result="fail"]').filter({ hasText: "카드 보관해 줘" })).toContainText("archive_card가 실패했어요.");
+    await expect(run).toContainText("시험 실행기");
+    await run.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: test.info().outputPath("console-evals.png") });
     await page.goto(`${SHELL_URL}/apps/store/${appId}`);
 
     await page.getByRole("link", { name: "앱 열기" }).click();
