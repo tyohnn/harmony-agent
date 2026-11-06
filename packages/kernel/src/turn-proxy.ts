@@ -74,6 +74,14 @@ export const modelUpstream = (sdkEnv: Readonly<Record<string, string | undefined
 export const directModelEnv = (sdkEnv: Readonly<Record<string, string | undefined>>): Record<string, string | undefined> =>
     Object.fromEntries(["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL"].map((name): [string, string | undefined] => [name, sdkEnv[name]]).filter(([, value]) => value !== undefined));
 
+/** 실행기가 받을 모델의 길. 대리가 있으면 짧은 대리 열쇠와 창구의 주소이고, 없으면 모델의 열쇠 그대로다 */
+export const modelEnvOf = (sdkEnv: Readonly<Record<string, string | undefined>>, proxy: OpenedProxy | undefined): Readonly<Record<string, string | undefined>> =>
+    proxy === undefined ? directModelEnv(sdkEnv) : proxy.env;
+
+/** 대리 창구 뒤로 옮긴 서버를 창구의 것으로 바꾼다. `own`(시스템 도구의 `os` 서버)은 제 열쇠가 따로 있어 건드리지 않는다 */
+export const behindProxy = (servers: Readonly<Record<string, McpHttpServerConfig>>, proxy: OpenedProxy | undefined, own: Readonly<Record<string, McpHttpServerConfig>> = {}): Record<string, McpHttpServerConfig> =>
+    Object.fromEntries(Object.entries(servers).map(([name, server]) => [name, own[name] === undefined ? (proxy?.servers[name] ?? server) : server]));
+
 export interface OpenedProxy
 {
     /** 실행기의 환경에 더할 것. 모델의 길(`ANTHROPIC_*`)과 MCP 머리의 자리(`PROXY_TOKEN_ENV`)다. 짧은 열쇠는 여기에만 있다 */

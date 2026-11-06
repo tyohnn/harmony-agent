@@ -17,7 +17,7 @@ import { runnerHost, type RunnerHost, type RunnerLink } from "./runner/local";
 import type { TurnSpec } from "./runner/spec";
 import type { DrivePull, DriveSaved, FromRunner, HookOutput, PermissionAnswer } from "./runner/wire";
 import { runningTasks } from "./running-tasks";
-import { directModelEnv, type OpenedProxy } from "./turn-proxy";
+import { behindProxy, modelEnvOf, type OpenedProxy } from "./turn-proxy";
 import type { SeatDrive } from "./seat-drive";
 import type { WideningGate } from "./widening";
 
@@ -155,8 +155,8 @@ export const turnSpec = (context: RunContext, config: KernelConfig, turn: RealTu
     const chosen = sdkOptions(config, turn.options);
     const definition = turn.definition;
     const { allowedTools, disallowedTools, mcpServers: direct } = toolOptions(turn);
-    // ⚠ 대리 창구 뒤로 옮긴 서버는 주소와 머리를 창구의 것으로 바꾼다. 시스템 도구의 `os` 서버는 제 열쇠가 따로 있어 건드리지 않는다
-    const mcpServers = Object.fromEntries(Object.entries(direct).map(([name, server]) => [name, turn.system?.servers[name] === undefined ? (turn.proxy?.servers[name] ?? server) : server]));
+    // ⚠ 대리 창구 뒤로 옮긴 서버는 주소와 머리를 창구의 것으로 바꾼다. `os` 서버는 건드리지 않는다
+    const mcpServers = behindProxy(direct, turn.proxy, turn.system?.servers);
 
     return {
         cwd: context.cwd,
@@ -364,8 +364,7 @@ export const runReal = async (context: RunContext, config: KernelConfig, turn: R
     const tasks = runningTasks();
     const stops = new Map<string, () => void>();
     // ⚠ 실행기에는 고른 환경과 그 차례의 열쇠만 넘긴다. 실행기 안의 모델이 셸로 환경을 읽을 수 있다(`runner/host.ts` 의 `runnerEnv`)
-    //    모델의 열쇠는 대리 창구가 있으면 짧은 대리 열쇠로 바꿔 준다(`turn-proxy.ts`)
-    const link: RunnerLink = host.open({ key: turn.seat ?? "session" }, { ...runnerEnv(config.sdkEnv), ...(turn.proxy === undefined ? directModelEnv(config.sdkEnv) : turn.proxy.env), ...(turn.system?.env ?? {}) });
+    const link: RunnerLink = host.open({ key: turn.seat ?? "session" }, { ...runnerEnv(config.sdkEnv), ...modelEnvOf(config.sdkEnv, turn.proxy), ...(turn.system?.env ?? {}) });
     let finished = false;
     let ended: { readonly error?: string } | undefined;
 
