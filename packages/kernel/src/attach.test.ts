@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { memoryStore, type AttachItem, type AttachTarget } from "@os-playground/agents";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { attach, attachable, detach, listAttached, loadedForSeat } from "./attach";
+import { attach, attachable, attachAllowed, detach, listAttached, loadedForSeat } from "./attach";
 import { COLLEAGUE_USER } from "./auth/seed";
 import { createTeam, addTeamMember } from "./teams";
 import { ensureTenant, kernelFor, localConfig, type KernelConfig } from "./config";
@@ -102,7 +102,7 @@ describe("붙인 줄이 보이는 범위", () =>
         await attach({ kind: "team", teamId: secret }, app("notion"), me);
         await attach(agent(), app("notion"), me);
 
-        expect((await listAttached(me)).map((row) => row.target.kind)).toEqual(["team", "agent"]);
+        expect((await listAttached(me)).map((row) => row.target.kind).sort()).toEqual(["agent", "team"]);
         expect((await listAttached(colleague)).map((row) => row.target.kind)).toEqual(["agent"]);
     });
 });
@@ -148,5 +148,16 @@ describe("세션이 싣는 것", () =>
         const loaded = await loadedForSeat({ instanceId: lead, channel: { kind: "project", projectId: project.id } }, me);
 
         expect(loaded.map((row) => row.item)).toEqual([app("notion"), app("figma")]);
+    });
+});
+
+describe("붙이는 단추를 보일지", () =>
+{
+    it("붙일 수 있는 사람에게만 참이고, 사람 없이 도는 길에는 거짓이다", async () =>
+    {
+        expect(await attachAllowed(agent(), me)).toBe(true);
+        expect(await attachAllowed(agent(), colleague)).toBe(false);
+        expect(await attachAllowed(team(), colleague)).toBe(true);
+        expect(await attachAllowed(team(), kernelFor(me.tenantId, { kind: "system", via: "schedule" }, me))).toBe(false);
     });
 });

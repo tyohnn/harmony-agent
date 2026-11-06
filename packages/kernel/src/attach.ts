@@ -112,6 +112,14 @@ export const detach = async (target: AttachTarget, item: AttachItem, config: Ker
     return { ok: true, removed: await config.store.detach(config.tenantId, target, item) };
 };
 
+/** 부른 사람이 그 자리에 붙이고 뗄 수 있는가. 화면이 붙이는 단추를 보일지 정한다 */
+export const attachAllowed = async (target: AttachTarget, config: KernelConfig): Promise<boolean> =>
+{
+    const actor = humanOf(config);
+
+    return actor !== undefined && attachVerdict(await rosterOf(config), actor, target).kind === "allowed";
+};
+
 /**
  * 붙인 줄. 부른 사람이 볼 수 없는 채널(비공개 팀 · 프로젝트)에 붙인 줄은 싣지 않는다. 배포는 조직의 누구나 보는 자리다.
  */
