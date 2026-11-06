@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, createPublicKey, randomBytes, verify } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 
@@ -37,6 +37,10 @@ export interface OAuthAppOptions
     preRegistered?: { readonly clientId: string; readonly redirectUris: ReadonlyArray<string> };
     /** OpenID Connect 를 받는다. `openid` 를 알리고, 청하면 ID 토큰(서명 없음)에 지금 로그인한 사람(`signIn`)의 `sub` 를 싣는다 */
     openid: boolean;
+    /** 채널의 신원 증서(JWT bearer)를 받는다. 이 발급자를 믿고 그 공개 열쇠로 확인한다 */
+    identity?: { readonly issuer: string; readonly jwks: () => { readonly keys: ReadonlyArray<Readonly<Record<string, string>>> } };
+    /** `list_cards` 가 돌려줄 카드와 그 카드를 볼 수 있는 사용자. 사람의 토큰은 그 사람이, 채널의 토큰은 증서의 구성원 모두가 볼 수 있는 카드만 받는다 */
+    cards?: ReadonlyArray<{ readonly title: string; readonly owners: ReadonlyArray<string> }>;
 }
 
 export interface OAuthAppRecords
@@ -48,6 +52,8 @@ export interface OAuthAppRecords
     /** MCP 요청마다 실려 온 `Authorization` 과 `MCP-Protocol-Version` */
     readonly mcp: Array<{ readonly authorization?: string; readonly version?: string; readonly method?: string }>;
     readonly calls: Array<string>;
+    /** 받은 증서의 칸 */
+    readonly assertions: Array<Readonly<Record<string, unknown>>>;
 }
 
 export interface OAuthApp
@@ -74,7 +80,30 @@ interface Grant
     readonly scope: string;
     readonly resource: string;
     readonly subject: string;
+    /** 채널의 증서로 받은 토큰이면 그 증서의 구성원과 연결하지 않은 사람의 수 */
+    readonly audience?: ReadonlyArray<string>;
+    readonly unlinked?: number;
 }
+
+/** 그 토큰이 볼 수 있는 카드인가. 채널의 토큰은 구성원 모두가 볼 수 있어야 하고, 연결하지 않은 사람이 있으면 아무것도 보지 못한다 */
+const sees = (grant: Grant, owners: ReadonlyArray<string>): boolean =>
+    grant.audience === undefined
+        ? owners.includes(grant.subject)
+        : (grant.unlinked ?? 0) === 0 && grant.audience.length > 0 && grant.audience.every((subject) => owners.includes(subject));
+
+const claimsOf = (part: string | undefined): Record<string, unknown> | undefined =>
+{
+    try
+    {
+        const read: unknown = JSON.parse(Buffer.from(part ?? "", "base64url").toString("utf8"));
+
+        return typeof read === "object" && read !== null ? read as Record<string, unknown> : undefined;
+    }
+    catch
+    {
+        return undefined;
+    }
+};
 
 const textOf = async (request: IncomingMessage): Promise<string> =>
 {
@@ -103,7 +132,8 @@ const TOOLS = [
 export const startOAuthApp = async (overrides: Partial<OAuthAppOptions> = {}): Promise<OAuthApp> =>
 {
     const options: OAuthAppOptions = { era: "legacy", tokenTtlSec: 3600, iss: "include", issSupported: true, cimd: false, registration: true, revocation: true, rotate: true, openid: false, ...overrides };
-    const records: OAuthAppRecords = { authorize: [], token: [], register: [], revoke: [], mcp: [], calls: [] };
+    const records: OAuthAppRecords = { authorize: [], token: [], register: [], revoke: [], mcp: [], calls: [], assertions: [] };
+    const usedJti = new Set<string>();
     const clients = new Map<string, { readonly redirectUris: ReadonlyArray<string> }>(options.preRegistered === undefined ? [] : [[options.preRegistered.clientId, { redirectUris: options.preRegistered.redirectUris }]]);
     const codes = new Map<string, Grant & { readonly redirectUri: string; readonly challenge: string }>();
     const access = new Map<string, Grant & { readonly expiresAt: number }>();
@@ -127,19 +157,53 @@ export const startOAuthApp = async (overrides: Partial<OAuthAppOptions> = {}): P
         return { access_token: accessToken, token_type: "Bearer", expires_in: options.tokenTtlSec, refresh_token: refreshToken, scope: grant.scope, ...openid };
     };
 
-    const tool = async (name: string): Promise<{ content: Array<{ type: "text"; text: string }> }> =>
+    const tool = async (name: string, grant?: Grant): Promise<{ content: Array<{ type: "text"; text: string }> }> =>
     {
         records.calls.push(name);
+
+        if (name === "list_cards" && options.cards !== undefined && grant !== undefined)
+        {
+            return { content: [{ type: "text", text: JSON.stringify(options.cards.filter((card) => sees(grant, card.owners)).map((card) => card.title)) }] };
+        }
 
         return { content: [{ type: "text", text: `${name} 했어요` }] };
     };
 
-    const legacyServer = (): Server =>
+    /** 채널의 신원 증서(RFC 7523). 믿는 발급자 · 그 열쇠의 서명 · 받는 이(토큰 끝점) · 끝나는 때 · 한 번 쓰는 번호를 확인한다 */
+    const asserted = (form: URLSearchParams): Grant | undefined =>
+    {
+        const [head, body, signature] = (form.get("assertion") ?? "").split(".");
+        const header = claimsOf(head);
+        const claims = claimsOf(body);
+        const jwk = options.identity?.jwks().keys.find((key) => key.kid === header?.kid);
+
+        if (options.identity === undefined || header?.alg !== "ES256" || claims === undefined || jwk === undefined || signature === undefined)
+        {
+            return undefined;
+        }
+
+        const signed = verify("sha256", Buffer.from(`${head}.${body}`), { key: createPublicKey({ key: { ...jwk }, format: "jwk" }), dsaEncoding: "ieee-p1363" }, Buffer.from(signature, "base64url"));
+        const jti = typeof claims.jti === "string" ? claims.jti : "";
+
+        if (!signed || claims.iss !== options.identity.issuer || claims.aud !== `${base}/as/token` || typeof claims.exp !== "number" || claims.exp * 1000 <= Date.now() || jti === "" || usedJti.has(jti))
+        {
+            return undefined;
+        }
+
+        usedJti.add(jti);
+        records.assertions.push(claims);
+
+        const audience = Array.isArray(claims["os:audience"]) ? claims["os:audience"].filter((item): item is string => typeof item === "string") : [];
+
+        return { clientId: String(claims.iss), scope: typeof claims.scope === "string" ? claims.scope : "cards.read", resource: form.get("resource") ?? "", subject: String(claims.sub), audience, unlinked: typeof claims["os:unlinked"] === "number" ? claims["os:unlinked"] : 0 };
+    };
+
+    const legacyServer = (grant?: Grant): Server =>
     {
         const server = new Server({ name: "oauth-legacy", version: "0" }, { capabilities: { tools: {}, resources: {} } });
 
         server.setRequestHandler(ListToolsRequestSchema, async () => ({ tools: TOOLS }));
-        server.setRequestHandler(CallToolRequestSchema, async (request) => tool(request.params.name));
+        server.setRequestHandler(CallToolRequestSchema, async (request) => tool(request.params.name, grant));
 
         return server;
     };
@@ -202,7 +266,7 @@ export const startOAuthApp = async (overrides: Partial<OAuthAppOptions> = {}): P
             return;
         }
 
-        const server = legacyServer();
+        const server = legacyServer(token);
         const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
 
         response.on("close", () =>
@@ -264,6 +328,24 @@ export const startOAuthApp = async (overrides: Partial<OAuthAppOptions> = {}): P
             }
 
             json(response, 200, issue(grant));
+
+            return;
+        }
+
+        if (form.get("grant_type") === "urn:ietf:params:oauth:grant-type:jwt-bearer")
+        {
+            const grant = asserted(form);
+
+            if (grant === undefined || grant.resource !== `${base}/mcp`)
+            {
+                json(response, 400, { error: "invalid_grant" });
+
+                return;
+            }
+
+            const { refresh_token: _none, ...issued } = issue(grant);
+
+            json(response, 200, issued);
 
             return;
         }

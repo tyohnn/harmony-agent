@@ -127,7 +127,12 @@ export const withSessionCredentials = async (sessionId: string, config: KernelCo
 
     const [spec, seat, roster] = await Promise.all([sessionSpec(record, config), seatOf(record, config), rosterOf(config)]);
 
-    return { ...config, appCredentials: spec.computer.app_credentials, credentialHolder: credentialHolderOf(audienceOf(seat), roster) };
+    return {
+        ...config,
+        appCredentials: spec.computer.app_credentials,
+        credentialHolder: credentialHolderOf(audienceOf(seat), roster),
+        ...(record.instanceId === undefined ? {} : { credentialActor: record.instanceId }),
+    };
 };
 
 /** 배포에 묶인 부름(앱 이벤트 구독)의 설정. 그 배포의 컴퓨터가 뜬 설정의 금고 줄만 쓴다. 없는 배포면 어느 토큰도 쓰지 않는다 */
