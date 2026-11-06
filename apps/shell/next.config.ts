@@ -32,6 +32,9 @@ const nextConfig: NextConfig =
     // ⚠ `next dev` 가 이 폴더의 CLAUDE.md 에 제 안내를 덧붙이지 않게 한다. 이 폴더의 규약은 사람이 쓴 CLAUDE.md 하나다
     agentRules: false,
 
+    // ⚠ 창을 `127.0.0.1` 로 열면 dev 리소스(HMR)가 다른 출처로 막혀 화면이 hydrate 되지 않는다(로그인 단추가 반응하지 않는다). README 의 주소와 맞춘다
+    allowedDevOrigins: ["127.0.0.1"],
+
     // ⚠ 앱 화면의 출처(`<이름>.sandbox.localhost`)는 창과 같은 서버에 닿는다. 그 출처로 온 요청은 샌드박스 프록시(`/sandbox`) 말고는
     //    토큰 없는 `/sandbox` 로 돌려 404 로 끝낸다. 막지 않으면 화면이 제 출처의 `/api/…` 를 같은 출처 요청으로 불러 창의 세션을 읽는다.
     //    프록시(`proxy.ts`)를 쓰지 않은 까닭은 모든 요청의 몸을 10MB 까지 메모리에 담기 때문이다(첨부 올리기가 그 길을 지난다)

@@ -26,6 +26,9 @@ const nextConfig: NextConfig =
 
     // ⚠ `next dev` 가 이 폴더의 CLAUDE.md 에 제 안내를 덧붙이지 않게 한다
     agentRules: false,
+
+    // ⚠ 창을 `127.0.0.1` 로 열면 dev 리소스(HMR)가 다른 출처로 막혀 화면이 hydrate 되지 않는다(로그인 단추가 반응하지 않는다). README 의 주소와 맞춘다
+    allowedDevOrigins: ["127.0.0.1"],
 };
 
 export default nextConfig;

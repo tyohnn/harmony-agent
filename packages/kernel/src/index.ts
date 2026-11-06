@@ -112,8 +112,10 @@ export { fileDownloadUrl, FILE_LIMIT, openDownload, saveWidgetFile, sessionFileL
 export type { DownloadResult, SaveResult, SessionFile } from "./app-files";
 export { callWidgetTool, widgetList } from "./widget-calls";
 export type { WidgetCall, WidgetList } from "./widget-calls";
-export { challengeToken, ensureCatalog, installConnector, myConnectors, myPublisher, registerConnector, rescanConnector, saveAppKey, savePublisherProfile, storeConnector, storeConnectors, verifyConnector } from "./connectors";
-export type { ConnectorInstall, KeyResult, PublisherResult, RegisterResult, StoreConnector, VerifyResult } from "./connectors";
+export { challengeToken, ensureCatalog, myPublisher, registerConnector, rescanConnector, savePublisherProfile, verifyConnector } from "./connectors";
+export type { PublisherResult, RegisterResult, VerifyResult } from "./connectors";
+export { installConnector, myConnectors, renameConnection, saveAppKey, storeConnector, storeConnectors } from "./connector-installs";
+export type { ConnectorInstall, ConnectorInstallInput, KeyResult, RenameResult, StoreConnector } from "./connector-installs";
 export { appLogos, listingLogoFile } from "./app-logos";
 export { installOwnVersion, myBundles, skillPlugins, unzipBundle, uploadBundle, versionManifest, ZIP_LIMIT } from "./app-bundles";
 export type { AppSkills, DevBundle, SkillPlugin, UnzipResult, UploadResult, VersionInstall } from "./app-bundles";

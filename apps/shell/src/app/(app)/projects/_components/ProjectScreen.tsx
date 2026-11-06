@@ -125,7 +125,7 @@ export function ProjectScreen({ params }: { readonly params: Promise<{ id: strin
                     );
                 }}
                 system={system}
-                onMissing={<EmptyState className="h-full" title="프로젝트가 없어요" description="지워졌거나 볼 수 없는 프로젝트예요." action={<Button render={<Link href={paths.projects()} />}>프로젝트 목록 보기</Button>} />}
+                onMissing={<EmptyState className="h-full" title="프로젝트가 없어요" description="지워졌거나 볼 수 없는 프로젝트예요." action={<Button nativeButton={false} render={<Link href={paths.projects()} />}>프로젝트 목록 보기</Button>} />}
             />
             <ChannelConnectionsDialog channel={`project:${id}`} open={connections} onOpenChange={openConnections} />
             <ProjectSettingsDialog projectId={id} open={settings} onOpenChange={setSettings} />

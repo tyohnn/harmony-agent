@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { createSdkMcpServer, HOOK_EVENTS } from "@anthropic-ai/claude-agent-sdk";
 
-import { OBSERVED, REPLACING, SETTING_SOURCES, skillOptions, toolOptions } from "./real";
+import { modelText, OBSERVED, REPLACING, SETTING_SOURCES, skillOptions, toolOptions } from "./real";
 
 describe("듣는 훅", () =>
 {
@@ -76,5 +76,15 @@ describe("차례에 넘기는 스킬 필터", () =>
     {
         expect(skillOptions({ definition })).toEqual({});
         expect(skillOptions({})).toEqual({});
+    });
+});
+
+describe("모델 입력의 글", () =>
+{
+    it("채널의 브리핑 · 앱의 연결 목록 · 사람의 말 차례로 붙이고, 없는 것은 건너뛴다", () =>
+    {
+        expect(modelText("말", "브리핑", "<app-connections>…</app-connections>")).toBe("브리핑\n\n<app-connections>…</app-connections>\n\n말");
+        expect(modelText("말", undefined, "목록")).toBe("목록\n\n말");
+        expect(modelText("말", undefined, undefined)).toBe("말");
     });
 });

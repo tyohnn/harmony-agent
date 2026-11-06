@@ -7,7 +7,8 @@ import { decodeManifest, type AppManifest } from "./manifest";
  * ⚠ 매니페스트는 출처에서 지어 낸 것을 그대로 둔다. 커널은 매니페스트만 읽어 지금의 길(동의 · 금고 · 세션)로 돈다.
  */
 export type InstallationSource =
-    | { readonly kind: "connector"; readonly connectorId: string; readonly values?: Readonly<Record<string, string>> }
+    /** `label` 은 같은 커넥터를 여러 계정으로 설치했을 때 사람이 붙인 연결 이름이다(`connection.ts`) */
+    | { readonly kind: "connector"; readonly connectorId: string; readonly values?: Readonly<Record<string, string>>; readonly label?: string }
     | { readonly kind: "listing"; readonly listingId: string; readonly versionId: string }
     /** 개발자가 제 조직에 판 하나를 설치해 써 보는 것(게시 전). 스토어의 목록과 따로 센다 */
     | { readonly kind: "version"; readonly bundleId: string; readonly versionId: string };

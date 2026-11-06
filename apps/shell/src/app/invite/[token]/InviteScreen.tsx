@@ -110,7 +110,7 @@ function Pending({ token, preview }: { readonly token: string; readonly preview:
 
     if (!preview.canSignUp)
     {
-        return <Button className="mt-6 w-fit" render={<Link href={back} />}>로그인하고 참여하기</Button>;
+        return <Button className="mt-6 w-fit" nativeButton={false} render={<Link href={back} />}>로그인하고 참여하기</Button>;
     }
 
     return (

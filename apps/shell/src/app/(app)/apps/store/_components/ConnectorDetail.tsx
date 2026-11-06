@@ -25,6 +25,8 @@ import { ExternalLink } from "@os-playground/ui/icons";
  * ⚠ 주소 틀이 있으면(수파베이스의 프로젝트 ref 등) 설치할 때 그 칸을 채운다. 채운 값은 서버 주소에 한 마디로만 들어간다.
  * ⚠ 서버가 사건을 알리면 「배포 깨우기」를 청한다. 동의 화면은 설치한 앱의 것과 같다(`AppConsent`).
  * ⚠ 도구 목록은 마지막 스캔에서 읽는다. 로그인해야 도구를 주는 서버는 연결한 뒤 개발자 화면에서 다시 스캔하면 선다.
+ * ⚠ 설치한 뒤에는 「다른 계정 연결하기」로 같은 커넥터의 연결을 더한다(2026-11-06). 사람은 연결 이름만 적고 앱 번호는 커널이 짓는다.
+ *    연결이 여럿이면 연결마다 이름과 연결 단추가 서고, 이름은 「이름 바꾸기」로 고친다(앱 번호는 그대로다).
  */
 const Installed = Schema.Struct({ appId: Schema.String });
 
@@ -34,25 +36,26 @@ function ToolList({ row }: { readonly row: StoreConnectorRow })
 
     if (scan === undefined || !scan.listed)
     {
-        return <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">{scan?.auth === "oauth" ? "로그인한 뒤에 도구를 볼 수 있어요." : "아직 도구 목록을 읽지 않았어요."}</p>;
+        return <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">{scan?.auth === "oauth" ? "로그인한 뒤에 도구를 볼 수 있어요." : "아직 볼 수 있는 도구가 없어요."}</p>;
     }
 
     return (
-        <ul aria-label="도구" className="flex flex-col gap-1">
+        <ul className="flex flex-col gap-1">
             {scan.tools.map((tool) => (
                 <li key={tool.name} className="flex items-center gap-2 text-[length:var(--ui-text-sm)]">
                     <span className="font-medium">{tool.title ?? tool.name}</span>
-                    <code className="text-muted-foreground">{tool.name}</code>
                     {tool.annotations?.readOnlyHint === true ? <Badge variant="outline">읽기</Badge> : <Badge variant="outline">쓰기</Badge>}
-                    {tool.widget ? <Badge variant="secondary">화면</Badge> : null}
+                    {tool.widget ? <Badge variant="secondary">화면 있음</Badge> : null}
                 </li>
             ))}
         </ul>
     );
 }
 
-function Installer({ row, onInstalled }: { readonly row: StoreConnectorRow; readonly onInstalled: () => void })
+/** 설치하기와 연결 더하기가 함께 쓰는 폼. `another` 면 연결 이름을 받아 같은 커넥터의 연결을 하나 더 세운다 */
+function Installer({ row, another = false, onInstalled, onClose }: { readonly row: StoreConnectorRow; readonly another?: boolean; readonly onInstalled: () => void; readonly onClose?: () => void })
 {
+    const [label, setLabel] = useState("");
     const requested: ReadonlyArray<AppPermission> = row.scan?.events === true ? ["agent.wake"] : [];
     const [values, setValues] = useState<Readonly<Record<string, string>>>({});
     const [chosen, setChosen] = useState<ReadonlySet<AppPermission>>(new Set(requested));
@@ -63,7 +66,7 @@ function Installer({ row, onInstalled }: { readonly row: StoreConnectorRow; read
     {
         setSaving(true);
         setError(null);
-        void send(Installed, paths.storeConnectorApi(row.connector.slug), json("POST", { values, granted: [...chosen] })).then((sent) =>
+        void send(Installed, paths.storeConnectorApi(row.connector.slug), json("POST", { values, granted: [...chosen], ...(another ? { label } : {}) })).then((sent) =>
         {
             setSaving(false);
 
@@ -79,7 +82,15 @@ function Installer({ row, onInstalled }: { readonly row: StoreConnectorRow; read
     };
 
     return (
-        <section aria-label="설치" className="flex flex-col gap-4">
+        <section aria-label={another ? "다른 계정 연결하기" : "설치"} className="flex flex-col gap-4">
+            {another
+                ? (
+                    <Field>
+                        <FieldLabel htmlFor="connection-label">연결 이름</FieldLabel>
+                        <Input id="connection-label" placeholder="예: 개인 계정" value={label} onChange={(event) => setLabel(event.target.value)} />
+                    </Field>
+                )
+                : null}
             {(row.connector.variables ?? []).map((variable) => (
                 <Field key={variable.name}>
                     <FieldLabel htmlFor={`variable-${variable.name}`}>{variable.label}{variable.required ? "" : " (선택)"}</FieldLabel>
@@ -91,7 +102,86 @@ function Installer({ row, onInstalled }: { readonly row: StoreConnectorRow; read
                 ? null
                 : <AppConsent items={consentItems({ permissions: requested }, undefined, "install")} chosen={chosen} disabled={saving} onToggle={(permission, on) => setChosen((current) => toggled(current, permission, on))} />}
             {error === null ? null : <p role="alert" className="text-[length:var(--ui-text-sm)] text-destructive">{error}</p>}
-            <div><Button disabled={saving} onClick={install}>조직에 설치</Button></div>
+            <div className="flex gap-2">
+                <Button disabled={saving || (another && label.trim() === "")} onClick={install}>{another ? "연결하기" : "조직에 설치하기"}</Button>
+                {onClose === undefined ? null : <Button variant="ghost" disabled={saving} onClick={onClose}>닫기</Button>}
+            </div>
+        </section>
+    );
+}
+
+/** 연결 하나의 이름. 「이름 바꾸기」를 누르면 그 자리에서 고친다. 앱 번호는 그대로다 */
+function ConnectionName({ appId, name, onRenamed }: { readonly appId: string; readonly name: string; readonly onRenamed: () => void })
+{
+    const [draft, setDraft] = useState<string | null>(null);
+    const [saving, setSaving] = useState(false);
+    const [error, setError] = useState<string | null>(null);
+
+    const save = (): void =>
+    {
+        setSaving(true);
+        setError(null);
+        void send(Schema.Null, paths.appApi(appId), json("PATCH", { label: draft ?? "" })).then((sent) =>
+        {
+            setSaving(false);
+
+            if (!sent.ok)
+            {
+                setError(sent.error);
+
+                return;
+            }
+
+            setDraft(null);
+            onRenamed();
+        });
+    };
+
+    if (draft === null)
+    {
+        return (
+            <div className="flex items-center gap-2">
+                <h3 className="font-medium">{name}</h3>
+                <Button variant="ghost" size="sm" onClick={() => setDraft(name)}>이름 바꾸기</Button>
+            </div>
+        );
+    }
+
+    return (
+        <div className="flex flex-col gap-2">
+            <div className="flex items-center gap-2">
+                <Input aria-label={`${name} 연결 이름`} value={draft} onChange={(event) => setDraft(event.target.value)} className="max-w-xs" autoFocus />
+                <Button size="sm" disabled={saving || draft.trim() === ""} onClick={save}>저장하기</Button>
+                <Button size="sm" variant="ghost" disabled={saving} onClick={() => setDraft(null)}>닫기</Button>
+            </div>
+            {error === null ? null : <p role="alert" className="text-[length:var(--ui-text-sm)] text-destructive">{error}</p>}
+        </div>
+    );
+}
+
+function Connections({ row, onChanged }: { readonly row: StoreConnectorRow; readonly onChanged: () => void })
+{
+    const [adding, setAdding] = useState(false);
+    const { connector, connections } = row;
+    const many = connections.length > 1;
+
+    return (
+        <section aria-label="연결" className="flex flex-col gap-3">
+            {connections.map(({ appId, label }) =>
+            {
+                const name = label ?? connector.name;
+
+                return (
+                    <div key={appId} className="flex flex-col gap-2">
+                        {many ? <ConnectionName appId={appId} name={name} onRenamed={onChanged} /> : null}
+                        <AppConnection appId={appId} appName={name} />
+                    </div>
+                );
+            })}
+            {adding
+                ? <Installer row={row} another onInstalled={() => { setAdding(false); onChanged(); }} onClose={() => setAdding(false)} />
+                : <div><Button variant="outline" onClick={() => setAdding(true)}>다른 계정 연결하기</Button></div>}
+            <Link href={paths.apps()} className="text-[length:var(--ui-text-sm)] underline-offset-4 hover:underline">설치한 앱에서 보기</Link>
         </section>
     );
 }
@@ -132,26 +222,18 @@ export function ConnectorDetail({ params }: { readonly params: Promise<{ slug: s
             </div>
             {connector.description === undefined ? null : <p>{connector.description}</p>}
             <Card className="gap-3 px-4 py-4">
-                <span className="text-[length:var(--ui-text-sm)] text-muted-foreground">서버 주소</span>
+                <span className="text-[length:var(--ui-text-sm)] text-muted-foreground">연결 주소</span>
                 <code className="break-all text-[length:var(--ui-text-sm)]">{connector.url}</code>
                 {connector.docsUrl === undefined
                     ? null
                     : <a href={connector.docsUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[length:var(--ui-text-sm)] underline-offset-4 hover:underline">서비스 문서<ExternalLink className="size-3.5" aria-hidden /></a>}
             </Card>
-            {row.installed
-                ? (
-                    <section aria-label="연결" className="flex flex-col gap-3">
-                        <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">이 조직에 설치했어요. 연결하면 에이전트가 이 서비스를 써요.</p>
-                        <AppConnection appId={connector.slug} appName={connector.name} />
-                        <Link href={paths.apps()} className="text-[length:var(--ui-text-sm)] underline-offset-4 hover:underline">설치한 앱에서 보기</Link>
-                    </section>
-                )
-                : <Installer row={row} onInstalled={load} />}
-            <section aria-label="도구 목록" className="flex flex-col gap-2">
-                <h2 className="font-medium">도구</h2>
+            {row.installed ? <Connections row={row} onChanged={load} /> : <Installer row={row} onInstalled={load} />}
+            <section aria-labelledby="connector-tools" className="flex flex-col gap-2">
+                <h2 id="connector-tools" className="font-medium">도구</h2>
                 <ToolList row={row} />
                 {row.mine && (row.scan?.issues.length ?? 0) > 0
-                    ? <ul aria-label="스캔이 든 것" className="flex flex-col gap-1 text-[length:var(--ui-text-sm)] text-muted-foreground">{row.scan?.issues.map((issue, index) => <li key={index}>{issueText(issue)}</li>)}</ul>
+                    ? <ul aria-label="확인할 것" className="flex flex-col gap-1 text-[length:var(--ui-text-sm)] text-muted-foreground">{row.scan?.issues.map((issue, index) => <li key={index}>{issueText(issue)}</li>)}</ul>
                     : null}
             </section>
         </ScreenFrame>

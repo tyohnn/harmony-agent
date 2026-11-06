@@ -28,7 +28,7 @@ export function DeploymentsTab({ detail, onChange }: { readonly detail: AgentDet
         <div className="flex flex-col gap-4 py-6">
             <div className="flex items-center gap-3">
                 <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">배포마다 자기 홈 폴더와 메모리를 가져요. 같은 에이전트를 둘 배포하면 기억이 따로 쌓여요.</p>
-                <Button className="ml-auto" render={<Link href={paths.deploy(detail.agent.id)} />}><Plus data-icon="inline-start" aria-hidden />배포 만들기</Button>
+                <Button className="ml-auto" nativeButton={false} render={<Link href={paths.deploy(detail.agent.id)} />}><Plus data-icon="inline-start" aria-hidden />배포 만들기</Button>
             </div>
             {error === null ? null : <p role="alert" className="text-destructive">{error}</p>}
             {detail.instances.length === 0

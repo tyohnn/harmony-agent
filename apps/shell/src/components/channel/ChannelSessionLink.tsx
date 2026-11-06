@@ -22,7 +22,7 @@ export function ChannelSessionLink({ kind, sessionId }: { readonly kind: Channel
     }
 
     return (
-        <Button variant="ghost" size="sm" aria-label={`${coordinatorRole(kind)} 세션 열기`} render={<Link href={paths.session(sessionId)} />}>
+        <Button variant="ghost" size="sm" aria-label={`${coordinatorRole(kind)} 세션 열기`} nativeButton={false} render={<Link href={paths.session(sessionId)} />}>
             <Bot data-icon="inline-start" aria-hidden />
             {coordinatorRole(kind)}
         </Button>

@@ -25,7 +25,7 @@
 | `/teams/templates/[id]/inject` | 넣기 마법사(조직 · 채울 칸 · 승인자 · 계획 보기). 넣으면 새 팀의 채널로 가고, 넣은 팀원의 소개가 그 배포의 메시지로 서 있다 |
 | `/apps` | 설치한 앱과 매니페스트로 설치하기(청한 권한마다 켜고 끄는 동의를 지난다) · 권한 고치기와 최근에 한 일 · 지우기. 카드의 연결은 조직 전체 연결이고 소유자만 맺는다. 카탈로그 커넥터 · 스토어 앱은 그 로고, 나머지는 이름의 첫 글자로 선다 |
 | `/apps/connections` | 내 연결. 지켜지는 앱마다 내 이름의 연결을 맺고 끊는다. 나와 에이전트의 대화에서만 쓰인다. 조직 소유자에게는 에이전트를 받는 앱의 줄 아래 「에이전트」가 서서 배포마다 등록하기 · 권한 확인 · 등록 거두기와 「앱에서 권한 정하기」 · 「등록 권한 주기」를 둔다(2026-11-06). 대화 안의 앱 화면은 연결하지 않고 이리로(팀 채널이면 팀 설정의 「연결」 탭, 프로젝트 채널이면 그 채널의 「연결」 창으로) 보낸다 |
-| `/apps/store` · `/apps/store/connectors/[slug]` · `/apps/store/[slug]` | 스토어(7c): 탭 둘(커넥터 · 앱, `?tab=`). 커넥터 상세는 주소 틀 칸 · 동의 · 설치 뒤 로그인이나 API 키로 연결, 앱 상세는 해 볼 말 · 스킬 · 동의 · 「개발자에게 대화 보여 주기」(기본 꺼짐, 7d-3) · 설치와 업데이트 · 「앱 열기」(`?then=open` 이면 설치한 뒤 열기로 간다) |
+| `/apps/store` · `/apps/store/connectors/[slug]` · `/apps/store/[slug]` | 스토어(7c): 탭 둘(커넥터 · 앱, `?tab=`). 커넥터 상세는 주소 틀 칸 · 동의 · 설치 뒤 로그인이나 API 키로 연결 · 「다른 계정 연결하기」(연결 이름을 받아 연결을 더하고, 연결이 여럿이면 연결마다 이름 · 「이름 바꾸기」 · 연결 단추가 선다), 앱 상세는 해 볼 말 · 스킬 · 동의 · 「개발자에게 대화 보여 주기」(기본 꺼짐, 7d-3) · 설치와 업데이트 · 「앱 열기」(`?then=open` 이면 설치한 뒤 열기로 간다) |
 | (개발자 콘솔) | 앱을 올리고 내고 심사하는 화면과 창구는 콘솔(`apps/console`)로 옮겼다(7d). 사이드바의 「개발자 콘솔」이 `NEXT_PUBLIC_CONSOLE_URL`(기본 3830)로 간다 |
 | `/apps/open/[id]` | 딥링크 「앱 열기」(ChatGPT 의 `?open_in_app`). 설치했으면 첫 말(`?prompt=`)을 채운 새 세션 열기 화면, 아니면 스토어 상세로 보낸다. 주소만으로 세션을 열지 않는다 |
 | `/inbox` | 조직의 받은편지함(앱의 알림 · 코디네이터의 보고). 보고에는 그 세션이 선 채널 · 스레드로 가는 「스레드 보기」 · 「채널 보기」가 붙는다. 사이드바에는 아직 자리가 없다 |
@@ -69,7 +69,7 @@
 | `GET` · `POST /api/environments` · `GET` · `PATCH` · `DELETE /api/environments/[id]` · `POST …/archive` | 환경의 목록(기본 환경이 없으면 이때 선다)과 만들기, 하나(가리키는 배포와 함께) · 고치기 · 지우기, 보관. 검사에 걸리면 400 과 `issues`, 보관한 환경 고치기 · 쓰는 환경과 기본 환경 지우기 · 기본 환경 보관은 409 |
 | `GET /api/deployments/[id]/app-events` · `PUT` · `DELETE …/app-events/[appId]` | 설치한 앱마다 보내는 이벤트와 이 배포의 구독(비밀은 싣지 않는다), 고른 이벤트로 구독하기 · 바꾸기, 끊기 |
 | `/api/instances` · `/api/instances/[id]/memory` | 배포 목록(새 세션의 「누구에게」), 배포의 메모리와 판(그 배포의 에이전트 공간과 부른 사람과의 DM 공간 `memory/`, 2026-11-06) |
-| `GET` · `POST /api/apps` · `GET` · `DELETE /api/apps/[id]` | 설치한 앱의 목록(지금 가진 권한 `granted` · 로고 `logo` 와 함께)과 설치(매니페스트, 동의를 지나면 `{ manifest, granted }`), 앱 하나와 지우기(그 앱의 이벤트 구독을 먼저 끊고 동의도 지운다) |
+| `GET` · `POST /api/apps` · `GET` · `PATCH` · `DELETE /api/apps/[id]` | 설치한 앱의 목록(지금 가진 권한 `granted` · 로고 `logo` 와 함께)과 설치(매니페스트, 동의를 지나면 `{ manifest, granted }`), 앱 하나 · 커넥터로 세운 연결의 이름 고치기(`{ label }`, 앱 번호는 그대로, 커넥터의 앱이 아니면 404) · 지우기(그 앱의 이벤트 구독을 먼저 끊고 동의도 지운다) |
 | `GET` · `PUT /api/apps/[id]/grants` · `GET /api/apps/[id]/calls` | 동의 화면의 줄과 동의 고치기(거둔 권한은 그 자리에서 막힌다), 앱이 한 일(최근 100줄, 내용 없이 자리만) |
 | `/api/apps/[id]/sessions/[sessionId]/memory` · `drive` · `notify` · `schedule` | 앱 API(9단계). 읽기 API 와 같은 열쇠로 부르고, 동의하지 않은 권한은 403 과 해요체 글 · `permission` 이다. 판정은 커널의 `app-api.ts` |
 | `GET /api/inbox` · `PATCH /api/inbox/[id]` | 받은편지함(`?unread=1`), 알림 하나를 읽음으로 적기 |
@@ -82,7 +82,7 @@
 | `POST /api/sessions/[id]/widgets/[toolUseId]/files` | 화면이 올린 파일(`uploadFile`). 세션의 `.attachments/` 에 두고 서버가 지은 번호를 돌려준다 |
 | `GET /api/sessions/[id]/attachments` · `POST …/attachments/[fileId]/url` | 세션의 파일(말에 붙인 것과 화면이 올린 것), 그 파일 하나의 서명한 5분짜리 내려받기 주소 |
 | `GET /api/files/[fileId]` | 서명한 내려받기 주소. 403(서명) · 410(때가 지남) · 404 |
-| `GET /api/store/connectors` · `GET` · `POST /api/store/connectors/[slug]` | 스토어의 커넥터 탭(운영 카탈로그와 내 커넥터, 처음 부를 때 카탈로그가 선다), 커넥터 하나와 스킬 없는 앱으로 설치(`values` 는 주소 틀의 변수). 남의 개발자 커넥터는 404 |
+| `GET /api/store/connectors` · `GET` · `POST /api/store/connectors/[slug]` | 스토어의 커넥터 탭(운영 카탈로그와 내 커넥터, 처음 부를 때 카탈로그가 선다), 커넥터 하나(이 조직의 연결들 `connections`)와 스킬 없는 앱으로 설치(`values` 는 주소 틀의 변수, `label` 을 주면 같은 커넥터의 연결을 하나 더 세우고 앱 번호는 커널이 지어 `appId` 로 돌려준다, 같은 이름이면 409). 남의 개발자 커넥터는 404 |
 | `GET /api/store/apps` · `GET` · `POST /api/store/apps/[slug]` · `GET …/logo` | 스토어의 앱 탭(설치 수 · 설치했는지 · 새 판 · 로고의 자리), 앱 하나와 설치 · 업데이트(`granted`). 같은 번호의 다른 앱이 있으면 409. 로고는 지금 판의 그림을 샌드박스 CSP · `nosniff` 로 낸다(`?v=` 는 판 번호) |
 | `PUT /api/apps/[id]/key` | 설치한 앱에 API 키 넣기. 금고에 `token` 으로 봉인하고 답에 싣지 않는다 |
 | `GET /api/apps/[id]/open` | 딥링크 「앱 열기」가 갈 곳(설치함 · 스토어 · 없음). 세션은 열지 않는다 |

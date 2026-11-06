@@ -68,6 +68,7 @@ export const StoreConnectorRow = Schema.Struct({
     connector: ConnectorView,
     scan: Schema.optionalKey(ScanView),
     installed: Schema.Boolean,
+    connections: Schema.Array(Schema.Struct({ appId: Schema.String, label: Schema.optionalKey(Schema.String) })),
     mine: Schema.Boolean,
     methods: Schema.Array(Schema.Literals(["oauth", "api_key"])),
 });
@@ -80,7 +81,7 @@ export const issueText = (issue: typeof ScanIssue.Type): string =>
     switch (issue.kind)
     {
         case "unreachable":
-            return "서버에 닿지 않아요.";
+            return "연결 주소에 닿지 않아요.";
         case "auth-unreadable":
             return "로그인 정보를 읽지 못했어요.";
         case "missing-title":

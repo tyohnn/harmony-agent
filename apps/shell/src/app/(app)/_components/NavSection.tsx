@@ -11,13 +11,14 @@ import { ChevronDown } from "@os-playground/ui/icons";
  *
  * ⚠ 묶음의 목록은 그 이름으로 읽히는 목록이다(`aria-label`). 이름 옆의 단추(`action`, 채널의 「+」)는 접는 단추 밖에 둔다.
  *    단추 안에 단추를 넣으면 브라우저가 바깥 단추를 닫아 버린다.
+ * ⚠ 접는 자리는 `div`(`SidebarGroupLabel`)라 `nativeButton={false}` 를 준다. 빼면 Base UI 가 단추가 아니라고 콘솔에 오류를 낸다.
  */
 export function NavSection({ label, action, children }: { readonly label: string; readonly action?: ReactNode; readonly children: ReactNode })
 {
     return (
         <Collapsible defaultOpen className="mt-3">
             <div className="flex items-center">
-                <CollapsibleTrigger render={<SidebarGroupLabel className="min-w-0 flex-1 cursor-pointer gap-1" />}>
+                <CollapsibleTrigger nativeButton={false} render={<SidebarGroupLabel className="min-w-0 flex-1 cursor-pointer gap-1" />}>
                     {label}
                     <ChevronDown className="size-3" aria-hidden />
                 </CollapsibleTrigger>

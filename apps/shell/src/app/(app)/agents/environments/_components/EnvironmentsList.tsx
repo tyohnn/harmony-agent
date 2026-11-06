@@ -47,7 +47,7 @@ export function EnvironmentsList()
                 <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-6 py-8">
                     <div className="flex items-center gap-3">
                         <h1 className="text-[length:var(--ui-text-xl)] font-semibold">환경</h1>
-                        <Button className="ml-auto" render={<Link href={paths.newEnvironment()} />}><Plus data-icon="inline-start" aria-hidden />환경 만들기</Button>
+                        <Button className="ml-auto" nativeButton={false} render={<Link href={paths.newEnvironment()} />}><Plus data-icon="inline-start" aria-hidden />환경 만들기</Button>
                     </div>
                     {environments === undefined ? <p role="alert" className="text-destructive">환경을 읽지 못했어요. 다시 열어 주세요.</p> : null}
                     {environments === null || environments === undefined

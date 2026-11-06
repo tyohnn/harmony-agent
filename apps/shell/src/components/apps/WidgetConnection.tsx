@@ -87,7 +87,7 @@ export function WidgetConnection({ appId, sessionId }: { readonly appId: string;
         <span data-slot="app-connection" className="flex flex-wrap items-center gap-2">
             <Badge variant={copy.tone}>{copy.badge}</Badge>
             {copy.note === undefined ? null : <span className="text-[length:var(--ui-text-xs)] text-muted-foreground">{copy.note}</span>}
-            {place === undefined ? null : <Button variant="outline" size="sm" render={<Link href={place.href} />}>{place.label}</Button>}
+            {place === undefined ? null : <Button variant="outline" size="sm" nativeButton={false} render={<Link href={place.href} />}>{place.label}</Button>}
         </span>
     );
 }

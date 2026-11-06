@@ -101,7 +101,7 @@ export function DeploymentCard({ deployment, onChange, onError }: { readonly dep
                     <Button variant="ghost" size="sm" aria-pressed={panel === "webhook"} onClick={() => toggle("webhook")}><Webhook data-icon="inline-start" aria-hidden />웹훅</Button>
                     <Button variant="ghost" size="sm" aria-pressed={panel === "events"} onClick={() => toggle("events")}><Zap data-icon="inline-start" aria-hidden />앱 이벤트</Button>
                     <Button variant="ghost" size="sm" aria-pressed={panel === "runs"} onClick={() => toggle("runs")}><History data-icon="inline-start" aria-hidden />실행 기록</Button>
-                    <Button variant="ghost" size="sm" render={<Link href={paths.sessionsAs(deployment.id)} />}>새 세션</Button>
+                    <Button variant="ghost" size="sm" nativeButton={false} render={<Link href={paths.sessionsAs(deployment.id)} />}>새 세션</Button>
                     {archived ? null : <Button variant="outline" size="sm" onClick={() => change(paused ? "unpause" : "pause")}>{paused ? "다시 시작" : "일시 중지"}</Button>}
                     <Button
                         size="sm"

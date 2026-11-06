@@ -103,8 +103,8 @@ function VersionRow({ version, published, onChanged }: { readonly version: Versi
             <span className="ml-auto flex gap-1">
                 <Button variant="ghost" size="sm" onClick={tryOut}>써 보기</Button>
                 {version.submission === undefined
-                    ? <Button variant="outline" size="sm" render={<Link href={paths.submitVersion(version.id)} />}>내기</Button>
-                    : <Button variant="outline" size="sm" render={<Link href={paths.submission(version.submission.id)} />}>제출 보기</Button>}
+                    ? <Button variant="outline" size="sm" nativeButton={false} render={<Link href={paths.submitVersion(version.id)} />}>내기</Button>
+                    : <Button variant="outline" size="sm" nativeButton={false} render={<Link href={paths.submission(version.submission.id)} />}>제출 보기</Button>}
             </span>
             {note === null ? null : <span role="status" className="w-full text-[length:var(--ui-text-xs)] text-muted-foreground">{note}</span>}
         </li>
