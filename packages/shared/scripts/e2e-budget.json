@@ -1,0 +1,109 @@
+{
+    "apps/console/e2e/developer.spec.ts": {
+        "tests": 4
+    },
+    "apps/shell/e2e/agents.spec.ts": {
+        "tests": 3
+    },
+    "apps/shell/e2e/app-events.spec.ts": {
+        "tests": 1
+    },
+    "apps/shell/e2e/app-oauth.spec.ts": {
+        "tests": 4
+    },
+    "apps/shell/e2e/app-permissions.spec.ts": {
+        "tests": 1
+    },
+    "apps/shell/e2e/apps.spec.ts": {
+        "tests": 1
+    },
+    "apps/shell/e2e/attachments.spec.ts": {
+        "tests": 2,
+        "why": "main 이 이 장부 뒤에 더한 스킬 폴더 장면. 브라우저의 폴더 고르기와 버전마다의 파일 나무는 아래층이 보지 못한다. 묶음을 읽는 규칙은 커널의 스킬 테스트가 잰다"
+    },
+    "apps/shell/e2e/channel-access.spec.ts": {
+        "tests": 1
+    },
+    "apps/shell/e2e/channel-plan.spec.ts": {
+        "tests": 1
+    },
+    "apps/shell/e2e/channel-purpose.spec.ts": {
+        "tests": 1
+    },
+    "apps/shell/e2e/channel-relay.spec.ts": {
+        "tests": 1
+    },
+    "apps/shell/e2e/channel-session.spec.ts": {
+        "tests": 1
+    },
+    "apps/shell/e2e/chatgpt-extensions.spec.ts": {
+        "tests": 4
+    },
+    "apps/shell/e2e/composer.spec.ts": {
+        "tests": 5
+    },
+    "apps/shell/e2e/coordinator-archive.spec.ts": {
+        "tests": 1
+    },
+    "apps/shell/e2e/cron.spec.ts": {
+        "tests": 1
+    },
+    "apps/shell/e2e/drive-links.spec.ts": {
+        "tests": 6
+    },
+    "apps/shell/e2e/drive-share.spec.ts": {
+        "tests": 1
+    },
+    "apps/shell/e2e/drive-spaces.spec.ts": {
+        "tests": 1
+    },
+    "apps/shell/e2e/drive.spec.ts": {
+        "tests": 4
+    },
+    "apps/shell/e2e/environments.spec.ts": {
+        "tests": 4
+    },
+    "apps/shell/e2e/memory-tab.spec.ts": {
+        "tests": 1
+    },
+    "apps/shell/e2e/org-membership.spec.ts": {
+        "tests": 1
+    },
+    "apps/shell/e2e/orgs.spec.ts": {
+        "tests": 4
+    },
+    "apps/shell/e2e/panels.spec.ts": {
+        "tests": 5
+    },
+    "apps/shell/e2e/projects.spec.ts": {
+        "tests": 2
+    },
+    "apps/shell/e2e/recorded.spec.ts": {
+        "tests": 7
+    },
+    "apps/shell/e2e/session.spec.ts": {
+        "tests": 5
+    },
+    "apps/shell/e2e/smoke.spec.ts": {
+        "tests": 6
+    },
+    "apps/shell/e2e/store.spec.ts": {
+        "tests": 3
+    },
+    "apps/shell/e2e/teams.spec.ts": {
+        "tests": 2,
+        "why": "main 이 이 장부 뒤에 더한 「전체」 팀 장면(5f0aa01). 사이드바에 서고 사람에게 「팀에서 빼기」가 없는 화면은 아래층이 보지 못한다. 빼기를 거절하는 규칙은 커널의 teams 테스트가 잰다"
+    },
+    "apps/shell/e2e/templates.spec.ts": {
+        "tests": 1
+    },
+    "apps/shell/e2e/wake.spec.ts": {
+        "tests": 1
+    },
+    "apps/shell/e2e/widening.spec.ts": {
+        "tests": 1
+    },
+    "apps/shell/e2e/widgets.spec.ts": {
+        "tests": 4
+    }
+}

@@ -8,7 +8,7 @@ import type { SpaceScope } from "@os-playground/agents";
 import { EmptyState } from "@os-playground/blocks/empty-state";
 
 import { DriveBrowser } from "@/components/drive/DriveBrowser";
-import { ScreenFrame } from "@/components/screen/ScreenFrame";
+import { FillScreenFrame } from "@/components/screen/ScreenFrame";
 import { fetchMe } from "@/lib/meApi";
 import { paths } from "@/lib/paths";
 import { read } from "@/lib/request";
@@ -103,7 +103,7 @@ export function DriveScreen({ params, kind }: { readonly params?: Promise<{ id: 
     const readOnly = kind === "agent" && known?.owner === false;
 
     return (
-        <ScreenFrame title={name} fill>
+        <FillScreenFrame title={name}>
             {space === undefined
                 ? viewer === "failed" ? <EmptyState className="m-auto" title="이 공간을 찾지 못했어요" description="잠시 뒤 다시 열어 주세요." /> : null
                 : (
@@ -113,6 +113,6 @@ export function DriveScreen({ params, kind }: { readonly params?: Promise<{ id: 
                         {...(readOnly ? { readOnly: "조직 소유자만 파일을 올리고 만들 수 있어요." } : {})}
                     />
                 )}
-        </ScreenFrame>
+        </FillScreenFrame>
     );
 }

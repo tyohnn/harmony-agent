@@ -15,6 +15,7 @@ import { listInstances, type InstanceChoice } from "@/lib/agentsApi";
 import { paths } from "@/lib/paths";
 import type { Sent } from "@/lib/request";
 import { actorKey, addMember, removeMember, setLead, type TeamDetail } from "@/lib/teamsApi";
+import { ErrorText } from "@/components/screen/ErrorText";
 
 /**
  * 팀 › 팀원 탭. 사람과 배포가 한 목록에 들어온 차례로 선다.
@@ -54,7 +55,7 @@ export function MembersTab({ detail, onChanged }: { readonly detail: TeamDetail;
 
     const add = (
         <DropdownMenu>
-            <DropdownMenuTrigger render={<Button variant="outline" />}><UserPlus data-icon="inline-start" aria-hidden />팀원 더하기</DropdownMenuTrigger>
+            <DropdownMenuTrigger render={<Button variant="outline" />}><UserPlus data-icon="inline-start" aria-hidden />팀원 추가</DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="min-w-56">
                 {joined.has(actorKey(me))
                     ? null
@@ -89,7 +90,7 @@ export function MembersTab({ detail, onChanged }: { readonly detail: TeamDetail;
                 </p>
                 <div className="ml-auto shrink-0">{add}</div>
             </div>
-            {error === null ? null : <p role="alert" className="text-destructive">{error}</p>}
+            {error === null ? null : <ErrorText>{error}</ErrorText>}
             {detail.members.length === 0
                 ? <EmptyState title="아직 팀원이 없어요" description="배포를 팀원으로 더하고 그 가운데 하나를 팀 코디네이터로 정해 보세요." />
                 : (

@@ -32,7 +32,7 @@ test.describe("환경", () =>
         await expect(page.getByRole("list", { name: "허용 호스트" })).toHaveText("api.example.com");
 
         await page.goto("/agents/new");
-        await page.getByRole("button", { name: "빈 에이전트에서 시작하세요" }).click();
+        await page.getByRole("button", { name: "빈 에이전트로 시작" }).click();
         await expect(page).toHaveURL(/\/agents\/[0-9a-f-]{36}$/);
 
         const agentPath = new URL(page.url()).pathname;

@@ -25,6 +25,7 @@ import { publicUrl } from "./grants";
 import { newHookSecret } from "./hooks";
 import { anyResult, withAppClient } from "./mcp-client";
 import { withDeploymentCredentials } from "./session-spec";
+import { loggedAs } from "./failure";
 
 /**
  * 설치한 앱의 MCP Events 를 구독하고 끊는다(8b). 사건을 받는 쪽은 `app-event-inbox.ts` 다.
@@ -262,7 +263,7 @@ const tellUnsubscribe = async (subscription: AppSubscription, config: KernelConf
         const results = await Promise.allSettled(subscription.eventNames.map(async (name) => events.request("events/unsubscribe", unsubscribeParams(name, url))));
 
         return results.every((result) => result.status === "fulfilled");
-    }).catch(() => false);
+    }).catch(loggedAs(`앱 이벤트 구독을 풀지 못했어요(${subscription.id})`, false));
 };
 
 /**

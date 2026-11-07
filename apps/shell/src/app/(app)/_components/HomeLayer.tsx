@@ -29,7 +29,7 @@ const BADGES = 2;
 /** 사이드바 줄 앞의 둥근 네모 얼굴. 팀과 배포는 이름의 첫 글자다 */
 function Initial({ name }: { readonly name: string })
 {
-    return <span aria-hidden className="flex size-4 shrink-0 items-center justify-center rounded-[4px] bg-sidebar-accent text-[10px] font-semibold text-sidebar-foreground">{name.slice(0, 1)}</span>;
+    return <span aria-hidden className="flex size-4 shrink-0 items-center justify-center rounded-sm bg-sidebar-accent text-[length:var(--ui-text-xs)] font-semibold text-sidebar-foreground">{name.slice(0, 1)}</span>;
 }
 
 function Waiting()
@@ -107,9 +107,9 @@ export function HomeLayer({ pathname, current, activeSession, sections, onSearch
                                 <span className="min-w-0 truncate">{channel.name}</span>
                                 <span className="ml-auto flex shrink-0 gap-1" aria-label={channel.teams.length === 0 ? undefined : `참여한 팀 ${channel.teams.map((team) => team.name).join(", ")}`}>
                                     {shown.map((team) => (
-                                        <span key={team.id} aria-hidden className="max-w-16 truncate rounded-[4px] border border-sidebar-border px-1 text-[10px] leading-4 text-muted-foreground">{team.name}</span>
+                                        <span key={team.id} aria-hidden className="max-w-16 truncate rounded-sm border border-sidebar-border px-1 text-[length:var(--ui-text-xs)] leading-4 text-muted-foreground">{team.name}</span>
                                     ))}
-                                    {channel.teams.length > BADGES ? <span aria-hidden className="text-[10px] leading-4 text-muted-foreground">+{channel.teams.length - BADGES}</span> : null}
+                                    {channel.teams.length > BADGES ? <span aria-hidden className="text-[length:var(--ui-text-xs)] leading-4 text-muted-foreground">+{channel.teams.length - BADGES}</span> : null}
                                 </span>
                             </SidebarMenuButton>
                         </SidebarMenuItem>

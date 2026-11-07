@@ -18,7 +18,7 @@ export function JoinBar({ canJoin, onJoin }: {
 
     if (!canJoin)
     {
-        return <p role="note" className="rounded-lg border border-border px-4 py-3 text-[length:var(--ui-text-sm)] text-muted-foreground">구성원이 초대하면 메시지를 보낼 수 있어요.</p>;
+        return <p role="note" className="rounded-lg border border-border px-4 py-3 text-[length:var(--ui-text-sm)] text-muted-foreground">멤버가 초대하면 메시지를 보낼 수 있어요.</p>;
     }
 
     return (

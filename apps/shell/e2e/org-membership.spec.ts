@@ -33,9 +33,9 @@ test("나가 조직을 만들고 동료를 초대하면 동료가 링크로 들�
 
     // 나: 구성원 화면에서 초대 링크를 만든다
     await me.getByRole("button", { name: "계정과 조직" }).click();
-    await me.getByRole("menuitem", { name: "구성원" }).click();
+    await me.getByRole("menuitem", { name: "멤버" }).click();
     await expect(me).toHaveURL(/\/members$/);
-    await expect(me.getByRole("list", { name: "구성원" })).toContainText(ME.name);
+    await expect(me.getByRole("list", { name: "멤버" })).toContainText(ME.name);
 
     await me.getByRole("textbox", { name: "초대할 이메일" }).fill(email);
     await me.getByRole("button", { name: "초대 링크 만들기" }).click();
@@ -63,11 +63,11 @@ test("나가 조직을 만들고 동료를 초대하면 동료가 링크로 들�
 
     // 나: 동료가 구성원 목록에 서고 기다리는 초대에서는 빠진다. 동료를 뺀다
     await me.reload();
-    await expect(me.getByRole("list", { name: "구성원" })).toContainText("새 동료");
+    await expect(me.getByRole("list", { name: "멤버" })).toContainText("새 동료");
     await expect(me.getByRole("list", { name: "기다리는 초대" })).toHaveCount(0);
     await me.getByRole("button", { name: "새 동료 빼기" }).click();
     await me.getByRole("alertdialog").getByRole("button", { name: "빼기" }).click();
-    await expect(me.getByRole("list", { name: "구성원" })).not.toContainText("새 동료");
+    await expect(me.getByRole("list", { name: "멤버" })).not.toContainText("새 동료");
 
     // 동료: 다음 요청부터 그 조직에 들지 못하고 온보딩(/welcome)으로 간다
     await peer.goto("/sessions");

@@ -194,7 +194,7 @@ test.describe("드라이브의 링크", () =>
         const file = page.getByRole("region", { name });
 
         await file.getByRole("button", { name: "앱으로 열기" }).click();
-        await expect(file.getByRole("note").filter({ hasText: "이 형식의 파일을 열 수 있는 앱이 없어요." })).toBeVisible();
+        await expect(file.getByRole("note").filter({ hasText: "이 파일을 열 수 있는 앱이 없어요." })).toBeVisible();
         await file.getByRole("button", { name: "미리 보기" }).click();
         await expect(file.getByLabel("파일 내용")).toContainText("안녕");
     });

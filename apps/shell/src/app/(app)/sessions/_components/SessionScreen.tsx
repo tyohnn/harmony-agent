@@ -95,7 +95,7 @@ export function SessionScreen({ params }: { readonly params: Promise<{ id: strin
                     const version = "agentVersion" in body && typeof body.agentVersion === "number" ? ` · v${body.agentVersion}` : "";
                     const memory = await instanceMemory(body.instanceId);
 
-                    setInstance({ id: body.instanceId, note: `${memory?.instance.name ?? "인스턴스"}${version}` });
+                    setInstance({ id: body.instanceId, note: `${memory?.instance.name ?? "에이전트"}${version}` });
                 }
             })
             .catch(() => undefined);

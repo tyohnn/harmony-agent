@@ -12,6 +12,8 @@ import { asPerson } from "../../_lib/kernel";
  */
 const Body = Schema.Struct({ email: Schema.String, role: Schema.optionalKey(Schema.Literals(["owner", "member"])) });
 
+const STATUS = { "not-owner": 403, "invalid-email": 400, "already-invited": 409 } as const;
+
 const originOf = (request: Request): string =>
 {
     const configured = process.env.OS_PUBLIC_URL ?? "";
@@ -31,6 +33,6 @@ export const POST = asPerson(async (request, _context: unknown, kernel): Promise
     const invited = await inviteMember(kernel, body.value);
 
     return invited.kind === "refused"
-        ? Response.json({ error: invited.error }, { status: invited.status })
+        ? Response.json({ error: invited.error }, { status: STATUS[invited.reason] })
         : Response.json({ invitation: invited.invitation, link: `${originOf(request)}/invite/${encodeURIComponent(invited.token)}` }, { status: 201 });
 });

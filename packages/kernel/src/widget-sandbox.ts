@@ -1,8 +1,7 @@
-import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
-
 import { allowOf, cspOf, DEFAULT_SANDBOX_ORIGIN, labelOfHost, permissionsOf, prefersBorderOf, sandboxLabel, sandboxOrigin, sandboxSuffix, type WidgetPermission } from "@os-playground/apps";
 
 import { publicUrl } from "./grants";
+import { openClaims, sealClaims, serverSecret } from "./signing";
 
 /**
  * 화면의 샌드박스 프록시 주소. 창이 화면 틀을 읽을 때 서버가 주소를 지어 서명하고, 프록시 라우트(`/sandbox`)는 서명을 확인한
@@ -33,20 +32,7 @@ export interface OpenedSandbox
     readonly allow: string;
 }
 
-const holder = globalThis as typeof globalThis & { osPlaygroundSandboxSecret?: Buffer };
-
-const secret = (): Buffer =>
-{
-    const fromEnv = process.env.KERNEL_APP_SECRET ?? "";
-
-    holder.osPlaygroundSandboxSecret ??= fromEnv === "" ? randomBytes(32) : createHmac("sha256", fromEnv).update("os-playground/widget-sandbox").digest();
-
-    return holder.osPlaygroundSandboxSecret;
-};
-
-const sign = (body: string): string => createHmac("sha256", secret()).update(body).digest("base64url");
-
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
+const secret = (): Buffer => serverSecret("os-playground/widget-sandbox");
 
 /** 화면 출처의 틀. `WIDGET_SANDBOX_ORIGIN` 이 없으면 `http://{label}.sandbox.localhost:{port}` 다 */
 export const sandboxTemplate = (env: NodeJS.ProcessEnv = process.env): string =>
@@ -60,11 +46,10 @@ export const widgetSandbox = (appId: string, resourceMeta: unknown, parent: stri
     const origin = sandboxOrigin(template, label, new URL(parent).port);
     const csp = cspOf(resourceMeta, { origins: [parent, new URL(publicUrl(env)).origin], hostSuffix: sandboxSuffix(template) });
     const allow = allowOf(resourceMeta);
-    const body = Buffer.from(JSON.stringify({ l: label, c: csp, p: parent, a: allow }), "utf8").toString("base64url");
     const border = prefersBorderOf(resourceMeta);
 
     return {
-        url: `${origin}/sandbox?t=${body}.${sign(body)}`,
+        url: `${origin}/sandbox?t=${sealClaims(secret(), { l: label, c: csp, p: parent, a: allow })}`,
         origin,
         allow,
         permissions: permissionsOf(resourceMeta),
@@ -75,32 +60,10 @@ export const widgetSandbox = (appId: string, resourceMeta: unknown, parent: stri
 /** 프록시 라우트가 받은 토큰을 연다. 서명이 맞고 요청의 Host 가 토큰의 이름일 때만 값을 돌려준다 */
 export const openSandbox = (token: string, host: string, env: NodeJS.ProcessEnv = process.env): OpenedSandbox | undefined =>
 {
-    const [body, signature, ...rest] = token.split(".");
+    const claims = openClaims(secret(), token);
+    const label = labelOfHost(host, sandboxSuffix(sandboxTemplate(env)));
 
-    if (body === undefined || signature === undefined || rest.length > 0)
-    {
-        return undefined;
-    }
-
-    const expected = Buffer.from(sign(body));
-    const given = Buffer.from(signature);
-
-    if (expected.length !== given.length || !timingSafeEqual(expected, given))
-    {
-        return undefined;
-    }
-
-    try
-    {
-        const claims: unknown = JSON.parse(Buffer.from(body, "base64url").toString("utf8"));
-        const label = labelOfHost(host, sandboxSuffix(sandboxTemplate(env)));
-
-        return isRecord(claims) && typeof claims.c === "string" && typeof claims.p === "string" && typeof claims.a === "string" && label !== undefined && claims.l === label
-            ? { csp: claims.c, parent: claims.p, allow: claims.a }
-            : undefined;
-    }
-    catch
-    {
-        return undefined;
-    }
+    return claims !== undefined && typeof claims.c === "string" && typeof claims.p === "string" && typeof claims.a === "string" && label !== undefined && claims.l === label
+        ? { csp: claims.c, parent: claims.p, allow: claims.a }
+        : undefined;
 };

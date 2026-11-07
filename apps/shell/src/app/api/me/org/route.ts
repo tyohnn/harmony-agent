@@ -27,7 +27,7 @@ export async function PUT(request: Request): Promise<Response>
         case "no-session":
             return Response.json(NO_SESSION, { status: 401 });
         case "not-member":
-            return Response.json({ error: "그 조직의 구성원이 아니에요." }, { status: 403 });
+            return Response.json({ error: "그 조직의 멤버가 아니에요." }, { status: 403 });
         case "switched":
             return withCookies({ id: chosen.tenantId }, [chosen.cookie]);
     }

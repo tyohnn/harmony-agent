@@ -4,13 +4,15 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
+import { StatusBadge } from "@os-playground/blocks/status-badge";
+import type { Tone } from "@os-playground/blocks/tone";
 import { EmptyState } from "@os-playground/blocks/empty-state";
-import { Badge } from "@os-playground/ui/components/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@os-playground/ui/components/table";
 
 import { ScreenFrame } from "@/components/screen/ScreenFrame";
 import { listInstances, type InstanceChoice } from "@/lib/agentsApi";
 import { paths } from "@/lib/paths";
+import { useNowOnce } from "@/lib/useNow";
 
 import { nextRunAt, wallTime } from "./labels";
 
@@ -20,17 +22,20 @@ import { nextRunAt, wallTime } from "./labels";
  * ⚠ 줄을 누르면 그 배포의 에이전트 상세로 간다. 일시 중지 · 보관 · 실행 기록은 그 화면의 배포 탭에 있다.
  * ⚠ 다음 실행은 일정이 있고 활성인 배포에만 선다. 일시 중지한 배포는 일정이 깨우지 않는다.
  */
-const STATUS: Readonly<Record<InstanceChoice["status"], string>> = { active: "활성", paused: "일시 중지됨", archived: "보관됨" };
+const STATUS: Readonly<Record<InstanceChoice["status"], { readonly label: string; readonly tone: Tone }>> = {
+    active: { label: "활성", tone: "success" },
+    paused: { label: "일시 중지됨", tone: "warning" },
+    archived: { label: "보관됨", tone: "neutral" },
+};
 
 export function AllDeployments()
 {
     const router = useRouter();
     const [deployments, setDeployments] = useState<ReadonlyArray<InstanceChoice> | null>(null);
-    const [now, setNow] = useState(0);
+    const now = useNowOnce();
 
     useEffect(() =>
     {
-        setNow(Date.now());
         void listInstances().then(setDeployments);
     }, []);
 
@@ -60,7 +65,7 @@ export function AllDeployments()
                                         <TableRow key={deployment.id} className="cursor-pointer" onClick={() => router.push(paths.agent(deployment.agentId))}>
                                             <TableCell><Link href={paths.agent(deployment.agentId)} className="font-medium hover:underline">{deployment.name}</Link></TableCell>
                                             <TableCell>{deployment.agentName} · v{deployment.version}</TableCell>
-                                            <TableCell><Badge variant={deployment.status === "active" ? "outline" : "secondary"}>{STATUS[deployment.status]}</Badge></TableCell>
+                                            <TableCell><StatusBadge tone={STATUS[deployment.status].tone} label={STATUS[deployment.status].label} /></TableCell>
                                             <TableCell className="font-mono text-[length:var(--ui-text-sm)]">{deployment.schedule === undefined ? "—" : deployment.schedule.expression}</TableCell>
                                             <TableCell className="text-muted-foreground">{next === undefined ? "—" : wallTime(next, deployment.schedule?.timezone)}</TableCell>
                                         </TableRow>

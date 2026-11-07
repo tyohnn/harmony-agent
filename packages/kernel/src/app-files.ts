@@ -1,4 +1,4 @@
-import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
 
 import { fileParamsOf, resolveFileParams, type FileRef } from "@os-playground/apps";
@@ -9,6 +9,7 @@ import { type KernelConfig } from "./config";
 import { insideWorkspace } from "./files";
 import { publicUrl } from "./grants";
 import { contextOf, loadSession } from "./registry";
+import { serverSecret, signature, signatureMatches } from "./signing";
 
 /**
  * 세션의 파일과 그 내려받기 주소(7b). ChatGPT 의 `uploadFile` · `selectFiles` · `getFileDownloadUrl` · `openai/fileParams` 를 이 창의
@@ -35,18 +36,7 @@ export interface SessionFile
     readonly source: "widget" | "attachment";
 }
 
-const holder = globalThis as typeof globalThis & { osPlaygroundFileSecret?: Buffer };
-
-const secret = (): Buffer =>
-{
-    const fromEnv = process.env.KERNEL_APP_SECRET ?? "";
-
-    holder.osPlaygroundFileSecret ??= fromEnv === "" ? randomBytes(32) : createHmac("sha256", fromEnv).update("os-playground/file-url").digest();
-
-    return holder.osPlaygroundFileSecret;
-};
-
-const sign = (body: string): string => createHmac("sha256", secret()).update(body).digest("base64url");
+const secret = (): Buffer => serverSecret("os-playground/file-url");
 
 const attachmentId = (sessionId: string, path: string): string => `file_${createHash("sha256").update(`${sessionId}\u0000${path}`).digest("hex").slice(0, 24)}`;
 
@@ -114,7 +104,7 @@ export const saveWidgetFile = async (sessionId: string, toolUseId: string, uploa
 export const signedFileUrl = (sessionId: string, fileId: string, tenantId: string, now: number, env: NodeJS.ProcessEnv = process.env): string =>
 {
     const expires = now + URL_LIFETIME_MS;
-    const query = new URLSearchParams({ tenant: tenantId, session: sessionId, expires: String(expires), signature: sign(`${fileId}.${sessionId}.${expires}.${tenantId}`) });
+    const query = new URLSearchParams({ tenant: tenantId, session: sessionId, expires: String(expires), signature: signature(secret(), `${fileId}.${sessionId}.${expires}.${tenantId}`) });
 
     return `${publicUrl(env)}/api/files/${encodeURIComponent(fileId)}?${query.toString()}`;
 };
@@ -134,10 +124,7 @@ export type DownloadResult =
 /** 내려받기 주소를 확인하고 파일의 자리를 돌려준다. 서명이 틀리면 거절, 때가 지났으면 끝남이다 */
 export const openDownload = async (fileId: string, query: { readonly session: string; readonly expires: string; readonly signature: string }, config: KernelConfig, now: number = Date.now()): Promise<DownloadResult> =>
 {
-    const expected = Buffer.from(sign(`${fileId}.${query.session}.${query.expires}.${config.tenantId}`));
-    const given = Buffer.from(query.signature);
-
-    if (expected.length !== given.length || !timingSafeEqual(expected, given))
+    if (!signatureMatches(secret(), `${fileId}.${query.session}.${query.expires}.${config.tenantId}`, query.signature))
     {
         return { ok: false, reason: "forbidden" };
     }

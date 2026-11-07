@@ -1,3 +1,4 @@
+import type { Tone } from "@os-playground/blocks/tone";
 import { Schema } from "effect";
 
 /**
@@ -181,13 +182,13 @@ export const SubmissionScreenView = Schema.Struct({
 export type SubmissionScreenView = typeof SubmissionScreenView.Type;
 
 /** 제출의 상태를 배지로 */
-export const SUBMISSION_STATUS: Readonly<Record<SubmissionStatus, { readonly label: string; readonly tone: "secondary" | "outline" | "destructive" }>> = {
-    submitted: { label: "심사 대기", tone: "outline" },
-    in_review: { label: "심사 중", tone: "outline" },
-    approved: { label: "승인됨", tone: "secondary" },
-    rejected: { label: "거절됨", tone: "destructive" },
-    published: { label: "게시됨", tone: "secondary" },
-    withdrawn: { label: "취소됨", tone: "outline" },
+export const SUBMISSION_STATUS: Readonly<Record<SubmissionStatus, { readonly label: string; readonly tone: Tone }>> = {
+    submitted: { label: "심사 대기", tone: "neutral" },
+    in_review: { label: "심사 중", tone: "info" },
+    approved: { label: "승인됨", tone: "success" },
+    rejected: { label: "거절됨", tone: "danger" },
+    published: { label: "게시됨", tone: "success" },
+    withdrawn: { label: "취소됨", tone: "neutral" },
 };
 
 /** 심사의 사건을 한 줄로 */

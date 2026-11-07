@@ -11,6 +11,7 @@ import { NativeSelect, NativeSelectOption } from "@os-playground/ui/components/n
 import { EvalCaseView, KIND_LABEL, toolList } from "@/lib/evals";
 import { paths } from "@/lib/paths";
 import { json, send } from "@/lib/request";
+import { ErrorText } from "@/components/screen/ErrorText";
 
 /** 평가 케이스를 손으로 담는 칸(7d-4). 나서지 말아야 할 말에는 도구를 적지 않는다 */
 export function EvalCaseForm({ appId, onAdded }: { readonly appId: string; readonly onAdded: () => void })
@@ -74,7 +75,7 @@ export function EvalCaseForm({ appId, onAdded }: { readonly appId: string; reado
                     </Field>
                 )
                 : null}
-            {error === null ? null : <p role="alert" className="text-[length:var(--ui-text-sm)] text-destructive">{error}</p>}
+            {error === null ? null : <ErrorText size="sm">{error}</ErrorText>}
             <div><Button disabled={saving || prompt.trim() === ""} onClick={add}>담기</Button></div>
         </Card>
     );

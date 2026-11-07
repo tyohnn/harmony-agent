@@ -42,11 +42,11 @@ export function SkillReviewNote({ version }: { readonly version: SkillVersionRow
         : version.status === "proposed"
             ? "내용을 확인하고 승인하거나 거절해 주세요."
             : version.status === "approved"
-                ? "문제가 있으면 고친 판을 올려 주세요."
+                ? "문제가 있으면 고친 버전을 올려 주세요."
                 : null;
 
     return (
-        <Alert variant={review.status === "passed" ? "default" : "destructive"} role="note" aria-label={`${version.version}판 점검 결과`}>
+        <Alert variant={review.status === "passed" ? "default" : "destructive"} role="note" aria-label={`버전 ${version.version} 점검 결과`}>
             {review.status === "passed" ? <ShieldCheck aria-hidden /> : <TriangleAlert aria-hidden />}
             <AlertTitle>{review.summary}</AlertTitle>
             <AlertDescription>

@@ -1,12 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
-
 import { PURPOSE_LIMIT, type Template } from "@os-playground/agents";
 import { TagInput } from "@os-playground/blocks/tag-input";
 import { Textarea } from "@os-playground/ui/components/textarea";
 
 import { ConfigField, ConfigSection } from "@/components/config/ConfigSection";
+import { useNowOnce } from "@/lib/useNow";
 
 import { FileListEditor, ScheduleRows } from "./TemplateParts";
 
@@ -20,18 +19,9 @@ import { FileListEditor, ScheduleRows } from "./TemplateParts";
 const DEFAULT_CRON = "0 9 * * 1";
 const DEFAULT_TIMEZONE = "Asia/Seoul";
 
-const useNow = (): number =>
-{
-    const [now, setNow] = useState(0);
-
-    useEffect(() => setNow(Date.now()), []);
-
-    return now;
-};
-
 export function TemplateScheduleTab({ shown, readOnly, onChange }: { readonly shown: Template; readonly readOnly: boolean; readonly onChange: (next: Template) => void })
 {
-    const now = useNow();
+    const now = useNowOnce();
     const add = (): void =>
     {
         const taken = new Set(shown.schedules.map((schedule) => schedule.member));
@@ -53,20 +43,20 @@ export function TemplateScheduleTab({ shown, readOnly, onChange }: { readonly sh
 
     return (
         <ConfigSection title="팀 일정" optional description="팀원의 배포를 이 시각에 깨우고 말을 보내요. 팀원 하나에 일정 하나예요.">
-            <ScheduleRows schedules={shown.schedules} members={shown.members} readOnly={readOnly} now={now} addLabel="일정 더하기" onAdd={add} onChange={(schedules) => onChange({ ...shown, schedules })} />
+            <ScheduleRows schedules={shown.schedules} members={shown.members} readOnly={readOnly} now={now} addLabel="일정 추가" onAdd={add} onChange={(schedules) => onChange({ ...shown, schedules })} />
         </ConfigSection>
     );
 }
 
 export function TemplateSpaceTab({ shown, readOnly, onChange }: { readonly shown: Template; readonly readOnly: boolean; readonly onChange: (next: Template) => void })
 {
-    const now = useNow();
+    const now = useNowOnce();
     const project = shown.project;
     const setProject = (next: Partial<Template["project"]>): void => onChange({ ...shown, project: { ...project, ...next } });
 
     return (
         <>
-            <ConfigSection title="팀 공간의 틀" optional description="넣으면 새 팀 공간에 이 파일들이 첫 판으로 서요. {{이름}} 자리에는 채운 값이 들어가요.">
+            <ConfigSection title="팀 공간의 틀" optional description="넣으면 새 팀 공간에 이 파일들이 첫 버전으로 들어가요. {{이름}} 자리에는 채운 값이 들어가요.">
                 <FileListEditor label="팀 공간의 틀" files={shown.space} readOnly={readOnly} onChange={(space) => onChange({ ...shown, space })} />
             </ConfigSection>
             <ConfigSection title="프로젝트 템플릿" optional description="이 템플릿으로 만든 팀이 새 프로젝트를 열 때 생길 목적 · 폴더 · 파일 · 첫 말이에요.">
@@ -87,7 +77,7 @@ export function TemplateSpaceTab({ shown, readOnly, onChange }: { readonly shown
                         members={shown.members}
                         readOnly={readOnly}
                         now={now}
-                        addLabel="프로젝트 일정 더하기"
+                        addLabel="프로젝트 일정 추가"
                         onAdd={() => setProject({ schedules: [...project.schedules, { member: shown.members[0]?.key ?? "", expression: DEFAULT_CRON, timezone: DEFAULT_TIMEZONE, message: "" }] })}
                         onChange={(schedules) => setProject({ schedules })}
                     />

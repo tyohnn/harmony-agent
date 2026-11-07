@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { agentHolder, callChain, connectionView, credentialFits, fromLegacyScope, holderAgent, holderChain, holderPerson, noteShortfall, personHolder, sealContext, shortfallAfterGrant, stepUpScope, validHolder, type AppCredential } from "./credential";
+import { agentHolder, callChain, connectionView, credentialFits, fromLegacyScope, holderAgent, holderChain, holderPerson, noteShortfall, ownsConnection, personHolder, sealContext, shortfallAfterGrant, stepUpScope, validHolder, type AppCredential } from "./credential";
 
 /**
  * 앱의 자격 증명 금고에서 화면이 보는 연결 상태. 봉인한 글은 화면에 나가지 않는다.
@@ -149,5 +149,27 @@ describe("키를 넣은 자격 증명(7c-1)", () =>
         const token: AppCredential = { tenantId: "t", appId: "linear", holder: "org", kind: "token", status: "connected", resource: SERVER, sealed: "v1.k.i.c", createdAt: connected.createdAt, updatedAt: connected.updatedAt };
 
         expect(connectionView(token, "https://other.example.com/mcp")).toEqual({ state: "needs-reconnect", reason: "server-changed" });
+    });
+});
+
+describe("연결을 다루는 사람", () =>
+{
+    it("조직 · 배포의 연결은 누구나 다룬다", () =>
+    {
+        expect(ownsConnection({ agent: false, holderPerson: undefined }, undefined, false)).toBe(true);
+    });
+
+    it("사람의 연결은 그 사람만 다룬다", () =>
+    {
+        expect(ownsConnection({ agent: false, holderPerson: "user_a" }, "user_a", false)).toBe(true);
+        expect(ownsConnection({ agent: false, holderPerson: "user_a" }, "user_b", true)).toBe(false);
+        expect(ownsConnection({ agent: false, holderPerson: "user_a" }, undefined, false)).toBe(false);
+    });
+
+    it("에이전트 계정의 연결은 에이전트를 등록할 수 있는 사람만 다룬다", () =>
+    {
+        expect(ownsConnection({ agent: true, holderPerson: undefined }, "user_a", true)).toBe(true);
+        expect(ownsConnection({ agent: true, holderPerson: undefined }, "user_a", false)).toBe(false);
+        expect(ownsConnection({ agent: true, holderPerson: undefined }, undefined, true)).toBe(false);
     });
 });

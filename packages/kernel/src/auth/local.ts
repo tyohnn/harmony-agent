@@ -1,4 +1,4 @@
-import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
@@ -6,6 +6,7 @@ import { normalizeEmail, type Identity, type Store } from "@os-playground/agents
 
 import { LOCAL_SESSION_COOKIE, type CookieJar, type SetCookie } from "./cookies";
 import { hashPassword, verifyPassword } from "./password";
+import { openClaims, sealClaims } from "../signing";
 
 /**
  * 로컬 어댑터(12단계). 도커가 없어 GoTrue 를 띄울 수 없는 로컬과 e2e 에서 쓴다. 계정은 장부(`os.local_account`)에, 세션은 서명한
@@ -72,46 +73,16 @@ export const authSecret = (root: string, env: NodeJS.ProcessEnv = process.env): 
     return env.NODE_ENV === "production" ? { ok: false, reason: "missing" } : { ok: true, secret: devSecret(root) };
 };
 
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
-
-const sign = (secret: Buffer, body: string): string => createHmac("sha256", secret).update(body).digest("base64url");
-
 /** 사람 하나의 세션 쿠키 값 */
 export const sessionValue = (secret: Buffer, userId: string, now: Date): string =>
-{
-    const body = Buffer.from(JSON.stringify({ u: userId, e: now.getTime() + LIFETIME_S * 1000 }), "utf8").toString("base64url");
-
-    return `${body}.${sign(secret, body)}`;
-};
+    sealClaims(secret, { u: userId, e: now.getTime() + LIFETIME_S * 1000 });
 
 /** 세션 쿠키 값을 확인한다. 서명이 틀리거나 끝났으면 `undefined` 다 */
 export const readSession = (secret: Buffer, value: string, now: Date): Identity | undefined =>
 {
-    const [body, signature, ...rest] = value.split(".");
+    const claims = openClaims(secret, value);
 
-    if (body === undefined || signature === undefined || rest.length > 0)
-    {
-        return undefined;
-    }
-
-    const expected = Buffer.from(sign(secret, body));
-    const given = Buffer.from(signature);
-
-    if (expected.length !== given.length || !timingSafeEqual(expected, given))
-    {
-        return undefined;
-    }
-
-    try
-    {
-        const claims: unknown = JSON.parse(Buffer.from(body, "base64url").toString("utf8"));
-
-        return isRecord(claims) && typeof claims.u === "string" && typeof claims.e === "number" && claims.e > now.getTime() ? { userId: claims.u } : undefined;
-    }
-    catch
-    {
-        return undefined;
-    }
+    return claims !== undefined && typeof claims.u === "string" && typeof claims.e === "number" && claims.e > now.getTime() ? { userId: claims.u } : undefined;
 };
 
 export const localAuth = (store: Store, secret: Buffer, options: { readonly secure: boolean }): LocalAuth =>

@@ -135,7 +135,7 @@ export function EnvironmentEditor({ params, searchParams }: { readonly params?: 
 
                     {error === null ? null : <p role="alert" className="pt-4 text-destructive">{error}</p>}
                     <div className="sticky bottom-0 flex justify-end gap-2 bg-background py-4">
-                        <Button type="button" variant="secondary" nativeButton={false} render={<Link href={back} />}>취소</Button>
+                        <Button type="button" variant="secondary" nativeButton={false} render={<Link href={back} />}>닫기</Button>
                         <Button type="submit" disabled={busy}>{id === undefined ? "환경 만들기" : "저장하기"}</Button>
                     </div>
                 </div>

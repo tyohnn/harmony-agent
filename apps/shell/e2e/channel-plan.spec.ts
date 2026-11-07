@@ -19,7 +19,7 @@ test.describe("채널의 계획", () =>
         await expect(page.getByText("아직 계획이 없어요")).toBeVisible();
 
         await page.getByRole("textbox", { name: "새 작업" }).fill("자료 모으기");
-        await page.getByRole("button", { name: "더하기", exact: true }).click();
+        await page.getByRole("button", { name: "추가", exact: true }).click();
         await page.getByRole("button", { name: "자료 모으기, 할 일. 상태 바꾸기" }).click();
         await page.getByRole("button", { name: "자료 모으기, 하는 중. 상태 바꾸기" }).click();
         await expect(page.getByRole("listitem").filter({ hasText: "자료 모으기" })).toHaveAttribute("data-status", "completed");

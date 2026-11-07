@@ -13,6 +13,7 @@ import { ScreenFrame } from "@/components/screen/ScreenFrame";
 import { paths } from "@/lib/paths";
 import { read } from "@/lib/request";
 import { authLabel, StoreConnectorRow } from "@/lib/store";
+import { ErrorText } from "@/components/screen/ErrorText";
 
 import { StoreApps } from "./StoreApps";
 
@@ -64,7 +65,7 @@ function StoreConnectors()
 
     if (rows === undefined)
     {
-        return <p role="alert" className="text-destructive">커넥터를 읽지 못했어요. 새로 고쳐 주세요.</p>;
+        return <ErrorText>커넥터를 읽지 못했어요. 새로고침해 주세요.</ErrorText>;
     }
 
     return (
@@ -81,7 +82,6 @@ export function StoreScreen({ searchParams }: { readonly searchParams: Promise<{
 
     return (
         <ScreenFrame title="스토어">
-            <p className="-mt-3 text-muted-foreground">조직에 커넥터와 앱을 설치해 에이전트가 쓰게 해요.</p>
             <Tabs value={tab} onValueChange={(next) =>
             {
                 const picked = String(next) === "apps" ? "apps" : "connectors";

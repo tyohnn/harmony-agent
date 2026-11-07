@@ -15,6 +15,7 @@ import {
     AlertDialogTitle,
     AlertDialogTrigger,
 } from "@os-playground/ui/components/alert-dialog";
+import { StatusBadge } from "@os-playground/blocks/status-badge";
 import { Badge } from "@os-playground/ui/components/badge";
 import { Button } from "@os-playground/ui/components/button";
 import { Card } from "@os-playground/ui/components/card";
@@ -25,6 +26,7 @@ import { ScreenFrame } from "@/components/screen/ScreenFrame";
 import { paths } from "@/lib/paths";
 import { json, read, send } from "@/lib/request";
 import { CHECK_NAMES, eventText, SUBMISSION_STATUS, SubmissionScreenView } from "@/lib/store";
+import { ErrorText } from "@/components/screen/ErrorText";
 
 /**
  * 제출 하나(7c-3 · 7c-4). 개발자와 심사자가 함께 본다. 검사 · 1차 검토와 심사의 사건 · 테스트 케이스 · 스킬의 본문을 보이고, 할 수 있는 이에게만 단추가
@@ -63,12 +65,12 @@ export function SubmissionScreen({ params }: { readonly params: Promise<{ id: st
 
     if (view === null)
     {
-        return null;
+        return <ScreenFrame title="제출"><div aria-busy /></ScreenFrame>;
     }
 
     if (view === undefined)
     {
-        return <ScreenFrame title="제출"><p role="alert" className="text-destructive">제출을 찾지 못했어요.</p></ScreenFrame>;
+        return <ScreenFrame title="제출"><ErrorText>제출을 찾지 못했어요.</ErrorText></ScreenFrame>;
     }
 
     const act = (action: "withdraw" | "start" | "approve" | "reject" | "publish"): void =>
@@ -100,7 +102,7 @@ export function SubmissionScreen({ params }: { readonly params: Promise<{ id: st
     return (
         <ScreenFrame title={`${version.read.displayName} ${version.read.version}`}>
             <div className="-mt-3 flex flex-wrap items-center gap-2 text-[length:var(--ui-text-sm)] text-muted-foreground">
-                <Badge variant={status.tone} data-slot="submission-status">{status.label}</Badge>
+                <span data-slot="submission-status"><StatusBadge tone={status.tone} label={status.label} /></span>
                 <span>{view.publisherName ?? "개발자"}</span>
                 <span aria-hidden>·</span>
                 <code>{version.read.appId}</code>
@@ -179,7 +181,7 @@ export function SubmissionScreen({ params }: { readonly params: Promise<{ id: st
                     </div>
                 )
                 : null}
-            {error === null ? null : <p role="alert" className="text-[length:var(--ui-text-sm)] text-destructive">{error}</p>}
+            {error === null ? null : <ErrorText size="sm">{error}</ErrorText>}
         </ScreenFrame>
     );
 }

@@ -11,6 +11,7 @@ import { Share } from "@os-playground/ui/icons";
 
 import { fileShares, shareFile, unshareFile, type ShareView } from "@/lib/driveApi";
 import { parseSpace } from "@/lib/drive";
+import { ErrorText } from "@/components/screen/ErrorText";
 
 /**
  * 파일 하나의 「공유」 단추와 대화 상자. 지금 공유한 공간과 권한, 공유를 거두는 단추, 공간과 권한을 골라 공유하는 칸이 선다.
@@ -92,10 +93,10 @@ export function ShareDialog({ space, path }: { readonly space: SpaceScope; reado
                                     <Button
                                         variant="ghost"
                                         size="sm"
-                                        aria-label={`${share.name ?? HIDDEN_SPACE} 공유 거두기`}
+                                        aria-label={`${share.name ?? HIDDEN_SPACE} 공유 끊기`}
                                         onClick={() => void act(unshareFile(space, path, share.id))}
                                     >
-                                        거두기
+                                        공유 끊기
                                     </Button>
                                 </li>
                             ))}
@@ -117,7 +118,7 @@ export function ShareDialog({ space, path }: { readonly space: SpaceScope; reado
                         </NativeSelect>
                         <Button type="submit" size="sm" disabled={target === ""}>공유하기</Button>
                     </form>
-                    {error === null ? null : <p role="alert" className="text-[length:var(--ui-text-sm)] text-destructive">{error}</p>}
+                    {error === null ? null : <ErrorText size="sm">{error}</ErrorText>}
                 </DialogContent>
             </Dialog>
         </>

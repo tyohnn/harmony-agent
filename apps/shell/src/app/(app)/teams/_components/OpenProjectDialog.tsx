@@ -14,6 +14,7 @@ import { PurposeInput } from "@/components/channel/PurposeField";
 import { VisibilityChoice } from "@/components/channel/VisibilityChoice";
 import { paths } from "@/lib/paths";
 import { actorKey, listTeams, openProject, teamDetail, type TeamDetail, type TeamRow, type Visibility } from "@/lib/teamsApi";
+import { ErrorText } from "@/components/screen/ErrorText";
 
 /**
  * 팀 › 프로젝트 열기. 이름 · 함께할 다른 팀 · 코디네이터를 고르고 열면 그 프로젝트의 화면으로 간다.
@@ -126,7 +127,7 @@ export function OpenProjectDialog({ team, open, onOpenChange }: { readonly team:
                         </NativeSelect>
                         {lead === null && candidates.length === 0 ? <FieldDescription>에이전트를 팀원으로 추가하면 코디네이터로 고를 수 있어요.</FieldDescription> : null}
                     </Field>
-                    {error === null ? null : <p role="alert" className="text-[length:var(--ui-text-sm)] text-destructive">{error}</p>}
+                    {error === null ? null : <ErrorText size="sm">{error}</ErrorText>}
                     <DialogFooter>
                         <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>닫기</Button>
                         <Button type="submit" disabled={saving || name.trim() === "" || (lead === null && chosen === undefined)}>만들기</Button>

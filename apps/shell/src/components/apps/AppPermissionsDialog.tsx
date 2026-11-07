@@ -11,6 +11,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { callLabel, outcomeLabel, wallTimeOf } from "@/lib/appAccess";
 import { paths } from "@/lib/paths";
 import { json, read, send } from "@/lib/request";
+import { ErrorText } from "@/components/screen/ErrorText";
 
 import { AppConsent, ShareConversations, toggled } from "./AppConsent";
 
@@ -93,7 +94,7 @@ export function AppPermissionsDialog({ appId, open, onOpenChange, onSaved }: {
                 {items === null
                     ? null
                     : items === undefined
-                        ? <p role="alert" className="text-destructive">권한을 읽지 못했어요. 다시 열어 주세요.</p>
+                        ? <ErrorText>권한을 읽지 못했어요. 다시 열어 주세요.</ErrorText>
                         : <AppConsent items={items} chosen={chosen} disabled={saving} onToggle={(permission, on) => setChosen((current) => toggled(current, permission, on))} />}
                 {share === undefined ? null : <ShareConversations checked={share} disabled={saving} onChange={setShare} />}
                 {calls.length === 0
@@ -112,7 +113,7 @@ export function AppPermissionsDialog({ appId, open, onOpenChange, onSaved }: {
                             </ul>
                         </section>
                     )}
-                {error === null ? null : <p role="alert" className="text-[length:var(--ui-text-sm)] text-destructive">{error}</p>}
+                {error === null ? null : <ErrorText size="sm">{error}</ErrorText>}
                 <DialogFooter>
                     <Button variant="ghost" onClick={() => onOpenChange(false)}>닫기</Button>
                     <Button disabled={saving || items === null || items === undefined} onClick={save}>저장하기</Button>

@@ -1,3 +1,5 @@
+import { connection } from "next/server";
+
 import { clearLinkDefault, linkDefaultsOf } from "@os-playground/kernel";
 
 import { asPerson } from "../../_lib/kernel";
@@ -7,7 +9,12 @@ import { asPerson } from "../../_lib/kernel";
  *
  * ⚠ 그 사람의 줄만 다룬다. 다른 사람의 줄은 열쇠를 알아도 지우지 못하고(404), 판정은 커널(`link-defaults.ts`)이 한다.
  */
-export const GET = asPerson(async (_request, _context: unknown, kernel): Promise<Response> => Response.json({ rows: await linkDefaultsOf(kernel) }));
+export const GET = asPerson(async (_request, _context: unknown, kernel): Promise<Response> =>
+{
+    await connection();
+
+    return Response.json({ rows: await linkDefaultsOf(kernel) });
+});
 
 export const DELETE = asPerson(async (request, _context: unknown, kernel): Promise<Response> =>
 {

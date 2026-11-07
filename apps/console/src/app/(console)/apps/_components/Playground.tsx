@@ -12,6 +12,7 @@ import { Textarea } from "@os-playground/ui/components/textarea";
 import { paths } from "@/lib/paths";
 import { json, read, send } from "@/lib/request";
 import { DevBundleView } from "@/lib/store";
+import { ErrorText } from "@/components/screen/ErrorText";
 
 /**
  * 앱 하나의 플레이그라운드(7d-5). 판을 골라 지금 조직에 써 보는 판으로 설치하고, 창의 「앱 열기」로 첫 말을 채운 새 세션 열기 화면을 연다.
@@ -81,7 +82,7 @@ export function Playground({ params }: { readonly params: Promise<{ appId: strin
                 <Textarea id="playground-prompt" value={prompt} onChange={(event) => setPrompt(event.target.value)} rows={3} />
                 <FieldDescription>묶음의 해 볼 말이 처음에 채워져 있어요.</FieldDescription>
             </Field>
-            {error === null ? null : <p role="alert" className="text-[length:var(--ui-text-sm)] text-destructive">{error}</p>}
+            {error === null ? null : <ErrorText size="sm">{error}</ErrorText>}
             <div><Button disabled={busy || versionId === "" || prompt.trim() === ""} onClick={open}>창에서 써 보기</Button></div>
         </Card>
     );

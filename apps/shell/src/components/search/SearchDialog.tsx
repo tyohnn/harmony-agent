@@ -9,6 +9,8 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Code, Folder, MoreHorizontal, Plus, X } from "@os-playground/ui/icons";
 
 import { putDraft } from "@/lib/draft";
+import { patchSession } from "@/lib/sessionApi";
+import { pinProject } from "@/lib/teamsApi";
 import { paths } from "@/lib/paths";
 import { nextTab, recentItems, SEARCH_TABS, showsActions, type SearchItem, type SearchTab } from "@/lib/search";
 
@@ -26,8 +28,6 @@ const ICON: Readonly<Record<SearchItem["kind"], ReactNode>> = {
 };
 
 const itemPath = (item: SearchItem): string => (item.kind === "session" ? paths.session(item.id) : paths.project(item.id));
-
-const itemApi = (item: SearchItem): string => (item.kind === "session" ? paths.sessionApi(item.id) : paths.projectApi(item.id));
 
 function Key({ children }: { readonly children: ReactNode })
 {
@@ -63,7 +63,7 @@ export function SearchDialog({ open, onOpenChange, items, onChanged }: {
 
     const pin = (item: SearchItem): void =>
     {
-        void fetch(itemApi(item), { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ pinned: !item.pinned }) }).then(onChanged);
+        void (item.kind === "session" ? patchSession(item.id, { pinned: !item.pinned }) : pinProject(item.id, !item.pinned)).then(onChanged);
         setMenuFor(null);
     };
 

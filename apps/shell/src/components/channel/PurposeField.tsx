@@ -8,6 +8,7 @@ import { Label } from "@os-playground/ui/components/label";
 import { Textarea } from "@os-playground/ui/components/textarea";
 
 import { channelPurpose, saveChannelPurpose, type ChannelPurpose } from "@/lib/teamsApi";
+import { ErrorText } from "@/components/screen/ErrorText";
 
 /**
  * 채널의 목적(2026-11-06). 걷은 캔버스의 자리를 맡는 짧은 글이고, 에이전트가 채널의 브리핑에서 읽는다.
@@ -92,7 +93,7 @@ export function PurposeField({ kind, id }: { readonly kind: "team" | "project"; 
             <Textarea id={fieldId} rows={2} maxLength={PURPOSE_LIMIT} placeholder="예: 20대 캠퍼에게 가을 캠핑을 알려요" value={draft} onChange={(event) => setDraft(event.target.value)} />
             <div className="flex items-center gap-3">
                 <span className="text-[length:var(--ui-text-xs)] text-muted-foreground">{count(draft)}/{PURPOSE_LIMIT}</span>
-                {error === null ? null : <p role="alert" className="text-[length:var(--ui-text-sm)] text-destructive">{error}</p>}
+                {error === null ? null : <ErrorText size="sm">{error}</ErrorText>}
                 <Button type="submit" size="sm" variant="outline" className="ml-auto" disabled={saving || draft.trim() === saved.purpose}>목적 저장</Button>
             </div>
         </form>
