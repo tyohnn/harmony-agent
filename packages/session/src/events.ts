@@ -414,6 +414,19 @@ export const SessionEvent = Schema.Union([
     Schema.Struct({
         kind: Schema.Literal("turn.interrupted"),
     }),
+    /**
+     * 차례가 함수 한도 안쪽에서 끊겼다(2026-11-07). 다음 조각이 같은 대화를 이어 간다. `deadline` 은 마감에 닿아 도구의 경계에서 멈췄고, `approval` 은
+     * 사람의 답을 기다리느라 멈췄다. 비용은 이 조각의 SDK 결과에서 옮긴다
+     */
+    Schema.Struct({
+        kind: Schema.Literal("turn.sliced"),
+        reason: Schema.Literals(["deadline", "approval"]),
+        /** 마감 뒤에 열려다 거절해 다음 조각에서 다시 부를 호출 */
+        retry: Schema.Array(Schema.String),
+        /** 돌던 중에 끊겨 끝났는지 모르는 호출 */
+        cut: Schema.Array(Schema.String),
+        costUsd: Schema.Number,
+    }),
     Schema.Struct({
         kind: Schema.Literal("session.finished"),
         subtype: Schema.String,

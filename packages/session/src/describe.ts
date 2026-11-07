@@ -173,6 +173,8 @@ export const eventDetail = (event: SessionEvent): string =>
             return `파일 ${event.files.length}개`;
         case "turn.interrupted":
             return "멈춤";
+        case "turn.sliced":
+            return event.reason === "approval" ? "사람의 답을 기다리며 멈춤" : `조각 끝 · 다시 부를 호출 ${event.retry.length}개`;
         case "app.widget":
             return `${event.appId} · ${event.tool}`;
         case "app.state":
