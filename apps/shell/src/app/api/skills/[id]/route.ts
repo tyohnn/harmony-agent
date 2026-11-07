@@ -37,6 +37,7 @@ export const GET = asPerson(async (_request, { params }: { params: Promise<{ id:
             authoredAt: version.authoredAt,
             ...(version.decidedBy === undefined ? {} : { decidedBy: names.users[version.decidedBy] ?? "사람" }),
             ...(version.decidedAt === undefined ? {} : { decidedAt: version.decidedAt }),
+            ...(version.review === undefined ? {} : { review: version.review }),
         })),
     });
 });

@@ -27,6 +27,7 @@ import { paths } from "@/lib/paths";
 
 import { SkillFolderPicker } from "./SkillFolderPicker";
 import { SkillFolderView } from "./SkillFolderView";
+import { SkillReviewBadge, SkillReviewNote } from "./SkillReviewNote";
 
 /**
  * 앱 › 스킬 하나. 지금 판과 판의 목록, 새 판 올리기, 기다리는 제안을 승인하거나 거절하기, 보관.
@@ -34,6 +35,7 @@ import { SkillFolderView } from "./SkillFolderView";
  * ⚠ 판은 폴더다(2026-11-07). 판을 펴면 파일 나무와 미리보기가 서고, 앞 판과 견줘 바뀐 파일에 표시를 단다. 지금 판과 기다리는 제안은 처음부터 펴 둔다.
  * ⚠ 새 판은 폴더를 고르거나 `SKILL.md` 글만 고쳐 올린다. 글만 고치면 `SKILL.md` 하나뿐인 폴더가 된다(앞 판의 다른 파일은 따라오지 않는다).
  * ⚠ 사람이 올린 판은 곧바로 서고 에이전트가 올린 판은 제안이다. 제안을 정하는 일은 스킬을 만든 사람과 조직 소유자만 한다. 다른 사람이 누르면 까닭이 뜬다.
+ * ⚠ 판마다 리뷰어의 점검 결과를 단다(2026-11-07). 에이전트의 제안은 점검을 지나면 리뷰어가 승인한 판이 되고, 걸리면 까닭과 함께 사람이 정하기를 기다린다.
  * ⚠ 보관하면 붙인 곳에서 모두 떨어지고 새 판도 받지 않는다. 이름은 다시 쓸 수 없다.
  */
 const statusLabel = (version: SkillVersionRow): string =>
@@ -151,7 +153,12 @@ export function SkillScreen({ params }: { readonly params: Promise<{ id: string 
                                 <span className="font-medium">{`v${version.version}`}</span>
                                 <Badge variant={version.status === "approved" ? "outline" : "secondary"}>{statusLabel(version)}</Badge>
                                 {version.version === detail.current ? <Badge>지금 판</Badge> : null}
-                                <span className="text-[length:var(--ui-text-sm)] text-muted-foreground">{version.authoredBy.name}{version.authoredBy.type === "instance" ? " (에이전트)" : ""} · {version.description}</span>
+                                <SkillReviewBadge review={version.review} />
+                                <span className="text-[length:var(--ui-text-sm)] text-muted-foreground">
+                                    {version.authoredBy.name}{version.authoredBy.type === "instance" ? " (에이전트)" : ""}
+                                    {version.status === "approved" && version.decidedBy === undefined && version.review?.status === "passed" ? " · 리뷰어가 승인" : ""}
+                                    {` · ${version.description}`}
+                                </span>
                                 <div className="ml-auto flex gap-1">
                                     <Button size="sm" variant="ghost" aria-expanded={open(version)} aria-label={`${version.version}판 파일 ${open(version) ? "접기" : "보기"}`} onClick={() => toggle(version.version)}>{open(version) ? "접기" : `파일 ${version.files.length}개`}</Button>
                                 </div>
@@ -164,6 +171,7 @@ export function SkillScreen({ params }: { readonly params: Promise<{ id: string 
                                     )
                                     : null}
                             </div>
+                            <SkillReviewNote version={version} />
                             {open(version) ? <SkillFolderView skillId={id} version={version.version} files={version.files} before={before(version.version)?.files} /> : null}
                         </Card>
                     </li>
