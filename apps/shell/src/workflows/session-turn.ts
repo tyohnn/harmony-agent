@@ -24,11 +24,13 @@ const waitAnswers = async (turn: DurableTurn, parked: ReadonlyArray<ParkedAsk>):
     const pending = await pendingStep(turn, parked);
     const answers: Record<string, Decision> = { ...pending.answered };
     const hooks = pending.waiting.map((waiting) => ({ requestId: waiting.requestId, hook: createHook<Decision>({ token: waiting.token }) }));
+    // ⚠ 훅은 워크플로가 멈출 때 선다. 다음 단계에서 장부를 다시 읽으면, 첫 읽기와 훅이 서기 사이에 적힌 답도 잃지 않는다
+    const recheck = hooks.length === 0 ? pending : await pendingStep(turn, parked);
     const expired = sleep(APPROVAL_WAIT).then((): Decision => "deny");
 
     for (const { requestId, hook } of hooks)
     {
-        answers[requestId] = await Promise.race([hook, expired]);
+        answers[requestId] = recheck.answered[requestId] ?? await Promise.race([hook, expired]);
         hook.dispose();
     }
 

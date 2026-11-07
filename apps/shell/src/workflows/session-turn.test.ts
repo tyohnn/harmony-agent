@@ -76,6 +76,19 @@ describe("차례 워크플로", () =>
         expect(vi.mocked(sliceStep).mock.calls[1]?.[0]).toMatchObject({ slice: 1, answers: { r1: "deny", r2: "allow" } });
     });
 
+    it("훅을 세운 뒤 장부를 다시 읽어, 훅이 서기 전에 적힌 답을 훅 대신 쓴다", async () =>
+    {
+        vi.mocked(sliceStep).mockResolvedValueOnce(sliced(["r2"])).mockResolvedValueOnce({ kind: "finished" });
+        vi.mocked(pendingStep)
+            .mockResolvedValueOnce({ answered: {}, waiting: [{ requestId: "r2", token: "approval:하나:r2" }] })
+            .mockResolvedValueOnce({ answered: { r2: "deny" }, waiting: [] });
+
+        await sessionTurn(turn("하나"));
+
+        expect(pendingStep).toHaveBeenCalledTimes(2);
+        expect(vi.mocked(sliceStep).mock.calls[1]?.[0]).toMatchObject({ answers: { r2: "deny" } });
+    });
+
     it("조각이 실패하면 차례를 실패로 닫고 대기열로 넘어간다", async () =>
     {
         vi.mocked(sliceStep).mockRejectedValue(new Error("단계가 함수 한도에서 끊겼어요"));

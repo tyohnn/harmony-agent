@@ -44,6 +44,7 @@ export async function register(): Promise<void>
     if (process.env.KERNEL_DURABLE === "workflow")
     {
         const { resumeHook, start } = await import("workflow/api");
+        // ⚠ 훅이 아직 서지 않은 것을 가려내는 오류는 패키지의 내보내기 표에서 이 자리에만 있다. 판을 올리면 다시 확인한다
         const { HookNotFoundError } = await import("workflow/internal/errors");
         const { sessionTurn } = await import("./workflows/session-turn");
 
