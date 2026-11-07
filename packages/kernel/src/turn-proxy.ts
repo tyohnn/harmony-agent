@@ -2,8 +2,10 @@ import { randomUUID } from "node:crypto";
 
 import type { McpHttpServerConfig } from "@anthropic-ai/claude-agent-sdk";
 
+import { kernelEnv, type KernelConfig, type KernelEnv } from "./config";
 import { guardedFetch, type FetchLike } from "./egress";
 import { claimsOf, publicUrl, signedToken } from "./grants";
+import { seal, unseal, vaultKey } from "./vault";
 
 /**
  * 실행기 밖의 대리 창구(실행 구조 C-5). 실행기 안의 모델이 셸로 환경을 읽고 프로세스 목록을 볼 수 있으므로, 실행기에는 비밀을 두지 않는다.
@@ -16,8 +18,9 @@ import { claimsOf, publicUrl, signedToken } from "./grants";
  *    거절한다. 서명의 만료(`LIFETIME_MS`)는 차례를 지우지 못했을 때 열쇠가 듣는 시간을 줄인다. 앱의 열쇠 · `os` 열쇠와 종류 칸이 달라 서로의 창구에서 듣지 않는다.
  * ⚠ **앱 서버의 대리는 판정을 더하지 않는다.** 앱 도구는 앱 서버가 돌리고 권한은 훅과 승인이 지키므로, 열쇠를 가진 모델이 이 창구로 앱 서버를 직접 불러도
  *    예전에 머리의 열쇠를 읽어 부르던 것보다 더 얻는 것이 없다. 달라지는 것은 비밀이 실행기에 없다는 것(차례가 끝나면 열쇠가 죽는다는 것)이다.
- * ⚠ 장부는 이 프로세스의 메모리다. 창구와 차례가 같은 서버에서 돌아야 한다. `os` 창구의 장부는 장부의 표로 옮겼고(`system-tools/remote.ts`), 이 장부는
- *    비밀을 들고 있어 옮기는 방법을 따로 정한다.
+ * ⚠ **차례는 장부의 표(`ProxyTurnStore`)에 적고, 위 서버와 그 비밀은 금고의 열쇠로 봉인해 적는다**(2026-11-07). 창구는 어느 인스턴스가 요청을 받아도
+ *    장부에서 차례를 읽어 풀고 보낸다. 봉인은 그 조직 · 세션 · 차례에 묶여(`sealContext`) 다른 차례의 줄로 옮겨 적어도 풀리지 않는다. 금고의 열쇠가 없으면
+ *    차례를 열지 않고 던진다. 비밀을 봉인하지 않고 장부에 적지 않기 위해서다.
  * ⚠ `KERNEL_TURN_PROXY=off` 면 열지 않는다(옛 길: 모델의 열쇠를 실행기의 환경으로, 앱의 열쇠를 MCP 머리로 준다). 창구에 닿지 못하는 곳에서 쓴다.
  */
 const LIFETIME_MS = 6 * 60 * 60 * 1000;
@@ -44,13 +47,27 @@ export interface LiveProxy
     readonly apps: ReadonlyMap<string, Upstream>;
 }
 
-const holder = globalThis as typeof globalThis & { osPlaygroundTurnProxies?: Map<string, LiveProxy> };
+/** 봉인의 문맥. 그 조직 · 세션 · 차례에 묶는다 */
+const sealContext = (tenantId: string, sessionId: string, turnId: string): string => `turn-proxy:${tenantId}:${sessionId}:${turnId}`;
 
-const liveProxies = (): Map<string, LiveProxy> =>
+const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> => typeof value === "object" && value !== null && !Array.isArray(value);
+
+const isUpstream = (value: unknown): value is Upstream =>
+    isRecord(value) && typeof value.url === "string" && isRecord(value.headers) && Object.values(value.headers).every((header) => typeof header === "string");
+
+/** 봉인을 푼 글을 위 서버들로 읽는다. 모양이 맞지 않으면 `undefined` 다 */
+const upstreamsOf = (text: string): { readonly model: Upstream | undefined; readonly apps: ReadonlyArray<readonly [string, Upstream]> } | undefined =>
 {
-    holder.osPlaygroundTurnProxies ??= new Map();
+    const parsed: unknown = JSON.parse(text);
 
-    return holder.osPlaygroundTurnProxies;
+    if (!isRecord(parsed) || !Array.isArray(parsed.apps) || (parsed.model !== undefined && !isUpstream(parsed.model)))
+    {
+        return undefined;
+    }
+
+    const apps = parsed.apps.flatMap((entry: unknown): Array<readonly [string, Upstream]> => (Array.isArray(entry) && typeof entry[0] === "string" && isUpstream(entry[1]) ? [[entry[0], entry[1]]] : []));
+
+    return apps.length === parsed.apps.length ? { model: isUpstream(parsed.model) ? parsed.model : undefined, apps } : undefined;
 };
 
 /** 창구의 주소. 창의 라우트 `apps/shell/src/app/api/sessions/[id]/proxy/[...path]/route.ts` 와 같아야 한다 */
@@ -90,13 +107,12 @@ export interface OpenedProxy
     /** 명세에 실을 MCP 서버. 머리가 있던 서버는 대리 창구를 가리키고 머리에는 열쇠 자리만 적는다. 머리가 없던 서버는 그대로다 */
     readonly servers: Readonly<Record<string, McpHttpServerConfig>>;
     /** 차례를 장부에서 지운다. 그 뒤로 이 차례의 열쇠는 듣지 않는다 */
-    readonly release: () => void;
+    readonly release: () => Promise<void>;
 }
 
 export interface ProxyTurn
 {
     readonly sessionId: string;
-    readonly tenantId: string;
     /** 서버가 가진 모델의 길(`config.sdkEnv`) */
     readonly sdkEnv: Readonly<Record<string, string | undefined>>;
     /** 정의 · 설치한 앱의 MCP 서버(`os` 서버는 넣지 않는다. 그 열쇠는 따로 있다) */
@@ -110,17 +126,31 @@ const isHttp = (server: McpHttpServerConfig): server is McpHttpServerConfig & { 
  * 차례 하나의 대리를 열고 실행기에 줄 것을 낸다. 머리가 있던 MCP 서버(앱 API 의 열쇠 · OAuth 토큰이 든 서버)만 창구 뒤로 옮긴다.
  *
  * ⚠ 이름이 길 조각이 되므로 퍼센트 인코딩한다. 같은 이름의 서버는 하나뿐이다(`toolOptions` 가 합친다).
+ * ⚠ 그 조직의 세션이 아니라 장부에 적지 못하거나 금고의 열쇠가 없으면 던진다.
  */
-export const openProxy = (turn: ProxyTurn, now: Date = new Date(), env: NodeJS.ProcessEnv = process.env): OpenedProxy =>
+export const openProxy = async (turn: ProxyTurn, config: Pick<KernelConfig, "store" | "tenantId" | "root">, now: Date = new Date(), env: NodeJS.ProcessEnv = process.env): Promise<OpenedProxy> =>
 {
+    const { store, tenantId } = config;
+    const vault = vaultKey(config.root, env);
+
+    if (!vault.ok)
+    {
+        throw new Error(`금고의 열쇠가 없어 대리 창구를 열지 못했어요(${vault.reason}). KERNEL_VAULT_KEY 를 넣어 주세요.`);
+    }
+
     const turnId = randomUUID();
-    const token = signedToken({ k: PROXY_KIND, s: turn.sessionId, t: turn.tenantId, u: turnId, e: now.getTime() + LIFETIME_MS });
+    const expiresAt = now.getTime() + LIFETIME_MS;
+    const token = signedToken({ k: PROXY_KIND, s: turn.sessionId, t: tenantId, u: turnId, e: expiresAt });
     const model = modelUpstream(turn.sdkEnv);
     const behind = Object.entries(turn.servers).filter(([, server]) => isHttp(server));
-    const apps = new Map(behind.map(([name, server]): [string, Upstream] => [name, { url: server.url, headers: server.headers ?? {} }]));
+    const apps = behind.map(([name, server]): [string, Upstream] => [name, { url: server.url, headers: server.headers ?? {} }]);
     const root = proxyUrl(turn.sessionId, env);
+    const sealed = seal(vault.key, JSON.stringify({ ...(model === undefined ? {} : { model }), apps }), sealContext(tenantId, turn.sessionId, turnId));
 
-    liveProxies().set(turnId, { turnId, sessionId: turn.sessionId, tenantId: turn.tenantId, model, apps });
+    if (!(await store.openProxyTurn(tenantId, { turnId, sessionId: turn.sessionId, sealed, expiresAt: new Date(expiresAt).toISOString() })))
+    {
+        throw new Error(`대리 창구의 차례를 장부에 적지 못했어요(${turn.sessionId}).`);
+    }
 
     return {
         env: {
@@ -129,27 +159,63 @@ export const openProxy = (turn: ProxyTurn, now: Date = new Date(), env: NodeJS.P
         },
         servers: Object.fromEntries(behind.map(([name, server]): [string, McpHttpServerConfig] =>
             [name, { ...server, url: `${root}/apps/${encodeURIComponent(name)}`, headers: { authorization: `Bearer \${${PROXY_TOKEN_ENV}}` } }])),
-        release: () =>
-        {
-            liveProxies().delete(turnId);
-        },
+        release: () => store.closeProxyTurn(tenantId, turnId),
     };
 };
 
-/** 창구에 들어온 열쇠가 가리키는 도는 차례. 서명이 틀리거나 끝났거나 다른 세션의 열쇠거나 끝난 차례면 `undefined` 다 */
-export const proxyTurnOf = (sessionId: string, authorization: string | null, now: Date = new Date()): LiveProxy | undefined =>
+/**
+ * 차례 하나의 대리. `KERNEL_TURN_PROXY=off` 면 열지 않고 `undefined` 다. 열지 못해 던질 때는 먼저 `cleanup`(앞서 연 `os` 창구의 차례를 지우기)을
+ * 부르고 던진다. 차례가 돌지 않았는데 장부에 차례가 남지 않게 하기 위해서다.
+ */
+export const proxyForTurn = async (turn: ProxyTurn, config: Pick<KernelConfig, "store" | "tenantId" | "root">, cleanup: () => Promise<void> | undefined): Promise<OpenedProxy | undefined> =>
 {
-    const token = /^Bearer\s+(.+)$/i.exec(authorization ?? "")?.[1];
-    const claims = token === undefined ? undefined : claimsOf(token, now);
-
-    if (claims === undefined || claims.k !== PROXY_KIND || claims.s !== sessionId || typeof claims.u !== "string")
+    if (process.env.KERNEL_TURN_PROXY === "off")
     {
         return undefined;
     }
 
-    const turn = liveProxies().get(claims.u);
+    try
+    {
+        return await openProxy(turn, config);
+    }
+    catch (error)
+    {
+        // ⚠ 치우다 실패해도 열지 못한 까닭을 가리지 않게 그 실패는 기록만 한다
+        await Promise.resolve(cleanup()).catch((cleanupError: unknown) => console.error("[kernel] 대리를 열지 못해 앞서 연 차례를 치우다 실패했어요", cleanupError));
+        throw error;
+    }
+};
 
-    return turn !== undefined && turn.sessionId === sessionId && turn.tenantId === claims.t ? turn : undefined;
+/** 창구가 쓰는 장부 · 시각 · 금고의 환경 · 위로 보내는 길. 창의 라우트는 넘기지 않고 테스트가 넘긴다 */
+export interface ProxyDesk
+{
+    readonly env?: KernelEnv;
+    readonly now?: Date;
+    readonly processEnv?: NodeJS.ProcessEnv;
+    readonly send?: FetchLike;
+}
+
+/**
+ * 창구에 들어온 열쇠가 가리키는 도는 차례. 서명이 틀리거나 끝났거나 다른 세션의 열쇠거나 장부에 없는 차례거나 봉인이 풀리지 않으면 `undefined` 다.
+ */
+export const proxyTurnOf = async (sessionId: string, authorization: string | null, desk: ProxyDesk = {}): Promise<LiveProxy | undefined> =>
+{
+    const env = desk.env ?? kernelEnv();
+    const now = desk.now ?? new Date();
+    const token = /^Bearer\s+(.+)$/i.exec(authorization ?? "")?.[1];
+    const claims = token === undefined ? undefined : claimsOf(token, now);
+
+    if (claims === undefined || claims.k !== PROXY_KIND || claims.s !== sessionId || typeof claims.u !== "string" || typeof claims.t !== "string")
+    {
+        return undefined;
+    }
+
+    const record = await env.store.getProxyTurn(claims.t, sessionId, claims.u, now);
+    const vault = record === undefined ? undefined : vaultKey(env.root, desk.processEnv ?? process.env);
+    const opened = record === undefined || vault === undefined || !vault.ok ? undefined : unseal([vault.key, ...vault.previous], record.sealed, sealContext(claims.t, sessionId, claims.u));
+    const upstreams = opened === undefined ? undefined : upstreamsOf(opened);
+
+    return upstreams === undefined ? undefined : { turnId: claims.u, sessionId, tenantId: claims.t, model: upstreams.model, apps: new Map(upstreams.apps) };
 };
 
 /**
@@ -227,9 +293,10 @@ const search = (request: Request): string => new URL(request.url).search;
  * 대리 창구 하나. `path` 는 `/proxy` 뒤의 조각이다: `["model", "v1", "messages"]` 는 모델로, `["apps", "<이름>"]` 은 그 MCP 서버로 간다.
  * 열쇠가 그 세션의 도는 차례를 가리키지 않으면 위로 아무것도 보내지 않고 401 이다.
  */
-export const answerProxy = async (sessionId: string, path: ReadonlyArray<string>, request: Request, now: Date = new Date(), send: FetchLike = guardedFetch): Promise<Response> =>
+export const answerProxy = async (sessionId: string, path: ReadonlyArray<string>, request: Request, desk: ProxyDesk = {}): Promise<Response> =>
 {
-    const turn = proxyTurnOf(sessionId, request.headers.get("authorization"), now);
+    const turn = await proxyTurnOf(sessionId, request.headers.get("authorization"), desk);
+    const send = desk.send ?? guardedFetch;
 
     if (turn === undefined)
     {

@@ -8,6 +8,7 @@ import { postgresAppCredentials } from "./postgres-app-credentials";
 import { postgresAppInstallations } from "./postgres-app-installations";
 import { postgresAgenda } from "./postgres-agenda";
 import { postgresCaptures } from "./postgres-captures";
+import { postgresProxyTurns } from "./postgres-proxy-turns";
 import { postgresSystemTurns } from "./postgres-system-turns";
 import { postgresTranscripts } from "./postgres-transcripts";
 import { postgresDriveDownloads } from "./postgres-drive-downloads";
@@ -224,7 +225,7 @@ export const postgresStore = (connectionString: string): PostgresStore =>
                 [sessionId, JSON.stringify(entry), now],
             );
         },
-        readEvents: async (sessionId) => (await rows<{ entry: RecordingEntry }>("select entry from os.session_event where session_id = $1 order by seq", [sessionId])).map((row) => row.entry),
+        readEvents: async (sessionId, from = 0) => (await rows<{ entry: RecordingEntry }>("select entry from os.session_event where session_id = $1 order by seq offset $2", [sessionId, from])).map((row) => row.entry),
 
         ...postgresProjects(db),
         ...teams,
@@ -293,6 +294,7 @@ export const postgresStore = (connectionString: string): PostgresStore =>
         ...postgresCaptures(db),
         ...postgresTranscripts(db),
         ...postgresSystemTurns(db),
+        ...postgresProxyTurns(db),
         ...postgresMarketplace(db),
         ...postgresEnvironments(db),
         ...postgresIdentity(db),

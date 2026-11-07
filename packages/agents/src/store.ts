@@ -8,6 +8,7 @@ import type { CaptureStore } from "./store-captures";
 import type { DriveDownloadStore } from "./store-drive-downloads";
 import type { LinkPreferenceStore } from "./store-links";
 import type { MarketplaceStore } from "./store-marketplace";
+import type { ProxyTurnStore } from "./store-proxy-turns";
 import type { SystemTurnStore } from "./store-system-turns";
 import type { TranscriptStore } from "./store-transcripts";
 import type { Computer, NewComputer } from "./computer";
@@ -187,7 +188,7 @@ export interface TenantRow
     readonly id: string;
 }
 
-export interface Store extends MarketplaceStore, LinkPreferenceStore, AgendaStore, DriveDownloadStore, CaptureStore, AttachmentStore, TranscriptStore, SystemTurnStore
+export interface Store extends MarketplaceStore, LinkPreferenceStore, AgendaStore, DriveDownloadStore, CaptureStore, AttachmentStore, TranscriptStore, SystemTurnStore, ProxyTurnStore
 {
     readonly kind: "memory" | "file" | "postgres";
 
@@ -225,7 +226,8 @@ export interface Store extends MarketplaceStore, LinkPreferenceStore, AgendaStor
     updateSession(tenantId: string, id: string, patch: SessionPatch, now: string): Promise<SessionRecord | undefined>;
     deleteSession(tenantId: string, id: string): Promise<boolean>;
     appendEvent(sessionId: string, entry: RecordingEntry, now: string): Promise<void>;
-    readEvents(sessionId: string): Promise<ReadonlyArray<RecordingEntry>>;
+    /** 그 세션의 사건. `from` 을 주면 그 차례(0부터)부터 읽는다. 다른 인스턴스가 덧붙인 사건을 이어 읽을 때 쓴다 */
+    readEvents(sessionId: string, from?: number): Promise<ReadonlyArray<RecordingEntry>>;
 
     /** 다른 테넌트의 팀이나 조직 밖의 코디네이터를 적었거나, 연 팀이 참여한 팀에 없으면 열지 않고 `undefined` 를 돌려준다 */
     createProject(tenantId: string, project: NewProject): Promise<Project | undefined>;

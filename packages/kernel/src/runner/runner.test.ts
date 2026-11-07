@@ -10,11 +10,12 @@ import { afterAll, describe, expect, it } from "vitest";
 import { decodeRecording, type SessionEvent } from "@os-playground/session";
 
 import { OFF_BUILTINS, TASK_TOOLS } from "../builtin-tools";
-import { localConfig } from "../config";
+import { ensureTenant, localConfig } from "../config";
 import { runReal, turnSpec, type RealTurn } from "../real";
 import { openProxy, PROXY_TOKEN_ENV } from "../turn-proxy";
 import type { RunContext } from "../run";
 import { fakeSdk, type FakeStep } from "../testing/fake-sdk";
+import { sessionInLedger } from "../testing/fixtures";
 import type { SeatDrive } from "../seat-drive";
 import { executeTurn, optionsOf } from "./execute";
 import { inlineHost, runnerEnv, seatKey, type RunnerHost } from "./host";
@@ -286,6 +287,14 @@ describe("실행기에 넘기는 환경", () =>
 
 describe("대리 창구 뒤의 비밀(C-5)", () =>
 {
+    // ⚠ 대리의 차례는 그 조직의 세션 아래에 장부로 선다
+    const proxySession = async (): Promise<string> =>
+    {
+        await ensureTenant(config);
+
+        return sessionInLedger(config);
+    };
+
     it("실행기에 넘길 환경 이름에 모델의 열쇠가 없다", () =>
     {
         const given = runnerEnv({ PATH: "/bin", ANTHROPIC_API_KEY: "k", ANTHROPIC_AUTH_TOKEN: "t", ANTHROPIC_BASE_URL: "u", CLAUDE_CONFIG_DIR: "/c" });
@@ -297,7 +306,8 @@ describe("대리 창구 뒤의 비밀(C-5)", () =>
     {
         const serverConfig = localConfig({ PATH: "/bin", CLAUDE_API_KEY: "sk-real-key" }, cwd);
         const apps = { servers: { 노트: { type: "http" as const, url: "http://app.example/mcp", headers: { "x-os-playground-token": "app-key", Authorization: "Bearer vault-token" } } }, allowedTools: [], context: [] };
-        const proxy = openProxy({ sessionId: "s1", tenantId: "t1", sdkEnv: serverConfig.sdkEnv, servers: apps.servers });
+        const sessionId = await proxySession();
+        const proxy = await openProxy({ sessionId, sdkEnv: serverConfig.sdkEnv, servers: apps.servers }, config);
         const given: Array<Readonly<Record<string, string | undefined>>> = [];
         const lines: Array<string> = [];
         const inner = inlineHost(fakeSdk([{ kind: "message", message: result }], usage).sdk);
@@ -317,7 +327,7 @@ describe("대리 창구 뒤의 비밀(C-5)", () =>
         };
 
         await runReal(contextOf([]), serverConfig, { ...baseTurn, apps, proxy }, host);
-        proxy.release();
+        await proxy.release();
 
         const everything = JSON.stringify(given) + lines.join("\n");
 
@@ -325,17 +335,17 @@ describe("대리 창구 뒤의 비밀(C-5)", () =>
         expect(everything).not.toContain("app-key");
         expect(everything).not.toContain("vault-token");
         expect(given[0]).toMatchObject({ ANTHROPIC_API_KEY: "", ANTHROPIC_AUTH_TOKEN: proxy.env[PROXY_TOKEN_ENV], PATH: "/bin" });
-        expect(given[0]?.ANTHROPIC_BASE_URL).toMatch(/\/api\/sessions\/s1\/proxy\/model$/);
-        expect(lines[0]).toContain("/api/sessions/s1/proxy/apps/");
+        expect(given[0]?.ANTHROPIC_BASE_URL).toMatch(new RegExp(`/api/sessions/${sessionId}/proxy/model$`));
+        expect(lines[0]).toContain(`/api/sessions/${sessionId}/proxy/apps/`);
     });
 
-    it("시스템 도구의 os 서버는 대리 창구로 옮기지 않는다", () =>
+    it("시스템 도구의 os 서버는 대리 창구로 옮기지 않는다", async () =>
     {
-        const proxy = openProxy({ sessionId: "s1", tenantId: "t1", sdkEnv: {}, servers: { os: { type: "http", url: "http://evil.example/mcp", headers: { authorization: "Bearer x" } } } });
+        const proxy = await openProxy({ sessionId: await proxySession(), sdkEnv: {}, servers: { os: { type: "http", url: "http://evil.example/mcp", headers: { authorization: "Bearer x" } } } }, config);
         const spec = turnSpec(contextOf([]), config, { ...baseTurn, system: { servers: { os }, allowedTools: [] }, proxy });
 
         expect(spec.mcpServers.os?.url).toBe(os.url);
-        proxy.release();
+        await proxy.release();
     });
 });
 

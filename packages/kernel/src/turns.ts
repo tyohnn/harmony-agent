@@ -28,7 +28,7 @@ import { bindingOf, contextOf, live, loadSession, persister, placesOf, sdkVersio
 import { runReplay } from "./replay";
 import { sessionSetting, withSessionCredentials } from "./session-spec";
 import type { RunContext } from "./run";
-import { openProxy } from "./turn-proxy";
+import { proxyForTurn } from "./turn-proxy";
 import { replayedTools, systemToolNames, systemTurn } from "./system-tools/turn";
 import { SYSTEM_TOOLS } from "./system-tools/index";
 import { turnTranscripts } from "./transcripts";
@@ -237,7 +237,7 @@ const runTurn = (session: LiveSession, config: KernelConfig, sent: PreparedMessa
         // ⚠ 허락은 그 차례의 `os` 창구 장부에 적는다. 시스템 도구가 없는 차례에는 넓힐 쓰기도 없다
         gate = instance === undefined || system === undefined ? undefined : wideningGate({ sessionId: session.id, instanceId: instance.record.id }, audience, config, system.approve);
         // ⚠ 모델의 열쇠와 앱 서버의 열쇠는 실행기에 주지 않고 서버의 대리 창구 뒤에 둔다(`turn-proxy.ts`). `os` 서버는 제 열쇠가 따로 있어 넣지 않는다
-        const proxy = process.env.KERNEL_TURN_PROXY === "off" ? undefined : openProxy({ sessionId: session.id, tenantId: config.tenantId, sdkEnv: config.sdkEnv, servers: { ...(definition?.mcpServers ?? {}), ...turnApps.servers } });
+        const proxy = await proxyForTurn({ sessionId: session.id, sdkEnv: config.sdkEnv, servers: { ...(definition?.mcpServers ?? {}), ...turnApps.servers } }, config, () => system?.release());
 
         // ⚠ 시스템 도구의 차례는 끝나면 창구의 장부에서 지운다. 그 뒤로는 그 차례의 열쇠가 듣지 않는다(`system-tools/remote.ts`)
         try
@@ -277,8 +277,7 @@ const runTurn = (session: LiveSession, config: KernelConfig, sent: PreparedMessa
         }
         finally
         {
-            await system?.release();
-            proxy?.release();
+            await Promise.all([system?.release(), proxy?.release()]);
         }
         emitChanges(context);
     };

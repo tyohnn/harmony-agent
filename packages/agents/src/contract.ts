@@ -120,7 +120,7 @@ export const storeContract = (name: string, make: () => Promise<Store>): void =>
             expect((await store.getSession(A, opened.id))?.title).toBe("README 손보기");
         });
 
-        it("사건은 덧붙인 차례대로 읽히고, 덧붙이면 세션의 바뀐 시각이 함께 바뀐다", async () =>
+        it("사건은 덧붙인 차례대로 읽히고, 차례를 주면 그 뒤만 읽히며, 덧붙이면 세션의 바뀐 시각이 함께 바뀐다", async () =>
         {
             const store = await ready();
             const opened = await store.createSession(session(A, "차례", "2026-11-04T01:00:00.000Z"));
@@ -130,6 +130,8 @@ export const storeContract = (name: string, make: () => Promise<Store>): void =>
             await store.appendEvent(opened.id, { kind: "event", at: 3, event: { kind: "context.measured", tokens: 10 }, raw: { type: "stream_event" } }, "2026-11-04T01:00:03.000Z");
 
             expect(await store.readEvents(opened.id)).toEqual([entry(1, "하나"), entry(2, "둘"), { kind: "event", at: 3, event: { kind: "context.measured", tokens: 10 }, raw: { type: "stream_event" } }]);
+            expect(await store.readEvents(opened.id, 1)).toEqual([entry(2, "둘"), { kind: "event", at: 3, event: { kind: "context.measured", tokens: 10 }, raw: { type: "stream_event" } }]);
+            expect(await store.readEvents(opened.id, 3)).toEqual([]);
             expect((await store.getSession(A, opened.id))?.updatedAt).toBe("2026-11-04T01:00:03.000Z");
         });
 

@@ -6,7 +6,7 @@ import type { Store } from "./store";
 import type { SystemTurnRecord } from "./store-system-turns";
 
 /**
- * 장부 계약 가운데 `os` 창구의 차례 장부(2026-11-06). `storeContract` 가 같은 묶음 안에서 부른다.
+ * 장부 계약 가운데 차례 장부(`os` 창구 2026-11-06 · 대리 창구 2026-11-07). `storeContract` 가 같은 묶음 안에서 부른다.
  *
  * ⚠ 장부는 차례가 그 조직의 세션 아래에 서는지 · 만료가 지나면 없는지 · 호출과 허락을 한 번만 꺼내는지만 지킨다. 어느 호출을 적고 붙들지는 커널이 정한다.
  */
@@ -122,5 +122,34 @@ export const systemTurnContract = (ready: () => Promise<Store>, A: string, B: st
 
         expect(raced.filter(Boolean)).toHaveLength(2);
         expect(await store.takeSystemApproval(A, turn.turnId, "열쇠")).toBe(false);
+    });
+
+    it("대리 창구의 차례는 봉인한 글을 그대로 돌려주고, 그 조직의 세션 아래에만 서며, 만료 · 지우기 · 세션 지우기 뒤에는 없다", async () =>
+    {
+        const store = await ready();
+        const sessionId = await opened(store, A);
+        const turn = { turnId: id(), sessionId, sealed: "v1.abcdef01.iv.body", expiresAt: "2026-11-07T05:00:00.000Z" };
+
+        expect(await store.openProxyTurn(A, turn)).toBe(true);
+        expect(await store.openProxyTurn(A, turn)).toBe(false);
+        expect(await store.openProxyTurn(B, { ...turn, turnId: id() })).toBe(false);
+        expect(await store.openProxyTurn(A, { ...turn, turnId: id(), sessionId: id() })).toBe(false);
+
+        expect(await store.getProxyTurn(A, sessionId, turn.turnId, NOW)).toEqual(turn);
+        expect(await store.getProxyTurn(B, sessionId, turn.turnId, NOW)).toBeUndefined();
+        expect(await store.getProxyTurn(A, await opened(store, A), turn.turnId, NOW)).toBeUndefined();
+        expect(await store.getProxyTurn(A, sessionId, "차례가-아닌-번호", NOW)).toBeUndefined();
+        expect(await store.getProxyTurn(A, sessionId, turn.turnId, new Date(turn.expiresAt))).toBeUndefined();
+
+        await store.closeProxyTurn(B, turn.turnId);
+        expect(await store.getProxyTurn(A, sessionId, turn.turnId, NOW)).toEqual(turn);
+        await store.closeProxyTurn(A, turn.turnId);
+        expect(await store.getProxyTurn(A, sessionId, turn.turnId, NOW)).toBeUndefined();
+
+        const kept = { ...turn, turnId: id() };
+
+        await store.openProxyTurn(A, kept);
+        await store.deleteSession(A, sessionId);
+        expect(await store.getProxyTurn(A, sessionId, kept.turnId, NOW)).toBeUndefined();
     });
 };

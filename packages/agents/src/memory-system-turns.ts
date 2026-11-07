@@ -1,11 +1,12 @@
 import type { LedgerState } from "./ledger";
+import type { ProxyTurnRecord, ProxyTurnStore } from "./store-proxy-turns";
 import type { SystemTurnRecord, SystemTurnStore } from "./store-system-turns";
 
 /**
- * 메모리 장부의 `os` 창구 차례 장부. 상태(`LedgerState`)에 두지 않아 파일 장부도 디스크에 적지 않는다. 차례는 짧게 살고, 서버가 다시 뜨면 도는 차례도
+ * 메모리 장부의 차례 장부(`os` 창구 · 대리 창구). 상태(`LedgerState`)에 두지 않아 파일 장부도 디스크에 적지 않는다. 차례는 짧게 살고, 서버가 다시 뜨면 도는 차례도
  * 함께 사라지기 때문이다. 창구와 차례가 한 프로세스에서 도는 로컬에서는 이것으로 충분하다.
  *
- * ⚠ 파일 장부는 다른 프로세스(콘솔)가 파일을 바꾸면 메모리 장부를 다시 짓는다. 그때 도는 차례를 잃지 않게 차례의 선반(`SystemTurnShelf`)을 갈고리로
+ * ⚠ 파일 장부는 다른 프로세스(콘솔)가 파일을 바꾸면 메모리 장부를 다시 짓는다. 그때 도는 차례를 잃지 않게 차례의 선반(`TurnShelf`)을 갈고리로
  *    받아 다시 지어도 같은 선반을 쓴다.
  */
 export interface ShelvedTurn
@@ -16,13 +17,18 @@ export interface ShelvedTurn
     readonly approvals: Array<string>;
 }
 
-/** 도는 차례를 두는 자리. 차례 번호 → 차례 */
-export type SystemTurnShelf = Map<string, ShelvedTurn>;
-
-export const systemTurnShelf = (): SystemTurnShelf => new Map();
-
-export const memorySystemTurns = (state: LedgerState, turns: SystemTurnShelf = systemTurnShelf()): SystemTurnStore =>
+/** 도는 차례를 두는 자리. 창구마다 차례 번호 → 차례 */
+export interface TurnShelf
 {
+    readonly system: Map<string, ShelvedTurn>;
+    readonly proxy: Map<string, { readonly tenantId: string; readonly record: ProxyTurnRecord }>;
+}
+
+export const turnShelf = (): TurnShelf => ({ system: new Map(), proxy: new Map() });
+
+export const memorySystemTurns = (state: LedgerState, shelf: TurnShelf = turnShelf()): SystemTurnStore & ProxyTurnStore =>
+{
+    const turns = shelf.system;
     // ⚠ 세션을 지웠으면 그 세션의 차례도 없는 것이다
     const turnOf = (tenantId: string, turnId: string): ShelvedTurn | undefined =>
     {
@@ -104,6 +110,31 @@ export const memorySystemTurns = (state: LedgerState, turns: SystemTurnShelf = s
             approvals.splice(index, 1);
 
             return true;
+        },
+        openProxyTurn: async (tenantId, record) =>
+        {
+            if (state.sessions[record.sessionId]?.tenantId !== tenantId || shelf.proxy.has(record.turnId))
+            {
+                return false;
+            }
+
+            shelf.proxy.set(record.turnId, { tenantId, record: { ...record } });
+
+            return true;
+        },
+        getProxyTurn: async (tenantId, sessionId, turnId, now) =>
+        {
+            const turn = shelf.proxy.get(turnId);
+            const live = turn !== undefined && turn.tenantId === tenantId && turn.record.sessionId === sessionId && state.sessions[sessionId]?.tenantId === tenantId && Date.parse(turn.record.expiresAt) > now.getTime();
+
+            return live ? { ...turn.record } : undefined;
+        },
+        closeProxyTurn: async (tenantId, turnId) =>
+        {
+            if (shelf.proxy.get(turnId)?.tenantId === tenantId)
+            {
+                shelf.proxy.delete(turnId);
+            }
         },
     };
 };
