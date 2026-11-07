@@ -1,7 +1,7 @@
 import { speakerOf, type ChannelInbound, type Decision, type Relay, type SessionEvent, type SpeakerRef } from "./events";
 import { personName, subjectOf } from "./names";
 import { nextTodos } from "./tasks";
-import { initialView, type CallWidget, type CallApp, type Call, type AppContext, type RelayedBy, type Turn, type SessionView } from "./view-state";
+import { initialView, type RelayedBy, type Turn, type SessionView } from "./view-state";
 import { appCalled, called, callOf, cancel, completed, hasCall, mapTurns, modelContentOf, returned, setCall, streamed, withContext } from "./view-calls";
 import { driveNotices, memoryLabel, relayNotice } from "./view-notices";
 
