@@ -18,7 +18,8 @@
         "tests": 1
     },
     "apps/shell/e2e/attachments.spec.ts": {
-        "tests": 1
+        "tests": 2,
+        "why": "main 이 이 장부 뒤에 더한 스킬 폴더 장면. 브라우저의 폴더 고르기와 버전마다의 파일 나무는 아래층이 보지 못한다. 묶음을 읽는 규칙은 커널의 스킬 테스트가 잰다"
     },
     "apps/shell/e2e/channel-access.spec.ts": {
         "tests": 1
