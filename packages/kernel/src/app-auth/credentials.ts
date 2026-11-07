@@ -21,7 +21,7 @@ import { Option, Schema } from "effect";
 
 import type { KernelConfig } from "../config";
 import { seal, unseal, vaultKey } from "../vault";
-import { agentBearer } from "./agents";
+import { agentBearer } from "./agent-tokens";
 import { postForm } from "./http";
 import { errorText } from "../failure";
 
