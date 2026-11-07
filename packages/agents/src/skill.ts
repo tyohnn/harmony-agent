@@ -1,5 +1,6 @@
 import { frontmatterOf } from "./memory-folder";
 import { isOrgOwner, type Actor, type Roster } from "./team";
+import type { SkillReview } from "./skill-review";
 
 /**
  * 독립 스킬(2026-11-06, 사람의 결정). 앱에 속하지 않은 스킬이고, 판이 쌓이는 조직의 객체다. 붙이면(`attachment.ts`) 그 자리의 세션이 싣는다.
@@ -51,9 +52,11 @@ export interface SkillVersion
     readonly status: VersionStatus;
     readonly authoredBy: Actor;
     readonly authoredAt: string;
-    /** 승인하거나 거절한 사람. 사람이 올려 곧바로 승인된 판에는 올린 사람이 든다 */
+    /** 승인하거나 거절한 사람. 사람이 올려 곧바로 승인된 판에는 올린 사람이 든다. 리뷰어의 점검을 지나 선 제안에는 없다 */
     readonly decidedBy?: string;
     readonly decidedAt?: string;
+    /** 리뷰어의 점검(2026-11-07). 아직 점검하지 않은 판에는 없다 */
+    readonly review?: SkillReview;
 }
 
 export interface NewSkillVersion

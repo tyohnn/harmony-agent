@@ -3,6 +3,7 @@ import { expect, it } from "vitest";
 
 import type { AttachItem, AttachTarget } from "./attachment";
 import { coordinatorIn } from "./contract-fixtures";
+import type { SkillReview } from "./skill-review";
 import type { Store } from "./store";
 
 /**
@@ -199,6 +200,48 @@ export const attachmentContract = (ready: () => Promise<Store>, A: string, B: st
         expect((await store.getSkillVersion(A, skillId, 1))?.files).toEqual(first?.files);
         expect((await store.listSkillVersions(A, skillId)).map((row) => row.files.map((each) => each.sha256[0]))).toEqual([["a", "c", "b"], ["d"]]);
         expect((await store.getSkillVersion(B, skillId, 1))).toBeUndefined();
+    });
+
+    it("점검은 판마다 한 번 적고, 지난 제안은 승인한 판이 되며 사람이 먼저 정한 제안 · 사람이 올린 판은 상태를 바꾸지 않는다", async () =>
+    {
+        const store = await ready();
+        const userId = await person(store, A);
+        const agent = await coordinatorIn(store, A);
+        const created = await store.createSkill(A, { id: id(), name: `s-${id().slice(0, 8)}`, createdBy: userId, createdAt: at(1) });
+        const skillId = typeof created === "object" ? created.id : "";
+        const review = (status: SkillReview["status"], minute: number): SkillReview => ({ status, summary: "요약이에요.", findings: status === "passed" ? [] : [{ path: "SKILL.md", severity: "high", reason: "까닭이에요." }], reviewer: "리뷰어", reviewedAt: at(minute) });
+        const ofSkill = async (): Promise<ReadonlyArray<number>> => (await store.listUnreviewedSkillVersions(A, 1000)).filter((row) => row.skillId === skillId).map((row) => row.version);
+
+        await store.addSkillVersion(A, skillId, { files: [], content: content("a"), description: "설명", authoredBy: { type: "user", userId }, now: at(2) });
+        await store.addSkillVersion(A, skillId, { files: [], content: content("a"), description: "설명", authoredBy: agent, now: at(3) });
+        await store.addSkillVersion(A, skillId, { files: [], content: content("a"), description: "설명", authoredBy: agent, now: at(4) });
+
+        expect(await ofSkill()).toEqual([1, 2, 3]);
+        expect(await store.listUnreviewedSkillVersions(B, 1000)).toEqual([]);
+
+        expect(await store.recordSkillReview(A, skillId, 1, review("flagged", 5), false)).toMatchObject({ status: "approved", decidedBy: userId, review: { status: "flagged", findings: [{ path: "SKILL.md", severity: "high" }] } });
+        expect(await store.recordSkillReview(A, skillId, 2, review("passed", 6), true)).toMatchObject({ status: "approved", decidedAt: at(6), review: { status: "passed" } });
+        expect((await store.getSkillVersion(A, skillId, 2))?.decidedBy).toBeUndefined();
+
+        await store.decideSkillVersion(A, skillId, 3, { status: "rejected", decidedBy: userId, now: at(7) });
+
+        expect(await store.recordSkillReview(A, skillId, 3, review("passed", 8), true)).toMatchObject({ status: "rejected", decidedBy: userId, review: { status: "passed" } });
+        expect(await store.recordSkillReview(A, skillId, 3, review("flagged", 9), false)).toBe("reviewed");
+        expect(await store.recordSkillReview(B, skillId, 1, review("passed", 9), true)).toBeUndefined();
+        expect(await ofSkill()).toEqual([]);
+    });
+
+    it("보관한 스킬의 판은 점검을 기다리지 않는다", async () =>
+    {
+        const store = await ready();
+        const userId = await person(store, A);
+        const created = await store.createSkill(A, { id: id(), name: `s-${id().slice(0, 8)}`, createdBy: userId, createdAt: at(1) });
+        const skillId = typeof created === "object" ? created.id : "";
+
+        await store.addSkillVersion(A, skillId, { files: [], content: content("a"), description: "설명", authoredBy: { type: "user", userId }, now: at(2) });
+        await store.archiveSkill(A, skillId);
+
+        expect((await store.listUnreviewedSkillVersions(A, 1000)).filter((row) => row.skillId === skillId)).toEqual([]);
     });
 
     it("이 조직의 사람도 배포도 아닌 이는 판을 올리지 못한다", async () =>

@@ -1,5 +1,6 @@
 import type { AttachItem, Attachment, AttachTarget, NewAttachment } from "./attachment";
 import type { NewOrgSkill, NewSkillVersion, OrgSkill, SkillVersion, VersionStatus } from "./skill";
+import type { SkillReview } from "./skill-review";
 
 /**
  * 장부의 포트 가운데 붙이기와 독립 스킬(2026-11-06). `Store` 가 이 포트를 함께 든다.
@@ -8,6 +9,7 @@ import type { NewOrgSkill, NewSkillVersion, OrgSkill, SkillVersion, VersionStatu
  *    누가 붙일 수 있는지는 도메인의 `attachVerdict` 가, 스킬의 글이 서는지는 `skillIssue` 가 판정하고 커널이 그 판정을 지난 것만 적는다.
  * ⚠ 앱을 지우면(`deleteAppInstallation`) 그 앱에 붙인 줄도, 스킬을 보관하면 그 스킬에 붙인 줄도 함께 사라진다. 사라진 것을 싣는 일이 없게 하려는 것이다.
  * ⚠ 새 판의 상태는 장부가 정한다. 사람이 올린 판은 곧바로 승인한 판이고 에이전트가 올린 판은 제안이다(`statusOfNew`). 에이전트가 승인한 판을 세우는 길을 두지 않는다.
+ * ⚠ 제안이 승인한 판이 되는 길은 둘이다. 사람이 정하거나(`decideSkillVersion`), 리뷰어의 점검이 지나는 것이다(`recordSkillReview` 의 `approve`).
  */
 export interface AttachmentStore
 {
@@ -35,4 +37,11 @@ export interface AttachmentStore
     listSkillVersions(tenantId: string, skillId: string): Promise<ReadonlyArray<SkillVersion>>;
     /** 제안을 정한다. 제안이 아니면 `not-proposed` 이고, 없으면 `undefined` 다. 두 사람이 겹쳐 정해도 한 번만 들어간다 */
     decideSkillVersion(tenantId: string, skillId: string, version: number, decision: { readonly status: Exclude<VersionStatus, "proposed">; readonly decidedBy: string; readonly now: string }): Promise<SkillVersion | "not-proposed" | undefined>;
+    /** 아직 점검하지 않은 판. 보관하지 않은 스킬의 것만이고 올린 때의 차례로 `limit` 개까지다 */
+    listUnreviewedSkillVersions(tenantId: string, limit: number): Promise<ReadonlyArray<SkillVersion>>;
+    /**
+     * 점검을 적는다. 이미 점검한 판이면 `reviewed` 이고, 없으면 `undefined` 다. `approve` 이고 그 판이 아직 제안이면 승인한 판으로 세운다
+     * (정한 사람은 없고 정한 때는 점검한 때다). 사람이 먼저 정한 제안은 상태를 바꾸지 않고 점검만 적는다
+     */
+    recordSkillReview(tenantId: string, skillId: string, version: number, review: SkillReview, approve: boolean): Promise<SkillVersion | "reviewed" | undefined>;
 }

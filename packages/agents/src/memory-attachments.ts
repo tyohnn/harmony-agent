@@ -221,5 +221,35 @@ export const memoryAttachments = (state: LedgerState, save: () => void): Attachm
 
             return structuredClone(next);
         },
+        listUnreviewedSkillVersions: async (tenantId, limit) =>
+            Object.values(state.orgSkills)
+                .filter((skill) => skill.tenantId === tenantId && !skill.archived)
+                .flatMap((skill) => versionsOf(skill.id).filter((row) => row.review === undefined))
+                .sort((left, right) => byteOrder(left.authoredAt, right.authoredAt) || byteOrder(left.skillId, right.skillId) || left.version - right.version)
+                .slice(0, limit)
+                .map((row) => structuredClone(row)),
+        recordSkillReview: async (tenantId, skillId, version, review, approve) =>
+        {
+            const found = skillOf(tenantId, skillId) === undefined ? undefined : versionsOf(skillId).find((row) => row.version === version);
+
+            if (found === undefined)
+            {
+                return undefined;
+            }
+
+            if (found.review !== undefined)
+            {
+                return "reviewed";
+            }
+
+            const next: SkillVersion = approve && found.status === "proposed"
+                ? { ...found, review, status: "approved", decidedAt: review.reviewedAt }
+                : { ...found, review };
+
+            state.skillVersions[skillId] = versionsOf(skillId).map((row) => (row.version === version ? next : row));
+            save();
+
+            return structuredClone(next);
+        },
     };
 };
