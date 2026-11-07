@@ -9,6 +9,7 @@ import { type KernelConfig, type KernelMode } from "./config";
 import type { RunContext } from "./run";
 import { seatKey } from "./runner/host";
 import { seatPlaces } from "./seats";
+import { catchUp, markDrifted, tailSession } from "./session-tail";
 import { notifyApps } from "./webhooks";
 import { workspacePath } from "./workspace";
 
@@ -140,7 +141,12 @@ export const persister = (config: KernelConfig, id: string, chain: () => LiveSes
     session.persisted = session.persisted
         .then(() => config.store.appendEvent(id, entry, new Date().toISOString()))
         .then(() => notifyApps(config, id, entry.event, firstStart))
-        .catch((error: unknown) => console.error(`[kernel] 사건을 장부에 쓰지 못했어요(${id})`, error));
+        .catch((error: unknown) =>
+        {
+            // ⚠ 메모리와 장부의 사건 수가 어긋났다. 다음 이어 읽기가 장부에서 다시 맞춘다(`catchUp`)
+            markDrifted(session);
+            console.error(`[kernel] 사건을 장부에 쓰지 못했어요(${id})`, error);
+        });
 };
 
 export const sdkVersion = (root: string): string =>
@@ -239,59 +245,6 @@ export const liveIn = async (config: KernelConfig, id: string): Promise<LiveSess
     return found?.tenantId === config.tenantId && await seesSeat(found.seat, config) ? found : undefined;
 };
 
-/** 세션마다 이어 읽는 중인 읽기. 둘이 함께 읽어 같은 사건을 두 번 넣지 않게 한다 */
-const catchingUp = new WeakMap<LiveSession, Promise<void>>();
-
-/** 다른 인스턴스가 장부에 덧붙인 사건을 이어 읽는 사이. 창의 흐름(SSE)이 이만큼 늦게 받는다 */
-export const TAIL_MS = 1000;
-
-/**
- * 다른 인스턴스가 장부에 덧붙인 사건을 메모리의 세션에 이어 붙이고 구독자에게 넘긴다(2026-11-07). 차례를 돌린 인스턴스와 창의 흐름을 받는
- * 인스턴스가 다를 수 있어서다(Workflow SDK 의 단계).
- *
- * ⚠ 이 인스턴스가 차례를 돌리는 동안(차례 · 대기열)은 읽지 않는다. 사건은 이 인스턴스가 내고 있고, 장부에는 아직 덧붙는 중이다.
- * ⚠ 이어 붙인 사건은 장부에서 온 것이라 다시 덧붙이지 않는다. 읽는 사이에 사건이 늘었으면 이번 것은 버리고 다음에 다시 읽는다.
- */
-export const catchUp = (session: LiveSession, config: KernelConfig): Promise<void> =>
-{
-    const running = catchingUp.get(session);
-
-    if (running !== undefined)
-    {
-        return running;
-    }
-
-    const reading = (async (): Promise<void> =>
-    {
-        if (session.turn !== undefined || session.queue.length > 0)
-        {
-            return;
-        }
-
-        await session.persisted;
-
-        const from = session.events.length;
-        const fresh = await config.store.readEvents(session.id, from);
-
-        if (session.turn !== undefined || session.events.length !== from)
-        {
-            return;
-        }
-
-        for (const entry of fresh)
-        {
-            const timed: TimedEvent = { at: entry.at, event: entry.event };
-
-            session.events.push(timed);
-            session.listeners.forEach((listener) => listener(timed, session.events.length - 1));
-        }
-    })().finally(() => catchingUp.delete(session));
-
-    catchingUp.set(session, reading);
-
-    return reading;
-};
-
 /** 메모리에 있으면 그것을(다른 인스턴스가 덧붙인 사건을 이어 읽고), 없으면 장부에서 다시 세운다. 이 테넌트의 세션이 아니면 없는 것으로 답한다 */
 export const loadSession = async (id: string, config: KernelConfig): Promise<LiveSession | undefined> =>
 {
@@ -353,7 +306,8 @@ export const loadSession = async (id: string, config: KernelConfig): Promise<Liv
  * 세션이 없으면 `undefined` 다.
  *
  * ⚠ 차례가 끝나도(`session.finished`) 구독은 이어진다. 사람이 이어 말하면 그 차례의 사건이 같은 구독으로 온다.
- * ⚠ 구독하는 동안 `TAIL_MS` 마다 장부를 이어 읽는다(`catchUp`). 다른 인스턴스가 돌린 차례의 사건도 같은 구독으로 온다.
+ * ⚠ 구독하는 동안 `TAIL_MS` 마다 장부를 이어 읽는다(`catchUp`). 다른 인스턴스가 돌린 차례의 사건도 같은 구독으로 온다. 같은 세션의 다른 구독이
+ *    방금 읽었으면 건너뛴다. `RECHECK_TICKS` 마다 보는 판정을 다시 견주고, 볼 수 없게 되었으면 구독을 끊는다.
  */
 export const subscribe = async (id: string, from: number, listener: Listener, config: KernelConfig): Promise<(() => void) | undefined> =>
 {
@@ -367,19 +321,7 @@ export const subscribe = async (id: string, from: number, listener: Listener, co
     session.events.slice(from).forEach((timed, offset) => listener(timed, from + offset));
     session.listeners.add(listener);
 
-    const tail = setInterval(() =>
-    {
-        catchUp(session, config).catch((error: unknown) => console.error(`[kernel] 장부의 사건을 이어 읽지 못했어요(${id})`, error));
-    }, TAIL_MS);
-
-    // ⚠ 이어 읽기 때문에 프로세스가 끝나지 못하는 일은 없게 한다
-    tail.unref();
-
-    return () =>
-    {
-        clearInterval(tail);
-        session.listeners.delete(listener);
-    };
+    return tailSession(session, config, () => session.listeners.delete(listener));
 };
 
 /**

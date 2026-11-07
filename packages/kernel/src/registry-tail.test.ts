@@ -3,7 +3,8 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { SessionEvent, TimedEvent } from "@os-playground/session";
 
 import { ensureTenant, localConfig } from "./config";
-import { loadSession, subscribe, TAIL_MS } from "./registry";
+import { emitter, flushSession, loadSession, subscribe } from "./registry";
+import { TAIL_MS } from "./session-tail";
 import { sessionInLedger } from "./testing/fixtures";
 
 /**
@@ -45,7 +46,30 @@ describe("장부의 사건 이어 읽기", () =>
         await vi.waitFor(() => expect(seen).toEqual([[{ at: 10, event: said("하나") }, 0]]), { timeout: TAIL_MS * 3 });
         stop?.();
         await elsewhere(id, 20, "둘");
-        await new Promise((resolve) => setTimeout(resolve, TAIL_MS * 1.5));
+        await new Promise((resolve) => setTimeout(resolve, TAIL_MS * 2.5));
         expect(seen).toHaveLength(1);
+    });
+
+    it("장부에 쓰지 못한 사건이 있으면 다음에 다시 찾을 때 장부의 사건으로 다시 맞추고, 그 뒤로는 다른 인스턴스의 사건이 이어 붙는다", async () =>
+    {
+        vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+        const id = await sessionInLedger(config);
+        const session = await loadSession(id, config);
+
+        if (session === undefined)
+        {
+            throw new Error("세션이 없어요");
+        }
+
+        vi.spyOn(config.store, "appendEvent").mockRejectedValueOnce(new Error("장부에 닿지 못했어요"));
+        emitter(session)(said("잃은 것"));
+        await flushSession(id);
+        await elsewhere(id, 10, "하나");
+
+        expect((await loadSession(id, config))?.events.map((timed) => timed.event)).toEqual([said("하나")]);
+        await elsewhere(id, 20, "둘");
+        expect((await loadSession(id, config))?.events.map((timed) => timed.event)).toEqual([said("하나"), said("둘")]);
+        vi.restoreAllMocks();
     });
 });
