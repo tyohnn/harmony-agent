@@ -26,7 +26,7 @@ export { CONTEST_CHOICES, dropDuplicateFacts, fileLines, finishedContent, planFa
 export type { CompileFile, ContestChoice, ExtractedFact, FilePlan, Rewritten } from "./memory-compile";
 export { bodyMediaType, bodySize, byteSize, canRead, canWrite, channelOfSpace, DRIVE_FILE_LIMIT, DRIVE_TEXT_LIMIT, fitsDrive, fitsText, readableSpaces, sameBody, sameScope, SpaceScope, validDrivePath } from "./drive";
 export type { DriveBody, DriveEntry, DriveFile, DriveFileMeta, DriveSpace, FileAuthor, FileVersion, InlineVersion, ReadableSpace } from "./drive";
-export { driveObjectKey, inlineSafe, isTextMedia, mediaTypeOf, memoryBytes, plainMediaType, SIGNED_URL_SECONDS, validMediaType, validObjectKey } from "./drive-bytes";
+export { driveObjectKey, inlineSafe, isTextMedia, mediaTypeOf, memoryBytes, plainMediaType, SIGNED_URL_SECONDS, skillObjectKey, validMediaType, validObjectKey } from "./drive-bytes";
 export type { ByteStore, DriveBlob } from "./drive-bytes";
 export { audienceCoversFile, canEditFile, canManageShares, canReadFile, fileWriteVerdict, liveShares, ShareAccess, sharesFor, shareVerdict } from "./drive-share";
 export type { FilePlacement, FileShare, SharedEntry, ShareListing, ShareVerdict } from "./drive-share";
@@ -96,5 +96,25 @@ export { principalOf } from "./store-system-turns";
 export type { SystemTurnRecord, SystemTurnStore } from "./store-system-turns";
 export { AttachItem, AttachTarget, attachmentKey, attachRefusal, attachTargetsFor, attachVerdict, itemRefusal, itemVerdict, loadedApps, loadedFor, loadedSkills, sameItem, sameTarget } from "./attachment";
 export type { Attachment, AttachPlace, AttachVerdict, ItemVerdict, Loaded, NewAttachment } from "./attachment";
-export { canManageSkill, currentVersionOf, decideRefusal, decideVerdict, SKILL_CONTENT_LIMIT, SKILL_DESCRIPTION_LIMIT, SKILL_NAME_LIMIT, skillIssue, skillIssueText, statusOfNew, validSkillName } from "./skill";
-export type { DecideVerdict, NewOrgSkill, NewSkillVersion, OrgSkill, SkillIssue, SkillVersion, VersionStatus } from "./skill";
+export {
+    canManageSkill,
+    compareSkillFiles,
+    currentVersionOf,
+    decideRefusal,
+    decideVerdict,
+    filesOfVersion,
+    SKILL_CONTENT_LIMIT,
+    SKILL_DESCRIPTION_LIMIT,
+    SKILL_ENTRY,
+    SKILL_FILE_COUNT_LIMIT,
+    SKILL_FOLDER_LIMIT,
+    SKILL_NAME_LIMIT,
+    SKILL_PATH_LIMIT,
+    skillFolderIssue,
+    skillIssue,
+    skillIssueText,
+    statusOfNew,
+    validSkillName,
+    validSkillPath,
+} from "./skill";
+export type { DecideVerdict, FileChange, NewOrgSkill, NewSkillVersion, OrgSkill, SkillFile, SkillIssue, SkillVersion, VersionStatus } from "./skill";

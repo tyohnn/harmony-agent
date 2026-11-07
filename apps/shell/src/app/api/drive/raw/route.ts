@@ -4,6 +4,7 @@ import { DRIVE_FILE_LIMIT, plainMediaType } from "@os-playground/agents";
 import { driveDownload, writeDriveFile } from "@os-playground/kernel";
 
 import { NO_PATH, NO_SPACE, pathOf, spaceOf, UNREADABLE, callerOf, versionOf } from "../../_lib/drive";
+import { disposition, SAFE_HEADERS } from "../../_lib/bytes";
 import { asPerson } from "../../_lib/kernel";
 
 /**
@@ -16,17 +17,6 @@ import { asPerson } from "../../_lib/kernel";
  * ⚠ 올리기의 본문은 바이트 그대로이고 형식은 `Content-Type` 이다. 4MB 를 넘으면 413 이다(창의 서버 함수가 받는 본문이 4.5MB 까지라).
  *    기준 판(`baseVersion`, 처음 올리면 0)이 지금 판과 다르면 덮지 않고 409 다.
  */
-const SAFE_HEADERS = { "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "sandbox; default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'", "Cache-Control": "private, no-store" };
-
-/** `Content-Disposition` 의 파일 이름. 한글 이름은 RFC 5987 의 `filename*` 로 싣는다 */
-const disposition = (kind: "inline" | "attachment", path: string): string =>
-{
-    const name = path.split("/").at(-1) ?? path;
-    const ascii = name.replace(/[^\x20-\x7e]|["\\]/g, "_");
-
-    return `${kind}; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(name)}`;
-};
-
 export const GET = asPerson(async (request, _context: unknown, kernel): Promise<Response> =>
 {
     await connection();

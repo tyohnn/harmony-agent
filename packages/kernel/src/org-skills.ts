@@ -4,21 +4,22 @@ import {
     currentVersionOf,
     decideRefusal,
     decideVerdict,
-    skillIssue,
-    skillIssueText,
     type Actor,
+    type SkillFile,
     type OrgSkill,
     type SkillVersion,
 } from "@os-playground/agents";
 
 import { rosterOf } from "./access";
 import { ensureTenant, personOf, type KernelConfig } from "./config";
+import { prepareFolder, skillFileBytes, skillFilesOf, storeBlobs, type SkillUpload } from "./skill-folders";
 
 /**
  * 독립 스킬(2026-11-06). 앱에 속하지 않은 스킬이고 판이 쌓이는 조직의 객체다. 글이 서는지는 도메인(`skillIssue`)이, 누가 정하는지는 `decideVerdict` 가 판정한다.
  *
  * ⚠ **사람이 올린 판은 곧바로 서고, 에이전트가 올린 판은 제안이다.** 상태는 장부가 올린 이를 보고 정한다. 이 파일은 에이전트가 제안하는 길
  *    (`addOrgSkillVersion` 에 에이전트를 넘긴다)까지 받고, 에이전트가 부르는 길은 시스템 도구 `skill.propose` 다.
+ * ⚠ **판은 폴더다**(2026-11-07). 글 하나를 받으면 `SKILL.md` 하나뿐인 폴더로 보고, 폴더의 바이트는 판을 적기 전에 바이트 저장소에 둔다(`skill-folders.ts`).
  * ⚠ 한 스킬에 기다리는 제안은 `PENDING_PROPOSAL_LIMIT` 개까지다. 사람이 정하지 않은 제안이 쌓여 승인하는 사람을 덮지 않게 한다.
  */
 /** 한 스킬에 사람이 정하기를 기다리는 제안을 둘 수 있는 수 */
@@ -73,11 +74,12 @@ export const orgSkillDetail = async (id: string, config: KernelConfig): Promise<
         return undefined;
     }
 
-    return { ...(await summarize(skill, config)), versions: await config.store.listSkillVersions(config.tenantId, id) };
+    // ⚠ 폴더를 받기 전의 판도 화면이 트리로 그리도록 `SKILL.md` 하나를 채워 내준다
+    return { ...(await summarize(skill, config)), versions: (await config.store.listSkillVersions(config.tenantId, id)).map((version) => ({ ...version, files: skillFilesOf(version) })) };
 };
 
 /** 스킬을 세우고 첫 판을 올린다. 사람만 한다. 글이 서지 않으면 스킬도 세우지 않는다 */
-export const createOrgSkill = async (name: string, content: string, config: KernelConfig, now: Date = new Date()): Promise<SkillOutcome<SkillDetail>> =>
+export const createOrgSkill = async (name: string, upload: SkillUpload, config: KernelConfig, now: Date = new Date()): Promise<SkillOutcome<SkillDetail>> =>
 {
     await ensureTenant(config);
 
@@ -88,11 +90,17 @@ export const createOrgSkill = async (name: string, content: string, config: Kern
         return refused("스킬은 사람만 만들 수 있어요.", 403);
     }
 
-    const issue = skillIssue(name, content);
+    const folder = prepareFolder(name, upload, config.tenantId);
 
-    if (issue !== undefined)
+    if (!folder.ok)
     {
-        return refused(skillIssueText(issue), 400);
+        return refused(folder.reason, 400);
+    }
+
+    // ⚠ 바이트를 먼저 둔다. 판을 적지 못하면 바이트만 남지만(열쇠가 해시라 다음 판이 다시 쓴다) 바이트 없는 판은 남지 않는다
+    if (!(await storeBlobs(folder.blobs, config)))
+    {
+        return refused("파일을 두지 못했어요. 다시 올려 주세요.", 409);
     }
 
     const created = await config.store.createSkill(config.tenantId, { id: crypto.randomUUID(), name, createdBy: author.userId, createdAt: now.toISOString() });
@@ -107,7 +115,7 @@ export const createOrgSkill = async (name: string, content: string, config: Kern
         return refused("이 조직의 사람만 스킬을 만들 수 있어요.", 403);
     }
 
-    const version = await config.store.addSkillVersion(config.tenantId, created.id, { content, description: frontmatterOf(content)?.description ?? "", authoredBy: author, now: now.toISOString() });
+    const version = await config.store.addSkillVersion(config.tenantId, created.id, { content: folder.entry, files: folder.files, description: frontmatterOf(folder.entry)?.description ?? "", authoredBy: author, now: now.toISOString() });
 
     if (version === undefined)
     {
@@ -124,7 +132,7 @@ export const createOrgSkill = async (name: string, content: string, config: Kern
 /**
  * 새 판. `author` 가 사람이면 곧바로 서고 에이전트면 제안이다. 사람 쪽 길은 부른 사람을 올린 이로 쓰고, 스킬을 만든 사람이나 조직 소유자만 올린다.
  */
-export const addOrgSkillVersion = async (skillId: string, content: string, config: KernelConfig, author: Actor | undefined = humanOf(config), now: Date = new Date()): Promise<SkillOutcome<SkillVersion>> =>
+export const addOrgSkillVersion = async (skillId: string, upload: SkillUpload, config: KernelConfig, author: Actor | undefined = humanOf(config), now: Date = new Date()): Promise<SkillOutcome<SkillVersion>> =>
 {
     if (author === undefined)
     {
@@ -148,11 +156,11 @@ export const addOrgSkillVersion = async (skillId: string, content: string, confi
         return refused("스킬을 만든 사람이나 조직 소유자만 새 판을 올릴 수 있어요. 다른 분은 에이전트에게 제안을 맡겨 주세요.", 403);
     }
 
-    const issue = skillIssue(skill.name, content);
+    const folder = prepareFolder(skill.name, upload, config.tenantId);
 
-    if (issue !== undefined)
+    if (!folder.ok)
     {
-        return refused(skillIssueText(issue), 400);
+        return refused(folder.reason, 400);
     }
 
     if (author.type !== "user" && (await config.store.listSkillVersions(config.tenantId, skillId)).filter((each) => each.status === "proposed").length >= PENDING_PROPOSAL_LIMIT)
@@ -160,7 +168,12 @@ export const addOrgSkillVersion = async (skillId: string, content: string, confi
         return refused(`이 스킬에는 기다리는 제안이 이미 ${PENDING_PROPOSAL_LIMIT}개예요. 사람이 승인하거나 거절한 뒤에 다시 제안해 주세요.`, 409);
     }
 
-    const version = await config.store.addSkillVersion(config.tenantId, skillId, { content, description: frontmatterOf(content)?.description ?? "", authoredBy: author, now: now.toISOString() });
+    if (!(await storeBlobs(folder.blobs, config)))
+    {
+        return refused("파일을 두지 못했어요. 다시 올려 주세요.", 409);
+    }
+
+    const version = await config.store.addSkillVersion(config.tenantId, skillId, { content: folder.entry, files: folder.files, description: frontmatterOf(folder.entry)?.description ?? "", authoredBy: author, now: now.toISOString() });
 
     return version === undefined ? refused("판을 올리지 못했어요. 이 조직의 사람이나 에이전트인지 확인해 주세요.", 403) : { ok: true, value: version };
 };
@@ -218,4 +231,12 @@ export const archiveOrgSkill = async (skillId: string, config: KernelConfig): Pr
     const archived = await config.store.archiveSkill(config.tenantId, skillId);
 
     return archived === undefined ? refused("스킬을 찾지 못했어요.", 404) : { ok: true, value: archived };
+};
+
+/** 판의 파일 하나. 없는 스킬 · 판 · 경로이면 `undefined` 다. 누가 보는지는 스킬 목록과 같아 조직의 사람이면 본다 */
+export const orgSkillFile = async (skillId: string, version: number, path: string, config: KernelConfig): Promise<{ readonly file: SkillFile; readonly bytes: Uint8Array } | undefined> =>
+{
+    const found = await config.store.getSkillVersion(config.tenantId, skillId, version);
+
+    return found === undefined ? undefined : skillFileBytes(found, path, config);
 };

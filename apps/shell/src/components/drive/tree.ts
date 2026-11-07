@@ -5,6 +5,7 @@
  *    그래서 줄의 열쇠는 경로만이 아니라 종류와 경로를 함께 쓴다(`nodeKey`).
  * ⚠ 한 폴더 안에서는 폴더가 먼저, 그다음 파일이 이름 차례로 선다.
  * ⚠ 공간 맨 위의 `memory/` 는 그 공간의 메모리다(2026-11-06). 「메모리」라는 이름으로 맨 앞에 선다. 경로는 그대로 `memory/…` 다.
+ *    공간이 아닌 폴더(스킬의 판)는 `{ memory: false }` 로 세워 `memory/` 도 여느 폴더로 둔다.
  */
 export interface DriveNode
 {
@@ -27,22 +28,22 @@ const empty = (): Building => ({ dirs: new Map(), files: new Set() });
 
 const join = (parent: string, name: string): string => (parent === "" ? name : `${parent}/${name}`);
 
-const freeze = (node: Building, parent: string): ReadonlyArray<DriveNode> =>
+const freeze = (node: Building, parent: string, memory: boolean): ReadonlyArray<DriveNode> =>
 {
     const byName = (left: string, right: string): number => left.localeCompare(right);
-    const memoryFirst = (left: string, right: string): number => (parent === "" ? Number(right === MEMORY_DIR) - Number(left === MEMORY_DIR) : 0) || byName(left, right);
+    const memoryFirst = (left: string, right: string): number => (memory && parent === "" ? Number(right === MEMORY_DIR) - Number(left === MEMORY_DIR) : 0) || byName(left, right);
     const dirs = [...node.dirs.keys()].sort(memoryFirst).map((name): DriveNode => ({
         kind: "dir",
         name,
         path: join(parent, name),
-        children: freeze(node.dirs.get(name) ?? empty(), join(parent, name)),
+        children: freeze(node.dirs.get(name) ?? empty(), join(parent, name), memory),
     }));
     const files = [...node.files].sort(byName).map((name): DriveNode => ({ kind: "file", name, path: join(parent, name), children: [] }));
 
     return [...dirs, ...files];
 };
 
-export const buildTree = (paths: ReadonlyArray<string>): ReadonlyArray<DriveNode> =>
+export const buildTree = (paths: ReadonlyArray<string>, options: { readonly memory?: boolean } = {}): ReadonlyArray<DriveNode> =>
 {
     const root = empty();
 
@@ -69,8 +70,12 @@ export const buildTree = (paths: ReadonlyArray<string>): ReadonlyArray<DriveNode
         node.files.add(name);
     }
 
-    return freeze(root, "");
+    return freeze(root, "", options.memory ?? true);
 };
+
+/** 나무의 모든 폴더 경로. 처음부터 다 펴 둘 때 쓴다 */
+export const folderPaths = (nodes: ReadonlyArray<DriveNode>): ReadonlyArray<string> =>
+    nodes.flatMap((node) => (node.kind === "dir" ? [node.path, ...folderPaths(node.children)] : []));
 
 /** 그 파일을 담은 폴더들의 경로. 연 파일이 보이도록 펼칠 폴더다(`a/b/c.md` → `a` · `a/b`) */
 export const ancestors = (path: string): ReadonlyArray<string> =>

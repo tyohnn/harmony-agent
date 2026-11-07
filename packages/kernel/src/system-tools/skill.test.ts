@@ -98,4 +98,15 @@ describe("skill.propose", () =>
         expect((await config.store.listSkillVersions(config.tenantId, id)).find((each) => each.version === 2)?.authoredBy).toEqual({ type: "instance", instanceId: deployment });
         expect(await skillPropose.call({ name: "authored", content: body("authored") }, caller, { ...config, tenantId: "other-tenant" })).toMatchObject({ ok: false });
     });
+
+    it("곁의 글 파일을 함께 내면 폴더로 서고, 경로가 서지 않거나 SKILL.md 를 files 에 넣으면 받지 않는다", async () =>
+    {
+        const id = await created("with-files");
+        const outcome = await skillPropose.call({ name: "with-files", content: body("with-files"), files: [{ path: "scripts/run.sh", content: "echo 안녕" }] }, caller, config);
+
+        expect(outcome).toMatchObject({ ok: true, data: { version: 2 } });
+        expect((await config.store.getSkillVersion(config.tenantId, id, 2))?.files.map((file) => file.path)).toEqual(["SKILL.md", "scripts/run.sh"]);
+        expect(await skillPropose.call({ name: "with-files", content: body("with-files"), files: [{ path: "../escape.sh", content: "x" }] }, caller, config)).toMatchObject({ ok: false });
+        expect(await skillPropose.call({ name: "with-files", content: body("with-files"), files: [{ path: "SKILL.md", content: "x" }] }, caller, config)).toMatchObject({ ok: false });
+    });
 });
