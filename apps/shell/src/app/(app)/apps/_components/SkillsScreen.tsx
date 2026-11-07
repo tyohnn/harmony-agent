@@ -70,9 +70,8 @@ function CreateDialog({ open, onOpenChange, onCreated }: { readonly open: boolea
                     <FieldDescription>소문자, 숫자, 하이픈으로 적어 주세요. 만든 뒤에는 바꿀 수 없어요.</FieldDescription>
                 </Field>
                 <Field>
-                    <FieldLabel>폴더</FieldLabel>
                     <SkillFolderPicker label="스킬 폴더" folder={folder} onFolder={setFolder} disabled={saving} />
-                    <FieldDescription>맨 위에 SKILL.md 가 있는 폴더를 골라 주세요. 고르지 않으면 아래 SKILL.md 하나로 만들어요.</FieldDescription>
+                    <FieldDescription>맨 위에 SKILL.md가 있는 폴더를 골라 주세요. 고르지 않으면 아래 SKILL.md 하나로 만들어요.</FieldDescription>
                 </Field>
                 {folder === null
                     ? (

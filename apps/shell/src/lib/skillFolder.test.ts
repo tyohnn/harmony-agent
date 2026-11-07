@@ -19,8 +19,8 @@ describe("폴더 고르기", () =>
 
     it("맨 위에 SKILL.md 가 없거나 4MB 를 넘으면 올리기 전에 막는다", () =>
     {
-        expect(pickFolder([file("my-skill/docs/SKILL.md")])).toEqual({ ok: false, reason: "폴더 맨 위에 SKILL.md 가 있는 폴더를 골라 주세요." });
-        expect(pickFolder([file("my-skill/SKILL.md", 3 * 1024 * 1024), file("my-skill/big.bin", 2 * 1024 * 1024)])).toEqual({ ok: false, reason: "폴더는 모두 4MB 까지 올릴 수 있어요." });
+        expect(pickFolder([file("my-skill/docs/SKILL.md")])).toEqual({ ok: false, reason: "맨 위에 SKILL.md가 있는 폴더를 골라 주세요." });
+        expect(pickFolder([file("my-skill/SKILL.md", 3 * 1024 * 1024), file("my-skill/big.bin", 2 * 1024 * 1024)])).toEqual({ ok: false, reason: "스킬 폴더는 모두 합쳐 4MB까지 올릴 수 있어요." });
     });
 });
 

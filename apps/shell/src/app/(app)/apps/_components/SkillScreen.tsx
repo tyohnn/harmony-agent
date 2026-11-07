@@ -153,7 +153,7 @@ export function SkillScreen({ params }: { readonly params: Promise<{ id: string 
                                 {version.version === detail.current ? <Badge>지금 판</Badge> : null}
                                 <span className="text-[length:var(--ui-text-sm)] text-muted-foreground">{version.authoredBy.name}{version.authoredBy.type === "instance" ? " (에이전트)" : ""} · {version.description}</span>
                                 <div className="ml-auto flex gap-1">
-                                    <Button size="sm" variant="ghost" aria-expanded={open(version)} aria-label={`v${version.version} 파일 ${open(version) ? "접기" : "보기"}`} onClick={() => toggle(version.version)}>{open(version) ? "접기" : `파일 ${version.files.length}개`}</Button>
+                                    <Button size="sm" variant="ghost" aria-expanded={open(version)} aria-label={`${version.version}판 파일 ${open(version) ? "접기" : "보기"}`} onClick={() => toggle(version.version)}>{open(version) ? "접기" : `파일 ${version.files.length}개`}</Button>
                                 </div>
                                 {version.status === "proposed" && !detail.archived
                                     ? (

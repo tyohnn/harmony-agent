@@ -26,7 +26,7 @@ export const POST = asPerson(async (request, _context: unknown, kernel): Promise
 
     if (!body.ok || body.name === undefined)
     {
-        return Response.json({ error: body.ok ? "스킬 이름을 적어 주세요." : body.error }, { status: 400 });
+        return Response.json({ error: body.ok ? "스킬 이름을 적어 주세요." : body.error }, { status: body.ok ? 400 : body.status ?? 400 });
     }
 
     const made = await createOrgSkill(body.name.trim(), body.upload, kernel);

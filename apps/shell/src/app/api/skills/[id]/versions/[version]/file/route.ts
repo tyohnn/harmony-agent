@@ -20,12 +20,12 @@ export const GET = asPerson(async (request, { params }: { params: Promise<{ id: 
     const path = new URL(request.url).searchParams.get("path");
     const number = Number(version);
 
-    if (path === null || !Number.isInteger(number))
+    if (path === null)
     {
         return Response.json({ error: "파일의 경로를 알려 주세요." }, { status: 400 });
     }
 
-    const found = await orgSkillFile(id, number, path, kernel);
+    const found = Number.isInteger(number) ? await orgSkillFile(id, number, path, kernel) : undefined;
 
     if (found === undefined)
     {

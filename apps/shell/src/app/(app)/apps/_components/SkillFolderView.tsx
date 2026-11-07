@@ -13,12 +13,6 @@ import type { SkillFileRow } from "@/lib/attachApi";
 import { paths } from "@/lib/paths";
 import { changesOf, sizeLabel } from "@/lib/skillFolder";
 
-/**
- * 판 하나의 폴더(2026-11-07). 왼쪽은 파일 나무(크기와 앞 판과 견준 바뀜), 오른쪽은 고른 파일의 미리보기다.
- *
- * ⚠ 바뀜은 앞 판과 경로별 해시를 견준다(`compareSkillFiles`). 첫 판에는 달지 않는다. 지운 파일은 나무에 없으니 아래에 따로 적는다.
- * ⚠ 글은 창구가 `text/plain` 으로 주는 것을 그대로 `<pre>` 에 그린다. 그림은 `<img>` 로, 나머지는 받기 단추만 둔다.
- */
 const CHANGE_LABEL: Record<Exclude<FileChange, "same">, string> = { added: "추가", changed: "변경", removed: "삭제" };
 
 function Preview({ skillId, version, file }: { readonly skillId: string; readonly version: number; readonly file: SkillFileRow })
@@ -52,11 +46,17 @@ function Preview({ skillId, version, file }: { readonly skillId: string; readonl
     return (
         <div className="flex flex-col items-start gap-2">
             {inlineSafe(file.mediaType) ? <img src={url} alt={file.path} className="max-h-80 max-w-full rounded border border-border" /> : <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">미리 볼 수 없는 파일이에요.</p>}
-            <Button variant="outline" size="sm" nativeButton={false} render={<a href={url} download />}><Download data-icon="inline-start" aria-hidden />받기</Button>
+            <Button variant="outline" size="sm" nativeButton={false} render={<a href={url} download />}><Download data-icon="inline-start" aria-hidden />파일 받기</Button>
         </div>
     );
 }
 
+/**
+ * 판 하나의 폴더(2026-11-07). 왼쪽은 파일 나무(크기와 앞 판과 견준 바뀜), 오른쪽은 고른 파일의 미리보기다.
+ *
+ * ⚠ 바뀜은 앞 판과 경로별 해시를 견준다(`compareSkillFiles`). 첫 판에는 달지 않는다. 지운 파일은 나무에 없으니 아래에 따로 적는다.
+ * ⚠ 글은 창구가 `text/plain` 으로 주는 것을 그대로 `<pre>` 에 그린다. 그림은 `<img>` 로, 나머지는 받기 단추만 둔다.
+ */
 export function SkillFolderView({ skillId, version, files, before }: {
     readonly skillId: string;
     readonly version: number;

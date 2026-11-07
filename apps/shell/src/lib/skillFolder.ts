@@ -33,18 +33,18 @@ export const pickFolder = <F extends PickedFile>(picked: ReadonlyArray<F>): Pick
 
     if (!files.some((each) => each.path === SKILL_ENTRY))
     {
-        return { ok: false, reason: "폴더 맨 위에 SKILL.md 가 있는 폴더를 골라 주세요." };
+        return { ok: false, reason: "맨 위에 SKILL.md가 있는 폴더를 골라 주세요." };
     }
 
     if (size > SKILL_FOLDER_LIMIT)
     {
-        return { ok: false, reason: `폴더는 모두 ${Math.floor(SKILL_FOLDER_LIMIT / 1024 / 1024)}MB 까지 올릴 수 있어요.` };
+        return { ok: false, reason: `스킬 폴더는 모두 합쳐 ${Math.floor(SKILL_FOLDER_LIMIT / 1024 / 1024)}MB까지 올릴 수 있어요.` };
     }
 
     return { ok: true, files, skipped: all.length - files.length, size };
 };
 
-/** 사람이 읽는 크기 */
+/** 사람이 읽는 크기다 */
 export const sizeLabel = (bytes: number): string =>
     bytes < 1024 ? `${bytes}B` : bytes < 1024 * 1024 ? `${(bytes / 1024).toFixed(1)}KB` : `${(bytes / 1024 / 1024).toFixed(1)}MB`;
 

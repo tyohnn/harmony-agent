@@ -47,7 +47,7 @@ export const POST = asPerson(async (request, { params }: { params: Promise<{ id:
 
     if (!body.ok)
     {
-        return Response.json({ error: body.error }, { status: 400 });
+        return Response.json({ error: body.error }, { status: body.status ?? 400 });
     }
 
     const added = await addOrgSkillVersion((await params).id, body.upload, kernel);
