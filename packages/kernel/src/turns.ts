@@ -1,39 +1,24 @@
 import { randomUUID } from "node:crypto";
 
-import { audienceOf } from "@os-playground/agents";
 import { fold, type ChannelInbound, type Relay, type TurnOptions } from "@os-playground/session";
 
 import { seatOf } from "./access";
-import { skillPlugins } from "./app-bundles";
-import { appTurn, widgetImages } from "./app-turn";
-import { filesOf } from "./app-files";
-import { listApps } from "./apps";
 import { saveAttachments, type Upload } from "./attachments";
-import { seatLoad } from "./attach-seat";
-import { workspaceChanges } from "./changes";
 import { startComputer } from "./computers";
 import { ensureTenant, personOf, type KernelConfig, type KernelMode } from "./config";
-import { definitionOptions } from "./instances";
 import { captureTurn } from "./memory-capture";
-import { memoryPrompt } from "./memory-context";
-import { runReal } from "./real";
 import { seatKey } from "./runner/host";
-import { seatDrive } from "./seat-drive";
-import { prepareSeat, seatPlaces } from "./seats";
+import { prepareSeat } from "./seats";
 import { openRecorder, recordedTurn } from "./recordings";
-import { briefingFor } from "./channel-briefing";
 import { wakeOnNotes } from "./channel-session";
 import { recordThreadTurn } from "./channel-wake";
 import { bindingOf, contextOf, live, loadSession, persister, placesOf, sdkVersion, type LiveSession, type PreparedMessage, type QueuedItem, type TurnHandle } from "./registry";
 import { runReplay } from "./replay";
-import { sessionSetting, withSessionCredentials } from "./session-spec";
+import { sessionSetting } from "./session-spec";
 import type { RunContext } from "./run";
-import { proxyForTurn } from "./turn-proxy";
-import { replayedTools, systemToolNames, systemTurn } from "./system-tools/turn";
-import { SYSTEM_TOOLS } from "./system-tools/index";
-import { turnTranscripts } from "./transcripts";
+import { replayedTools } from "./system-tools/turn";
+import { briefTurn, realTurn } from "./turn-real";
 import { turnOptionsFor } from "./turn-options";
-import { wideningGate, type WideningGate } from "./widening";
 import { sameSaid } from "./wake-text";
 import { prepareWorkspace } from "./workspace";
 
@@ -93,10 +78,6 @@ const prepare = (session: LiveSession, message: OutgoingMessage, config: KernelC
     };
 };
 
-/** 이 세션에서 SDK 가 마지막으로 알려 준 세션 번호. 실물 세션을 이어 갈 때 `resume` 에 준다 */
-const sdkSessionOf = (session: LiveSession): string | undefined =>
-    session.events.map((timed) => timed.event).reduce<string | undefined>((found, event) => (event.kind === "session.started" ? event.sessionId : found), undefined);
-
 const replayTurn = async (session: LiveSession, config: KernelConfig, context: RunContext, index: number): Promise<void> =>
 {
     const said = session.events.flatMap((timed) => (timed.event.kind === "user.said" ? [timed.event.text] : []));
@@ -117,20 +98,6 @@ const replayTurn = async (session: LiveSession, config: KernelConfig, context: R
     }
 
     await runReplay(context, turn.entries, config.replaySpeed, await replayedTools(session.id, session.instance?.record.id, config));
-};
-
-const emitChanges = (context: RunContext): void =>
-{
-    try
-    {
-        const changes = workspaceChanges(context.cwd);
-
-        context.emit({ kind: "files.changed", files: changes.files, patch: changes.patch });
-    }
-    catch
-    {
-        // git 을 읽지 못하면 바뀐 파일 카드만 서지 않는다
-    }
 };
 
 const runTurn = (session: LiveSession, config: KernelConfig, sent: PreparedMessage, queueId?: string): void =>
@@ -160,23 +127,10 @@ const runTurn = (session: LiveSession, config: KernelConfig, sent: PreparedMessa
     });
 
     const instance = session.instance;
-    const audience = audienceOf(session.seat);
-    // ⚠ DM 에서 더 넓은 자리에 쓰기의 허락 장부는 실물 차례마다 하나다(2026-11-06)
-    let gate: WideningGate | undefined;
 
     const run = async (): Promise<void> =>
     {
-        const briefing = instance === undefined ? undefined : await briefingFor(session, await systemToolNames(session.id, instance.record.id, config), config).catch((error: unknown) =>
-        {
-            console.error(`[kernel] 채널 브리핑을 짓지 못했어요(${session.id})`, error);
-
-            return undefined;
-        });
-
-        if (briefing !== undefined)
-        {
-            context.emit({ kind: "channel.briefed", mode: briefing.mode, text: briefing.text, tokens: briefing.tokens, cut: [...briefing.cut] });
-        }
+        const briefing = await briefTurn(session, config, context);
 
         if (session.mode === "replay")
         {
@@ -185,101 +139,7 @@ const runTurn = (session: LiveSession, config: KernelConfig, sent: PreparedMessa
             return;
         }
 
-        if (config.route === "none")
-        {
-            context.emit({ kind: "session.failed", message: "실물 세션을 열 열쇠가 없어요. CLAUDE_API_KEY 를 넣어 주세요." });
-
-            return;
-        }
-
-        if (!session.home)
-        {
-            prepareWorkspace(config.root, session.id);
-        }
-
-        const seat = seatKey(session.id, instance?.record.id, session.seat);
-        // ⚠ 배포의 세션은 그 자리의 디스크에 공간을 맞춘다(`seat-drive.ts`). 맞추지 못해도 차례는 돈다(드라이브 없이)
-        //    작업 폴더(머리의 `seat`)와 드라이브의 자리(지금 정한 자리)가 어긋나면 드라이브를 붙이지 않는다. 둘이 다른 자리를 가리키면 안 된다
-        const seated = seatPlaces(seat);
-        const seatDisk = instance === undefined || seated === undefined || seated.work !== session.places.cwd ? undefined : prepareSeat(config.root, seat);
-        const drive = instance === undefined || seatDisk === undefined ? undefined : await seatDrive(session.id, { id: instance.record.id, name: instance.record.name }, seatDisk, config).catch((error: unknown) =>
-        {
-            console.error(`[kernel] 자리의 드라이브를 정하지 못했어요(${session.id})`, error);
-
-            return undefined;
-        });
-
-        const resume = sdkSessionOf(session);
-        // ⚠ 배포가 있는 세션은 그 자리에 붙은 앱과 독립 스킬만 싣는다(`attach-seat.ts`). 배포 없는 세션은 설치한 앱을 모두 싣는다
-        const loadedSeat = await seatLoad(session.id, instance?.record.id, await listApps(config), config);
-        const apps = loadedSeat.apps;
-        const turnApps = await appTurn(apps, session.id, context, await withSessionCredentials(session.id, config));
-        const appSkills = await skillPlugins(apps, config);
-        const plugins = [...appSkills.plugins, ...loadedSeat.skills.plugins];
-        const names = [...appSkills.names, ...loadedSeat.skills.names];
-        // ⚠ 메모리는 그 세션의 자격으로 읽는다. 읽지 못해도 차례는 돈다(메모리 없이)
-        const memory = instance === undefined ? undefined : await memoryPrompt(session.id, instance.record.id, config).catch((error: unknown) =>
-        {
-            console.error(`[kernel] 메모리를 읽지 못했어요(${session.id})`, error);
-
-            return undefined;
-        });
-        const definition = instance?.definition === undefined ? undefined : definitionOptions(instance.definition, memory, names);
-
-        // ⚠ 정의가 적었지만 싣지 못한 스킬은 알릴 사건 종류가 없어 서버 기록에만 남긴다. 세션 화면에는 보이지 않는다
-        //   (`docs/decisions/2026-11-06-정의의-스킬은-설치한-앱의-스킬을-가리키고-SDK-의-필터로-넘긴다.md`)
-        if (definition?.droppedSkills !== undefined)
-        {
-            console.warn(`[kernel] 정의의 스킬을 싣지 않았어요(${session.id}): ${definition.droppedSkills.map((dropped) => `${dropped.skill.skill_id}(${dropped.reason})`).join(", ")}`);
-        }
-
-        const system = await systemTurn(session.id, instance?.record.id, config, SYSTEM_TOOLS);
-        // ⚠ 허락은 그 차례의 `os` 창구 장부에 적는다. 시스템 도구가 없는 차례에는 넓힐 쓰기도 없다
-        gate = instance === undefined || system === undefined ? undefined : wideningGate({ sessionId: session.id, instanceId: instance.record.id }, audience, config, system.approve);
-        // ⚠ 모델의 열쇠와 앱 서버의 열쇠는 실행기에 주지 않고 서버의 대리 창구 뒤에 둔다(`turn-proxy.ts`). `os` 서버는 제 열쇠가 따로 있어 넣지 않는다
-        const proxy = await proxyForTurn({ sessionId: session.id, sdkEnv: config.sdkEnv, servers: { ...(definition?.mcpServers ?? {}), ...turnApps.servers } }, config, () => system?.release());
-
-        // ⚠ 시스템 도구의 차례는 끝나면 창구의 장부에서 지운다. 그 뒤로는 그 차례의 열쇠가 듣지 않는다(`system-tools/remote.ts`)
-        try
-        {
-            await runReal(turnApps.context, config, {
-                ...(resume === undefined ? {} : { resume }),
-                ...(message.options === undefined ? {} : { options: message.options }),
-                // ⚠ 화면 상태의 imageIds 는 사람의 그림 첨부와 같은 길로 모델에 그림으로 간다. 사건(`user.said`)에는 적지 않는다
-                attachments: [...message.attachments, ...widgetImages(appContext, filesOf(session.id, session.events.map((timed) => timed.event)))],
-                excerpts: message.excerpts,
-                ...(definition === undefined ? {} : { definition }),
-                ...(instance?.record.budgetUsd === undefined ? {} : { budgetUsd: instance.record.budgetUsd }),
-                ...(apps.length === 0 && appContext.length === 0
-                    ? {}
-                    : { apps: { servers: turnApps.servers, allowedTools: turnApps.allowedTools, disallowedTools: turnApps.disallowedTools, context: appContext, observe: turnApps.observe, prepareInput: turnApps.prepareInput, afterTool: turnApps.afterTool, ...(turnApps.note === undefined ? {} : { note: turnApps.note }) } }),
-                ...(system === undefined ? {} : { system }),
-                ...(proxy === undefined ? {} : { proxy }),
-                ...(plugins.length === 0 ? {} : { plugins }),
-                ...(briefing === undefined ? {} : { briefing: briefing.text }),
-                ...(gate === undefined ? {} : { widening: gate }),
-                ...(drive === undefined ? {} : { drive }),
-                transcripts: turnTranscripts(session.id, config),
-                seat,
-                onInterrupt: (interrupt) =>
-                {
-                    handle.interrupt = async () =>
-                    {
-                        abort.abort();
-                        await interrupt();
-                    };
-                },
-                onStopTask: (stop) =>
-                {
-                    handle.stopTask = stop;
-                },
-            });
-        }
-        finally
-        {
-            await Promise.all([system?.release(), proxy?.release()]);
-        }
-        emitChanges(context);
+        await realTurn(session, config, context, { message, handle, appContext, ...(briefing === undefined ? {} : { briefing }) });
     };
 
     // ⚠ 채널 스레드가 그 차례에서 끝났으면 코디네이터의 채널 세션에 알린다(10c-5). 멈춘 차례는 알리지 않는다. 실패해도 세션은 그대로 간다
