@@ -16,13 +16,19 @@ const header: RecordingHeader = { kind: "header", version: 1, prompt: "메모 �
 
 const NOW = new Date("2026-11-06T23:00:00.000Z");
 
+/**
+ * 만료는 먼 앞날에 둔다. Postgres 장부는 차례를 열 때 DB 의 `now()` 로 만료가 지난 차례를 걷으므로, 가까운 날짜를 박아 두면 그 날이 지난 뒤에는
+ * 열자마자 걷혀 계약이 실패한다(만료를 2026-11-07 05:00Z 로 두었다가 그 시각에 깨졌다). 만료가 지난 경우는 `now` 를 만료로 주어 잰다.
+ */
+const EXPIRES_AT = "2099-01-01T00:00:00.000Z";
+
 const person: Principal = { kind: "person", userId: "00000000-0000-4000-8000-000000000101", role: "owner", name: "김지수" };
 
 const opened = async (store: Store, tenantId: string): Promise<string> =>
     (await store.createSession({ id: id(), tenantId, header, createdAt: "2026-11-06T22:00:00.000Z" })).id;
 
 const turnOf = (sessionId: string, extra: Partial<SystemTurnRecord> = {}): SystemTurnRecord =>
-    ({ turnId: id(), sessionId, instanceId: id(), tools: ["drive.read", "drive.write"], principal: person, expiresAt: "2026-11-07T05:00:00.000Z", ...extra });
+    ({ turnId: id(), sessionId, instanceId: id(), tools: ["drive.read", "drive.write"], principal: person, expiresAt: EXPIRES_AT, ...extra });
 
 export const systemTurnContract = (ready: () => Promise<Store>, A: string, B: string): void =>
 {
@@ -128,7 +134,7 @@ export const systemTurnContract = (ready: () => Promise<Store>, A: string, B: st
     {
         const store = await ready();
         const sessionId = await opened(store, A);
-        const turn = { turnId: id(), sessionId, sealed: "v1.abcdef01.iv.body", expiresAt: "2026-11-07T05:00:00.000Z" };
+        const turn = { turnId: id(), sessionId, sealed: "v1.abcdef01.iv.body", expiresAt: EXPIRES_AT };
 
         expect(await store.openProxyTurn(A, turn)).toBe(true);
         expect(await store.openProxyTurn(A, turn)).toBe(false);
