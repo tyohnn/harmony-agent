@@ -10,13 +10,14 @@ import { composePrompt, imageBlocks } from "./attachments";
 import type { KernelConfig } from "./config";
 import type { DefinitionOptions } from "./instances";
 import { createNormalizer } from "./normalize";
-import { ASK_FAILED, HOLD_FAILED, hookAnswer, noteSystemCall, permissionAnswer, settled } from "./real-answers";
+import { ASK_FAILED, HOLD_FAILED, hookAnswer, noteSystemCall, permissionAnswer, settled, toolCallOf } from "./real-answers";
 import type { RunContext } from "./run";
 import { runnerEnv } from "./runner/host";
 import { runnerHost, type RunnerHost, type RunnerLink } from "./runner/local";
 import type { TurnSpec } from "./runner/spec";
 import type { PermissionAnswer } from "./runner/wire";
 import { runningTasks } from "./running-tasks";
+import { sliceWatch, type SliceDeadlines, type SliceOutcome } from "./slice";
 import { driveAnswer, type SeatDrive } from "./seat-drive";
 import { transcriptAnswer, type TurnTranscripts } from "./transcripts";
 import { behindProxy, modelEnvOf, type OpenedProxy } from "./turn-proxy";
@@ -84,6 +85,8 @@ export interface RealTurn
     readonly transcripts?: TurnTranscripts;
     /** 실행기의 자리(`runner/host.ts` 의 `seatKey`). 배포가 있으면 `<배포>/<자리>`, 없으면 `session/<세션>` 이다. 주지 않으면(테스트) `session` 이다 */
     readonly seat?: string;
+    /** 조각으로 도는 차례의 마감(`slice.ts`). 주면 도구의 경계에서 끊고 `turn.sliced` 로 끝난다. 주지 않으면 끝까지 돈다 */
+    readonly slice?: SliceDeadlines;
     /** 차례를 멈추는 손잡이를 넘겨받는다. 사람이 멈춤 단추를 누르면 부른다 */
     readonly onInterrupt: (interrupt: () => Promise<void>) => void;
     /** 백그라운드 작업 하나를 멈추는 손잡이를 넘겨받는다. 곁칸의 멈춤 단추가 부른다 */
@@ -204,13 +207,16 @@ const decodeEvent = Schema.decodeUnknownResult(SessionEvent);
  *    `PermissionRequest` 훅 같은 말이 오기 때문이다. 그래서 나누기 전과 사건의 차례가 같다(`real-order.test.ts`).
  * ⚠ 판정이 실패해도 답은 보내 실행기가 멈춰 서지 않게 한다. 도구를 쓰기 전의 훅은 묻기, 다른 훅은 빈 답, 승인은 거절이다.
  */
-export const runReal = async (context: RunContext, config: KernelConfig, turn: RealTurn, host: RunnerHost = runnerHost(config)): Promise<void> =>
+export const runReal = async (context: RunContext, config: KernelConfig, turn: RealTurn, host: RunnerHost = runnerHost(config)): Promise<SliceOutcome> =>
 {
     const normalize = createNormalizer();
     const tasks = runningTasks();
     const stops = new Map<string, () => void>();
     // ⚠ 실행기에는 고른 환경과 그 차례의 열쇠만 넘긴다. 실행기 안의 모델이 셸로 환경을 읽을 수 있다(`runner/host.ts` 의 `runnerEnv`)
     const link: RunnerLink = host.open({ key: turn.seat ?? "session" }, { ...runnerEnv(config.sdkEnv), ...modelEnvOf(config.sdkEnv, turn.proxy), ...(turn.system?.env ?? {}) });
+    const watch = turn.slice === undefined ? undefined : sliceWatch(turn.slice, () => link.send({ type: "interrupt" }));
+    // ⚠ 멈추기로 한 뒤의 SDK 결과는 차례의 끝이 아니다. 비용만 옮겨 `turn.sliced` 에 싣는다
+    let slicedCost = 0;
     let finished = false;
     let ended: { readonly error?: string } | undefined;
     // ⚠ 대화 기록의 쓰기는 받은 차례대로 하나씩 한다(`transcripts.ts`)
@@ -258,13 +264,32 @@ export const runReal = async (context: RunContext, config: KernelConfig, turn: R
 
                         for (const event of normalize(message.message))
                         {
+                            if (watch?.stopping === true && !finished && (event.kind === "session.finished" || event.kind === "session.failed"))
+                            {
+                                slicedCost += event.kind === "session.finished" ? event.costUsd : 0;
+                                continue;
+                            }
+
                             finished = finished || event.kind === "session.finished";
                             context.emit(event, message.message);
                         }
                     }
                     break;
                 case "hook":
+                {
                     context.emit({ kind: "hook", name: message.name, input: message.input });
+
+                    const call = toolCallOf(message.input);
+                    const sliced = watch?.hook(message.name, call === undefined ? undefined : { toolUseId: call.toolUseId, toolName: call.toolName });
+
+                    // ⚠ 마감 뒤에 새 도구를 열려 하면 판정 없이 거절하고 멈춘다. 그 호출은 창구에 적지 않으므로 창구가 받지 않는다
+                    if (sliced?.output !== undefined)
+                    {
+                        link.send({ type: "hook.answer", id: message.id, output: sliced.output, measure: false });
+                        watch?.stop();
+                        break;
+                    }
+
                     // ⚠ 훅의 답은 창구의 장부에 호출을 적은 뒤에 보낸다. 클로드 코드는 답을 받고 곧바로 창구를 부른다
                     void hookAnswer(context, turn, message.name, message.input)
                         .catch((error: unknown) =>
@@ -282,13 +307,20 @@ export const runReal = async (context: RunContext, config: KernelConfig, turn: R
 
                             await noteSystemCall(turn, message.name, message.input, asks);
                             link.send({ type: "hook.answer", id: message.id, output: answer.output, measure: answer.measure });
+
+                            // ⚠ 마감 뒤에 도구 하나가 끝났으면 그 답을 보낸 뒤에 멈춘다
+                            if (sliced?.stop === true)
+                            {
+                                watch?.stop();
+                            }
                         });
                     break;
+                }
                 case "permission":
                 {
                     const held = settled(turn.system?.hold?.(message.toolUseId), `hold ${message.toolUseId}`);
 
-                    void permissionAnswer(context, turn, message)
+                    void permissionAnswer(context, turn, message, watch)
                         .catch((error: unknown): PermissionAnswer => ({ behavior: "deny", message: error instanceof Error ? error.message : String(error) }))
                         .then(async (asked) =>
                         {
@@ -343,13 +375,23 @@ export const runReal = async (context: RunContext, config: KernelConfig, turn: R
     }
     finally
     {
+        watch?.dispose();
         link.close();
     }
 
-    if (finished || context.signal.aborted)
+    const outcome = watch?.outcome();
+
+    if (outcome?.kind === "sliced" && !finished && !context.signal.aborted)
     {
-        return;
+        context.emit({ kind: "turn.sliced", reason: outcome.reason, retry: outcome.retry.map((call) => call.toolUseId), cut: outcome.cut.map((call) => call.toolUseId), costUsd: slicedCost });
+
+        return outcome;
     }
 
-    context.emit({ kind: "session.failed", message: ended === undefined ? "실행기가 끝을 알리지 않고 닫혔어요." : ended.error ?? "SDK 가 결과 없이 끝났어요." });
+    if (!finished && !context.signal.aborted)
+    {
+        context.emit({ kind: "session.failed", message: ended === undefined ? "실행기가 끝을 알리지 않고 닫혔어요." : ended.error ?? "SDK 가 결과 없이 끝났어요." });
+    }
+
+    return { kind: "finished" };
 };

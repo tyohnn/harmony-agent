@@ -8,6 +8,7 @@ import { DENIED, questionAnswer } from "./question";
 import { MEASURED_AT, type RealTurn } from "./real";
 import type { RunContext } from "./run";
 import type { FromRunner, HookOutput, PermissionAnswer } from "./runner/wire";
+import { SLICE_PARKED, type SliceWatch } from "./slice";
 
 // 실물 차례(`real.ts`)가 실행기의 훅 · 승인 물음에 지어 보내는 답과, 그 사이에 `os` 창구의 장부에 적는 것. 판정은 모두 서버가 한다.
 
@@ -61,9 +62,15 @@ export const hookAnswer = async (context: RunContext, turn: RealTurn, name: stri
  *
  * ⚠ 더 넓은 자리에 쓰는 물음은 「항상 허용」을 두지 않는다. 허락 하나는 그 호출 하나에만 쓰인다.
  */
-export const permissionAnswer = async (context: RunContext, turn: RealTurn, asked: Extract<FromRunner, { type: "permission" }>): Promise<PermissionAnswer> =>
+export const permissionAnswer = async (context: RunContext, turn: RealTurn, asked: Extract<FromRunner, { type: "permission" }>, watch?: SliceWatch): Promise<PermissionAnswer> =>
 {
     const requestId = randomUUID();
+
+    // ⚠ 앞 조각에서 사람이 허락하고 멈춘 호출이면 다시 묻지 않는다. 허락 하나는 같은 도구 · 같은 넣은 값의 호출 한 번에만 쓰인다(`slice.ts`)
+    if (watch?.takeApproved(asked.toolName, asked.input) === true)
+    {
+        return { behavior: "allow", keepRules: false };
+    }
 
     // ⚠ 에이전트의 객관식 물음은 승인이 아니라 질문 카드로 묻고, 답을 도구 입력의 `answers` 에 실어 허락한다(2026-11-06)
     if (asked.toolName === QUESTION_TOOL)
@@ -75,7 +82,13 @@ export const permissionAnswer = async (context: RunContext, turn: RealTurn, aske
 
     context.emit({ kind: "permission.asked", requestId, toolUseId: asked.toolUseId, toolName: asked.toolName, input: asked.input, canAlwaysAllow: widened === undefined && asked.canAlwaysAllow, ...(widened === undefined ? {} : { widening: widened.widening }) });
 
-    const decision = await context.ask(requestId);
+    // ⚠ 조각으로 도는 차례는 사람의 답을 부드러운 마감까지만 기다린다. 그 뒤로는 거절로 풀고 조각을 멈춘다(`slice.ts`)
+    const decision = watch === undefined ? await context.ask(requestId) : await watch.wait(context.ask(requestId), { requestId, toolUseId: asked.toolUseId, toolName: asked.toolName, input: asked.input });
+
+    if (decision === "parked")
+    {
+        return { behavior: "deny", message: SLICE_PARKED };
+    }
 
     if (context.signal.aborted)
     {
