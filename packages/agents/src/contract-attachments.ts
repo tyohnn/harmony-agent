@@ -202,7 +202,7 @@ export const attachmentContract = (ready: () => Promise<Store>, A: string, B: st
         expect((await store.getSkillVersion(B, skillId, 1))).toBeUndefined();
     });
 
-    it("점검은 판마다 한 번 적고, 지난 제안은 승인한 판이 되며 사람이 먼저 정한 제안 · 사람이 올린 판은 상태를 바꾸지 않는다", async () =>
+    it("점검은 판마다 한 번 적고, 지난 제안은 승인한 판이 되며 사람이 먼저 정한 제안 · 사람이 올린 판은 상태를 바꾸지 않는다. 거절한 판은 점검을 기다리지 않는다", async () =>
     {
         const store = await ready();
         const userId = await person(store, A);
@@ -225,10 +225,11 @@ export const attachmentContract = (ready: () => Promise<Store>, A: string, B: st
 
         await store.decideSkillVersion(A, skillId, 3, { status: "rejected", decidedBy: userId, now: at(7) });
 
+        expect(await ofSkill()).toEqual([]);
+
         expect(await store.recordSkillReview(A, skillId, 3, review("passed", 8), true)).toMatchObject({ status: "rejected", decidedBy: userId, review: { status: "passed" } });
         expect(await store.recordSkillReview(A, skillId, 3, review("flagged", 9), false)).toBe("reviewed");
         expect(await store.recordSkillReview(B, skillId, 1, review("passed", 9), true)).toBeUndefined();
-        expect(await ofSkill()).toEqual([]);
     });
 
     it("보관한 스킬의 판은 점검을 기다리지 않는다", async () =>

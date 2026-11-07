@@ -37,7 +37,7 @@ export interface AttachmentStore
     listSkillVersions(tenantId: string, skillId: string): Promise<ReadonlyArray<SkillVersion>>;
     /** 제안을 정한다. 제안이 아니면 `not-proposed` 이고, 없으면 `undefined` 다. 두 사람이 겹쳐 정해도 한 번만 들어간다 */
     decideSkillVersion(tenantId: string, skillId: string, version: number, decision: { readonly status: Exclude<VersionStatus, "proposed">; readonly decidedBy: string; readonly now: string }): Promise<SkillVersion | "not-proposed" | undefined>;
-    /** 아직 점검하지 않은 판. 보관하지 않은 스킬의 것만이고 올린 때의 차례로 `limit` 개까지다 */
+    /** 아직 점검하지 않은 판. 보관하지 않은 스킬의 것이고 거절한 판은 뺀다(점검해도 쓸 데가 없다). 올린 때의 차례로 `limit` 개까지다 */
     listUnreviewedSkillVersions(tenantId: string, limit: number): Promise<ReadonlyArray<SkillVersion>>;
     /**
      * 점검을 적는다. 이미 점검한 판이면 `reviewed` 이고, 없으면 `undefined` 다. `approve` 이고 그 판이 아직 제안이면 승인한 판으로 세운다

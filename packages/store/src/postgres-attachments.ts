@@ -397,7 +397,7 @@ export const postgresAttachments = ({ rows, transaction }: Database): Attachment
     {
         const versions = await rows<VersionRow>(
             `select v.* from os.org_skill_version v join os.org_skill s on s.id = v.skill_id and s.tenant_id = v.tenant_id
-             where v.tenant_id = $1 and v.review_status is null and not s.archived
+             where v.tenant_id = $1 and v.review_status is null and v.status <> 'rejected' and not s.archived
              order by v.authored_at, v.skill_id, v.version limit $2`,
             [tenantId, limit],
         );

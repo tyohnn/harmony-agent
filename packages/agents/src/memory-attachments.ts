@@ -224,7 +224,7 @@ export const memoryAttachments = (state: LedgerState, save: () => void): Attachm
         listUnreviewedSkillVersions: async (tenantId, limit) =>
             Object.values(state.orgSkills)
                 .filter((skill) => skill.tenantId === tenantId && !skill.archived)
-                .flatMap((skill) => versionsOf(skill.id).filter((row) => row.review === undefined))
+                .flatMap((skill) => versionsOf(skill.id).filter((row) => row.review === undefined && row.status !== "rejected"))
                 .sort((left, right) => byteOrder(left.authoredAt, right.authoredAt) || byteOrder(left.skillId, right.skillId) || left.version - right.version)
                 .slice(0, limit)
                 .map((row) => structuredClone(row)),
