@@ -15,6 +15,7 @@ import { ScreenFrame } from "@/components/screen/ScreenFrame";
 import { paths } from "@/lib/paths";
 import { json, read } from "@/lib/request";
 import { CHECK_NAMES, CheckView, VersionView } from "@/lib/store";
+import { ErrorText } from "@/components/screen/ErrorText";
 
 /**
  * 판 하나를 내는 화면(7c-3). 위에는 검사(커넥터 · 도메인 소유 확인 · 서버 · 도구 주석 · 처리방침 · 지원 창구 · 스킬)가 서고, 아래에는 ChatGPT 의 제출과
@@ -79,12 +80,12 @@ export function SubmitScreen({ params }: { readonly params: Promise<{ id: string
 
     if (state === null)
     {
-        return <ScreenFrame title="앱 내기"><p className="text-muted-foreground">검사하는 중이에요</p></ScreenFrame>;
+        return <ScreenFrame title="앱 제출"><p className="text-muted-foreground">검사하는 중이에요</p></ScreenFrame>;
     }
 
     if (state === undefined)
     {
-        return <ScreenFrame title="앱 내기"><p role="alert" className="text-destructive">버전을 찾지 못했어요.</p></ScreenFrame>;
+        return <ScreenFrame title="앱 제출"><ErrorText>버전을 찾지 못했어요.</ErrorText></ScreenFrame>;
     }
 
     const passed = state.checks.every((entry) => entry.ok);
@@ -158,8 +159,8 @@ export function SubmitScreen({ params }: { readonly params: Promise<{ id: string
                 <Textarea id="review-account" rows={2} value={account} onChange={(event) => setAccount(event.target.value)} placeholder="아이디 · 비밀번호 · 로그인 순서" />
                 <FieldDescription>심사자에게만 보여요. 추가 인증 없이 들어가는 계정이어야 해요.</FieldDescription>
             </Field>
-            {error === null ? null : <p role="alert" className="text-[length:var(--ui-text-sm)] text-destructive">{error}</p>}
-            <div><Button disabled={busy || !passed} onClick={submit}>내기</Button></div>
+            {error === null ? null : <ErrorText size="sm">{error}</ErrorText>}
+            <div><Button disabled={busy || !passed} onClick={submit}>제출하기</Button></div>
         </ScreenFrame>
     );
 }

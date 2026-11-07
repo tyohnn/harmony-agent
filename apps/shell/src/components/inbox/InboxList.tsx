@@ -12,6 +12,7 @@ import { Inbox } from "@os-playground/ui/icons";
 import { noticeFrom, noticeLink, wallTimeOf } from "@/lib/appAccess";
 import { paths } from "@/lib/paths";
 import { read, send } from "@/lib/request";
+import { ErrorText } from "@/components/screen/ErrorText";
 
 /**
  * 조직의 받은편지함(9단계). 앱이 `notify` 로 보낸 알림과 에이전트가 올린 보고가 최근 것부터 선다. 읽지 않은 알림은 「읽음으로 표시」를 단다.
@@ -65,7 +66,7 @@ export function InboxList()
 
     if (notices === undefined)
     {
-        return <p role="alert" className="text-destructive">알림을 읽지 못했어요. 새로 고쳐 주세요.</p>;
+        return <ErrorText>알림을 읽지 못했어요. 새로고침해 주세요.</ErrorText>;
     }
 
     return notices.length === 0

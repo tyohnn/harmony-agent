@@ -59,6 +59,7 @@ export const listAllTools = async (client: Client): Promise<ReadonlyArray<Tool>>
         return { items: page.tools, ...(page.nextCursor === undefined ? {} : { nextCursor: page.nextCursor }) };
     });
 
+// ⚠ 리소스와 템플릿은 MCP 의 선택 기능이라 받지 않는 서버가 많다. 그 서버는 「없는 메서드」로 답하므로 빈 목록이 맞고, 기록하면 차례마다 같은 줄이 쌓인다
 export const listAllResources = async (client: Client): Promise<ReadonlyArray<Resource>> =>
     allPages(async (cursor) =>
     {

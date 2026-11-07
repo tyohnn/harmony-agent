@@ -19,10 +19,10 @@ export const GET = asPerson(async (request, { params }: { params: Promise<{ id: 
 
     if (!Number.isInteger(from) || !Number.isInteger(to) || from < 1 || to < 1)
     {
-        return Response.json({ error: "견줄 판을 골라 주세요." }, { status: 400 });
+        return Response.json({ error: "견줄 버전을 골라 주세요." }, { status: 400 });
     }
 
     const diff = await compareTemplateVersions((await params).id, from, to, kernel);
 
-    return diff === undefined ? Response.json({ error: "그 판을 찾지 못했어요." }, { status: 404 }) : Response.json(diff);
+    return diff === undefined ? Response.json({ error: "그 버전을 찾지 못했어요." }, { status: 404 }) : Response.json(diff);
 });

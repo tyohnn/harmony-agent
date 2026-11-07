@@ -2,9 +2,11 @@ import {
     approveTools,
     checksPass,
     firstReview,
+    isReviewerOf,
     move,
     needsReviewer,
     readReviewInfo,
+    reviewerList,
     submissionChecks,
     type AppSubmission,
     type AppVersion,
@@ -36,23 +38,7 @@ const decodeAccount = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.St
 
 /** 부른 사람이 심사자인가 */
 export const isReviewer = (config: KernelConfig, env: NodeJS.ProcessEnv = process.env): boolean =>
-{
-    const person = personOf(config);
-
-    if (person === undefined)
-    {
-        return false;
-    }
-
-    const listed = (env.OS_REVIEWERS ?? "").split(",").map((entry) => entry.trim()).filter((entry) => entry !== "");
-
-    if (listed.length > 0)
-    {
-        return listed.includes(person.userId);
-    }
-
-    return env.NODE_ENV !== "production" && config.principal.kind === "person" && config.principal.role === "owner";
-};
+    isReviewerOf(config.principal.kind === "person" ? { userId: config.principal.userId, role: config.principal.role } : undefined, reviewerList(env.OS_REVIEWERS), env.NODE_ENV === "production");
 
 const reviewerOf = (config: KernelConfig): ReviewActor | undefined =>
 {

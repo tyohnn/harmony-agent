@@ -11,6 +11,7 @@ import { cn } from "@os-playground/ui/lib/utils";
 import { listSpace, uploadFile, writeFile, type DriveEntry, type SharedMark } from "@/lib/driveApi";
 import { parseSpace, spaceParam } from "@/lib/drive";
 import { saveLink } from "@/lib/linkApi";
+import { ErrorText } from "@/components/screen/ErrorText";
 
 import { FileEditor } from "./FileEditor";
 import { FileTree } from "./FileTree";
@@ -232,8 +233,8 @@ export function DriveBrowser({ space: given, openPath, readOnly, className }: {
                     )}
             </nav>
             <div className="flex min-h-0 min-w-0 flex-col gap-3 overflow-y-auto p-4">
-                {listing.kind === "failed" ? <p role="alert" className="text-destructive">{listing.error}</p> : null}
-                {error === null ? null : <p role="alert" className="text-[length:var(--ui-text-sm)] text-destructive">{error}</p>}
+                {listing.kind === "failed" ? <ErrorText>{listing.error}</ErrorText> : null}
+                {error === null ? null : <ErrorText size="sm">{error}</ErrorText>}
                 {creating === "link"
                     ? <LinkPaste onSave={paste} onClose={() => setCreating(false)} />
                     : creating === "file"
@@ -242,7 +243,7 @@ export function DriveBrowser({ space: given, openPath, readOnly, className }: {
                         ? <FileView key={`${spaceParam(openSpace)}:${open.path}`} space={openSpace} path={open.path} {...(open.shared === undefined ? {} : { shared: open.shared })} onSaved={() => void reload()} />
                         : listing.kind === "ready" && entries.length === 0
                             ? readOnly === undefined
-                                ? <EmptyState className="m-auto" title="아직 파일이 없어요" description="새 파일을 만들어 첫 판을 저장해 보세요." action={newFile} />
+                                ? <EmptyState className="m-auto" title="아직 파일이 없어요" action={newFile} />
                                 : <EmptyState className="m-auto" title="아직 파일이 없어요" />
                             : listing.kind === "ready"
                                 ? <p className="m-auto text-muted-foreground">왼쪽에서 파일을 골라 주세요.</p>

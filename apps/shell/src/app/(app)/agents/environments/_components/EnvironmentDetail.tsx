@@ -27,6 +27,7 @@ import { DetailFrame } from "@/components/config/DetailFrame";
 import { networkLabel, resourcesLabel, vaultLabel } from "@/lib/environments";
 import { archiveEnvironment, deleteEnvironment, environmentDetail, type EnvironmentDetail as Detail } from "@/lib/environmentsApi";
 import { paths } from "@/lib/paths";
+import { useNowOnce } from "@/lib/useNow";
 
 import { since } from "../../_components/labels";
 import { MCP_TOGGLE, Section } from "./EnvironmentFields";
@@ -58,13 +59,12 @@ export function EnvironmentDetail({ params }: { readonly params: Promise<{ id: s
     const [detail, setDetail] = useState<Detail | null | undefined>(null);
     const [pending, setPending] = useState<Pending>(null);
     const [error, setError] = useState<string | null>(null);
-    const [now, setNow] = useState(0);
+    const now = useNowOnce();
 
     const load = useCallback(() => void environmentDetail(id).then(setDetail), [id]);
 
     useEffect(() =>
     {
-        setNow(Date.now());
         load();
     }, [load]);
 

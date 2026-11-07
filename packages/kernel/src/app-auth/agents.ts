@@ -31,6 +31,7 @@ import { unseal } from "../vault";
 import { bearerFor, credentialFields, markReconnect, openVault, sealJson, type Bearer } from "./credentials";
 import { discover } from "./discovery";
 import { call, postForm, postJson } from "./http";
+import { errorText } from "../failure";
 
 /**
  * 배포의 에이전트 계정(`docs/decisions/2026-11-06-에이전트는-소유자가-앱에-등록한-제-계정으로-들어간다.md`). 규칙은 도메인의 `agent-client.ts` 가 정하고,
@@ -360,7 +361,7 @@ export const agentBearer = async (app: AppManifest, seen: AppCredential, config:
         return issueToken(config, vault.key, credential, secrets, options.now);
     }).catch((error: unknown) =>
     {
-        console.error(`[kernel] 에이전트의 토큰을 받지 못했어요(${app.id})`, error instanceof Error ? error.message : error);
+        console.error(`[kernel] 에이전트의 토큰을 받지 못했어요(${app.id})`, errorText(error));
 
         return { kind: "unavailable" };
     });

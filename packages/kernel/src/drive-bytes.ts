@@ -18,6 +18,7 @@ import {
     type InlineVersion,
 } from "@os-playground/agents";
 import { type KernelConfig } from "./config";
+import { errorText } from "./failure";
 
 /**
  * 드라이브 파일의 바이트. 장부는 판마다 바이트의 자리(`DriveBlob`)를 들고, 바이트는 바이트 저장소(`config.bytes`)에 있다. 이 파일은 그 둘을
@@ -69,7 +70,7 @@ export const moveInline = async (version: InlineVersion, mediaType: string, conf
     }
     catch (error)
     {
-        console.warn(`[kernel] 드라이브의 지난 판을 바이트 저장소로 옮기지 못했어요(${version.id}): ${error instanceof Error ? error.message : String(error)}`);
+        console.warn(`[kernel] 드라이브의 지난 판을 바이트 저장소로 옮기지 못했어요(${version.id}): ${errorText(error)}`);
 
         return undefined;
     }
@@ -202,7 +203,7 @@ export const writeSpaceFile = async (spaceId: string, change: SpaceFileChange, a
     if (blob !== null && typeof outcome !== "object")
     {
         await config.bytes.remove(blob.key).catch((error: unknown) =>
-            console.warn(`[kernel] 장부가 받지 않은 판의 바이트를 지우지 못했어요(${blob.key}): ${error instanceof Error ? error.message : String(error)}`));
+            console.warn(`[kernel] 장부가 받지 않은 판의 바이트를 지우지 못했어요(${blob.key}): ${errorText(error)}`));
     }
 
     return outcome;

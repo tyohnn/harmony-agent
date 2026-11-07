@@ -13,6 +13,8 @@ import { Bot, MoreHorizontal, Send } from "@os-playground/ui/icons";
 import { DetailFrame } from "@/components/config/DetailFrame";
 import { agentDetail, createAgent, saveAgent, type AgentDetail } from "@/lib/agentsApi";
 import { paths } from "@/lib/paths";
+import { ScreenPending } from "@/components/screen/ScreenFrame";
+import { useNowOnce } from "@/lib/useNow";
 
 import { ConfigTab } from "./ConfigTab";
 import { DeploymentsTab, SessionsTab } from "./DeploymentsTab";
@@ -32,24 +34,23 @@ export function AgentDetailScreen({ params }: { readonly params: Promise<{ id: s
     const [detail, setDetail] = useState<AgentDetail | undefined | null>(null);
     const [tab, setTab] = useState("config");
     const [notice, setNotice] = useState<string | null>(null);
-    const [now, setNow] = useState(0);
+    const now = useNowOnce();
 
     const load = useCallback(() => void agentDetail(id).then(setDetail), [id]);
 
     useEffect(() =>
     {
-        setNow(Date.now());
         load();
     }, [load]);
 
     if (detail === null)
     {
-        return null;
+        return <ScreenPending />;
     }
 
     if (detail === undefined)
     {
-        return <EmptyState className="h-full" title="에이전트가 없어요" description="지워졌거나 다른 테넌트의 에이전트예요." action={<Button nativeButton={false} render={<Link href={paths.agents()} />}>에이전트 목록</Button>} />;
+        return <EmptyState className="h-full" title="에이전트가 없어요" description="지워졌거나 볼 수 없는 에이전트예요." action={<Button nativeButton={false} render={<Link href={paths.agents()} />}>에이전트 목록</Button>} />;
     }
 
     const { agent } = detail;
@@ -99,7 +100,7 @@ export function AgentDetailScreen({ params }: { readonly params: Promise<{ id: s
                             const result = await saveAgent(id, config, agent.version);
 
                             setNotice(result.kind === "saved"
-                                ? (result.version === agent.version ? "바뀐 것이 없어 버전을 그대로 두었어요." : `새 버전으로 저장했어요 · v${result.version}`)
+                                ? (result.version === agent.version ? "바뀐 것이 없어 버전을 그대로 뒀어요." : `새 버전으로 저장했어요 · v${result.version}`)
                                 : result.kind === "conflict" ? "그사이 다른 곳에서 고쳤어요. 새로 읽었으니 다시 고쳐 주세요." : "저장하지 못했어요.");
                             load();
                         }}
@@ -108,7 +109,7 @@ export function AgentDetailScreen({ params }: { readonly params: Promise<{ id: s
                 <TabsContent value="sessions"><SessionsTab agentId={id} /></TabsContent>
                 <TabsContent value="deployments"><DeploymentsTab detail={detail} onChange={load} /></TabsContent>
                 <TabsContent value="observability">
-                    <EmptyState className="py-12" title="아직 모은 것이 없어요" description="이 에이전트의 세션에서 오간 사건 · 도구 호출 · 비용을 모아 보여 줄 자리예요." />
+                    <EmptyState className="py-12" title="아직 모은 것이 없어요" />
                 </TabsContent>
             </Tabs>
         </DetailFrame>

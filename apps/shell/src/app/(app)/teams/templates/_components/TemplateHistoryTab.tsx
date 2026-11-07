@@ -14,6 +14,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import type { ConfigView } from "@/components/config/VersionBar";
 import { changeSections, lineDiff, type ChangeKind } from "@/lib/templateDiff";
 import { templateDiff, type TemplateDetail } from "@/lib/templatesApi";
+import { useNowOnce } from "@/lib/useNow";
+import { ErrorText } from "@/components/screen/ErrorText";
 
 import { since } from "../../../agents/_components/labels";
 
@@ -37,7 +39,7 @@ export function TemplateHistoryTab({ detail, onOpenVersion }: { readonly detail:
     const [to, setTo] = useState(latest);
     const [view, setView] = useState<ConfigView>("rendered");
     const [diff, setDiff] = useState<TemplateDiff | undefined | null>(null);
-    const [now, setNow] = useState(0);
+    const now = useNowOnce();
     const versions = [...detail.versions].sort((left, right) => right.version - left.version);
     const before = detail.versions.find((item) => item.version === from)?.content;
     const after = detail.versions.find((item) => item.version === to)?.content;
@@ -45,7 +47,6 @@ export function TemplateHistoryTab({ detail, onOpenVersion }: { readonly detail:
 
     useEffect(() =>
     {
-        setNow(Date.now());
     }, []);
 
     useEffect(() =>
@@ -71,10 +72,10 @@ export function TemplateHistoryTab({ detail, onOpenVersion }: { readonly detail:
 
     return (
         <div className="grid gap-6 py-6 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
-            <Table aria-label="판">
+            <Table aria-label="버전">
                 <TableHeader>
                     <TableRow>
-                        <TableHead>판</TableHead>
+                        <TableHead>버전</TableHead>
                         <TableHead>저장한 때</TableHead>
                     </TableRow>
                 </TableHeader>
@@ -93,13 +94,13 @@ export function TemplateHistoryTab({ detail, onOpenVersion }: { readonly detail:
                 </TableBody>
             </Table>
 
-            <section aria-label="두 판의 차이" className="flex min-w-0 flex-col gap-4">
+            <section aria-label="두 버전의 차이" className="flex min-w-0 flex-col gap-4">
                 <div className="flex flex-wrap items-center gap-2">
-                    <NativeSelect aria-label="앞 판" value={String(from)} onChange={(event) => setFrom(Number(event.target.value))}>
+                    <NativeSelect aria-label="앞 버전" value={String(from)} onChange={(event) => setFrom(Number(event.target.value))}>
                         {versions.map((item) => <NativeSelectOption key={item.version} value={String(item.version)}>{`v${item.version}`}</NativeSelectOption>)}
                     </NativeSelect>
                     <span className="text-muted-foreground">→</span>
-                    <NativeSelect aria-label="뒤 판" value={String(to)} onChange={(event) => setTo(Number(event.target.value))}>
+                    <NativeSelect aria-label="뒤 버전" value={String(to)} onChange={(event) => setTo(Number(event.target.value))}>
                         {versions.map((item) => <NativeSelectOption key={item.version} value={String(item.version)}>{`v${item.version}`}</NativeSelectOption>)}
                     </NativeSelect>
                     <div role="group" aria-label="차이 보기" className="ml-auto flex rounded-md bg-muted p-0.5">
@@ -109,15 +110,15 @@ export function TemplateHistoryTab({ detail, onOpenVersion }: { readonly detail:
                 </div>
 
                 {latest === 1
-                    ? <p className="text-muted-foreground">판이 하나라 견줄 것이 없어요.</p>
+                    ? <p className="text-muted-foreground">버전이 하나라 견줄 것이 없어요.</p>
                     : view === "raw"
-                        ? (raw.length === 0 ? <p className="text-muted-foreground">두 판이 같아요.</p> : <DiffView className="rounded-md border border-border" lines={raw} label={`v${from} → v${to} 차이`} />)
+                        ? (raw.length === 0 ? <p className="text-muted-foreground">두 버전이 같아요.</p> : <DiffView className="rounded-md border border-border" lines={raw} label={`v${from} → v${to} 차이`} />)
                         : diff === null
                             ? null
                             : diff === undefined
-                                ? <p role="alert" className="text-destructive">차이를 읽지 못했어요. 다시 골라 주세요.</p>
+                                ? <ErrorText>차이를 읽지 못했어요. 다시 골라 주세요.</ErrorText>
                                 : sections.length === 0
-                                    ? <p className="text-muted-foreground">두 판이 같아요.</p>
+                                    ? <p className="text-muted-foreground">두 버전이 같아요.</p>
                                     : sections.map((section) => (
                                         <div key={section.title} className="flex flex-col gap-2">
                                             <h3 className="font-medium">{section.title}</h3>

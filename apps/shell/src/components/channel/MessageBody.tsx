@@ -23,7 +23,7 @@ function Mark({ part }: { readonly part: Inline })
         case "strike":
             return <s>{part.text}</s>;
         case "code":
-            return <code className="rounded-[4px] bg-muted px-1 font-mono text-[0.9em]">{part.text}</code>;
+            return <code className="rounded-sm bg-muted px-1 font-mono text-[0.9em]">{part.text}</code>;
         case "link":
             return <a href={part.href} target="_blank" rel="noreferrer" className="text-primary underline-offset-2 hover:underline">{part.text}</a>;
     }
@@ -34,7 +34,7 @@ export function MessageBody({ text, names }: { readonly text: string; readonly n
     return (
         <div className="leading-6 break-words whitespace-pre-wrap">
             {segmentsOf(text, names).map((segment, index) => (segment.kind === "mention"
-                ? <span key={index} data-slot="mention" className="rounded-[4px] bg-primary/15 px-0.5 font-medium text-primary">@{segment.name}</span>
+                ? <span key={index} data-slot="mention" className="rounded-sm bg-primary/15 px-0.5 font-medium text-primary">@{segment.name}</span>
                 : <Fragment key={index}>{inlineOf(segment.text).map((part, at) => <Mark key={at} part={part} />)}</Fragment>))}
         </div>
     );

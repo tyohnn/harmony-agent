@@ -70,7 +70,7 @@ function Account({ me }: { readonly me?: Me })
                     ))}
                 </DropdownMenuGroup>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem render={<Link href={paths.members()} />}><Users aria-hidden />구성원</DropdownMenuItem>
+                <DropdownMenuItem render={<Link href={paths.members()} />}><Users aria-hidden />멤버</DropdownMenuItem>
                 <DropdownMenuItem onClick={() => void logout().then(() => window.location.assign(paths.login()))}><LogOut aria-hidden />로그아웃</DropdownMenuItem>
             </DropdownMenuContent>
         </DropdownMenu>

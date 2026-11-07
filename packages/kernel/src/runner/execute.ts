@@ -8,6 +8,7 @@ import type { SdkQuery, SdkSession } from "./sdk";
 import type { TurnSpec } from "./spec";
 import { transcriptLink } from "./transcript";
 import type { DrivePull, DriveSaved, FromRunner, HookOutput, PermissionAnswer, ToRunner } from "./wire";
+import { errorText } from "../failure";
 
 /**
  * 실행기의 몸통(실행 구조 C-1). 차례 명세 하나로 SDK 의 `query()` 를 열고, 흐름과 콜백을 연결의 말로 옮긴다.
@@ -164,7 +165,7 @@ export const executeTurn = (spec: TurnSpec, env: Readonly<Record<string, string 
         }
         catch (error)
         {
-            console.error(`[runner] 드라이브를 맞추지 못했어요(${phase}): ${error instanceof Error ? error.message : String(error)}`);
+            console.error(`[runner] 드라이브를 맞추지 못했어요(${phase}): ${errorText(error)}`);
         }
     };
 
@@ -310,7 +311,7 @@ export const executeTurn = (spec: TurnSpec, env: Readonly<Record<string, string 
         catch (error)
         {
             await syncDrive("push");
-            send({ type: "end", error: error instanceof Error ? error.message : String(error) });
+            send({ type: "end", error: errorText(error) });
         }
     };
 

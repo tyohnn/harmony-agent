@@ -54,4 +54,4 @@ export const messageHead = (message: MessageView): string =>
 
 /** 메시지 한 줄의 글. 도구는 넣은 값과 결과를 한 줄씩 */
 export const messageBody = (message: MessageView): string =>
-    message.role === "tool" ? `입력 ${JSON.stringify(message.input)}${message.output === undefined ? "" : `\n결과 ${message.output}`}` : message.text;
+    message.role === "tool" ? `입력 ${JSON.stringify(message.input)}${message.output === undefined ? "" : `\n결과 ${message.output}`}` : message.text; // ux-writing: 개발자 콘솔이 도구 호출의 원문을 그대로 보인다

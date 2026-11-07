@@ -4,6 +4,7 @@ import { eachTenant, kernelEnv, type KernelEnv } from "./config";
 import { compileMemories, type Compiler } from "./memory-compile";
 import { wakeSessions } from "./session-wakes";
 import { startScheduler as startClock, tick } from "./wake";
+import { errorText } from "./failure";
 
 /**
  * 시계. 배포의 일정(`tick`, 앱이 청한 다시 깨우기를 함께)을 깨우고, 에이전트가 예약한 세션의 다시 깨우기(`wakeSessions`)를 보낸다.
@@ -56,7 +57,7 @@ export const compileAll = async (env: KernelEnv, now: Date = new Date(), compile
 
     return (await eachTenant(env, "memory", async (config) => compileMemories(config, compiler, now).catch((error: unknown) =>
     {
-        console.error("[kernel] 메모리를 정리하지 못했어요", error instanceof Error ? error.message : error);
+        console.error("[kernel] 메모리를 정리하지 못했어요", errorText(error));
 
         return 0;
     }))).reduce((sum, count) => sum + count, 0);
@@ -91,7 +92,7 @@ export const tickClock = async (env: KernelEnv, now: Date = new Date(), dispatch
 
     const rescanned = await rescanListings(env, now).catch((error: unknown) =>
     {
-        console.error("[kernel] 스토어의 목록을 다시 스캔하지 못했어요", error instanceof Error ? error.message : error);
+        console.error("[kernel] 스토어의 목록을 다시 스캔하지 못했어요", errorText(error));
 
         return 0;
     });

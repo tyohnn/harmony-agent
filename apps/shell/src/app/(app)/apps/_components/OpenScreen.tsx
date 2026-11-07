@@ -8,10 +8,11 @@ import { Button } from "@os-playground/ui/components/button";
 import { Field, FieldLabel } from "@os-playground/ui/components/field";
 import { Textarea } from "@os-playground/ui/components/textarea";
 
-import { ScreenFrame } from "@/components/screen/ScreenFrame";
+import { ScreenFrame, ScreenPending } from "@/components/screen/ScreenFrame";
 import { paths } from "@/lib/paths";
 import { json, read, send } from "@/lib/request";
 import { OpenTargetView } from "@/lib/store";
+import { ErrorText } from "@/components/screen/ErrorText";
 
 /**
  * 딥링크 「앱 열기」(7c-4, ChatGPT 의 `chatgpt.com/plugins/<번호>?open_in_app` 에 해당). 개발자가 제 홈의 단추에 이 주소를 건다.
@@ -55,7 +56,7 @@ export function OpenScreen({ params, searchParams }: { readonly params: Promise<
 
     if (target === null)
     {
-        return null;
+        return <ScreenPending />;
     }
 
     if (target === undefined || target.kind !== "installed")
@@ -88,7 +89,7 @@ export function OpenScreen({ params, searchParams }: { readonly params: Promise<
                 <FieldLabel htmlFor="open-prompt">첫 말</FieldLabel>
                 <Textarea id="open-prompt" rows={3} value={text} onChange={(event) => setText(event.target.value)} />
             </Field>
-            {error === null ? null : <p role="alert" className="text-[length:var(--ui-text-sm)] text-destructive">{error}</p>}
+            {error === null ? null : <ErrorText size="sm">{error}</ErrorText>}
             <div><Button disabled={busy || text.trim() === ""} onClick={open}>새 세션에서 열기</Button></div>
         </ScreenFrame>
     );

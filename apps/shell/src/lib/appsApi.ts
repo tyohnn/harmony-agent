@@ -249,3 +249,9 @@ export type WidgetRequest =
 /** 화면이 세션에 하는 일(말 보내기 · 문맥 붙이기 · 화면 상태) */
 export const widgetRequest = async (sessionId: string, toolUseId: string, body: WidgetRequest): Promise<Outcome<unknown>> =>
     request(paths.widgetApi(sessionId, toolUseId), json(body));
+
+/** 설치한 앱을 지운다 */
+export const removeApp = async (appId: string): Promise<Outcome<unknown>> => request(paths.appApi(appId), { method: "DELETE" });
+
+/** 앱 연결을 끊는다. `holder` 를 주면 그 배포의 연결이다 */
+export const disconnectApp = async (appId: string, holder?: string): Promise<Outcome<unknown>> => request(paths.appConnectionApi(appId, holder), { method: "DELETE" });

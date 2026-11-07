@@ -7,6 +7,7 @@ import { ScreenFrame } from "@/components/screen/ScreenFrame";
 import { paths } from "@/lib/paths";
 import { json, read, send } from "@/lib/request";
 import { PublisherView } from "@/lib/store";
+import { ErrorText } from "@/components/screen/ErrorText";
 import { Button } from "@os-playground/ui/components/button";
 import { Card } from "@os-playground/ui/components/card";
 import { Field, FieldDescription, FieldLabel } from "@os-playground/ui/components/field";
@@ -58,7 +59,7 @@ function ProfileForm({ profile, onSaved }: { readonly profile: PublisherView | n
                 <FieldLabel htmlFor="publisher-email">지원 메일 (선택)</FieldLabel>
                 <Input id="publisher-email" value={supportEmail} onChange={(event) => setSupportEmail(event.target.value)} />
             </Field>
-            {error === null ? null : <p role="alert" className="text-[length:var(--ui-text-sm)] text-destructive">{error}</p>}
+            {error === null ? null : <ErrorText size="sm">{error}</ErrorText>}
             <div><Button disabled={saving || displayName.trim() === ""} onClick={save}>{profile === null ? "만들기" : "저장"}</Button></div>
         </Card>
     );

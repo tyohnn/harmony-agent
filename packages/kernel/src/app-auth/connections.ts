@@ -1,4 +1,4 @@
-import { connectionView, holderPerson, personHolder, protectedByTools, type AppManifest, type ConnectionView, type CredentialHolder } from "@os-playground/apps";
+import { connectionView, holderPerson, ownsConnection, personHolder, protectedByTools, type AppManifest, type ConnectionView, type CredentialHolder } from "@os-playground/apps";
 import { canRegisterAgent, canSeeChannel, channelHolderOf, channelOfKey } from "@os-playground/agents";
 
 import { rosterOf, seatOf, seesSeat } from "../access";
@@ -105,9 +105,8 @@ export const sessionConnection = async (app: AppManifest, sessionId: string, con
     const holder = scoped.credentialHolder ?? "org";
     const person = holderPerson(holder);
     const manageAt = person === undefined && !agent ? holder : "me";
-    const mine = agent
-        ? config.principal.kind === "person" && canRegisterAgent(config.principal, await rosterOf(config))
-        : person === undefined || (config.principal.kind === "person" && config.principal.userId === person);
+    const caller = config.principal.kind === "person" ? config.principal.userId : undefined;
+    const mine = ownsConnection({ agent, holderPerson: person }, caller, agent && config.principal.kind === "person" && canRegisterAgent(config.principal, await rosterOf(config)));
     const view = connectionView(active, app.server.url);
 
     if (view.state !== "not-connected")

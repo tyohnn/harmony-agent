@@ -265,3 +265,28 @@ export const firstReview = (input: { readonly read: BundleRead; readonly checks:
 
     return lines.join(" ");
 };
+
+/** 심사를 부르는 사람. 사람이 아니면 `undefined` 다 */
+export interface ReviewCaller
+{
+    readonly userId: string;
+    readonly role: string;
+}
+
+/**
+ * 심사자인가. 심사자 명부(`OS_REVIEWERS`)가 있으면 거기 적힌 사람만이고, 명부가 비었으면 운영이 아닐 때 조직 소유자다.
+ *
+ * ⚠ 운영에서 명부가 비면 아무도 심사하지 못한다. 소유자가 제 앱을 스스로 승인하는 길을 열지 않는다.
+ */
+export const isReviewerOf = (caller: ReviewCaller | undefined, reviewers: ReadonlyArray<string>, production: boolean): boolean =>
+{
+    if (caller === undefined)
+    {
+        return false;
+    }
+
+    return reviewers.length > 0 ? reviewers.includes(caller.userId) : !production && caller.role === "owner";
+};
+
+/** 심사자 명부. 쉼표로 나눈 사람 번호이고 빈칸은 걷는다 */
+export const reviewerList = (listed: string | undefined): ReadonlyArray<string> => (listed ?? "").split(",").map((entry) => entry.trim()).filter((entry) => entry !== "");

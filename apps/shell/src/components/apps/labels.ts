@@ -10,7 +10,7 @@ export const WIDGET_LABELS = {
     toFullscreen: "크게 보기",
     close: "닫기",
     stateFailed: "화면 상태를 저장하지 못했어요.",
-    pick: { title: "파일 고르기", empty: "이 대화에 올린 파일이 없어요.", choose: "고르기", cancel: "취소" },
+    pick: { title: "파일 고르기", empty: "이 대화에 올린 파일이 없어요.", choose: "고르기", cancel: "닫기" },
     link: { title: "이 링크를 열까요?", body: (app: string) => `${app}에서 새 탭으로 이 주소를 열려고 해요.`, open: "열기", close: "닫기" },
     back: "뒤로",
     openInApp: "앱에서 열기",

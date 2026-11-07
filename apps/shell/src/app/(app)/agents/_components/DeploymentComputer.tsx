@@ -13,6 +13,7 @@ import type { DeploymentRow } from "@/lib/agentsApi";
 import { computerLabel, networkLabel, packagesLabel, partsLabel } from "@/lib/environments";
 import { computerView, listEnvironments, restartComputer, setDeploymentEnvironment, type ComputerView, type EnvironmentRow } from "@/lib/environmentsApi";
 import { paths } from "@/lib/paths";
+import { ErrorText } from "@/components/screen/ErrorText";
 
 import { wallTime } from "./labels";
 
@@ -128,7 +129,7 @@ export function DeploymentComputer({ deployment, onChange }: { readonly deployme
                     </Alert>
                 )
                 : null}
-            {error === null ? null : <p role="alert" className="text-destructive">{error}</p>}
+            {error === null ? null : <ErrorText>{error}</ErrorText>}
         </div>
     );
 }

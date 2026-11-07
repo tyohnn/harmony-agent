@@ -4,6 +4,7 @@ import { kernelEnv, systemKernel, type KernelConfig, type KernelEnv } from "./co
 import { whenIdle } from "./idle";
 import { sendMessage } from "./turns";
 import { SAFETY_NET_MS, wakeClock, type WakeClock } from "./wake-clock";
+import { errorText } from "./failure";
 
 /**
  * 때가 온 세션의 예약(`session_wake`, 2026-11-06)마다 그 세션에 예약한 말을 보낸다. 예약은 에이전트가 시스템 도구(`system-tools/wake.ts`)로 적고,
@@ -38,7 +39,7 @@ const fire = async (wake: SessionWake, config: KernelConfig, now: Date, clock: W
 
     if (claimed.status !== "pending")
     {
-        await clock.disarm(claimed).catch((error: unknown) => console.error(`[kernel] 끝난 예약을 바깥 시계에서 거두지 못했어요(${wake.id})`, error instanceof Error ? error.message : error));
+        await clock.disarm(claimed).catch((error: unknown) => console.error(`[kernel] 끝난 예약을 바깥 시계에서 거두지 못했어요(${wake.id})`, errorText(error)));
     }
 
     if (!live)
@@ -48,7 +49,7 @@ const fire = async (wake: SessionWake, config: KernelConfig, now: Date, clock: W
 
     const result = await sendMessage(wake.sessionId, { text: wake.prompt }, config).catch((error: unknown) =>
     {
-        console.error(`[kernel] 예약한 말을 세션에 보내지 못했어요(${wake.id})`, error instanceof Error ? error.message : error);
+        console.error(`[kernel] 예약한 말을 세션에 보내지 못했어요(${wake.id})`, errorText(error));
 
         return "missing" as const;
     });
@@ -95,7 +96,7 @@ export const fireScheduledWake = async (
     if (wake === undefined)
     {
         // 장부에 없거나 끝난 예약이 아직 불리면 바깥 시계에 남은 찌꺼기다. 거두고 끝낸다
-        await clock.disarm({ id: payload.wakeId, tenantId: payload.tenantId }).catch((error: unknown) => console.error(`[kernel] 남은 예약을 바깥 시계에서 거두지 못했어요(${payload.wakeId})`, error instanceof Error ? error.message : error));
+        await clock.disarm({ id: payload.wakeId, tenantId: payload.tenantId }).catch((error: unknown) => console.error(`[kernel] 남은 예약을 바깥 시계에서 거두지 못했어요(${payload.wakeId})`, errorText(error)));
 
         return undefined;
     }

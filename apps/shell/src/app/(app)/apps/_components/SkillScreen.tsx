@@ -4,6 +4,7 @@ import { use, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
+import { StatusBadge } from "@os-playground/blocks/status-badge";
 import { EmptyState } from "@os-playground/blocks/empty-state";
 import {
     AlertDialog,
@@ -21,23 +22,27 @@ import { Card } from "@os-playground/ui/components/card";
 import { Field, FieldDescription, FieldLabel } from "@os-playground/ui/components/field";
 import { Textarea } from "@os-playground/ui/components/textarea";
 
-import { ScreenFrame } from "@/components/screen/ScreenFrame";
+import { ScreenFrame, ScreenPending } from "@/components/screen/ScreenFrame";
 import { addSkillVersion, archiveSkill, decideSkillVersion, skillDetail, type SkillDetail, type SkillSource, type SkillVersionRow } from "@/lib/attachApi";
 import { paths } from "@/lib/paths";
+import { ErrorText } from "@/components/screen/ErrorText";
 
 import { SkillFolderPicker } from "./SkillFolderPicker";
 import { SkillFolderView } from "./SkillFolderView";
 
 /**
- * 앱 › 스킬 하나. 지금 판과 판의 목록, 새 판 올리기, 기다리는 제안을 승인하거나 거절하기, 보관.
+ * 앱 › 스킬 하나. 지금 판과 판의 목록, 새 버전 올리기, 기다리는 제안을 승인하거나 거절하기, 보관.
  *
  * ⚠ 판은 폴더다(2026-11-07). 판을 펴면 파일 나무와 미리보기가 서고, 앞 판과 견줘 바뀐 파일에 표시를 단다. 지금 판과 기다리는 제안은 처음부터 펴 둔다.
  * ⚠ 새 판은 폴더를 고르거나 `SKILL.md` 글만 고쳐 올린다. 글만 고치면 `SKILL.md` 하나뿐인 폴더가 된다(앞 판의 다른 파일은 따라오지 않는다).
  * ⚠ 사람이 올린 판은 곧바로 서고 에이전트가 올린 판은 제안이다. 제안을 정하는 일은 스킬을 만든 사람과 조직 소유자만 한다. 다른 사람이 누르면 까닭이 뜬다.
  * ⚠ 보관하면 붙인 곳에서 모두 떨어지고 새 판도 받지 않는다. 이름은 다시 쓸 수 없다.
  */
-const statusLabel = (version: SkillVersionRow): string =>
-    version.status === "approved" ? "승인" : version.status === "proposed" ? "제안" : "거절";
+const STATUS = {
+    approved: { label: "승인", tone: "success" },
+    proposed: { label: "제안", tone: "info" },
+    rejected: { label: "거절", tone: "danger" },
+} as const;
 
 export function SkillScreen({ params }: { readonly params: Promise<{ id: string }> })
 {
@@ -86,7 +91,7 @@ export function SkillScreen({ params }: { readonly params: Promise<{ id: string 
 
     if (detail === null)
     {
-        return null;
+        return <ScreenPending />;
     }
 
     const current = detail.versions.find((version) => version.version === detail.current);
@@ -100,20 +105,20 @@ export function SkillScreen({ params }: { readonly params: Promise<{ id: string 
     return (
         <ScreenFrame title={detail.name} actions={detail.archived ? <Badge variant="secondary">보관됨</Badge> : <Button variant="outline" onClick={() => setArchiving(true)}>보관</Button>}>
             <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">{detail.createdBy} 님이 만들었어요. 붙인 곳은 팀 · 프로젝트 · 배포의 「앱 · 스킬」에서 정해요.</p>
-            {problem === null ? null : <p role="alert" className="text-[length:var(--ui-text-sm)] text-destructive">{problem}</p>}
+            {problem === null ? null : <ErrorText size="sm">{problem}</ErrorText>}
             {detail.archived
                 ? null
                 : (
                     <Field>
-                        <FieldLabel htmlFor="skill-next">새 판 올리기</FieldLabel>
-                        <SkillFolderPicker label="새 판 폴더" folder={folder} onFolder={setFolder} disabled={busy} />
+                        <FieldLabel htmlFor="skill-next">새 버전 올리기</FieldLabel>
+                        <SkillFolderPicker label="새 버전 폴더" folder={folder} onFolder={setFolder} disabled={busy} />
                         {folder === null ? <Textarea id="skill-next" rows={12} className="font-mono text-[length:var(--ui-text-sm)]" value={text} onChange={(event) => setDraft(event.target.value)} /> : null}
                         <FieldDescription>
                             {folder !== null
-                                ? "고른 폴더가 새 판이 돼요. 올리면 곧바로 지금 판이 돼요."
+                                ? "고른 폴더가 새 버전이 돼요. 올리면 곧바로 지금 버전이 돼요."
                                 : onlyEntry
-                                    ? "올리면 곧바로 지금 판이 돼요. 맨 앞의 name 은 스킬 이름과 같아야 해요."
-                                    : "글만 고쳐 올리면 SKILL.md 하나뿐인 판이 돼요. 다른 파일까지 두려면 폴더를 골라 주세요."}
+                                    ? "올리면 곧바로 지금 버전이 돼요. 맨 앞의 name은 스킬 이름과 같아야 해요."
+                                    : "글만 고쳐 올리면 SKILL.md 하나뿐인 버전이 돼요. 다른 파일까지 두려면 폴더를 골라 주세요."}
                         </FieldDescription>
                         <div className="flex gap-2">
                             <Button
@@ -124,7 +129,7 @@ export function SkillScreen({ params }: { readonly params: Promise<{ id: string 
                                     setFolder(null);
                                 })}
                             >
-                                판 올리기
+                                버전 올리기
                             </Button>
                             {draft === null && folder === null
                                 ? null
@@ -143,23 +148,23 @@ export function SkillScreen({ params }: { readonly params: Promise<{ id: string 
                         </div>
                     </Field>
                 )}
-            <ul aria-label="판" className="flex flex-col gap-2">
+            <ul aria-label="버전" className="flex flex-col gap-2">
                 {[...detail.versions].reverse().map((version) => (
                     <li key={version.version} data-version={version.version}>
                         <Card className="gap-2 px-4 py-3">
                             <div className="flex flex-wrap items-center gap-2">
                                 <span className="font-medium">{`v${version.version}`}</span>
-                                <Badge variant={version.status === "approved" ? "outline" : "secondary"}>{statusLabel(version)}</Badge>
-                                {version.version === detail.current ? <Badge>지금 판</Badge> : null}
+                                <StatusBadge tone={STATUS[version.status].tone} label={STATUS[version.status].label} />
+                                {version.version === detail.current ? <Badge>지금 버전</Badge> : null}
                                 <span className="text-[length:var(--ui-text-sm)] text-muted-foreground">{version.authoredBy.name}{version.authoredBy.type === "instance" ? " (에이전트)" : ""} · {version.description}</span>
                                 <div className="ml-auto flex gap-1">
-                                    <Button size="sm" variant="ghost" aria-expanded={open(version)} aria-label={`${version.version}판 파일 ${open(version) ? "접기" : "보기"}`} onClick={() => toggle(version.version)}>{open(version) ? "접기" : `파일 ${version.files.length}개`}</Button>
+                                    <Button size="sm" variant="ghost" aria-expanded={open(version)} aria-label={`버전 ${version.version} 파일 ${open(version) ? "접기" : "보기"}`} onClick={() => toggle(version.version)}>{open(version) ? "접기" : `파일 ${version.files.length}개`}</Button>
                                 </div>
                                 {version.status === "proposed" && !detail.archived
                                     ? (
                                         <div className="flex gap-1">
-                                            <Button size="sm" disabled={busy} aria-label={`${version.version}판 승인`} onClick={() => run(() => decideSkillVersion(id, version.version, "approved"))}>승인</Button>
-                                            <Button size="sm" variant="outline" disabled={busy} aria-label={`${version.version}판 거절`} onClick={() => run(() => decideSkillVersion(id, version.version, "rejected"))}>거절</Button>
+                                            <Button size="sm" disabled={busy} aria-label={`버전 ${version.version} 승인`} onClick={() => run(() => decideSkillVersion(id, version.version, "approved"))}>승인</Button>
+                                            <Button size="sm" variant="outline" disabled={busy} aria-label={`버전 ${version.version} 거절`} onClick={() => run(() => decideSkillVersion(id, version.version, "rejected"))}>거절</Button>
                                         </div>
                                     )
                                     : null}
@@ -173,7 +178,7 @@ export function SkillScreen({ params }: { readonly params: Promise<{ id: string 
                 <AlertDialogContent>
                     <AlertDialogHeader>
                         <AlertDialogTitle>스킬을 보관할까요?</AlertDialogTitle>
-                        <AlertDialogDescription>보관하면 붙인 곳에서 모두 떨어지고 새 판도 올릴 수 없어요. 이름은 다시 쓸 수 없어요.</AlertDialogDescription>
+                        <AlertDialogDescription>보관하면 붙인 곳에서 모두 떨어지고 새 버전도 올릴 수 없어요. 이름은 다시 쓸 수 없어요.</AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
                         <AlertDialogCancel>닫기</AlertDialogCancel>

@@ -5,6 +5,7 @@ import type { ChannelInfo } from "../channel-context";
 import type { KernelConfig } from "../config";
 import { channel, coordinated, fail, NO_CHANNEL, NO_THREAD, notCoordinator, ok, preview, reach, reachable, WIDER_CHANNEL, widensChannel, widerThanAudience } from "./channel";
 import { defineTool, type SystemTool, type ToolCaller, type ToolOutcome } from "./registry";
+import { loggedAs } from "../failure";
 
 /**
  * 채널의 계획 도구 둘(2026-11-06, 사람의 결정). 팀 채널 · 프로젝트 채널마다 작업 목록 하나가 장부(`plan_item`)에 있고, 창의 「계획」 탭이 같은 목록을
@@ -132,7 +133,7 @@ const apply = async (info: ChannelInfo, input: typeof PlanUpdate.Type, caller: T
     }
 
     const threads = [...adds, ...(input.update ?? [])].map((each) => cleared(each.thread)).filter((id): id is string => typeof id === "string");
-    const roots = await Promise.all(threads.map((id) => config.store.getChannelMessage(config.tenantId, id).catch(() => undefined)));
+    const roots = await Promise.all(threads.map((id) => config.store.getChannelMessage(config.tenantId, id).catch(loggedAs(`계획의 스레드를 읽지 못했어요(${id})`, undefined))));
 
     if (roots.some((root) => root === undefined || !sameChannel(root.channel, info.scope)))
     {

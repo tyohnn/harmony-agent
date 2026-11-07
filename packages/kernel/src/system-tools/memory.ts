@@ -21,6 +21,7 @@ import { rangeOfSession } from "../access";
 import type { KernelConfig } from "../config";
 import { listSpace, readDriveFile, spaceToWiden, writeDriveFile, type DriveCaller, type DriveWrite } from "../drive";
 import { defineTool, type SystemTool, type ToolCaller, type ToolOutcome, type WideningAsk } from "./registry";
+import { loggedAs } from "../failure";
 
 /**
  * 메모리 도구 묶음(2026-11-06, 사람의 결정). 메모리는 드라이브 공간의 `memory/` 폴더이고, 에이전트는 이 묶음으로만 메모리를 읽고 고친다
@@ -256,7 +257,7 @@ export const memoryView = defineTool({
                 // ⚠ 실제로 연 것만 읽은 때를 올린다(2026-11-06). 목록에 실리거나 검색에 걸린 것으로는 오르지 않는다. 적지 못해도 읽기는 끝난 것이다
                 if (isMemoryFile(resolved.path))
                 {
-                    await config.store.setDriveFileMeta(config.tenantId, file.spaceId, resolved.path, file.version, touchedMeta(file.meta, new Date().toISOString())).catch(() => false);
+                    await config.store.setDriveFileMeta(config.tenantId, file.spaceId, resolved.path, file.version, touchedMeta(file.meta, new Date().toISOString())).catch(loggedAs(`기억을 읽은 때를 적지 못했어요(${resolved.path})`, false));
                 }
 
                 const [first, last] = input.view_range ?? [];

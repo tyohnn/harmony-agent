@@ -78,7 +78,7 @@ test.describe("드라이브 파일의 공유", () =>
 
         // 4. 나: 공유를 거둔다
         await mine.getByRole("button", { name: "공유" }).click();
-        await dialog.getByRole("button", { name: `캠페인 ${stamp} 공유 거두기` }).click();
+        await dialog.getByRole("button", { name: `캠페인 ${stamp} 공유 끊기` }).click();
         await expect(dialog.getByRole("list", { name: "공유한 공간" })).toHaveText("아직 공유한 공간이 없어요.");
 
         // 5. 동료: 다시 열면 사라지고, 파일 창구도 없는 것으로 답한다

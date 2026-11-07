@@ -53,7 +53,7 @@ test.describe("창", () =>
         await page.getByRole("menuitem", { name: "Haiku 5.5" }).click();
         await page.getByRole("button", { name: "모델과 노력" }).click();
         await page.getByRole("menuitem", { name: "노력" }).hover();
-        await expect(page.getByText("더 높은 노력은 더 철저한 응답을 의미하지만")).toBeVisible();
+        await expect(page.getByText("노력을 높이면 더 꼼꼼히 답하지만")).toBeVisible();
         await page.getByRole("menuitem", { name: /^낮음/ }).click();
 
         await expect(page.getByRole("button", { name: "모델과 노력" })).toHaveText(/Haiku 5\.5\s*낮음/);
@@ -79,7 +79,7 @@ test.describe("창", () =>
 
         await trigger.click();
         await page.getByRole("menuitem", { name: "노력" }).hover();
-        await expect(page.getByText("더 높은 노력은 더 철저한 응답을 의미하지만")).toBeVisible();
+        await expect(page.getByText("노력을 높이면 더 꼼꼼히 답하지만")).toBeVisible();
 
         const before = await trigger.boundingBox();
 

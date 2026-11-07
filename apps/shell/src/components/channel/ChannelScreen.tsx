@@ -12,6 +12,7 @@ import { RightPanels } from "@/components/panels/RightPanels";
 import { storedOptions } from "@/components/session/useCapabilities";
 import { channelFeed, completeThread, joinChannel, postToChannel, replyInThread, type ChannelFeed, type ChannelKind } from "@/lib/channelApi";
 import { listSpace, type DriveEntry } from "@/lib/driveApi";
+import { ErrorText } from "@/components/screen/ErrorText";
 
 import { ChannelComposer } from "./ChannelComposer";
 import { ChannelFrame } from "./ChannelFrame";
@@ -140,7 +141,7 @@ export function ChannelScreen({ kind, id, starred, onStar, members, menu, intro,
                                 />
                             </div>
                             <div className="flex flex-col gap-1 px-5 pb-4">
-                                {error === null ? null : <p role="alert" className="text-[length:var(--ui-text-sm)] text-destructive">{error}</p>}
+                                {error === null ? null : <ErrorText size="sm">{error}</ErrorText>}
                                 {blocked ?? <ChannelComposer
                                     placeholder={`#${name}에 메시지 보내기`}
                                     names={names}

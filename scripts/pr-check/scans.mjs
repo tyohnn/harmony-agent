@@ -1,0 +1,139 @@
+/**
+ * 화면 글과 아이콘 직접 import 를 바뀐 파일에서만 찾고, e2e 테스트 수를 장부와 견준다
+ */
+
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+
+import { config, COPY_PATTERN, repoRoot, run, SCREEN_DIRS, SCREEN_PATTERN } from "./context.mjs";
+import { raisedWithoutWhy } from "../../packages/shared/scripts/check-e2e.mjs";
+
+/** 아이콘을 직접 고르는 라이브러리다(config.icons.libraries). 화면은 디자인 시스템의 아이콘 이름만 쓴다 */
+export const ICON_LIBRARY = config.icons == null
+    ? undefined
+    : new RegExp(`from\\s+["'](${config.icons.libraries.join("|")})["']`);
+
+/**
+ * 이번에 **더한 줄**에서 아이콘 라이브러리를 직접 부르는 자리를 찾는다. 이미 있던 import 는 세지 않는다.
+ * 그것까지 막으면 그 파일을 고치는 PR 마다 남의 빚을 갚아야 한다. 추적하지 않는 새 파일은 통째로 더한 줄이다.
+ */
+export const iconScan = (base, files) =>
+{
+    if (ICON_LIBRARY === undefined)
+    {
+        return { state: "pass", detail: "이 저장소는 아이콘 규칙을 쓰지 않음(config.icons 가 없음)" };
+    }
+
+    const screen = (file) => SCREEN_PATTERN.test(file);
+    const mergeBase = run("git", ["merge-base", base, "HEAD"], { quiet: true }).stdout.trim();
+    const diff = run("git", ["diff", "-U0", mergeBase, "--", ...SCREEN_DIRS], { quiet: true }).stdout;
+    const hits = [];
+    let file = "";
+
+    for (const line of diff.split("\n"))
+    {
+        if (line.startsWith("+++ "))
+        {
+            file = line.replace(/^\+\+\+ (b\/)?/, "");
+        }
+        else if (line.startsWith("+") && screen(file) && ICON_LIBRARY.test(line))
+        {
+            hits.push(file);
+        }
+    }
+
+    const untracked = run("git", ["ls-files", "--others", "--exclude-standard"], { quiet: true }).stdout.split("\n");
+
+    for (const path of untracked.filter((path) => screen(path) && files.includes(path)))
+    {
+        if (ICON_LIBRARY.test(readFileSync(join(repoRoot, path), "utf8")))
+        {
+            hits.push(path);
+        }
+    }
+
+    const unique = [...new Set(hits)];
+
+    return unique.length === 0
+        ? { state: "pass", detail: "더한 줄에 아이콘 라이브러리 직접 import 없음" }
+        : { state: "fail", detail: `${config.icons.hint ?? "디자인 시스템의 아이콘"} 대신 라이브러리를 직접 부름: ${unique.join(", ")}` };
+};
+
+export const copyScan = (files) =>
+{
+    if (config.copy == null)
+    {
+        return { state: "pass", detail: "이 저장소는 화면 글 검사기를 쓰지 않음(config.copy 가 없음)" };
+    }
+
+    const screenFiles = files.filter((file) => COPY_PATTERN.test(file) && existsSync(join(repoRoot, file)));
+
+    if (screenFiles.length === 0)
+    {
+        return { state: "pass", detail: "화면 파일이 바뀌지 않음" };
+    }
+
+    const roots = [...new Set(screenFiles.map((file) => file.split("/").slice(0, 3).join("/")))];
+    const { output } = run(config.copy.command[0], [...config.copy.command.slice(1), ...roots], { quiet: true });
+    const hits = output.split("\n").filter((line) => screenFiles.some((file) => line.startsWith(`${file}:`)));
+
+    if (hits.length === 0)
+    {
+        return { state: "pass", detail: `바뀐 화면 파일 ${screenFiles.length}개에 지적 없음` };
+    }
+
+    console.log(`\n── 화면 글 ──\n${hits.join("\n")}`);
+
+    return { state: "fail", detail: `바뀐 화면 파일에 ${hits.length}곳. \`scan-copy.mjs\` 출력을 봅니다` };
+};
+
+/** 장부 파일 하나의 테스트 합계. 기준 브랜치에 장부가 없으면 `undefined` 다 */
+const parseBudget = (text) =>
+{
+    try
+    {
+        return JSON.parse(text);
+    }
+    catch
+    {
+        return undefined;
+    }
+};
+
+const budgetTotal = (budget) => (budget === undefined ? undefined : Object.values(budget).reduce((sum, entry) => sum + entry.tests, 0));
+
+/**
+ * e2e 테스트 수가 장부를 넘지 않는가(config.e2eBudget). 바뀐 파일과 상관없이 늘 돈다. 늘어난 스펙은 장부를 손으로 고쳐야 지나가므로
+ * 그 고침이 PR 의 차이에 드러난다. 기준 브랜치의 장부와 견준 합계를 함께 적어, 이 PR 이 e2e 를 몇 개 더하거나 걷었는지 표에서 보인다.
+ * 기준 브랜치보다 늘린 줄에 `why` 가 없으면 실패한다(`raisedWithoutWhy`).
+ */
+export const e2eBudgetScan = (base) =>
+{
+    if (config.e2eBudget == null)
+    {
+        return { state: "pass", detail: "이 저장소는 e2e 장부를 쓰지 않음(config.e2eBudget 이 없음)" };
+    }
+
+    const { command, budget } = config.e2eBudget;
+    const { ok, output } = run(command[0], command.slice(1), { quiet: true });
+    const nowBudget = parseBudget(readFileSync(join(repoRoot, budget), "utf8"));
+    const beforeBudget = parseBudget(run("git", ["show", `${base}:${budget}`], { quiet: true }).stdout);
+    const now = budgetTotal(nowBudget);
+    const before = budgetTotal(beforeBudget);
+    const delta = before === undefined || now === undefined || before === now ? "" : ` · 장부 ${before} → ${now}개`;
+    const missingWhy = nowBudget === undefined ? [] : raisedWithoutWhy(beforeBudget, nowBudget);
+
+    if (ok && missingWhy.length === 0)
+    {
+        return { state: "pass", detail: `${output.trim().split("\n")[0]}${delta}` };
+    }
+
+    if (ok)
+    {
+        return { state: "fail", detail: `늘린 줄에 why 가 없다: ${missingWhy.join(", ")}${delta}. 아래층이 볼 수 없는 무엇을 재는지 적는다` };
+    }
+
+    console.log(`\n── e2e 장부 ──\n${output.trim()}`);
+
+    return { state: "fail", detail: `장부와 어긋남${delta}. \`check-e2e.mjs\` 출력을 봅니다` };
+};

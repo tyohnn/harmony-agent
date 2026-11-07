@@ -1,3 +1,5 @@
+import { Option, Schema } from "effect";
+
 import { guardedFetch } from "../egress";
 
 /**
@@ -15,6 +17,8 @@ export interface HttpAnswer
     readonly body: unknown;
 }
 
+const decodeJson = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown));
+
 const readBody = async (response: Response): Promise<unknown> =>
 {
     const text = await response.text().catch(() => "");
@@ -24,16 +28,7 @@ const readBody = async (response: Response): Promise<unknown> =>
         return undefined;
     }
 
-    try
-    {
-        const parsed: unknown = JSON.parse(text);
-
-        return parsed;
-    }
-    catch
-    {
-        return undefined;
-    }
+    return Option.getOrUndefined(decodeJson(text));
 };
 
 /** 주소를 부른다. 닿지 않거나 늦으면 상태 0 이다 */

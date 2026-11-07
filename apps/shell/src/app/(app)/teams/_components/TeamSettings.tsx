@@ -16,11 +16,12 @@ import { ConnectionList } from "@/components/apps/ConnectionList";
 import { PurposeField } from "@/components/channel/PurposeField";
 import { visibilityHint } from "@/components/channel/VisibilityChoice";
 import { DriveBrowser } from "@/components/drive/DriveBrowser";
-import { ScreenFrame } from "@/components/screen/ScreenFrame";
+import { ScreenFrame, ScreenPending } from "@/components/screen/ScreenFrame";
 import { paths } from "@/lib/paths";
 import { teamDetail, type TeamDetail } from "@/lib/teamsApi";
 import { issueView } from "@/lib/templates";
 import { teamTemplateOf, templateFromTeam, type TeamTemplateView } from "@/lib/templatesApi";
+import { ErrorText } from "@/components/screen/ErrorText";
 
 import { MembersTab } from "./MembersTab";
 import { OpenFromTemplateDialog } from "./OpenFromTemplateDialog";
@@ -79,7 +80,7 @@ export function TeamSettings({ params }: { readonly params: Promise<{ id: string
 
     if (detail === null)
     {
-        return null;
+        return <ScreenPending />;
     }
 
     if (detail === undefined)
@@ -98,7 +99,7 @@ export function TeamSettings({ params }: { readonly params: Promise<{ id: string
                 </>
             }
         >
-            {problem === null ? null : <p role="alert" className="text-[length:var(--ui-text-sm)] text-destructive">템플릿을 만들지 못했어요. {problem}</p>}
+            {problem === null ? null : <ErrorText size="sm">템플릿을 만들지 못했어요. {problem}</ErrorText>}
             {link === undefined || link === null
                 ? null
                 : (
@@ -146,7 +147,7 @@ export function TeamSettings({ params }: { readonly params: Promise<{ id: string
                 </TabsContent>
                 <TabsContent value="attached"><AttachedPanel target={{ kind: "team", teamId: id }} subject="이 팀" /></TabsContent>
                 <TabsContent value="connections">
-                    <ConnectionList target={`team:${id}`} note="이 연결로 가져온 내용은 채널의 구성원 모두가 봐요." orgNote="공개 채널은 조직 전체 연결을 써요." />
+                    <ConnectionList target={`team:${id}`} note="이 연결로 가져온 내용은 채널의 멤버 모두가 봐요." orgNote="공개 채널은 조직 전체 연결을 써요." />
                 </TabsContent>
             </Tabs>
             <OpenProjectDialog team={detail} open={opening} onOpenChange={setOpening} />

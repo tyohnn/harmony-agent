@@ -46,7 +46,7 @@ function Current({ name, badge }: { readonly name: string; readonly badge: numbe
                 {badge === 0
                     ? null
                     : (
-                        <span aria-hidden className="absolute -right-1.5 -bottom-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-semibold text-white ring-2 ring-background">
+                        <span aria-hidden className="absolute -right-1.5 -bottom-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive-soft px-1 text-[length:var(--ui-text-xs)] font-semibold text-destructive ring-2 ring-background">
                             {badge}
                         </span>
                     )}

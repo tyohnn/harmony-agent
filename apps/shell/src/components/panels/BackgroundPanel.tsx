@@ -9,8 +9,7 @@ import { cn } from "@os-playground/ui/lib/utils";
 
 import { childTasks, type ChildTasks } from "@/lib/background";
 import { taskDuration } from "@/lib/duration";
-
-import { useNow } from "./useNow";
+import { useNow } from "@/lib/useNow";
 
 /**
  * 백그라운드 작업 곁칸. 실물 앱을 따른다(화면 사진, 2026-11-05): 「실행 중 N」 · 「완료 N」 묶음 아래 옅은 카드 줄이 서고,
