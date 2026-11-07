@@ -104,9 +104,11 @@ describe("스킬 폴더", () =>
         expect(skillFolderIssue("commit", [entry(), { path: "../evil", size: 1 }], body("commit"))).toEqual({ kind: "bad_path", path: "../evil" });
     });
 
-    it("같은 경로가 둘이면 받지 않는다", () =>
+    it("같은 경로(대소문자만 다른 경로도)가 둘이거나 파일과 같은 이름의 폴더가 있으면 받지 않는다", () =>
     {
         expect(skillFolderIssue("commit", [entry(), entry()], body("commit"))).toEqual({ kind: "duplicate_path", path: "SKILL.md" });
+        expect(skillFolderIssue("commit", [entry(), { path: "Skill.md", size: 1 }], body("commit"))).toEqual({ kind: "duplicate_path", path: "Skill.md" });
+        expect(skillFolderIssue("commit", [entry(), { path: "x", size: 1 }, { path: "X/y", size: 1 }], body("commit"))).toEqual({ kind: "path_clash", path: "X/y" });
     });
 
     it("파일이 500개를 넘거나 바이트 합이 4MB 를 넘으면 받지 않는다", () =>

@@ -6,6 +6,7 @@ import { memoryStore, skillObjectKey } from "@os-playground/agents";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { attach } from "./attach";
+import { sha256Hex } from "./drive-bytes";
 import { COLLEAGUE_USER } from "./auth/seed";
 import { ensureTenant, kernelFor, localConfig, personOf, type KernelConfig } from "./config";
 import { addOrgSkillVersion, archiveOrgSkill, createOrgSkill, decideOrgSkillVersion, listOrgSkills, orgSkillDetail, orgSkillFile } from "./org-skills";
@@ -235,9 +236,22 @@ describe("폴더", () =>
         expect(await me.bytes.get(skillObjectKey(me.tenantId, sha(second?.files, "scripts/run.sh")))).toBeDefined();
     });
 
+    it("같은 열쇠에 해시가 맞지 않는 바이트(쓰다 만 바이트)가 있으면 받아 두지 않는다", async () =>
+    {
+        const script = encode("echo 온전한 바이트");
+        const made = await createOrgSkill("first-skill", [{ path: "SKILL.md", bytes: encode(body("first-skill")) }], me);
+        const sha = sha256Hex(script);
+
+        expect(made.ok).toBe(true);
+        await me.bytes.put(skillObjectKey(me.tenantId, sha), encode("echo 온전"), "text/plain");
+
+        expect(await createOrgSkill("broken-skill", [{ path: "SKILL.md", bytes: encode(body("broken-skill")) }, { path: "run.sh", bytes: script }], me)).toMatchObject({ ok: false, status: 409 });
+        expect((await listOrgSkills(me)).map((row) => row.skill.name)).not.toContain("broken-skill");
+    });
+
     it("루트에 SKILL.md 가 없거나 경로가 폴더 밖을 가리키면 받지 않는다", async () =>
     {
-        expect(await createOrgSkill("no-entry", [{ path: "docs/SKILL.md", bytes: encode(body("no-entry")) }], me)).toMatchObject({ ok: false, status: 400, reason: "폴더 맨 위에 SKILL.md 를 넣어 주세요." });
+        expect(await createOrgSkill("no-entry", [{ path: "docs/SKILL.md", bytes: encode(body("no-entry")) }], me)).toMatchObject({ ok: false, status: 400, reason: "폴더 맨 위에 SKILL.md를 넣어 주세요." });
         expect(await createOrgSkill("escape", [...folder("escape"), { path: "../x", bytes: encode("x") }], me)).toMatchObject({ ok: false, status: 400 });
         expect(await createOrgSkill("bad-utf8", [{ path: "SKILL.md", bytes: new Uint8Array([0xff, 0xfe]) }], me)).toMatchObject({ ok: false, status: 400 });
     });

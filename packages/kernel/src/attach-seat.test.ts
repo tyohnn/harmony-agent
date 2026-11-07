@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { memoryStore } from "@os-playground/agents";
+import { memoryStore, skillObjectKey } from "@os-playground/agents";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { listApps } from "./apps";
@@ -97,6 +97,24 @@ describe("세션이 싣는 독립 스킬", () =>
         const load = await seatLoad("s4b", agentId, await listApps(me), me);
 
         expect(readFileSync(join(load.skills.plugins[0]?.path ?? "", "skills", "folder-skill", "scripts", "deep", "run.sh"), "utf8")).toBe("echo 안녕");
+    });
+
+    it("판의 파일을 읽지 못하면 그 스킬만 빼고 싣고, 바이트가 돌아오면 다음 차례에 싣는다", async () =>
+    {
+        const encode = (text: string): Uint8Array => new TextEncoder().encode(text);
+        const result = await createOrgSkill("lost-skill", [{ path: "SKILL.md", bytes: encode(SKILL("lost-skill")) }, { path: "run.sh", bytes: encode("echo 잃은 판") }], me);
+        const id = result.ok ? result.value.skill.id : "";
+        const script = result.ok ? result.value.versions[0]?.files.find((file) => file.path === "run.sh") : undefined;
+        const key = skillObjectKey(me.tenantId, script?.sha256 ?? "");
+
+        await attach({ kind: "agent", instanceId: agentId }, { kind: "skill", skillId: id }, me);
+        await me.bytes.remove(key);
+
+        expect((await seatLoad("s4c", agentId, await listApps(me), me)).skills).toEqual({ plugins: [], names: [] });
+
+        await me.bytes.put(key, encode("echo 잃은 판"), "text/plain");
+
+        expect((await seatLoad("s4d", agentId, await listApps(me), me)).skills.names).toEqual(["org:lost-skill"]);
     });
 
     it("제안만 있는 새 판은 싣지 않고 승인한 판을 싣는다", async () =>

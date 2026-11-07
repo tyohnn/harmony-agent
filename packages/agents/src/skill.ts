@@ -70,9 +70,9 @@ export interface NewSkillVersion
 export const SKILL_NAME_LIMIT = 64;
 export const SKILL_DESCRIPTION_LIMIT = 1024;
 export const SKILL_CONTENT_LIMIT = 100_000;
-/** 루트의 스킬 글 */
+/** 루트의 스킬 글이다 */
 export const SKILL_ENTRY = "SKILL.md";
-/** 판 하나의 파일 수 */
+/** 판 하나의 파일 수다 */
 export const SKILL_FILE_COUNT_LIMIT = 500;
 /**
  * 판 하나의 바이트 합: 4MB. 사람이 올리는 폴더는 창의 서버 함수를 한 번에 지나는데, Vercel 함수가 받는 본문이 4.5MB 까지다(드라이브 파일의 상한과 같다).
@@ -95,6 +95,7 @@ export type SkillIssue =
     | { readonly kind: "no_entry" }
     | { readonly kind: "bad_path"; readonly path: string }
     | { readonly kind: "duplicate_path"; readonly path: string }
+    | { readonly kind: "path_clash"; readonly path: string }
     | { readonly kind: "too_many_files"; readonly limit: number }
     | { readonly kind: "folder_too_large"; readonly limit: number };
 
@@ -150,15 +151,17 @@ export const skillIssueText = (issue: SkillIssue): string =>
         case "description_too_long":
             return `description 은 ${issue.limit}자까지 적을 수 있어요.`;
         case "no_entry":
-            return "폴더 맨 위에 SKILL.md 를 넣어 주세요.";
+            return "폴더 맨 위에 SKILL.md를 넣어 주세요.";
         case "bad_path":
-            return `쓸 수 없는 파일 경로예요: ${issue.path}`;
+            return `${issue.path} 경로는 쓸 수 없어요. 폴더 안의 경로로 바꿔 주세요.`;
         case "duplicate_path":
-            return `같은 경로의 파일이 둘 있어요: ${issue.path}`;
+            return `${issue.path} 파일이 둘 있어요. 하나만 남겨 주세요.`;
+        case "path_clash":
+            return `${issue.path} 파일과 같은 이름의 폴더가 있어요. 둘 중 하나의 이름을 바꿔 주세요.`;
         case "too_many_files":
             return `스킬 하나에는 파일을 ${issue.limit}개까지 넣을 수 있어요.`;
         case "folder_too_large":
-            return `스킬 폴더는 모두 합쳐 ${Math.round(issue.limit / (1024 * 1024))}MB 까지 올릴 수 있어요.`;
+            return `스킬 폴더는 모두 합쳐 ${Math.floor(issue.limit / (1024 * 1024))}MB까지 올릴 수 있어요.`;
     }
 };
 
@@ -185,6 +188,7 @@ export const skillFolderIssue = (name: string, files: ReadonlyArray<Pick<SkillFi
         return { kind: "bad_name" };
     }
 
+    // ⚠ 대소문자만 다른 경로도 같은 경로로 본다. 대소문자를 가리지 않는 디스크에 쓰면 하나가 다른 하나를 덮는다
     const seen = new Set<string>();
 
     for (const file of files)
@@ -194,12 +198,24 @@ export const skillFolderIssue = (name: string, files: ReadonlyArray<Pick<SkillFi
             return { kind: "bad_path", path: file.path };
         }
 
-        if (seen.has(file.path))
+        if (seen.has(file.path.toLowerCase()))
         {
             return { kind: "duplicate_path", path: file.path };
         }
 
-        seen.add(file.path);
+        seen.add(file.path.toLowerCase());
+    }
+
+    // ⚠ 파일 `x` 와 `x/y` 는 함께 설 수 없다. 폴더에 쓸 때 하나는 파일이고 하나는 폴더여야 해서 쓰기가 깨진다
+    for (const file of files)
+    {
+        const parts = file.path.toLowerCase().split("/");
+        const clash = parts.slice(0, -1).some((_, index) => seen.has(parts.slice(0, index + 1).join("/")));
+
+        if (clash)
+        {
+            return { kind: "path_clash", path: file.path };
+        }
     }
 
     if (files.length > SKILL_FILE_COUNT_LIMIT)
@@ -212,7 +228,7 @@ export const skillFolderIssue = (name: string, files: ReadonlyArray<Pick<SkillFi
         return { kind: "folder_too_large", limit: SKILL_FOLDER_LIMIT };
     }
 
-    if (entry === undefined || !seen.has(SKILL_ENTRY))
+    if (entry === undefined || !files.some((file) => file.path === SKILL_ENTRY))
     {
         return { kind: "no_entry" };
     }

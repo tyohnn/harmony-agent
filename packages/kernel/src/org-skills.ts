@@ -97,6 +97,12 @@ export const createOrgSkill = async (name: string, upload: SkillUpload, config: 
         return refused(folder.reason, 400);
     }
 
+    // ⚠ 바이트를 먼저 둔다. 판을 적지 못하면 바이트만 남지만(열쇠가 해시라 다음 판이 다시 쓴다) 바이트 없는 판은 남지 않는다
+    if (!(await storeBlobs(folder.blobs, config)))
+    {
+        return refused("파일을 두지 못했어요. 다시 올려 주세요.", 409);
+    }
+
     const created = await config.store.createSkill(config.tenantId, { id: crypto.randomUUID(), name, createdBy: author.userId, createdAt: now.toISOString() });
 
     if (created === "name-taken")
@@ -108,8 +114,6 @@ export const createOrgSkill = async (name: string, upload: SkillUpload, config: 
     {
         return refused("이 조직의 사람만 스킬을 만들 수 있어요.", 403);
     }
-
-    await storeBlobs(folder.blobs, config);
 
     const version = await config.store.addSkillVersion(config.tenantId, created.id, { content: folder.entry, files: folder.files, description: frontmatterOf(folder.entry)?.description ?? "", authoredBy: author, now: now.toISOString() });
 
@@ -164,7 +168,10 @@ export const addOrgSkillVersion = async (skillId: string, upload: SkillUpload, c
         return refused(`이 스킬에는 기다리는 제안이 이미 ${PENDING_PROPOSAL_LIMIT}개예요. 사람이 승인하거나 거절한 뒤에 다시 제안해 주세요.`, 409);
     }
 
-    await storeBlobs(folder.blobs, config);
+    if (!(await storeBlobs(folder.blobs, config)))
+    {
+        return refused("파일을 두지 못했어요. 다시 올려 주세요.", 409);
+    }
 
     const version = await config.store.addSkillVersion(config.tenantId, skillId, { content: folder.entry, files: folder.files, description: frontmatterOf(folder.entry)?.description ?? "", authoredBy: author, now: now.toISOString() });
 

@@ -68,14 +68,14 @@ export const prepareFolder = (name: string, upload: SkillUpload, tenantId: strin
     }
     catch
     {
-        return { ok: false, reason: "SKILL.md 는 UTF-8 글이어야 해요." };
+        return { ok: false, reason: "SKILL.md를 UTF-8 글로 저장해 주세요." };
     }
 
     const issue = skillFolderIssue(name, uploaded.map((file) => ({ path: file.path, size: file.bytes.length })), entry);
 
     if (issue !== undefined || entry === undefined)
     {
-        return { ok: false, reason: issue === undefined ? "폴더 맨 위에 SKILL.md 를 넣어 주세요." : skillIssueText(issue) };
+        return { ok: false, reason: issue === undefined ? "폴더 맨 위에 SKILL.md를 넣어 주세요." : skillIssueText(issue) };
     }
 
     const files = uploaded.map((file): SkillFile => (file.path === SKILL_ENTRY ? entryFile(entry) : { path: file.path, size: file.bytes.length, sha256: sha256Hex(file.bytes), mediaType: sniffed(file.path, file.bytes) }));
@@ -89,8 +89,8 @@ export const prepareFolder = (name: string, upload: SkillUpload, tenantId: strin
     return { ok: true, entry, files, blobs };
 };
 
-/** 바이트를 둔다. 같은 열쇠(같은 바이트)가 이미 있으면 그대로 둔다 */
-export const storeBlobs = async (blobs: Extract<PreparedFolder, { ok: true }>["blobs"], config: KernelConfig): Promise<void> =>
+/** 바이트를 둔다. 같은 열쇠에 같은 바이트가 이미 있으면 그대로 둔다. 하나라도 두지 못하면 `false` 다 */
+export const storeBlobs = async (blobs: Extract<PreparedFolder, { ok: true }>["blobs"], config: KernelConfig): Promise<boolean> =>
 {
     for (const blob of blobs)
     {
@@ -100,13 +100,19 @@ export const storeBlobs = async (blobs: Extract<PreparedFolder, { ok: true }>["b
         }
         catch (error)
         {
-            // ⚠ 저장소는 있는 열쇠면 던진다. 열쇠가 해시라 이미 있으면 같은 바이트다
-            if (await config.bytes.get(blob.key) === undefined)
+            // ⚠ 저장소는 있는 열쇠면 던진다. 열쇠가 해시라 이미 있으면 같은 바이트여야 하므로 해시를 다시 잰다. 쓰다 만 바이트를 받아 두지 않는다
+            const existing = await config.bytes.get(blob.key);
+
+            if (existing === undefined || skillObjectKey(config.tenantId, sha256Hex(existing)) !== blob.key)
             {
-                throw error;
+                console.warn(`[kernel] 스킬 파일의 바이트를 두지 못했어요(${blob.key}): ${error instanceof Error ? error.message : String(error)}`);
+
+                return false;
             }
         }
     }
+
+    return true;
 };
 
 /** 판의 파일들. 폴더를 받기 전에 올린 판은 `SKILL.md` 하나다 */
