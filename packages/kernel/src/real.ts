@@ -1,21 +1,21 @@
 import { randomUUID } from "node:crypto";
 
 import type { HookEvent, McpHttpServerConfig, SDKMessage } from "@anthropic-ai/claude-agent-sdk";
-import { effortOf, modelOf, modeOf, QUESTION_TOOL, SessionEvent, type AppContext, type Attachment, type TurnOptions } from "@os-playground/session";
+import { effortOf, modelOf, modeOf, SessionEvent, type AppContext, type Attachment, type TurnOptions } from "@os-playground/session";
 import { Result, Schema } from "effect";
 
-import { appHookOutput, withAppContext, type AppTurn } from "./app-turn";
+import { withAppContext, type AppTurn } from "./app-turn";
 import { OFF_BUILTINS, TASK_TOOLS } from "./builtin-tools";
 import { composePrompt, imageBlocks } from "./attachments";
 import type { KernelConfig } from "./config";
-import { mustAsk, type DefinitionOptions } from "./instances";
+import type { DefinitionOptions } from "./instances";
 import { createNormalizer } from "./normalize";
+import { ASK_FAILED, HOLD_FAILED, hookAnswer, noteSystemCall, permissionAnswer, settled } from "./real-answers";
 import type { RunContext } from "./run";
-import { DENIED, questionAnswer } from "./question";
 import { runnerEnv } from "./runner/host";
 import { runnerHost, type RunnerHost, type RunnerLink } from "./runner/local";
 import type { TurnSpec } from "./runner/spec";
-import type { FromRunner, HookOutput, PermissionAnswer } from "./runner/wire";
+import type { PermissionAnswer } from "./runner/wire";
 import { runningTasks } from "./running-tasks";
 import { driveAnswer, type SeatDrive } from "./seat-drive";
 import { transcriptAnswer, type TurnTranscripts } from "./transcripts";
@@ -195,136 +195,7 @@ const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
 /** 실행기가 옮긴 SDK 메시지. 모양은 SDK 가 정하고 정규화(`normalize.ts`)가 읽는다 */
 const isSdkMessage = (value: unknown): value is SDKMessage => isRecord(value) && typeof value.type === "string";
 
-const toolCallOf = (input: unknown): { readonly toolUseId: string; readonly toolName: string; readonly toolInput: unknown } | undefined =>
-    isRecord(input) && typeof input.tool_use_id === "string" && typeof input.tool_name === "string" ? { toolUseId: input.tool_use_id, toolName: input.tool_name, toolInput: input.tool_input } : undefined;
-
-const ASK_DEFINITION: HookOutput = { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "ask", permissionDecisionReason: "정의의 도구 정책이 늘 묻기예요." } };
-
-const ASK_FAILED: HookOutput = { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "ask", permissionDecisionReason: "이 도구를 써도 되는지 확인하지 못했어요." } };
-
-const ASK_WIDENING: HookOutput = { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "ask", permissionDecisionReason: "지금 대화보다 보는 사람이 많은 자리에 써요." } };
-
-/**
- * 훅 하나의 답(서버가 판정한다). DM 의 더 넓은 쓰기 → 앱의 넣은 값 고치기 → 정의의 늘 묻기 차례로 보고, 아무것도 아니면 빈 답이다.
- * 차례 끝의 Stop 훅이면 실행기에게 문맥을 재라고 한다.
- *
- * ⚠ DM 에서 더 넓은 자리에 쓰는 호출은 정의의 「늘 묻기」와 같은 길로 사람에게 돌려보낸다(2026-11-06). 권한 방식이 「자동」이어도 묻는다.
- */
-const hookAnswer = async (context: RunContext, turn: RealTurn, name: string, input: unknown): Promise<{ readonly output: HookOutput; readonly measure: boolean }> =>
-{
-    const call = name === "PreToolUse" ? toolCallOf(input) : undefined;
-    const widened = call === undefined || turn.widening === undefined ? undefined : await turn.widening.check(call.toolUseId, call.toolName, call.toolInput);
-
-    if (widened !== undefined)
-    {
-        return { output: ASK_WIDENING, measure: false };
-    }
-
-    const ask = call !== undefined && mustAsk(turn.definition?.alwaysAsk ?? [], call.toolName);
-    const apps = turn.apps?.prepareInput === undefined || turn.apps.afterTool === undefined ? undefined : { prepareInput: turn.apps.prepareInput, afterTool: turn.apps.afterTool };
-    const fromApp = await appHookOutput(name, input, apps, ask);
-
-    if (fromApp !== undefined)
-    {
-        return { output: fromApp, measure: false };
-    }
-
-    if (ask)
-    {
-        return { output: ASK_DEFINITION, measure: false };
-    }
-
-    return { output: {}, measure: name === MEASURED_AT && !context.signal.aborted };
-};
-
-/**
- * 승인 하나의 답(서버가 판정한다). 사람에게 묻고(`permission.asked` → `ask` → `permission.answered`) 그 답을 실행기의 말로 옮긴다.
- *
- * ⚠ 더 넓은 자리에 쓰는 물음은 「항상 허용」을 두지 않는다. 허락 하나는 그 호출 하나에만 쓰인다.
- */
-const permissionAnswer = async (context: RunContext, turn: RealTurn, asked: Extract<FromRunner, { type: "permission" }>): Promise<PermissionAnswer> =>
-{
-    const requestId = randomUUID();
-
-    // ⚠ 에이전트의 객관식 물음은 승인이 아니라 질문 카드로 묻고, 답을 도구 입력의 `answers` 에 실어 허락한다(2026-11-06)
-    if (asked.toolName === QUESTION_TOOL)
-    {
-        return questionAnswer(context, requestId, asked);
-    }
-
-    const widened = turn.widening?.asked(asked.toolUseId);
-
-    context.emit({ kind: "permission.asked", requestId, toolUseId: asked.toolUseId, toolName: asked.toolName, input: asked.input, canAlwaysAllow: widened === undefined && asked.canAlwaysAllow, ...(widened === undefined ? {} : { widening: widened.widening }) });
-
-    const decision = await context.ask(requestId);
-
-    if (context.signal.aborted)
-    {
-        return { behavior: "deny", message: DENIED, interrupt: true };
-    }
-
-    context.emit({ kind: "permission.answered", requestId, decision });
-
-    if (widened !== undefined)
-    {
-        if (decision === "deny")
-        {
-            return { behavior: "deny", message: widened.refusal };
-        }
-
-        await turn.widening?.allow(asked.toolUseId);
-
-        return { behavior: "allow", keepRules: false };
-    }
-
-    switch (decision)
-    {
-        case "allow":
-            return { behavior: "allow", keepRules: false };
-        case "always":
-            return { behavior: "allow", keepRules: true };
-        case "deny":
-            return { behavior: "deny", message: DENIED };
-    }
-};
-
 const decodeEvent = Schema.decodeUnknownResult(SessionEvent);
-
-/** 호출이 끝났거나 거절된 것을 알리는 훅. 그 호출은 창구에서 더 받지 않는다 */
-const SETTLING: ReadonlyArray<string> = ["PostToolUse", "PostToolUseFailure", "PermissionDenied"];
-
-/** 창구의 장부에 쓰기를 기다린다. 쓰지 못하면 기록만 남기고 `false` 다 */
-const settled = async (work: Promise<void> | undefined, what: string): Promise<boolean> =>
-{
-    try
-    {
-        await work;
-
-        return true;
-    }
-    catch (error: unknown)
-    {
-        console.error(`[kernel] os 창구의 장부에 쓰지 못했어요(${what})`, error);
-
-        return false;
-    }
-};
-
-/**
- * 클로드 코드가 훅으로 알린 시스템 도구의 호출을 창구에 적는다(`system-tools/remote.ts`). 창구는 적어 둔 호출만 처리하므로, 모델이 셸에서
- * 열쇠로 창구를 직접 불러 권한의 물음을 건너뛰지 못한다. 묻기로 답할 호출(`held`)은 붙든 채로 적고, 끝났거나 거절된 호출은 지운다. 적지 못한 호출은
- * 창구가 찾지 못해 거절하는 쪽으로 닫힌다.
- */
-const noteSystemCall = async (turn: RealTurn, name: string, input: unknown, held: boolean): Promise<void> =>
-{
-    const call = toolCallOf(input);
-    const work = call === undefined ? undefined : name === "PreToolUse" ? turn.system?.expect?.(call.toolUseId, call.toolName, call.toolInput, held) : SETTLING.includes(name) ? turn.system?.settle?.(call.toolUseId) : undefined;
-
-    await settled(work, `${name} ${call?.toolUseId ?? ""}`);
-};
-
-/** 붙들기를 적지 못한 승인의 답. 사람이 허락해도 창구가 그 호출을 붙들지 못했으므로 거절한다 */
-const HOLD_FAILED = "이 도구 호출을 안전하게 기다리지 못해서 거절했어요. 다시 시도해 주세요.";
 
 /**
  * 실물 차례 하나. 서버가 명세를 조합해 실행기에 넘기고, 실행기가 보낸 말을 받은 차례대로 사건으로 옮긴다(실행 구조 C-1).
