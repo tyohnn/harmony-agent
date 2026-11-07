@@ -54,7 +54,7 @@ export const transcriptContract = (ready: () => Promise<Store>, A: string, B: st
         expect(await store.loadTranscript(A, await opened(store, A), { sdkSessionId })).toBeUndefined();
     });
 
-    it("남의 조직의 세션 · 없는 세션에는 쓰지도 읽지도 못하고, 기록이 있는지도 그 조직의 세션에만 답하며, 세션을 지우면 기록도 지워진다", async () =>
+    it("두 조직: TranscriptStore.appendTranscript · TranscriptStore.loadTranscript · TranscriptStore.hasTranscript 는 남의 조직의 세션 · 없는 세션에는 쓰지도 읽지도 못하고, 기록이 있는지도 그 조직의 세션에만 답하며, 세션을 지우면 기록도 지워진다", async () =>
     {
         const store = await ready();
         const sessionId = await opened(store, A);
