@@ -185,3 +185,32 @@ describe("실물 녹취 · 워크플로의 단계로 돈 차례(KERNEL_DURABLE=w
         expect(fold(events).status).not.toBe("running");
     });
 });
+
+describe("실물 녹취 · 부드러운 마감에 끊기고 다음 조각이 이어 간 차례", () =>
+{
+    const recording = load("README 의 오타를 고치고 src/index.js 의 함수마다 한 줄 주석을 달아 줘");
+    const events = recording.entries.map((entry) => entry.event);
+    const sliced = events.find((event) => event.kind === "turn.sliced");
+    const starts = events.flatMap((event) => (event.kind === "session.started" ? [event.sessionId] : []));
+    const commandOf = (toolUseId: string): unknown =>
+        events.flatMap((event) => (event.kind === "tool.called" && event.toolUseId === toolUseId ? [event.input] : []))[0];
+
+    it("마감 뒤에 열려던 호출을 거절하고 turn.sliced 로 끊기며, 멈춘 SDK 의 오류는 실패로 내지 않는다", () =>
+    {
+        expect(sliced).toMatchObject({ kind: "turn.sliced", reason: "deadline", cut: [] });
+        expect(sliced?.kind === "turn.sliced" ? sliced.retry : []).toHaveLength(1);
+        expect(events.some((event) => event.kind === "session.failed")).toBe(false);
+    });
+
+    it("다음 조각은 SDK 의 같은 세션을 이어 가고, 거절된 호출을 같은 넣은 값으로 다시 불러 한 번의 잘 끝난 결과로 닫힌다", () =>
+    {
+        const retried = sliced?.kind === "turn.sliced" ? sliced.retry[0] ?? "" : "";
+        const after = events.slice(events.indexOf(sliced ?? events[0]));
+        const again = after.find((event) => event.kind === "tool.called" && event.toolUseId !== retried);
+
+        expect(new Set(starts).size).toBe(1);
+        expect(starts).toHaveLength(2);
+        expect(again?.kind === "tool.called" ? again.input : undefined).toEqual(commandOf(retried));
+        expect(events.filter((event) => event.kind === "session.finished")).toEqual([expect.objectContaining({ subtype: "success" })]);
+    });
+});

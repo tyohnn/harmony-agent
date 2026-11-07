@@ -204,7 +204,13 @@ export const runReal = async (context: RunContext, config: KernelConfig, turn: R
     const stops = new Map<string, () => void>();
     // ⚠ 실행기에는 고른 환경과 그 차례의 열쇠만 넘긴다. 실행기 안의 모델이 셸로 환경을 읽을 수 있다(`runner/host.ts` 의 `runnerEnv`)
     const link: RunnerLink = host.open({ key: turn.seat ?? "session" }, { ...runnerEnv(config.sdkEnv), ...modelEnvOf(config.sdkEnv, turn.proxy), ...(turn.system?.env ?? {}) });
-    const watch = turn.slice === undefined ? undefined : sliceWatch(turn.slice, () => link.send({ type: "interrupt" }));
+    // ⚠ 조각을 멈추려고 실행기에 멈춤을 보냈는지. 멈춘 SDK 는 결과 대신 오류로 끝나므로(2026-11-07 실물) 그 오류는 실패가 아니다
+    let interrupted = false;
+    const watch = turn.slice === undefined ? undefined : sliceWatch(turn.slice, () =>
+    {
+        interrupted = true;
+        link.send({ type: "interrupt" });
+    });
     // ⚠ 멈추기로 한 뒤의 SDK 결과는 차례의 끝이 아니다. 비용만 옮겨 `turn.sliced` 에 싣는다
     let slicedCost = 0;
     let finished = false;
@@ -373,8 +379,9 @@ export const runReal = async (context: RunContext, config: KernelConfig, turn: R
 
     const outcome = watch?.outcome();
 
-    // ⚠ 실행기가 오류로 끝났으면 끊긴 조각이 아니라 실패다. 다음 조각이 같은 오류를 되풀이하지 않게 한다
-    if (outcome?.kind === "sliced" && !finished && !context.signal.aborted && ended?.error === undefined)
+    // ⚠ 실행기가 오류로 끝났으면 끊긴 조각이 아니라 실패다. 다음 조각이 같은 오류를 되풀이하지 않게 한다. 다만 조각을 멈추려고 멈춤을 보낸 뒤의 오류는
+    //    멈춤 때문이라 끊긴 조각이다(실물에서 SDK 가 「returned an error result: [ede_diagnostic] result_type=user」로 던졌다)
+    if (outcome?.kind === "sliced" && !finished && !context.signal.aborted && (ended?.error === undefined || interrupted))
     {
         context.emit({ kind: "turn.sliced", reason: outcome.reason, retry: outcome.retry.map((call) => call.toolUseId), cut: outcome.cut.map((call) => call.toolUseId), costUsd: slicedCost });
 
