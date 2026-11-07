@@ -13,6 +13,8 @@ export interface RunContext
     readonly ask: (requestId: string) => Promise<Decision>;
     /** 에이전트의 객관식 물음(`question.asked`)에 사람이 답하기를 기다린다. 건너뛰었거나 멈췄으면 `undefined` 다 */
     readonly askQuestion: (requestId: string) => Promise<Answers | undefined>;
+    /** 맡겨 둔 승인 물음을 이 차례의 기다림에서 뺀다(`slice.ts`). 그 뒤의 사람의 답은 다음 조각이 받는다 */
+    readonly forget?: (requestId: string) => void;
     /** 이 차례의 신호. 사람이 멈추면 선다 */
     readonly signal: AbortSignal;
 }

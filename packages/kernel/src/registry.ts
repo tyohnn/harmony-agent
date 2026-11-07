@@ -217,6 +217,10 @@ export const contextOf = (session: LiveSession, prompt: string, signal: AbortSig
             }
         }, { once: true });
     }),
+    forget: (requestId) =>
+    {
+        session.pending.delete(requestId);
+    },
     askQuestion: (requestId) => new Promise((resolve) =>
     {
         session.questions.set(requestId, resolve);
