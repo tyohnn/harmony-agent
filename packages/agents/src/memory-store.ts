@@ -188,7 +188,7 @@ export const memoryStore = (state: LedgerState = emptyLedger(), hooks: LedgerHoo
         ...memoryDriveDownloads(state, save),
         ...memoryCaptures(state, save),
         ...memoryTranscripts(state, hooks),
-        ...memorySystemTurns(state, hooks.systemTurns),
+        ...memorySystemTurns(state, hooks.turnShelf),
         ...memoryMarketplace(state, save),
         ...memoryEnvironments(state, save),
         ...memoryIdentity(state, save),
