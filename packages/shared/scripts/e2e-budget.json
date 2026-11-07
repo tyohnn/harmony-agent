@@ -90,7 +90,8 @@
         "tests": 3
     },
     "apps/shell/e2e/teams.spec.ts": {
-        "tests": 1
+        "tests": 2,
+        "why": "main 이 이 장부 뒤에 더한 「전체」 팀 장면(5f0aa01). 사이드바에 서고 사람에게 「팀에서 빼기」가 없는 화면은 아래층이 보지 못한다. 빼기를 거절하는 규칙은 커널의 teams 테스트가 잰다"
     },
     "apps/shell/e2e/templates.spec.ts": {
         "tests": 1
