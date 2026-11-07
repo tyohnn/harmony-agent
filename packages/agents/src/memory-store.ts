@@ -168,7 +168,7 @@ export const memoryStore = (state: LedgerState = emptyLedger(), hooks: LedgerHoo
             state.sessions[sessionId] = { ...found, updatedAt: now };
             save();
         },
-        readEvents: async (sessionId) => (state.sessions[sessionId] === undefined ? [] : [...hooks.readEvents(sessionId)]),
+        readEvents: async (sessionId, from = 0) => (state.sessions[sessionId] === undefined ? [] : hooks.readEvents(sessionId).slice(from)),
 
         ...memoryProjects(state, save),
         ...memoryTeams(state, save),
