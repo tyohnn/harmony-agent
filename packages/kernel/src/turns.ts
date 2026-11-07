@@ -9,6 +9,7 @@ import { appTurn, widgetImages } from "./app-turn";
 import { filesOf } from "./app-files";
 import { listApps } from "./apps";
 import { saveAttachments, type Upload } from "./attachments";
+import { seatLoad } from "./attach-seat";
 import { workspaceChanges } from "./changes";
 import { startComputer } from "./computers";
 import { ensureTenant, personOf, type KernelConfig, type KernelMode } from "./config";
@@ -27,8 +28,10 @@ import { bindingOf, contextOf, live, loadSession, persister, placesOf, sdkVersio
 import { runReplay } from "./replay";
 import { sessionSetting, withSessionCredentials } from "./session-spec";
 import type { RunContext } from "./run";
+import { openProxy } from "./turn-proxy";
 import { replayedTools, systemToolNames, systemTurn } from "./system-tools/turn";
 import { SYSTEM_TOOLS } from "./system-tools/index";
+import { turnTranscripts } from "./transcripts";
 import { turnOptionsFor } from "./turn-options";
 import { wideningGate, type WideningGate } from "./widening";
 import { sameSaid } from "./wake-text";
@@ -208,9 +211,13 @@ const runTurn = (session: LiveSession, config: KernelConfig, sent: PreparedMessa
         });
 
         const resume = sdkSessionOf(session);
-        const apps = await listApps(config);
+        // ⚠ 배포가 있는 세션은 그 자리에 붙은 앱과 독립 스킬만 싣는다(`attach-seat.ts`). 배포 없는 세션은 설치한 앱을 모두 싣는다
+        const loadedSeat = await seatLoad(session.id, instance?.record.id, await listApps(config), config);
+        const apps = loadedSeat.apps;
         const turnApps = await appTurn(apps, session.id, context, await withSessionCredentials(session.id, config));
-        const { plugins, names } = await skillPlugins(apps, config);
+        const appSkills = await skillPlugins(apps, config);
+        const plugins = [...appSkills.plugins, ...loadedSeat.skills.plugins];
+        const names = [...appSkills.names, ...loadedSeat.skills.names];
         // ⚠ 메모리는 그 세션의 자격으로 읽는다. 읽지 못해도 차례는 돈다(메모리 없이)
         const memory = instance === undefined ? undefined : await memoryPrompt(session.id, instance.record.id, config).catch((error: unknown) =>
         {
@@ -230,6 +237,8 @@ const runTurn = (session: LiveSession, config: KernelConfig, sent: PreparedMessa
         gate = instance === undefined ? undefined : wideningGate({ sessionId: session.id, instanceId: instance.record.id }, audience, config);
 
         const system = await systemTurn(session.id, instance?.record.id, config, SYSTEM_TOOLS, gate);
+        // ⚠ 모델의 열쇠와 앱 서버의 열쇠는 실행기에 주지 않고 서버의 대리 창구 뒤에 둔다(`turn-proxy.ts`). `os` 서버는 제 열쇠가 따로 있어 넣지 않는다
+        const proxy = process.env.KERNEL_TURN_PROXY === "off" ? undefined : openProxy({ sessionId: session.id, tenantId: config.tenantId, sdkEnv: config.sdkEnv, servers: { ...(definition?.mcpServers ?? {}), ...turnApps.servers } });
 
         // ⚠ 시스템 도구의 차례는 끝나면 창구의 장부에서 지운다. 그 뒤로는 그 차례의 열쇠가 듣지 않는다(`system-tools/remote.ts`)
         try
@@ -246,10 +255,12 @@ const runTurn = (session: LiveSession, config: KernelConfig, sent: PreparedMessa
                     ? {}
                     : { apps: { servers: turnApps.servers, allowedTools: turnApps.allowedTools, disallowedTools: turnApps.disallowedTools, context: appContext, observe: turnApps.observe, prepareInput: turnApps.prepareInput, afterTool: turnApps.afterTool, ...(turnApps.note === undefined ? {} : { note: turnApps.note }) } }),
                 ...(system === undefined ? {} : { system }),
+                ...(proxy === undefined ? {} : { proxy }),
                 ...(plugins.length === 0 ? {} : { plugins }),
                 ...(briefing === undefined ? {} : { briefing: briefing.text }),
                 ...(gate === undefined ? {} : { widening: gate }),
                 ...(drive === undefined ? {} : { drive }),
+                transcripts: turnTranscripts(session.id, config),
                 seat,
                 onInterrupt: (interrupt) =>
                 {
@@ -268,6 +279,7 @@ const runTurn = (session: LiveSession, config: KernelConfig, sent: PreparedMessa
         finally
         {
             system?.release();
+            proxy?.release();
         }
         emitChanges(context);
     };

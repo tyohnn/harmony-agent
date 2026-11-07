@@ -5,10 +5,8 @@ import { Schema } from "effect";
  *
  * ⚠ **직렬화할 수 있는 값만 담는다.** 실행기는 따로 뜨는 프로세스(나중에는 샌드박스)라서 함수 · 프로세스 안의 MCP 서버 · 장부를 받지
  *    못한다. 그래서 시스템 도구의 `os` 서버도 커널의 HTTP 창구를 가리키는 주소와 머리로 싣는다(`system-tools/remote.ts`).
- * ⚠ **모델의 열쇠와 `os` 열쇠는 담지 않는다.** 둘은 실행기를 띄우는 어댑터가 프로세스의 환경으로 준다(`host.ts` 의 `runnerEnv` ·
- *    `system-tools/remote.ts`). ⚠ 다만 설치한 앱의 MCP 머리에는 아직 열쇠가 실린다. 앱 API 의 열쇠(`grants.ts`, 그 세션에만 듣는다)와
- *    금고에서 꺼낸 앱 서버의 OAuth 토큰이다. 그래서 명세를 녹취 · 기록에 그대로 남기지 않는다. 앱의 열쇠를 서버의 대리 창구 뒤로 옮기는 일은
- *    C-5 에서 한다(`docs/할-일.md`).
+ * ⚠ **비밀은 담지 않는다**(C-5). 모델의 열쇠 · 앱 API 의 열쇠 · 금고의 OAuth 토큰은 서버의 대리 창구가 붙인다(`turn-proxy.ts`). 앱 서버의 주소는 창구의
+ *    주소이고, 머리에는 대리 열쇠를 채울 환경 변수 자리(`${OS_PLAYGROUND_PROXY_TOKEN}`)만 적는다. `os` 열쇠도 같은 방식이다(`system-tools/remote.ts`).
  * ⚠ **판정은 명세에 담지 않는다.** 늘 묻기 · DM 의 더 넓은 쓰기 · 앱의 넣은 값 고치기 · 승인은 서버가 훅과 승인 물음을 받아 정한다
  *    (`wire.ts`). 판정에 장부 · 허락의 장부 · 사람의 답이 들기 때문이다. 실행기는 받은 답을 SDK 에 그대로 돌려준다.
  */
@@ -74,6 +72,11 @@ export const TurnSpec = Schema.Struct({
     resume: Schema.optionalKey(Schema.String),
     /** 배포의 세션이면 자리의 디스크에 맞춘 드라이브. 클로드 코드가 작업 폴더 밖인 그 폴더도 읽고 쓰게 한다 */
     drive: Schema.optionalKey(SpecDrive),
+    /**
+     * 대화 기록을 서버의 장부에 옮겨 적을지(SDK 의 `sessionStore`, `transcripts.ts`). 켜면 `resume` 도 장부의 기록에서 이어 간다. 차례가 다른 기계에서 이어져도
+     * 같은 대화를 잇기 위해서다(`docs/decisions/2026-11-06-에이전트의-차례는-Workflow-SDK-의-단계로-나눠-돌리고-durable-harness-는-쓰지-않는다.md`)
+     */
+    transcripts: Schema.optionalKey(Schema.Boolean),
 });
 
 export type TurnSpec = typeof TurnSpec.Type;

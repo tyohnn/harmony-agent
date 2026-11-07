@@ -15,9 +15,11 @@ import { DENIED, questionAnswer } from "./question";
 import { runnerEnv } from "./runner/host";
 import { runnerHost, type RunnerHost, type RunnerLink } from "./runner/local";
 import type { TurnSpec } from "./runner/spec";
-import type { DrivePull, DriveSaved, FromRunner, HookOutput, PermissionAnswer } from "./runner/wire";
+import type { FromRunner, HookOutput, PermissionAnswer } from "./runner/wire";
 import { runningTasks } from "./running-tasks";
-import type { SeatDrive } from "./seat-drive";
+import { driveAnswer, type SeatDrive } from "./seat-drive";
+import { transcriptAnswer, type TurnTranscripts } from "./transcripts";
+import { behindProxy, modelEnvOf, type OpenedProxy } from "./turn-proxy";
 import type { WideningGate } from "./widening";
 import { errorText } from "./failure";
 
@@ -70,10 +72,17 @@ export interface RealTurn
         readonly clear?: (toolUseId: string) => void;
         readonly settle?: (toolUseId: string) => void;
     };
+    /**
+     * 모델의 길과 앱 서버의 비밀을 서버의 대리 창구 뒤로 옮긴 차례(`turn-proxy.ts`). 주면 실행기에는 짧은 대리 열쇠만 가고 앱 서버는 창구를 가리킨다.
+     * 주지 않으면(테스트 · `KERNEL_TURN_PROXY=off`) 모델의 열쇠를 실행기의 환경으로, 앱의 열쇠를 MCP 머리로 준다
+     */
+    readonly proxy?: OpenedProxy;
     /** DM 에서 더 넓은 자리에 쓰기의 허락 장부(`widening.ts`). 주면 그 쓰기를 권한 방식과 상관없이 사람에게 묻는다 */
     readonly widening?: WideningGate;
     /** 배포의 세션이면 자리의 디스크에 맞춘 드라이브(실행 구조 C-3, `seat-drive.ts`). 실행기가 차례 앞에 받고 차례 끝에 올린다 */
     readonly drive?: SeatDrive;
+    /** 대화 기록을 옮겨 적을 그 세션의 장부(`transcripts.ts`). 주면 실행기가 SDK 의 `sessionStore` 로 기록을 장부에 적고 `resume` 도 장부에서 한다 */
+    readonly transcripts?: TurnTranscripts;
     /** 실행기의 자리(`runner/host.ts` 의 `seatKey`). 배포가 있으면 `<배포>/<자리>`, 없으면 `session/<세션>` 이다. 주지 않으면(테스트) `session` 이다 */
     readonly seat?: string;
     /** 차례를 멈추는 손잡이를 넘겨받는다. 사람이 멈춤 단추를 누르면 부른다 */
@@ -149,7 +158,9 @@ export const turnSpec = (context: RunContext, config: KernelConfig, turn: RealTu
 {
     const chosen = sdkOptions(config, turn.options);
     const definition = turn.definition;
-    const { allowedTools, disallowedTools, mcpServers } = toolOptions(turn);
+    const { allowedTools, disallowedTools, mcpServers: direct } = toolOptions(turn);
+    // ⚠ 대리 창구 뒤로 옮긴 서버는 주소와 머리를 창구의 것으로 바꾼다. `os` 서버는 건드리지 않는다
+    const mcpServers = behindProxy(direct, turn.proxy, turn.system?.servers);
 
     return {
         cwd: context.cwd,
@@ -176,6 +187,7 @@ export const turnSpec = (context: RunContext, config: KernelConfig, turn: RealTu
         ...(turn.budgetUsd === undefined ? {} : { maxBudgetUsd: turn.budgetUsd }),
         ...(turn.resume === undefined ? {} : { resume: turn.resume }),
         ...(turn.drive === undefined ? {} : { drive: turn.drive.spec }),
+        ...(turn.transcripts === undefined ? {} : { transcripts: true }),
     };
 };
 
@@ -306,45 +318,6 @@ const expectSystemCall = (turn: RealTurn, name: string, input: unknown): void =>
 };
 
 /**
- * 드라이브 맞추기의 물음 하나에 답한다(`seat-drive.ts`). 올린 것은 `drive.synced` 로 낸다. 판정이 실패하면 빈 답을 보내 실행기가 맞추기를 건너뛰게 한다
- * (받을 것 없음 · 아무것도 적히지 않음). 맞춘 목록이 그대로라 다음 차례에 다시 한다.
- */
-const driveAnswer = async (context: RunContext, turn: RealTurn, message: Extract<FromRunner, { type: "drive.have" | "drive.changed" }>): Promise<DrivePull | DriveSaved> =>
-{
-    const empty = message.type === "drive.have" ? { type: "drive.pull" as const, put: [], remove: [] } : { type: "drive.saved" as const, results: [] };
-
-    if (turn.drive === undefined)
-    {
-        console.error(`[kernel] 드라이브가 없는 차례에 실행기가 물었어요(${message.type})`);
-
-        return empty;
-    }
-
-    try
-    {
-        if (message.type === "drive.have")
-        {
-            return await turn.drive.pull(message.files);
-        }
-
-        const saved = await turn.drive.save(message.files);
-
-        if (saved.event !== undefined)
-        {
-            context.emit(saved.event);
-        }
-
-        return saved.answer;
-    }
-    catch (error)
-    {
-        console.error(`[kernel] 드라이브를 맞추지 못했어요(${message.type})`, error);
-
-        return empty;
-    }
-};
-
-/**
  * 실물 차례 하나. 서버가 명세를 조합해 실행기에 넘기고, 실행기가 보낸 말을 받은 차례대로 사건으로 옮긴다(실행 구조 C-1).
  *
  * ⚠ **사건은 받은 차례대로 낸다.** 훅 · 승인의 물음은 받자마자 사건을 내고, 답은 따로 지어 보낸다. 승인을 기다리는 사이에도
@@ -357,9 +330,11 @@ export const runReal = async (context: RunContext, config: KernelConfig, turn: R
     const tasks = runningTasks();
     const stops = new Map<string, () => void>();
     // ⚠ 실행기에는 고른 환경과 그 차례의 열쇠만 넘긴다. 실행기 안의 모델이 셸로 환경을 읽을 수 있다(`runner/host.ts` 의 `runnerEnv`)
-    const link: RunnerLink = host.open({ key: turn.seat ?? "session" }, { ...runnerEnv(config.sdkEnv), ...(turn.system?.env ?? {}) });
+    const link: RunnerLink = host.open({ key: turn.seat ?? "session" }, { ...runnerEnv(config.sdkEnv), ...modelEnvOf(config.sdkEnv, turn.proxy), ...(turn.system?.env ?? {}) });
     let finished = false;
     let ended: { readonly error?: string } | undefined;
+    // ⚠ 대화 기록의 쓰기는 받은 차례대로 하나씩 한다(`transcripts.ts`)
+    let transcribed: Promise<unknown> = Promise.resolve();
 
     turn.onInterrupt(async () =>
     {
@@ -466,7 +441,19 @@ export const runReal = async (context: RunContext, config: KernelConfig, turn: R
                     break;
                 case "drive.have":
                 case "drive.changed":
-                    void driveAnswer(context, turn, message).then((answer) => link.send(answer));
+                    void driveAnswer(context, turn.drive, message).then((answer) => link.send(answer));
+                    break;
+                case "transcript.append":
+                {
+                    const answered = transcribed.then(() => transcriptAnswer(turn.transcripts, message));
+
+                    transcribed = answered;
+                    void answered.then((answer) => link.send(answer));
+                    break;
+                }
+                // ⚠ 읽기는 줄을 세우지 않는다. SDK 는 `query()` 를 열기 전에 한 번만 읽으므로 앞선 쓰기가 없다
+                case "transcript.load":
+                    void transcriptAnswer(turn.transcripts, message).then((answer) => link.send(answer));
                     break;
                 case "end":
                     ended = message.error === undefined ? {} : { error: message.error };

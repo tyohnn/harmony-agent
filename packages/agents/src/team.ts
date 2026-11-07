@@ -63,8 +63,31 @@ export interface Team
     readonly visibility?: ChannelVisibility;
     /** 팀 채널의 목적(200자, `channel-purpose.ts`). 없으면 아직 적은 적이 없고, 빈 글은 비운 것이다 */
     readonly purpose?: string;
+    /** 조직마다 하나인 「전체」 팀이면 `true` 다. 다른 팀에는 칸이 없다(아래 `EVERYONE_TEAM_NAME`) */
+    readonly everyone?: true;
     readonly createdAt: string;
 }
+
+/**
+ * 「전체」 팀. 조직마다 하나이고 조직과 함께 서며, 조직의 사람은 모두 그 팀원이다. 조직 전체가 보는 자료는 이 팀의 채널에 둔다
+ * (`docs/decisions/2026-11-06-조직마다-전체-팀을-하나-두고-사람은-모두-그-팀원이다.md`).
+ *
+ * ⚠ **장부가 지킨다.** 조직을 세우면(`ensureTenant`) 장부가 이 팀을 세우고, 사람을 세우면(`ensureMember`) 그 사람을 이 팀에 넣는다.
+ *    조직에서 뺀 사람은 다른 팀처럼 이 팀에서도 빠지고, 다시 들어오면 다시 팀원이 된다.
+ * ⚠ 사람은 이 팀에서 빼지 못하고(`teamRemoval`), 팀은 늘 공개이며 지우지 못한다. 에이전트(배포)는 다른 팀처럼 더하고 뺀다.
+ */
+export const EVERYONE_TEAM_NAME = "전체";
+
+export const isEveryoneTeam = (team: Pick<Team, "everyone">): boolean => team.everyone === true;
+
+export type TeamRemoval =
+    | { readonly kind: "ok" }
+    /** 「전체」 팀의 사람이다. 조직에서 빼야 함께 빠진다 */
+    | { readonly kind: "everyone" };
+
+/** 그 팀원을 팀에서 뺄 수 있는가. 「전체」 팀의 사람만 빼지 못한다 */
+export const teamRemoval = (team: Pick<Team, "everyone">, member: Actor): TeamRemoval =>
+    isEveryoneTeam(team) && member.type === "user" ? { kind: "everyone" } : { kind: "ok" };
 
 export type Invitee = Actor & { readonly invitedAt: string };
 

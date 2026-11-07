@@ -1,6 +1,6 @@
 import { inTenant, ofTenant, type LedgerState } from "./ledger";
 import type { Store } from "./store";
-import { sameActor, visibilityOf, type Member, type Team } from "./team";
+import { EVERYONE_TEAM_NAME, isEveryoneTeam, sameActor, teamRemoval, visibilityOf, type Member, type Team } from "./team";
 import { pickSlug } from "./team-slug";
 
 export type TeamLedger = Pick<Store, "ensureMember" | "listMembers" | "createTeam" | "getTeam" | "listTeams" | "addTeamMember" | "removeTeamMember" | "setTeamLead" | "setTeamPurpose">;
@@ -11,7 +11,31 @@ export type TeamLedger = Pick<Store, "ensureMember" | "listMembers" | "createTea
  * ⚠ 슬러그는 만들 때 조직 안의 팀을 보고 한 번 짓는다(`pickSlug`, 이름 + 팀 번호의 앞 여섯 자). 그 뒤로는 바꾸지 않는다.
  * ⚠ 팀장은 그 팀의 에이전트 팀원 가운데 하나다. 팀장을 팀에서 빼면 팀장 자리가 빈다. Postgres 에서는 팀장 칸이 팀원 행을
  *    가리키는 외래 키가 같은 규칙을 지킨다.
+ * ⚠ 사람을 세우면 그 조직의 「전체」 팀에 넣는다(`ensureEveryoneTeam`). 「전체」 팀의 사람은 `removeTeamMember` 로 빠지지 않는다.
  */
+const slugsOf = (state: LedgerState, tenantId: string): ReadonlyArray<string> => Object.values(state.teams).filter((row) => row.tenantId === tenantId).map((row) => row.slug);
+
+/** 시각을 받지 못했을 때 「전체」 팀과 그 팀원에 적는 때. 도메인 패키지는 시각을 직접 읽지 않으므로 맨 앞의 때로 적는다 */
+export const LEDGER_EPOCH = "1970-01-01T00:00:00.000Z";
+
+/**
+ * 그 조직의 「전체」 팀을 세우고 조직의 사람을 모두 그 팀원으로 둔다. 이미 있으면 빠진 사람만 더한다. 조직을 세울 때와 사람을 세울 때 부른다.
+ *
+ * ⚠ 이 규칙 전에 쌓인 파일 장부도 조직을 세울 때(창이 뜰 때) 여기서 채운다. Postgres 는 마이그레이션이 채운다.
+ */
+export const ensureEveryoneTeam = (state: LedgerState, tenantId: string, now: string = LEDGER_EPOCH): Team =>
+{
+    const found = Object.values(state.teams).find((row) => row.tenantId === tenantId && isEveryoneTeam(row));
+    const id = found?.id ?? crypto.randomUUID();
+    const team: Team = found ?? { id, tenantId, name: EVERYONE_TEAM_NAME, slug: pickSlug(EVERYONE_TEAM_NAME, id, slugsOf(state, tenantId)), members: [], visibility: "public", everyone: true, createdAt: now };
+    const missing = Object.values(state.members[tenantId] ?? {}).filter((member) => !team.members.some((row) => row.type === "user" && row.userId === member.userId));
+    const next: Team = { ...team, members: [...team.members, ...missing.map((member) => ({ type: "user" as const, userId: member.userId, joinedAt: now }))] };
+
+    state.teams[id] = next;
+
+    return next;
+};
+
 export const memoryTeams = (state: LedgerState, save: () => void): TeamLedger =>
 {
     /** 12b 전의 줄은 공개 여부가 없어 공개로 읽는다 */
@@ -33,11 +57,12 @@ export const memoryTeams = (state: LedgerState, save: () => void): TeamLedger =>
     };
 
     return {
-        ensureMember: async (tenantId, member) =>
+        ensureMember: async (tenantId, member, now) =>
         {
             const record: Member = { ...member, tenantId };
 
             state.members[tenantId] = { ...(state.members[tenantId] ?? {}), [member.userId]: record };
+            ensureEveryoneTeam(state, tenantId, now);
             save();
 
             return { ...record };
@@ -46,9 +71,7 @@ export const memoryTeams = (state: LedgerState, save: () => void): TeamLedger =>
 
         createTeam: async (tenantId, team) =>
         {
-            const taken = Object.values(state.teams).filter((row) => row.tenantId === tenantId).map((row) => row.slug);
-
-            return replace({ ...team, tenantId, slug: pickSlug(team.name, team.id, taken), members: [], visibility: team.visibility ?? "public" });
+            return replace({ ...team, tenantId, slug: pickSlug(team.name, team.id, slugsOf(state, tenantId)), members: [], visibility: team.visibility ?? "public" });
         },
         getTeam: async (tenantId, id) => teamOf(tenantId, id),
         listTeams: async (tenantId) =>
@@ -71,6 +94,11 @@ export const memoryTeams = (state: LedgerState, save: () => void): TeamLedger =>
             if (found === undefined)
             {
                 return undefined;
+            }
+
+            if (teamRemoval(found, member).kind === "everyone")
+            {
+                return read(found);
             }
 
             const { leadInstanceId, ...rest } = found;

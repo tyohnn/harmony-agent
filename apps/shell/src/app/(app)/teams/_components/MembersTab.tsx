@@ -83,7 +83,11 @@ export function MembersTab({ detail, onChanged }: { readonly detail: TeamDetail;
     return (
         <div className="flex flex-col gap-4 py-6">
             <div className="flex items-center gap-3">
-                <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">팀원은 팀 공간과 팀이 함께하는 프로젝트 공간을 볼 수 있어요. 팀 공간에는 사람과 팀 코디네이터만 써요.</p>
+                <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">
+                    {detail.team.everyone
+                        ? "조직의 모든 사람이 들어 있는 팀이에요. 새로 들어온 사람도 바로 팀원이 되고, 조직에서 빼야 이 팀에서도 빠져요."
+                        : "팀원은 팀 공간과 팀이 함께하는 프로젝트 공간을 볼 수 있어요. 팀 공간에는 사람과 팀 코디네이터만 써요."}
+                </p>
                 <div className="ml-auto shrink-0">{add}</div>
             </div>
             {error === null ? null : <ErrorText>{error}</ErrorText>}
@@ -106,7 +110,9 @@ export function MembersTab({ detail, onChanged }: { readonly detail: TeamDetail;
                                             {member.type === "instance"
                                                 ? <Button variant="ghost" size="sm" onClick={() => run(setLead(teamId, lead ? null : member.instanceId))}>{lead ? "팀 코디네이터에서 빼기" : "팀 코디네이터로 정하기"}</Button>
                                                 : null}
-                                            <Button variant="ghost" size="sm" onClick={() => run(removeMember(teamId, actorOfMember(member)))}>팀에서 빼기</Button>
+                                            {!member.removable
+                                                ? null
+                                                : <Button variant="ghost" size="sm" onClick={() => run(removeMember(teamId, actorOfMember(member)))}>팀에서 빼기</Button>}
                                         </div>
                                     </Card>
                                 </li>

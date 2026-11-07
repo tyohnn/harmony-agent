@@ -6,6 +6,7 @@ import { contextUsageEvent, measureContext } from "../context-usage";
 import { pullDrive, pushDrive } from "./drive";
 import type { SdkQuery, SdkSession } from "./sdk";
 import type { TurnSpec } from "./spec";
+import { transcriptLink } from "./transcript";
 import type { DrivePull, DriveSaved, FromRunner, HookOutput, PermissionAnswer, ToRunner } from "./wire";
 import { errorText } from "../failure";
 
@@ -124,6 +125,8 @@ export const executeTurn = (spec: TurnSpec, env: Readonly<Record<string, string 
     let interrupted = false;
     let measured: SDKControlGetContextUsageResponse | undefined;
     const driveAnswers: { pull?: (answer: DrivePull | undefined) => void; saved?: (answer: DriveSaved | undefined) => void } = {};
+    // ⚠ 대화 기록은 명세가 켤 때만 서버의 장부에 옮겨 적는다(`transcript.ts`). 끄면 지금처럼 디스크에만 남는다
+    const transcripts = spec.transcripts === true ? transcriptLink(send, env, randomUUID) : undefined;
 
     /** 드라이브 맞추기의 물음 하나. 서버가 답하지 않으면 2분 뒤 답 없이 끝난다(맞추기를 건너뛴다) */
     const askDrive = <A>(message: FromRunner, hold: (resolve: (answer: A | undefined) => void) => void): Promise<A | undefined> =>
@@ -207,6 +210,12 @@ export const executeTurn = (spec: TurnSpec, env: Readonly<Record<string, string 
             case "stop-task":
                 stopTask(message.id, message.taskId);
                 break;
+            case "transcript.saved":
+                transcripts?.settle(message.id, message.ok);
+                break;
+            case "transcript.loaded":
+                transcripts?.settle(message.id, message.entries === null && message.legacy === true ? "legacy" : message.entries);
+                break;
             case "start":
                 break;
         }
@@ -245,6 +254,7 @@ export const executeTurn = (spec: TurnSpec, env: Readonly<Record<string, string 
             prompt: promptOf(spec),
             options: {
                 ...optionsOf(spec),
+                ...(transcripts === undefined ? {} : { sessionStore: transcripts.store }),
                 env: { ...env },
                 abortController,
                 hooks,

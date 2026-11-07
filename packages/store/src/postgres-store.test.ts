@@ -120,7 +120,7 @@ describe.skipIf(url === undefined)("Postgres", () =>
 
         await client.end();
 
-        expect(tables.map((table) => table.name)).toEqual(expect.arrayContaining(["team", "team_member", "project_team", "project_invitee", "drive_space", "drive_file", "drive_file_version", "template", "template_version", "team_template", "app_grant", "plan_item", "session_wake", "app_call", "notification", "app_wake", "app_credential", "app_installation", "link_preference", "drive_download", "environment", "computer", "local_account", "invitation"]));
+        expect(tables.map((table) => table.name)).toEqual(expect.arrayContaining(["team", "team_member", "project_team", "project_invitee", "drive_space", "drive_file", "drive_file_version", "template", "template_version", "team_template", "app_grant", "plan_item", "session_wake", "app_call", "notification", "app_wake", "app_credential", "app_installation", "link_preference", "drive_download", "environment", "computer", "local_account", "invitation", "sdk_transcript"]));
         expect(tables.filter((table) => !table.secured || !table.denies || table.anon || table.authenticated || !table.server).map((table) => table.name)).toEqual([]);
     });
 
@@ -215,6 +215,41 @@ describe.skipIf(url === undefined)("Postgres", () =>
         expect(rewrite).toMatch(/덧붙이기만 하는 표/);
         expect(republish).toMatch(/덧붙이기만 하는 표/);
         expect(forged).toMatch(/덧붙이기만 하는 표/);
+    });
+
+    it("「전체」 팀은 표가 지킨다: 지우거나 비공개로 바꾸거나 「전체」 칸을 바꾸지 못하고, 조직의 사람을 빼거나 다른 팀으로 옮기지 못하며, 조직을 지우면 함께 지워진다", async () =>
+    {
+        const store = await fresh();
+        const tenantId = "00000000-0000-4000-8000-0000000000e5";
+        const person = "00000000-0000-4000-8000-0000000000e6";
+
+        await store.ensureTenant({ id: tenantId, name: "가" });
+        await store.ensureMember(tenantId, { userId: person, role: "member", name: "서준" });
+
+        const everyone = (await store.listTeams(tenantId)).find((team) => team.everyone === true);
+        const other = await store.createTeam(tenantId, { id: crypto.randomUUID(), name: "디자인", createdAt: "2026-11-06T00:00:00.000Z" });
+        const client = new pg.Client({ connectionString: url });
+
+        await client.connect();
+
+        const attempt = (sql: string, values: ReadonlyArray<string>): Promise<string> => client.query(sql, [...values]).then(() => "done", (error: Error) => error.message);
+        const removed = await attempt("delete from os.team where id = $1", [everyone?.id ?? ""]);
+        const hidden = await attempt("update os.team set visibility = 'private' where id = $1", [everyone?.id ?? ""]);
+        const promoted = await attempt("update os.team set everyone = true where id = $1", [other.id]);
+        const left = await attempt("delete from os.team_member where team_id = $1 and user_id = $2", [everyone?.id ?? "", person]);
+        const moved = await attempt("update os.team_member set team_id = $1 where team_id = $2 and user_id = $3", [other.id, everyone?.id ?? "", person]);
+        const dropped = await attempt("delete from os.tenant where id = $1", [tenantId]);
+        const { rows } = await client.query("select count(*)::int as count from os.team where tenant_id = $1", [tenantId]);
+
+        await client.end();
+
+        expect(removed).toMatch(/지우지 못해요/);
+        expect(hidden).toMatch(/team_everyone_public/);
+        expect(promoted).toMatch(/바꾸지 못해요/);
+        expect(left).toMatch(/빼지 못해요/);
+        expect(moved).toMatch(/빼지 못해요/);
+        expect(dropped).toBe("done");
+        expect(rows).toEqual([{ count: 0 }]);
     });
 
     it("주인 공간의 팀을 지우면 그 팀이 공유한 파일의 공유도 함께 지워지고, 공유받은 프로젝트를 지우면 그 공유가 지워진다", async () =>
