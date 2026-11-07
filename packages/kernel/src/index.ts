@@ -113,7 +113,7 @@ export type { AppEventResult } from "./app-event-inbox";
 export { appApiUrl, appMessages, grantHeaders, grantTenant, messagesUrl, publicUrl, SESSION_META, sessionGrant, verifyGrant } from "./grants";
 export type { MessagesResult, SessionGrant } from "./grants";
 export { widgetAction, widgetGrant } from "./widgets";
-export { appCalls, appConsent, appGrantOf, auditWidgetTool, grantedPermissions, installWithConsent, setAppGrant, withGrants } from "./app-consent";
+export { appCalls, appConsent, appGrantOf, auditWidgetTool, grantedPermissions, grantedPermissionsOf, installWithConsent, setAppGrant, withGrants } from "./app-consent";
 export type { AppConsent, ConsentInstall } from "./app-consent";
 export { appDriveList, appDriveRead, appDriveSpaces, appDriveWrite, appMemory, appMemoryWrite, appNotify, appSchedule } from "./app-api";
 export type { AppApiResult, AppApiStatus, AppCaller } from "./app-api";

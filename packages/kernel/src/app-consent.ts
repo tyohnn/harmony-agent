@@ -18,6 +18,14 @@ export const appGrantOf = async (appId: string, config: KernelConfig): Promise<A
 export const grantedPermissions = async (app: Pick<AppManifest, "id" | "permissions">, config: KernelConfig): Promise<ReadonlyArray<AppPermission>> =>
     effectivePermissions(app.permissions, await appGrantOf(app.id, config));
 
+/** 앱 여럿이 지금 가진 권한. 동의는 한 번만 읽고, 앱 번호마다 `grantedPermissions` 와 같은 셈을 한다(목록 화면이 쓴다) */
+export const grantedPermissionsOf = async (apps: ReadonlyArray<Pick<AppManifest, "id" | "permissions">>, config: KernelConfig): Promise<Readonly<Record<string, ReadonlyArray<AppPermission>>>> =>
+{
+    const grants = new Map((await config.store.listAppGrants(config.tenantId)).map((grant) => [grant.appId, grant]));
+
+    return Object.fromEntries(apps.map((app) => [app.id, effectivePermissions(app.permissions, grants.get(app.id))]));
+};
+
 /** 매니페스트의 권한을 지금 가진 권한으로 바꾼 앱. 읽기 범위와 깨우기 판정이 이 앱을 본다 */
 export const withGrants = async <T extends Pick<AppManifest, "id" | "permissions">>(app: T, config: KernelConfig): Promise<T> =>
     grantedApp(app, await appGrantOf(app.id, config));
