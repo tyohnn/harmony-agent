@@ -26,7 +26,7 @@ const turnOf = (sessionId: string, extra: Partial<SystemTurnRecord> = {}): Syste
 
 export const systemTurnContract = (ready: () => Promise<Store>, A: string, B: string): void =>
 {
-    it("차례는 그 조직의 세션 아래에만 서고, 다른 조직 · 다른 세션 · 만료가 지난 차례는 없는 것으로 답하며, 지우거나 세션을 지우면 사라진다", async () =>
+    it("두 조직: SystemTurnStore.openSystemTurn · SystemTurnStore.getSystemTurn · SystemTurnStore.closeSystemTurn 는 차례가 그 조직의 세션 아래에만 서고, 다른 조직 · 다른 세션 · 만료가 지난 차례는 없는 것으로 답하며, 지우거나 세션을 지우면 사라진다", async () =>
     {
         const store = await ready();
         const sessionId = await opened(store, A);
@@ -56,7 +56,7 @@ export const systemTurnContract = (ready: () => Promise<Store>, A: string, B: st
         expect(await store.getSystemTurn(A, sessionId, kept.turnId, NOW)).toBeUndefined();
     });
 
-    it("훅으로 알린 호출은 한 번만 꺼내고, 붙든 동안 · 열쇠가 다를 때 · 지운 뒤에는 꺼내지 않으며, 다른 조직은 손대지 못한다", async () =>
+    it("두 조직: SystemTurnStore.expectSystemCall · SystemTurnStore.takeSystemCall · SystemTurnStore.holdSystemCall · SystemTurnStore.settleSystemCall 는 훅으로 알린 호출을 한 번만 꺼내고, 붙든 동안 · 열쇠가 다를 때 · 지운 뒤에는 꺼내지 않으며, 다른 조직은 손대지 못한다", async () =>
     {
         const store = await ready();
         const turn = turnOf(await opened(store, A));
@@ -101,7 +101,7 @@ export const systemTurnContract = (ready: () => Promise<Store>, A: string, B: st
         expect(await store.takeSystemCall(A, turn.turnId, first, "열쇠")).toBe(false);
     });
 
-    it("사람의 허락은 열쇠마다 허락한 만큼만 꺼내고, 다른 차례 · 다른 조직에서는 꺼내지 못한다", async () =>
+    it("두 조직: SystemTurnStore.approveSystemCall · SystemTurnStore.takeSystemApproval 는 사람의 허락을 열쇠마다 허락한 만큼만 꺼내고, 다른 차례 · 다른 조직에서는 꺼내지 못한다", async () =>
     {
         const store = await ready();
         const sessionId = await opened(store, A);
@@ -124,7 +124,7 @@ export const systemTurnContract = (ready: () => Promise<Store>, A: string, B: st
         expect(await store.takeSystemApproval(A, turn.turnId, "열쇠")).toBe(false);
     });
 
-    it("대리 창구의 차례는 봉인한 글을 그대로 돌려주고, 그 조직의 세션 아래에만 서며, 만료 · 지우기 · 세션 지우기 뒤에는 없다", async () =>
+    it("두 조직: ProxyTurnStore.openProxyTurn · ProxyTurnStore.getProxyTurn · ProxyTurnStore.closeProxyTurn 는 대리 창구의 차례가 봉인한 글을 그대로 돌려주고, 그 조직의 세션 아래에만 서며, 만료 · 지우기 · 세션 지우기 뒤에는 없다", async () =>
     {
         const store = await ready();
         const sessionId = await opened(store, A);
