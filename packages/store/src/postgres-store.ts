@@ -225,7 +225,7 @@ export const postgresStore = (connectionString: string): PostgresStore =>
                 [sessionId, JSON.stringify(entry), now],
             );
         },
-        readEvents: async (sessionId) => (await rows<{ entry: RecordingEntry }>("select entry from os.session_event where session_id = $1 order by seq", [sessionId])).map((row) => row.entry),
+        readEvents: async (sessionId, from = 0) => (await rows<{ entry: RecordingEntry }>("select entry from os.session_event where session_id = $1 order by seq offset $2", [sessionId, from])).map((row) => row.entry),
 
         ...postgresProjects(db),
         ...teams,
