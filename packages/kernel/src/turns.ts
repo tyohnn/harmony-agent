@@ -277,8 +277,7 @@ const runTurn = (session: LiveSession, config: KernelConfig, sent: PreparedMessa
         }
         finally
         {
-            await system?.release();
-            await proxy?.release();
+            await Promise.all([system?.release(), proxy?.release()]);
         }
         emitChanges(context);
     };

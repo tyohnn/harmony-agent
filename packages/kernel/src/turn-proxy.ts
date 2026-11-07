@@ -180,7 +180,8 @@ export const proxyForTurn = async (turn: ProxyTurn, config: Pick<KernelConfig, "
     }
     catch (error)
     {
-        await cleanup();
+        // ⚠ 치우다 실패해도 열지 못한 까닭을 가리지 않게 그 실패는 기록만 한다
+        await Promise.resolve(cleanup()).catch((cleanupError: unknown) => console.error("[kernel] 대리를 열지 못해 앞서 연 차례를 치우다 실패했어요", cleanupError));
         throw error;
     }
 };
