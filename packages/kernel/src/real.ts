@@ -11,6 +11,8 @@ import type { KernelConfig } from "./config";
 import type { DefinitionOptions } from "./instances";
 import { createNormalizer } from "./normalize";
 import { ASK_FAILED, HOLD_FAILED, hookAnswer, noteSystemCall, permissionAnswer, settled, toolCallOf } from "./real-answers";
+
+export { MEASURED_AT } from "./real-answers";
 import type { RunContext } from "./run";
 import { runnerEnv } from "./runner/host";
 import { runnerHost, type RunnerHost, type RunnerLink } from "./runner/local";
@@ -23,18 +25,6 @@ import { transcriptAnswer, type TurnTranscripts } from "./transcripts";
 import { behindProxy, modelEnvOf, type OpenedProxy } from "./turn-proxy";
 import type { WideningGate } from "./widening";
 
-
-/**
- * 차례가 끝날 때 문맥의 항목별 크기를 재는 훅이다. 잰 것은 결과(`session.finished`) 바로 뒤에 `context.usage` 로 낸다.
- *
- * ⚠ **결과를 받은 뒤에 물으면 늦을 때가 있다.** 프롬프트를 글 하나로 넘긴 `query()` 는 결과가 오고 CLI 가 쉬는 상태가 되면 SDK 가
- *    CLI 의 입력을 닫는다(훅도 승인 함수도 없으면 결과가 오자마자 닫는다). 닫힌 뒤에 물으면 「Query closed before response
- *    received」로 실패하고, 2026-11-05 에 훅 없이 실물로 불렀을 때 실제로 그렇게 실패했다. Stop 훅이 도는 동안에는 CLI 가 훅의
- *    답을 기다리므로 세션이 반드시 살아 있다. 그동안 차례의 끝이 잰 시간만큼 늦어진다(짧은 대화에서 0.4초쯤).
- * ⚠ 결과 앞에 Stop 훅이 오지 않는 차례가 있다. 백그라운드 작업이 끝나고 SDK 가 다시 낸 두 번째 결과와 멈춘 차례의 결과가
- *    그렇다(녹취 `20261105-002634.jsonl` · `20261105-002531.jsonl`). 그때는 결과를 받은 뒤에 한 번 묻고, 실패하면 사건 없이 넘어간다.
- */
-export const MEASURED_AT: HookEvent = "Stop";
 
 /** 실물 차례 하나에 필요한 것 */
 export interface RealTurn
@@ -264,9 +254,11 @@ export const runReal = async (context: RunContext, config: KernelConfig, turn: R
 
                         for (const event of normalize(message.message))
                         {
-                            if (watch?.stopping === true && !finished && (event.kind === "session.finished" || event.kind === "session.failed"))
+                            // ⚠ 멈춘 뒤에 온 끝은 멈춤 때문에 끝난 것만 삼킨다. 잘 끝난 결과(`success`)는 멈춤보다 먼저 끝난 차례라 그대로 낸다.
+                            //    비용은 흐름의 누계라 마지막 것을 싣는다
+                            if (watch?.stopping === true && !finished && (event.kind === "session.failed" || (event.kind === "session.finished" && event.subtype !== "success")))
                             {
-                                slicedCost += event.kind === "session.finished" ? event.costUsd : 0;
+                                slicedCost = event.kind === "session.finished" ? event.costUsd : slicedCost;
                                 continue;
                             }
 
@@ -381,7 +373,8 @@ export const runReal = async (context: RunContext, config: KernelConfig, turn: R
 
     const outcome = watch?.outcome();
 
-    if (outcome?.kind === "sliced" && !finished && !context.signal.aborted)
+    // ⚠ 실행기가 오류로 끝났으면 끊긴 조각이 아니라 실패다. 다음 조각이 같은 오류를 되풀이하지 않게 한다
+    if (outcome?.kind === "sliced" && !finished && !context.signal.aborted && ended?.error === undefined)
     {
         context.emit({ kind: "turn.sliced", reason: outcome.reason, retry: outcome.retry.map((call) => call.toolUseId), cut: outcome.cut.map((call) => call.toolUseId), costUsd: slicedCost });
 

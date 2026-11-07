@@ -9,6 +9,7 @@ import type { HookOutput } from "./runner/wire";
  * ⚠ **도구의 경계에서 끊는다.** 부드러운 마감이 지나면 새 도구를 여는 `PreToolUse` 를 「다음 조각에서 다시 불러 달라」는 거절로 답하고, 도구 하나가 끝난
  *    훅(`PostToolUse` 등)에서 멈춘다. 반쯤 돈 도구가 생기지 않는다.
  * ⚠ **딱딱한 마감은 경계가 오지 않을 때만 쓴다**(앱의 MCP 도구가 답하지 않을 때). 그때 돌던 호출은 끝났는지 모르는 호출(`cut`)로 넘긴다.
+ * ⚠ 마감 뒤에도 돌던 다른 호출이 있으면 그 호출이 끝날 때까지 멈추지 않는다. 함께 돌던 호출을 반쯤에서 끊지 않기 위해서다.
  * ⚠ **사람의 답은 부드러운 마감까지만 기다린다.** 그 뒤로는 그 호출을 거절로 풀고 조각을 멈춘다. 답은 단계 밖에서 기다리고(Workflow 의 훅), 허락이면
  *    다음 조각에서 같은 도구 · 같은 넣은 값의 호출 한 번을 묻지 않고 통과시킨다(`approved`).
  * ⚠ Bash 의 `timeout` 을 남은 시간에 맞춰 줄이는 일은 아직 하지 않는다. `updatedInput` 이 권한의 물음을 건너뛰는지 실물로 확인하지 못했다.
@@ -45,7 +46,8 @@ export type SliceOutcome =
         readonly retry: ReadonlyArray<SlicedCall>;
         /** 돌던 중에 끊겨 끝났는지 모르는 호출 */
         readonly cut: ReadonlyArray<SlicedCall>;
-        readonly parked?: ParkedAsk;
+        /** 사람의 답을 기다리느라 맡겨 둔 물음. 승인이 함께 서면 여럿이다 */
+        readonly parked: ReadonlyArray<ParkedAsk>;
     };
 
 export const SLICE_RETRY = "이 차례의 시간이 다 되어 이 도구를 지금 열지 않았어요. 이어지는 조각에서 같은 호출을 다시 불러 주세요.";
@@ -54,8 +56,8 @@ export const SLICE_PARKED = "사람의 답을 기다리느라 이 조각을 멈�
 
 const RETRY_LATER: HookOutput = { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: SLICE_RETRY } };
 
-/** 호출이 끝났거나 거절된 것을 알리는 훅 */
-const SETTLING: ReadonlySet<string> = new Set(["PostToolUse", "PostToolUseFailure", "PermissionDenied"]);
+/** 호출이 끝났거나 거절된 것을 알리는 훅. 그 호출은 `os` 창구에서도 더 받지 않는다(`real-answers.ts`) */
+export const SETTLING: ReadonlySet<string> = new Set(["PostToolUse", "PostToolUseFailure", "PermissionDenied"]);
 
 export interface SliceWatch
 {
@@ -76,13 +78,18 @@ export interface SliceWatch
     dispose(): void;
 }
 
+/** 칸의 차례를 가지런히 한 JSON. 장부(`jsonb`)를 다녀오며 칸의 차례가 바뀌어도 같은 넣은 값이면 같다 */
+const canonical = (value: unknown): string =>
+    JSON.stringify(value, (_key, inner: unknown) =>
+        (typeof inner === "object" && inner !== null && !Array.isArray(inner) ? Object.fromEntries(Object.entries(inner).sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))) : inner));
+
 /** `onStop` 은 실행기에 멈춤을 보낸다. 한 조각에 한 번만 부른다 */
 export const sliceWatch = (deadlines: SliceDeadlines, onStop: () => void, now: () => number = Date.now): SliceWatch =>
 {
     const open = new Map<string, SlicedCall>();
     const retry: Array<SlicedCall> = [];
     let reason: "deadline" | "approval" | undefined;
-    let parked: ParkedAsk | undefined;
+    const parked: Array<ParkedAsk> = [];
     let approved = deadlines.approved;
 
     const halt = (why: "deadline" | "approval"): void =>
@@ -116,7 +123,8 @@ export const sliceWatch = (deadlines: SliceDeadlines, onStop: () => void, now: (
                 {
                     retry.push(call);
 
-                    return { output: RETRY_LATER, stop: true };
+                    // ⚠ 돌고 있는 다른 호출이 있으면 멈추지 않는다. 그 호출이 끝난 경계에서 멈추고, 끝나지 않으면 딱딱한 마감이 멈춘다
+                    return { output: RETRY_LATER, stop: open.size === 0 };
                 }
 
                 open.set(call.toolUseId, call);
@@ -147,7 +155,7 @@ export const sliceWatch = (deadlines: SliceDeadlines, onStop: () => void, now: (
 
             if (decided === "parked")
             {
-                parked = ask;
+                parked.push(ask);
                 open.delete(ask.toolUseId);
                 halt("approval");
             }
@@ -156,7 +164,7 @@ export const sliceWatch = (deadlines: SliceDeadlines, onStop: () => void, now: (
         },
         takeApproved: (toolName, input) =>
         {
-            if (approved === undefined || approved.toolName !== toolName || JSON.stringify(approved.input) !== JSON.stringify(input))
+            if (approved === undefined || approved.toolName !== toolName || canonical(approved.input) !== canonical(input))
             {
                 return false;
             }
@@ -165,7 +173,7 @@ export const sliceWatch = (deadlines: SliceDeadlines, onStop: () => void, now: (
 
             return true;
         },
-        outcome: () => (reason === undefined ? { kind: "finished" } : { kind: "sliced", reason, retry: [...retry], cut: [...open.values()], ...(parked === undefined ? {} : { parked }) }),
+        outcome: () => (reason === undefined ? { kind: "finished" } : { kind: "sliced", reason, retry: [...retry], cut: [...open.values()], parked: [...parked] }),
         dispose: () => clearTimeout(hard),
     };
 };
@@ -176,15 +184,17 @@ const listOf = (calls: ReadonlyArray<SlicedCall>): string => calls.map((call) =>
  * 다음 조각의 모델 입력. 끊긴 호출을 다시 돌리지 않고, 어느 호출을 다시 부를지와 어느 호출이 끝났는지 모르는지를 알린다(durable-harness 의 recovery note 와 같은 생각).
  * 사람의 답을 기다리느라 멈췄으면 그 답을 알린다.
  */
-export const carryNote = (outcome: Extract<SliceOutcome, { kind: "sliced" }>, answered?: Decision): string =>
+export const carryNote = (outcome: Extract<SliceOutcome, { kind: "sliced" }>, answers: ReadonlyMap<string, Decision> = new Map()): string =>
 {
     const lines = ["[이어 가기] 앞 조각이 함수의 시간 한도 안쪽에서 멈췄어요. 같은 대화를 그대로 이어 가 주세요."];
 
-    if (outcome.parked !== undefined)
+    for (const ask of outcome.parked)
     {
+        const answered = answers.get(ask.requestId);
+
         lines.push(answered === undefined || answered === "deny"
-            ? `사람이 ${outcome.parked.toolName} 호출을 허락하지 않았어요. 다른 방법을 찾아 주세요.`
-            : `사람이 ${outcome.parked.toolName} 호출을 허락했어요. 같은 넣은 값으로 다시 불러 주세요.`);
+            ? `사람이 ${ask.toolName} 호출을 허락하지 않았어요. 다른 방법을 찾아 주세요.`
+            : `사람이 ${ask.toolName} 호출을 허락했어요. 같은 넣은 값으로 다시 불러 주세요.`);
     }
 
     if (outcome.retry.length > 0)
