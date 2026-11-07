@@ -6,7 +6,8 @@ import { join } from "node:path";
 import { memoryStore } from "@os-playground/agents";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
-import { agentAccounts, checkAgentAccount, registerAgent, unregisterAgent } from "./app-auth/agents";
+import { checkAgentAccount } from "./app-auth/agent-tokens";
+import { agentAccounts, registerAgent, unregisterAgent } from "./app-auth/agents";
 import { finishAppConnect, startAppConnect } from "./app-auth/connect";
 import { connectionsFor } from "./app-auth/connections";
 import { removeApp } from "./app-events";

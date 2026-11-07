@@ -4,7 +4,7 @@ import { memoryStore } from "@os-playground/agents";
 import type { AppPermission } from "@os-playground/apps";
 import type { SessionEvent } from "@os-playground/session";
 
-import { appConsent, auditWidgetTool, grantedPermissions, installWithConsent, setAppGrant } from "./app-consent";
+import { appConsent, auditWidgetTool, grantedPermissions, grantedPermissionsOf, installWithConsent, setAppGrant } from "./app-consent";
 import { appEventChoices, removeApp } from "./app-events";
 import { getApp, installApp } from "./apps";
 import { ensureTenant, localConfig, type KernelConfig } from "./config";
@@ -57,6 +57,25 @@ describe("설치할 때의 동의", () =>
         await installApp(manifest(["conversation.read", "memory.read", "notify", "agent.wake"]), config);
 
         expect(await appConsent("sample-todo", config)).toMatchObject({ granted: ["conversation.read", "agent.wake"], recorded: false });
+    });
+
+    it("앱 목록의 권한은 동의를 한 번만 읽어 앱마다 셈하고, 동의를 적지 않은 앱은 그때 허용하던 권한만 갖는다", async () =>
+    {
+        await installWithConsent(manifest(["memory.read", "notify"]), ["notify"], config, NOW);
+        await installApp(manifest(["conversation.read", "memory.read"], "legacy"), config);
+        let reads = 0;
+        const listAppGrants = async (tenantId: string): ReturnType<KernelConfig["store"]["listAppGrants"]> =>
+        {
+            reads += 1;
+
+            return config.store.listAppGrants(tenantId);
+        };
+        const counted: KernelConfig = { ...config, store: { ...config.store, listAppGrants } };
+
+        const granted = await grantedPermissionsOf([manifest(["memory.read", "notify"]), manifest(["conversation.read", "memory.read"], "legacy")], counted);
+
+        expect(granted).toEqual({ "sample-todo": ["notify"], legacy: ["conversation.read"] });
+        expect(reads).toBe(1);
     });
 
     it("동의를 고치면 처음 동의한 때는 남고, 동의 화면은 지금 가진 권한만 켜며, 설치하지 않은 앱의 동의는 고치지 못한다", async () =>
