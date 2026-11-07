@@ -101,7 +101,7 @@ export const fileStore = (dir: string): Store =>
     mkdirSync(eventsDir, { recursive: true });
 
     let seen = stamp(ledgerFile);
-    // ⚠ 다른 프로세스가 파일을 바꿔 장부를 다시 지어도 도는 `os` 창구의 차례는 남는다
+    // ⚠ 다른 프로세스가 파일을 바꿔 장부를 다시 지어도 도는 차례(`os` 창구 · 대리 창구)는 남는다
     const shelf = turnShelf();
 
     const open = (): Store =>
