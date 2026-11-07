@@ -1,6 +1,7 @@
 import { MEMORY_TYPES, typeOf, type ExtractedFact, type Rewritten } from "@os-playground/agents";
 import { Schema } from "effect";
 
+import { callTool as callMessagesTool, fenced as fence, messagesRoute, type MessagesRoute } from "./anthropic-messages";
 import type { KernelEnv } from "./config";
 import type { CompilePlace, Compiler, ExtractInput, RewriteInput } from "./memory-compile";
 
@@ -14,8 +15,6 @@ import type { CompilePlace, Compiler, ExtractInput, RewriteInput } from "./memor
  * ⚠ 배치 API 는 열린 것으로 둔다. 날것이 많아지면 정리를 모아 배치로 보낸다.
  */
 const DEFAULT_MODEL = { anthropic: "claude-haiku-5-5", gateway: "anthropic/claude-haiku-5.5" } as const;
-
-const API_VERSION = "2023-06-01";
 
 /** 늘 지키는 원칙. 모델이 읽는 글이라 평서체다 */
 const SYSTEM = [
@@ -92,7 +91,7 @@ const REWRITE_TOOL = {
 } as const;
 
 /** 날것의 글이 울타리를 닫지 못하게 한다 */
-const fenced = (text: string, tag: "capture" | "profile" = "capture"): string => text.replace(new RegExp(`</?${tag}>`, "giu"), (found) => found.replace("<", "‹"));
+const fenced = (text: string, tag: "capture" | "profile" = "capture"): string => fence(text, tag);
 
 const placeText = (place: CompilePlace): string =>
     [
@@ -104,60 +103,14 @@ const placeText = (place: CompilePlace): string =>
         ...(place.files.length === 0 ? ["(없다)"] : place.files),
     ].join("\n");
 
-interface Route
-{
-    readonly url: string;
-    readonly headers: Readonly<Record<string, string>>;
-    readonly model: string;
-}
-
-const routeOf = (env: KernelEnv): Route | undefined =>
-{
-    const override = env.sdkEnv.MEMORY_COMPILER_MODEL;
-    const base = (env.sdkEnv.ANTHROPIC_BASE_URL ?? "") === "" ? "https://api.anthropic.com" : (env.sdkEnv.ANTHROPIC_BASE_URL ?? "");
-
-    switch (env.route)
-    {
-        case "anthropic":
-            return { url: `${base}/v1/messages`, headers: { "x-api-key": env.sdkEnv.ANTHROPIC_API_KEY ?? "" }, model: override ?? DEFAULT_MODEL.anthropic };
-        case "gateway":
-            return { url: `${base}/v1/messages`, headers: { authorization: `Bearer ${env.sdkEnv.ANTHROPIC_AUTH_TOKEN ?? ""}` }, model: override ?? DEFAULT_MODEL.gateway };
-        case "none":
-            return undefined;
-    }
-};
-
-const ToolUse = Schema.Struct({ content: Schema.Array(Schema.Struct({ type: Schema.String, name: Schema.optionalKey(Schema.String), input: Schema.optionalKey(Schema.Unknown) })) });
-
 /** 도구 하나를 꼭 부르게 하고 그 입력을 돌려준다 */
-const callTool = async (route: Route, tool: { readonly name: string }, tools: ReadonlyArray<object>, prompt: string, fetcher: typeof fetch): Promise<unknown> =>
-{
-    const response = await fetcher(route.url, {
-        method: "POST",
-        headers: { "content-type": "application/json", "anthropic-version": API_VERSION, ...route.headers },
-        body: JSON.stringify({ model: route.model, max_tokens: 4096, system: SYSTEM, messages: [{ role: "user", content: prompt }], tools, tool_choice: { type: "tool", name: tool.name } }),
-    });
-
-    if (!response.ok)
-    {
-        throw new Error(`정리기의 모델이 ${response.status} 로 답했어요`);
-    }
-
-    const body = Schema.decodeUnknownSync(ToolUse)(await response.json());
-    const used = body.content.find((part) => part.type === "tool_use" && part.name === tool.name);
-
-    if (used === undefined)
-    {
-        throw new Error("정리기의 모델이 도구를 부르지 않았어요");
-    }
-
-    return used.input;
-};
+const callTool = async (route: MessagesRoute, tool: { readonly name: string }, tools: ReadonlyArray<object>, prompt: string, fetcher: typeof fetch): Promise<unknown> =>
+    callMessagesTool({ route, system: SYSTEM, tool, tools, prompt, fetcher, who: "정리기" });
 
 /** 실물 정리기. 열쇠가 없으면 `undefined` 다 */
 export const anthropicCompiler = (env: KernelEnv, fetcher: typeof fetch = fetch): Compiler | undefined =>
 {
-    const route = routeOf(env);
+    const route = messagesRoute(env, env.sdkEnv.MEMORY_COMPILER_MODEL, DEFAULT_MODEL);
 
     if (route === undefined)
     {
