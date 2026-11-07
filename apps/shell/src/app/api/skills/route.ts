@@ -1,18 +1,16 @@
 import { connection } from "next/server";
-import { Option, Schema } from "effect";
 
 import { createOrgSkill, listOrgSkills } from "@os-playground/kernel";
 
 import { asPerson } from "../_lib/kernel";
 import { skillRow } from "./_lib/rows";
+import { readUpload } from "./_lib/upload";
 
 /**
- * 독립 스킬(2026-11-06). 목록은 지금 판과 기다리는 제안의 수를 주고, 만들기는 `SKILL.md` 글을 받아 첫 판을 곧바로 세운다.
+ * 독립 스킬(2026-11-06). 목록은 지금 판과 기다리는 제안의 수를 주고, 만들기는 폴더(또는 `SKILL.md` 글 하나)를 받아 첫 판을 곧바로 세운다.
  *
  * ⚠ 보관한 스킬은 `?archived=1` 일 때만 싣는다. 만들기는 사람만 한다.
  */
-const Body = Schema.Struct({ name: Schema.String, content: Schema.String });
-
 export const GET = asPerson(async (request, _context: unknown, kernel): Promise<Response> =>
 {
     await connection();
@@ -24,14 +22,14 @@ export const GET = asPerson(async (request, _context: unknown, kernel): Promise<
 
 export const POST = asPerson(async (request, _context: unknown, kernel): Promise<Response> =>
 {
-    const body = Schema.decodeUnknownOption(Body)(await request.json().catch(() => null));
+    const body = await readUpload(request, "스킬 이름과 SKILL.md 를 적어 주세요.");
 
-    if (Option.isNone(body))
+    if (!body.ok || body.name === undefined)
     {
-        return Response.json({ error: "스킬 이름과 SKILL.md 를 적어 주세요." }, { status: 400 });
+        return Response.json({ error: body.ok ? "스킬 이름을 적어 주세요." : body.error }, { status: 400 });
     }
 
-    const made = await createOrgSkill(body.value.name.trim(), body.value.content, kernel);
+    const made = await createOrgSkill(body.name.trim(), body.upload, kernel);
 
     return made.ok ? Response.json(skillRow(made.value), { status: 201 }) : Response.json({ error: made.reason }, { status: made.status });
 });
