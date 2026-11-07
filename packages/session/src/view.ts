@@ -2,6 +2,8 @@ import { speakerOf, type ChannelInbound, type Decision, type Relay, type Session
 import { personName, subjectOf } from "./names";
 import { nextTodos } from "./tasks";
 import { initialView, type CallWidget, type CallApp, type Call, type AppContext, type RelayedBy, type Turn, type SessionView } from "./view-state";
+import { appCalled, called, callOf, cancel, completed, hasCall, mapTurns, modelContentOf, returned, setCall, streamed, withContext } from "./view-calls";
+import { driveNotices, memoryLabel, relayNotice } from "./view-notices";
 
 export { initialView } from "./view-state";
 export type { CallStatus, CallWidget, CallApp, Call, AppContext, RelayedBy, Turn, SessionStatus, SessionResult, QueuedMessage, BackgroundTask, ContextUsage, SessionView } from "./view-state";
@@ -24,123 +26,6 @@ export type { CallStatus, CallWidget, CallApp, Call, AppContext, RelayedBy, Turn
  *    그 스레드의 대화에 「완료했어요: 결과」 한 줄이 선다.
  */
 
-const replyId = (messageId: string, index: number): string => `${messageId}:${index}`;
-
-const mapTurns = (view: SessionView, map: (turn: Turn) => Turn): SessionView => ({ ...view, turns: view.turns.map(map) });
-
-const setCall = (view: SessionView, toolUseId: string, change: (call: Call) => Call): SessionView =>
-    mapTurns(view, (turn) => (turn.kind === "calls" && turn.calls.some((call) => call.id === toolUseId)
-        ? { ...turn, calls: turn.calls.map((call) => (call.id === toolUseId ? change(call) : call)) }
-        : turn));
-
-const streamed = (view: SessionView, delta: { messageId: string; index: number; text: string }): SessionView =>
-{
-    const id = replyId(delta.messageId, delta.index);
-    const found = view.turns.some((turn) => turn.kind === "replied" && turn.id === id);
-
-    if (!found)
-    {
-        return { ...view, turns: [...view.turns, { kind: "replied", id, text: delta.text, streaming: true }] };
-    }
-
-    return mapTurns(view, (turn) => (turn.kind === "replied" && turn.id === id ? { ...turn, text: turn.text + delta.text } : turn));
-};
-
-/**
- * 완성된 글을 그 메시지의 흘러나오던 답에 맞춘다.
- *
- * ⚠ **번호로만 맞추지 않는다.** 흘러나오는 조각의 번호는 API 메시지 안의 블록 차례이고, SDK 가 내는 완성된 메시지는
- *    블록 하나씩 끊어 올 때가 있어 번호가 0 부터 다시 센다. 같은 메시지에서 아직 흐르는 중인 답이 있으면 그 첫째에 맞춘다.
- */
-const completed = (view: SessionView, text: { messageId: string; index: number; text: string }): SessionView =>
-{
-    const exact = replyId(text.messageId, text.index);
-    const target = view.turns.find((turn) => turn.kind === "replied" && turn.id === exact)
-        ?? view.turns.find((turn) => turn.kind === "replied" && turn.streaming && turn.id.startsWith(`${text.messageId}:`));
-
-    if (target === undefined)
-    {
-        return { ...view, turns: [...view.turns, { kind: "replied", id: exact, text: text.text, streaming: false }] };
-    }
-
-    return mapTurns(view, (turn) => (turn === target ? { ...turn, text: text.text, streaming: false } : turn));
-};
-
-const hasCall = (view: SessionView, toolUseId: string): boolean => view.turns.some((turn) => turn.kind === "calls" && turn.calls.some((call) => call.id === toolUseId));
-
-const called = (view: SessionView, call: Call): SessionView =>
-{
-    const last = view.turns.at(-1);
-
-    if (last !== undefined && last.kind === "calls")
-    {
-        return { ...view, turns: [...view.turns.slice(0, -1), { ...last, calls: [...last.calls, call] }] };
-    }
-
-    return { ...view, turns: [...view.turns, { kind: "calls", id: `calls:${call.id}`, calls: [call] }] };
-};
-
-/** 답을 기다리던 화면을 취소한다. 기다리지 않던 화면은 그대로 둔다 */
-const cancel = (call: Call, reason: string): Call =>
-    (call.widget?.pending === true && call.widget.cancelled === undefined ? { ...call, widget: { ...call.widget, cancelled: reason } } : call);
-
-const returned = (call: Call, output: string, isError: boolean): Call =>
-{
-    if (call.status === "rejected")
-    {
-        return cancel({ ...call, output }, "permission denied");
-    }
-
-    return isError ? cancel({ ...call, output, status: "failed" }, "tool call failed") : { ...call, output, status: "succeeded" };
-};
-
-/**
- * 화면 상태에서 모델에 보낼 것. ChatGPT 의 구조화한 모양(`modelContent` · `privateContent` · `imageIds`)일 때만 있다.
- *
- * ⚠ `privateContent` 는 화면에만 남고 모델에 보내지 않는다. `imageIds` 는 글에 섞지 않고 그림 번호로 둔다. 실물 차례가 그 번호를 이 세션의
- *    파일에서 찾아 그림으로 모델에 보낸다(`packages/kernel` 의 `widgetImages`).
- */
-const modelContentOf = (state: unknown): { readonly text: string; readonly images: ReadonlyArray<string> } =>
-{
-    if (typeof state !== "object" || state === null)
-    {
-        return { text: "", images: [] };
-    }
-
-    const content = "modelContent" in state ? state.modelContent : undefined;
-    const text = content === undefined || content === null ? "" : typeof content === "string" ? content : JSON.stringify(content);
-    const images = "imageIds" in state && Array.isArray(state.imageIds) ? state.imageIds.filter((id): id is string => typeof id === "string") : [];
-
-    return { text, images };
-};
-
-const callOf = (view: SessionView, toolUseId: string): Call | undefined =>
-    view.turns.flatMap((turn) => (turn.kind === "calls" ? turn.calls : [])).find((call) => call.id === toolUseId);
-
-/** 문맥 하나를 그 화면 · 출처의 자리에 바꿔 넣는다. 글도 그림도 비면 지운다 */
-const withContext = (view: SessionView, context: AppContext): SessionView =>
-{
-    const others = view.appContext.filter((kept) => kept.toolUseId !== context.toolUseId || kept.source !== context.source);
-
-    return { ...view, appContext: context.text === "" && (context.images ?? []).length === 0 ? others : [...others, context] };
-};
-
-/** 앱의 도구를 부르기 시작했다. 호출이 없으면 세우고, 화면 틀이 있으면 답을 기다리는 화면을 붙인다 */
-const appCalled = (view: SessionView, event: Extract<SessionEvent, { kind: "app.call" }>): SessionView =>
-{
-    const app: CallApp = { appId: event.appId, tool: event.tool, ...(event.toolMeta === undefined ? {} : { toolMeta: event.toolMeta }) };
-    const base = hasCall(view, event.toolUseId) ? view : called(view, { id: event.toolUseId, name: event.tool, input: {}, status: "running", inputPartial: true });
-
-    return setCall(base, event.toolUseId, (call) =>
-    {
-        const pending: CallWidget | undefined = event.resourceUri === undefined || event.flavor === undefined || call.widget !== undefined
-            ? call.widget
-            : { appId: event.appId, tool: event.tool, resourceUri: event.resourceUri, flavor: event.flavor, input: call.input, result: undefined, pending: true, ...(event.toolMeta === undefined ? {} : { toolMeta: event.toolMeta }) };
-
-        return { ...call, app, ...(pending === undefined ? {} : { widget: pending }) };
-    });
-};
-
 const relayedBy = (relay: Relay | undefined): { readonly relay?: RelayedBy } => (relay === undefined ? {} : { relay: { name: relay.from.name, via: relay.via } });
 
 /** 그 말을 한 사람(`speakerOf`). 승인 물음이 그 차례를 시작한 사람으로 읽는다 */
@@ -153,48 +38,6 @@ const speaker = (message: { readonly by?: SpeakerRef; readonly inbound?: Channel
 
 const leftBy = (inbound: ChannelInbound | undefined): { readonly person?: string } => (inbound?.person === undefined ? {} : { person: inbound.person.name });
 
-/** 말을 전하는 시스템 도구. 성공하면 받는 이의 이름(`to`)을 답에 싣는다 */
-const RELAY_TOOLS: ReadonlySet<string> = new Set(["mcp__os__coordinator_send", "mcp__os__thread_send"]);
-
-/** 말을 전하는 도구의 답에서 받는 이의 이름을 읽는다. 읽지 못하면 `undefined` 다 */
-const relayedTo = (output: string): string | undefined =>
-{
-    try
-    {
-        const parsed: unknown = JSON.parse(output);
-
-        return typeof parsed === "object" && parsed !== null && "to" in parsed && typeof parsed.to === "string" && parsed.to !== "" ? parsed.to : undefined;
-    }
-    catch
-    {
-        return undefined;
-    }
-};
-
-/** 스레드를 끝내는 시스템 도구(10c-5). 성공하면 「완료했어요: 결과」 한 줄이 선다 */
-const DONE_TOOL = "mcp__os__thread_done";
-
-/** 말을 전하는 도구 · 스레드를 끝내는 도구가 성공했으면 그 호출 뒤에 한 줄을 세운다 */
-const relayNotice = (view: SessionView, event: Extract<SessionEvent, { kind: "tool.returned" }>): SessionView =>
-{
-    const call = callOf(view, event.toolUseId);
-
-    if (!event.isError && call?.status === "succeeded" && call.name === DONE_TOOL)
-    {
-        const result = typeof call.input.result === "string" ? call.input.result.replace(/\s+/g, " ").trim() : "";
-
-        return { ...view, turns: [...view.turns, { kind: "notice", id: `done:${event.toolUseId}`, text: result === "" ? "완료했어요" : `완료했어요: ${result}` }] };
-    }
-
-    if (event.isError || call === undefined || call.status !== "succeeded" || !RELAY_TOOLS.has(call.name))
-    {
-        return view;
-    }
-
-    const to = relayedTo(event.output);
-
-    return { ...view, turns: [...view.turns, { kind: "notice", id: `relayed:${event.toolUseId}`, text: to === undefined ? "말을 전했어요" : `${to}에게 전했어요` }] };
-};
 
 const said = (view: SessionView, event: Extract<SessionEvent, { kind: "user.said" }>): SessionView =>
 {
@@ -231,53 +74,6 @@ const answered = (view: SessionView, requestId: string, decision: Decision): Ses
     return { ...next, status: "running" };
 };
 
-/** 대화의 메모리 줄에 서는 이름. `MEMORY.md` 는 「핵심 메모리」, 나머지는 `memory/` 와 확장자 `.md` 를 뗀다 */
-const memoryLabel = (path: string): string =>
-{
-    const bare = path.replace(/^memory\//u, "");
-
-    return bare === "MEMORY.md" ? "핵심 메모리" : bare.replace(/\.md$/u, "");
-};
-
-/** 드라이브에 올리지 않은 까닭의 글. 알림은 까닭마다 하나다 */
-const HELD_TEXT = {
-    wider: "더 많은 사람이 보는 공간이라 올리지 않았어요",
-    readonly: "읽기만 하는 공간이라 올리지 않았어요",
-    conflict: "다른 사람이 먼저 고쳤는데 사본도 올리지 못했어요",
-    invalid: "크기나 이름 · 형식이 맞지 않아 올리지 못했어요",
-    outside: "새 파일을 둘 수 없는 폴더라 올리지 못했어요",
-} as const;
-
-/** 알림 한 줄에 적는 파일의 수. 넘으면 「외 N개」로 줄인다 */
-const NOTICE_FILES = 3;
-
-/** 차례 끝에 드라이브에 올린 것의 알림들(실행 구조 C-3). 올린 것 → 사본 → 올리지 않은 것을 까닭마다 차례로 세우고, 빈 묶음은 세우지 않는다 */
-const driveNotices = (view: SessionView, event: Extract<SessionEvent, { kind: "drive.synced" }>): SessionView =>
-{
-    const at = view.turns.length;
-    // ⚠ 경로의 첫 마디(`project/` · `team/<slug>/` …)는 가장 길게 맞는 공간의 이름으로 바꾼다
-    const spaces = [...(event.spaces ?? [])].sort((left, right) => right.folder.length - left.folder.length);
-    const label = (file: string): string =>
-    {
-        const space = spaces.find((each) => file.startsWith(`${each.folder}/`));
-
-        return space === undefined ? file : `${space.name}/${file.slice(space.folder.length + 1)}`;
-    };
-    const listed = (files: ReadonlyArray<string>): string =>
-    {
-        const shown = files.slice(0, NOTICE_FILES).map(label).join(", ");
-
-        return files.length > NOTICE_FILES ? `${shown} 외 ${files.length - NOTICE_FILES}개` : shown;
-    };
-    const groups: ReadonlyArray<readonly [string, string, ReadonlyArray<string>]> = [
-        ["uploaded", "드라이브에 올렸어요", event.uploaded],
-        ["copied", "다른 사람이 먼저 고쳐서 사본으로 올렸어요", event.copied.map((each) => each.copy)],
-        ...(["wider", "readonly", "conflict", "invalid", "outside"] as const).map((reason) => [reason, HELD_TEXT[reason], event.held.filter((each) => each.reason === reason).map((each) => each.file)] as const),
-    ];
-    const notices = groups.filter(([, , files]) => files.length > 0).map(([key, text, files]) => ({ kind: "notice" as const, id: `drive:${at}:${key}`, text: `${text} · ${listed(files)}` }));
-
-    return notices.length === 0 ? view : { ...view, turns: [...view.turns, ...notices] };
-};
 
 export const reduce = (view: SessionView, event: SessionEvent): SessionView =>
 {
