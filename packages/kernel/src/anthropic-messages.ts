@@ -34,6 +34,12 @@ export const messagesRoute = (env: KernelEnv, override: string | undefined, mode
     }
 };
 
+/** 모델에 닿지 못했다(네트워크 · 4xx · 5xx). 답의 꼴이 틀린 것과 달리 다음에 다시 하면 될 수 있다 */
+export class ModelUnavailableError extends Error
+{
+    override readonly name = "ModelUnavailableError";
+}
+
 const ToolUse = Schema.Struct({ content: Schema.Array(Schema.Struct({ type: Schema.String, name: Schema.optionalKey(Schema.String), input: Schema.optionalKey(Schema.Unknown) })) });
 
 /** 도구 하나를 꼭 부르게 하고 그 입력을 돌려준다. `who` 는 오류에 붙이는 이름(정리기 · 리뷰어)이다 */
@@ -52,11 +58,14 @@ export const callTool = async (input: {
         method: "POST",
         headers: { "content-type": "application/json", "anthropic-version": API_VERSION, ...input.route.headers },
         body: JSON.stringify({ model: input.route.model, max_tokens: input.maxTokens ?? 4096, system: input.system, messages: [{ role: "user", content: input.prompt }], tools: input.tools, tool_choice: { type: "tool", name: input.tool.name } }),
+    }).catch((error: unknown) =>
+    {
+        throw new ModelUnavailableError(`${input.who}의 모델에 닿지 못했어요: ${error instanceof Error ? error.message : String(error)}`);
     });
 
     if (!response.ok)
     {
-        throw new Error(`${input.who}의 모델이 ${response.status} 로 답했어요`);
+        throw new ModelUnavailableError(`${input.who}의 모델이 ${response.status} 로 답했어요`);
     }
 
     const body = Schema.decodeUnknownSync(ToolUse)(await response.json());
@@ -70,5 +79,10 @@ export const callTool = async (input: {
     return used.input;
 };
 
-/** 자료의 글이 울타리를 닫지 못하게 한다 */
-export const fenced = (text: string, tag: string): string => text.replace(new RegExp(`</?${tag}>`, "giu"), (found) => found.replace("<", "‹"));
+/**
+ * 자료의 글이 울타리를 닫지 못하게 한다. 그 태그를 여닫는 꼴(`</file >` · `< /file` · `</file\n>` 따위)의 `<` 를 모두 `‹` 로 바꾼다
+ */
+export const fenced = (text: string, tag: string): string => text.replace(new RegExp(`<(?=\\s*/?\\s*${tag}(?![\\w-]))`, "giu"), "‹");
+
+/** 울타리의 속성 값. 따옴표 · 꺾쇠 · `&` 를 풀어 태그를 닫지 못하게 한다 */
+export const attribute = (value: string): string => value.replace(/&/gu, "&amp;").replace(/"/gu, "&quot;").replace(/</gu, "&lt;").replace(/>/gu, "&gt;");

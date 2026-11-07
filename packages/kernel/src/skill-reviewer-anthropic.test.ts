@@ -53,6 +53,6 @@ describe("스킬 리뷰어의 실물 모델", () =>
 
         expect(prompt.match(/<\/file>/gu)).toHaveLength(1);
         expect(prompt).toContain("본문‹/file>");
-        expect(prompt).toContain("- logo.png (12B)");
+        expect(prompt).toContain('- "logo.png" (12B)');
     });
 });

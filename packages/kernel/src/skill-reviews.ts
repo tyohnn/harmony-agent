@@ -1,5 +1,6 @@
-import { reviewOutcome, reviewPlan, settleReview, unreadableReview, type ReviewAnswer, type SkillReview, type SkillVersion } from "@os-playground/agents";
+import { reviewOutcome, reviewPlan, settleReview, unreadableReview, type ReviewAnswer, type SkillFile, type SkillReview, type SkillVersion } from "@os-playground/agents";
 
+import { ModelUnavailableError } from "./anthropic-messages";
 import type { KernelConfig } from "./config";
 import { skillFileBytes, skillFilesOf } from "./skill-folders";
 
@@ -8,7 +9,9 @@ import { skillFileBytes, skillFilesOf } from "./skill-folders";
  *
  * ⚠ **에이전트가 낸 제안은 점검을 지나면 곧바로 선다.** 걸리거나 다 읽지 못하면 제안으로 남아 사람이 정한다. 사람이 올린 판은 경고만 받는다(`reviewOutcome`).
  * ⚠ **다 읽지 못한 판은 모델을 부르지 않는다.** 바이너리가 있거나 글이 한도를 넘거나 바이트를 찾지 못하면 곧바로 `unreadable` 로 적는다.
- * ⚠ 모델이 실패하면 적지 않고 다음 시계에 다시 한다. 한 번에 `REVIEW_BATCH` 개까지만 본다.
+ * ⚠ **이름만 그림인 파일은 읽지 못한 파일이다.** 그림은 글로 읽지 않으므로 머리 바이트가 그 형식인지 본다(`looksLike`). 스크립트를 `.png` 로 숨기지 못하게 한다.
+ * ⚠ 모델에 닿지 못하면(`ModelUnavailableError`) 적지 않고 다음 시계에 다시 한다. 모델이 꼴이 틀린 답을 내면 다시 해도 같으니 `unreadable` 로 적어
+ *    사람에게 넘긴다. 같은 판을 되풀이해 부르며 차례를 막지 않게 한다. 조직마다 한 번에 `REVIEW_BATCH` 개까지만 본다.
  * ⚠ 녹취 재생 · 테스트에서는 리뷰어가 없어 돌지 않는다. 그때 에이전트의 제안은 지금처럼 사람이 정한다.
  */
 export const REVIEW_BATCH = 5;
@@ -30,6 +33,42 @@ export interface SkillReviewer
 }
 
 const decoder = new TextDecoder("utf-8", { fatal: true });
+
+const startsWith = (bytes: Uint8Array, head: ReadonlyArray<number>, offset = 0): boolean => head.every((byte, index) => bytes[offset + index] === byte);
+
+/** 머리 바이트가 그 그림 형식인가 */
+const looksLike = (mediaType: string, bytes: Uint8Array): boolean =>
+{
+    switch (mediaType)
+    {
+        case "image/png":
+            return startsWith(bytes, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+        case "image/jpeg":
+            return startsWith(bytes, [0xff, 0xd8, 0xff]);
+        case "image/gif":
+            return startsWith(bytes, [0x47, 0x49, 0x46, 0x38]);
+        case "image/webp":
+            return startsWith(bytes, [0x52, 0x49, 0x46, 0x46]) && startsWith(bytes, [0x57, 0x45, 0x42, 0x50], 8);
+        case "image/avif":
+            return startsWith(bytes, [0x66, 0x74, 0x79, 0x70], 4);
+        default:
+            return false;
+    }
+};
+
+/** 그림이라 적힌 파일 가운데 머리 바이트가 맞지 않거나 바이트를 찾지 못한 것은 형식을 모르는 파일로 돌린다 */
+const checkedImages = async (version: SkillVersion, files: ReadonlyArray<SkillFile>, images: ReadonlySet<string>, config: KernelConfig): Promise<ReadonlyArray<SkillFile>> =>
+    Promise.all(files.map(async (file) =>
+    {
+        if (!images.has(file.path))
+        {
+            return file;
+        }
+
+        const read = await skillFileBytes(version, file.path, config);
+
+        return read !== undefined && looksLike(file.mediaType, read.bytes) ? file : { ...file, mediaType: "application/octet-stream" };
+    }));
 
 /** 리뷰어가 읽을 글. 하나라도 읽지 못하면 `undefined` 다 */
 const textsOf = async (version: SkillVersion, paths: ReadonlyArray<string>, config: KernelConfig): Promise<ReadonlyArray<{ readonly path: string; readonly text: string }> | undefined> =>
@@ -58,27 +97,44 @@ const textsOf = async (version: SkillVersion, paths: ReadonlyArray<string>, conf
     return texts;
 };
 
-/** 판 하나를 점검한다. 모델이 실패하면 던진다 */
+/** 판 하나를 점검한다. 모델에 닿지 못하면 던진다 */
 export const reviewVersion = async (skill: string, version: SkillVersion, reviewer: SkillReviewer, config: KernelConfig, now: Date = new Date()): Promise<SkillReview> =>
 {
-    const files = skillFilesOf(version);
+    const listed = skillFilesOf(version);
+    const files = await checkedImages(version, listed, new Set(reviewPlan(listed).inert.map((file) => file.path)), config);
     const plan = reviewPlan(files);
+    const at = now.toISOString();
 
     if (plan.overLimit || plan.opaque.length > 0)
     {
-        return unreadableReview(plan, files, reviewer.name, now.toISOString());
+        return unreadableReview(plan, files, reviewer.name, at);
     }
 
     const texts = await textsOf(version, plan.text.map((file) => file.path), config);
+    const unread = (reason: string): SkillReview => ({ status: "unreadable", summary: "다 읽지 못해 사람이 봐야 해요.", findings: [{ severity: "medium", reason }], reviewer: reviewer.name, reviewedAt: at });
 
     if (texts === undefined)
     {
-        return { ...unreadableReview(plan, files, reviewer.name, now.toISOString()), status: "unreadable", findings: [{ severity: "medium", reason: "판의 파일을 다 찾지 못했어요." }] };
+        return unread("판의 파일을 다 찾지 못했어요.");
     }
 
-    const answer = await reviewer.review({ skill, files: texts, images: plan.inert.map((file) => ({ path: file.path, size: file.size })) });
+    try
+    {
+        const answer = await reviewer.review({ skill, files: texts, images: plan.inert.map((file) => ({ path: file.path, size: file.size })) });
 
-    return settleReview(plan, answer, files, reviewer.name, now.toISOString());
+        return settleReview(plan, answer, files, reviewer.name, at);
+    }
+    catch (error)
+    {
+        if (error instanceof ModelUnavailableError)
+        {
+            throw error;
+        }
+
+        console.warn(`[kernel] 리뷰어가 꼴이 틀린 답을 냈어요(${skill} v${version.version}): ${error instanceof Error ? error.message : String(error)}`);
+
+        return unread("리뷰어가 답하지 못했어요.");
+    }
 };
 
 /** 점검을 기다리는 판을 점검한다. 적은 수를 돌려준다 */
