@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { canManageSkill, currentVersionOf, decideRefusal, decideVerdict, skillIssue, skillIssueText, statusOfNew, validSkillName } from "./skill";
+import { canManageSkill, compareSkillFiles, currentVersionOf, decideRefusal, decideVerdict, filesOfVersion, SKILL_FOLDER_LIMIT, skillFolderIssue, skillIssue, skillIssueText, statusOfNew, validSkillName, validSkillPath } from "./skill";
 import type { Actor, Roster } from "./team";
 
 /**
@@ -76,6 +76,70 @@ describe("SKILL.md", () =>
     {
         expect(skillIssueText({ kind: "name_mismatch", found: "other" })).toBe("SKILL.md 의 name(other)이 스킬 이름과 달라요.");
         expect(skillIssueText({ kind: "no_frontmatter" })).toContain("맨 앞");
+    });
+});
+
+describe("스킬 폴더", () =>
+{
+    const entry = (size = 10) => ({ path: "SKILL.md", size });
+
+    it("루트에 SKILL.md 가 있고 그 글이 서면 받는다. 하위 폴더의 파일도 받는다", () =>
+    {
+        expect(skillFolderIssue("commit", [entry(), { path: "scripts/run.sh", size: 20 }, { path: "reference/a b.md", size: 5 }], body("commit"))).toBeUndefined();
+    });
+
+    it("루트에 SKILL.md 가 없으면 받지 않는다. 하위 폴더의 SKILL.md 는 세지 않는다", () =>
+    {
+        expect(skillFolderIssue("commit", [{ path: "docs/SKILL.md", size: 10 }], body("commit"))).toEqual({ kind: "no_entry" });
+    });
+
+    it("폴더 밖을 가리키거나 빈 칸 · 역슬래시 · 제어 문자가 있는 경로는 받지 않는다", () =>
+    {
+        for (const bad of ["../x", "a/../b", "/abs", "a//b", "./a", "a\\b", "a\u0000b", "", "a/"])
+        {
+            expect(validSkillPath(bad)).toBe(false);
+        }
+
+        expect(validSkillPath(".hidden/config")).toBe(true);
+        expect(skillFolderIssue("commit", [entry(), { path: "../evil", size: 1 }], body("commit"))).toEqual({ kind: "bad_path", path: "../evil" });
+    });
+
+    it("같은 경로가 둘이면 받지 않는다", () =>
+    {
+        expect(skillFolderIssue("commit", [entry(), entry()], body("commit"))).toEqual({ kind: "duplicate_path", path: "SKILL.md" });
+    });
+
+    it("파일이 500개를 넘거나 바이트 합이 4MB 를 넘으면 받지 않는다", () =>
+    {
+        const many = Array.from({ length: 500 }, (_, index) => ({ path: `f/${index}.md`, size: 1 }));
+
+        expect(skillFolderIssue("commit", [entry(), ...many], body("commit"))).toEqual({ kind: "too_many_files", limit: 500 });
+        expect(skillFolderIssue("commit", [entry(SKILL_FOLDER_LIMIT), { path: "a", size: 1 }], body("commit"))).toEqual({ kind: "folder_too_large", limit: SKILL_FOLDER_LIMIT });
+    });
+
+    it("SKILL.md 의 글은 한 파일일 때와 같은 규칙으로 잰다", () =>
+    {
+        expect(skillFolderIssue("commit", [entry()], body("other"))).toEqual({ kind: "name_mismatch", found: "other" });
+        expect(skillIssueText({ kind: "no_entry" })).toContain("SKILL.md");
+    });
+
+    it("폴더를 받기 전에 올린 판은 SKILL.md 하나로 읽는다", () =>
+    {
+        const single = { path: "SKILL.md", size: 3, sha256: "h", mediaType: "text/markdown" };
+
+        expect(filesOfVersion({ files: [], content: "본문" }, () => single)).toEqual([single]);
+        expect(filesOfVersion({ files: [single, { ...single, path: "b" }], content: "본문" }, () => single)).toHaveLength(2);
+    });
+
+    it("두 판의 파일을 경로마다 더함 · 바뀜 · 지움 · 같음으로 견준다", () =>
+    {
+        expect(compareSkillFiles([{ path: "SKILL.md", sha256: "1" }, { path: "a", sha256: "2" }, { path: "b", sha256: "3" }], [{ path: "SKILL.md", sha256: "1" }, { path: "a", sha256: "9" }, { path: "c", sha256: "4" }])).toEqual([
+            { path: "SKILL.md", change: "same" },
+            { path: "a", change: "changed" },
+            { path: "b", change: "removed" },
+            { path: "c", change: "added" },
+        ]);
+        expect(compareSkillFiles(undefined, [{ path: "SKILL.md", sha256: "1" }])).toEqual([{ path: "SKILL.md", change: "added" }]);
     });
 });
 

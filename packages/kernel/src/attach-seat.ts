@@ -2,13 +2,14 @@ import { createHash, randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-import { channelOfKey, currentVersionOf, loadedApps, loadedSkills, validSkillName, type ChannelScope } from "@os-playground/agents";
+import { channelOfKey, currentVersionOf, loadedApps, loadedSkills, validSkillName, validSkillPath, type ChannelScope, type SkillVersion } from "@os-playground/agents";
 import type { AppManifest } from "@os-playground/apps";
 
 import { loadedForSeat } from "./attach";
 import { threadOfSession } from "./channel-context";
 import { channelMarkOf } from "./channel-session";
 import type { KernelConfig } from "./config";
+import { skillFileBytes, skillFilesOf } from "./skill-folders";
 
 /**
  * 세션 차례가 싣는 것은 붙이기가 정한다(2026-11-06, `docs/decisions/2026-11-06-앱과-독립-스킬은-팀-프로젝트-에이전트에-붙인다.md`).
@@ -16,7 +17,7 @@ import type { KernelConfig } from "./config";
  * ⚠ **배포가 있는 세션만 붙은 것의 합을 싣는다.** 어디에도 붙이지 않은 앱은 싣지 않는다. 배포 없이 여는 일반 세션은 붙을 자리가 없어 지금처럼
  *    설치한 앱을 모두 싣고, 독립 스킬은 싣지 않는다(사람의 결정, 2026-11-06).
  * ⚠ 세션이 선 채널은 세션의 기록에서 찾는다(`channelOfSeat`). 모델이 넘긴 값으로 정하지 않는다.
- * ⚠ 독립 스킬은 SDK 의 플러그인 하나(이름 `org`)로 싣는다. SDK 가 스킬을 `<플러그인>:<스킬 이름>` 으로 부르므로 세션이 보는 이름은 `org:<이름>` 이다.
+ * ⚠ 독립 스킬은 폴더째(2026-11-07) SDK 의 플러그인 하나(이름 `org`)로 싣는다. SDK 가 스킬을 `<플러그인>:<스킬 이름>` 으로 부르므로 세션이 보는 이름은 `org:<이름>` 이다.
  */
 export interface SeatLoad
 {
@@ -64,10 +65,10 @@ const channelOfSeat = async (sessionId: string, config: KernelConfig): Promise<C
     return mark === undefined ? undefined : channelOfKey(mark.key);
 };
 
-/** 승인한 지금 판의 독립 스킬을 플러그인 폴더 하나로 쓴다. 같은 글이면 같은 폴더라 다시 쓰지 않는다 */
+/** 승인한 지금 판의 독립 스킬을 폴더째 플러그인 폴더 하나로 쓴다. 같은 판들이면 같은 폴더라 다시 쓰지 않는다 */
 const orgSkillPlugin = async (skillIds: ReadonlyArray<string>, config: KernelConfig): Promise<SeatLoad["skills"]> =>
 {
-    const files: Array<{ readonly name: string; readonly content: string }> = [];
+    const picked: Array<{ readonly name: string; readonly version: SkillVersion }> = [];
 
     for (const id of skillIds)
     {
@@ -85,17 +86,18 @@ const orgSkillPlugin = async (skillIds: ReadonlyArray<string>, config: KernelCon
 
         if (found !== undefined)
         {
-            files.push({ name: skill.name, content: found.content });
+            picked.push({ name: skill.name, version: found });
         }
     }
 
-    if (files.length === 0)
+    if (picked.length === 0)
     {
         return { plugins: [], names: [] };
     }
 
-    const ordered = [...files].sort((left, right) => left.name.localeCompare(right.name));
-    const hash = createHash("sha256").update(JSON.stringify(ordered)).digest("hex").slice(0, 16);
+    const ordered = [...picked].sort((left, right) => left.name.localeCompare(right.name));
+    const fingerprint = ordered.map((each) => ({ name: each.name, files: skillFilesOf(each.version).map((file) => [file.path, file.sha256]) }));
+    const hash = createHash("sha256").update(JSON.stringify(fingerprint)).digest("hex").slice(0, 16);
     const dir = join(config.root, ".sessions", "plugins", config.tenantId, "org", hash);
     const manifest = join(dir, ".claude-plugin", "plugin.json");
 
@@ -104,12 +106,25 @@ const orgSkillPlugin = async (skillIds: ReadonlyArray<string>, config: KernelCon
         // ⚠ 임시 폴더에 다 쓴 뒤 한 번에 옮긴다. 같은 판의 두 차례가 겹쳐도 읽는 쪽이 쓰다 만 파일을 보지 않는다
         const staging = `${dir}.${randomUUID()}.tmp`;
 
-        for (const file of ordered)
+        for (const each of ordered)
         {
-            const target = join(staging, "skills", file.name, "SKILL.md");
+            for (const file of skillFilesOf(each.version))
+            {
+                // ⚠ 경로도 폴더에 그대로 쓰므로 올릴 때의 검사와 별개로 여기서 다시 잰다. 바이트를 찾지 못한 파일은 빼고 싣는다
+                const read = validSkillPath(file.path) ? await skillFileBytes(each.version, file.path, config) : undefined;
 
-            mkdirSync(dirname(target), { recursive: true });
-            writeFileSync(target, file.content);
+                if (read === undefined)
+                {
+                    console.warn(`[kernel] 스킬 파일을 싣지 못했어요(${each.name}/${file.path})`);
+
+                    continue;
+                }
+
+                const target = join(staging, "skills", each.name, ...file.path.split("/"));
+
+                mkdirSync(dirname(target), { recursive: true });
+                writeFileSync(target, read.bytes);
+            }
         }
 
         mkdirSync(join(staging, ".claude-plugin"), { recursive: true });

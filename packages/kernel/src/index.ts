@@ -149,5 +149,6 @@ export { answerSystemTools } from "./system-tools/mcp";
 export { answerProxy } from "./turn-proxy";
 export { attach, attachable, attachAllowed, detach, listAttached, loadedForSeat } from "./attach";
 export type { Attachable, AttachOutcome, DetachOutcome } from "./attach";
-export { addOrgSkillVersion, archiveOrgSkill, createOrgSkill, decideOrgSkillVersion, listOrgSkills, orgSkillDetail } from "./org-skills";
+export { addOrgSkillVersion, archiveOrgSkill, createOrgSkill, decideOrgSkillVersion, listOrgSkills, orgSkillDetail, orgSkillFile } from "./org-skills";
+export type { SkillUpload, UploadedFile } from "./skill-folders";
 export type { SkillDetail, SkillOutcome, SkillSummary } from "./org-skills";

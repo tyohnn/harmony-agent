@@ -86,6 +86,19 @@ describe("세션이 싣는 독립 스킬", () =>
         expect(readFileSync(join(load.skills.plugins[0]?.path ?? "", "skills", "korean-commit", "SKILL.md"), "utf8")).toBe(SKILL("korean-commit"));
     });
 
+    it("판의 폴더를 하위 폴더까지 그대로 싣는다", async () =>
+    {
+        const encode = (text: string): Uint8Array => new TextEncoder().encode(text);
+        const result = await createOrgSkill("folder-skill", [{ path: "SKILL.md", bytes: encode(SKILL("folder-skill")) }, { path: "scripts/deep/run.sh", bytes: encode("echo 안녕") }], me);
+        const id = result.ok ? result.value.skill.id : "";
+
+        await attach({ kind: "agent", instanceId: agentId }, { kind: "skill", skillId: id }, me);
+
+        const load = await seatLoad("s4b", agentId, await listApps(me), me);
+
+        expect(readFileSync(join(load.skills.plugins[0]?.path ?? "", "skills", "folder-skill", "scripts", "deep", "run.sh"), "utf8")).toBe("echo 안녕");
+    });
+
     it("제안만 있는 새 판은 싣지 않고 승인한 판을 싣는다", async () =>
     {
         const id = await created();
