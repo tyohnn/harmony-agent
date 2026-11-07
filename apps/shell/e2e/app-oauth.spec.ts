@@ -60,7 +60,7 @@ const connectFromWidget = async (page: Page, label: "연결하기" | "다시 연
 {
     const sessionPath = new URL(page.url()).pathname;
 
-    await widgets(page).nth(0).getByRole("link", { name: "내 연결 열기" }).click();
+    await widgets(page).nth(0).getByRole("button", { name: "내 연결 열기" }).click();
     await expect(page).toHaveURL(/\/apps\/connections$/);
     await page.getByRole("list", { name: "앱 연결" }).locator('[data-app="sample-todo"]').getByRole("button", { name: `할 일 카드 ${label}`, exact: true }).click();
     await expect(page.getByRole("heading", { name: "할 일 카드에 연결할까요?" })).toBeVisible();
@@ -195,7 +195,7 @@ test.describe("앱 연결", () =>
             await boardView.getByRole("button", { name: "대화 읽기" }).click();
             await expect(boardView.getByRole("status")).toHaveText("대화를 읽지 못했어요.");
             await expect(connect).toContainText("연결 안 됨");
-            await expect(connect.getByRole("link", { name: "내 연결 열기" })).toBeVisible();
+            await expect(connect.getByRole("button", { name: "내 연결 열기" })).toBeVisible();
 
             // oauth2 만 적은 도구(끝내기)는 연결하지 않았으면 앱 서버에 보내지 않는다
             const before = (await stats(request)).authorized.complete_card ?? 0;
@@ -349,7 +349,7 @@ test.describe("앱 연결", () =>
             // 「권한 더 받기」는 맺는 자리로 가고, 그 자리의 단추가 받은 범위와 모자란 범위를 합쳐 다시 인가한다
             const sessionPath = new URL(page.url()).pathname;
 
-            await connect.getByRole("link", { name: "권한 더 받기" }).click();
+            await connect.getByRole("button", { name: "권한 더 받기" }).click();
             await expect(page).toHaveURL(/\/apps\/connections$/);
             await expect(mine.locator('[data-slot="app-connection"]')).toContainText("권한이 더 있어야 쓸 수 있는 기능이 있어요.");
             await mine.getByRole("button", { name: "할 일 카드 권한 더 받기", exact: true }).click();
