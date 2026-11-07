@@ -10,7 +10,8 @@ import { addTeamMember, createTeam, setTeamLead } from "../teams";
 import { hireInLedger } from "../testing/fixtures";
 // ⚠ 묶음 모두(`./index`)를 먼저 읽는다. 채널 묶음을 먼저 읽으면 덜 읽힌 묶음을 부른다
 import { SYSTEM_TOOLS } from "./index";
-import { AGENT_MEMORY_READONLY, MEMORY_TOOLS, NO_FRONTMATTER, NO_PLACE, NOT_COORDINATOR } from "./memory";
+import { MEMORY_TOOLS } from "./memory";
+import { AGENT_MEMORY_READONLY, NO_FRONTMATTER, NO_PLACE, NOT_COORDINATOR } from "./memory-access";
 import type { ToolCaller, ToolOutcome } from "./registry";
 
 /**
