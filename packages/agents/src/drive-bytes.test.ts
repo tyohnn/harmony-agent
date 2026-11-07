@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { byteStoreContract } from "./contract-bytes";
-import { DRIVE_FILE_LIMIT, driveObjectKey, inlineSafe, isTextMedia, mediaTypeOf, memoryBytes, plainMediaType, validMediaType, validObjectKey } from "./drive-bytes";
+import { DRIVE_FILE_LIMIT, driveObjectKey, inlineSafe, isTextMedia, mediaTypeOf, memoryBytes, plainMediaType, skillObjectKey, validMediaType, validObjectKey } from "./drive-bytes";
 
 const FILE = "00000000-0000-4000-8000-0000000000f1";
 
@@ -24,6 +24,18 @@ describe("객체 열쇠", () =>
     it("드라이브 열쇠의 모양이 아니면 받지 않는다: 다른 접두사 · 빈 조각 · 나가는 조각 · 경로 · 한글 · 조각 수가 다른 열쇠", () =>
     {
         for (const key of ["", "drive", `other/t/s/${FILE}/v`, `drive/t//${FILE}/v`, `drive/../s/${FILE}/v`, "drive/t/s/브리프.md/v", "drive/t/s/briefs.md/v", `drive/t/s/${FILE}/v/x`, `drive/t/s/${FILE}`])
+        {
+            expect(validObjectKey(key)).toBe(false);
+        }
+    });
+
+    it("스킬 파일의 열쇠는 조직과 sha256 이고, 해시 모양이 아니거나 조각 수가 다르면 받지 않는다", () =>
+    {
+        const sha = "a".repeat(64);
+
+        expect(validObjectKey(skillObjectKey("t-1", sha))).toBe(true);
+
+        for (const key of [`skills/t-1/${"A".repeat(64)}`, "skills/t-1/abc", `skills/../${sha}`, `skills/t-1/${sha}/x`, `skills/${sha}`])
         {
             expect(validObjectKey(key)).toBe(false);
         }

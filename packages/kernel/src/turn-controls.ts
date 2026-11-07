@@ -1,4 +1,5 @@
 import type { KernelConfig } from "./config";
+import { interruptRemote } from "./durable";
 import { contextOf, liveIn } from "./registry";
 import { loggedAs } from "./failure";
 
@@ -13,9 +14,10 @@ export const interruptSession = async (id: string, config: KernelConfig): Promis
 {
     const turn = (await liveIn(config, id))?.turn;
 
+    // ⚠ 워크플로가 돌리는 차례는 이 서버의 메모리에 없다. 장부에 멈춤을 적어 닫는다(`durable.ts`)
     if (turn === undefined)
     {
-        return false;
+        return interruptRemote(id, config);
     }
 
     await turn.interrupt();

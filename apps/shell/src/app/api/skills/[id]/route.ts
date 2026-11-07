@@ -1,20 +1,18 @@
 import { connection } from "next/server";
-import { Option, Schema } from "effect";
 
 import { addOrgSkillVersion, archiveOrgSkill, orgSkillDetail } from "@os-playground/kernel";
 
 import { asPerson } from "../../_lib/kernel";
 import { actorNames, named } from "../../_lib/people";
 import { skillRow } from "../_lib/rows";
+import { readUpload } from "../_lib/upload";
 
 /**
- * 스킬 하나: 판의 목록, 새 판 올리기, 보관.
+ * 스킬 하나: 판의 목록(판마다 폴더의 파일 목록), 새 판 올리기(폴더 또는 `SKILL.md` 글 하나), 보관.
  *
  * ⚠ 판은 번호 차례이고 올린 이(사람 · 에이전트)의 이름을 싣는다. 새 판은 사람이 올리면 곧바로 서고 이 창구는 사람만 부른다.
  * ⚠ 에이전트가 올리는 제안은 이 창구로 오지 않는다. 사람이 정하는 것은 `versions/<번호>` 다.
  */
-const Body = Schema.Struct({ content: Schema.String });
-
 export const GET = asPerson(async (_request, { params }: { params: Promise<{ id: string }> }, kernel): Promise<Response> =>
 {
     await connection();
@@ -34,6 +32,7 @@ export const GET = asPerson(async (_request, { params }: { params: Promise<{ id:
             status: version.status,
             description: version.description,
             content: version.content,
+            files: version.files,
             authoredBy: named(version.authoredBy, names),
             authoredAt: version.authoredAt,
             ...(version.decidedBy === undefined ? {} : { decidedBy: names.users[version.decidedBy] ?? "사람" }),
@@ -44,14 +43,14 @@ export const GET = asPerson(async (_request, { params }: { params: Promise<{ id:
 
 export const POST = asPerson(async (request, { params }: { params: Promise<{ id: string }> }, kernel): Promise<Response> =>
 {
-    const body = Schema.decodeUnknownOption(Body)(await request.json().catch(() => null));
+    const body = await readUpload(request, "SKILL.md 를 적어 주세요.");
 
-    if (Option.isNone(body))
+    if (!body.ok)
     {
-        return Response.json({ error: "SKILL.md를 적어 주세요." }, { status: 400 });
+        return Response.json({ error: body.error }, { status: body.status ?? 400 });
     }
 
-    const added = await addOrgSkillVersion((await params).id, body.value.content, kernel);
+    const added = await addOrgSkillVersion((await params).id, body.upload, kernel);
 
     return added.ok ? Response.json({ version: added.value.version, status: added.value.status }, { status: 201 }) : Response.json({ error: added.reason }, { status: added.status });
 });

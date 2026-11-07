@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { withWorkflow } from "workflow/next";
 
 /**
  * 앱 화면의 출처들이 공통으로 갖는 호스트 꼬리. `WIDGET_SANDBOX_ORIGIN`(기본 `http://{label}.sandbox.localhost:{port}`)에서 읽는다.
@@ -65,4 +66,6 @@ const nextConfig: NextConfig =
     }),
 };
 
-export default nextConfig;
+// ⚠ 실물 차례를 Workflow 의 단계로 나눠 돌린다(`src/workflows/session-turn.ts`). 플러그인이 `src/app/.well-known/workflow` 에 단계의 창구를 지어 넣고,
+//    차례를 넘기는 포트는 `KERNEL_DURABLE=workflow` 일 때만 넣는다(`instrumentation.ts`). 넣지 않으면 차례는 지금처럼 한 서버에서 돈다
+export default withWorkflow(nextConfig);

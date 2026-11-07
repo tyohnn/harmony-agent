@@ -1,9 +1,9 @@
-import type { AttachItem, Attachment, AttachmentStore, AttachTarget, OrgSkill, SkillVersion, VersionStatus } from "@os-playground/agents";
+import type { AttachItem, Attachment, AttachmentStore, AttachTarget, OrgSkill, SkillFile, SkillVersion, VersionStatus } from "@os-playground/agents";
 
 import { actorValues, iso, toActor, type ActorColumns, type Database } from "./postgres-db";
 
 /**
- * Postgres 장부의 붙이기와 독립 스킬(`os.attachment` · `os.org_skill` · `os.org_skill_version`, `20261106007000`). `postgres-store.ts` 가 같은 풀을 넘겨 이 메서드들을 장부에 펼친다.
+ * Postgres 장부의 붙이기와 독립 스킬(`os.attachment` · `os.org_skill` · `os.org_skill_version`, `20261106007000`, 판의 파일 `os.org_skill_file`, `20261107002000`). `postgres-store.ts` 가 같은 풀을 넘겨 이 메서드들을 장부에 펼친다.
  *
  * ⚠ 모든 질의가 tenant_id 로 좁힌다. RLS 는 모두 거절이라 누가 무엇을 보는지는 여기서 정한다.
  * ⚠ 외래 키가 던지기 전에 조건으로 먼저 걸러 `undefined` 로 답한다(자리 · 붙일 것 · 붙인 사람이 이 조직에 있는지). 번호가 uuid 꼴이 아니면 Postgres 가 던지므로 묻기 전에 걸러 없는 것으로 답한다.
@@ -63,10 +63,22 @@ const toAttachment = (row: AttachmentRow): Attachment => ({
 
 const toSkill = (row: SkillRow): OrgSkill => ({ id: row.id, tenantId: row.tenant_id, name: row.name, createdBy: row.created_by, createdAt: iso(row.created_at), archived: row.archived });
 
-const toVersion = (row: VersionRow): SkillVersion => ({
+interface FileRow
+{
+    version: number;
+    path: string;
+    size: number;
+    sha256: string;
+    media_type: string;
+}
+
+const toFile = (row: FileRow): SkillFile => ({ path: row.path, size: row.size, sha256: row.sha256, mediaType: row.media_type });
+
+const toVersion = (row: VersionRow, files: ReadonlyArray<FileRow> = []): SkillVersion => ({
     skillId: row.skill_id,
     version: row.version,
     content: row.content,
+    files: files.filter((file) => file.version === row.version).map(toFile),
     description: row.description,
     status: row.status,
     authoredBy: toActor({ user_id: row.author_user_id, instance_id: row.author_instance_id } satisfies ActorColumns),
@@ -96,7 +108,16 @@ const columnsOf = (target: AttachTarget, item: AttachItem): readonly [string | n
 
 const MEMBER = (tenant: string, user: string): string => `exists (select 1 from os.member where tenant_id = ${tenant} and user_id = ${user} and removed_at is null)`;
 
-export const postgresAttachments = ({ rows, transaction }: Database): AttachmentStore => ({
+export const postgresAttachments = ({ rows, transaction }: Database): AttachmentStore =>
+{
+    /** 판의 파일들. 판을 주지 않으면 그 스킬의 모든 판의 것이고, 경로의 바이트 차례다 */
+    const filesOf = (tenantId: string, skillId: string, version?: number): Promise<ReadonlyArray<FileRow>> =>
+        rows<FileRow>(
+            "select version, path, size, sha256, media_type from os.org_skill_file where tenant_id = $1 and skill_id = $2 and ($3::integer is null or version = $3) order by version, path collate \"C\"",
+            [tenantId, skillId, version ?? null],
+        );
+
+    return {
     attach: async (tenantId, attachment) =>
     {
         const columns = columnsOf(attachment.target, attachment.item);
@@ -268,7 +289,24 @@ export const postgresAttachments = ({ rows, transaction }: Database): Attachment
                 [skillId, tenantId, draft.content, draft.description, userId === null ? "proposed" : "approved", userId, instanceId, draft.now, userId, userId === null ? null : draft.now],
             );
 
-            return inserted[0] === undefined ? undefined : toVersion(inserted[0]);
+            const version = inserted[0];
+
+            if (version === undefined)
+            {
+                return undefined;
+            }
+
+            for (const file of draft.files)
+            {
+                await client.query(
+                    "insert into os.org_skill_file (skill_id, tenant_id, version, path, size, sha256, media_type) values ($1, $2, $3, $4, $5, $6, $7)",
+                    [skillId, tenantId, version.version, file.path, file.size, file.sha256, file.mediaType],
+                );
+            }
+
+            const { rows: files } = await client.query<FileRow>("select version, path, size, sha256, media_type from os.org_skill_file where skill_id = $1 and version = $2 order by path collate \"C\"", [skillId, version.version]);
+
+            return toVersion(version, files);
         });
     },
     getSkillVersion: async (tenantId, skillId, version) =>
@@ -280,10 +318,22 @@ export const postgresAttachments = ({ rows, transaction }: Database): Attachment
 
         const [row] = await rows<VersionRow>("select v.* from os.org_skill_version v where v.tenant_id = $1 and v.skill_id = $2 and v.version = $3", [tenantId, skillId, version]);
 
-        return row === undefined ? undefined : toVersion(row);
+        return row === undefined ? undefined : toVersion(row, await filesOf(tenantId, skillId, version));
     },
     listSkillVersions: async (tenantId, skillId) =>
-        UUID.test(skillId) ? (await rows<VersionRow>("select v.* from os.org_skill_version v where v.tenant_id = $1 and v.skill_id = $2 order by v.version", [tenantId, skillId])).map(toVersion) : [],
+    {
+        if (!UUID.test(skillId))
+        {
+            return [];
+        }
+
+        const [versions, files] = await Promise.all([
+            rows<VersionRow>("select v.* from os.org_skill_version v where v.tenant_id = $1 and v.skill_id = $2 order by v.version", [tenantId, skillId]),
+            filesOf(tenantId, skillId),
+        ]);
+
+        return versions.map((row) => toVersion(row, files));
+    },
     decideSkillVersion: async (tenantId, skillId, version, decision) =>
     {
         if (!UUID.test(skillId) || !UUID.test(decision.decidedBy))
@@ -300,11 +350,12 @@ export const postgresAttachments = ({ rows, transaction }: Database): Attachment
 
         if (changed !== undefined)
         {
-            return toVersion(changed);
+            return toVersion(changed, await filesOf(tenantId, skillId, version));
         }
 
         const [exists] = await rows<{ version: number }>("select version from os.org_skill_version where tenant_id = $1 and skill_id = $2 and version = $3", [tenantId, skillId, version]);
 
         return exists === undefined ? undefined : "not-proposed";
     },
-});
+    };
+};

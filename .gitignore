@@ -15,6 +15,9 @@ node_modules
 
 # next.js
 .next/
+# Workflow 의 플러그인이 짓는 단계의 창구와 로컬 실행 기록
+.well-known/workflow/
+.workflow-data/
 out/
 .turbo/
 

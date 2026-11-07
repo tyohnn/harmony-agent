@@ -11,6 +11,8 @@
  * ⚠ **일정은 이 서버 안에서 30초마다 깨운다(`startScheduler`). 로컬 개발용이다.** 배포한 서버는 요청이 없으면 함수가 잠들어
  *    시계가 서지 않으므로, Vercel Cron 이나 Workflow 가 매분 커널의 `tick` 을 부르는 창구를 따로 둔다. `KERNEL_SCHEDULER=off` 면
  *    깨우지 않고, `next build` 중에도 깨우지 않는다.
+ * ⚠ **`KERNEL_DURABLE=workflow` 이면 실물 차례를 Workflow 의 실행으로 넘긴다**(커널의 `durable.ts`). 커널은 워크플로를 모르므로 `start()` 와 `resumeHook()` 을
+ *    포트로 넣는다. 맡겨 둔 물음의 훅이 아직 서지 않았으면 `false` 로 답해 커널이 잠시 뒤 다시 부른다.
  */
 export async function register(): Promise<void>
 {
@@ -19,7 +21,7 @@ export async function register(): Promise<void>
         return;
     }
 
-    const { installByteStore, installStore, kernelEnv, prepareAuth, startScheduler } = await import("@os-playground/kernel");
+    const { installByteStore, installDurable, installStore, kernelEnv, prepareAuth, startScheduler } = await import("@os-playground/kernel");
     const { chooseByteStore, chooseLedger } = await import("@os-playground/store");
     const ledger = chooseLedger(process.env, kernelEnv().root);
     const bytes = chooseByteStore(process.env, kernelEnv().root);
@@ -38,6 +40,39 @@ export async function register(): Promise<void>
     }
     // ⚠ 로컬 어댑터면 시드의 조직 둘 · 계정 둘을 세운다(`npm run dev` 와 e2e 가 그 계정으로 들어간다). Supabase 어댑터면 아무것도 세우지 않는다
     await prepareAuth(kernelEnv());
+
+    if (process.env.KERNEL_DURABLE === "workflow")
+    {
+        const { resumeHook, start } = await import("workflow/api");
+        // ⚠ 훅이 아직 서지 않은 것을 가려내는 오류는 패키지의 내보내기 표에서 이 자리에만 있다. 판을 올리면 다시 확인한다
+        const { HookNotFoundError } = await import("workflow/internal/errors");
+        const { sessionTurn } = await import("./workflows/session-turn");
+
+        installDurable({
+            start: async (turn) =>
+            {
+                await start(sessionTurn, [turn]);
+            },
+            resume: async (token, decision) =>
+            {
+                try
+                {
+                    await resumeHook(token, decision);
+
+                    return true;
+                }
+                catch (error)
+                {
+                    if (HookNotFoundError.is(error))
+                    {
+                        return false;
+                    }
+
+                    throw error;
+                }
+            },
+        });
+    }
 
     if (process.env.KERNEL_SCHEDULER !== "off" && process.env.NEXT_PHASE !== "phase-production-build")
     {

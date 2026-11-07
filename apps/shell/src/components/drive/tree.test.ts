@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { ancestors, buildTree, isMemoryFolder, nodeKey, nodeLabel, type DriveNode } from "./tree";
+import { ancestors, buildTree, folderPaths, isMemoryFolder, nodeKey, nodeLabel, type DriveNode } from "./tree";
 
 /** 나무를 「들여쓰기 + 이름(폴더는 /)」 줄로 편다. 단언을 눈으로 읽게 한다 */
 const lines = (nodes: ReadonlyArray<DriveNode>, depth = 0): ReadonlyArray<string> =>
@@ -56,6 +56,17 @@ describe("파일 나무", () =>
     it("빈 목록은 빈 나무다", () =>
     {
         expect(buildTree([])).toEqual([]);
+    });
+});
+
+describe("공간이 아닌 폴더", () =>
+{
+    it("memory: false 로 세우면 맨 위의 memory 폴더도 이름 차례로 서고, 모든 폴더의 경로를 뿌리부터 준다", () =>
+    {
+        const nodes = buildTree(["SKILL.md", "memory/a.md", "assets/x.png", "scripts/deep/run.sh"], { memory: false });
+
+        expect(lines(nodes)).toEqual(["assets/", "  x.png", "memory/", "  a.md", "scripts/", "  deep/", "    run.sh", "SKILL.md"]);
+        expect(folderPaths(nodes)).toEqual(["assets", "memory", "scripts", "scripts/deep"]);
     });
 });
 

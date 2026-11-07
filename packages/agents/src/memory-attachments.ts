@@ -48,7 +48,8 @@ export const memoryAttachments = (state: LedgerState, save: () => void): Attachm
 
     const skillOf = (tenantId: string, id: string): OrgSkill | undefined => ofTenant(state.orgSkills, tenantId, id);
 
-    const versionsOf = (skillId: string): Array<SkillVersion> => state.skillVersions[skillId] ?? [];
+    // ⚠ 폴더를 받기 전(2026-11-07)에 적은 판에는 `files` 가 없다. 빈 목록으로 읽는다
+    const versionsOf = (skillId: string): Array<SkillVersion> => (state.skillVersions[skillId] ?? []).map((row) => ({ ...row, files: row.files ?? [] }));
 
     return {
         attach: async (tenantId, attachment) =>
@@ -178,6 +179,7 @@ export const memoryAttachments = (state: LedgerState, save: () => void): Attachm
                 skillId,
                 version: versions.length + 1,
                 content: draft.content,
+                files: [...draft.files].sort((left, right) => (left.path < right.path ? -1 : left.path > right.path ? 1 : 0)).map((file) => ({ ...file })),
                 description: draft.description,
                 status,
                 authoredBy: structuredClone(draft.authoredBy),

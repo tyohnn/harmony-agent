@@ -18,7 +18,10 @@ const Message = Schema.Struct({
     payload: Schema.Struct({ tenantId: Schema.String, wakeId: Schema.String }),
 });
 
-/** 예약한 말로 열린 차례가 끝날 때까지 이 함수가 살아 있어야 한다(`fireScheduledWake` 가 기다린다). 한도는 이 값이다 */
+/**
+ * 예약한 말로 열린 차례가 끝날 때까지 이 함수가 살아 있어야 한다(`fireScheduledWake` 가 기다린다). 한도는 이 값이다.
+ * `KERNEL_DURABLE=workflow` 이면 실물 차례는 워크플로로 넘어가 기다리지 않는다. 한도는 워크플로가 기본이 될 때 내린다.
+ */
 export const maxDuration = 800;
 
 export const POST = handleCallback(async (message: unknown) =>
