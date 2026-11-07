@@ -1005,3 +1005,14 @@ Console 열쇠(`CLAUDE_API_KEY`)로 뜬 아홉 녹취와, 그것으로 도는 e2
 | `load` 가 `null` 이면 「No conversation found with session ID」로 끝난다. 디스크의 파일은 보지 않는다 | 실물 탐침(같은 때) |
 | `append` 는 차례 동안 묶음으로 여러 번 오고, 쓰기는 디스크에 먼저 하고 그 뒤에 온다(dual-write) | 실물 탐침, SDK 타입의 설명 |
 | 실패한 `append` 는 세 번까지 다시 오고, 끝내 못 적은 묶음은 버린 채 차례를 그대로 돈다 | SDK 타입의 설명. 실물로는 보지 않았다 |
+
+### 차례를 Workflow 의 단계로 돌리기(`KERNEL_DURABLE=workflow`, 2026-11-07)
+
+결정 노트는 `docs/decisions/2026-11-06-에이전트의-차례는-Workflow-SDK-의-단계로-나눠-돌리고-durable-harness-는-쓰지-않는다.md` 의 PR 3 절입니다.
+
+| 본 것 | 근거 |
+|---|---|
+| 창에서 연 실물 세션의 차례가 로컬 World 의 단계(`/.well-known/workflow/v1/flow`, 26초) 안에서 끝까지 돌고, 사건은 한 서버에서 돈 차례와 같다 | 실물 한 번, 녹취 `recordings/20261107-022701.jsonl` |
+| 프록시가 단계의 창구를 지나면 요청의 몸을 먼저 읽어 단계가 돌지 않는다(「detached ArrayBuffer」) | 로컬 World 로 돌려 본 것(열쇠 없이) |
+| 기본 권한 방식에서 이 차례는 승인을 묻지 않았다. 모델이 `sed -i` 로 README 를 고쳤다 | 같은 녹취 |
+| 부드러운 마감(25초로 줄였다)보다 먼저 끝나 조각이 끊기지 않았다. 「멈춘 차례의 결과는 `success` 가 아니다」와 단계 하나의 한도는 아직 **추측**이다 | 같은 실물 |
