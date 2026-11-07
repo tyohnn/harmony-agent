@@ -2,6 +2,8 @@ import { rescanListings } from "./app-listings";
 import { anthropicCompiler } from "./compiler-anthropic";
 import { eachTenant, kernelEnv, type KernelEnv } from "./config";
 import { compileMemories, type Compiler } from "./memory-compile";
+import { anthropicSkillReviewer } from "./skill-reviewer-anthropic";
+import { reviewSkills, type SkillReviewer } from "./skill-reviews";
 import { wakeSessions } from "./session-wakes";
 import { startScheduler as startClock, tick } from "./wake";
 import { errorText } from "./failure";
@@ -18,6 +20,7 @@ import { errorText } from "./failure";
  * ⚠ 사람 없이 도는 길이라 조직마다 시스템으로 부른다(`eachTenant`). 깨울 때마다 프로세스의 설정과 조직의 목록을 새로 읽는다.
  * ⚠ 채널은 시계로 깨우지 않는다(10c-5). 하루 끝 정리를 걷었고, 스레드가 끝났다는 알림은 그 차례가 끝날 때 코디네이터의 채널 세션에 곧바로 간다.
  * ⚠ **메모리의 날것을 정리한다**(2026-11-06, `memory-compile.ts`). 실물 모드이고 열쇠가 있을 때만 돈다. 녹취 재생 · 테스트는 모델을 부르지 않는다.
+ * ⚠ **스킬 판을 점검한다**(2026-11-07, `skill-reviews.ts`). 정리기와 같이 실물 모드이고 열쇠가 있을 때만 돈다.
  */
 export const startScheduler = (options: { readonly intervalMs?: number } = {}): (() => void) =>
     startClock({
@@ -26,6 +29,7 @@ export const startScheduler = (options: { readonly intervalMs?: number } = {}): 
             () => eachTenant(kernelEnv(), "schedule", async (config) => tick(config)),
             () => eachTenant(kernelEnv(), "schedule", async (config) => wakeSessions(config)),
             async () => compileAll(kernelEnv()),
+            async () => reviewAll(kernelEnv()),
         ],
     });
 
@@ -40,12 +44,33 @@ export interface ClockTick
     readonly sessions: number;
     /** 정리한 메모리의 날것 수(2026-11-06). 실물 모드가 아니면 0 이다 */
     readonly compiled: number;
+    /** 점검한 스킬 판의 수(2026-11-07). 실물 모드가 아니면 0 이다 */
+    readonly reviewed: number;
     /** 큐에 낸 조직의 수(`dispatch` 를 주었을 때). 이때 `deployments` · `sessions` 는 큐 소비 함수가 처리하므로 0 이다 */
     readonly queued: number;
 }
 
 /** 실물 모드의 정리기. 녹취 재생이거나 열쇠가 없으면 없다 */
 const compilerOf = (env: KernelEnv): Compiler | undefined => (env.mode === "real" ? anthropicCompiler(env) : undefined);
+
+/** 실물 모드의 스킬 리뷰어. 녹취 재생이거나 열쇠가 없으면 없다 */
+const reviewerOf = (env: KernelEnv): SkillReviewer | undefined => (env.mode === "real" ? anthropicSkillReviewer(env) : undefined);
+
+/** 조직마다 점검을 기다리는 스킬 판을 점검한다. 점검한 수를 돌려준다. 실패해도 시계는 그대로 간다 */
+export const reviewAll = async (env: KernelEnv, now: Date = new Date(), reviewer: SkillReviewer | undefined = reviewerOf(env)): Promise<number> =>
+{
+    if (reviewer === undefined)
+    {
+        return 0;
+    }
+
+    return (await eachTenant(env, "schedule", async (config) => reviewSkills(config, reviewer, now).catch((error: unknown) =>
+    {
+        console.error("[kernel] 스킬 판을 점검하지 못했어요", error instanceof Error ? error.message : error);
+
+        return 0;
+    }))).reduce((sum, count) => sum + count, 0);
+};
 
 /** 조직마다 기다리는 메모리의 날것을 정리한다. 정리한 수를 돌려준다. 실패해도 시계는 그대로 간다 */
 export const compileAll = async (env: KernelEnv, now: Date = new Date(), compiler: Compiler | undefined = compilerOf(env)): Promise<number> =>
@@ -98,6 +123,7 @@ export const tickClock = async (env: KernelEnv, now: Date = new Date(), dispatch
     });
 
     const compiled = await compileAll(env, now);
+    const reviewed = await reviewAll(env, now);
 
-    return { deployments, woke: deployments, rescanned, sessions, compiled, queued };
+    return { deployments, woke: deployments, rescanned, sessions, compiled, reviewed, queued };
 };

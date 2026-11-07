@@ -67,6 +67,16 @@ export const SkillFileRow = Schema.Struct({ path: Schema.String, size: Schema.Nu
 
 export type SkillFileRow = typeof SkillFileRow.Type;
 
+export const SkillReviewRow = Schema.Struct({
+    status: Schema.Literals(["passed", "flagged", "unreadable"]),
+    summary: Schema.String,
+    findings: Schema.Array(Schema.Struct({ path: Schema.optionalKey(Schema.String), severity: Schema.Literals(["high", "medium", "low"]), reason: Schema.String })),
+    reviewer: Schema.String,
+    reviewedAt: Schema.String,
+});
+
+export type SkillReviewRow = typeof SkillReviewRow.Type;
+
 export const SkillVersionRow = Schema.Struct({
     version: Schema.Number,
     status: Schema.Literals(["approved", "proposed", "rejected"]),
@@ -77,6 +87,7 @@ export const SkillVersionRow = Schema.Struct({
     authoredAt: Schema.String,
     decidedBy: Schema.optionalKey(Schema.String),
     decidedAt: Schema.optionalKey(Schema.String),
+    review: Schema.optionalKey(SkillReviewRow),
 });
 
 export type SkillVersionRow = typeof SkillVersionRow.Type;

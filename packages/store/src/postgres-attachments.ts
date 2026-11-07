@@ -1,4 +1,6 @@
-import type { AttachItem, Attachment, AttachmentStore, AttachTarget, OrgSkill, SkillFile, SkillVersion, VersionStatus } from "@os-playground/agents";
+import { Option, Schema } from "effect";
+
+import type { AttachItem, Attachment, AttachmentStore, AttachTarget, OrgSkill, ReviewStatus, SkillFile, SkillReview, SkillVersion, VersionStatus } from "@os-playground/agents";
 
 import { actorValues, iso, toActor, type ActorColumns, type Database } from "./postgres-db";
 
@@ -44,7 +46,35 @@ interface VersionRow
     authored_at: Date;
     decided_by: string | null;
     decided_at: Date | null;
+    review_status: ReviewStatus | null;
+    review_summary: string | null;
+    review_findings: unknown;
+    reviewer: string | null;
+    reviewed_at: Date | null;
 }
+
+const Findings = Schema.Array(Schema.Struct({
+    path: Schema.optionalKey(Schema.String),
+    severity: Schema.Literals(["high", "medium", "low"]),
+    reason: Schema.String,
+}));
+
+/** 점검의 칸. 모두 찬 줄만 점검으로 읽는다(마이그레이션의 제약이 모두 차거나 모두 비게 지킨다) */
+const reviewOf = (row: VersionRow): SkillReview | undefined =>
+{
+    if (row.review_status === null || row.review_summary === null || row.reviewer === null || row.reviewed_at === null)
+    {
+        return undefined;
+    }
+
+    return {
+        status: row.review_status,
+        summary: row.review_summary,
+        findings: Option.getOrElse(Schema.decodeUnknownOption(Findings)(row.review_findings), () => []),
+        reviewer: row.reviewer,
+        reviewedAt: iso(row.reviewed_at),
+    };
+};
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -74,18 +104,24 @@ interface FileRow
 
 const toFile = (row: FileRow): SkillFile => ({ path: row.path, size: row.size, sha256: row.sha256, mediaType: row.media_type });
 
-const toVersion = (row: VersionRow, files: ReadonlyArray<FileRow> = []): SkillVersion => ({
-    skillId: row.skill_id,
-    version: row.version,
-    content: row.content,
-    files: files.filter((file) => file.version === row.version).map(toFile),
-    description: row.description,
-    status: row.status,
-    authoredBy: toActor({ user_id: row.author_user_id, instance_id: row.author_instance_id } satisfies ActorColumns),
-    authoredAt: iso(row.authored_at),
-    ...(row.decided_by === null ? {} : { decidedBy: row.decided_by }),
-    ...(row.decided_at === null ? {} : { decidedAt: iso(row.decided_at) }),
-});
+const toVersion = (row: VersionRow, files: ReadonlyArray<FileRow> = []): SkillVersion =>
+{
+    const review = reviewOf(row);
+
+    return {
+        skillId: row.skill_id,
+        version: row.version,
+        content: row.content,
+        files: files.filter((file) => file.version === row.version).map(toFile),
+        description: row.description,
+        status: row.status,
+        authoredBy: toActor({ user_id: row.author_user_id, instance_id: row.author_instance_id } satisfies ActorColumns),
+        authoredAt: iso(row.authored_at),
+        ...(row.decided_by === null ? {} : { decidedBy: row.decided_by }),
+        ...(row.decided_at === null ? {} : { decidedAt: iso(row.decided_at) }),
+        ...(review === undefined ? {} : { review }),
+    };
+};
 
 /** 자리와 붙인 것을 칸 여섯 개의 값(`team_id` · `project_id` · `instance_id` · `app_id` · `skill_id`)으로 푼다. uuid 꼴이 아니면 `undefined` 다 */
 const columnsOf = (target: AttachTarget, item: AttachItem): readonly [string | null, string | null, string | null, string | null, string | null] | undefined =>
@@ -356,6 +392,49 @@ export const postgresAttachments = ({ rows, transaction }: Database): Attachment
         const [exists] = await rows<{ version: number }>("select version from os.org_skill_version where tenant_id = $1 and skill_id = $2 and version = $3", [tenantId, skillId, version]);
 
         return exists === undefined ? undefined : "not-proposed";
+    },
+    listUnreviewedSkillVersions: async (tenantId, limit) =>
+    {
+        const versions = await rows<VersionRow>(
+            `select v.* from os.org_skill_version v join os.org_skill s on s.id = v.skill_id and s.tenant_id = v.tenant_id
+             where v.tenant_id = $1 and v.review_status is null and v.status <> 'rejected' and not s.archived
+             order by v.authored_at, v.skill_id, v.version limit $2`,
+            [tenantId, limit],
+        );
+        const files = versions.length === 0
+            ? []
+            : await rows<FileRow & { skill_id: string }>(
+                "select skill_id, version, path, size, sha256, media_type from os.org_skill_file where tenant_id = $1 and (skill_id, version) in (select * from unnest($2::uuid[], $3::integer[])) order by path collate \"C\"",
+                [tenantId, versions.map((row) => row.skill_id), versions.map((row) => row.version)],
+            );
+
+        return versions.map((row) => toVersion(row, files.filter((file) => file.skill_id === row.skill_id)));
+    },
+    recordSkillReview: async (tenantId, skillId, version, review, approve) =>
+    {
+        if (!UUID.test(skillId))
+        {
+            return undefined;
+        }
+
+        // ⚠ 점검하지 않은 판일 때만 적는다. 승인은 그 판이 아직 제안일 때만이고, 사람이 먼저 정했으면 상태를 그대로 둔다
+        const [changed] = await rows<VersionRow>(
+            `update os.org_skill_version set
+                 review_status = $4, review_summary = $5, review_findings = $6::jsonb, reviewer = $7, reviewed_at = $8,
+                 status = case when $9 and status = 'proposed' then 'approved' else status end,
+                 decided_at = case when $9 and status = 'proposed' then $8 else decided_at end
+             where tenant_id = $1 and skill_id = $2 and version = $3 and review_status is null returning *`,
+            [tenantId, skillId, version, review.status, review.summary, JSON.stringify(review.findings), review.reviewer, review.reviewedAt, approve],
+        );
+
+        if (changed !== undefined)
+        {
+            return toVersion(changed, await filesOf(tenantId, skillId, version));
+        }
+
+        const [exists] = await rows<{ version: number }>("select version from os.org_skill_version where tenant_id = $1 and skill_id = $2 and version = $3", [tenantId, skillId, version]);
+
+        return exists === undefined ? undefined : "reviewed";
     },
     };
 };

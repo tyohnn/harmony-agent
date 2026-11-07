@@ -128,4 +128,6 @@ export {
     validSkillName,
     validSkillPath,
 } from "./skill";
+export { REVIEW_TEXT_LIMIT, ReviewAnswer, reviewOutcome, reviewPlan, settleReview, unreadableReview } from "./skill-review";
+export type { FindingSeverity, ReviewFinding, ReviewOutcome, ReviewPlan, ReviewStatus, SkillReview } from "./skill-review";
 export type { DecideVerdict, FileChange, NewOrgSkill, NewSkillVersion, OrgSkill, SkillFile, SkillIssue, SkillVersion, VersionStatus } from "./skill";

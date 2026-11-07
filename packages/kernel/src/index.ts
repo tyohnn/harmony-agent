@@ -35,7 +35,7 @@ export {
 export { agentVersions, createAgent, getAgent, getInstance, hire, instanceMemory, listAgents, listInstances, updateAgent } from "./sessions";
 export type { DeploymentSpec, InstanceMemory } from "./sessions";
 export { deploymentRuns, hookSecret, receiveHook, setDeploymentStatus, setHookTarget, tick, wakeByEvent } from "./sessions";
-export { compileAll, startScheduler, tickClock } from "./scheduler";
+export { compileAll, reviewAll, startScheduler, tickClock } from "./scheduler";
 export { compileCapture, compileMemories } from "./memory-compile";
 export type { Compiler, CompileOutcome } from "./memory-compile";
 export { resolveContest } from "./memory-contest";

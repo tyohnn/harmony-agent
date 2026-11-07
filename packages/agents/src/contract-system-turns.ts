@@ -16,13 +16,16 @@ const header: RecordingHeader = { kind: "header", version: 1, prompt: "메모 �
 
 const NOW = new Date("2026-11-06T23:00:00.000Z");
 
+/** 차례의 만료. Postgres 장부는 열 때 실제 시계(`now()`)로 지난 차례를 지우므로 오늘보다 먼 날로 둔다 */
+const EXPIRES_AT = "2099-01-01T00:00:00.000Z";
+
 const person: Principal = { kind: "person", userId: "00000000-0000-4000-8000-000000000101", role: "owner", name: "김지수" };
 
 const opened = async (store: Store, tenantId: string): Promise<string> =>
     (await store.createSession({ id: id(), tenantId, header, createdAt: "2026-11-06T22:00:00.000Z" })).id;
 
 const turnOf = (sessionId: string, extra: Partial<SystemTurnRecord> = {}): SystemTurnRecord =>
-    ({ turnId: id(), sessionId, instanceId: id(), tools: ["drive.read", "drive.write"], principal: person, expiresAt: "2026-11-07T05:00:00.000Z", ...extra });
+    ({ turnId: id(), sessionId, instanceId: id(), tools: ["drive.read", "drive.write"], principal: person, expiresAt: EXPIRES_AT, ...extra });
 
 export const systemTurnContract = (ready: () => Promise<Store>, A: string, B: string): void =>
 {
@@ -128,7 +131,7 @@ export const systemTurnContract = (ready: () => Promise<Store>, A: string, B: st
     {
         const store = await ready();
         const sessionId = await opened(store, A);
-        const turn = { turnId: id(), sessionId, sealed: "v1.abcdef01.iv.body", expiresAt: "2026-11-07T05:00:00.000Z" };
+        const turn = { turnId: id(), sessionId, sealed: "v1.abcdef01.iv.body", expiresAt: EXPIRES_AT };
 
         expect(await store.openProxyTurn(A, turn)).toBe(true);
         expect(await store.openProxyTurn(A, turn)).toBe(false);
