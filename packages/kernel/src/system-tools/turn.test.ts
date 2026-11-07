@@ -38,7 +38,7 @@ describe("실물 차례의 시스템 도구", () =>
 
         expect(Object.keys(turn?.servers ?? {})).toEqual(["os"]);
         expect(turn?.servers.os).toMatchObject({ type: "http", url: expect.stringMatching(/\/api\/sessions\/[^/]+\/os$/), alwaysLoad: true });
-        turn?.release();
+        await turn?.release();
         expect(turn?.tools).toEqual([
             "mcp__os__drive_list",
             "mcp__os__drive_read",
