@@ -151,3 +151,8 @@ export { attach, attachable, attachAllowed, detach, listAttached, loadedForSeat 
 export type { Attachable, AttachOutcome, DetachOutcome } from "./attach";
 export { addOrgSkillVersion, archiveOrgSkill, createOrgSkill, decideOrgSkillVersion, listOrgSkills, orgSkillDetail } from "./org-skills";
 export type { SkillDetail, SkillOutcome, SkillSummary } from "./org-skills";
+export { failTurn, pendingAnswers, runSlice, settleTurn } from "./durable";
+export type { PendingAnswers, SliceInput } from "./durable";
+export { approvalToken, installDurable } from "./durable-port";
+export type { DurablePort, DurableTurn } from "./durable-port";
+export type { ParkedAsk, SliceOutcome } from "./slice";

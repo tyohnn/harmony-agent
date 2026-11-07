@@ -19,6 +19,8 @@ import type { RunContext } from "./run";
 import { replayedTools } from "./system-tools/turn";
 import { briefTurn, realTurn } from "./turn-real";
 import { turnOptionsFor } from "./turn-options";
+import { durablePort } from "./durable-port";
+import { handOff, queueRemote, saidOf, turnOpen } from "./durable";
 import { sameSaid } from "./wake-text";
 import { prepareWorkspace } from "./workspace";
 
@@ -113,18 +115,20 @@ const runTurn = (session: LiveSession, config: KernelConfig, sent: PreparedMessa
     const appContext = fold(session.events.map((timed) => timed.event)).appContext;
     const start = session.events.length;
 
+    const port = session.mode === "real" ? durablePort() : undefined;
+
+    // ⚠ 워크플로가 있으면 실물 차례는 이 서버에서 돌리지 않는다. `user.said` 를 내고 실행을 연 뒤 돌아온다(`durable.ts`)
+    if (port !== undefined)
+    {
+        context.emit(saidOf(message, queueId));
+        void handOff(session, port, { tenantId: config.tenantId, principal: config.principal, sessionId: session.id, message, start, index, appContext })
+            .catch((error: unknown) => context.emit({ kind: "session.failed", message: `차례를 워크플로에 넘기지 못했어요: ${error instanceof Error ? error.message : String(error)}` }));
+
+        return;
+    }
+
     session.turn = handle;
-    context.emit({
-        kind: "user.said",
-        text: message.text,
-        ...(queueId === undefined ? {} : { queueId }),
-        ...(message.options === undefined ? {} : { options: message.options }),
-        ...(message.attachments.length === 0 ? {} : { attachments: message.attachments }),
-        ...(message.excerpts.length === 0 ? {} : { excerpts: message.excerpts }),
-        ...(message.relay === undefined ? {} : { relay: message.relay }),
-        ...(message.by === undefined ? {} : { by: message.by }),
-        ...(message.inbound === undefined ? {} : { inbound: message.inbound }),
-    });
+    context.emit(saidOf(message, queueId));
 
     const instance = session.instance;
 
@@ -332,8 +336,9 @@ export const sendMessage = async (id: string, message: OutgoingMessage, config: 
     }
 
     const prepared = prepare(session, message, config);
+    const port = session.mode === "real" ? durablePort() : undefined;
 
-    if (session.turn === undefined)
+    if (session.turn === undefined && !(port !== undefined && turnOpen(session.events.map((timed) => timed.event))))
     {
         runTurn(session, config, prepared);
 
@@ -341,9 +346,7 @@ export const sendMessage = async (id: string, message: OutgoingMessage, config: 
     }
 
     const item: QueuedItem = { ...prepared, queueId: randomUUID() };
-
-    session.queue.push(item);
-    contextOf(session, item.text, new AbortController().signal).emit({
+    const queued = {
         kind: "user.queued",
         queueId: item.queueId,
         text: item.text,
@@ -353,7 +356,18 @@ export const sendMessage = async (id: string, message: OutgoingMessage, config: 
         ...(item.relay === undefined ? {} : { relay: item.relay }),
         ...(item.by === undefined ? {} : { by: item.by }),
         ...(item.inbound === undefined ? {} : { inbound: item.inbound }),
-    });
+    } as const;
+
+    // ⚠ 워크플로가 도는 차례의 대기열은 장부에 있다. 끝난 차례의 정리(`settleTurn`)가 꺼낸다
+    if (port !== undefined)
+    {
+        await queueRemote(session, config, port, item, queued);
+
+        return "queued";
+    }
+
+    session.queue.push(item);
+    contextOf(session, item.text, new AbortController().signal).emit(queued);
 
     return "queued";
 };
