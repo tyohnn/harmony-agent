@@ -6,6 +6,7 @@ import type { Decision, SessionEvent } from "@os-playground/session";
 
 import { ensureTenant, localConfig, type KernelConfig } from "./config";
 import { answer, pendingAnswers, failTurn, runSlice, settleTurn, type SliceInput } from "./durable";
+import { interruptSession } from "./turn-controls";
 import { approvalToken, installDurable, type DurableTurn } from "./durable-port";
 import { whenIdle } from "./idle";
 import { flushSession, forgetSessions, live, loadSession } from "./registry";
@@ -147,10 +148,44 @@ describe("워크플로에 넘기는 차례", () =>
             throw new Error("차례가 없어요");
         }
 
-        await failTurn(turn, "단계가 실패했어요");
-        await failTurn(turn, "단계가 실패했어요");
+        // ⚠ 차례를 시작한 사람이 그 세션을 더는 볼 수 없어도 닫는다
+        const gone: DurableTurn = { ...turn, principal: { kind: "person", userId: "떠난-사람", role: "member", name: "떠난 사람" } };
+
+        expect(await loadSession(id, { ...config, principal: gone.principal })).toBeUndefined();
+        await failTurn(gone, "단계가 실패했어요");
+        await failTurn(gone, "단계가 실패했어요");
         expect((await ledgerOf(id)).filter((event) => event.kind === "session.failed")).toEqual([{ kind: "session.failed", message: "단계가 실패했어요" }]);
+        expect(await sendMessage(id, { text: "둘" }, config)).toBe("sent");
     });
+
+    it("다른 인스턴스에서 멈추면 장부에 멈춤을 적어 차례를 닫고, 조각을 돌리는 인스턴스가 그것을 읽어 멈춘다", async () =>
+    {
+        const port = fakePort();
+        const id = await realSession();
+
+        await sendMessage(id, { text: "하나" }, config);
+        await vi.waitFor(() => expect(port.started).toHaveLength(1));
+
+        let stopped = false;
+
+        realTurnMock.mockImplementation(async (_session, _config, context) =>
+        {
+            await new Promise<void>((resolve) => context.signal.addEventListener("abort", () => resolve(), { once: true }));
+            stopped = true;
+
+            return { kind: "finished" };
+        });
+
+        const running = runSlice({ ...(port.started[0] as DurableTurn), slice: 0 });
+
+        await vi.waitFor(() => expect(live().get(id)?.turn).toBeDefined());
+        forgetSessions();
+        expect(await interruptSession(id, config)).toBe(true);
+        expect(await interruptSession(id, config)).toBe(false);
+        await running;
+        expect(stopped).toBe(true);
+        expect((await ledgerOf(id)).filter((event) => event.kind === "turn.interrupted")).toHaveLength(1);
+    }, TAIL_MS * 5);
 });
 
 describe("조각 하나", () =>

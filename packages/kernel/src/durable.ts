@@ -6,7 +6,7 @@ import { recordThreadTurn } from "./channel-wake";
 import { kernelEnv, kernelFor, type KernelConfig } from "./config";
 import { approvalToken, durablePort, type DurablePort, type DurableTurn } from "./durable-port";
 import { captureTurn } from "./memory-capture";
-import { answer as answerHere, approverOf, contextOf, loadSession, type Answered, type LiveSession, type PreparedMessage, type QueuedItem, type TurnHandle } from "./registry";
+import { answer as answerHere, approverOf, contextOf, live, loadSession, type Answered, type LiveSession, type PreparedMessage, type QueuedItem, type TurnHandle } from "./registry";
 import type { RunContext } from "./run";
 import { catchUp, markDrifted, TAIL_MS } from "./session-tail";
 import { carryNote, type ParkedAsk, type SliceOutcome } from "./slice";
@@ -21,7 +21,7 @@ import { turnOptionsFor } from "./turn-options";
  * ⚠ **도는 차례는 장부가 말한다(`turnOpen`).** 마지막 `user.said` 뒤에 끝(`session.finished` · `session.failed` · `turn.interrupted`)이 없으면 돈다.
  *    그동안 온 말과 승인의 답은 차례를 돌리는 인스턴스가 아니면 장부에 바로 덧붙이고(`appendRemote`) 이어 읽는다. 메모리에 먼저 넣으면 장부와 차례가 어긋난다.
  * ⚠ **조각은 끝날 때 그 세션을 어긋난 것으로 적는다.** 조각이 도는 동안 다른 인스턴스가 덧붙인 사건이 메모리에 없으므로, 다음 이어 읽기가 장부에서 통째로 다시 맞춘다.
- * ⚠ 조각이 도는 동안 승인의 답이 다른 인스턴스로 오면 그 인스턴스가 답을 장부에 적고, 조각은 `TAIL_MS` 마다 장부를 읽어 기다리던 물음을 푼다(`watchAnswers`).
+ * ⚠ 조각이 도는 동안 승인의 답이나 멈춤이 다른 인스턴스로 오면 그 인스턴스가 장부에 적고, 조각은 `TAIL_MS` 마다 장부를 읽어 기다리던 물음을 풀거나 멈춘다(`watchLedger`).
  *    그 답은 이미 장부에 있으므로 조각이 다시 적지 않는다.
  */
 export interface SliceInput extends DurableTurn
@@ -154,21 +154,24 @@ const begin = (session: LiveSession, config: KernelConfig, item: QueuedItem): Du
     return turn;
 };
 
-/** 조각이 도는 동안 다른 인스턴스가 장부에 적은 승인의 답으로 기다리던 물음을 푼다. 푼 물음은 `echoed` 에 넣어 조각이 다시 적지 않게 한다 */
-const watchAnswers = (session: LiveSession, config: KernelConfig, echoed: Set<string>): (() => void) =>
+/**
+ * 조각이 도는 동안 다른 인스턴스가 장부에 적은 것을 듣는다. 승인의 답이면 기다리던 물음을 풀고(`echoed` 에 넣어 조각이 다시 적지 않게 한다), 멈춤
+ * (`turn.interrupted`)이면 이 차례를 멈춘다. 조각은 멈춤을 내지 않으므로 장부의 멈춤은 모두 다른 인스턴스가 적은 것이다.
+ */
+const watchLedger = (session: LiveSession, config: KernelConfig, handle: TurnHandle, echoed: Set<string>): (() => void) =>
 {
     let cursor = session.events.length;
     let reading = false;
     const timer = setInterval(() =>
     {
-        if (reading || session.pending.size === 0)
+        if (reading)
         {
             return;
         }
 
         reading = true;
         void config.store.readEvents(session.id, cursor)
-            .then((entries) =>
+            .then(async (entries) =>
             {
                 cursor += entries.length;
 
@@ -182,9 +185,14 @@ const watchAnswers = (session: LiveSession, config: KernelConfig, echoed: Set<st
                         echoed.add(event.requestId);
                         resolve(event.decision);
                     }
+
+                    if (event.kind === "turn.interrupted" && !handle.abort.signal.aborted)
+                    {
+                        await handle.interrupt();
+                    }
                 }
             })
-            .catch((error: unknown) => console.error(`[kernel] 승인의 답을 장부에서 읽지 못했어요(${session.id})`, error))
+            .catch((error: unknown) => console.error(`[kernel] 조각이 장부를 읽지 못했어요(${session.id})`, error))
             .finally(() =>
             {
                 reading = false;
@@ -194,6 +202,24 @@ const watchAnswers = (session: LiveSession, config: KernelConfig, echoed: Set<st
     timer.unref();
 
     return () => clearInterval(timer);
+};
+
+/**
+ * 워크플로가 돌리는 차례를 멈춘다(`turn-controls.ts` 의 `interruptSession`). 이 인스턴스가 그 차례를 돌리지 않으면 장부에 멈춤을 적어 차례를 닫고,
+ * 조각을 돌리는 인스턴스가 그것을 읽어 멈춘다. 워크플로가 끝을 적지 못하고 죽은 차례도 이것으로 닫는다. 도는 차례가 없으면 `false`
+ */
+export const interruptRemote = async (id: string, config: KernelConfig): Promise<boolean> =>
+{
+    const session = durablePort() === undefined ? undefined : await loadSession(id, config);
+
+    if (session === undefined || session.mode !== "real" || session.turn !== undefined || !turnOpen(eventsOf(session)))
+    {
+        return false;
+    }
+
+    await appendRemote(session, config, { kind: "turn.interrupted" });
+
+    return true;
 };
 
 const echoing = (context: RunContext, echoed: Set<string>): RunContext => ({
@@ -247,7 +273,7 @@ export const runSlice = async (input: SliceInput, env: NodeJS.ProcessEnv = proce
 
     session.turn = handle;
 
-    const stopWatching = watchAnswers(session, config, echoed);
+    const stopWatching = watchLedger(session, config, handle, echoed);
 
     try
     {
@@ -294,16 +320,30 @@ export const pendingAnswers = async (turn: DurableTurn, parked: ReadonlyArray<Pa
     };
 };
 
-/** 단계 하나: 워크플로가 차례를 끝내지 못했을 때 그 차례를 실패로 닫는다. 이미 닫혔으면 아무것도 하지 않는다 */
+/**
+ * 단계 하나: 워크플로가 차례를 끝내지 못했을 때 그 차례를 실패로 닫는다. 이미 닫혔으면 아무것도 하지 않는다.
+ *
+ * ⚠ **보는 판정을 지나지 않고 조직으로만 좁혀 장부에 바로 적는다.** 차례를 시작한 사람이 그 뒤 채널에서 빠졌어도 차례는 닫혀야 한다. 닫지 못하면 그 세션의 말이
+ *    모두 대기열에 서고 아무도 꺼내지 않는다.
+ */
 export const failTurn = async (turn: DurableTurn, message: string): Promise<void> =>
 {
     const config = configOf(turn);
-    const session = await loadSession(turn.sessionId, config);
+    const record = await config.store.getSession(config.tenantId, turn.sessionId);
+    const entries = record === undefined ? [] : await config.store.readEvents(turn.sessionId);
 
-    if (session !== undefined && turnOpen(eventsOf(session)))
+    if (record === undefined || !turnOpen(entries.map((entry) => entry.event)))
     {
-        contextOf(session, "", new AbortController().signal).emit({ kind: "session.failed", message });
-        await session.persisted;
+        return;
+    }
+
+    await config.store.appendEvent(turn.sessionId, { kind: "event", at: Date.now() - Date.parse(record.header.recordedAt), event: { kind: "session.failed", message } }, new Date().toISOString());
+
+    const cached = live().get(turn.sessionId);
+
+    if (cached !== undefined)
+    {
+        markDrifted(cached);
     }
 };
 
@@ -362,12 +402,15 @@ const resumeSoon = async (port: DurablePort, token: string, decision: Decision):
 {
     for (let tries = 0; tries < RESUME_TRIES; tries += 1)
     {
+        if (tries > 0)
+        {
+            await new Promise((resolve) => setTimeout(resolve, TAIL_MS));
+        }
+
         if (await port.resume(token, decision))
         {
             return;
         }
-
-        await new Promise((resolve) => setTimeout(resolve, TAIL_MS));
     }
 
     console.warn(`[kernel] 맡겨 둔 물음의 훅을 찾지 못했어요(${token}). 워크플로가 장부의 답을 읽는다`);

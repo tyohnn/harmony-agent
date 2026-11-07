@@ -46,7 +46,7 @@ export interface RealTurnInput
 }
 
 /** 이 세션에서 SDK 가 마지막으로 알려 준 세션 번호. 실물 세션을 이어 갈 때 `resume` 에 준다 */
-export const sdkSessionOf = (session: LiveSession): string | undefined =>
+const sdkSessionOf = (session: LiveSession): string | undefined =>
     session.events.map((timed) => timed.event).reduce<string | undefined>((found, event) => (event.kind === "session.started" ? event.sessionId : found), undefined);
 
 /** 채널 스레드의 세션이면 그 차례의 브리핑을 짓고 `channel.briefed` 로 남긴다. 짓지 못해도 차례는 돈다(브리핑 없이) */
