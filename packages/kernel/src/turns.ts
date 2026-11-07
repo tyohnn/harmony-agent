@@ -233,9 +233,9 @@ const runTurn = (session: LiveSession, config: KernelConfig, sent: PreparedMessa
             console.warn(`[kernel] 정의의 스킬을 싣지 않았어요(${session.id}): ${definition.droppedSkills.map((dropped) => `${dropped.skill.skill_id}(${dropped.reason})`).join(", ")}`);
         }
 
-        gate = instance === undefined ? undefined : wideningGate({ sessionId: session.id, instanceId: instance.record.id }, audience, config);
-
-        const system = await systemTurn(session.id, instance?.record.id, config, SYSTEM_TOOLS, gate);
+        const system = await systemTurn(session.id, instance?.record.id, config, SYSTEM_TOOLS);
+        // ⚠ 허락은 그 차례의 `os` 창구 장부에 적는다. 시스템 도구가 없는 차례에는 넓힐 쓰기도 없다
+        gate = instance === undefined || system === undefined ? undefined : wideningGate({ sessionId: session.id, instanceId: instance.record.id }, audience, config, system.approve);
         // ⚠ 모델의 열쇠와 앱 서버의 열쇠는 실행기에 주지 않고 서버의 대리 창구 뒤에 둔다(`turn-proxy.ts`). `os` 서버는 제 열쇠가 따로 있어 넣지 않는다
         const proxy = process.env.KERNEL_TURN_PROXY === "off" ? undefined : openProxy({ sessionId: session.id, tenantId: config.tenantId, sdkEnv: config.sdkEnv, servers: { ...(definition?.mcpServers ?? {}), ...turnApps.servers } });
 
@@ -277,7 +277,7 @@ const runTurn = (session: LiveSession, config: KernelConfig, sent: PreparedMessa
         }
         finally
         {
-            system?.release();
+            await system?.release();
             proxy?.release();
         }
         emitChanges(context);

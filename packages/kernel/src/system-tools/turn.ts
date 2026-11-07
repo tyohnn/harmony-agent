@@ -3,7 +3,7 @@ import { isCoordinator } from "@os-playground/agents";
 import type { KernelConfig } from "../config";
 import type { ToolCalled } from "../replay";
 import { SYSTEM_TOOLS } from "./index";
-import { autoAllowed, OS_SERVER, sdkToolName, toolsFor, type ApprovedCalls, type SystemTool } from "./registry";
+import { autoAllowed, OS_SERVER, sdkToolName, toolsFor, type SystemTool } from "./registry";
 import { openSystemTurn, type OpenedSystemTurn } from "./remote";
 
 /**
@@ -13,8 +13,8 @@ import { openSystemTurn, type OpenedSystemTurn } from "./remote";
  * ⚠ **묻지 않는 도구는 읽기만 하는 것뿐이다.** 쓰는 도구(`drive.write`)는 세션의 권한 방식을 따른다. 「자동」이면 클로드 코드의
  *    분류기가, 「승인 요청」이면 사람이 정한다.
  * ⚠ **서버는 커널의 HTTP MCP 창구다(실행 구조 C-2, `remote.ts` · `mcp.ts`).** 차례마다 그 차례를 장부에 적고 짧게 사는 열쇠를 머리에 싣는다.
- *    처리기는 그 세션의 자격을 들고, 팀장 · 프로젝트의 코디네이터가 바뀌면 다음 차례부터 코디네이터의 도구가 바뀐다. 차례가 끝나면 부르는 쪽이
- *    `release` 로 지워 그 열쇠가 더는 듣지 않게 한다.
+ *    차례 · 호출 · 허락은 장부의 표에 적어 창구가 어느 인스턴스에서 받아도 같게 판정한다. 처리기는 그 세션의 자격을 들고, 팀장 · 프로젝트의
+ *    코디네이터가 바뀌면 다음 차례부터 코디네이터의 도구가 바뀐다. 차례가 끝나면 부르는 쪽이 `release` 로 지워 그 열쇠가 더는 듣지 않게 한다.
  * ⚠ 스레드를 끝내는 도구(`thread.done`, 10c-5)는 채널 스레드의 세션에만 준다. 코디네이터의 채널 세션 · 사람이 연 세션에는 서지 않는다.
  * ⚠ 재생 차례에는 서버를 세우지 않는다. `replays` 를 켠 도구만 녹취의 호출로 처리기를 다시 부른다(`replayedTools`).
  */
@@ -31,8 +31,10 @@ export interface SystemTurn
     readonly hold: OpenedSystemTurn["hold"];
     readonly clear: OpenedSystemTurn["clear"];
     readonly settle: OpenedSystemTurn["settle"];
+    /** 사람이 허락한 호출을 적는다(DM 에서 더 넓은 자리에 쓰기, `widening.ts`) */
+    readonly approve: OpenedSystemTurn["approve"];
     /** 차례를 창구의 장부에서 지운다. 차례가 끝나면 부른다 */
-    readonly release: () => void;
+    readonly release: OpenedSystemTurn["release"];
 }
 
 /** 그 배포의 세션에 줄 도구. 코디네이터만 쓰는 도구는 팀장 · 프로젝트의 코디네이터에게만, 스레드의 도구는 채널 스레드의 세션에만 준다 */
@@ -47,7 +49,7 @@ const grantedTools = async (instanceId: string, sessionId: string, config: Kerne
 export const systemToolNames = async (sessionId: string, instanceId: string, config: KernelConfig, tools: ReadonlyArray<SystemTool> = SYSTEM_TOOLS): Promise<ReadonlyArray<string>> =>
     (await grantedTools(instanceId, sessionId, config, tools)).map((tool) => sdkToolName(tool.name));
 
-export const systemTurn = async (sessionId: string, instanceId: string | undefined, config: KernelConfig, tools: ReadonlyArray<SystemTool> = SYSTEM_TOOLS, approvals?: ApprovedCalls): Promise<SystemTurn | undefined> =>
+export const systemTurn = async (sessionId: string, instanceId: string | undefined, config: KernelConfig, tools: ReadonlyArray<SystemTool> = SYSTEM_TOOLS): Promise<SystemTurn | undefined> =>
 {
     if (instanceId === undefined)
     {
@@ -61,7 +63,12 @@ export const systemTurn = async (sessionId: string, instanceId: string | undefin
         return undefined;
     }
 
-    const opened = openSystemTurn({ caller: { sessionId, instanceId }, tools: granted, config, ...(approvals === undefined ? {} : { approvals }) });
+    const opened = await openSystemTurn({ caller: { sessionId, instanceId }, tools: granted, config });
+
+    if (opened === undefined)
+    {
+        return undefined;
+    }
 
     return {
         servers: { [OS_SERVER]: opened.server },
@@ -72,6 +79,7 @@ export const systemTurn = async (sessionId: string, instanceId: string | undefin
         hold: opened.hold,
         clear: opened.clear,
         settle: opened.settle,
+        approve: opened.approve,
         release: opened.release,
     };
 };

@@ -66,10 +66,10 @@ export interface RealTurn
         /** 실행기의 환경에 더할 것. `os` 서버의 열쇠는 머리가 아니라 여기에 있다(`system-tools/remote.ts`) */
         readonly env?: Readonly<Record<string, string>>;
         /** 클로드 코드가 훅으로 알린 호출을 창구에 적고 지운다(`system-tools/remote.ts`). 창구는 적어 둔 호출만 처리한다 */
-        readonly expect?: (toolUseId: string, toolName: string, input: unknown) => void;
-        readonly hold?: (toolUseId: string) => void;
-        readonly clear?: (toolUseId: string) => void;
-        readonly settle?: (toolUseId: string) => void;
+        readonly expect?: (toolUseId: string, toolName: string, input: unknown, held: boolean) => Promise<void>;
+        readonly hold?: (toolUseId: string) => Promise<void>;
+        readonly clear?: (toolUseId: string) => Promise<void>;
+        readonly settle?: (toolUseId: string) => Promise<void>;
     };
     /**
      * 모델의 길과 앱 서버의 비밀을 서버의 대리 창구 뒤로 옮긴 차례(`turn-proxy.ts`). 주면 실행기에는 짧은 대리 열쇠만 가고 앱 서버는 창구를 가리킨다.
@@ -272,7 +272,7 @@ const permissionAnswer = async (context: RunContext, turn: RealTurn, asked: Extr
             return { behavior: "deny", message: widened.refusal };
         }
 
-        turn.widening?.allow(asked.toolUseId);
+        await turn.widening?.allow(asked.toolUseId);
 
         return { behavior: "allow", keepRules: false };
     }
@@ -293,28 +293,38 @@ const decodeEvent = Schema.decodeUnknownResult(SessionEvent);
 /** 호출이 끝났거나 거절된 것을 알리는 훅. 그 호출은 창구에서 더 받지 않는다 */
 const SETTLING: ReadonlyArray<string> = ["PostToolUse", "PostToolUseFailure", "PermissionDenied"];
 
-/**
- * 클로드 코드가 훅으로 알린 시스템 도구의 호출을 창구에 적는다(`system-tools/remote.ts`). 창구는 적어 둔 호출만 처리하므로, 모델이 셸에서
- * 열쇠로 창구를 직접 불러 권한의 물음을 건너뛰지 못한다. 끝났거나 거절된 호출은 지운다.
- */
-const expectSystemCall = (turn: RealTurn, name: string, input: unknown): void =>
+/** 창구의 장부에 쓰기를 기다린다. 쓰지 못하면 기록만 남기고 `false` 다 */
+const settled = async (work: Promise<void> | undefined, what: string): Promise<boolean> =>
 {
-    const call = toolCallOf(input);
+    try
+    {
+        await work;
 
-    if (call === undefined || turn.system === undefined)
-    {
-        return;
+        return true;
     }
+    catch (error: unknown)
+    {
+        console.error(`[kernel] os 창구의 장부에 쓰지 못했어요(${what})`, error);
 
-    if (name === "PreToolUse")
-    {
-        turn.system.expect?.(call.toolUseId, call.toolName, call.toolInput);
-    }
-    else if (SETTLING.includes(name))
-    {
-        turn.system.settle?.(call.toolUseId);
+        return false;
     }
 };
+
+/**
+ * 클로드 코드가 훅으로 알린 시스템 도구의 호출을 창구에 적는다(`system-tools/remote.ts`). 창구는 적어 둔 호출만 처리하므로, 모델이 셸에서
+ * 열쇠로 창구를 직접 불러 권한의 물음을 건너뛰지 못한다. 묻기로 답할 호출(`held`)은 붙든 채로 적고, 끝났거나 거절된 호출은 지운다. 적지 못한 호출은
+ * 창구가 찾지 못해 거절하는 쪽으로 닫힌다.
+ */
+const noteSystemCall = async (turn: RealTurn, name: string, input: unknown, held: boolean): Promise<void> =>
+{
+    const call = toolCallOf(input);
+    const work = call === undefined ? undefined : name === "PreToolUse" ? turn.system?.expect?.(call.toolUseId, call.toolName, call.toolInput, held) : SETTLING.includes(name) ? turn.system?.settle?.(call.toolUseId) : undefined;
+
+    await settled(work, `${name} ${call?.toolUseId ?? ""}`);
+};
+
+/** 붙들기를 적지 못한 승인의 답. 사람이 허락해도 창구가 그 호출을 붙들지 못했으므로 거절한다 */
+const HOLD_FAILED = "이 도구 호출을 안전하게 기다리지 못해서 거절했어요. 다시 시도해 주세요.";
 
 /**
  * 실물 차례 하나. 서버가 명세를 조합해 실행기에 넘기고, 실행기가 보낸 말을 받은 차례대로 사건으로 옮긴다(실행 구조 C-1).
@@ -384,7 +394,7 @@ export const runReal = async (context: RunContext, config: KernelConfig, turn: R
                     break;
                 case "hook":
                     context.emit({ kind: "hook", name: message.name, input: message.input });
-                    expectSystemCall(turn, message.name, message.input);
+                    // ⚠ 훅의 답은 창구의 장부에 호출을 적은 뒤에 보낸다. 클로드 코드는 답을 받고 곧바로 창구를 부른다
                     void hookAnswer(context, turn, message.name, message.input)
                         .catch((error: unknown) =>
                         {
@@ -393,37 +403,32 @@ export const runReal = async (context: RunContext, config: KernelConfig, turn: R
                             // ⚠ 도구를 쓰기 전의 판정이 실패하면 빈 답(허용)이 아니라 사람에게 묻는다
                             return { output: message.name === "PreToolUse" ? ASK_FAILED : {}, measure: false };
                         })
-                        .then((answer) =>
+                        .then(async (answer) =>
                         {
-                            // ⚠ 묻기로 답한 호출은 사람이 허락할 때까지 창구가 받지 않는다(`system-tools/remote.ts`)
-                            const call = message.name === "PreToolUse" ? toolCallOf(message.input) : undefined;
+                            // ⚠ 묻기로 답한 호출은 붙든 채로 적어 사람이 허락할 때까지 창구가 받지 않는다(`system-tools/remote.ts`)
+                            const decision = answer.output.hookSpecificOutput;
+                            const asks = decision !== undefined && "permissionDecision" in decision && decision.permissionDecision === "ask";
 
-                            if (call !== undefined && answer.output.hookSpecificOutput !== undefined && "permissionDecision" in answer.output.hookSpecificOutput && answer.output.hookSpecificOutput.permissionDecision === "ask")
-                            {
-                                turn.system?.hold?.(call.toolUseId);
-                            }
-
+                            await noteSystemCall(turn, message.name, message.input, asks);
                             link.send({ type: "hook.answer", id: message.id, output: answer.output, measure: answer.measure });
                         });
                     break;
                 case "permission":
-                    turn.system?.hold?.(message.toolUseId);
+                {
+                    const held = settled(turn.system?.hold?.(message.toolUseId), `hold ${message.toolUseId}`);
+
                     void permissionAnswer(context, turn, message)
                         .catch((error: unknown): PermissionAnswer => ({ behavior: "deny", message: error instanceof Error ? error.message : String(error) }))
-                        .then((answer) =>
+                        .then(async (asked) =>
                         {
-                            if (answer.behavior === "deny")
-                            {
-                                turn.system?.settle?.(message.toolUseId);
-                            }
-                            else
-                            {
-                                turn.system?.clear?.(message.toolUseId);
-                            }
+                            // ⚠ 붙들기를 적지 못했으면 사람이 기다리는 동안 창구가 그 호출을 받았을 수 있다. 허락했어도 거절로 닫는다
+                            const answer: PermissionAnswer = (await held) ? asked : { behavior: "deny", message: HOLD_FAILED };
 
+                            await settled(answer.behavior === "deny" ? turn.system?.settle?.(message.toolUseId) : turn.system?.clear?.(message.toolUseId), `answer ${message.toolUseId}`);
                             link.send({ type: "permission.answer", id: message.id, answer });
                         });
                     break;
+                }
                 case "context":
                 {
                     const decoded = decodeEvent(message.event);

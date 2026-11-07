@@ -90,6 +90,9 @@ export type { DriveDownload, DriveDownloadStore, NewDriveDownload } from "./stor
 export type { CaptureStore } from "./store-captures";
 export { freshEntries, isTranscriptEntry, transcriptKeyOf } from "./store-transcripts";
 export type { TranscriptEntry, TranscriptKey, TranscriptStore } from "./store-transcripts";
+export { systemTurnShelf, type SystemTurnShelf } from "./memory-system-turns";
+export { principalOf } from "./store-system-turns";
+export type { SystemTurnRecord, SystemTurnStore } from "./store-system-turns";
 export { AttachItem, AttachTarget, attachmentKey, attachRefusal, attachTargetsFor, attachVerdict, itemRefusal, itemVerdict, loadedApps, loadedFor, loadedSkills, sameItem, sameTarget } from "./attachment";
 export type { Attachment, AttachPlace, AttachVerdict, ItemVerdict, Loaded, NewAttachment } from "./attachment";
 export {
