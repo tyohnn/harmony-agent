@@ -28,12 +28,12 @@ export const fileText = Schema.String.annotate({ description: "파일의 내용 
 
 export const NO_PLACE = "이 대화에 없는 메모리 자리예요. 이 대화의 자리를 먼저 살펴 주세요. (memory_view /memories)";
 export const NO_FILE = "그 메모리 파일을 찾지 못했어요. 그 자리의 파일을 먼저 살펴 주세요. (memory_view)";
-export const NOT_FILE = "메모리 파일은 마크다운 파일이어야 해요. (.md, 예: /memories/project/tone.md)";
+const NOT_FILE = "메모리 파일은 마크다운 파일이어야 해요. (.md, 예: /memories/project/tone.md)";
 export const INVALID_PATH = "쓸 수 없는 경로예요. 자리 안의 파일 경로로 적어 주세요. (/memories/<자리>/<파일>.md, .. 는 쓰지 않아요)";
 export const NO_FRONTMATTER = "핵심 메모리가 아닌 파일은 맨 앞에 이름과 설명을 달아 주세요. (frontmatter: ---, name: 짧은 이름, description: 언제 읽을지 한 줄, ---)";
 export const TOO_LARGE = "메모리 파일이 너무 커요. 여러 파일로 나눠 주세요. (파일 하나에 100KB까지)";
 export const NOT_COORDINATOR = "팀 · 프로젝트의 핵심 메모리는 그 채널의 코디네이터만 고쳐요. 이 자리의 다른 메모리 파일에 쓰거나 코디네이터에게 전해 주세요. (MEMORY.md, mcp__os__coordinator_send)";
-export const WIDER_MEMORY = "이 메모리는 지금 대화보다 보는 사람이 많아서 여기서는 쓸 수 없어요. 이 대화의 자리에 써 주세요. (채널이면 그 채널, DM 이면 /memories/dm)";
+const WIDER_MEMORY = "이 메모리는 지금 대화보다 보는 사람이 많아서 여기서는 쓸 수 없어요. 이 대화의 자리에 써 주세요. (채널이면 그 채널, DM 이면 /memories/dm)";
 /**
  * 에이전트 메모리는 대화에서 쓰지 않는다(보안 리뷰 2026-11-06, 사람의 결정). 공개 채널의 누구나 시켜서 쓴 것이 다른 사람의 DM 차례에 실려 지시를
  * 심는 통로가 되기 때문이다. 어디서나 쓸 일솜씨는 백그라운드 정리기가 대화에서 골라 적고, 조직 소유자는 드라이브 화면에서 고친다.

@@ -15,10 +15,10 @@ import {
 import { getApp } from "../apps";
 import { assertionKeys, signJwt } from "../assertion-keys";
 import type { KernelConfig } from "../config";
+import { errorText } from "../failure";
+import { openAgentSecrets, ownerOf, type AgentSecrets } from "./agents";
 import { credentialFields, markReconnect, openVault, sealJson, type Bearer } from "./credentials";
 import { postForm } from "./http";
-import { openAgentSecrets, ownerOf, type AgentSecrets } from "./agents";
-import { errorText } from "../failure";
 
 /**
  * 배포의 에이전트 계정의 토큰(`./agents` 의 설명). 끝나 가거나 401 이면 그 줄의 잠금 안에서 다시 서명해 받고, 앱이 거절하면 「다시 등록」으로 적는다.

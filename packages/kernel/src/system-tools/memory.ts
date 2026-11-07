@@ -14,7 +14,6 @@ import { defineTool, type SystemTool } from "./registry";
 import { loggedAs } from "../failure";
 import { bySession, contentIssue, EXISTS, fail, fileTarget, fileText, FOLDER, INVALID_PATH, memoryPath, NO_FILE, NO_PLACE, ok, placesOf, rewrite, widensAt, writtenOutcome } from "./memory-access";
 
-
 /**
  * 메모리 도구 묶음(2026-11-06, 사람의 결정). 메모리는 드라이브 공간의 `memory/` 폴더이고, 에이전트는 이 묶음으로만 메모리를 읽고 고친다
  * (`docs/decisions/2026-11-06-메모리는-공간의-memory-폴더이고-세션은-프로젝트-팀-에이전트의-MEMORY-md-를-받는다.md`).
