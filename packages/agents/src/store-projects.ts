@@ -1,0 +1,79 @@
+import type { ChannelMessage, ChannelScope, ThreadClosure } from "./channel";
+import type { Actor, AgentActor, ChannelVisibility, ProjectStaffing } from "./team";
+
+export interface ProjectMessage
+{
+    readonly text: string;
+    readonly threadId: string;
+    readonly at: string;
+}
+
+/**
+ * 프로젝트. 스레드 여럿과 코디네이터에게 한 말에, 참여한 팀 · 연 팀 · 코디네이터 에이전트 · 따로 초대한 이가 붙는다.
+ *
+ * ⚠ **코디네이터는 늘 있고 에이전트(배포)다.** 장부는 코디네이터 없이 프로젝트를 만들지 않고, 사람으로 바꾸지도 비우지도 않는다
+ *    (`docs/decisions/2026-11-06-프로젝트의-코디네이터는-에이전트만-맡는다.md`).
+ * ⚠ 장부는 공개 여부(`visibility`, 12b)를 늘 채워 돌려준다. 12b 전의 프로젝트는 공개다.
+ * ⚠ 목적(`purpose`)은 칸이 없으면 아직 적은 적이 없는 것이고, 빈 글은 비운 것이다. 장부는 받은 글을 그대로 둔다.
+ */
+export interface Project extends ProjectStaffing
+{
+    readonly id: string;
+    readonly tenantId: string;
+    readonly name: string;
+    /** 프로젝트 채널의 목적(200자). 없으면 아직 적은 적이 없다 */
+    readonly purpose?: string;
+    readonly createdAt: string;
+    readonly pinned: boolean;
+    readonly messages: ReadonlyArray<ProjectMessage>;
+}
+
+export interface NewProject
+{
+    readonly id: string;
+    readonly name: string;
+    readonly createdAt: string;
+    readonly pinned: boolean;
+    /** 참여한 팀. 차례대로 선다 */
+    readonly teamIds?: ReadonlyArray<string>;
+    /** 연 팀. 참여한 팀 가운데 하나여야 한다 */
+    readonly originTeamId?: string;
+    /** 코디네이터 에이전트. 그 조직의 배포여야 한다 */
+    readonly coordinator: AgentActor;
+    /** 프로젝트 채널의 공개 여부. 주지 않으면 공개다 */
+    readonly visibility?: ChannelVisibility;
+    /** 프로젝트 채널의 목적. 주지 않으면 칸이 없다 */
+    readonly purpose?: string;
+}
+
+/**
+ * 장부의 포트 가운데 프로젝트와 채널 본문 · 스레드의 끝남. `Store` 가 이 포트를 함께 든다.
+ */
+export interface ProjectStore
+{
+    /** 다른 테넌트의 팀이나 조직 밖의 코디네이터를 적었거나, 연 팀이 참여한 팀에 없으면 열지 않고 `undefined` 를 돌려준다 */
+    createProject(tenantId: string, project: NewProject): Promise<Project | undefined>;
+    getProject(tenantId: string, id: string): Promise<Project | undefined>;
+    listProjects(tenantId: string): Promise<ReadonlyArray<Project>>;
+    /** 이름 · 고정 · 목적을 고친다. 준 칸만 바꾼다 */
+    updateProject(tenantId: string, id: string, patch: { readonly name?: string; readonly pinned?: boolean; readonly purpose?: string }): Promise<Project | undefined>;
+    addProjectMessage(tenantId: string, projectId: string, message: ProjectMessage): Promise<Project | undefined>;
+    /** 조직의 사람이나 에이전트를 따로 초대한다. 이미 초대했으면 그대로 둔다. 조직 밖의 이는 `undefined` 다 */
+    inviteToProject(tenantId: string, projectId: string, invitee: Actor, now: string): Promise<Project | undefined>;
+    /** 코디네이터 에이전트를 바꾼다. 비우지 못한다. 조직 밖의 배포는 `undefined` 다. 참여한 에이전트 가운데서 고르는 일은 커널이 판정한다 */
+    setProjectCoordinator(tenantId: string, projectId: string, coordinator: AgentActor): Promise<Project | undefined>;
+
+    /** 채널 본문에 메시지를 남긴다. 그 테넌트에 없는 팀이나 프로젝트의 채널이거나 조직 밖의 쓴 이면 `undefined` 다 */
+    addChannelMessage(tenantId: string, message: Omit<ChannelMessage, "tenantId">): Promise<ChannelMessage | undefined>;
+    getChannelMessage(tenantId: string, id: string): Promise<ChannelMessage | undefined>;
+    /** 그 채널의 본문. 남긴 차례다 */
+    listChannelMessages(tenantId: string, channel: ChannelScope): Promise<ReadonlyArray<ChannelMessage>>;
+    /**
+     * 스레드가 끝났다고 적는다(10c-5). 이미 끝났으면 이번 기록으로 바꾼다. 그 테넌트에 없는 메시지이거나 조직 밖의 끝낸 이면 `undefined` 다.
+     */
+    closeThread(tenantId: string, closure: Omit<ThreadClosure, "tenantId">): Promise<ThreadClosure | undefined>;
+    /** 끝난 스레드를 다시 연다(끝남을 지운다). 끝나 있지 않았으면 `false` 다 */
+    reopenThread(tenantId: string, messageId: string): Promise<boolean>;
+    /** 그 뿌리 메시지들 가운데 끝난 스레드의 기록 */
+    listThreadClosures(tenantId: string, messageIds: ReadonlyArray<string>): Promise<ReadonlyArray<ThreadClosure>>;
+}

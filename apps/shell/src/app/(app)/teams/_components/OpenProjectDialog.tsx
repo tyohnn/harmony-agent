@@ -51,15 +51,25 @@ export function OpenProjectDialog({ team, open, onOpenChange }: { readonly team:
             return;
         }
 
-        void listTeams().then(async (teams) =>
-        {
-            const rest = (teams ?? []).filter((row) => row.id !== team.team.id);
-            const details = await Promise.all(rest.map(async (row) => [row.id, await teamDetail(row.id)] as const));
-
-            setOthers(rest);
-            setRosters(Object.fromEntries(details.flatMap(([id, sent]) => (sent.ok ? [[id, sent.value.members]] : []))));
-        });
+        void listTeams().then((teams) => setOthers((teams ?? []).filter((row) => row.id !== team.team.id)));
     }, [open, team.team.id]);
+
+    /** 팀을 고를 때 그 팀의 명단만 읽는다. 코디네이터 후보는 고른 팀의 에이전트뿐이라 고르지 않은 팀은 읽지 않는다 */
+    const pick = (id: string, checked: boolean): void =>
+    {
+        setPicked((current) => (checked ? new Set([...current, id]) : new Set([...current].filter((each) => each !== id))));
+
+        if (checked && rosters[id] === undefined)
+        {
+            void teamDetail(id).then((sent) =>
+            {
+                if (sent.ok)
+                {
+                    setRosters((current) => ({ ...current, [id]: sent.value.members }));
+                }
+            });
+        }
+    };
 
     const candidates = [...team.members, ...[...picked].flatMap((id) => rosters[id] ?? [])]
         .filter(isAgent)
@@ -111,7 +121,7 @@ export function OpenProjectDialog({ team, open, onOpenChange }: { readonly team:
                                             <Checkbox
                                                 id={`team-${other.id}`}
                                                 checked={picked.has(other.id)}
-                                                onCheckedChange={(checked) => setPicked((current) => (checked ? new Set([...current, other.id]) : new Set([...current].filter((id) => id !== other.id))))}
+                                                onCheckedChange={(checked) => pick(other.id, checked)}
                                             />
                                             <FieldLabel htmlFor={`team-${other.id}`} className="font-normal">{other.name}</FieldLabel>
                                         </Field>

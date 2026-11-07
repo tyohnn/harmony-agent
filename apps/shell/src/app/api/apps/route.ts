@@ -1,7 +1,7 @@
 import { connection } from "next/server";
 import { Option, Schema } from "effect";
 
-import { appLogos, grantedPermissions, installApp, installWithConsent, listApps } from "@os-playground/kernel";
+import { appLogos, grantedPermissions, grantedPermissionsOf, installApp, installWithConsent, listApps } from "@os-playground/kernel";
 
 import { asPerson } from "../_lib/kernel";
 
@@ -21,8 +21,9 @@ export const GET = asPerson(async (_request, _context: unknown, kernel): Promise
     await connection();
 
     const [apps, logos] = await Promise.all([listApps(kernel), appLogos(kernel)]);
+    const granted = await grantedPermissionsOf(apps, kernel);
 
-    return Response.json(await Promise.all(apps.map(async (app) => ({ ...app, granted: await grantedPermissions(app, kernel), ...(logos[app.id] === undefined ? {} : { logo: logos[app.id] }) }))));
+    return Response.json(apps.map((app) => ({ ...app, granted: granted[app.id] ?? [], ...(logos[app.id] === undefined ? {} : { logo: logos[app.id] }) })));
 });
 
 export const POST = asPerson(async (request, _context: unknown, kernel): Promise<Response> =>

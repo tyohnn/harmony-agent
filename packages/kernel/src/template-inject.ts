@@ -1,6 +1,6 @@
 import { canWrite, planInjection, type InjectionPlan, type InstalledApp, type Introduction, type MissingApp, type Placeholder, type Project, type Roster, type SpaceScope, type Team, type TeamTemplate, type TemplateIssue, type TemplateValues } from "@os-playground/agents";
 
-import { grantedPermissions } from "./app-consent";
+import { grantedPermissionsOf } from "./app-consent";
 import { listApps } from "./apps";
 import { kernelFor, personOf, type KernelConfig } from "./config";
 import { writeDriveFile } from "./drive";
@@ -58,7 +58,12 @@ export type Injection =
 
 /** 넣는 조직에 설치한 앱과 그 앱이 지금 가진 권한(9단계의 동의). 매니페스트가 청하기만 한 권한은 빠진 권한으로 알린다 */
 const installedIn = async (target: KernelConfig): Promise<ReadonlyArray<InstalledApp>> =>
-    Promise.all((await listApps(target)).map(async (app) => ({ appId: app.id, permissions: await grantedPermissions(app, target) })));
+{
+    const apps = await listApps(target);
+    const granted = await grantedPermissionsOf(apps, target);
+
+    return apps.map((app) => ({ appId: app.id, permissions: granted[app.id] ?? [] }));
+};
 
 /** 팀 공간이나 프로젝트 공간에 틀 파일 하나를 처음 판으로 쓴다. 쓰지 못하면 던진다 */
 const writeSkeleton = async (scope: SpaceScope, file: { readonly path: string; readonly content: string }, by: string, config: KernelConfig, now: Date): Promise<string> =>
