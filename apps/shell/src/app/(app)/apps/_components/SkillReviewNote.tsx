@@ -12,9 +12,9 @@ import type { SkillReviewRow, SkillVersionRow } from "@/lib/attachApi";
  * ⚠ 걸리거나 다 읽지 못한 판은 까닭을 펼쳐 보인다. 제안이면 사람이 정해야 서고, 사람이 올린 판이면 이미 섰지만 경고로 보인다.
  * ⚠ 점검하지 않은 판(녹취 재생 · 열쇠 없음 · 아직 차례가 오지 않음)에는 아무것도 달지 않는다.
  */
-const BADGE: Record<SkillReviewRow["status"], string> = { passed: "점검 통과", flagged: "점검에서 걸림", unreadable: "다 읽지 못함" };
+const BADGE: Record<SkillReviewRow["status"], string> = { passed: "점검 통과", flagged: "점검 걸림", unreadable: "다 읽지 못함" };
 
-const SEVERITY: Record<SkillReviewRow["findings"][number]["severity"], string> = { high: "높음", medium: "중간", low: "낮음" };
+const SEVERITY: Record<SkillReviewRow["findings"][number]["severity"], string> = { high: "위험 높음", medium: "확인 필요", low: "참고" };
 
 export function SkillReviewBadge({ review }: { readonly review: SkillReviewRow | undefined })
 {
@@ -42,11 +42,11 @@ export function SkillReviewNote({ version }: { readonly version: SkillVersionRow
         : version.status === "proposed"
             ? "내용을 확인하고 승인하거나 거절해 주세요."
             : version.status === "approved"
-                ? "이미 지금 판이거나 지난 판이에요. 문제가 있으면 고친 판을 올려 주세요."
+                ? "문제가 있으면 고친 판을 올려 주세요."
                 : null;
 
     return (
-        <Alert variant={review.status === "passed" ? "default" : "destructive"} aria-label={`v${version.version} 점검 결과`}>
+        <Alert variant={review.status === "passed" ? "default" : "destructive"} role="note" aria-label={`${version.version}판 점검 결과`}>
             {review.status === "passed" ? <ShieldCheck aria-hidden /> : <TriangleAlert aria-hidden />}
             <AlertTitle>{review.summary}</AlertTitle>
             <AlertDescription>

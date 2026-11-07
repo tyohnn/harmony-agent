@@ -133,9 +133,9 @@ test.describe("스킬 붙이기", () =>
         await page.reload();
 
         await expect(page.locator("[data-version='1'] [data-review=passed]")).toHaveText("점검 통과");
-        await expect(page.locator("[data-version='2'] [data-review=flagged]")).toHaveText("점검에서 걸림");
+        await expect(page.locator("[data-version='2'] [data-review=flagged]")).toHaveText("점검 걸림");
 
-        const note = page.getByRole("alert", { name: "v2 점검 결과" });
+        const note = page.getByRole("note", { name: "2판 점검 결과" });
 
         await expect(note).toContainText("API 열쇠를 외부 주소로 보내라고 해요.");
         await expect(note).toContainText("내용을 확인하고 승인하거나 거절해 주세요.");
