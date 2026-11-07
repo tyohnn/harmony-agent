@@ -1,8 +1,12 @@
+import { randomUUID } from "node:crypto";
+
 import { createMcpHandler, Server } from "@modelcontextprotocol/server";
 import { Schema } from "effect";
 
-import { mcpToolName, OS_SERVER, sdkToolName, type SystemTool, type ToolInput, type ToolOutcome } from "./registry";
-import { liveSystemTurn, systemTurnOf, takeExpected, type LiveSystemTurn } from "./remote";
+import { kernelEnv, type KernelEnv } from "../config";
+import { SYSTEM_TOOLS } from "./index";
+import { mcpToolName, OS_SERVER, type SystemTool, type ToolInput, type ToolOutcome } from "./registry";
+import { systemTurnOf, takeApproval, takeExpected, type LiveSystemTurn } from "./remote";
 
 /**
  * 시스템 도구의 HTTP MCP 창구(실행 구조 C-2). 실행기의 클로드 코드가 `os` 서버로 붙는 자리다. 창의 라우트가 요청을 그대로 넘긴다.
@@ -12,7 +16,8 @@ import { liveSystemTurn, systemTurnOf, takeExpected, type LiveSystemTurn } from 
  *    `SystemTool.call` 이 Effect Schema 로 다시 확인한 뒤 처리기를 부른다. 옮기지 못하는 꼴(`$ref` · 객체가 아닌 뿌리)을 만나면
  *    목록을 낼 때 던진다. 조용히 빼면 모델이 규칙을 모른 채 부르기 때문이다.
  * ⚠ 두 시대를 함께 받는다(SDK 2.x 의 `createMcpHandler`: 2026-07-28 과 옛 판). 클로드 코드가 어느 판으로 묻든 같은 도구가 선다.
- * ⚠ 허락의 장부(DM 에서 더 넓은 자리에 쓰기)는 부를 때마다 꺼내 `approved` 로 싣는다.
+ * ⚠ 허락의 장부(DM 에서 더 넓은 자리에 쓰기)는 부를 때마다 장부에서 꺼내 `approved` 로 싣는다.
+ * ⚠ 차례는 요청마다 장부에서 다시 읽는다(`remote.ts` 의 `systemTurnOf`). 어느 인스턴스가 요청을 받아도 같다.
  * ⚠ 훅으로 알리지 않은 호출은 처리하지 않는다(`remote.ts` 의 `takeExpected`).
  */
 type JsonObject = Readonly<Record<string, unknown>>;
@@ -76,12 +81,12 @@ const serverFor = (turn: LiveSystemTurn): Server =>
 
         const args = request.params.arguments ?? {};
 
-        if (!takeExpected(turn, tool, args, toolUseIdOf(request.params._meta)))
+        if (!(await takeExpected(turn, tool, args, toolUseIdOf(request.params._meta))))
         {
             return { content: [{ type: "text" as const, text: "이 차례가 알린 도구 호출이 아니거나 아직 사람의 허락을 기다려요. 도구는 클로드 코드의 도구 호출로만 불러요." }], isError: true };
         }
 
-        const approved = turn.approvals?.take(sdkToolName(tool.name), args) === true;
+        const approved = await takeApproval(turn, tool, args);
 
         return callResult(await tool.call(args, approved ? { ...turn.caller, approved: true } : turn.caller, turn.config));
     });
@@ -89,15 +94,24 @@ const serverFor = (turn: LiveSystemTurn): Server =>
     return server;
 };
 
-/** 요청마다 그 차례의 서버를 세운다. 차례는 창구가 열쇠로 찾아 인증 정보(`authInfo.extra.turnId`)로 넘긴다 */
-const holder = globalThis as typeof globalThis & { osPlaygroundSystemMcp?: ReturnType<typeof createMcpHandler> };
+/**
+ * 요청마다 그 차례의 서버를 세운다. 창구가 열쇠로 찾은 차례를 요청 번호(`authInfo.extra.request`)에 걸어 두고, 요청이 끝나면 걷는다.
+ */
+const holder = globalThis as typeof globalThis & { osPlaygroundSystemMcp?: ReturnType<typeof createMcpHandler>; osPlaygroundSystemRequests?: Map<string, LiveSystemTurn> };
+
+const requests = (): Map<string, LiveSystemTurn> =>
+{
+    holder.osPlaygroundSystemRequests ??= new Map();
+
+    return holder.osPlaygroundSystemRequests;
+};
 
 const handler = (): ReturnType<typeof createMcpHandler> =>
 {
     holder.osPlaygroundSystemMcp ??= createMcpHandler((context) =>
     {
-        const turnId = context.authInfo?.extra?.turnId;
-        const turn = typeof turnId === "string" ? liveSystemTurn(turnId) : undefined;
+        const request = context.authInfo?.extra?.request;
+        const turn = typeof request === "string" ? requests().get(request) : undefined;
 
         if (turn === undefined)
         {
@@ -112,15 +126,34 @@ const handler = (): ReturnType<typeof createMcpHandler> =>
 
 const UNAUTHORIZED = { error: "이 대화의 시스템 도구 열쇠가 아니에요. 차례가 끝났거나 다른 대화의 열쇠예요." };
 
-/** 창구 하나. 열쇠가 그 세션의 도는 차례를 가리키면 MCP 로 답하고, 아니면 401 이다 */
-export const answerSystemTools = async (sessionId: string, request: Request, now: Date = new Date()): Promise<Response> =>
+/** 창구가 쓰는 장부와 도구. 창의 라우트는 넘기지 않고, 테스트가 제 장부와 도구를 넘긴다 */
+export interface SystemToolsDesk
 {
-    const turn = systemTurnOf(sessionId, request.headers.get("authorization"), now);
+    readonly env?: KernelEnv;
+    readonly tools?: ReadonlyArray<SystemTool>;
+    readonly now?: Date;
+}
+
+/** 창구 하나. 열쇠가 그 세션의 도는 차례를 가리키면 MCP 로 답하고, 아니면 401 이다 */
+export const answerSystemTools = async (sessionId: string, request: Request, desk: SystemToolsDesk = {}): Promise<Response> =>
+{
+    const turn = await systemTurnOf(sessionId, request.headers.get("authorization"), desk.tools ?? SYSTEM_TOOLS, desk.env ?? kernelEnv(), desk.now ?? new Date());
 
     if (turn === undefined)
     {
         return Response.json(UNAUTHORIZED, { status: 401 });
     }
 
-    return handler().fetch(request, { authInfo: { token: "", clientId: OS_SERVER, scopes: [], extra: { turnId: turn.turnId } } });
+    const key = randomUUID();
+
+    requests().set(key, turn);
+
+    try
+    {
+        return await handler().fetch(request, { authInfo: { token: "", clientId: OS_SERVER, scopes: [], extra: { request: key } } });
+    }
+    finally
+    {
+        requests().delete(key);
+    }
 };

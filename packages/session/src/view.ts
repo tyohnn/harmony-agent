@@ -434,6 +434,9 @@ export const reduce = (view: SessionView, event: SessionEvent): SessionView =>
 
             return { ...view, status: "finished", background: [], turns: [...withdrawn, { kind: "notice", id: `notice:${view.turns.length}`, text: "멈췄어요" }] };
         }
+        // ⚠ 끊긴 차례는 끝나지 않았다. 사람의 답을 기다리느라 멈췄으면 기다리는 중이고, 아니면 다음 조각이 이어 간다
+        case "turn.sliced":
+            return { ...view, status: event.reason === "approval" ? "waiting" : "running" };
         case "session.finished":
             // ⚠ 백그라운드 작업은 비우지 않는다. SDK 는 작업이 남으면 답을 끝낸 뒤에도 흐름을 열어 두고, 작업이 끝나면 빈 목록을
             //    보낸 뒤 다시 깨어 답한다(2026-11-05 녹취). 그 다음 `session.finished` 의 비용은 같은 흐름의 누계다

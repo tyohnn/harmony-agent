@@ -12,6 +12,7 @@ import { memoryAttachments } from "./memory-attachments";
 import { memoryDriveDownloads } from "./memory-drive-downloads";
 import { memoryLinkPreferences } from "./memory-link-preferences";
 import { memoryCaptures } from "./memory-captures";
+import { memorySystemTurns } from "./memory-system-turns";
 import { memoryTranscripts } from "./memory-transcripts";
 import { memoryMarketplace } from "./memory-marketplace";
 import { memoryAppSubscriptions } from "./memory-app-subscriptions";
@@ -167,7 +168,7 @@ export const memoryStore = (state: LedgerState = emptyLedger(), hooks: LedgerHoo
             state.sessions[sessionId] = { ...found, updatedAt: now };
             save();
         },
-        readEvents: async (sessionId) => (state.sessions[sessionId] === undefined ? [] : [...hooks.readEvents(sessionId)]),
+        readEvents: async (sessionId, from = 0) => (state.sessions[sessionId] === undefined ? [] : hooks.readEvents(sessionId).slice(from)),
 
         ...memoryProjects(state, save),
         ...memoryTeams(state, save),
@@ -187,6 +188,7 @@ export const memoryStore = (state: LedgerState = emptyLedger(), hooks: LedgerHoo
         ...memoryDriveDownloads(state, save),
         ...memoryCaptures(state, save),
         ...memoryTranscripts(state, hooks),
+        ...memorySystemTurns(state, hooks.turnShelf),
         ...memoryMarketplace(state, save),
         ...memoryEnvironments(state, save),
         ...memoryIdentity(state, save),

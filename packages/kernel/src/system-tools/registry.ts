@@ -29,7 +29,7 @@ export interface ToolCaller
     readonly instanceId: string;
     /**
      * DM 을 연 사람이 이 호출 하나를 승인 카드로 허락했다(12b 의 쓰기 쪽, 2026-11-06). 처리기는 이것이 있을 때만 지금 대화보다 넓은 자리에
-     * 쓰고, 그때도 그 자리가 여전히 「묻는 자리」(`*WriteVerdict` 의 `ask`)인지 다시 잰다. SDK 어댑터가 허락의 장부(`ApprovedCalls`)에서
+     * 쓰고, 그때도 그 자리가 여전히 「묻는 자리」(`*WriteVerdict` 의 `ask`)인지 다시 잰다. `os` 창구가 장부의 허락(`remote.ts` 의 `takeApproval`)에서
      * 꺼내 싣고, 모델이 넘긴 값으로는 서지 않는다.
      */
     readonly approved?: true;
@@ -43,12 +43,6 @@ export interface WideningAsk
 {
     readonly widening: Widening;
     readonly refusal: string;
-}
-
-/** 사람이 허락한 호출의 장부. 차례마다 하나이고, 허락 하나는 같은 도구 · 같은 입력의 호출 하나에만 쓰인다(`widening.ts`) */
-export interface ApprovedCalls
-{
-    readonly take: (toolName: string, input: unknown) => boolean;
 }
 
 /**
