@@ -18,6 +18,7 @@ import { AppConnection } from "@/components/apps/AppConnection";
 import { AppConsent, toggled } from "@/components/apps/AppConsent";
 import { AppPermissionsDialog } from "@/components/apps/AppPermissionsDialog";
 import { LogoTile } from "@/components/apps/LogoTile";
+import { PendingCardRows } from "@/components/screen/Pending";
 import { ScreenFrame } from "@/components/screen/ScreenFrame";
 import { removeApp } from "@/lib/appsApi";
 import { paths } from "@/lib/paths";
@@ -158,61 +159,59 @@ export function AppsScreen()
     const install = <Button onClick={() => setInstalling(true)}><Plus data-icon="inline-start" aria-hidden />앱 설치</Button>;
 
     return (
-        <ScreenFrame title="설치한 앱" {...(apps === null || apps?.length === 0 ? {} : { actions: install })}>
-            {apps === null
-                ? null
-                : apps === undefined
-                    ? <ErrorText>앱 목록을 읽지 못했어요. 새로고침해 주세요.</ErrorText>
-                    : apps.length === 0
-                        ? <EmptyState media={<Blocks className="size-6" aria-hidden />} title="아직 설치한 앱이 없어요" action={install} />
-                        : (
-                            <ul aria-label="설치한 앱" className="flex flex-col gap-2">
-                                {apps.map((app) => (
-                                    <li key={app.id} data-app={app.id}>
-                                        <Card className="flex-row items-center gap-3 px-4 py-3">
-                                            <LogoTile name={app.name} src={logoSrc(app.logo)} />
-                                            <span className="flex min-w-0 flex-col">
-                                                <span className="font-medium">{app.name}</span>
-                                                <span className="truncate text-[length:var(--ui-text-sm)] text-muted-foreground">{app.description ?? app.server.url}</span>
-                                            </span>
-                                            <span className="ml-auto flex shrink-0 items-center gap-1">
-                                                <AppConnection appId={app.id} appName={app.name} label="조직 전체" />
-                                                {app.granted.map((permission) => <Badge key={permission} variant="outline">{PERMISSION_COPY[permission].title}</Badge>)}
-                                                <Button variant="ghost" size="sm" onClick={() => setManaging(app.id)}>권한</Button>
-                                                <Button variant="ghost" size="sm" onClick={() => setRemoving(app)}>삭제</Button>
-                                            </span>
-                                        </Card>
-                                    </li>
-                                ))}
-                            </ul>
-                        )}
-            <InstallDialog open={installing} onOpenChange={setInstalling} onInstalled={load} />
-            {managing === null ? null : <AppPermissionsDialog appId={managing} open onOpenChange={(open) => setManaging(open ? managing : null)} onSaved={load} />}
-            <AlertDialog open={removing !== null} onOpenChange={(open) => { if (!open) setRemoving(null); }}>
-                <AlertDialogContent>
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>{`「${removing?.name ?? ""}」 앱을 삭제할까요?`}</AlertDialogTitle>
-                        <AlertDialogDescription>이 조직의 에이전트가 더는 이 앱을 쓰지 못해요.</AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                        <AlertDialogCancel>닫기</AlertDialogCancel>
-                        <AlertDialogAction
-                            variant="destructive"
-                            onClick={() =>
+        <ScreenFrame title="설치한 앱" {...(apps?.length === 0 ? {} : { actions: install })}>
+            {apps === undefined
+                ? <ErrorText>앱 목록을 읽지 못했어요. 새로고침해 주세요.</ErrorText>
+                : apps?.length === 0
+                    ? <EmptyState media={<Blocks className="size-6" aria-hidden />} title="아직 설치한 앱이 없어요" action={install} />
+                    : (
+                        <ul aria-label="설치한 앱" aria-busy={apps === null || undefined} data-reveal={apps === null ? undefined : ""} className="flex flex-col gap-2">
+                            {apps === null ? <PendingCardRows tile /> : apps.map((app) => (
+                                <li key={app.id} data-app={app.id}>
+                                    <Card className="flex-row items-center gap-3 px-4 py-3">
+                                        <LogoTile name={app.name} src={logoSrc(app.logo)} />
+                                        <span className="flex min-w-0 flex-col">
+                                            <span className="font-medium">{app.name}</span>
+                                            <span className="truncate text-[length:var(--ui-text-sm)] text-muted-foreground">{app.description ?? app.server.url}</span>
+                                        </span>
+                                        <span className="ml-auto flex shrink-0 items-center gap-1">
+                                            <AppConnection appId={app.id} appName={app.name} label="조직 전체" />
+                                            {app.granted.map((permission) => <Badge key={permission} variant="outline">{PERMISSION_COPY[permission].title}</Badge>)}
+                                            <Button variant="ghost" size="sm" onClick={() => setManaging(app.id)}>권한</Button>
+                                            <Button variant="ghost" size="sm" onClick={() => setRemoving(app)}>삭제</Button>
+                                        </span>
+                                    </Card>
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+        <InstallDialog open={installing} onOpenChange={setInstalling} onInstalled={load} />
+        {managing === null ? null : <AppPermissionsDialog appId={managing} open onOpenChange={(open) => setManaging(open ? managing : null)} onSaved={load} />}
+        <AlertDialog open={removing !== null} onOpenChange={(open) => { if (!open) setRemoving(null); }}>
+            <AlertDialogContent>
+                <AlertDialogHeader>
+                    <AlertDialogTitle>{`「${removing?.name ?? ""}」 앱을 삭제할까요?`}</AlertDialogTitle>
+                    <AlertDialogDescription>이 조직의 에이전트가 더는 이 앱을 쓰지 못해요.</AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                    <AlertDialogCancel>닫기</AlertDialogCancel>
+                    <AlertDialogAction
+                        variant="destructive"
+                        onClick={() =>
+                        {
+                            const target = removing;
+                            setRemoving(null);
+                            if (target !== null)
                             {
-                                const target = removing;
-                                setRemoving(null);
-                                if (target !== null)
-                                {
-                                    void removeApp(target.id).then(load);
-                                }
-                            }}
-                        >
-                            삭제
-                        </AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
-        </ScreenFrame>
-    );
+                                void removeApp(target.id).then(load);
+                            }
+                        }}
+                    >
+                        삭제
+                    </AlertDialogAction>
+                </AlertDialogFooter>
+            </AlertDialogContent>
+        </AlertDialog>
+    </ScreenFrame>
+);
 }

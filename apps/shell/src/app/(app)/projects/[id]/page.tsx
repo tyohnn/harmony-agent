@@ -1,8 +1,8 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 
-import { ConversationSkeleton } from "@os-playground/blocks/conversation";
-
+import { PageTransition } from "@/components/screen/PageTransition";
+import { ChannelScreenPending } from "@/components/channel/ChannelScreen";
 import { ProjectScreen } from "../_components/ProjectScreen";
 
 export const metadata: Metadata = { title: "프로젝트" };
@@ -15,8 +15,10 @@ export const metadata: Metadata = { title: "프로젝트" };
 export default function ProjectPage({ params }: { readonly params: Promise<{ id: string }> })
 {
     return (
-        <Suspense fallback={<ConversationSkeleton />}>
-            <ProjectScreen params={params} />
-        </Suspense>
+        <PageTransition>
+            <Suspense fallback={<ChannelScreenPending />}>
+                <ProjectScreen params={params} />
+            </Suspense>
+        </PageTransition>
     );
 }

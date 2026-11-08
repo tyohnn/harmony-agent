@@ -17,3 +17,9 @@ export function LogoTile({ name, src }: { readonly name: string; readonly src?: 
             </span>
         );
 }
+
+/** 앱이 오기 전의 같은 크기 타일 */
+export function LogoTilePending()
+{
+    return <span aria-hidden data-slot="skeleton" className="cn-skeleton flex size-9 shrink-0 animate-pulse rounded-lg" />;
+}

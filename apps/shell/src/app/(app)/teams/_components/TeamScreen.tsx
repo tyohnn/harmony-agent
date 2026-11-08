@@ -3,6 +3,7 @@
 import { use, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 
+import { PendingText } from "@os-playground/blocks/pending";
 import { EmptyState } from "@os-playground/blocks/empty-state";
 import { Button } from "@os-playground/ui/components/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@os-playground/ui/components/dialog";
@@ -68,7 +69,7 @@ export function TeamScreen({ params }: { readonly params: Promise<{ id: string }
                 kind="team"
                 id={id}
                 onJoined={load}
-                members={<Button variant="ghost" size="sm" aria-label={`팀원 ${count}명`} disabled={detail === null} onClick={() => setMembers(true)}><Users data-icon="inline-start" aria-hidden />{count}</Button>}
+                members={<Button variant="ghost" size="sm" aria-label={`팀원 ${count}명`} disabled={detail === null} onClick={() => setMembers(true)}><Users data-icon="inline-start" aria-hidden />{detail === null ? <PendingText length={1} /> : count}</Button>}
                 menu={
                     <DropdownMenu>
                         <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label="채널 메뉴" />}><MoreVertical aria-hidden /></DropdownMenuTrigger>

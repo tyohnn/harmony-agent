@@ -11,7 +11,7 @@ import { ChevronDown, ChevronRight, Hash, Lock, Pencil, Plus, Search } from "@os
 import { layerOf, type ChannelRef, type SidebarSections } from "@/lib/nav";
 import { navigation, paths } from "@/lib/paths";
 
-import { NavSection } from "./NavSection";
+import { NavPendingRows, NavSection } from "./NavSection";
 
 /**
  * 맨 위 겹. 조직의 사이드바다(`docs/decisions/2026-11-05-사이드바는-조직-먼저-루트-메뉴와-팀-채널-DM-으로-짠다.md`).
@@ -23,8 +23,12 @@ import { NavSection } from "./NavSection";
  * ⚠ 채널은 공개면 #, 비공개면 🔒 다(12b). 비공개 팀은 이름 뒤에 🔒 를 단다. 목록에는 들어온 사람이 볼 수 있는 팀과 채널만 선다.
  * ⚠ 배포와의 DM 은 그 배포와 채널 밖에서 나눈 마지막 세션으로 가고, 세션이 없으면 그 배포로 새 세션을 연다. 「나」는 배포 없는 새 세션이다.
  * ⚠ 「최근 세션」은 접혀 선다. 지금 보는 세션이 그 안에 있으면 펴서 선다.
+ * ⚠ 목록이 오기 전(`sections` 가 없을 때)에는 묶음의 이름과 「나」는 그대로 서고, 묶음마다 막대 줄이 선다(`NavPendingRows`).
  */
 const BADGES = 2;
+
+/** 루트 메뉴로 들어가는 링크가 싣는 갈래. 사이드바의 새 겹이 오른쪽에서 들어온다(`SideNav`) */
+const LAYER_IN = ["layer-in"];
 
 /** 사이드바 줄 앞의 둥근 네모 얼굴. 팀과 배포는 이름의 첫 글자다 */
 function Initial({ name }: { readonly name: string })
@@ -41,13 +45,14 @@ export function HomeLayer({ pathname, current, activeSession, sections, onSearch
     readonly pathname: string;
     readonly current: ChannelRef | undefined;
     readonly activeSession: string | undefined;
-    readonly sections: SidebarSections;
-    readonly onSearch: () => void;
-    readonly onCreateTeam: () => void;
+    readonly sections: SidebarSections | undefined;
+    /** 비우면 단추가 막힌다(목록이 오기 전) */
+    readonly onSearch?: () => void;
+    readonly onCreateTeam?: () => void;
 })
 {
-    const activeDirect = sections.directs.find((direct) => direct.lastSessionId !== undefined && direct.lastSessionId === activeSession)?.id;
-    const recentActive = sections.recent.some((session) => session.id === activeSession);
+    const activeDirect = sections?.directs.find((direct) => direct.lastSessionId !== undefined && direct.lastSessionId === activeSession)?.id;
+    const recentActive = sections?.recent.some((session) => session.id === activeSession) ?? false;
     const [recentOpen, setRecentOpen] = useState(false);
     const layer = layerOf(pathname);
 
@@ -61,7 +66,7 @@ export function HomeLayer({ pathname, current, activeSession, sections, onSearch
                     </SidebarMenuButton>
                 </SidebarMenuItem>
                 <SidebarMenuItem>
-                    <SidebarMenuButton onClick={onSearch} className="text-muted-foreground">
+                    <SidebarMenuButton onClick={onSearch} disabled={onSearch === undefined} className="text-muted-foreground">
                         <Search aria-hidden />
                         <span>대화 찾기…</span>
                         <kbd className="ml-auto text-[length:var(--ui-text-xs)]">⌘K</kbd>
@@ -72,7 +77,7 @@ export function HomeLayer({ pathname, current, activeSession, sections, onSearch
             <SidebarMenu aria-label="루트 메뉴" className="mt-3">
                 {navigation.roots.map((item) => (
                     <SidebarMenuItem key={item.href}>
-                        <SidebarMenuButton render={<Link href={item.href} />} isActive={item.root === layer}>
+                        <SidebarMenuButton render={<Link href={item.href} transitionTypes={LAYER_IN} />} isActive={item.root === layer}>
                             <item.icon aria-hidden />
                             <span>{item.label}</span>
                             <ChevronRight className="ml-auto text-muted-foreground" aria-hidden />
@@ -81,41 +86,53 @@ export function HomeLayer({ pathname, current, activeSession, sections, onSearch
                 ))}
             </SidebarMenu>
 
-            <NavSection label="팀" action={<Button variant="ghost" size="icon-xs" aria-label="팀 만들기" onClick={onCreateTeam}><Plus aria-hidden /></Button>}>
-                {sections.teams.map((team) => (
-                    <SidebarMenuItem key={team.id}>
-                        <SidebarMenuButton render={<Link href={paths.team(team.id)} />} isActive={current?.kind === "team" && current.id === team.id}>
-                            <Initial name={team.name} />
-                            <span className="truncate">{team.name}</span>
-                            {team.closed ? <Lock aria-label="비공개" className="ml-auto text-muted-foreground" /> : null}
-                        </SidebarMenuButton>
-                    </SidebarMenuItem>
-                ))}
-                {sections.teams.length === 0 ? <li className="px-2 py-1 text-[length:var(--ui-text-xs)] text-muted-foreground">팀을 만들면 팀 채널이 생겨요.</li> : null}
+            <NavSection label="팀" action={<Button variant="ghost" size="icon-xs" aria-label="팀 만들기" onClick={onCreateTeam} disabled={onCreateTeam === undefined}><Plus aria-hidden /></Button>}>
+                {sections === undefined
+                    ? <NavPendingRows />
+                    : (
+                        <>
+                        {sections.teams.map((team) => (
+                            <SidebarMenuItem key={team.id}>
+                                <SidebarMenuButton render={<Link href={paths.team(team.id)} />} isActive={current?.kind === "team" && current.id === team.id}>
+                                    <Initial name={team.name} />
+                                    <span className="truncate">{team.name}</span>
+                                    {team.closed ? <Lock aria-label="비공개" className="ml-auto text-muted-foreground" /> : null}
+                                </SidebarMenuButton>
+                            </SidebarMenuItem>
+                        ))}
+                        {sections.teams.length === 0 ? <li className="px-2 py-1 text-[length:var(--ui-text-xs)] text-muted-foreground">팀을 만들면 팀 채널이 생겨요.</li> : null}
+                        </>
+                    )}
             </NavSection>
 
             <NavSection label="채널" action={<Button variant="ghost" size="icon-xs" aria-label="프로젝트 목록" nativeButton={false} render={<Link href={paths.projects()} />}><Plus aria-hidden /></Button>}>
-                {sections.channels.map((channel) =>
-                {
-                    const Mark = channel.closed ? Lock : Hash;
-                    const shown = channel.teams.slice(0, BADGES);
+                {sections === undefined
+                    ? <NavPendingRows />
+                    : (
+                        <>
+                        {sections.channels.map((channel) =>
+                        {
+                            const Mark = channel.closed ? Lock : Hash;
+                            const shown = channel.teams.slice(0, BADGES);
 
-                    return (
-                        <SidebarMenuItem key={channel.id}>
-                            <SidebarMenuButton render={<Link href={paths.project(channel.id)} />} isActive={current?.kind === "project" && current.id === channel.id}>
-                                <Mark aria-hidden />
-                                <span className="min-w-0 truncate">{channel.name}</span>
-                                <span className="ml-auto flex shrink-0 gap-1" aria-label={channel.teams.length === 0 ? undefined : `참여한 팀 ${channel.teams.map((team) => team.name).join(", ")}`}>
-                                    {shown.map((team) => (
-                                        <span key={team.id} aria-hidden className="max-w-16 truncate rounded-sm border border-sidebar-border px-1 text-[length:var(--ui-text-xs)] leading-4 text-muted-foreground">{team.name}</span>
-                                    ))}
-                                    {channel.teams.length > BADGES ? <span aria-hidden className="text-[length:var(--ui-text-xs)] leading-4 text-muted-foreground">+{channel.teams.length - BADGES}</span> : null}
-                                </span>
-                            </SidebarMenuButton>
-                        </SidebarMenuItem>
-                    );
-                })}
-                {sections.channels.length === 0 ? <li className="px-2 py-1 text-[length:var(--ui-text-xs)] text-muted-foreground">팀 채널에서 프로젝트를 열면 여기에 생겨요.</li> : null}
+                            return (
+                                <SidebarMenuItem key={channel.id}>
+                                    <SidebarMenuButton render={<Link href={paths.project(channel.id)} />} isActive={current?.kind === "project" && current.id === channel.id}>
+                                        <Mark aria-hidden />
+                                        <span className="min-w-0 truncate">{channel.name}</span>
+                                        <span className="ml-auto flex shrink-0 gap-1" aria-label={channel.teams.length === 0 ? undefined : `참여한 팀 ${channel.teams.map((team) => team.name).join(", ")}`}>
+                                            {shown.map((team) => (
+                                                <span key={team.id} aria-hidden className="max-w-16 truncate rounded-sm border border-sidebar-border px-1 text-[length:var(--ui-text-xs)] leading-4 text-muted-foreground">{team.name}</span>
+                                            ))}
+                                            {channel.teams.length > BADGES ? <span aria-hidden className="text-[length:var(--ui-text-xs)] leading-4 text-muted-foreground">+{channel.teams.length - BADGES}</span> : null}
+                                        </span>
+                                    </SidebarMenuButton>
+                                </SidebarMenuItem>
+                            );
+                        })}
+                        {sections.channels.length === 0 ? <li className="px-2 py-1 text-[length:var(--ui-text-xs)] text-muted-foreground">팀 채널에서 프로젝트를 열면 여기에 생겨요.</li> : null}
+                        </>
+                    )}
             </NavSection>
 
             <NavSection label="다이렉트 메시지">
@@ -125,39 +142,45 @@ export function HomeLayer({ pathname, current, activeSession, sections, onSearch
                         <span className="truncate">나</span>
                     </SidebarMenuButton>
                 </SidebarMenuItem>
-                {sections.directs.map((direct) => (
-                    <SidebarMenuItem key={direct.id}>
-                        <SidebarMenuButton
-                            render={<Link href={direct.lastSessionId === undefined ? paths.sessionsAs(direct.id) : paths.session(direct.lastSessionId)} />}
-                            isActive={direct.id === activeDirect}
-                        >
-                            <Initial name={direct.name} />
-                            <span className="truncate">{direct.name}</span>
-                            {direct.waiting ? <Waiting /> : null}
-                        </SidebarMenuButton>
-                    </SidebarMenuItem>
-                ))}
-                {sections.recent.length === 0
-                    ? null
+                {sections === undefined
+                    ? <NavPendingRows />
                     : (
-                        <Collapsible open={recentOpen || recentActive} onOpenChange={setRecentOpen} render={<SidebarMenuItem />}>
-                            <CollapsibleTrigger render={<SidebarMenuButton className="text-muted-foreground" />}>
-                                <ChevronDown aria-hidden className={recentOpen || recentActive ? "" : "-rotate-90"} />
-                                <span>최근 세션</span>
-                                <span className="ml-auto text-[length:var(--ui-text-xs)]">{sections.recent.length}</span>
-                            </CollapsibleTrigger>
-                            <CollapsibleContent>
-                                <SidebarMenuSub aria-label="최근 세션">
-                                    {sections.recent.map((session) => (
-                                        <SidebarMenuSubItem key={session.id}>
-                                            <SidebarMenuSubButton render={<Link href={paths.session(session.id)} />} isActive={session.id === activeSession}>
-                                                <span className="truncate">{session.title}</span>
-                                            </SidebarMenuSubButton>
-                                        </SidebarMenuSubItem>
-                                    ))}
-                                </SidebarMenuSub>
-                            </CollapsibleContent>
-                        </Collapsible>
+                        <>
+                        {sections.directs.map((direct) => (
+                            <SidebarMenuItem key={direct.id}>
+                                <SidebarMenuButton
+                                    render={<Link href={direct.lastSessionId === undefined ? paths.sessionsAs(direct.id) : paths.session(direct.lastSessionId)} />}
+                                    isActive={direct.id === activeDirect}
+                                >
+                                    <Initial name={direct.name} />
+                                    <span className="truncate">{direct.name}</span>
+                                    {direct.waiting ? <Waiting /> : null}
+                                </SidebarMenuButton>
+                            </SidebarMenuItem>
+                        ))}
+                        {sections.recent.length === 0
+                            ? null
+                            : (
+                                <Collapsible open={recentOpen || recentActive} onOpenChange={setRecentOpen} render={<SidebarMenuItem />}>
+                                    <CollapsibleTrigger render={<SidebarMenuButton className="text-muted-foreground" />}>
+                                        <ChevronDown aria-hidden className={recentOpen || recentActive ? "" : "-rotate-90"} />
+                                        <span>최근 세션</span>
+                                        <span className="ml-auto text-[length:var(--ui-text-xs)]">{sections.recent.length}</span>
+                                    </CollapsibleTrigger>
+                                    <CollapsibleContent>
+                                        <SidebarMenuSub aria-label="최근 세션">
+                                            {sections.recent.map((session) => (
+                                                <SidebarMenuSubItem key={session.id}>
+                                                    <SidebarMenuSubButton render={<Link href={paths.session(session.id)} />} isActive={session.id === activeSession}>
+                                                        <span className="truncate">{session.title}</span>
+                                                    </SidebarMenuSubButton>
+                                                </SidebarMenuSubItem>
+                                            ))}
+                                        </SidebarMenuSub>
+                                    </CollapsibleContent>
+                                </Collapsible>
+                            )}
+                        </>
                     )}
             </NavSection>
         </div>

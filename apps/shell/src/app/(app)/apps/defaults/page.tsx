@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { PageTransition } from "@/components/screen/PageTransition";
 import { LinkDefaults } from "@/components/apps/LinkDefaults";
 import { ScreenFrame } from "@/components/screen/ScreenFrame";
 
@@ -11,8 +12,10 @@ export const metadata: Metadata = { title: "기본 앱" };
 export default function Page()
 {
     return (
-        <ScreenFrame title="기본 앱">
-            <LinkDefaults />
-        </ScreenFrame>
+        <PageTransition>
+            <ScreenFrame title="기본 앱">
+                <LinkDefaults />
+            </ScreenFrame>
+        </PageTransition>
     );
 }

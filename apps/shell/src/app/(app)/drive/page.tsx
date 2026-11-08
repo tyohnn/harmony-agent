@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 
+import { PageTransition } from "@/components/screen/PageTransition";
+
 import { DriveScreen } from "./_components/DriveScreen";
 
 export const metadata: Metadata = { title: "드라이브" };
 
 export default function Page()
 {
-    return <DriveScreen kind="org" />;
+    return <PageTransition><DriveScreen kind="org" /></PageTransition>;
 }

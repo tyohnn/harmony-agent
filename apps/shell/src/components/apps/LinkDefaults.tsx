@@ -9,6 +9,7 @@ import { Card } from "@os-playground/ui/components/card";
 import { ExternalLink } from "@os-playground/ui/icons";
 
 import { clearLinkDefault, fetchLinkDefaults, type LinkDefault } from "@/lib/linkApi";
+import { PendingCardList } from "@/components/screen/Pending";
 import { ErrorText } from "@/components/screen/ErrorText";
 
 /**
@@ -54,7 +55,7 @@ export function LinkDefaults()
 
     if (rows === null)
     {
-        return null;
+        return <PendingCardList label="기본 앱" />;
     }
 
     if (rows === undefined)
@@ -74,7 +75,7 @@ export function LinkDefaults()
     }
 
     return (
-        <div data-slot="link-defaults" className="flex flex-col gap-3">
+        <div data-slot="link-defaults" data-reveal="" className="flex flex-col gap-3">
             <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">드라이브에서 링크나 파일을 열 때 묻지 않고 바로 여는 앱이에요. 지우면 다음에 열 때 다시 물어요.</p>
             {error === null ? null : <ErrorText>{error}</ErrorText>}
             <ul aria-label="기본 앱" className="flex flex-col gap-2">

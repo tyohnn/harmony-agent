@@ -12,6 +12,7 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from "@os-playground/ui/components/alert-dialog";
+import { PendingText } from "@os-playground/blocks/pending";
 import { Badge } from "@os-playground/ui/components/badge";
 import { Button } from "@os-playground/ui/components/button";
 import { Card } from "@os-playground/ui/components/card";
@@ -191,15 +192,17 @@ export function MembersScreen()
         <ScreenFrame title="멤버">
             {page?.canManage === true ? <InviteForm onInvited={load} /> : null}
             {error === null ? null : <ErrorText size="sm">{error}</ErrorText>}
-            {page === undefined
-                ? null
-                : (
-                    <Card className="p-0">
-                        <ul aria-label="멤버" className="divide-y">
-                            {page.members.map((member) => <MemberRow key={member.userId} member={member} page={page} run={run} />)}
-                        </ul>
-                    </Card>
-                )}
+            <Card className="p-0">
+                <ul aria-label="멤버" aria-busy={page === undefined || undefined} data-reveal={page === undefined ? undefined : ""} className="divide-y">
+                    {page === undefined
+                        ? [4, 6, 3].map((length) => (
+                            <li key={length} aria-hidden className="flex items-center gap-3 px-4 py-3">
+                                <span className="min-w-0 flex-1 truncate font-medium"><PendingText length={length} /></span>
+                            </li>
+                        ))
+                        : page.members.map((member) => <MemberRow key={member.userId} member={member} page={page} run={run} />)}
+                </ul>
+            </Card>
             {page === undefined || page.invitations.length === 0
                 ? null
                 : (

@@ -15,6 +15,8 @@ import { read } from "@/lib/request";
 import { logoSrc, StoreAppView } from "@/lib/store";
 import { ErrorText } from "@/components/screen/ErrorText";
 
+import { StoreCardsPending } from "./StoreCardsPending";
+
 /**
  * 스토어의 앱 탭(7c-4). 심사를 지나 게시된 앱 묶음이다. 설치했으면 「설치됨」, 새 판이 있으면 「업데이트」가 선다.
  */
@@ -29,7 +31,7 @@ export function StoreApps()
 
     if (rows === null)
     {
-        return null;
+        return <StoreCardsPending label="앱" />;
     }
 
     if (rows === undefined)
@@ -43,7 +45,7 @@ export function StoreApps()
     }
 
     return (
-        <ul aria-label="앱" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <ul aria-label="앱" data-reveal="" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {rows.map((row) => (
                 <li key={row.listing.id} data-store-app={row.listing.slug}>
                     <Link href={paths.storeApp(row.listing.slug)} className="block h-full rounded-xl focus-visible:outline-2 focus-visible:outline-ring">

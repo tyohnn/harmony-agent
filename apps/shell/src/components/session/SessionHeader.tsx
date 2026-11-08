@@ -12,6 +12,7 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from "@os-playground/ui/components/alert-dialog";
+import { PendingText } from "@os-playground/blocks/pending";
 import { Button } from "@os-playground/ui/components/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@os-playground/ui/components/dialog";
 import {
@@ -48,6 +49,8 @@ export type PanelKey = "changes" | "files" | "background" | "plan" | "events";
 export interface SessionHeaderProps
 {
     readonly title: string;
+    /** 이름이 오기 전. 이름 자리만 막대가 되고 머리의 틀과 단추는 그대로 선다 */
+    readonly pending?: boolean;
     readonly note?: string;
     readonly open: ReadonlySet<PanelKey>;
     /** 세션 레일이 지금 보이는가 */
@@ -111,7 +114,7 @@ export function SessionHeader(props: SessionHeaderProps)
             <SidebarTrigger className="-ml-1 text-muted-foreground" aria-label="메뉴 열고 닫기" />
             <DropdownMenu open={menu} onOpenChange={setMenu}>
                 <DropdownMenuTrigger render={<Button variant="ghost" size="sm" className="min-w-0 gap-1 font-medium" aria-label="세션 메뉴" />}>
-                    <span className="truncate">{props.title}</span>
+                    <span className="truncate">{props.pending === true ? <PendingText length={8} /> : props.title}</span>
                     <ChevronDown className="shrink-0" aria-hidden />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="start" className="min-w-56" onKeyDown={shortcut}>

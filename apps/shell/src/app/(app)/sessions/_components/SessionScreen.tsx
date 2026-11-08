@@ -4,6 +4,8 @@ import { use, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { ChatSplit } from "@os-playground/blocks/chat-shell";
+import { ConversationSkeleton } from "@os-playground/blocks/conversation";
+import { Button } from "@os-playground/ui/components/button";
 import { backgroundRows, fold, isBusy, type Answers, type Decision, type TurnOptions } from "@os-playground/session";
 
 import { StageDock, StagePane } from "@/components/apps/StageParts";
@@ -17,7 +19,7 @@ import { PlanPanel } from "@/components/panels/PlanPanel";
 import { RightPanels, type PanelSpec } from "@/components/panels/RightPanels";
 import { SubagentPage, SubagentTitle } from "@/components/panels/SubagentPage";
 import { SessionHeader, type PanelKey } from "@/components/session/SessionHeader";
-import { storedOptions, storeOptions, useCapabilities } from "@/components/session/useCapabilities";
+import { DEFAULT_OPTIONS, storedOptions, storeOptions, useCapabilities } from "@/components/session/useCapabilities";
 import { Transcript } from "@/components/transcript/Transcript";
 import { instanceMemory } from "@/lib/agentsApi";
 import { sessionEnvironmentOf, type SessionEnvironment } from "@/lib/environments";
@@ -253,6 +255,7 @@ export function SessionScreen({ params }: { readonly params: Promise<{ id: strin
         <div className="flex h-full min-h-0 flex-col">
             <SessionHeader
                 title={title ?? first?.text ?? "세션"}
+                pending={title === null && events.length === 0 && !lost}
                 {...(instance === null ? {} : { note: instance.note })}
                 open={open}
                 rail={railShown}
@@ -274,27 +277,31 @@ export function SessionScreen({ params }: { readonly params: Promise<{ id: strin
                 onDelete={() => void api.deleteSession(id).then(() => router.push(paths.sessions()))}
             />
             <StagePane>
-                <Transcript
-                    view={view}
-                    {...(viewer === undefined ? {} : { viewer })}
-                    {...(busy && runningSince !== undefined ? { runningSince } : {})}
-                    {...(chip === undefined ? {} : { background: chip })}
-                    actions={{
-                        answer,
-                        answerQuestion,
-                        answering,
-                        openChanges: (path) =>
-                        {
-                            setFocus(path ?? null);
-                            show("changes");
-                        },
-                        sendNow: (queueId) => void api.sendQueuedNow(id, queueId),
-                        removeQueued: (queueId) => void api.removeQueued(id, queueId),
-                        reply: (excerpt) => setExcerpts((current) => [...current, excerpt]),
-                        sessionFile: (path) => paths.fileRawApi(id, path),
-                        openBackground: () => show("background"),
-                    }}
-                />
+                {events.length === 0 && !lost
+                    ? <TranscriptPending />
+                    : (
+                    <Transcript
+                        view={view}
+                        {...(viewer === undefined ? {} : { viewer })}
+                        {...(busy && runningSince !== undefined ? { runningSince } : {})}
+                        {...(chip === undefined ? {} : { background: chip })}
+                        actions={{
+                            answer,
+                            answerQuestion,
+                            answering,
+                            openChanges: (path) =>
+                            {
+                                setFocus(path ?? null);
+                                show("changes");
+                            },
+                            sendNow: (queueId) => void api.sendQueuedNow(id, queueId),
+                            removeQueued: (queueId) => void api.removeQueued(id, queueId),
+                            reply: (excerpt) => setExcerpts((current) => [...current, excerpt]),
+                            sessionFile: (path) => paths.fileRawApi(id, path),
+                            openBackground: () => show("background"),
+                        }}
+                    />
+                    )}
             </StagePane>
             <StageDock className="mx-auto flex w-full max-w-3xl flex-col gap-2 px-4 pb-3">
                 {problem === null ? null : <p role="alert" className="text-[length:var(--ui-text-xs)] text-destructive">{problem}</p>}
@@ -337,3 +344,69 @@ export function SessionScreen({ params }: { readonly params: Promise<{ id: strin
         </WidgetStage>
     );
 }
+
+/**
+ * 사건이 오기 전의 대화 자리. `Transcript` 와 같은 폭 · 여백에 말풍선 막대가 서서, 사건이 오면 그 자리에 말이 들어선다.
+ */
+function TranscriptPending()
+{
+    return (
+        <div className="relative flex min-h-0 flex-1 flex-col">
+            <div className="min-h-0 flex-1 overflow-hidden">
+                <div className="mx-auto w-full max-w-3xl px-4 py-6">
+                    <ConversationSkeleton />
+                </div>
+            </div>
+        </div>
+    );
+}
+
+/**
+ * 세션 화면이 서기 전(라우트의 `Suspense` 가 받는 얼굴). 머리 · 대화 · 입력칸이 실제 화면과 같은 자리에 서고 내용만 막대다.
+ *
+ * ⚠ 머리와 입력칸은 실제 조각을 그대로 세우고 `fieldset disabled` 로 막는다. 아직 어느 세션인지 모르는 동안 보낸 말은 갈 곳이 없다.
+ */
+export function SessionScreenPending()
+{
+    return (
+        <ChatSplit
+            pane={(
+                <div className="flex h-full min-h-0 flex-col">
+                    <fieldset disabled className="contents">
+                        <SessionHeader
+                            title=""
+                            pending
+                            open={NO_PANELS}
+                            rail={false}
+                            backgroundCount={0}
+                            onToggle={ignore}
+                            onToggleRail={ignore}
+                            onRename={refuse}
+                            onArchive={ignore}
+                            onDelete={ignore}
+                        />
+                    </fieldset>
+                    <TranscriptPending />
+                    <fieldset disabled className="mx-auto flex w-full max-w-3xl flex-col gap-2 px-4 pb-3">
+                        <Composer
+                            busy={false}
+                            options={DEFAULT_OPTIONS}
+                            onOptionsChange={ignore}
+                            excerpts={[]}
+                            onExcerptsChange={ignore}
+                            slashCommands={[]}
+                            connectors={[]}
+                            onSubmit={refuse}
+                        />
+                    </fieldset>
+                </div>
+            )}
+        />
+    );
+}
+
+const NO_PANELS: ReadonlySet<PanelKey> = new Set();
+
+const ignore = (): void => undefined;
+
+const refuse = async (): Promise<boolean> => false;

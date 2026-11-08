@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { Schema } from "effect";
 
+import { PendingText } from "@os-playground/blocks/pending";
 import { ChannelScope, SpaceScope } from "@os-playground/agents";
 import { EmptyState } from "@os-playground/blocks/empty-state";
 import { Button } from "@os-playground/ui/components/button";
@@ -61,7 +62,19 @@ export function InboxList()
 
     if (notices === null)
     {
-        return null;
+        return (
+            <ul aria-label="받은 알림" aria-busy className="flex flex-col divide-y rounded-lg border">
+                {[8, 12, 6].map((length) => (
+                    <li key={length} aria-hidden className="flex items-start gap-3 px-4 py-3">
+                        <span aria-hidden className="mt-2 size-2 shrink-0 rounded-full bg-transparent" />
+                        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                            <span className="font-medium"><PendingText length={length} /></span>
+                            <span className="text-[length:var(--ui-text-sm)] text-muted-foreground"><PendingText length={length * 2} /></span>
+                        </span>
+                    </li>
+                ))}
+            </ul>
+        );
     }
 
     if (notices === undefined)
@@ -72,7 +85,7 @@ export function InboxList()
     return notices.length === 0
         ? <EmptyState media={<Inbox className="size-6" aria-hidden />} title="받은 알림이 없어요" />
         : (
-            <ul aria-label="받은 알림" className="flex flex-col divide-y rounded-lg border">
+            <ul aria-label="받은 알림" data-reveal="" className="flex flex-col divide-y rounded-lg border">
                 {notices.map((notice) =>
                 {
                     const link = noticeLink(notice.source);

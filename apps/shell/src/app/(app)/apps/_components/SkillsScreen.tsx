@@ -14,6 +14,7 @@ import { Input } from "@os-playground/ui/components/input";
 import { Textarea } from "@os-playground/ui/components/textarea";
 import { Plus, Sparkles } from "@os-playground/ui/icons";
 
+import { PendingCardRows } from "@/components/screen/Pending";
 import { ScreenFrame } from "@/components/screen/ScreenFrame";
 import { createSkill, listSkills, type SkillRow, type SkillSource } from "@/lib/attachApi";
 import { paths } from "@/lib/paths";
@@ -108,31 +109,29 @@ export function SkillsScreen()
 
     return (
         <ScreenFrame title="스킬" actions={<Button onClick={() => setCreating(true)}><Plus data-icon="inline-start" aria-hidden />스킬 만들기</Button>}>
-            {skills === null
-                ? null
-                : skills === undefined
-                    ? <ErrorText>스킬을 읽지 못했어요. 새로고침해 주세요.</ErrorText>
-                    : skills.length === 0
-                        ? <EmptyState media={<Sparkles className="size-6" aria-hidden />} title="아직 만든 스킬이 없어요" description="앱에 속하지 않은 스킬을 만들어 팀 · 프로젝트 · 배포에 붙일 수 있어요." action={<Button onClick={() => setCreating(true)}>스킬 만들기</Button>} />
-                        : (
-                            <ul aria-label="스킬" className="flex flex-col gap-2">
-                                {skills.map((skill) => (
-                                    <li key={skill.id} data-skill={skill.name}>
-                                        <Card className="flex-row items-center gap-3 px-4 py-3">
-                                            <div className="flex min-w-0 flex-col">
-                                                <Link href={paths.skill(skill.id)} className="font-medium hover:underline">{skill.name}</Link>
-                                                {skill.description === undefined ? null : <span className="truncate text-[length:var(--ui-text-sm)] text-muted-foreground">{skill.description}</span>}
-                                            </div>
-                                            <div className="ml-auto flex items-center gap-2">
-                                                {skill.pending === 0 ? null : <Badge variant="secondary">{`제안 ${skill.pending}`}</Badge>}
-                                                <Badge variant="outline">{skill.current === undefined ? "승인한 버전 없음" : `v${skill.current}`}</Badge>
-                                            </div>
-                                        </Card>
-                                    </li>
-                                ))}
-                            </ul>
-                        )}
-            <CreateDialog open={creating} onOpenChange={setCreating} onCreated={(id) => router.push(paths.skill(id))} />
-        </ScreenFrame>
-    );
+            {skills === undefined
+                ? <ErrorText>스킬을 읽지 못했어요. 새로고침해 주세요.</ErrorText>
+                : skills?.length === 0
+                    ? <EmptyState media={<Sparkles className="size-6" aria-hidden />} title="아직 만든 스킬이 없어요" description="앱에 속하지 않은 스킬을 만들어 팀 · 프로젝트 · 배포에 붙일 수 있어요." action={<Button onClick={() => setCreating(true)}>스킬 만들기</Button>} />
+                    : (
+                        <ul aria-label="스킬" aria-busy={skills === null || undefined} data-reveal={skills === null ? undefined : ""} className="flex flex-col gap-2">
+                            {skills === null ? <PendingCardRows /> : skills.map((skill) => (
+                                <li key={skill.id} data-skill={skill.name}>
+                                    <Card className="flex-row items-center gap-3 px-4 py-3">
+                                        <div className="flex min-w-0 flex-col">
+                                            <Link href={paths.skill(skill.id)} className="font-medium hover:underline">{skill.name}</Link>
+                                            {skill.description === undefined ? null : <span className="truncate text-[length:var(--ui-text-sm)] text-muted-foreground">{skill.description}</span>}
+                                        </div>
+                                        <div className="ml-auto flex items-center gap-2">
+                                            {skill.pending === 0 ? null : <Badge variant="secondary">{`제안 ${skill.pending}`}</Badge>}
+                                            <Badge variant="outline">{skill.current === undefined ? "승인한 버전 없음" : `v${skill.current}`}</Badge>
+                                        </div>
+                                    </Card>
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+        <CreateDialog open={creating} onOpenChange={setCreating} onCreated={(id) => router.push(paths.skill(id))} />
+    </ScreenFrame>
+);
 }

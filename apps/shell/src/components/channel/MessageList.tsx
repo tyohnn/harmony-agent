@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 
+import { PendingText } from "@os-playground/blocks/pending";
 import { personName } from "@os-playground/session";
 import { Bot, FileText } from "@os-playground/ui/icons";
 
@@ -157,6 +158,34 @@ export function MessageList({ items, names, activeThread, onOpenThread, onOpenFi
                         );
                 }
             })}
+        </div>
+    );
+}
+
+/**
+ * 채널의 본문이 오기 전. 채널의 시작(큰 이름과 한 줄)과 메시지 몇 줄이 같은 여백 · 같은 얼굴 크기로 막대로 선다.
+ *
+ * ⚠ 메시지는 아래부터 쌓이는 것이 아니라 위에서 내려오므로, 값이 와도 시작 칸과 첫 메시지의 자리가 그대로다.
+ */
+export function ChannelFeedPending()
+{
+    return (
+        <div aria-busy>
+            <section aria-hidden className="flex flex-col gap-2 px-5 pt-8 pb-2">
+                <h2 className="flex items-center gap-2 text-[length:var(--ui-text-2xl)] font-semibold"><PendingText length={8} /></h2>
+                <p className="text-muted-foreground"><PendingText length={36} /></p>
+            </section>
+            <div aria-hidden className="flex flex-col gap-1 px-5 py-4">
+                {[22, 34, 16].map((length) => (
+                    <div key={length} className="flex gap-3 rounded-md px-1 py-1.5">
+                        <span data-slot="skeleton" className="cn-skeleton size-9 shrink-0 animate-pulse rounded-md" />
+                        <div className="flex min-w-0 flex-1 flex-col gap-1">
+                            <p><PendingText length={5} /></p>
+                            <p><PendingText length={length} /></p>
+                        </div>
+                    </div>
+                ))}
+            </div>
         </div>
     );
 }

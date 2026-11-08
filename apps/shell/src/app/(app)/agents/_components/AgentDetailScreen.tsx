@@ -10,10 +10,10 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@os-playground/ui/components/tabs";
 import { Bot, MoreHorizontal, Send } from "@os-playground/ui/icons";
 
-import { DetailFrame } from "@/components/config/DetailFrame";
+import { DetailFrame, DetailFramePending } from "@/components/config/DetailFrame";
 import { agentDetail, createAgent, saveAgent, type AgentDetail } from "@/lib/agentsApi";
 import { paths } from "@/lib/paths";
-import { ScreenPending } from "@/components/screen/ScreenFrame";
+import { PendingSection } from "@/components/screen/Pending";
 import { useNowOnce } from "@/lib/useNow";
 
 import { ConfigTab } from "./ConfigTab";
@@ -27,6 +27,28 @@ import { since } from "./labels";
  * ⚠ 「세션 시작」은 배포를 골라 그 배포의 새 세션을 연다. 배포가 없으면 배포 탭으로 보낸다(세션은 배포의 홈과 메모리에서 돈다).
  * ⚠ 관찰 가능성은 사건과 비용을 모아 보일 자리다. 지금은 빈 화면이다.
  */
+/** 에이전트가 오기 전의 상세. 같은 틀에 탭은 그대로, 제목 · 번호와 구성의 자리만 막대로 선다 */
+export function AgentDetailPending()
+{
+    return (
+        <DetailFramePending
+            crumbs={[{ label: "에이전트", href: paths.agents() }]}
+            icon={<Bot className="size-6 text-muted-foreground" aria-hidden />}
+            actions={<Button variant="outline" disabled><Send data-icon="inline-start" aria-hidden />세션 시작</Button>}
+        >
+            <Tabs value="config" className="pt-6">
+                <TabsList variant="line">
+                    <TabsTrigger value="config" disabled>구성</TabsTrigger>
+                    <TabsTrigger value="sessions" disabled>세션</TabsTrigger>
+                    <TabsTrigger value="deployments" disabled>배포</TabsTrigger>
+                    <TabsTrigger value="observability" disabled>관찰 가능성</TabsTrigger>
+                </TabsList>
+                <TabsContent value="config"><PendingSection /></TabsContent>
+            </Tabs>
+        </DetailFramePending>
+    );
+}
+
 export function AgentDetailScreen({ params }: { readonly params: Promise<{ id: string }> })
 {
     const { id } = use(params);
@@ -45,7 +67,7 @@ export function AgentDetailScreen({ params }: { readonly params: Promise<{ id: s
 
     if (detail === null)
     {
-        return <ScreenPending />;
+        return <AgentDetailPending />;
     }
 
     if (detail === undefined)

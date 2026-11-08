@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { PageTransition } from "@/components/screen/PageTransition";
 import { ConnectionList } from "@/components/apps/ConnectionList";
 import { ScreenFrame } from "@/components/screen/ScreenFrame";
 
@@ -11,8 +12,10 @@ export const metadata: Metadata = { title: "내 연결" };
 export default function Page()
 {
     return (
-        <ScreenFrame title="내 연결">
-            <ConnectionList target="me" note="내 연결은 나와 에이전트의 대화에서만 써요. 채널에서는 쓰지 않아요." />
-        </ScreenFrame>
+        <PageTransition>
+            <ScreenFrame title="내 연결">
+                <ConnectionList target="me" note="내 연결은 나와 에이전트의 대화에서만 써요. 채널에서는 쓰지 않아요." />
+            </ScreenFrame>
+        </PageTransition>
     );
 }

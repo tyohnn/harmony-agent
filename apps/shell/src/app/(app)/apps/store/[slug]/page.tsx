@@ -1,13 +1,14 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 
-import { ScreenPending } from "@/components/screen/ScreenFrame";
+import { PageTransition } from "@/components/screen/PageTransition";
 
 import { StoreAppDetail } from "../_components/StoreAppDetail";
+import { StoreDetailPending } from "../_components/StoreCardsPending";
 
 export const metadata: Metadata = { title: "앱" };
 
 export default function Page({ params }: { readonly params: Promise<{ slug: string }> })
 {
-    return <Suspense fallback={<ScreenPending />}><StoreAppDetail params={params} /></Suspense>;
+    return <PageTransition><Suspense fallback={<StoreDetailPending />}><StoreAppDetail params={params} /></Suspense></PageTransition>;
 }

@@ -5,7 +5,9 @@ import { useSearchParams } from "next/navigation";
 
 import { CHANNEL_DIR, MEMORY_FOLDER, type SpaceScope } from "@os-playground/agents";
 import { ChatSplit } from "@os-playground/blocks/chat-shell";
-import { FileText, Folder, MessageCircle, SquareCheck } from "@os-playground/ui/icons";
+import { PendingText } from "@os-playground/blocks/pending";
+import { Button } from "@os-playground/ui/components/button";
+import { FileText, Folder, MessageCircle, MoreVertical, SquareCheck, Users } from "@os-playground/ui/icons";
 
 import { DriveBrowser } from "@/components/drive/DriveBrowser";
 import { RightPanels } from "@/components/panels/RightPanels";
@@ -18,7 +20,7 @@ import { ChannelComposer } from "./ChannelComposer";
 import { ChannelFrame } from "./ChannelFrame";
 import { ChannelSessionLink } from "./ChannelSessionLink";
 import { JoinBar } from "./JoinBar";
-import { MessageList, type ChannelItem } from "./MessageList";
+import { ChannelFeedPending, MessageList, type ChannelItem } from "./MessageList";
 import { MemoryTab } from "./MemoryTab";
 import { PlanTab } from "./PlanTab";
 import { ThreadPane } from "./ThreadPane";
@@ -111,7 +113,7 @@ export function ChannelScreen({ kind, id, starred, onStar, members, menu, intro,
     const pane = (
         <ChannelFrame
             closed={feed?.visibility === "private"}
-            name={name}
+            name={feed === null ? <PendingText length={8} /> : name}
             {...(starred === undefined ? {} : { starred })}
             {...(onStar === undefined ? {} : { onStar })}
             lead={<ChannelSessionLink kind={kind} {...(feed?.channelSession === undefined ? {} : { sessionId: feed.channelSession.sessionId })} />}
@@ -127,8 +129,8 @@ export function ChannelScreen({ kind, id, starred, onStar, members, menu, intro,
                     content: (
                         <>
                             <div className="min-h-0 flex-1 overflow-y-auto">
-                                {feed === null ? null : intro(feed)}
-                                <MessageList
+                                {feed === null ? <ChannelFeedPending /> : intro(feed)}
+                                {feed === null ? null : <MessageList
                                     items={items}
                                     names={names}
                                     {...(thread === null ? {} : { activeThread: thread })}
@@ -138,7 +140,7 @@ export function ChannelScreen({ kind, id, starred, onStar, members, menu, intro,
                                         setOpenPath(path);
                                         setTab("files");
                                     }}
-                                />
+                                />}
                             </div>
                             <div className="flex flex-col gap-1 px-5 pb-4">
                                 {error === null ? null : <ErrorText size="sm">{error}</ErrorText>}
@@ -221,3 +223,50 @@ export function ChannelScreen({ kind, id, starred, onStar, members, menu, intro,
         />
     );
 }
+
+/**
+ * 주소의 번호를 기다리는 동안의 채널(팀 · 프로젝트). 같은 머리 · 탭 · 입력칸이 서고, 이름과 본문 자리만 막대로 선다.
+ *
+ * ⚠ 입력칸은 서 있되 쓸 수 없다(`fieldset disabled`). 채널을 아직 몰라 보낼 곳이 없고, 쓴 말이 채운 화면으로 넘어가지 않는다.
+ */
+const PENDING_TAB = { icon: null, content: null, disabled: true } as const;
+
+export function ChannelScreenPending()
+{
+    return (
+        <ChatSplit
+            pane={(
+                <ChannelFrame
+                    closed={false}
+                    name={<PendingText length={8} />}
+                    members={<Button variant="ghost" size="sm" disabled><Users data-icon="inline-start" aria-hidden /><PendingText length={1} /></Button>}
+                    menu={<Button variant="ghost" size="icon-sm" disabled aria-label="채널 메뉴"><MoreVertical aria-hidden /></Button>}
+                    value="messages"
+                    onValueChange={ignore}
+                    tabs={[
+                        {
+                            value: "messages",
+                            label: "메시지",
+                            icon: <MessageCircle aria-hidden />,
+                            content: (
+                                <>
+                                    <div className="min-h-0 flex-1 overflow-y-auto"><ChannelFeedPending /></div>
+                                    <fieldset disabled className="flex flex-col gap-1 px-5 pb-4">
+                                        <ChannelComposer placeholder="" names={[]} onSubmit={refuse} />
+                                    </fieldset>
+                                </>
+                            ),
+                        },
+                        { ...PENDING_TAB, value: "plan", label: "계획", icon: <SquareCheck aria-hidden /> },
+                        { ...PENDING_TAB, value: "memory", label: "메모리", icon: <FileText aria-hidden /> },
+                        { ...PENDING_TAB, value: "files", label: "파일 및 링크", icon: <Folder aria-hidden /> },
+                    ]}
+                />
+            )}
+        />
+    );
+}
+
+const ignore = (): void => undefined;
+
+const refuse = async (): Promise<boolean> => false;

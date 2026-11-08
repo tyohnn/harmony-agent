@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
+import { PendingText } from "@os-playground/blocks/pending";
 import { Button } from "@os-playground/ui/components/button";
 import { Input } from "@os-playground/ui/components/input";
 import { NativeSelect, NativeSelectOption } from "@os-playground/ui/components/native-select";
@@ -32,10 +33,13 @@ interface ProjectRow
 const isRow = (value: unknown): value is ProjectRow =>
     typeof value === "object" && value !== null && "id" in value && "name" in value && typeof value.id === "string" && typeof value.name === "string";
 
+/** 프로젝트 목록이 오기 전에 서는 줄의 글자 수 */
+const PENDING = [8, 6, 10] as const;
+
 export function ProjectList()
 {
     const router = useRouter();
-    const [projects, setProjects] = useState<ReadonlyArray<ProjectRow>>([]);
+    const [projects, setProjects] = useState<ReadonlyArray<ProjectRow> | null>(null);
     const [teams, setTeams] = useState<ReadonlyArray<TeamRow> | null>(null);
     const [teamId, setTeamId] = useState("");
     const [name, setName] = useState("");
@@ -94,11 +98,16 @@ export function ProjectList()
                     <PurposeInput value={purpose} onChange={setPurpose} />
                 </form>
                 {error === null ? null : <ErrorText size="sm">{error}</ErrorText>}
-                {projects.length === 0
+                {projects?.length === 0
                     ? <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">아직 프로젝트가 없어요. 이름을 적어 첫 프로젝트를 만들어 보세요.</p>
                     : (
-                        <ul className="flex flex-col">
-                            {projects.map((project) => (
+                        <ul className="flex flex-col" aria-busy={projects === null || undefined} data-reveal={projects === null ? undefined : ""}>
+                            {projects === null ? PENDING.map((length) => (
+                                <li key={length} aria-hidden className="flex items-center gap-2 px-2 py-2">
+                                    <Folder className="size-4 text-muted-foreground" aria-hidden />
+                                    <PendingText length={length} />
+                                </li>
+                            )) : projects.map((project) => (
                                 <li key={project.id}>
                                     <Link href={paths.project(project.id)} className="flex items-center gap-2 rounded-md px-2 py-2 hover:bg-muted/60">
                                         <Folder className="size-4 text-muted-foreground" aria-hidden />

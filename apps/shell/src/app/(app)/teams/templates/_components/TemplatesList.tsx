@@ -9,6 +9,7 @@ import { Button } from "@os-playground/ui/components/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@os-playground/ui/components/table";
 import { Layers } from "@os-playground/ui/icons";
 
+import { PendingTableRows } from "@/components/screen/Pending";
 import { ScreenFrame } from "@/components/screen/ScreenFrame";
 import { paths } from "@/lib/paths";
 import { listTemplates, type TemplateRow } from "@/lib/templatesApi";
@@ -36,46 +37,44 @@ export function TemplatesList()
 
     return (
         <ScreenFrame title="템플릿">
-            {templates === null
-                ? null
-                : templates === undefined
-                    ? <ErrorText>템플릿 목록을 읽지 못했어요. 새로고침해 주세요.</ErrorText>
-                    : templates.length === 0
-                        ? (
-                            <EmptyState
-                                media={<Layers className="size-6" aria-hidden />}
-                                title="아직 템플릿이 없어요"
-                                description="팀 설정에서 그 팀으로 템플릿을 만들 수 있어요."
-                                action={<Button nativeButton={false} render={<Link href={paths.teams()} />}>모든 팀 보기</Button>}
-                            />
-                        )
-                        : (
-                            <Table aria-label="템플릿">
-                                <TableHeader>
-                                    <TableRow>
-                                        <TableHead>이름</TableHead>
-                                        <TableHead>팀원</TableHead>
-                                        <TableHead>버전</TableHead>
-                                        <TableHead>마지막 업데이트</TableHead>
+            {templates === undefined
+                ? <ErrorText>템플릿 목록을 읽지 못했어요. 새로고침해 주세요.</ErrorText>
+                : templates?.length === 0
+                    ? (
+                        <EmptyState
+                            media={<Layers className="size-6" aria-hidden />}
+                            title="아직 템플릿이 없어요"
+                            description="팀 설정에서 그 팀으로 템플릿을 만들 수 있어요."
+                            action={<Button nativeButton={false} render={<Link href={paths.teams()} />}>모든 팀 보기</Button>}
+                        />
+                    )
+                    : (
+                        <Table aria-label="템플릿" aria-busy={templates === null || undefined}>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead>이름</TableHead>
+                                    <TableHead>팀원</TableHead>
+                                    <TableHead>버전</TableHead>
+                                    <TableHead>마지막 업데이트</TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody data-reveal={templates === null ? undefined : ""}>
+                                {templates === null ? <PendingTableRows columns={4} /> : templates.map((template) => (
+                                    <TableRow key={template.id} className="cursor-pointer" onClick={() => router.push(paths.template(template.id))}>
+                                        <TableCell>
+                                            <span className="flex flex-col">
+                                                <Link href={paths.template(template.id)} className="font-medium hover:underline">{template.name}</Link>
+                                                {template.description === undefined ? null : <span className="line-clamp-1 text-[length:var(--ui-text-sm)] text-muted-foreground">{template.description}</span>}
+                                            </span>
+                                        </TableCell>
+                                        <TableCell>{template.members}명</TableCell>
+                                        <TableCell>v{template.version}</TableCell>
+                                        <TableCell className="text-muted-foreground">{since(template.updatedAt, now)}</TableCell>
                                     </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                    {templates.map((template) => (
-                                        <TableRow key={template.id} className="cursor-pointer" onClick={() => router.push(paths.template(template.id))}>
-                                            <TableCell>
-                                                <span className="flex flex-col">
-                                                    <Link href={paths.template(template.id)} className="font-medium hover:underline">{template.name}</Link>
-                                                    {template.description === undefined ? null : <span className="line-clamp-1 text-[length:var(--ui-text-sm)] text-muted-foreground">{template.description}</span>}
-                                                </span>
-                                            </TableCell>
-                                            <TableCell>{template.members}명</TableCell>
-                                            <TableCell>v{template.version}</TableCell>
-                                            <TableCell className="text-muted-foreground">{since(template.updatedAt, now)}</TableCell>
-                                        </TableRow>
-                                    ))}
-                                </TableBody>
-                            </Table>
-                        )}
-        </ScreenFrame>
-    );
+                                ))}
+                            </TableBody>
+                        </Table>
+                    )}
+    </ScreenFrame>
+);
 }

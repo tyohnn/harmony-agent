@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 
+import { PendingText } from "@os-playground/blocks/pending";
 import { EmptyState } from "@os-playground/blocks/empty-state";
 import type { SpaceScope } from "@os-playground/agents";
 import { Button } from "@os-playground/ui/components/button";
@@ -39,6 +40,40 @@ interface Opened
 {
     readonly path: string;
     readonly shared?: SharedMark;
+}
+
+/** 파일 나무가 오기 전의 줄. 나무의 줄과 같은 여백 · 글 크기에 아이콘과 이름 자리만 막대로 선다 */
+function PendingFileRows()
+{
+    return (
+        <ul aria-hidden className="flex flex-col">
+            {[9, 6, 11, 7].map((length) => (
+                <li key={length} className="flex items-center gap-1.5 py-1 pr-2 pl-1.5">
+                    <span data-slot="skeleton" className="cn-skeleton size-4 shrink-0 animate-pulse rounded-sm" />
+                    <PendingText length={length} />
+                </li>
+            ))}
+        </ul>
+    );
+}
+
+/**
+ * 공간을 아직 모를 때(주소의 번호 · 들어온 사람을 기다릴 때)의 드라이브. 같은 두 칸에 머리와 나무의 막대 줄이 선다.
+ */
+export function DriveBrowserPending({ className }: { readonly className?: string })
+{
+    return (
+        <div data-slot="drive" aria-busy className={cn("grid min-h-96 grid-cols-[minmax(12rem,16rem)_1fr] overflow-hidden", className)}>
+            <nav aria-label="파일" className="flex min-h-0 flex-col gap-1 overflow-y-auto border-r border-border p-2 text-[length:var(--ui-text-sm)]">
+                <div className="flex items-center justify-between pl-1.5">
+                    <span className="font-medium text-muted-foreground">파일</span>
+                    <Button variant="ghost" size="icon-sm" disabled tabIndex={-1} aria-hidden><Upload aria-hidden /></Button>
+                </div>
+                <PendingFileRows />
+            </nav>
+            <div className="flex min-h-0 min-w-0 flex-col gap-3 overflow-y-auto p-4" />
+        </div>
+    );
 }
 
 export function DriveBrowser({ space: given, openPath, readOnly, className }: {
@@ -188,6 +223,7 @@ export function DriveBrowser({ space: given, openPath, readOnly, className }: {
                         : null}
                 </div>
                 {readOnly === undefined ? null : <p className="px-1.5 pb-1 text-muted-foreground">{readOnly}</p>}
+                {listing.kind === "loading" ? <PendingFileRows /> : null}
                 <FileTree
                     nodes={buildTree(own.map((entry) => entry.path))}
                     open={creating !== false || open?.shared !== undefined ? null : (open?.path ?? null)}
