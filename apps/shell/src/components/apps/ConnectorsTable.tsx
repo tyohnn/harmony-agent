@@ -17,7 +17,7 @@ import { read } from "@/lib/request";
 import { StoreConnectorRow } from "@/lib/store";
 
 import { AppConnection } from "./AppConnection";
-import type { ConnectionInfo } from "./connection";
+import { ConnectionInfoSchema, type ConnectionInfo } from "./connection";
 import { COLUMN_LABELS, KIND_LABELS, kindOf, sortRows, type ConnectorRow } from "./connectorRows";
 import { LogoTile } from "./LogoTile";
 
@@ -31,19 +31,7 @@ import { LogoTile } from "./LogoTile";
  * ⚠ 조직 연결은 연결마다 `GET /api/apps/[id]/oauth` 로 읽는다. 조직 전체를 모아 주는 창구는 없고(`/api/connections` 는 내 연결 · 채널의 연결뿐이다),
  *    줄 수만큼 병렬로 읽는다. 커넥터가 많아지면 창구를 더해야 한다.
  */
-const Info = Schema.Struct({
-    state: Schema.Literals(["not-connected", "connected", "needs-reconnect"]),
-    protected: Schema.Boolean,
-    reason: Schema.optionalKey(Schema.String),
-    method: Schema.optionalKey(Schema.Literal("api_key")),
-    methods: Schema.optionalKey(Schema.Array(Schema.Literals(["oauth", "api_key"]))),
-    manageable: Schema.optionalKey(Schema.Boolean),
-    account: Schema.optionalKey(Schema.Struct({ id: Schema.String, label: Schema.String })),
-    missingScope: Schema.optionalKey(Schema.String),
-    blockedTools: Schema.optionalKey(Schema.Array(Schema.String)),
-});
-
-const MineRow = Schema.Struct({ appId: Schema.String, ...Info.fields });
+const MineRow = Schema.Struct({ appId: Schema.String, ...ConnectionInfoSchema.fields });
 
 const Mine = Schema.Struct({ rows: Schema.Array(MineRow) });
 
@@ -65,7 +53,7 @@ const readRows = async (): Promise<ReadonlyArray<ConnectorRow> | undefined> =>
     const lines = connectors
         .filter((row) => row.installed)
         .flatMap((row) => row.connections.map(({ appId, label }) => ({ row, appId, name: label ?? row.connector.name })));
-    const orgs = await Promise.all(lines.map(({ appId }) => read(Info, paths.appConnectionApi(appId))));
+    const orgs = await Promise.all(lines.map(({ appId }) => read(ConnectionInfoSchema, paths.appConnectionApi(appId))));
 
     return lines.map(({ row, appId, name }, index): ConnectorRow => ({
         appId,
@@ -94,7 +82,7 @@ function Cell({ info, appId, name, holder }: { readonly info: ConnectionInfo | u
 }
 
 export function ConnectorsTable({ href = paths.connector }: {
-    /** 커넥터 상세의 주소. 통합 단계에서 사용자 지정의 주소로 바꾼다 */
+    /** 줄의 커넥터 상세 주소. 비우면 사용자 지정의 커넥터 상세(`paths.connector`)다 */
     readonly href?: (slug: string) => string;
 })
 {

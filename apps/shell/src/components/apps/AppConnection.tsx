@@ -14,7 +14,7 @@ import { paths } from "@/lib/paths";
 import { json, read, send } from "@/lib/request";
 import { ErrorText } from "@/components/screen/ErrorText";
 
-import { callbackResult, CONNECTION_LABELS, connectionCopy, keyAction, returnPath, showsLogin, type ConnectionInfo } from "./connection";
+import { callbackResult, CONNECTION_LABELS, connectionCopy, ConnectionInfoSchema, keyAction, returnPath, showsLogin, type ConnectionInfo } from "./connection";
 
 /**
  * 앱 하나의 OAuth 연결(7b-2). 연결 상태의 배지와 「연결하기」 · 「다시 연결하기」 · 「연결 끊기」 단추 하나. 앱 목록(`/apps`)과 대화 안의
@@ -28,18 +28,6 @@ import { callbackResult, CONNECTION_LABELS, connectionCopy, keyAction, returnPat
  * ⚠ 범위가 모자란 도구가 있으면 연결됨 옆에 「권한 더 받기」가 선다. 「연결하기」와 같은 흐름이고, 커널이 받은 범위와 모자란 범위를 합쳐 청한다.
  * ⚠ 키를 받는 앱(7c-1)이면 「API 키 넣기」가 함께 서고, 키만 받는 앱이면 로그인 단추 없이 그것만 선다. 키는 저장한 뒤 화면에 다시 오지 않는다.
  */
-const Info = Schema.Struct({
-    state: Schema.Literals(["not-connected", "connected", "needs-reconnect"]),
-    protected: Schema.Boolean,
-    reason: Schema.optionalKey(Schema.String),
-    method: Schema.optionalKey(Schema.Literal("api_key")),
-    methods: Schema.optionalKey(Schema.Array(Schema.Literals(["oauth", "api_key"]))),
-    manageable: Schema.optionalKey(Schema.Boolean),
-    account: Schema.optionalKey(Schema.Struct({ id: Schema.String, label: Schema.String })),
-    missingScope: Schema.optionalKey(Schema.String),
-    blockedTools: Schema.optionalKey(Schema.Array(Schema.String)),
-});
-
 const Saved = Schema.Struct({ ok: Schema.Boolean });
 
 function KeyDialog({ appId, appName, open, onOpenChange, onSaved }: {
@@ -122,7 +110,7 @@ export function AppConnection({ appId, appName, holder, initial, label, onChange
 
     const load = useCallback((): void =>
     {
-        void read(Info, paths.appConnectionApi(appId, holder)).then(setInfo);
+        void read(ConnectionInfoSchema, paths.appConnectionApi(appId, holder)).then(setInfo);
     }, [appId, holder]);
     const preloaded = initial !== undefined;
 

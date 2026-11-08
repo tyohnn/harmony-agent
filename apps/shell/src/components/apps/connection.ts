@@ -8,6 +8,8 @@
  * ⚠ 범위가 모자란 도구가 있어도 연결됨이다(2026-11-06 에 다시 정함). 모자란 범위가 있으면 「권한 더 받기」를 함께 세운다. 누르면 받은 범위와
  *    모자란 범위를 합쳐 다시 인가하고, 그 도구만 다시 쓸 수 있게 된다.
  */
+import { Schema } from "effect";
+
 export type ConnectionState = "not-connected" | "connected" | "needs-reconnect";
 
 export interface ConnectionInfo
@@ -28,6 +30,19 @@ export interface ConnectionInfo
     /** 범위가 모자라 막힌 도구의 이름 */
     readonly blockedTools?: ReadonlyArray<string>;
 }
+
+/** 연결 하나를 읽는 창구(`GET /api/apps/[id]/oauth`)의 답. 표 · 상세의 판 · 연결 단추가 이 하나를 나눠 쓴다 */
+export const ConnectionInfoSchema = Schema.Struct({
+    state: Schema.Literals(["not-connected", "connected", "needs-reconnect"]),
+    protected: Schema.Boolean,
+    reason: Schema.optionalKey(Schema.String),
+    method: Schema.optionalKey(Schema.Literal("api_key")),
+    methods: Schema.optionalKey(Schema.Array(Schema.Literals(["oauth", "api_key"]))),
+    manageable: Schema.optionalKey(Schema.Boolean),
+    account: Schema.optionalKey(Schema.Struct({ id: Schema.String, label: Schema.String })),
+    missingScope: Schema.optionalKey(Schema.String),
+    blockedTools: Schema.optionalKey(Schema.Array(Schema.String)),
+});
 
 export interface ConnectionCopy
 {

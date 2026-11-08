@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { Schema } from "effect";
 
 import { Button } from "@os-playground/ui/components/button";
 import { TriangleAlert } from "@os-playground/ui/icons";
@@ -13,7 +12,7 @@ import { paths } from "@/lib/paths";
 import { read } from "@/lib/request";
 
 import { AppConnection } from "./AppConnection";
-import { connectionCopy, type ConnectionInfo } from "./connection";
+import { connectionCopy, ConnectionInfoSchema, type ConnectionInfo } from "./connection";
 import { idleTitle, PANEL_LABELS, panelStateOf, type PanelState } from "./connectorRows";
 import { LogoTile } from "./LogoTile";
 
@@ -72,18 +71,6 @@ export function ConnectorStatusPanel({ name, logo, state, reason, users, actions
     );
 }
 
-const Info = Schema.Struct({
-    state: Schema.Literals(["not-connected", "connected", "needs-reconnect"]),
-    protected: Schema.Boolean,
-    reason: Schema.optionalKey(Schema.String),
-    method: Schema.optionalKey(Schema.Literal("api_key")),
-    methods: Schema.optionalKey(Schema.Array(Schema.Literals(["oauth", "api_key"]))),
-    manageable: Schema.optionalKey(Schema.Boolean),
-    account: Schema.optionalKey(Schema.Struct({ id: Schema.String, label: Schema.String })),
-    missingScope: Schema.optionalKey(Schema.String),
-    blockedTools: Schema.optionalKey(Schema.Array(Schema.String)),
-});
-
 /**
  * 연결 하나를 읽어 안 붙었거나 끊겼으면 판을 세운다. 판을 세웠는지는 `onTaken` 으로 알려, 같은 연결의 단추를 아래에서 또 세우지 않게 한다.
  */
@@ -102,7 +89,7 @@ export function ConnectorStatus({ appId, name, logo, url, onTaken }: {
 
     const load = useCallback((): void =>
     {
-        void read(Info, paths.appConnectionApi(appId)).then(setInfo);
+        void read(ConnectionInfoSchema, paths.appConnectionApi(appId)).then(setInfo);
     }, [appId]);
 
     useEffect(load, [load]);
