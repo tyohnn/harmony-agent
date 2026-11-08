@@ -99,6 +99,11 @@ export const issueText = (issue: typeof ScanIssue.Type): string =>
 export const authLabel = (methods: ReadonlyArray<"oauth" | "api_key">): string =>
     methods.length === 0 ? "연결 없이 써요" : methods.length === 2 ? "로그인 · API 키" : methods[0] === "oauth" ? "로그인" : "API 키";
 
+/** 앱에 든 스킬 하나(묶음의 `skills/<이름>/SKILL.md`). 앱 개발자의 것이라 화면은 읽기 전용으로 보인다 */
+export const AppSkillView = Schema.Struct({ name: Schema.String, description: Schema.String });
+
+export type AppSkillView = typeof AppSkillView.Type;
+
 /** 읽어 둔 묶음(판의 `read`) 가운데 화면에 쓰는 칸 */
 export const BundleReadView = Schema.Struct({
     appId: Schema.String,
@@ -115,7 +120,7 @@ export const BundleReadView = Schema.Struct({
     prompts: Schema.Array(Schema.String),
     server: Schema.Struct({ name: Schema.String, url: Schema.String }),
     permissions: Schema.Array(Schema.String),
-    skills: Schema.Array(Schema.Struct({ name: Schema.String, description: Schema.String })),
+    skills: Schema.Array(AppSkillView),
 });
 
 export type BundleReadView = typeof BundleReadView.Type;

@@ -9,6 +9,7 @@ import { ledTeam } from "./helpers";
 /**
  * 붙이기(2026-11-06). 독립 스킬을 만들고 팀에 붙였다가 뗀다. 세션이 싣는 것은 커널 시험(`attach-seat.test.ts`)이 잰다.
  * 스킬 폴더(2026-11-07). 폴더를 골라 스킬을 만들고, 판의 파일 나무 · 미리보기 · 앞 판과 견준 바뀜을 본다.
+ * 스킬 메뉴(2026-11-08). 조직의 스킬은 앱 메뉴 밖의 제 루트 메뉴에 서고 옛 주소는 그리로 간다. 앱에 든 스킬을 어느 판에서 읽는지는 커널 시험이 잰다.
  * 판의 점검(2026-11-07). e2e 의 커널은 녹취를 재생해 리뷰어가 돌지 않는다. 점검 결과는 창구의 답에 얹어 화면이 그리는 것만 잰다(리뷰어는 커널 시험이 잰다).
  */
 const skillFolder = (name: string, script: string): string =>
@@ -31,7 +32,10 @@ test.describe("스킬 붙이기", () =>
         const name = `e2e-skill-${stamp}`;
         const { teamId } = await ledTeam(request, `붙이기 팀 ${stamp}`);
 
-        await page.goto("/apps/skills");
+        // 조직의 스킬은 앱 메뉴 밖의 루트 메뉴 「스킬」이다(메뉴의 차례는 `paths.test.ts` 가 잰다)
+        await page.goto("/sessions");
+        await page.getByRole("list", { name: "루트 메뉴" }).getByRole("link", { name: "스킬", exact: true }).click();
+        await expect(page.getByRole("list", { name: "스킬 메뉴" }).getByRole("link")).toHaveText(["조직 스킬"]);
         await page.getByRole("button", { name: "스킬 만들기" }).first().click();
         await page.getByLabel("이름").fill(name);
         await page.getByLabel("SKILL.md").fill(`---\nname: ${name}\ndescription: 한국어 커밋 메시지를 쓴다\n---\n\n본문\n`);
@@ -40,7 +44,9 @@ test.describe("스킬 붙이기", () =>
         await expect(page.getByText("지금 버전", { exact: true })).toBeVisible();
         await page.screenshot({ path: test.info().outputPath("skill.png") });
 
+        // 옛 주소(앱 › 스킬)는 새 자리로 간다
         await page.goto("/apps/skills");
+        await expect(page).toHaveURL(/\/skills$/);
         await expect(page.getByRole("list", { name: "스킬" }).getByText(name)).toBeVisible();
         await page.screenshot({ path: test.info().outputPath("skills.png") });
 
@@ -65,7 +71,7 @@ test.describe("스킬 붙이기", () =>
     {
         const name = `e2e-folder-${Date.now()}`;
 
-        await page.goto("/apps/skills");
+        await page.goto("/skills");
         await page.getByRole("button", { name: "스킬 만들기" }).first().click();
         await page.getByLabel("이름").fill(name);
         await page.getByLabel("스킬 폴더").setInputFiles(skillFolder(name, "echo 첫 판"));
