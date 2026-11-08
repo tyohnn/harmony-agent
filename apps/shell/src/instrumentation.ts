@@ -8,6 +8,7 @@
  *    `chooseByteStore`), 개발은 저장소의 `.sessions/bytes`, 프로덕션은 Supabase Storage 다. 고르지 못하면 닫힌 저장소를 넣고 이유를 찍는다.
  * ⚠ Node 실행 환경에서만 넣는다. 에지에서는 커널이 돌지 않는다.
  * ⚠ 장부를 넣은 뒤 인증을 준비한다(`prepareAuth`). 어느 어댑터인지는 `AUTH_ADAPTER` 가 정한다(커널의 `auth/gate.ts`).
+ * ⚠ 개발 서버의 로컬 어댑터면 그다음 데모 조직을 한 번 채운다(커널의 `demo/seed.ts`). 세션은 열지 않는다.
  * ⚠ **일정은 이 서버 안에서 30초마다 깨운다(`startScheduler`). 로컬 개발용이다.** 배포한 서버는 요청이 없으면 함수가 잠들어
  *    시계가 서지 않으므로, Vercel Cron 이나 Workflow 가 매분 커널의 `tick` 을 부르는 창구를 따로 둔다. `KERNEL_SCHEDULER=off` 면
  *    깨우지 않고, `next build` 중에도 깨우지 않는다.
@@ -21,7 +22,7 @@ export async function register(): Promise<void>
         return;
     }
 
-    const { installByteStore, installDurable, installStore, kernelEnv, prepareAuth, startScheduler } = await import("@os-playground/kernel");
+    const { installByteStore, installDurable, installStore, kernelEnv, prepareAuth, seedDemo, startScheduler } = await import("@os-playground/kernel");
     const { chooseByteStore, chooseLedger } = await import("@os-playground/store");
     const ledger = chooseLedger(process.env, kernelEnv().root);
     const bytes = chooseByteStore(process.env, kernelEnv().root);
@@ -39,7 +40,18 @@ export async function register(): Promise<void>
         console.error(`[shell] 바이트 저장소를 닫았어요: ${bytes.reason}`);
     }
     // ⚠ 로컬 어댑터면 시드의 조직 둘 · 계정 둘을 세운다(`npm run dev` 와 e2e 가 그 계정으로 들어간다). Supabase 어댑터면 아무것도 세우지 않는다
-    await prepareAuth(kernelEnv());
+    const auth = await prepareAuth(kernelEnv());
+
+    // ⚠ 개발 서버의 로컬 어댑터면 데모 조직(캠프라인)을 처음 한 번 채운다. e2e(`next start`) · 배포 · Supabase 어댑터에서는 채우지 않고, `DEMO_SEED=off` 면 끈다
+    if (auth === "local" && process.env.NODE_ENV === "development" && process.env.DEMO_SEED !== "off")
+    {
+        const demo = await seedDemo(kernelEnv());
+
+        if (demo.kind === "failed")
+        {
+            console.error(`[shell] 데모 데이터를 채우다 멈췄어요: ${demo.step}`);
+        }
+    }
 
     if (process.env.KERNEL_DURABLE === "workflow")
     {
