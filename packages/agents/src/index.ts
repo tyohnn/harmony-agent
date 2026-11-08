@@ -71,7 +71,7 @@ export type { AcceptVerdict, Invitation, InvitationStatus, InviteVerdict, Member
 export { audienceOf, canApprove, canCallAgents, canJoinChannel, canSeeChannel, canSeeSession, channelVisibility, inAudience, isChannelMember, sameAudience, seesChannel } from "./visibility";
 export type { Audience, SessionSeat } from "./visibility";
 export { agentReadsChannel, agentReadsSpace, audienceSeesChannel, audienceSeesSpace } from "./audience";
-export { agentWritesChannel, agentWritesSpace, audienceCoversChannel, audienceCoversSpace, channelWriteVerdict, orgWriteVerdict, spaceWriteVerdict, type WriteVerdict } from "./audience-write";
+export { agentWritesChannel, agentWritesSpace, audienceCoversChannel, audienceCoversSpace, channelWriteVerdict, spaceWriteVerdict, type WriteVerdict } from "./audience-write";
 export { canConnectHolder, canRegisterAgent, channelHolderOf, credentialHolderOf } from "./credential-holder";
 export { emptyLedger } from "./ledger";
 export type { LedgerHooks, LedgerState } from "./ledger";

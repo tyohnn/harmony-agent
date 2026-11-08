@@ -96,10 +96,3 @@ export const channelWriteVerdict = (audience: Audience, channel: ChannelScope, r
  */
 export const spaceWriteVerdict = (audience: Audience, space: SpaceScope, roster: Roster): WriteVerdict =>
     space.kind === "agent" ? "wider" : verdict(audienceCoversSpace(audience, space, roster), audience, (userId) => canWrite(roster, { type: "user", userId }, space));
-
-/**
- * 조직의 누구나 읽는 자리(독립 스킬의 제안)에 쓸 때의 판정(Vercel 보안 리뷰 #30, 2026-11-08). 제안한 판은 승인 전에도 조직의 구성원이 모두 읽으므로
- * 공용 공간과 같다. 공개 채널 · 사람 없는 세션의 대화는 묻지 않고, DM 은 그 사람에게 묻고, 비공개 채널의 대화는 거절한다.
- */
-export const orgWriteVerdict = (audience: Audience, roster: Roster): WriteVerdict =>
-    verdict(everyone(audience, roster), audience, (userId) => inOrg(roster, { type: "user", userId }));

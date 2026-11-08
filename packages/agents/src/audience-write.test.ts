@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { agentWritesChannel, agentWritesSpace, audienceCoversChannel, audienceCoversSpace, channelWriteVerdict, orgWriteVerdict, spaceWriteVerdict } from "./audience-write";
+import { agentWritesChannel, agentWritesSpace, audienceCoversChannel, audienceCoversSpace, channelWriteVerdict, spaceWriteVerdict } from "./audience-write";
 import type { Actor, Roster, Team } from "./team";
 import type { Audience } from "./visibility";
 
@@ -155,29 +155,5 @@ describe("DM 에서 더 넓은 자리에 쓰기는 DM 을 연 사람에게 묻�
         expect(spaceWriteVerdict(inSecret, { kind: "team", teamId: "secret" }, roster)).toBe("covered");
         expect(channelWriteVerdict(inMarketing, secret, roster)).toBe("covered");
         expect(spaceWriteVerdict(nobody, { kind: "org" }, roster)).toBe("covered");
-    });
-});
-
-describe("조직의 누구나 읽는 자리(독립 스킬의 제안)에 쓰기", () =>
-{
-    it("공개 채널의 대화와 사람 없는 세션은 묻지 않고 쓴다", () =>
-    {
-        expect(orgWriteVerdict({ kind: "channel", channel: marketing }, roster)).toBe("covered");
-        expect(orgWriteVerdict({ kind: "org" }, roster)).toBe("covered");
-    });
-
-    it("DM 의 대화는 그 사람에게 묻는다", () =>
-    {
-        expect(orgWriteVerdict(dmMinji, roster)).toBe("ask");
-    });
-
-    it("비공개 채널의 대화는 묻지 않고 거절한다", () =>
-    {
-        expect(orgWriteVerdict({ kind: "channel", channel: secret }, roster)).toBe("wider");
-    });
-
-    it("조직에 없는 사람의 DM 은 묻지 않고 거절한다", () =>
-    {
-        expect(orgWriteVerdict({ kind: "person", userId: "u-stranger" }, roster)).toBe("wider");
     });
 });
