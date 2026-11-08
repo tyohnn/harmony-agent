@@ -114,9 +114,7 @@ export function ChannelScreen({ kind, id, starred, onStar, members, menu, intro,
         <ChannelFrame
             closed={feed?.visibility === "private"}
             name={feed === null ? <PendingText length={8} /> : name}
-            pinnable={kind === "project"}
-            {...(starred === undefined ? {} : { starred })}
-            {...(onStar === undefined ? {} : { onStar })}
+            {...(kind === "project" ? { pin: { ...(starred === undefined ? {} : { starred }), ...(onStar === undefined ? {} : { onStar }) } } : {})}
             lead={<ChannelSessionLink kind={kind} {...(feed?.channelSession === undefined ? {} : { sessionId: feed.channelSession.sessionId })} />}
             members={members}
             menu={menu}
@@ -240,7 +238,7 @@ export function ChannelScreenPending({ kind }: { readonly kind: ChannelKind })
                 <ChannelFrame
                     closed={false}
                     name={<PendingText length={8} />}
-                    pinnable={kind === "project"}
+                    {...(kind === "project" ? { pin: {} } : {})}
                     members={<Button variant="ghost" size="sm" disabled><Users data-icon="inline-start" aria-hidden /><PendingText length={1} /></Button>}
                     menu={<Button variant="ghost" size="icon-sm" disabled aria-label="채널 메뉴"><MoreVertical aria-hidden /></Button>}
                     value="messages"
