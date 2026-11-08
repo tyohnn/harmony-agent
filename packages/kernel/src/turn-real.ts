@@ -1,4 +1,4 @@
-import { audienceOf, type Briefing } from "@os-playground/agents";
+import { audienceOf, specOf, type Briefing } from "@os-playground/agents";
 import type { AppContext } from "@os-playground/session";
 
 import { skillPlugins } from "./app-bundles";
@@ -9,12 +9,14 @@ import { seatLoad } from "./attach-seat";
 import { briefingFor } from "./channel-briefing";
 import { workspaceChanges } from "./changes";
 import type { KernelConfig } from "./config";
+import { environmentOfDeployment } from "./environments";
 import { definitionOptions } from "./instances";
 import { memoryPrompt } from "./memory-context";
 import { runReal } from "./real";
 import type { LiveSession, PreparedMessage, TurnHandle } from "./registry";
 import type { RunContext } from "./run";
-import { seatKey } from "./runner/host";
+import { seatKey, type RunnerHost, type SeatComputer } from "./runner/host";
+import { runnerHost } from "./runner/local";
 import { seatDrive } from "./seat-drive";
 import { prepareSeat, seatDriveMirrors, seatPlaces } from "./seats";
 import { withSessionCredentials } from "./session-spec";
@@ -43,11 +45,25 @@ export interface RealTurnInput
     readonly slice?: SliceDeadlines;
     /** 이어 가는 조각이면 `true` */
     readonly carry?: boolean;
+    /** 실행기 어댑터. 주지 않으면 이 서버의 것(`runner/local.ts` 의 `runnerHost`)이다 */
+    readonly host?: RunnerHost;
 }
 
 /** 이 세션에서 SDK 가 마지막으로 알려 준 세션 번호. 실물 세션을 이어 갈 때 `resume` 에 준다 */
 const sdkSessionOf = (session: LiveSession): string | undefined =>
     session.events.map((timed) => timed.event).reduce<string | undefined>((found, event) => (event.kind === "session.started" ? event.sessionId : found), undefined);
+
+/**
+ * 자리의 컴퓨터 규격. 배포의 컴퓨터가 뜬 설정을 따르고(환경을 고쳐도 「새 설정으로 다시 띄우기」 전에는 그대로다, `computers.ts`), 컴퓨터가 없으면 배포가 가리키는 환경이다.
+ * 읽지 못하면 `undefined` 이고 샌드박스 어댑터는 기본값으로 켠다.
+ */
+const seatComputer = async (instanceId: string, config: KernelConfig): Promise<SeatComputer | undefined> =>
+{
+    const [deployment, computer] = await Promise.all([config.store.getInstance(config.tenantId, instanceId), config.store.getComputer(config.tenantId, instanceId)]);
+    const spec = computer?.spec ?? (deployment === undefined ? undefined : specOf(await environmentOfDeployment(deployment, config)));
+
+    return spec === undefined ? undefined : { vcpus: spec.computer.resources.vcpus, networking: spec.config.networking };
+};
 
 /** 채널 스레드의 세션이면 그 차례의 브리핑을 짓고 `channel.briefed` 로 남긴다. 짓지 못해도 차례는 돈다(브리핑 없이) */
 export const briefTurn = async (session: LiveSession, config: KernelConfig, context: RunContext): Promise<Briefing | undefined> =>
@@ -106,8 +122,9 @@ export const realTurn = async (session: LiveSession, config: KernelConfig, conte
     //    작업 폴더(머리의 `seat`)와 드라이브의 자리(지금 정한 자리)가 어긋나면 드라이브를 붙이지 않는다. 둘이 다른 자리를 가리키면 안 된다
     const seated = seatPlaces(seat);
     const seatDisk = instance === undefined || seated === undefined || seated.work !== session.places.cwd ? undefined : prepareSeat(config.root, seat);
-    // ⚠ 자리 사이를 막지 않는 호스트(여러 사람이 쓰는 배포)에서는 디스크에 내려받지 않는다(`seatDriveMirrors`, Vercel 보안 리뷰 #28)
-    const drive = instance === undefined || seatDisk === undefined || !seatDriveMirrors() ? undefined : await seatDrive(session.id, { id: instance.record.id, name: instance.record.name }, seatDisk, config).catch((error: unknown) =>
+    const host = input.host ?? runnerHost(config);
+    // ⚠ 자리 사이를 막지 않는 호스트(여러 사람이 쓰는 배포)에서는 디스크에 내려받지 않는다(`seatDriveMirrors`, Vercel 보안 리뷰 #28). 자리마다 기계를 나누는 샌드박스는 맞춘다
+    const drive = instance === undefined || seatDisk === undefined || !seatDriveMirrors(process.env, host.isolatesSeats === true) ? undefined : await seatDrive(session.id, { id: instance.record.id, name: instance.record.name }, seatDisk, config).catch((error: unknown) =>
     {
         console.error(`[kernel] 자리의 드라이브를 정하지 못했어요(${session.id})`, error);
 
@@ -115,6 +132,12 @@ export const realTurn = async (session: LiveSession, config: KernelConfig, conte
     });
 
     const resume = sdkSessionOf(session);
+    const computer = instance === undefined || host.isolatesSeats !== true ? undefined : await seatComputer(instance.record.id, config).catch((error: unknown) =>
+    {
+        console.error(`[kernel] 자리의 컴퓨터 규격을 읽지 못했어요(${session.id})`, error);
+
+        return undefined;
+    });
     // ⚠ 배포가 있는 세션은 그 자리에 붙은 앱과 독립 스킬만 싣는다(`attach-seat.ts`). 배포 없는 세션은 설치한 앱을 모두 싣는다
     const loadedSeat = await seatLoad(session.id, instance?.record.id, await listApps(config), config);
     const apps = loadedSeat.apps;
@@ -168,6 +191,7 @@ export const realTurn = async (session: LiveSession, config: KernelConfig, conte
             ...(input.slice === undefined ? {} : { slice: input.slice }),
             transcripts: turnTranscripts(session.id, config),
             seat,
+            ...(computer === undefined ? {} : { computer }),
             onInterrupt: (interrupt) =>
             {
                 handle.interrupt = async () =>
@@ -180,7 +204,7 @@ export const realTurn = async (session: LiveSession, config: KernelConfig, conte
             {
                 handle.stopTask = stop;
             },
-        });
+        }, host);
     }
     finally
     {

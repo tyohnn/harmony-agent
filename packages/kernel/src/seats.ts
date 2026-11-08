@@ -35,12 +35,12 @@ export const seatsDir = (env: NodeJS.ProcessEnv = process.env): string =>
  * |---|---|
  * | `on` | 맞춘다. 혼자 쓰는 로컬 개발에서 켠다 |
  * | `off` | 맞추지 않는다 |
- * | 없음 | 여러 사람이 쓰는 배포(Vercel · `NODE_ENV=production`)면 맞추지 않고, 그 밖(로컬 개발)이면 맞춘다 |
+ * | 없음 | 자리마다 기계를 나누는 어댑터(`isolated`, 샌드박스 C-6)면 맞춘다. 아니면 여러 사람이 쓰는 배포(Vercel · `NODE_ENV=production`)에서는 맞추지 않고, 그 밖(로컬 개발)이면 맞춘다 |
  *
  * ⚠ 맞추지 않아도 에이전트는 드라이브 도구(`drive.*`)로 서버를 거쳐 읽고 쓴다. 그 길은 청중 판정을 지난다.
- * ⚠ 자리마다 격리한 샌드박스 어댑터(C-6)가 서면 그 어댑터에서는 기본으로 맞춘다.
+ * ⚠ 샌드박스 어댑터에서는 자리의 디스크가 그 자리의 샌드박스에만 있어 다른 자리의 셸이 닿지 못한다(Vercel 보안 리뷰 #28 · #29 를 닫는다).
  */
-export const seatDriveMirrors = (env: NodeJS.ProcessEnv = process.env): boolean =>
+export const seatDriveMirrors = (env: NodeJS.ProcessEnv = process.env, isolated = false): boolean =>
 {
     switch (env.KERNEL_SEAT_DRIVE)
     {
@@ -49,7 +49,7 @@ export const seatDriveMirrors = (env: NodeJS.ProcessEnv = process.env): boolean 
         case "off":
             return false;
         default:
-            return env.VERCEL === undefined && env.NODE_ENV !== "production";
+            return isolated || (env.VERCEL === undefined && env.NODE_ENV !== "production");
     }
 };
 
