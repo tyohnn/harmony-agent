@@ -1,0 +1,24 @@
+import { Schema } from "effect";
+
+import { paths } from "./paths";
+import { json, read, send, type Sent } from "./request";
+
+/**
+ * 자리의 브라우저를 여는 창구의 답(13b). 열리면 스트림 주소 · 보기 열쇠 · 만료이고, 브라우저가 없는 컴퓨터면 그 까닭이다.
+ * 볼 수 없거나 실패한 것은 `Sent` 의 상태 번호와 까닭으로 온다(404 · 400 · 502).
+ */
+export const BrowserOpening = Schema.Union([
+    Schema.Struct({ kind: Schema.Literal("ready"), url: Schema.String, token: Schema.String, expiresAt: Schema.Number }),
+    Schema.Struct({ kind: Schema.Literal("unavailable"), reason: Schema.String }),
+]);
+
+export type BrowserOpening = typeof BrowserOpening.Type;
+
+const Availability = Schema.Struct({ available: Schema.Boolean });
+
+/** 이 컴퓨터에 브라우저가 있는지. 읽지 못하면 없는 것으로 본다 */
+export const browserAvailable = async (sessionId: string): Promise<boolean> => (await read(Availability, paths.browserApi(sessionId)))?.available === true;
+
+/** 자리의 브라우저를 연다. `open` 을 주면 열고 나서 그 주소로 간다 */
+export const openBrowser = (sessionId: string, open?: string): Promise<Sent<BrowserOpening>> =>
+    send(BrowserOpening, paths.browserApi(sessionId), json("POST", open === undefined ? {} : { open }));

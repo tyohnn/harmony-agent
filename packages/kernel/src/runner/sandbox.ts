@@ -4,6 +4,7 @@ import { join, relative, sep } from "node:path";
 
 import { hostOfUrl, sandboxNetworkPolicy, type Networking, type SandboxNetworkPolicy } from "@os-playground/agents";
 
+import { GATE_PORT, STREAM_PORT } from "./browser-gate";
 import { messageQueue, withSeatEnv, type RunnerHost, type RunnerLink, type RunnerSeat } from "./host";
 import type { TurnSpec } from "./spec";
 import { decodeFromRunner, encodeLine, type FromRunner, type ToRunner } from "./wire";
@@ -30,6 +31,9 @@ import { decodeFromRunner, encodeLine, type FromRunner, type ToRunner } from "./
  */
 export const SANDBOX_ROOT = "/vercel/sandbox";
 
+/** 샌드박스의 기본 사용자(`vercel-sandbox`)의 HOME. 서버가 기본 사용자로 돌리는 명령(설치 · 문지기)에 쓴다 */
+export const SANDBOX_DEFAULT_HOME = "/home/vercel-sandbox";
+
 /** 실행기 · SDK · 도구가 도는 OS 사용자. sudo 가 없고, 이미지의 어느 파일도 이 uid 의 것이 아니다 */
 export const SANDBOX_AGENT = { name: "os-agent", uid: 4242 } as const;
 
@@ -44,6 +48,10 @@ export const SANDBOX_PATHS = {
     plugins: `${SANDBOX_ROOT}/.plugins`,
     /** 본보기 저장소를 잠시 펼쳐 두는 자리. 기본 사용자의 것이라 에이전트가 링크로 바꿔 놓을 수 없다 */
     sample: `${SANDBOX_ROOT}/.sample`,
+    /** 브라우저(13b): agent-browser 의 설치와 보기 목록. 기본 사용자의 것이다 */
+    browser: `${SANDBOX_ROOT}/.browser`,
+    /** 브라우저(13b)의 프로필. 데몬이 에이전트 사용자로 돌아 그 사용자의 자리에 둔다 */
+    browserProfile: `${SANDBOX_ROOT}/seat/.browser-profile`,
     home: `/home/${SANDBOX_AGENT.name}`,
 } as const;
 
@@ -83,6 +91,7 @@ export type SandboxRunOptions = {
 export interface SandboxRunResult
 {
     readonly exitCode: number;
+    readonly stdout: string;
     readonly stderr: string;
 }
 
@@ -104,6 +113,8 @@ export interface SandboxMachine
     readonly run: (cmd: string, args: ReadonlyArray<string>, options: SandboxRunOptions) => Promise<SandboxRunResult>;
     readonly spawn: (cmd: string, args: ReadonlyArray<string>, options: { readonly cwd: string; readonly env: Readonly<Record<string, string>>; readonly user?: string }) => Promise<SandboxProcess>;
     readonly setNetwork: (policy: SandboxNetworkPolicy) => Promise<void>;
+    /** 켤 때 연 포트(`ports`)의 공개 주소(`https://…`). 그 포트를 열지 않고 세운 샌드박스면 `undefined` 다 */
+    readonly domain: (port: number) => string | undefined;
 }
 
 export interface SandboxOpenRequest
@@ -111,6 +122,8 @@ export interface SandboxOpenRequest
     readonly name: string;
     readonly vcpus: number;
     readonly tags: Readonly<Record<string, string>>;
+    /** 바깥으로 여는 포트. 브라우저 스트림의 문지기(13b) 하나뿐이다. 이름 있는 샌드박스는 처음 세울 때의 포트가 남는다 */
+    readonly ports: ReadonlyArray<number>;
 }
 
 /** 샌드박스를 켜는 포트. 진짜는 `vercel-sandbox.ts` 의 `vercelSandboxes` 다 */
@@ -137,6 +150,14 @@ export interface SandboxHostOptions
 export const sandboxName = (prefix: string, seat: string): string =>
     `${prefix}-${createHash("sha256").update(`layout-${SANDBOX_LAYOUT}\0${seat}`).digest("hex").slice(0, 32)}`;
 
+/** agent-browser 의 데몬이 처음 뜰 때 읽는 환경(13b). 실행기(에이전트)와 서버(사람의 곁칸)가 같은 값으로 불러야 같은 데몬 · 프로필이다 */
+export const BROWSER_DAEMON_ENV: Readonly<Record<string, string>> = {
+    AGENT_BROWSER_PROFILE: SANDBOX_PATHS.browserProfile,
+    AGENT_BROWSER_STREAM_PORT: String(STREAM_PORT),
+};
+
+export const utf8 = (text: string): Uint8Array => new TextEncoder().encode(text);
+
 /** 샌드박스의 환경. 차례의 열쇠(`ANTHROPIC_*` · `OS_PLAYGROUND_*`)만 고르고 샌드박스의 자리를 더한다 */
 export const sandboxEnv = (env: Readonly<Record<string, string | undefined>>): Record<string, string> =>
     ({
@@ -145,6 +166,8 @@ export const sandboxEnv = (env: Readonly<Record<string, string | undefined>>): R
         CLAUDE_CONFIG_DIR: SANDBOX_PATHS.claude,
         NODE_ENV: "production",
         LANG: "C.UTF-8",
+        // ⚠ 에이전트의 agent-browser 가 사람이 보는 것과 같은 데몬 · 프로필을 쓰게 한다(13b). 데몬이 처음 뜰 때 읽으므로 실행기의 환경에 둔다
+        ...BROWSER_DAEMON_ENV,
     });
 
 /** 플러그인 폴더의 파일들. 링크는 따라가지 않는다 */
@@ -206,13 +229,16 @@ const mcpHostsOf = (spec: TurnSpec): ReadonlyArray<string> =>
         return host === undefined ? [] : [host];
     });
 
-const NPM_REGISTRY = "registry.npmjs.org";
+export const NPM_REGISTRY = "registry.npmjs.org";
+
+/** 무엇을 까는 동안만 그 호스트들을 더 연 정책 */
+export const withHosts = (policy: SandboxNetworkPolicy, hosts: ReadonlyArray<string>): SandboxNetworkPolicy =>
+    policy === "allow-all" ? policy : { ...policy, allow: [...new Set([...policy.allow, ...hosts])] };
 
 /** SDK 를 까는 동안만 npm 저장소를 더 연 정책 */
-const withRegistry = (policy: SandboxNetworkPolicy): SandboxNetworkPolicy =>
-    policy === "allow-all" ? policy : { ...policy, allow: [...new Set([...policy.allow, NPM_REGISTRY])] };
+const withRegistry = (policy: SandboxNetworkPolicy): SandboxNetworkPolicy => withHosts(policy, [NPM_REGISTRY]);
 
-const ensured = async (machine: SandboxMachine, cmd: string, args: ReadonlyArray<string>, options: SandboxRunOptions): Promise<void> =>
+export const ensured = async (machine: SandboxMachine, cmd: string, args: ReadonlyArray<string>, options: SandboxRunOptions): Promise<void> =>
 {
     const result = await machine.run(cmd, args, options);
 
@@ -228,7 +254,7 @@ const ensured = async (machine: SandboxMachine, cmd: string, args: ReadonlyArray
  * ⚠ `seat` 는 에이전트 사용자의 것이고 무리는 기본 사용자다(setgid). 서버(기본 사용자)가 파일 API 로 작업 폴더를 펼치고 `.git/HEAD` 를 읽을 수 있게 한다.
  * ⚠ 실행기 · SDK · 플러그인 · node 가운데 하나라도 에이전트 사용자의 것이면 켜지 않는다. 이미지가 바뀌어 uid 가 겹치면 에이전트가 그것을 고칠 수 있다.
  */
-const ensureAgent = async (machine: SandboxMachine): Promise<void> =>
+export const ensureAgent = async (machine: SandboxMachine): Promise<void> =>
 {
     const { name, uid } = SANDBOX_AGENT;
 
@@ -244,26 +270,27 @@ const ensureAgent = async (machine: SandboxMachine): Promise<void> =>
 
 /**
  * 실행기 묶음과 SDK 를 기본 사용자로 깐다. 에이전트 사용자는 이 자리를 고치지 못하므로 표시(`version`)가 맞으면 SDK 를 다시 깔지 않는다.
- * 묶음은 차례마다 다시 쓴다.
+ * 묶음은 차례마다 다시 쓴다. 깔려고 정책을 넓혔으면 `true` 이고, 되돌리는 것은 부른 쪽이다.
  */
-const ensureRunner = async (machine: SandboxMachine, bundle: RunnerBundle, policy: SandboxNetworkPolicy): Promise<void> =>
+export const ensureRunner = async (machine: SandboxMachine, bundle: RunnerBundle, policy: SandboxNetworkPolicy): Promise<boolean> =>
 {
     const marker = `${SANDBOX_PATHS.runner}/version`;
-    const encode = (text: string): Uint8Array => new TextEncoder().encode(text);
 
     await machine.writeFiles([{ path: `${SANDBOX_PATHS.runner}/runner.mjs`, content: bundle.code }]);
 
     if ((await machine.readFile(marker))?.trim() === bundle.hash)
     {
-        return;
+        return false;
     }
 
     await machine.writeFiles([
-        { path: `${SANDBOX_PATHS.runner}/package.json`, content: encode(`${JSON.stringify({ private: true, type: "module", dependencies: { "@anthropic-ai/claude-agent-sdk": bundle.sdk } }, null, 4)}\n`) },
+        { path: `${SANDBOX_PATHS.runner}/package.json`, content: utf8(`${JSON.stringify({ private: true, type: "module", dependencies: { "@anthropic-ai/claude-agent-sdk": bundle.sdk } }, null, 4)}\n`) },
     ]);
     await machine.setNetwork(withRegistry(policy));
     await ensured(machine, "npm", ["install", "--omit=dev", "--no-audit", "--no-fund", "--loglevel=error"], { cwd: SANDBOX_PATHS.runner });
-    await machine.writeFiles([{ path: marker, content: encode(bundle.hash) }]);
+    await machine.writeFiles([{ path: marker, content: utf8(bundle.hash) }]);
+
+    return true;
 };
 
 /**
@@ -336,6 +363,10 @@ const ensurePlugins = async (machine: SandboxMachine, spec: TurnSpec): Promise<R
     return placed;
 };
 
+/** 자리의 샌드박스를 켜는 요청. 실행기와 브라우저(13b)가 같은 요청으로 켜야 같은 샌드박스를 다시 쓴다. 포트는 브라우저 문지기 하나다 */
+export const openRequest = (name: string, seat: RunnerSeat): SandboxOpenRequest =>
+    ({ name, vcpus: seat.computer?.vcpus ?? 2, tags: { app: "os-playground", seat: seat.key.slice(0, 200) }, ports: [GATE_PORT] });
+
 /**
  * 자리마다의 지속 샌드박스에서 도는 실행기. 연결은 곧바로 돌려주고, 샌드박스를 켜는 동안 보낸 말은 켠 뒤에 보낸 차례대로 보낸다.
  *
@@ -401,7 +432,7 @@ export const sandboxHost = (options: SandboxHostOptions): RunnerHost => ({
                 throw new Error("샌드박스에는 진짜 모델 열쇠를 싣지 않아요. KERNEL_TURN_PROXY=off 를 걷어 주세요.");
             }
 
-            const machine = await options.api.open({ name, vcpus: seat.computer?.vcpus ?? 2, tags: { app: "os-playground", seat: seat.key.slice(0, 200) } });
+            const machine = await options.api.open(openRequest(name, seat));
             // ⚠ 네트워크 시크릿은 정책의 헤더 주입으로만 간다(바깥 프록시가 붙인다). 실행기의 환경 · 명세에는 싣지 않는다
             const policy = sandboxNetworkPolicy({ networking, required: options.required, mcpHosts: mcpHostsOf(spec), secrets: seat.secrets?.headers ?? [] });
 

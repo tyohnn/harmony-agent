@@ -26,7 +26,8 @@ const result = await build({
     platform: "node",
     format: "esm",
     target: "node22",
-    external: ["@anthropic-ai/claude-agent-sdk"],
+    // ⚠ `bufferutil` · `utf-8-validate` 는 `ws` 가 있으면 쓰는 선택 의존이다(없어도 돈다). 묶지 않고 두면 `require` 가 실패해 `ws` 가 JS 로 돈다
+    external: ["@anthropic-ai/claude-agent-sdk", "bufferutil", "utf-8-validate"],
     // ⚠ ESM 묶음 안에서 CommonJS 의존이 `require` 를 부르면 깨진다. 묶음 머리에 `require` 를 세운다
     banner: { js: "import { createRequire as __osCreateRequire } from 'node:module'; const require = __osCreateRequire(import.meta.url);" },
     write: false,

@@ -14,6 +14,7 @@ import type { SandboxApi, SandboxMachine } from "./sandbox";
  * ⚠ **다른 사용자로 돌릴 때 환경을 argv 에 싣지 않는다**(`asUser`). SDK 의 `asUser().runCommand` 는 환경을 `env KEY=VAL` 로 명령줄에 실어, 차례의 대리 열쇠가
  *    Vercel 의 명령 기록과 샌드박스의 `/proc/<pid>/cmdline` 에 남는다. 명령의 `env` 칸으로 넘기고 `sudo --preserve-env` 가 그 이름들만 잇는다.
  * ⚠ 이미지는 `node24` 다. 실행기는 그 Node 로 돌고 SDK 는 그 npm 으로 깐다. 환경의 패키지(apt · pip …)를 기준 스냅숏에 까는 일은 아직 하지 않는다.
+ * ⚠ 포트는 처음 세울 때만 정해진다(`ports`). 브라우저 문지기의 포트(13b) 없이 세운 자리는 `domain()` 이 없어 브라우저를 열지 못하고, 그 자리의 샌드박스를 지우고 다시 세워야 한다.
  */
 const IDLE_TIMEOUT_MS = 45 * 60 * 1000;
 
@@ -82,6 +83,7 @@ export const vercelSandboxes = (options: VercelSandboxOptions = {}): SandboxApi 
             persistent: true,
             runtime: "node24",
             resources: { vcpus: request.vcpus },
+            ports: [...request.ports],
             timeout: IDLE_TIMEOUT_MS,
             tags: { ...request.tags },
             keepLastSnapshots: { count: KEEP_SNAPSHOTS },
@@ -108,8 +110,9 @@ export const vercelSandboxes = (options: VercelSandboxOptions = {}): SandboxApi 
                     ...(runOptions.env === undefined ? {} : { env: { ...runOptions.env } }),
                     ...(runOptions.sudo === true ? { sudo: true } : {}),
                 });
+                const [stdout, stderr] = await Promise.all([finished.stdout(), finished.stderr()]);
 
-                return { exitCode: finished.exitCode, stderr: await finished.stderr() };
+                return { exitCode: finished.exitCode, stdout, stderr };
             },
             spawn: async (cmd, args, spawnOptions) =>
             {
@@ -141,6 +144,18 @@ export const vercelSandboxes = (options: VercelSandboxOptions = {}): SandboxApi 
             setNetwork: async (policy) =>
             {
                 await sandbox.update({ networkPolicy: vercelPolicy(policy) });
+            },
+            // ⚠ `domain()` 은 그 포트가 라우트에 없으면 던진다. 포트 없이 세운 옛 샌드박스는 `undefined` 로 답해 부르는 쪽이 까닭을 알린다
+            domain: (port) =>
+            {
+                try
+                {
+                    return sandbox.domain(port);
+                }
+                catch
+                {
+                    return undefined;
+                }
             },
         };
     },

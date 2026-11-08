@@ -26,11 +26,13 @@
         "diff": "8.0.4",
         "effect": "4.0.0-rc.112",
         "fflate": "0.8.3",
-        "tsx": "4.23.15"
+        "tsx": "4.23.15",
+        "ws": "8.22.1"
     },
     "devDependencies": {
         "@anthropic-ai/sdk": "1.4.0",
         "@types/node": "20.19.43",
+        "@types/ws": "8.18.1",
         "typescript": "5.9.3",
         "vitest": "4.1.12"
     }

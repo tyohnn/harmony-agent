@@ -1,0 +1,200 @@
+import { sandboxNetworkPolicy, type Networking } from "@os-playground/agents";
+
+import { GATE_PORT, STREAM_PORT, viewersFileWith } from "./browser-gate";
+import type { BrowserEndpoint, BrowserHost, BrowserOpenRequest, RunnerSeat } from "./host";
+import { BROWSER_DAEMON_ENV, ensureAgent, ensured, ensureRunner, SANDBOX_AGENT, SANDBOX_DEFAULT_HOME, NPM_REGISTRY, openRequest, SANDBOX_PATHS, sandboxName, utf8, withHosts, type SandboxHostOptions, type SandboxMachine } from "./sandbox";
+
+/**
+ * 자리의 브라우저(13b)의 샌드박스 쪽. 자리의 지속 샌드박스에 agent-browser 를 깔고(처음 한 번), 스트림을 고정 포트에 열고, 문지기를 띄운 뒤
+ * 보기 목록에 열쇠의 해시를 적고 문지기 포트의 공개 주소를 돌려준다
+ * (`docs/decisions/2026-11-08-원격-브라우저는-자리의-샌드박스에서-agent-browser-로-띄우고-창은-그-스트림을-비춘다.md`).
+ *
+ * ⚠ **실행기와 같은 샌드박스를 켠다**(`openRequest`). 에이전트의 agent-browser 와 사람이 보는 스트림이 같은 데몬이어야 한다.
+ * ⚠ **설치는 자리의 지속 디스크에 한 번이다.** 까는 동안만 npm 저장소와 Chrome 을 받을 호스트를 더 열고, 설치가 실패해도 환경의 정책으로 돌아간다
+ *    (`finally`). 실행기 묶음을 다시 싣느라 npm 저장소를 연 경우도 같이 되돌린다. 그 사이에 같은 자리의 차례가 돌면 그 차례도 넓힌 호스트에 닿는다.
+ *    환경마다의 기준 스냅숏이 서면 이 설치는 그리로 옮긴다.
+ * ⚠ **데몬(과 Chromium)은 에이전트 사용자(`SANDBOX_AGENT`)로 돈다**(보안 리뷰 #32). 에이전트의 셸이 부르는 agent-browser 와 같은 데몬 · 소켓 · 프로필이어야 해서다.
+ *    agent-browser 의 실행 파일은 기본 사용자가 `.browser` 에 깔아 에이전트가 고치지 못한다. Chromium 은 데몬이 찾는 에이전트 사용자의 HOME 에 받는다.
+ *    문지기와 보기 목록은 기본 사용자의 것이라 에이전트가 사람의 보기 열쇠를 더하거나 문지기를 바꾸지 못한다.
+ * ⚠ 문지기는 `runner.mjs browser-gate` 다. 실행기 묶음을 먼저 싣는다(`ensureRunner`). 포트가 이미 듣고 있으면 다시 띄우지 않는다.
+ * ⚠ 샌드박스의 네트워크 정책은 브라우저에도 그대로 걸린다. Limited 환경에서 허용하지 않은 호스트는 브라우저로도 열리지 않는다(사람의 결정).
+ */
+export const AGENT_BROWSER_VERSION = "0.41.2";
+
+/**
+ * 설치하는 동안 여는 호스트. npm 저장소, agent-browser 가 Chrome for Testing 을 받는 곳, Amazon Linux 의 패키지 저장소다.
+ *
+ * ⚠ 추측이 섞여 있다(2026-11-08). Chrome for Testing 은 `storage.googleapis.com` 에서 받고(agent-browser 문서는 「Chrome for Testing CDN」이라고만 적는다),
+ *    dnf 의 거울은 `*.amazonaws.com` 아래라고 보았다. 실물에서 막히면 `docs/findings.md` 에 적고 고친다.
+ */
+export const BROWSER_INSTALL_HOSTS: ReadonlyArray<string> = [NPM_REGISTRY, "storage.googleapis.com", "googlechromelabs.github.io", "edgedl.me.gvt1.com", "*.amazonaws.com", "cdn.amazonlinux.com"];
+
+const NPM_PREFIX = `${SANDBOX_PATHS.browser}/npm`;
+
+const BIN = `${NPM_PREFIX}/bin/agent-browser`;
+
+export const VIEWERS_FILE = `${SANDBOX_PATHS.browser}/viewers.json`;
+
+/** 데몬을 부를 때의 환경(에이전트 사용자). 데몬의 값은 실행기의 환경(`sandboxEnv`)과 같은 것을 쓴다 */
+const browserEnv = (): Record<string, string> => ({ HOME: SANDBOX_PATHS.home, LANG: "C.UTF-8", ...BROWSER_DAEMON_ENV });
+
+/** 기본 사용자로 까는 동안의 환경 */
+const installEnv = (): Record<string, string> => ({ HOME: SANDBOX_DEFAULT_HOME, LANG: "C.UTF-8" });
+
+/** 데몬은 에이전트 사용자로 부른다 */
+const asAgent = { env: browserEnv(), user: SANDBOX_AGENT.name } as const;
+
+/** agent-browser 와 Chromium 을 깐다. 표지(`version`)가 지금 판이면 건너뛴다. 깔려고 정책을 넓혔으면 `true` 이고, 되돌리는 것은 부른 쪽이다 */
+const ensureBrowser = async (machine: SandboxMachine, policy: ReturnType<typeof sandboxNetworkPolicy>): Promise<boolean> =>
+{
+    const marker = `${SANDBOX_PATHS.browser}/version`;
+
+    if ((await machine.readFile(marker))?.trim() === AGENT_BROWSER_VERSION)
+    {
+        return false;
+    }
+
+    await machine.setNetwork(withHosts(policy, BROWSER_INSTALL_HOSTS));
+    await ensured(machine, "npm", ["install", "-g", "--prefix", NPM_PREFIX, `agent-browser@${AGENT_BROWSER_VERSION}`, "--no-audit", "--no-fund", "--loglevel=error"], { env: installEnv() });
+    // ⚠ 에이전트의 셸이 PATH 를 바꾸지 않고도 부르게 한다
+    await ensured(machine, "ln", ["-sf", BIN, "/usr/local/bin/agent-browser"], { sudo: true });
+    // ⚠ `--with-deps` 는 Chromium 의 시스템 라이브러리를 패키지 관리자(dnf)로 깐다. root 가 아니면 CLI 가 스스로 sudo 를 부른다(agent-browser 문서)
+    await ensured(machine, BIN, ["install", "--with-deps"], { env: installEnv() });
+    // ⚠ 에이전트 사용자는 sudo 가 없어 시스템 라이브러리는 위에서 깔고, Chromium 만 그 사용자의 HOME 에 다시 받는다. 데몬은 제 HOME 에서 찾는다
+    await ensured(machine, BIN, ["install"], asAgent);
+    await machine.writeFiles([{ path: marker, content: utf8(AGENT_BROWSER_VERSION) }]);
+
+    return true;
+};
+
+/** 스트림을 고정 포트에 연다. 데몬이 없으면 빈 쪽을 열어 띄운다 */
+const ensureStream = async (machine: SandboxMachine): Promise<void> =>
+{
+    const status = await machine.run(BIN, ["stream", "status", "--json"], asAgent);
+
+    if (status.exitCode !== 0)
+    {
+        await ensured(machine, BIN, ["open", "about:blank"], asAgent);
+    }
+
+    if (status.exitCode !== 0 || !status.stdout.includes(`"port":${STREAM_PORT}`))
+    {
+        // ⚠ 이미 그 포트로 열려 있으면 실패할 수 있어 종료 코드를 보지 않는다. 다음의 상태 확인이 대신한다
+        await machine.run(BIN, ["stream", "enable", "--port", String(STREAM_PORT)], asAgent);
+    }
+};
+
+/** 문지기가 포트를 듣고 있지 않으면 띄운다 */
+const ensureGate = async (machine: SandboxMachine): Promise<void> =>
+{
+    const listening = await machine.run("bash", ["-c", `exec 3<>/dev/tcp/127.0.0.1/${GATE_PORT}`], {});
+
+    if (listening.exitCode === 0)
+    {
+        return;
+    }
+
+    await machine.spawn("node", [`${SANDBOX_PATHS.runner}/runner.mjs`, "browser-gate"], {
+        cwd: SANDBOX_PATHS.browser,
+        env: { HOME: SANDBOX_DEFAULT_HOME, OS_BROWSER_GATE_PORT: String(GATE_PORT), OS_BROWSER_STREAM_PORT: String(STREAM_PORT), OS_BROWSER_VIEWERS: VIEWERS_FILE },
+    });
+};
+
+/** 보기 목록에 이 사람의 열쇠(해시)를 더한다. 만료된 줄은 걷는다 */
+const allowViewer = async (machine: SandboxMachine, request: BrowserOpenRequest): Promise<void> =>
+{
+    const existing = await machine.readFile(VIEWERS_FILE);
+
+    await machine.writeFiles([{ path: VIEWERS_FILE, content: utf8(viewersFileWith(existing, request.viewer, request.now)) }]);
+};
+
+/**
+ * 주소를 열지 못한 까닭(2026-11-08 실물). Limited 환경이 막은 호스트는 Chromium 이 이름을 풀지 못한다(`net::ERR_NAME_NOT_RESOLVED`).
+ * 없는 주소도 같은 오류라 둘을 가르지 못한다. 스트림은 그대로 살아 있어 곁칸은 연결을 끊지 않고 까닭만 보인다.
+ */
+export const navigationReason = (url: string, output: string): string =>
+{
+    const host = URL.canParse(url) ? new URL(url).hostname : url;
+
+    if (output.includes("ERR_NAME_NOT_RESOLVED") || output.includes("ERR_BLOCKED") || output.includes("ERR_CONNECTION_REFUSED"))
+    {
+        return `${host} 페이지를 열지 못했어요. 없는 주소이거나 이 환경에서 막아 둔 주소예요.`;
+    }
+
+    return `${host} 페이지를 열지 못했어요. 잠시 뒤 다시 열어 주세요.`;
+};
+
+/** `https://…` 의 공개 주소를 WebSocket 의 주소로 */
+const streamUrlOf = (domain: string): string => domain.replace(/^http/u, "ws");
+
+export const OLD_SANDBOX_REASON = "이 대화의 컴퓨터에서는 브라우저를 켤 수 없어요. 브라우저가 생기기 전에 세운 컴퓨터예요.";
+
+export const OPEN_FAILED_REASON = "브라우저를 켜지 못했어요. 잠시 뒤 다시 연결해 주세요.";
+
+export const sandboxBrowserHost = (options: SandboxHostOptions): BrowserHost => ({
+    open: async (seat: RunnerSeat, request: BrowserOpenRequest): Promise<BrowserEndpoint> =>
+    {
+        const name = sandboxName(options.prefix, seat.key);
+        const networking: Networking = seat.computer?.networking ?? { type: "limited" };
+
+        try
+        {
+            const machine = await options.api.open(openRequest(name, seat));
+            const domain = machine.domain(GATE_PORT);
+
+            // ⚠ 13b 전에 포트 없이 세운 자리다. 이름 있는 샌드박스의 포트는 세울 때 정해져, 지우고 다시 세우기 전에는 열 수 없다
+            if (domain === undefined)
+            {
+                return { kind: "unavailable", reason: OLD_SANDBOX_REASON };
+            }
+
+            const policy = sandboxNetworkPolicy({ networking, required: options.required });
+            // ⚠ 이미 깔린 자리에서는 정책을 건드리지 않는다. 도는 차례가 연 MCP 호스트와 네트워크 시크릿의 헤더 주입이 그대로 남는다
+            let widened = false;
+
+            try
+            {
+                await ensureAgent(machine);
+                widened = await ensureRunner(machine, options.bundle(), policy);
+                widened = (await ensureBrowser(machine, policy)) || widened;
+            }
+            catch (error)
+            {
+                // 깔다가 멈춘 자리는 어디까지 넓혔는지 모르니 늘 되돌린다
+                widened = true;
+                throw error;
+            }
+            finally
+            {
+                if (widened)
+                {
+                    // ⚠ 되돌리는 정책에는 차례의 MCP 호스트 · 시크릿이 없다. 깔던 동안 돈 차례는 다음 차례에 제 정책을 다시 건다
+                    await machine.setNetwork(policy);
+                }
+            }
+
+            await ensureStream(machine);
+            await allowViewer(machine, request);
+            await ensureGate(machine);
+
+            if (request.navigate !== undefined)
+            {
+                const navigated = await machine.run(BIN, ["open", request.navigate], asAgent);
+
+                if (navigated.exitCode !== 0)
+                {
+                    return { kind: "failed", reason: navigationReason(request.navigate, `${navigated.stderr}\n${navigated.stdout}`) };
+                }
+            }
+
+            return { kind: "ready", url: streamUrlOf(domain) };
+        }
+        catch (error)
+        {
+            console.error(`[kernel] 자리의 브라우저를 켜지 못했어요(${name})`, error);
+
+            // ⚠ 오류의 글은 창에 싣지 않는다. 명령의 stderr 는 샌드박스 안(모델이 고칠 수 있는 곳)에서 오고 안쪽 사정도 담는다
+            return { kind: "failed", reason: OPEN_FAILED_REASON };
+        }
+    },
+});

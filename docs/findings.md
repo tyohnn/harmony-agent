@@ -1043,3 +1043,15 @@ Console 열쇠(`CLAUDE_API_KEY`)로 뜬 아홉 녹취와, 그것으로 도는 e2
 | SDK 의 `asUser().runCommand` 는 환경을 `sudo -u … env KEY=VAL` 로 명령줄에 싣는다. `sudo --preserve-env=<이름> -n -u os-agent` 에 값은 명령의 `env` 칸으로 주면 실행기는 값을 받고 샌드박스의 어느 `/proc/*/cmdline` 에도 열쇠가 없다 | 실물(2026-11-08) |
 | `os-agent` 로 띄운 실행기(`asUser().runCommand({ detached, stdin })`)는 uid 4242 · HOME `/home/os-agent` · cwd `/vercel/sandbox/seat/work` 로 돌고, 작업 폴더의 git 기록을 읽고 `seat` 밑에 쓴다 | 실물(2026-11-08) |
 | 이 컨테이너의 열쇠는 프록시가 `api.vercel.com` 에만 붙인다. 시험에서는 `fetch` 로 `https://vercel.com/api` 를 `https://api.vercel.com` 으로 바꾸고 `authorization` 머리를 빼고, `NODE_USE_ENV_PROXY=1` 로 돌린다 | 실물(2026-11-08) |
+
+## 자리의 브라우저(2026-11-08, 13b)
+
+C-6 의 샌드박스 어댑터로 자리의 샌드박스에 agent-browser 를 띄우고 문지기 포트로 스트림을 받았다. 잰 것과 추측은 `docs/decisions/2026-11-08-원격-브라우저는-자리의-샌드박스에서-agent-browser-로-띄우고-창은-그-스트림을-비춘다.md` 「실물에서 잰 것」에 있다.
+
+| 본 것 | 근거 |
+|---|---|
+| Limited 샌드박스의 들어오는 포트(9224)로 프레임을 받았다. 첫 자리 54초, 그다음 2초 | 실물 |
+| 연결 직후의 주소는 `url` 이 아니라 `tabs` 로 온다. 프레임의 그림 높이(577)와 `deviceHeight`(720)가 다르다. 곁칸은 둘 다 그림 쪽을 따른다 | 실물 |
+| Limited 가 막은 호스트는 `net::ERR_NAME_NOT_RESOLVED` 다 | 실물 |
+| 모델이 Bash 의 agent-browser 로 사람이 보는 탭을 움직이는지 | 추측. 실물 차례로 재지 않았다 |
+| 데몬 · Chromium 을 `os-agent` 로 띄우면(설치 · 문지기는 기본 사용자) 첫 자리 59초에 `ready` 이고, 데몬과 Chrome 은 uid 4242 · Chrome 은 `/home/os-agent/.agent-browser` · 프로필은 `seat/.browser-profile` 에 선다. 같은 HOME · 프로필로 `os-agent` 가 부른 `get url` 이 서버가 연 주소를 돌려준다. `seat` · 홈 · `/tmp` 밖에 uid 4242 의 파일이 없다 | 실물(2026-11-08, 보안 리뷰 #32) |
