@@ -3,9 +3,11 @@ import { randomUUID } from "node:crypto";
 import {
     canEditSecrets,
     defaultEnvironmentDraft,
+    envNameUsable,
     emptySecrets,
     environmentIssues,
     sealSecrets,
+    secretHostUsable,
     secretIssues,
     secretsChanged,
     validHost,
@@ -277,15 +279,16 @@ export const openEnvironmentSecrets = async (id: string, config: KernelConfig): 
     }
 
     const open = (sealed: string, slot: string): string | undefined => (vault.ok ? unseal(vault.keys, sealed, secretContextOf(config.tenantId, id, slot)) : undefined);
+    // ⚠ 저장할 때의 이름 · 호스트 규칙을 실을 때 한 번 더 건다(규칙이 생기기 전의 줄 · 장부에 바로 적힌 줄)
     const env = stored.env_vars.flatMap(({ name, sealed }): Array<[string, string]> =>
     {
-        const value = open(sealed, `env:${name}`);
+        const value = envNameUsable(name) ? open(sealed, `env:${name}`) : undefined;
 
         return value === undefined ? [] : [[name, value]];
     });
     const headers = stored.network.flatMap(({ host, header, sealed }) =>
     {
-        const value = open(sealed, `host:${host}`);
+        const value = secretHostUsable(host, validHost) ? open(sealed, `host:${host}`) : undefined;
 
         return value === undefined ? [] : [{ host, header, value }];
     });

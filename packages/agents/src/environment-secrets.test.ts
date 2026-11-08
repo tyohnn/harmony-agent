@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { validHost } from "./environment";
-import { canEditSecrets, sealSecrets, secretIssues, secretsChanged, secretsView, SECRETS_LIMIT, type StoredEnvironmentSecrets } from "./environment-secrets";
+import { canEditSecrets, envNameUsable, sealSecrets, secretHostUsable, secretIssues, secretsChanged, secretsView, SECRETS_LIMIT, type StoredEnvironmentSecrets } from "./environment-secrets";
 
 /**
  * 환경의 비밀(2026-11-08). 값은 받는 모양에만 있고, 밖으로 내는 모양에는 이름 · 호스트 · 헤더만 있다.
@@ -80,6 +80,14 @@ describe("환경의 비밀", () =>
         expect(secretsChanged({ ...same, env_vars: [{ name: "MY_API_KEY", value: "새 값" }] }, existing)).toBe(true);
         expect(secretsChanged({ ...same, env_vars: [] }, existing)).toBe(true);
         expect(secretsChanged({ ...same, network: [{ host: "api.github.com", header: "X-Token" }] }, existing)).toBe(true);
+    });
+
+    it("세션에 실을 때도 같은 규칙이다: 실행기 · 클로드 코드가 쓰는 이름(CLAUDE_ 포함)과 와일드카드 호스트는 싣지 않는다", () =>
+    {
+        expect(envNameUsable("MY_API_KEY")).toBe(true);
+        expect(["CLAUDE_CONFIG_DIR", "ANTHROPIC_CUSTOM_HEADERS", "OS_PLAYGROUND_X", "NODE_OPTIONS", "1BAD"].some(envNameUsable)).toBe(false);
+        expect(secretHostUsable("api.github.com", validHost)).toBe(true);
+        expect(secretHostUsable("*.vercel.app", validHost)).toBe(false);
     });
 
     it("비밀은 조직 소유자와 만든 사람만 바꾸고, 만든 사람이 없는 환경은 소유자만, 사람 없이 도는 길은 아무도 바꾸지 못한다", () =>

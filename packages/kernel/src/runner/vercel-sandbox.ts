@@ -54,9 +54,11 @@ export const vercelPolicy = (policy: SandboxNetworkPolicy): NetworkPolicy =>
         return { allow: [...policy.allow] };
     }
 
+    // ⚠ 헤더를 붙일 호스트는 목록에 없어도 늘 규칙으로 적는다. 빠지면 그 호스트의 요청에 헤더가 조용히 붙지 않는다
     const rules = new Map(inject.map((entry) => [entry.host, [{ transform: [{ headers: { ...entry.headers } }] }]]));
+    const hosts = [...new Set([...policy.allow, ...rules.keys()])];
 
-    return { allow: Object.fromEntries(policy.allow.map((host) => [host, rules.get(host) ?? []])) };
+    return { allow: Object.fromEntries(hosts.map((host) => [host, rules.get(host) ?? []])) };
 };
 
 export const vercelSandboxes = (options: VercelSandboxOptions = {}): SandboxApi => ({

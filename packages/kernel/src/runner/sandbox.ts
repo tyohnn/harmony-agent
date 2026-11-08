@@ -305,7 +305,8 @@ export const sandboxHost = (options: SandboxHostOptions): RunnerHost => ({
         {
             const reason = error instanceof Error ? error.message : String(error);
 
-            console.error(`[kernel] 자리의 샌드박스를 켜지 못했어요(${name})`, error);
+            // ⚠ 오류 객체는 통째로 남기지 않는다. 요청 본문(네트워크 정책의 헤더 값)을 담을 수 있다
+            console.error(`[kernel] 자리의 샌드박스를 켜지 못했어요(${name}): ${reason}`);
             queue.push({ type: "end", error: `자리의 샌드박스를 켜지 못했어요: ${reason}` });
             queue.end();
         };

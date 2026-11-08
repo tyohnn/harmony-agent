@@ -180,6 +180,17 @@ describe("환경의 비밀", () =>
         expect((await seatSecrets(deployment, config))?.env).toEqual({ MY_API_KEY: SECRET });
         expect(await seatSecrets(undefined, config)).toBeUndefined();
     });
+
+    it("장부에 바로 적힌 줄이라도 실을 때 실행기의 이름과 와일드카드 호스트는 빼고 연다", async () =>
+    {
+        const id = await created();
+        const stored = await config.store.environmentSecrets(config.tenantId, id);
+        const sealed = stored?.env_vars[0]?.sealed ?? "";
+
+        await config.store.updateEnvironment(config.tenantId, id, { sealedSecrets: { env_vars: [{ name: "CLAUDE_CONFIG_DIR", sealed }, ...(stored?.env_vars ?? [])], network: [{ host: "*.vercel.app", header: "Authorization", sealed }] } }, "2026-11-08T00:00:00.000Z");
+
+        expect(await openEnvironmentSecrets(id, config)).toEqual({ env: { MY_API_KEY: SECRET }, headers: [] });
+    });
 });
 
 const me = (config: KernelConfig): string | undefined => (config.principal.kind === "person" ? config.principal.userId : undefined);

@@ -125,8 +125,9 @@ export const realTurn = async (session: LiveSession, config: KernelConfig, conte
 
         return undefined;
     });
-    // ⚠ 환경의 비밀을 읽지 못하면 비밀 없이 돈다. 까닭에는 값이 없다(`openEnvironmentSecrets` 는 값을 던지지 않는다)
-    const secrets = await seatSecrets(instance?.record, config).catch((error: unknown) =>
+    // ⚠ 환경의 비밀은 자리마다 기계를 나누는 호스트(샌드박스)에만 싣는다. 나누지 않는 호스트(자식 프로세스 · 같은 프로세스)에서는 다른 차례 · 다른 조직의
+    //   셸이 같은 기계의 프로세스 환경을 읽을 수 있다(보안 리뷰 2026-11-08, 드라이브의 #28 과 같은 까닭). 읽지 못하면 비밀 없이 돈다. 까닭에는 값이 없다
+    const secrets = host.isolatesSeats !== true ? undefined : await seatSecrets(instance?.record, config).catch((error: unknown) =>
     {
         console.error(`[kernel] 환경의 비밀을 풀지 못했어요(${session.id})`, error instanceof Error ? error.message : "");
 

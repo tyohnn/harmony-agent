@@ -64,7 +64,7 @@ export { AppCredentialAccess, blankEnvironmentDraft, CloudConfig, ComputerSpec, 
 export type { Environment, EnvironmentIssue, EnvironmentIssueKind, PackageManager } from "./environment";
 export { HOSTINGS, Metadata, METADATA_KEY_LIMIT, METADATA_LIMIT, METADATA_VALUE_LIMIT, metadataEntryIssues } from "./environment-metadata";
 export type { Hosting, MetadataEntryIssue, MetadataIssueKind } from "./environment-metadata";
-export { canEditSecrets, DEFAULT_SECRET_HEADER, emptySecrets, ENV_VAR_NAME_LIMIT, EnvironmentSecretsDraft, EnvVarDraft, NetworkSecretDraft, sealSecrets, SECRET_VALUE_LIMIT, SECRETS_LIMIT, secretIssues, secretsChanged, secretsView } from "./environment-secrets";
+export { canEditSecrets, DEFAULT_SECRET_HEADER, emptySecrets, ENV_VAR_NAME_LIMIT, envNameUsable, EnvironmentSecretsDraft, EnvVarDraft, NetworkSecretDraft, sealSecrets, SECRET_VALUE_LIMIT, SECRETS_LIMIT, secretHostUsable, secretIssues, secretsChanged, secretsView } from "./environment-secrets";
 export type { EnvironmentSecretsView, SecretIssue, SecretIssueKind, StoredEnvironmentSecrets } from "./environment-secrets";
 export { hostOfUrl, PACKAGE_MANAGER_HOSTS, sandboxNetworkPolicy } from "./sandbox-network";
 export type { HeaderInjection, SandboxNetworkInput, SandboxNetworkPolicy } from "./sandbox-network";

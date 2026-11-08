@@ -75,7 +75,7 @@ export const sandboxNetworkPolicy = ({ networking, required, mcpHosts = [], secr
     // ⚠ 헤더를 붙이려면 호스트마다 규칙을 적어야 해서, 제한 없음도 모든 호스트(`*`) + 시크릿의 호스트로 적는다
     if (networking.type === "unrestricted")
     {
-        return inject.length === 0 ? "allow-all" : { allow: ["*"], inject };
+        return inject.length === 0 ? "allow-all" : { allow: ["*", ...inject.map((entry) => entry.host)], inject };
     }
 
     const hosts = [

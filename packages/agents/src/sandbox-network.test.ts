@@ -57,7 +57,7 @@ describe("네트워크 시크릿", () =>
 
     it("제한 없음이어도 시크릿이 있으면 모든 호스트(*)와 시크릿의 호스트를 적고, 없으면 allow-all 그대로다", () =>
     {
-        expect(sandboxNetworkPolicy({ networking: { type: "unrestricted" }, required, secrets: secrets.slice(0, 1) })).toEqual({ allow: ["*"], inject: [{ host: "api.github.com", headers: { Authorization: "Bearer ghp_x" } }] });
+        expect(sandboxNetworkPolicy({ networking: { type: "unrestricted" }, required, secrets: secrets.slice(0, 1) })).toEqual({ allow: ["*", "api.github.com"], inject: [{ host: "api.github.com", headers: { Authorization: "Bearer ghp_x" } }] });
         expect(sandboxNetworkPolicy({ networking: { type: "unrestricted" }, required, secrets: [] })).toBe("allow-all");
     });
 });
