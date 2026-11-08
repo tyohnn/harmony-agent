@@ -4,7 +4,7 @@ import { join, relative, sep } from "node:path";
 
 import { hostOfUrl, sandboxNetworkPolicy, type Networking, type SandboxNetworkPolicy } from "@os-playground/agents";
 
-import { messageQueue, type RunnerHost, type RunnerLink, type RunnerSeat } from "./host";
+import { messageQueue, withSeatEnv, type RunnerHost, type RunnerLink, type RunnerSeat } from "./host";
 import type { TurnSpec } from "./spec";
 import { decodeFromRunner, encodeLine, type FromRunner, type ToRunner } from "./wire";
 
@@ -210,7 +210,7 @@ const NPM_REGISTRY = "registry.npmjs.org";
 
 /** SDK 를 까는 동안만 npm 저장소를 더 연 정책 */
 const withRegistry = (policy: SandboxNetworkPolicy): SandboxNetworkPolicy =>
-    policy === "allow-all" ? policy : { allow: [...new Set([...policy.allow, NPM_REGISTRY])] };
+    policy === "allow-all" ? policy : { ...policy, allow: [...new Set([...policy.allow, NPM_REGISTRY])] };
 
 const ensured = async (machine: SandboxMachine, cmd: string, args: ReadonlyArray<string>, options: SandboxRunOptions): Promise<void> =>
 {
@@ -279,7 +279,9 @@ const ensureWork = async (machine: SandboxMachine, sample: () => ReadonlyArray<S
         return;
     }
 
+    // ⚠ 운영은 본보기 없이 빈 폴더로 시작한다(`seedsSample`). 파일을 하나도 쓰지 않아도 옮길 자리는 있어야 한다
     await ensured(machine, "rm", ["-rf", SANDBOX_PATHS.sample], {});
+    await ensured(machine, "mkdir", ["-p", SANDBOX_PATHS.sample], {});
     await machine.writeFiles(sample().map((file) => ({ path: `${SANDBOX_PATHS.sample}/${file.path}`, content: file.content })));
     await ensured(machine, "bash", ["-c", [
         "set -e",
@@ -358,7 +360,8 @@ export const sandboxHost = (options: SandboxHostOptions): RunnerHost => ({
         {
             const reason = error instanceof Error ? error.message : String(error);
 
-            console.error(`[kernel] 자리의 샌드박스를 켜지 못했어요(${name})`, error);
+            // ⚠ 오류 객체는 통째로 남기지 않는다. 요청 본문(네트워크 정책의 헤더 값)을 담을 수 있다
+            console.error(`[kernel] 자리의 샌드박스를 켜지 못했어요(${name}): ${reason}`);
             queue.push({ type: "end", error: `자리의 샌드박스를 켜지 못했어요: ${reason}` });
             queue.end();
         };
@@ -399,7 +402,8 @@ export const sandboxHost = (options: SandboxHostOptions): RunnerHost => ({
             }
 
             const machine = await options.api.open({ name, vcpus: seat.computer?.vcpus ?? 2, tags: { app: "os-playground", seat: seat.key.slice(0, 200) } });
-            const policy = sandboxNetworkPolicy({ networking, required: options.required, mcpHosts: mcpHostsOf(spec) });
+            // ⚠ 네트워크 시크릿은 정책의 헤더 주입으로만 간다(바깥 프록시가 붙인다). 실행기의 환경 · 명세에는 싣지 않는다
+            const policy = sandboxNetworkPolicy({ networking, required: options.required, mcpHosts: mcpHostsOf(spec), secrets: seat.secrets?.headers ?? [] });
 
             await ensureAgent(machine);
             await ensureRunner(machine, options.bundle(), policy);
@@ -407,7 +411,7 @@ export const sandboxHost = (options: SandboxHostOptions): RunnerHost => ({
             await machine.setNetwork(policy);
 
             const plugins = await ensurePlugins(machine, spec);
-            const started = await machine.spawn("node", [`${SANDBOX_PATHS.runner}/runner.mjs`], { cwd: SANDBOX_PATHS.work, env: sandboxEnv(env), user: SANDBOX_AGENT.name });
+            const started = await machine.spawn("node", [`${SANDBOX_PATHS.runner}/runner.mjs`], { cwd: SANDBOX_PATHS.work, env: withSeatEnv(seat, sandboxEnv(env)), user: SANDBOX_AGENT.name });
 
             void (async () =>
             {

@@ -70,10 +70,18 @@ const ENV_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const HEADER_NAME = /^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/;
 
 /**
- * 덮지 못하는 이름. 실행기가 쓰는 자리(`ANTHROPIC_` · `OS_PLAYGROUND_` · `PATH` · `HOME`)와, 셸에 넣으면 세션의 트래픽을 돌리거나 코드를 끼워
+ * 덮지 못하는 이름. 실행기가 쓰는 자리(`ANTHROPIC_` · `OS_PLAYGROUND_` · `CLAUDE_` · `PATH` · `HOME`)와, 셸에 넣으면 세션의 트래픽을 돌리거나 코드를 끼워
  * 넣는 이름(프록시 · `NODE_OPTIONS` · `LD_PRELOAD` · `BASH_ENV` 등)이다(보안 리뷰 2026-11-08). 대소문자를 가리지 않는다.
  */
-const RESERVED_ENV = /^(ANTHROPIC_|OS_PLAYGROUND_)|^(PATH|HOME|SHELL|USER|HTTPS?_PROXY|ALL_PROXY|NO_PROXY|NODE_OPTIONS|NODE_PATH|LD_PRELOAD|LD_LIBRARY_PATH|DYLD_INSERT_LIBRARIES|BASH_ENV|ENV|PROMPT_COMMAND)$/i;
+const RESERVED_ENV = /^(ANTHROPIC_|OS_PLAYGROUND_|CLAUDE_)|^(PATH|HOME|SHELL|USER|HTTPS?_PROXY|ALL_PROXY|NO_PROXY|NODE_OPTIONS|NODE_PATH|LD_PRELOAD|LD_LIBRARY_PATH|DYLD_INSERT_LIBRARIES|BASH_ENV|ENV|PROMPT_COMMAND)$/i;
+
+/**
+ * 세션에 실어도 되는 환경 변수 이름 · 시크릿 호스트인지. 저장할 때의 검사(`secretIssues`)와 같은 규칙을 실을 때 한 번 더 건다.
+ * 규칙이 생기기 전에 적힌 줄이나 장부에 바로 적힌 줄이 실행기의 이름을 덮거나 와일드카드에 토큰을 묶지 못하게 한다.
+ */
+export const envNameUsable = (name: string): boolean => name.length <= ENV_VAR_NAME_LIMIT && ENV_NAME.test(name) && !RESERVED_ENV.test(name);
+
+export const secretHostUsable = (host: string, validHost: (host: string) => boolean): boolean => !host.startsWith("*.") && validHost(host);
 
 export type SecretIssueKind =
     | "invalid_env_name"
@@ -196,3 +204,28 @@ export const sealSecrets = (draft: EnvironmentSecretsDraft, existing: StoredEnvi
         }),
     };
 };
+
+/**
+ * 초안이 지금 비밀을 바꾸는지. 양식은 늘 비밀 전체를 보내므로, 값을 적은 줄이 없고 줄(이름 · 호스트 · 헤더)이 차례까지 같으면 바꾸지 않는 것이다.
+ * 비밀을 보내지 않은 초안(`undefined`)도 바꾸지 않는다.
+ */
+export const secretsChanged = (draft: EnvironmentSecretsDraft | undefined, existing: StoredEnvironmentSecrets): boolean =>
+{
+    if (draft === undefined)
+    {
+        return false;
+    }
+
+    const filled = [...draft.env_vars, ...draft.network].some((row) => (row.value ?? "") !== "");
+    const names = draft.env_vars.map((row) => row.name.trim()).join("\n") !== existing.env_vars.map((row) => row.name).join("\n");
+    const hosts = draft.network.map((row) => `${row.host.trim().toLowerCase()} ${headerOf(row)}`).join("\n") !== existing.network.map((row) => `${row.host} ${row.header}`).join("\n");
+
+    return filled || names || hosts;
+};
+
+/**
+ * 비밀을 바꿀 수 있는 사람(2026-11-08, 사람의 결정): 조직의 소유자와 그 환경을 만든 사람이다. 다른 구성원은 환경의 나머지 칸은 고쳐도 비밀은
+ * 넣거나 바꾸거나 지우지 못한다. 만든 사람이 적히지 않은 환경(기본 환경 · 칸이 생기기 전의 환경)은 소유자만 바꾼다. 사람 없이 도는 길은 바꾸지 못한다.
+ */
+export const canEditSecrets = (person: { readonly userId: string; readonly role: string } | undefined, createdBy: string | undefined): boolean =>
+    person !== undefined && (person.role === "owner" || (createdBy !== undefined && person.userId === createdBy));
