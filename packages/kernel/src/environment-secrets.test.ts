@@ -1,0 +1,138 @@
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { blankEnvironmentDraft, memoryStore, type EnvironmentDraft, type EnvironmentSecretsDraft } from "@os-playground/agents";
+
+import type { KernelConfig } from "./config";
+import { createEnvironment, getEnvironment, listEnvironments, openEnvironmentSecrets, secretContextOf, updateEnvironment } from "./environments";
+import { tempRoot } from "./testing/root";
+import { unseal, vaultKey } from "./vault";
+
+/**
+ * 환경의 비밀(2026-11-08, `docs/decisions/2026-11-08-금고-대신-환경.md`). 환경 변수 · 네트워크 시크릿의 값은 받은 자리에서 봉인하고 어떤 읽기 길도
+ * 값을 돌려주지 않는다. 지운 금고의 「값은 목록과 상세 어디에도 돌아오지 않는다」를 옮겨 왔다.
+ */
+const SECRET = "sk-live-아주-비밀-1234567890";
+const TOKEN = "Bearer ghp_아주비밀토큰_0987654321";
+const temp = tempRoot("kernel-environment-secrets-");
+let config: KernelConfig;
+
+beforeEach(() =>
+{
+    config = { ...temp.config, store: memoryStore() };
+});
+
+afterAll(() => temp.cleanup());
+
+const secrets = (patch: Partial<EnvironmentSecretsDraft> = {}): EnvironmentSecretsDraft => ({
+    env_vars: [{ name: "MY_API_KEY", value: SECRET }],
+    network: [{ host: "api.github.com", header: "Authorization", value: TOKEN }],
+    ...patch,
+});
+
+const draft = (patch: Partial<EnvironmentDraft> = {}): EnvironmentDraft => ({ ...blankEnvironmentDraft(), name: "깃허브", secrets: secrets(), ...patch });
+
+const created = async (patch: Partial<EnvironmentDraft> = {}): Promise<string> =>
+{
+    const written = await createEnvironment(draft(patch), config);
+
+    if (written.kind !== "saved")
+    {
+        throw new Error(written.kind);
+    }
+
+    return written.environment.id;
+};
+
+describe("환경의 비밀", () =>
+{
+    it("값은 만들기 · 고치기의 답과 목록 · 상세 어디에도 돌아오지 않고, 이름 · 호스트 · 헤더만 돌아온다", async () =>
+    {
+        const written = await createEnvironment(draft(), config);
+        const id = written.kind === "saved" ? written.environment.id : "";
+        const updated = await updateEnvironment(id, draft({ name: "깃허브 2" }), config);
+        const answers = JSON.stringify([written, updated, await listEnvironments(config), await getEnvironment(id, config)]);
+
+        expect(answers).not.toContain(SECRET);
+        expect(answers).not.toContain("ghp_");
+        expect(answers).not.toContain("v1.");
+        expect(await getEnvironment(id, config)).toMatchObject({ secrets: { env_vars: [{ name: "MY_API_KEY" }], network: [{ host: "api.github.com", header: "Authorization" }] } });
+    });
+
+    it("장부에는 봉인한 글만 있고, 그 글은 조직 · 환경 · 줄의 문맥으로만 풀린다", async () =>
+    {
+        const id = await created();
+        const stored = await config.store.environmentSecrets(config.tenantId, id);
+        const key = vaultKey(config.root);
+        const sealed = stored?.env_vars[0]?.sealed ?? "";
+
+        expect(JSON.stringify(stored)).not.toContain(SECRET);
+        expect(key.ok).toBe(true);
+
+        if (key.ok)
+        {
+            expect(unseal([key.key], sealed, secretContextOf(config.tenantId, id, "env:MY_API_KEY"))).toBe(SECRET);
+            expect(unseal([key.key], sealed, secretContextOf(config.tenantId, id, "env:OTHER"))).toBeUndefined();
+            expect(unseal([key.key], sealed, secretContextOf(config.tenantId, "other-environment", "env:MY_API_KEY"))).toBeUndefined();
+        }
+    });
+
+    it("푼 비밀은 셸의 환경 변수와 호스트마다의 헤더다", async () =>
+    {
+        const id = await created();
+
+        expect(await openEnvironmentSecrets(id, config)).toEqual({ env: { MY_API_KEY: SECRET }, headers: [{ host: "api.github.com", header: "Authorization", value: TOKEN }] });
+    });
+
+    it("고칠 때 값을 비운 줄은 지금 값을 두고, 새 값은 바꾸며, 뺀 줄은 지우고, 비밀을 보내지 않으면 그대로 둔다", async () =>
+    {
+        const id = await created();
+
+        await updateEnvironment(id, draft({ secrets: { env_vars: [{ name: "MY_API_KEY" }, { name: "REGION", value: "ap-northeast-2" }], network: [] } }), config);
+        expect(await openEnvironmentSecrets(id, config)).toEqual({ env: { MY_API_KEY: SECRET, REGION: "ap-northeast-2" }, headers: [] });
+
+        await updateEnvironment(id, { ...blankEnvironmentDraft(), name: "깃허브" }, config);
+        expect((await openEnvironmentSecrets(id, config))?.env).toEqual({ MY_API_KEY: SECRET, REGION: "ap-northeast-2" });
+
+        await updateEnvironment(id, draft({ secrets: { env_vars: [{ name: "MY_API_KEY", value: "새 값" }], network: [] } }), config);
+        expect((await openEnvironmentSecrets(id, config))?.env).toEqual({ MY_API_KEY: "새 값" });
+    });
+
+    it("새 이름에 값이 없거나, 실행기가 쓰는 이름이거나, 틀린 호스트 · 헤더면 저장하지 않고 고칠 곳을 돌려준다", async () =>
+    {
+        const id = await created();
+        const invalid = await updateEnvironment(id, draft({
+            secrets: {
+                env_vars: [{ name: "NEW_ONE" }, { name: "ANTHROPIC_API_KEY", value: "x" }, { name: "1BAD", value: "x" }],
+                network: [{ host: "https://api.github.com", value: "x" }, { host: "api.example.com", header: "나쁜 헤더", value: "x" }],
+            },
+        }), config);
+
+        expect(invalid).toMatchObject({
+            kind: "invalid",
+            issues: [
+                { kind: "missing_secret_value", at: "secrets.env_vars.0" },
+                { kind: "reserved_env_name", at: "secrets.env_vars.1" },
+                { kind: "invalid_env_name", at: "secrets.env_vars.2" },
+                { kind: "invalid_secret_host", at: "secrets.network.0" },
+                { kind: "invalid_secret_header", at: "secrets.network.1" },
+            ],
+        });
+        expect((await openEnvironmentSecrets(id, config))?.env).toEqual({ MY_API_KEY: SECRET });
+    });
+
+    it("봉인할 열쇠가 없는 프로덕션에서는 새 값을 받지 않는다", async () =>
+    {
+        vi.stubEnv("NODE_ENV", "production");
+        vi.stubEnv("KERNEL_VAULT_KEY", "");
+
+        try
+        {
+            expect(await createEnvironment(draft(), config)).toEqual({ kind: "sealed_unavailable" });
+            expect(await listEnvironments(config)).toHaveLength(1);
+        }
+        finally
+        {
+            vi.unstubAllEnvs();
+        }
+    });
+});

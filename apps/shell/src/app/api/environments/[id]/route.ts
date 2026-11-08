@@ -3,6 +3,7 @@ import { connection } from "next/server";
 import { decodeEnvironmentDraft } from "@os-playground/agents";
 import { deleteEnvironment, environmentDeployments, getEnvironment, updateEnvironment } from "@os-playground/kernel";
 
+import { environmentWritten } from "../../_lib/environments";
 import { asPerson } from "../../_lib/kernel";
 
 /**
@@ -50,7 +51,7 @@ export const PATCH = asPerson(async (request, { params }: Params, kernel): Promi
         return Response.json({ error: "보관한 환경은 고칠 수 없어요." }, { status: 409 });
     }
 
-    return written.kind === "invalid" ? Response.json({ error: "고칠 곳이 있어요.", issues: written.issues }, { status: 400 }) : Response.json(written.environment);
+    return environmentWritten(written, 200);
 });
 
 export const DELETE = asPerson(async (_request, { params }: Params, kernel): Promise<Response> =>

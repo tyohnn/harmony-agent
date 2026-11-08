@@ -1,8 +1,22 @@
 import { randomUUID } from "node:crypto";
 
-import { defaultEnvironmentDraft, environmentIssues, type Environment, type EnvironmentDraft, type EnvironmentIssue, type Instance } from "@os-playground/agents";
+import {
+    defaultEnvironmentDraft,
+    emptySecrets,
+    environmentIssues,
+    sealSecrets,
+    secretIssues,
+    validHost,
+    type Environment,
+    type EnvironmentDraft,
+    type EnvironmentIssue,
+    type Instance,
+    type StoredEnvironmentSecrets,
+} from "@os-playground/agents";
 
+import { openVault } from "./app-auth/credentials";
 import { type KernelConfig } from "./config";
+import { seal, unseal } from "./vault";
 
 /**
  * 환경(13단계 가운데 샌드박스 없이 하는 몫). Managed Agents 의 Environment 처럼 따로 있는 객체이고, 배포가 환경을 가리킨다. 세션은 그
@@ -59,7 +73,47 @@ export const chooseEnvironment = async (id: string | undefined, config: KernelCo
 
 export type EnvironmentWrite =
     | { readonly kind: "saved"; readonly environment: Environment }
-    | { readonly kind: "invalid"; readonly issues: ReadonlyArray<EnvironmentIssue> };
+    | { readonly kind: "invalid"; readonly issues: ReadonlyArray<EnvironmentIssue> }
+    | { readonly kind: "sealed_unavailable" };
+
+/**
+ * 비밀의 봉인 문맥. 조직 · 환경 · 줄의 자리(`env:<이름>` · `host:<호스트>`)에 묶어, 다른 환경이나 다른 줄로 옮겨 적은 글은 풀리지 않는다.
+ */
+export const secretContextOf = (tenantId: string, environmentId: string, slot: string): string => `os-playground/environment-secret/${tenantId}/${environmentId}/${slot}`;
+
+type Sealing = { readonly kind: "sealed"; readonly secrets: StoredEnvironmentSecrets | undefined } | { readonly kind: "invalid"; readonly issues: ReadonlyArray<EnvironmentIssue> } | { readonly kind: "sealed_unavailable" };
+
+/**
+ * 초안의 비밀을 검사하고 봉인한다(2026-11-08). 초안에 비밀이 없으면 `undefined`(지금 것을 둔다)다. 새 값이 있는데 열쇠(`KERNEL_VAULT_KEY`)가
+ * 없으면 봉인하지 못해 `sealed_unavailable` 이다. ⚠ 값은 이 함수 밖으로 나가지 않는다. 로그 · 오류 · 답에 싣지 않는다.
+ */
+const sealDraft = (draft: EnvironmentDraft, environmentId: string, existing: StoredEnvironmentSecrets, config: KernelConfig): Sealing =>
+{
+    if (draft.secrets === undefined)
+    {
+        return { kind: "sealed", secrets: undefined };
+    }
+
+    const issues = secretIssues(draft.secrets, validHost, existing);
+
+    if (issues.length > 0)
+    {
+        return { kind: "invalid", issues };
+    }
+
+    const hasNew = [...draft.secrets.env_vars, ...draft.secrets.network].some((row) => (row.value ?? "") !== "");
+    const vault = openVault(config);
+
+    if (hasNew && !vault.ok)
+    {
+        return { kind: "sealed_unavailable" };
+    }
+
+    return {
+        kind: "sealed",
+        secrets: sealSecrets(draft.secrets, existing, (plain, slot) => (vault.ok ? seal(vault.key, plain, secretContextOf(config.tenantId, environmentId, slot)) : "")),
+    };
+};
 
 /** 이름과 설명의 앞뒤 빈칸을 걷는다. 빈 설명은 없는 설명이다 */
 const trimmed = (draft: EnvironmentDraft): EnvironmentDraft =>
@@ -81,7 +135,18 @@ export const createEnvironment = async (draft: EnvironmentDraft, config: KernelC
         return { kind: "invalid", issues };
     }
 
-    return { kind: "saved", environment: await config.store.createEnvironment(config.tenantId, { ...clean, id: randomUUID(), now: now.toISOString() }) };
+    const id = randomUUID();
+    const sealed = sealDraft(clean, id, emptySecrets(), config);
+
+    if (sealed.kind !== "sealed")
+    {
+        return sealed;
+    }
+
+    // ⚠ 값이 든 초안의 비밀은 장부로 넘기지 않는다. 봉인한 모양만 넘긴다
+    const { secrets: _plain, ...fields } = clean;
+
+    return { kind: "saved", environment: await config.store.createEnvironment(config.tenantId, { ...fields, id, now: now.toISOString(), ...(sealed.secrets === undefined ? {} : { sealedSecrets: sealed.secrets }) }) };
 };
 
 /**
@@ -109,10 +174,24 @@ export const updateEnvironment = async (id: string, draft: EnvironmentDraft, con
         return { kind: "invalid", issues: [{ kind: "hosting_locked", at: "hosting" }] };
     }
 
+    const sealed = current === undefined ? { kind: "sealed" as const, secrets: undefined } : sealDraft(clean, id, (await config.store.environmentSecrets(config.tenantId, id)) ?? emptySecrets(), config);
+
+    if (sealed.kind !== "sealed")
+    {
+        return sealed;
+    }
+
     const updated = await config.store.updateEnvironment(
         config.tenantId,
         id,
-        { name: clean.name, description: clean.description ?? null, config: clean.config, computer: clean.computer, metadata: clean.metadata ?? {} },
+        {
+            name: clean.name,
+            description: clean.description ?? null,
+            config: clean.config,
+            computer: clean.computer,
+            metadata: clean.metadata ?? {},
+            ...(sealed.secrets === undefined ? {} : { sealedSecrets: sealed.secrets }),
+        },
         now.toISOString(),
     );
 
@@ -148,4 +227,42 @@ export const setDeploymentEnvironment = async (id: string, environmentId: string
     }
 
     return config.store.updateInstance(config.tenantId, id, { environmentId }, now.toISOString());
+};
+
+/** 세션에 실을 때 푼 비밀. 셸의 환경 변수와, 호스트마다 넣을 헤더 하나다 */
+export interface OpenedEnvironmentSecrets
+{
+    readonly env: Readonly<Record<string, string>>;
+    readonly headers: ReadonlyArray<{ readonly host: string; readonly header: string; readonly value: string }>;
+}
+
+/**
+ * 환경의 비밀을 푼다. ⚠ **창구에 싣지 않는다.** 세션의 셸과 그 호스트로 가는 요청의 헤더에 싣는 실행 쪽만 부른다. 풀리지 않는 줄
+ * (열쇠가 바뀌었거나 다른 줄에서 옮겨 적은 글)은 뺀다. 없는 환경이면 `undefined` 다.
+ */
+export const openEnvironmentSecrets = async (id: string, config: KernelConfig): Promise<OpenedEnvironmentSecrets | undefined> =>
+{
+    const stored = await config.store.environmentSecrets(config.tenantId, id);
+    const vault = openVault(config);
+
+    if (stored === undefined)
+    {
+        return undefined;
+    }
+
+    const open = (sealed: string, slot: string): string | undefined => (vault.ok ? unseal(vault.keys, sealed, secretContextOf(config.tenantId, id, slot)) : undefined);
+    const env = stored.env_vars.flatMap(({ name, sealed }): Array<[string, string]> =>
+    {
+        const value = open(sealed, `env:${name}`);
+
+        return value === undefined ? [] : [[name, value]];
+    });
+    const headers = stored.network.flatMap(({ host, header, sealed }) =>
+    {
+        const value = open(sealed, `host:${host}`);
+
+        return value === undefined ? [] : [{ host, header, value }];
+    });
+
+    return { env: Object.fromEntries(env), headers };
 };

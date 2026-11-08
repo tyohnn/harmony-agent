@@ -3,6 +3,7 @@ import { connection } from "next/server";
 import { decodeEnvironmentDraft } from "@os-playground/agents";
 import { createEnvironment, listEnvironments } from "@os-playground/kernel";
 
+import { environmentWritten } from "../_lib/environments";
 import { asPerson } from "../_lib/kernel";
 
 /**
@@ -29,5 +30,5 @@ export const POST = asPerson(async (request, _context: unknown, kernel): Promise
 
     const written = await createEnvironment(draft, kernel);
 
-    return written.kind === "invalid" ? Response.json({ error: "고칠 곳이 있어요.", issues: written.issues }, { status: 400 }) : Response.json(written.environment, { status: 201 });
+    return environmentWritten(written, 201);
 });
