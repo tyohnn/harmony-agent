@@ -39,12 +39,12 @@ export function RightPanels({ panels, onClose }: { readonly panels: ReadonlyArra
             <ResizablePanelGroup orientation="horizontal" className="min-h-0 flex-1">
                 {columns.map((column, at) => (
                     <Fragment key={`column-${at}`}>
-                        {at === 0 ? null : <ResizableHandle aria-label="곁칸 너비" />}
+                        {at === 0 ? null : <ResizableHandle aria-label="칸 너비" />}
                         <ResizablePanel minSize="20%" defaultSize={`${Math.floor(100 / columns.length)}%`}>
                             <ResizablePanelGroup orientation="vertical" data-slot="right-panels-column" className="h-full min-h-0">
                                 {column.map((panel, index) => (
                                     <Fragment key={panel.key}>
-                                        {index === 0 ? null : <ResizableHandle aria-label="곁칸 높이" />}
+                                        {index === 0 ? null : <ResizableHandle aria-label="칸 높이" />}
                                         <ResizablePanel minSize="15%" defaultSize={`${Math.floor(100 / column.length)}%`}>
                                             <PanelBox panel={panel} focused={focused === panel.key} onFocus={() => setMaximized((current) => (current === panel.key ? null : panel.key))} onClose={() => onClose(panel.key)} />
                                         </ResizablePanel>
