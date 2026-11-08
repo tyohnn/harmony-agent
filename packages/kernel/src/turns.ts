@@ -85,7 +85,7 @@ const prepare = (session: LiveSession, message: OutgoingMessage, config: KernelC
 const replayTurn = async (session: LiveSession, config: KernelConfig, context: RunContext, index: number): Promise<void> =>
 {
     const said = session.events.flatMap((timed) => (timed.event.kind === "user.said" ? [timed.event.text] : []));
-    const turn = recordedTurn({ prompt: session.prompt, places: session.places, said, ...(session.channel === undefined ? {} : { channel: session.channel }) }, index);
+    const turn = recordedTurn({ prompt: session.prompt, places: session.places, said, byTurn: session.channel !== undefined || session.dm === true }, index);
 
     if (turn === "missing")
     {
@@ -214,6 +214,8 @@ export interface StartOptions
     readonly agentId?: string;
     readonly agentVersion?: number;
     readonly channel?: { readonly key: string };
+    /** 배포와 사람 사이의 DM 세션으로 연다(2026-11-08, `dm.ts`). 머리에 적고, 재생은 차례마다 녹취를 찾는다 */
+    readonly dm?: true;
     readonly title?: string;
     /**
      * 배포의 실행으로 연다(「지금 실행」, 2026-11-06). 일정 · 웹훅 · 앱 이벤트로 깨운 실행과 같이 연 사람을 적지 않아 청중이 조직이고, 누른 사람은
@@ -232,14 +234,14 @@ const openSession = async (prompt: string, config: KernelConfig, options: StartO
     await ensureTenant(config);
 
     const { environmentId, computer } = await sessionSetting(config, options.instanceId);
-    const { channel, run, ...bindings } = options;
+    const { channel, run, dm, ...bindings } = options;
     const person = run === true ? undefined : personOf(config);
     // ⚠ 배포의 세션은 그 자리(배포 × 채널 · DM)의 작업 폴더에서 일한다. 자리는 세션을 적기 전에 그 세션이 설 자리로 정해 머리에 남긴다(`seats.ts`)
     const opened = person === undefined ? {} : { openedBy: person.userId };
     const seat = await seatOf({ ...bindings, ...opened, header: { ...header, ...(channel === undefined ? {} : { channel }) } }, config);
     const seatName = bindings.instanceId === undefined ? undefined : seatKey(id, bindings.instanceId, seat);
     // ⚠ 사람이 연 세션에는 연 사람을 적는다. 사람 없이 연 세션(일정 · 웹훅 · 앱 이벤트 · 채널 세션)과 배포의 실행(「지금 실행」)에는 없다
-    const record = await config.store.createSession({ id, tenantId: config.tenantId, header: { ...header, mode: config.mode, ...(channel === undefined ? {} : { channel }), ...(computer === undefined ? {} : { computer }), ...(seatName === undefined ? {} : { seat: seatName }) }, createdAt: now.toISOString(), ...bindings, environmentId, ...opened });
+    const record = await config.store.createSession({ id, tenantId: config.tenantId, header: { ...header, mode: config.mode, ...(channel === undefined ? {} : { channel }), ...(dm === true ? { dm } : {}), ...(computer === undefined ? {} : { computer }), ...(seatName === undefined ? {} : { seat: seatName }) }, createdAt: now.toISOString(), ...bindings, environmentId, ...opened });
     const [places, instance] = await Promise.all([placesOf(config, record), bindingOf(config, record)]);
 
     if (record.instanceId === undefined)
@@ -261,6 +263,7 @@ const openSession = async (prompt: string, config: KernelConfig, options: StartO
         home: record.instanceId !== undefined,
         ...(instance === undefined ? {} : { instance }),
         ...(channel === undefined ? {} : { channel: channel.key }),
+        ...(dm === true ? { dm } : {}),
         startedAt: now.getTime(),
         events: [],
         listeners: new Set(),
@@ -287,7 +290,7 @@ export const startSession = async (message: OutgoingMessage, config: KernelConfi
     return { id: session.id, mode: config.mode };
 };
 
-type InstanceOptions = Pick<StartOptions, "projectId" | "threadId" | "channel" | "title" | "run">;
+type InstanceOptions = Pick<StartOptions, "projectId" | "threadId" | "channel" | "title" | "run" | "dm">;
 
 /** 인스턴스로 열 때의 묶음. 그 배포의 컴퓨터를 세우고(멈춰 있으면 이어 쓴다) 정의의 지금 버전을 고정한다. 없는 인스턴스면 `undefined` */
 const instanceOptions = async (instanceId: string, config: KernelConfig, options: InstanceOptions): Promise<StartOptions | undefined> =>

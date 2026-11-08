@@ -62,14 +62,14 @@ export const findTurn = (said: string, occurrence: number, places: Places, earli
 };
 
 /**
- * 이번 차례(`index`, 0 부터)에 재생할 녹취 차례. 코디네이터의 채널 세션(`channel`)은 이번 말로(`findTurn`), 그 밖의 세션은 첫 말의 녹취에서
+ * 이번 차례(`index`, 0 부터)에 재생할 녹취 차례. 코디네이터의 채널 세션과 DM 세션(`byTurn`)은 이번 말로(`findTurn`), 그 밖의 세션은 첫 말의 녹취에서
  * 그 차례로 찾는다. 찾을 녹취가 없으면 `missing`, 녹취가 거기서 끝나면 `undefined` 다. `said` 는 지금 차례의 말까지 이 세션에서 온 말이다.
  */
-export const recordedTurn = (session: { readonly prompt: string; readonly places: Places; readonly said: ReadonlyArray<string>; readonly channel?: string }, index: number): RecordedTurn | "missing" | undefined =>
+export const recordedTurn = (session: { readonly prompt: string; readonly places: Places; readonly said: ReadonlyArray<string>; readonly byTurn?: boolean }, index: number): RecordedTurn | "missing" | undefined =>
 {
     const text = session.said.at(-1) ?? session.prompt;
 
-    if (session.channel !== undefined)
+    if (session.byTurn === true)
     {
         return findTurn(text, Math.max(session.said.filter((each) => sameSaid(each, text)).length - 1, 0), session.places, session.said.slice(0, -1)) ?? "missing";
     }

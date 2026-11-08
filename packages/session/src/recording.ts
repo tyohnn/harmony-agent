@@ -47,6 +47,11 @@ export const RecordingHeader = Schema.Struct({
      * 세션에는 없고, 그 세션은 옛 홈 폴더에서 이어 간다. `mode` 처럼 세션 기록에만 적고 녹취 파일에는 적지 않는다
      */
     seat: Schema.optionalKey(Schema.String),
+    /**
+     * 배포와 사람 사이의 DM 세션이면 `true`(2026-11-08). (배포, 사람)마다 하나이고 끊지 않는 대화라, 재생은 코디네이터의 채널 세션처럼 차례마다
+     * 같은 말의 녹취 차례를 찾는다. `mode` 처럼 세션 기록에만 적고 녹취 파일에는 적지 않는다
+     */
+    dm: Schema.optionalKey(Schema.Literal(true)),
 });
 
 export type RecordingHeader = typeof RecordingHeader.Type;
