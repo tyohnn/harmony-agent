@@ -9,7 +9,7 @@ export interface CoordinatedChannel
     readonly name: string;
 }
 
-/** 하모니의 배포를 바꾸려 할 때의 거절 글. 하모니는 운영이 관리한다(2026-11-08) */
+/** 하모니의 정의 · 배포를 바꾸거나 깨우는 길을 열려 할 때의 거절 글. 하모니는 운영이 관리한다(2026-11-08) */
 export const MANAGED_DEPLOYMENT = "하모니는 바꿀 수 없어요.";
 
 /** 조직이 정의에 관리 표시를 붙이려 할 때의 거절 글. 그 표시는 하모니만 단다 */

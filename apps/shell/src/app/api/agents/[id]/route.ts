@@ -4,7 +4,7 @@ import { Option, Schema } from "effect";
 import { AgentConfig } from "@os-playground/agents";
 import { agentVersions, getAgent, listInstances, updateAgent } from "@os-playground/kernel";
 
-import { MANAGED_MARK } from "@/lib/deployments";
+import { MANAGED_DEPLOYMENT, MANAGED_MARK } from "@/lib/deployments";
 
 import { asPerson } from "../../_lib/kernel";
 
@@ -48,7 +48,7 @@ export const PATCH = asPerson(async (request, { params }: Params, kernel): Promi
 
     if (updated === "managed")
     {
-        return Response.json({ error: "하모니의 정의는 바꿀 수 없어요." }, { status: 409 });
+        return Response.json({ error: MANAGED_DEPLOYMENT }, { status: 409 });
     }
 
     if (updated === "forged")

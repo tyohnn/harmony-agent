@@ -388,11 +388,17 @@ export const receiveHook = async (deploymentId: string, request: { readonly head
  *
  * ⚠ 비밀은 배포의 칸에 싣지 않는다. 배포 목록을 읽는 화면에 비밀이 흘러가지 않게, 사람이 「보기」를 누를 때만 이 함수로 읽는다.
  */
-export const hookSecret = async (id: string, options: { readonly rotate: boolean }, config: KernelConfig, now: Date = new Date()): Promise<string | undefined> =>
+export const hookSecret = async (id: string, options: { readonly rotate: boolean }, config: KernelConfig, now: Date = new Date()): Promise<string | "managed" | undefined> =>
 {
     if ((await config.store.getInstance(config.tenantId, id)) === undefined)
     {
         return undefined;
+    }
+
+    // ⚠ 하모니는 조직이 깨우는 길을 열지 못한다(2026-11-08). 비밀이 없으면 들어오는 웹훅은 서명을 확인하지 못해 받지 않는다
+    if (await isManagedDeployment(id, config))
+    {
+        return "managed";
     }
 
     const existing = options.rotate ? undefined : await config.store.getHookSecret(config.tenantId, id);

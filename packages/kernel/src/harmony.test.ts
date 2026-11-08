@@ -9,7 +9,8 @@ import { createAgent, hire, updateAgent } from "./instances";
 import { createOrganization, foundTenant } from "./organizations";
 import { inviteToProject } from "./projects";
 import { addTeamMember, createTeam } from "./teams";
-import { setDeploymentStatus, setHookTarget } from "./wake";
+import { hookSecret, runDeployment, setDeploymentStatus, setHookTarget } from "./wake";
+import { subscribeAppEvents } from "./app-events";
 
 /**
  * 하모니(2026-11-08, `docs/decisions/2026-11-08-배포-없이-연-세션을-걷고-기본-에이전트-하모니와의-DM-으로-두며-DM-은-채널-모양이다.md`).
@@ -101,6 +102,20 @@ describe("조직은 하모니를 고치지 못한다", () =>
         expect(await setHookTarget(id, "latest_session", config, NOW)).toBe("managed");
         expect(await setDeploymentEnvironment(id, environment?.id ?? "", config, NOW)).toBe("managed");
         expect((await harmonyOf(config))?.status).toBe("active");
+    });
+});
+
+describe("조직은 하모니를 깨우는 길을 열지 못한다", () =>
+{
+    it("하모니의 웹훅 비밀 · 앱 이벤트 구독을 거절하고, 초기 메시지가 없어 지금 실행도 서지 않는다", async () =>
+    {
+        const config = await founded(fresh());
+        const id = (await harmonyOf(config))?.id ?? "";
+
+        expect(await hookSecret(id, { rotate: false }, config, NOW)).toBe("managed");
+        expect(await config.store.getHookSecret(config.tenantId, id)).toBeUndefined();
+        expect(await subscribeAppEvents("sample-todo", id, ["card.added"], config, NOW)).toEqual({ ok: false, reason: "managed" });
+        expect(await runDeployment(id, config, NOW)).toBeUndefined();
     });
 });
 

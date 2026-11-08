@@ -41,7 +41,7 @@ export const POST = asPerson(async (request, { params }: Params, kernel): Promis
 
     if (team === "managed")
     {
-        return Response.json({ error: "하모니는 팀에 넣을 수 없어요." }, { status: 409 });
+        return Response.json({ error: "하모니는 팀에 추가할 수 없어요." }, { status: 409 });
     }
 
     return team === undefined ? Response.json({ error: "조직의 사람이나 배포만 팀원이 될 수 있어요." }, { status: 400 }) : Response.json(team, { status: 201 });

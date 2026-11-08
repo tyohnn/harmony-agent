@@ -78,9 +78,7 @@ export type { Injection, InjectionPreview, InjectionRequest, OpenedFromTemplate,
 export { introduceMembers } from "./introductions";
 export { listPeople, membershipsOf } from "./people";
 export { acceptInvitation, acceptRefusal, changeMember, createOrganization, foundTenant, invitationPreview, inviteMember, membersPage, revokeInvitation } from "./organizations";
-export { ensureHarmony, harmonyOf } from "./harmony";
 export { dmSessionOf, sendToDm } from "./dm";
-export { isManagedDeployment } from "./managed";
 export type { AcceptResult, CreatedOrganization, InvitationPreview, InvitationView, InviteResult, MemberChangeResult, MembersPage, MemberView, Person } from "./organizations";
 export type { Introduced, IntroductionLine } from "./introductions";
 export { driveDownload, driveFileHistory, listSpace, readDriveBytes, readDriveFile, spaceName, writeDriveFile } from "./drive";

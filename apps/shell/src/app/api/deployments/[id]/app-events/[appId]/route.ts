@@ -19,6 +19,7 @@ const FAILURES: Readonly<Record<AppEventsFailure, { readonly status: number; rea
     "missing-deployment": { status: 404, error: "배포가 없어요." },
     permission: { status: 403, error: "설치할 때 배포 깨우기 권한을 받지 않은 앱이에요." },
     archived: { status: 409, error: "보관한 배포는 구독할 수 없어요." },
+    managed: { status: 409, error: "하모니는 바꿀 수 없어요." },
     empty: { status: 400, error: "받을 이벤트를 하나 이상 골라 주세요." },
     "unknown-event": { status: 400, error: "앱이 보내지 않는 이벤트예요. 목록을 다시 불러와 주세요." },
     unsupported: { status: 422, error: "이벤트를 보내지 않는 앱이에요." },

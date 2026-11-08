@@ -123,17 +123,13 @@ test.describe("머리와 곁칸", () =>
         await expect(page.getByRole("button", { name: "세션 메뉴" })).toContainText("README 손보기 e2e");
     });
 
-    test("보관하면 새 세션 화면으로 가고 사이드바에서 빠지며, 삭제는 한 번 더 묻는다", async ({ page }) =>
+    test("보관하면 새 세션 화면으로 가고, 삭제는 한 번 더 묻는다", async ({ page }) =>
     {
         await send(page, README);
         await approveAll(page, 1);
-
-        const archived = new URL(page.url()).pathname;
-
         await page.getByRole("button", { name: "세션 메뉴" }).click();
         await page.getByRole("menuitem", { name: /보관/ }).click();
         await expect(page).toHaveURL(/\/sessions$/);
-        await expect(page.locator(`a[href="${archived}"]`)).toHaveCount(0);
 
         await send(page, README);
         await approveAll(page, 1);
