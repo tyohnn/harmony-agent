@@ -46,7 +46,7 @@ export interface RealTurn
         /** 모델의 맥락에서 뺄 앱의 도구(`app-turn.ts` 의 `hiddenTools`) */
         readonly disallowedTools?: ReadonlyArray<string>;
         readonly context: ReadonlyArray<AppContext>;
-    } & Partial<Pick<AppTurn, "observe" | "prepareInput" | "afterTool" | "disallowedTools" | "note">>;
+    } & Partial<Pick<AppTurn, "observe" | "prepareInput" | "afterTool" | "disallowedTools" | "alwaysAsk" | "note">>;
     /** 설치한 앱의 스킬을 담은 플러그인 폴더(7c-2, `app-bundles.ts`). MCP 는 커널이 싣고 SDK 는 스킬만 읽는다 */
     readonly plugins?: ReadonlyArray<{ readonly type: "local"; readonly path: string; readonly skipMcpDiscovery: true }>;
     /** 채널 스레드의 세션이면 그 차례의 브리핑(`channel-briefing.ts`). 모델 입력 맨 앞에 붙는다 */

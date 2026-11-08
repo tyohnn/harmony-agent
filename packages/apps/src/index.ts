@@ -68,3 +68,6 @@ export { compareRuns, EXPECTATION_LIMIT, gradeCase, PROMPT_LIMIT, readEvalCase, 
 export type { CaseChange, CaseRead, EvalCase, EvalKind, EvalOutcome, EvalResult, EvalRun, EvalRunner, EvalSource, NewEvalCase } from "./evals";
 export { checkLink, chooseOpener, isLinkFile, LINK_EXTENSION, LINK_MEDIA_TYPE, LINK_TITLE_LIMIT, LINK_URL_LIMIT, linkFileName, fileOpenersFor, linkOpenersFor, linkPreferenceKey, linkText, matchesMediaPattern, matchesOpenPattern, mediaPreferenceKey, OpenRule, preferenceSubject, readLink, validMediaPattern, validOpenPattern } from "./link";
 export type { DriveLink, LinkOpener, PreferenceSubject, LinkPreference, LinkRead, NewLinkPreference, OpenerChoice, OpeningApp } from "./link";
+
+export { agentChoiceWidens, orgLimitOf, orgLimitText, gateOfTools, narrowToolPolicy, TOOL_POLICIES, TOOL_POLICY_LABELS, ToolPolicySchema, toolKind } from "./tool-permission";
+export type { AgentChoice, Narrowed, OrgLimit, ToolHints, ToolGates, ToolKind, ToolPermission, ToolPermissionChange, ToolPolicy } from "./tool-permission";

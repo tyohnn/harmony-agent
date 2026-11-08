@@ -1,12 +1,11 @@
 "use client";
 
-import { use, useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { Schema } from "effect";
 
 import { Badge } from "@os-playground/ui/components/badge";
 import { Card } from "@os-playground/ui/components/card";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@os-playground/ui/components/tabs";
 
 import { LogoTile } from "@/components/apps/LogoTile";
 import { ScreenFrame } from "@/components/screen/ScreenFrame";
@@ -19,18 +18,21 @@ import { StoreApps } from "./StoreApps";
 import { StoreCardsPending } from "./StoreCardsPending";
 
 /**
- * 앱 › 스토어(7c). 탭은 커넥터와 앱이다. 커넥터 탭은 운영이 미리 등록한 공개 MCP 서버(노션 · 버셀 · 수파베이스 …)와 내가 등록한 커넥터이고,
+ * 스토어(7c). 사용자 지정 › 커넥터와 앱 › 앱의 「스토어」 보기가 한 종류씩 쓴다. 커넥터는 운영이 미리 등록한 공개 MCP 서버(노션 · 버셀 · 수파베이스 …)와 내가 등록한 커넥터이고,
  * 고르면 상세에서 설치하고 연결한다. 앱 탭은 심사를 지나 게시된 앱 묶음이다.
  *
- * ⚠ 탭은 주소의 `?tab=` 에 둔다. 딥링크가 탭까지 가리킨다.
  */
+export type StoreKind = "connectors" | "apps";
+
+const TITLES: Readonly<Record<StoreKind, string>> = { connectors: "커넥터", apps: "앱" };
+
 function ConnectorCard({ row }: { readonly row: StoreConnectorRow })
 {
     const { connector } = row;
 
     return (
         <li data-connector={connector.slug}>
-            <Link href={paths.storeConnector(connector.slug)} className="block h-full rounded-xl focus-visible:outline-2 focus-visible:outline-ring">
+            <Link href={paths.connector(connector.slug)} className="block h-full rounded-xl focus-visible:outline-2 focus-visible:outline-ring">
                 <Card className="h-full gap-2 px-4 py-4 transition-colors hover:bg-muted/50">
                     <span className="flex items-center gap-3">
                         <LogoTile name={connector.name} src={connector.logo} />
@@ -50,7 +52,7 @@ function ConnectorCard({ row }: { readonly row: StoreConnectorRow })
     );
 }
 
-function StoreConnectors()
+function StoreConnectors({ query }: { readonly query: string })
 {
     const [rows, setRows] = useState<ReadonlyArray<StoreConnectorRow> | undefined | null>(null);
 
@@ -71,48 +73,29 @@ function StoreConnectors()
 
     return (
         <ul aria-label="커넥터" data-reveal="" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {rows.map((row) => <ConnectorCard key={row.connector.id} row={row} />)}
+            {rows.filter((row) => row.connector.name.toLowerCase().includes(query.trim().toLowerCase())).map((row) => <ConnectorCard key={row.connector.id} row={row} />)}
         </ul>
     );
 }
 
-/** 탭을 주소에서 읽기 전의 스토어. 같은 머리와 탭에 첫 탭(커넥터)의 칸이 막대로 선다 */
-export function StoreScreenPending()
+/** 스토어의 한 종류(커넥터 또는 앱)가 오기 전의 화면. 같은 머리에 카드 자리가 막대로 선다 */
+export function StoreScreenPending({ kind, toolbar }: { readonly kind: StoreKind; readonly toolbar?: ReactNode })
 {
     return (
-        <ScreenFrame title="스토어">
-            <Tabs value="connectors" className="gap-4">
-                <TabsList variant="line">
-                    <TabsTrigger value="connectors" disabled>커넥터</TabsTrigger>
-                    <TabsTrigger value="apps" disabled>앱</TabsTrigger>
-                </TabsList>
-                <TabsContent value="connectors"><StoreCardsPending label="커넥터" /></TabsContent>
-            </Tabs>
+        <ScreenFrame title={TITLES[kind]} toolbar={toolbar}>
+            <StoreCardsPending label={TITLES[kind]} />
         </ScreenFrame>
     );
 }
 
-export function StoreScreen({ searchParams }: { readonly searchParams: Promise<{ tab?: string }> })
+/**
+ * 스토어 한 종류. 옛 스토어의 탭 하나를 떼어 낸 것이라 탭 없이 커넥터 또는 앱 카드만 그린다. `query` 는 이름으로 거른다.
+ */
+export function StoreScreen({ kind, query = "", toolbar }: { readonly kind: StoreKind; readonly query?: string; readonly toolbar?: ReactNode })
 {
-    const given = use(searchParams).tab;
-    const [tab, setTab] = useState(given === "apps" ? "apps" : "connectors");
-
     return (
-        <ScreenFrame title="스토어">
-            <Tabs value={tab} onValueChange={(next) =>
-            {
-                const picked = String(next) === "apps" ? "apps" : "connectors";
-
-                setTab(picked);
-                window.history.replaceState(null, "", paths.store(picked));
-            }} className="gap-4">
-                <TabsList variant="line">
-                    <TabsTrigger value="connectors">커넥터</TabsTrigger>
-                    <TabsTrigger value="apps">앱</TabsTrigger>
-                </TabsList>
-                <TabsContent value="connectors"><StoreConnectors /></TabsContent>
-                <TabsContent value="apps"><StoreApps /></TabsContent>
-            </Tabs>
+        <ScreenFrame title={TITLES[kind]} toolbar={toolbar}>
+            {kind === "connectors" ? <StoreConnectors query={query} /> : <StoreApps query={query} />}
         </ScreenFrame>
     );
 }

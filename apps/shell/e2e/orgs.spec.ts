@@ -34,14 +34,14 @@ test.describe("로그인", () =>
 
     test("세션 없이 열면 로그인으로 가고 창구는 401 이며, 시드 계정으로 들어가면 가려던 화면으로 돌아온다", async ({ page }) =>
     {
-        await page.goto("/teams");
+        await page.goto("/members");
 
-        await expect(page).toHaveURL(/\/login\?next=%2Fteams$/);
+        await expect(page).toHaveURL(/\/login\?next=%2Fmembers$/);
         expect((await page.request.get("/api/teams")).status()).toBe(401);
 
         await page.getByRole("button", { name: `${ME.name} 님으로 들어가기` }).click();
 
-        await expect(page).toHaveURL(/\/teams$/);
+        await expect(page).toHaveURL(/\/members$/);
         await expect(rail(page).getByRole("link", { name: new RegExp(`^${PLAYGROUND.name}`) })).toHaveAttribute("aria-current", "true");
     });
 

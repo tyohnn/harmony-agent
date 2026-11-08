@@ -11,6 +11,7 @@ import { memoryAgenda } from "./memory-agenda";
 import { memoryAttachments } from "./memory-attachments";
 import { memoryDriveDownloads } from "./memory-drive-downloads";
 import { memoryLinkPreferences } from "./memory-link-preferences";
+import { memoryToolPermissions } from "./memory-tool-permissions";
 import { memoryCaptures } from "./memory-captures";
 import { memorySystemTurns } from "./memory-system-turns";
 import { memoryTranscripts } from "./memory-transcripts";
@@ -183,6 +184,7 @@ export const memoryStore = (state: LedgerState = emptyLedger(), hooks: LedgerHoo
         ...memoryAppCredentials(state, save),
         ...memoryAppInstallations(state, save),
         ...memoryLinkPreferences(state, save),
+        ...memoryToolPermissions(state, save),
         ...memoryAgenda(state, save),
         ...memoryAttachments(state, save),
         ...memoryDriveDownloads(state, save),

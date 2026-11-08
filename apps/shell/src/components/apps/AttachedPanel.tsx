@@ -136,7 +136,7 @@ export function AttachedPanel({ target: given, subject }: {
                     <EmptyState
                         media={<Sparkles className="size-6" aria-hidden />}
                         title="붙인 것이 없어요"
-                        description="설치한 앱과 만든 스킬을 골라 붙여 보세요."
+                        description="설치한 앱과 직접 만든 스킬을 골라 붙여 보세요."
                         action={<Button variant="outline" nativeButton={false} render={<Link href={paths.skills()} />}>스킬 보기</Button>}
                     />
                 )
