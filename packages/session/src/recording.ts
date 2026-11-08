@@ -52,6 +52,11 @@ export const RecordingHeader = Schema.Struct({
      * 같은 말의 녹취 차례를 찾는다. `mode` 처럼 세션 기록에만 적고 녹취 파일에는 적지 않는다
      */
     dm: Schema.optionalKey(Schema.Literal(true)),
+    /**
+     * DM 스레드면 그 스레드가 선 DM 세션(`parent`)과 제목(2026-11-08). 같은 배포 · 같은 사람 · 같은 자리에서 돌고, 끝나면 DM 세션에 알린다.
+     * 사람이 DM 의 답에서 열었으면 그 답의 차례(`turn`, 0 부터)도 적는다. `mode` 처럼 세션 기록에만 적고 녹취 파일에는 적지 않는다
+     */
+    dmThread: Schema.optionalKey(Schema.Struct({ parent: Schema.String, title: Schema.String, turn: Schema.optionalKey(Schema.Number) })),
 });
 
 export type RecordingHeader = typeof RecordingHeader.Type;

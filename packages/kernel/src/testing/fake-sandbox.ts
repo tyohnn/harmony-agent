@@ -32,6 +32,8 @@ export const fakeSandboxes = (): {
     readonly disks: Map<string, Map<string, string>>;
     readonly runs: Array<{ readonly name: string; readonly cmd: string; readonly args: ReadonlyArray<string>; readonly sudo: boolean; readonly cwd?: string; readonly user?: string }>;
     readonly policies: Array<SandboxNetworkPolicy>;
+    /** 명령(`run …`, 다른 사용자면 `run[사용자] …`)과 정책 걸기(`network …`)를 일어난 차례대로 */
+    readonly steps: Array<string>;
     /** 명령의 답을 정한다. 정하지 않은 명령은 0 으로 끝난다 */
     answer: (cmd: string, args: ReadonlyArray<string>) => { readonly exitCode: number; readonly stdout?: string; readonly stderr?: string } | undefined;
     /** 포트가 있는 샌드박스의 공개 주소. `undefined` 면 포트 없이 세운 옛 샌드박스를 흉내 낸다 */
@@ -43,6 +45,7 @@ export const fakeSandboxes = (): {
     const disks = new Map<string, Map<string, string>>();
     const runs: ReturnType<typeof fakeSandboxes>["runs"] = [];
     const policies: Array<SandboxNetworkPolicy> = [];
+    const steps: Array<string> = [];
     const spawned: ReturnType<typeof fakeSandboxes>["spawned"] = [];
     const decoder = new TextDecoder();
     const fake = { answer: (): undefined => undefined, domain: "https://gate-abc.vercel.run" } as { answer: ReturnType<typeof fakeSandboxes>["answer"]; domain: string | undefined };
@@ -68,6 +71,7 @@ export const fakeSandboxes = (): {
                 },
                 run: async (cmd, args, options) =>
                 {
+                    steps.push(`run${options.user === undefined ? "" : `[${options.user}]`} ${cmd} ${args.join(" ")}`);
                     runs.push({ name: request.name, cmd, args, sudo: options.sudo === true, ...(options.cwd === undefined ? {} : { cwd: options.cwd }), ...(options.user === undefined ? {} : { user: options.user }) });
 
                     // ⚠ 작업 폴더를 펼치는 git 은 HEAD 를 남긴다
@@ -116,6 +120,7 @@ export const fakeSandboxes = (): {
                 setNetwork: async (policy) =>
                 {
                     policies.push(policy);
+                    steps.push(`network ${policy === "allow-all" ? "*" : policy.allow.join(",")}`);
                 },
                 domain: () => fake.domain,
             };
@@ -130,6 +135,7 @@ export const fakeSandboxes = (): {
         disks,
         runs,
         policies,
+        steps,
         spawned,
         get answer()
         {

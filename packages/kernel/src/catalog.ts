@@ -47,6 +47,8 @@ export interface SessionSummary
      * 사람이 부를 때만 단다
      */
     readonly dm?: true;
+    /** DM 스레드면 그 스레드가 선 DM 세션 · 제목 · 연 답의 차례(2026-11-08, `dm-threads.ts`) */
+    readonly dmThread?: { readonly parent: string; readonly title: string; readonly turn?: number };
     /** 인스턴스로 연 세션이 고정한 정의의 버전 */
     readonly agentVersion?: number;
     /** 세션이 돈 환경과 배포의 세션이면 연 때 컴퓨터가 뜬 설정(13단계). 세션 하나의 요약(`sessionSummary`)에만 싣는다 */
@@ -80,6 +82,7 @@ const summarize = async (config: KernelConfig, record: SessionRecord): Promise<S
         ...(record.threadId === undefined ? {} : { threadId: record.threadId }),
         ...(record.header.channel === undefined ? {} : { channel: record.header.channel }),
         ...(record.header.dm === true && record.openedBy !== undefined && record.openedBy === personOf(config)?.userId ? { dm: true } : {}),
+        ...(record.header.dmThread === undefined ? {} : { dmThread: record.header.dmThread }),
         ...(record.agentVersion === undefined ? {} : { agentVersion: record.agentVersion }),
         pinned: record.pinned,
         archived: record.archived,

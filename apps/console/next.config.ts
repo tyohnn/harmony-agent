@@ -49,6 +49,9 @@ const nextConfig: NextConfig =
 
     cacheComponents: true,
 
+    // ⚠ Partial Prefetching 은 아직 켜지 않는다. `<Link prefetch>` 가 지금처럼 동적 데이터까지 미리 받는다. 적지 않으면 빌드가 경고한다
+    partialPrefetching: false,
+
     // ⚠ `next dev` 가 이 폴더의 CLAUDE.md 에 제 안내를 덧붙이지 않게 한다
     agentRules: false,
 

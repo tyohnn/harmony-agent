@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { sandboxNetworkPolicy } from "@os-playground/agents";
 
+import { INSTALL_LOCK } from "./sandbox-install";
 import { asUser, vercelPolicy } from "./vercel-sandbox";
 
 /**
@@ -40,12 +41,28 @@ describe("다른 사용자로 돌리는 샌드박스 명령", () =>
     {
         const command = asUser("os-agent", "node", ["/vercel/sandbox/.runner/runner.mjs"], { ANTHROPIC_AUTH_TOKEN: "대리-열쇠", HOME: "/home/os-agent" });
 
-        expect(command).toEqual({ cmd: "sudo", args: ["--preserve-env=ANTHROPIC_AUTH_TOKEN,HOME", "-n", "-u", "os-agent", "--", "node", "/vercel/sandbox/.runner/runner.mjs"] });
+        expect(command.cmd).toBe("sudo");
+        expect(command.args.slice(0, 5)).toEqual(["--preserve-env=ANTHROPIC_AUTH_TOKEN,HOME", "-n", "-u", "os-agent", "--"]);
+        expect(command.args.slice(-2)).toEqual(["node", "/vercel/sandbox/.runner/runner.mjs"]);
         expect(JSON.stringify(command)).not.toContain("대리-열쇠");
     });
 
     it("환경이 없으면 sudo 에 이을 이름도 넘기지 않는다", () =>
     {
-        expect(asUser("os-agent", "bash", ["-c", "id"])).toEqual({ cmd: "sudo", args: ["-n", "-u", "os-agent", "--", "bash", "-c", "id"] });
+        const command = asUser("os-agent", "bash", ["-c", "id"]);
+
+        expect(command.args.slice(0, 4)).toEqual(["-n", "-u", "os-agent", "--"]);
+        expect(command.args.slice(-3)).toEqual(["bash", "-c", "id"]);
+    });
+
+    it("에이전트 사용자로 띄우는 명령은 설치의 잠금이 있는 동안 기다렸다가 그 명령으로 바뀐다", () =>
+    {
+        const command = asUser("os-agent", "node", ["runner.mjs"]);
+        const shell = command.args.slice(command.args.indexOf("--") + 1);
+
+        expect(shell.slice(0, 2)).toEqual(["/bin/sh", "-c"]);
+        expect(shell[2]).toContain(`while [ -e ${INSTALL_LOCK} ]`);
+        expect(shell[2]).toContain('exec "$@"');
+        expect(shell.slice(-2)).toEqual(["node", "runner.mjs"]);
     });
 });

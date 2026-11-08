@@ -2,7 +2,7 @@
 
 import { use } from "react";
 
-import { ConnectorsTable } from "@/components/apps/ConnectorsTable";
+import { MyConnectors } from "@/components/apps/MyConnectors";
 import { ScreenFrame } from "@/components/screen/ScreenFrame";
 import { AppsScreen } from "@/app/(app)/apps/_components/AppsScreen";
 import { StoreScreen } from "@/app/(app)/apps/store/_components/StoreScreen";
@@ -26,7 +26,7 @@ export function ConnectorsView({ searchParams }: { readonly searchParams: Search
     return params.view === "mine"
         ? (
             <ScreenFrame title="커넥터" toolbar={toolbar}>
-                <ConnectorsTable />
+                <MyConnectors />
             </ScreenFrame>
         )
         : <StoreScreen kind="connectors" query={params.query} toolbar={toolbar} />;

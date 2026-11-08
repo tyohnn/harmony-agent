@@ -4,6 +4,8 @@ export { acceptsTrigger, announcesRun, DEPLOYMENT_EVENT_TYPES, dueAt, hookMessag
 export type { DeploymentEventType, DeploymentRun, DeploymentStatus, HookTarget, NewRun, OutboundEvent, PausedReason, RunError, RunOutcome, RunSource, RunStatus, RunTrigger, Scheduled, StatusAction, StatusChange } from "./deployment";
 export { AGENT_TOOLSET, AgentConfig, AgentToolset, blankConfig, canonicalJson, CustomTool, decodeAgentConfig, McpServer, McpToolset, Multiagent, PermissionMode, PermissionPolicy, sameConfig, sameJson, updateOutcome } from "./definition";
 export type { Agent, AgentVersion, UpdateOutcome } from "./definition";
+export { composeDmBriefing, dmPendingNotes } from "./dm-briefing";
+export type { DmBriefingInput } from "./dm-briefing";
 export { definitionChange, harmonyConfig, HARMONY, HARMONY_NAME, isHarmony, isManaged, MANAGED_KEY } from "./harmony";
 export { ADVISOR_MODEL, advisorModel, agentToolset, BUILTIN_TOOLS, customTools, fromDescription, mcpChoice, mcpToolset, multiagentFlags, subagentIds, TOOL_CHOICES, toolChoice, webFetchDomains, withAdvisorModel, withAgentToolset, withAllTools, withCustomTool, withMcpChoice, withMcpServer, withMultiagent, withSubagentIds, withWebFetchDomains, withWorkflowAgentIds, workflowAgentIds, withoutAgentToolset, withoutCustomTool, withoutMcpServer, withoutSkill, withSkill, withToolChoice } from "./toolsets";
 export type { MultiagentFlags, ToolChoice } from "./toolsets";

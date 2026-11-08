@@ -1,7 +1,8 @@
-import { handleCallback } from "@vercel/queue";
 import { Option, Schema } from "effect";
 
 import { fireScheduledWake, kernelEnv } from "@os-playground/kernel";
+
+import { queue } from "../../_lib/queue-client";
 
 /**
  * 세션의 다시 깨우기를 받는 큐 소비 함수(2026-11-06). 커널이 예약마다 Vercel Schedules 의 동적 예약을 걸면(`KERNEL_WAKE_CLOCK=vercel`, 커널의
@@ -24,7 +25,7 @@ const Message = Schema.Struct({
  */
 export const maxDuration = 800;
 
-export const POST = handleCallback(async (message: unknown) =>
+export const POST = queue.handleCallback(async (message: unknown) =>
 {
     const decoded = Schema.decodeUnknownOption(Message)(message);
 
