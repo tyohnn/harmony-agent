@@ -2,7 +2,7 @@ export { Attachment, ChannelInbound, Decision, Relay, SessionEvent, speakerOf, S
 export type { ChangedFile } from "./events";
 export { approvalItems, approvalTitle, callsSummary, callTarget, describeCall, eventDetail, formatInput, WIDENING_NOTE } from "./describe";
 export type { ApprovalItem, CallsSummary } from "./describe";
-export { DEFAULT_EFFORT, DEFAULT_MODE, DEFAULT_MODEL, EFFORTS, effortOf, modeOf, MODELS, modelById, modelOf, MODES } from "./models";
+export { DEFAULT_EFFORT, DEFAULT_MODE, DEFAULT_MODEL, EFFORTS, effortOf, modeOf, MODELS, modelById, modelOf, MODES, retirementNote } from "./models";
 export type { EffortChoice, ModeChoice, ModelChoice } from "./models";
 export { CWD, decodeRecording, encodeLine, RecordingEntry, RecordingHeader, ROOT, samePrompt, splitTurns } from "./recording";
 export type { Places, RecordedTurn, Recording, RecordingResult } from "./recording";

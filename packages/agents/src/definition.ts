@@ -21,7 +21,13 @@ export type PermissionPolicy = typeof PermissionPolicy.Type;
 
 const ToolDefault = Schema.Struct({ enabled: Schema.optionalKey(Schema.Boolean), permission_policy: Schema.optionalKey(PermissionPolicy) });
 
-const ToolConfig = Schema.Struct({ name: Schema.String, enabled: Schema.optionalKey(Schema.Boolean), permission_policy: Schema.optionalKey(PermissionPolicy) });
+/** `allowed_domains` 는 `web_fetch` 만 읽는다. 비우면 모든 주소를 가져올 수 있다(Console 의 「허용 도메인」) */
+const ToolConfig = Schema.Struct({
+    name: Schema.String,
+    enabled: Schema.optionalKey(Schema.Boolean),
+    permission_policy: Schema.optionalKey(PermissionPolicy),
+    allowed_domains: Schema.optionalKey(Schema.Array(Schema.String)),
+});
 
 export const AGENT_TOOLSET = "agent_toolset_20260401";
 
@@ -58,7 +64,10 @@ export type McpServer = typeof McpServer.Type;
 
 export const PermissionMode = Schema.Literals(["auto", "default", "acceptEdits", "plan", "bypassPermissions"]);
 
-const Switch = Schema.Struct({ type: Schema.Literals(["enabled", "disabled"]) });
+/** 맡길 수 있는 에이전트의 명단 한 칸. 저장한 에이전트의 번호이거나 자기 자신이다 */
+const PredefinedAgent = Schema.Union([Schema.String, Schema.Struct({ type: Schema.Literal("self") })]);
+
+const Switch = Schema.Struct({ type: Schema.Literals(["enabled", "disabled"]), predefined_agents: Schema.optionalKey(Schema.Array(PredefinedAgent)) });
 
 /** 멀티에이전트(`multiagent_20261001`). 워크플로 · 서브에이전트 · 어드바이저를 켜고 끈다 */
 export const Multiagent = Schema.Struct({
@@ -66,7 +75,7 @@ export const Multiagent = Schema.Struct({
     workflows: Schema.optionalKey(Switch),
     subagents: Schema.optionalKey(Schema.Struct({
         type: Schema.Literals(["enabled", "disabled"]),
-        predefined_agents: Schema.optionalKey(Schema.Array(Schema.Union([Schema.String, Schema.Struct({ type: Schema.Literal("self") })]))),
+        predefined_agents: Schema.optionalKey(Schema.Array(PredefinedAgent)),
     })),
     advisor: Schema.optionalKey(Schema.Struct({ type: Schema.Literals(["enabled", "disabled"]), model: Schema.optionalKey(Schema.String) })),
 });
@@ -76,7 +85,7 @@ export type Multiagent = typeof Multiagent.Type;
 export const AgentConfig = Schema.Struct({
     name: Schema.String,
     description: Schema.optionalKey(Schema.String),
-    model: Schema.Struct({ id: Schema.String, effort: Schema.optionalKey(Schema.String) }),
+    model: Schema.Struct({ id: Schema.String, effort: Schema.optionalKey(Schema.String), speed: Schema.optionalKey(Schema.Literals(["standard", "fast"])) }),
     system: Schema.optionalKey(Schema.String),
     tools: Schema.Array(Schema.Union([AgentToolset, McpToolset, CustomTool])),
     mcp_servers: Schema.Array(McpServer),

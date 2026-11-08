@@ -21,6 +21,10 @@ import { loggedAs } from "./failure";
  *    에이전트가 이 저장소의 CLAUDE.md 를 읽는다(`workspace.ts`). 처음 고용할 때 본보기 저장소를 펼친다.
  * ⚠ **배포는 환경을 가리키고, 고용할 때 그 배포의 컴퓨터가 환경의 설정으로 선다**(`computers.ts`). 환경을 고르지 않으면 조직의 기본 환경이다.
  *    보관한 환경으로는 고용하지 않는다.
+ * ⚠ **보관한 정의는 읽기만 한다**(Managed Agents 의 에이전트 보관과 같다, 2026-11-08). 고치지 못하고, 새 배포를 고용하지 못하며, 그 정의의 배포는 새 세션을 열지 못한다
+ *    (`turns.ts` 의 `instanceOptions`). 이미 도는 세션은 끝까지 간다. **보관이 배포의 상태를 바꾸지는 않는다**: 배포를 보관하는 것은 끝이라 되돌릴 수 없고
+ *    일시 중지는 사람이 건 것으로 읽히기 때문이다. 대신 일정이 깨운 실행이 `agent_archived_error` 로 실패하고, 일정이 깨운 실패는 배포를 스스로 멈춘다
+ *    (`pausesOn`). 지금 실행 · 웹훅은 실패한 실행으로만 남는다. 배포 화면은 그대로 열린다.
  * ⚠ **메모리는 드라이브 공간의 `memory/` 폴더다(2026-11-06).** 배포의 메모리는 그 배포의 에이전트 공간에 있고, DM 에서 배운 것은 그 DM 공간에 있다.
  *    홈에 펼치지 않고 클로드 코드의 자동 메모리도 끈다. 차례 앞에 커널이 자리마다의 MEMORY.md 와 목록을 시스템 프롬프트나 브리핑에 넣고
  *    (`memory-context.ts`), 에이전트는 메모리 도구로 고친다(`system-tools/memory.ts`). 고용할 때 서는 옛 메모리 저장소는 표의 참조 때문에 남는다.
@@ -57,8 +61,10 @@ export const createAgent = async (draft: AgentConfig, config: KernelConfig, now:
     return config.store.createAgent(config.tenantId, { id: randomUUID(), config: withoutManagedMark(draft), now: now.toISOString() });
 };
 
-/** 정의를 고친다. 운영이 관리하는 정의는 `managed`, 관리 표시를 붙이려 하면 `forged` 로 거절한다(도메인의 `definitionChange`) */
-export const updateAgent = async (id: string, draft: AgentConfig, expectedVersion: number | undefined, config: KernelConfig, now: Date = new Date()): Promise<Agent | "conflict" | "managed" | "forged" | undefined> =>
+/**
+ * 정의를 고친다. 보관한 정의는 `archived`, 운영이 관리하는 정의는 `managed`, 관리 표시를 붙이려 하면 `forged` 로 거절한다(도메인의 `definitionChange`)
+ */
+export const updateAgent = async (id: string, draft: AgentConfig, expectedVersion: number | undefined, config: KernelConfig, now: Date = new Date()): Promise<Agent | "conflict" | "archived" | "managed" | "forged" | undefined> =>
 {
     const current = await config.store.getAgent(config.tenantId, id);
 
@@ -67,9 +73,27 @@ export const updateAgent = async (id: string, draft: AgentConfig, expectedVersio
         return undefined;
     }
 
+    if (current.archived)
+    {
+        return "archived";
+    }
+
     const change = definitionChange(current.config, draft);
 
     return change === "allowed" ? config.store.updateAgent(config.tenantId, id, draft, now.toISOString(), expectedVersion) : change;
+};
+
+/** 정의를 보관한다. 없는 정의면 `undefined` 고, 이미 보관한 정의는 그대로 돌려준다. 운영이 관리하는 정의(하모니)는 `managed` 로 거절한다 */
+export const archiveAgent = async (id: string, config: KernelConfig, now: Date = new Date()): Promise<Agent | "managed" | undefined> =>
+{
+    const current = await config.store.getAgent(config.tenantId, id);
+
+    if (current !== undefined && isManaged(current.config))
+    {
+        return "managed";
+    }
+
+    return config.store.archiveAgent(config.tenantId, id, now.toISOString());
 };
 
 export const listAgents = async (config: KernelConfig): Promise<ReadonlyArray<Agent>> => config.store.listAgents(config.tenantId);
@@ -94,7 +118,7 @@ export interface DeploymentSpec
 
 /**
  * 고용한다(화면에서는 「배포 만들기」). 메모리 저장소와 홈 폴더를 새로 세우고 인스턴스를 장부에 적은 뒤 그 배포의 컴퓨터를 세운다.
- * 없는 정의나 없는 버전 · 운영이 관리하는 정의를 고르거나, 일정(cron · 시간대)을 읽지 못하거나, 없거나 보관한 환경을 고르면 `undefined` 다.
+ * 없거나 보관한 정의 · 운영이 관리하는 정의나 없는 버전을 고르거나, 일정(cron · 시간대)을 읽지 못하거나, 없거나 보관한 환경을 고르면 `undefined` 다.
  */
 export const hire = async (agentId: string, spec: DeploymentSpec, config: KernelConfig, now: Date = new Date()): Promise<Instance | undefined> =>
 {
@@ -103,7 +127,7 @@ export const hire = async (agentId: string, spec: DeploymentSpec, config: Kernel
     const environment = await chooseEnvironment(spec.environmentId, config);
 
     // ⚠ 운영이 관리하는 정의(하모니)는 조직마다 배포 하나다. 더 고용하지 않는다(`harmony.ts`)
-    if (agent === undefined || isManaged(agent.config) || spec.name.trim() === "" || (spec.agentVersion !== undefined && pinned === undefined) || (spec.schedule !== undefined && !validSchedule(spec.schedule)) || environment.kind !== "usable")
+    if (agent === undefined || agent.archived || isManaged(agent.config) || spec.name.trim() === "" || (spec.agentVersion !== undefined && pinned === undefined) || (spec.schedule !== undefined && !validSchedule(spec.schedule)) || environment.kind !== "usable")
     {
         return undefined;
     }

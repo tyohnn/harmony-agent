@@ -25,6 +25,7 @@ import { instanceMemory } from "@/lib/agentsApi";
 import { sessionEnvironmentOf, type SessionEnvironment } from "@/lib/environments";
 import { lockAnswer, settleAnswer, type AnswerLocks } from "@/lib/answers";
 import { backgroundChip } from "@/lib/background";
+import { changesTurnOf } from "@/lib/changesTurn";
 import { paths } from "@/lib/paths";
 import * as api from "@/lib/sessionApi";
 import { useSessionEvents } from "@/lib/useSessionEvents";
@@ -64,6 +65,7 @@ export function SessionScreen({ params }: { readonly params: Promise<{ id: strin
     const [cleared, setCleared] = useState<ReadonlySet<string>>(new Set());
     const [startedAt, setStartedAt] = useState<number | undefined>(undefined);
     const [focus, setFocus] = useState<string | null>(null);
+    const [changesTurn, setChangesTurn] = useState<string | null>(null);
     const [openFile, setOpenFile] = useState<string | null>(null);
     const [title, setTitle] = useState<string | null>(null);
     const [instance, setInstance] = useState<{ readonly id: string; readonly note: string } | null>(null);
@@ -112,7 +114,7 @@ export function SessionScreen({ params }: { readonly params: Promise<{ id: strin
     {
         setRunningSince(lastSaidAt === undefined ? undefined : Date.now() - ((lastAt ?? lastSaidAt) - lastSaidAt));
     }, [lastSaidAt]);
-    const lastChanges = [...view.turns].reverse().find((turn) => turn.kind === "changes");
+    const shownChanges = changesTurnOf(view.turns, changesTurn);
     const background = useMemo(() => backgroundRows(events), [events]);
     const done = background.done.filter((row) => !cleared.has(row.id));
     const agentId = layer !== null && layer.session === id ? layer.agent : null;
@@ -126,6 +128,12 @@ export function SessionScreen({ params }: { readonly params: Promise<{ id: strin
         if (panel === "background" && open.has(panel))
         {
             setLayer(null);
+        }
+
+        // 머리의 단추로 연 변경 사항은 마지막 차례를 보인다
+        if (panel === "changes")
+        {
+            setChangesTurn(null);
         }
 
         setOpen((current) =>
@@ -183,7 +191,7 @@ export function SessionScreen({ params }: { readonly params: Promise<{ id: strin
     };
 
     const panels: ReadonlyArray<PanelSpec> = [
-        ...(open.has("changes") ? [{ key: "changes", title: "변경 사항", body: <ChangesPanel files={lastChanges?.kind === "changes" ? lastChanges.files : []} patch={lastChanges?.kind === "changes" ? lastChanges.patch : ""} focus={focus} /> }] : []),
+        ...(open.has("changes") ? [{ key: "changes", title: "변경 사항", body: <ChangesPanel files={shownChanges?.files ?? []} patch={shownChanges?.patch ?? ""} focus={focus} /> }] : []),
         ...(open.has("files") ? [{ key: "files", title: "파일", body: <FilesPanel sessionId={id} openPath={openFile} onOpen={setOpenFile} /> }] : []),
         ...(open.has("background")
             ? [agentRow === undefined
@@ -289,8 +297,9 @@ export function SessionScreen({ params }: { readonly params: Promise<{ id: strin
                             answer,
                             answerQuestion,
                             answering,
-                            openChanges: (path) =>
+                            openChanges: (turnId, path) =>
                             {
+                                setChangesTurn(turnId);
                                 setFocus(path ?? null);
                                 show("changes");
                             },

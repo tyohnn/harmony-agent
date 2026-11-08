@@ -1,11 +1,13 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 
 import { Button } from "@os-playground/ui/components/button";
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@os-playground/ui/components/sidebar";
 import { Hash, Lock, Pencil, Plus, Search } from "@os-playground/ui/icons";
 
+import { BrowseTeamsDialog } from "@/components/teams/BrowseTeamsDialog";
 import { type ChannelRef, type DirectRow, type SidebarSections } from "@/lib/nav";
 import { paths } from "@/lib/paths";
 
@@ -21,6 +23,7 @@ import { NavPendingRows, NavSection } from "./NavSection";
  * ⚠ 채널은 공개면 #, 비공개면 🔒 다(12b). 비공개 팀은 이름 뒤에 🔒 를 단다. 목록에는 들어온 사람이 볼 수 있는 팀과 채널만 선다.
  * ⚠ **DM 한 줄은 그 배포와 나의 대화 하나다**(2026-11-08). DM 세션이 있으면 그 세션으로, 없으면 그 배포에게 첫 말을 보낼 화면으로 간다.
  *    맨 위는 「나」 자리였던 하모니와의 DM 이다. 「최근 세션」 묶음은 걷었다.
+ * ⚠ 「팀」 묶음 머리의 돋보기는 「팀 둘러보기」 창(`BrowseTeamsDialog`)을 연다. 창의 상태는 이 겹이 쥔다.
  * ⚠ 목록이 오기 전(`sections` 가 없을 때)에는 묶음의 이름만 서고, 묶음마다 막대 줄이 선다(`NavPendingRows`).
  */
 const BADGES = 2;
@@ -61,6 +64,7 @@ export function HomeLayer({ pathname, current, activeSession, sections, onSearch
 })
 {
     const isActive = (direct: DirectRow): boolean => direct.dmSessionId !== undefined && direct.dmSessionId === activeSession;
+    const [browsing, setBrowsing] = useState(false);
 
     return (
         <div data-slot="home-layer" className="flex flex-col">
@@ -80,7 +84,12 @@ export function HomeLayer({ pathname, current, activeSession, sections, onSearch
                 </SidebarMenuItem>
             </SidebarMenu>
 
-            <NavSection label="팀" action={<Button variant="ghost" size="icon-xs" aria-label="팀 만들기" onClick={onCreateTeam} disabled={onCreateTeam === undefined}><Plus aria-hidden /></Button>}>
+            <NavSection label="팀" action={
+                <>
+                    <Button variant="ghost" size="icon-xs" aria-label="팀 둘러보기" onClick={() => setBrowsing(true)}><Search aria-hidden /></Button>
+                    <Button variant="ghost" size="icon-xs" aria-label="팀 만들기" onClick={onCreateTeam} disabled={onCreateTeam === undefined}><Plus aria-hidden /></Button>
+                </>
+            }>
                 {sections === undefined
                     ? <NavPendingRows />
                     : (
@@ -139,6 +148,7 @@ export function HomeLayer({ pathname, current, activeSession, sections, onSearch
                         </>
                     )}
             </NavSection>
+            <BrowseTeamsDialog open={browsing} onOpenChange={setBrowsing} {...(onCreateTeam === undefined ? {} : { onCreate: onCreateTeam })} />
         </div>
     );
 }

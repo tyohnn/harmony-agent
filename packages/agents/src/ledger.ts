@@ -1,5 +1,5 @@
 import type { MemoryCapture } from "./memory-capture";
-import type { AppBundle, AppCall, AppCredential, AppGrant, AppInstallation, AppListing, LinkPreference, AppSubmission, AppSubscription, AppVersion, AppWake, Connector, ConnectorScan, EvalCase, EvalRun, Publisher, ReviewEvent } from "@os-playground/apps";
+import type { AppBundle, AppCall, AppCredential, AppGrant, AppInstallation, AppListing, LinkPreference, ToolPermission, AppSubmission, AppSubscription, AppVersion, AppWake, Connector, ConnectorScan, EvalCase, EvalRun, Publisher, ReviewEvent } from "@os-playground/apps";
 import type { RecordingEntry } from "@os-playground/session";
 
 import type { ChannelMessage, ThreadClosure } from "./channel";
@@ -22,6 +22,7 @@ import type { SessionWake } from "./session-wake";
 import type { OrgSkill, SkillVersion } from "./skill";
 import type { Instance, Project, SessionRecord, Tenant } from "./store";
 import type { Actor, Invitee, Member, Team } from "./team";
+import type { StoredEnvironmentSecrets } from "./environment-secrets";
 import type { TeamTemplate, TemplateRecord, TemplateVersion } from "./template";
 
 /**
@@ -104,6 +105,8 @@ export interface LedgerState
     appInstallations: Record<string, AppInstallation>;
     /** `<테넌트>/<사람>/<호스트>` 마다 드라이브 링크의 「항상 이 앱으로 열기」(2026-11-06) */
     linkPreferences: Record<string, LinkPreference>;
+    /** `<테넌트>/<앱>/<도구>` 마다 커넥터의 도구 권한(2026-11-08) */
+    toolPermissions: Record<string, ToolPermission>;
     /** 열쇠(`attachmentKey`)마다 앱 · 독립 스킬을 팀 · 프로젝트 · 배포에 붙인 줄(2026-11-06). 테넌트가 열쇠 앞에 붙는다 */
     attachments: Record<string, Attachment>;
     /** 번호마다 조직의 독립 스킬과, 스킬 번호마다 쌓인 판(2026-11-06) */
@@ -118,6 +121,9 @@ export interface LedgerState
     environments: Record<string, Environment>;
     /** 배포 번호마다 그 배포의 컴퓨터. 어느 설정으로 떴는지를 든다 */
     computers: Record<string, Computer>;
+
+    /** 환경 번호마다 그 환경의 비밀(2026-11-08). 값은 봉인한 글로만 둔다 */
+    environmentSecrets: Record<string, StoredEnvironmentSecrets>;
     /** 이메일마다 로컬 어댑터의 계정(12단계). 조직을 가리지 않는다 */
     localAccounts: Record<string, LocalAccount>;
 
@@ -190,6 +196,7 @@ export const emptyLedger = (): LedgerState => ({
     appCredentials: {},
     appInstallations: {},
     linkPreferences: {},
+    toolPermissions: {},
     attachments: {},
     orgSkills: {},
     skillVersions: {},
@@ -207,6 +214,7 @@ export const emptyLedger = (): LedgerState => ({
     evalRuns: {},
     environments: {},
     computers: {},
+    environmentSecrets: {},
     localAccounts: {},
     invitations: {},
 });

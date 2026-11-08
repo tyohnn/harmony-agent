@@ -4,27 +4,22 @@ import { activeHref, channelOf, layerOf, sidebarSections, waitingCount } from ".
 
 describe("사이드바의 겹", () =>
 {
-    it("에이전트 · 앱 · 스킬 · 드라이브 아래의 주소는 그 루트 메뉴의 겹이다", () =>
+    it("에이전트 · 앱 · 드라이브 아래의 주소는 그 루트 메뉴의 겹이다", () =>
     {
         expect(["/agents", "/agents/overview", "/agents/abc/deploy", "/agents/deployments"].map(layerOf)).toEqual(["agents", "agents", "agents", "agents"]);
-        expect(["/apps", "/skills", "/drive"].map(layerOf)).toEqual(["apps", "skills", "drive"]);
+        expect(["/apps", "/apps/defaults", "/apps/notion", "/drive"].map(layerOf)).toEqual(["apps", "apps", "apps", "drive"]);
     });
 
-    it("조직의 스킬은 앱 겹이 아니라 제 스킬 겹이다. 스킬 하나도 그렇다", () =>
+    it("스킬 · 커넥터 · 팀 템플릿은 사용자 지정 겹이고, 상세와 넣기도 그렇다", () =>
     {
-        expect(["/skills", "/skills/sk-1"].map(layerOf)).toEqual(["skills", "skills"]);
-        expect(layerOf("/skillsx")).toBe("home");
+        expect(["/customize/skills", "/customize/skills/sk-1", "/customize/connectors", "/customize/connectors/notion", "/customize/templates", "/customize/templates/tp-1", "/customize/templates/tp-1/inject"].map(layerOf))
+            .toEqual(Array.from({ length: 7 }, () => "customize"));
+        expect(layerOf("/customizex")).toBe("home");
     });
 
-    it("팀 목록과 팀 설정은 팀 겹이고, 팀 채널은 맨 위 겹이다", () =>
+    it("옛 스킬 · 팀 주소는 겹이 없다. 팀 채널은 맨 위 겹이다", () =>
     {
-        expect(["/teams", "/teams/t-1/settings"].map(layerOf)).toEqual(["teams", "teams"]);
-        expect(layerOf("/teams/t-1")).toBe("home");
-    });
-
-    it("템플릿 목록 · 템플릿 상세 · 넣기는 팀 겹이다", () =>
-    {
-        expect(["/teams/templates", "/teams/templates/tp-1", "/teams/templates/tp-1/inject"].map(layerOf)).toEqual(["teams", "teams", "teams"]);
+        expect(["/skills", "/teams", "/teams/t-1/settings", "/teams/t-1"].map(layerOf)).toEqual(["home", "home", "home", "home"]);
     });
 
     it("세션 · 프로젝트 채널은 맨 위 겹이고, 이름이 겹으로 시작하기만 하는 주소도 그렇다", () =>
@@ -45,7 +40,6 @@ describe("채널의 주소", () =>
     {
         expect(channelOf("/teams")).toBeUndefined();
         expect(channelOf("/teams/t-1/settings")).toBeUndefined();
-        expect(channelOf("/teams/templates")).toBeUndefined();
         expect(channelOf("/sessions/s-1")).toBeUndefined();
     });
 });

@@ -54,6 +54,9 @@ export const organizationName = (given: string): OrganizationName =>
 /** 조직의 구성원을 초대하고 빼고 역할을 바꿀 수 있는가. 소유자만이다 */
 export const canManageMembers = (principal: Principal): boolean => principal.kind === "person" && principal.role === "owner";
 
+/** 커넥터의 도구 권한(조직의 위 한계)을 고치는 사람. 소유자다(2026-11-08). 관리 역할이 생기면 이 한 곳만 고친다 */
+export const canManageToolPermissions = (principal: Principal): boolean => principal.kind === "person" && principal.role === "owner";
+
 /** 초대가 끝나는 때. 만든 때로부터 7일 뒤다 */
 export const invitationExpiry = (createdAt: string): string => new Date(new Date(createdAt).getTime() + INVITATION_TTL_DAYS * 24 * 60 * 60 * 1000).toISOString();
 

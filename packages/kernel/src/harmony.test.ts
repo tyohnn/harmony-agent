@@ -5,7 +5,7 @@ import { blankConfig, emptyLedger, isHarmony, MANAGED_KEY, memoryStore, type Pri
 import { kernelEnv, kernelFor, type KernelConfig, type KernelEnv } from "./config";
 import { setDeploymentEnvironment } from "./environments";
 import { harmonyOf } from "./harmony";
-import { createAgent, hire, updateAgent } from "./instances";
+import { archiveAgent, createAgent, hire, updateAgent } from "./instances";
 import { createOrganization, foundTenant } from "./organizations";
 import { inviteToProject } from "./projects";
 import { addTeamMember, createTeam } from "./teams";
@@ -69,6 +69,15 @@ describe("조직은 하모니를 고치지 못한다", () =>
 
         expect(await updateAgent(agentId, { ...blankConfig("하모니"), system: "다른 지침" }, undefined, config, NOW)).toBe("managed");
         expect((await config.store.getAgent(config.tenantId, agentId))?.version).toBe(before?.version);
+    });
+
+    it("하모니의 정의는 보관하지 못한다", async () =>
+    {
+        const config = await founded(fresh());
+        const agentId = (await harmonyOf(config))?.agentId ?? "";
+
+        expect(await archiveAgent(agentId, config, NOW)).toBe("managed");
+        expect((await config.store.getAgent(config.tenantId, agentId))?.archived).toBe(false);
     });
 
     it("조직은 관리 표시를 붙인 정의를 만들거나 고치지 못한다. 붙이면 잠긴 정의를 흉내 낸다", async () =>

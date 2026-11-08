@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { approveAll, README, send } from "./helpers";
 
 /**
- * 머리와 오른쪽 칸. 연 곁칸이 없으면 세션 레일이 서고, 곁칸은 그 자리에서 위아래로 나뉘어 선다. 제목 메뉴로 이름을 바꾸고 보관하고 지운다.
+ * 머리와 오른쪽 칸. 연 곁칸이 없으면 세션 레일이 서고, 곁칸은 그 자리에서 한 열에 둘씩 위아래로 나뉘어 서고 넘치면 다음 열로 간다. 제목 메뉴로 이름을 바꾸고 보관하고 지운다.
  */
 const moreMenu = (page: Page) => page.locator('[data-slot="session-header"]').getByRole("button", { name: "더 보기" });
 
@@ -53,7 +53,7 @@ test.describe("머리와 곁칸", () =>
         await expect(info.getByText("환경", { exact: true })).toBeVisible();
     });
 
-    test("「더 보기」로 계획과 백그라운드 작업을 켜고 끄며, 계획은 「작업」 아래 목록을, 백그라운드 작업은 실행 중과 완료 묶음을 보인다", async ({ page }) =>
+    test("「더 보기」로 계획과 백그라운드 작업을 켜고 끄며, 계획은 「작업」 아래 목록을, 백그라운드 작업은 실행 중과 완료 묶음을 보이고, 곁칸이 넷이면 2×2 로 선다", async ({ page }) =>
     {
         await send(page, README);
         await approveAll(page, 1);
@@ -85,6 +85,16 @@ test.describe("머리와 곁칸", () =>
         await expect(plan).toHaveCount(0);
         await background.getByRole("button", { name: "원래 크기로" }).click();
         await expect(plan).toBeVisible();
+
+        // 곁칸은 한 열에 둘까지 서고 셋째부터 다음 열로 넘어가 넷이면 2×2 다
+        const columns = page.locator('[data-slot="right-panels-column"]');
+
+        await expect(columns).toHaveCount(1);
+        await page.getByRole("button", { name: "변경 사항", exact: true }).click();
+        await page.getByRole("button", { name: "파일", exact: true }).click();
+        await expect(columns).toHaveCount(2);
+        await expect(columns.nth(0).getByRole("heading")).toHaveText(["변경 사항", "파일"]);
+        await expect(columns.nth(1).getByRole("heading")).toHaveText(["백그라운드 작업", "계획"]);
     });
 
     test("제목 메뉴의 트랜스크립트 보기 › 사건과 훅을 열면 오간 사건과 훅이 시각과 함께 선다", async ({ page }) =>

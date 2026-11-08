@@ -1,13 +1,13 @@
 /**
- * 사이드바의 순수 규칙. 맨 위 겹은 조직의 사이드바(Slack 의 채널 사이드바)이고, 루트 메뉴(에이전트 · 팀 · 앱 · 스킬 · 드라이브)를 누르면
+ * 사이드바의 순수 규칙. 맨 위 겹은 조직의 사이드바(Slack 의 채널 사이드바)이고, 루트 메뉴(에이전트 · 사용자 지정 · 앱 · 드라이브)를 누르면
  * 그 메뉴의 2차 사이드바(Claude Console · Vercel)로 들어간다
  * (`docs/decisions/2026-11-05-사이드바는-조직-먼저-루트-메뉴와-팀-채널-DM-으로-짠다.md`).
  *
  * ⚠ 어느 겹을 보일지는 주소가 정한다. 「←」로 맨 위 겹을 잠시 볼 수 있지만, 주소가 바뀌면 다시 주소의 겹으로 돌아간다.
- * ⚠ 팀 채널(`/teams/<번호>`)과 프로젝트 채널(`/projects/<번호>`)은 맨 위 겹이다. 팀 목록 · 팀 설정 · 템플릿만 「팀」 겹이다.
- * ⚠ `/teams/templates` 는 팀 채널이 아니다. 템플릿 목록이 팀 번호의 자리를 쓰므로 채널을 읽을 때 뺀다.
+ * ⚠ 팀 채널(`/teams/<번호>`)과 프로젝트 채널(`/projects/<번호>`)은 맨 위 겹이다. 팀은 루트 메뉴가 아니다.
+ * ⚠ 스킬 · 커넥터 · 팀 템플릿은 「사용자 지정」 겹(`/customize/…`)이다.
  */
-export type Root = "agents" | "teams" | "apps" | "skills" | "drive";
+export type Root = "agents" | "customize" | "apps" | "drive";
 
 export type Layer = "home" | Root;
 
@@ -18,19 +18,14 @@ export const layerOf = (pathname: string): Layer =>
         return "agents";
     }
 
-    if (/^\/teams(\/[^/]+\/settings)?\/?$/.test(pathname) || /^\/teams\/templates(\/|$)/.test(pathname))
+    if (/^\/customize(\/|$)/.test(pathname))
     {
-        return "teams";
+        return "customize";
     }
 
     if (/^\/apps(\/|$)/.test(pathname))
     {
         return "apps";
-    }
-
-    if (/^\/skills(\/|$)/.test(pathname))
-    {
-        return "skills";
     }
 
     return /^\/drive(\/|$)/.test(pathname) ? "drive" : "home";
@@ -47,7 +42,7 @@ export const channelOf = (pathname: string): ChannelRef | undefined =>
 {
     const match = /^\/(teams|projects)\/([^/]+)$/.exec(pathname);
 
-    return match === null || pathname === "/teams/templates" ? undefined : { kind: match[1] === "teams" ? "team" : "project", id: decodeURIComponent(match[2]) };
+    return match === null ? undefined : { kind: match[1] === "teams" ? "team" : "project", id: decodeURIComponent(match[2]) };
 };
 
 /** 메뉴 가운데 지금 주소의 것. 여럿이 맞으면 주소가 가장 긴 것이다(`/agents/new` 는 「에이전트」가 아니라 「만들기」) */

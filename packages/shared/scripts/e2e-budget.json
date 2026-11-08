@@ -89,14 +89,19 @@
         "why": "Slack 의 배치(2026-11-08). 조직 레일을 여닫고 다시 열어도 남는 것은 문서의 data-org-rail 과 브라우저 저장소를 거치는 화면의 일이라 DOM 러너가 없는 아래층이 보지 못한다"
     },
     "apps/shell/e2e/store.spec.ts": {
-        "tests": 3
+        "tests": 4,
+        "why": "커넥터 「내 항목」 표에서 줄을 눌러 상세로 가고 칸의 단추는 상세로 보내지 않으며 안 붙은 판이 서는 것은 브라우저에서만 보인다(2026-11-08, 노션을 함께 쓰는 테스트와 차례로 돌려고 connectors-table 스펙을 이 파일로 옮겼다). 줄 차례와 칸 상태는 규칙 층의 connectorRows.test.ts 가 잰다"
     },
     "apps/shell/e2e/teams.spec.ts": {
-        "tests": 2,
-        "why": "main 이 이 장부 뒤에 더한 「전체」 팀 장면(5f0aa01). 사이드바에 서고 사람에게 「팀에서 빼기」가 없는 화면은 아래층이 보지 못한다. 빼기를 거절하는 규칙은 커널의 teams 테스트가 잰다"
+        "tests": 3,
+        "why": "main 이 이 장부 뒤에 더한 「전체」 팀 장면(5f0aa01). 사이드바에 서고 사람에게 「팀에서 빼기」가 없는 화면은 아래층이 보지 못한다. 빼기를 거절하는 규칙은 커널의 teams 테스트가 잰다. 팀 설정이 페이지에서 채널 머리의 창(정보 · 멤버 · 설정)으로 바뀌고 홈 겹에 「팀 둘러보기」 창이 선 것(2026-11-08)은 창을 여닫고 탭을 오가는 흐름이라 아래층이 보지 못한다"
     },
     "apps/shell/e2e/templates.spec.ts": {
         "tests": 1
+    },
+    "apps/shell/e2e/tool-permissions.spec.ts": {
+        "tests": 1,
+        "why": "조직의 도구 권한이 에이전트 화면의 MCP 줄에 한계로 서고 늘 허용 칸이 꺼지는지는 브라우저에서만 보인다. 좁히기 표는 packages/apps 의 tool-permission.test.ts 가, 소유자 판정과 걸러내기는 kernel 의 tool-permissions.test.ts 가 잰다"
     },
     "apps/shell/e2e/wake.spec.ts": {
         "tests": 1

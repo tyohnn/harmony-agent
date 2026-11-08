@@ -61,5 +61,10 @@ export const PATCH = asPerson(async (request, { params }: Params, kernel): Promi
         return Response.json({ error: "그사이 다른 곳에서 고쳤어요. 새로 읽고 다시 고쳐 주세요." }, { status: 409 });
     }
 
+    if (updated === "archived")
+    {
+        return Response.json({ error: "보관한 에이전트는 고칠 수 없어요.", archived: true }, { status: 409 });
+    }
+
     return updated === undefined ? Response.json({ error: "정의가 없어요." }, { status: 404 }) : Response.json(updated);
 });

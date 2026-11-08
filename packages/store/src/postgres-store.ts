@@ -13,6 +13,7 @@ import { postgresSystemTurns } from "./postgres-system-turns";
 import { postgresTranscripts } from "./postgres-transcripts";
 import { postgresDriveDownloads } from "./postgres-drive-downloads";
 import { postgresLinkPreferences } from "./postgres-link-preferences";
+import { postgresToolPermissions } from "./postgres-tool-permissions";
 import { postgresMarketplace } from "./postgres-marketplace";
 import { postgresAttachments } from "./postgres-attachments";
 import { postgresAppSubscriptions } from "./postgres-app-subscriptions";
@@ -270,6 +271,13 @@ export const postgresStore = (connectionString: string): PostgresStore =>
 
             return { ...toAgent(current), version: outcome.version, config, updatedAt: now };
         }),
+        archiveAgent: async (tenantId, id, now) =>
+        {
+            // ⚠ 이미 보관한 정의는 시각을 다시 쓰지 않는다
+            await rows("update os.agent set archived = true, updated_at = $3 where tenant_id = $1 and id = $2 and not archived", [tenantId, id, now]);
+
+            return agentOf(tenantId, id);
+        },
         getAgent: agentOf,
         getAgentVersion: async (tenantId, id, version) =>
         {
@@ -288,6 +296,7 @@ export const postgresStore = (connectionString: string): PostgresStore =>
         ...postgresAppCredentials(db),
         ...postgresAppInstallations(db),
         ...postgresLinkPreferences(db),
+        ...postgresToolPermissions(db),
         ...postgresAgenda(db),
         ...postgresAttachments(db),
         ...postgresDriveDownloads(db),

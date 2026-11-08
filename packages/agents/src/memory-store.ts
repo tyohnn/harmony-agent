@@ -11,6 +11,7 @@ import { memoryAgenda } from "./memory-agenda";
 import { memoryAttachments } from "./memory-attachments";
 import { memoryDriveDownloads } from "./memory-drive-downloads";
 import { memoryLinkPreferences } from "./memory-link-preferences";
+import { memoryToolPermissions } from "./memory-tool-permissions";
 import { memoryCaptures } from "./memory-captures";
 import { memorySystemTurns } from "./memory-system-turns";
 import { memoryTranscripts } from "./memory-transcripts";
@@ -183,6 +184,7 @@ export const memoryStore = (state: LedgerState = emptyLedger(), hooks: LedgerHoo
         ...memoryAppCredentials(state, save),
         ...memoryAppInstallations(state, save),
         ...memoryLinkPreferences(state, save),
+        ...memoryToolPermissions(state, save),
         ...memoryAgenda(state, save),
         ...memoryAttachments(state, save),
         ...memoryDriveDownloads(state, save),
@@ -234,6 +236,23 @@ export const memoryStore = (state: LedgerState = emptyLedger(), hooks: LedgerHoo
             save();
 
             return structuredClone(next);
+        },
+        archiveAgent: async (tenantId, id, now) =>
+        {
+            const found = ofTenant(state.agents, tenantId, id);
+
+            if (found === undefined)
+            {
+                return undefined;
+            }
+
+            if (!found.archived)
+            {
+                state.agents[id] = { ...found, archived: true, updatedAt: now };
+                save();
+            }
+
+            return structuredClone(state.agents[id]);
         },
         getAgent: async (tenantId, id) =>
         {

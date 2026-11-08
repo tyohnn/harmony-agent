@@ -17,6 +17,8 @@ export interface ModelChoice
     readonly contextWindow: number;
     /** 맨 위 넷이면 참. 나머지는 「더 많은 모델」 아래에 선다 */
     readonly primary: boolean;
+    /** 내려가는 날(`YYYY-MM-DD`). 알려진 것만 적는다. 에이전트 구성의 모델 메뉴가 「11월 30일에 내려가요」로 알린다 */
+    readonly retires?: string;
 }
 
 const MILLION = 1_000_000;
@@ -78,3 +80,11 @@ export const modelById = (id: string | undefined): ModelChoice | undefined =>
 export const effortOf = (key: string | undefined): EffortChoice => EFFORTS.find((effort) => effort.key === key) ?? EFFORTS[1]!;
 
 export const modeOf = (key: string | undefined): ModeChoice => MODES.find((mode) => mode.key === key) ?? MODES[0]!;
+
+/** 내려가는 날을 알리는 한 줄(「11월 30일에 내려가요」). 날이 알려지지 않았으면 없다 */
+export const retirementNote = (model: ModelChoice): string | undefined =>
+{
+    const match = /^\d{4}-(\d{2})-(\d{2})$/.exec(model.retires ?? "");
+
+    return match === null ? undefined : `${Number(match[1])}월 ${Number(match[2])}일에 내려가요`;
+};
