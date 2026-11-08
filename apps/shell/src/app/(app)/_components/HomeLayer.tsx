@@ -8,6 +8,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@os-playgro
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarMenuSub, SidebarMenuSubButton, SidebarMenuSubItem } from "@os-playground/ui/components/sidebar";
 import { ChevronDown, ChevronRight, Hash, Lock, Pencil, Plus, Search } from "@os-playground/ui/icons";
 
+import { BrowseTeamsDialog } from "@/components/teams/BrowseTeamsDialog";
 import { layerOf, type ChannelRef, type SidebarSections } from "@/lib/nav";
 import { navigation, paths } from "@/lib/paths";
 
@@ -23,6 +24,7 @@ import { NavPendingRows, NavSection } from "./NavSection";
  * ⚠ 채널은 공개면 #, 비공개면 🔒 다(12b). 비공개 팀은 이름 뒤에 🔒 를 단다. 목록에는 들어온 사람이 볼 수 있는 팀과 채널만 선다.
  * ⚠ 배포와의 DM 은 그 배포와 채널 밖에서 나눈 마지막 세션으로 가고, 세션이 없으면 그 배포로 새 세션을 연다. 「나」는 배포 없는 새 세션이다.
  * ⚠ 「최근 세션」은 접혀 선다. 지금 보는 세션이 그 안에 있으면 펴서 선다.
+ * ⚠ 「팀」 묶음 머리의 돋보기는 「팀 둘러보기」 창(`BrowseTeamsDialog`)을 연다. 창의 상태는 이 겹이 쥔다.
  * ⚠ 목록이 오기 전(`sections` 가 없을 때)에는 묶음의 이름과 「나」는 그대로 서고, 묶음마다 막대 줄이 선다(`NavPendingRows`).
  */
 const BADGES = 2;
@@ -54,6 +56,7 @@ export function HomeLayer({ pathname, current, activeSession, sections, onSearch
     const activeDirect = sections?.directs.find((direct) => direct.lastSessionId !== undefined && direct.lastSessionId === activeSession)?.id;
     const recentActive = sections?.recent.some((session) => session.id === activeSession) ?? false;
     const [recentOpen, setRecentOpen] = useState(false);
+    const [browsing, setBrowsing] = useState(false);
     const layer = layerOf(pathname);
 
     return (
@@ -86,7 +89,12 @@ export function HomeLayer({ pathname, current, activeSession, sections, onSearch
                 ))}
             </SidebarMenu>
 
-            <NavSection label="팀" action={<Button variant="ghost" size="icon-xs" aria-label="팀 만들기" onClick={onCreateTeam} disabled={onCreateTeam === undefined}><Plus aria-hidden /></Button>}>
+            <NavSection label="팀" action={
+                <>
+                    <Button variant="ghost" size="icon-xs" aria-label="팀 둘러보기" onClick={() => setBrowsing(true)}><Search aria-hidden /></Button>
+                    <Button variant="ghost" size="icon-xs" aria-label="팀 만들기" onClick={onCreateTeam} disabled={onCreateTeam === undefined}><Plus aria-hidden /></Button>
+                </>
+            }>
                 {sections === undefined
                     ? <NavPendingRows />
                     : (
@@ -183,6 +191,7 @@ export function HomeLayer({ pathname, current, activeSession, sections, onSearch
                         </>
                     )}
             </NavSection>
+            <BrowseTeamsDialog open={browsing} onOpenChange={setBrowsing} {...(onCreateTeam === undefined ? {} : { onCreate: onCreateTeam })} />
         </div>
     );
 }
