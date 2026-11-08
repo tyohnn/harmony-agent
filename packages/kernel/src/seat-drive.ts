@@ -3,7 +3,8 @@ import type { SessionEvent } from "@os-playground/session";
 
 import { rosterOf, spaceName } from "./access";
 import type { KernelConfig } from "./config";
-import { driveDownload, listSpace, writeDriveFile, type DriveCaller, type DriveWrite } from "./drive";
+import { driveDownload, listSpace, readDriveBytes, writeDriveFile, type DriveCaller, type DriveWrite } from "./drive";
+import { driveChanges, spacePath, type SavedFile } from "./drive-changes";
 import { sessionPlaces } from "./memory-context";
 import type { SpecDrive } from "./runner/spec";
 import type { DriveChange, DrivePull, DriveSaved, FromRunner } from "./runner/wire";
@@ -13,6 +14,7 @@ import type { SeatPlaces } from "./seats";
 /**
  * 자리의 디스크에 공간을 맞추는 서버 쪽 일(실행 구조 C-3, `docs/decisions/2026-11-06-에이전트는-자리마다의-샌드박스-안에서-돌고-서버가-조합하고-지킨다.md` 4번).
  * 실행기가 차례 앞에 디스크의 판을 알리면 받을 것을 답하고(`pull`), 차례 끝에 바뀐 파일을 보내면 드라이브 API 로 새 판을 쓴다(`save`).
+ * 새 판으로 쓴 파일은 기준 판과 견준 변경 사항(`files.changed`)으로도 낸다. 「변경 사항」 곁칸이 그린다(`drive-changes.ts`).
  *
  * ⚠ **읽기와 쓰기는 모두 그 세션의 자격으로 드라이브 API 를 지난다.** 맞추는 공간은 메모리의 자리(`memoryPlaces`)이고, 그 대화의 청중이 볼 수 없는
  *    공간은 목록이 비어 디스크에서 지워진다. 바이트는 판정을 지난 서명한 주소(60초)로 실행기가 바로 받고, 서명한 주소를 주지 않는 저장소(로컬)면 연결에 싣는다.
@@ -33,7 +35,8 @@ export interface SeatDrive
     readonly spec: SpecDrive;
     readonly guide: string;
     readonly pull: (held: ReadonlyArray<HaveFile>) => Promise<DrivePull>;
-    readonly save: (changes: ReadonlyArray<DriveChange>) => Promise<{ readonly answer: DriveSaved; readonly event?: Extract<SessionEvent, { kind: "drive.synced" }> }>;
+    /** `changes` 는 새 판으로 쓴 파일의 변경 사항이다(`drive-changes.ts`) */
+    readonly save: (changes: ReadonlyArray<DriveChange>) => Promise<{ readonly answer: DriveSaved; readonly event?: Extract<SessionEvent, { kind: "drive.synced" }>; readonly changes?: Extract<SessionEvent, { kind: "files.changed" }> }>;
 }
 
 const FOLDER_NAMES: Readonly<Record<SpaceScope["kind"], string>> = { org: "공용 공간", team: "팀 공간", project: "프로젝트 공간", agent: "내 공간(읽기만 한다)", dm: "이 DM 의 공간" };
@@ -173,6 +176,7 @@ export const seatDrive = async (sessionId: string, agent: { readonly id: string;
         const uploaded: Array<string> = [];
         const copied: Array<{ readonly file: string; readonly copy: string }> = [];
         const held: Array<{ readonly file: string; readonly reason: HeldReason }> = [];
+        const written: Array<SavedFile> = [];
 
         const hold = (file: string, reason: HeldReason): void =>
         {
@@ -199,36 +203,43 @@ export const seatDrive = async (sessionId: string, agent: { readonly id: string;
             }
 
             const bytes = new Uint8Array(Buffer.from(change.data, "base64"));
-            const written = await writeDriveFile(target.scope, { path: target.path, content: bytes, baseVersion: change.baseVersion }, by, config);
+            // ⚠ 견줄 기준 판은 쓰기 전에 읽는다. 읽지 못하면 새 파일처럼 견준다
+            const before = change.baseVersion === 0 ? null : (await readDriveBytes(target.scope, target.path, by, config, change.baseVersion))?.bytes ?? null;
+            const write = await writeDriveFile(target.scope, { path: target.path, content: bytes, baseVersion: change.baseVersion }, by, config);
 
             // ⚠ 같은 바이트면 판을 맞춘 목록에만 적고 알리지 않는다. 올린 것이 없다
-            if (written?.kind === "written" || written?.kind === "unchanged")
+            if (write?.kind === "written" || write?.kind === "unchanged")
             {
-                results.push({ file: change.file, outcome: "written", version: written.kind === "written" ? written.version.version : change.baseVersion });
+                results.push({ file: change.file, outcome: "written", version: write.kind === "written" ? write.version.version : change.baseVersion });
 
-                if (written.kind === "written")
+                if (write.kind === "written")
                 {
                     uploaded.push(change.file);
+                    written.push({ path: spacePath(change.file, spaces), before, after: bytes });
                 }
 
                 continue;
             }
 
-            const copy = written?.kind === "conflict" ? await writeCopy(target.scope, target.path, bytes, agent.name, by, config) : undefined;
+            const copy = write?.kind === "conflict" ? await writeCopy(target.scope, target.path, bytes, agent.name, by, config) : undefined;
 
             if (copy === undefined)
             {
-                hold(change.file, written?.kind === "conflict" ? "conflict" : heldReason(written));
+                hold(change.file, write?.kind === "conflict" ? "conflict" : heldReason(write));
                 continue;
             }
 
+            const copyFile = `${change.file.slice(0, change.file.length - target.path.length)}${copy}`;
+
             results.push({ file: change.file, outcome: "copied" });
-            copied.push({ file: change.file, copy: `${change.file.slice(0, change.file.length - target.path.length)}${copy}` });
+            copied.push({ file: change.file, copy: copyFile });
+            written.push({ path: spacePath(copyFile, spaces), before: null, after: bytes });
         }
 
         const event = uploaded.length + copied.length + held.length === 0 ? undefined : { kind: "drive.synced" as const, uploaded, copied, held, spaces };
+        const diff = driveChanges(written);
 
-        return { answer: { type: "drive.saved", results }, ...(event === undefined ? {} : { event }) };
+        return { answer: { type: "drive.saved", results }, ...(event === undefined ? {} : { event }), ...(diff === undefined ? {} : { changes: diff }) };
     };
 
     return { spec: { root: places.drive, manifest: places.manifest, limit: DRIVE_FILE_LIMIT, batch: SEAT_SYNC_LIMIT }, guide: driveGuide(places.drive, slots, agent.name), pull, save };
@@ -261,6 +272,11 @@ export const driveAnswer = async (context: Pick<RunContext, "emit">, drive: Seat
         if (saved.event !== undefined)
         {
             context.emit(saved.event);
+        }
+
+        if (saved.changes !== undefined)
+        {
+            context.emit(saved.changes);
         }
 
         return saved.answer;
