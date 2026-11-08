@@ -292,3 +292,18 @@ export const openEnvironmentSecrets = async (id: string, config: KernelConfig): 
 
     return { env: Object.fromEntries(env), headers };
 };
+
+/**
+ * 자리의 환경이 든 비밀(2026-11-08). 자리의 환경은 규격과 같다: 배포의 컴퓨터가 뜬 환경, 컴퓨터가 없으면 배포가 가리키는 환경, 배포 없는 세션은 조직의 기본 환경.
+ * 비밀은 규격의 사본에 들지 않아(값을 컴퓨터 줄에 남기지 않는다) 그 환경의 지금 비밀을 푼다.
+ *
+ * ⚠ 비밀이 없으면 `undefined` 다. 푼 값은 어댑터에만 넘기고 로그 · 사건에 싣지 않는다.
+ */
+export const seatSecrets = async (deployment: Instance | undefined, config: KernelConfig): Promise<OpenedEnvironmentSecrets | undefined> =>
+{
+    const computer = deployment === undefined ? undefined : await config.store.getComputer(config.tenantId, deployment.id);
+    const environmentId = computer?.environmentId ?? (deployment === undefined ? (await defaultEnvironmentOf(config)).id : (await environmentOfDeployment(deployment, config)).id);
+    const opened = await openEnvironmentSecrets(environmentId, config);
+
+    return opened === undefined || (Object.keys(opened.env).length === 0 && opened.headers.length === 0) ? undefined : opened;
+};

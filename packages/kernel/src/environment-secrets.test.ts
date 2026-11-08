@@ -1,10 +1,11 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { blankEnvironmentDraft, memoryStore, type EnvironmentDraft, type EnvironmentSecretsDraft } from "@os-playground/agents";
+import { blankConfig, blankEnvironmentDraft, memoryStore, type EnvironmentDraft, type EnvironmentSecretsDraft } from "@os-playground/agents";
 
 import { COLLEAGUE_USER } from "./auth/seed";
 import { kernelFor, type KernelConfig } from "./config";
-import { createEnvironment, defaultEnvironmentOf, getEnvironment, listEnvironments, openEnvironmentSecrets, secretContextOf, secretsEditable, updateEnvironment } from "./environments";
+import { createEnvironment, defaultEnvironmentOf, getEnvironment, listEnvironments, openEnvironmentSecrets, seatSecrets, secretContextOf, secretsEditable, setDeploymentEnvironment, updateEnvironment } from "./environments";
+import { createAgent, hire } from "./instances";
 import { tempRoot } from "./testing/root";
 import { unseal, vaultKey } from "./vault";
 
@@ -158,6 +159,26 @@ describe("환경의 비밀", () =>
         expect(await updateEnvironment(theirId, draft({ secrets: { env_vars: [{ name: "OWNER_SET", value: "x" }], network: [] } }), config)).toMatchObject({ kind: "saved" });
         expect(secretsEditable(await defaultEnvironmentOf(config), colleague)).toBe(false);
         expect(secretsEditable(await defaultEnvironmentOf(config), config)).toBe(true);
+    });
+
+    it("자리의 비밀은 배포의 컴퓨터가 뜬 환경의 것이고, 배포의 환경을 바꿔도 다시 띄우기 전에는 뜬 환경의 비밀이며, 배포 없는 세션은 기본 환경의 비밀이다", async () =>
+    {
+        const first = await created({ name: "첫 환경" });
+        const second = await created({ name: "둘째 환경", secrets: { env_vars: [{ name: "OTHER", value: "둘째" }], network: [] } });
+        const agent = await createAgent(blankConfig("비서"), config);
+        const deployment = await hire(agent.id, { name: "비서", environmentId: first }, config);
+
+        expect(deployment).toBeDefined();
+
+        if (deployment === undefined)
+        {
+            return;
+        }
+
+        expect(await seatSecrets(deployment, config)).toEqual({ env: { MY_API_KEY: SECRET }, headers: [{ host: "api.github.com", header: "Authorization", value: TOKEN }] });
+        await setDeploymentEnvironment(deployment.id, second, config);
+        expect((await seatSecrets(deployment, config))?.env).toEqual({ MY_API_KEY: SECRET });
+        expect(await seatSecrets(undefined, config)).toBeUndefined();
     });
 });
 

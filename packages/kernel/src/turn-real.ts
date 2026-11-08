@@ -8,7 +8,7 @@ import { listApps } from "./apps";
 import { seatLoad } from "./attach-seat";
 import { briefingFor } from "./channel-briefing";
 import type { KernelConfig } from "./config";
-import { defaultEnvironmentOf, environmentOfDeployment } from "./environments";
+import { defaultEnvironmentOf, environmentOfDeployment, seatSecrets } from "./environments";
 import { definitionOptions } from "./instances";
 import { memoryPrompt } from "./memory-context";
 import { runReal } from "./real";
@@ -125,6 +125,13 @@ export const realTurn = async (session: LiveSession, config: KernelConfig, conte
 
         return undefined;
     });
+    // ⚠ 환경의 비밀을 읽지 못하면 비밀 없이 돈다. 까닭에는 값이 없다(`openEnvironmentSecrets` 는 값을 던지지 않는다)
+    const secrets = await seatSecrets(instance?.record, config).catch((error: unknown) =>
+    {
+        console.error(`[kernel] 환경의 비밀을 풀지 못했어요(${session.id})`, error instanceof Error ? error.message : "");
+
+        return undefined;
+    });
     // ⚠ 배포가 있는 세션은 그 자리에 붙은 앱과 독립 스킬만 싣는다(`attach-seat.ts`). 배포 없는 세션은 설치한 앱을 모두 싣는다
     const loadedSeat = await seatLoad(session.id, instance?.record.id, await listApps(config), config);
     const apps = loadedSeat.apps;
@@ -178,6 +185,7 @@ export const realTurn = async (session: LiveSession, config: KernelConfig, conte
             ...(input.slice === undefined ? {} : { slice: input.slice }),
             transcripts: turnTranscripts(session.id, config),
             seat,
+            ...(secrets === undefined ? {} : { secrets }),
             ...(computer === undefined ? {} : { computer }),
             onInterrupt: (interrupt) =>
             {
