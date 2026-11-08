@@ -6,8 +6,9 @@
 
 | 파일 | 맡는 것 |
 |---|---|
-| `spec.ts` | 차례 명세(`TurnSpec`, Effect Schema). 작업 폴더 · 모델 입력(글과 base64 그림) · 모델 · 노력 · 권한 방식 · 세션 설정(울트라코드 · 정의의 명령 훅 · 자동 메모리) · 덧붙일 시스템 프롬프트 · 도구 허용과 끄기 · MCP(주소 · 머리) · 플러그인 · 스킬 필터 · 예산 · `resume` · 자리의 드라이브(`SpecDrive`) · 대화 기록 옮겨 적기(`transcripts`) |
-| `wire.ts` | 연결의 말(줄마다 JSON). 서버 → 실행기: `start` · `hook.answer` · `permission.answer` · `interrupt` · `stop-task` · `drive.pull` · `drive.saved` · `transcript.saved` · `transcript.loaded`. 실행기 → 서버: `message` · `hook` · `permission` · `context` · `task.stopped` · `drive.have` · `drive.changed` · `transcript.append` · `transcript.load` · `end` |
+| `spec.ts` | 차례 명세(`TurnSpec`, Effect Schema). 작업 폴더 · 모델 입력(글과 base64 그림) · 모델 · 노력 · 권한 방식 · 세션 설정(울트라코드 · 정의의 명령 훅 · 자동 메모리) · 덧붙일 시스템 프롬프트 · 도구 허용과 끄기 · 연결로 잇는 MCP 의 이름(`linkedMcp`) · MCP(주소 · 머리) · 플러그인 · 스킬 필터 · 예산 · `resume` · 자리의 드라이브(`SpecDrive`) · 대화 기록 옮겨 적기(`transcripts`) |
+| `wire.ts` | 연결의 말(줄마다 JSON). 서버 → 실행기: `start` · `hook.answer` · `permission.answer` · `interrupt` · `stop-task` · `drive.pull` · `drive.saved` · `transcript.saved` · `transcript.loaded` · `mcp`. 실행기 → 서버: `message` · `hook` · `permission` · `context` · `task.stopped` · `drive.have` · `drive.changed` · `transcript.append` · `transcript.load` · `mcp` · `end` |
+| `link-mcp.ts` | 연결로 잇는 MCP 서버(`linkedMcp`, 지금은 `os`)의 실행기 쪽. SDK 의 프로세스 안 서버(`type: "sdk"`)로 세우고 클로드 코드의 JSON-RPC 를 연결의 `mcp` 말로 그대로 옮긴다. 열쇠가 없고 판정하지 않는다 |
 | `drive.ts` | 자리의 디스크에 맞춘 드라이브의 디스크 쪽 일(실행 구조 C-3). 차례 앞에 디스크의 판을 알리고 받은 답대로 받고 지운다(`pullDrive`: 서명한 주소면 바로 받는다). 차례 끝에는 해시가 바뀐 파일과 새 파일을 차례 하나의 상한(`batch`)까지 보낸다(`pushDrive`). 맞춘 목록과 잠금 폴더를 두고, 링크와 하드 링크는 따라가지 않는다 |
 | `transcript.ts` | 대화 기록 옮겨 적기의 실행기 쪽(SDK 의 `sessionStore`). 쓰기와 읽기를 서버에 묻고, 장부에 없으면 디스크(`~/.claude/projects`)의 기록을 올린 뒤 그것으로 이어 간다. 서버 쪽은 `../transcripts.ts` |
 | `execute.ts` | 실행기의 몸통(`executeTurn`). 명세에 드라이브가 있으면 SDK 를 열기 전에 받고 `end` 앞에 올린다. 명세를 SDK 옵션으로 옮기고(`optionsOf`), 훅은 SDK 의 `HOOK_EVENTS` 를 모두(`OBSERVED`) 듣고 서버에 묻는다. 승인은 서버에 묻는다. 넣은 값과 「항상 허용」의 규칙은 실행기가 들고 있다가 서버가 `keepRules` 라고 하면 싣는다. 객관식 물음의 허락에는 서버가 준 사람의 답(`answers`)을 넣은 값에 붙인다. Stop 훅의 답이 재라고 하면 문맥을 재고 결과 뒤에 `context` 로 보낸다 |
@@ -20,12 +21,13 @@
 
 - ⚠ **실행기는 판정하지 않는다.** 장부 · 허락의 장부 · 사람의 답이 드는 일은 모두 서버가 하고, 실행기는 서버의 답을 SDK 에 그대로 돌려준다.
   실행기가 서버의 모듈(장부 · 설정 · 앱)을 부르지 않아야 샌드박스로 옮길 수 있다. 실행기 쪽 파일(`execute.ts` · `serve.ts` · `main.ts` ·
-  `spec.ts` · `wire.ts` · `sdk.ts` · `drive.ts` · `transcript.ts`)이 부르는 커널 파일은 `../context-usage.ts` 하나다. `host.ts` · `local.ts` 는 서버 쪽 어댑터다.
+  `spec.ts` · `wire.ts` · `sdk.ts` · `drive.ts` · `transcript.ts` · `link-mcp.ts`)이 부르는 커널 파일은 `../context-usage.ts` 하나다. `host.ts` · `local.ts` 는 서버 쪽 어댑터다.
 - ⚠ **실행기에는 진짜 비밀을 주지 않는다**(C-5). 모델의 열쇠 · 앱 API 의 열쇠 · 금고의 OAuth 토큰은 서버의 대리 창구(`../turn-proxy.ts`)가 붙인다.
   실행기는 차례마다 짧게 사는 대리 열쇠 하나와 창구의 주소만 받는다(모델의 길은 `ANTHROPIC_BASE_URL`, 앱 서버는 명세의 MCP 주소). `runnerEnv` 는 `ANTHROPIC_*` 를
-  넘기지 않는다. `os` 열쇠와 대리 열쇠는 어댑터가 실행기 프로세스의 환경으로 주고, 명세의 MCP 머리에는 `${…}` 자리만 적는다. 명세를 녹취 · 기록에 남겨도 비밀이 없다.
+  넘기지 않는다. 대리 열쇠는 어댑터가 실행기 프로세스의 환경으로 주고, 명세의 MCP 머리에는 `${…}` 자리만 적는다. ⚠ **`os` 서버는 열쇠를 두지 않는다**
+  (2026-11-08). 실행기의 환경은 모델의 셸도 읽으므로 서버 쪽 쓰기를 하는 도구의 열쇠를 거기에 두면 모델이 창구를 직접 부른다. 연결로 잇는다(`link-mcp.ts`). 명세를 녹취 · 기록에 남겨도 비밀이 없다.
 - ⚠ **실행기가 보낸 말은 믿지 않는다.** 실행기 안의 모델이 무엇이든 보낼 수 있다고 보고, 서버는 받은 말을 화면의 사건과 그 세션 아래의 대화 기록(모양 · 크기를 다시 확인한다, `../transcripts.ts`)으로만 옮긴다.
-  권한은 서버가 쥔다. `os` 창구는 훅으로 알린 호출만 처리하고(`../system-tools/remote.ts`), 훅의 판정이 실패하면 묻는다.
+  권한은 서버가 쥔다. `os` 서버는 연결로 와도 훅으로 알린 호출만 처리하고(`../system-tools/remote.ts`), 훅의 판정이 실패하면 묻는다.
 - ⚠ **사건의 차례는 나누기 전과 같아야 한다.** `../real-order.test.ts` 가 녹취를 가짜 SDK 로 다시 내 같은 프로세스 · 자식 프로세스 둘 다 잰다.
   말을 더하거나 서버가 받는 차례를 바꾸면 그 테스트부터 돌린다.
 - 재생은 실행기를 지나지 않는다(`../replay.ts`). 녹취의 모양 · 장부 · 사건 흐름은 실물 모드에서도 그대로다.

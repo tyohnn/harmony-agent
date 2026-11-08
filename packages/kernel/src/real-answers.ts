@@ -163,8 +163,8 @@ export const settled = async (work: Promise<void> | undefined, what: string): Pr
 };
 
 /**
- * 클로드 코드가 훅으로 알린 시스템 도구의 호출을 창구에 적는다(`system-tools/remote.ts`). 창구는 적어 둔 호출만 처리하므로, 모델이 셸에서
- * 열쇠로 창구를 직접 불러 권한의 물음을 건너뛰지 못한다. 묻기로 답할 호출(`held`)은 붙든 채로 적고, 끝났거나 거절된 호출은 지운다. 적지 못한 호출은
+ * 클로드 코드가 훅으로 알린 시스템 도구의 호출을 창구에 적는다(`system-tools/remote.ts`). 창구는 적어 둔 호출만 처리하므로, 실행기 안의 무엇이
+ * 연결에 도구 호출을 끼워 넣어도 권한의 물음을 건너뛰지 못한다. 묻기로 답할 호출(`held`)은 붙든 채로 적고, 끝났거나 거절된 호출은 지운다. 적지 못한 호출은
  * 창구가 찾지 못해 거절하는 쪽으로 닫힌다.
  */
 export const noteSystemCall = async (turn: RealTurn, name: string, input: unknown, held: boolean): Promise<void> =>
@@ -185,7 +185,7 @@ const SDK_DECIDES = new Set(["auto", "bypassPermissions"]);
  * ⚠ 훅이 빈 답을 보낸 뒤 SDK 가 승인 물음(`canUseTool`)을 보내기까지의 틈에, 모델이 셸에서 열쇠와 도구 호출 번호로 창구를 먼저 부르면 사람이 거절해도
  *    쓰기가 남았다. 그 틈을 막으려고 처음부터 붙들고, 사람이 허락하면 승인의 답 앞에 푼다(`clear`).
  * ⚠ 그래서 이 호출에는 「항상 허용」을 두지 않는다. 규칙이 생기면 SDK 가 묻지 않고 부르는데 창구는 붙든 채라 거절한다.
- * ⚠ 「자동」 · 「모든 권한 허용」은 사람의 허락이 없어 붙들면 풀 신호가 없다. 그 방식에서 셸로 분류기를 앞지르는 틈은 자리마다의 격리(C-6)가 닫는다.
+ * ⚠ 「자동」 · 「모든 권한 허용」은 사람의 허락이 없어 붙들면 풀 신호가 없다. 그 방식에서 셸로 분류기를 앞지르는 틈은 `os` 열쇠를 걷어 좁혔다(2026-11-08, 연결로 잇는다). 관에 끼워 넣는 남은 길은 C-6 의 격리가 닫는다.
  */
 export const holdsUntilAnswered = (turn: Pick<RealTurn, "options" | "system">, toolName: string): boolean =>
     toolName.startsWith(`mcp__${OS_SERVER}__`) && !(turn.system?.allowedTools ?? []).includes(toolName) && !SDK_DECIDES.has(modeOf(turn.options?.mode).key);

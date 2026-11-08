@@ -39,19 +39,18 @@ describe("읽는 설정", () =>
 
 describe("차례에 넘기는 MCP 서버", () =>
 {
-    const os = { type: "http" as const, url: "http://127.0.0.1:3800/api/sessions/s1/os", headers: { authorization: "Bearer 열쇠" }, alwaysLoad: true };
     const definition = { appendSystemPrompt: "", autoMemory: false as const, allowedTools: ["Read"], disallowedTools: [], alwaysAsk: [], hooks: {}, mcpServers: { os: { type: "http" as const, url: "http://예전-os" }, docs: { type: "http" as const, url: "http://docs" } } };
 
-    it("배포가 연 세션의 차례는 정의 · 앱의 서버와 함께 시스템 도구의 os 서버를 싣고, 같은 이름의 다른 서버가 os 를 덮지 못한다", () =>
+    it("배포가 연 세션의 차례는 정의 · 앱의 서버를 그대로 모으고 시스템 도구의 허용을 더한다. os 라는 이름의 서버를 빼는 일은 명세(turnSpec)가 한다", () =>
     {
         const options = toolOptions({
             definition,
             apps: { servers: { "sample-todo": { type: "http", url: "http://todo" } }, allowedTools: ["mcp__sample-todo__list_cards"], context: [] },
-            system: { servers: { os }, allowedTools: ["mcp__os__drive_list"] },
+            system: { linked: ["os"], allowedTools: ["mcp__os__drive_list"] },
         });
 
         expect(Object.keys(options.mcpServers)).toEqual(["os", "docs", "sample-todo"]);
-        expect(options.mcpServers.os).toBe(os);
+        expect(options.mcpServers.os?.url).toBe("http://예전-os");
         expect(options.allowedTools).toEqual(["Read", "mcp__sample-todo__list_cards", "mcp__os__drive_list", ...TASK_TOOLS]);
     });
 

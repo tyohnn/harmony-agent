@@ -15,7 +15,7 @@ import { seal, unseal, vaultKey } from "./vault";
  *    간다. 앞은 Console 열쇠를, 뒤는 앱 API 의 열쇠(`grants.ts`)와 금고의 OAuth 토큰을 서버가 붙인다. 이 비밀들은 차례 명세에도, 실행기의 환경에도,
  *    `--mcp-config` 인자에도 실리지 않는다.
  * ⚠ **열쇠는 그 세션의 그 차례에만 듣는다.** 서명한 본문(`k: "proxy"`)에 세션 · 조직 · 차례를 싣고, 창구의 세션과 다르거나 차례가 끝나 장부에서 지워졌으면
- *    거절한다. 서명의 만료(`LIFETIME_MS`)는 차례를 지우지 못했을 때 열쇠가 듣는 시간을 줄인다. 앱의 열쇠 · `os` 열쇠와 종류 칸이 달라 서로의 창구에서 듣지 않는다.
+ *    거절한다. 서명의 만료(`LIFETIME_MS`)는 차례를 지우지 못했을 때 열쇠가 듣는 시간을 줄인다. 앱의 열쇠와 종류 칸이 달라 서로의 창구에서 듣지 않는다.
  * ⚠ **앱 서버의 대리는 판정을 더하지 않는다.** 앱 도구는 앱 서버가 돌리고 권한은 훅과 승인이 지키므로, 열쇠를 가진 모델이 이 창구로 앱 서버를 직접 불러도
  *    예전에 머리의 열쇠를 읽어 부르던 것보다 더 얻는 것이 없다. 달라지는 것은 비밀이 실행기에 없다는 것(차례가 끝나면 열쇠가 죽는다는 것)이다.
  * ⚠ **차례는 장부의 표(`ProxyTurnStore`)에 적고, 위 서버와 그 비밀은 금고의 열쇠로 봉인해 적는다**(2026-11-07). 창구는 어느 인스턴스가 요청을 받아도
@@ -96,9 +96,9 @@ export const directModelEnv = (sdkEnv: Readonly<Record<string, string | undefine
 export const modelEnvOf = (sdkEnv: Readonly<Record<string, string | undefined>>, proxy: OpenedProxy | undefined): Readonly<Record<string, string | undefined>> =>
     proxy === undefined ? directModelEnv(sdkEnv) : proxy.env;
 
-/** 대리 창구 뒤로 옮긴 서버를 창구의 것으로 바꾼다. `own`(시스템 도구의 `os` 서버)은 제 열쇠가 따로 있어 건드리지 않는다 */
-export const behindProxy = (servers: Readonly<Record<string, McpHttpServerConfig>>, proxy: OpenedProxy | undefined, own: Readonly<Record<string, McpHttpServerConfig>> = {}): Record<string, McpHttpServerConfig> =>
-    Object.fromEntries(Object.entries(servers).map(([name, server]) => [name, own[name] === undefined ? (proxy?.servers[name] ?? server) : server]));
+/** 대리 창구 뒤로 옮긴 서버를 창구의 것으로 바꾼다. 시스템 도구의 `os` 서버는 여기 없다(실행기의 연결로 잇는다, `system-tools/link.ts`) */
+export const behindProxy = (servers: Readonly<Record<string, McpHttpServerConfig>>, proxy: OpenedProxy | undefined): Record<string, McpHttpServerConfig> =>
+    Object.fromEntries(Object.entries(servers).map(([name, server]) => [name, proxy?.servers[name] ?? server]));
 
 export interface OpenedProxy
 {
@@ -115,7 +115,7 @@ export interface ProxyTurn
     readonly sessionId: string;
     /** 서버가 가진 모델의 길(`config.sdkEnv`) */
     readonly sdkEnv: Readonly<Record<string, string | undefined>>;
-    /** 정의 · 설치한 앱의 MCP 서버(`os` 서버는 넣지 않는다. 그 열쇠는 따로 있다) */
+    /** 정의 · 설치한 앱의 MCP 서버(`os` 서버는 넣지 않는다. 실행기의 연결로 잇는다) */
     readonly servers: Readonly<Record<string, McpHttpServerConfig>>;
 }
 

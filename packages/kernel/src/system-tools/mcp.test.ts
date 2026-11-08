@@ -1,19 +1,18 @@
-import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
+import { Client, type Transport } from "@modelcontextprotocol/client";
 import { Schema } from "effect";
 import { randomUUID } from "node:crypto";
 
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 
 import { localConfig } from "../config";
-import { grantToken } from "../grants";
 import { SYSTEM_TOOLS } from "./index";
-import { answerSystemTools, inputSchemaOf } from "./mcp";
+import { inputSchemaOf } from "./mcp";
 import { defineTool, mcpToolName, type SystemTool } from "./registry";
-import { OS_TOKEN_ENV, openSystemTurn, systemToolsUrl, type OpenedSystemTurn } from "./remote";
+import { openSystemTurn, type OpenedSystemTurn } from "./remote";
 
 /**
- * 시스템 도구의 HTTP MCP 창구(실행 구조 C-2). 실물 클로드 코드처럼 MCP 클라이언트를 창구에 붙여, 받는 도구 목록과 도구를 부른 답,
- * 차례의 열쇠가 어디까지 듣는지를 잰다. 창구의 HTTP 는 커널의 함수(`answerSystemTools`)를 바로 부른다. 모델은 부르지 않는다.
+ * 시스템 도구의 `os` 서버(실행 구조 C-2). 실물 클로드 코드처럼 MCP 클라이언트를 실행기의 연결 자리에 붙여(`link.ts`), 받는 도구 목록과 도구를 부른 답,
+ * 훅으로 알린 호출만 받는 판정을 잰다. 연결은 줄마다 JSON 이라 말을 JSON 으로 옮겼다 다시 읽어 넘긴다. 모델은 부르지 않는다.
  */
 const config = localConfig({ PATH: process.env.PATH, KERNEL_MODE: "replay", KERNEL_REPLAY_SPEED: "0" });
 const opened: Array<OpenedSystemTurn> = [];
@@ -36,16 +35,6 @@ afterEach(async () =>
     }
 });
 
-/** 창구의 라우트를 흉내 낸다. 주소의 세션으로 커널의 창구를 부른다 */
-const route = async (input: string | URL | Request, init?: RequestInit): Promise<Response> =>
-{
-    const request = new Request(input, init);
-    const sessionId = decodeURIComponent(/\/api\/sessions\/([^/]+)\/os$/.exec(new URL(request.url).pathname)?.[1] ?? "");
-
-    // ⚠ 창구는 차례를 연 쪽의 메모리가 아니라 장부에서 차례를 다시 읽는다. 장부만 같게 넘긴다
-    return answerSystemTools(sessionId, request, { env: { ...config }, tools: [...SYSTEM_TOOLS, echo] });
-};
-
 const open = async (tools: ReadonlyArray<SystemTool>, sessionId: string = sessions.s1): Promise<OpenedSystemTurn> =>
 {
     const turn = await openSystemTurn({ caller: { sessionId, instanceId: "i1" }, tools, config });
@@ -60,25 +49,28 @@ const open = async (tools: ReadonlyArray<SystemTool>, sessionId: string = sessio
     return turn;
 };
 
-/** 클로드 코드가 환경에서 채운 머리. 열쇠는 실행기의 환경에 있다 */
-const bearer = (turn: OpenedSystemTurn): string => `Bearer ${turn.env[OS_TOKEN_ENV] ?? ""}`;
+const json = (message: unknown): unknown => JSON.parse(JSON.stringify(message));
 
+/** 실행기의 연결 자리에 MCP 클라이언트를 붙인다. 클라이언트가 보낸 말은 연결의 `mcp` 말처럼 서버에 넘기고, 서버의 답은 클라이언트에 돌려준다 */
 const connect = async (turn: OpenedSystemTurn): Promise<Client> =>
 {
     const client = new Client({ name: "test", version: "0" });
+    let toClient: (message: unknown) => void = () => undefined;
+    const link = turn.link((message) => toClient(json(message)));
+    const transport: Transport = {
+        start: async () => undefined,
+        send: async (message) => link.deliver(json(message)),
+        close: async () =>
+        {
+            await link.close();
+        },
+    };
 
-    await client.connect(new StreamableHTTPClientTransport(new URL(turn.server.url), { fetch: route, requestInit: { headers: { authorization: bearer(turn) } } }));
+    toClient = (message) => transport.onmessage?.(message as Parameters<NonNullable<Transport["onmessage"]>>[0]);
+    await client.connect(transport);
 
     return client;
 };
-
-/** 머리를 바꿔 tools/list 를 한 번 부른다(옛 판의 상태 없는 요청) */
-const listWith = async (url: string, authorization: string | undefined): Promise<Response> =>
-    route(url, {
-        method: "POST",
-        headers: { "content-type": "application/json", accept: "application/json, text/event-stream", "mcp-protocol-version": "2025-11-25", ...(authorization === undefined ? {} : { authorization }) },
-        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list", params: {} }),
-    });
 
 const echo = defineTool({
     name: "test.echo",
@@ -95,17 +87,8 @@ const echoed = async (client: Client, word: string, toolUseId: string | undefine
 
 const REFUSED = { isError: true, content: [{ type: "text", text: expect.stringContaining("알린 도구 호출이 아니거나") }] };
 
-describe("os 창구", () =>
+describe("os 서버", () =>
 {
-    it("차례의 서버는 창구의 주소를 가리키는 HTTP 서버이고, 열쇠는 머리가 아니라 실행기의 환경에 싣고, 도구 검색 뒤로 미루지 않는다", async () =>
-    {
-        const turn = await open([echo]);
-
-        expect(turn.server).toMatchObject({ type: "http", url: systemToolsUrl(sessions.s1), alwaysLoad: true });
-        expect(turn.server.headers.authorization).toBe(`Bearer \${${OS_TOKEN_ENV}}`);
-        expect(bearer(turn)).toMatch(/^Bearer \S+\.\S+$/);
-    });
-
     it("도구는 밑줄 이름 · 한국어 설명 · 읽기 표시와 함께 선다", async () =>
     {
         const { tools } = await (await connect(await open(SYSTEM_TOOLS))).listTools();
@@ -166,7 +149,7 @@ describe("os 창구", () =>
         expect(await echoed(client, "첫째", "tu3")).toMatchObject({ structuredContent: { approved: false } });
     });
 
-    it("훅으로 알리지 않은 호출은 처리하지 않는다. 모델이 셸에서 열쇠로 창구를 불러 권한의 물음을 건너뛰지 못한다", async () =>
+    it("훅으로 알리지 않은 호출은 처리하지 않는다. 실행기 안의 무엇이 연결에 말을 끼워 넣어도 권한의 물음을 건너뛰지 못한다", async () =>
     {
         const turn = await open([echo]);
         const client = await connect(turn);
@@ -214,39 +197,40 @@ describe("os 창구", () =>
     });
 });
 
-describe("차례의 열쇠", () =>
+describe("실행기의 연결로 잇기", () =>
 {
-    it("열쇠가 없거나 서명이 틀리면 401 이다", async () =>
+    it("차례의 os 서버에는 열쇠도 주소도 없다. 실행기의 환경에 실을 것이 없어 모델이 셸로 읽을 것도 없다", async () =>
     {
         const turn = await open([echo]);
 
-        expect((await listWith(turn.server.url, undefined)).status).toBe(401);
-        expect((await listWith(turn.server.url, `${bearer(turn)}x`)).status).toBe(401);
+        expect(Object.keys(turn)).not.toContain("env");
+        expect(Object.keys(turn)).not.toContain("server");
+        expect(JSON.stringify(turn)).not.toMatch(/Bearer|https?:/);
     });
 
-    it("다른 세션의 창구에 내면 401 이다", async () =>
-    {
-        const mine = await open([echo], sessions.s1);
-
-        await open([echo], sessions.s2);
-
-        expect((await listWith(systemToolsUrl(sessions.s2), bearer(mine))).status).toBe(401);
-        expect((await listWith(mine.server.url, bearer(mine))).status).toBe(200);
-    });
-
-    it("차례가 끝나 장부에서 지운 뒤에는 그 열쇠가 듣지 않는다", async () =>
+    it("JSON-RPC 가 아닌 말은 버리고, 그 뒤의 말에는 그대로 답한다", async () =>
     {
         const turn = await open([echo]);
+        const answered: Array<unknown> = [];
+        const link = turn.link((message) => answered.push(message));
 
+        link.deliver("tools/list");
+        link.deliver({ method: "tools/list", id: 1 });
+        link.deliver({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "t", version: "0" } } });
+
+        await expect.poll(() => answered.length).toBe(1);
+        expect(answered[0]).toMatchObject({ jsonrpc: "2.0", id: 1, result: { serverInfo: { name: "os" } } });
+        await link.close();
+    });
+
+    it("장부에서 지운 차례의 호출은 연결이 살아 있어도 처리하지 않는다", async () =>
+    {
+        const turn = await open([echo]);
+        const client = await connect(turn);
+
+        await turn.expect("tu1", "mcp__os__test_echo", { word: "가을" }, false);
         await turn.release();
 
-        expect((await listWith(turn.server.url, bearer(turn))).status).toBe(401);
-    });
-
-    it("같은 비밀로 서명한 앱의 열쇠는 시스템 도구의 열쇠가 아니다", async () =>
-    {
-        const turn = await open([echo]);
-
-        expect((await listWith(turn.server.url, `Bearer ${grantToken("app", sessions.s1, config.tenantId, new Date())}`)).status).toBe(401);
+        expect(await echoed(client, "가을", "tu1")).toMatchObject(REFUSED);
     });
 });

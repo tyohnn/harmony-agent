@@ -3,7 +3,7 @@ import { Result, Schema } from "effect";
 import { TurnSpec } from "./spec";
 
 /**
- * 실행기와 서버 사이의 연결 하나에 오가는 말(실행 구조 C-1). 줄마다 JSON 하나다.
+ * 실행기와 서버 사이의 연결 하나에 오가는 말(실행 구조 C-1). 줄마다 JSON 하나다. 연결로 잇는 MCP 서버의 말(`mcp`)도 이 연결로 오간다.
  *
  * ⚠ **연결은 하나이고 차례가 지켜진다.** SDK 메시지 · 훅 · 승인 물음 · 문맥 · 끝을 실행기가 낸 차례대로 보내고, 서버는 받은 차례대로
  *    사건을 낸다. 그래서 실행기를 나눠도 사건의 차례가 나누기 전과 같다(`real-order.test.ts`).
@@ -89,6 +89,8 @@ export const ToRunner = Schema.Union([
      * 그때만 실행기가 디스크의 기록으로 이어 간다
      */
     Schema.Struct({ type: Schema.Literal("transcript.loaded"), id: Schema.String, entries: Schema.NullOr(Schema.Array(Schema.Unknown)), legacy: Schema.optionalKey(Schema.Boolean) }),
+    /** 연결로 잇는 MCP 서버(`TurnSpec.linkedMcp`)가 클로드 코드에 보내는 JSON-RPC 하나(`link-mcp.ts`) */
+    Schema.Struct({ type: Schema.Literal("mcp"), server: Schema.String, message: Schema.Unknown }),
 ]);
 
 export type ToRunner = typeof ToRunner.Type;
@@ -110,6 +112,11 @@ export const FromRunner = Schema.Union([
     Schema.Struct({ type: Schema.Literal("transcript.append"), id: Schema.String, key: TranscriptKey, entries: Schema.Array(Schema.Unknown) }),
     /** `resume` 할 대화 기록을 묻는다(`sessionStore.load`) */
     Schema.Struct({ type: Schema.Literal("transcript.load"), id: Schema.String, key: TranscriptKey }),
+    /**
+     * 클로드 코드가 연결로 잇는 MCP 서버에 보낸 JSON-RPC 하나(`link-mcp.ts`). 모양은 SDK 가 정하고, 서버의 MCP 처리기가 다시 확인한다.
+     * ⚠ 실행기 안의 무엇이든 보낼 수 있는 말로 본다. 서버는 이 말로 부른 도구도 훅으로 알린 호출일 때만 처리한다(`../system-tools/link.ts`)
+     */
+    Schema.Struct({ type: Schema.Literal("mcp"), server: Schema.String, message: Schema.Unknown }),
     /** 차례가 끝났다. SDK 가 던졌으면 그 글이 실린다 */
     Schema.Struct({ type: Schema.Literal("end"), error: Schema.optionalKey(Schema.String) }),
 ]);

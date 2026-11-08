@@ -17,7 +17,7 @@ import { SYSTEM_TOOLS } from "./system-tools/index";
 import { WIDER_CHANNEL } from "./system-tools/channel";
 import { WIDER_SPACE } from "./system-tools/drive";
 import { sdkToolName, type ToolCaller, type ToolOutcome } from "./system-tools/registry";
-import { OS_TOKEN_ENV, openSystemTurn, systemTurnOf, takeApproval } from "./system-tools/remote";
+import { openSystemTurn, takeApproval } from "./system-tools/remote";
 import { addTeamMember, createTeam, setTeamLead } from "./teams";
 import { tempRoot, type TempRoot } from "./testing/root";
 import { wideningGate, type WideningGate } from "./widening";
@@ -67,13 +67,11 @@ const sessionOf = async (instanceId: string, seat: { readonly threadId?: string;
 
 const dmOf = (userId: string): Audience => ({ kind: "person", userId });
 
-/** 그 차례의 `os` 창구를 장부에 열고 허락 장부를 세운다. `take` 는 창구가 장부에서 다시 읽은 차례로 허락을 꺼낸다 */
+/** 그 차례의 `os` 창구를 장부에 열고 허락 장부를 세운다. `take` 는 그 차례로 장부에서 허락을 꺼낸다 */
 const gateOf = async (caller: ToolCaller, audience: Audience): Promise<WideningGate & { readonly take: (toolName: string, input: unknown) => Promise<boolean> }> =>
 {
     const opened = await openSystemTurn({ caller, tools: SYSTEM_TOOLS, config: me });
-    const live = opened === undefined ? undefined : await systemTurnOf(caller.sessionId, `Bearer ${opened.env[OS_TOKEN_ENV] ?? ""}`, SYSTEM_TOOLS, me);
-
-    if (opened === undefined || live === undefined)
+    if (opened === undefined)
     {
         throw new Error("os 창구의 차례를 열지 못했다");
     }
@@ -84,7 +82,7 @@ const gateOf = async (caller: ToolCaller, audience: Audience): Promise<WideningG
         {
             const tool = SYSTEM_TOOLS.find((candidate) => sdkToolName(candidate.name) === toolName);
 
-            return tool !== undefined && takeApproval(live, tool, input);
+            return tool !== undefined && takeApproval({ turnId: opened.turnId, caller, tools: SYSTEM_TOOLS, config: me }, tool, input);
         },
     };
 };

@@ -4,6 +4,7 @@ import { HOOK_EVENTS, type HookCallbackMatcher, type HookEvent, type Options, ty
 
 import { contextUsageEvent, measureContext } from "../context-usage";
 import { pullDrive, pushDrive } from "./drive";
+import { linkedMcp } from "./link-mcp";
 import type { SdkQuery, SdkSession } from "./sdk";
 import type { TurnSpec } from "./spec";
 import { transcriptLink } from "./transcript";
@@ -127,6 +128,8 @@ export const executeTurn = (spec: TurnSpec, env: Readonly<Record<string, string 
     const driveAnswers: { pull?: (answer: DrivePull | undefined) => void; saved?: (answer: DriveSaved | undefined) => void } = {};
     // ⚠ 대화 기록은 명세가 켤 때만 서버의 장부에 옮겨 적는다(`transcript.ts`). 끄면 지금처럼 디스크에만 남는다
     const transcripts = spec.transcripts === true ? transcriptLink(send, env, randomUUID) : undefined;
+    // ⚠ 연결로 잇는 MCP 서버(`os`)는 열쇠 없이 이 연결로 오간다(`link-mcp.ts`). 명세의 HTTP 서버와 이름이 겹치면 이쪽이 이긴다
+    const linked = linkedMcp(spec.linkedMcp ?? [], send);
 
     /** 드라이브 맞추기의 물음 하나. 서버가 답하지 않으면 2분 뒤 답 없이 끝난다(맞추기를 건너뛴다) */
     const askDrive = <A>(message: FromRunner, hold: (resolve: (answer: A | undefined) => void) => void): Promise<A | undefined> =>
@@ -216,6 +219,9 @@ export const executeTurn = (spec: TurnSpec, env: Readonly<Record<string, string 
             case "transcript.loaded":
                 transcripts?.settle(message.id, message.entries === null && message.legacy === true ? "legacy" : message.entries);
                 break;
+            case "mcp":
+                linked.deliver(message.server, message.message);
+                break;
             case "start":
                 break;
         }
@@ -250,10 +256,13 @@ export const executeTurn = (spec: TurnSpec, env: Readonly<Record<string, string 
         }
 
         const abortController = new AbortController();
+        const options = optionsOf(spec);
+        const mcpServers = { ...(options.mcpServers ?? {}), ...linked.servers };
         const opened = sdk({
             prompt: promptOf(spec),
             options: {
-                ...optionsOf(spec),
+                ...options,
+                ...(Object.keys(mcpServers).length === 0 ? {} : { mcpServers }),
                 ...(transcripts === undefined ? {} : { sessionStore: transcripts.store }),
                 env: { ...env },
                 abortController,

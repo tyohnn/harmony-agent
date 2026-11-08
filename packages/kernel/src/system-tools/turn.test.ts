@@ -36,8 +36,7 @@ describe("실물 차례의 시스템 도구", () =>
     {
         const turn = await systemTurn(await sessionInLedger(config, cast.copy), cast.copy, config);
 
-        expect(Object.keys(turn?.servers ?? {})).toEqual(["os"]);
-        expect(turn?.servers.os).toMatchObject({ type: "http", url: expect.stringMatching(/\/api\/sessions\/[^/]+\/os$/), alwaysLoad: true });
+        expect(turn?.linked).toEqual(["os"]);
         await turn?.release();
         expect(turn?.tools).toEqual([
             "mcp__os__drive_list",
