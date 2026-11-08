@@ -1044,6 +1044,20 @@ Console 열쇠(`CLAUDE_API_KEY`)로 뜬 아홉 녹취와, 그것으로 도는 e2
 | `os-agent` 로 띄운 실행기(`asUser().runCommand({ detached, stdin })`)는 uid 4242 · HOME `/home/os-agent` · cwd `/vercel/sandbox/seat/work` 로 돌고, 작업 폴더의 git 기록을 읽고 `seat` 밑에 쓴다 | 실물(2026-11-08) |
 | 이 컨테이너의 열쇠는 프록시가 `api.vercel.com` 에만 붙인다. 시험에서는 `fetch` 로 `https://vercel.com/api` 를 `https://api.vercel.com` 으로 바꾸고 `authorization` 머리를 빼고, `NODE_USE_ENV_PROXY=1` 로 돌린다 | 실물(2026-11-08) |
 
+### 운영에서 모델이 샌드박스 안에서 답한 첫 차례(2026-11-08)
+
+운영(`os-playground-alpha.vercel.app`)에 실물 모드 · Console 열쇠 · `KERNEL_DURABLE=workflow` 를 넣고, 사람이 새 세션에 「README 고쳐 줘」를 보냈다.
+세 번 막혔고 셋 다 고친 뒤 네 번째에 끝까지 돌았다.
+
+| 본 것 | 근거 |
+|---|---|
+| 서버가 작업 폴더에 `git init` 을 부르다 `spawnSync git ENOENT` 로 세션이 열리지 않았다. Vercel 함수에는 git 이 없다. 샌드박스로 돌면 서버는 git 을 부르지 않게 고쳤다(#63) | 운영 런타임 로그 |
+| 실물 세션의 녹취를 `/var/task/recordings` 에 만들다 ENOENT 로 열리지 않았다. 함수의 저장소 자리는 읽기 전용이다. 운영은 녹취를 적지 않게 고쳤다(#67, `KERNEL_RECORD`) | 운영 런타임 로그 |
+| `KERNEL_DURABLE` 이 없으면 차례가 `POST /api/sessions` 의 함수 안에서 돈다. 함수는 답을 돌려준 뒤 얼어서 장부에 `user.said` 하나만 남고, 샌드박스에는 차례의 명령이 하나도 오지 않았다. 오류 로그도 없다 | 운영 장부(`os.session_event`) · 샌드박스의 명령 목록 |
+| `KERNEL_DURABLE=workflow` 를 넣고 다시 배포하자 차례가 Workflow 를 지나 샌드박스에서 돌았다. 모델이 `/vercel/sandbox/work` 에서 `ls -la && git log` 를 불렀고, 빈 작업 폴더(첫 커밋 하나)를 보고 README 가 없다고 답했다. 2턴 · 12.7초 · $0.089 | 실물, 사람이 찍은 창의 사진 |
+| 작업 폴더와 `.git` 의 주인은 `os-agent`(에이전트 사용자)이고 무리는 `vercel-sandbox` 다 | 같은 실물의 `ls -la` 결과 |
+| 운영은 녹취를 적지 않으므로 이 차례의 녹취는 없다 | #67 |
+
 ## 자리의 브라우저(2026-11-08, 13b)
 
 C-6 의 샌드박스 어댑터로 자리의 샌드박스에 agent-browser 를 띄우고 문지기 포트로 스트림을 받았다. 잰 것과 추측은 `docs/decisions/2026-11-08-원격-브라우저는-자리의-샌드박스에서-agent-browser-로-띄우고-창은-그-스트림을-비춘다.md` 「실물에서 잰 것」에 있다.
