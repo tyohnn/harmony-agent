@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { agentChoiceWidens, defaultToolPolicy, gateOfTools, narrowToolPolicy, orgLimitOf, orgLimitText, shownToolPolicy, toolKind, type AgentChoice, type ToolKind, type ToolPolicy } from "./tool-permission";
+import { agentChoiceWidens, gateOfTools, narrowToolPolicy, orgLimitOf, orgLimitText, toolKind, type AgentChoice, type ToolKind, type ToolPolicy } from "./tool-permission";
 
 describe("도구 권한: 읽기와 쓰기 가르기", () =>
 {
@@ -10,15 +10,6 @@ describe("도구 권한: 읽기와 쓰기 가르기", () =>
         expect(toolKind({ annotations: { readOnlyHint: false } })).toBe("write");
         expect(toolKind({ annotations: { destructiveHint: true } })).toBe("write");
         expect(toolKind({})).toBe("write");
-    });
-
-    it("정하지 않은 도구는 읽기를 늘 허용, 쓰기를 승인 필요로 보인다", () =>
-    {
-        expect(shownToolPolicy("read", undefined)).toBe("allow");
-        expect(shownToolPolicy("write", undefined)).toBe("ask");
-        expect(shownToolPolicy("write", "block")).toBe("block");
-        expect(defaultToolPolicy("read")).toBe("allow");
-        expect(defaultToolPolicy("write")).toBe("ask");
     });
 });
 

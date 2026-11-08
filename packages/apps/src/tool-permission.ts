@@ -5,8 +5,8 @@ import { Schema } from "effect";
  * 넘지 못하는 **위 한계**다. 에이전트 정의는 더 좁히기만 한다.
  *
  * ⚠ **정하지 않은 도구는 지금 동작 그대로다.** 읽기(`readOnlyHint` 가 참)는 묻지 않고, 쓰기는 에이전트 정의의 선택과 대화의 권한 방식(자동이면 묻지
- *    않고 승인 요청이면 묻는다)을 따른다(`app-turn.ts` 의 `autoAllowedTools`). 그래서 줄이 없는 쓰기 도구는 화면에 「승인 필요」로 보이지만 조직이 한계를
- *    걸지는 않는다(`narrowToolPolicy` 의 `mode`). 사람이 「승인 필요」를 직접 고르면 그때부터 대화의 권한 방식과 상관없이 묻는다.
+ *    않고 승인 요청이면 묻는다)을 따른다(`app-turn.ts` 의 `autoAllowedTools`). 그래서 줄이 없는 도구는 화면에서도 아무 정책으로 보이지 않고(「정하지 않음」) 조직이 한계를
+ *    걸지 않는다(`narrowToolPolicy` 의 `mode`). 사람이 「승인 필요」를 직접 고르면 그때부터 대화의 권한 방식과 상관없이 묻는다.
  * ⚠ 읽기와 쓰기는 앱이 스스로 적은 힌트(`readOnlyHint`)로 가른다. 힌트가 없으면 쓰기다.
  * ⚠ 조직이 막은 도구는 모델의 맥락에서 빠지고, 승인 필요는 PreToolUse 훅이 「묻기」로 돌려보낸다. 도구 이름은 앱이 낸 그대로다.
  */
@@ -49,11 +49,6 @@ export interface ToolPermissionChange
 
 export const toolKind = (tool: { readonly annotations?: ToolHints }): ToolKind =>
     tool.annotations?.readOnlyHint === true ? "read" : "write";
-
-/** 화면이 정하지 않은 도구에 보이는 정책 */
-export const defaultToolPolicy = (kind: ToolKind): ToolPolicy => (kind === "read" ? "allow" : "ask");
-
-export const shownToolPolicy = (kind: ToolKind, stored: ToolPolicy | undefined): ToolPolicy => stored ?? defaultToolPolicy(kind);
 
 /** 사람이 읽는 이름. 클로드 코드의 권한 이름과 같은 말이다 */
 export const TOOL_POLICY_LABELS: Readonly<Record<ToolPolicy, string>> = { allow: "늘 허용", ask: "승인 필요", block: "막기" };

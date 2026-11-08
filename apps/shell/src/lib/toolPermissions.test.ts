@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { changesForGroup, groupLabel, groupPolicy, groupTools, limitOfServer, withPolicies } from "./toolPermissions";
+import { changesForGroup, groupLabel, groupPolicy, groupTools, limitOfServer, storedPolicy, withPolicies } from "./toolPermissions";
 
 const tools = [
     { name: "search", title: "검색", annotations: { readOnlyHint: true } },
@@ -25,20 +25,36 @@ describe("도구 권한 묶음", () =>
         expect(groupLabel("write", 14)).toBe("쓰기 · 지우기 도구 14");
     });
 
-    it("정하지 않은 도구는 읽기를 늘 허용, 쓰기를 승인 필요로 보여 묶음이 하나의 값이면 그 값이다", () =>
+    it("정하지 않은 도구는 어느 정책으로도 보이지 않아 묶음도 정하지 않음이다", () =>
     {
         const { read, write } = groupTools(tools);
 
-        expect(groupPolicy("read", read, {})).toBe("allow");
-        expect(groupPolicy("write", write, {})).toBe("ask");
+        expect(groupPolicy(read, {})).toBe("unset");
+        expect(groupPolicy(write, {})).toBe("unset");
+        expect(groupPolicy([], {})).toBe("unset");
     });
 
-    it("묶음 안에서 값이 갈리면 사용자 지정(mixed)이다", () =>
+    it("정한 값이 모두 같으면 그 값이고, 갈리거나 정한 것과 정하지 않은 것이 섞이면 사용자 지정(mixed)이다", () =>
     {
         const { write } = groupTools(tools);
 
-        expect(groupPolicy("write", write, { delete_page: "block" })).toBe("mixed");
-        expect(groupPolicy("write", write, { delete_page: "block", create_page: "block" })).toBe("block");
+        expect(groupPolicy(write, { delete_page: "block", create_page: "block" })).toBe("block");
+        expect(groupPolicy(write, { delete_page: "block", create_page: "ask" })).toBe("mixed");
+        expect(groupPolicy(write, { delete_page: "block" })).toBe("mixed");
+    });
+
+    it("도구 하나의 정책은 정한 것만 읽고 정하지 않은 도구와 상속된 이름은 undefined 다", () =>
+    {
+        expect(storedPolicy({ a: "ask" }, "a")).toBe("ask");
+        expect(storedPolicy({ a: "ask" }, "b")).toBeUndefined();
+        expect(storedPolicy({}, "constructor")).toBeUndefined();
+    });
+
+    it("묶음을 정하지 않음으로 되돌리면 도구마다 정책 없는 줄을 보내 지운다", () =>
+    {
+        const { write } = groupTools(tools);
+
+        expect(changesForGroup(write)).toEqual([{ tool: "create_page" }, { tool: "delete_page" }]);
     });
 
     it("묶음 전체를 바꾸면 도구마다 그 정책을 직접 적는다", () =>
