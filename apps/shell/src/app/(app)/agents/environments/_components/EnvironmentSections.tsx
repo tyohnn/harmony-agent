@@ -111,11 +111,11 @@ export function EnvironmentSections({ form, issues, metadataIssues, apps, hostin
                 )
                 : null}
 
-            <Section title="환경 변수" source="OS Playground" description="세션의 셸에 들어가요. 저장한 값은 다시 보이지 않아요.">
+            <Section title="환경 변수" source="OS Playground" description="에이전트가 쓰는 컴퓨터에 들어가요. 저장한 값은 다시 보이지 않아요.">
                 <EnvVarFields rows={form.envVars} issues={issues} onChange={(envVars) => onChange({ envVars })} />
             </Section>
 
-            <Section title="네트워크 시크릿" source="OS Playground" description="적은 호스트로 가는 요청의 헤더에만 넣어요. 에이전트에게는 보이지 않아요.">
+            <Section title="네트워크 시크릿" source="OS Playground" description="적은 호스트로 가는 요청에만 붙여요. 에이전트에게는 보이지 않아요.">
                 <NetworkSecretFields rows={form.networkSecrets} issues={issues} onChange={(networkSecrets) => onChange({ networkSecrets })} />
             </Section>
 

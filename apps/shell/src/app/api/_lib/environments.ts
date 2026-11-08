@@ -12,7 +12,7 @@ export const environmentWritten = (written: EnvironmentWrite, status: 200 | 201)
         case "invalid":
             return Response.json({ error: "고칠 곳이 있어요.", issues: written.issues }, { status: 400 });
         case "sealed_unavailable":
-            return Response.json({ error: "비밀을 봉인할 열쇠가 없어서 저장하지 못했어요. 운영자에게 알려 주세요." }, { status: 503 });
+            return Response.json({ error: "비밀을 저장하지 못했어요. 운영자에게 알려 주세요." }, { status: 503 });
         case "saved":
             return Response.json(written.environment, { status });
     }

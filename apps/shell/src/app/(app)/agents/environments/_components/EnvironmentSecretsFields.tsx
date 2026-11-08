@@ -51,8 +51,8 @@ export function EnvVarFields({ rows, issues, onChange }: { readonly rows: Readon
                 return (
                     <div key={index} className="flex flex-col gap-1.5">
                         <div className="flex items-center gap-2">
-                            <Input aria-label={`환경 변수 이름 ${number}`} className="font-mono" placeholder="MY_API_KEY" value={row.name} onChange={(event) => edit(index, { name: event.target.value })} {...invalidProps(errorId, error)} />
-                            <Input aria-label={`환경 변수 값 ${number}`} type="password" autoComplete="off" placeholder={row.saved ? SAVED_HINT : "값"} value={row.value} onChange={(event) => edit(index, { value: event.target.value })} />
+                            <Input aria-label={`환경 변수 이름 ${number}`} className="font-mono" placeholder="예: MY_API_KEY" value={row.name} onChange={(event) => edit(index, { name: event.target.value })} {...invalidProps(errorId, error)} />
+                            <Input aria-label={`환경 변수 값 ${number}`} type="password" autoComplete="off" placeholder={row.saved ? SAVED_HINT : undefined} value={row.value} onChange={(event) => edit(index, { value: event.target.value })} />
                             <Button type="button" variant="ghost" size="icon" aria-label={`환경 변수 ${number} 빼기`} onClick={() => onChange(rows.filter((_, at) => at !== index))}><X aria-hidden /></Button>
                         </div>
                         {error === undefined ? null : <FieldError id={errorId}>{error}</FieldError>}
@@ -82,9 +82,9 @@ export function NetworkSecretFields({ rows, issues, onChange }: { readonly rows:
                 return (
                     <div key={index} className="flex flex-col gap-1.5">
                         <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 sm:grid-cols-[minmax(0,3fr)_minmax(0,2fr)_minmax(0,3fr)_auto]">
-                            <Input aria-label={`네트워크 시크릿 호스트 ${number}`} className="font-mono" placeholder="api.example.com" value={row.host} onChange={(event) => edit(index, { host: event.target.value })} {...invalidProps(errorId, error)} />
+                            <Input aria-label={`네트워크 시크릿 호스트 ${number}`} className="font-mono" placeholder="예: api.example.com" value={row.host} onChange={(event) => edit(index, { host: event.target.value })} {...invalidProps(errorId, error)} />
                             <Input aria-label={`네트워크 시크릿 헤더 ${number}`} className="font-mono" placeholder={DEFAULT_SECRET_HEADER} value={row.header} onChange={(event) => edit(index, { header: event.target.value })} />
-                            <Input aria-label={`네트워크 시크릿 값 ${number}`} type="password" autoComplete="off" placeholder={row.saved ? SAVED_HINT : "Bearer sk-…"} value={row.value} onChange={(event) => edit(index, { value: event.target.value })} />
+                            <Input aria-label={`네트워크 시크릿 값 ${number}`} type="password" autoComplete="off" placeholder={row.saved ? SAVED_HINT : "예: Bearer sk-…"} value={row.value} onChange={(event) => edit(index, { value: event.target.value })} />
                             <Button type="button" variant="ghost" size="icon" aria-label={`네트워크 시크릿 ${number} 빼기`} onClick={() => onChange(rows.filter((_, at) => at !== index))}><X aria-hidden /></Button>
                         </div>
                         {error === undefined ? null : <FieldError id={errorId}>{error}</FieldError>}
