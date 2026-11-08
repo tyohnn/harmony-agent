@@ -7,15 +7,19 @@ import { Badge } from "@os-playground/ui/components/badge";
 import { Button } from "@os-playground/ui/components/button";
 import { Download } from "@os-playground/ui/icons";
 
+import { Markdown } from "@/components/Markdown";
+
 import { FileTree } from "@/components/drive/FileTree";
 import { buildTree, folderPaths } from "@/components/drive/tree";
 import type { SkillFileRow } from "@/lib/attachApi";
 import { paths } from "@/lib/paths";
 import { changesOf, sizeLabel } from "@/lib/skillFolder";
 
+import { isMarkdownPath, splitSkillText } from "./skillText";
+
 const CHANGE_LABEL: Record<Exclude<FileChange, "same">, string> = { added: "추가", changed: "변경", removed: "삭제" };
 
-function Preview({ skillId, version, file }: { readonly skillId: string; readonly version: number; readonly file: SkillFileRow })
+function Preview({ skillId, version, file, rendered }: { readonly skillId: string; readonly version: number; readonly file: SkillFileRow; readonly rendered: boolean })
 {
     const url = paths.skillFileApi(skillId, version, file.path);
     const text = isTextMedia(file.mediaType);
@@ -40,7 +44,9 @@ function Preview({ skillId, version, file }: { readonly skillId: string; readonl
     {
         return body === undefined
             ? <p role="alert" className="text-[length:var(--ui-text-sm)] text-destructive">파일을 읽지 못했어요. 다시 골라 주세요.</p>
-            : <pre aria-label={`${file.path} 내용`} className="max-h-96 min-h-24 overflow-auto whitespace-pre-wrap rounded bg-muted/40 px-3 py-2 font-mono text-[length:var(--ui-text-xs)]">{body ?? ""}</pre>;
+            : rendered && isMarkdownPath(file.path)
+                ? <div aria-label={`${file.path} 보기`} className="max-h-96 min-h-24 overflow-auto rounded bg-muted/40 px-4 py-3"><Markdown text={splitSkillText(body ?? "").body} /></div>
+                : <pre aria-label={`${file.path} 내용`} className="max-h-96 min-h-24 overflow-auto whitespace-pre-wrap rounded bg-muted/40 px-3 py-2 font-mono text-[length:var(--ui-text-xs)]">{body ?? ""}</pre>;
     }
 
     return (
@@ -65,6 +71,7 @@ export function SkillFolderView({ skillId, version, files, before }: {
 })
 {
     const [open, setOpen] = useState("SKILL.md");
+    const [rendered, setRendered] = useState(true);
     const nodes = useMemo(() => buildTree(files.map((file) => file.path), { memory: false }), [files]);
     const changes = useMemo(() => changesOf(before, files), [before, files]);
     const removed = [...changes].flatMap(([path, change]) => (change === "removed" ? [path] : []));
@@ -97,7 +104,24 @@ export function SkillFolderView({ skillId, version, files, before }: {
                 />
                 {removed.length === 0 ? null : <p className="pl-1.5 text-muted-foreground">{`앞 판에서 지운 파일: ${removed.join(", ")}`}</p>}
             </nav>
-            {chosen === undefined ? null : <Preview skillId={skillId} version={version} file={chosen} />}
+            {chosen === undefined
+                ? null
+                : (
+                    <div className="flex min-w-0 flex-col gap-2">
+                        <div className="flex items-center gap-2">
+                            <span className="min-w-0 flex-1 truncate font-mono text-[length:var(--ui-text-sm)]">{chosen.path}</span>
+                            {isMarkdownPath(chosen.path)
+                                ? (
+                                    <div role="group" aria-label="보기 방식" className="flex rounded-md bg-muted p-0.5">
+                                        <Button type="button" size="sm" variant={rendered ? "secondary" : "ghost"} aria-pressed={rendered} onClick={() => setRendered(true)}>보기</Button>
+                                        <Button type="button" size="sm" variant={rendered ? "ghost" : "secondary"} aria-pressed={!rendered} onClick={() => setRendered(false)}>원문</Button>
+                                    </div>
+                                )
+                                : null}
+                        </div>
+                        <Preview skillId={skillId} version={version} file={chosen} rendered={rendered} />
+                    </div>
+                )}
         </div>
     );
 }
