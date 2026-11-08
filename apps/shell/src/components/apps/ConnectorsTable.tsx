@@ -93,7 +93,7 @@ function Cell({ info, appId, name, holder }: { readonly info: ConnectionInfo | u
     return <AppConnection appId={appId} appName={name} {...(holder === undefined ? {} : { holder })} initial={info} />;
 }
 
-export function ConnectorsTable({ href = paths.storeConnector }: {
+export function ConnectorsTable({ href = paths.connector }: {
     /** 커넥터 상세의 주소. 통합 단계에서 사용자 지정의 주소로 바꾼다 */
     readonly href?: (slug: string) => string;
 })

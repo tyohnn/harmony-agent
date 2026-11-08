@@ -2,7 +2,7 @@
 
 import { use } from "react";
 
-import { ConnectionList } from "@/components/apps/ConnectionList";
+import { ConnectorsTable } from "@/components/apps/ConnectorsTable";
 import { ScreenFrame } from "@/components/screen/ScreenFrame";
 import { AppsScreen } from "@/app/(app)/apps/_components/AppsScreen";
 import { StoreScreen } from "@/app/(app)/apps/store/_components/StoreScreen";
@@ -24,7 +24,7 @@ export function ConnectorsView({ searchParams }: { readonly searchParams: Search
     return params.view === "mine"
         ? (
             <ScreenFrame title="커넥터" toolbar={toolbar}>
-                <ConnectionList target="me" note="내 연결은 나와 에이전트의 대화에서만 써요. 채널에서는 쓰지 않아요." />
+                <ConnectorsTable />
             </ScreenFrame>
         )
         : <StoreScreen kind="connectors" query={params.query} toolbar={toolbar} />;
