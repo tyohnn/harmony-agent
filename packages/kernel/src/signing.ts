@@ -11,7 +11,7 @@ import { Option, Schema } from "effect";
  * ⚠ 비밀이 없으면 프로세스마다 무작위로 짓는다. 서버를 다시 띄우면 이전의 서명은 모두 맞지 않는다.
  * ⚠ 서명은 언제나 길이를 먼저 보고 `timingSafeEqual` 로 견준다.
  */
-type Purpose = "raw" | "os-playground/widget-sandbox" | "os-playground/file-url";
+type Purpose = "raw" | "os-playground/widget-sandbox" | "os-playground/file-url" | "os-playground/github-install";
 
 const holder = globalThis as typeof globalThis & { osPlaygroundSecrets?: Map<Purpose, Buffer> };
 
