@@ -1037,3 +1037,9 @@ Console 열쇠(`CLAUDE_API_KEY`)로 뜬 아홉 녹취와, 그것으로 도는 e2
 | 샌드박스의 셸에서 `env` 에 `ANTHROPIC_*` 가 없다(실행기 프로세스의 환경에만 있다) | 실물. `/proc/<실행기>/environ` 은 같은 사용자라 읽힌다(추측, 재지 않았다) |
 | SDK 는 `https://vercel.com/api` 를 부르고 제 undici `dispatcher` 를 실어 `HTTPS_PROXY` 를 무시한다. 프록시 뒤에서 시험하려면 `fetch` 를 넣어 `dispatcher` 를 빼야 한다(`vercelSandboxes({ fetch })`) | 실물 |
 | Hobby 의 동시 샌드박스는 10개다. Pro 의 한도는 문서에서 찾지 못했다 | 문서(Vercel Sandbox 의 Harbor 예) |
+| 기본 사용자 `vercel-sandbox` 는 `/etc/sudoers` 에 `NOPASSWD:ALL` 이 있어 셸이 곧 root 다. SDK 의 `sudo: true` 와 `asUser()` 도 그 사용자의 `sudo` 로 돌아서, 그 줄을 지우면 서버의 root 명령도 막힌다 | 실물(2026-11-08, 보안 리뷰 #32) |
+| `useradd` 로 만든 사용자는 sudo 가 없고(`sudo -n` · `su` 모두 실패, root 는 잠김) `/vercel/sandbox` · `/home/vercel-sandbox` 에 쓰지 못한다. 기본 사용자가 깐 `.runner` 의 실행기 · SDK · 표지에도 쓰지 못한다(`EACCES`) | 실물(2026-11-08) |
+| `createUser()` 는 다음 uid(1001)를 고르는데, 이미지의 `/vercel/runtimes/node24` 5887개 파일이 uid 1001 의 것이라 새 사용자가 node 를 고칠 수 있다. 그래서 uid 4242 로 직접 만든다 | 실물(2026-11-08) |
+| SDK 의 `asUser().runCommand` 는 환경을 `sudo -u … env KEY=VAL` 로 명령줄에 싣는다. `sudo --preserve-env=<이름> -n -u os-agent` 에 값은 명령의 `env` 칸으로 주면 실행기는 값을 받고 샌드박스의 어느 `/proc/*/cmdline` 에도 열쇠가 없다 | 실물(2026-11-08) |
+| `os-agent` 로 띄운 실행기(`asUser().runCommand({ detached, stdin })`)는 uid 4242 · HOME `/home/os-agent` · cwd `/vercel/sandbox/seat/work` 로 돌고, 작업 폴더의 git 기록을 읽고 `seat` 밑에 쓴다 | 실물(2026-11-08) |
+| 이 컨테이너의 열쇠는 프록시가 `api.vercel.com` 에만 붙인다. 시험에서는 `fetch` 로 `https://vercel.com/api` 를 `https://api.vercel.com` 으로 바꾸고 `authorization` 머리를 빼고, `NODE_USE_ENV_PROXY=1` 로 돌린다 | 실물(2026-11-08) |

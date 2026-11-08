@@ -15,7 +15,7 @@
 | `host.ts` | 「배포 × 자리의 실행기를 띄운다」 포트(`RunnerHost`, 자리마다 기계를 나누는지 `isolatesSeats` · 자리의 규격 `SeatComputer`) · 자리의 이름(`seatKey`) · 실행기에 넘길 환경 고르기(`runnerEnv`) · 같은 프로세스 어댑터(`inlineHost`, 말을 줄로 옮겼다 다시 읽는다) · 비동기 줄(`messageQueue`) |
 | `local.ts` | 로컬 어댑터(`processHost`): 차례마다 `node --import tsx runner/main.ts` 자식 프로세스. 연결을 닫고 5초 안에 나가지 않으면 끝낸다 |
 | `select.ts` | 어댑터 고르기(`runnerKind` · `runnerHost`: `KERNEL_RUNNER` 가 없으면 Vercel 은 `sandbox`, 로컬은 `process`. `inline` 은 비상구)와 샌드박스의 배선(꼭 닿을 호스트 `requiredHosts` · 이름의 머리 `sandboxPrefix`) |
-| `sandbox.ts` | 샌드박스 어댑터(C-6, `sandboxHost`): 배포 × 자리마다 지속 샌드박스 하나(`sandboxName`). 처음 여는 자리에 SDK 와 작업 폴더를 깔고, 차례마다 실행기 묶음과 플러그인을 다시 쓰고 환경의 네트워크 정책(규격이 없으면 꼭 닿을 호스트만)을 건 뒤 실행기를 detached 명령으로 띄워 stdin · stdout 의 줄로 말한다. 명세의 경로를 샌드박스의 자리로 바꾸고(`sandboxSpec`) 환경은 차례의 열쇠만 고른다(`sandboxEnv`). 샌드박스의 포트(`SandboxApi`)는 테스트가 가짜를 넣는다 |
+| `sandbox.ts` | 샌드박스 어댑터(C-6, `sandboxHost`): 배포 × 자리마다 지속 샌드박스 하나(`sandboxName`). 처음 여는 자리에 SDK 와 작업 폴더를 깔고, 차례마다 실행기 묶음과 플러그인을 다시 쓰고 환경의 네트워크 정책(규격이 없으면 꼭 닿을 호스트만)을 건 뒤 실행기를 sudo 없는 에이전트 사용자(`os-agent`)의 detached 명령으로 띄워 stdin · stdout 의 줄로 말한다. 실행기 · SDK 는 기본 사용자가 깔아 에이전트가 고치지 못한다. 명세의 경로를 샌드박스의 자리로 바꾸고(`sandboxSpec`) 환경은 차례의 열쇠만 고른다(`sandboxEnv`). 샌드박스의 포트(`SandboxApi`)는 테스트가 가짜를 넣는다 |
 | `vercel-sandbox.ts` | 샌드박스 포트의 Vercel Sandbox 구현(`vercelSandboxes`). Vercel 에서는 OIDC, 로컬은 `VERCEL_TOKEN` · `VERCEL_TEAM_ID` · `VERCEL_PROJECT_ID` |
 | `bundle.ts` | 샌드박스에 싣는 실행기 묶음(`scripts/build-runner.mjs` 가 짓는 `packages/kernel/dist/runner/`)과 본보기 저장소의 파일 |
 | `serve.ts` · `main.ts` | 실행기 프로세스의 입구. 첫 말 `start` 로 차례를 열고 끝나면 나간다. stdout 은 연결만 쓴다 |
