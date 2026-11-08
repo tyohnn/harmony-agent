@@ -207,7 +207,7 @@ export function SubmitScreen({ params }: { readonly params: Promise<{ id: string
                 if (!stored)
                 {
                     setBusy(false);
-                    setError("리뷰 정보를 저장하지 못했어요. 다시 해 주세요.");
+                    setError("리뷰 정보를 저장하지 못했어요. 잠시 뒤 다시 저장해 주세요.");
 
                     return;
                 }
@@ -228,7 +228,7 @@ export function SubmitScreen({ params }: { readonly params: Promise<{ id: string
 
                 const failure = Schema.decodeUnknownOption(Failure)(body);
 
-                setError(Option.isSome(failure) ? failure.value.error : "심사를 요청하지 못했어요. 다시 해 주세요.");
+                setError(Option.isSome(failure) ? failure.value.error : "심사를 요청하지 못했어요. 잠시 뒤 다시 요청해 주세요.");
 
                 if (Option.isSome(failure) && failure.value.checks !== undefined)
                 {

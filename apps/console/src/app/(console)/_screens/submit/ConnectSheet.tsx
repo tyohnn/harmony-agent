@@ -38,7 +38,7 @@ function CopyButton({ text, label }: { readonly text: string; readonly label: st
     const [copied, setCopied] = useState(false);
 
     return (
-        <Button variant="ghost" size="icon-sm" aria-label={copied ? `${label} 복사했어요` : `${label} 복사`} onClick={() => void navigator.clipboard?.writeText(text).then(() => setCopied(true)).catch(() => undefined)}>
+        <Button variant="ghost" size="icon-sm" aria-label={copied ? `${label} 복사했어요` : `${label} 복사하기`} onClick={() => void navigator.clipboard?.writeText(text).then(() => setCopied(true)).catch(() => undefined)}>
             {copied ? <CircleCheck /> : <Copy />}
         </Button>
     );
@@ -82,8 +82,8 @@ export function ConnectSheet({ open, onOpenChange, url, row, busy, note, onScan,
                             <FieldLabel htmlFor="mcp-auth">인증</FieldLabel>
                             <Input id="mcp-auth" readOnly value={row === undefined ? "등록하면 스캔해서 알아내요" : authName(row.connector.auth.type)} />
                         </Field>
-                        <Section title="설정">
-                            <p className="text-muted-foreground">CIMD 와 OAuth 클라이언트 같은 고급 인증 설정은 묶음의 <code className="rounded bg-muted px-1">mcp.json</code> 에서 읽어요. 클라이언트 비밀은 묶음에 두지 않아요.</p>
+                        <Section title="인증 설정">
+                            <p className="text-muted-foreground">고급 인증(CIMD · OAuth 클라이언트)은 묶음의 <code className="rounded bg-muted px-1">mcp.json</code>에서 읽어요. 클라이언트 비밀은 묶음에 넣지 마세요.</p>
                             <div className="overflow-hidden rounded-xl border">
                                 <div className="flex items-center justify-between border-b px-4 py-2">
                                     <span className="text-muted-foreground">JSON</span>
@@ -95,14 +95,13 @@ export function ConnectSheet({ open, onOpenChange, url, row, busy, note, onScan,
                         {row === undefined
                             ? (
                                 <Section title="커넥터 등록">
-                                    <p className="text-muted-foreground">이 서버 주소로 커넥터를 등록하면 도구를 스캔하고 도메인을 확인할 수 있어요.</p>
+                                    <p className="text-muted-foreground">등록하면 도구를 읽고 도메인을 확인할 수 있어요.</p>
                                     <div><Button onClick={onRegister} disabled={busy !== null}>{busy === "register" ? <Spinner /> : null}커넥터 등록</Button></div>
                                 </Section>
                             )
                             : (
                                 <>
                                     <div className="flex flex-col gap-3">
-                                        <p className="text-muted-foreground">다시 스캔하면 도구 목록과 주석을 새로 읽고, 다음 심사 검사에도 그 결과를 써요.</p>
                                         <span className="flex items-center gap-3">
                                             <Button variant="outline" size="sm" onClick={onScan} disabled={busy !== null}>
                                                 {busy === "scan" ? <Spinner /> : <RefreshCw />}
@@ -120,7 +119,7 @@ export function ConnectSheet({ open, onOpenChange, url, row, busy, note, onScan,
                                             ? null
                                             : (
                                                 <>
-                                                    <p className="text-muted-foreground">아래 주소가 토큰을 글 그대로 보여 주면 확인돼요. 제출하려면 도메인을 확인해야 해요.</p>
+                                                    <p className="text-muted-foreground">서버가 아래 주소에서 토큰을 그대로 내려 주면 확인돼요.</p>
                                                     <div className="flex flex-col gap-3 rounded-xl border px-4 py-3">
                                                         <div className="flex items-start gap-2">
                                                             <div className="flex min-w-0 flex-1 flex-col gap-1">

@@ -19,7 +19,7 @@ export const POST = asPerson(async (request, { params }: Params, kernel): Promis
 
     if (Option.isNone(body))
     {
-        return Response.json({ error: "리뷰 계정의 모양이 맞지 않아요." }, { status: 400 });
+        return Response.json({ error: "리뷰 계정을 읽지 못했어요. 다시 적어 주세요." }, { status: 400 });
     }
 
     const submitted = await submitVersion((await params).id, body.value.account === undefined ? {} : { account: body.value.account }, kernel);

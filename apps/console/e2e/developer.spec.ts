@@ -114,9 +114,9 @@ test("개발자가 콘솔에서 묶음을 올려 내고, 심사자가 승인해 
     // 케이스는 ZIP 이 정해 다 찼으니 보조 자료부터 연다. 케이스는 읽기만 한다
     await expect(sheet.locator('[data-step="supporting"]')).toHaveAttribute("data-missing", "true");
     await expect(sheet.getByRole("heading", { name: "4. 보조 자료" })).toBeVisible();
-    await sheet.getByRole("button", { name: "테스트 케이스", exact: true }).click();
-    await expect(sheet.getByRole("tabpanel", { name: "테스트 케이스 1" }).getByLabel("말", { exact: true })).toHaveValue("성공 말 1");
-    await expect(sheet.getByRole("tabpanel", { name: "테스트 케이스 1" }).getByLabel("말", { exact: true })).not.toBeEditable();
+    await sheet.getByRole("button", { name: "성공 케이스", exact: true }).click();
+    await expect(sheet.getByRole("tabpanel", { name: "성공 케이스 1" }).getByLabel("말", { exact: true })).toHaveValue("성공 말 1");
+    await expect(sheet.getByRole("tabpanel", { name: "성공 케이스 1" }).getByLabel("말", { exact: true })).not.toBeEditable();
     await sheet.getByRole("button", { name: "나라와 번역" }).click();
     await expect(sheet.getByRole("list", { name: "받을 나라" })).toHaveText("KR");
     await sheet.getByRole("button", { name: "보조 자료" }).click();

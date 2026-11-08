@@ -41,8 +41,8 @@ export type StepId = "countries" | "positive" | "negative" | "supporting";
 
 export const REVIEW_STEPS: ReadonlyArray<{ readonly id: StepId; readonly label: string }> = [
     { id: "countries", label: "나라와 번역" },
-    { id: "positive", label: "테스트 케이스" },
-    { id: "negative", label: "실패 테스트 케이스" },
+    { id: "positive", label: "성공 케이스" },
+    { id: "negative", label: "실패 케이스" },
     { id: "supporting", label: "보조 자료" },
 ];
 
@@ -137,8 +137,8 @@ export const mcpReady = (checks: ReadonlyArray<CheckView>): boolean => checks.fi
 
 const STEP_FINDING: Readonly<Record<StepId, string>> = {
     countries: "나라와 번역을 확인해 주세요.",
-    positive: "묶음 ZIP 의 테스트 케이스가 덜 됐어요. 성공 5개에 말 · 불릴 도구 · 기대 결과를 모두 적어 주세요.",
-    negative: "묶음 ZIP 의 실패 테스트 케이스가 덜 됐어요. 실패 3개에 시나리오와 말을 적어 주세요.",
+    positive: "묶음 ZIP의 성공 케이스 5개에 말 · 불릴 도구 · 기대 결과를 모두 적어 새 버전으로 올려 주세요.",
+    negative: "묶음 ZIP의 실패 케이스 3개에 시나리오와 말을 적어 새 버전으로 올려 주세요.",
     supporting: "릴리스 노트와 데모 영상 주소가 있어야 해요.",
 };
 

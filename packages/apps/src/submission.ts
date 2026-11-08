@@ -142,7 +142,7 @@ export const readReviewDraft = (input: unknown): DraftRead =>
 
     if (Option.isNone(decoded))
     {
-        return { ok: false, reason: "초안의 모양이 맞지 않아요." };
+        return { ok: false, reason: "리뷰 정보를 읽지 못했어요. 다시 저장해 주세요." };
     }
 
     const videoUrl = decoded.value.videoUrl?.trim() ?? "";
@@ -185,10 +185,10 @@ export const reviewInfoOf = (read: Pick<BundleRead, "review" | "publication">, d
 
     if (positive.length !== POSITIVE_CASES || negative.length !== NEGATIVE_CASES)
     {
-        return { ok: false, reason: `묶음 ZIP 에 테스트 케이스를 성공 ${POSITIVE_CASES}개와 실패 ${NEGATIVE_CASES}개 적어 주세요(지금 ${positive.length}개 · ${negative.length}개).` };
+        return { ok: false, reason: `묶음 ZIP에 성공 케이스 ${POSITIVE_CASES}개와 실패 케이스 ${NEGATIVE_CASES}개를 적어 주세요(지금 ${positive.length}개 · ${negative.length}개).` };
     }
 
-    for (const [kind, cases, label] of [["positive", positive, "테스트 케이스"], ["negative", negative, "실패 테스트 케이스"]] as const)
+    for (const [kind, cases, label] of [["positive", positive, "성공 케이스"], ["negative", negative, "실패 케이스"]] as const)
     {
         for (const [index, entry] of cases.entries())
         {
@@ -196,7 +196,7 @@ export const reviewInfoOf = (read: Pick<BundleRead, "review" | "publication">, d
 
             if (missing !== undefined)
             {
-                return { ok: false, reason: `${label} ${index + 1}의 ${missing} 칸이 비어 있어요. 묶음 ZIP 을 고쳐 다시 올려 주세요.` };
+                return { ok: false, reason: `${label} ${index + 1}의 ${missing} 칸이 비어 있어요. 묶음 ZIP을 고쳐 다시 올려 주세요.` };
             }
         }
     }

@@ -61,7 +61,7 @@ function DeleteDraft({ version, busy, onDelete }: { readonly version: string; re
                     <AlertDialogDescription>이 버전을 써 보기로 설치한 조직에서도 앱이 빠져요. 지운 버전은 되살릴 수 없어요.</AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>
-                    <AlertDialogCancel>취소</AlertDialogCancel>
+                    <AlertDialogCancel>닫기</AlertDialogCancel>
                     <AlertDialogAction variant="destructive" onClick={onDelete}>지우기</AlertDialogAction>
                 </AlertDialogFooter>
             </AlertDialogContent>

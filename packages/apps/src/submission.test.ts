@@ -46,7 +46,7 @@ describe("리뷰 정보", () =>
 
     it("성공 5 · 실패 3 이 아니면 제출하지 못하고 지금 몇 개인지 알려 준다", () =>
     {
-        expect(reviewInfoOf({ review: { positive: positive(4), negative: negative(3) } }, { releaseNotes: "n", videoUrl: "https://v" })).toEqual({ ok: false, reason: "묶음 ZIP 에 테스트 케이스를 성공 5개와 실패 3개 적어 주세요(지금 4개 · 3개)." });
+        expect(reviewInfoOf({ review: { positive: positive(4), negative: negative(3) } }, { releaseNotes: "n", videoUrl: "https://v" })).toEqual({ ok: false, reason: "묶음 ZIP에 성공 케이스 5개와 실패 케이스 3개를 적어 주세요(지금 4개 · 3개)." });
         expect(reviewInfoOf({}, undefined)).toMatchObject({ ok: false });
     });
 
@@ -56,8 +56,8 @@ describe("리뷰 정보", () =>
         const noTool = { ...packaged(), review: { positive: [...positive(1), { prompt: "말", expected: "보임" }, ...positive(3)], negative: negative(3) } };
         const noScenario = { ...packaged(), review: { positive: positive(5), negative: [...negative(2), { prompt: "딴 말", expected: "" }] } };
 
-        expect(reviewInfoOf(noTool, draft)).toEqual({ ok: false, reason: "테스트 케이스 2의 불릴 도구 칸이 비어 있어요. 묶음 ZIP 을 고쳐 다시 올려 주세요." });
-        expect(reviewInfoOf(noScenario, draft)).toEqual({ ok: false, reason: "실패 테스트 케이스 3의 시나리오 칸이 비어 있어요. 묶음 ZIP 을 고쳐 다시 올려 주세요." });
+        expect(reviewInfoOf(noTool, draft)).toEqual({ ok: false, reason: "성공 케이스 2의 불릴 도구 칸이 비어 있어요. 묶음 ZIP을 고쳐 다시 올려 주세요." });
+        expect(reviewInfoOf(noScenario, draft)).toEqual({ ok: false, reason: "실패 케이스 3의 시나리오 칸이 비어 있어요. 묶음 ZIP을 고쳐 다시 올려 주세요." });
     });
 
     it("데모 영상 주소가 없거나 https 가 아니면 제출하지 못한다 — 심사자는 쓰임새를 영상으로 본다", () =>

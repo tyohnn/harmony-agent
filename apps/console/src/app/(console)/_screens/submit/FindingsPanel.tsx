@@ -78,7 +78,7 @@ export function FindingsPanel({ findings, checking, filter, onFilter, onCopy, co
                 ? (
                     <div role="status" className="flex flex-col gap-2 text-[length:var(--ui-text-sm)] text-muted-foreground">
                         검사하는 중이에요
-                        <Progress value={null} aria-label="검사" />
+                        <Progress value={null} aria-label="검사하는 중" />
                     </div>
                 )
                 : null}

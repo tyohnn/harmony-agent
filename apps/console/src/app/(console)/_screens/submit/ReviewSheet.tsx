@@ -35,7 +35,7 @@ interface ReviewSheetProps
     readonly note: string | null;
 }
 
-const ZIP_NOTE = { title: "읽기만 하는 칸은 묶음 ZIP 이 정해요", description: "바꾸려면 묶음 ZIP 을 고쳐 새 버전으로 올려 주세요." };
+const ZIP_NOTE = { title: "읽기만 하는 칸은 묶음 ZIP이 정해요", description: "바꾸려면 묶음 ZIP을 고쳐 새 버전으로 올려 주세요." };
 
 function StepBar({ packaged, form, step, onStep }: { readonly packaged: Packaged; readonly form: ReviewForm; readonly step: StepId; readonly onStep: (step: StepId) => void })
 {
@@ -84,7 +84,7 @@ function CaseTabs({ kind, label, cases, count }: { readonly kind: "positive" | "
 {
     if (cases.length === 0)
     {
-        return <ErrorText size="sm">묶음 ZIP 에 {label}가 없어요. plugin.json 의 extensions.com.openai.review.test_cases 에 {count}개를 적어 주세요.</ErrorText>;
+        return <ErrorText size="sm">묶음 ZIP에 {label}가 없어요. plugin.json의 extensions.com.openai.review.test_cases에 {count}개를 적어 주세요.</ErrorText>;
     }
 
     return (
@@ -141,7 +141,6 @@ function CountriesStep({ packaged }: { readonly packaged: Packaged })
                 {packaged.publication.countries.length === 0
                     ? <p className="text-[length:var(--ui-text-sm)]">모든 나라</p>
                     : <ul aria-label="받을 나라" className="flex flex-wrap gap-1.5">{packaged.publication.countries.map((code) => <li key={code}><Badge variant="secondary">{code}</Badge></li>)}</ul>}
-                <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">묶음 ZIP 이 정해요. 바꾸려면 새 ZIP 을 올려 주세요.</p>
             </div>
             <div className="flex flex-col gap-3 rounded-xl border p-4">
                 <span className="flex items-center gap-2"><h4 className="font-medium">번역</h4><Badge variant="secondary">선택</Badge></span>
@@ -170,18 +169,17 @@ function SupportingStep({ packaged, form, onChange }: { readonly packaged: Packa
     return (
         <section aria-labelledby="step-heading" className="flex flex-col gap-4">
             <Heading>4. 보조 자료</Heading>
-            <Lead>테스트 케이스와 기능을 보여 주는 영상을 붙여 주세요. 영상은 밖에 공유하지 않아요. 릴리스 노트는 앱을 쓰는 사람에게 보여요.</Lead>
             <Field>
                 <FieldLabel htmlFor="video-url">데모 영상 주소</FieldLabel>
                 <Input id="video-url" value={supporting.videoUrl} readOnly={supporting.videoFromZip} onChange={(event) => onChange({ ...form, videoUrl: event.target.value })} placeholder="https://" aria-invalid={video !== undefined} />
                 {video === undefined ? null : <ErrorText size="sm">{video}</ErrorText>}
-                {supporting.videoFromZip ? <FieldDescription>묶음 ZIP 이 정했어요.</FieldDescription> : null}
+                <FieldDescription>{supporting.videoFromZip ? "ZIP에서 가져왔어요. " : ""}영상은 심사자에게만 보여요.</FieldDescription>
             </Field>
             <Field>
                 <FieldLabel htmlFor="release-notes">릴리스 노트</FieldLabel>
                 <Textarea id="release-notes" rows={3} value={supporting.releaseNotes} readOnly={supporting.releaseNotesFromZip} onChange={(event) => onChange({ ...form, releaseNotes: event.target.value })} placeholder="첫 버전이에요." aria-invalid={supporting.releaseNotes.trim() === ""} />
                 {supporting.releaseNotes.trim() === "" ? <ErrorText size="sm">릴리스 노트를 적어 주세요.</ErrorText> : null}
-                {supporting.releaseNotesFromZip ? <FieldDescription>묶음 ZIP 이 정했어요.</FieldDescription> : null}
+                <FieldDescription>{supporting.releaseNotesFromZip ? "ZIP에서 가져왔어요. " : ""}앱을 쓰는 사람에게 보여요.</FieldDescription>
             </Field>
             <Field>
                 <FieldLabel htmlFor="review-account">리뷰 계정 (선택)</FieldLabel>
@@ -201,16 +199,16 @@ function StepBody({ packaged, form, step, onChange }: { readonly packaged: Packa
         case "positive":
             return (
                 <section aria-labelledby="step-heading" className="flex flex-col gap-4">
-                    <Heading>2. 테스트 케이스</Heading>
-                    <Lead>심사자가 MCP 서버를 해 볼 케이스예요. 꼭 5개이고, 앱이 맡는 주요 쓰임새를 고루 담아 그대로 돌릴 수 있게 적어 주세요.</Lead>
-                    <CaseTabs kind="positive" label="테스트 케이스" cases={packaged.positive} count={POSITIVE_CASES} />
+                    <Heading>2. 성공 케이스</Heading>
+                    <Lead>심사자가 그대로 따라 해 볼 케이스예요. 앱의 주요 쓰임새를 고루 담아 주세요.</Lead>
+                    <CaseTabs kind="positive" label="성공 케이스" cases={packaged.positive} count={POSITIVE_CASES} />
                 </section>
             );
         case "negative":
             return (
                 <section aria-labelledby="step-heading" className="flex flex-col gap-4">
-                    <Heading>3. 실패 테스트 케이스</Heading>
-                    <Lead>앱이 불리면 안 되는 말 꼭 3개예요. 모델이 앱과 상관있다고 잘못 여길 만한 말이면 좋아요. 앱이 불리는 때가 더 정확해져요.</Lead>
+                    <Heading>3. 실패 케이스</Heading>
+                    <Lead>앱이 불리면 안 되는 말이에요. 앱과 비슷해 보이지만 상관없는 말이면 좋아요.</Lead>
                     <CaseTabs kind="negative" label="실패 케이스" cases={packaged.negative} count={NEGATIVE_CASES} />
                 </section>
             );
