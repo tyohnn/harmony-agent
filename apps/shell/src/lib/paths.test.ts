@@ -32,11 +32,11 @@ describe("사용자 지정 · 앱의 주소", () =>
 
     it("스토어는 주소의 view 에 둔다", () =>
     {
-        expect([paths.connectors("store"), paths.apps("store")]).toEqual(["/customize/connectors?view=store", "/apps?view=store"]);
+        expect([paths.skills("store"), paths.connectors("store"), paths.apps("store")]).toEqual(["/customize/skills?view=store", "/customize/connectors?view=store", "/apps?view=store"]);
     });
 
     it("앱 하나는 앱 아래에 선다", () =>
     {
-        expect([paths.apps(), paths.app("todo cards")]).toEqual(["/apps", "/apps/todo%20cards"]);
+        expect([paths.apps(), paths.app("todo cards"), paths.app("todo cards", "skills")]).toEqual(["/apps", "/apps/todo%20cards", "/apps/todo%20cards?tab=skills"]);
     });
 });

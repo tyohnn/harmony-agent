@@ -80,16 +80,16 @@ export const paths = {
     injectTemplate: (id: string): string => `/customize/templates/${enc(id)}/inject`,
     /** 앱 › 앱. 「내 항목」은 설치한 앱이고 `store` 면 「스토어」(옛 스토어의 앱 탭)다 */
     apps: (view?: CustomizeView): string => withView("/apps", view),
-    /** 앱 하나(스토어에 게시된 앱의 상세) */
-    app: (slug: string): string => `/apps/${enc(slug)}`,
+    /** 앱 하나(스토어에 게시된 앱의 상세). `skills` 를 주면 스킬 탭이 열린 채로 연다 */
+    app: (slug: string, tab?: "skills"): string => `/apps/${enc(slug)}${tab === undefined ? "" : `?tab=${tab}`}`,
     /** 딥링크 「앱 열기」(ChatGPT 의 `?open_in_app`). 설치했으면 새 세션으로, 아니면 스토어로 간다 */
     openApp: (appId: string, prompt?: string): string => `/apps/open/${enc(appId)}${prompt === undefined ? "" : `?prompt=${enc(prompt)}`}`,
     /** 앱 › 기본 앱. 「항상 이 앱으로 열기」로 고른 앱을 모아 보고 지운다 */
     linkDefaults: (): string => "/apps/defaults",
     /** 「항상 이 앱으로 열기」를 모아 보고(`GET`) 지운다(`DELETE ?key=`) */
     linkDefaultsApi: (key?: string): string => `/api/drive/defaults${key === undefined ? "" : `?key=${enc(key)}`}`,
-    /** 사용자 지정 › 스킬. 독립 스킬은 앱에 속하지 않은 조직의 스킬이고 판이 쌓인다. 스킬에는 스토어가 없다 */
-    skills: (): string => "/customize/skills",
+    /** 사용자 지정 › 스킬. 「내 항목」은 독립 스킬(판이 쌓인다)과 설치한 앱에 든 스킬이고 `store` 면 「스토어」(게시된 앱에 든 스킬)다 */
+    skills: (view?: CustomizeView): string => withView("/customize/skills", view),
     skill: (id: string): string => `/customize/skills/${enc(id)}`,
     /** 사용자 지정 › 커넥터. 「내 항목」은 내 연결이고 `store` 면 「스토어」(옛 스토어의 커넥터 탭)다 */
     connectors: (view?: CustomizeView): string => withView("/customize/connectors", view),

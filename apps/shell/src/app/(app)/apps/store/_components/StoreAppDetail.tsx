@@ -1,7 +1,7 @@
 "use client";
 
 import { use, useCallback, useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Schema } from "effect";
 
 import { AppPermission, consentItems, PERMISSION_COPY } from "@os-playground/apps";
@@ -240,7 +240,7 @@ function Detail({ row, reload }: { readonly row: StoreAppView; readonly reload: 
     const router = useRouter();
     const { read: app } = row;
     const install = useInstall(row, reload);
-    const [tab, setTab] = useState("overview");
+    const [tab, setTab] = useState(useSearchParams().get("tab") === "skills" ? "skills" : "overview");
     const [managing, setManaging] = useState(false);
     const [removing, setRemoving] = useState(false);
     const settled = row.installed !== undefined && !row.installed.outdated;
