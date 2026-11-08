@@ -1,5 +1,6 @@
 import type { Computer, NewComputer } from "./computer";
 import type { CloudConfig, ComputerSpec, Environment, EnvironmentDraft } from "./environment";
+import type { Metadata } from "./environment-metadata";
 
 /** 환경을 만들 때 받는 칸 */
 export type NewEnvironment = EnvironmentDraft & { readonly id: string; readonly now: string };
@@ -11,6 +12,8 @@ export interface EnvironmentPatch
     readonly description?: string | null;
     readonly config?: CloudConfig;
     readonly computer?: ComputerSpec;
+    /** 받으면 통째로 바꾼다. 호스팅은 만든 뒤 바꾸지 못해 칸이 없다 */
+    readonly metadata?: Metadata;
 }
 
 /**

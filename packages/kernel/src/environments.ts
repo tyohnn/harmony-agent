@@ -89,6 +89,7 @@ export const createEnvironment = async (draft: EnvironmentDraft, config: KernelC
  * 없는 환경이면 `undefined` 를 돌려준다.
  *
  * ⚠ 버전이 없어서 그 자리에서 바뀐다. 이 환경으로 떠 있는 컴퓨터는 옛 설정이 되고 화면이 알린다.
+ * ⚠ 호스팅을 다른 값으로 보내면 `hosting_locked` 로 거절한다. 메타데이터는 받은 것으로 통째로 바꾼다(비우면 지운다).
  */
 export const updateEnvironment = async (id: string, draft: EnvironmentDraft, config: KernelConfig, now: Date = new Date()): Promise<EnvironmentWrite | "archived" | undefined> =>
 {
@@ -100,7 +101,20 @@ export const updateEnvironment = async (id: string, draft: EnvironmentDraft, con
         return { kind: "invalid", issues };
     }
 
-    const updated = await config.store.updateEnvironment(config.tenantId, id, { name: clean.name, description: clean.description ?? null, config: clean.config, computer: clean.computer }, now.toISOString());
+    // ⚠ 호스팅은 만든 뒤에 바꾸지 못한다. 적지 않은 것(`undefined`)은 지금 것을 그대로 두는 뜻이다
+    const current = await config.store.getEnvironment(config.tenantId, id);
+
+    if (current !== undefined && clean.hosting !== undefined && clean.hosting !== current.hosting)
+    {
+        return { kind: "invalid", issues: [{ kind: "hosting_locked", at: "hosting" }] };
+    }
+
+    const updated = await config.store.updateEnvironment(
+        config.tenantId,
+        id,
+        { name: clean.name, description: clean.description ?? null, config: clean.config, computer: clean.computer, metadata: clean.metadata ?? {} },
+        now.toISOString(),
+    );
 
     return updated === undefined || updated === "archived" ? updated : { kind: "saved", environment: updated };
 };

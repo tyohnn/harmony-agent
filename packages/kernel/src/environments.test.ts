@@ -222,4 +222,22 @@ describe("배포의 컴퓨터", () =>
         expect(resumed).toMatchObject({ status: "running", bootedAt: stopped?.bootedAt, spec: { computer: { resources: { vcpus: 2 } } } });
         installComputerHost(localComputers);
     });
+
+    it("호스팅은 만들 때 정하고 고칠 때 바꾸지 못하며, 적지 않고 고치면 그대로 둔다. 메타데이터는 통째로 바뀌고 겹친 열쇠는 거절한다", async () =>
+    {
+        const written = await createEnvironment(draft("직접 호스팅", { hosting: "self_hosted", metadata: { team: "ops" } }), config);
+
+        if (written.kind !== "saved")
+        {
+            throw new Error("환경을 만들지 못했다");
+        }
+
+        const { id } = written.environment;
+
+        expect(written.environment).toMatchObject({ hosting: "self_hosted", metadata: { team: "ops" } });
+        expect(await updateEnvironment(id, draft("직접 호스팅", { hosting: "cloud" }), config)).toEqual({ kind: "invalid", issues: [{ kind: "hosting_locked", at: "hosting" }] });
+        expect(await updateEnvironment(id, draft("직접 호스팅", { metadata: { team: "a", Team: "b" } }), config)).toEqual({ kind: "invalid", issues: [{ kind: "duplicate_metadata_key", at: "metadata.1" }] });
+        expect(await updateEnvironment(id, draft("이름만 바꿈", { metadata: { owner: "me" } }), config)).toMatchObject({ kind: "saved", environment: { name: "이름만 바꿈", hosting: "self_hosted", metadata: { owner: "me" } } });
+        expect(await updateEnvironment(id, draft("비움"), config)).toMatchObject({ kind: "saved", environment: { hosting: "self_hosted", metadata: {} } });
+    });
 });

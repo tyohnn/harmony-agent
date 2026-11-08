@@ -51,6 +51,8 @@ export const environmentContract = (ready: () => Promise<Store>, A: string, B: s
             description: "판다스",
             config: draft("분석").config,
             computer: blankEnvironmentDraft().computer,
+            hosting: "cloud",
+            metadata: {},
             isDefault: false,
             createdAt: "2026-11-05T01:00:00.000Z",
             updatedAt: "2026-11-05T01:00:00.000Z",
@@ -93,6 +95,20 @@ export const environmentContract = (ready: () => Promise<Store>, A: string, B: s
             .toEqual({ ...bare, name: "분석 2", config: { ...made.config, networking }, computer: { ...made.computer, resources: { vcpus: 4 } }, updatedAt: "2026-11-05T04:00:00.000Z" });
         expect(await store.updateEnvironment(B, made.id, { name: "남의 것" }, "2026-11-05T05:00:00.000Z")).toBeUndefined();
         expect((await store.getEnvironment(A, made.id))?.name).toBe("분석 2");
+    });
+
+    it("호스팅과 메타데이터를 받은 그대로 적고(비우면 클라우드 · 빈 쌍), 고칠 때 메타데이터는 통째로 바뀌며 호스팅은 그대로고, 다른 조직에는 보이지 않는다", async () =>
+    {
+        const store = await ready();
+        const made = await store.createEnvironment(A, draft("직접", { hosting: "self_hosted", metadata: { team: "ops", "cost-center": "42" } }));
+
+        expect(made).toMatchObject({ hosting: "self_hosted", metadata: { team: "ops", "cost-center": "42" } });
+        expect(await store.getEnvironment(A, made.id)).toEqual(made);
+        expect(await store.getEnvironment(B, made.id)).toBeUndefined();
+        expect(await store.updateEnvironment(A, made.id, { metadata: { team: "data" } }, "2026-11-05T03:00:00.000Z")).toMatchObject({ hosting: "self_hosted", metadata: { team: "data" } });
+        expect(await store.updateEnvironment(A, made.id, { name: "직접 2" }, "2026-11-05T04:00:00.000Z")).toMatchObject({ metadata: { team: "data" } });
+        expect(await store.updateEnvironment(A, made.id, { metadata: {} }, "2026-11-05T05:00:00.000Z")).toMatchObject({ metadata: {} });
+        expect(await store.updateEnvironment(B, made.id, { metadata: { 훔침: "x" } }, "2026-11-05T06:00:00.000Z")).toBeUndefined();
     });
 
     it("보관한 환경은 고치지 못하고(archived), 다시 보관해도 처음 보관한 때를 두며, 기본 환경은 보관하지 못한다", async () =>

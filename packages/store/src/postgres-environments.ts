@@ -1,4 +1,4 @@
-import type { CloudConfig, Computer, ComputerHostKind, ComputerSpec, ComputerStatus, Environment, EnvironmentSpec, NewEnvironment, Store } from "@os-playground/agents";
+import type { CloudConfig, Computer, ComputerHostKind, ComputerSpec, ComputerStatus, Environment, EnvironmentSpec, Hosting, Metadata, NewEnvironment, Store } from "@os-playground/agents";
 
 import { iso, type Database } from "./postgres-db";
 
@@ -18,6 +18,8 @@ interface EnvironmentRow
     description: string | null;
     config: CloudConfig;
     computer: ComputerSpec;
+    hosting: Hosting;
+    metadata: Metadata;
     is_default: boolean;
     created_at: Date;
     updated_at: Date;
@@ -44,6 +46,8 @@ const toEnvironment = (row: EnvironmentRow): Environment => ({
     ...(row.description === null ? {} : { description: row.description }),
     config: row.config,
     computer: row.computer,
+    hosting: row.hosting,
+    metadata: row.metadata,
     isDefault: row.is_default,
     createdAt: iso(row.created_at),
     updatedAt: iso(row.updated_at),
@@ -66,10 +70,10 @@ type EnvironmentMethods =
     | "createEnvironment" | "ensureDefaultEnvironment" | "defaultEnvironment" | "getEnvironment" | "listEnvironments" | "updateEnvironment" | "archiveEnvironment" | "deleteEnvironment"
     | "saveComputer" | "getComputer";
 
-const INSERT = `insert into os.environment (id, tenant_id, name, description, config, computer, is_default, created_at, updated_at)`;
+const INSERT = `insert into os.environment (id, tenant_id, name, description, config, computer, hosting, metadata, is_default, created_at, updated_at)`;
 
 const values = (tenantId: string, environment: NewEnvironment): ReadonlyArray<unknown> =>
-    [environment.id, tenantId, environment.name, environment.description ?? null, JSON.stringify(environment.config), JSON.stringify(environment.computer), environment.now];
+    [environment.id, tenantId, environment.name, environment.description ?? null, JSON.stringify(environment.config), JSON.stringify(environment.computer), environment.hosting ?? "cloud", JSON.stringify(environment.metadata ?? {}), environment.now];
 
 export const postgresEnvironments = ({ rows, transaction }: Database): Pick<Store, EnvironmentMethods> =>
 {
@@ -83,7 +87,7 @@ export const postgresEnvironments = ({ rows, transaction }: Database): Pick<Stor
     return {
         createEnvironment: async (tenantId, environment) =>
         {
-            const [row] = await rows<EnvironmentRow>(`${INSERT} values ($1, $2, $3, $4, $5, $6, false, $7, $7) returning *`, values(tenantId, environment));
+            const [row] = await rows<EnvironmentRow>(`${INSERT} values ($1, $2, $3, $4, $5, $6, $7, $8, false, $9, $9) returning *`, values(tenantId, environment));
 
             if (row === undefined)
             {
@@ -94,7 +98,7 @@ export const postgresEnvironments = ({ rows, transaction }: Database): Pick<Stor
         },
         ensureDefaultEnvironment: async (tenantId, environment) =>
         {
-            await rows(`${INSERT} select $1, $2, $3, $4, $5, $6, true, $7, $7 where not exists (select 1 from os.environment where tenant_id = $2 and is_default) on conflict do nothing`, values(tenantId, environment));
+            await rows(`${INSERT} select $1, $2, $3, $4, $5, $6, $7, $8, true, $9, $9 where not exists (select 1 from os.environment where tenant_id = $2 and is_default) on conflict do nothing`, values(tenantId, environment));
 
             const found = await defaultOf(tenantId);
 
@@ -122,7 +126,8 @@ export const postgresEnvironments = ({ rows, transaction }: Database): Pick<Stor
                      description = case when $4::boolean then $5::text else description end,
                      config = coalesce($6::jsonb, config),
                      computer = coalesce($7::jsonb, computer),
-                     updated_at = $8
+                     metadata = coalesce($8::jsonb, metadata),
+                     updated_at = $9
                  where tenant_id = $1 and id = $2 and archived_at is null
                  returning *`,
                 [
@@ -133,6 +138,7 @@ export const postgresEnvironments = ({ rows, transaction }: Database): Pick<Stor
                     patch.description ?? null,
                     patch.config === undefined ? null : JSON.stringify(patch.config),
                     patch.computer === undefined ? null : JSON.stringify(patch.computer),
+                    patch.metadata === undefined ? null : JSON.stringify(patch.metadata),
                     now,
                 ],
             );
