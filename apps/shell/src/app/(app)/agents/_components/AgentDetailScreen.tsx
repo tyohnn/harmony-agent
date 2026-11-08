@@ -21,7 +21,9 @@ import { useNowOnce } from "@/lib/useNow";
 
 import { archiveAgents, archiveCopy } from "./agentActions";
 import { ConfigTab } from "./ConfigTab";
-import { DeploymentsTab, SessionsTab } from "./DeploymentsTab";
+import { AgentObservability } from "./AgentObservability";
+import { AgentSessionsTab } from "./AgentSessionsTab";
+import { DeploymentsTab } from "./DeploymentsTab";
 import { since } from "./labels";
 
 /**
@@ -31,7 +33,7 @@ import { since } from "./labels";
  * ⚠ 「세션 시작」은 배포를 골라 그 배포의 새 세션을 연다. 배포가 없으면 배포 탭으로 보낸다(세션은 배포의 홈과 메모리에서 돈다).
  * ⚠ 「…」의 「보관」은 확인을 거쳐 에이전트를 보관한다. 보관한 에이전트는 제목 옆에 「보관됨」이 붙고, 칸이 꺼지며, 「세션 시작」이 사라진다.
  * ⚠ 저장 · 복제 · 보관의 결과는 토스트로 알린다.
- * ⚠ 관찰 가능성은 사건과 비용을 모아 보일 자리다. 지금은 빈 화면이다.
+ * ⚠ 세션 탭은 기간 · 버전 · 배포 · 상태로 거르고(`AgentSessionsTab`), 관찰 가능성 탭은 세션 장부에서 접은 수치를 보인다(`AgentObservability`).
  */
 /** 에이전트가 오기 전의 상세. 같은 틀에 탭은 그대로, 제목 · 번호와 구성의 자리만 막대로 선다 */
 export function AgentDetailPending()
@@ -150,11 +152,9 @@ export function AgentDetailScreen({ params }: { readonly params: Promise<{ id: s
                         }}
                     />
                 </TabsContent>
-                <TabsContent value="sessions"><SessionsTab agentId={id} /></TabsContent>
+                <TabsContent value="sessions"><AgentSessionsTab agentId={id} /></TabsContent>
                 <TabsContent value="deployments"><DeploymentsTab detail={detail} onChange={load} /></TabsContent>
-                <TabsContent value="observability">
-                    <EmptyState className="py-12" title="아직 모은 것이 없어요" />
-                </TabsContent>
+                <TabsContent value="observability"><AgentObservability detail={detail} /></TabsContent>
             </Tabs>
 
             <AlertDialog open={confirmArchive} onOpenChange={setConfirmArchive}>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { nextTab, recentItems, SEARCH_TABS, showsActions, type SearchItem } from "./search";
+import { nextTab, recentItems, screenItems, SEARCH_TABS, showsActions, type SearchItem } from "./search";
 
 const items: ReadonlyArray<SearchItem> = [
     { kind: "session", id: "s1", title: "README 고치기", pinned: false },
@@ -37,5 +37,14 @@ describe("검색 창", () =>
 
         expect(recentItems(many, "all")).toHaveLength(5);
         expect(recentItems(many, "all", "세션")).toHaveLength(8);
+    });
+
+    it("「화면」 묶음은 에이전트 겹의 여덟 화면을 사이드바 순서로 내고 「전체」에서만 보인다", () =>
+    {
+        expect(screenItems("all").map((item) => item.label)).toEqual([
+            "에이전트 · 개요", "에이전트 · 만들기", "에이전트 · 에이전트", "에이전트 · 세션", "에이전트 · 배포", "에이전트 · 환경", "에이전트 · 메모리", "에이전트 · 자격 증명 금고",
+        ]);
+        expect(screenItems("all")[6]?.href).toBe("/agents/memory");
+        expect(screenItems("session")).toEqual([]);
     });
 });

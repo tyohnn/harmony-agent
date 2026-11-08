@@ -137,7 +137,6 @@ export const paths = {
     /** 프리셋을 주면 그 프리셋을 복사한 양식으로 열린다 */
     newEnvironment: (preset?: string): string => (preset === undefined ? "/agents/environments/new" : `/agents/environments/new?preset=${encodeURIComponent(preset)}`),
     environment: (id: string): string => `/agents/environments/${enc(id)}`,
-    editEnvironment: (id: string): string => `/agents/environments/${enc(id)}/edit`,
     /** 새 세션을 열고 목록을 읽는 창구 */
     sessionsApi: (project?: string): string => (project === undefined ? "/api/sessions" : `/api/sessions?project=${enc(project)}`),
     /** 세션 하나의 꼬리표(이름 · 보관 · 고정 · 지우기) */
@@ -168,6 +167,11 @@ export const paths = {
     agentSessionsApi: (id: string): string => `/api/agents/${enc(id)}/sessions`,
     hireApi: (id: string): string => `/api/agents/${enc(id)}/instances`,
     instancesApi: (): string => "/api/instances",
+    /** 배포로 연 세션의 쓰임새 수치(최근 `days` 일) */
+    agentStatsApi: (days: number): string => `/api/agent-stats?days=${days}`,
+    /** 메모리 저장소의 목록과 저장소 파일 하나 지우기 */
+    memoryStoresApi: (): string => "/api/memory-stores",
+    memoryStoreFileApi: (id: string, path: string): string => `/api/memory-stores/${enc(id)}/files?path=${enc(path)}`,
     runDeploymentApi: (id: string): string => `/api/deployments/${enc(id)}/run`,
     /** 배포 하나. 웹훅이 이을 곳을 바꾼다 */
     deploymentApi: (id: string): string => `/api/deployments/${enc(id)}`,
@@ -182,6 +186,8 @@ export const paths = {
     /** 앱 하나의 구독(`PUT` 으로 구독하거나 바꾸고 `DELETE` 로 끊는다) */
     deploymentAppEventApi: (id: string, appId: string): string => `/api/deployments/${enc(id)}/app-events/${enc(appId)}`,
     instanceMemoryApi: (id: string): string => `/api/instances/${enc(id)}/memory`,
+    instanceApi: (id: string): string => `/api/instances/${enc(id)}`,
+    instanceRunsApi: (id: string): string => `/api/instances/${enc(id)}/runs`,
     /** 환경의 목록과 만들기, 하나와 고치기 · 지우기, 보관하기 */
     environmentsApi: (): string => "/api/environments",
     environmentApi: (id: string): string => `/api/environments/${enc(id)}`,

@@ -20,7 +20,7 @@ const rename = async (page: Page, name: string): Promise<void> =>
 {
     await page.getByRole("region", { name: "일반" }).getByRole("textbox").first().fill(name);
     await page.getByRole("button", { name: "새 버전으로 저장" }).click();
-    await expect(page.getByRole("status").filter({ hasText: "새 버전으로 저장했어요" })).toBeVisible();
+    await expect(page.getByRole("dialog").filter({ hasText: "새 버전으로 저장했어요" })).toBeVisible();
 };
 
 test.describe("에이전트", () =>
@@ -56,6 +56,7 @@ test.describe("에이전트", () =>
 
         await page.getByRole("radiogroup", { name: "bash 권한" }).getByRole("radio", { name: "늘 묻기" }).click();
         await page.getByRole("button", { name: "MCP 서버 추가" }).click();
+        await page.getByRole("option", { name: /주소 직접 넣기/ }).click();
         await page.getByRole("textbox", { name: "MCP 서버 이름" }).fill("linear");
         await page.getByRole("textbox", { name: "MCP 서버 주소" }).fill("https://mcp.linear.app/mcp");
         await page.getByRole("button", { name: "추가", exact: true }).click();
@@ -64,13 +65,26 @@ test.describe("에이전트", () =>
 
         await expect(page.locator('[data-slot="save-bar"]')).toBeVisible();
         await page.getByRole("button", { name: "새 버전으로 저장" }).click();
-        await expect(page.getByRole("status").filter({ hasText: "새 버전으로 저장했어요 · v2" })).toBeVisible();
+        await expect(page.getByRole("dialog").filter({ hasText: "새 버전으로 저장했어요 · v2" })).toBeVisible();
         await expect(page.locator('[data-slot="save-bar"]')).toHaveCount(0);
 
         await page.getByRole("button", { name: "원본" }).click();
-        await expect(page.locator("pre, code").filter({ hasText: "agent_toolset_20260401" }).first()).toBeVisible();
-        await expect(page.locator("pre, code").filter({ hasText: "multiagent_20261001" }).first()).toBeVisible();
-        await expect(page.locator("pre, code").filter({ hasText: "mcp_toolset" }).first()).toBeVisible();
+        const raw = page.getByRole("textbox", { name: "agent v2.json" });
+
+        await expect(raw).toHaveValue(/agent_toolset_20260401/);
+        await expect(raw).toHaveValue(/multiagent_20261001/);
+        await expect(raw).toHaveValue(/mcp_toolset/);
+
+        // 원본을 고친다: 틀린 글은 까닭을 보이고 초안을 바꾸지 않으며, 맞는 글은 초안으로 흘러 저장 줄이 선다
+        const valid = await raw.inputValue();
+
+        await raw.fill("{ 이름: ");
+        await expect(page.getByRole("alert").filter({ hasText: "JSON" })).toBeVisible();
+        await expect(page.locator('[data-slot="save-bar"]')).toHaveCount(0);
+        await raw.fill(valid.replace(/"name": "[^"]*"/, '"name": "원본에서 고침"'));
+        await expect(page.getByRole("alert").filter({ hasText: "JSON" })).toHaveCount(0);
+        await expect(page.locator('[data-slot="save-bar"]')).toBeVisible();
+        await page.getByRole("button", { name: "되돌리기" }).click();
 
         await page.getByRole("button", { name: "렌더링됨" }).click();
         await page.getByRole("combobox", { name: "버전" }).selectOption("1");
@@ -101,9 +115,18 @@ test.describe("에이전트", () =>
 
         await expect(deployments).toHaveCount(2);
         expect(new Set(await deployments.locator(".font-mono").allTextContents()).size).toBe(2);
-        await expect(deployments.filter({ hasText: `둘 ${stamp}` }).getByRole("button", { name: "지금 실행" })).toBeDisabled();
 
-        await deployments.filter({ hasText: `하나 ${stamp}` }).getByRole("button", { name: "지금 실행" }).click();
+        await deployments.filter({ hasText: `둘 ${stamp}` }).getByRole("link", { name: `둘 ${stamp}` }).click();
+        await expect(page).toHaveURL(/\/agents\/deployments\/[0-9a-f-]{36}$/);
+        await expect(page.getByRole("button", { name: "지금 실행" })).toBeDisabled();
+        await page.goBack();
+        await page.getByRole("tab", { name: "배포" }).click();
+
+        await deployments.filter({ hasText: `하나 ${stamp}` }).getByRole("link", { name: `하나 ${stamp}` }).click();
+        await page.getByRole("button", { name: "지금 실행" }).click();
+        await expect(page.getByText("실행을 시작했어요")).toBeVisible();
+        await expect(page).toHaveURL(/\/agents\/deployments\/[0-9a-f-]{36}$/);
+        await page.getByRole("table", { name: "실행 기록" }).locator("tbody tr").first().getByRole("link", { name: /^sesn_/ }).click();
         await expect(page).toHaveURL(/\/sessions\/[0-9a-f-]{36}$/);
         await expect(page.locator('[data-slot="session-header"]')).toContainText(`하나 ${stamp} · v2`);
         await approveAll(page, 1);
@@ -113,6 +136,9 @@ test.describe("에이전트", () =>
         await expect(page.getByRole("menuitem", { name: `둘 ${stamp}` })).toBeVisible();
         await page.keyboard.press("Escape");
         await page.getByRole("tab", { name: "세션" }).click();
-        await expect(page.getByRole("list", { name: "세션" })).toContainText(`하나 ${stamp} · v2`);
+        const sessionRows = page.getByRole("table", { name: "세션" });
+
+        await expect(sessionRows).toContainText(`하나 ${stamp}`);
+        await expect(sessionRows).toContainText("v2");
     });
 });
