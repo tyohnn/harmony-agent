@@ -1,9 +1,11 @@
-import { SKILL_CONTENT_LIMIT, SKILL_ENTRY, SKILL_FILE_COUNT_LIMIT } from "@os-playground/agents";
+import { orgWriteVerdict, SKILL_CONTENT_LIMIT, SKILL_ENTRY, SKILL_FILE_COUNT_LIMIT, type WriteVerdict } from "@os-playground/agents";
 import { Schema } from "effect";
 
+import { rangeOfSession } from "../access";
+import type { KernelConfig } from "../config";
 import { addOrgSkillVersion } from "../org-skills";
 import { fail, ok } from "./channel";
-import { defineTool, type SystemTool } from "./registry";
+import { defineTool, type SystemTool, type ToolCaller } from "./registry";
 
 /**
  * 독립 스킬의 새 판을 제안하는 시스템 도구(2026-11-06, 사람의 결정, `docs/decisions/2026-11-06-앱과-독립-스킬은-팀-프로젝트-에이전트에-붙인다.md`).
@@ -13,8 +15,22 @@ import { defineTool, type SystemTool } from "./registry";
  * ⚠ **이미 있는 스킬의 새 판만 낸다.** 스킬을 만드는 일(이름을 정하는 일)은 사람만 한다.
  * ⚠ 부른 배포의 이름으로 올린다. 모델이 넘긴 값으로 올린 이를 정하지 않는다.
  * ⚠ **판은 폴더다**(2026-11-07). `files` 로 `SKILL.md` 곁의 글 파일을 함께 낸다. 바이너리는 사람이 화면에서 올린다.
+ * ⚠ **제안은 승인 전에도 조직의 누구나 읽는다**(Vercel 보안 리뷰 #30, 2026-11-08). 그래서 공용 공간에 쓰기와 같이 판정한다(`orgWriteVerdict`).
+ *    비공개 채널의 차례는 거절하고, DM 의 차례는 DM 을 연 사람에게 묻고(`widens`) 허락받은 호출(`approved`)만 받는다. 판정은 처리기가 다시 한다.
  */
 const encoder = new TextEncoder();
+
+export const PRIVATE_PROPOSAL = "비공개 채널에서는 스킬을 제안할 수 없어요. 제안은 조직의 누구나 읽을 수 있어서예요. 공개 채널에서 다시 부탁해 주세요.";
+
+export const DM_PROPOSAL = "DM 에서 스킬을 제안하려면 그 사람의 허락이 필요해요. 제안은 조직의 누구나 읽을 수 있어요.";
+
+/** 그 세션의 청중이 조직의 누구나 읽는 제안을 낼 수 있는가. 세션을 찾지 못하면 거절한다 */
+const proposalVerdict = async (caller: ToolCaller, config: KernelConfig): Promise<WriteVerdict> =>
+{
+    const range = await rangeOfSession(caller.sessionId, config);
+
+    return range === undefined ? "wider" : orgWriteVerdict(range.audience, range.roster);
+};
 
 export const skillPropose = defineTool({
     name: "skill.propose",
@@ -29,8 +45,17 @@ export const skillPropose = defineTool({
     }),
     access: "deployment",
     readOnly: false,
+    widens: async (input, caller, config) =>
+        (await proposalVerdict(caller, config)) === "ask" ? { widening: { place: "org-skill", name: input.name }, refusal: DM_PROPOSAL } : undefined,
     run: async (input, caller, config) =>
     {
+        const verdict = await proposalVerdict(caller, config);
+
+        if (verdict === "wider" || (verdict === "ask" && caller.approved !== true))
+        {
+            return fail(verdict === "wider" ? PRIVATE_PROPOSAL : DM_PROPOSAL);
+        }
+
         const skill = (await config.store.listSkills(config.tenantId, { archived: false })).find((each) => each.name === input.name);
 
         if (skill === undefined)
