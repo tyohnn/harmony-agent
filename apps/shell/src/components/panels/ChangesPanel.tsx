@@ -8,7 +8,7 @@ import type { ChangedFile } from "@os-playground/session";
 import { parsePatch } from "@/lib/diff";
 
 /**
- * 변경 사항. 마지막 차례가 끝났을 때의 작업 폴더를 처음 복사한 본보기와 견준 패치를 파일마다 그린다.
+ * 변경 사항. 에이전트가 차례 끝에 드라이브에 새 판으로 올린 파일을 기준 판과 견준 패치로 파일마다 그린다.
  *
  * ⚠ 바뀐 파일 카드의 줄을 누르면 그 파일로 굴러간다.
  */
@@ -27,7 +27,7 @@ export function ChangesPanel({ files, patch, focus }: { readonly files: Readonly
 
     if (files.length === 0)
     {
-        return <p className="p-4 text-[length:var(--ui-text-sm)] text-muted-foreground">이 세션에서 바뀐 파일이 아직 없어요.</p>;
+        return <p className="p-4 text-[length:var(--ui-text-sm)] text-muted-foreground">에이전트가 드라이브에서 고친 파일이 아직 없어요.</p>;
     }
 
     return (
