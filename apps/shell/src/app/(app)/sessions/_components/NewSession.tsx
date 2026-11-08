@@ -38,13 +38,16 @@ export function NewSession()
     const [instanceId, setInstanceId] = useState<string>("");
     const mentionCandidates = useMentionCandidates(true);
 
+    // ⚠ 정의의 모델 · 노력 · 권한 방식은 사람이 받는 이를 골랐을 때(주소의 `?instance=` · 「누구에게」)만 채운다. 저절로 고른 하모니는
+    //    입력칸의 값을 그대로 둔다. 목록이 늦게 와서 사람이 그사이 고른 모델을 덮지 않게 한다
     const choose = (id: string, from: ReadonlyArray<InstanceChoice>): void =>
     {
-        const chosen = from.find((instance) => instance.id === id) ?? from.find((instance) => instance.harmony === true) ?? from[0];
+        const picked = from.find((instance) => instance.id === id);
+        const chosen = picked ?? from.find((instance) => instance.harmony === true) ?? from[0];
 
         setInstanceId(chosen === undefined ? "" : chosen.id);
 
-        if (chosen !== undefined)
+        if (picked !== undefined)
         {
             setOptions((current) => ({ ...current, model: chosen.model, ...(chosen.effort === undefined ? {} : { effort: chosen.effort }), ...(chosen.mode === undefined ? {} : { mode: chosen.mode }) }));
         }
@@ -73,7 +76,7 @@ export function NewSession()
         <div className="flex h-full min-h-0 flex-col">
             <div className="flex h-12 shrink-0 items-center gap-2 px-3">
                 <SidebarTrigger className="-ml-1 text-muted-foreground" aria-label="메뉴 열고 닫기" />
-                <span className="font-medium">새 세션</span>
+                <span className="font-medium">새로 만들기</span>
             </div>
             <div className="flex flex-1 flex-col items-center justify-center px-4">
                 <div className="relative flex w-full max-w-2xl flex-col gap-3">
