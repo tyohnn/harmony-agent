@@ -1,6 +1,6 @@
 import { Option, Schema } from "effect";
 
-import { kernelEnv, signIn } from "@os-playground/kernel";
+import { crossSiteLogin, kernelEnv, signIn } from "@os-playground/kernel";
 
 import { withCookies } from "../../_lib/kernel";
 
@@ -12,12 +12,19 @@ import { withCookies } from "../../_lib/kernel";
  * | 200 | 들어갔다 |
  * | 400 | 이메일이나 비밀번호가 비었다 |
  * | 401 | 이메일이나 비밀번호가 맞지 않는다. 어느 쪽인지 밝히지 않는다 |
+ * | 403 | 다른 사이트에서 왔거나 본문이 JSON 이 아니다(로그인 CSRF) |
  * | 501 | Supabase 어댑터다. 로그인은 브라우저의 Supabase 클라이언트가 한다 |
  */
 const Body = Schema.Struct({ email: Schema.String, password: Schema.String });
 
 export async function POST(request: Request): Promise<Response>
 {
+    // ⚠ 다른 사이트의 폼이 공격자의 계정을 피해자의 창에 심지 못하게 한다(로그인 CSRF, `crossSiteLogin`)
+    if (crossSiteLogin(request) !== undefined)
+    {
+        return Response.json({ error: "이 창에서만 들어갈 수 있어요." }, { status: 403 });
+    }
+
     const body = Schema.decodeUnknownOption(Body)(await request.json().catch(() => null));
 
     if (Option.isNone(body) || body.value.email.trim() === "" || body.value.password === "")
