@@ -75,12 +75,12 @@ export type SpeakerRef = typeof SpeakerRef.Type;
  * DM 의 에이전트가 대화를 보는 사람보다 넓은 자리에 쓰려 해서 DM 을 연 사람에게 묻는 자리(12b 의 쓰기 쪽, 사람의 결정 2026-11-06).
  * 승인 물음(`permission.asked`)에 실려 승인 카드가 어디에 무엇을 쓰려는지 보인다.
  *
- * - `place`: 드라이브 공간 · 채널 · 조직 공개 기억 · 비공개 채널의 기억
+ * - `place`: 드라이브 공간 · 채널 · 조직 공개 기억 · 비공개 채널의 기억 · 조직의 독립 스킬(제안은 조직의 누구나 읽는다)
  * - `name`: 그 자리의 이름. 팀 · 프로젝트 이름이고 공용 공간은 「공용」이다. 조직 공개 기억에는 쓰지 않는다
  * - `file` · `message`: 쓰려는 파일의 경로, 남기려는 말의 앞부분
  */
 export const Widening = Schema.Struct({
-    place: Schema.Literals(["space", "channel", "org-memory", "channel-memory"]),
+    place: Schema.Literals(["space", "channel", "org-memory", "channel-memory", "org-skill"]),
     name: Schema.String,
     file: Schema.optionalKey(Schema.String),
     message: Schema.optionalKey(Schema.String),

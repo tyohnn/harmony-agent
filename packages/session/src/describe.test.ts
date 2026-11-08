@@ -57,6 +57,7 @@ describe("DM 에서 더 넓은 자리에 쓰는 물음(2026-11-06)", () =>
         expect(approvalTitle("mcp__os__drive_write", input, { place: "space", name: "마케팅", file: "drafts/brief.md" })).toBe("마케팅 공간에 써도 될까요?");
         expect(approvalTitle("mcp__os__thread_open", {}, { place: "channel", name: "마케팅", message: "가을 캠페인" })).toBe("마케팅 채널에 써도 될까요?");
         expect(approvalTitle("Write", {}, { place: "org-memory", name: "", file: "MEMORY.md" })).toBe("조직 공개 기억에 써도 될까요?");
+        expect(approvalTitle("mcp__os__skill_propose", {}, { place: "org-skill", name: "korean-commit" })).toBe("korean-commit 스킬에 새 판을 제안해도 될까요?");
         expect(approvalTitle("Write", {}, { place: "channel-memory", name: "기밀", file: "MEMORY.md" })).toBe("기밀 채널의 기억에 써도 될까요?");
     });
 

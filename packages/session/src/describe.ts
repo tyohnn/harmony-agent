@@ -51,6 +51,8 @@ const wideningTitle = (widening: Widening): string =>
             return "조직 공개 기억에 써도 될까요?";
         case "channel-memory":
             return `${widening.name} 채널의 기억에 써도 될까요?`;
+        case "org-skill":
+            return `${widening.name} 스킬에 새 판을 제안해도 될까요?`;
     }
 };
 
