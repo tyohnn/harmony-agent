@@ -7,6 +7,7 @@ import { filesOf } from "./app-files";
 import { listApps } from "./apps";
 import { seatLoad } from "./attach-seat";
 import { briefingFor } from "./channel-briefing";
+import { mentionContext } from "./mention-context";
 import type { KernelConfig } from "./config";
 import { defaultEnvironmentOf, environmentOfDeployment, seatSecrets } from "./environments";
 import { definitionOptions } from "./instances";
@@ -136,7 +137,9 @@ export const realTurn = async (session: LiveSession, config: KernelConfig, conte
     // ⚠ 배포가 있는 세션은 그 자리에 붙은 앱과 독립 스킬만 싣는다(`attach-seat.ts`). 배포 없는 세션은 설치한 앱을 모두 싣는다
     const loadedSeat = await seatLoad(session.id, instance?.record.id, await listApps(config), config);
     const apps = loadedSeat.apps;
-    const turnApps = await appTurn(apps, session.id, context, await withSessionCredentials(session.id, config));
+    // ⚠ 사람이 `@` 로 고른 것은 DM 에서만 그 사람의 자격으로 읽어 모델 입력 앞에 붙이고, 고른 앱은 그 차례에 곧바로 싣는다(2026-11-08)
+    const mentions = await mentionContext(input.carry === true ? [] : message.mentions ?? [], session.id, config);
+    const turnApps = await appTurn(apps, session.id, context, await withSessionCredentials(session.id, config), { dm: mentions.dm, eager: mentions.apps });
     const appSkills = await skillPlugins(apps, config);
     const plugins = [...appSkills.plugins, ...loadedSeat.skills.plugins];
     const names = [...appSkills.names, ...loadedSeat.skills.names];
@@ -180,7 +183,7 @@ export const realTurn = async (session: LiveSession, config: KernelConfig, conte
             ...(system === undefined ? {} : { system }),
             ...(proxy === undefined ? {} : { proxy }),
             ...(plugins.length === 0 ? {} : { plugins }),
-            ...(briefing === undefined ? {} : { briefing: briefing.text }),
+            ...(briefing === undefined && mentions.text === undefined ? {} : { briefing: [briefing?.text, mentions.text].filter((part): part is string => part !== undefined).join("\n\n") }),
             ...(gate === undefined ? {} : { widening: gate }),
             ...(drive === undefined ? {} : { drive }),
             ...(input.slice === undefined ? {} : { slice: input.slice }),

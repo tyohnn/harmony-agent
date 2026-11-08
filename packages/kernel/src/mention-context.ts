@@ -1,0 +1,114 @@
+import { channelOfKey, seesChannel, type Actor, type ChannelMessage } from "@os-playground/agents";
+import type { Mention } from "@os-playground/session";
+
+import { rosterOf, type FullRoster } from "./access";
+import { purposeOf } from "./channel-purpose";
+import type { KernelConfig } from "./config";
+import { readDriveFile } from "./drive";
+import { scopeOf } from "./system-tools/drive";
+
+/**
+ * 멘션의 문맥(2026-11-08, `docs/decisions/2026-11-08-배포-없이-연-세션을-걷고-기본-에이전트-하모니와의-DM-으로-두며-DM-은-채널-모양이다.md`).
+ * 사람이 입력칸에서 `@` 로 고른 파일 · 채널 · 앱을 그 차례에 싣는다.
+ *
+ * ⚠ **DM 과 DM 스레드에서만 싣는다.** 청중이 그 사람 하나라서 그 사람의 자격으로 읽어도 그 사람이 볼 수 없는 것을 꺼내지 않는다(12b). 채널의
+ *    세션은 청중이 넓어 사람의 자격으로 읽으면 다른 구성원에게 새므로 싣지 않는다.
+ * ⚠ **멘션은 사람의 말(`user.said`)에 실려 녹취와 재생에서 같은 말로 남고, 읽은 글은 모델 입력 앞에만 붙는다.** 사건에는 고른 것의 자리만 있다.
+ * ⚠ 파일은 글 파일만 싣고 한 파일에 `FILE_LIMIT` 자까지다. 읽지 못하면(없거나 그 사람이 볼 수 없거나 글이 아니면) 싣지 않고 그 사실만 적는다.
+ *    채널은 그 사람이 볼 수 있을 때만 목적과 최근 본문 `CHANNEL_LINES` 줄을 싣는다.
+ * ⚠ 앱은 글을 싣지 않고, 도구 검색 뒤로 미루던 앱을 그 차례에 곧바로 싣게 한다(`app-turn.ts` 의 `alwaysLoadOf`).
+ */
+export const FILE_LIMIT = 20_000;
+
+export const CHANNEL_LINES = 20;
+
+export interface MentionContext
+{
+    /** DM 이나 DM 스레드인가. 앱을 도구 검색 뒤로 미룰지도 이것이 정한다 */
+    readonly dm: boolean;
+    /** 모델 입력 앞에 붙일 글. 실을 것이 없으면 없다 */
+    readonly text?: string;
+    /** 그 차례에 곧바로 실을 앱 */
+    readonly apps: ReadonlySet<string>;
+}
+
+const nameOf = (author: Actor, people: ReadonlyMap<string, string>, instances: ReadonlyMap<string, string>): string =>
+    author.type === "user" ? (people.get(author.userId) ?? "사람") : (instances.get(author.instanceId) ?? "에이전트");
+
+const fileBlock = async (mention: Extract<Mention, { kind: "file" }>, userId: string, config: KernelConfig): Promise<string> =>
+{
+    const read = await readDriveFile(scopeOf(mention.space), mention.path, { type: "user_actor", userId }, config);
+
+    if (read === undefined)
+    {
+        return `- 파일 「${mention.label}」: 읽을 수 없어 싣지 않았다.`;
+    }
+
+    if (read.content === null)
+    {
+        return `- 파일 「${mention.label}」: 글 파일이 아니라 싣지 않았다. drive_read 로 형식과 크기를 볼 수 있다.`;
+    }
+
+    const clipped = read.content.length > FILE_LIMIT ? `${read.content.slice(0, FILE_LIMIT)}\n…(뒷부분 줄임)` : read.content;
+
+    return [`### 파일 「${mention.label}」(${mention.space} · ${mention.path})`, "```", clipped, "```"].join("\n");
+};
+
+const channelBlock = async (mention: Extract<Mention, { kind: "channel" }>, userId: string, roster: FullRoster, config: KernelConfig): Promise<string> =>
+{
+    const scope = channelOfKey(mention.channel);
+
+    if (scope === undefined || !seesChannel(roster, { type: "user", userId }, scope))
+    {
+        return `- 채널 「${mention.label}」: 볼 수 없어 싣지 않았다.`;
+    }
+
+    const [purpose, messages, instances, members] = await Promise.all([
+        purposeOf(scope, config),
+        config.store.listChannelMessages(config.tenantId, scope),
+        config.store.listInstances(config.tenantId),
+        config.store.listMembers(config.tenantId),
+    ]);
+    const names = new Map(instances.map((instance) => [instance.id, instance.name]));
+    const people = new Map(members.map((member) => [member.userId, member.name ?? "사람"]));
+    const recent = [...messages].sort((left: ChannelMessage, right: ChannelMessage) => left.at.localeCompare(right.at)).slice(-CHANNEL_LINES);
+
+    return [
+        `### 채널 「${mention.label}」`,
+        ...(purpose === undefined || purpose === "" ? [] : [`목적: ${purpose}`]),
+        ...(recent.length === 0 ? ["(본문이 비어 있다)"] : recent.map((message) => `- ${message.at} ${nameOf(message.author, people, names)}: ${message.text.replace(/\s+/g, " ").trim()}`)),
+    ].join("\n");
+};
+
+/** 그 차례에 실을 멘션의 문맥. DM 이 아니거나 멘션이 없으면 글이 없다 */
+export const mentionContext = async (mentions: ReadonlyArray<Mention>, sessionId: string, config: KernelConfig): Promise<MentionContext> =>
+{
+    const record = await config.store.getSession(config.tenantId, sessionId);
+    const dm = record !== undefined && (record.header.dm === true || record.header.dmThread !== undefined) && record.openedBy !== undefined;
+    const userId = record?.openedBy;
+
+    if (!dm || userId === undefined || mentions.length === 0)
+    {
+        return { dm, apps: new Set() };
+    }
+
+    const roster = await rosterOf(config);
+    const blocks = await Promise.all(mentions.map((mention) =>
+    {
+        switch (mention.kind)
+        {
+            case "file":
+                return fileBlock(mention, userId, config);
+            case "channel":
+                return channelBlock(mention, userId, roster, config);
+            case "app":
+                return Promise.resolve(`- 앱 「${mention.label}」: 이 차례에 도구를 곧바로 실었다.`);
+        }
+    }));
+
+    return {
+        dm,
+        text: ["## 사람이 고른 것", "사람이 이 말과 함께 고른 파일 · 채널 · 앱이다. 필요한 만큼만 읽고 쓴다.", ...blocks].join("\n\n"),
+        apps: new Set(mentions.flatMap((mention) => (mention.kind === "app" ? [mention.appId] : []))),
+    };
+};
