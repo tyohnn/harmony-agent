@@ -1,14 +1,12 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
 
 import { Button } from "@os-playground/ui/components/button";
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@os-playground/ui/components/collapsible";
-import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarMenuSub, SidebarMenuSubButton, SidebarMenuSubItem } from "@os-playground/ui/components/sidebar";
-import { ChevronDown, Hash, Lock, Pencil, Plus, Search } from "@os-playground/ui/icons";
+import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@os-playground/ui/components/sidebar";
+import { Hash, Lock, Pencil, Plus, Search } from "@os-playground/ui/icons";
 
-import { type ChannelRef, type SidebarSections } from "@/lib/nav";
+import { type ChannelRef, type DirectRow, type SidebarSections } from "@/lib/nav";
 import { paths } from "@/lib/paths";
 
 import { NavPendingRows, NavSection } from "./NavSection";
@@ -16,14 +14,14 @@ import { NavPendingRows, NavSection } from "./NavSection";
 /**
  * 맨 위 겹. 조직의 사이드바다(`docs/decisions/2026-11-05-사이드바는-조직-먼저-루트-메뉴와-팀-채널-DM-으로-짠다.md`).
  *
- * 위에서부터 동작(새로 만들기 · 대화 찾기…), 그리고 세션 목록이 있던 자리에 「팀」(팀마다 채널 하나) · 「채널」(프로젝트, 참여한 팀을 배지로) · 「다이렉트 메시지」(배포마다 한 줄, 맨 아래 접힌
- * 「최근 세션」)가 선다.
+ * 위에서부터 동작(새로 만들기 · 대화 찾기…), 그리고 세션 목록이 있던 자리에 「팀」(팀마다 채널 하나) · 「채널」(프로젝트, 참여한 팀을 배지로) · 「다이렉트 메시지」(맨 위 하모니,
+ * 그 아래 배포마다 한 줄)가 선다.
  *
  * ⚠ 루트 메뉴(누르면 2차 겹으로 들어간다)는 이 겹이 아니라 셸의 아이콘 줄에 선다(`IconNav`, Slack 의 홈 · DM · 내 활동 줄).
  * ⚠ 채널은 공개면 #, 비공개면 🔒 다(12b). 비공개 팀은 이름 뒤에 🔒 를 단다. 목록에는 들어온 사람이 볼 수 있는 팀과 채널만 선다.
- * ⚠ 배포와의 DM 은 그 배포와 채널 밖에서 나눈 마지막 세션으로 가고, 세션이 없으면 그 배포로 새 세션을 연다. 「나」는 배포 없는 새 세션이다.
- * ⚠ 「최근 세션」은 접혀 선다. 지금 보는 세션이 그 안에 있으면 펴서 선다.
- * ⚠ 목록이 오기 전(`sections` 가 없을 때)에는 묶음의 이름과 「나」는 그대로 서고, 묶음마다 막대 줄이 선다(`NavPendingRows`).
+ * ⚠ **DM 한 줄은 그 배포와 나의 대화 하나다**(2026-11-08). DM 세션이 있으면 그 세션으로, 없으면 그 배포에게 첫 말을 보낼 화면으로 간다.
+ *    맨 위는 「나」 자리였던 하모니와의 DM 이다. 「최근 세션」 묶음은 걷었다.
+ * ⚠ 목록이 오기 전(`sections` 가 없을 때)에는 묶음의 이름만 서고, 묶음마다 막대 줄이 선다(`NavPendingRows`).
  */
 const BADGES = 2;
 
@@ -38,6 +36,20 @@ function Waiting()
     return <span aria-label="승인을 기다려요" className="ml-auto size-2 shrink-0 rounded-full bg-primary" />;
 }
 
+/** DM 한 줄. 그 배포와 나의 DM 세션으로 가고, 없으면 그 배포에게 첫 말을 보낼 화면으로 간다 */
+function DirectItem({ direct, active }: { readonly direct: DirectRow; readonly active: boolean })
+{
+    return (
+        <SidebarMenuItem>
+            <SidebarMenuButton render={<Link href={direct.dmSessionId === undefined ? paths.sessionsAs(direct.id) : paths.session(direct.dmSessionId)} />} isActive={active}>
+                <Initial name={direct.name} />
+                <span className="truncate">{direct.name}</span>
+                {direct.waiting ? <Waiting /> : null}
+            </SidebarMenuButton>
+        </SidebarMenuItem>
+    );
+}
+
 export function HomeLayer({ pathname, current, activeSession, sections, onSearch, onCreateTeam }: {
     readonly pathname: string;
     readonly current: ChannelRef | undefined;
@@ -48,9 +60,7 @@ export function HomeLayer({ pathname, current, activeSession, sections, onSearch
     readonly onCreateTeam?: () => void;
 })
 {
-    const activeDirect = sections?.directs.find((direct) => direct.lastSessionId !== undefined && direct.lastSessionId === activeSession)?.id;
-    const recentActive = sections?.recent.some((session) => session.id === activeSession) ?? false;
-    const [recentOpen, setRecentOpen] = useState(false);
+    const isActive = (direct: DirectRow): boolean => direct.dmSessionId !== undefined && direct.dmSessionId === activeSession;
 
     return (
         <div data-slot="home-layer" className="flex flex-col">
@@ -120,50 +130,12 @@ export function HomeLayer({ pathname, current, activeSession, sections, onSearch
             </NavSection>
 
             <NavSection label="다이렉트 메시지">
-                <SidebarMenuItem>
-                    <SidebarMenuButton render={<Link href={paths.sessions()} />}>
-                        <Initial name="나" />
-                        <span className="truncate">나</span>
-                    </SidebarMenuButton>
-                </SidebarMenuItem>
                 {sections === undefined
                     ? <NavPendingRows />
                     : (
                         <>
-                        {sections.directs.map((direct) => (
-                            <SidebarMenuItem key={direct.id}>
-                                <SidebarMenuButton
-                                    render={<Link href={direct.lastSessionId === undefined ? paths.sessionsAs(direct.id) : paths.session(direct.lastSessionId)} />}
-                                    isActive={direct.id === activeDirect}
-                                >
-                                    <Initial name={direct.name} />
-                                    <span className="truncate">{direct.name}</span>
-                                    {direct.waiting ? <Waiting /> : null}
-                                </SidebarMenuButton>
-                            </SidebarMenuItem>
-                        ))}
-                        {sections.recent.length === 0
-                            ? null
-                            : (
-                                <Collapsible open={recentOpen || recentActive} onOpenChange={setRecentOpen} render={<SidebarMenuItem />}>
-                                    <CollapsibleTrigger render={<SidebarMenuButton className="text-muted-foreground" />}>
-                                        <ChevronDown aria-hidden className={recentOpen || recentActive ? "" : "-rotate-90"} />
-                                        <span>최근 세션</span>
-                                        <span className="ml-auto text-[length:var(--ui-text-xs)]">{sections.recent.length}</span>
-                                    </CollapsibleTrigger>
-                                    <CollapsibleContent>
-                                        <SidebarMenuSub aria-label="최근 세션">
-                                            {sections.recent.map((session) => (
-                                                <SidebarMenuSubItem key={session.id}>
-                                                    <SidebarMenuSubButton render={<Link href={paths.session(session.id)} />} isActive={session.id === activeSession}>
-                                                        <span className="truncate">{session.title}</span>
-                                                    </SidebarMenuSubButton>
-                                                </SidebarMenuSubItem>
-                                            ))}
-                                        </SidebarMenuSub>
-                                    </CollapsibleContent>
-                                </Collapsible>
-                            )}
+                        {sections.me === undefined ? null : <DirectItem direct={sections.me} active={isActive(sections.me)} />}
+                        {sections.directs.map((direct) => <DirectItem key={direct.id} direct={direct} active={isActive(direct)} />)}
                         </>
                     )}
             </NavSection>

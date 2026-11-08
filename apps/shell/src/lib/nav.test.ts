@@ -58,14 +58,15 @@ describe("맨 위 겹의 묶음", () =>
         { id: "p-1", name: "가을 캠페인", pinned: false, teamIds: ["t-2", "t-gone"], visibility: "public" as const },
         { id: "p-3", name: "옛 프로젝트", pinned: true, teamIds: [] },
     ];
-    const deployments = [{ id: "d-2", name: "리서처" }, { id: "d-1", name: "카피라이터" }];
+    const deployments = [{ id: "d-2", name: "리서처" }, { id: "d-1", name: "카피라이터" }, { id: "d-h", name: "하모니", harmony: true }];
     const sessions = [
+        { id: "s-8", title: "하모니와의 대화", instanceId: "d-h", dm: true, status: "finished" },
         { id: "s-7", title: "콘텐츠 · 11월 5일", instanceId: "d-2", channel: { key: "team:t-2", day: "2026-11-05" }, status: "waiting" },
         { id: "s-6", title: "팀 채널의 스레드", threadId: "m-1", instanceId: "d-2", status: "waiting" },
         { id: "s-5", title: "스레드", projectId: "p-1", instanceId: "d-1", status: "waiting" },
-        { id: "s-4", title: "새 글", instanceId: "d-1", status: "finished" },
+        { id: "s-4", title: "새 글", instanceId: "d-1", dm: true, status: "waiting" },
         { id: "s-3", title: "혼자 연 세션", status: "finished" },
-        { id: "s-2", title: "지난 글", instanceId: "d-1", status: "waiting" },
+        { id: "s-2", title: "DM 전에 연 세션", instanceId: "d-1", status: "finished" },
         { id: "s-1", title: "더 지난 세션" },
     ];
     const sections = sidebarSections({ teams, projects, deployments, sessions });
@@ -87,20 +88,26 @@ describe("맨 위 겹의 묶음", () =>
         expect(sections.channels.map((channel) => channel.closed)).toEqual([false, false, true]);
     });
 
-    it("배포마다 DM 한 줄이고, 프로젝트 밖에서 그 배포와 나눈 마지막 세션으로 간다", () =>
+    it("배포마다 DM 한 줄이고 그 배포와 나의 DM 세션으로 간다. DM 이 없으면 비어 있고 DM 전에 연 세션으로는 가지 않는다", () =>
     {
-        expect(sections.directs.map((direct) => [direct.name, direct.lastSessionId])).toEqual([["리서처", undefined], ["카피라이터", "s-4"]]);
+        expect(sections.directs.map((direct) => [direct.name, direct.dmSessionId])).toEqual([["리서처", undefined], ["카피라이터", "s-4"]]);
     });
 
-    it("DM 의 기다림 표시는 그 배포가 채널 밖에서 연 세션만 본다", () =>
+    it("DM 의 기다림 표시는 그 배포와 나의 DM 세션만 본다. 채널의 스레드와 코디네이터의 채널 세션은 세지 않는다", () =>
     {
         expect(sections.directs.map((direct) => direct.waiting)).toEqual([false, true]);
     });
 
-    it("배포 없이 연 세션은 최근 세션에 모이고, 채널의 스레드와 코디네이터의 채널 세션은 DM 에도 최근 세션에도 서지 않는다", () =>
+    it("「나」 자리는 하모니와의 DM 이다. 하모니는 DM 줄에 다시 서지 않는다", () =>
     {
-        expect(sections.recent.map((session) => session.id)).toEqual(["s-3", "s-1"]);
-        expect(sections.directs.find((direct) => direct.id === "d-2")).toEqual({ id: "d-2", name: "리서처", waiting: false });
+        expect(sections.me).toEqual({ id: "d-h", name: "하모니", dmSessionId: "s-8", waiting: false });
+        expect(sections.directs.map((direct) => direct.id)).not.toContain("d-h");
+    });
+
+    it("「최근 세션」 묶음은 없다. 배포 없이 연 세션은 사이드바에 서지 않는다(2026-11-08)", () =>
+    {
+        expect(Object.keys(sections)).not.toContain("recent");
+        expect([...sections.directs, ...(sections.me === undefined ? [] : [sections.me])].map((direct) => direct.dmSessionId)).not.toContain("s-3");
     });
 
     it("조직 레일의 배지는 승인을 기다리는 세션의 수다", () =>

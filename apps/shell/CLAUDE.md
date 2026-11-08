@@ -41,7 +41,7 @@
 | `GET /api/org/members` · `PATCH` · `DELETE /api/org/members/[userId]` | 구성원과 기다리는 초대(소유자에게만), 역할 바꾸기 · 빼기. 소유자가 아니면 403, 마지막 소유자는 409 |
 | `POST /api/org/invitations` · `DELETE …/[id]` | 초대 만들기(링크는 이 답에만 실린다, 같은 이메일에 기다리는 초대가 있으면 409) · 취소 |
 | `GET /api/invitations/[token]` · `POST …/accept` · `POST …/account` | 링크의 미리 보기(로그인 없이, 틀린 토큰 404) · 받기(세션만 본다, 다른 이메일 403 · 취소 · 만료 · 이미 씀 410) · 링크에서 계정을 만들고 참여하기(로컬 어댑터만, 계정이 있으면 409 · Supabase 면 501) |
-| `GET` · `POST /api/sessions` | 세션 목록(`?project=` · `?archived=1`)과 첫 말로 세션 열기. `instanceId` 를 주면 그 인스턴스로 연다 |
+| `GET` · `POST /api/sessions` | 세션 목록(`?project=` · `?archived=1`, 부른 사람의 DM 세션에 `dm: true`)과 첫 말로 세션 열기. `instanceId` 를 주면 그 배포와의 DM 에 잇거나 연다(`sendToDm`, 프로젝트를 주면 그 프로젝트의 스레드) |
 | `GET` · `PATCH` · `DELETE /api/sessions/[id]` | 세션의 요약, 이름 · 보관 · 고정 바꾸기, 지우기 |
 | `POST /api/sessions/[id]/messages` | 이어 말한다. 도는 차례가 있으면 대기열에 서고 `202 · queued` 다 |
 | `POST /api/sessions/[id]/interrupt` | 도는 차례를 멈춘다 |
@@ -69,7 +69,7 @@
 | `GET` · `POST /api/deployments/[id]/computer` | 배포의 컴퓨터: 지금 환경 · 뜬 설정 · 맞는지(`drift`)와 바뀐 자리, 옮겨 갔으면 뜬 환경의 이름(`bootedFrom`). `{ action: "restart" }` 는 지금 환경의 설정으로 다시 띄운다(보관한 배포는 409) |
 | `GET` · `POST /api/environments` · `GET` · `PATCH` · `DELETE /api/environments/[id]` · `POST …/archive` | 환경의 목록(기본 환경이 없으면 이때 선다)과 만들기, 하나(가리키는 배포와 함께) · 고치기 · 지우기, 보관. 검사에 걸리면 400 과 `issues`, 보관한 환경 고치기 · 쓰는 환경과 기본 환경 지우기 · 기본 환경 보관은 409 |
 | `GET /api/deployments/[id]/app-events` · `PUT` · `DELETE …/app-events/[appId]` | 설치한 앱마다 보내는 이벤트와 이 배포의 구독(비밀은 싣지 않는다), 고른 이벤트로 구독하기 · 바꾸기, 끊기 |
-| `/api/instances` · `/api/instances/[id]/memory` | 배포 목록(새 세션의 「누구에게」), 배포의 메모리와 판(그 배포의 에이전트 공간과 부른 사람과의 DM 공간 `memory/`, 2026-11-06) |
+| `/api/instances` · `/api/instances/[id]/memory` | 배포 목록(새 세션의 「누구에게」, 하모니는 `harmony: true`), 배포의 메모리와 판(그 배포의 에이전트 공간과 부른 사람과의 DM 공간 `memory/`, 2026-11-06) |
 | `GET` · `POST /api/apps` · `GET` · `PATCH` · `DELETE /api/apps/[id]` | 설치한 앱의 목록(지금 가진 권한 `granted` · 로고 `logo` 와 함께)과 설치(매니페스트, 동의를 지나면 `{ manifest, granted }`), 앱 하나 · 커넥터로 세운 연결의 이름 고치기(`{ label }`, 앱 번호는 그대로, 커넥터의 앱이 아니면 404) · 지우기(그 앱의 이벤트 구독을 먼저 끊고 동의도 지운다) |
 | `GET` · `PUT /api/apps/[id]/grants` · `GET /api/apps/[id]/calls` | 동의 화면의 줄과 동의 고치기(거둔 권한은 그 자리에서 막힌다), 앱이 한 일(최근 100줄, 내용 없이 자리만) |
 | `/api/apps/[id]/sessions/[sessionId]/memory` · `drive` · `notify` · `schedule` | 앱 API(9단계). 읽기 API 와 같은 열쇠로 부르고, 동의하지 않은 권한은 403 과 해요체 글 · `permission` 이다. 판정은 커널의 `app-api.ts` |
@@ -103,7 +103,7 @@
 
 | 자리 | 무엇 |
 |---|---|
-| `(app)/_components` | 셸. 관문(`Gate`, `<Suspense>` 안에서 세션 · 소속을 보고 `/login` · `/welcome` 으로 보낸다), 조직 레일(`OrgRail`: 속한 조직들, 누르면 조직을 바꾸고 문서를 다시 읽는다, 끝의 「+」는 조직 만들기 `CreateOrgDialog`)과 겹으로 바뀌는 사이드바(`SideNav`: 맨 위 겹 `HomeLayer` · 들어간 겹 `DrillLayer`), 계정 메뉴(조직 바꾸기 · 로그아웃). 채널의 스레드와 코디네이터의 채널 세션은 DM · 「최근 세션」에 서지 않는다(`sidebarSections`) |
+| `(app)/_components` | 셸. 관문(`Gate`, `<Suspense>` 안에서 세션 · 소속을 보고 `/login` · `/welcome` 으로 보낸다), 조직 레일(`OrgRail`: 속한 조직들, 누르면 조직을 바꾸고 문서를 다시 읽는다, 끝의 「+」는 조직 만들기 `CreateOrgDialog`)과 겹으로 바뀌는 사이드바(`SideNav`: 맨 위 겹 `HomeLayer` · 들어간 겹 `DrillLayer`), 계정 메뉴(조직 바꾸기 · 로그아웃). 「다이렉트 메시지」는 맨 위 하모니와 배포마다 한 줄이고, 줄은 그 배포와 나의 DM 세션(대화 하나)으로 간다. 「최근 세션」 묶음은 걷었다(`sidebarSections`, 2026-11-08) |
 | `(app)/teams/templates/_components` | 템플릿 목록 · 상세(탭마다 한 파일, 탭이 함께 쓰는 줄 상자 · 파일 편집기 · 일정 줄은 `TemplateParts`) · 넣기 마법사와 계획 보기(`PlanReview`) |
 | `src/components/config` | Console 모양 상세의 조각: 화면 틀(이동 경로 · 제목 · 번호 · 마지막 업데이트 · 만든 사람 · 단추, `DetailFrame`) · 「버전」과 「렌더링됨 · 원본」 줄(`VersionBar`) · 왼쪽 제목과 오른쪽 칸의 단락(`ConfigSection` · `ConfigField`). 에이전트 상세와 템플릿 상세가 함께 쓴다 |
 | `src/components/channel` | 채널 화면(`ChannelScreen`)과 그 조각: 머리와 탭 · 메시지 줄과 스레드 줄 · 서식 줄이 있는 입력칸 · 스레드 칸(팀원은 그 세션의 대화를 `Transcript` 로, 팀 코디네이터 · 코디네이터는 채널 세션이 그 스레드에서 받은 말과 답을 메시지 줄로 그리고 「완료하기」와 끝난 한 줄 「완료 · …」를 둔다) · 「메모리」 탭(그 채널 공간의 `memory/`: MEMORY.md 와 이름 · 설명으로 서는 메모리 파일, `MemoryTab`, 2026-11-06) · 채널의 목적(만들 때의 `PurposeInput`, 팀 설정 · 「프로젝트 설정」 창의 `PurposeField`) · 머리의 「팀 코디네이터」 · 「코디네이터」(`ChannelSessionLink`, 채널 세션 하나로 간다, 읽어 주는 이름은 「… 세션 열기」). 메모리(`memory/`)와 지난 요약의 층(`.channel/`)은 본문의 파일 카드로 세우지 않는다. 공개 범위 고르기(`VisibilityChoice`)와 구성원이 아닌 사람의 입력칸 자리(`JoinBar`, 12b, 그 자리에는 「완료하기」도 서지 않는다) |

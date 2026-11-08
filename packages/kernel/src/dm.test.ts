@@ -113,6 +113,16 @@ describe("DM 은 대화 하나다", () =>
         expect((await listSessions(seoyeon)).map((session) => session.id)).not.toContain(mine?.id);
     });
 
+    it("목록의 DM 표시는 그 DM 을 연 사람에게만 선다. 남의 DM 을 보는 소유자도 그 세션을 제 DM 으로 잡지 않는다", async () =>
+    {
+        const mine = await dmSessionOf(deploymentId, jisu);
+        const theirs = await dmSessionOf(deploymentId, seoyeon);
+        const listed = await listSessions(jisu);
+
+        expect(listed.find((session) => session.id === mine?.id)?.dm).toBe(true);
+        expect(listed.find((session) => session.id === theirs?.id)?.dm).toBeUndefined();
+    });
+
     it("같은 배포라도 두 사람의 DM 자리는 따로다. 디스크와 메모리를 나누지 않는다", async () =>
     {
         const mine = await dmSessionOf(deploymentId, jisu);

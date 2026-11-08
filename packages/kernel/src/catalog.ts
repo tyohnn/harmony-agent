@@ -7,7 +7,7 @@ import { decodeRecording, fold, type SessionEvent, type SessionStatus } from "@o
 import { seatOf, seesSeat, visibleRecords } from "./access";
 import { filesOf } from "./app-files";
 import { ATTACHMENTS_DIR } from "./attachments";
-import { type KernelConfig } from "./config";
+import { personOf, type KernelConfig } from "./config";
 import { fileTree, insideWorkspace, readWorkspaceFile, type FileNode, type FileRead } from "./files";
 import { recordingsDir } from "./recordings";
 import { wakeClock } from "./wake-clock";
@@ -42,6 +42,11 @@ export interface SessionSummary
     readonly threadId?: string;
     /** 코디네이터의 채널 세션이면 그 채널(10c-5, 하루치 채널 세션이면 날짜도). 「최근 세션」과 DM 은 이 세션을 뺀다 */
     readonly channel?: { readonly key: string; readonly day?: string };
+    /**
+     * 부른 사람과 그 배포의 DM 세션이면 `true`(2026-11-08, `dm.ts`). 사이드바의 DM 줄이 이 세션으로 간다. 소유자는 남의 DM 도 보므로, 그 DM 을 연
+     * 사람이 부를 때만 단다
+     */
+    readonly dm?: true;
     /** 인스턴스로 연 세션이 고정한 정의의 버전 */
     readonly agentVersion?: number;
     /** 세션이 돈 환경과 배포의 세션이면 연 때 컴퓨터가 뜬 설정(13단계). 세션 하나의 요약(`sessionSummary`)에만 싣는다 */
@@ -74,6 +79,7 @@ const summarize = async (config: KernelConfig, record: SessionRecord): Promise<S
         ...(record.instanceId === undefined ? {} : { instanceId: record.instanceId }),
         ...(record.threadId === undefined ? {} : { threadId: record.threadId }),
         ...(record.header.channel === undefined ? {} : { channel: record.header.channel }),
+        ...(record.header.dm === true && record.openedBy !== undefined && record.openedBy === personOf(config)?.userId ? { dm: true } : {}),
         ...(record.agentVersion === undefined ? {} : { agentVersion: record.agentVersion }),
         pinned: record.pinned,
         archived: record.archived,
