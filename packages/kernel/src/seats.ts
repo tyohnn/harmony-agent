@@ -24,6 +24,9 @@ import { seedFolder } from "./workspace";
  * ⚠ **로컬 어댑터는 자리 사이를 막지 않는다.** 그래서 여러 사람이 쓰는 배포에서는 드라이브를 맞추지 않는다(`seatDriveMirrors`). 모든 자리가 같은 호스트 사용자의 폴더라 셸로 다른 자리의 `drive/` 를 읽을 수 있다. 파일 장부 · 로컬
  *    바이트 저장소도 같은 호스트에 있어 새로 열리는 것은 아니다. 자리 사이를 막는 것은 샌드박스 어댑터(C-6)의 몫이다.
  */
+export const seatsDir = (env: NodeJS.ProcessEnv = process.env): string =>
+    (env.KERNEL_SEATS ?? "") === "" ? join(dirname(homesDir(env)), "seats") : (env.KERNEL_SEATS ?? "");
+
 /**
  * 자리의 디스크에 드라이브를 맞추는가(Vercel 보안 리뷰 #28, 2026-11-08). 맞추면 그 대화의 청중만 볼 DM · 비공개 공간의 파일이 통째로 호스트의
  * 디스크에 내려온다. 로컬 어댑터(자식 프로세스 · 같은 프로세스)는 자리 사이를 막지 않아, 같은 호스트에서 도는 다른 사람의 차례가 셸로 그 파일을 읽는다.
@@ -49,9 +52,6 @@ export const seatDriveMirrors = (env: NodeJS.ProcessEnv = process.env): boolean 
             return env.VERCEL === undefined && env.NODE_ENV !== "production";
     }
 };
-
-export const seatsDir = (env: NodeJS.ProcessEnv = process.env): string =>
-    (env.KERNEL_SEATS ?? "") === "" ? join(dirname(homesDir(env)), "seats") : (env.KERNEL_SEATS ?? "");
 
 export interface SeatPlaces
 {

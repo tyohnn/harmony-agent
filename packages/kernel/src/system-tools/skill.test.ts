@@ -1,8 +1,8 @@
+import { randomUUID } from "node:crypto";
+
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { blankConfig } from "@os-playground/agents";
-
-import { randomUUID } from "node:crypto";
 
 import { LOCAL_USER, type KernelConfig } from "../config";
 import { createAgent, hire } from "../instances";

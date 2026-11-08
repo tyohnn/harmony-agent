@@ -42,6 +42,7 @@ const filesIn = (dir: string, prefix = ""): Map<string, Uint8Array> | undefined 
                 found.set(key, bytes);
             }
         }
+        // ⚠ Dirent 는 링크를 파일로 보지 않는다. 보안 판정이라 lstat 으로 한 번 더 잰다
         else if (entry.isFile() && lstatSync(full).isFile())
         {
             found.set(path, readFileSync(full));
@@ -110,9 +111,13 @@ export const ensurePlugin = (dir: string, files: ReadonlyArray<PluginFile>): boo
         {
             renameSync(dir, stale);
         }
-        catch
+        catch (error)
         {
-            // 폴더가 없었다
+            // 폴더가 없었으면 치울 것이 없다. 그 밖의 실패는 남기고, 끝의 견주기가 결과를 다시 잰다
+            if (!(error instanceof Error && "code" in error && error.code === "ENOENT"))
+            {
+                console.warn(`[kernel] 옛 플러그인 폴더를 치우지 못했어요(${dir}): ${error instanceof Error ? error.message : String(error)}`);
+            }
         }
 
         try
