@@ -126,8 +126,17 @@ export function BrowserPanel({ sessionId }: { readonly sessionId: string })
             return;
         }
 
-        setNavigating(true);
         setNotice(null);
+
+        // ⚠ 아직 이어지지 않았으면(열리는 중 · 끊김 · 실패) 주소를 다시 잇기에 실어 창구를 한 번만 부른다
+        if (stream.phase.kind !== "live")
+        {
+            stream.reconnect(addressOf(typed));
+
+            return;
+        }
+
+        setNavigating(true);
 
         const sent = await openBrowser(sessionId, addressOf(typed));
 
@@ -137,9 +146,8 @@ export function BrowserPanel({ sessionId }: { readonly sessionId: string })
         {
             setNotice(sent.error);
         }
-        else if (sent.value.kind === "unavailable" || stream.phase.kind !== "live")
+        else if (sent.value.kind === "unavailable")
         {
-            // ⚠ 이어져 있으면 새로 받은 열쇠는 쓰지 않는다. 끊겼거나 처음 열기가 실패했으면 다시 잇는다
             stream.reconnect();
         }
     };
@@ -173,7 +181,7 @@ export function BrowserPanel({ sessionId }: { readonly sessionId: string })
                 {NOTICE}
             </p>
             {notice === null ? null : <div className="shrink-0 border-b border-border px-3 py-2"><ErrorText size="sm">{notice}</ErrorText></div>}
-            <WebPreviewBody loading={<Overlay phase={stream.phase} frames={stream.frames} onReconnect={stream.reconnect} />}>
+            <WebPreviewBody loading={<Overlay phase={stream.phase} frames={stream.frames} onReconnect={() => stream.reconnect()} />}>
                 <canvas
                     ref={stream.canvas}
                     aria-label="에이전트의 브라우저 화면"
