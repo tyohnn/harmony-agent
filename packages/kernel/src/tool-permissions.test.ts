@@ -157,7 +157,7 @@ describe("도구 권한: 세션에 싣기", () =>
     });
 });
 
-describe("도구 권한: 막기는 실패 시 열리지 않는다", () =>
+describe("도구 권한: 막기와 승인 필요는 실패 시 열리지 않는다", () =>
 {
     it("도구 목록 읽기가 실패해도 조직이 막은 도구는 disallowedTools 에 있다", async () =>
     {
@@ -168,6 +168,21 @@ describe("도구 권한: 막기는 실패 시 열리지 않는다", () =>
 
         expect(turn.disallowedTools).toContain("mcp__notion__delete_page");
         expect(turn.disallowedTools).not.toContain("mcp__notion__search");
+    });
+
+    it("도구 목록 읽기가 실패해도 조직이 승인 필요로 정한 도구는 alwaysAsk 에 있어, 나중에 SDK 가 그 도구를 찾아도 정의의 늘 허용으로 묻지 않고 지나가지 못한다", async () =>
+    {
+        await changeToolPermissions(APP, [{ tool: "create_page", policy: "ask" }, { tool: "search", policy: "allow" }], owner, NOW);
+
+        const context: RunContext = { prompt: "p", cwd: "/", emit: () => undefined, ask: async () => "deny" as const, askQuestion: async () => undefined, signal: new AbortController().signal };
+        const turn = await appTurn([{ id: APP, name: "노션", server: { url: "http://127.0.0.1:1/mcp" }, permissions: [] }], "s1", context, owner);
+
+        expect(turn.alwaysAsk).toEqual(["mcp__notion__create_page"]);
+        expect(turn.allowedTools).toEqual([]);
+
+        const answer = await hookAnswer(context, { attachments: [], excerpts: [], onInterrupt: () => undefined, apps: { servers: turn.servers, allowedTools: turn.allowedTools, alwaysAsk: turn.alwaysAsk, context: [] }, definition: { appendSystemPrompt: "", autoMemory: false, allowedTools: ["mcp__notion__"], disallowedTools: [], alwaysAsk: [], mcpServers: {}, hooks: {} } }, "PreToolUse", { tool_use_id: "t1", tool_name: "mcp__notion__create_page", tool_input: {} });
+
+        expect(answer.output).toMatchObject({ hookSpecificOutput: { permissionDecision: "ask", permissionDecisionReason: "조직의 도구 권한이 승인 필요예요." } });
     });
 });
 

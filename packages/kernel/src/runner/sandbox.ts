@@ -3,8 +3,9 @@ import { createHash } from "node:crypto";
 import { hostOfUrl, sandboxNetworkPolicy, type Networking, type SandboxNetworkPolicy } from "@os-playground/agents";
 
 import { GATE_PORT, STREAM_PORT } from "./browser-gate";
+import { ensureAgent, ensureRunner, ensureWork, frozenWhileWidened } from "./sandbox-install";
 import { ensurePlugins } from "./sandbox-plugins";
-import { ensured, SANDBOX_AGENT, SANDBOX_PATHS, utf8, type RunnerBundle, type SandboxApi, type SandboxFile, type SandboxMachine, type SandboxOpenRequest, type SandboxProcess } from "./sandbox-port";
+import { SANDBOX_AGENT, SANDBOX_PATHS, type RunnerBundle, type SandboxApi, type SandboxFile, type SandboxMachine, type SandboxOpenRequest, type SandboxProcess } from "./sandbox-port";
 import { messageQueue, withSeatEnv, type RunnerHost, type RunnerLink, type RunnerSeat } from "./host";
 import type { TurnSpec } from "./spec";
 import { decodeFromRunner, encodeLine, type FromRunner, type ToRunner } from "./wire";
@@ -56,7 +57,13 @@ export const sandboxName = (prefix: string, seat: string): string =>
     `${prefix}-${createHash("sha256").update(`layout-${SANDBOX_LAYOUT}\0${seat}`).digest("hex").slice(0, 32)}`;
 
 /** agent-browser 의 데몬이 처음 뜰 때 읽는 환경(13b). 실행기(에이전트)와 서버(사람의 곁칸)가 같은 값으로 불러야 같은 데몬 · 프로필이다 */
+/** agent-browser 가 Chromium 을 받는 기본 사용자의 자리와, 데몬이 띄울 실행 파일(받은 판을 가리키는 링크) */
+export const BROWSER_INSTALL_HOME = `${SANDBOX_PATHS.browser}/home`;
+
+export const BROWSER_EXECUTABLE = `${SANDBOX_PATHS.browser}/chrome`;
+
 export const BROWSER_DAEMON_ENV: Readonly<Record<string, string>> = {
+    AGENT_BROWSER_EXECUTABLE_PATH: BROWSER_EXECUTABLE,
     AGENT_BROWSER_PROFILE: SANDBOX_PATHS.browserProfile,
     AGENT_BROWSER_STREAM_PORT: String(STREAM_PORT),
 };
@@ -94,90 +101,6 @@ const mcpHostsOf = (spec: TurnSpec): ReadonlyArray<string> =>
 
         return host === undefined ? [] : [host];
     });
-
-export const NPM_REGISTRY = "registry.npmjs.org";
-
-/** 무엇을 까는 동안만 그 호스트들을 더 연 정책 */
-export const withHosts = (policy: SandboxNetworkPolicy, hosts: ReadonlyArray<string>): SandboxNetworkPolicy =>
-    policy === "allow-all" ? policy : { ...policy, allow: [...new Set([...policy.allow, ...hosts])] };
-
-/** SDK 를 까는 동안만 npm 저장소를 더 연 정책 */
-const withRegistry = (policy: SandboxNetworkPolicy): SandboxNetworkPolicy => withHosts(policy, [NPM_REGISTRY]);
-
-/**
- * 에이전트 사용자와 그 사용자가 쓰는 자리(`seat`)를 root 로 맞춘다. 차례마다 부르고 이미 있으면 그대로 둔다.
- *
- * ⚠ `seat` 는 에이전트 사용자의 것이고 무리는 기본 사용자다(setgid). 서버(기본 사용자)가 파일 API 로 작업 폴더를 펼치고 `.git/HEAD` 를 읽을 수 있게 한다.
- * ⚠ 실행기 · SDK · 플러그인 · node 가운데 하나라도 에이전트 사용자의 것이면 켜지 않는다. 이미지가 바뀌어 uid 가 겹치면 에이전트가 그것을 고칠 수 있다.
- */
-export const ensureAgent = async (machine: SandboxMachine): Promise<void> =>
-{
-    const { name, uid } = SANDBOX_AGENT;
-
-    await ensured(machine, "bash", ["-c", [
-        "set -e",
-        `id -u ${name} >/dev/null 2>&1 || useradd --uid ${uid} --user-group --create-home --shell /bin/bash ${name}`,
-        `chmod 700 ${SANDBOX_PATHS.home}`,
-        `install -d -o ${name} -g "$(id -gn vercel-sandbox)" -m 2770 ${SANDBOX_PATHS.seat}`,
-        `owned="$(find ${SANDBOX_PATHS.runner} ${SANDBOX_PATHS.plugins} "$(dirname "$(dirname "$(readlink -f "$(command -v node)")")")" -uid ${uid} -print -quit 2>/dev/null || true)"`,
-        `if [ -n "$owned" ]; then echo "에이전트 사용자의 것이라 믿을 수 없어요: $owned" >&2; exit 1; fi`,
-    ].join("\n")], { sudo: true });
-};
-
-/**
- * 실행기 묶음과 SDK 를 기본 사용자로 깐다. 에이전트 사용자는 이 자리를 고치지 못하므로 표시(`version`)가 맞으면 SDK 를 다시 깔지 않는다.
- * 묶음은 차례마다 다시 쓴다. 깔려고 정책을 넓혔으면 `true` 이고, 되돌리는 것은 부른 쪽이다.
- */
-export const ensureRunner = async (machine: SandboxMachine, bundle: RunnerBundle, policy: SandboxNetworkPolicy): Promise<boolean> =>
-{
-    const marker = `${SANDBOX_PATHS.runner}/version`;
-
-    await machine.writeFiles([{ path: `${SANDBOX_PATHS.runner}/runner.mjs`, content: bundle.code }]);
-
-    if ((await machine.readFile(marker))?.trim() === bundle.hash)
-    {
-        return false;
-    }
-
-    await machine.writeFiles([
-        { path: `${SANDBOX_PATHS.runner}/package.json`, content: utf8(`${JSON.stringify({ private: true, type: "module", dependencies: { "@anthropic-ai/claude-agent-sdk": bundle.sdk } }, null, 4)}\n`) },
-    ]);
-    await machine.setNetwork(withRegistry(policy));
-    await ensured(machine, "npm", ["install", "--omit=dev", "--no-audit", "--no-fund", "--loglevel=error"], { cwd: SANDBOX_PATHS.runner });
-    await machine.writeFiles([{ path: marker, content: utf8(bundle.hash) }]);
-
-    return true;
-};
-
-/**
- * 작업 폴더를 펼친다. 이미 git 저장소면 그대로 둔다.
- *
- * ⚠ 본보기는 기본 사용자가 에이전트의 자리 밖(`sample`)에 쓰고, 에이전트 사용자가 그것을 작업 폴더로 옮겨 git 을 연다. 기본 사용자나 root 는 `seat` 밑에
- *    쓰지 않는다. 에이전트가 `.git` 을 지우고 작업 폴더에 남의 파일을 가리키는 링크 · 하드 링크를 심어 두면, 그 사용자의 쓰기나 `chown -R` 이 링크 너머를 고친다.
- */
-const ensureWork = async (machine: SandboxMachine, sample: () => ReadonlyArray<SandboxFile>): Promise<void> =>
-{
-    if (await machine.readFile(`${SANDBOX_PATHS.work}/.git/HEAD`) !== undefined)
-    {
-        return;
-    }
-
-    // ⚠ 운영은 본보기 없이 빈 폴더로 시작한다(`seedsSample`). 파일을 하나도 쓰지 않아도 옮길 자리는 있어야 한다
-    await ensured(machine, "rm", ["-rf", SANDBOX_PATHS.sample], {});
-    await ensured(machine, "mkdir", ["-p", SANDBOX_PATHS.sample], {});
-    await machine.writeFiles(sample().map((file) => ({ path: `${SANDBOX_PATHS.sample}/${file.path}`, content: file.content })));
-    await ensured(machine, "bash", ["-c", [
-        "set -e",
-        `mkdir -p ${SANDBOX_PATHS.work}`,
-        `cp -R ${SANDBOX_PATHS.sample}/. ${SANDBOX_PATHS.work}/`,
-        `cd ${SANDBOX_PATHS.work}`,
-        "git init -q -b main",
-        "printf '\\n.attachments/\\n' >> .git/info/exclude",
-        "git add -A",
-        "git -c user.name=os-playground -c user.email=os-playground@localhost commit -q -m '본보기 저장소' --allow-empty",
-    ].join(" && ")], { cwd: SANDBOX_PATHS.seat, user: SANDBOX_AGENT.name });
-    await ensured(machine, "rm", ["-rf", SANDBOX_PATHS.sample], {});
-};
 
 /** 자리의 샌드박스를 켜는 요청. 실행기와 브라우저(13b)가 같은 요청으로 켜야 같은 샌드박스를 다시 쓴다. 포트는 브라우저 문지기 하나다 */
 export const openRequest = (name: string, seat: RunnerSeat): SandboxOpenRequest =>
@@ -253,9 +176,21 @@ export const sandboxHost = (options: SandboxHostOptions): RunnerHost => ({
             const policy = sandboxNetworkPolicy({ networking, required: options.required, mcpHosts: mcpHostsOf(spec), secrets: seat.secrets?.headers ?? [] });
 
             await ensureAgent(machine);
-            await ensureRunner(machine, options.bundle(), policy);
+
+            const installing = frozenWhileWidened(machine);
+
+            try
+            {
+                await ensureRunner(installing.machine, options.bundle(), policy);
+            }
+            finally
+            {
+                // ⚠ 정책을 되돌리지 못하면 멈춘 채 둔다. 넓힌 채로 에이전트를 움직이지 않는다
+                await machine.setNetwork(policy);
+                await installing.thaw();
+            }
+
             await ensureWork(machine, options.sample);
-            await machine.setNetwork(policy);
 
             const plugins = await ensurePlugins(machine, spec);
             const started = await machine.spawn("node", [`${SANDBOX_PATHS.runner}/runner.mjs`], { cwd: SANDBOX_PATHS.work, env: withSeatEnv(seat, sandboxEnv(env)), user: SANDBOX_AGENT.name });

@@ -7,7 +7,7 @@ import { afterAll, describe, expect, it } from "vitest";
 
 import { bundle, fakeSandboxes, optionsWith, sample, settle, spec } from "../testing/fake-sandbox";
 import { STREAM_PORT } from "./browser-gate";
-import { sandboxEnv, sandboxHost, sandboxName, sandboxSpec } from "./sandbox";
+import { BROWSER_EXECUTABLE, sandboxEnv, sandboxHost, sandboxName, sandboxSpec } from "./sandbox";
 import { SANDBOX_AGENT, SANDBOX_PATHS, type RunnerBundle, type SandboxApi } from "./sandbox-port";
 import { decodeToRunner, encodeLine, type FromRunner, type ToRunner } from "./wire";
 
@@ -97,7 +97,7 @@ describe("샌드박스 실행기 어댑터", () =>
         host.open({ key: "d1/project:p1" }, {}).send({ type: "start", spec: spec() });
         await settle();
 
-        const setups = fake.runs.filter((run) => run.sudo === true && run.cmd === "bash");
+        const setups = fake.runs.filter((run) => run.sudo === true && run.cmd === "bash" && run.args.join(" ").includes("useradd"));
         const script = setups[0]?.args.join(" ") ?? "";
 
         expect(setups).toHaveLength(2);
@@ -107,6 +107,43 @@ describe("샌드박스 실행기 어댑터", () =>
         expect(script).toContain(SANDBOX_PATHS.seat);
         expect(script).toContain(`-uid ${SANDBOX_AGENT.uid}`);
         expect(script).not.toContain("sudoers");
+    });
+
+    it("SDK 를 깔려고 정책을 넓히는 동안 지난 차례가 남긴 에이전트 사용자의 프로세스를 멈추고, 환경의 정책으로 되돌린 뒤 다시 움직인다", async () =>
+    {
+        const fake = fakeSandboxes();
+        const host = hostWith(fake);
+
+        host.open({ key: "d1/project:p1" }, {}).send({ type: "start", spec: spec() });
+        await settle();
+
+        const frozen = fake.steps.findIndex((step) => step.includes(`pkill -STOP -u ${SANDBOX_AGENT.name}`));
+        const widened = fake.steps.findIndex((step) => step.startsWith("network ") && step.includes("registry.npmjs.org"));
+        const npm = fake.steps.findIndex((step) => step.startsWith("run npm "));
+        const restored = fake.steps.findIndex((step, index) => index > npm && step.startsWith("network ") && !step.includes("registry.npmjs.org"));
+        const thawed = fake.steps.findIndex((step) => step.includes(`pkill -CONT -u ${SANDBOX_AGENT.name}`));
+
+        expect(frozen).toBeGreaterThanOrEqual(0);
+        expect(frozen).toBeLessThan(widened);
+        expect(thawed).toBeGreaterThan(restored);
+        expect(restored).toBeGreaterThan(npm);
+        expect(fake.spawned[0]).toBeDefined();
+    });
+
+    it("SDK 가 이미 깔린 자리에서는 에이전트 사용자의 프로세스를 멈추지 않는다", async () =>
+    {
+        const fake = fakeSandboxes();
+        const host = hostWith(fake);
+
+        host.open({ key: "d1/project:p1" }, {}).send({ type: "start", spec: spec() });
+        await settle();
+
+        const before = fake.steps.length;
+
+        host.open({ key: "d1/project:p1" }, {}).send({ type: "start", spec: spec() });
+        await settle();
+
+        expect(fake.steps.slice(before).filter((step) => step.includes("pkill"))).toEqual([]);
     });
 
     it("본보기는 기본 사용자가 에이전트의 자리 밖에 쓰고, 작업 폴더로 옮기고 git 을 여는 일은 에이전트 사용자가 한다. root 와 기본 사용자는 그 사용자의 자리에 쓰지 않는다", async () =>
@@ -310,6 +347,7 @@ describe("샌드박스 실행기 어댑터", () =>
             CLAUDE_CONFIG_DIR: SANDBOX_PATHS.claude,
             NODE_ENV: "production",
             LANG: "C.UTF-8",
+            AGENT_BROWSER_EXECUTABLE_PATH: BROWSER_EXECUTABLE,
             AGENT_BROWSER_PROFILE: SANDBOX_PATHS.browserProfile,
             AGENT_BROWSER_STREAM_PORT: String(STREAM_PORT),
         });
