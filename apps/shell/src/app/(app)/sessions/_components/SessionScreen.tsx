@@ -5,9 +5,7 @@ import { useRouter } from "next/navigation";
 
 import { ChatSplit } from "@os-playground/blocks/chat-shell";
 import { ConversationSkeleton } from "@os-playground/blocks/conversation";
-import { PendingText } from "@os-playground/blocks/pending";
 import { Button } from "@os-playground/ui/components/button";
-import { SidebarTrigger } from "@os-playground/ui/components/sidebar";
 import { backgroundRows, fold, isBusy, type Answers, type Decision, type TurnOptions } from "@os-playground/session";
 
 import { StageDock, StagePane } from "@/components/apps/StageParts";
@@ -366,7 +364,7 @@ function TranscriptPending()
 /**
  * 세션 화면이 서기 전(라우트의 `Suspense` 가 받는 얼굴). 머리 · 대화 · 입력칸이 실제 화면과 같은 자리에 서고 내용만 막대다.
  *
- * ⚠ 입력칸은 `fieldset disabled` 로 막는다. 아직 어느 세션인지 모르는 동안 보낸 말은 갈 곳이 없다.
+ * ⚠ 머리와 입력칸은 실제 조각을 그대로 세우고 `fieldset disabled` 로 막는다. 아직 어느 세션인지 모르는 동안 보낸 말은 갈 곳이 없다.
  */
 export function SessionScreenPending()
 {
@@ -374,12 +372,20 @@ export function SessionScreenPending()
         <ChatSplit
             pane={(
                 <div className="flex h-full min-h-0 flex-col">
-                    <div data-slot="session-header" className="flex h-12 shrink-0 items-center gap-1 px-3">
-                        <SidebarTrigger className="-ml-1 text-muted-foreground" aria-label="메뉴 열고 닫기" />
-                        <Button variant="ghost" size="sm" disabled className="min-w-0 gap-1 font-medium">
-                            <PendingText length={8} />
-                        </Button>
-                    </div>
+                    <fieldset disabled className="contents">
+                        <SessionHeader
+                            title=""
+                            pending
+                            open={NO_PANELS}
+                            rail={false}
+                            backgroundCount={0}
+                            onToggle={ignore}
+                            onToggleRail={ignore}
+                            onRename={refuse}
+                            onArchive={ignore}
+                            onDelete={ignore}
+                        />
+                    </fieldset>
                     <TranscriptPending />
                     <fieldset disabled className="mx-auto flex w-full max-w-3xl flex-col gap-2 px-4 pb-3">
                         <Composer
@@ -398,6 +404,8 @@ export function SessionScreenPending()
         />
     );
 }
+
+const NO_PANELS: ReadonlySet<PanelKey> = new Set();
 
 const ignore = (): void => undefined;
 
