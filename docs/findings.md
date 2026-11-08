@@ -463,7 +463,8 @@ MCP 서버에 붙여 보지는 않았고, 본보기 앱이 문서의 모양대�
 | 반응 | 사람이 다는 반응은 아직 없고, 스레드 세션마다 그 상태의 반응 하나(👀 · ✋ · ✅ · ⚠️)를 단다 | Slack 의 봇이 이모지로 처리 상태를 알리는 관례 |
 | 파일 카드 | 그 채널 공간의 지금 판마다 카드 하나가 그 판을 쓴 때에 선다 | 채널 본문에 파일을 붙이는 길이 아직 없다 |
 | ~~캔버스~~ | 2026-11-06 에 걷었다. 채널 탭은 「메시지 · 요약 · 파일 및 링크」이고, 목적은 팀 설정 · 프로젝트 설정에서 고친다 | 캔버스를 걷고 목적 칸을 둔다는 사람의 결정 |
-| 알림 · 채널에서 찾기 · 탭 더하기 · 첨부 · 이모지 | 자리만 세우고 꺼 두었다 | 아직 할 일이 없다 |
+| 알림 · 채널에서 찾기 · 탭 더하기 | 2026-11-08 에 꺼 둔 단추를 걷었다. 쓸 수 있게 되면 세운다 | 눌러도 아무 일 없는 단추는 두지 않는다는 사람의 결정 |
+| 첨부 · 이모지 | 자리만 세우고 꺼 두었다 | 아직 할 일이 없다 |
 | 스레드에서 다른 에이전트를 부를 때 | 그 에이전트의 세션이 같은 스레드에 새로 서고, 첫 차례의 브리핑으로 앞서 스레드에 온 말을 받는다(10c-2). 다음 차례부터는 지난 차례 뒤 다른 세션에 새로 온 말만 받는다 | 브리핑의 차이는 `packages/agents/src/channel-briefing.test.ts` · `packages/kernel/src/channel-briefing.test.ts` |
 
 ## 11b: 팀 템플릿 화면(추측)
@@ -1043,6 +1044,20 @@ Console 열쇠(`CLAUDE_API_KEY`)로 뜬 아홉 녹취와, 그것으로 도는 e2
 | SDK 의 `asUser().runCommand` 는 환경을 `sudo -u … env KEY=VAL` 로 명령줄에 싣는다. `sudo --preserve-env=<이름> -n -u os-agent` 에 값은 명령의 `env` 칸으로 주면 실행기는 값을 받고 샌드박스의 어느 `/proc/*/cmdline` 에도 열쇠가 없다 | 실물(2026-11-08) |
 | `os-agent` 로 띄운 실행기(`asUser().runCommand({ detached, stdin })`)는 uid 4242 · HOME `/home/os-agent` · cwd `/vercel/sandbox/seat/work` 로 돌고, 작업 폴더의 git 기록을 읽고 `seat` 밑에 쓴다 | 실물(2026-11-08) |
 | 이 컨테이너의 열쇠는 프록시가 `api.vercel.com` 에만 붙인다. 시험에서는 `fetch` 로 `https://vercel.com/api` 를 `https://api.vercel.com` 으로 바꾸고 `authorization` 머리를 빼고, `NODE_USE_ENV_PROXY=1` 로 돌린다 | 실물(2026-11-08) |
+
+### 운영에서 모델이 샌드박스 안에서 답한 첫 차례(2026-11-08)
+
+운영(`os-playground-alpha.vercel.app`)에 실물 모드 · Console 열쇠 · `KERNEL_DURABLE=workflow` 를 넣고, 사람이 새 세션에 「README 고쳐 줘」를 보냈다.
+세 번 막혔고 셋 다 고친 뒤 네 번째에 끝까지 돌았다.
+
+| 본 것 | 근거 |
+|---|---|
+| 서버가 작업 폴더에 `git init` 을 부르다 `spawnSync git ENOENT` 로 세션이 열리지 않았다. Vercel 함수에는 git 이 없다. 샌드박스로 돌면 서버는 git 을 부르지 않게 고쳤다(#63) | 운영 런타임 로그 |
+| 실물 세션의 녹취를 `/var/task/recordings` 에 만들다 ENOENT 로 열리지 않았다. 함수의 저장소 자리는 읽기 전용이다. 운영은 녹취를 적지 않게 고쳤다(#67, `KERNEL_RECORD`) | 운영 런타임 로그 |
+| `KERNEL_DURABLE` 이 없으면 차례가 `POST /api/sessions` 의 함수 안에서 돈다. 함수는 답을 돌려준 뒤 얼어서 장부에 `user.said` 하나만 남고, 샌드박스에는 차례의 명령이 하나도 오지 않았다. 오류 로그도 없다 | 운영 장부(`os.session_event`) · 샌드박스의 명령 목록 |
+| `KERNEL_DURABLE=workflow` 를 넣고 다시 배포하자 차례가 Workflow 를 지나 샌드박스에서 돌았다. 모델이 `/vercel/sandbox/work` 에서 `ls -la && git log` 를 불렀고, 빈 작업 폴더(첫 커밋 하나)를 보고 README 가 없다고 답했다. 2턴 · 12.7초 · $0.089 | 실물, 사람이 찍은 창의 사진 |
+| 작업 폴더와 `.git` 의 주인은 `os-agent`(에이전트 사용자)이고 무리는 `vercel-sandbox` 다 | 같은 실물의 `ls -la` 결과 |
+| 운영은 녹취를 적지 않으므로 이 차례의 녹취는 없다 | #67 |
 
 ## 자리의 브라우저(2026-11-08, 13b)
 
