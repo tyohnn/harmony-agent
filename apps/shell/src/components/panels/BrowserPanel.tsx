@@ -128,7 +128,8 @@ export function BrowserPanel({ sessionId }: { readonly sessionId: string })
 
         setNotice(null);
 
-        // ⚠ 아직 이어지지 않았으면(열리는 중 · 끊김 · 실패) 주소를 다시 잇기에 실어 창구를 한 번만 부른다
+        // ⚠ 아직 이어지지 않았으면(열리는 중 · 끊김 · 실패) 따로 보내지 않고 주소를 다시 잇기에 싣는다. 열리는 중이면 앞선 열기는 답만 버리고,
+        //    두 열기는 커널이 자리마다 줄 세워 설치는 한 번만 돈다
         if (stream.phase.kind !== "live")
         {
             stream.reconnect(addressOf(typed));
