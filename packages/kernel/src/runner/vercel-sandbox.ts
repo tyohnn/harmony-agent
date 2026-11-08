@@ -1,7 +1,7 @@
 import { Sandbox, type NetworkPolicy } from "@vercel/sandbox";
 import type { SandboxNetworkPolicy } from "@os-playground/agents";
 
-import type { SandboxApi, SandboxMachine } from "./sandbox";
+import type { SandboxApi, SandboxMachine } from "./sandbox-port";
 
 /**
  * 샌드박스 포트의 Vercel Sandbox 구현(실행 구조 C-6). 자리마다 이름이 있는 지속 샌드박스(`persistent: true`)를 켠다. 멈출 때 디스크를 스냅숏하고,
