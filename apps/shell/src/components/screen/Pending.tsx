@@ -4,6 +4,8 @@ import { PendingText } from "@os-playground/blocks/pending";
 import { Card } from "@os-playground/ui/components/card";
 import { TableCell, TableRow } from "@os-playground/ui/components/table";
 
+import { LogoTilePending } from "@/components/apps/LogoTile";
+
 /**
  * 목록이 오기 전의 얼굴 조각. 화면은 **같은 표 · 같은 카드**를 그대로 세우고 값 자리만 이것으로 채운다(`.claude/rules/screens.md` 「정적 껍데기」).
  *
@@ -48,18 +50,19 @@ export function PendingLines({ lines = 2, className }: { readonly lines?: number
 }
 
 /**
- * 카드 줄 목록(설치한 앱 · 스킬 · 연결 · 기본 앱)이 오기 전의 얼굴. 같은 카드 줄에 타일 · 이름 · 설명 자리만 막대로 선다.
+ * 카드 줄 목록(설치한 앱 · 스킬 · 연결 · 기본 앱)이 오기 전의 줄. 같은 카드 줄에 타일 · 이름 · 설명 자리만 막대로 선다.
+ * 목록(`<ul>`)을 채운 화면과 함께 쓰는 자리는 이것을, 목록까지 기다리는 자리는 `PendingCardList` 를 쓴다.
  *
- * ⚠ `tile` 이면 이름 앞에 앱 로고 크기(`size-9`)의 타일이 선다. `detail` 이면 이름 밑에 작은 글 한 줄이 선다. 채운 줄의 짜임과 맞춘다.
+ * ⚠ `tile` 이면 이름 앞에 앱 로고 크기의 타일(`LogoTilePending`)이 선다. `detail` 이면 이름 밑에 작은 글 한 줄이 선다. 채운 줄의 짜임과 맞춘다.
  */
-export function PendingCardList({ label, tile = false, detail = true }: { readonly label: string; readonly tile?: boolean; readonly detail?: boolean })
+export function PendingCardRows({ tile = false, detail = true }: { readonly tile?: boolean; readonly detail?: boolean })
 {
     return (
-        <ul aria-label={label} aria-busy className="flex flex-col gap-2">
+        <>
             {[6, 9].map((length) => (
                 <li key={length} aria-hidden>
                     <Card className="flex-row items-center gap-3 px-4 py-3">
-                        {tile ? <span data-slot="skeleton" className="cn-skeleton flex size-9 shrink-0 animate-pulse rounded-lg" /> : null}
+                        {tile ? <LogoTilePending /> : null}
                         <span className="flex min-w-0 flex-col">
                             <span className="font-medium"><PendingText length={length} /></span>
                             {detail ? <span className="truncate text-[length:var(--ui-text-sm)] text-muted-foreground"><PendingText length={length * 3} /></span> : null}
@@ -67,6 +70,16 @@ export function PendingCardList({ label, tile = false, detail = true }: { readon
                     </Card>
                 </li>
             ))}
+        </>
+    );
+}
+
+/** 카드 줄 목록 전체가 오기 전의 얼굴. 같은 이름의 목록에 `PendingCardRows` 가 선다 */
+export function PendingCardList({ label, tile = false, detail = true }: { readonly label: string; readonly tile?: boolean; readonly detail?: boolean })
+{
+    return (
+        <ul aria-label={label} aria-busy className="flex flex-col gap-2">
+            <PendingCardRows tile={tile} detail={detail} />
         </ul>
     );
 }

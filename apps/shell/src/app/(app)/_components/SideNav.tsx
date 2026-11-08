@@ -74,7 +74,6 @@ export function SideNav({ lists }: { readonly lists: Promise<NavLists> })
     );
 }
 
-
 function LiveNav({ first }: { readonly first: Promise<NavLists> })
 {
     const pathname = usePathname();
