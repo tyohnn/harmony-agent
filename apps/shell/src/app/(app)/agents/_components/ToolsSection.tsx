@@ -31,6 +31,9 @@ import { Briefcase, ChevronDown, ChevronRight, CircleCheck, Globe, MessageCircle
 import { Hint } from "@/components/form/InfoTip";
 import { ErrorText } from "@/components/screen/ErrorText";
 
+import { McpPicker } from "./McpPicker";
+import { WebFetchDomains } from "./WebFetchDomains";
+
 /**
  * 구성 › 도구. Console 을 따른다: 기본 제공 도구 카드(`agent_toolset_20260401`)의 도구마다 ⚡ 자동 · ✓ 늘 허용 · ✋ 늘 묻기 ·
  * ⊗ 끄기, 「사용자 지정」 메뉴로 모두 바꾸기, MCP 서버 카드(주소 · 연결 · 빼기 · 도구 권한), 「MCP 서버 추가」 · 「커스텀 도구 추가」.
@@ -136,13 +139,14 @@ export function ToolsSection({ config, readOnly, onChange }: { readonly config: 
                         {open
                             ? (
                                 <ul className="flex flex-col">
-                                    {BUILTIN_TOOLS.map((tool, index) => (
+                                    {BUILTIN_TOOLS.flatMap((tool, index) => [
                                         <li key={tool.name} className="flex items-center gap-4 border-t border-border px-4 py-2">
                                             <span className="w-24 font-mono text-[length:var(--ui-text-sm)]">{tool.name}</span>
                                             <span className="flex-1 truncate text-[length:var(--ui-text-sm)] text-muted-foreground">{tool.label}</span>
                                             <ChoiceButtons tool={tool.name} value={choices[index] ?? "auto"} onChange={(choice) => change(withToolChoice(config, tool.name, choice))} />
-                                        </li>
-                                    ))}
+                                        </li>,
+                                        ...(tool.name === "web_fetch" && choices[index] !== "off" ? [<WebFetchDomains key="web_fetch_domains" config={config} onChange={change} />] : []),
+                                    ])}
                                 </ul>
                             )
                             : null}
@@ -231,7 +235,7 @@ export function ToolsSection({ config, readOnly, onChange }: { readonly config: 
                 : null}
 
             <div className="flex flex-wrap gap-2">
-                <Button type="button" variant="ghost" onClick={() => setAdding("mcp")}><Plus data-icon="inline-start" aria-hidden />MCP 서버 추가</Button>
+                <McpPicker existing={config.mcp_servers.map((mcp) => mcp.name)} onAdd={(picked) => change(withMcpServer(config, picked))} onManual={() => setAdding("mcp")} />
                 <Button type="button" variant="ghost" onClick={() => setAdding("custom")}><Plus data-icon="inline-start" aria-hidden />커스텀 도구 추가</Button>
             </div>
         </fieldset>
