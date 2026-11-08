@@ -65,7 +65,7 @@ Agent SDK 어댑터입니다. 실물 세션과 녹취 재생이 같은 사건(`@
 | `system-tools/wake.ts` | 이 세션의 다시 깨우기 셋(`wake.schedule` · `wake.list`(묻지 않는다) · `wake.cancel`, 2026-11-06). 클로드 코드의 `ScheduleWakeup` · `Cron*` 을 끈 자리다. 한 번(1분 ~ 7일)이나 되풀이(cron, 7일 뒤 끝)로 장부에 적고, 시계가 `session-wakes.ts` 로 그 세션에 말을 보낸다 |
 | `system-tools/index.ts` | 시스템 도구 모두(`SYSTEM_TOOLS`): 드라이브 넷 · 채널 셋 · 에이전트 나열 하나 · 말 전하기 둘 · 스레드 끝내기 하나 · 메모리 일곱 · 다시 깨우기 셋. 새 묶음은 여기에 한 줄을 더한다 |
 | `system-tools/remote.ts` · `mcp.ts` · `link.ts` | 시스템 도구의 `os` 서버를 실행기의 연결로 잇는다(C-2, 2026-11-08 에 HTTP 창구와 열쇠를 걷었다). 클로드 코드의 MCP 말은 실행기가 연결의 `mcp` 말로 옮겨 오고(`runner/link-mcp.ts`) 서버의 MCP 처리기가 답한다. 실행기의 환경 · 명세에 열쇠가 없어 모델이 셸로 읽을 것이 없다. 차례마다 그 차례를 장부의 표(`SystemTurnStore`)에 적고, 훅 · 승인의 답은 장부에 쓰기가 끝난 뒤에 보낸다. 차례가 끝나면(`release`) 지운다. 창구는 서버가 `PreToolUse` 훅으로 적어 둔 호출(`expect`, 클로드 코드가 `_meta` 에 싣는 도구 호출 번호로 찾는다)만 한 번 처리하고, 사람에게 묻는 동안은 붙들며(`hold` · `clear`), 끝났거나 거절된 호출은 지운다(`settle`). 처리기는 MCP 2.x 의 `Server` 이고, 도구의 모양은 Effect Schema 의 JSON Schema 그대로다. 사람의 허락(`approve`)도 장부에 적고 부를 때마다 꺼내 `approved` 로 싣는다 |
-| `system-tools/turn.ts` | 실물 차례 하나에 붙일 시스템 도구. 배포가 연 세션에만 `os` 서버(창구의 주소와 그 차례의 열쇠)를 붙이고, 코디네이터만 쓰는 도구는 팀 코디네이터 · 프로젝트의 코디네이터에게만, 스레드의 도구(`thread.done`)는 채널 스레드의 세션에만 준다. 재생 차례에는 `replays` 를 켠 도구만 녹취의 입력으로 지금의 세션의 자격으로 처리기를 다시 부른다(`replayedTools`) |
+| `system-tools/turn.ts` | 실물 차례 하나에 붙일 시스템 도구. 배포가 연 세션에만 `os` 서버를 붙이고(명세의 `linkedMcp` 와 연결에 잇는 `link`, 열쇠는 없다), 코디네이터만 쓰는 도구는 팀 코디네이터 · 프로젝트의 코디네이터에게만, 스레드의 도구(`thread.done`)는 채널 스레드의 세션에만 준다. 재생 차례에는 `replays` 를 켠 도구만 녹취의 입력으로 지금의 세션의 자격으로 처리기를 다시 부른다(`replayedTools`) |
 | `wake.ts` | 깨우기. 일정(`tick`) · 사건(`wakeByEvent`, 첨부의 이름과 차례의 고를 것을 받는다) · 들어오는 웹훅(`receiveHook`) · 지금 실행이 실행 한 줄을 잡고 세션을 열거나 잇는다. 배포의 세션은 모두 배포의 실행으로 열어 연 사람을 적지 않는다(청중은 조직, 「지금 실행」을 누른 사람은 첫 말의 보낸 이로만 남는다). `tick` 은 때가 온 앱의 다시 깨우기(9단계)도 웹훅의 길로 깨운다. 상태 바꾸기(보관하면 앱 이벤트 구독을 끊는다. 팀 코디네이터 · 프로젝트의 코디네이터인 배포는 보관하지 않고 맡은 채널을 이름과 함께 돌려준다(`coordinating`, 도메인의 `archiveVerdict`, 2026-11-06)) · 웹훅 비밀 · 할 일을 차례로 부르는 30초 시계 |
 | `scheduler.ts` | 시계. 서버 안의 30초 시계(`startScheduler`, 로컬)와 배포한 서버의 창구가 부르는 시계 한 번(`tickClock`: 배포의 일정, 이번에 잡은 실행의 수를 돌려준다. 세션의 다시 깨우기도 함께 보낸다). 채널은 시계로 깨우지 않는다. `session-wakes.ts` 는 때가 온 세션의 예약마다 장부에서 먼저 넘기고(`advanceSessionWake`, 한 번만) 그 세션에 말을 보낸다(`wakeSessions`). 되풀이는 다음 때로 옮기고, 멈춘 배포의 예약은 보내지 않고 끝낸다. `wake-clock.ts` 는 예약을 거는 포트다: 기본 `tick` 은 아무것도 걸지 않고 30초 시계가 잡고, `KERNEL_WAKE_CLOCK=vercel` 이면 Vercel Schedules 에 걸어 큐 `session-wake` 로 `fireScheduledWake` 가 부른다(10분 안전망). 메모리의 정리(`compileAll`)와 스킬 판의 점검(`reviewAll`, `skill-reviews.ts`)도 이 시계가 돈다(실물 모드에서만). 배포한 서버(`KERNEL_DISPATCH=queue`)에서는 `tickClock` 이 조직마다 큐에 내기만 하고, 소비 함수가 `tenant-clock.ts` 의 `runTenantClock` 으로 처리하며 띄운 차례가 끝날 때까지 기다린다(`idle.ts` 의 `whenIdle`: `sendMessage` 는 차례를 띄워 두고 돌아오므로 함수가 도중에 멈추지 않게) |
 | `plans.ts` | 창의 「계획」 탭이 부르는 채널의 계획(`channelPlan`: 볼 수 있는 사람만, 고칠 수 있는지는 목적과 같다 · `changePlan`: 더하기 · 고치기 · 지우기)과 끝난 스레드의 작업을 끝남으로 바꾸기(`completeThreadPlan`, `thread.done` 과 사람의 「완료」가 부른다) |
@@ -157,8 +157,8 @@ Agent SDK 어댑터입니다. 실물 세션과 녹취 재생이 같은 사건(`@
 - ⚠ **앱 이벤트는 구독(`pending`)을 장부에 먼저 적고 `events/subscribe` 를 보낸다.** 앱이 구독을 받기 전에 콜백으로 확인 요청을 보내기
   때문이다. 깨운 실행은 웹훅 실행이고 `source` 에 앱과 사건이 남는다. 사건의 data 는 말이 아니라 `app-event.json` 으로 붙인다
   (`docs/decisions/2026-11-05-앱이-배포를-깨우는-길은-MCP-Events-의-웹훅-하나다.md`).
-- ⚠ **시스템 도구는 배포가 연 세션에만 붙고, 서버 이름 `os` 는 커널이 쓴다.** 정의나 앱이 같은 이름을 적어도 `os` 가 이긴다(`real.ts` 의
-  `toolOptions`). 묻지 않는 것은 읽기만 하는 도구뿐이고, 들어온 값은 창구가 Effect Schema 로 다시 확인한다(C-2 에서 프로세스 안 서버를 걷었다)
+- ⚠ **시스템 도구는 배포가 연 세션에만 붙고, 서버 이름 `os` 는 커널이 쓴다.** 정의나 앱이 같은 이름을 적으면 명세에서 빼고 `linkedMcp` 로
+  잇는다(`real.ts` 의 `turnSpec`). 묻지 않는 것은 읽기만 하는 도구뿐이고, 들어온 값은 처리기가 Effect Schema 로 다시 확인한다
   (`docs/decisions/2026-11-05-시스템-도구는-SDK-의-프로세스-안-MCP-서버로-붙이고-채널-요약은-드라이브에-둔다.md`).
 - ⚠ **재생은 도구를 돌리지 않는 것이 기본이다.** 녹취의 결과를 그대로 낸다. 입력에 녹취를 뜬 날의 장부 번호가 없는 시스템 도구만 `replays` 를
   켜고, 재생에서도 녹취의 입력으로 지금의 세션의 자격으로 처리기를 다시 부른다(`coordinator.send` · `thread.done`). 사건은 여전히 녹취의 것을 낸다.
