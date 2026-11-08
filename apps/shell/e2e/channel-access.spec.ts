@@ -47,7 +47,6 @@ test.describe("조직 안의 채널 접근", () =>
         const agent = await json<{ id: string }>(request.post("/api/agents", { data: { name: `리서처 ${stamp}`, ...BLANK } }));
         const deployment = await json<{ id: string }>(request.post(`/api/agents/${agent.id}/instances`, { data: { name: `리서처 ${stamp}` } }));
         const dm = await json<{ id: string }>(request.post("/api/sessions", { data: { text: `나만 보는 말 ${stamp}`, instanceId: deployment.id } }));
-        const recent = await json<{ id: string }>(request.post("/api/sessions", { data: { text: `나만 보는 최근 세션 ${stamp}` } }));
 
         expect((await request.post(`/api/teams/${open.id}/members`, { data: { member: { type: "instance", instanceId: deployment.id } } })).ok()).toBe(true);
 
@@ -61,9 +60,7 @@ test.describe("조직 안의 채널 접근", () =>
         expect((await colleague.request.get(`/api/teams/${secret.id}`)).status()).toBe(404);
         expect((await colleague.request.get(`/api/channels/team/${secret.id}`)).status()).toBe(404);
         expect(await ids(colleague, "/api/sessions")).not.toContain(dm.id);
-        expect(await ids(colleague, "/api/sessions")).not.toContain(recent.id);
         expect((await colleague.request.get(`/api/sessions/${dm.id}`)).status()).toBe(404);
-        expect((await colleague.request.get(`/api/sessions/${recent.id}`)).status()).toBe(404);
 
         await colleague.goto("/sessions");
 

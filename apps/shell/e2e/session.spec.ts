@@ -3,7 +3,8 @@ import { expect, test } from "@playwright/test";
 import { approveAll, idle, README, REMOVE, REMOVE_FOLLOW_UP, say, send, transcript } from "./helpers";
 
 /**
- * 세션 하나의 큰 길. 승인 · 마크다운 · 이어 말하기 · 새로 고침.
+ * 세션 하나의 큰 길. 승인 · 마크다운 · 이어 말하기 · 새로 고침. 세션은 테스트마다 새 배포와의 DM 이다(`send`).
+ * ⚠ DM 의 재생은 차례마다 같은 말의 녹취를 찾는다. 녹취에 없는 말은 첫 말이든 이어 말이든 「이 말의 녹취가 없어요」로 멈춘다.
  */
 test.describe("세션", () =>
 {
@@ -44,14 +45,14 @@ test.describe("세션", () =>
         await idle(page);
     });
 
-    test("녹취와 다른 말로 이어 말하면 그 차례만 멈추고, 입력칸은 다시 쉰다", async ({ page }) =>
+    test("녹취가 없는 말로 이어 말하면 그 차례만 멈추고, 입력칸은 다시 쉰다", async ({ page }) =>
     {
         await send(page, README);
         await approveAll(page, 1);
 
         await say(page, "녹취에 없는 다음 말");
 
-        await expect(page.getByRole("alert").filter({ hasText: "녹취가 여기서 끝나요" })).toBeVisible();
+        await expect(page.getByRole("alert").filter({ hasText: "이 말의 녹취가 없어요" })).toBeVisible();
         await idle(page);
     });
 

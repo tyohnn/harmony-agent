@@ -2,7 +2,7 @@ import { join } from "node:path";
 
 import { expect, test, type Page } from "@playwright/test";
 
-import { composer, idle, say, send, transcript } from "./helpers";
+import { composer, idle, newDm, say, send, transcript } from "./helpers";
 
 /**
  * 2026-11-05 에 Console 열쇠로 뜬 실물 녹취를 재생한다. 녹취마다 테스트 하나다.
@@ -79,7 +79,7 @@ test.describe("실물 녹취", () =>
 
     test("그림을 붙여 보내면 말의 줄에 그림이 서고, 모델이 그림을 읽은 답이 온다", async ({ page }) =>
     {
-        await page.goto("/sessions");
+        await newDm(page);
         await page.getByLabel("파일 또는 사진 추가").setInputFiles(join(__dirname, "fixtures", "picture.png"));
         await composer(page).fill(PICTURE);
         await composer(page).press("Enter");
