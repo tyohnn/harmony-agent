@@ -22,7 +22,7 @@ export async function POST(request: Request): Promise<Response>
     // ⚠ 다른 사이트의 폼이 공격자의 계정을 피해자의 창에 심지 못하게 한다(로그인 CSRF, `crossSiteLogin`)
     if (crossSiteLogin(request) !== undefined)
     {
-        return Response.json({ error: "이 창에서만 들어갈 수 있어요." }, { status: 403 });
+        return Response.json({ error: "로그인 페이지를 다시 열고 로그인해 주세요." }, { status: 403 });
     }
 
     const body = Schema.decodeUnknownOption(Body)(await request.json().catch(() => null));

@@ -20,9 +20,9 @@ import { defineTool, type SystemTool, type ToolCaller } from "./registry";
  */
 const encoder = new TextEncoder();
 
-export const PRIVATE_PROPOSAL = "비공개 채널에서는 스킬을 제안할 수 없어요. 제안은 조직의 누구나 읽을 수 있어서예요. 공개 채널에서 다시 부탁해 주세요.";
+export const PRIVATE_PROPOSAL = "제안은 조직의 누구나 읽어서 공개 채널에서만 할 수 있어요. 공개 채널에서 다시 부탁해 주세요.";
 
-export const DM_PROPOSAL = "DM 에서 스킬을 제안하려면 그 사람의 허락이 필요해요. 제안은 조직의 누구나 읽을 수 있어요.";
+export const DM_PROPOSAL = "허락받지 못해서 스킬을 제안하지 않았어요.";
 
 /** 그 세션의 청중이 조직의 누구나 읽는 제안을 낼 수 있는가. 세션을 찾지 못하면 거절한다 */
 const proposalVerdict = async (caller: ToolCaller, config: KernelConfig): Promise<WriteVerdict> =>
