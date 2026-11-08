@@ -56,7 +56,7 @@ export function OpenScreen({ params, searchParams }: { readonly params: Promise<
 
     if (target === null)
     {
-        return <ScreenPending />;
+        return <OpenScreenPending />;
     }
 
     if (target === undefined || target.kind !== "installed")
@@ -92,5 +92,21 @@ export function OpenScreen({ params, searchParams }: { readonly params: Promise<
             {error === null ? null : <ErrorText size="sm">{error}</ErrorText>}
             <div><Button disabled={busy || text.trim() === ""} onClick={open}>새 세션에서 열기</Button></div>
         </ScreenFrame>
+    );
+}
+
+/** 앱을 기다리는 동안의 「앱 열기」. 같은 칸과 단추가 서고 이름과 첫 말만 막대다. 입력칸은 갈 곳이 없어 막는다 */
+export function OpenScreenPending()
+{
+    return (
+        <ScreenPending>
+            <fieldset disabled className="contents">
+                <Field>
+                    <FieldLabel htmlFor="open-prompt">첫 말</FieldLabel>
+                    <Textarea id="open-prompt" rows={3} value="" readOnly />
+                </Field>
+                <div><Button>새 세션에서 열기</Button></div>
+            </fieldset>
+        </ScreenPending>
     );
 }

@@ -26,6 +26,7 @@ import { ScreenFrame, ScreenPending } from "@/components/screen/ScreenFrame";
 import { addSkillVersion, archiveSkill, decideSkillVersion, skillDetail, type SkillDetail, type SkillSource, type SkillVersionRow } from "@/lib/attachApi";
 import { paths } from "@/lib/paths";
 import { ErrorText } from "@/components/screen/ErrorText";
+import { PendingLines, PendingSection } from "@/components/screen/Pending";
 
 import { SkillFolderPicker } from "./SkillFolderPicker";
 import { SkillFolderView } from "./SkillFolderView";
@@ -93,7 +94,7 @@ export function SkillScreen({ params }: { readonly params: Promise<{ id: string 
 
     if (detail === null)
     {
-        return <ScreenPending />;
+        return <SkillScreenPending />;
     }
 
     const current = detail.versions.find((version) => version.version === detail.current);
@@ -195,5 +196,16 @@ export function SkillScreen({ params }: { readonly params: Promise<{ id: string 
                 </AlertDialogContent>
             </AlertDialog>
         </ScreenFrame>
+    );
+}
+
+/** 스킬을 기다리는 동안의 화면. 같은 머리와 「보관」 단추가 서고, 만든 사람 줄과 버전 자리만 막대다 */
+export function SkillScreenPending()
+{
+    return (
+        <ScreenPending actions={<Button variant="outline" disabled>보관</Button>}>
+            <PendingLines lines={1} className="text-[length:var(--ui-text-sm)]" />
+            <PendingSection blocks={2} />
+        </ScreenPending>
     );
 }
