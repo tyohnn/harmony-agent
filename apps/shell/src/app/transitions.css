@@ -1,0 +1,117 @@
+/*
+ * 화면이 바뀔 때의 움직임. React 의 `<ViewTransition>` 이 이름 붙인 조각만 움직이고, 모양은 여기 클래스가 갖는다.
+ *
+ * ⚠ 갈래는 셋이다.
+ *    1. 화면 옮기기(`page-enter` · `page-exit`): 화면 틀(`PageTransition`)이 들어오고 나간다. 옛 화면은 빨리 엷어지고, 새 화면은 그 뒤에
+ *       조금 아래에서 떠오른다. 옆 화면으로 가는 일이 대부분이라 좌우로 밀지 않는다.
+ *    2. 사이드바의 겹(`layer-*`): 루트 메뉴로 들어가면 새 겹이 오른쪽에서, 「←」로 나오면 왼쪽에서 들어온다. 깊이가 있는 이동이라 좌우로 민다.
+ *    3. 값이 온 자리(`[data-reveal]`): 기다리는 얼굴이 채운 화면으로 바뀔 때 채운 쪽이 엷게 들어온다. 상태 갱신이라 View Transition 이
+ *       아니고 CSS 애니메이션이다. 자리와 크기는 기다리는 얼굴과 같아 움직이지 않고 투명도만 바뀐다.
+ * ⚠ **뿌리는 엷어지지 않는다.** 이름 없는 나머지(사이드바의 틀 · 레일)는 살아 있는 그림 그대로 서고, 움직이는 동안에도 누를 수 있다.
+ * ⚠ 움직임을 줄인 사람(`prefers-reduced-motion`)에게는 아무것도 움직이지 않는다.
+ * ⚠ 시간은 시스템의 움직임 토큰(`--motion-*`)을 따른다. 시스템을 갈아입으면 같이 바뀐다.
+ */
+:root {
+    --page-exit-duration: var(--motion-fast, 100ms);
+    --page-enter-duration: var(--motion-slow, 200ms);
+    --page-move-duration: 260ms;
+    --layer-duration: 220ms;
+    --page-ease: var(--motion-ease, cubic-bezier(0.2, 0, 0, 1));
+}
+
+::view-transition {
+    pointer-events: none;
+}
+
+::view-transition-old(root) {
+    display: none;
+}
+
+::view-transition-new(root) {
+    animation: none;
+}
+
+@keyframes vt-fade {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+@keyframes vt-rise {
+    from { translate: 0 6px; }
+    to { translate: 0 0; }
+}
+
+@keyframes vt-slide {
+    from { translate: var(--slide-offset) 0; }
+    to { translate: 0 0; }
+}
+
+/* 1. 화면 옮기기 */
+::view-transition-group(.page-enter),
+::view-transition-group(.page-exit) {
+    animation-duration: var(--page-move-duration);
+}
+
+::view-transition-old(.page-exit) {
+    animation: var(--page-exit-duration) ease-in both vt-fade reverse;
+}
+
+::view-transition-new(.page-enter) {
+    animation:
+        var(--page-enter-duration) var(--page-ease) var(--page-exit-duration) both vt-fade,
+        var(--page-move-duration) var(--page-ease) both vt-rise;
+}
+
+/* 2. 사이드바의 겹. 판 밖으로 삐지지 않게 밀리는 거리는 짧게 둔다 */
+::view-transition-new(.layer-from-right) {
+    --slide-offset: 24px;
+    animation:
+        var(--layer-duration) var(--page-ease) both vt-fade,
+        var(--layer-duration) var(--page-ease) both vt-slide;
+}
+
+::view-transition-old(.layer-to-left) {
+    --slide-offset: -24px;
+    animation:
+        var(--page-exit-duration) ease-in both vt-fade reverse,
+        var(--layer-duration) var(--page-ease) both vt-slide reverse;
+}
+
+::view-transition-new(.layer-from-left) {
+    --slide-offset: -24px;
+    animation:
+        var(--layer-duration) var(--page-ease) both vt-fade,
+        var(--layer-duration) var(--page-ease) both vt-slide;
+}
+
+::view-transition-old(.layer-to-right) {
+    --slide-offset: 24px;
+    animation:
+        var(--page-exit-duration) ease-in both vt-fade reverse,
+        var(--layer-duration) var(--page-ease) both vt-slide reverse;
+}
+
+::view-transition-new(.layer-fade-in) {
+    animation: var(--layer-duration) var(--page-ease) both vt-fade;
+}
+
+::view-transition-old(.layer-fade-out) {
+    animation: var(--page-exit-duration) ease-in both vt-fade reverse;
+}
+
+/* 3. 값이 온 자리 */
+[data-reveal] {
+    animation: var(--page-enter-duration) var(--page-ease) both vt-fade;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    ::view-transition-group(*),
+    ::view-transition-old(*),
+    ::view-transition-new(*) {
+        animation: none !important;
+    }
+
+    [data-reveal] {
+        animation: none;
+    }
+}
