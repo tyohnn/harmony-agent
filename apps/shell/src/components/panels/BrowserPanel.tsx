@@ -1,15 +1,23 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type PointerEvent, type WheelEvent } from "react";
+import { useMemo, useState, type KeyboardEvent, type PointerEvent, type WheelEvent } from "react";
 
 import { Button } from "@os-playground/ui/components/button";
-import { Input } from "@os-playground/ui/components/input";
 import { Spinner } from "@os-playground/ui/components/spinner";
 import { ExternalLink, Info, RefreshCw } from "@os-playground/ui/icons";
 
+import {
+    WebPreview,
+    WebPreviewBody,
+    WebPreviewConsole,
+    WebPreviewNavigation,
+    WebPreviewNavigationButton,
+    WebPreviewUrl,
+    type WebPreviewLog,
+} from "@/components/ai-elements/web-preview";
 import { ErrorText } from "@/components/screen/ErrorText";
 import { openBrowser } from "@/lib/browserApi";
-import { addressOf, keyInput, mouseInput, openableInTab, wheelInput } from "@/lib/browserStream";
+import { addressOf, consoleClock, keyInput, mouseInput, openableInTab, wheelInput } from "@/lib/browserStream";
 
 import { useBrowserStream, type StreamPhase } from "./useBrowserStream";
 
@@ -20,9 +28,12 @@ import { useBrowserStream, type StreamPhase } from "./useBrowserStream";
  * ⚠ 띠는 늘 선다. 여기서 로그인한 계정은 에이전트와 이 대화를 보는 사람도 쓴다는 것을 사람이 알고 써야 한다.
  * ⚠ 주소 줄 · 띠 · 화면의 틀은 열리는 중에도, 켤 수 없을 때도 같다. 까닭은 화면 자리에 선다.
  * ⚠ 「새 탭으로 열기」는 사람의 브라우저로 여는 것이라 자리의 브라우저의 로그인을 잇지 않는다.
- * ⚠ 스트림 잇기와 입력의 좌표는 `useBrowserStream` 이 한다.
+ * ⚠ 스트림 잇기와 입력의 좌표는 `useBrowserStream` 이 한다. 틀은 AI Elements 의 Web Preview 이고 화면 자리에 iframe 대신 캔버스를 둔다.
+ * ⚠ 「새로고침」은 지금 주소를 다시 연다. 여는 동안 그 단추의 아이콘이 스피너가 되어 주소 줄의 폭이 바뀌지 않는다. 뒤로 · 앞으로는 스트림에 그런 말이 없어 두지 않는다.
  */
 const NOTICE = "에이전트와 이 대화를 보는 사람이 함께 쓰는 브라우저예요. 여기서 로그인하면 그 계정을 모두 함께 써요.";
+
+const CONSOLE_LABELS = { title: "콘솔", empty: "아직 기록이 없어요." };
 
 /** 화면 자리에 겹쳐 서는 것. 열리는 중 · 첫 프레임을 기다리는 중 · 닫혔거나 켤 수 없는 까닭 */
 function Overlay({ phase, frames, onReconnect }: { readonly phase: StreamPhase; readonly frames: number; readonly onReconnect: () => void })
@@ -60,19 +71,13 @@ function Overlay({ phase, frames, onReconnect }: { readonly phase: StreamPhase; 
 export function BrowserPanel({ sessionId }: { readonly sessionId: string })
 {
     const stream = useBrowserStream(sessionId);
-    const [address, setAddress] = useState("");
     const [navigating, setNavigating] = useState(false);
     const [notice, setNotice] = useState<string | null>(null);
-    const editing = useRef(false);
     const usable = stream.phase.kind !== "unavailable";
-
-    useEffect(() =>
-    {
-        if (!editing.current && stream.current !== "")
-        {
-            setAddress(stream.current);
-        }
-    }, [stream.current]);
+    const logs = useMemo<ReadonlyArray<WebPreviewLog>>(
+        () => stream.logs.map((line) => ({ level: line.level, message: line.message, timestamp: new Date(line.timestamp) })),
+        [stream.logs],
+    );
 
     const onPointer = (eventType: "mousePressed" | "mouseReleased" | "mouseMoved") => (event: PointerEvent<HTMLCanvasElement>): void =>
     {
@@ -114,18 +119,19 @@ export function BrowserPanel({ sessionId }: { readonly sessionId: string })
         stream.send(keyInput(eventType, event));
     };
 
-    const navigate = async (event: FormEvent<HTMLFormElement>): Promise<void> =>
+    const navigate = async (typed: string): Promise<void> =>
     {
-        event.preventDefault();
+        if (typed.trim() === "" || navigating)
+        {
+            return;
+        }
+
         setNavigating(true);
         setNotice(null);
 
-        const target = addressOf(address);
-        const sent = await openBrowser(sessionId, target);
+        const sent = await openBrowser(sessionId, addressOf(typed));
 
         setNavigating(false);
-        editing.current = false;
-        setAddress(target);
 
         if (!sent.ok)
         {
@@ -139,48 +145,41 @@ export function BrowserPanel({ sessionId }: { readonly sessionId: string })
     };
 
     return (
-        <div data-slot="browser-panel" className="flex h-full min-h-0 flex-col">
-            <form onSubmit={(event) => void navigate(event)} className="flex shrink-0 items-center gap-1 border-b border-border px-2 py-1.5">
-                <Input
-                    aria-label="주소"
-                    value={address}
-                    placeholder="https://"
-                    disabled={!usable}
-                    onChange={(event) => setAddress(event.target.value)}
-                    onFocus={() =>
-                    {
-                        editing.current = true;
-                    }}
-                    onBlur={() =>
-                    {
-                        editing.current = false;
-                    }}
-                    className="h-8 min-w-0 flex-1"
-                />
-                <Button type="submit" variant="ghost" size="sm" disabled={!usable || navigating || address.trim() === ""}>{navigating ? "여는 중…" : "열기"}</Button>
-                <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label="새 탭으로 열기"
+        <WebPreview
+            data-slot="browser-panel"
+            url={stream.current}
+            onUrlChange={(typed) => void navigate(typed)}
+            className="h-full min-h-0 rounded-none border-0 bg-transparent"
+        >
+            <WebPreviewNavigation className="shrink-0 border-border px-2 py-1.5">
+                <WebPreviewNavigationButton
+                    tooltip="새로고침"
+                    disabled={!usable || navigating || stream.current === ""}
+                    onClick={() => void navigate(stream.current)}
+                >
+                    {navigating ? <Spinner aria-label="페이지를 여는 중" /> : <RefreshCw aria-hidden />}
+                </WebPreviewNavigationButton>
+                <WebPreviewUrl aria-label="주소" placeholder="https://" disabled={!usable} />
+                <WebPreviewNavigationButton
+                    tooltip="새 탭으로 열기"
                     disabled={!openableInTab(stream.current)}
                     onClick={() => window.open(stream.current, "_blank", "noopener,noreferrer")}
                 >
                     <ExternalLink aria-hidden />
-                </Button>
-            </form>
+                </WebPreviewNavigationButton>
+            </WebPreviewNavigation>
             <p role="note" className="flex shrink-0 items-start gap-2 border-b border-border bg-muted/40 px-3 py-2 text-[length:var(--ui-text-xs)] text-muted-foreground">
                 <Info className="mt-px size-3.5 shrink-0" aria-hidden />
                 {NOTICE}
             </p>
             {notice === null ? null : <div className="shrink-0 border-b border-border px-3 py-2"><ErrorText size="sm">{notice}</ErrorText></div>}
-            <div className="relative min-h-0 flex-1 bg-muted/20">
+            <WebPreviewBody loading={<Overlay phase={stream.phase} frames={stream.frames} onReconnect={stream.reconnect} />}>
                 <canvas
                     ref={stream.canvas}
                     aria-label="에이전트의 브라우저 화면"
                     data-frames={stream.frames}
                     tabIndex={0}
-                    className="h-full w-full touch-none object-contain outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="h-full w-full touch-none bg-muted/20 object-contain outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     onPointerDown={onPointer("mousePressed")}
                     onPointerUp={onPointer("mouseReleased")}
                     onPointerMove={onPointer("mouseMoved")}
@@ -189,8 +188,8 @@ export function BrowserPanel({ sessionId }: { readonly sessionId: string })
                     onKeyUp={onKey("keyUp")}
                     onContextMenu={(event) => event.preventDefault()}
                 />
-                <Overlay phase={stream.phase} frames={stream.frames} onReconnect={stream.reconnect} />
-            </div>
-        </div>
+            </WebPreviewBody>
+            <WebPreviewConsole logs={logs} labels={CONSOLE_LABELS} formatTime={consoleClock} />
+        </WebPreview>
     );
 }

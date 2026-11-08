@@ -3,7 +3,10 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 
 import { openBrowser } from "@/lib/browserApi";
-import { ack, closedReason, devicePoint, incoming, pageSize, STREAM_CONFIG, viewerHello, type Device, type StreamFrame } from "@/lib/browserStream";
+import { ack, closedReason, devicePoint, incoming, pageSize, STREAM_CONFIG, viewerHello, type ConsoleLine, type Device, type StreamFrame } from "@/lib/browserStream";
+
+/** 곁칸이 들고 있는 콘솔의 줄 수 */
+const CONSOLE_LIMIT = 200;
 
 /**
  * 자리의 브라우저 스트림 하나(13b). 창구에서 보기 열쇠를 받아 문지기에 잇고, 프레임을 캔버스에 그리며, 곁칸의 입력을 보낸다.
@@ -11,6 +14,7 @@ import { ack, closedReason, devicePoint, incoming, pageSize, STREAM_CONFIG, view
  * ⚠ 열 때마다(`reconnect`) 보기 열쇠를 새로 받는다. 열쇠는 첫 말로만 보내고 주소에 싣지 않는다.
  * ⚠ 프레임은 ack 로 한 장씩 받는다. 그린 뒤에 `seq` 를 돌려보내야 다음 프레임이 온다.
  * ⚠ 좌표는 그림이 덮는 페이지로 되돌린다(`pageSize`). 실물의 `deviceHeight` 는 그림의 높이와 다르다.
+ * ⚠ 콘솔은 이 곁칸이 이어진 뒤에 온 줄만 있다. 지난 줄은 스트림이 다시 보내지 않는다. 오래된 줄부터 `CONSOLE_LIMIT` 을 넘으면 버린다.
  */
 export type StreamPhase =
     | { readonly kind: "opening" }
@@ -26,6 +30,8 @@ export interface BrowserStream
     readonly current: string;
     /** 그린 프레임의 수 */
     readonly frames: number;
+    /** 이어진 뒤에 온 콘솔의 줄. 오래된 것부터 */
+    readonly logs: ReadonlyArray<ConsoleLine>;
     readonly canvas: RefObject<HTMLCanvasElement | null>;
     /** 스트림이 열려 있으면 말 하나를 보낸다 */
     readonly send: (message: string) => void;
@@ -47,6 +53,7 @@ export const useBrowserStream = (sessionId: string): BrowserStream =>
     const [phase, setPhase] = useState<StreamPhase>({ kind: "opening" });
     const [current, setCurrent] = useState("");
     const [frames, setFrames] = useState(0);
+    const [logs, setLogs] = useState<ReadonlyArray<ConsoleLine>>([]);
     const [attempt, setAttempt] = useState(0);
     const canvas = useRef<HTMLCanvasElement | null>(null);
     const socket = useRef<WebSocket | null>(null);
@@ -137,6 +144,10 @@ export const useBrowserStream = (sessionId: string): BrowserStream =>
                 {
                     setCurrent(message.url);
                 }
+                else if (message?.type === "console")
+                {
+                    setLogs((lines) => [...lines, message].slice(-CONSOLE_LIMIT));
+                }
             });
             opened.addEventListener("close", (event) =>
             {
@@ -172,5 +183,5 @@ export const useBrowserStream = (sessionId: string): BrowserStream =>
 
     const reconnect = useCallback(() => setAttempt((count) => count + 1), []);
 
-    return { phase, current, frames, canvas, send, pointOf, reconnect };
+    return { phase, current, frames, logs, canvas, send, pointOf, reconnect };
 };

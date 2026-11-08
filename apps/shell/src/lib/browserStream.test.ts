@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { addressOf, closedReason, devicePoint, incoming, keyInput, mouseInput, openableInTab, pageSize, wheelInput } from "./browserStream";
+import { addressOf, closedReason, CONSOLE_TEXT_LIMIT, consoleClock, devicePoint, incoming, keyInput, mouseInput, openableInTab, pageSize, wheelInput } from "./browserStream";
 
 const none = { altKey: false, ctrlKey: false, metaKey: false, shiftKey: false };
 
 describe("자리의 브라우저 스트림", () =>
 {
-    it("프레임과 주소(활성 탭의 주소)만 읽고 다른 말과 깨진 글은 지나친다", () =>
+    it("프레임과 주소(활성 탭의 주소)를 읽고, 곁칸이 쓰지 않는 말과 깨진 글은 지나친다", () =>
     {
         const frame = { type: "frame", seq: 3, data: "AAAA", metadata: { deviceWidth: 1280, deviceHeight: 720, pageScaleFactor: 1 } };
 
@@ -16,6 +16,24 @@ describe("자리의 브라우저 스트림", () =>
         expect(incoming(JSON.stringify({ type: "tabs", tabs: [] }))).toBeUndefined();
         expect(incoming(JSON.stringify({ type: "status", connected: true }))).toBeUndefined();
         expect(incoming("깨진 글")).toBeUndefined();
+    });
+
+    it("콘솔의 글과 페이지의 오류를 콘솔 한 줄로 읽고, 수준은 log · warn · error 셋으로 접으며, 긴 글은 잘라 싣는다", () =>
+    {
+        const at = 1_785_038_682_238;
+
+        expect(incoming(JSON.stringify({ type: "console", level: "warning", text: "느려요", timestamp: at, args: [{ type: "string", value: "느려요" }] })))
+            .toEqual({ type: "console", level: "warn", message: "느려요", timestamp: at });
+        expect(incoming(JSON.stringify({ type: "console", level: "error", text: "실패", timestamp: at }))).toMatchObject({ level: "error" });
+        expect(incoming(JSON.stringify({ type: "console", level: "debug", text: "자세히", timestamp: at }))).toMatchObject({ level: "log" });
+        expect(incoming(JSON.stringify({ type: "page_error", text: "TypeError: x is undefined", line: 3, column: null, timestamp: at })))
+            .toEqual({ type: "console", level: "error", message: "TypeError: x is undefined", timestamp: at });
+
+        const long = incoming(JSON.stringify({ type: "console", level: "log", text: "가".repeat(CONSOLE_TEXT_LIMIT * 10), timestamp: at }));
+
+        expect(long?.type === "console" ? long.message.length : 0).toBe(CONSOLE_TEXT_LIMIT + 1);
+        expect(consoleClock(new Date(Number.NaN))).toBe("");
+        expect(consoleClock(new Date(2026, 10, 8, 15, 4, 12))).toMatch(/^오후 3:04:12$/u);
     });
 
     it("곁칸에 줄여 그린 캔버스의 점을 페이지의 좌표로 되돌리고, 비율을 지키느라 남은 띠는 그림 밖이다", () =>

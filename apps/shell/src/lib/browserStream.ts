@@ -21,30 +21,79 @@ const Url = Schema.Struct({ type: Schema.Literal("url"), url: Schema.String });
 
 const Tabs = Schema.Struct({ type: Schema.Literal("tabs"), tabs: Schema.Array(Schema.Struct({ active: Schema.Boolean, url: Schema.String })) });
 
-const Message = Schema.Union([Frame, Url, Tabs]);
+const Console = Schema.Struct({ type: Schema.Literal("console"), level: Schema.String, text: Schema.String, timestamp: Schema.Number });
+
+const PageError = Schema.Struct({ type: Schema.Literal("page_error"), text: Schema.String, timestamp: Schema.Number });
+
+const Message = Schema.Union([Frame, Url, Tabs, Console, PageError]);
 
 export type StreamFrame = typeof Frame.Type;
 
-export type Incoming = StreamFrame | { readonly type: "url"; readonly url: string };
+export type ConsoleLevel = "log" | "warn" | "error";
+
+/** 콘솔 한 줄. `timestamp` 는 epoch 밀리초다 */
+export interface ConsoleLine
+{
+    readonly type: "console";
+    readonly level: ConsoleLevel;
+    readonly message: string;
+    readonly timestamp: number;
+}
+
+export type Incoming = StreamFrame | { readonly type: "url"; readonly url: string } | ConsoleLine;
+
+/** 콘솔 한 줄의 글은 이만큼에서 자른다. 페이지가 아주 긴 글을 쏟아도 곁칸을 연 사람의 탭이 묶이지 않게 한다 */
+export const CONSOLE_TEXT_LIMIT = 2000;
+
+const clip = (text: string): string => (text.length > CONSOLE_TEXT_LIMIT ? `${text.slice(0, CONSOLE_TEXT_LIMIT)}…` : text);
+
+const CLOCK = new Intl.DateTimeFormat("ko-KR", { hour: "numeric", minute: "2-digit", second: "2-digit" });
+
+/** 콘솔 줄의 시각. 보는 사람 브라우저의 언어와 상관없이 창의 다른 시각과 같은 모양이다 */
+export const consoleClock = (timestamp: Date): string => (Number.isNaN(timestamp.getTime()) ? "" : CLOCK.format(timestamp));
+
+/** CDP 의 `Runtime.consoleAPICalled` 수준(log · info · debug · warning · error · assert …)을 셋으로 접는다 */
+const levelOf = (level: string): ConsoleLevel =>
+{
+    switch (level)
+    {
+        case "warning":
+        case "warn":
+            return "warn";
+        case "error":
+        case "assert":
+            return "error";
+        default:
+            return "log";
+    }
+};
 
 const decodeMessage = Schema.decodeUnknownOption(Schema.fromJsonString(Message));
 
 /**
- * 스트림이 보낸 말. 곁칸이 쓰는 프레임과 주소만 읽고 나머지(`status` · `console`)는 `undefined` 다.
+ * 스트림이 보낸 말. 곁칸이 쓰는 프레임 · 주소 · 콘솔만 읽고 나머지(`status` 등)는 `undefined` 다.
  * ⚠ 연결하자마자 오는 것은 `url` 이 아니라 `tabs` 다(2026-11-08 실물). 활성 탭의 주소를 `url` 로 읽는다.
+ * ⚠ 콘솔은 agent-browser 의 `console`(`level` · `text` · `timestamp`, 날 CDP 값인 `args` 는 버린다)과 `page_error` 를 한 꼴로 읽고, 글은 `CONSOLE_TEXT_LIMIT` 에서 자른다.
  */
 export const incoming = (text: string): Incoming | undefined =>
 {
     const decoded = Option.getOrUndefined(decodeMessage(text));
 
-    if (decoded?.type !== "tabs")
+    switch (decoded?.type)
     {
-        return decoded;
+        case "tabs":
+        {
+            const active = decoded.tabs.find((tab) => tab.active);
+
+            return active === undefined ? undefined : { type: "url", url: active.url };
+        }
+        case "console":
+            return { type: "console", level: levelOf(decoded.level), message: clip(decoded.text), timestamp: decoded.timestamp };
+        case "page_error":
+            return { type: "console", level: "error", message: clip(decoded.text), timestamp: decoded.timestamp };
+        default:
+            return decoded;
     }
-
-    const active = decoded.tabs.find((tab) => tab.active);
-
-    return active === undefined ? undefined : { type: "url", url: active.url };
 };
 
 export const viewerHello = (token: string): string => JSON.stringify({ type: "viewer", token });

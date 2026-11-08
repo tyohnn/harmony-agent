@@ -56,6 +56,8 @@ sockets.on("connection", (socket) =>
         // ⚠ 실물은 연결하자마자 `url` 이 아니라 `tabs` 를 낸다(2026-11-08)
         socket.send(JSON.stringify({ type: "tabs", tabs: [{ active: true, label: null, tabId: "t1", title: "시작", type: "page", url: "https://docs.example.com/start" }], timestamp: Date.now() }));
         seq += 1;
+        // 콘솔은 agent-browser 의 꼴(`level` 은 CDP 의 것, `args` 는 날 CDP 값)이다
+        socket.send(JSON.stringify({ type: "console", level: "warning", text: "느린 요청이 있어요", timestamp: Date.now(), args: [{ type: "string", value: "느린 요청이 있어요" }] }));
         socket.send(JSON.stringify({ type: "frame", seq, data: frame, metadata: { deviceWidth: 1280, deviceHeight: 720, pageScaleFactor: 1, offsetTop: 0, scrollOffsetX: 0, scrollOffsetY: 0, timestamp: Date.now() } }));
         socket.on("message", (next) => received.push(String(next)));
     });
