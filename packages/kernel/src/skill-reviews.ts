@@ -56,7 +56,27 @@ const looksLike = (mediaType: string, bytes: Uint8Array): boolean =>
     }
 };
 
-/** 그림이라 적힌 파일 가운데 머리 바이트가 맞지 않거나 바이트를 찾지 못한 것은 형식을 모르는 파일로 돌린다 */
+/**
+ * 바이트 전체가 UTF-8 글로 읽히는가. 진짜 그림은 머리 뒤에 UTF-8 로 읽히지 않는 바이트가 꼭 섞인다.
+ *
+ * ⚠ 머리 바이트만으로는 그림이라 믿지 않는다(Vercel 보안 리뷰 #31). 에이전트는 `skill.propose` 로 UTF-8 글만 올리므로 `GIF8` 로 시작하는 글을
+ *    `.gif` 로 내면 머리는 맞는다. 그 뒤의 지시문을 리뷰어가 읽지 못한 채 판 전체가 통과하던 것을 막는다.
+ */
+const readsAsText = (bytes: Uint8Array): boolean =>
+{
+    try
+    {
+        decoder.decode(bytes);
+
+        return true;
+    }
+    catch
+    {
+        return false;
+    }
+};
+
+/** 그림이라 적힌 파일 가운데 머리 바이트가 맞지 않거나, 바이트를 찾지 못했거나, 통째로 글로 읽히는 것은 형식을 모르는 파일로 돌린다 */
 const checkedImages = async (version: SkillVersion, files: ReadonlyArray<SkillFile>, images: ReadonlySet<string>, config: KernelConfig): Promise<ReadonlyArray<SkillFile>> =>
     Promise.all(files.map(async (file) =>
     {
@@ -67,7 +87,7 @@ const checkedImages = async (version: SkillVersion, files: ReadonlyArray<SkillFi
 
         const read = await skillFileBytes(version, file.path, config);
 
-        return read !== undefined && looksLike(file.mediaType, read.bytes) ? file : { ...file, mediaType: "application/octet-stream" };
+        return read !== undefined && looksLike(file.mediaType, read.bytes) && !readsAsText(read.bytes) ? file : { ...file, mediaType: "application/octet-stream" };
     }));
 
 /** 리뷰어가 읽을 글. 하나라도 읽지 못하면 `undefined` 다 */

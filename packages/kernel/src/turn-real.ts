@@ -16,7 +16,7 @@ import type { LiveSession, PreparedMessage, TurnHandle } from "./registry";
 import type { RunContext } from "./run";
 import { seatKey } from "./runner/host";
 import { seatDrive } from "./seat-drive";
-import { prepareSeat, seatPlaces } from "./seats";
+import { prepareSeat, seatDriveMirrors, seatPlaces } from "./seats";
 import { withSessionCredentials } from "./session-spec";
 import type { SliceDeadlines, SliceOutcome } from "./slice";
 import { SYSTEM_TOOLS } from "./system-tools/index";
@@ -106,7 +106,8 @@ export const realTurn = async (session: LiveSession, config: KernelConfig, conte
     //    작업 폴더(머리의 `seat`)와 드라이브의 자리(지금 정한 자리)가 어긋나면 드라이브를 붙이지 않는다. 둘이 다른 자리를 가리키면 안 된다
     const seated = seatPlaces(seat);
     const seatDisk = instance === undefined || seated === undefined || seated.work !== session.places.cwd ? undefined : prepareSeat(config.root, seat);
-    const drive = instance === undefined || seatDisk === undefined ? undefined : await seatDrive(session.id, { id: instance.record.id, name: instance.record.name }, seatDisk, config).catch((error: unknown) =>
+    // ⚠ 자리 사이를 막지 않는 호스트(여러 사람이 쓰는 배포)에서는 디스크에 내려받지 않는다(`seatDriveMirrors`, Vercel 보안 리뷰 #28)
+    const drive = instance === undefined || seatDisk === undefined || !seatDriveMirrors() ? undefined : await seatDrive(session.id, { id: instance.record.id, name: instance.record.name }, seatDisk, config).catch((error: unknown) =>
     {
         console.error(`[kernel] 자리의 드라이브를 정하지 못했어요(${session.id})`, error);
 

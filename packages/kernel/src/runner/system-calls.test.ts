@@ -121,6 +121,62 @@ describe("서버가 창구에 알리는 시스템 도구의 호출", () =>
         expect(log).toEqual(["expect tu1 붙듦", "expect tu2 풀림"]);
     });
 
+    it("「승인 요청」 방식이면 묻지 않는 목록에 없는 쓰기 도구는 훅이 빈 답이어도 붙든 채로 적고, 사람이 허락해야 푼다(Vercel 보안 리뷰 #21 · #22)", async () =>
+    {
+        const log: Array<string> = [];
+        const system = {
+            servers: {},
+            allowedTools: ["mcp__os__drive_list"],
+            expect: async (toolUseId: string, _toolName: string, _input: unknown, held: boolean) =>
+            {
+                log.push(`expect ${toolUseId} ${held ? "붙듦" : "풀림"}`);
+            },
+            hold: async (toolUseId: string) =>
+            {
+                log.push(`hold ${toolUseId}`);
+            },
+            clear: async (toolUseId: string) =>
+            {
+                log.push(`clear ${toolUseId}`);
+            },
+            settle: async (toolUseId: string) =>
+            {
+                log.push(`settle ${toolUseId}`);
+            },
+        };
+        const steps: ReadonlyArray<FakeStep> = [
+            pre("tu1"),
+            { kind: "permission", toolName: "mcp__os__drive_write", toolUseId: "tu1", input: { path: "tu1" } },
+            pre("tu2", "mcp__os__drive_list"),
+            pre("tu3", "Bash"),
+            { kind: "message", message: result },
+        ];
+
+        await runReal({ ...contextOf([]), ask: async () => "allow" }, config, { ...baseTurn, options: { mode: "default" }, system }, inlineHost(fakeSdk(steps, usage).sdk));
+
+        expect(log).toEqual(["expect tu1 붙듦", "hold tu1", "clear tu1", "expect tu2 풀림", "expect tu3 풀림"]);
+    });
+
+    it("「자동」 · 「모든 권한 허용」 방식은 SDK 가 사람에게 묻지 않고 정하므로 훅이 빈 답인 쓰기 도구를 붙들지 않는다", async () =>
+    {
+        for (const mode of ["auto", "bypassPermissions"])
+        {
+            const log: Array<string> = [];
+            const system = {
+                servers: {},
+                allowedTools: [],
+                expect: async (toolUseId: string, _toolName: string, _input: unknown, held: boolean) =>
+                {
+                    log.push(`expect ${toolUseId} ${held ? "붙듦" : "풀림"}`);
+                },
+            };
+
+            await runReal(contextOf([]), config, { ...baseTurn, options: { mode }, system }, inlineHost(fakeSdk([pre("tu1"), { kind: "message", message: result }], usage).sdk));
+
+            expect(log).toEqual(["expect tu1 풀림"]);
+        }
+    });
+
     it("붙들기를 장부에 적지 못하면 사람이 허락해도 승인을 거절로 답하고 그 호출을 지운다", async () =>
     {
         const log: Array<string> = [];

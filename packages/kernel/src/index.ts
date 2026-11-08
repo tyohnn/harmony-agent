@@ -4,9 +4,12 @@ export { authKind, chooseTenant, gate, kernelOf, orgCookie, prepareAuth, signIn,
 export { ACCOUNT_NAME_LIMIT, PASSWORD_MIN, signUpForInvitation } from "./auth/invite";
 export type { InviteSignUp } from "./auth/invite";
 export type { Authenticator, SignIn, TenantChoice } from "./auth/gate";
+export { crossSiteLogin } from "./auth/login-origin";
 export { hasSessionCookie, jarOf, LOCAL_SESSION_COOKIE, ORG_COOKIE, serializeCookie } from "./auth/cookies";
 export type { CookieJar, SetCookie } from "./auth/cookies";
 export { COLLEAGUE_USER, NEIGHBOR_TENANT, NEIGHBOR_USER, SEED_ACCOUNTS, SEED_PASSWORD } from "./auth/seed";
+export { DEMO_TEAM_NAME, seedDemo } from "./demo/seed";
+export type { DemoSeed } from "./demo/seed";
 export type { Upload } from "./attachments";
 export type { FileNode, FileRead } from "./files";
 export {

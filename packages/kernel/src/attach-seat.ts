@@ -1,6 +1,5 @@
-import { createHash, randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { createHash } from "node:crypto";
+import { join } from "node:path";
 
 import { channelOfKey, currentVersionOf, loadedApps, loadedSkills, validSkillName, validSkillPath, type ChannelScope, type SkillVersion } from "@os-playground/agents";
 import type { AppManifest } from "@os-playground/apps";
@@ -9,6 +8,7 @@ import { loadedForSeat } from "./attach";
 import { threadOfSession } from "./channel-context";
 import { channelMarkOf } from "./channel-session";
 import type { KernelConfig } from "./config";
+import { ensurePlugin } from "./plugin-folder";
 import { skillFileBytes, skillFilesOf } from "./skill-folders";
 
 /**
@@ -65,7 +65,6 @@ const channelOfSeat = async (sessionId: string, config: KernelConfig): Promise<C
     return mark === undefined ? undefined : channelOfKey(mark.key);
 };
 
-/** 승인한 지금 판의 독립 스킬을 폴더째 플러그인 폴더 하나로 쓴다. 같은 판들이면 같은 폴더라 다시 쓰지 않는다 */
 /** 판의 파일을 모두 읽는다. 경로가 서지 않거나 바이트를 찾지 못한 파일이 하나라도 있으면 `undefined` 다 */
 const readAll = async (version: SkillVersion, config: KernelConfig): Promise<ReadonlyArray<{ readonly path: string; readonly bytes: Uint8Array }> | undefined> =>
 {
@@ -87,6 +86,7 @@ const readAll = async (version: SkillVersion, config: KernelConfig): Promise<Rea
     return files;
 };
 
+/** 승인한 지금 판의 독립 스킬을 폴더째 플러그인 폴더 하나로 쓴다. 같은 판들이면 같은 폴더이고, 싣기 전마다 승인한 글과 견준다 */
 const orgSkillPlugin = async (skillIds: ReadonlyArray<string>, config: KernelConfig): Promise<SeatLoad["skills"]> =>
 {
     const picked: Array<{ readonly name: string; readonly version: SkillVersion; readonly files: ReadonlyArray<{ readonly path: string; readonly bytes: Uint8Array }> }> = [];
@@ -132,48 +132,15 @@ const orgSkillPlugin = async (skillIds: ReadonlyArray<string>, config: KernelCon
     const fingerprint = ordered.map((each) => ({ name: each.name, files: skillFilesOf(each.version).map((file) => [file.path, file.sha256]) }));
     const hash = createHash("sha256").update(JSON.stringify(fingerprint)).digest("hex").slice(0, 16);
     const dir = join(config.root, ".sessions", "plugins", config.tenantId, "org", hash);
-    const manifest = join(dir, ".claude-plugin", "plugin.json");
+    const files = [
+        ...ordered.flatMap((each) => each.files.map((file) => ({ path: `skills/${each.name}/${file.path}`, bytes: file.bytes }))),
+        { path: ".claude-plugin/plugin.json", bytes: new TextEncoder().encode(`${JSON.stringify({ name: "org", version: "1.0.0", description: "조직의 독립 스킬" }, null, 2)}\n`) },
+    ];
 
-    if (!existsSync(manifest))
+    // ⚠ 폴더가 있어도 싣기 전마다 승인한 글과 견주고 다르면 다시 짓는다(`plugin-folder.ts`, Vercel 보안 리뷰 #29). 짓지 못하면 독립 스킬만 싣지 않는다
+    if (!ensurePlugin(dir, files))
     {
-        // ⚠ 임시 폴더에 다 쓴 뒤 한 번에 옮긴다. 같은 판의 두 차례가 겹쳐도 읽는 쪽이 쓰다 만 파일을 보지 않는다
-        const staging = `${dir}.${randomUUID()}.tmp`;
-
-        try
-        {
-            for (const each of ordered)
-            {
-                for (const file of each.files)
-                {
-                    const target = join(staging, "skills", each.name, ...file.path.split("/"));
-
-                    mkdirSync(dirname(target), { recursive: true });
-                    writeFileSync(target, file.bytes);
-                }
-            }
-
-            mkdirSync(join(staging, ".claude-plugin"), { recursive: true });
-            writeFileSync(join(staging, ".claude-plugin", "plugin.json"), `${JSON.stringify({ name: "org", version: "1.0.0", description: "조직의 독립 스킬" }, null, 2)}\n`);
-            mkdirSync(dirname(dir), { recursive: true });
-        }
-        catch (error)
-        {
-            // ⚠ 쓰기가 깨져도 차례는 돈다. 독립 스킬만 싣지 않는다
-            rmSync(staging, { recursive: true, force: true });
-            console.warn(`[kernel] 독립 스킬 폴더를 쓰지 못했어요: ${error instanceof Error ? error.message : String(error)}`);
-
-            return { plugins: [], names: [] };
-        }
-
-        try
-        {
-            renameSync(staging, dir);
-        }
-        catch
-        {
-            // 다른 차례가 먼저 옮겼다. 같은 글이라 그쪽을 쓴다
-            rmSync(staging, { recursive: true, force: true });
-        }
+        return { plugins: [], names: [] };
     }
 
     return { plugins: [{ type: "local", path: dir, skipMcpDiscovery: true }], names: ordered.map((file) => `org:${file.name}`) };
