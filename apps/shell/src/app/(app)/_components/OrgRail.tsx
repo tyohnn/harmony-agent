@@ -8,7 +8,7 @@ import { Button } from "@os-playground/ui/components/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@os-playground/ui/components/tooltip";
 import { Plus } from "@os-playground/ui/icons";
 
-import { initialOf, switchOrg, type Me } from "@/lib/meApi";
+import { initialOf, moveToOrg, type Me } from "@/lib/meApi";
 import { waitingCount } from "@/lib/nav";
 import { paths } from "@/lib/paths";
 
@@ -21,7 +21,7 @@ import { CreateOrgDialog } from "./CreateOrgDialog";
  *    앞 조직의 것으로 남지 않게 문서를 통째로 다시 읽는다.
  * ⚠ 목록 끝의 「+」는 조직 만들기(12c)다. 서버가 구운 틀과 기다리는 동안의 레일에서는 꺼 둔다.
  * ⚠ 배지는 지금 조직에서 승인을 기다리는 세션의 수다(채널의 스레드도 센다). 주소가 바뀔 때마다 다시 센다. 다른 조직의 수는 세지 않는다.
- * ⚠ 레일은 셸 블록 밖에 선다. 블록의 사이드바가 화면 왼쪽에 붙박인(`fixed`) 판이라, 셸이 레일의 폭만큼 그 판을 오른쪽으로 민다(`AppShell`).
+ * ⚠ 레일은 셸 블록의 판 밖에 서고, 맨 위 띠의 단추와 ⌘⇧S 로 여닫는다(`AppShell` · `orgRailToggle`).
  */
 const isStatusRow = (value: unknown): value is { readonly status?: string } =>
     typeof value === "object" && value !== null && (!("status" in value) || typeof value.status === "string");
@@ -72,17 +72,7 @@ function Other({ id, name }: { readonly id: string; readonly name: string })
                         onClick={() =>
                         {
                             setMoving(true);
-                            void switchOrg(id).then((sent) =>
-                            {
-                                if (sent.ok)
-                                {
-                                    window.location.assign(paths.home());
-
-                                    return;
-                                }
-
-                                setMoving(false);
-                            });
+                            void moveToOrg(id).then((moved) => moved || setMoving(false));
                         }}
                     />
                 }

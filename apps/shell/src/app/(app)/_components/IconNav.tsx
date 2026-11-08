@@ -13,7 +13,7 @@ import { navigation, paths } from "@/lib/paths";
 
 /**
  * 아이콘 줄. Slack 의 조직 레일 옆 줄(홈 · DM · 내 활동 · 파일 …)을 따른다(화면 사진): 아이콘 위, 이름 아래의 칸이 세로로 서고,
- * 맨 아래에 「만들기」(새 세션)와 계정 얼굴이 선다.
+ * 맨 아래에 「새 대화」와 계정 얼굴이 선다.
  *
  * ⚠ 칸은 「홈」 · 「내 활동」 · 루트 메뉴(`navigation.roots`)다. 루트 메뉴를 누르면 사이드바가 그 메뉴의 2차 겹으로 바뀐다(`SideNav`).
  *    「홈」은 맨 위 겹(팀 · 채널 · DM)이다.
@@ -88,7 +88,7 @@ export function IconNav({ account }: { readonly account: React.ReactNode })
             <div className="mt-auto flex flex-col items-center gap-3">
                 <Link
                     href={paths.sessions()}
-                    aria-label="만들기"
+                    aria-label="새 대화"
                     className="flex size-9 items-center justify-center rounded-full bg-foreground/10 text-foreground/80 hover:bg-foreground/20 hover:text-foreground [&_svg]:size-5"
                 >
                     <Plus aria-hidden />

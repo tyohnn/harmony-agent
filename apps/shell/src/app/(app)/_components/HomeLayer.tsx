@@ -70,7 +70,6 @@ export function HomeLayer({ pathname, current, activeSession, sections, onSearch
                 </SidebarMenuItem>
             </SidebarMenu>
 
-
             <NavSection label="팀" action={<Button variant="ghost" size="icon-xs" aria-label="팀 만들기" onClick={onCreateTeam} disabled={onCreateTeam === undefined}><Plus aria-hidden /></Button>}>
                 {sections === undefined
                     ? <NavPendingRows />

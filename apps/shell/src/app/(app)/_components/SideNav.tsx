@@ -12,7 +12,7 @@ import type { SearchItem } from "@/lib/search";
 import { CreateTeamDialog } from "../teams/_components/CreateTeamDialog";
 import { DrillLayer } from "./DrillLayer";
 import { HomeLayer } from "./HomeLayer";
-import { SEARCH_EVENT, takeSearchRequest } from "./TopBar";
+import { onSearchRequest, takeSearchRequest } from "./searchRequest";
 
 /**
  * 사이드바. 겹이 둘이다(`@/lib/nav`): 맨 위 겹(조직의 사이드바)과, 루트 메뉴(에이전트 · 팀 · 앱 · 드라이브)에서 들어가는 2차 겹.
@@ -120,11 +120,7 @@ function LiveNav({ first }: { readonly first: Promise<NavLists> })
             }
         };
 
-        const onSearch = (): void =>
-        {
-            takeSearchRequest();
-            setSearching(true);
-        };
+        const stop = onSearchRequest(() => setSearching(true));
 
         // 사이드바가 서기 전에 맨 위 띠의 검색칸을 눌렀으면 지금 연다
         if (takeSearchRequest())
@@ -133,12 +129,11 @@ function LiveNav({ first }: { readonly first: Promise<NavLists> })
         }
 
         window.addEventListener("keydown", onKey);
-        window.addEventListener(SEARCH_EVENT, onSearch);
 
         return () =>
         {
             window.removeEventListener("keydown", onKey);
-            window.removeEventListener(SEARCH_EVENT, onSearch);
+            stop();
         };
     }, []);
 
