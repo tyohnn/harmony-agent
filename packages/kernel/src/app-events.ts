@@ -300,7 +300,12 @@ export const detachAppEvents = async (filter: { readonly appId: string } | { rea
     return subscriptions.length;
 };
 
-/** 앱을 지운다. 그 앱의 이벤트 구독을 먼저 끊고, 금고의 자격 증명을 철회하고 지운다(7b-2). 설치한 앱이 아니면 `false` 다 */
+/**
+ * 앱을 지운다. 그 앱의 이벤트 구독을 먼저 끊고, 금고의 자격 증명을 철회하고 지운다(7b-2). 설치한 앱이 아니면 `false` 다.
+ *
+ * ⚠ **도구 정책 줄은 지우지 않는다**(2026-11-08). 구성원도 앱을 지울 수 있으니, 지우면서 소유자가 건 「막기」 · 「승인 필요」가 사라지면 같은 번호로
+ * 다시 설치해 한계를 벗는다. 정책을 지우는 길은 소유자의 도구 권한 창구(정하지 않음으로 되돌리기)뿐이다.
+ */
 export const removeApp = async (appId: string, config: KernelConfig): Promise<boolean> =>
 {
     if ((await getApp(appId, config)) === undefined)
@@ -312,7 +317,6 @@ export const removeApp = async (appId: string, config: KernelConfig): Promise<bo
     await forgetAppGrant(appId, config);
     await forgetAgentAccounts({ appId }, config);
     await forgetAppCredentials(appId, config);
-    await config.store.deleteToolPermissions(config.tenantId, appId);
 
     return uninstallApp(appId, config);
 };

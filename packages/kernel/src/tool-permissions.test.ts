@@ -4,7 +4,7 @@ import { memoryStore } from "@os-playground/agents";
 import type { ToolPolicy } from "@os-playground/apps";
 
 import { toolFilterOf } from "./app-tool-filter";
-import { autoAllowedTools, askedTools, hiddenTools } from "./app-turn";
+import { appTurn, autoAllowedTools, askedTools, hiddenTools } from "./app-turn";
 import { removeApp } from "./app-events";
 import { installApp } from "./apps";
 import { ensureTenant, kernelFor, localConfig, type KernelConfig } from "./config";
@@ -82,11 +82,25 @@ describe("도구 권한: 고치기", () =>
         expect(await toolPermissionsOfTenant(owner)).toEqual({ [APP]: { search: "ask" } });
     });
 
-    it("앱을 지우면 그 앱의 정책도 지운다", async () =>
+    it("구성원이 앱을 지우고 다시 설치해도 소유자가 막은 도구는 막혀 있다", async () =>
     {
-        await changeToolPermissions(APP, [{ tool: "search", policy: "ask" }], owner, NOW);
-        await removeApp(APP, owner);
+        await changeToolPermissions(APP, [{ tool: "delete_page", policy: "block" }, { tool: "search", policy: "ask" }], owner, NOW);
 
+        expect(await removeApp(APP, member)).toBe(true);
+        expect(await toolPermissionsOf(APP, owner)).toEqual({ delete_page: "block", search: "ask" });
+
+        await installApp({ id: APP, name: "노션", server: { url: "http://127.0.0.1:1/mcp" }, permissions: [] }, member, NOW);
+
+        expect((await toolFilterOf({ id: APP }, member))?.("delete_page")).toBe(false);
+    });
+
+    it("정책을 지우는 길은 소유자가 정하지 않음으로 되돌리는 것뿐이다", async () =>
+    {
+        await changeToolPermissions(APP, [{ tool: "delete_page", policy: "block" }], owner, NOW);
+        await removeApp(APP, owner);
+        await installApp({ id: APP, name: "노션", server: { url: "http://127.0.0.1:1/mcp" }, permissions: [] }, owner, NOW);
+
+        expect(await changeToolPermissions(APP, [{ tool: "delete_page" }], owner, NOW)).toEqual({ ok: true, policies: {} });
         expect(await toolPermissionsOf(APP, owner)).toEqual({});
     });
 
@@ -140,6 +154,20 @@ describe("도구 권한: 세션에 싣기", () =>
         expect(shown?.("delete_page")).toBe(false);
         expect(shown?.("search")).toBe(true);
         expect(shown?.("create_page")).toBe(true);
+    });
+});
+
+describe("도구 권한: 막기는 실패 시 열리지 않는다", () =>
+{
+    it("도구 목록 읽기가 실패해도 조직이 막은 도구는 disallowedTools 에 있다", async () =>
+    {
+        await changeToolPermissions(APP, [{ tool: "delete_page", policy: "block" }, { tool: "search", policy: "ask" }], owner, NOW);
+
+        const context: RunContext = { prompt: "p", cwd: "/", emit: () => undefined, ask: async () => "deny" as const, askQuestion: async () => undefined, signal: new AbortController().signal };
+        const turn = await appTurn([{ id: APP, name: "노션", server: { url: "http://127.0.0.1:1/mcp" }, permissions: [] }], "s1", context, owner);
+
+        expect(turn.disallowedTools).toContain("mcp__notion__delete_page");
+        expect(turn.disallowedTools).not.toContain("mcp__notion__search");
     });
 });
 

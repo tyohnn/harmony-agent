@@ -265,18 +265,20 @@ export const modelHeaders = (appId: string, sessionId: string, tenantId: string,
  * 막힌 앱(연결하지 않음 · 다시 연결 · 범위 모자람)은 넘기지 않는다.
  */
 /** 스토어의 목록이 보류한 도구의 이름. 거를 것이 없으면 서버를 부르지 않는다 */
-const heldTools = async (app: AppManifest, config: KernelConfig): Promise<ReadonlyArray<string>> =>
+const heldTools = async (app: AppManifest, config: KernelConfig, policies: ToolPolicies): Promise<ReadonlyArray<string>> =>
 {
-    const shown = await toolFilterOf(app, config);
+    const shown = await toolFilterOf(app, config, policies);
 
     if (shown === undefined)
     {
         return [];
     }
 
+    // ⚠ 조직이 「막기」로 정한 도구는 서버의 도구 목록을 읽지 못해도 늘 막는다(실패 시 열리지 않는다). 보류는 목록이 있어야 알 수 있다.
+    const blocked = Object.entries(policies).filter(([, policy]) => policy === "block").map(([tool]) => tool);
     const all = await withClient(app, config, async (client) => listAllTools(client)).catch(loggedAs(`앱의 도구 목록을 읽지 못했어요(${app.id})`, []));
 
-    return all.map((tool) => tool.name).filter((name) => !shown(name));
+    return [...new Set([...blocked, ...all.map((tool) => tool.name).filter((name) => !shown(name))])];
 };
 
 export const appTurn = async (apps: ReadonlyArray<AppManifest>, sessionId: string, context: RunContext, config: KernelConfig): Promise<AppTurn> =>
@@ -290,7 +292,7 @@ export const appTurn = async (apps: ReadonlyArray<AppManifest>, sessionId: strin
         return { app, token: bearer.kind === "token" ? bearer.token : undefined, connection, blocked: !listed.ok && AUTH_FAILURES.has(listed.reason), tools: listed.ok ? listed.value : [], policies: await toolPermissionsOf(app.id, config) };
     }));
     const usable = catalogs.filter((catalog) => !catalog.blocked);
-    const held = (await Promise.all(usable.map(async ({ app }) => (await heldTools(app, config)).map((name) => appToolName(app.id, name))))).flat();
+    const held = (await Promise.all(usable.map(async ({ app, policies }) => (await heldTools(app, config, policies)).map((name) => appToolName(app.id, name))))).flat();
     const entries = new Map(usable.flatMap(({ app, tools }) => tools.map((tool): readonly [string, AppToolEntry] =>
     {
         const template = templateOf(tool.meta);

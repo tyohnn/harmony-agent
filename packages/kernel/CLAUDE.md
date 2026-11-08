@@ -108,7 +108,7 @@ Agent SDK 어댑터입니다. 실물 세션과 녹취 재생이 같은 사건(`@
 | `own-bundle.ts` | 콘솔이 앱 하나를 볼 때의 첫 판정(`ownBundle`): 부른 사람의 프로필이 그 앱 번호의 묶음을 가졌는가. 애널리틱스 · 공유된 대화 · 평가가 지난다 |
 | `app-evals.ts` | 콘솔의 평가(7d-4): 평가 세트(`evalSet`, 최근 실행 10개와 견준 바뀜) · 케이스 담기(`addEvalCase`, 같은 말은 409) · 제출의 테스트 케이스 가져오기(`importReviewCases`) · 빼기 · 판에 돌리기(`runEval`, 30개까지) |
 | `eval-runners.ts` | 평가의 실행기(`CaseRunner`): 실물(`realRunner`, Agent SDK 로 그 판의 서버 하나만 붙인다) · 시험(`scriptedRunner`, 모델 없이 기대한 도구를 부른다) · 고르기(`evalRunnerFor`: `KERNEL_EVAL_RUNNER=scripted` → 실물 모드 → 없음) |
-| `app-tool-filter.ts` | 스토어의 목록으로 설치한 앱의 보일 도구와 조직이 「막기」로 정한 도구(`toolFilterOf`). 도구 목록 · 화면의 도구 부르기 · 화면의 목록 · 모델의 맥락이 함께 거른다. 커넥터의 도구 권한은 `tool-permissions.ts`(2026-11-08): 앱의 정책 읽기(`toolPermissionsOf` · `toolPermissionsOfTenant`, 조직의 누구나)와 고치기(`changeToolPermissions`: 소유자만, 설치한 앱만, 도구 이름 200자 · 한 번에 500줄). 조직의 한계라서 정하지 않은 도구는 지금 동작 그대로다. 세션에 싣는 일은 `app-turn.ts` 가 한다 |
+| `app-tool-filter.ts` | 스토어의 목록으로 설치한 앱의 보일 도구와 조직이 「막기」로 정한 도구(`toolFilterOf`). 도구 목록 · 화면의 도구 부르기 · 화면의 목록 · 모델의 맥락이 함께 거른다. 커넥터의 도구 권한은 `tool-permissions.ts`(2026-11-08): 앱의 정책 읽기(`toolPermissionsOf` · `toolPermissionsOfTenant`, 조직의 누구나)와 고치기(`changeToolPermissions`: 소유자만, 설치한 앱만, 도구 이름 200자 · 한 번에 500줄). 조직의 한계라서 정하지 않은 도구는 지금 동작 그대로다. 앱을 지워도 정책 줄은 남아(`removeApp` 은 지우지 않는다) 같은 번호로 다시 설치하면 한계가 그대로 걸리고, 지우는 길은 소유자의 정하지 않음뿐이다. 막은 도구는 도구 목록 읽기가 실패해도 `disallowedTools` 에 늘 든다 세션에 싣는 일은 `app-turn.ts` 가 한다 |
 | `sessions.ts` | `registry` · `turns` · `catalog` · `instances` · `wake` 를 모아 내보낸다 |
 
 ## 지키는 것

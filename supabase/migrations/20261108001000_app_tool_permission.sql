@@ -3,7 +3,7 @@
 -- app_tool_permission    조직 하나 · 앱 하나 · 도구 하나에 한 줄. 줄이 없으면 정하지 않은 도구라 지금 동작 그대로다(읽기는 묻지 않고 쓰기는 대화의 권한 방식을 따른다).
 --
 -- ⚠ policy 는 코드의 TOOL_POLICIES(packages/apps/src/tool-permission.ts)와 짝이다. 한쪽을 고치면 다른 쪽도 함께 고친다.
--- ⚠ app_id 는 os.app_installation 의 외래 키가 아니다(app_grant 와 같은 까닭). 앱을 지울 때 커널이 줄을 함께 지운다.
+-- ⚠ app_id 는 os.app_installation 의 외래 키가 아니다(app_grant 와 같은 까닭). 앱을 지워도 줄은 남긴다(구성원이 지우고 다시 설치해 소유자의 한계를 벗지 못하게). 줄은 소유자의 정하지 않음으로만 지운다.
 -- ⚠ updated_by 는 마지막으로 고친 사람이다. 사람을 뺀 뒤에도 기록은 남아야 해서 외래 키를 걸지 않는다.
 -- ⚠ RLS 는 모두 거절이다(20261104000002 와 같은 모양). 표는 서버(커널)만 service_role 로 읽고 쓰며, 조직 소유자만 고치는 판정은 커널이 한다.
 
