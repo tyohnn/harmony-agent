@@ -11,7 +11,8 @@ import { initialOf, moveToOrg, type Me } from "@/lib/meApi";
 import { CreateOrgDialog } from "./CreateOrgDialog";
 
 /**
- * 조직 목록을 숨겼을 때의 조직 고르기. Slack 처럼 아이콘 줄 맨 위에 지금 조직의 칸이 서고, 누르면 속한 조직들과 「조직 만들기」가 펼쳐진다.
+ * 조직 목록을 숨겼을 때의 조직 고르기. Slack 처럼 아이콘 줄 맨 위에 지금 조직의 칸이 서고, 마우스를 올리면(누르거나 키보드로 열어도) 속한
+ * 조직들과 「조직 만들기」가 펼쳐진다.
  *
  * ⚠ 조직 목록(레일)이 보일 때는 숨는다. 같은 것이 두 번 서지 않게 문서의 `data-org-rail` 로 CSS 가 고른다(`orgRailToggle`).
  * ⚠ 들어온 사람이 오기 전에는 같은 크기의 막대가 선다(`OrgSwitcherFrame`).
@@ -37,6 +38,9 @@ export function OrgSwitcher({ me: loading }: { readonly me: Promise<Me | undefin
         <>
             <DropdownMenu>
                 <DropdownMenuTrigger
+                    openOnHover
+                    delay={100}
+                    closeDelay={200}
                     aria-label={`조직 고르기, 지금 ${me.current.name}`}
                     className={cn(TILE, "bg-primary text-primary-foreground ring-2 ring-foreground/80 ring-offset-2 ring-offset-background")}
                 >
