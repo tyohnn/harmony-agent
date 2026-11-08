@@ -9,6 +9,7 @@ import { encodeLine, type RecordingEntry, type SessionEvent } from "@os-playgrou
 
 import { localConfig, type KernelConfig } from "./config";
 import { signHook } from "./hooks";
+import { sendToDm } from "./dm";
 import { createAgent, hire, type DeploymentSpec } from "./instances";
 import { onDeploymentEvent } from "./outbound";
 import { flushSession, forgetSessions, subscribe } from "./sessions";
@@ -246,6 +247,24 @@ describe("깨우기", () =>
         expect(events.filter((event) => event.kind === "user.said").map((event) => event.kind === "user.said" && event.text)).toEqual([TODAY, FOLLOW_UP]);
         expect(events.find((event) => event.kind === "user.said")).not.toHaveProperty("attachments");
         expect(await config.store.listSessions(config.tenantId, { instanceId: id })).toHaveLength(1);
+    });
+
+    it("마지막 세션을 잇는 배포도 사람의 DM 은 잇지 않는다. 밖에서 온 말이 그 사람의 범위로 돌면 안 된다(12b)", async () =>
+    {
+        const id = await deploy({ hookTarget: "latest_session" });
+        const dm = await sendToDm(id, { text: FOLLOW_UP }, config);
+        const dmId = typeof dm === "object" ? dm.id : "";
+
+        await settle(dmId);
+
+        const hooked = await receiveHook(id, { headers: await sign(id, "", "msg_dm"), body: "" }, config, NINE);
+        const sessionId = hooked.kind === "ran" ? hooked.run.sessionId ?? "" : "";
+
+        await settle(sessionId);
+
+        expect(sessionId).not.toBe("");
+        expect(sessionId).not.toBe(dmId);
+        expect((await config.store.getSession(config.tenantId, sessionId))?.openedBy).toBeUndefined();
     });
 
     it("지금 실행은 수동 실행으로 남고 밖으로 알리지 않으며, 멈춘 배포도 지금 실행은 된다", async () =>

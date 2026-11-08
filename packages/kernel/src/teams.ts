@@ -4,6 +4,7 @@ import { canSeeChannel, purposeVerdict, teamRemoval, type Actor, type ChannelVis
 
 import { rosterOf } from "./access";
 import { ensureTenant, personOf, type KernelConfig } from "./config";
+import { isManagedDeployment } from "./managed";
 
 /**
  * 팀(10단계). 팀은 조직의 사람과 고용한 에이전트(배포)가 함께 있는 상설 단위이고, 팀장 에이전트 하나와 팀 공간 하나를 둔다
@@ -75,9 +76,10 @@ export const createTeam = async (name: string, config: KernelConfig, now: Date =
  * 조직의 사람이나 고용한 에이전트를 팀원으로 더한다. 조직 밖의 이는 `undefined` 다.
  *
  * ⚠ 팀을 볼 수 있는지는 창구가 먼저 판정한다(`getTeam`). 템플릿 넣기는 아직 팀원이 아닌 사람의 이름으로 비공개 팀을 세우므로 여기서 막지 않는다.
+ * ⚠ 하모니는 DM 에서만 일하므로 팀원으로 더하지 않는다(`managed`, 2026-11-08). 팀장 · 코디네이터는 팀원 · 초대받은 이 가운데서만 고르므로 여기서 막으면 함께 막힌다.
  */
-export const addTeamMember = async (teamId: string, member: Actor, config: KernelConfig, now: Date = new Date()): Promise<Team | undefined> =>
-    config.store.addTeamMember(config.tenantId, teamId, member, now.toISOString());
+export const addTeamMember = async (teamId: string, member: Actor, config: KernelConfig, now: Date = new Date()): Promise<Team | "managed" | undefined> =>
+    member.type === "instance" && await isManagedDeployment(member.instanceId, config) ? "managed" : config.store.addTeamMember(config.tenantId, teamId, member, now.toISOString());
 
 export type TeamMemberRemoval =
     | { readonly kind: "removed"; readonly team: Team }

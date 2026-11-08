@@ -1,0 +1,51 @@
+import { blankConfig, type AgentConfig } from "./definition";
+
+/**
+ * 하모니(2026-11-08). 운영이 정의한 기본 에이전트이고, 조직이 처음 설 때 기본 환경과 함께 고용된다. 사람마다 하모니와의 DM 이 하나 선다
+ * (`docs/decisions/2026-11-08-배포-없이-연-세션을-걷고-기본-에이전트-하모니와의-DM-으로-두며-DM-은-채널-모양이다.md`).
+ *
+ * ⚠ **운영이 관리하는 정의는 조직이 고치지 못한다**(사람의 결정). 표시는 정의의 `metadata` 에 둔다(Managed Agents 에도 있는 칸이다).
+ * ⚠ **조직은 관리 표시를 붙이지 못한다.** 붙일 수 있으면 조직이 만든 정의가 하모니처럼 잠기거나 하모니를 흉내 낸다. 표시는 커널이
+ *    `harmonyConfig` 로 세울 때만 붙는다.
+ */
+export const MANAGED_KEY = "os.managed";
+
+export const HARMONY = "harmony";
+
+export const HARMONY_NAME = "하모니";
+
+const HARMONY_SYSTEM = [
+    "당신은 이 조직의 기본 에이전트 하모니다. 사람과 1:1 로 이야기하며 무엇이든 돕는다.",
+    "짧은 물음에는 이 대화에서 바로 답한다. 파일과 도구를 오래 쓰는 일은 일의 내용을 한 줄로 알리고 시작한다.",
+    "남길 결과물은 드라이브에 둔다. 작업 폴더는 언제든 비워질 수 있다.",
+].join("\n");
+
+type Metadata = Pick<AgentConfig, "metadata">;
+
+export const isManaged = (config: Metadata): boolean => config.metadata?.[MANAGED_KEY] !== undefined;
+
+export const isHarmony = (config: Metadata): boolean => config.metadata?.[MANAGED_KEY] === HARMONY;
+
+/** 하모니의 정의. 기본 제공 도구를 모두 켠 빈 정의에 지침과 관리 표시를 단다 */
+export const harmonyConfig = (): AgentConfig => ({
+    ...blankConfig(HARMONY_NAME),
+    description: "조직마다 있는 기본 에이전트",
+    system: HARMONY_SYSTEM,
+    metadata: { [MANAGED_KEY]: HARMONY },
+});
+
+/**
+ * 조직이 정의를 만들거나(`current` 가 없다) 고칠 때 받아들이는가.
+ *
+ * - `managed`: 지금 정의가 운영이 관리하는 것이다. 같은 설정을 보내도 거절한다.
+ * - `forged`: 새 설정에 관리 표시가 있다.
+ */
+export const definitionChange = (current: AgentConfig | undefined, next: AgentConfig): "allowed" | "managed" | "forged" =>
+{
+    if (current !== undefined && isManaged(current))
+    {
+        return "managed";
+    }
+
+    return isManaged(next) ? "forged" : "allowed";
+};

@@ -20,12 +20,13 @@ import {
 
 import { kernelFor, personOf, type KernelConfig, type KernelEnv } from "./config";
 import { defaultEnvironmentOf } from "./environments";
+import { ensureHarmony } from "./harmony";
 
 /**
  * 조직 만들기 · 초대 · 구성원 빼기와 역할(12c). 판정은 도메인의 `organization.ts` 가 하고, 이 파일은 장부를 읽어 판정에 넘기고 그 답대로 적는다
  * (`docs/decisions/2026-11-05-조직은-사람이-세우고-초대는-이메일에-묶인-링크로-하며-뺀-사람은-다음-요청부터-막는다.md`).
  *
- * ⚠ **조직이 처음 설 때 필요한 것은 `foundTenant` 하나가 세운다.** 조직 행 · 소유자 · 기본 환경이다. 시드와 「조직 만들기」가 함께 쓴다.
+ * ⚠ **조직이 처음 설 때 필요한 것은 `foundTenant` 하나가 세운다.** 조직 행 · 소유자 · 기본 환경 · 하모니다. 시드와 「조직 만들기」가 함께 쓴다.
  * ⚠ **초대의 토큰은 한 번만 보인다.** 장부에는 SHA-256 해시만 두고, 만든 사람에게 돌려준 토큰으로만 링크를 짓는다. 메일은 보내지 않는다.
  * ⚠ **뺀 사람은 다음 요청부터 막힌다.** 관문이 요청마다 장부의 소속을 다시 읽기 때문이다. 세션 쿠키를 지우지 않아도 그 조직에는 들지 못한다.
  * ⚠ 조직을 만드는 사람과 초대를 받는 사람은 아직 그 조직의 구성원이 아니다. 그래서 그 둘은 설정(`KernelConfig`) 대신 프로세스의 설정과 관문이
@@ -39,12 +40,18 @@ export interface Person
     readonly email?: string;
 }
 
-/** 조직이 처음 설 때 필요한 것을 세운다: 조직 행 · 소유자 · 기본 환경. 다시 불러도 덮지 않고 이름과 소유자의 역할만 맞춘다 */
+/**
+ * 조직이 처음 설 때 필요한 것을 세운다: 조직 행 · 소유자 · 기본 환경 · 하모니(2026-11-08). 다시 불러도 덮지 않고 이름과 소유자의 역할만 맞춘다.
+ * 하모니도 하나만 선다(`ensureHarmony`).
+ */
 export const foundTenant = async (env: KernelEnv, tenant: Tenant, owner: Pick<Person, "userId" | "name">, now: Date): Promise<void> =>
 {
+    const config = kernelFor(tenant.id, { kind: "person", userId: owner.userId, role: "owner", name: owner.name }, env);
+
     await env.store.ensureTenant(tenant, now.toISOString());
     await env.store.ensureMember(tenant.id, { userId: owner.userId, role: "owner", name: owner.name }, now.toISOString());
-    await defaultEnvironmentOf(kernelFor(tenant.id, { kind: "person", userId: owner.userId, role: "owner", name: owner.name }, env), now);
+    await defaultEnvironmentOf(config, now);
+    await ensureHarmony(config, now);
 };
 
 export type CreatedOrganization = { readonly kind: "created"; readonly tenant: Tenant } | { readonly kind: "invalid"; readonly error: string };

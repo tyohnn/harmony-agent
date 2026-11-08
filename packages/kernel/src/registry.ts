@@ -94,6 +94,8 @@ export interface LiveSession
     readonly instance?: InstanceBinding;
     /** 코디네이터의 채널 세션이면 그 채널(`team:<번호>` · `project:<번호>`, 10c-5). 재생은 차례마다 같은 말의 녹취 차례를 찾는다 */
     readonly channel?: string;
+    /** 배포와 사람 사이의 DM 세션인지(2026-11-08). 재생은 채널 세션처럼 차례마다 같은 말의 녹취 차례를 찾는다 */
+    readonly dm?: true;
     readonly startedAt: number;
     readonly events: Array<TimedEvent>;
     readonly listeners: Set<Listener>;
@@ -289,6 +291,7 @@ export const loadSession = async (id: string, config: KernelConfig): Promise<Liv
         home: record.instanceId !== undefined,
         ...(instance === undefined ? {} : { instance }),
         ...(record.header.channel === undefined ? {} : { channel: record.header.channel.key }),
+        ...(record.header.dm === true ? { dm: true } : {}),
         startedAt: Date.parse(record.header.recordedAt),
         events: entries.map((entry) => ({ at: entry.at, event: entry.event })),
         listeners: new Set(),

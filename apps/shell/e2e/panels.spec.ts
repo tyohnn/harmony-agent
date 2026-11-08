@@ -112,7 +112,7 @@ test.describe("머리와 곁칸", () =>
         await expect(log.locator('li[data-kind="hook"]').filter({ hasText: "PreToolUse" }).first()).toBeVisible();
     });
 
-    test("제목 메뉴로 이름을 바꾸면 머리와 사이드바에 새 이름이 서고, R 을 눌러도 이름 바꾸기가 열린다", async ({ page }) =>
+    test("제목 메뉴로 이름을 바꾸면 머리에 새 이름이 서고 새로 고쳐도 남으며, R 을 눌러도 이름 바꾸기가 열린다", async ({ page }) =>
     {
         await send(page, README);
         await approveAll(page, 1);
@@ -130,20 +130,16 @@ test.describe("머리와 곁칸", () =>
 
         await expect(page.getByRole("button", { name: "세션 메뉴" })).toContainText("README 손보기 e2e");
         await page.reload();
-        await expect(page.locator(`a[href="${new URL(page.url()).pathname}"]`).first()).toContainText("README 손보기 e2e");
+        await expect(page.getByRole("button", { name: "세션 메뉴" })).toContainText("README 손보기 e2e");
     });
 
-    test("보관하면 새 세션 화면으로 가고 사이드바에서 빠지며, 삭제는 한 번 더 묻는다", async ({ page }) =>
+    test("보관하면 새 세션 화면으로 가고, 삭제는 한 번 더 묻는다", async ({ page }) =>
     {
         await send(page, README);
         await approveAll(page, 1);
-
-        const archived = new URL(page.url()).pathname;
-
         await page.getByRole("button", { name: "세션 메뉴" }).click();
         await page.getByRole("menuitem", { name: /보관/ }).click();
         await expect(page).toHaveURL(/\/sessions$/);
-        await expect(page.locator(`a[href="${archived}"]`)).toHaveCount(0);
 
         await send(page, README);
         await approveAll(page, 1);

@@ -26,6 +26,7 @@ import { newHookSecret } from "./hooks";
 import { anyResult, withAppClient } from "./mcp-client";
 import { withDeploymentCredentials } from "./session-spec";
 import { loggedAs } from "./failure";
+import { isManagedDeployment } from "./managed";
 
 /**
  * 설치한 앱의 MCP Events 를 구독하고 끊는다(8b). 사건을 받는 쪽은 `app-event-inbox.ts` 다.
@@ -41,7 +42,7 @@ import { loggedAs } from "./failure";
 const TIMEOUT_MS = 15_000;
 const MAX_PAGES = 10;
 
-export type AppEventsFailure = "missing-app" | "permission" | "missing-deployment" | "archived" | "unreachable" | "empty" | SubscribeFailure;
+export type AppEventsFailure = "missing-app" | "permission" | "missing-deployment" | "archived" | "managed" | "unreachable" | "empty" | SubscribeFailure;
 
 export type AppEventsResult<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly reason: AppEventsFailure };
 
@@ -170,6 +171,12 @@ export const appEventChoices = async (deploymentId: string, config: KernelConfig
  */
 export const subscribeAppEvents = async (appId: string, deploymentId: string, chosen: ReadonlyArray<string>, config: KernelConfig, now: Date = new Date()): Promise<AppEventsResult<AppSubscriptionView>> =>
 {
+    // ⚠ 하모니는 조직이 깨우는 길을 열지 못한다(2026-11-08)
+    if (await isManagedDeployment(deploymentId, config))
+    {
+        return fail("managed");
+    }
+
     const app = await getApp(appId, config);
 
     if (app === undefined)

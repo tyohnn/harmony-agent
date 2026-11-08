@@ -4,12 +4,15 @@ import { Option, Schema } from "effect";
 import { AgentConfig } from "@os-playground/agents";
 import { agentVersions, getAgent, listInstances, updateAgent } from "@os-playground/kernel";
 
+import { MANAGED_DEPLOYMENT, MANAGED_MARK } from "@/lib/deployments";
+
 import { asPerson } from "../../_lib/kernel";
 
 /**
  * 정의 하나. 지금 설정 · 버전의 내력 · 고용한 인스턴스를 함께 준다. 고치면 새 버전이 선다.
  *
  * ⚠ 고칠 때 `version` 을 주면 지금 버전과 다를 때 409 로 거절한다(누가 먼저 고쳤다). 바뀐 것이 없으면 지금 버전을 그대로 준다.
+ * ⚠ 하모니의 정의는 409, 관리 표시(`metadata` 의 `os.managed`)를 붙이면 400 이다(2026-11-08).
  */
 type Params = { params: Promise<{ id: string }> };
 
@@ -42,6 +45,16 @@ export const PATCH = asPerson(async (request, { params }: Params, kernel): Promi
     }
 
     const updated = await updateAgent((await params).id, { ...body.value.config, name: body.value.config.name.trim() }, body.value.version, kernel);
+
+    if (updated === "managed")
+    {
+        return Response.json({ error: MANAGED_DEPLOYMENT }, { status: 409 });
+    }
+
+    if (updated === "forged")
+    {
+        return Response.json({ error: MANAGED_MARK }, { status: 400 });
+    }
 
     if (updated === "conflict")
     {

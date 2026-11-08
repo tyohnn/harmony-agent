@@ -55,16 +55,12 @@ test.describe("세션", () =>
         await idle(page);
     });
 
-    test("새로 고쳐도 지난 대화가 돌아오고, 사이드바의 「최근 세션」에 선다", async ({ page }) =>
+    test("새로 고쳐도 지난 대화가 돌아온다", async ({ page }) =>
     {
         await send(page, README);
         await approveAll(page, 1);
-
-        const path = new URL(page.url()).pathname;
-
         await page.reload();
 
         await expect(transcript(page).getByText("의 오타를 고쳤습니다", { exact: false })).toBeVisible();
-        await expect(page.locator(`a[href="${path}"]`).first()).toBeVisible();
     });
 });

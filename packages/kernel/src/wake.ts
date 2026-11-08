@@ -9,6 +9,7 @@ import { rosterOf, visibleChannel } from "./access";
 import { forgetAgentAccounts } from "./app-auth/agents";
 import { detachAppEvents } from "./app-events";
 import { stopComputer } from "./computers";
+import { isManagedDeployment } from "./managed";
 import type { Upload } from "./attachments";
 import { type KernelConfig } from "./config";
 import { newHookSecret, verifyHook, type HookHeaders, type HookVerdict } from "./hooks";
@@ -73,6 +74,8 @@ export type StatusResult =
      *    모든 채널로 하지만, 거절의 답으로 비공개 채널의 이름 · 번호가 새면 안 된다.
      */
     | { readonly kind: "coordinating"; readonly channels: ReadonlyArray<CoordinatedChannel>; readonly hidden: number }
+    /** 운영이 관리하는 배포(하모니)라 조직이 바꾸지 못한다 */
+    | "managed"
     | undefined;
 
 /** 그 배포가 맡은 채널. 보관해도 되면 빈 목록이다(도메인의 `archiveVerdict`) */
@@ -100,6 +103,11 @@ export const setDeploymentStatus = async (id: string, action: StatusAction, conf
     if (deployment === undefined)
     {
         return undefined;
+    }
+
+    if (await isManagedDeployment(id, config))
+    {
+        return "managed";
     }
 
     const change = statusAfter(deployment.status, action, reason);
@@ -140,8 +148,8 @@ export const setDeploymentStatus = async (id: string, action: StatusAction, conf
 };
 
 /** 웹훅이 오면 새 세션을 열지, 마지막 세션에 이어 말할지 바꾼다 */
-export const setHookTarget = async (id: string, hookTarget: HookTarget, config: KernelConfig, now: Date = new Date()): Promise<Instance | "archived" | undefined> =>
-    config.store.updateInstance(config.tenantId, id, { hookTarget }, now.toISOString());
+export const setHookTarget = async (id: string, hookTarget: HookTarget, config: KernelConfig, now: Date = new Date()): Promise<Instance | "archived" | "managed" | undefined> =>
+    (await isManagedDeployment(id, config)) ? "managed" : config.store.updateInstance(config.tenantId, id, { hookTarget }, now.toISOString());
 
 /**
  * 실행 하나. 실행을 잡고, `start` 로 세션을 열거나 이은 뒤 그 결과로 끝낸다. 이미 잡힌 실행이면 `undefined` 다.
@@ -288,10 +296,16 @@ const payloadOf = (body: string, name: string): { readonly parsed: unknown; read
         : { parsed: body, uploads: [{ name: `${name}.txt`, mediaType: "text/plain", data }] };
 };
 
-/** 웹훅의 말을 보낸다. 마지막 세션을 잇는 배포는 그 세션에 이어 말하고, 그 세션이 없으면 새로 연다 */
+/**
+ * 웹훅의 말을 보낸다. 마지막 세션을 잇는 배포는 그 세션에 이어 말하고, 그 세션이 없으면 새로 연다.
+ *
+ * ⚠ **잇는 세션은 배포의 실행으로 연 세션뿐이다**(보안 리뷰 2026-11-08). 사람이 연 세션(DM)이나 채널의 세션을 이으면 밖에서 온 말이 그 대화를 보는
+ *    사람의 범위로 돌아, 그 사람만 볼 수 있는 채널 · 드라이브 · 기억을 꺼낸다(12b).
+ */
 const deliver = async (deployment: Instance, message: OutgoingMessage, target: HookTarget, config: KernelConfig): Promise<RunOutcome> =>
 {
-    const [latest] = target === "latest_session" ? await config.store.listSessions(config.tenantId, { instanceId: deployment.id }) : [];
+    const sessions = target === "latest_session" ? await config.store.listSessions(config.tenantId, { instanceId: deployment.id }) : [];
+    const latest = sessions.find((session) => session.openedBy === undefined && session.header.dm !== true && session.threadId === undefined && session.projectId === undefined && session.header.channel === undefined);
 
     if (latest !== undefined && (await sendMessage(latest.id, message, config)) !== "missing")
     {
@@ -384,11 +398,17 @@ export const receiveHook = async (deploymentId: string, request: { readonly head
  *
  * ⚠ 비밀은 배포의 칸에 싣지 않는다. 배포 목록을 읽는 화면에 비밀이 흘러가지 않게, 사람이 「보기」를 누를 때만 이 함수로 읽는다.
  */
-export const hookSecret = async (id: string, options: { readonly rotate: boolean }, config: KernelConfig, now: Date = new Date()): Promise<string | undefined> =>
+export const hookSecret = async (id: string, options: { readonly rotate: boolean }, config: KernelConfig, now: Date = new Date()): Promise<string | "managed" | undefined> =>
 {
     if ((await config.store.getInstance(config.tenantId, id)) === undefined)
     {
         return undefined;
+    }
+
+    // ⚠ 하모니는 조직이 깨우는 길을 열지 못한다(2026-11-08). 비밀이 없으면 들어오는 웹훅은 서명을 확인하지 못해 받지 않는다
+    if (await isManagedDeployment(id, config))
+    {
+        return "managed";
     }
 
     const existing = options.rotate ? undefined : await config.store.getHookSecret(config.tenantId, id);

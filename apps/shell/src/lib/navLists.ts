@@ -14,6 +14,8 @@ export interface NavSession
     readonly instanceId?: string;
     readonly threadId?: string;
     readonly channel?: { readonly key: string; readonly day: string };
+    /** 부른 사람과 그 배포의 DM 세션이다(2026-11-08) */
+    readonly dm?: boolean;
     readonly status?: string;
     readonly pinned: boolean;
     readonly updatedAt?: string;
@@ -23,6 +25,12 @@ export interface Named
 {
     readonly id: string;
     readonly name: string;
+}
+
+/** 배포 한 줄. 하모니면 사이드바의 「나」 자리에 선다 */
+export interface NavDeployment extends Named
+{
+    readonly harmony?: boolean;
 }
 
 export type Visibility = "public" | "private";
@@ -49,9 +57,11 @@ const isChannelDay = (value: unknown): boolean => value === undefined || (isReco
 const isSession = (value: unknown): value is NavSession =>
     isRecord(value) && typeof value.id === "string" && typeof value.title === "string" && typeof value.pinned === "boolean"
     && optionalString(value.projectId) && optionalString(value.instanceId) && optionalString(value.threadId) && optionalString(value.status) && optionalString(value.updatedAt)
-    && isChannelDay(value.channel);
+    && isChannelDay(value.channel) && (value.dm === undefined || typeof value.dm === "boolean");
 
 const isNamed = (value: unknown): value is Named => isRecord(value) && typeof value.id === "string" && typeof value.name === "string";
+
+const isDeployment = (value: unknown): value is NavDeployment => isNamed(value) && isRecord(value) && (value.harmony === undefined || typeof value.harmony === "boolean");
 
 const isVisibility = (value: unknown): boolean => value === undefined || value === "public" || value === "private";
 
@@ -66,7 +76,7 @@ export interface NavLists
     readonly sessions: ReadonlyArray<NavSession>;
     readonly projects: ReadonlyArray<NavProject>;
     readonly teams: ReadonlyArray<NavTeam>;
-    readonly deployments: ReadonlyArray<Named>;
+    readonly deployments: ReadonlyArray<NavDeployment>;
 }
 
 const listOf = <T,>(body: unknown, guard: (value: unknown) => value is T): ReadonlyArray<T> => (Array.isArray(body) ? body.filter(guard) : []);
@@ -76,7 +86,7 @@ export const navListsOf = (bodies: { readonly sessions: unknown; readonly projec
     sessions: listOf(bodies.sessions, isSession),
     projects: listOf(bodies.projects, isProject),
     teams: listOf(bodies.teams, isTeam),
-    deployments: listOf(bodies.deployments, isNamed),
+    deployments: listOf(bodies.deployments, isDeployment),
 });
 
 const readBody = async (url: string): Promise<unknown> =>

@@ -82,7 +82,15 @@ export interface SessionLite
     readonly threadId?: string;
     /** 코디네이터의 채널 세션이면 그 채널과 날짜. 채널 화면의 머리에서 연다 */
     readonly channel?: { readonly key: string; readonly day: string };
+    /** 부른 사람과 그 배포의 DM 세션이다(2026-11-08). (배포, 사람)마다 하나이고, 서버는 부른 사람이 연 DM 에만 단다 */
+    readonly dm?: boolean;
     readonly status?: string;
+}
+
+/** 「다이렉트 메시지」에 설 배포. 하모니면 「나」 자리에 선다 */
+export interface DeploymentLite extends Named
+{
+    readonly harmony?: boolean;
 }
 
 /** 「채널」 묶음의 한 줄. 프로젝트 하나이고, 참여한 팀을 배지로 보인다 */
@@ -94,11 +102,11 @@ export interface ChannelRow extends Named
     readonly teams: ReadonlyArray<Named>;
 }
 
-/** 「다이렉트 메시지」의 에이전트 한 줄. 그 배포와 마지막으로 나눈 세션이 있으면 그 세션으로 간다 */
+/** 「다이렉트 메시지」의 에이전트 한 줄. 그 배포와 나의 DM 세션이 있으면 그 세션으로 가고, 없으면 그 배포에게 첫 말을 보낼 화면으로 간다 */
 export interface DirectRow extends Named
 {
-    readonly lastSessionId?: string;
-    /** 그 배포의 세션 가운데 승인을 기다리는 것이 있다 */
+    readonly dmSessionId?: string;
+    /** 그 DM 세션이 승인을 기다린다 */
     readonly waiting: boolean;
 }
 
@@ -112,31 +120,38 @@ export interface SidebarSections
 {
     readonly teams: ReadonlyArray<TeamRow>;
     readonly channels: ReadonlyArray<ChannelRow>;
+    /** 「나」 자리. 하모니와의 DM 이다. 하모니가 목록에 없으면(옛 조직) 없다 */
+    readonly me?: DirectRow;
     readonly directs: ReadonlyArray<DirectRow>;
-    readonly recent: ReadonlyArray<SessionLite>;
 }
 
 const byName = (left: Named, right: Named): number => left.name.localeCompare(right.name, "ko");
 
 /**
  * 맨 위 겹의 세 묶음. 「팀」은 팀마다 채널 하나, 「채널」은 프로젝트(고정한 것이 먼저, 그다음 이름 차례), 「다이렉트 메시지」는
- * 배포마다 한 줄이고, 배포 없이 연 세션은 그 아래 「최근 세션」에 모은다.
+ * 맨 위 「나」(하모니와의 DM)와 배포마다 한 줄이다(2026-11-08).
  *
- * ⚠ 세션은 새것이 앞인 차례로 받는다(`/api/sessions`). 그래서 배포마다 처음 만나는 세션이 그 배포의 마지막 세션이다.
- * ⚠ 채널의 스레드(프로젝트의 세션 · 뿌리 메시지가 있는 세션)와 코디네이터의 채널 세션은 그 채널의 것이라 DM 에도 최근 세션에도
- *    서지 않는다. 채널 세션은 채널 화면의 머리에서 연다.
+ * ⚠ **DM 은 (배포, 사람)마다 대화 하나다.** 줄은 그 배포와 나의 DM 세션(`dm`)으로만 간다. DM 전에 그 배포와 연 세션 · 채널의 스레드 ·
+ *    코디네이터의 채널 세션으로는 가지 않는다. 세션은 새것이 앞인 차례로 받으므로 겹친 DM 이 있으면 가장 최근 것이다.
+ * ⚠ 「최근 세션」 묶음은 2026-11-08 에 걷었다. 배포 없이 연 세션은 사이드바에 서지 않고 대화 찾기(⌘K)로 찾는다.
  * ⚠ 이름을 찾지 못한 팀(지운 팀)은 배지에서 뺀다.
  * ⚠ 받은 팀 · 프로젝트는 서버가 이미 부른 사람이 볼 수 있는 것만 준다(12b). 비공개 채널은 🔒 로 선다(`closed`).
  */
 export const sidebarSections = (input: {
     readonly teams: ReadonlyArray<TeamLite>;
     readonly projects: ReadonlyArray<ProjectLite>;
-    readonly deployments: ReadonlyArray<Named>;
+    readonly deployments: ReadonlyArray<DeploymentLite>;
     readonly sessions: ReadonlyArray<SessionLite>;
 }): SidebarSections =>
 {
     const teamName = new Map(input.teams.map((team) => [team.id, team.name]));
-    const loose = input.sessions.filter((session) => session.projectId === undefined && session.threadId === undefined && session.channel === undefined);
+    const rowOf = (deployment: DeploymentLite): DirectRow =>
+    {
+        const dm = input.sessions.find((session) => session.dm === true && session.instanceId === deployment.id);
+
+        return { id: deployment.id, name: deployment.name, ...(dm === undefined ? {} : { dmSessionId: dm.id }), waiting: dm?.status === "waiting" };
+    };
+    const harmony = input.deployments.find((deployment) => deployment.harmony === true);
 
     return {
         teams: [...input.teams].sort(byName).map((team) => ({ id: team.id, name: team.name, closed: team.visibility === "private" })),
@@ -154,19 +169,8 @@ export const sidebarSections = (input: {
                 }),
             }))
             .sort((left, right) => Number(right.pinned) - Number(left.pinned) || byName(left, right)),
-        directs: [...input.deployments].sort(byName).map((deployment) =>
-        {
-            const mine = loose.filter((session) => session.instanceId === deployment.id);
-            const last = mine[0];
-
-            return {
-                id: deployment.id,
-                name: deployment.name,
-                ...(last === undefined ? {} : { lastSessionId: last.id }),
-                waiting: mine.some((session) => session.status === "waiting"),
-            };
-        }),
-        recent: loose.filter((session) => session.instanceId === undefined),
+        ...(harmony === undefined ? {} : { me: rowOf(harmony) }),
+        directs: input.deployments.filter((deployment) => deployment.harmony !== true).sort(byName).map(rowOf),
     };
 };
 
