@@ -1,5 +1,5 @@
 import { query } from "@anthropic-ai/claude-agent-sdk";
-import type { SessionSeat } from "@os-playground/agents";
+import type { Networking, SessionSeat } from "@os-playground/agents";
 
 import { executeTurn, type RunnerTurn } from "./execute";
 import type { SdkQuery } from "./sdk";
@@ -14,12 +14,20 @@ import { decodeFromRunner, decodeToRunner, encodeLine, type FromRunner, type ToR
  *    그 차례의 대리 열쇠(모델의 길 · 앱 서버의 대리)가 여기로 간다. 모델의 진짜 열쇠는 가지 않는다(C-5, `../turn-proxy.ts`). `os` 서버는 열쇠 없이
  *    연결로 잇는다(`link-mcp.ts`). 샌드박스 어댑터도 연결의 말(`mcp` 포함)을 그대로 옮기기만 하면 된다.
  * ⚠ 어댑터는 셋이다. 자식 프로세스(`local.ts`, 기본) · 같은 프로세스(`inlineHost`, Vercel 처럼 자식 프로세스로 TS 를 돌리지 못하는 곳과
- *    테스트) · 샌드박스(C-6, 짓지 않았다).
+ *    테스트) · 샌드박스(`sandbox.ts`, C-6). 샌드박스만 자리마다 기계를 나눈다(`isolatesSeats`).
  */
 export interface RunnerSeat
 {
     /** 자리의 이름. 배포가 있으면 `<배포>/<자리>`, 없으면 `session/<세션>` 이다(`seatKey`) */
     readonly key: string;
+    /** 자리의 컴퓨터 규격. 배포가 가리키는 환경의 vCPU 와 네트워크다. 샌드박스 어댑터만 읽고, 없으면 기본값으로 켠다 */
+    readonly computer?: SeatComputer;
+}
+
+export interface SeatComputer
+{
+    readonly vcpus: number;
+    readonly networking: Networking;
 }
 
 /**
@@ -62,6 +70,11 @@ export interface RunnerLink
 
 export interface RunnerHost
 {
+    /**
+     * 자리마다 기계를 나누는지. 나누면 한 자리의 셸이 다른 자리의 디스크를 읽지 못하므로 자리의 디스크에 드라이브를 맞춘다(`seats.ts` 의 `seatDriveMirrors`).
+     * 샌드박스 어댑터만 `true` 다
+     */
+    readonly isolatesSeats?: boolean;
     readonly open: (seat: RunnerSeat, env: Readonly<Record<string, string | undefined>>) => RunnerLink;
 }
 
