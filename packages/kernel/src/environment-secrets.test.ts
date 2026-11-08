@@ -2,9 +2,8 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { blankEnvironmentDraft, memoryStore, type EnvironmentDraft, type EnvironmentSecretsDraft } from "@os-playground/agents";
 
-import { COLLEAGUE_USER } from "./auth/seed";
-import { kernelFor, type KernelConfig } from "./config";
-import { createEnvironment, defaultEnvironmentOf, getEnvironment, listEnvironments, openEnvironmentSecrets, secretContextOf, secretsEditable, updateEnvironment } from "./environments";
+import type { KernelConfig } from "./config";
+import { createEnvironment, getEnvironment, listEnvironments, openEnvironmentSecrets, secretContextOf, updateEnvironment } from "./environments";
 import { tempRoot } from "./testing/root";
 import { unseal, vaultKey } from "./vault";
 
@@ -136,29 +135,4 @@ describe("환경의 비밀", () =>
             vi.unstubAllEnvs();
         }
     });
-
-    it("비밀은 조직 소유자와 만든 사람만 바꾸고, 다른 구성원은 나머지 칸만 고친다. 바꾸지 않은 비밀을 그대로 보내는 것은 누구에게나 받는다", async () =>
-    {
-        const colleague = kernelFor(config.tenantId, { kind: "person", userId: COLLEAGUE_USER.id, role: "member", name: COLLEAGUE_USER.name }, config);
-        const id = await created();
-        const same = { env_vars: [{ name: "MY_API_KEY" }], network: [{ host: "api.github.com", header: "Authorization" }] };
-        const environment = await getEnvironment(id, config);
-
-        expect(environment?.createdBy).toBe(me(config));
-        expect(environment === undefined ? undefined : secretsEditable(environment, colleague)).toBe(false);
-        expect(await updateEnvironment(id, draft({ name: "고친 이름", secrets: same }), colleague)).toMatchObject({ kind: "saved", environment: { name: "고친 이름" } });
-        expect(await updateEnvironment(id, draft({ secrets: { env_vars: [{ name: "MY_API_KEY", value: "남의 토큰" }], network: same.network } }), colleague)).toEqual({ kind: "secrets_forbidden" });
-        expect(await updateEnvironment(id, draft({ secrets: { env_vars: [], network: same.network } }), colleague)).toEqual({ kind: "secrets_forbidden" });
-        expect((await openEnvironmentSecrets(id, config))?.env).toEqual({ MY_API_KEY: SECRET });
-
-        const theirs = await createEnvironment(draft({ name: "동료의 환경" }), colleague);
-        const theirId = theirs.kind === "saved" ? theirs.environment.id : "";
-
-        expect(await updateEnvironment(theirId, draft({ secrets: { env_vars: [], network: [] } }), colleague)).toMatchObject({ kind: "saved" });
-        expect(await updateEnvironment(theirId, draft({ secrets: { env_vars: [{ name: "OWNER_SET", value: "x" }], network: [] } }), config)).toMatchObject({ kind: "saved" });
-        expect(secretsEditable(await defaultEnvironmentOf(config), colleague)).toBe(false);
-        expect(secretsEditable(await defaultEnvironmentOf(config), config)).toBe(true);
-    });
 });
-
-const me = (config: KernelConfig): string | undefined => (config.principal.kind === "person" ? config.principal.userId : undefined);

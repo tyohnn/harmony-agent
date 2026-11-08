@@ -221,11 +221,10 @@ export const environmentContract = (ready: () => Promise<Store>, A: string, B: s
     {
         const store = await ready();
         const sealedSecrets = { env_vars: [{ name: "MY_API_KEY", sealed: "v1.aaaaaaaa.iv.body" }], network: [{ host: "api.github.com", header: "Authorization", sealed: "v1.aaaaaaaa.iv.token" }] };
-        const made = await store.createEnvironment(A, { ...draft("깃허브"), sealedSecrets, createdBy: "00000000-0000-4000-8000-000000000101" });
+        const made = await store.createEnvironment(A, { ...draft("깃허브"), sealedSecrets });
         const shown = { env_vars: [{ name: "MY_API_KEY" }], network: [{ host: "api.github.com", header: "Authorization" }] };
 
         expect(made.secrets).toEqual(shown);
-        expect(made.createdBy).toBe("00000000-0000-4000-8000-000000000101");
         expect(JSON.stringify([made, await store.getEnvironment(A, made.id), await store.listEnvironments(A)])).not.toContain("v1.");
         expect(await store.environmentSecrets(A, made.id)).toEqual(sealedSecrets);
         expect(await store.environmentSecrets(B, made.id)).toBeUndefined();

@@ -4,7 +4,7 @@ import type { Metadata } from "./environment-metadata";
 import type { StoredEnvironmentSecrets } from "./environment-secrets";
 
 /** 환경을 만들 때 받는 칸. 비밀은 커널이 봉인한 모양(`sealedSecrets`)으로 넘기고, 초안의 `secrets`(값이 든 모양)는 장부가 읽지 않는다 */
-export type NewEnvironment = EnvironmentDraft & { readonly id: string; readonly now: string; readonly sealedSecrets?: StoredEnvironmentSecrets; readonly createdBy?: string };
+export type NewEnvironment = EnvironmentDraft & { readonly id: string; readonly now: string; readonly sealedSecrets?: StoredEnvironmentSecrets };
 
 /** 환경의 고칠 칸. 받은 칸만 바꾼다. 설명을 `null` 로 주면 지운다 */
 export interface EnvironmentPatch

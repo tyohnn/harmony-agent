@@ -108,8 +108,6 @@ export interface Environment extends Omit<EnvironmentDraft, "hosting" | "metadat
     readonly metadata: Metadata;
     /** 비밀의 이름 · 호스트 · 헤더만. 값도 봉인한 글도 싣지 않는다 */
     readonly secrets: EnvironmentSecretsView;
-    /** 만든 사람의 번호. 비밀을 바꿀 수 있는지(`canEditSecrets`)에 쓴다. 기본 환경과 이 칸이 생기기 전의 환경은 없다 */
-    readonly createdBy?: string;
     readonly id: string;
     readonly tenantId: string;
     /** 조직의 기본 환경인지. 배포 없는 세션이 이 환경을 기록한다. 조직마다 하나이고 보관하거나 지우지 못한다 */

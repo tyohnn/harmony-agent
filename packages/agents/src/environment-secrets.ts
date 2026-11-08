@@ -196,28 +196,3 @@ export const sealSecrets = (draft: EnvironmentSecretsDraft, existing: StoredEnvi
         }),
     };
 };
-
-/**
- * 초안이 지금 비밀을 바꾸는지. 양식은 늘 비밀 전체를 보내므로, 값을 적은 줄이 없고 줄(이름 · 호스트 · 헤더)이 차례까지 같으면 바꾸지 않는 것이다.
- * 비밀을 보내지 않은 초안(`undefined`)도 바꾸지 않는다.
- */
-export const secretsChanged = (draft: EnvironmentSecretsDraft | undefined, existing: StoredEnvironmentSecrets): boolean =>
-{
-    if (draft === undefined)
-    {
-        return false;
-    }
-
-    const filled = [...draft.env_vars, ...draft.network].some((row) => (row.value ?? "") !== "");
-    const names = draft.env_vars.map((row) => row.name.trim()).join("\n") !== existing.env_vars.map((row) => row.name).join("\n");
-    const hosts = draft.network.map((row) => `${row.host.trim().toLowerCase()} ${headerOf(row)}`).join("\n") !== existing.network.map((row) => `${row.host} ${row.header}`).join("\n");
-
-    return filled || names || hosts;
-};
-
-/**
- * 비밀을 바꿀 수 있는 사람(2026-11-08, 사람의 결정): 조직의 소유자와 그 환경을 만든 사람이다. 다른 구성원은 환경의 나머지 칸은 고쳐도 비밀은
- * 넣거나 바꾸거나 지우지 못한다. 만든 사람이 적히지 않은 환경(기본 환경 · 칸이 생기기 전의 환경)은 소유자만 바꾼다. 사람 없이 도는 길은 바꾸지 못한다.
- */
-export const canEditSecrets = (person: { readonly userId: string; readonly role: string } | undefined, createdBy: string | undefined): boolean =>
-    person !== undefined && (person.role === "owner" || (createdBy !== undefined && person.userId === createdBy));
