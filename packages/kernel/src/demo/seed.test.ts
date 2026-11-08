@@ -43,7 +43,7 @@ afterAll(() =>
 
 describe("데모 데이터", () =>
 {
-    it("마케팅 팀을 템플릿으로 세우고 에이전트 다섯 가운데 캠페인 매니저가 팀 코디네이터다", async () =>
+    it("마케팅 팀을 템플릿으로 세우고 에이전트 다섯 가운데 캠페인 매니저가 팀 코디네이터다. 조직이 설 때 고용된 하모니가 함께 있다", async () =>
     {
         expect(first.kind).toBe("seeded");
 
@@ -52,7 +52,7 @@ describe("데모 데이터", () =>
         const deployments = await env.store.listInstances(LOCAL_TENANT.id);
         const lead = deployments.find((deployment) => deployment.id === marketing?.leadInstanceId);
 
-        expect(deployments.map((deployment) => deployment.name).sort()).toEqual(["성과 분석가", "시장 리서처", "카피라이터", "캠페인 매니저", "콘텐츠 디자이너"]);
+        expect(deployments.map((deployment) => deployment.name).sort()).toEqual(["성과 분석가", "시장 리서처", "카피라이터", "캠페인 매니저", "콘텐츠 디자이너", "하모니"]);
         expect(lead?.name).toBe("캠페인 매니저");
         expect(await env.store.getTeamTemplate(LOCAL_TENANT.id, marketing?.id ?? "")).toBeDefined();
         expect(teams.map((team) => team.name)).toEqual(expect.arrayContaining(["마케팅", "고객 경험", "경영"]));

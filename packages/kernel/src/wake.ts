@@ -9,6 +9,7 @@ import { rosterOf, visibleChannel } from "./access";
 import { forgetAgentAccounts } from "./app-auth/agents";
 import { detachAppEvents } from "./app-events";
 import { stopComputer } from "./computers";
+import { isManagedDeployment } from "./managed";
 import type { Upload } from "./attachments";
 import { type KernelConfig } from "./config";
 import { newHookSecret, verifyHook, type HookHeaders, type HookVerdict } from "./hooks";
@@ -63,6 +64,8 @@ export type StatusResult =
      *    모든 채널로 하지만, 거절의 답으로 비공개 채널의 이름 · 번호가 새면 안 된다.
      */
     | { readonly kind: "coordinating"; readonly channels: ReadonlyArray<CoordinatedChannel>; readonly hidden: number }
+    /** 운영이 관리하는 배포(하모니)라 조직이 바꾸지 못한다 */
+    | "managed"
     | undefined;
 
 /** 그 배포가 맡은 채널. 보관해도 되면 빈 목록이다(도메인의 `archiveVerdict`) */
@@ -90,6 +93,11 @@ export const setDeploymentStatus = async (id: string, action: StatusAction, conf
     if (deployment === undefined)
     {
         return undefined;
+    }
+
+    if (await isManagedDeployment(id, config))
+    {
+        return "managed";
     }
 
     const change = statusAfter(deployment.status, action, reason);
@@ -130,8 +138,8 @@ export const setDeploymentStatus = async (id: string, action: StatusAction, conf
 };
 
 /** 웹훅이 오면 새 세션을 열지, 마지막 세션에 이어 말할지 바꾼다 */
-export const setHookTarget = async (id: string, hookTarget: HookTarget, config: KernelConfig, now: Date = new Date()): Promise<Instance | "archived" | undefined> =>
-    config.store.updateInstance(config.tenantId, id, { hookTarget }, now.toISOString());
+export const setHookTarget = async (id: string, hookTarget: HookTarget, config: KernelConfig, now: Date = new Date()): Promise<Instance | "archived" | "managed" | undefined> =>
+    (await isManagedDeployment(id, config)) ? "managed" : config.store.updateInstance(config.tenantId, id, { hookTarget }, now.toISOString());
 
 /**
  * 실행 하나. 실행을 잡고, `start` 로 세션을 열거나 이은 뒤 그 결과로 끝낸다. 이미 잡힌 실행이면 `undefined` 다.

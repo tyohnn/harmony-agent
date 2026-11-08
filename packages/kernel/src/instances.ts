@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
-import { BUILTIN_TOOLS, isMemoryPath, mcpChoice, MEMORY_DIR, skillFilter, toolChoice, validSchedule, type Agent, type AgentConfig, type AgentVersion, type DroppedSkill, type FileAuthor, type HookTarget, type Instance, type MemoryStore, type SpaceScope, type ToolChoice } from "@os-playground/agents";
+import { BUILTIN_TOOLS, definitionChange, isManaged, isMemoryPath, MANAGED_KEY, mcpChoice, MEMORY_DIR, skillFilter, toolChoice, validSchedule, type Agent, type AgentConfig, type AgentVersion, type DroppedSkill, type FileAuthor, type HookTarget, type Instance, type MemoryStore, type SpaceScope, type ToolChoice } from "@os-playground/agents";
 
 import { startComputer } from "./computers";
 import { ensureTenant, type KernelConfig } from "./config";
@@ -31,15 +31,46 @@ export const homesDir = (env: NodeJS.ProcessEnv = process.env): string =>
 
 const storeName = (name: string): string => name.trim().replace(/[\s/\\:]+/g, "-") || "memory";
 
+/** 관리 표시를 뺀 설정. 조직이 만드는 정의는 운영이 관리하는 정의(하모니)를 흉내 내지 못한다(`harmony.ts`) */
+const withoutManagedMark = (draft: AgentConfig): AgentConfig =>
+{
+    if (!isManaged(draft))
+    {
+        return draft;
+    }
+
+    const metadata = Object.fromEntries(Object.entries(draft.metadata ?? {}).filter(([key]) => key !== MANAGED_KEY));
+    const { metadata: _dropped, ...rest } = draft;
+
+    return Object.keys(metadata).length === 0 ? rest : { ...rest, metadata };
+};
+
+/**
+ * 조직이 정의를 만든다. 관리 표시를 붙였으면 떼고 적는다. 창구는 그 전에 `definitionChange` 로 거절해 까닭을 알린다.
+ *
+ * ⚠ 운영이 관리하는 정의(하모니)는 이 길로 세우지 않는다(`harmony.ts` 의 `ensureHarmony`).
+ */
 export const createAgent = async (draft: AgentConfig, config: KernelConfig, now: Date = new Date()): Promise<Agent> =>
 {
     await ensureTenant(config);
 
-    return config.store.createAgent(config.tenantId, { id: randomUUID(), config: draft, now: now.toISOString() });
+    return config.store.createAgent(config.tenantId, { id: randomUUID(), config: withoutManagedMark(draft), now: now.toISOString() });
 };
 
-export const updateAgent = async (id: string, draft: AgentConfig, expectedVersion: number | undefined, config: KernelConfig, now: Date = new Date()): Promise<Agent | "conflict" | undefined> =>
-    config.store.updateAgent(config.tenantId, id, draft, now.toISOString(), expectedVersion);
+/** 정의를 고친다. 운영이 관리하는 정의는 `managed`, 관리 표시를 붙이려 하면 `forged` 로 거절한다(도메인의 `definitionChange`) */
+export const updateAgent = async (id: string, draft: AgentConfig, expectedVersion: number | undefined, config: KernelConfig, now: Date = new Date()): Promise<Agent | "conflict" | "managed" | "forged" | undefined> =>
+{
+    const current = await config.store.getAgent(config.tenantId, id);
+
+    if (current === undefined)
+    {
+        return undefined;
+    }
+
+    const change = definitionChange(current.config, draft);
+
+    return change === "allowed" ? config.store.updateAgent(config.tenantId, id, draft, now.toISOString(), expectedVersion) : change;
+};
 
 export const listAgents = async (config: KernelConfig): Promise<ReadonlyArray<Agent>> => config.store.listAgents(config.tenantId);
 
@@ -63,7 +94,7 @@ export interface DeploymentSpec
 
 /**
  * 고용한다(화면에서는 「배포 만들기」). 메모리 저장소와 홈 폴더를 새로 세우고 인스턴스를 장부에 적은 뒤 그 배포의 컴퓨터를 세운다.
- * 없는 정의나 없는 버전을 고르거나, 일정(cron · 시간대)을 읽지 못하거나, 없거나 보관한 환경을 고르면 `undefined` 다.
+ * 없는 정의나 없는 버전 · 운영이 관리하는 정의를 고르거나, 일정(cron · 시간대)을 읽지 못하거나, 없거나 보관한 환경을 고르면 `undefined` 다.
  */
 export const hire = async (agentId: string, spec: DeploymentSpec, config: KernelConfig, now: Date = new Date()): Promise<Instance | undefined> =>
 {
@@ -71,7 +102,8 @@ export const hire = async (agentId: string, spec: DeploymentSpec, config: Kernel
     const pinned = spec.agentVersion === undefined ? undefined : await config.store.getAgentVersion(config.tenantId, agentId, spec.agentVersion);
     const environment = await chooseEnvironment(spec.environmentId, config);
 
-    if (agent === undefined || spec.name.trim() === "" || (spec.agentVersion !== undefined && pinned === undefined) || (spec.schedule !== undefined && !validSchedule(spec.schedule)) || environment.kind !== "usable")
+    // ⚠ 운영이 관리하는 정의(하모니)는 조직마다 배포 하나다. 더 고용하지 않는다(`harmony.ts`)
+    if (agent === undefined || isManaged(agent.config) || spec.name.trim() === "" || (spec.agentVersion !== undefined && pinned === undefined) || (spec.schedule !== undefined && !validSchedule(spec.schedule)) || environment.kind !== "usable")
     {
         return undefined;
     }

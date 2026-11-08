@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { defaultEnvironmentDraft, environmentIssues, type Environment, type EnvironmentDraft, type EnvironmentIssue, type Instance } from "@os-playground/agents";
 
 import { type KernelConfig } from "./config";
+import { isManagedDeployment } from "./managed";
 
 /**
  * 환경(13단계 가운데 샌드박스 없이 하는 몫). Managed Agents 의 Environment 처럼 따로 있는 객체이고, 배포가 환경을 가리킨다. 세션은 그
@@ -117,15 +118,20 @@ export const deleteEnvironment = async (id: string, config: KernelConfig): Promi
 export const environmentDeployments = async (environment: Pick<Environment, "id" | "isDefault">, config: KernelConfig): Promise<ReadonlyArray<Instance>> =>
     (await config.store.listInstances(config.tenantId)).filter((deployment) => (deployment.environmentId === undefined ? environment.isDefault : deployment.environmentId === environment.id));
 
-export type DeploymentEnvironmentResult = Instance | "archived" | "environment_missing" | "environment_archived" | undefined;
+export type DeploymentEnvironmentResult = Instance | "archived" | "managed" | "environment_missing" | "environment_archived" | undefined;
 
 /**
- * 배포가 가리키는 환경을 바꾼다. 보관한 배포는 `archived`, 없거나 보관한 환경은 그 까닭이다.
+ * 배포가 가리키는 환경을 바꾼다. 보관한 배포는 `archived`, 하모니의 배포는 `managed`, 없거나 보관한 환경은 그 까닭이다.
  *
  * ⚠ 떠 있는 컴퓨터는 바뀌지 않는다. 다시 띄우기 전까지 옛 환경으로 떠 있고, 화면이 알린다.
  */
 export const setDeploymentEnvironment = async (id: string, environmentId: string, config: KernelConfig, now: Date = new Date()): Promise<DeploymentEnvironmentResult> =>
 {
+    if (await isManagedDeployment(id, config))
+    {
+        return "managed";
+    }
+
     const choice = await chooseEnvironment(environmentId, config);
 
     if (choice.kind !== "usable")

@@ -6,6 +6,7 @@ import { rosterOf } from "./access";
 import { listSessions, type SessionSummary } from "./catalog";
 import { postToCoordinator } from "./channels";
 import { ensureTenant, personOf, type KernelConfig } from "./config";
+import { isManagedDeployment } from "./managed";
 import { listTeams } from "./teams";
 import { type OutgoingMessage } from "./turns";
 
@@ -110,9 +111,12 @@ export const openProject = async (spec: ProjectOpening, config: KernelConfig, no
     return { kind: "opened", project: await withOpener(project, config, now) };
 };
 
-/** 조직의 사람이나 에이전트를 프로젝트에 따로 초대한다. 그 프로젝트 공간을 읽고 쓰게 되고, 에이전트면 코디네이터로 고를 수 있다 */
-export const inviteToProject = async (id: string, invitee: Actor, config: KernelConfig, now: Date = new Date()): Promise<Project | undefined> =>
-    config.store.inviteToProject(config.tenantId, id, invitee, now.toISOString());
+/**
+ * 조직의 사람이나 에이전트를 프로젝트에 따로 초대한다. 그 프로젝트 공간을 읽고 쓰게 되고, 에이전트면 코디네이터로 고를 수 있다.
+ * 하모니는 DM 에서만 일하므로 초대하지 않는다(`managed`, 2026-11-08).
+ */
+export const inviteToProject = async (id: string, invitee: Actor, config: KernelConfig, now: Date = new Date()): Promise<Project | "managed" | undefined> =>
+    invitee.type === "instance" && await isManagedDeployment(invitee.instanceId, config) ? "managed" : config.store.inviteToProject(config.tenantId, id, invitee, now.toISOString());
 
 /**
  * 코디네이터를 바꾼다. 비우지는 못한다. 사람이면 `human`, 참여한 팀의 에이전트나 초대받은 에이전트가 아니면 `outsider` 다.

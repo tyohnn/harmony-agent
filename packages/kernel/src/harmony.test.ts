@@ -1,0 +1,119 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { blankConfig, emptyLedger, isHarmony, MANAGED_KEY, memoryStore, type Principal } from "@os-playground/agents";
+
+import { kernelEnv, kernelFor, type KernelConfig, type KernelEnv } from "./config";
+import { setDeploymentEnvironment } from "./environments";
+import { harmonyOf } from "./harmony";
+import { createAgent, hire, updateAgent } from "./instances";
+import { createOrganization, foundTenant } from "./organizations";
+import { inviteToProject } from "./projects";
+import { addTeamMember, createTeam } from "./teams";
+import { setDeploymentStatus, setHookTarget } from "./wake";
+
+/**
+ * 하모니(2026-11-08, `docs/decisions/2026-11-08-배포-없이-연-세션을-걷고-기본-에이전트-하모니와의-DM-으로-두며-DM-은-채널-모양이다.md`).
+ * 조직이 처음 설 때 고용되고, 조직은 그 정의와 배포를 고치지 못하며, 하모니는 DM 에서만 일한다.
+ */
+const NOW = new Date("2026-11-08T09:00:00.000Z");
+const OWNER = { userId: "00000000-0000-4000-8000-0000000002a1", name: "주인" };
+
+const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+afterEach(() => errors.mockClear());
+
+const fresh = (): KernelEnv => ({ ...kernelEnv({ PATH: process.env.PATH }, "/"), store: memoryStore(emptyLedger()) });
+
+const founded = async (env: KernelEnv): Promise<KernelConfig> =>
+{
+    const created = await createOrganization(env, OWNER, "새 조직", NOW);
+
+    return kernelFor(created.kind === "created" ? created.tenant.id : "", { kind: "person", userId: OWNER.userId, role: "owner", name: OWNER.name } satisfies Principal, env);
+};
+
+describe("하모니의 고용", () =>
+{
+    it("조직이 처음 서면 하모니가 기본 환경으로 고용된다. 하모니가 없는 조직은 없다", async () =>
+    {
+        const env = fresh();
+        const config = await founded(env);
+        const harmony = await harmonyOf(config);
+        const environment = await env.store.defaultEnvironment(config.tenantId);
+        const agent = harmony === undefined ? undefined : await env.store.getAgent(config.tenantId, harmony.agentId);
+
+        expect(harmony).toMatchObject({ name: "하모니", status: "active", environmentId: environment?.id });
+        expect(agent !== undefined && isHarmony(agent.config)).toBe(true);
+    });
+
+    it("foundTenant 를 다시 불러도 하모니는 하나다", async () =>
+    {
+        const env = fresh();
+        const config = await founded(env);
+
+        await foundTenant(env, { id: config.tenantId, name: "새 조직" }, OWNER, NOW);
+
+        expect((await env.store.listAgents(config.tenantId)).filter((agent) => isHarmony(agent.config))).toHaveLength(1);
+        expect((await env.store.listInstances(config.tenantId)).filter((instance) => instance.name === "하모니")).toHaveLength(1);
+    });
+});
+
+describe("조직은 하모니를 고치지 못한다", () =>
+{
+    it("하모니의 정의를 고치면 거절하고 버전이 늘지 않는다", async () =>
+    {
+        const config = await founded(fresh());
+        const harmony = await harmonyOf(config);
+        const agentId = harmony?.agentId ?? "";
+        const before = await config.store.getAgent(config.tenantId, agentId);
+
+        expect(await updateAgent(agentId, { ...blankConfig("하모니"), system: "다른 지침" }, undefined, config, NOW)).toBe("managed");
+        expect((await config.store.getAgent(config.tenantId, agentId))?.version).toBe(before?.version);
+    });
+
+    it("조직은 관리 표시를 붙인 정의를 만들거나 고치지 못한다. 붙이면 잠긴 정의를 흉내 낸다", async () =>
+    {
+        const config = await founded(fresh());
+        const forged = { ...blankConfig("가짜"), metadata: { [MANAGED_KEY]: "harmony" } };
+        const created = await createAgent(forged, config, NOW);
+        const plain = await createAgent(blankConfig("리서처"), config, NOW);
+
+        expect(created.config.metadata?.[MANAGED_KEY]).toBeUndefined();
+        expect(await updateAgent(plain.id, forged, undefined, config, NOW)).toBe("forged");
+    });
+
+    it("하모니의 정의로는 배포를 더 만들지 못한다", async () =>
+    {
+        const config = await founded(fresh());
+        const harmony = await harmonyOf(config);
+
+        expect(await hire(harmony?.agentId ?? "", { name: "하모니 2" }, config, NOW)).toBeUndefined();
+        expect(await config.store.listInstances(config.tenantId)).toHaveLength(1);
+    });
+
+    it("하모니의 배포는 일시 중지 · 보관하지 못하고 환경과 웹훅 설정도 바꾸지 못한다", async () =>
+    {
+        const config = await founded(fresh());
+        const id = (await harmonyOf(config))?.id ?? "";
+        const environment = await config.store.defaultEnvironment(config.tenantId);
+
+        expect(await setDeploymentStatus(id, "pause", config, NOW)).toBe("managed");
+        expect(await setDeploymentStatus(id, "archive", config, NOW)).toBe("managed");
+        expect(await setHookTarget(id, "latest_session", config, NOW)).toBe("managed");
+        expect(await setDeploymentEnvironment(id, environment?.id ?? "", config, NOW)).toBe("managed");
+        expect((await harmonyOf(config))?.status).toBe("active");
+    });
+});
+
+describe("하모니는 DM 에서만 일한다", () =>
+{
+    it("하모니는 팀원으로 더하거나 프로젝트에 초대하지 못한다", async () =>
+    {
+        const config = await founded(fresh());
+        const id = (await harmonyOf(config))?.id ?? "";
+        const team = await createTeam("마케팅", config, NOW);
+
+        expect(await addTeamMember(team?.id ?? "", { type: "instance", instanceId: id }, config, NOW)).toBe("managed");
+        expect((await config.store.listTeams(config.tenantId)).find((each) => each.id === team?.id)?.members).not.toContainEqual({ type: "instance", instanceId: id });
+        expect(await inviteToProject("없는-프로젝트", { type: "instance", instanceId: id }, config, NOW)).toBe("managed");
+    });
+});
