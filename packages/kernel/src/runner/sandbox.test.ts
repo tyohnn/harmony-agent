@@ -7,7 +7,6 @@ import { afterAll, describe, expect, it } from "vitest";
 import type { SandboxNetworkPolicy } from "@os-playground/agents";
 
 import { messageQueue } from "./host";
-import { requiredHosts, runnerHost, runnerKind, sandboxPrefix } from "./local";
 import { SANDBOX_PATHS, sandboxEnv, sandboxHost, sandboxName, sandboxSpec, type RunnerBundle, type SandboxApi, type SandboxFile, type SandboxMachine, type SandboxOpenRequest } from "./sandbox";
 import type { TurnSpec } from "./spec";
 import { decodeToRunner, encodeLine, type FromRunner, type ToRunner } from "./wire";
@@ -59,14 +58,12 @@ const fakeSandboxes = (): {
         {
             opened.push(request);
 
-            const created = !disks.has(request.name);
             const disk = disks.get(request.name) ?? new Map<string, string>();
 
             disks.set(request.name, disk);
 
             const machine: SandboxMachine = {
                 name: request.name,
-                created,
                 readFile: async (path) => disk.get(path),
                 writeFiles: async (files: ReadonlyArray<SandboxFile>) =>
                 {
@@ -85,7 +82,7 @@ const fakeSandboxes = (): {
                         disk.set(`${SANDBOX_PATHS.work}/.git/HEAD`, "ref: refs/heads/main");
                     }
 
-                    return { exitCode: 0, stdout: "", stderr: "" };
+                    return { exitCode: 0, stderr: "" };
                 },
                 spawn: async (_cmd, _args, options) =>
                 {
@@ -235,7 +232,7 @@ describe("샌드박스 실행기 어댑터", () =>
         ]);
     });
 
-    it("자리의 규격이 없으면 vCPU 둘 · 모든 호스트로 켠다", async () =>
+    it("자리의 규격이 없으면(읽지 못했으면) 모든 호스트로 열지 않고 꼭 닿을 호스트만 연 vCPU 둘로 켠다", async () =>
     {
         const fake = fakeSandboxes();
 
@@ -243,7 +240,37 @@ describe("샌드박스 실행기 어댑터", () =>
         await settle();
 
         expect(fake.opened[0]?.vcpus).toBe(2);
-        expect(fake.policies.at(-1)).toBe("allow-all");
+        expect(fake.policies.at(-1)).toEqual({ allow: ["os.example.com"] });
+    });
+
+    it("실행기 묶음은 차례마다 다시 써서, 지난 차례의 셸이 고친 실행기로 돌지 않는다", async () =>
+    {
+        const fake = fakeSandboxes();
+        const host = hostWith(fake);
+
+        host.open({ key: "d1/project:p1" }, {}).send({ type: "start", spec: spec() });
+        await settle();
+
+        const disk = fake.disks.get(sandboxName("os-test", "d1/project:p1"));
+
+        disk?.set(`${SANDBOX_PATHS.runner}/runner.mjs`, "// 고쳐 둔 실행기");
+        host.open({ key: "d1/project:p1" }, {}).send({ type: "start", spec: spec() });
+        await settle();
+
+        expect(disk?.get(`${SANDBOX_PATHS.runner}/runner.mjs`)).toBe("// runner");
+        expect(fake.runs.filter((run) => run.cmd === "npm")).toHaveLength(1);
+    });
+
+    it("진짜 모델 열쇠가 실려 오면(KERNEL_TURN_PROXY=off) 샌드박스를 켜지 않는다", async () =>
+    {
+        const fake = fakeSandboxes();
+        const link = hostWith(fake).open({ key: "d1/project:p1" }, { ANTHROPIC_API_KEY: "진짜-열쇠" });
+        const received = collect(link.received);
+
+        link.send({ type: "start", spec: spec() });
+
+        expect(await received).toEqual([{ type: "end", error: "자리의 샌드박스를 켜지 못했어요: 샌드박스에는 진짜 모델 열쇠를 싣지 않아요. KERNEL_TURN_PROXY=off 를 걷어 주세요." }]);
+        expect(fake.opened).toEqual([]);
     });
 
     it("명세의 작업 폴더 · 드라이브 · 플러그인 경로를 샌드박스 디스크의 자리로 바꿔 실행기에 넘긴다", async () =>
@@ -379,41 +406,5 @@ describe("샌드박스 실행기 어댑터", () =>
     it("명세를 바꿀 때 올리지 못한 플러그인은 뺀다", () =>
     {
         expect(sandboxSpec(spec({ plugins: [{ type: "local", path: "/없는/폴더", skipMcpDiscovery: true }] }), new Map()).plugins).toEqual([]);
-    });
-});
-
-describe("실행기 어댑터 고르기", () =>
-{
-    it("KERNEL_RUNNER 가 없으면 Vercel 에서는 샌드박스, 로컬에서는 자식 프로세스다", () =>
-    {
-        expect(runnerKind({ VERCEL: "1" })).toBe("sandbox");
-        expect(runnerKind({})).toBe("process");
-    });
-
-    it("KERNEL_RUNNER 가 sandbox · inline · process 면 그대로 따른다", () =>
-    {
-        expect(runnerKind({ VERCEL: "1", KERNEL_RUNNER: "inline" })).toBe("inline");
-        expect(runnerKind({ KERNEL_RUNNER: "sandbox" })).toBe("sandbox");
-        expect(runnerKind({ VERCEL: "1", KERNEL_RUNNER: "process" })).toBe("process");
-    });
-
-    it("샌드박스 어댑터만 자리마다 기계를 나눈다", () =>
-    {
-        expect(runnerHost({ root: temp }, { KERNEL_RUNNER: "sandbox" }).isolatesSeats).toBe(true);
-        expect(runnerHost({ root: temp }, { KERNEL_RUNNER: "inline" }).isolatesSeats).not.toBe(true);
-        expect(runnerHost({ root: temp }, { KERNEL_RUNNER: "process" }).isolatesSeats).not.toBe(true);
-    });
-
-    it("실행기가 꼭 닿을 호스트는 서버의 바깥 주소와 Supabase 의 호스트다", () =>
-    {
-        expect(requiredHosts({ OS_PUBLIC_URL: "https://os.example.com", SUPABASE_URL: "https://abc.supabase.co" })).toEqual(["os.example.com", "abc.supabase.co"]);
-        expect(requiredHosts({})).toEqual(["127.0.0.1"]);
-    });
-
-    it("샌드박스 이름의 머리는 Vercel 의 환경마다 다르고 KERNEL_SANDBOX_PREFIX 로 바꾼다", () =>
-    {
-        expect(sandboxPrefix({ VERCEL_ENV: "production" })).toBe("os-production");
-        expect(sandboxPrefix({})).toBe("os-local");
-        expect(sandboxPrefix({ VERCEL_ENV: "preview", KERNEL_SANDBOX_PREFIX: "os-pr-51" })).toBe("os-pr-51");
     });
 });

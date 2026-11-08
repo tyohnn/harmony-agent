@@ -60,7 +60,6 @@ export interface SandboxFile
 export interface SandboxRunResult
 {
     readonly exitCode: number;
-    readonly stdout: string;
     readonly stderr: string;
 }
 
@@ -77,8 +76,6 @@ export interface SandboxProcess
 export interface SandboxMachine
 {
     readonly name: string;
-    /** 이번에 새로 만들었는지 */
-    readonly created: boolean;
     readonly readFile: (path: string) => Promise<string | undefined>;
     readonly writeFiles: (files: ReadonlyArray<SandboxFile>) => Promise<void>;
     readonly run: (cmd: string, args: ReadonlyArray<string>, options: { readonly cwd?: string; readonly env?: Readonly<Record<string, string>> }) => Promise<SandboxRunResult>;
@@ -202,20 +199,23 @@ const ensured = async (machine: SandboxMachine, cmd: string, args: ReadonlyArray
     }
 };
 
-/** 실행기 묶음과 SDK 를 깐다. 묶음의 해시가 같으면 건너뛴다 */
+/**
+ * 실행기 묶음과 SDK 를 깐다. 묶음은 차례마다 다시 쓰고(샌드박스의 셸이 지난 차례에 고쳐 두었어도 이 차례는 서버의 묶음으로 돈다), SDK 는 묶음의 해시가
+ * 바뀌었을 때만 다시 깐다.
+ */
 const ensureRunner = async (machine: SandboxMachine, bundle: RunnerBundle, policy: SandboxNetworkPolicy): Promise<void> =>
 {
     const marker = `${SANDBOX_PATHS.runner}/version`;
+    const encode = (text: string): Uint8Array => new TextEncoder().encode(text);
+
+    await machine.writeFiles([{ path: `${SANDBOX_PATHS.runner}/runner.mjs`, content: bundle.code }]);
 
     if ((await machine.readFile(marker))?.trim() === bundle.hash)
     {
         return;
     }
 
-    const encode = (text: string): Uint8Array => new TextEncoder().encode(text);
-
     await machine.writeFiles([
-        { path: `${SANDBOX_PATHS.runner}/runner.mjs`, content: bundle.code },
         { path: `${SANDBOX_PATHS.runner}/package.json`, content: encode(`${JSON.stringify({ private: true, type: "module", dependencies: { "@anthropic-ai/claude-agent-sdk": bundle.sdk } }, null, 4)}\n`) },
     ]);
     await machine.setNetwork(withRegistry(policy));
@@ -241,6 +241,21 @@ const ensureWork = async (machine: SandboxMachine, sample: () => ReadonlyArray<S
     ].join(" && ")], { cwd: SANDBOX_PATHS.work });
 };
 
+/** 플러그인 폴더를 읽어 올릴 것으로. 읽지 못했거나 너무 크면 까닭을 돌려준다 */
+const pluginUploadOf = (path: string): { readonly kind: "ok"; readonly target: string; readonly files: ReadonlyArray<SandboxFile> } | { readonly kind: "skipped"; readonly reason: string } =>
+{
+    try
+    {
+        const upload = pluginUpload(path);
+
+        return upload === undefined ? { kind: "skipped", reason: `${PLUGIN_BYTES_LIMIT} 바이트를 넘어요` } : { kind: "ok", ...upload };
+    }
+    catch (error)
+    {
+        return { kind: "skipped", reason: error instanceof Error ? error.message : String(error) };
+    }
+};
+
 /** 명세의 플러그인을 샌드박스에 올린다. 서버 경로 → 샌드박스 경로 */
 const ensurePlugins = async (machine: SandboxMachine, spec: TurnSpec): Promise<ReadonlyMap<string, string>> =>
 {
@@ -248,21 +263,11 @@ const ensurePlugins = async (machine: SandboxMachine, spec: TurnSpec): Promise<R
 
     for (const plugin of spec.plugins)
     {
-        const upload = (() =>
-        {
-            try
-            {
-                return pluginUpload(plugin.path);
-            }
-            catch
-            {
-                return undefined;
-            }
-        })();
+        const upload = pluginUploadOf(plugin.path);
 
-        if (upload === undefined)
+        if (upload.kind !== "ok")
         {
-            console.warn(`[kernel] 플러그인을 샌드박스에 싣지 못했어요(${plugin.path})`);
+            console.warn(`[kernel] 플러그인을 샌드박스에 싣지 못했어요(${plugin.path}): ${upload.reason}`);
             continue;
         }
 
@@ -280,7 +285,8 @@ const ensurePlugins = async (machine: SandboxMachine, spec: TurnSpec): Promise<R
  * 자리마다의 지속 샌드박스에서 도는 실행기. 연결은 곧바로 돌려주고, 샌드박스를 켜는 동안 보낸 말은 켠 뒤에 보낸 차례대로 보낸다.
  *
  * ⚠ 샌드박스를 켜지 못하면 끝(`end`)에 까닭을 실어 서버가 실패를 알리게 한다.
- * ⚠ 자리의 규격(`seat.computer`)이 없으면 vCPU 둘 · Unrestricted 로 켠다(배포 없이 연 세션).
+ * ⚠ 자리의 규격(`seat.computer`)이 없으면 vCPU 둘 · 꼭 닿을 호스트만 연 Limited 로 켠다. 규격을 읽지 못한 차례가 모든 호스트로 열리지 않게 한다.
+ * ⚠ 진짜 모델 열쇠(`ANTHROPIC_API_KEY`, `KERNEL_TURN_PROXY=off` 의 옛 길)가 실려 오면 켜지 않는다. 지속 디스크에 열쇠가 남을 수 있다.
  */
 export const sandboxHost = (options: SandboxHostOptions): RunnerHost => ({
     isolatesSeats: true,
@@ -288,7 +294,8 @@ export const sandboxHost = (options: SandboxHostOptions): RunnerHost => ({
     {
         const queue = messageQueue<FromRunner>();
         const name = sandboxName(options.prefix, seat.key);
-        const networking: Networking = seat.computer?.networking ?? { type: "unrestricted" };
+        // ⚠ 규격이 없으면(읽지 못했으면) 열지 않고 닫는다. 실행기가 꼭 닿을 호스트만 연다
+        const networking: Networking = seat.computer?.networking ?? { type: "limited" };
         let runner: SandboxProcess | undefined;
         let exited = false;
         let closed = false;
@@ -333,6 +340,11 @@ export const sandboxHost = (options: SandboxHostOptions): RunnerHost => ({
         /** 첫 말(`start`)을 받으면 샌드박스를 켜고 실행기를 띄운다 */
         const boot = async (spec: TurnSpec): Promise<SandboxProcess> =>
         {
+            if ((env.ANTHROPIC_API_KEY ?? "") !== "")
+            {
+                throw new Error("샌드박스에는 진짜 모델 열쇠를 싣지 않아요. KERNEL_TURN_PROXY=off 를 걷어 주세요.");
+            }
+
             const machine = await options.api.open({ name, vcpus: seat.computer?.vcpus ?? 2, tags: { app: "os-playground", seat: seat.key.slice(0, 200) } });
             const policy = sandboxNetworkPolicy({ networking, required: options.required, mcpHosts: mcpHostsOf(spec) });
 

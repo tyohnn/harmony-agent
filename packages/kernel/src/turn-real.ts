@@ -1,4 +1,4 @@
-import { audienceOf, specOf, type Briefing } from "@os-playground/agents";
+import { audienceOf, specOf, type Briefing, type Instance } from "@os-playground/agents";
 import type { AppContext } from "@os-playground/session";
 
 import { skillPlugins } from "./app-bundles";
@@ -9,14 +9,14 @@ import { seatLoad } from "./attach-seat";
 import { briefingFor } from "./channel-briefing";
 import { workspaceChanges } from "./changes";
 import type { KernelConfig } from "./config";
-import { environmentOfDeployment } from "./environments";
+import { defaultEnvironmentOf, environmentOfDeployment } from "./environments";
 import { definitionOptions } from "./instances";
 import { memoryPrompt } from "./memory-context";
 import { runReal } from "./real";
 import type { LiveSession, PreparedMessage, TurnHandle } from "./registry";
 import type { RunContext } from "./run";
 import { seatKey, type RunnerHost, type SeatComputer } from "./runner/host";
-import { runnerHost } from "./runner/local";
+import { runnerHost } from "./runner/select";
 import { seatDrive } from "./seat-drive";
 import { prepareSeat, seatDriveMirrors, seatPlaces } from "./seats";
 import { withSessionCredentials } from "./session-spec";
@@ -55,14 +55,16 @@ const sdkSessionOf = (session: LiveSession): string | undefined =>
 
 /**
  * 자리의 컴퓨터 규격. 배포의 컴퓨터가 뜬 설정을 따르고(환경을 고쳐도 「새 설정으로 다시 띄우기」 전에는 그대로다, `computers.ts`), 컴퓨터가 없으면 배포가 가리키는 환경이다.
- * 읽지 못하면 `undefined` 이고 샌드박스 어댑터는 기본값으로 켠다.
+ * 배포 없는 세션은 조직의 기본 환경이다(세션에 적는 환경과 같다, `environments.ts` 의 `environmentForSession`).
+ *
+ * ⚠ 읽지 못하면 부르는 쪽이 `undefined` 로 넘기고, 샌드박스 어댑터는 꼭 닿을 호스트만 연 Limited 로 켠다. 모든 호스트로 열지 않는다.
  */
-const seatComputer = async (instanceId: string, config: KernelConfig): Promise<SeatComputer | undefined> =>
+const seatComputer = async (deployment: Instance | undefined, config: KernelConfig): Promise<SeatComputer> =>
 {
-    const [deployment, computer] = await Promise.all([config.store.getInstance(config.tenantId, instanceId), config.store.getComputer(config.tenantId, instanceId)]);
-    const spec = computer?.spec ?? (deployment === undefined ? undefined : specOf(await environmentOfDeployment(deployment, config)));
+    const computer = deployment === undefined ? undefined : await config.store.getComputer(config.tenantId, deployment.id);
+    const spec = computer?.spec ?? specOf(deployment === undefined ? await defaultEnvironmentOf(config) : await environmentOfDeployment(deployment, config));
 
-    return spec === undefined ? undefined : { vcpus: spec.computer.resources.vcpus, networking: spec.config.networking };
+    return { vcpus: spec.computer.resources.vcpus, networking: spec.config.networking };
 };
 
 /** 채널 스레드의 세션이면 그 차례의 브리핑을 짓고 `channel.briefed` 로 남긴다. 짓지 못해도 차례는 돈다(브리핑 없이) */
@@ -132,7 +134,7 @@ export const realTurn = async (session: LiveSession, config: KernelConfig, conte
     });
 
     const resume = sdkSessionOf(session);
-    const computer = instance === undefined || host.isolatesSeats !== true ? undefined : await seatComputer(instance.record.id, config).catch((error: unknown) =>
+    const computer = host.isolatesSeats !== true ? undefined : await seatComputer(instance?.record, config).catch((error: unknown) =>
     {
         console.error(`[kernel] 자리의 컴퓨터 규격을 읽지 못했어요(${session.id})`, error);
 

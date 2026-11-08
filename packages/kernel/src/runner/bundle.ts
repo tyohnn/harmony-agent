@@ -11,7 +11,7 @@ import type { RunnerBundle, SandboxFile } from "./sandbox";
  * 샌드박스에 싣는 것들(실행 구조 C-6): 실행기 묶음과 본보기 저장소의 파일. 서버가 디스크에서 읽어 샌드박스에 쓴다.
  *
  * ⚠ 묶음은 `scripts/build-runner.mjs` 가 `packages/kernel/dist/runner/` 에 짓는다. 창의 빌드가 먼저 짓고 Vercel 함수에 함께 싣는다(`next.config.ts`).
- *    로컬에서 묶음이 없으면 한 번 지어 쓴다.
+ *    로컬에서 묶음이 없으면 한 번 지어 쓰고, Vercel 에서는 짓지 않고 던진다.
  */
 export const RUNNER_BUNDLE_DIR = join("packages", "kernel", "dist", "runner");
 
@@ -23,6 +23,12 @@ export const runnerBundle = (root: string): RunnerBundle =>
     const dir = join(root, RUNNER_BUNDLE_DIR);
     const info = join(dir, "runner.json");
 
+    // ⚠ Vercel 에서는 짓지 않는다. 빌드가 지어 실었어야 하고, 요청 안에서 esbuild 를 돌리면 이벤트 루프가 막힌다
+    if (!existsSync(info) && process.env.VERCEL !== undefined)
+    {
+        throw new Error("실행기 묶음이 함수에 실리지 않았어요. 창의 build 가 scripts/build-runner.mjs 를 먼저 돌렸는지 봐 주세요.");
+    }
+
     if (!existsSync(info))
     {
         const built = spawnSync(process.execPath, [join(root, "scripts", "build-runner.mjs")], { cwd: root, encoding: "utf8" });
@@ -33,7 +39,7 @@ export const runnerBundle = (root: string): RunnerBundle =>
         }
     }
 
-    const { hash, sdk } = Schema.decodeUnknownSync(BundleInfo)(JSON.parse(readFileSync(info, "utf8")));
+    const { hash, sdk } = Schema.decodeUnknownSync(Schema.fromJsonString(BundleInfo))(readFileSync(info, "utf8"));
 
     return { code: readFileSync(join(dir, "runner.mjs")), hash, sdk };
 };

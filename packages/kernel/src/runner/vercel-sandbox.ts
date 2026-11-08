@@ -38,7 +38,6 @@ const decoder = new TextDecoder();
 export const vercelSandboxes = (options: VercelSandboxOptions = {}): SandboxApi => ({
     open: async (request): Promise<SandboxMachine> =>
     {
-        let created = false;
         const sandbox = await Sandbox.getOrCreate({
             ...(options.credentials ?? {}),
             ...(options.fetch === undefined ? {} : { fetch: options.fetch }),
@@ -49,15 +48,10 @@ export const vercelSandboxes = (options: VercelSandboxOptions = {}): SandboxApi 
             timeout: IDLE_TIMEOUT_MS,
             tags: { ...request.tags },
             keepLastSnapshots: { count: KEEP_SNAPSHOTS },
-            onCreate: async () =>
-            {
-                created = true;
-            },
         });
 
         return {
             name: request.name,
-            created,
             readFile: async (path) =>
             {
                 const buffer = await sandbox.readFileToBuffer({ path });
@@ -72,7 +66,7 @@ export const vercelSandboxes = (options: VercelSandboxOptions = {}): SandboxApi 
             {
                 const finished = await sandbox.runCommand({ cmd, args: [...args], ...(runOptions.cwd === undefined ? {} : { cwd: runOptions.cwd }), ...(runOptions.env === undefined ? {} : { env: { ...runOptions.env } }) });
 
-                return { exitCode: finished.exitCode, stdout: await finished.stdout(), stderr: await finished.stderr() };
+                return { exitCode: finished.exitCode, stderr: await finished.stderr() };
             },
             spawn: async (cmd, args, spawnOptions) =>
             {

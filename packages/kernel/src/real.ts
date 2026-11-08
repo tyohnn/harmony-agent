@@ -15,7 +15,7 @@ import { ASK_FAILED, HOLD_FAILED, holdsUntilAnswered, hookAnswer, noteSystemCall
 export { MEASURED_AT } from "./real-answers";
 import type { RunContext } from "./run";
 import { runnerEnv, type SeatComputer } from "./runner/host";
-import { runnerHost, type RunnerHost, type RunnerLink } from "./runner/local";
+import { runnerHost, type RunnerHost, type RunnerLink } from "./runner/select";
 import type { TurnSpec } from "./runner/spec";
 import type { PermissionAnswer } from "./runner/wire";
 import { runningTasks } from "./running-tasks";
