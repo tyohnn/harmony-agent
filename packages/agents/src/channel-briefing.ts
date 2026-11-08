@@ -97,7 +97,7 @@ export interface BriefingSharedFile
 
 export interface Briefing
 {
-    readonly mode: "first" | "delta" | "day" | "channel";
+    readonly mode: "first" | "delta" | "day" | "channel" | "dm";
     readonly text: string;
     readonly tokens: number;
     /** 상한 때문에 뺀 것. 사람이 읽는 말이다 */
