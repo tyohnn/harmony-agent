@@ -15,6 +15,7 @@
     --page-exit-duration: var(--motion-fast, 100ms);
     --page-enter-duration: var(--motion-slow, 200ms);
     --page-move-duration: 260ms;
+    --skeleton-blur: 1.5px;
     --layer-duration: 220ms;
     --page-ease: var(--motion-ease, cubic-bezier(0.2, 0, 0, 1));
 }
@@ -34,6 +35,13 @@
 @keyframes vt-fade {
     from { opacity: 0; }
     to { opacity: 1; }
+}
+
+/* 값이 온 자리만 흐릿함에서 또렷해진다. 공용 vt-fade 는 투명도만 바꿔 페이지 · 층 전환의 글이 흐려지지 않게 둔다.
+   ⚠ 채움은 backwards 다. 끝난 뒤에도 filter 가 남으면 그 안의 fixed 요소가 이 상자를 기준으로 잡는다 */
+@keyframes vt-unblur {
+    from { opacity: 0; filter: blur(var(--skeleton-blur)); }
+    to { opacity: 1; filter: blur(0); }
 }
 
 @keyframes vt-rise {
@@ -100,8 +108,13 @@
 }
 
 /* 3. 값이 온 자리 */
+/* 막대(`PendingText` · `Skeleton`)는 가장자리를 살짝 흐린다. 자리와 크기는 그대로라 채운 화면과 상자가 어긋나지 않는다 */
+[data-slot="skeleton"] {
+    filter: blur(var(--skeleton-blur));
+}
+
 [data-reveal] {
-    animation: var(--page-enter-duration) var(--page-ease) both vt-fade;
+    animation: var(--page-enter-duration) var(--page-ease) backwards vt-unblur;
 }
 
 @media (prefers-reduced-motion: reduce) {
