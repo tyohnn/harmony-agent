@@ -43,9 +43,11 @@ import { ThreadPane } from "./ThreadPane";
  */
 const POLL_MS = 2000;
 
-export function ChannelScreen({ kind, id, starred, onStar, members, menu, intro, system, onMissing, onJoined }: {
+export function ChannelScreen({ kind, id, onTitle, starred, onStar, members, menu, intro, system, onMissing, onJoined }: {
     readonly kind: ChannelKind;
     readonly id: string;
+    /** 머리의 채널 이름을 누르면 하는 일(채널 정보 창 열기) */
+    readonly onTitle?: () => void;
     readonly starred?: boolean;
     readonly onStar?: () => void;
     readonly members: ReactNode;
@@ -114,6 +116,7 @@ export function ChannelScreen({ kind, id, starred, onStar, members, menu, intro,
         <ChannelFrame
             closed={feed?.visibility === "private"}
             name={feed === null ? <PendingText length={8} /> : name}
+            {...(onTitle === undefined || feed === null ? {} : { onTitle })}
             {...(kind === "project" ? { pin: { ...(starred === undefined ? {} : { starred }), ...(onStar === undefined ? {} : { onStar }) } } : {})}
             lead={<ChannelSessionLink kind={kind} {...(feed?.channelSession === undefined ? {} : { sessionId: feed.channelSession.sessionId })} />}
             members={members}

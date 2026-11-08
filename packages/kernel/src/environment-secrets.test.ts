@@ -1,9 +1,11 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { blankEnvironmentDraft, memoryStore, type EnvironmentDraft, type EnvironmentSecretsDraft } from "@os-playground/agents";
+import { blankConfig, blankEnvironmentDraft, memoryStore, type EnvironmentDraft, type EnvironmentSecretsDraft } from "@os-playground/agents";
 
-import type { KernelConfig } from "./config";
-import { createEnvironment, getEnvironment, listEnvironments, openEnvironmentSecrets, secretContextOf, updateEnvironment } from "./environments";
+import { COLLEAGUE_USER } from "./auth/seed";
+import { kernelFor, type KernelConfig } from "./config";
+import { createEnvironment, defaultEnvironmentOf, getEnvironment, listEnvironments, openEnvironmentSecrets, seatSecrets, secretContextOf, secretsEditable, setDeploymentEnvironment, updateEnvironment } from "./environments";
+import { createAgent, hire } from "./instances";
 import { tempRoot } from "./testing/root";
 import { unseal, vaultKey } from "./vault";
 
@@ -135,4 +137,60 @@ describe("환경의 비밀", () =>
             vi.unstubAllEnvs();
         }
     });
+
+    it("비밀은 조직 소유자와 만든 사람만 바꾸고, 다른 구성원은 나머지 칸만 고친다. 바꾸지 않은 비밀을 그대로 보내는 것은 누구에게나 받는다", async () =>
+    {
+        const colleague = kernelFor(config.tenantId, { kind: "person", userId: COLLEAGUE_USER.id, role: "member", name: COLLEAGUE_USER.name }, config);
+        const id = await created();
+        const same = { env_vars: [{ name: "MY_API_KEY" }], network: [{ host: "api.github.com", header: "Authorization" }] };
+        const environment = await getEnvironment(id, config);
+
+        expect(environment?.createdBy).toBe(me(config));
+        expect(environment === undefined ? undefined : secretsEditable(environment, colleague)).toBe(false);
+        expect(await updateEnvironment(id, draft({ name: "고친 이름", secrets: same }), colleague)).toMatchObject({ kind: "saved", environment: { name: "고친 이름" } });
+        expect(await updateEnvironment(id, draft({ secrets: { env_vars: [{ name: "MY_API_KEY", value: "남의 토큰" }], network: same.network } }), colleague)).toEqual({ kind: "secrets_forbidden" });
+        expect(await updateEnvironment(id, draft({ secrets: { env_vars: [], network: same.network } }), colleague)).toEqual({ kind: "secrets_forbidden" });
+        expect((await openEnvironmentSecrets(id, config))?.env).toEqual({ MY_API_KEY: SECRET });
+
+        const theirs = await createEnvironment(draft({ name: "동료의 환경" }), colleague);
+        const theirId = theirs.kind === "saved" ? theirs.environment.id : "";
+
+        expect(await updateEnvironment(theirId, draft({ secrets: { env_vars: [], network: [] } }), colleague)).toMatchObject({ kind: "saved" });
+        expect(await updateEnvironment(theirId, draft({ secrets: { env_vars: [{ name: "OWNER_SET", value: "x" }], network: [] } }), config)).toMatchObject({ kind: "saved" });
+        expect(secretsEditable(await defaultEnvironmentOf(config), colleague)).toBe(false);
+        expect(secretsEditable(await defaultEnvironmentOf(config), config)).toBe(true);
+    });
+
+    it("자리의 비밀은 배포의 컴퓨터가 뜬 환경의 것이고, 배포의 환경을 바꿔도 다시 띄우기 전에는 뜬 환경의 비밀이며, 배포 없는 세션은 기본 환경의 비밀이다", async () =>
+    {
+        const first = await created({ name: "첫 환경" });
+        const second = await created({ name: "둘째 환경", secrets: { env_vars: [{ name: "OTHER", value: "둘째" }], network: [] } });
+        const agent = await createAgent(blankConfig("비서"), config);
+        const deployment = await hire(agent.id, { name: "비서", environmentId: first }, config);
+
+        expect(deployment).toBeDefined();
+
+        if (deployment === undefined)
+        {
+            return;
+        }
+
+        expect(await seatSecrets(deployment, config)).toEqual({ env: { MY_API_KEY: SECRET }, headers: [{ host: "api.github.com", header: "Authorization", value: TOKEN }] });
+        await setDeploymentEnvironment(deployment.id, second, config);
+        expect((await seatSecrets(deployment, config))?.env).toEqual({ MY_API_KEY: SECRET });
+        expect(await seatSecrets(undefined, config)).toBeUndefined();
+    });
+
+    it("장부에 바로 적힌 줄이라도 실을 때 실행기의 이름과 와일드카드 호스트는 빼고 연다", async () =>
+    {
+        const id = await created();
+        const stored = await config.store.environmentSecrets(config.tenantId, id);
+        const sealed = stored?.env_vars[0]?.sealed ?? "";
+
+        await config.store.updateEnvironment(config.tenantId, id, { sealedSecrets: { env_vars: [{ name: "CLAUDE_CONFIG_DIR", sealed }, ...(stored?.env_vars ?? [])], network: [{ host: "*.vercel.app", header: "Authorization", sealed }] } }, "2026-11-08T00:00:00.000Z");
+
+        expect(await openEnvironmentSecrets(id, config)).toEqual({ env: { MY_API_KEY: SECRET }, headers: [] });
+    });
 });
+
+const me = (config: KernelConfig): string | undefined => (config.principal.kind === "person" ? config.principal.userId : undefined);

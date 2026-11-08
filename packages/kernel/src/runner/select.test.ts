@@ -4,7 +4,8 @@ import { join } from "node:path";
 
 import { afterAll, describe, expect, it } from "vitest";
 
-import { requiredHosts, runnerHost, runnerKind, sandboxPrefix } from "./select";
+import { runnerKind } from "./kind";
+import { requiredHosts, runnerHost, sandboxPrefix } from "./select";
 
 /**
  * 실행기 어댑터 고르기(`KERNEL_RUNNER`)와 샌드박스 어댑터의 배선(실행 구조 C-6).
@@ -33,6 +34,17 @@ describe("실행기 어댑터 고르기", () =>
         expect(runnerHost({ root: temp }, { KERNEL_RUNNER: "sandbox" }).isolatesSeats).toBe(true);
         expect(runnerHost({ root: temp }, { KERNEL_RUNNER: "inline" }).isolatesSeats).not.toBe(true);
         expect(runnerHost({ root: temp }, { KERNEL_RUNNER: "process" }).isolatesSeats).not.toBe(true);
+    });
+
+    it("고정 주소의 브라우저(열쇠를 확인하지 않는다)는 Vercel 밖의 같은 프로세스 · 자식 프로세스 어댑터에서만 쓴다", async () =>
+    {
+        const seat = { key: "d1/dm:u1" };
+        const request = { viewer: { hash: "a".repeat(64), expiresAt: 2_000 }, now: 1_000 };
+        const fixed = runnerHost({ root: temp }, { KERNEL_RUNNER: "process", KERNEL_BROWSER_STREAM_URL: "ws://127.0.0.1:9223" }).browser;
+
+        expect(await fixed?.open(seat, request)).toEqual({ kind: "ready", url: "ws://127.0.0.1:9223" });
+        expect(runnerHost({ root: temp }, { KERNEL_RUNNER: "inline" }).browser).toBeUndefined();
+        expect(runnerHost({ root: temp }, { VERCEL: "1", KERNEL_RUNNER: "process", KERNEL_BROWSER_STREAM_URL: "ws://127.0.0.1:9223" }).browser).toBeUndefined();
     });
 
     it("실행기가 꼭 닿을 호스트는 서버의 바깥 주소와 Supabase 의 호스트다", () =>

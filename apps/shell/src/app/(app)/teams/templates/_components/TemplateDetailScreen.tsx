@@ -76,7 +76,7 @@ export function TemplateDetailPending()
 {
     return (
         <DetailFramePending
-            crumbs={[{ label: "팀", href: paths.teams() }, { label: "템플릿", href: paths.templates() }]}
+            crumbs={[{ label: "사용자 지정", href: paths.skills() }, { label: "템플릿", href: paths.templates() }]}
             icon={<Layers className="size-6 text-muted-foreground" aria-hidden />}
             actions={<Button disabled><Download data-icon="inline-start" aria-hidden />넣기</Button>}
         >
@@ -208,7 +208,7 @@ export function TemplateDetailScreen({ params }: { readonly params: Promise<{ id
 
     return (
         <DetailFrame
-            crumbs={[{ label: "팀", href: paths.teams() }, { label: "템플릿", href: paths.templates() }, { label: record.content.name }]}
+            crumbs={[{ label: "사용자 지정", href: paths.skills() }, { label: "템플릿", href: paths.templates() }, { label: record.content.name }]}
             icon={<Layers className="size-6 text-muted-foreground" aria-hidden />}
             title={record.content.name}
             {...(record.content.description === undefined ? {} : { description: record.content.description })}

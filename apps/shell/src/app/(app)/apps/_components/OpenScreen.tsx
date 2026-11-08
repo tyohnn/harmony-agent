@@ -40,7 +40,7 @@ export function OpenScreen({ params, searchParams }: { readonly params: Promise<
         {
             if (found?.kind === "store")
             {
-                router.replace(`${paths.storeApp(found.slug)}?then=open`);
+                router.replace(`${paths.app(found.slug)}?then=open`);
 
                 return;
             }

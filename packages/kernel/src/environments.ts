@@ -1,11 +1,15 @@
 import { randomUUID } from "node:crypto";
 
 import {
+    canEditSecrets,
     defaultEnvironmentDraft,
+    envNameUsable,
     emptySecrets,
     environmentIssues,
     sealSecrets,
+    secretHostUsable,
     secretIssues,
+    secretsChanged,
     validHost,
     type Environment,
     type EnvironmentDraft,
@@ -74,7 +78,12 @@ export const chooseEnvironment = async (id: string | undefined, config: KernelCo
 export type EnvironmentWrite =
     | { readonly kind: "saved"; readonly environment: Environment }
     | { readonly kind: "invalid"; readonly issues: ReadonlyArray<EnvironmentIssue> }
-    | { readonly kind: "sealed_unavailable" };
+    | { readonly kind: "sealed_unavailable" }
+    | { readonly kind: "secrets_forbidden" };
+
+/** 부른 사람이 이 환경의 비밀을 바꿀 수 있는지. 조직의 소유자와 만든 사람이다(`canEditSecrets`) */
+export const secretsEditable = (environment: Pick<Environment, "createdBy">, config: KernelConfig): boolean =>
+    canEditSecrets(config.principal.kind === "person" ? config.principal : undefined, environment.createdBy);
 
 /**
  * 비밀의 봉인 문맥. 조직 · 환경 · 줄의 자리(`env:<이름>` · `host:<호스트>`)에 묶어, 다른 환경이나 다른 줄로 옮겨 적은 글은 풀리지 않는다.
@@ -146,7 +155,18 @@ export const createEnvironment = async (draft: EnvironmentDraft, config: KernelC
     // ⚠ 값이 든 초안의 비밀은 장부로 넘기지 않는다. 봉인한 모양만 넘긴다
     const { secrets: _plain, ...fields } = clean;
 
-    return { kind: "saved", environment: await config.store.createEnvironment(config.tenantId, { ...fields, id, now: now.toISOString(), ...(sealed.secrets === undefined ? {} : { sealedSecrets: sealed.secrets }) }) };
+    const createdBy = config.principal.kind === "person" ? config.principal.userId : undefined;
+
+    return {
+        kind: "saved",
+        environment: await config.store.createEnvironment(config.tenantId, {
+            ...fields,
+            id,
+            now: now.toISOString(),
+            ...(sealed.secrets === undefined ? {} : { sealedSecrets: sealed.secrets }),
+            ...(createdBy === undefined ? {} : { createdBy }),
+        }),
+    };
 };
 
 /**
@@ -174,7 +194,15 @@ export const updateEnvironment = async (id: string, draft: EnvironmentDraft, con
         return { kind: "invalid", issues: [{ kind: "hosting_locked", at: "hosting" }] };
     }
 
-    const sealed = current === undefined ? { kind: "sealed" as const, secrets: undefined } : sealDraft(clean, id, (await config.store.environmentSecrets(config.tenantId, id)) ?? emptySecrets(), config);
+    const existing = current === undefined ? emptySecrets() : ((await config.store.environmentSecrets(config.tenantId, id)) ?? emptySecrets());
+
+    // ⚠ 비밀은 소유자와 만든 사람만 바꾼다. 양식은 늘 비밀 전체를 보내므로, 바꾸지 않은 비밀은 누구에게나 받는다
+    if (current !== undefined && secretsChanged(clean.secrets, existing) && !secretsEditable(current, config))
+    {
+        return { kind: "secrets_forbidden" };
+    }
+
+    const sealed = current === undefined ? { kind: "sealed" as const, secrets: undefined } : sealDraft(clean, id, existing, config);
 
     if (sealed.kind !== "sealed")
     {
@@ -251,18 +279,34 @@ export const openEnvironmentSecrets = async (id: string, config: KernelConfig): 
     }
 
     const open = (sealed: string, slot: string): string | undefined => (vault.ok ? unseal(vault.keys, sealed, secretContextOf(config.tenantId, id, slot)) : undefined);
+    // ⚠ 저장할 때의 이름 · 호스트 규칙을 실을 때 한 번 더 건다(규칙이 생기기 전의 줄 · 장부에 바로 적힌 줄)
     const env = stored.env_vars.flatMap(({ name, sealed }): Array<[string, string]> =>
     {
-        const value = open(sealed, `env:${name}`);
+        const value = envNameUsable(name) ? open(sealed, `env:${name}`) : undefined;
 
         return value === undefined ? [] : [[name, value]];
     });
     const headers = stored.network.flatMap(({ host, header, sealed }) =>
     {
-        const value = open(sealed, `host:${host}`);
+        const value = secretHostUsable(host, validHost) ? open(sealed, `host:${host}`) : undefined;
 
         return value === undefined ? [] : [{ host, header, value }];
     });
 
     return { env: Object.fromEntries(env), headers };
+};
+
+/**
+ * 자리의 환경이 든 비밀(2026-11-08). 자리의 환경은 규격과 같다: 배포의 컴퓨터가 뜬 환경, 컴퓨터가 없으면 배포가 가리키는 환경, 배포 없는 세션은 조직의 기본 환경.
+ * 비밀은 규격의 사본에 들지 않아(값을 컴퓨터 줄에 남기지 않는다) 그 환경의 지금 비밀을 푼다.
+ *
+ * ⚠ 비밀이 없으면 `undefined` 다. 푼 값은 어댑터에만 넘기고 로그 · 사건에 싣지 않는다.
+ */
+export const seatSecrets = async (deployment: Instance | undefined, config: KernelConfig): Promise<OpenedEnvironmentSecrets | undefined> =>
+{
+    const computer = deployment === undefined ? undefined : await config.store.getComputer(config.tenantId, deployment.id);
+    const environmentId = computer?.environmentId ?? (deployment === undefined ? (await defaultEnvironmentOf(config)).id : (await environmentOfDeployment(deployment, config)).id);
+    const opened = await openEnvironmentSecrets(environmentId, config);
+
+    return opened === undefined || (Object.keys(opened.env).length === 0 && opened.headers.length === 0) ? undefined : opened;
 };

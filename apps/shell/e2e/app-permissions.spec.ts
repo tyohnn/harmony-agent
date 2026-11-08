@@ -122,7 +122,8 @@ test.describe("앱에게 더 주기", () =>
 
         // 7. 최근에 한 일에는 허용과 거절이 함께 남는다. 메모리 쓰기를 거두면 이미 화면에 있던 열쇠로 부른 다음 요청부터 거절된다
         await page.goto("/apps");
-        await installedRow(page).getByRole("button", { name: "권한" }).click();
+        await installedRow(page).getByRole("button", { name: "할 일 카드 메뉴" }).click();
+        await page.getByRole("menuitem", { name: "권한" }).click();
 
         const manage = page.getByRole("dialog");
 

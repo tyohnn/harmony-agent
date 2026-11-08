@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type FrameLocator, type Locator, type Page } from "@playwright/test";
 
-import { idle, openProjectWithTeam, send, transcript } from "./helpers";
+import { idle, openProjectWithTeam, openTeamDetails, send, transcript } from "./helpers";
 import { SAMPLE_APP_URL } from "./ports";
 
 /**
@@ -60,7 +60,7 @@ const connectFromWidget = async (page: Page, label: "연결하기" | "다시 연
 {
     const sessionPath = new URL(page.url()).pathname;
 
-    await widgets(page).nth(0).getByRole("button", { name: "내 연결 열기" }).click();
+    await widgets(page).nth(0).getByRole("button", { name: "커넥터 열기" }).click();
     await expect(page).toHaveURL(/\/apps\/connections$/);
     await page.getByRole("list", { name: "앱 연결" }).locator('[data-app="sample-todo"]').getByRole("button", { name: `할 일 카드 ${label}`, exact: true }).click();
     await expect(page.getByRole("heading", { name: "할 일 카드에 연결할까요?" })).toBeVisible();
@@ -123,8 +123,7 @@ test.describe("앱 연결", () =>
 
             const team = await (await request.post("/api/teams", { data: { name: `사건 기록 ${Date.now()}`, visibility: "private" } })).json() as { readonly id: string };
 
-            await page.goto(`/teams/${team.id}/settings`);
-            await page.getByRole("tab", { name: "연결" }).click();
+            await openTeamDetails(page, team.id, "설정");
             await expect(page.getByText("이 연결로 가져온 내용은 채널의 멤버 모두가 봐요.")).toBeVisible();
             await expect(page.getByRole("list", { name: "앱 연결" }).locator('[data-app="sample-todo"]')).toContainText("연결 안 됨");
             await page.screenshot({ path: test.info().outputPath("apps-oauth-team.png") });
@@ -152,7 +151,7 @@ test.describe("앱 연결", () =>
             const revokedBefore = (await stats(request)).revoked;
             const mine = page.getByRole("list", { name: "앱 연결" }).locator('[data-app="sample-todo"]');
 
-            await page.goto("/apps/connections");
+            await page.goto("/customize/connectors");
             await expect(page.getByText("내 연결은 나와 에이전트의 대화에서만 써요. 채널에서는 쓰지 않아요.")).toBeVisible();
             await expect(mine.locator('[data-slot="app-connection"]')).toContainText("연결됨");
             await page.screenshot({ path: test.info().outputPath("apps-oauth-mine.png") });
@@ -195,7 +194,7 @@ test.describe("앱 연결", () =>
             await boardView.getByRole("button", { name: "대화 읽기" }).click();
             await expect(boardView.getByRole("status")).toHaveText("대화를 읽지 못했어요.");
             await expect(connect).toContainText("연결 안 됨");
-            await expect(connect.getByRole("button", { name: "내 연결 열기" })).toBeVisible();
+            await expect(connect.getByRole("button", { name: "커넥터 열기" })).toBeVisible();
 
             // oauth2 만 적은 도구(끝내기)는 연결하지 않았으면 앱 서버에 보내지 않는다
             const before = (await stats(request)).authorized.complete_card ?? 0;
@@ -217,7 +216,7 @@ test.describe("앱 연결", () =>
             // 연결한 계정의 이름(openai/profile)이 「내 연결」에 선다
             const mine = page.getByRole("list", { name: "앱 연결" }).locator('[data-app="sample-todo"]');
 
-            await page.goto("/apps/connections");
+            await page.goto("/customize/connectors");
             await expect(mine.locator('[data-slot="app-connection"]')).toContainText("연결됨");
             await expect(mine.locator('[data-slot="app-connection"]')).toContainText("시험 사용자 계정");
             await page.screenshot({ path: test.info().outputPath("apps-mixed-mine.png") });
@@ -255,7 +254,7 @@ test.describe("앱 연결", () =>
         try
         {
             // 연결하지 않았으면 등록 권한이 없다고 알리고 등록하기는 막혀 있다
-            await page.goto("/apps/connections");
+            await page.goto("/customize/connectors");
             await expect(row.getByRole("region", { name: "사건 기록의 에이전트" })).toContainText("등록 권한이 있어야 해요");
             await expect(mine).toContainText("등록 안 함");
             await expect(mine.getByRole("button", { name: `${name} 등록하기` })).toBeDisabled();
@@ -286,7 +285,7 @@ test.describe("앱 연결", () =>
             await page.getByRole("row").filter({ hasText: name }).getByRole("button", { name: "저장" }).click();
             await expect(page.getByRole("combobox", { name: `${name}의 권한` })).toHaveValue("read");
             await page.screenshot({ path: test.info().outputPath("apps-agent-permissions.png") });
-            await page.goto("/apps/connections");
+            await page.goto("/customize/connectors");
             await mine.getByRole("button", { name: `${name} 권한 확인` }).click();
             await expect(said).toHaveText(`${name}: 앱이 준 권한: cards.read`);
             await page.reload();
@@ -318,7 +317,7 @@ test.describe("앱 연결", () =>
         try
         {
             // 「내 연결」에서 보기만 허락해 cards.read 만 받는다
-            await page.goto("/apps/connections");
+            await page.goto("/customize/connectors");
             await mine.getByRole("button", { name: "할 일 카드 연결하기", exact: true }).click();
             await expect(page.getByRole("heading", { name: "할 일 카드에 연결할까요?" })).toBeVisible();
             await page.getByRole("button", { name: "보기만 허락" }).click();

@@ -33,7 +33,8 @@ export type EnvironmentRow = typeof EnvironmentRow.Type;
 
 const DeploymentLine = Schema.Struct({ id: Schema.String, name: Schema.String, agentId: Schema.String, status: Schema.Literals(["active", "paused", "archived"]) });
 
-export const EnvironmentDetail = Schema.Struct({ environment: EnvironmentRow, deployments: Schema.Array(DeploymentLine) });
+/** 상세. `secretsEditable` 은 부른 사람이 비밀을 바꿀 수 있는지(조직 소유자와 만든 사람)다 */
+export const EnvironmentDetail = Schema.Struct({ environment: EnvironmentRow, deployments: Schema.Array(DeploymentLine), secretsEditable: Schema.Boolean });
 
 export type EnvironmentDetail = typeof EnvironmentDetail.Type;
 

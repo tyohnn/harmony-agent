@@ -1,5 +1,5 @@
 import type { MemoryCapture } from "./memory-capture";
-import type { AppBundle, AppCall, AppCredential, AppGrant, AppInstallation, AppListing, LinkPreference, AppSubmission, AppSubscription, AppVersion, AppWake, Connector, ConnectorScan, EvalCase, EvalRun, Publisher, ReviewEvent } from "@os-playground/apps";
+import type { AppBundle, AppCall, AppCredential, AppGrant, AppInstallation, AppListing, LinkPreference, ToolPermission, AppSubmission, AppSubscription, AppVersion, AppWake, Connector, ConnectorScan, EvalCase, EvalRun, Publisher, ReviewEvent } from "@os-playground/apps";
 import type { RecordingEntry } from "@os-playground/session";
 
 import type { ChannelMessage, ThreadClosure } from "./channel";
@@ -105,6 +105,8 @@ export interface LedgerState
     appInstallations: Record<string, AppInstallation>;
     /** `<테넌트>/<사람>/<호스트>` 마다 드라이브 링크의 「항상 이 앱으로 열기」(2026-11-06) */
     linkPreferences: Record<string, LinkPreference>;
+    /** `<테넌트>/<앱>/<도구>` 마다 커넥터의 도구 권한(2026-11-08) */
+    toolPermissions: Record<string, ToolPermission>;
     /** 열쇠(`attachmentKey`)마다 앱 · 독립 스킬을 팀 · 프로젝트 · 배포에 붙인 줄(2026-11-06). 테넌트가 열쇠 앞에 붙는다 */
     attachments: Record<string, Attachment>;
     /** 번호마다 조직의 독립 스킬과, 스킬 번호마다 쌓인 판(2026-11-06) */
@@ -194,6 +196,7 @@ export const emptyLedger = (): LedgerState => ({
     appCredentials: {},
     appInstallations: {},
     linkPreferences: {},
+    toolPermissions: {},
     attachments: {},
     orgSkills: {},
     skillVersions: {},

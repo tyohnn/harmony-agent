@@ -192,7 +192,7 @@ export function InjectWizard({ params }: { readonly params: Promise<{ id: string
             <div className="flex h-12 shrink-0 items-center gap-2 px-3">
                 <SidebarTrigger className="-ml-1 text-muted-foreground" aria-label="메뉴 열고 닫기" />
                 <nav aria-label="이동 경로" className="flex min-w-0 items-center gap-2 text-[length:var(--ui-text-sm)]">
-                    {[{ label: "팀", href: paths.teams() }, { label: "템플릿", href: paths.templates() }, { label: detail.template.content.name, href: paths.template(id) }].map((crumb) => (
+                    {[{ label: "사용자 지정", href: paths.skills() }, { label: "템플릿", href: paths.templates() }, { label: detail.template.content.name, href: paths.template(id) }].map((crumb) => (
                         <Fragment key={crumb.href}>
                             <Link href={crumb.href} className="shrink-0 text-muted-foreground hover:text-foreground">{crumb.label}</Link>
                             <span className="text-muted-foreground">/</span>

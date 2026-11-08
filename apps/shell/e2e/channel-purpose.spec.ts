@@ -8,7 +8,7 @@ import { ledTeam } from "./helpers";
  */
 test.describe("채널의 목적", () =>
 {
-    test("팀을 만들 때 적은 목적이 팀 설정에 서고 고쳐 저장하면 남으며, 프로젝트의 목적은 「프로젝트 설정」에서 고친다", async ({ page, request }) =>
+    test("팀을 만들 때 적은 목적이 팀 정보 창의 「정보」 탭에 서고 고쳐 저장하면 남으며, 프로젝트의 목적은 「프로젝트 설정」에서 고친다", async ({ page, request }) =>
     {
         const stamp = Date.now();
         const team = `목적 팀 ${stamp}`;
@@ -22,8 +22,8 @@ test.describe("채널의 목적", () =>
         await expect(page).toHaveURL(/\/teams\/[0-9a-f-]{36}$/);
         await expect(page.getByRole("tab")).toHaveText(["메시지", "계획", "메모리", "파일 및 링크"]);
 
-        // 팀 설정의 목적: 적은 그대로 서고, 고쳐 저장하면 다시 열어도 남는다
-        await page.goto(`${new URL(page.url()).pathname}/settings`);
+        // 팀 정보 창의 목적: 적은 그대로 서고, 고쳐 저장하면 다시 열어도 남는다
+        await page.locator('[data-slot="channel-header"] [aria-haspopup="dialog"]').click();
 
         const purpose = page.getByRole("form", { name: "목적" });
 
@@ -33,6 +33,7 @@ test.describe("채널의 목적", () =>
         await purpose.getByRole("button", { name: "목적 저장" }).click();
         await expect(purpose.getByRole("button", { name: "목적 저장" })).toBeDisabled();
         await page.reload();
+        await page.locator('[data-slot="channel-header"] [aria-haspopup="dialog"]').click();
         await expect(page.getByRole("form", { name: "목적" }).getByRole("textbox", { name: "목적" })).toHaveValue("11월 첫 주까지 가을 캠핑 광고를 내요");
 
         // 프로젝트 화면에서 팀장이 있는 팀과 함께 연 프로젝트의 목적을 「프로젝트 설정」에서 고친다

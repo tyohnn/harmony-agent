@@ -14,7 +14,7 @@ import { paths } from "@/lib/paths";
 import { json, read, send } from "@/lib/request";
 import { ErrorText } from "@/components/screen/ErrorText";
 
-import { callbackResult, CONNECTION_LABELS, connectionCopy, keyAction, returnPath, showsLogin, type ConnectionInfo } from "./connection";
+import { callbackResult, CONNECTION_LABELS, connectionCopy, ConnectionInfoSchema, keyAction, returnPath, showsLogin, type ConnectionInfo } from "./connection";
 
 /**
  * 앱 하나의 OAuth 연결(7b-2). 연결 상태의 배지와 「연결하기」 · 「다시 연결하기」 · 「연결 끊기」 단추 하나. 앱 목록(`/apps`)과 대화 안의
@@ -28,18 +28,6 @@ import { callbackResult, CONNECTION_LABELS, connectionCopy, keyAction, returnPat
  * ⚠ 범위가 모자란 도구가 있으면 연결됨 옆에 「권한 더 받기」가 선다. 「연결하기」와 같은 흐름이고, 커널이 받은 범위와 모자란 범위를 합쳐 청한다.
  * ⚠ 키를 받는 앱(7c-1)이면 「API 키 넣기」가 함께 서고, 키만 받는 앱이면 로그인 단추 없이 그것만 선다. 키는 저장한 뒤 화면에 다시 오지 않는다.
  */
-const Info = Schema.Struct({
-    state: Schema.Literals(["not-connected", "connected", "needs-reconnect"]),
-    protected: Schema.Boolean,
-    reason: Schema.optionalKey(Schema.String),
-    method: Schema.optionalKey(Schema.Literal("api_key")),
-    methods: Schema.optionalKey(Schema.Array(Schema.Literals(["oauth", "api_key"]))),
-    manageable: Schema.optionalKey(Schema.Boolean),
-    account: Schema.optionalKey(Schema.Struct({ id: Schema.String, label: Schema.String })),
-    missingScope: Schema.optionalKey(Schema.String),
-    blockedTools: Schema.optionalKey(Schema.Array(Schema.String)),
-});
-
 const Saved = Schema.Struct({ ok: Schema.Boolean });
 
 function KeyDialog({ appId, appName, open, onOpenChange, onSaved }: {
@@ -98,7 +86,7 @@ function KeyDialog({ appId, appName, open, onOpenChange, onSaved }: {
 
 const Started = Schema.Struct({ authorizationUrl: Schema.String });
 
-export function AppConnection({ appId, appName, holder, initial, label }: {
+export function AppConnection({ appId, appName, holder, initial, label, onChanged, bare }: {
     readonly appId: string;
     /** 앱이 여럿 선 화면에서 단추를 가리려고 단추의 이름 앞에 붙인다 */
     readonly appName?: string;
@@ -108,6 +96,10 @@ export function AppConnection({ appId, appName, holder, initial, label }: {
     readonly initial?: ConnectionInfo;
     /** 배지 앞에 세울 누구의 연결인지(「조직 전체」) */
     readonly label?: string;
+    /** 끊거나 키를 저장해 상태가 바뀐 뒤에 부른다. 같은 연결을 따로 보이는 자리(상세의 상태 판)가 다시 읽는다 */
+    readonly onChanged?: () => void;
+    /** 배지와 한 줄 없이 단추만 세운다. 상태를 제 글로 말하는 자리(상세의 상태 판)가 쓴다 */
+    readonly bare?: boolean;
 })
 {
     const [info, setInfo] = useState<ConnectionInfo | null | undefined>(initial ?? null);
@@ -118,7 +110,7 @@ export function AppConnection({ appId, appName, holder, initial, label }: {
 
     const load = useCallback((): void =>
     {
-        void read(Info, paths.appConnectionApi(appId, holder)).then(setInfo);
+        void read(ConnectionInfoSchema, paths.appConnectionApi(appId, holder)).then(setInfo);
     }, [appId, holder]);
     const preloaded = initial !== undefined;
 
@@ -186,6 +178,7 @@ export function AppConnection({ appId, appName, holder, initial, label }: {
                 setBusy(false);
                 setCallback(undefined);
                 load();
+                onChanged?.();
             });
 
             return;
@@ -197,8 +190,8 @@ export function AppConnection({ appId, appName, holder, initial, label }: {
     return (
         <span data-slot="app-connection" className="flex flex-wrap items-center gap-2">
             {label === undefined ? null : <span className="text-[length:var(--ui-text-xs)] text-muted-foreground">{label}</span>}
-            <Badge variant={copy.tone}>{copy.badge}</Badge>
-            {copy.note === undefined ? null : <span className="text-[length:var(--ui-text-xs)] text-muted-foreground">{copy.note}</span>}
+            {bare === true ? null : <Badge variant={copy.tone}>{copy.badge}</Badge>}
+            {bare === true || copy.note === undefined ? null : <span className="text-[length:var(--ui-text-xs)] text-muted-foreground">{copy.note}</span>}
             {copy.stepUpLabel === undefined
                 ? null
                 : <Button variant="outline" size="sm" disabled={busy} {...(appName === undefined ? {} : { "aria-label": `${appName} ${copy.stepUpLabel}` })} onClick={stepUp}>{copy.stepUpLabel}</Button>}
@@ -208,7 +201,7 @@ export function AppConnection({ appId, appName, holder, initial, label }: {
             {keyLabel === undefined
                 ? null
                 : <Button variant="outline" size="sm" disabled={busy} {...(appName === undefined ? {} : { "aria-label": `${appName} ${keyLabel}` })} onClick={() => setKeying(true)}>{keyLabel}</Button>}
-            {keyLabel === undefined ? null : <KeyDialog appId={appId} {...(appName === undefined ? {} : { appName })} open={keying} onOpenChange={setKeying} onSaved={load} />}
+            {keyLabel === undefined ? null : <KeyDialog appId={appId} {...(appName === undefined ? {} : { appName })} open={keying} onOpenChange={setKeying} onSaved={() => { load(); onChanged?.(); }} />}
             {error === null ? null : <span role="alert" className="text-[length:var(--ui-text-xs)] text-destructive">{error}</span>}
         </span>
     );

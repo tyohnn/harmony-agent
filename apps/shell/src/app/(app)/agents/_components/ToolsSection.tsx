@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import {
     agentToolset,
@@ -21,6 +21,7 @@ import {
     type AgentConfig,
     type ToolChoice,
 } from "@os-playground/agents";
+import { agentChoiceWidens, orgLimitText, type OrgLimit } from "@os-playground/apps";
 import { Button } from "@os-playground/ui/components/button";
 import { Card } from "@os-playground/ui/components/card";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@os-playground/ui/components/dropdown-menu";
@@ -30,13 +31,15 @@ import { Briefcase, ChevronDown, ChevronRight, CircleCheck, Globe, MessageCircle
 
 import { Hint } from "@/components/form/InfoTip";
 import { ErrorText } from "@/components/screen/ErrorText";
+import { limitOfServer } from "@/lib/toolPermissions";
+import { readTenantToolPermissions, type TenantToolPermissions } from "@/lib/toolPermissionsApi";
 
 import { McpPicker } from "./McpPicker";
 import { WebFetchDomains } from "./WebFetchDomains";
 
 /**
  * 구성 › 도구. Console 을 따른다: 기본 제공 도구 카드(`agent_toolset_20260401`)의 도구마다 ⚡ 자동 · ✓ 늘 허용 · ✋ 늘 묻기 ·
- * ⊗ 끄기, 「사용자 지정」 메뉴로 모두 바꾸기, MCP 서버 카드(주소 · 연결 · 빼기 · 도구 권한), 「MCP 서버 추가」 · 「커스텀 도구 추가」.
+ * ⊗ 끄기, 한 메뉴로 모두 바꾸기(도구마다 다르면 「섞여 있음」), MCP 서버 카드(주소 · 연결 · 빼기 · 도구 권한), 「MCP 서버 추가」 · 「커스텀 도구 추가」.
  *
  * ⚠ MCP 서버의 OAuth 연결은 자격 증명 보관소가 서면 단다. 누를 수 없는 단추는 세우지 않는다.
  * ⚠ MCP 서버가 내놓는 도구의 수는 연결해야 알 수 있어 세지 않는다. 권한은 서버 전체에 건다.
@@ -73,7 +76,7 @@ function ChoiceButtons({ tool, value, onChange }: { readonly tool: string; reado
     );
 }
 
-function ChoiceMenu({ label, value, onChange }: { readonly label: string; readonly value: ToolChoice | "mixed"; readonly onChange: (choice: ToolChoice) => void })
+function ChoiceMenu({ label, value, onChange, limit }: { readonly label: string; readonly value: ToolChoice | "mixed"; readonly onChange: (choice: ToolChoice) => void; readonly limit?: OrgLimit })
 {
     const Icon = value === "mixed" ? MoreHorizontal : ICONS[value];
 
@@ -81,7 +84,7 @@ function ChoiceMenu({ label, value, onChange }: { readonly label: string; readon
         <DropdownMenu>
             <DropdownMenuTrigger render={<Button type="button" variant="secondary" size="sm" aria-label={label} />}>
                 <Icon data-icon="inline-start" aria-hidden />
-                {value === "mixed" ? "사용자 지정" : labelOf(value)}
+                {value === "mixed" ? "섞여 있음" : labelOf(value)}
                 <ChevronDown aria-hidden />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
@@ -89,7 +92,7 @@ function ChoiceMenu({ label, value, onChange }: { readonly label: string; readon
                 {
                     const ItemIcon = ICONS[choice.key];
 
-                    return <DropdownMenuItem key={choice.key} onClick={() => onChange(choice.key)}><ItemIcon aria-hidden />{choice.label}</DropdownMenuItem>;
+                    return <DropdownMenuItem key={choice.key} disabled={limit !== undefined && agentChoiceWidens(choice.key, limit)} onClick={() => onChange(choice.key)}><ItemIcon aria-hidden />{choice.label}</DropdownMenuItem>;
                 })}
             </DropdownMenuContent>
         </DropdownMenu>
@@ -103,9 +106,15 @@ export function ToolsSection({ config, readOnly, onChange }: { readonly config: 
     const [server, setServer] = useState({ name: "", url: "" });
     const [custom, setCustom] = useState({ name: "", description: "", schema: "{\n  \"type\": \"object\",\n  \"properties\": {}\n}" });
     const [error, setError] = useState<string | null>(null);
+    const [org, setOrg] = useState<TenantToolPermissions>([]);
     const toolset = agentToolset(config);
     const choices = BUILTIN_TOOLS.map((tool) => toolChoice(config, tool.name));
     const uniform = choices.every((choice) => choice === choices[0]) ? (choices[0] ?? "auto") : "mixed";
+    useEffect(() =>
+    {
+        void readTenantToolPermissions().then((sent) => setOrg(sent.ok ? sent.value : []));
+    }, []);
+
     const change = (next: AgentConfig): void =>
     {
         if (!readOnly)
@@ -153,22 +162,29 @@ export function ToolsSection({ config, readOnly, onChange }: { readonly config: 
                     </Card>
                 )}
 
-            {config.mcp_servers.map((mcp) => (
-                <Card key={mcp.name} data-slot="mcp-server" className="gap-0 py-0">
-                    <div className="flex items-center gap-2 px-4 py-3">
-                        <div className="flex min-w-0 flex-1 items-center gap-2 rounded-md border border-border px-3 py-1.5">
-                            <Globe className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-                            <span className="font-medium">{mcp.name}</span>
-                            <span className="truncate text-[length:var(--ui-text-sm)] text-muted-foreground">{mcp.url}</span>
+            {config.mcp_servers.map((mcp) =>
+            {
+                const limit = limitOfServer(org, mcp);
+                const limitText = limit === undefined ? undefined : orgLimitText(limit);
+
+                return (
+                    <Card key={mcp.name} data-slot="mcp-server" className="gap-0 py-0">
+                        <div className="flex items-center gap-2 px-4 py-3">
+                            <div className="flex min-w-0 flex-1 items-center gap-2 rounded-md border border-border px-3 py-1.5">
+                                <Globe className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+                                <span className="font-medium">{mcp.name}</span>
+                                <span className="truncate text-[length:var(--ui-text-sm)] text-muted-foreground">{mcp.url}</span>
+                            </div>
+                            <Button type="button" variant="ghost" size="icon-sm" aria-label={`${mcp.name} 빼기`} onClick={() => change(withoutMcpServer(config, mcp.name))}><X aria-hidden /></Button>
                         </div>
-                        <Button type="button" variant="ghost" size="icon-sm" aria-label={`${mcp.name} 빼기`} onClick={() => change(withoutMcpServer(config, mcp.name))}><X aria-hidden /></Button>
-                    </div>
-                    <div className="flex items-center gap-2 border-t border-border px-4 py-2">
-                        <span>도구 권한</span>
-                        <div className="ml-auto"><ChoiceMenu label={`${mcp.name} 도구 권한`} value={mcpChoice(config, mcp.name)} onChange={(choice) => change(withMcpChoice(config, mcp.name, choice))} /></div>
-                    </div>
-                </Card>
-            ))}
+                        <div className="flex items-center gap-2 border-t border-border px-4 py-2">
+                            <span>도구 권한</span>
+                            {limitText === undefined ? null : <span data-slot="org-limit" className="text-[length:var(--ui-text-sm)] text-muted-foreground">{limitText}</span>}
+                            <div className="ml-auto"><ChoiceMenu label={`${mcp.name} 도구 권한`} value={mcpChoice(config, mcp.name)} onChange={(choice) => change(withMcpChoice(config, mcp.name, choice))} {...(limit === undefined ? {} : { limit })} /></div>
+                        </div>
+                    </Card>
+                );
+            })}
 
             {customTools(config).map((tool) => (
                 <Card key={tool.name} data-slot="custom-tool" className="flex-row items-center gap-3 px-4 py-3">

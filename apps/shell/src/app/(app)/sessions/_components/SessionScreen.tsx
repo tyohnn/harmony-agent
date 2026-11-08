@@ -12,6 +12,7 @@ import { StageDock, StagePane } from "@/components/apps/StageParts";
 import { WidgetStage } from "@/components/apps/WidgetStage";
 import { Composer } from "@/components/composer/Composer";
 import { BackgroundPanel, ClearDoneButton } from "@/components/panels/BackgroundPanel";
+import { BrowserPanel } from "@/components/panels/BrowserPanel";
 import { ChangesPanel } from "@/components/panels/ChangesPanel";
 import { FilesPanel } from "@/components/panels/FilesPanel";
 import { InfoPanel } from "@/components/panels/InfoPanel";
@@ -25,6 +26,7 @@ import { instanceMemory } from "@/lib/agentsApi";
 import { sessionEnvironmentOf, type SessionEnvironment } from "@/lib/environments";
 import { lockAnswer, settleAnswer, type AnswerLocks } from "@/lib/answers";
 import { backgroundChip } from "@/lib/background";
+import { browserAvailable } from "@/lib/browserApi";
 import { changesTurnOf } from "@/lib/changesTurn";
 import { paths } from "@/lib/paths";
 import * as api from "@/lib/sessionApi";
@@ -55,11 +57,30 @@ export function SessionScreen({ params }: { readonly params: Promise<{ id: strin
     const viewer = useViewer();
     const view = useMemo(() => fold(events.map((timed) => timed.event)), [events]);
     const capabilities = useCapabilities();
+    const [browser, setBrowser] = useState(false);
     const [options, setOptions] = useState<TurnOptions>(storedOptions);
     const [touched, setTouched] = useState(false);
     const [excerpts, setExcerpts] = useState<ReadonlyArray<string>>([]);
     const [answering, setAnswering] = useState<AnswerLocks>(new Set());
     const [failure, setFailure] = useState<string | null>(null);
+
+    useEffect(() =>
+    {
+        let cancelled = false;
+
+        void browserAvailable(id).then((available) =>
+        {
+            if (!cancelled)
+            {
+                setBrowser(available);
+            }
+        });
+
+        return () =>
+        {
+            cancelled = true;
+        };
+    }, [id]);
     const [open, setOpen] = useState<ReadonlySet<PanelKey>>(new Set());
     const [rail, setRail] = useState(true);
     const [cleared, setCleared] = useState<ReadonlySet<string>>(new Set());
@@ -193,6 +214,7 @@ export function SessionScreen({ params }: { readonly params: Promise<{ id: strin
     const panels: ReadonlyArray<PanelSpec> = [
         ...(open.has("changes") ? [{ key: "changes", title: "변경 사항", body: <ChangesPanel files={shownChanges?.files ?? []} patch={shownChanges?.patch ?? ""} focus={focus} /> }] : []),
         ...(open.has("files") ? [{ key: "files", title: "파일", body: <FilesPanel sessionId={id} openPath={openFile} onOpen={setOpenFile} /> }] : []),
+        ...(open.has("browser") ? [{ key: "browser", title: "브라우저", body: <BrowserPanel sessionId={id} /> }] : []),
         ...(open.has("background")
             ? [agentRow === undefined
                 ? {
@@ -268,6 +290,7 @@ export function SessionScreen({ params }: { readonly params: Promise<{ id: strin
                 open={open}
                 rail={railShown}
                 backgroundCount={background.running.length}
+                browser={browser}
                 onToggle={toggle}
                 onToggleRail={toggleRail}
                 onRename={async (name) =>

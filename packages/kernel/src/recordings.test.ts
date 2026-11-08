@@ -4,7 +4,7 @@ import { join } from "node:path";
 
 import { afterAll, describe, expect, it } from "vitest";
 
-import { findTurn, recordingsDir } from "./recordings";
+import { findTurn, recordingsDir, recordsTurns } from "./recordings";
 import { EARLIER_WAKE_TEXTS, sameSaid, WAKE_TEXT } from "./wake-text";
 
 /**
@@ -61,5 +61,16 @@ describe("녹취 차례 찾기", () =>
         expect(WAKE_TEXT).not.toContain("summary_update");
         expect(EARLIER_WAKE_TEXTS.every((text) => sameSaid(text, WAKE_TEXT))).toBe(true);
         expect(sameSaid("앞 채널의 말", WAKE_TEXT)).toBe(false);
+    });
+});
+
+describe("녹취를 적는 자리", () =>
+{
+    it("로컬은 실물 세션을 녹취로 적고 운영(Vercel)은 적지 않는다. KERNEL_RECORD 가 on · off 면 그대로 따른다", () =>
+    {
+        expect(recordsTurns({})).toBe(true);
+        expect(recordsTurns({ VERCEL: "1" })).toBe(false);
+        expect(recordsTurns({ VERCEL: "1", KERNEL_RECORD: "on" })).toBe(true);
+        expect(recordsTurns({ KERNEL_RECORD: "off" })).toBe(false);
     });
 });

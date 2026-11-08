@@ -12,6 +12,25 @@ import { sameSaid } from "./wake-text";
  */
 export const recordingsDir = (root: string): string => join(root, "recordings");
 
+/**
+ * 실물 세션을 녹취로 적는가. `KERNEL_RECORD` 가 `on` · `off` 면 그대로, 없으면 로컬에서만 적는다.
+ *
+ * ⚠ 운영(Vercel)은 적지 않는다. 녹취는 저장소에 커밋하는 테스트의 재료라 운영에서 쌓을 까닭이 없고, 함수의 저장소 자리(`/var/task`)는
+ *    읽기 전용이라 `recordings/` 를 만들다 세션이 열리지 않았다(2026-11-08, `mkdir '/var/task/recordings'` ENOENT).
+ */
+export const recordsTurns = (env: NodeJS.ProcessEnv = process.env): boolean =>
+{
+    switch (env.KERNEL_RECORD)
+    {
+        case "on":
+            return true;
+        case "off":
+            return false;
+        default:
+            return env.VERCEL === undefined;
+    }
+};
+
 /** 녹취 모두. 파일 이름이 늦은 것이 먼저다 */
 const allRecordings = (places: Places): ReadonlyArray<Recording> =>
 {

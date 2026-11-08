@@ -14,7 +14,7 @@ import { ASK_FAILED, HOLD_FAILED, holdsUntilAnswered, hookAnswer, noteSystemCall
 
 export { MEASURED_AT } from "./real-answers";
 import type { RunContext } from "./run";
-import { runnerEnv, type SeatComputer } from "./runner/host";
+import { BROWSER_GUIDE, runnerEnv, type SeatComputer, type SeatSecrets } from "./runner/host";
 import { runnerHost, type RunnerHost, type RunnerLink } from "./runner/select";
 import type { TurnSpec } from "./runner/spec";
 import type { PermissionAnswer } from "./runner/wire";
@@ -46,7 +46,7 @@ export interface RealTurn
         /** 모델의 맥락에서 뺄 앱의 도구(`app-turn.ts` 의 `hiddenTools`) */
         readonly disallowedTools?: ReadonlyArray<string>;
         readonly context: ReadonlyArray<AppContext>;
-    } & Partial<Pick<AppTurn, "observe" | "prepareInput" | "afterTool" | "disallowedTools" | "note">>;
+    } & Partial<Pick<AppTurn, "observe" | "prepareInput" | "afterTool" | "disallowedTools" | "alwaysAsk" | "note">>;
     /** 설치한 앱의 스킬을 담은 플러그인 폴더(7c-2, `app-bundles.ts`). MCP 는 커널이 싣고 SDK 는 스킬만 읽는다 */
     readonly plugins?: ReadonlyArray<{ readonly type: "local"; readonly path: string; readonly skipMcpDiscovery: true }>;
     /** 채널 스레드의 세션이면 그 차례의 브리핑(`channel-briefing.ts`). 모델 입력 맨 앞에 붙는다 */
@@ -79,6 +79,10 @@ export interface RealTurn
     readonly seat?: string;
     /** 자리의 컴퓨터 규격(배포의 컴퓨터가 뜬 설정, 없으면 배포가 가리키는 환경). 샌드박스 어댑터가 자리의 샌드박스를 켤 때 읽는다 */
     readonly computer?: SeatComputer;
+    /** 자리에 브라우저(13b)가 있는지. `runReal` 이 어댑터를 보고 채우고, 시스템 프롬프트에 브라우저의 안내가 붙는다 */
+    readonly browser?: true;
+    /** 자리의 환경이 든 비밀(푼 값). 어댑터가 실행기의 환경과 네트워크 정책에 싣는다(`runner/host.ts` 의 `SeatSecrets`). 명세에는 싣지 않는다 */
+    readonly secrets?: SeatSecrets;
     /** 조각으로 도는 차례의 마감(`slice.ts`). 주면 도구의 경계에서 끊고 `turn.sliced` 로 끝난다. 주지 않으면 끝까지 돈다 */
     readonly slice?: SliceDeadlines;
     /** 차례를 멈추는 손잡이를 넘겨받는다. 사람이 멈춤 단추를 누르면 부른다 */
@@ -146,6 +150,13 @@ const promptOf = (context: RunContext, turn: RealTurn): TurnSpec["prompt"] =>
 };
 
 /**
+ * 덧붙일 시스템 프롬프트: 정의의 것 · 자리의 드라이브 안내 · 브라우저의 안내(13b). 브라우저의 안내는 브라우저가 있는 어댑터에서만 붙인다.
+ * 없는 곳에서 안내하면 모델이 없는 도구를 부른다.
+ */
+export const appendedPrompt = (definition: string | undefined, drive: string | undefined, browser: boolean): string =>
+    [definition ?? "", drive ?? "", browser ? BROWSER_GUIDE : ""].filter((part) => part !== "").join("\n\n");
+
+/**
  * 차례 명세를 조합한다(실행 구조 C-1). 입력칸의 고른 것 · 정의 · 설치한 앱 · 시스템 도구 · 예산 · 이어 갈 세션을 실행기가 받을 값 하나로 모은다.
  *
  * ⚠ 배포의 세션은 클로드 코드의 자동 메모리를 끈다. 메모리는 서버가 조합해 넣고 메모리 도구로 고친다(2026-11-06).
@@ -170,7 +181,7 @@ export const turnSpec = (context: RunContext, config: KernelConfig, turn: RealTu
             ...(definition === undefined || Object.keys(definition.hooks).length === 0 ? {} : { hooks: definition.hooks }),
             ...(definition === undefined ? {} : { autoMemoryEnabled: definition.autoMemory, autoDreamEnabled: false }),
         },
-        appendSystemPrompt: [definition?.appendSystemPrompt ?? "", turn.drive?.guide ?? ""].filter((part) => part !== "").join("\n\n"),
+        appendSystemPrompt: appendedPrompt(definition?.appendSystemPrompt, turn.drive?.guide, turn.browser === true),
         allowedTools,
         disallowedTools,
         mcpServers: Object.fromEntries(Object.entries(mcpServers).map(([name, server]) => [name, {
@@ -210,7 +221,7 @@ export const runReal = async (context: RunContext, config: KernelConfig, turn: R
     const stops = new Map<string, () => void>();
     // ⚠ 실행기에는 고른 환경과 모델의 길만 넘긴다. 실행기 안의 모델이 셸로 환경을 읽을 수 있다(`runner/host.ts` 의 `runnerEnv`).
     //    `os` 서버는 열쇠 없이 이 연결로 잇는다(`system-tools/link.ts`)
-    const link: RunnerLink = host.open({ key: turn.seat ?? "session", ...(turn.computer === undefined ? {} : { computer: turn.computer }) }, { ...runnerEnv(config.sdkEnv), ...modelEnvOf(config.sdkEnv, turn.proxy) });
+    const link: RunnerLink = host.open({ key: turn.seat ?? "session", ...(turn.computer === undefined ? {} : { computer: turn.computer }), ...(turn.secrets === undefined ? {} : { secrets: turn.secrets }) }, { ...runnerEnv(config.sdkEnv), ...modelEnvOf(config.sdkEnv, turn.proxy) });
     const systemLinks = new Map((turn.system?.linked ?? []).flatMap((server) =>
     {
         const opened = turn.system?.link?.((message) => link.send({ type: "mcp", server, message }));
@@ -257,7 +268,7 @@ export const runReal = async (context: RunContext, config: KernelConfig, turn: R
         return true;
     });
 
-    link.send({ type: "start", spec: turnSpec(context, config, turn) });
+    link.send({ type: "start", spec: turnSpec(context, config, host.browser === undefined ? turn : { ...turn, browser: true }) });
 
     try
     {

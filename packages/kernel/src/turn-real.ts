@@ -8,7 +8,7 @@ import { listApps } from "./apps";
 import { seatLoad } from "./attach-seat";
 import { briefingFor } from "./channel-briefing";
 import type { KernelConfig } from "./config";
-import { defaultEnvironmentOf, environmentOfDeployment } from "./environments";
+import { defaultEnvironmentOf, environmentOfDeployment, seatSecrets } from "./environments";
 import { definitionOptions } from "./instances";
 import { memoryPrompt } from "./memory-context";
 import { runReal } from "./real";
@@ -58,7 +58,7 @@ const sdkSessionOf = (session: LiveSession): string | undefined =>
  *
  * ⚠ 읽지 못하면 부르는 쪽이 `undefined` 로 넘기고, 샌드박스 어댑터는 꼭 닿을 호스트만 연 Limited 로 켠다. 모든 호스트로 열지 않는다.
  */
-const seatComputer = async (deployment: Instance | undefined, config: KernelConfig): Promise<SeatComputer> =>
+export const seatComputer = async (deployment: Instance | undefined, config: KernelConfig): Promise<SeatComputer> =>
 {
     const computer = deployment === undefined ? undefined : await config.store.getComputer(config.tenantId, deployment.id);
     const spec = computer?.spec ?? specOf(deployment === undefined ? await defaultEnvironmentOf(config) : await environmentOfDeployment(deployment, config));
@@ -125,6 +125,14 @@ export const realTurn = async (session: LiveSession, config: KernelConfig, conte
 
         return undefined;
     });
+    // ⚠ 환경의 비밀은 자리마다 기계를 나누는 호스트(샌드박스)에만 싣는다. 나누지 않는 호스트(자식 프로세스 · 같은 프로세스)에서는 다른 차례 · 다른 조직의
+    //   셸이 같은 기계의 프로세스 환경을 읽을 수 있다(보안 리뷰 2026-11-08, 드라이브의 #28 과 같은 까닭). 읽지 못하면 비밀 없이 돈다. 까닭에는 값이 없다
+    const secrets = host.isolatesSeats !== true ? undefined : await seatSecrets(instance?.record, config).catch((error: unknown) =>
+    {
+        console.error(`[kernel] 환경의 비밀을 풀지 못했어요(${session.id})`, error instanceof Error ? error.message : "");
+
+        return undefined;
+    });
     // ⚠ 배포가 있는 세션은 그 자리에 붙은 앱과 독립 스킬만 싣는다(`attach-seat.ts`). 배포 없는 세션은 설치한 앱을 모두 싣는다
     const loadedSeat = await seatLoad(session.id, instance?.record.id, await listApps(config), config);
     const apps = loadedSeat.apps;
@@ -168,7 +176,7 @@ export const realTurn = async (session: LiveSession, config: KernelConfig, conte
             ...(instance?.record.budgetUsd === undefined ? {} : { budgetUsd: instance.record.budgetUsd }),
             ...(apps.length === 0 && appContext.length === 0
                 ? {}
-                : { apps: { servers: turnApps.servers, allowedTools: turnApps.allowedTools, disallowedTools: turnApps.disallowedTools, context: appContext, observe: turnApps.observe, prepareInput: turnApps.prepareInput, afterTool: turnApps.afterTool, ...(turnApps.note === undefined || input.carry === true ? {} : { note: turnApps.note }) } }),
+                : { apps: { servers: turnApps.servers, allowedTools: turnApps.allowedTools, disallowedTools: turnApps.disallowedTools, alwaysAsk: turnApps.alwaysAsk, context: appContext, observe: turnApps.observe, prepareInput: turnApps.prepareInput, afterTool: turnApps.afterTool, ...(turnApps.note === undefined || input.carry === true ? {} : { note: turnApps.note }) } }),
             ...(system === undefined ? {} : { system }),
             ...(proxy === undefined ? {} : { proxy }),
             ...(plugins.length === 0 ? {} : { plugins }),
@@ -178,6 +186,7 @@ export const realTurn = async (session: LiveSession, config: KernelConfig, conte
             ...(input.slice === undefined ? {} : { slice: input.slice }),
             transcripts: turnTranscripts(session.id, config),
             seat,
+            ...(secrets === undefined ? {} : { secrets }),
             ...(computer === undefined ? {} : { computer }),
             onInterrupt: (interrupt) =>
             {

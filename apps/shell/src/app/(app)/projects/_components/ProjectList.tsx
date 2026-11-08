@@ -91,7 +91,7 @@ export function ProjectList()
                         )
                         : (
                             <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">
-                                <Link href={paths.teams()} className="underline">팀</Link>에서 팀 코디네이터를 정하면 프로젝트를 만들 수 있어요.
+                                팀에서 팀 코디네이터를 정하면 프로젝트를 만들 수 있어요.
                             </p>
                         )}
                     <VisibilityChoice value={visibility} onChange={setVisibility} />

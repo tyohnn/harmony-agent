@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { defineConfig, devices } from "@playwright/test";
 
 import { STATE } from "./e2e/auth";
-import { E2E_PORT, SAMPLE_APP_PORT, SAMPLE_APP_URL } from "./e2e/ports";
+import { BROWSER_STREAM_PORT, BROWSER_STREAM_URL, E2E_PORT, SAMPLE_APP_PORT, SAMPLE_APP_URL } from "./e2e/ports";
 import { E2E_AUTH_SECRET, E2E_CRON_SECRET } from "./e2e/secrets";
 
 /**
@@ -22,6 +22,7 @@ import { E2E_AUTH_SECRET, E2E_CRON_SECRET } from "./e2e/secrets";
  * ⚠ 시계 창구(`/api/cron/tick`)는 `CRON_SECRET` 이 없으면 늘 거절한다. e2e 만 쓰는 값을 넘긴다(`e2e/secrets.ts`).
  * ⚠ 프로덕션 빌드는 서명 열쇠(`KERNEL_ASSERTION_KEY`)가 없으면 에이전트의 증서를 서명하지 않는다(2026-11-06). e2e 를 띄울 때마다 새 열쇠를 지어 넘긴다.
  *    저장소에 비밀 열쇠를 두지 않으려고 고정값으로 두지 않는다. 본보기 앱은 그 공개 열쇠를 창의 `/oauth/jwks.json` 에서 가져간다.
+ * ⚠ 가짜 브라우저 스트림(`e2e/browser-stream.mjs`)을 함께 띄우고 커널이 그 주소를 자리의 브라우저로 돌려주게 한다(13b).
  * ⚠ 앱 스토어의 심사자(`OS_REVIEWERS`)는 시드 계정 「나」다(7c-3). 프로덕션 빌드는 심사자를 정하지 않으면 아무도 심사하지 못한다.
  * ⚠ **로그인한 상태로 돈다(12단계).** 프로덕션 빌드는 로컬 어댑터를 `AUTH_ADAPTER=local` 과 `AUTH_SECRET` 이 있을 때만 켠다. 맨 앞의 `setup`
  *    프로젝트가 시드 계정 「나」로 들어가 상태 파일(`e2e/auth.ts` 의 `STATE`)을 두고, 나머지 프로젝트가 그 상태로 돈다.
@@ -78,6 +79,13 @@ export default defineConfig({
             env: { SAMPLE_APP_PORT: String(SAMPLE_APP_PORT) },
         },
         {
+            command: "node e2e/browser-stream.mjs",
+            url: `${BROWSER_STREAM_URL}/health`,
+            reuseExistingServer: !process.env.CI,
+            timeout: 30_000,
+            env: { E2E_BROWSER_STREAM_PORT: String(BROWSER_STREAM_PORT) },
+        },
+        {
             command: `npm run build && npx next start -p ${PORT}`,
             url: URL,
             reuseExistingServer: !process.env.CI,
@@ -97,6 +105,8 @@ export default defineConfig({
                 OS_REVIEWERS: E2E_REVIEWER,
                 // ⚠ 프로덕션 빌드는 적어야 로컬 바이트 저장소(.sessions/bytes)를 켠다
                 DRIVE_BYTES: "local",
+                // ⚠ 자리의 브라우저(13b)는 가짜 스트림을 비춘다. 열쇠는 확인하지 않는 자리라 e2e 와 로컬에서만 쓴다
+                KERNEL_BROWSER_STREAM_URL: BROWSER_STREAM_URL.replace(/^http/u, "ws"),
             },
         },
     ],
