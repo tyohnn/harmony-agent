@@ -14,6 +14,11 @@ import { scopeOf, spaceId } from "./system-tools/drive";
  *
  * ⚠ **DM 과 DM 스레드에서만 싣는다.** 청중이 그 사람 하나라서 그 사람의 자격으로 읽어도 그 사람이 볼 수 없는 것을 꺼내지 않는다(12b). 채널의
  *    세션은 청중이 넓어 사람의 자격으로 읽으면 다른 구성원에게 새므로 싣지 않는다.
+ * ⚠ **그 말을 보낸 이가 DM 을 연 사람일 때만 싣는다.** 조직 소유자는 남의 DM 을 보고 말을 보낼 수 있는데, 그 말의 멘션을 DM 을 연 사람의
+ *    자격으로 읽으면 소유자가 그 사람의 파일을 꺼내게 된다(보안 리뷰 2026-11-08).
+ * ⚠ 파일은 팀 · 프로젝트 · 공용 공간의 것만 싣는다(`MENTION_SPACES`, 입력칸의 후보와 같다). 에이전트 · DM 공간은 그 대화의 청중이 덮는
+ *    자리가 따로 정해져 있어(`audience.ts`) 멘션으로 넓히지 않는다.
+ * ⚠ 한 말에 `MENTION_LIMIT` 개까지 싣고 나머지는 버린다.
  * ⚠ **멘션은 사람의 말(`user.said`)에 실려 녹취와 재생에서 같은 말로 남고, 읽은 글은 모델 입력 앞에만 붙는다.** 사건에는 고른 것의 자리만 있다.
  * ⚠ 파일은 글 파일만 싣고 한 파일에 `FILE_LIMIT` 자까지다. 읽지 못하면(없거나 그 사람이 볼 수 없거나 글이 아니면) 싣지 않고 그 사실만 적는다.
  *    채널은 그 사람이 볼 수 있을 때만 목적과 최근 본문 `CHANNEL_LINES` 줄을 싣는다.
@@ -22,6 +27,11 @@ import { scopeOf, spaceId } from "./system-tools/drive";
 export const FILE_LIMIT = 20_000;
 
 export const CHANNEL_LINES = 20;
+
+export const MENTION_LIMIT = 10;
+
+/** 멘션으로 고를 수 있는 공간의 종류 */
+export const MENTION_SPACES: ReadonlySet<string> = new Set(["org", "team", "project"]);
 
 export interface MentionContext
 {
@@ -38,7 +48,8 @@ const nameOf = (author: Actor, people: ReadonlyMap<string, string>, instances: R
 
 const fileBlock = async (mention: Extract<Mention, { kind: "file" }>, userId: string, config: KernelConfig): Promise<string> =>
 {
-    const read = await readDriveFile(scopeOf(mention.space), mention.path, { type: "user_actor", userId }, config);
+    const scope = scopeOf(mention.space);
+    const read = MENTION_SPACES.has(scope.kind) ? await readDriveFile(scope, mention.path, { type: "user_actor", userId }, config) : undefined;
 
     if (read === undefined)
     {
@@ -81,14 +92,15 @@ const channelBlock = async (mention: Extract<Mention, { kind: "channel" }>, user
     ].join("\n");
 };
 
-/** 그 차례에 실을 멘션의 문맥. DM 이 아니거나 멘션이 없으면 글이 없다 */
-export const mentionContext = async (mentions: ReadonlyArray<Mention>, sessionId: string, config: KernelConfig): Promise<MentionContext> =>
+/** 그 차례에 실을 멘션의 문맥. DM 이 아니거나, 보낸 이가 DM 을 연 사람이 아니거나, 멘션이 없으면 글이 없다 */
+export const mentionContext = async (all: ReadonlyArray<Mention>, sessionId: string, sender: string | undefined, config: KernelConfig): Promise<MentionContext> =>
 {
     const record = await config.store.getSession(config.tenantId, sessionId);
     const dm = record !== undefined && (record.header.dm === true || record.header.dmThread !== undefined) && record.openedBy !== undefined;
     const userId = record?.openedBy;
+    const mentions = all.slice(0, MENTION_LIMIT);
 
-    if (!dm || userId === undefined || mentions.length === 0)
+    if (!dm || userId === undefined || sender !== userId || mentions.length === 0)
     {
         return { dm, apps: new Set() };
     }
@@ -141,7 +153,7 @@ export const mentionCandidates = async (config: KernelConfig): Promise<ReadonlyA
         config.store.listProjects(config.tenantId),
         listApps(config),
     ]);
-    const listed = await Promise.all((spaces ?? []).map(async (space) => ({ space, entries: (await listSpace(space.scope, { type: "user_actor", userId }, config)) ?? [] })));
+    const listed = await Promise.all((spaces ?? []).filter((space) => MENTION_SPACES.has(space.scope.kind)).map(async (space) => ({ space, entries: (await listSpace(space.scope, { type: "user_actor", userId }, config)) ?? [] })));
     const files = listed.flatMap(({ space, entries }) => entries.filter((entry) => entry.shared === undefined).map((entry): MentionCandidate => ({
         kind: "file",
         space: spaceId(space.scope),

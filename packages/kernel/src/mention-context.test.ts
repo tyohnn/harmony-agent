@@ -97,6 +97,8 @@ const seoyeonDm = async (): Promise<string> =>
     return id;
 };
 
+const jisuId = (): string => (jisu.principal.kind === "person" ? jisu.principal.userId : "");
+
 describe("멘션의 문맥", () =>
 {
     it("멘션한 파일은 DM 을 연 사람이 읽을 수 있을 때만 그 차례에 실린다. 못 읽는 파일은 싣지 않고 그 사실만 알린다", async () =>
@@ -105,7 +107,7 @@ describe("멘션의 문맥", () =>
         const found = await mentionContext([
             { kind: "file", space: open.key, path: "brief.md", label: "brief.md" },
             { kind: "file", space: secret.key, path: "money.md", label: "money.md" },
-        ], dm, seoyeon);
+        ], dm, SEOYEON, seoyeon);
 
         expect(found.text).toContain("가을 캠페인 초안");
         expect(found.text).toContain("「money.md」: 읽을 수 없어 싣지 않았다");
@@ -118,12 +120,28 @@ describe("멘션의 문맥", () =>
         const found = await mentionContext([
             { kind: "channel", channel: open.key, label: "마케팅" },
             { kind: "channel", channel: secret.key, label: "경영" },
-        ], dm, seoyeon);
+        ], dm, SEOYEON, seoyeon);
 
         expect(found.text).toContain("목적: 캠페인을 만든다");
         expect(found.text).toContain("이서연: 이번 주 안에 초안을 내요");
         expect(found.text).toContain("「경영」: 볼 수 없어 싣지 않았다");
         expect(found.text).not.toContain("비밀 회의");
+    });
+
+    it("DM 을 연 사람이 아닌 이(남의 DM 을 보는 소유자)가 보낸 말의 멘션은 싣지 않는다", async () =>
+    {
+        const dm = await seoyeonDm();
+        const found = await mentionContext([{ kind: "file", space: open.key, path: "brief.md", label: "brief.md" }], dm, jisuId(), seoyeon);
+
+        expect(found).toEqual({ dm: true, apps: new Set() });
+    });
+
+    it("에이전트 · DM 공간의 파일은 멘션해도 싣지 않는다. 고를 수 있는 공간은 팀 · 프로젝트 · 공용이다", async () =>
+    {
+        const dm = await seoyeonDm();
+        const found = await mentionContext([{ kind: "file", space: `dm:${deploymentId}:${SEOYEON}`, path: "memory/MEMORY.md", label: "MEMORY.md" }], dm, SEOYEON, seoyeon);
+
+        expect(found.text).toContain("「MEMORY.md」: 읽을 수 없어 싣지 않았다");
     });
 
     it("DM 이 아닌 세션의 멘션은 싣지 않는다. 청중이 넓어 사람의 자격으로 읽으면 다른 사람에게 샌다", async () =>
@@ -133,7 +151,7 @@ describe("멘션의 문맥", () =>
 
         await whenIdle(id);
 
-        const found = await mentionContext([{ kind: "file", space: open.key, path: "brief.md", label: "brief.md" }], id, jisu);
+        const found = await mentionContext([{ kind: "file", space: open.key, path: "brief.md", label: "brief.md" }], id, jisuId(), jisu);
 
         expect(found).toEqual({ dm: false, apps: new Set() });
     });

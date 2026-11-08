@@ -138,7 +138,7 @@ export const realTurn = async (session: LiveSession, config: KernelConfig, conte
     const loadedSeat = await seatLoad(session.id, instance?.record.id, await listApps(config), config);
     const apps = loadedSeat.apps;
     // ⚠ 사람이 `@` 로 고른 것은 DM 에서만 그 사람의 자격으로 읽어 모델 입력 앞에 붙이고, 고른 앱은 그 차례에 곧바로 싣는다(2026-11-08)
-    const mentions = await mentionContext(input.carry === true ? [] : message.mentions ?? [], session.id, config);
+    const mentions = await mentionContext(input.carry === true ? [] : message.mentions ?? [], session.id, message.by?.userId, config);
     const turnApps = await appTurn(apps, session.id, context, await withSessionCredentials(session.id, config), { dm: mentions.dm, eager: mentions.apps });
     const appSkills = await skillPlugins(apps, config);
     const plugins = [...appSkills.plugins, ...loadedSeat.skills.plugins];
