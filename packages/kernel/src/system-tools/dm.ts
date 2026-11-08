@@ -26,7 +26,7 @@ export const dmThread = defineTool({
     {
         const opened = await openThreadFromDm(caller.sessionId, input, config);
 
-        return opened === "missing" ? fail("DM 에서만 스레드를 열 수 있어요.") : ok({ thread: opened.id, title: input.title.trim() });
+        return opened === "missing" ? fail("DM에서만 스레드를 열 수 있어요.") : ok({ thread: opened.id, title: input.title.trim() });
     },
 });
 

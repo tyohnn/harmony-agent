@@ -184,7 +184,7 @@ export function ThreadPanel({ threads }: { readonly threads: ReadonlyArray<DmThr
     const groups = threadGroups(threads);
 
     return threads.length === 0
-        ? <p className="px-4 py-3 text-[length:var(--ui-text-sm)] text-muted-foreground">아직 스레드가 없어요. 답 아래 「스레드에서 답하기」로 열 수 있어요.</p>
+        ? <p className="px-4 py-3 text-[length:var(--ui-text-sm)] text-muted-foreground">아직 스레드가 없어요.</p>
         : (
             <div className="flex flex-col gap-4 py-3">
                 <Group label="내 답변 대기 중" threads={groups.waiting} />
