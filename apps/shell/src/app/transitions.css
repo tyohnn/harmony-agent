@@ -15,9 +15,8 @@
     --page-exit-duration: var(--motion-fast, 100ms);
     --page-enter-duration: var(--motion-slow, 200ms);
     --page-move-duration: 260ms;
-    --skeleton-blur: 8px;
-    --skeleton-grain-opacity: 0.55;
-    --skeleton-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='96'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.5 0 0 0 0 0.5 0 0 0 0 0.5 0.9 0 0 0 -0.2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    --skeleton-blur: 12px;
+    --skeleton-fill: 45%;
     --layer-duration: 220ms;
     --page-ease: var(--motion-ease, cubic-bezier(0.2, 0, 0, 1));
 }
@@ -110,31 +109,18 @@
 }
 
 /* 3. 값이 온 자리 */
-/* 막대(`PendingText` · `Skeleton`)는 젖빛 유리다. 바탕이 반쯤 비치고(반투명 면 + 뒤 흐림), 그 위에 고운 그레인이 낀다.
-   ⚠ 그레인은 회색 잡음이라 밝은 · 어두운 테마 어느 쪽에서도 보인다. 진하기는 `--skeleton-grain-opacity` 하나로 정한다.
+/* 막대(`PendingText` · `Skeleton`)는 투명한 유리다. 면이 반쯤 비치고(`--skeleton-fill`) 뒤를 흐리며(`--skeleton-blur`),
+   위쪽에 엷은 빛과 가장자리 선이 서서 유리처럼 보인다. 가장자리 자체는 또렷하다.
    ⚠ 자리와 크기는 건드리지 않는다. 채운 화면과 상자가 어긋나지 않는다 */
 /* ⚠ components 층에 둔다. 부르는 쪽이 준 `absolute` 같은 유틸리티가 이 규칙보다 이겨야 한다 */
 @layer components {
     [data-slot="skeleton"] {
-        position: relative;
-        overflow: hidden;
-        isolation: isolate;
-        background-color: color-mix(in oklab, var(--skeleton, var(--muted)) 62%, transparent);
-        backdrop-filter: blur(var(--skeleton-blur)) saturate(1.2);
+        background-color: color-mix(in oklab, var(--skeleton, var(--muted)) var(--skeleton-fill), transparent);
+        background-image: linear-gradient(180deg, color-mix(in oklab, var(--foreground) 7%, transparent), transparent 70%);
+        backdrop-filter: blur(var(--skeleton-blur)) saturate(1.4);
         box-shadow:
             inset 0 0 0 1px color-mix(in oklab, var(--foreground) 5%, transparent),
             inset 0 1px 0 color-mix(in oklab, var(--foreground) 9%, transparent);
-    }
-
-    [data-slot="skeleton"]::after {
-        content: "";
-        position: absolute;
-        inset: 0;
-        pointer-events: none;
-        background-image: var(--skeleton-grain);
-        background-size: 96px 96px;
-        opacity: var(--skeleton-grain-opacity);
-        mix-blend-mode: overlay;
     }
 }
 
