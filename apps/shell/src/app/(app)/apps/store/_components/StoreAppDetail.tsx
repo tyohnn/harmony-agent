@@ -244,7 +244,7 @@ function Detail({ row, reload }: { readonly row: StoreAppView; readonly reload: 
     const [managing, setManaging] = useState(false);
     const [removing, setRemoving] = useState(false);
     const settled = row.installed !== undefined && !row.installed.outdated;
-    const installAction = <Button variant="outline" disabled={install.saving} onClick={install.install}>{install.updating ? "업데이트하기" : "조직에 설치하기"}</Button>;
+    const installAction = <Button disabled={install.saving} onClick={install.install}>{install.updating ? "업데이트하기" : "조직에 설치하기"}</Button>;
 
     return (
         <ScreenFrame title={app.displayName} actions={settled ? <InstalledMenu row={row} onPermissions={() => setManaging(true)} onRemove={() => setRemoving(true)} /> : installAction}>
