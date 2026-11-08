@@ -9,7 +9,7 @@ import { Button } from "@os-playground/ui/components/button";
 import { backgroundRows, fold, isBusy, threadDone, type Answers, type Decision, type TurnOptions } from "@os-playground/session";
 
 import { StageDock, StagePane } from "@/components/apps/StageParts";
-import { ThreadBar, ThreadPanel, useDmThreads } from "@/components/dm/DmThreads";
+import { DmHeaderExtra, ThreadPanel, useDmThreads, useStartThread } from "@/components/dm/DmThreads";
 import { WidgetStage } from "@/components/apps/WidgetStage";
 import { Composer } from "@/components/composer/Composer";
 import { BackgroundPanel, ClearDoneButton } from "@/components/panels/BackgroundPanel";
@@ -96,6 +96,7 @@ export function SessionScreen({ params }: { readonly params: Promise<{ id: strin
     const [layer, setLayer] = useState<{ readonly session: string; readonly agent: string } | null>(null);
     const [dmKind, setDmKind] = useState<DmKind>({ kind: "none" });
     const threads = useDmThreads(id, dmKind.kind === "dm", events.length);
+    const starter = useStartThread(id);
     const busy = isBusy(view);
 
     useEffect(() =>
@@ -312,9 +313,7 @@ export function SessionScreen({ params }: { readonly params: Promise<{ id: strin
                 }}
                 onArchive={() => void api.patchSession(id, { archived: true }).then(() => router.push(paths.sessions()))}
                 onDelete={() => void api.deleteSession(id).then(() => router.push(paths.sessions()))}
-                extra={dmKind.kind === "dm"
-                    ? <Button variant={open.has("threads") ? "secondary" : "ghost"} size="sm" aria-pressed={open.has("threads")} onClick={() => toggle("threads")}>{`스레드 ${threads.length}`}</Button>
-                    : dmKind.kind === "thread" ? <ThreadBar threadId={id} parent={dmKind.parent} done={threadDone(events.map((timed) => timed.event))} /> : undefined}
+                extra={<DmHeaderExtra kind={dmKind} threadId={id} threadCount={threads.length} threadsOpen={open.has("threads")} done={threadDone(events.map((timed) => timed.event))} onToggleThreads={() => toggle("threads")} />}
             />
             <StagePane>
                 {events.length === 0 && !lost
@@ -322,7 +321,7 @@ export function SessionScreen({ params }: { readonly params: Promise<{ id: strin
                     : (
                     <Transcript
                         view={view}
-                        {...(dmKind.kind === "dm" ? { dm: { sessionId: id, threads } } : {})}
+                        {...(dmKind.kind === "dm" ? { dm: { threads, startThread: starter.start } } : {})}
                         {...(viewer === undefined ? {} : { viewer })}
                         {...(busy && runningSince !== undefined ? { runningSince } : {})}
                         {...(chip === undefined ? {} : { background: chip })}
@@ -345,6 +344,7 @@ export function SessionScreen({ params }: { readonly params: Promise<{ id: strin
                     />
                     )}
             </StagePane>
+            {starter.dialog}
             <StageDock className="mx-auto flex w-full max-w-3xl flex-col gap-2 px-4 pb-3">
                 {problem === null ? null : <p role="alert" className="text-[length:var(--ui-text-xs)] text-destructive">{problem}</p>}
                 <Composer

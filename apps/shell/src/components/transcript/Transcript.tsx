@@ -73,7 +73,7 @@ export function Transcript({ view, runningSince, background, actions, viewer, dm
     readonly background?: string;
     readonly actions: TranscriptActions;
     /** DM 이면 그 DM 의 스레드(2026-11-08). 답 아래에 「n 답글」과 「스레드에서 답하기」가, `dm.thread` 호출 자리에 스레드 카드가 선다 */
-    readonly dm?: { readonly sessionId: string; readonly threads: ReadonlyArray<DmThreadRow> };
+    readonly dm?: { readonly threads: ReadonlyArray<DmThreadRow>; readonly startThread: (turn: number) => void };
 })
 {
     const area = useRef<HTMLDivElement>(null);
@@ -113,7 +113,7 @@ export function Transcript({ view, runningSince, background, actions, viewer, dm
                                         ? <SaidTurn text={turn.text} attachments={turn.attachments} excerpts={turn.excerpts} {...(turn.relay === undefined ? {} : { relay: turn.relay })} {...(turn.person === undefined ? {} : { person: turn.person })} sessionFile={actions.sessionFile} />
                                         : null}
                                     {turn.kind === "replied" ? <div data-reply><Markdown text={turn.text} /></div> : null}
-                                    {turn.kind === "replied" && dm !== undefined ? <ReplyThreads sessionId={dm.sessionId} turn={index} threads={dm.threads} /> : null}
+                                    {turn.kind === "replied" && dm !== undefined ? <ReplyThreads turn={index} threads={dm.threads} onStart={dm.startThread} /> : null}
                                     {turn.kind === "calls" ? <><CallsGroup calls={turn.calls} /><CallWidgets calls={turn.calls} />{dm === undefined ? null : <ThreadCards calls={turn.calls} threads={dm.threads} />}</> : null}
                                     {turn.kind === "approval" && turn.decision === undefined
                                         ? (
