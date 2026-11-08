@@ -13,11 +13,12 @@ import { hostingLabel, type MetadataFormIssues } from "@/lib/environmentsMetadat
 
 import { MetadataFields } from "./EnvironmentMetadataFields";
 import { EnvVarFields, NetworkSecretFields } from "./EnvironmentSecretsFields";
+import { RepositoryFields } from "./RepositoryFields";
 import { Choice, ComputerFields, Field, NetworkFields, PackageFields, Section, type FormChange, type Issues } from "./EnvironmentFields";
 
 /**
  * 환경 양식의 단락 전부. 만들기와 상세(그 자리에서 고치기)가 같은 단락을 쓴다: 일반(호스팅 · 이름 · 설명) · 네트워크 · 패키지 · 환경 변수 ·
- * 네트워크 시크릿 · 메타데이터 · 컴퓨터.
+ * 네트워크 시크릿 · 메타데이터 · 저장소 · 컴퓨터.
  *
  * ⚠ **호스팅은 만들 때만 고른다.** 상세(`hostingLocked`)에서는 글로만 보이고 「만든 뒤에는 바꿀 수 없어요」가 붙는다.
  * ⚠ 직접 호스팅이면 네트워크와 패키지 단락이 사라진다(Console 과 같다). 그 칸은 직접 호스팅에서는 쓰지 않는다.
@@ -129,6 +130,10 @@ export function EnvironmentSections({ form, issues, metadataIssues, apps, hostin
 
             <Section title="메타데이터" description="내가 정리하려고 적는 열쇠와 값이에요. 에이전트에게는 보이지 않아요.">
                 <MetadataFields rows={form.metadata} issues={{ rows: rowIssues, ...(total === undefined ? {} : { total }) }} onChange={(metadata) => onChange({ metadata })} />
+            </Section>
+
+            <Section title="저장소" source="OS Playground" description="에이전트의 작업 폴더가 처음 설 때 이 저장소로 채워져요.">
+                <RepositoryFields form={form} issues={issues} onChange={onChange} />
             </Section>
 
             <Section title="컴퓨터" source="OS Playground">
