@@ -1,6 +1,7 @@
 import { expect, test, type APIRequestContext } from "@playwright/test";
 
 import { ME } from "./auth";
+import { openTeamDetails } from "./helpers";
 
 /**
  * 11b 의 완료 조건. 배포 둘과 팀장이 있는 팀에서 템플릿을 뽑고, 설명 · 목적 · 채울 칸 · 필요한 앱 · 승인 자리 · 프로젝트의 목적과
@@ -59,9 +60,8 @@ test.describe("팀 템플릿", () =>
 
         await json(page.request.put(`/api/teams/${teamId}/lead`, { data: { instanceId: plannerId } }));
 
-        // 팀 설정의 「이 팀으로 템플릿 만들기」가 버전 1 을 저장하고 그 상세로 간다
-        await page.goto(`/teams/${teamId}/settings`);
-        await page.getByRole("button", { name: "이 팀으로 템플릿 만들기" }).click();
+        // 팀 정보 창 「설정」 탭의 「이 팀으로 템플릿 만들기」가 버전 1 을 저장하고 그 상세로 간다
+        await (await openTeamDetails(page, teamId, "설정")).getByRole("button", { name: "이 팀으로 템플릿 만들기" }).click();
         await expect(page).toHaveURL(/\/teams\/templates\/[0-9a-f-]{36}$/);
 
         const templateUrl = new URL(page.url()).pathname;
@@ -233,11 +233,11 @@ test.describe("팀 템플릿", () =>
             await page.screenshot({ path: `${SHOTS}/team-introductions.png` });
         }
 
-        // 그 팀의 설정에서 템플릿으로 프로젝트를 연다
-        await page.getByRole("button", { name: "채널 메뉴" }).click();
-        await page.getByRole("menuitem", { name: "팀 설정" }).click();
+        // 그 팀의 정보 창에서 출처를 보고, 설정 탭에서 템플릿으로 프로젝트를 연다
+        await page.locator('[data-slot="channel-header"]').locator('[aria-haspopup="dialog"]').click();
         await expect(page.locator('[data-slot="team-template"]')).toContainText(`${team} v2 템플릿에서 넣은 팀이에요.`);
         await expect(page.getByRole("textbox", { name: "목적" })).toHaveValue("가나 커피의 글감을 매주 정하고 원고를 써요.");
+        await page.getByRole("tab", { name: "설정" }).click();
         await page.getByRole("button", { name: "템플릿으로 프로젝트 만들기" }).click();
 
         const dialog = page.getByRole("dialog");

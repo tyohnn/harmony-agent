@@ -1,4 +1,4 @@
-import { expect, type APIRequestContext, type Page } from "@playwright/test";
+import { expect, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 
 /**
  * e2e 가 함께 쓰는 걸음. 창은 녹취를 재생하는 커널(`KERNEL_MODE=replay`)과 함께 뜬다(`playwright.config.ts`).
@@ -90,4 +90,23 @@ export const openProjectWithTeam = async (request: APIRequestContext, project: {
     expect(opened.status()).toBe(201);
 
     return await opened.json() as { id: string };
+};
+
+/**
+ * 팀 채널의 머리 이름(⌄)을 눌러 팀 정보 창을 열고 그 창을 돌려준다. `tab` 을 주면 그 탭(정보 · 멤버 · 설정)으로 간다.
+ * 팀 설정은 페이지가 아니라 이 창의 「설정」 탭이다.
+ */
+export const openTeamDetails = async (page: Page, teamId: string, tab?: "멤버" | "설정"): Promise<Locator> =>
+{
+    await page.goto(`/teams/${teamId}`);
+    await page.locator('[data-slot="channel-header"] [aria-haspopup="dialog"]').click();
+
+    const dialog = page.getByRole("dialog");
+
+    if (tab !== undefined)
+    {
+        await dialog.getByRole("tab", { name: new RegExp(`^${tab}`) }).click();
+    }
+
+    return dialog;
 };

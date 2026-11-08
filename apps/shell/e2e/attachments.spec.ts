@@ -4,7 +4,7 @@ import { join } from "node:path";
 
 import { expect, test } from "@playwright/test";
 
-import { ledTeam } from "./helpers";
+import { ledTeam, openTeamDetails } from "./helpers";
 
 /**
  * 붙이기(2026-11-06). 독립 스킬을 만들고 팀에 붙였다가 뗀다. 세션이 싣는 것은 커널 시험(`attach-seat.test.ts`)이 잰다.
@@ -26,7 +26,7 @@ const skillFolder = (name: string, script: string): string =>
 
 test.describe("스킬 붙이기", () =>
 {
-    test("스킬을 만들어 팀의 「앱 · 스킬」에 붙이고 뗀다", async ({ page, request }) =>
+    test("스킬을 만들어 팀 정보 창의 「설정」 탭에서 붙이고 뗀다", async ({ page, request }) =>
     {
         const stamp = Date.now();
         const name = `e2e-skill-${stamp}`;
@@ -48,8 +48,8 @@ test.describe("스킬 붙이기", () =>
         await expect(page.getByRole("list", { name: "스킬" }).getByText(name)).toBeVisible();
         await page.screenshot({ path: test.info().outputPath("skills.png") });
 
-        await page.goto(`/teams/${teamId}/settings`);
-        await page.getByRole("tab", { name: "앱 · 스킬" }).click();
+        // 팀 정보 창의 「설정」 탭에서 붙인다
+        await openTeamDetails(page, teamId, "설정");
         await expect(page.getByText("붙인 것이 없어요")).toBeVisible();
         await page.screenshot({ path: test.info().outputPath("attached-empty.png") });
 
