@@ -106,9 +106,9 @@ test("개발자가 콘솔에서 묶음을 올려 내고, 심사자가 승인해 
     await expect(page.locator('[data-slot="submission-status"]')).toHaveText("승인됨");
     await page.getByRole("button", { name: "스토어에 게시" }).click();
     await expect(page.locator('[data-slot="submission-status"]')).toHaveText("게시됨");
-    await expect(page.getByRole("link", { name: "스토어에서 보기" })).toHaveAttribute("href", `${SHELL_URL}/apps/store/${appId}`);
+    await expect(page.getByRole("link", { name: "스토어에서 보기" })).toHaveAttribute("href", `${SHELL_URL}/apps/${appId}`);
 
-    await page.goto(`${SHELL_URL}/apps/store?tab=apps`);
+    await page.goto(`${SHELL_URL}/apps?view=store`);
 
     const listed = page.getByRole("list", { name: "앱" }).locator(`[data-store-app="${appId}"]`);
 
@@ -166,7 +166,7 @@ test("개발자가 콘솔에서 묶음을 올려 내고, 심사자가 승인해 
     await expect(run).toContainText("시험 실행기");
     await run.scrollIntoViewIfNeeded();
     await page.screenshot({ path: test.info().outputPath("console-evals.png") });
-    await page.goto(`${SHELL_URL}/apps/store/${appId}`);
+    await page.goto(`${SHELL_URL}/apps/${appId}`);
 
     await page.getByRole("button", { name: "할 일 카드 스토어판 메뉴" }).click();
     await page.getByRole("menuitem", { name: "앱 열기" }).click();
@@ -181,7 +181,7 @@ test("개발자가 콘솔에서 묶음을 올려 내고, 심사자가 승인해 
 
     await page.request.delete(`${SHELL_URL}/api/apps/${appId}`);
     await page.goto(`${SHELL_URL}/apps/open/${appId}`);
-    await expect(page).toHaveURL(new RegExp(`/apps/store/${appId}\\?then=open$`));
+    await expect(page).toHaveURL(new RegExp(`/apps/${appId}\\?then=open$`));
 
     await page.goto(`/apps/${appId}/playground`);
     await expect(page.getByLabel("첫 말")).toHaveValue("할 일 카드 보여 줘");
@@ -221,7 +221,7 @@ test("개발자가 본보기 앱의 주소로 커넥터를 등록해 도메인�
     await page.screenshot({ path: test.info().outputPath("console-connectors.png") });
 
     await page.locator(`[data-connector="${slug}"]`).getByRole("link", { name: "할 일 카드" }).click();
-    await expect(page).toHaveURL(`${SHELL_URL}/apps/store/connectors/${slug}`);
+    await expect(page).toHaveURL(`${SHELL_URL}/customize/connectors/${slug}`);
     await expect(page.getByRole("region", { name: "도구" })).toContainText("할 일 카드 보기");
     await page.getByRole("button", { name: "조직에 설치하기" }).click();
     await page.getByRole("tab", { name: /^커넥터/ }).click();
