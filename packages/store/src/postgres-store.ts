@@ -21,7 +21,6 @@ import { database, iso } from "./postgres-db";
 import { postgresDrive } from "./postgres-drive";
 import { postgresDriveShares } from "./postgres-drive-shares";
 import { postgresEnvironments } from "./postgres-environments";
-import { postgresVaults } from "./postgres-vaults";
 import { postgresIdentity } from "./postgres-identity";
 import { postgresMembership } from "./postgres-membership";
 import { postgresInstances } from "./postgres-instances";
@@ -305,7 +304,6 @@ export const postgresStore = (connectionString: string): PostgresStore =>
         ...postgresProxyTurns(db),
         ...postgresMarketplace(db),
         ...postgresEnvironments(db),
-        ...postgresVaults(db),
         ...postgresIdentity(db),
         ...postgresMembership(db),
 

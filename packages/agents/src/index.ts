@@ -135,7 +135,3 @@ export {
 export { REVIEW_TEXT_LIMIT, ReviewAnswer, reviewOutcome, reviewPlan, settleReview, unreadableReview } from "./skill-review";
 export type { FindingSeverity, ReviewFinding, ReviewOutcome, ReviewPlan, ReviewStatus, SkillReview } from "./skill-review";
 export type { DecideVerdict, FileChange, NewOrgSkill, NewSkillVersion, OrgSkill, SkillFile, SkillIssue, SkillVersion, VersionStatus } from "./skill";
-export { CREDENTIAL_TYPE_LABEL, CREDENTIAL_TYPES, cleanHosts, credentialIssues, credentialName, credentialView, decodeCredentialDraft, ENV_NAME_LIMIT, HOSTS_LIMIT, parseHosts, SECRET_LIMIT, validServerUrl, VAULT_NAME_LIMIT, vaultNameIssue } from "./vault";
-export type { VaultConnectionState, CredentialDraft, CredentialIssue, CredentialIssueKind, CredentialNetworking, CredentialType, Injection, StoredVaultCredential, Vault, VaultChoice, VaultCredentialView } from "./vault";
-export type { VaultStore } from "./store-vaults";
-export type { NewVault, NewVaultCredential, VaultCredentialPatch } from "./store";

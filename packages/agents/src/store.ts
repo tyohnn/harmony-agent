@@ -18,13 +18,11 @@ import type { SessionRecordStore } from "./store-sessions";
 import type { SystemTurnStore } from "./store-system-turns";
 import type { TeamStore } from "./store-teams";
 import type { TranscriptStore } from "./store-transcripts";
-import type { VaultStore } from "./store-vaults";
 
 export type { Tenant, TenantRow } from "./store-organization";
 export type { SessionRecord, NewSession, SessionPatch } from "./store-sessions";
 export type { ProjectMessage, Project, NewProject } from "./store-projects";
 export type { NewEnvironment, EnvironmentPatch } from "./store-environments";
-export type { NewVault, NewVaultCredential, VaultCredentialPatch } from "./store-vaults";
 export type { Instance, NewInstance, InstancePatch } from "./store-deployments";
 
 /**
@@ -56,8 +54,7 @@ export interface Store extends
     AttachmentStore,
     TranscriptStore,
     SystemTurnStore,
-    ProxyTurnStore,
-    VaultStore
+    ProxyTurnStore
 {
     readonly kind: "memory" | "file" | "postgres";
 }

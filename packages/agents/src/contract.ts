@@ -22,7 +22,6 @@ import { driveContract } from "./contract-drive";
 import { memorySpaceContract } from "./contract-memory-spaces";
 import { driveShareContract } from "./contract-drive-shares";
 import { environmentContract } from "./contract-environments";
-import { vaultContract } from "./contract-vaults";
 import { coordinatorIn } from "./contract-fixtures";
 import { identityContract } from "./contract-identity";
 import { membershipContract } from "./contract-membership";
@@ -307,7 +306,6 @@ export const storeContract = (name: string, make: () => Promise<Store>): void =>
         appStoreContract(make);
         appEvalContract(make);
         environmentContract(ready, A, B);
-        vaultContract(ready, A, B);
         identityContract(ready, A, B);
         membershipContract(ready, A, B);
         agendaContract(ready, A, B);

@@ -164,7 +164,3 @@ export type { DurablePort, DurableTurn } from "./durable-port";
 export type { ParkedAsk, SliceOutcome } from "./slice";
 export { sessionStats, statOf } from "./session-stats";
 export type { SessionStat } from "./session-stats";
-export { archiveVault, createVault, deleteVault, getVault, listVaultChoices, listVaults, renameVault } from "./vaults";
-export type { VaultOutcome, VaultSummary } from "./vaults";
-export { addCredential, archiveCredential, deleteCredential, listCredentials } from "./vault-credentials";
-export type { CredentialWrite } from "./vault-credentials";
