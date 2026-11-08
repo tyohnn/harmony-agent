@@ -23,10 +23,12 @@ import { ErrorText } from "@/components/screen/ErrorText";
 import { SkillFolderPicker } from "./SkillFolderPicker";
 
 /**
- * 앱 › 스킬. 앱에 속하지 않은 독립 스킬을 만들고 본다(2026-11-06). 판이 쌓이고, 사람이 올린 판은 곧바로 서며, 에이전트가 올린 판은 제안으로 사람이 정하기를 기다린다.
+ * 스킬. 앱에 속하지 않은 조직의 스킬(독립 스킬)을 만들고 본다(2026-11-06). 앱에 든 스킬과 섞여 고칠 수 있어 보이지 않게
+ * 앱 메뉴 밖의 제 루트 메뉴에 선다(2026-11-08). 앱에 든 스킬은 설치한 앱 · 스토어의 앱 화면에서 읽기 전용으로 본다. 판이 쌓이고, 사람이 올린 판은 곧바로 서며, 에이전트가 올린 판은 제안으로 사람이 정하기를 기다린다.
  *
  * ⚠ 스킬은 폴더다(2026-11-07). 맨 위의 `SKILL.md` 는 맨 앞의 `name` 이 스킬 이름과 같아야 하고 `description` 이 있어야 한다.
  *    폴더를 고르지 않으면 적은 `SKILL.md` 글 하나뿐인 폴더로 만든다.
+ * ⚠ 스킬은 조직 전체가 함께 본다. 스킬마다 권한을 따로 두지 않는다.
  * ⚠ 스킬을 붙이는 일은 팀 · 프로젝트 · 배포의 「앱 · 스킬」에서 한다. 여기서는 붙이지 않는다.
  */
 const template = (name: string): string => `---\nname: ${name === "" ? "my-skill" : name}\ndescription: 이 스킬을 언제 쓰는지 한 줄로 적어 주세요.\n---\n\n여기에 스킬이 알려 줄 내용을 적어 주세요.\n`; // ux-writing: 새 스킬의 본보기 SKILL.md 다. 사람이 고쳐 쓰는 원문이다
@@ -112,7 +114,7 @@ export function SkillsScreen()
             {skills === undefined
                 ? <ErrorText>스킬을 읽지 못했어요. 새로고침해 주세요.</ErrorText>
                 : skills?.length === 0
-                    ? <EmptyState media={<Sparkles className="size-6" aria-hidden />} title="아직 만든 스킬이 없어요" description="앱에 속하지 않은 스킬을 만들어 팀 · 프로젝트 · 배포에 붙일 수 있어요." action={<Button onClick={() => setCreating(true)}>스킬 만들기</Button>} />
+                    ? <EmptyState media={<Sparkles className="size-6" aria-hidden />} title="아직 만든 스킬이 없어요" description="만든 스킬은 팀 · 프로젝트 · 배포에 붙일 수 있어요." action={<Button onClick={() => setCreating(true)}>스킬 만들기</Button>} />
                     : (
                         <ul aria-label="스킬" aria-busy={skills === null || undefined} data-reveal={skills === null ? undefined : ""} className="flex flex-col gap-2">
                             {skills === null ? <PendingCardRows /> : skills.map((skill) => (

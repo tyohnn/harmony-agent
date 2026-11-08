@@ -27,7 +27,7 @@ interface Named
     readonly name: string;
 }
 
-const TITLES: Readonly<Record<Root, string>> = { agents: "에이전트", teams: "팀", apps: "앱", drive: "드라이브" };
+const TITLES: Readonly<Record<Root, string>> = { agents: "에이전트", teams: "팀", apps: "앱", skills: "스킬", drive: "드라이브" };
 
 function Menu({ items, active }: { readonly items: ReadonlyArray<NavItem>; readonly active: string | undefined })
 {

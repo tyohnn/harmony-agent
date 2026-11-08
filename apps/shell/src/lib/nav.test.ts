@@ -4,10 +4,16 @@ import { activeHref, channelOf, layerOf, sidebarSections, waitingCount } from ".
 
 describe("사이드바의 겹", () =>
 {
-    it("에이전트 · 앱 · 드라이브 아래의 주소는 그 루트 메뉴의 겹이다", () =>
+    it("에이전트 · 앱 · 스킬 · 드라이브 아래의 주소는 그 루트 메뉴의 겹이다", () =>
     {
         expect(["/agents", "/agents/overview", "/agents/abc/deploy", "/agents/deployments"].map(layerOf)).toEqual(["agents", "agents", "agents", "agents"]);
-        expect(["/apps", "/drive"].map(layerOf)).toEqual(["apps", "drive"]);
+        expect(["/apps", "/skills", "/drive"].map(layerOf)).toEqual(["apps", "skills", "drive"]);
+    });
+
+    it("조직의 스킬은 앱 겹이 아니라 제 스킬 겹이다. 스킬 하나도 그렇다", () =>
+    {
+        expect(["/skills", "/skills/sk-1"].map(layerOf)).toEqual(["skills", "skills"]);
+        expect(layerOf("/skillsx")).toBe("home");
     });
 
     it("팀 목록과 팀 설정은 팀 겹이고, 팀 채널은 맨 위 겹이다", () =>
