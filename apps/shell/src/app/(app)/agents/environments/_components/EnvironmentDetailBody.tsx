@@ -92,7 +92,7 @@ export function EnvironmentDetailBody({ detail, onSaved }: { readonly detail: De
     return (
         <>
             <fieldset disabled={archived || busy} className="min-w-0 border-0 p-0">
-                <EnvironmentSections form={form} issues={issues} metadataIssues={metadataIssues} apps={apps} hostingLocked secretsLocked={!detail.secretsEditable} onChange={(patch) => setForm({ ...form, ...patch })} />
+                <EnvironmentSections form={form} issues={issues} metadataIssues={metadataIssues} apps={apps} hostingLocked onChange={(patch) => setForm({ ...form, ...patch })} />
             </fieldset>
 
             <Section title="원본">

@@ -1,7 +1,7 @@
 import { connection } from "next/server";
 
 import { decodeEnvironmentDraft } from "@os-playground/agents";
-import { deleteEnvironment, environmentDeployments, getEnvironment, secretsEditable, updateEnvironment } from "@os-playground/kernel";
+import { deleteEnvironment, environmentDeployments, getEnvironment, updateEnvironment } from "@os-playground/kernel";
 
 import { environmentWritten } from "../../_lib/environments";
 import { asPerson } from "../../_lib/kernel";
@@ -27,7 +27,7 @@ export const GET = asPerson(async (_request, { params }: Params, kernel): Promis
 
     const deployments = (await environmentDeployments(environment, kernel)).map(({ id, name, agentId, status }) => ({ id, name, agentId, status }));
 
-    return Response.json({ environment, deployments, secretsEditable: secretsEditable(environment, kernel) });
+    return Response.json({ environment, deployments });
 });
 
 export const PATCH = asPerson(async (request, { params }: Params, kernel): Promise<Response> =>
