@@ -82,7 +82,7 @@ export function SkillVersionsTab({ detail, onChanged }: { readonly detail: Skill
                             {folder !== null
                                 ? "고른 폴더가 새 버전이 돼요. 올리면 곧바로 지금 버전이 돼요."
                                 : onlyEntry
-                                    ? "올리면 곧바로 지금 버전이 돼요. 맨 앞의 name은 스킬 이름과 같아야 해요."
+                                    ? "올리면 곧바로 지금 버전이 돼요. SKILL.md 맨 앞 이름은 스킬 이름과 같아야 해요."
                                     : "글만 고쳐 올리면 SKILL.md 하나뿐인 버전이 돼요. 다른 파일까지 두려면 폴더를 골라 주세요."}
                         </FieldDescription>
                         <div className="flex gap-2">

@@ -151,7 +151,7 @@ function Overview({ row, install }: { readonly row: StoreAppView; readonly insta
     );
 }
 
-/** 내용 탭: 매니페스트(연결 주소 · 권한 · 문의)와 든 파일(스킬마다의 SKILL.md) */
+/** 내용 탭: 정보(주소 · 권한 · 문의)와 파일(스킬마다의 SKILL.md) */
 function Contents({ row }: { readonly row: StoreAppView })
 {
     const { read: app } = row;
@@ -159,13 +159,11 @@ function Contents({ row }: { readonly row: StoreAppView })
     return (
         <div className="flex flex-col gap-6 pt-6 text-[length:var(--ui-text-sm)]">
             <Card className="gap-3 px-4 py-4">
-                <h2 className="font-medium">매니페스트</h2>
+                <h2 className="font-medium">정보</h2>
                 <dl className="grid grid-cols-[8rem_minmax(0,1fr)] gap-x-4 gap-y-2">
-                    <dt className="text-muted-foreground">앱 번호</dt>
-                    <dd>{app.appId}</dd>
                     <dt className="text-muted-foreground">버전</dt>
                     <dd>{app.version}</dd>
-                    <dt className="text-muted-foreground">연결 주소</dt>
+                    <dt className="text-muted-foreground">주소</dt>
                     <dd><code className="break-all">{app.server.url}</code></dd>
                     <dt className="text-muted-foreground">청하는 권한</dt>
                     <dd><PermissionList row={row} /></dd>
@@ -173,8 +171,8 @@ function Contents({ row }: { readonly row: StoreAppView })
                     {app.supportEmail === undefined ? null : <><dt className="text-muted-foreground">문의</dt><dd>{app.supportEmail}</dd></>}
                 </dl>
             </Card>
-            <section aria-label="든 파일" className="flex flex-col gap-2">
-                <h2 className="font-medium">든 파일</h2>
+            <section aria-label="파일" className="flex flex-col gap-2">
+                <h2 className="font-medium">파일</h2>
                 {app.skills.length === 0
                     ? <span className="text-muted-foreground">스킬 파일이 없어요.</span>
                     : <ul className="flex flex-col gap-1">{app.skills.map((skill) => <li key={skill.name}><code>{`skills/${skill.name}/SKILL.md`}</code></li>)}</ul>}
@@ -189,7 +187,7 @@ function Skills({ row }: { readonly row: StoreAppView })
 
     return (
         <section aria-label="스킬" className="flex flex-col gap-3 pt-6">
-            <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">/ 로 부르거나 Claude 가 알아서 써요.</p>
+            <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">/ 로 부르거나 Claude가 알아서 써요.</p>
             {skills.length === 0 ? <span className="text-[length:var(--ui-text-sm)] text-muted-foreground">이 앱에는 스킬이 없어요.</span> : <AppSkillList skills={skills} />}
         </section>
     );
@@ -258,7 +256,7 @@ function Detail({ row, reload }: { readonly row: StoreAppView; readonly reload: 
                     <TabsTrigger value="overview">개요</TabsTrigger>
                     <TabsTrigger value="contents">내용</TabsTrigger>
                     <TabsTrigger value="skills">{tabLabel("스킬", app.skills.length)}</TabsTrigger>
-                    <TabsTrigger value="connectors">{tabLabel("커넥터", 1)}</TabsTrigger>
+                    <TabsTrigger value="connectors">커넥터</TabsTrigger>
                 </TabsList>
                 <TabsContent value="overview"><Overview row={row} install={settled ? null : install} /></TabsContent>
                 <TabsContent value="contents"><Contents row={row} /></TabsContent>

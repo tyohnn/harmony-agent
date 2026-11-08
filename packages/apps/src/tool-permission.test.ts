@@ -91,12 +91,12 @@ describe("도구 권한: 에이전트 화면에 보일 조직 한계", () =>
         expect(orgLimitOf({ a: "allow", b: "ask", c: "block", d: "ask" })).toEqual({ ask: 2, block: 1 });
     });
 
-    it("조직 한계 문구는 승인 필요와 막기가 있을 때만 선다", () =>
+    it("조직 한계 문구는 늘 묻기와 끄기가 있을 때만 선다", () =>
     {
         expect(orgLimitText({ ask: 0, block: 0 })).toBeUndefined();
-        expect(orgLimitText({ ask: 2, block: 0 })).toBe("조직: 승인 필요 2");
-        expect(orgLimitText({ ask: 0, block: 1 })).toBe("조직: 막기 1");
-        expect(orgLimitText({ ask: 1, block: 3 })).toBe("조직: 승인 필요 1 · 막기 3");
+        expect(orgLimitText({ ask: 2, block: 0 })).toBe("조직: 늘 묻기 2");
+        expect(orgLimitText({ ask: 0, block: 1 })).toBe("조직: 끄기 1");
+        expect(orgLimitText({ ask: 1, block: 3 })).toBe("조직: 늘 묻기 1 · 끄기 3");
     });
 
     it("한계에 승인 필요나 막기가 하나라도 있으면 에이전트는 늘 허용으로 넓히지 못하고, 나머지 선택은 늘 열려 있다", () =>

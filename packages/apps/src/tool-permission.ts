@@ -50,8 +50,8 @@ export interface ToolPermissionChange
 export const toolKind = (tool: { readonly annotations?: ToolHints }): ToolKind =>
     tool.annotations?.readOnlyHint === true ? "read" : "write";
 
-/** 사람이 읽는 이름. 클로드 코드의 권한 이름과 같은 말이다 */
-export const TOOL_POLICY_LABELS: Readonly<Record<ToolPolicy, string>> = { allow: "늘 허용", ask: "승인 필요", block: "막기" };
+/** 사람이 읽는 이름. 에이전트 정의의 도구 칸(`TOOL_CHOICES`)과 같은 말이다: 늘 허용 · 늘 묻기 · 끄기 */
+export const TOOL_POLICY_LABELS: Readonly<Record<ToolPolicy, string>> = { allow: "늘 허용", ask: "늘 묻기", block: "끄기" };
 
 export type Narrowed = ToolPolicy | "mode";
 
@@ -86,7 +86,7 @@ export interface OrgLimit
     readonly block: number;
 }
 
-/** 에이전트 화면이 보일 조직 한계. 조직이 정한 승인 필요와 막기의 수다(허용은 한계가 아니고, 정하지 않은 도구는 세지 않는다) */
+/** 에이전트 화면이 보일 조직 한계. 조직이 정한 늘 묻기와 끄기의 수다(허용은 한계가 아니고, 정하지 않은 도구는 세지 않는다) */
 export const orgLimitOf = (policies: Readonly<Record<string, ToolPolicy>>): OrgLimit =>
 {
     const given = Object.values(policies);
@@ -94,10 +94,10 @@ export const orgLimitOf = (policies: Readonly<Record<string, ToolPolicy>>): OrgL
     return { ask: given.filter((policy) => policy === "ask").length, block: given.filter((policy) => policy === "block").length };
 };
 
-/** 「조직: 승인 필요 2 · 막기 1」. 한계가 없으면 `undefined` */
+/** 「조직: 늘 묻기 2 · 끄기 1」. 한계가 없으면 `undefined` */
 export const orgLimitText = (limit: OrgLimit): string | undefined =>
 {
-    const parts = [limit.ask > 0 ? `승인 필요 ${limit.ask}` : undefined, limit.block > 0 ? `막기 ${limit.block}` : undefined].filter((part) => part !== undefined);
+    const parts = [limit.ask > 0 ? `${TOOL_POLICY_LABELS.ask} ${limit.ask}` : undefined, limit.block > 0 ? `${TOOL_POLICY_LABELS.block} ${limit.block}` : undefined].filter((part) => part !== undefined);
 
     return parts.length === 0 ? undefined : `조직: ${parts.join(" · ")}`;
 };

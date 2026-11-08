@@ -34,7 +34,7 @@ describe("도구 권한 묶음", () =>
         expect(groupPolicy([], {})).toBe("unset");
     });
 
-    it("정한 값이 모두 같으면 그 값이고, 갈리거나 정한 것과 정하지 않은 것이 섞이면 사용자 지정(mixed)이다", () =>
+    it("정한 값이 모두 같으면 그 값이고, 갈리거나 정한 것과 정하지 않은 것이 섞이면 섞여 있음(mixed)이다", () =>
     {
         const { write } = groupTools(tools);
 

@@ -27,7 +27,7 @@ import { LogoTile } from "./LogoTile";
  * ⚠ 연결 칸의 단추는 `AppConnection` 그대로다. 연결하기 · 다시 연결하기 · 연결 끊기를 여기서 다시 짜지 않는다. 칸을 누른 뒤의 상태는 그 칸이 다시 읽고,
  *    줄의 차례는 표를 다시 읽을 때 바뀐다.
  * ⚠ 줄을 누르면 커넥터 상세로 간다. 칸 안의 단추 · 링크와, 칸이 띄운 창(포털)에서 올라온 누름은 가려낸다.
- * ⚠ 연결할 것이 없는 커넥터(`protected: false`)는 두 연결 칸에 「필요 없어요」만 선다.
+ * ⚠ 연결할 것이 없는 커넥터(`protected: false`)는 두 연결 칸에 「연결 안 해도 돼요」만 선다.
  * ⚠ 조직 연결은 연결마다 `GET /api/apps/[id]/oauth` 로 읽는다. 조직 전체를 모아 주는 창구는 없고(`/api/connections` 는 내 연결 · 채널의 연결뿐이다),
  *    줄 수만큼 병렬로 읽는다. 커넥터가 많아지면 창구를 더해야 한다.
  */
@@ -70,12 +70,12 @@ function Cell({ info, appId, name, holder }: { readonly info: ConnectionInfo | u
 {
     if (info === undefined)
     {
-        return <span className="text-[length:var(--ui-text-sm)] text-muted-foreground">읽지 못했어요</span>;
+        return <span className="text-[length:var(--ui-text-sm)] text-muted-foreground">불러오지 못했어요</span>;
     }
 
     if (!info.protected)
     {
-        return <span className="text-[length:var(--ui-text-sm)] text-muted-foreground">필요 없어요</span>;
+        return <span className="text-[length:var(--ui-text-sm)] text-muted-foreground">연결 안 해도 돼요</span>;
     }
 
     return <AppConnection appId={appId} appName={name} {...(holder === undefined ? {} : { holder })} initial={info} />;
@@ -143,8 +143,8 @@ export function ConnectorsTable({ href = paths.connector }: {
                                 </span>
                             </TableCell>
                             <TableCell>{row.kind === "own" ? <Badge variant="outline">{KIND_LABELS.own}</Badge> : <span className="text-muted-foreground">{KIND_LABELS.builtin}</span>}</TableCell>
-                            <TableCell><Cell info={row.org} appId={row.appId} name={`${row.name} 조직`} /></TableCell>
-                            <TableCell><Cell info={row.mine} appId={row.appId} name={`${row.name} 내`} holder="me" /></TableCell>
+                            <TableCell><Cell info={row.org} appId={row.appId} name={`${row.name} 조직 연결`} /></TableCell>
+                            <TableCell><Cell info={row.mine} appId={row.appId} name={`${row.name} 내 연결`} holder="me" /></TableCell>
                         </TableRow>
                     ))}
             </TableBody>

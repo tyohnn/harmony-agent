@@ -44,7 +44,7 @@ export function SkillStore({ query = "" }: { readonly query?: string })
             {apps === null
                 ? <ul aria-label="스토어의 스킬 목록" aria-busy className="flex flex-col"><PendingCardRows tile /></ul>
                 : all.length === 0
-                    ? <EmptyState media={<Sparkles className="size-6" aria-hidden />} title="게시된 앱에 든 스킬이 없어요" description="앱이 스킬을 담아 게시하면 여기에 모여요." />
+                    ? <EmptyState media={<Sparkles className="size-6" aria-hidden />} title="게시된 앱에 스킬이 없어요" description="앱이 스킬을 담아 게시하면 여기에 모여요." />
                     : skills.length === 0
                         ? <EmptyState media={<Sparkles className="size-6" aria-hidden />} title="찾는 스킬이 없어요" description="스킬 이름이나 앱 이름을 다르게 찾아 보세요." />
                         : (

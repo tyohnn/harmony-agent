@@ -20,7 +20,7 @@ const MANIFEST = {
 
 test.describe("커넥터 도구 권한", () =>
 {
-    test("소유자가 도구 하나를 승인 필요로 정하면 에이전트의 같은 서버 줄이 조직 한계를 적고 늘 허용 칸을 끈다", async ({ page, request }) =>
+    test("소유자가 도구 하나를 늘 묻기로 정하면 에이전트의 같은 서버 줄이 조직 한계를 적고 늘 허용 칸을 끈다", async ({ page, request }) =>
     {
         const stamp = Date.now();
 
@@ -47,7 +47,7 @@ test.describe("커넥터 도구 권한", () =>
 
         const server = page.locator('[data-slot="mcp-server"]').filter({ hasText: "sample-todo" });
 
-        await expect(server.locator('[data-slot="org-limit"]')).toHaveText("조직: 승인 필요 1");
+        await expect(server.locator('[data-slot="org-limit"]')).toHaveText("조직: 늘 묻기 1");
         await server.getByRole("button", { name: "sample-todo 도구 권한" }).click();
         await expect(page.getByRole("menuitem", { name: "늘 허용" })).toHaveAttribute("aria-disabled", "true");
         await expect(page.getByRole("menuitem", { name: "늘 묻기" })).not.toHaveAttribute("aria-disabled", "true");

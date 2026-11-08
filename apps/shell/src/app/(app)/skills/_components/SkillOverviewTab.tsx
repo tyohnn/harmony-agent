@@ -12,7 +12,7 @@ import { toolUse } from "./skillText";
  *
  * ⚠ 붙은 곳은 아직 수로 세지 못한다. 붙이기 창구가 자리(팀 · 프로젝트 · 배포)에서 붙은 것을 주고, 스킬에서 거꾸로 세는 길이 없다.
  *    그래서 어디서 붙이는지만 적는다.
- * ⚠ 도구는 지금 버전의 파일로 가른다(`toolUse`). 마크다운 글뿐이면 「지시만 더해요」다.
+ * ⚠ 도구는 지금 버전의 파일로 가른다(`toolUse`). 마크다운 글뿐이면 「지시만 있어요」다.
  */
 function Fact({ term, children }: { readonly term: string; readonly children: React.ReactNode })
 {
@@ -38,7 +38,7 @@ export function SkillOverviewTab({ detail, onVersions }: { readonly detail: Skil
                     : (
                         <p className="flex flex-wrap items-center gap-2 text-[length:var(--ui-text-sm)]">
                             <Badge variant="secondary">{`제안 ${detail.pending}`}</Badge>
-                            정하기를 기다리는 제안이 있어요.
+                            검토할 제안이 있어요.
                             <Button variant="outline" size="sm" onClick={onVersions}>버전에서 보기</Button>
                         </p>
                     )}

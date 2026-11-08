@@ -147,7 +147,7 @@ export const toolUse = (files: ReadonlyArray<{ readonly path: string }>): { read
 {
     const extra = files.filter((file) => !isMarkdownPath(file.path));
 
-    return extra.length === 0 ? { scripts: false, label: "지시만 더해요" } : { scripts: true, label: `파일 ${extra.length}개를 함께 써요` };
+    return extra.length === 0 ? { scripts: false, label: "지시만 있어요" } : { scripts: true, label: `파일 ${extra.length}개가 있어요` };
 };
 
 /** 버전 고르기의 한 줄. 「v3 · 지금」 · 「v4 · 제안」 · 「v2」 */

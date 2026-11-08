@@ -35,7 +35,7 @@ import { readTenantToolPermissions, type TenantToolPermissions } from "@/lib/too
 
 /**
  * 구성 › 도구. Console 을 따른다: 기본 제공 도구 카드(`agent_toolset_20260401`)의 도구마다 ⚡ 자동 · ✓ 늘 허용 · ✋ 늘 묻기 ·
- * ⊗ 끄기, 「사용자 지정」 메뉴로 모두 바꾸기, MCP 서버 카드(주소 · 연결 · 빼기 · 도구 권한), 「MCP 서버 추가」 · 「커스텀 도구 추가」.
+ * ⊗ 끄기, 한 메뉴로 모두 바꾸기(도구마다 다르면 「섞여 있음」), MCP 서버 카드(주소 · 연결 · 빼기 · 도구 권한), 「MCP 서버 추가」 · 「커스텀 도구 추가」.
  *
  * ⚠ MCP 서버의 OAuth 연결은 자격 증명 보관소가 서면 단다. 누를 수 없는 단추는 세우지 않는다.
  * ⚠ MCP 서버가 내놓는 도구의 수는 연결해야 알 수 있어 세지 않는다. 권한은 서버 전체에 건다.
@@ -70,7 +70,7 @@ function ChoiceMenu({ label, value, onChange, limit }: { readonly label: string;
         <DropdownMenu>
             <DropdownMenuTrigger render={<Button type="button" variant="secondary" size="sm" aria-label={label} />}>
                 <Icon data-icon="inline-start" aria-hidden />
-                {value === "mixed" ? "사용자 지정" : labelOf(value)}
+                {value === "mixed" ? "섞여 있음" : labelOf(value)}
                 <ChevronDown aria-hidden />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">

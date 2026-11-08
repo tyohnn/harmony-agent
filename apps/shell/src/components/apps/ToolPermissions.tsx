@@ -14,16 +14,14 @@ import { readToolPermissions, saveToolPermissions } from "@/lib/toolPermissionsA
 
 /**
  * 커넥터의 도구 권한(2026-11-08). claude.ai 의 「도구 권한」을 따른다: 설명 한 줄 · 접히는 묶음(읽기 도구 · 쓰기 · 지우기 도구) · 묶음 오른쪽의 전체 단추
- * (늘 허용 · 승인 필요 · 막기, 줄마다 다르면 사용자 지정) · 줄마다 아이콘 셋의 선택(늘 허용 ✓ · 승인 필요 · 막기).
+ * (늘 허용 · 늘 묻기 · 끄기, 줄마다 다르면 섞여 있음) · 줄마다 아이콘 셋의 선택(늘 허용 ✓ · 늘 묻기 · 끄기).
  *
  * ⚠ 이것이 조직의 **위 한계**다. 에이전트 정의의 도구 칸은 이보다 좁히기만 한다. 조직 소유자만 고치고 다른 구성원에게는 읽기만 한다.
  * ⚠ 정하지 않은 도구는 아무 칸도 고르지 않고 묶음 단추에 「정하지 않음」으로 보인다. 실제로는 에이전트 설정과 대화의 권한 방식을 따른다(`@os-playground/apps` 의 `tool-permission.ts`).
- * ⚠ 고른 칸을 한 번 더 누르면 풀려 정하지 않음으로 돌아가고, 묶음 메뉴의 「정하지 않음으로 되돌리기」는 그 묶음의 줄을 모두 지운다.
+ * ⚠ 고른 칸을 한 번 더 누르면 풀려 정하지 않음으로 돌아가고, 묶음 메뉴의 「정하지 않기」는 그 묶음의 줄을 모두 지운다.
  * ⚠ 도구 목록은 마지막 스캔에서 읽는다(`tools`). 이 조각은 라우트에 붙이지 않고 커넥터 상세가 끼운다.
  */
 const ICONS: Readonly<Record<ToolPolicy, typeof CircleCheck>> = { allow: CircleCheck, ask: MessageCircleQuestion, block: OctagonX };
-
-const TIPS: Readonly<Record<ToolPolicy, string>> = { allow: "늘 허용", ask: "승인 필요", block: "막기" };
 
 function Segment({ tool, value, disabled, onChange }: { readonly tool: string; readonly value: ToolPolicy | undefined; readonly disabled: boolean; readonly onChange: (policy: ToolPolicy | undefined) => void })
 {
@@ -37,12 +35,12 @@ function Segment({ tool, value, disabled, onChange }: { readonly tool: string; r
                     <Tooltip key={policy}>
                         <TooltipTrigger
                             render={(
-                                <Button type="button" role="radio" aria-checked={value === policy} aria-label={TIPS[policy]} variant={value === policy ? "secondary" : "ghost"} size="icon-sm" disabled={disabled} onClick={() => onChange(value === policy ? undefined : policy)}>
+                                <Button type="button" role="radio" aria-checked={value === policy} aria-label={TOOL_POLICY_LABELS[policy]} variant={value === policy ? "secondary" : "ghost"} size="icon-sm" disabled={disabled} onClick={() => onChange(value === policy ? undefined : policy)}>
                                     <Icon aria-hidden />
                                 </Button>
                             )}
                         />
-                        <TooltipContent>{TIPS[policy]}</TooltipContent>
+                        <TooltipContent>{TOOL_POLICY_LABELS[policy]}</TooltipContent>
                     </Tooltip>
                 );
             })}
@@ -59,7 +57,7 @@ function GroupMenu({ kind, value, disabled, onChange }: { readonly kind: ToolKin
         <DropdownMenu>
             <DropdownMenuTrigger render={<Button type="button" variant="secondary" size="sm" aria-label={label} disabled={disabled} />}>
                 <Icon data-icon="inline-start" aria-hidden />
-                {value === "mixed" ? "사용자 지정" : value === "unset" ? "정하지 않음" : TOOL_POLICY_LABELS[value]}
+                {value === "mixed" ? "섞여 있음" : value === "unset" ? "정하지 않음" : TOOL_POLICY_LABELS[value]}
                 <ChevronDown aria-hidden />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
@@ -70,7 +68,7 @@ function GroupMenu({ kind, value, disabled, onChange }: { readonly kind: ToolKin
                     return <DropdownMenuItem key={policy} onClick={() => onChange(policy)}><ItemIcon aria-hidden />{TOOL_POLICY_LABELS[policy]}</DropdownMenuItem>;
                 })}
                 <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={() => onChange(undefined)}><Undo aria-hidden />정하지 않음으로 되돌리기</DropdownMenuItem>
+                <DropdownMenuItem onClick={() => onChange(undefined)}><Undo aria-hidden />정하지 않기</DropdownMenuItem>
             </DropdownMenuContent>
         </DropdownMenu>
     );
@@ -164,8 +162,7 @@ export function ToolPermissions({ appId, tools }: { readonly appId: string; read
         <section aria-labelledby="tool-permissions" data-slot="tool-permissions" className="flex flex-col gap-3">
             <div className="flex flex-col gap-1">
                 <h2 id="tool-permissions" className="font-medium">도구 권한</h2>
-                <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">에이전트가 이 커넥터의 도구를 어떻게 쓸지 정해요. 에이전트는 이보다 넓게 쓸 수 없어요.</p>
-                <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">정하지 않은 도구는 에이전트 설정과 대화의 권한 방식을 따라요.</p>
+                <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">에이전트는 이보다 넓게 쓸 수 없어요. 정하지 않은 도구는 에이전트 설정과 대화의 권한 방식을 따라요.</p>
             </div>
             {canManage ? null : <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">조직 소유자만 바꿀 수 있어요.</p>}
             {error === null ? null : <ErrorText size="sm">{error}</ErrorText>}

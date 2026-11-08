@@ -69,7 +69,7 @@ export const panelStateOf = (info: ConnectionInfo | undefined): PanelState | und
 };
 
 export const PANEL_LABELS = {
-    users: "이 커넥터를 쓰는 앱 · 에이전트",
+    users: "이 커넥터를 쓰는 에이전트",
     brokenTitle: "연결이 끊겼어요",
     disconnect: "연결 끊기",
 } as const;

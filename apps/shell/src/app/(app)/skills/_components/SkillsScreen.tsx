@@ -35,7 +35,7 @@ import { since } from "../../agents/_components/labels";
 import { SkillCreateDialog } from "./SkillCreateDialog";
 
 /**
- * 스킬. 줄 목록 두 묶음이다(2026-11-08): 「만든 스킬」(앱에 속하지 않은 조직의 스킬, 독립 스킬)과 「앱에 든 스킬」(설치한 앱이 묶음에 담은 것).
+ * 스킬. 줄 목록 두 묶음이다(2026-11-08): 「직접 만든 스킬」(앱에 속하지 않은 조직의 스킬, 독립 스킬)과 「앱의 스킬」(설치한 앱이 묶음에 담은 것).
  * 판이 쌓이고, 사람이 올린 판은 곧바로 서며, 에이전트가 올린 판은 제안으로 사람이 정하기를 기다린다.
  *
  * ⚠ 앱에 든 스킬은 설치한 앱의 목록(`/api/apps`, 설치한 앱 화면과 같은 창구)에서 읽어 오고, 읽기 전용이라 고치는 단추가 없다.
@@ -60,14 +60,14 @@ function Group({ label, count, children }: { readonly label: string; readonly co
     );
 }
 
-export function Row({ icon, title, tags, caption, detail, trailing }: { readonly icon: ReactNode; readonly title: ReactNode; readonly tags?: ReactNode; readonly caption: string; readonly detail?: string; readonly trailing?: ReactNode })
+export function Row({ icon, title, tags, caption, detail, trailing }: { readonly icon: ReactNode; readonly title: ReactNode; readonly tags?: ReactNode; readonly caption?: string | undefined; readonly detail?: string; readonly trailing?: ReactNode })
 {
     return (
         <div className="flex items-center gap-3 border-b border-border px-1 py-3">
             {icon}
             <div className="flex min-w-0 flex-1 flex-col">
                 <span className="flex flex-wrap items-center gap-2">{title}{tags}</span>
-                <span className="truncate text-[length:var(--ui-text-sm)] text-muted-foreground">{caption}</span>
+                {caption === undefined ? null : <span className="truncate text-[length:var(--ui-text-sm)] text-muted-foreground">{caption}</span>}
                 {detail === undefined ? null : <span className="truncate text-[length:var(--ui-text-sm)] text-muted-foreground">{detail}</span>}
             </div>
             {trailing}
@@ -103,13 +103,13 @@ export function SkillsScreen({ toolbar }: { readonly toolbar?: ReactNode })
     return (
         <ScreenFrame title="스킬" toolbar={toolbar} actions={<Button onClick={() => setCreating(true)}><Plus data-icon="inline-start" aria-hidden />스킬 만들기</Button>}>
             {problem === null ? null : <ErrorText size="sm">{problem}</ErrorText>}
-            <Group label="만든 스킬" count={skills?.length ?? null}>
+            <Group label="직접 만든 스킬" count={skills?.length ?? null}>
                 {skills === undefined
                     ? <ErrorText>스킬을 읽지 못했어요. 새로고침해 주세요.</ErrorText>
                     : skills?.length === 0
-                        ? <EmptyState media={<Sparkles className="size-6" aria-hidden />} title="아직 만든 스킬이 없어요" description="만든 스킬은 팀 · 프로젝트 · 배포에 붙일 수 있어요." action={<Button onClick={() => setCreating(true)}>스킬 만들기</Button>} />
+                        ? <EmptyState media={<Sparkles className="size-6" aria-hidden />} title="직접 만든 스킬이 아직 없어요" description="만든 스킬은 팀 · 프로젝트 · 배포에 붙일 수 있어요." action={<Button onClick={() => setCreating(true)}>스킬 만들기</Button>} />
                         : (
-                            <ul aria-label="만든 스킬" aria-busy={skills === null || undefined} data-reveal={skills === null ? undefined : ""} className="flex flex-col">
+                            <ul aria-label="직접 만든 스킬" aria-busy={skills === null || undefined} data-reveal={skills === null ? undefined : ""} className="flex flex-col">
                                 {skills === null ? <PendingCardRows tile /> : skills.map((skill) => (
                                     <li key={skill.id} data-skill={skill.name}>
                                         <Row
@@ -118,10 +118,10 @@ export function SkillsScreen({ toolbar }: { readonly toolbar?: ReactNode })
                                             tags={(
                                                 <>
                                                     {skill.pending === 0 ? null : <Badge variant="secondary">{`제안 ${skill.pending}`}</Badge>}
-                                                    <Badge variant="outline">{skill.current === undefined ? "승인한 버전 없음" : `v${skill.current}`}</Badge>
+                                                    <Badge variant="outline">{skill.current === undefined ? "승인 전" : `v${skill.current}`}</Badge>
                                                 </>
                                             )}
-                                            caption={skill.description === undefined ? "조직" : `조직 · ${skill.description}`}
+                                            caption={skill.description === undefined ? undefined : `조직 · ${skill.description}`}
                                             trailing={(
                                                 <>
                                                     <span className="shrink-0 text-[length:var(--ui-text-sm)] text-muted-foreground">{since(skill.createdAt, now)}</span>
@@ -129,7 +129,7 @@ export function SkillsScreen({ toolbar }: { readonly toolbar?: ReactNode })
                                                         <DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label={`${skill.name} 더 보기`} />}><MoreHorizontal aria-hidden /></DropdownMenuTrigger>
                                                         <DropdownMenuContent align="end">
                                                             <DropdownMenuItem onClick={() => router.push(paths.skill(skill.id))}>열기</DropdownMenuItem>
-                                                            <DropdownMenuItem onClick={() => setArchiving(skill)}>보관</DropdownMenuItem>
+                                                            <DropdownMenuItem onClick={() => setArchiving(skill)}>보관하기</DropdownMenuItem>
                                                         </DropdownMenuContent>
                                                     </DropdownMenu>
                                                 </>
@@ -140,13 +140,13 @@ export function SkillsScreen({ toolbar }: { readonly toolbar?: ReactNode })
                             </ul>
                         )}
             </Group>
-            <Group label="앱에 든 스킬" count={apps === null || apps === undefined ? null : appSkills.length}>
+            <Group label="앱의 스킬" count={apps === null || apps === undefined ? null : appSkills.length}>
                 {apps === undefined
-                    ? <ErrorText>앱에 든 스킬을 읽지 못했어요. 새로고침해 주세요.</ErrorText>
+                    ? <ErrorText>앱의 스킬을 읽지 못했어요. 새로고침해 주세요.</ErrorText>
                     : apps !== null && appSkills.length === 0
-                        ? <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">설치한 앱에 든 스킬이 없어요.</p>
+                        ? <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">설치한 앱에 스킬이 없어요.</p>
                         : (
-                            <ul aria-label="앱에 든 스킬" aria-busy={apps === null || undefined} className="flex flex-col">
+                            <ul aria-label="앱의 스킬" aria-busy={apps === null || undefined} className="flex flex-col">
                                 {apps === null ? <PendingCardRows tile /> : appSkills.map(({ app, skill }) => (
                                     <li key={`${app.id}/${skill.name}`} data-app-skill={skill.name}>
                                         <Row

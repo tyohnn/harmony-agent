@@ -118,7 +118,7 @@ export function SkillScreen({ params }: { readonly params: Promise<{ id: string 
                     <DropdownMenu>
                         <DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label="더 보기" />}><MoreHorizontal aria-hidden /></DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
-                            <DropdownMenuItem onClick={() => setArchiving(true)}>보관</DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => setArchiving(true)}>보관하기</DropdownMenuItem>
                         </DropdownMenuContent>
                     </DropdownMenu>
                 )}

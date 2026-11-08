@@ -20,7 +20,7 @@ test("스토어의 커넥터 탭에 기본 카탈로그가 svgl 로고와 함께
     await page.screenshot({ path: test.info().outputPath("store-connectors.png") });
 
     await notion.getByRole("link").click();
-    await expect(page.getByRole("heading", { name: "노션" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "노션", exact: true })).toBeVisible();
     await page.getByRole("button", { name: "조직에 설치하기" }).click();
 
     await expect(page.getByRole("region", { name: "연결" })).toBeVisible();

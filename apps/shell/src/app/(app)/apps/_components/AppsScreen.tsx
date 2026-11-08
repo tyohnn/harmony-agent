@@ -150,7 +150,7 @@ function InstallDialog({ open, onOpenChange, onInstalled }: { readonly open: boo
 function AppSkills({ skills }: { readonly skills: ReadonlyArray<AppSkillView> })
 {
     return (
-        <section aria-label="앱에 든 스킬" className="flex flex-col gap-1 pt-1 text-[length:var(--ui-text-sm)]">
+        <section aria-label="앱의 스킬" className="flex flex-col gap-1 pt-1 text-[length:var(--ui-text-sm)]">
             <span className="text-muted-foreground">앱 개발자만 고칠 수 있어요.</span>
             <AppSkillList skills={skills} />
         </section>

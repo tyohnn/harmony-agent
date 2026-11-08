@@ -114,7 +114,7 @@ export function SkillCreateDialog({ open, onOpenChange, onCreated }: { readonly 
                     <Field>
                         <FieldLabel htmlFor="skill-name">이름</FieldLabel>
                         <Input id="skill-name" value={name} placeholder="korean-commit" onChange={(event) => rename(event.target.value)} />
-                        <FieldDescription>소문자, 숫자, 하이픈으로 적어 주세요. 만든 뒤에는 바꿀 수 없어요.</FieldDescription>
+                        <FieldDescription>소문자 · 숫자 · 하이픈으로 적어 주세요. 만든 뒤에는 바꿀 수 없어요.</FieldDescription>
                     </Field>
                     <Field>
                         <FieldLabel htmlFor="skill-description">설명</FieldLabel>

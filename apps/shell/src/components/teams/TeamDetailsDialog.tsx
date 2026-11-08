@@ -20,7 +20,6 @@ import { ErrorText } from "@/components/screen/ErrorText";
 import { attachedTo, type AttachedView } from "@/lib/attachApi";
 import { paths } from "@/lib/paths";
 import type { TeamDetail } from "@/lib/teamsApi";
-import { issueView } from "@/lib/templates";
 import { teamTemplateOf, templateFromTeam, type TeamTemplateView } from "@/lib/templatesApi";
 
 /**
@@ -67,7 +66,7 @@ export function TeamDetailsDialog({ detail, open, onOpenChange, initialTab = "in
     const [link, setLink] = useState<TeamTemplateView | undefined>(undefined);
     const [fromTemplate, setFromTemplate] = useState(false);
     const [exporting, setExporting] = useState(false);
-    const [problem, setProblem] = useState<string | null>(null);
+    const [failed, setFailed] = useState(false);
 
     useEffect(() =>
     {
@@ -94,7 +93,7 @@ export function TeamDetailsDialog({ detail, open, onOpenChange, initialTab = "in
     const exportTeam = (): void =>
     {
         setExporting(true);
-        setProblem(null);
+        setFailed(false);
         void templateFromTeam(id).then((sent) =>
         {
             setExporting(false);
@@ -107,9 +106,7 @@ export function TeamDetailsDialog({ detail, open, onOpenChange, initialTab = "in
                 return;
             }
 
-            const first = sent.issues[0];
-
-            setProblem(first === undefined ? sent.error : issueView(first).message);
+            setFailed(true);
         });
     };
 
@@ -160,8 +157,9 @@ export function TeamDetailsDialog({ detail, open, onOpenChange, initialTab = "in
                                     {apps.length + skills.length === 0
                                         ? null
                                         : (
-                                            <Row label={`붙은 앱 ${apps.length} · 스킬 ${skills.length}`}>
-                                                <ul aria-label="붙은 것 요약" className="flex flex-wrap gap-1.5">
+                                            <Row label="앱 · 스킬">
+                                                <span className="mb-1 block">{`앱 ${apps.length} · 스킬 ${skills.length}`}</span>
+                                                <ul aria-label="앱 · 스킬" className="flex flex-wrap gap-1.5">
                                                     {[...apps, ...skills].map((row) => <li key={row.key}><Badge variant="outline">{row.name}</Badge></li>)}
                                                 </ul>
                                             </Row>
@@ -187,14 +185,14 @@ export function TeamDetailsDialog({ detail, open, onOpenChange, initialTab = "in
                         <TabsContent value="members" className="min-h-0 overflow-y-auto"><MembersTab detail={detail} onChanged={onChanged} /></TabsContent>
                         <TabsContent value="settings" className="min-h-0 overflow-y-auto">
                             <div className="flex flex-col gap-6 pb-2">
-                                <section aria-label="팀 일" className="flex flex-col gap-2">
+                                <div className="flex flex-col gap-2">
                                     <div className="flex flex-wrap gap-2">
                                         <Button variant="outline" size="sm" disabled={exporting} onClick={exportTeam}>이 팀으로 템플릿 만들기</Button>
                                         <Button variant="outline" size="sm" onClick={() => { onOpenChange(false); onOpenProject(); }}>프로젝트 만들기</Button>
                                         {template === null ? null : <Button variant="outline" size="sm" onClick={() => { onOpenChange(false); setFromTemplate(true); }}>템플릿으로 프로젝트 만들기</Button>}
                                     </div>
-                                    {problem === null ? null : <ErrorText size="sm">템플릿을 만들지 못했어요. {problem}</ErrorText>}
-                                </section>
+                                    {failed ? <ErrorText size="sm">템플릿을 만들지 못했어요. 다시 해 주세요.</ErrorText> : null}
+                                </div>
                                 <AttachedPanel target={{ kind: "team", teamId: id }} subject="이 팀" />
                                 <section aria-label="연결" className="flex flex-col gap-2">
                                     <h3 className="text-[length:var(--ui-text-sm)] font-medium">연결</h3>

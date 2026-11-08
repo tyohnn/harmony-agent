@@ -63,10 +63,10 @@ describe("스킬 글 규칙", () =>
         expect(nextFilePath(["notes.md"])).toBe("notes-2.md");
     });
 
-    it("마크다운뿐이면 지시만 더하고 다른 파일이 있으면 그 수를 말한다", () =>
+    it("마크다운뿐이면 지시만 있고 다른 파일이 있으면 그 수를 말한다", () =>
     {
-        expect(toolUse([{ path: "SKILL.md" }, { path: "ref/a.md" }])).toEqual({ scripts: false, label: "지시만 더해요" });
-        expect(toolUse([{ path: "SKILL.md" }, { path: "scripts/run.sh" }])).toEqual({ scripts: true, label: "파일 1개를 함께 써요" });
+        expect(toolUse([{ path: "SKILL.md" }, { path: "ref/a.md" }])).toEqual({ scripts: false, label: "지시만 있어요" });
+        expect(toolUse([{ path: "SKILL.md" }, { path: "scripts/run.sh" }])).toEqual({ scripts: true, label: "파일 1개가 있어요" });
     });
 
     it("버전 고르기의 한 줄은 지금 · 제안 · 거절을 달아 준다", () =>

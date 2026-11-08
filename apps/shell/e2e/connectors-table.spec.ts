@@ -27,7 +27,7 @@ test("설치만 한 커넥터는 표에 안 붙음으로 서고, 줄을 누르�
     await expect(row).toContainText("기본 제공");
     await expect(row).toContainText("연결 안 됨");
 
-    await row.getByRole("button", { name: "노션 내 API 키 넣기" }).click();
+    await row.getByRole("button", { name: "노션 내 연결 API 키 넣기" }).click();
     await expect(page).not.toHaveURL(DETAIL);
     await page.getByRole("dialog").getByRole("button", { name: "닫기" }).first().click();
 

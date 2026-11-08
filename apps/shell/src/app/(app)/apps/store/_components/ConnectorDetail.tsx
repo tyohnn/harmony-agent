@@ -41,7 +41,7 @@ function ToolList({ row }: { readonly row: StoreConnectorRow })
 
     if (scan === undefined || !scan.listed)
     {
-        return <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">{scan?.auth === "oauth" ? "로그인한 뒤에 도구를 볼 수 있어요." : "아직 볼 수 있는 도구가 없어요."}</p>;
+        return <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">{scan?.auth === "oauth" ? "로그인한 뒤에 도구를 볼 수 있어요." : row.installed ? "아직 볼 수 있는 도구가 없어요." : "연결하면 도구를 볼 수 있어요."}</p>;
     }
 
     return (
