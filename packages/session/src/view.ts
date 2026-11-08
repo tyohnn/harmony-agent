@@ -122,7 +122,7 @@ export const reduce = (view: SessionView, event: SessionEvent): SessionView =>
         case "drive.synced":
             return driveNotices(view, event);
         case "channel.briefed":
-            return { ...view, turns: [...view.turns, { kind: "notice", id: `briefed:${view.turns.length}`, text: event.mode === "delta" ? "스레드에 새로 온 말을 함께 보냈어요" : event.mode === "dm" ? "끝난 스레드를 함께 보냈어요" : "채널 브리핑을 함께 보냈어요" }] };
+            return { ...view, turns: [...view.turns, { kind: "notice", id: `briefed:${view.turns.length}`, text: event.mode === "delta" ? "스레드에 새로 온 말을 함께 보냈어요" : event.mode === "dm" ? "DM 브리핑을 함께 보냈어요" : "채널 브리핑을 함께 보냈어요" }] };
         case "channel.noted":
             return { ...view, turns: [...view.turns, { kind: "notice", id: `noted:${event.id}`, text: `${subjectOf(event.by === undefined ? event.agent : personName(event.by))} 스레드를 완료했어요: ${event.title}` }] };
         case "thread.completed":
