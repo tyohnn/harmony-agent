@@ -27,7 +27,7 @@ export const GET = asPerson(async (_request, { params }: Params, kernel): Promis
 
     const threads = await dmThreadsOf((await params).id, kernel);
 
-    return threads === undefined ? Response.json({ error: "DM 이 없어요." }, { status: 404 }) : Response.json(threads);
+    return threads === undefined ? Response.json({ error: "DM이 없어요." }, { status: 404 }) : Response.json(threads);
 });
 
 export const POST = asPerson(async (request, { params }: Params, kernel): Promise<Response> =>
@@ -47,5 +47,5 @@ export const POST = asPerson(async (request, { params }: Params, kernel): Promis
         ...(excerpts === undefined ? {} : { excerpts }),
     }, kernel);
 
-    return opened === "missing" ? Response.json({ error: "DM 이 없어요." }, { status: 404 }) : Response.json(opened, { status: 201 });
+    return opened === "missing" ? Response.json({ error: "DM이 없어요." }, { status: 404 }) : Response.json(opened, { status: 201 });
 });
