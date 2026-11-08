@@ -16,11 +16,13 @@ import type { ConnectorScan } from "./connector";
 export type SubmissionStatus = "submitted" | "in_review" | "approved" | "rejected" | "published" | "withdrawn";
 
 export const TestCase = Schema.Struct({
+    /** 케이스의 이름(시나리오). 묶음이 정한 케이스에 있고 옛 제출에는 없다 */
+    description: Schema.optionalKey(Schema.String),
     /** 사람이 말한 것 */
     prompt: Schema.String,
     /** 불릴 도구(없으면 부르지 않아야 한다) */
     tool: Schema.optionalKey(Schema.String),
-    /** 보여야 할 것 */
+    /** 보여야 할 것. 실패 케이스는 비어 있을 수 있다(앱이 불리지 않는 것이 기대다) */
     expected: Schema.String,
 });
 
@@ -116,43 +118,108 @@ export const approveTools = (approved: ReadonlyArray<string>, scanned: ReadonlyA
 
 export type ReviewRead = { readonly ok: true; readonly value: ReviewInfo } | { readonly ok: false; readonly reason: string };
 
-const decode = Schema.decodeUnknownOption(ReviewInfo);
-
-const filled = (cases: ReadonlyArray<TestCase>): boolean => cases.every((entry) => entry.prompt.trim() !== "" && entry.expected.trim() !== "");
-
-/** 리뷰 정보를 읽는다. 성공 5개 · 실패 3개의 테스트 케이스와 릴리스 노트가 있어야 한다. 영상은 https 다 */
-export const readReviewInfo = (input: unknown): ReviewRead =>
+/** 제출 전 판에 저장해 둔 리뷰 초안. 묶음(ZIP)이 비워 둔 릴리스 노트 · 데모 영상만 여기서 채운다 */
+export interface ReviewDraft
 {
-    const decoded = decode(input);
+    readonly versionId: string;
+    readonly videoUrl?: string;
+    readonly releaseNotes?: string;
+    readonly updatedAt: string;
+}
+
+export type NewReviewDraft = Omit<ReviewDraft, "updatedAt"> & { readonly now: string };
+
+export const RELEASE_NOTES_LIMIT = 4000;
+
+const DraftInput = Schema.Struct({ videoUrl: Schema.optionalKey(Schema.String), releaseNotes: Schema.optionalKey(Schema.String) });
+
+export type DraftRead = { readonly ok: true; readonly value: { readonly videoUrl?: string; readonly releaseNotes?: string } } | { readonly ok: false; readonly reason: string };
+
+/** 화면이 보낸 초안을 읽는다. 비운 칸은 싣지 않고, 영상은 비우거나 https 다 */
+export const readReviewDraft = (input: unknown): DraftRead =>
+{
+    const decoded = Schema.decodeUnknownOption(DraftInput)(input);
 
     if (Option.isNone(decoded))
     {
-        return { ok: false, reason: "리뷰 정보의 모양이 맞지 않아요." };
+        return { ok: false, reason: "초안의 모양이 맞지 않아요." };
     }
 
-    const value = decoded.value;
+    const videoUrl = decoded.value.videoUrl?.trim() ?? "";
+    const releaseNotes = decoded.value.releaseNotes?.trim() ?? "";
 
-    if (value.positive.length !== POSITIVE_CASES || value.negative.length !== NEGATIVE_CASES)
-    {
-        return { ok: false, reason: `테스트 케이스는 성공 ${POSITIVE_CASES}개와 실패 ${NEGATIVE_CASES}개를 적어 주세요.` };
-    }
-
-    if (!filled(value.positive) || !filled(value.negative))
-    {
-        return { ok: false, reason: "테스트 케이스마다 사람이 말한 것과 보여야 할 것을 적어 주세요." };
-    }
-
-    if (value.releaseNotes.trim() === "")
-    {
-        return { ok: false, reason: "릴리스 노트를 적어 주세요." };
-    }
-
-    if (value.videoUrl !== undefined && value.videoUrl !== "" && !value.videoUrl.startsWith("https://"))
+    if (videoUrl !== "" && !videoUrl.startsWith("https://"))
     {
         return { ok: false, reason: "영상 주소는 https 로 시작해야 해요." };
     }
 
-    return { ok: true, value };
+    if (releaseNotes.length > RELEASE_NOTES_LIMIT)
+    {
+        return { ok: false, reason: `릴리스 노트는 ${RELEASE_NOTES_LIMIT}자까지예요.` };
+    }
+
+    return { ok: true, value: { ...(videoUrl === "" ? {} : { videoUrl }), ...(releaseNotes === "" ? {} : { releaseNotes }) } };
+};
+
+const blank = (value: string | undefined): boolean => value === undefined || value.trim() === "";
+
+/** 케이스 하나에 빠진 칸. 성공은 말 · 불릴 도구 · 기대 결과, 실패는 시나리오 · 말이다(ChatGPT 의 제출과 같다) */
+const missingField = (entry: TestCase, kind: "positive" | "negative"): string | undefined =>
+{
+    if (kind === "negative")
+    {
+        return blank(entry.description) ? "시나리오" : blank(entry.prompt) ? "말" : undefined;
+    }
+
+    return blank(entry.prompt) ? "말" : blank(entry.tool) ? "불릴 도구" : blank(entry.expected) ? "기대 결과" : undefined;
+};
+
+/**
+ * 제출할 리뷰 정보를 판과 초안으로 짓는다. 케이스는 판(ZIP)의 것이다. 릴리스 노트와 데모 영상은 ZIP 에 적혀 있으면 그 값이 이기고(ChatGPT 와 같다),
+ * 없으면 초안의 값이다. 성공 5 · 실패 3 이 아니거나 빈 칸이 있으면, 또는 릴리스 노트나 https 데모 영상이 없으면 제출하지 못한다.
+ */
+export const reviewInfoOf = (read: Pick<BundleRead, "review" | "publication">, draft: Pick<ReviewDraft, "videoUrl" | "releaseNotes"> | undefined): ReviewRead =>
+{
+    const positive = read.review?.positive ?? [];
+    const negative = read.review?.negative ?? [];
+
+    if (positive.length !== POSITIVE_CASES || negative.length !== NEGATIVE_CASES)
+    {
+        return { ok: false, reason: `묶음 ZIP 에 테스트 케이스를 성공 ${POSITIVE_CASES}개와 실패 ${NEGATIVE_CASES}개 적어 주세요(지금 ${positive.length}개 · ${negative.length}개).` };
+    }
+
+    for (const [kind, cases, label] of [["positive", positive, "테스트 케이스"], ["negative", negative, "실패 테스트 케이스"]] as const)
+    {
+        for (const [index, entry] of cases.entries())
+        {
+            const missing = missingField(entry, kind);
+
+            if (missing !== undefined)
+            {
+                return { ok: false, reason: `${label} ${index + 1}의 ${missing} 칸이 비어 있어요. 묶음 ZIP 을 고쳐 다시 올려 주세요.` };
+            }
+        }
+    }
+
+    const releaseNotes = read.publication?.releaseNotes ?? draft?.releaseNotes ?? "";
+    const videoUrl = read.publication?.demoRecordingUrl ?? draft?.videoUrl ?? "";
+
+    if (releaseNotes.trim() === "")
+    {
+        return { ok: false, reason: "릴리스 노트를 적어 주세요." };
+    }
+
+    if (videoUrl.trim() === "")
+    {
+        return { ok: false, reason: "데모 영상 주소를 적어 주세요." };
+    }
+
+    if (!videoUrl.startsWith("https://"))
+    {
+        return { ok: false, reason: "영상 주소는 https 로 시작해야 해요." };
+    }
+
+    return { ok: true, value: { positive, negative, videoUrl, releaseNotes: releaseNotes.trim() } };
 };
 
 /**

@@ -5,7 +5,7 @@ import {
     isReviewerOf,
     move,
     needsReviewer,
-    readReviewInfo,
+    reviewInfoOf,
     reviewerList,
     submissionChecks,
     type AppSubmission,
@@ -71,9 +71,10 @@ export type SubmitResult =
     | { readonly ok: false; readonly status: 400 | 403 | 404 | 409 | 422; readonly reason: string; readonly checks?: ReadonlyArray<CheckResult> };
 
 /**
- * 판 하나를 낸다. 리뷰 정보(성공 5 · 실패 3 테스트 케이스 · 릴리스 노트)와 리뷰 계정(선택)을 받는다. 사람이 볼 판이 아니면 곧바로 승인된다.
+ * 판 하나를 낸다. 리뷰 정보는 판(ZIP)의 케이스와 리뷰 초안(ZIP 이 비운 릴리스 노트 · 데모 영상)으로 짓고(`reviewInfoOf`), 리뷰 계정(선택)만 받는다.
+ * 사람이 볼 판이 아니면 곧바로 승인된다.
  */
-export const submitVersion = async (versionId: string, input: { readonly review: unknown; readonly account?: string }, config: KernelConfig, now: Date = new Date()): Promise<SubmitResult> =>
+export const submitVersion = async (versionId: string, input: { readonly account?: string }, config: KernelConfig, now: Date = new Date()): Promise<SubmitResult> =>
 {
     const person = personOf(config);
     const [publisher, version] = await Promise.all([myPublisher(config), config.store.getVersion(versionId)]);
@@ -89,7 +90,7 @@ export const submitVersion = async (versionId: string, input: { readonly review:
         return { ok: false, status: 409, reason: "이미 낸 판이에요. 고쳤으면 새 판을 올려 주세요." };
     }
 
-    const review = readReviewInfo(input.review);
+    const review = reviewInfoOf(version.read, await config.store.getReviewDraft(versionId));
 
     if (!review.ok)
     {

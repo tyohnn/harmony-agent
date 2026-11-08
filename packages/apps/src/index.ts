@@ -57,8 +57,10 @@ export { BUNDLE_TEXT_LIMIT, bundleIssueText, bundleManifest, frontmatter, normal
 export { checkLogo, LOGO_LIMIT } from "./bundle-logo";
 export type { AppLogo, BundleLogo, LogoCheck, LogoType } from "./bundle-logo";
 export type { AppBundle, AppVersion, BundleIssue, BundleRead, BundleResult, BundleSkill, NewAppBundle, NewAppVersion } from "./bundle";
-export { addedPermissions, approveTools, CHECK_LABELS, checksPass, firstReview, move, NEGATIVE_CASES, isReviewerOf, needsReviewer, POSITIVE_CASES, readReviewInfo, reviewerList, ReviewInfo, skillFindings, submissionChecks, TestCase } from "./submission";
-export type { AppListing, AppSubmission, CheckName, CheckResult, Move, NewAppListing, NewAppSubmission, ReviewActor, ReviewCaller, ReviewEvent, ReviewEventKind, ReviewRead, SubmissionStatus } from "./submission";
+export { addedPermissions, approveTools, CHECK_LABELS, checksPass, firstReview, move, NEGATIVE_CASES, isReviewerOf, needsReviewer, POSITIVE_CASES, readReviewDraft, RELEASE_NOTES_LIMIT, reviewInfoOf, reviewerList, ReviewInfo, skillFindings, submissionChecks, TestCase } from "./submission";
+export type { AppListing, AppSubmission, CheckName, CheckResult, Move, NewAppListing, NewAppSubmission, ReviewActor, ReviewCaller, ReviewEvent, NewReviewDraft, ReviewDraft, ReviewEventKind, ReviewRead, SubmissionStatus } from "./submission";
+export { SUBTITLE_LIMIT, TRANSLATION_DESCRIPTION_LIMIT } from "./bundle-review";
+export type { BundlePublication, BundleReview, Translation } from "./bundle-review";
 
 export { appAnalytics, dayOf } from "./analytics";
 export type { AppAnalytics, DayUsage, OrgUsage } from "./analytics";

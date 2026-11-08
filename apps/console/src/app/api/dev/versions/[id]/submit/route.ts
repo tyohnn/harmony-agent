@@ -5,13 +5,13 @@ import { submitVersion } from "@os-playground/kernel";
 import { asPerson } from "../../../../_lib/kernel";
 
 /**
- * 판 하나를 낸다(7c-3). 본문은 리뷰 정보(`review`: 성공 5 · 실패 3 테스트 케이스 · 영상 · 릴리스 노트)와 리뷰 계정(`account`, 선택)이다.
+ * 판 하나를 낸다(7c-3). 리뷰 정보는 커널이 판(ZIP)의 케이스와 리뷰 초안으로 짓고, 본문은 리뷰 계정(`account`, 선택)뿐이다.
  *
  * ⚠ 검사에 걸리면 422 와 검사마다의 결과(`checks`)를 준다. 리뷰 계정은 답에 싣지 않는다.
  */
 type Params = { params: Promise<{ id: string }> };
 
-const Body = Schema.Struct({ review: Schema.Unknown, account: Schema.optionalKey(Schema.String) });
+const Body = Schema.Struct({ account: Schema.optionalKey(Schema.String) });
 
 export const POST = asPerson(async (request, { params }: Params, kernel): Promise<Response> =>
 {
@@ -19,10 +19,10 @@ export const POST = asPerson(async (request, { params }: Params, kernel): Promis
 
     if (Option.isNone(body))
     {
-        return Response.json({ error: "리뷰 정보를 적어 주세요." }, { status: 400 });
+        return Response.json({ error: "리뷰 계정의 모양이 맞지 않아요." }, { status: 400 });
     }
 
-    const submitted = await submitVersion((await params).id, { review: body.value.review, ...(body.value.account === undefined ? {} : { account: body.value.account }) }, kernel);
+    const submitted = await submitVersion((await params).id, body.value.account === undefined ? {} : { account: body.value.account }, kernel);
 
     if (!submitted.ok)
     {

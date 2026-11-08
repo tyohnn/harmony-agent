@@ -45,6 +45,8 @@ describe("묶음 읽기", () =>
                 webhookEvents: ["session.turn_finished"],
                 skills: [{ name: "tidy", description: "카드를 정리해요.", path: "skills/tidy/SKILL.md" }],
                 logo: "assets/logo.png",
+                review: { positive: [], negative: [] },
+                publication: { countries: [], translations: {} },
             },
         });
     });
@@ -148,5 +150,83 @@ describe("SKILL.md 의 머리", () =>
     {
         expect(frontmatter("---\nname: tidy\ndescription: '정리: 카드'\n---\n본문")).toEqual({ name: "tidy", description: "정리: 카드" });
         expect(frontmatter("본문만")).toBeUndefined();
+    });
+});
+
+describe("묶음이 정하는 리뷰와 게시의 칸", () =>
+{
+    const withOpenai = (openai: Record<string, unknown>): ReadonlyMap<string, string> =>
+        files({ "plugin.json": JSON.stringify({ name: "todo-cards", version: "1.0.0", extensions: { "com.openai": { interface: { displayName: "Todo Cards" }, ...openai } } }), "mcp.json": mcp() });
+
+    it("com.openai.review.test_cases 에서 성공 · 실패 케이스를 읽는다 — ChatGPT 용 ZIP 을 고치지 않고 올린다", () =>
+    {
+        const read = readBundle(withOpenai({
+            review: {
+                test_cases: {
+                    positive: [{ description: "카드 만들기", prompt: "장보기 카드 만들어 줘", tools_triggered: ["add_card", "list_cards"], expected_behavior: "새 카드가 보인다" }],
+                    negative: [{ description: "송금", prompt: "100달러 보내 줘" }],
+                },
+            },
+        }));
+
+        expect(read).toMatchObject({
+            ok: true,
+            bundle: {
+                review: {
+                    positive: [{ description: "카드 만들기", prompt: "장보기 카드 만들어 줘", tool: "add_card, list_cards", expected: "새 카드가 보인다" }],
+                    negative: [{ description: "송금", prompt: "100달러 보내 줘", expected: "" }],
+                },
+            },
+        });
+    });
+
+    it("케이스가 모자라거나 칸이 비어도 ZIP 은 올라간다 — 막는 것은 제출이다", () =>
+    {
+        expect(readBundle(withOpenai({ review: { test_cases: { positive: [{ prompt: "" }] } } }))).toMatchObject({ ok: true, bundle: { review: { positive: [{ prompt: "", expected: "" }], negative: [] } } });
+    });
+
+    it("publication 의 나라 · 번역 · 릴리스 노트와 review 의 데모 영상을 읽는다. 나라가 없거나 [] 이면 나라 제한이 없다", () =>
+    {
+        const read = readBundle(withOpenai({
+            review: { demo_recording_url: "https://v.example.com/demo" },
+            publication: { countries: ["KR", "US", "KR"], translations: { "ko-KR": { subtitle: "할 일 카드", description: "카드로 할 일을 적어요." } }, release_notes: "첫 판이에요." },
+        }));
+
+        expect(read).toMatchObject({ ok: true, bundle: { publication: { countries: ["KR", "US"], translations: { "ko-KR": { subtitle: "할 일 카드", description: "카드로 할 일을 적어요." } }, releaseNotes: "첫 판이에요.", demoRecordingUrl: "https://v.example.com/demo" } } });
+        expect(readBundle(withOpenai({}))).toMatchObject({ ok: true, bundle: { publication: { countries: [], translations: {} } } });
+        expect(readBundle(withOpenai({ publication: { countries: [] } }))).toMatchObject({ ok: true, bundle: { publication: { countries: [] } } });
+    });
+
+    it("나라는 대문자 두 글자 코드만 받고 모르는 코드는 고칠 곳으로 돌려준다", () =>
+    {
+        const read = readBundle(withOpenai({ publication: { countries: ["KR", "kor"] } }));
+
+        expect(read.ok).toBe(false);
+        expect(read.ok ? [] : read.issues.map(bundleIssueText)).toEqual(["plugin.json 의 extensions.com.openai.publication.countries: 대문자 두 글자 나라 코드로 적어 주세요: kor"]);
+    });
+
+    it("번역의 부제가 한 줄 30자를, 설명이 4000자를 넘으면 고칠 곳이다", () =>
+    {
+        const read = readBundle(withOpenai({ publication: { translations: { "fr-FR": { subtitle: "가".repeat(31), description: "나".repeat(4001) } } } }));
+
+        expect(read.ok ? [] : read.issues.map((issue) => (issue.kind === "invalid-field" ? issue.field : issue.kind))).toEqual([
+            "extensions.com.openai.publication.translations.fr-FR.subtitle",
+            "extensions.com.openai.publication.translations.fr-FR.description",
+        ]);
+    });
+
+    it("test_credentials · reviewer_instructions 가 있으면 거절한다 — 리뷰 계정은 묶음에 두지 않는다", () =>
+    {
+        const read = readBundle(withOpenai({ review: { test_credentials: { email: "a@b.c" }, reviewer_instructions: "로그인하세요" } }));
+
+        expect(read.ok ? [] : read.issues.map((issue) => (issue.kind === "invalid-field" ? issue.field : issue.kind))).toEqual([
+            "extensions.com.openai.review.test_credentials",
+            "extensions.com.openai.review.reviewer_instructions",
+        ]);
+    });
+
+    it("데모 영상 주소가 https 가 아니면 고칠 곳이다", () =>
+    {
+        expect(readBundle(withOpenai({ review: { demo_recording_url: "http://v.example.com" } })).ok).toBe(false);
     });
 });

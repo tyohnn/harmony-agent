@@ -80,17 +80,23 @@ const mcp = (): Server =>
 
 const LOGO = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><rect width="1" height="1" fill="#16a34a"/></svg>';
 
-/** 묶음 하나. `skills` 를 주면 이름마다 `skills/<이름>/SKILL.md` 를 넣는다 */
-const bundle = (appId: string, url: string, version: string, permissions: ReadonlyArray<string>, skills: Readonly<Record<string, string>> = {}): Uint8Array => zipSync({
+const positive = (count: number) => Array.from({ length: count }, (_, index) => ({ description: `장면 ${index}`, prompt: `말 ${index}`, tools_triggered: ["list_cards"], expected_behavior: `보임 ${index}` }));
+
+const negative = (count: number) => Array.from({ length: count }, (_, index) => ({ description: `안 부를 장면 ${index}`, prompt: `딴 말 ${index}` }));
+
+/** 묶음이 정하는 리뷰 · 게시의 칸(`com.openai.review` · `publication`). 기본은 성공 5 · 실패 3 · 데모 영상 · 릴리스 노트가 모두 있다 */
+const REVIEWED = {
+    review: { test_cases: { positive: positive(5), negative: negative(3) }, demo_recording_url: "https://video.example.com/demo" },
+    publication: { release_notes: "첫 판이에요." },
+};
+
+/** 묶음 하나. `skills` 를 주면 이름마다 `skills/<이름>/SKILL.md` 를 넣고, `openai` 로 리뷰 · 게시의 칸을 바꾼다 */
+const bundle = (appId: string, url: string, version: string, permissions: ReadonlyArray<string>, skills: Readonly<Record<string, string>> = {}, openai: Readonly<Record<string, unknown>> = REVIEWED): Uint8Array => zipSync({
     ...Object.fromEntries(Object.entries(skills).map(([name, description]) => [`skills/${name}/SKILL.md`, strToU8(`---\nname: ${name}\ndescription: ${description}\n---\n\n본문\n`)])),
     "assets/logo.svg": strToU8(LOGO),
-    "plugin.json": strToU8(JSON.stringify({ name: appId, version, extensions: { "com.openai": { interface: { logo: "./assets/logo.svg" } }, "os-playground": { displayName: "할 일 카드", permissions, privacyPolicyUrl: "https://example.com/privacy", supportEmail: "help@example.com" } } })),
+    "plugin.json": strToU8(JSON.stringify({ name: appId, version, extensions: { "com.openai": { interface: { logo: "./assets/logo.svg" }, ...openai }, "os-playground": { displayName: "할 일 카드", permissions, privacyPolicyUrl: "https://example.com/privacy", supportEmail: "help@example.com" } } })),
     "mcp.json": strToU8(JSON.stringify({ mcpServers: { todo: { type: "streamable-http", url } } })),
 });
-
-const cases = (count: number) => Array.from({ length: count }, (_, index) => ({ prompt: `말 ${index}`, expected: `보임 ${index}` }));
-
-const REVIEW = { positive: cases(5), negative: cases(3), releaseNotes: "첫 판이에요." };
 
 interface Developer
 {
@@ -117,9 +123,9 @@ const developer = async (tenantId: string): Promise<Developer> =>
     return { config, appId, url };
 };
 
-const upload = async (dev: Developer, version: string, permissions: ReadonlyArray<string>, skills: Readonly<Record<string, string>> = {}): Promise<string> =>
+const upload = async (dev: Developer, version: string, permissions: ReadonlyArray<string>, skills: Readonly<Record<string, string>> = {}, openai: Readonly<Record<string, unknown>> = REVIEWED): Promise<string> =>
 {
-    const uploaded = await uploadBundle(bundle(dev.appId, dev.url, version, permissions, skills), dev.config);
+    const uploaded = await uploadBundle(bundle(dev.appId, dev.url, version, permissions, skills, openai), dev.config);
 
     if (!uploaded.ok)
     {
@@ -197,18 +203,18 @@ describe("제출", () =>
         await registerConnector({ url, name: "카드", slug: `${appId}-conn` }, config);
 
         const uploaded = await uploadBundle(bundle(appId, url, "1.0.0", []), config);
-        const submitted = await submitVersion(uploaded.ok ? uploaded.version.id : "", { review: REVIEW }, config);
+        const submitted = await submitVersion(uploaded.ok ? uploaded.version.id : "", {}, config);
 
         expect(submitted).toMatchObject({ ok: false, status: 422 });
         expect(submitted.ok ? [] : (submitted.checks ?? []).filter((check) => !check.ok).map((check) => check.name)).toEqual(["domain"]);
     });
 
-    it("테스트 케이스가 성공 5 · 실패 3 이 아니면 제출하지 못한다", async () =>
+    it("묶음의 테스트 케이스가 성공 5 · 실패 3 이 아니면 제출하지 못한다", async () =>
     {
         const dev = await developer(tenant);
-        const versionId = await upload(dev, "1.0.0", []);
+        const versionId = await upload(dev, "1.0.0", [], {}, { ...REVIEWED, review: { ...REVIEWED.review, test_cases: { positive: positive(4), negative: negative(3) } } });
 
-        expect(await submitVersion(versionId, { review: { ...REVIEW, positive: cases(4) } }, dev.config)).toMatchObject({ ok: false, status: 400 });
+        expect(await submitVersion(versionId, {}, dev.config)).toMatchObject({ ok: false, status: 400 });
     });
 });
 
@@ -218,7 +224,7 @@ describe("심사와 게시", () =>
     {
         const dev = await developer(tenant);
         const versionId = await upload(dev, "1.0.0", ["conversation.read"]);
-        const submitted = await submitVersion(versionId, { review: REVIEW, account: "review@example.com / 비밀" }, dev.config);
+        const submitted = await submitVersion(versionId, { account: "review@example.com / 비밀" }, dev.config);
 
         expect(submitted).toMatchObject({ ok: true, submission: { status: "submitted", needsReviewer: true } });
 
@@ -245,13 +251,13 @@ describe("심사와 게시", () =>
     {
         const dev = await developer(tenant);
         const versionId = await upload(dev, "1.0.0", []);
-        const submitted = await submitVersion(versionId, { review: REVIEW }, dev.config);
+        const submitted = await submitVersion(versionId, {}, dev.config);
         const id = submitted.ok ? submitted.submission.id : "";
         const reviewer = person("심사자", tenant, reviewerId);
 
         expect(await rejectSubmission(id, " ", reviewer)).toMatchObject({ ok: false, status: 409 });
         expect(await rejectSubmission(id, "도구가 답하지 않아요.", reviewer)).toMatchObject({ ok: true, submission: { status: "rejected" } });
-        expect(await submitVersion(versionId, { review: REVIEW }, dev.config)).toMatchObject({ ok: false, status: 409 });
+        expect(await submitVersion(versionId, {}, dev.config)).toMatchObject({ ok: false, status: 409 });
     });
 });
 
@@ -259,7 +265,7 @@ describe("심사와 게시", () =>
 const publishFirst = async (dev: Developer, permissions: ReadonlyArray<string>, skills: Readonly<Record<string, string>> = {}): Promise<void> =>
 {
     const versionId = await upload(dev, "1.0.0", permissions, skills);
-    const submitted = await submitVersion(versionId, { review: REVIEW }, dev.config);
+    const submitted = await submitVersion(versionId, {}, dev.config);
     const id = submitted.ok ? submitted.submission.id : "";
 
     await approveSubmission(id, undefined, person("심사자", tenant, reviewerId));
@@ -277,7 +283,7 @@ describe("새 판 따라가기", () =>
         expect(await installListing(dev.appId, undefined, customer)).toEqual({ ok: true, appId: dev.appId });
 
         const next = await upload(dev, "1.1.0", ["conversation.read"]);
-        const submitted = await submitVersion(next, { review: REVIEW }, dev.config);
+        const submitted = await submitVersion(next, {}, dev.config);
 
         expect(submitted).toMatchObject({ ok: true, submission: { status: "approved", needsReviewer: false } });
         expect(await publishSubmission(submitted.ok ? submitted.submission.id : "", dev.config)).toMatchObject({ ok: true, followed: 1, asked: 0 });
@@ -298,7 +304,7 @@ describe("새 판 따라가기", () =>
         await installListing(dev.appId, undefined, customer);
 
         const next = await upload(dev, "2.0.0", ["notify"]);
-        const submitted = await submitVersion(next, { review: REVIEW }, dev.config);
+        const submitted = await submitVersion(next, {}, dev.config);
         const id = submitted.ok ? submitted.submission.id : "";
 
         expect(submitted).toMatchObject({ ok: true, submission: { status: "submitted", needsReviewer: true } });
