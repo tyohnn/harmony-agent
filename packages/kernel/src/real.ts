@@ -10,7 +10,7 @@ import { composePrompt, imageBlocks } from "./attachments";
 import type { KernelConfig } from "./config";
 import type { DefinitionOptions } from "./instances";
 import { createNormalizer } from "./normalize";
-import { ASK_FAILED, HOLD_FAILED, hookAnswer, noteSystemCall, permissionAnswer, settled, toolCallOf } from "./real-answers";
+import { ASK_FAILED, HOLD_FAILED, holdsUntilAnswered, hookAnswer, noteSystemCall, permissionAnswer, settled, toolCallOf } from "./real-answers";
 
 export { MEASURED_AT } from "./real-answers";
 import type { RunContext } from "./run";
@@ -302,8 +302,11 @@ export const runReal = async (context: RunContext, config: KernelConfig, turn: R
                             // ⚠ 묻기로 답한 호출은 붙든 채로 적어 사람이 허락할 때까지 창구가 받지 않는다(`system-tools/remote.ts`)
                             const decision = answer.output.hookSpecificOutput;
                             const asks = decision !== undefined && "permissionDecision" in decision && decision.permissionDecision === "ask";
+                            const allows = decision !== undefined && "permissionDecision" in decision && decision.permissionDecision === "allow";
+                            // ⚠ 훅이 허용하지 않은 쓰기 도구는 「승인 요청」 방식이면 SDK 가 물을 것이라 처음부터 붙든다(`holdsUntilAnswered`)
+                            const holds = !allows && call !== undefined && holdsUntilAnswered(turn, call.toolName);
 
-                            await noteSystemCall(turn, message.name, message.input, asks);
+                            await noteSystemCall(turn, message.name, message.input, asks || holds);
                             link.send({ type: "hook.answer", id: message.id, output: answer.output, measure: answer.measure });
 
                             // ⚠ 마감 뒤에 도구 하나가 끝났으면 그 답을 보낸 뒤에 멈춘다
