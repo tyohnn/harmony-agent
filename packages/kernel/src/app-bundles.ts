@@ -1,6 +1,5 @@
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 
 import { Unzip, UnzipInflate, type UnzipFile } from "fflate";
 
@@ -18,6 +17,7 @@ import {
 } from "@os-playground/apps";
 
 import { installWithConsent } from "./app-consent";
+import { ensurePlugin } from "./plugin-folder";
 import { myPublisher } from "./connectors";
 import type { KernelConfig } from "./config";
 
@@ -28,7 +28,7 @@ import type { KernelConfig } from "./config";
  * ⚠ **저장소를 묻지 않는다.** ZIP 하나가 판 하나이고 바이트의 sha256 이 판이다. 같은 ZIP 을 다시 올리면 같은 판이다.
  * ⚠ **ZIP 바이트는 두지 않는다.** 글 파일(json · md · txt)만 풀어 읽고, 판에는 읽어 둔 묶음과 스킬의 글만 둔다. 그림은 v0 에 담지 않는다.
  * ⚠ ZIP 은 5MB, 풀어 둔 글은 2MB(`BUNDLE_TEXT_LIMIT`), 항목은 500개까지다. 경로에 `..` 이나 뿌리(`/`)가 있으면 거절한다.
- * ⚠ 스킬 폴더는 `.sessions/plugins/<조직>/<앱>/<해시>/` 에 한 번 쓰고 다시 쓰지 않는다. SDK 에는 `skipMcpDiscovery` 로 넘긴다. MCP 연결은 커널이
+ * ⚠ 스킬 폴더는 `.sessions/plugins/<조직>/<앱>/<해시>/` 에 쓰고, 싣기 전마다 판의 글과 견줘 다르면 다시 짓는다. SDK 에는 `skipMcpDiscovery` 로 넘긴다. MCP 연결은 커널이
  *    지금처럼 `mcpServers` 로 싣고, 묶음의 `mcp.json` 은 SDK 가 읽지 않는다.
  */
 export const ZIP_LIMIT = 5 * 1024 * 1024;
@@ -306,27 +306,20 @@ export interface SkillPlugin
     readonly skipMcpDiscovery: true;
 }
 
-/** 판의 스킬을 플러그인 폴더로 쓴다. 이미 있으면 다시 쓰지 않는다(판은 바뀌지 않는다) */
-const writePlugin = (root: string, tenantId: string, version: AppVersion): string =>
+/**
+ * 판의 스킬을 플러그인 폴더로 쓴다. 판은 바뀌지 않지만 폴더는 싣기 전마다 판의 글과 견주고 다르면 다시 짓는다(`plugin-folder.ts`, Vercel 보안 리뷰 #29).
+ * 짓지 못하면 `undefined` 다
+ */
+const writePlugin = (root: string, tenantId: string, version: AppVersion): string | undefined =>
 {
     const dir = join(root, ".sessions", "plugins", tenantId, version.read.appId, version.hash.slice(0, 16));
-    const manifest = join(dir, ".claude-plugin", "plugin.json");
+    const encoder = new TextEncoder();
+    const files = [
+        ...Object.entries(version.skillFiles).map(([path, body]) => ({ path, bytes: encoder.encode(body) })),
+        { path: ".claude-plugin/plugin.json", bytes: encoder.encode(`${JSON.stringify({ name: version.read.appId, version: version.read.version, description: version.read.description ?? version.read.displayName }, null, 2)}\n`) },
+    ];
 
-    if (!existsSync(manifest))
-    {
-        for (const [path, body] of Object.entries(version.skillFiles))
-        {
-            const target = join(dir, path);
-
-            mkdirSync(dirname(target), { recursive: true });
-            writeFileSync(target, body);
-        }
-
-        mkdirSync(dirname(manifest), { recursive: true });
-        writeFileSync(manifest, `${JSON.stringify({ name: version.read.appId, version: version.read.version, description: version.read.description ?? version.read.displayName }, null, 2)}\n`);
-    }
-
-    return dir;
+    return ensurePlugin(dir, files) ? dir : undefined;
 };
 
 /** 차례에 실을 설치한 앱의 스킬. 플러그인 폴더와, 그 폴더가 실은 스킬의 SDK 이름(`<앱 번호>:<스킬 이름>`)이다 */
@@ -352,9 +345,11 @@ export const skillPlugins = async (apps: ReadonlyArray<AppManifest>, config: Ker
         const source = installation?.source;
         const version = source?.kind === "listing" || source?.kind === "version" ? await config.store.getVersion(source.versionId) : undefined;
 
-        if (version !== undefined && version.read.skills.length > 0)
+        const path = version !== undefined && version.read.skills.length > 0 ? writePlugin(config.root, config.tenantId, version) : undefined;
+
+        if (version !== undefined && path !== undefined)
         {
-            plugins.push({ type: "local", path: writePlugin(config.root, config.tenantId, version), skipMcpDiscovery: true });
+            plugins.push({ type: "local", path, skipMcpDiscovery: true });
             names.push(...version.read.skills.map((skill) => `${version.read.appId}:${skill.name}`));
         }
     }

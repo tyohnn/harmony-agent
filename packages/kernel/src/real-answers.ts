@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import type { HookEvent } from "@anthropic-ai/claude-agent-sdk";
 
-import { QUESTION_TOOL } from "@os-playground/session";
+import { modeOf, QUESTION_TOOL } from "@os-playground/session";
 
 import { appHookOutput } from "./app-turn";
 import { mustAsk } from "./instances";
@@ -11,6 +11,7 @@ import type { RealTurn } from "./real";
 import type { RunContext } from "./run";
 import type { FromRunner, HookOutput, PermissionAnswer } from "./runner/wire";
 import { SETTLING, SLICE_PARKED, type SliceWatch } from "./slice";
+import { OS_SERVER } from "./system-tools/registry";
 
 // 실물 차례(`real.ts`)가 실행기의 훅 · 승인 물음에 지어 보내는 답과, 그 사이에 `os` 창구의 장부에 적는 것. 판정은 모두 서버가 한다.
 
@@ -102,7 +103,7 @@ export const permissionAnswer = async (context: RunContext, turn: RealTurn, aske
         return { behavior: "allow", keepRules: false };
     }
 
-    context.emit({ kind: "permission.asked", requestId, toolUseId: asked.toolUseId, toolName: asked.toolName, input: asked.input, canAlwaysAllow: widened === undefined && asked.canAlwaysAllow, ...(widened === undefined ? {} : { widening: widened.widening }) });
+    context.emit({ kind: "permission.asked", requestId, toolUseId: asked.toolUseId, toolName: asked.toolName, input: asked.input, canAlwaysAllow: widened === undefined && asked.canAlwaysAllow && !holdsUntilAnswered(turn, asked.toolName), ...(widened === undefined ? {} : { widening: widened.widening }) });
 
     // ⚠ 조각으로 도는 차례는 사람의 답을 부드러운 마감까지만 기다린다. 그 뒤로는 거절로 풀고 조각을 멈춘다(`slice.ts`)
     const decision = watch === undefined ? await context.ask(requestId) : await watch.wait(context.ask(requestId), { requestId, toolUseId: asked.toolUseId, toolName: asked.toolName, input: asked.input });
@@ -138,7 +139,7 @@ export const permissionAnswer = async (context: RunContext, turn: RealTurn, aske
         case "allow":
             return { behavior: "allow", keepRules: false };
         case "always":
-            return { behavior: "allow", keepRules: true };
+            return { behavior: "allow", keepRules: !holdsUntilAnswered(turn, asked.toolName) };
         case "deny":
             return { behavior: "deny", message: DENIED };
     }
@@ -173,6 +174,21 @@ export const noteSystemCall = async (turn: RealTurn, name: string, input: unknow
 
     await settled(work, `${name} ${call?.toolUseId ?? ""}`);
 };
+
+/** SDK 가 사람에게 묻지 않고 스스로 정하는 권한 방식. 「자동」은 분류기가, 「모든 권한 허용」은 묻지 않고 허용한다 */
+const SDK_DECIDES = new Set(["auto", "bypassPermissions"]);
+
+/**
+ * 훅이 빈 답이어도 사람이 허락할 때까지 창구가 받지 않을 호출인가(Vercel 보안 리뷰 #21 · #22, 2026-11-08). `os` 의 쓰기 도구(묻지 않는 목록에 없는 것)이고
+ * 권한 방식이 SDK 가 사람에게 묻는 쪽이면 붙든 채로 적는다.
+ *
+ * ⚠ 훅이 빈 답을 보낸 뒤 SDK 가 승인 물음(`canUseTool`)을 보내기까지의 틈에, 모델이 셸에서 열쇠와 도구 호출 번호로 창구를 먼저 부르면 사람이 거절해도
+ *    쓰기가 남았다. 그 틈을 막으려고 처음부터 붙들고, 사람이 허락하면 승인의 답 앞에 푼다(`clear`).
+ * ⚠ 그래서 이 호출에는 「항상 허용」을 두지 않는다. 규칙이 생기면 SDK 가 묻지 않고 부르는데 창구는 붙든 채라 거절한다.
+ * ⚠ 「자동」 · 「모든 권한 허용」은 사람의 허락이 없어 붙들면 풀 신호가 없다. 그 방식에서 셸로 분류기를 앞지르는 틈은 자리마다의 격리(C-6)가 닫는다.
+ */
+export const holdsUntilAnswered = (turn: Pick<RealTurn, "options" | "system">, toolName: string): boolean =>
+    toolName.startsWith(`mcp__${OS_SERVER}__`) && !(turn.system?.allowedTools ?? []).includes(toolName) && !SDK_DECIDES.has(modeOf(turn.options?.mode).key);
 
 /** 붙들기를 적지 못한 승인의 답. 사람이 허락해도 창구가 그 호출을 붙들지 못했으므로 거절한다 */
 export const HOLD_FAILED = "이 도구 호출을 안전하게 기다리지 못해서 거절했어요. 다시 시도해 주세요.";

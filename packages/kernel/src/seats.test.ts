@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { localConfig } from "./config";
 import { placesOf } from "./registry";
-import { prepareSeat, seatPlaces, seatsDir } from "./seats";
+import { prepareSeat, seatDriveMirrors, seatPlaces, seatsDir } from "./seats";
 import { hireInLedger } from "./testing/fixtures";
 
 /**
@@ -72,5 +72,26 @@ describe("세션의 작업 폴더", () =>
     it("배포 없는 세션은 머리에 자리가 있어도 세션의 임시 폴더다", async () =>
     {
         expect((await placesOf(config, { id: "s3", header: { ...header, seat: "session/s3" } })).cwd).toMatch(/s3$/u);
+    });
+});
+
+describe("자리의 디스크에 드라이브를 맞추는가(Vercel 보안 리뷰 #28)", () =>
+{
+    it("여러 사람이 쓰는 배포(Vercel · production)에서는 맞추지 않는다. 로컬 어댑터가 자리 사이를 막지 않아서다", () =>
+    {
+        expect(seatDriveMirrors({ VERCEL: "1" })).toBe(false);
+        expect(seatDriveMirrors({ NODE_ENV: "production" })).toBe(false);
+    });
+
+    it("로컬 개발에서는 맞춘다", () =>
+    {
+        expect(seatDriveMirrors({ NODE_ENV: "development" })).toBe(true);
+        expect(seatDriveMirrors({})).toBe(true);
+    });
+
+    it("KERNEL_SEAT_DRIVE 가 on · off 면 그대로 따른다", () =>
+    {
+        expect(seatDriveMirrors({ VERCEL: "1", KERNEL_SEAT_DRIVE: "on" })).toBe(true);
+        expect(seatDriveMirrors({ KERNEL_SEAT_DRIVE: "off" })).toBe(false);
     });
 });

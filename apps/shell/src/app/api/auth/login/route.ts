@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { Option, Schema } from "effect";
 
-import { authKind, kernelEnv, ORG_COOKIE, signIn } from "@os-playground/kernel";
+import { authKind, crossSiteLogin, kernelEnv, ORG_COOKIE, signIn } from "@os-playground/kernel";
 
 import { supabaseConfig, supabaseOn, type CookieToSet } from "@/lib/supabase";
 
@@ -16,6 +16,7 @@ import { withCookies } from "../../_lib/kernel";
  * | 200 | 들어갔다 |
  * | 400 | 이메일이나 비밀번호가 비었다 |
  * | 401 | 이메일이나 비밀번호가 맞지 않는다. 어느 쪽인지 밝히지 않는다 |
+ * | 403 | 다른 사이트에서 왔거나 본문이 JSON 이 아니다(로그인 CSRF) |
  * | 501 | 관문이 닫혔거나 Supabase 의 공개 열쇠(`SUPABASE_PUBLISHABLE_KEY`)가 없다 |
  *
  * ⚠ **Supabase 의 세션은 이 창구가 연다**(scaffold 의 `signInWithPassword` 액션을 옮겼다). 브라우저에 Supabase 클라이언트를 두지 않고,
@@ -60,6 +61,12 @@ const supabaseSignIn = async (request: NextRequest, email: string, password: str
 
 export async function POST(request: NextRequest): Promise<Response>
 {
+    // ⚠ 다른 사이트의 폼이 공격자의 계정을 피해자의 창에 심지 못하게 한다(로그인 CSRF, `crossSiteLogin`)
+    if (crossSiteLogin(request) !== undefined)
+    {
+        return Response.json({ error: "로그인 페이지를 다시 열고 로그인해 주세요." }, { status: 403 });
+    }
+
     const body = Schema.decodeUnknownOption(Body)(await request.json().catch(() => null));
 
     if (Option.isNone(body) || body.value.email.trim() === "" || body.value.password === "")

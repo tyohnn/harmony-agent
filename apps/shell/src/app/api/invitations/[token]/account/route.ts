@@ -1,6 +1,6 @@
 import { Option, Schema } from "effect";
 
-import { acceptRefusal, kernelEnv, signUpForInvitation } from "@os-playground/kernel";
+import { acceptRefusal, crossSiteLogin, kernelEnv, signUpForInvitation } from "@os-playground/kernel";
 
 import { REFUSAL_STATUS } from "../../../_lib/invitations";
 import { withCookies } from "../../../_lib/kernel";
@@ -10,6 +10,7 @@ import { withCookies } from "../../../_lib/kernel";
  *
  * ⚠ 이메일은 몸으로 받지 않는다. 초대받은 이메일 그대로 세운다. 그 이메일의 계정이 있으면 409 로 로그인하게 하고, Supabase 어댑터면 501 이다.
  * ⚠ 세션 쿠키 없이 들어오는 창구다. 토큰이 기다리는 초대를 가리킬 때만 계정을 세운다.
+ * ⚠ 세션 쿠키를 싣으므로 로그인과 같이 다른 사이트에서 온 요청을 거절한다(`crossSiteLogin`). 공격자가 제 초대로 피해자의 창에 세션을 심지 못한다.
  */
 const Body = Schema.Struct({ name: Schema.String, password: Schema.String });
 
@@ -17,6 +18,11 @@ type Params = { params: Promise<{ token: string }> };
 
 export async function POST(request: Request, { params }: Params): Promise<Response>
 {
+    if (crossSiteLogin(request) !== undefined)
+    {
+        return Response.json({ error: "초대 링크를 다시 열고 계정을 만들어 주세요." }, { status: 403 });
+    }
+
     const body = Schema.decodeUnknownOption(Body)(await request.json().catch(() => null));
 
     if (Option.isNone(body))
