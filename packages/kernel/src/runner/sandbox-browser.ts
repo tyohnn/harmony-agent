@@ -1,6 +1,7 @@
 import { sandboxNetworkPolicy, type Networking } from "@os-playground/agents";
 
 import { GATE_PORT, STREAM_PORT, viewersFileWith } from "./browser-gate";
+import { queued } from "./queued";
 import type { BrowserEndpoint, BrowserHost, BrowserOpenRequest, RunnerSeat } from "./host";
 import { BROWSER_DAEMON_ENV, ensureAgent, ensured, ensureRunner, SANDBOX_AGENT, SANDBOX_DEFAULT_HOME, NPM_REGISTRY, openRequest, SANDBOX_PATHS, sandboxName, utf8, withHosts, type SandboxHostOptions, type SandboxMachine } from "./sandbox";
 
@@ -13,7 +14,7 @@ import { BROWSER_DAEMON_ENV, ensureAgent, ensured, ensureRunner, SANDBOX_AGENT, 
  * ⚠ **설치는 자리의 지속 디스크에 한 번이다.** 까는 동안만 npm 저장소와 Chrome 을 받을 호스트를 더 열고, 설치가 실패해도 환경의 정책으로 돌아간다
  *    (`finally`). 실행기 묶음을 다시 싣느라 npm 저장소를 연 경우도 같이 되돌린다. 그 사이에 같은 자리의 차례가 돌면 그 차례도 넓힌 호스트에 닿는다.
  *    환경마다의 기준 스냅숏이 서면 이 설치는 그리로 옮긴다.
- * ⚠ **같은 자리는 한 번에 하나만 연다.** 서버 안에서는 자리마다 줄을 세우고(`queued`), 다른 서버 인스턴스와는 샌드박스 안의 잠금(`BROWSER_INSTALL_LOCK`)으로
+ * ⚠ **같은 자리는 한 번에 하나만 연다.** 서버 프로세스 안에서는 자리마다 줄을 세우고(`seatTurns`), 다른 서버 인스턴스와는 샌드박스 안의 잠금(`BROWSER_INSTALL_LOCK`)으로
  *    설치를 하나로 만든다. 두 dnf 가 같은 캐시를 지우다 하나가 실패한 일이 있었다(2026-11-08 운영).
  * ⚠ **데몬(과 Chromium)은 에이전트 사용자(`SANDBOX_AGENT`)로 돈다**(보안 리뷰 #32). 에이전트의 셸이 부르는 agent-browser 와 같은 데몬 · 소켓 · 프로필이어야 해서다.
  *    agent-browser 의 실행 파일은 기본 사용자가 `.browser` 에 깔아 에이전트가 고치지 못한다. Chromium 은 데몬이 찾는 에이전트 사용자의 HOME 에 받는다.
@@ -93,6 +94,8 @@ const acquireInstallLock = async (machine: SandboxMachine, marker: string): Prom
 {
     const installed = `[ "$(cat ${marker} 2>/dev/null)" = "${AGENT_BROWSER_VERSION}" ]`;
     const result = await machine.run("bash", ["-c", [
+        // ⚠ 새 샌드박스에는 `.browser` 가 아직 없다. 전에는 npm 의 `--prefix` 가 처음 만들었다
+        `mkdir -p ${SANDBOX_PATHS.browser}`,
         `for _ in $(seq ${LOCK_WAIT_SECONDS}); do`,
         `    if ${installed}; then exit ${INSTALLED_BY_OTHER}; fi`,
         `    if mkdir ${BROWSER_INSTALL_LOCK} 2>/dev/null; then`,
@@ -197,42 +200,20 @@ export const OLD_SANDBOX_REASON = "이 대화의 컴퓨터에서는 브라우저
 
 export const OPEN_FAILED_REASON = "브라우저를 켜지 못했어요. 잠시 뒤 다시 연결해 주세요.";
 
-/** 열쇠마다 일을 하나씩 차례로 돌린다. 앞선 일이 실패해도 다음 일은 돈다 */
-const queued = (): (<T>(key: string, task: () => Promise<T>) => Promise<T>) =>
-{
-    const tails = new Map<string, Promise<void>>();
-
-    return async <T>(key: string, task: () => Promise<T>): Promise<T> =>
-    {
-        const current = (tails.get(key) ?? Promise.resolve()).then(task);
-        const tail = current.then(() => undefined, () => undefined);
-
-        tails.set(key, tail);
-
-        try
-        {
-            return await current;
-        }
-        finally
-        {
-            if (tails.get(key) === tail)
-            {
-                tails.delete(key);
-            }
-        }
-    };
-};
+/**
+ * 자리마다 열기를 줄 세운다. 운영은 요청마다 호스트를 새로 만들므로(`runnerHost`) 줄은 서버 프로세스에 하나다.
+ * 열쇠는 샌드박스 이름이라 요청마다의 상태를 담지 않는다.
+ */
+const seatTurns = queued();
 
 export const sandboxBrowserHost = (options: SandboxHostOptions): BrowserHost =>
 {
-    const inTurn = queued();
-
     return {
         open: (seat: RunnerSeat, request: BrowserOpenRequest): Promise<BrowserEndpoint> =>
         {
             const name = sandboxName(options.prefix, seat.key);
 
-            return inTurn(name, () => openSeat(options, seat, request, name));
+            return seatTurns(name, () => openSeat(options, seat, request, name));
         },
     };
 };
@@ -259,8 +240,13 @@ const openSeat = async (options: SandboxHostOptions, seat: RunnerSeat, request: 
         try
         {
             await ensureAgent(machine);
-            widened = await ensureRunner(machine, options.bundle(), policy);
-            widened = (await ensureBrowser(machine, policy)) || widened;
+            // ⚠ 브라우저 설치는 남의 설치를 기다릴 수 있다. 실행기 때문에 넓힌 정책은 기다리기 전에 되돌린다
+            if (await ensureRunner(machine, options.bundle(), policy))
+            {
+                await machine.setNetwork(policy);
+            }
+
+            widened = await ensureBrowser(machine, policy);
         }
         catch (error)
         {

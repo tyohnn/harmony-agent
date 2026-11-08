@@ -58,7 +58,8 @@ describe("자리의 브라우저(13b)", () =>
         // 실행기 묶음 · SDK 를 깔 때(npm) → 브라우저를 깔 때(다운로드 호스트) → 환경의 정책
         const allowed = fake.policies.map((policy) => (policy === "allow-all" ? ["*"] : policy.allow));
 
-        expect(allowed.at(1)).toEqual(expect.arrayContaining(["docs.example.com", "os.example.com", ...BROWSER_INSTALL_HOSTS]));
+        expect(allowed.at(1)).toEqual(["docs.example.com", "os.example.com"]);
+        expect(allowed.at(2)).toEqual(expect.arrayContaining(["docs.example.com", "os.example.com", ...BROWSER_INSTALL_HOSTS]));
         expect(allowed.at(-1)).toEqual(["docs.example.com", "os.example.com"]);
         expect(fake.policies.filter((policy) => policy !== "allow-all" && policy.allow.includes("storage.googleapis.com"))).toHaveLength(1);
     });
@@ -74,6 +75,28 @@ describe("자리의 브라우저(13b)", () =>
         expect(opened).toEqual([{ kind: "ready", url: "wss://gate-abc.vercel.run" }, { kind: "ready", url: "wss://gate-abc.vercel.run" }]);
         expect(fake.runs.filter((run) => run.cmd === "npm" && run.args.includes("-g"))).toHaveLength(1);
         expect(fake.runs.filter((run) => run.args.includes("--with-deps"))).toHaveLength(1);
+    });
+
+    it("요청마다 호스트를 새로 만들어도 같은 자리의 동시 열기는 줄을 서 설치가 한 번만 돈다", async () =>
+    {
+        const fake = fakeSandboxes();
+
+        // 운영은 요청마다 `runnerHost` 로 호스트를 새로 만든다
+        await Promise.all([sandboxBrowserHost(optionsWith(fake)).open(seat, { viewer, now: 1_000 }), sandboxBrowserHost(optionsWith(fake)).open(seat, { viewer, now: 1_000 })]);
+
+        expect(fake.runs.filter((run) => run.args.includes("--with-deps"))).toHaveLength(1);
+    });
+
+    it("새 샌드박스에서도 잠금을 쥘 수 있게 잠금의 부모 폴더를 먼저 만든다", async () =>
+    {
+        const fake = fakeSandboxes();
+
+        await sandboxBrowserHost(optionsWith(fake)).open(seat, { viewer, now: 1_000 });
+
+        const script = fake.runs.find((run) => run.cmd === "bash" && run.args.join(" ").includes(`mkdir ${BROWSER_INSTALL_LOCK}`))?.args.join(" ") ?? "";
+
+        expect(script.indexOf(`mkdir -p ${SANDBOX_PATHS.browser}`)).toBeGreaterThanOrEqual(0);
+        expect(script.indexOf(`mkdir -p ${SANDBOX_PATHS.browser}`)).toBeLessThan(script.indexOf(`mkdir ${BROWSER_INSTALL_LOCK}`));
     });
 
     it("앞선 열기가 실패해도 같은 자리의 다음 열기는 막히지 않는다", async () =>
