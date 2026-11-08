@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import { canSeeSession, composeDmBriefing, dmPendingNotes, noteEnding, systemPrincipal, threadTitle, type Briefing, type SessionRecord } from "@os-playground/agents";
-import { fold, threadDone, type SessionEvent, type SessionStatus } from "@os-playground/session";
+import { fold, THREAD_DONE_TOOL, threadDone, type SessionEvent, type SessionStatus } from "@os-playground/session";
 
 import { rosterOf, seatOf } from "./access";
 import { kernelFor, personOf, type KernelConfig } from "./config";
@@ -179,7 +179,7 @@ const agentName = async (instanceId: string | undefined, config: KernelConfig): 
 /** 결과 한두 줄. 그 차례에 성공한 `thread.done` 의 넣은 값이다 */
 const resultOf = (turn: ReadonlyArray<SessionEvent>): string | undefined =>
 {
-    const calls = new Map(turn.flatMap((event) => (event.kind === "tool.called" && event.name.endsWith("thread_done") ? [[event.toolUseId, event.input] as const] : [])));
+    const calls = new Map(turn.flatMap((event) => (event.kind === "tool.called" && event.name === THREAD_DONE_TOOL && event.parentToolUseId === undefined ? [[event.toolUseId, event.input] as const] : [])));
     const input = turn.flatMap((event) => (event.kind === "tool.returned" && !event.isError ? [calls.get(event.toolUseId)] : [])).find((each) => each !== undefined);
 
     return typeof input === "object" && input !== null && "result" in input && typeof input.result === "string" ? input.result : undefined;
@@ -192,15 +192,14 @@ const resultOf = (turn: ReadonlyArray<SessionEvent>): string | undefined =>
 export const recordDmThreadTurn = async (sessionId: string, turn: ReadonlyArray<SessionEvent>, all: ReadonlyArray<SessionEvent>, config: KernelConfig): Promise<boolean> =>
 {
     const thread = await config.store.getSession(config.tenantId, sessionId);
+    const result = resultOf(turn);
 
-    if (thread?.header.dmThread === undefined || !threadDone(all) || resultOf(turn) === undefined)
+    if (thread?.header.dmThread === undefined || !threadDone(all) || result === undefined)
     {
         return false;
     }
 
-    const result = resultOf(turn);
-
-    return noteToDm(thread, { agent: await agentName(thread.instanceId, config), ...(result === undefined ? {} : { result }), ending: noteEnding(turn) }, true, config);
+    return noteToDm(thread, { agent: await agentName(thread.instanceId, config), result, ending: noteEnding(turn) }, true, config);
 };
 
 /** DM 의 차례가 끝나고 대기열이 비었을 때 부른다(`turns.ts`). 그 차례가 도는 동안 쌓인 알림이 있으면 한 차례로 넘긴다 */
