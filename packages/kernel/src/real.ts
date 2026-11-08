@@ -19,6 +19,7 @@ import { runnerHost, type RunnerHost, type RunnerLink } from "./runner/local";
 import type { TurnSpec } from "./runner/spec";
 import type { PermissionAnswer } from "./runner/wire";
 import { runningTasks } from "./running-tasks";
+import type { SystemLink } from "./system-tools/link";
 import { sliceWatch, type SliceDeadlines, type SliceOutcome } from "./slice";
 import { driveAnswer, type SeatDrive } from "./seat-drive";
 import { transcriptAnswer, type TurnTranscripts } from "./transcripts";
@@ -52,10 +53,11 @@ export interface RealTurn
     readonly briefing?: string;
     /** 배포가 연 세션이면 시스템 도구의 `os` 서버와 묻지 않을 도구(`system-tools/turn.ts`) */
     readonly system?: {
-        readonly servers: Readonly<Record<string, McpHttpServerConfig>>;
         readonly allowedTools: ReadonlyArray<string>;
-        /** 실행기의 환경에 더할 것. `os` 서버의 열쇠는 머리가 아니라 여기에 있다(`system-tools/remote.ts`) */
-        readonly env?: Readonly<Record<string, string>>;
+        /** 실행기의 연결로 잇는 MCP 서버의 이름(`os`). 명세의 `linkedMcp` 로 가고, 열쇠는 없다 */
+        readonly linked?: ReadonlyArray<string>;
+        /** 그 서버를 연결에 잇는다(`system-tools/link.ts`). 실행기가 옮겨 온 MCP 말을 넣고, 답은 `send` 로 연결에 싣는다 */
+        readonly link?: (send: (message: unknown) => void) => SystemLink;
         /** 클로드 코드가 훅으로 알린 호출을 창구에 적고 지운다(`system-tools/remote.ts`). 창구는 적어 둔 호출만 처리한다 */
         readonly expect?: (toolUseId: string, toolName: string, input: unknown, held: boolean) => Promise<void>;
         readonly hold?: (toolUseId: string) => Promise<void>;
@@ -105,13 +107,13 @@ export const sdkOptions = (config: KernelConfig, options: TurnOptions | undefine
 /**
  * 차례에 넘길 MCP 서버와 묻지 않을 도구 · 모델에게서 뺄 도구. 정의의 서버 · 설치한 앱의 서버 · 시스템 도구의 `os` 서버를 모은다.
  *
- * ⚠ **`os` 서버를 맨 뒤에 싣는다.** 정의나 앱이 같은 이름의 서버를 적어도 시스템 도구가 덮이지 않는다. 그 이름은 커널이 쓴다.
+ * ⚠ **`os` 서버는 여기 없다.** 실행기의 연결로 잇고(`linkedMcp`), 정의나 앱이 같은 이름의 서버를 적으면 명세에서 뺀다(`turnSpec`). 그 이름은 커널이 쓴다.
  * ⚠ 작업 목록 도구는 늘 허용에 넣어 켜고, 세션 밖에서 살 수 없는 내장 도구는 늘 뺀다(`builtin-tools.ts`).
  */
 export const toolOptions = (turn: Pick<RealTurn, "definition" | "apps" | "system">): { allowedTools: Array<string>; disallowedTools: Array<string>; mcpServers: Record<string, McpHttpServerConfig> } => ({
     allowedTools: [...(turn.definition?.allowedTools ?? []), ...(turn.apps?.allowedTools ?? []), ...(turn.system?.allowedTools ?? []), ...TASK_TOOLS],
     disallowedTools: [...(turn.definition?.disallowedTools ?? []), ...(turn.apps?.disallowedTools ?? []), ...OFF_BUILTINS],
-    mcpServers: { ...(turn.definition?.mcpServers ?? {}), ...(turn.apps?.servers ?? {}), ...(turn.system?.servers ?? {}) },
+    mcpServers: { ...(turn.definition?.mcpServers ?? {}), ...(turn.apps?.servers ?? {}) },
 });
 
 /**
@@ -151,8 +153,9 @@ export const turnSpec = (context: RunContext, config: KernelConfig, turn: RealTu
     const chosen = sdkOptions(config, turn.options);
     const definition = turn.definition;
     const { allowedTools, disallowedTools, mcpServers: direct } = toolOptions(turn);
-    // ⚠ 대리 창구 뒤로 옮긴 서버는 주소와 머리를 창구의 것으로 바꾼다. `os` 서버는 건드리지 않는다
-    const mcpServers = behindProxy(direct, turn.proxy, turn.system?.servers);
+    // ⚠ 대리 창구 뒤로 옮긴 서버는 주소와 머리를 창구의 것으로 바꾼다. 연결로 잇는 서버와 이름이 같은 서버는 싣지 않는다
+    const linked = turn.system?.linked ?? [];
+    const mcpServers = Object.fromEntries(Object.entries(behindProxy(direct, turn.proxy)).filter(([name]) => !linked.includes(name)));
 
     return {
         cwd: context.cwd,
@@ -174,6 +177,7 @@ export const turnSpec = (context: RunContext, config: KernelConfig, turn: RealTu
             ...(server.headers === undefined ? {} : { headers: server.headers }),
             ...(server.alwaysLoad === undefined ? {} : { alwaysLoad: server.alwaysLoad }),
         }])),
+        ...(linked.length === 0 ? {} : { linkedMcp: [...linked] }),
         plugins: turn.plugins ?? [],
         ...skillOptions(turn),
         ...(turn.budgetUsd === undefined ? {} : { maxBudgetUsd: turn.budgetUsd }),
@@ -202,8 +206,15 @@ export const runReal = async (context: RunContext, config: KernelConfig, turn: R
     const normalize = createNormalizer();
     const tasks = runningTasks();
     const stops = new Map<string, () => void>();
-    // ⚠ 실행기에는 고른 환경과 그 차례의 열쇠만 넘긴다. 실행기 안의 모델이 셸로 환경을 읽을 수 있다(`runner/host.ts` 의 `runnerEnv`)
-    const link: RunnerLink = host.open({ key: turn.seat ?? "session" }, { ...runnerEnv(config.sdkEnv), ...modelEnvOf(config.sdkEnv, turn.proxy), ...(turn.system?.env ?? {}) });
+    // ⚠ 실행기에는 고른 환경과 모델의 길만 넘긴다. 실행기 안의 모델이 셸로 환경을 읽을 수 있다(`runner/host.ts` 의 `runnerEnv`).
+    //    `os` 서버는 열쇠 없이 이 연결로 잇는다(`system-tools/link.ts`)
+    const link: RunnerLink = host.open({ key: turn.seat ?? "session" }, { ...runnerEnv(config.sdkEnv), ...modelEnvOf(config.sdkEnv, turn.proxy) });
+    const systemLinks = new Map((turn.system?.linked ?? []).flatMap((server) =>
+    {
+        const opened = turn.system?.link?.((message) => link.send({ type: "mcp", server, message }));
+
+        return opened === undefined ? [] : [[server, opened] as const];
+    }));
     // ⚠ 조각을 멈추려고 실행기에 멈춤을 보냈는지. 멈춘 SDK 는 결과 대신 오류로 끝나므로(2026-11-07 실물) 그 오류는 실패가 아니다
     let interrupted = false;
     const watch = turn.slice === undefined ? undefined : sliceWatch(turn.slice, () =>
@@ -360,6 +371,10 @@ export const runReal = async (context: RunContext, config: KernelConfig, turn: R
                 case "transcript.load":
                     void transcriptAnswer(turn.transcripts, message).then((answer) => link.send(answer));
                     break;
+                // ⚠ 연결로 잇는 서버의 말만 받는다. 모르는 이름은 버린다
+                case "mcp":
+                    systemLinks.get(message.server)?.deliver(message.message);
+                    break;
                 case "end":
                     ended = message.error === undefined ? {} : { error: message.error };
                     break;
@@ -375,6 +390,7 @@ export const runReal = async (context: RunContext, config: KernelConfig, turn: R
     {
         watch?.dispose();
         link.close();
+        await Promise.all([...systemLinks.values()].map((opened) => opened.close().catch(() => undefined)));
     }
 
     const outcome = watch?.outcome();

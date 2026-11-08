@@ -12,20 +12,21 @@ import { openSystemTurn, type OpenedSystemTurn } from "./remote";
  * ⚠ **배포가 연 세션(인스턴스 세션)에만 붙인다.** 배포 없이 연 세션은 드라이브의 어느 공간도 읽지 못하므로 도구를 보여 주지 않는다.
  * ⚠ **묻지 않는 도구는 읽기만 하는 것뿐이다.** 쓰는 도구(`drive.write`)는 세션의 권한 방식을 따른다. 「자동」이면 클로드 코드의
  *    분류기가, 「승인 요청」이면 사람이 정한다.
- * ⚠ **서버는 커널의 HTTP MCP 창구다(실행 구조 C-2, `remote.ts` · `mcp.ts`).** 차례마다 그 차례를 장부에 적고 짧게 사는 열쇠를 머리에 싣는다.
- *    차례 · 호출 · 허락은 장부의 표에 적어 창구가 어느 인스턴스에서 받아도 같게 판정한다. 처리기는 그 세션의 자격을 들고, 팀장 · 프로젝트의
- *    코디네이터가 바뀌면 다음 차례부터 코디네이터의 도구가 바뀐다. 차례가 끝나면 부르는 쪽이 `release` 로 지워 그 열쇠가 더는 듣지 않게 한다.
+ * ⚠ **서버는 커널에서 돌고 실행기의 연결로 잇는다(실행 구조 C-2, `remote.ts` · `link.ts`).** 명세에는 서버의 이름만 싣고 열쇠는 없다.
+ *    차례 · 호출 · 허락은 장부의 표에 적는다. 처리기는 그 세션의 자격을 들고, 팀장 · 프로젝트의 코디네이터가 바뀌면 다음 차례부터 코디네이터의
+ *    도구가 바뀐다. 차례가 끝나면 부르는 쪽이 `release` 로 장부에서 지운다.
  * ⚠ 스레드를 끝내는 도구(`thread.done`, 10c-5)는 채널 스레드의 세션에만 준다. 코디네이터의 채널 세션 · 사람이 연 세션에는 서지 않는다.
  * ⚠ 재생 차례에는 서버를 세우지 않는다. `replays` 를 켠 도구만 녹취의 호출로 처리기를 다시 부른다(`replayedTools`).
  */
 export interface SystemTurn
 {
-    readonly servers: Readonly<Record<string, OpenedSystemTurn["server"]>>;
+    /** 연결로 잇는 MCP 서버의 이름(`os`). 명세의 `linkedMcp` 로 간다 */
+    readonly linked: ReadonlyArray<string>;
+    /** 이 차례의 `os` 서버를 실행기의 연결에 잇는다(`link.ts`) */
+    readonly link: OpenedSystemTurn["link"];
     readonly allowedTools: ReadonlyArray<string>;
     /** 모델이 보는 도구의 이름 */
     readonly tools: ReadonlyArray<string>;
-    /** 실행기의 환경에 더할 것(그 차례의 열쇠) */
-    readonly env: OpenedSystemTurn["env"];
     /** 훅으로 알린 호출을 적고 지운다. 창구는 적어 둔 호출만 처리한다(`remote.ts`) */
     readonly expect: OpenedSystemTurn["expect"];
     readonly hold: OpenedSystemTurn["hold"];
@@ -71,10 +72,10 @@ export const systemTurn = async (sessionId: string, instanceId: string | undefin
     }
 
     return {
-        servers: { [OS_SERVER]: opened.server },
+        linked: [OS_SERVER],
+        link: opened.link,
         allowedTools: autoAllowed(granted),
         tools: granted.map((tool) => sdkToolName(tool.name)),
-        env: opened.env,
         expect: opened.expect,
         hold: opened.hold,
         clear: opened.clear,

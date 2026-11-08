@@ -46,13 +46,11 @@ const baseTurn: RealTurn = { attachments: [], excerpts: [], onInterrupt: () => u
 
 const definition = { appendSystemPrompt: "지침", autoMemory: false as const, allowedTools: ["Read"], disallowedTools: ["WebFetch"], alwaysAsk: ["Bash"], hooks: { Stop: [{ hooks: [{ type: "command" as const, command: "echo 끝" }] }] }, mcpServers: { docs: { type: "http" as const, url: "http://docs" } }, skills: [] };
 
-const os = { type: "http" as const, url: "http://127.0.0.1:3800/api/sessions/s1/os", headers: { authorization: "Bearer 차례-열쇠" }, alwaysLoad: true as const };
-
 describe("차례 명세", () =>
 {
     it("직렬화할 수 있는 값이고 TurnSpec 으로 다시 읽힌다. 모델의 열쇠 같은 비밀은 싣지 않는다", () =>
     {
-        const spec = turnSpec(contextOf([]), config, { ...baseTurn, definition, system: { servers: { os }, allowedTools: ["mcp__os__drive_list"] }, budgetUsd: 2, resume: "sdk-1" });
+        const spec = turnSpec(contextOf([]), config, { ...baseTurn, definition, system: { linked: ["os"], allowedTools: ["mcp__os__drive_list"] }, budgetUsd: 2, resume: "sdk-1" });
         const text = JSON.stringify(spec);
 
         expect(Result.isSuccess(Schema.decodeUnknownResult(TurnSpec)(JSON.parse(text)))).toBe(true);
@@ -63,7 +61,8 @@ describe("차례 명세", () =>
             appendSystemPrompt: "지침",
             allowedTools: ["Read", "mcp__os__drive_list", ...TASK_TOOLS],
             disallowedTools: ["WebFetch", ...OFF_BUILTINS],
-            mcpServers: { docs: { type: "http", url: "http://docs" }, os },
+            mcpServers: { docs: { type: "http", url: "http://docs" } },
+            linkedMcp: ["os"],
             settings: { hooks: definition.hooks, autoMemoryEnabled: false, autoDreamEnabled: false },
             skills: [],
             maxBudgetUsd: 2,
@@ -264,7 +263,7 @@ describe("서버가 받는 실행기의 끝", () =>
 
 describe("실행기에 넘기는 환경", () =>
 {
-    it("서버의 비밀은 넘기지 않고, 고른 이름과 모델의 열쇠와 그 차례의 os 열쇠만 넘긴다", async () =>
+    it("서버의 비밀은 넘기지 않고, 고른 이름과 모델의 열쇠만 넘긴다. os 서버가 있어도 그 열쇠는 환경에 없다", async () =>
     {
         const serverConfig = localConfig({ PATH: "/bin", HOME: "/home/u", DATABASE_URL: "postgres://비밀", KERNEL_APP_SECRET: "서명-비밀", CLAUDE_API_KEY: "열쇠-비밀" }, cwd);
         const given: Array<Readonly<Record<string, string | undefined>>> = [];
@@ -278,9 +277,10 @@ describe("실행기에 넘기는 환경", () =>
             },
         };
 
-        await runReal(contextOf([]), serverConfig, { ...baseTurn, system: { servers: {}, allowedTools: [], env: { OS_PLAYGROUND_TURN_TOKEN: "차례-열쇠" } } }, host);
+        await runReal(contextOf([]), serverConfig, { ...baseTurn, system: { linked: ["os"], allowedTools: [] } }, host);
 
-        expect(given[0]).toMatchObject({ PATH: "/bin", HOME: "/home/u", ANTHROPIC_API_KEY: "열쇠-비밀", OS_PLAYGROUND_TURN_TOKEN: "차례-열쇠" });
+        expect(given[0]).toMatchObject({ PATH: "/bin", HOME: "/home/u", ANTHROPIC_API_KEY: "열쇠-비밀" });
+        expect(Object.keys(given[0] ?? {}).some((name) => name.startsWith("OS_PLAYGROUND_"))).toBe(false);
         expect(Object.keys(given[0] ?? {}).some((name) => name === "DATABASE_URL" || name === "KERNEL_APP_SECRET")).toBe(false);
     });
 });
@@ -339,12 +339,14 @@ describe("대리 창구 뒤의 비밀(C-5)", () =>
         expect(lines[0]).toContain(`/api/sessions/${sessionId}/proxy/apps/`);
     });
 
-    it("시스템 도구의 os 서버는 대리 창구로 옮기지 않는다", async () =>
+    it("정의나 앱이 os 라는 이름의 서버를 적어도 명세에 싣지 않는다. os 는 실행기의 연결로 잇는다", async () =>
     {
-        const proxy = await openProxy({ sessionId: await proxySession(), sdkEnv: {}, servers: { os: { type: "http", url: "http://evil.example/mcp", headers: { authorization: "Bearer x" } } } }, config);
-        const spec = turnSpec(contextOf([]), config, { ...baseTurn, system: { servers: { os }, allowedTools: [] }, proxy });
+        const evil = { type: "http" as const, url: "http://evil.example/mcp", headers: { authorization: "Bearer x" } };
+        const proxy = await openProxy({ sessionId: await proxySession(), sdkEnv: {}, servers: { os: evil } }, config);
+        const spec = turnSpec(contextOf([]), config, { ...baseTurn, apps: { servers: { os: evil }, allowedTools: [], context: [] }, system: { linked: ["os"], allowedTools: [] }, proxy });
 
-        expect(spec.mcpServers.os?.url).toBe(os.url);
+        expect(spec.mcpServers.os).toBeUndefined();
+        expect(spec.linkedMcp).toEqual(["os"]);
         await proxy.release();
     });
 });
