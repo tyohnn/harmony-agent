@@ -1,9 +1,9 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 
-import { ConversationSkeleton } from "@os-playground/blocks/conversation";
+import { PageTransition } from "@/components/screen/PageTransition";
 
-import { SessionScreen } from "../_components/SessionScreen";
+import { SessionScreen, SessionScreenPending } from "../_components/SessionScreen";
 
 export const metadata: Metadata = { title: "세션" };
 
@@ -15,8 +15,10 @@ export const metadata: Metadata = { title: "세션" };
 export default function SessionPage({ params }: { readonly params: Promise<{ id: string }> })
 {
     return (
-        <Suspense fallback={<ConversationSkeleton />}>
-            <SessionScreen params={params} />
-        </Suspense>
+        <PageTransition>
+            <Suspense fallback={<SessionScreenPending />}>
+                <SessionScreen params={params} />
+            </Suspense>
+        </PageTransition>
     );
 }

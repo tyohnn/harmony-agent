@@ -1,13 +1,13 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 
-import { ScreenPending } from "@/components/screen/ScreenFrame";
+import { PageTransition } from "@/components/screen/PageTransition";
 
-import { EnvironmentDetail } from "../_components/EnvironmentDetail";
+import { EnvironmentDetail, EnvironmentDetailPending } from "../_components/EnvironmentDetail";
 
 export const metadata: Metadata = { title: "환경" };
 
 export default function Page({ params }: { readonly params: Promise<{ id: string }> })
 {
-    return <Suspense fallback={<ScreenPending />}><EnvironmentDetail params={params} /></Suspense>;
+    return <PageTransition><Suspense fallback={<EnvironmentDetailPending />}><EnvironmentDetail params={params} /></Suspense></PageTransition>;
 }
