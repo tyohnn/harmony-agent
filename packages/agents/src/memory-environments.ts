@@ -28,6 +28,7 @@ const recordOf = (tenantId: string, environment: NewEnvironment, isDefault: bool
     hosting: environment.hosting ?? "cloud",
     metadata: structuredClone(environment.metadata ?? {}),
     secrets: secretsView(environment.sealedSecrets),
+    ...(environment.createdBy === undefined ? {} : { createdBy: environment.createdBy }),
     isDefault,
     createdAt: environment.now,
     updatedAt: environment.now,
