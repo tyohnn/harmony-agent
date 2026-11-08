@@ -1,14 +1,13 @@
+import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { afterAll, describe, expect, it } from "vitest";
 
-import type { SandboxNetworkPolicy } from "@os-playground/agents";
-
-import { messageQueue } from "./host";
-import { SANDBOX_PATHS, sandboxEnv, sandboxHost, sandboxName, sandboxSpec, type RunnerBundle, type SandboxApi, type SandboxFile, type SandboxMachine, type SandboxOpenRequest } from "./sandbox";
-import type { TurnSpec } from "./spec";
+import { bundle, fakeSandboxes, optionsWith, sample, settle, spec } from "../testing/fake-sandbox";
+import { STREAM_PORT } from "./browser-gate";
+import { SANDBOX_AGENT, SANDBOX_PATHS, sandboxEnv, sandboxHost, sandboxName, sandboxSpec, type RunnerBundle, type SandboxApi } from "./sandbox";
 import { decodeToRunner, encodeLine, type FromRunner, type ToRunner } from "./wire";
 
 /**
@@ -19,128 +18,7 @@ const temp = mkdtempSync(join(tmpdir(), "os-playground-sandbox-"));
 
 afterAll(() => rmSync(temp, { recursive: true, force: true }));
 
-const bundle = (hash = "묶음-1"): RunnerBundle => ({ code: new TextEncoder().encode("// runner"), hash, sdk: "0.3.318" });
-
-const spec = (overrides: Partial<TurnSpec> = {}): TurnSpec => ({
-    cwd: "/srv/seats/d1/project-p1/work",
-    prompt: { text: "안녕", images: [] },
-    model: "claude-sonnet-4-5",
-    effort: "low",
-    permissionMode: "default",
-    settings: {},
-    appendSystemPrompt: "",
-    allowedTools: [],
-    disallowedTools: [],
-    mcpServers: {},
-    plugins: [],
-    ...overrides,
-});
-
-/** 가짜 샌드박스. 이름마다 디스크 하나이고, 띄운 실행기는 받은 줄을 적어 두며 시험이 줄을 내보낸다 */
-const fakeSandboxes = (): {
-    readonly api: SandboxApi;
-    readonly opened: Array<SandboxOpenRequest>;
-    readonly disks: Map<string, Map<string, string>>;
-    readonly runs: Array<{ readonly name: string; readonly cmd: string; readonly args: ReadonlyArray<string> }>;
-    readonly policies: Array<SandboxNetworkPolicy>;
-    readonly spawned: Array<{ readonly name: string; readonly env: Readonly<Record<string, string>>; readonly cwd: string; readonly input: Array<string>; readonly emit: (line: string) => void; readonly exit: () => void; closed: boolean; killed: boolean }>;
-} =>
-{
-    const opened: Array<SandboxOpenRequest> = [];
-    const disks = new Map<string, Map<string, string>>();
-    const runs: Array<{ readonly name: string; readonly cmd: string; readonly args: ReadonlyArray<string> }> = [];
-    const policies: Array<SandboxNetworkPolicy> = [];
-    const spawned: ReturnType<typeof fakeSandboxes>["spawned"] = [];
-    const decoder = new TextDecoder();
-
-    const api: SandboxApi = {
-        open: async (request) =>
-        {
-            opened.push(request);
-
-            const disk = disks.get(request.name) ?? new Map<string, string>();
-
-            disks.set(request.name, disk);
-
-            const machine: SandboxMachine = {
-                name: request.name,
-                readFile: async (path) => disk.get(path),
-                writeFiles: async (files: ReadonlyArray<SandboxFile>) =>
-                {
-                    for (const file of files)
-                    {
-                        disk.set(file.path, decoder.decode(file.content));
-                    }
-                },
-                run: async (cmd, args, options) =>
-                {
-                    runs.push({ name: request.name, cmd, args });
-
-                    // ⚠ 작업 폴더를 펼치는 git 은 HEAD 를 남긴다
-                    if (cmd === "bash" && options.cwd === SANDBOX_PATHS.work)
-                    {
-                        disk.set(`${SANDBOX_PATHS.work}/.git/HEAD`, "ref: refs/heads/main");
-                    }
-
-                    return { exitCode: 0, stderr: "" };
-                },
-                spawn: async (_cmd, _args, options) =>
-                {
-                    const output = messageQueue<{ readonly stream: "stdout" | "stderr"; readonly data: string }>();
-                    const entry = {
-                        name: request.name,
-                        env: options.env,
-                        cwd: options.cwd,
-                        input: [] as Array<string>,
-                        emit: (line: string) => output.push({ stream: "stdout", data: line }),
-                        exit: () => output.end(),
-                        closed: false,
-                        killed: false,
-                    };
-
-                    spawned.push(entry);
-
-                    return {
-                        output: output.items,
-                        write: async (data) =>
-                        {
-                            entry.input.push(data);
-                        },
-                        closeInput: async () =>
-                        {
-                            entry.closed = true;
-                        },
-                        kill: async () =>
-                        {
-                            entry.killed = true;
-                        },
-                    };
-                },
-                setNetwork: async (policy) =>
-                {
-                    policies.push(policy);
-                },
-            };
-
-            return machine;
-        },
-    };
-
-    return { api, opened, disks, runs, policies, spawned };
-};
-
-const sample = (): ReadonlyArray<SandboxFile> => [{ path: "README.md", content: new TextEncoder().encode("# 본보기") }];
-
-const hostWith = (fake: ReturnType<typeof fakeSandboxes>, current: () => RunnerBundle = () => bundle()) =>
-    sandboxHost({ api: fake.api, bundle: current, sample, prefix: "os-test", required: ["os.example.com"] });
-
-const settle = async (): Promise<void> =>
-{
-    for (let round = 0; round < 20; round += 1)
-    {
-        await new Promise<void>((resolve) => setImmediate(resolve));
-    }
-};
+const hostWith = (fake: ReturnType<typeof fakeSandboxes>, current: () => RunnerBundle = () => bundle()) => sandboxHost(optionsWith(fake, current));
 
 const sentTo = (input: ReadonlyArray<string>): ReadonlyArray<ToRunner | undefined> => input.map((line) => decodeToRunner(line.trimEnd()));
 
@@ -183,6 +61,83 @@ describe("샌드박스 실행기 어댑터", () =>
         expect(sandboxName("os-preview", "d1/project:p1")).not.toBe(sandboxName("os-production", "d1/project:p1"));
     });
 
+    it("샌드박스 이름에 디스크 배치의 판을 섞어, 에이전트가 root 를 쥐던 옛 자리의 디스크를 다시 켜지 않는다", () =>
+    {
+        const before = `os-production-${createHash("sha256").update("d1/project:p1").digest("hex").slice(0, 32)}`;
+
+        expect(sandboxName("os-production", "d1/project:p1")).not.toBe(before);
+    });
+
+    it("실행기는 sudo 가 없는 에이전트 사용자로 띄우고, 실행기 묶음과 SDK 는 기본 사용자로 그 사용자의 자리 밖에 깐다", async () =>
+    {
+        const fake = fakeSandboxes();
+
+        hostWith(fake).open({ key: "d1/project:p1" }, {}).send({ type: "start", spec: spec() });
+        await settle();
+
+        const npm = fake.runs.find((run) => run.cmd === "npm");
+
+        expect(fake.spawned[0]?.user).toBe(SANDBOX_AGENT.name);
+        expect(npm).toMatchObject({ cwd: SANDBOX_PATHS.runner });
+        expect(npm?.user).toBeUndefined();
+        expect(npm?.sudo).toBe(false);
+        expect(SANDBOX_PATHS.runner.startsWith(`${SANDBOX_PATHS.seat}/`)).toBe(false);
+        expect(SANDBOX_PATHS.plugins.startsWith(`${SANDBOX_PATHS.seat}/`)).toBe(false);
+        expect([SANDBOX_PATHS.work, SANDBOX_PATHS.drive, SANDBOX_PATHS.manifest, SANDBOX_PATHS.claude].every((path) => path.startsWith(`${SANDBOX_PATHS.seat}/`))).toBe(true);
+    });
+
+    it("차례마다 SDK 보다 먼저 root 로 에이전트 사용자와 그 사용자만 쓰는 자리를 맞추고, 실행기 · SDK · node 가 그 사용자의 것이면 멈춘다", async () =>
+    {
+        const fake = fakeSandboxes();
+        const host = hostWith(fake);
+
+        host.open({ key: "d1/project:p1" }, {}).send({ type: "start", spec: spec() });
+        await settle();
+        host.open({ key: "d1/project:p1" }, {}).send({ type: "start", spec: spec() });
+        await settle();
+
+        const setups = fake.runs.filter((run) => run.sudo === true && run.cmd === "bash");
+        const script = setups[0]?.args.join(" ") ?? "";
+
+        expect(setups).toHaveLength(2);
+        expect(fake.runs.findIndex((run) => run.sudo === true && run.cmd === "bash")).toBeLessThan(fake.runs.findIndex((run) => run.cmd === "npm"));
+        expect(script).toContain(`useradd --uid ${SANDBOX_AGENT.uid}`);
+        expect(script).toContain(`install -d -o ${SANDBOX_AGENT.name}`);
+        expect(script).toContain(SANDBOX_PATHS.seat);
+        expect(script).toContain(`-uid ${SANDBOX_AGENT.uid}`);
+        expect(script).not.toContain("sudoers");
+    });
+
+    it("본보기는 기본 사용자가 에이전트의 자리 밖에 쓰고, 작업 폴더로 옮기고 git 을 여는 일은 에이전트 사용자가 한다. root 와 기본 사용자는 그 사용자의 자리에 쓰지 않는다", async () =>
+    {
+        const fake = fakeSandboxes();
+        const written: Array<string> = [];
+        const api: SandboxApi = {
+            open: async (request) =>
+            {
+                const machine = await fake.api.open(request);
+
+                return { ...machine, writeFiles: async (files) =>
+                {
+                    written.push(...files.map((file) => file.path));
+                    await machine.writeFiles(files);
+                } };
+            },
+        };
+
+        sandboxHost({ api, bundle: () => bundle(), sample, prefix: "os-test", required: [] }).open({ key: "d1/project:p1" }, {}).send({ type: "start", spec: spec() });
+        await settle();
+
+        const git = fake.runs.find((run) => run.cmd === "bash" && run.args.join(" ").includes("git init"));
+
+        expect(git?.user).toBe(SANDBOX_AGENT.name);
+        expect(git?.args.join(" ")).toContain(`cp -R ${SANDBOX_PATHS.sample}/. ${SANDBOX_PATHS.work}/`);
+        expect(written).toContain(`${SANDBOX_PATHS.sample}/README.md`);
+        expect(written.filter((path) => path.startsWith(`${SANDBOX_PATHS.seat}/`))).toEqual([]);
+        expect(fake.runs.filter((run) => run.user === undefined && run.sudo !== true && run.args.some((arg) => arg.includes(SANDBOX_PATHS.seat)))).toEqual([]);
+        expect(fake.runs.some((run) => run.cmd === "chown")).toBe(false);
+    });
+
     it("처음 켠 자리에만 실행기와 SDK 를 깔고 작업 폴더를 펼친다", async () =>
     {
         const fake = fakeSandboxes();
@@ -196,10 +151,28 @@ describe("샌드박스 실행기 어댑터", () =>
         const disk = fake.disks.get(sandboxName("os-test", "d1/project:p1"));
 
         expect(fake.runs.filter((run) => run.cmd === "npm")).toHaveLength(1);
-        expect(fake.runs.filter((run) => run.cmd === "bash")).toHaveLength(1);
+        expect(fake.runs.filter((run) => run.cmd === "bash" && run.args.join(" ").includes("git init"))).toHaveLength(1);
         expect(disk?.get(`${SANDBOX_PATHS.runner}/version`)).toBe("묶음-1");
-        expect(disk?.get(`${SANDBOX_PATHS.work}/README.md`)).toBe("# 본보기");
+        expect(disk?.get(`${SANDBOX_PATHS.sample}/README.md`)).toBe("# 본보기");
         expect(JSON.parse(disk?.get(`${SANDBOX_PATHS.runner}/package.json`) ?? "{}")).toMatchObject({ dependencies: { "@anthropic-ai/claude-agent-sdk": "0.3.318" } });
+    });
+
+    it("본보기가 비면(운영) 빈 작업 폴더를 세워 제 git 저장소로 만든다", async () =>
+    {
+        const fake = fakeSandboxes();
+        const host = sandboxHost({ api: fake.api, bundle: () => bundle(), sample: () => [], prefix: "os-test", required: [] });
+
+        host.open({ key: "d1/project:p1" }, {}).send({ type: "start", spec: spec() });
+        await settle();
+
+        const disk = fake.disks.get(sandboxName("os-test", "d1/project:p1"));
+
+        const git = fake.runs.filter((run) => run.cmd === "bash" && run.args.join(" ").includes("git init"));
+
+        expect(git).toHaveLength(1);
+        expect(git[0]?.user).toBe(SANDBOX_AGENT.name);
+        expect(git[0]?.args.join(" ")).toContain(`mkdir -p ${SANDBOX_PATHS.work}`);
+        expect([...(disk?.keys() ?? [])].filter((path) => path.startsWith(`${SANDBOX_PATHS.work}/`) && !path.startsWith(`${SANDBOX_PATHS.work}/.git/`))).toEqual([]);
     });
 
     it("실행기 묶음이 바뀌면 다시 싣고 SDK 를 다시 깐다", async () =>
@@ -336,8 +309,23 @@ describe("샌드박스 실행기 어댑터", () =>
             CLAUDE_CONFIG_DIR: SANDBOX_PATHS.claude,
             NODE_ENV: "production",
             LANG: "C.UTF-8",
+            AGENT_BROWSER_PROFILE: SANDBOX_PATHS.browserProfile,
+            AGENT_BROWSER_STREAM_PORT: String(STREAM_PORT),
         });
         expect(sandboxEnv({ VERCEL_OIDC_TOKEN: "비밀" })).not.toHaveProperty("VERCEL_OIDC_TOKEN");
+    });
+
+    it("자리의 환경 변수는 실행기의 환경에 더하되 차례의 열쇠가 이기고, 네트워크 시크릿은 환경에 싣지 않고 정책의 헤더 주입으로만 보낸다", async () =>
+    {
+        const fake = fakeSandboxes();
+        const secrets = { env: { MY_API_KEY: "sk-비밀", HOME: "/덮기" }, headers: [{ host: "api.github.com", header: "Authorization", value: "Bearer ghp_비밀" }] };
+
+        hostWith(fake).open({ key: "d1/project:p1", computer: { vcpus: 2, networking: { type: "limited" } }, secrets }, { OS_PLAYGROUND_PROXY_TOKEN: "대리-열쇠" }).send({ type: "start", spec: spec() });
+        await settle();
+
+        expect(fake.spawned[0]?.env).toMatchObject({ MY_API_KEY: "sk-비밀", HOME: SANDBOX_PATHS.home, OS_PLAYGROUND_PROXY_TOKEN: "대리-열쇠" });
+        expect(JSON.stringify(fake.spawned[0]?.env)).not.toContain("ghp_");
+        expect(fake.policies.at(-1)).toEqual({ allow: ["os.example.com", "api.github.com"], inject: [{ host: "api.github.com", headers: { Authorization: "Bearer ghp_비밀" } }] });
     });
 
     it("켜는 동안 보낸 말은 켠 뒤에 보낸 차례대로 실행기의 입력에 쓴다", async () =>

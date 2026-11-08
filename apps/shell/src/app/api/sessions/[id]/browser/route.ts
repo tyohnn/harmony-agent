@@ -1,0 +1,44 @@
+import { Option, Schema } from "effect";
+
+import { browserAvailable, openSessionBrowser } from "@os-playground/kernel";
+
+import { asPerson } from "../../../_lib/kernel";
+
+/**
+ * 세션의 자리에 뜬 브라우저를 연다(13b). 스트림 주소와 보기 열쇠(15분)를 돌려주고, `open` 을 주면 그 주소로 간다.
+ *
+ * ⚠ 볼 수 없는 세션은 없는 것(404)이다. 판정은 커널의 `openSessionBrowser` 가 세션과 같은 규칙으로 한다.
+ * ⚠ 브라우저가 없는 컴퓨터는 200 의 `unavailable` 이다. 실패가 아니라 그 창에서 할 수 없는 일이라, 곁칸이 까닭을 그대로 보인다.
+ * ⚠ 열쇠는 이 답에만 싣는다. 창은 첫 말로 문지기에게 보내고 주소에 싣지 않는다.
+ */
+const Body = Schema.Struct({ open: Schema.optionalKey(Schema.String) });
+
+/** 이 컴퓨터에 브라우저가 있는지. 없으면 머리의 「브라우저」 단추를 세우지 않는다 */
+export const GET = asPerson(async (_request, _context: { params: Promise<{ id: string }> }, kernel): Promise<Response> =>
+    Response.json({ available: browserAvailable(kernel) }));
+
+export const POST = asPerson(async (request, { params }: { params: Promise<{ id: string }> }, kernel): Promise<Response> =>
+{
+    const { id } = await params;
+    const body = Schema.decodeUnknownOption(Body)(await request.json().catch(() => ({})));
+
+    if (Option.isNone(body))
+    {
+        return Response.json({ error: "요청의 모양이 맞지 않아요." }, { status: 400 });
+    }
+
+    const opened = await openSessionBrowser(id, body.value.open === undefined ? {} : { navigate: body.value.open }, kernel);
+
+    switch (opened.kind)
+    {
+        case "missing":
+            return Response.json({ error: "이 대화를 찾지 못했어요." }, { status: 404 });
+        case "invalid":
+            return Response.json({ error: opened.reason }, { status: 400 });
+        case "failed":
+            return Response.json({ error: opened.reason }, { status: 502 });
+        case "unavailable":
+        case "ready":
+            return Response.json(opened, { headers: { "Cache-Control": "private, no-store" } });
+    }
+});

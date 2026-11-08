@@ -9,7 +9,7 @@ import { ensureTenant, personOf, type KernelConfig, type KernelMode } from "./co
 import { captureTurn } from "./memory-capture";
 import { seatKey } from "./runner/host";
 import { prepareSeat } from "./seats";
-import { openRecorder, recordedTurn } from "./recordings";
+import { openRecorder, recordedTurn, recordsTurns } from "./recordings";
 import { wakeOnNotes } from "./channel-session";
 import { recordThreadTurn } from "./channel-wake";
 import { bindingOf, contextOf, live, loadSession, persister, placesOf, sdkVersion, type LiveSession, type PreparedMessage, type QueuedItem, type TurnHandle } from "./registry";
@@ -271,7 +271,7 @@ const openSession = async (prompt: string, config: KernelConfig, options: StartO
         questions: new Map(),
         persisted: Promise.resolve(),
         persist: persister(config, id, () => live().get(id)),
-        ...(config.mode === "real" ? { record: openRecorder(header, places, now) } : {}),
+        ...(config.mode === "real" && recordsTurns() ? { record: openRecorder(header, places, now) } : {}),
         queue: [],
         idleWaiters: [],
     };

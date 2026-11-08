@@ -1,4 +1,5 @@
-import { Sandbox } from "@vercel/sandbox";
+import { Sandbox, type NetworkPolicy } from "@vercel/sandbox";
+import type { SandboxNetworkPolicy } from "@os-playground/agents";
 
 import type { SandboxApi, SandboxMachine } from "./sandbox";
 
@@ -9,7 +10,11 @@ import type { SandboxApi, SandboxMachine } from "./sandbox";
  * ⚠ **자격은 서버에만 있다.** Vercel 에서는 함수의 OIDC 토큰을 SDK 가 스스로 읽고, 로컬에서는 `VERCEL_TOKEN` · `VERCEL_TEAM_ID` · `VERCEL_PROJECT_ID` 를
  *    넘긴다. 샌드박스 안의 실행기에는 어느 것도 가지 않는다.
  * ⚠ 샌드박스는 일하지 않으면 `timeout` 뒤에 멈춘다(스냅숏이 남는다). 차례 하나가 그보다 길면 명령이 끊기므로 Workflow 의 조각 마감보다 넉넉히 둔다.
+ * ⚠ `user` 를 준 명령은 기본 사용자가 `sudo -u` 로 그 사용자로 바꿔 돌리고, `sudo` 를 준 명령은 root 로 돈다. 둘 다 없으면 기본 사용자다.
+ * ⚠ **다른 사용자로 돌릴 때 환경을 argv 에 싣지 않는다**(`asUser`). SDK 의 `asUser().runCommand` 는 환경을 `env KEY=VAL` 로 명령줄에 실어, 차례의 대리 열쇠가
+ *    Vercel 의 명령 기록과 샌드박스의 `/proc/<pid>/cmdline` 에 남는다. 명령의 `env` 칸으로 넘기고 `sudo --preserve-env` 가 그 이름들만 잇는다.
  * ⚠ 이미지는 `node24` 다. 실행기는 그 Node 로 돌고 SDK 는 그 npm 으로 깐다. 환경의 패키지(apt · pip …)를 기준 스냅숏에 까는 일은 아직 하지 않는다.
+ * ⚠ 포트는 처음 세울 때만 정해진다(`ports`). 브라우저 문지기의 포트(13b) 없이 세운 자리는 `domain()` 이 없어 브라우저를 열지 못하고, 그 자리의 샌드박스를 지우고 다시 세워야 한다.
  */
 const IDLE_TIMEOUT_MS = 45 * 60 * 1000;
 
@@ -35,6 +40,39 @@ export const vercelCredentials = (env: NodeJS.ProcessEnv): VercelSandboxOptions[
 
 const decoder = new TextDecoder();
 
+/** `user` 로 돌리는 명령. 환경은 명령의 `env` 칸으로 넘기고 sudo 가 그 이름들만 잇는다 */
+export const asUser = (user: string, cmd: string, args: ReadonlyArray<string>, env: Readonly<Record<string, string>> = {}): { readonly cmd: string; readonly args: Array<string> } =>
+{
+    const names = Object.keys(env);
+
+    return { cmd: "sudo", args: [...(names.length === 0 ? [] : [`--preserve-env=${names.join(",")}`]), "-n", "-u", user, "--", cmd, ...args] };
+};
+
+/**
+ * 우리 정책을 Vercel Sandbox 의 정책으로. 헤더를 붙일 호스트가 없으면 목록 꼴, 있으면 호스트마다 규칙을 적는 꼴이다(그 호스트로 가는 요청은 모두
+ * `transform` 으로 헤더를 받는다). 헤더는 샌드박스 바깥의 프록시가 붙여 실행기 안에서는 보이지 않는다.
+ */
+export const vercelPolicy = (policy: SandboxNetworkPolicy): NetworkPolicy =>
+{
+    if (policy === "allow-all")
+    {
+        return policy;
+    }
+
+    const inject = policy.inject ?? [];
+
+    if (inject.length === 0)
+    {
+        return { allow: [...policy.allow] };
+    }
+
+    // ⚠ 헤더를 붙일 호스트는 목록에 없어도 늘 규칙으로 적는다. 빠지면 그 호스트의 요청에 헤더가 조용히 붙지 않는다
+    const rules = new Map(inject.map((entry) => [entry.host, [{ transform: [{ headers: { ...entry.headers } }] }]]));
+    const hosts = [...new Set([...policy.allow, ...rules.keys()])];
+
+    return { allow: Object.fromEntries(hosts.map((host) => [host, rules.get(host) ?? []])) };
+};
+
 export const vercelSandboxes = (options: VercelSandboxOptions = {}): SandboxApi => ({
     open: async (request): Promise<SandboxMachine> =>
     {
@@ -45,6 +83,7 @@ export const vercelSandboxes = (options: VercelSandboxOptions = {}): SandboxApi 
             persistent: true,
             runtime: "node24",
             resources: { vcpus: request.vcpus },
+            ports: [...request.ports],
             timeout: IDLE_TIMEOUT_MS,
             tags: { ...request.tags },
             keepLastSnapshots: { count: KEEP_SNAPSHOTS },
@@ -64,13 +103,21 @@ export const vercelSandboxes = (options: VercelSandboxOptions = {}): SandboxApi 
             },
             run: async (cmd, args, runOptions) =>
             {
-                const finished = await sandbox.runCommand({ cmd, args: [...args], ...(runOptions.cwd === undefined ? {} : { cwd: runOptions.cwd }), ...(runOptions.env === undefined ? {} : { env: { ...runOptions.env } }) });
+                const command = runOptions.user === undefined ? { cmd, args: [...args] } : asUser(runOptions.user, cmd, args, runOptions.env);
+                const finished = await sandbox.runCommand({
+                    ...command,
+                    ...(runOptions.cwd === undefined ? {} : { cwd: runOptions.cwd }),
+                    ...(runOptions.env === undefined ? {} : { env: { ...runOptions.env } }),
+                    ...(runOptions.sudo === true ? { sudo: true } : {}),
+                });
+                const [stdout, stderr] = await Promise.all([finished.stdout(), finished.stderr()]);
 
-                return { exitCode: finished.exitCode, stderr: await finished.stderr() };
+                return { exitCode: finished.exitCode, stdout, stderr };
             },
             spawn: async (cmd, args, spawnOptions) =>
             {
-                const command = await sandbox.runCommand({ cmd, args: [...args], cwd: spawnOptions.cwd, env: { ...spawnOptions.env }, stdin: true, detached: true });
+                const target = spawnOptions.user === undefined ? { cmd, args: [...args] } : asUser(spawnOptions.user, cmd, args, spawnOptions.env);
+                const command = await sandbox.runCommand({ ...target, cwd: spawnOptions.cwd, env: { ...spawnOptions.env }, stdin: true, detached: true });
 
                 return {
                     output: (async function* (): AsyncGenerator<{ readonly stream: "stdout" | "stderr"; readonly data: string }>
@@ -96,7 +143,19 @@ export const vercelSandboxes = (options: VercelSandboxOptions = {}): SandboxApi 
             },
             setNetwork: async (policy) =>
             {
-                await sandbox.update({ networkPolicy: policy === "allow-all" ? policy : { allow: [...policy.allow] } });
+                await sandbox.update({ networkPolicy: vercelPolicy(policy) });
+            },
+            // ⚠ `domain()` 은 그 포트가 라우트에 없으면 던진다. 포트 없이 세운 옛 샌드박스는 `undefined` 로 답해 부르는 쪽이 까닭을 알린다
+            domain: (port) =>
+            {
+                try
+                {
+                    return sandbox.domain(port);
+                }
+                catch
+                {
+                    return undefined;
+                }
             },
         };
     },

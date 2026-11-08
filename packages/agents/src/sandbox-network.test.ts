@@ -42,6 +42,26 @@ describe("sandboxNetworkPolicy", () =>
     });
 });
 
+describe("네트워크 시크릿", () =>
+{
+    const required = ["os.example.com"];
+    const secrets = [{ host: "API.github.com", header: "Authorization", value: "Bearer ghp_x" }, { host: "api.github.com", header: "X-Org", value: "acme" }];
+
+    it("시크릿의 호스트는 Limited 에서도 열고, 같은 호스트의 헤더는 한 줄로 모아 프록시가 붙일 것으로 싣는다", () =>
+    {
+        expect(sandboxNetworkPolicy({ networking: { type: "limited" }, required, secrets })).toEqual({
+            allow: [...required, "api.github.com"],
+            inject: [{ host: "api.github.com", headers: { Authorization: "Bearer ghp_x", "X-Org": "acme" } }],
+        });
+    });
+
+    it("제한 없음이어도 시크릿이 있으면 모든 호스트(*)와 시크릿의 호스트를 적고, 없으면 allow-all 그대로다", () =>
+    {
+        expect(sandboxNetworkPolicy({ networking: { type: "unrestricted" }, required, secrets: secrets.slice(0, 1) })).toEqual({ allow: ["*", "api.github.com"], inject: [{ host: "api.github.com", headers: { Authorization: "Bearer ghp_x" } }] });
+        expect(sandboxNetworkPolicy({ networking: { type: "unrestricted" }, required, secrets: [] })).toBe("allow-all");
+    });
+});
+
 describe("hostOfUrl", () =>
 {
     it("주소의 호스트를 소문자로 꺼내고, 주소가 아니면 비운다", () =>

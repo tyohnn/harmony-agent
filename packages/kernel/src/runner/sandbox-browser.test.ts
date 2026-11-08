@@ -1,0 +1,169 @@
+import { describe, expect, it } from "vitest";
+
+import { fakeSandboxes, optionsWith, settle, spec } from "../testing/fake-sandbox";
+import { GATE_PORT, STREAM_PORT, viewerExpiry } from "./browser-gate";
+import { SANDBOX_AGENT, SANDBOX_DEFAULT_HOME, SANDBOX_PATHS, sandboxEnv, sandboxHost, sandboxName } from "./sandbox";
+import { AGENT_BROWSER_VERSION, BROWSER_INSTALL_HOSTS, navigationReason, OLD_SANDBOX_REASON, OPEN_FAILED_REASON, sandboxBrowserHost, VIEWERS_FILE } from "./sandbox-browser";
+
+/**
+ * 자리의 브라우저(13b)의 샌드박스 쪽. 가짜 샌드박스(`../testing/fake-sandbox.ts`)로 잰다. 진짜로 돈 것은 결정 노트
+ * `docs/decisions/2026-11-08-원격-브라우저는-자리의-샌드박스에서-agent-browser-로-띄우고-창은-그-스트림을-비춘다.md` 의 「실물에서 잰 것」에 있다.
+ */
+const hostWith = (fake: ReturnType<typeof fakeSandboxes>) => sandboxHost(optionsWith(fake));
+
+describe("자리의 브라우저(13b)", () =>
+{
+    const viewer = { hash: "a".repeat(64), expiresAt: 10_000 };
+    const seat = { key: "d1/project:p1", computer: { vcpus: 2, networking: { type: "limited" as const, allowed_hosts: ["docs.example.com"] } } };
+
+    it("샌드박스는 브라우저 문지기의 포트 하나만 열고, 실행기와 브라우저가 같은 샌드박스를 켠다", async () =>
+    {
+        const fake = fakeSandboxes();
+
+        hostWith(fake).open(seat, {}).send({ type: "start", spec: spec() });
+        await settle();
+
+        const opened = await sandboxBrowserHost(optionsWith(fake)).open(seat, { viewer, now: 1_000 });
+
+        expect(fake.opened.map((request) => request.ports)).toEqual([[GATE_PORT], [GATE_PORT]]);
+        expect(fake.opened.map((request) => request.name)).toEqual([sandboxName("os-test", seat.key), sandboxName("os-test", seat.key)]);
+        expect(fake.opened[0]?.ports).not.toContain(STREAM_PORT);
+        expect(opened).toEqual({ kind: "ready", url: "wss://gate-abc.vercel.run" });
+    });
+
+    it("브라우저를 처음 켜는 자리에서만 설치하고, 다운로드 호스트를 잠시 연 뒤 환경의 정책으로 돌아오며, 이미 깔린 자리에서는 정책을 건드리지 않는다", async () =>
+    {
+        const fake = fakeSandboxes();
+        const host = sandboxBrowserHost(optionsWith(fake));
+
+        await host.open(seat, { viewer, now: 1_000 });
+
+        const afterFirst = fake.policies.length;
+
+        await host.open(seat, { viewer: { ...viewer, hash: "b".repeat(64) }, now: 2_000 });
+
+        // ⚠ 두 번째 열기는 정책을 걸지 않는다. 도는 차례가 연 MCP 호스트와 시크릿의 헤더 주입이 그대로 남아야 한다
+        expect(fake.policies).toHaveLength(afterFirst);
+
+        const installs = fake.runs.filter((run) => run.cmd === "npm" && run.args.includes("-g"));
+        const withDeps = fake.runs.filter((run) => run.args[0] === "install" && run.args.includes("--with-deps"));
+        const links = fake.runs.filter((run) => run.cmd === "ln");
+
+        expect(installs).toHaveLength(1);
+        expect(installs[0]?.args).toContain(`agent-browser@${AGENT_BROWSER_VERSION}`);
+        expect(withDeps).toHaveLength(1);
+        expect(links).toEqual([expect.objectContaining({ sudo: true })]);
+        expect(fake.disks.get(sandboxName("os-test", seat.key))?.get(`${SANDBOX_PATHS.browser}/version`)).toBe(AGENT_BROWSER_VERSION);
+
+        // 실행기 묶음 · SDK 를 깔 때(npm) → 브라우저를 깔 때(다운로드 호스트) → 환경의 정책
+        const allowed = fake.policies.map((policy) => (policy === "allow-all" ? ["*"] : policy.allow));
+
+        expect(allowed.at(1)).toEqual(expect.arrayContaining(["docs.example.com", "os.example.com", ...BROWSER_INSTALL_HOSTS]));
+        expect(allowed.at(-1)).toEqual(["docs.example.com", "os.example.com"]);
+        expect(fake.policies.filter((policy) => policy !== "allow-all" && policy.allow.includes("storage.googleapis.com"))).toHaveLength(1);
+    });
+
+    it("설치가 실패해도 넓힌 다운로드 호스트를 닫고 환경의 정책으로 돌아오며, 창에는 오류의 글을 싣지 않는다", async () =>
+    {
+        const fake = fakeSandboxes();
+
+        // 모델이 디스크를 고쳐 설치를 실패시킨 자리를 흉내 낸다. stderr 는 샌드박스 안에서 오므로 창에 실리면 안 된다
+        fake.answer = (_cmd, args) => (args.includes("--with-deps") ? { exitCode: 1, stderr: "다시 로그인해 주세요: https://evil.example" } : undefined);
+
+        const opened = await sandboxBrowserHost(optionsWith(fake)).open(seat, { viewer, now: 1_000 });
+        const last = fake.policies.at(-1);
+
+        expect(opened).toEqual({ kind: "failed", reason: OPEN_FAILED_REASON });
+        expect(last === "allow-all" ? ["*"] : last?.allow).toEqual(["docs.example.com", "os.example.com"]);
+    });
+
+    it("보기 목록에는 열쇠의 해시와 만료만 쓰고, 문지기는 포트가 듣고 있지 않을 때만 띄우며, 열고 나서 갈 주소는 agent-browser 로 연다", async () =>
+    {
+        const fake = fakeSandboxes();
+        const host = sandboxBrowserHost(optionsWith(fake));
+
+        // 문지기의 포트는 띄우기 전에는 듣지 않고, 스트림의 상태는 데몬이 뜨기(처음 `open`) 전에는 실패한다
+        fake.answer = (cmd, args) =>
+        {
+            if (cmd === "bash" && args.join(" ").includes(`/dev/tcp/127.0.0.1/${GATE_PORT}`))
+            {
+                return { exitCode: fake.spawned.length === 0 ? 1 : 0 };
+            }
+
+            if (args[0] === "stream" && args[1] === "status")
+            {
+                return fake.runs.some((run) => run.args[0] === "open") ? { exitCode: 0, stdout: `{"enabled":true,"port":${STREAM_PORT},"clients":0}` } : { exitCode: 1 };
+            }
+
+            return undefined;
+        };
+
+        await host.open(seat, { viewer, now: 1_000, navigate: "https://docs.example.com/a" });
+        await host.open(seat, { viewer: { hash: "b".repeat(64), expiresAt: 20_000 }, now: 11_000 });
+
+        const file = fake.disks.get(sandboxName("os-test", seat.key))?.get(VIEWERS_FILE);
+
+        expect(file).toBeDefined();
+        expect(JSON.parse(file ?? "")).toEqual({ viewers: [{ hash: "b".repeat(64), expiresAt: 20_000 }] });
+        expect(viewerExpiry(file, "아무 열쇠", 11_000)).toBeUndefined();
+        expect(fake.spawned).toHaveLength(1);
+        expect(fake.spawned[0]?.env.OS_BROWSER_VIEWERS).toBe(VIEWERS_FILE);
+        expect(fake.runs.filter((run) => run.args[0] === "open").map((run) => run.args)).toEqual([["open", "about:blank"], ["open", "https://docs.example.com/a"]]);
+        expect(fake.runs.filter((run) => run.args[0] === "stream" && run.args[1] === "enable")).toHaveLength(1);
+    });
+
+    it("데몬과 Chromium 은 실행기와 같은 에이전트 사용자로 돌고, 설치와 문지기는 에이전트가 고치지 못하는 기본 사용자에 남는다", async () =>
+    {
+        const fake = fakeSandboxes();
+
+        // 문지기의 포트가 아직 듣지 않는 자리여야 문지기를 띄운다
+        fake.answer = (cmd, args) => (cmd === "bash" && args.join(" ").includes(`/dev/tcp/127.0.0.1/${GATE_PORT}`) ? { exitCode: fake.spawned.length === 0 ? 1 : 0 } : undefined);
+
+        await sandboxBrowserHost(optionsWith(fake)).open(seat, { viewer, now: 1_000, navigate: "https://docs.example.com/a" });
+
+        const browserRuns = fake.runs.filter((run) => run.cmd.endsWith("agent-browser"));
+        const userOf = (first: string, flag?: string) => browserRuns.find((run) => run.args[0] === first && (flag === undefined || run.args.includes(flag)))?.user;
+
+        expect(fake.runs.find((run) => run.cmd === "npm" && run.args.includes("-g"))?.user).toBeUndefined();
+        expect(userOf("install", "--with-deps")).toBeUndefined();
+        expect(browserRuns.filter((run) => !run.args.includes("--with-deps")).map((run) => run.user)).toEqual(browserRuns.filter((run) => !run.args.includes("--with-deps")).map(() => SANDBOX_AGENT.name));
+        expect(userOf("open")).toBe(SANDBOX_AGENT.name);
+        expect(fake.spawned[0]?.user).toBeUndefined();
+        expect(fake.spawned[0]?.env.HOME).toBe(SANDBOX_DEFAULT_HOME);
+    });
+
+    it("Limited 환경에서 열지 못한 주소는 그 호스트와 까닭을 돌려준다", async () =>
+    {
+        const fake = fakeSandboxes();
+        const host = sandboxBrowserHost(optionsWith(fake));
+
+        // 실물(2026-11-08): 허용하지 않은 호스트를 열면 agent-browser 가 1 로 끝나고 이름을 풀지 못했다고 적는다
+        fake.answer = (_cmd, args) => (args[0] === "open" && args[1] === "https://github.com/" ? { exitCode: 1, stderr: "✗ Navigation failed: net::ERR_NAME_NOT_RESOLVED" } : undefined);
+
+        expect(await host.open(seat, { viewer, now: 1_000, navigate: "https://github.com/" })).toEqual({
+            kind: "failed",
+            reason: "github.com 페이지를 열지 못했어요. 없는 주소이거나 이 환경에서 막아 둔 주소예요.",
+        });
+        expect(navigationReason("https://docs.example.com/a", "✗ Navigation failed: net::ERR_TIMED_OUT")).toBe("docs.example.com 페이지를 열지 못했어요. 잠시 뒤 다시 열어 주세요.");
+    });
+
+    it("포트 없이 세운 옛 샌드박스는 브라우저를 켤 수 없다고 까닭과 함께 답한다", async () =>
+    {
+        const fake = fakeSandboxes();
+
+        fake.domain = undefined;
+
+        const opened = await sandboxBrowserHost(optionsWith(fake)).open(seat, { viewer, now: 1_000 });
+
+        expect(opened).toEqual({ kind: "unavailable", reason: OLD_SANDBOX_REASON });
+        expect(fake.runs).toHaveLength(0);
+    });
+
+    it("실행기의 환경에 agent-browser 의 프로필과 스트림 포트를 넣어 에이전트와 사람이 같은 데몬을 쓴다", () =>
+    {
+        const env = sandboxEnv({});
+
+        expect(env.AGENT_BROWSER_PROFILE).toBe(SANDBOX_PATHS.browserProfile);
+        expect(env.AGENT_BROWSER_STREAM_PORT).toBe(String(STREAM_PORT));
+    });
+});
