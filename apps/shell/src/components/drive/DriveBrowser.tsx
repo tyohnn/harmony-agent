@@ -13,6 +13,7 @@ import { listSpace, uploadFile, writeFile, type DriveEntry, type SharedMark } fr
 import { parseSpace, spaceParam } from "@/lib/drive";
 import { saveLink } from "@/lib/linkApi";
 import { ErrorText } from "@/components/screen/ErrorText";
+import { useHydrated } from "@/lib/useHydrated";
 
 import { FileEditor } from "./FileEditor";
 import { FileTree } from "./FileTree";
@@ -93,6 +94,7 @@ export function DriveBrowser({ space: given, openPath, readOnly, className }: {
     const [open, setOpen] = useState<Opened | null>(openPath === undefined ? null : { path: openPath });
     const [creating, setCreating] = useState<"file" | "link" | false>(false);
     const [error, setError] = useState<string | null>(null);
+    const hydrated = useHydrated();
     const picker = useRef<HTMLInputElement>(null);
     const sharedFrom = open?.shared?.space;
     // ⚠ 공유받은 파일은 주인 공간에서 연다. 그릴 때마다 새 객체를 넘기면 연 파일과 고치던 글이 처음으로 돌아가므로 주인 공간이 같으면 같은 값으로 둔다
@@ -195,7 +197,7 @@ export function DriveBrowser({ space: given, openPath, readOnly, className }: {
     );
 
     return (
-        <div data-slot="drive" className={cn("grid min-h-96 grid-cols-[minmax(12rem,16rem)_1fr] overflow-hidden", className)}>
+        <div data-slot="drive" data-hydrated={hydrated ? "" : undefined} className={cn("grid min-h-96 grid-cols-[minmax(12rem,16rem)_1fr] overflow-hidden", className)}>
             <nav aria-label="파일" className="flex min-h-0 flex-col gap-1 overflow-y-auto border-r border-border p-2 text-[length:var(--ui-text-sm)]">
                 <div className="flex items-center justify-between pl-1.5">
                     <span className="font-medium text-muted-foreground">파일</span>
