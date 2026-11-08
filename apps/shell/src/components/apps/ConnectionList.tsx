@@ -22,6 +22,8 @@ import { AppConnection } from "./AppConnection";
  *    (`docs/decisions/2026-11-05-앱의-자격-증명은-청중을-따르고-에이전트는-로그인-대신-신원을-제시한다.md`).
  * ⚠ 공개 채널은 조직 전체 연결을 쓴다. 그 연결은 조직 소유자만 맺어서 다른 사람에게는 상태만 선다.
  * ⚠ 「내 연결」에서 조직 소유자가 보면, 에이전트를 받는 앱의 줄 아래에 배포마다의 에이전트 계정이 선다(`AgentAccounts`, 2026-11-06).
+ * ⚠ 사용자 지정 › 커넥터의 「내 항목」은 커넥터 표 아래에 이 목록을 둔다. 표에 이미 선 앱(`inTable`)은 연결 단추를 빼고 에이전트 계정이 있을 때만 선다.
+ *    표에 없는 앱(매니페스트로 설치한 지켜지는 앱)은 여기서만 연결한다. 남는 줄이 없으면 아무것도 세우지 않는다.
  */
 const Row = Schema.Struct({
     appId: Schema.String,
@@ -38,13 +40,15 @@ const Row = Schema.Struct({
 
 const Listed = Schema.Struct({ holder: Schema.String, rows: Schema.Array(Row) });
 
-export function ConnectionList({ target, note, orgNote }: {
+export function ConnectionList({ target, note, orgNote, inTable }: {
     /** `me` 이거나 채널의 열쇠(`team:<번호>` · `project:<번호>`) */
     readonly target: string;
     /** 목록 위에 세울 한 줄 */
     readonly note?: string;
     /** 그 자리가 조직 전체 연결을 쓸 때(공개 채널) 대신 세울 한 줄 */
     readonly orgNote?: string;
+    /** 다른 곳(커넥터 표)에서 이미 연결 단추가 선 앱 번호 */
+    readonly inTable?: ReadonlyArray<string>;
 })
 {
     const [listed, setListed] = useState<typeof Listed.Type | null | undefined>(null);
@@ -64,26 +68,32 @@ export function ConnectionList({ target, note, orgNote }: {
         return <ErrorText>연결을 읽지 못했어요. 새로고침해 주세요.</ErrorText>;
     }
 
-    const shown = listed.holder === "org" && orgNote !== undefined ? orgNote : note;
+    const line = listed.holder === "org" && orgNote !== undefined ? orgNote : note;
+    const elsewhere = new Set(inTable ?? []);
+    const rows = listed.rows.filter((row) => !elsewhere.has(row.appId) || row.agents !== undefined);
 
-    if (listed.rows.length === 0)
+    if (rows.length === 0)
     {
-        return <EmptyState media={<LinkIcon className="size-6" aria-hidden />} title="연결할 앱이 없어요" />;
+        return inTable === undefined ? <EmptyState media={<LinkIcon className="size-6" aria-hidden />} title="연결할 앱이 없어요" /> : null;
     }
 
     return (
         <div data-slot="connection-list" data-holder={listed.holder} data-reveal="" className="flex flex-col gap-3">
-            {shown === undefined ? null : <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">{shown}</p>}
+            {line === undefined ? null : <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">{line}</p>}
             <ul aria-label="앱 연결" className="flex flex-col gap-2">
-                {listed.rows.map((row) => (
+                {rows.map((row) => (
                     <li key={row.appId} data-app={row.appId}>
                         <Card className="gap-3 px-4 py-3">
                             <div className="flex items-center gap-3">
                                 <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted font-semibold">{row.name.slice(0, 1)}</span>
                                 <span className="font-medium">{row.name}</span>
-                                <span className="ml-auto flex shrink-0 items-center gap-1">
-                                    <AppConnection appId={row.appId} appName={row.name} holder={target === "me" ? "me" : listed.holder} initial={row} />
-                                </span>
+                                {elsewhere.has(row.appId)
+                                    ? null
+                                    : (
+                                        <span className="ml-auto flex shrink-0 items-center gap-1">
+                                            <AppConnection appId={row.appId} appName={row.name} holder={target === "me" ? "me" : listed.holder} initial={row} />
+                                        </span>
+                                    )}
                             </div>
                             {row.agents === undefined ? null : <AgentAccounts appId={row.appId} appName={row.name} initial={row.agents} />}
                         </Card>
