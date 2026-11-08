@@ -41,5 +41,5 @@ export const POST = asPerson(async (request, _context: unknown, kernel): Promise
 
     const started = body.projectId === undefined ? await sendToDm(body.instanceId, toOutgoing(body), kernel) : await startInstanceSession(body.instanceId, toOutgoing(body), kernel, scope);
 
-    return started === undefined || started === "missing" ? Response.json({ error: "그 인스턴스가 없어요." }, { status: 404 }) : Response.json(started, { status: 201 });
+    return started === undefined || started === "missing" ? Response.json({ error: "그 배포가 없어요." }, { status: 404 }) : Response.json(started, { status: 201 });
 });
