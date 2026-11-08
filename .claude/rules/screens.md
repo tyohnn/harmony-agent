@@ -33,8 +33,14 @@ paths:
 | 3. 뼈대를 따로 그리지 않는다 | 기다리는 얼굴은 **같은 컴포넌트의 `loading`** 이다. 값 자리만 막대로 둔다 |
 | 4. 권한 확인은 틀을 막지 않는다 | 판정은 창구의 `asPerson` 이 하고, 화면은 401 · 403 의 `reason` 을 받아 `/login` · `/no-access` 로 보낸다 |
 | 5. 구울 수 없는 값을 틀에 넣지 않는다 | 쿠키 · 주소 값 · 시각 · 난수는 값을 그리는 조각 안에서만 |
+| 6. 라우트의 fallback 도 그 화면의 얼굴이다 | 동적 라우트의 `<Suspense fallback>` 은 화면이 내보내는 `*Pending`(머리 · 탭 · 표 머리가 서고 값만 막대)이다. 두루 쓰는 `ScreenPending` 을 두면 얼굴이 두 번 바뀐다 |
 
 - 확인은 셋입니다. 개발 서버의 「Blocking Route」 오버레이, `next build`, 그리고 `npm run check:skeleton` 입니다. 마지막 것은
   DB 응답을 늦춘 프로덕션 서버에서 기다리는 얼굴과 채운 화면의 상자 위치를 견줍니다(`scripts/skeleton-check.mjs`).
 - ⚠ 표 블록(`DataTable`)을 기다리는 얼굴로 쓰면 TanStack 이 개발 모드에서 `Date.now()` 를 불러 「Blocking Route」가 뜹니다.
   줄 없이 기다리는 표는 TanStack 을 세우지 않고 열 명세만으로 같은 모양을 그립니다.
+- 창의 틀(조직 레일 · 브랜드 · 계정 · 사이드바 목록)은 `(app)/layout.tsx` 가 서버에서 창구의 GET 을 불러 **약속째** 넘기고
+  잎이 `use()` 로 읽습니다(`_lib/loadShell.ts`). 레이아웃에서 기다리면 모든 페이지가 요청 시점으로 밀립니다.
+- 페이지는 맨 바깥을 `PageTransition` 으로 감쌉니다(레이아웃에 두면 페이지가 바뀌어도 전환이 일지 않습니다). 사이드바의 층은
+  `addTransitionType` 의 `layer-in` · `layer-out` 으로 옆으로 밉니다. 애니메이션은 `app/transitions.css` 한 곳에 두고
+  `prefers-reduced-motion` 이면 멈춥니다.
