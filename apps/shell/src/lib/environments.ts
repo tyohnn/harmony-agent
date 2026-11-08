@@ -2,7 +2,7 @@ import { hasPackages, memoryOf, PACKAGE_MANAGERS, type AppCredentialAccess, type
 import { Option, Schema } from "effect";
 
 import { metadataIssueText, metadataOf, type MetadataRow } from "./environmentsMetadata";
-import { secretIssueText } from "./environmentsSecrets";
+import { envRowsOf, networkRowsOf, secretIssueText, secretsOf, type EnvVarRow, type NetworkSecretRow } from "./environmentsSecrets";
 
 /**
  * 환경 화면에 서는 글의 모양과 양식의 값. 고칠 곳의 문구, 네트워크 · 패키지 · 컴퓨터의 한 줄 요약, 양식의 값과 초안을 오가는 함수.
@@ -147,8 +147,12 @@ export interface EnvironmentForm
     readonly vcpus: number;
     readonly vault: AppCredentialAccess["type"];
     readonly apps: ReadonlyArray<string>;
+    /** 환경 변수와 네트워크 시크릿의 줄. 저장한 줄의 값 칸은 비어 있다(`environmentsSecrets.ts`) */
+    readonly envVars: ReadonlyArray<EnvVarRow>;
+    readonly networkSecrets: ReadonlyArray<NetworkSecretRow>;
 }
 
+/** 양식의 첫 값. 상세는 창구가 돌려준 환경(비밀은 이름 · 호스트 · 헤더만)을, 만들기는 빈 초안을 넘긴다 */
 export const formOf = (draft: EnvironmentDraft): EnvironmentForm =>
 {
     const networking = draft.config.networking;
@@ -167,6 +171,8 @@ export const formOf = (draft: EnvironmentDraft): EnvironmentForm =>
         vcpus: draft.computer.resources.vcpus,
         vault: credentials.type,
         apps: credentials.type === "listed" ? credentials.app_ids : [],
+        envVars: envRowsOf(draft.secrets),
+        networkSecrets: networkRowsOf(draft.secrets),
     };
 };
 
@@ -199,5 +205,6 @@ export const draftOf = (form: EnvironmentForm): EnvironmentDraft =>
             resources: { vcpus: form.vcpus },
             app_credentials: form.vault === "all" ? { type: "all" } : { type: "listed", app_ids: [...form.apps] },
         },
+        secrets: secretsOf(form.envVars, form.networkSecrets),
     };
 };

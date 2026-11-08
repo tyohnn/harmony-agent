@@ -61,8 +61,9 @@ describe("환경 화면의 글", () =>
             hosting: "cloud",
             config: { type: "cloud", packages: { pip: ["pandas", "numpy"] }, networking: { type: "limited", allowed_hosts: ["api.example.com", "*.example.org"], allow_package_managers: true, allow_mcp_servers: false } },
             computer: { resources: { vcpus: 4 }, app_credentials: { type: "listed", app_ids: ["sample-todo"] } },
+            secrets: { env_vars: [], network: [] },
         });
-        expect(draftOf(formOf(defaultEnvironmentDraft()))).toEqual({ ...defaultEnvironmentDraft(), hosting: "cloud" });
+        expect(draftOf(formOf(defaultEnvironmentDraft()))).toEqual({ ...defaultEnvironmentDraft(), hosting: "cloud", secrets: { env_vars: [], network: [] } });
     });
 
     it("항목 하나에 걸린 고칠 곳은 어느 항목인지 「」로 붙이고, 칸 밖의 고칠 곳과 줄 수를 넘은 자리는 건너뛴다", () =>
