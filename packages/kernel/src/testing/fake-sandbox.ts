@@ -1,7 +1,7 @@
 import type { SandboxNetworkPolicy } from "@os-playground/agents";
 
 import { messageQueue } from "../runner/host";
-import { SANDBOX_PATHS, type RunnerBundle, type SandboxApi, type SandboxFile, type SandboxMachine, type SandboxOpenRequest } from "../runner/sandbox";
+import { SANDBOX_PATHS, type RunnerBundle, type SandboxApi, type SandboxFile, type SandboxMachine, type SandboxOpenRequest } from "../runner/sandbox-port";
 import type { TurnSpec } from "../runner/spec";
 
 /**

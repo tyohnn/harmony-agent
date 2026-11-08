@@ -5,7 +5,7 @@ import { join, relative, sep } from "node:path";
 import { Schema } from "effect";
 
 import { SAMPLE_PROJECT } from "../workspace";
-import type { RunnerBundle, SandboxFile } from "./sandbox";
+import type { RunnerBundle, SandboxFile } from "./sandbox-port";
 
 /**
  * 샌드박스에 싣는 것들(실행 구조 C-6): 실행기 묶음과 본보기 저장소의 파일. 서버가 디스크에서 읽어 샌드박스에 쓴다.
