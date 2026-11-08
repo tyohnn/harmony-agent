@@ -7,6 +7,7 @@ export type { EffortChoice, ModeChoice, ModelChoice } from "./models";
 export { CWD, decodeRecording, encodeLine, RecordingEntry, RecordingHeader, ROOT, samePrompt, splitTurns } from "./recording";
 export type { Places, RecordedTurn, Recording, RecordingResult } from "./recording";
 export { personName, subjectOf } from "./names";
+export { THREAD_DONE_TOOL, threadDone } from "./dm-thread";
 export { fold, initialView, isBusy, pendingApproval, pendingQuestion, reduce } from "./view";
 export { Answers, joinAnswer, Question, QuestionOption, QUESTION_TOOL, questionsOf, withAnswers } from "./questions";
 export type { AppContext, BackgroundTask, Call, CallApp, CallStatus, CallWidget, ContextUsage, QueuedMessage, RelayedBy, SessionResult, SessionStatus, SessionView, Turn } from "./view";

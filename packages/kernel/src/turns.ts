@@ -12,6 +12,7 @@ import { prepareSeat } from "./seats";
 import { openRecorder, recordedTurn, recordsTurns } from "./recordings";
 import { wakeOnNotes } from "./channel-session";
 import { recordThreadTurn } from "./channel-wake";
+import { recordDmThreadTurn, wakeDmOnNotes } from "./dm-threads";
 import { bindingOf, contextOf, live, loadSession, persister, placesOf, sdkVersion, type LiveSession, type PreparedMessage, type QueuedItem, type TurnHandle } from "./registry";
 import { runReplay } from "./replay";
 import { sessionSetting } from "./session-spec";
@@ -157,9 +158,17 @@ const runTurn = (session: LiveSession, config: KernelConfig, sent: PreparedMessa
         }
 
         const closed = await recordThreadTurn(session.id, config).catch((error: unknown) => console.error(`[kernel] 끝난 스레드를 알리지 못했어요(${session.id})`, error));
+        // ⚠ DM 스레드가 그 차례에서 끝났으면 DM 에 알리고 쉬던 DM 을 깨운다(2026-11-08)
+        const turnEvents = session.events.slice(start).map((timed) => timed.event);
+        const dmClosed = await recordDmThreadTurn(session.id, turnEvents, session.events.map((timed) => timed.event), config).catch((error: unknown) =>
+        {
+            console.error(`[kernel] 끝난 DM 스레드를 알리지 못했어요(${session.id})`, error);
+
+            return false;
+        });
 
         // ⚠ 끝난 차례를 메모리의 날것으로 쌓는다(2026-11-06). 정리는 시계의 정리기가 한다
-        await captureTurn({ sessionId: session.id, seat: session.seat, ...(instance === undefined ? {} : { instanceId: instance.record.id }), events: session.events.slice(start).map((timed) => timed.event), turn: index, closed: closed !== undefined }, config).catch((error: unknown) => console.error(`[kernel] 차례를 메모리의 날것으로 쌓지 못했어요(${session.id})`, error));
+        await captureTurn({ sessionId: session.id, seat: session.seat, ...(instance === undefined ? {} : { instanceId: instance.record.id }), events: turnEvents, turn: index, closed: closed !== undefined || dmClosed }, config).catch((error: unknown) => console.error(`[kernel] 차례를 메모리의 날것으로 쌓지 못했어요(${session.id})`, error));
     };
 
     void run()
@@ -193,6 +202,12 @@ const runTurn = (session: LiveSession, config: KernelConfig, sent: PreparedMessa
             {
                 void wakeOnNotes(session.channel, session.id, config).catch((error: unknown) => console.error(`[kernel] 채널 세션을 깨우지 못했어요(${session.id})`, error));
             }
+
+            // ⚠ DM 이면 이 차례가 도는 동안 쌓인 DM 스레드 끝 알림을 한 차례로 넘긴다(2026-11-08)
+            if (session.dm === true)
+            {
+                void wakeDmOnNotes(session.id, config).catch((error: unknown) => console.error(`[kernel] DM 을 깨우지 못했어요(${session.id})`, error));
+            }
         });
 };
 
@@ -216,6 +231,8 @@ export interface StartOptions
     readonly channel?: { readonly key: string };
     /** 배포와 사람 사이의 DM 세션으로 연다(2026-11-08, `dm.ts`). 머리에 적고, 재생은 차례마다 녹취를 찾는다 */
     readonly dm?: true;
+    /** DM 스레드로 연다(2026-11-08, `dm-threads.ts`). 머리에 그 DM 과 제목을 적는다 */
+    readonly dmThread?: { readonly parent: string; readonly title: string; readonly turn?: number };
     readonly title?: string;
     /**
      * 배포의 실행으로 연다(「지금 실행」, 2026-11-06). 일정 · 웹훅 · 앱 이벤트로 깨운 실행과 같이 연 사람을 적지 않아 청중이 조직이고, 누른 사람은
@@ -234,14 +251,14 @@ const openSession = async (prompt: string, config: KernelConfig, options: StartO
     await ensureTenant(config);
 
     const { environmentId, computer } = await sessionSetting(config, options.instanceId);
-    const { channel, run, dm, ...bindings } = options;
+    const { channel, run, dm, dmThread, ...bindings } = options;
     const person = run === true ? undefined : personOf(config);
     // ⚠ 배포의 세션은 그 자리(배포 × 채널 · DM)의 작업 폴더에서 일한다. 자리는 세션을 적기 전에 그 세션이 설 자리로 정해 머리에 남긴다(`seats.ts`)
     const opened = person === undefined ? {} : { openedBy: person.userId };
     const seat = await seatOf({ ...bindings, ...opened, header: { ...header, ...(channel === undefined ? {} : { channel }) } }, config);
     const seatName = bindings.instanceId === undefined ? undefined : seatKey(id, bindings.instanceId, seat);
     // ⚠ 사람이 연 세션에는 연 사람을 적는다. 사람 없이 연 세션(일정 · 웹훅 · 앱 이벤트 · 채널 세션)과 배포의 실행(「지금 실행」)에는 없다
-    const record = await config.store.createSession({ id, tenantId: config.tenantId, header: { ...header, mode: config.mode, ...(channel === undefined ? {} : { channel }), ...(dm === true ? { dm } : {}), ...(computer === undefined ? {} : { computer }), ...(seatName === undefined ? {} : { seat: seatName }) }, createdAt: now.toISOString(), ...bindings, environmentId, ...opened });
+    const record = await config.store.createSession({ id, tenantId: config.tenantId, header: { ...header, mode: config.mode, ...(channel === undefined ? {} : { channel }), ...(dm === true ? { dm } : {}), ...(dmThread === undefined ? {} : { dmThread }), ...(computer === undefined ? {} : { computer }), ...(seatName === undefined ? {} : { seat: seatName }) }, createdAt: now.toISOString(), ...bindings, environmentId, ...opened });
     const [places, instance] = await Promise.all([placesOf(config, record), bindingOf(config, record)]);
 
     if (record.instanceId === undefined)
@@ -290,7 +307,7 @@ export const startSession = async (message: OutgoingMessage, config: KernelConfi
     return { id: session.id, mode: config.mode };
 };
 
-type InstanceOptions = Pick<StartOptions, "projectId" | "threadId" | "channel" | "title" | "run" | "dm">;
+type InstanceOptions = Pick<StartOptions, "projectId" | "threadId" | "channel" | "title" | "run" | "dm" | "dmThread">;
 
 /** 인스턴스로 열 때의 묶음. 그 배포의 컴퓨터를 세우고(멈춰 있으면 이어 쓴다) 정의의 지금 버전을 고정한다. 없는 인스턴스면 `undefined` */
 const instanceOptions = async (instanceId: string, config: KernelConfig, options: InstanceOptions): Promise<StartOptions | undefined> =>

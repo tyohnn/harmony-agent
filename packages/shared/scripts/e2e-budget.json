@@ -52,6 +52,10 @@
     "apps/shell/e2e/cron.spec.ts": {
         "tests": 1
     },
+    "apps/shell/e2e/dm-threads.spec.ts": {
+        "tests": 1,
+        "why": "DM 스레드(2026-11-08). 답 아래 「스레드에서 답하기」 대화 상자 → 스레드 화면 → 「완료하기」 → DM 의 알림 · 「n 답글」 · 곁칸의 해결됨으로 이어지는 화면 사이의 흐름은 아래층이 보지 못한다. 묶음 · 답글 수 · 카드의 규칙은 창의 `lib/dmThreads.test.ts`, 범위 · 끝남 · 알림은 커널의 `dm-threads.test.ts` 가 잰다"
+    },
     "apps/shell/e2e/drive-links.spec.ts": {
         "tests": 6
     },

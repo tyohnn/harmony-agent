@@ -227,12 +227,12 @@ export const SessionEvent = Schema.Union([
     /**
      * 채널 스레드의 세션이면 커널이 그 차례의 모델 입력 앞에 브리핑을 붙였다(10c). 첫 차례(`first`)는 채널(목적 포함) · 요약 · 스레드의
      * 지금까지이고, 다음 차례(`delta`)는 지난 차례 뒤 그 스레드의 다른 세션에 새로 온 말이다. 코디네이터의 채널 세션(10c-4)은 차례마다
-     * `day` 였고(지난 녹취), 채널마다 하나가 된 뒤(10c-5)는 `channel` 이며 받은 말 · 끝난 스레드를 싣는다. `tokens` 는 어림이고 `cut` 은 상한
+     * `day` 였고(지난 녹취), 채널마다 하나가 된 뒤(10c-5)는 `channel` 이며 받은 말 · 끝난 스레드를 싣는다. DM 세션은 끝난 DM 스레드를 `dm` 으로 싣는다(2026-11-08). `tokens` 는 어림이고 `cut` 은 상한
      * 때문에 뺀 것이다. 사람의 말(`user.said`)은 그대로라 재생도 같은 말로 차례를 맞춘다.
      */
     Schema.Struct({
         kind: Schema.Literal("channel.briefed"),
-        mode: Schema.Literals(["first", "delta", "day", "channel"]),
+        mode: Schema.Literals(["first", "delta", "day", "channel", "dm"]),
         text: Schema.String,
         tokens: Schema.Number,
         cut: Schema.Array(Schema.String),
@@ -260,6 +260,15 @@ export const SessionEvent = Schema.Union([
         by: Schema.optionalKey(Schema.String),
         reply: Schema.optionalKey(Schema.String),
         error: Schema.optionalKey(Schema.String),
+    }),
+    /**
+     * 사람이 DM 스레드의 「완료하기」를 눌렀다(2026-11-08). 스레드의 에이전트가 `thread.done` 으로 끝낸 것과 같이 끝남으로 읽고(`dm-thread.ts`),
+     * 그 뒤에 사람이 말하면 다시 열린다. `by` 는 누른 사람의 이름이다. 차례를 돌리지 않는다
+     */
+    Schema.Struct({
+        kind: Schema.Literal("thread.completed"),
+        at: Schema.String,
+        by: Schema.String,
     }),
     /**
      * 앱의 도구를 부르기 시작했다(7b). 실물 차례가 모델이 그 도구 호출을 쓰기 시작할 때(흐르는 블록의 시작) 내고, 흐름이 없으면

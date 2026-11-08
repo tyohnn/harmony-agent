@@ -1,8 +1,8 @@
-import { handleCallback } from "@vercel/queue";
 import { Option, Schema } from "effect";
 
 import { kernelEnv, runTenantClock } from "@os-playground/kernel";
 
+import { queue } from "../../_lib/queue-client";
 import { ClockTickPayload } from "../../_lib/queues";
 
 /**
@@ -17,7 +17,7 @@ import { ClockTickPayload } from "../../_lib/queues";
  */
 export const maxDuration = 800;
 
-export const POST = handleCallback(async (message: unknown) =>
+export const POST = queue.handleCallback(async (message: unknown) =>
 {
     const decoded = Schema.decodeUnknownOption(ClockTickPayload)(message);
 

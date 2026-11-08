@@ -15,7 +15,8 @@ import { openSystemTurn, type OpenedSystemTurn } from "./remote";
  * ⚠ **서버는 커널에서 돌고 실행기의 연결로 잇는다(실행 구조 C-2, `remote.ts` · `link.ts`).** 명세에는 서버의 이름만 싣고 열쇠는 없다.
  *    차례 · 호출 · 허락은 장부의 표에 적는다. 처리기는 그 세션의 자격을 들고, 팀장 · 프로젝트의 코디네이터가 바뀌면 다음 차례부터 코디네이터의
  *    도구가 바뀐다. 차례가 끝나면 부르는 쪽이 `release` 로 장부에서 지운다.
- * ⚠ 스레드를 끝내는 도구(`thread.done`, 10c-5)는 채널 스레드의 세션에만 준다. 코디네이터의 채널 세션 · 사람이 연 세션에는 서지 않는다.
+ * ⚠ 스레드를 끝내는 도구(`thread.done`, 10c-5)는 채널 스레드 · DM 스레드의 세션에만 준다. 코디네이터의 채널 세션 · DM 세션에는 서지 않는다.
+ * ⚠ DM 에서 스레드를 여는 도구(`dm.thread`, 2026-11-08)는 DM 세션에만 준다.
  * ⚠ 재생 차례에는 서버를 세우지 않는다. `replays` 를 켠 도구만 녹취의 호출로 처리기를 다시 부른다(`replayedTools`).
  */
 export interface SystemTurn
@@ -43,7 +44,11 @@ const grantedTools = async (instanceId: string, sessionId: string, config: Kerne
 {
     const [teams, projects, session] = await Promise.all([config.store.listTeams(config.tenantId), config.store.listProjects(config.tenantId), config.store.getSession(config.tenantId, sessionId)]);
 
-    return toolsFor(tools, { coordinator: isCoordinator(teams, projects, { type: "instance", instanceId }), thread: session?.threadId !== undefined });
+    return toolsFor(tools, {
+        coordinator: isCoordinator(teams, projects, { type: "instance", instanceId }),
+        thread: session?.threadId !== undefined || session?.header.dmThread !== undefined,
+        dm: session?.header.dm === true,
+    });
 };
 
 /** 그 세션에 붙을 도구의 이름(모델이 보는 이름). 서버는 세우지 않는다. 브리핑이 더 꺼내 볼 도구를 적을 때 쓴다 */

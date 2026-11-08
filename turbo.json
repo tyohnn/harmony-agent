@@ -36,7 +36,21 @@
         "http_proxy",
         "https_proxy",
         "no_proxy",
-        "NODE_EXTRA_CA_CERTS"
+        "NODE_EXTRA_CA_CERTS",
+        // 배포(Vercel)의 프로젝트에 넣은 서버의 설정과 비밀. 모두 함수가 돌 때 읽고 빌드의 산출물은 바꾸지 않으므로 해시에 넣지 않고 통과만 시킨다.
+        // 적지 않으면 turbo 가 빌드마다 「turbo.json 에 없다」고 경고한다. Vercel 에 변수를 더하면 여기에도 더한다
+        "SUPABASE_URL",
+        "SUPABASE_PUBLISHABLE_KEY",
+        "SUPABASE_SECRET_KEY",
+        "OS_PUBLIC_URL",
+        "CRON_SECRET",
+        "DRIVE_BYTES",
+        "KERNEL_APP_SECRET",
+        "KERNEL_ASSERTION_KEY",
+        "KERNEL_VAULT_KEY",
+        "KERNEL_DURABLE",
+        "KERNEL_DISPATCH",
+        "KERNEL_WAKE_CLOCK"
     ],
     "tasks": {
         "dev": {

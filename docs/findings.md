@@ -1069,4 +1069,5 @@ C-6 의 샌드박스 어댑터로 자리의 샌드박스에 agent-browser 를 �
 | 연결 직후의 주소는 `url` 이 아니라 `tabs` 로 온다. 프레임의 그림 높이(577)와 `deviceHeight`(720)가 다르다. 곁칸은 둘 다 그림 쪽을 따른다 | 실물 |
 | Limited 가 막은 호스트는 `net::ERR_NAME_NOT_RESOLVED` 다 | 실물 |
 | 모델이 Bash 의 agent-browser 로 사람이 보는 탭을 움직이는지 | 추측. 실물 차례로 재지 않았다 |
-| 데몬 · Chromium 을 `os-agent` 로 띄우면(설치 · 문지기는 기본 사용자) 첫 자리 59초에 `ready` 이고, 데몬과 Chrome 은 uid 4242 · Chrome 은 `/home/os-agent/.agent-browser` · 프로필은 `seat/.browser-profile` 에 선다. 같은 HOME · 프로필로 `os-agent` 가 부른 `get url` 이 서버가 연 주소를 돌려준다. `seat` · 홈 · `/tmp` 밖에 uid 4242 의 파일이 없다 | 실물(2026-11-08, 보안 리뷰 #32) |
+| 데몬 · Chromium 을 `os-agent` 로 띄우면(설치 · 문지기는 기본 사용자) 첫 자리 59초에 `ready` 이고, 데몬과 Chrome 은 uid 4242 · Chrome 은 `/home/os-agent/.agent-browser`(뒤에 `.browser/home` 으로 옮겼다) · 프로필은 `seat/.browser-profile` 에 선다. 같은 HOME · 프로필로 `os-agent` 가 부른 `get url` 이 서버가 연 주소를 돌려준다. `seat` · 홈 · `/tmp` 밖에 uid 4242 의 파일이 없다 | 실물(2026-11-08, 보안 리뷰 #32) |
+| 설치하려고 정책을 넓히기 전에 잠금을 쥐고 `pkill -STOP -u os-agent` 로 멈추면, 에이전트가 1초마다 `s3.amazonaws.com` 을 부르던 반복이 설치하는 45초 동안 한 번도 돌지 않고(늘 `000`), 정책을 되돌린 뒤 `pkill -CONT` 로 다시 돈다. 설치 중에 에이전트 사용자로 띄운 명령은 잠금이 풀린 뒤에야 돈다. 기본 사용자가 `.browser/home` 에 받은 Chromium 을 `AGENT_BROWSER_EXECUTABLE_PATH` 로 주면 데몬과 Chrome 이 `os-agent` 로 뜨고 `get url` 이 연 주소를 돌려준다 | 실물(2026-11-08, 보안 리뷰 #36) |

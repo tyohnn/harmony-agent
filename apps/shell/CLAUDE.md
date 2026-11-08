@@ -43,7 +43,7 @@
 | `POST /api/org/invitations` · `DELETE …/[id]` | 초대 만들기(링크는 이 답에만 실린다, 같은 이메일에 기다리는 초대가 있으면 409) · 취소 |
 | `GET /api/invitations/[token]` · `POST …/accept` · `POST …/account` | 링크의 미리 보기(로그인 없이, 틀린 토큰 404) · 받기(세션만 본다, 다른 이메일 403 · 취소 · 만료 · 이미 씀 410) · 링크에서 계정을 만들고 참여하기(로컬 어댑터만, 계정이 있으면 409 · Supabase 면 501) |
 | `GET` · `POST /api/sessions` | 세션 목록(`?project=` · `?archived=1`, 부른 사람의 DM 세션에 `dm: true`)과 첫 말로 세션 열기. `instanceId` 를 주면 그 배포와의 DM 에 잇거나 연다(`sendToDm`, 프로젝트를 주면 그 프로젝트의 스레드) |
-| `GET` · `PATCH` · `DELETE /api/sessions/[id]` | 세션의 요약, 이름 · 보관 · 고정 바꾸기, 지우기 |
+| `GET` · `PATCH` · `DELETE /api/sessions/[id]` | 세션의 요약, 이름 · 보관 · 고정 바꾸기, 지우기. DM 의 스레드(2026-11-08): `GET` · `POST …/threads`(그 DM 의 스레드 · 사람이 제 DM 의 답에서 열기 `{ text, turn? }`, 볼 수 없는 DM · 남의 DM 은 404) · `POST …/done`(스레드의 「완료하기」, DM 에 알림만 붙인다, 남의 스레드는 404). 화면은 `components/dm/DmThreads`(본문의 스레드 카드 · 답 아래 「답글 n개」와 「스레드에서 답하기」(대화 상자는 화면에 하나) · 머리의 「스레드 n」이 여는 곁칸: 내 답변 대기 중 · 진행 중 · 해결됨 · 스레드 화면의 「DM으로 돌아가기」 · 「완료하기」), 규칙과 창구의 모양(Effect Schema)은 `lib/dmThreads.ts` |
 | `POST /api/sessions/[id]/messages` | 이어 말한다. 도는 차례가 있으면 대기열에 서고 `202 · queued` 다 |
 | `POST /api/sessions/[id]/interrupt` | 도는 차례를 멈춘다 |
 | `POST` · `DELETE /api/sessions/[id]/queue/[queueId]` | 대기열의 말을 지금 보내거나 뺀다 |
