@@ -79,21 +79,41 @@ test("개발자가 콘솔에서 묶음을 올려 내고, 심사자가 승인해 
     const app = page.locator(`[data-bundle="${appId}"]`);
 
     await app.getByRole("button", { name: "제출하기" }).click();
+    await expect(page.locator('[data-status="MCP 설정"]')).toContainText("설정 완료");
+    await page.getByRole("tab", { name: "MCP" }).click();
     await expect(page.getByRole("list", { name: "검사" }).locator('[data-check="domain"]')).toContainText("통과");
     await expect(page.getByRole("list", { name: "검사" })).not.toContainText("고칠 것");
+    await page.screenshot({ path: test.info().outputPath("console-submit.png") });
 
-    for (const [kind, count] of [["성공 케이스", 5], ["실패 케이스", 3]] as const)
+    // 리뷰 정보가 덜 된 채 누르면 빠진 단계로 시트가 열린다
+    await page.getByRole("button", { name: "심사 요청하기" }).click();
+
+    const sheet = page.getByRole("dialog", { name: "리뷰 정보" });
+
+    for (const [kind, label, count] of [["positive", "테스트 케이스", 5], ["negative", "실패 케이스", 3]] as const)
     {
-        for (let index = 1; index <= count; index += 1)
+        for (let index = 0; index < count; index += 1)
         {
-            await page.getByLabel(`${kind} ${index} 사람이 말한 것`).fill(`${kind} 말 ${index}`);
-            await page.getByLabel(`${kind} ${index} 보여야 할 것`).fill(`${kind} 결과 ${index}`);
+            await sheet.getByRole("tab", { name: `${label} ${index + 1}` }).click();
+
+            const panel = sheet.getByRole("tabpanel", { name: `${label} ${index + 1}` });
+
+            await panel.getByLabel("시나리오", { exact: true }).fill(`${label} 말 ${index + 1}`);
+            await panel.getByLabel("기대 결과", { exact: true }).fill(`${label} 결과 ${index + 1}`);
+            await expect(sheet.locator(`[data-case-tab="${kind}-${index}"]`).getByLabel("채움")).toBeVisible();
         }
+
+        await sheet.getByRole("button", { name: "다음" }).click();
     }
 
-    await page.getByLabel("릴리스 노트").fill("첫 버전이에요.");
-    await page.getByLabel("리뷰 계정 (선택)").fill("review@example.com / 시험용");
-    await page.getByRole("button", { name: "제출하기" }).click();
+    await sheet.getByLabel("릴리스 노트").fill("첫 버전이에요.");
+    await page.screenshot({ path: test.info().outputPath("console-review-sheet.png") });
+    await sheet.getByRole("button", { name: "다음" }).click();
+    await sheet.getByLabel("리뷰 계정 (선택)").fill("review@example.com / 시험용");
+    await expect(sheet.locator('[data-missing="true"]')).toHaveCount(0);
+    await sheet.getByRole("button", { name: "저장" }).click();
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "심사 요청하기" }).click();
 
     await expect(page.locator('[data-slot="submission-status"]')).toHaveText("심사 대기");
     await expect(page.getByRole("list", { name: "심사 기록" }).locator('[data-event="agent-note"]')).toContainText("첫 버전이에요.");
