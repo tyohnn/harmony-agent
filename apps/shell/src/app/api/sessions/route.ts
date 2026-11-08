@@ -35,7 +35,7 @@ export const POST = asPerson(async (request, _context: unknown, kernel): Promise
 
     if (body.instanceId === undefined)
     {
-        return Response.json({ error: "말을 받을 에이전트를 골라 주세요." }, { status: 400 });
+        return Response.json({ error: "보낼 에이전트를 골라 주세요." }, { status: 400 });
     }
 
     const scope = body.projectId === undefined ? {} : { projectId: body.projectId };

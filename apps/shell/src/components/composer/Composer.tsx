@@ -178,7 +178,7 @@ export function Composer(props: ComposerProps)
                     : (
                         <ul role="listbox" aria-label="멘션" className="flex max-h-56 flex-col overflow-y-auto rounded-lg border border-border bg-popover py-1 text-[length:var(--ui-text-sm)]">
                             {found.length === 0
-                                ? <li className="px-3 py-1.5 text-muted-foreground">찾는 파일 · 채널 · 앱이 없어요.</li>
+                                ? <li className="px-3 py-1.5 text-muted-foreground">맞는 파일 · 채널 · 앱이 없어요.</li>
                                 : found.map((candidate, index) => (
                                     <li key={mentionKey(candidate)} role="option" aria-selected={index === highlight}>
                                         <button type="button" className={`flex w-full min-w-0 items-baseline gap-2 px-3 py-1.5 text-left ${index === highlight ? "bg-muted" : ""}`} onMouseDown={(event) => event.preventDefault()} onClick={() => pickMention(candidate)}>

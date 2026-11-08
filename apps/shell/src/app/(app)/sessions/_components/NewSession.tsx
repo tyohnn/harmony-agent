@@ -91,9 +91,7 @@ export function NewSession()
                                     </NativeSelect>
                                 </label>
                             )}
-                        <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">
-                            {instance === undefined ? "말을 받을 에이전트를 불러오고 있어요." : `「${instance.name}」에게 보내요. 지난 DM에 이어져요.`}
-                        </p>
+                        {instance === undefined ? null : <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">지난 DM에 이어서 보내요.</p>}
                     </div>
                     <Composer
                         key={draft ?? ""}
@@ -119,7 +117,7 @@ export function NewSession()
 
                             if (id === undefined)
                             {
-                                setError(instanceId === "" ? "말을 받을 에이전트가 없어요. 에이전트를 먼저 배포해 주세요." : "보내지 못했어요. 다시 보내 주세요.");
+                                setError(instanceId === "" ? "보낼 에이전트가 없어요. 에이전트를 배포한 뒤 다시 보내 주세요." : "보내지 못했어요. 다시 보내 주세요.");
 
                                 return false;
                             }
