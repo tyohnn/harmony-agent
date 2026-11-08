@@ -6,6 +6,7 @@ import { Schema } from "effect";
 
 import { AppConsent, toggled } from "@/components/apps/AppConsent";
 import { AppConnection } from "@/components/apps/AppConnection";
+import { ConnectorStatus } from "@/components/apps/ConnectorStatusPanel";
 import { LogoTile } from "@/components/apps/LogoTile";
 import { ScreenFrame } from "@/components/screen/ScreenFrame";
 import { paths } from "@/lib/paths";
@@ -162,7 +163,7 @@ function ConnectionName({ appId, name, onRenamed }: { readonly appId: string; re
     );
 }
 
-function Connections({ row, onChanged }: { readonly row: StoreConnectorRow; readonly onChanged: () => void })
+function Connections({ row, onChanged, taken }: { readonly row: StoreConnectorRow; readonly onChanged: () => void; readonly taken: boolean })
 {
     const [adding, setAdding] = useState(false);
     const { connector, connections } = row;
@@ -177,7 +178,7 @@ function Connections({ row, onChanged }: { readonly row: StoreConnectorRow; read
                 return (
                     <div key={appId} className="flex flex-col gap-2">
                         {many ? <ConnectionName appId={appId} name={name} onRenamed={onChanged} /> : null}
-                        <AppConnection appId={appId} appName={name} />
+                        {taken ? null : <AppConnection appId={appId} appName={name} />}
                     </div>
                 );
             })}
@@ -186,6 +187,23 @@ function Connections({ row, onChanged }: { readonly row: StoreConnectorRow; read
                 : <div><Button variant="outline" onClick={() => setAdding(true)}>다른 계정 연결하기</Button></div>}
             <Link href={paths.apps()} className="text-[length:var(--ui-text-sm)] underline-offset-4 hover:underline">설치한 앱에서 보기</Link>
         </section>
+    );
+}
+
+/**
+ * 설치한 커넥터의 연결 자리. 연결이 하나이고 안 붙었거나 끊겼으면 머리 밑에 가운데 판(`ConnectorStatus`)이 서고, 그 연결의 단추는 판이 갖는다.
+ * 연결이 여럿이면 판 없이 연결마다의 줄이 그대로 선다.
+ */
+function InstalledConnections({ row, onChanged }: { readonly row: StoreConnectorRow; readonly onChanged: () => void })
+{
+    const [taken, setTaken] = useState(false);
+    const [only] = row.connections.length === 1 ? row.connections : [];
+
+    return (
+        <>
+            {only === undefined ? null : <ConnectorStatus appId={only.appId} name={only.label ?? row.connector.name} logo={row.connector.logo} url={row.connector.url} onTaken={setTaken} />}
+            <Connections row={row} onChanged={onChanged} taken={taken} />
+        </>
     );
 }
 
@@ -231,7 +249,7 @@ export function ConnectorDetail({ params }: { readonly params: Promise<{ slug: s
                     ? null
                     : <a href={connector.docsUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[length:var(--ui-text-sm)] underline-offset-4 hover:underline">서비스 문서<ExternalLink className="size-3.5" aria-hidden /></a>}
             </Card>
-            {row.installed ? <Connections row={row} onChanged={load} /> : <Installer row={row} onInstalled={load} />}
+            {row.installed ? <InstalledConnections row={row} onChanged={load} /> : <Installer row={row} onInstalled={load} />}
             <section aria-labelledby="connector-tools" className="flex flex-col gap-2">
                 <h2 id="connector-tools" className="font-medium">도구</h2>
                 <ToolList row={row} />
