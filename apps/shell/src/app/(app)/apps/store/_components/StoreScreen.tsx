@@ -16,6 +16,7 @@ import { authLabel, StoreConnectorRow } from "@/lib/store";
 import { ErrorText } from "@/components/screen/ErrorText";
 
 import { StoreApps } from "./StoreApps";
+import { StoreCardsPending } from "./StoreCardsPending";
 
 /**
  * 앱 › 스토어(7c). 탭은 커넥터와 앱이다. 커넥터 탭은 운영이 미리 등록한 공개 MCP 서버(노션 · 버셀 · 수파베이스 …)와 내가 등록한 커넥터이고,
@@ -60,7 +61,7 @@ function StoreConnectors()
 
     if (rows === null)
     {
-        return null;
+        return <StoreCardsPending label="커넥터" />;
     }
 
     if (rows === undefined)
@@ -69,9 +70,25 @@ function StoreConnectors()
     }
 
     return (
-        <ul aria-label="커넥터" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <ul aria-label="커넥터" data-reveal="" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {rows.map((row) => <ConnectorCard key={row.connector.id} row={row} />)}
         </ul>
+    );
+}
+
+/** 탭을 주소에서 읽기 전의 스토어. 같은 머리와 탭에 첫 탭(커넥터)의 칸이 막대로 선다 */
+export function StoreScreenPending()
+{
+    return (
+        <ScreenFrame title="스토어">
+            <Tabs value="connectors" className="gap-4">
+                <TabsList variant="line">
+                    <TabsTrigger value="connectors">커넥터</TabsTrigger>
+                    <TabsTrigger value="apps">앱</TabsTrigger>
+                </TabsList>
+                <TabsContent value="connectors"><StoreCardsPending label="커넥터" /></TabsContent>
+            </Tabs>
+        </ScreenFrame>
     );
 }
 

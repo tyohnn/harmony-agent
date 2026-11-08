@@ -18,6 +18,8 @@ import { json, read, send } from "@/lib/request";
 import { logoSrc, StoreAppView } from "@/lib/store";
 import { ErrorText } from "@/components/screen/ErrorText";
 
+import { StoreDetailPending } from "./StoreCardsPending";
+
 /**
  * 스토어의 앱 하나(7c-4). 무엇을 하는지 · 만든 이 · 해 볼 말 · 청하는 권한 · 스킬을 보이고, 동의를 지나 설치한다. 설치했으면 연결과 「앱 열기」가
  * 서고, 새 판이 권한을 더 청하면 「업데이트」가 그 권한의 동의를 다시 묻는다.
@@ -93,7 +95,7 @@ export function StoreAppDetail({ params }: { readonly params: Promise<{ slug: st
 
     if (row === null)
     {
-        return null;
+        return <StoreDetailPending />;
     }
 
     if (row === undefined)

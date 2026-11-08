@@ -6,8 +6,9 @@ import { Schema } from "effect";
 import type { SpaceScope } from "@os-playground/agents";
 
 import { EmptyState } from "@os-playground/blocks/empty-state";
+import { PendingText } from "@os-playground/blocks/pending";
 
-import { DriveBrowser } from "@/components/drive/DriveBrowser";
+import { DriveBrowser, DriveBrowserPending } from "@/components/drive/DriveBrowser";
 import { FillScreenFrame } from "@/components/screen/ScreenFrame";
 import { fetchMe } from "@/lib/meApi";
 import { paths } from "@/lib/paths";
@@ -103,9 +104,9 @@ export function DriveScreen({ params, kind }: { readonly params?: Promise<{ id: 
     const readOnly = kind === "agent" && known?.owner === false;
 
     return (
-        <FillScreenFrame title={name}>
+        <FillScreenFrame title={name === "" ? <PendingText length={6} /> : name}>
             {space === undefined
-                ? viewer === "failed" ? <EmptyState className="m-auto" title="이 공간을 찾지 못했어요" description="잠시 뒤 다시 열어 주세요." /> : null
+                ? viewer === "failed" ? <EmptyState className="m-auto" title="이 공간을 찾지 못했어요" description="잠시 뒤 다시 열어 주세요." /> : <DriveBrowserPending className="min-h-0 flex-1" />
                 : (
                     <DriveBrowser
                         space={space}
@@ -113,6 +114,16 @@ export function DriveScreen({ params, kind }: { readonly params?: Promise<{ id: 
                         {...(readOnly ? { readOnly: "조직 소유자만 파일을 올리고 만들 수 있어요." } : {})}
                     />
                 )}
+        </FillScreenFrame>
+    );
+}
+
+/** 주소의 번호를 기다리는 동안의 드라이브 화면. 같은 틀에 이름 자리와 파일 나무가 막대로 선다 */
+export function DriveScreenPending()
+{
+    return (
+        <FillScreenFrame title={<PendingText length={6} />}>
+            <DriveBrowserPending className="min-h-0 flex-1" />
         </FillScreenFrame>
     );
 }

@@ -6,6 +6,8 @@ import { PageHeader } from "@os-playground/blocks/page-header";
 import { PendingText } from "@os-playground/blocks/pending";
 import { SidebarTrigger } from "@os-playground/ui/components/sidebar";
 
+import { PendingSection } from "./Pending";
+
 /**
  * 루트 메뉴(에이전트 · 팀 · 앱 · 드라이브) 아래 화면의 틀. 머리 줄(사이드바 여닫기 · 화면 이름)과 본문.
  *
@@ -47,22 +49,24 @@ export function ScreenFrame({ title, actions, children }: { readonly title: stri
 /**
  * 화면의 값이 오기 전의 `ScreenFrame`. 같은 머리 줄과 본문에 `PageHeader` 의 `loading` 이 선다.
  *
+ * ⚠ 제목을 알면(`title`) 제목이, 모르면 막대가 선다. 단추(`actions`)와 본문의 기다리는 얼굴(`children`)은 화면이 채운 모양에 맞춰 넘긴다.
  * ⚠ 주소의 번호(`params`)를 기다리는 `<Suspense>` 의 fallback 과, 화면이 첫 값을 읽는 동안의 얼굴로 함께 쓴다. 두 때가 같은 얼굴이라
  *    번호가 풀리고 값이 오는 사이에 화면이 비었다가 다시 서지 않는다(`.claude/rules/screens.md` 「정적 껍데기」).
  */
-export function ScreenPending()
+export function ScreenPending({ title, actions, children }: { readonly title?: string; readonly actions?: ReactNode; readonly children?: ReactNode })
 {
     return (
         <div className="flex h-full min-h-0 flex-col" aria-busy>
-            <TopBar title={<PendingText length={6} />} />
+            <TopBar title={title ?? <PendingText length={6} />} />
             <CenteredBody>
-                <PageHeader loading />
+                {title === undefined ? <PageHeader loading actions={actions} /> : <PageHeader title={title} actions={actions} />}
+                {children}
             </CenteredBody>
         </div>
     );
 }
 
-export function FillScreenFrame({ title, actions, children }: { readonly title: string; readonly actions?: ReactNode; readonly children: ReactNode })
+export function FillScreenFrame({ title, actions, children }: { readonly title: ReactNode; readonly actions?: ReactNode; readonly children: ReactNode })
 {
     return (
         <div className="flex h-full min-h-0 flex-col">
@@ -70,6 +74,41 @@ export function FillScreenFrame({ title, actions, children }: { readonly title: 
             <div className="flex min-h-0 flex-1 flex-col border-t border-border">
                 {actions === undefined ? null : <div className="flex items-center gap-2 px-6 py-2">{actions}</div>}
                 {children}
+            </div>
+        </div>
+    );
+}
+
+/**
+ * 이동 경로 · 큰 제목 · 양식으로 서는 화면(환경 만들기 · 배포 만들기 · 템플릿 넣기)의 기다리는 얼굴. 머리 줄의 경로와 제목은 알면 그대로,
+ * 모르면 막대로 서고, 양식 자리에는 칸 몇 개의 막대가 선다.
+ *
+ * ⚠ 경로의 마디가 `undefined` 면 그 마디가 막대다. 값으로 서는 이름(에이전트 · 템플릿)이 그렇다.
+ */
+export function FormScreenPending({ crumbs, title, width = "max-w-4xl" }: {
+    readonly crumbs: ReadonlyArray<string | undefined>;
+    readonly title: string;
+    readonly width?: "max-w-3xl" | "max-w-4xl";
+})
+{
+    return (
+        <div className="flex h-full min-h-0 flex-col" aria-busy>
+            <div className="flex h-12 shrink-0 items-center gap-2 px-3">
+                <SidebarTrigger className="-ml-1 text-muted-foreground" aria-label="메뉴 열고 닫기" />
+                <nav aria-label="이동 경로" className="flex items-center gap-2 text-[length:var(--ui-text-sm)]">
+                    {crumbs.map((crumb, index) => (
+                        <span key={index} className="flex items-center gap-2">
+                            {index === 0 ? null : <span className="text-muted-foreground">/</span>}
+                            <span className={index === crumbs.length - 1 ? "" : "text-muted-foreground"}>{crumb ?? <PendingText length={6} />}</span>
+                        </span>
+                    ))}
+                </nav>
+            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto">
+                <div className={`mx-auto flex w-full ${width} flex-col gap-6 px-6 py-8`}>
+                    <h1 className="text-[length:var(--ui-text-2xl)] font-semibold">{title}</h1>
+                    <PendingSection blocks={3} />
+                </div>
             </div>
         </div>
     );

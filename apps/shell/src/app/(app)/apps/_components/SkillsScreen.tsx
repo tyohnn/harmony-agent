@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import { EmptyState } from "@os-playground/blocks/empty-state";
+import { PendingText } from "@os-playground/blocks/pending";
 import { Badge } from "@os-playground/ui/components/badge";
 import { Button } from "@os-playground/ui/components/button";
 import { Card } from "@os-playground/ui/components/card";
@@ -108,15 +109,22 @@ export function SkillsScreen()
 
     return (
         <ScreenFrame title="스킬" actions={<Button onClick={() => setCreating(true)}><Plus data-icon="inline-start" aria-hidden />스킬 만들기</Button>}>
-            {skills === null
-                ? null
-                : skills === undefined
+            {skills === undefined
                     ? <ErrorText>스킬을 읽지 못했어요. 새로고침해 주세요.</ErrorText>
-                    : skills.length === 0
+                    : skills?.length === 0
                         ? <EmptyState media={<Sparkles className="size-6" aria-hidden />} title="아직 만든 스킬이 없어요" description="앱에 속하지 않은 스킬을 만들어 팀 · 프로젝트 · 배포에 붙일 수 있어요." action={<Button onClick={() => setCreating(true)}>스킬 만들기</Button>} />
                         : (
-                            <ul aria-label="스킬" className="flex flex-col gap-2">
-                                {skills.map((skill) => (
+                            <ul aria-label="스킬" aria-busy={skills === null || undefined} data-reveal={skills === null ? undefined : ""} className="flex flex-col gap-2">
+                                {skills === null ? [7, 10].map((length) => (
+                                    <li key={length} aria-hidden>
+                                        <Card className="flex-row items-center gap-3 px-4 py-3">
+                                            <div className="flex min-w-0 flex-col">
+                                                <span className="font-medium"><PendingText length={length} /></span>
+                                                <span className="truncate text-[length:var(--ui-text-sm)] text-muted-foreground"><PendingText length={length * 3} /></span>
+                                            </div>
+                                        </Card>
+                                    </li>
+                                )) : skills.map((skill) => (
                                     <li key={skill.id} data-skill={skill.name}>
                                         <Card className="flex-row items-center gap-3 px-4 py-3">
                                             <div className="flex min-w-0 flex-col">

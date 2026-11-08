@@ -4,6 +4,7 @@ import { use, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
+import { PendingText } from "@os-playground/blocks/pending";
 import type { SpaceScope } from "@os-playground/agents";
 import { EmptyState } from "@os-playground/blocks/empty-state";
 import { Badge } from "@os-playground/ui/components/badge";
@@ -16,6 +17,7 @@ import { ConnectionList } from "@/components/apps/ConnectionList";
 import { PurposeField } from "@/components/channel/PurposeField";
 import { visibilityHint } from "@/components/channel/VisibilityChoice";
 import { DriveBrowser } from "@/components/drive/DriveBrowser";
+import { PendingSection } from "@/components/screen/Pending";
 import { ScreenFrame, ScreenPending } from "@/components/screen/ScreenFrame";
 import { paths } from "@/lib/paths";
 import { teamDetail, type TeamDetail } from "@/lib/teamsApi";
@@ -37,6 +39,37 @@ import { OpenProjectDialog } from "./OpenProjectDialog";
  * ⚠ 「앱 · 스킬」은 이 팀에 붙인 앱과 독립 스킬이다(`AttachedPanel`). 팀원이 붙이고 뗀다. 「연결」과 달리 계정을 맺는 일이 아니다.
  * ⚠ 「연결」은 이 팀 채널의 에이전트가 앱을 쓸 때의 연결이다. 비공개 채널은 채널의 연결을 구성원이 맺고, 공개 채널은 조직 전체 연결을 쓴다.
  */
+/** 팀이 오기 전의 팀 설정. 같은 단추와 탭이 서고, 이름 · 공개 범위 · 탭 본문의 자리만 막대로 선다 */
+export function TeamSettingsPending()
+{
+    return (
+        <ScreenPending
+            actions={
+                <>
+                    <Button variant="outline" disabled>이 팀으로 템플릿 만들기</Button>
+                    <Button variant="outline" disabled>프로젝트 만들기</Button>
+                    <Button disabled>채널 열기</Button>
+                </>
+            }
+        >
+            <p aria-hidden className="flex items-center gap-2 text-[length:var(--ui-text-sm)]">
+                <Hash className="size-4 text-muted-foreground" aria-hidden />
+                <PendingText length={20} />
+            </p>
+            <Tabs value="members" className="gap-4">
+                <TabsList variant="line">
+                    <TabsTrigger value="members">팀원</TabsTrigger>
+                    <TabsTrigger value="space">팀 공간</TabsTrigger>
+                    <TabsTrigger value="projects">프로젝트</TabsTrigger>
+                    <TabsTrigger value="attached">앱 · 스킬</TabsTrigger>
+                    <TabsTrigger value="connections">연결</TabsTrigger>
+                </TabsList>
+                <TabsContent value="members"><PendingSection blocks={1} /></TabsContent>
+            </Tabs>
+        </ScreenPending>
+    );
+}
+
 export function TeamSettings({ params }: { readonly params: Promise<{ id: string }> })
 {
     const { id } = use(params);
@@ -80,7 +113,7 @@ export function TeamSettings({ params }: { readonly params: Promise<{ id: string
 
     if (detail === null)
     {
-        return <ScreenPending />;
+        return <TeamSettingsPending />;
     }
 
     if (detail === undefined)

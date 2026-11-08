@@ -9,6 +9,7 @@ import { Button } from "@os-playground/ui/components/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@os-playground/ui/components/table";
 import { Layers } from "@os-playground/ui/icons";
 
+import { PendingTableRows } from "@/components/screen/Pending";
 import { ScreenFrame } from "@/components/screen/ScreenFrame";
 import { paths } from "@/lib/paths";
 import { listTemplates, type TemplateRow } from "@/lib/templatesApi";
@@ -36,11 +37,9 @@ export function TemplatesList()
 
     return (
         <ScreenFrame title="템플릿">
-            {templates === null
-                ? null
-                : templates === undefined
+            {templates === undefined
                     ? <ErrorText>템플릿 목록을 읽지 못했어요. 새로고침해 주세요.</ErrorText>
-                    : templates.length === 0
+                    : templates?.length === 0
                         ? (
                             <EmptyState
                                 media={<Layers className="size-6" aria-hidden />}
@@ -50,7 +49,7 @@ export function TemplatesList()
                             />
                         )
                         : (
-                            <Table aria-label="템플릿">
+                            <Table aria-label="템플릿" aria-busy={templates === null || undefined}>
                                 <TableHeader>
                                     <TableRow>
                                         <TableHead>이름</TableHead>
@@ -59,8 +58,8 @@ export function TemplatesList()
                                         <TableHead>마지막 업데이트</TableHead>
                                     </TableRow>
                                 </TableHeader>
-                                <TableBody>
-                                    {templates.map((template) => (
+                                <TableBody data-reveal={templates === null ? undefined : ""}>
+                                    {templates === null ? <PendingTableRows columns={4} /> : templates.map((template) => (
                                         <TableRow key={template.id} className="cursor-pointer" onClick={() => router.push(paths.template(template.id))}>
                                             <TableCell>
                                                 <span className="flex flex-col">

@@ -12,6 +12,7 @@ import { Plus } from "@os-playground/ui/icons";
 
 import { ENVIRONMENT_PRESETS } from "@os-playground/agents";
 
+import { PendingTableRows } from "@/components/screen/Pending";
 import { ScreenFrame } from "@/components/screen/ScreenFrame";
 import { computerLabel, networkLabel, packagesLabel, resourcesLabel } from "@/lib/environments";
 import { listEnvironments, type EnvironmentRow } from "@/lib/environmentsApi";
@@ -67,10 +68,10 @@ export function EnvironmentsList()
                 </ul>
             </section>
             {environments === undefined ? <ErrorText>환경을 읽지 못했어요. 다시 열어 주세요.</ErrorText> : null}
-            {environments === null || environments === undefined
+            {environments === undefined
                 ? null
                 : (
-                    <Table aria-label="환경">
+                    <Table aria-label="환경" aria-busy={environments === null || undefined}>
                         <TableHeader>
                             <TableRow>
                                 <TableHead>이름</TableHead>
@@ -80,8 +81,8 @@ export function EnvironmentsList()
                                 <TableHead>마지막 업데이트</TableHead>
                             </TableRow>
                         </TableHeader>
-                        <TableBody>
-                            {ordered.map((environment) => (
+                        <TableBody data-reveal={environments === null ? undefined : ""}>
+                            {environments === null ? <PendingTableRows columns={5} rows={1} /> : ordered.map((environment) => (
                                 <TableRow key={environment.id} data-archived={environment.archivedAt !== undefined} className="cursor-pointer data-[archived=true]:text-muted-foreground" onClick={() => router.push(paths.environment(environment.id))}>
                                     <TableCell className="max-w-xs">
                                         <span className="flex items-center gap-2">

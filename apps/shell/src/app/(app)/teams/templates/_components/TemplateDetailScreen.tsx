@@ -12,12 +12,12 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@os-playground/ui/components/tabs";
 import { Download, Layers, MoreHorizontal } from "@os-playground/ui/icons";
 
-import { DetailFrame } from "@/components/config/DetailFrame";
+import { DetailFrame, DetailFramePending } from "@/components/config/DetailFrame";
 import { VersionBar, type ConfigView } from "@/components/config/VersionBar";
 import { paths } from "@/lib/paths";
 import { cleanTemplate, issueView, templateLabel, type TemplateTab } from "@/lib/templates";
 import { copyTemplate, saveTemplate, templateDetail, type TemplateDetail } from "@/lib/templatesApi";
-import { ScreenPending } from "@/components/screen/ScreenFrame";
+import { PendingSection } from "@/components/screen/Pending";
 import { useNowOnce } from "@/lib/useNow";
 
 import { since } from "../../../agents/_components/labels";
@@ -71,6 +71,29 @@ function Notice({ notice, issues, template, onGo }: { readonly notice: string | 
     );
 }
 
+/** 템플릿이 오기 전의 상세. 같은 틀에 「넣기」와 탭은 그대로, 제목 · 번호와 구성의 자리만 막대로 선다 */
+export function TemplateDetailPending()
+{
+    return (
+        <DetailFramePending
+            crumbs={[{ label: "팀", href: paths.teams() }, { label: "템플릿", href: paths.templates() }]}
+            icon={<Layers className="size-6 text-muted-foreground" aria-hidden />}
+            actions={<Button disabled><Download data-icon="inline-start" aria-hidden />넣기</Button>}
+        >
+            <Tabs value="config" className="pt-6">
+                <TabsList variant="line">
+                    <TabsTrigger value="config">구성</TabsTrigger>
+                    <TabsTrigger value="members">팀원</TabsTrigger>
+                    <TabsTrigger value="schedules">일정</TabsTrigger>
+                    <TabsTrigger value="space">공간 틀</TabsTrigger>
+                    <TabsTrigger value="history">버전 기록</TabsTrigger>
+                </TabsList>
+                <TabsContent value="config"><PendingSection /></TabsContent>
+            </Tabs>
+        </DetailFramePending>
+    );
+}
+
 export function TemplateDetailScreen({ params }: { readonly params: Promise<{ id: string }> })
 {
     const { id } = use(params);
@@ -114,7 +137,7 @@ export function TemplateDetailScreen({ params }: { readonly params: Promise<{ id
 
     if (detail === null || draft === null)
     {
-        return <ScreenPending />;
+        return <TemplateDetailPending />;
     }
 
     const record = detail.template;

@@ -9,6 +9,7 @@ import { Link as LinkIcon } from "@os-playground/ui/icons";
 
 import { paths } from "@/lib/paths";
 import { read } from "@/lib/request";
+import { PendingCardList } from "@/components/screen/Pending";
 import { ErrorText } from "@/components/screen/ErrorText";
 
 import { Accounts, AgentAccounts } from "./AgentAccounts";
@@ -55,7 +56,7 @@ export function ConnectionList({ target, note, orgNote }: {
 
     if (listed === null)
     {
-        return null;
+        return <PendingCardList label="앱 연결" tile detail={false} />;
     }
 
     if (listed === undefined)
@@ -71,7 +72,7 @@ export function ConnectionList({ target, note, orgNote }: {
     }
 
     return (
-        <div data-slot="connection-list" data-holder={listed.holder} className="flex flex-col gap-3">
+        <div data-slot="connection-list" data-holder={listed.holder} data-reveal="" className="flex flex-col gap-3">
             {shown === undefined ? null : <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">{shown}</p>}
             <ul aria-label="앱 연결" className="flex flex-col gap-2">
                 {listed.rows.map((row) => (

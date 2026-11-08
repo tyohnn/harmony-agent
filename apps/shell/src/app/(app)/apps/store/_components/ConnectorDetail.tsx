@@ -20,6 +20,8 @@ import { Field, FieldDescription, FieldLabel } from "@os-playground/ui/component
 import { Input } from "@os-playground/ui/components/input";
 import { ExternalLink } from "@os-playground/ui/icons";
 
+import { StoreDetailPending } from "./StoreCardsPending";
+
 /**
  * 스토어의 커넥터 하나(7c-1). 무엇을 하는지 · 연결 방식 · 도구 목록을 보이고, 이 조직에 설치하면 그 자리에서 로그인이나 API 키로 연결한다.
  *
@@ -201,7 +203,7 @@ export function ConnectorDetail({ params }: { readonly params: Promise<{ slug: s
 
     if (row === null)
     {
-        return null;
+        return <StoreDetailPending />;
     }
 
     if (row === undefined)

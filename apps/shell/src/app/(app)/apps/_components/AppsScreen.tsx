@@ -5,6 +5,7 @@ import { Schema } from "effect";
 
 import { AppManifest, AppPermission, consentItems, decodeManifest, PERMISSION_COPY } from "@os-playground/apps";
 import { EmptyState } from "@os-playground/blocks/empty-state";
+import { PendingText } from "@os-playground/blocks/pending";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@os-playground/ui/components/alert-dialog";
 import { Badge } from "@os-playground/ui/components/badge";
 import { Button } from "@os-playground/ui/components/button";
@@ -17,7 +18,7 @@ import { Blocks, Plus } from "@os-playground/ui/icons";
 import { AppConnection } from "@/components/apps/AppConnection";
 import { AppConsent, toggled } from "@/components/apps/AppConsent";
 import { AppPermissionsDialog } from "@/components/apps/AppPermissionsDialog";
-import { LogoTile } from "@/components/apps/LogoTile";
+import { LogoTile, LogoTilePending } from "@/components/apps/LogoTile";
 import { ScreenFrame } from "@/components/screen/ScreenFrame";
 import { removeApp } from "@/lib/appsApi";
 import { paths } from "@/lib/paths";
@@ -141,6 +142,26 @@ function InstallDialog({ open, onOpenChange, onInstalled }: { readonly open: boo
     );
 }
 
+/** 설치한 앱이 오기 전의 줄. 같은 카드에 로고 · 이름 · 설명 자리만 막대로 선다 */
+function PendingAppRows()
+{
+    return (
+        <>
+            {[6, 9].map((length) => (
+                <li key={length} aria-hidden>
+                    <Card className="flex-row items-center gap-3 px-4 py-3">
+                        <LogoTilePending />
+                        <span className="flex min-w-0 flex-col">
+                            <span className="font-medium"><PendingText length={length} /></span>
+                            <span className="truncate text-[length:var(--ui-text-sm)] text-muted-foreground"><PendingText length={length * 3} /></span>
+                        </span>
+                    </Card>
+                </li>
+            ))}
+        </>
+    );
+}
+
 export function AppsScreen()
 {
     const [apps, setApps] = useState<ReadonlyArray<InstalledApp> | undefined | null>(null);
@@ -158,16 +179,14 @@ export function AppsScreen()
     const install = <Button onClick={() => setInstalling(true)}><Plus data-icon="inline-start" aria-hidden />앱 설치</Button>;
 
     return (
-        <ScreenFrame title="설치한 앱" {...(apps === null || apps?.length === 0 ? {} : { actions: install })}>
-            {apps === null
-                ? null
-                : apps === undefined
+        <ScreenFrame title="설치한 앱" {...(apps?.length === 0 ? {} : { actions: install })}>
+            {apps === undefined
                     ? <ErrorText>앱 목록을 읽지 못했어요. 새로고침해 주세요.</ErrorText>
-                    : apps.length === 0
+                    : apps?.length === 0
                         ? <EmptyState media={<Blocks className="size-6" aria-hidden />} title="아직 설치한 앱이 없어요" action={install} />
                         : (
-                            <ul aria-label="설치한 앱" className="flex flex-col gap-2">
-                                {apps.map((app) => (
+                            <ul aria-label="설치한 앱" aria-busy={apps === null || undefined} data-reveal={apps === null ? undefined : ""} className="flex flex-col gap-2">
+                                {apps === null ? <PendingAppRows /> : apps.map((app) => (
                                     <li key={app.id} data-app={app.id}>
                                         <Card className="flex-row items-center gap-3 px-4 py-3">
                                             <LogoTile name={app.name} src={logoSrc(app.logo)} />

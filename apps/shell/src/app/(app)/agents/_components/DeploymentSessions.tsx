@@ -8,6 +8,7 @@ import { Schema } from "effect";
 import { EmptyState } from "@os-playground/blocks/empty-state";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@os-playground/ui/components/table";
 
+import { PendingTableRows } from "@/components/screen/Pending";
 import { ScreenFrame } from "@/components/screen/ScreenFrame";
 import { listInstances, type InstanceChoice } from "@/lib/agentsApi";
 import { statusWord } from "@/lib/format";
@@ -42,17 +43,18 @@ export const readDeploymentSessions = async (deployments: ReadonlyArray<Instance
         return deployment === undefined ? [] : [{ id: row.id, title: row.title, status: row.status, updatedAt: row.updatedAt, deployment: deployment.name }];
     });
 
-export function DeploymentSessionList({ sessions, when }: { readonly sessions: ReadonlyArray<DeploymentSession>; readonly when: (iso: string) => string })
+/** 배포로 연 세션의 표. 세션이 오기 전(`null`)에는 같은 표가 막대 줄로 선다 */
+export function DeploymentSessionList({ sessions, when }: { readonly sessions: ReadonlyArray<DeploymentSession> | null; readonly when: (iso: string) => string })
 {
     const router = useRouter();
 
-    if (sessions.length === 0)
+    if (sessions?.length === 0)
     {
         return <EmptyState title="아직 배포로 연 세션이 없어요" action={<Link href={paths.deployments()} className="underline underline-offset-4">배포 보기</Link>} />;
     }
 
     return (
-        <Table aria-label="세션">
+        <Table aria-label="세션" aria-busy={sessions === null || undefined}>
             <TableHeader>
                 <TableRow>
                     <TableHead>제목</TableHead>
@@ -61,8 +63,8 @@ export function DeploymentSessionList({ sessions, when }: { readonly sessions: R
                     <TableHead>마지막 활동</TableHead>
                 </TableRow>
             </TableHeader>
-            <TableBody>
-                {sessions.map((session) => (
+            <TableBody data-reveal={sessions === null ? undefined : ""}>
+                {sessions === null ? <PendingTableRows columns={4} /> : sessions.map((session) => (
                     <TableRow key={session.id} className="cursor-pointer" onClick={() => router.push(paths.session(session.id))}>
                         <TableCell className="max-w-md truncate"><Link href={paths.session(session.id)} className="font-medium hover:underline">{session.title}</Link></TableCell>
                         <TableCell>{session.deployment}</TableCell>
@@ -85,5 +87,5 @@ export function DeploymentSessions()
         void listInstances().then(readDeploymentSessions).then(setSessions);
     }, []);
 
-    return <ScreenFrame title="세션">{sessions === null ? null : <DeploymentSessionList sessions={sessions} when={(iso) => since(iso, now)} />}</ScreenFrame>;
+    return <ScreenFrame title="세션"><DeploymentSessionList sessions={sessions} when={(iso) => since(iso, now)} /></ScreenFrame>;
 }

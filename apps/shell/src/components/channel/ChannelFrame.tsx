@@ -38,7 +38,8 @@ function Idle({ label, children }: { readonly label: string; readonly children: 
 export function ChannelFrame({ closed, name, starred, onStar, lead, members, menu, tabs, value, onValueChange }: {
     /** 🔒 로 선다(비공개 채널) */
     readonly closed: boolean;
-    readonly name: string;
+    /** 채널 이름. 오기 전에는 막대(`PendingText`)를 넘긴다 */
+    readonly name: ReactNode;
     /** 고정 여부. `undefined` 면 ☆ 를 꺼 둔다 */
     readonly starred?: boolean;
     readonly onStar?: () => void;

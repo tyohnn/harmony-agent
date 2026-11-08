@@ -16,6 +16,7 @@ import { blankEnvironmentDraft, presetById, presetDraft, type EnvironmentIssue }
 
 import { draftOf, formOf, issuesAt, type EnvironmentForm } from "@/lib/environments";
 import { environmentDetail, saveEnvironment } from "@/lib/environmentsApi";
+import { FormScreenPending } from "@/components/screen/ScreenFrame";
 import { paths } from "@/lib/paths";
 import { read } from "@/lib/request";
 
@@ -52,7 +53,7 @@ export function EnvironmentEditor({ params, searchParams }: { readonly params?: 
 
     if (form === null || form === undefined)
     {
-        return form === null ? null : <p className="p-6 text-destructive">환경을 읽지 못했어요. 다시 열어 주세요.</p>;
+        return form === null ? <FormScreenPending crumbs={["환경"]} title={id === undefined ? "환경 만들기" : "환경 고치기"} /> : <p className="p-6 text-destructive">환경을 읽지 못했어요. 다시 열어 주세요.</p>;
     }
 
     const change: FormChange = (patch) => setForm({ ...form, ...patch });

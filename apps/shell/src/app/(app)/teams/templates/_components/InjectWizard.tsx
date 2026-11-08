@@ -14,6 +14,7 @@ import { SidebarTrigger } from "@os-playground/ui/components/sidebar";
 import { Textarea } from "@os-playground/ui/components/textarea";
 
 import { ConfigField } from "@/components/config/ConfigSection";
+import { FormScreenPending } from "@/components/screen/ScreenFrame";
 import { paths } from "@/lib/paths";
 import { fieldIssue, firstBlockedStep, issuesForStep, issueView, WIZARD_STEPS, type WizardStep } from "@/lib/templates";
 import { inject, injectContext, planInjection, templateDetail, type InjectContext, type InjectDraft, type PlanView, type TemplateDetail } from "@/lib/templatesApi";
@@ -57,6 +58,12 @@ function Problem({ text }: { readonly text: string | undefined })
     return text === undefined ? null : <p className="text-[length:var(--ui-text-sm)] text-destructive">{text}</p>;
 }
 
+/** 템플릿을 읽는 동안의 넣기 마법사. 경로의 템플릿 이름과 단계 자리가 막대로 선다 */
+export function InjectWizardPending()
+{
+    return <FormScreenPending crumbs={["팀", "템플릿", undefined, "넣기"]} title="템플릿 넣기" width="max-w-3xl" />;
+}
+
 export function InjectWizard({ params }: { readonly params: Promise<{ id: string }> })
 {
     const { id } = use(params);
@@ -97,7 +104,7 @@ export function InjectWizard({ params }: { readonly params: Promise<{ id: string
 
     if (detail === null || draft === null)
     {
-        return null;
+        return <InjectWizardPending />;
     }
 
     const template = detail.versions.find((item) => item.version === draft.version)?.content ?? detail.template.content;

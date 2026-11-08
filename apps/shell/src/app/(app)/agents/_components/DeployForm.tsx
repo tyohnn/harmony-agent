@@ -15,6 +15,7 @@ import { validSchedule } from "@os-playground/agents";
 
 import { agentDetail, createDeployment, type AgentDetail } from "@/lib/agentsApi";
 import { listEnvironments, type EnvironmentRow } from "@/lib/environmentsApi";
+import { FormScreenPending } from "@/components/screen/ScreenFrame";
 import { paths } from "@/lib/paths";
 import { useNowOnce } from "@/lib/useNow";
 
@@ -57,6 +58,12 @@ function Field({ label, optional, aside, hint, children }: { readonly label: str
     );
 }
 
+/** 에이전트를 읽는 동안의 배포 만들기. 경로의 에이전트 이름과 양식 자리가 막대로 선다 */
+export function DeployFormPending()
+{
+    return <FormScreenPending crumbs={[undefined, "새 배포"]} title="배포 만들기" />;
+}
+
 export function DeployForm({ params }: { readonly params: Promise<{ id: string }> })
 {
     const { id } = use(params);
@@ -89,7 +96,7 @@ export function DeployForm({ params }: { readonly params: Promise<{ id: string }
 
     if (detail === null || detail === undefined)
     {
-        return detail === null ? null : <p className="p-6 text-destructive">에이전트를 읽지 못했어요.</p>;
+        return detail === null ? <DeployFormPending /> : <p className="p-6 text-destructive">에이전트를 읽지 못했어요.</p>;
     }
 
     const budgetUsd = budget.trim() === "" ? undefined : Number(budget);

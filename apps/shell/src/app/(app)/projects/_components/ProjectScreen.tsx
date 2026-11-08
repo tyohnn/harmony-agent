@@ -3,6 +3,7 @@
 import { use, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 
+import { PendingText } from "@os-playground/blocks/pending";
 import { EmptyState } from "@os-playground/blocks/empty-state";
 import { Button } from "@os-playground/ui/components/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@os-playground/ui/components/dropdown-menu";
@@ -96,7 +97,7 @@ export function ProjectScreen({ params }: { readonly params: Promise<{ id: strin
                 {...(header === undefined ? {} : { starred: header.pinned, onStar: () => void pinProject(id, !header.pinned).then(loadHeader) })}
                 members={
                     <Button variant="ghost" size="sm" aria-label={`참여자 ${count}명`} disabled={staffing === null} onClick={() => setPeople(true)}>
-                        <Users data-icon="inline-start" aria-hidden />{count}
+                        <Users data-icon="inline-start" aria-hidden />{staffing === null ? <PendingText length={1} /> : count}
                     </Button>
                 }
                 menu={

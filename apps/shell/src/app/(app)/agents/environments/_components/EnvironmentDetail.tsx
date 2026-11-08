@@ -23,7 +23,8 @@ import { Cpu, MoreHorizontal, Pencil } from "@os-playground/ui/icons";
 
 import { PACKAGE_MANAGERS } from "@os-playground/agents";
 
-import { DetailFrame } from "@/components/config/DetailFrame";
+import { DetailFrame, DetailFramePending } from "@/components/config/DetailFrame";
+import { PendingSection } from "@/components/screen/Pending";
 import { networkLabel, resourcesLabel, vaultLabel } from "@/lib/environments";
 import { archiveEnvironment, deleteEnvironment, environmentDetail, type EnvironmentDetail as Detail } from "@/lib/environmentsApi";
 import { paths } from "@/lib/paths";
@@ -52,6 +53,20 @@ function Row({ label, children }: { readonly label: string; readonly children: R
     );
 }
 
+/** 환경이 오기 전의 상세. 같은 틀에 「고치기」는 그대로, 제목 · 번호와 설정 칸의 자리만 막대로 선다 */
+export function EnvironmentDetailPending()
+{
+    return (
+        <DetailFramePending
+            crumbs={[{ label: "환경", href: paths.environments() }]}
+            icon={<Cpu className="size-6 text-muted-foreground" aria-hidden />}
+            actions={<Button variant="outline" disabled><Pencil data-icon="inline-start" aria-hidden />고치기</Button>}
+        >
+            <PendingSection blocks={3} />
+        </DetailFramePending>
+    );
+}
+
 export function EnvironmentDetail({ params }: { readonly params: Promise<{ id: string }> })
 {
     const { id } = use(params);
@@ -70,7 +85,7 @@ export function EnvironmentDetail({ params }: { readonly params: Promise<{ id: s
 
     if (detail === null)
     {
-        return null;
+        return <EnvironmentDetailPending />;
     }
 
     if (detail === undefined)

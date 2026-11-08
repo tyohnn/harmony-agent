@@ -3,6 +3,7 @@
 import { Fragment, type ReactNode } from "react";
 import Link from "next/link";
 
+import { PendingText } from "@os-playground/blocks/pending";
 import { Avatar, AvatarFallback } from "@os-playground/ui/components/avatar";
 import { SidebarTrigger } from "@os-playground/ui/components/sidebar";
 
@@ -19,21 +20,23 @@ export interface Crumb
     readonly href?: string;
 }
 
-export function DetailFrame({ crumbs, icon, title, description, id, updated, actions, children }: {
+export function DetailFrame({ crumbs, icon, title, description, id, updated, actions, children, pending = false }: {
     readonly crumbs: ReadonlyArray<Crumb>;
     readonly icon: ReactNode;
-    readonly title: string;
-    readonly description?: string;
+    readonly title: ReactNode;
+    readonly description?: ReactNode;
     /** 고정폭으로 적는 번호(`agent_…` · `template_…`) */
-    readonly id: string;
+    readonly id: ReactNode;
     /** 「마지막 업데이트:」 뒤에 적는 때. 그리기 전에는 빈 글이다 */
-    readonly updated: string;
+    readonly updated: ReactNode;
     readonly actions: ReactNode;
     readonly children: ReactNode;
+    /** 값이 오기 전. 바깥 틀이 기다림을 알린다(`aria-busy`) */
+    readonly pending?: boolean;
 })
 {
     return (
-        <div className="flex h-full min-h-0 flex-col">
+        <div className="flex h-full min-h-0 flex-col" aria-busy={pending || undefined}>
             <div className="flex h-12 shrink-0 items-center gap-2 px-3">
                 <SidebarTrigger className="-ml-1 text-muted-foreground" aria-label="메뉴 열고 닫기" />
                 <nav aria-label="이동 경로" className="flex min-w-0 items-center gap-2 text-[length:var(--ui-text-sm)]">
@@ -41,7 +44,7 @@ export function DetailFrame({ crumbs, icon, title, description, id, updated, act
                         <Fragment key={`${crumb.label}-${index}`}>
                             {index === 0 ? null : <span className="text-muted-foreground">/</span>}
                             {crumb.href === undefined
-                                ? <span className="truncate">{crumb.label}</span>
+                                ? <span className="truncate">{crumb.label === "" ? <PendingText length={6} /> : crumb.label}</span>
                                 : <Link href={crumb.href} className="shrink-0 text-muted-foreground hover:text-foreground">{crumb.label}</Link>}
                         </Fragment>
                     ))}
@@ -65,5 +68,34 @@ export function DetailFrame({ crumbs, icon, title, description, id, updated, act
                 </div>
             </div>
         </div>
+    );
+}
+
+/**
+ * 값이 오기 전의 `DetailFrame`. 이동 경로의 앞 마디 · 아이콘 · 단추 · 탭처럼 값을 기다리지 않는 것은 그대로 서고, 제목 · 설명 · 번호 ·
+ * 마지막 업데이트 자리만 막대로 선다. 주소의 번호를 기다리는 `<Suspense>` 의 fallback 과 화면이 첫 값을 읽는 동안이 같은 얼굴이다.
+ *
+ * ⚠ 설명은 있는 경우가 많아 한 줄을 세운다. 설명이 없는 것이면 값이 올 때 그 줄만큼 올라간다.
+ */
+export function DetailFramePending({ crumbs, icon, actions, children }: {
+    readonly crumbs: ReadonlyArray<Crumb>;
+    readonly icon: ReactNode;
+    readonly actions?: ReactNode;
+    readonly children: ReactNode;
+})
+{
+    return (
+        <DetailFrame
+            pending
+            crumbs={[...crumbs, { label: "" }]}
+            icon={icon}
+            title={<PendingText length={8} />}
+            description={<PendingText length={24} />}
+            id={<PendingText length={14} />}
+            updated={<PendingText length={4} />}
+            actions={actions}
+        >
+            {children}
+        </DetailFrame>
     );
 }
