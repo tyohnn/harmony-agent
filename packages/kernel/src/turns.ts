@@ -25,6 +25,7 @@ import { durablePort } from "./durable-port";
 import { handOff, queueRemote, saidOf, turnOpen } from "./durable";
 import { sameSaid } from "./wake-text";
 import { prepareWorkspace } from "./workspace";
+import { seedForSession } from "./repository-seed";
 
 /**
  * 차례. 사람의 말 하나로 SDK 를(실물) 또는 녹취의 그 차례를(재생) 돌린다.
@@ -298,11 +299,15 @@ const openSession = async (prompt: string, config: KernelConfig, options: StartO
     const record = await config.store.createSession({ id, tenantId: config.tenantId, header: { ...header, mode: config.mode, ...(channel === undefined ? {} : { channel }), ...(dm === true ? { dm } : {}), ...(dmThread === undefined ? {} : { dmThread }), ...(computer === undefined ? {} : { computer }), ...(seatName === undefined ? {} : { seat: seatName }) }, createdAt: now.toISOString(), ...bindings, environmentId, ...opened });
     const [places, instance] = await Promise.all([placesOf(config, record), bindingOf(config, record)]);
 
-    if (record.instanceId === undefined)
+    // ⚠ 실물 모드에서 환경이 저장소를 골랐으면 여기서 펼치지 않는다. 저장소는 첫 실물 차례가 받는다(`turn-real.ts`). 여기서 본보기를 펼치면 저장소가 들어설 자리가 없다.
+    //    재생은 실물 차례가 오지 않으니 지금처럼 편다
+    const fromRepository = config.mode === "real" && await seedForSession({ id, ...(record.instanceId === undefined ? {} : { instanceId: record.instanceId }) }, config) !== undefined;
+
+    if (!fromRepository && record.instanceId === undefined)
     {
         prepareWorkspace(config.root, id);
     }
-    else if (seatName !== undefined)
+    else if (!fromRepository && seatName !== undefined)
     {
         prepareSeat(config.root, seatName);
     }

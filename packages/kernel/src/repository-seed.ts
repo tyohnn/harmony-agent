@@ -1,6 +1,7 @@
 import { repositoryLabel, type Environment, type RepositorySource } from "@os-playground/agents";
 
 import { type KernelConfig } from "./config";
+import { defaultEnvironmentOf, environmentOfDeployment } from "./environments";
 import { defaultGithubDeps, githubApp, type GithubApp, type GithubDeps } from "./github-app";
 import { repositoryAccess, repositoryTarball } from "./github-repository";
 import { untarGz } from "./untar";
@@ -127,4 +128,33 @@ export const seedOfEnvironment = (environment: Pick<Environment, "computer"> | u
 
         return pending;
     };
+};
+
+/**
+ * 세션의 작업 폴더 원본. 배포의 세션이면 그 컴퓨터가 뜬 설정의 저장소이고(컴퓨터가 없으면 배포가 가리키는 환경), 배포 없는 세션이면 세션이 적은 환경
+ * (없으면 조직의 기본 환경)의 저장소다. 저장소가 없으면 `undefined` 다.
+ *
+ * ⚠ 뜬 설정을 따르는 까닭은 「옛 설정」과 맞추려는 것이다. 환경의 저장소를 바꿔도 컴퓨터를 다시 띄우기 전에는 새로 서는 자리도 옛 저장소로 선다.
+ * ⚠ **이미 선 자리는 다시 띄워도 지우지 않는다.** 에이전트가 고친 것이 사라지기 때문이다. 다시 띄운 뒤 새로 서는 자리부터 새 저장소다.
+ */
+export const seedForSession = async (session: { readonly id: string; readonly instanceId?: string }, config: KernelConfig, github: GithubApp = githubApp(), deps: GithubDeps = defaultGithubDeps()): Promise<(() => Promise<Seed>) | undefined> =>
+{
+    if (session.instanceId !== undefined)
+    {
+        const computer = await config.store.getComputer(config.tenantId, session.instanceId);
+
+        if (computer !== undefined)
+        {
+            return seedOfEnvironment({ computer: computer.spec.computer }, config, github, deps);
+        }
+
+        const deployment = await config.store.getInstance(config.tenantId, session.instanceId);
+
+        return deployment === undefined ? undefined : seedOfEnvironment(await environmentOfDeployment(deployment, config), config, github, deps);
+    }
+
+    const record = await config.store.getSession(config.tenantId, session.id);
+    const recorded = record?.environmentId === undefined ? undefined : await config.store.getEnvironment(config.tenantId, record.environmentId);
+
+    return seedOfEnvironment(recorded ?? await defaultEnvironmentOf(config), config, github, deps);
 };
