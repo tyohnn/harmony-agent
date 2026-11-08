@@ -1,5 +1,6 @@
 import { Schema } from "effect";
 
+import { sharedInFlight } from "./inFlight";
 import { paths } from "./paths";
 import { json, read, send, type Sent } from "./request";
 
@@ -19,6 +20,11 @@ const Availability = Schema.Struct({ available: Schema.Boolean });
 /** 이 컴퓨터에 브라우저가 있는지. 읽지 못하면 없는 것으로 본다 */
 export const browserAvailable = async (sessionId: string): Promise<boolean> => (await read(Availability, paths.browserApi(sessionId)))?.available === true;
 
-/** 자리의 브라우저를 연다. `open` 을 주면 열고 나서 그 주소로 간다 */
+const opening = sharedInFlight<Sent<BrowserOpening>>();
+
+/**
+ * 자리의 브라우저를 연다. `open` 을 주면 열고 나서 그 주소로 간다.
+ * ⚠ 같은 세션 · 같은 주소의 열기가 아직 답을 기다리면 그 답을 함께 받는다. 처음 열기는 샌드박스에 브라우저를 까는 일이라 두 번 보내지 않는다.
+ */
 export const openBrowser = (sessionId: string, open?: string): Promise<Sent<BrowserOpening>> =>
-    send(BrowserOpening, paths.browserApi(sessionId), json("POST", open === undefined ? {} : { open }));
+    opening(`${sessionId}\n${open ?? ""}`, () => send(BrowserOpening, paths.browserApi(sessionId), json("POST", open === undefined ? {} : { open })));

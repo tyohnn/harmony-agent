@@ -16,7 +16,7 @@ export default function ProjectPage({ params }: { readonly params: Promise<{ id:
 {
     return (
         <PageTransition>
-            <Suspense fallback={<ChannelScreenPending />}>
+            <Suspense fallback={<ChannelScreenPending kind="project" />}>
                 <ProjectScreen params={params} />
             </Suspense>
         </PageTransition>
