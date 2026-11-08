@@ -71,6 +71,7 @@
 | `GET /api/deployments/[id]/app-events` · `PUT` · `DELETE …/app-events/[appId]` | 설치한 앱마다 보내는 이벤트와 이 배포의 구독(비밀은 싣지 않는다), 고른 이벤트로 구독하기 · 바꾸기, 끊기 |
 | `/api/instances` · `/api/instances/[id]/memory` | 배포 목록(새 세션의 「누구에게」), 배포의 메모리와 판(그 배포의 에이전트 공간과 부른 사람과의 DM 공간 `memory/`, 2026-11-06) |
 | `GET` · `POST /api/apps` · `GET` · `PATCH` · `DELETE /api/apps/[id]` | 설치한 앱의 목록(지금 가진 권한 `granted` · 로고 `logo` 와 함께)과 설치(매니페스트, 동의를 지나면 `{ manifest, granted }`), 앱 하나 · 커넥터로 세운 연결의 이름 고치기(`{ label }`, 앱 번호는 그대로, 커넥터의 앱이 아니면 404) · 지우기(그 앱의 이벤트 구독을 먼저 끊고 동의도 지운다) |
+| `GET` · `PUT /api/apps/[id]/tool-permissions` · `GET /api/tool-permissions` | 커넥터의 도구 권한(2026-11-08, 조직의 위 한계). 앱 하나의 정책 `policies`(정하지 않은 도구는 없다)와 `canManage`, `PUT { changes: [{ tool, policy? }] }` 로 고치기(`policy` 가 없으면 정하지 않은 상태로, 소유자가 아니면 403 · 설치하지 않은 앱 404 · 도구 이름이나 500줄 초과 400). 조직 모든 앱의 정책은 에이전트 화면이 읽는다. 화면은 `components/apps/ToolPermissions`(묶음 · 줄의 선택) |
 | `GET` · `PUT /api/apps/[id]/grants` · `GET /api/apps/[id]/calls` | 동의 화면의 줄과 동의 고치기(거둔 권한은 그 자리에서 막힌다), 앱이 한 일(최근 100줄, 내용 없이 자리만) |
 | `/api/apps/[id]/sessions/[sessionId]/memory` · `drive` · `notify` · `schedule` | 앱 API(9단계). 읽기 API 와 같은 열쇠로 부르고, 동의하지 않은 권한은 403 과 해요체 글 · `permission` 이다. 판정은 커널의 `app-api.ts` |
 | `GET /api/inbox` · `PATCH /api/inbox/[id]` | 받은편지함(`?unread=1`), 알림 하나를 읽음으로 적기 |
