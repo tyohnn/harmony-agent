@@ -86,6 +86,8 @@ export const AgentConfig = Schema.Struct({
     permission_mode: Schema.optionalKey(PermissionMode),
     /** Agent SDK 훅. 사건 이름과 부를 명령 */
     hooks: Schema.Array(Schema.Struct({ event: Schema.String, command: Schema.String })),
+    /** Managed Agents 의 `metadata`. 운영이 관리하는 정의의 표시(`harmony.ts` 의 `MANAGED_KEY`)도 여기 둔다 */
+    metadata: Schema.optionalKey(Schema.Record(Schema.String, Schema.String)),
 });
 
 export type AgentConfig = typeof AgentConfig.Type;
