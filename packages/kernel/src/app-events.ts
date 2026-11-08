@@ -312,6 +312,7 @@ export const removeApp = async (appId: string, config: KernelConfig): Promise<bo
     await forgetAppGrant(appId, config);
     await forgetAgentAccounts({ appId }, config);
     await forgetAppCredentials(appId, config);
+    await config.store.deleteToolPermissions(config.tenantId, appId);
 
     return uninstallApp(appId, config);
 };

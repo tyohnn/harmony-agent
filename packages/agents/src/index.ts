@@ -68,7 +68,7 @@ export { computerDrift, driftedParts, specOf, specText } from "./computer";
 export type { Computer, ComputerDrift, ComputerHostKind, ComputerStatus, EnvironmentSpec, NewComputer, SpecPart } from "./computer";
 export { admit, normalizeEmail, switchTenant, systemPrincipal } from "./identity";
 export type { Admission, Identity, LocalAccount, MemberRole, Membership, Principal, SystemPath } from "./identity";
-export { acceptVerdict, canManageMembers, INVITATION_TTL_DAYS, invitationExpiry, invitationStatus, inviteVerdict, memberChangeVerdict, ORGANIZATION_NAME_LIMIT, organizationName } from "./organization";
+export { acceptVerdict, canManageMembers, canManageToolPermissions, INVITATION_TTL_DAYS, invitationExpiry, invitationStatus, inviteVerdict, memberChangeVerdict, ORGANIZATION_NAME_LIMIT, organizationName } from "./organization";
 export type { AcceptVerdict, Invitation, InvitationStatus, InviteVerdict, MemberChange, MemberChangeVerdict, NewInvitation, OrganizationName } from "./organization";
 export { audienceOf, canApprove, canCallAgents, canJoinChannel, canSeeChannel, canSeeSession, channelVisibility, inAudience, isChannelMember, sameAudience, seesChannel } from "./visibility";
 export type { Audience, SessionSeat } from "./visibility";

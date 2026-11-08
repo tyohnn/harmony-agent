@@ -4,7 +4,7 @@ import type { HookEvent } from "@anthropic-ai/claude-agent-sdk";
 
 import { modeOf, QUESTION_TOOL } from "@os-playground/session";
 
-import { appHookOutput } from "./app-turn";
+import { appHookOutput, ORG_ASK_REASON } from "./app-turn";
 import { mustAsk } from "./instances";
 import { DENIED, questionAnswer } from "./question";
 import type { RealTurn } from "./real";
@@ -34,6 +34,8 @@ export const toolCallOf = (input: unknown): { readonly toolUseId: string; readon
 
 const ASK_DEFINITION: HookOutput = { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "ask", permissionDecisionReason: "정의의 도구 정책이 늘 묻기예요." } };
 
+const ASK_ORG: HookOutput = { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "ask", permissionDecisionReason: ORG_ASK_REASON } };
+
 export const ASK_FAILED: HookOutput = { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "ask", permissionDecisionReason: "이 도구를 써도 되는지 확인하지 못했어요." } };
 
 const ASK_WIDENING: HookOutput = { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "ask", permissionDecisionReason: "지금 대화보다 보는 사람이 많은 자리에 써요." } };
@@ -54,9 +56,10 @@ export const hookAnswer = async (context: RunContext, turn: RealTurn, name: stri
         return { output: ASK_WIDENING, measure: false };
     }
 
-    const ask = call !== undefined && mustAsk(turn.definition?.alwaysAsk ?? [], call.toolName);
+    const orgAsks = call !== undefined && mustAsk(turn.apps?.alwaysAsk ?? [], call.toolName);
+    const ask = orgAsks || (call !== undefined && mustAsk(turn.definition?.alwaysAsk ?? [], call.toolName));
     const apps = turn.apps?.prepareInput === undefined || turn.apps.afterTool === undefined ? undefined : { prepareInput: turn.apps.prepareInput, afterTool: turn.apps.afterTool };
-    const fromApp = await appHookOutput(name, input, apps, ask);
+    const fromApp = await appHookOutput(name, input, apps, ask, orgAsks ? ORG_ASK_REASON : undefined);
 
     if (fromApp !== undefined)
     {
@@ -65,7 +68,7 @@ export const hookAnswer = async (context: RunContext, turn: RealTurn, name: stri
 
     if (ask)
     {
-        return { output: ASK_DEFINITION, measure: false };
+        return { output: orgAsks ? ASK_ORG : ASK_DEFINITION, measure: false };
     }
 
     return { output: {}, measure: name === MEASURED_AT && !context.signal.aborted };

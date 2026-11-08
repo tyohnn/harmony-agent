@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { Principal } from "./identity";
-import { acceptVerdict, canManageMembers, invitationExpiry, invitationStatus, inviteVerdict, memberChangeVerdict, organizationName, type Invitation } from "./organization";
+import { acceptVerdict, canManageMembers, canManageToolPermissions, invitationExpiry, invitationStatus, inviteVerdict, memberChangeVerdict, organizationName, type Invitation } from "./organization";
 import type { Member } from "./team";
 
 const A = "00000000-0000-4000-8000-00000000000a";
@@ -46,6 +46,13 @@ describe("구성원을 다루는 사람", () =>
         expect(canManageMembers(person(OWNER, "owner"))).toBe(true);
         expect(canManageMembers(person(PEER, "member"))).toBe(false);
         expect(canManageMembers({ kind: "system", via: "schedule" })).toBe(false);
+    });
+
+    it("커넥터의 도구 권한도 소유자만 고친다. 구성원과 시스템은 읽기만 한다", () =>
+    {
+        expect(canManageToolPermissions(person(OWNER, "owner"))).toBe(true);
+        expect(canManageToolPermissions(person(PEER, "member"))).toBe(false);
+        expect(canManageToolPermissions({ kind: "system", via: "schedule" })).toBe(false);
     });
 });
 
