@@ -11,7 +11,7 @@ import { ViewSwitch } from "./ViewSwitch";
 import { viewParamsOf } from "./view";
 
 /**
- * 커넥터 · 앱 두 화면의 「내 것 / 스토어」. 페이지가 `searchParams` 의 약속을 기다리지 않고 넘기면 여기서 `use()` 로 읽는다.
+ * 커넥터 · 앱 두 화면의 「내 항목 / 스토어」. 페이지가 `searchParams` 의 약속을 기다리지 않고 넘기면 여기서 `use()` 로 읽는다.
  * 위 줄은 `ViewSwitch` 이고 화면 머리(`ScreenFrame`)의 `toolbar` 자리에 선다.
  */
 type Search = Promise<{ view?: string; q?: string }>;

@@ -33,7 +33,7 @@ function CenteredBody({ children }: { readonly children: ReactNode })
     );
 }
 
-/** `toolbar` 는 제목 밑의 한 줄이다(사용자 지정 · 앱 화면의 「내 것 / 스토어」와 검색, `ViewSwitch`) */
+/** `toolbar` 는 제목 밑의 한 줄이다(사용자 지정 · 앱 화면의 「내 항목 / 스토어」와 검색, `ViewSwitch`) */
 export function ScreenFrame({ title, actions, toolbar, children }: { readonly title: string; readonly actions?: ReactNode; readonly toolbar?: ReactNode; readonly children: ReactNode })
 {
     return (

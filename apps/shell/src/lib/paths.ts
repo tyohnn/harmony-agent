@@ -11,7 +11,7 @@ import { spaceParam } from "./drive";
  */
 const enc = encodeURIComponent;
 
-/** 사용자 지정 · 앱 화면의 「내 것 / 스토어」. 보기는 주소의 `?view=store` 에 두고, 없으면 내 것이다 */
+/** 사용자 지정 · 앱 화면의 「내 항목 / 스토어」. 보기는 주소의 `?view=store` 에 두고, 없으면 내 항목이다 */
 export type CustomizeView = "store";
 
 const withView = (path: string, view: CustomizeView | undefined): string => (view === undefined ? path : `${path}?view=${view}`);
@@ -78,7 +78,7 @@ export const paths = {
     template: (id: string): string => `/customize/templates/${enc(id)}`,
     /** 템플릿을 조직에 넣는 마법사 */
     injectTemplate: (id: string): string => `/customize/templates/${enc(id)}/inject`,
-    /** 앱 › 앱. 「내 것」은 설치한 앱이고 `store` 면 「스토어」(옛 스토어의 앱 탭)다 */
+    /** 앱 › 앱. 「내 항목」은 설치한 앱이고 `store` 면 「스토어」(옛 스토어의 앱 탭)다 */
     apps: (view?: CustomizeView): string => withView("/apps", view),
     /** 앱 하나(스토어에 게시된 앱의 상세) */
     app: (slug: string): string => `/apps/${enc(slug)}`,
@@ -91,7 +91,7 @@ export const paths = {
     /** 사용자 지정 › 스킬. 독립 스킬은 앱에 속하지 않은 조직의 스킬이고 판이 쌓인다. 스킬에는 스토어가 없다 */
     skills: (): string => "/customize/skills",
     skill: (id: string): string => `/customize/skills/${enc(id)}`,
-    /** 사용자 지정 › 커넥터. 「내 것」은 내 연결이고 `store` 면 「스토어」(옛 스토어의 커넥터 탭)다 */
+    /** 사용자 지정 › 커넥터. 「내 항목」은 내 연결이고 `store` 면 「스토어」(옛 스토어의 커넥터 탭)다 */
     connectors: (view?: CustomizeView): string => withView("/customize/connectors", view),
     /** 커넥터 하나(스토어에서 고른 카탈로그 커넥터의 상세) */
     connector: (slug: string): string => `/customize/connectors/${enc(slug)}`,

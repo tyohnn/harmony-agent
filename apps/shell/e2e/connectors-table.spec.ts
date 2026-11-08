@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 /**
- * 커넥터 「내 것」 표(`ConnectorsTable`)와 상세의 가운데 판(`ConnectorStatusPanel`)의 초안.
+ * 커넥터 「내 항목」 표(`ConnectorsTable`)와 상세의 가운데 판(`ConnectorStatusPanel`)의 초안.
  *
  * ⚠ 표는 통합 단계에서 `/customize/connectors` 에 붙는다. 그전까지 이 스펙은 서지 않는 주소를 가리킨다.
  * ⚠ 줄의 차례 · 칸 상태 고르기는 규칙 층(`components/apps/connectorRows.test.ts`)이 잰다. 여기서는 브라우저에서만 보이는 것(줄을 눌러 상세로 가기,

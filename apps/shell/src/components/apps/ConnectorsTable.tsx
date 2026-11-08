@@ -22,7 +22,7 @@ import { COLUMN_LABELS, KIND_LABELS, kindOf, sortRows, type ConnectorRow } from 
 import { LogoTile } from "./LogoTile";
 
 /**
- * 커넥터 「내 것」 표. 조직에 설치한 커넥터마다 연결 하나가 한 줄이고, 열은 커넥터 · 종류 · 조직 연결 · 내 연결이다. 다시 연결할 것이 맨 위다(`sortRows`).
+ * 커넥터 「내 항목」 표. 조직에 설치한 커넥터마다 연결 하나가 한 줄이고, 열은 커넥터 · 종류 · 조직 연결 · 내 연결이다. 다시 연결할 것이 맨 위다(`sortRows`).
  *
  * ⚠ 연결 칸의 단추는 `AppConnection` 그대로다. 연결하기 · 다시 연결하기 · 연결 끊기를 여기서 다시 짜지 않는다. 칸을 누른 뒤의 상태는 그 칸이 다시 읽고,
  *    줄의 차례는 표를 다시 읽을 때 바뀐다.
