@@ -6,7 +6,11 @@ import { expect, test } from "@playwright/test";
  *
  * ⚠ e2e 는 바깥에 닿지 않는다. 노션은 두드리지 않고 키 넣기로만 연결한다(키를 받는 커넥터는 두드리지 않고 연결 자리를 세운다).
  * ⚠ 장부는 실행마다 쌓인다. 커넥터의 주소와 슬러그는 실행마다 새로 짓고, 노션은 처음에 지운 뒤 설치한다.
+ * ⚠ 노션을 지우고 다시 설치하는 테스트가 둘이라 이 파일은 차례로 돈다. 나란히 돌면 한쪽이 키를 넣는 사이 다른 쪽이 「안 붙음」을 본다.
+ * ⚠ 마지막 테스트는 사용자 지정 › 커넥터의 「내 항목」 표(`ConnectorsTable`)와 상세의 가운데 판(`ConnectorStatusPanel`)이다. 줄의 차례 · 칸 상태는
+ *    규칙 층(`components/apps/connectorRows.test.ts`)이 잰다. 여기서는 줄을 눌러 상세로 가기 · 칸 안의 단추는 상세로 가지 않기 · 안 붙은 판만 본다.
  */
+test.describe.configure({ mode: "serial" });
 test("스토어의 커넥터 탭에 기본 카탈로그가 svgl 로고와 함께 서고, 노션을 설치해 API 키를 넣으면 연결됨이 된다", async ({ page }) =>
 {
     await page.request.delete("/api/apps/notion");
@@ -89,4 +93,33 @@ test("설치한 커넥터에 다른 계정을 연결하면 연결마다 이름�
     const renamed = await (await page.request.get(`/api/apps/${second?.id ?? ""}`)).json() as { id: string; name: string };
 
     expect(renamed).toMatchObject({ id: second?.id, name: "리니어 · 개인 계정" });
+});
+
+const TABLE = "/customize/connectors";
+const DETAIL = /\/customize\/connectors\/notion$/;
+
+test("설치만 한 커넥터는 표에 안 붙음으로 서고, 줄을 누르면 상세의 안 붙은 판이 서며, 칸의 단추는 상세로 보내지 않는다", async ({ page }) =>
+{
+    await page.request.delete("/api/apps/notion");
+    await page.goto("/customize/connectors/notion");
+    await page.getByRole("button", { name: "조직에 설치하기" }).click();
+    await expect(page.getByRole("region", { name: "연결" })).toBeVisible();
+
+    await page.goto(TABLE);
+
+    const table = page.getByRole("table", { name: "커넥터" });
+    const row = table.locator('[data-app="notion"]');
+
+    await expect(table.getByRole("columnheader")).toHaveText(["커넥터", "종류", "조직 연결", "내 연결"]);
+    await expect(row).toContainText("기본 제공");
+    await expect(row).toContainText("연결 안 됨");
+
+    await row.getByRole("button", { name: "노션 내 연결 API 키 넣기" }).click();
+    await expect(page).not.toHaveURL(DETAIL);
+    await page.getByRole("dialog").getByRole("button", { name: "닫기" }).first().click();
+
+    await row.getByRole("cell").first().click();
+    await expect(page).toHaveURL(DETAIL);
+    await expect(page.getByText("아직 노션에 연결하지 않았어요")).toBeVisible();
+    await expect(page.getByRole("button", { name: "노션 API 키 넣기" })).toHaveCount(1);
 });
