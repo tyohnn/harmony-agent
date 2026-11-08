@@ -24,3 +24,42 @@ export interface GithubInstallation
 
 /** 깃허브 설치 번호는 양의 정수다 */
 export const validInstallationId = (value: number): boolean => Number.isSafeInteger(value) && value > 0;
+
+/** 설치 화면으로 가는 길에 서명해 싣는 것. 어느 조직의 어느 사람이 언제까지 붙일 수 있는지다 */
+export interface GithubInstallState
+{
+    readonly tenantId: string;
+    readonly userId: string;
+    readonly expiresAt: number;
+}
+
+/** 돌아온 `state` 가 지금 부른 조직 · 사람의 것이고 끝나지 않았는가 */
+export const installStateHolds = (state: GithubInstallState | undefined, caller: { readonly tenantId: string; readonly userId: string }, now: number): boolean =>
+    state !== undefined && state.tenantId === caller.tenantId && state.userId === caller.userId && state.expiresAt > now;
+
+/** 깃허브가 준 계정 종류. 조직이 아니면 사람이다 */
+export const githubAccountType = (type: string): GithubAccountType => (type === "Organization" ? "Organization" : "User");
+
+/** 설치한 사람이 설치 계정을 관리하는지 가를 깃허브의 답. 조직이면 그 조직의 소속(없으면 `none`), 사람이면 설치한 사람의 이름이다 */
+export type GithubAccountEvidence =
+    | { readonly kind: "membership"; readonly state: string; readonly role: string }
+    | { readonly kind: "none" }
+    | { readonly kind: "user"; readonly login: string };
+
+/**
+ * 설치한 사람이 설치 계정을 관리하는가. 조직이면 그 조직의 활성 관리자이고, 사람이면 그 계정 자신이다.
+ *
+ * ⚠ 깃허브는 저장소 하나만 읽어도 그 설치를 보여 준다. 붙이면 조직의 누구든 설치가 닿는 모든 저장소를 받으므로, 닿는 것만으로는 붙이지 않는다.
+ */
+export const managesGithubAccount = (account: { readonly login: string; readonly type: GithubAccountType }, evidence: GithubAccountEvidence): boolean =>
+{
+    switch (evidence.kind)
+    {
+        case "membership":
+            return account.type === "Organization" && evidence.state === "active" && evidence.role === "admin";
+        case "user":
+            return account.type === "User" && evidence.login.toLowerCase() === account.login.toLowerCase();
+        case "none":
+            return false;
+    }
+};

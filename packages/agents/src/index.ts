@@ -76,7 +76,7 @@ export { computerDrift, driftedParts, specOf, specText } from "./computer";
 export type { Computer, ComputerDrift, ComputerHostKind, ComputerStatus, EnvironmentSpec, NewComputer, SpecPart } from "./computer";
 export { admit, normalizeEmail, switchTenant, systemPrincipal } from "./identity";
 export type { Admission, Identity, LocalAccount, MemberRole, Membership, Principal, SystemPath } from "./identity";
-export { acceptVerdict, canManageMembers, canManageToolPermissions, INVITATION_TTL_DAYS, invitationExpiry, invitationStatus, inviteVerdict, memberChangeVerdict, ORGANIZATION_NAME_LIMIT, organizationName } from "./organization";
+export { acceptVerdict, canManageGithub, canManageMembers, canManageToolPermissions, INVITATION_TTL_DAYS, invitationExpiry, invitationStatus, inviteVerdict, memberChangeVerdict, ORGANIZATION_NAME_LIMIT, organizationName } from "./organization";
 export type { AcceptVerdict, Invitation, InvitationStatus, InviteVerdict, MemberChange, MemberChangeVerdict, NewInvitation, OrganizationName } from "./organization";
 export { mentionCandidatesOf } from "./mention-candidates";
 export { mentionedPeople, mentionNotice } from "./mention-notice";
@@ -99,7 +99,7 @@ export type { NewWidgetComment, NewWidgetThread, WidgetCommentStore, WidgetThrea
 export type { ToolPermissionStore } from "./store-tool-permissions";
 export type { BrowserCommand, BrowserCommandStatus, BrowserHostGrant, BrowserLink, BrowserStore } from "./store-browser";
 export type { GithubInstallationStore } from "./store-github";
-export { validInstallationId, type GithubAccountType, type GithubInstallation } from "./github-installation";
+export { githubAccountType, installStateHolds, managesGithubAccount, validInstallationId, type GithubAccountEvidence, type GithubAccountType, type GithubInstallation, type GithubInstallState } from "./github-installation";
 export type { AppLedgerStore } from "./store-apps";
 export type { DefinitionStore } from "./store-definitions";
 export type { DeploymentStore } from "./store-deployments";
