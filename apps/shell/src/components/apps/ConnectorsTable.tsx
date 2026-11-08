@@ -81,9 +81,11 @@ function Cell({ info, appId, name, holder }: { readonly info: ConnectionInfo | u
     return <AppConnection appId={appId} appName={name} {...(holder === undefined ? {} : { holder })} initial={info} />;
 }
 
-export function ConnectorsTable({ href = paths.connector }: {
+export function ConnectorsTable({ href = paths.connector, onRows }: {
     /** 줄의 커넥터 상세 주소. 비우면 사용자 지정의 커넥터 상세(`paths.connector`)다 */
     readonly href?: (slug: string) => string;
+    /** 표가 줄을 읽으면 그 앱 번호들을 알린다. 읽지 못했으면 빈 목록이다. 아래의 「앱 연결」 목록이 표와 겹치는 연결 단추를 뺀다 */
+    readonly onRows?: (appIds: ReadonlyArray<string>) => void;
 })
 {
     const router = useRouter();
@@ -91,8 +93,12 @@ export function ConnectorsTable({ href = paths.connector }: {
 
     const load = useCallback((): void =>
     {
-        void readRows().then(setRows);
-    }, []);
+        void readRows().then((read) =>
+        {
+            setRows(read);
+            onRows?.(read?.map((row) => row.appId) ?? []);
+        });
+    }, [onRows]);
 
     useEffect(load, [load]);
 
