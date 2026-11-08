@@ -12,10 +12,10 @@ import { NativeSelect, NativeSelectOption } from "@os-playground/ui/components/n
 import { Textarea } from "@os-playground/ui/components/textarea";
 import { TriangleAlert } from "@os-playground/ui/icons";
 
-import { MEMORY_PER_VCPU_MB, PACKAGE_MANAGERS, type PackageManager } from "@os-playground/agents";
+import { MEMORY_PER_VCPU_MB, PACKAGE_MANAGERS, type EnvironmentIssue, type PackageManager } from "@os-playground/agents";
 
-import { FieldError } from "@/components/form/FieldError";
-import { parseList, type EnvironmentForm } from "@/lib/environments";
+import { FieldError, invalidProps } from "@/components/form/FieldError";
+import { issuesAt, itemIssues, parseList, type EnvironmentForm } from "@/lib/environments";
 import { paths } from "@/lib/paths";
 
 /**
@@ -26,6 +26,9 @@ import { paths } from "@/lib/paths";
  * ⚠ 단락은 `aria-label` 로 제목을 이름 삼는다. e2e 가 단락을 이름으로 찾는다.
  */
 export type FormChange = (patch: Partial<EnvironmentForm>) => void;
+
+/** 양식이 단락마다 받는 서버의 고칠 곳 */
+export type Issues = ReadonlyArray<EnvironmentIssue>;
 
 const VCPUS = [1, 2, 4, 6, 8] as const;
 
@@ -41,11 +44,10 @@ const EXAMPLES: Readonly<Record<PackageManager, string>> = {
     pip: "예: sqlalchemy==2.0.30",
 };
 
-export function Section({ title, source, description, issues = [], children }: {
+export function Section({ title, source, description, children }: {
     readonly title: string;
     readonly source?: "Managed Agents" | "OS Playground";
     readonly description?: string;
-    readonly issues?: ReadonlyArray<string>;
     readonly children: ReactNode;
 })
 {
@@ -58,13 +60,12 @@ export function Section({ title, source, description, issues = [], children }: {
             </div>
             <div className="flex min-w-0 flex-col gap-5">
                 {children}
-                {issues.map((issue) => <FieldError key={issue} id={`${title}-${issue}`}>{issue}</FieldError>)}
             </div>
         </section>
     );
 }
 
-function Field({ label, optional, hint, children }: { readonly label: string; readonly optional?: boolean; readonly hint?: string; readonly children: ReactNode })
+export function Field({ label, optional, hint, children }: { readonly label: string; readonly optional?: boolean; readonly hint?: string; readonly children: ReactNode })
 {
     return (
         <label className="flex flex-col gap-1.5">
@@ -88,7 +89,7 @@ function Toggle({ id, label, hint, checked, onChange }: { readonly id: string; r
     );
 }
 
-function Choice<T extends string>({ label, value, options, onChange }: { readonly label: string; readonly value: T; readonly options: ReadonlyArray<{ readonly value: T; readonly label: string }>; readonly onChange: (value: T) => void })
+export function Choice<T extends string>({ label, value, options, onChange }: { readonly label: string; readonly value: T; readonly options: ReadonlyArray<{ readonly value: T; readonly label: string }>; readonly onChange: (value: T) => void })
 {
     return (
         <div role="radiogroup" aria-label={label} className="grid grid-cols-2 rounded-md bg-muted p-1">
@@ -101,8 +102,10 @@ function Choice<T extends string>({ label, value, options, onChange }: { readonl
     );
 }
 
-export function NetworkFields({ form, onChange }: { readonly form: EnvironmentForm; readonly onChange: FormChange })
+export function NetworkFields({ form, issues, onChange }: { readonly form: EnvironmentForm; readonly issues: Issues; readonly onChange: FormChange })
 {
+    const hostIssues = itemIssues(issues, "config.networking.allowed_hosts", parseList(form.hosts));
+    const managerIssues = issuesAt(issues, "config.networking.allow_package_managers");
     // 허용이 하나도 없을 때만 알린다. 호스트 칸은 저장할 때처럼 나눠 세어서, 쉼표나 빈 줄만 적은 것도 없는 것으로 본다
     const nothing = form.mode === "limited" && parseList(form.hosts).length === 0 && !form.packageManagers && !form.mcpServers;
 
@@ -120,9 +123,11 @@ export function NetworkFields({ form, onChange }: { readonly form: EnvironmentFo
                 : (
                     <>
                         <Field label="허용 호스트" optional hint="한 줄에 하나씩 적어요. *.example.com은 example.com 자체를 포함하지 않아요.">
-                            <Textarea aria-label="허용 호스트" rows={3} className="font-mono" placeholder="예: api.example.com" value={form.hosts} onChange={(event) => onChange({ hosts: event.target.value })} />
+                            <Textarea aria-label="허용 호스트" rows={3} className="font-mono" placeholder="예: api.example.com" value={form.hosts} onChange={(event) => onChange({ hosts: event.target.value })} {...invalidProps("environment-hosts-error", hostIssues[0])} />
                         </Field>
+                        {hostIssues.map((issue) => <FieldError key={issue} id="environment-hosts-error">{issue}</FieldError>)}
                         <Toggle id="allow-package-managers" label="패키지 관리자 허용" hint="npm · PyPI 같은 패키지 저장소와 GitHub에 닿아요." checked={form.packageManagers} onChange={(packageManagers) => onChange({ packageManagers })} />
+                        {managerIssues.map((issue) => <FieldError key={issue} id="environment-package-managers-error">{issue}</FieldError>)}
                         <Toggle id="allow-mcp-servers" label={MCP_TOGGLE} hint={MCP_HINT} checked={form.mcpServers} onChange={(mcpServers) => onChange({ mcpServers })} />
                         {nothing ? <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">지금은 어디로도 요청을 보낼 수 없어요.</p> : null}
                     </>
@@ -131,31 +136,43 @@ export function NetworkFields({ form, onChange }: { readonly form: EnvironmentFo
     );
 }
 
-export function PackageFields({ form, onChange }: { readonly form: EnvironmentForm; readonly onChange: FormChange })
+export function PackageFields({ form, issues, onChange }: { readonly form: EnvironmentForm; readonly issues: Issues; readonly onChange: FormChange })
 {
     return (
         <div className="grid gap-4 sm:grid-cols-2">
-            {PACKAGE_MANAGERS.map((manager) => (
-                <Field key={manager} label={manager}>
-                    <Input aria-label={`${manager} 패키지`} className="font-mono" placeholder={EXAMPLES[manager]} value={form.packages[manager]} onChange={(event) => onChange({ packages: { ...form.packages, [manager]: event.target.value } })} />
-                </Field>
-            ))}
+            {PACKAGE_MANAGERS.map((manager) =>
+            {
+                const errors = issuesAt(issues, `config.packages.${manager}`);
+                const errorId = `environment-${manager}-error`;
+
+                return (
+                    <div key={manager} className="flex flex-col gap-1.5">
+                        <Field label={manager}>
+                            <Input aria-label={`${manager} 패키지`} className="font-mono" placeholder={EXAMPLES[manager]} value={form.packages[manager]} onChange={(event) => onChange({ packages: { ...form.packages, [manager]: event.target.value } })} {...invalidProps(errorId, errors[0])} />
+                        </Field>
+                        {errors.map((issue) => <FieldError key={issue} id={errorId}>{issue}</FieldError>)}
+                    </div>
+                );
+            })}
         </div>
     );
 }
 
-export function ComputerFields({ form, apps, onChange }: { readonly form: EnvironmentForm; readonly apps: ReadonlyArray<{ readonly id: string; readonly name: string }>; readonly onChange: FormChange })
+export function ComputerFields({ form, apps, issues, onChange }: { readonly form: EnvironmentForm; readonly apps: ReadonlyArray<{ readonly id: string; readonly name: string }>; readonly issues: Issues; readonly onChange: FormChange })
 {
+    const vcpuIssues = issuesAt(issues, "computer.resources");
+    const appIssues = issuesAt(issues, "computer.app_credentials");
     const toggleApp = (appId: string, on: boolean): void =>
         onChange({ apps: on ? [...form.apps.filter((item) => item !== appId), appId] : form.apps.filter((item) => item !== appId) });
 
     return (
         <>
             <Field label="vCPU">
-                <NativeSelect aria-label="vCPU" value={String(form.vcpus)} onChange={(event) => onChange({ vcpus: Number(event.target.value) })}>
+                <NativeSelect aria-label="vCPU" value={String(form.vcpus)} onChange={(event) => onChange({ vcpus: Number(event.target.value) })} {...invalidProps("environment-vcpus-error", vcpuIssues[0])}>
                     {VCPUS.map((vcpus) => <NativeSelectOption key={vcpus} value={String(vcpus)}>{`${vcpus}개 · 메모리 ${(vcpus * MEMORY_PER_VCPU_MB) / 1024}GB`}</NativeSelectOption>)}
                 </NativeSelect>
             </Field>
+            {vcpuIssues.map((issue) => <FieldError key={issue} id="environment-vcpus-error">{issue}</FieldError>)}
             <div className="flex flex-col gap-2">
                 <span className="font-medium">앱 자격 증명</span>
                 <Choice label="앱 자격 증명" value={form.vault} options={[{ value: "all", label: "모든 앱" }, { value: "listed", label: "고른 앱만" }]} onChange={(vault) => onChange({ vault })} />
@@ -169,6 +186,7 @@ export function ComputerFields({ form, apps, onChange }: { readonly form: Enviro
                                 <label htmlFor={`vault-${app.id}`}>{app.name}</label>
                             </div>
                         ))}
+                {appIssues.map((issue) => <FieldError key={issue} id="environment-apps-error">{issue}</FieldError>)}
             </div>
         </>
     );

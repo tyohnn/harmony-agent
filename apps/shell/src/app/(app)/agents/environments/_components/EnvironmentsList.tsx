@@ -19,6 +19,7 @@ import { ResourceTable, type Column, type RowAction } from "@/components/list/Re
 import { ScreenFrame } from "@/components/screen/ScreenFrame";
 import { computerLabel, networkLabel, packagesLabel, resourcesLabel } from "@/lib/environments";
 import { archiveEnvironment, deleteEnvironment, listEnvironments, type EnvironmentRow } from "@/lib/environmentsApi";
+import { hostingLabel } from "@/lib/environmentsMetadata";
 import { paths } from "@/lib/paths";
 import { useNowOnce } from "@/lib/useNow";
 import { ErrorText } from "@/components/screen/ErrorText";
@@ -26,7 +27,7 @@ import { ErrorText } from "@/components/screen/ErrorText";
 import { since } from "../../_components/labels";
 
 /**
- * 환경 목록. Console 의 Environments 를 따른다: 번호 · 이름과 설명 · 네트워크 · 패키지 · 컴퓨터 · 마지막 업데이트. 조직의 기본 환경은 늘 있다.
+ * 환경 목록. Console 의 Environments 를 따른다: 번호 · 이름과 설명 · 호스팅 · 네트워크 · 패키지 · 컴퓨터 · 마지막 업데이트. 조직의 기본 환경은 늘 있다.
  *
  * ⚠ 맨 위 「프리셋」은 운영이 미리 만든 환경의 원본이다(`ENVIRONMENT_PRESETS`). 「복사해서 만들기」는 그 프리셋으로 채운 양식을 연다.
  * ⚠ 상태의 기본값 「활성」은 보관한 환경을 가린다. 「전체」를 고르면 보관한 환경이 목록 끝에 흐리게 선다. 줄을 누르면 상세(설정 · 이 환경을 쓰는 배포)로 간다.
@@ -34,16 +35,28 @@ import { since } from "../../_components/labels";
  */
 const archived = (environment: EnvironmentRow): boolean => environment.archivedAt !== undefined;
 
+/** 직접 호스팅은 네트워크와 패키지를 쓰지 않아 그 칸에 「해당 없음」을 적는다 */
+const NOT_USED = "해당 없음";
+
+const networkOf = (environment: EnvironmentRow): string => (environment.hosting === "cloud" ? networkLabel(environment.config) : NOT_USED);
+
+const packagesOf = (environment: EnvironmentRow): string => (environment.hosting === "cloud" ? packagesLabel(environment.config.packages) : NOT_USED);
+
+/** 「team=ops · cost-center=42」. 없으면 빈 글 */
+const metadataLine = (environment: EnvironmentRow): string => Object.entries(environment.metadata).map(([key, value]) => `${key}=${value}`).join(" · ");
+
 const quickview: QuickviewSpec<EnvironmentRow> = {
     kind: "환경",
     title: (environment) => environment.name,
     openHref: (environment) => paths.environment(environment.id),
     summary: (environment) => [
-        { label: "네트워크", value: networkLabel(environment.config) },
-        { label: "패키지", value: <span className="font-mono">{packagesLabel(environment.config.packages)}</span> },
+        { label: "호스팅", value: hostingLabel(environment.hosting) },
+        { label: "네트워크", value: networkOf(environment) },
+        { label: "패키지", value: <span className="font-mono">{packagesOf(environment)}</span> },
         { label: "컴퓨터", value: computerLabel(environment.computer) },
         { label: "상태", value: archived(environment) ? "보관됨" : "활성" },
         ...(environment.description === undefined ? [] : [{ label: "설명", value: environment.description }]),
+        ...(metadataLine(environment) === "" ? [] : [{ label: "메타데이터", value: <span className="font-mono">{metadataLine(environment)}</span> }]),
     ],
     raw: (environment) => environment,
     apiPath: (environment) => paths.environmentApi(environment.id),
@@ -105,8 +118,9 @@ export function EnvironmentsList()
                 </>
             ),
         },
-        { id: "network", header: "네트워크", cell: (environment) => networkLabel(environment.config) },
-        { id: "packages", header: "패키지", className: "font-mono text-[length:var(--ui-text-sm)]", cell: (environment) => packagesLabel(environment.config.packages) },
+        { id: "hosting", header: "호스팅", cell: (environment) => hostingLabel(environment.hosting) },
+        { id: "network", header: "네트워크", cell: networkOf },
+        { id: "packages", header: "패키지", className: "font-mono text-[length:var(--ui-text-sm)]", cell: packagesOf },
         { id: "computer", header: "컴퓨터", className: "text-[length:var(--ui-text-sm)]", cell: (environment) => computerLabel(environment.computer) },
         { id: "updated", header: "마지막 업데이트", className: "text-muted-foreground", cell: (environment) => since(environment.updatedAt, now) },
     ];

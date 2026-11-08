@@ -1,6 +1,6 @@
 import { Option, Schema } from "effect";
 
-import { CloudConfig, ComputerSpec, type EnvironmentDraft, type EnvironmentIssue } from "@os-playground/agents";
+import { CloudConfig, ComputerSpec, HOSTINGS, Metadata, type EnvironmentDraft, type EnvironmentIssue } from "@os-playground/agents";
 
 import { paths } from "./paths";
 import { json, read, send, type Sent } from "./request";
@@ -16,6 +16,8 @@ export const EnvironmentRow = Schema.Struct({
     description: Schema.optionalKey(Schema.String),
     config: CloudConfig,
     computer: ComputerSpec,
+    hosting: Schema.Literals(HOSTINGS),
+    metadata: Metadata,
     isDefault: Schema.Boolean,
     createdAt: Schema.String,
     updatedAt: Schema.String,
@@ -33,7 +35,8 @@ export type EnvironmentDetail = typeof EnvironmentDetail.Type;
 const Issue = Schema.Struct({
     kind: Schema.Literals([
         "empty_name", "name_too_long", "description_too_long", "packages_need_package_managers", "empty_package", "invalid_host", "duplicate_host",
-        "invalid_vcpus", "invalid_app_id", "duplicate_app",
+        "invalid_vcpus", "invalid_app_id", "duplicate_app", "hosting_locked", "empty_metadata_key", "invalid_metadata_key", "duplicate_metadata_key",
+        "metadata_value_too_long", "too_many_metadata",
     ]),
     at: Schema.String,
 });

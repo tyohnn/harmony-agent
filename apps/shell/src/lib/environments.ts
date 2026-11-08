@@ -1,5 +1,7 @@
-import { hasPackages, memoryOf, PACKAGE_MANAGERS, type AppCredentialAccess, type CloudConfig, type ComputerSpec, type EnvironmentDraft, type EnvironmentIssue, type PackageManager, type Packages, type SpecPart } from "@os-playground/agents";
+import { hasPackages, memoryOf, PACKAGE_MANAGERS, type AppCredentialAccess, type Hosting, type CloudConfig, type ComputerSpec, type EnvironmentDraft, type EnvironmentIssue, type PackageManager, type Packages, type SpecPart } from "@os-playground/agents";
 import { Option, Schema } from "effect";
+
+import { metadataIssueText, metadataOf, type MetadataRow } from "./environmentsMetadata";
 
 /**
  * 환경 화면에 서는 글의 모양과 양식의 값. 고칠 곳의 문구, 네트워크 · 패키지 · 컴퓨터의 한 줄 요약, 양식의 값과 초안을 오가는 함수.
@@ -43,6 +45,12 @@ const ISSUES: Readonly<Record<EnvironmentIssue["kind"], string>> = {
     invalid_vcpus: "vCPU를 1, 2, 4, 6, 8 가운데서 골라 주세요.",
     invalid_app_id: "앱을 다시 골라 주세요.",
     duplicate_app: "같은 앱을 두 번 골랐어요.",
+    hosting_locked: "호스팅은 만든 뒤에 바꿀 수 없어요.",
+    empty_metadata_key: metadataIssueText("empty_metadata_key"),
+    invalid_metadata_key: metadataIssueText("invalid_metadata_key"),
+    duplicate_metadata_key: metadataIssueText("duplicate_metadata_key"),
+    metadata_value_too_long: metadataIssueText("metadata_value_too_long"),
+    too_many_metadata: metadataIssueText("too_many_metadata"),
 };
 
 export const issueText = (issue: EnvironmentIssue): string => ISSUES[issue.kind];
@@ -50,6 +58,19 @@ export const issueText = (issue: EnvironmentIssue): string => ISSUES[issue.kind]
 /** 고칠 곳 가운데 이 자리(`config.networking` 처럼 앞부분)의 문구. 겹치는 문구는 한 번만 준다 */
 export const issuesAt = (issues: ReadonlyArray<EnvironmentIssue>, prefix: string): ReadonlyArray<string> =>
     [...new Set(issues.filter((issue) => issue.at === prefix || issue.at.startsWith(`${prefix}.`)).map(issueText))];
+
+/**
+ * 목록 칸(허용 호스트 · 패키지)에서 항목 하나에 걸린 고칠 곳. `prefix` 는 칸의 자리(`config.networking.allowed_hosts`)이고 `items` 는 적은 차례의
+ * 항목이다. 문구 앞에 걸린 항목을 「」로 붙여 어느 줄인지 보인다.
+ */
+export const itemIssues = (issues: ReadonlyArray<EnvironmentIssue>, prefix: string, items: ReadonlyArray<string>): ReadonlyArray<string> =>
+    issues.flatMap((issue) =>
+    {
+        const index = issue.at.startsWith(`${prefix}.`) ? Number(issue.at.slice(prefix.length + 1)) : Number.NaN;
+        const item = Number.isInteger(index) ? items[index] : undefined;
+
+        return item === undefined ? [] : [`「${item}」 ${issueText(issue)}`];
+    });
 
 /** 줄바꿈이나 쉼표로 나눠 적은 목록. 빈 줄은 뺀다 */
 export const parseList = (text: string): ReadonlyArray<string> => text.split(/[\n,]/).map((item) => item.trim()).filter((item) => item !== "");
@@ -106,6 +127,8 @@ export interface EnvironmentForm
 {
     readonly name: string;
     readonly description: string;
+    readonly hosting: Hosting;
+    readonly metadata: ReadonlyArray<MetadataRow>;
     readonly mode: "limited" | "unrestricted";
     readonly hosts: string;
     readonly packageManagers: boolean;
@@ -124,6 +147,8 @@ export const formOf = (draft: EnvironmentDraft): EnvironmentForm =>
     return {
         name: draft.name,
         description: draft.description ?? "",
+        hosting: draft.hosting ?? "cloud",
+        metadata: Object.entries(draft.metadata ?? {}).map(([key, value]) => ({ key, value })),
         mode: networking.type,
         hosts: networking.type === "limited" ? (networking.allowed_hosts ?? []).join("\n") : "",
         packageManagers: networking.type === "limited" && networking.allow_package_managers === true,
@@ -145,13 +170,18 @@ export const draftOf = (form: EnvironmentForm): EnvironmentDraft =>
     })) as Packages;
     const description = form.description.trim();
 
+    // ⚠ 직접 호스팅은 네트워크와 패키지를 쓰지 않는다(Console 은 두 단락을 숨긴다). 적어 둔 것이 있어도 비운다
+    const onCloud = form.hosting === "cloud";
+
     return {
         name: form.name,
         ...(description === "" ? {} : { description }),
+        hosting: form.hosting,
+        ...(form.metadata.length === 0 ? {} : { metadata: metadataOf(form.metadata) }),
         config: {
             type: "cloud",
-            ...(hasPackages(packages) ? { packages } : {}),
-            networking: form.mode === "unrestricted"
+            ...(onCloud && hasPackages(packages) ? { packages } : {}),
+            networking: !onCloud || form.mode === "unrestricted"
                 ? { type: "unrestricted" }
                 : { type: "limited", allowed_hosts: [...parseList(form.hosts)], allow_package_managers: form.packageManagers, allow_mcp_servers: form.mcpServers },
         },
