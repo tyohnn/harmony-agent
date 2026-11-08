@@ -40,35 +40,37 @@ test.describe("깨우기", () =>
         await expect(page).toHaveURL(new RegExp(`${path}$`));
         await page.getByRole("tab", { name: "배포" }).click();
 
-        const card = page.getByRole("list", { name: "배포" }).getByRole("listitem").filter({ hasText: name });
+        await page.getByRole("list", { name: "배포" }).getByRole("listitem").filter({ hasText: name }).getByRole("link", { name: name }).click();
+        await expect(page).toHaveURL(/\/agents\/deployments\/[0-9a-f-]{36}$/);
 
-        await card.getByRole("button", { name: "웹훅" }).click();
-        await card.getByRole("button", { name: "비밀 보기" }).click();
-        await expect(card.getByLabel("웹훅 비밀")).toHaveText(/^whsec_/);
+        await page.getByRole("button", { name: "비밀 보기" }).click();
+        await expect(page.getByLabel("웹훅 비밀")).toHaveText(/^whsec_/);
 
-        const secret = (await card.getByLabel("웹훅 비밀").textContent()) ?? "";
-        const url = (await card.getByLabel("웹훅 주소").textContent()) ?? "";
+        const secret = (await page.getByLabel("웹훅 비밀").textContent()) ?? "";
+        const url = (await page.getByLabel("웹훅 주소").textContent()) ?? "";
         const body = JSON.stringify({ event: "push", ref: "main" });
 
         expect(url).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/api\/deployments\/[0-9a-f-]{36}\/hooks$/);
         expect((await request.post(url, { headers: sign(`whsec_${Buffer.alloc(32).toString("base64")}`, `wrong_${stamp}`, body), data: body })).status()).toBe(401);
 
-        await card.getByRole("button", { name: "일시 중지" }).click();
-        await expect(card.getByText("일시 중지됨", { exact: true })).toBeVisible();
+        await page.getByRole("button", { name: "배포 더 보기" }).click();
+        await page.getByRole("menuitem", { name: "일시 중지" }).click();
+        await expect(page.getByText("일시 중지됨", { exact: true })).toBeVisible();
         expect((await request.post(url, { headers: sign(secret, `paused_${stamp}`, body), data: body })).status()).toBe(409);
-        await card.getByRole("button", { name: "다시 시작" }).click();
-        await expect(card.getByText("일시 중지됨", { exact: true })).toHaveCount(0);
+        await page.getByRole("button", { name: "배포 더 보기" }).click();
+        await page.getByRole("menuitem", { name: "다시 시작" }).click();
+        await expect(page.getByText("일시 중지됨", { exact: true })).toHaveCount(0);
 
         expect((await request.post(url, { headers: sign(secret, `push_${stamp}`, body), data: body })).status()).toBe(202);
         expect(await (await request.post(url, { headers: sign(secret, `push_${stamp}`, body), data: body })).json()).toEqual({ duplicate: true });
 
-        await card.getByRole("button", { name: "실행 기록" }).click();
+        await page.getByRole("tab", { name: "실행 기록" }).click();
 
-        const runs = card.getByRole("list", { name: "실행 기록" }).getByRole("listitem");
+        const runs = page.getByRole("table", { name: "실행 기록" }).locator("tbody tr");
 
         await expect(runs).toHaveCount(1);
         await expect(runs.first()).toContainText("웹훅");
-        await runs.first().getByRole("link", { name: "세션 열기" }).click();
+        await runs.first().getByRole("link", { name: /^sesn_/ }).click();
 
         await expect(page).toHaveURL(/\/sessions\/[0-9a-f-]{36}$/);
         await expect(transcript(page)).toContainText(README);

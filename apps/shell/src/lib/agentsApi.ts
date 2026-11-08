@@ -14,7 +14,7 @@ export type AgentRow = typeof AgentRow.Type;
 
 const Version = Schema.Struct({ version: Schema.Number, createdAt: Schema.String, config: AgentConfig });
 
-const InstanceRow = Schema.Struct({
+export const InstanceRow = Schema.Struct({
     id: Schema.String,
     name: Schema.String,
     home: Schema.String,

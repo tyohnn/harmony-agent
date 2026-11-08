@@ -5,7 +5,6 @@ import Link from "next/link";
 
 import { EmptyState } from "@os-playground/blocks/empty-state";
 import { StatusBadge } from "@os-playground/blocks/status-badge";
-import type { Tone } from "@os-playground/blocks/tone";
 import { toast } from "@os-playground/ui/components/toast";
 
 import { FilterPill, ListToolbar, PeriodPill } from "@/components/list/ListToolbar";
@@ -17,22 +16,17 @@ import { listInstances, runDeployment, setDeploymentStatus, type InstanceChoice 
 import { paths } from "@/lib/paths";
 import { useNowOnce } from "@/lib/useNow";
 
+import { STATUS } from "./deploymentStatus";
 import { nextRunAt, wallTime } from "./labels";
 
 /**
  * 에이전트 › 배포. 모든 에이전트의 배포를 한 표에 둔다: 번호 · 이름 · 에이전트 · 상태 · 일정 · 다음 실행. 사이드바에서 빠진 「예약됨」의 자리다.
  *
- * ⚠ 줄을 누르면 그 배포의 에이전트 상세로 간다(배포 상세 화면이 서면 그리로 옮긴다). 줄 메뉴의 「지금 실행」 · 「일시 중지」 · 「다시 시작」 · 「보관」은
- *    배포 탭의 단추와 같은 창구를 부른다.
+ * ⚠ 줄을 누르면 그 배포의 상세(`/agents/deployments/[id]`)로 간다. 에이전트 칸의 고리만 에이전트 상세로 간다. 줄 메뉴의 「지금 실행」 · 「일시 중지」 ·
+ *    「다시 시작」 · 「보관」은 상세의 단추와 같은 창구를 부른다.
  * ⚠ 다음 실행은 일정이 있고 활성인 배포에만 선다. 일시 중지한 배포는 일정이 깨우지 않는다.
  * ⚠ 상태의 기본값 「활성」은 일시 중지한 것과 보관한 것을 가린다.
  */
-const STATUS: Readonly<Record<InstanceChoice["status"], { readonly label: string; readonly tone: Tone }>> = {
-    active: { label: "활성", tone: "success" },
-    paused: { label: "일시 중지됨", tone: "warning" },
-    archived: { label: "보관됨", tone: "neutral" },
-};
-
 type StatusFilter = "active" | "paused" | "all";
 
 const STATUS_CHOICES: ReadonlyArray<{ readonly value: StatusFilter; readonly label: string }> = [
@@ -44,7 +38,7 @@ const STATUS_CHOICES: ReadonlyArray<{ readonly value: StatusFilter; readonly lab
 const quickview: QuickviewSpec<InstanceChoice> = {
     kind: "배포",
     title: (deployment) => deployment.name,
-    openHref: (deployment) => paths.agent(deployment.agentId),
+    openHref: (deployment) => paths.deployment(deployment.id),
     summary: (deployment) => [
         { label: "에이전트", value: `${deployment.agentName} · v${deployment.version}` },
         { label: "상태", value: STATUS[deployment.status].label },
@@ -99,8 +93,8 @@ export function AllDeployments()
             && matchesQuery(search, deployment.name, [displayId("depl", deployment.id), deployment.id]));
 
     const columns: ReadonlyArray<Column<InstanceChoice>> = [
-        { id: "name", header: "이름", cell: (deployment) => <Link href={paths.agent(deployment.agentId)} className="font-medium hover:underline">{deployment.name}</Link> },
-        { id: "agent", header: "에이전트", cell: (deployment) => `${deployment.agentName} · v${deployment.version}` },
+        { id: "name", header: "이름", cell: (deployment) => <Link href={paths.deployment(deployment.id)} className="font-medium hover:underline">{deployment.name}</Link> },
+        { id: "agent", header: "에이전트", cell: (deployment) => <Link href={paths.agent(deployment.agentId)} className="hover:underline" onClick={(event) => event.stopPropagation()}>{`${deployment.agentName} · v${deployment.version}`}</Link> },
         { id: "status", header: "상태", cell: (deployment) => <StatusBadge tone={STATUS[deployment.status].tone} label={STATUS[deployment.status].label} /> },
         { id: "schedule", header: "일정", className: "font-mono text-[length:var(--ui-text-sm)]", cell: (deployment) => (deployment.schedule === undefined ? "—" : deployment.schedule.expression) },
         {
@@ -162,7 +156,7 @@ export function AllDeployments()
                 rowName={(deployment) => deployment.name}
                 displayId={(deployment) => displayId("depl", deployment.id)}
                 columns={columns}
-                rowHref={(deployment) => paths.agent(deployment.agentId)}
+                rowHref={(deployment) => paths.deployment(deployment.id)}
                 actions={actions}
                 quickview={quickview}
                 muted={(deployment) => deployment.status === "archived"}
