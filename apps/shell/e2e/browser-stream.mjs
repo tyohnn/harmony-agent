@@ -1,0 +1,64 @@
+#!/usr/bin/env node
+// e2e 의 가짜 브라우저 스트림(13b). 프레임은 실물 샌드박스의 agent-browser 가 낸 example.com 한 장이다(2026-11-08).
+// 자리의 샌드박스에 선 문지기 + agent-browser 스트림 자리에 서서, 창의 「브라우저」 곁칸이 그리고 보내는 것을 잰다.
+//
+//   node e2e/browser-stream.mjs          # E2E_BROWSER_STREAM_PORT(기본 3824)에 뜬다
+//
+// | 자리 | 무엇 |
+// |---|---|
+// | WebSocket `/` | 첫 말이 `{"type":"viewer"}` 이면 상태 · 탭 · 프레임 하나를 낸다. 아니면 문지기처럼 4401 로 닫는다 |
+// | `GET /received` | 지금까지 받은 말(JSON 배열). e2e 가 클릭이 `input_mouse` 로 왔는지 여기서 잰다 |
+// | `GET /health` | 떠 있는지 |
+//
+// ⚠ 열쇠는 확인하지 않는다. 열쇠의 확인은 커널의 `browser-gate.test.ts` 가 잰다. 여기서는 창이 첫 말로 열쇠를 보내는지만 본다.
+import { readFileSync } from "node:fs";
+import { createServer } from "node:http";
+
+import { WebSocketServer } from "ws";
+
+const port = Number(process.env.E2E_BROWSER_STREAM_PORT ?? String(Number(process.env.E2E_PORT ?? "3801") + 23));
+const frame = readFileSync(new URL("./fixtures/browser-frame.jpg", import.meta.url)).toString("base64");
+const received = [];
+
+const server = createServer((request, response) =>
+{
+    if (request.url === "/received")
+    {
+        response.writeHead(200, { "content-type": "application/json" });
+        response.end(JSON.stringify(received));
+
+        return;
+    }
+
+    response.writeHead(request.url === "/health" ? 200 : 404);
+    response.end();
+});
+const sockets = new WebSocketServer({ server });
+
+sockets.on("connection", (socket) =>
+{
+    let seq = 0;
+
+    socket.once("message", (data) =>
+    {
+        const hello = String(data);
+
+        received.push(hello);
+
+        if (!hello.includes("\"type\":\"viewer\""))
+        {
+            socket.close(4401, "no viewer");
+
+            return;
+        }
+
+        socket.send(JSON.stringify({ type: "status", connected: true, screencasting: true, viewportWidth: 1280, viewportHeight: 720 }));
+        // ⚠ 실물은 연결하자마자 `url` 이 아니라 `tabs` 를 낸다(2026-11-08)
+        socket.send(JSON.stringify({ type: "tabs", tabs: [{ active: true, label: null, tabId: "t1", title: "시작", type: "page", url: "https://docs.example.com/start" }], timestamp: Date.now() }));
+        seq += 1;
+        socket.send(JSON.stringify({ type: "frame", seq, data: frame, metadata: { deviceWidth: 1280, deviceHeight: 720, pageScaleFactor: 1, offsetTop: 0, scrollOffsetX: 0, scrollOffsetY: 0, timestamp: Date.now() } }));
+        socket.on("message", (next) => received.push(String(next)));
+    });
+});
+
+server.listen(port, "127.0.0.1", () => console.log(`가짜 브라우저 스트림 ws://127.0.0.1:${port}`));

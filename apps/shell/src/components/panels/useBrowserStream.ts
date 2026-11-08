@@ -1,0 +1,176 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
+
+import { openBrowser } from "@/lib/browserApi";
+import { ack, closedReason, devicePoint, incoming, pageSize, STREAM_CONFIG, viewerHello, type Device, type StreamFrame } from "@/lib/browserStream";
+
+/**
+ * 자리의 브라우저 스트림 하나(13b). 창구에서 보기 열쇠를 받아 문지기에 잇고, 프레임을 캔버스에 그리며, 곁칸의 입력을 보낸다.
+ *
+ * ⚠ 열 때마다(`reconnect`) 보기 열쇠를 새로 받는다. 열쇠는 첫 말로만 보내고 주소에 싣지 않는다.
+ * ⚠ 프레임은 ack 로 한 장씩 받는다. 그린 뒤에 `seq` 를 돌려보내야 다음 프레임이 온다.
+ * ⚠ 좌표는 그림이 덮는 페이지로 되돌린다(`pageSize`). 실물의 `deviceHeight` 는 그림의 높이와 다르다.
+ */
+export type StreamPhase =
+    | { readonly kind: "opening" }
+    | { readonly kind: "live" }
+    | { readonly kind: "closed"; readonly reason: string }
+    | { readonly kind: "unavailable"; readonly reason: string }
+    | { readonly kind: "error"; readonly reason: string };
+
+export interface BrowserStream
+{
+    readonly phase: StreamPhase;
+    /** 자리의 브라우저에 지금 떠 있는 주소 */
+    readonly current: string;
+    /** 그린 프레임의 수 */
+    readonly frames: number;
+    readonly canvas: RefObject<HTMLCanvasElement | null>;
+    /** 스트림이 열려 있으면 말 하나를 보낸다 */
+    readonly send: (message: string) => void;
+    /** 캔버스 위의 점을 페이지의 좌표로. 그림 밖이면 `undefined` */
+    readonly pointOf: (event: { readonly clientX: number; readonly clientY: number }) => { readonly x: number; readonly y: number } | undefined;
+    readonly reconnect: () => void;
+}
+
+/** base64 JPEG 를 그림으로 읽는다 */
+const bitmapOf = async (data: string): Promise<ImageBitmap> =>
+{
+    const bytes = Uint8Array.from(atob(data), (character) => character.charCodeAt(0));
+
+    return await createImageBitmap(new Blob([bytes], { type: "image/jpeg" }));
+};
+
+export const useBrowserStream = (sessionId: string): BrowserStream =>
+{
+    const [phase, setPhase] = useState<StreamPhase>({ kind: "opening" });
+    const [current, setCurrent] = useState("");
+    const [frames, setFrames] = useState(0);
+    const [attempt, setAttempt] = useState(0);
+    const canvas = useRef<HTMLCanvasElement | null>(null);
+    const socket = useRef<WebSocket | null>(null);
+    const device = useRef<Device>({ width: 0, height: 0 });
+
+    const draw = useCallback(async (frame: StreamFrame, live: WebSocket): Promise<void> =>
+    {
+        const target = canvas.current;
+
+        try
+        {
+            const bitmap = await bitmapOf(frame.data);
+
+            if (target !== null)
+            {
+                target.width = bitmap.width;
+                target.height = bitmap.height;
+                target.getContext("2d")?.drawImage(bitmap, 0, 0);
+                device.current = pageSize(frame.metadata.deviceWidth, bitmap);
+                setFrames((count) => count + 1);
+            }
+
+            bitmap.close();
+        }
+        catch
+        {
+            // 읽지 못한 프레임은 건너뛴다. ack 는 보내야 다음 프레임이 온다
+        }
+
+        if (live.readyState === WebSocket.OPEN)
+        {
+            live.send(ack(frame.seq));
+        }
+    }, []);
+
+    useEffect(() =>
+    {
+        let cancelled = false;
+        let live: WebSocket | null = null;
+
+        setPhase({ kind: "opening" });
+        void openBrowser(sessionId).then((sent) =>
+        {
+            if (cancelled)
+            {
+                return;
+            }
+
+            if (!sent.ok)
+            {
+                setPhase({ kind: "error", reason: sent.error });
+
+                return;
+            }
+
+            if (sent.value.kind === "unavailable")
+            {
+                setPhase({ kind: "unavailable", reason: sent.value.reason });
+
+                return;
+            }
+
+            const { url, token } = sent.value;
+            const opened = new WebSocket(url);
+
+            live = opened;
+            socket.current = opened;
+            opened.addEventListener("open", () =>
+            {
+                opened.send(viewerHello(token));
+
+                for (const message of STREAM_CONFIG)
+                {
+                    opened.send(message);
+                }
+
+                setPhase({ kind: "live" });
+            });
+            opened.addEventListener("message", (event: MessageEvent<unknown>) =>
+            {
+                const message = typeof event.data === "string" ? incoming(event.data) : undefined;
+
+                if (message?.type === "frame")
+                {
+                    void draw(message, opened);
+                }
+                else if (message?.type === "url")
+                {
+                    setCurrent(message.url);
+                }
+            });
+            opened.addEventListener("close", (event) =>
+            {
+                if (!cancelled)
+                {
+                    setPhase({ kind: "closed", reason: closedReason(event.code) });
+                }
+            });
+        });
+
+        return () =>
+        {
+            cancelled = true;
+            live?.close();
+            socket.current = null;
+        };
+    }, [sessionId, attempt, draw]);
+
+    const send = useCallback((message: string): void =>
+    {
+        if (socket.current?.readyState === WebSocket.OPEN)
+        {
+            socket.current.send(message);
+        }
+    }, []);
+
+    const pointOf = useCallback((event: { readonly clientX: number; readonly clientY: number }) =>
+    {
+        const target = canvas.current;
+
+        return target === null ? undefined : devicePoint(event.clientX, event.clientY, target.getBoundingClientRect(), device.current);
+    }, []);
+
+    const reconnect = useCallback(() => setAttempt((count) => count + 1), []);
+
+    return { phase, current, frames, canvas, send, pointOf, reconnect };
+};

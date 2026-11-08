@@ -29,7 +29,7 @@ import {
 } from "@os-playground/ui/components/dropdown-menu";
 import { Input } from "@os-playground/ui/components/input";
 import { SidebarTrigger } from "@os-playground/ui/components/sidebar";
-import { Activity, ChevronDown, FileText, Folder, List, ListOrdered, MoreHorizontal, Share } from "@os-playground/ui/icons";
+import { Activity, ChevronDown, FileText, Folder, Globe, List, ListOrdered, MoreHorizontal, Share } from "@os-playground/ui/icons";
 
 /**
  * 세션의 머리. 왼쪽에 제목과 메뉴, 오른쪽에 곁칸 단추 셋과 「…」 와 「공유」가 선다(실물 앱의 화면 사진).
@@ -44,7 +44,7 @@ import { Activity, ChevronDown, FileText, Folder, List, ListOrdered, MoreHorizon
  * ⚠ 사건 곁칸은 이 창의 개발 도구라 실물 메뉴에 없다. 제목 메뉴의 「트랜스크립트 보기」 아래에 둔다.
  * ⚠ 「다음에서 열기」와 「클라우드 환경 편집」은 이 창에 아직 갈 곳이 없어 잠가 둔다.
  */
-export type PanelKey = "changes" | "files" | "background" | "plan" | "events";
+export type PanelKey = "changes" | "files" | "browser" | "background" | "plan" | "events";
 
 export interface SessionHeaderProps
 {
@@ -56,6 +56,8 @@ export interface SessionHeaderProps
     /** 세션 레일이 지금 보이는가 */
     readonly rail: boolean;
     readonly backgroundCount: number;
+    /** 이 컴퓨터에 브라우저가 있는가(13b). 없으면 「브라우저」 단추를 세우지 않는다 */
+    readonly browser?: boolean;
     readonly onToggle: (panel: PanelKey) => void;
     readonly onToggleRail: () => void;
     readonly onRename: (title: string) => Promise<boolean>;
@@ -137,6 +139,7 @@ export function SessionHeader(props: SessionHeaderProps)
                 <IconToggle label="세션 정보" active={props.rail} onClick={props.onToggleRail}><List aria-hidden /></IconToggle>
                 <IconToggle label="변경 사항" active={props.open.has("changes")} onClick={() => props.onToggle("changes")}><FileText aria-hidden /></IconToggle>
                 <IconToggle label="파일" active={props.open.has("files")} onClick={() => props.onToggle("files")}><Folder aria-hidden /></IconToggle>
+                {props.browser === true ? <IconToggle label="브라우저" active={props.open.has("browser")} onClick={() => props.onToggle("browser")}><Globe aria-hidden /></IconToggle> : null}
                 <DropdownMenu>
                     <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label="더 보기" />}><MoreHorizontal aria-hidden /></DropdownMenuTrigger>
                     <DropdownMenuContent align="end" className="min-w-56">
