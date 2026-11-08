@@ -1,11 +1,12 @@
-import { channelOfKey, seesChannel, type Actor, type ChannelMessage } from "@os-playground/agents";
+import { channelKey, channelOfKey, seesChannel, type Actor, type ChannelMessage } from "@os-playground/agents";
 import type { Mention } from "@os-playground/session";
 
 import { rosterOf, type FullRoster } from "./access";
 import { purposeOf } from "./channel-purpose";
 import type { KernelConfig } from "./config";
-import { readDriveFile } from "./drive";
-import { scopeOf } from "./system-tools/drive";
+import { listApps } from "./apps";
+import { listSpace, listSpaces, readDriveFile } from "./drive";
+import { scopeOf, spaceId } from "./system-tools/drive";
 
 /**
  * 멘션의 문맥(2026-11-08, `docs/decisions/2026-11-08-배포-없이-연-세션을-걷고-기본-에이전트-하모니와의-DM-으로-두며-DM-은-채널-모양이다.md`).
@@ -111,4 +112,52 @@ export const mentionContext = async (mentions: ReadonlyArray<Mention>, sessionId
         text: ["## 사람이 고른 것", "사람이 이 말과 함께 고른 파일 · 채널 · 앱이다. 필요한 만큼만 읽고 쓴다.", ...blocks].join("\n\n"),
         apps: new Set(mentions.flatMap((mention) => (mention.kind === "app" ? [mention.appId] : []))),
     };
+};
+
+/** 입력칸의 `@` 목록에 서는 후보 하나. 고르면 그대로 멘션이 된다(`label` 이 칩의 이름, `detail` 이 목록의 둘째 칸) */
+export type MentionCandidate = Mention & { readonly detail: string };
+
+/** 목록에 싣는 파일의 상한. 넘으면 앞에서부터 자른다 */
+export const CANDIDATE_FILES = 200;
+
+/**
+ * 부른 사람이 `@` 로 고를 수 있는 것: 읽을 수 있는 공간(공용 · 팀 · 프로젝트)의 파일, 볼 수 있는 채널, 설치한 앱.
+ *
+ * ⚠ 판정은 드라이브 API 와 채널의 보는 판정을 그대로 지난다. 사람이 아니면 빈 목록이다. 에이전트 · DM 공간의 파일은 싣지 않는다
+ *    (`readableSpaces` 가 싣지 않는 자리다).
+ */
+export const mentionCandidates = async (config: KernelConfig): Promise<ReadonlyArray<MentionCandidate>> =>
+{
+    if (config.principal.kind !== "person")
+    {
+        return [];
+    }
+
+    const userId = config.principal.userId;
+    const [spaces, roster, teams, projects, apps] = await Promise.all([
+        listSpaces({ type: "user_actor", userId }, config),
+        rosterOf(config),
+        config.store.listTeams(config.tenantId),
+        config.store.listProjects(config.tenantId),
+        listApps(config),
+    ]);
+    const listed = await Promise.all((spaces ?? []).map(async (space) => ({ space, entries: (await listSpace(space.scope, { type: "user_actor", userId }, config)) ?? [] })));
+    const files = listed.flatMap(({ space, entries }) => entries.filter((entry) => entry.shared === undefined).map((entry): MentionCandidate => ({
+        kind: "file",
+        space: spaceId(space.scope),
+        path: entry.path,
+        label: entry.path.split("/").at(-1) ?? entry.path,
+        detail: `${space.name} · ${entry.path}`,
+    }))).slice(0, CANDIDATE_FILES);
+    const channels = [
+        ...teams.map((team) => ({ scope: { kind: "team" as const, teamId: team.id }, name: team.name })),
+        ...projects.map((project) => ({ scope: { kind: "project" as const, projectId: project.id }, name: project.name })),
+    ].filter(({ scope }) => seesChannel(roster, { type: "user", userId }, scope)).map(({ scope, name }): MentionCandidate => ({
+        kind: "channel",
+        channel: channelKey(scope),
+        label: name,
+        detail: scope.kind === "team" ? "팀 채널" : "프로젝트 채널",
+    }));
+
+    return [...files, ...channels, ...apps.map((app): MentionCandidate => ({ kind: "app", appId: app.id, label: app.name, detail: "앱" }))];
 };

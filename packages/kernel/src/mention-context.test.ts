@@ -13,7 +13,7 @@ import { sendToDm } from "./dm";
 import { writeDriveFile } from "./drive";
 import { whenIdle } from "./idle";
 import { createAgent, hire } from "./instances";
-import { mentionContext } from "./mention-context";
+import { mentionCandidates, mentionContext } from "./mention-context";
 import { flushSession, forgetSessions, startInstanceSession } from "./sessions";
 import { createTeam } from "./teams";
 
@@ -151,6 +151,24 @@ describe("멘션의 문맥", () =>
 
         expect(said).toMatchObject({ text: "이거 봐 줘", mentions: [mention] });
         expect(JSON.stringify(said)).not.toContain("가을 캠페인 초안");
+    });
+});
+
+describe("멘션의 후보", () =>
+{
+    it("「@」 목록에는 그 사람이 읽을 수 있는 파일과 볼 수 있는 채널만 선다. 비공개 팀의 파일과 채널은 구성원이 아니면 없다", async () =>
+    {
+        const found = await mentionCandidates(seoyeon);
+
+        expect(found).toContainEqual(expect.objectContaining({ kind: "file", space: open.key, path: "brief.md" }));
+        expect(found).toContainEqual(expect.objectContaining({ kind: "channel", channel: open.key, label: "마케팅" }));
+        expect(found.some((item) => item.kind === "file" && item.space === secret.key)).toBe(false);
+        expect(found.some((item) => item.kind === "channel" && item.channel === secret.key)).toBe(false);
+    });
+
+    it("사람이 아니면 후보가 없다", async () =>
+    {
+        expect(await mentionCandidates(kernelFor(jisu.tenantId, { kind: "system", via: "schedule" }, jisu))).toEqual([]);
     });
 });
 

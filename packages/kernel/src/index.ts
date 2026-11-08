@@ -80,6 +80,8 @@ export { listPeople, membershipsOf } from "./people";
 export { acceptInvitation, acceptRefusal, changeMember, createOrganization, foundTenant, invitationPreview, inviteMember, membersPage, revokeInvitation } from "./organizations";
 export { dmSessionOf, sendToDm } from "./dm";
 export { completeDmThread, dmThreadsOf, openDmThread } from "./dm-threads";
+export { mentionCandidates } from "./mention-context";
+export type { MentionCandidate } from "./mention-context";
 export type { CompletedDmThread, DmThreadSummary } from "./dm-threads";
 export type { AcceptResult, CreatedOrganization, InvitationPreview, InvitationView, InviteResult, MemberChangeResult, MembersPage, MemberView, Person } from "./organizations";
 export type { Introduced, IntroductionLine } from "./introductions";
