@@ -3,7 +3,8 @@
 import type { ReactNode } from "react";
 
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@os-playground/ui/components/collapsible";
-import { SidebarGroupLabel, SidebarMenu } from "@os-playground/ui/components/sidebar";
+import { PendingText } from "@os-playground/blocks/pending";
+import { SidebarGroupLabel, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@os-playground/ui/components/sidebar";
 import { ChevronDown } from "@os-playground/ui/icons";
 
 /**
@@ -28,5 +29,29 @@ export function NavSection({ label, action, children }: { readonly label: string
                 <SidebarMenu aria-label={label}>{children}</SidebarMenu>
             </CollapsibleContent>
         </Collapsible>
+    );
+}
+
+/**
+ * 사이드바 목록이 오기 전의 줄. 같은 단추(`SidebarMenuButton`)가 얼굴 자리와 이름 자리만 막대로 서서, 값이 와도 줄 높이가 같다.
+ *
+ * ⚠ 줄 수는 모른다. 묶음마다 두 줄을 세워 묶음 이름이 서로 붙어 보이지 않게만 한다. 값이 오면 그 수만큼 늘거나 준다.
+ * ⚠ 가짜 줄은 누를 것이 아니다. 단추가 아닌 `div` 로 그리고 읽는 사람에게 숨긴다.
+ */
+const PENDING_LENGTHS = [7, 5] as const;
+
+export function NavPendingRows()
+{
+    return (
+        <>
+            {PENDING_LENGTHS.map((length) => (
+                <SidebarMenuItem key={length} aria-hidden>
+                    <SidebarMenuButton render={<div />} className="pointer-events-none">
+                        <span data-slot="skeleton" className="cn-skeleton size-4 shrink-0 animate-pulse rounded-sm" />
+                        <PendingText length={length} />
+                    </SidebarMenuButton>
+                </SidebarMenuItem>
+            ))}
+        </>
     );
 }

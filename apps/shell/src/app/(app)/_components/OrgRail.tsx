@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { use, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -94,11 +94,15 @@ function Other({ id, name }: { readonly id: string; readonly name: string })
     );
 }
 
-/** 기다리는 동안과 서버가 구운 틀에서 서는 레일. 들어온 사람을 아직 모르면 조직 없이 선다 */
-export function OrgRailFrame({ me, badge = 0, onAdd }: { readonly me?: Me; readonly badge?: number; readonly onAdd?: () => void })
+/**
+ * 레일의 틀. 서버가 구운 틀과 기다리는 동안(`pending`)에는 지금 조직의 자리에 같은 크기의 막대 하나가 선다. 조직이 하나뿐인 사람이 가장 많아,
+ * 값이 와도 「+」가 움직이지 않는다.
+ */
+export function OrgRailFrame({ me, badge = 0, onAdd, pending = false }: { readonly me?: Me; readonly badge?: number; readonly onAdd?: () => void; readonly pending?: boolean })
 {
     return (
-        <nav aria-label="조직" className="flex w-[var(--org-rail-width)] shrink-0 flex-col items-center gap-3 py-3">
+        <nav aria-label="조직" aria-busy={pending || undefined} className="flex w-[var(--org-rail-width)] shrink-0 flex-col items-center gap-3 py-3">
+            {pending ? <span aria-hidden data-slot="skeleton" className="cn-skeleton size-9 animate-pulse rounded-lg" /> : null}
             {(me?.organizations ?? []).map((organization) => (organization.id === me?.current.id
                 ? <Current key={organization.id} name={organization.name} badge={badge} />
                 : <Other key={organization.id} id={organization.id} name={organization.name} />))}
@@ -107,8 +111,9 @@ export function OrgRailFrame({ me, badge = 0, onAdd }: { readonly me?: Me; reado
     );
 }
 
-export function OrgRail({ me }: { readonly me?: Me })
+export function OrgRail({ me: loading }: { readonly me: Promise<Me | undefined> })
 {
+    const me = use(loading);
     const pathname = usePathname();
     const [badge, setBadge] = useState(0);
     const [adding, setAdding] = useState(false);

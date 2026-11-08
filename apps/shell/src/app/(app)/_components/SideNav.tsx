@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, addTransitionType, startTransition, use, useEffect, useRef, useState, ViewTransition } from "react";
 import { usePathname } from "next/navigation";
 
 import { SearchDialog } from "@/components/search/SearchDialog";
 import { channelOf, layerOf, sidebarSections, type Layer } from "@/lib/nav";
-import { paths, sessionIdOf } from "@/lib/paths";
+import { fetchNavLists, type NavLists } from "@/lib/navLists";
+import { sessionIdOf } from "@/lib/paths";
 import type { SearchItem } from "@/lib/search";
 
 import { CreateTeamDialog } from "../teams/_components/CreateTeamDialog";
@@ -18,90 +19,67 @@ import { HomeLayer } from "./HomeLayer";
  * ⚠ 어느 겹을 보일지는 주소가 정한다. 「←」로 맨 위 겹을 보이면 그 주소에 있는 동안만 그렇고, 다른 화면으로 가면 다시 주소의 겹이다.
  * ⚠ 주소가 바뀔 때마다 목록을 다시 읽는다. 새 세션 · 새 팀 · 새 프로젝트를 열면 그 화면으로 옮겨 가므로, 그때 다시 읽으면 방금 연 것이 선다.
  * ⚠ 검색(⌘K)은 세션과 프로젝트의 이름에서 찾는다. 창의 모양과 열쇠는 `SearchDialog` 가 갖는다.
+ * ⚠ **첫 목록은 서버가 읽어 온다**(`loadNavLists`). 오기 전에는 같은 겹이 묶음마다 막대 줄로 서고, 온 뒤에 주소가 바뀌면 브라우저가 다시 읽는다.
+ * ⚠ **겹을 바꿀 때 미끄러진다.** 루트 메뉴로 들어가면 새 겹이 오른쪽에서, 「←」로 나오면 왼쪽에서 들어온다(`layer-in` · `layer-out`).
+ *    루트 메뉴의 링크가 `layer-in` 을 싣고, 「←」는 같은 갈래를 `startTransition` 안에서 싣는다. 다른 길로 겹이 바뀌면 엷게 바뀐다.
+ *    모양은 `transitions.css` 가 갖는다.
  */
-interface Summary
+const LAYER_ENTER = { "layer-in": "layer-from-right", "layer-out": "layer-from-left", default: "layer-fade-in" } as const;
+const LAYER_EXIT = { "layer-in": "layer-to-left", "layer-out": "layer-to-right", default: "layer-fade-out" } as const;
+
+/** 지금 겹 하나. 겹이 바뀌면 `key` 가 바뀌어 옛 겹은 나가고 새 겹이 들어온다 */
+function Layers({ layer, pathname, lists, onSearch, onCreateTeam, onBack }: {
+    readonly layer: Layer;
+    readonly pathname: string;
+    readonly lists: NavLists | undefined;
+    readonly onSearch: () => void;
+    readonly onCreateTeam: () => void;
+    readonly onBack: () => void;
+})
 {
-    readonly id: string;
-    readonly title: string;
-    readonly projectId?: string;
-    readonly instanceId?: string;
-    readonly threadId?: string;
-    readonly channel?: { readonly key: string; readonly day: string };
-    readonly status?: string;
-    readonly pinned: boolean;
-    readonly updatedAt?: string;
+    return (
+        <ViewTransition key={layer} enter={LAYER_ENTER} exit={LAYER_EXIT} default="none">
+            {layer === "home"
+                ? (
+                    <HomeLayer
+                        pathname={pathname}
+                        current={channelOf(pathname)}
+                        activeSession={sessionIdOf(pathname)}
+                        sections={lists === undefined ? undefined : sidebarSections(lists)}
+                        onSearch={onSearch}
+                        onCreateTeam={onCreateTeam}
+                    />
+                )
+                : <DrillLayer root={layer} pathname={pathname} lists={lists} onBack={onBack} />}
+        </ViewTransition>
+    );
 }
 
-interface Named
-{
-    readonly id: string;
-    readonly name: string;
-}
+const ignore = (): void => undefined;
 
-type Visibility = "public" | "private";
-
-interface TeamSummary extends Named
-{
-    readonly visibility?: Visibility;
-}
-
-interface ProjectSummary extends Named
-{
-    readonly pinned: boolean;
-    readonly teamIds: ReadonlyArray<string>;
-    readonly createdAt?: string;
-    readonly visibility?: Visibility;
-}
-
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
-
-const optionalString = (value: unknown): boolean => value === undefined || typeof value === "string";
-
-const isChannelDay = (value: unknown): boolean => value === undefined || (isRecord(value) && typeof value.key === "string" && typeof value.day === "string");
-
-const isSummary = (value: unknown): value is Summary =>
-    isRecord(value) && typeof value.id === "string" && typeof value.title === "string" && typeof value.pinned === "boolean"
-    && optionalString(value.projectId) && optionalString(value.instanceId) && optionalString(value.threadId) && optionalString(value.status) && optionalString(value.updatedAt)
-    && isChannelDay(value.channel);
-
-const isNamed = (value: unknown): value is Named => isRecord(value) && typeof value.id === "string" && typeof value.name === "string";
-
-const isVisibility = (value: unknown): boolean => value === undefined || value === "public" || value === "private";
-
-const isTeam = (value: unknown): value is TeamSummary => isNamed(value) && isRecord(value) && isVisibility(value.visibility);
-
-const isProject = (value: unknown): value is ProjectSummary =>
-    isNamed(value) && isRecord(value) && typeof value.pinned === "boolean" && Array.isArray(value.teamIds) && value.teamIds.every((id) => typeof id === "string") && optionalString(value.createdAt)
-    && isVisibility(value.visibility);
-
-const readList = async <T,>(url: string, guard: (value: unknown) => value is T): Promise<ReadonlyArray<T>> =>
-{
-    try
-    {
-        const body: unknown = await (await fetch(url)).json();
-
-        return Array.isArray(body) ? body.filter(guard) : [];
-    }
-    catch
-    {
-        return [];
-    }
-};
-
-interface Lists
-{
-    readonly sessions: ReadonlyArray<Summary>;
-    readonly projects: ReadonlyArray<ProjectSummary>;
-    readonly teams: ReadonlyArray<TeamSummary>;
-    readonly deployments: ReadonlyArray<Named>;
-}
-
-const EMPTY: Lists = { sessions: [], projects: [], teams: [], deployments: [] };
-
-export function SideNav()
+/** 첫 목록이 오기 전의 사이드바. 겹은 주소가 정하고, 목록 자리만 막대로 선다 */
+function PendingNav()
 {
     const pathname = usePathname();
-    const [lists, setLists] = useState<Lists>(EMPTY);
+
+    return <Layers layer={layerOf(pathname)} pathname={pathname} lists={undefined} onSearch={ignore} onCreateTeam={ignore} onBack={ignore} />;
+}
+
+export function SideNav({ lists }: { readonly lists: Promise<NavLists> })
+{
+    return (
+        <Suspense fallback={<PendingNav />}>
+            <LiveNav first={lists} />
+        </Suspense>
+    );
+}
+
+
+function LiveNav({ first }: { readonly first: Promise<NavLists> })
+{
+    const pathname = usePathname();
+    const [lists, setLists] = useState<NavLists>(use(first));
+    const fresh = useRef(true);
     const [searching, setSearching] = useState(false);
     const [creatingTeam, setCreatingTeam] = useState(false);
     const [reload, setReload] = useState(0);
@@ -109,18 +87,21 @@ export function SideNav()
 
     useEffect(() =>
     {
+        // 첫 그림은 서버가 읽은 목록이다. 다시 읽는 것은 그 뒤에 주소가 바뀌거나 검색 창이 무언가를 바꿨을 때부터다
+        if (fresh.current)
+        {
+            fresh.current = false;
+
+            return undefined;
+        }
+
         let current = true;
 
-        void Promise.all([
-            readList(paths.sessionsApi(), isSummary),
-            readList(paths.projectsApi(), isProject),
-            readList(paths.teamsApi(), isTeam),
-            readList(paths.instancesApi(), isNamed),
-        ]).then(([sessions, projects, teams, deployments]) =>
+        void fetchNavLists().then((next) =>
         {
             if (current)
             {
-                setLists({ sessions, projects, teams, deployments });
+                setLists(next);
             }
         });
 
@@ -147,7 +128,7 @@ export function SideNav()
     }, []);
 
     const layer = shown !== null && shown.pathname === pathname ? shown.layer : layerOf(pathname);
-    const { sessions, projects, teams, deployments } = lists;
+    const { sessions, projects } = lists;
     const searchItems: ReadonlyArray<SearchItem> = [
         ...sessions.map((session) => ({ kind: "session" as const, id: session.id, title: session.title, pinned: session.pinned, at: session.updatedAt ?? "" })),
         ...projects.map((project) => ({ kind: "project" as const, id: project.id, title: project.name, pinned: project.pinned, at: project.createdAt ?? "" })),
@@ -155,18 +136,18 @@ export function SideNav()
 
     return (
         <>
-            {layer === "home"
-                ? (
-                    <HomeLayer
-                        pathname={pathname}
-                        current={channelOf(pathname)}
-                        activeSession={sessionIdOf(pathname)}
-                        sections={sidebarSections({ teams, projects, deployments, sessions })}
-                        onSearch={() => setSearching(true)}
-                        onCreateTeam={() => setCreatingTeam(true)}
-                    />
-                )
-                : <DrillLayer root={layer} pathname={pathname} teams={teams} projects={projects} deployments={deployments} onBack={() => setShown({ pathname, layer: "home" })} />}
+            <Layers
+                layer={layer}
+                pathname={pathname}
+                lists={lists}
+                onSearch={() => setSearching(true)}
+                onCreateTeam={() => setCreatingTeam(true)}
+                onBack={() => startTransition(() =>
+                {
+                    addTransitionType("layer-out");
+                    setShown({ pathname, layer: "home" });
+                })}
+            />
 
             <SearchDialog open={searching} onOpenChange={setSearching} items={searchItems} onChanged={() => setReload((count) => count + 1)} />
             <CreateTeamDialog open={creatingTeam} onOpenChange={setCreatingTeam} />
