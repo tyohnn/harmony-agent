@@ -13,6 +13,8 @@ import { BROWSER_DAEMON_ENV, ensureAgent, ensured, ensureRunner, SANDBOX_AGENT, 
  * ⚠ **설치는 자리의 지속 디스크에 한 번이다.** 까는 동안만 npm 저장소와 Chrome 을 받을 호스트를 더 열고, 설치가 실패해도 환경의 정책으로 돌아간다
  *    (`finally`). 실행기 묶음을 다시 싣느라 npm 저장소를 연 경우도 같이 되돌린다. 그 사이에 같은 자리의 차례가 돌면 그 차례도 넓힌 호스트에 닿는다.
  *    환경마다의 기준 스냅숏이 서면 이 설치는 그리로 옮긴다.
+ * ⚠ **같은 자리는 한 번에 하나만 연다.** 서버 안에서는 자리마다 줄을 세우고(`queued`), 다른 서버 인스턴스와는 샌드박스 안의 잠금(`BROWSER_INSTALL_LOCK`)으로
+ *    설치를 하나로 만든다. 두 dnf 가 같은 캐시를 지우다 하나가 실패한 일이 있었다(2026-11-08 운영).
  * ⚠ **데몬(과 Chromium)은 에이전트 사용자(`SANDBOX_AGENT`)로 돈다**(보안 리뷰 #32). 에이전트의 셸이 부르는 agent-browser 와 같은 데몬 · 소켓 · 프로필이어야 해서다.
  *    agent-browser 의 실행 파일은 기본 사용자가 `.browser` 에 깔아 에이전트가 고치지 못한다. Chromium 은 데몬이 찾는 에이전트 사용자의 HOME 에 받는다.
  *    문지기와 보기 목록은 기본 사용자의 것이라 에이전트가 사람의 보기 열쇠를 더하거나 문지기를 바꾸지 못한다.
@@ -35,6 +37,18 @@ const BIN = `${NPM_PREFIX}/bin/agent-browser`;
 
 export const VIEWERS_FILE = `${SANDBOX_PATHS.browser}/viewers.json`;
 
+/** 설치의 잠금. `mkdir` 이 원자적이라 폴더 하나로 쥔다. 기본 사용자의 자리라 에이전트가 쥐거나 풀지 못한다 */
+export const BROWSER_INSTALL_LOCK = `${SANDBOX_PATHS.browser}/install.lock`;
+
+/** 잠금을 기다리는 초. 처음 설치가 1분쯤이라 넉넉히 둔다 */
+const LOCK_WAIT_SECONDS = 300;
+
+/** 이보다 오래된 잠금은 쥔 쪽이 죽은 것으로 보고 걷는다(분) */
+const LOCK_STALE_MINUTES = 15;
+
+/** 잠금 스크립트가 「남이 이미 깔았다」고 끝나는 코드 */
+const INSTALLED_BY_OTHER = 3;
+
 /** 데몬을 부를 때의 환경(에이전트 사용자). 데몬의 값은 실행기의 환경(`sandboxEnv`)과 같은 것을 쓴다 */
 const browserEnv = (): Record<string, string> => ({ HOME: SANDBOX_PATHS.home, LANG: "C.UTF-8", ...BROWSER_DAEMON_ENV });
 
@@ -54,6 +68,60 @@ const ensureBrowser = async (machine: SandboxMachine, policy: ReturnType<typeof 
         return false;
     }
 
+    if (!(await acquireInstallLock(machine, marker)))
+    {
+        return false;
+    }
+
+    try
+    {
+        await installBrowser(machine, policy, marker);
+    }
+    finally
+    {
+        await machine.run("rm", ["-rf", BROWSER_INSTALL_LOCK], {});
+    }
+
+    return true;
+};
+
+/**
+ * 샌드박스 안의 설치 잠금을 쥔다. 다른 서버 인스턴스가 쥐고 있으면 풀리거나 표지가 지금 판이 될 때까지 기다린다.
+ * 쥐었으면 `true`, 그사이 남이 깔았으면 `false` 다. 기다리다 그만두면 던진다.
+ */
+const acquireInstallLock = async (machine: SandboxMachine, marker: string): Promise<boolean> =>
+{
+    const installed = `[ "$(cat ${marker} 2>/dev/null)" = "${AGENT_BROWSER_VERSION}" ]`;
+    const result = await machine.run("bash", ["-c", [
+        `for _ in $(seq ${LOCK_WAIT_SECONDS}); do`,
+        `    if ${installed}; then exit ${INSTALLED_BY_OTHER}; fi`,
+        `    if mkdir ${BROWSER_INSTALL_LOCK} 2>/dev/null; then`,
+        `        if ${installed}; then rmdir ${BROWSER_INSTALL_LOCK}; exit ${INSTALLED_BY_OTHER}; fi`,
+        "        exit 0",
+        "    fi",
+        `    find ${BROWSER_INSTALL_LOCK} -maxdepth 0 -mmin +${LOCK_STALE_MINUTES} -exec rm -rf {} + 2>/dev/null || true`,
+        "    sleep 1",
+        "done",
+        "echo \"브라우저를 까는 다른 차례를 기다리다 그만뒀어요\" >&2",
+        "exit 1",
+    ].join("\n")], {});
+
+    if (result.exitCode === INSTALLED_BY_OTHER)
+    {
+        return false;
+    }
+
+    if (result.exitCode !== 0)
+    {
+        throw new Error(`브라우저 설치의 잠금을 쥐지 못했어요(${result.exitCode}): ${result.stderr.slice(-500)}`);
+    }
+
+    return true;
+};
+
+/** 잠금을 쥔 채로 깐다. 정책을 넓힌 채로 끝나고, 되돌리는 것은 부른 쪽이다 */
+const installBrowser = async (machine: SandboxMachine, policy: ReturnType<typeof sandboxNetworkPolicy>, marker: string): Promise<void> =>
+{
     await machine.setNetwork(withHosts(policy, BROWSER_INSTALL_HOSTS));
     await ensured(machine, "npm", ["install", "-g", "--prefix", NPM_PREFIX, `agent-browser@${AGENT_BROWSER_VERSION}`, "--no-audit", "--no-fund", "--loglevel=error"], { env: installEnv() });
     // ⚠ 에이전트의 셸이 PATH 를 바꾸지 않고도 부르게 한다
@@ -63,8 +131,6 @@ const ensureBrowser = async (machine: SandboxMachine, policy: ReturnType<typeof 
     // ⚠ 에이전트 사용자는 sudo 가 없어 시스템 라이브러리는 위에서 깔고, Chromium 만 그 사용자의 HOME 에 다시 받는다. 데몬은 제 HOME 에서 찾는다
     await ensured(machine, BIN, ["install"], asAgent);
     await machine.writeFiles([{ path: marker, content: utf8(AGENT_BROWSER_VERSION) }]);
-
-    return true;
 };
 
 /** 스트림을 고정 포트에 연다. 데몬이 없으면 빈 쪽을 열어 띄운다 */
@@ -131,70 +197,107 @@ export const OLD_SANDBOX_REASON = "이 대화의 컴퓨터에서는 브라우저
 
 export const OPEN_FAILED_REASON = "브라우저를 켜지 못했어요. 잠시 뒤 다시 연결해 주세요.";
 
-export const sandboxBrowserHost = (options: SandboxHostOptions): BrowserHost => ({
-    open: async (seat: RunnerSeat, request: BrowserOpenRequest): Promise<BrowserEndpoint> =>
+/** 열쇠마다 일을 하나씩 차례로 돌린다. 앞선 일이 실패해도 다음 일은 돈다 */
+const queued = (): (<T>(key: string, task: () => Promise<T>) => Promise<T>) =>
+{
+    const tails = new Map<string, Promise<void>>();
+
+    return async <T>(key: string, task: () => Promise<T>): Promise<T> =>
     {
-        const name = sandboxName(options.prefix, seat.key);
-        const networking: Networking = seat.computer?.networking ?? { type: "limited" };
+        const current = (tails.get(key) ?? Promise.resolve()).then(task);
+        const tail = current.then(() => undefined, () => undefined);
+
+        tails.set(key, tail);
 
         try
         {
-            const machine = await options.api.open(openRequest(name, seat));
-            const domain = machine.domain(GATE_PORT);
-
-            // ⚠ 13b 전에 포트 없이 세운 자리다. 이름 있는 샌드박스의 포트는 세울 때 정해져, 지우고 다시 세우기 전에는 열 수 없다
-            if (domain === undefined)
+            return await current;
+        }
+        finally
+        {
+            if (tails.get(key) === tail)
             {
-                return { kind: "unavailable", reason: OLD_SANDBOX_REASON };
+                tails.delete(key);
             }
+        }
+    };
+};
 
-            const policy = sandboxNetworkPolicy({ networking, required: options.required });
-            // ⚠ 이미 깔린 자리에서는 정책을 건드리지 않는다. 도는 차례가 연 MCP 호스트와 네트워크 시크릿의 헤더 주입이 그대로 남는다
-            let widened = false;
+export const sandboxBrowserHost = (options: SandboxHostOptions): BrowserHost =>
+{
+    const inTurn = queued();
 
-            try
-            {
-                await ensureAgent(machine);
-                widened = await ensureRunner(machine, options.bundle(), policy);
-                widened = (await ensureBrowser(machine, policy)) || widened;
-            }
-            catch (error)
-            {
-                // 깔다가 멈춘 자리는 어디까지 넓혔는지 모르니 늘 되돌린다
-                widened = true;
-                throw error;
-            }
-            finally
-            {
-                if (widened)
-                {
-                    // ⚠ 되돌리는 정책에는 차례의 MCP 호스트 · 시크릿이 없다. 깔던 동안 돈 차례는 다음 차례에 제 정책을 다시 건다
-                    await machine.setNetwork(policy);
-                }
-            }
+    return {
+        open: (seat: RunnerSeat, request: BrowserOpenRequest): Promise<BrowserEndpoint> =>
+        {
+            const name = sandboxName(options.prefix, seat.key);
 
-            await ensureStream(machine);
-            await allowViewer(machine, request);
-            await ensureGate(machine);
+            return inTurn(name, () => openSeat(options, seat, request, name));
+        },
+    };
+};
 
-            if (request.navigate !== undefined)
-            {
-                const navigated = await machine.run(BIN, ["open", request.navigate], asAgent);
+const openSeat = async (options: SandboxHostOptions, seat: RunnerSeat, request: BrowserOpenRequest, name: string): Promise<BrowserEndpoint> =>
+{
+    const networking: Networking = seat.computer?.networking ?? { type: "limited" };
 
-                if (navigated.exitCode !== 0)
-                {
-                    return { kind: "failed", reason: navigationReason(request.navigate, `${navigated.stderr}\n${navigated.stdout}`) };
-                }
-            }
+    try
+    {
+        const machine = await options.api.open(openRequest(name, seat));
+        const domain = machine.domain(GATE_PORT);
 
-            return { kind: "ready", url: streamUrlOf(domain) };
+        // ⚠ 13b 전에 포트 없이 세운 자리다. 이름 있는 샌드박스의 포트는 세울 때 정해져, 지우고 다시 세우기 전에는 열 수 없다
+        if (domain === undefined)
+        {
+            return { kind: "unavailable", reason: OLD_SANDBOX_REASON };
+        }
+
+        const policy = sandboxNetworkPolicy({ networking, required: options.required });
+        // ⚠ 이미 깔린 자리에서는 정책을 건드리지 않는다. 도는 차례가 연 MCP 호스트와 네트워크 시크릿의 헤더 주입이 그대로 남는다
+        let widened = false;
+
+        try
+        {
+            await ensureAgent(machine);
+            widened = await ensureRunner(machine, options.bundle(), policy);
+            widened = (await ensureBrowser(machine, policy)) || widened;
         }
         catch (error)
         {
-            console.error(`[kernel] 자리의 브라우저를 켜지 못했어요(${name})`, error);
-
-            // ⚠ 오류의 글은 창에 싣지 않는다. 명령의 stderr 는 샌드박스 안(모델이 고칠 수 있는 곳)에서 오고 안쪽 사정도 담는다
-            return { kind: "failed", reason: OPEN_FAILED_REASON };
+            // 깔다가 멈춘 자리는 어디까지 넓혔는지 모르니 늘 되돌린다
+            widened = true;
+            throw error;
         }
-    },
-});
+        finally
+        {
+            if (widened)
+            {
+                // ⚠ 되돌리는 정책에는 차례의 MCP 호스트 · 시크릿이 없다. 깔던 동안 돈 차례는 다음 차례에 제 정책을 다시 건다
+                await machine.setNetwork(policy);
+            }
+        }
+
+        await ensureStream(machine);
+        await allowViewer(machine, request);
+        await ensureGate(machine);
+
+        if (request.navigate !== undefined)
+        {
+            const navigated = await machine.run(BIN, ["open", request.navigate], asAgent);
+
+            if (navigated.exitCode !== 0)
+            {
+                return { kind: "failed", reason: navigationReason(request.navigate, `${navigated.stderr}\n${navigated.stdout}`) };
+            }
+        }
+
+        return { kind: "ready", url: streamUrlOf(domain) };
+    }
+    catch (error)
+    {
+        console.error(`[kernel] 자리의 브라우저를 켜지 못했어요(${name})`, error);
+
+        // ⚠ 오류의 글은 창에 싣지 않는다. 명령의 stderr 는 샌드박스 안(모델이 고칠 수 있는 곳)에서 오고 안쪽 사정도 담는다
+        return { kind: "failed", reason: OPEN_FAILED_REASON };
+    }
+};

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { fakeSandboxes, optionsWith, settle, spec } from "../testing/fake-sandbox";
 import { GATE_PORT, STREAM_PORT, viewerExpiry } from "./browser-gate";
 import { SANDBOX_AGENT, SANDBOX_DEFAULT_HOME, SANDBOX_PATHS, sandboxEnv, sandboxHost, sandboxName } from "./sandbox";
-import { AGENT_BROWSER_VERSION, BROWSER_INSTALL_HOSTS, navigationReason, OLD_SANDBOX_REASON, OPEN_FAILED_REASON, sandboxBrowserHost, VIEWERS_FILE } from "./sandbox-browser";
+import { AGENT_BROWSER_VERSION, BROWSER_INSTALL_HOSTS, BROWSER_INSTALL_LOCK, navigationReason, OLD_SANDBOX_REASON, OPEN_FAILED_REASON, sandboxBrowserHost, VIEWERS_FILE } from "./sandbox-browser";
 
 /**
  * 자리의 브라우저(13b)의 샌드박스 쪽. 가짜 샌드박스(`../testing/fake-sandbox.ts`)로 잰다. 진짜로 돈 것은 결정 노트
@@ -61,6 +61,70 @@ describe("자리의 브라우저(13b)", () =>
         expect(allowed.at(1)).toEqual(expect.arrayContaining(["docs.example.com", "os.example.com", ...BROWSER_INSTALL_HOSTS]));
         expect(allowed.at(-1)).toEqual(["docs.example.com", "os.example.com"]);
         expect(fake.policies.filter((policy) => policy !== "allow-all" && policy.allow.includes("storage.googleapis.com"))).toHaveLength(1);
+    });
+
+    it("같은 자리를 동시에 두 번 열어도 설치는 한 번만 돌고, 둘 다 같은 스트림 주소를 받는다", async () =>
+    {
+        const fake = fakeSandboxes();
+        const host = sandboxBrowserHost(optionsWith(fake));
+
+        // 실물(2026-11-08): 곁칸이 거의 동시에 두 번 열어 dnf 두 벌이 같은 캐시를 지우며 하나가 1 로 끝났다
+        const opened = await Promise.all([host.open(seat, { viewer, now: 1_000 }), host.open(seat, { viewer: { ...viewer, hash: "b".repeat(64) }, now: 1_000 })]);
+
+        expect(opened).toEqual([{ kind: "ready", url: "wss://gate-abc.vercel.run" }, { kind: "ready", url: "wss://gate-abc.vercel.run" }]);
+        expect(fake.runs.filter((run) => run.cmd === "npm" && run.args.includes("-g"))).toHaveLength(1);
+        expect(fake.runs.filter((run) => run.args.includes("--with-deps"))).toHaveLength(1);
+    });
+
+    it("앞선 열기가 실패해도 같은 자리의 다음 열기는 막히지 않는다", async () =>
+    {
+        const fake = fakeSandboxes();
+        const host = sandboxBrowserHost(optionsWith(fake));
+        let failures = 1;
+
+        fake.answer = (_cmd, args) => (args.includes("--with-deps") && failures-- > 0 ? { exitCode: 1 } : undefined);
+
+        const opened = await Promise.all([host.open(seat, { viewer, now: 1_000 }), host.open(seat, { viewer, now: 1_000 })]);
+
+        expect(opened).toEqual([{ kind: "failed", reason: OPEN_FAILED_REASON }, { kind: "ready", url: "wss://gate-abc.vercel.run" }]);
+    });
+
+    it("설치는 샌드박스 안의 잠금을 쥐고 하고, 끝나거나 실패하면 잠금을 푼다", async () =>
+    {
+        for (const exitCode of [0, 1])
+        {
+            const fake = fakeSandboxes();
+
+            fake.answer = (_cmd, args) => (args.includes("--with-deps") ? { exitCode } : undefined);
+            await sandboxBrowserHost(optionsWith(fake)).open(seat, { viewer, now: 1_000 });
+
+            const at = (found: (run: (typeof fake.runs)[number]) => boolean): number => fake.runs.findIndex(found);
+            const lock = at((run) => run.cmd === "bash" && run.args.join(" ").includes(`mkdir ${BROWSER_INSTALL_LOCK}`));
+            const npm = at((run) => run.cmd === "npm" && run.args.includes("-g"));
+            const deps = at((run) => run.args.includes("--with-deps"));
+            const release = at((run) => run.cmd === "rm" && run.args.includes(BROWSER_INSTALL_LOCK));
+
+            expect(fake.runs[lock]?.sudo).toBe(false);
+            expect(fake.runs[lock]?.user).toBeUndefined();
+            expect(lock).toBeGreaterThanOrEqual(0);
+            expect(lock).toBeLessThan(npm);
+            expect(deps).toBeLessThan(release);
+        }
+    });
+
+    it("다른 서버가 같은 자리에 설치를 끝냈으면 잠금을 기다린 뒤 다시 깔지 않고 정책도 넓히지 않는다", async () =>
+    {
+        const fake = fakeSandboxes();
+
+        // 잠금 스크립트는 남이 표지를 지금 판으로 적고 나면 3 으로 끝난다
+        fake.answer = (cmd, args) => (cmd === "bash" && args.join(" ").includes(`mkdir ${BROWSER_INSTALL_LOCK}`) ? { exitCode: 3 } : undefined);
+
+        const opened = await sandboxBrowserHost(optionsWith(fake)).open(seat, { viewer, now: 1_000 });
+
+        expect(opened).toEqual({ kind: "ready", url: "wss://gate-abc.vercel.run" });
+        expect(fake.runs.filter((run) => run.cmd === "npm" && run.args.includes("-g"))).toHaveLength(0);
+        expect(fake.runs.filter((run) => run.args.includes("--with-deps"))).toHaveLength(0);
+        expect(fake.policies.filter((policy) => policy !== "allow-all" && policy.allow.includes("storage.googleapis.com"))).toHaveLength(0);
     });
 
     it("설치가 실패해도 넓힌 다운로드 호스트를 닫고 환경의 정책으로 돌아오며, 창에는 오류의 글을 싣지 않는다", async () =>
