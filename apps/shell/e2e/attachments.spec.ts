@@ -44,9 +44,7 @@ test.describe("스킬 붙이기", () =>
         await expect(page.getByText("지금 버전", { exact: true })).toBeVisible();
         await page.screenshot({ path: test.info().outputPath("skill.png") });
 
-        // 옛 주소(앱 › 스킬)는 새 자리로 간다
-        await page.goto("/apps/skills");
-        await expect(page).toHaveURL(/\/skills$/);
+        await page.goto("/customize/skills");
         await expect(page.getByRole("list", { name: "스킬" }).getByText(name)).toBeVisible();
         await page.screenshot({ path: test.info().outputPath("skills.png") });
 
@@ -71,7 +69,7 @@ test.describe("스킬 붙이기", () =>
     {
         const name = `e2e-folder-${Date.now()}`;
 
-        await page.goto("/skills");
+        await page.goto("/customize/skills");
         await page.getByRole("button", { name: "스킬 만들기" }).first().click();
         await page.getByLabel("이름").fill(name);
         await page.getByLabel("스킬 폴더").setInputFiles(skillFolder(name, "echo 첫 판"));

@@ -152,7 +152,7 @@ test.describe("앱 연결", () =>
             const revokedBefore = (await stats(request)).revoked;
             const mine = page.getByRole("list", { name: "앱 연결" }).locator('[data-app="sample-todo"]');
 
-            await page.goto("/apps/connections");
+            await page.goto("/customize/connectors");
             await expect(page.getByText("내 연결은 나와 에이전트의 대화에서만 써요. 채널에서는 쓰지 않아요.")).toBeVisible();
             await expect(mine.locator('[data-slot="app-connection"]')).toContainText("연결됨");
             await page.screenshot({ path: test.info().outputPath("apps-oauth-mine.png") });
@@ -217,7 +217,7 @@ test.describe("앱 연결", () =>
             // 연결한 계정의 이름(openai/profile)이 「내 연결」에 선다
             const mine = page.getByRole("list", { name: "앱 연결" }).locator('[data-app="sample-todo"]');
 
-            await page.goto("/apps/connections");
+            await page.goto("/customize/connectors");
             await expect(mine.locator('[data-slot="app-connection"]')).toContainText("연결됨");
             await expect(mine.locator('[data-slot="app-connection"]')).toContainText("시험 사용자 계정");
             await page.screenshot({ path: test.info().outputPath("apps-mixed-mine.png") });
@@ -255,7 +255,7 @@ test.describe("앱 연결", () =>
         try
         {
             // 연결하지 않았으면 등록 권한이 없다고 알리고 등록하기는 막혀 있다
-            await page.goto("/apps/connections");
+            await page.goto("/customize/connectors");
             await expect(row.getByRole("region", { name: "사건 기록의 에이전트" })).toContainText("등록 권한이 있어야 해요");
             await expect(mine).toContainText("등록 안 함");
             await expect(mine.getByRole("button", { name: `${name} 등록하기` })).toBeDisabled();
@@ -286,7 +286,7 @@ test.describe("앱 연결", () =>
             await page.getByRole("row").filter({ hasText: name }).getByRole("button", { name: "저장" }).click();
             await expect(page.getByRole("combobox", { name: `${name}의 권한` })).toHaveValue("read");
             await page.screenshot({ path: test.info().outputPath("apps-agent-permissions.png") });
-            await page.goto("/apps/connections");
+            await page.goto("/customize/connectors");
             await mine.getByRole("button", { name: `${name} 권한 확인` }).click();
             await expect(said).toHaveText(`${name}: 앱이 준 권한: cards.read`);
             await page.reload();
@@ -318,7 +318,7 @@ test.describe("앱 연결", () =>
         try
         {
             // 「내 연결」에서 보기만 허락해 cards.read 만 받는다
-            await page.goto("/apps/connections");
+            await page.goto("/customize/connectors");
             await mine.getByRole("button", { name: "할 일 카드 연결하기", exact: true }).click();
             await expect(page.getByRole("heading", { name: "할 일 카드에 연결할까요?" })).toBeVisible();
             await page.getByRole("button", { name: "보기만 허락" }).click();

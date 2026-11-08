@@ -10,7 +10,7 @@ import { expect, test } from "@playwright/test";
 test("스토어의 커넥터 탭에 기본 카탈로그가 svgl 로고와 함께 서고, 노션을 설치해 API 키를 넣으면 연결됨이 된다", async ({ page }) =>
 {
     await page.request.delete("/api/apps/notion");
-    await page.goto("/apps/store");
+    await page.goto("/customize/connectors?view=store");
 
     const notion = page.getByRole("list", { name: "커넥터" }).locator('[data-connector="notion"]');
 
@@ -41,7 +41,7 @@ test("스토어의 커넥터 탭에 기본 카탈로그가 svgl 로고와 함께
 test("수파베이스는 설치할 때 프로젝트 ref 를 받아 설치 주소에 넣는다", async ({ page }) =>
 {
     await page.request.delete("/api/apps/supabase");
-    await page.goto("/apps/store/connectors/supabase");
+    await page.goto("/customize/connectors/supabase");
 
     await page.getByLabel("프로젝트 ref (선택)").fill("abc123");
     await page.getByRole("button", { name: "조직에 설치하기" }).click();
@@ -61,7 +61,7 @@ test("설치한 커넥터에 다른 계정을 연결하면 연결마다 이름�
         await page.request.delete(`/api/apps/${id}`);
     }
 
-    await page.goto("/apps/store/connectors/linear");
+    await page.goto("/customize/connectors/linear");
     await page.getByRole("button", { name: "조직에 설치하기" }).click();
     await expect(page.getByRole("region", { name: "연결" })).toBeVisible();
 
