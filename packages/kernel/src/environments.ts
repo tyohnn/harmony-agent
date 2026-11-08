@@ -1,11 +1,13 @@
 import { randomUUID } from "node:crypto";
 
 import {
+    canEditSecrets,
     defaultEnvironmentDraft,
     emptySecrets,
     environmentIssues,
     sealSecrets,
     secretIssues,
+    secretsChanged,
     validHost,
     type Environment,
     type EnvironmentDraft,
@@ -74,7 +76,12 @@ export const chooseEnvironment = async (id: string | undefined, config: KernelCo
 export type EnvironmentWrite =
     | { readonly kind: "saved"; readonly environment: Environment }
     | { readonly kind: "invalid"; readonly issues: ReadonlyArray<EnvironmentIssue> }
-    | { readonly kind: "sealed_unavailable" };
+    | { readonly kind: "sealed_unavailable" }
+    | { readonly kind: "secrets_forbidden" };
+
+/** 부른 사람이 이 환경의 비밀을 바꿀 수 있는지. 조직의 소유자와 만든 사람이다(`canEditSecrets`) */
+export const secretsEditable = (environment: Pick<Environment, "createdBy">, config: KernelConfig): boolean =>
+    canEditSecrets(config.principal.kind === "person" ? config.principal : undefined, environment.createdBy);
 
 /**
  * 비밀의 봉인 문맥. 조직 · 환경 · 줄의 자리(`env:<이름>` · `host:<호스트>`)에 묶어, 다른 환경이나 다른 줄로 옮겨 적은 글은 풀리지 않는다.
@@ -146,7 +153,18 @@ export const createEnvironment = async (draft: EnvironmentDraft, config: KernelC
     // ⚠ 값이 든 초안의 비밀은 장부로 넘기지 않는다. 봉인한 모양만 넘긴다
     const { secrets: _plain, ...fields } = clean;
 
-    return { kind: "saved", environment: await config.store.createEnvironment(config.tenantId, { ...fields, id, now: now.toISOString(), ...(sealed.secrets === undefined ? {} : { sealedSecrets: sealed.secrets }) }) };
+    const createdBy = config.principal.kind === "person" ? config.principal.userId : undefined;
+
+    return {
+        kind: "saved",
+        environment: await config.store.createEnvironment(config.tenantId, {
+            ...fields,
+            id,
+            now: now.toISOString(),
+            ...(sealed.secrets === undefined ? {} : { sealedSecrets: sealed.secrets }),
+            ...(createdBy === undefined ? {} : { createdBy }),
+        }),
+    };
 };
 
 /**
@@ -174,7 +192,15 @@ export const updateEnvironment = async (id: string, draft: EnvironmentDraft, con
         return { kind: "invalid", issues: [{ kind: "hosting_locked", at: "hosting" }] };
     }
 
-    const sealed = current === undefined ? { kind: "sealed" as const, secrets: undefined } : sealDraft(clean, id, (await config.store.environmentSecrets(config.tenantId, id)) ?? emptySecrets(), config);
+    const existing = current === undefined ? emptySecrets() : ((await config.store.environmentSecrets(config.tenantId, id)) ?? emptySecrets());
+
+    // ⚠ 비밀은 소유자와 만든 사람만 바꾼다. 양식은 늘 비밀 전체를 보내므로, 바꾸지 않은 비밀은 누구에게나 받는다
+    if (current !== undefined && secretsChanged(clean.secrets, existing) && !secretsEditable(current, config))
+    {
+        return { kind: "secrets_forbidden" };
+    }
+
+    const sealed = current === undefined ? { kind: "sealed" as const, secrets: undefined } : sealDraft(clean, id, existing, config);
 
     if (sealed.kind !== "sealed")
     {

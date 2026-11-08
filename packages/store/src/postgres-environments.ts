@@ -37,6 +37,7 @@ interface EnvironmentRow
     metadata: Metadata;
     /** 봉인한 비밀. 밖으로는 `secretsView` 로 이름만 낸다 */
     secrets: StoredEnvironmentSecrets | null;
+    created_by: string | null;
     is_default: boolean;
     created_at: Date;
     updated_at: Date;
@@ -66,6 +67,7 @@ const toEnvironment = (row: EnvironmentRow): Environment => ({
     hosting: row.hosting,
     metadata: row.metadata,
     secrets: secretsView(row.secrets ?? undefined),
+    ...(row.created_by === null ? {} : { createdBy: row.created_by }),
     isDefault: row.is_default,
     createdAt: iso(row.created_at),
     updatedAt: iso(row.updated_at),
@@ -88,10 +90,10 @@ type EnvironmentMethods =
     | "createEnvironment" | "ensureDefaultEnvironment" | "defaultEnvironment" | "getEnvironment" | "listEnvironments" | "updateEnvironment" | "archiveEnvironment" | "deleteEnvironment" | "environmentSecrets"
     | "saveComputer" | "getComputer";
 
-const INSERT = `insert into os.environment (id, tenant_id, name, description, config, computer, hosting, metadata, secrets, is_default, created_at, updated_at)`;
+const INSERT = `insert into os.environment (id, tenant_id, name, description, config, computer, hosting, metadata, secrets, created_by, is_default, created_at, updated_at)`;
 
 const values = (tenantId: string, environment: NewEnvironment): ReadonlyArray<unknown> =>
-    [environment.id, tenantId, environment.name, environment.description ?? null, JSON.stringify(environment.config), JSON.stringify(environment.computer), environment.hosting ?? "cloud", JSON.stringify(environment.metadata ?? {}), JSON.stringify(environment.sealedSecrets ?? emptySecrets()), environment.now];
+    [environment.id, tenantId, environment.name, environment.description ?? null, JSON.stringify(environment.config), JSON.stringify(environment.computer), environment.hosting ?? "cloud", JSON.stringify(environment.metadata ?? {}), JSON.stringify(environment.sealedSecrets ?? emptySecrets()), environment.createdBy ?? null, environment.now];
 
 export const postgresEnvironments = ({ rows, transaction }: Database): Pick<Store, EnvironmentMethods> =>
 {
@@ -105,7 +107,7 @@ export const postgresEnvironments = ({ rows, transaction }: Database): Pick<Stor
     return {
         createEnvironment: async (tenantId, environment) =>
         {
-            const [row] = await rows<EnvironmentRow>(`${INSERT} values ($1, $2, $3, $4, $5, $6, $7, $8, $9, false, $10, $10) returning *`, values(tenantId, environment));
+            const [row] = await rows<EnvironmentRow>(`${INSERT} values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, false, $11, $11) returning *`, values(tenantId, environment));
 
             if (row === undefined)
             {
@@ -116,7 +118,7 @@ export const postgresEnvironments = ({ rows, transaction }: Database): Pick<Stor
         },
         ensureDefaultEnvironment: async (tenantId, environment) =>
         {
-            await rows(`${INSERT} select $1, $2, $3, $4, $5, $6, $7, $8, $9, true, $10, $10 where not exists (select 1 from os.environment where tenant_id = $2 and is_default) on conflict do nothing`, values(tenantId, environment));
+            await rows(`${INSERT} select $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, true, $11, $11 where not exists (select 1 from os.environment where tenant_id = $2 and is_default) on conflict do nothing`, values(tenantId, environment));
 
             const found = await defaultOf(tenantId);
 
