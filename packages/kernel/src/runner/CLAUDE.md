@@ -16,6 +16,8 @@
 | `local.ts` | 로컬 어댑터(`processHost`): 차례마다 `node --import tsx runner/main.ts` 자식 프로세스. 연결을 닫고 5초 안에 나가지 않으면 끝낸다 |
 | `select.ts` | 어댑터 고르기(`runnerHost`. 종류를 정하는 `runnerKind` 는 다른 파일을 부르지 않는 `kind.ts` 에 두고 `../workspace.ts` 도 읽는다. `KERNEL_RUNNER` 가 없으면 Vercel 은 `sandbox`, 로컬은 `process`. `inline` 은 비상구)와 샌드박스의 배선(꼭 닿을 호스트 `requiredHosts` · 이름의 머리 `sandboxPrefix`) |
 | `sandbox.ts` | 샌드박스 어댑터(C-6, `sandboxHost`): 배포 × 자리마다 지속 샌드박스 하나(`sandboxName`). 처음 여는 자리에 SDK 와 작업 폴더를 깔고, 차례마다 실행기 묶음과 플러그인을 다시 쓰고 환경의 네트워크 정책(규격이 없으면 꼭 닿을 호스트만)을 건 뒤 실행기를 sudo 없는 에이전트 사용자(`os-agent`)의 detached 명령으로 띄워 stdin · stdout 의 줄로 말한다. 실행기 · SDK 는 기본 사용자가 깔아 에이전트가 고치지 못한다. 명세의 경로를 샌드박스의 자리로 바꾸고(`sandboxSpec`) 환경은 차례의 열쇠만 고른다(`sandboxEnv`). 샌드박스의 포트(`SandboxApi`)는 테스트가 가짜를 넣는다 |
+| `sandbox-port.ts` | 샌드박스 어댑터의 디스크 배치(`SANDBOX_PATHS` · `SANDBOX_AGENT`)와 포트(`SandboxApi` · `SandboxMachine`), 명령 하나의 실패를 오류로 바꾸는 `ensured`. 실행기 · 플러그인 · 브라우저가 함께 쓴다 |
+| `sandbox-plugins.ts` | 명세의 플러그인 폴더를 기본 사용자의 자리(`.plugins/<해시>`)로 올린다(`ensurePlugins`). 차례마다 지우고 다시 쓰며, 32MB 를 넘는 폴더는 싣지 않는다 |
 | `sandbox-browser.ts` | 자리의 브라우저(13b, `sandboxBrowserHost`). 같은 자리의 샌드박스에 agent-browser 를 처음 쓸 때 깔고(그동안만 설치 호스트를 연다), 데몬 · 스트림(127.0.0.1:9223)은 에이전트 사용자(`os-agent`)로, 문지기는 기본 사용자로 띄운 뒤 보기 목록에 열쇠의 해시와 만료를 쓰고 문지기 포트(9224)의 주소를 돌려준다. 넓힌 설치 호스트는 실패해도 `finally` 로 되돌린다. 열 주소가 막히면 그 호스트와 까닭(`navigationReason`)을 `failed` 로, 포트 없이 세운 옛 샌드박스는 `unavailable` 로 답하고, 오류의 글은 창에 싣지 않는다 |
 | `browser-gate.ts` | 브라우저 스트림의 문지기(13b, `runner.mjs browser-gate`). 샌드박스의 9224 에서 첫 말의 보기 열쇠를 보기 목록의 해시와 견주고, 맞으면 `Origin: http://127.0.0.1` 로 스트림에 이어 양쪽의 말을 그대로 넘긴다. 만료(4401) · 입력 없음(4408)에 끊는다. 판정하지 않는다 |
 | `vercel-sandbox.ts` | 샌드박스 포트의 Vercel Sandbox 구현(`vercelSandboxes`). Vercel 에서는 OIDC, 로컬은 `VERCEL_TOKEN` · `VERCEL_TEAM_ID` · `VERCEL_PROJECT_ID` |
@@ -27,7 +29,7 @@
 
 - ⚠ **실행기는 판정하지 않는다.** 장부 · 허락의 장부 · 사람의 답이 드는 일은 모두 서버가 하고, 실행기는 서버의 답을 SDK 에 그대로 돌려준다.
   실행기가 서버의 모듈(장부 · 설정 · 앱)을 부르지 않아야 샌드박스로 옮길 수 있다. 실행기 쪽 파일(`execute.ts` · `serve.ts` · `main.ts` ·
-  `spec.ts` · `wire.ts` · `sdk.ts` · `drive.ts` · `transcript.ts` · `link-mcp.ts` · `browser-gate.ts`)이 부르는 커널 파일은 `../context-usage.ts` 하나다. `host.ts` · `local.ts` · `select.ts` · `sandbox.ts` · `sandbox-browser.ts` · `vercel-sandbox.ts` · `bundle.ts` 는 서버 쪽 어댑터다. 실행기 쪽 파일을 바꾸면 묶음의 해시가 바뀌어 자리마다 SDK 를 다시 깐다.
+  `spec.ts` · `wire.ts` · `sdk.ts` · `drive.ts` · `transcript.ts` · `link-mcp.ts` · `browser-gate.ts`)이 부르는 커널 파일은 `../context-usage.ts` 하나다. `host.ts` · `local.ts` · `select.ts` · `sandbox.ts` · `sandbox-port.ts` · `sandbox-plugins.ts` · `sandbox-browser.ts` · `vercel-sandbox.ts` · `bundle.ts` 는 서버 쪽 어댑터다. 실행기 쪽 파일을 바꾸면 묶음의 해시가 바뀌어 자리마다 SDK 를 다시 깐다.
 - ⚠ **실행기에는 진짜 비밀을 주지 않는다**(C-5). 모델의 열쇠 · 앱 API 의 열쇠 · 금고의 OAuth 토큰은 서버의 대리 창구(`../turn-proxy.ts`)가 붙인다.
   실행기는 차례마다 짧게 사는 대리 열쇠 하나와 창구의 주소만 받는다(모델의 길은 `ANTHROPIC_BASE_URL`, 앱 서버는 명세의 MCP 주소). `runnerEnv` 는 `ANTHROPIC_*` 를
   넘기지 않는다. ⚠ 예외는 환경의 **환경 변수**(사람이 셸에 넣으라고 적은 값, 2026-11-08)다. 샌드박스 어댑터만 받아 실행기의 환경 앞에 더하고(`withSeatEnv`, 실행기의 열쇠가 이긴다) 모델이 읽어도 된다. 자리를 나누지 않는 어댑터에는 서버가 싣지 않는다(다른 차례가 프로세스 환경을 읽는다).

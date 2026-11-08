@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { fakeSandboxes, optionsWith, settle, spec } from "../testing/fake-sandbox";
 import { GATE_PORT, STREAM_PORT, viewerExpiry } from "./browser-gate";
-import { SANDBOX_AGENT, SANDBOX_DEFAULT_HOME, SANDBOX_PATHS, sandboxEnv, sandboxHost, sandboxName } from "./sandbox";
+import { sandboxEnv, sandboxHost, sandboxName } from "./sandbox";
+import { SANDBOX_AGENT, SANDBOX_DEFAULT_HOME, SANDBOX_PATHS } from "./sandbox-port";
 import { AGENT_BROWSER_VERSION, BROWSER_INSTALL_HOSTS, BROWSER_INSTALL_LOCK, navigationReason, OLD_SANDBOX_REASON, OPEN_FAILED_REASON, sandboxBrowserHost, VIEWERS_FILE } from "./sandbox-browser";
 
 /**

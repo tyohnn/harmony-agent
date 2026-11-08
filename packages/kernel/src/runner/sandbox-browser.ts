@@ -3,7 +3,8 @@ import { sandboxNetworkPolicy, type Networking } from "@os-playground/agents";
 import { GATE_PORT, STREAM_PORT, viewersFileWith } from "./browser-gate";
 import { queued } from "./queued";
 import type { BrowserEndpoint, BrowserHost, BrowserOpenRequest, RunnerSeat } from "./host";
-import { BROWSER_DAEMON_ENV, ensureAgent, ensured, ensureRunner, SANDBOX_AGENT, SANDBOX_DEFAULT_HOME, NPM_REGISTRY, openRequest, SANDBOX_PATHS, sandboxName, utf8, withHosts, type SandboxHostOptions, type SandboxMachine } from "./sandbox";
+import { BROWSER_DAEMON_ENV, ensureAgent, ensureRunner, NPM_REGISTRY, openRequest, sandboxName, withHosts, type SandboxHostOptions } from "./sandbox";
+import { ensured, SANDBOX_AGENT, SANDBOX_DEFAULT_HOME, SANDBOX_PATHS, utf8, type SandboxMachine } from "./sandbox-port";
 
 /**
  * 자리의 브라우저(13b)의 샌드박스 쪽. 자리의 지속 샌드박스에 agent-browser 를 깔고(처음 한 번), 스트림을 고정 포트에 열고, 문지기를 띄운 뒤

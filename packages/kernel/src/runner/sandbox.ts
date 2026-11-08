@@ -1,10 +1,10 @@
 import { createHash } from "node:crypto";
-import { lstatSync, readdirSync, readFileSync } from "node:fs";
-import { join, relative, sep } from "node:path";
 
 import { hostOfUrl, sandboxNetworkPolicy, type Networking, type SandboxNetworkPolicy } from "@os-playground/agents";
 
 import { GATE_PORT, STREAM_PORT } from "./browser-gate";
+import { ensurePlugins } from "./sandbox-plugins";
+import { ensured, SANDBOX_AGENT, SANDBOX_PATHS, utf8, type RunnerBundle, type SandboxApi, type SandboxFile, type SandboxMachine, type SandboxOpenRequest, type SandboxProcess } from "./sandbox-port";
 import { messageQueue, withSeatEnv, type RunnerHost, type RunnerLink, type RunnerSeat } from "./host";
 import type { TurnSpec } from "./spec";
 import { decodeFromRunner, encodeLine, type FromRunner, type ToRunner } from "./wire";
@@ -29,32 +29,6 @@ import { decodeFromRunner, encodeLine, type FromRunner, type ToRunner } from "./
  *    그래서 `.runner/version` 표시를 믿어도 된다. ⚠ 이미지의 node 는 uid 1001 의 것이라 `createUser`(다음 uid 를 고른다)를 쓰지 않고 uid 를 정해 만든다.
  * ⚠ 네트워크는 배포가 가리키는 환경의 `networking` 을 따른다(`sandboxNetworkPolicy`). 대리 창구(서버)와 드라이브 바이트의 호스트는 늘 연다.
  */
-export const SANDBOX_ROOT = "/vercel/sandbox";
-
-/** 샌드박스의 기본 사용자(`vercel-sandbox`)의 HOME. 서버가 기본 사용자로 돌리는 명령(설치 · 문지기)에 쓴다 */
-export const SANDBOX_DEFAULT_HOME = "/home/vercel-sandbox";
-
-/** 실행기 · SDK · 도구가 도는 OS 사용자. sudo 가 없고, 이미지의 어느 파일도 이 uid 의 것이 아니다 */
-export const SANDBOX_AGENT = { name: "os-agent", uid: 4242 } as const;
-
-/** 에이전트 사용자가 쓸 수 있는 자리는 `seat` 밑뿐이다. `runner` · `plugins` 는 기본 사용자의 것이라 에이전트가 고치지 못한다 */
-export const SANDBOX_PATHS = {
-    seat: `${SANDBOX_ROOT}/seat`,
-    work: `${SANDBOX_ROOT}/seat/work`,
-    drive: `${SANDBOX_ROOT}/seat/drive`,
-    manifest: `${SANDBOX_ROOT}/seat/drive-sync.json`,
-    claude: `${SANDBOX_ROOT}/seat/.claude`,
-    runner: `${SANDBOX_ROOT}/.runner`,
-    plugins: `${SANDBOX_ROOT}/.plugins`,
-    /** 본보기 저장소를 잠시 펼쳐 두는 자리. 기본 사용자의 것이라 에이전트가 링크로 바꿔 놓을 수 없다 */
-    sample: `${SANDBOX_ROOT}/.sample`,
-    /** 브라우저(13b): agent-browser 의 설치와 보기 목록. 기본 사용자의 것이다 */
-    browser: `${SANDBOX_ROOT}/.browser`,
-    /** 브라우저(13b)의 프로필. 데몬이 에이전트 사용자로 돌아 그 사용자의 자리에 둔다 */
-    browserProfile: `${SANDBOX_ROOT}/seat/.browser-profile`,
-    home: `/home/${SANDBOX_AGENT.name}`,
-} as const;
-
 /**
  * 디스크 배치의 판. 샌드박스 이름에 섞는다. 판 1 의 자리는 에이전트가 sudo 로 root 를 쥐던 디스크라 무엇이 고쳐져 있을지 몰라 다시 쓰지 않는다.
  * 배치를 바꾸면 올린다.
@@ -63,75 +37,6 @@ const SANDBOX_LAYOUT = "2";
 
 /** 연결을 닫은 뒤 실행기가 스스로 나가기를 기다리는 시간 */
 const CLOSE_GRACE_MS = 5000;
-
-/** 플러그인 폴더 하나로 올리는 바이트의 상한. 넘으면 그 플러그인을 싣지 않는다 */
-const PLUGIN_BYTES_LIMIT = 32 * 1024 * 1024;
-
-/** 실행기 묶음(`scripts/build-runner.mjs`). `hash` 가 바뀌면 다시 싣는다 */
-export interface RunnerBundle
-{
-    readonly code: Uint8Array;
-    readonly hash: string;
-    /** 샌드박스에 깔 Agent SDK 의 판 */
-    readonly sdk: string;
-}
-
-export interface SandboxFile
-{
-    readonly path: string;
-    readonly content: Uint8Array;
-}
-
-/** 샌드박스의 명령을 누구로 돌리는지. root(`sudo`)와 다른 사용자(`user`)는 함께 줄 수 없고, 둘 다 없으면 기본 사용자(`vercel-sandbox`)다 */
-export type SandboxRunOptions = {
-    readonly cwd?: string;
-    readonly env?: Readonly<Record<string, string>>;
-} & ({ readonly sudo?: true; readonly user?: undefined } | { readonly sudo?: undefined; readonly user: string });
-
-export interface SandboxRunResult
-{
-    readonly exitCode: number;
-    readonly stdout: string;
-    readonly stderr: string;
-}
-
-/** 샌드박스에서 오래 도는 명령 하나. stdin 을 열어 둔다 */
-export interface SandboxProcess
-{
-    readonly output: AsyncIterable<{ readonly stream: "stdout" | "stderr"; readonly data: string }>;
-    readonly write: (data: string) => Promise<void>;
-    readonly closeInput: () => Promise<void>;
-    readonly kill: () => Promise<void>;
-}
-
-/** 켠 샌드박스 하나. 테스트는 가짜를 넣는다 */
-export interface SandboxMachine
-{
-    readonly name: string;
-    readonly readFile: (path: string) => Promise<string | undefined>;
-    readonly writeFiles: (files: ReadonlyArray<SandboxFile>) => Promise<void>;
-    readonly run: (cmd: string, args: ReadonlyArray<string>, options: SandboxRunOptions) => Promise<SandboxRunResult>;
-    readonly spawn: (cmd: string, args: ReadonlyArray<string>, options: { readonly cwd: string; readonly env: Readonly<Record<string, string>>; readonly user?: string }) => Promise<SandboxProcess>;
-    readonly setNetwork: (policy: SandboxNetworkPolicy) => Promise<void>;
-    /** 켤 때 연 포트(`ports`)의 공개 주소(`https://…`). 그 포트를 열지 않고 세운 샌드박스면 `undefined` 다 */
-    readonly domain: (port: number) => string | undefined;
-}
-
-export interface SandboxOpenRequest
-{
-    readonly name: string;
-    readonly vcpus: number;
-    readonly tags: Readonly<Record<string, string>>;
-    /** 바깥으로 여는 포트. 브라우저 스트림의 문지기(13b) 하나뿐이다. 이름 있는 샌드박스는 처음 세울 때의 포트가 남는다 */
-    readonly ports: ReadonlyArray<number>;
-}
-
-/** 샌드박스를 켜는 포트. 진짜는 `vercel-sandbox.ts` 의 `vercelSandboxes` 다 */
-export interface SandboxApi
-{
-    /** 이름의 지속 샌드박스를 켠다. 없으면 만들고, 멈춰 있으면 스냅숏에서 이어 켠다 */
-    readonly open: (request: SandboxOpenRequest) => Promise<SandboxMachine>;
-}
 
 export interface SandboxHostOptions
 {
@@ -156,8 +61,6 @@ export const BROWSER_DAEMON_ENV: Readonly<Record<string, string>> = {
     AGENT_BROWSER_STREAM_PORT: String(STREAM_PORT),
 };
 
-export const utf8 = (text: string): Uint8Array => new TextEncoder().encode(text);
-
 /** 샌드박스의 환경. 차례의 열쇠(`ANTHROPIC_*` · `OS_PLAYGROUND_*`)만 고르고 샌드박스의 자리를 더한다 */
 export const sandboxEnv = (env: Readonly<Record<string, string | undefined>>): Record<string, string> =>
     ({
@@ -169,43 +72,6 @@ export const sandboxEnv = (env: Readonly<Record<string, string | undefined>>): R
         // ⚠ 에이전트의 agent-browser 가 사람이 보는 것과 같은 데몬 · 프로필을 쓰게 한다(13b). 데몬이 처음 뜰 때 읽으므로 실행기의 환경에 둔다
         ...BROWSER_DAEMON_ENV,
     });
-
-/** 플러그인 폴더의 파일들. 링크는 따라가지 않는다 */
-const folderFiles = (root: string): Array<{ readonly rel: string; readonly content: Uint8Array }> =>
-{
-    const walk = (dir: string): Array<{ readonly rel: string; readonly content: Uint8Array }> =>
-        readdirSync(dir).flatMap((name) =>
-        {
-            const path = join(dir, name);
-            const stat = lstatSync(path);
-
-            if (stat.isDirectory())
-            {
-                return walk(path);
-            }
-
-            return stat.isFile() ? [{ rel: relative(root, path).split(sep).join("/"), content: readFileSync(path) }] : [];
-        });
-
-    return walk(root);
-};
-
-/** 플러그인 폴더 하나를 샌드박스의 자리로. 올릴 파일과 그 폴더의 해시다. 너무 크면 `undefined` 다 */
-export const pluginUpload = (path: string): { readonly target: string; readonly files: ReadonlyArray<SandboxFile> } | undefined =>
-{
-    const files = folderFiles(path).sort((a, b) => a.rel.localeCompare(b.rel));
-    const bytes = files.reduce((sum, file) => sum + file.content.byteLength, 0);
-
-    if (bytes > PLUGIN_BYTES_LIMIT)
-    {
-        return undefined;
-    }
-
-    const hash = files.reduce((digest, file) => digest.update(file.rel).update("\0").update(file.content).update("\0"), createHash("sha256")).digest("hex").slice(0, 24);
-    const target = `${SANDBOX_PATHS.plugins}/${hash}`;
-
-    return { target, files: files.map((file) => ({ path: `${target}/${file.rel}`, content: file.content })) };
-};
 
 /** 명세의 서버 경로를 샌드박스 디스크의 자리로 바꾼다. 플러그인은 올린 자리(`plugins`: 서버 경로 → 샌드박스 경로)로, 올리지 못한 것은 뺀다 */
 export const sandboxSpec = (spec: TurnSpec, plugins: ReadonlyMap<string, string>): TurnSpec => ({
@@ -237,16 +103,6 @@ export const withHosts = (policy: SandboxNetworkPolicy, hosts: ReadonlyArray<str
 
 /** SDK 를 까는 동안만 npm 저장소를 더 연 정책 */
 const withRegistry = (policy: SandboxNetworkPolicy): SandboxNetworkPolicy => withHosts(policy, [NPM_REGISTRY]);
-
-export const ensured = async (machine: SandboxMachine, cmd: string, args: ReadonlyArray<string>, options: SandboxRunOptions): Promise<void> =>
-{
-    const result = await machine.run(cmd, args, options);
-
-    if (result.exitCode !== 0)
-    {
-        throw new Error(`${cmd} ${args.join(" ")} 가 ${result.exitCode} 로 끝났어요: ${result.stderr.slice(-500)}`);
-    }
-};
 
 /**
  * 에이전트 사용자와 그 사용자가 쓰는 자리(`seat`)를 root 로 맞춘다. 차례마다 부르고 이미 있으면 그대로 둔다.
@@ -321,46 +177,6 @@ const ensureWork = async (machine: SandboxMachine, sample: () => ReadonlyArray<S
         "git -c user.name=os-playground -c user.email=os-playground@localhost commit -q -m '본보기 저장소' --allow-empty",
     ].join(" && ")], { cwd: SANDBOX_PATHS.seat, user: SANDBOX_AGENT.name });
     await ensured(machine, "rm", ["-rf", SANDBOX_PATHS.sample], {});
-};
-
-/** 플러그인 폴더를 읽어 올릴 것으로. 읽지 못했거나 너무 크면 까닭을 돌려준다 */
-const pluginUploadOf = (path: string): { readonly kind: "ok"; readonly target: string; readonly files: ReadonlyArray<SandboxFile> } | { readonly kind: "skipped"; readonly reason: string } =>
-{
-    try
-    {
-        const upload = pluginUpload(path);
-
-        return upload === undefined ? { kind: "skipped", reason: `${PLUGIN_BYTES_LIMIT} 바이트를 넘어요` } : { kind: "ok", ...upload };
-    }
-    catch (error)
-    {
-        return { kind: "skipped", reason: error instanceof Error ? error.message : String(error) };
-    }
-};
-
-/** 명세의 플러그인을 샌드박스에 올린다. 서버 경로 → 샌드박스 경로 */
-const ensurePlugins = async (machine: SandboxMachine, spec: TurnSpec): Promise<ReadonlyMap<string, string>> =>
-{
-    const placed = new Map<string, string>();
-
-    for (const plugin of spec.plugins)
-    {
-        const upload = pluginUploadOf(plugin.path);
-
-        if (upload.kind !== "ok")
-        {
-            console.warn(`[kernel] 플러그인을 샌드박스에 싣지 못했어요(${plugin.path}): ${upload.reason}`);
-            continue;
-        }
-
-        // ⚠ 차례마다 지우고 다시 쓴다. 샌드박스의 셸이 지난 차례에 플러그인의 지시문을 바꿔 두었어도 이 차례에는 승인한 글이 실린다(Vercel 보안 리뷰 #29)
-        await ensured(machine, "rm", ["-rf", upload.target], {});
-        await machine.writeFiles(upload.files);
-
-        placed.set(plugin.path, upload.target);
-    }
-
-    return placed;
 };
 
 /** 자리의 샌드박스를 켜는 요청. 실행기와 브라우저(13b)가 같은 요청으로 켜야 같은 샌드박스를 다시 쓴다. 포트는 브라우저 문지기 하나다 */

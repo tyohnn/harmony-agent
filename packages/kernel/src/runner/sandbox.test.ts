@@ -7,7 +7,8 @@ import { afterAll, describe, expect, it } from "vitest";
 
 import { bundle, fakeSandboxes, optionsWith, sample, settle, spec } from "../testing/fake-sandbox";
 import { STREAM_PORT } from "./browser-gate";
-import { SANDBOX_AGENT, SANDBOX_PATHS, sandboxEnv, sandboxHost, sandboxName, sandboxSpec, type RunnerBundle, type SandboxApi } from "./sandbox";
+import { sandboxEnv, sandboxHost, sandboxName, sandboxSpec } from "./sandbox";
+import { SANDBOX_AGENT, SANDBOX_PATHS, type RunnerBundle, type SandboxApi } from "./sandbox-port";
 import { decodeToRunner, encodeLine, type FromRunner, type ToRunner } from "./wire";
 
 /**
