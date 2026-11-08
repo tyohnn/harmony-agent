@@ -13,7 +13,7 @@ import { Hash, Lock, Star } from "@os-playground/ui/icons";
  * 10c-5)으로 가는 자리다.
  *
  * ⚠ 공개 채널은 #, 비공개 채널은 🔒 다(12b). 팀 채널이든 프로젝트 채널이든 같다.
- * ⚠ ☆ 는 프로젝트 채널의 고정이다. 고정할 수 없는 채널(팀 채널)은 ☆ 를 꺼 둔다.
+ * ⚠ ☆ 는 프로젝트 채널의 고정이다. 고정할 수 없는 채널(팀 채널)에는 ☆ 를 세우지 않는다(`pinnable`). 고정 여부를 읽는 동안은 꺼 둔 채로 서서 이름이 밀리지 않는다.
  * ⚠ 알림 · 채널 안 찾기 · 탭 더하기는 쓸 수 있게 되면 세운다. 꺼 둔 자리 단추는 두지 않는다(`docs/findings.md`).
  */
 export interface ChannelTab
@@ -26,12 +26,14 @@ export interface ChannelTab
     readonly disabled?: boolean;
 }
 
-export function ChannelFrame({ closed, name, starred, onStar, lead, members, menu, tabs, value, onValueChange }: {
+export function ChannelFrame({ closed, name, pinnable, starred, onStar, lead, members, menu, tabs, value, onValueChange }: {
     /** 🔒 로 선다(비공개 채널) */
     readonly closed: boolean;
     /** 채널 이름. 오기 전에는 막대(`PendingText`)를 넘긴다 */
     readonly name: ReactNode;
-    /** 고정 여부. `undefined` 면 ☆ 를 꺼 둔다 */
+    /** 고정할 수 있는 채널인가(프로젝트 채널). 아니면 ☆ 를 세우지 않는다 */
+    readonly pinnable: boolean;
+    /** 고정 여부. 고정할 수 있는 채널에서 `undefined` 면 읽는 중이라 ☆ 를 꺼 둔다 */
     readonly starred?: boolean;
     readonly onStar?: () => void;
     /** 머리 오른쪽의 코디네이터의 채널 세션 단추(「팀 코디네이터」 · 「코디네이터」). 없으면 서지 않는다 */
@@ -51,16 +53,20 @@ export function ChannelFrame({ closed, name, starred, onStar, lead, members, men
         <Tabs value={value} onValueChange={(next) => onValueChange(String(next))} className="flex h-full min-h-0 flex-col gap-0">
             <div data-slot="channel-header" className="flex h-12 shrink-0 items-center gap-1 px-3">
                 <SidebarTrigger className="-ml-1 text-muted-foreground" aria-label="메뉴 열고 닫기" />
-                <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label={starred === true ? "고정 풀기" : "채널 고정"}
-                    aria-pressed={starred === true}
-                    disabled={starred === undefined}
-                    onClick={onStar}
-                >
-                    <Star aria-hidden className={starred === true ? "fill-current text-warning" : ""} />
-                </Button>
+                {pinnable
+                    ? (
+                        <Button
+                            variant="ghost"
+                            size="icon-sm"
+                            aria-label={starred === true ? "고정 풀기" : "채널 고정하기"}
+                            aria-pressed={starred === true}
+                            disabled={starred === undefined}
+                            onClick={onStar}
+                        >
+                            <Star aria-hidden className={starred === true ? "fill-current text-warning" : ""} />
+                        </Button>
+                    )
+                    : null}
                 <h1 className="flex min-w-0 items-center gap-1 font-semibold">
                     <Mark className="size-4 shrink-0 text-muted-foreground" aria-hidden />
                     <span className="truncate">{name}</span>
