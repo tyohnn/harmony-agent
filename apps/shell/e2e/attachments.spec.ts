@@ -39,15 +39,21 @@ test.describe("스킬 붙이기", () =>
         await page.getByRole("button", { name: "스킬 만들기" }).first().click();
         await page.getByLabel("이름").fill(name);
         await page.getByLabel("SKILL.md").fill(`---\nname: ${name}\ndescription: 한국어 커밋 메시지를 쓴다\n---\n\n본문\n`);
+        await page.getByRole("button", { name: "파일 더하기" }).click();
+        await expect(page.getByRole("navigation", { name: "만들 파일" })).toBeVisible();
+        await page.getByLabel("notes.md 내용").fill("참고 글");
         await page.getByRole("button", { name: "만들기", exact: true }).click();
         await expect(page.getByRole("heading", { name })).toBeVisible();
+        await page.getByRole("tab", { name: "내용" }).click();
+        await expect(page.getByRole("navigation", { name: "v1 파일" }).getByRole("button", { name: /notes\.md/ })).toBeVisible();
+        await page.getByRole("tab", { name: "버전" }).click();
         await expect(page.getByText("지금 버전", { exact: true })).toBeVisible();
         await page.screenshot({ path: test.info().outputPath("skill.png") });
 
         // 옛 주소(앱 › 스킬)는 새 자리로 간다
         await page.goto("/apps/skills");
         await expect(page).toHaveURL(/\/skills$/);
-        await expect(page.getByRole("list", { name: "스킬" }).getByText(name)).toBeVisible();
+        await expect(page.getByRole("list", { name: "만든 스킬", exact: true }).getByText(name)).toBeVisible();
         await page.screenshot({ path: test.info().outputPath("skills.png") });
 
         await page.goto(`/teams/${teamId}/settings`);
@@ -80,11 +86,14 @@ test.describe("스킬 붙이기", () =>
         await page.getByRole("button", { name: "만들기", exact: true }).click();
         await expect(page.getByRole("heading", { name })).toBeVisible();
 
+        await page.getByRole("tab", { name: "내용" }).click();
+
         const first = page.getByRole("navigation", { name: "v1 파일" });
 
         await first.getByRole("button", { name: /run\.sh/ }).click();
         await expect(page.getByLabel("scripts/run.sh 내용")).toHaveText("echo 첫 판");
 
+        await page.getByRole("tab", { name: "버전" }).click();
         await page.getByLabel("새 버전 폴더").setInputFiles(skillFolder(name, "echo 둘째 판"));
         await page.getByRole("button", { name: "버전 올리기" }).click();
 
@@ -126,6 +135,7 @@ test.describe("스킬 붙이기", () =>
             await route.fulfill({ response, json: detail });
         });
         await page.reload();
+        await page.getByRole("tab", { name: "버전" }).click();
 
         await expect(page.locator("[data-version='1'] [data-review=passed]")).toHaveText("점검 통과");
         await expect(page.locator("[data-version='2'] [data-review=flagged]")).toHaveText("점검 걸림");
