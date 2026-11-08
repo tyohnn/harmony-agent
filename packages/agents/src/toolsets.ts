@@ -50,10 +50,16 @@ const toolChoiceIn = (toolset: Toolset, name: string, fallback: PermissionPolicy
 const asConfig = (choice: ToolChoice): { enabled: boolean; permission_policy?: PermissionPolicy } =>
     choice === "off" ? { enabled: false } : { enabled: true, permission_policy: { type: choice } };
 
-const withConfig = <T extends Toolset>(toolset: T, name: string, choice: ToolChoice): T => ({
-    ...toolset,
-    configs: [...(toolset.configs ?? []).filter((config) => config.name !== name), { name, ...asConfig(choice) }],
-});
+/** ⚠ 그 도구의 줄에 적힌 허용 도메인은 권한을 바꿔도 남긴다 */
+const withConfig = <T extends Toolset>(toolset: T, name: string, choice: ToolChoice): T =>
+{
+    const own = toolset.configs?.find((config) => config.name === name);
+
+    return {
+        ...toolset,
+        configs: [...(toolset.configs ?? []).filter((config) => config.name !== name), { name, ...asConfig(choice), ...(own?.allowed_domains === undefined ? {} : { allowed_domains: own.allowed_domains }) }],
+    };
+};
 
 export const agentToolset = (config: AgentConfig): AgentToolset | undefined =>
     config.tools.find((tool): tool is AgentToolset => tool.type === AGENT_TOOLSET);
@@ -77,9 +83,35 @@ const isAgentToolset = (tool: AnyTool): boolean => tool.type === AGENT_TOOLSET;
 export const withToolChoice = (config: AgentConfig, name: string, choice: ToolChoice): AgentConfig =>
     replaceTool(config, isAgentToolset, withConfig(agentToolset(config) ?? { type: AGENT_TOOLSET }, name, choice));
 
-/** 기본 제공 도구를 모두 같은 권한으로. 도구마다의 줄을 지우고 기본값만 남긴다 */
+/** 기본 제공 도구를 모두 같은 권한으로. 도구마다의 줄을 지우고 기본값만 남긴다(허용 도메인을 적은 줄은 도메인만 남긴다) */
 export const withAllTools = (config: AgentConfig, choice: ToolChoice): AgentConfig =>
-    replaceTool(config, isAgentToolset, { type: AGENT_TOOLSET, default_config: asConfig(choice) });
+{
+    const domains = (agentToolset(config)?.configs ?? []).filter((own) => own.allowed_domains !== undefined).map((own) => ({ name: own.name, allowed_domains: own.allowed_domains }));
+
+    return replaceTool(config, isAgentToolset, { type: AGENT_TOOLSET, default_config: asConfig(choice), ...(domains.length === 0 ? {} : { configs: domains }) });
+};
+
+/** `web_fetch` 가 가져올 수 있는 도메인. 비어 있으면 모든 주소다 */
+export const webFetchDomains = (config: AgentConfig): ReadonlyArray<string> =>
+    agentToolset(config)?.configs?.find((own) => own.name === "web_fetch")?.allowed_domains ?? [];
+
+/**
+ * `web_fetch` 의 허용 도메인을 바꾼다. 앞뒤 빈칸과 `https://` · 경로를 걷고 같은 것은 한 번만 둔다. 비우면 그 줄에서 칸을 지운다.
+ * ⚠ 이 창의 실행(클로드 코드)은 아직 이 칸을 넘기지 않는다.
+ */
+export const withWebFetchDomains = (config: AgentConfig, domains: ReadonlyArray<string>): AgentConfig =>
+{
+    const toolset = agentToolset(config) ?? { type: AGENT_TOOLSET };
+    const clean = [...new Set(domains.map((domain) => domain.trim().replace(/^https?:\/\//, "").replace(/\/.*$/, "").toLowerCase()).filter((domain) => domain !== ""))];
+    const own = toolset.configs?.find((item) => item.name === "web_fetch");
+    const { allowed_domains: _old, ...rest } = own ?? { name: "web_fetch" };
+    const line = clean.length === 0 ? rest : { ...rest, allowed_domains: clean };
+    const others = (toolset.configs ?? []).filter((item) => item.name !== "web_fetch");
+    const configs = clean.length === 0 && Object.keys(line).length === 1 ? others : [...others, line];
+    const { configs: _configs, ...bare } = toolset;
+
+    return replaceTool(config, isAgentToolset, configs.length === 0 ? bare : { ...bare, configs });
+};
 
 export const withoutAgentToolset = (config: AgentConfig): AgentConfig => ({ ...config, tools: config.tools.filter((tool) => !isAgentToolset(tool)) });
 
@@ -163,11 +195,28 @@ export interface MultiagentFlags
 
 export const ADVISOR_MODEL = "claude-fable-5-1";
 
+type AgentRef = NonNullable<NonNullable<NonNullable<AgentConfig["multiagent"]>["subagents"]>["predefined_agents"]>[number];
+
+const SELF: AgentRef = { type: "self" };
+
+const idsOf = (agents: ReadonlyArray<AgentRef> | undefined): ReadonlyArray<string> =>
+    (agents ?? []).flatMap((agent) => (typeof agent === "string" ? [agent] : []));
+
 export const multiagentFlags = (config: AgentConfig): MultiagentFlags => ({
     workflows: config.multiagent?.workflows?.type === "enabled",
     subagents: config.multiagent?.subagents?.type === "enabled",
     advisor: config.multiagent?.advisor?.type === "enabled",
 });
+
+/** 서브에이전트로 맡길 저장한 에이전트의 번호들(자기 자신은 뺀다) */
+export const subagentIds = (config: AgentConfig): ReadonlyArray<string> => idsOf(config.multiagent?.subagents?.predefined_agents);
+
+/** 워크플로가 쓸 저장한 에이전트의 번호들 */
+export const workflowAgentIds = (config: AgentConfig): ReadonlyArray<string> => idsOf(config.multiagent?.workflows?.predefined_agents);
+
+/** 어드바이저의 모델. 켜지 않았으면 없다 */
+export const advisorModel = (config: AgentConfig): string | undefined =>
+    config.multiagent?.advisor?.type === "enabled" ? (config.multiagent.advisor.model ?? ADVISOR_MODEL) : undefined;
 
 export const withMultiagent = (config: AgentConfig, flags: MultiagentFlags): AgentConfig =>
 {
@@ -178,13 +227,51 @@ export const withMultiagent = (config: AgentConfig, flags: MultiagentFlags): Age
         return rest;
     }
 
+    const workflowAgents = previous?.workflows?.predefined_agents;
+
     return {
         ...rest,
         multiagent: {
             type: "multiagent_20261001",
-            workflows: { type: flags.workflows ? "enabled" : "disabled" },
-            subagents: flags.subagents ? { type: "enabled", predefined_agents: previous?.subagents?.predefined_agents ?? [{ type: "self" }] } : { type: "disabled" },
+            workflows: flags.workflows ? { type: "enabled", ...(workflowAgents === undefined ? {} : { predefined_agents: workflowAgents }) } : { type: "disabled" },
+            subagents: flags.subagents ? { type: "enabled", predefined_agents: previous?.subagents?.predefined_agents ?? [SELF] } : { type: "disabled" },
             advisor: flags.advisor ? { type: "enabled", model: previous?.advisor?.model ?? ADVISOR_MODEL } : { type: "disabled" },
         },
     };
 };
+
+const uniqueIds = (ids: ReadonlyArray<string>): ReadonlyArray<string> => [...new Set(ids.map((id) => id.trim()).filter((id) => id !== ""))];
+
+/** 서브에이전트의 명단을 바꾼다. 켜져 있을 때만 바꾸고, 자기 자신 줄은 그대로 둔다 */
+export const withSubagentIds = (config: AgentConfig, ids: ReadonlyArray<string>): AgentConfig =>
+{
+    const current = config.multiagent;
+
+    if (current?.subagents?.type !== "enabled")
+    {
+        return config;
+    }
+
+    const self = (current.subagents.predefined_agents ?? []).filter((agent) => typeof agent !== "string");
+
+    return { ...config, multiagent: { ...current, subagents: { type: "enabled", predefined_agents: [...self, ...uniqueIds(ids)] } } };
+};
+
+/** 워크플로의 명단을 바꾼다. 켜져 있을 때만 바꾼다. 비우면 칸을 지운다 */
+export const withWorkflowAgentIds = (config: AgentConfig, ids: ReadonlyArray<string>): AgentConfig =>
+{
+    const current = config.multiagent;
+
+    if (current?.workflows?.type !== "enabled")
+    {
+        return config;
+    }
+
+    const list = uniqueIds(ids);
+
+    return { ...config, multiagent: { ...current, workflows: list.length === 0 ? { type: "enabled" } : { type: "enabled", predefined_agents: list } } };
+};
+
+/** 어드바이저의 모델을 바꾼다. 켜져 있을 때만 바꾼다 */
+export const withAdvisorModel = (config: AgentConfig, model: string): AgentConfig =>
+    config.multiagent?.advisor?.type === "enabled" ? { ...config, multiagent: { ...config.multiagent, advisor: { type: "enabled", model } } } : config;
