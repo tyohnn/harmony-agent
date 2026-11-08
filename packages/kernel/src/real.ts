@@ -14,7 +14,7 @@ import { ASK_FAILED, HOLD_FAILED, holdsUntilAnswered, hookAnswer, noteSystemCall
 
 export { MEASURED_AT } from "./real-answers";
 import type { RunContext } from "./run";
-import { BROWSER_GUIDE, runnerEnv, type SeatComputer } from "./runner/host";
+import { BROWSER_GUIDE, runnerEnv, type SeatComputer, type SeatSecrets } from "./runner/host";
 import { runnerHost, type RunnerHost, type RunnerLink } from "./runner/select";
 import type { TurnSpec } from "./runner/spec";
 import type { PermissionAnswer } from "./runner/wire";
@@ -81,6 +81,8 @@ export interface RealTurn
     readonly computer?: SeatComputer;
     /** 자리에 브라우저(13b)가 있는지. `runReal` 이 어댑터를 보고 채우고, 시스템 프롬프트에 브라우저의 안내가 붙는다 */
     readonly browser?: true;
+    /** 자리의 환경이 든 비밀(푼 값). 어댑터가 실행기의 환경과 네트워크 정책에 싣는다(`runner/host.ts` 의 `SeatSecrets`). 명세에는 싣지 않는다 */
+    readonly secrets?: SeatSecrets;
     /** 조각으로 도는 차례의 마감(`slice.ts`). 주면 도구의 경계에서 끊고 `turn.sliced` 로 끝난다. 주지 않으면 끝까지 돈다 */
     readonly slice?: SliceDeadlines;
     /** 차례를 멈추는 손잡이를 넘겨받는다. 사람이 멈춤 단추를 누르면 부른다 */
@@ -219,7 +221,7 @@ export const runReal = async (context: RunContext, config: KernelConfig, turn: R
     const stops = new Map<string, () => void>();
     // ⚠ 실행기에는 고른 환경과 모델의 길만 넘긴다. 실행기 안의 모델이 셸로 환경을 읽을 수 있다(`runner/host.ts` 의 `runnerEnv`).
     //    `os` 서버는 열쇠 없이 이 연결로 잇는다(`system-tools/link.ts`)
-    const link: RunnerLink = host.open({ key: turn.seat ?? "session", ...(turn.computer === undefined ? {} : { computer: turn.computer }) }, { ...runnerEnv(config.sdkEnv), ...modelEnvOf(config.sdkEnv, turn.proxy) });
+    const link: RunnerLink = host.open({ key: turn.seat ?? "session", ...(turn.computer === undefined ? {} : { computer: turn.computer }), ...(turn.secrets === undefined ? {} : { secrets: turn.secrets }) }, { ...runnerEnv(config.sdkEnv), ...modelEnvOf(config.sdkEnv, turn.proxy) });
     const systemLinks = new Map((turn.system?.linked ?? []).flatMap((server) =>
     {
         const opened = turn.system?.link?.((message) => link.send({ type: "mcp", server, message }));

@@ -35,14 +35,14 @@ export const VIEWERS_FILE = `${SANDBOX_PATHS.browser}/viewers.json`;
 /** agent-browser 를 부를 때의 환경. 데몬의 값은 실행기의 환경(`sandboxEnv`)과 같은 것을 쓴다 */
 const browserEnv = (): Record<string, string> => ({ HOME: SANDBOX_PATHS.home, LANG: "C.UTF-8", ...BROWSER_DAEMON_ENV });
 
-/** agent-browser 와 Chromium 을 깐다. 표지(`version`)가 지금 판이면 건너뛴다. 넓힌 정책은 부른 쪽이 되돌린다 */
-const ensureBrowser = async (machine: SandboxMachine, policy: ReturnType<typeof sandboxNetworkPolicy>): Promise<void> =>
+/** agent-browser 와 Chromium 을 깐다. 표지(`version`)가 지금 판이면 건너뛴다. 깔려고 정책을 넓혔으면 `true` 이고, 되돌리는 것은 부른 쪽이다 */
+const ensureBrowser = async (machine: SandboxMachine, policy: ReturnType<typeof sandboxNetworkPolicy>): Promise<boolean> =>
 {
     const marker = `${SANDBOX_PATHS.browser}/version`;
 
     if ((await machine.readFile(marker))?.trim() === AGENT_BROWSER_VERSION)
     {
-        return;
+        return false;
     }
 
     await machine.setNetwork(withHosts(policy, BROWSER_INSTALL_HOSTS));
@@ -52,6 +52,8 @@ const ensureBrowser = async (machine: SandboxMachine, policy: ReturnType<typeof 
     // ⚠ `--with-deps` 는 Chromium 의 시스템 라이브러리를 패키지 관리자(dnf)로 깐다. root 가 아니면 CLI 가 스스로 sudo 를 부른다(agent-browser 문서)
     await ensured(machine, BIN, ["install", "--with-deps"], { env: browserEnv() });
     await machine.writeFiles([{ path: marker, content: utf8(AGENT_BROWSER_VERSION) }]);
+
+    return true;
 };
 
 /** 스트림을 고정 포트에 연다. 데몬이 없으면 빈 쪽을 열어 띄운다 */
@@ -136,15 +138,27 @@ export const sandboxBrowserHost = (options: SandboxHostOptions): BrowserHost => 
             }
 
             const policy = sandboxNetworkPolicy({ networking, required: options.required });
+            // ⚠ 이미 깔린 자리에서는 정책을 건드리지 않는다. 도는 차례가 연 MCP 호스트와 네트워크 시크릿의 헤더 주입이 그대로 남는다
+            let widened = false;
 
             try
             {
-                await ensureRunner(machine, options.bundle(), policy);
-                await ensureBrowser(machine, policy);
+                widened = await ensureRunner(machine, options.bundle(), policy);
+                widened = (await ensureBrowser(machine, policy)) || widened;
+            }
+            catch (error)
+            {
+                // 깔다가 멈춘 자리는 어디까지 넓혔는지 모르니 늘 되돌린다
+                widened = true;
+                throw error;
             }
             finally
             {
-                await machine.setNetwork(policy);
+                if (widened)
+                {
+                    // ⚠ 되돌리는 정책에는 차례의 MCP 호스트 · 시크릿이 없다. 깔던 동안 돈 차례는 다음 차례에 제 정책을 다시 건다
+                    await machine.setNetwork(policy);
+                }
             }
 
             await ensureStream(machine);

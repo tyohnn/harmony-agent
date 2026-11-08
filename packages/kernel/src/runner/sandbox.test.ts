@@ -79,6 +79,21 @@ describe("샌드박스 실행기 어댑터", () =>
         expect(JSON.parse(disk?.get(`${SANDBOX_PATHS.runner}/package.json`) ?? "{}")).toMatchObject({ dependencies: { "@anthropic-ai/claude-agent-sdk": "0.3.318" } });
     });
 
+    it("본보기가 비면(운영) 빈 작업 폴더를 세워 제 git 저장소로 만든다", async () =>
+    {
+        const fake = fakeSandboxes();
+        const host = sandboxHost({ api: fake.api, bundle: () => bundle(), sample: () => [], prefix: "os-test", required: [] });
+
+        host.open({ key: "d1/project:p1" }, {}).send({ type: "start", spec: spec() });
+        await settle();
+
+        const disk = fake.disks.get(sandboxName("os-test", "d1/project:p1"));
+
+        expect(fake.runs.find((run) => run.cmd === "mkdir")?.args).toEqual(["-p", SANDBOX_PATHS.work]);
+        expect(fake.runs.filter((run) => run.cmd === "bash")).toHaveLength(1);
+        expect([...(disk?.keys() ?? [])].filter((path) => path.startsWith(`${SANDBOX_PATHS.work}/`) && !path.startsWith(`${SANDBOX_PATHS.work}/.git/`))).toEqual([]);
+    });
+
     it("실행기 묶음이 바뀌면 다시 싣고 SDK 를 다시 깐다", async () =>
     {
         const fake = fakeSandboxes();
@@ -217,6 +232,19 @@ describe("샌드박스 실행기 어댑터", () =>
             AGENT_BROWSER_STREAM_PORT: String(STREAM_PORT),
         });
         expect(sandboxEnv({ VERCEL_OIDC_TOKEN: "비밀" })).not.toHaveProperty("VERCEL_OIDC_TOKEN");
+    });
+
+    it("자리의 환경 변수는 실행기의 환경에 더하되 차례의 열쇠가 이기고, 네트워크 시크릿은 환경에 싣지 않고 정책의 헤더 주입으로만 보낸다", async () =>
+    {
+        const fake = fakeSandboxes();
+        const secrets = { env: { MY_API_KEY: "sk-비밀", HOME: "/덮기" }, headers: [{ host: "api.github.com", header: "Authorization", value: "Bearer ghp_비밀" }] };
+
+        hostWith(fake).open({ key: "d1/project:p1", computer: { vcpus: 2, networking: { type: "limited" } }, secrets }, { OS_PLAYGROUND_PROXY_TOKEN: "대리-열쇠" }).send({ type: "start", spec: spec() });
+        await settle();
+
+        expect(fake.spawned[0]?.env).toMatchObject({ MY_API_KEY: "sk-비밀", HOME: SANDBOX_PATHS.home, OS_PLAYGROUND_PROXY_TOKEN: "대리-열쇠" });
+        expect(JSON.stringify(fake.spawned[0]?.env)).not.toContain("ghp_");
+        expect(fake.policies.at(-1)).toEqual({ allow: ["os.example.com", "api.github.com"], inject: [{ host: "api.github.com", headers: { Authorization: "Bearer ghp_비밀" } }] });
     });
 
     it("켜는 동안 보낸 말은 켠 뒤에 보낸 차례대로 실행기의 입력에 쓴다", async () =>

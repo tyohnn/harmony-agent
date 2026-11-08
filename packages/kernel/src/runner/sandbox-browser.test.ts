@@ -31,13 +31,19 @@ describe("자리의 브라우저(13b)", () =>
         expect(opened).toEqual({ kind: "ready", url: "wss://gate-abc.vercel.run" });
     });
 
-    it("브라우저를 처음 켜는 자리에서만 설치하고, 다운로드 호스트를 잠시 연 뒤 환경의 정책으로 돌아온다", async () =>
+    it("브라우저를 처음 켜는 자리에서만 설치하고, 다운로드 호스트를 잠시 연 뒤 환경의 정책으로 돌아오며, 이미 깔린 자리에서는 정책을 건드리지 않는다", async () =>
     {
         const fake = fakeSandboxes();
         const host = sandboxBrowserHost(optionsWith(fake));
 
         await host.open(seat, { viewer, now: 1_000 });
+
+        const afterFirst = fake.policies.length;
+
         await host.open(seat, { viewer: { ...viewer, hash: "b".repeat(64) }, now: 2_000 });
+
+        // ⚠ 두 번째 열기는 정책을 걸지 않는다. 도는 차례가 연 MCP 호스트와 시크릿의 헤더 주입이 그대로 남아야 한다
+        expect(fake.policies).toHaveLength(afterFirst);
 
         const installs = fake.runs.filter((run) => run.cmd === "npm" && run.args.includes("-g"));
         const withDeps = fake.runs.filter((run) => run.args[0] === "install" && run.args.includes("--with-deps"));
@@ -49,7 +55,7 @@ describe("자리의 브라우저(13b)", () =>
         expect(links).toEqual([expect.objectContaining({ sudo: true })]);
         expect(fake.disks.get(sandboxName("os-test", seat.key))?.get(`${SANDBOX_PATHS.browser}/version`)).toBe(AGENT_BROWSER_VERSION);
 
-        // 실행기 묶음 · SDK 를 깔 때(npm) → 브라우저를 깔 때(다운로드 호스트) → 환경의 정책. 두 번째 열기는 넓히지 않고 환경의 정책만 다시 건다
+        // 실행기 묶음 · SDK 를 깔 때(npm) → 브라우저를 깔 때(다운로드 호스트) → 환경의 정책
         const allowed = fake.policies.map((policy) => (policy === "allow-all" ? ["*"] : policy.allow));
 
         expect(allowed.at(1)).toEqual(expect.arrayContaining(["docs.example.com", "os.example.com", ...BROWSER_INSTALL_HOSTS]));

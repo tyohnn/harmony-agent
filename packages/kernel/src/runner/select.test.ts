@@ -4,7 +4,8 @@ import { join } from "node:path";
 
 import { afterAll, describe, expect, it } from "vitest";
 
-import { requiredHosts, runnerHost, runnerKind, sandboxPrefix } from "./select";
+import { runnerKind } from "./kind";
+import { requiredHosts, runnerHost, sandboxPrefix } from "./select";
 
 /**
  * 실행기 어댑터 고르기(`KERNEL_RUNNER`)와 샌드박스 어댑터의 배선(실행 구조 C-6).

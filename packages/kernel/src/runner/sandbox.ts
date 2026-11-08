@@ -5,7 +5,7 @@ import { join, relative, sep } from "node:path";
 import { hostOfUrl, sandboxNetworkPolicy, type Networking, type SandboxNetworkPolicy } from "@os-playground/agents";
 
 import { GATE_PORT, STREAM_PORT } from "./browser-gate";
-import { messageQueue, type RunnerHost, type RunnerLink, type RunnerSeat } from "./host";
+import { messageQueue, withSeatEnv, type RunnerHost, type RunnerLink, type RunnerSeat } from "./host";
 import type { TurnSpec } from "./spec";
 import { decodeFromRunner, encodeLine, type FromRunner, type ToRunner } from "./wire";
 
@@ -213,7 +213,7 @@ export const NPM_REGISTRY = "registry.npmjs.org";
 
 /** 무엇을 까는 동안만 그 호스트들을 더 연 정책 */
 export const withHosts = (policy: SandboxNetworkPolicy, hosts: ReadonlyArray<string>): SandboxNetworkPolicy =>
-    policy === "allow-all" ? policy : { allow: [...new Set([...policy.allow, ...hosts])] };
+    policy === "allow-all" ? policy : { ...policy, allow: [...new Set([...policy.allow, ...hosts])] };
 
 /** SDK 를 까는 동안만 npm 저장소를 더 연 정책 */
 const withRegistry = (policy: SandboxNetworkPolicy): SandboxNetworkPolicy => withHosts(policy, [NPM_REGISTRY]);
@@ -230,9 +230,9 @@ export const ensured = async (machine: SandboxMachine, cmd: string, args: Readon
 
 /**
  * 실행기 묶음과 SDK 를 깐다. 묶음은 차례마다 다시 쓰고(샌드박스의 셸이 지난 차례에 고쳐 두었어도 이 차례는 서버의 묶음으로 돈다), SDK 는 묶음의 해시가
- * 바뀌었을 때만 다시 깐다.
+ * 바뀌었을 때만 다시 깐다. 깔려고 정책을 넓혔으면 `true` 이고, 되돌리는 것은 부른 쪽이다.
  */
-export const ensureRunner = async (machine: SandboxMachine, bundle: RunnerBundle, policy: SandboxNetworkPolicy): Promise<void> =>
+export const ensureRunner = async (machine: SandboxMachine, bundle: RunnerBundle, policy: SandboxNetworkPolicy): Promise<boolean> =>
 {
     const marker = `${SANDBOX_PATHS.runner}/version`;
 
@@ -240,7 +240,7 @@ export const ensureRunner = async (machine: SandboxMachine, bundle: RunnerBundle
 
     if ((await machine.readFile(marker))?.trim() === bundle.hash)
     {
-        return;
+        return false;
     }
 
     await machine.writeFiles([
@@ -249,6 +249,8 @@ export const ensureRunner = async (machine: SandboxMachine, bundle: RunnerBundle
     await machine.setNetwork(withRegistry(policy));
     await ensured(machine, "npm", ["install", "--omit=dev", "--no-audit", "--no-fund", "--loglevel=error"], { cwd: SANDBOX_PATHS.runner });
     await machine.writeFiles([{ path: marker, content: utf8(bundle.hash) }]);
+
+    return true;
 };
 
 /** 작업 폴더를 펼친다. 이미 git 저장소면 그대로 둔다 */
@@ -259,6 +261,8 @@ const ensureWork = async (machine: SandboxMachine, sample: () => ReadonlyArray<S
         return;
     }
 
+    // ⚠ 운영은 본보기 없이 빈 폴더로 시작한다(`seedsSample`). 파일을 하나도 쓰지 않으면 작업 폴더가 없을 수 있다
+    await ensured(machine, "mkdir", ["-p", SANDBOX_PATHS.work], {});
     await machine.writeFiles(sample().map((file) => ({ path: `${SANDBOX_PATHS.work}/${file.path}`, content: file.content })));
     await ensured(machine, "bash", ["-c", [
         "set -e",
@@ -337,7 +341,8 @@ export const sandboxHost = (options: SandboxHostOptions): RunnerHost => ({
         {
             const reason = error instanceof Error ? error.message : String(error);
 
-            console.error(`[kernel] 자리의 샌드박스를 켜지 못했어요(${name})`, error);
+            // ⚠ 오류 객체는 통째로 남기지 않는다. 요청 본문(네트워크 정책의 헤더 값)을 담을 수 있다
+            console.error(`[kernel] 자리의 샌드박스를 켜지 못했어요(${name}): ${reason}`);
             queue.push({ type: "end", error: `자리의 샌드박스를 켜지 못했어요: ${reason}` });
             queue.end();
         };
@@ -378,14 +383,15 @@ export const sandboxHost = (options: SandboxHostOptions): RunnerHost => ({
             }
 
             const machine = await options.api.open(openRequest(name, seat));
-            const policy = sandboxNetworkPolicy({ networking, required: options.required, mcpHosts: mcpHostsOf(spec) });
+            // ⚠ 네트워크 시크릿은 정책의 헤더 주입으로만 간다(바깥 프록시가 붙인다). 실행기의 환경 · 명세에는 싣지 않는다
+            const policy = sandboxNetworkPolicy({ networking, required: options.required, mcpHosts: mcpHostsOf(spec), secrets: seat.secrets?.headers ?? [] });
 
             await ensureRunner(machine, options.bundle(), policy);
             await ensureWork(machine, options.sample);
             await machine.setNetwork(policy);
 
             const plugins = await ensurePlugins(machine, spec);
-            const started = await machine.spawn("node", [`${SANDBOX_PATHS.runner}/runner.mjs`], { cwd: SANDBOX_PATHS.work, env: sandboxEnv(env) });
+            const started = await machine.spawn("node", [`${SANDBOX_PATHS.runner}/runner.mjs`], { cwd: SANDBOX_PATHS.work, env: withSeatEnv(seat, sandboxEnv(env)) });
 
             void (async () =>
             {
