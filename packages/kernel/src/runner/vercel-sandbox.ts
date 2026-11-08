@@ -1,6 +1,7 @@
 import { Sandbox, type NetworkPolicy } from "@vercel/sandbox";
 import type { SandboxNetworkPolicy } from "@os-playground/agents";
 
+import { INSTALL_LOCK } from "./sandbox-install";
 import type { SandboxApi, SandboxMachine } from "./sandbox-port";
 
 /**
@@ -40,12 +41,20 @@ export const vercelCredentials = (env: NodeJS.ProcessEnv): VercelSandboxOptions[
 
 const decoder = new TextDecoder();
 
-/** `user` 로 돌리는 명령. 환경은 명령의 `env` 칸으로 넘기고 sudo 가 그 이름들만 잇는다 */
+/** 설치의 잠금이 있는 동안 기다렸다가 명령으로 바뀌는 셸. 15분을 넘기면 포기한다 */
+const AWAIT_INSTALL = `i=0; while [ -e ${INSTALL_LOCK} ]; do i=$((i+1)); if [ "$i" -gt 900 ]; then exit 75; fi; sleep 1; done; exec "$@"`;
+
+/**
+ * `user` 로 돌리는 명령. 환경은 명령의 `env` 칸으로 넘기고 sudo 가 그 이름들만 잇는다.
+ *
+ * ⚠ 설치하느라 정책을 넓힌 동안(`sandbox-install.ts` 의 `frozenWhileWidened`)에는 에이전트가 돌면 안 된다. 그 동안 새로 띄운 명령은 잠금이 풀릴 때까지
+ *    기다리고, 기다리기 전에 뜬 것은 설치하는 쪽이 멈춘다.
+ */
 export const asUser = (user: string, cmd: string, args: ReadonlyArray<string>, env: Readonly<Record<string, string>> = {}): { readonly cmd: string; readonly args: Array<string> } =>
 {
     const names = Object.keys(env);
 
-    return { cmd: "sudo", args: [...(names.length === 0 ? [] : [`--preserve-env=${names.join(",")}`]), "-n", "-u", user, "--", cmd, ...args] };
+    return { cmd: "sudo", args: [...(names.length === 0 ? [] : [`--preserve-env=${names.join(",")}`]), "-n", "-u", user, "--", "/bin/sh", "-c", AWAIT_INSTALL, "os-await-install", cmd, ...args] };
 };
 
 /**
