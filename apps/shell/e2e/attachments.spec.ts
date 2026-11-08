@@ -55,6 +55,11 @@ test.describe("스킬 붙이기", () =>
         await expect(page.getByRole("list", { name: "만든 스킬", exact: true }).getByText(name)).toBeVisible();
         await page.screenshot({ path: test.info().outputPath("skills.png") });
 
+        // 「스토어」 보기: 게시된 앱에 든 스킬을 한 목록으로 보이고, 설치는 앱으로 한다는 안내가 선다
+        await page.goto("/customize/skills?view=store");
+        await expect(page.getByText("스킬은 앱에 담겨 오고, 설치는 앱으로 해요.")).toBeVisible();
+        await expect(page.getByRole("list", { name: "만든 스킬", exact: true })).toHaveCount(0);
+
         // 팀 정보 창의 「설정」 탭에서 붙인다
         await openTeamDetails(page, teamId, "설정");
         await expect(page.getByText("붙인 것이 없어요")).toBeVisible();
