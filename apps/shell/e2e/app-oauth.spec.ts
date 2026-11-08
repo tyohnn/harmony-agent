@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type FrameLocator, type Locator, type Page } from "@playwright/test";
 
-import { idle, openProjectWithTeam, send, transcript } from "./helpers";
+import { idle, openProjectWithTeam, openTeamDetails, send, transcript } from "./helpers";
 import { SAMPLE_APP_URL } from "./ports";
 
 /**
@@ -123,8 +123,7 @@ test.describe("앱 연결", () =>
 
             const team = await (await request.post("/api/teams", { data: { name: `사건 기록 ${Date.now()}`, visibility: "private" } })).json() as { readonly id: string };
 
-            await page.goto(`/teams/${team.id}/settings`);
-            await page.getByRole("tab", { name: "연결" }).click();
+            await openTeamDetails(page, team.id, "설정");
             await expect(page.getByText("이 연결로 가져온 내용은 채널의 멤버 모두가 봐요.")).toBeVisible();
             await expect(page.getByRole("list", { name: "앱 연결" }).locator('[data-app="sample-todo"]')).toContainText("연결 안 됨");
             await page.screenshot({ path: test.info().outputPath("apps-oauth-team.png") });
