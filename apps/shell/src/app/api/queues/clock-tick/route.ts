@@ -2,7 +2,8 @@ import { Option, Schema } from "effect";
 
 import { kernelEnv, runTenantClock } from "@os-playground/kernel";
 
-import { ClockTickPayload, queue } from "../../_lib/queues";
+import { queue } from "../../_lib/queue-client";
+import { ClockTickPayload } from "../../_lib/queues";
 
 /**
  * 조직 하나의 시계 한 번을 받는 큐 소비 함수(2026-11-06). 시계의 창구(`/api/cron/tick`)가 조직마다 큐 `clock-tick` 에 한 건을 내면

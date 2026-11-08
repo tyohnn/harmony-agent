@@ -2,7 +2,8 @@ import { connection } from "next/server";
 
 import { kernelEnv, tickClock } from "@os-playground/kernel";
 
-import { CLOCK_TICK_TOPIC, queue } from "../../_lib/queues";
+import { queue } from "../../_lib/queue-client";
+import { CLOCK_TICK_TOPIC } from "../../_lib/queues";
 import { cronAuthorized } from "../../_lib/cron";
 
 /**
