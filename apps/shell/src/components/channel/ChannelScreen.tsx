@@ -43,6 +43,9 @@ import { ThreadPane } from "./ThreadPane";
  */
 const POLL_MS = 2000;
 
+/** ☆ 를 세우는 채널. 프로젝트 채널만 고정한다. 로딩 얼굴(`ChannelScreenPending`)과 채운 얼굴이 함께 읽어 ☆ 의 유무가 어긋나지 않는다 */
+const pinnable = (kind: ChannelKind): boolean => kind === "project";
+
 export function ChannelScreen({ kind, id, onTitle, starred, onStar, members, menu, intro, system, onMissing, onJoined }: {
     readonly kind: ChannelKind;
     readonly id: string;
@@ -117,7 +120,7 @@ export function ChannelScreen({ kind, id, onTitle, starred, onStar, members, men
             closed={feed?.visibility === "private"}
             name={feed === null ? <PendingText length={8} /> : name}
             {...(onTitle === undefined || feed === null ? {} : { onTitle })}
-            {...(kind === "project" ? { pin: { ...(starred === undefined ? {} : { starred }), ...(onStar === undefined ? {} : { onStar }) } } : {})}
+            {...(pinnable(kind) ? { pin: { ...(starred === undefined ? {} : { starred }), ...(onStar === undefined ? {} : { onStar }) } } : {})}
             lead={<ChannelSessionLink kind={kind} {...(feed?.channelSession === undefined ? {} : { sessionId: feed.channelSession.sessionId })} />}
             members={members}
             menu={menu}
@@ -241,7 +244,7 @@ export function ChannelScreenPending({ kind }: { readonly kind: ChannelKind })
                 <ChannelFrame
                     closed={false}
                     name={<PendingText length={8} />}
-                    {...(kind === "project" ? { pin: {} } : {})}
+                    {...(pinnable(kind) ? { pin: {} } : {})}
                     members={<Button variant="ghost" size="sm" disabled><Users data-icon="inline-start" aria-hidden /><PendingText length={1} /></Button>}
                     menu={<Button variant="ghost" size="icon-sm" disabled aria-label="채널 메뉴"><MoreVertical aria-hidden /></Button>}
                     value="messages"
