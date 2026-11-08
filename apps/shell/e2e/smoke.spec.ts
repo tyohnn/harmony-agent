@@ -3,7 +3,8 @@ import { expect, test } from "@playwright/test";
 import { composer, IDLE } from "./helpers";
 
 /**
- * 스모크. 창이 뜨고 조직 레일 · 사이드바(루트 메뉴 · 팀 · 채널 · DM)와 실물 앱과 같은 입력칸이 서는지를 잰다.
+ * 스모크. 창이 뜨고 Slack 의 배치(맨 위 띠 · 조직 레일 · 아이콘 줄의 루트 메뉴 · 사이드바의 팀 · 채널 · DM)와 실물 앱과 같은 입력칸이
+ * 서는지를 잰다. 조직 목록(레일)은 맨 위 띠의 단추와 ⌘⇧S 로 여닫고, 숨긴 것은 다시 열어도 남는다.
  */
 test.describe("창", () =>
 {
@@ -30,6 +31,31 @@ test.describe("창", () =>
         await expect(composer(page)).toHaveAttribute("placeholder", IDLE);
         await expect(page.getByRole("button", { name: "모델과 노력" })).toHaveText(/Opus 5\.5\s*중간/);
         await expect(page.getByRole("button", { name: "권한 방식" })).toHaveText("자동");
+    });
+
+    test("조직 목록은 맨 위 띠의 단추와 ⌘⇧S 로 여닫고, 숨긴 것은 다시 열어도 남으며, 숨기면 아이콘 줄 맨 위의 지금 조직 칸에 마우스를 올려 조직을 고른다", async ({ page }) =>
+    {
+        await page.goto("/sessions");
+
+        const rail = page.getByRole("navigation", { name: "조직" });
+
+        await expect(rail).toBeVisible();
+        await page.getByRole("button", { name: "조직 목록 숨기기" }).click();
+        await expect(rail).toBeHidden();
+
+        await page.reload();
+        await expect(page.getByRole("button", { name: "조직 목록 보기" })).toBeVisible();
+        await expect(rail).toBeHidden();
+
+        // 숨기면 아이콘 줄 맨 위의 지금 조직 칸에 마우스를 올려 조직을 고른다
+        await page.getByRole("button", { name: /^조직 고르기, 지금 Playground/ }).hover();
+        await expect(page.getByRole("menuitem", { name: "조직 만들기" })).toBeVisible();
+        await page.keyboard.press("Escape");
+
+        await page.keyboard.press("ControlOrMeta+Shift+S");
+        await expect(page.getByRole("button", { name: /^조직 고르기/ })).toBeHidden();
+        await expect(rail).toBeVisible();
+        await expect(page.getByRole("button", { name: "조직 목록 숨기기" })).toBeVisible();
     });
 
     test("예약됨의 옛 주소는 에이전트 › 배포로 간다", async ({ page }) =>
