@@ -135,7 +135,8 @@
         animation: none !important;
     }
 
-    [data-reveal] {
+    [data-reveal],
+    [data-slot="skeleton"] {
         animation: none;
     }
 }
