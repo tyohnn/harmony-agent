@@ -1,31 +1,40 @@
 "use client";
 
 import { use, useCallback, useEffect, useState } from "react";
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Schema } from "effect";
 
-import { AppPermission, consentItems } from "@os-playground/apps";
+import { AppPermission, consentItems, PERMISSION_COPY } from "@os-playground/apps";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@os-playground/ui/components/alert-dialog";
 import { Badge } from "@os-playground/ui/components/badge";
 import { Button } from "@os-playground/ui/components/button";
 import { Card } from "@os-playground/ui/components/card";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@os-playground/ui/components/dropdown-menu";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@os-playground/ui/components/tabs";
+import { Info, MoreActions, Trash } from "@os-playground/ui/icons";
 
 import { AppConnection } from "@/components/apps/AppConnection";
 import { AppConsent, ShareConversations, toggled } from "@/components/apps/AppConsent";
+import { AppPermissionsDialog } from "@/components/apps/AppPermissionsDialog";
 import { AppSkillList } from "@/components/apps/AppSkillList";
 import { LogoTile } from "@/components/apps/LogoTile";
 import { ScreenFrame } from "@/components/screen/ScreenFrame";
+import { removeApp } from "@/lib/appsApi";
 import { paths } from "@/lib/paths";
 import { json, read, send } from "@/lib/request";
 import { logoSrc, StoreAppView } from "@/lib/store";
 import { ErrorText } from "@/components/screen/ErrorText";
 
+import { detailSubtitle, hostOf, tabLabel } from "../../_components/appMeta";
 import { StoreDetailPending } from "./StoreCardsPending";
 
 /**
- * 스토어의 앱 하나(7c-4). 무엇을 하는지 · 만든 이 · 해 볼 말 · 청하는 권한 · 스킬을 보이고, 동의를 지나 설치한다. 설치했으면 연결과 「앱 열기」가
- * 서고, 새 판이 권한을 더 청하면 「업데이트」가 그 권한의 동의를 다시 묻는다.
+ * 스토어의 앱 하나(7c-4). 머리(아이콘 · 이름 · 「만든 곳 · 버전 · 스킬 N」)와 밑줄 탭 넷(개요 · 내용 · 스킬 · 커넥터)이다. 개요에는 설명 · 해 볼 말 ·
+ * 동의가 서고, 오른쪽 판에 「커넥터와 도구」가 선다. 설치 전이면 머리 오른쪽에 「조직에 설치하기」, 설치 뒤면 `···`(앱 열기 · 권한 · 지우기)가 선다.
+ * 새 판이 권한을 더 청하면 「업데이트하기」가 그 권한의 동의를 다시 묻는다.
  *
  * ⚠ 주소의 `?then=open` 이 있으면(딥링크로 왔으면) 설치한 뒤 「앱 열기」로 이어 간다.
+ * ⚠ 동의 스위치는 개요 탭에 서고 설치 단추는 머리에 선다. 둘이 같은 상태(`useInstall`)를 쓰므로 다른 탭에 가 있어도 켠 것만 허용해 설치한다.
  */
 const Installed = Schema.Struct({ appId: Schema.String });
 
@@ -33,10 +42,9 @@ const isPermission = Schema.is(AppPermission);
 
 const permissionsOf = (row: StoreAppView): ReadonlyArray<AppPermission> => row.read.permissions.filter(isPermission);
 
-function Install({ row, onDone }: { readonly row: StoreAppView; readonly onDone: () => void })
+function useInstall(row: StoreAppView, onDone: () => void)
 {
-    const requested = permissionsOf(row);
-    const [chosen, setChosen] = useState<ReadonlySet<AppPermission>>(new Set(requested));
+    const [chosen, setChosen] = useState<ReadonlySet<AppPermission>>(new Set(permissionsOf(row)));
     const [share, setShare] = useState(false);
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -66,6 +74,17 @@ function Install({ row, onDone }: { readonly row: StoreAppView; readonly onDone:
         });
     };
 
+    return { chosen, setChosen, share, setShare, saving, error, updating, install };
+}
+
+type InstallState = ReturnType<typeof useInstall>;
+
+/** 청하는 권한마다의 동의와 대화 공유. 단추는 머리의 「조직에 설치하기」 */
+function Consent({ row, state }: { readonly row: StoreAppView; readonly state: InstallState })
+{
+    const requested = permissionsOf(row);
+    const { chosen, setChosen, share, setShare, saving, error, updating } = state;
+
     return (
         <section aria-label="설치" className="flex flex-col gap-4">
             {updating
@@ -77,8 +96,198 @@ function Install({ row, onDone }: { readonly row: StoreAppView; readonly onDone:
                 : <AppConsent items={consentItems({ permissions: requested }, undefined, "install")} chosen={chosen} disabled={saving} onToggle={(permission, on) => setChosen((current) => toggled(current, permission, on))} />}
             {updating ? null : <ShareConversations checked={share} disabled={saving} onChange={setShare} />}
             {error === null ? null : <ErrorText size="sm">{error}</ErrorText>}
-            <div><Button disabled={saving} onClick={install}>{updating ? "업데이트하기" : "조직에 설치하기"}</Button></div>
         </section>
+    );
+}
+
+function PermissionList({ row }: { readonly row: StoreAppView })
+{
+    const permissions = permissionsOf(row);
+
+    return permissions.length === 0
+        ? <span className="text-muted-foreground">청하는 권한이 없어요.</span>
+        : <ul className="flex flex-col gap-1">{permissions.map((permission) => <li key={permission}>{PERMISSION_COPY[permission].title}</li>)}</ul>;
+}
+
+/** 개요 탭 오른쪽 판. 앱이 데이터를 보내는 서비스를 로고 줄로 보인다 */
+function ConnectorsAside({ row }: { readonly row: StoreAppView })
+{
+    const { read: app } = row;
+
+    return (
+        <aside aria-label="커넥터와 도구" className="flex flex-col gap-3 self-start rounded-xl border px-4 py-4 text-[length:var(--ui-text-sm)]">
+            <h2 className="font-medium">커넥터와 도구</h2>
+            <p className="flex items-center gap-1 text-muted-foreground">다른 서비스로 데이터를 보낼 수 있어요<Info className="size-4 shrink-0" aria-label="이 앱의 서버로 대화의 일부가 가요" /></p>
+            <div className="flex items-center gap-2">
+                <LogoTile name={app.server.name} src={logoSrc(row.logo)} />
+                <span className="min-w-0 truncate">{hostOf(app.server.url)}</span>
+            </div>
+        </aside>
+    );
+}
+
+function Overview({ row, install }: { readonly row: StoreAppView; readonly install: InstallState | null })
+{
+    const { read: app } = row;
+
+    return (
+        <div className="grid gap-6 pt-6 md:grid-cols-[minmax(0,1fr)_16rem]">
+            <div className="flex min-w-0 flex-col gap-6">
+                {app.description === undefined ? null : <p>{app.description}</p>}
+                {app.longDescription === undefined ? null : <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">{app.longDescription}</p>}
+                {app.category === undefined ? null : <div><Badge variant="secondary">{app.category}</Badge></div>}
+                {install === null ? null : <Consent row={row} state={install} />}
+                {app.prompts.length === 0
+                    ? null
+                    : (
+                        <section aria-labelledby="app-prompts" className="flex flex-col gap-2">
+                            <h2 id="app-prompts" className="font-medium">해 볼 말</h2>
+                            <ul className="flex flex-col gap-1 text-[length:var(--ui-text-sm)]">{app.prompts.map((prompt) => <li key={prompt}>「{prompt}」</li>)}</ul>
+                        </section>
+                    )}
+            </div>
+            <ConnectorsAside row={row} />
+        </div>
+    );
+}
+
+/** 내용 탭: 매니페스트(연결 주소 · 권한 · 문의)와 든 파일(스킬마다의 SKILL.md) */
+function Contents({ row }: { readonly row: StoreAppView })
+{
+    const { read: app } = row;
+
+    return (
+        <div className="flex flex-col gap-6 pt-6 text-[length:var(--ui-text-sm)]">
+            <Card className="gap-3 px-4 py-4">
+                <h2 className="font-medium">매니페스트</h2>
+                <dl className="grid grid-cols-[8rem_minmax(0,1fr)] gap-x-4 gap-y-2">
+                    <dt className="text-muted-foreground">앱 번호</dt>
+                    <dd>{app.appId}</dd>
+                    <dt className="text-muted-foreground">버전</dt>
+                    <dd>{app.version}</dd>
+                    <dt className="text-muted-foreground">연결 주소</dt>
+                    <dd><code className="break-all">{app.server.url}</code></dd>
+                    <dt className="text-muted-foreground">청하는 권한</dt>
+                    <dd><PermissionList row={row} /></dd>
+                    {app.privacyPolicyUrl === undefined ? null : <><dt className="text-muted-foreground">개인정보</dt><dd><a href={app.privacyPolicyUrl} target="_blank" rel="noreferrer" className="underline-offset-4 hover:underline">개인정보 처리방침</a></dd></>}
+                    {app.supportEmail === undefined ? null : <><dt className="text-muted-foreground">문의</dt><dd>{app.supportEmail}</dd></>}
+                </dl>
+            </Card>
+            <section aria-label="든 파일" className="flex flex-col gap-2">
+                <h2 className="font-medium">든 파일</h2>
+                {app.skills.length === 0
+                    ? <span className="text-muted-foreground">스킬 파일이 없어요.</span>
+                    : <ul className="flex flex-col gap-1">{app.skills.map((skill) => <li key={skill.name}><code>{`skills/${skill.name}/SKILL.md`}</code></li>)}</ul>}
+            </section>
+        </div>
+    );
+}
+
+function Skills({ row }: { readonly row: StoreAppView })
+{
+    const { skills } = row.read;
+
+    return (
+        <section aria-label="스킬" className="flex flex-col gap-3 pt-6">
+            <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">/ 로 부르거나 Claude 가 알아서 써요.</p>
+            {skills.length === 0 ? <span className="text-[length:var(--ui-text-sm)] text-muted-foreground">이 앱에는 스킬이 없어요.</span> : <AppSkillList skills={skills} />}
+        </section>
+    );
+}
+
+/** 커넥터 탭: 이 앱이 쓰는 커넥터(앱의 서버)와 연결 상태. 설치하기 전에는 연결할 수 없다 */
+function Connectors({ row }: { readonly row: StoreAppView })
+{
+    const { read: app } = row;
+    const connectable = row.installed !== undefined && !row.installed.outdated;
+
+    return (
+        <section aria-label="연결" className="flex flex-col gap-3 pt-6">
+            <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">이 앱이 쓰는 커넥터예요. 하나씩 연결해야 써요.</p>
+            <div className="flex items-center gap-3 border-b py-3">
+                <LogoTile name={app.server.name} src={logoSrc(row.logo)} />
+                <span className="font-medium">{app.server.name}</span>
+                <span className="ml-auto text-[length:var(--ui-text-sm)]">
+                    {connectable
+                        ? <AppConnection appId={row.listing.slug} appName={app.displayName} />
+                        : <span className="text-muted-foreground">조직에 설치한 뒤에 연결해요.</span>}
+                </span>
+            </div>
+        </section>
+    );
+}
+
+/** 설치한 뒤 머리 오른쪽의 `···`. 앱 열기 · 권한은 위, 지우기는 구분선 아래 맨 끝의 빨간 글이다 */
+function InstalledMenu({ row, onPermissions, onRemove }: { readonly row: StoreAppView; readonly onPermissions: () => void; readonly onRemove: () => void })
+{
+    const router = useRouter();
+
+    return (
+        <DropdownMenu>
+            <DropdownMenuTrigger render={<Button variant="outline" size="icon" aria-label={`${row.read.displayName} 메뉴`} />}><MoreActions aria-hidden /></DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="min-w-44">
+                <DropdownMenuItem onClick={() => router.push(paths.openApp(row.listing.slug))}>앱 열기</DropdownMenuItem>
+                <DropdownMenuItem onClick={onPermissions}>권한</DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem variant="destructive" onClick={onRemove}><Trash aria-hidden />지우기</DropdownMenuItem>
+            </DropdownMenuContent>
+        </DropdownMenu>
+    );
+}
+
+function Detail({ row, reload }: { readonly row: StoreAppView; readonly reload: () => void })
+{
+    const router = useRouter();
+    const { read: app } = row;
+    const install = useInstall(row, reload);
+    const [tab, setTab] = useState("overview");
+    const [managing, setManaging] = useState(false);
+    const [removing, setRemoving] = useState(false);
+    const settled = row.installed !== undefined && !row.installed.outdated;
+    const installAction = <Button variant="outline" disabled={install.saving} onClick={install.install}>{install.updating ? "업데이트하기" : "조직에 설치하기"}</Button>;
+
+    return (
+        <ScreenFrame title={app.displayName} actions={settled ? <InstalledMenu row={row} onPermissions={() => setManaging(true)} onRemove={() => setRemoving(true)} /> : installAction}>
+            <div className="-mt-3 flex items-center gap-3">
+                <LogoTile name={app.displayName} src={logoSrc(row.logo)} />
+                <span className="text-[length:var(--ui-text-sm)] text-muted-foreground">{detailSubtitle({ publisher: row.publisherName, version: app.version, skills: app.skills.length })}</span>
+                {row.installed?.outdated === true ? <Badge variant="outline">업데이트 있음</Badge> : null}
+            </div>
+            <Tabs value={tab} onValueChange={setTab}>
+                <TabsList variant="line">
+                    <TabsTrigger value="overview">개요</TabsTrigger>
+                    <TabsTrigger value="contents">내용</TabsTrigger>
+                    <TabsTrigger value="skills">{tabLabel("스킬", app.skills.length)}</TabsTrigger>
+                    <TabsTrigger value="connectors">{tabLabel("커넥터", 1)}</TabsTrigger>
+                </TabsList>
+                <TabsContent value="overview"><Overview row={row} install={settled ? null : install} /></TabsContent>
+                <TabsContent value="contents"><Contents row={row} /></TabsContent>
+                <TabsContent value="skills"><Skills row={row} /></TabsContent>
+                <TabsContent value="connectors"><Connectors row={row} /></TabsContent>
+            </Tabs>
+            {managing ? <AppPermissionsDialog appId={row.listing.slug} open onOpenChange={setManaging} onSaved={reload} /> : null}
+            <AlertDialog open={removing} onOpenChange={setRemoving}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>{`「${app.displayName}」 앱을 지울까요?`}</AlertDialogTitle>
+                        <AlertDialogDescription>이 조직의 에이전트가 더는 이 앱을 쓰지 못해요.</AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>닫기</AlertDialogCancel>
+                        <AlertDialogAction
+                            variant="destructive"
+                            onClick={() =>
+                            {
+                                setRemoving(false);
+                                void removeApp(row.listing.slug).then(() => router.push(paths.apps()));
+                            }}
+                        >
+                            지우기
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+        </ScreenFrame>
     );
 }
 
@@ -104,54 +313,5 @@ export function StoreAppDetail({ params }: { readonly params: Promise<{ slug: st
         return <ScreenFrame title="앱"><ErrorText>이 앱을 찾을 수 없어요.</ErrorText></ScreenFrame>;
     }
 
-    const { read: app } = row;
-
-    return (
-        <ScreenFrame title={app.displayName}>
-            <div className="-mt-3 flex flex-wrap items-center gap-2 text-[length:var(--ui-text-sm)] text-muted-foreground">
-                <LogoTile name={app.displayName} src={logoSrc(row.logo)} />
-                <span>{row.publisherName}</span>
-                <span aria-hidden>·</span>
-                <span>버전 {app.version}</span>
-                <span aria-hidden>·</span>
-                <span>{row.installs}곳에 설치됨</span>
-                {row.installed === undefined ? null : row.installed.outdated ? <Badge variant="outline">업데이트 있음</Badge> : <Badge variant="secondary">설치됨</Badge>}
-            </div>
-            {app.description === undefined ? null : <p>{app.description}</p>}
-            {app.longDescription === undefined ? null : <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">{app.longDescription}</p>}
-            {row.installed !== undefined && !row.installed.outdated
-                ? (
-                    <section aria-label="연결" className="flex flex-col gap-3">
-                        <AppConnection appId={row.listing.slug} appName={app.displayName} />
-                        <div className="flex gap-2">
-                            <Button nativeButton={false} render={<Link href={paths.openApp(row.listing.slug)} />}>앱 열기</Button>
-                            <Button variant="ghost" nativeButton={false} render={<Link href={paths.apps()} />}>설치한 앱에서 보기</Button>
-                        </div>
-                    </section>
-                )
-                : <Install row={row} onDone={load} />}
-            {app.prompts.length === 0
-                ? null
-                : (
-                    <section aria-labelledby="app-prompts" className="flex flex-col gap-2">
-                        <h2 id="app-prompts" className="font-medium">해 볼 말</h2>
-                        <ul className="flex flex-col gap-1 text-[length:var(--ui-text-sm)]">{app.prompts.map((prompt) => <li key={prompt}>「{prompt}」</li>)}</ul>
-                    </section>
-                )}
-            {app.skills.length === 0
-                ? null
-                : (
-                    <section aria-label="스킬" className="flex flex-col gap-2">
-                        <h2 className="font-medium">스킬</h2>
-                        <AppSkillList skills={app.skills} />
-                    </section>
-                )}
-            <Card className="gap-2 px-4 py-4 text-[length:var(--ui-text-sm)]">
-                <span className="text-muted-foreground">연결 주소</span>
-                <code className="break-all">{app.server.url}</code>
-                {app.privacyPolicyUrl === undefined ? null : <a href={app.privacyPolicyUrl} target="_blank" rel="noreferrer" className="underline-offset-4 hover:underline">개인정보 처리방침</a>}
-                {app.supportEmail === undefined ? null : <span>문의 {app.supportEmail}</span>}
-            </Card>
-        </ScreenFrame>
-    );
+    return <Detail row={row} reload={load} />;
 }
