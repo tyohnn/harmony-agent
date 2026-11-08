@@ -10,6 +10,9 @@ import type { SandboxApi, SandboxMachine } from "./sandbox";
  * ⚠ **자격은 서버에만 있다.** Vercel 에서는 함수의 OIDC 토큰을 SDK 가 스스로 읽고, 로컬에서는 `VERCEL_TOKEN` · `VERCEL_TEAM_ID` · `VERCEL_PROJECT_ID` 를
  *    넘긴다. 샌드박스 안의 실행기에는 어느 것도 가지 않는다.
  * ⚠ 샌드박스는 일하지 않으면 `timeout` 뒤에 멈춘다(스냅숏이 남는다). 차례 하나가 그보다 길면 명령이 끊기므로 Workflow 의 조각 마감보다 넉넉히 둔다.
+ * ⚠ `user` 를 준 명령은 기본 사용자가 `sudo -u` 로 그 사용자로 바꿔 돌리고, `sudo` 를 준 명령은 root 로 돈다. 둘 다 없으면 기본 사용자다.
+ * ⚠ **다른 사용자로 돌릴 때 환경을 argv 에 싣지 않는다**(`asUser`). SDK 의 `asUser().runCommand` 는 환경을 `env KEY=VAL` 로 명령줄에 실어, 차례의 대리 열쇠가
+ *    Vercel 의 명령 기록과 샌드박스의 `/proc/<pid>/cmdline` 에 남는다. 명령의 `env` 칸으로 넘기고 `sudo --preserve-env` 가 그 이름들만 잇는다.
  * ⚠ 이미지는 `node24` 다. 실행기는 그 Node 로 돌고 SDK 는 그 npm 으로 깐다. 환경의 패키지(apt · pip …)를 기준 스냅숏에 까는 일은 아직 하지 않는다.
  * ⚠ 포트는 처음 세울 때만 정해진다(`ports`). 브라우저 문지기의 포트(13b) 없이 세운 자리는 `domain()` 이 없어 브라우저를 열지 못하고, 그 자리의 샌드박스를 지우고 다시 세워야 한다.
  */
@@ -36,6 +39,14 @@ export const vercelCredentials = (env: NodeJS.ProcessEnv): VercelSandboxOptions[
 };
 
 const decoder = new TextDecoder();
+
+/** `user` 로 돌리는 명령. 환경은 명령의 `env` 칸으로 넘기고 sudo 가 그 이름들만 잇는다 */
+export const asUser = (user: string, cmd: string, args: ReadonlyArray<string>, env: Readonly<Record<string, string>> = {}): { readonly cmd: string; readonly args: Array<string> } =>
+{
+    const names = Object.keys(env);
+
+    return { cmd: "sudo", args: [...(names.length === 0 ? [] : [`--preserve-env=${names.join(",")}`]), "-n", "-u", user, "--", cmd, ...args] };
+};
 
 /**
  * 우리 정책을 Vercel Sandbox 의 정책으로. 헤더를 붙일 호스트가 없으면 목록 꼴, 있으면 호스트마다 규칙을 적는 꼴이다(그 호스트로 가는 요청은 모두
@@ -92,9 +103,9 @@ export const vercelSandboxes = (options: VercelSandboxOptions = {}): SandboxApi 
             },
             run: async (cmd, args, runOptions) =>
             {
+                const command = runOptions.user === undefined ? { cmd, args: [...args] } : asUser(runOptions.user, cmd, args, runOptions.env);
                 const finished = await sandbox.runCommand({
-                    cmd,
-                    args: [...args],
+                    ...command,
                     ...(runOptions.cwd === undefined ? {} : { cwd: runOptions.cwd }),
                     ...(runOptions.env === undefined ? {} : { env: { ...runOptions.env } }),
                     ...(runOptions.sudo === true ? { sudo: true } : {}),
@@ -105,7 +116,8 @@ export const vercelSandboxes = (options: VercelSandboxOptions = {}): SandboxApi 
             },
             spawn: async (cmd, args, spawnOptions) =>
             {
-                const command = await sandbox.runCommand({ cmd, args: [...args], cwd: spawnOptions.cwd, env: { ...spawnOptions.env }, stdin: true, detached: true });
+                const target = spawnOptions.user === undefined ? { cmd, args: [...args] } : asUser(spawnOptions.user, cmd, args, spawnOptions.env);
+                const command = await sandbox.runCommand({ ...target, cwd: spawnOptions.cwd, env: { ...spawnOptions.env }, stdin: true, detached: true });
 
                 return {
                     output: (async function* (): AsyncGenerator<{ readonly stream: "stdout" | "stderr"; readonly data: string }>

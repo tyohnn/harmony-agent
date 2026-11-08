@@ -2,7 +2,7 @@ import { sandboxNetworkPolicy, type Networking } from "@os-playground/agents";
 
 import { GATE_PORT, STREAM_PORT, viewersFileWith } from "./browser-gate";
 import type { BrowserEndpoint, BrowserHost, BrowserOpenRequest, RunnerSeat } from "./host";
-import { BROWSER_DAEMON_ENV, ensured, ensureRunner, NPM_REGISTRY, openRequest, SANDBOX_PATHS, sandboxName, utf8, withHosts, type SandboxHostOptions, type SandboxMachine } from "./sandbox";
+import { BROWSER_DAEMON_ENV, ensureAgent, ensured, ensureRunner, SANDBOX_AGENT, SANDBOX_DEFAULT_HOME, NPM_REGISTRY, openRequest, SANDBOX_PATHS, sandboxName, utf8, withHosts, type SandboxHostOptions, type SandboxMachine } from "./sandbox";
 
 /**
  * 자리의 브라우저(13b)의 샌드박스 쪽. 자리의 지속 샌드박스에 agent-browser 를 깔고(처음 한 번), 스트림을 고정 포트에 열고, 문지기를 띄운 뒤
@@ -13,6 +13,9 @@ import { BROWSER_DAEMON_ENV, ensured, ensureRunner, NPM_REGISTRY, openRequest, S
  * ⚠ **설치는 자리의 지속 디스크에 한 번이다.** 까는 동안만 npm 저장소와 Chrome 을 받을 호스트를 더 열고, 설치가 실패해도 환경의 정책으로 돌아간다
  *    (`finally`). 실행기 묶음을 다시 싣느라 npm 저장소를 연 경우도 같이 되돌린다. 그 사이에 같은 자리의 차례가 돌면 그 차례도 넓힌 호스트에 닿는다.
  *    환경마다의 기준 스냅숏이 서면 이 설치는 그리로 옮긴다.
+ * ⚠ **데몬(과 Chromium)은 에이전트 사용자(`SANDBOX_AGENT`)로 돈다**(보안 리뷰 #32). 에이전트의 셸이 부르는 agent-browser 와 같은 데몬 · 소켓 · 프로필이어야 해서다.
+ *    agent-browser 의 실행 파일은 기본 사용자가 `.browser` 에 깔아 에이전트가 고치지 못한다. Chromium 은 데몬이 찾는 에이전트 사용자의 HOME 에 받는다.
+ *    문지기와 보기 목록은 기본 사용자의 것이라 에이전트가 사람의 보기 열쇠를 더하거나 문지기를 바꾸지 못한다.
  * ⚠ 문지기는 `runner.mjs browser-gate` 다. 실행기 묶음을 먼저 싣는다(`ensureRunner`). 포트가 이미 듣고 있으면 다시 띄우지 않는다.
  * ⚠ 샌드박스의 네트워크 정책은 브라우저에도 그대로 걸린다. Limited 환경에서 허용하지 않은 호스트는 브라우저로도 열리지 않는다(사람의 결정).
  */
@@ -32,8 +35,14 @@ const BIN = `${NPM_PREFIX}/bin/agent-browser`;
 
 export const VIEWERS_FILE = `${SANDBOX_PATHS.browser}/viewers.json`;
 
-/** agent-browser 를 부를 때의 환경. 데몬의 값은 실행기의 환경(`sandboxEnv`)과 같은 것을 쓴다 */
+/** 데몬을 부를 때의 환경(에이전트 사용자). 데몬의 값은 실행기의 환경(`sandboxEnv`)과 같은 것을 쓴다 */
 const browserEnv = (): Record<string, string> => ({ HOME: SANDBOX_PATHS.home, LANG: "C.UTF-8", ...BROWSER_DAEMON_ENV });
+
+/** 기본 사용자로 까는 동안의 환경 */
+const installEnv = (): Record<string, string> => ({ HOME: SANDBOX_DEFAULT_HOME, LANG: "C.UTF-8" });
+
+/** 데몬은 에이전트 사용자로 부른다 */
+const asAgent = { env: browserEnv(), user: SANDBOX_AGENT.name } as const;
 
 /** agent-browser 와 Chromium 을 깐다. 표지(`version`)가 지금 판이면 건너뛴다. 깔려고 정책을 넓혔으면 `true` 이고, 되돌리는 것은 부른 쪽이다 */
 const ensureBrowser = async (machine: SandboxMachine, policy: ReturnType<typeof sandboxNetworkPolicy>): Promise<boolean> =>
@@ -46,11 +55,13 @@ const ensureBrowser = async (machine: SandboxMachine, policy: ReturnType<typeof 
     }
 
     await machine.setNetwork(withHosts(policy, BROWSER_INSTALL_HOSTS));
-    await ensured(machine, "npm", ["install", "-g", "--prefix", NPM_PREFIX, `agent-browser@${AGENT_BROWSER_VERSION}`, "--no-audit", "--no-fund", "--loglevel=error"], { env: browserEnv() });
+    await ensured(machine, "npm", ["install", "-g", "--prefix", NPM_PREFIX, `agent-browser@${AGENT_BROWSER_VERSION}`, "--no-audit", "--no-fund", "--loglevel=error"], { env: installEnv() });
     // ⚠ 에이전트의 셸이 PATH 를 바꾸지 않고도 부르게 한다
     await ensured(machine, "ln", ["-sf", BIN, "/usr/local/bin/agent-browser"], { sudo: true });
     // ⚠ `--with-deps` 는 Chromium 의 시스템 라이브러리를 패키지 관리자(dnf)로 깐다. root 가 아니면 CLI 가 스스로 sudo 를 부른다(agent-browser 문서)
-    await ensured(machine, BIN, ["install", "--with-deps"], { env: browserEnv() });
+    await ensured(machine, BIN, ["install", "--with-deps"], { env: installEnv() });
+    // ⚠ 에이전트 사용자는 sudo 가 없어 시스템 라이브러리는 위에서 깔고, Chromium 만 그 사용자의 HOME 에 다시 받는다. 데몬은 제 HOME 에서 찾는다
+    await ensured(machine, BIN, ["install"], asAgent);
     await machine.writeFiles([{ path: marker, content: utf8(AGENT_BROWSER_VERSION) }]);
 
     return true;
@@ -59,17 +70,17 @@ const ensureBrowser = async (machine: SandboxMachine, policy: ReturnType<typeof 
 /** 스트림을 고정 포트에 연다. 데몬이 없으면 빈 쪽을 열어 띄운다 */
 const ensureStream = async (machine: SandboxMachine): Promise<void> =>
 {
-    const status = await machine.run(BIN, ["stream", "status", "--json"], { env: browserEnv() });
+    const status = await machine.run(BIN, ["stream", "status", "--json"], asAgent);
 
     if (status.exitCode !== 0)
     {
-        await ensured(machine, BIN, ["open", "about:blank"], { env: browserEnv() });
+        await ensured(machine, BIN, ["open", "about:blank"], asAgent);
     }
 
     if (status.exitCode !== 0 || !status.stdout.includes(`"port":${STREAM_PORT}`))
     {
         // ⚠ 이미 그 포트로 열려 있으면 실패할 수 있어 종료 코드를 보지 않는다. 다음의 상태 확인이 대신한다
-        await machine.run(BIN, ["stream", "enable", "--port", String(STREAM_PORT)], { env: browserEnv() });
+        await machine.run(BIN, ["stream", "enable", "--port", String(STREAM_PORT)], asAgent);
     }
 };
 
@@ -85,7 +96,7 @@ const ensureGate = async (machine: SandboxMachine): Promise<void> =>
 
     await machine.spawn("node", [`${SANDBOX_PATHS.runner}/runner.mjs`, "browser-gate"], {
         cwd: SANDBOX_PATHS.browser,
-        env: { HOME: SANDBOX_PATHS.home, OS_BROWSER_GATE_PORT: String(GATE_PORT), OS_BROWSER_STREAM_PORT: String(STREAM_PORT), OS_BROWSER_VIEWERS: VIEWERS_FILE },
+        env: { HOME: SANDBOX_DEFAULT_HOME, OS_BROWSER_GATE_PORT: String(GATE_PORT), OS_BROWSER_STREAM_PORT: String(STREAM_PORT), OS_BROWSER_VIEWERS: VIEWERS_FILE },
     });
 };
 
@@ -143,6 +154,7 @@ export const sandboxBrowserHost = (options: SandboxHostOptions): BrowserHost => 
 
             try
             {
+                await ensureAgent(machine);
                 widened = await ensureRunner(machine, options.bundle(), policy);
                 widened = (await ensureBrowser(machine, policy)) || widened;
             }
@@ -167,7 +179,7 @@ export const sandboxBrowserHost = (options: SandboxHostOptions): BrowserHost => 
 
             if (request.navigate !== undefined)
             {
-                const navigated = await machine.run(BIN, ["open", request.navigate], { env: browserEnv() });
+                const navigated = await machine.run(BIN, ["open", request.navigate], asAgent);
 
                 if (navigated.exitCode !== 0)
                 {

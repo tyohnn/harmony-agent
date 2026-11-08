@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { fakeSandboxes, optionsWith, settle, spec } from "../testing/fake-sandbox";
 import { GATE_PORT, STREAM_PORT, viewerExpiry } from "./browser-gate";
-import { SANDBOX_PATHS, sandboxEnv, sandboxHost, sandboxName } from "./sandbox";
+import { SANDBOX_AGENT, SANDBOX_DEFAULT_HOME, SANDBOX_PATHS, sandboxEnv, sandboxHost, sandboxName } from "./sandbox";
 import { AGENT_BROWSER_VERSION, BROWSER_INSTALL_HOSTS, navigationReason, OLD_SANDBOX_REASON, OPEN_FAILED_REASON, sandboxBrowserHost, VIEWERS_FILE } from "./sandbox-browser";
 
 /**
@@ -112,6 +112,26 @@ describe("자리의 브라우저(13b)", () =>
         expect(fake.runs.filter((run) => run.args[0] === "stream" && run.args[1] === "enable")).toHaveLength(1);
     });
 
+    it("데몬과 Chromium 은 실행기와 같은 에이전트 사용자로 돌고, 설치와 문지기는 에이전트가 고치지 못하는 기본 사용자에 남는다", async () =>
+    {
+        const fake = fakeSandboxes();
+
+        // 문지기의 포트가 아직 듣지 않는 자리여야 문지기를 띄운다
+        fake.answer = (cmd, args) => (cmd === "bash" && args.join(" ").includes(`/dev/tcp/127.0.0.1/${GATE_PORT}`) ? { exitCode: fake.spawned.length === 0 ? 1 : 0 } : undefined);
+
+        await sandboxBrowserHost(optionsWith(fake)).open(seat, { viewer, now: 1_000, navigate: "https://docs.example.com/a" });
+
+        const browserRuns = fake.runs.filter((run) => run.cmd.endsWith("agent-browser"));
+        const userOf = (first: string, flag?: string) => browserRuns.find((run) => run.args[0] === first && (flag === undefined || run.args.includes(flag)))?.user;
+
+        expect(fake.runs.find((run) => run.cmd === "npm" && run.args.includes("-g"))?.user).toBeUndefined();
+        expect(userOf("install", "--with-deps")).toBeUndefined();
+        expect(browserRuns.filter((run) => !run.args.includes("--with-deps")).map((run) => run.user)).toEqual(browserRuns.filter((run) => !run.args.includes("--with-deps")).map(() => SANDBOX_AGENT.name));
+        expect(userOf("open")).toBe(SANDBOX_AGENT.name);
+        expect(fake.spawned[0]?.user).toBeUndefined();
+        expect(fake.spawned[0]?.env.HOME).toBe(SANDBOX_DEFAULT_HOME);
+    });
+
     it("Limited 환경에서 열지 못한 주소는 그 호스트와 까닭을 돌려준다", async () =>
     {
         const fake = fakeSandboxes();
@@ -143,7 +163,7 @@ describe("자리의 브라우저(13b)", () =>
     {
         const env = sandboxEnv({});
 
-        expect(env.AGENT_BROWSER_PROFILE).toBe(`${SANDBOX_PATHS.browser}/profile`);
+        expect(env.AGENT_BROWSER_PROFILE).toBe(SANDBOX_PATHS.browserProfile);
         expect(env.AGENT_BROWSER_STREAM_PORT).toBe(String(STREAM_PORT));
     });
 });

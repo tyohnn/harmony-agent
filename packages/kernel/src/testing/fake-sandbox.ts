@@ -30,18 +30,18 @@ export const fakeSandboxes = (): {
     readonly api: SandboxApi;
     readonly opened: Array<SandboxOpenRequest>;
     readonly disks: Map<string, Map<string, string>>;
-    readonly runs: Array<{ readonly name: string; readonly cmd: string; readonly args: ReadonlyArray<string>; readonly sudo: boolean }>;
+    readonly runs: Array<{ readonly name: string; readonly cmd: string; readonly args: ReadonlyArray<string>; readonly sudo: boolean; readonly cwd?: string; readonly user?: string }>;
     readonly policies: Array<SandboxNetworkPolicy>;
     /** 명령의 답을 정한다. 정하지 않은 명령은 0 으로 끝난다 */
     answer: (cmd: string, args: ReadonlyArray<string>) => { readonly exitCode: number; readonly stdout?: string; readonly stderr?: string } | undefined;
     /** 포트가 있는 샌드박스의 공개 주소. `undefined` 면 포트 없이 세운 옛 샌드박스를 흉내 낸다 */
     domain: string | undefined;
-    readonly spawned: Array<{ readonly name: string; readonly env: Readonly<Record<string, string>>; readonly cwd: string; readonly input: Array<string>; readonly emit: (line: string) => void; readonly exit: () => void; closed: boolean; killed: boolean }>;
+    readonly spawned: Array<{ readonly name: string; readonly user?: string; readonly env: Readonly<Record<string, string>>; readonly cwd: string; readonly input: Array<string>; readonly emit: (line: string) => void; readonly exit: () => void; closed: boolean; killed: boolean }>;
 } =>
 {
     const opened: Array<SandboxOpenRequest> = [];
     const disks = new Map<string, Map<string, string>>();
-    const runs: Array<{ readonly name: string; readonly cmd: string; readonly args: ReadonlyArray<string>; readonly sudo: boolean }> = [];
+    const runs: ReturnType<typeof fakeSandboxes>["runs"] = [];
     const policies: Array<SandboxNetworkPolicy> = [];
     const spawned: ReturnType<typeof fakeSandboxes>["spawned"] = [];
     const decoder = new TextDecoder();
@@ -68,10 +68,10 @@ export const fakeSandboxes = (): {
                 },
                 run: async (cmd, args, options) =>
                 {
-                    runs.push({ name: request.name, cmd, args, sudo: options.sudo === true });
+                    runs.push({ name: request.name, cmd, args, sudo: options.sudo === true, ...(options.cwd === undefined ? {} : { cwd: options.cwd }), ...(options.user === undefined ? {} : { user: options.user }) });
 
                     // ⚠ 작업 폴더를 펼치는 git 은 HEAD 를 남긴다
-                    if (cmd === "bash" && options.cwd === SANDBOX_PATHS.work)
+                    if (cmd === "bash" && args.join(" ").includes("git init"))
                     {
                         disk.set(`${SANDBOX_PATHS.work}/.git/HEAD`, "ref: refs/heads/main");
                     }
@@ -85,6 +85,7 @@ export const fakeSandboxes = (): {
                     const output = messageQueue<{ readonly stream: "stdout" | "stderr"; readonly data: string }>();
                     const entry = {
                         name: request.name,
+                        ...(options.user === undefined ? {} : { user: options.user }),
                         env: options.env,
                         cwd: options.cwd,
                         input: [] as Array<string>,

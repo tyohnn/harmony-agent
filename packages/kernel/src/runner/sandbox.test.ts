@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -6,7 +7,7 @@ import { afterAll, describe, expect, it } from "vitest";
 
 import { bundle, fakeSandboxes, optionsWith, sample, settle, spec } from "../testing/fake-sandbox";
 import { STREAM_PORT } from "./browser-gate";
-import { SANDBOX_PATHS, sandboxEnv, sandboxHost, sandboxName, sandboxSpec, type RunnerBundle, type SandboxApi } from "./sandbox";
+import { SANDBOX_AGENT, SANDBOX_PATHS, sandboxEnv, sandboxHost, sandboxName, sandboxSpec, type RunnerBundle, type SandboxApi } from "./sandbox";
 import { decodeToRunner, encodeLine, type FromRunner, type ToRunner } from "./wire";
 
 /**
@@ -60,6 +61,83 @@ describe("샌드박스 실행기 어댑터", () =>
         expect(sandboxName("os-preview", "d1/project:p1")).not.toBe(sandboxName("os-production", "d1/project:p1"));
     });
 
+    it("샌드박스 이름에 디스크 배치의 판을 섞어, 에이전트가 root 를 쥐던 옛 자리의 디스크를 다시 켜지 않는다", () =>
+    {
+        const before = `os-production-${createHash("sha256").update("d1/project:p1").digest("hex").slice(0, 32)}`;
+
+        expect(sandboxName("os-production", "d1/project:p1")).not.toBe(before);
+    });
+
+    it("실행기는 sudo 가 없는 에이전트 사용자로 띄우고, 실행기 묶음과 SDK 는 기본 사용자로 그 사용자의 자리 밖에 깐다", async () =>
+    {
+        const fake = fakeSandboxes();
+
+        hostWith(fake).open({ key: "d1/project:p1" }, {}).send({ type: "start", spec: spec() });
+        await settle();
+
+        const npm = fake.runs.find((run) => run.cmd === "npm");
+
+        expect(fake.spawned[0]?.user).toBe(SANDBOX_AGENT.name);
+        expect(npm).toMatchObject({ cwd: SANDBOX_PATHS.runner });
+        expect(npm?.user).toBeUndefined();
+        expect(npm?.sudo).toBe(false);
+        expect(SANDBOX_PATHS.runner.startsWith(`${SANDBOX_PATHS.seat}/`)).toBe(false);
+        expect(SANDBOX_PATHS.plugins.startsWith(`${SANDBOX_PATHS.seat}/`)).toBe(false);
+        expect([SANDBOX_PATHS.work, SANDBOX_PATHS.drive, SANDBOX_PATHS.manifest, SANDBOX_PATHS.claude].every((path) => path.startsWith(`${SANDBOX_PATHS.seat}/`))).toBe(true);
+    });
+
+    it("차례마다 SDK 보다 먼저 root 로 에이전트 사용자와 그 사용자만 쓰는 자리를 맞추고, 실행기 · SDK · node 가 그 사용자의 것이면 멈춘다", async () =>
+    {
+        const fake = fakeSandboxes();
+        const host = hostWith(fake);
+
+        host.open({ key: "d1/project:p1" }, {}).send({ type: "start", spec: spec() });
+        await settle();
+        host.open({ key: "d1/project:p1" }, {}).send({ type: "start", spec: spec() });
+        await settle();
+
+        const setups = fake.runs.filter((run) => run.sudo === true && run.cmd === "bash");
+        const script = setups[0]?.args.join(" ") ?? "";
+
+        expect(setups).toHaveLength(2);
+        expect(fake.runs.findIndex((run) => run.sudo === true && run.cmd === "bash")).toBeLessThan(fake.runs.findIndex((run) => run.cmd === "npm"));
+        expect(script).toContain(`useradd --uid ${SANDBOX_AGENT.uid}`);
+        expect(script).toContain(`install -d -o ${SANDBOX_AGENT.name}`);
+        expect(script).toContain(SANDBOX_PATHS.seat);
+        expect(script).toContain(`-uid ${SANDBOX_AGENT.uid}`);
+        expect(script).not.toContain("sudoers");
+    });
+
+    it("본보기는 기본 사용자가 에이전트의 자리 밖에 쓰고, 작업 폴더로 옮기고 git 을 여는 일은 에이전트 사용자가 한다. root 와 기본 사용자는 그 사용자의 자리에 쓰지 않는다", async () =>
+    {
+        const fake = fakeSandboxes();
+        const written: Array<string> = [];
+        const api: SandboxApi = {
+            open: async (request) =>
+            {
+                const machine = await fake.api.open(request);
+
+                return { ...machine, writeFiles: async (files) =>
+                {
+                    written.push(...files.map((file) => file.path));
+                    await machine.writeFiles(files);
+                } };
+            },
+        };
+
+        sandboxHost({ api, bundle: () => bundle(), sample, prefix: "os-test", required: [] }).open({ key: "d1/project:p1" }, {}).send({ type: "start", spec: spec() });
+        await settle();
+
+        const git = fake.runs.find((run) => run.cmd === "bash" && run.args.join(" ").includes("git init"));
+
+        expect(git?.user).toBe(SANDBOX_AGENT.name);
+        expect(git?.args.join(" ")).toContain(`cp -R ${SANDBOX_PATHS.sample}/. ${SANDBOX_PATHS.work}/`);
+        expect(written).toContain(`${SANDBOX_PATHS.sample}/README.md`);
+        expect(written.filter((path) => path.startsWith(`${SANDBOX_PATHS.seat}/`))).toEqual([]);
+        expect(fake.runs.filter((run) => run.user === undefined && run.sudo !== true && run.args.some((arg) => arg.includes(SANDBOX_PATHS.seat)))).toEqual([]);
+        expect(fake.runs.some((run) => run.cmd === "chown")).toBe(false);
+    });
+
     it("처음 켠 자리에만 실행기와 SDK 를 깔고 작업 폴더를 펼친다", async () =>
     {
         const fake = fakeSandboxes();
@@ -73,9 +151,9 @@ describe("샌드박스 실행기 어댑터", () =>
         const disk = fake.disks.get(sandboxName("os-test", "d1/project:p1"));
 
         expect(fake.runs.filter((run) => run.cmd === "npm")).toHaveLength(1);
-        expect(fake.runs.filter((run) => run.cmd === "bash")).toHaveLength(1);
+        expect(fake.runs.filter((run) => run.cmd === "bash" && run.args.join(" ").includes("git init"))).toHaveLength(1);
         expect(disk?.get(`${SANDBOX_PATHS.runner}/version`)).toBe("묶음-1");
-        expect(disk?.get(`${SANDBOX_PATHS.work}/README.md`)).toBe("# 본보기");
+        expect(disk?.get(`${SANDBOX_PATHS.sample}/README.md`)).toBe("# 본보기");
         expect(JSON.parse(disk?.get(`${SANDBOX_PATHS.runner}/package.json`) ?? "{}")).toMatchObject({ dependencies: { "@anthropic-ai/claude-agent-sdk": "0.3.318" } });
     });
 
@@ -89,8 +167,11 @@ describe("샌드박스 실행기 어댑터", () =>
 
         const disk = fake.disks.get(sandboxName("os-test", "d1/project:p1"));
 
-        expect(fake.runs.find((run) => run.cmd === "mkdir")?.args).toEqual(["-p", SANDBOX_PATHS.work]);
-        expect(fake.runs.filter((run) => run.cmd === "bash")).toHaveLength(1);
+        const git = fake.runs.filter((run) => run.cmd === "bash" && run.args.join(" ").includes("git init"));
+
+        expect(git).toHaveLength(1);
+        expect(git[0]?.user).toBe(SANDBOX_AGENT.name);
+        expect(git[0]?.args.join(" ")).toContain(`mkdir -p ${SANDBOX_PATHS.work}`);
         expect([...(disk?.keys() ?? [])].filter((path) => path.startsWith(`${SANDBOX_PATHS.work}/`) && !path.startsWith(`${SANDBOX_PATHS.work}/.git/`))).toEqual([]);
     });
 
@@ -228,7 +309,7 @@ describe("샌드박스 실행기 어댑터", () =>
             CLAUDE_CONFIG_DIR: SANDBOX_PATHS.claude,
             NODE_ENV: "production",
             LANG: "C.UTF-8",
-            AGENT_BROWSER_PROFILE: `${SANDBOX_PATHS.browser}/profile`,
+            AGENT_BROWSER_PROFILE: SANDBOX_PATHS.browserProfile,
             AGENT_BROWSER_STREAM_PORT: String(STREAM_PORT),
         });
         expect(sandboxEnv({ VERCEL_OIDC_TOKEN: "비밀" })).not.toHaveProperty("VERCEL_OIDC_TOKEN");
