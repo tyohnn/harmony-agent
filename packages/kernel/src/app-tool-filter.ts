@@ -3,23 +3,22 @@ import type { AppManifest } from "@os-playground/apps";
 import type { KernelConfig } from "./config";
 
 /**
- * 스토어의 목록으로 설치한 앱의 보일 도구(7c-4). 하루 한 번의 다시 스캔에서 검사에 걸린 새 도구는 보류되어, 모델 길과 화면 길 모두에서 보이지 않는다
- * (`app-listings.ts` 의 `rescanListings`).
+ * 스토어의 목록으로 설치한 앱의 보일 도구(7c-4)와 조직이 막은 도구(2026-11-08). 하루 한 번의 다시 스캔에서 검사에 걸린 새 도구는 보류되어, 모델 길과
+ * 화면 길 모두에서 보이지 않는다(`app-listings.ts` 의 `rescanListings`). 조직의 소유자가 「막기」로 정한 도구(`tool-permissions.ts`)도 같은 길로 빠진다.
  *
  * ⚠ 이 파일은 장부만 읽는다. `apps.ts` · `widget-calls.ts` · `app-turn.ts` 가 함께 쓰므로 그 모듈들을 들이지 않는다(돌고 도는 들임을 막는다).
- * ⚠ 목록으로 설치하지 않았거나 목록에 보일 도구가 없으면 거르지 않는다(`undefined`).
+ * ⚠ 목록으로 설치하지 않았거나 목록에 보일 도구가 없고 막은 도구도 없으면 거르지 않는다(`undefined`).
  */
 export const toolFilterOf = async (app: Pick<AppManifest, "id">, config: KernelConfig): Promise<((name: string) => boolean) | undefined> =>
 {
     const installation = await config.store.getAppInstallation(config.tenantId, app.id);
+    const blocked = new Set((await config.store.listToolPermissions(config.tenantId, app.id)).filter((row) => row.policy === "block").map((row) => row.tool));
+    const approved = installation?.source?.kind !== "listing" ? undefined : (await config.store.getListing(installation.source.listingId))?.approvedTools;
 
-    if (installation?.source?.kind !== "listing")
+    if (approved === undefined && blocked.size === 0)
     {
         return undefined;
     }
 
-    const listing = await config.store.getListing(installation.source.listingId);
-    const approved = listing?.approvedTools;
-
-    return approved === undefined ? undefined : (name) => approved.includes(name);
+    return (name) => !blocked.has(name) && (approved === undefined || approved.includes(name));
 };
