@@ -19,22 +19,39 @@ import { decodeFromRunner, encodeLine, type FromRunner, type ToRunner } from "./
  * ⚠ **샌드박스의 환경에는 차례의 열쇠만 준다**(`sandboxEnv`). 서버가 넘긴 환경에서 `ANTHROPIC_*`(대리 창구의 주소와 대리 열쇠)와 `OS_PLAYGROUND_*` 만
  *    고르고, 서버의 PATH · HOME · 프록시 · 인증서는 넘기지 않는다. 샌드박스의 것을 쓴다.
  * ⚠ **명세의 경로를 샌드박스 디스크의 자리로 바꾼다**(`sandboxSpec`). 서버가 조합한 명세의 작업 폴더 · 드라이브 · 플러그인은 서버 디스크의 경로다.
- *    작업 폴더는 `/vercel/sandbox/work`, 드라이브는 `/vercel/sandbox/drive`, 플러그인은 서버가 올린 `/vercel/sandbox/.plugins/<해시>` 다.
+ *    작업 폴더는 `/vercel/sandbox/seat/work`, 드라이브는 `/vercel/sandbox/seat/drive`, 플러그인은 서버가 올린 `/vercel/sandbox/.plugins/<해시>` 다.
  * ⚠ **처음 켠 자리에는 실행기와 SDK 를 깔고 작업 폴더를 펼친다.** 지속 샌드박스라 멈췄다 켜도 디스크가 이어진다. 묶음의 해시가 바뀌면 다시 싣는다.
  *    SDK 를 깔 때만 npm 저장소를 잠시 더 연다.
+ * ⚠ **실행기 · SDK · 도구는 sudo 가 없는 에이전트 사용자(`SANDBOX_AGENT`)로 돈다**(Vercel 보안 리뷰 #32). 샌드박스의 기본 사용자(`vercel-sandbox`)는
+ *    암호 없이 sudo 를 쓰므로, 그 사용자로 셸을 돌리면 지난 차례가 SDK · node · 이 어댑터가 믿는 표시까지 무엇이든 고쳐 다음 사람의 차례를 가로챈다.
+ *    실행기 묶음 · SDK(`.runner`) · 플러그인(`.plugins`)은 기본 사용자가 깔아 에이전트 사용자가 고치지 못하고, 에이전트 사용자가 쓰는 자리는 `seat` 밑뿐이다.
+ *    그래서 `.runner/version` 표시를 믿어도 된다. ⚠ 이미지의 node 는 uid 1001 의 것이라 `createUser`(다음 uid 를 고른다)를 쓰지 않고 uid 를 정해 만든다.
  * ⚠ 네트워크는 배포가 가리키는 환경의 `networking` 을 따른다(`sandboxNetworkPolicy`). 대리 창구(서버)와 드라이브 바이트의 호스트는 늘 연다.
  */
 export const SANDBOX_ROOT = "/vercel/sandbox";
 
+/** 실행기 · SDK · 도구가 도는 OS 사용자. sudo 가 없고, 이미지의 어느 파일도 이 uid 의 것이 아니다 */
+export const SANDBOX_AGENT = { name: "os-agent", uid: 4242 } as const;
+
+/** 에이전트 사용자가 쓸 수 있는 자리는 `seat` 밑뿐이다. `runner` · `plugins` 는 기본 사용자의 것이라 에이전트가 고치지 못한다 */
 export const SANDBOX_PATHS = {
-    work: `${SANDBOX_ROOT}/work`,
-    drive: `${SANDBOX_ROOT}/drive`,
-    manifest: `${SANDBOX_ROOT}/drive-sync.json`,
+    seat: `${SANDBOX_ROOT}/seat`,
+    work: `${SANDBOX_ROOT}/seat/work`,
+    drive: `${SANDBOX_ROOT}/seat/drive`,
+    manifest: `${SANDBOX_ROOT}/seat/drive-sync.json`,
+    claude: `${SANDBOX_ROOT}/seat/.claude`,
     runner: `${SANDBOX_ROOT}/.runner`,
     plugins: `${SANDBOX_ROOT}/.plugins`,
-    claude: `${SANDBOX_ROOT}/.claude`,
-    home: "/home/vercel-sandbox",
+    /** 본보기 저장소를 잠시 펼쳐 두는 자리. 기본 사용자의 것이라 에이전트가 링크로 바꿔 놓을 수 없다 */
+    sample: `${SANDBOX_ROOT}/.sample`,
+    home: `/home/${SANDBOX_AGENT.name}`,
 } as const;
+
+/**
+ * 디스크 배치의 판. 샌드박스 이름에 섞는다. 판 1 의 자리는 에이전트가 sudo 로 root 를 쥐던 디스크라 무엇이 고쳐져 있을지 몰라 다시 쓰지 않는다.
+ * 배치를 바꾸면 올린다.
+ */
+const SANDBOX_LAYOUT = "2";
 
 /** 연결을 닫은 뒤 실행기가 스스로 나가기를 기다리는 시간 */
 const CLOSE_GRACE_MS = 5000;
@@ -57,6 +74,12 @@ export interface SandboxFile
     readonly content: Uint8Array;
 }
 
+/** 샌드박스의 명령을 누구로 돌리는지. root(`sudo`)와 다른 사용자(`user`)는 함께 줄 수 없고, 둘 다 없으면 기본 사용자(`vercel-sandbox`)다 */
+export type SandboxRunOptions = {
+    readonly cwd?: string;
+    readonly env?: Readonly<Record<string, string>>;
+} & ({ readonly sudo?: true; readonly user?: undefined } | { readonly sudo?: undefined; readonly user: string });
+
 export interface SandboxRunResult
 {
     readonly exitCode: number;
@@ -78,8 +101,8 @@ export interface SandboxMachine
     readonly name: string;
     readonly readFile: (path: string) => Promise<string | undefined>;
     readonly writeFiles: (files: ReadonlyArray<SandboxFile>) => Promise<void>;
-    readonly run: (cmd: string, args: ReadonlyArray<string>, options: { readonly cwd?: string; readonly env?: Readonly<Record<string, string>> }) => Promise<SandboxRunResult>;
-    readonly spawn: (cmd: string, args: ReadonlyArray<string>, options: { readonly cwd: string; readonly env: Readonly<Record<string, string>> }) => Promise<SandboxProcess>;
+    readonly run: (cmd: string, args: ReadonlyArray<string>, options: SandboxRunOptions) => Promise<SandboxRunResult>;
+    readonly spawn: (cmd: string, args: ReadonlyArray<string>, options: { readonly cwd: string; readonly env: Readonly<Record<string, string>>; readonly user?: string }) => Promise<SandboxProcess>;
     readonly setNetwork: (policy: SandboxNetworkPolicy) => Promise<void>;
 }
 
@@ -110,9 +133,9 @@ export interface SandboxHostOptions
     readonly required: ReadonlyArray<string>;
 }
 
-/** 자리의 샌드박스 이름. 자리의 이름(`<배포>/<자리>`)을 해시해 Vercel 의 이름 규칙에 맞춘다 */
+/** 자리의 샌드박스 이름. 디스크 배치의 판과 자리의 이름(`<배포>/<자리>`)을 해시해 Vercel 의 이름 규칙에 맞춘다 */
 export const sandboxName = (prefix: string, seat: string): string =>
-    `${prefix}-${createHash("sha256").update(seat).digest("hex").slice(0, 32)}`;
+    `${prefix}-${createHash("sha256").update(`layout-${SANDBOX_LAYOUT}\0${seat}`).digest("hex").slice(0, 32)}`;
 
 /** 샌드박스의 환경. 차례의 열쇠(`ANTHROPIC_*` · `OS_PLAYGROUND_*`)만 고르고 샌드박스의 자리를 더한다 */
 export const sandboxEnv = (env: Readonly<Record<string, string | undefined>>): Record<string, string> =>
@@ -189,7 +212,7 @@ const NPM_REGISTRY = "registry.npmjs.org";
 const withRegistry = (policy: SandboxNetworkPolicy): SandboxNetworkPolicy =>
     policy === "allow-all" ? policy : { allow: [...new Set([...policy.allow, NPM_REGISTRY])] };
 
-const ensured = async (machine: SandboxMachine, cmd: string, args: ReadonlyArray<string>, options: { readonly cwd?: string; readonly env?: Readonly<Record<string, string>> }): Promise<void> =>
+const ensured = async (machine: SandboxMachine, cmd: string, args: ReadonlyArray<string>, options: SandboxRunOptions): Promise<void> =>
 {
     const result = await machine.run(cmd, args, options);
 
@@ -200,8 +223,28 @@ const ensured = async (machine: SandboxMachine, cmd: string, args: ReadonlyArray
 };
 
 /**
- * 실행기 묶음과 SDK 를 깐다. 묶음은 차례마다 다시 쓰고(샌드박스의 셸이 지난 차례에 고쳐 두었어도 이 차례는 서버의 묶음으로 돈다), SDK 는 묶음의 해시가
- * 바뀌었을 때만 다시 깐다.
+ * 에이전트 사용자와 그 사용자가 쓰는 자리(`seat`)를 root 로 맞춘다. 차례마다 부르고 이미 있으면 그대로 둔다.
+ *
+ * ⚠ `seat` 는 에이전트 사용자의 것이고 무리는 기본 사용자다(setgid). 서버(기본 사용자)가 파일 API 로 작업 폴더를 펼치고 `.git/HEAD` 를 읽을 수 있게 한다.
+ * ⚠ 실행기 · SDK · 플러그인 · node 가운데 하나라도 에이전트 사용자의 것이면 켜지 않는다. 이미지가 바뀌어 uid 가 겹치면 에이전트가 그것을 고칠 수 있다.
+ */
+const ensureAgent = async (machine: SandboxMachine): Promise<void> =>
+{
+    const { name, uid } = SANDBOX_AGENT;
+
+    await ensured(machine, "bash", ["-c", [
+        "set -e",
+        `id -u ${name} >/dev/null 2>&1 || useradd --uid ${uid} --user-group --create-home --shell /bin/bash ${name}`,
+        `chmod 700 ${SANDBOX_PATHS.home}`,
+        `install -d -o ${name} -g "$(id -gn vercel-sandbox)" -m 2770 ${SANDBOX_PATHS.seat}`,
+        `owned="$(find ${SANDBOX_PATHS.runner} ${SANDBOX_PATHS.plugins} "$(dirname "$(dirname "$(readlink -f "$(command -v node)")")")" -uid ${uid} -print -quit 2>/dev/null || true)"`,
+        `if [ -n "$owned" ]; then echo "에이전트 사용자의 것이라 믿을 수 없어요: $owned" >&2; exit 1; fi`,
+    ].join("\n")], { sudo: true });
+};
+
+/**
+ * 실행기 묶음과 SDK 를 기본 사용자로 깐다. 에이전트 사용자는 이 자리를 고치지 못하므로 표시(`version`)가 맞으면 SDK 를 다시 깔지 않는다.
+ * 묶음은 차례마다 다시 쓴다.
  */
 const ensureRunner = async (machine: SandboxMachine, bundle: RunnerBundle, policy: SandboxNetworkPolicy): Promise<void> =>
 {
@@ -223,7 +266,12 @@ const ensureRunner = async (machine: SandboxMachine, bundle: RunnerBundle, polic
     await machine.writeFiles([{ path: marker, content: encode(bundle.hash) }]);
 };
 
-/** 작업 폴더를 펼친다. 이미 git 저장소면 그대로 둔다 */
+/**
+ * 작업 폴더를 펼친다. 이미 git 저장소면 그대로 둔다.
+ *
+ * ⚠ 본보기는 기본 사용자가 에이전트의 자리 밖(`sample`)에 쓰고, 에이전트 사용자가 그것을 작업 폴더로 옮겨 git 을 연다. 기본 사용자나 root 는 `seat` 밑에
+ *    쓰지 않는다. 에이전트가 `.git` 을 지우고 작업 폴더에 남의 파일을 가리키는 링크 · 하드 링크를 심어 두면, 그 사용자의 쓰기나 `chown -R` 이 링크 너머를 고친다.
+ */
 const ensureWork = async (machine: SandboxMachine, sample: () => ReadonlyArray<SandboxFile>): Promise<void> =>
 {
     if (await machine.readFile(`${SANDBOX_PATHS.work}/.git/HEAD`) !== undefined)
@@ -231,14 +279,19 @@ const ensureWork = async (machine: SandboxMachine, sample: () => ReadonlyArray<S
         return;
     }
 
-    await machine.writeFiles(sample().map((file) => ({ path: `${SANDBOX_PATHS.work}/${file.path}`, content: file.content })));
+    await ensured(machine, "rm", ["-rf", SANDBOX_PATHS.sample], {});
+    await machine.writeFiles(sample().map((file) => ({ path: `${SANDBOX_PATHS.sample}/${file.path}`, content: file.content })));
     await ensured(machine, "bash", ["-c", [
         "set -e",
+        `mkdir -p ${SANDBOX_PATHS.work}`,
+        `cp -R ${SANDBOX_PATHS.sample}/. ${SANDBOX_PATHS.work}/`,
+        `cd ${SANDBOX_PATHS.work}`,
         "git init -q -b main",
         "printf '\\n.attachments/\\n' >> .git/info/exclude",
         "git add -A",
         "git -c user.name=os-playground -c user.email=os-playground@localhost commit -q -m '본보기 저장소' --allow-empty",
-    ].join(" && ")], { cwd: SANDBOX_PATHS.work });
+    ].join(" && ")], { cwd: SANDBOX_PATHS.seat, user: SANDBOX_AGENT.name });
+    await ensured(machine, "rm", ["-rf", SANDBOX_PATHS.sample], {});
 };
 
 /** 플러그인 폴더를 읽어 올릴 것으로. 읽지 못했거나 너무 크면 까닭을 돌려준다 */
@@ -348,12 +401,13 @@ export const sandboxHost = (options: SandboxHostOptions): RunnerHost => ({
             const machine = await options.api.open({ name, vcpus: seat.computer?.vcpus ?? 2, tags: { app: "os-playground", seat: seat.key.slice(0, 200) } });
             const policy = sandboxNetworkPolicy({ networking, required: options.required, mcpHosts: mcpHostsOf(spec) });
 
+            await ensureAgent(machine);
             await ensureRunner(machine, options.bundle(), policy);
             await ensureWork(machine, options.sample);
             await machine.setNetwork(policy);
 
             const plugins = await ensurePlugins(machine, spec);
-            const started = await machine.spawn("node", [`${SANDBOX_PATHS.runner}/runner.mjs`], { cwd: SANDBOX_PATHS.work, env: sandboxEnv(env) });
+            const started = await machine.spawn("node", [`${SANDBOX_PATHS.runner}/runner.mjs`], { cwd: SANDBOX_PATHS.work, env: sandboxEnv(env), user: SANDBOX_AGENT.name });
 
             void (async () =>
             {
