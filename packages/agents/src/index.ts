@@ -62,6 +62,8 @@ export type { GeneralField, KeyedChanges, MemberField, TemplateDiff } from "./te
 export { ENVIRONMENT_PRESETS, presetById, presetDraft, type EnvironmentPreset, type PresetId } from "./environment-presets";
 export { AppCredentialAccess, blankEnvironmentDraft, CloudConfig, ComputerSpec, credentialAllowed, decodeEnvironmentDraft, DEFAULT_ENVIRONMENT_NAME, defaultEnvironmentDraft, DESCRIPTION_LIMIT, EnvironmentDraft, environmentIssues, hasPackages, hostAllowed, LimitedNetworking, managedAgentsBody, MEMORY_PER_VCPU_MB, memoryOf, NAME_LIMIT, Networking, PACKAGE_MANAGERS, Packages, UnrestrictedNetworking, VCPU_LIMIT, validHost } from "./environment";
 export type { Environment, EnvironmentIssue, EnvironmentIssueKind, PackageManager } from "./environment";
+export { hostOfUrl, PACKAGE_MANAGER_HOSTS, sandboxNetworkPolicy } from "./sandbox-network";
+export type { SandboxNetworkInput, SandboxNetworkPolicy } from "./sandbox-network";
 export { computerDrift, driftedParts, specOf, specText } from "./computer";
 export type { Computer, ComputerDrift, ComputerHostKind, ComputerStatus, EnvironmentSpec, NewComputer, SpecPart } from "./computer";
 export { admit, normalizeEmail, switchTenant, systemPrincipal } from "./identity";
