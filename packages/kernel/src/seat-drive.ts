@@ -203,8 +203,8 @@ export const seatDrive = async (sessionId: string, agent: { readonly id: string;
             }
 
             const bytes = new Uint8Array(Buffer.from(change.data, "base64"));
-            // ⚠ 견줄 기준 판은 쓰기 전에 읽는다. 읽지 못하면 새 파일처럼 견준다
-            const before = change.baseVersion === 0 ? null : (await readDriveBytes(target.scope, target.path, by, config, change.baseVersion))?.bytes ?? null;
+            // ⚠ 견줄 기준 판은 쓰기 전에 읽는다. 읽지 못하면 견주지 않고 이름만 싣는다
+            const before = change.baseVersion === 0 ? null : (await readDriveBytes(target.scope, target.path, by, config, change.baseVersion))?.bytes ?? "unread";
             const write = await writeDriveFile(target.scope, { path: target.path, content: bytes, baseVersion: change.baseVersion }, by, config);
 
             // ⚠ 같은 바이트면 판을 맞춘 목록에만 적고 알리지 않는다. 올린 것이 없다

@@ -27,7 +27,7 @@ export function ChangesPanel({ files, patch, focus }: { readonly files: Readonly
 
     if (files.length === 0)
     {
-        return <p className="p-4 text-[length:var(--ui-text-sm)] text-muted-foreground">에이전트가 드라이브에서 고친 파일이 아직 없어요.</p>;
+        return <p className="p-4 text-[length:var(--ui-text-sm)] text-muted-foreground">고친 파일이 아직 없어요.</p>;
     }
 
     return (

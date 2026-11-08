@@ -9,17 +9,23 @@ import type { ChangedFile, SessionEvent } from "@os-playground/session";
  * ⚠ **견주는 것은 실행기가 받아 간 기준 판과 이번에 쓴 판이다.** 새 파일과 사본은 빈 파일과 견준다. 작업 폴더의 git 은 보지 않는다. 샌드박스 안에서
  *    개발까지 하게 되면 그때 git 의 변경도 함께 싣는다.
  * ⚠ 경로는 사람이 보는 공간 이름으로 시작한다(`캠페인 공간/메모.md`). 패치는 `git diff` 와 같은 꼴이라 창의 `parsePatch` 가 그대로 읽는다.
- * ⚠ 글이 아니거나(UTF-8 이 아니거나 NUL 이 든 바이트) 1MB 를 넘는 파일은 줄 없이 이름만 싣는다. 패치는 200,000자에서 자른다.
+ * ⚠ **줄을 견주지 못하면 이름만 싣는다.** 글이 아니거나(UTF-8 이 아니거나 NUL 이 든 바이트) 1MB 를 넘는 파일, 기준 판을 읽지 못한 파일, 바뀐 줄이
+ *    너무 많거나 견주기가 오래 걸리는 파일(`MAX_EDITS` · `DIFF_TIMEOUT`), 차례 하나에서 견준 글이 `DIFF_BUDGET` 을 넘은 뒤의 파일이 그렇다.
+ *    견주기는 서버에서 동기로 돌므로 상한이 없으면 에이전트가 쓴 큰 파일 하나가 다른 조직의 요청까지 멈춘다. 사실과 다른 diff 는 보이지 않는다.
+ * ⚠ 패치는 200,000자에서 자른다.
  */
 const MAX_PATCH = 200_000;
 const CONTEXT = 3;
+const MAX_EDITS = 5_000;
+const DIFF_TIMEOUT = 100;
+const DIFF_BUDGET = 2 * 1024 * 1024;
 
 export interface SavedFile
 {
     /** 공간 이름으로 시작하는 경로 */
     readonly path: string;
-    /** 기준 판의 바이트. 새 파일 · 사본이면 `null` 이다 */
-    readonly before: Uint8Array | null;
+    /** 기준 판의 바이트. 새 파일 · 사본이면 `null`, 기준 판을 읽지 못했으면 `"unread"` 다 */
+    readonly before: Uint8Array | null | "unread";
     readonly after: Uint8Array;
 }
 
@@ -45,18 +51,29 @@ const textOf = (bytes: Uint8Array | null): string | null | undefined =>
     }
 };
 
-const fileChange = (saved: SavedFile): { readonly file: ChangedFile; readonly patch: string } =>
+const nameOnly = (path: string, head: string): { readonly file: ChangedFile; readonly patch: string } =>
+    ({ file: { path, added: 0, removed: 0 }, patch: `${head}\nBinary files differ` });
+
+const fileChange = (saved: SavedFile, budget: { left: number }): { readonly file: ChangedFile; readonly patch: string } =>
 {
     const head = `diff --git a/${saved.path} b/${saved.path}`;
-    const before = textOf(saved.before);
+    const before = saved.before === "unread" ? undefined : textOf(saved.before);
     const after = textOf(saved.after);
+    const size = (saved.before instanceof Uint8Array ? saved.before.length : 0) + saved.after.length;
 
-    if (typeof before !== "string" || typeof after !== "string")
+    if (typeof before !== "string" || typeof after !== "string" || size > budget.left)
     {
-        return { file: { path: saved.path, added: 0, removed: 0 }, patch: `${head}\nBinary files differ` };
+        return nameOnly(saved.path, head);
     }
 
-    const hunks = structuredPatch(saved.path, saved.path, before, after, "", "", { context: CONTEXT }).hunks;
+    budget.left -= size;
+
+    const hunks = structuredPatch(saved.path, saved.path, before, after, "", "", { context: CONTEXT, maxEditLength: MAX_EDITS, timeout: DIFF_TIMEOUT })?.hunks;
+
+    if (hunks === undefined)
+    {
+        return nameOnly(saved.path, head);
+    }
     const lines = hunks.flatMap((hunk) => [`@@ -${hunk.oldStart},${hunk.oldLines} +${hunk.newStart},${hunk.newLines} @@`, ...hunk.lines]);
     const count = (mark: string): number => hunks.reduce((sum, hunk) => sum + hunk.lines.filter((line) => line.startsWith(mark)).length, 0);
 
@@ -74,13 +91,14 @@ export const driveChanges = (saved: ReadonlyArray<SavedFile>): Extract<SessionEv
         return undefined;
     }
 
-    const changes = saved.map(fileChange);
+    const budget = { left: DIFF_BUDGET };
+    const changes = saved.map((each) => fileChange(each, budget));
     const patch = changes.map((change) => change.patch).join("\n");
 
     return {
         kind: "files.changed",
         files: changes.map((change) => change.file),
-        patch: patch.length > MAX_PATCH ? `${patch.slice(0, MAX_PATCH)}\n… 패치가 길어 잘랐어요` : patch,
+        patch: patch.length > MAX_PATCH ? `${patch.slice(0, MAX_PATCH)}\n… 변경이 길어 일부만 보여요` : patch,
     };
 };
 
