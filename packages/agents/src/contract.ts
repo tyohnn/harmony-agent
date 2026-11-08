@@ -22,6 +22,7 @@ import { driveContract } from "./contract-drive";
 import { memorySpaceContract } from "./contract-memory-spaces";
 import { driveShareContract } from "./contract-drive-shares";
 import { environmentContract } from "./contract-environments";
+import { vaultContract } from "./contract-vaults";
 import { coordinatorIn } from "./contract-fixtures";
 import { identityContract } from "./contract-identity";
 import { membershipContract } from "./contract-membership";
@@ -188,7 +189,7 @@ export const storeContract = (name: string, make: () => Promise<Store>): void =>
             expect(await store.updateAgent(B, created.id, blankConfig("남의 것"), "2026-11-04T02:00:00.000Z")).toBeUndefined();
         });
 
-        it("정의를 보관하면 목록에는 보관됨으로 남고, 버전의 내력은 그대로이며, 다시 보관해도 시각이 그대로이고, 남의 테넌트는 보관하지 못한다", async () =>
+        it("두 조직: DefinitionStore.archiveAgent 는 남의 조직 정의를 보관하지 못하고, 보관한 정의는 목록에 보관됨으로 남으며 버전의 내력과 처음 보관한 시각이 그대로다", async () =>
         {
             const store = await ready();
             const created = await store.createAgent(A, { id: id(), config: blankConfig("옛 비서"), now: "2026-11-04T01:00:00.000Z" });
@@ -306,6 +307,7 @@ export const storeContract = (name: string, make: () => Promise<Store>): void =>
         appStoreContract(make);
         appEvalContract(make);
         environmentContract(ready, A, B);
+        vaultContract(ready, A, B);
         identityContract(ready, A, B);
         membershipContract(ready, A, B);
         agendaContract(ready, A, B);
