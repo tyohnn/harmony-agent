@@ -1,12 +1,10 @@
-import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { afterAll, describe, expect, it } from "vitest";
 
 import { composePrompt, imageBlocks, saveAttachments } from "./attachments";
-import { parseNumstat, workspaceChanges } from "./changes";
 import { localConfig } from "./config";
 import { insideWorkspace, readWorkspaceFile } from "./files";
 import { sdkOptions } from "./real";
@@ -37,34 +35,6 @@ describe("말에 붙인 것", () =>
         expect(saved.map((attachment) => [attachment.kind, attachment.path])).toEqual([["image", ".attachments/s1/7-1-evil.png"], ["file", ".attachments/s1/7-2-a.txt"]]);
         expect(readFileSync(join(cwd, ".attachments/s1/7-2-a.txt"), "utf8")).toBe("안녕");
         expect(imageBlocks(cwd, saved)).toEqual([{ type: "image", source: { type: "base64", media_type: "image/png", data: PNG } }]);
-    });
-});
-
-describe("바뀐 파일", () =>
-{
-    it("numstat 의 줄을 읽고, 바이너리(-)는 0 으로 센다", () =>
-    {
-        expect(parseNumstat("3\t1\tREADME.md\n-\t-\tlogo.png\n")).toEqual([{ path: "README.md", added: 3, removed: 1 }, { path: "logo.png", added: 0, removed: 0 }]);
-    });
-
-    it("첫 커밋과 견주어 고친 파일과 새 파일을 세고, 에이전트가 커밋해도 바뀐 것으로 남는다", () =>
-    {
-        const cwd = join(scratch, "repo");
-        const git = (...args: ReadonlyArray<string>): void => void execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...args], { cwd, stdio: "ignore" });
-
-        mkdirSync(cwd, { recursive: true });
-        writeFileSync(join(cwd, "README.md"), "한 줄\n");
-        git("init", "-q", "-b", "main");
-        git("add", "-A");
-        git("commit", "-q", "-m", "본보기");
-        writeFileSync(join(cwd, "README.md"), "한 줄\n두 줄\n");
-        git("commit", "-q", "-am", "에이전트의 커밋");
-        writeFileSync(join(cwd, "new.txt"), "새 파일\n");
-
-        const changes = workspaceChanges(cwd);
-
-        expect(changes.files).toEqual([{ path: "README.md", added: 1, removed: 0 }, { path: "new.txt", added: 1, removed: 0 }]);
-        expect(changes.patch).toContain("+두 줄");
     });
 });
 

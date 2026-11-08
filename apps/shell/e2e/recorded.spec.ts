@@ -90,7 +90,7 @@ test.describe("실물 녹취", () =>
         await expect(transcript(page).getByText("파란색 원 옆에 숫자 37이 적혀 있습니다.")).toBeVisible();
     });
 
-    test("「자동」이면 묻지 않고 고치고 바뀐 파일이 서며, 세션 정보에 돈 모델과 비용과 문맥이 서고 결과물을 누르면 파일 곁칸에 열린다(Haiku · 낮음과 Opus · 중간)", async ({ page }) =>
+    test("「자동」이면 묻지 않고 고치고 바뀐 파일이 서며, 세션 정보에 돈 모델과 비용과 문맥이 서고 결과물을 누르면 파일 곁칸에, 지난 차례의 바뀐 파일을 누르면 그 차례의 변경 사항이 열린다(Haiku · 낮음과 Opus · 중간)", async ({ page }) =>
     {
         await send(page, LINK_HAIKU);
         await idle(page);
@@ -118,6 +118,10 @@ test.describe("실물 녹취", () =>
 
         await expect(opus.getByText(/^Opus 5\.5 · 창/)).toBeVisible();
         await expect(opus.getByText("마지막 차례 · 3턴 · 7.0초 · $0.050")).toBeVisible();
+
+        // 첫 차례의 「바뀐 파일」 카드를 누르면 그 차례의 변경 사항이 그 파일로 열린다
+        await page.locator('[data-slot="changes"]').first().getByRole("button", { name: /README\.md/ }).click();
+        await expect(page.getByRole("region", { name: "변경 사항" }).locator('[data-path="README.md"]')).toBeVisible();
     });
 
     test("백그라운드 작업이 남으면 답을 마친 뒤에도 SDK 가 기다렸다가, 작업이 끝나면 다시 깨어 결과를 더하고, 차례의 끝에 칩이 서며 칩을 누르면 곁칸에 끝난 명령 둘이 선다", async ({ page }) =>
