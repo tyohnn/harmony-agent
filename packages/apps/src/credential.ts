@@ -246,3 +246,19 @@ export const sealContext = (tenantId: string, appId: string, purpose: "tokens" |
 /** 금고의 자원이 지금 서버 주소에 쓸 수 있는가. 주소를 읽지 못하면 쓰지 않는다 */
 export const credentialFits = (credential: Pick<AppCredential, "resource">, serverUrl: string): boolean =>
     credential.resource !== undefined && canonicalResource(serverUrl) !== undefined && resourceCovers(credential.resource, serverUrl);
+
+/**
+ * 부르는 사람이 이 연결을 다루는가. 에이전트 계정의 연결은 에이전트를 등록할 수 있는 사람(`canRegister`)이, 사람의 연결은 그 사람이,
+ * 조직 · 배포의 연결은 누구나 다룬다.
+ *
+ * `holderPerson` 은 연결을 가진 사람(사람의 연결이 아니면 `undefined`), `caller` 는 부르는 사람의 번호(사람이 아니면 `undefined`)다.
+ */
+export const ownsConnection = (connection: { readonly agent: boolean; readonly holderPerson: string | undefined }, caller: string | undefined, canRegister: boolean): boolean =>
+{
+    if (connection.agent)
+    {
+        return caller !== undefined && canRegister;
+    }
+
+    return connection.holderPerson === undefined || (caller !== undefined && caller === connection.holderPerson);
+};

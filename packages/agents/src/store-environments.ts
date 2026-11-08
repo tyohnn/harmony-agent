@@ -1,0 +1,41 @@
+import type { Computer, NewComputer } from "./computer";
+import type { CloudConfig, ComputerSpec, Environment, EnvironmentDraft } from "./environment";
+
+/** 환경을 만들 때 받는 칸 */
+export type NewEnvironment = EnvironmentDraft & { readonly id: string; readonly now: string };
+
+/** 환경의 고칠 칸. 받은 칸만 바꾼다. 설명을 `null` 로 주면 지운다 */
+export interface EnvironmentPatch
+{
+    readonly name?: string;
+    readonly description?: string | null;
+    readonly config?: CloudConfig;
+    readonly computer?: ComputerSpec;
+}
+
+/**
+ * 장부의 포트 가운데 환경과 배포의 컴퓨터(13단계). `Store` 가 이 포트를 함께 든다.
+ */
+export interface EnvironmentStore
+{
+    /**
+     * 환경(13단계). Managed Agents 의 Environment 처럼 따로 있는 객체이고 배포 · 세션이 가리킨다. 버전이 없어서 고치면 그 자리에서 바뀐다.
+     * 목록은 만든 차례다
+     */
+    createEnvironment(tenantId: string, environment: NewEnvironment): Promise<Environment>;
+    /** 조직의 기본 환경을 세운다. 이미 있으면 받은 칸은 버리고 있던 것을 돌려준다. 조직마다 하나다 */
+    ensureDefaultEnvironment(tenantId: string, environment: NewEnvironment): Promise<Environment>;
+    defaultEnvironment(tenantId: string): Promise<Environment | undefined>;
+    getEnvironment(tenantId: string, id: string): Promise<Environment | undefined>;
+    listEnvironments(tenantId: string): Promise<ReadonlyArray<Environment>>;
+    /** 받은 칸만 바꾸고 고친 때를 적는다. 보관한 환경은 읽기만 해서 `archived` 다 */
+    updateEnvironment(tenantId: string, id: string, patch: EnvironmentPatch, now: string): Promise<Environment | "archived" | undefined>;
+    /** 보관한다. 이미 보관했으면 처음 보관한 때를 둔다. 기본 환경은 보관하지 못해 `default` 다 */
+    archiveEnvironment(tenantId: string, id: string, now: string): Promise<Environment | "default" | undefined>;
+    /** 지운다. 가리키는 배포나 세션이 있으면 `in_use`, 기본 환경이면 `default` 다(Managed Agents 는 가리키는 세션이 없을 때만 지운다) */
+    deleteEnvironment(tenantId: string, id: string): Promise<"deleted" | "in_use" | "default" | undefined>;
+
+    /** 배포의 컴퓨터를 적는다. 배포마다 한 줄이라 다시 적으면 바꾼다. 그 테넌트에 없는 배포면 `undefined` 다 */
+    saveComputer(tenantId: string, computer: NewComputer): Promise<Computer | undefined>;
+    getComputer(tenantId: string, deploymentId: string): Promise<Computer | undefined>;
+}

@@ -7,9 +7,9 @@ import { cn } from "@os-playground/ui/lib/utils";
 
 import { contextBreakdown, updatedAgo, type ContextLegendRow, type ContextSegment, type ContextTone } from "@/lib/context";
 import { tokens, usageLine } from "@/lib/format";
+import { useNow } from "@/lib/useNow";
 
 import { Fold } from "./Fold";
-import { useNow } from "./useNow";
 
 /**
  * 세션 레일의 컨텍스트. 실물 앱의 레일을 따른다(화면 사진, 2026-11-05): 「26% 사용됨 · 261.9k / 1M」, 항목별 막대, 범례,

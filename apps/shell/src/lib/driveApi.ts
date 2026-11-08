@@ -19,9 +19,6 @@ export type SharedMark = typeof SharedMark.Type;
 /** 메모리 파일의 충돌 하나. 새 주장 · 적힌 주장 · 새 주장을 받아들인 판의 자리다 */
 export const ContestedClaim = Schema.Struct({ id: Schema.String, claim: Schema.String, existing: Schema.String, captureId: Schema.String, proposal: Schema.String, at: Schema.String });
 
-/** 에이전트 공간에 쓰려는 정리의 제안. 받아들이면 `target` 에 쓴다 */
-export const ProposedWrite = Schema.Struct({ id: Schema.String, target: Schema.String, baseVersion: Schema.Number, captureId: Schema.String, at: Schema.String });
-
 /** 메모리 파일의 meta(frontmatter 와 장부가 더한 것). ⚠ 칸은 `@os-playground/agents` 의 `MemoryMeta`(`memory-meta.ts`)를 따른다 */
 export const MemoryMeta = Schema.Struct({
     name: Schema.optionalKey(Schema.String),
@@ -31,7 +28,6 @@ export const MemoryMeta = Schema.Struct({
     pinned: Schema.optionalKey(Schema.Boolean),
     lastReferencedAt: Schema.optionalKey(Schema.String),
     contested: Schema.optionalKey(Schema.Array(ContestedClaim)),
-    proposal: Schema.optionalKey(ProposedWrite),
 });
 
 /** 공간의 목록 한 줄. 공유받은 파일이면 `shared` 가 붙고, 그 파일은 주인 공간의 주소로 읽는다 */
@@ -164,7 +160,3 @@ export const unshareFile = async (space: SpaceScope, path: string, share: string
 /** 메모리 파일의 충돌 하나를 고른다. `manual` 이면 `text` 가 새 판의 글이다 */
 export const resolveContest = async (space: SpaceScope, change: { readonly path: string; readonly contest: string; readonly choice: ContestChoice; readonly text?: string }): Promise<Sent<unknown>> =>
     send(Schema.Unknown, paths.driveContestApi(space), json("POST", change));
-
-/** 에이전트 공간의 정리 제안 하나를 받아들이거나 거절한다 */
-export const resolveApproval = async (space: SpaceScope, change: { readonly path: string; readonly choice: "approve" | "reject" }): Promise<Sent<unknown>> =>
-    send(Schema.Unknown, paths.driveApprovalApi(space), json("POST", change));

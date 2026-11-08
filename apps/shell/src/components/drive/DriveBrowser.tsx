@@ -11,12 +11,12 @@ import { cn } from "@os-playground/ui/lib/utils";
 import { listSpace, uploadFile, writeFile, type DriveEntry, type SharedMark } from "@/lib/driveApi";
 import { parseSpace, spaceParam } from "@/lib/drive";
 import { saveLink } from "@/lib/linkApi";
+import { ErrorText } from "@/components/screen/ErrorText";
 
 import { FileEditor } from "./FileEditor";
 import { FileTree } from "./FileTree";
 import { FileView } from "./FileView";
 import { LinkPaste } from "./LinkPaste";
-import { MemoryApproval } from "./MemoryApproval";
 import { buildTree } from "./tree";
 
 /**
@@ -30,7 +30,6 @@ import { buildTree } from "./tree";
  * ⚠ 이 공간이 공유받은 파일은 파일 나무 밑의 「공유받은 파일」에 어느 공간에서 왔는지와 함께 따로 선다. 경로가 이 공간의 파일과 겹쳐도 두 줄이 따로 서고,
  *    공유받은 파일은 주인 공간의 주소로 연다. 그래서 연 파일은 경로만이 아니라 공간과 경로로 기억한다.
  * ⚠ 쓰지 못하는 공간(`readOnly`, 소유자가 아닌 사람의 에이전트 공간)은 만들기 단추 없이 읽기만 한다. 창구도 같은 판정으로 거절한다.
- * ⚠ 에이전트 공간의 정리 제안(`memory/.proposed/…`)을 열면 파일 위에 「받아들이기」 · 「거절하기」가 선다(`MemoryApproval`). 소유자가 아니면 글만 선다.
  * ⚠ 「링크 붙여 넣기」는 주소를 링크 파일(`.link`)로 공간의 맨 위에 둔다(2026-11-06). 같은 이름의 링크가 있으면 그 파일을 연다.
  */
 type Listing = { readonly kind: "loading" } | { readonly kind: "unreadable" } | { readonly kind: "failed"; readonly error: string } | { readonly kind: "ready"; readonly entries: ReadonlyArray<DriveEntry> };
@@ -146,8 +145,6 @@ export function DriveBrowser({ space: given, openPath, readOnly, className }: {
     const entries = listing.kind === "ready" ? listing.entries : [];
     const own = entries.filter((entry) => entry.shared === undefined);
     const shared = entries.flatMap((entry) => (entry.shared === undefined ? [] : [{ path: entry.path, shared: entry.shared }]));
-    // ⚠ 정리기가 에이전트 공간에 쓰려던 글(`memory/.proposed/…`)을 열었으면 받아들이기 · 거절하기를 파일 위에 세운다
-    const proposal = open?.shared === undefined ? own.find((entry) => entry.path === open?.path)?.meta?.proposal : undefined;
     const newFile = (
         <Button
             variant="ghost"
@@ -236,22 +233,17 @@ export function DriveBrowser({ space: given, openPath, readOnly, className }: {
                     )}
             </nav>
             <div className="flex min-h-0 min-w-0 flex-col gap-3 overflow-y-auto p-4">
-                {listing.kind === "failed" ? <p role="alert" className="text-destructive">{listing.error}</p> : null}
-                {error === null ? null : <p role="alert" className="text-[length:var(--ui-text-sm)] text-destructive">{error}</p>}
+                {listing.kind === "failed" ? <ErrorText>{listing.error}</ErrorText> : null}
+                {error === null ? null : <ErrorText size="sm">{error}</ErrorText>}
                 {creating === "link"
                     ? <LinkPaste onSave={paste} onClose={() => setCreating(false)} />
                     : creating === "file"
                     ? <FileEditor content="" submit="파일 만들기" onSave={create} onClose={() => setCreating(false)} />
                     : open !== null
-                        ? (
-                            <>
-                                {proposal === undefined ? null : <MemoryApproval space={space} path={open.path} target={proposal.target} readOnly={readOnly !== undefined} onResolved={() => { setOpen(null); void reload(); }} />}
-                                <FileView key={`${spaceParam(openSpace)}:${open.path}`} space={openSpace} path={open.path} {...(open.shared === undefined ? {} : { shared: open.shared })} onSaved={() => void reload()} />
-                            </>
-                        )
+                        ? <FileView key={`${spaceParam(openSpace)}:${open.path}`} space={openSpace} path={open.path} {...(open.shared === undefined ? {} : { shared: open.shared })} onSaved={() => void reload()} />
                         : listing.kind === "ready" && entries.length === 0
                             ? readOnly === undefined
-                                ? <EmptyState className="m-auto" title="아직 파일이 없어요" description="새 파일을 만들어 첫 판을 저장해 보세요." action={newFile} />
+                                ? <EmptyState className="m-auto" title="아직 파일이 없어요" action={newFile} />
                                 : <EmptyState className="m-auto" title="아직 파일이 없어요" />
                             : listing.kind === "ready"
                                 ? <p className="m-auto text-muted-foreground">왼쪽에서 파일을 골라 주세요.</p>

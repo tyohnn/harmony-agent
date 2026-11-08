@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { approvalPath, closeness, dropDuplicateFacts, finishedContent, isApprovalPath, needsApproval, planFacts, proposalPath, slugOf, typeOf, withFrontmatter, type CompileFile, type FilePlan } from "./memory-compile";
+import { closeness, dropDuplicateFacts, finishedContent, planFacts, proposalPath, slugOf, typeOf, withFrontmatter, type CompileFile, type FilePlan } from "./memory-compile";
 import { frontmatterOf, isMemoryFile, type MemoryPlace } from "./memory-folder";
 
 /**
@@ -95,18 +95,6 @@ describe("쓸 글", () =>
         expect(isMemoryFile("memory/PROFILE.md")).toBe(false);
     });
 
-    it("승인을 기다리는 제안도 숨은 폴더에 두고, 에이전트 자리만 승인을 받는다", () =>
-    {
-        const path = approvalPath("memory/보고-순서.md", "1234567890");
-
-        expect(path).toBe("memory/.proposed/보고-순서-12345678.md");
-        expect(isApprovalPath(path)).toBe(true);
-        expect(isMemoryFile(path)).toBe(false);
-        expect(isApprovalPath("memory/.contested/deadline-12345678.md")).toBe(false);
-        expect(isApprovalPath("memory/보고-순서.md")).toBe(false);
-        expect(["agent", "team", "project", "dm"].filter((kind) => needsApproval({ kind: kind as "agent" }))).toEqual(["agent"]);
-    });
-
     it("파일 이름은 글자 · 숫자만 하이픈으로 잇고, 모르는 type 은 reference 로 둔다", () =>
     {
         expect(slugOf("캠페인 마감: 금요일!")).toBe("캠페인-마감-금요일");
@@ -129,23 +117,6 @@ describe("겹치는 사실을 버린다", () =>
         ], new Map([["/memories/project", "# 핵심 메모리\n- 이 고객은 계약서를 PDF 로만 받는다. (김지수, 2026-11-06)"]]));
 
         expect(facts.map((fact) => fact.claim)).toEqual(["납기는 매월 말일이다"]);
-    });
-
-    it("에이전트 자리의 사실이 같은 날것에서 다른 자리에 뽑은 사실과 겹치면 에이전트 자리의 것을 버린다. 겹치지 않는 일솜씨는 남긴다", () =>
-    {
-        const facts = dropDuplicateFacts([
-            { place: "/memories/project", claim: "이 고객은 계약서를 PDF로만 받는다", type: "entity" },
-            { place: "/memories/agent", claim: "이 고객은 계약서를 PDF로만 받는다", type: "entity" },
-            { place: "/memories/agent", claim: "보고서는 결론을 첫 줄에 쓴다", type: "feedback" },
-            { place: "/memories/dm", claim: "짧은 보고를 좋아한다", type: "feedback" },
-        ], new Map());
-
-        expect(facts.map((fact) => [fact.place, fact.claim])).toEqual([
-            ["/memories/project", "이 고객은 계약서를 PDF로만 받는다"],
-            ["/memories/agent", "보고서는 결론을 첫 줄에 쓴다"],
-            ["/memories/dm", "짧은 보고를 좋아한다"],
-        ]);
-        expect(dm.root).toBe("/memories/dm");
     });
 
     it("같은 날것에서 같은 자리에 같은 사실이 둘 나오면 하나만 남긴다", () =>

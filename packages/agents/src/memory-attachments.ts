@@ -48,7 +48,8 @@ export const memoryAttachments = (state: LedgerState, save: () => void): Attachm
 
     const skillOf = (tenantId: string, id: string): OrgSkill | undefined => ofTenant(state.orgSkills, tenantId, id);
 
-    const versionsOf = (skillId: string): Array<SkillVersion> => state.skillVersions[skillId] ?? [];
+    // ⚠ 폴더를 받기 전(2026-11-07)에 적은 판에는 `files` 가 없다. 빈 목록으로 읽는다
+    const versionsOf = (skillId: string): Array<SkillVersion> => (state.skillVersions[skillId] ?? []).map((row) => ({ ...row, files: row.files ?? [] }));
 
     return {
         attach: async (tenantId, attachment) =>
@@ -178,6 +179,7 @@ export const memoryAttachments = (state: LedgerState, save: () => void): Attachm
                 skillId,
                 version: versions.length + 1,
                 content: draft.content,
+                files: [...draft.files].sort((left, right) => (left.path < right.path ? -1 : left.path > right.path ? 1 : 0)).map((file) => ({ ...file })),
                 description: draft.description,
                 status,
                 authoredBy: structuredClone(draft.authoredBy),
@@ -213,6 +215,36 @@ export const memoryAttachments = (state: LedgerState, save: () => void): Attachm
             }
 
             const next: SkillVersion = { ...found, status: decision.status, decidedBy: decision.decidedBy, decidedAt: decision.now };
+
+            state.skillVersions[skillId] = versionsOf(skillId).map((row) => (row.version === version ? next : row));
+            save();
+
+            return structuredClone(next);
+        },
+        listUnreviewedSkillVersions: async (tenantId, limit) =>
+            Object.values(state.orgSkills)
+                .filter((skill) => skill.tenantId === tenantId && !skill.archived)
+                .flatMap((skill) => versionsOf(skill.id).filter((row) => row.review === undefined && row.status !== "rejected"))
+                .sort((left, right) => byteOrder(left.authoredAt, right.authoredAt) || byteOrder(left.skillId, right.skillId) || left.version - right.version)
+                .slice(0, limit)
+                .map((row) => structuredClone(row)),
+        recordSkillReview: async (tenantId, skillId, version, review, approve) =>
+        {
+            const found = skillOf(tenantId, skillId) === undefined ? undefined : versionsOf(skillId).find((row) => row.version === version);
+
+            if (found === undefined)
+            {
+                return undefined;
+            }
+
+            if (found.review !== undefined)
+            {
+                return "reviewed";
+            }
+
+            const next: SkillVersion = approve && found.status === "proposed"
+                ? { ...found, review, status: "approved", decidedAt: review.reviewedAt }
+                : { ...found, review };
 
             state.skillVersions[skillId] = versionsOf(skillId).map((row) => (row.version === version ? next : row));
             save();

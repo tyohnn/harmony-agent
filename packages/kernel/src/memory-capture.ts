@@ -7,6 +7,7 @@ import {
     fileOriginRef,
     isMemoryPath,
     isTextMedia,
+    speakerOriginRef,
     turnOriginRef,
     type CaptureKind,
     type CapturedLine,
@@ -15,7 +16,7 @@ import {
     type SessionSeat,
     type SpaceScope,
 } from "@os-playground/agents";
-import type { SessionEvent } from "@os-playground/session";
+import { speakerOf, type SessionEvent } from "@os-playground/session";
 
 import type { KernelConfig } from "./config";
 import { WAKE_TEXT, sameSaid } from "./wake-text";
@@ -26,6 +27,8 @@ import { WAKE_TEXT, sameSaid } from "./wake-text";
  *
  * ⚠ **배포가 연 세션의 끝난 차례만 쌓는다.** 멈춘 차례와 실패한 차례, 배포 없이 연 세션(클로드 코드를 그대로 따라 만든 자리)은 쌓지 않는다.
  * ⚠ **청중은 그 세션이 선 자리(`audienceOf(seat)`)다.** 정리기가 쓸 수 있는 자리의 상한이 된다.
+ * ⚠ **사람마다 나눈다**(2026-11-08). 채널 차례에서 말한 사람마다 그 사람의 몫(말과 답)을 청중이 그 사람 하나인 날것으로 따로 쌓아 그 사람의 DM 자리에 정리한다.
+ *    사람 없이 연 실행은 쌓지 않는다. 정리기는 에이전트 공간에 쓰지 않는다.
  * ⚠ **코디네이터를 깨우는 말(`WAKE_TEXT`)로 연 차례는 쌓지 않는다**(2026-11-06 실물 시험). 일을 시키는 글과 진행 경과라 정리기가 지식처럼 적었다.
  * ⚠ 쌓지 못해도 차례는 그대로 간다. 부르는 쪽이 실패를 서버 기록에만 남긴다.
  * ⚠ 녹취 재생에서도 쌓는다. 정리기가 실물 모드에서만 돌므로 토큰을 쓰지 않는다.
@@ -61,7 +64,26 @@ export interface TurnToCapture
     readonly closed: boolean;
 }
 
-const kindOf = (seat: SessionSeat, closed: boolean): CaptureKind =>
+/** 그 차례에서 말한 사람 하나의 몫. 그 사람의 말과 에이전트의 답이다. 다른 사람의 말은 넣지 않는다 */
+const linesOf = (events: ReadonlyArray<SessionEvent>, userId: string): ReadonlyArray<CapturedLine> =>
+    events.flatMap((event): ReadonlyArray<CapturedLine> =>
+    {
+        switch (event.kind)
+        {
+            case "user.said":
+                return event.relay === undefined && speakerOf(event)?.userId === userId ? [{ who: "user", text: event.text }] : [];
+            case "assistant.text":
+                return event.parentToolUseId === undefined ? [{ who: "agent", text: event.text }] : [];
+            default:
+                return [];
+        }
+    });
+
+/** 그 차례에서 사람으로 말한 이들. 에이전트가 전한 말(`relay`)은 사람이 아니다 */
+const speakersOf = (events: ReadonlyArray<SessionEvent>): ReadonlyArray<string> =>
+    [...new Set(events.flatMap((event) => (event.kind === "user.said" && event.relay === undefined ? [speakerOf(event)?.userId ?? ""] : [])).filter((userId) => userId !== ""))];
+
+const kindOf = (seat: SessionSeat, closed: boolean): CaptureKind | undefined =>
 {
     const audience = audienceOf(seat);
 
@@ -72,7 +94,8 @@ const kindOf = (seat: SessionSeat, closed: boolean): CaptureKind =>
         case "person":
             return "dm_turn";
         case "org":
-            return "run_turn";
+            // ⚠ 사람 없이 연 실행은 쌓지 않는다(2026-11-08). 정리기가 에이전트 공간에 쓰지 않으므로 쓸 자리가 없다
+            return undefined;
     }
 };
 
@@ -98,14 +121,46 @@ export const captureTurn = async (turn: TurnToCapture, config: KernelConfig, now
         return undefined;
     }
 
+    const kind = kindOf(turn.seat, turn.closed);
+
+    if (kind === undefined)
+    {
+        return undefined;
+    }
+
     const record = await config.store.getSession(config.tenantId, turn.sessionId);
+    const audience = audienceOf(turn.seat);
+    const source = { type: "turn", sessionId: turn.sessionId, turn: turn.turn, ...(record?.threadId === undefined ? {} : { threadId: record.threadId }) } as const;
+
+    // ⚠ 채널 차례는 말한 사람마다 그 사람의 DM 자리에 정리할 날것을 따로 쌓는다(2026-11-08). 청중은 그 사람 하나이고 글은 그 사람의 말과 에이전트의 답뿐이다
+    if (audience.kind === "channel")
+    {
+        for (const userId of speakersOf(turn.events))
+        {
+            const mine = captureText(linesOf(turn.events, userId));
+
+            if (mine !== undefined)
+            {
+                await config.store.addCapture(config.tenantId, {
+                    id: randomUUID(),
+                    kind: "dm_turn",
+                    text: mine,
+                    source,
+                    audience: { kind: "person", userId },
+                    instanceId: turn.instanceId,
+                    originRef: speakerOriginRef(turn.sessionId, turn.turn, userId),
+                    createdAt: now.toISOString(),
+                });
+            }
+        }
+    }
 
     return config.store.addCapture(config.tenantId, {
         id: randomUUID(),
-        kind: kindOf(turn.seat, turn.closed),
+        kind,
         text,
-        source: { type: "turn", sessionId: turn.sessionId, turn: turn.turn, ...(record?.threadId === undefined ? {} : { threadId: record.threadId }) },
-        audience: audienceOf(turn.seat),
+        source,
+        audience,
         instanceId: turn.instanceId,
         originRef: turnOriginRef(turn.sessionId, turn.turn),
         createdAt: now.toISOString(),

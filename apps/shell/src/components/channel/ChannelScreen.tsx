@@ -5,13 +5,14 @@ import { useSearchParams } from "next/navigation";
 
 import { CHANNEL_DIR, MEMORY_FOLDER, type SpaceScope } from "@os-playground/agents";
 import { ChatSplit } from "@os-playground/blocks/chat-shell";
-import { FileText, Folder, MessageCircle } from "@os-playground/ui/icons";
+import { FileText, Folder, MessageCircle, SquareCheck } from "@os-playground/ui/icons";
 
 import { DriveBrowser } from "@/components/drive/DriveBrowser";
 import { RightPanels } from "@/components/panels/RightPanels";
 import { storedOptions } from "@/components/session/useCapabilities";
 import { channelFeed, completeThread, joinChannel, postToChannel, replyInThread, type ChannelFeed, type ChannelKind } from "@/lib/channelApi";
 import { listSpace, type DriveEntry } from "@/lib/driveApi";
+import { ErrorText } from "@/components/screen/ErrorText";
 
 import { ChannelComposer } from "./ChannelComposer";
 import { ChannelFrame } from "./ChannelFrame";
@@ -19,10 +20,11 @@ import { ChannelSessionLink } from "./ChannelSessionLink";
 import { JoinBar } from "./JoinBar";
 import { MessageList, type ChannelItem } from "./MessageList";
 import { MemoryTab } from "./MemoryTab";
+import { PlanTab } from "./PlanTab";
 import { ThreadPane } from "./ThreadPane";
 
 /**
- * 채널 화면 하나(팀 채널 · 프로젝트 채널이 함께 쓴다). 머리와 탭(메시지 · 메모리 · 파일 및 링크), 본문의 메시지와 입력칸, 오른쪽의 스레드 칸.
+ * 채널 화면 하나(팀 채널 · 프로젝트 채널이 함께 쓴다). 머리와 탭(메시지 · 계획 · 메모리 · 파일 및 링크), 본문의 메시지와 입력칸, 오른쪽의 스레드 칸.
  *
  * ⚠ **본문에 말을 남기면 받는 이는 서버가 고른다.** 부른 에이전트는 그 메시지 아래 스레드의 세션으로, 아무도 부르지 않으면 코디네이터(팀 코디네이터 ·
  *    코디네이터)가 채널 세션으로 받는다(10c-5). 받는 이의 답은 본문이 아니라 그 메시지의 스레드에 선다.
@@ -85,6 +87,7 @@ export function ChannelScreen({ kind, id, starred, onStar, members, menu, intro,
     }
 
     const names = feed?.roster.map((member) => member.name) ?? [];
+    const agentNames = new Map((feed?.roster ?? []).map((member) => [member.instanceId, member.name]));
     const items: ReadonlyArray<ChannelItem> = [
         ...system,
         ...(feed?.posts ?? []).map((post): ChannelItem => ({ kind: "post", id: post.id, at: post.at, author: post.author.name, agent: post.author.type === "instance", text: post.text, threads: post.threads })),
@@ -138,7 +141,7 @@ export function ChannelScreen({ kind, id, starred, onStar, members, menu, intro,
                                 />
                             </div>
                             <div className="flex flex-col gap-1 px-5 pb-4">
-                                {error === null ? null : <p role="alert" className="text-[length:var(--ui-text-sm)] text-destructive">{error}</p>}
+                                {error === null ? null : <ErrorText size="sm">{error}</ErrorText>}
                                 {blocked ?? <ChannelComposer
                                     placeholder={`#${name}에 메시지 보내기`}
                                     names={names}
@@ -161,6 +164,7 @@ export function ChannelScreen({ kind, id, starred, onStar, members, menu, intro,
                         </>
                     ),
                 },
+                { value: "plan", label: "계획", icon: <SquareCheck aria-hidden />, content: <PlanTab kind={kind} id={id} names={agentNames} /> },
                 { value: "memory", label: "메모리", icon: <FileText aria-hidden />, content: <MemoryTab space={space} /> },
                 {
                     value: "files",

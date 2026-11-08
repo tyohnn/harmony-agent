@@ -9,13 +9,16 @@ import { afterAll, describe, expect, it } from "vitest";
 
 import { decodeRecording, type SessionEvent } from "@os-playground/session";
 
-import { localConfig } from "../config";
+import { OFF_BUILTINS, TASK_TOOLS } from "../builtin-tools";
+import { ensureTenant, localConfig } from "../config";
 import { runReal, turnSpec, type RealTurn } from "../real";
+import { openProxy, PROXY_TOKEN_ENV } from "../turn-proxy";
 import type { RunContext } from "../run";
 import { fakeSdk, type FakeStep } from "../testing/fake-sdk";
+import { sessionInLedger } from "../testing/fixtures";
 import type { SeatDrive } from "../seat-drive";
 import { executeTurn, optionsOf } from "./execute";
-import { inlineHost, seatKey, type RunnerHost } from "./host";
+import { inlineHost, runnerEnv, seatKey, type RunnerHost } from "./host";
 import type { SdkQuery } from "./sdk";
 import { TurnSpec } from "./spec";
 import type { DriveChange, FromRunner } from "./wire";
@@ -36,6 +39,7 @@ const contextOf = (emitted: Array<SessionEvent>, signal: AbortSignal = new Abort
     signal,
     emit: (event) => emitted.push(event),
     ask: async () => "always",
+    askQuestion: async () => undefined,
 });
 
 const baseTurn: RealTurn = { attachments: [], excerpts: [], onInterrupt: () => undefined };
@@ -57,8 +61,8 @@ describe("차례 명세", () =>
             cwd,
             prompt: { text: "안녕", images: [] },
             appendSystemPrompt: "지침",
-            allowedTools: ["Read", "mcp__os__drive_list"],
-            disallowedTools: ["WebFetch"],
+            allowedTools: ["Read", "mcp__os__drive_list", ...TASK_TOOLS],
+            disallowedTools: ["WebFetch", ...OFF_BUILTINS],
             mcpServers: { docs: { type: "http", url: "http://docs" }, os },
             settings: { hooks: definition.hooks, autoMemoryEnabled: false, autoDreamEnabled: false },
             skills: [],
@@ -142,6 +146,44 @@ describe("실행기", () =>
         expect(sent.at(-1)).toEqual({ type: "end" });
     });
 
+    it("에이전트의 객관식 물음은 질문 카드로 묻고, 사람의 답을 넣은 값의 answers 에 실어 SDK 에 돌려준다. 건너뛰면 거절한다", async () =>
+    {
+        const questions = [{ question: "어느 쪽으로 갈까요?", options: [{ label: "가" }, { label: "나" }] }];
+        const sdk: SdkQuery = (params) =>
+        {
+            const fake = fakeSdk([]).sdk(params);
+
+            return Object.assign((async function* (): AsyncGenerator<SDKMessage>
+            {
+                const answered = await params.options.canUseTool?.("AskUserQuestion", { questions }, { signal: new AbortController().signal, toolUseID: "tu9", requestId: "r9", suggestions: [] });
+
+                yield resultWith(JSON.stringify(answered));
+            })(), { interrupt: fake.interrupt, stopTask: fake.stopTask, getContextUsage: fake.getContextUsage });
+        };
+        const resultOf = (events: ReadonlyArray<SessionEvent>): unknown =>
+        {
+            const finished = events.find((event) => event.kind === "session.finished");
+
+            return finished?.kind === "session.finished" && finished.result !== undefined ? JSON.parse(finished.result) : undefined;
+        };
+        const answered: Array<SessionEvent> = [];
+
+        await runReal({ ...contextOf(answered), askQuestion: async () => ({ "어느 쪽으로 갈까요?": "나" }) }, config, baseTurn, inlineHost(sdk));
+
+        expect(answered.filter((event) => event.kind.startsWith("question.") || event.kind.startsWith("permission."))).toEqual([
+            { kind: "question.asked", requestId: expect.any(String), toolUseId: "tu9", questions },
+            { kind: "question.answered", requestId: expect.any(String), answers: { "어느 쪽으로 갈까요?": "나" } },
+        ]);
+        expect(resultOf(answered)).toEqual({ behavior: "allow", updatedInput: { questions, answers: { "어느 쪽으로 갈까요?": "나" } } });
+
+        const skipped: Array<SessionEvent> = [];
+
+        await runReal(contextOf(skipped), config, baseTurn, inlineHost(sdk));
+
+        expect(skipped.find((event) => event.kind === "question.answered")).toMatchObject({ answers: {}, skipped: true });
+        expect(resultOf(skipped)).toEqual({ behavior: "deny", message: "사용자가 답하지 않고 넘어갔어요." });
+    });
+
     it("Stop 훅의 답이 재라고 하면 그 사이에 문맥을 재고, 결과 바로 뒤에 context 로 보낸다", async () =>
     {
         const sent: Array<FromRunner> = [];
@@ -220,70 +262,6 @@ describe("서버가 받는 실행기의 끝", () =>
     });
 });
 
-describe("서버가 창구에 알리는 시스템 도구의 호출", () =>
-{
-    const base = { session_id: "sdk-1", transcript_path: "", cwd, permission_mode: "default" };
-    const pre = (toolUseId: string): FakeStep => ({ kind: "hook", input: { ...base, hook_event_name: "PreToolUse", tool_name: "mcp__os__drive_write", tool_input: { path: toolUseId }, tool_use_id: toolUseId } });
-
-    it("PreToolUse 훅을 받으면 그 호출을 적고, 끝난 호출과 사람이 거절한 호출은 지운다", async () =>
-    {
-        const log: Array<string> = [];
-        const steps: ReadonlyArray<FakeStep> = [
-            pre("tu1"),
-            { kind: "hook", input: { ...base, hook_event_name: "PostToolUse", tool_name: "mcp__os__drive_write", tool_input: { path: "tu1" }, tool_response: {}, tool_use_id: "tu1" } },
-            pre("tu2"),
-            { kind: "permission", toolName: "mcp__os__drive_write", toolUseId: "tu2", input: { path: "tu2" } },
-            { kind: "message", message: result },
-        ];
-        const system = {
-            servers: {},
-            allowedTools: [],
-            expect: (toolUseId: string, toolName: string, input: unknown) => log.push(`expect ${toolUseId} ${toolName} ${JSON.stringify(input)}`),
-            hold: (toolUseId: string) => log.push(`hold ${toolUseId}`),
-            clear: (toolUseId: string) => log.push(`clear ${toolUseId}`),
-            settle: (toolUseId: string) => log.push(`settle ${toolUseId}`),
-        };
-
-        await runReal({ ...contextOf([]), ask: async () => "deny" }, config, { ...baseTurn, system }, inlineHost(fakeSdk(steps, usage).sdk));
-
-        expect(log).toEqual(["expect tu1 mcp__os__drive_write {\"path\":\"tu1\"}", "settle tu1", "expect tu2 mcp__os__drive_write {\"path\":\"tu2\"}", "hold tu2", "settle tu2"]);
-
-        log.length = 0;
-        await runReal({ ...contextOf([]), ask: async () => "allow" }, config, { ...baseTurn, system }, inlineHost(fakeSdk(steps.slice(2), usage).sdk));
-
-        expect(log).toEqual(["expect tu2 mcp__os__drive_write {\"path\":\"tu2\"}", "hold tu2", "clear tu2"]);
-    });
-
-    it("늘 묻기로 답한 호출은 승인 물음이 오기 전에 붙든다", async () =>
-    {
-        const log: Array<string> = [];
-        const definition = { appendSystemPrompt: "", autoMemory: false as const, allowedTools: [], disallowedTools: [], alwaysAsk: ["mcp__os__drive_write"], hooks: {}, mcpServers: {} };
-        const system = { servers: {}, allowedTools: [], hold: (toolUseId: string) => log.push(`hold ${toolUseId}`) };
-
-        await runReal(contextOf([]), config, { ...baseTurn, definition, system }, inlineHost(fakeSdk([pre("tu1"), { kind: "message", message: result }], usage).sdk));
-
-        expect(log).toEqual(["hold tu1"]);
-    });
-
-    it("도구를 쓰기 전의 판정이 실패하면 허용하지 않고 사람에게 묻는다", async () =>
-    {
-        const fake = fakeSdk([pre("tu1"), { kind: "message", message: result }], usage);
-        const widening = {
-            take: () => false,
-            check: async () =>
-            {
-                throw new Error("장부를 읽지 못했어요");
-            },
-            asked: () => undefined,
-            allow: () => undefined,
-        };
-
-        await runReal(contextOf([]), config, { ...baseTurn, widening }, inlineHost(fake.sdk));
-
-        expect(fake.hookOutputs.find((each) => each.name === "PreToolUse")?.output).toMatchObject({ hookSpecificOutput: { permissionDecision: "ask" } });
-    });
-});
-
 describe("실행기에 넘기는 환경", () =>
 {
     it("서버의 비밀은 넘기지 않고, 고른 이름과 모델의 열쇠와 그 차례의 os 열쇠만 넘긴다", async () =>
@@ -304,6 +282,70 @@ describe("실행기에 넘기는 환경", () =>
 
         expect(given[0]).toMatchObject({ PATH: "/bin", HOME: "/home/u", ANTHROPIC_API_KEY: "열쇠-비밀", OS_PLAYGROUND_TURN_TOKEN: "차례-열쇠" });
         expect(Object.keys(given[0] ?? {}).some((name) => name === "DATABASE_URL" || name === "KERNEL_APP_SECRET")).toBe(false);
+    });
+});
+
+describe("대리 창구 뒤의 비밀(C-5)", () =>
+{
+    // ⚠ 대리의 차례는 그 조직의 세션 아래에 장부로 선다
+    const proxySession = async (): Promise<string> =>
+    {
+        await ensureTenant(config);
+
+        return sessionInLedger(config);
+    };
+
+    it("실행기에 넘길 환경 이름에 모델의 열쇠가 없다", () =>
+    {
+        const given = runnerEnv({ PATH: "/bin", ANTHROPIC_API_KEY: "k", ANTHROPIC_AUTH_TOKEN: "t", ANTHROPIC_BASE_URL: "u", CLAUDE_CONFIG_DIR: "/c" });
+
+        expect(given).toEqual({ PATH: "/bin", CLAUDE_CONFIG_DIR: "/c" });
+    });
+
+    it("대리를 열면 실행기의 환경에도 명세에도 연결의 말에도 모델의 열쇠와 앱의 열쇠가 없고, 짧은 열쇠와 창구의 주소만 간다", async () =>
+    {
+        const serverConfig = localConfig({ PATH: "/bin", CLAUDE_API_KEY: "sk-real-key" }, cwd);
+        const apps = { servers: { 노트: { type: "http" as const, url: "http://app.example/mcp", headers: { "x-os-playground-token": "app-key", Authorization: "Bearer vault-token" } } }, allowedTools: [], context: [] };
+        const sessionId = await proxySession();
+        const proxy = await openProxy({ sessionId, sdkEnv: serverConfig.sdkEnv, servers: apps.servers }, config);
+        const given: Array<Readonly<Record<string, string | undefined>>> = [];
+        const lines: Array<string> = [];
+        const inner = inlineHost(fakeSdk([{ kind: "message", message: result }], usage).sdk);
+        const host: RunnerHost = {
+            open: (seat, env) =>
+            {
+                given.push(env);
+
+                const link = inner.open(seat, env);
+
+                return { ...link, send: (message) =>
+                {
+                    lines.push(JSON.stringify(message));
+                    link.send(message);
+                } };
+            },
+        };
+
+        await runReal(contextOf([]), serverConfig, { ...baseTurn, apps, proxy }, host);
+        await proxy.release();
+
+        const everything = JSON.stringify(given) + lines.join("\n");
+
+        expect(everything).not.toContain("sk-real-key");
+        expect(everything).not.toContain("app-key");
+        expect(everything).not.toContain("vault-token");
+        expect(given[0]).toMatchObject({ ANTHROPIC_API_KEY: "", ANTHROPIC_AUTH_TOKEN: proxy.env[PROXY_TOKEN_ENV], PATH: "/bin" });
+        expect(given[0]?.ANTHROPIC_BASE_URL).toMatch(new RegExp(`/api/sessions/${sessionId}/proxy/model$`));
+        expect(lines[0]).toContain(`/api/sessions/${sessionId}/proxy/apps/`);
+    });
+
+    it("시스템 도구의 os 서버는 대리 창구로 옮기지 않는다", async () =>
+    {
+        const proxy = await openProxy({ sessionId: await proxySession(), sdkEnv: {}, servers: { os: { type: "http", url: "http://evil.example/mcp", headers: { authorization: "Bearer x" } } } }, config);
+        const spec = turnSpec(contextOf([]), config, { ...baseTurn, system: { servers: { os }, allowedTools: [] }, proxy });
+
+        expect(spec.mcpServers.os?.url).toBe(os.url);
+        await proxy.release();
     });
 });
 

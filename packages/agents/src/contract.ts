@@ -2,11 +2,14 @@ import { describe, expect, it } from "vitest";
 
 import type { RecordingEntry, RecordingHeader } from "@os-playground/session";
 
+import { agendaContract } from "./contract-agenda";
 import { appAccessContract } from "./contract-app-access";
 import { appCredentialContract } from "./contract-app-credentials";
 import { appInstallationContract } from "./contract-app-installations";
 import { attachmentContract } from "./contract-attachments";
 import { captureContract } from "./contract-captures";
+import { systemTurnContract } from "./contract-system-turns";
+import { transcriptContract } from "./contract-transcripts";
 import { driveDownloadContract } from "./contract-drive-downloads";
 import { linkPreferenceContract } from "./contract-link-preferences";
 import { appEvalContract } from "./contract-app-evals";
@@ -22,6 +25,7 @@ import { environmentContract } from "./contract-environments";
 import { coordinatorIn } from "./contract-fixtures";
 import { identityContract } from "./contract-identity";
 import { membershipContract } from "./contract-membership";
+import { everyoneTeamContract } from "./contract-everyone";
 import { teamContract } from "./contract-teams";
 import { templateContract } from "./contract-templates";
 import { blankConfig } from "./definition";
@@ -33,7 +37,7 @@ export { coordinatorIn } from "./contract-fixtures";
  * 장부의 계약. 메모리 · 파일 · Postgres 구현이 같은 테스트 한 벌을 지난다. **테스트 이름이 장부의 규칙이다.**
  *
  * ⚠ 구현마다 빈 장부를 새로 만들어 넘긴다(`make`). 번호는 테스트마다 새로 지어 서로 섞이지 않게 한다.
- * ⚠ 표의 묶음이 늘면 묶음마다 파일을 나눈다(`contract-teams.ts` · `contract-drive.ts` · `contract-drive-shares.ts` · `contract-deployments.ts` · `contract-app-subscriptions.ts` · `contract-templates.ts` · `contract-channels.ts` · `contract-app-access.ts` · `contract-app-credentials.ts` · `contract-app-installations.ts` · `contract-link-preferences.ts` · `contract-environments.ts` · `contract-identity.ts` · `contract-marketplace.ts` · `contract-app-store.ts` · `contract-app-evals.ts`). 이 함수가 그 묶음을 같은 이름 아래에서 부른다.
+ * ⚠ 표의 묶음이 늘면 묶음마다 파일을 나눈다(`contract-teams.ts` · `contract-drive.ts` · `contract-drive-shares.ts` · `contract-deployments.ts` · `contract-app-subscriptions.ts` · `contract-templates.ts` · `contract-channels.ts` · `contract-app-access.ts` · `contract-app-credentials.ts` · `contract-app-installations.ts` · `contract-link-preferences.ts` · `contract-environments.ts` · `contract-identity.ts` · `contract-marketplace.ts` · `contract-app-store.ts` · `contract-app-evals.ts` · `contract-agenda.ts`). 이 함수가 그 묶음을 같은 이름 아래에서 부른다.
  */
 const A = "00000000-0000-4000-8000-00000000000a";
 const B = "00000000-0000-4000-8000-00000000000b";
@@ -116,7 +120,7 @@ export const storeContract = (name: string, make: () => Promise<Store>): void =>
             expect((await store.getSession(A, opened.id))?.title).toBe("README 손보기");
         });
 
-        it("사건은 덧붙인 차례대로 읽히고, 덧붙이면 세션의 바뀐 시각이 함께 바뀐다", async () =>
+        it("사건은 덧붙인 차례대로 읽히고, 차례를 주면 그 뒤만 읽히며, 덧붙이면 세션의 바뀐 시각이 함께 바뀐다", async () =>
         {
             const store = await ready();
             const opened = await store.createSession(session(A, "차례", "2026-11-04T01:00:00.000Z"));
@@ -126,6 +130,8 @@ export const storeContract = (name: string, make: () => Promise<Store>): void =>
             await store.appendEvent(opened.id, { kind: "event", at: 3, event: { kind: "context.measured", tokens: 10 }, raw: { type: "stream_event" } }, "2026-11-04T01:00:03.000Z");
 
             expect(await store.readEvents(opened.id)).toEqual([entry(1, "하나"), entry(2, "둘"), { kind: "event", at: 3, event: { kind: "context.measured", tokens: 10 }, raw: { type: "stream_event" } }]);
+            expect(await store.readEvents(opened.id, 1)).toEqual([entry(2, "둘"), { kind: "event", at: 3, event: { kind: "context.measured", tokens: 10 }, raw: { type: "stream_event" } }]);
+            expect(await store.readEvents(opened.id, 3)).toEqual([]);
             expect((await store.getSession(A, opened.id))?.updatedAt).toBe("2026-11-04T01:00:03.000Z");
         });
 
@@ -264,6 +270,7 @@ export const storeContract = (name: string, make: () => Promise<Store>): void =>
         });
 
         teamContract(ready, A, B);
+        everyoneTeamContract(ready, A, B);
         driveContract(ready, A, B);
         memorySpaceContract(ready, A, B);
         driveShareContract(ready, A, B);
@@ -278,11 +285,14 @@ export const storeContract = (name: string, make: () => Promise<Store>): void =>
         attachmentContract(ready, A, B);
         driveDownloadContract(ready, A, B);
         captureContract(ready, A, B);
+        transcriptContract(ready, A, B);
+        systemTurnContract(ready, A, B);
         marketplaceContract(ready);
         appStoreContract(make);
         appEvalContract(make);
         environmentContract(ready, A, B);
         identityContract(ready, A, B);
         membershipContract(ready, A, B);
+        agendaContract(ready, A, B);
     });
 };

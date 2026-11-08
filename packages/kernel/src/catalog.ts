@@ -10,10 +10,12 @@ import { ATTACHMENTS_DIR } from "./attachments";
 import { type KernelConfig } from "./config";
 import { fileTree, insideWorkspace, readWorkspaceFile, type FileNode, type FileRead } from "./files";
 import { recordingsDir } from "./recordings";
+import { wakeClock } from "./wake-clock";
 import { sessionEnvironment, type SessionEnvironment } from "./session-spec";
 import { live, loadSession, placesOf } from "./registry";
 import { notifyEnded } from "./webhooks";
 import { workspacePath } from "./workspace";
+import { errorText } from "./failure";
 
 /**
  * 세션의 목록과 꼬리표, 작업 폴더의 파일, 입력칸이 쓸 능력(슬래시 명령 · 커넥터).
@@ -145,6 +147,14 @@ export const deleteSession = async (id: string, config: KernelConfig): Promise<b
     }
 
     await notifyEnded(config, id);
+
+    // ⚠ 장부의 예약은 세션과 함께 사라지지만 바깥 시계(Vercel Schedules)에 건 되풀이는 남는다. 지우기 전에 거둔다
+    const clock = wakeClock();
+
+    for (const wake of await config.store.listSessionWakes(config.tenantId, { sessionId: id, status: "pending" }))
+    {
+        await clock.disarm(wake).catch((error: unknown) => console.error(`[kernel] 지운 세션의 예약을 바깥 시계에서 거두지 못했어요(${wake.id})`, errorText(error)));
+    }
 
     return config.store.deleteSession(config.tenantId, id);
 };

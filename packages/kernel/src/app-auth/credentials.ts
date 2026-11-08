@@ -21,8 +21,9 @@ import { Option, Schema } from "effect";
 
 import type { KernelConfig } from "../config";
 import { seal, unseal, vaultKey } from "../vault";
-import { agentBearer } from "./agents";
+import { agentBearer } from "./agent-tokens";
 import { postForm } from "./http";
+import { errorText } from "../failure";
 
 /**
  * 금고의 토큰을 쓰는 자리(7b-2). 봉인한 글을 풀어 접근 토큰을 꺼내고, 끝나 가면 갱신하고, 갱신이 거절되면 「다시 연결」로 적는다.
@@ -250,7 +251,7 @@ const refreshLocked = async (app: AppManifest, config: KernelConfig, vault: Extr
         return renewed === undefined ? { kind: "unavailable" } : { kind: "token", token: renewed.accessToken };
     }).catch((error: unknown) =>
     {
-        console.error(`[kernel] 앱의 토큰을 갱신하지 못했어요(${app.id})`, error instanceof Error ? error.message : error);
+        console.error(`[kernel] 앱의 토큰을 갱신하지 못했어요(${app.id})`, errorText(error));
 
         return stillUsable(seen, secrets, now);
     });

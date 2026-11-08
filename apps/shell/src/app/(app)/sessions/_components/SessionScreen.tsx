@@ -4,7 +4,7 @@ import { use, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { ChatSplit } from "@os-playground/blocks/chat-shell";
-import { backgroundRows, fold, isBusy, type Decision, type TurnOptions } from "@os-playground/session";
+import { backgroundRows, fold, isBusy, type Answers, type Decision, type TurnOptions } from "@os-playground/session";
 
 import { StageDock, StagePane } from "@/components/apps/StageParts";
 import { WidgetStage } from "@/components/apps/WidgetStage";
@@ -95,7 +95,7 @@ export function SessionScreen({ params }: { readonly params: Promise<{ id: strin
                     const version = "agentVersion" in body && typeof body.agentVersion === "number" ? ` · v${body.agentVersion}` : "";
                     const memory = await instanceMemory(body.instanceId);
 
-                    setInstance({ id: body.instanceId, note: `${memory?.instance.name ?? "인스턴스"}${version}` });
+                    setInstance({ id: body.instanceId, note: `${memory?.instance.name ?? "에이전트"}${version}` });
                 }
             })
             .catch(() => undefined);
@@ -157,6 +157,23 @@ export function SessionScreen({ params }: { readonly params: Promise<{ id: strin
 
         setAnswering(locked);
         void api.answerPermission(id, requestId, decision).then((ok) =>
+        {
+            setAnswering((current) => settleAnswer(current, requestId, ok));
+            setFailure(ok ? null : "답을 넘기지 못했어요. 이미 답한 물음일 수 있어요.");
+        });
+    };
+
+    const answerQuestion = (requestId: string, answers: Answers | undefined): void =>
+    {
+        const locked = lockAnswer(answering, requestId);
+
+        if (locked === undefined)
+        {
+            return;
+        }
+
+        setAnswering(locked);
+        void api.answerQuestion(id, requestId, answers).then((ok) =>
         {
             setAnswering((current) => settleAnswer(current, requestId, ok));
             setFailure(ok ? null : "답을 넘기지 못했어요. 이미 답한 물음일 수 있어요.");
@@ -264,6 +281,7 @@ export function SessionScreen({ params }: { readonly params: Promise<{ id: strin
                     {...(chip === undefined ? {} : { background: chip })}
                     actions={{
                         answer,
+                        answerQuestion,
                         answering,
                         openChanges: (path) =>
                         {

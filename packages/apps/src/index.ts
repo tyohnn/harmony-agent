@@ -34,7 +34,7 @@ export type { AuthorizationServer, AuthorizationServerFailure, BearerChallenge, 
 export { authorizationUrl, chooseRegistration, clientMetadataDocument, codeExchangeBody, coversScope, freshness, readCallback, readRegistration, readTokens, refreshBody, registrationRequest, requestedScope, scopeShortfall, scopeUnion, tokenErrorOf, validClientMetadataUrl } from "./oauth-flow";
 export { idTokenSubject, OPENID, withOpenId } from "./oauth-identity";
 export type { AppTokens, CallbackFailure, CallbackParams, ClientAuth, Freshness, RegisteredClient, Registration, TokenError } from "./oauth-flow";
-export { agentHolder, callChain, connectionView, credentialFits, fromLegacyScope, holderAgent, holderChain, holderPerson, noteShortfall, ORG_HOLDER, personHolder, sealContext, shortfallAfterGrant, stepUpScope, validHolder } from "./credential";
+export { agentHolder, callChain, connectionView, credentialFits, fromLegacyScope, holderAgent, holderChain, holderPerson, noteShortfall, ORG_HOLDER, ownsConnection, personHolder, sealContext, shortfallAfterGrant, stepUpScope, validHolder } from "./credential";
 export { acceptsAgentClients, agentRegistrationRequest, CLIENT_ASSERTION_TTL_SEC, CLIENT_ASSERTION_TYPE, CLIENT_CREDENTIALS, clientAssertionClaims, clientCredentialsBody, PRIVATE_KEY_JWT, readAgentRegistration } from "./agent-client";
 export type { AgentRegistration } from "./agent-client";
 export { legacyAppsOf } from "./installation";
@@ -57,8 +57,8 @@ export { BUNDLE_TEXT_LIMIT, bundleIssueText, bundleManifest, frontmatter, normal
 export { checkLogo, LOGO_LIMIT } from "./bundle-logo";
 export type { AppLogo, BundleLogo, LogoCheck, LogoType } from "./bundle-logo";
 export type { AppBundle, AppVersion, BundleIssue, BundleRead, BundleResult, BundleSkill, NewAppBundle, NewAppVersion } from "./bundle";
-export { addedPermissions, approveTools, CHECK_LABELS, checksPass, firstReview, move, NEGATIVE_CASES, needsReviewer, POSITIVE_CASES, readReviewInfo, ReviewInfo, skillFindings, submissionChecks, TestCase } from "./submission";
-export type { AppListing, AppSubmission, CheckName, CheckResult, Move, NewAppListing, NewAppSubmission, ReviewActor, ReviewEvent, ReviewEventKind, ReviewRead, SubmissionStatus } from "./submission";
+export { addedPermissions, approveTools, CHECK_LABELS, checksPass, firstReview, move, NEGATIVE_CASES, isReviewerOf, needsReviewer, POSITIVE_CASES, readReviewInfo, reviewerList, ReviewInfo, skillFindings, submissionChecks, TestCase } from "./submission";
+export type { AppListing, AppSubmission, CheckName, CheckResult, Move, NewAppListing, NewAppSubmission, ReviewActor, ReviewCaller, ReviewEvent, ReviewEventKind, ReviewRead, SubmissionStatus } from "./submission";
 
 export { appAnalytics, dayOf } from "./analytics";
 export type { AppAnalytics, DayUsage, OrgUsage } from "./analytics";
@@ -66,5 +66,5 @@ export { conversationInsights, filterSessions } from "./shared-conversations";
 export type { ConversationFilter, ConversationInsights, SharedSession } from "./shared-conversations";
 export { compareRuns, EXPECTATION_LIMIT, gradeCase, PROMPT_LIMIT, readEvalCase, reviewCases, runSummary } from "./evals";
 export type { CaseChange, CaseRead, EvalCase, EvalKind, EvalOutcome, EvalResult, EvalRun, EvalRunner, EvalSource, NewEvalCase } from "./evals";
-export { checkLink, chooseOpener, isLinkFile, LINK_EXTENSION, LINK_MEDIA_TYPE, LINK_TITLE_LIMIT, LINK_URL_LIMIT, linkFileName, fileOpenersFor, linkOpenersFor, linkPreferenceKey, linkText, matchesMediaPattern, matchesOpenPattern, mediaPreferenceKey, OpenRule, readLink, validMediaPattern, validOpenPattern } from "./link";
-export type { DriveLink, LinkOpener, LinkPreference, LinkRead, NewLinkPreference, OpenerChoice, OpeningApp } from "./link";
+export { checkLink, chooseOpener, isLinkFile, LINK_EXTENSION, LINK_MEDIA_TYPE, LINK_TITLE_LIMIT, LINK_URL_LIMIT, linkFileName, fileOpenersFor, linkOpenersFor, linkPreferenceKey, linkText, matchesMediaPattern, matchesOpenPattern, mediaPreferenceKey, OpenRule, preferenceSubject, readLink, validMediaPattern, validOpenPattern } from "./link";
+export type { DriveLink, LinkOpener, PreferenceSubject, LinkPreference, LinkRead, NewLinkPreference, OpenerChoice, OpeningApp } from "./link";

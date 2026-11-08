@@ -14,7 +14,7 @@ import { composer, README } from "./helpers";
 const deploy = async (page: Page, name: string): Promise<void> =>
 {
     await page.goto("/agents/new");
-    await page.getByRole("button", { name: "빈 에이전트에서 시작하세요" }).click();
+    await page.getByRole("button", { name: "빈 에이전트로 시작" }).click();
     await expect(page).toHaveURL(/\/agents\/[0-9a-f-]{36}$/);
     await page.goto(`${new URL(page.url()).pathname}/deploy`);
     await page.getByRole("textbox", { name: "배포 이름" }).fill(name);
@@ -47,7 +47,7 @@ test.describe("팀 · 채널", () =>
 
         const members = page.getByRole("dialog");
 
-        await members.getByRole("button", { name: "팀원 더하기" }).click();
+        await members.getByRole("button", { name: "팀원 추가" }).click();
         await page.getByRole("menuitem", { name: new RegExp(agent) }).click();
         await expect(members.getByRole("list", { name: "팀원" })).toContainText(agent);
         await page.keyboard.press("Escape");
@@ -84,7 +84,7 @@ test.describe("팀 · 채널", () =>
         await page.goto("/sessions");
         await channel.click();
         await expect(page.locator('[data-slot="channel-header"]').getByRole("heading", { name: project })).toBeVisible();
-        await expect(page.getByRole("tab")).toHaveText(["메시지", "메모리", "파일 및 링크"]);
+        await expect(page.getByRole("tab")).toHaveText(["메시지", "계획", "메모리", "파일 및 링크"]);
         await expect(page.getByRole("region", { name: "채널의 시작" })).toContainText(`코디네이터(${agent})`);
         await page.getByRole("tab", { name: "메모리" }).click();
         await expect(page.getByText("아직 메모리가 없어요")).toBeVisible();
@@ -98,12 +98,12 @@ test.describe("팀 · 채널", () =>
 
         const file = page.getByRole("region", { name: "브리프.md" });
 
-        await expect(file.getByText("판 1", { exact: true }).first()).toBeVisible();
+        await expect(file.getByText("버전 1", { exact: true }).first()).toBeVisible();
         await file.getByRole("button", { name: "고치기" }).click();
         await file.getByRole("textbox", { name: "내용" }).fill("# 둘째 판");
-        await file.getByRole("button", { name: "새 판으로 저장" }).click();
-        await expect(file.getByRole("list", { name: "내력" }).getByRole("listitem")).toHaveCount(2);
-        await expect(file.getByRole("button", { name: /판 2.*지금 판/ })).toBeVisible();
+        await file.getByRole("button", { name: "새 버전으로 저장" }).click();
+        await expect(file.getByRole("list", { name: "버전 기록" }).getByRole("listitem")).toHaveCount(2);
+        await expect(file.getByRole("button", { name: /버전 2.*지금 버전/ })).toBeVisible();
 
         // 루트 메뉴 「에이전트」로 들어갔다가 「←」로 맨 위 겹으로 돌아온다
         await page.getByRole("list", { name: "루트 메뉴" }).getByRole("link", { name: "에이전트" }).click();
@@ -113,5 +113,19 @@ test.describe("팀 · 채널", () =>
         await page.getByRole("button", { name: "에이전트", exact: true }).click();
         await expect(page.getByRole("list", { name: "채널", exact: true }).getByRole("link", { name: new RegExp(project) })).toBeVisible();
         await expect(page).toHaveURL(/\/agents\/overview$/);
+    });
+
+    test("조직의 「전체」 팀은 사이드바에 서고, 나는 처음부터 팀원이며, 사람에게는 「팀에서 빼기」가 없다", async ({ page }) =>
+    {
+        await page.goto("/sessions");
+        await page.getByRole("list", { name: "팀", exact: true }).getByRole("link", { name: "전체", exact: true }).click();
+        await expect(page).toHaveURL(/\/teams\/[0-9a-f-]{36}$/);
+        await page.getByRole("button", { name: /^팀원 \d+명$/ }).click();
+
+        const members = page.getByRole("dialog");
+
+        await expect(members.getByText("조직의 모든 사람이 들어 있는 팀이에요.", { exact: false })).toBeVisible();
+        await expect(members.getByRole("list", { name: "팀원" })).toContainText(ME.name);
+        await expect(members.getByRole("button", { name: "팀에서 빼기" })).toHaveCount(0);
     });
 });

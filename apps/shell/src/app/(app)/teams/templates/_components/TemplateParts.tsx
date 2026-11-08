@@ -75,7 +75,7 @@ export function FileListEditor({ label, files, readOnly, onChange }: {
                     ))}
                 </ul>
                 {files.length === 0 ? <p className="px-2 py-1.5 text-[length:var(--ui-text-sm)] text-muted-foreground">파일이 없어요.</p> : null}
-                <AddButton label="파일 더하기" readOnly={readOnly} onClick={() => { onChange([...files, { path: "", content: "" }]); setPicked(files.length); }} />
+                <AddButton label="파일 추가" readOnly={readOnly} onClick={() => { onChange([...files, { path: "", content: "" }]); setPicked(files.length); }} />
             </div>
             {file === undefined
                 ? null

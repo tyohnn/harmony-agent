@@ -133,6 +133,9 @@
   `/api/cron/tick` 을 부릅니다(`vercel.json`, 프로젝트의 환경 변수 `CRON_SECRET` 이 있어야 열린다). 둘이 함께 돌아도 장부가 실행을 먼저
   잡아 세션은 하나입니다. Hobby 플랜의 cron 은 하루 한 번 · 한 시간 안의 아무 때라 매분 일정은 Pro 이상에서 돕니다(`docs/findings.md`).
   `KERNEL_SCHEDULER=off` 면 서버 안의 시계는 깨우지 않습니다.
+- ⚠ **`KERNEL_DURABLE=workflow` 이면 실물 차례를 Workflow 의 실행으로 넘깁니다**(`src/workflows/session-turn.ts`, 단계는 `steps.ts`).
+  `instrumentation.ts` 가 커널에 `start()` · `resumeHook()` 포트를 넣고, `next.config.ts` 의 `withWorkflow` 가 `src/app/.well-known/workflow` 에 단계의 창구를
+  짓습니다(커밋하지 않는다). 프록시는 그 창구를 지나지 않습니다. 워크플로의 몸에는 Node 모듈을 들이지 않고, 커널은 단계의 몸 안에서만 불러옵니다.
 - ⚠ **화면의 글과 자리는 실물 앱의 화면 사진을 따릅니다.** 사진으로 확인하지 못한 글은 `docs/findings.md` 에 추측으로 적습니다.
 - ⚠ **문장 안에서 사람(조직의 구성원)은 「{이름} 님」으로 부르고 조사는 「님」에 붙입니다**(「주환 님이 스레드를 완료했어요」 · 「나 님의 승인을 기다리고 있어요.」 · 「완료 · 주환 님」).
   에이전트(배포)의 이름에는 님을 붙이지 않고 받침에 맞는 조사를 씁니다(「카피가 전했어요」). 이름만 서는 칸(구성원 목록 · 얼굴 옆 이름)과 들어온 사람

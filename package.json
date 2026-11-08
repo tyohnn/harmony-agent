@@ -16,11 +16,18 @@
         "lint": "turbo lint",
         "test": "turbo test",
         "typecheck": "turbo typecheck",
-        "e2e": "turbo e2e"
+        "e2e": "turbo e2e",
+        "pr:check": "node scripts/pr-check.mjs",
+        "pr:review": "node scripts/pr-review.mjs",
+        "test:scripts": "node --test scripts/*.test.mjs scripts/pr-check/*.test.mjs",
+        "check:skeleton": "node scripts/skeleton-check.mjs"
     },
     "overrides": {
         "nanoid@5.1.6": "5.1.16",
-        "minimatch@^10": "11.0.5"
+        "@vercel/cli-config": {
+            "zod": "4.6.7"
+        },
+        "minimatch": "11.0.5"
     },
     "allowScripts": {
         "@swc/core": true,

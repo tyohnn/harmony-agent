@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { SessionEvent } from "./events";
-import { fold, pendingApproval } from "./view";
+import { fold, isBusy, pendingApproval } from "./view";
 
 const started: SessionEvent = { kind: "session.started", sessionId: "s1", model: "m", cwd: "/w", tools: ["Read", "Edit"], permissionMode: "default" };
 const said: SessionEvent = { kind: "user.said", text: "README 고쳐 줘" };
@@ -173,6 +173,15 @@ describe("세션 화면 상태", () =>
         expect(pendingApproval(view)).toBeUndefined();
         expect(view.turns.flatMap((turn) => (turn.kind === "calls" ? turn.calls : []))[0]?.status).toBe("failed");
         expect(view.turns.at(-1)).toEqual({ kind: "notice", id: "notice:3", text: "멈췄어요" });
+    });
+
+    it("조각이 끊겨도 차례는 끝나지 않는다. 마감에 닿았으면 도는 중이고, 사람의 답을 기다리느라 멈췄으면 기다리는 중이다", () =>
+    {
+        const sliced = (reason: "deadline" | "approval") => fold([started, said, edit, { kind: "turn.sliced", reason, retry: [], cut: [], costUsd: 0.1 }]);
+
+        expect(sliced("deadline").status).toBe("running");
+        expect(isBusy(sliced("deadline"))).toBe(true);
+        expect(sliced("approval").status).toBe("waiting");
     });
 
     it("DM 의 에이전트가 더 넓은 자리에 쓰려 해서 묻는 것이면 그 자리를 승인 카드에 싣는다", () =>

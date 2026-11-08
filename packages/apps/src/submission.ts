@@ -229,7 +229,7 @@ export const submissionChecks = (input: {
     return [
         { name: "connector", ok: input.connector !== undefined, ...(input.connector === undefined ? { detail: "묶음의 서버 주소로 커넥터를 먼저 등록해 주세요." } : {}) },
         { name: "domain", ok: input.connector?.verified === true || input.connector?.platform === true, ...(input.connector?.verified === true || input.connector?.platform === true ? {} : { detail: "커넥터의 도메인을 확인해 주세요." }) },
-        { name: "reachable", ok: input.scan?.reachable === true, ...(input.scan?.reachable === true ? {} : { detail: "서버에 닿지 않아요. 다시 스캔해 주세요." }) },
+        { name: "reachable", ok: input.scan?.reachable === true, ...(input.scan?.reachable === true ? {} : { detail: "커넥터 주소에 닿지 않아요. 다시 스캔해 주세요." }) },
         { name: "annotations", ok: annotationIssues.length === 0, ...(annotationIssues.length === 0 ? {} : { detail: `도구 주석을 고칠 곳이 ${annotationIssues.length}개 있어요.` }) },
         { name: "privacy", ok: input.read.privacyPolicyUrl !== undefined, ...(input.read.privacyPolicyUrl === undefined ? { detail: "처리방침 주소를 적어 주세요." } : {}) },
         { name: "support", ok: input.read.supportEmail !== undefined || input.read.websiteUrl !== undefined, ...(input.read.supportEmail !== undefined || input.read.websiteUrl !== undefined ? {} : { detail: "지원 메일이나 웹사이트를 적어 주세요." }) },
@@ -243,7 +243,7 @@ export const checksPass = (checks: ReadonlyArray<CheckResult>): boolean => check
 export const CHECK_LABELS: Readonly<Record<CheckName, string>> = {
     connector: "커넥터 등록",
     domain: "도메인 소유 확인",
-    reachable: "서버에 닿음",
+    reachable: "주소에 닿음",
     annotations: "도구 주석",
     privacy: "처리방침",
     support: "지원 창구",
@@ -257,7 +257,7 @@ export const firstReview = (input: { readonly read: BundleRead; readonly checks:
 {
     const added = input.published === undefined ? input.read.permissions : addedPermissions(input.read, input.published.permissions);
     const lines = [
-        input.published === undefined ? "첫 판이에요." : input.read.server.url === input.published.server.url ? "서버 주소는 그대로예요." : "서버 주소가 바뀌었어요.",
+        input.published === undefined ? "첫 버전이에요." : input.read.server.url === input.published.server.url ? "서버 주소는 그대로예요." : "서버 주소가 바뀌었어요.",
         added.length === 0 ? "새로 청하는 권한이 없어요." : `새로 청하는 권한: ${added.join(", ")}.`,
         `도구 ${input.toolCount}개 · 스킬 ${input.read.skills.length}개예요.`,
         checksPass(input.checks) ? "검사를 모두 지났어요. 테스트 케이스대로 써 보고 승인해도 좋아요." : "검사에 걸린 것이 있어요. 거절을 권해요.",
@@ -265,3 +265,28 @@ export const firstReview = (input: { readonly read: BundleRead; readonly checks:
 
     return lines.join(" ");
 };
+
+/** 심사를 부르는 사람. 사람이 아니면 `undefined` 다 */
+export interface ReviewCaller
+{
+    readonly userId: string;
+    readonly role: string;
+}
+
+/**
+ * 심사자인가. 심사자 명부(`OS_REVIEWERS`)가 있으면 거기 적힌 사람만이고, 명부가 비었으면 운영이 아닐 때 조직 소유자다.
+ *
+ * ⚠ 운영에서 명부가 비면 아무도 심사하지 못한다. 소유자가 제 앱을 스스로 승인하는 길을 열지 않는다.
+ */
+export const isReviewerOf = (caller: ReviewCaller | undefined, reviewers: ReadonlyArray<string>, production: boolean): boolean =>
+{
+    if (caller === undefined)
+    {
+        return false;
+    }
+
+    return reviewers.length > 0 ? reviewers.includes(caller.userId) : !production && caller.role === "owner";
+};
+
+/** 심사자 명부. 쉼표로 나눈 사람 번호이고 빈칸은 걷는다 */
+export const reviewerList = (listed: string | undefined): ReadonlyArray<string> => (listed ?? "").split(",").map((entry) => entry.trim()).filter((entry) => entry !== "");

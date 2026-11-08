@@ -14,7 +14,9 @@ import type { SdkQuery, SdkSession } from "../runner/sdk";
 export type FakeStep =
     | { readonly kind: "message"; readonly message: SDKMessage }
     | { readonly kind: "hook"; readonly input: HookInput }
-    | { readonly kind: "permission"; readonly toolName: string; readonly toolUseId: string; readonly input: Record<string, unknown> };
+    | { readonly kind: "permission"; readonly toolName: string; readonly toolUseId: string; readonly input: Record<string, unknown> }
+    /** SDK 의 흐름이 이 오류로 던지며 끝난다. 멈춘 뒤의 SDK 가 결과 대신 이렇게 끝난다(2026-11-07 실물) */
+    | { readonly kind: "throw"; readonly message: string };
 
 export interface FakeSdk
 {
@@ -92,6 +94,13 @@ export const fakeSdk = (steps: ReadonlyArray<FakeStep>, usage?: SDKControlGetCon
                     }
 
                     continue;
+                }
+
+                if (step.kind === "throw")
+                {
+                    await Promise.all(pending.splice(0));
+
+                    throw new Error(step.message);
                 }
 
                 if (step.kind === "permission")

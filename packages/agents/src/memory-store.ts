@@ -7,10 +7,13 @@ import type { DeploymentRun } from "./deployment";
 import { memoryAppAccess } from "./memory-app-access";
 import { memoryAppCredentials } from "./memory-app-credentials";
 import { memoryAppInstallations } from "./memory-app-installations";
+import { memoryAgenda } from "./memory-agenda";
 import { memoryAttachments } from "./memory-attachments";
 import { memoryDriveDownloads } from "./memory-drive-downloads";
 import { memoryLinkPreferences } from "./memory-link-preferences";
 import { memoryCaptures } from "./memory-captures";
+import { memorySystemTurns } from "./memory-system-turns";
+import { memoryTranscripts } from "./memory-transcripts";
 import { memoryMarketplace } from "./memory-marketplace";
 import { memoryAppSubscriptions } from "./memory-app-subscriptions";
 import { memoryChannels } from "./memory-channels";
@@ -22,9 +25,10 @@ import { memoryIdentity } from "./memory-identity";
 import { memoryInbox } from "./memory-inbox";
 import { memoryMembership } from "./memory-membership";
 import { memoryProjects } from "./memory-projects";
-import { memoryTeams } from "./memory-teams";
+import { ensureEveryoneTeam, memoryTeams } from "./memory-teams";
 import { memoryTemplates } from "./memory-templates";
 import type { Instance, SessionRecord, Store } from "./store";
+import type { TranscriptEntry } from "./store-transcripts";
 
 /**
  * 메모리 장부. 계약 테스트의 기준이자 커널 테스트의 장부다. 상태의 모양과 갈고리는 `./ledger` 에 있다.
@@ -48,11 +52,30 @@ const scoped = <T extends { readonly scope?: string }>(row: T): T & { readonly s
 const inMemoryEvents = (): Omit<LedgerHooks, "save"> =>
 {
     const events = new Map<string, Array<RecordingEntry>>();
+    const transcripts = new Map<string, Map<string, Array<TranscriptEntry>>>();
 
     return {
         appendEvent: (sessionId, entry) => events.set(sessionId, [...(events.get(sessionId) ?? []), structuredClone(entry)]),
         readEvents: (sessionId) => structuredClone(events.get(sessionId) ?? []),
-        removeEvents: (sessionId) => events.delete(sessionId),
+        removeEvents: (sessionId) =>
+        {
+            events.delete(sessionId);
+            transcripts.delete(sessionId);
+        },
+        appendTranscript: (sessionId, key, entries) =>
+        {
+            const keys = transcripts.get(sessionId) ?? new Map<string, Array<TranscriptEntry>>();
+
+            keys.set(key, [...(keys.get(key) ?? []), ...structuredClone(entries)]);
+            transcripts.set(sessionId, keys);
+        },
+        readTranscript: (sessionId, key) =>
+        {
+            const found = transcripts.get(sessionId)?.get(key);
+
+            return found === undefined ? undefined : structuredClone(found);
+        },
+        hasTranscript: (sessionId) => [...(transcripts.get(sessionId)?.values() ?? [])].some((entries) => entries.length > 0),
     };
 };
 
@@ -64,9 +87,10 @@ export const memoryStore = (state: LedgerState = emptyLedger(), hooks: LedgerHoo
 
     return {
         kind: "memory",
-        ensureTenant: async (tenant) =>
+        ensureTenant: async (tenant, now) =>
         {
             state.tenants[tenant.id] = { ...tenant };
+            ensureEveryoneTeam(state, tenant.id, now);
             save();
         },
 
@@ -123,6 +147,8 @@ export const memoryStore = (state: LedgerState = emptyLedger(), hooks: LedgerHoo
             }
 
             delete state.sessions[id];
+            // Postgres 는 외래 키의 cascade 로 지운다. 같은 일을 한다
+            state.sessionWakes = Object.fromEntries(Object.entries(state.sessionWakes).filter(([, wake]) => wake.sessionId !== id));
             state.runs = state.runs.map((run) => (run.sessionId === id ? withoutSession(run) : run));
             hooks.removeEvents(id);
             save();
@@ -142,7 +168,7 @@ export const memoryStore = (state: LedgerState = emptyLedger(), hooks: LedgerHoo
             state.sessions[sessionId] = { ...found, updatedAt: now };
             save();
         },
-        readEvents: async (sessionId) => (state.sessions[sessionId] === undefined ? [] : [...hooks.readEvents(sessionId)]),
+        readEvents: async (sessionId, from = 0) => (state.sessions[sessionId] === undefined ? [] : hooks.readEvents(sessionId).slice(from)),
 
         ...memoryProjects(state, save),
         ...memoryTeams(state, save),
@@ -157,9 +183,12 @@ export const memoryStore = (state: LedgerState = emptyLedger(), hooks: LedgerHoo
         ...memoryAppCredentials(state, save),
         ...memoryAppInstallations(state, save),
         ...memoryLinkPreferences(state, save),
+        ...memoryAgenda(state, save),
         ...memoryAttachments(state, save),
         ...memoryDriveDownloads(state, save),
         ...memoryCaptures(state, save),
+        ...memoryTranscripts(state, hooks),
+        ...memorySystemTurns(state, hooks.turnShelf),
         ...memoryMarketplace(state, save),
         ...memoryEnvironments(state, save),
         ...memoryIdentity(state, save),

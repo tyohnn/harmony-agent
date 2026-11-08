@@ -1,10 +1,9 @@
-import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
-
 import { conversationFor, SESSION_META, type AppConversation } from "@os-playground/apps";
 
 import { auditAppCall, withGrants } from "./app-consent";
 import { getApp } from "./apps";
 import { type KernelConfig } from "./config";
+import { openClaims, sealClaims, serverSecret } from "./signing";
 
 /**
  * 앱이 대화를 읽는 열쇠와 읽기 API.
@@ -23,18 +22,7 @@ export { SESSION_META };
 
 const LIFETIME_MS = 60 * 60 * 1000;
 
-const holder = globalThis as typeof globalThis & { osPlaygroundAppSecret?: Buffer };
-
-const secret = (): Buffer =>
-{
-    const fromEnv = process.env.KERNEL_APP_SECRET ?? "";
-
-    holder.osPlaygroundAppSecret ??= fromEnv === "" ? randomBytes(32) : Buffer.from(fromEnv, "utf8");
-
-    return holder.osPlaygroundAppSecret;
-};
-
-const sign = (body: string): string => createHmac("sha256", secret()).update(body).digest("base64url");
+const secret = (): Buffer => serverSecret("raw");
 
 /**
  * 서버의 비밀로 서명한 열쇠. 본문은 `claims` 이고 `e` 가 끝나는 때(밀리초)다. 앱의 열쇠와 시스템 도구의 열쇠(`system-tools/remote.ts`)가 함께 쓴다.
@@ -42,48 +30,19 @@ const sign = (body: string): string => createHmac("sha256", secret()).update(bod
  * ⚠ 열쇠의 종류는 본문의 `k` 로 구분한다. 앱의 열쇠는 `k: "app"` 과 `a`(앱)를, 시스템 도구의 열쇠는 `k: "os"` 를 싣고, 읽는 쪽이 제 종류인지
  *    확인한다. 한 종류의 열쇠를 다른 창구에 내도 듣지 않는다.
  */
-export const signedToken = (claims: Readonly<Record<string, unknown>>): string =>
-{
-    const body = Buffer.from(JSON.stringify(claims), "utf8").toString("base64url");
-
-    return `${body}.${sign(body)}`;
-};
+export const signedToken = (claims: Readonly<Record<string, unknown>>): string => sealClaims(secret(), claims);
 
 const APP_TOKEN = "app";
 
 export const grantToken = (appId: string, sessionId: string, tenantId: string, now: Date): string =>
     signedToken({ k: APP_TOKEN, a: appId, s: sessionId, t: tenantId, e: now.getTime() + LIFETIME_MS });
 
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
-
 /** 서명이 맞고 끝나지 않은 열쇠의 본문. 아니면 `undefined` 다 */
 export const claimsOf = (token: string, now: Date): Record<string, unknown> | undefined =>
 {
-    const [body, signature, ...rest] = token.split(".");
+    const claims = openClaims(secret(), token);
 
-    if (body === undefined || signature === undefined || rest.length > 0)
-    {
-        return undefined;
-    }
-
-    const expected = Buffer.from(sign(body));
-    const given = Buffer.from(signature);
-
-    if (expected.length !== given.length || !timingSafeEqual(expected, given))
-    {
-        return undefined;
-    }
-
-    try
-    {
-        const claims: unknown = JSON.parse(Buffer.from(body, "base64url").toString("utf8"));
-
-        return isRecord(claims) && typeof claims.e === "number" && claims.e > now.getTime() ? claims : undefined;
-    }
-    catch
-    {
-        return undefined;
-    }
+    return claims !== undefined && typeof claims.e === "number" && claims.e > now.getTime() ? claims : undefined;
 };
 
 /** 열쇠가 그 조직의 그 앱 · 그 세션의 것인가 */

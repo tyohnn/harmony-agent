@@ -1,5 +1,5 @@
 import type { ChannelScope, SpaceScope } from "@os-playground/agents";
-import { Blocks, Bot, Code, Cpu, Folder, Sparkles, LayoutDashboard, LayoutGrid, Layers, Link, MessageSquare, Plus, Rocket, Users } from "@os-playground/ui/icons";
+import { Blocks, Bot, Code, Cpu, ExternalLink, Folder, Sparkles, LayoutDashboard, LayoutGrid, Layers, Link, MessageSquare, Plus, Rocket, Users } from "@os-playground/ui/icons";
 
 import { spaceParam } from "./drive";
 
@@ -88,6 +88,10 @@ export const paths = {
     openApp: (appId: string, prompt?: string): string => `/apps/open/${enc(appId)}${prompt === undefined ? "" : `?prompt=${enc(prompt)}`}`,
     /** 앱 › 내 연결. 사람이 자기 이름으로 맺은 앱의 연결 */
     myConnections: (): string => "/apps/connections",
+    /** 앱 › 기본 앱. 「항상 이 앱으로 열기」로 고른 앱을 모아 보고 지운다 */
+    linkDefaults: (): string => "/apps/defaults",
+    /** 「항상 이 앱으로 열기」를 모아 보고(`GET`) 지운다(`DELETE ?key=`) */
+    linkDefaultsApi: (key?: string): string => `/api/drive/defaults${key === undefined ? "" : `?key=${enc(key)}`}`,
     /** 독립 스킬. 앱에 속하지 않은 스킬이고 판이 쌓인다 */
     skills: (): string => "/apps/skills",
     skill: (id: string): string => `/apps/skills/${enc(id)}`,
@@ -134,6 +138,7 @@ export const paths = {
     eventsApi: (id: string): string => `/api/sessions/${enc(id)}/events`,
     /** 승인의 답을 넘기는 창구 */
     permissionsApi: (id: string): string => `/api/sessions/${enc(id)}/permissions`,
+    questionsApi: (id: string): string => `/api/sessions/${enc(id)}/questions`,
     /** 세션에 이어 말하는 창구 */
     messagesApi: (id: string): string => `/api/sessions/${enc(id)}/messages`,
     interruptApi: (id: string): string => `/api/sessions/${enc(id)}/interrupt`,
@@ -181,6 +186,8 @@ export const paths = {
     skillsApi: (archived = false): string => (archived ? "/api/skills?archived=1" : "/api/skills"),
     skillApi: (id: string): string => `/api/skills/${enc(id)}`,
     skillVersionApi: (id: string, version: number): string => `/api/skills/${enc(id)}/versions/${version}`,
+    /** 스킬 판의 파일 하나의 바이트. 글은 `text/plain` 으로 온다 */
+    skillFileApi: (id: string, version: number, path: string): string => `/api/skills/${enc(id)}/versions/${version}/file?path=${enc(path)}`,
     /** 설치한 앱 하나와 지우기 */
     appApi: (appId: string): string => `/api/apps/${enc(appId)}`,
     /** 앱 서버의 화면 틀. 세션을 주면 그 세션을 읽는 열쇠를 함께 받고, 주지 않으면 드라이브에서 연 화면이라 부른 사람의 연결로 읽는다(`drive=1`) */
@@ -250,8 +257,6 @@ export const paths = {
         `/api/drive/raw?space=${enc(spaceParam(space))}&path=${enc(path)}${version === undefined ? "" : `&version=${version}`}${baseVersion === undefined ? "" : `&baseVersion=${baseVersion}`}`,
     /** 메모리 파일의 충돌 하나를 고른다(`POST`) */
     driveContestApi: (space: SpaceScope): string => `/api/drive/contest?space=${enc(spaceParam(space))}`,
-    /** 에이전트 공간의 정리 제안 하나를 받아들이거나 거절한다(`POST`) */
-    driveApprovalApi: (space: SpaceScope): string => `/api/drive/approval?space=${enc(spaceParam(space))}`,
     /** 파일 하나의 공유. 공유 화면 · 공유하기(`PUT`) · 거두기(`DELETE`, 공유의 번호를 주면) */
     driveSharesApi: (space: SpaceScope, path: string, share?: string): string =>
         `/api/drive/shares?space=${enc(spaceParam(space))}&path=${enc(path)}${share === undefined ? "" : `&share=${enc(share)}`}`,
@@ -259,6 +264,7 @@ export const paths = {
     channelApi: (kind: "team" | "project", id: string): string => `/api/channels/${kind}/${enc(id)}`,
     channelJoinApi: (kind: "team" | "project", id: string): string => `/api/channels/${kind}/${enc(id)}/join`,
     channelPurposeApi: (kind: "team" | "project", id: string): string => `/api/channels/${kind}/${enc(id)}/purpose`,
+    channelPlanApi: (kind: "team" | "project", id: string): string => `/api/channels/${kind}/${enc(id)}/plan`,
     /** 채널 스레드에 답하기. 번호는 스레드의 뿌리 메시지다 */
     threadMessagesApi: (messageId: string): string => `/api/threads/${enc(messageId)}/messages`,
     threadDoneApi: (messageId: string): string => `/api/threads/${enc(messageId)}/done`,
@@ -320,6 +326,7 @@ export const navigation = {
     apps: [
         { label: "설치한 앱", href: paths.apps(), icon: Blocks, exact: true },
         { label: "내 연결", href: paths.myConnections(), icon: Link },
+        { label: "기본 앱", href: paths.linkDefaults(), icon: ExternalLink },
         { label: "스킬", href: paths.skills(), icon: Sparkles },
         { label: "스토어", href: paths.store(), icon: LayoutGrid },
         { label: "개발자 콘솔", href: paths.console(), icon: Code },

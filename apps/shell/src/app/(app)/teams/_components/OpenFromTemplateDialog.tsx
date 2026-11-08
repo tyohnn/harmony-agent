@@ -11,6 +11,7 @@ import { Input } from "@os-playground/ui/components/input";
 
 import { paths } from "@/lib/paths";
 import { openFromTemplate, type TeamTemplateView } from "@/lib/templatesApi";
+import { ErrorText } from "@/components/screen/ErrorText";
 
 /**
  * 팀 › 템플릿으로 프로젝트 열기. 팀이 도는 템플릿의 프로젝트 템플릿대로 폴더 · 파일을 세우고, 첫 말이 있으면 팀 코디네이터에게 맡긴다.
@@ -66,7 +67,7 @@ export function OpenFromTemplateDialog({ teamId, template, open, onOpenChange }:
                             )}
                         {project.firstMessage === undefined ? null : <p className="text-muted-foreground">열면 팀 코디네이터에게 첫 말을 보내요.</p>}
                     </div>
-                    {error === null ? null : <p role="alert" className="text-[length:var(--ui-text-sm)] text-destructive">{error}</p>}
+                    {error === null ? null : <ErrorText size="sm">{error}</ErrorText>}
                     <DialogFooter>
                         <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>닫기</Button>
                         <Button type="submit" disabled={saving || name.trim() === ""}>만들기</Button>

@@ -11,6 +11,7 @@ export type { Upload } from "./attachments";
 export type { FileNode, FileRead } from "./files";
 export {
     answer,
+    answerQuestion,
     capabilities,
     deleteSession,
     hasSession,
@@ -34,11 +35,9 @@ export {
 export { agentVersions, createAgent, getAgent, getInstance, hire, instanceMemory, listAgents, listInstances, updateAgent } from "./sessions";
 export type { DeploymentSpec, InstanceMemory } from "./sessions";
 export { deploymentRuns, hookSecret, receiveHook, setDeploymentStatus, setHookTarget, tick, wakeByEvent } from "./sessions";
-export { compileAll, startScheduler, tickClock } from "./scheduler";
+export { compileAll, reviewAll, startScheduler, tickClock } from "./scheduler";
 export { compileCapture, compileMemories } from "./memory-compile";
 export type { Compiler, CompileOutcome } from "./memory-compile";
-export { proposeWrite, resolveApproval } from "./memory-approval";
-export type { ApprovalChoice, ApprovalResolution, ProposalMark } from "./memory-approval";
 export { resolveContest } from "./memory-contest";
 export type { ContestResolution } from "./memory-contest";
 export type { ClockTick } from "./scheduler";
@@ -61,9 +60,14 @@ export type { ChannelFeed, ChannelSessionRef, ChannelMessage, ChannelPost, Chann
 export { addTeamMember, createTeam, getTeam, listTeams, removeTeamMember, setTeamLead } from "./teams";
 export { channelStanding, joinChannel } from "./channel-access";
 export { channelPurpose, purposeOf, setChannelPurpose } from "./channel-purpose";
+export { changePlan, channelPlan, completeThreadPlan } from "./plans";
+export { fireScheduledWake } from "./session-wakes";
+export { runTenantClock } from "./tenant-clock";
+export { SESSION_WAKE_TOPIC, type WakePayload } from "./wake-clock";
+export type { PlanChange, PlanChangeResult } from "./plans";
 export type { PurposeChange } from "./channel-purpose";
 export type { ChannelStanding, Joined } from "./channel-access";
-export type { Actor, Team } from "./teams";
+export type { Actor, Team, TeamMemberRemoval } from "./teams";
 export { compareTemplateVersions, exportTeam, getTemplate, listTemplates, saveTemplate, teamTemplate, templateVersions } from "./templates";
 export type { SavedTemplate, TeamTemplate, Template, TemplateDiff, TemplateIssue, TemplateRecord, TemplateVersion } from "./templates";
 export { injectTemplate, openProjectFromTemplate, previewInjection } from "./template-inject";
@@ -81,6 +85,8 @@ export { moveDriveBytes } from "./drive-bytes";
 export { moveAllOldMemory } from "./memory-move";
 export { linkOpenerConfig, openDriveLink, readDriveLink } from "./drive-links";
 export { linkOpeners } from "./drive-link-openers";
+export { clearLinkDefault, linkDefaultsOf } from "./link-defaults";
+export type { LinkDefault } from "./link-defaults";
 export { readSignedDrive } from "./drive-signed";
 export type { SignedDriveRead } from "./drive-signed";
 export type { LinkChoice, LinkOpening, LinkWidget } from "./drive-links";
@@ -97,15 +103,17 @@ export { receiveAppEvent } from "./app-event-inbox";
 export { appConnection, clientMetadata, disconnectApp, finishAppConnect, oauthCallbackUrl, safeReturnTo, startAppConnect } from "./app-auth/connect";
 export type { AppConnection, ConnectFailure, ConnectFinish, ConnectStart, DisconnectResult, FinishFailure } from "./app-auth/connect";
 export { connectionsFor, sessionConnection } from "./app-auth/connections";
-export { agentAccounts, checkAgentAccount, registerAgent, unregisterAgent } from "./app-auth/agents";
-export type { AgentAccount, AgentAccounts, AgentCheck, AgentRegisterFailure, AgentRegisterResult, AgentUnregisterResult } from "./app-auth/agents";
+export { checkAgentAccount } from "./app-auth/agent-tokens";
+export type { AgentCheck } from "./app-auth/agent-tokens";
+export { agentAccounts, registerAgent, unregisterAgent } from "./app-auth/agents";
+export type { AgentAccount, AgentAccounts, AgentRegisterFailure, AgentRegisterResult, AgentUnregisterResult } from "./app-auth/agents";
 export { publicJwks } from "./assertion-keys";
 export type { ConnectionRow, Connections, SessionConnection } from "./app-auth/connections";
 export type { AppEventResult } from "./app-event-inbox";
 export { appApiUrl, appMessages, grantHeaders, grantTenant, messagesUrl, publicUrl, SESSION_META, sessionGrant, verifyGrant } from "./grants";
 export type { MessagesResult, SessionGrant } from "./grants";
 export { widgetAction, widgetGrant } from "./widgets";
-export { appCalls, appConsent, appGrantOf, auditWidgetTool, grantedPermissions, installWithConsent, setAppGrant, withGrants } from "./app-consent";
+export { appCalls, appConsent, appGrantOf, auditWidgetTool, grantedPermissions, grantedPermissionsOf, installWithConsent, setAppGrant, withGrants } from "./app-consent";
 export type { AppConsent, ConsentInstall } from "./app-consent";
 export { appDriveList, appDriveRead, appDriveSpaces, appDriveWrite, appMemory, appMemoryWrite, appNotify, appSchedule } from "./app-api";
 export type { AppApiResult, AppApiStatus, AppCaller } from "./app-api";
@@ -140,7 +148,14 @@ export type { CaseAdd, EvalRunView, EvalSet, RunStart } from "./app-evals";
 export { evalRunnerFor, realRunner, scriptedRunner } from "./eval-runners";
 export type { CaseRunner } from "./eval-runners";
 export { answerSystemTools } from "./system-tools/mcp";
+export { answerProxy } from "./turn-proxy";
 export { attach, attachable, attachAllowed, detach, listAttached, loadedForSeat } from "./attach";
 export type { Attachable, AttachOutcome, DetachOutcome } from "./attach";
-export { addOrgSkillVersion, archiveOrgSkill, createOrgSkill, decideOrgSkillVersion, listOrgSkills, orgSkillDetail } from "./org-skills";
+export { addOrgSkillVersion, archiveOrgSkill, createOrgSkill, decideOrgSkillVersion, listOrgSkills, orgSkillDetail, orgSkillFile } from "./org-skills";
+export type { SkillUpload, UploadedFile } from "./skill-folders";
 export type { SkillDetail, SkillOutcome, SkillSummary } from "./org-skills";
+export { failTurn, pendingAnswers, runSlice, settleTurn } from "./durable";
+export type { PendingAnswers, SliceInput } from "./durable";
+export { approvalToken, installDurable } from "./durable-port";
+export type { DurablePort, DurableTurn } from "./durable-port";
+export type { ParkedAsk, SliceOutcome } from "./slice";

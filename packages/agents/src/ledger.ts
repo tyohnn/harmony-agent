@@ -10,11 +10,15 @@ import type { DeploymentRun } from "./deployment";
 import type { DriveFile, DriveSpace, FileVersion } from "./drive";
 import type { FileShare } from "./drive-share";
 import type { DriveDownload } from "./store-drive-downloads";
+import type { TurnShelf } from "./memory-system-turns";
+import type { TranscriptEntry } from "./store-transcripts";
 import type { Environment } from "./environment";
 import type { LocalAccount } from "./identity";
 import type { Notification } from "./inbox";
 import type { Memory, MemoryStore, MemoryVersion } from "./memory";
 import type { Invitation } from "./organization";
+import type { PlanItem } from "./plan";
+import type { SessionWake } from "./session-wake";
 import type { OrgSkill, SkillVersion } from "./skill";
 import type { Instance, Project, SessionRecord, Tenant } from "./store";
 import type { Actor, Invitee, Member, Team } from "./team";
@@ -89,6 +93,10 @@ export interface LedgerState
     notifications: Record<string, Notification>;
     /** 번호마다 앱이 청한 다시 깨우기 */
     appWakes: Record<string, AppWake>;
+    /** 번호마다 채널의 계획의 작업(2026-11-06) */
+    planItems: Record<string, PlanItem>;
+    /** 번호마다 세션을 잇는 예약(2026-11-06) */
+    sessionWakes: Record<string, SessionWake>;
 
     /** `<테넌트>/<앱>` 마다 앱의 자격 증명(7b-2). 토큰은 봉인한 글로만 둔다 */
     appCredentials: Record<string, AppCredential>;
@@ -139,6 +147,12 @@ export interface LedgerHooks
     readonly appendEvent: (sessionId: string, entry: RecordingEntry) => void;
     readonly readEvents: (sessionId: string) => ReadonlyArray<RecordingEntry>;
     readonly removeEvents: (sessionId: string) => void;
+    /** SDK 의 대화 기록(`memory-transcripts.ts`). 열쇠는 `transcriptKeyOf` 이고, 적은 적 없는 열쇠면 `undefined` 다 */
+    readonly appendTranscript: (sessionId: string, key: string, entries: ReadonlyArray<TranscriptEntry>) => void;
+    readonly readTranscript: (sessionId: string, key: string) => ReadonlyArray<TranscriptEntry> | undefined;
+    readonly hasTranscript: (sessionId: string) => boolean;
+    /** `os` 창구 · 대리 창구의 도는 차례를 둘 선반(`memory-system-turns.ts`). 장부를 다시 지어도 같은 선반을 넘기면 도는 차례가 남는다. 없으면 새로 만든다 */
+    readonly turnShelf?: TurnShelf;
 }
 
 export const emptyLedger = (): LedgerState => ({
@@ -171,6 +185,8 @@ export const emptyLedger = (): LedgerState => ({
     appCalls: [],
     notifications: {},
     appWakes: {},
+    planItems: {},
+    sessionWakes: {},
     appCredentials: {},
     appInstallations: {},
     linkPreferences: {},

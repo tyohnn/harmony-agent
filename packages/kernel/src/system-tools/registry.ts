@@ -2,6 +2,7 @@ import type { Widening } from "@os-playground/session";
 import { Result, Schema } from "effect";
 
 import type { KernelConfig } from "../config";
+import { errorText, loggedAs } from "../failure";
 
 /**
  * 시스템 도구의 장부(10c). 에이전트가 세션 안에서 부르는 OS 의 도구다. 커널 프로세스 안의 MCP 서버(`os`)로 붙고, 모델에게는
@@ -10,7 +11,7 @@ import type { KernelConfig } from "../config";
  * ⚠ **도구 하나는 이름 · 한국어 설명 · Effect Schema 입력 · 누구에게 주는지 · 읽기만 하는지 · 처리기다.** 이 파일은 그 모양과
  *    고르는 규칙만 들고 SDK 와 zod 를 모른다. SDK 에 넘기는 일은 `sdk.ts` 한 곳이 한다.
  * ⚠ **새 도구 묶음은 이 파일을 고치지 않고 더한다.** 묶음의 파일에서 `defineTool` 로 도구를 만들고 `index.ts` 의 `SYSTEM_TOOLS`
- *    에 한 줄을 더한다. 채널 도구(`channel.read` · `channel.search` · `thread.open` · `summary.update`), 받은편지함 도구(`inbox.report`),
+ *    에 한 줄을 더한다. 채널 도구(`channel.read` · `channel.search` · `thread.open` · `summary.update`),
  *    말 전하기 도구(`thread.send` · `coordinator.send`)가 그 자리다.
  * ⚠ **처리기는 세션을 연 배포의 자격으로 부른다.** 부른 이(`ToolCaller`)는 세션과 그 세션을 연 배포이고, 판정은 처리기가 부르는
  *    커널 API(드라이브 · 채널)가 도메인의 판정 하나로 한다. 장부의 `access` 는 도구를 보여 줄지만 정하는 문이다.
@@ -28,7 +29,7 @@ export interface ToolCaller
     readonly instanceId: string;
     /**
      * DM 을 연 사람이 이 호출 하나를 승인 카드로 허락했다(12b 의 쓰기 쪽, 2026-11-06). 처리기는 이것이 있을 때만 지금 대화보다 넓은 자리에
-     * 쓰고, 그때도 그 자리가 여전히 「묻는 자리」(`*WriteVerdict` 의 `ask`)인지 다시 잰다. SDK 어댑터가 허락의 장부(`ApprovedCalls`)에서
+     * 쓰고, 그때도 그 자리가 여전히 「묻는 자리」(`*WriteVerdict` 의 `ask`)인지 다시 잰다. `os` 창구가 장부의 허락(`remote.ts` 의 `takeApproval`)에서
      * 꺼내 싣고, 모델이 넘긴 값으로는 서지 않는다.
      */
     readonly approved?: true;
@@ -42,12 +43,6 @@ export interface WideningAsk
 {
     readonly widening: Widening;
     readonly refusal: string;
-}
-
-/** 사람이 허락한 호출의 장부. 차례마다 하나이고, 허락 하나는 같은 도구 · 같은 입력의 호출 하나에만 쓰인다(`widening.ts`) */
-export interface ApprovedCalls
-{
-    readonly take: (toolName: string, input: unknown) => boolean;
 }
 
 /**
@@ -87,7 +82,7 @@ export interface ToolSpec<Input extends ToolInput>
     readonly destructive?: boolean;
     /**
      * 녹취를 재생할 때도 처리기를 다시 부르는가. 기본은 아니다. 입력에 녹취를 뜬 날의 장부 번호(공간 · 채널 · 스레드)가 없어
-     * 지금의 장부에서도 뜻이 같은 도구만 켠다. 받은편지함 보고(`inbox.report`)와 코디네이터에게 전하기(`coordinator.send`)가 그렇다
+     * 지금의 장부에서도 뜻이 같은 도구만 켠다. 코디네이터에게 전하기(`coordinator.send`)와 스레드 끝내기(`thread.done`)가 그렇다
      */
     readonly replays?: boolean;
     /**
@@ -116,7 +111,7 @@ export interface SystemTool
     readonly keyOf: (raw: unknown) => string | undefined;
 }
 
-const messageOf = (error: unknown): string => (error instanceof Error ? error.message : String(error));
+const messageOf = (error: unknown): string => (errorText(error));
 
 /** 칸 이름 차례로 적은 JSON. SDK 의 zod 를 지난 값과 모델이 넘긴 값이 칸의 차례만 달라도 같은 열쇠가 되게 한다 */
 const stableJson = (value: unknown): string =>
@@ -150,7 +145,7 @@ export const defineTool = <Input extends ToolInput>(spec: ToolSpec<Input>): Syst
         {
             const decoded = decode(raw);
 
-            return spec.widens === undefined || Result.isFailure(decoded) ? undefined : spec.widens(decoded.success, caller, config).catch(() => undefined);
+            return spec.widens === undefined || Result.isFailure(decoded) ? undefined : spec.widens(decoded.success, caller, config).catch(loggedAs("도구가 넓히는 범위를 읽지 못했어요", undefined));
         },
         keyOf: (raw) =>
         {

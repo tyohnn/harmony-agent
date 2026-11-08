@@ -63,15 +63,31 @@ const NamedActor = Schema.Union([
     Schema.Struct({ type: Schema.Literal("instance"), instanceId: Schema.String, name: Schema.String }),
 ]);
 
+export const SkillFileRow = Schema.Struct({ path: Schema.String, size: Schema.Number, sha256: Schema.String, mediaType: Schema.String });
+
+export type SkillFileRow = typeof SkillFileRow.Type;
+
+export const SkillReviewRow = Schema.Struct({
+    status: Schema.Literals(["passed", "flagged", "unreadable"]),
+    summary: Schema.String,
+    findings: Schema.Array(Schema.Struct({ path: Schema.optionalKey(Schema.String), severity: Schema.Literals(["high", "medium", "low"]), reason: Schema.String })),
+    reviewer: Schema.String,
+    reviewedAt: Schema.String,
+});
+
+export type SkillReviewRow = typeof SkillReviewRow.Type;
+
 export const SkillVersionRow = Schema.Struct({
     version: Schema.Number,
     status: Schema.Literals(["approved", "proposed", "rejected"]),
     description: Schema.String,
     content: Schema.String,
+    files: Schema.Array(SkillFileRow),
     authoredBy: NamedActor,
     authoredAt: Schema.String,
     decidedBy: Schema.optionalKey(Schema.String),
     decidedAt: Schema.optionalKey(Schema.String),
+    review: Schema.optionalKey(SkillReviewRow),
 });
 
 export type SkillVersionRow = typeof SkillVersionRow.Type;
@@ -84,9 +100,38 @@ export const listSkills = (archived = false): Promise<ReadonlyArray<SkillRow> | 
 
 export const skillDetail = async (id: string): Promise<Sent<SkillDetail>> => send(SkillDetail, paths.skillApi(id));
 
-export const createSkill = (name: string, content: string): Promise<Sent<SkillRow>> => send(SkillRow, paths.skillsApi(), json("POST", { name, content }));
+/** 판으로 올릴 것. `SKILL.md` 글 하나이거나 폴더(폴더 안의 경로와 파일)다 */
+export type SkillSource =
+    | { readonly kind: "text"; readonly content: string }
+    | { readonly kind: "folder"; readonly files: ReadonlyArray<{ readonly path: string; readonly file: Blob }> };
 
-export const addSkillVersion = (id: string, content: string): Promise<Sent<unknown>> => send(Schema.Unknown, paths.skillApi(id), json("POST", { content }));
+/** 폴더는 `path` 와 `file` 을 같은 차례로 거듭 싣는다. 파일 이름의 `/` 는 떼어질 수 있어 경로를 따로 싣는다 */
+const sourceBody = (source: SkillSource, name?: string): RequestInit =>
+{
+    if (source.kind === "text")
+    {
+        return json("POST", name === undefined ? { content: source.content } : { name, content: source.content });
+    }
+
+    const form = new FormData();
+
+    if (name !== undefined)
+    {
+        form.append("name", name);
+    }
+
+    for (const each of source.files)
+    {
+        form.append("path", each.path);
+        form.append("file", each.file);
+    }
+
+    return { method: "POST", body: form };
+};
+
+export const createSkill = (name: string, source: SkillSource): Promise<Sent<SkillRow>> => send(SkillRow, paths.skillsApi(), sourceBody(source, name));
+
+export const addSkillVersion = (id: string, source: SkillSource): Promise<Sent<unknown>> => send(Schema.Unknown, paths.skillApi(id), sourceBody(source));
 
 export const decideSkillVersion = (id: string, version: number, decision: "approved" | "rejected"): Promise<Sent<unknown>> =>
     send(Schema.Unknown, paths.skillVersionApi(id, version), json("POST", { decision }));

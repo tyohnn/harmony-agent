@@ -71,6 +71,8 @@ export default tseslint.config(
             "**/dist/**",
             "**/.turbo/**",
             "**/next-env.d.ts",
+            // Workflow 의 플러그인이 빌드마다 짓는 단계의 창구다
+            "**/.well-known/workflow/**",
                 // tyohnn 이 내려준 원본이다. 손으로 고치지 않는 자리라 잴 것도 없다
             "packages/ui/src/components/**",
             "packages/ui/src/blocks/**",

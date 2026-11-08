@@ -1,5 +1,8 @@
 {
     "$schema": "https://turbo.build/schema.json",
+    // 테스트 파일과 마이그레이션처럼 build 입력에 없는 파일만 바뀐 커밋은 build 에 영향 없음으로 본다.
+    // `pr:check` 의 `--affected` 가 이 판정을 쓴다
+    "futureFlags": { "affectedUsingTaskInputs": true },
     // 워크스페이스의 tsconfig 대부분이 이 파일을 extends 한다. turbo 는 워크스페이스 밖의 파일을 보지
     // 않으므로 적지 않으면 컴파일 옵션을 바꿔도 typecheck 가 이전 결과를 캐시에서 돌려준다.
     // 패키지 하나가 저장소의 다른 자리를 읽는 경우는 그 패키지의 turbo.json 이 inputs 로 적는다
@@ -42,7 +45,7 @@
         },
         "build": {
             "dependsOn": ["^build"],
-            "outputs": [".next/**", "!.next/cache/**", "dist/**"]
+            "outputs": [".next/**", "!.next/cache/**", "dist/**", "src/app/.well-known/workflow/**"]
         },
         // 떠 있는 Promise 검사는 의존 패키지의 타입을 읽으므로 `^lint` 로 의존의 해시를 물린다.
         // 규칙은 루트 설정에 있고 도메인 층은 층 표에서 읽으므로 둘을 inputs 에 적는다

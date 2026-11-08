@@ -1,3 +1,4 @@
+import type { Tone } from "@os-playground/blocks/tone";
 import { Schema } from "effect";
 
 /**
@@ -82,7 +83,7 @@ export const issueText = (issue: typeof ScanIssue.Type): string =>
     switch (issue.kind)
     {
         case "unreachable":
-            return "서버에 닿지 않아요.";
+            return "커넥터 주소에 닿지 않아요.";
         case "auth-unreadable":
             return "로그인 정보를 읽지 못했어요.";
         case "missing-title":
@@ -181,13 +182,13 @@ export const SubmissionScreenView = Schema.Struct({
 export type SubmissionScreenView = typeof SubmissionScreenView.Type;
 
 /** 제출의 상태를 배지로 */
-export const SUBMISSION_STATUS: Readonly<Record<SubmissionStatus, { readonly label: string; readonly tone: "secondary" | "outline" | "destructive" }>> = {
-    submitted: { label: "심사 대기", tone: "outline" },
-    in_review: { label: "심사 중", tone: "outline" },
-    approved: { label: "승인됨", tone: "secondary" },
-    rejected: { label: "거절됨", tone: "destructive" },
-    published: { label: "게시됨", tone: "secondary" },
-    withdrawn: { label: "거둠", tone: "outline" },
+export const SUBMISSION_STATUS: Readonly<Record<SubmissionStatus, { readonly label: string; readonly tone: Tone }>> = {
+    submitted: { label: "심사 대기", tone: "neutral" },
+    in_review: { label: "심사 중", tone: "info" },
+    approved: { label: "승인됨", tone: "success" },
+    rejected: { label: "거절됨", tone: "danger" },
+    published: { label: "게시됨", tone: "success" },
+    withdrawn: { label: "취소됨", tone: "neutral" },
 };
 
 /** 심사의 사건을 한 줄로 */
@@ -196,7 +197,7 @@ export const eventText = (event: EventView): string =>
     const who = event.actor.kind === "publisher" ? "개발자" : event.actor.kind === "reviewer" ? "심사자" : event.actor.kind === "agent" ? "1차 검토" : "시스템";
     const what: Readonly<Record<string, string>> = {
         submitted: "제출했어요",
-        withdrawn: "거뒀어요",
+        withdrawn: "취소했어요",
         "review-started": "심사를 시작했어요",
         approved: "승인했어요",
         rejected: "거절했어요",
@@ -211,7 +212,7 @@ export const eventText = (event: EventView): string =>
 export const CHECK_NAMES: Readonly<Record<string, string>> = {
     connector: "커넥터 등록",
     domain: "도메인 소유 확인",
-    reachable: "서버에 닿음",
+    reachable: "주소에 닿음",
     annotations: "도구 주석",
     privacy: "처리방침",
     support: "지원 창구",

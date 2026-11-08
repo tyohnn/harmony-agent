@@ -70,7 +70,7 @@ export function Composer(props: ComposerProps)
     {
         const big = files.find((file) => file.size > MAX_UPLOAD_BYTES);
 
-        setNotice(big === undefined ? null : `${big.name} 은 20MB 가 넘어 붙이지 않았어요.`);
+        setNotice(big === undefined ? null : `「${big.name}」 파일은 20MB가 넘어 붙이지 않았어요.`);
 
         const read = await Promise.all(files.filter((file) => file.size <= MAX_UPLOAD_BYTES).map(async (file): Promise<Attached> => ({
             id: (counter.current += 1),

@@ -115,13 +115,6 @@ export function SessionHeader(props: SessionHeaderProps)
                     <ChevronDown className="shrink-0" aria-hidden />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="start" className="min-w-56" onKeyDown={shortcut}>
-                    <DropdownMenuSub>
-                        <DropdownMenuSubTrigger>다음에서 열기</DropdownMenuSubTrigger>
-                        <DropdownMenuSubContent>
-                            <DropdownMenuItem disabled>VS Code</DropdownMenuItem>
-                            <DropdownMenuItem disabled>터미널</DropdownMenuItem>
-                        </DropdownMenuSubContent>
-                    </DropdownMenuSub>
                     <DropdownMenuItem onClick={startRename}>이름 변경<DropdownMenuShortcut>R</DropdownMenuShortcut></DropdownMenuItem>
                     <DropdownMenuItem onClick={copyLink}>링크 복사<DropdownMenuShortcut>C</DropdownMenuShortcut></DropdownMenuItem>
                     <DropdownMenuSub>
@@ -130,7 +123,6 @@ export function SessionHeader(props: SessionHeaderProps)
                             <DropdownMenuItem onClick={() => props.onToggle("events")}>사건과 훅</DropdownMenuItem>
                         </DropdownMenuSubContent>
                     </DropdownMenuSub>
-                    <DropdownMenuItem disabled>클라우드 환경 편집</DropdownMenuItem>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem onClick={props.onArchive}>보관<DropdownMenuShortcut>A</DropdownMenuShortcut></DropdownMenuItem>
                     <DropdownMenuItem variant="destructive" onClick={() => setDeleting(true)}>삭제<DropdownMenuShortcut>D</DropdownMenuShortcut></DropdownMenuItem>
@@ -177,7 +169,7 @@ export function SessionHeader(props: SessionHeaderProps)
                     >
                         <Input aria-label="세션 이름" value={name} autoFocus onChange={(event) => setName(event.target.value)} />
                         <DialogFooter>
-                            <Button type="button" variant="ghost" onClick={() => setRenaming(false)}>취소</Button>
+                            <Button type="button" variant="ghost" onClick={() => setRenaming(false)}>닫기</Button>
                             <Button type="submit" disabled={name.trim() === ""}>바꾸기</Button>
                         </DialogFooter>
                     </form>
@@ -191,7 +183,7 @@ export function SessionHeader(props: SessionHeaderProps)
                         <AlertDialogDescription>대화 기록과 작업 폴더가 함께 지워져요. 되돌릴 수 없어요.</AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
-                        <AlertDialogCancel>취소</AlertDialogCancel>
+                        <AlertDialogCancel>닫기</AlertDialogCancel>
                         <AlertDialogAction variant="destructive" onClick={props.onDelete}>삭제</AlertDialogAction>
                     </AlertDialogFooter>
                 </AlertDialogContent>

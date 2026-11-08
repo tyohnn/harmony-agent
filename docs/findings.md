@@ -912,6 +912,7 @@ REST 를 흉내 낸 `fetch` 로만 쟀습니다. 문서는 2026-11-05 에 읽었
 | 「어느 앱으로 열까요?」 · 「항상 이 앱으로 열기」 · 「다른 앱으로 열기」의 자리와 글 | 추측 | 구글 드라이브 · macOS 의 「다음으로 열기」를 떠올려 지었다. 화면 사진으로 견주지 않았다 |
 | 링크가 아닌 파일을 `mediaTypes` 로 열고, 앱 도구가 서명한 주소를 받는 길 | 테스트 · e2e | `packages/kernel/src/drive-links.test.ts` 와 `apps/shell/e2e/drive-links.spec.ts`(PDF 를 올리고 「앱으로 열기」 → 고르기 → 앱 화면, 앱에 넘긴 주소로 쿠키 없이 받기, 고친 주소는 403). 화면 사진 2장(2026-11-06) |
 | 앱 서버가 서명한 주소로 파일을 내려받는지 | e2e | 본보기 앱의 `open_file` 이 받은 주소를 앱 서버에서 `fetch` 해 바이트 수를 카드에 보이고, e2e 가 올린 PDF 의 크기와 같음을 잰다(`drive-links.spec.ts`). 받은 때는 `os.drive_download.received_at` 에 남는다 |
+| 「기본 앱」 화면의 자리 · 글(사이드바 「기본 앱」, 「지우기」, 「지금은 쓸 수 없어요」) | 추측 | 실물 서비스의 기본 앱 설정을 견주지 않고 지었다. 지운 앱·거둔 권한의 줄을 보이는 쪽을 골랐다. 동작은 커널 테스트와 e2e(`drive-links.spec.ts`), 화면 사진 1장(2026-11-06) |
 | 실제 PDF 앱이 그 주소로 PDF 를 그리는지 | 추측 | 본보기 앱은 바이트 수만 센다. 실제 PDF 앱의 도구 모양(`{ url, name, mediaType }`)은 우리 매니페스트의 칸이다 |
 | 내려받기 주소의 5분이 화면이 오래 열려 있을 때도 맞는지 | 추측 | 화면을 연 뒤 5분이 지나면 화면이 들고 있는 주소가 끝난다. 다시 열면 새 주소를 받는다. 오래 열어 두는 화면은 아직 보지 못했다 |
 
@@ -964,3 +965,57 @@ Console 열쇠(`CLAUDE_API_KEY`)로 뜬 아홉 녹취와, 그것으로 도는 e2
 | 백그라운드 정리기는 실물 모드에서 30초마다 돌았고 날것 열 개를 모두 정리했다. 다음 다섯 가지가 나왔다. ① 프로젝트의 사실을 두 배포의 **에이전트 공간**에도 적었다(공개 프로젝트라 청중 안이지만 배운 자리가 아니다. 비공개 채널의 날것은 `compileTargets` 가 에이전트 공간에 올리지 않으므로 새지는 않는다) ② 깨우는 말 · 차례의 경과를 에이전트 메모리로 적었다 ③ MEMORY.md 에 이미 있는 사실을 새 파일로 겹쳐 적었다 ④ 모델이 이름 · 설명을 주지 않으면 사실의 앞 여섯 낱말에서 끊은 이름(`firstWords`)과 「…에 대해 배운 것」이 선다 ⑤ 한 파일을 사실마다 따로 고쳐 써서 한 번에 판이 2에서 4로 올랐다. ①②③은 고쳤다(깨우는 말로 연 차례는 쌓지 않고, `dropDuplicateFacts` 가 겹치는 사실을 버리고, 프롬프트에 경과 · 중복 · 에이전트 자리의 범위를 적었다). ④⑤는 열린 채다. 고친 뒤의 실물 확인은 하지 않았다(가짜 정리기 테스트로만 잼) | 장부(`.sessions/ledger`)의 `driveLog` · 파일 본문. 정리기의 비용은 녹취에 없어 재지 못했다 |
 | 채널의 브리핑에 실린 「메모리」 단락과 시스템 프롬프트의 메모리가 실물 차례에서 어림 2천 토큰 안에 드는지 | 도메인 테스트(`memory-folder.test.ts` · `channel-briefing.test.ts`)로만 쟀다. 실물의 토큰 수는 재지 않았다 |
 | 녹취를 재생해도 브리핑은 지금의 장부로 다시 지어져 메모리 단락이 서고, 녹취의 `summary_update` 호출은 그대로 선다 | 커널 테스트(`channel-session-recorded.test.ts`) · e2e(`channel-session.spec.ts`) |
+
+## 내장 도구의 다시 정의(2026-11-06)
+
+`docs/decisions/2026-11-06-내장-도구를-다시-정의하고-계획과-예약은-장부에-둔다.md` 입니다. 실물 녹취는 새로 뜨지 않았습니다.
+
+| 본 것 | 근거 |
+|---|---|
+| SDK 0.3.318 · CLI 2.1.318 의 `init` 에 `Glob` · `Grep` 이 없다 | 녹취(`recordings/` 의 23개 모두, `init` 의 `tools` 를 grep 으로 셌다) |
+| 같은 `init` 에 `TaskCreate` · `TaskGet` · `TaskList` · `TaskUpdate` 도 없다. `allowedTools` 에 넣으면 켜진다고 본다 | 녹취로는 없음을 보았고, 켜지는지는 문서와 추측이다. SDK 에 `CLAUDE_CODE_ENABLE_TASKS` 가 있어 그 변수가 필요할 수도 있다. 다음 실물에서 `init` 을 본다 |
+| 클로드 코드의 예약(`CronCreate`)은 세션 안의 것이라 세션이 끝나면 사라지고 7일 뒤 끝나며, `CLAUDE_CODE_DISABLE_CRON` 으로 끈다. `ScheduleWakeup` 은 `/loop` 의 몸통이다 | Claude Code 공식 문서(2026-11-06 에 읽음) |
+| `AskUserQuestion` 은 `canUseTool` 로 오고, 허락할 때 `updatedInput.answers`(물음의 글 → 고른 보기의 이름, 여럿이면 쉼표)를 실으면 모델이 그 답을 읽는다 | SDK 문서와 타입. 실물 녹취로는 보지 못했다. 질문 카드의 e2e 는 다음 실물 녹취와 함께 둔다 |
+| 모델이 `wake.schedule` · `plan.update` 를 내장 도구 대신 고르는지 | 추측. 도구 설명과 채널 브리핑의 한 줄만 적었다 |
+
+### 세션 예약의 Vercel Schedules 길(2026-11-06)
+
+- 근거(문서 · SDK 타입): 동적 예약은 큐 토픽만 겨누고, 지터 1~15분, 중복 전달이 있을 수 있다. `@vercel/queue` 소비자는 `vercel.json` 의 `experimentalTriggers` 로 푸시된다.
+- 추측: 실제 배포에서 `KERNEL_WAKE_CLOCK=vercel` 로 켰을 때 Next 라우트가 트리거로 불리는지는 확인하지 못했다. 켜기 전까지는 `tick` 이 기본이다.
+
+## 실행기 밖의 대리 창구(2026-11-06, C-5)
+
+실물로 한 번 돌렸다(SDK 로컬 프로세스 · `claude-sonnet-5-5` · 앱 서버는 가짜 MCP 서버 하나). 대리 창구(`turn-proxy.ts`)를 작은 HTTP 서버에 붙이고 `runReal` 을 `inlineHost` 로 돌려, 모델 호출과 앱 도구 호출이 모두 창구를 지나게 했다.
+
+| 본 것 | 근거 |
+|---|---|
+| `ANTHROPIC_BASE_URL` 에 창구의 `model` 길을, `ANTHROPIC_AUTH_TOKEN` 에 대리 열쇠를, `ANTHROPIC_API_KEY` 에 빈 값을 주면 클로드 코드가 모델 호출을 창구로 보내고 차례가 끝까지 돈다(`POST v1/messages`, `POST v1/messages/count_tokens`) | 실물 한 번. 사건은 `tool.called` → `tool.returned("pong-from-notes")` → `assistant.text` → `session.finished` |
+| MCP 머리의 `Bearer ${OS_PLAYGROUND_PROXY_TOKEN}` 을 `--mcp-config` 의 http 서버에서도 클로드 코드가 환경 변수로 채운다. 앱 서버는 창구가 붙인 `x-os-playground-token` 만 받고 `authorization` 은 받지 않는다 | 같은 실물. 앱 서버가 받은 머리를 찍었다 |
+| 클로드 코드는 모델 길 말고도 시작할 때 `HEAD <기준 주소>/api/hello`(연결 확인)를 보낸다. 창구는 허용하지 않아 404 로 답하고 차례는 그대로 돈다 | 같은 실물. 창구가 받은 요청 목록의 첫 줄 |
+| `count_tokens` 를 도구 수만큼 여러 번 부른다. 모델 길의 허용 목록에 `count_tokens` 가 있어야 한다 | 같은 실물 |
+| 창구는 스트림(SSE)을 그대로 돌려준다. 단 이 실물은 Next 가 아니라 `node:http` 로 붙였다 | 같은 실물. Next 라우트 위에서 끊김 없이 흐르는지는 **추측**이다 |
+
+### SDK 의 대화 기록 옮겨 적기(`sessionStore`, 2026-11-06)
+
+결정 노트는 `docs/decisions/2026-11-06-에이전트의-차례는-Workflow-SDK-의-단계로-나눠-돌리고-durable-harness-는-쓰지-않는다.md` 입니다.
+
+| 본 것 | 근거 |
+|---|---|
+| `resume` 과 `sessionStore` 를 함께 주면 SDK 는 `query()` 를 열기 전에 `load` 를 한 번 부르고, 받은 줄로 이어 간다. 줄을 주면 디스크에 그 세션이 없어도 대화가 이어진다 | 실물 탐침 한 번(0.3.318, 녹취는 남기지 않았다) |
+| `load` 가 `null` 이면 「No conversation found with session ID」로 끝난다. 디스크의 파일은 보지 않는다 | 실물 탐침(같은 때) |
+| `append` 는 차례 동안 묶음으로 여러 번 오고, 쓰기는 디스크에 먼저 하고 그 뒤에 온다(dual-write) | 실물 탐침, SDK 타입의 설명 |
+| 실패한 `append` 는 세 번까지 다시 오고, 끝내 못 적은 묶음은 버린 채 차례를 그대로 돈다 | SDK 타입의 설명. 실물로는 보지 않았다 |
+
+### 차례를 Workflow 의 단계로 돌리기(`KERNEL_DURABLE=workflow`, 2026-11-07)
+
+결정 노트는 `docs/decisions/2026-11-06-에이전트의-차례는-Workflow-SDK-의-단계로-나눠-돌리고-durable-harness-는-쓰지-않는다.md` 의 PR 3 절입니다.
+
+| 본 것 | 근거 |
+|---|---|
+| 창에서 연 실물 세션의 차례가 로컬 World 의 단계(`/.well-known/workflow/v1/flow`, 26초) 안에서 끝까지 돌고, 사건은 한 서버에서 돈 차례와 같다 | 실물 한 번, 녹취 `recordings/20261107-022701.jsonl` |
+| 프록시가 단계의 창구를 지나면 요청의 몸을 먼저 읽어 단계가 돌지 않는다(「detached ArrayBuffer」) | 로컬 World 로 돌려 본 것(열쇠 없이) |
+| 기본 권한 방식에서 이 차례는 승인을 묻지 않았다. 모델이 `sed -i` 로 README 를 고쳤다 | 같은 녹취 |
+| 부드러운 마감(25초로 줄였다)보다 먼저 끝나 조각이 끊기지 않았다. 「멈춘 차례의 결과는 `success` 가 아니다」와 단계 하나의 한도는 아직 **추측**이다 | 같은 실물 |
+| 마감에 닿아 멈춤(`interrupt`)을 보내면 SDK 는 결과 메시지 없이 「Claude Code returned an error result: [ede_diagnostic] result_type=user …」로 던진다. 처음엔 이것을 실패로 내 차례가 끝났다. 멈춤을 보낸 뒤의 오류는 끊긴 조각으로 읽도록 고쳤다. 「멈춘 차례의 결과는 `success` 가 아니다」는 맞았다(결과가 아예 없다) | 실물(마감 8초, 같은 날), 녹취는 남기지 않았다 |
+| 고친 뒤 마감 7초로 돌리자 두 번째 도구에서 거절 → `turn.sliced` → 다음 조각이 SDK 의 같은 세션(`session.started` 의 번호가 같다)을 `resume` 으로 잇고, 거절된 호출을 같은 넣은 값으로 다시 불러 잘 끝났다 | 실물, 녹취 `recordings/20261107-074927.jsonl` |
+| 단계를 처음 띄울 때 실행기 준비에 12초쯤 걸렸고, 데운 뒤에는 2초쯤이다. 마감이 짧으면 첫 도구부터 거절될 수 있다. 기본 마감(10분)에서는 문제가 아니다 | 같은 실물들 |

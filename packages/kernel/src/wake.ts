@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { appWakeEvent } from "@os-playground/apps";
 import type { TurnOptions } from "@os-playground/session";
 import { acceptsTrigger, announcesRun, archiveVerdict, dueAt, hookMessage, outboundEvent, pausesOn, runEventType, statusAfter, statusEventType, type DeploymentEventType, type DeploymentRun, type ChannelScope, type DeploymentStatus, type HookTarget, type Instance, type PausedReason, type RunError, type RunOutcome, type RunSource, type RunTrigger, type StatusAction } from "@os-playground/agents";
+import { Option, Schema } from "effect";
 
 import { rosterOf, visibleChannel } from "./access";
 import { forgetAgentAccounts } from "./app-auth/agents";
@@ -27,6 +28,8 @@ import { sendMessage, startInstanceSession, type OutgoingMessage, type StartedSe
  * ⚠ 서버 안에서 30초마다 깨우는 것은 로컬 개발용이다(`startScheduler`). 배포한 서버는 함수가 잠들기 때문에 Vercel Cron 이나
  *    Workflow 가 같은 `tick` 을 부르게 한다.
  */
+const decodeJson = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown));
+
 const GRACE_MS = 90_000;
 const INTERVAL_MS = 30_000;
 
@@ -268,16 +271,11 @@ const payloadOf = (body: string, name: string): { readonly parsed: unknown; read
 
     const data = Buffer.from(body, "utf8").toString("base64");
 
-    try
-    {
-        const parsed: unknown = JSON.parse(body);
+    const parsed = decodeJson(body);
 
-        return { parsed, uploads: [{ name: `${name}.json`, mediaType: "application/json", data }] };
-    }
-    catch
-    {
-        return { parsed: body, uploads: [{ name: `${name}.txt`, mediaType: "text/plain", data }] };
-    }
+    return Option.isSome(parsed)
+        ? { parsed: parsed.value, uploads: [{ name: `${name}.json`, mediaType: "application/json", data }] }
+        : { parsed: body, uploads: [{ name: `${name}.txt`, mediaType: "text/plain", data }] };
 };
 
 /** 웹훅의 말을 보낸다. 마지막 세션을 잇는 배포는 그 세션에 이어 말하고, 그 세션이 없으면 새로 연다 */

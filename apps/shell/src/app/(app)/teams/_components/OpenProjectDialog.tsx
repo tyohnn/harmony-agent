@@ -14,6 +14,7 @@ import { PurposeInput } from "@/components/channel/PurposeField";
 import { VisibilityChoice } from "@/components/channel/VisibilityChoice";
 import { paths } from "@/lib/paths";
 import { actorKey, listTeams, openProject, teamDetail, type TeamDetail, type TeamRow, type Visibility } from "@/lib/teamsApi";
+import { ErrorText } from "@/components/screen/ErrorText";
 
 /**
  * 팀 › 프로젝트 열기. 이름 · 함께할 다른 팀 · 코디네이터를 고르고 열면 그 프로젝트의 화면으로 간다.
@@ -50,15 +51,25 @@ export function OpenProjectDialog({ team, open, onOpenChange }: { readonly team:
             return;
         }
 
-        void listTeams().then(async (teams) =>
-        {
-            const rest = (teams ?? []).filter((row) => row.id !== team.team.id);
-            const details = await Promise.all(rest.map(async (row) => [row.id, await teamDetail(row.id)] as const));
-
-            setOthers(rest);
-            setRosters(Object.fromEntries(details.flatMap(([id, sent]) => (sent.ok ? [[id, sent.value.members]] : []))));
-        });
+        void listTeams().then((teams) => setOthers((teams ?? []).filter((row) => row.id !== team.team.id)));
     }, [open, team.team.id]);
+
+    /** 팀을 고를 때 그 팀의 명단만 읽는다. 코디네이터 후보는 고른 팀의 에이전트뿐이라 고르지 않은 팀은 읽지 않는다 */
+    const pick = (id: string, checked: boolean): void =>
+    {
+        setPicked((current) => (checked ? new Set([...current, id]) : new Set([...current].filter((each) => each !== id))));
+
+        if (checked && rosters[id] === undefined)
+        {
+            void teamDetail(id).then((sent) =>
+            {
+                if (sent.ok)
+                {
+                    setRosters((current) => ({ ...current, [id]: sent.value.members }));
+                }
+            });
+        }
+    };
 
     const candidates = [...team.members, ...[...picked].flatMap((id) => rosters[id] ?? [])]
         .filter(isAgent)
@@ -110,7 +121,7 @@ export function OpenProjectDialog({ team, open, onOpenChange }: { readonly team:
                                             <Checkbox
                                                 id={`team-${other.id}`}
                                                 checked={picked.has(other.id)}
-                                                onCheckedChange={(checked) => setPicked((current) => (checked ? new Set([...current, other.id]) : new Set([...current].filter((id) => id !== other.id))))}
+                                                onCheckedChange={(checked) => pick(other.id, checked)}
                                             />
                                             <FieldLabel htmlFor={`team-${other.id}`} className="font-normal">{other.name}</FieldLabel>
                                         </Field>
@@ -126,7 +137,7 @@ export function OpenProjectDialog({ team, open, onOpenChange }: { readonly team:
                         </NativeSelect>
                         {lead === null && candidates.length === 0 ? <FieldDescription>에이전트를 팀원으로 추가하면 코디네이터로 고를 수 있어요.</FieldDescription> : null}
                     </Field>
-                    {error === null ? null : <p role="alert" className="text-[length:var(--ui-text-sm)] text-destructive">{error}</p>}
+                    {error === null ? null : <ErrorText size="sm">{error}</ErrorText>}
                     <DialogFooter>
                         <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>닫기</Button>
                         <Button type="submit" disabled={saving || name.trim() === "" || (lead === null && chosen === undefined)}>만들기</Button>

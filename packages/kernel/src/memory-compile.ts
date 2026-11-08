@@ -9,7 +9,6 @@ import {
     MEMORY_INDEX,
     MEMORY_PROFILE,
     memoryLinks,
-    needsApproval,
     planFacts,
     toolPathOf,
     type CaptureKind,
@@ -26,8 +25,8 @@ import type { KernelConfig } from "./config";
 import { listSpace, readDriveFile, writeDriveFile, type DriveCaller } from "./drive";
 import { fullRoster } from "./drive-access";
 import { readSpaceFile, textOf } from "./drive-bytes";
-import { proposeWrite } from "./memory-approval";
 import { markContested } from "./memory-contest";
+import { errorText } from "./failure";
 
 /**
  * 백그라운드 정리기(compile, 2026-11-06, Living Brain 의 compile, `docs/decisions/2026-11-06-메모리는-날것을-쌓고-백그라운드에서-정리한다.md`).
@@ -41,8 +40,8 @@ import { markContested } from "./memory-contest";
  *
  * ⚠ **모델은 포트(`Compiler`) 뒤에 있다.** 실물은 Haiku 5.5(`compiler-anthropic.ts`)이고 테스트는 가짜를 넣는다. 실물 모드가 아니면 시계가 부르지 않는다.
  * ⚠ **한 날것은 한 번만 잡힌다**(장부의 `claimCaptures`). 실패하면 세 번까지 다시 기다리고 그다음은 실패로 둔다(`afterFailure`).
- * ⚠ 새 파일을 만들면 DM 의 MEMORY.md 에 `[[이름]]` 한 줄을 더한다. 팀 · 프로젝트의 MEMORY.md 는 코디네이터의 자리이고, 에이전트의 MEMORY.md 는 모든 대화에 실리므로 손대지 않는다.
- * ⚠ 에이전트 자리의 사실은 따로 뽑는다. 다른 자리의 PROFILE.md 가 에이전트 자리에 쓸 것을 이끌지 못하게 한다.
+ * ⚠ 새 파일을 만들면 DM 의 MEMORY.md 에 `[[이름]]` 한 줄을 더한다. 팀 · 프로젝트의 MEMORY.md 는 코디네이터의 자리라 손대지 않는다.
+ * ⚠ **에이전트 공간은 정리기가 읽지도 쓰지도 않는다**(2026-11-08). 모델에 보이는 자리는 팀 · 프로젝트 · DM 뿐이다.
  */
 
 /** 자리 하나를 모델에 보이는 것 */
@@ -89,8 +88,6 @@ export interface CompileOutcome
 {
     readonly written: ReadonlyArray<string>;
     readonly contested: ReadonlyArray<string>;
-    /** 에이전트 공간에 쓸 글을 제안으로 두고 소유자의 승인을 기다리는 파일의 메모리 경로 */
-    readonly proposed: ReadonlyArray<string>;
 }
 
 /** 자리 하나의 재료. 정리기의 자격으로 드라이브 API 를 부른다 */
@@ -125,7 +122,7 @@ const uploadText = async (capture: MemoryCapture, config: KernelConfig): Promise
 /** 새 파일을 DM 의 MEMORY.md 에 한 줄로 잇는다. 이미 가리키면 두고, MEMORY.md 를 고친 계획이 있으면 그 판에 잇는다 */
 const linkIndex = async (place: MemoryPlace, plans: ReadonlyArray<FilePlan>, by: DriveCaller, config: KernelConfig, now: Date): Promise<void> =>
 {
-    // ⚠ 에이전트의 MEMORY.md 에는 잇지 않는다(Vercel 보안 리뷰). 모델이 지은 이름 · 설명이 그 배포의 모든 대화에 실리기 때문이다. 에이전트 공간의 새 파일은 프롬프트 인덱스가 싣는다
+    // ⚠ 팀 · 프로젝트의 MEMORY.md 에는 잇지 않는다. 그 채널의 코디네이터가 고치는 자리다. (에이전트 공간은 정리기가 아예 쓰지 않는다)
     if (place.kind !== "dm")
     {
         return;
@@ -154,25 +151,17 @@ export const compileCapture = async (capture: MemoryCapture, compiler: Compiler,
 
     if (targets.length === 0 || text === undefined || text.trim() === "")
     {
-        return { written: [], contested: [], proposed: [] };
+        return { written: [], contested: [] };
     }
 
     const by: DriveCaller = { type: "compiler_actor", captureId: capture.id, compiler: { audience: capture.audience, ...(capture.instanceId === undefined ? {} : { instanceId: capture.instanceId }) } };
     const read = await Promise.all(targets.map(async (place) => ({ place, ...(await readPlace(place, by, config)) })));
-    // ⚠ 에이전트 자리는 따로 뽑는다(Vercel 보안 리뷰). 그 배포의 모든 대화에 실리는 자리라, 팀 · 프로젝트의 PROFILE.md(그 공간에 쓸 수 있는 사람이면 누구나 고친다)가
-    //    같은 프롬프트에서 에이전트 자리에 쓸 것을 이끌지 못하게 한다. 묶음마다 그 묶음의 자리에 쓰는 사실만 받는다
-    const groups = [read.filter((each) => each.place.kind !== "agent"), read.filter((each) => each.place.kind === "agent")].filter((group) => group.length > 0);
-    const facts = (await Promise.all(groups.map(async (group) =>
-    {
-        const roots = new Set(group.map((each) => each.place.root));
-        const found = await compiler.extract({ kind: capture.kind, text, places: group.map((each) => each.view) });
-
-        return found.filter((fact) => roots.has(fact.place.replace(/\/+$/u, "")));
-    }))).flat();
+    // ⚠ 모델이 낸 사실은 보인 자리의 것만 받는다. 모델이 다른 자리(에이전트 공간 포함)를 골라도 버린다
+    const roots = new Set(read.map((each) => each.place.root));
+    const facts = (await compiler.extract({ kind: capture.kind, text, places: read.map((each) => each.view) })).filter((fact) => roots.has(fact.place.replace(/\/+$/u, "")));
     const plans = planFacts(dropDuplicateFacts(facts, new Map(read.flatMap((each) => (each.view.index === undefined ? [] : [[each.place.root, each.view.index] as const])))), targets, new Map(read.map((each) => [each.place.root, each.files])));
     const written: Array<string> = [];
     const contested: Array<string> = [];
-    const proposed: Array<string> = [];
 
     for (const plan of plans)
     {
@@ -190,24 +179,6 @@ export const compileCapture = async (capture: MemoryCapture, compiler: Compiler,
 
         if (content === undefined)
         {
-            continue;
-        }
-
-        // ⚠ 에이전트 공간에는 바로 쓰지 않는다. 쓸 글을 제안으로 두고 조직 소유자가 받아들이면 쓴다(충돌도 같은 길이다. 소유자가 제안과 지금 글을 견준다)
-        if (needsApproval(plan.place))
-        {
-            const mark = await proposeWrite(plan.place.space, plan.path, { content, baseVersion: current?.version ?? 0, captureId: capture.id, name: plan.name }, by, config, now);
-
-            if (mark.kind === "conflict")
-            {
-                throw new Error(`제안을 두지 못했어요(${path})`);
-            }
-
-            if (mark.kind === "proposed")
-            {
-                proposed.push(path);
-            }
-
             continue;
         }
 
@@ -248,7 +219,7 @@ export const compileCapture = async (capture: MemoryCapture, compiler: Compiler,
         await linkIndex(place, plans.filter((plan) => written.includes(toolPathOf(plan.place, plan.path))), by, config, now);
     }
 
-    return { written, contested, proposed };
+    return { written, contested };
 };
 
 /** 시계 한 번에 한 조직에서 잡는 날것의 수 */
@@ -272,7 +243,7 @@ export const compileMemories = async (config: KernelConfig, compiler: Compiler, 
         }
         catch (error)
         {
-            const message = error instanceof Error ? error.message : String(error);
+            const message = errorText(error);
 
             console.warn(`[kernel] 메모리의 날것을 정리하지 못했어요(${capture.id}, ${capture.attempts}번째): ${message}`);
             await config.store.settleCapture(config.tenantId, capture.id, { claimedAt, status: afterFailure(capture.attempts), now: new Date().toISOString(), error: message.slice(0, 500) });

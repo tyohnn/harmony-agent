@@ -16,7 +16,7 @@ import { tempRoot, type TempRoot } from "../testing/root";
 import { SYSTEM_TOOLS } from "./index";
 import { WIDER_CHANNEL } from "./channel";
 import { WIDER_SPACE } from "./drive";
-import { AGENT_MEMORY_READONLY } from "./memory";
+import { AGENT_MEMORY_READONLY } from "./memory-access";
 import type { ToolCaller, ToolOutcome } from "./registry";
 
 /**

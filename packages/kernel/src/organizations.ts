@@ -2,6 +2,7 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 
 import {
     acceptVerdict,
+    canManageMembers,
     invitationExpiry,
     invitationStatus,
     inviteVerdict,
@@ -29,6 +30,7 @@ import { defaultEnvironmentOf } from "./environments";
  * ⚠ **뺀 사람은 다음 요청부터 막힌다.** 관문이 요청마다 장부의 소속을 다시 읽기 때문이다. 세션 쿠키를 지우지 않아도 그 조직에는 들지 못한다.
  * ⚠ 조직을 만드는 사람과 초대를 받는 사람은 아직 그 조직의 구성원이 아니다. 그래서 그 둘은 설정(`KernelConfig`) 대신 프로세스의 설정과 관문이
  *    확인한 사람(`Person`)을 받는다.
+ * ⚠ 거절은 까닭(`reason`)과 사람이 볼 말로 돌려준다. HTTP 상태 번호는 창구가 까닭에서 고른다.
  */
 export interface Person
 {
@@ -40,8 +42,8 @@ export interface Person
 /** 조직이 처음 설 때 필요한 것을 세운다: 조직 행 · 소유자 · 기본 환경. 다시 불러도 덮지 않고 이름과 소유자의 역할만 맞춘다 */
 export const foundTenant = async (env: KernelEnv, tenant: Tenant, owner: Pick<Person, "userId" | "name">, now: Date): Promise<void> =>
 {
-    await env.store.ensureTenant(tenant);
-    await env.store.ensureMember(tenant.id, { userId: owner.userId, role: "owner", name: owner.name });
+    await env.store.ensureTenant(tenant, now.toISOString());
+    await env.store.ensureMember(tenant.id, { userId: owner.userId, role: "owner", name: owner.name }, now.toISOString());
     await defaultEnvironmentOf(kernelFor(tenant.id, { kind: "person", userId: owner.userId, role: "owner", name: owner.name }, env), now);
 };
 
@@ -114,7 +116,7 @@ const memberView = (member: Member): MemberView => ({ userId: member.userId, nam
 /** 조직의 구성원과 기다리는 초대. 소유자가 먼저이고 같은 역할 안에서는 이름 차례다 */
 export const membersPage = async (config: KernelConfig, now: Date = new Date()): Promise<MembersPage> =>
 {
-    const canManage = config.principal.kind === "person" && config.principal.role === "owner";
+    const canManage = canManageMembers(config.principal);
     const members = [...await config.store.listMembers(config.tenantId)]
         .sort((left, right) => (left.role === right.role ? (left.name ?? "").localeCompare(right.name ?? "") : left.role === "owner" ? -1 : 1))
         .map(memberView);
@@ -128,7 +130,7 @@ export const membersPage = async (config: KernelConfig, now: Date = new Date()):
 
 export type InviteResult =
     | { readonly kind: "invited"; readonly invitation: InvitationView; readonly token: string }
-    | { readonly kind: "refused"; readonly status: 400 | 403 | 409; readonly error: string };
+    | { readonly kind: "refused"; readonly reason: "not-owner" | "invalid-email" | "already-invited"; readonly error: string };
 
 /** 이메일로 초대를 만든다. 토큰은 이때 한 번만 돌려준다 */
 export const inviteMember = async (config: KernelConfig, request: { readonly email: string; readonly role?: MemberRole }, now: Date = new Date()): Promise<InviteResult> =>
@@ -140,11 +142,11 @@ export const inviteMember = async (config: KernelConfig, request: { readonly ema
     switch (verdict.kind)
     {
         case "not-owner":
-            return { kind: "refused", status: 403, error: "조직의 소유자만 초대할 수 있어요." };
+            return { kind: "refused", reason: "not-owner", error: "조직의 소유자만 초대할 수 있어요." };
         case "invalid-email":
-            return { kind: "refused", status: 400, error: "이메일 주소를 확인해 주세요." };
+            return { kind: "refused", reason: "invalid-email", error: "이메일 주소를 확인해 주세요." };
         case "already-invited":
-            return { kind: "refused", status: 409, error: "이미 초대한 이메일이에요. 다시 초대하려면 지난 초대를 취소해 주세요." };
+            return { kind: "refused", reason: "already-invited", error: "이미 초대한 이메일이에요. 다시 초대하려면 지난 초대를 취소해 주세요." };
         case "ok":
             break;
     }
@@ -162,13 +164,13 @@ export const inviteMember = async (config: KernelConfig, request: { readonly ema
             expiresAt: invitationExpiry(at),
         });
 
-    return created === undefined ? { kind: "refused", status: 403, error: "조직의 소유자만 초대할 수 있어요." } : { kind: "invited", invitation: viewOf(created, at), token };
+    return created === undefined ? { kind: "refused", reason: "not-owner", error: "조직의 소유자만 초대할 수 있어요." } : { kind: "invited", invitation: viewOf(created, at), token };
 };
 
 /** 받지 않은 초대를 취소한다. 소유자만 하고, 없거나 이미 받은 초대는 `not-found` 다 */
 export const revokeInvitation = async (config: KernelConfig, id: string, now: Date = new Date()): Promise<"revoked" | "not-owner" | "not-found"> =>
 {
-    if (!(config.principal.kind === "person" && config.principal.role === "owner"))
+    if (!canManageMembers(config.principal))
     {
         return "not-owner";
     }
@@ -176,7 +178,7 @@ export const revokeInvitation = async (config: KernelConfig, id: string, now: Da
     return (await config.store.revokeInvitation(config.tenantId, id, now.toISOString())) === undefined ? "not-found" : "revoked";
 };
 
-export type MemberChangeResult = { readonly kind: "changed" } | { readonly kind: "refused"; readonly status: 403 | 404 | 409; readonly error: string };
+export type MemberChangeResult = { readonly kind: "changed" } | { readonly kind: "refused"; readonly reason: "not-owner" | "not-member" | "last-owner"; readonly error: string };
 
 /** 구성원을 빼거나 역할을 바꾼다. 마지막 소유자는 빼거나 내리지 못한다 */
 export const changeMember = async (config: KernelConfig, userId: string, change: MemberChange, now: Date = new Date()): Promise<MemberChangeResult> =>
@@ -186,11 +188,11 @@ export const changeMember = async (config: KernelConfig, userId: string, change:
     switch (verdict.kind)
     {
         case "not-owner":
-            return { kind: "refused", status: 403, error: "조직의 소유자만 구성원을 바꿀 수 있어요." };
+            return { kind: "refused", reason: "not-owner", error: "조직의 소유자만 멤버를 바꿀 수 있어요." };
         case "not-member":
-            return { kind: "refused", status: 404, error: "그 구성원을 찾지 못했어요." };
+            return { kind: "refused", reason: "not-member", error: "그 멤버를 찾지 못했어요." };
         case "last-owner":
-            return { kind: "refused", status: 409, error: change.kind === "remove" ? "마지막 소유자는 뺄 수 없어요. 다른 사람을 먼저 소유자로 정해 주세요." : "마지막 소유자는 구성원으로 바꿀 수 없어요. 다른 사람을 먼저 소유자로 정해 주세요." };
+            return { kind: "refused", reason: "last-owner", error: change.kind === "remove" ? "마지막 소유자는 뺄 수 없어요. 다른 사람을 먼저 소유자로 정해 주세요." : "마지막 소유자는 멤버로 바꿀 수 없어요. 다른 사람을 먼저 소유자로 정해 주세요." };
         case "unchanged":
             return { kind: "changed" };
         case "ok":
@@ -201,7 +203,7 @@ export const changeMember = async (config: KernelConfig, userId: string, change:
         ? await config.store.removeMember(config.tenantId, userId, now.toISOString())
         : (await config.store.setMemberRole(config.tenantId, userId, change.role)) !== undefined;
 
-    return done ? { kind: "changed" } : { kind: "refused", status: 404, error: "그 구성원을 찾지 못했어요." };
+    return done ? { kind: "changed" } : { kind: "refused", reason: "not-member", error: "그 멤버를 찾지 못했어요." };
 };
 
 export interface InvitationPreview
@@ -252,7 +254,7 @@ export const acceptInvitation = async (env: KernelEnv, person: Person, token: st
 
     if (verdict.kind === "join")
     {
-        await env.store.ensureMember(invitation.tenantId, { userId: person.userId, role: verdict.role, name: person.name });
+        await env.store.ensureMember(invitation.tenantId, { userId: person.userId, role: verdict.role, name: person.name }, at);
     }
 
     return { kind: verdict.kind === "join" ? "joined" : "already-member", tenantId: invitation.tenantId };

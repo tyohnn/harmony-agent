@@ -32,13 +32,13 @@ beforeAll(async () =>
 
 describe("실물 차례의 시스템 도구", () =>
 {
-    it("배포가 연 세션에는 os 서버가 붙고(코디네이터에게 전하기 · 메모리 도구를 함께), 읽기만 하는 도구(드라이브의 목록 · 읽기 · 내력, 채널 읽기 · 찾기, 메모리 보기 · 찾기)만 묻지 않는다", async () =>
+    it("배포가 연 세션에는 os 서버가 붙고(코디네이터에게 전하기 · 메모리 · 계획 보기 · 다시 깨우기 · 스킬 제안 도구를 함께), 읽기만 하는 도구(드라이브의 목록 · 읽기 · 내력, 채널 읽기 · 찾기, 메모리 보기 · 찾기, 계획 보기, 예약 보기)만 묻지 않는다", async () =>
     {
         const turn = await systemTurn(await sessionInLedger(config, cast.copy), cast.copy, config);
 
         expect(Object.keys(turn?.servers ?? {})).toEqual(["os"]);
         expect(turn?.servers.os).toMatchObject({ type: "http", url: expect.stringMatching(/\/api\/sessions\/[^/]+\/os$/), alwaysLoad: true });
-        turn?.release();
+        await turn?.release();
         expect(turn?.tools).toEqual([
             "mcp__os__drive_list",
             "mcp__os__drive_read",
@@ -54,8 +54,13 @@ describe("실물 차례의 시스템 도구", () =>
             "mcp__os__memory_insert",
             "mcp__os__memory_delete",
             "mcp__os__memory_rename",
+            "mcp__os__plan_view",
+            "mcp__os__wake_schedule",
+            "mcp__os__wake_list",
+            "mcp__os__wake_cancel",
+            "mcp__os__skill_propose",
         ]);
-        expect(turn?.allowedTools).toEqual(["mcp__os__drive_list", "mcp__os__drive_read", "mcp__os__drive_history", "mcp__os__channel_read", "mcp__os__channel_search", "mcp__os__memory_view", "mcp__os__memory_search"]);
+        expect(turn?.allowedTools).toEqual(["mcp__os__drive_list", "mcp__os__drive_read", "mcp__os__drive_history", "mcp__os__channel_read", "mcp__os__channel_search", "mcp__os__memory_view", "mcp__os__memory_search", "mcp__os__plan_view", "mcp__os__wake_list"]);
     });
 
     it("배포 없이 연 세션에는 시스템 도구를 붙이지 않는다", async () =>
@@ -93,11 +98,11 @@ describe("실물 차례의 시스템 도구", () =>
         expect(await replayedTools(await sessionInLedger(config), undefined, config, tools)).toBeUndefined();
     });
 
-    it("코디네이터만 쓰는 도구(스레드 열기 · 요약 고치기 · 받은편지함 보고 · 스레드에 전하기)는 팀장이나 프로젝트의 코디네이터인 배포의 세션에만 붙고, 묻지 않는 도구에는 들지 않는다", async () =>
+    it("코디네이터만 쓰는 도구(스레드 열기 · 스레드에 전하기)는 팀장이나 프로젝트의 코디네이터인 배포의 세션에만 붙고, 묻지 않는 도구에는 들지 않는다", async () =>
     {
         const lead = await systemTurn(await sessionInLedger(config, cast.lead), cast.lead, config);
         const copy = await systemTurn(await sessionInLedger(config, cast.copy), cast.copy, config);
-        const coordinatorOnly = ["mcp__os__thread_open", "mcp__os__inbox_report", "mcp__os__thread_send"];
+        const coordinatorOnly = ["mcp__os__thread_open", "mcp__os__thread_send"];
 
         expect(lead?.tools.filter((name) => coordinatorOnly.includes(name))).toEqual(coordinatorOnly);
         expect(lead?.allowedTools.filter((name) => coordinatorOnly.includes(name))).toEqual([]);

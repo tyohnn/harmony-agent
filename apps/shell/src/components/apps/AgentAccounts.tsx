@@ -3,7 +3,7 @@
 import { useCallback, useState } from "react";
 import { Schema } from "effect";
 
-import { Badge } from "@os-playground/ui/components/badge";
+import { StatusBadge } from "@os-playground/blocks/status-badge";
 import { Button, buttonVariants } from "@os-playground/ui/components/button";
 import { ExternalLink } from "@os-playground/ui/icons";
 
@@ -40,9 +40,9 @@ const Started = Schema.Struct({ authorizationUrl: Schema.String });
 const ORDER = { registered: 0, "needs-reregister": 1, "not-registered": 2 } as const;
 
 const STATE = {
-    registered: { label: "등록함", variant: "secondary" },
-    "not-registered": { label: "등록 안 함", variant: "outline" },
-    "needs-reregister": { label: "다시 등록해야 해요", variant: "destructive" },
+    registered: { label: "등록함", tone: "success" },
+    "not-registered": { label: "등록 안 함", tone: "neutral" },
+    "needs-reregister": { label: "다시 등록해야 해요", tone: "warning" },
 } as const;
 
 /** 앱이 준 범위를 사람에게 보일 글 */
@@ -166,14 +166,14 @@ export function AgentAccounts({ appId, appName, initial }: {
                             return (
                                 <li key={agent.deploymentId} data-deployment={agent.deploymentId} className="flex flex-wrap items-center gap-2">
                                     <span className="text-[length:var(--ui-text-sm)]">{agent.name}</span>
-                                    <Badge variant={state.variant}>{state.label}</Badge>
+                                    <StatusBadge tone={state.tone} label={state.label} />
                                     {scope === undefined ? null : <span className="text-[length:var(--ui-text-xs)] text-muted-foreground">{scope}</span>}
                                     <span className="ml-auto flex items-center gap-1">
                                         {agent.state === "registered"
                                             ? (
                                                 <>
                                                     <Button size="sm" variant="ghost" disabled={busy !== null} aria-label={`${agent.name} 권한 확인`} onClick={() => check(agent.deploymentId, agent.name)}>권한 확인</Button>
-                                                    <Button size="sm" variant="ghost" disabled={busy !== null} aria-label={`${agent.name} 등록 거두기`} onClick={() => unregister(agent.deploymentId)}>등록 거두기</Button>
+                                                    <Button size="sm" variant="ghost" disabled={busy !== null} aria-label={`${agent.name} 등록 해제`} onClick={() => unregister(agent.deploymentId)}>등록 해제</Button>
                                                 </>
                                             )
                                             : (

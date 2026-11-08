@@ -14,6 +14,7 @@ import { PurposeInput } from "@/components/channel/PurposeField";
 import { VisibilityChoice } from "@/components/channel/VisibilityChoice";
 import { paths } from "@/lib/paths";
 import { listTeams, openProject, type TeamRow, type Visibility } from "@/lib/teamsApi";
+import { ErrorText } from "@/components/screen/ErrorText";
 
 /**
  * 프로젝트 목록과 새 프로젝트. 프로젝트를 만들면 그 프로젝트의 채널로 간다. 공개 범위는 기본이 공개이고(12b), 목록에는
@@ -92,7 +93,7 @@ export function ProjectList()
                     <VisibilityChoice value={visibility} onChange={setVisibility} />
                     <PurposeInput value={purpose} onChange={setPurpose} />
                 </form>
-                {error === null ? null : <p role="alert" className="text-[length:var(--ui-text-sm)] text-destructive">{error}</p>}
+                {error === null ? null : <ErrorText size="sm">{error}</ErrorText>}
                 {projects.length === 0
                     ? <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">아직 프로젝트가 없어요. 이름을 적어 첫 프로젝트를 만들어 보세요.</p>
                     : (

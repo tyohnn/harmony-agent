@@ -49,7 +49,7 @@ export const PUT = asPerson(async (request, { params }: Params, kernel): Promise
         case "missing":
             return Response.json(MISSING, { status: 404 });
         case "not-member":
-            return Response.json({ error: "채널의 구성원만 목적을 고칠 수 있어요.", reason: "not-member" }, { status: 403 });
+            return Response.json({ error: "채널의 멤버만 목적을 고칠 수 있어요.", reason: "not-member" }, { status: 403 });
         case "too-long":
             return Response.json({ error: `목적은 ${changed.limit}자까지 적을 수 있어요.` }, { status: 400 });
     }

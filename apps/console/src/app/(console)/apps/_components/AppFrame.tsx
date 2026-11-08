@@ -9,6 +9,7 @@ import { ScreenFrame } from "@/components/screen/ScreenFrame";
 import { paths } from "@/lib/paths";
 import { read } from "@/lib/request";
 import { DevBundleView } from "@/lib/store";
+import { ErrorText } from "@/components/screen/ErrorText";
 
 /**
  * 앱 하나의 틀(7d). 머리는 앱의 이름이고, 그 아래 화면들(대시보드 · 메시지 · 평가 · 플레이그라운드)을 탭 줄로 오간다. Play Console 의 앱 안쪽 메뉴다.
@@ -49,7 +50,7 @@ export function AppFrame({ appId, children }: { readonly appId: string; readonly
                     </Link>
                 ))}
             </nav>
-            {bundle === null ? <p role="alert" className="text-destructive">내 앱에서 찾지 못했어요.</p> : children}
+            {bundle === null ? <ErrorText>내 앱에서 찾지 못했어요.</ErrorText> : children}
         </ScreenFrame>
     );
 }

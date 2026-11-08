@@ -17,16 +17,16 @@ export type { MemoryFileIssue, MemoryMeta, MemoryPlace, PlacedMemory, ResolvedMe
 export { copyLabel, copyPath, mirrorFiles, pullPlan, SEAT_PATH_LIMIT, SEAT_PULL_LIMIT, SEAT_SYNC_LIMIT, seatFolder, seatSlots, SHARED_FOLDER, sharedFolder, targetOf } from "./seat-drive";
 export type { HaveFile, MirrorFile, SeatSlot, SlotListing } from "./seat-drive";
 export { effectiveStatus, MEMORY_STATUSES, MEMORY_TYPES, nextMeta, settleContest, STALE_DAYS, touchedMeta } from "./memory-meta";
-export type { ContestedClaim, MemoryStatus, MemoryType, ProposedWrite } from "./memory-meta";
+export type { ContestedClaim, MemoryStatus, MemoryType } from "./memory-meta";
 export { memoryHealth, memoryLinks, PROMPT_INDEX_LIMIT, promptIndex, searchMemory } from "./memory-index";
 export type { HealthIssue, IndexedEntry, IndexedFile, MemoryHealth, SearchDocument, SearchHit } from "./memory-index";
-export { afterFailure, CAPTURE_MAX_ATTEMPTS, CAPTURE_TEXT_LIMIT, captureText, CLAIM_TIMEOUT_MS, compilerReads, compilerWrites, compileTargets, fileOriginRef, turnOriginRef } from "./memory-capture";
+export { afterFailure, CAPTURE_MAX_ATTEMPTS, CAPTURE_TEXT_LIMIT, captureText, CLAIM_TIMEOUT_MS, compilerReads, compilerWrites, compileTargets, fileOriginRef, speakerOriginRef, turnOriginRef } from "./memory-capture";
 export type { CapturedLine, CaptureKind, CaptureSource, CaptureStatus, CompilerScope, MemoryCapture, NewCapture } from "./memory-capture";
-export { approvalPath, CONTEST_CHOICES, dropDuplicateFacts, fileLines, finishedContent, isApprovalPath, needsApproval, planFacts, proposalPath, typeOf, withFrontmatter } from "./memory-compile";
+export { CONTEST_CHOICES, dropDuplicateFacts, fileLines, finishedContent, planFacts, proposalPath, typeOf, withFrontmatter } from "./memory-compile";
 export type { CompileFile, ContestChoice, ExtractedFact, FilePlan, Rewritten } from "./memory-compile";
 export { bodyMediaType, bodySize, byteSize, canRead, canWrite, channelOfSpace, DRIVE_FILE_LIMIT, DRIVE_TEXT_LIMIT, fitsDrive, fitsText, readableSpaces, sameBody, sameScope, SpaceScope, validDrivePath } from "./drive";
 export type { DriveBody, DriveEntry, DriveFile, DriveFileMeta, DriveSpace, FileAuthor, FileVersion, InlineVersion, ReadableSpace } from "./drive";
-export { driveObjectKey, inlineSafe, isTextMedia, mediaTypeOf, memoryBytes, plainMediaType, SIGNED_URL_SECONDS, validMediaType, validObjectKey } from "./drive-bytes";
+export { driveObjectKey, inlineSafe, isTextMedia, mediaTypeOf, memoryBytes, plainMediaType, SIGNED_URL_SECONDS, skillObjectKey, validMediaType, validObjectKey } from "./drive-bytes";
 export type { ByteStore, DriveBlob } from "./drive-bytes";
 export { audienceCoversFile, canEditFile, canManageShares, canReadFile, fileWriteVerdict, liveShares, ShareAccess, sharesFor, shareVerdict } from "./drive-share";
 export type { FilePlacement, FileShare, SharedEntry, ShareListing, ShareVerdict } from "./drive-share";
@@ -46,8 +46,8 @@ export { CHANNEL_DIR, channelKey, channelOfKey, ChannelSettings, clipTokens, DEF
 export type { ChannelRhythm } from "./channel-memory";
 export { canEditPurpose, LEGACY_CANVAS_PATH, PURPOSE_LIMIT, purposeFromCanvas, purposeVerdict } from "./channel-purpose";
 export type { PurposeVerdict } from "./channel-purpose";
-export { Actor, canCoordinate, ChannelVisibility, inOrg, isCoordinator, isOrgOwner, isParticipant, isTeamMember, pickCoordinator, planProject, sameActor, visibilityOf } from "./team";
-export type { AgentActor, CoordinatorPick, Invitee, Member, ProjectPlan, ProjectSpec, ProjectStaffing, Roster, Team, TeamMember } from "./team";
+export { Actor, canCoordinate, ChannelVisibility, EVERYONE_TEAM_NAME, inOrg, isCoordinator, isEveryoneTeam, isOrgOwner, isParticipant, isTeamMember, pickCoordinator, planProject, sameActor, teamRemoval, visibilityOf } from "./team";
+export type { AgentActor, CoordinatorPick, Invitee, Member, ProjectPlan, ProjectSpec, ProjectStaffing, Roster, Team, TeamMember, TeamRemoval } from "./team";
 export { archiveVerdict, teamRemovalVerdict } from "./coordinator-guard";
 export type { ArchiveVerdict, TeamRemovalVerdict } from "./coordinator-guard";
 export { pickSlug, SLUG_LIMIT, SLUG_TAILS, slugBase, teamSlug, withSlugs } from "./team-slug";
@@ -79,11 +79,55 @@ export { memoryStore } from "./memory-store";
 export type { EnvironmentPatch, Instance, InstancePatch, NewEnvironment, NewInstance, NewProject, NewSession, Project, ProjectMessage, SessionPatch, SessionRecord, Store, Tenant, TenantRow } from "./store";
 export type { BundleSave, ConnectorSave, MarketplaceStore, PublisherSave } from "./store-marketplace";
 export type { LinkPreferenceStore } from "./store-links";
+export type { AppLedgerStore } from "./store-apps";
+export type { DefinitionStore } from "./store-definitions";
+export type { DeploymentStore } from "./store-deployments";
+export type { DriveStore } from "./store-drive";
+export type { EnvironmentStore } from "./store-environments";
+export type { InboxStore } from "./store-inbox";
+export type { MemoryLedgerStore } from "./store-memories";
+export type { OrganizationStore } from "./store-organization";
+export type { ProjectStore } from "./store-projects";
+export type { SessionRecordStore } from "./store-sessions";
+export type { TeamStore } from "./store-teams";
+export { isPlanStatus, nextOrdinal, orderedPlan, patched, PLAN_LIMIT, PLAN_STATUSES, PLAN_TITLE_LIMIT, planTitle } from "./plan";
+export type { NewPlanItem, PlanItem, PlanPatch, PlanStatus } from "./plan";
+export { DELAY_RANGE, nextWakeAt, planWake, RECURRING_DAYS, SESSION_WAKE_LIMIT, WAKE_PROMPT_LIMIT } from "./session-wake";
+export type { NewSessionWake, SessionWake, SessionWakeStatus, WakePlan } from "./session-wake";
+export type { AgendaStore } from "./store-agenda";
 export type { AttachmentStore } from "./store-attachments";
 export { DRIVE_DOWNLOAD_KEEP_MS } from "./store-drive-downloads";
 export type { DriveDownload, DriveDownloadStore, NewDriveDownload } from "./store-drive-downloads";
 export type { CaptureStore } from "./store-captures";
+export { freshEntries, isTranscriptEntry, transcriptKeyOf } from "./store-transcripts";
+export type { TranscriptEntry, TranscriptKey, TranscriptStore } from "./store-transcripts";
+export { turnShelf, type TurnShelf } from "./memory-system-turns";
+export type { ProxyTurnRecord, ProxyTurnStore } from "./store-proxy-turns";
+export { principalOf } from "./store-system-turns";
+export type { SystemTurnRecord, SystemTurnStore } from "./store-system-turns";
 export { AttachItem, AttachTarget, attachmentKey, attachRefusal, attachTargetsFor, attachVerdict, itemRefusal, itemVerdict, loadedApps, loadedFor, loadedSkills, sameItem, sameTarget } from "./attachment";
 export type { Attachment, AttachPlace, AttachVerdict, ItemVerdict, Loaded, NewAttachment } from "./attachment";
-export { canManageSkill, currentVersionOf, decideRefusal, decideVerdict, SKILL_CONTENT_LIMIT, SKILL_DESCRIPTION_LIMIT, SKILL_NAME_LIMIT, skillIssue, skillIssueText, statusOfNew, validSkillName } from "./skill";
-export type { DecideVerdict, NewOrgSkill, NewSkillVersion, OrgSkill, SkillIssue, SkillVersion, VersionStatus } from "./skill";
+export {
+    canManageSkill,
+    compareSkillFiles,
+    currentVersionOf,
+    decideRefusal,
+    decideVerdict,
+    filesOfVersion,
+    SKILL_CONTENT_LIMIT,
+    SKILL_DESCRIPTION_LIMIT,
+    SKILL_ENTRY,
+    SKILL_FILE_COUNT_LIMIT,
+    SKILL_FOLDER_LIMIT,
+    SKILL_NAME_LIMIT,
+    SKILL_PATH_LIMIT,
+    skillFolderIssue,
+    skillIssue,
+    skillIssueText,
+    statusOfNew,
+    validSkillName,
+    validSkillPath,
+} from "./skill";
+export { REVIEW_TEXT_LIMIT, ReviewAnswer, reviewOutcome, reviewPlan, settleReview, unreadableReview } from "./skill-review";
+export type { FindingSeverity, ReviewFinding, ReviewOutcome, ReviewPlan, ReviewStatus, SkillReview } from "./skill-review";
+export type { DecideVerdict, FileChange, NewOrgSkill, NewSkillVersion, OrgSkill, SkillFile, SkillIssue, SkillVersion, VersionStatus } from "./skill";

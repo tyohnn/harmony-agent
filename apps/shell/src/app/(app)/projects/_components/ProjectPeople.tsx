@@ -14,6 +14,7 @@ import { listInstances, type InstanceChoice } from "@/lib/agentsApi";
 import { paths } from "@/lib/paths";
 import type { Sent } from "@/lib/request";
 import { actorKey, actorOf, invite, setCoordinator, type Staffing } from "@/lib/teamsApi";
+import { ErrorText } from "@/components/screen/ErrorText";
 
 /**
  * 프로젝트 채널의 「함께하는 이」. 채널 머리의 사람 수를 누르면 선다. 함께하는 팀(연 팀이 맨 앞) · 코디네이터 · 따로 초대한 이.
@@ -62,7 +63,7 @@ export function ProjectPeopleDialog({ projectId, staffing, open, onOpenChange, o
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent className="sm:max-w-lg">
-                <DialogHeader><DialogTitle>함께하는 이</DialogTitle></DialogHeader>
+                <DialogHeader><DialogTitle>참여자</DialogTitle></DialogHeader>
                 <div className="flex flex-col gap-5 text-[length:var(--ui-text-sm)]">
                     <section aria-label="함께하는 팀" className="flex flex-col gap-2">
                         <h3 className="font-medium text-muted-foreground">함께하는 팀</h3>
@@ -116,7 +117,7 @@ export function ProjectPeopleDialog({ projectId, staffing, open, onOpenChange, o
                             ? <p className="text-muted-foreground">팀 밖의 배포를 초대하면 이 프로젝트의 공간을 함께 읽고 써요.</p>
                             : <ul className="flex flex-col gap-1">{staffing.invitees.map((actor) => <li key={actorKey(actorOf(actor))}>{actor.name}</li>)}</ul>}
                     </section>
-                    {error === null ? null : <p role="alert" className="text-destructive">{error}</p>}
+                    {error === null ? null : <ErrorText>{error}</ErrorText>}
                 </div>
             </DialogContent>
         </Dialog>

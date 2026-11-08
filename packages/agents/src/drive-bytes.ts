@@ -66,10 +66,22 @@ const ID = /^[0-9A-Za-z-]+$/;
 export const driveObjectKey = (parts: { readonly tenantId: string; readonly spaceId: string; readonly fileId: string; readonly versionId: string }): string =>
     `drive/${parts.tenantId}/${parts.spaceId}/${parts.fileId}/${parts.versionId}`;
 
-/** 바이트 저장소가 받는 열쇠인가. 위의 모양만 받는다. 어댑터가 열쇠로 파일 시스템 밖이나 다른 버킷으로 나가지 못하게 한다 */
+/**
+ * 스킬 판의 파일 하나의 객체 열쇠: `skills/<조직>/<sha256>`(2026-11-07). 열쇠가 바이트의 해시라 판이 바뀌어도 같은 파일은 한 번만 둔다.
+ */
+export const skillObjectKey = (tenantId: string, sha256: string): string => `skills/${tenantId}/${sha256}`;
+
+const SHA256 = /^[0-9a-f]{64}$/;
+
+/** 바이트 저장소가 받는 열쇠인가. 위의 두 모양만 받는다. 어댑터가 열쇠로 파일 시스템 밖이나 다른 버킷으로 나가지 못하게 한다 */
 export const validObjectKey = (key: string): boolean =>
 {
     const [root, ...parts] = key.split("/");
+
+    if (root === "skills")
+    {
+        return parts.length === 2 && ID.test(parts[0] ?? "") && SHA256.test(parts[1] ?? "");
+    }
 
     return root === "drive" && parts.length === 4 && parts.every((part) => ID.test(part));
 };

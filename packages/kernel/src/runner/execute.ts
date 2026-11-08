@@ -6,7 +6,9 @@ import { contextUsageEvent, measureContext } from "../context-usage";
 import { pullDrive, pushDrive } from "./drive";
 import type { SdkQuery, SdkSession } from "./sdk";
 import type { TurnSpec } from "./spec";
+import { transcriptLink } from "./transcript";
 import type { DrivePull, DriveSaved, FromRunner, HookOutput, PermissionAnswer, ToRunner } from "./wire";
+import { errorText } from "../failure";
 
 /**
  * 실행기의 몸통(실행 구조 C-1). 차례 명세 하나로 SDK 의 `query()` 를 열고, 흐름과 콜백을 연결의 말로 옮긴다.
@@ -106,7 +108,7 @@ export const optionsOf = (spec: TurnSpec): Options =>
 /** 서버의 승인 답을 SDK 의 답으로 옮긴다. 넣은 값과 「항상 허용」의 규칙은 실행기가 들고 있던 것이다 */
 const permissionResult = (answer: PermissionAnswer, input: Record<string, unknown>, suggestions: Array<PermissionUpdate>): PermissionResult =>
     answer.behavior === "allow"
-        ? { behavior: "allow", updatedInput: input, ...(answer.keepRules ? { updatedPermissions: suggestions } : {}) }
+        ? { behavior: "allow", updatedInput: answer.answers === undefined ? input : { ...input, answers: answer.answers }, ...(answer.keepRules ? { updatedPermissions: suggestions } : {}) }
         : { behavior: "deny", message: answer.message, ...(answer.interrupt === true ? { interrupt: true } : {}) };
 
 /**
@@ -123,6 +125,8 @@ export const executeTurn = (spec: TurnSpec, env: Readonly<Record<string, string 
     let interrupted = false;
     let measured: SDKControlGetContextUsageResponse | undefined;
     const driveAnswers: { pull?: (answer: DrivePull | undefined) => void; saved?: (answer: DriveSaved | undefined) => void } = {};
+    // ⚠ 대화 기록은 명세가 켤 때만 서버의 장부에 옮겨 적는다(`transcript.ts`). 끄면 지금처럼 디스크에만 남는다
+    const transcripts = spec.transcripts === true ? transcriptLink(send, env, randomUUID) : undefined;
 
     /** 드라이브 맞추기의 물음 하나. 서버가 답하지 않으면 2분 뒤 답 없이 끝난다(맞추기를 건너뛴다) */
     const askDrive = <A>(message: FromRunner, hold: (resolve: (answer: A | undefined) => void) => void): Promise<A | undefined> =>
@@ -161,7 +165,7 @@ export const executeTurn = (spec: TurnSpec, env: Readonly<Record<string, string 
         }
         catch (error)
         {
-            console.error(`[runner] 드라이브를 맞추지 못했어요(${phase}): ${error instanceof Error ? error.message : String(error)}`);
+            console.error(`[runner] 드라이브를 맞추지 못했어요(${phase}): ${errorText(error)}`);
         }
     };
 
@@ -206,6 +210,12 @@ export const executeTurn = (spec: TurnSpec, env: Readonly<Record<string, string 
             case "stop-task":
                 stopTask(message.id, message.taskId);
                 break;
+            case "transcript.saved":
+                transcripts?.settle(message.id, message.ok);
+                break;
+            case "transcript.loaded":
+                transcripts?.settle(message.id, message.entries === null && message.legacy === true ? "legacy" : message.entries);
+                break;
             case "start":
                 break;
         }
@@ -244,6 +254,7 @@ export const executeTurn = (spec: TurnSpec, env: Readonly<Record<string, string 
             prompt: promptOf(spec),
             options: {
                 ...optionsOf(spec),
+                ...(transcripts === undefined ? {} : { sessionStore: transcripts.store }),
                 env: { ...env },
                 abortController,
                 hooks,
@@ -300,7 +311,7 @@ export const executeTurn = (spec: TurnSpec, env: Readonly<Record<string, string 
         catch (error)
         {
             await syncDrive("push");
-            send({ type: "end", error: error instanceof Error ? error.message : String(error) });
+            send({ type: "end", error: errorText(error) });
         }
     };
 

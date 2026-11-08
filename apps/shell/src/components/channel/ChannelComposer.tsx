@@ -4,7 +4,7 @@ import { useRef, useState, type ReactNode } from "react";
 
 import { Button } from "@os-playground/ui/components/button";
 import { Separator } from "@os-playground/ui/components/separator";
-import { AtSign, Bold, Code, Italic, Link, List, ListOrdered, MoreHorizontal, Plus, Quote, Send, Smile } from "@os-playground/ui/icons";
+import { AtSign, Bold, Code, Italic, Link, List, ListOrdered, Quote, Send } from "@os-playground/ui/icons";
 
 import { applyFormat, applyMention, mentionQuery, type Edited, type Format } from "@/lib/channel";
 
@@ -92,7 +92,7 @@ export function ChannelComposer({ placeholder, label = "메시지", names, onSub
                                     onMouseDown={(event) => event.preventDefault()}
                                     onClick={() => edit((value) => applyMention(value, query.start, cursor, name))}
                                 >
-                                    <span aria-hidden className="flex size-5 items-center justify-center rounded-[4px] bg-muted text-[10px] font-semibold">{name.slice(0, 1)}</span>
+                                    <span aria-hidden className="flex size-5 items-center justify-center rounded-sm bg-muted text-[length:var(--ui-text-xs)] font-semibold">{name.slice(0, 1)}</span>
                                     {name}
                                 </button>
                             </li>
@@ -136,15 +136,12 @@ export function ChannelComposer({ placeholder, label = "메시지", names, onSub
                 className="min-h-14 resize-none bg-transparent px-3 py-2 outline-none placeholder:text-muted-foreground"
             />
             <div className="flex items-center gap-0.5 px-1.5 pb-1.5">
-                <Button type="button" variant="ghost" size="icon-xs" aria-label="첨부" disabled><Plus aria-hidden /></Button>
                 <Button type="button" variant={toolbar ? "secondary" : "ghost"} size="icon-xs" aria-label="서식 줄" aria-pressed={toolbar} onClick={() => setToolbar((open) => !open)}>
                     <span aria-hidden className="text-[length:var(--ui-text-xs)] font-semibold">Aa</span>
                 </Button>
-                <Button type="button" variant="ghost" size="icon-xs" aria-label="이모지" disabled><Smile aria-hidden /></Button>
                 <Button type="button" variant="ghost" size="icon-xs" aria-label="멘션" onClick={() => edit((value, start, end) => ({ value: `${value.slice(0, start)}@${value.slice(end)}`, start: start + 1, end: start + 1 }))}>
                     <AtSign aria-hidden />
                 </Button>
-                <Button type="button" variant="ghost" size="icon-xs" aria-label="더 보기" disabled><MoreHorizontal aria-hidden /></Button>
                 <Button type="button" size="icon-sm" className="ml-auto" aria-label="보내기" disabled={text.trim() === "" || sending} onClick={send}><Send aria-hidden /></Button>
             </div>
         </div>

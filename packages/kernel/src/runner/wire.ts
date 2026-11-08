@@ -29,9 +29,10 @@ export type HookOutput = typeof HookOutput.Type;
 /**
  * 승인의 답. 넣은 값은 실행기가 물은 그대로 돌려주고, 「항상 허용」의 규칙(SDK 의 제안)도 실행기가 들고 있다가 `keepRules` 면 싣는다.
  * 그래서 SDK 의 규칙 모양이 연결에 오가지 않는다.
+ * ⚠ 에이전트의 객관식 물음(`AskUserQuestion`)을 허락할 때만 사람의 답(`answers`, 물음 → 답)을 싣는다. 실행기가 넣은 값에 붙인다.
  */
 export const PermissionAnswer = Schema.Union([
-    Schema.Struct({ behavior: Schema.Literal("allow"), keepRules: Schema.Boolean }),
+    Schema.Struct({ behavior: Schema.Literal("allow"), keepRules: Schema.Boolean, answers: Schema.optionalKey(Schema.Record(Schema.String, Schema.String)) }),
     Schema.Struct({ behavior: Schema.Literal("deny"), message: Schema.String, interrupt: Schema.optionalKey(Schema.Boolean) }),
 ]);
 
@@ -68,6 +69,9 @@ export const DriveChange = Schema.Struct({ file: Schema.String, baseVersion: Sch
 
 export type DriveChange = typeof DriveChange.Type;
 
+/** 대화 기록의 열쇠(SDK 의 `SessionKey` 에서 서버가 쓰는 칸만). 서버는 이 열쇠를 그 차례의 세션 아래에서만 읽고 쓴다 */
+export const TranscriptKey = Schema.Struct({ sdkSessionId: Schema.String, subpath: Schema.optionalKey(Schema.String) });
+
 /** 서버가 실행기에 보내는 말 */
 export const ToRunner = Schema.Union([
     Schema.Struct({ type: Schema.Literal("start"), spec: TurnSpec }),
@@ -78,6 +82,13 @@ export const ToRunner = Schema.Union([
     Schema.Struct({ type: Schema.Literal("stop-task"), id: Schema.String, taskId: Schema.String }),
     DrivePull,
     DriveSaved,
+    /** 대화 기록을 장부에 적었는지(`transcript.append` 의 답). 적지 못했으면 SDK 가 다시 보낸다 */
+    Schema.Struct({ type: Schema.Literal("transcript.saved"), id: Schema.String, ok: Schema.Boolean }),
+    /**
+     * 장부의 대화 기록(`transcript.load` 의 답). 적은 적이 없으면 `null` 이다. `legacy` 는 그 세션 아래 기록이 한 줄도 없다는 뜻이다(이 길 전에 연 세션).
+     * 그때만 실행기가 디스크의 기록으로 이어 간다
+     */
+    Schema.Struct({ type: Schema.Literal("transcript.loaded"), id: Schema.String, entries: Schema.NullOr(Schema.Array(Schema.Unknown)), legacy: Schema.optionalKey(Schema.Boolean) }),
 ]);
 
 export type ToRunner = typeof ToRunner.Type;
@@ -95,6 +106,10 @@ export const FromRunner = Schema.Union([
     Schema.Struct({ type: Schema.Literal("task.stopped"), id: Schema.String }),
     Schema.Struct({ type: Schema.Literal("drive.have"), files: Schema.Array(Schema.Struct({ file: Schema.String, version: Schema.Number })) }),
     Schema.Struct({ type: Schema.Literal("drive.changed"), files: Schema.Array(DriveChange) }),
+    /** SDK 가 옮겨 적는 대화 기록의 한 묶음(`sessionStore.append`). 줄의 모양은 SDK 가 정하고 서버가 다시 확인한다 */
+    Schema.Struct({ type: Schema.Literal("transcript.append"), id: Schema.String, key: TranscriptKey, entries: Schema.Array(Schema.Unknown) }),
+    /** `resume` 할 대화 기록을 묻는다(`sessionStore.load`) */
+    Schema.Struct({ type: Schema.Literal("transcript.load"), id: Schema.String, key: TranscriptKey }),
     /** 차례가 끝났다. SDK 가 던졌으면 그 글이 실린다 */
     Schema.Struct({ type: Schema.Literal("end"), error: Schema.optionalKey(Schema.String) }),
 ]);

@@ -55,9 +55,9 @@ test.describe("드라이브의 바이트", () =>
 
         await file.getByRole("button", { name: "고치기" }).click();
         await file.getByRole("textbox", { name: "내용" }).fill("# 둘째 판");
-        await file.getByRole("button", { name: "새 판으로 저장" }).click();
+        await file.getByRole("button", { name: "새 버전으로 저장" }).click();
         await expect(file.getByLabel("파일 내용")).toHaveText("# 둘째 판");
-        await file.getByRole("button", { name: /^판 1/ }).click();
+        await file.getByRole("button", { name: /^버전 1/ }).click();
         await expect(file.getByLabel("파일 내용")).toHaveText("# 첫 판");
         await expect(file.getByRole("button", { name: "고치기" })).toHaveCount(0);
 
@@ -151,7 +151,7 @@ test.describe("드라이브의 바이트", () =>
         const report = page.getByRole("region", { name: pdfName });
 
         await expect(report.getByLabel("파일 내용")).toContainText("미리 볼 수 없는 파일이에요");
-        await report.getByRole("button", { name: /^판 1/ }).click();
+        await report.getByRole("button", { name: /^버전 1/ }).click();
         await expect(report.locator(`iframe[title="${pdfName} 미리 보기"]`)).toHaveAttribute("data-state", "shown");
         await expect(report.locator("iframe").contentFrame().getByRole("img", { name: "1쪽" })).toBeVisible();
     });

@@ -61,8 +61,8 @@ export const seedLocalAuth = async (kernel: KernelEnv, now: Date = new Date()): 
                 continue;
             }
 
-            await store.ensureTenant(tenant);
-            await store.ensureMember(tenant.id, { userId: account.userId, role, name: account.name });
+            await store.ensureTenant(tenant, now.toISOString());
+            await store.ensureMember(tenant.id, { userId: account.userId, role, name: account.name }, now.toISOString());
         }
 
         const found = await store.findLocalAccount(account.email);

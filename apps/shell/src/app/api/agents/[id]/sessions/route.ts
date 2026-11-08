@@ -15,12 +15,13 @@ export const GET = asPerson(async (_request, { params }: { params: Promise<{ id:
 
     const { id } = await params;
 
-    if ((await getAgent(id, kernel)) === undefined)
+    const [agent, instances] = await Promise.all([getAgent(id, kernel), listInstances(kernel, id)]);
+
+    if (agent === undefined)
     {
         return Response.json({ error: "정의가 없어요." }, { status: 404 });
     }
 
-    const instances = await listInstances(kernel, id);
     const sessions = await Promise.all(instances.map(async (instance) => (await listSessions(kernel, { instanceId: instance.id })).map((session) => ({ ...session, instanceName: instance.name }))));
 
     return Response.json(sessions.flat().sort((left, right) => right.updatedAt.localeCompare(left.updatedAt)));

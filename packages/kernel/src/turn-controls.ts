@@ -1,5 +1,7 @@
 import type { KernelConfig } from "./config";
+import { interruptRemote } from "./durable";
 import { contextOf, liveIn } from "./registry";
+import { loggedAs } from "./failure";
 
 /**
  * 도는 차례를 다루는 손잡이: 멈추기(`interruptSession`) · 백그라운드 작업 하나 멈추기(`stopTask`) · 대기열에서 빼기(`unqueue`) · 지금 보내기
@@ -12,9 +14,10 @@ export const interruptSession = async (id: string, config: KernelConfig): Promis
 {
     const turn = (await liveIn(config, id))?.turn;
 
+    // ⚠ 워크플로가 돌리는 차례는 이 서버의 메모리에 없다. 장부에 멈춤을 적어 닫는다(`durable.ts`)
     if (turn === undefined)
     {
-        return false;
+        return interruptRemote(id, config);
     }
 
     await turn.interrupt();
@@ -50,7 +53,7 @@ export const stopTask = async (id: string, taskId: string, config: KernelConfig)
 
     try
     {
-        return await Promise.race([stop(taskId).catch(() => false), timeout]);
+        return await Promise.race([stop(taskId).catch(loggedAs(`작업을 멈추지 못했어요(${taskId})`, false)), timeout]);
     }
     finally
     {

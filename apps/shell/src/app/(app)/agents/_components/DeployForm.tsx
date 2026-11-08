@@ -16,26 +16,27 @@ import { validSchedule } from "@os-playground/agents";
 import { agentDetail, createDeployment, type AgentDetail } from "@/lib/agentsApi";
 import { listEnvironments, type EnvironmentRow } from "@/lib/environmentsApi";
 import { paths } from "@/lib/paths";
+import { useNowOnce } from "@/lib/useNow";
 
 import { nextRunAt, wallTime } from "./labels";
 
 /**
  * 배포 만들기. Console 의 「배포 만들기」를 따른다: 일반(이름 · 에이전트와 버전 · 환경 · 초기 메시지 · 예산), 트리거(수동 · 일정),
- * 리소스(메모리 저장소 · 자격 증명 보관소), 아래의 「취소 · 배포 만들기」.
+ * 리소스(메모리 저장소), 아래의 「닫기 · 배포 만들기」.
  *
  * ⚠ 배포는 코드 안의 인스턴스(고용)다. 만들면 홈 폴더와 메모리 저장소가 새로 선다.
  * ⚠ 환경은 보관하지 않은 것 가운데 고르고, 처음에는 조직의 기본 환경이 골라져 있다. 세션은 그 배포의 홈 폴더에 본보기 저장소를 펼쳐 일한다.
- *    자격 증명 보관소는 7단계에서 세운다.
+ *    자격 증명 보관소는 서면 리소스에 칸을 더한다. 쓸 수 없는 칸은 세우지 않는다.
  * ⚠ 일정은 서버가 깨워 돌린다(8단계). 칸을 고칠 때마다 다음 실행을 그 시간대의 벽시계로 보이고, 읽지 못하는 일정은 만들지 않는다.
  *    웹훅은 트리거를 고르지 않아도 늘 열려 있고, 주소와 비밀은 배포를 만든 뒤 배포 탭의 「웹훅」에서 받는다.
  */
-function Section({ title, description, children }: { readonly title: string; readonly description: string; readonly children: ReactNode })
+function Section({ title, description, children }: { readonly title: string; readonly description?: string; readonly children: ReactNode })
 {
     return (
         <section aria-label={title} className="grid gap-6 border-b border-border py-8 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
             <div className="flex flex-col gap-1">
                 <h2 className="font-medium">{title}</h2>
-                <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">{description}</p>
+                {description === undefined ? null : <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">{description}</p>}
             </div>
             <div className="flex min-w-0 flex-col gap-5">{children}</div>
         </section>
@@ -70,13 +71,12 @@ export function DeployForm({ params }: { readonly params: Promise<{ id: string }
     const [timezone, setTimezone] = useState("Asia/Seoul");
     const [error, setError] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
-    const [now, setNow] = useState(0);
+    const now = useNowOnce();
     const [environments, setEnvironments] = useState<ReadonlyArray<EnvironmentRow>>([]);
     const [environmentId, setEnvironmentId] = useState("");
 
     useEffect(() =>
     {
-        setNow(Date.now());
         void agentDetail(id).then(setDetail);
         void listEnvironments().then((rows) =>
         {
@@ -139,9 +139,8 @@ export function DeployForm({ params }: { readonly params: Promise<{ id: string }
             >
                 <div className="mx-auto flex w-full max-w-4xl flex-col px-6 py-8">
                     <h1 className="text-[length:var(--ui-text-2xl)] font-semibold">배포 만들기</h1>
-                    <p className="text-muted-foreground">트리거, 환경 및 메모리로 에이전트를 배포하세요.</p>
 
-                    <Section title="일반" description="이 배포에서 실행하는 항목과 실행 위치입니다.">
+                    <Section title="일반">
                         <Field label="이름"><Input aria-label="배포 이름" placeholder="매일 아침 할 일 정리" value={name} onChange={(event) => setName(event.target.value)} /></Field>
                         <Field label="에이전트" aside={<Link href={paths.agent(id)} className="flex items-center gap-1 text-[length:var(--ui-text-sm)] text-primary hover:underline">에이전트 보기<ExternalLink className="size-3" aria-hidden /></Link>}>
                             <div className="flex gap-2">
@@ -158,20 +157,20 @@ export function DeployForm({ params }: { readonly params: Promise<{ id: string }
                             </NativeSelect>
                         </Field>
                         <Field label="초기 메시지" optional hint="「지금 실행」할 때마다 에이전트에게 보내요. 비우면 세션에서 말을 직접 적어요.">
-                            <Textarea aria-label="초기 메시지" rows={3} placeholder="오늘 고칠 README 의 오타를 찾아 고쳐 줘" value={message} onChange={(event) => setMessage(event.target.value)} />
+                            <Textarea aria-label="초기 메시지" rows={3} placeholder="오늘 고칠 README의 오타를 찾아 고쳐 줘" value={message} onChange={(event) => setMessage(event.target.value)} />
                         </Field>
                         <Field label="예산" optional hint="공개 가격으로 셈한 비용이 이 금액에 닿으면 세션을 멈춰요. 한도를 두지 않으려면 비워 두세요.">
                             <Input aria-label="예산" inputMode="decimal" placeholder="US$" value={budget} onChange={(event) => setBudget(event.target.value)} />
                         </Field>
                     </Section>
 
-                    <Section title="트리거" description="필요할 때 바로 또는 예약된 일정에 따라 실행을 시작하세요.">
+                    <Section title="트리거">
                         <div role="radiogroup" aria-label="트리거" className="grid grid-cols-2 rounded-md bg-muted p-1">
                             <Button type="button" role="radio" aria-checked={trigger === "manual"} variant={trigger === "manual" ? "secondary" : "ghost"} onClick={() => setTrigger("manual")}><MessageCircleQuestion data-icon="inline-start" aria-hidden />수동</Button>
                             <Button type="button" role="radio" aria-checked={trigger === "schedule"} variant={trigger === "schedule" ? "secondary" : "ghost"} onClick={() => setTrigger("schedule")}><Calendar data-icon="inline-start" aria-hidden />일정</Button>
                         </div>
                         {trigger === "manual"
-                            ? <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">에이전트 화면의 「지금 실행」이나 <code className="font-mono">POST /api/deployments/:id/run</code> 으로 실행해요. 배포 탭의 「웹훅」으로도 깨울 수 있어요.</p>
+                            ? <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">에이전트 화면의 「지금 실행」이나 배포 탭의 「웹훅」으로 실행해요.</p>
                             : (
                                 <div className="grid gap-3 sm:grid-cols-2">
                                     <Field label="cron"><Input aria-label="cron" className="font-mono" value={cron} onChange={(event) => setCron(event.target.value)} /></Field>
@@ -183,18 +182,15 @@ export function DeployForm({ params }: { readonly params: Promise<{ id: string }
                             )}
                     </Section>
 
-                    <Section title="리소스" description="실행마다 붙는 메모리와 자격 증명입니다.">
-                        <Field label="메모리 저장소" hint="배포마다 새 저장소가 서고, 홈의 .memory/ 에 펼쳐져요.">
+                    <Section title="리소스">
+                        <Field label="메모리 저장소" hint="배포마다 새 저장소를 만들어요.">
                             <NativeSelect aria-label="메모리 저장소" value="new" disabled><NativeSelectOption value="new">새로 만들기</NativeSelectOption></NativeSelect>
-                        </Field>
-                        <Field label="자격 증명 보관소" optional hint="MCP 서버의 자격 증명을 두는 곳이에요. 7단계(App SDK)에서 세워요.">
-                            <NativeSelect aria-label="자격 증명 보관소" value="none" disabled><NativeSelectOption value="none">없음</NativeSelectOption></NativeSelect>
                         </Field>
                     </Section>
 
                     {error === null ? null : <p role="alert" className="pt-4 text-destructive">{error}</p>}
                     <div className="sticky bottom-0 flex justify-end gap-2 bg-background py-4">
-                        <Button type="button" variant="secondary" nativeButton={false} render={<Link href={paths.agent(id)} />}>취소</Button>
+                        <Button type="button" variant="secondary" nativeButton={false} render={<Link href={paths.agent(id)} />}>닫기</Button>
                         <Button type="submit" disabled={!valid || busy}>배포 만들기</Button>
                     </div>
                 </div>

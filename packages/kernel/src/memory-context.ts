@@ -5,6 +5,7 @@ import { readChannelFile, writeChannelFile } from "./channel-context";
 import type { KernelConfig } from "./config";
 import { listSpace, readDriveFile, type DriveCaller } from "./drive";
 import { moveOldMemory } from "./memory-move";
+import { errorText } from "./failure";
 
 /**
  * 세션에 넣는 메모리(2026-11-06, 사람의 결정). 메모리는 드라이브 공간의 `memory/` 폴더이고, 커널이 차례 앞에 자리마다 `memory/MEMORY.md` 의 본문과
@@ -51,7 +52,7 @@ const placed = async (place: MemoryPlace, by: DriveCaller, config: KernelConfig,
 {
     if (place.kind === "team" || place.kind === "project")
     {
-        await moveChannelSummary(place, config).catch((error: unknown) => console.warn(`[kernel] 채널 요약을 메모리로 옮기지 못했어요: ${error instanceof Error ? error.message : String(error)}`));
+        await moveChannelSummary(place, config).catch((error: unknown) => console.warn(`[kernel] 채널 요약을 메모리로 옮기지 못했어요: ${errorText(error)}`));
     }
 
     const entries = (await listSpace(place.space, by, config)) ?? [];
@@ -85,7 +86,7 @@ const placed = async (place: MemoryPlace, by: DriveCaller, config: KernelConfig,
 /** 그 세션이 자리마다 읽은 메모리. 자리의 차례 그대로다 */
 export const placedMemory = async (places: ReadonlyArray<MemoryPlace>, sessionId: string, instanceId: string, config: KernelConfig, now: Date = new Date()): Promise<ReadonlyArray<PlacedMemory>> =>
 {
-    await moveOldMemory(instanceId, config).catch((error: unknown) => console.warn(`[kernel] 옛 기억을 옮기지 못했어요(${instanceId}): ${error instanceof Error ? error.message : String(error)}`));
+    await moveOldMemory(instanceId, config).catch((error: unknown) => console.warn(`[kernel] 옛 기억을 옮기지 못했어요(${instanceId}): ${errorText(error)}`));
 
     const by: DriveCaller = { type: "session_actor", sessionId };
 

@@ -27,7 +27,7 @@ import { tokens } from "@/lib/format";
  * ⚠ 「+」 메뉴: 「파일 또는 사진 추가 ⌘U」 · 「슬래시 명령어」 · 「커넥터 ▸」.
  * ⚠ 권한 방식 메뉴는 실물 사진이 아직 없다. 「자동」 말고는 추측한 이름이다(`docs/findings.md`).
  */
-const EFFORT_NOTE = "더 높은 노력은 더 철저한 응답을 의미하지만, 시간이 더 오래 걸리고 한도를 더 빨리 사용합니다.";
+const EFFORT_NOTE = "노력을 높이면 더 꼼꼼히 답하지만 더 오래 걸리고 한도를 빨리 써요.";
 
 export function ModelMenu({ options, onChange }: { readonly options: TurnOptions; readonly onChange: (options: TurnOptions) => void })
 {

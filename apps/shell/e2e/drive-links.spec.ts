@@ -82,6 +82,39 @@ test.describe("드라이브의 링크", () =>
         await expect(file.getByRole("group", { name: "앱 고르기" }).getByRole("button", { name: "링크 노트" })).toBeVisible();
     });
 
+    test("「항상 이 앱으로 열기」로 고른 앱은 기본 앱에서 모아 보이고, 지우면 다음에 열 때 다시 고르게 한다", async ({ page }) =>
+    {
+        const stamp = Date.now();
+        const host = `defaults-${stamp}.sample-todo.example.com`;
+        const title = `기본 앱 ${stamp}`;
+
+        await install(page, "link-board", "링크 보드");
+        await install(page, "link-notes", "링크 노트");
+        await page.goto("/drive");
+
+        // 1. 고르면서 「항상 이 앱으로 열기」를 켠다
+        const file = await pasteLink(page, `https://${host}/cards`, title);
+
+        await file.getByRole("group", { name: "앱 고르기" }).getByRole("button", { name: "링크 보드" }).click();
+        await expect(viewOf(file).getByRole("listitem").filter({ hasText: host })).toBeVisible();
+
+        // 2. 기본 앱 화면에 그 호스트의 줄이 서고, 어느 앱으로 여는지 적힌다
+        await page.goto("/apps/defaults");
+
+        const row = page.getByRole("list", { name: "기본 앱" }).getByRole("listitem").filter({ hasText: `${host} 링크` });
+
+        await expect(row).toContainText("여는 앱: 링크 보드");
+        await expect(row.getByText("지금은 쓸 수 없어요")).toHaveCount(0);
+        await page.screenshot({ path: test.info().outputPath("defaults.png") });
+
+        // 3. 지우면 줄이 빠지고, 다시 열 때 고르게 한다
+        await row.getByRole("button", { name: `${host} 링크 기본 앱 지우기` }).click();
+        await expect(row).toHaveCount(0);
+        await page.goto("/drive");
+        await page.getByRole("navigation", { name: "파일" }).getByRole("button", { name: `${title}.link` }).click();
+        await expect(page.getByRole("region", { name: `${title}.link` }).getByRole("group", { name: "앱 고르기" })).toBeVisible();
+    });
+
     test("열 수 있는 앱이 없는 링크는 창 안의 패널에 열리고 「새 탭으로 열기」가 늘 함께 선다", async ({ page }) =>
     {
         const stamp = Date.now();
@@ -161,7 +194,7 @@ test.describe("드라이브의 링크", () =>
         const file = page.getByRole("region", { name });
 
         await file.getByRole("button", { name: "앱으로 열기" }).click();
-        await expect(file.getByRole("note").filter({ hasText: "이 형식의 파일을 열 수 있는 앱이 없어요." })).toBeVisible();
+        await expect(file.getByRole("note").filter({ hasText: "이 파일을 열 수 있는 앱이 없어요." })).toBeVisible();
         await file.getByRole("button", { name: "미리 보기" }).click();
         await expect(file.getByLabel("파일 내용")).toContainText("안녕");
     });

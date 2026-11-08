@@ -24,6 +24,7 @@ import { monthDay } from "@/lib/format";
 import { fetchMembers, invite, removeMember, revokeInvite, roleLabel, setRole, type MembersPage, type Role } from "@/lib/orgApi";
 import { paths } from "@/lib/paths";
 import type { Sent } from "@/lib/request";
+import { ErrorText } from "@/components/screen/ErrorText";
 
 /**
  * 조직의 구성원(12c). 소유자는 이메일로 초대 링크를 만들고, 구성원의 역할을 바꾸거나 빼고, 기다리는 초대를 취소한다. 구성원은 목록만 본다.
@@ -72,12 +73,12 @@ function InviteForm({ onInvited }: { readonly onInvited: () => void })
             >
                 <Input type="email" aria-label="초대할 이메일" placeholder="예: name@company.com" className="min-w-64 flex-1" value={email} onChange={(event) => setEmail(event.target.value)} />
                 <NativeSelect aria-label="역할" value={role} onChange={(event) => setRoleChoice(event.target.value === "owner" ? "owner" : "member")}>
-                    <NativeSelectOption value="member">구성원</NativeSelectOption>
+                    <NativeSelectOption value="member">멤버</NativeSelectOption>
                     <NativeSelectOption value="owner">소유자</NativeSelectOption>
                 </NativeSelect>
                 <Button type="submit" disabled={saving || email.trim() === ""}>초대 링크 만들기</Button>
             </form>
-            {error === null ? null : <p role="alert" className="text-[length:var(--ui-text-sm)] text-destructive">{error}</p>}
+            {error === null ? null : <ErrorText size="sm">{error}</ErrorText>}
             {link === null
                 ? null
                 : (
@@ -115,7 +116,7 @@ function MemberRow({ member, page, run }: { readonly member: Member; readonly pa
                             value={member.role}
                             onChange={(event) => run(setRole(member.userId, event.target.value === "owner" ? "owner" : "member"))}
                         >
-                            <NativeSelectOption value="member">구성원</NativeSelectOption>
+                            <NativeSelectOption value="member">멤버</NativeSelectOption>
                             <NativeSelectOption value="owner">소유자</NativeSelectOption>
                         </NativeSelect>
                         <Button type="button" variant="ghost" aria-label={`${member.name} 빼기`} onClick={() => setRemoving(true)}>빼기</Button>
@@ -187,14 +188,14 @@ export function MembersScreen()
     };
 
     return (
-        <ScreenFrame title="구성원">
+        <ScreenFrame title="멤버">
             {page?.canManage === true ? <InviteForm onInvited={load} /> : null}
-            {error === null ? null : <p role="alert" className="text-[length:var(--ui-text-sm)] text-destructive">{error}</p>}
+            {error === null ? null : <ErrorText size="sm">{error}</ErrorText>}
             {page === undefined
                 ? null
                 : (
                     <Card className="p-0">
-                        <ul aria-label="구성원" className="divide-y">
+                        <ul aria-label="멤버" className="divide-y">
                             {page.members.map((member) => <MemberRow key={member.userId} member={member} page={page} run={run} />)}
                         </ul>
                     </Card>

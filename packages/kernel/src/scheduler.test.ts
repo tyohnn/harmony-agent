@@ -5,6 +5,7 @@ import { blankConfig } from "@os-playground/agents";
 import { type KernelConfig } from "./config";
 import { createAgent, hire } from "./instances";
 import { tickClock } from "./scheduler";
+import { runTenantClock } from "./tenant-clock";
 import { addTeamMember, createTeam, setTeamLead } from "./teams";
 import { tempRoot, type TempRoot } from "./testing/root";
 
@@ -46,13 +47,13 @@ describe("시계 한 번", () =>
 {
     it("배포의 일정을 깨우고 깨운 수를 돌려준다. 깨울 것이 없으면 0 이다", async () =>
     {
-        expect(await tickClock(config, NINE)).toEqual({ deployments: 1, woke: 1, rescanned: 0, compiled: 0 });
-        expect(await tickClock(config, new Date("2026-11-05T12:00:00.000Z"))).toEqual({ deployments: 0, woke: 0, rescanned: 0, compiled: 0 });
+        expect(await tickClock(config, NINE)).toEqual({ deployments: 1, woke: 1, rescanned: 0, sessions: 0, compiled: 0, reviewed: 0, queued: 0 });
+        expect(await tickClock(config, new Date("2026-11-05T12:00:00.000Z"))).toEqual({ deployments: 0, woke: 0, rescanned: 0, sessions: 0, compiled: 0, reviewed: 0, queued: 0 });
     });
 
     it("하루 끝 정리를 걷어 채널은 시계로 깨우지 않는다. 서울의 밤 11시 50분에도 팀장의 실행이 서지 않는다", async () =>
     {
-        expect(await tickClock(config, MIDNIGHT)).toEqual({ deployments: 0, woke: 0, rescanned: 0, compiled: 0 });
+        expect(await tickClock(config, MIDNIGHT)).toEqual({ deployments: 0, woke: 0, rescanned: 0, sessions: 0, compiled: 0, reviewed: 0, queued: 0 });
         expect(await config.store.listRuns(config.tenantId, cast.lead)).toEqual([]);
     });
 
@@ -63,5 +64,24 @@ describe("시계 한 번", () =>
 
         expect(mornings.map((each) => each.deployments).sort()).toEqual([0, 1]);
         expect((await config.store.listRuns(config.tenantId, cast.morning)).filter((run) => run.scheduledAt === "2026-11-06T00:00:00.000Z")).toHaveLength(1);
+    });
+
+    it("큐로 나누는 시계는 일을 하지 않고 조직마다 한 건만 낸다. 맡은 쪽(runTenantClock)이 처리하고 차례가 끝날 때까지 기다린다", async () =>
+    {
+        const day = new Date("2026-11-07T00:00:10.000Z");
+        const sent: Array<string> = [];
+        const dispatched = await tickClock(config, day, async (tenantId) =>
+        {
+            sent.push(tenantId);
+        });
+
+        expect(dispatched).toMatchObject({ deployments: 0, woke: 0, sessions: 0, queued: 1 });
+        expect(sent).toEqual([config.tenantId]);
+        expect((await config.store.listRuns(config.tenantId, cast.morning)).filter((run) => run.scheduledAt === "2026-11-07T00:00:00.000Z")).toHaveLength(0);
+
+        expect(await runTenantClock(config.tenantId, config, day)).toEqual({ deployments: 1, sessions: 0 });
+        expect(await runTenantClock(config.tenantId, config, day)).toEqual({ deployments: 0, sessions: 0 });
+        expect(await runTenantClock("없는-조직", config, day)).toBeUndefined();
+        expect((await config.store.listRuns(config.tenantId, cast.morning)).filter((run) => run.scheduledAt === "2026-11-07T00:00:00.000Z")).toHaveLength(1);
     });
 });

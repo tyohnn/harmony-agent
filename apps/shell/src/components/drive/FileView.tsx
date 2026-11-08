@@ -14,6 +14,7 @@ import { operationLabel } from "@/lib/drive";
 import { previewKindOf } from "@/lib/drivePreview";
 import { paths } from "@/lib/paths";
 import { ago } from "@/lib/format";
+import { useNowOnce } from "@/lib/useNow";
 
 import { FileEditor } from "./FileEditor";
 import { FilePreview } from "./FilePreview";
@@ -45,7 +46,7 @@ export function FileView({ space, path, shared, onSaved }: { readonly space: Spa
     const [editing, setEditing] = useState<{ readonly draft: string; readonly base: number } | null>(null);
     const [conflict, setConflict] = useState<string | null>(null);
     const [notice, setNotice] = useState<string | null>(null);
-    const [now, setNow] = useState(0);
+    const now = useNowOnce();
     const [appOpen, setAppOpen] = useState(false);
 
     const load = useCallback(async (): Promise<void> =>
@@ -54,7 +55,6 @@ export function FileView({ space, path, shared, onSaved }: { readonly space: Spa
 
         setLoaded(file === undefined ? { kind: "missing" } : { kind: "ready", file });
         setHistory(versions);
-        setNow(Date.now());
     }, [space, path]);
 
     useEffect(() =>
@@ -87,7 +87,7 @@ export function FileView({ space, path, shared, onSaved }: { readonly space: Spa
                 break;
             case "unchanged":
                 setEditing(null);
-                setNotice("바뀐 것이 없어 판을 그대로 두었어요.");
+                setNotice("바뀐 것이 없어 버전을 그대로 뒀어요.");
                 break;
             case "conflict":
                 setEditing(null);
@@ -129,7 +129,7 @@ export function FileView({ space, path, shared, onSaved }: { readonly space: Spa
         <section aria-label={path} className="flex min-h-0 flex-1 flex-col gap-4">
             <header className="flex flex-wrap items-center gap-2">
                 <h3 className="min-w-0 truncate font-mono font-medium">{path}</h3>
-                <Badge variant="outline">판 {old?.version ?? file.version}</Badge>
+                <Badge variant="outline">버전 {old?.version ?? file.version}</Badge>
                 {shared === undefined ? null : <Badge variant="secondary">{shared.name}에서 공유</Badge>}
                 <span className="text-[length:var(--ui-text-sm)] text-muted-foreground">{old?.by ?? file.by} · {ago(old?.createdAt ?? file.updatedAt, now)}</span>
                 <span className="ml-auto flex items-center gap-2">
@@ -150,7 +150,7 @@ export function FileView({ space, path, shared, onSaved }: { readonly space: Spa
                 ? null
                 : (
                     <Alert>
-                        <AlertDescription>그사이 다른 곳에서 새 판을 저장했어요. 최신 판을 불러왔어요.</AlertDescription>
+                        <AlertDescription>그사이 다른 곳에서 새 버전을 저장했어요. 최신 버전을 불러왔어요.</AlertDescription>
                         <AlertAction>
                             <Button
                                 size="sm"
@@ -172,8 +172,8 @@ export function FileView({ space, path, shared, onSaved }: { readonly space: Spa
                 ? null
                 : (
                     <p role="status" className="flex items-center gap-2 text-[length:var(--ui-text-sm)] text-muted-foreground">
-                        지난 판을 보고 있어요
-                        <Button variant="link" size="sm" className="h-auto p-0" onClick={() => setViewing(null)}>지금 판 보기</Button>
+                        지난 버전을 보고 있어요
+                        <Button variant="link" size="sm" className="h-auto p-0" onClick={() => setViewing(null)}>지금 버전 보기</Button>
                     </p>
                 )}
 
@@ -183,11 +183,11 @@ export function FileView({ space, path, shared, onSaved }: { readonly space: Spa
                 ? <LinkView space={space} path={path} file />
                 : editing === null
                 ? <FileBody space={space} path={path} file={shown} deleted={old?.operation === "deleted"} loading={old !== undefined && past?.version !== old.version} />
-                : <FileEditor key={`${editing.base}-${editing.draft.length}`} path={path} content={editing.draft} submit="새 판으로 저장" onSave={save} onClose={() => setEditing(null)} />}
+                : <FileEditor key={`${editing.base}-${editing.draft.length}`} path={path} content={editing.draft} submit="새 버전으로 저장" onSave={save} onClose={() => setEditing(null)} />}
 
             <div className="flex flex-col gap-1">
-                <h4 className="flex items-center gap-1.5 text-[length:var(--ui-text-sm)] font-medium text-muted-foreground"><History className="size-4" aria-hidden />내력</h4>
-                <ol aria-label="내력" className="flex flex-col">
+                <h4 className="flex items-center gap-1.5 text-[length:var(--ui-text-sm)] font-medium text-muted-foreground"><History className="size-4" aria-hidden />버전 기록</h4>
+                <ol aria-label="버전 기록" className="flex flex-col">
                     {history.map((row) => (
                         <li key={row.version}>
                             <button
@@ -196,10 +196,10 @@ export function FileView({ space, path, shared, onSaved }: { readonly space: Spa
                                 className={`flex w-full items-center gap-3 rounded-md px-2 py-1.5 text-left text-[length:var(--ui-text-sm)] hover:bg-muted/60 ${(old?.version ?? file.version) === row.version ? "bg-muted" : ""}`}
                                 onClick={() => void view(row.version)}
                             >
-                                <span className="w-12 shrink-0 font-medium">판 {row.version}</span>
+                                <span className="w-12 shrink-0 font-medium">버전 {row.version}</span>
                                 <span className="w-10 shrink-0 text-muted-foreground">{operationLabel(row.operation)}</span>
                                 <span className="min-w-0 flex-1 truncate">{row.by}</span>
-                                {row.version === file.version ? <Badge variant="secondary">지금 판</Badge> : null}
+                                {row.version === file.version ? <Badge variant="secondary">지금 버전</Badge> : null}
                                 <span className="shrink-0 text-muted-foreground">{ago(row.createdAt, now)}</span>
                             </button>
                         </li>
@@ -228,12 +228,12 @@ function FileBody({ space, path, file, deleted, loading }: {
 
     if (deleted)
     {
-        return <p aria-label="파일 내용" className={note}>이 판에서 파일을 지웠어요.</p>;
+        return <p aria-label="파일 내용" className={note}>이 버전에서 파일을 지웠어요.</p>;
     }
 
     if (loading || file === undefined)
     {
-        return loading ? <div aria-label="파일 내용" className="min-h-32" /> : <p aria-label="파일 내용" className={note}>이 판을 읽지 못했어요.</p>;
+        return loading ? <div aria-label="파일 내용" className="min-h-32" /> : <p aria-label="파일 내용" className={note}>이 버전을 읽지 못했어요.</p>;
     }
 
     if (file.content !== null)

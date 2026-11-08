@@ -112,7 +112,7 @@ export const planFacts = (facts: ReadonlyArray<ExtractedFact>, targets: Readonly
         const used = taken.get(place.root) ?? new Set(own.map((file) => file.path));
         const named = fact.file === undefined ? undefined : resolveMemoryPath([place], fact.file);
         const chosen = named?.kind === "file" && validDrivePath(named.path) ? named.path : undefined;
-        // ⚠ 에이전트의 MEMORY.md 는 모든 대화에 실리므로 사실로 고쳐 쓰지 않는다. 새 파일을 잇는 한 줄만 더한다(커널의 `linkIndex`)
+        // ⚠ 팀 · 프로젝트의 MEMORY.md 는 코디네이터의 자리라 사실로 고쳐 쓰지 않는다. DM 의 MEMORY.md 만 다듬는다
         const indexOk = place.kind === "dm";
         const nearest = own
             .filter((file) => isMemoryFile(file.path))
@@ -169,14 +169,12 @@ const containedIn = (claim: string, existing: string): boolean => claim.length >
 /**
  * 겹치는 사실을 버린다(2026-11-06 실물 시험). 모델이 뽑은 사실 가운데
  * - 그 자리의 MEMORY.md(`indexes`, 자리의 뿌리 → 글)에 이미 적힌 것은 새 파일로 또 만들지 않고,
- * - 같은 날것에서 다른 자리에 이미 뽑은 사실과 겹치는 에이전트 자리의 것은 버리며(프로젝트의 사실이 에이전트 공간에 복사되지 않게),
  * - 같은 자리의 같은 사실은 하나만 남긴다.
  * 순서는 지킨다.
  */
 export const dropDuplicateFacts = (facts: ReadonlyArray<ExtractedFact>, indexes: ReadonlyMap<string, string>): ReadonlyArray<ExtractedFact> =>
 {
     const rootOf = (fact: ExtractedFact): string => fact.place.replace(/\/+$/, "");
-    const isAgent = (fact: ExtractedFact): boolean => /^\/memories\/agent$/.test(rootOf(fact));
     const kept: Array<ExtractedFact> = [];
 
     for (const fact of facts)
@@ -184,10 +182,9 @@ export const dropDuplicateFacts = (facts: ReadonlyArray<ExtractedFact>, indexes:
         const claim = flat(fact.claim);
         const root = rootOf(fact);
         const covered = containedIn(claim, flat(indexes.get(root) ?? ""));
-        const elsewhere = isAgent(fact) && facts.some((other) => !isAgent(other) && containedIn(claim, flat(other.claim)));
         const twice = kept.some((other) => rootOf(other) === root && flat(other.claim) === claim);
 
-        if (!covered && !elsewhere && !twice)
+        if (!covered && !twice)
         {
             kept.push(fact);
         }
@@ -240,20 +237,6 @@ export const finishedContent = (plan: FilePlan, content: string): string | undef
 /** 충돌의 제안을 두는 자리. 같은 공간의 숨은 폴더이고 목록에 서지 않는다 */
 export const proposalPath = (path: string, contestId: string): string =>
     `${MEMORY_FOLDER}/.contested/${(path.split("/").at(-1) ?? "note.md").replace(/\.md$/, "")}-${contestId.slice(0, 8)}.md`;
-
-/** 승인을 기다리는 제안을 두는 자리. 같은 공간의 숨은 폴더이고 목록에 서지 않는다 */
-export const approvalPath = (target: string, id: string): string =>
-    `${MEMORY_FOLDER}/.proposed/${(target.split("/").at(-1) ?? "note.md").replace(/\.md$/, "")}-${id.slice(0, 8)}.md`;
-
-/** 제안 파일의 자리인가 */
-export const isApprovalPath = (path: string): boolean => path.startsWith(`${MEMORY_FOLDER}/.proposed/`) && path.endsWith(".md") && validDrivePath(path);
-
-/**
- * 정리기가 그 자리에 바로 쓰지 못하고 소유자의 승인을 받는 자리인가(2026-11-06). 에이전트 공간은 그 배포의 모든 대화에 실리고 조직 모두가 읽으므로,
- * 공개 채널 · 사람 없는 실행의 날것에서 뽑은 사실이 사람의 눈 없이 거기 오르지 않게 한다. 팀 · 프로젝트 · DM 의 자리는 그 공간을 보는 이의 대화에서
- * 나온 것이라 바로 쓴다.
- */
-export const needsApproval = (place: Pick<MemoryPlace, "kind">): boolean => place.kind === "agent";
 
 /** 사람이 충돌을 고르는 셋. 새 주장(제안)으로 · 지금 그대로 · 사람이 쓴 글로 */
 export const CONTEST_CHOICES = ["new", "old", "manual"] as const;

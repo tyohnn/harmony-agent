@@ -2,13 +2,14 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { canApprove, type AgentConfig, type Instance, type SessionRecord, type SessionSeat } from "@os-playground/agents";
-import { speakerOf, type Attachment, type ChannelInbound, type Decision, type Places, type RecordingEntry, type Relay, type SessionEvent, type SpeakerRef, type TimedEvent, type TurnOptions } from "@os-playground/session";
+import { speakerOf, type Answers, type Attachment, type ChannelInbound, type Decision, type Places, type RecordingEntry, type Relay, type SessionEvent, type SpeakerRef, type TimedEvent, type TurnOptions } from "@os-playground/session";
 
 import { seatOf, seesSeat, type SeatSource } from "./access";
 import { type KernelConfig, type KernelMode } from "./config";
 import type { RunContext } from "./run";
 import { seatKey } from "./runner/host";
 import { seatPlaces } from "./seats";
+import { catchUp, markDrifted, tailSession } from "./session-tail";
 import { notifyApps } from "./webhooks";
 import { workspacePath } from "./workspace";
 
@@ -97,11 +98,15 @@ export interface LiveSession
     readonly events: Array<TimedEvent>;
     readonly listeners: Set<Listener>;
     readonly pending: Map<string, (decision: Decision) => void>;
+    /** 사람의 답을 기다리는 객관식 물음. 건너뛰면 `undefined` 로 푼다 */
+    readonly questions: Map<string, (answers: Answers | undefined) => void>;
     /** 장부에 덧붙이는 사슬. 테스트와 지우기가 이것을 기다린다 */
     persisted: Promise<void>;
     readonly persist: (entry: RecordingEntry) => void;
     readonly record?: (entry: RecordingEntry) => void;
     readonly queue: Array<QueuedItem>;
+    /** 도는 차례와 대기열이 모두 끝나길 기다리는 쪽. 서버리스 함수가 차례가 끝날 때까지 살아 있으려고 쓴다(`whenIdle`) */
+    readonly idleWaiters: Array<() => void>;
     turn?: TurnHandle;
 }
 
@@ -136,7 +141,12 @@ export const persister = (config: KernelConfig, id: string, chain: () => LiveSes
     session.persisted = session.persisted
         .then(() => config.store.appendEvent(id, entry, new Date().toISOString()))
         .then(() => notifyApps(config, id, entry.event, firstStart))
-        .catch((error: unknown) => console.error(`[kernel] 사건을 장부에 쓰지 못했어요(${id})`, error));
+        .catch((error: unknown) =>
+        {
+            // ⚠ 메모리와 장부의 사건 수가 어긋났다. 다음 이어 읽기가 장부에서 다시 맞춘다(`catchUp`)
+            markDrifted(session);
+            console.error(`[kernel] 사건을 장부에 쓰지 못했어요(${id})`, error);
+        });
 };
 
 export const sdkVersion = (root: string): string =>
@@ -207,6 +217,21 @@ export const contextOf = (session: LiveSession, prompt: string, signal: AbortSig
             }
         }, { once: true });
     }),
+    forget: (requestId) =>
+    {
+        session.pending.delete(requestId);
+    },
+    askQuestion: (requestId) => new Promise((resolve) =>
+    {
+        session.questions.set(requestId, resolve);
+        signal.addEventListener("abort", () =>
+        {
+            if (session.questions.delete(requestId))
+            {
+                resolve(undefined);
+            }
+        }, { once: true });
+    }),
     signal,
 });
 
@@ -224,12 +249,19 @@ export const liveIn = async (config: KernelConfig, id: string): Promise<LiveSess
     return found?.tenantId === config.tenantId && await seesSeat(found.seat, config) ? found : undefined;
 };
 
-/** 메모리에 있으면 그것을, 없으면 장부에서 다시 세운다. 이 테넌트의 세션이 아니면 없는 것으로 답한다 */
+/** 메모리에 있으면 그것을(다른 인스턴스가 덧붙인 사건을 이어 읽고), 없으면 장부에서 다시 세운다. 이 테넌트의 세션이 아니면 없는 것으로 답한다 */
 export const loadSession = async (id: string, config: KernelConfig): Promise<LiveSession | undefined> =>
 {
     if (live().has(id))
     {
-        return liveIn(config, id);
+        const found = await liveIn(config, id);
+
+        if (found !== undefined)
+        {
+            await catchUp(found, config);
+        }
+
+        return found;
     }
 
     const record = await config.store.getSession(config.tenantId, id);
@@ -261,9 +293,11 @@ export const loadSession = async (id: string, config: KernelConfig): Promise<Liv
         events: entries.map((entry) => ({ at: entry.at, event: entry.event })),
         listeners: new Set(),
         pending: new Map(),
+        questions: new Map(),
         persisted: Promise.resolve(),
         persist: persister(config, id, () => live().get(id)),
         queue: [],
+        idleWaiters: [],
     };
 
     live().set(id, session);
@@ -276,6 +310,8 @@ export const loadSession = async (id: string, config: KernelConfig): Promise<Liv
  * 세션이 없으면 `undefined` 다.
  *
  * ⚠ 차례가 끝나도(`session.finished`) 구독은 이어진다. 사람이 이어 말하면 그 차례의 사건이 같은 구독으로 온다.
+ * ⚠ 구독하는 동안 `TAIL_MS` 마다 장부를 이어 읽는다(`catchUp`). 다른 인스턴스가 돌린 차례의 사건도 같은 구독으로 온다. 같은 세션의 다른 구독이
+ *    방금 읽었으면 건너뛴다. `RECHECK_TICKS` 마다 보는 판정을 다시 견주고, 볼 수 없게 되었으면 구독을 끊는다.
  */
 export const subscribe = async (id: string, from: number, listener: Listener, config: KernelConfig): Promise<(() => void) | undefined> =>
 {
@@ -289,7 +325,7 @@ export const subscribe = async (id: string, from: number, listener: Listener, co
     session.events.slice(from).forEach((timed, offset) => listener(timed, from + offset));
     session.listeners.add(listener);
 
-    return () => session.listeners.delete(listener);
+    return tailSession(session, config, () => session.listeners.delete(listener));
 };
 
 /**
@@ -298,7 +334,7 @@ export const subscribe = async (id: string, from: number, listener: Listener, co
  */
 export const starterOf = (events: ReadonlyArray<TimedEvent>, requestId: string): string | undefined =>
 {
-    const asked = events.findIndex((timed) => timed.event.kind === "permission.asked" && timed.event.requestId === requestId);
+    const asked = events.findIndex((timed) => (timed.event.kind === "permission.asked" || timed.event.kind === "question.asked") && timed.event.requestId === requestId);
     const opening = events.slice(0, asked < 0 ? events.length : asked).map((timed) => timed.event).reverse().find((event) => event.kind === "user.said");
 
     return opening?.kind === "user.said" ? speakerOf(opening)?.userId : undefined;
@@ -339,6 +375,30 @@ export const answer = async (id: string, requestId: string, decision: Decision, 
 
     session.pending.delete(requestId);
     resolve(decision);
+
+    return "answered";
+};
+
+/**
+ * 객관식 물음의 답(2026-11-06). 승인과 같이 그 차례를 시작한 사람만 답한다. `answers` 가 없으면 건너뛴 것이다.
+ */
+export const answerQuestion = async (id: string, requestId: string, answers: Answers | undefined, config: KernelConfig): Promise<Answered> =>
+{
+    const session = await liveIn(config, id);
+    const resolve = session?.questions.get(requestId);
+
+    if (session === undefined || resolve === undefined)
+    {
+        return "missing";
+    }
+
+    if (!canApprove(config.principal, starterOf(session.events, requestId)))
+    {
+        return "not-starter";
+    }
+
+    session.questions.delete(requestId);
+    resolve(answers);
 
     return "answered";
 };

@@ -1,8 +1,8 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 
-import type { KernelConfig } from "../config";
+import { kernelEnv, kernelFor, type KernelConfig, type KernelEnv } from "../config";
 import { claimsOf, publicUrl, signedToken } from "../grants";
-import { OS_SERVER, sdkToolName, type ApprovedCalls, type SystemTool, type ToolCaller } from "./registry";
+import { OS_SERVER, sdkToolName, type SystemTool, type ToolCaller } from "./registry";
 
 /**
  * 시스템 도구의 `os` 서버를 실행기 밖(커널)의 HTTP MCP 창구로 붙인다(실행 구조 C-2).
@@ -22,142 +22,149 @@ import { OS_SERVER, sdkToolName, type ApprovedCalls, type SystemTool, type ToolC
  * ⚠ **사람에게 묻는 동안에는 처리하지 않는다.** 모델이 백그라운드 셸에서 같은 호출을 미리 내면 사람이 거절해도 쓰기가 남는다. 서버가 그 호출을
  *    묻기로 답하거나 승인 물음을 받으면 붙들고(`hold`), 사람이 허락하면 푼다(`clear`). 남는 틈은 클로드 코드가 훅의 답을 받고 승인 물음을 보내기까지의
  *    순간이다. 그 틈에 끼어들려면 모델이 대화 기록에서 도구 호출 번호를 읽어 그 순간에 내야 하고, 그러면 클로드 코드의 진짜 호출이 거절되어 드러난다.
- * ⚠ 장부는 이 프로세스의 메모리다. 창구와 차례가 같은 서버에서 돌아야 한다(로컬 어댑터). 서버가 다시 뜨면 도는 차례도 함께 사라진다.
+ * ⚠ **차례 · 호출 · 허락은 장부의 표(`SystemTurnStore`)에 적는다**(2026-11-06). 차례를 연 인스턴스와 창구의 요청을 받는 인스턴스가 달라도
+ *    판정이 같다. 창구는 장부의 차례에서 그 차례를 시작한 이(`principal`)로 설정을 다시 짓고, 준 도구의 이름으로 도구를 다시 고른다.
+ * ⚠ **장부에 쓰는 일은 차례마다 한 줄로 세워 차례대로 한다.** 훅의 답 · 승인의 답을 실행기에 보내기 전에 그 쓰기가 끝나야 한다(`real.ts`). 그래야
+ *    클로드 코드가 창구를 부를 때 적어 둔 호출 · 붙든 호출 · 허락이 장부에 있다. 실패한 쓰기는 부른 쪽에 그대로 던지고 줄은 다음 쓰기로 넘어간다. 적지 못한
+ *    호출 · 허락은 창구가 찾지 못해 거절하는 쪽으로 닫히고, 붙들기를 적지 못하면 `real.ts` 가 그 승인을 거절로 답한다.
+ * ⚠ **묻기로 답할 호출은 처음부터 붙든 채로 적는다**(`expect` 의 `held`). 적고 나서 따로 붙들면 그 사이에 모델이 셸로 같은 호출을 낼 틈이 생긴다.
+ * ⚠ 견줄 열쇠(`SystemTool.keyOf`)는 sha256 으로 줄여 적는다. 쓰려는 글이 장부에 남지 않는다.
  */
 const LIFETIME_MS = 6 * 60 * 60 * 1000;
 
 /** 그 차례의 `os` 열쇠를 실을 실행기의 환경 이름 */
 export const OS_TOKEN_ENV = "OS_PLAYGROUND_TURN_TOKEN";
 
-export interface ExpectedCall
-{
-    readonly key: string | undefined;
-    held: boolean;
-}
-
+/** 창구가 장부에서 다시 지은 도는 차례 */
 export interface LiveSystemTurn
 {
     readonly turnId: string;
     readonly caller: ToolCaller;
     readonly tools: ReadonlyArray<SystemTool>;
+    /** 차례를 시작한 이의 설정. 처리기는 이것으로 부른다 */
     readonly config: KernelConfig;
-    readonly approvals?: ApprovedCalls;
-    /** 훅으로 알린 호출. 도구 호출 번호 → 같은 호출인지 견줄 열쇠(`SystemTool.keyOf`)와 사람에게 묻는 중인지 */
-    readonly expected: Map<string, ExpectedCall>;
 }
-
-const holder = globalThis as typeof globalThis & { osPlaygroundSystemTurns?: Map<string, LiveSystemTurn> };
-
-const liveTurns = (): Map<string, LiveSystemTurn> =>
-{
-    holder.osPlaygroundSystemTurns ??= new Map();
-
-    return holder.osPlaygroundSystemTurns;
-};
 
 /** 창구의 주소. 창의 라우트 `apps/shell/src/app/api/sessions/[id]/os/route.ts` 와 같아야 한다 */
 export const systemToolsUrl = (sessionId: string, env: NodeJS.ProcessEnv = process.env): string => `${publicUrl(env)}/api/sessions/${encodeURIComponent(sessionId)}/os`;
+
+/** 견줄 열쇠를 장부에 적을 꼴로 줄인다 */
+const digest = (key: string): string => createHash("sha256").update(key).digest("hex");
+
+const keyOf = (tool: SystemTool | undefined, input: unknown): string | undefined =>
+{
+    const key = tool?.keyOf(input);
+
+    return key === undefined ? undefined : digest(key);
+};
 
 export interface OpenedSystemTurn
 {
     readonly server: { readonly type: "http"; readonly url: string; readonly headers: Readonly<Record<string, string>>; readonly alwaysLoad: true };
     /** 실행기의 환경에 더할 것. 열쇠는 여기에만 있다 */
     readonly env: Readonly<Record<string, string>>;
-    /** `PreToolUse` 훅으로 알린 호출을 적는다. 이 차례의 도구가 아니면 적지 않는다 */
-    readonly expect: (toolUseId: string, toolName: string, input: unknown) => void;
+    /** `PreToolUse` 훅으로 알린 호출을 적는다. `held` 면 붙든 채로 적는다. 이 차례의 도구가 아니면 적지 않는다 */
+    readonly expect: (toolUseId: string, toolName: string, input: unknown, held: boolean) => Promise<void>;
     /** 사람에게 묻는 동안 그 호출을 붙든다. 허락하면 `clear` 로 푼다 */
-    readonly hold: (toolUseId: string) => void;
-    readonly clear: (toolUseId: string) => void;
+    readonly hold: (toolUseId: string) => Promise<void>;
+    readonly clear: (toolUseId: string) => Promise<void>;
     /** 거절되거나 끝난 호출을 지운다 */
-    readonly settle: (toolUseId: string) => void;
+    readonly settle: (toolUseId: string) => Promise<void>;
+    /** 사람이 허락한 호출 하나를 적는다(DM 에서 더 넓은 자리에 쓰기, `widening.ts`). `key` 는 `SystemTool.keyOf` 의 열쇠다 */
+    readonly approve: (key: string) => Promise<void>;
     /** 차례를 장부에서 지운다. 그 뒤로 이 차례의 열쇠는 듣지 않는다 */
-    readonly release: () => void;
+    readonly release: () => Promise<void>;
 }
 
-/** 차례 하나를 장부에 적고 그 차례의 `os` 서버(주소와 열쇠)를 낸다 */
-export const openSystemTurn = (turn: Omit<LiveSystemTurn, "turnId" | "expected">, now: Date = new Date()): OpenedSystemTurn =>
+/** 차례 하나를 장부에 적고 그 차례의 `os` 서버(주소와 열쇠)를 낸다. 그 조직의 세션이 아니라 적지 못하면 `undefined` 다 */
+export const openSystemTurn = async (turn: Omit<LiveSystemTurn, "turnId">, now: Date = new Date()): Promise<OpenedSystemTurn | undefined> =>
 {
+    const { store, tenantId } = turn.config;
     const turnId = randomUUID();
-    const token = signedToken({ k: OS_SERVER, s: turn.caller.sessionId, t: turn.config.tenantId, u: turnId, e: now.getTime() + LIFETIME_MS });
-    const expected = new Map<string, ExpectedCall>();
+    const expiresAt = now.getTime() + LIFETIME_MS;
+    const opened = await store.openSystemTurn(tenantId, {
+        turnId,
+        sessionId: turn.caller.sessionId,
+        instanceId: turn.caller.instanceId,
+        tools: turn.tools.map((tool) => tool.name),
+        principal: turn.config.principal,
+        expiresAt: new Date(expiresAt).toISOString(),
+    });
 
-    liveTurns().set(turnId, { ...turn, turnId, expected });
-
-    return {
-        server: { type: "http", url: systemToolsUrl(turn.caller.sessionId), headers: { authorization: `Bearer \${${OS_TOKEN_ENV}}` }, alwaysLoad: true },
-        env: { [OS_TOKEN_ENV]: token },
-        expect: (toolUseId, toolName, input) =>
-        {
-            const tool = turn.tools.find((candidate) => sdkToolName(candidate.name) === toolName);
-
-            if (tool !== undefined)
-            {
-                expected.set(toolUseId, { key: tool.keyOf(input), held: false });
-            }
-        },
-        hold: (toolUseId) =>
-        {
-            const call = expected.get(toolUseId);
-
-            if (call !== undefined)
-            {
-                call.held = true;
-            }
-        },
-        clear: (toolUseId) =>
-        {
-            const call = expected.get(toolUseId);
-
-            if (call !== undefined)
-            {
-                call.held = false;
-            }
-        },
-        settle: (toolUseId) =>
-        {
-            expected.delete(toolUseId);
-        },
-        release: () =>
-        {
-            liveTurns().delete(turnId);
-        },
-    };
-};
-
-/** 번호로 도는 차례를 찾는다. 끝난 차례면 `undefined` 다 */
-export const liveSystemTurn = (turnId: string): LiveSystemTurn | undefined => liveTurns().get(turnId);
-
-/** 창구에 들어온 열쇠가 가리키는 도는 차례. 서명이 틀리거나 끝났거나 다른 세션의 열쇠거나 끝난 차례면 `undefined` 다 */
-export const systemTurnOf = (sessionId: string, authorization: string | null, now: Date = new Date()): LiveSystemTurn | undefined =>
-{
-    const token = /^Bearer\s+(.+)$/i.exec(authorization ?? "")?.[1];
-    const claims = token === undefined ? undefined : claimsOf(token, now);
-
-    if (claims === undefined || claims.k !== OS_SERVER || claims.s !== sessionId || typeof claims.u !== "string")
+    if (!opened)
     {
         return undefined;
     }
 
-    const turn = liveTurns().get(claims.u);
+    const token = signedToken({ k: OS_SERVER, s: turn.caller.sessionId, t: tenantId, u: turnId, e: expiresAt });
+    let written: Promise<void> = Promise.resolve();
+    // ⚠ 쓰기는 앞의 쓰기가 끝난 뒤에 한다. 같은 호출을 적고 붙들고 푸는 차례가 뒤바뀌지 않게 한다. 실패는 부른 쪽이 받고, 줄은 막히지 않는다
+    const write = (what: string, work: () => Promise<void>): Promise<void> =>
+    {
+        const done = written.then(work);
 
-    return turn !== undefined && turn.caller.sessionId === sessionId && turn.config.tenantId === claims.t ? turn : undefined;
+        written = done.catch((error: unknown) => console.error(`[kernel] os 창구의 장부에 쓰지 못했어요(${what}, ${turn.caller.sessionId})`, error));
+
+        return done;
+    };
+
+    return {
+        server: { type: "http", url: systemToolsUrl(turn.caller.sessionId), headers: { authorization: `Bearer \${${OS_TOKEN_ENV}}` }, alwaysLoad: true },
+        env: { [OS_TOKEN_ENV]: token },
+        expect: (toolUseId, toolName, input, held) =>
+        {
+            const tool = turn.tools.find((candidate) => sdkToolName(candidate.name) === toolName);
+
+            return tool === undefined ? written : write("expect", () => store.expectSystemCall(tenantId, turnId, toolUseId, keyOf(tool, input), held));
+        },
+        hold: (toolUseId) => write("hold", () => store.holdSystemCall(tenantId, turnId, toolUseId, true)),
+        clear: (toolUseId) => write("clear", () => store.holdSystemCall(tenantId, turnId, toolUseId, false)),
+        settle: (toolUseId) => write("settle", () => store.settleSystemCall(tenantId, turnId, toolUseId)),
+        approve: (key) => write("approve", () => store.approveSystemCall(tenantId, turnId, digest(key))),
+        release: () => write("release", () => store.closeSystemTurn(tenantId, turnId)),
+    };
 };
 
 /**
- * 창구에 온 호출이 훅으로 알린 호출이면 그 자리를 지우고 `true` 다. 클로드 코드가 실은 도구 호출 번호로 찾고, 도구와 입력이 같아야 하며,
- * 사람에게 묻는 중이면 받지 않는다. 입력이 도구의 모양에 맞지 않으면 처리기가 거절하므로 입력은 견주지 않는다.
+ * 창구에 들어온 열쇠가 가리키는 도는 차례. 서명이 틀리거나 끝났거나 다른 세션의 열쇠거나 장부에 없는 차례면 `undefined` 다. 장부의 도구 이름 가운데
+ * `tools` 에 없는 것은 고르지 않는다.
  */
-export const takeExpected = (turn: LiveSystemTurn, tool: SystemTool, input: unknown, toolUseId: string | undefined): boolean =>
+export const systemTurnOf = async (sessionId: string, authorization: string | null, tools: ReadonlyArray<SystemTool>, env: KernelEnv = kernelEnv(), now: Date = new Date()): Promise<LiveSystemTurn | undefined> =>
 {
-    const call = toolUseId === undefined ? undefined : turn.expected.get(toolUseId);
-    const key = tool.keyOf(input);
+    const token = /^Bearer\s+(.+)$/i.exec(authorization ?? "")?.[1];
+    const claims = token === undefined ? undefined : claimsOf(token, now);
 
-    if (toolUseId === undefined || call === undefined || call.held || (key !== undefined && call.key !== key))
+    if (claims === undefined || claims.k !== OS_SERVER || claims.s !== sessionId || typeof claims.u !== "string" || typeof claims.t !== "string")
     {
-        return false;
+        return undefined;
     }
 
-    turn.expected.delete(toolUseId);
+    const record = await env.store.getSystemTurn(claims.t, sessionId, claims.u, now);
 
-    return true;
+    if (record === undefined)
+    {
+        return undefined;
+    }
+
+    return {
+        turnId: record.turnId,
+        caller: { sessionId, instanceId: record.instanceId },
+        tools: tools.filter((tool) => record.tools.includes(tool.name)),
+        config: kernelFor(claims.t, record.principal, env),
+    };
+};
+
+/**
+ * 창구에 온 호출이 훅으로 알린 호출이면 장부에서 그 자리를 지우고 `true` 다. 클로드 코드가 실은 도구 호출 번호로 찾고, 도구와 입력이 같아야 하며,
+ * 사람에게 묻는 중이면 받지 않는다. 입력이 도구의 모양에 맞지 않으면 처리기가 거절하므로 입력은 견주지 않는다.
+ */
+export const takeExpected = async (turn: LiveSystemTurn, tool: SystemTool, input: unknown, toolUseId: string | undefined): Promise<boolean> =>
+    toolUseId !== undefined && turn.config.store.takeSystemCall(turn.config.tenantId, turn.turnId, toolUseId, keyOf(tool, input));
+
+/** 사람이 그 호출을 허락했으면 그 허락 하나를 지우고 `true` 다(DM 에서 더 넓은 자리에 쓰기) */
+export const takeApproval = async (turn: LiveSystemTurn, tool: SystemTool, input: unknown): Promise<boolean> =>
+{
+    const key = keyOf(tool, input);
+
+    return key !== undefined && turn.config.store.takeSystemApproval(turn.config.tenantId, turn.turnId, key);
 };

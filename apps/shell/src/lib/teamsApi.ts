@@ -31,12 +31,12 @@ const TeamRow = Schema.Struct({ id: Schema.String, name: Schema.String, createdA
 export type TeamRow = typeof TeamRow.Type;
 
 const TeamMemberRow = Schema.Union([
-    Schema.Struct({ type: Schema.Literal("user"), userId: Schema.String, name: Schema.String, joinedAt: Schema.String }),
-    Schema.Struct({ type: Schema.Literal("instance"), instanceId: Schema.String, name: Schema.String, joinedAt: Schema.String }),
+    Schema.Struct({ type: Schema.Literal("user"), userId: Schema.String, name: Schema.String, joinedAt: Schema.String, removable: Schema.Boolean }),
+    Schema.Struct({ type: Schema.Literal("instance"), instanceId: Schema.String, name: Schema.String, joinedAt: Schema.String, removable: Schema.Boolean }),
 ]);
 
 export const TeamDetail = Schema.Struct({
-    team: Schema.Struct({ id: Schema.String, name: Schema.String, createdAt: Schema.String, visibility: Visibility, lead: Schema.NullOr(Schema.String), leadInstanceId: Schema.optionalKey(Schema.String) }),
+    team: Schema.Struct({ id: Schema.String, name: Schema.String, createdAt: Schema.String, visibility: Visibility, everyone: Schema.Boolean, lead: Schema.NullOr(Schema.String), leadInstanceId: Schema.optionalKey(Schema.String) }),
     members: Schema.Array(TeamMemberRow),
     projects: Schema.Array(Schema.Struct({ id: Schema.String, name: Schema.String, createdAt: Schema.String, origin: Schema.Boolean })),
     /** 창의 사람. 팀원으로 더할 수 있는 사람이다 */
@@ -95,6 +95,9 @@ export interface ProjectDraft
 
 /** 팀과 함께 프로젝트를 연다. 연 프로젝트의 번호를 돌려준다 */
 export const openProject = (draft: ProjectDraft): Promise<Sent<{ readonly id: string }>> => send(Created, paths.projectsApi(), json("POST", draft));
+
+/** 프로젝트를 고정하거나 고정을 푼다 */
+export const pinProject = (id: string, pinned: boolean): Promise<Sent<unknown>> => send(Ok, paths.projectApi(id), json("PATCH", { pinned }));
 
 export const projectStaffing = (id: string): Promise<Sent<Staffing>> => send(Staffing, paths.projectStaffingApi(id));
 

@@ -10,6 +10,7 @@ import { ExternalLink } from "@os-playground/ui/icons";
 
 import { openLink, type LinkChoice, type LinkOpening } from "@/lib/linkApi";
 import { paths } from "@/lib/paths";
+import { ErrorText } from "@/components/screen/ErrorText";
 
 import { AppWidget } from "../apps/AppWidget";
 import { WidgetStage } from "../apps/WidgetStage";
@@ -97,7 +98,7 @@ export function LinkView({ space, path, file = false }: { readonly space: SpaceS
                 : null}
 
             {state.kind === "loading" ? <div className="min-h-32" /> : null}
-            {state.kind === "error" ? <p role="alert" className="text-destructive">{state.error}</p> : null}
+            {state.kind === "error" ? <ErrorText>{state.error}</ErrorText> : null}
 
             {state.kind === "choose"
                 ? (
@@ -114,6 +115,7 @@ export function LinkView({ space, path, file = false }: { readonly space: SpaceS
                             <Checkbox checked={always} onCheckedChange={(on) => setAlways(on)} />
                             항상 이 앱으로 열기
                         </label>
+                        <p className={note}>고른 앱은 <NextLink className="underline underline-offset-2" href={paths.linkDefaults()}>기본 앱</NextLink>에서 지울 수 있어요.</p>
                     </div>
                 )
                 : null}
@@ -137,7 +139,7 @@ export function LinkView({ space, path, file = false }: { readonly space: SpaceS
                 )
                 : null}
 
-            {file && state.kind === "none" ? <p role="note" className={note}>이 형식의 파일을 열 수 있는 앱이 없어요. 앱의 설정에서 「드라이브 링크 열기」를 허용했는지 확인해 주세요. 지금은 「미리 보기」와 「받기」로 볼 수 있어요.</p> : null}
+            {file && state.kind === "none" ? <p role="note" className={note}>이 파일을 열 수 있는 앱이 없어요.</p> : null}
 
             {!file && state.kind === "none"
                 ? (

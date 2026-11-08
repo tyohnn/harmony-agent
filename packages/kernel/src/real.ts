@@ -4,33 +4,27 @@ import type { HookEvent, McpHttpServerConfig, SDKMessage } from "@anthropic-ai/c
 import { effortOf, modelOf, modeOf, SessionEvent, type AppContext, type Attachment, type TurnOptions } from "@os-playground/session";
 import { Result, Schema } from "effect";
 
-import { appHookOutput, withAppContext, type AppTurn } from "./app-turn";
+import { withAppContext, type AppTurn } from "./app-turn";
+import { OFF_BUILTINS, TASK_TOOLS } from "./builtin-tools";
 import { composePrompt, imageBlocks } from "./attachments";
 import type { KernelConfig } from "./config";
-import { mustAsk, type DefinitionOptions } from "./instances";
+import type { DefinitionOptions } from "./instances";
 import { createNormalizer } from "./normalize";
+import { ASK_FAILED, HOLD_FAILED, hookAnswer, noteSystemCall, permissionAnswer, settled, toolCallOf } from "./real-answers";
+
+export { MEASURED_AT } from "./real-answers";
 import type { RunContext } from "./run";
 import { runnerEnv } from "./runner/host";
 import { runnerHost, type RunnerHost, type RunnerLink } from "./runner/local";
 import type { TurnSpec } from "./runner/spec";
-import type { DrivePull, DriveSaved, FromRunner, HookOutput, PermissionAnswer } from "./runner/wire";
+import type { PermissionAnswer } from "./runner/wire";
 import { runningTasks } from "./running-tasks";
-import type { SeatDrive } from "./seat-drive";
+import { sliceWatch, type SliceDeadlines, type SliceOutcome } from "./slice";
+import { driveAnswer, type SeatDrive } from "./seat-drive";
+import { transcriptAnswer, type TurnTranscripts } from "./transcripts";
+import { behindProxy, modelEnvOf, type OpenedProxy } from "./turn-proxy";
 import type { WideningGate } from "./widening";
 
-const DENIED = "사용자가 이 도구를 쓰지 않기로 했어요.";
-
-/**
- * 차례가 끝날 때 문맥의 항목별 크기를 재는 훅이다. 잰 것은 결과(`session.finished`) 바로 뒤에 `context.usage` 로 낸다.
- *
- * ⚠ **결과를 받은 뒤에 물으면 늦을 때가 있다.** 프롬프트를 글 하나로 넘긴 `query()` 는 결과가 오고 CLI 가 쉬는 상태가 되면 SDK 가
- *    CLI 의 입력을 닫는다(훅도 승인 함수도 없으면 결과가 오자마자 닫는다). 닫힌 뒤에 물으면 「Query closed before response
- *    received」로 실패하고, 2026-11-05 에 훅 없이 실물로 불렀을 때 실제로 그렇게 실패했다. Stop 훅이 도는 동안에는 CLI 가 훅의
- *    답을 기다리므로 세션이 반드시 살아 있다. 그동안 차례의 끝이 잰 시간만큼 늦어진다(짧은 대화에서 0.4초쯤).
- * ⚠ 결과 앞에 Stop 훅이 오지 않는 차례가 있다. 백그라운드 작업이 끝나고 SDK 가 다시 낸 두 번째 결과와 멈춘 차례의 결과가
- *    그렇다(녹취 `20261105-002634.jsonl` · `20261105-002531.jsonl`). 그때는 결과를 받은 뒤에 한 번 묻고, 실패하면 사건 없이 넘어간다.
- */
-export const MEASURED_AT: HookEvent = "Stop";
 
 /** 실물 차례 하나에 필요한 것 */
 export interface RealTurn
@@ -63,17 +57,26 @@ export interface RealTurn
         /** 실행기의 환경에 더할 것. `os` 서버의 열쇠는 머리가 아니라 여기에 있다(`system-tools/remote.ts`) */
         readonly env?: Readonly<Record<string, string>>;
         /** 클로드 코드가 훅으로 알린 호출을 창구에 적고 지운다(`system-tools/remote.ts`). 창구는 적어 둔 호출만 처리한다 */
-        readonly expect?: (toolUseId: string, toolName: string, input: unknown) => void;
-        readonly hold?: (toolUseId: string) => void;
-        readonly clear?: (toolUseId: string) => void;
-        readonly settle?: (toolUseId: string) => void;
+        readonly expect?: (toolUseId: string, toolName: string, input: unknown, held: boolean) => Promise<void>;
+        readonly hold?: (toolUseId: string) => Promise<void>;
+        readonly clear?: (toolUseId: string) => Promise<void>;
+        readonly settle?: (toolUseId: string) => Promise<void>;
     };
+    /**
+     * 모델의 길과 앱 서버의 비밀을 서버의 대리 창구 뒤로 옮긴 차례(`turn-proxy.ts`). 주면 실행기에는 짧은 대리 열쇠만 가고 앱 서버는 창구를 가리킨다.
+     * 주지 않으면(테스트 · `KERNEL_TURN_PROXY=off`) 모델의 열쇠를 실행기의 환경으로, 앱의 열쇠를 MCP 머리로 준다
+     */
+    readonly proxy?: OpenedProxy;
     /** DM 에서 더 넓은 자리에 쓰기의 허락 장부(`widening.ts`). 주면 그 쓰기를 권한 방식과 상관없이 사람에게 묻는다 */
     readonly widening?: WideningGate;
     /** 배포의 세션이면 자리의 디스크에 맞춘 드라이브(실행 구조 C-3, `seat-drive.ts`). 실행기가 차례 앞에 받고 차례 끝에 올린다 */
     readonly drive?: SeatDrive;
+    /** 대화 기록을 옮겨 적을 그 세션의 장부(`transcripts.ts`). 주면 실행기가 SDK 의 `sessionStore` 로 기록을 장부에 적고 `resume` 도 장부에서 한다 */
+    readonly transcripts?: TurnTranscripts;
     /** 실행기의 자리(`runner/host.ts` 의 `seatKey`). 배포가 있으면 `<배포>/<자리>`, 없으면 `session/<세션>` 이다. 주지 않으면(테스트) `session` 이다 */
     readonly seat?: string;
+    /** 조각으로 도는 차례의 마감(`slice.ts`). 주면 도구의 경계에서 끊고 `turn.sliced` 로 끝난다. 주지 않으면 끝까지 돈다 */
+    readonly slice?: SliceDeadlines;
     /** 차례를 멈추는 손잡이를 넘겨받는다. 사람이 멈춤 단추를 누르면 부른다 */
     readonly onInterrupt: (interrupt: () => Promise<void>) => void;
     /** 백그라운드 작업 하나를 멈추는 손잡이를 넘겨받는다. 곁칸의 멈춤 단추가 부른다 */
@@ -103,10 +106,11 @@ export const sdkOptions = (config: KernelConfig, options: TurnOptions | undefine
  * 차례에 넘길 MCP 서버와 묻지 않을 도구 · 모델에게서 뺄 도구. 정의의 서버 · 설치한 앱의 서버 · 시스템 도구의 `os` 서버를 모은다.
  *
  * ⚠ **`os` 서버를 맨 뒤에 싣는다.** 정의나 앱이 같은 이름의 서버를 적어도 시스템 도구가 덮이지 않는다. 그 이름은 커널이 쓴다.
+ * ⚠ 작업 목록 도구는 늘 허용에 넣어 켜고, 세션 밖에서 살 수 없는 내장 도구는 늘 뺀다(`builtin-tools.ts`).
  */
 export const toolOptions = (turn: Pick<RealTurn, "definition" | "apps" | "system">): { allowedTools: Array<string>; disallowedTools: Array<string>; mcpServers: Record<string, McpHttpServerConfig> } => ({
-    allowedTools: [...(turn.definition?.allowedTools ?? []), ...(turn.apps?.allowedTools ?? []), ...(turn.system?.allowedTools ?? [])],
-    disallowedTools: [...(turn.definition?.disallowedTools ?? []), ...(turn.apps?.disallowedTools ?? [])],
+    allowedTools: [...(turn.definition?.allowedTools ?? []), ...(turn.apps?.allowedTools ?? []), ...(turn.system?.allowedTools ?? []), ...TASK_TOOLS],
+    disallowedTools: [...(turn.definition?.disallowedTools ?? []), ...(turn.apps?.disallowedTools ?? []), ...OFF_BUILTINS],
     mcpServers: { ...(turn.definition?.mcpServers ?? {}), ...(turn.apps?.servers ?? {}), ...(turn.system?.servers ?? {}) },
 });
 
@@ -146,7 +150,9 @@ export const turnSpec = (context: RunContext, config: KernelConfig, turn: RealTu
 {
     const chosen = sdkOptions(config, turn.options);
     const definition = turn.definition;
-    const { allowedTools, disallowedTools, mcpServers } = toolOptions(turn);
+    const { allowedTools, disallowedTools, mcpServers: direct } = toolOptions(turn);
+    // ⚠ 대리 창구 뒤로 옮긴 서버는 주소와 머리를 창구의 것으로 바꾼다. `os` 서버는 건드리지 않는다
+    const mcpServers = behindProxy(direct, turn.proxy, turn.system?.servers);
 
     return {
         cwd: context.cwd,
@@ -173,6 +179,7 @@ export const turnSpec = (context: RunContext, config: KernelConfig, turn: RealTu
         ...(turn.budgetUsd === undefined ? {} : { maxBudgetUsd: turn.budgetUsd }),
         ...(turn.resume === undefined ? {} : { resume: turn.resume }),
         ...(turn.drive === undefined ? {} : { drive: turn.drive.spec }),
+        ...(turn.transcripts === undefined ? {} : { transcripts: true }),
     };
 };
 
@@ -181,158 +188,7 @@ const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
 /** 실행기가 옮긴 SDK 메시지. 모양은 SDK 가 정하고 정규화(`normalize.ts`)가 읽는다 */
 const isSdkMessage = (value: unknown): value is SDKMessage => isRecord(value) && typeof value.type === "string";
 
-const toolCallOf = (input: unknown): { readonly toolUseId: string; readonly toolName: string; readonly toolInput: unknown } | undefined =>
-    isRecord(input) && typeof input.tool_use_id === "string" && typeof input.tool_name === "string" ? { toolUseId: input.tool_use_id, toolName: input.tool_name, toolInput: input.tool_input } : undefined;
-
-const ASK_DEFINITION: HookOutput = { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "ask", permissionDecisionReason: "정의의 도구 정책이 늘 묻기예요." } };
-
-const ASK_FAILED: HookOutput = { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "ask", permissionDecisionReason: "이 도구를 써도 되는지 확인하지 못했어요." } };
-
-const ASK_WIDENING: HookOutput = { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "ask", permissionDecisionReason: "지금 대화보다 보는 사람이 많은 자리에 써요." } };
-
-/**
- * 훅 하나의 답(서버가 판정한다). DM 의 더 넓은 쓰기 → 앱의 넣은 값 고치기 → 정의의 늘 묻기 차례로 보고, 아무것도 아니면 빈 답이다.
- * 차례 끝의 Stop 훅이면 실행기에게 문맥을 재라고 한다.
- *
- * ⚠ DM 에서 더 넓은 자리에 쓰는 호출은 정의의 「늘 묻기」와 같은 길로 사람에게 돌려보낸다(2026-11-06). 권한 방식이 「자동」이어도 묻는다.
- */
-const hookAnswer = async (context: RunContext, turn: RealTurn, name: string, input: unknown): Promise<{ readonly output: HookOutput; readonly measure: boolean }> =>
-{
-    const call = name === "PreToolUse" ? toolCallOf(input) : undefined;
-    const widened = call === undefined || turn.widening === undefined ? undefined : await turn.widening.check(call.toolUseId, call.toolName, call.toolInput);
-
-    if (widened !== undefined)
-    {
-        return { output: ASK_WIDENING, measure: false };
-    }
-
-    const ask = call !== undefined && mustAsk(turn.definition?.alwaysAsk ?? [], call.toolName);
-    const apps = turn.apps?.prepareInput === undefined || turn.apps.afterTool === undefined ? undefined : { prepareInput: turn.apps.prepareInput, afterTool: turn.apps.afterTool };
-    const fromApp = await appHookOutput(name, input, apps, ask);
-
-    if (fromApp !== undefined)
-    {
-        return { output: fromApp, measure: false };
-    }
-
-    if (ask)
-    {
-        return { output: ASK_DEFINITION, measure: false };
-    }
-
-    return { output: {}, measure: name === MEASURED_AT && !context.signal.aborted };
-};
-
-/**
- * 승인 하나의 답(서버가 판정한다). 사람에게 묻고(`permission.asked` → `ask` → `permission.answered`) 그 답을 실행기의 말로 옮긴다.
- *
- * ⚠ 더 넓은 자리에 쓰는 물음은 「항상 허용」을 두지 않는다. 허락 하나는 그 호출 하나에만 쓰인다.
- */
-const permissionAnswer = async (context: RunContext, turn: RealTurn, asked: Extract<FromRunner, { type: "permission" }>): Promise<PermissionAnswer> =>
-{
-    const requestId = randomUUID();
-    const widened = turn.widening?.asked(asked.toolUseId);
-
-    context.emit({ kind: "permission.asked", requestId, toolUseId: asked.toolUseId, toolName: asked.toolName, input: asked.input, canAlwaysAllow: widened === undefined && asked.canAlwaysAllow, ...(widened === undefined ? {} : { widening: widened.widening }) });
-
-    const decision = await context.ask(requestId);
-
-    if (context.signal.aborted)
-    {
-        return { behavior: "deny", message: DENIED, interrupt: true };
-    }
-
-    context.emit({ kind: "permission.answered", requestId, decision });
-
-    if (widened !== undefined)
-    {
-        if (decision === "deny")
-        {
-            return { behavior: "deny", message: widened.refusal };
-        }
-
-        turn.widening?.allow(asked.toolUseId);
-
-        return { behavior: "allow", keepRules: false };
-    }
-
-    switch (decision)
-    {
-        case "allow":
-            return { behavior: "allow", keepRules: false };
-        case "always":
-            return { behavior: "allow", keepRules: true };
-        case "deny":
-            return { behavior: "deny", message: DENIED };
-    }
-};
-
 const decodeEvent = Schema.decodeUnknownResult(SessionEvent);
-
-/** 호출이 끝났거나 거절된 것을 알리는 훅. 그 호출은 창구에서 더 받지 않는다 */
-const SETTLING: ReadonlyArray<string> = ["PostToolUse", "PostToolUseFailure", "PermissionDenied"];
-
-/**
- * 클로드 코드가 훅으로 알린 시스템 도구의 호출을 창구에 적는다(`system-tools/remote.ts`). 창구는 적어 둔 호출만 처리하므로, 모델이 셸에서
- * 열쇠로 창구를 직접 불러 권한의 물음을 건너뛰지 못한다. 끝났거나 거절된 호출은 지운다.
- */
-const expectSystemCall = (turn: RealTurn, name: string, input: unknown): void =>
-{
-    const call = toolCallOf(input);
-
-    if (call === undefined || turn.system === undefined)
-    {
-        return;
-    }
-
-    if (name === "PreToolUse")
-    {
-        turn.system.expect?.(call.toolUseId, call.toolName, call.toolInput);
-    }
-    else if (SETTLING.includes(name))
-    {
-        turn.system.settle?.(call.toolUseId);
-    }
-};
-
-/**
- * 드라이브 맞추기의 물음 하나에 답한다(`seat-drive.ts`). 올린 것은 `drive.synced` 로 낸다. 판정이 실패하면 빈 답을 보내 실행기가 맞추기를 건너뛰게 한다
- * (받을 것 없음 · 아무것도 적히지 않음). 맞춘 목록이 그대로라 다음 차례에 다시 한다.
- */
-const driveAnswer = async (context: RunContext, turn: RealTurn, message: Extract<FromRunner, { type: "drive.have" | "drive.changed" }>): Promise<DrivePull | DriveSaved> =>
-{
-    const empty = message.type === "drive.have" ? { type: "drive.pull" as const, put: [], remove: [] } : { type: "drive.saved" as const, results: [] };
-
-    if (turn.drive === undefined)
-    {
-        console.error(`[kernel] 드라이브가 없는 차례에 실행기가 물었어요(${message.type})`);
-
-        return empty;
-    }
-
-    try
-    {
-        if (message.type === "drive.have")
-        {
-            return await turn.drive.pull(message.files);
-        }
-
-        const saved = await turn.drive.save(message.files);
-
-        if (saved.event !== undefined)
-        {
-            context.emit(saved.event);
-        }
-
-        return saved.answer;
-    }
-    catch (error)
-    {
-        console.error(`[kernel] 드라이브를 맞추지 못했어요(${message.type})`, error);
-
-        return empty;
-    }
-};
 
 /**
  * 실물 차례 하나. 서버가 명세를 조합해 실행기에 넘기고, 실행기가 보낸 말을 받은 차례대로 사건으로 옮긴다(실행 구조 C-1).
@@ -341,15 +197,26 @@ const driveAnswer = async (context: RunContext, turn: RealTurn, message: Extract
  *    `PermissionRequest` 훅 같은 말이 오기 때문이다. 그래서 나누기 전과 사건의 차례가 같다(`real-order.test.ts`).
  * ⚠ 판정이 실패해도 답은 보내 실행기가 멈춰 서지 않게 한다. 도구를 쓰기 전의 훅은 묻기, 다른 훅은 빈 답, 승인은 거절이다.
  */
-export const runReal = async (context: RunContext, config: KernelConfig, turn: RealTurn, host: RunnerHost = runnerHost(config)): Promise<void> =>
+export const runReal = async (context: RunContext, config: KernelConfig, turn: RealTurn, host: RunnerHost = runnerHost(config)): Promise<SliceOutcome> =>
 {
     const normalize = createNormalizer();
     const tasks = runningTasks();
     const stops = new Map<string, () => void>();
     // ⚠ 실행기에는 고른 환경과 그 차례의 열쇠만 넘긴다. 실행기 안의 모델이 셸로 환경을 읽을 수 있다(`runner/host.ts` 의 `runnerEnv`)
-    const link: RunnerLink = host.open({ key: turn.seat ?? "session" }, { ...runnerEnv(config.sdkEnv), ...(turn.system?.env ?? {}) });
+    const link: RunnerLink = host.open({ key: turn.seat ?? "session" }, { ...runnerEnv(config.sdkEnv), ...modelEnvOf(config.sdkEnv, turn.proxy), ...(turn.system?.env ?? {}) });
+    // ⚠ 조각을 멈추려고 실행기에 멈춤을 보냈는지. 멈춘 SDK 는 결과 대신 오류로 끝나므로(2026-11-07 실물) 그 오류는 실패가 아니다
+    let interrupted = false;
+    const watch = turn.slice === undefined ? undefined : sliceWatch(turn.slice, () =>
+    {
+        interrupted = true;
+        link.send({ type: "interrupt" });
+    });
+    // ⚠ 멈추기로 한 뒤의 SDK 결과는 차례의 끝이 아니다. 비용만 옮겨 `turn.sliced` 에 싣는다
+    let slicedCost = 0;
     let finished = false;
     let ended: { readonly error?: string } | undefined;
+    // ⚠ 대화 기록의 쓰기는 받은 차례대로 하나씩 한다(`transcripts.ts`)
+    let transcribed: Promise<unknown> = Promise.resolve();
 
     turn.onInterrupt(async () =>
     {
@@ -393,14 +260,35 @@ export const runReal = async (context: RunContext, config: KernelConfig, turn: R
 
                         for (const event of normalize(message.message))
                         {
+                            // ⚠ 멈춘 뒤에 온 끝은 멈춤 때문에 끝난 것만 삼킨다. 잘 끝난 결과(`success`)는 멈춤보다 먼저 끝난 차례라 그대로 낸다.
+                            //    비용은 흐름의 누계라 마지막 것을 싣는다
+                            if (watch?.stopping === true && !finished && (event.kind === "session.failed" || (event.kind === "session.finished" && event.subtype !== "success")))
+                            {
+                                slicedCost = event.kind === "session.finished" ? event.costUsd : slicedCost;
+                                continue;
+                            }
+
                             finished = finished || event.kind === "session.finished";
                             context.emit(event, message.message);
                         }
                     }
                     break;
                 case "hook":
+                {
                     context.emit({ kind: "hook", name: message.name, input: message.input });
-                    expectSystemCall(turn, message.name, message.input);
+
+                    const call = toolCallOf(message.input);
+                    const sliced = watch?.hook(message.name, call === undefined ? undefined : { toolUseId: call.toolUseId, toolName: call.toolName });
+
+                    // ⚠ 마감 뒤에 새 도구를 열려 하면 판정 없이 거절하고 멈춘다. 그 호출은 창구에 적지 않으므로 창구가 받지 않는다
+                    if (sliced?.output !== undefined)
+                    {
+                        link.send({ type: "hook.answer", id: message.id, output: sliced.output, measure: false });
+                        watch?.stop();
+                        break;
+                    }
+
+                    // ⚠ 훅의 답은 창구의 장부에 호출을 적은 뒤에 보낸다. 클로드 코드는 답을 받고 곧바로 창구를 부른다
                     void hookAnswer(context, turn, message.name, message.input)
                         .catch((error: unknown) =>
                         {
@@ -409,37 +297,39 @@ export const runReal = async (context: RunContext, config: KernelConfig, turn: R
                             // ⚠ 도구를 쓰기 전의 판정이 실패하면 빈 답(허용)이 아니라 사람에게 묻는다
                             return { output: message.name === "PreToolUse" ? ASK_FAILED : {}, measure: false };
                         })
-                        .then((answer) =>
+                        .then(async (answer) =>
                         {
-                            // ⚠ 묻기로 답한 호출은 사람이 허락할 때까지 창구가 받지 않는다(`system-tools/remote.ts`)
-                            const call = message.name === "PreToolUse" ? toolCallOf(message.input) : undefined;
+                            // ⚠ 묻기로 답한 호출은 붙든 채로 적어 사람이 허락할 때까지 창구가 받지 않는다(`system-tools/remote.ts`)
+                            const decision = answer.output.hookSpecificOutput;
+                            const asks = decision !== undefined && "permissionDecision" in decision && decision.permissionDecision === "ask";
 
-                            if (call !== undefined && answer.output.hookSpecificOutput !== undefined && "permissionDecision" in answer.output.hookSpecificOutput && answer.output.hookSpecificOutput.permissionDecision === "ask")
-                            {
-                                turn.system?.hold?.(call.toolUseId);
-                            }
-
+                            await noteSystemCall(turn, message.name, message.input, asks);
                             link.send({ type: "hook.answer", id: message.id, output: answer.output, measure: answer.measure });
+
+                            // ⚠ 마감 뒤에 도구 하나가 끝났으면 그 답을 보낸 뒤에 멈춘다
+                            if (sliced?.stop === true)
+                            {
+                                watch?.stop();
+                            }
                         });
                     break;
+                }
                 case "permission":
-                    turn.system?.hold?.(message.toolUseId);
-                    void permissionAnswer(context, turn, message)
-                        .catch((error: unknown): PermissionAnswer => ({ behavior: "deny", message: error instanceof Error ? error.message : String(error) }))
-                        .then((answer) =>
-                        {
-                            if (answer.behavior === "deny")
-                            {
-                                turn.system?.settle?.(message.toolUseId);
-                            }
-                            else
-                            {
-                                turn.system?.clear?.(message.toolUseId);
-                            }
+                {
+                    const held = settled(turn.system?.hold?.(message.toolUseId), `hold ${message.toolUseId}`);
 
+                    void permissionAnswer(context, turn, message, watch)
+                        .catch((error: unknown): PermissionAnswer => ({ behavior: "deny", message: error instanceof Error ? error.message : String(error) }))
+                        .then(async (asked) =>
+                        {
+                            // ⚠ 붙들기를 적지 못했으면 사람이 기다리는 동안 창구가 그 호출을 받았을 수 있다. 허락했어도 거절로 닫는다
+                            const answer: PermissionAnswer = (await held) ? asked : { behavior: "deny", message: HOLD_FAILED };
+
+                            await settled(answer.behavior === "deny" ? turn.system?.settle?.(message.toolUseId) : turn.system?.clear?.(message.toolUseId), `answer ${message.toolUseId}`);
                             link.send({ type: "permission.answer", id: message.id, answer });
                         });
                     break;
+                }
                 case "context":
                 {
                     const decoded = decodeEvent(message.event);
@@ -456,7 +346,19 @@ export const runReal = async (context: RunContext, config: KernelConfig, turn: R
                     break;
                 case "drive.have":
                 case "drive.changed":
-                    void driveAnswer(context, turn, message).then((answer) => link.send(answer));
+                    void driveAnswer(context, turn.drive, message).then((answer) => link.send(answer));
+                    break;
+                case "transcript.append":
+                {
+                    const answered = transcribed.then(() => transcriptAnswer(turn.transcripts, message));
+
+                    transcribed = answered;
+                    void answered.then((answer) => link.send(answer));
+                    break;
+                }
+                // ⚠ 읽기는 줄을 세우지 않는다. SDK 는 `query()` 를 열기 전에 한 번만 읽으므로 앞선 쓰기가 없다
+                case "transcript.load":
+                    void transcriptAnswer(turn.transcripts, message).then((answer) => link.send(answer));
                     break;
                 case "end":
                     ended = message.error === undefined ? {} : { error: message.error };
@@ -471,13 +373,25 @@ export const runReal = async (context: RunContext, config: KernelConfig, turn: R
     }
     finally
     {
+        watch?.dispose();
         link.close();
     }
 
-    if (finished || context.signal.aborted)
+    const outcome = watch?.outcome();
+
+    // ⚠ 실행기가 오류로 끝났으면 끊긴 조각이 아니라 실패다. 다음 조각이 같은 오류를 되풀이하지 않게 한다. 다만 조각을 멈추려고 멈춤을 보낸 뒤의 오류는
+    //    멈춤 때문이라 끊긴 조각이다(실물에서 SDK 가 「returned an error result: [ede_diagnostic] result_type=user」로 던졌다)
+    if (outcome?.kind === "sliced" && !finished && !context.signal.aborted && (ended?.error === undefined || interrupted))
     {
-        return;
+        context.emit({ kind: "turn.sliced", reason: outcome.reason, retry: outcome.retry.map((call) => call.toolUseId), cut: outcome.cut.map((call) => call.toolUseId), costUsd: slicedCost });
+
+        return outcome;
     }
 
-    context.emit({ kind: "session.failed", message: ended === undefined ? "실행기가 끝을 알리지 않고 닫혔어요." : ended.error ?? "SDK 가 결과 없이 끝났어요." });
+    if (!finished && !context.signal.aborted)
+    {
+        context.emit({ kind: "session.failed", message: ended === undefined ? "실행기가 끝을 알리지 않고 닫혔어요." : ended.error ?? "SDK 가 결과 없이 끝났어요." });
+    }
+
+    return { kind: "finished" };
 };
