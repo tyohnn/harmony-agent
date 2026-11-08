@@ -53,6 +53,7 @@ export const environmentContract = (ready: () => Promise<Store>, A: string, B: s
             computer: blankEnvironmentDraft().computer,
             hosting: "cloud",
             metadata: {},
+            secrets: { env_vars: [], network: [] },
             isDefault: false,
             createdAt: "2026-11-05T01:00:00.000Z",
             updatedAt: "2026-11-05T01:00:00.000Z",
@@ -214,5 +215,27 @@ export const environmentContract = (ready: () => Promise<Store>, A: string, B: s
         expect(await store.getComputer(A, deployment)).toMatchObject({ status: "stopped", bootedAt: "2026-11-05T01:00:00.000Z" });
         expect(await store.getComputer(B, deployment)).toBeUndefined();
         expect(await store.saveComputer(B, computer)).toBeUndefined();
+    });
+
+    it("두 조직: EnvironmentStore.environmentSecrets · EnvironmentStore.updateEnvironment 는 남의 조직의 환경에 답하지도 고치지도 않는다. 봉인한 비밀은 environmentSecrets 로만 받은 그대로 돌아오고, 환경을 읽는 다른 연산은 이름 · 호스트 · 헤더만 실으며, 고칠 때 받으면 통째로 바꾼다", async () =>
+    {
+        const store = await ready();
+        const sealedSecrets = { env_vars: [{ name: "MY_API_KEY", sealed: "v1.aaaaaaaa.iv.body" }], network: [{ host: "api.github.com", header: "Authorization", sealed: "v1.aaaaaaaa.iv.token" }] };
+        const made = await store.createEnvironment(A, { ...draft("깃허브"), sealedSecrets });
+        const shown = { env_vars: [{ name: "MY_API_KEY" }], network: [{ host: "api.github.com", header: "Authorization" }] };
+
+        expect(made.secrets).toEqual(shown);
+        expect(JSON.stringify([made, await store.getEnvironment(A, made.id), await store.listEnvironments(A)])).not.toContain("v1.");
+        expect(await store.environmentSecrets(A, made.id)).toEqual(sealedSecrets);
+        expect(await store.environmentSecrets(B, made.id)).toBeUndefined();
+        expect(await store.listEnvironments(B)).toEqual([]);
+
+        const kept = await store.updateEnvironment(A, made.id, { name: "깃허브 2" }, "2026-11-05T02:00:00.000Z");
+        const replaced = await store.updateEnvironment(A, made.id, { sealedSecrets: { env_vars: [], network: [] } }, "2026-11-05T03:00:00.000Z");
+
+        expect(kept).toMatchObject({ secrets: shown });
+        expect(await store.updateEnvironment(B, made.id, { sealedSecrets: { env_vars: [], network: [] } }, "2026-11-05T03:00:00.000Z")).toBeUndefined();
+        expect(replaced).toMatchObject({ secrets: { env_vars: [], network: [] } });
+        expect(await store.environmentSecrets(A, made.id)).toEqual({ env_vars: [], network: [] });
     });
 };

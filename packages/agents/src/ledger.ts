@@ -22,6 +22,7 @@ import type { SessionWake } from "./session-wake";
 import type { OrgSkill, SkillVersion } from "./skill";
 import type { Instance, Project, SessionRecord, Tenant } from "./store";
 import type { Actor, Invitee, Member, Team } from "./team";
+import type { StoredEnvironmentSecrets } from "./environment-secrets";
 import type { TeamTemplate, TemplateRecord, TemplateVersion } from "./template";
 
 /**
@@ -119,6 +120,8 @@ export interface LedgerState
     /** 배포 번호마다 그 배포의 컴퓨터. 어느 설정으로 떴는지를 든다 */
     computers: Record<string, Computer>;
 
+    /** 환경 번호마다 그 환경의 비밀(2026-11-08). 값은 봉인한 글로만 둔다 */
+    environmentSecrets: Record<string, StoredEnvironmentSecrets>;
     /** 이메일마다 로컬 어댑터의 계정(12단계). 조직을 가리지 않는다 */
     localAccounts: Record<string, LocalAccount>;
 
@@ -208,6 +211,7 @@ export const emptyLedger = (): LedgerState => ({
     evalRuns: {},
     environments: {},
     computers: {},
+    environmentSecrets: {},
     localAccounts: {},
     invitations: {},
 });

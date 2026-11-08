@@ -1,6 +1,7 @@
 import { Option, Schema } from "effect";
 
 import { Hostings, metadataEntryIssues, Metadata, type Hosting, type MetadataIssueKind } from "./environment-metadata";
+import { EnvironmentSecretsDraft, type EnvironmentSecretsView, type SecretIssueKind } from "./environment-secrets";
 
 /**
  * 환경. Managed Agents 의 Environment(`POST /v1/environments`)와 같은 객체다. 에이전트가 도는 컴퓨터의 규격이고, 배포가 환경을
@@ -84,6 +85,10 @@ export const EnvironmentDraft = Schema.Struct({
     hosting: Schema.optionalKey(Hostings),
     /** 사람의 기록용 열쇠와 값. 에이전트에게 보이지 않는다. 비우면 없다 */
     metadata: Schema.optionalKey(Metadata),
+    /**
+     * 환경 변수 · 네트워크 시크릿(`environment-secrets.ts`). 값은 쓰기만 하고 어떤 답에도 돌아오지 않는다. 고칠 때 빼면 지금 비밀을 그대로 둔다.
+     */
+    secrets: Schema.optionalKey(EnvironmentSecretsDraft),
 });
 
 export type EnvironmentDraft = typeof EnvironmentDraft.Type;
@@ -97,10 +102,12 @@ export const decodeEnvironmentDraft = (value: unknown): EnvironmentDraft | undef
     return Option.isSome(decoded) ? decoded.value : undefined;
 };
 
-export interface Environment extends Omit<EnvironmentDraft, "hosting" | "metadata">
+export interface Environment extends Omit<EnvironmentDraft, "hosting" | "metadata" | "secrets">
 {
     readonly hosting: Hosting;
     readonly metadata: Metadata;
+    /** 비밀의 이름 · 호스트 · 헤더만. 값도 봉인한 글도 싣지 않는다 */
+    readonly secrets: EnvironmentSecretsView;
     readonly id: string;
     readonly tenantId: string;
     /** 조직의 기본 환경인지. 배포 없는 세션이 이 환경을 기록한다. 조직마다 하나이고 보관하거나 지우지 못한다 */
@@ -194,7 +201,8 @@ export type EnvironmentIssueKind =
     | "invalid_app_id"
     | "duplicate_app"
     | "hosting_locked"
-    | MetadataIssueKind;
+    | MetadataIssueKind
+    | SecretIssueKind;
 
 /** 고칠 곳 하나. `at` 은 그 칸의 자리다(`config.networking.allowed_hosts.1`). 화면은 `kind` 마다 문구 하나를 둔다 */
 export interface EnvironmentIssue

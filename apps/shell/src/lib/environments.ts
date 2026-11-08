@@ -2,6 +2,7 @@ import { hasPackages, memoryOf, PACKAGE_MANAGERS, type AppCredentialAccess, type
 import { Option, Schema } from "effect";
 
 import { metadataIssueText, metadataOf, type MetadataRow } from "./environmentsMetadata";
+import { secretIssueText } from "./environmentsSecrets";
 
 /**
  * 환경 화면에 서는 글의 모양과 양식의 값. 고칠 곳의 문구, 네트워크 · 패키지 · 컴퓨터의 한 줄 요약, 양식의 값과 초안을 오가는 함수.
@@ -51,6 +52,15 @@ const ISSUES: Readonly<Record<EnvironmentIssue["kind"], string>> = {
     duplicate_metadata_key: metadataIssueText("duplicate_metadata_key"),
     metadata_value_too_long: metadataIssueText("metadata_value_too_long"),
     too_many_metadata: metadataIssueText("too_many_metadata"),
+    invalid_env_name: secretIssueText("invalid_env_name"),
+    reserved_env_name: secretIssueText("reserved_env_name"),
+    duplicate_env_name: secretIssueText("duplicate_env_name"),
+    invalid_secret_host: secretIssueText("invalid_secret_host"),
+    duplicate_secret_host: secretIssueText("duplicate_secret_host"),
+    invalid_secret_header: secretIssueText("invalid_secret_header"),
+    missing_secret_value: secretIssueText("missing_secret_value"),
+    secret_value_too_long: secretIssueText("secret_value_too_long"),
+    too_many_secrets: secretIssueText("too_many_secrets"),
 };
 
 export const issueText = (issue: EnvironmentIssue): string => ISSUES[issue.kind];

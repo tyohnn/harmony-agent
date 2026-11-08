@@ -1,0 +1,71 @@
+import { describe, expect, it } from "vitest";
+
+import { validHost } from "./environment";
+import { sealSecrets, secretIssues, secretsView, SECRETS_LIMIT, type StoredEnvironmentSecrets } from "./environment-secrets";
+
+/**
+ * 환경의 비밀(2026-11-08). 값은 받는 모양에만 있고, 밖으로 내는 모양에는 이름 · 호스트 · 헤더만 있다.
+ */
+const existing: StoredEnvironmentSecrets = {
+    env_vars: [{ name: "MY_API_KEY", sealed: "sealed-env" }],
+    network: [{ host: "api.github.com", header: "Authorization", sealed: "sealed-host" }],
+};
+
+describe("환경의 비밀", () =>
+{
+    it("밖으로 내는 모양에는 값도 봉인한 글도 없다", () =>
+    {
+        expect(secretsView(existing)).toEqual({ env_vars: [{ name: "MY_API_KEY" }], network: [{ host: "api.github.com", header: "Authorization" }] });
+        expect(secretsView(undefined)).toEqual({ env_vars: [], network: [] });
+    });
+
+    it("값을 비운 줄은 같은 이름(호스트)이 봉인돼 있을 때만 받고, 새 이름은 값이 있어야 한다", () =>
+    {
+        expect(secretIssues({ env_vars: [{ name: "MY_API_KEY" }], network: [{ host: "api.github.com" }] }, validHost, existing)).toEqual([]);
+        expect(secretIssues({ env_vars: [{ name: "OTHER" }], network: [{ host: "api.example.com", value: "" }] }, validHost, existing)).toEqual([
+            { kind: "missing_secret_value", at: "secrets.env_vars.0" },
+            { kind: "missing_secret_value", at: "secrets.network.0" },
+        ]);
+    });
+
+    it("셸의 이름 모양 · 실행기가 쓰는 이름 · 겹친 이름과 호스트 · 헤더 모양 · 값 길이 · 줄 수를 잰다", () =>
+    {
+        const issues = secretIssues({
+            env_vars: [{ name: "1BAD", value: "x" }, { name: "PATH", value: "x" }, { name: "OS_PLAYGROUND_TOKEN", value: "x" }, { name: "A", value: "x" }, { name: "A", value: "x" }, { name: "LONG", value: "가".repeat(8193) }],
+            network: [{ host: "*.example.com", value: "x" }, { host: "API.example.com", value: "x" }, { host: "api.example.com", value: "x" }, { host: "x.example.com", header: "나쁜 헤더", value: "x" }, { host: "https://y.com", value: "x" }],
+        }, validHost);
+
+        expect(issues.map((issue) => `${issue.kind}@${issue.at}`)).toEqual([
+            "invalid_env_name@secrets.env_vars.0",
+            "reserved_env_name@secrets.env_vars.1",
+            "reserved_env_name@secrets.env_vars.2",
+            "duplicate_env_name@secrets.env_vars.4",
+            "secret_value_too_long@secrets.env_vars.5",
+            "duplicate_secret_host@secrets.network.2",
+            "invalid_secret_header@secrets.network.3",
+            "invalid_secret_host@secrets.network.4",
+        ]);
+        expect(secretIssues({ env_vars: Array.from({ length: SECRETS_LIMIT + 1 }, (_, index) => ({ name: `V${index}`, value: "x" })), network: [] }, validHost)).toEqual([{ kind: "too_many_secrets", at: "secrets.env_vars" }]);
+    });
+
+    it("봉인은 값이 있는 줄만 줄의 자리로 봉인하고, 비운 줄은 지금 글을 옮기며, 초안에 없는 줄은 빠진다. 헤더는 비우면 Authorization 이고 호스트는 소문자다", () =>
+    {
+        const slots: Array<string> = [];
+        const sealed = sealSecrets(
+            { env_vars: [{ name: " MY_API_KEY " }, { name: "REGION", value: "ap" }], network: [{ host: "API.Example.com", value: "Bearer x" }] },
+            existing,
+            (plain, slot) =>
+            {
+                slots.push(slot);
+
+                return `sealed(${plain})`;
+            },
+        );
+
+        expect(sealed).toEqual({
+            env_vars: [{ name: "MY_API_KEY", sealed: "sealed-env" }, { name: "REGION", sealed: "sealed(ap)" }],
+            network: [{ host: "api.example.com", header: "Authorization", sealed: "sealed(Bearer x)" }],
+        });
+        expect(slots).toEqual(["env:REGION", "host:api.example.com"]);
+    });
+});
