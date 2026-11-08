@@ -111,6 +111,9 @@ const lockOwner = (lock: string): string | undefined =>
 /**
  * 오래된 잠금(앞 실행기가 죽었다)을 걷는다. 걷기 전에 제 이름으로 옮겨 하나만 이기게 한다. 둘이 함께 오래됐다고 보고 지우면, 먼저 이긴 쪽이 새로 세운 잠금을
  * 나중 쪽이 지워 둘이 함께 쥐게 된다. 옮긴 뒤에 다시 재서 오래되지 않았으면(그사이 살아났다) 돌려놓는다.
+ *
+ * ⚠ 옮긴 이름은 실행할 때 정해지므로 Turbopack 이 경로를 좁히지 못하고 저장소 전체를 함수에 실으려 한다. 이 코드는 샌드박스 안의 실행기에서 돌고
+ *    서버의 파일을 읽지 않으므로 `turbopackIgnore` 로 추적에서 뺀다.
  */
 const takeOver = (lock: string, owner: string): boolean =>
 {
@@ -125,7 +128,7 @@ const takeOver = (lock: string, owner: string): boolean =>
 
         renameSync(lock, moved);
 
-        if (Date.now() - statSync(moved).mtimeMs <= LOCK_STALE_MS)
+        if (Date.now() - statSync(/*turbopackIgnore: true*/ moved).mtimeMs <= LOCK_STALE_MS)
         {
             renameSync(moved, lock);
 
