@@ -131,7 +131,8 @@ test.describe("팀 · 채널", () =>
 
     test("머리의 팀 이름(⌄)이 팀 정보 창을 열고 탭(정보 · 멤버 · 설정)이 서며, 사이드바의 「팀 둘러보기」 창에서 팀을 찾아 연다", async ({ page, request }) =>
     {
-        const team = await (await request.post("/api/teams", { data: { name: `정보 팀 ${Date.now()}`, purpose: "주간 글감을 정해요." } })).json() as { id: string };
+        const name = `정보 팀 ${Date.now()}`;
+        const team = await (await request.post("/api/teams", { data: { name, purpose: "주간 글감을 정해요." } })).json() as { id: string };
 
         const details = await openTeamDetails(page, team.id);
 
@@ -149,9 +150,9 @@ test.describe("팀 · 채널", () =>
 
         const browse = page.getByRole("dialog", { name: "팀 둘러보기" });
 
-        await browse.getByRole("textbox", { name: "팀 찾기" }).fill("정보 팀");
+        await browse.getByRole("textbox", { name: "팀 찾기" }).fill(name);
         await expect(browse.getByRole("list", { name: "팀" }).getByRole("listitem")).toHaveCount(1);
-        await browse.getByRole("link", { name: /열기$/ }).click();
+        await browse.getByRole("button", { name: /열기$/ }).click();
         await expect(page).toHaveURL(new RegExp(`/teams/${team.id}$`));
     });
 });

@@ -32,10 +32,11 @@ test.describe("스킬 붙이기", () =>
         const name = `e2e-skill-${stamp}`;
         const { teamId } = await ledTeam(request, `붙이기 팀 ${stamp}`);
 
-        // 조직의 스킬은 앱 메뉴 밖의 루트 메뉴 「스킬」이다(메뉴의 차례는 `paths.test.ts` 가 잰다)
+        // 조직의 스킬은 루트 메뉴 「사용자 지정」 › 「스킬」(겹 사이드바)이다(메뉴의 차례는 `paths.test.ts` 가 잰다)
         await page.goto("/sessions");
-        await page.getByRole("list", { name: "루트 메뉴" }).getByRole("link", { name: "스킬", exact: true }).click();
-        await expect(page.getByRole("list", { name: "스킬 메뉴" }).getByRole("link")).toHaveText(["조직 스킬"]);
+        await page.getByRole("list", { name: "루트 메뉴" }).getByRole("link", { name: "사용자 지정", exact: true }).click();
+        await page.getByRole("list", { name: "사용자 지정 메뉴" }).getByRole("link", { name: "스킬", exact: true }).click();
+        await expect(page).toHaveURL(/\/customize\/skills$/);
         await page.getByRole("button", { name: "스킬 만들기" }).first().click();
         await page.getByLabel("이름").fill(name);
         await page.getByLabel("SKILL.md").fill(`---\nname: ${name}\ndescription: 한국어 커밋 메시지를 쓴다\n---\n\n본문\n`);

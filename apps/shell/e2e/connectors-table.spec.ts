@@ -14,7 +14,7 @@ const DETAIL = /\/customize\/connectors\/notion$/;
 test("설치만 한 커넥터는 표에 안 붙음으로 서고, 줄을 누르면 상세의 안 붙은 판이 서며, 칸의 단추는 상세로 보내지 않는다", async ({ page }) =>
 {
     await page.request.delete("/api/apps/notion");
-    await page.goto("/apps/store/connectors/notion");
+    await page.goto("/customize/connectors/notion");
     await page.getByRole("button", { name: "조직에 설치하기" }).click();
     await expect(page.getByRole("region", { name: "연결" })).toBeVisible();
 
@@ -29,7 +29,7 @@ test("설치만 한 커넥터는 표에 안 붙음으로 서고, 줄을 누르�
 
     await row.getByRole("button", { name: "노션 내 API 키 넣기" }).click();
     await expect(page).not.toHaveURL(DETAIL);
-    await page.getByRole("button", { name: "닫기" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "닫기" }).first().click();
 
     await row.getByRole("cell").first().click();
     await expect(page).toHaveURL(DETAIL);

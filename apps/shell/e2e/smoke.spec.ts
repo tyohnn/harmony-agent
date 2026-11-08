@@ -19,7 +19,7 @@ test.describe("창", () =>
         await expect(rail.getByRole("button", { name: "조직 만들기" })).toBeEnabled();
         await expect(page.getByRole("link", { name: "새로 만들기" })).toBeVisible();
         await expect(page.getByRole("button", { name: /대화 찾기/ })).toBeVisible();
-        await expect(page.getByRole("list", { name: "루트 메뉴" }).getByRole("link")).toHaveText(["에이전트", "팀", "앱", "스킬", "드라이브"]);
+        await expect(page.getByRole("list", { name: "루트 메뉴" }).getByRole("link")).toHaveText(["에이전트", "사용자 지정", "앱", "드라이브"]);
 
         for (const label of ["팀", "채널", "다이렉트 메시지"])
         {
