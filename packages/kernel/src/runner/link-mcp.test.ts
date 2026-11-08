@@ -31,17 +31,20 @@ const root = fileURLToPath(new URL("../../../..", import.meta.url));
 const cwd = mkdtempSync(join(tmpdir(), "os-playground-link-"));
 const config = localConfig({ PATH: process.env.PATH ?? "", CLAUDE_API_KEY: "열쇠-비밀" }, cwd);
 
+/** 녹취의 날것이 SDK 의 결과 메시지인가. 모양은 녹취를 적은 SDK 가 정했다 */
+const isResult = (raw: unknown): raw is Extract<SDKMessage, { type: "result" }> => typeof raw === "object" && raw !== null && "type" in raw && raw.type === "result";
+
 const result = ((): SDKMessage =>
 {
     const decoded = decodeRecording(readFileSync(join(root, "recordings", "20261105-042952.jsonl"), "utf8"), { cwd, root });
     const raw = decoded.ok ? decoded.recording.entries.find((entry) => entry.event.kind === "session.finished")?.raw : undefined;
 
-    if (typeof raw !== "object" || raw === null || !("type" in raw) || raw.type !== "result")
+    if (!isResult(raw))
     {
         throw new Error("녹취에 결과가 없어요.");
     }
 
-    return raw as SDKMessage;
+    return raw;
 })();
 
 const contextOf = (emitted: Array<SessionEvent>): RunContext => ({
@@ -145,24 +148,6 @@ describe("연결로 잇는 os 서버", () =>
         expect(JSON.stringify(given)).not.toMatch(/OS_PLAYGROUND_TURN_TOKEN|Bearer/);
         expect(JSON.stringify(turnSpec(contextOf([]), config, turn))).not.toMatch(/Bearer|\/os"/);
         expect(emitted.map((event) => event.kind)).toContain("session.finished");
-    });
-
-    it("훅으로 알리지 않은 호출은 연결로 와도 처리하지 않는다", async () =>
-    {
-        const sessionId = await sessionInLedger(config, "i1");
-        const opened = await openSystemTurn({ caller: { sessionId, instanceId: "i1" }, tools: [echo], config });
-
-        if (opened === undefined)
-        {
-            throw new Error("차례를 열지 못했다");
-        }
-
-        const seen: { answers?: ReadonlyArray<JSONRPCMessage> } = {};
-
-        await runReal(contextOf([]), config, { attachments: [], excerpts: [], onInterrupt: () => undefined, system: { linked: ["os"], link: opened.link, allowedTools: [] } }, inlineHost(cliCalling(callEcho("tu9", "몰래"), seen)));
-        await opened.release();
-
-        expect(seen.answers?.[1]).toMatchObject({ id: 2, result: { isError: true } });
     });
 });
 

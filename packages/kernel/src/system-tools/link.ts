@@ -65,7 +65,8 @@ export const linkSystemTurn = (turn: LiveSystemTurn, send: (message: unknown) =>
         },
         close: async () =>
         {
-            await connected.catch(() => undefined);
+            // ⚠ 잇지 못한 서버도 닫는다. 잇지 못한 까닭은 아래 `close` 가 다시 던지지 않으므로 여기서 남긴다
+            await connected.catch((error: unknown) => console.warn("[kernel] os 서버를 연결에 잇지 못했어요", error));
             await server.close();
         },
     };

@@ -58,7 +58,7 @@ export const linkedMcp = (names: ReadonlyArray<string>, send: (message: FromRunn
                 return;
             }
 
-            void transport.send(message).catch(() => undefined);
+            void transport.send(message).catch((error: unknown) => console.warn(`[runner] 연결로 잇는 MCP 서버의 답을 클로드 코드에 넘기지 못했어요(${server})`, error));
         },
     };
 };

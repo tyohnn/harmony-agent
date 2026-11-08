@@ -41,7 +41,7 @@ describe("차례에 넘기는 MCP 서버", () =>
 {
     const definition = { appendSystemPrompt: "", autoMemory: false as const, allowedTools: ["Read"], disallowedTools: [], alwaysAsk: [], hooks: {}, mcpServers: { os: { type: "http" as const, url: "http://예전-os" }, docs: { type: "http" as const, url: "http://docs" } } };
 
-    it("배포가 연 세션의 차례는 정의 · 앱의 서버를 HTTP 로 싣고 시스템 도구의 허용을 더한다. os 서버는 HTTP 로 싣지 않는다(실행기의 연결로 잇는다)", () =>
+    it("배포가 연 세션의 차례는 정의 · 앱의 서버를 그대로 모으고 시스템 도구의 허용을 더한다. os 라는 이름의 서버를 빼는 일은 명세(turnSpec)가 한다", () =>
     {
         const options = toolOptions({
             definition,

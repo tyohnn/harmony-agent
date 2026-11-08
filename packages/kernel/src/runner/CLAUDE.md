@@ -6,7 +6,7 @@
 
 | 파일 | 맡는 것 |
 |---|---|
-| `spec.ts` | 차례 명세(`TurnSpec`, Effect Schema). 작업 폴더 · 모델 입력(글과 base64 그림) · 모델 · 노력 · 권한 방식 · 세션 설정(울트라코드 · 정의의 명령 훅 · 자동 메모리) · 덧붙일 시스템 프롬프트 · 도구 허용과 끄기 · MCP(주소 · 머리) · 플러그인 · 스킬 필터 · 예산 · `resume` · 자리의 드라이브(`SpecDrive`) · 대화 기록 옮겨 적기(`transcripts`) |
+| `spec.ts` | 차례 명세(`TurnSpec`, Effect Schema). 작업 폴더 · 모델 입력(글과 base64 그림) · 모델 · 노력 · 권한 방식 · 세션 설정(울트라코드 · 정의의 명령 훅 · 자동 메모리) · 덧붙일 시스템 프롬프트 · 도구 허용과 끄기 · 연결로 잇는 MCP 의 이름(`linkedMcp`) · MCP(주소 · 머리) · 플러그인 · 스킬 필터 · 예산 · `resume` · 자리의 드라이브(`SpecDrive`) · 대화 기록 옮겨 적기(`transcripts`) |
 | `wire.ts` | 연결의 말(줄마다 JSON). 서버 → 실행기: `start` · `hook.answer` · `permission.answer` · `interrupt` · `stop-task` · `drive.pull` · `drive.saved` · `transcript.saved` · `transcript.loaded` · `mcp`. 실행기 → 서버: `message` · `hook` · `permission` · `context` · `task.stopped` · `drive.have` · `drive.changed` · `transcript.append` · `transcript.load` · `mcp` · `end` |
 | `link-mcp.ts` | 연결로 잇는 MCP 서버(`linkedMcp`, 지금은 `os`)의 실행기 쪽. SDK 의 프로세스 안 서버(`type: "sdk"`)로 세우고 클로드 코드의 JSON-RPC 를 연결의 `mcp` 말로 그대로 옮긴다. 열쇠가 없고 판정하지 않는다 |
 | `drive.ts` | 자리의 디스크에 맞춘 드라이브의 디스크 쪽 일(실행 구조 C-3). 차례 앞에 디스크의 판을 알리고 받은 답대로 받고 지운다(`pullDrive`: 서명한 주소면 바로 받는다). 차례 끝에는 해시가 바뀐 파일과 새 파일을 차례 하나의 상한(`batch`)까지 보낸다(`pushDrive`). 맞춘 목록과 잠금 폴더를 두고, 링크와 하드 링크는 따라가지 않는다 |

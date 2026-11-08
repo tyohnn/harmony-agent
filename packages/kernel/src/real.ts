@@ -390,7 +390,7 @@ export const runReal = async (context: RunContext, config: KernelConfig, turn: R
     {
         watch?.dispose();
         link.close();
-        await Promise.all([...systemLinks.values()].map((opened) => opened.close().catch(() => undefined)));
+        await Promise.all([...systemLinks].map(([server, opened]) => opened.close().catch((error: unknown) => console.warn(`[kernel] 연결로 잇는 MCP 서버를 닫지 못했어요(${server})`, error))));
     }
 
     const outcome = watch?.outcome();
