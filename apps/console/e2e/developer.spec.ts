@@ -10,7 +10,10 @@ import { SAMPLE_APP_URL, SHELL_URL } from "./ports";
  * ⚠ 장부는 실행마다 쌓인다. 앱 번호와 커넥터의 주소는 실행마다 새로 짓는다. 세션은 열지 않는다(재생 모드는 녹취에 없는 말로 세션을 열지 못한다).
  * ⚠ 묶음의 서버 주소는 등록한 커넥터의 주소와 같아야 제출의 검사(커넥터 · 도메인 · 서버 · 도구 주석)를 지난다.
  * ⚠ 본보기 앱은 `PUT /challenge` 로 넣은 토큰을 `/.well-known/os-playground-challenge` 로 돌려준다(시험용 자리).
+ * ⚠ 본보기 앱의 도전 토큰은 서버 하나에 하나뿐이다. 토큰은 커넥터 주소마다 다르므로 도메인 확인이 있는 시험끼리 나란히 돌면 서로의 토큰을 덮는다. 그래서 이 파일은 차례로 돌린다.
  */
+test.describe.configure({ mode: "serial" });
+
 const bundle = (appId: string, url: string): Buffer => Buffer.from(zipSync({
     [`${appId}/plugin.json`]: strToU8(JSON.stringify({
         name: appId,
@@ -125,7 +128,9 @@ test("개발자가 콘솔에서 묶음을 올려 내고, 심사자가 승인해 
     expect(served.headers()["content-security-policy"]).toContain("sandbox");
     await page.screenshot({ path: test.info().outputPath("app-store-apps.png") });
     await listed.getByRole("link").click();
+    await page.getByRole("tab", { name: /^스킬/ }).click();
     await expect(page.getByRole("region", { name: "스킬" })).toContainText("tidy");
+    await page.getByRole("tab", { name: "개요" }).click();
     await page.getByRole("switch", { name: "개발자에게 대화 보여 주기" }).click();
     await page.getByRole("button", { name: "조직에 설치하기" }).click();
     await page.getByRole("tab", { name: /^커넥터/ }).click();
@@ -224,7 +229,6 @@ test("개발자가 본보기 앱의 주소로 커넥터를 등록해 도메인�
     await expect(page).toHaveURL(`${SHELL_URL}/customize/connectors/${slug}`);
     await expect(page.getByRole("region", { name: "도구" })).toContainText("할 일 카드 보기");
     await page.getByRole("button", { name: "조직에 설치하기" }).click();
-    await page.getByRole("tab", { name: /^커넥터/ }).click();
     await expect(page.getByRole("region", { name: "연결" })).toBeVisible();
 
     await page.goto(`${SHELL_URL}/apps`);
