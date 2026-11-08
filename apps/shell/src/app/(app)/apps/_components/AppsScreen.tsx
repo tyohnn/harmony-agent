@@ -3,9 +3,10 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Schema } from "effect";
 
-import { AppManifest, AppPermission, consentItems, decodeManifest } from "@os-playground/apps";
+import { AppManifest, AppPermission, consentItems, decodeManifest, PERMISSION_COPY } from "@os-playground/apps";
 import { EmptyState } from "@os-playground/blocks/empty-state";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@os-playground/ui/components/alert-dialog";
+import { Badge } from "@os-playground/ui/components/badge";
 import { Button } from "@os-playground/ui/components/button";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@os-playground/ui/components/dialog";
 import { Field, FieldDescription, FieldLabel } from "@os-playground/ui/components/field";
@@ -184,6 +185,9 @@ function AppRow({ app, onManage, onRemove }: { readonly app: InstalledApp; reado
                 <span className="flex min-w-0 flex-col">
                     <span className="font-medium">{app.name}</span>
                     <span className="truncate text-[length:var(--ui-text-sm)] text-muted-foreground">{rowSubtitle({ description: app.description, fallback: app.server.url })}</span>
+                    {app.granted.length === 0
+                        ? null
+                        : <span aria-label="허용한 권한" className="mt-1 flex flex-wrap gap-1">{app.granted.map((permission) => <Badge key={permission} variant="outline">{PERMISSION_COPY[permission].title}</Badge>)}</span>}
                 </span>
                 <span className="ml-auto flex shrink-0 items-center gap-1">
                     <AppConnection appId={app.id} appName={app.name} label="조직 전체" />
