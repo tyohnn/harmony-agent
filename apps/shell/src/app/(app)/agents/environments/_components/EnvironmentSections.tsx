@@ -117,7 +117,7 @@ export function EnvironmentSections({ form, issues, metadataIssues, apps, hostin
                 : null}
 
             <fieldset disabled={secretsLocked} className="min-w-0 border-0 p-0">
-                <Section title="환경 변수" source="OS Playground" description="에이전트가 쓰는 컴퓨터에 들어가요. 저장한 값은 다시 보이지 않아요.">
+                <Section title="환경 변수" source="OS Playground" description="이 환경을 쓰는 모든 대화에서 에이전트가 읽을 수 있어요. 저장한 값은 다시 보이지 않아요.">
                     {secretsLocked ? <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">{SECRETS_LOCKED}</p> : null}
                     <EnvVarFields rows={form.envVars} issues={issues} onChange={(envVars) => onChange({ envVars })} />
                 </Section>
