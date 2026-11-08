@@ -1,21 +1,24 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 
+import { EmptyState } from "@os-playground/blocks/empty-state";
 import { Badge } from "@os-playground/ui/components/badge";
 import { Button } from "@os-playground/ui/components/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@os-playground/ui/components/card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@os-playground/ui/components/table";
+import { toast } from "@os-playground/ui/components/toast";
 import { Plus } from "@os-playground/ui/icons";
 
 import { ENVIRONMENT_PRESETS } from "@os-playground/agents";
 
-import { PendingTableRows } from "@/components/screen/Pending";
+import { ActivityPill, ListToolbar, PeriodPill } from "@/components/list/ListToolbar";
+import { displayId, inPeriod, matchesQuery, type ActivityFilter, type Period } from "@/components/list/filters";
+import type { QuickviewSpec } from "@/components/list/Quickview";
+import { ResourceTable, type Column, type RowAction } from "@/components/list/ResourceTable";
 import { ScreenFrame } from "@/components/screen/ScreenFrame";
 import { computerLabel, networkLabel, packagesLabel, resourcesLabel } from "@/lib/environments";
-import { listEnvironments, type EnvironmentRow } from "@/lib/environmentsApi";
+import { archiveEnvironment, deleteEnvironment, listEnvironments, type EnvironmentRow } from "@/lib/environmentsApi";
 import { paths } from "@/lib/paths";
 import { useNowOnce } from "@/lib/useNow";
 import { ErrorText } from "@/components/screen/ErrorText";
@@ -23,25 +26,118 @@ import { ErrorText } from "@/components/screen/ErrorText";
 import { since } from "../../_components/labels";
 
 /**
- * 환경 목록. Console 의 Environments 를 따른다: 이름과 설명 · 네트워크 · 패키지 · 컴퓨터 · 마지막 업데이트. 조직의 기본 환경은 늘 있다.
+ * 환경 목록. Console 의 Environments 를 따른다: 번호 · 이름과 설명 · 네트워크 · 패키지 · 컴퓨터 · 마지막 업데이트. 조직의 기본 환경은 늘 있다.
  *
  * ⚠ 맨 위 「프리셋」은 운영이 미리 만든 환경의 원본이다(`ENVIRONMENT_PRESETS`). 「복사해서 만들기」는 그 프리셋으로 채운 양식을 연다.
- * ⚠ 보관한 환경은 목록 끝에 흐리게 선다. 줄을 누르면 상세(설정 · 이 환경을 쓰는 배포)로 간다.
+ * ⚠ 상태의 기본값 「활성」은 보관한 환경을 가린다. 「전체」를 고르면 보관한 환경이 목록 끝에 흐리게 선다. 줄을 누르면 상세(설정 · 이 환경을 쓰는 배포)로 간다.
+ * ⚠ 기본 환경은 보관하거나 지우는 메뉴가 없다. 지우기는 가리키는 배포나 세션이 있으면 서버가 막고, 그 까닭을 토스트로 알린다.
  */
+const archived = (environment: EnvironmentRow): boolean => environment.archivedAt !== undefined;
+
+const quickview: QuickviewSpec<EnvironmentRow> = {
+    kind: "환경",
+    title: (environment) => environment.name,
+    openHref: (environment) => paths.environment(environment.id),
+    summary: (environment) => [
+        { label: "네트워크", value: networkLabel(environment.config) },
+        { label: "패키지", value: <span className="font-mono">{packagesLabel(environment.config.packages)}</span> },
+        { label: "컴퓨터", value: computerLabel(environment.computer) },
+        { label: "상태", value: archived(environment) ? "보관됨" : "활성" },
+        ...(environment.description === undefined ? [] : [{ label: "설명", value: environment.description }]),
+    ],
+    raw: (environment) => environment,
+    apiPath: (environment) => paths.environmentApi(environment.id),
+};
+
+/** 환경 여럿에 같은 일을 하고 결과를 토스트로 알린다. 막힌 까닭은 창구가 준 글이다 */
+const settle = async (rows: ReadonlyArray<EnvironmentRow>, send: (id: string) => Promise<{ readonly ok: boolean; readonly error?: string }>, done: string): Promise<void> =>
+{
+    const results = await Promise.all(rows.map((row) => send(row.id)));
+    const count = results.filter((result) => result.ok).length;
+    const failed = results.find((result) => !result.ok);
+
+    if (count > 0)
+    {
+        toast.add({ title: count === 1 ? done : `환경 ${count}개를 바꿨어요`, type: "success" });
+    }
+
+    if (failed !== undefined)
+    {
+        toast.add({ title: "바꾸지 못한 환경이 있어요", ...(failed.error === undefined ? {} : { description: failed.error }), type: "error" });
+    }
+};
+
 export function EnvironmentsList()
 {
-    const router = useRouter();
     const [environments, setEnvironments] = useState<ReadonlyArray<EnvironmentRow> | null | undefined>(null);
+    const [search, setSearch] = useState("");
+    const [period, setPeriod] = useState<Period>("all");
+    const [activity, setActivity] = useState<ActivityFilter>("active");
     const now = useNowOnce();
+
+    const load = useCallback(() => void listEnvironments().then(setEnvironments), []);
 
     useEffect(() =>
     {
-        void listEnvironments().then(setEnvironments);
-    }, []);
+        load();
+    }, [load]);
 
-    const ordered = environments === null || environments === undefined
-        ? []
-        : [...environments.filter((row) => row.archivedAt === undefined), ...environments.filter((row) => row.archivedAt !== undefined)];
+    const visible = environments === null || environments === undefined
+        ? null
+        : [...environments.filter((row) => !archived(row)), ...environments.filter(archived)].filter((environment) =>
+            (activity === "all" || !archived(environment))
+            && inPeriod(environment.updatedAt, period, now === 0 ? undefined : now)
+            && matchesQuery(search, environment.name, [displayId("env", environment.id), environment.id]));
+
+    const columns: ReadonlyArray<Column<EnvironmentRow>> = [
+        {
+            id: "name",
+            header: "이름",
+            className: "max-w-xs",
+            cell: (environment) => (
+                <>
+                    <span className="flex items-center gap-2">
+                        <Link href={paths.environment(environment.id)} className="font-medium hover:underline">{environment.name}</Link>
+                        {environment.isDefault ? <Badge variant="secondary">기본</Badge> : null}
+                        {archived(environment) ? <Badge variant="outline">보관됨</Badge> : null}
+                    </span>
+                    {environment.description === undefined ? null : <p className="truncate text-[length:var(--ui-text-sm)] text-muted-foreground">{environment.description}</p>}
+                </>
+            ),
+        },
+        { id: "network", header: "네트워크", cell: (environment) => networkLabel(environment.config) },
+        { id: "packages", header: "패키지", className: "font-mono text-[length:var(--ui-text-sm)]", cell: (environment) => packagesLabel(environment.config.packages) },
+        { id: "computer", header: "컴퓨터", className: "text-[length:var(--ui-text-sm)]", cell: (environment) => computerLabel(environment.computer) },
+        { id: "updated", header: "마지막 업데이트", className: "text-muted-foreground", cell: (environment) => since(environment.updatedAt, now) },
+    ];
+
+    const actions: ReadonlyArray<RowAction<EnvironmentRow>> = [
+        {
+            id: "archive",
+            label: "보관",
+            bulk: true,
+            show: (environment) => !environment.isDefault && !archived(environment),
+            confirm: (rows) => ({
+                title: rows.length === 1 ? "환경 보관" : `환경 ${rows.length}개 보관`,
+                description: "보관하면 고칠 수 없고 새 배포에서 고를 수 없어요. 이미 쓰는 배포는 그대로 돌아요.",
+                action: "보관",
+            }),
+            run: (rows) => settle(rows, async (id) => { const sent = await archiveEnvironment(id); return sent.ok ? { ok: true } : { ok: false, error: sent.error }; }, "환경을 보관했어요"),
+        },
+        {
+            id: "delete",
+            label: "지우기",
+            tone: "danger",
+            bulk: true,
+            show: (environment) => !environment.isDefault,
+            confirm: (rows) => ({
+                title: rows.length === 1 ? "환경 지우기" : `환경 ${rows.length}개 지우기`,
+                description: "지운 환경은 되살릴 수 없어요.",
+                action: "지우기",
+            }),
+            run: (rows) => settle(rows, async (id) => { const sent = await deleteEnvironment(id); return sent.ok ? { ok: true } : { ok: false, error: sent.error }; }, "환경을 지웠어요"),
+        },
+    ];
 
     return (
         <ScreenFrame title="환경" actions={<Button nativeButton={false} render={<Link href={paths.newEnvironment()} />}><Plus data-icon="inline-start" aria-hidden />환경 만들기</Button>}>
@@ -71,35 +167,27 @@ export function EnvironmentsList()
             {environments === undefined
                 ? null
                 : (
-                    <Table aria-label="환경" aria-busy={environments === null || undefined}>
-                        <TableHeader>
-                            <TableRow>
-                                <TableHead>이름</TableHead>
-                                <TableHead>네트워크</TableHead>
-                                <TableHead>패키지</TableHead>
-                                <TableHead>컴퓨터</TableHead>
-                                <TableHead>마지막 업데이트</TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody data-reveal={environments === null ? undefined : ""}>
-                            {environments === null ? <PendingTableRows columns={5} rows={1} /> : ordered.map((environment) => (
-                                <TableRow key={environment.id} data-archived={environment.archivedAt !== undefined} className="cursor-pointer data-[archived=true]:text-muted-foreground" onClick={() => router.push(paths.environment(environment.id))}>
-                                    <TableCell className="max-w-xs">
-                                        <span className="flex items-center gap-2">
-                                            <Link href={paths.environment(environment.id)} className="font-medium hover:underline">{environment.name}</Link>
-                                            {environment.isDefault ? <Badge variant="secondary">기본</Badge> : null}
-                                            {environment.archivedAt === undefined ? null : <Badge variant="outline">보관됨</Badge>}
-                                        </span>
-                                        {environment.description === undefined ? null : <p className="truncate text-[length:var(--ui-text-sm)] text-muted-foreground">{environment.description}</p>}
-                                    </TableCell>
-                                    <TableCell>{networkLabel(environment.config)}</TableCell>
-                                    <TableCell className="font-mono text-[length:var(--ui-text-sm)]">{packagesLabel(environment.config.packages)}</TableCell>
-                                    <TableCell className="text-[length:var(--ui-text-sm)]">{computerLabel(environment.computer)}</TableCell>
-                                    <TableCell className="text-muted-foreground">{since(environment.updatedAt, now)}</TableCell>
-                                </TableRow>
-                            ))}
-                        </TableBody>
-                    </Table>
+                    <>
+                        <ListToolbar search={search} onSearch={setSearch}>
+                            <PeriodPill value={period} onChange={setPeriod} />
+                            <ActivityPill value={activity} onChange={setActivity} />
+                        </ListToolbar>
+                        <ResourceTable
+                            label="환경"
+                            rows={visible}
+                            getId={(environment) => environment.id}
+                            rowName={(environment) => environment.name}
+                            displayId={(environment) => displayId("env", environment.id)}
+                            columns={columns}
+                            rowHref={(environment) => paths.environment(environment.id)}
+                            actions={actions}
+                            quickview={quickview}
+                            muted={archived}
+                            pendingRows={1}
+                            empty={<EmptyState title="맞는 환경이 없어요" description="검색어나 조건을 바꿔 보세요." />}
+                            onChanged={load}
+                        />
+                    </>
                 )}
         </ScreenFrame>
     );

@@ -1,5 +1,5 @@
 import type { ChannelScope, SpaceScope } from "@os-playground/agents";
-import { Blocks, Bot, Code, Cpu, ExternalLink, Folder, Sparkles, LayoutDashboard, LayoutGrid, Layers, Link, MessageSquare, Plus, Rocket, Users } from "@os-playground/ui/icons";
+import { Blocks, Bot, Code, Cpu, Database, ExternalLink, Key, Folder, Sparkles, LayoutDashboard, LayoutGrid, Layers, Link, MessageSquare, Plus, Rocket, Users } from "@os-playground/ui/icons";
 
 import { spaceParam } from "./drive";
 
@@ -122,6 +122,14 @@ export const paths = {
     agentSessions: (): string => "/agents/sessions",
     /** 모든 에이전트의 배포 */
     deployments: (): string => "/agents/deployments",
+    /** 배포 하나의 화면 */
+    deployment: (id: string): string => `/agents/deployments/${enc(id)}`,
+    /** 자격 증명 금고 목록과 금고 하나 */
+    vaults: (): string => "/agents/vaults",
+    vault: (id: string): string => `/agents/vaults/${enc(id)}`,
+    /** 메모리 저장소 목록과 저장소 하나 */
+    memoryStores: (): string => "/agents/memory",
+    memoryStore: (id: string): string => `/agents/memory/${enc(id)}`,
     /** 이 정의로 배포를 만드는 화면 */
     deploy: (agentId: string): string => `/agents/${enc(agentId)}/deploy`,
     /** 환경(Console 의 Environments): 목록 · 만들기 · 하나 · 고치기 */
@@ -155,6 +163,8 @@ export const paths = {
     sessionsAs: (instanceId: string): string => `/sessions?instance=${enc(instanceId)}`,
     agentsApi: (): string => "/api/agents",
     agentApi: (id: string): string => `/api/agents/${enc(id)}`,
+    /** 에이전트를 보관한다 */
+    agentArchiveApi: (id: string): string => `/api/agents/${enc(id)}/archive`,
     agentSessionsApi: (id: string): string => `/api/agents/${enc(id)}/sessions`,
     hireApi: (id: string): string => `/api/agents/${enc(id)}/instances`,
     instancesApi: (): string => "/api/instances",
@@ -319,6 +329,8 @@ export const navigation = {
         { label: "세션", href: paths.agentSessions(), icon: MessageSquare },
         { label: "배포", href: paths.deployments(), icon: Rocket },
         { label: "환경", href: paths.environments(), icon: Cpu },
+        { label: "메모리", href: paths.memoryStores(), icon: Database },
+        { label: "자격 증명 금고", href: paths.vaults(), icon: Key },
     ],
     teams: [
         { label: "모든 팀", href: paths.teams(), icon: Users, exact: true },
