@@ -6,9 +6,10 @@ import { useRouter } from "next/navigation";
 import { ChatSplit } from "@os-playground/blocks/chat-shell";
 import { ConversationSkeleton } from "@os-playground/blocks/conversation";
 import { Button } from "@os-playground/ui/components/button";
-import { backgroundRows, fold, isBusy, type Answers, type Decision, type TurnOptions } from "@os-playground/session";
+import { backgroundRows, fold, isBusy, threadDone, type Answers, type Decision, type TurnOptions } from "@os-playground/session";
 
 import { StageDock, StagePane } from "@/components/apps/StageParts";
+import { ThreadBar, ThreadPanel, useDmThreads } from "@/components/dm/DmThreads";
 import { WidgetStage } from "@/components/apps/WidgetStage";
 import { Composer } from "@/components/composer/Composer";
 import { BackgroundPanel, ClearDoneButton } from "@/components/panels/BackgroundPanel";
@@ -28,6 +29,7 @@ import { lockAnswer, settleAnswer, type AnswerLocks } from "@/lib/answers";
 import { backgroundChip } from "@/lib/background";
 import { browserAvailable } from "@/lib/browserApi";
 import { changesTurnOf } from "@/lib/changesTurn";
+import { dmKindOf, type DmKind } from "@/lib/dmThreads";
 import { paths } from "@/lib/paths";
 import * as api from "@/lib/sessionApi";
 import { useSessionEvents } from "@/lib/useSessionEvents";
@@ -92,6 +94,8 @@ export function SessionScreen({ params }: { readonly params: Promise<{ id: strin
     const [instance, setInstance] = useState<{ readonly id: string; readonly note: string } | null>(null);
     const [environment, setEnvironment] = useState<SessionEnvironment | undefined>(undefined);
     const [layer, setLayer] = useState<{ readonly session: string; readonly agent: string } | null>(null);
+    const [dmKind, setDmKind] = useState<DmKind>({ kind: "none" });
+    const threads = useDmThreads(id, dmKind.kind === "dm", events.length);
     const busy = isBusy(view);
 
     useEffect(() =>
@@ -114,6 +118,7 @@ export function SessionScreen({ params }: { readonly params: Promise<{ id: strin
 
                 setStartedAt(Number.isFinite(started) ? started : undefined);
                 setEnvironment(sessionEnvironmentOf(body));
+                setDmKind(dmKindOf(body));
 
                 if (typeof body === "object" && body !== null && "instanceId" in body && typeof body.instanceId === "string")
                 {
@@ -239,6 +244,7 @@ export function SessionScreen({ params }: { readonly params: Promise<{ id: strin
                 }]
             : []),
         ...(open.has("plan") ? [{ key: "plan", title: "계획", body: <PlanPanel todos={view.todos} /> }] : []),
+        ...(open.has("threads") ? [{ key: "threads", title: "스레드", body: <ThreadPanel threads={threads} /> }] : []),
         ...(open.has("events") ? [{ key: "events", title: `사건 ${events.length}`, body: <div className="px-3"><EventLog events={events} /></div> }] : []),
     ];
 
@@ -306,6 +312,9 @@ export function SessionScreen({ params }: { readonly params: Promise<{ id: strin
                 }}
                 onArchive={() => void api.patchSession(id, { archived: true }).then(() => router.push(paths.sessions()))}
                 onDelete={() => void api.deleteSession(id).then(() => router.push(paths.sessions()))}
+                extra={dmKind.kind === "dm"
+                    ? <Button variant={open.has("threads") ? "secondary" : "ghost"} size="sm" aria-pressed={open.has("threads")} onClick={() => toggle("threads")}>{`스레드 ${threads.length}`}</Button>
+                    : dmKind.kind === "thread" ? <ThreadBar threadId={id} parent={dmKind.parent} done={threadDone(events.map((timed) => timed.event))} /> : undefined}
             />
             <StagePane>
                 {events.length === 0 && !lost
@@ -313,6 +322,7 @@ export function SessionScreen({ params }: { readonly params: Promise<{ id: strin
                     : (
                     <Transcript
                         view={view}
+                        {...(dmKind.kind === "dm" ? { dm: { sessionId: id, threads } } : {})}
                         {...(viewer === undefined ? {} : { viewer })}
                         {...(busy && runningSince !== undefined ? { runningSince } : {})}
                         {...(chip === undefined ? {} : { background: chip })}

@@ -138,6 +138,8 @@ export const paths = {
     sessionsApi: (project?: string): string => (project === undefined ? "/api/sessions" : `/api/sessions?project=${enc(project)}`),
     /** 세션 하나의 꼬리표(이름 · 보관 · 고정 · 지우기) */
     sessionApi: (id: string): string => `/api/sessions/${enc(id)}`,
+    sessionThreadsApi: (id: string): string => `/api/sessions/${enc(id)}/threads`,
+    sessionDoneApi: (id: string): string => `/api/sessions/${enc(id)}/done`,
     /** 세션의 사건이 흘러나오는 창구(SSE) */
     eventsApi: (id: string): string => `/api/sessions/${enc(id)}/events`,
     /** 승인의 답을 넘기는 창구 */

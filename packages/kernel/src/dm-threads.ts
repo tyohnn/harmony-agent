@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import { canSeeSession, composeDmBriefing, dmPendingNotes, noteEnding, systemPrincipal, threadTitle, type Briefing, type SessionRecord } from "@os-playground/agents";
-import { threadDone, type SessionEvent } from "@os-playground/session";
+import { fold, threadDone, type SessionEvent, type SessionStatus } from "@os-playground/session";
 
 import { rosterOf, seatOf } from "./access";
 import { kernelFor, personOf, type KernelConfig } from "./config";
@@ -88,6 +88,12 @@ export interface DmThreadSummary
     readonly id: string;
     readonly title: string;
     readonly done: boolean;
+    /** 스레드 세션의 상태. 「내 답변 대기 중 · 진행 중」을 나눈다 */
+    readonly status: SessionStatus;
+    /** 답글 수: 사람의 말과 끝난 차례의 답 */
+    readonly replies: number;
+    /** 마지막 답의 첫 줄이나 실패의 까닭 */
+    readonly summary: string;
     /** 사람이 DM 의 답에서 열었으면 그 답의 차례 */
     readonly turn?: number;
     readonly createdAt: string;
@@ -113,14 +119,24 @@ export const dmThreadsOf = async (dmId: string, config: KernelConfig): Promise<R
 
     const threads = (await config.store.listSessions(config.tenantId, { instanceId: dm.instanceId, archived: false })).filter((record) => record.header.dmThread?.parent === dm.id);
 
-    return Promise.all([...threads].reverse().map(async (record): Promise<DmThreadSummary> => ({
-        id: record.id,
-        title: record.header.dmThread?.title ?? record.title ?? record.header.prompt,
-        done: threadDone(await eventsOf(record.id, config)),
-        ...(record.header.dmThread?.turn === undefined ? {} : { turn: record.header.dmThread.turn }),
-        createdAt: record.createdAt,
-        updatedAt: record.updatedAt,
-    })));
+    return Promise.all([...threads].reverse().map(async (record): Promise<DmThreadSummary> =>
+    {
+        const events = await eventsOf(record.id, config);
+        const view = fold(events);
+        const lastReply = [...view.turns].reverse().find((turn) => turn.kind === "replied");
+
+        return {
+            id: record.id,
+            title: record.header.dmThread?.title ?? record.title ?? record.header.prompt,
+            done: threadDone(events),
+            status: view.status,
+            replies: view.turns.filter((turn) => turn.kind === "said" || turn.kind === "replied").length,
+            summary: view.error ?? (lastReply?.kind === "replied" ? lastReply.text.split("\n")[0] ?? "" : ""),
+            ...(record.header.dmThread?.turn === undefined ? {} : { turn: record.header.dmThread.turn }),
+            createdAt: record.createdAt,
+            updatedAt: record.updatedAt,
+        };
+    }));
 };
 
 /** DM 이 쉬고 있고 대기열이 비었고 전하지 않은 알림이 있으면 깨운다 */
