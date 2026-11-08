@@ -46,8 +46,9 @@ export function HomeLayer({ pathname, current, activeSession, sections, onSearch
     readonly current: ChannelRef | undefined;
     readonly activeSession: string | undefined;
     readonly sections: SidebarSections | undefined;
-    readonly onSearch: () => void;
-    readonly onCreateTeam: () => void;
+    /** 비우면 단추가 막힌다(목록이 오기 전) */
+    readonly onSearch?: () => void;
+    readonly onCreateTeam?: () => void;
 })
 {
     const activeDirect = sections?.directs.find((direct) => direct.lastSessionId !== undefined && direct.lastSessionId === activeSession)?.id;
@@ -65,7 +66,7 @@ export function HomeLayer({ pathname, current, activeSession, sections, onSearch
                     </SidebarMenuButton>
                 </SidebarMenuItem>
                 <SidebarMenuItem>
-                    <SidebarMenuButton onClick={onSearch} className="text-muted-foreground">
+                    <SidebarMenuButton onClick={onSearch} disabled={onSearch === undefined} className="text-muted-foreground">
                         <Search aria-hidden />
                         <span>대화 찾기…</span>
                         <kbd className="ml-auto text-[length:var(--ui-text-xs)]">⌘K</kbd>
@@ -85,7 +86,7 @@ export function HomeLayer({ pathname, current, activeSession, sections, onSearch
                 ))}
             </SidebarMenu>
 
-            <NavSection label="팀" action={<Button variant="ghost" size="icon-xs" aria-label="팀 만들기" onClick={onCreateTeam}><Plus aria-hidden /></Button>}>
+            <NavSection label="팀" action={<Button variant="ghost" size="icon-xs" aria-label="팀 만들기" onClick={onCreateTeam} disabled={onCreateTeam === undefined}><Plus aria-hidden /></Button>}>
                 {sections === undefined
                     ? <NavPendingRows />
                     : (

@@ -51,7 +51,8 @@ export function DrillLayer({ root, pathname, lists, onBack }: {
     readonly root: Root;
     readonly pathname: string;
     readonly lists: { readonly teams: ReadonlyArray<Named>; readonly projects: ReadonlyArray<Named>; readonly deployments: ReadonlyArray<Named> } | undefined;
-    readonly onBack: () => void;
+    /** 비우면 단추가 막힌다(목록이 오기 전) */
+    readonly onBack?: () => void;
 })
 {
     const { teams, projects, deployments } = lists ?? { teams: NONE, projects: NONE, deployments: NONE };
@@ -67,7 +68,7 @@ export function DrillLayer({ root, pathname, lists, onBack }: {
         <div data-slot="drill-layer" className="flex flex-col gap-2">
             <SidebarMenu>
                 <SidebarMenuItem>
-                    <SidebarMenuButton onClick={onBack} className="font-semibold">
+                    <SidebarMenuButton onClick={onBack} disabled={onBack === undefined} className="font-semibold">
                         <ArrowLeft aria-hidden />
                         <span>{TITLES[root]}</span>
                     </SidebarMenuButton>

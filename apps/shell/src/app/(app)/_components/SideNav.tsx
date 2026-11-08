@@ -32,9 +32,9 @@ function Layers({ layer, pathname, lists, onSearch, onCreateTeam, onBack }: {
     readonly layer: Layer;
     readonly pathname: string;
     readonly lists: NavLists | undefined;
-    readonly onSearch: () => void;
-    readonly onCreateTeam: () => void;
-    readonly onBack: () => void;
+    readonly onSearch?: () => void;
+    readonly onCreateTeam?: () => void;
+    readonly onBack?: () => void;
 })
 {
     return (
@@ -46,23 +46,21 @@ function Layers({ layer, pathname, lists, onSearch, onCreateTeam, onBack }: {
                         current={channelOf(pathname)}
                         activeSession={sessionIdOf(pathname)}
                         sections={lists === undefined ? undefined : sidebarSections(lists)}
-                        onSearch={onSearch}
-                        onCreateTeam={onCreateTeam}
+                        {...(onSearch === undefined ? {} : { onSearch })}
+                        {...(onCreateTeam === undefined ? {} : { onCreateTeam })}
                     />
                 )
-                : <DrillLayer root={layer} pathname={pathname} lists={lists} onBack={onBack} />}
+                : <DrillLayer root={layer} pathname={pathname} lists={lists} {...(onBack === undefined ? {} : { onBack })} />}
         </ViewTransition>
     );
 }
 
-const ignore = (): void => undefined;
-
-/** 첫 목록이 오기 전의 사이드바. 겹은 주소가 정하고, 목록 자리만 막대로 선다 */
+/** 첫 목록이 오기 전의 사이드바. 겹은 주소가 정하고, 목록 자리만 막대로 선다. 검색 · 팀 만들기 · 뒤로는 받을 곳이 없어 막힌 채로 선다 */
 function PendingNav()
 {
     const pathname = usePathname();
 
-    return <Layers layer={layerOf(pathname)} pathname={pathname} lists={undefined} onSearch={ignore} onCreateTeam={ignore} onBack={ignore} />;
+    return <Layers layer={layerOf(pathname)} pathname={pathname} lists={undefined} />;
 }
 
 export function SideNav({ lists }: { readonly lists: Promise<NavLists> })
