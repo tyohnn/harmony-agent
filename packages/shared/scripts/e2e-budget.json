@@ -97,6 +97,10 @@
     "apps/shell/e2e/templates.spec.ts": {
         "tests": 1
     },
+    "apps/shell/e2e/tool-permissions.spec.ts": {
+        "tests": 1,
+        "why": "조직의 도구 권한이 에이전트 화면의 MCP 줄에 한계로 서고 늘 허용 칸이 꺼지는지는 브라우저에서만 보인다. 좁히기 표는 packages/apps 의 tool-permission.test.ts 가, 소유자 판정과 걸러내기는 kernel 의 tool-permissions.test.ts 가 잰다"
+    },
     "apps/shell/e2e/wake.spec.ts": {
         "tests": 1
     },

@@ -70,4 +70,4 @@ export { checkLink, chooseOpener, isLinkFile, LINK_EXTENSION, LINK_MEDIA_TYPE, L
 export type { DriveLink, LinkOpener, PreferenceSubject, LinkPreference, LinkRead, NewLinkPreference, OpenerChoice, OpeningApp } from "./link";
 
 export { agentChoiceWidens, defaultToolPolicy, orgLimitOf, orgLimitText, gateOfTools, narrowToolPolicy, shownToolPolicy, TOOL_POLICIES, TOOL_POLICY_LABELS, ToolPolicySchema, toolKind } from "./tool-permission";
-export type { AgentChoice, Narrowed, OrgLimit, ToolGates, ToolKind, ToolPermission, ToolPermissionChange, ToolPolicy } from "./tool-permission";
+export type { AgentChoice, Narrowed, OrgLimit, ToolHints, ToolGates, ToolKind, ToolPermission, ToolPermissionChange, ToolPolicy } from "./tool-permission";

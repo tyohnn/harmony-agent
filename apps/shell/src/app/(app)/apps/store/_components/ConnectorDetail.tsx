@@ -6,6 +6,7 @@ import { Schema } from "effect";
 
 import { AppConsent, toggled } from "@/components/apps/AppConsent";
 import { AppConnection } from "@/components/apps/AppConnection";
+import { ToolPermissions } from "@/components/apps/ToolPermissions";
 import { LogoTile } from "@/components/apps/LogoTile";
 import { ScreenFrame } from "@/components/screen/ScreenFrame";
 import { paths } from "@/lib/paths";
@@ -52,6 +53,26 @@ function ToolList({ row }: { readonly row: StoreConnectorRow })
                 </li>
             ))}
         </ul>
+    );
+}
+
+/**
+ * 설치한 커넥터의 「도구」 영역은 도구 권한(2026-11-08)이다. 연결마다 앱 번호가 달라 정책도 연결마다 서므로, 연결이 여럿이면 연결 이름을 앞에 단다.
+ * 스캔한 도구가 없거나 설치하지 않았으면 읽기 전용 목록(`ToolList`)을 그대로 보인다.
+ */
+function PermissionSections({ row }: { readonly row: StoreConnectorRow })
+{
+    const tools = row.scan?.tools ?? [];
+
+    return (
+        <div className="flex flex-col gap-6">
+            {row.connections.map(({ appId, label }) => (
+                <div key={appId} className="flex flex-col gap-2">
+                    {row.connections.length > 1 ? <h3 className="text-[length:var(--ui-text-sm)] text-muted-foreground">{label ?? appId}</h3> : null}
+                    <ToolPermissions appId={appId} tools={tools} />
+                </div>
+            ))}
+        </div>
     );
 }
 
@@ -233,8 +254,14 @@ export function ConnectorDetail({ params }: { readonly params: Promise<{ slug: s
             </Card>
             {row.installed ? <Connections row={row} onChanged={load} /> : <Installer row={row} onInstalled={load} />}
             <section aria-labelledby="connector-tools" className="flex flex-col gap-2">
-                <h2 id="connector-tools" className="font-medium">도구</h2>
-                <ToolList row={row} />
+                {row.installed && row.scan?.listed === true
+                    ? <PermissionSections row={row} />
+                    : (
+                        <>
+                            <h2 id="connector-tools" className="font-medium">도구</h2>
+                            <ToolList row={row} />
+                        </>
+                    )}
                 {row.mine && (row.scan?.issues.length ?? 0) > 0
                     ? <ul aria-label="확인할 것" className="flex flex-col gap-1 text-[length:var(--ui-text-sm)] text-muted-foreground">{row.scan?.issues.map((issue, index) => <li key={index}>{issueText(issue)}</li>)}</ul>
                     : null}
