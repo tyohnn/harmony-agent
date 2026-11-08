@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import { canSeeSession, composeDmBriefing, dmPendingNotes, noteEnding, systemPrincipal, threadTitle, type Briefing, type SessionRecord } from "@os-playground/agents";
-import { fold, THREAD_DONE_TOOL, threadDone, type SessionEvent, type SessionStatus } from "@os-playground/session";
+import { fold, THREAD_DONE_TOOL, threadDone, type Relay, type SessionEvent, type SessionStatus } from "@os-playground/session";
 
 import { rosterOf, seatOf } from "./access";
 import { kernelFor, personOf, type KernelConfig } from "./config";
@@ -74,12 +74,17 @@ export const openDmThread = async (dmId: string, message: OutgoingMessage & { re
     return open(dm, threadTitle(outgoing.text, []) || "스레드", outgoing, config, turn);
 };
 
-/** DM 의 에이전트가 시스템 도구로 스레드를 연다. 부른 세션이 DM 이 아니면 `missing` 이다. 스레드의 첫 말은 브리프다 */
-export const openThreadFromDm = async (dmId: string, input: { readonly title: string; readonly brief: string }, config: KernelConfig): Promise<StartedSession | "missing"> =>
+/**
+ * DM 의 에이전트가 시스템 도구로 스레드를 연다. 부른 세션이 DM 이 아니면 `missing` 이다. 스레드의 첫 말은 브리프다.
+ *
+ * ⚠ **브리프는 사람의 말이 아니라 DM 의 에이전트가 전한 말이다**(보안 리뷰 2026-11-08). 꼬리표(`relay`, `via: "dm.thread"`)를 달아 보내 보낸 이(`by`)가
+ *    서지 않는다. 연 사람(`openedBy`)만 DM 을 연 사람이다.
+ */
+export const openThreadFromDm = async (dmId: string, input: { readonly title: string; readonly brief: string; readonly relay: Relay }, config: KernelConfig): Promise<StartedSession | "missing"> =>
 {
     const dm = await dmRecord(dmId, config);
 
-    return dm === undefined ? "missing" : open(dm, input.title.trim(), { text: input.brief.trim() }, config);
+    return dm === undefined ? "missing" : open(dm, input.title.trim(), { text: input.brief.trim(), relay: input.relay }, config);
 };
 
 /** DM 스레드 하나의 요약. 화면의 본문 카드와 「스레드」 곁칸이 쓴다 */

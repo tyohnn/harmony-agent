@@ -49,7 +49,7 @@ export type Attachment = typeof Attachment.Type;
  *   커널이 이 둘로 사람이 끼지 않은 전하기를 센다.
  */
 export const Relay = Schema.Struct({
-    via: Schema.Literals(["thread.open", "thread.send", "coordinator.send"]),
+    via: Schema.Literals(["thread.open", "thread.send", "coordinator.send", "dm.thread"]),
     from: Schema.Struct({ instanceId: Schema.String, name: Schema.String }),
     /** 보낸 세션 */
     sessionId: Schema.String,
