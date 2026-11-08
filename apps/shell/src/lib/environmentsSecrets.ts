@@ -42,15 +42,15 @@ export const secretsOf = (env: ReadonlyArray<EnvVarRow>, network: ReadonlyArray<
 });
 
 const TEXT: Readonly<Record<SecretIssueKind, string>> = {
-    invalid_env_name: "이름은 영문이나 _로 시작하고 영문 · 숫자 · _만 써서 128자까지 적어 주세요.",
-    reserved_env_name: "PATH · HOME과 ANTHROPIC_ · OS_PLAYGROUND_로 시작하는 이름은 쓸 수 없어요.",
+    invalid_env_name: "이름은 영문이나 _로 시작해 128자까지 적어 주세요. 영문 · 숫자 · _만 쓸 수 있어요.",
+    reserved_env_name: "컴퓨터가 쓰는 이름이라 쓸 수 없어요. 다른 이름을 적어 주세요.",
     duplicate_env_name: "같은 이름을 두 번 적었어요.",
     invalid_secret_host: "api.example.com처럼 호스트만 적어 주세요.",
     duplicate_secret_host: "같은 호스트를 두 번 적었어요.",
     invalid_secret_header: "헤더 이름은 영문 · 숫자 · -로 적어 주세요.",
     missing_secret_value: "값을 적어 주세요.",
     secret_value_too_long: "값은 8192자까지 적을 수 있어요.",
-    too_many_secrets: "50개까지 적을 수 있어요.",
+    too_many_secrets: "종류마다 50개까지 적을 수 있어요.",
 };
 
 export const secretIssueText = (kind: SecretIssueKind): string => TEXT[kind];

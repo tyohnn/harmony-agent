@@ -28,11 +28,11 @@ describe("환경의 비밀", () =>
         ]);
     });
 
-    it("셸의 이름 모양 · 실행기가 쓰는 이름 · 겹친 이름과 호스트 · 헤더 모양 · 값 길이 · 줄 수를 잰다", () =>
+    it("셸의 이름 모양 · 실행기가 쓰는 이름 · 겹친 이름과 호스트(와일드카드는 받지 않는다) · 헤더 모양 · 값 길이 · 줄 수를 잰다", () =>
     {
         const issues = secretIssues({
             env_vars: [{ name: "1BAD", value: "x" }, { name: "PATH", value: "x" }, { name: "OS_PLAYGROUND_TOKEN", value: "x" }, { name: "A", value: "x" }, { name: "A", value: "x" }, { name: "LONG", value: "가".repeat(8193) }],
-            network: [{ host: "*.example.com", value: "x" }, { host: "API.example.com", value: "x" }, { host: "api.example.com", value: "x" }, { host: "x.example.com", header: "나쁜 헤더", value: "x" }, { host: "https://y.com", value: "x" }],
+            network: [{ host: "api.example.org", value: "x" }, { host: "API.example.com", value: "x" }, { host: "api.example.com", value: "x" }, { host: "x.example.com", header: "나쁜 헤더", value: "x" }, { host: "https://y.com", value: "x" }, { host: "*.vercel.app", value: "x" }],
         }, validHost);
 
         expect(issues.map((issue) => `${issue.kind}@${issue.at}`)).toEqual([
@@ -44,7 +44,9 @@ describe("환경의 비밀", () =>
             "duplicate_secret_host@secrets.network.2",
             "invalid_secret_header@secrets.network.3",
             "invalid_secret_host@secrets.network.4",
+            "invalid_secret_host@secrets.network.5",
         ]);
+        expect(secretIssues({ env_vars: ["HTTPS_PROXY", "node_options", "LD_PRELOAD", "BASH_ENV"].map((name) => ({ name, value: "x" })), network: [] }, validHost).map((issue) => issue.kind)).toEqual(Array(4).fill("reserved_env_name"));
         expect(secretIssues({ env_vars: Array.from({ length: SECRETS_LIMIT + 1 }, (_, index) => ({ name: `V${index}`, value: "x" })), network: [] }, validHost)).toEqual([{ kind: "too_many_secrets", at: "secrets.env_vars" }]);
     });
 
