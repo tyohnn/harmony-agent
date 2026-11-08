@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 
 import { PageTransition } from "@/components/screen/PageTransition";
 
-import { SkillScreen, SkillScreenPending } from "../_components/SkillScreen";
+import { SkillScreen, SkillScreenPending } from "../../../skills/_components/SkillScreen";
 
 export const metadata: Metadata = { title: "스킬" };
 

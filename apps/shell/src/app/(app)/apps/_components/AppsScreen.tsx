@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Schema } from "effect";
 
 import { AppManifest, AppPermission, consentItems, decodeManifest, PERMISSION_COPY } from "@os-playground/apps";
@@ -156,7 +156,7 @@ function AppSkills({ skills }: { readonly skills: ReadonlyArray<AppSkillView> })
     );
 }
 
-export function AppsScreen()
+export function AppsScreen({ toolbar }: { readonly toolbar?: ReactNode })
 {
     const [apps, setApps] = useState<ReadonlyArray<InstalledApp> | undefined | null>(null);
     const [installing, setInstalling] = useState(false);
@@ -173,7 +173,7 @@ export function AppsScreen()
     const install = <Button onClick={() => setInstalling(true)}><Plus data-icon="inline-start" aria-hidden />앱 설치</Button>;
 
     return (
-        <ScreenFrame title="설치한 앱" {...(apps?.length === 0 ? {} : { actions: install })}>
+        <ScreenFrame title="설치한 앱" toolbar={toolbar} {...(apps?.length === 0 ? {} : { actions: install })}>
             {apps === undefined
                 ? <ErrorText>앱 목록을 읽지 못했어요. 새로고침해 주세요.</ErrorText>
                 : apps?.length === 0

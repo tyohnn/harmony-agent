@@ -2,11 +2,12 @@ import type { Metadata } from "next";
 
 import { PageTransition } from "@/components/screen/PageTransition";
 
-import { SkillsScreen } from "./_components/SkillsScreen";
+import { SkillsScreen } from "../../skills/_components/SkillsScreen";
 
 export const metadata: Metadata = { title: "스킬" };
 
-export default function Page()
+/** 스킬에는 스토어가 없다. 내 것 목록만 선다 */
+export default function SkillsPage()
 {
     return <PageTransition><SkillsScreen /></PageTransition>;
 }

@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 
 import { PageTransition } from "@/components/screen/PageTransition";
 
-import { TemplateDetailPending, TemplateDetailScreen } from "../_components/TemplateDetailScreen";
+import { TemplateDetailPending, TemplateDetailScreen } from "../../../teams/templates/_components/TemplateDetailScreen";
 
 export const metadata: Metadata = { title: "템플릿" };
 

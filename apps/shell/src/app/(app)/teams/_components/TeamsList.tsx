@@ -54,8 +54,8 @@ export function TeamsList()
                             </TableHeader>
                             <TableBody data-reveal={teams === null ? undefined : ""}>
                                 {teams === null ? <PendingTableRows columns={4} last="action" /> : teams.map((team) => (
-                                    <TableRow key={team.id} className="cursor-pointer" onClick={() => router.push(paths.teamSettings(team.id))}>
-                                        <TableCell><Link href={paths.teamSettings(team.id)} className="font-medium hover:underline">{team.name}</Link></TableCell>
+                                    <TableRow key={team.id} className="cursor-pointer" onClick={() => router.push(paths.team(team.id))}>
+                                        <TableCell><Link href={paths.team(team.id)} className="font-medium hover:underline">{team.name}</Link></TableCell>
                                         <TableCell className={team.lead === null ? "text-muted-foreground" : ""}>{team.lead ?? "없음"}</TableCell>
                                         <TableCell>{team.members}명</TableCell>
                                         <TableCell className="text-right">

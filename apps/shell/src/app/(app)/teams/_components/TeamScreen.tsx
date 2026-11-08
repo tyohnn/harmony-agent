@@ -54,7 +54,7 @@ export function TeamScreen({ params }: { readonly params: Promise<{ id: string }
 
     useEffect(load, [load]);
 
-    const missing = <EmptyState className="h-full" title="팀이 없어요" description="지워졌거나 볼 수 없는 팀이에요." action={<Button nativeButton={false} render={<Link href={paths.teams()} />}>모든 팀 보기</Button>} />;
+    const missing = <EmptyState className="h-full" title="팀이 없어요" description="지워졌거나 볼 수 없는 팀이에요." action={<Button nativeButton={false} render={<Link href={paths.home()} />}>처음으로</Button>} />;
 
     if (detail === undefined)
     {
@@ -76,7 +76,7 @@ export function TeamScreen({ params }: { readonly params: Promise<{ id: string }
                         <DropdownMenuContent align="end">
                             <DropdownMenuItem onClick={() => setMembers(true)}>팀원 보기</DropdownMenuItem>
                             <DropdownMenuItem onClick={() => setOpening(true)}>프로젝트 만들기</DropdownMenuItem>
-                            <DropdownMenuItem render={<Link href={paths.teamSettings(id)} />}>팀 설정</DropdownMenuItem>
+                            <DropdownMenuItem render={<Link href={paths.team(id)} />}>팀 설정</DropdownMenuItem>
                         </DropdownMenuContent>
                     </DropdownMenu>
                 }

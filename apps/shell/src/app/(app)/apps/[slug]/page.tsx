@@ -3,8 +3,8 @@ import type { Metadata } from "next";
 
 import { PageTransition } from "@/components/screen/PageTransition";
 
-import { StoreAppDetail } from "../_components/StoreAppDetail";
-import { StoreDetailPending } from "../_components/StoreCardsPending";
+import { StoreAppDetail } from "../store/_components/StoreAppDetail";
+import { StoreDetailPending } from "../store/_components/StoreCardsPending";
 
 export const metadata: Metadata = { title: "앱" };
 

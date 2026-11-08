@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
@@ -96,7 +96,7 @@ function CreateDialog({ open, onOpenChange, onCreated }: { readonly open: boolea
     );
 }
 
-export function SkillsScreen()
+export function SkillsScreen({ toolbar }: { readonly toolbar?: ReactNode })
 {
     const router = useRouter();
     const [skills, setSkills] = useState<ReadonlyArray<SkillRow> | undefined | null>(null);
@@ -110,7 +110,7 @@ export function SkillsScreen()
     useEffect(load, [load]);
 
     return (
-        <ScreenFrame title="스킬" actions={<Button onClick={() => setCreating(true)}><Plus data-icon="inline-start" aria-hidden />스킬 만들기</Button>}>
+        <ScreenFrame title="스킬" toolbar={toolbar} actions={<Button onClick={() => setCreating(true)}><Plus data-icon="inline-start" aria-hidden />스킬 만들기</Button>}>
             {skills === undefined
                 ? <ErrorText>스킬을 읽지 못했어요. 새로고침해 주세요.</ErrorText>
                 : skills?.length === 0

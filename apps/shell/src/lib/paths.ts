@@ -1,5 +1,5 @@
 import type { ChannelScope, SpaceScope } from "@os-playground/agents";
-import { Blocks, Bot, Code, Cpu, ExternalLink, Folder, Sparkles, LayoutDashboard, LayoutGrid, Layers, Link, MessageSquare, Plus, Rocket, Users } from "@os-playground/ui/icons";
+import { Blocks, Bot, Code, Cpu, ExternalLink, Folder, Layers, LayoutDashboard, Link, MessageSquare, Plus, Rocket, Sparkles, SlidersHorizontal } from "@os-playground/ui/icons";
 
 import { spaceParam } from "./drive";
 
@@ -10,6 +10,11 @@ import { spaceParam } from "./drive";
  *    그 링크만 조용히 깨진다. 메뉴와 리다이렉트가 조립하는 고리가 모두 이 헬퍼를 지난다.
  */
 const enc = encodeURIComponent;
+
+/** 사용자 지정 · 앱 화면의 「내 것 / 스토어」. 보기는 주소의 `?view=store` 에 두고, 없으면 내 것이다 */
+export type CustomizeView = "store";
+
+const withView = (path: string, view: CustomizeView | undefined): string => (view === undefined ? path : `${path}?view=${view}`);
 
 /** 로그인 뒤 돌아갈 곳. 이 창 안의 경로만 받고 아니면 처음으로 간다(열린 넘겨주기를 막는다) */
 export const safeNext = (given: string | null | undefined): string =>
@@ -62,39 +67,34 @@ export const paths = {
     agentsOverview: (): string => "/agents/overview",
     newAgent: (): string => "/agents/new",
     agent: (id: string): string => `/agents/${enc(id)}`,
-    teams: (): string => "/teams",
     /** 팀 채널 */
     team: (id: string): string => `/teams/${enc(id)}`,
     /** 채널(팀 채널 · 프로젝트 채널). 메시지 번호를 주면 그 스레드 칸을 연 채로 연다 */
     channel: (channel: ChannelScope, threadId?: string): string =>
         `${channel.kind === "team" ? `/teams/${enc(channel.teamId)}` : `/projects/${enc(channel.projectId)}`}${threadId === undefined ? "" : `?thread=${enc(threadId)}`}`,
-    /** 팀 설정(팀원 · 팀 코디네이터 · 팀 공간) */
-    teamSettings: (id: string): string => `/teams/${enc(id)}/settings`,
-    /** 팀 템플릿 목록 */
-    templates: (): string => "/teams/templates",
+    /** 사용자 지정 › 팀 템플릿 목록 */
+    templates: (): string => "/customize/templates",
     /** 팀 템플릿 하나(구성 · 팀원 · 일정 · 공간 틀 · 판 내력) */
-    template: (id: string): string => `/teams/templates/${enc(id)}`,
+    template: (id: string): string => `/customize/templates/${enc(id)}`,
     /** 템플릿을 조직에 넣는 마법사 */
-    injectTemplate: (id: string): string => `/teams/templates/${enc(id)}/inject`,
-    /** 설치한 앱 */
-    apps: (): string => "/apps",
-    /** 앱 스토어(7c). 탭은 커넥터 · 앱이다 */
-    store: (tab?: "connectors" | "apps"): string => (tab === undefined ? "/apps/store" : `/apps/store?tab=${tab}`),
-    /** 스토어의 커넥터 하나 */
-    storeConnector: (slug: string): string => `/apps/store/connectors/${enc(slug)}`,
-    /** 스토어의 앱 하나 */
-    storeApp: (slug: string): string => `/apps/store/${enc(slug)}`,
+    injectTemplate: (id: string): string => `/customize/templates/${enc(id)}/inject`,
+    /** 앱 › 앱. 「내 것」은 설치한 앱이고 `store` 면 「스토어」(옛 스토어의 앱 탭)다 */
+    apps: (view?: CustomizeView): string => withView("/apps", view),
+    /** 앱 하나(스토어에 게시된 앱의 상세) */
+    app: (slug: string): string => `/apps/${enc(slug)}`,
     /** 딥링크 「앱 열기」(ChatGPT 의 `?open_in_app`). 설치했으면 새 세션으로, 아니면 스토어로 간다 */
     openApp: (appId: string, prompt?: string): string => `/apps/open/${enc(appId)}${prompt === undefined ? "" : `?prompt=${enc(prompt)}`}`,
-    /** 앱 › 내 연결. 사람이 자기 이름으로 맺은 앱의 연결 */
-    myConnections: (): string => "/apps/connections",
     /** 앱 › 기본 앱. 「항상 이 앱으로 열기」로 고른 앱을 모아 보고 지운다 */
     linkDefaults: (): string => "/apps/defaults",
     /** 「항상 이 앱으로 열기」를 모아 보고(`GET`) 지운다(`DELETE ?key=`) */
     linkDefaultsApi: (key?: string): string => `/api/drive/defaults${key === undefined ? "" : `?key=${enc(key)}`}`,
-    /** 독립 스킬. 앱에 속하지 않은 조직의 스킬이고 판이 쌓인다. 앱에 든 스킬과 섞이지 않게 앱 메뉴 밖의 제 루트 메뉴에 선다 */
-    skills: (): string => "/skills",
-    skill: (id: string): string => `/skills/${enc(id)}`,
+    /** 사용자 지정 › 스킬. 독립 스킬은 앱에 속하지 않은 조직의 스킬이고 판이 쌓인다. 스킬에는 스토어가 없다 */
+    skills: (): string => "/customize/skills",
+    skill: (id: string): string => `/customize/skills/${enc(id)}`,
+    /** 사용자 지정 › 커넥터. 「내 것」은 내 연결이고 `store` 면 「스토어」(옛 스토어의 커넥터 탭)다 */
+    connectors: (view?: CustomizeView): string => withView("/customize/connectors", view),
+    /** 커넥터 하나(스토어에서 고른 카탈로그 커넥터의 상세) */
+    connector: (slug: string): string => `/customize/connectors/${enc(slug)}`,
     /** 조직의 받은편지함(앱의 알림 · 에이전트의 보고). 메뉴에는 아직 자리가 없다 */
     inbox: (): string => "/inbox",
     /** 조직 드라이브의 공용 공간 */
@@ -298,8 +298,8 @@ export interface NavItem
  *
  * - `roots`: 맨 위 겹(조직의 사이드바)의 루트 메뉴. 누르면 그 메뉴의 첫 화면으로 가고 사이드바가 그 메뉴의 2차 겹으로 바뀐다.
  *   그 아래에 팀 · 채널 · 다이렉트 메시지가 선다. 맨 위의 「새로 만들기」와 「대화 찾기…」는 사이드바가 따로 그린다.
- * - `agents` · `teams` · `apps` · `skills` · `drive`: 들어간 겹의 메뉴. 팀 겹은 팀마다 팀 설정이, 드라이브 겹은 팀 · 프로젝트 공간이
- *   이 메뉴 아래에 더 선다(장부에서 읽은 목록이라 사이드바가 그린다).
+ * - `agents` · `customize` · `apps` · `drive`: 들어간 겹의 메뉴. 드라이브 겹은 팀 · 프로젝트 공간이 이 메뉴 아래에 더 선다(장부에서 읽은 목록이라 사이드바가 그린다).
+ *   팀은 루트가 아니다. 팀 채널은 맨 위 겹의 「팀」 묶음에만 선다.
  *
  * ⚠ 요소(`<Link>`)로 빚는 일은 클라이언트 모듈(`(app)/_components/SideNav.tsx`)이 한다. 아이콘은 컴포넌트 참조라
  *    서버에서 요소로 만들어 넘기면 직렬화되지 않는다.
@@ -307,9 +307,8 @@ export interface NavItem
 export const navigation = {
     roots: [
         { root: "agents", label: "에이전트", href: paths.agentsOverview(), icon: Bot },
-        { root: "teams", label: "팀", href: paths.teams(), icon: Users },
+        { root: "customize", label: "사용자 지정", href: paths.skills(), icon: SlidersHorizontal },
         { root: "apps", label: "앱", href: paths.apps(), icon: Blocks },
-        { root: "skills", label: "스킬", href: paths.skills(), icon: Sparkles },
         { root: "drive", label: "드라이브", href: paths.drive(), icon: Folder },
     ],
     agents: [
@@ -320,25 +319,22 @@ export const navigation = {
         { label: "배포", href: paths.deployments(), icon: Rocket },
         { label: "환경", href: paths.environments(), icon: Cpu },
     ],
-    teams: [
-        { label: "모든 팀", href: paths.teams(), icon: Users, exact: true },
-        { label: "템플릿", href: paths.templates(), icon: Layers },
+    customize: [
+        { label: "스킬", href: paths.skills(), icon: Sparkles },
+        { label: "커넥터", href: paths.connectors(), icon: Link },
+        { label: "팀 템플릿", href: paths.templates(), icon: Layers },
     ],
     apps: [
-        { label: "설치한 앱", href: paths.apps(), icon: Blocks, exact: true },
-        { label: "내 연결", href: paths.myConnections(), icon: Link },
+        { label: "앱", href: paths.apps(), icon: Blocks, exact: true },
         { label: "기본 앱", href: paths.linkDefaults(), icon: ExternalLink },
-        { label: "스토어", href: paths.store(), icon: LayoutGrid },
         { label: "개발자 콘솔", href: paths.console(), icon: Code },
     ],
-    skills: [{ label: "조직 스킬", href: paths.skills(), icon: Sparkles, exact: true }],
     drive: [{ label: "공용", href: paths.drive(), icon: Folder, exact: true }],
 } as const satisfies {
-    readonly roots: ReadonlyArray<NavItem & { readonly root: "agents" | "teams" | "apps" | "skills" | "drive" }>;
+    readonly roots: ReadonlyArray<NavItem & { readonly root: "agents" | "customize" | "apps" | "drive" }>;
     readonly agents: ReadonlyArray<NavItem>;
-    readonly teams: ReadonlyArray<NavItem>;
+    readonly customize: ReadonlyArray<NavItem>;
     readonly apps: ReadonlyArray<NavItem>;
-    readonly skills: ReadonlyArray<NavItem>;
     readonly drive: ReadonlyArray<NavItem>;
 };
 

@@ -3,8 +3,8 @@ import type { Metadata } from "next";
 
 import { PageTransition } from "@/components/screen/PageTransition";
 
-import { ConnectorDetail } from "../../_components/ConnectorDetail";
-import { StoreDetailPending } from "../../_components/StoreCardsPending";
+import { ConnectorDetail } from "../../../apps/store/_components/ConnectorDetail";
+import { StoreDetailPending } from "../../../apps/store/_components/StoreCardsPending";
 
 export const metadata: Metadata = { title: "커넥터" };
 

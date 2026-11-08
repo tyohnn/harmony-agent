@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 
 import { PageTransition } from "@/components/screen/PageTransition";
 
-import { InjectWizard, InjectWizardPending } from "../../_components/InjectWizard";
+import { InjectWizard, InjectWizardPending } from "../../../../teams/templates/_components/InjectWizard";
 
 export const metadata: Metadata = { title: "템플릿 넣기" };
 
