@@ -66,14 +66,28 @@ const tarballOf = (repository: FakeRepository, sha: string): Uint8Array =>
     }
 };
 
-export const fakeGithub = (now: () => Date = () => new Date("2026-11-08T10:00:00.000Z")): FakeGithub =>
+/** 앱의 열쇠 한 쌍(PEM). e2e 는 창과 가짜 깃허브가 같은 쌍을 나눠 갖도록 밖에서 짓는다 */
+export interface FakeGithubKeys
 {
-    const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+    readonly privateKey: string;
+    readonly publicKey: string;
+}
+
+export const fakeGithubKeys = (): FakeGithubKeys =>
+{
+    const pair = generateKeyPairSync("rsa", { modulusLength: 2048 });
+
+    return { privateKey: pair.privateKey.export({ type: "pkcs1", format: "pem" }).toString(), publicKey: pair.publicKey.export({ type: "spki", format: "pem" }).toString() };
+};
+
+export const fakeGithub = (now: () => Date = () => new Date("2026-11-08T10:00:00.000Z"), keys: FakeGithubKeys = fakeGithubKeys()): FakeGithub =>
+{
+    const { privateKey, publicKey } = keys;
     const github = {
         kind: "on",
         app: {
             appId: "424242",
-            privateKey: privateKey.export({ type: "pkcs1", format: "pem" }).toString(),
+            privateKey,
             slug: "os-playground-test",
             clientId: "Iv1.test",
             clientSecret: "client-secret",
