@@ -88,9 +88,9 @@ describe("메모리의 날것", () =>
 
 describe("정리기가 쓰는 자리는 날것의 청중이 덮는 자리다", () =>
 {
-    it("공개 프로젝트 채널의 날것은 프로젝트 → 참여한 팀 → 에이전트 자리에 쓴다", () =>
+    it("공개 프로젝트 채널의 날것은 프로젝트 → 참여한 팀 자리에 쓰고 에이전트 공간에는 쓰지 않는다", () =>
     {
-        expect(roots({ kind: "channel", channel: { kind: "project", projectId: "campaign" } })).toEqual(["/memories/project", "/memories/team/마케팅", "/memories/agent"]);
+        expect(roots({ kind: "channel", channel: { kind: "project", projectId: "campaign" } })).toEqual(["/memories/project", "/memories/team/마케팅"]);
     });
 
     it("비공개 팀 채널의 날것은 그 팀 자리에만 쓰고 에이전트 공간(조직 공개)에 올리지 않는다", () =>
@@ -110,9 +110,9 @@ describe("정리기가 쓰는 자리는 날것의 청중이 덮는 자리다", (
         expect(places.map((place) => place.space)).toEqual([{ kind: "dm", instanceId: "카피", userId: "민지" }]);
     });
 
-    it("사람 없이 돈 실행의 날것은 에이전트 공간에 쓴다", () =>
+    it("사람 없이 돈 실행의 날것은 쓸 자리가 없다. 정리기는 에이전트 공간에 쓰지 않는다", () =>
     {
-        expect(roots({ kind: "org" })).toEqual(["/memories/agent"]);
+        expect(roots({ kind: "org" })).toEqual([]);
     });
 
     it("조직에서 빠진 배포 · 사람의 날것은 쓸 자리가 없다", () =>
@@ -142,14 +142,15 @@ describe("정리기의 드라이브 판정", () =>
         expect(compilerWrites(roster, { instanceId: "카피", audience: publicTeam }, { kind: "team", teamId: "marketing" }, "briefs/a.md")).toBe(false);
     });
 
-    it("에이전트 공간은 그 배포의 정리기만, 청중이 조직의 누구나일 때만 쓴다", () =>
+    it("에이전트 공간은 누구의 날것으로도 읽지도 쓰지도 않는다", () =>
     {
         const space = { kind: "agent", instanceId: "카피" } as const;
 
-        expect(compilerWrites(roster, { instanceId: "카피", audience: publicTeam }, space, "memory/tone.md")).toBe(true);
-        expect(compilerWrites(roster, { instanceId: "카피", audience: privateTeam }, space, "memory/tone.md")).toBe(false);
-        expect(compilerWrites(roster, { instanceId: "카피", audience: { kind: "person", userId: "민지" } }, space, "memory/tone.md")).toBe(false);
-        expect(compilerWrites(roster, { instanceId: "팀장", audience: publicTeam }, space, "memory/tone.md")).toBe(false);
+        for (const audience of [publicTeam, privateTeam, { kind: "person", userId: "민지" }, { kind: "org" }] satisfies ReadonlyArray<Audience>)
+        {
+            expect(compilerReads(roster, { instanceId: "카피", audience }, space, "memory/tone.md")).toBe(false);
+            expect(compilerWrites(roster, { instanceId: "카피", audience }, space, "memory/tone.md")).toBe(false);
+        }
     });
 
     it("남의 DM 공간에는 쓰지 않는다. 그 사람의 DM 날것만 그 DM 공간에 쓴다", () =>
@@ -161,15 +162,15 @@ describe("정리기의 드라이브 판정", () =>
         expect(compilerWrites(roster, { instanceId: "카피", audience: publicTeam }, space, "memory/minji.md")).toBe(false);
     });
 
-    it("팀 · 프로젝트의 MEMORY.md 와 모든 자리의 PROFILE.md 는 읽기만 한다. 에이전트 · DM 의 MEMORY.md 는 다듬는다", () =>
+    it("팀 · 프로젝트의 MEMORY.md 와 모든 자리의 PROFILE.md 는 읽기만 한다. DM 의 MEMORY.md 는 다듬는다", () =>
     {
         const compiler = { instanceId: "카피", audience: publicTeam };
 
         expect(compilerReads(roster, compiler, { kind: "team", teamId: "marketing" }, "memory/MEMORY.md")).toBe(true);
         expect(compilerWrites(roster, compiler, { kind: "team", teamId: "marketing" }, "memory/MEMORY.md")).toBe(false);
         expect(compilerWrites(roster, compiler, { kind: "team", teamId: "marketing" }, "memory/PROFILE.md")).toBe(false);
-        expect(compilerWrites(roster, compiler, { kind: "agent", instanceId: "카피" }, "memory/MEMORY.md")).toBe(true);
-        expect(compilerWrites(roster, compiler, { kind: "agent", instanceId: "카피" }, "memory/PROFILE.md")).toBe(false);
+        expect(compilerWrites(roster, { instanceId: "카피", audience: { kind: "person", userId: "민지" } }, { kind: "dm", instanceId: "카피", userId: "민지" }, "memory/MEMORY.md")).toBe(true);
+        expect(compilerWrites(roster, { instanceId: "카피", audience: { kind: "person", userId: "민지" } }, { kind: "dm", instanceId: "카피", userId: "민지" }, "memory/PROFILE.md")).toBe(false);
     });
 
     it("배포의 정리기는 그 배포가 구성원인 채널의 공간만 쓴다", () =>

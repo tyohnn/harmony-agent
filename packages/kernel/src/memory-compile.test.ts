@@ -159,9 +159,96 @@ describe("날것 쌓기", () =>
     });
 });
 
+describe("메모리는 사람마다 나눈다", () =>
+{
+    const speakerA = "00000000-0000-4000-8000-0000000000e1";
+    const speakerB = "00000000-0000-4000-8000-0000000000e2";
+    const said = (userId: string, text: string): SessionEvent => ({ kind: "user.said", text, by: { userId, name: userId.slice(-2) } });
+
+    /** 한 차례에 두 사람이 말한 공개 팀 채널 차례를 쌓는다. 쌓은 날것들을 돌려준다 */
+    const twoSpeakers = async (): Promise<ReadonlyArray<MemoryCapture>> =>
+    {
+        const sessionId = randomUUID();
+        const before = new Set((await config.store.listCaptures(config.tenantId, { limit: 1_000 })).map((each) => each.id));
+
+        await config.store.createSession({
+            id: sessionId,
+            tenantId: config.tenantId,
+            header: { kind: "header", version: 1, prompt: "함께", model: "m", recordedAt: NOW.toISOString(), sdkVersion: "0" },
+            createdAt: NOW.toISOString(),
+            instanceId: cast.copy,
+        });
+        await captureTurn({
+            sessionId,
+            seat: { channel: { kind: "team", teamId: cast.marketing } },
+            instanceId: cast.copy,
+            events: [said(speakerA, "저는 보고를 표로 받고 싶어요"), said(speakerB, "저는 보고를 목록으로 받고 싶어요"), { kind: "assistant.text", messageId: "m", index: 0, text: "알겠어요" }, FINISHED],
+            turn: 0,
+            closed: false,
+        }, config, NOW);
+
+        return (await config.store.listCaptures(config.tenantId, { limit: 1_000 })).filter((each) => !before.has(each.id));
+    };
+
+    it("채널 차례는 말한 사람마다 그 사람 하나가 청중인 날것을 따로 쌓고, 다른 사람의 말은 넣지 않는다", async () =>
+    {
+        const captures = await twoSpeakers();
+        const mine = (userId: string): MemoryCapture | undefined => captures.find((each) => each.audience.kind === "person" && each.audience.userId === userId);
+
+        expect(captures.filter((each) => each.audience.kind === "channel")).toHaveLength(1);
+        expect(mine(speakerA)).toMatchObject({ kind: "dm_turn", instanceId: cast.copy });
+        expect(mine(speakerA)?.text).toContain("표로 받고 싶어요");
+        expect(mine(speakerA)?.text).not.toContain("목록으로");
+        expect(mine(speakerB)?.text).toContain("목록으로 받고 싶어요");
+        expect(mine(speakerB)?.text).not.toContain("표로");
+    });
+
+    it("그 사람의 날것은 그 사람의 DM 자리에만 정리하고, 에이전트 공간과 다른 사람의 DM 에는 쓰지 않는다", async () =>
+    {
+        await config.store.ensureMember(config.tenantId, { userId: speakerA, role: "member", name: "에이" });
+        await config.store.ensureMember(config.tenantId, { userId: speakerB, role: "member", name: "비" });
+
+        const mine = (await twoSpeakers()).find((each) => each.audience.kind === "person" && each.audience.userId === speakerA);
+        const compiler = scripted([
+            { place: "/memories/dm", claim: "에이는 보고를 표로 받는다", type: "entity", name: "보고 형식", description: "에이가 바라는 보고 형식" },
+            { place: "/memories/agent", claim: "보고는 표로 한다", type: "feedback", name: "보고 요령", description: "보고 요령" },
+        ]);
+
+        expect(mine).toBeDefined();
+
+        const outcome = await compileCapture(mine as MemoryCapture, compiler, config, NOW);
+
+        expect(compiler.seen.flatMap((input) => input.places.map((place) => place.root))).toEqual(["/memories/dm"]);
+        expect(outcome.written).toEqual(["/memories/dm/보고-형식.md"]);
+        expect((await readDriveFile({ kind: "dm", instanceId: cast.copy, userId: speakerA }, "memory/보고-형식.md", { type: "user_actor", userId: speakerA }, config))?.content).toContain("표로 받는다");
+        expect(await readDriveFile({ kind: "dm", instanceId: cast.copy, userId: speakerB }, "memory/보고-형식.md", { type: "user_actor", userId: speakerB }, config)).toBeUndefined();
+        expect(await readDriveFile(agentSpace(), "memory/보고-요령.md", owner, config)).toBeUndefined();
+    });
+
+    it("에이전트가 전한 말과 사람 없이 연 실행의 차례는 사람의 날것을 쌓지 않는다", async () =>
+    {
+        const relayed: SessionEvent = { kind: "user.said", text: "전할게요", by: { userId: speakerA, name: "에이" }, relay: { via: "thread.send", from: { instanceId: cast.lead, name: "팀장" }, sessionId: randomUUID(), origin: "o", hops: 1 } };
+
+        expect(await captureTurn({ sessionId: randomUUID(), seat: {}, instanceId: cast.copy, events: [{ kind: "user.said", text: "정시에 도는 일" }, { kind: "assistant.text", messageId: "m", index: 0, text: "했어요" }, FINISHED], turn: 0, closed: false }, config, NOW)).toBeUndefined();
+        await captureTurn({ sessionId: randomUUID(), seat: { channel: { kind: "team", teamId: cast.marketing } }, instanceId: cast.copy, events: [relayed, FINISHED], turn: 0, closed: false }, config, NOW);
+        expect((await config.store.listCaptures(config.tenantId, { limit: 1_000 })).filter((each) => each.audience.kind === "person" && each.text?.includes("전할게요"))).toHaveLength(0);
+
+        // 직접 한 말과 에이전트가 전한 말이 한 차례에 섞여도 그 사람의 몫에는 직접 한 말만 든다
+        const sessionId = randomUUID();
+        const before2 = new Set((await config.store.listCaptures(config.tenantId, { limit: 1_000 })).map((each) => each.id));
+
+        await captureTurn({ sessionId, seat: { channel: { kind: "team", teamId: cast.marketing } }, instanceId: cast.copy, events: [said(speakerA, "직접 한 말"), relayed, FINISHED], turn: 0, closed: false }, config, NOW);
+
+        const mine = (await config.store.listCaptures(config.tenantId, { limit: 1_000 })).find((each) => !before2.has(each.id) && each.audience.kind === "person");
+
+        expect(mine?.text).toContain("직접 한 말");
+        expect(mine?.text).not.toContain("전할게요");
+    });
+});
+
 describe("정리기는 날것의 청중이 덮는 자리에만 쓴다", () =>
 {
-    it("공개 팀 채널의 날것은 팀과 에이전트 자리에 정리하고, 쓴 이는 정리기이며 그 날것을 출처로 적는다", async () =>
+    it("공개 팀 채널의 날것은 팀 자리에 정리하고, 쓴 이는 정리기이며 그 날것을 출처로 적는다. 모델이 에이전트 자리를 골라도 쓰지 않는다", async () =>
     {
         const capture = await turnIn({ channel: { kind: "team", teamId: cast.marketing } }, "표 대신 목록으로 써 주세요");
         const compiler = scripted([
@@ -170,9 +257,10 @@ describe("정리기는 날것의 청중이 덮는 자리에만 쓴다", () =>
         ]);
         const outcome = await compileCapture(capture, compiler, config, NOW);
 
-        // ⚠ 에이전트 자리는 따로 뽑는다. 팀의 PROFILE.md 가 에이전트 자리에 쓸 것을 이끌지 못하게 한다
-        expect(compiler.seen.map((input) => input.places.map((place) => place.root))).toEqual([[`${cast.marketingRoot}`], ["/memories/agent"]]);
-        expect(outcome.written).toEqual([`${cast.marketingRoot}/보고서-형식.md`, "/memories/agent/목록-요령.md"]);
+        // ⚠ 정리기는 에이전트 공간을 모델에 보이지도 않고 쓰지도 않는다(2026-11-08)
+        expect(compiler.seen.map((input) => input.places.map((place) => place.root))).toEqual([[`${cast.marketingRoot}`]]);
+        expect(outcome.written).toEqual([`${cast.marketingRoot}/보고서-형식.md`]);
+        expect(await readDriveFile(agentSpace(), "memory/목록-요령.md", owner, config)).toBeUndefined();
 
         const team = await readDriveFile({ kind: "team", teamId: cast.marketing }, "memory/보고서-형식.md", owner, config);
         const history = await config.store.driveFileVersions(config.tenantId, team?.spaceId ?? "", "memory/보고서-형식.md");
@@ -185,7 +273,7 @@ describe("정리기는 날것의 청중이 덮는 자리에만 쓴다", () =>
         expect((await readDriveFile({ kind: "team", teamId: cast.marketing }, "memory/MEMORY.md", owner, config))).toBeUndefined();
     });
 
-    it("팀 자리에 뽑은 사실을 에이전트 자리에 또 적지 않고, 그 자리의 MEMORY.md 에 이미 있는 사실은 새 파일로 만들지 않는다", async () =>
+    it("그 자리의 MEMORY.md 에 이미 있는 사실은 새 파일로 만들지 않고, 에이전트 자리에는 적지 않는다", async () =>
     {
         await writeDriveFile({ kind: "team", teamId: cast.marketing }, { path: "memory/MEMORY.md", content: "# 마케팅\n- 광고 시안은 항상 세 장씩 낸다", baseVersion: 0 }, owner, config, NOW);
 
@@ -198,7 +286,8 @@ describe("정리기는 날것의 청중이 덮는 자리에만 쓴다", () =>
         ]);
         const outcome = await compileCapture(capture, compiler, config, NOW);
 
-        expect(outcome.written).toEqual([`${cast.marketingRoot}/캡션-길이.md`, "/memories/agent/보고-순서.md"]);
+        expect(outcome.written).toEqual([`${cast.marketingRoot}/캡션-길이.md`]);
+        expect(await readDriveFile(agentSpace(), "memory/보고-순서.md", owner, config)).toBeUndefined();
         expect(await readDriveFile(agentSpace(), "memory/캡션-요령.md", owner, config)).toBeUndefined();
         expect(await readDriveFile({ kind: "team", teamId: cast.marketing }, "memory/시안-수.md", owner, config)).toBeUndefined();
     });

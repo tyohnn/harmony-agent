@@ -119,23 +119,6 @@ describe("겹치는 사실을 버린다", () =>
         expect(facts.map((fact) => fact.claim)).toEqual(["납기는 매월 말일이다"]);
     });
 
-    it("에이전트 자리의 사실이 같은 날것에서 다른 자리에 뽑은 사실과 겹치면 에이전트 자리의 것을 버린다. 겹치지 않는 일솜씨는 남긴다", () =>
-    {
-        const facts = dropDuplicateFacts([
-            { place: "/memories/project", claim: "이 고객은 계약서를 PDF로만 받는다", type: "entity" },
-            { place: "/memories/agent", claim: "이 고객은 계약서를 PDF로만 받는다", type: "entity" },
-            { place: "/memories/agent", claim: "보고서는 결론을 첫 줄에 쓴다", type: "feedback" },
-            { place: "/memories/dm", claim: "짧은 보고를 좋아한다", type: "feedback" },
-        ], new Map());
-
-        expect(facts.map((fact) => [fact.place, fact.claim])).toEqual([
-            ["/memories/project", "이 고객은 계약서를 PDF로만 받는다"],
-            ["/memories/agent", "보고서는 결론을 첫 줄에 쓴다"],
-            ["/memories/dm", "짧은 보고를 좋아한다"],
-        ]);
-        expect(dm.root).toBe("/memories/dm");
-    });
-
     it("같은 날것에서 같은 자리에 같은 사실이 둘 나오면 하나만 남긴다", () =>
     {
         expect(dropDuplicateFacts([

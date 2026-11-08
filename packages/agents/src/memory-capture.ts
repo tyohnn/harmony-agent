@@ -13,7 +13,7 @@ import type { Audience } from "./visibility";
  * |---|---|---|
  * | `thread_turn` · `thread_closed` | 채널 스레드 · 코디네이터의 채널 세션의 차례가 끝날 때(그 차례에 스레드가 끝났으면 `thread_closed`) | 그 차례의 말과 답 |
  * | `dm_turn` | DM 의 차례가 끝날 때 | 같다 |
- * | `run_turn` | 사람 없이 연 실행(일정 · 웹훅 · 「지금 실행」)의 차례가 끝날 때 | 같다 |
+ * | `run_turn` | (더는 쌓지 않는다) 사람 없이 연 실행은 쓸 사람도 채널도 없어 정리할 자리가 없다 | |
  * | `file` | 사람이 드라이브의 팀 · 프로젝트 공간에 글 파일을 올릴 때 | 가리키는 자리(공간 · 경로 · 판)만 |
  *
  * ⚠ **청중을 함께 적는다.** 날것이 나온 대화를 누가 보는지가 정리기가 쓸 수 있는 자리의 상한이다(`compileTargets`). 비공개 채널 · DM 의 날것은
@@ -71,6 +71,9 @@ export const CLAIM_TIMEOUT_MS = 10 * 60 * 1000;
 
 export const turnOriginRef = (sessionId: string, turn: number): string => `turn:${sessionId}:${turn}`;
 
+/** 채널 차례에서 말한 사람 하나의 몫(그 사람의 DM 자리에 정리할 날것)의 `originRef` */
+export const speakerOriginRef = (sessionId: string, turn: number, userId: string): string => `turn:${sessionId}:${turn}:person:${userId}`;
+
 export const fileOriginRef = (fileId: string, version: number): string => `file:${fileId}:${version}`;
 
 /** 차례의 한 마디 */
@@ -126,9 +129,10 @@ export const compilerReads = (roster: Roster, compiler: CompilerScope, space: Sp
  * 정리기가 그 파일을 써도 되는가(2026-11-06). 읽기의 판정에 둘을 더한다.
  *
  * - PROFILE.md 는 사람이 적는 지시라 쓰지 않는다.
- * - 팀 · 프로젝트의 MEMORY.md 는 그 채널의 코디네이터가 고치는 자리라 쓰지 않는다. 에이전트 · DM 의 MEMORY.md 는 정리기가 다듬는다.
+ * - 팀 · 프로젝트의 MEMORY.md 는 그 채널의 코디네이터가 고치는 자리라 쓰지 않는다. DM 의 MEMORY.md 는 정리기가 다듬는다.
  *
- * ⚠ 쓰기는 드라이브 API(`writeDriveFile`)가 이 판정 하나로 받는다. 에이전트 공간은 대화에서 쓰지 못하고 조직 소유자와 이 정리기만 쓴다(보안 리뷰 2026-11-06).
+ * ⚠ 쓰기는 드라이브 API(`writeDriveFile`)가 이 판정 하나로 받는다. **에이전트 공간은 정리기가 읽지도 쓰지도 않는다**(2026-11-08). 그 배포의 모든 대화에 실리고 조직
+ *    모두가 읽는 자리라, 한 사람이 심은 말이 남의 대화로 번지는 길을 구조로 닫는다. 배운 것은 말한 사람의 DM 자리와 함께 보는 팀 · 프로젝트 자리에만 쓴다.
  */
 export const compilerWrites = (roster: Roster, compiler: CompilerScope, space: SpaceScope, path: string): boolean =>
     compilerReads(roster, compiler, space, path)
@@ -143,7 +147,7 @@ const compilerOwns = (roster: Roster, compiler: CompilerScope, space: SpaceScope
         case "org":
             return false;
         case "agent":
-            return compiler.instanceId === space.instanceId && roster.instanceIds.includes(space.instanceId);
+            return false;
         case "dm":
             return compiler.instanceId === space.instanceId && canRead(roster, { type: "user", userId: space.userId }, space);
         case "team":
@@ -156,7 +160,7 @@ const compilerOwns = (roster: Roster, compiler: CompilerScope, space: SpaceScope
  * 그 날것을 정리해 쓸 수 있는 자리. 배포의 날것이면 그 대화에 메모리를 넣는 자리(`memoryPlaces`) 가운데 청중이 덮는 자리이고, 파일이면 그 파일이 있는
  * 팀 · 프로젝트 공간이다. 앞에 선 자리가 먼저다.
  *
- * ⚠ 비공개 채널의 날것은 그 채널의 자리에만, DM 의 날것은 그 DM 공간에만 간다. 공개 채널과 사람 없는 실행의 날것만 에이전트 공간에 오른다.
+ * ⚠ 비공개 채널의 날것은 그 채널의 자리에만, DM 의 날것은 그 DM 공간에만 간다. 에이전트 공간에는 어떤 날것도 오르지 않는다(2026-11-08).
  * ⚠ 조직에서 빠진 배포 · 사람의 자리는 없다.
  */
 export const compileTargets = (capture: Pick<MemoryCapture, "audience" | "instanceId" | "source">, roster: Roster): ReadonlyArray<MemoryPlace> =>
@@ -170,7 +174,7 @@ export const compileTargets = (capture: Pick<MemoryCapture, "audience" | "instan
             return [];
         }
 
-        return memoryPlaces(capture.audience, roster, capture.instanceId).filter((place) => compilerReads(roster, scope, place.space, MEMORY_INDEX));
+        return memoryPlaces(capture.audience, roster, capture.instanceId).filter((place) => place.kind !== "agent" && compilerReads(roster, scope, place.space, MEMORY_INDEX));
     }
 
     if (capture.source.type !== "file")

@@ -20,7 +20,7 @@ export { effectiveStatus, MEMORY_STATUSES, MEMORY_TYPES, nextMeta, settleContest
 export type { ContestedClaim, MemoryStatus, MemoryType } from "./memory-meta";
 export { memoryHealth, memoryLinks, PROMPT_INDEX_LIMIT, promptIndex, searchMemory } from "./memory-index";
 export type { HealthIssue, IndexedEntry, IndexedFile, MemoryHealth, SearchDocument, SearchHit } from "./memory-index";
-export { afterFailure, CAPTURE_MAX_ATTEMPTS, CAPTURE_TEXT_LIMIT, captureText, CLAIM_TIMEOUT_MS, compilerReads, compilerWrites, compileTargets, fileOriginRef, turnOriginRef } from "./memory-capture";
+export { afterFailure, CAPTURE_MAX_ATTEMPTS, CAPTURE_TEXT_LIMIT, captureText, CLAIM_TIMEOUT_MS, compilerReads, compilerWrites, compileTargets, fileOriginRef, speakerOriginRef, turnOriginRef } from "./memory-capture";
 export type { CapturedLine, CaptureKind, CaptureSource, CaptureStatus, CompilerScope, MemoryCapture, NewCapture } from "./memory-capture";
 export { CONTEST_CHOICES, dropDuplicateFacts, fileLines, finishedContent, planFacts, proposalPath, typeOf, withFrontmatter } from "./memory-compile";
 export type { CompileFile, ContestChoice, ExtractedFact, FilePlan, Rewritten } from "./memory-compile";

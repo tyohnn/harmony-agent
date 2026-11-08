@@ -112,7 +112,7 @@ export const planFacts = (facts: ReadonlyArray<ExtractedFact>, targets: Readonly
         const used = taken.get(place.root) ?? new Set(own.map((file) => file.path));
         const named = fact.file === undefined ? undefined : resolveMemoryPath([place], fact.file);
         const chosen = named?.kind === "file" && validDrivePath(named.path) ? named.path : undefined;
-        // ⚠ 에이전트의 MEMORY.md 는 모든 대화에 실리므로 사실로 고쳐 쓰지 않는다. 새 파일을 잇는 한 줄만 더한다(커널의 `linkIndex`)
+        // ⚠ 팀 · 프로젝트의 MEMORY.md 는 코디네이터의 자리라 사실로 고쳐 쓰지 않는다. DM 의 MEMORY.md 만 다듬는다
         const indexOk = place.kind === "dm";
         const nearest = own
             .filter((file) => isMemoryFile(file.path))
@@ -169,14 +169,12 @@ const containedIn = (claim: string, existing: string): boolean => claim.length >
 /**
  * 겹치는 사실을 버린다(2026-11-06 실물 시험). 모델이 뽑은 사실 가운데
  * - 그 자리의 MEMORY.md(`indexes`, 자리의 뿌리 → 글)에 이미 적힌 것은 새 파일로 또 만들지 않고,
- * - 같은 날것에서 다른 자리에 이미 뽑은 사실과 겹치는 에이전트 자리의 것은 버리며(프로젝트의 사실이 에이전트 공간에 복사되지 않게),
  * - 같은 자리의 같은 사실은 하나만 남긴다.
  * 순서는 지킨다.
  */
 export const dropDuplicateFacts = (facts: ReadonlyArray<ExtractedFact>, indexes: ReadonlyMap<string, string>): ReadonlyArray<ExtractedFact> =>
 {
     const rootOf = (fact: ExtractedFact): string => fact.place.replace(/\/+$/, "");
-    const isAgent = (fact: ExtractedFact): boolean => /^\/memories\/agent$/.test(rootOf(fact));
     const kept: Array<ExtractedFact> = [];
 
     for (const fact of facts)
@@ -184,10 +182,9 @@ export const dropDuplicateFacts = (facts: ReadonlyArray<ExtractedFact>, indexes:
         const claim = flat(fact.claim);
         const root = rootOf(fact);
         const covered = containedIn(claim, flat(indexes.get(root) ?? ""));
-        const elsewhere = isAgent(fact) && facts.some((other) => !isAgent(other) && containedIn(claim, flat(other.claim)));
         const twice = kept.some((other) => rootOf(other) === root && flat(other.claim) === claim);
 
-        if (!covered && !elsewhere && !twice)
+        if (!covered && !twice)
         {
             kept.push(fact);
         }
