@@ -1,5 +1,5 @@
 import type { McpHttpServerConfig } from "@anthropic-ai/claude-agent-sdk";
-import { appToolName, connectionNote, fileParamsOf, modelVisible, resultChallenge, securitySchemesOf, templateOf, toolAccess, widgetDescriptionOf, type AppManifest, type BearerChallenge, type ToolConnection, type WidgetTemplate } from "@os-playground/apps";
+import { appToolName, connectionNote, fileParamsOf, gateOfTools, modelVisible, resultChallenge, securitySchemesOf, templateOf, toolAccess, widgetDescriptionOf, type AppManifest, type BearerChallenge, type ToolConnection, type WidgetTemplate } from "@os-playground/apps";
 import type { AppContext, Attachment, SessionEvent } from "@os-playground/session";
 import { Option, Schema } from "effect";
 
@@ -11,6 +11,7 @@ import { resolveToolFiles, type SessionFile } from "./app-files";
 import { toolFilterOf } from "./app-tool-filter";
 import { appResource, appToolList, withClient, type AppToolInfo } from "./apps";
 import { type KernelConfig } from "./config";
+import { toolPermissionsOf, type ToolPolicies } from "./tool-permissions";
 import { isImageType } from "./attachments";
 import { grantHeaders, sessionGrant } from "./grants";
 import type { RunContext } from "./run";
@@ -52,6 +53,8 @@ export interface AppTurn
     readonly context: RunContext;
     readonly servers: Readonly<Record<string, McpHttpServerConfig>>;
     readonly allowedTools: ReadonlyArray<string>;
+    /** 조직의 도구 권한이 「승인 필요」로 정한 도구. 훅이 묻기로 돌려보낸다(`real-answers.ts`) */
+    readonly alwaysAsk: ReadonlyArray<string>;
     /**
      * 모델의 맥락에서 뺄 앱의 도구(화면만 부르는 도구 · 지금 연결이나 범위가 모자라 부를 수 없는 도구)와, 스토어의 목록이 보류한 새 도구(7c-4).
      * SDK 가 서버에 바로 붙어 목록을 받으므로 `disallowedTools` 로 막는다
@@ -190,15 +193,25 @@ export const widgetWatcher = (templates: ReadonlyMap<string, Template>): ((event
     };
 };
 
+/** 조직의 도구 권한이 승인 필요일 때 사람에게 보일 까닭 */
+export const ORG_ASK_REASON = "조직의 도구 권한이 승인 필요예요.";
+
 const OPEN: ToolConnection = { connected: true };
 
 /** 모델이 지금 부를 수 있는 도구인가. 모델이 보는 도구이고, `securitySchemes` 로 보아 지금 연결 · 범위로 부를 수 있어야 한다 */
 const modelCallable = (tool: AppToolInfo, connection: ToolConnection): boolean =>
     modelVisible(tool.meta) && toolAccess(securitySchemesOf(tool), connection, tool.name) === "open";
 
-/** 모델이 부르면 묻지 않을 앱의 도구. 읽기만 한다고 적었고(`readOnlyHint`) 모델이 지금 부를 수 있는 도구만 고른다 */
-export const autoAllowedTools = (appId: string, tools: ReadonlyArray<AppToolInfo>, connection: ToolConnection = OPEN): ReadonlyArray<string> =>
-    tools.filter((tool) => tool.annotations?.readOnlyHint === true && modelCallable(tool, connection)).map((tool) => appToolName(appId, tool.name));
+/**
+ * 모델이 부르면 묻지 않을 앱의 도구. 조직이 정하지 않은 도구는 읽기만 한다고 적은 것(`readOnlyHint`)이고, 조직이 「늘 허용」으로 정한 도구는 쓰기여도 포함한다
+ * (2026-11-08, 도메인의 `gateOfTools`). 모델이 지금 부를 수 있는 도구만 고른다.
+ */
+export const autoAllowedTools = (appId: string, tools: ReadonlyArray<AppToolInfo>, connection: ToolConnection = OPEN, policies: ToolPolicies = {}): ReadonlyArray<string> =>
+    gateOfTools(tools.filter((tool) => modelCallable(tool, connection)), policies).allow.map((name) => appToolName(appId, name));
+
+/** 조직이 「승인 필요」로 정한 앱의 도구. 대화의 권한 방식과 상관없이 PreToolUse 훅이 사람에게 묻는다 */
+export const askedTools = (appId: string, tools: ReadonlyArray<AppToolInfo>, connection: ToolConnection = OPEN, policies: ToolPolicies = {}): ReadonlyArray<string> =>
+    gateOfTools(tools.filter((tool) => modelCallable(tool, connection)), policies).ask.map((name) => appToolName(appId, name));
 
 /** 모델의 맥락에서 뺄 앱의 도구. 화면만 부르는 도구와 지금 연결 · 범위로 부를 수 없는 도구(범위가 모자란 도구 · 403 을 받아 막힌 도구)다 */
 export const hiddenTools = (appId: string, tools: ReadonlyArray<AppToolInfo>, connection: ToolConnection = OPEN): ReadonlyArray<string> =>
@@ -252,18 +265,20 @@ export const modelHeaders = (appId: string, sessionId: string, tenantId: string,
  * 막힌 앱(연결하지 않음 · 다시 연결 · 범위 모자람)은 넘기지 않는다.
  */
 /** 스토어의 목록이 보류한 도구의 이름. 거를 것이 없으면 서버를 부르지 않는다 */
-const heldTools = async (app: AppManifest, config: KernelConfig): Promise<ReadonlyArray<string>> =>
+const heldTools = async (app: AppManifest, config: KernelConfig, policies: ToolPolicies): Promise<ReadonlyArray<string>> =>
 {
-    const shown = await toolFilterOf(app, config);
+    const shown = await toolFilterOf(app, config, policies);
 
     if (shown === undefined)
     {
         return [];
     }
 
+    // ⚠ 조직이 「막기」로 정한 도구는 서버의 도구 목록을 읽지 못해도 늘 막는다(실패 시 열리지 않는다). 보류는 목록이 있어야 알 수 있다.
+    const blocked = Object.entries(policies).filter(([, policy]) => policy === "block").map(([tool]) => tool);
     const all = await withClient(app, config, async (client) => listAllTools(client)).catch(loggedAs(`앱의 도구 목록을 읽지 못했어요(${app.id})`, []));
 
-    return all.map((tool) => tool.name).filter((name) => !shown(name));
+    return [...new Set([...blocked, ...all.map((tool) => tool.name).filter((name) => !shown(name))])];
 };
 
 export const appTurn = async (apps: ReadonlyArray<AppManifest>, sessionId: string, context: RunContext, config: KernelConfig): Promise<AppTurn> =>
@@ -274,10 +289,10 @@ export const appTurn = async (apps: ReadonlyArray<AppManifest>, sessionId: strin
         const listed = await appToolList(app, config);
         const connection = await toolConnection(app, config);
 
-        return { app, token: bearer.kind === "token" ? bearer.token : undefined, connection, blocked: !listed.ok && AUTH_FAILURES.has(listed.reason), tools: listed.ok ? listed.value : [] };
+        return { app, token: bearer.kind === "token" ? bearer.token : undefined, connection, blocked: !listed.ok && AUTH_FAILURES.has(listed.reason), tools: listed.ok ? listed.value : [], policies: await toolPermissionsOf(app.id, config) };
     }));
     const usable = catalogs.filter((catalog) => !catalog.blocked);
-    const held = (await Promise.all(usable.map(async ({ app }) => (await heldTools(app, config)).map((name) => appToolName(app.id, name))))).flat();
+    const held = (await Promise.all(usable.map(async ({ app, policies }) => (await heldTools(app, config, policies)).map((name) => appToolName(app.id, name))))).flat();
     const entries = new Map(usable.flatMap(({ app, tools }) => tools.map((tool): readonly [string, AppToolEntry] =>
     {
         const template = templateOf(tool.meta);
@@ -340,7 +355,8 @@ export const appTurn = async (apps: ReadonlyArray<AppManifest>, sessionId: strin
             },
         },
         servers,
-        allowedTools: usable.flatMap(({ app, tools, connection }) => autoAllowedTools(app.id, tools, connection)),
+        allowedTools: usable.flatMap(({ app, tools, connection, policies }) => autoAllowedTools(app.id, tools, connection, policies)),
+        alwaysAsk: usable.flatMap(({ app, tools, connection, policies }) => askedTools(app.id, tools, connection, policies)),
         disallowedTools: [...held, ...usable.flatMap(({ app, tools, connection }) => hiddenTools(app.id, tools, connection))],
         observe: (raw) =>
         {
@@ -407,7 +423,7 @@ export const withAppContext = (text: string, contexts: ReadonlyArray<AppContext>
  *
  * ⚠ 정의가 늘 묻기로 둔 도구면 넣은 값을 고치면서도 묻기를 지킨다. 고칠 것이 없으면 `undefined` 를 돌려 부르는 쪽의 규칙을 따른다.
  */
-export const appHookOutput = async (name: string, input: unknown, apps: Pick<AppTurn, "prepareInput" | "afterTool"> | undefined, ask: boolean) =>
+export const appHookOutput = async (name: string, input: unknown, apps: Pick<AppTurn, "prepareInput" | "afterTool"> | undefined, ask: boolean, askReason: string = "정의의 도구 정책이 늘 묻기예요.") =>
 {
     if (apps === undefined || !isInput(input) || typeof input.tool_name !== "string")
     {
@@ -425,7 +441,7 @@ export const appHookOutput = async (name: string, input: unknown, apps: Pick<App
 
         return "deny" in prepared
             ? { hookSpecificOutput: { hookEventName: "PreToolUse" as const, permissionDecision: "deny" as const, permissionDecisionReason: prepared.deny } }
-            : { hookSpecificOutput: { hookEventName: "PreToolUse" as const, updatedInput: { ...prepared.input }, ...(ask ? { permissionDecision: "ask" as const, permissionDecisionReason: "정의의 도구 정책이 늘 묻기예요." } : {}) } };
+            : { hookSpecificOutput: { hookEventName: "PreToolUse" as const, updatedInput: { ...prepared.input }, ...(ask ? { permissionDecision: "ask" as const, permissionDecisionReason: askReason } : {}) } };
     }
 
     if (name === "PostToolUse")

@@ -6,6 +6,8 @@ import { Schema } from "effect";
 
 import { AppConsent, toggled } from "@/components/apps/AppConsent";
 import { AppConnection } from "@/components/apps/AppConnection";
+import { ConnectorStatus } from "@/components/apps/ConnectorStatusPanel";
+import { ToolPermissions } from "@/components/apps/ToolPermissions";
 import { LogoTile } from "@/components/apps/LogoTile";
 import { ScreenFrame } from "@/components/screen/ScreenFrame";
 import { paths } from "@/lib/paths";
@@ -39,7 +41,7 @@ function ToolList({ row }: { readonly row: StoreConnectorRow })
 
     if (scan === undefined || !scan.listed)
     {
-        return <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">{scan?.auth === "oauth" ? "로그인한 뒤에 도구를 볼 수 있어요." : "아직 볼 수 있는 도구가 없어요."}</p>;
+        return <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">{scan?.auth === "oauth" ? "로그인한 뒤에 도구를 볼 수 있어요." : row.installed ? "아직 볼 수 있는 도구가 없어요." : "연결하면 도구를 볼 수 있어요."}</p>;
     }
 
     return (
@@ -52,6 +54,26 @@ function ToolList({ row }: { readonly row: StoreConnectorRow })
                 </li>
             ))}
         </ul>
+    );
+}
+
+/**
+ * 설치한 커넥터의 「도구」 영역은 도구 권한(2026-11-08)이다. 연결마다 앱 번호가 달라 정책도 연결마다 서므로, 연결이 여럿이면 연결 이름을 앞에 단다.
+ * 스캔한 도구가 없거나 설치하지 않았으면 읽기 전용 목록(`ToolList`)을 그대로 보인다.
+ */
+function PermissionSections({ row }: { readonly row: StoreConnectorRow })
+{
+    const tools = row.scan?.tools ?? [];
+
+    return (
+        <div className="flex flex-col gap-6">
+            {row.connections.map(({ appId, label }) => (
+                <div key={appId} className="flex flex-col gap-2">
+                    {row.connections.length > 1 ? <h3 className="text-[length:var(--ui-text-sm)] text-muted-foreground">{label ?? appId}</h3> : null}
+                    <ToolPermissions appId={appId} tools={tools} />
+                </div>
+            ))}
+        </div>
     );
 }
 
@@ -162,7 +184,7 @@ function ConnectionName({ appId, name, onRenamed }: { readonly appId: string; re
     );
 }
 
-function Connections({ row, onChanged }: { readonly row: StoreConnectorRow; readonly onChanged: () => void })
+function Connections({ row, onChanged, taken }: { readonly row: StoreConnectorRow; readonly onChanged: () => void; readonly taken: boolean })
 {
     const [adding, setAdding] = useState(false);
     const { connector, connections } = row;
@@ -177,7 +199,7 @@ function Connections({ row, onChanged }: { readonly row: StoreConnectorRow; read
                 return (
                     <div key={appId} className="flex flex-col gap-2">
                         {many ? <ConnectionName appId={appId} name={name} onRenamed={onChanged} /> : null}
-                        <AppConnection appId={appId} appName={name} />
+                        {taken ? null : <AppConnection appId={appId} appName={name} />}
                     </div>
                 );
             })}
@@ -186,6 +208,23 @@ function Connections({ row, onChanged }: { readonly row: StoreConnectorRow; read
                 : <div><Button variant="outline" onClick={() => setAdding(true)}>다른 계정 연결하기</Button></div>}
             <Link href={paths.apps()} className="text-[length:var(--ui-text-sm)] underline-offset-4 hover:underline">설치한 앱에서 보기</Link>
         </section>
+    );
+}
+
+/**
+ * 설치한 커넥터의 연결 자리. 연결이 하나이고 안 붙었거나 끊겼으면 머리 밑에 가운데 판(`ConnectorStatus`)이 서고, 그 연결의 단추는 판이 갖는다.
+ * 연결이 여럿이면 판 없이 연결마다의 줄이 그대로 서고, 판이 있던 때의 `taken` 은 쓰지 않는다(연결이 둘이 되면 판이 내려가도 그 값이 남는다).
+ */
+function InstalledConnections({ row, onChanged }: { readonly row: StoreConnectorRow; readonly onChanged: () => void })
+{
+    const [taken, setTaken] = useState(false);
+    const [only] = row.connections.length === 1 ? row.connections : [];
+
+    return (
+        <>
+            {only === undefined ? null : <ConnectorStatus appId={only.appId} name={only.label ?? row.connector.name} logo={row.connector.logo} url={row.connector.url} onTaken={setTaken} />}
+            <Connections row={row} onChanged={onChanged} taken={only !== undefined && taken} />
+        </>
     );
 }
 
@@ -231,10 +270,16 @@ export function ConnectorDetail({ params }: { readonly params: Promise<{ slug: s
                     ? null
                     : <a href={connector.docsUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[length:var(--ui-text-sm)] underline-offset-4 hover:underline">서비스 문서<ExternalLink className="size-3.5" aria-hidden /></a>}
             </Card>
-            {row.installed ? <Connections row={row} onChanged={load} /> : <Installer row={row} onInstalled={load} />}
+            {row.installed ? <InstalledConnections row={row} onChanged={load} /> : <Installer row={row} onInstalled={load} />}
             <section aria-labelledby="connector-tools" className="flex flex-col gap-2">
-                <h2 id="connector-tools" className="font-medium">도구</h2>
-                <ToolList row={row} />
+                {row.installed && row.scan?.listed === true
+                    ? <PermissionSections row={row} />
+                    : (
+                        <>
+                            <h2 id="connector-tools" className="font-medium">도구</h2>
+                            <ToolList row={row} />
+                        </>
+                    )}
                 {row.mine && (row.scan?.issues.length ?? 0) > 0
                     ? <ul aria-label="확인할 것" className="flex flex-col gap-1 text-[length:var(--ui-text-sm)] text-muted-foreground">{row.scan?.issues.map((issue, index) => <li key={index}>{issueText(issue)}</li>)}</ul>
                     : null}

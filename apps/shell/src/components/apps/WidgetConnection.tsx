@@ -37,7 +37,7 @@ const placeOf = (manageAt: string): { readonly href: string; readonly label: str
 {
     if (manageAt === "me")
     {
-        return { href: paths.myConnections(), label: "내 연결 열기" };
+        return { href: paths.connectors(), label: "커넥터 열기" };
     }
 
     if (manageAt === "org")
@@ -50,7 +50,7 @@ const placeOf = (manageAt: string): { readonly href: string; readonly label: str
 
     if (team !== undefined)
     {
-        return { href: paths.teamSettings(team), label: "팀 설정 열기" };
+        return { href: paths.team(team), label: "팀 채널 열기" };
     }
 
     return project === undefined ? undefined : { href: `${paths.project(project)}?${CONNECTIONS_PARAM}=1`, label: "프로젝트 연결 열기" };
@@ -70,7 +70,7 @@ export function WidgetConnection({ appId, sessionId }: { readonly appId: string;
 
     if (sessionId === undefined)
     {
-        return <Button variant="outline" size="sm" render={<Link href={paths.myConnections()} />}>내 연결 열기</Button>;
+        return <Button variant="outline" size="sm" render={<Link href={paths.connectors()} />}>커넥터 열기</Button>;
     }
 
     const copy = seen === null || seen === undefined ? undefined : connectionCopy({ ...seen, manageable: false });

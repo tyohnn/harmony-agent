@@ -168,7 +168,7 @@ export const realTurn = async (session: LiveSession, config: KernelConfig, conte
             ...(instance?.record.budgetUsd === undefined ? {} : { budgetUsd: instance.record.budgetUsd }),
             ...(apps.length === 0 && appContext.length === 0
                 ? {}
-                : { apps: { servers: turnApps.servers, allowedTools: turnApps.allowedTools, disallowedTools: turnApps.disallowedTools, context: appContext, observe: turnApps.observe, prepareInput: turnApps.prepareInput, afterTool: turnApps.afterTool, ...(turnApps.note === undefined || input.carry === true ? {} : { note: turnApps.note }) } }),
+                : { apps: { servers: turnApps.servers, allowedTools: turnApps.allowedTools, disallowedTools: turnApps.disallowedTools, alwaysAsk: turnApps.alwaysAsk, context: appContext, observe: turnApps.observe, prepareInput: turnApps.prepareInput, afterTool: turnApps.afterTool, ...(turnApps.note === undefined || input.carry === true ? {} : { note: turnApps.note }) } }),
             ...(system === undefined ? {} : { system }),
             ...(proxy === undefined ? {} : { proxy }),
             ...(plugins.length === 0 ? {} : { plugins }),

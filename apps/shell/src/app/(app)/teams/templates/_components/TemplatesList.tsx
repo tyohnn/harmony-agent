@@ -45,7 +45,6 @@ export function TemplatesList()
                             media={<Layers className="size-6" aria-hidden />}
                             title="아직 템플릿이 없어요"
                             description="팀 설정에서 그 팀으로 템플릿을 만들 수 있어요."
-                            action={<Button nativeButton={false} render={<Link href={paths.teams()} />}>모든 팀 보기</Button>}
                         />
                     )
                     : (
