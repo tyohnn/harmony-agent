@@ -17,13 +17,14 @@ import { Blocks, Plus } from "@os-playground/ui/icons";
 import { AppConnection } from "@/components/apps/AppConnection";
 import { AppConsent, toggled } from "@/components/apps/AppConsent";
 import { AppPermissionsDialog } from "@/components/apps/AppPermissionsDialog";
+import { AppSkillList } from "@/components/apps/AppSkillList";
 import { LogoTile } from "@/components/apps/LogoTile";
 import { PendingCardRows } from "@/components/screen/Pending";
 import { ScreenFrame } from "@/components/screen/ScreenFrame";
 import { removeApp } from "@/lib/appsApi";
 import { paths } from "@/lib/paths";
 import { json, read, send } from "@/lib/request";
-import { AppLogoView, logoSrc } from "@/lib/store";
+import { AppLogoView, AppSkillView, logoSrc } from "@/lib/store";
 import { ErrorText } from "@/components/screen/ErrorText";
 
 /**
@@ -34,8 +35,9 @@ import { ErrorText } from "@/components/screen/ErrorText";
  *    설치한다. 설치한 앱의 「권한」에서 언제든 고치고, 거둔 권한은 그 자리에서 막힌다.
  * ⚠ 목록의 배지는 앱이 지금 가진 권한이다. 매니페스트가 청하기만 한 권한은 서지 않는다.
  * ⚠ 화면이 말을 보내거나 문맥을 붙이는 일은 권한이 아니다(`packages/apps/src/manifest.ts`).
+ * ⚠ 앱에 든 스킬은 카드 아래에 **읽기 전용**으로 선다. 앱 개발자만 고치고, 조직이 고치는 스킬은 사이드바의 「스킬」(독립 스킬)이다.
  */
-const InstalledApp = Schema.Struct({ ...AppManifest.fields, granted: Schema.Array(AppPermission), logo: Schema.optionalKey(AppLogoView) });
+const InstalledApp = Schema.Struct({ ...AppManifest.fields, granted: Schema.Array(AppPermission), logo: Schema.optionalKey(AppLogoView), skills: Schema.optionalKey(Schema.Array(AppSkillView)) });
 
 type InstalledApp = typeof InstalledApp.Type;
 
@@ -142,6 +144,18 @@ function InstallDialog({ open, onOpenChange, onInstalled }: { readonly open: boo
     );
 }
 
+/** 앱에 든 스킬. 앱 개발자가 묶음에 넣은 것이라 고치는 단추 없이 이름과 설명만 보인다 */
+function AppSkills({ skills }: { readonly skills: ReadonlyArray<AppSkillView> })
+{
+    return (
+        <section aria-label="앱에 든 스킬" className="flex flex-col gap-1 border-t pt-3 text-[length:var(--ui-text-sm)]">
+            <h3 className="font-medium">스킬</h3>
+            <span className="text-muted-foreground">앱 개발자만 고칠 수 있어요.</span>
+            <AppSkillList skills={skills} />
+        </section>
+    );
+}
+
 export function AppsScreen()
 {
     const [apps, setApps] = useState<ReadonlyArray<InstalledApp> | undefined | null>(null);
@@ -168,18 +182,21 @@ export function AppsScreen()
                         <ul aria-label="설치한 앱" aria-busy={apps === null || undefined} data-reveal={apps === null ? undefined : ""} className="flex flex-col gap-2">
                             {apps === null ? <PendingCardRows tile /> : apps.map((app) => (
                                 <li key={app.id} data-app={app.id}>
-                                    <Card className="flex-row items-center gap-3 px-4 py-3">
-                                        <LogoTile name={app.name} src={logoSrc(app.logo)} />
-                                        <span className="flex min-w-0 flex-col">
-                                            <span className="font-medium">{app.name}</span>
-                                            <span className="truncate text-[length:var(--ui-text-sm)] text-muted-foreground">{app.description ?? app.server.url}</span>
-                                        </span>
-                                        <span className="ml-auto flex shrink-0 items-center gap-1">
-                                            <AppConnection appId={app.id} appName={app.name} label="조직 전체" />
-                                            {app.granted.map((permission) => <Badge key={permission} variant="outline">{PERMISSION_COPY[permission].title}</Badge>)}
-                                            <Button variant="ghost" size="sm" onClick={() => setManaging(app.id)}>권한</Button>
-                                            <Button variant="ghost" size="sm" onClick={() => setRemoving(app)}>삭제</Button>
-                                        </span>
+                                    <Card className="gap-3 px-4 py-3">
+                                        <div className="flex items-center gap-3">
+                                            <LogoTile name={app.name} src={logoSrc(app.logo)} />
+                                            <span className="flex min-w-0 flex-col">
+                                                <span className="font-medium">{app.name}</span>
+                                                <span className="truncate text-[length:var(--ui-text-sm)] text-muted-foreground">{app.description ?? app.server.url}</span>
+                                            </span>
+                                            <span className="ml-auto flex shrink-0 items-center gap-1">
+                                                <AppConnection appId={app.id} appName={app.name} label="조직 전체" />
+                                                {app.granted.map((permission) => <Badge key={permission} variant="outline">{PERMISSION_COPY[permission].title}</Badge>)}
+                                                <Button variant="ghost" size="sm" onClick={() => setManaging(app.id)}>권한</Button>
+                                                <Button variant="ghost" size="sm" onClick={() => setRemoving(app)}>삭제</Button>
+                                            </span>
+                                        </div>
+                                        {app.skills === undefined ? null : <AppSkills skills={app.skills} />}
                                     </Card>
                                 </li>
                             ))}

@@ -33,7 +33,7 @@ import { SkillFolderView } from "./SkillFolderView";
 import { SkillReviewBadge, SkillReviewNote } from "./SkillReviewNote";
 
 /**
- * 앱 › 스킬 하나. 지금 판과 판의 목록, 새 버전 올리기, 기다리는 제안을 승인하거나 거절하기, 보관.
+ * 스킬 하나. 지금 판과 판의 목록, 새 버전 올리기, 기다리는 제안을 승인하거나 거절하기, 보관.
  *
  * ⚠ 판은 폴더다(2026-11-07). 판을 펴면 파일 나무와 미리보기가 서고, 앞 판과 견줘 바뀐 파일에 표시를 단다. 지금 판과 기다리는 제안은 처음부터 펴 둔다.
  * ⚠ 새 판은 폴더를 고르거나 `SKILL.md` 글만 고쳐 올린다. 글만 고치면 `SKILL.md` 하나뿐인 폴더가 된다(앞 판의 다른 파일은 따라오지 않는다).
@@ -89,7 +89,7 @@ export function SkillScreen({ params }: { readonly params: Promise<{ id: string 
 
     if (detail === undefined)
     {
-        return <ScreenFrame title="스킬"><EmptyState title="스킬이 없어요" description="지워졌거나 볼 수 없는 스킬이에요." action={<Button nativeButton={false} render={<Link href={paths.skills()} />}>모든 스킬 보기</Button>} /></ScreenFrame>;
+        return <ScreenFrame title="스킬"><EmptyState title="스킬이 없어요" description="지워졌거나 볼 수 없는 스킬이에요." action={<Button nativeButton={false} render={<Link href={paths.skills()} />}>조직 스킬 보기</Button>} /></ScreenFrame>;
     }
 
     if (detail === null)

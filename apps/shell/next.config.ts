@@ -87,6 +87,10 @@ const nextConfig: NextConfig =
         ],
     }],
 
+    // ⚠ 독립 스킬은 앱 메뉴 아래(`/apps/skills`)에서 제 루트 메뉴(`/skills`)로 옮겼다. 앱에 든 스킬과 섞여 보이지 않게 한다.
+    //    옛 주소(목록 · 스킬 하나 · 판)는 같은 자리로 보낸다
+    redirects: async () => [{ source: "/apps/skills/:rest*", destination: "/skills/:rest*", permanent: true }],
+
     rewrites: async () => ({
         beforeFiles: [{
             source: "/:path((?!sandbox$).*)",

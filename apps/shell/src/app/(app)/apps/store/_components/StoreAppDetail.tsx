@@ -11,6 +11,7 @@ import { Card } from "@os-playground/ui/components/card";
 
 import { AppConnection } from "@/components/apps/AppConnection";
 import { AppConsent, ShareConversations, toggled } from "@/components/apps/AppConsent";
+import { AppSkillList } from "@/components/apps/AppSkillList";
 import { LogoTile } from "@/components/apps/LogoTile";
 import { ScreenFrame } from "@/components/screen/ScreenFrame";
 import { paths } from "@/lib/paths";
@@ -142,7 +143,7 @@ export function StoreAppDetail({ params }: { readonly params: Promise<{ slug: st
                 : (
                     <section aria-label="스킬" className="flex flex-col gap-2">
                         <h2 className="font-medium">스킬</h2>
-                        <ul className="flex flex-col gap-1 text-[length:var(--ui-text-sm)]">{app.skills.map((skill) => <li key={skill.name}><span className="font-medium">{skill.name}</span> <span className="text-muted-foreground">{skill.description}</span></li>)}</ul>
+                        <AppSkillList skills={app.skills} />
                     </section>
                 )}
             <Card className="gap-2 px-4 py-4 text-[length:var(--ui-text-sm)]">

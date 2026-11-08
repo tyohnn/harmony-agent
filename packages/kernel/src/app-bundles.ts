@@ -17,6 +17,7 @@ import {
 } from "@os-playground/apps";
 
 import { installWithConsent } from "./app-consent";
+import { installedVersionId } from "./app-skills";
 import { ensurePlugin } from "./plugin-folder";
 import { myPublisher } from "./connectors";
 import type { KernelConfig } from "./config";
@@ -342,8 +343,8 @@ export const skillPlugins = async (apps: ReadonlyArray<AppManifest>, config: Ker
     for (const app of apps)
     {
         const installation = await config.store.getAppInstallation(config.tenantId, app.id);
-        const source = installation?.source;
-        const version = source?.kind === "listing" || source?.kind === "version" ? await config.store.getVersion(source.versionId) : undefined;
+        const versionId = installedVersionId(installation?.source);
+        const version = versionId === undefined ? undefined : await config.store.getVersion(versionId);
 
         const path = version !== undefined && version.read.skills.length > 0 ? writePlugin(config.root, config.tenantId, version) : undefined;
 

@@ -92,9 +92,9 @@ export const paths = {
     linkDefaults: (): string => "/apps/defaults",
     /** 「항상 이 앱으로 열기」를 모아 보고(`GET`) 지운다(`DELETE ?key=`) */
     linkDefaultsApi: (key?: string): string => `/api/drive/defaults${key === undefined ? "" : `?key=${enc(key)}`}`,
-    /** 독립 스킬. 앱에 속하지 않은 스킬이고 판이 쌓인다 */
-    skills: (): string => "/apps/skills",
-    skill: (id: string): string => `/apps/skills/${enc(id)}`,
+    /** 독립 스킬. 앱에 속하지 않은 조직의 스킬이고 판이 쌓인다. 앱에 든 스킬과 섞이지 않게 앱 메뉴 밖의 제 루트 메뉴에 선다 */
+    skills: (): string => "/skills",
+    skill: (id: string): string => `/skills/${enc(id)}`,
     /** 조직의 받은편지함(앱의 알림 · 에이전트의 보고). 메뉴에는 아직 자리가 없다 */
     inbox: (): string => "/inbox",
     /** 조직 드라이브의 공용 공간 */
@@ -298,7 +298,7 @@ export interface NavItem
  *
  * - `roots`: 맨 위 겹(조직의 사이드바)의 루트 메뉴. 누르면 그 메뉴의 첫 화면으로 가고 사이드바가 그 메뉴의 2차 겹으로 바뀐다.
  *   그 아래에 팀 · 채널 · 다이렉트 메시지가 선다. 맨 위의 「새로 만들기」와 「대화 찾기…」는 사이드바가 따로 그린다.
- * - `agents` · `teams` · `apps` · `drive`: 들어간 겹의 메뉴. 팀 겹은 팀마다 팀 설정이, 드라이브 겹은 팀 · 프로젝트 공간이
+ * - `agents` · `teams` · `apps` · `skills` · `drive`: 들어간 겹의 메뉴. 팀 겹은 팀마다 팀 설정이, 드라이브 겹은 팀 · 프로젝트 공간이
  *   이 메뉴 아래에 더 선다(장부에서 읽은 목록이라 사이드바가 그린다).
  *
  * ⚠ 요소(`<Link>`)로 빚는 일은 클라이언트 모듈(`(app)/_components/SideNav.tsx`)이 한다. 아이콘은 컴포넌트 참조라
@@ -309,6 +309,7 @@ export const navigation = {
         { root: "agents", label: "에이전트", href: paths.agentsOverview(), icon: Bot },
         { root: "teams", label: "팀", href: paths.teams(), icon: Users },
         { root: "apps", label: "앱", href: paths.apps(), icon: Blocks },
+        { root: "skills", label: "스킬", href: paths.skills(), icon: Sparkles },
         { root: "drive", label: "드라이브", href: paths.drive(), icon: Folder },
     ],
     agents: [
@@ -327,16 +328,17 @@ export const navigation = {
         { label: "설치한 앱", href: paths.apps(), icon: Blocks, exact: true },
         { label: "내 연결", href: paths.myConnections(), icon: Link },
         { label: "기본 앱", href: paths.linkDefaults(), icon: ExternalLink },
-        { label: "스킬", href: paths.skills(), icon: Sparkles },
         { label: "스토어", href: paths.store(), icon: LayoutGrid },
         { label: "개발자 콘솔", href: paths.console(), icon: Code },
     ],
+    skills: [{ label: "조직 스킬", href: paths.skills(), icon: Sparkles, exact: true }],
     drive: [{ label: "공용", href: paths.drive(), icon: Folder, exact: true }],
 } as const satisfies {
-    readonly roots: ReadonlyArray<NavItem & { readonly root: "agents" | "teams" | "apps" | "drive" }>;
+    readonly roots: ReadonlyArray<NavItem & { readonly root: "agents" | "teams" | "apps" | "skills" | "drive" }>;
     readonly agents: ReadonlyArray<NavItem>;
     readonly teams: ReadonlyArray<NavItem>;
     readonly apps: ReadonlyArray<NavItem>;
+    readonly skills: ReadonlyArray<NavItem>;
     readonly drive: ReadonlyArray<NavItem>;
 };
 

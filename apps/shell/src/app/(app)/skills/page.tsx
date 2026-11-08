@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 
 import { PageTransition } from "@/components/screen/PageTransition";
 
-import { SkillsScreen } from "../_components/SkillsScreen";
+import { SkillsScreen } from "./_components/SkillsScreen";
 
 export const metadata: Metadata = { title: "스킬" };
 

@@ -15,6 +15,7 @@ import { setAppGrant } from "./app-consent";
 import { sharedConversations } from "./app-conversations";
 import { installOwnVersion, uploadBundle } from "./app-bundles";
 import { appLogos, listingLogoFile } from "./app-logos";
+import { appSkills } from "./app-skills";
 import { installListing, openTarget, publishSubmission, rescanListings, storeApp, storeApps } from "./app-listings";
 import { approveSubmission, rejectSubmission, reviewQueue, submissionView, submitVersion } from "./app-submissions";
 import { appToolList, callAppTool, getApp, uninstallApp } from "./apps";
@@ -79,7 +80,9 @@ const mcp = (): Server =>
 
 const LOGO = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><rect width="1" height="1" fill="#16a34a"/></svg>';
 
-const bundle = (appId: string, url: string, version: string, permissions: ReadonlyArray<string>): Uint8Array => zipSync({
+/** 묶음 하나. `skills` 를 주면 이름마다 `skills/<이름>/SKILL.md` 를 넣는다 */
+const bundle = (appId: string, url: string, version: string, permissions: ReadonlyArray<string>, skills: Readonly<Record<string, string>> = {}): Uint8Array => zipSync({
+    ...Object.fromEntries(Object.entries(skills).map(([name, description]) => [`skills/${name}/SKILL.md`, strToU8(`---\nname: ${name}\ndescription: ${description}\n---\n\n본문\n`)])),
     "assets/logo.svg": strToU8(LOGO),
     "plugin.json": strToU8(JSON.stringify({ name: appId, version, extensions: { "com.openai": { interface: { logo: "./assets/logo.svg" } }, "os-playground": { displayName: "할 일 카드", permissions, privacyPolicyUrl: "https://example.com/privacy", supportEmail: "help@example.com" } } })),
     "mcp.json": strToU8(JSON.stringify({ mcpServers: { todo: { type: "streamable-http", url } } })),
@@ -114,9 +117,9 @@ const developer = async (tenantId: string): Promise<Developer> =>
     return { config, appId, url };
 };
 
-const upload = async (dev: Developer, version: string, permissions: ReadonlyArray<string>): Promise<string> =>
+const upload = async (dev: Developer, version: string, permissions: ReadonlyArray<string>, skills: Readonly<Record<string, string>> = {}): Promise<string> =>
 {
-    const uploaded = await uploadBundle(bundle(dev.appId, dev.url, version, permissions), dev.config);
+    const uploaded = await uploadBundle(bundle(dev.appId, dev.url, version, permissions, skills), dev.config);
 
     if (!uploaded.ok)
     {
@@ -253,9 +256,9 @@ describe("심사와 게시", () =>
 });
 
 /** 첫 판을 심사자가 승인해 게시까지 한다 */
-const publishFirst = async (dev: Developer, permissions: ReadonlyArray<string>): Promise<void> =>
+const publishFirst = async (dev: Developer, permissions: ReadonlyArray<string>, skills: Readonly<Record<string, string>> = {}): Promise<void> =>
 {
-    const versionId = await upload(dev, "1.0.0", permissions);
+    const versionId = await upload(dev, "1.0.0", permissions, skills);
     const submitted = await submitVersion(versionId, { review: REVIEW }, dev.config);
     const id = submitted.ok ? submitted.submission.id : "";
 
@@ -382,6 +385,39 @@ describe("스토어 앱의 로고", () =>
         await installListing(dev.appId, undefined, customer);
         expect((await appLogos(customer))[dev.appId]).toEqual(row?.logo);
         await uninstallApp(dev.appId, customer);
+    });
+});
+
+describe("설치한 앱에 든 스킬", () =>
+{
+    it("스토어의 목록으로 설치한 앱은 설치한 판의 묶음에 든 스킬을 이름 차례로 보이고, 묶음이 없는 앱과 스킬이 없는 앱은 없다", async () =>
+    {
+        const dev = await developer(tenant);
+        const customer = person("고객", other);
+
+        await publishFirst(dev, [], { "weekly-review": "주간 회고를 쓴다", "card-triage": "카드를 분류한다" });
+        expect((await appSkills(customer))[dev.appId]).toBeUndefined();
+
+        await installListing(dev.appId, undefined, customer);
+        expect((await appSkills(customer))[dev.appId]).toEqual([
+            { name: "card-triage", description: "카드를 분류한다" },
+            { name: "weekly-review", description: "주간 회고를 쓴다" },
+        ]);
+        await uninstallApp(dev.appId, customer);
+    });
+
+    it("개발자가 제 판을 써 보려고 설치한 앱도 그 판에 든 스킬을 보인다. 세션이 그 스킬을 싣기 때문이다", async () =>
+    {
+        const dev = await developer(tenant);
+
+        await upload(dev, "1.0.0", [], { "card-triage": "카드를 분류한다" });
+
+        const bundles = await dev.config.store.bundleByAppId(dev.appId);
+        const versions = await dev.config.store.listVersions(bundles?.id ?? "");
+
+        await installOwnVersion(versions[0]?.id ?? "", undefined, dev.config);
+        expect((await appSkills(dev.config))[dev.appId]).toEqual([{ name: "card-triage", description: "카드를 분류한다" }]);
+        await uninstallApp(dev.appId, dev.config);
     });
 });
 
