@@ -202,6 +202,21 @@ describe("샌드박스 실행기 어댑터", () =>
         expect(JSON.parse(disk?.get(`${SANDBOX_PATHS.runner}/package.json`) ?? "{}")).toMatchObject({ dependencies: { "@anthropic-ai/claude-agent-sdk": "0.3.318" } });
     });
 
+    it("본보기가 비면(운영) 빈 작업 폴더를 세워 제 git 저장소로 만든다", async () =>
+    {
+        const fake = fakeSandboxes();
+        const host = sandboxHost({ api: fake.api, bundle: () => bundle(), sample: () => [], prefix: "os-test", required: [] });
+
+        host.open({ key: "d1/project:p1" }, {}).send({ type: "start", spec: spec() });
+        await settle();
+
+        const disk = fake.disks.get(sandboxName("os-test", "d1/project:p1"));
+
+        expect(fake.runs.find((run) => run.cmd === "mkdir")?.args).toEqual(["-p", SANDBOX_PATHS.work]);
+        expect(fake.runs.filter((run) => run.cmd === "bash")).toHaveLength(1);
+        expect([...(disk?.keys() ?? [])].filter((path) => path.startsWith(`${SANDBOX_PATHS.work}/`) && !path.startsWith(`${SANDBOX_PATHS.work}/.git/`))).toEqual([]);
+    });
+
     it("실행기 묶음이 바뀌면 다시 싣고 SDK 를 다시 깐다", async () =>
     {
         const fake = fakeSandboxes();

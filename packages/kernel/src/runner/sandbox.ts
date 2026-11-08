@@ -231,6 +231,8 @@ const ensureWork = async (machine: SandboxMachine, sample: () => ReadonlyArray<S
         return;
     }
 
+    // ⚠ 운영은 본보기 없이 빈 폴더로 시작한다(`seedsSample`). 파일을 하나도 쓰지 않으면 작업 폴더가 없을 수 있다
+    await ensured(machine, "mkdir", ["-p", SANDBOX_PATHS.work], {});
     await machine.writeFiles(sample().map((file) => ({ path: `${SANDBOX_PATHS.work}/${file.path}`, content: file.content })));
     await ensured(machine, "bash", ["-c", [
         "set -e",

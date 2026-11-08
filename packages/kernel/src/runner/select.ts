@@ -2,6 +2,7 @@ import { hostOfUrl } from "@os-playground/agents";
 
 import type { KernelConfig } from "../config";
 import { publicUrl } from "../grants";
+import { seedsSample } from "../workspace";
 import { runnerBundle, sampleFiles } from "./bundle";
 import { inlineHost, type RunnerHost } from "./host";
 import { runnerKind } from "./kind";
@@ -36,7 +37,7 @@ export const runnerHost = (config: Pick<KernelConfig, "root">, env: NodeJS.Proce
             return sandboxHost({
                 api: vercelSandboxes(credentials === undefined ? {} : { credentials }),
                 bundle: () => runnerBundle(config.root),
-                sample: () => sampleFiles(config.root),
+                sample: () => seedsSample(env) ? sampleFiles(config.root) : [],
                 prefix: sandboxPrefix(env),
                 required: requiredHosts(env),
             });
