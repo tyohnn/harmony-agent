@@ -40,7 +40,6 @@ const CREATE = [
     { label: "배포", href: paths.deployments() },
     { label: "환경", href: paths.newEnvironment() },
     { label: "메모리 저장소", href: paths.memoryStores() },
-    { label: "자격 증명 금고", href: paths.vaults() },
 ] as const;
 
 function CreateMenu()

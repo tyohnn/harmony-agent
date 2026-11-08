@@ -1,5 +1,5 @@
 import type { ChannelScope, SpaceScope } from "@os-playground/agents";
-import { Blocks, Bot, Code, Cpu, Database, ExternalLink, Key, Folder, Sparkles, LayoutDashboard, LayoutGrid, Layers, Link, MessageSquare, Plus, Rocket, Users } from "@os-playground/ui/icons";
+import { Blocks, Bot, Code, Cpu, Database, ExternalLink, Folder, Sparkles, LayoutDashboard, LayoutGrid, Layers, Link, MessageSquare, Plus, Rocket, Users } from "@os-playground/ui/icons";
 
 import { spaceParam } from "./drive";
 
@@ -124,9 +124,6 @@ export const paths = {
     deployments: (): string => "/agents/deployments",
     /** 배포 하나의 화면 */
     deployment: (id: string): string => `/agents/deployments/${enc(id)}`,
-    /** 자격 증명 금고 목록과 금고 하나 */
-    vaults: (): string => "/agents/vaults",
-    vault: (id: string): string => `/agents/vaults/${enc(id)}`,
     /** 메모리 저장소 목록과 저장소 하나 */
     memoryStores: (): string => "/agents/memory",
     memoryStore: (id: string): string => `/agents/memory/${enc(id)}`,
@@ -336,7 +333,6 @@ export const navigation = {
         { label: "배포", href: paths.deployments(), icon: Rocket },
         { label: "환경", href: paths.environments(), icon: Cpu },
         { label: "메모리", href: paths.memoryStores(), icon: Database },
-        { label: "자격 증명 금고", href: paths.vaults(), icon: Key },
     ],
     teams: [
         { label: "모든 팀", href: paths.teams(), icon: Users, exact: true },
