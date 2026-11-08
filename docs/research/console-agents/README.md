@@ -2,9 +2,10 @@
 
 2026-11-08 에 Claude Console(platform.claude.com)의 Agents 영역을 화면마다 열어 보고 적은 기록이다. 우리 창의 에이전트 화면(`apps/shell` 의 `/agents/**`)을 이 모양으로 옮길 때 기준으로 쓴다.
 
-- **본 범위.** 워크스페이스 「Default」가 비어 있는 상태에서 메뉴 여덟(Overview · Create · Agents · Sessions · Deployments · Environments · Memory · Credential vaults)과 그 만들기 폼 · 다이얼로그 · 메뉴 · 팝오버 · 툴팁 · 검증 오류 · 나가기 확인을 열었다. 창 폭은 1126 과 1423 이다.
-- **보지 못한 것.** 목록에 줄이 있는 모습, 상세 화면(에이전트 · 세션 트레이스 · 배포 · 환경 · 메모리 저장소 · 금고), 세션 대화, 값이 있는 지표 차트는 예시가 있어야 열린다. 콘솔에 아무것도 만들지 않았으므로 이 문서에 없다. 아래 「다음에 볼 것」에 적었다.
-- **누르지 않은 것.** 만들기로 이어지는 단추(Create agent · Create deployment · Create environment · Create memory store · Continue · Use this template · Generate · Connect)는 누르지 않았다. 빈 폼의 만들기 단추만 눌러 검증 오류를 보았다.
+- **1부(3 ~ 11절).** 워크스페이스 「Default」가 비어 있는 상태에서 메뉴 여덟(Overview · Create · Agents · Sessions · Deployments · Environments · Memory · Credential vaults)과 그 만들기 폼 · 다이얼로그 · 메뉴 · 팝오버 · 툴팁 · 검증 오류 · 나가기 확인을 열었다. 창 폭은 1126 과 1423 이다.
+- **2부(14 ~ 20절).** 사람의 허락을 받아 예시를 만들고(환경 · 에이전트 v2 · 메모리 저장소와 메모리 하나 · 금고 · 수동 배포, 배포의 Run now 로 세션 하나) 목록의 줄 · 상세 · 탭 · Quickview · 버전 · 저장 띠 · 토스트 · 세션 트레이스 · 보관 확인과 보관된 모습을 찍었다. 창 폭은 1383 이다. 다 찍은 뒤 예시 여섯을 모두 보관했다. 세션 비용은 $0.00 으로 보였다.
+- **누르지 않은 것.** Use this template · Generate · Guided edit 의 보내기 · Ask Claude · Connect(OAuth) · 자격 증명 추가(키 값을 넣는 걸음) · Delete 는 누르지 않았다.
+- 원본을 이 문서에서는 「Claude Console」이라 부른다. 우리 쪽 대상은 `apps/shell` 이고 `apps/console`(개발자 콘솔)과는 관계없다.
 - 글은 화면에 적힌 영어 그대로 옮겼다. 우리 화면에 옮길 때는 `ux-writing` 을 따라 우리말로 다시 쓴다.
 - 사진은 `shots/` 에 있다. 파일 이름의 앞 숫자는 아래 절의 차례다.
 
@@ -280,11 +281,120 @@ tools:
 | Memory stores | 없음 | 우리 메모리는 드라이브 공간의 `memory/` 다. 메뉴를 둘지부터 정해야 한다 |
 | Credential vaults | 없음 | 우리 금고는 환경의 「앱 자격 증명」 줄과 앱 연결이다. 메뉴를 둘지부터 정해야 한다 |
 
-## 13. 다음에 볼 것
+## 13. 아직 보지 못한 것
 
-콘솔에 예시(에이전트 · 환경 · 메모리 저장소 · 금고 · 수동 배포, 세션 하나)를 만들면 아래를 더 볼 수 있다. 만들지는 사람이 정한다.
+- 값이 있는 Overview 지표와 Sessions over time 차트. 세션을 돌린 직후에도 0 이었다(관찰 가능성의 「Updated approximately every 3 hours」와 같은 지연으로 보인다, 추측).
+- 템플릿 「Use this template」 뒤의 걸음, 빌더 · Guided edit 에 말을 보냈을 때의 흐름, 도구를 부르는 세션의 트레이스(도구 호출 카드 · Threads · Resources 탭), 자격 증명이 든 금고의 줄, 일정 배포의 실행 기록.
 
-- 목록에 줄이 있는 모습(열 · 상태 꼬리표 · 줄 메뉴 · 보관한 줄)
-- 상세 화면: 에이전트(버전 · 탭) · 세션 트레이스와 대화 · 배포(Run now · 실행 기록 · 일시 중지) · 환경 · 메모리 저장소(파일 · 기억) · 금고(자격 증명 넣는 걸음)
-- 값이 있는 Overview 의 지표와 Sessions over time 차트
-- 템플릿 「Use this template」 뒤의 걸음과 빌더에 말을 보냈을 때의 흐름
+# 2부. 예시가 있을 때
+
+## 14. 목록 화면의 공통 무늬(줄이 있을 때)
+
+- 표 머리 맨 왼쪽 ☐(전체 고르기), 첫 열은 mono ID(길면 가운데를 `…` 로 줄임, 호버하면 「id ⧉ Copy」 칩), 이름은 넘치면 `…`.
+- 줄에 호버하면 옅은 배경과 함께 오른쪽 끝에 `[Quickview ◨]` 단추가 나오고, 늘 보이는 `···` 줄 메뉴가 있다(`206-environments-row-hover`).
+- 줄을 고르면 머리 ☐ 도 켜지고, 아래 가운데에 떠 있는 띠 「1 selected ✕ │ 🗄 Archive │ 🗑 Delete」가 선다(`208-environments-selected`).
+- **Quickview**(`209`, `210`, `234`, `249`, `290`): 오른쪽에서 겹쳐 나오는 판(주소에 `?environment=…` 꼴). 머리는 「종류 id」 · ↑ ↓(이전 · 다음 줄) · ✕, 그 아래 아이콘 + 이름 + (에이전트면 V2 꼬리표) · `[Open →]` · `···`. 본문은 키-값 줄과 구획(Description · Networking · Tools · Contents · Initial message …), 아래 오른쪽 세그먼트 `Rendered | API`. API 는 「↙ GET /v1/environments/env_…」 + Docs ↗ + 응답 JSON 그대로다.
+
+| 목록 | 열 | 줄 메뉴 |
+|---|---|---|
+| Agents | ID · Name · Model(mono) · Created by(아바타 + 이름) · Created · Last updated | ▷ Start session · Archive agent(빨강) |
+| Sessions | ID · Name · Status(꼬리표) · Agent(아이콘 칩) · Cost ⓘ · Tokens in / out(점선 밑줄) · Created by · Created | (보지 않음) |
+| Deployments | ID · Name · Agent(칩 + `v2` 꼬리표) · Trigger · Created by · Created | (보지 않음) |
+| Environments | ID · Name · Type(Cloud 꼬리표) · Scope(🏢 Organization) · Updated at · Archived at | Archive · Delete(빨강) |
+| Memory stores | ID · Name · Created | Archive store · Delete store(빨강) |
+| Credential vaults | ID · Name · Created by · Created | (상세의 ··· : Rename · Archive · Delete) |
+
+## 15. 상세 화면의 공통 무늬
+
+- 브레드크럼(`Agents / 이름`) · 종류 아이콘 + 제목(호버하면 「Rename」 툴팁, 눌러 바로 고친다) · 설명 · mono id(호버하면 Copy) · 「Last updated just now」 · 만든 사람 아바타(호버 카드: User · 이름 · Email · Role · Open →) · 오른쪽 위 주 단추와 `···`.
+- 상세는 만들기 폼과 같은 칸을 그 자리에서 고치는 꼴이다. 고치면 아래 가운데에 떠 있는 띠 「Unsaved changes · Discard · [Save]」가 선다. 에이전트는 「Save new version」이다(`203`, `228`).
+- 저장 · 만들기 · 보관이 끝나면 오른쪽 아래 토스트(ⓘ 글 · ✕): 「Saved new agent version.」 「Memory store created.」 「Memory created.」 「Run started.」 「Deployment archived.」 「Agent archived.」
+- 스크롤하면 제목 · 설명 · id · 탭이 위에 붙는다(`227`).
+- 보관하면 제목 옆에 「🗄 Archived」 꼬리표가 붙고 칸이 꺼지며, 주 단추(Start session · Run now · Add credential)가 사라진다(`302`, `304`, `308`).
+
+## 16. 에이전트 상세 `/agents/agent_…`
+
+사진: `220` ~ `236`.
+
+- 오른쪽 위 `[▷ Start session]`(회색) · `···`(✳ Guided edit · + Create deployment · 구분선 · Archive).
+- 탭(밑줄형, `?tab=`): **Configuration** · **Sessions** · **Deployments** · **Observability**.
+- **Configuration**: 왼쪽 위 「Version: 2 Latest ▾」, 오른쪽 `Rendered | Raw`, 그 아래는 만들기 폼의 구획과 같다.
+  - 버전 메뉴: 「v2 Latest ✓ Created Nov 8, 2026」 / 「v1 Created …」(`230`).
+  - 지난 버전(`?version_id=1`): 「Version: 1 ▾」(Latest 없음), Rendered | Raw 가 없고 칸이 모두 꺼진 읽기 전용, 구획은 접지 않고 펼쳐 보인다. Tools 카드 오른쪽에 「⚡ Auto」 글, Skills 「No skills configured. Learn more ↗」, Multiagent 「No subagents configured. Learn more ↗」(`231`, `232`).
+- **Sessions**: 필터 Created by · Created · Version · Deployment · Status(All) / 빈 상태 「No sessions yet」 「Run this agent to create a session.」
+- **Deployments**: 빈 상태 「No deployments」 「Deploy this agent to run it on a schedule or manually.」 `[+ Create deployment]`.
+- **Observability**: Range(Last 30 days ▾) · Group by(Version ▾) · 오른쪽 「Updated approximately every 3 hours」 / 지표 넷(Sessions · Error rate ⓘ · Total input tokens · Total output tokens) / 「Session activity」 차트(Version All ▾) / 분포 카드 넷(Turns · Active time · Input tokens · Output tokens, 각각 `p50 | p90 | p95` 세그먼트와 「per session」) / Tool usage · Stop reasons 카드.
+- **Guided edit**(`/guided-edit`, `223`): 「← 이름」 / 가운데 「What would you like to change?」 「Ask for changes here, or edit the config on the right. Either saves as a new version.」 / 제안 카드 셋(Improve the system prompt · Find skills and tools · Refine the personality) / 아래 「Ask for a change…」 / 오른쪽 Agent 카드(이름 · v1 · ›) · Resources · Export as code.
+- 에이전트가 생기면 Overview 설명이 「How your agents are doing across this workspace.」로 바뀌고, 빈 카드 자리에 「Agents」 표(Name · Sessions · Error rate · Last active)가, Sessions over time 오른쪽 위에 「View sessions」 링크가 선다(`236`).
+
+## 17. 세션 트레이스 `/sessions/sesn_…`
+
+사진: `237`, `238`, `280` ~ `288`. 우리 세션 화면과 가장 가까운 화면이다.
+
+- **머리**: 브레드크럼(Sessions / mono id) · 오른쪽 `[Actions ▾]` `[✳ Ask Claude]` `···` / 제목(세션 이름, 눌러 Rename) + 상태 꼬리표(Idle) / 칩 줄: 🤖 에이전트 · 📅 배포 · ⏱ 1.5s · ◐ 6.2K/21 · 💳 $0.00 · 🕒 22 seconds ago. 칩마다 호버 카드가 있다: Duration 「1.5s wall-clock since created, 1.4s active (inference + tools)」, Tokens in / out(cache read · cache creation · uncached · output), 「List cost before any discounts」, Last activity.
+- **Actions ▾**: ▢ Send interrupt · ⚑ Define outcome… · 💳 Edit budget(예산 없이 만든 세션이면 꺼짐) · 구분선 · Archive session(빨강, 확인 없이 바로 보관).
+- **···**: 🌐 Translate Off › · ⧉ Copy all events · ⤓ Download all events · ⌨ Keyboard shortcuts · 📣 Feedback.
+- **왼쪽 대화**: 「Find in transcript」 + 확대 · 축소 / 타임라인 막대(파란 구간, 호버하면 시각) / 메시지 카드(꼬리표 User 빨강 · 에이전트 이름 파랑 + 시각 + 본문). 카드를 고르면 파란 테두리와 오른쪽 위 「↑ 6.2K ↓ 21」 칩이 서고 검사판이 그 이벤트로 간다 / 아래 입력 「Send a message to the agent ↵」.
+- **오른쪽 검사판**(✕ 로 닫는다, `?inspector=`): 탭 Session · Events · Tools · Resources · Threads(비면 흐림).
+  - Session: ID · Status · Created · Updated · Agent · Environment · Vaults · Deployment(점선 밑줄 = 호버 카드) / Cost + 누적 비용 선 차트 / Usage(Session total): Input tokens · Output tokens · Cache read · Cache write · Active time.
+  - Events: 「All events ▾」 · `[Copy]` `[Download]` / 표 Event · Preview · Time. 이벤트 이름은 앞부분 색(session · user · agent · span), 모델 요청 하나(span.model_request_start · agent.message · span.model_request_end)는 테두리로 묶는다. 고르면 아래 판 「Event span.model_request_end sevt_… ✕」 + 시각 + JSON.
+
+    | 이벤트 | Preview |
+    |---|---|
+    | session.status_running | |
+    | session.thread_status_running | 에이전트 이름 |
+    | user.message | 보낸 글 |
+    | span.model_request_start | |
+    | agent.message | 답 |
+    | span.model_request_end | 1s · 4 in · 21 out · 6.2K cache… |
+    | session.thread_status_idle | 에이전트 이름… |
+    | session.usage | $0.00 · 4 in · 21 out · 6.2K ca… |
+    | session.status_idle | end_turn |
+  - Tools: 「Filter tools」 / 표 Name(아이콘) · Permission(⚡ Auto) · Calls · Failed · p50 / 아래 Overview 「8 tools, 0 used, 0 calls」.
+- **Create session 다이얼로그**(에이전트 · 환경이 하나씩 있을 때): 둘이 미리 골라져 있다. 고르기 줄은 이름 + 회색 「3 minutes ago」 · 고른 줄 ✓ · 아래 「+ Create new agent」(`237`, `238`).
+
+## 18. 배포 상세 `/deployments/depl_…`
+
+사진: `270` ~ `277`, `289`, `290`, `301`, `302`.
+
+- 만들 때 Agent 를 고르면 오른쪽에 「Version v2 Latest ▾」 칸이 생기고 도움말 「Runs use this version until you change it.」 / 환경 고르기 줄은 이름 · 「19 minutes ago」 · Cloud · 🏢 Organization 꼬리표.
+- 머리: 제목 · mono id · 「Created Nov 8, 2026」 · `[▷ Run now]`(회색) · `···`(Archive 빨강). 탭 **Configuration** · **Runs**.
+- **Runs**: 「Find run by ID」 · Trigger All · Result All / 열 ID · Started at (GMT+9) · Trigger · Status · Agent version · Session · Session status / 빈 상태 「No runs yet」 「Runs appear here each time this deployment's schedule triggers or a manual run is started.」
+  - Run now 를 누르면 토스트 「Run started.」와 줄: `drun_…` · 4:20:30 PM just now · ✋ Manual · `Success`(초록) · v2 · `sesn_…`(mono 칩) · `Running`(파랑) · 호버 Quickview.
+- 보관 확인: 「Archive deployment?」 「Archived deployments stop firing scheduled runs. Run history is kept.」 보관된 상세는 칸이 아니라 읽기 요약(Agent 칩 + v2 · Environment 칩 · Initial message 판 · Budget None · Trigger ✋ Manual · 「No vaults configured.」 · 「No resources configured.」)이다.
+
+## 19. 환경 · 메모리 저장소 · 금고 상세
+
+**환경**(`200` ~ `210`, `305`): 제목 앞 구름 아이콘 · 꼬리표 Cloud · 🏢 Organization · mono id · 「Last updated just now」 · `···`(Archive 빨강). Hosting 은 글로만 보인다(☁ Cloud · Can't be changed after creation). 보관 확인 「Archive environment」 「Archived environments can no longer be used to create new sessions.」
+
+**메모리 저장소**(`240` ~ `250`, `306`). 우리 메모리 화면(드라이브의 `memory/`)과 견줄 곳이다.
+
+- 머리: 데이터베이스 아이콘 + 이름(Rename) · 설명 · mono id · 「Created just now」 · `[+ Add memory]`(흰).
+- 본문은 두 칸 판. 왼쪽 「Contents」 나무(비면 「Empty」, 머리 오른쪽 모두 펼치기 · 접기), 오른쪽은 고르기 전 빈 상태 「Select a memory」 「Choose a file from the tree to view its contents.」
+- **Add memory 다이얼로그**: Path(「/」로 시작, 「Folders are derived from the slashes in your path.」) · Content(큰 여러 줄) · `[Add memory]`(비면 꺼짐).
+- 메모리를 고르면(`?memory=`): 머리 📄 `/campaigns/autumn.md` · `[✎ Edit]` · `···`(⤓ Download · Delete 빨강) / 메타 줄 ID(`mem_…`) · Size 80B · Updated · Updated by / `Rendered | Raw` / 마크다운 렌더 본문. 나무는 📁 campaigns ⌄ › 📄 autumn.md 80B.
+- **Edit**: 머리 단추가 「✕ Cancel」 「✓ Save ⌘↵」로 바뀌고 본문이 마크다운 원문 편집기가 된다. 아래에 크기 「0.1kB / 100kB」.
+- Quickview: Created · Updated / Description / Contents 1(📁 campaigns/) / Metadata None.
+- 보관 확인 「Archive "campline-marketing"」 「Archived memory stores are hidden from the default view and can't be written to or used by new sessions. This can't be undone.」
+
+**금고**(`260` ~ `267`, `307`, `308`).
+
+- Create vault 에서 Continue 를 누르면 목록에 줄이 바로 서고 두 번째 다이얼로그 「Add a credential」 「<이름> is ready. Add its first credential so agents can use it.」가 뜬다. 칸: Name (optional)(「Example credential」) · Type · MCP server · `[Skip for now]` `[Connect]`.
+- Type: MCP OAuth ✓ 「For MCP servers that support OAuth.」 · Bearer token 「For MCP servers that accept a long-lived API key or personal access token.」 · Environment variable 「For CLIs, SDKs, or direct API calls. The agent never sees the value.」
+- MCP server 고르기: 「Search Anthropic's MCP registry or enter a custom URL」 + 카탈로그(로고 · 이름 · URL).
+- 상세: 🔑 아이콘 + 이름 · mono id · Created · Updated · `[+ Add credential]` · `···`(✎ Rename · Archive · Delete) / 「Find credential by ID」 · Status / 표 ID · Name · Auth · Last used · Updated / 빈 상태 「No credentials yet」 「Add a credential to give agents access through this vault.」
+- Add credential(「Add a credential to this vault for agents to use.」): MCP OAuth 는 Name · Type · MCP server · `[Connect]`, Bearer token 은 같은 칸 + `[Add credential]`, Environment variable 은 Variable name(「MY_API_KEY」) | Value · Networking `Limited | Unrestricted` · Allowed hosts(「Separate hosts with commas or newlines.」) · Injection location ☑ Request headers ☐ Request body(「Limiting to request headers is recommended unless the service reads the secret from the request body.」) · 주황 경고(워크스페이스에 공유되어 API 키가 있는 누구나 세션에서 쓸 수 있다) · ☐ 「I acknowledge this credential is shared and that I am responsible for its storage and use.」 · `[Add credential]`. 값은 넣지 않았다.
+- 보관 확인 「Archive vault」 「Are you sure you want to archive "<이름>"? Any active sessions using this vault will lose their credentials, and it can no longer be used to create new sessions.」
+
+## 20. 보관 확인 창 모음
+
+| 대상 | 확인 창 | 단추 |
+|---|---|---|
+| 세션 | 없음(바로 보관하고 목록으로) | |
+| 배포 | Archive deployment? / Archived deployments stop firing scheduled runs. Run history is kept. | Cancel · Archive |
+| 에이전트 | Archive agent / Are you sure you want to archive "…"? Archived agents can't be used to create new sessions. | Cancel · Archive agent |
+| 환경 | Archive environment / Archived environments can no longer be used to create new sessions. | Cancel · Archive |
+| 메모리 저장소 | Archive "…" / … can't be written to or used by new sessions. This can't be undone. | Cancel · Archive |
+| 금고 | Archive vault / … Any active sessions using this vault will lose their credentials … | Cancel · Archive |
+
+빨간 주 단추에 포커스 링이 먼저 가 있다.
