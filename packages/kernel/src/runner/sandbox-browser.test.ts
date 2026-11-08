@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { fakeSandboxes, optionsWith, settle, spec } from "../testing/fake-sandbox";
 import { GATE_PORT, STREAM_PORT, viewerExpiry } from "./browser-gate";
 import { sandboxEnv, sandboxHost, sandboxName } from "./sandbox";
+import { INSTALL_LOCK, NPM_REGISTRY } from "./sandbox-install";
 import { SANDBOX_AGENT, SANDBOX_DEFAULT_HOME, SANDBOX_PATHS } from "./sandbox-port";
 import { AGENT_BROWSER_VERSION, BROWSER_INSTALL_HOSTS, BROWSER_INSTALL_LOCK, navigationReason, OLD_SANDBOX_REASON, OPEN_FAILED_REASON, sandboxBrowserHost, VIEWERS_FILE } from "./sandbox-browser";
 
@@ -149,6 +150,81 @@ describe("자리의 브라우저(13b)", () =>
         expect(fake.runs.filter((run) => run.cmd === "npm" && run.args.includes("-g"))).toHaveLength(0);
         expect(fake.runs.filter((run) => run.args.includes("--with-deps"))).toHaveLength(0);
         expect(fake.policies.filter((policy) => policy !== "allow-all" && policy.allow.includes("storage.googleapis.com"))).toHaveLength(0);
+    });
+
+    it("설치하려고 정책을 넓히기 전에 에이전트 사용자의 프로세스를 모두 멈추고, 환경의 정책으로 되돌린 뒤에야 다시 움직인다", async () =>
+    {
+        const fake = fakeSandboxes();
+
+        await sandboxBrowserHost(optionsWith(fake)).open(seat, { viewer, now: 1_000 });
+
+        const at = (match: (step: string) => boolean) => fake.steps.findIndex(match);
+        const widened = at((step) => step.startsWith("network ") && step.includes("storage.googleapis.com"));
+        const frozen = at((step) => step.includes(`pkill -STOP -u ${SANDBOX_AGENT.name}`));
+        const restored = fake.steps.lastIndexOf("network docs.example.com,os.example.com");
+        const thaws = fake.steps.map((step, index) => (step.includes(`pkill -CONT -u ${SANDBOX_AGENT.name}`) ? index : -1)).filter((index) => index >= 0);
+        const thawed = thaws.at(-1) ?? -1;
+
+        // 실행기 묶음을 까느라 한 번, 브라우저를 까느라 한 번 넓히고 그때마다 되돌린 뒤 다시 움직인다
+        expect(thaws).toHaveLength(2);
+        expect(frozen).toBeGreaterThanOrEqual(0);
+        expect(frozen).toBeLessThan(at((step) => step.startsWith("network ")));
+        expect(widened).toBeGreaterThan(frozen);
+        expect(thawed).toBeGreaterThan(restored);
+        expect(fake.runs.filter((run) => run.args.join(" ").includes("pkill")).every((run) => run.sudo)).toBe(true);
+        // ⚠ 넓힌 동안에는 에이전트 사용자로 아무것도 돌리지 않는다. Chromium 도 기본 사용자가 에이전트 밖의 자리에 받는다
+        expect(fake.steps.slice(frozen, thawed).filter((step) => step.startsWith(`run[${SANDBOX_AGENT.name}]`))).toEqual([]);
+    });
+
+    it("넓힐 때마다 잠금의 시각을 새로 적고 다시 멈추며, 잠금이 아직 내 것일 때만 다시 움직이고 놓는다", async () =>
+    {
+        const fake = fakeSandboxes();
+
+        await sandboxBrowserHost(optionsWith(fake)).open(seat, { viewer, now: 1_000 });
+
+        const locked = fake.steps.findIndex((step) => step.includes(`mkdir ${INSTALL_LOCK}`));
+        const widenings = fake.steps.map((step, index) => (step.startsWith("network ") && step.includes(NPM_REGISTRY) ? index : -1)).filter((index) => index >= 0);
+        const thawed = fake.steps.findIndex((step) => step.includes(`pkill -CONT -u ${SANDBOX_AGENT.name}`));
+        const released = fake.steps.findIndex((step) => step.includes(`cat ${INSTALL_LOCK}/owner`));
+
+        expect(widenings.length).toBeGreaterThanOrEqual(2);
+
+        for (const widened of widenings)
+        {
+            expect(fake.steps[widened - 1]).toContain(`pkill -STOP -u ${SANDBOX_AGENT.name}`);
+        }
+
+        expect(locked).toBeLessThan(widenings[0] ?? -1);
+        // 잠금이 내 것인지 보고, 다시 움직이고, 놓는 일은 root 셸 하나다
+        expect(released).toBe(thawed);
+        expect(fake.steps[thawed]).toMatch(/owner.*pkill -CONT.*rm -rf/su);
+    });
+
+    it("에이전트 사용자의 프로세스를 다 멈추지 못하면 정책을 넓히지 않고 켜지 못했다고 답하며, 멈춘 것은 다시 움직인다", async () =>
+    {
+        const fake = fakeSandboxes();
+
+        fake.answer = (_cmd, args) => (args.join(" ").includes("pkill -STOP") ? { exitCode: 1, stderr: "멈추지 않는 프로세스" } : undefined);
+
+        const opened = await sandboxBrowserHost(optionsWith(fake)).open(seat, { viewer, now: 1_000 });
+
+        expect(opened).toEqual({ kind: "failed", reason: OPEN_FAILED_REASON });
+        expect(fake.policies.filter((policy) => policy !== "allow-all" && policy.allow.length > 2)).toEqual([]);
+        expect(fake.steps.some((step) => step.includes(`pkill -CONT -u ${SANDBOX_AGENT.name}`))).toBe(true);
+    });
+
+    it("이미 깔린 자리에서는 에이전트 사용자의 프로세스를 멈추지 않는다", async () =>
+    {
+        const fake = fakeSandboxes();
+        const host = sandboxBrowserHost(optionsWith(fake));
+
+        await host.open(seat, { viewer, now: 1_000 });
+
+        const before = fake.steps.length;
+
+        await host.open(seat, { viewer: { ...viewer, hash: "b".repeat(64) }, now: 2_000 });
+
+        expect(fake.steps.slice(before).filter((step) => step.includes("pkill"))).toEqual([]);
     });
 
     it("설치가 실패해도 넓힌 다운로드 호스트를 닫고 환경의 정책으로 돌아오며, 창에는 오류의 글을 싣지 않는다", async () =>

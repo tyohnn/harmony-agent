@@ -3,7 +3,8 @@ import { sandboxNetworkPolicy, type Networking } from "@os-playground/agents";
 import { GATE_PORT, STREAM_PORT, viewersFileWith } from "./browser-gate";
 import { queued } from "./queued";
 import type { BrowserEndpoint, BrowserHost, BrowserOpenRequest, RunnerSeat } from "./host";
-import { BROWSER_DAEMON_ENV, ensureAgent, ensureRunner, NPM_REGISTRY, openRequest, sandboxName, withHosts, type SandboxHostOptions } from "./sandbox";
+import { BROWSER_DAEMON_ENV, BROWSER_EXECUTABLE, BROWSER_INSTALL_HOME, openRequest, sandboxName, type SandboxHostOptions } from "./sandbox";
+import { ensureAgent, ensureRunner, frozenWhileWidened, NPM_REGISTRY, withHosts } from "./sandbox-install";
 import { ensured, SANDBOX_AGENT, SANDBOX_DEFAULT_HOME, SANDBOX_PATHS, utf8, type SandboxMachine } from "./sandbox-port";
 
 /**
@@ -13,12 +14,12 @@ import { ensured, SANDBOX_AGENT, SANDBOX_DEFAULT_HOME, SANDBOX_PATHS, utf8, type
  *
  * ⚠ **실행기와 같은 샌드박스를 켠다**(`openRequest`). 에이전트의 agent-browser 와 사람이 보는 스트림이 같은 데몬이어야 한다.
  * ⚠ **설치는 자리의 지속 디스크에 한 번이다.** 까는 동안만 npm 저장소와 Chrome 을 받을 호스트를 더 열고, 설치가 실패해도 환경의 정책으로 돌아간다
- *    (`finally`). 실행기 묶음을 다시 싣느라 npm 저장소를 연 경우도 같이 되돌린다. 그 사이에 같은 자리의 차례가 돌면 그 차례도 넓힌 호스트에 닿는다.
+ *    (`finally`). 실행기 묶음을 다시 싣느라 npm 저장소를 연 경우도 같이 되돌린다. 그 사이에는 설치의 잠금을 쥐고 에이전트 사용자의 프로세스를 멈춰 둔다(`frozenWhileWidened`, 보안 리뷰 #36).
  *    환경마다의 기준 스냅숏이 서면 이 설치는 그리로 옮긴다.
  * ⚠ **같은 자리는 한 번에 하나만 연다.** 서버 프로세스 안에서는 자리마다 줄을 세우고(`seatTurns`), 다른 서버 인스턴스와는 샌드박스 안의 잠금(`BROWSER_INSTALL_LOCK`)으로
  *    설치를 하나로 만든다. 두 dnf 가 같은 캐시를 지우다 하나가 실패한 일이 있었다(2026-11-08 운영).
  * ⚠ **데몬(과 Chromium)은 에이전트 사용자(`SANDBOX_AGENT`)로 돈다**(보안 리뷰 #32). 에이전트의 셸이 부르는 agent-browser 와 같은 데몬 · 소켓 · 프로필이어야 해서다.
- *    agent-browser 의 실행 파일은 기본 사용자가 `.browser` 에 깔아 에이전트가 고치지 못한다. Chromium 은 데몬이 찾는 에이전트 사용자의 HOME 에 받는다.
+ *    agent-browser 의 실행 파일과 Chromium 은 기본 사용자가 `.browser` 에 깔아 에이전트가 고치지 못하고, 데몬은 그 Chromium 을 실행 파일 경로로 띄운다.
  *    문지기와 보기 목록은 기본 사용자의 것이라 에이전트가 사람의 보기 열쇠를 더하거나 문지기를 바꾸지 못한다.
  * ⚠ 문지기는 `runner.mjs browser-gate` 다. 실행기 묶음을 먼저 싣는다(`ensureRunner`). 포트가 이미 듣고 있으면 다시 띄우지 않는다.
  * ⚠ 샌드박스의 네트워크 정책은 브라우저에도 그대로 걸린다. Limited 환경에서 허용하지 않은 호스트는 브라우저로도 열리지 않는다(사람의 결정).
@@ -54,8 +55,11 @@ const INSTALLED_BY_OTHER = 3;
 /** 데몬을 부를 때의 환경(에이전트 사용자). 데몬의 값은 실행기의 환경(`sandboxEnv`)과 같은 것을 쓴다 */
 const browserEnv = (): Record<string, string> => ({ HOME: SANDBOX_PATHS.home, LANG: "C.UTF-8", ...BROWSER_DAEMON_ENV });
 
-/** 기본 사용자로 까는 동안의 환경 */
-const installEnv = (): Record<string, string> => ({ HOME: SANDBOX_DEFAULT_HOME, LANG: "C.UTF-8" });
+/**
+ * 기본 사용자로 까는 동안의 환경. Chromium 은 이 HOME 밑에 받고 에이전트는 읽고 실행하기만 한다(`BROWSER_DAEMON_ENV` 의 실행 파일 경로).
+ * ⚠ 에이전트의 HOME 에 받으면 지난 차례가 그 자리에 심어 둔 것을 넓힌 정책 아래에서 쓰거나 돌린다(보안 리뷰 #36)
+ */
+const installEnv = (): Record<string, string> => ({ HOME: BROWSER_INSTALL_HOME, LANG: "C.UTF-8" });
 
 /** 데몬은 에이전트 사용자로 부른다 */
 const asAgent = { env: browserEnv(), user: SANDBOX_AGENT.name } as const;
@@ -132,8 +136,8 @@ const installBrowser = async (machine: SandboxMachine, policy: ReturnType<typeof
     await ensured(machine, "ln", ["-sf", BIN, "/usr/local/bin/agent-browser"], { sudo: true });
     // ⚠ `--with-deps` 는 Chromium 의 시스템 라이브러리를 패키지 관리자(dnf)로 깐다. root 가 아니면 CLI 가 스스로 sudo 를 부른다(agent-browser 문서)
     await ensured(machine, BIN, ["install", "--with-deps"], { env: installEnv() });
-    // ⚠ 에이전트 사용자는 sudo 가 없어 시스템 라이브러리는 위에서 깔고, Chromium 만 그 사용자의 HOME 에 다시 받는다. 데몬은 제 HOME 에서 찾는다
-    await ensured(machine, BIN, ["install"], asAgent);
+    // 판이 붙은 Chromium 의 자리를 고정 경로로 잇는다. 데몬은 이 경로로 띄운다
+    await ensured(machine, "bash", ["-c", `ln -sfn "$(ls -d ${BROWSER_INSTALL_HOME}/.agent-browser/browsers/chrome-*/chrome | sort -V | tail -1)" ${BROWSER_EXECUTABLE}`], { env: installEnv() });
     await machine.writeFiles([{ path: marker, content: utf8(AGENT_BROWSER_VERSION) }]);
 };
 
@@ -237,17 +241,22 @@ const openSeat = async (options: SandboxHostOptions, seat: RunnerSeat, request: 
         const policy = sandboxNetworkPolicy({ networking, required: options.required });
         // ⚠ 이미 깔린 자리에서는 정책을 건드리지 않는다. 도는 차례가 연 MCP 호스트와 네트워크 시크릿의 헤더 주입이 그대로 남는다
         let widened = false;
+        // ⚠ 넓히는 동안은 설치의 잠금을 쥐고 에이전트 사용자의 프로세스를 멈춘다(보안 리뷰 #36). 되돌린 뒤에야 다시 움직인다
+        const installing = frozenWhileWidened(machine);
+        const runner = frozenWhileWidened(machine);
 
         try
         {
             await ensureAgent(machine);
-            // ⚠ 브라우저 설치는 남의 설치를 기다릴 수 있다. 실행기 때문에 넓힌 정책은 기다리기 전에 되돌린다
-            if (await ensureRunner(machine, options.bundle(), policy))
+            // ⚠ 브라우저 설치는 남의 설치를 기다릴 수 있다. 실행기 때문에 넓힌 정책은 기다리기 전에 되돌리고 에이전트를 다시 움직인다
+
+            if (await ensureRunner(runner.machine, options.bundle(), policy))
             {
                 await machine.setNetwork(policy);
+                await runner.thaw();
             }
 
-            widened = await ensureBrowser(machine, policy);
+            widened = await ensureBrowser(installing.machine, policy);
         }
         catch (error)
         {
@@ -262,6 +271,10 @@ const openSeat = async (options: SandboxHostOptions, seat: RunnerSeat, request: 
                 // ⚠ 되돌리는 정책에는 차례의 MCP 호스트 · 시크릿이 없다. 깔던 동안 돈 차례는 다음 차례에 제 정책을 다시 건다
                 await machine.setNetwork(policy);
             }
+
+            // ⚠ 정책을 되돌리지 못하면 멈춘 채 둔다. 넓힌 채로 에이전트를 움직이지 않는다
+            await runner.thaw();
+            await installing.thaw();
         }
 
         await ensureStream(machine);

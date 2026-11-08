@@ -213,6 +213,10 @@ export const autoAllowedTools = (appId: string, tools: ReadonlyArray<AppToolInfo
 export const askedTools = (appId: string, tools: ReadonlyArray<AppToolInfo>, connection: ToolConnection = OPEN, policies: ToolPolicies = {}): ReadonlyArray<string> =>
     gateOfTools(tools.filter((tool) => modelCallable(tool, connection)), policies).ask.map((name) => appToolName(appId, name));
 
+/** 조직이 「승인 필요」로 적어 둔 도구 이름. 서버의 도구 목록과 상관없이 정책의 줄에서 읽는다 */
+const persistedAsks = (appId: string, policies: ToolPolicies): ReadonlyArray<string> =>
+    Object.entries(policies).filter(([, policy]) => policy === "ask").map(([tool]) => appToolName(appId, tool));
+
 /** 모델의 맥락에서 뺄 앱의 도구. 화면만 부르는 도구와 지금 연결 · 범위로 부를 수 없는 도구(범위가 모자란 도구 · 403 을 받아 막힌 도구)다 */
 export const hiddenTools = (appId: string, tools: ReadonlyArray<AppToolInfo>, connection: ToolConnection = OPEN): ReadonlyArray<string> =>
     tools.filter((tool) => !modelCallable(tool, connection)).map((tool) => appToolName(appId, tool.name));
@@ -366,7 +370,8 @@ export const appTurn = async (apps: ReadonlyArray<AppManifest>, sessionId: strin
         },
         servers,
         allowedTools: usable.flatMap(({ app, tools, connection, policies }) => autoAllowedTools(app.id, tools, connection, policies)),
-        alwaysAsk: usable.flatMap(({ app, tools, connection, policies }) => askedTools(app.id, tools, connection, policies)),
+        // ⚠ 조직이 「승인 필요」로 정한 도구는 도구 목록을 읽지 못한 차례에도 묻는다. 서버는 그대로 실리고 SDK 가 따로 도구를 찾기 때문이다(실패 시 열리지 않는다)
+        alwaysAsk: [...new Set(usable.flatMap(({ app, tools, connection, policies }) => [...askedTools(app.id, tools, connection, policies), ...persistedAsks(app.id, policies)]))],
         disallowedTools: [...held, ...usable.flatMap(({ app, tools, connection }) => hiddenTools(app.id, tools, connection))],
         observe: (raw) =>
         {
