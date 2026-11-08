@@ -9,7 +9,7 @@ const all = [brief, channel, app];
 
 describe("멘션", () =>
 {
-    it("@ 뒤의 글로 파일 · 채널 · 앱을 거른다. 고른 것은 말 머리의 칩으로 서고 지울 수 있다", () =>
+    it("글 끝의 @ 뒤의 글로 파일 · 채널 · 앱을 거른다. 이름이 그 글로 시작하는 것이 앞이다", () =>
     {
         expect(mentionQuery("이거 봐 줘")).toBeUndefined();
         expect(mentionQuery("메일 a@b")).toBeUndefined();
@@ -17,7 +17,10 @@ describe("멘션", () =>
         expect(mentionMatches("이거 @", all, [])).toEqual(all);
         expect(mentionMatches("@마케", all, [])).toEqual([channel, brief]);
         expect(mentionMatches("@할", all, [])).toEqual([app]);
+    });
 
+    it("고른 것은 설명을 떼고 한 번만 더하며, 목록에서 빠지고, 글 끝의 @낱말은 걷는다", () =>
+    {
         const picked = addMention([], brief);
 
         expect(picked).toEqual([{ kind: "file", space: "team:t1", path: "brief.md", label: "brief.md" }]);

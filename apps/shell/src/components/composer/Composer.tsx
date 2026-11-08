@@ -4,12 +4,14 @@ import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent } from
 
 import { Button } from "@os-playground/ui/components/button";
 import { Textarea } from "@os-playground/ui/components/textarea";
-import { AtSign, FileText, Mic, Square, X } from "@os-playground/ui/icons";
+import { FileText, Mic, Square, X } from "@os-playground/ui/icons";
 import { modelOf, type TurnOptions } from "@os-playground/session";
 
 import { Excerpts } from "@/components/transcript/turns";
 import { keyAction, MAX_UPLOAD_BYTES, placeholderFor, slashMatches } from "@/lib/composer";
 import { addMention, mentionKey, mentionMatches, withoutQuery, type Mention, type MentionCandidate } from "@/lib/mentions";
+
+import { MentionChips, MentionList } from "./MentionParts";
 import { readUpload, type Upload } from "@/lib/sessionApi";
 
 import { ContextRing, ModeMenu, ModelMenu, PlusMenu } from "./menus";
@@ -139,15 +141,7 @@ export function Composer(props: ComposerProps)
                 {hasExtras
                     ? (
                         <div className="flex flex-wrap gap-2 pt-1">
-                            {mentions.map((mention) => (
-                                <span key={mentionKey(mention)} data-slot="mention-chip" className="flex h-7 items-center gap-1 rounded-md border border-border bg-muted px-2 text-[length:var(--ui-text-xs)]">
-                                    <AtSign className="size-3 shrink-0" aria-hidden />
-                                    <span className="max-w-48 truncate">{mention.label}</span>
-                                    <button type="button" aria-label={`${mention.label} 빼기`} className="rounded p-0.5 hover:bg-background" onClick={() => setMentions((current) => current.filter((other) => mentionKey(other) !== mentionKey(mention)))}>
-                                        <X className="size-3" aria-hidden />
-                                    </button>
-                                </span>
-                            ))}
+                            <MentionChips mentions={mentions} onRemove={(mention) => setMentions((current) => current.filter((other) => mentionKey(other) !== mentionKey(mention)))} />
                             {attached.map((item) => (
                                 <div key={item.id} className="relative">
                                     {item.preview === undefined
@@ -173,22 +167,7 @@ export function Composer(props: ComposerProps)
                             ))}
                         </ul>
                     )}
-                {found === undefined
-                    ? null
-                    : (
-                        <ul role="listbox" aria-label="멘션" className="flex max-h-56 flex-col overflow-y-auto rounded-lg border border-border bg-popover py-1 text-[length:var(--ui-text-sm)]">
-                            {found.length === 0
-                                ? <li className="px-3 py-1.5 text-muted-foreground">맞는 파일 · 채널 · 앱이 없어요.</li>
-                                : found.map((candidate, index) => (
-                                    <li key={mentionKey(candidate)} role="option" aria-selected={index === highlight}>
-                                        <button type="button" className={`flex w-full min-w-0 items-baseline gap-2 px-3 py-1.5 text-left ${index === highlight ? "bg-muted" : ""}`} onMouseDown={(event) => event.preventDefault()} onClick={() => pickMention(candidate)}>
-                                            <span className="truncate">{candidate.label}</span>
-                                            <span className="ml-auto shrink-0 truncate text-[length:var(--ui-text-xs)] text-muted-foreground">{candidate.detail}</span>
-                                        </button>
-                                    </li>
-                                ))}
-                        </ul>
-                    )}
+                {found === undefined ? null : <MentionList found={found} highlight={highlight} onPick={pickMention} />}
                 <div className="flex items-end gap-2">
                     <PlusMenu onAttach={() => picker.current?.click()} onSlash={() => { setText("/"); box.current?.focus(); }} connectors={props.connectors} />
                     <Textarea
@@ -224,38 +203,24 @@ export function Composer(props: ComposerProps)
                                 return;
                             }
 
-                            if (matches !== undefined && matches.length > 0 && ["ArrowDown", "ArrowUp", "Tab", "Enter"].includes(event.key) && !event.shiftKey)
+                            // ⚠ 슬래시 명령 목록과 멘션 목록은 같은 열쇠로 고른다. ↑ ↓ 로 옮기고 ↵ 나 Tab 으로 넣는다
+                            const choices = matches !== undefined && matches.length > 0
+                                ? { count: matches.length, pick: (index: number) => insertSlash(matches[index] ?? matches[0] ?? "") }
+                                : found !== undefined && found.length > 0
+                                    ? { count: found.length, pick: (index: number) => pickMention(found[index] ?? found[0]) }
+                                    : undefined;
+
+                            if (choices !== undefined && ["ArrowDown", "ArrowUp", "Tab", "Enter"].includes(event.key) && !event.shiftKey && !event.nativeEvent.isComposing)
                             {
                                 event.preventDefault();
 
                                 if (event.key === "ArrowDown" || event.key === "ArrowUp")
                                 {
-                                    setHighlight((current) => (current + (event.key === "ArrowDown" ? 1 : matches.length - 1)) % matches.length);
+                                    setHighlight((current) => (current + (event.key === "ArrowDown" ? 1 : choices.count - 1)) % choices.count);
                                 }
                                 else
                                 {
-                                    insertSlash(matches[highlight] ?? matches[0] ?? "");
-                                }
-
-                                return;
-                            }
-
-                            if (found !== undefined && found.length > 0 && ["ArrowDown", "ArrowUp", "Tab", "Enter"].includes(event.key) && !event.shiftKey && !event.nativeEvent.isComposing)
-                            {
-                                event.preventDefault();
-
-                                if (event.key === "ArrowDown" || event.key === "ArrowUp")
-                                {
-                                    setHighlight((current) => (current + (event.key === "ArrowDown" ? 1 : found.length - 1)) % found.length);
-                                }
-                                else
-                                {
-                                    const chosen = found[highlight] ?? found[0];
-
-                                    if (chosen !== undefined)
-                                    {
-                                        pickMention(chosen);
-                                    }
+                                    choices.pick(highlight);
                                 }
 
                                 return;
