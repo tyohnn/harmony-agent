@@ -4,10 +4,11 @@ import type { KernelConfig } from "../config";
 import { publicUrl } from "../grants";
 import { seedsSample } from "../workspace";
 import { runnerBundle, sampleFiles } from "./bundle";
-import { inlineHost, type RunnerHost } from "./host";
+import { inlineHost, type BrowserHost, type RunnerHost } from "./host";
 import { runnerKind } from "./kind";
 import { processHost } from "./local";
-import { sandboxHost } from "./sandbox";
+import { sandboxHost, type SandboxHostOptions } from "./sandbox";
+import { sandboxBrowserHost } from "./sandbox-browser";
 import { vercelCredentials, vercelSandboxes } from "./vercel-sandbox";
 
 /**
@@ -21,28 +22,51 @@ export const requiredHosts = (env: NodeJS.ProcessEnv): ReadonlyArray<string> =>
 export const sandboxPrefix = (env: NodeJS.ProcessEnv): string =>
     (env.KERNEL_SANDBOX_PREFIX ?? "") === "" ? `os-${env.VERCEL_ENV ?? "local"}` : (env.KERNEL_SANDBOX_PREFIX ?? "");
 
+/**
+ * 고정 주소의 브라우저(13b). `KERNEL_BROWSER_STREAM_URL` 이 있으면 어느 자리든 그 스트림을 돌려준다. e2e 가 가짜 스트림을 세워 창의 곁칸을 재고,
+ * 로컬 개발이 제 기계의 agent-browser 스트림(`ws://127.0.0.1:9223`)을 볼 때 쓴다. 열쇠는 확인하지 않으므로 샌드박스 밖에서만 쓴다.
+ */
+const fixedBrowserHost = (url: string): BrowserHost => ({ open: async () => ({ kind: "ready", url }) });
+
+/** 이 서버의 브라우저 어댑터(13b). 샌드박스 어댑터는 자리의 샌드박스에 띄우고, 그 밖에는 Vercel 이 아닌 곳에서 고정 주소가 있을 때만 있다 */
+const browserHostOf = (sandbox: SandboxHostOptions | undefined, env: NodeJS.ProcessEnv): BrowserHost | undefined =>
+{
+    if (sandbox !== undefined)
+    {
+        return sandboxBrowserHost(sandbox);
+    }
+
+    // ⚠ 고정 주소는 열쇠를 확인하지 않고 어느 조직 · 자리에나 같은 스트림을 준다. 샌드박스 어댑터와 Vercel 에서는 읽지 않는다
+    const fixed = env.VERCEL === undefined ? (env.KERNEL_BROWSER_STREAM_URL ?? "") : "";
+
+    return fixed === "" ? undefined : fixedBrowserHost(fixed);
+};
+
+const withBrowser = (host: RunnerHost, browser: BrowserHost | undefined): RunnerHost => (browser === undefined ? host : { ...host, browser });
+
 /** 이 서버의 실행기 어댑터 */
 export const runnerHost = (config: Pick<KernelConfig, "root">, env: NodeJS.ProcessEnv = process.env): RunnerHost =>
 {
     switch (runnerKind(env))
     {
         case "inline":
-            return inlineHost();
+            return withBrowser(inlineHost(), browserHostOf(undefined, env));
         case "process":
-            return processHost(config.root);
+            return withBrowser(processHost(config.root), browserHostOf(undefined, env));
         case "sandbox":
         {
             const credentials = vercelCredentials(env);
-
-            return sandboxHost({
+            const options: SandboxHostOptions = {
                 api: vercelSandboxes(credentials === undefined ? {} : { credentials }),
                 bundle: () => runnerBundle(config.root),
                 sample: () => seedsSample(env) ? sampleFiles(config.root) : [],
                 prefix: sandboxPrefix(env),
                 required: requiredHosts(env),
-            });
+            };
+
+            return withBrowser(sandboxHost(options), browserHostOf(options, env));
         }
     }
 };
 
-export type { RunnerHost, RunnerLink, RunnerSeat } from "./host";
+export type { BrowserEndpoint, BrowserHost, BrowserOpenRequest, BrowserViewer, RunnerHost, RunnerLink, RunnerSeat } from "./host";
