@@ -59,11 +59,13 @@ export const withPolicies = (policies: Policies, changes: ReadonlyArray<ToolPerm
 };
 
 /**
- * 에이전트의 MCP 서버 줄에 보일 조직 한계. 서버 이름이 앱 번호이거나 서버 주소가 같은 설치한 커넥터가 짝이고, 짝이 없으면 한계도 없다.
+ * 에이전트의 MCP 서버 줄에 보일 조직 한계. 서버 이름이 앱 번호인 설치한 커넥터가 짝이고, 없으면 서버 주소가 같은 커넥터가 짝이다. 짝이 없으면 한계도 없다.
+ *
+ * ⚠ 이름이 먼저다. 같은 서버 주소로 여러 앱을 설치할 수 있어서, 주소로 먼저 찾으면 목록에서 앞선 다른 앱의 한계를 보인다.
  */
 export const limitOfServer = (apps: ReadonlyArray<{ readonly appId: string; readonly url: string; readonly policies: Policies }>, server: { readonly name: string; readonly url: string }): OrgLimit | undefined =>
 {
-    const found = apps.find((app) => app.appId === server.name || app.url === server.url);
+    const found = apps.find((app) => app.appId === server.name) ?? apps.find((app) => app.url === server.url);
 
     return found === undefined ? undefined : orgLimitOf(found.policies);
 };

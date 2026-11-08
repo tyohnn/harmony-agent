@@ -80,6 +80,16 @@ describe("에이전트의 MCP 서버와 조직 한계", () =>
         expect(limitOfServer(apps, { name: "docs", url: "https://mcp.notion.com/mcp" })).toEqual({ ask: 1, block: 1 });
     });
 
+    it("서버 이름이 앱 번호인 커넥터가 주소만 같은 커넥터보다 먼저다. 같은 서버를 여러 이름으로 설치해도 그 이름의 한계를 보인다", () =>
+    {
+        const shared = [
+            { appId: "notes", url: "https://mcp.notion.com/mcp", policies: {} },
+            ...apps,
+        ];
+
+        expect(limitOfServer(shared, { name: "notion", url: "https://mcp.notion.com/mcp" })).toEqual({ ask: 1, block: 1 });
+    });
+
     it("짝인 커넥터가 없으면 한계도 없다", () =>
     {
         expect(limitOfServer(apps, { name: "linear", url: "https://mcp.linear.app/mcp" })).toBeUndefined();
