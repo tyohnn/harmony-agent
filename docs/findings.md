@@ -1021,3 +1021,19 @@ Console 열쇠(`CLAUDE_API_KEY`)로 뜬 아홉 녹취와, 그것으로 도는 e2
 | 마감에 닿아 멈춤(`interrupt`)을 보내면 SDK 는 결과 메시지 없이 「Claude Code returned an error result: [ede_diagnostic] result_type=user …」로 던진다. 처음엔 이것을 실패로 내 차례가 끝났다. 멈춤을 보낸 뒤의 오류는 끊긴 조각으로 읽도록 고쳤다. 「멈춘 차례의 결과는 `success` 가 아니다」는 맞았다(결과가 아예 없다) | 실물(마감 8초, 같은 날), 녹취는 남기지 않았다 |
 | 고친 뒤 마감 7초로 돌리자 두 번째 도구에서 거절 → `turn.sliced` → 다음 조각이 SDK 의 같은 세션(`session.started` 의 번호가 같다)을 `resume` 으로 잇고, 거절된 호출을 같은 넣은 값으로 다시 불러 잘 끝났다 | 실물, 녹취 `recordings/20261107-074927.jsonl` |
 | 단계를 처음 띄울 때 실행기 준비에 12초쯤 걸렸고, 데운 뒤에는 2초쯤이다. 마감이 짧으면 첫 도구부터 거절될 수 있다. 기본 마감(10분)에서는 문제가 아니다 | 같은 실물들 |
+
+## 자리마다의 샌드박스(2026-11-08, C-6)
+
+이 컨테이너에서 팀의 Vercel 프로젝트(`os-playground`)에 샌드박스를 켜 실행기 어댑터(`runner/sandbox.ts`)를 그대로 돌렸다. 모델의 길은 닿지 않는 주소로 두어
+모델이 답하는 차례는 아니다(창이 샌드박스에서 닿지 않는다). 시험에 쓴 샌드박스는 `os-probe-c6` · `os-smoke-…` 둘이다.
+
+| 본 것 | 근거 |
+|---|---|
+| 이름 있는 지속 샌드박스(`getOrCreate`, `node24`, vCPU 2)는 1초 안에 선다. 사용자는 `vercel-sandbox`(uid 1000), HOME 은 `/home/vercel-sandbox`, 작업 자리는 `/vercel/sandbox`, Node 24.22 · npm 11.19 · git 2.49, 디스크 32GB 다 | 실물 |
+| detached 명령에 `stdin: true` 로 띄우면 `writeStdin` 으로 쓴 줄이 그대로 들어가고, stdout 은 `logs()` 흐름으로 줄 단위로 온다. `closeStdin` 뒤 명령이 0 으로 끝나고 흐름도 닫힌다 | 실물 |
+| 처음 여는 자리: 샌드박스 만들기 · 실행기 묶음 쓰기 · SDK(`0.3.318`) 깔기 · 작업 폴더 펼치기 · 실행기 띄우기까지 13초 뒤에 SDK 의 첫 훅이 왔다. 두 번째 차례는 2.1초 | 실물 |
+| 실행기는 샌드박스 안에서 `system/init`(cwd `/vercel/sandbox/work`) → 훅 → 모델 재시도 열 번 → `result` → `context` → `end` 까지 냈고, 서버가 보낸 훅의 답을 받아 이어 갔다 | 실물 |
+| Limited(`allowed_hosts: []`) 정책을 건 샌드박스에서 `curl https://github.com` 은 이름을 풀지 못한다(`Could not resolve host`) | 실물 |
+| 샌드박스의 셸에서 `env` 에 `ANTHROPIC_*` 가 없다(실행기 프로세스의 환경에만 있다) | 실물. `/proc/<실행기>/environ` 은 같은 사용자라 읽힌다(추측, 재지 않았다) |
+| SDK 는 `https://vercel.com/api` 를 부르고 제 undici `dispatcher` 를 실어 `HTTPS_PROXY` 를 무시한다. 프록시 뒤에서 시험하려면 `fetch` 를 넣어 `dispatcher` 를 빼야 한다(`vercelSandboxes({ fetch })`) | 실물 |
+| Hobby 의 동시 샌드박스는 10개다. Pro 의 한도는 문서에서 찾지 못했다 | 문서(Vercel Sandbox 의 Harbor 예) |

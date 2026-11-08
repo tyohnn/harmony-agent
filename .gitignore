@@ -68,3 +68,6 @@ supabase/.env
 
 # pr:check 의 상태와 결과(scripts/pr-check.mjs)
 .pr-check
+
+# 샌드박스에 싣는 실행기 묶음(scripts/build-runner.mjs 가 짓는다)
+packages/kernel/dist/

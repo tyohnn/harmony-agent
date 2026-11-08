@@ -94,4 +94,15 @@ describe("자리의 디스크에 드라이브를 맞추는가(Vercel 보안 리�
         expect(seatDriveMirrors({ VERCEL: "1", KERNEL_SEAT_DRIVE: "on" })).toBe(true);
         expect(seatDriveMirrors({ KERNEL_SEAT_DRIVE: "off" })).toBe(false);
     });
+
+    it("자리마다 기계를 나누는 어댑터(샌드박스)에서는 Vercel · production 에서도 맞춘다", () =>
+    {
+        expect(seatDriveMirrors({ VERCEL: "1" }, true)).toBe(true);
+        expect(seatDriveMirrors({ NODE_ENV: "production" }, true)).toBe(true);
+    });
+
+    it("KERNEL_SEAT_DRIVE=off 면 자리마다 기계를 나누는 어댑터에서도 맞추지 않는다", () =>
+    {
+        expect(seatDriveMirrors({ VERCEL: "1", KERNEL_SEAT_DRIVE: "off" }, true)).toBe(false);
+    });
 });

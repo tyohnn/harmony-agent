@@ -1,0 +1,52 @@
+import { describe, expect, it } from "vitest";
+
+import { hostOfUrl, PACKAGE_MANAGER_HOSTS, sandboxNetworkPolicy } from "./sandbox-network";
+
+/**
+ * 자리 샌드박스의 네트워크 정책(실행 구조 C-6). 환경의 `networking` 을 Vercel Sandbox 의 정책으로 옮긴다.
+ */
+describe("sandboxNetworkPolicy", () =>
+{
+    const required = ["os.example.com", "abc.supabase.co"];
+
+    it("Unrestricted 환경은 모든 호스트를 연다", () =>
+    {
+        expect(sandboxNetworkPolicy({ networking: { type: "unrestricted" }, required })).toBe("allow-all");
+    });
+
+    it("Limited 환경은 적은 호스트와 실행기가 꼭 닿을 호스트만 연다", () =>
+    {
+        expect(sandboxNetworkPolicy({ networking: { type: "limited", allowed_hosts: ["api.github.com"] }, required, mcpHosts: ["mcp.notion.com"] }))
+            .toEqual({ allow: ["api.github.com", "os.example.com", "abc.supabase.co"] });
+    });
+
+    it("적은 호스트가 없어도 실행기가 꼭 닿을 호스트는 연다", () =>
+    {
+        expect(sandboxNetworkPolicy({ networking: { type: "limited" }, required })).toEqual({ allow: required });
+    });
+
+    it("패키지 관리자를 허용하면 패키지 저장소의 호스트를 더한다", () =>
+    {
+        expect(sandboxNetworkPolicy({ networking: { type: "limited", allow_package_managers: true }, required })).toEqual({ allow: [...required, ...PACKAGE_MANAGER_HOSTS] });
+    });
+
+    it("MCP 서버를 허용하면 차례에 실린 MCP 서버의 호스트를 더한다", () =>
+    {
+        expect(sandboxNetworkPolicy({ networking: { type: "limited", allow_mcp_servers: true }, required, mcpHosts: ["mcp.notion.com"] })).toEqual({ allow: [...required, "mcp.notion.com"] });
+    });
+
+    it("같은 호스트는 소문자로 맞춰 한 번만 싣는다", () =>
+    {
+        expect(sandboxNetworkPolicy({ networking: { type: "limited", allowed_hosts: ["OS.example.com"], allow_mcp_servers: true }, required, mcpHosts: ["os.example.com"] }))
+            .toEqual({ allow: ["os.example.com", "abc.supabase.co"] });
+    });
+});
+
+describe("hostOfUrl", () =>
+{
+    it("주소의 호스트를 소문자로 꺼내고, 주소가 아니면 비운다", () =>
+    {
+        expect(hostOfUrl("https://OS.example.com:8443/api/x")).toBe("os.example.com");
+        expect(hostOfUrl("os.example.com")).toBeUndefined();
+    });
+});

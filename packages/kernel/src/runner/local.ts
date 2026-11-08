@@ -2,8 +2,7 @@ import { spawn } from "node:child_process";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 
-import type { KernelConfig } from "../config";
-import { inlineHost, messageQueue, type RunnerHost } from "./host";
+import { messageQueue, type RunnerHost } from "./host";
 import { decodeFromRunner, encodeLine, type FromRunner } from "./wire";
 
 /**
@@ -12,7 +11,7 @@ import { decodeFromRunner, encodeLine, type FromRunner } from "./wire";
  * ⚠ **실행기는 TS 그대로 `tsx` 로 돈다.** 커널은 빌드하지 않는 패키지이고, 창의 번들 밖에서 저장소의 원본을 읽는다(`config.root`).
  * ⚠ **자식 프로세스의 환경은 서버가 고른 것(`host.ts` 의 `runnerEnv`)과 그 차례의 대리 열쇠다**(C-5). `os` 서버는 열쇠 없이 stdio 의 연결로 잇는다(`link-mcp.ts`). 모델의 진짜 열쇠는 가지 않는다(`KERNEL_TURN_PROXY=off` 만 옛 길로 준다). 명세에는 싣지 않는다.
  * ⚠ 실행기의 stderr 는 서버의 stderr 로 흘린다. stdout 은 연결만 쓴다(`main.ts` 가 `console.log` 를 stderr 로 돌린다).
- * ⚠ 어댑터 고르기(`KERNEL_RUNNER`): `process`(기본) · `inline`(같은 프로세스). Vercel 에서는 원본이 없어 `inline` 이다.
+ * ⚠ 어댑터 고르기(`KERNEL_RUNNER`)는 `select.ts` 의 `runnerHost` 에 있다.
  */
 export const RUNNER_ENTRY = join("packages", "kernel", "src", "runner", "main.ts");
 
@@ -79,8 +78,3 @@ export const processHost = (root: string, entry: string = join(root, RUNNER_ENTR
     },
 });
 
-/** 이 서버의 실행기 어댑터 */
-export const runnerHost = (config: Pick<KernelConfig, "root">, env: NodeJS.ProcessEnv = process.env): RunnerHost =>
-    env.KERNEL_RUNNER === "inline" || (env.KERNEL_RUNNER === undefined && env.VERCEL !== undefined) ? inlineHost() : processHost(config.root);
-
-export type { RunnerHost, RunnerLink, RunnerSeat } from "./host";

@@ -14,8 +14,8 @@ import { ASK_FAILED, HOLD_FAILED, holdsUntilAnswered, hookAnswer, noteSystemCall
 
 export { MEASURED_AT } from "./real-answers";
 import type { RunContext } from "./run";
-import { runnerEnv } from "./runner/host";
-import { runnerHost, type RunnerHost, type RunnerLink } from "./runner/local";
+import { runnerEnv, type SeatComputer } from "./runner/host";
+import { runnerHost, type RunnerHost, type RunnerLink } from "./runner/select";
 import type { TurnSpec } from "./runner/spec";
 import type { PermissionAnswer } from "./runner/wire";
 import { runningTasks } from "./running-tasks";
@@ -77,6 +77,8 @@ export interface RealTurn
     readonly transcripts?: TurnTranscripts;
     /** 실행기의 자리(`runner/host.ts` 의 `seatKey`). 배포가 있으면 `<배포>/<자리>`, 없으면 `session/<세션>` 이다. 주지 않으면(테스트) `session` 이다 */
     readonly seat?: string;
+    /** 자리의 컴퓨터 규격(배포의 컴퓨터가 뜬 설정, 없으면 배포가 가리키는 환경). 샌드박스 어댑터가 자리의 샌드박스를 켤 때 읽는다 */
+    readonly computer?: SeatComputer;
     /** 조각으로 도는 차례의 마감(`slice.ts`). 주면 도구의 경계에서 끊고 `turn.sliced` 로 끝난다. 주지 않으면 끝까지 돈다 */
     readonly slice?: SliceDeadlines;
     /** 차례를 멈추는 손잡이를 넘겨받는다. 사람이 멈춤 단추를 누르면 부른다 */
@@ -208,7 +210,7 @@ export const runReal = async (context: RunContext, config: KernelConfig, turn: R
     const stops = new Map<string, () => void>();
     // ⚠ 실행기에는 고른 환경과 모델의 길만 넘긴다. 실행기 안의 모델이 셸로 환경을 읽을 수 있다(`runner/host.ts` 의 `runnerEnv`).
     //    `os` 서버는 열쇠 없이 이 연결로 잇는다(`system-tools/link.ts`)
-    const link: RunnerLink = host.open({ key: turn.seat ?? "session" }, { ...runnerEnv(config.sdkEnv), ...modelEnvOf(config.sdkEnv, turn.proxy) });
+    const link: RunnerLink = host.open({ key: turn.seat ?? "session", ...(turn.computer === undefined ? {} : { computer: turn.computer }) }, { ...runnerEnv(config.sdkEnv), ...modelEnvOf(config.sdkEnv, turn.proxy) });
     const systemLinks = new Map((turn.system?.linked ?? []).flatMap((server) =>
     {
         const opened = turn.system?.link?.((message) => link.send({ type: "mcp", server, message }));

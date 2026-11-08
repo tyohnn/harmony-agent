@@ -12,8 +12,12 @@
 | `drive.ts` | 자리의 디스크에 맞춘 드라이브의 디스크 쪽 일(실행 구조 C-3). 차례 앞에 디스크의 판을 알리고 받은 답대로 받고 지운다(`pullDrive`: 서명한 주소면 바로 받는다). 차례 끝에는 해시가 바뀐 파일과 새 파일을 차례 하나의 상한(`batch`)까지 보낸다(`pushDrive`). 맞춘 목록과 잠금 폴더를 두고, 링크와 하드 링크는 따라가지 않는다 |
 | `transcript.ts` | 대화 기록 옮겨 적기의 실행기 쪽(SDK 의 `sessionStore`). 쓰기와 읽기를 서버에 묻고, 장부에 없으면 디스크(`~/.claude/projects`)의 기록을 올린 뒤 그것으로 이어 간다. 서버 쪽은 `../transcripts.ts` |
 | `execute.ts` | 실행기의 몸통(`executeTurn`). 명세에 드라이브가 있으면 SDK 를 열기 전에 받고 `end` 앞에 올린다. 명세를 SDK 옵션으로 옮기고(`optionsOf`), 훅은 SDK 의 `HOOK_EVENTS` 를 모두(`OBSERVED`) 듣고 서버에 묻는다. 승인은 서버에 묻는다. 넣은 값과 「항상 허용」의 규칙은 실행기가 들고 있다가 서버가 `keepRules` 라고 하면 싣는다. 객관식 물음의 허락에는 서버가 준 사람의 답(`answers`)을 넣은 값에 붙인다. Stop 훅의 답이 재라고 하면 문맥을 재고 결과 뒤에 `context` 로 보낸다 |
-| `host.ts` | 「배포 × 자리의 실행기를 띄운다」 포트(`RunnerHost`) · 자리의 이름(`seatKey`) · 실행기에 넘길 환경 고르기(`runnerEnv`) · 같은 프로세스 어댑터(`inlineHost`, 말을 줄로 옮겼다 다시 읽는다) · 비동기 줄(`messageQueue`) |
-| `local.ts` | 로컬 어댑터(`processHost`): 차례마다 `node --import tsx runner/main.ts` 자식 프로세스. 연결을 닫고 5초 안에 나가지 않으면 끝낸다. 어댑터 고르기(`runnerHost`: `KERNEL_RUNNER=inline` 이거나 Vercel 이면 같은 프로세스) |
+| `host.ts` | 「배포 × 자리의 실행기를 띄운다」 포트(`RunnerHost`, 자리마다 기계를 나누는지 `isolatesSeats` · 자리의 규격 `SeatComputer`) · 자리의 이름(`seatKey`) · 실행기에 넘길 환경 고르기(`runnerEnv`) · 같은 프로세스 어댑터(`inlineHost`, 말을 줄로 옮겼다 다시 읽는다) · 비동기 줄(`messageQueue`) |
+| `local.ts` | 로컬 어댑터(`processHost`): 차례마다 `node --import tsx runner/main.ts` 자식 프로세스. 연결을 닫고 5초 안에 나가지 않으면 끝낸다 |
+| `select.ts` | 어댑터 고르기(`runnerKind` · `runnerHost`: `KERNEL_RUNNER` 가 없으면 Vercel 은 `sandbox`, 로컬은 `process`. `inline` 은 비상구)와 샌드박스의 배선(꼭 닿을 호스트 `requiredHosts` · 이름의 머리 `sandboxPrefix`) |
+| `sandbox.ts` | 샌드박스 어댑터(C-6, `sandboxHost`): 배포 × 자리마다 지속 샌드박스 하나(`sandboxName`). 처음 여는 자리에 SDK 와 작업 폴더를 깔고, 차례마다 실행기 묶음과 플러그인을 다시 쓰고 환경의 네트워크 정책(규격이 없으면 꼭 닿을 호스트만)을 건 뒤 실행기를 detached 명령으로 띄워 stdin · stdout 의 줄로 말한다. 명세의 경로를 샌드박스의 자리로 바꾸고(`sandboxSpec`) 환경은 차례의 열쇠만 고른다(`sandboxEnv`). 샌드박스의 포트(`SandboxApi`)는 테스트가 가짜를 넣는다 |
+| `vercel-sandbox.ts` | 샌드박스 포트의 Vercel Sandbox 구현(`vercelSandboxes`). Vercel 에서는 OIDC, 로컬은 `VERCEL_TOKEN` · `VERCEL_TEAM_ID` · `VERCEL_PROJECT_ID` |
+| `bundle.ts` | 샌드박스에 싣는 실행기 묶음(`scripts/build-runner.mjs` 가 짓는 `packages/kernel/dist/runner/`)과 본보기 저장소의 파일 |
 | `serve.ts` · `main.ts` | 실행기 프로세스의 입구. 첫 말 `start` 로 차례를 열고 끝나면 나간다. stdout 은 연결만 쓴다 |
 | `sdk.ts` | 실행기가 쓰는 SDK 의 자리(`SdkQuery`). 테스트는 녹취를 다시 내는 가짜(`../testing/fake-sdk.ts`)를 넣는다 |
 
@@ -21,7 +25,7 @@
 
 - ⚠ **실행기는 판정하지 않는다.** 장부 · 허락의 장부 · 사람의 답이 드는 일은 모두 서버가 하고, 실행기는 서버의 답을 SDK 에 그대로 돌려준다.
   실행기가 서버의 모듈(장부 · 설정 · 앱)을 부르지 않아야 샌드박스로 옮길 수 있다. 실행기 쪽 파일(`execute.ts` · `serve.ts` · `main.ts` ·
-  `spec.ts` · `wire.ts` · `sdk.ts` · `drive.ts` · `transcript.ts` · `link-mcp.ts`)이 부르는 커널 파일은 `../context-usage.ts` 하나다. `host.ts` · `local.ts` 는 서버 쪽 어댑터다.
+  `spec.ts` · `wire.ts` · `sdk.ts` · `drive.ts` · `transcript.ts` · `link-mcp.ts`)이 부르는 커널 파일은 `../context-usage.ts` 하나다. `host.ts` · `local.ts` · `select.ts` · `sandbox.ts` · `vercel-sandbox.ts` · `bundle.ts` 는 서버 쪽 어댑터다. 실행기 쪽 파일을 바꾸면 묶음의 해시가 바뀌어 자리마다 SDK 를 다시 깐다.
 - ⚠ **실행기에는 진짜 비밀을 주지 않는다**(C-5). 모델의 열쇠 · 앱 API 의 열쇠 · 금고의 OAuth 토큰은 서버의 대리 창구(`../turn-proxy.ts`)가 붙인다.
   실행기는 차례마다 짧게 사는 대리 열쇠 하나와 창구의 주소만 받는다(모델의 길은 `ANTHROPIC_BASE_URL`, 앱 서버는 명세의 MCP 주소). `runnerEnv` 는 `ANTHROPIC_*` 를
   넘기지 않는다. 대리 열쇠는 어댑터가 실행기 프로세스의 환경으로 주고, 명세의 MCP 머리에는 `${…}` 자리만 적는다. ⚠ **`os` 서버는 열쇠를 두지 않는다**

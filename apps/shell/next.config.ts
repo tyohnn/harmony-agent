@@ -52,6 +52,13 @@ const nextConfig: NextConfig =
     // ⚠ pg 도 묶지 않는다. 고르는 네이티브 모듈(pg-native)을 찾다가 빌드가 경고로 덮인다
     serverExternalPackages: ["@anthropic-ai/claude-agent-sdk", "pg"],
 
+    // ⚠ 샌드박스 실행기 어댑터(C-6)는 서버 디스크의 실행기 묶음과 본보기 저장소를 읽어 자리의 샌드박스에 쓴다. 함수의 번들은 그 파일을 따라가지 못하므로 싣는다.
+    //    묶음은 `build` 가 먼저 짓는다(`scripts/build-runner.mjs`)
+    outputFileTracingIncludes: {
+        // `turbo.json` 은 커널이 저장소의 뿌리를 찾는 표지다(`config.ts` 의 `findRoot`)
+        "/**": ["../../packages/kernel/dist/runner/**", "../../examples/sample-project/**", "../../turbo.json"],
+    },
+
     // ⚠ Cache Components 를 처음부터 켠다. 요청 데이터를 <Suspense> 밖에서 읽으면 빌드가 실패한다.
     cacheComponents: true,
 
