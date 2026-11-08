@@ -21,6 +21,7 @@ import { memoryDeployments } from "./memory-deployments";
 import { memoryDrive } from "./memory-drive";
 import { memoryDriveShares } from "./memory-drive-shares";
 import { memoryEnvironments, usableEnvironment } from "./memory-environments";
+import { memoryVaults } from "./memory-vaults";
 import { memoryIdentity } from "./memory-identity";
 import { memoryInbox } from "./memory-inbox";
 import { memoryMembership } from "./memory-membership";
@@ -191,6 +192,7 @@ export const memoryStore = (state: LedgerState = emptyLedger(), hooks: LedgerHoo
         ...memorySystemTurns(state, hooks.turnShelf),
         ...memoryMarketplace(state, save),
         ...memoryEnvironments(state, save),
+        ...memoryVaults(state, save),
         ...memoryIdentity(state, save),
         ...memoryMembership(state, save),
 

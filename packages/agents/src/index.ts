@@ -4,7 +4,7 @@ export { acceptsTrigger, announcesRun, DEPLOYMENT_EVENT_TYPES, dueAt, hookMessag
 export type { DeploymentEventType, DeploymentRun, DeploymentStatus, HookTarget, NewRun, OutboundEvent, PausedReason, RunError, RunOutcome, RunSource, RunStatus, RunTrigger, Scheduled, StatusAction, StatusChange } from "./deployment";
 export { AGENT_TOOLSET, AgentConfig, AgentToolset, blankConfig, canonicalJson, CustomTool, decodeAgentConfig, McpServer, McpToolset, Multiagent, PermissionMode, PermissionPolicy, sameConfig, sameJson, updateOutcome } from "./definition";
 export type { Agent, AgentVersion, UpdateOutcome } from "./definition";
-export { ADVISOR_MODEL, agentToolset, BUILTIN_TOOLS, customTools, fromDescription, mcpChoice, mcpToolset, multiagentFlags, TOOL_CHOICES, toolChoice, withAgentToolset, withAllTools, withCustomTool, withMcpChoice, withMcpServer, withMultiagent, withoutAgentToolset, withoutCustomTool, withoutMcpServer, withoutSkill, withSkill, withToolChoice } from "./toolsets";
+export { ADVISOR_MODEL, advisorModel, agentToolset, BUILTIN_TOOLS, customTools, fromDescription, mcpChoice, mcpToolset, multiagentFlags, subagentIds, TOOL_CHOICES, toolChoice, webFetchDomains, withAdvisorModel, withAgentToolset, withAllTools, withCustomTool, withMcpChoice, withMcpServer, withMultiagent, withSubagentIds, withWebFetchDomains, withWorkflowAgentIds, workflowAgentIds, withoutAgentToolset, withoutCustomTool, withoutMcpServer, withoutSkill, withSkill, withToolChoice } from "./toolsets";
 export type { MultiagentFlags, ToolChoice } from "./toolsets";
 export { skillFilter } from "./skills";
 export type { AgentSkill, DroppedReason, DroppedSkill, SkillFilter } from "./skills";
@@ -62,6 +62,8 @@ export type { GeneralField, KeyedChanges, MemberField, TemplateDiff } from "./te
 export { ENVIRONMENT_PRESETS, presetById, presetDraft, type EnvironmentPreset, type PresetId } from "./environment-presets";
 export { AppCredentialAccess, blankEnvironmentDraft, CloudConfig, ComputerSpec, credentialAllowed, decodeEnvironmentDraft, DEFAULT_ENVIRONMENT_NAME, defaultEnvironmentDraft, DESCRIPTION_LIMIT, EnvironmentDraft, environmentIssues, hasPackages, hostAllowed, LimitedNetworking, managedAgentsBody, MEMORY_PER_VCPU_MB, memoryOf, NAME_LIMIT, Networking, PACKAGE_MANAGERS, Packages, UnrestrictedNetworking, VCPU_LIMIT, validHost } from "./environment";
 export type { Environment, EnvironmentIssue, EnvironmentIssueKind, PackageManager } from "./environment";
+export { HOSTINGS, Metadata, METADATA_KEY_LIMIT, METADATA_LIMIT, METADATA_VALUE_LIMIT, metadataEntryIssues } from "./environment-metadata";
+export type { Hosting, MetadataEntryIssue, MetadataIssueKind } from "./environment-metadata";
 export { hostOfUrl, PACKAGE_MANAGER_HOSTS, sandboxNetworkPolicy } from "./sandbox-network";
 export type { SandboxNetworkInput, SandboxNetworkPolicy } from "./sandbox-network";
 export { computerDrift, driftedParts, specOf, specText } from "./computer";
@@ -133,3 +135,7 @@ export {
 export { REVIEW_TEXT_LIMIT, ReviewAnswer, reviewOutcome, reviewPlan, settleReview, unreadableReview } from "./skill-review";
 export type { FindingSeverity, ReviewFinding, ReviewOutcome, ReviewPlan, ReviewStatus, SkillReview } from "./skill-review";
 export type { DecideVerdict, FileChange, NewOrgSkill, NewSkillVersion, OrgSkill, SkillFile, SkillIssue, SkillVersion, VersionStatus } from "./skill";
+export { CREDENTIAL_TYPE_LABEL, CREDENTIAL_TYPES, cleanHosts, credentialIssues, credentialName, credentialView, decodeCredentialDraft, ENV_NAME_LIMIT, HOSTS_LIMIT, parseHosts, SECRET_LIMIT, validServerUrl, VAULT_NAME_LIMIT, vaultNameIssue } from "./vault";
+export type { VaultConnectionState, CredentialDraft, CredentialIssue, CredentialIssueKind, CredentialNetworking, CredentialType, Injection, StoredVaultCredential, Vault, VaultChoice, VaultCredentialView } from "./vault";
+export type { VaultStore } from "./store-vaults";
+export type { NewVault, NewVaultCredential, VaultCredentialPatch } from "./store";
