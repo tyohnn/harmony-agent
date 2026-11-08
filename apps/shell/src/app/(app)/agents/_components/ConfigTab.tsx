@@ -14,6 +14,7 @@ import { Textarea } from "@os-playground/ui/components/textarea";
 import { Plus, X } from "@os-playground/ui/icons";
 
 import { ConfigField, ConfigSection } from "@/components/config/ConfigSection";
+import { useUnsavedGuard } from "@/components/form/UnsavedGuard";
 import { VersionBar, type ConfigView } from "@/components/config/VersionBar";
 import type { AgentDetail } from "@/lib/agentsApi";
 
@@ -25,6 +26,8 @@ import { ToolsSection } from "./ToolsSection";
  *
  * ⚠ 지난 버전을 고르면 읽기만 한다. 「이 버전으로 되돌리기」는 그 설정을 새 버전으로 저장한다(지난 버전은 고치지 않는다).
  * ⚠ 고친 것이 있으면 아래에 저장 줄이 선다. 저장하면 새 버전이 서고, 바뀐 것이 없으면 버전을 그대로 둔다.
+ * ⚠ 보관한 에이전트는 지난 버전처럼 칸이 모두 꺼지고 저장 줄이 서지 않는다.
+ * ⚠ 바꾼 것이 있는 채로 다른 화면으로 가면 확인 창이 묻는다(`useUnsavedGuard`). 저장 결과는 상세 화면이 토스트로 알린다.
  * ⚠ 스킬 · 멀티에이전트 · 커스텀 도구는 정의에 적지만 이 창의 실행(클로드 코드)에는 아직 넘기지 않는다.
  */
 const HOOK_EVENTS = ["PreToolUse", "PostToolUse", "UserPromptSubmit", "Stop", "SessionStart", "Notification"] as const;
@@ -37,8 +40,8 @@ const MULTIAGENT = [
 
 const isMode = (value: string): value is NonNullable<AgentConfig["permission_mode"]> => MODES.some((mode) => mode.key === value);
 
-/** ⚠ 저장의 알림은 위(상세 화면)가 갖는다. 저장하면 새 버전으로 이 탭이 다시 서서, 여기 두면 알림이 사라진다 */
-export function ConfigTab({ detail, notice, onSave }: { readonly detail: AgentDetail; readonly notice: string | null; readonly onSave: (config: AgentConfig) => Promise<void> })
+/** ⚠ 저장의 알림(토스트)은 위(상세 화면)가 띄운다. 저장하면 새 버전으로 이 탭이 다시 서서, 여기서 띄우면 흐름이 끊긴다 */
+export function ConfigTab({ detail, onSave }: { readonly detail: AgentDetail; readonly onSave: (config: AgentConfig) => Promise<void> })
 {
     const latest = detail.agent.version;
     const [version, setVersion] = useState(latest);
@@ -47,8 +50,11 @@ export function ConfigTab({ detail, notice, onSave }: { readonly detail: AgentDe
     const [skill, setSkill] = useState("");
     const [saving, setSaving] = useState(false);
     const shown = version === latest ? draft : (detail.versions.find((item) => item.version === version)?.config ?? draft);
-    const readOnly = version !== latest;
+    const archived = detail.agent.archived === true;
+    const oldVersion = version !== latest;
+    const readOnly = oldVersion || archived;
     const dirty = JSON.stringify(draft) !== JSON.stringify(detail.agent.config);
+    const guard = useUnsavedGuard(dirty && !readOnly);
     const flags = multiagentFlags(shown);
     const change = (next: AgentConfig): void => setDraft(next);
     const save = (config: AgentConfig): void =>
@@ -60,11 +66,11 @@ export function ConfigTab({ detail, notice, onSave }: { readonly detail: AgentDe
     return (
         <div className="flex flex-col pb-24">
             <VersionBar versions={detail.versions.map((item) => item.version)} version={version} latest={latest} view={view} onVersion={setVersion} onView={setView} />
-            {readOnly
+            {oldVersion
                 ? (
                     <div role="status" className="flex flex-wrap items-center gap-3 rounded-md border border-border bg-muted/40 px-4 py-3 text-[length:var(--ui-text-sm)]">
                         지난 버전(v{version})을 보고 있어요. 지난 버전은 고칠 수 없어요.
-                        <Button type="button" size="sm" variant="outline" className="ml-auto" disabled={saving} onClick={() => save(shown)}>이 버전으로 되돌리기</Button>
+                        <Button type="button" size="sm" variant="outline" className="ml-auto" disabled={saving || archived} onClick={() => save(shown)}>이 버전으로 되돌리기</Button>
                     </div>
                 )
                 : null}
@@ -152,7 +158,6 @@ export function ConfigTab({ detail, notice, onSave }: { readonly detail: AgentDe
                     </fieldset>
                 )}
 
-            {notice === null ? null : <p role="status" className="pt-4 text-[length:var(--ui-text-sm)] text-muted-foreground">{notice}</p>}
             {dirty && !readOnly
                 ? (
                     <div data-slot="save-bar" className="sticky bottom-0 mt-4 flex items-center gap-3 rounded-lg border border-border bg-card px-4 py-3 shadow-sm">
@@ -162,6 +167,7 @@ export function ConfigTab({ detail, notice, onSave }: { readonly detail: AgentDe
                     </div>
                 )
                 : null}
+            {guard.dialog}
         </div>
     );
 }

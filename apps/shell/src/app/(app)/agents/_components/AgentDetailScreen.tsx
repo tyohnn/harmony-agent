@@ -5,9 +5,12 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import { EmptyState } from "@os-playground/blocks/empty-state";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@os-playground/ui/components/alert-dialog";
+import { Badge } from "@os-playground/ui/components/badge";
 import { Button } from "@os-playground/ui/components/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@os-playground/ui/components/dropdown-menu";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@os-playground/ui/components/tabs";
+import { toast } from "@os-playground/ui/components/toast";
 import { Bot, MoreHorizontal, Send } from "@os-playground/ui/icons";
 
 import { DetailFrame, DetailFramePending } from "@/components/config/DetailFrame";
@@ -16,6 +19,7 @@ import { paths } from "@/lib/paths";
 import { PendingSection } from "@/components/screen/Pending";
 import { useNowOnce } from "@/lib/useNow";
 
+import { archiveAgents, archiveCopy } from "./agentActions";
 import { ConfigTab } from "./ConfigTab";
 import { DeploymentsTab, SessionsTab } from "./DeploymentsTab";
 import { since } from "./labels";
@@ -25,6 +29,8 @@ import { since } from "./labels";
  * 「세션 시작」과 「…」, 그리고 탭(구성 · 세션 · 배포 · 관찰 가능성).
  *
  * ⚠ 「세션 시작」은 배포를 골라 그 배포의 새 세션을 연다. 배포가 없으면 배포 탭으로 보낸다(세션은 배포의 홈과 메모리에서 돈다).
+ * ⚠ 「…」의 「보관」은 확인을 거쳐 에이전트를 보관한다. 보관한 에이전트는 제목 옆에 「보관됨」이 붙고, 칸이 꺼지며, 「세션 시작」이 사라진다.
+ * ⚠ 저장 · 복제 · 보관의 결과는 토스트로 알린다.
  * ⚠ 관찰 가능성은 사건과 비용을 모아 보일 자리다. 지금은 빈 화면이다.
  */
 /** 에이전트가 오기 전의 상세. 같은 틀에 탭은 그대로, 제목 · 번호와 구성의 자리만 막대로 선다 */
@@ -55,7 +61,7 @@ export function AgentDetailScreen({ params }: { readonly params: Promise<{ id: s
     const router = useRouter();
     const [detail, setDetail] = useState<AgentDetail | undefined | null>(null);
     const [tab, setTab] = useState("config");
-    const [notice, setNotice] = useState<string | null>(null);
+    const [confirmArchive, setConfirmArchive] = useState(false);
     const now = useNowOnce();
 
     const load = useCallback(() => void agentDetail(id).then(setDetail), [id]);
@@ -76,30 +82,37 @@ export function AgentDetailScreen({ params }: { readonly params: Promise<{ id: s
     }
 
     const { agent } = detail;
+    const archived = agent.archived === true;
 
     return (
         <DetailFrame
             crumbs={[{ label: "에이전트", href: paths.agents() }, { label: agent.config.name }]}
             icon={<Bot className="size-6 text-muted-foreground" aria-hidden />}
-            title={agent.config.name}
+            title={<>{agent.config.name}{archived ? <Badge variant="outline">보관됨</Badge> : null}</>}
             {...(agent.config.description === undefined ? {} : { description: agent.config.description })}
             id={`agent_${agent.id.replace(/-/g, "").slice(0, 24)}`}
             updated={since(agent.updatedAt, now)}
             actions={
                 <>
-                    <DropdownMenu>
-                        <DropdownMenuTrigger render={<Button variant="outline" />}><Send data-icon="inline-start" aria-hidden />세션 시작</DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" className="min-w-56">
-                            {detail.instances.map((deployment) => <DropdownMenuItem key={deployment.id} onClick={() => router.push(paths.sessionsAs(deployment.id))}>{deployment.name}</DropdownMenuItem>)}
-                            {detail.instances.length === 0 ? null : <DropdownMenuSeparator />}
-                            <DropdownMenuItem onClick={() => router.push(paths.deploy(agent.id))}>배포 만들기…</DropdownMenuItem>
-                        </DropdownMenuContent>
-                    </DropdownMenu>
+                    {archived
+                        ? null
+                        : (
+                            <DropdownMenu>
+                                <DropdownMenuTrigger render={<Button variant="outline" />}><Send data-icon="inline-start" aria-hidden />세션 시작</DropdownMenuTrigger>
+                                <DropdownMenuContent align="end" className="min-w-56">
+                                    {detail.instances.map((deployment) => <DropdownMenuItem key={deployment.id} onClick={() => router.push(paths.sessionsAs(deployment.id))}>{deployment.name}</DropdownMenuItem>)}
+                                    {detail.instances.length === 0 ? null : <DropdownMenuSeparator />}
+                                    <DropdownMenuItem onClick={() => router.push(paths.deploy(agent.id))}>배포 만들기…</DropdownMenuItem>
+                                </DropdownMenuContent>
+                            </DropdownMenu>
+                        )}
                     <DropdownMenu>
                         <DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label="더 보기" />}><MoreHorizontal aria-hidden /></DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
                             <DropdownMenuItem onClick={() => void navigator.clipboard?.writeText(JSON.stringify(agent.config, null, 2)).catch(() => undefined)}>원본 복사</DropdownMenuItem>
                             <DropdownMenuItem onClick={() => void createAgent({ ...agent.config, name: `${agent.config.name} 사본` }).then((created) => created !== undefined && router.push(paths.agent(created.id)))}>복제</DropdownMenuItem>
+                            {archived ? null : <DropdownMenuSeparator />}
+                            {archived ? null : <DropdownMenuItem variant="destructive" onClick={() => setConfirmArchive(true)}>보관</DropdownMenuItem>}
                         </DropdownMenuContent>
                     </DropdownMenu>
                 </>
@@ -116,14 +129,23 @@ export function AgentDetailScreen({ params }: { readonly params: Promise<{ id: s
                     <ConfigTab
                         key={agent.version}
                         detail={detail}
-                        notice={notice}
                         onSave={async (config) =>
                         {
                             const result = await saveAgent(id, config, agent.version);
 
-                            setNotice(result.kind === "saved"
-                                ? (result.version === agent.version ? "바뀐 것이 없어 버전을 그대로 뒀어요." : `새 버전으로 저장했어요 · v${result.version}`)
-                                : result.kind === "conflict" ? "그사이 다른 곳에서 고쳤어요. 새로 읽었으니 다시 고쳐 주세요." : "저장하지 못했어요.");
+                            if (result.kind === "saved")
+                            {
+                                toast.add({ title: result.version === agent.version ? "바뀐 것이 없어 버전을 그대로 뒀어요" : `새 버전으로 저장했어요 · v${result.version}`, type: result.version === agent.version ? "info" : "success" });
+                            }
+                            else if (result.kind === "conflict")
+                            {
+                                toast.add({ title: "그사이 다른 곳에서 고쳤어요", description: "새로 읽었으니 다시 고쳐 주세요.", type: "error" });
+                            }
+                            else
+                            {
+                                toast.add({ title: result.kind === "archived" ? "보관한 에이전트는 고칠 수 없어요" : "저장하지 못했어요", type: "error" });
+                            }
+
                             load();
                         }}
                     />
@@ -134,6 +156,20 @@ export function AgentDetailScreen({ params }: { readonly params: Promise<{ id: s
                     <EmptyState className="py-12" title="아직 모은 것이 없어요" />
                 </TabsContent>
             </Tabs>
+
+            <AlertDialog open={confirmArchive} onOpenChange={setConfirmArchive}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>{archiveCopy([agent.config.name]).title}</AlertDialogTitle>
+                        <AlertDialogDescription>{archiveCopy([agent.config.name]).description}</AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>닫기</AlertDialogCancel>
+                        {/* ⚠ 오른쪽 단추는 닫는 단추가 아니라서 실행하면서 스스로 닫는다 */}
+                        <AlertDialogAction variant="destructive" onClick={() => { setConfirmArchive(false); void archiveAgents([agent.id]).then((done) => done && load()); }}>{archiveCopy([agent.config.name]).action}</AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
         </DetailFrame>
     );
 }

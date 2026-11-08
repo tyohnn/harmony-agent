@@ -8,11 +8,14 @@ import { Button } from "@os-playground/ui/components/button";
 import { Input } from "@os-playground/ui/components/input";
 import { NativeSelect, NativeSelectOption } from "@os-playground/ui/components/native-select";
 import { SidebarTrigger } from "@os-playground/ui/components/sidebar";
+import { toast } from "@os-playground/ui/components/toast";
 import { Textarea } from "@os-playground/ui/components/textarea";
 import { Bot, Calendar, ExternalLink, MessageCircleQuestion } from "@os-playground/ui/icons";
 
 import { validSchedule } from "@os-playground/agents";
 
+import { FieldError, invalidProps } from "@/components/form/FieldError";
+import { useUnsavedGuard } from "@/components/form/UnsavedGuard";
 import { agentDetail, createDeployment, type AgentDetail } from "@/lib/agentsApi";
 import { listEnvironments, type EnvironmentRow } from "@/lib/environmentsApi";
 import { FormScreenPending } from "@/components/screen/ScreenFrame";
@@ -28,6 +31,8 @@ import { nextRunAt, wallTime } from "./labels";
  * ⚠ 배포는 코드 안의 인스턴스(고용)다. 만들면 홈 폴더와 메모리 저장소가 새로 선다.
  * ⚠ 환경은 보관하지 않은 것 가운데 고르고, 처음에는 조직의 기본 환경이 골라져 있다. 세션은 그 배포의 홈 폴더에 본보기 저장소를 펼쳐 일한다.
  *    자격 증명 보관소는 서면 리소스에 칸을 더한다. 쓸 수 없는 칸은 세우지 않는다.
+ * ⚠ 칸의 문제는 그 칸 아래에 붉은 글로 알린다(`FieldError`). 이름은 만들기를 눌러 본 뒤부터, 예산 · 일정은 적는 대로 알린다.
+ * ⚠ 바꾼 것이 있는 채로 이 화면을 떠나면 확인 창이 묻는다(`useUnsavedGuard`). 만들기가 끝나면 묻지 않고 에이전트로 간다.
  * ⚠ 일정은 서버가 깨워 돌린다(8단계). 칸을 고칠 때마다 다음 실행을 그 시간대의 벽시계로 보이고, 읽지 못하는 일정은 만들지 않는다.
  *    웹훅은 트리거를 고르지 않아도 늘 열려 있고, 주소와 비밀은 배포를 만든 뒤 배포 탭의 「웹훅」에서 받는다.
  */
@@ -44,7 +49,7 @@ function Section({ title, description, children }: { readonly title: string; rea
     );
 }
 
-function Field({ label, optional, aside, hint, children }: { readonly label: string; readonly optional?: boolean; readonly aside?: ReactNode; readonly hint?: string; readonly children: ReactNode })
+function Field({ label, optional, aside, hint, error, errorId, children }: { readonly label: string; readonly optional?: boolean; readonly aside?: ReactNode; readonly hint?: string; readonly error?: string | undefined; readonly errorId?: string; readonly children: ReactNode })
 {
     return (
         <div className="flex flex-col gap-1.5">
@@ -53,6 +58,7 @@ function Field({ label, optional, aside, hint, children }: { readonly label: str
                 <span className="ml-auto">{aside}</span>
             </div>
             {children}
+            {error === undefined || errorId === undefined ? null : <FieldError id={errorId}>{error}</FieldError>}
             {hint === undefined ? null : <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">{hint}</p>}
         </div>
     );
@@ -64,6 +70,9 @@ export function DeployFormPending()
     return <FormScreenPending crumbs={[undefined, "새 배포"]} title="배포 만들기" />;
 }
 
+const DEFAULT_CRON = "0 9 * * 1-5";
+const DEFAULT_TIMEZONE = "Asia/Seoul";
+
 export function DeployForm({ params }: { readonly params: Promise<{ id: string }> })
 {
     const { id } = use(params);
@@ -74,13 +83,18 @@ export function DeployForm({ params }: { readonly params: Promise<{ id: string }
     const [message, setMessage] = useState("");
     const [budget, setBudget] = useState("");
     const [trigger, setTrigger] = useState<"manual" | "schedule">("manual");
-    const [cron, setCron] = useState("0 9 * * 1-5");
-    const [timezone, setTimezone] = useState("Asia/Seoul");
+    const [cron, setCron] = useState(DEFAULT_CRON);
+    const [timezone, setTimezone] = useState(DEFAULT_TIMEZONE);
     const [error, setError] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
     const now = useNowOnce();
     const [environments, setEnvironments] = useState<ReadonlyArray<EnvironmentRow>>([]);
     const [environmentId, setEnvironmentId] = useState("");
+    const [attempted, setAttempted] = useState(false);
+    const guard = useUnsavedGuard(
+        name.trim() !== "" || version !== "latest" || message.trim() !== "" || budget.trim() !== "" || trigger !== "manual" || cron !== DEFAULT_CRON || timezone !== DEFAULT_TIMEZONE
+        || environmentId !== ((environments.find((row) => row.isDefault) ?? environments[0])?.id ?? ""),
+    );
 
     useEffect(() =>
     {
@@ -103,7 +117,11 @@ export function DeployForm({ params }: { readonly params: Promise<{ id: string }
     const schedule = { expression: cron.trim(), timezone: timezone.trim() };
     const scheduleOk = validSchedule(schedule);
     const next = trigger === "schedule" && scheduleOk ? nextRunAt(schedule, now) : undefined;
-    const valid = name.trim() !== "" && (budgetUsd === undefined || (Number.isFinite(budgetUsd) && budgetUsd > 0)) && (trigger === "manual" || scheduleOk);
+    const budgetOk = budgetUsd === undefined || (Number.isFinite(budgetUsd) && budgetUsd > 0);
+    const nameError = attempted && name.trim() === "" ? "이름을 적어 주세요." : undefined;
+    const budgetError = budgetOk ? undefined : "0보다 큰 숫자로 적어 주세요.";
+    const scheduleError = trigger === "schedule" && !scheduleOk ? "cron 다섯 칸과 시간대(예: Asia/Seoul)를 확인해 주세요." : undefined;
+    const valid = name.trim() !== "" && budgetOk && (trigger === "manual" || scheduleOk);
 
     return (
         <div className="flex h-full min-h-0 flex-col">
@@ -120,6 +138,14 @@ export function DeployForm({ params }: { readonly params: Promise<{ id: string }
                 onSubmit={(event) =>
                 {
                     event.preventDefault();
+
+                    if (!valid)
+                    {
+                        setAttempted(true);
+
+                        return;
+                    }
+
                     setBusy(true);
                     setError(null);
                     void createDeployment(id, {
@@ -140,6 +166,8 @@ export function DeployForm({ params }: { readonly params: Promise<{ id: string }
                             return;
                         }
 
+                        guard.allow();
+                        toast.add({ title: "배포를 만들었어요", type: "success" });
                         router.push(paths.agent(id));
                     });
                 }}
@@ -148,7 +176,7 @@ export function DeployForm({ params }: { readonly params: Promise<{ id: string }
                     <h1 className="text-[length:var(--ui-text-2xl)] font-semibold">배포 만들기</h1>
 
                     <Section title="일반">
-                        <Field label="이름"><Input aria-label="배포 이름" placeholder="매일 아침 할 일 정리" value={name} onChange={(event) => setName(event.target.value)} /></Field>
+                        <Field label="이름" error={nameError} errorId="deploy-name-error"><Input aria-label="배포 이름" placeholder="매일 아침 할 일 정리" value={name} onChange={(event) => setName(event.target.value)} {...invalidProps("deploy-name-error", nameError)} /></Field>
                         <Field label="에이전트" aside={<Link href={paths.agent(id)} className="flex items-center gap-1 text-[length:var(--ui-text-sm)] text-primary hover:underline">에이전트 보기<ExternalLink className="size-3" aria-hidden /></Link>}>
                             <div className="flex gap-2">
                                 <span className="flex items-center gap-2 rounded-md border border-border px-3 py-1.5"><Bot className="size-4" aria-hidden />{detail.agent.config.name}</span>
@@ -166,8 +194,8 @@ export function DeployForm({ params }: { readonly params: Promise<{ id: string }
                         <Field label="초기 메시지" optional hint="「지금 실행」할 때마다 에이전트에게 보내요. 비우면 세션에서 말을 직접 적어요.">
                             <Textarea aria-label="초기 메시지" rows={3} placeholder="오늘 고칠 README의 오타를 찾아 고쳐 줘" value={message} onChange={(event) => setMessage(event.target.value)} />
                         </Field>
-                        <Field label="예산" optional hint="공개 가격으로 셈한 비용이 이 금액에 닿으면 세션을 멈춰요. 한도를 두지 않으려면 비워 두세요.">
-                            <Input aria-label="예산" inputMode="decimal" placeholder="US$" value={budget} onChange={(event) => setBudget(event.target.value)} />
+                        <Field label="예산" optional error={budgetError} errorId="deploy-budget-error" hint="공개 가격으로 셈한 비용이 이 금액에 닿으면 세션을 멈춰요. 한도를 두지 않으려면 비워 두세요.">
+                            <Input aria-label="예산" inputMode="decimal" placeholder="US$" value={budget} onChange={(event) => setBudget(event.target.value)} {...invalidProps("deploy-budget-error", budgetError)} />
                         </Field>
                     </Section>
 
@@ -180,11 +208,11 @@ export function DeployForm({ params }: { readonly params: Promise<{ id: string }
                             ? <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">에이전트 화면의 「지금 실행」이나 배포 탭의 「웹훅」으로 실행해요.</p>
                             : (
                                 <div className="grid gap-3 sm:grid-cols-2">
-                                    <Field label="cron"><Input aria-label="cron" className="font-mono" value={cron} onChange={(event) => setCron(event.target.value)} /></Field>
-                                    <Field label="시간대"><Input aria-label="시간대" value={timezone} onChange={(event) => setTimezone(event.target.value)} /></Field>
+                                    <Field label="cron"><Input aria-label="cron" className="font-mono" value={cron} onChange={(event) => setCron(event.target.value)} {...invalidProps("deploy-schedule-error", scheduleError)} /></Field>
+                                    <Field label="시간대"><Input aria-label="시간대" value={timezone} onChange={(event) => setTimezone(event.target.value)} {...invalidProps("deploy-schedule-error", scheduleError)} /></Field>
                                     {scheduleOk
                                         ? <p className="text-[length:var(--ui-text-sm)] text-muted-foreground sm:col-span-2">{next === undefined ? "" : `다음 실행 · ${wallTime(next, schedule.timezone)}`}</p>
-                                        : <p role="alert" className="text-[length:var(--ui-text-sm)] text-destructive sm:col-span-2">cron 다섯 칸과 시간대(예: Asia/Seoul)를 확인해 주세요.</p>}
+                                        : <div className="sm:col-span-2"><FieldError id="deploy-schedule-error">{scheduleError}</FieldError></div>}
                                 </div>
                             )}
                     </Section>
@@ -198,10 +226,11 @@ export function DeployForm({ params }: { readonly params: Promise<{ id: string }
                     {error === null ? null : <p role="alert" className="pt-4 text-destructive">{error}</p>}
                     <div className="sticky bottom-0 flex justify-end gap-2 bg-background py-4">
                         <Button type="button" variant="secondary" nativeButton={false} render={<Link href={paths.agent(id)} />}>닫기</Button>
-                        <Button type="submit" disabled={!valid || busy}>배포 만들기</Button>
+                        <Button type="submit" disabled={busy}>배포 만들기</Button>
                     </div>
                 </div>
             </form>
+            {guard.dialog}
         </div>
     );
 }

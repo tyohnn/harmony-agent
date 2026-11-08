@@ -14,6 +14,7 @@ import { TriangleAlert } from "@os-playground/ui/icons";
 
 import { MEMORY_PER_VCPU_MB, PACKAGE_MANAGERS, type PackageManager } from "@os-playground/agents";
 
+import { FieldError } from "@/components/form/FieldError";
 import { parseList, type EnvironmentForm } from "@/lib/environments";
 import { paths } from "@/lib/paths";
 
@@ -57,7 +58,7 @@ export function Section({ title, source, description, issues = [], children }: {
             </div>
             <div className="flex min-w-0 flex-col gap-5">
                 {children}
-                {issues.map((issue) => <p key={issue} role="alert" className="text-[length:var(--ui-text-sm)] text-destructive">{issue}</p>)}
+                {issues.map((issue) => <FieldError key={issue} id={`${title}-${issue}`}>{issue}</FieldError>)}
             </div>
         </section>
     );

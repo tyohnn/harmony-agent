@@ -28,6 +28,7 @@ import { Input } from "@os-playground/ui/components/input";
 import { Textarea } from "@os-playground/ui/components/textarea";
 import { Briefcase, ChevronDown, ChevronRight, CircleCheck, Globe, MessageCircleQuestion, MoreHorizontal, OctagonX, Plus, Code, X, Zap } from "@os-playground/ui/icons";
 
+import { Hint } from "@/components/form/InfoTip";
 import { ErrorText } from "@/components/screen/ErrorText";
 
 /**
@@ -38,6 +39,14 @@ import { ErrorText } from "@/components/screen/ErrorText";
  * ⚠ MCP 서버가 내놓는 도구의 수는 연결해야 알 수 있어 세지 않는다. 권한은 서버 전체에 건다.
  */
 const ICONS: Readonly<Record<ToolChoice, typeof Zap>> = { auto: Zap, always_allow: CircleCheck, always_ask: MessageCircleQuestion, off: OctagonX };
+
+/** 권한 아이콘에 다는 짧은 설명 */
+const CHOICE_HINTS: Readonly<Record<ToolChoice, string>> = {
+    auto: "정해진 기본 방식을 따라요.",
+    always_allow: "묻지 않고 늘 실행해요.",
+    always_ask: "실행하기 전에 늘 허락을 물어봐요.",
+    off: "이 도구를 에이전트에게 주지 않아요.",
+};
 
 const labelOf = (choice: ToolChoice): string => TOOL_CHOICES.find((item) => item.key === choice)?.label ?? choice;
 
@@ -50,9 +59,11 @@ function ChoiceButtons({ tool, value, onChange }: { readonly tool: string; reado
                 const Icon = ICONS[choice.key];
 
                 return (
-                    <Button key={choice.key} type="button" role="radio" aria-checked={value === choice.key} aria-label={choice.label} title={choice.label} variant={value === choice.key ? "secondary" : "ghost"} size="icon-sm" onClick={() => onChange(choice.key)}>
-                        <Icon aria-hidden />
-                    </Button>
+                    <Hint key={choice.key} content={`${choice.label}: ${CHOICE_HINTS[choice.key]}`}>
+                        <Button type="button" role="radio" aria-checked={value === choice.key} aria-label={choice.label} variant={value === choice.key ? "secondary" : "ghost"} size="icon-sm" onClick={() => onChange(choice.key)}>
+                            <Icon aria-hidden />
+                        </Button>
+                    </Hint>
                 );
             })}
         </div>
