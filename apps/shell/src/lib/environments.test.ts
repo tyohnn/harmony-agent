@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { blankEnvironmentDraft, defaultEnvironmentDraft } from "@os-playground/agents";
 
-import { bootedLabel, computerLabel, draftOf, formOf, issuesAt, networkLabel, packagesLabel, parseList, partsLabel, sessionEnvironmentOf, vaultLabel } from "./environments";
+import { bootedLabel, computerLabel, draftOf, formOf, issuesAt, itemIssues, networkLabel, packagesLabel, parseList, partsLabel, sessionEnvironmentOf, vaultLabel } from "./environments";
 
 describe("세션 곁칸의 환경 줄", () =>
 {
@@ -58,9 +58,40 @@ describe("환경 화면의 글", () =>
 
         expect(draftOf(form)).toEqual({
             name: "분석",
+            hosting: "cloud",
             config: { type: "cloud", packages: { pip: ["pandas", "numpy"] }, networking: { type: "limited", allowed_hosts: ["api.example.com", "*.example.org"], allow_package_managers: true, allow_mcp_servers: false } },
             computer: { resources: { vcpus: 4 }, app_credentials: { type: "listed", app_ids: ["sample-todo"] } },
+            secrets: { env_vars: [], network: [] },
         });
-        expect(draftOf(formOf(defaultEnvironmentDraft()))).toEqual(defaultEnvironmentDraft());
+        expect(draftOf(formOf(defaultEnvironmentDraft()))).toEqual({ ...defaultEnvironmentDraft(), hosting: "cloud", secrets: { env_vars: [], network: [] } });
+    });
+
+    it("항목 하나에 걸린 고칠 곳은 어느 항목인지 「」로 붙이고, 칸 밖의 고칠 곳과 줄 수를 넘은 자리는 건너뛴다", () =>
+    {
+        const hosts = ["api.example.com", "https://x.com", "API.example.com"];
+        const issues = [
+            { kind: "invalid_host", at: "config.networking.allowed_hosts.1" },
+            { kind: "duplicate_host", at: "config.networking.allowed_hosts.2" },
+            { kind: "invalid_host", at: "config.networking.allowed_hosts.9" },
+            { kind: "empty_name", at: "name" },
+        ] as const;
+
+        expect(itemIssues(issues, "config.networking.allowed_hosts", hosts)).toEqual([
+            "「https://x.com」 api.example.com이나 *.example.com처럼 호스트만 적어 주세요.",
+            "「API.example.com」 같은 호스트를 두 번 적었어요.",
+        ]);
+    });
+
+    it("직접 호스팅은 네트워크와 패키지를 비우고 호스팅을 초안에 싣는다. 메타데이터는 줄에서 열쇠를 다듬어 옮기고, 없으면 칸을 뺀다", () =>
+    {
+        const base = formOf(blankEnvironmentDraft());
+        const form = { ...base, name: "내 서버", hosting: "self_hosted" as const, hosts: "api.example.com", packages: { ...base.packages, pip: "pandas" }, metadata: [{ key: " team ", value: "ops" }, { key: "owner", value: "me" }] };
+        const draft = draftOf(form);
+
+        expect(draft).toMatchObject({ hosting: "self_hosted", config: { type: "cloud", networking: { type: "unrestricted" } }, metadata: { team: "ops", owner: "me" } });
+        expect(draft.config.packages).toBeUndefined();
+        expect(draftOf({ ...form, metadata: [] })).not.toHaveProperty("metadata");
+        expect(formOf({ ...draft, metadata: { team: "ops" } }).metadata).toEqual([{ key: "team", value: "ops" }]);
+        expect(formOf(blankEnvironmentDraft()).hosting).toBe("cloud");
     });
 });

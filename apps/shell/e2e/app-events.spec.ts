@@ -54,11 +54,10 @@ test.describe("앱 이벤트", () =>
         await expect(page).toHaveURL(new RegExp(`${path}$`));
         await page.getByRole("tab", { name: "배포" }).click();
 
-        const card = page.getByRole("list", { name: "배포" }).getByRole("listitem").filter({ hasText: name });
+        await page.getByRole("list", { name: "배포" }).getByRole("listitem").filter({ hasText: name }).getByRole("link", { name: name }).click();
+        await expect(page).toHaveURL(/\/agents\/deployments\/[0-9a-f-]{36}$/);
 
-        await card.getByRole("button", { name: "앱 이벤트" }).click();
-
-        const row = card.getByRole("list", { name: "앱 이벤트" }).locator('[data-app="todo-events"]');
+        const row = page.getByRole("list", { name: "앱 이벤트" }).locator('[data-app="todo-events"]');
 
         await row.getByRole("checkbox", { name: /card\.added/ }).click();
         await expect(row.getByRole("button", { name: "구독하기" })).toBeEnabled();
@@ -84,21 +83,21 @@ test.describe("앱 이벤트", () =>
 
         expect(added.deliveries.map((delivery) => delivery.status)).toContain(202);
 
-        await card.getByRole("button", { name: "실행 기록" }).click();
+        await page.getByRole("tab", { name: "실행 기록" }).click();
 
-        const runs = card.getByRole("list", { name: "실행 기록" }).getByRole("listitem");
+        const runs = page.getByRole("table", { name: "실행 기록" }).locator("tbody tr");
 
         await expect(runs).toHaveCount(1);
         await expect(runs.first()).toContainText("앱 이벤트 · 할 일 카드");
         await expect(runs.first()).not.toContainText("card.added");
 
-        await card.getByRole("button", { name: "앱 이벤트" }).click();
+        await page.getByRole("tab", { name: "구성" }).click();
         await row.getByRole("button", { name: "구독 끊기" }).click();
         await expect(row.getByText("구독 중", { exact: true })).toHaveCount(0);
         expect((await subscriptionsOf(request)).map((subscription) => subscription.url)).not.toContain(callbackUrl);
 
-        await card.getByRole("button", { name: "실행 기록" }).click();
-        await runs.first().getByRole("link", { name: "세션 열기" }).click();
+        await page.getByRole("tab", { name: "실행 기록" }).click();
+        await runs.first().getByRole("link", { name: /^sesn_/ }).click();
 
         await expect(page).toHaveURL(/\/sessions\/[0-9a-f-]{36}$/);
         await expect(transcript(page)).toContainText(README);

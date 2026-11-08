@@ -8,7 +8,7 @@ export { interruptSession, sendNow, stopTask, unqueue } from "./turn-controls";
 export type { OutgoingMessage, SendResult, StartedSession, StartOptions } from "./turns";
 export { capabilities, deleteSession, hasSession, listSessions, readSessionFile, renameSession, sessionFilePath, sessionFiles, sessionSummary, setSessionFlags } from "./catalog";
 export type { Capabilities, SessionSummary } from "./catalog";
-export { agentVersions, createAgent, getAgent, getInstance, hire, instanceMemory, listAgents, listInstances, updateAgent } from "./instances";
+export { agentVersions, archiveAgent, createAgent, getAgent, getInstance, hire, instanceMemory, listAgents, listInstances, updateAgent } from "./instances";
 export type { DeploymentSpec, InstanceMemory } from "./instances";
 export { deploymentRuns, hookSecret, receiveHook, runDeployment, setDeploymentStatus, setHookTarget, startScheduler, tick, wakeByEvent } from "./wake";
 export type { EventResult, HookResult, StatusResult, WakeEvent } from "./wake";

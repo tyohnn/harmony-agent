@@ -1,11 +1,12 @@
 import type { Computer } from "./computer";
 import type { Environment } from "./environment";
+import { secretsView } from "./environment-secrets";
 import { ofTenant, type LedgerState } from "./ledger";
 import type { NewEnvironment, Store } from "./store";
 
 export type EnvironmentLedger = Pick<
     Store,
-    "createEnvironment" | "ensureDefaultEnvironment" | "defaultEnvironment" | "getEnvironment" | "listEnvironments" | "updateEnvironment" | "archiveEnvironment" | "deleteEnvironment" | "saveComputer" | "getComputer"
+    "createEnvironment" | "ensureDefaultEnvironment" | "defaultEnvironment" | "getEnvironment" | "listEnvironments" | "updateEnvironment" | "archiveEnvironment" | "deleteEnvironment" | "environmentSecrets" | "saveComputer" | "getComputer"
 >;
 
 /**
@@ -24,10 +25,19 @@ const recordOf = (tenantId: string, environment: NewEnvironment, isDefault: bool
     ...(environment.description === undefined ? {} : { description: environment.description }),
     config: structuredClone(environment.config),
     computer: structuredClone(environment.computer),
+    hosting: environment.hosting ?? "cloud",
+    metadata: structuredClone(environment.metadata ?? {}),
+    secrets: secretsView(environment.sealedSecrets),
     isDefault,
     createdAt: environment.now,
     updatedAt: environment.now,
 });
+
+/**
+ * 장부에서 꺼낸 줄의 복사본. 호스팅 · 메타데이터 칸이 생기기 전에 적힌 줄(파일 장부)에는 그 칸이 없어 기본값(클라우드 · 빈 메타데이터)을 채운다.
+ * ⚠ 채우지 않으면 창구의 답을 읽는 쪽이 모양이 틀렸다고 보고 목록 전체를 비운다.
+ */
+const view = (row: Environment): Environment => ({ ...structuredClone(row), hosting: row.hosting ?? "cloud", metadata: structuredClone(row.metadata ?? {}), secrets: structuredClone(row.secrets ?? secretsView(undefined)) });
 
 /** 배포 · 세션이 새로 가리킬 수 있는 환경인지. 그 테넌트의 것이고 보관하지 않았어야 한다 */
 export const usableEnvironment = (state: LedgerState, tenantId: string, id: string): boolean =>
@@ -41,35 +51,58 @@ export const memoryEnvironments = (state: LedgerState, save: () => void): Enviro
 {
     const defaultOf = (tenantId: string): Environment | undefined => Object.values(state.environments).find((row) => row.tenantId === tenantId && row.isDefault);
 
+    /** 봉인한 비밀은 환경의 줄과 따로 둔다. 환경을 읽는 길은 이름만 든 모양(`secretsView`)을 싣는다 */
+    const keepSecrets = (id: string, secrets: NewEnvironment["sealedSecrets"]): Environment["secrets"] =>
+    {
+        if (secrets !== undefined)
+        {
+            state.environmentSecrets[id] = structuredClone(secrets);
+        }
+
+        return secretsView(secrets);
+    };
+
     const put = (record: Environment): Environment =>
     {
         state.environments[record.id] = record;
         save();
 
-        return structuredClone(record);
+        return view(record);
     };
 
     return {
-        createEnvironment: async (tenantId, environment) => put(recordOf(tenantId, environment, false)),
+        createEnvironment: async (tenantId, environment) =>
+        {
+            keepSecrets(environment.id, environment.sealedSecrets);
+
+            return put(recordOf(tenantId, environment, false));
+        },
         ensureDefaultEnvironment: async (tenantId, environment) =>
         {
             const found = defaultOf(tenantId);
 
-            return found === undefined ? put(recordOf(tenantId, environment, true)) : structuredClone(found);
+            if (found !== undefined)
+            {
+                return view(found);
+            }
+
+            keepSecrets(environment.id, environment.sealedSecrets);
+
+            return put(recordOf(tenantId, environment, true));
         },
         defaultEnvironment: async (tenantId) =>
         {
             const found = defaultOf(tenantId);
 
-            return found === undefined ? undefined : structuredClone(found);
+            return found === undefined ? undefined : view(found);
         },
         getEnvironment: async (tenantId, id) =>
         {
             const found = ofTenant(state.environments, tenantId, id);
 
-            return found === undefined ? undefined : structuredClone(found);
+            return found === undefined ? undefined : view(found);
         },
-        listEnvironments: async (tenantId) => Object.values(state.environments).filter((row) => row.tenantId === tenantId).sort(byCreation).map((row) => structuredClone(row)),
+        listEnvironments: async (tenantId) => Object.values(state.environments).filter((row) => row.tenantId === tenantId).sort(byCreation).map(view),
         updateEnvironment: async (tenantId, id, patch, now) =>
         {
             const found = ofTenant(state.environments, tenantId, id);
@@ -79,7 +112,7 @@ export const memoryEnvironments = (state: LedgerState, save: () => void): Enviro
                 return found === undefined ? undefined : "archived";
             }
 
-            const { description: _replaced, ...rest } = found;
+            const { description: _replaced, ...rest } = view(found);
             const description = patch.description === undefined ? found.description : (patch.description ?? undefined);
 
             return put({
@@ -88,6 +121,8 @@ export const memoryEnvironments = (state: LedgerState, save: () => void): Enviro
                 ...(patch.name === undefined ? {} : { name: patch.name }),
                 ...(patch.config === undefined ? {} : { config: structuredClone(patch.config) }),
                 ...(patch.computer === undefined ? {} : { computer: structuredClone(patch.computer) }),
+                ...(patch.metadata === undefined ? {} : { metadata: structuredClone(patch.metadata) }),
+                ...(patch.sealedSecrets === undefined ? {} : { secrets: keepSecrets(id, patch.sealedSecrets) }),
                 updatedAt: now,
             });
         },
@@ -100,7 +135,7 @@ export const memoryEnvironments = (state: LedgerState, save: () => void): Enviro
                 return found === undefined ? undefined : "default";
             }
 
-            return found.archivedAt === undefined ? put({ ...found, archivedAt: now, updatedAt: now }) : structuredClone(found);
+            return found.archivedAt === undefined ? put({ ...found, archivedAt: now, updatedAt: now }) : view(found);
         },
         deleteEnvironment: async (tenantId, id) =>
         {
@@ -119,9 +154,19 @@ export const memoryEnvironments = (state: LedgerState, save: () => void): Enviro
             }
 
             delete state.environments[id];
+            delete state.environmentSecrets[id];
             save();
 
             return "deleted";
+        },
+        environmentSecrets: async (tenantId, id) =>
+        {
+            if (ofTenant(state.environments, tenantId, id) === undefined)
+            {
+                return undefined;
+            }
+
+            return structuredClone(state.environmentSecrets[id] ?? { env_vars: [], network: [] });
         },
 
         saveComputer: async (tenantId, computer) =>

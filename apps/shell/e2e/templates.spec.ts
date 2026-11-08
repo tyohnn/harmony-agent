@@ -120,15 +120,19 @@ test.describe("팀 템플릿", () =>
         await page.locator('[data-slot="save-bar"]').getByRole("button", { name: "새 버전으로 저장" }).click();
         await expect(page.getByText("새 버전으로 저장했어요 · v2")).toBeVisible();
         await page.getByRole("tab", { name: "구성" }).click();
-        await expect(page.getByRole("combobox", { name: "버전" })).toHaveValue("2");
+
+        // 탭을 바꾸는 동안 떠나는 판이 잠깐 남아 「버전」 칸이 둘로 보이므로 구성 판 안에서 고른다
+        const versions = page.getByRole("tabpanel", { name: "구성" }).getByRole("combobox", { name: "버전" });
+
+        await expect(versions).toHaveValue("2");
         await expect(page.getByRole("paragraph").filter({ hasText: /^주간 콘텐츠를 기획하고 쓰는 팀$/ })).toBeVisible();
-        await page.getByRole("combobox", { name: "버전" }).selectOption("1");
+        await versions.selectOption("1");
         await expect(page.getByText("지난 버전(v1)을 보고 있어요.", { exact: false })).toBeVisible();
         await expect(page.getByRole("region", { name: "채울 칸" }).getByRole("textbox")).toHaveCount(0);
         await page.getByRole("button", { name: "원본", exact: true }).click();
         await expect(page.getByText("template v1.json")).toBeVisible();
         await page.getByRole("button", { name: "렌더링됨" }).click();
-        await page.getByRole("combobox", { name: "버전" }).selectOption("2");
+        await versions.selectOption("2");
         await expect(page.getByRole("region", { name: "채울 칸" }).getByRole("textbox", { name: "표시 이름" })).toHaveValue("회사 이름");
 
         if (SHOTS !== undefined)

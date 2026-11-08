@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { EFFORTS, effortOf, modeOf, MODELS, modelById, modelOf } from "./models";
+import { EFFORTS, effortOf, modeOf, MODELS, modelById, modelOf, retirementNote } from "./models";
 
 describe("입력칸의 고를 것", () =>
 {
@@ -26,5 +26,11 @@ describe("입력칸의 고를 것", () =>
         expect(modelById("claude-sonnet-5-5")?.key).toBe("sonnet-5.5");
         expect(modelById("anthropic/claude-sonnet-5.5")?.key).toBe("sonnet-5.5");
         expect(modelById("gpt")).toBeUndefined();
+    });
+
+    it("내려가는 날이 알려진 모델만 「11월 30일에 내려가요」로 알린다", () =>
+    {
+        expect(retirementNote({ ...modelOf("opus-5.5"), retires: "2026-11-30" })).toBe("11월 30일에 내려가요");
+        expect(retirementNote(modelOf("opus-5.5"))).toBeUndefined();
     });
 });

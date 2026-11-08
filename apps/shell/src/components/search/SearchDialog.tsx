@@ -6,13 +6,13 @@ import { useRouter } from "next/navigation";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@os-playground/ui/components/command";
 import { Dialog, DialogContent, DialogTitle } from "@os-playground/ui/components/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@os-playground/ui/components/dropdown-menu";
-import { Code, Folder, MoreHorizontal, Plus, X } from "@os-playground/ui/icons";
+import { Bot, Code, Folder, MoreHorizontal, Plus, X } from "@os-playground/ui/icons";
 
 import { putDraft } from "@/lib/draft";
 import { patchSession } from "@/lib/sessionApi";
 import { pinProject } from "@/lib/teamsApi";
 import { paths } from "@/lib/paths";
-import { nextTab, recentItems, SEARCH_TABS, showsActions, type SearchItem, type SearchTab } from "@/lib/search";
+import { nextTab, recentItems, screenItems, SEARCH_TABS, showsActions, type SearchItem, type SearchTab } from "@/lib/search";
 
 /**
  * 검색 창(⌘K). 실물 앱의 검색 창을 따른다(화면 사진, 2026-11-04): 맨 위의 검색칸과 ×, 유형 탭, 「최근 항목」과 「작업」,
@@ -20,6 +20,7 @@ import { nextTab, recentItems, SEARCH_TABS, showsActions, type SearchItem, type 
  *
  * ⚠ 열쇠: ← · → 는 검색칸이 비었을 때 유형을 바꾼다. / 는 검색칸이 비었을 때 유형 탭으로 옮겨 간다. ⌥↵ 는 고른 줄의 「…」
  *    메뉴를 연다. Tab 은 적던 글을 들고 새 세션의 입력칸으로 간다(작성).
+ * ⚠ 「화면」 묶음(「전체」 유형)은 에이전트 겹의 화면으로 바로 간다(`screenItems`).
  * ⚠ 「작업」 묶음은 실물에서 새 채팅 · 새 작업 · 새 문서 · 새 프레젠테이션이다. 이 창에는 그것이 없어 새 세션 · 새 프로젝트를 둔다.
  */
 const ICON: Readonly<Record<SearchItem["kind"], ReactNode>> = {
@@ -149,6 +150,15 @@ export function SearchDialog({ open, onOpenChange, items, onChanged }: {
                                             </DropdownMenu>
                                             <span aria-hidden className="text-muted-foreground opacity-0 group-data-[selected=true]:opacity-100">↵</span>
                                         </CommandItem>
+                                    ))}
+                                </CommandGroup>
+                            )}
+                        {screenItems(tab).length === 0
+                            ? null
+                            : (
+                                <CommandGroup heading="화면">
+                                    {screenItems(tab).map((screen) => (
+                                        <CommandItem key={screen.href} value={`screen:${screen.href}`} keywords={[screen.label]} onSelect={() => go(screen.href)}><Bot aria-hidden />{screen.label}</CommandItem>
                                     ))}
                                 </CommandGroup>
                             )}

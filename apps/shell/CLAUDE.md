@@ -18,7 +18,9 @@
 | `/agents` · `/agents/new` | 에이전트 목록과 만들기(설명 · 템플릿 · 빈 에이전트). Console 의 에이전트 화면을 따른다 |
 | `/agents/[id]` | 에이전트 상세. 구성(버전 · 렌더링됨/원본 · 일반 · 도구 권한 · MCP · Skills · 멀티에이전트 · Agent SDK) · 세션 · 배포(상태 · 다음 실행 · 일시 중지 · 보관 · 메모리 · 웹훅 · 앱 이벤트 · 실행 기록) · 관찰 가능성 |
 | `/agents/[id]/deploy` | 배포 만들기(이름 · 버전 · 환경 · 초기 메시지 · 예산 · 트리거 · 리소스). 배포는 코드 안의 인스턴스다. 환경은 보관하지 않은 것 가운데 고르고 처음에는 기본 환경이다 |
-| `/agents/environments` · `/agents/environments/new` · `/agents/environments/[id]` · `…/[id]/edit` | 환경(Console 의 Environments): 목록, 만들기(이름 · 네트워크 제한/제한 없음과 위험 안내 · 허용 호스트 · 패키지 관리자 · MCP 서버 · 패키지 관리자마다의 패키지, 「OS Playground」 꼬리표의 컴퓨터 칸: vCPU · 드라이브 · 앱 자격 증명), 상세(설정 · 원본 · 이 환경을 쓰는 배포 · 보관 · 지우기), 고치기 |
+| `/agents/environments` · `/agents/environments/new` · `/agents/environments/[id]` · `…/[id]/edit` | 환경(Console 의 Environments): 목록, 만들기(이름 · 네트워크 제한/제한 없음과 위험 안내 · 허용 호스트 · 패키지 관리자 · MCP 서버 · 패키지 관리자마다의 패키지, 「OS Playground」 꼬리표의 환경 변수 · 네트워크 시크릿(값은 쓰기만 하고 저장한 값은 다시 보이지 않는다, `docs/decisions/2026-11-08-금고-대신-환경.md`) · 컴퓨터 칸: vCPU · 드라이브 · 앱 자격 증명), 상세가 곧 양식(호스팅은 만든 뒤 바꾸지 못함 · 메타데이터 · 저장 띠 · 원본 · 이 환경을 쓰는 배포 · 보관 · 지우기). `…/[id]/edit` 는 상세로 보낸다 |
+| `/agents/deployments` · `/agents/deployments/[id]` | 배포 목록과 배포 상세(구성 · 실행 기록 탭, 지금 실행 · 일시 중지 · 보관, 메모리 · 웹훅 · 앱 이벤트 · 컴퓨터 · 앱과 스킬). 목록들은 공통 틀 `components/list/ResourceTable` 위에 선다 |
+| `/agents/memory` · `/agents/memory/[id]` | 메모리 저장소. 배포마다 드라이브의 `memory/` 폴더가 저장소 하나다(나무 · 보기 · 고치기 · 넣기 · 지우기) |
 | `/scheduled` | 옛 주소. `/agents/deployments` 로 보낸다 |
 | `/teams` · `/teams/[id]/settings` | 모든 팀과 팀 만들기(이름 · 공개 범위 · 목적), 팀 설정(채널의 목적 · 팀원 · 팀 코디네이터 · 팀 공간 · 프로젝트 · 연결, 「이 팀으로 템플릿 만들기」, 템플릿으로 만든 팀이면 출처와 「템플릿으로 프로젝트 만들기」) |
 | `/teams/templates` · `/teams/templates/[id]` | 팀 템플릿 목록과 상세. Console 의 에이전트 상세를 따른다: 「넣기」 · ⋯(새 판으로 저장 · 복제 · 원본 복사), 탭(구성 · 팀원 · 일정 · 공간 틀 · 판 내력), 「버전」과 「렌더링됨 · 원본」. 팀의 목적은 구성 › 일반, 프로젝트의 목적은 공간 틀 › 프로젝트 템플릿에 서고 넣기의 계획 보기 「팀」이 칸을 채운 목적을 보인다 |
@@ -67,7 +69,7 @@
 | `POST /api/deployments/[id]/pause` · `unpause` · `archive` | 배포의 상태를 바꾼다(Managed Agents 와 같은 이름). 보관한 배포는 409. 팀 코디네이터 · 프로젝트의 코디네이터인 배포를 보관하면 409 와 맡은 채널(`channels`), 「먼저 다른 에이전트로 코디네이터를 바꿔 주세요」(`archiveRefusal`)이고 배포 카드가 그 글을 보인다 |
 | `PATCH /api/deployments/[id]` · `POST …/secret` · `GET …/runs` | 웹훅이 오면 새 세션 · 마지막 세션 잇기 또는 배포가 가리키는 환경(없는 환경 404 · 보관한 환경 409), 웹훅 비밀 보기(`rotate` 면 새로), 실행 기록 |
 | `GET` · `POST /api/deployments/[id]/computer` | 배포의 컴퓨터: 지금 환경 · 뜬 설정 · 맞는지(`drift`)와 바뀐 자리, 옮겨 갔으면 뜬 환경의 이름(`bootedFrom`). `{ action: "restart" }` 는 지금 환경의 설정으로 다시 띄운다(보관한 배포는 409) |
-| `GET` · `POST /api/environments` · `GET` · `PATCH` · `DELETE /api/environments/[id]` · `POST …/archive` | 환경의 목록(기본 환경이 없으면 이때 선다)과 만들기, 하나(가리키는 배포와 함께) · 고치기 · 지우기, 보관. 검사에 걸리면 400 과 `issues`, 보관한 환경 고치기 · 쓰는 환경과 기본 환경 지우기 · 기본 환경 보관은 409 |
+| `GET` · `POST /api/environments` · `GET` · `PATCH` · `DELETE /api/environments/[id]` · `POST …/archive` | 환경의 목록(기본 환경이 없으면 이때 선다)과 만들기, 하나(가리키는 배포와 함께) · 고치기 · 지우기, 보관. 검사에 걸리면 400 과 `issues`, 비밀을 봉인할 열쇠가 없으면 503, 답은 비밀의 이름 · 호스트 · 헤더만 싣는다. 보관한 환경 고치기 · 쓰는 환경과 기본 환경 지우기 · 기본 환경 보관은 409 |
 | `GET /api/deployments/[id]/app-events` · `PUT` · `DELETE …/app-events/[appId]` | 설치한 앱마다 보내는 이벤트와 이 배포의 구독(비밀은 싣지 않는다), 고른 이벤트로 구독하기 · 바꾸기, 끊기 |
 | `/api/instances` · `/api/instances/[id]/memory` | 배포 목록(새 세션의 「누구에게」), 배포의 메모리와 판(그 배포의 에이전트 공간과 부른 사람과의 DM 공간 `memory/`, 2026-11-06) |
 | `GET` · `POST /api/apps` · `GET` · `PATCH` · `DELETE /api/apps/[id]` | 설치한 앱의 목록(지금 가진 권한 `granted` · 로고 `logo` 와 함께)과 설치(매니페스트, 동의를 지나면 `{ manifest, granted }`), 앱 하나 · 커넥터로 세운 연결의 이름 고치기(`{ label }`, 앱 번호는 그대로, 커넥터의 앱이 아니면 404) · 지우기(그 앱의 이벤트 구독을 먼저 끊고 동의도 지운다) |

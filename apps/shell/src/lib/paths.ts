@@ -1,5 +1,5 @@
 import type { ChannelScope, SpaceScope } from "@os-playground/agents";
-import { Blocks, Bot, Code, Cpu, ExternalLink, Folder, Sparkles, LayoutDashboard, LayoutGrid, Layers, Link, MessageSquare, Plus, Rocket, Users } from "@os-playground/ui/icons";
+import { Blocks, Bot, Code, Cpu, Database, ExternalLink, Folder, Sparkles, LayoutDashboard, LayoutGrid, Layers, Link, MessageSquare, Plus, Rocket, Users } from "@os-playground/ui/icons";
 
 import { spaceParam } from "./drive";
 
@@ -122,6 +122,11 @@ export const paths = {
     agentSessions: (): string => "/agents/sessions",
     /** 모든 에이전트의 배포 */
     deployments: (): string => "/agents/deployments",
+    /** 배포 하나의 화면 */
+    deployment: (id: string): string => `/agents/deployments/${enc(id)}`,
+    /** 메모리 저장소 목록과 저장소 하나 */
+    memoryStores: (): string => "/agents/memory",
+    memoryStore: (id: string): string => `/agents/memory/${enc(id)}`,
     /** 이 정의로 배포를 만드는 화면 */
     deploy: (agentId: string): string => `/agents/${enc(agentId)}/deploy`,
     /** 환경(Console 의 Environments): 목록 · 만들기 · 하나 · 고치기 */
@@ -129,7 +134,6 @@ export const paths = {
     /** 프리셋을 주면 그 프리셋을 복사한 양식으로 열린다 */
     newEnvironment: (preset?: string): string => (preset === undefined ? "/agents/environments/new" : `/agents/environments/new?preset=${encodeURIComponent(preset)}`),
     environment: (id: string): string => `/agents/environments/${enc(id)}`,
-    editEnvironment: (id: string): string => `/agents/environments/${enc(id)}/edit`,
     /** 새 세션을 열고 목록을 읽는 창구 */
     sessionsApi: (project?: string): string => (project === undefined ? "/api/sessions" : `/api/sessions?project=${enc(project)}`),
     /** 세션 하나의 꼬리표(이름 · 보관 · 고정 · 지우기) */
@@ -155,9 +159,16 @@ export const paths = {
     sessionsAs: (instanceId: string): string => `/sessions?instance=${enc(instanceId)}`,
     agentsApi: (): string => "/api/agents",
     agentApi: (id: string): string => `/api/agents/${enc(id)}`,
+    /** 에이전트를 보관한다 */
+    agentArchiveApi: (id: string): string => `/api/agents/${enc(id)}/archive`,
     agentSessionsApi: (id: string): string => `/api/agents/${enc(id)}/sessions`,
     hireApi: (id: string): string => `/api/agents/${enc(id)}/instances`,
     instancesApi: (): string => "/api/instances",
+    /** 배포로 연 세션의 쓰임새 수치(최근 `days` 일) */
+    agentStatsApi: (days: number): string => `/api/agent-stats?days=${days}`,
+    /** 메모리 저장소의 목록과 저장소 파일 하나 지우기 */
+    memoryStoresApi: (): string => "/api/memory-stores",
+    memoryStoreFileApi: (id: string, path: string): string => `/api/memory-stores/${enc(id)}/files?path=${enc(path)}`,
     runDeploymentApi: (id: string): string => `/api/deployments/${enc(id)}/run`,
     /** 배포 하나. 웹훅이 이을 곳을 바꾼다 */
     deploymentApi: (id: string): string => `/api/deployments/${enc(id)}`,
@@ -172,6 +183,8 @@ export const paths = {
     /** 앱 하나의 구독(`PUT` 으로 구독하거나 바꾸고 `DELETE` 로 끊는다) */
     deploymentAppEventApi: (id: string, appId: string): string => `/api/deployments/${enc(id)}/app-events/${enc(appId)}`,
     instanceMemoryApi: (id: string): string => `/api/instances/${enc(id)}/memory`,
+    instanceApi: (id: string): string => `/api/instances/${enc(id)}`,
+    instanceRunsApi: (id: string): string => `/api/instances/${enc(id)}/runs`,
     /** 환경의 목록과 만들기, 하나와 고치기 · 지우기, 보관하기 */
     environmentsApi: (): string => "/api/environments",
     environmentApi: (id: string): string => `/api/environments/${enc(id)}`,
@@ -319,6 +332,7 @@ export const navigation = {
         { label: "세션", href: paths.agentSessions(), icon: MessageSquare },
         { label: "배포", href: paths.deployments(), icon: Rocket },
         { label: "환경", href: paths.environments(), icon: Cpu },
+        { label: "메모리", href: paths.memoryStores(), icon: Database },
     ],
     teams: [
         { label: "모든 팀", href: paths.teams(), icon: Users, exact: true },

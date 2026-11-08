@@ -26,7 +26,7 @@
 | `postgres-transcripts.ts` | SDK 의 대화 기록(`os.sdk_transcript`, `20261106008100`). 커널의 세션 · SDK 세션 · 하위 경로마다 `seq` 차례로 쌓고, 같은 `uuid` 는 유일 색인과 `on conflict do nothing` 으로 한 번만 쌓는다. ⚠ 모델이 본 도구 결과가 모두 실리므로 `session_event` 만큼 민감하다 |
 | `postgres-system-turns.ts` | `os` 창구의 차례 장부(`os.system_turn` · `system_turn_call` · `system_turn_approval`, `20261106009000`). 호출과 허락은 `delete … returning` 한 문장으로 한 번만 꺼내고, 차례를 열 때 그 세션의 만료가 지난 차례를 지운다 |
 | `postgres-proxy-turns.ts` | 대리 창구의 차례 장부(`os.proxy_turn`, `20261107001000`). 위 서버와 그 비밀은 커널이 금고로 봉인한 글(`sealed`)로만 적고, 차례를 열 때 그 조직의 만료가 지난 차례를 모두 지운다 |
-| `postgres-environments.ts` | 환경과 배포의 컴퓨터(13단계). 기본 환경은 부분 유일 색인이 조직마다 하나로 지키고, 지우기는 환경 행을 잡고 가리키는 배포 · 세션을 센다. 컴퓨터는 배포마다 한 줄이고 `environment_id` 는 외래 키가 아니라 뜬 환경의 기록이다 |
+| `postgres-environments.ts` | 환경과 배포의 컴퓨터(13단계). 기본 환경은 부분 유일 색인이 조직마다 하나로 지키고, 지우기는 환경 행을 잡고 가리키는 배포 · 세션을 센다. 컴퓨터는 배포마다 한 줄이고 `environment_id` 는 외래 키가 아니라 뜬 환경의 기록이다. 비밀은 `secrets` jsonb(`20261108004000`)에 봉인한 채로 두고 환경을 읽을 때는 이름만 낸다 |
 
 - ⚠ 창은 서버가 뜰 때 하나를 고른다. `DATABASE_URL` 이 있으면 Postgres, 없으면 저장소의 `.sessions/ledger`(`apps/shell/src/instrumentation.ts`).
   바이트 저장소도 그때 `chooseByteStore` 로 고른다. Storage 어댑터는 원격에 붙지 않고 `fetch` 를 흉내 낸 테스트(`bytes.test.ts`)로만 잰다.

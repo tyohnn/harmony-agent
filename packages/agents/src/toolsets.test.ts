@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import { blankConfig } from "./definition";
-import { customTools, fromDescription, mcpChoice, multiagentFlags, toolChoice, withAgentToolset, withAllTools, withCustomTool, withMcpChoice, withMcpServer, withMultiagent, withoutAgentToolset, withoutCustomTool, withoutMcpServer, withoutSkill, withSkill, withToolChoice } from "./toolsets";
+import { agentToolset, customTools, fromDescription, mcpChoice, multiagentFlags, toolChoice, withAgentToolset, withAllTools, withCustomTool, withMcpChoice, withMcpServer, withMultiagent, withoutAgentToolset, withoutCustomTool, withoutMcpServer, withoutSkill, withSkill, withToolChoice, advisorModel, subagentIds, webFetchDomains, withAdvisorModel, withSubagentIds, withWebFetchDomains, withWorkflowAgentIds, workflowAgentIds } from "./toolsets";
+import { decodeAgentConfig } from "./definition";
 
 describe("도구 권한", () =>
 {
@@ -107,5 +108,65 @@ describe("커스텀 도구 · 스킬 · 멀티에이전트", () =>
         expect(multiagentFlags(on)).toEqual({ workflows: true, subagents: false, advisor: true });
         expect(withMultiagent(on, { workflows: false, subagents: true, advisor: false }).multiagent?.subagents).toEqual({ type: "enabled", predefined_agents: [{ type: "self" }] });
         expect("multiagent" in withMultiagent(on, { workflows: false, subagents: false, advisor: false })).toBe(false);
+    });
+});
+
+describe("web_fetch 의 허용 도메인", () =>
+{
+    it("도메인을 적으면 web_fetch 줄에 들고, 주소의 겉은 걷고 같은 것은 한 번만 둔다", () =>
+    {
+        const config = withWebFetchDomains(blankConfig("가"), [" https://Docs.Example.com/guide ", "docs.example.com", "", "github.com"]);
+
+        expect(webFetchDomains(config)).toEqual(["docs.example.com", "github.com"]);
+        expect(toolChoice(config, "web_fetch")).toBe("auto");
+    });
+
+    it("권한을 바꿔도 허용 도메인은 남고, 모두 바꾸기도 도메인 줄은 지키며, 비우면 줄이 사라진다", () =>
+    {
+        const config = withWebFetchDomains(blankConfig("가"), ["a.com"]);
+
+        expect(webFetchDomains(withToolChoice(config, "web_fetch", "always_ask"))).toEqual(["a.com"]);
+        expect(webFetchDomains(withAllTools(config, "off"))).toEqual(["a.com"]);
+        expect(agentToolset(withWebFetchDomains(config, []))?.configs).toBeUndefined();
+    });
+
+    it("허용 도메인과 모델의 속도는 정의의 모양으로 읽힌다", () =>
+    {
+        const config = { ...withWebFetchDomains(blankConfig("가"), ["a.com"]), model: { id: "claude-opus-5-5", speed: "fast" as const } };
+
+        expect(decodeAgentConfig(JSON.parse(JSON.stringify(config)))._tag).toBe("Some");
+    });
+});
+
+describe("멀티에이전트의 명단", () =>
+{
+    it("서브에이전트를 켜면 명단을 바꿀 수 있고 자기 자신 줄은 그대로 둔다", () =>
+    {
+        const on = withMultiagent(blankConfig("가"), { workflows: false, subagents: true, advisor: false });
+        const added = withSubagentIds(on, ["agent_1", "agent_1", " "]);
+
+        expect(subagentIds(added)).toEqual(["agent_1"]);
+        expect(added.multiagent?.subagents?.predefined_agents).toEqual([{ type: "self" }, "agent_1"]);
+        expect(withSubagentIds(blankConfig("가"), ["agent_1"]).multiagent).toBeUndefined();
+    });
+
+    it("워크플로의 명단은 켜져 있을 때만 바뀌고, 껐다 켜도 남으며 비우면 칸이 사라진다", () =>
+    {
+        const on = withWorkflowAgentIds(withMultiagent(blankConfig("가"), { workflows: true, subagents: false, advisor: false }), ["agent_2"]);
+
+        expect(workflowAgentIds(on)).toEqual(["agent_2"]);
+        expect(workflowAgentIds(withMultiagent(on, { workflows: true, subagents: true, advisor: false }))).toEqual(["agent_2"]);
+        expect(on.multiagent?.workflows?.type).toBe("enabled");
+        expect(withWorkflowAgentIds(on, []).multiagent?.workflows).toEqual({ type: "enabled" });
+    });
+
+    it("어드바이저의 모델을 고르면 그 모델로 서고, 꺼져 있으면 모델이 없다", () =>
+    {
+        const on = withMultiagent(blankConfig("가"), { workflows: false, subagents: false, advisor: true });
+
+        expect(advisorModel(on)).toBe("claude-fable-5-1");
+        expect(advisorModel(withAdvisorModel(on, "claude-haiku-5-5"))).toBe("claude-haiku-5-5");
+        expect(advisorModel(blankConfig("가"))).toBeUndefined();
+        expect(withAdvisorModel(blankConfig("가"), "claude-haiku-5-5").multiagent).toBeUndefined();
     });
 });
