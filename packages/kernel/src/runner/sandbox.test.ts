@@ -4,11 +4,9 @@ import { join } from "node:path";
 
 import { afterAll, describe, expect, it } from "vitest";
 
-import type { SandboxNetworkPolicy } from "@os-playground/agents";
-
-import { messageQueue } from "./host";
-import { SANDBOX_PATHS, sandboxEnv, sandboxHost, sandboxName, sandboxSpec, type RunnerBundle, type SandboxApi, type SandboxFile, type SandboxMachine, type SandboxOpenRequest } from "./sandbox";
-import type { TurnSpec } from "./spec";
+import { bundle, fakeSandboxes, optionsWith, sample, settle, spec } from "../testing/fake-sandbox";
+import { STREAM_PORT } from "./browser-gate";
+import { SANDBOX_PATHS, sandboxEnv, sandboxHost, sandboxName, sandboxSpec, type RunnerBundle, type SandboxApi } from "./sandbox";
 import { decodeToRunner, encodeLine, type FromRunner, type ToRunner } from "./wire";
 
 /**
@@ -19,128 +17,7 @@ const temp = mkdtempSync(join(tmpdir(), "os-playground-sandbox-"));
 
 afterAll(() => rmSync(temp, { recursive: true, force: true }));
 
-const bundle = (hash = "묶음-1"): RunnerBundle => ({ code: new TextEncoder().encode("// runner"), hash, sdk: "0.3.318" });
-
-const spec = (overrides: Partial<TurnSpec> = {}): TurnSpec => ({
-    cwd: "/srv/seats/d1/project-p1/work",
-    prompt: { text: "안녕", images: [] },
-    model: "claude-sonnet-4-5",
-    effort: "low",
-    permissionMode: "default",
-    settings: {},
-    appendSystemPrompt: "",
-    allowedTools: [],
-    disallowedTools: [],
-    mcpServers: {},
-    plugins: [],
-    ...overrides,
-});
-
-/** 가짜 샌드박스. 이름마다 디스크 하나이고, 띄운 실행기는 받은 줄을 적어 두며 시험이 줄을 내보낸다 */
-const fakeSandboxes = (): {
-    readonly api: SandboxApi;
-    readonly opened: Array<SandboxOpenRequest>;
-    readonly disks: Map<string, Map<string, string>>;
-    readonly runs: Array<{ readonly name: string; readonly cmd: string; readonly args: ReadonlyArray<string> }>;
-    readonly policies: Array<SandboxNetworkPolicy>;
-    readonly spawned: Array<{ readonly name: string; readonly env: Readonly<Record<string, string>>; readonly cwd: string; readonly input: Array<string>; readonly emit: (line: string) => void; readonly exit: () => void; closed: boolean; killed: boolean }>;
-} =>
-{
-    const opened: Array<SandboxOpenRequest> = [];
-    const disks = new Map<string, Map<string, string>>();
-    const runs: Array<{ readonly name: string; readonly cmd: string; readonly args: ReadonlyArray<string> }> = [];
-    const policies: Array<SandboxNetworkPolicy> = [];
-    const spawned: ReturnType<typeof fakeSandboxes>["spawned"] = [];
-    const decoder = new TextDecoder();
-
-    const api: SandboxApi = {
-        open: async (request) =>
-        {
-            opened.push(request);
-
-            const disk = disks.get(request.name) ?? new Map<string, string>();
-
-            disks.set(request.name, disk);
-
-            const machine: SandboxMachine = {
-                name: request.name,
-                readFile: async (path) => disk.get(path),
-                writeFiles: async (files: ReadonlyArray<SandboxFile>) =>
-                {
-                    for (const file of files)
-                    {
-                        disk.set(file.path, decoder.decode(file.content));
-                    }
-                },
-                run: async (cmd, args, options) =>
-                {
-                    runs.push({ name: request.name, cmd, args });
-
-                    // ⚠ 작업 폴더를 펼치는 git 은 HEAD 를 남긴다
-                    if (cmd === "bash" && options.cwd === SANDBOX_PATHS.work)
-                    {
-                        disk.set(`${SANDBOX_PATHS.work}/.git/HEAD`, "ref: refs/heads/main");
-                    }
-
-                    return { exitCode: 0, stderr: "" };
-                },
-                spawn: async (_cmd, _args, options) =>
-                {
-                    const output = messageQueue<{ readonly stream: "stdout" | "stderr"; readonly data: string }>();
-                    const entry = {
-                        name: request.name,
-                        env: options.env,
-                        cwd: options.cwd,
-                        input: [] as Array<string>,
-                        emit: (line: string) => output.push({ stream: "stdout", data: line }),
-                        exit: () => output.end(),
-                        closed: false,
-                        killed: false,
-                    };
-
-                    spawned.push(entry);
-
-                    return {
-                        output: output.items,
-                        write: async (data) =>
-                        {
-                            entry.input.push(data);
-                        },
-                        closeInput: async () =>
-                        {
-                            entry.closed = true;
-                        },
-                        kill: async () =>
-                        {
-                            entry.killed = true;
-                        },
-                    };
-                },
-                setNetwork: async (policy) =>
-                {
-                    policies.push(policy);
-                },
-            };
-
-            return machine;
-        },
-    };
-
-    return { api, opened, disks, runs, policies, spawned };
-};
-
-const sample = (): ReadonlyArray<SandboxFile> => [{ path: "README.md", content: new TextEncoder().encode("# 본보기") }];
-
-const hostWith = (fake: ReturnType<typeof fakeSandboxes>, current: () => RunnerBundle = () => bundle()) =>
-    sandboxHost({ api: fake.api, bundle: current, sample, prefix: "os-test", required: ["os.example.com"] });
-
-const settle = async (): Promise<void> =>
-{
-    for (let round = 0; round < 20; round += 1)
-    {
-        await new Promise<void>((resolve) => setImmediate(resolve));
-    }
-};
+const hostWith = (fake: ReturnType<typeof fakeSandboxes>, current: () => RunnerBundle = () => bundle()) => sandboxHost(optionsWith(fake, current));
 
 const sentTo = (input: ReadonlyArray<string>): ReadonlyArray<ToRunner | undefined> => input.map((line) => decodeToRunner(line.trimEnd()));
 
@@ -336,6 +213,8 @@ describe("샌드박스 실행기 어댑터", () =>
             CLAUDE_CONFIG_DIR: SANDBOX_PATHS.claude,
             NODE_ENV: "production",
             LANG: "C.UTF-8",
+            AGENT_BROWSER_PROFILE: `${SANDBOX_PATHS.browser}/profile`,
+            AGENT_BROWSER_STREAM_PORT: String(STREAM_PORT),
         });
         expect(sandboxEnv({ VERCEL_OIDC_TOKEN: "비밀" })).not.toHaveProperty("VERCEL_OIDC_TOKEN");
     });

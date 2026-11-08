@@ -4,6 +4,7 @@ import { join, relative, sep } from "node:path";
 
 import { hostOfUrl, sandboxNetworkPolicy, type Networking, type SandboxNetworkPolicy } from "@os-playground/agents";
 
+import { GATE_PORT, STREAM_PORT } from "./browser-gate";
 import { messageQueue, type RunnerHost, type RunnerLink, type RunnerSeat } from "./host";
 import type { TurnSpec } from "./spec";
 import { decodeFromRunner, encodeLine, type FromRunner, type ToRunner } from "./wire";
@@ -33,6 +34,8 @@ export const SANDBOX_PATHS = {
     runner: `${SANDBOX_ROOT}/.runner`,
     plugins: `${SANDBOX_ROOT}/.plugins`,
     claude: `${SANDBOX_ROOT}/.claude`,
+    /** 브라우저(13b): agent-browser 의 설치 · 프로필 · 보기 목록 */
+    browser: `${SANDBOX_ROOT}/.browser`,
     home: "/home/vercel-sandbox",
 } as const;
 
@@ -60,7 +63,16 @@ export interface SandboxFile
 export interface SandboxRunResult
 {
     readonly exitCode: number;
+    readonly stdout: string;
     readonly stderr: string;
+}
+
+export interface SandboxRunOptions
+{
+    readonly cwd?: string;
+    readonly env?: Readonly<Record<string, string>>;
+    /** root 로 돌린다(패키지 설치 · 링크). 샌드박스 사용자가 할 수 없는 일에만 쓴다 */
+    readonly sudo?: boolean;
 }
 
 /** 샌드박스에서 오래 도는 명령 하나. stdin 을 열어 둔다 */
@@ -78,9 +90,11 @@ export interface SandboxMachine
     readonly name: string;
     readonly readFile: (path: string) => Promise<string | undefined>;
     readonly writeFiles: (files: ReadonlyArray<SandboxFile>) => Promise<void>;
-    readonly run: (cmd: string, args: ReadonlyArray<string>, options: { readonly cwd?: string; readonly env?: Readonly<Record<string, string>> }) => Promise<SandboxRunResult>;
+    readonly run: (cmd: string, args: ReadonlyArray<string>, options: SandboxRunOptions) => Promise<SandboxRunResult>;
     readonly spawn: (cmd: string, args: ReadonlyArray<string>, options: { readonly cwd: string; readonly env: Readonly<Record<string, string>> }) => Promise<SandboxProcess>;
     readonly setNetwork: (policy: SandboxNetworkPolicy) => Promise<void>;
+    /** 켤 때 연 포트(`ports`)의 공개 주소(`https://…`). 그 포트를 열지 않고 세운 샌드박스면 `undefined` 다 */
+    readonly domain: (port: number) => string | undefined;
 }
 
 export interface SandboxOpenRequest
@@ -88,6 +102,8 @@ export interface SandboxOpenRequest
     readonly name: string;
     readonly vcpus: number;
     readonly tags: Readonly<Record<string, string>>;
+    /** 바깥으로 여는 포트. 브라우저 스트림의 문지기(13b) 하나뿐이다. 이름 있는 샌드박스는 처음 세울 때의 포트가 남는다 */
+    readonly ports: ReadonlyArray<number>;
 }
 
 /** 샌드박스를 켜는 포트. 진짜는 `vercel-sandbox.ts` 의 `vercelSandboxes` 다 */
@@ -114,6 +130,14 @@ export interface SandboxHostOptions
 export const sandboxName = (prefix: string, seat: string): string =>
     `${prefix}-${createHash("sha256").update(seat).digest("hex").slice(0, 32)}`;
 
+/** agent-browser 의 데몬이 처음 뜰 때 읽는 환경(13b). 실행기(에이전트)와 서버(사람의 곁칸)가 같은 값으로 불러야 같은 데몬 · 프로필이다 */
+export const BROWSER_DAEMON_ENV: Readonly<Record<string, string>> = {
+    AGENT_BROWSER_PROFILE: `${SANDBOX_PATHS.browser}/profile`,
+    AGENT_BROWSER_STREAM_PORT: String(STREAM_PORT),
+};
+
+export const utf8 = (text: string): Uint8Array => new TextEncoder().encode(text);
+
 /** 샌드박스의 환경. 차례의 열쇠(`ANTHROPIC_*` · `OS_PLAYGROUND_*`)만 고르고 샌드박스의 자리를 더한다 */
 export const sandboxEnv = (env: Readonly<Record<string, string | undefined>>): Record<string, string> =>
     ({
@@ -122,6 +146,8 @@ export const sandboxEnv = (env: Readonly<Record<string, string | undefined>>): R
         CLAUDE_CONFIG_DIR: SANDBOX_PATHS.claude,
         NODE_ENV: "production",
         LANG: "C.UTF-8",
+        // ⚠ 에이전트의 agent-browser 가 사람이 보는 것과 같은 데몬 · 프로필을 쓰게 한다(13b). 데몬이 처음 뜰 때 읽으므로 실행기의 환경에 둔다
+        ...BROWSER_DAEMON_ENV,
     });
 
 /** 플러그인 폴더의 파일들. 링크는 따라가지 않는다 */
@@ -183,13 +209,16 @@ const mcpHostsOf = (spec: TurnSpec): ReadonlyArray<string> =>
         return host === undefined ? [] : [host];
     });
 
-const NPM_REGISTRY = "registry.npmjs.org";
+export const NPM_REGISTRY = "registry.npmjs.org";
+
+/** 무엇을 까는 동안만 그 호스트들을 더 연 정책 */
+export const withHosts = (policy: SandboxNetworkPolicy, hosts: ReadonlyArray<string>): SandboxNetworkPolicy =>
+    policy === "allow-all" ? policy : { allow: [...new Set([...policy.allow, ...hosts])] };
 
 /** SDK 를 까는 동안만 npm 저장소를 더 연 정책 */
-const withRegistry = (policy: SandboxNetworkPolicy): SandboxNetworkPolicy =>
-    policy === "allow-all" ? policy : { allow: [...new Set([...policy.allow, NPM_REGISTRY])] };
+const withRegistry = (policy: SandboxNetworkPolicy): SandboxNetworkPolicy => withHosts(policy, [NPM_REGISTRY]);
 
-const ensured = async (machine: SandboxMachine, cmd: string, args: ReadonlyArray<string>, options: { readonly cwd?: string; readonly env?: Readonly<Record<string, string>> }): Promise<void> =>
+export const ensured = async (machine: SandboxMachine, cmd: string, args: ReadonlyArray<string>, options: SandboxRunOptions): Promise<void> =>
 {
     const result = await machine.run(cmd, args, options);
 
@@ -203,10 +232,9 @@ const ensured = async (machine: SandboxMachine, cmd: string, args: ReadonlyArray
  * 실행기 묶음과 SDK 를 깐다. 묶음은 차례마다 다시 쓰고(샌드박스의 셸이 지난 차례에 고쳐 두었어도 이 차례는 서버의 묶음으로 돈다), SDK 는 묶음의 해시가
  * 바뀌었을 때만 다시 깐다.
  */
-const ensureRunner = async (machine: SandboxMachine, bundle: RunnerBundle, policy: SandboxNetworkPolicy): Promise<void> =>
+export const ensureRunner = async (machine: SandboxMachine, bundle: RunnerBundle, policy: SandboxNetworkPolicy): Promise<void> =>
 {
     const marker = `${SANDBOX_PATHS.runner}/version`;
-    const encode = (text: string): Uint8Array => new TextEncoder().encode(text);
 
     await machine.writeFiles([{ path: `${SANDBOX_PATHS.runner}/runner.mjs`, content: bundle.code }]);
 
@@ -216,11 +244,11 @@ const ensureRunner = async (machine: SandboxMachine, bundle: RunnerBundle, polic
     }
 
     await machine.writeFiles([
-        { path: `${SANDBOX_PATHS.runner}/package.json`, content: encode(`${JSON.stringify({ private: true, type: "module", dependencies: { "@anthropic-ai/claude-agent-sdk": bundle.sdk } }, null, 4)}\n`) },
+        { path: `${SANDBOX_PATHS.runner}/package.json`, content: utf8(`${JSON.stringify({ private: true, type: "module", dependencies: { "@anthropic-ai/claude-agent-sdk": bundle.sdk } }, null, 4)}\n`) },
     ]);
     await machine.setNetwork(withRegistry(policy));
     await ensured(machine, "npm", ["install", "--omit=dev", "--no-audit", "--no-fund", "--loglevel=error"], { cwd: SANDBOX_PATHS.runner });
-    await machine.writeFiles([{ path: marker, content: encode(bundle.hash) }]);
+    await machine.writeFiles([{ path: marker, content: utf8(bundle.hash) }]);
 };
 
 /** 작업 폴더를 펼친다. 이미 git 저장소면 그대로 둔다 */
@@ -280,6 +308,10 @@ const ensurePlugins = async (machine: SandboxMachine, spec: TurnSpec): Promise<R
 
     return placed;
 };
+
+/** 자리의 샌드박스를 켜는 요청. 실행기와 브라우저(13b)가 같은 요청으로 켜야 같은 샌드박스를 다시 쓴다. 포트는 브라우저 문지기 하나다 */
+export const openRequest = (name: string, seat: RunnerSeat): SandboxOpenRequest =>
+    ({ name, vcpus: seat.computer?.vcpus ?? 2, tags: { app: "os-playground", seat: seat.key.slice(0, 200) }, ports: [GATE_PORT] });
 
 /**
  * 자리마다의 지속 샌드박스에서 도는 실행기. 연결은 곧바로 돌려주고, 샌드박스를 켜는 동안 보낸 말은 켠 뒤에 보낸 차례대로 보낸다.
@@ -345,7 +377,7 @@ export const sandboxHost = (options: SandboxHostOptions): RunnerHost => ({
                 throw new Error("샌드박스에는 진짜 모델 열쇠를 싣지 않아요. KERNEL_TURN_PROXY=off 를 걷어 주세요.");
             }
 
-            const machine = await options.api.open({ name, vcpus: seat.computer?.vcpus ?? 2, tags: { app: "os-playground", seat: seat.key.slice(0, 200) } });
+            const machine = await options.api.open(openRequest(name, seat));
             const policy = sandboxNetworkPolicy({ networking, required: options.required, mcpHosts: mcpHostsOf(spec) });
 
             await ensureRunner(machine, options.bundle(), policy);
