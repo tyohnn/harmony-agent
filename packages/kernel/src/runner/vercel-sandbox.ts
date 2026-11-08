@@ -1,4 +1,5 @@
-import { Sandbox } from "@vercel/sandbox";
+import { Sandbox, type NetworkPolicy } from "@vercel/sandbox";
+import type { SandboxNetworkPolicy } from "@os-playground/agents";
 
 import type { SandboxApi, SandboxMachine } from "./sandbox";
 
@@ -34,6 +35,29 @@ export const vercelCredentials = (env: NodeJS.ProcessEnv): VercelSandboxOptions[
 };
 
 const decoder = new TextDecoder();
+
+/**
+ * 우리 정책을 Vercel Sandbox 의 정책으로. 헤더를 붙일 호스트가 없으면 목록 꼴, 있으면 호스트마다 규칙을 적는 꼴이다(그 호스트로 가는 요청은 모두
+ * `transform` 으로 헤더를 받는다). 헤더는 샌드박스 바깥의 프록시가 붙여 실행기 안에서는 보이지 않는다.
+ */
+export const vercelPolicy = (policy: SandboxNetworkPolicy): NetworkPolicy =>
+{
+    if (policy === "allow-all")
+    {
+        return policy;
+    }
+
+    const inject = policy.inject ?? [];
+
+    if (inject.length === 0)
+    {
+        return { allow: [...policy.allow] };
+    }
+
+    const rules = new Map(inject.map((entry) => [entry.host, [{ transform: [{ headers: { ...entry.headers } }] }]]));
+
+    return { allow: Object.fromEntries(policy.allow.map((host) => [host, rules.get(host) ?? []])) };
+};
 
 export const vercelSandboxes = (options: VercelSandboxOptions = {}): SandboxApi => ({
     open: async (request): Promise<SandboxMachine> =>
@@ -96,7 +120,7 @@ export const vercelSandboxes = (options: VercelSandboxOptions = {}): SandboxApi 
             },
             setNetwork: async (policy) =>
             {
-                await sandbox.update({ networkPolicy: policy === "allow-all" ? policy : { allow: [...policy.allow] } });
+                await sandbox.update({ networkPolicy: vercelPolicy(policy) });
             },
         };
     },

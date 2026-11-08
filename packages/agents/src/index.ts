@@ -67,7 +67,7 @@ export type { Hosting, MetadataEntryIssue, MetadataIssueKind } from "./environme
 export { canEditSecrets, DEFAULT_SECRET_HEADER, emptySecrets, ENV_VAR_NAME_LIMIT, EnvironmentSecretsDraft, EnvVarDraft, NetworkSecretDraft, sealSecrets, SECRET_VALUE_LIMIT, SECRETS_LIMIT, secretIssues, secretsChanged, secretsView } from "./environment-secrets";
 export type { EnvironmentSecretsView, SecretIssue, SecretIssueKind, StoredEnvironmentSecrets } from "./environment-secrets";
 export { hostOfUrl, PACKAGE_MANAGER_HOSTS, sandboxNetworkPolicy } from "./sandbox-network";
-export type { SandboxNetworkInput, SandboxNetworkPolicy } from "./sandbox-network";
+export type { HeaderInjection, SandboxNetworkInput, SandboxNetworkPolicy } from "./sandbox-network";
 export { computerDrift, driftedParts, specOf, specText } from "./computer";
 export type { Computer, ComputerDrift, ComputerHostKind, ComputerStatus, EnvironmentSpec, NewComputer, SpecPart } from "./computer";
 export { admit, normalizeEmail, switchTenant, systemPrincipal } from "./identity";

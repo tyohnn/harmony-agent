@@ -340,6 +340,19 @@ describe("샌드박스 실행기 어댑터", () =>
         expect(sandboxEnv({ VERCEL_OIDC_TOKEN: "비밀" })).not.toHaveProperty("VERCEL_OIDC_TOKEN");
     });
 
+    it("자리의 환경 변수는 실행기의 환경에 더하되 차례의 열쇠가 이기고, 네트워크 시크릿은 환경에 싣지 않고 정책의 헤더 주입으로만 보낸다", async () =>
+    {
+        const fake = fakeSandboxes();
+        const secrets = { env: { MY_API_KEY: "sk-비밀", HOME: "/덮기" }, headers: [{ host: "api.github.com", header: "Authorization", value: "Bearer ghp_비밀" }] };
+
+        hostWith(fake).open({ key: "d1/project:p1", computer: { vcpus: 2, networking: { type: "limited" } }, secrets }, { OS_PLAYGROUND_PROXY_TOKEN: "대리-열쇠" }).send({ type: "start", spec: spec() });
+        await settle();
+
+        expect(fake.spawned[0]?.env).toMatchObject({ MY_API_KEY: "sk-비밀", HOME: SANDBOX_PATHS.home, OS_PLAYGROUND_PROXY_TOKEN: "대리-열쇠" });
+        expect(JSON.stringify(fake.spawned[0]?.env)).not.toContain("ghp_");
+        expect(fake.policies.at(-1)).toEqual({ allow: ["os.example.com", "api.github.com"], inject: [{ host: "api.github.com", headers: { Authorization: "Bearer ghp_비밀" } }] });
+    });
+
     it("켜는 동안 보낸 말은 켠 뒤에 보낸 차례대로 실행기의 입력에 쓴다", async () =>
     {
         const fake = fakeSandboxes();

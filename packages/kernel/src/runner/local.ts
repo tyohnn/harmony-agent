@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 
-import { messageQueue, type RunnerHost } from "./host";
+import { messageQueue, withSeatEnv, type RunnerHost } from "./host";
 import { decodeFromRunner, encodeLine, type FromRunner } from "./wire";
 
 /**
@@ -20,11 +20,12 @@ const CLOSE_GRACE_MS = 5000;
 
 /** 자식 프로세스로 도는 실행기. `entry` 는 테스트가 가짜 SDK 로 도는 입구를 넣을 때 쓴다 */
 export const processHost = (root: string, entry: string = join(root, RUNNER_ENTRY)): RunnerHost => ({
-    open: (_seat, env) =>
+    open: (seat, env) =>
     {
         const queue = messageQueue<FromRunner>();
         // ⚠ 환경은 받은 것만 준다. 창(Next)의 타입은 `NODE_ENV` 를 늘 있는 칸으로 두므로 지금 프로세스의 값을 함께 싣는다
-        const childEnv: NodeJS.ProcessEnv = { ...env, NODE_ENV: process.env.NODE_ENV };
+        //   자리의 환경 변수는 받은 환경 앞에 더한다(`withSeatEnv`). 네트워크 시크릿은 붙일 프록시가 없어 싣지 않는다
+        const childEnv: NodeJS.ProcessEnv = { ...withSeatEnv(seat, env), NODE_ENV: process.env.NODE_ENV };
         const child = spawn(process.execPath, ["--import", "tsx", entry], { cwd: root, env: childEnv });
         const lines = createInterface({ input: child.stdout });
 

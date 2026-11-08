@@ -4,7 +4,7 @@ import { join, relative, sep } from "node:path";
 
 import { hostOfUrl, sandboxNetworkPolicy, type Networking, type SandboxNetworkPolicy } from "@os-playground/agents";
 
-import { messageQueue, type RunnerHost, type RunnerLink, type RunnerSeat } from "./host";
+import { messageQueue, withSeatEnv, type RunnerHost, type RunnerLink, type RunnerSeat } from "./host";
 import type { TurnSpec } from "./spec";
 import { decodeFromRunner, encodeLine, type FromRunner, type ToRunner } from "./wire";
 
@@ -187,7 +187,7 @@ const NPM_REGISTRY = "registry.npmjs.org";
 
 /** SDK 를 까는 동안만 npm 저장소를 더 연 정책 */
 const withRegistry = (policy: SandboxNetworkPolicy): SandboxNetworkPolicy =>
-    policy === "allow-all" ? policy : { allow: [...new Set([...policy.allow, NPM_REGISTRY])] };
+    policy === "allow-all" ? policy : { ...policy, allow: [...new Set([...policy.allow, NPM_REGISTRY])] };
 
 const ensured = async (machine: SandboxMachine, cmd: string, args: ReadonlyArray<string>, options: { readonly cwd?: string; readonly env?: Readonly<Record<string, string>> }): Promise<void> =>
 {
@@ -346,14 +346,15 @@ export const sandboxHost = (options: SandboxHostOptions): RunnerHost => ({
             }
 
             const machine = await options.api.open({ name, vcpus: seat.computer?.vcpus ?? 2, tags: { app: "os-playground", seat: seat.key.slice(0, 200) } });
-            const policy = sandboxNetworkPolicy({ networking, required: options.required, mcpHosts: mcpHostsOf(spec) });
+            // ⚠ 네트워크 시크릿은 정책의 헤더 주입으로만 간다(바깥 프록시가 붙인다). 실행기의 환경 · 명세에는 싣지 않는다
+            const policy = sandboxNetworkPolicy({ networking, required: options.required, mcpHosts: mcpHostsOf(spec), secrets: seat.secrets?.headers ?? [] });
 
             await ensureRunner(machine, options.bundle(), policy);
             await ensureWork(machine, options.sample);
             await machine.setNetwork(policy);
 
             const plugins = await ensurePlugins(machine, spec);
-            const started = await machine.spawn("node", [`${SANDBOX_PATHS.runner}/runner.mjs`], { cwd: SANDBOX_PATHS.work, env: sandboxEnv(env) });
+            const started = await machine.spawn("node", [`${SANDBOX_PATHS.runner}/runner.mjs`], { cwd: SANDBOX_PATHS.work, env: withSeatEnv(seat, sandboxEnv(env)) });
 
             void (async () =>
             {

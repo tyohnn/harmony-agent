@@ -22,7 +22,23 @@ export interface RunnerSeat
     readonly key: string;
     /** 자리의 컴퓨터 규격. 배포가 가리키는 환경의 vCPU 와 네트워크다. 샌드박스 어댑터만 읽고, 없으면 기본값으로 켠다 */
     readonly computer?: SeatComputer;
+    /**
+     * 자리의 환경이 든 비밀(푼 값, 2026-11-08). 환경 변수(`env`)는 어댑터가 실행기의 환경에 더해 모델의 셸에 들어가고, 네트워크 시크릿(`headers`)은
+     * 샌드박스 어댑터만 바깥 프록시가 그 호스트로 가는 요청에 붙인다(실행기 안에는 가지 않는다). 로컬 · 같은 프로세스 어댑터는 헤더를 붙이지 못한다.
+     *
+     * ⚠ 값이 든 모양이다. 로그 · 오류 · 사건 · 명세에 싣지 않는다. 실행기의 열쇠(`ANTHROPIC_*` · `OS_PLAYGROUND_*`)는 늘 이것보다 먼저다.
+     */
+    readonly secrets?: SeatSecrets;
 }
+
+export interface SeatSecrets
+{
+    readonly env: Readonly<Record<string, string>>;
+    readonly headers: ReadonlyArray<{ readonly host: string; readonly header: string; readonly value: string }>;
+}
+
+/** 실행기의 환경에 자리의 환경 변수를 더한다. 받은 환경(실행기의 열쇠 · 고른 이름)이 늘 이긴다 */
+export const withSeatEnv = <T extends string | undefined>(seat: RunnerSeat, env: Readonly<Record<string, T>>): Record<string, string | T> => ({ ...(seat.secrets?.env ?? {}), ...env });
 
 export interface SeatComputer
 {
@@ -140,9 +156,10 @@ export const messageQueue = <A>(): { readonly push: (item: A) => void; readonly 
  * 못하는 것이 섞이면 여기서도 드러난다.
  */
 export const inlineHost = (sdk: SdkQuery = query): RunnerHost => ({
-    open: (_seat, env) =>
+    open: (seat, given) =>
     {
         const queue = messageQueue<FromRunner>();
+        const env = withSeatEnv(seat, given);
         let turn: RunnerTurn | undefined;
 
         const toServer = (message: FromRunner): void =>
