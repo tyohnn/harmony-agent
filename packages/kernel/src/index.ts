@@ -35,7 +35,7 @@ export {
     subscribe,
     unqueue,
 } from "./sessions";
-export { agentVersions, createAgent, getAgent, getInstance, hire, instanceMemory, listAgents, listInstances, updateAgent } from "./sessions";
+export { agentVersions, archiveAgent, createAgent, getAgent, getInstance, hire, instanceMemory, listAgents, listInstances, updateAgent } from "./sessions";
 export type { DeploymentSpec, InstanceMemory } from "./sessions";
 export { deploymentRuns, hookSecret, receiveHook, setDeploymentStatus, setHookTarget, tick, wakeByEvent } from "./sessions";
 export { compileAll, reviewAll, startScheduler, tickClock } from "./scheduler";
@@ -44,8 +44,8 @@ export type { Compiler, CompileOutcome } from "./memory-compile";
 export { resolveContest } from "./memory-contest";
 export type { ContestResolution } from "./memory-contest";
 export type { ClockTick } from "./scheduler";
-export { archiveEnvironment, chooseEnvironment, createEnvironment, defaultEnvironmentOf, deleteEnvironment, environmentDeployments, getEnvironment, listEnvironments, setDeploymentEnvironment, updateEnvironment } from "./environments";
-export type { DeploymentEnvironmentResult, EnvironmentChoice, EnvironmentWrite } from "./environments";
+export { archiveEnvironment, chooseEnvironment, createEnvironment, defaultEnvironmentOf, deleteEnvironment, environmentDeployments, getEnvironment, listEnvironments, openEnvironmentSecrets, secretContextOf, setDeploymentEnvironment, updateEnvironment } from "./environments";
+export type { DeploymentEnvironmentResult, EnvironmentChoice, EnvironmentWrite, OpenedEnvironmentSecrets } from "./environments";
 export { computerView, installComputerHost, localComputers, startComputer, stopComputer } from "./computers";
 export type { ComputerHost, ComputerRequest, ComputerStartOptions, ComputerView } from "./computers";
 export { completeThread, recordThreadTurn } from "./channel-wake";
@@ -164,3 +164,5 @@ export type { PendingAnswers, SliceInput } from "./durable";
 export { approvalToken, installDurable } from "./durable-port";
 export type { DurablePort, DurableTurn } from "./durable-port";
 export type { ParkedAsk, SliceOutcome } from "./slice";
+export { sessionStats, statOf } from "./session-stats";
+export type { SessionStat } from "./session-stats";

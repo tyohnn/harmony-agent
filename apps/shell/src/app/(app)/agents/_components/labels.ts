@@ -68,3 +68,7 @@ export const wallTime = (iso: string, timezone?: string): string =>
 /** 일정의 다음 실행 시각. `now` 가 0 이면(그리기 전) 셈하지 않는다 */
 export const nextRunAt = (schedule: Schedule, now: number): string | undefined =>
     now === 0 ? undefined : upcomingRuns(schedule, new Date(now), 1)[0]?.toISOString();
+
+/** 일정의 다음 실행 시각 `count` 개. `now` 가 0 이면(그리기 전) 셈하지 않는다 */
+export const nextRunsAt = (schedule: Schedule, now: number, count: number): ReadonlyArray<string> =>
+    now === 0 ? [] : upcomingRuns(schedule, new Date(now), count).map((at) => at.toISOString());

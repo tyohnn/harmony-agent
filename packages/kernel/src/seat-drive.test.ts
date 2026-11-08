@@ -8,7 +8,8 @@ import { ensureTenant, LOCAL_USER, localConfig } from "./config";
 import { readDriveFile, writeDriveFile } from "./drive";
 import { shareDriveFile } from "./drive-shares";
 import { openProject } from "./projects";
-import { seatDrive, type SeatDrive } from "./seat-drive";
+import { spacePath } from "./drive-changes";
+import { driveAnswer, seatDrive, type SeatDrive } from "./seat-drive";
 import { addTeamMember, createTeam, setTeamLead } from "./teams";
 import { hireInLedger } from "./testing/fixtures";
 
@@ -221,5 +222,82 @@ describe("차례 끝에 올리기", () =>
     it("올릴 것이 없으면 알리지 않는다", async () =>
     {
         expect((await (await threadDrive()).save([])).event).toBeUndefined();
+    });
+});
+
+describe("차례 끝의 변경 사항", () =>
+{
+    const project = (): SpaceScope => ({ kind: "project", projectId: ids.campaign });
+    const minji = { type: "user_actor", userId: people.minji } as const;
+
+    it("드라이브에 새 판으로 올린 파일은 기준 판과 견준 diff 로 files.changed 에 실린다. 「변경 사항」은 에이전트가 드라이브에서 고친 것을 보인다", async () =>
+    {
+        await writeDriveFile(project(), { path: "변경/일정.md", content: "월 기획\n화 시안\n", baseVersion: 0 }, minji, config);
+
+        const saved = await (await threadDrive()).save([{ file: "project/변경/일정.md", baseVersion: 1, size: 20, data: encode("월 기획\n화 시안 다듬기\n수 검토\n") }]);
+
+        expect(saved.changes?.kind).toBe("files.changed");
+        expect(saved.changes?.files).toEqual([{ path: "캠페인 공간/변경/일정.md", added: 2, removed: 1 }]);
+        expect(saved.changes?.patch).toContain("diff --git a/캠페인 공간/변경/일정.md b/캠페인 공간/변경/일정.md");
+        expect(saved.changes?.patch).toContain("-화 시안");
+        expect(saved.changes?.patch).toContain("+화 시안 다듬기");
+        expect(saved.changes?.patch).toContain(" 월 기획");
+    });
+
+    it("새로 만든 파일은 빈 파일과 견주어 모든 줄이 더한 줄이다", async () =>
+    {
+        const saved = await (await threadDrive()).save([{ file: "project/변경/새 메모.md", baseVersion: 0, size: 10, data: encode("하나\n둘\n") }]);
+
+        expect(saved.changes?.files).toEqual([{ path: "캠페인 공간/변경/새 메모.md", added: 2, removed: 0 }]);
+        expect(saved.changes?.patch).toContain("+하나");
+    });
+
+    it("경로의 첫 마디는 공간 이름으로 바꿔 싣는다. 디스크의 폴더 이름(project · shared/team-…)은 사람이 모른다", async () =>
+    {
+        const saved = await (await threadDrive()).save([{ file: "project/변경/이름.md", baseVersion: 0, size: 1, data: encode("x") }]);
+
+        expect(saved.changes?.files.map((file) => file.path)).toEqual(["캠페인 공간/변경/이름.md"]);
+        expect(spacePath(`shared/team-${slugs.design}/시안/D.md`, saved.event?.spaces ?? [])).toBe("디자인 공간(공유)/시안/D.md");
+    });
+
+    it("그사이 원본이 바뀌어 사본으로 올린 파일은 사본의 이름으로 새 파일처럼 실린다", async () =>
+    {
+        await writeDriveFile(project(), { path: "변경/표.md", content: "처음 표\n", baseVersion: 0 }, minji, config);
+        await writeDriveFile(project(), { path: "변경/표.md", content: "민지의 표\n", baseVersion: 1 }, minji, config);
+
+        const saved = await (await threadDrive()).save([{ file: "project/변경/표.md", baseVersion: 1, size: 10, data: encode("기획봇의 표\n") }]);
+
+        expect(saved.changes?.files).toEqual([{ path: "캠페인 공간/변경/표 (기획봇 고침).md", added: 1, removed: 0 }]);
+    });
+
+    it("보류한 파일과 같은 바이트라 새 판이 서지 않은 파일은 싣지 않는다. 드라이브에 새로 쓰지 않은 것은 바뀐 것이 아니다", async () =>
+    {
+        await writeDriveFile(project(), { path: "변경/그대로.md", content: "그대로", baseVersion: 0 }, minji, config);
+
+        const saved = await (await threadDrive()).save([
+            { file: "project/변경/그대로.md", baseVersion: 1, size: 9, data: encode("그대로") },
+            { file: "agent/노트.md", baseVersion: 1, size: 6, data: encode("고친 일솜씨") },
+        ]);
+
+        expect(saved.event?.held).toEqual([{ file: "agent/노트.md", reason: "readonly" }]);
+        expect(saved.changes).toBeUndefined();
+    });
+
+    it("글이 아닌 파일은 줄 수 없이 이름만 싣는다", async () =>
+    {
+        const saved = await (await threadDrive()).save([{ file: "project/변경/그림.png", baseVersion: 0, size: 4, data: Buffer.from([0x89, 0x50, 0x00, 0xff]).toString("base64") }]);
+
+        expect(saved.changes?.files).toEqual([{ path: "캠페인 공간/변경/그림.png", added: 0, removed: 0 }]);
+        expect(saved.changes?.patch).toContain("diff --git a/캠페인 공간/변경/그림.png b/캠페인 공간/변경/그림.png");
+        expect(saved.changes?.patch).not.toContain("@@");
+    });
+
+    it("driveAnswer 는 드라이브 알림 뒤에 변경 사항을 낸다", async () =>
+    {
+        const emitted: Array<string> = [];
+
+        await driveAnswer({ emit: (event) => emitted.push(event.kind) }, await threadDrive(), { type: "drive.changed", files: [{ file: "project/변경/답.md", baseVersion: 0, size: 1, data: encode("x") }] });
+
+        expect(emitted).toEqual(["drive.synced", "files.changed"]);
     });
 });

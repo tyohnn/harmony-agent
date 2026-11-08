@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { metadataEntryIssues } from "./environment-metadata";
 import { computerDrift, driftedParts, specOf, type Computer } from "./computer";
 import { blankEnvironmentDraft, decodeEnvironmentDraft, defaultEnvironmentDraft, environmentIssues, hostAllowed, managedAgentsBody, memoryOf, validHost, type EnvironmentDraft } from "./environment";
 
@@ -167,5 +168,55 @@ describe("컴퓨터가 뜬 설정", () =>
     it("배포가 다른 환경을 가리키게 되면 설정이 같아도 옛 설정이다", () =>
     {
         expect(computerDrift(computer(), { ...environment, id: "env-2" })).toBe("moved");
+    });
+});
+
+describe("환경의 호스팅과 메타데이터", () =>
+{
+    const withMetadata = (metadata: Record<string, string>): EnvironmentDraft => ({ ...limited(), metadata });
+
+    it("메타데이터가 없거나 비었고 호스팅을 적지 않아도 받는다(클라우드 · 빈 쌍으로 선다)", () =>
+    {
+        expect(kinds(limited())).toEqual([]);
+        expect(kinds(withMetadata({}))).toEqual([]);
+        expect(decodeEnvironmentDraft({ ...limited(), hosting: "self_hosted" })?.hosting).toBe("self_hosted");
+        expect(decodeEnvironmentDraft({ ...limited(), hosting: "edge" })).toBeUndefined();
+    });
+
+    it("메타데이터 열쇠는 영문 · 숫자로 시작하고 영문 · 숫자 · _ . : - 만 쓰며 64자까지다", () =>
+    {
+        expect(kinds(withMetadata({ team: "ops", "cost-center.v2": "42", "a:b_c": "" }))).toEqual([]);
+        expect(environmentIssues(withMetadata({ "팀": "ops" }))).toEqual([{ kind: "invalid_metadata_key", at: "metadata.0" }]);
+        expect(kinds(withMetadata({ "-lead": "x" }))).toEqual(["invalid_metadata_key"]);
+        expect(kinds(withMetadata({ "a b": "x" }))).toEqual(["invalid_metadata_key"]);
+        expect(kinds(withMetadata({ ["k".repeat(65)]: "x" }))).toEqual(["invalid_metadata_key"]);
+        expect(kinds(withMetadata({ ["k".repeat(64)]: "x" }))).toEqual([]);
+        expect(kinds(withMetadata({ " ": "x" }))).toEqual(["empty_metadata_key"]);
+    });
+
+    it("열쇠는 대소문자만 달라도 겹친 것이다. 겹친 줄은 뒤의 것에 건다", () =>
+    {
+        expect(metadataEntryIssues([["team", "a"], ["Team", "b"], ["owner", "c"]])).toEqual([{ kind: "duplicate_metadata_key", index: 1 }]);
+        expect(environmentIssues(withMetadata({ team: "a", TEAM: "b" }))).toEqual([{ kind: "duplicate_metadata_key", at: "metadata.1" }]);
+    });
+
+    it("값은 512자까지, 쌍은 16개까지다", () =>
+    {
+        expect(kinds(withMetadata({ note: "가".repeat(512) }))).toEqual([]);
+        expect(kinds(withMetadata({ note: "가".repeat(513) }))).toEqual(["metadata_value_too_long"]);
+
+        const many = Object.fromEntries(Array.from({ length: 17 }, (_, index) => [`k${index}`, "v"]));
+
+        expect(environmentIssues(withMetadata(many))).toEqual([{ kind: "too_many_metadata", at: "metadata" }]);
+        expect(kinds(withMetadata(Object.fromEntries(Array.from({ length: 16 }, (_, index) => [`k${index}`, "v"]))))).toEqual([]);
+    });
+
+    it("Managed Agents 로 옮길 본문에는 메타데이터를 싣되 호스팅은 싣지 않고, 비었으면 칸을 빼 둔다", () =>
+    {
+        const body = managedAgentsBody({ ...withMetadata({ team: "ops" }), hosting: "self_hosted" });
+
+        expect(body).toMatchObject({ metadata: { team: "ops" } });
+        expect(body).not.toHaveProperty("hosting");
+        expect(managedAgentsBody(withMetadata({}))).not.toHaveProperty("metadata");
     });
 });

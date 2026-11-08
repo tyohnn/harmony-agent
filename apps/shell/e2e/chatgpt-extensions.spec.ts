@@ -143,7 +143,7 @@ test.describe("ChatGPT 확장", () =>
 
         await inside.getByRole("button", { name: "우유 사기" }).click();
         await expect(inside.getByRole("heading", { name: "카드 · 우유 사기" })).toBeVisible();
-        // 화면의 이동이 창의 기록에 닿아 「뒤로」가 선 뒤에 브라우저의 뒤로 간다(화면 → 프록시 → 창으로 가는 알림이 먼저 닿아야 한다)
+        // 창이 화면 안의 이동을 기록에 올린 뒤(「뒤로」가 선 뒤)에 브라우저의 뒤로 가기를 누른다
         await expect(overlay.getByRole("button", { name: "뒤로" })).toBeVisible();
         await page.evaluate(() => window.history.back());
         await expect(inside.getByRole("listitem").filter({ hasText: "우유 사기" })).toBeVisible();

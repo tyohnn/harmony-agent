@@ -45,7 +45,8 @@ export interface TranscriptActions
     readonly answerQuestion: (requestId: string, answers: Answers | undefined) => void;
     /** 답을 넘기는 중이거나 넘긴 물음의 번호. 그 카드의 단추는 사건이 카드를 거둘 때까지 잠긴다 */
     readonly answering: ReadonlySet<string>;
-    readonly openChanges: (path?: string) => void;
+    /** 「바뀐 파일」 카드의 차례와 누른 파일. 「모두 보기」면 파일이 없다 */
+    readonly openChanges: (turnId: string, path?: string) => void;
     readonly sendNow: (queueId: string) => void;
     readonly removeQueued: (queueId: string) => void;
     readonly reply: (excerpt: string) => void;
@@ -134,7 +135,7 @@ export function Transcript({ view, runningSince, background, actions, viewer }: 
                                             )
                                             : <AnsweredQuestion questions={turn.questions} answers={turn.answers} skipped={turn.skipped === true} />)
                                         : null}
-                                    {turn.kind === "changes" ? <ChangesCard files={turn.files} onOpen={actions.openChanges} /> : null}
+                                    {turn.kind === "changes" ? <ChangesCard files={turn.files} onOpen={(path) => actions.openChanges(turn.id, path)} /> : null}
                                     {turn.kind === "notice" ? <p className="text-center text-[length:var(--ui-text-xs)] text-muted-foreground">{turn.text}</p> : null}
                                 </MessageScrollerItem>
                             ))}

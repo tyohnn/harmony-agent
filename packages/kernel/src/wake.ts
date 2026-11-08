@@ -39,13 +39,23 @@ const MISSING_AGENT: RunError = { type: "agent_missing_error", message: "배포�
 const announce = (type: DeploymentEventType, subject: string, config: KernelConfig, now: Date): void =>
     publish(outboundEvent({ id: `whe_${randomUUID().replace(/-/g, "")}`, type, subject, tenantId: config.tenantId, now }));
 
+const ARCHIVED_AGENT: RunError = { type: "agent_archived_error", message: "배포의 에이전트를 보관해서 세션을 열지 못했어요. 다른 에이전트로 배포를 만들어 주세요." };
+
 const opened = (started: StartedSession | undefined): RunOutcome => (started === undefined ? { error: MISSING_AGENT } : { sessionId: started.id });
 
 /**
  * 배포의 초기 메시지로 새 세션을 연다. 배포의 실행이라 연 사람을 적지 않는다(청중은 조직). 「지금 실행」이면 누른 사람이 첫 말의 보낸 이로 남는다.
  */
 const openWith = async (deployment: Instance, message: OutgoingMessage, config: KernelConfig): Promise<RunOutcome> =>
-    opened(await startInstanceSession(deployment.id, message, config, { run: true }));
+{
+    // ⚠ 보관한 에이전트의 배포는 세션을 열지 않는다. 없는 에이전트(`agent_missing_error`)와 갈라 둬야 화면이 까닭을 바로 말한다
+    if ((await config.store.getAgent(config.tenantId, deployment.agentId))?.archived === true)
+    {
+        return { error: ARCHIVED_AGENT };
+    }
+
+    return opened(await startInstanceSession(deployment.id, message, config, { run: true }));
+};
 
 /** 그 배포가 코디네이터를 맡은 채널 하나. 보관을 막을 때 화면이 이름으로 알린다 */
 export interface CoordinatedChannel

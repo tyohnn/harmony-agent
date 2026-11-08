@@ -186,7 +186,10 @@ export const SessionEvent = Schema.Union([
         type: Schema.String,
         subtype: Schema.optionalKey(Schema.String),
     }),
-    /** 차례가 끝난 뒤 작업 폴더에서 바뀐 파일. 처음 복사한 본보기와 견준다. `patch` 는 길면 잘린다 */
+    /**
+     * 차례 끝에 드라이브에 새 판으로 올린 파일. 기준 판과 견주고 경로는 공간 이름으로 시작한다(2026-11-08). `patch` 는 `git diff` 꼴이고 길면 잘린다.
+     * 그 전의 녹취는 작업 폴더를 처음 복사한 본보기와 견준 것이다.
+     */
     Schema.Struct({
         kind: Schema.Literal("files.changed"),
         files: Schema.Array(ChangedFile),

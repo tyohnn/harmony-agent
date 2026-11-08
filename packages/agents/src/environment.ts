@@ -1,5 +1,8 @@
 import { Option, Schema } from "effect";
 
+import { Hostings, metadataEntryIssues, Metadata, type Hosting, type MetadataIssueKind } from "./environment-metadata";
+import { EnvironmentSecretsDraft, type EnvironmentSecretsView, type SecretIssueKind } from "./environment-secrets";
+
 /**
  * 환경. Managed Agents 의 Environment(`POST /v1/environments`)와 같은 객체다. 에이전트가 도는 컴퓨터의 규격이고, 배포가 환경을
  * 가리킨다(`docs/decisions/2026-11-05-환경은-Managed-Agents-모양을-따르고-배포가-가리킨다.md`).
@@ -78,6 +81,14 @@ export const EnvironmentDraft = Schema.Struct({
     description: Schema.optionalKey(Schema.String),
     config: CloudConfig,
     computer: ComputerSpec,
+    /** 어디서 도는지. 만든 뒤에는 바꾸지 못한다. 비우면 클라우드다 */
+    hosting: Schema.optionalKey(Hostings),
+    /** 사람의 기록용 열쇠와 값. 에이전트에게 보이지 않는다. 비우면 없다 */
+    metadata: Schema.optionalKey(Metadata),
+    /**
+     * 환경 변수 · 네트워크 시크릿(`environment-secrets.ts`). 값은 쓰기만 하고 어떤 답에도 돌아오지 않는다. 고칠 때 빼면 지금 비밀을 그대로 둔다.
+     */
+    secrets: Schema.optionalKey(EnvironmentSecretsDraft),
 });
 
 export type EnvironmentDraft = typeof EnvironmentDraft.Type;
@@ -91,8 +102,12 @@ export const decodeEnvironmentDraft = (value: unknown): EnvironmentDraft | undef
     return Option.isSome(decoded) ? decoded.value : undefined;
 };
 
-export interface Environment extends EnvironmentDraft
+export interface Environment extends Omit<EnvironmentDraft, "hosting" | "metadata" | "secrets">
 {
+    readonly hosting: Hosting;
+    readonly metadata: Metadata;
+    /** 비밀의 이름 · 호스트 · 헤더만. 값도 봉인한 글도 싣지 않는다 */
+    readonly secrets: EnvironmentSecretsView;
     readonly id: string;
     readonly tenantId: string;
     /** 조직의 기본 환경인지. 배포 없는 세션이 이 환경을 기록한다. 조직마다 하나이고 보관하거나 지우지 못한다 */
@@ -184,7 +199,10 @@ export type EnvironmentIssueKind =
     | "duplicate_host"
     | "invalid_vcpus"
     | "invalid_app_id"
-    | "duplicate_app";
+    | "duplicate_app"
+    | "hosting_locked"
+    | MetadataIssueKind
+    | SecretIssueKind;
 
 /** 고칠 곳 하나. `at` 은 그 칸의 자리다(`config.networking.allowed_hosts.1`). 화면은 `kind` 마다 문구 하나를 둔다 */
 export interface EnvironmentIssue
@@ -261,6 +279,9 @@ const computerIssues = (computer: ComputerSpec): ReadonlyArray<EnvironmentIssue>
     ];
 };
 
+const metadataIssues = (metadata: Metadata | undefined): ReadonlyArray<EnvironmentIssue> =>
+    metadataEntryIssues(Object.entries(metadata ?? {})).map((issue) => ({ kind: issue.kind, at: issue.index < 0 ? "metadata" : `metadata.${issue.index}` }));
+
 /** 만들거나 고칠 환경의 고칠 곳. 비었으면 받는다 */
 export const environmentIssues = (draft: EnvironmentDraft): ReadonlyArray<EnvironmentIssue> =>
 {
@@ -272,6 +293,7 @@ export const environmentIssues = (draft: EnvironmentDraft): ReadonlyArray<Enviro
         ...networkIssues(draft.config),
         ...packageIssues(draft.config.packages),
         ...computerIssues(draft.computer),
+        ...metadataIssues(draft.metadata),
     ];
 };
 
@@ -299,9 +321,10 @@ export const blankEnvironmentDraft = (): EnvironmentDraft => ({
     computer: { resources: { vcpus: 2 }, app_credentials: { type: "listed", app_ids: [] } },
 });
 
-/** Managed Agents 로 옮길 때 `POST /v1/environments` 에 넘길 본문. 우리 칸(`computer`)은 넣지 않는다 */
-export const managedAgentsBody = (draft: EnvironmentDraft): { readonly name: string; readonly description?: string; readonly config: CloudConfig } => ({
+/** Managed Agents 로 옮길 때 `POST /v1/environments` 에 넘길 본문. 우리 칸(`computer`)과 호스팅은 넣지 않는다 */
+export const managedAgentsBody = (draft: EnvironmentDraft): { readonly name: string; readonly description?: string; readonly config: CloudConfig; readonly metadata?: Metadata } => ({
     name: draft.name,
     ...(draft.description === undefined ? {} : { description: draft.description }),
     config: draft.config,
+    ...(draft.metadata === undefined || Object.keys(draft.metadata).length === 0 ? {} : { metadata: draft.metadata }),
 });

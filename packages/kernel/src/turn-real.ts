@@ -7,7 +7,6 @@ import { filesOf } from "./app-files";
 import { listApps } from "./apps";
 import { seatLoad } from "./attach-seat";
 import { briefingFor } from "./channel-briefing";
-import { workspaceChanges } from "./changes";
 import type { KernelConfig } from "./config";
 import { defaultEnvironmentOf, environmentOfDeployment } from "./environments";
 import { definitionOptions } from "./instances";
@@ -86,21 +85,7 @@ export const briefTurn = async (session: LiveSession, config: KernelConfig, cont
     return briefing;
 };
 
-const emitChanges = (context: RunContext): void =>
-{
-    try
-    {
-        const changes = workspaceChanges(context.cwd);
-
-        context.emit({ kind: "files.changed", files: changes.files, patch: changes.patch });
-    }
-    catch
-    {
-        // git 을 읽지 못하면 바뀐 파일 카드만 서지 않는다
-    }
-};
-
-/** 실물 차례 하나(또는 조각 하나)를 돌린다. 끝까지 돌았으면 작업 폴더의 바뀐 파일을 `files.changed` 로 낸다 */
+/** 실물 차례 하나(또는 조각 하나)를 돌린다. 바뀐 파일(`files.changed`)은 드라이브에 올릴 때 낸다(`seat-drive.ts`) */
 export const realTurn = async (session: LiveSession, config: KernelConfig, context: RunContext, input: RealTurnInput): Promise<SliceOutcome> =>
 {
     const { message, handle, briefing } = input;
@@ -211,11 +196,6 @@ export const realTurn = async (session: LiveSession, config: KernelConfig, conte
     finally
     {
         await Promise.all([system?.release(), proxy?.release()]);
-    }
-
-    if (outcome.kind === "finished")
-    {
-        emitChanges(context);
     }
 
     return outcome;

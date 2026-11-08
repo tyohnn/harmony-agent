@@ -95,7 +95,6 @@
     "EnvironmentStore.getEnvironment",
     "EnvironmentStore.listEnvironments",
     "EnvironmentStore.saveComputer",
-    "EnvironmentStore.updateEnvironment",
     "InboxStore.addNotification",
     "InboxStore.listNotifications",
     "InboxStore.markNotificationRead",

@@ -237,6 +237,23 @@ export const memoryStore = (state: LedgerState = emptyLedger(), hooks: LedgerHoo
 
             return structuredClone(next);
         },
+        archiveAgent: async (tenantId, id, now) =>
+        {
+            const found = ofTenant(state.agents, tenantId, id);
+
+            if (found === undefined)
+            {
+                return undefined;
+            }
+
+            if (!found.archived)
+            {
+                state.agents[id] = { ...found, archived: true, updatedAt: now };
+                save();
+            }
+
+            return structuredClone(state.agents[id]);
+        },
         getAgent: async (tenantId, id) =>
         {
             const found = ofTenant(state.agents, tenantId, id);

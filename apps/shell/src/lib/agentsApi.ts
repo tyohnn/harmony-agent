@@ -3,17 +3,18 @@ import { Option, Schema } from "effect";
 import { AgentConfig } from "@os-playground/agents";
 
 import { paths } from "./paths";
+import { send, type Sent } from "./request";
 
 /**
  * 정의 · 인스턴스 · 메모리 창구를 부르는 함수들. 받은 JSON 은 Schema 로 읽고, 모양이 다르면 없는 것으로 친다.
  */
-export const AgentRow = Schema.Struct({ id: Schema.String, version: Schema.Number, config: AgentConfig, updatedAt: Schema.String, instances: Schema.Number });
+export const AgentRow = Schema.Struct({ id: Schema.String, version: Schema.Number, config: AgentConfig, updatedAt: Schema.String, instances: Schema.Number, archived: Schema.optionalKey(Schema.Boolean) });
 
 export type AgentRow = typeof AgentRow.Type;
 
 const Version = Schema.Struct({ version: Schema.Number, createdAt: Schema.String, config: AgentConfig });
 
-const InstanceRow = Schema.Struct({
+export const InstanceRow = Schema.Struct({
     id: Schema.String,
     name: Schema.String,
     home: Schema.String,
@@ -53,7 +54,7 @@ export const DeploymentRunRow = Schema.Struct({
 export type DeploymentRunRow = typeof DeploymentRunRow.Type;
 
 export const AgentDetail = Schema.Struct({
-    agent: Schema.Struct({ id: Schema.String, version: Schema.Number, config: AgentConfig, createdAt: Schema.String, updatedAt: Schema.String }),
+    agent: Schema.Struct({ id: Schema.String, version: Schema.Number, config: AgentConfig, createdAt: Schema.String, updatedAt: Schema.String, archived: Schema.optionalKey(Schema.Boolean) }),
     versions: Schema.Array(Version),
     instances: Schema.Array(InstanceRow),
 });
@@ -67,6 +68,7 @@ export const InstanceChoice = Schema.Struct({
     agentName: Schema.String,
     version: Schema.Number,
     status: Schema.Literals(["active", "paused", "archived"]),
+    hiredAt: Schema.optionalKey(Schema.String),
     schedule: Schema.optionalKey(Schema.Struct({ type: Schema.Literal("cron"), expression: Schema.String, timezone: Schema.String })),
     model: Schema.String,
     effort: Schema.optionalKey(Schema.String),
@@ -114,7 +116,7 @@ export const agentDetail = (id: string): Promise<AgentDetail | undefined> => rea
 export const createAgent = (config: AgentConfig): Promise<{ readonly id: string } | undefined> =>
     read(Schema.Struct({ id: Schema.String }), paths.agentsApi(), json("POST", config));
 
-export type SaveResult = { readonly kind: "saved"; readonly version: number } | { readonly kind: "conflict" } | { readonly kind: "failed" };
+export type SaveResult = { readonly kind: "saved"; readonly version: number } | { readonly kind: "conflict" } | { readonly kind: "archived" } | { readonly kind: "failed" };
 
 export const saveAgent = async (id: string, config: AgentConfig, version: number): Promise<SaveResult> =>
 {
@@ -122,7 +124,9 @@ export const saveAgent = async (id: string, config: AgentConfig, version: number
 
     if (response?.status === 409)
     {
-        return { kind: "conflict" };
+        const body = Schema.decodeUnknownOption(Schema.Struct({ archived: Schema.optionalKey(Schema.Boolean) }))(await response.json().catch(() => null));
+
+        return Option.isSome(body) && body.value.archived === true ? { kind: "archived" } : { kind: "conflict" };
     }
 
     const decoded = response?.ok === true ? Schema.decodeUnknownOption(Schema.Struct({ version: Schema.Number }))(await response.json()) : Option.none();
@@ -195,6 +199,9 @@ export const AgentSession = Schema.Struct({
 });
 
 export type AgentSession = typeof AgentSession.Type;
+
+/** 에이전트를 보관한다. 보관은 끝이라 되돌리는 길이 없다 */
+export const archiveAgent = (id: string): Promise<Sent<{ readonly archived: boolean }>> => send(Schema.Struct({ archived: Schema.Boolean }), paths.agentArchiveApi(id), { method: "POST" });
 
 export const agentSessions = async (id: string): Promise<ReadonlyArray<AgentSession>> => (await read(Schema.Array(AgentSession), paths.agentSessionsApi(id))) ?? [];
 
