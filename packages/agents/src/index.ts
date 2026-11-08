@@ -81,6 +81,7 @@ export { memoryStore } from "./memory-store";
 export type { EnvironmentPatch, Instance, InstancePatch, NewEnvironment, NewInstance, NewProject, NewSession, Project, ProjectMessage, SessionPatch, SessionRecord, Store, Tenant, TenantRow } from "./store";
 export type { BundleSave, ConnectorSave, MarketplaceStore, PublisherSave } from "./store-marketplace";
 export type { LinkPreferenceStore } from "./store-links";
+export type { ToolPermissionStore } from "./store-tool-permissions";
 export type { AppLedgerStore } from "./store-apps";
 export type { DefinitionStore } from "./store-definitions";
 export type { DeploymentStore } from "./store-deployments";
