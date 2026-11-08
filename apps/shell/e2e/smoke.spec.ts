@@ -33,7 +33,7 @@ test.describe("창", () =>
         await expect(page.getByRole("button", { name: "권한 방식" })).toHaveText("자동");
     });
 
-    test("조직 목록은 맨 위 띠의 단추와 ⌘⇧S 로 여닫고, 숨긴 것은 다시 열어도 남는다", async ({ page }) =>
+    test("조직 목록은 맨 위 띠의 단추와 ⌘⇧S 로 여닫고, 숨긴 것은 다시 열어도 남으며, 숨기면 아이콘 줄 맨 위의 지금 조직 칸에서 조직을 고른다", async ({ page }) =>
     {
         await page.goto("/sessions");
 
@@ -47,7 +47,13 @@ test.describe("창", () =>
         await expect(page.getByRole("button", { name: "조직 목록 보기" })).toBeVisible();
         await expect(rail).toBeHidden();
 
+        // 숨기면 아이콘 줄 맨 위의 지금 조직 칸에서 조직을 고른다
+        await page.getByRole("button", { name: /^조직 고르기, 지금 Playground/ }).click();
+        await expect(page.getByRole("menuitem", { name: "조직 만들기" })).toBeVisible();
+        await page.keyboard.press("Escape");
+
         await page.keyboard.press("ControlOrMeta+Shift+S");
+        await expect(page.getByRole("button", { name: /^조직 고르기/ })).toBeHidden();
         await expect(rail).toBeVisible();
         await expect(page.getByRole("button", { name: "조직 목록 숨기기" })).toBeVisible();
     });

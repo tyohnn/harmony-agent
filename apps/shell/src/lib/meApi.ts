@@ -36,7 +36,7 @@ export const switchOrg = async (tenantId: string): Promise<Sent<{ readonly id: s
 
 /**
  * 다른 조직으로 옮겨 그 조직의 처음 화면을 새로 연다. 화면의 상태(대화 · 목록)가 앞 조직의 것으로 남지 않게 문서를 통째로 다시 읽는다.
- * 쿠키를 바꾸지 못하면 `false` 이고 그 자리에 머문다. 조직 레일과 사이드바 머리의 조직 고르기가 함께 쓴다.
+ * 쿠키를 바꾸지 못하면 `false` 이고 그 자리에 머문다. 조직 레일과 레일을 숨겼을 때의 조직 고르기가 함께 쓴다.
  */
 export const moveToOrg = async (tenantId: string): Promise<boolean> =>
 {

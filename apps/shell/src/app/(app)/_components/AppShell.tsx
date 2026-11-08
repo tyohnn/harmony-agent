@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, use, useState, type CSSProperties, type ReactNode } from "react";
+import { Suspense, use, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
 
 import { AppShell as AppShellBlock } from "@os-playground/blocks/app-shell";
@@ -8,15 +8,15 @@ import { PendingText } from "@os-playground/blocks/pending";
 import { Avatar, AvatarFallback } from "@os-playground/ui/components/avatar";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@os-playground/ui/components/dropdown-menu";
 import { Toaster } from "@os-playground/ui/components/toast";
-import { Check, ChevronDown, LogOut, Plus, Users } from "@os-playground/ui/icons";
+import { LogOut, Users } from "@os-playground/ui/icons";
 
-import { initialOf, logout, moveToOrg, type Me } from "@/lib/meApi";
+import { initialOf, logout, type Me } from "@/lib/meApi";
 import type { NavLists } from "@/lib/navLists";
 import { paths } from "@/lib/paths";
 
-import { CreateOrgDialog } from "./CreateOrgDialog";
 import { IconNav } from "./IconNav";
 import { OrgRail, OrgRailFrame } from "./OrgRail";
+import { OrgSwitcher, OrgSwitcherFrame } from "./OrgSwitcher";
 import { SideNav } from "./SideNav";
 import { TopBar } from "./TopBar";
 
@@ -29,7 +29,8 @@ import { TopBar } from "./TopBar";
  * ⚠ **`layout="full"` 이다.** 화면마다 제 머리를 갖고, 사이드바 여닫기 단추도 그 머리에 둔다.
  * ⚠ **조직 레일은 여닫는다**(맨 위 띠의 단추 · ⌘⇧S). 숨긴 상태는 문서의 `data-org-rail` 이 갖고 CSS 로 숨는다(`orgRailToggle`).
  *    좁은 화면(md 아래)에서는 늘 숨는다.
- * ⚠ 사이드바 머리의 브랜드는 지금 조직의 이름이고, 누르면 조직 고르기가 펼쳐진다(Slack 의 작업 공간 이름 ▾). 레일을 숨겨도 조직을 바꿀 수 있다.
+ * ⚠ 사이드바 머리의 브랜드는 지금 조직의 이름이고 누르면 처음 화면으로 간다. 조직은 레일에서 바꾸고, 레일을 숨기면 아이콘 줄 맨 위의
+ *    지금 조직 칸(`OrgSwitcher`)에서 바꾼다.
  * ⚠ 계정 자리는 아이콘 줄 맨 아래의 얼굴이다. 펼치면 이름 · 조직과 「멤버」(12c) · 「로그아웃」이 선다.
  * ⚠ **들어온 사람과 사이드바 목록은 레이아웃이 서버에서 읽어 약속으로 넘긴다(`loadShell`).** 레일 · 브랜드 · 계정 자리 · 사이드바가 저마다
  *    `<Suspense>` 안에서 `use()` 로 읽고, 기다리는 동안에는 같은 자리 · 같은 크기의 얼굴(막대)이 선다. 셸의 틀은 값을 기다리지 않는다.
@@ -44,8 +45,8 @@ const LABELS = { fallbackTitle: "OS Playground" };
 const RAIL = { "--org-rail-width": "3.75rem", "--icon-nav-width": "4.5rem" } as CSSProperties;
 
 /**
- * 계정 자리. 아이콘 줄 맨 아래의 얼굴이고, 펼치면 이름 · 조직과 「멤버」 · 「로그아웃」이 선다. 조직을 바꾸는 것은 사이드바 머리의 조직 고르기와
- * 레일이 한다. 들어온 사람이 오기 전(`me` 가 없을 때)에는 얼굴 자리만 막대로 선다
+ * 계정 자리. 아이콘 줄 맨 아래의 얼굴이고, 펼치면 이름 · 조직과 「멤버」 · 「로그아웃」이 선다. 조직을 바꾸는 것은
+ * 레일과 `OrgSwitcher` 가 한다. 들어온 사람이 오기 전(`me` 가 없을 때)에는 얼굴 자리만 막대로 선다
  */
 function AccountRow({ me }: { readonly me?: Me })
 {
@@ -84,61 +85,6 @@ function OrgName({ me }: { readonly me: Promise<Me | undefined> })
     return use(me)?.current.name ?? "";
 }
 
-/** 조직 고르기의 목록. 펼친 뒤에야 그리므로 들어온 사람을 여기서 읽는다 */
-function OrgChoices({ me: loading, onAdd }: { readonly me: Promise<Me | undefined>; readonly onAdd: () => void })
-{
-    const me = use(loading);
-
-    return (
-        <>
-            <DropdownMenuGroup>
-                <DropdownMenuLabel>조직</DropdownMenuLabel>
-                {(me?.organizations ?? []).map((organization) => (
-                    <DropdownMenuItem
-                        key={organization.id}
-                        onClick={() =>
-                        {
-                            if (organization.id !== me?.current.id)
-                            {
-                                void moveToOrg(organization.id);
-                            }
-                        }}
-                    >
-                        <span aria-hidden className="flex size-6 shrink-0 items-center justify-center rounded-md bg-muted text-[length:var(--ui-text-xs)] font-bold">{initialOf(organization.name)}</span>
-                        <span className="min-w-0 flex-1 truncate">{organization.name}</span>
-                        {organization.id === me?.current.id ? <Check aria-label="현재 조직" /> : null}
-                    </DropdownMenuItem>
-                ))}
-            </DropdownMenuGroup>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={onAdd}><Plus aria-hidden />조직 만들기</DropdownMenuItem>
-        </>
-    );
-}
-
-/**
- * 사이드바 머리의 조직 이름. Slack 처럼 이름 ▾ 를 누르면 조직 고르기가 펼쳐진다. 블록이 이름과 네모 글자를 `children` 으로, 모양을 `className` 으로 넘긴다.
- */
-function OrgMenu({ me, className, children }: { readonly me: Promise<Me | undefined>; readonly className?: string; readonly children?: ReactNode })
-{
-    const [adding, setAdding] = useState(false);
-
-    return (
-        <>
-            <DropdownMenu>
-                <DropdownMenuTrigger className={`${className ?? ""} rounded-md px-1 py-0.5 text-left hover:bg-sidebar-accent`} aria-label="조직 고르기">
-                    {children}
-                    <ChevronDown aria-hidden className="size-4 shrink-0 text-muted-foreground group-data-[collapsible=icon]:hidden" />
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="start" className="min-w-64">
-                    <Suspense fallback={null}><OrgChoices me={me} onAdd={() => setAdding(true)} /></Suspense>
-                </DropdownMenuContent>
-            </DropdownMenu>
-            <CreateOrgDialog open={adding} onOpenChange={setAdding} />
-        </>
-    );
-}
-
 export function AppShell({ me, lists, children }: { readonly me: Promise<Me | undefined>; readonly lists: Promise<NavLists>; readonly children: ReactNode })
 {
     return (
@@ -154,13 +100,15 @@ export function AppShell({ me, lists, children }: { readonly me: Promise<Me | un
                             </Suspense>
                         </div>
                     </div>
-                    <IconNav account={<Suspense fallback={<AccountRow />}><Account me={me} /></Suspense>} />
+                    <IconNav
+                        switcher={<Suspense fallback={<OrgSwitcherFrame />}><OrgSwitcher me={me} /></Suspense>}
+                        account={<Suspense fallback={<AccountRow />}><Account me={me} /></Suspense>} />
                     <div className="relative mr-2 mb-2 min-w-0 flex-1 overflow-hidden rounded-[var(--surface-radius-lg)] border border-sidebar-border">
                         <AppShellBlock
                             brand={{
                                 mark: <Suspense fallback={<PendingText length={1} />}><OrgMark me={me} /></Suspense>,
                                 name: <Suspense fallback={<PendingText length={8} />}><OrgName me={me} /></Suspense>,
-                                render: <OrgMenu me={me} />,
+                                render: <Link href={paths.home()} />,
                             }}
                             groups={GROUPS}
                             nav={<SideNav lists={lists} />}
