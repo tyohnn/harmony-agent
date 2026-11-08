@@ -12,6 +12,11 @@ describe("로그인 창구가 다른 사이트의 요청을 거절하는 판정"
         expect(crossSiteLogin(login({ "content-type": "application/json", origin: "https://shell.example.com", "sec-fetch-site": "same-origin" }))).toBeUndefined();
     });
 
+    it("요청의 주소가 다른 이름이어도 Host 머리와 Origin 이 같으면 받는다", () =>
+    {
+        expect(crossSiteLogin(login({ "content-type": "application/json", origin: "http://127.0.0.1:3801", host: "127.0.0.1:3801" }))).toBeUndefined();
+    });
+
     it("Origin 이 없는 브라우저 밖의 요청(테스트 · curl)은 받는다", () =>
     {
         expect(crossSiteLogin(login({ "content-type": "application/json; charset=utf-8" }))).toBeUndefined();

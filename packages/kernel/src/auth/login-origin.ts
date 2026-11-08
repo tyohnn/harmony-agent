@@ -8,7 +8,8 @@
  *    `Sec-Fetch-Site` 가 있으면 `same-origin` 이나 `none` 이어야 한다. 다른 사이트의 폼은 `text/plain` · 폼 형식만 보낼 수 있고, 브라우저는
  *    그 요청에 `Origin` 과 `Sec-Fetch-Site: cross-site` 를 붙인다.
  * ⚠ `Origin` 이 없는 요청(테스트의 Playwright · curl)은 받는다. 브라우저가 아닌 곳은 남의 쿠키를 심지 못해 CSRF 의 통로가 아니다.
- * ⚠ 호스트는 요청의 주소(`request.url`)로 본다. Next 는 프록시 뒤에서도 바깥 호스트로 주소를 짓는다.
+ * ⚠ 호스트는 `Host` · `X-Forwarded-Host` · 요청의 주소 가운데 하나와 같으면 된다. Next 는 요청의 주소를 설정한 이름(`localhost`)으로 지을 때가 있어
+ *    `127.0.0.1` 로 연 창의 Origin 과 어긋난다(e2e 에서 확인).
  */
 const SAFE_FETCH_SITES = new Set(["same-origin", "none"]);
 
@@ -38,10 +39,14 @@ export const crossSiteLogin = (request: Request): "content-type" | "origin" | un
 
     try
     {
-        return new URL(origin).host === new URL(request.url).host ? undefined : "origin";
+        return hostsOf(request).has(new URL(origin).host) ? undefined : "origin";
     }
     catch
     {
         return "origin";
     }
 };
+
+/** 요청이 닿은 호스트. 브라우저가 붙인 `Host`, 프록시가 붙인 `X-Forwarded-Host`, 요청의 주소다. 다른 사이트의 폼은 이 머리를 고치지 못한다 */
+const hostsOf = (request: Request): ReadonlySet<string> =>
+    new Set([request.headers.get("host"), request.headers.get("x-forwarded-host"), new URL(request.url).host].filter((host): host is string => host !== null && host !== ""));
