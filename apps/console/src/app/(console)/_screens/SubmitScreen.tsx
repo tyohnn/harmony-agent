@@ -14,10 +14,11 @@ import { TopBar } from "@/components/screen/ScreenFrame";
 import { paths } from "@/lib/paths";
 import { json, read, send } from "@/lib/request";
 import { CheckView, DevBundleView, ReviewDraftView, SUBMISSION_STATUS, VersionView } from "@/lib/store";
-import { blankForm, deletable, draftBody, findingsOf, findingsText, firstMissingStep, mcpChecks, mcpReady, packagedOf, submitBody, type ReviewForm, type StepId } from "@/lib/submit-form";
+import { blankForm, deletable, draftBody, findingsOf, findingsText, firstMissingStep, mcpReady, packagedOf, submitBody, type ReviewForm, type StepId } from "@/lib/submit-form";
 
-import { McpPanel, MetadataPanel } from "./submit/DetailPanels";
+import { MetadataPanel } from "./submit/DetailPanels";
 import { FindingsPanel, type FindingFilter } from "./submit/FindingsPanel";
+import { McpTab } from "./submit/McpTab";
 import { ReviewSheet } from "./submit/ReviewSheet";
 import { AppHeading, SubmitToolbar } from "./submit/SubmitHeader";
 
@@ -282,7 +283,7 @@ export function SubmitScreen({ params }: { readonly params: Promise<{ id: string
                     <div className="grid lg:grid-cols-[minmax(0,1fr)_minmax(20rem,32%)]">
                         <div className="min-w-0">
                             <TabsContent value="metadata"><MetadataPanel read={version.read} /></TabsContent>
-                            <TabsContent value="mcp"><McpPanel read={version.read} checks={mcpChecks(checks)} onRecheck={recheck} checking={checking} /></TabsContent>
+                            <TabsContent value="mcp"><McpTab version={version} onChanged={recheck} /></TabsContent>
                         </div>
                         <FindingsPanel findings={findings} checking={checking} filter={filter} onFilter={setFilter} onCopy={copy} copied={copied} onOpenReview={() => openReview()} />
                     </div>

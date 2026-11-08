@@ -2,14 +2,10 @@
 
 import type { ReactNode } from "react";
 
-import { StatusBadge } from "@os-playground/blocks/status-badge";
-import { Button } from "@os-playground/ui/components/button";
-import { RefreshCw } from "@os-playground/ui/icons";
-
-import { CHECK_NAMES, type BundleReadView, type CheckView } from "@/lib/store";
+import type { BundleReadView } from "@/lib/store";
 
 /**
- * 제출 화면 왼쪽의 두 탭. 「메타데이터와 스킬」은 묶음 ZIP 이 정한 소개 · 정보 · 스킬을 읽기만 하고, 「MCP」는 서버와 MCP 설정의 검사를 보인다.
+ * 제출 화면 왼쪽의 「메타데이터와 스킬」 탭. 묶음 ZIP 이 정한 소개 · 정보 · 스킬을 읽기만 한다. 「MCP」 탭은 `McpTab.tsx` 다.
  *
  * ⚠ 여기 보이는 값은 묶음 ZIP 이 정한다. 고치려면 ZIP 을 고쳐 새 버전으로 올린다.
  */
@@ -72,39 +68,6 @@ export function MetadataPanel({ read }: { readonly read: BundleReadView })
                         <ul className="flex flex-wrap gap-2">{read.prompts.map((prompt) => <li key={prompt} className="rounded-full border px-3 py-1 text-[length:var(--ui-text-sm)]">{prompt}</li>)}</ul>
                     </section>
                 )}
-        </div>
-    );
-}
-
-export function McpPanel({ read, checks, onRecheck, checking }: { readonly read: BundleReadView; readonly checks: ReadonlyArray<CheckView>; readonly onRecheck: () => void; readonly checking: boolean })
-{
-    return (
-        <div className="flex flex-col gap-8 px-6 py-6">
-            <section aria-labelledby="server-heading" className="flex flex-col gap-4">
-                <h2 id="server-heading" className="text-[length:var(--ui-text-lg)] font-medium">MCP 서버</h2>
-                <dl className="grid gap-y-3 text-[length:var(--ui-text-sm)]">
-                    <Row label="이름"><code>{read.server.name}</code></Row>
-                    <Row label="주소"><code className="break-all">{read.server.url}</code></Row>
-                </dl>
-            </section>
-            <section aria-labelledby="mcp-checks-heading" className="flex flex-col gap-3">
-                <span className="flex items-center gap-2">
-                    <h2 id="mcp-checks-heading" className="mr-auto text-[length:var(--ui-text-lg)] font-medium">MCP 설정</h2>
-                    <Button variant="outline" size="sm" onClick={onRecheck} disabled={checking}>
-                        <RefreshCw />
-                        다시 검사
-                    </Button>
-                </span>
-                <ul aria-label="검사" className="flex flex-col divide-y rounded-xl border">
-                    {checks.map((entry) => (
-                        <li key={entry.name} data-check={entry.name} className="flex flex-wrap items-center gap-2 px-4 py-3 text-[length:var(--ui-text-sm)]">
-                            <span className="mr-auto">{CHECK_NAMES[entry.name] ?? entry.name}</span>
-                            {entry.detail === undefined ? null : <span className="text-muted-foreground">{entry.detail}</span>}
-                            <StatusBadge tone={entry.ok ? "success" : "danger"} label={entry.ok ? "통과" : "고칠 것"} />
-                        </li>
-                    ))}
-                </ul>
-            </section>
         </div>
     );
 }

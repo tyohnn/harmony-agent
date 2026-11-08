@@ -90,10 +90,21 @@ test("개발자가 콘솔에서 묶음을 올려 내고, 심사자가 승인해 
 
     await app.getByRole("button", { name: "제출하기" }).click();
     await expect(page.locator('[data-status="MCP 설정"]')).toContainText("설정 완료");
-    await page.getByRole("tab", { name: "MCP" }).click();
-    await expect(page.getByRole("list", { name: "검사" }).locator('[data-check="domain"]')).toContainText("통과");
-    await expect(page.getByRole("list", { name: "검사" })).not.toContainText("고칠 것");
+    await expect(page.getByRole("complementary", { name: "발견한 것" }).getByRole("region", { name: "MCP" })).toHaveCount(0);
     await page.screenshot({ path: test.info().outputPath("console-submit.png") });
+
+    // MCP 탭: 서버 카드와 스캔한 도구, 「다시 연결」의 연결 시트
+    await page.getByRole("tab", { name: "MCP" }).click();
+    await expect(page.locator('[data-slot="mcp-card"]')).toContainText("도메인 확인됨");
+    await expect(page.getByRole("list", { name: "도구" }).locator('[data-tool="list_cards"]')).toBeVisible();
+    await page.getByRole("button", { name: "다시 연결" }).click();
+
+    const connect = page.getByRole("dialog", { name: "MCP 서버 연결" });
+
+    await expect(connect.getByLabel("MCP 서버 주소")).toHaveValue(url);
+    await expect(connect.locator('[data-slot="domain-status"]')).toHaveText("도메인을 확인했어요");
+    await page.screenshot({ path: test.info().outputPath("console-mcp.png") });
+    await connect.getByRole("button", { name: "닫기" }).click();
 
     // 리뷰 정보가 덜 된 채 누르면 빠진 단계로 시트가 열린다
     await page.getByRole("button", { name: "심사 요청하기" }).click();

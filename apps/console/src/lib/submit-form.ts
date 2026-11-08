@@ -134,8 +134,6 @@ const groupOf = (check: string): FindingGroup => (MCP_CHECKS.includes(check) ? "
 /** MCP 설정(커넥터 등록 · 도메인 확인 · 주소 · 도구 주석)이 모두 지났는가 */
 export const mcpReady = (checks: ReadonlyArray<CheckView>): boolean => checks.filter((entry) => MCP_CHECKS.includes(entry.name)).every((entry) => entry.ok);
 
-/** MCP 탭에 보일 검사 */
-export const mcpChecks = (checks: ReadonlyArray<CheckView>): ReadonlyArray<CheckView> => checks.filter((entry) => MCP_CHECKS.includes(entry.name));
 
 const STEP_FINDING: Readonly<Record<StepId, string>> = {
     countries: "나라와 번역을 확인해 주세요.",
