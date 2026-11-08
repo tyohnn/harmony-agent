@@ -14,6 +14,7 @@ const CONSOLE_LIMIT = 200;
  * ⚠ 열 때마다(`reconnect`) 보기 열쇠를 새로 받는다. 열쇠는 첫 말로만 보내고 주소에 싣지 않는다.
  * ⚠ 프레임은 ack 로 한 장씩 받는다. 그린 뒤에 `seq` 를 돌려보내야 다음 프레임이 온다.
  * ⚠ 좌표는 그림이 덮는 페이지로 되돌린다(`pageSize`). 실물의 `deviceHeight` 는 그림의 높이와 다르다.
+ * ⚠ 다시 열 때 갈 주소를 주면(`reconnect(url)`) 그 열기 하나에 실어 보낸다. 열리는 중에 주소를 따로 보내면 창구를 두 번 부른다.
  * ⚠ 콘솔은 이 곁칸이 이어진 뒤에 온 줄만 있다. 지난 줄은 스트림이 다시 보내지 않는다. 오래된 줄부터 `CONSOLE_LIMIT` 을 넘으면 버린다.
  */
 export type StreamPhase =
@@ -37,7 +38,8 @@ export interface BrowserStream
     readonly send: (message: string) => void;
     /** 캔버스 위의 점을 페이지의 좌표로. 그림 밖이면 `undefined` */
     readonly pointOf: (event: { readonly clientX: number; readonly clientY: number }) => { readonly x: number; readonly y: number } | undefined;
-    readonly reconnect: () => void;
+    /** 보기 열쇠를 새로 받아 다시 잇는다. 주소를 주면 열고 나서 그리로 간다 */
+    readonly reconnect: (navigate?: string) => void;
 }
 
 /** base64 JPEG 를 그림으로 읽는다 */
@@ -58,6 +60,7 @@ export const useBrowserStream = (sessionId: string): BrowserStream =>
     const canvas = useRef<HTMLCanvasElement | null>(null);
     const socket = useRef<WebSocket | null>(null);
     const device = useRef<Device>({ width: 0, height: 0 });
+    const destination = useRef<string | undefined>(undefined);
 
     const draw = useCallback(async (frame: StreamFrame, live: WebSocket): Promise<void> =>
     {
@@ -94,8 +97,11 @@ export const useBrowserStream = (sessionId: string): BrowserStream =>
         let cancelled = false;
         let live: WebSocket | null = null;
 
+        const navigate = destination.current;
+
+        destination.current = undefined;
         setPhase({ kind: "opening" });
-        void openBrowser(sessionId).then((sent) =>
+        void openBrowser(sessionId, navigate).then((sent) =>
         {
             if (cancelled)
             {
@@ -181,7 +187,11 @@ export const useBrowserStream = (sessionId: string): BrowserStream =>
         return target === null ? undefined : devicePoint(event.clientX, event.clientY, target.getBoundingClientRect(), device.current);
     }, []);
 
-    const reconnect = useCallback(() => setAttempt((count) => count + 1), []);
+    const reconnect = useCallback((navigate?: string) =>
+    {
+        destination.current = navigate;
+        setAttempt((count) => count + 1);
+    }, []);
 
     return { phase, current, frames, logs, canvas, send, pointOf, reconnect };
 };
