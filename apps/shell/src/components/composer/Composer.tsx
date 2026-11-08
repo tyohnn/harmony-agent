@@ -4,11 +4,12 @@ import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent } from
 
 import { Button } from "@os-playground/ui/components/button";
 import { Textarea } from "@os-playground/ui/components/textarea";
-import { FileText, Mic, Square, X } from "@os-playground/ui/icons";
+import { AtSign, FileText, Mic, Square, X } from "@os-playground/ui/icons";
 import { modelOf, type TurnOptions } from "@os-playground/session";
 
 import { Excerpts } from "@/components/transcript/turns";
 import { keyAction, MAX_UPLOAD_BYTES, placeholderFor, slashMatches } from "@/lib/composer";
+import { addMention, mentionKey, mentionMatches, withoutQuery, type Mention, type MentionCandidate } from "@/lib/mentions";
 import { readUpload, type Upload } from "@/lib/sessionApi";
 
 import { ContextRing, ModeMenu, ModelMenu, PlusMenu } from "./menus";
@@ -23,6 +24,7 @@ import { useDictation } from "./useDictation";
  *
  * ⚠ ⌘U 는 파일을 고르고, 그림은 붙여 넣거나 끌어다 놓아도 붙는다. 20MB 가 넘는 파일은 붙이지 않고 알린다.
  * ⚠ 「/」 로 시작하면 슬래시 명령을 찾는다. ↑ ↓ 로 고르고 ↵ 나 Tab 으로 넣는다.
+ * ⚠ 「@」 를 치면 파일 · 채널 · 앱을 찾는다(`mentionCandidates` 를 준 입력칸만). 고른 것은 위의 칩으로 서고 말과 함께 보낸다.
  * ⚠ 보낸 뒤에만 비운다. 보내지 못하면 적은 글과 첨부가 그대로 남는다.
  */
 export interface ComposerProps
@@ -35,7 +37,9 @@ export interface ComposerProps
     readonly slashCommands: ReadonlyArray<string>;
     readonly connectors: ReadonlyArray<{ readonly name: string; readonly status: string }>;
     readonly contextTokens?: number;
-    readonly onSubmit: (draft: { readonly text: string; readonly uploads: ReadonlyArray<Upload> }, how: "send" | "queue") => Promise<boolean>;
+    /** `@` 로 고를 수 있는 것. 주지 않으면 `@` 를 찾지 않는다 */
+    readonly mentionCandidates?: ReadonlyArray<MentionCandidate>;
+    readonly onSubmit: (draft: { readonly text: string; readonly uploads: ReadonlyArray<Upload>; readonly mentions: ReadonlyArray<Mention> }, how: "send" | "queue") => Promise<boolean>;
     readonly onInterrupt?: () => void;
     readonly autoFocus?: boolean;
     /** 처음 입력칸에 담아 둘 글. 검색 창의 「작성」(Tab)이 찾던 글을 넘긴다 */
@@ -57,12 +61,14 @@ export function Composer(props: ComposerProps)
     const [sending, setSending] = useState(false);
     const [notice, setNotice] = useState<string | null>(null);
     const [highlight, setHighlight] = useState(0);
+    const [mentions, setMentions] = useState<ReadonlyArray<Mention>>([]);
     const box = useRef<HTMLTextAreaElement>(null);
     const picker = useRef<HTMLInputElement>(null);
     const counter = useRef(0);
     const dictation = useDictation((heard) => setText((current) => (current === "" ? heard : `${current} ${heard}`)));
     const matches = slashMatches(text, slashCommands);
-    const hasExtras = attached.length + excerpts.length > 0;
+    const found = matches === undefined && props.mentionCandidates !== undefined ? mentionMatches(text, props.mentionCandidates, mentions) : undefined;
+    const hasExtras = attached.length + excerpts.length + mentions.length > 0;
 
     useEffect(() => () => attached.forEach((item) => item.preview !== undefined && URL.revokeObjectURL(item.preview)), [attached]);
 
@@ -90,7 +96,7 @@ export function Composer(props: ComposerProps)
 
         setSending(true);
 
-        const ok = await props.onSubmit({ text: text.trim(), uploads: attached.map((item) => item.upload) }, how);
+        const ok = await props.onSubmit({ text: text.trim(), uploads: attached.map((item) => item.upload), mentions }, how);
 
         setSending(false);
 
@@ -98,6 +104,7 @@ export function Composer(props: ComposerProps)
         {
             setText("");
             setAttached([]);
+            setMentions([]);
             props.onExcerptsChange([]);
         }
     };
@@ -105,6 +112,14 @@ export function Composer(props: ComposerProps)
     const insertSlash = (command: string): void =>
     {
         setText(`/${command} `);
+        setHighlight(0);
+        box.current?.focus();
+    };
+
+    const pickMention = (candidate: MentionCandidate): void =>
+    {
+        setMentions((current) => addMention(current, candidate));
+        setText(withoutQuery);
         setHighlight(0);
         box.current?.focus();
     };
@@ -124,6 +139,15 @@ export function Composer(props: ComposerProps)
                 {hasExtras
                     ? (
                         <div className="flex flex-wrap gap-2 pt-1">
+                            {mentions.map((mention) => (
+                                <span key={mentionKey(mention)} data-slot="mention-chip" className="flex h-7 items-center gap-1 rounded-md border border-border bg-muted px-2 text-[length:var(--ui-text-xs)]">
+                                    <AtSign className="size-3 shrink-0" aria-hidden />
+                                    <span className="max-w-48 truncate">{mention.label}</span>
+                                    <button type="button" aria-label={`${mention.label} 빼기`} className="rounded p-0.5 hover:bg-background" onClick={() => setMentions((current) => current.filter((other) => mentionKey(other) !== mentionKey(mention)))}>
+                                        <X className="size-3" aria-hidden />
+                                    </button>
+                                </span>
+                            ))}
                             {attached.map((item) => (
                                 <div key={item.id} className="relative">
                                     {item.preview === undefined
@@ -147,6 +171,22 @@ export function Composer(props: ComposerProps)
                                     <button type="button" className={`w-full px-3 py-1.5 text-left ${index === highlight ? "bg-muted" : ""}`} onMouseDown={(event) => event.preventDefault()} onClick={() => insertSlash(command)}>/{command}</button>
                                 </li>
                             ))}
+                        </ul>
+                    )}
+                {found === undefined
+                    ? null
+                    : (
+                        <ul role="listbox" aria-label="멘션" className="flex max-h-56 flex-col overflow-y-auto rounded-lg border border-border bg-popover py-1 text-[length:var(--ui-text-sm)]">
+                            {found.length === 0
+                                ? <li className="px-3 py-1.5 text-muted-foreground">찾는 파일 · 채널 · 앱이 없어요.</li>
+                                : found.map((candidate, index) => (
+                                    <li key={mentionKey(candidate)} role="option" aria-selected={index === highlight}>
+                                        <button type="button" className={`flex w-full min-w-0 items-baseline gap-2 px-3 py-1.5 text-left ${index === highlight ? "bg-muted" : ""}`} onMouseDown={(event) => event.preventDefault()} onClick={() => pickMention(candidate)}>
+                                            <span className="truncate">{candidate.label}</span>
+                                            <span className="ml-auto shrink-0 truncate text-[length:var(--ui-text-xs)] text-muted-foreground">{candidate.detail}</span>
+                                        </button>
+                                    </li>
+                                ))}
                         </ul>
                     )}
                 <div className="flex items-end gap-2">
@@ -195,6 +235,27 @@ export function Composer(props: ComposerProps)
                                 else
                                 {
                                     insertSlash(matches[highlight] ?? matches[0] ?? "");
+                                }
+
+                                return;
+                            }
+
+                            if (found !== undefined && found.length > 0 && ["ArrowDown", "ArrowUp", "Tab", "Enter"].includes(event.key) && !event.shiftKey && !event.nativeEvent.isComposing)
+                            {
+                                event.preventDefault();
+
+                                if (event.key === "ArrowDown" || event.key === "ArrowUp")
+                                {
+                                    setHighlight((current) => (current + (event.key === "ArrowDown" ? 1 : found.length - 1)) % found.length);
+                                }
+                                else
+                                {
+                                    const chosen = found[highlight] ?? found[0];
+
+                                    if (chosen !== undefined)
+                                    {
+                                        pickMention(chosen);
+                                    }
                                 }
 
                                 return;

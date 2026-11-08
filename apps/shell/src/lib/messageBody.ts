@@ -1,6 +1,6 @@
 import { Option, Schema } from "effect";
 
-import { TurnOptions } from "@os-playground/session";
+import { Mention, TurnOptions } from "@os-playground/session";
 import type { OutgoingMessage } from "@os-playground/kernel";
 
 /**
@@ -13,6 +13,8 @@ export const MessageBody = Schema.Struct({
     options: Schema.optionalKey(TurnOptions),
     uploads: Schema.optionalKey(Schema.Array(Schema.Struct({ name: Schema.String, mediaType: Schema.String, data: Schema.String }))),
     excerpts: Schema.optionalKey(Schema.Array(Schema.String)),
+    /** `@` 로 고른 파일 · 채널 · 앱. 커널은 DM 에서만 싣는다 */
+    mentions: Schema.optionalKey(Schema.Array(Mention)),
     projectId: Schema.optionalKey(Schema.String),
     /** 인스턴스로 열 때 그 인스턴스. 그 정의의 지금 버전을 세션에 고정한다 */
     instanceId: Schema.optionalKey(Schema.String),
@@ -32,4 +34,5 @@ export const toOutgoing = (body: MessageBody): OutgoingMessage => ({
     ...(body.options === undefined ? {} : { options: body.options }),
     ...(body.uploads === undefined ? {} : { uploads: body.uploads }),
     ...(body.excerpts === undefined ? {} : { excerpts: body.excerpts }),
+    ...(body.mentions === undefined || body.mentions.length === 0 ? {} : { mentions: body.mentions }),
 });

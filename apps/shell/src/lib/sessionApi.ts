@@ -1,6 +1,6 @@
 "use client";
 
-import type { Answers, Decision, TurnOptions } from "@os-playground/session";
+import type { Answers, Decision, Mention, TurnOptions } from "@os-playground/session";
 
 import { paths } from "@/lib/paths";
 
@@ -22,6 +22,7 @@ export interface OutgoingDraft
     readonly options: TurnOptions;
     readonly uploads: ReadonlyArray<Upload>;
     readonly excerpts: ReadonlyArray<string>;
+    readonly mentions?: ReadonlyArray<Mention>;
     readonly projectId?: string;
     readonly instanceId?: string;
 }

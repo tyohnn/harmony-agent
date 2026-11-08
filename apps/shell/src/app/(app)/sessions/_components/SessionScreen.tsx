@@ -12,6 +12,7 @@ import { StageDock, StagePane } from "@/components/apps/StageParts";
 import { DmHeaderExtra, ThreadPanel, useDmThreads, useStartThread } from "@/components/dm/DmThreads";
 import { WidgetStage } from "@/components/apps/WidgetStage";
 import { Composer } from "@/components/composer/Composer";
+import { useMentionCandidates } from "@/components/composer/useMentionCandidates";
 import { BackgroundPanel, ClearDoneButton } from "@/components/panels/BackgroundPanel";
 import { BrowserPanel } from "@/components/panels/BrowserPanel";
 import { ChangesPanel } from "@/components/panels/ChangesPanel";
@@ -96,6 +97,8 @@ export function SessionScreen({ params }: { readonly params: Promise<{ id: strin
     const [layer, setLayer] = useState<{ readonly session: string; readonly agent: string } | null>(null);
     const [dmKind, setDmKind] = useState<DmKind>({ kind: "none" });
     const threads = useDmThreads(id, dmKind.kind === "dm", events.length);
+    // ⚠ 멘션은 DM 과 DM 스레드에서만 싣는다(커널의 `mention-context.ts`). 다른 세션의 입력칸은 `@` 를 찾지 않는다
+    const mentionCandidates = useMentionCandidates(dmKind.kind !== "none");
     const starter = useStartThread(id);
     const busy = isBusy(view);
 
@@ -360,13 +363,14 @@ export function SessionScreen({ params }: { readonly params: Promise<{ id: strin
                     onExcerptsChange={setExcerpts}
                     slashCommands={view.slashCommands.length > 0 ? view.slashCommands : capabilities.slashCommands}
                     connectors={view.mcpServers}
+                    {...(mentionCandidates === undefined ? {} : { mentionCandidates })}
                     {...(view.contextTokens === undefined ? {} : { contextTokens: view.contextTokens })}
                     onInterrupt={() => void api.interrupt(id)}
                     onSubmit={async (draft) =>
                     {
                         setFailure(null);
 
-                        const result = await api.sendMessage(id, { text: draft.text, uploads: draft.uploads, excerpts, options });
+                        const result = await api.sendMessage(id, { text: draft.text, uploads: draft.uploads, excerpts, mentions: draft.mentions, options });
 
                         if (result === undefined)
                         {
