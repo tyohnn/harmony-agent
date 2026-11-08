@@ -31,7 +31,9 @@
     },
     "allowScripts": {
         "@swc/core": true,
-        "esbuild": true
+        "esbuild": true,
+        "cbor-extract": false,
+        "msgpackr-extract": false
     },
     "devDependencies": {
         "@modelcontextprotocol/server": "2.4.0",
