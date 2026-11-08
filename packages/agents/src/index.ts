@@ -65,6 +65,7 @@ export type { GeneralField, KeyedChanges, MemberField, TemplateDiff } from "./te
 export { ENVIRONMENT_PRESETS, presetById, presetDraft, type EnvironmentPreset, type PresetId } from "./environment-presets";
 export { AppCredentialAccess, blankEnvironmentDraft, CloudConfig, ComputerSpec, credentialAllowed, decodeEnvironmentDraft, DEFAULT_ENVIRONMENT_NAME, defaultEnvironmentDraft, DESCRIPTION_LIMIT, EnvironmentDraft, environmentIssues, hasPackages, hostAllowed, LimitedNetworking, managedAgentsBody, MEMORY_PER_VCPU_MB, memoryOf, NAME_LIMIT, Networking, PACKAGE_MANAGERS, Packages, UnrestrictedNetworking, VCPU_LIMIT, validHost } from "./environment";
 export type { Environment, EnvironmentIssue, EnvironmentIssueKind, PackageManager } from "./environment";
+export { RepositorySource, repositoryIssues, repositoryLabel, validBranch, validRepositoryName, validRepositoryOwner, type RepositoryIssue, type RepositoryIssueKind } from "./environment-repository";
 export { HOSTINGS, Metadata, METADATA_KEY_LIMIT, METADATA_LIMIT, METADATA_VALUE_LIMIT, metadataEntryIssues } from "./environment-metadata";
 export type { Hosting, MetadataEntryIssue, MetadataIssueKind } from "./environment-metadata";
 export { canEditSecrets, DEFAULT_SECRET_HEADER, emptySecrets, ENV_VAR_NAME_LIMIT, envNameUsable, EnvironmentSecretsDraft, EnvVarDraft, NetworkSecretDraft, sealSecrets, SECRET_VALUE_LIMIT, SECRETS_LIMIT, secretHostUsable, secretIssues, secretsChanged, secretsView } from "./environment-secrets";
