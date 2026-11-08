@@ -3,7 +3,8 @@ import { expect, test } from "@playwright/test";
 import { composer, IDLE } from "./helpers";
 
 /**
- * 스모크. 창이 뜨고 조직 레일 · 사이드바(루트 메뉴 · 팀 · 채널 · DM)와 실물 앱과 같은 입력칸이 서는지를 잰다.
+ * 스모크. 창이 뜨고 Slack 의 배치(맨 위 띠 · 조직 레일 · 아이콘 줄의 루트 메뉴 · 사이드바의 팀 · 채널 · DM)와 실물 앱과 같은 입력칸이
+ * 서는지를 잰다. 조직 레일은 맨 위 띠의 단추와 ⌘⇧S 로 여닫고, 숨긴 것은 다시 열어도 남는다.
  */
 test.describe("창", () =>
 {
@@ -30,6 +31,37 @@ test.describe("창", () =>
         await expect(composer(page)).toHaveAttribute("placeholder", IDLE);
         await expect(page.getByRole("button", { name: "모델과 노력" })).toHaveText(/Opus 5\.5\s*중간/);
         await expect(page.getByRole("button", { name: "권한 방식" })).toHaveText("자동");
+    });
+
+    test("조직 스위처는 맨 위 띠의 단추와 ⌘⇧S 로 여닫고, 숨긴 것은 다시 열어도 남으며, 숨겨도 조직 이름에서 조직을 고르고, 맨 위 띠의 검색칸은 검색 창을 띄운다", async ({ page }) =>
+    {
+        await page.goto("/sessions");
+
+        const rail = page.getByRole("navigation", { name: "조직" });
+
+        await expect(rail).toBeVisible();
+        await page.getByRole("button", { name: "조직 스위처 숨기기" }).click();
+        await expect(rail).toBeHidden();
+
+        await page.reload();
+        await expect(page.getByRole("button", { name: "조직 스위처 표시" })).toBeVisible();
+        await expect(rail).toBeHidden();
+
+        await page.getByRole("button", { name: "조직 고르기" }).click();
+        await expect(page.getByRole("menuitem", { name: /Playground/ })).toBeVisible();
+        await expect(page.getByRole("menuitem", { name: "조직 만들기" })).toBeVisible();
+        await page.keyboard.press("Escape");
+
+        await page.keyboard.press("ControlOrMeta+Shift+S");
+        await expect(rail).toBeVisible();
+        await expect(page.getByRole("button", { name: "조직 스위처 숨기기" })).toBeVisible();
+
+        // ⚠ 서버가 구운 단추는 붙기 전에 누르면 아무 일도 없다. 붙을 때까지 다시 누른다
+        await expect(async () =>
+        {
+            await page.getByRole("button", { name: /^Playground.* 검색/ }).click();
+            await expect(page.getByRole("dialog").getByRole("combobox", { name: "검색" })).toBeVisible({ timeout: 1_000 });
+        }).toPass();
     });
 
     test("예약됨의 옛 주소는 에이전트 › 배포로 간다", async ({ page }) =>

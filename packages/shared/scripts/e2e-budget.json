@@ -85,7 +85,8 @@
         "tests": 5
     },
     "apps/shell/e2e/smoke.spec.ts": {
-        "tests": 6
+        "tests": 7,
+        "why": "Slack 의 배치(2026-11-08). 조직 레일을 여닫고 다시 열어도 남는 것은 문서의 data-org-rail 과 브라우저 저장소를 거치는 화면의 일이라 DOM 러너가 없는 아래층이 보지 못한다"
     },
     "apps/shell/e2e/store.spec.ts": {
         "tests": 3
