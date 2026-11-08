@@ -15,6 +15,7 @@ import { linkPreferenceContract } from "./contract-link-preferences";
 import { widgetCommentContract } from "./contract-widget-comments";
 import { toolPermissionContract } from "./contract-tool-permissions";
 import { browserContract } from "./contract-browser";
+import { githubInstallationContract } from "./contract-github";
 import { appEvalContract } from "./contract-app-evals";
 import { appStoreContract } from "./contract-app-store";
 import { connectorConnectionContract } from "./contract-connector-connections";
@@ -304,6 +305,7 @@ export const storeContract = (name: string, make: () => Promise<Store>): void =>
         widgetCommentContract(ready, A, B);
         toolPermissionContract(ready, A, B);
         browserContract(ready, A, B);
+        githubInstallationContract(ready, A, B);
         attachmentContract(ready, A, B);
         driveDownloadContract(ready, A, B);
         captureContract(ready, A, B);
