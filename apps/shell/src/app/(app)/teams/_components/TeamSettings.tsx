@@ -58,11 +58,11 @@ export function TeamSettingsPending()
             </p>
             <Tabs value="members" className="gap-4">
                 <TabsList variant="line">
-                    <TabsTrigger value="members">팀원</TabsTrigger>
-                    <TabsTrigger value="space">팀 공간</TabsTrigger>
-                    <TabsTrigger value="projects">프로젝트</TabsTrigger>
-                    <TabsTrigger value="attached">앱 · 스킬</TabsTrigger>
-                    <TabsTrigger value="connections">연결</TabsTrigger>
+                    <TabsTrigger value="members" disabled>팀원</TabsTrigger>
+                    <TabsTrigger value="space" disabled>팀 공간</TabsTrigger>
+                    <TabsTrigger value="projects" disabled>프로젝트</TabsTrigger>
+                    <TabsTrigger value="attached" disabled>앱 · 스킬</TabsTrigger>
+                    <TabsTrigger value="connections" disabled>연결</TabsTrigger>
                 </TabsList>
                 <TabsContent value="members"><PendingSection blocks={1} /></TabsContent>
             </Tabs>

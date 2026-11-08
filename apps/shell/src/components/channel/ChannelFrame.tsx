@@ -23,6 +23,8 @@ export interface ChannelTab
     readonly label: string;
     readonly icon: ReactNode;
     readonly content: ReactNode;
+    /** 화면이 서기 전의 탭. 눌러도 실제 화면이 서면 처음 탭으로 돌아가므로 막아 둔다 */
+    readonly disabled?: boolean;
 }
 
 function Idle({ label, children }: { readonly label: string; readonly children: ReactNode })
@@ -84,7 +86,7 @@ export function ChannelFrame({ closed, name, starred, onStar, lead, members, men
             </div>
             <div className="flex shrink-0 items-center gap-1 border-b border-border px-3">
                 <TabsList variant="line" className="h-9">
-                    {tabs.map((tab) => <TabsTrigger key={tab.value} value={tab.value} className="gap-1.5 px-2">{tab.icon}{tab.label}</TabsTrigger>)}
+                    {tabs.map((tab) => <TabsTrigger key={tab.value} value={tab.value} disabled={tab.disabled} className="gap-1.5 px-2">{tab.icon}{tab.label}</TabsTrigger>)}
                 </TabsList>
                 <Idle label="탭 추가"><Plus aria-hidden /></Idle>
             </div>

@@ -229,7 +229,7 @@ export function ChannelScreen({ kind, id, starred, onStar, members, menu, intro,
  *
  * ⚠ 입력칸은 서 있되 쓸 수 없다(`fieldset disabled`). 채널을 아직 몰라 보낼 곳이 없고, 쓴 말이 채운 화면으로 넘어가지 않는다.
  */
-const PENDING_TAB = { icon: null, content: null } as const;
+const PENDING_TAB = { icon: null, content: null, disabled: true } as const;
 
 export function ChannelScreenPending({ kind }: { readonly kind: ChannelKind })
 {

@@ -82,11 +82,11 @@ export function TemplateDetailPending()
         >
             <Tabs value="config" className="pt-6">
                 <TabsList variant="line">
-                    <TabsTrigger value="config">구성</TabsTrigger>
-                    <TabsTrigger value="members">팀원</TabsTrigger>
-                    <TabsTrigger value="schedules">일정</TabsTrigger>
-                    <TabsTrigger value="space">공간 틀</TabsTrigger>
-                    <TabsTrigger value="history">버전 기록</TabsTrigger>
+                    <TabsTrigger value="config" disabled>구성</TabsTrigger>
+                    <TabsTrigger value="members" disabled>팀원</TabsTrigger>
+                    <TabsTrigger value="schedules" disabled>일정</TabsTrigger>
+                    <TabsTrigger value="space" disabled>공간 틀</TabsTrigger>
+                    <TabsTrigger value="history" disabled>버전 기록</TabsTrigger>
                 </TabsList>
                 <TabsContent value="config"><PendingSection /></TabsContent>
             </Tabs>

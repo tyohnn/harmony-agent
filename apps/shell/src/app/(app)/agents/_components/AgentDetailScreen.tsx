@@ -38,10 +38,10 @@ export function AgentDetailPending()
         >
             <Tabs value="config" className="pt-6">
                 <TabsList variant="line">
-                    <TabsTrigger value="config">구성</TabsTrigger>
-                    <TabsTrigger value="sessions">세션</TabsTrigger>
-                    <TabsTrigger value="deployments">배포</TabsTrigger>
-                    <TabsTrigger value="observability">관찰 가능성</TabsTrigger>
+                    <TabsTrigger value="config" disabled>구성</TabsTrigger>
+                    <TabsTrigger value="sessions" disabled>세션</TabsTrigger>
+                    <TabsTrigger value="deployments" disabled>배포</TabsTrigger>
+                    <TabsTrigger value="observability" disabled>관찰 가능성</TabsTrigger>
                 </TabsList>
                 <TabsContent value="config"><PendingSection /></TabsContent>
             </Tabs>

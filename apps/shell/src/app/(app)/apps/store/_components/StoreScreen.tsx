@@ -83,8 +83,8 @@ export function StoreScreenPending()
         <ScreenFrame title="스토어">
             <Tabs value="connectors" className="gap-4">
                 <TabsList variant="line">
-                    <TabsTrigger value="connectors">커넥터</TabsTrigger>
-                    <TabsTrigger value="apps">앱</TabsTrigger>
+                    <TabsTrigger value="connectors" disabled>커넥터</TabsTrigger>
+                    <TabsTrigger value="apps" disabled>앱</TabsTrigger>
                 </TabsList>
                 <TabsContent value="connectors"><StoreCardsPending label="커넥터" /></TabsContent>
             </Tabs>
