@@ -1,4 +1,4 @@
-import { createPublicKey, verify, type JsonWebKey, type KeyObject } from "node:crypto";
+import { createPublicKey, verify, type KeyObject, type webcrypto } from "node:crypto";
 
 import type { Identity } from "@os-playground/agents";
 
@@ -96,7 +96,7 @@ const audiences = (aud: unknown): ReadonlyArray<unknown> => (Array.isArray(aud) 
 const stringOf = (value: unknown): string | undefined => (typeof value === "string" ? value : undefined);
 
 /** JWKS 의 열쇠 하나에서 공개 열쇠의 칸만 옮긴다. 모양이 틀리면 createPublicKey 가 던진다 */
-const publicJwk = (key: Record<string, unknown>): JsonWebKey => ({ kty: stringOf(key.kty), crv: stringOf(key.crv), x: stringOf(key.x), y: stringOf(key.y), n: stringOf(key.n), e: stringOf(key.e) });
+const publicJwk = (key: Record<string, unknown>): webcrypto.JsonWebKey => ({ kty: stringOf(key.kty), crv: stringOf(key.crv), x: stringOf(key.x), y: stringOf(key.y), n: stringOf(key.n), e: stringOf(key.e) });
 
 interface Keys
 {

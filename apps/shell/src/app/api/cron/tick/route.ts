@@ -1,8 +1,8 @@
-import { send } from "@vercel/queue";
 import { connection } from "next/server";
 
 import { kernelEnv, tickClock } from "@os-playground/kernel";
 
+import { queue } from "../../_lib/queue-client";
 import { CLOCK_TICK_TOPIC } from "../../_lib/queues";
 import { cronAuthorized } from "../../_lib/cron";
 
@@ -32,7 +32,7 @@ export async function GET(request: Request): Promise<Response>
 
     const dispatch = process.env.KERNEL_DISPATCH === "queue" ? async (tenantId: string): Promise<void> =>
     {
-        await send(CLOCK_TICK_TOPIC, { tenantId });
+        await queue.send(CLOCK_TICK_TOPIC, { tenantId });
     } : undefined;
 
     return Response.json(await tickClock(kernelEnv(), new Date(), dispatch));

@@ -62,6 +62,9 @@ const nextConfig: NextConfig =
     // ⚠ Cache Components 를 처음부터 켠다. 요청 데이터를 <Suspense> 밖에서 읽으면 빌드가 실패한다.
     cacheComponents: true,
 
+    // ⚠ Partial Prefetching 은 아직 켜지 않는다. `<Link prefetch>` 가 지금처럼 동적 데이터까지 미리 받는다. 적지 않으면 빌드가 경고한다
+    partialPrefetching: false,
+
     // ⚠ `next dev` 가 이 폴더의 CLAUDE.md 에 제 안내를 덧붙이지 않게 한다. 이 폴더의 규약은 사람이 쓴 CLAUDE.md 하나다
     agentRules: false,
 
