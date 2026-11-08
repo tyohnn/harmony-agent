@@ -81,11 +81,6 @@ const acquireInstallLock = async (machine: SandboxMachine, token: string): Promi
     ].join("\n")], { sudo: true });
 };
 
-const releaseInstallLock = async (machine: SandboxMachine, token: string): Promise<void> =>
-{
-    await ensured(machine, "bash", ["-c", `if [ "$(cat ${INSTALL_LOCK}/owner 2>/dev/null)" = ${token} ]; then rm -rf ${INSTALL_LOCK}; fi`], { sudo: true });
-};
-
 /**
  * 무엇을 깔려고 정책을 넓히는 동안 에이전트 사용자의 프로세스를 멈춰 둔다(보안 리뷰 #36).
  *
@@ -111,6 +106,8 @@ export const frozenWhileWidened = (machine: SandboxMachine): { readonly machine:
                     locked = true;
                 }
 
+                // 살아 있는 설치의 잠금이 오래된 것으로 보이지 않게 넓힐 때마다 시각을 새로 적는다
+                await ensured(machine, "touch", [INSTALL_LOCK], { sudo: true });
                 await freezeAgent(machine);
                 await machine.setNetwork(policy);
             },
@@ -122,16 +119,14 @@ export const frozenWhileWidened = (machine: SandboxMachine): { readonly machine:
                 return;
             }
 
-            // 아무 프로세스도 없으면 pkill 이 1 로 끝난다. 그 밖의 실패는 에이전트가 멈춘 채 남으니 알린다
-            const result = await machine.run("pkill", ["-CONT", "-u", SANDBOX_AGENT.name], { sudo: true });
-
-            if (result.exitCode > 1)
-            {
-                throw new Error(`에이전트 사용자의 프로세스를 다시 움직이지 못했어요: ${result.stderr.slice(-500)}`);
-            }
-
-            await releaseInstallLock(machine, token);
+            // ⚠ 잠금이 아직 내 것일 때만 다시 움직인다. 오래 걸려 남이 가져갔으면 그쪽이 넓힌 정책 아래에서 에이전트를 깨우게 되므로 멈춘 채 두고 실패한다.
+            //    pkill 은 아무 프로세스도 없으면 1 로 끝난다
             locked = false;
+            await ensured(machine, "bash", ["-c", [
+                `if [ "$(cat ${INSTALL_LOCK}/owner 2>/dev/null)" != ${token} ]; then echo '설치의 잠금을 다른 설치가 가져갔어요' >&2; exit 1; fi`,
+                `pkill -CONT -u ${SANDBOX_AGENT.name}; [ $? -le 1 ] || exit 1`,
+                `rm -rf ${INSTALL_LOCK}`,
+            ].join("\n")], { sudo: true });
         },
     };
 };

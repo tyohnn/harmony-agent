@@ -176,7 +176,7 @@ describe("자리의 브라우저(13b)", () =>
         expect(fake.steps.slice(frozen, thawed).filter((step) => step.startsWith(`run[${SANDBOX_AGENT.name}]`))).toEqual([]);
     });
 
-    it("넓힐 때마다 다시 멈추고, 설치하는 동안 설치의 잠금을 쥐었다가 다시 움직인 뒤에 놓는다", async () =>
+    it("넓힐 때마다 잠금의 시각을 새로 적고 다시 멈추며, 잠금이 아직 내 것일 때만 다시 움직이고 놓는다", async () =>
     {
         const fake = fakeSandboxes();
 
@@ -195,7 +195,9 @@ describe("자리의 브라우저(13b)", () =>
         }
 
         expect(locked).toBeLessThan(widenings[0] ?? -1);
-        expect(released).toBeGreaterThan(thawed);
+        // 잠금이 내 것인지 보고, 다시 움직이고, 놓는 일은 root 셸 하나다
+        expect(released).toBe(thawed);
+        expect(fake.steps[thawed]).toMatch(/owner.*pkill -CONT.*rm -rf/su);
     });
 
     it("에이전트 사용자의 프로세스를 다 멈추지 못하면 정책을 넓히지 않고 켜지 못했다고 답하며, 멈춘 것은 다시 움직인다", async () =>
