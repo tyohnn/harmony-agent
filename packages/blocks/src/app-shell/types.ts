@@ -73,8 +73,8 @@ export interface AppShellProps
     readonly nav: React.ReactNode;
     /** 상단 띠의 현재 위치. 앱이 `<AppShellTitle>` 을 넘긴다. 같은 이유로 셸이 감싼다 */
     readonly title: React.ReactNode;
-    /** 사이드바 아래에 서는 계정 자리. 앱이 `<Suspense>` 로 감싸 넘긴다 */
-    readonly user: React.ReactNode;
+    /** 사이드바 아래에 서는 계정 자리. 앱이 `<Suspense>` 로 감싸 넘긴다. 앱이 계정 자리를 사이드바 밖에 두면 비운다 */
+    readonly user?: React.ReactNode;
 
     /**
      * 사이드바 머리 바로 아래의 도구 줄. 찾기(⌘K)와 만들기처럼 **어느 화면에서든 같은 자리에 서는 것**을 앱이 넘긴다.
@@ -109,6 +109,15 @@ export interface AppShellProps
      *    굴려야 한다. 굴리지 않으면 넘친 만큼 잘린다.
      */
     readonly layout?: "well" | "full";
+
+    /**
+     * 셸이 어디에 서는가.
+     *
+     * - `floating`(기본) — 화면에 묶이고, 사이드바와 본문이 바닥 위의 판 둘로 선다.
+     * - `framed` — 앱이 그린 판 하나 안에 선다(Slack 의 배치: 위 띠 · 레일은 판 밖, 사이드바와 본문은 한 판). 사이드바는 판의 왼쪽에
+     *   테두리 한 줄로 붙고, 높이는 판을 따른다. 판의 테두리와 모서리는 앱이 그린다.
+     */
+    readonly frame?: "floating" | "framed";
 
     readonly labels?: Partial<AppShellLabels>;
     readonly className?: string;

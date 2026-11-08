@@ -51,7 +51,7 @@ import type { AppShellProps } from "./types";
  *    `user` 뿐이고, 셸을 통째로 `<Suspense>` 에 넣으면 `children` 이 fallback 과 본문에서 두 번 그려진다.
  */
 export function AppShell(
-    { brand, groups, nav, title, user, tools, footerGroups, footerNav, children, layout = "well", labels, className }: AppShellProps,
+    { brand, groups, nav, title, user, tools, footerGroups, footerNav, children, layout = "well", frame = "floating", labels, className }: AppShellProps,
 )
 {
     return (
@@ -61,14 +61,23 @@ export function AppShell(
             //    본문만큼 자라서 문서 전체가 구르고, 위 띠와 판의 테두리가 본문과 함께 위로 밀려 올라간다.
             //    구르는 자리는 안쪽에 둔다: `well` 은 본문(`main`)이 구르고, `full` 은 기둥마다 제 안에서 구른다.
             //    ⚠ 위 띠를 `sticky` 로 붙이는 길은 없다. 판이 모서리를 깎느라 `overflow: hidden` 이라 붙을 자리가 없다
-            className="h-svh overflow-hidden"
+            //    ⚠ `framed` 이면 화면이 아니라 앱이 그린 판에 묶는다. 판 바깥(위 띠 · 레일)은 앱의 것이다
+            className={frame === "framed" ? "h-full min-h-0 overflow-hidden" : "h-svh overflow-hidden"}
         >
             {/*
               * ⚠ **떠 있는 사이드바다**(2026-09-28, loam). 사이드바와 본문이 검은 바닥 위의 판 둘로 서고 둘 다
               *    테두리를 갖는다. 본문을 판으로 그리는 규칙은 loam 의 3층이 갖는다(떠 있는 사이드바 옆의 inset) —
               *    여기서 본문에 테두리나 여백을 손으로 달지 않는다. 시스템을 갈아입으면 그쪽이 같이 바뀐다.
               */}
-            <Sidebar variant="floating" collapsible="icon">
+            {/*
+              * ⚠ **`framed` 는 판 안의 사이드바다**(2026-11-08, Slack 의 배치). 앱이 사이드바와 본문을 한 판으로 감싸고, 사이드바는
+              *    그 판의 왼쪽에 테두리 한 줄로 붙는다. 화면에 붙박이(`fixed`)면 판 밖의 레일과 위 띠를 덮으므로 판 안에서 자리를 잡는다(`absolute`).
+              */}
+            <Sidebar
+                variant={frame === "framed" ? "sidebar" : "floating"}
+                collapsible="icon"
+                {...(frame === "framed" ? { className: "absolute h-full border-sidebar-border" } : {})}
+            >
                 <SidebarHeader className="h-14 flex-row items-center border-b border-sidebar-border group-data-[collapsible=icon]:justify-center">
                     {/* ⚠ 링크 요소는 앱이 넘긴다 — 블록은 Next 를 모른다. 안쪽 모양은 블록이 갖는다 */}
                     {cloneElement(
@@ -117,7 +126,7 @@ export function AppShell(
                         </SidebarGroup>
                     )}
 
-                <SidebarFooter className="border-t border-sidebar-border">{user}</SidebarFooter>
+                {user === undefined ? null : <SidebarFooter className="border-t border-sidebar-border">{user}</SidebarFooter>}
             </Sidebar>
 
             {/*
