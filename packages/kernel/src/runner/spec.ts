@@ -4,9 +4,9 @@ import { Schema } from "effect";
  * 차례 명세(`TurnSpec`). 서버가 조합한 차례 하나를 실행기에 넘기는 값이다(실행 구조 C-1).
  *
  * ⚠ **직렬화할 수 있는 값만 담는다.** 실행기는 따로 뜨는 프로세스(나중에는 샌드박스)라서 함수 · 프로세스 안의 MCP 서버 · 장부를 받지
- *    못한다. 그래서 시스템 도구의 `os` 서버도 커널의 HTTP 창구를 가리키는 주소와 머리로 싣는다(`system-tools/remote.ts`).
+ *    못한다. 그래서 시스템 도구의 `os` 서버는 이름만 싣고(`linkedMcp`), 실행기가 그 MCP 말을 서버로 가는 연결에 실어 나른다(`link-mcp.ts`).
  * ⚠ **비밀은 담지 않는다**(C-5). 모델의 열쇠 · 앱 API 의 열쇠 · 금고의 OAuth 토큰은 서버의 대리 창구가 붙인다(`turn-proxy.ts`). 앱 서버의 주소는 창구의
- *    주소이고, 머리에는 대리 열쇠를 채울 환경 변수 자리(`${OS_PLAYGROUND_PROXY_TOKEN}`)만 적는다. `os` 열쇠도 같은 방식이다(`system-tools/remote.ts`).
+ *    주소이고, 머리에는 대리 열쇠를 채울 환경 변수 자리(`${OS_PLAYGROUND_PROXY_TOKEN}`)만 적는다. `os` 서버는 열쇠가 없다(연결이 그 차례다).
  * ⚠ **판정은 명세에 담지 않는다.** 늘 묻기 · DM 의 더 넓은 쓰기 · 앱의 넣은 값 고치기 · 승인은 서버가 훅과 승인 물음을 받아 정한다
  *    (`wire.ts`). 판정에 장부 · 허락의 장부 · 사람의 답이 들기 때문이다. 실행기는 받은 답을 SDK 에 그대로 돌려준다.
  */
@@ -64,6 +64,11 @@ export const TurnSpec = Schema.Struct({
     allowedTools: Strings,
     disallowedTools: Strings,
     mcpServers: Schema.Record(Schema.String, SpecMcpServer),
+    /**
+     * 연결로 잇는 MCP 서버의 이름(`link-mcp.ts`). 서버에서 돌고, 실행기는 클로드 코드의 MCP 말을 연결의 `mcp` 말로 옮기기만 한다. 열쇠가 없어 모델이 셸로
+     * 읽을 것도 없다. 지금은 시스템 도구의 `os` 서버 하나다
+     */
+    linkedMcp: Schema.optionalKey(Strings),
     plugins: Schema.Array(SpecPlugin),
     /** SDK 의 스킬 필터. 없으면 넘기지 않는다(설치한 앱의 스킬이 모두 실린다). 빈 목록도 넘긴다 */
     skills: Schema.optionalKey(Strings),
