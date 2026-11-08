@@ -43,36 +43,36 @@ export function AllDeployments()
     return (
         <ScreenFrame title="배포">
             {deployments?.length === 0
-                    ? <EmptyState title="아직 배포가 없어요" description="에이전트를 고른 뒤 배포를 만들어 보세요." action={<Link href={paths.agents()} className="underline underline-offset-4">에이전트 보기</Link>} />
-                    : (
-                        <Table aria-label="배포" aria-busy={deployments === null || undefined}>
-                            <TableHeader>
-                                <TableRow>
-                                    <TableHead>이름</TableHead>
-                                    <TableHead>에이전트</TableHead>
-                                    <TableHead>상태</TableHead>
-                                    <TableHead>일정</TableHead>
-                                    <TableHead>다음 실행</TableHead>
-                                </TableRow>
-                            </TableHeader>
-                            <TableBody data-reveal={deployments === null ? undefined : ""}>
-                                {deployments === null ? <PendingTableRows columns={5} /> : deployments.map((deployment) =>
-                                {
-                                    const next = deployment.schedule === undefined || deployment.status !== "active" ? undefined : nextRunAt(deployment.schedule, now);
+                ? <EmptyState title="아직 배포가 없어요" description="에이전트를 고른 뒤 배포를 만들어 보세요." action={<Link href={paths.agents()} className="underline underline-offset-4">에이전트 보기</Link>} />
+                : (
+                    <Table aria-label="배포" aria-busy={deployments === null || undefined}>
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead>이름</TableHead>
+                                <TableHead>에이전트</TableHead>
+                                <TableHead>상태</TableHead>
+                                <TableHead>일정</TableHead>
+                                <TableHead>다음 실행</TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody data-reveal={deployments === null ? undefined : ""}>
+                            {deployments === null ? <PendingTableRows columns={5} /> : deployments.map((deployment) =>
+                            {
+                                const next = deployment.schedule === undefined || deployment.status !== "active" ? undefined : nextRunAt(deployment.schedule, now);
 
-                                    return (
-                                        <TableRow key={deployment.id} className="cursor-pointer" onClick={() => router.push(paths.agent(deployment.agentId))}>
-                                            <TableCell><Link href={paths.agent(deployment.agentId)} className="font-medium hover:underline">{deployment.name}</Link></TableCell>
-                                            <TableCell>{deployment.agentName} · v{deployment.version}</TableCell>
-                                            <TableCell><StatusBadge tone={STATUS[deployment.status].tone} label={STATUS[deployment.status].label} /></TableCell>
-                                            <TableCell className="font-mono text-[length:var(--ui-text-sm)]">{deployment.schedule === undefined ? "—" : deployment.schedule.expression}</TableCell>
-                                            <TableCell className="text-muted-foreground">{next === undefined ? "—" : wallTime(next, deployment.schedule?.timezone)}</TableCell>
-                                        </TableRow>
-                                    );
-                                })}
-                            </TableBody>
-                        </Table>
-                    )}
+                                return (
+                                    <TableRow key={deployment.id} className="cursor-pointer" onClick={() => router.push(paths.agent(deployment.agentId))}>
+                                        <TableCell><Link href={paths.agent(deployment.agentId)} className="font-medium hover:underline">{deployment.name}</Link></TableCell>
+                                        <TableCell>{deployment.agentName} · v{deployment.version}</TableCell>
+                                        <TableCell><StatusBadge tone={STATUS[deployment.status].tone} label={STATUS[deployment.status].label} /></TableCell>
+                                        <TableCell className="font-mono text-[length:var(--ui-text-sm)]">{deployment.schedule === undefined ? "—" : deployment.schedule.expression}</TableCell>
+                                        <TableCell className="text-muted-foreground">{next === undefined ? "—" : wallTime(next, deployment.schedule?.timezone)}</TableCell>
+                                    </TableRow>
+                                );
+                            })}
+                        </TableBody>
+                    </Table>
+                )}
         </ScreenFrame>
     );
 }

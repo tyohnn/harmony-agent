@@ -38,31 +38,31 @@ export function AgentsList()
             {agents?.length === 0
                 ? <EmptyState title="아직 에이전트가 없어요" description="설명을 적거나 템플릿을 골라 첫 에이전트를 만들어 보세요." action={<Button nativeButton={false} render={<Link href={paths.newAgent()} />}>첫 에이전트 만들기</Button>} />
                 : (
-                        <Table aria-label="에이전트" aria-busy={agents === null || undefined}>
-                            <TableHeader>
-                                <TableRow>
-                                    <TableHead>이름</TableHead>
-                                    <TableHead>모델</TableHead>
-                                    <TableHead>버전</TableHead>
-                                    <TableHead>배포</TableHead>
-                                    <TableHead>마지막 업데이트</TableHead>
+                    <Table aria-label="에이전트" aria-busy={agents === null || undefined}>
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead>이름</TableHead>
+                                <TableHead>모델</TableHead>
+                                <TableHead>버전</TableHead>
+                                <TableHead>배포</TableHead>
+                                <TableHead>마지막 업데이트</TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody data-reveal={agents === null ? undefined : ""}>
+                            {agents === null ? <PendingTableRows columns={5} /> : agents.map((agent) => (
+                                <TableRow key={agent.id} className="cursor-pointer" onClick={() => router.push(paths.agent(agent.id))}>
+                                    <TableCell className="max-w-md">
+                                        <Link href={paths.agent(agent.id)} className="font-medium hover:underline">{agent.config.name}</Link>
+                                        {agent.config.description === undefined ? null : <p className="truncate text-[length:var(--ui-text-sm)] text-muted-foreground">{agent.config.description}</p>}
+                                    </TableCell>
+                                    <TableCell className="font-mono text-[length:var(--ui-text-sm)]">{modelLine(agent.config.model)}</TableCell>
+                                    <TableCell>v{agent.version}</TableCell>
+                                    <TableCell>{agent.instances}</TableCell>
+                                    <TableCell className="text-muted-foreground">{since(agent.updatedAt, now)}</TableCell>
                                 </TableRow>
-                            </TableHeader>
-                            <TableBody data-reveal={agents === null ? undefined : ""}>
-                                {agents === null ? <PendingTableRows columns={5} /> : agents.map((agent) => (
-                                    <TableRow key={agent.id} className="cursor-pointer" onClick={() => router.push(paths.agent(agent.id))}>
-                                        <TableCell className="max-w-md">
-                                            <Link href={paths.agent(agent.id)} className="font-medium hover:underline">{agent.config.name}</Link>
-                                            {agent.config.description === undefined ? null : <p className="truncate text-[length:var(--ui-text-sm)] text-muted-foreground">{agent.config.description}</p>}
-                                        </TableCell>
-                                        <TableCell className="font-mono text-[length:var(--ui-text-sm)]">{modelLine(agent.config.model)}</TableCell>
-                                        <TableCell>v{agent.version}</TableCell>
-                                        <TableCell>{agent.instances}</TableCell>
-                                        <TableCell className="text-muted-foreground">{since(agent.updatedAt, now)}</TableCell>
-                                    </TableRow>
-                                ))}
-                            </TableBody>
-                        </Table>
+                            ))}
+                        </TableBody>
+                    </Table>
                 )}
         </ScreenFrame>
     );
