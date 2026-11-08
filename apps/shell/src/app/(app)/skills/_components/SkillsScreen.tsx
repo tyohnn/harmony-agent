@@ -60,7 +60,7 @@ function Group({ label, count, children }: { readonly label: string; readonly co
     );
 }
 
-function Row({ icon, title, tags, caption, trailing }: { readonly icon: ReactNode; readonly title: ReactNode; readonly tags?: ReactNode; readonly caption: string; readonly trailing?: ReactNode })
+export function Row({ icon, title, tags, caption, detail, trailing }: { readonly icon: ReactNode; readonly title: ReactNode; readonly tags?: ReactNode; readonly caption: string; readonly detail?: string; readonly trailing?: ReactNode })
 {
     return (
         <div className="flex items-center gap-3 border-b border-border px-1 py-3">
@@ -68,13 +68,14 @@ function Row({ icon, title, tags, caption, trailing }: { readonly icon: ReactNod
             <div className="flex min-w-0 flex-1 flex-col">
                 <span className="flex flex-wrap items-center gap-2">{title}{tags}</span>
                 <span className="truncate text-[length:var(--ui-text-sm)] text-muted-foreground">{caption}</span>
+                {detail === undefined ? null : <span className="truncate text-[length:var(--ui-text-sm)] text-muted-foreground">{detail}</span>}
             </div>
             {trailing}
         </div>
     );
 }
 
-function SkillTile()
+export function SkillTile()
 {
     return <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground"><Sparkles className="size-4" /></span>;
 }
