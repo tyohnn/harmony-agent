@@ -85,6 +85,31 @@ export const narrowToolPolicy = (org: ToolPolicy | undefined, kind: ToolKind, ag
     return agent === "always_ask" ? "ask" : "allow";
 };
 
+export interface OrgLimit
+{
+    readonly ask: number;
+    readonly block: number;
+}
+
+/** 에이전트 화면이 보일 조직 한계. 조직이 정한 승인 필요와 막기의 수다(허용은 한계가 아니고, 정하지 않은 도구는 세지 않는다) */
+export const orgLimitOf = (policies: Readonly<Record<string, ToolPolicy>>): OrgLimit =>
+{
+    const given = Object.values(policies);
+
+    return { ask: given.filter((policy) => policy === "ask").length, block: given.filter((policy) => policy === "block").length };
+};
+
+/** 「조직: 승인 필요 2 · 막기 1」. 한계가 없으면 `undefined` */
+export const orgLimitText = (limit: OrgLimit): string | undefined =>
+{
+    const parts = [limit.ask > 0 ? `승인 필요 ${limit.ask}` : undefined, limit.block > 0 ? `막기 ${limit.block}` : undefined].filter((part) => part !== undefined);
+
+    return parts.length === 0 ? undefined : `조직: ${parts.join(" · ")}`;
+};
+
+/** 이 선택이 조직 한계를 넘으려는 것인가. 늘 허용만 넓히는 선택이고, 한계가 있는 서버에서는 고를 수 없다 */
+export const agentChoiceWidens = (choice: AgentChoice, limit: OrgLimit): boolean => choice === "always_allow" && (limit.ask > 0 || limit.block > 0);
+
 export interface ToolGates
 {
     readonly allow: ReadonlyArray<string>;
