@@ -1,5 +1,5 @@
 import type { ChannelScope, SpaceScope } from "@os-playground/agents";
-import { Blocks, Bot, Code, Cpu, Database, ExternalLink, Folder, Layers, LayoutDashboard, Link, MessageSquare, Plus, Rocket, Sparkles, SlidersHorizontal } from "@os-playground/ui/icons";
+import { Blocks, Bot, Code, Cpu, Database, ExternalLink, Folder, GitBranch, Layers, LayoutDashboard, Link, MessageSquare, Plus, Rocket, Sparkles, SlidersHorizontal } from "@os-playground/ui/icons";
 
 import { spaceParam } from "./drive";
 
@@ -98,6 +98,11 @@ export const paths = {
     connectors: (view?: CustomizeView): string => withView("/customize/connectors", view),
     /** 커넥터 하나(스토어에서 고른 카탈로그 커넥터의 상세) */
     connector: (slug: string): string => `/customize/connectors/${enc(slug)}`,
+    /** 사용자 지정 › 깃허브: 조직의 깃허브 앱 설치(2026-11-08) */
+    github: (): string => "/customize/github",
+    githubApi: (): string => "/api/github",
+    githubInstallApi: (): string => "/api/github/install",
+    githubRepositoriesApi: (): string => "/api/github/repositories",
     /** 조직의 받은편지함(앱의 알림 · 에이전트의 보고). 메뉴에는 아직 자리가 없다 */
     inbox: (): string => "/inbox",
     /** 조직 드라이브의 공용 공간 */
@@ -348,6 +353,7 @@ export const navigation = {
     customize: [
         { label: "스킬", href: paths.skills(), icon: Sparkles },
         { label: "커넥터", href: paths.connectors(), icon: Link },
+        { label: "깃허브", href: paths.github(), icon: GitBranch },
         { label: "팀 템플릿", href: paths.templates(), icon: Layers },
     ],
     apps: [
