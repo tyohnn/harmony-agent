@@ -231,7 +231,7 @@ export function ChannelScreen({ kind, id, starred, onStar, members, menu, intro,
  */
 const PENDING_TAB = { icon: null, content: null, disabled: true } as const;
 
-export function ChannelScreenPending({ kind }: { readonly kind: ChannelKind })
+export function ChannelScreenPending()
 {
     return (
         <ChatSplit
@@ -252,7 +252,7 @@ export function ChannelScreenPending({ kind }: { readonly kind: ChannelKind })
                                 <>
                                     <div className="min-h-0 flex-1 overflow-y-auto"><ChannelFeedPending /></div>
                                     <fieldset disabled className="flex flex-col gap-1 px-5 pb-4">
-                                        <ChannelComposer placeholder={kind === "team" ? "팀 채널에 메시지 보내기" : "채널에 메시지 보내기"} names={[]} onSubmit={refuse} />
+                                        <ChannelComposer placeholder="" names={[]} onSubmit={refuse} />
                                     </fieldset>
                                 </>
                             ),
