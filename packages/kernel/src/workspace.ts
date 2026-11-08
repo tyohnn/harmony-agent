@@ -3,6 +3,8 @@ import { appendFileSync, cpSync, existsSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
+import { runnerKind } from "./runner/kind";
+
 /**
  * 세션마다 본보기 저장소를 새로 복사해 작업 폴더로 준다. 에이전트가 고친 것이 본보기를 더럽히지 않는다.
  *
@@ -12,6 +14,9 @@ import { dirname, join } from "node:path";
  * ⚠ **작업 폴더를 제 git 저장소로 만든다.** 실제 프로젝트처럼 첫 커밋을 하나 둔다. 에이전트가 `git diff` 로 고친 것을 볼 수 있다.
  * ⚠ 임시 폴더는 컴퓨터가 다시 켜지면 비워질 수 있다. 지난 세션을 이어 갈 때 폴더가 없으면 본보기를 다시 복사한다. 고친 것은
  *    사라지지만 대화는 SDK 의 세션 기록이 기억한다.
+ * ⚠ **샌드박스로 돌면 서버는 git 저장소를 만들지 않고 본보기만 펼친다.** 에이전트는 샌드박스 디스크에서 일하고 그 저장소는
+ *    샌드박스 어댑터가 세운다(`runner/sandbox.ts`). 서버의 폴더는 첨부 같은 서버 쪽 자리일 뿐이라 git 이 필요 없고, Vercel 함수에는
+ *    git 도 없다(2026-11-08 운영에서 `spawnSync git ENOENT` 로 세션이 열리지 않았다). 바뀐 파일 카드는 git 을 읽지 못하면 서지 않을 뿐이다(`changes.ts`).
  */
 export const SAMPLE_PROJECT = join("examples", "sample-project");
 
@@ -25,8 +30,8 @@ const git = (cwd: string, args: ReadonlyArray<string>): void =>
     execFileSync("git", ["-c", "user.name=OS Playground", "-c", "user.email=playground@localhost", ...args], { cwd, stdio: "ignore" });
 };
 
-/** 폴더에 본보기 저장소를 펼치고 제 git 저장소로 만든다. `ignored` 는 git 이 보지 않을 자리다 */
-export const seedFolder = (root: string, dir: string, ignored: ReadonlyArray<string> = []): string =>
+/** 폴더에 본보기 저장소를 펼치고, 샌드박스로 돌지 않으면 제 git 저장소로 만든다. `ignored` 는 git 이 보지 않을 자리다 */
+export const seedFolder = (root: string, dir: string, ignored: ReadonlyArray<string> = [], env: NodeJS.ProcessEnv = process.env): string =>
 {
     if (existsSync(dir))
     {
@@ -35,6 +40,12 @@ export const seedFolder = (root: string, dir: string, ignored: ReadonlyArray<str
 
     mkdirSync(dirname(dir), { recursive: true });
     cpSync(join(root, SAMPLE_PROJECT), dir, { recursive: true });
+
+    if (runnerKind(env) === "sandbox")
+    {
+        return dir;
+    }
+
     git(dir, ["init", "-q", "-b", "main"]);
     appendFileSync(join(dir, ".git", "info", "exclude"), ["", ".attachments/", ...ignored, ""].join("\n"));
     git(dir, ["add", "-A"]);
