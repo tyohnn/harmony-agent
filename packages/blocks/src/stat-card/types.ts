@@ -37,6 +37,12 @@ export interface StatCardProps
      */
     readonly action?: React.ReactNode;
     readonly size?: "default" | "sm";
+    /**
+     * 값이 오기 전. 라벨 · 글리프 · 카드는 그대로 서고 수치 자리만 막대(`PendingText`)가 된다. 값이 와도 카드의 높이가 같다.
+     *
+     * ⚠ 기다리는 동안 「0개」를 적지 않는다. 아직 모르는 값을 0 으로 보이면 사람이 없는 것으로 읽는다.
+     */
+    readonly loading?: boolean;
     readonly className?: string;
 }
 

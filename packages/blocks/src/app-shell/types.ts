@@ -33,10 +33,15 @@ export interface AppShellNavItem
 /** 사이드바 머리의 브랜드 한 줄 */
 export interface AppShellBrand
 {
-    /** 네모 안에 들어가는 한 글자 */
-    readonly mark: string;
-    /** 접히면 사라지는 이름 */
-    readonly name: string;
+    /**
+     * 네모 안에 들어가는 한 글자.
+     *
+     * ⚠ 글자 대신 조각도 받는다. 이름이 요청 시점 값(들어온 사람의 조직)이면 앱이 `<Suspense>` 로 감싼 조각을 넘기고, 기다리는 동안
+     *    그 자리에 `PendingText` 를 세운다. 셸의 나머지는 이름을 기다리지 않는다.
+     */
+    readonly mark: React.ReactNode;
+    /** 접히면 사라지는 이름. `mark` 와 같은 까닭으로 조각도 받는다 */
+    readonly name: React.ReactNode;
     /** 이름을 감쌀 요소. 앱이 `<Link href={...} />` 를 넘긴다 */
     readonly render: React.ReactElement<React.AnchorHTMLAttributes<HTMLAnchorElement>>;
 }

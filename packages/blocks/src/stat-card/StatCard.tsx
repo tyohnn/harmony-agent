@@ -4,6 +4,7 @@ import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle }
 import { ArrowDown, ArrowUp } from "@os-playground/ui/icons";
 import { cn } from "@os-playground/ui/lib/utils";
 
+import { PendingText } from "../pending";
 import { GLYPH_COLOR, TONE_TEXT } from "../tone";
 import type { StatCardProps } from "./types";
 
@@ -13,12 +14,12 @@ import type { StatCardProps } from "./types";
  * 면과 여백은 Card 그대로이고 블록이 더하는 것은 수치의 크기(2층 heading 축의 lg)와
  * 증감 표시뿐이다. 방향과 tone 을 따로 받는 이유는 types.ts 에 적었다.
  */
-export function StatCard({ label, value, description, icon, trend, action, size = "sm", className }: StatCardProps)
+export function StatCard({ label, value, description, icon, trend, action, size = "sm", loading = false, className }: StatCardProps)
 {
     const TrendIcon = trend?.direction === "down" ? ArrowDown : ArrowUp;
 
     return (
-        <Card size={size} data-slot="stat-card" className={className}>
+        <Card size={size} data-slot="stat-card" aria-busy={loading || undefined} className={className}>
             <CardHeader>
                 <CardTitle className={icon === undefined ? undefined : "flex items-center gap-[var(--control-gap-sm)]"}>
                     {icon === undefined
@@ -43,9 +44,9 @@ export function StatCard({ label, value, description, icon, trend, action, size 
                         className="text-[length:var(--heading-font-size-lg)] leading-[var(--heading-line-height-lg)] tracking-[var(--heading-letter-spacing)] text-foreground"
                         style={{ fontWeight: "var(--ui-font-weight)" }}
                     >
-                        {value}
+                        {loading ? <PendingText length={3} /> : value}
                     </span>
-                    {trend === undefined
+                    {loading || trend === undefined
                         ? null
                         : (
                             <span
