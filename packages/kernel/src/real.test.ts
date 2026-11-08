@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest";
 import { HOOK_EVENTS } from "@anthropic-ai/claude-agent-sdk";
 
 import { TASK_TOOLS } from "./builtin-tools";
-import { modelText, skillOptions, toolOptions } from "./real";
+import { appendedPrompt, modelText, skillOptions, toolOptions } from "./real";
+import { BROWSER_GUIDE } from "./runner/host";
 import { OBSERVED, REPLACING, SETTING_SOURCES } from "./runner/execute";
 
 describe("듣는 훅", () =>
@@ -97,5 +98,15 @@ describe("모델 입력의 글", () =>
         expect(modelText("말", "브리핑", "<app-connections>…</app-connections>")).toBe("브리핑\n\n<app-connections>…</app-connections>\n\n말");
         expect(modelText("말", undefined, "목록")).toBe("목록\n\n말");
         expect(modelText("말", undefined, undefined)).toBe("말");
+    });
+});
+
+describe("덧붙일 시스템 프롬프트", () =>
+{
+    it("브라우저의 안내는 브라우저가 있는 어댑터의 차례에만 붙고, 정의 · 드라이브의 안내 뒤에 선다", () =>
+    {
+        expect(appendedPrompt("정의의 말", "드라이브 안내", false)).toBe("정의의 말\n\n드라이브 안내");
+        expect(appendedPrompt("정의의 말", undefined, true)).toBe(`정의의 말\n\n${BROWSER_GUIDE}`);
+        expect(appendedPrompt(undefined, undefined, false)).toBe("");
     });
 });

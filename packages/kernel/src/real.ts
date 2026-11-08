@@ -14,7 +14,7 @@ import { ASK_FAILED, HOLD_FAILED, holdsUntilAnswered, hookAnswer, noteSystemCall
 
 export { MEASURED_AT } from "./real-answers";
 import type { RunContext } from "./run";
-import { runnerEnv, type SeatComputer } from "./runner/host";
+import { BROWSER_GUIDE, runnerEnv, type SeatComputer } from "./runner/host";
 import { runnerHost, type RunnerHost, type RunnerLink } from "./runner/select";
 import type { TurnSpec } from "./runner/spec";
 import type { PermissionAnswer } from "./runner/wire";
@@ -79,6 +79,8 @@ export interface RealTurn
     readonly seat?: string;
     /** 자리의 컴퓨터 규격(배포의 컴퓨터가 뜬 설정, 없으면 배포가 가리키는 환경). 샌드박스 어댑터가 자리의 샌드박스를 켤 때 읽는다 */
     readonly computer?: SeatComputer;
+    /** 자리에 브라우저(13b)가 있는지. `runReal` 이 어댑터를 보고 채우고, 시스템 프롬프트에 브라우저의 안내가 붙는다 */
+    readonly browser?: true;
     /** 조각으로 도는 차례의 마감(`slice.ts`). 주면 도구의 경계에서 끊고 `turn.sliced` 로 끝난다. 주지 않으면 끝까지 돈다 */
     readonly slice?: SliceDeadlines;
     /** 차례를 멈추는 손잡이를 넘겨받는다. 사람이 멈춤 단추를 누르면 부른다 */
@@ -146,6 +148,13 @@ const promptOf = (context: RunContext, turn: RealTurn): TurnSpec["prompt"] =>
 };
 
 /**
+ * 덧붙일 시스템 프롬프트: 정의의 것 · 자리의 드라이브 안내 · 브라우저의 안내(13b). 브라우저의 안내는 브라우저가 있는 어댑터에서만 붙인다.
+ * 없는 곳에서 안내하면 모델이 없는 도구를 부른다.
+ */
+export const appendedPrompt = (definition: string | undefined, drive: string | undefined, browser: boolean): string =>
+    [definition ?? "", drive ?? "", browser ? BROWSER_GUIDE : ""].filter((part) => part !== "").join("\n\n");
+
+/**
  * 차례 명세를 조합한다(실행 구조 C-1). 입력칸의 고른 것 · 정의 · 설치한 앱 · 시스템 도구 · 예산 · 이어 갈 세션을 실행기가 받을 값 하나로 모은다.
  *
  * ⚠ 배포의 세션은 클로드 코드의 자동 메모리를 끈다. 메모리는 서버가 조합해 넣고 메모리 도구로 고친다(2026-11-06).
@@ -170,7 +179,7 @@ export const turnSpec = (context: RunContext, config: KernelConfig, turn: RealTu
             ...(definition === undefined || Object.keys(definition.hooks).length === 0 ? {} : { hooks: definition.hooks }),
             ...(definition === undefined ? {} : { autoMemoryEnabled: definition.autoMemory, autoDreamEnabled: false }),
         },
-        appendSystemPrompt: [definition?.appendSystemPrompt ?? "", turn.drive?.guide ?? ""].filter((part) => part !== "").join("\n\n"),
+        appendSystemPrompt: appendedPrompt(definition?.appendSystemPrompt, turn.drive?.guide, turn.browser === true),
         allowedTools,
         disallowedTools,
         mcpServers: Object.fromEntries(Object.entries(mcpServers).map(([name, server]) => [name, {
@@ -257,7 +266,7 @@ export const runReal = async (context: RunContext, config: KernelConfig, turn: R
         return true;
     });
 
-    link.send({ type: "start", spec: turnSpec(context, config, turn) });
+    link.send({ type: "start", spec: turnSpec(context, config, host.browser === undefined ? turn : { ...turn, browser: true }) });
 
     try
     {
