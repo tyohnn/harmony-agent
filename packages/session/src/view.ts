@@ -122,9 +122,11 @@ export const reduce = (view: SessionView, event: SessionEvent): SessionView =>
         case "drive.synced":
             return driveNotices(view, event);
         case "channel.briefed":
-            return { ...view, turns: [...view.turns, { kind: "notice", id: `briefed:${view.turns.length}`, text: event.mode === "delta" ? "스레드에 새로 온 말을 함께 보냈어요" : "채널 브리핑을 함께 보냈어요" }] };
+            return { ...view, turns: [...view.turns, { kind: "notice", id: `briefed:${view.turns.length}`, text: event.mode === "delta" ? "스레드에 새로 온 말을 함께 보냈어요" : event.mode === "dm" ? "DM 브리핑을 함께 보냈어요" : "채널 브리핑을 함께 보냈어요" }] };
         case "channel.noted":
             return { ...view, turns: [...view.turns, { kind: "notice", id: `noted:${event.id}`, text: `${subjectOf(event.by === undefined ? event.agent : personName(event.by))} 스레드를 완료했어요: ${event.title}` }] };
+        case "thread.completed":
+            return { ...view, turns: [...view.turns, { kind: "notice", id: `completed:${view.turns.length}`, text: `${subjectOf(personName(event.by))} 스레드를 완료했어요` }] };
         case "tool.called":
         {
             // ⚠ 앱의 도구는 `app.call` 이 호출을 먼저 세웠을 수 있다. 그때는 같은 호출을 완성된 넣은 값으로 바꾼다

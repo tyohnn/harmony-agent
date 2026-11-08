@@ -44,7 +44,7 @@ import { Activity, ChevronDown, FileText, Folder, Globe, List, ListOrdered, More
  * ⚠ 사건 곁칸은 이 창의 개발 도구라 실물 메뉴에 없다. 제목 메뉴의 「트랜스크립트 보기」 아래에 둔다.
  * ⚠ 「다음에서 열기」와 「클라우드 환경 편집」은 이 창에 아직 갈 곳이 없어 잠가 둔다.
  */
-export type PanelKey = "changes" | "files" | "browser" | "background" | "plan" | "events";
+export type PanelKey = "changes" | "files" | "browser" | "background" | "plan" | "events" | "threads";
 
 export interface SessionHeaderProps
 {

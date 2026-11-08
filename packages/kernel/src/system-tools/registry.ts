@@ -49,14 +49,16 @@ export interface WideningAsk
  * 도구를 누구에게 주나. `deployment` 는 배포가 연 세션 모두이고, `coordinator` 는 팀장이나 프로젝트의 코디네이터인 배포의 세션뿐이며, `thread` 는 채널
  * 스레드의 세션뿐이다(10c-5). 어느 채널의 코디네이터인지 · 어느 스레드인지는 처리기가 부를 때마다 다시 판정한다.
  */
-export type ToolAccess = "deployment" | "coordinator" | "thread";
+export type ToolAccess = "deployment" | "coordinator" | "thread" | "dm";
 
 /** 도구를 고를 때 보는 배포와 세션의 처지 */
 export interface ToolStanding
 {
     readonly coordinator: boolean;
-    /** 채널 스레드의 세션인가 */
+    /** 채널 스레드나 DM 스레드의 세션인가 */
     readonly thread: boolean;
+    /** 배포와 사람 사이의 DM 세션인가(2026-11-08) */
+    readonly dm?: boolean;
 }
 
 /** 처리기의 답. 성공이면 모델에 줄 JSON 객체를, 실패면 모델이 읽고 고칠 수 있는 한국어 글을 싣는다 */
@@ -189,7 +191,7 @@ export const catalogIssues = (tools: ReadonlyArray<Pick<SystemTool, "name">>): R
 
 /** 그 배포의 세션에 줄 도구 */
 export const toolsFor = (tools: ReadonlyArray<SystemTool>, standing: ToolStanding): ReadonlyArray<SystemTool> =>
-    tools.filter((tool) => tool.access === "deployment" || (tool.access === "coordinator" && standing.coordinator) || (tool.access === "thread" && standing.thread));
+    tools.filter((tool) => tool.access === "deployment" || (tool.access === "coordinator" && standing.coordinator) || (tool.access === "thread" && standing.thread) || (tool.access === "dm" && standing.dm === true));
 
 /** 묻지 않고 돌릴 도구의 이름. 읽기만 하는 도구뿐이다 */
 export const autoAllowed = (tools: ReadonlyArray<SystemTool>): ReadonlyArray<string> =>

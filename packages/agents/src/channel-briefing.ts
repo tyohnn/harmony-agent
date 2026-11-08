@@ -53,7 +53,7 @@ export interface ReceivedRelay
 {
     /** 보낸 에이전트의 이름 */
     readonly from: string;
-    readonly via: "thread.open" | "thread.send" | "coordinator.send";
+    readonly via: "thread.open" | "thread.send" | "coordinator.send" | "dm.thread";
     /** 스레드에서 보냈으면 그 스레드(코디네이터에게 보낸 말) */
     readonly thread?: { readonly messageId: string; readonly title: string };
     /** 사람의 말 뒤 몇 번째로 전한 말인지 */
@@ -97,7 +97,7 @@ export interface BriefingSharedFile
 
 export interface Briefing
 {
-    readonly mode: "first" | "delta" | "day" | "channel";
+    readonly mode: "first" | "delta" | "day" | "channel" | "dm";
     readonly text: string;
     readonly tokens: number;
     /** 상한 때문에 뺀 것. 사람이 읽는 말이다 */
