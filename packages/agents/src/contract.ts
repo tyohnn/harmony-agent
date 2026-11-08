@@ -188,6 +188,21 @@ export const storeContract = (name: string, make: () => Promise<Store>): void =>
             expect(await store.updateAgent(B, created.id, blankConfig("남의 것"), "2026-11-04T02:00:00.000Z")).toBeUndefined();
         });
 
+        it("정의를 보관하면 목록에는 보관됨으로 남고, 버전의 내력은 그대로이며, 다시 보관해도 시각이 그대로이고, 남의 테넌트는 보관하지 못한다", async () =>
+        {
+            const store = await ready();
+            const created = await store.createAgent(A, { id: id(), config: blankConfig("옛 비서"), now: "2026-11-04T01:00:00.000Z" });
+
+            expect(created.archived).toBe(false);
+            expect(await store.archiveAgent(B, created.id, "2026-11-04T02:00:00.000Z")).toBeUndefined();
+            expect(await store.getAgent(A, created.id)).toMatchObject({ archived: false });
+            expect(await store.archiveAgent(A, created.id, "2026-11-04T02:00:00.000Z")).toMatchObject({ archived: true, updatedAt: "2026-11-04T02:00:00.000Z" });
+            expect(await store.archiveAgent(A, created.id, "2026-11-04T03:00:00.000Z")).toMatchObject({ archived: true, updatedAt: "2026-11-04T02:00:00.000Z" });
+            expect((await store.listAgents(A)).find((row) => row.id === created.id)).toMatchObject({ archived: true });
+            expect((await store.listAgentVersions(A, created.id)).map((version) => version.version)).toEqual([1]);
+            expect(await store.archiveAgent(A, id(), "2026-11-04T02:00:00.000Z")).toBeUndefined();
+        });
+
         it("같은 정의로 둘을 고용하면 메모리 저장소가 따로 서고, 없는 정의나 남의 정의로는 고용하지 못한다", async () =>
         {
             const store = await ready();

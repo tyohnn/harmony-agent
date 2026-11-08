@@ -135,7 +135,7 @@ export const hookMessage = (initialMessage: string | undefined, payload: unknown
 };
 
 /** 실패한 깨우기 가운데 배포를 멈추는 것. 일정이 깨웠는데 고쳐야만 다시 돌 수 있는 실패다(Managed Agents 의 자동 일시 중지) */
-const UNRECOVERABLE = ["initial_message_missing_error", "agent_missing_error"];
+const UNRECOVERABLE = ["initial_message_missing_error", "agent_missing_error", "agent_archived_error"];
 
 export const pausesOn = (trigger: RunTrigger, error: RunError): boolean => trigger === "schedule" && UNRECOVERABLE.includes(error.type);
 

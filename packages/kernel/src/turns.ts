@@ -295,7 +295,8 @@ const instanceOptions = async (instanceId: string, config: KernelConfig, options
     const instance = await config.store.getInstance(config.tenantId, instanceId);
     const agent = instance === undefined ? undefined : await config.store.getAgent(config.tenantId, instance.agentId);
 
-    if (instance === undefined || agent === undefined)
+    // ⚠ 보관한 정의의 배포는 새 세션을 열지 못한다. 도는 세션은 끝까지 간다(`instances.ts` 머리)
+    if (instance === undefined || agent === undefined || agent.archived)
     {
         return undefined;
     }
