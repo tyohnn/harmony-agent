@@ -1,58 +1,68 @@
 import { describe, expect, it } from "vitest";
 
-import { blankForm, draftOf, findingsOf, findingsText, firstMissingStep, formFromDraft, mcpReady, stepMissing, submitBody, type ReviewForm } from "./submit-form";
+import { blankForm, deletable, draftBody, findingsOf, findingsText, firstMissingStep, mcpReady, packagedOf, stepMissing, submitBody, supportingOf, type Packaged } from "./submit-form";
 
-const filled = (): ReviewForm => ({
-    ...blankForm(),
-    positive: blankForm().positive.map((_, index) => ({ prompt: `말 ${index}`, tool: index === 0 ? " list_cards " : "", expected: `결과 ${index}` })),
-    negative: blankForm().negative.map((_, index) => ({ prompt: `실패 말 ${index}`, tool: "", expected: `실패 결과 ${index}` })),
-    releaseNotes: "첫 버전이에요.",
-});
+const positive = Array.from({ length: 5 }, (_, index) => ({ description: `장면 ${index}`, prompt: `말 ${index}`, tool: "list_cards", expected: `보임 ${index}` }));
+
+const negative = Array.from({ length: 3 }, (_, index) => ({ description: `안 부를 장면 ${index}`, prompt: `딴 말 ${index}`, expected: "" }));
+
+const packaged = (publication: Partial<Packaged["publication"]> = {}): Packaged => packagedOf({ review: { positive, negative }, publication: { countries: [], translations: {}, ...publication } });
+
+const filled = { ...blankForm(), releaseNotes: "첫 판이에요.", videoUrl: "https://v.example.com/demo" };
 
 describe("리뷰 정보의 단계", () =>
 {
-    it("빈 양식은 테스트 케이스부터 빠졌고, 리뷰 계정은 비워도 빠지지 않는다", () =>
+    it("케이스가 다 있고 릴리스 노트와 https 데모 영상이 있으면 빠진 단계가 없다. 나라와 번역은 비어도 된다", () =>
     {
-        expect(firstMissingStep(blankForm())).toBe("positive");
-        expect(stepMissing(blankForm(), "account")).toBe(false);
+        expect(firstMissingStep(packaged(), filled)).toBeUndefined();
+        expect(stepMissing(packaged(), filled, "countries")).toBe(false);
     });
 
-    it("케이스마다 말과 결과를 다 적고 릴리스 노트를 쓰면 빠진 단계가 없다", () =>
+    it("이 칸이 생기기 전에 올린 판은 케이스가 없어 테스트 케이스부터 빠졌다", () =>
     {
-        expect(firstMissingStep(filled())).toBeUndefined();
+        expect(firstMissingStep(packagedOf({}), filled)).toBe("positive");
     });
 
-    it("영상 주소가 https 가 아니면 보조 자료가 빠진 것이다", () =>
+    it("성공 케이스에 불릴 도구가, 실패 케이스에 시나리오가 없으면 그 단계가 빠진 것이다", () =>
     {
-        expect(stepMissing({ ...filled(), videoUrl: "http://example.com" }, "supporting")).toBe(true);
-        expect(stepMissing({ ...filled(), videoUrl: "https://example.com/demo" }, "supporting")).toBe(false);
+        const noTool = packagedOf({ review: { positive: [...positive.slice(0, 4), { prompt: "말", expected: "보임" }], negative } });
+        const noScenario = packagedOf({ review: { positive, negative: [...negative.slice(0, 2), { prompt: "딴 말", expected: "" }] } });
+
+        expect(firstMissingStep(noTool, filled)).toBe("positive");
+        expect(firstMissingStep(noScenario, filled)).toBe("negative");
     });
 
-    it("내기 본문은 빈칸을 걷고 비운 도구 · 영상 · 계정을 싣지 않는다", () =>
+    it("데모 영상이 없거나 https 가 아니면 보조 자료가 빠진 것이다", () =>
     {
-        const body = submitBody(filled());
+        expect(stepMissing(packaged(), { ...filled, videoUrl: "" }, "supporting")).toBe(true);
+        expect(stepMissing(packaged(), { ...filled, videoUrl: "http://v" }, "supporting")).toBe(true);
+    });
 
-        expect(body.review.positive[0]).toEqual({ prompt: "말 0", expected: "결과 0", tool: "list_cards" });
-        expect(body.review.positive[1]).toEqual({ prompt: "말 1", expected: "결과 1" });
-        expect("videoUrl" in body.review).toBe(false);
-        expect("account" in body).toBe(false);
-        expect(submitBody({ ...filled(), account: " a / b " }).account).toBe("a / b");
+    it("ZIP 에 적힌 릴리스 노트 · 데모 영상이 화면의 값보다 이기고, 초안에는 ZIP 이 비운 칸만 싣는다", () =>
+    {
+        const fromZip = packaged({ releaseNotes: "ZIP 노트", demoRecordingUrl: "https://v.example.com/zip" });
+
+        expect(supportingOf(fromZip, filled)).toEqual({ releaseNotes: "ZIP 노트", videoUrl: "https://v.example.com/zip", releaseNotesFromZip: true, videoFromZip: true });
+        expect(firstMissingStep(fromZip, blankForm())).toBeUndefined();
+        expect(draftBody(fromZip, filled)).toEqual({});
+        expect(draftBody(packaged(), { ...filled, releaseNotes: " 노트 " })).toEqual({ releaseNotes: "노트", videoUrl: "https://v.example.com/demo" });
+    });
+
+    it("내기 본문은 리뷰 계정만 싣고 비우면 싣지 않는다", () =>
+    {
+        expect(submitBody(filled)).toEqual({});
+        expect(submitBody({ ...filled, account: " a / b " })).toEqual({ account: "a / b" });
     });
 });
 
 describe("발견한 것", () =>
 {
-    it("걸린 검사는 무리에 나뉘어 막는 것이 되고, 데모 영상이 없으면 막지 않는 권고가 붙는다", () =>
+    it("걸린 검사는 무리에 나뉘어 막는 것이 되고, 빠진 리뷰 정보의 단계마다 막는 것이 선다", () =>
     {
-        const found = findingsOf([{ name: "domain", ok: false }, { name: "privacy", ok: false, detail: "주소가 없어요" }, { name: "skills", ok: true }], filled());
+        const found = findingsOf([{ name: "domain", ok: false }, { name: "privacy", ok: false, detail: "주소가 없어요" }, { name: "skills", ok: true }], packaged(), { ...filled, videoUrl: "" });
 
-        expect(found.map((entry) => [entry.group, entry.blocking])).toEqual([["mcp", true], ["metadata", true], ["review", false]]);
+        expect(found.map((entry) => [entry.group, entry.check])).toEqual([["mcp", "domain"], ["metadata", "privacy"], ["review", "supporting"]]);
         expect(found[1]?.text).toBe("처리방침: 주소가 없어요");
-    });
-
-    it("리뷰 정보가 덜 됐으면 막는 것이 하나 선다", () =>
-    {
-        expect(findingsOf([], blankForm()).filter((entry) => entry.blocking).map((entry) => entry.group)).toEqual(["review"]);
     });
 
     it("MCP 설정은 커넥터 · 도메인 · 주소 · 주석만 본다", () =>
@@ -63,24 +73,16 @@ describe("발견한 것", () =>
 
     it("복사하는 글은 무리마다 머리를 달고 막는 것을 표시한다", () =>
     {
-        expect(findingsText(findingsOf([{ name: "support", ok: false }], { ...filled(), videoUrl: "https://v" }))).toBe("[메타데이터]\n- (막음) 지원 창구 검사에 걸렸어요.");
+        expect(findingsText(findingsOf([{ name: "support", ok: false }], packaged(), filled))).toBe("[메타데이터]\n- (막음) 지원 창구 검사에 걸렸어요.");
     });
 });
 
-describe("초안", () =>
+describe("초안 지우기", () =>
 {
-    it("리뷰 계정은 초안에 남기지 않고, 되읽으면 나머지가 그대로다", () =>
+    it("지울 수 있는 판은 그 앱의 최신 판이고 아직 내지 않은 것뿐이다", () =>
     {
-        const draft = draftOf({ ...filled(), account: "secret" });
-
-        expect(draft).not.toContain("secret");
-        expect(formFromDraft(draft)).toEqual({ ...filled(), account: "" });
-    });
-
-    it("모양이 다르거나 읽지 못하는 초안은 빈 양식이다", () =>
-    {
-        expect(formFromDraft(null)).toEqual(blankForm());
-        expect(formFromDraft("{")).toEqual(blankForm());
-        expect(formFromDraft(JSON.stringify({ ...filled(), positive: [] }))).toEqual(blankForm());
+        expect(deletable("b", [{ id: "b" }, { id: "a" }])).toBe(true);
+        expect(deletable("a", [{ id: "b" }, { id: "a" }])).toBe(false);
+        expect(deletable("b", [{ id: "b", submission: { id: "s" } }])).toBe(false);
     });
 });

@@ -40,7 +40,7 @@ function FindingCard({ finding, onOpenReview }: { readonly finding: Finding; rea
             {review
                 ? (
                     <Button variant="ghost" size="sm" className="-my-1 shrink-0" onClick={onOpenReview}>
-                        채우기
+                        보기
                         <ChevronRight />
                     </Button>
                 )

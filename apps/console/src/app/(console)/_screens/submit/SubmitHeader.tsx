@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 
 import { StatusBadge } from "@os-playground/blocks/status-badge";
 import type { Tone } from "@os-playground/blocks/tone";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@os-playground/ui/components/alert-dialog";
 import { Button } from "@os-playground/ui/components/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@os-playground/ui/components/dropdown-menu";
 import { ChevronsUpDown, MoreHorizontal, RefreshCw, Send, Trash, TriangleAlert, Upload } from "@os-playground/ui/icons";
@@ -45,6 +46,29 @@ export function AppHeading({ name, description, statuses }: { readonly name: str
     );
 }
 
+/** 초안 지우기. 써 보기로 설치한 조직의 설치도 함께 걷히므로 한 번 더 묻는다 */
+function DeleteDraft({ version, busy, onDelete }: { readonly version: string; readonly busy: boolean; readonly onDelete: () => void })
+{
+    return (
+        <AlertDialog>
+            <AlertDialogTrigger render={<Button variant="outline" size="sm" disabled={busy} className="border-destructive/60 text-destructive hover:text-destructive" />}>
+                <Trash />
+                초안 지우기
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+                <AlertDialogHeader>
+                    <AlertDialogTitle>{version} 초안을 지울까요?</AlertDialogTitle>
+                    <AlertDialogDescription>이 버전을 써 보기로 설치한 조직에서도 앱이 빠져요. 지운 버전은 되살릴 수 없어요.</AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                    <AlertDialogCancel>취소</AlertDialogCancel>
+                    <AlertDialogAction variant="destructive" onClick={onDelete}>지우기</AlertDialogAction>
+                </AlertDialogFooter>
+            </AlertDialogContent>
+        </AlertDialog>
+    );
+}
+
 const versionLabel = (version: VersionView): string => `${version.read.version} · ${version.submission === undefined ? "초안" : SUBMISSION_STATUS[version.submission.status].label}`;
 
 interface ToolbarProps
@@ -55,12 +79,14 @@ interface ToolbarProps
     readonly canSubmit: boolean;
     readonly busy: boolean;
     readonly onRecheck: () => void;
-    readonly onClearDraft: () => void;
+    /** 그 앱의 최신 판이고 아직 내지 않았으면 지울 수 있다 */
+    readonly deletable: boolean;
+    readonly onDelete: () => void;
     readonly onOpenReview: () => void;
     readonly onSubmit: () => void;
 }
 
-export function SubmitToolbar({ version, versions, reviewMissing, canSubmit, busy, onRecheck, onClearDraft, onOpenReview, onSubmit }: ToolbarProps)
+export function SubmitToolbar({ version, versions, reviewMissing, canSubmit, busy, onRecheck, deletable, onDelete, onOpenReview, onSubmit }: ToolbarProps)
 {
     const router = useRouter();
     const submitted = version.submission;
@@ -89,13 +115,13 @@ export function SubmitToolbar({ version, versions, reviewMissing, canSubmit, bus
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="start">
                     <DropdownMenuItem onClick={onRecheck}><RefreshCw />다시 검사</DropdownMenuItem>
-                    {submitted === undefined ? <DropdownMenuItem variant="destructive" onClick={onClearDraft}><Trash />적은 리뷰 정보 지우기</DropdownMenuItem> : null}
                 </DropdownMenuContent>
             </DropdownMenu>
             <Button variant="outline" size="sm" nativeButton={false} render={<Link href={paths.apps()} />}>
                 <Upload />
                 새 버전 올리기
             </Button>
+            {deletable ? <DeleteDraft version={version.read.version} busy={busy} onDelete={onDelete} /> : null}
             {submitted === undefined
                 ? (
                     <>

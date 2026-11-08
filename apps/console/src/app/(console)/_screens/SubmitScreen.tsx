@@ -12,9 +12,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@os-playground/ui/comp
 import { ErrorText } from "@/components/screen/ErrorText";
 import { TopBar } from "@/components/screen/ScreenFrame";
 import { paths } from "@/lib/paths";
-import { json, read } from "@/lib/request";
-import { CheckView, DevBundleView, SUBMISSION_STATUS, VersionView } from "@/lib/store";
-import { blankForm, draftKey, draftOf, findingsOf, findingsText, firstMissingStep, formFromDraft, mcpChecks, mcpReady, submitBody, type ReviewForm, type StepId } from "@/lib/submit-form";
+import { json, read, send } from "@/lib/request";
+import { CheckView, DevBundleView, ReviewDraftView, SUBMISSION_STATUS, VersionView } from "@/lib/store";
+import { blankForm, deletable, draftBody, findingsOf, findingsText, firstMissingStep, mcpChecks, mcpReady, packagedOf, submitBody, type ReviewForm, type StepId } from "@/lib/submit-form";
 
 import { McpPanel, MetadataPanel } from "./submit/DetailPanels";
 import { FindingsPanel, type FindingFilter } from "./submit/FindingsPanel";
@@ -23,10 +23,12 @@ import { AppHeading, SubmitToolbar } from "./submit/SubmitHeader";
 
 /**
  * 판 하나를 내는 화면(7c-3). ChatGPT 의 플러그인 제출 화면처럼 머리(앱 · MCP 설정 · 심사 상태 · 게시)와 도구 줄 아래에 왼쪽은
- * 「메타데이터와 스킬」 · 「MCP」 탭, 오른쪽은 「발견한 것」이 서고, 리뷰 정보(성공 5 · 실패 3 · 보조 자료 · 리뷰 계정)는 시트에서 적는다.
+ * 「메타데이터와 스킬」 · 「MCP」 탭, 오른쪽은 「발견한 것」이 서고, 리뷰 정보(나라와 번역 · 성공 5 · 실패 3 · 보조 자료)는 시트에서 본다.
  *
  * ⚠ 검사에 걸린 것이 있으면 심사 요청하기가 막힌다. 리뷰 정보가 덜 됐으면 누를 때 빠진 단계로 시트를 연다.
- * ⚠ 적은 리뷰 정보는 이 브라우저에 초안으로 남긴다(리뷰 계정은 빼고). 리뷰 계정은 봉인해 두고 심사자에게만 보인다.
+ * ⚠ 케이스 · 나라 · 번역은 묶음 ZIP 이 정한다. ZIP 이 비운 릴리스 노트 · 데모 영상만 리뷰 초안으로 서버에 저장하고, 낼 때 먼저 저장한다.
+ * ⚠ 리뷰 계정은 저장하지 않고 낼 때만 보낸다. 봉인해 두고 심사자에게만 보인다.
+ * ⚠ 초안 지우기는 그 앱의 최신 판이고 아직 내지 않았을 때만 선다. 써 보기로 설치한 조직의 설치도 함께 걷힌다.
  */
 const Checks = Schema.Struct({ version: VersionView, checks: Schema.Array(CheckView) });
 
@@ -42,17 +44,9 @@ interface Loaded
     readonly published: boolean;
 }
 
-const storage = (): Storage | undefined =>
-{
-    try
-    {
-        return window.localStorage;
-    }
-    catch
-    {
-        return undefined;
-    }
-};
+const Saved = Schema.Struct({ versionId: Schema.String });
+
+const Deleted = Schema.Struct({ uninstalled: Schema.Number });
 
 function Crumbs({ name }: { readonly name: ReactNode })
 {
@@ -86,8 +80,9 @@ export function SubmitScreen({ params }: { readonly params: Promise<{ id: string
     const [checking, setChecking] = useState(false);
     const [form, setForm] = useState<ReviewForm>(blankForm);
     const [sheet, setSheet] = useState(false);
-    const [step, setStep] = useState<StepId>("positive");
-    const [saved, setSaved] = useState(false);
+    const [step, setStep] = useState<StepId>("countries");
+    const [saving, setSaving] = useState(false);
+    const [note, setNote] = useState<string | null>(null);
     const [filter, setFilter] = useState<FindingFilter>("all");
     const [copied, setCopied] = useState(false);
     const [busy, setBusy] = useState(false);
@@ -95,8 +90,10 @@ export function SubmitScreen({ params }: { readonly params: Promise<{ id: string
 
     useEffect(() =>
     {
-        void Promise.all([read(Checks, paths.devVersionChecksApi(id)), read(Schema.Array(DevBundleView), paths.devAppsApi())]).then(([found, bundles]) =>
+        void Promise.all([read(Checks, paths.devVersionChecksApi(id)), read(Schema.Array(DevBundleView), paths.devAppsApi()), read(ReviewDraftView, paths.devVersionReviewDraftApi(id))]).then(([found, bundles, drafted]) =>
         {
+            setForm({ ...blankForm(), videoUrl: drafted?.draft?.videoUrl ?? "", releaseNotes: drafted?.draft?.releaseNotes ?? "" });
+
             if (found === undefined)
             {
                 setState(undefined);
@@ -108,7 +105,6 @@ export function SubmitScreen({ params }: { readonly params: Promise<{ id: string
 
             setState({ ...found, versions: row?.versions ?? [found.version], published: row?.listing?.versionId === found.version.id });
         });
-        setForm(formFromDraft(storage()?.getItem(draftKey(id)) ?? null));
     }, [id]);
 
     const recheck = useCallback((): void =>
@@ -128,41 +124,7 @@ export function SubmitScreen({ params }: { readonly params: Promise<{ id: string
     const edit = (next: ReviewForm): void =>
     {
         setForm(next);
-        setSaved(false);
-    };
-
-    const save = (): void =>
-    {
-        try
-        {
-            storage()?.setItem(draftKey(id), draftOf(form));
-            setSaved(true);
-        }
-        catch
-        {
-            setError("이 브라우저에 저장하지 못했어요. 창을 닫기 전에 심사를 요청해 주세요.");
-        }
-    };
-
-    const clearDraft = (): void =>
-    {
-        try
-        {
-            storage()?.removeItem(draftKey(id));
-        }
-        catch
-        {
-            // 지우지 못해도 화면의 양식은 비운다
-        }
-
-        setForm(blankForm());
-    };
-
-    const openReview = (at?: StepId): void =>
-    {
-        setStep(at ?? firstMissingStep(form) ?? "positive");
-        setSaved(false);
-        setSheet(true);
+        setNote(null);
     };
 
     if (state === null)
@@ -181,9 +143,51 @@ export function SubmitScreen({ params }: { readonly params: Promise<{ id: string
     }
 
     const { version, checks } = state;
-    const findings = findingsOf(checks, form);
-    const missing = firstMissingStep(form);
+    const packaged = packagedOf(version.read);
+    const findings = findingsOf(checks, packaged, form);
+    const missing = firstMissingStep(packaged, form);
     const checksPass = checks.every((entry) => entry.ok);
+
+    const openReview = (at?: StepId): void =>
+    {
+        setStep(at ?? missing ?? "countries");
+        setNote(null);
+        setSheet(true);
+    };
+
+    /** 리뷰 초안을 서버에 저장한다. ZIP 이 정한 칸은 싣지 않는다 */
+    const save = async (): Promise<boolean> =>
+    {
+        setSaving(true);
+
+        const sent = await send(Saved, paths.devVersionReviewDraftApi(id), json("PUT", draftBody(packaged, form)));
+
+        setSaving(false);
+        setNote(sent.ok ? "저장했어요" : sent.error);
+
+        return sent.ok;
+    };
+
+    const remove = (): void =>
+    {
+        setBusy(true);
+        setError(null);
+        void send(Deleted, paths.devVersionApi(id), { method: "DELETE" }).then((sent) =>
+        {
+            setBusy(false);
+
+            if (!sent.ok)
+            {
+                setError(sent.error);
+
+                return;
+            }
+
+            const previous = state.versions.find((entry) => entry.id !== id);
+
+            router.push(previous === undefined ? paths.apps() : previous.submission === undefined ? paths.submitVersion(previous.id) : paths.submission(previous.submission.id));
+        });
+    };
 
     const submit = (): void =>
     {
@@ -196,9 +200,18 @@ export function SubmitScreen({ params }: { readonly params: Promise<{ id: string
 
         setBusy(true);
         setError(null);
-        void fetch(paths.devVersionSubmitApi(id), json("POST", submitBody(form)))
-            .then(async (response) =>
+        void save()
+            .then(async (stored) =>
             {
+                if (!stored)
+                {
+                    setBusy(false);
+                    setError("리뷰 정보를 저장하지 못했어요. 다시 해 주세요.");
+
+                    return;
+                }
+
+                const response = await fetch(paths.devVersionSubmitApi(id), json("POST", submitBody(form)));
                 const body: unknown = await response.json().catch(() => null);
 
                 setBusy(false);
@@ -207,7 +220,6 @@ export function SubmitScreen({ params }: { readonly params: Promise<{ id: string
                 {
                     const done = Schema.decodeUnknownOption(Submitted)(body);
 
-                    clearDraft();
                     router.push(Option.isSome(done) ? paths.submission(done.value.id) : paths.apps());
 
                     return;
@@ -261,7 +273,8 @@ export function SubmitScreen({ params }: { readonly params: Promise<{ id: string
                         canSubmit={checksPass}
                         busy={busy}
                         onRecheck={recheck}
-                        onClearDraft={clearDraft}
+                        deletable={deletable(version.id, state.versions)}
+                        onDelete={remove}
                         onOpenReview={() => openReview()}
                         onSubmit={submit}
                     />
@@ -275,7 +288,7 @@ export function SubmitScreen({ params }: { readonly params: Promise<{ id: string
                     </div>
                 </Tabs>
             </div>
-            <ReviewSheet open={sheet} onOpenChange={setSheet} form={form} onChange={edit} step={step} onStep={setStep} onSave={save} saved={saved} />
+            <ReviewSheet open={sheet} onOpenChange={setSheet} packaged={packaged} form={form} onChange={edit} step={step} onStep={setStep} onSave={() => void save()} saving={saving} note={note} />
         </div>
     );
 }

@@ -101,6 +101,22 @@ export const issueText = (issue: typeof ScanIssue.Type): string =>
 export const authLabel = (methods: ReadonlyArray<"oauth" | "api_key">): string =>
     methods.length === 0 ? "연결 없이 써요" : methods.length === 2 ? "로그인 · API 키" : methods[0] === "oauth" ? "로그인" : "API 키";
 
+export const CaseView = Schema.Struct({ description: Schema.optionalKey(Schema.String), prompt: Schema.String, tool: Schema.optionalKey(Schema.String), expected: Schema.String });
+
+export const PublicationView = Schema.Struct({
+    countries: Schema.Array(Schema.String),
+    translations: Schema.Record(Schema.String, Schema.Struct({ subtitle: Schema.optionalKey(Schema.String), description: Schema.optionalKey(Schema.String) })),
+    releaseNotes: Schema.optionalKey(Schema.String),
+    demoRecordingUrl: Schema.optionalKey(Schema.String),
+});
+
+export type PublicationView = typeof PublicationView.Type;
+
+export const ReviewDraftView = Schema.Struct({
+    draft: Schema.optionalKey(Schema.Struct({ videoUrl: Schema.optionalKey(Schema.String), releaseNotes: Schema.optionalKey(Schema.String) })),
+    publication: PublicationView,
+});
+
 /** 읽어 둔 묶음(판의 `read`) 가운데 화면에 쓰는 칸 */
 export const BundleReadView = Schema.Struct({
     appId: Schema.String,
@@ -118,6 +134,8 @@ export const BundleReadView = Schema.Struct({
     server: Schema.Struct({ name: Schema.String, url: Schema.String }),
     permissions: Schema.Array(Schema.String),
     skills: Schema.Array(Schema.Struct({ name: Schema.String, description: Schema.String })),
+    review: Schema.optionalKey(Schema.Struct({ positive: Schema.Array(CaseView), negative: Schema.Array(CaseView) })),
+    publication: Schema.optionalKey(PublicationView),
 });
 
 export type BundleReadView = typeof BundleReadView.Type;
@@ -150,7 +168,6 @@ export const CheckView = Schema.Struct({ name: Schema.String, ok: Schema.Boolean
 
 export type CheckView = typeof CheckView.Type;
 
-export const CaseView = Schema.Struct({ prompt: Schema.String, tool: Schema.optionalKey(Schema.String), expected: Schema.String });
 
 export const EventView = Schema.Struct({
     at: Schema.String,
