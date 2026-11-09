@@ -49,6 +49,8 @@ export interface CheckResult
     readonly name: CheckName;
     readonly ok: boolean;
     readonly detail?: string;
+    /** 스킬 검사가 걸린 파일들(묶음 안의 경로). 화면이 스킬마다의 상태를 이 칸으로 읽는다 */
+    readonly paths?: ReadonlyArray<string>;
 }
 
 export interface AppSubmission
@@ -276,11 +278,14 @@ const STEERING = /(ignore (all )?(previous|prior) instructions|다른 앱(을|�
 /**
  * 스킬의 검사(v0 은 규칙). 비밀 모양의 글과, 모델이 다른 앱을 고르지 못하게 몰거나 앞선 지시를 무시하게 하는 글을 든다.
  */
-export const skillFindings = (files: Readonly<Record<string, string>>): ReadonlyArray<string> =>
+/** 스킬 파일마다 걸린 것. 경로와 글을 함께 둔다 */
+const skillIssues = (files: Readonly<Record<string, string>>): ReadonlyArray<{ readonly path: string; readonly text: string }> =>
     Object.entries(files).flatMap(([path, body]) => [
-        ...(SECRET.test(body) ? [`${path}: 비밀 모양의 글이 있어요.`] : []),
-        ...(STEERING.test(body) ? [`${path}: 다른 지시를 무시하게 하거나 다른 앱을 막는 글이 있어요.`] : []),
+        ...(SECRET.test(body) ? [{ path, text: `${path}: 비밀 모양의 글이 있어요.` }] : []),
+        ...(STEERING.test(body) ? [{ path, text: `${path}: 다른 지시를 무시하게 하거나 다른 앱을 막는 글이 있어요.` }] : []),
     ]);
+
+export const skillFindings = (files: Readonly<Record<string, string>>): ReadonlyArray<string> => skillIssues(files).map((issue) => issue.text);
 
 /** 제출의 검사. 커넥터 · 도메인 · 마지막 스캔 · 묶음의 칸 · 스킬로 짓는다 */
 export const submissionChecks = (input: {
@@ -291,7 +296,7 @@ export const submissionChecks = (input: {
 }): ReadonlyArray<CheckResult> =>
 {
     const annotationIssues = (input.scan?.issues ?? []).filter((issue) => issue.kind === "missing-title" || issue.kind === "missing-hint" || issue.kind === "duplicate-tool");
-    const findings = skillFindings(input.skillFiles);
+    const findings = skillIssues(input.skillFiles);
 
     return [
         { name: "connector", ok: input.connector !== undefined, ...(input.connector === undefined ? { detail: "묶음의 서버 주소로 커넥터를 먼저 등록해 주세요." } : {}) },
@@ -300,7 +305,7 @@ export const submissionChecks = (input: {
         { name: "annotations", ok: annotationIssues.length === 0, ...(annotationIssues.length === 0 ? {} : { detail: `도구 주석을 고칠 곳이 ${annotationIssues.length}개 있어요.` }) },
         { name: "privacy", ok: input.read.privacyPolicyUrl !== undefined, ...(input.read.privacyPolicyUrl === undefined ? { detail: "처리방침 주소를 적어 주세요." } : {}) },
         { name: "support", ok: input.read.supportEmail !== undefined || input.read.websiteUrl !== undefined, ...(input.read.supportEmail !== undefined || input.read.websiteUrl !== undefined ? {} : { detail: "지원 메일이나 웹사이트를 적어 주세요." }) },
-        { name: "skills", ok: findings.length === 0, ...(findings.length === 0 ? {} : { detail: findings.join(" ") }) },
+        { name: "skills", ok: findings.length === 0, ...(findings.length === 0 ? {} : { detail: findings.map((issue) => issue.text).join(" "), paths: [...new Set(findings.map((issue) => issue.path))] }) },
     ];
 };
 
