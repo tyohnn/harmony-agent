@@ -48,6 +48,7 @@ export const WIDGET_LABELS = {
         edited: "수정됨",
         somewhere: "화면의 한 곳",
         answering: (agent: string) => `${subjectOf(agent)} 답하는 중이에요`,
+        answerFailed: (agent: string) => `${subjectOf(agent)} 답하지 못했어요. 다시 불러 주세요.`,
         suggest: "부를 수 있는 에이전트",
     },
     back: "뒤로",

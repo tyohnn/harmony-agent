@@ -40,7 +40,7 @@ export function Face({ name, kind }: { readonly name: string; readonly kind: Wid
     );
 }
 
-/** 댓글을 쓴 이의 이름. 에이전트의 답은 「{에이전트} · {이름} 님을 통해」다(2b) */
+/** 댓글을 쓴 이의 이름. 에이전트의 답은 「{에이전트} · {이름} 님이 불러서」다(2b) */
 export const authorLabel = (comment: WidgetThreadView["comments"][number]): string =>
     comment.authorKind === "agent" && comment.viaName !== undefined ? viaLabel(comment.authorName, comment.viaName) : comment.authorName;
 
