@@ -1,11 +1,11 @@
 import { expect, test, type APIRequestContext, type Browser, type Page } from "@playwright/test";
 
 import { ME, NEIGHBOR, NEIGHBORHOOD, PLAYGROUND, SEED_PASSWORD } from "./auth";
-import { BLANK } from "./helpers";
+import { BLANK, expectCurrentOrg, openOrgMenu, switchOrg } from "./helpers";
 import { SAMPLE_APP_URL } from "./ports";
 
 /**
- * 조직 레일과 로그인(12단계). 완료 조건: 두 조직을 오가도 서로의 팀 · 채널 · 배포 · 세션 · 드라이브 · 앱이 보이지 않는다.
+ * 조직 고르기와 로그인(12단계). 완료 조건: 두 조직을 오가도 서로의 팀 · 채널 · 배포 · 세션 · 드라이브 · 앱이 보이지 않는다.
  *
  * 「나」는 Playground 와 이웃 조직의 구성원이고, 「이웃」은 이웃 조직만의 구성원이다(커널의 `auth/seed.ts`).
  *
@@ -26,8 +26,6 @@ const signedIn = async (browser: Browser, email: string): Promise<Page> =>
 
 const ids = async (request: APIRequestContext, url: string): Promise<ReadonlyArray<string>> => (await json<ReadonlyArray<{ id: string }>>(request.get(url))).map((row) => row.id);
 
-const rail = (page: Page) => page.getByRole("navigation", { name: "조직" });
-
 test.describe("로그인", () =>
 {
     test.use({ storageState: { cookies: [], origins: [] } });
@@ -42,7 +40,7 @@ test.describe("로그인", () =>
         await page.getByRole("button", { name: `${ME.name} 님으로 들어가기` }).click();
 
         await expect(page).toHaveURL(/\/members$/);
-        await expect(rail(page).getByRole("link", { name: new RegExp(`^${PLAYGROUND.name}`) })).toHaveAttribute("aria-current", "true");
+        await expectCurrentOrg(page, PLAYGROUND.name);
     });
 
     test("비밀번호가 틀리면 들이지 않고 까닭을 보인다", async ({ page }) =>
@@ -67,8 +65,8 @@ test.describe("두 조직", () =>
         const request = page.request;
 
         await page.goto("/sessions");
-        await rail(page).getByRole("button", { name: NEIGHBORHOOD.name }).click();
-        await expect(rail(page).getByRole("link", { name: new RegExp(`^${NEIGHBORHOOD.name}`) })).toHaveAttribute("aria-current", "true");
+        await switchOrg(page, NEIGHBORHOOD.name);
+        await expectCurrentOrg(page, NEIGHBORHOOD.name);
 
         const team = await json<{ id: string }>(request.post("/api/teams", { data: { name: `이웃 팀 ${stamp}` } }));
         const agent = await json<{ id: string }>(request.post("/api/agents", { data: { name: `이웃 비서 ${stamp}`, ...BLANK } }));
@@ -88,10 +86,10 @@ test.describe("두 조직", () =>
         expect(await ids(request, "/api/apps")).toContain(appId);
 
         // Playground 로 바꾸면 이웃 조직의 것이 목록에서 빠지고 상세는 없는 것이다
-        await rail(page).getByRole("button", { name: PLAYGROUND.name }).click();
+        await switchOrg(page, PLAYGROUND.name);
 
         await expect(page).toHaveURL(/\/sessions$/);
-        await expect(rail(page).getByRole("link", { name: new RegExp(`^${PLAYGROUND.name}`) })).toHaveAttribute("aria-current", "true");
+        await expectCurrentOrg(page, PLAYGROUND.name);
         await expect(page.getByRole("list", { name: "팀", exact: true })).not.toContainText(`이웃 팀 ${stamp}`);
         expect(await ids(request, "/api/teams")).not.toContain(team.id);
         expect((await request.get(`/api/teams/${team.id}`)).status()).toBe(404);
@@ -109,9 +107,9 @@ test.describe("두 조직", () =>
         await page.goto("/sessions");
 
         // 다시 이웃 조직으로 오면 그대로 있다
-        await rail(page).getByRole("button", { name: NEIGHBORHOOD.name }).click();
+        await switchOrg(page, NEIGHBORHOOD.name);
 
-        await expect(rail(page).getByRole("link", { name: new RegExp(`^${NEIGHBORHOOD.name}`) })).toHaveAttribute("aria-current", "true");
+        await expectCurrentOrg(page, NEIGHBORHOOD.name);
         expect(await ids(request, "/api/teams")).toContain(team.id);
         expect((await request.get(`/api/sessions/${session.id}`)).status()).toBe(200);
 
@@ -129,8 +127,9 @@ test.describe("두 조직", () =>
         expect((await page.request.put("/api/me/org", { data: { tenantId: PLAYGROUND.id } })).status()).toBe(403);
 
         await page.goto("/sessions");
-        await expect(rail(page).getByRole("link", { name: new RegExp(`^${NEIGHBORHOOD.name}`) })).toHaveAttribute("aria-current", "true");
-        await expect(rail(page).getByRole("button", { name: PLAYGROUND.name })).toHaveCount(0);
+        await expectCurrentOrg(page, NEIGHBORHOOD.name);
+        await openOrgMenu(page);
+        await expect(page.getByRole("menuitem", { name: PLAYGROUND.name, exact: true })).toHaveCount(0);
 
         await page.context().close();
     });

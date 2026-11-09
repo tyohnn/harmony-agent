@@ -116,6 +116,19 @@ describe("연결하기", () =>
         expect(await config.store.getAppCredential(config.tenantId, "secure-app", "org")).toMatchObject({ status: "pending", pending: expect.stringMatching(/^v1\./) });
     });
 
+    it("다시 연결하면 지난번 동적 등록의 번호를 다시 쓰지 않고 새로 등록한다(인가 서버가 그 번호를 잊었어도 다시 맺어진다)", async () =>
+    {
+        const server = await serve();
+
+        await connect();
+        await connect();
+
+        const [first, second] = server.records.authorize.map((params) => params.get("client_id"));
+
+        expect(server.records.register).toHaveLength(2);
+        expect(second).not.toBe(first);
+    });
+
     it("콜백이 코드를 code_verifier · resource 와 함께 토큰으로 바꾸고, 토큰은 봉인해 금고에 두어 장부에 평문이 없다", async () =>
     {
         const server = await serve();

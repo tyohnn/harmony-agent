@@ -39,7 +39,7 @@ paths:
   DB 응답을 늦춘 프로덕션 서버에서 기다리는 얼굴과 채운 화면의 상자 위치를 견줍니다(`scripts/skeleton-check.mjs`).
 - ⚠ 표 블록(`DataTable`)을 기다리는 얼굴로 쓰면 TanStack 이 개발 모드에서 `Date.now()` 를 불러 「Blocking Route」가 뜹니다.
   줄 없이 기다리는 표는 TanStack 을 세우지 않고 열 명세만으로 같은 모양을 그립니다.
-- 창의 틀(조직 레일 · 브랜드 · 계정 · 사이드바 목록)은 `(app)/layout.tsx` 가 서버에서 창구의 GET 을 불러 **약속째** 넘기고
+- 창의 틀(조직 고르기 · 브랜드 · 계정 · 사이드바 목록)은 `(app)/layout.tsx` 가 서버에서 창구의 GET 을 불러 **약속째** 넘기고
   잎이 `use()` 로 읽습니다(`_lib/loadShell.ts`). 레이아웃에서 기다리면 모든 페이지가 요청 시점으로 밀립니다.
 - 페이지는 맨 바깥을 `PageTransition` 으로 감쌉니다(레이아웃에 두면 페이지가 바뀌어도 전환이 일지 않습니다). 사이드바의 층은
   `addTransitionType` 의 `layer-in` · `layer-out` 으로 옆으로 밉니다. 애니메이션은 `app/transitions.css` 한 곳에 두고

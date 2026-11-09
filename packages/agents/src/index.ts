@@ -80,6 +80,8 @@ export type { AcceptVerdict, Invitation, InvitationStatus, InviteVerdict, Member
 export { audienceOf, canApprove, canCallAgents, canJoinChannel, canSeeChannel, canSeeSession, channelVisibility, inAudience, isChannelMember, sameAudience, seesChannel } from "./visibility";
 export type { Audience, SessionSeat } from "./visibility";
 export { agentReadsChannel, agentReadsSpace, audienceSeesChannel, audienceSeesSpace } from "./audience";
+export { browserHostAllowed, browserTarget, LINK_FRESH_MS } from "./own-browser";
+export type { BrowserLinkView, BrowserTarget, BrowserTargetInput } from "./own-browser";
 export { agentWritesChannel, agentWritesSpace, audienceCoversChannel, audienceCoversSpace, channelWriteVerdict, spaceWriteVerdict, type WriteVerdict } from "./audience-write";
 export { canConnectHolder, canRegisterAgent, channelHolderOf, credentialHolderOf } from "./credential-holder";
 export { emptyLedger } from "./ledger";
@@ -90,6 +92,7 @@ export type { BundleSave, ConnectorSave, MarketplaceStore, PublisherSave } from 
 export type { ConnectorConnectionStore } from "./store-connector-connections";
 export type { LinkPreferenceStore } from "./store-links";
 export type { ToolPermissionStore } from "./store-tool-permissions";
+export type { BrowserCommand, BrowserCommandStatus, BrowserHostGrant, BrowserLink, BrowserStore } from "./store-browser";
 export type { AppLedgerStore } from "./store-apps";
 export type { DefinitionStore } from "./store-definitions";
 export type { DeploymentStore } from "./store-deployments";

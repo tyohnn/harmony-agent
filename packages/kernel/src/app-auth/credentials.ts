@@ -157,7 +157,7 @@ export const storeTokens = async (config: KernelConfig, key: Buffer, credential:
     });
 };
 
-/** 「다시 연결」로 적는다. 토큰은 지우지 않는다(사람이 다시 연결할 때 같은 인가 서버의 클라이언트 번호를 다시 쓴다) */
+/** 「다시 연결」로 적는다. 토큰은 지우지 않는다(연결 끊기가 그 토큰으로 인가 서버에 철회를 알리고, 줄의 발급자 · 자원 · 범위는 다시 연결할 때 청할 범위의 재료다) */
 export const markReconnect = async (config: KernelConfig, credential: AppCredential, reason: ReconnectReason, now: Date): Promise<AppCredential> =>
     config.store.saveAppCredential(config.tenantId, {
         ...credentialFields(credential),

@@ -19,7 +19,7 @@ const received = async (): Promise<ReadonlyArray<Record<string, unknown>>> =>
 
 test.describe("자리의 브라우저", () =>
 {
-    test("브라우저 패널은 프레임을 그리고 클릭을 input_mouse 로 보내며, 콘솔을 펼쳐 보이고 띠가 늘 선다", async ({ page }) =>
+    test("브라우저 패널은 탭 줄과 프레임을 그리고 클릭을 input_mouse 로 보내며, 메뉴로 콘솔을 펼쳐 보이고 띠가 늘 선다", async ({ page }) =>
     {
         await send(page, README);
         await page.getByRole("button", { name: "브라우저", exact: true }).click();
@@ -31,6 +31,7 @@ test.describe("자리의 브라우저", () =>
         await expect(screen).toHaveAttribute("data-frames", "1");
         await expect(panel.getByRole("textbox", { name: "주소" })).toHaveValue("https://docs.example.com/start");
         await expect(panel.getByRole("button", { name: "새 탭으로 열기" })).toBeEnabled();
+        await expect(panel.getByRole("tab", { name: "시작" })).toHaveAttribute("aria-selected", "true");
 
         // 곁칸의 가운데는 페이지의 가운데다. 프레임(실물 example.com, 1280 × 577)은 deviceHeight 를 720 으로 적지만 페이지는 그림이 보이는 쪽이다
         await screen.click();
@@ -46,7 +47,8 @@ test.describe("자리의 브라우저", () =>
         expect(messages).toContainEqual({ type: "ack", seq: 1 });
         expect(messages).toContainEqual({ type: "config", pacing: "ack" });
 
-        await panel.getByRole("button", { name: "콘솔" }).click();
+        await panel.getByRole("button", { name: "브라우저 메뉴" }).click();
+        await page.getByRole("menuitemcheckbox", { name: "콘솔" }).click();
         await expect(panel.locator("[data-level=warn]")).toContainText("느린 요청이 있어요");
     });
 });

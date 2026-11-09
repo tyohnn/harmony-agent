@@ -80,7 +80,7 @@ export type SpeakerRef = typeof SpeakerRef.Type;
  * - `file` · `message`: 쓰려는 파일의 경로, 남기려는 말의 앞부분
  */
 export const Widening = Schema.Struct({
-    place: Schema.Literals(["space", "channel", "org-memory", "channel-memory"]),
+    place: Schema.Literals(["space", "channel", "org-memory", "channel-memory", "browser-site"]),
     name: Schema.String,
     file: Schema.optionalKey(Schema.String),
     message: Schema.optionalKey(Schema.String),
