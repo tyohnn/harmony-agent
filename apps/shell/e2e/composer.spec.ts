@@ -72,7 +72,7 @@ test.describe("입력칸", () =>
         await send(page, README);
         await approveUntilIdle(page);
 
-        const paragraph = transcript(page).locator('[data-slot="markdown"] p').last();
+        const paragraph = transcript(page).locator('[data-slot="markdown"] :is(p, li)').last();
 
         await paragraph.selectText();
         await paragraph.dispatchEvent("mouseup");

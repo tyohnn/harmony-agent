@@ -66,29 +66,59 @@ export const readmeText = async (page: Page): Promise<string> =>
     return body.text ?? "";
 };
 
-/** 승인 카드가 몇 번 설지 모를 때. 답하지 않은 카드의 「허용」을 누르고, 입력칸이 쉬면 멈춘다. 답한 카드의 단추는 꺼진 채 남는다 */
+/**
+ * 승인 카드가 몇 번 설지 모를 때. 답하지 않은 카드의 「허용」을 누르고, 입력칸이 쉬면 멈춘다. 답한 카드의 단추는 꺼진 채 남는다.
+ * ⚠ 주소가 막 바뀐 화면은 사건을 받기 전이라 입력칸이 쉬는 것처럼 보인다. 차례가 도는 표시나 카드가 먼저 서기를 기다리고, 쉬는 것도 두 번 이어 볼 때만 믿는다
+ */
 export const approveUntilIdle = async (page: Page): Promise<void> =>
 {
     const allow = page.getByRole("button", { name: "허용", exact: true, disabled: false });
 
-    for (let round = 0; round < 60; round += 1)
+    await expect(page.getByRole("status").or(allow).first()).toBeVisible({ timeout: 15_000 }).catch(() => undefined);
+
+    let quiet = 0;
+
+    for (let round = 0; round < 120 && quiet < 2; round += 1)
     {
         if (await allow.first().isVisible())
         {
             await allow.first().click();
+            quiet = 0;
 
             continue;
         }
 
-        if ((await composer(page).getAttribute("placeholder")) === IDLE && (await page.getByRole("status").count()) === 0)
-        {
-            return;
-        }
+        const resting = (await composer(page).getAttribute("placeholder")) === IDLE && (await page.getByRole("status").count()) === 0;
 
+        quiet = resting ? quiet + 1 : 0;
         await page.waitForTimeout(500);
     }
 
     await idle(page);
+};
+
+/** 채널 스레드 칸처럼 입력칸이 따로 없는 자리에서, 서는 카드마다 「허용」을 누르고 답(마크다운)이 서면 멈춘다 */
+export const approveIn = async (scope: Locator): Promise<void> =>
+{
+    const allow = scope.getByRole("button", { name: "허용", exact: true, disabled: false });
+    const answer = scope.locator('[data-slot="markdown"]');
+    let quiet = 0;
+
+    for (let round = 0; round < 120 && quiet < 4; round += 1)
+    {
+        if (await allow.first().isVisible())
+        {
+            await allow.first().click();
+            quiet = 0;
+
+            continue;
+        }
+
+        quiet = (await answer.count()) > 0 ? quiet + 1 : 0;
+        await scope.page().waitForTimeout(500);
+    }
+
+    await expect(answer.last()).toBeVisible();
 };
 
 export const idle = async (page: Page): Promise<void> =>
