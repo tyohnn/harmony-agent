@@ -52,7 +52,8 @@ export type HostAction =
     | { readonly kind: "size"; readonly height?: number }
     | { readonly kind: "log" }
     | { readonly kind: "anchor"; readonly anchor: WidgetAnchor; readonly rect: AnchorRect }
-    | { readonly kind: "pin-open"; readonly threadId: string }
+    | { readonly kind: "pin-open"; readonly threadId: string; readonly rect?: AnchorRect }
+    | { readonly kind: "comments-ready" }
     | { readonly kind: "pins-offscreen"; readonly count: number }
     | { readonly kind: "invalid"; readonly id: RequestId; readonly message: string }
     | { readonly kind: "unknown"; readonly id?: RequestId; readonly method: string };
@@ -173,7 +174,13 @@ const notificationAction = (method: string, params: Readonly<Record<string, unkn
             return anchor === undefined || rect === undefined ? { kind: "unknown", method } : { kind: "anchor", anchor, rect };
         }
         case "os/pin-open":
-            return typeof params.threadId === "string" && params.threadId !== "" ? { kind: "pin-open", threadId: params.threadId } : { kind: "unknown", method };
+        {
+            const rect = readAnchorRect(params.rect);
+
+            return typeof params.threadId === "string" && params.threadId !== "" ? { kind: "pin-open", threadId: params.threadId, ...(rect === undefined ? {} : { rect }) } : { kind: "unknown", method };
+        }
+        case "os/comments-ready":
+            return { kind: "comments-ready" };
         case "os/pins-offscreen":
             return typeof params.count === "number" && Number.isInteger(params.count) && params.count >= 0 ? { kind: "pins-offscreen", count: params.count } : { kind: "unknown", method };
         default:
@@ -300,8 +307,11 @@ export const setGlobals = (globals: Readonly<Record<string, unknown>>) => notifi
 /** 화면 안의 기록을 그 깊이로 옮긴다. 창의 기록이 뒤로 · 앞으로 움직였을 때(「뒤로」 단추 · 브라우저) 보낸다 */
 export const navigate = (depth: number) => notification("openai/navigate", { depth });
 
-/** 댓글 모드를 켜고 끈다. 켠 동안만 화면에서 고른 자리가 창으로 온다 */
-export const commentMode = (on: boolean) => notification("os/comment-mode", { on });
+/**
+ * 댓글 모드를 켜고 끈다. 켠 동안만 화면에서 고른 자리가 창으로 온다. `self` 면 화면이 스스로 고르는 화면이라 심은 스크립트는 고르지 않고
+ * 화면에 사건(`os:comment-mode`)으로만 전한다.
+ */
+export const commentMode = (on: boolean, self: boolean) => notification("os/comment-mode", { on, self });
 
 /** 화면 안에 세울 핀. 해결하지 않은 스레드의 것만 보낸다(`pinsOf`) */
 export const showPins = (pins: ReadonlyArray<WidgetPin>) => notification("os/pins", { pins });

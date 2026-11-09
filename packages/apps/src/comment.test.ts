@@ -67,9 +67,11 @@ describe("화면 댓글의 고정점", () =>
         expect(initialize({ availableDisplayModes: ["inline"] })).toMatchObject({ kind: "initialize", selfAnchoring: false });
     });
 
-    it("핀을 눌렀다는 알림과 보이는 자리 밖 핀의 수를 읽는다", () =>
+    it("핀을 눌렀다는 알림(핀의 사각형과 함께) · 보이는 자리 밖 핀의 수 · 스크립트가 준비됐다는 알림을 읽는다", () =>
     {
         expect(readAction(notify("os/pin-open", { threadId: "th1" }))).toEqual({ kind: "pin-open", threadId: "th1" });
+        expect(readAction(notify("os/pin-open", { threadId: "th1", rect }))).toEqual({ kind: "pin-open", threadId: "th1", rect });
+        expect(readAction(notify("os/comments-ready", {}))).toEqual({ kind: "comments-ready" });
         expect(readAction(notify("os/pins-offscreen", { count: 2 }))).toEqual({ kind: "pins-offscreen", count: 2 });
         expect(readAction(notify("os/pins-offscreen", { count: -1 }))).toEqual({ kind: "unknown", method: "os/pins-offscreen" });
     });
