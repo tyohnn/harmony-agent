@@ -26,7 +26,6 @@ export const PendingFlow = Schema.Struct({
     clientId: Schema.String,
     clientSecret: Schema.optionalKey(Schema.String),
     clientAuth: TokenSecrets.fields.clientAuth,
-    registration: TokenSecrets.fields.registration,
     tokenEndpoint: Schema.String,
     revocationEndpoint: Schema.optionalKey(Schema.String),
     returnTo: Schema.String,

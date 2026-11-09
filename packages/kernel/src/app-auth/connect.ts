@@ -195,7 +195,6 @@ export const startAppConnect = async (appId: string, options: { readonly returnT
         clientId: client.clientId,
         ...(client.clientSecret === undefined ? {} : { clientSecret: client.clientSecret }),
         clientAuth: client.auth,
-        registration: registration.kind,
         tokenEndpoint: server.tokenEndpoint,
         ...(server.revocationEndpoint === undefined ? {} : { revocationEndpoint: server.revocationEndpoint }),
         returnTo: safeReturnTo(options.returnTo),
@@ -317,8 +316,6 @@ export const finishAppConnect = async (appId: string, params: CallbackParams, co
         ...(flow.revocationEndpoint === undefined ? {} : { revocationEndpoint: flow.revocationEndpoint }),
         ...(flow.clientSecret === undefined ? {} : { clientSecret: flow.clientSecret }),
         clientAuth: flow.clientAuth,
-        registration: flow.registration,
-        redirectUri: flow.redirectUri,
     }, now);
 
     return { ok: true, returnTo: flow.returnTo };
