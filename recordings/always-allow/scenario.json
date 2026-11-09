@@ -1,0 +1,13 @@
+{
+    "name": "always-allow",
+    "description": "승인 요청으로 node 명령을 한 번 돌리고 「항상 허용」으로 답한 뒤, 이어 말해 같은 명령을 다시 돌린다. 둘째 차례는 묻지 않아야 한다",
+    "model": "haiku-5.5",
+    "effort": "low",
+    "mode": "default",
+    "setup": { "kind": "dm" },
+    "messages": [
+        { "text": "`node src/index.js` 를 실행해서 나온 한 줄을 그대로 알려 줘. 다른 명령은 실행하지 마" },
+        { "text": "같은 명령을 한 번 더 실행해 줘. 다른 명령은 실행하지 마" }
+    ],
+    "approvals": "always"
+}

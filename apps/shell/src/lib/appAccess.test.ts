@@ -33,6 +33,14 @@ describe("앱에게 더 준 것의 말", () =>
         expect(noticeLink({ type: "app_actor", appId: "sample-todo", appName: "할 일 카드" })).toBeUndefined();
     });
 
+    it("채널의 멘션 알림은 제목이 부른 사람을 말하므로 줄 아래의 보낸 이를 비우고, 그 메시지의 스레드 칸으로 잇는다", () =>
+    {
+        const mention = { type: "channel_mention", channel: { kind: "team", teamId: "t1" }, messageId: "m1", by: { userId: "u1", name: "민지" } } as const;
+
+        expect(noticeFrom(mention, {})).toBeUndefined();
+        expect(noticeLink(mention)).toEqual({ href: "/teams/t1?thread=m1", label: "스레드 보기" });
+    });
+
     it("메모리 정리기의 충돌 알림은 「메모리 정리」가 보내고, 팀 · 프로젝트 공간이면 그 채널로 잇는다. 에이전트 공간이면 링크가 없다", () =>
     {
         expect(noticeFrom({ type: "memory_compiler", space: { kind: "team", teamId: "t1" }, path: "memory/배포.md" }, {})).toBe("메모리 정리");

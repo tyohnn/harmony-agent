@@ -78,6 +78,7 @@ export type { Admission, Identity, LocalAccount, MemberRole, Membership, Princip
 export { acceptVerdict, canManageMembers, canManageToolPermissions, INVITATION_TTL_DAYS, invitationExpiry, invitationStatus, inviteVerdict, memberChangeVerdict, ORGANIZATION_NAME_LIMIT, organizationName } from "./organization";
 export type { AcceptVerdict, Invitation, InvitationStatus, InviteVerdict, MemberChange, MemberChangeVerdict, NewInvitation, OrganizationName } from "./organization";
 export { mentionCandidatesOf } from "./mention-candidates";
+export { mentionedPeople, mentionNotice } from "./mention-notice";
 export type { CandidateDeployment, CandidateInput, MentionCandidate as ChannelMentionCandidate } from "./mention-candidates";
 export { audienceOf, canApprove, canCallAgents, canJoinChannel, canSeeChannel, canSeeSession, channelVisibility, inAudience, isChannelMember, sameAudience, seesChannel } from "./visibility";
 export type { Audience, SessionSeat } from "./visibility";

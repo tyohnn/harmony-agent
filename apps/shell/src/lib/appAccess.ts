@@ -30,8 +30,11 @@ const OUTCOMES = { allowed: "허용", denied: "거절", failed: "실패" } as co
 export const outcomeLabel = (status: number, detail?: Readonly<Record<string, string>>): string =>
     detail?.outcome === "error" && status < 400 ? OUTCOMES.failed : OUTCOMES[callOutcome(status)];
 
-/** 알림을 보낸 이. 앱은 앱의 이름, 에이전트는 그 배포의 이름이다(지운 배포면 「에이전트」) */
-export const noticeFrom = (source: NoticeSource, deployments: Readonly<Record<string, string>>): string =>
+/**
+ * 알림 줄 아래에 서는 보낸 이. 앱은 앱의 이름, 에이전트는 그 배포의 이름이다(지운 배포면 「에이전트」).
+ * 채널의 멘션은 제목이 이미 부른 사람을 말하므로 비운다(화면 글 리뷰 2026-11-09)
+ */
+export const noticeFrom = (source: NoticeSource, deployments: Readonly<Record<string, string>>): string | undefined =>
 {
     switch (source.type)
     {
@@ -41,11 +44,13 @@ export const noticeFrom = (source: NoticeSource, deployments: Readonly<Record<st
             return deployments[source.instanceId] ?? "에이전트";
         case "memory_compiler":
             return "메모리 정리";
+        case "channel_mention":
+            return undefined;
     }
 };
 
 /**
- * 알림이 온 자리의 링크. 에이전트의 보고에 채널이 실려 있으면 그 채널(스레드가 있으면 그 스레드 칸을 연 채로)이고, 없으면 링크가 없다.
+ * 알림이 온 자리의 링크. 채널의 멘션이면 그 메시지의 스레드 칸이다. 에이전트의 보고에 채널이 실려 있으면 그 채널(스레드가 있으면 그 스레드 칸을 연 채로)이고, 없으면 링크가 없다.
  * ⚠ 링크는 커널이 세션에서 찾아 실은 칸으로만 짓는다. 알림의 글은 링크로 읽지 않는다.
  */
 export const noticeLink = (source: NoticeSource): { readonly href: string; readonly label: string } | undefined =>
@@ -56,6 +61,11 @@ export const noticeLink = (source: NoticeSource): { readonly href: string; reado
         const channel = channelOfSpace(source.space);
 
         return channel === undefined ? undefined : { href: paths.channel(channel), label: "채널 보기" };
+    }
+
+    if (source.type === "channel_mention")
+    {
+        return { href: paths.channel(source.channel, source.messageId), label: "스레드 보기" };
     }
 
     return source.type === "session_actor" && source.channel !== undefined

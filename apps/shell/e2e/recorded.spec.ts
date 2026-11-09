@@ -2,13 +2,15 @@ import { join } from "node:path";
 
 import { expect, test, type Page } from "@playwright/test";
 
-import { composer, idle, newDm, say, send, transcript } from "./helpers";
+import { approveUntilIdle, composer, idle, newDm, readmeText, say, send, transcript } from "./helpers";
 
 /**
- * 2026-11-05 에 Console 열쇠로 뜬 실물 녹취를 재생한다. 녹취마다 테스트 하나다.
+ * 실물 녹취를 재생한다. 녹취마다 테스트 하나다.
  *
- * ⚠ 단언한 글과 수치는 그 녹취에서 왔다(`recordings/20261105-*.jsonl`). 다시 뜨면 새 녹취에 맞춰 고친다.
- * ⚠ 재생은 녹취를 첫 말로 찾는다. 입력칸에서 고른 모델 · 권한 방식은 재생에 쓰이지 않고, 녹취를 뜰 때 고른 것이 사건에 남아 있다.
+ * ⚠ 테이프(`recordings/<이름>/`)로 도는 테스트는 모델의 답만 테이프에서 오고 도구는 진짜로 돈다(2026-11-09). 모델이 지은 글(명령의 설명 · 답)은 그 테이프에서 왔다.
+ *   다시 뜨면(`npm run record -- <이름>`) 바뀌므로 그 글을 테이프에 맞춰 고친다. 우리가 정하는 것(카드 · 칩 · 곁칸의 묶음)은 그대로다.
+ * ⚠ 옛 사건 녹취(`recordings/20261105-*.jsonl`)로 도는 테스트(멈추기 · 그림 · 배포의 메모리)는 시나리오에 도중의 멈춤 · 첨부 · 정의 세우기가 들어오면 옮긴다.
+ * ⚠ 재생은 녹취를 첫 말로 찾는다. 테이프는 시나리오의 모델 · 권한 방식으로 돌고, 옛 녹취는 뜰 때 고른 것이 사건에 남아 있다.
  */
 const ALWAYS = "`node src/index.js` 를 실행해서 나온 한 줄을 그대로 알려 줘. 다른 명령은 실행하지 마";
 const ALWAYS_AGAIN = "같은 명령을 한 번 더 실행해 줘. 다른 명령은 실행하지 마";
@@ -17,11 +19,11 @@ const WHAT_STOPPED = "방금 멈춘 명령이 무엇이었는지 한 줄로 말�
 const PICTURE = "이 그림에 적힌 숫자와 도형의 색을 한 줄로 말해 줘";
 const LINK_HAIKU = "README 의 설치 방법 절에 `npm link` 한 줄을 더해 줘";
 const LINK_OPUS = "README 의 설치 방법 절에 `npm link` 한 줄을 더해 줘. 다른 곳은 고치지 마";
-const BACKGROUND = "작업 목록을 세워서 차례로 해 줘. 1) `sleep 20` 을 백그라운드로 띄우기 2) 그동안 src/index.js 의 명령 수 세기 3) 백그라운드 작업이 끝나면 결과 말하기";
+const BACKGROUND = "작업 목록을 세워서 차례로 해 줘. 1) `sleep 20` 을 백그라운드로 띄우기 2) 그동안 src/index.js 의 명령 수 세기 3) 백그라운드 작업이 끝나면 결과 말하기. 끝나기를 기다리는 명령은 따로 돌리지 말고, 끝났다는 알림이 오면 그때 결과를 말해 줘";
 const REMEMBER = "나는 커밋 메시지를 한국어로 쓰는 걸 좋아해. 이 선호를 기억해 둬";
 const RECALL = "내 커밋 메시지 선호가 뭐였는지 말해 줘";
 const LOOK_UP = "메모리에 내 선호가 적혀 있는지 봐 줘";
-const SUBAGENT = "하위 에이전트(Task)에게 src/index.js 를 읽고 `node src/index.js` 를 한 번 실행해 결과를 요약하게 시켜 줘. 너는 그 요약만 전해 줘";
+const SUBAGENT = "하위 에이전트(Agent)에게 src/index.js 를 읽고 `node src/index.js` 를 Bash 로 꼭 한 번 실행해 결과를 요약하게 시켜 줘. 너는 그 요약만 전해 줘";
 
 const approvals = (page: Page) => page.locator('[data-slot="approval"]');
 
@@ -56,9 +58,9 @@ test.describe("실물 녹취", () =>
         await idle(page);
 
         await say(page, ALWAYS_AGAIN);
-        await idle(page);
+        await approveUntilIdle(page);
 
-        await expect(transcript(page).getByText("다시 실행해도 같은 한 줄이 나왔습니다", { exact: false })).toBeVisible();
+        await expect(transcript(page).locator('[data-slot="markdown"]').filter({ hasText: "사용법: todo add" })).toHaveCount(2);
         await expect(approvals(page)).toHaveCount(0);
         await expect(page.getByRole("button", { name: "허용", exact: true })).toHaveCount(0);
     });
@@ -90,49 +92,45 @@ test.describe("실물 녹취", () =>
         await expect(transcript(page).getByText("파란색 원 옆에 숫자 37이 적혀 있습니다.")).toBeVisible();
     });
 
-    test("「자동」이면 묻지 않고 고치고 바뀐 파일이 서며, 세션 정보에 돈 모델과 비용과 문맥이 서고 결과물을 누르면 파일 곁칸에, 지난 차례의 바뀐 파일을 누르면 그 차례의 변경 사항이 열린다(Haiku · 낮음과 Opus · 중간)", async ({ page }) =>
+    test("「자동」이면 묻지 않고 고치며, 세션 정보에 돈 모델과 비용과 문맥이 선다(Haiku · 낮음과 Opus · 중간)", async ({ page }) =>
     {
         await send(page, LINK_HAIKU);
-        await idle(page);
+        await approveUntilIdle(page);
 
+        // ⚠ 배포의 세션은 사라져도 되는 작업 폴더(`work/`)에서 고친다. 「바뀐 파일」 카드와 세션 정보의 결과물은 드라이브에 새 판을 올릴 때만 서므로 여기서는 서지 않는다
         await expect(approvals(page)).toHaveCount(0);
-        await expect(page.locator('[data-slot="changes"]')).toContainText("README.md");
 
         const haiku = await contextOf(page);
 
         await expect(haiku.getByText(/^Haiku 5\.5 · 창/)).toBeVisible();
-        await expect(haiku.getByText("마지막 차례 · 3턴 · 6.0초 · $0.002")).toBeVisible();
-        await expect(haiku.getByText("2% 사용됨")).toBeVisible();
-        await expect(haiku.getByText("20k / 1M")).toBeVisible();
+        await expect(haiku.getByText(/^마지막 차례 · \d+턴 · [\d.]+초 · \$[\d.]+$/)).toBeVisible();
+        await expect(haiku.getByText(/^\d+% 사용됨/)).toBeVisible();
+        await expect(haiku.getByText(/k \/ 1M$/)).toBeVisible();
 
-        await haiku.getByRole("button", { name: "README.md" }).click();
-        await expect(haiku).toHaveCount(0);
-        await expect(page.getByRole("region", { name: "파일" })).toContainText("# 할일 메모");
+        expect(await readmeText(page)).toContain("npm link");
 
         await send(page, LINK_OPUS);
-        await idle(page);
+        await approveUntilIdle(page);
 
         await expect(approvals(page)).toHaveCount(0);
 
         const opus = await contextOf(page);
 
         await expect(opus.getByText(/^Opus 5\.5 · 창/)).toBeVisible();
-        await expect(opus.getByText("마지막 차례 · 3턴 · 7.0초 · $0.050")).toBeVisible();
-
-        // 첫 차례의 「바뀐 파일」 카드를 누르면 그 차례의 변경 사항이 그 파일로 열린다
-        await page.locator('[data-slot="changes"]').first().getByRole("button", { name: /README\.md/ }).click();
-        await expect(page.getByRole("region", { name: "변경 사항" }).locator('[data-path="README.md"]')).toBeVisible();
+        await expect(opus.getByText(/^마지막 차례 · \d+턴 · [\d.]+초 · \$[\d.]+$/)).toBeVisible();
     });
 
     test("백그라운드 작업이 남으면 답을 마친 뒤에도 SDK 가 기다렸다가, 작업이 끝나면 다시 깨어 결과를 더하고, 차례의 끝에 칩이 서며 칩을 누르면 곁칸에 끝난 명령 둘이 선다", async ({ page }) =>
     {
         await send(page, BACKGROUND);
-        await idle(page);
+        await approveUntilIdle(page);
 
         const answers = transcript(page).locator('[data-slot="markdown"]');
 
-        await expect(answers.filter({ hasText: "sleep이 끝나면 알림이 오기 때문에" })).toHaveCount(1);
-        await expect(answers.filter({ hasText: "세 가지 작업이 모두 끝났습니다." })).toHaveCount(1);
+        // ⚠ 테이프로 돌면 `sleep 20` 이 진짜로 돈다. 끝났다는 알림에 다시 깨어 둘째 답을 내기까지 기다린다
+        await expect(answers.filter({ hasText: "작업 목록을 세웠습니다" })).toHaveCount(1);
+        await expect(answers.filter({ hasText: "은 끝났습니다" })).toHaveCount(1, { timeout: 45_000 });
+        await idle(page);
 
         // 백그라운드로 띄운 것은 `sleep 20` 하나다. 앞에서 돈 `wc -l` 은 칩이 세지 않는다
         const chip = transcript(page).locator('[data-slot="background-chip"]');
@@ -145,25 +143,28 @@ test.describe("실물 녹취", () =>
 
         await expect(background.getByRole("button", { name: "실행 중 0" })).toBeVisible();
         await expect(background.getByRole("button", { name: "완료 2" })).toBeVisible();
-        await expect(background.getByText("Sleep 20 seconds in background")).toBeVisible();
-        await expect(background.getByText("Show index.js contents and line count")).toBeVisible();
+        await expect(background.getByText("Run sleep 20 in the background")).toBeVisible();
+        await expect(background.getByText("Inspect src/index.js and count command-related lines")).toBeVisible();
 
-        await background.getByRole("button", { name: /Show index\.js contents and line count/ }).click();
+        await background.getByRole("button", { name: /Inspect src\/index\.js and count command-related lines/ }).click();
         await expect(background.getByText("wc -l src/index.js", { exact: false })).toBeVisible();
 
         await background.getByRole("button", { name: "완료한 작업 지우기" }).click();
         await expect(background.getByRole("button", { name: "완료 0" })).toBeVisible();
-        await expect(background.getByText("Sleep 20 seconds in background")).toHaveCount(0);
+        await expect(background.getByText("Run sleep 20 in the background")).toHaveCount(0);
     });
 
     test("하위 에이전트를 부르면 곁칸에 그 에이전트가 한 줄로 서고 띄운 명령이 「작업」 아래 접히며, 줄을 누르면 곁칸 안에서 그 에이전트의 대화로 들어갔다가 돌아온다", async ({ page }) =>
     {
         await send(page, SUBAGENT);
+        await approveUntilIdle(page);
+        // ⚠ Agent 도구는 하위 에이전트를 띄우고 먼저 답한 뒤, 보고가 오면 다시 깨어 그 요약을 전한다
+        await expect(transcript(page).getByText("한 번 실행한 결과입니다", { exact: false })).toBeVisible({ timeout: 45_000 });
         await idle(page);
 
         // 하위 에이전트가 부른 도구는 세션의 대화에 서지 않는다. 그 에이전트의 페이지에만 선다
         await expect(transcript(page).getByText("한 번 실행한 결과입니다", { exact: false })).toBeVisible();
-        await expect(transcript(page).getByText("Run node src/index.js once and capture exit code")).toHaveCount(0);
+        await expect(transcript(page).getByText("Run src/index.js once and print exit code")).toHaveCount(0);
 
         await openFromMenu(page, /백그라운드 작업/);
 
@@ -174,19 +175,19 @@ test.describe("실물 녹취", () =>
         await expect(agent).toHaveCount(1);
         // 끝난 줄과 앞에서 돈 셸 명령에는 멈추기가 서지 않는다
         await expect(background.getByRole("button", { name: "작업 멈추기" })).toHaveCount(0);
-        await expect(agent.getByRole("button", { name: "Read and run src/index.js" })).toBeVisible();
+        await expect(agent.getByRole("button", { name: "src/index.js 실행 요약" })).toBeVisible();
 
         await agent.getByRole("button", { name: "작업 펼치기" }).click();
         await expect(agent.getByRole("button", { name: "작업 1개" })).toHaveAttribute("aria-expanded", "true");
         await agent.getByRole("button", { name: "종료됨 1개" }).click();
-        await expect(agent.getByText("Run node src/index.js once and capture exit code")).toBeVisible();
+        await expect(agent.getByText("Run src/index.js once and print exit code")).toBeVisible();
 
-        await agent.getByRole("button", { name: "Read and run src/index.js" }).click();
+        await agent.getByRole("button", { name: "src/index.js 실행 요약" }).click();
 
         const layer = background.locator('[data-slot="subagent"]');
         const calls = layer.locator('[data-slot="tool-calls"]');
 
-        await expect(background.getByRole("heading", { name: /Read and run src\/index\.js/ })).toBeVisible();
+        await expect(background.getByRole("heading", { name: /src\/index\.js 실행 요약/ })).toBeVisible();
         await expect(background.getByRole("button", { name: "완료한 작업 지우기" })).toHaveCount(0);
         await expect(background.getByRole("button", { name: "크게 보기" })).toBeVisible();
         await expect(background.getByRole("textbox")).toHaveCount(0);
@@ -194,16 +195,16 @@ test.describe("실물 녹취", () =>
         await expect(calls).toHaveCount(1);
         await expect(calls).toContainText(/읽음 .+, 실행됨 명령 1개/);
         await expect(calls).not.toContainText("SubagentHandback");
-        await expect(layer.locator('[data-slot="markdown"]').filter({ hasText: "src/index.js 동작 설명" })).toBeVisible();
+        await expect(layer.locator('[data-slot="markdown"]').filter({ hasText: "src/index.js 요약" })).toBeVisible();
         await calls.getByRole("button", { name: /실행됨 명령 1개/ }).click();
-        await expect(layer.getByText("Run node src/index.js once and capture exit code")).toBeVisible();
+        await expect(layer.getByText("Run src/index.js once and print exit code")).toBeVisible();
 
         await background.getByRole("button", { name: "목록으로 돌아가기" }).click();
         await expect(background.getByRole("button", { name: "완료 1" })).toBeVisible();
         await expect(layer).toHaveCount(0);
 
         // 곁칸을 닫았다 다시 열면 들어가 있던 페이지가 아니라 목록부터 보인다
-        await agent.getByRole("button", { name: "Read and run src/index.js" }).click();
+        await agent.getByRole("button", { name: "src/index.js 실행 요약" }).click();
         await expect(layer).toBeVisible();
         await background.getByRole("button", { name: "닫기" }).click();
         await openFromMenu(page, /백그라운드 작업/);
