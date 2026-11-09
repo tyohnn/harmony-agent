@@ -2,7 +2,7 @@ import { Client, InsufficientScopeError, SdkHttpError, StreamableHTTPClientTrans
 import { MCP_APP_MIME, type AppManifest, type BearerChallenge } from "@os-playground/apps";
 
 import { settleChallenge } from "./app-auth/challenge";
-import { bearerFor } from "./app-auth/credentials";
+import { bearerFor, type Bearer } from "./app-auth/credentials";
 import type { KernelConfig } from "./config";
 import { guardedFetch } from "./egress";
 
@@ -47,8 +47,23 @@ export interface AppSession
 
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> => typeof value === "object" && value !== null && !Array.isArray(value);
 
-/** 금고의 토큰을 싣고, 401 이면 한 번 갱신하는 인증. 금고에 줄이 없던 앱이 401 을 받으면 연결부터 해야 한다 */
-const authFor = (app: AppManifest, config: KernelConfig, first: string | undefined, connected: boolean): AuthProvider =>
+/**
+ * 앱 금고 대신 토큰을 대 주는 자리. 콘솔의 커넥터 스캔이 개발자가 맺은 연결(`connector-auth.ts`)로 두드릴 때 쓴다. 이 길은 조직의 금고 줄을
+ * 읽지도 적지도 않는다: 서버가 거절하면 `rejected` 를 부르고, 모자란 범위는 적지 않는다.
+ */
+export interface BearerSource
+{
+    readonly bearer: (force: boolean) => Promise<Bearer>;
+    readonly rejected: () => Promise<void>;
+}
+
+const vaultSource = (app: AppManifest, config: KernelConfig): BearerSource => ({
+    bearer: (force) => bearerFor(app, config, force ? { force: true } : {}),
+    rejected: async () => undefined,
+});
+
+/** 대 주는 자리의 토큰을 싣고, 401 이면 한 번 갱신하는 인증. 줄이 없던 앱이 401 을 받으면 연결부터 해야 한다 */
+const authFor = (source: BearerSource, first: string | undefined, connected: boolean): AuthProvider =>
 {
     let token = first;
 
@@ -61,7 +76,7 @@ const authFor = (app: AppManifest, config: KernelConfig, first: string | undefin
                 throw new AppAuthError("auth-required");
             }
 
-            const again = await bearerFor(app, config, { force: true });
+            const again = await source.bearer(true);
 
             if (again.kind !== "token")
             {
@@ -78,10 +93,32 @@ export const scopeChallengeOf = (error: unknown): BearerChallenge | undefined =>
     error instanceof InsufficientScopeError ? { error: "insufficient_scope", ...(error.requiredScope === undefined ? {} : { scope: error.requiredScope }) } : undefined;
 
 /** SDK 가 던진 인증의 실패를 금고에 적고 우리 까닭으로 옮긴다. 인증의 실패가 아니면 그대로 던진다 */
-const settleAuth = async (error: unknown, app: AppManifest, config: KernelConfig, connected: boolean): Promise<never> =>
+const settleAuth = async (error: unknown, app: AppManifest, config: KernelConfig, connected: boolean, source: BearerSource | undefined): Promise<never> =>
 {
     if (error instanceof AppAuthError)
     {
+        if (source !== undefined && error.reason === "needs-reconnect")
+        {
+            await source.rejected();
+        }
+
+        throw error;
+    }
+
+    if (source !== undefined)
+    {
+        if (scopeChallengeOf(error) !== undefined)
+        {
+            throw new AppAuthError("insufficient-scope");
+        }
+
+        if (error instanceof SdkHttpError && error.status === 401)
+        {
+            await source.rejected();
+
+            throw new AppAuthError(connected ? "needs-reconnect" : "auth-required");
+        }
+
         throw error;
     }
 
@@ -106,9 +143,10 @@ const settleAuth = async (error: unknown, app: AppManifest, config: KernelConfig
  *
  * ⚠ 금고가 「다시 연결」이라고 하면 서버를 부르지 않는다. 낡은 토큰으로 부르면 서버가 거절할 것을 안다.
  */
-export const withAppClient = async <T>(app: AppManifest, config: KernelConfig, work: (session: AppSession) => Promise<T>, timeoutMs: number): Promise<T> =>
+export const withAppClient = async <T>(app: AppManifest, config: KernelConfig, work: (session: AppSession) => Promise<T>, timeoutMs: number, given?: BearerSource): Promise<T> =>
 {
-    const bearer = await bearerFor(app, config);
+    const source = given ?? vaultSource(app, config);
+    const bearer = await source.bearer(false);
 
     if (bearer.kind === "reconnect")
     {
@@ -120,7 +158,7 @@ export const withAppClient = async <T>(app: AppManifest, config: KernelConfig, w
         { name: "os-playground", version: "0.1.0" },
         { capabilities: { extensions: { "io.modelcontextprotocol/ui": { mimeTypes: [MCP_APP_MIME] } } }, versionNegotiation: { mode: "auto" } },
     );
-    const transport = new StreamableHTTPClientTransport(new URL(app.server.url), { fetch: guardedFetch, authProvider: authFor(app, config, bearer.kind === "token" ? bearer.token : undefined, connected) });
+    const transport = new StreamableHTTPClientTransport(new URL(app.server.url), { fetch: guardedFetch, authProvider: authFor(source, bearer.kind === "token" ? bearer.token : undefined, connected) });
     let initialized: unknown;
 
     transport.onmessage = (message) =>
@@ -139,7 +177,7 @@ export const withAppClient = async <T>(app: AppManifest, config: KernelConfig, w
     {
         await client.close().catch(() => undefined);
 
-        return settleAuth(error, app, config, connected);
+        return settleAuth(error, app, config, connected, given);
     }
 
     const capabilities = async (): Promise<unknown> =>
@@ -160,7 +198,7 @@ export const withAppClient = async <T>(app: AppManifest, config: KernelConfig, w
     }
     catch (error)
     {
-        return await settleAuth(error, app, config, connected);
+        return await settleAuth(error, app, config, connected, given);
     }
     finally
     {

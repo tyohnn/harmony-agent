@@ -10,6 +10,7 @@ import type { EnvironmentStore } from "./store-environments";
 import type { InboxStore } from "./store-inbox";
 import type { LinkPreferenceStore } from "./store-links";
 import type { ToolPermissionStore } from "./store-tool-permissions";
+import type { ConnectorConnectionStore } from "./store-connector-connections";
 import type { MarketplaceStore } from "./store-marketplace";
 import type { MemoryLedgerStore } from "./store-memories";
 import type { OrganizationStore } from "./store-organization";
@@ -48,6 +49,7 @@ export interface Store extends
     InboxStore,
     MemoryLedgerStore,
     MarketplaceStore,
+    ConnectorConnectionStore,
     LinkPreferenceStore,
     ToolPermissionStore,
     AgendaStore,

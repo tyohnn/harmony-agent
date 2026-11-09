@@ -30,7 +30,8 @@ import { probe } from "./app-auth/discovery";
 import { getChallenge } from "./app-auth/http";
 import { getApp } from "./apps";
 import { personOf, type KernelConfig } from "./config";
-import { withAppClient } from "./mcp-client";
+import { connectorBearer, rejectConnectorToken } from "./connector-auth";
+import { withAppClient, type BearerSource } from "./mcp-client";
 
 /**
  * 커넥터 등록부와 기본 카탈로그(7c-1). 원격 MCP 서버를 주소로 등록하고 두드려 스캔한다. 조직에 스킬 없는 앱으로 설치하는 쪽은
@@ -136,15 +137,30 @@ export const challengeToken = (publisherId: string, url: string): string =>
 
 const hasWidget = (tools: ReadonlyArray<ScannedTool>): boolean => tools.some((tool) => tool.widget);
 
+/** 커넥터 주인이 맺은 연결이 있으면 그 토큰을 대 주는 자리. 맺지 않았으면 `undefined` 라 지금처럼 조직의 금고로 간다 */
+const developerSource = async (connector: Connector, config: KernelConfig, now: Date): Promise<BearerSource | undefined> =>
+{
+    if (connector.owner.kind !== "publisher" || (await config.store.getConnectorConnection(connector.id, connector.owner.publisherId))?.sealed === undefined)
+    {
+        return undefined;
+    }
+
+    return { bearer: (force) => connectorBearer(connector, config, { force, now }), rejected: () => rejectConnectorToken(connector, config, now) };
+};
+
 /**
- * 커넥터를 두드려 스캔한다. 토큰 없이 두드려 401 이면 OAuth 이고, 답하면 도구 목록과 능력을 읽는다. 그 조직이 이 커넥터를 설치해 연결했으면
- * 금고의 토큰으로 도구까지 읽는다.
+ * 커넥터를 두드려 스캔한다. 토큰 없이 두드려 401 이면 OAuth 이고, 답하면 도구 목록과 능력을 읽는다. 커넥터 주인이 콘솔에서 연결을 맺었으면
+ * (`connector-auth.ts`) 그 토큰으로, 아니고 그 조직이 이 커넥터를 설치해 연결했으면 금고의 토큰으로 도구까지 읽는다.
+ *
+ * ⚠ **개발자의 토큰은 커넥터에 등록한 주소로만 나간다.** 개발자의 연결이 있으면 부른 조직의 설치 줄을 보지 않는다. 조직이 같은 번호로 다른 주소의
+ *    앱을 설치해 두었어도 그 주소로 개발자의 토큰을 싣지 않기 위해서다(조직을 넘는 자격이 조직이 정한 곳으로 새지 않게).
  *
  * ⚠ 주소 틀이면 변수를 비운 주소로 두드린다. 필수 변수가 있으면 두드리지 못해 닿지 않음으로 적는다.
  */
 export const scanConnector = async (connector: Connector, config: KernelConfig, now: Date = new Date()): Promise<ConnectorScan> =>
 {
-    const installed = await getApp(connector.slug, config);
+    const developer = await developerSource(connector, config, now);
+    const installed = developer === undefined ? await getApp(connector.slug, config) : undefined;
     const filled = fillUrl(connector, {});
     const url = installed?.server.url ?? (filled.ok ? filled.url : undefined);
     const base = { connectorId: connector.id, at: now.toISOString() };
@@ -165,7 +181,7 @@ export const scanConnector = async (connector: Connector, config: KernelConfig, 
 
     try
     {
-        const read = await withAppClient(manifest, config, async (session) => ({ tools: await listAllTools(session.client), capabilities: await session.capabilities() }), SCAN_TIMEOUT_MS);
+        const read = await withAppClient(manifest, config, async (session) => ({ tools: await listAllTools(session.client), capabilities: await session.capabilities() }), SCAN_TIMEOUT_MS, developer);
         const tools = read.tools.map((tool) => scannedTool(tool));
 
         return { ...base, reachable: true, auth, listed: true, tools, events: hasEventsCapability(read.capabilities), issues: toolIssues(tools) };

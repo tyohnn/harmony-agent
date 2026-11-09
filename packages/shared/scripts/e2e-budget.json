@@ -1,6 +1,7 @@
 {
     "apps/console/e2e/developer.spec.ts": {
-        "tests": 4
+        "tests": 5,
+        "why": "B2: 콘솔의 「연결하기」가 개발자의 인가 서버(본보기 앱)를 지나 콘솔의 콜백으로 돌아와 도구 표가 차는 여러 단계의 브라우저 흐름(넘겨주기 · 쿠키 · 주소 상태). 규칙과 커널은 connector-auth.test.ts 의 「콜백이 맞으면 코드를 토큰으로 바꿔 봉인하고, 다시 스캔하면 그 토큰으로 도구를 읽는다」와 mcp-tab.test.ts 의 「OAuth 연결」이 잰다"
     },
     "apps/shell/e2e/agents.spec.ts": {
         "tests": 3

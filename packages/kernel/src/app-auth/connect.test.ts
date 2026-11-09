@@ -312,17 +312,18 @@ describe("갱신과 다시 연결", () =>
         expect(after?.sealed).not.toBe(before?.sealed);
     });
 
-    it("잠금을 얻지 못하면(다른 서버가 오래 붙잡음) 끝나지 않은 토큰은 그대로 쓰고 연결 상태를 바꾸지 않는다", async () =>
+    it("잠금을 얻지 못하면(다른 서버가 오래 붙잡음) 끝나지 않은 토큰은 그대로 쓰고, 장부가 다른 까닭으로 실패하면 잠시 쓸 수 없다고 답하며, 둘 다 연결 상태를 바꾸지 않는다", async () =>
     {
         const server = await serve({ tokenTtlSec: 30 });
 
         await connect();
 
-        const stuck: KernelConfig = { ...config, store: { ...config.store, lockAppCredential: async () => Promise.reject(new Error("canceling statement due to lock timeout")) } };
+        // ⚠ Postgres 의 `lock_timeout` 은 SQLSTATE 55P03 이다
+        const failing = (error: Error): KernelConfig => ({ ...config, store: { ...config.store, lockAppCredential: async () => Promise.reject(error) } });
         const manifest = { id: "secure-app", name: "x", server: { url: server.url }, permissions: [] };
-        const bearer = await bearerFor(manifest, stuck);
 
-        expect(bearer.kind).toBe("token");
+        expect((await bearerFor(manifest, failing(Object.assign(new Error("canceling statement due to lock timeout"), { code: "55P03" })))).kind).toBe("token");
+        expect((await bearerFor(manifest, failing(new Error("connection terminated")))).kind).toBe("unavailable");
         expect(server.records.token.filter((form) => form.get("grant_type") === "refresh_token")).toHaveLength(0);
         expect(await config.store.getAppCredential(config.tenantId, "secure-app", "org")).toMatchObject({ status: "connected" });
     });
