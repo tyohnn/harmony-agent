@@ -152,11 +152,15 @@ const developerSource = async (connector: Connector, config: KernelConfig, now: 
  * 커넥터를 두드려 스캔한다. 토큰 없이 두드려 401 이면 OAuth 이고, 답하면 도구 목록과 능력을 읽는다. 커넥터 주인이 콘솔에서 연결을 맺었으면
  * (`connector-auth.ts`) 그 토큰으로, 아니고 그 조직이 이 커넥터를 설치해 연결했으면 금고의 토큰으로 도구까지 읽는다.
  *
+ * ⚠ **개발자의 토큰은 커넥터에 등록한 주소로만 나간다.** 개발자의 연결이 있으면 부른 조직의 설치 줄을 보지 않는다. 조직이 같은 번호로 다른 주소의
+ *    앱을 설치해 두었어도 그 주소로 개발자의 토큰을 싣지 않기 위해서다(조직을 넘는 자격이 조직이 정한 곳으로 새지 않게).
+ *
  * ⚠ 주소 틀이면 변수를 비운 주소로 두드린다. 필수 변수가 있으면 두드리지 못해 닿지 않음으로 적는다.
  */
 export const scanConnector = async (connector: Connector, config: KernelConfig, now: Date = new Date()): Promise<ConnectorScan> =>
 {
-    const installed = await getApp(connector.slug, config);
+    const developer = await developerSource(connector, config, now);
+    const installed = developer === undefined ? await getApp(connector.slug, config) : undefined;
     const filled = fillUrl(connector, {});
     const url = installed?.server.url ?? (filled.ok ? filled.url : undefined);
     const base = { connectorId: connector.id, at: now.toISOString() };
@@ -177,7 +181,6 @@ export const scanConnector = async (connector: Connector, config: KernelConfig, 
 
     try
     {
-        const developer = await developerSource(connector, config, now);
         const read = await withAppClient(manifest, config, async (session) => ({ tools: await listAllTools(session.client), capabilities: await session.capabilities() }), SCAN_TIMEOUT_MS, developer);
         const tools = read.tools.map((tool) => scannedTool(tool));
 

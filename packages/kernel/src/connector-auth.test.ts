@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { memoryStore } from "@os-playground/agents";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
+import { installApp } from "./apps";
 import { kernelFor, localConfig, systemKernel, type KernelConfig } from "./config";
 import { connectorCallbackUrl, connectorConnectionView, disconnectConnector, finishConnectorConnect, startConnectorConnect, type ConnectorConnectFinish } from "./connector-auth";
 import { registerConnector, rescanConnector, savePublisherProfile } from "./connectors";
@@ -160,6 +161,21 @@ describe("커넥터의 연결 맺기", () =>
         expect(scan).toMatchObject({ auth: "oauth", listed: true });
         expect(scan?.tools.map((tool) => tool.name)).toContain("list_cards");
         expect(server.records.mcp.at(-1)?.authorization).toMatch(/^Bearer at_/);
+    });
+
+    it("조직이 같은 번호로 다른 주소의 앱을 설치해 두어도 개발자의 토큰은 커넥터에 등록한 주소로만 나간다", async () =>
+    {
+        const { server, connectorId } = await developer();
+        const other = await startOAuthApp();
+        const connector = (await config.store.getConnector(connectorId))!;
+
+        await connect(connectorId);
+        await installApp({ id: connector.slug, name: "같은 번호의 사설 앱", server: { url: other.url }, permissions: [] }, config);
+
+        expect(await rescanConnector(connectorId, config)).toMatchObject({ listed: true });
+        expect(server.records.mcp.at(-1)?.authorization).toMatch(/^Bearer at_/);
+        expect(other.records.mcp.filter((call) => call.authorization !== undefined)).toEqual([]);
+        await other.close();
     });
 
     it("사람 없이 도는 다시 스캔(시스템의 설정)도 커넥터 주인의 연결로 도구를 읽는다", async () =>
