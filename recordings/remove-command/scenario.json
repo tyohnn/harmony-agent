@@ -1,0 +1,10 @@
+{
+    "name": "remove-command",
+    "description": "새 배포와의 DM 에서 할 일을 지우는 remove 명령을 더하고, 이어 말해 README 에도 적게 한다. 이어 간 차례가 앞 차례를 기억하는지 잰다",
+    "model": "haiku-5.5",
+    "effort": "low",
+    "mode": "default",
+    "setup": { "kind": "dm" },
+    "messages": [{ "text": "할 일을 지우는 remove 명령을 더해 줘" }, { "text": "README 에도 그 명령을 적어 줘" }],
+    "approvals": "allow"
+}

@@ -1,0 +1,10 @@
+{
+    "name": "readme-fix",
+    "description": "새 배포와의 DM 에서 README 의 오타를 고친다. 승인 요청으로 돌려 고치는 도구마다 승인 카드가 서고, 모두 허용한다. 창의 세션 · 입력칸 · 곁칸 e2e 가 이 대화로 돈다",
+    "model": "haiku-5.5",
+    "effort": "low",
+    "mode": "default",
+    "setup": { "kind": "dm" },
+    "messages": [{ "text": "README 의 오타를 고쳐 줘" }],
+    "approvals": "allow"
+}
