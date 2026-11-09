@@ -289,9 +289,19 @@ export const backgroundRows = (events: ReadonlyArray<TimedEvent>): BackgroundRow
         {
             case "tool.called":
             {
-                const callRowOf = callRow(at, event);
-                // ⚠ 작업 목록이 이 호출의 하위 에이전트를 먼저 알렸으면 그 줄이 이 일을 맡는다(같은 일이 두 줄로 서지 않게)
-                const row = callRowOf?.kind === "agent" && [...tasks.values()].some((task) => task.toolUseId === callRowOf.id) ? undefined : callRowOf;
+                const drafted = callRow(at, event);
+                // ⚠ 작업 목록이 이 호출의 하위 에이전트를 먼저 알렸으면 그 줄이 이 일을 맡는다(같은 일이 두 줄로 서지 않게). 번호가 없으면 같은 설명으로
+                //    아직 호출과 잇지 않은 작업 줄을 찾고, 찾으면 그 줄에 이 호출의 번호를 준다
+                const taken = drafted?.kind === "agent"
+                    ? [...tasks.values()].find((task) => task.kind === "agent" && (task.toolUseId === drafted.id || (task.toolUseId === undefined && task.label === drafted.label)))
+                    : undefined;
+
+                if (taken !== undefined && drafted !== undefined)
+                {
+                    taken.toolUseId = drafted.id;
+                }
+
+                const row = taken === undefined ? drafted : undefined;
                 const background = launchedOf(event);
 
                 if (row !== undefined)

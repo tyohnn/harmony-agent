@@ -158,7 +158,28 @@ describe("백그라운드 작업 곁칸 · 백그라운드 작업과 하위 에�
         expect(rows.done[0]?.children?.done).toHaveLength(1);
     });
 
-    it("작업 목록이 그 하위 에이전트를 부른 호출보다 먼저 와도 줄은 작업 목록의 줄 하나다", () =>
+    it("같은 설명으로 부른 하위 에이전트 둘은 먼저 부른 호출부터 차례로 작업 목록의 줄과 이어, 줄 둘이 각자 제 호출의 번호를 든다", () =>
+    {
+        const rows = backgroundRows([
+            at(100, { kind: "tool.called", toolUseId: "g1", name: "Agent", input: { description: "읽기", prompt: "…" } }),
+            at(110, { kind: "tool.called", toolUseId: "g2", name: "Agent", input: { description: "읽기", prompt: "…" } }),
+            at(150, tasks({ id: "a1", type: "local_agent", description: "읽기" }, { id: "a2", type: "local_agent", description: "읽기" })),
+        ]);
+
+        expect(rows.running.map((row) => [row.id, row.toolUseId])).toEqual([["a1", "g1"], ["a2", "g2"]]);
+    });
+
+    it("작업 목록이 그 하위 에이전트를 부른 호출보다 먼저 와도 줄은 작업 목록의 줄 하나다. 번호가 없으면 같은 설명으로 잇는다", () =>
+    {
+        const rows = backgroundRows([
+            at(90, tasks({ id: "a1", type: "local_agent", description: "src/index.js 실행 요약" })),
+            at(100, { kind: "tool.called", toolUseId: "g1", name: "Agent", input: { description: "src/index.js 실행 요약", prompt: "…" } }),
+        ]);
+
+        expect(rows.running).toEqual([expect.objectContaining({ id: "a1", kind: "agent", toolUseId: "g1" })]);
+    });
+
+    it("작업 목록이 그 하위 에이전트를 부른 호출보다 먼저 와도 줄은 작업 목록의 줄 하나다. 번호가 있으면 그 번호로 잇는다", () =>
     {
         const rows = backgroundRows([
             at(90, tasks({ id: "a1", type: "local_agent", description: "src/index.js 실행 요약", toolUseId: "g1" })),
