@@ -30,7 +30,7 @@ export const callFromComment = async (thread: WidgetThreadView, config: KernelCo
     }
 
     const [app, session] = await Promise.all([getApp(thread.appId, config), loadSession(thread.sessionId, config)]);
-    const call = commentCall(thread, app?.name ?? thread.appId);
+    const call = commentCall(thread, app?.name);
     const options = session === undefined ? undefined : fold(session.events.map((timed) => timed.event)).lastOptions;
 
     return sendMessage(thread.sessionId, { text: call.text, excerpts: call.excerpts, comment: { threadId: thread.id }, ...(options === undefined ? {} : { options }) }, config);

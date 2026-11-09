@@ -137,9 +137,25 @@ describe("댓글로 에이전트 부르기(2b)", () =>
         const asked = commentCall(call([{ name: "김지수", body: "이 카드 이름을 바꿔 주세요" }, { name: "이서연", body: "@하모니 「우유 두 통」으로 바꿔 줘" }]), "할 일 카드");
 
         expect(asked.text).toBe("@하모니 「우유 두 통」으로 바꿔 줘");
-        expect(asked.excerpts).toEqual(["「할 일 카드」 화면에 단 댓글이에요. 가리키는 곳: 「우유 사기」\n김지수: 이 카드 이름을 바꿔 주세요"]);
-        expect(commentCall(call([{ name: "김지수", body: "@하모니 여기" }], { kind: "point", x: 65, y: 50 }), "그림").excerpts).toEqual(["「그림」 화면에 단 댓글이에요. 가리키는 곳: 왼쪽에서 65%, 위에서 50%"]);
-        expect(commentCall(call([{ name: "김지수", body: "@하모니 이 글" }], { kind: "text", text: "우유", truncated: false }), "할 일 카드").excerpts).toEqual(["「할 일 카드」 화면에 단 댓글이에요. 가리키는 곳: 고른 글 「우유」"]);
+        expect(asked.excerpts).toEqual([[
+            "앱 화면에 단 댓글이에요. 답은 이 댓글 아래에 댓글로 달려요.",
+            "화면(앱이 알려 준 이름): 「할 일 카드」",
+            "가리키는 곳(앱 화면이 알려 준 값): 「우유 사기」",
+            "김지수: 이 카드 이름을 바꿔 주세요",
+        ].join("\n")]);
+        expect(commentCall(call([{ name: "김지수", body: "@하모니 여기" }], { kind: "point", x: 65, y: 50 }), "그림").excerpts[0]).toContain("가리키는 곳(앱 화면이 알려 준 값): 왼쪽에서 65%, 위에서 50%");
+        expect(commentCall(call([{ name: "김지수", body: "@하모니 이 글" }], { kind: "text", text: "우유", truncated: false }), "할 일 카드").excerpts[0]).toContain("가리키는 곳(앱 화면이 알려 준 값): 고른 글 「우유」");
+    });
+
+    it("발췌에는 식별자를 싣지 않는다. 앱을 모르면 화면 줄을 빼고, 이름표 없는 요소는 「화면의 한 곳」이며, 200자를 넘는 고른 글은 잘랐다고 적는다 — 에이전트가 사람에게 그대로 옮긴다", () =>
+    {
+        const [unknown = ""] = commentCall(call([{ name: "김지수", body: "@하모니 여기" }], { kind: "element", label: "", ref: "ul > li:nth-of-type(1)" }), undefined).excerpts;
+        const [long = ""] = commentCall(call([{ name: "김지수", body: "@하모니 이 글" }], { kind: "text", text: "가".repeat(300), truncated: false }), "할 일 카드").excerpts;
+
+        expect(unknown).not.toContain("화면(");
+        expect(unknown).not.toContain("li:nth-of-type");
+        expect(unknown).toContain("가리키는 곳(앱 화면이 알려 준 값): 화면의 한 곳");
+        expect(long).toContain(`고른 글 「${"가".repeat(200)}…」`);
     });
 
     it("발췌는 4,000자에서 앞쪽 댓글부터 줄이고 줄였다고 적는다", () =>
@@ -173,8 +189,8 @@ describe("댓글로 에이전트 부르기(2b)", () =>
         expect(awaitingAgent(call([{ name: "김지수", body: "바꿔 줘" }]), "하모니")).toBe(false);
     });
 
-    it("에이전트의 답은 「{에이전트} · {이름} 님을 통해」로 선다", () =>
+    it("에이전트의 답은 「{에이전트} · {이름} 님이 불러서」로 선다", () =>
     {
-        expect(viaLabel("하모니", "김지수")).toBe("하모니 · 김지수 님을 통해");
+        expect(viaLabel("하모니", "김지수")).toBe("하모니 · 김지수 님이 불러서");
     });
 });

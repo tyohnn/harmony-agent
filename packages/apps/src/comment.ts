@@ -172,7 +172,7 @@ export const pinsOf = (threads: ReadonlyArray<Pick<WidgetCommentThread, "id" | "
 
 /**
  * 댓글로 에이전트 부르기(2026-11-09, 2b). 댓글이나 답글에 이 대화의 에이전트를 `@이름` 으로 적으면 그 댓글이 그 세션에 사람의 말로 들어가고,
- * 그 차례의 마지막 답이 스레드에 에이전트의 댓글(「{에이전트} · {이름} 님을 통해」)로 선다.
+ * 그 차례의 마지막 답이 스레드에 에이전트의 댓글(「{에이전트} · {이름} 님이 불러서」)로 선다.
  *
  * ⚠ 부를 수 있는 것은 그 대화의 에이전트(세션의 배포) 하나다. 이름 앞은 글의 처음이나 빈칸이어야 하고(메일 꼴의 @ 는 부르지 않는다),
  *    이름 뒤에 글자가 이어지면(「@하모니야」) 부르지 않는다.
@@ -215,15 +215,20 @@ export const awaitingAgent = (thread: Pick<WidgetCommentThread, "comments">, age
 
 export const CALL_EXCERPT_MAX = 4000;
 
-/** 에이전트에게 알리는 고정점. 사람에게는 좌표를 보이지 않지만 에이전트는 화면을 함께 보지 못해 그대로 적는다 */
+const ANCHOR_TEXT_FOR_AGENT = 200;
+
+/**
+ * 에이전트에게 알리는 고정점. 사람에게는 좌표를 보이지 않지만 에이전트는 화면을 함께 보지 못해 그대로 적는다. 요소의 참조(`ref`)는 식별자라 싣지 않는다.
+ * 에이전트가 사람에게 그대로 옮기기 때문이다.
+ */
 const anchorForAgent = (anchor: WidgetAnchor): string =>
 {
     switch (anchor.kind)
     {
         case "text":
-            return `고른 글 「${anchor.text.slice(0, 200)}」`;
+            return `고른 글 「${anchor.text.slice(0, ANCHOR_TEXT_FOR_AGENT)}${anchor.text.length > ANCHOR_TEXT_FOR_AGENT || anchor.truncated ? "…" : ""}」`;
         case "element":
-            return `「${anchor.label || anchor.ref}」`;
+            return anchor.label === "" ? "화면의 한 곳" : `「${anchor.label}」`;
         case "point":
             return `왼쪽에서 ${anchor.x}%, 위에서 ${anchor.y}%`;
     }
@@ -232,11 +237,19 @@ const anchorForAgent = (anchor: WidgetAnchor): string =>
 /**
  * 에이전트에게 보낼 말. 글은 부른 댓글(스레드의 마지막 댓글)이고, 발췌 하나에 화면 · 고정점 · 그 앞의 댓글들을 싣는다. 발췌가 4,000자를 넘으면
  * 앞쪽 댓글부터 줄이고 줄였다고 적는다.
+ *
+ * ⚠ **화면의 이름과 고정점은 앱이 정한 값이다**(보안 리뷰 2026-11-09). 앱의 화면이 고정점의 글 · 이름표를 보내고 앱의 매니페스트가 이름을 정하므로,
+ *    사람의 말과 섞이지 않게 「앱이 알려 준」 값이라고 따로 적는다. 앱을 모르면 화면 줄을 뺀다(앱 번호는 식별자라 싣지 않는다).
+ * ⚠ 답은 스레드의 댓글(2,000자)로 달린다고 알린다. 에이전트가 답을 짧게 쓰게 한다.
  */
-export const commentCall = (thread: WidgetThreadView, screenName: string): { readonly text: string; readonly excerpts: ReadonlyArray<string> } =>
+export const commentCall = (thread: WidgetThreadView, screenName: string | undefined): { readonly text: string; readonly excerpts: ReadonlyArray<string> } =>
 {
     const last = thread.comments.at(-1);
-    const head = `「${screenName}」 화면에 단 댓글이에요. 가리키는 곳: ${anchorForAgent(thread.anchor)}`;
+    const head = [
+        "앱 화면에 단 댓글이에요. 답은 이 댓글 아래에 댓글로 달려요.",
+        ...(screenName === undefined || screenName.trim() === "" ? [] : [`화면(앱이 알려 준 이름): 「${screenName.trim()}」`]),
+        `가리키는 곳(앱 화면이 알려 준 값): ${anchorForAgent(thread.anchor)}`,
+    ].join("\n");
     const lines = thread.comments.slice(0, -1).map((comment) => `${comment.authorName}: ${comment.body}`);
     const fits = (kept: ReadonlyArray<string>, dropped: number): string => [head, ...(dropped === 0 ? [] : [`(앞의 댓글 ${dropped}개는 줄였어요)`]), ...kept].join("\n");
     let dropped = 0;
@@ -250,4 +263,4 @@ export const commentCall = (thread: WidgetThreadView, screenName: string): { rea
 };
 
 /** 스레드에 선 에이전트의 답의 이름표 */
-export const viaLabel = (agentName: string, personName: string): string => `${agentName} · ${personName} 님을 통해`;
+export const viaLabel = (agentName: string, personName: string): string => `${agentName} · ${personName} 님이 불러서`;

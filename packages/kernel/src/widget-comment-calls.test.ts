@@ -30,6 +30,8 @@ const NOW = new Date("2026-11-09T09:00:00.000Z");
 const SEOYEON = "00000000-0000-4000-8000-0000000005c2";
 const ANCHOR = { kind: "element", label: "우유 사기", ref: "ul > li:nth-of-type(1)" };
 const ASK = "@하모니 「우유 두 통」으로 바꿔 줘";
+const HEAD = "앱 화면에 단 댓글이에요. 답은 이 댓글 아래에 댓글로 달려요.";
+const WHERE = "가리키는 곳(앱 화면이 알려 준 값): 「우유 사기」";
 const usage = { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 };
 const finished = { kind: "session.finished", subtype: "success", isError: false, costUsd: 0, durationMs: 1, turns: 1, usage };
 const widget: Extract<SessionEvent, { kind: "app.widget" }> = { kind: "app.widget", appId: "sample-todo", toolUseId: "toolu_board", tool: "list_cards", resourceUri: "ui://sample-todo/board.html", flavor: "mcp-app", input: {}, result: {} };
@@ -127,7 +129,8 @@ describe("댓글로 에이전트 부르기", () =>
         const said = (await saids(dm)).at(-1);
 
         expect(said).toMatchObject({ text: ASK, comment: { threadId: opened.ok ? opened.value.id : "" }, by: { userId: jisu.principal.kind === "person" ? jisu.principal.userId : "" } });
-        expect(said?.excerpts).toEqual(["「sample-todo」 화면에 단 댓글이에요. 가리키는 곳: 「우유 사기」"]);
+        // 이 시험의 조직은 앱을 설치하지 않아 화면의 이름을 모른다. 앱 번호는 식별자라 싣지 않는다
+        expect(said?.excerpts).toEqual([`${HEAD}\n${WHERE}`]);
     });
 
     it("그 차례가 끝나면 마지막 답이 스레드에 에이전트의 댓글로 서고, 부른 사람을 적는다", async () =>
@@ -147,7 +150,7 @@ describe("댓글로 에이전트 부르기", () =>
             ["agent", "하모니", "김지수", "「우유 두 통」으로 바꿨어요"],
         ]);
         expect(thread?.comments.at(-1)?.authorId).toBe(deploymentId);
-        expect((await saids(dm)).at(-1)?.excerpts).toEqual(["「sample-todo」 화면에 단 댓글이에요. 가리키는 곳: 「우유 사기」\n김지수: 이 카드 이름을 바꿔 주세요"]);
+        expect((await saids(dm)).at(-1)?.excerpts).toEqual([`${HEAD}\n${WHERE}\n김지수: 이 카드 이름을 바꿔 주세요`]);
     });
 
     it("차례가 실패하거나 멈추면 스레드에 답을 달지 않는다", async () =>
