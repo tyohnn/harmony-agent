@@ -1,0 +1,9 @@
+{
+    "name": "npm-link-opus",
+    "description": "같은 고침을 Opus 5.5 · 중간으로 한다. 세션 정보의 모델이 Haiku 와 달라야 한다",
+    "model": "opus-5.5",
+    "effort": "medium",
+    "mode": "auto",
+    "setup": { "kind": "dm" },
+    "messages": [{ "text": "README 의 설치 방법 절에 `npm link` 한 줄을 더해 줘. 다른 곳은 고치지 마" }]
+}
