@@ -101,7 +101,7 @@ export function SkillsScreen({ toolbar }: { readonly toolbar?: ReactNode })
     const appSkills = (apps ?? []).flatMap((app) => (app.skills ?? []).map((skill) => ({ app, skill })));
 
     return (
-        <ScreenFrame title="스킬" toolbar={toolbar} actions={<Button onClick={() => setCreating(true)}><Plus data-icon="inline-start" aria-hidden />스킬 만들기</Button>}>
+        <ScreenFrame title="사용자 지정" toolbar={toolbar} actions={<Button onClick={() => setCreating(true)}><Plus data-icon="inline-start" aria-hidden />스킬 만들기</Button>}>
             {problem === null ? null : <ErrorText size="sm">{problem}</ErrorText>}
             <Group label="직접 만든 스킬" count={skills?.length ?? null}>
                 {skills === undefined
