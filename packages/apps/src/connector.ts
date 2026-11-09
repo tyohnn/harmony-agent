@@ -65,8 +65,10 @@ export interface Connector
     /** 로고. 창의 정적 파일 경로(`/connector-logos/<이름>.svg`)이고 운영 카탈로그만 둔다. 없으면 화면은 이름의 첫 글자로 선다 */
     readonly logo?: string;
     readonly status: ConnectorStatus;
-    /** 도메인 소유를 확인한 때(제출의 조건) */
+    /** 도메인 소유를 마지막으로 확인한 때(제출의 조건). 다시 확인하다 토큰이 사라졌으면 비운다 */
     readonly verifiedAt?: string;
+    /** 도전 토큰을 둘 origin(`readChallengeBase` 를 지난 것). 없으면 서버 주소의 origin 이다 */
+    readonly challengeBase?: string;
     readonly createdAt: string;
     readonly updatedAt: string;
 }
@@ -318,12 +320,55 @@ export const scannedTool = (tool: { readonly name: string; readonly title?: stri
     };
 };
 
-/** 도전 토큰을 둘 자리. 커넥터 호스트의 뿌리다(ChatGPT 의 `/.well-known/openai-apps-challenge` 와 같은 모양) */
-export const challengeUrl = (url: string): string | undefined =>
-{
-    const parsed = parse(blanked(url));
+export type ChallengeBaseRead = { readonly ok: true; readonly origin: string } | { readonly ok: false; readonly reason: string };
 
-    return parsed === undefined ? undefined : `${parsed.origin}/.well-known/os-playground-challenge`;
+const IP_HOST = /^(\d{1,3}(\.\d{1,3}){3}|\[.*\])$/;
+
+/**
+ * 도전 주소(Challenge Base URL)를 읽는다. ChatGPT 와 같이 MCP 서버의 호스트이거나 점 경계로 끝이 맞는 상위 호스트의 origin 이고 경로는 버린다.
+ *
+ * ⚠ https 만 받는다. 서버 주소와 같은 호스트일 때만 그 주소의 스킴(개발의 http)을 따른다. IP 주소와 localhost 는 서버와 같은 호스트일 때만 받는다.
+ * ⚠ 상위 호스트는 개발자가 그 상위 도메인을 쥐었다는 증명이다. 점이 없는 호스트(공용 접미사 꼴의 `com`)로는 올라가지 않는다.
+ */
+export const readChallengeBase = (serverUrl: string, base: string): ChallengeBaseRead =>
+{
+    const server = parse(blanked(serverUrl));
+    const given = parse(base.trim());
+
+    if (server === undefined || given === undefined)
+    {
+        return { ok: false, reason: "도전 주소의 모양을 확인해 주세요." };
+    }
+
+    const host = given.hostname.toLowerCase();
+    const serverHost = server.hostname.toLowerCase();
+
+    if (host === serverHost)
+    {
+        return given.protocol === "https:" || given.protocol === server.protocol ? { ok: true, origin: given.origin } : { ok: false, reason: "도전 주소는 https 로 시작해 주세요." };
+    }
+
+    if (given.protocol !== "https:")
+    {
+        return { ok: false, reason: "도전 주소는 https 로 시작해 주세요." };
+    }
+
+    if (IP_HOST.test(host) || host === "localhost" || !host.includes(".") || !serverHost.endsWith(`.${host}`))
+    {
+        return { ok: false, reason: "도전 주소는 MCP 서버의 호스트이거나 그 상위 호스트여야 해요." };
+    }
+
+    return { ok: true, origin: given.origin };
+};
+
+/** 도전 토큰을 둘 자리. 고른 도전 주소나 커넥터 호스트의 뿌리다(ChatGPT 의 `/.well-known/openai-apps-challenge` 와 같은 모양) */
+export const challengeUrl = (url: string, base?: string): string | undefined =>
+{
+    const chosen = base === undefined ? undefined : readChallengeBase(url, base);
+    const parsed = parse(blanked(url));
+    const origin = chosen?.ok === true ? chosen.origin : parsed?.origin;
+
+    return origin === undefined ? undefined : `${origin}/.well-known/os-playground-challenge`;
 };
 
 /** 받은 글이 발급한 토큰과 같은가. 앞뒤 공백과 끝의 줄바꿈은 견주지 않는다 */

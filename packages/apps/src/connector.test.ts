@@ -4,6 +4,7 @@ import {
     authOfStatus,
     challengeMatches,
     challengeUrl,
+    readChallengeBase,
     connectMethods,
     connectorKey,
     connectorManifest,
@@ -163,6 +164,26 @@ describe("도메인 소유 확인", () =>
     it("도전 토큰의 자리는 커넥터 호스트의 뿌리다", () =>
     {
         expect(challengeUrl("https://todo.example.com/v1/mcp")).toBe("https://todo.example.com/.well-known/os-playground-challenge");
+    });
+
+    it("도전 주소는 MCP 호스트이거나 점 경계로 끝이 맞는 상위 호스트의 https origin 이고, 경로는 버린다", () =>
+    {
+        expect(readChallengeBase("https://api.todo.example.com/mcp", "https://todo.example.com/any/path")).toEqual({ ok: true, origin: "https://todo.example.com" });
+        expect(readChallengeBase("https://api.todo.example.com/mcp", "https://api.todo.example.com")).toEqual({ ok: true, origin: "https://api.todo.example.com" });
+        expect(challengeUrl("https://api.todo.example.com/mcp", "https://todo.example.com/x")).toBe("https://todo.example.com/.well-known/os-playground-challenge");
+    });
+
+    it("다른 호스트 · 끝만 같은 호스트 · 점 없는 호스트 · http · IP · localhost 는 도전 주소로 받지 않는다", () =>
+    {
+        const server = "https://api.todo.example.com/mcp";
+
+        for (const base of ["https://other.com", "https://dotodo.example.com", "https://com", "http://todo.example.com", "https://127.0.0.1", "https://localhost", "엉터리"])
+        {
+            expect(readChallengeBase(server, base).ok).toBe(false);
+        }
+
+        expect(readChallengeBase("http://127.0.0.1:3850/mcp", "http://127.0.0.1:3850/x")).toEqual({ ok: true, origin: "http://127.0.0.1:3850" });
+        expect(challengeUrl(server, "https://other.com")).toBe("https://api.todo.example.com/.well-known/os-playground-challenge");
     });
 
     it("토큰이 다르면 확인되지 않고, 끝의 줄바꿈은 견주지 않는다", () =>
