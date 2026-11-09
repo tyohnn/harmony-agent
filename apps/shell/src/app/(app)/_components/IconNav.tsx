@@ -4,7 +4,7 @@ import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-import { Bell, Home, Plus } from "@os-playground/ui/icons";
+import { Bell, Home } from "@os-playground/ui/icons";
 import type { IconComponent } from "@os-playground/ui/icons/names";
 import { cn } from "@os-playground/ui/lib/utils";
 
@@ -13,7 +13,7 @@ import { navigation, paths } from "@/lib/paths";
 
 /**
  * 아이콘 줄. Slack 의 맨 왼쪽 줄(홈 · DM · 내 활동 · 파일 …)을 따른다(화면 사진): 아이콘 위, 이름 아래의 칸이 세로로 서고,
- * 맨 아래에 「새 대화」와 계정 얼굴이 선다.
+ * 맨 아래에 계정 얼굴이 선다. 새 대화는 사이드바의 「새로 만들기」가 연다.
  *
  * ⚠ 조직은 여기서 고르지 않는다. 사이드바 머리의 조직 이름이 조직 고르기를 펼친다(`OrgMenu`).
  * ⚠ 「내 활동」의 배지는 지금 조직에서 승인을 기다리는 세션의 수다(채널의 스레드도 센다). 주소가 바뀔 때마다 다시 센다.
@@ -131,13 +131,6 @@ export function IconNav({ account }: { readonly account: React.ReactNode })
                 <LiveTiles />
             </Suspense>
             <div className="mt-auto flex flex-col items-center gap-3">
-                <Link
-                    href={paths.sessions()}
-                    aria-label="새 대화"
-                    className="flex size-9 items-center justify-center rounded-full bg-foreground/10 text-foreground/80 hover:bg-foreground/20 hover:text-foreground [&_svg]:size-5"
-                >
-                    <Plus aria-hidden />
-                </Link>
                 {account}
             </div>
         </nav>
