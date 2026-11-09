@@ -8,7 +8,7 @@ import { Bell, Home } from "@os-playground/ui/icons";
 import type { IconComponent } from "@os-playground/ui/icons/names";
 import { cn } from "@os-playground/ui/lib/utils";
 
-import { layerOf, waitingCount } from "@/lib/nav";
+import { activityBadge, layerOf, waitingCount } from "@/lib/nav";
 import { navigation, paths } from "@/lib/paths";
 
 /**
@@ -56,13 +56,51 @@ function useWaiting(pathname: string): number
     return badge;
 }
 
-function Tile({ href, label, icon: Icon, active, transition = false, badge = 0 }: {
+/** 지금 조직에서 부른 사람이 읽지 않은 알림의 수. 주소가 바뀔 때와 30초마다 다시 센다(알림은 이 화면이 모르는 사이에 온다) */
+function useUnread(pathname: string): number
+{
+    const [unread, setUnread] = useState(0);
+
+    useEffect(() =>
+    {
+        let current = true;
+        const count = (): void =>
+        {
+            void fetch(`${paths.inboxApi()}?unread=1`)
+                .then(async (response): Promise<unknown> => (response.ok ? response.json() : []))
+                .then((body) =>
+                {
+                    if (current)
+                    {
+                        setUnread(Array.isArray(body) ? body.length : 0);
+                    }
+                })
+                .catch(() => undefined);
+        };
+        const timer = setInterval(count, UNREAD_MS);
+
+        count();
+
+        return () =>
+        {
+            current = false;
+            clearInterval(timer);
+        };
+    }, [pathname]);
+
+    return unread;
+}
+
+const UNREAD_MS = 30_000;
+
+function Tile({ href, label, icon: Icon, active, transition = false, badge }: {
     readonly href: string;
     readonly label: string;
     readonly icon: IconComponent;
     readonly active: boolean;
     readonly transition?: boolean;
-    readonly badge?: number;
+    /** 배지의 수와 읽어 주는 이름. 수가 0 이면 배지가 서지 않는다 */
+    readonly badge?: { readonly count: number; readonly label: string };
 })
 {
     return (
@@ -71,7 +109,7 @@ function Tile({ href, label, icon: Icon, active, transition = false, badge = 0 }
                 href={href}
                 {...(transition ? { transitionTypes: LAYER_IN } : {})}
                 aria-current={active ? "page" : undefined}
-                {...(badge === 0 ? {} : { "aria-label": `${label}, 승인을 기다리는 요청 ${badge}개` })}
+                {...(badge === undefined || badge.count === 0 ? {} : { "aria-label": badge.label })}
                 className="group/tile flex w-16 flex-col items-center gap-1 text-center text-[length:var(--ui-text-xs)] leading-tight font-medium text-foreground/80 hover:text-foreground"
             >
                 <span
@@ -82,11 +120,11 @@ function Tile({ href, label, icon: Icon, active, transition = false, badge = 0 }
                     )}
                 >
                     <Icon />
-                    {badge === 0
+                    {badge === undefined || badge.count === 0
                         ? null
                         : (
                             <span className="absolute -top-1 -right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive-soft px-1 text-[length:var(--ui-text-xs)] font-semibold text-destructive ring-2 ring-background">
-                                {badge}
+                                {badge.count}
                             </span>
                         )}
                 </span>
@@ -96,7 +134,7 @@ function Tile({ href, label, icon: Icon, active, transition = false, badge = 0 }
     );
 }
 
-function Tiles({ pathname, waiting = 0 }: { readonly pathname: string; readonly waiting?: number })
+function Tiles({ pathname, waiting = 0, unread = 0 }: { readonly pathname: string; readonly waiting?: number; readonly unread?: number })
 {
     const layer = pathname === "" ? undefined : layerOf(pathname);
     const inbox = pathname === paths.inbox() || pathname.startsWith(`${paths.inbox()}/`);
@@ -105,7 +143,7 @@ function Tiles({ pathname, waiting = 0 }: { readonly pathname: string; readonly 
         <>
             <ul className="flex flex-col items-center gap-3">
                 <Tile href={paths.home()} label="홈" icon={Home} active={layer === "home" && !inbox} />
-                <Tile href={paths.inbox()} label="내 활동" icon={Bell} active={inbox} badge={waiting} />
+                <Tile href={paths.inbox()} label="내 활동" icon={Bell} active={inbox} badge={activityBadge("내 활동", waiting, unread)} />
             </ul>
             <ul aria-label="루트 메뉴" className="flex flex-col items-center gap-3">
                 {navigation.roots.map((item) => (
@@ -120,7 +158,7 @@ function LiveTiles()
 {
     const pathname = usePathname();
 
-    return <Tiles pathname={pathname} waiting={useWaiting(pathname)} />;
+    return <Tiles pathname={pathname} waiting={useWaiting(pathname)} unread={useUnread(pathname)} />;
 }
 
 export function IconNav({ account }: { readonly account: React.ReactNode })

@@ -174,5 +174,19 @@ export const sidebarSections = (input: {
     };
 };
 
-/** 「내 활동」의 배지. 승인을 기다리는 세션의 수다(스레드도 센다) */
+/** 승인을 기다리는 세션의 수(스레드도 센다). 「내 활동」 배지의 한 몫이다 */
 export const waitingCount = (sessions: ReadonlyArray<{ readonly status?: string }>): number => sessions.filter((session) => session.status === "waiting").length;
+
+/**
+ * 「내 활동」의 배지와 읽어 주는 이름. 배지는 승인을 기다리는 요청과 읽지 않은 알림(멘션 · 앱의 알림 · 보고)을 더한 수이고(2026-11-09),
+ * 이름은 둘을 나눠 적는다. 둘 다 없으면 배지도 이름의 덧말도 없다.
+ */
+export const activityBadge = (label: string, waiting: number, unread: number): { readonly count: number; readonly label: string } =>
+{
+    const parts = [
+        ...(waiting === 0 ? [] : [`승인을 기다리는 요청 ${waiting}개`]),
+        ...(unread === 0 ? [] : [`읽지 않은 알림 ${unread}개`]),
+    ];
+
+    return { count: waiting + unread, label: parts.length === 0 ? label : `${label}, ${parts.join(", ")}` };
+};
