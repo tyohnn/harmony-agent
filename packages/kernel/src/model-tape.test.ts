@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { decodeTape, mergeDeltas, scenarioHash, type Scenario, type TapeCall } from "@os-playground/session";
 
 import type { FetchLike } from "./egress";
-import { bindTape, tapedSend, tapeForPrompt } from "./model-tape";
+import { bindTape, scenarioOptions, tapedSend, tapeForPrompt } from "./model-tape";
 
 /**
  * 모델 테이프(2026-11-09). 대리 창구의 모델 길에 끼운 `send` 를 가짜 위 서버로 잰다. 클로드 코드를 띄우지 않고, 클로드 코드가 보내는 요청의 모양만 흉내 낸다.
@@ -90,7 +90,7 @@ describe("모델 테이프", () =>
 
     it("재생하는 동안 대리 창구는 모델을 부르지 않고 테이프의 답을 돌려준다. 재생은 모델 열쇠 없이도 돈다", async () =>
     {
-        expect(bindTape("s-replay", "readme-typo", root)).toBe(true);
+        expect(bindTape("s-replay", "readme-typo", root)).toMatchObject({ name: "readme-typo" });
 
         const answered = await tapedSend(never, "v1/messages", "s-replay", {})("https://api.anthropic.com/v1/messages", post(request(NOW_SEAT, "# Environment\nYou have been invoked")));
         const text = await answered.text();
@@ -105,7 +105,13 @@ describe("모델 테이프", () =>
         expect(tapeForPrompt(PROMPT, root)).toBe("readme-typo");
         expect(tapeForPrompt(`  ${PROMPT}\n`, root)).toBe("readme-typo");
         expect(tapeForPrompt("녹취가 없을 아무 말", root)).toBeUndefined();
-        expect(bindTape("s-none", "없는-시나리오", root)).toBe(false);
+        expect(bindTape("s-none", "없는-시나리오", root)).toBeUndefined();
+    });
+
+    it("테이프로 도는 차례는 시나리오의 모델 · 노력 · 권한 방식으로 돈다. 입력칸에서 고른 것을 따르면 모델이 달라 짝지어지지 않고 뜰 때 섰던 승인 카드가 서지 않는다", () =>
+    {
+        expect(scenarioOptions({ ...scenario, effort: "low", mode: "default" })).toEqual({ model: "haiku-5.5", effort: "low", mode: "default" });
+        expect(scenarioOptions(scenario)).toEqual({ model: "haiku-5.5", mode: "auto" });
     });
 
     it("나란히 도는 두 세션은 서로의 테이프 줄을 가져가지 않는다", async () =>
