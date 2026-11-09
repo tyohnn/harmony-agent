@@ -1,0 +1,204 @@
+import { randomUUID } from "node:crypto";
+
+import { readAnchor, readCommentBody, threadsInView, type ThreadScope, type WidgetCommentThread, type WidgetThreadView } from "@os-playground/apps";
+import type { SessionEvent } from "@os-playground/session";
+
+import { personOf, type KernelConfig } from "./config";
+import { loadSession, type LiveSession } from "./registry";
+
+/**
+ * 앱 화면에 다는 댓글(2026-11-09, 2a, `docs/decisions/2026-11-09-앱-화면의-댓글은-세션을-보는-사람이-함께-보는-스레드다.md`).
+ *
+ * ⚠ **스레드는 그 세션을 볼 수 있는 사람이 함께 본다.** 세션을 읽는 길(`loadSession`)이 판정을 맡으므로, 볼 수 없는 세션(남의 DM · 비공개 채널 ·
+ *    다른 조직)은 목록에도 없고 모든 일이 `missing` 이다. 거부와 부재를 구분하지 않는다.
+ * ⚠ **어느 앱의 화면인지는 장부가 정한다.** 그 세션의 `app.widget` 사건에서 앱을 찾고, 그 세션에 없는 화면에는 스레드를 열지 않는다.
+ * ⚠ 댓글은 쓴 사람만 고치고, 스레드는 첫 댓글을 쓴 사람만 지운다(`forbidden`). 해결과 다시 열기는 그 세션을 보는 누구나 한다.
+ * ⚠ **댓글은 장부에만 남는다.** 세션의 사건으로 적지 않으므로 모델과 앱의 웹훅에 가지 않는다. 에이전트를 부르는 길은 2b 에서 따로 연다.
+ * ⚠ 사람만 댓글을 단다. 시스템이나 에이전트의 부름은 `missing` 이다.
+ */
+export type CommentFailure = "missing" | "forbidden" | "invalid";
+
+export type CommentOutcome<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly reason: CommentFailure; readonly message?: string };
+
+const fail = (reason: CommentFailure, message?: string): CommentOutcome<never> => ({ ok: false, reason, ...(message === undefined ? {} : { message }) });
+
+const widgetIn = (session: LiveSession, toolUseId: string): Extract<SessionEvent, { kind: "app.widget" }> | undefined =>
+    session.events
+        .map((timed) => timed.event)
+        .find((event): event is Extract<SessionEvent, { kind: "app.widget" }> => event.kind === "app.widget" && event.toolUseId === toolUseId);
+
+/** 댓글마다 쓴 이의 이름을 붙인다. 조직에서 빠진 사람은 「알 수 없는 사람」이다 */
+const viewsOf = async (threads: ReadonlyArray<WidgetCommentThread>, config: KernelConfig): Promise<ReadonlyArray<WidgetThreadView>> =>
+{
+    if (threads.length === 0)
+    {
+        return [];
+    }
+
+    const names = new Map((await config.store.listMembers(config.tenantId)).map((member) => [member.userId, member.name ?? ""]));
+
+    return threads.map((thread) => ({ ...thread, comments: thread.comments.map((comment) => ({ ...comment, authorName: names.get(comment.authorId) || "알 수 없는 사람" })) }));
+};
+
+/** 번호의 스레드와, 부른 사람이 그 세션을 볼 수 있을 때만 그 세션 */
+const threadSeen = async (threadId: string, config: KernelConfig): Promise<WidgetCommentThread | undefined> =>
+{
+    const thread = await config.store.getWidgetThread(config.tenantId, threadId);
+
+    return thread === undefined || personOf(config) === undefined || (await loadSession(thread.sessionId, config)) === undefined ? undefined : thread;
+};
+
+const single = async (thread: WidgetCommentThread | undefined, config: KernelConfig): Promise<CommentOutcome<WidgetThreadView>> =>
+{
+    const [view] = thread === undefined ? [] : await viewsOf([thread], config);
+
+    return view === undefined ? fail("missing") : { ok: true, value: view };
+};
+
+export interface ThreadListQuery
+{
+    readonly scope: ThreadScope;
+    readonly showResolved: boolean;
+}
+
+/** 그 세션(이나 그 화면)의 스레드. 새 것부터다. 볼 수 없는 세션이면 `undefined` 다 */
+export const widgetThreads = async (sessionId: string, query: ThreadListQuery, config: KernelConfig): Promise<ReadonlyArray<WidgetThreadView> | undefined> =>
+{
+    if (personOf(config) === undefined || (await loadSession(sessionId, config)) === undefined)
+    {
+        return undefined;
+    }
+
+    const threads = await config.store.listWidgetThreads(config.tenantId, {
+        sessionId,
+        ...(query.scope.kind === "widget" ? { toolUseId: query.scope.toolUseId } : {}),
+        ...(query.showResolved ? {} : { resolved: false }),
+    });
+
+    return threadsInView(await viewsOf(threads, config), query);
+};
+
+/** 그 세션의 화면 한 자리에 스레드를 연다 */
+export const openThread = async (sessionId: string, toolUseId: string, input: { readonly anchor: unknown; readonly body: unknown }, config: KernelConfig, now: Date = new Date()): Promise<CommentOutcome<WidgetThreadView>> =>
+{
+    const person = personOf(config);
+    const session = person === undefined ? undefined : await loadSession(sessionId, config);
+    const widget = session === undefined ? undefined : widgetIn(session, toolUseId);
+
+    if (person === undefined || widget === undefined)
+    {
+        return fail("missing");
+    }
+
+    const anchor = readAnchor(input.anchor);
+    const body = readCommentBody(input.body);
+
+    if (anchor === undefined)
+    {
+        return fail("invalid", "댓글을 달 자리를 다시 골라 주세요.");
+    }
+
+    if (!body.ok)
+    {
+        return fail("invalid", body.reason);
+    }
+
+    const opened = await config.store.openWidgetThread(config.tenantId, {
+        id: randomUUID(),
+        sessionId,
+        toolUseId,
+        appId: widget.appId,
+        anchor,
+        createdBy: person.userId,
+        commentId: randomUUID(),
+        body: body.body,
+        now: now.toISOString(),
+    });
+
+    return single(opened, config);
+};
+
+/** 스레드에 답한다 */
+export const replyThread = async (threadId: string, input: { readonly body: unknown }, config: KernelConfig, now: Date = new Date()): Promise<CommentOutcome<WidgetThreadView>> =>
+{
+    const person = personOf(config);
+    const thread = await threadSeen(threadId, config);
+
+    if (person === undefined || thread === undefined)
+    {
+        return fail("missing");
+    }
+
+    const body = readCommentBody(input.body);
+
+    if (!body.ok)
+    {
+        return fail("invalid", body.reason);
+    }
+
+    const added = await config.store.addWidgetComment(config.tenantId, { id: randomUUID(), threadId, authorKind: "person", authorId: person.userId, body: body.body, now: now.toISOString() });
+
+    return added === undefined ? fail("missing") : single(await config.store.getWidgetThread(config.tenantId, threadId), config);
+};
+
+/** 제 댓글을 고친다. 남의 댓글은 `forbidden` 이다 */
+export const editComment = async (threadId: string, commentId: string, input: { readonly body: unknown }, config: KernelConfig, now: Date = new Date()): Promise<CommentOutcome<WidgetThreadView>> =>
+{
+    const person = personOf(config);
+    const thread = await threadSeen(threadId, config);
+    const comment = thread?.comments.find((each) => each.id === commentId);
+
+    if (person === undefined || comment === undefined)
+    {
+        return fail("missing");
+    }
+
+    if (comment.authorKind !== "person" || comment.authorId !== person.userId)
+    {
+        return fail("forbidden", "내가 쓴 댓글만 고칠 수 있어요.");
+    }
+
+    const body = readCommentBody(input.body);
+
+    if (!body.ok)
+    {
+        return fail("invalid", body.reason);
+    }
+
+    await config.store.editWidgetComment(config.tenantId, { threadId, commentId, body: body.body, now: now.toISOString() });
+
+    return single(await config.store.getWidgetThread(config.tenantId, threadId), config);
+};
+
+/** 스레드를 해결하거나 다시 연다. 그 세션을 보는 누구나 한다 */
+export const resolveThread = async (threadId: string, resolved: boolean, config: KernelConfig, now: Date = new Date()): Promise<CommentOutcome<WidgetThreadView>> =>
+{
+    const person = personOf(config);
+    const thread = await threadSeen(threadId, config);
+
+    if (person === undefined || thread === undefined)
+    {
+        return fail("missing");
+    }
+
+    return single(await config.store.setWidgetThreadResolved(config.tenantId, threadId, resolved ? { by: person.userId, at: now.toISOString() } : undefined), config);
+};
+
+/** 스레드를 지운다. 첫 댓글을 쓴 사람만 지운다 */
+export const deleteThread = async (threadId: string, config: KernelConfig): Promise<CommentOutcome<true>> =>
+{
+    const person = personOf(config);
+    const thread = await threadSeen(threadId, config);
+
+    if (person === undefined || thread === undefined)
+    {
+        return fail("missing");
+    }
+
+    if (thread.createdBy !== person.userId)
+    {
+        return fail("forbidden", "스레드를 연 사람만 지울 수 있어요.");
+    }
+
+    return (await config.store.deleteWidgetThread(config.tenantId, threadId)) ? { ok: true, value: true } : fail("missing");
+};
