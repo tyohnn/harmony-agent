@@ -127,7 +127,7 @@ const snapshot = async (input: Result): Promise<Result> =>
 
     if (tab?.id === undefined)
     {
-        return { error: "열린 탭이 없어요. browser_open 으로 먼저 여세요." };
+        return { error: "열린 탭이 없어요. browser_open 으로 먼저 여세요." }; // ux-writing: 모델이 읽는 도구의 답이다. 부를 도구의 이름을 알려야 다음 걸음을 고른다
     }
 
     const read = snapshotText(axNodesOf(await cdp(tab.id, "Accessibility.getFullAXTree")), { interactive: input.interactive === true });
@@ -159,7 +159,7 @@ const click = async (input: Result): Promise<Result> =>
 
     if (tab?.id === undefined || objectId === undefined)
     {
-        return { error: `${String(input.ref)} 를 찾지 못했어요. browser_snapshot 으로 다시 읽어 주세요.` };
+        return { error: `${String(input.ref)} 를 찾지 못했어요. browser_snapshot 으로 다시 읽어 주세요.` }; // ux-writing: 모델이 읽는 도구의 답이다. ref 와 부를 도구의 이름이 다음 걸음이다
     }
 
     await cdp(tab.id, "Runtime.callFunctionOn", { objectId, functionDeclaration: "function() { this.scrollIntoView({ block: 'center' }); this.click(); }" });
@@ -175,7 +175,7 @@ const type = async (input: Result): Promise<Result> =>
 
     if (tab?.id === undefined || objectId === undefined)
     {
-        return { error: `${String(input.ref)} 를 찾지 못했어요. browser_snapshot 으로 다시 읽어 주세요.` };
+        return { error: `${String(input.ref)} 를 찾지 못했어요. browser_snapshot 으로 다시 읽어 주세요.` }; // ux-writing: 모델이 읽는 도구의 답이다. ref 와 부를 도구의 이름이 다음 걸음이다
     }
 
     // ⚠ 글은 키를 하나씩 보내지 않고 Input.insertText 로 넣는다. 한글 조합을 거치지 않아도 그대로 들어간다
@@ -220,7 +220,7 @@ const run = async (command: Command): Promise<Result> =>
             case "tabs":
                 return await tabs(command.input);
             default:
-                return { error: `모르는 명령이에요: ${command.kind}` };
+                return { error: `모르는 명령이에요: ${command.kind}` }; // ux-writing: 서버로 돌아가 모델이 읽는 답이다
         }
     }
     catch (error)
@@ -271,9 +271,15 @@ const poll = async (): Promise<void> =>
                 return;
             }
 
+            // ⚠ 401 이 아닌 실패(500 · 429 …)는 곧바로 돌아온다. 쉬지 않고 다시 물으면 앓는 서버를 더 누르므로 루프를 끝내고 다음 알람(30초)에 맡긴다
+            if (!response.ok)
+            {
+                return;
+            }
+
             await chrome.action.setBadgeText({ text: "" });
 
-            const command = response.ok ? commandOf(await response.json()) : undefined;
+            const command = commandOf(await response.json());
 
             if (command !== undefined)
             {

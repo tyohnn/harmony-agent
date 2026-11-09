@@ -47,8 +47,8 @@ function BlankPage()
         <Empty className="absolute inset-0 bg-background">
             <EmptyHeader>
                 <EmptyMedia variant="icon"><Globe aria-hidden /></EmptyMedia>
-                <EmptyTitle>에이전트와 함께 브라우징하기</EmptyTitle>
-                <EmptyDescription>URL을 입력하거나 에이전트에게 열어 달라고 하세요.</EmptyDescription>
+                <EmptyTitle>브라우저가 비어 있어요</EmptyTitle>
+                <EmptyDescription>주소를 적거나 에이전트에게 열어 달라고 해 보세요.</EmptyDescription>
             </EmptyHeader>
         </Empty>
     );

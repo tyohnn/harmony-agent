@@ -74,7 +74,7 @@ const save = async (): Promise<void> =>
 
     await chrome.storage.local.set({ server, token });
     field("token").value = "";
-    show("이었어요. 이제 DM 의 에이전트가 이 브라우저를 쓸 수 있어요.");
+    show("이제 DM의 에이전트가 이 브라우저를 쓸 수 있어요.");
 };
 
 const clear = async (): Promise<void> =>

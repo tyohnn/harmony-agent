@@ -59,7 +59,6 @@ function CreateForm({ onCreated }: { readonly onCreated: () => void })
                 <li>Chrome에 「OS Playground 브라우저 잇기」 확장을 설치해요.</li>
                 <li>이 브라우저의 이름을 적고 열쇠를 만들어요.</li>
                 <li>확장의 설정에 창 주소와 열쇠를 붙여 넣어요.</li>
-                <li>처음 가는 사이트는 열기 전에 물어봐요.</li>
             </ol>
             <form
                 className="flex flex-wrap items-center gap-2"
@@ -179,7 +178,6 @@ export function BrowserLinkScreen()
 
     return (
         <ScreenFrame title="브라우저 잇기">
-            <p className="text-muted-foreground">DM에서 에이전트가 내 Chrome으로 사이트를 열고 읽을 수 있어요.</p>
             <CreateForm onCreated={load} />
             {error === null ? null : <ErrorText size="sm">{error}</ErrorText>}
             <Card className="p-0">
