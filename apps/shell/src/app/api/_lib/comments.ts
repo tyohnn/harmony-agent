@@ -15,18 +15,20 @@ export const commentResponse = <T>(outcome: CommentOutcome<T>, status = 200): Re
     switch (outcome.reason)
     {
         case "missing":
-            return Response.json({ error: "댓글을 찾을 수 없어요." }, { status: 404 });
+            return Response.json({ error: "댓글을 찾을 수 없어요. 새로고침해 주세요." }, { status: 404 });
         case "forbidden":
-            return Response.json({ error: outcome.message ?? "할 수 없는 일이에요." }, { status: 403 });
+            return Response.json({ error: outcome.message ?? "이 댓글을 쓴 사람만 할 수 있어요." }, { status: 403 });
         case "invalid":
-            return Response.json({ error: outcome.message ?? "댓글의 모양이 맞지 않아요." }, { status: 400 });
+            return Response.json({ error: outcome.message ?? "댓글을 확인해 주세요." }, { status: 400 });
     }
 };
+
+const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> => typeof value === "object" && value !== null && !Array.isArray(value);
 
 /** 본문을 JSON 으로 읽는다. 읽지 못하면 빈 객체다 */
 export const bodyOf = async (request: Request): Promise<Readonly<Record<string, unknown>>> =>
 {
     const body: unknown = await request.json().catch(() => null);
 
-    return typeof body === "object" && body !== null && !Array.isArray(body) ? (body as Readonly<Record<string, unknown>>) : {};
+    return isRecord(body) ? body : {};
 };

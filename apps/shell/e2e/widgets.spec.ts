@@ -235,7 +235,7 @@ test.describe("앱 화면 7b", () =>
 
         await card.click({ position: { x: 20, y: 10 } });
 
-        const draft = overlay.getByRole("region", { name: "이 위치에 댓글 남기기…" });
+        const draft = overlay.getByRole("region", { name: "새 댓글", exact: true });
 
         await expect(draft).toBeVisible();
 
@@ -248,31 +248,31 @@ test.describe("앱 화면 7b", () =>
         const body = `카드 이름을 바꿔 주세요 ${crypto.randomUUID().slice(0, 6)}`;
 
         await draft.getByRole("textbox").fill(body);
-        await draft.getByRole("button", { name: "남기기" }).click();
+        await draft.getByRole("button", { name: "댓글 남기기" }).click();
 
         // 남기면 스레드 칸이 열리고, 화면 안 그 자리에 핀이 선다
-        const thread = overlay.getByRole("region", { name: "댓글 스레드" });
+        const thread = overlay.getByRole("region", { name: "댓글", exact: true });
 
         await expect(thread).toBeVisible();
 
         const pin = view.locator("[data-os-pin]");
 
         await expect(pin).toHaveCount(1);
-        await thread.getByRole("textbox", { name: "답글 남기기…" }).fill("「우유 두 통」은 어때요?");
-        await thread.getByRole("button", { name: "남기기" }).click();
+        await thread.getByRole("textbox", { name: "답글", exact: true }).fill("「우유 두 통」은 어때요?");
+        await thread.getByRole("button", { name: "답글 남기기" }).click();
         await expect(thread).toContainText("「우유 두 통」은 어때요?");
         await thread.getByRole("button", { name: "닫기" }).click();
 
         // 「전체 댓글」에 줄이 서고, 핀을 누르면 그 스레드가 다시 열린다
-        await expect(list.getByRole("listitem").filter({ hasText: body })).toContainText("1 답글");
+        await expect(list.getByRole("listitem").filter({ hasText: body })).toContainText("답글 1개");
         await pin.click();
         await expect(thread).toBeVisible();
 
         // 해결하면 핀과 줄이 빠지고, 「해결됨 표시」를 켜면 줄이 다시 선다
-        await thread.getByRole("button", { name: "해결" }).click();
+        await thread.getByRole("button", { name: "해결로 표시" }).click();
         await expect(pin).toHaveCount(0);
         await expect(list.getByRole("listitem").filter({ hasText: body })).toHaveCount(0);
-        await list.getByRole("button", { name: "댓글 거르기" }).click();
+        await list.getByRole("button", { name: "댓글 걸러 보기" }).click();
         await page.getByRole("menuitemcheckbox", { name: "해결됨 표시" }).click();
         await page.keyboard.press("Escape");
         await expect(list.getByRole("listitem").filter({ hasText: body })).toHaveAttribute("data-resolved", "true");

@@ -44,7 +44,7 @@ const threadOf = (value: unknown): WidgetThreadView | undefined =>
     return Option.isSome(decoded) && anchor !== undefined ? { ...decoded.value, anchor } : undefined;
 };
 
-const FAILED = "댓글을 주고받지 못했어요. 다시 해 주세요.";
+const FAILED = "댓글을 처리하지 못했어요. 잠시 뒤 다시 해 주세요.";
 
 const call = async (url: string, init?: RequestInit): Promise<CommentResult<unknown>> =>
 {
