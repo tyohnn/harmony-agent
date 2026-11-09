@@ -3,7 +3,7 @@ import { dirname, join } from "node:path";
 import { seatFolder } from "@os-playground/agents";
 
 import { homesDir } from "./instances";
-import { seedFolder } from "./workspace";
+import { seedFolder, seedFolderFrom, type Seed } from "./workspace";
 
 /**
  * 배포 × 자리의 디스크(실행 구조 C-3). 자리 하나(프로젝트 채널 · 팀 채널 · DM)마다 작업 폴더와 드라이브를 따로 둔다. 로컬 어댑터는 옛 홈 폴더 옆의
@@ -83,6 +83,27 @@ export const prepareSeat = (root: string, seat: string): SeatPlaces | undefined 
     if (places !== undefined)
     {
         seedFolder(root, places.work);
+    }
+
+    return places;
+};
+
+/**
+ * 자리의 작업 폴더를 원본으로 마련한다(2026-11-08). 원본이 없으면 본보기다. 이미 있으면 원본을 읽지 않고 그대로 쓴다. 원본을 받지 못하면 던지고
+ * 폴더는 서지 않는다. 자리의 이름이 밖으로 나가면 `undefined` 다
+ */
+export const prepareSeatFrom = async (root: string, seat: string, seed: (() => Promise<Seed>) | undefined): Promise<SeatPlaces | undefined> =>
+{
+    if (seed === undefined)
+    {
+        return prepareSeat(root, seat);
+    }
+
+    const places = seatPlaces(seat);
+
+    if (places !== undefined)
+    {
+        await seedFolderFrom(places.work, seed);
     }
 
     return places;

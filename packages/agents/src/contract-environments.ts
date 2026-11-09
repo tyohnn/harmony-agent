@@ -112,6 +112,28 @@ export const environmentContract = (ready: () => Promise<Store>, A: string, B: s
         expect(await store.updateEnvironment(B, made.id, { metadata: { 훔침: "x" } }, "2026-11-05T06:00:00.000Z")).toBeUndefined();
     });
 
+    it("환경의 저장소를 적고 다시 읽으면 그대로다", async () =>
+    {
+        const store = await ready();
+        const repository = { type: "github" as const, owner: "tyohnn", name: "os-playground", branch: "main" };
+        const created = await store.createEnvironment(A, draft("저장소", { computer: { ...blankEnvironmentDraft().computer, repository } }));
+
+        expect(created.computer.repository).toEqual(repository);
+        expect((await store.getEnvironment(A, created.id))?.computer.repository).toEqual(repository);
+        expect(await store.getEnvironment(B, created.id)).toBeUndefined();
+    });
+
+    it("환경을 고칠 때 저장소를 비우면 지운다", async () =>
+    {
+        const store = await ready();
+        const repository = { type: "github" as const, owner: "tyohnn", name: "os-playground" };
+        const created = await store.createEnvironment(A, draft("저장소 비우기", { computer: { ...blankEnvironmentDraft().computer, repository } }));
+        const cleared = await store.updateEnvironment(A, created.id, { computer: blankEnvironmentDraft().computer }, "2026-11-05T03:00:00.000Z");
+
+        expect(cleared === undefined || cleared === "archived" ? cleared : cleared.computer.repository).toBeUndefined();
+        expect((await store.getEnvironment(A, created.id))?.computer).toEqual(blankEnvironmentDraft().computer);
+    });
+
     it("보관한 환경은 고치지 못하고(archived), 다시 보관해도 처음 보관한 때를 두며, 기본 환경은 보관하지 못한다", async () =>
     {
         const store = await ready();

@@ -64,7 +64,7 @@ export const computerDrift = (computer: Pick<Computer, "environmentId" | "spec">
 };
 
 /** 설정에서 바뀐 자리. 화면이 「무엇이 바뀌었는지」를 적는다 */
-export type SpecPart = "networking" | "packages" | "resources" | "app_credentials";
+export type SpecPart = "networking" | "packages" | "resources" | "app_credentials" | "repository";
 
 export const driftedParts = (before: EnvironmentSpec, after: EnvironmentSpec): ReadonlyArray<SpecPart> =>
     ([
@@ -72,4 +72,5 @@ export const driftedParts = (before: EnvironmentSpec, after: EnvironmentSpec): R
         ["packages", before.config.packages ?? {}, after.config.packages ?? {}],
         ["resources", before.computer.resources, after.computer.resources],
         ["app_credentials", before.computer.app_credentials, after.computer.app_credentials],
+        ["repository", before.computer.repository ?? null, after.computer.repository ?? null],
     ] as const).flatMap(([part, left, right]) => (sameJson(left, right) ? [] : [part]));

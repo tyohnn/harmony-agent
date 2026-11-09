@@ -8,6 +8,7 @@ import type { DeploymentStore } from "./store-deployments";
 import type { DriveStore } from "./store-drive";
 import type { DriveDownloadStore } from "./store-drive-downloads";
 import type { EnvironmentStore } from "./store-environments";
+import type { GithubInstallationStore } from "./store-github";
 import type { InboxStore } from "./store-inbox";
 import type { LinkPreferenceStore } from "./store-links";
 import type { WidgetCommentStore } from "./store-widget-comments";
@@ -46,6 +47,7 @@ export interface Store extends
     DriveStore,
     DefinitionStore,
     EnvironmentStore,
+    GithubInstallationStore,
     DeploymentStore,
     AppLedgerStore,
     InboxStore,

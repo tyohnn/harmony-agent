@@ -77,6 +77,10 @@
     "apps/shell/e2e/environments.spec.ts": {
         "tests": 4
     },
+    "apps/shell/e2e/github.spec.ts": {
+        "tests": 1,
+        "why": "환경의 저장소(2026-11-08). 깃허브의 설치 화면을 지나 콜백으로 돌아와 로그인 쿠키를 지킨 채 조직에 설치가 붙고, 환경 양식의 저장소 칸이 그 설치의 목록으로 서는 것은 창 · 가짜 깃허브 · 브라우저의 이동을 함께 띄워야 보인다. 설치를 붙이는 판정은 커널의 github-app.test.ts, 양식의 왕복은 environments.test.ts 가 잰다"
+    },
     "apps/shell/e2e/memory-tab.spec.ts": {
         "tests": 1
     },

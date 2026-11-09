@@ -14,6 +14,7 @@ import type { DriveDownload } from "./store-drive-downloads";
 import type { TurnShelf } from "./memory-system-turns";
 import type { TranscriptEntry } from "./store-transcripts";
 import type { Environment } from "./environment";
+import type { GithubInstallation } from "./github-installation";
 import type { LocalAccount } from "./identity";
 import type { Notification } from "./inbox";
 import type { Memory, MemoryStore, MemoryVersion } from "./memory";
@@ -119,6 +120,8 @@ export interface LedgerState
     browserCommands: Record<string, BrowserCommand>;
     /** `<사람>/<호스트>` 마다 「항상 허용」한 호스트(2026-11-09) */
     browserHosts: Record<string, BrowserHostGrant>;
+    /** 테넌트마다 조직의 깃허브 앱 설치(2026-11-08) */
+    githubInstallations: Record<string, GithubInstallation>;
     /** 열쇠(`attachmentKey`)마다 앱 · 독립 스킬을 팀 · 프로젝트 · 배포에 붙인 줄(2026-11-06). 테넌트가 열쇠 앞에 붙는다 */
     attachments: Record<string, Attachment>;
     /** 번호마다 조직의 독립 스킬과, 스킬 번호마다 쌓인 판(2026-11-06) */
@@ -218,6 +221,7 @@ export const emptyLedger = (): LedgerState => ({
     browserLinks: {},
     browserCommands: {},
     browserHosts: {},
+    githubInstallations: {},
     attachments: {},
     orgSkills: {},
     skillVersions: {},

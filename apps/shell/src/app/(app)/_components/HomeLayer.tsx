@@ -5,8 +5,9 @@ import Link from "next/link";
 
 import { Button } from "@os-playground/ui/components/button";
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@os-playground/ui/components/sidebar";
-import { Hash, Lock, Pencil, Plus, Search } from "@os-playground/ui/icons";
+import { Pencil, Plus, Search } from "@os-playground/ui/icons";
 
+import { ChannelMark } from "@/components/channel/ChannelMark";
 import { BrowseTeamsDialog } from "@/components/teams/BrowseTeamsDialog";
 import { type ChannelRef, type DirectRow, type SidebarSections } from "@/lib/nav";
 import { paths } from "@/lib/paths";
@@ -97,12 +98,12 @@ export function HomeLayer({ pathname, current, activeSession, sections, onSearch
                         {sections.teams.map((team) => (
                             <SidebarMenuItem key={team.id}>
                                 <SidebarMenuButton render={<Link href={paths.team(team.id)} />} isActive={current?.kind === "team" && current.id === team.id}>
-                                    {team.closed ? <Lock aria-label="비공개" /> : <Hash aria-hidden />}
+                                    <ChannelMark visibility={team.closed ? "private" : "public"} />
                                     <span className="truncate">{team.name}</span>
                                 </SidebarMenuButton>
                             </SidebarMenuItem>
                         ))}
-                        {sections.teams.length === 0 ? <li className="px-2 py-1 text-[length:var(--ui-text-xs)] text-muted-foreground">팀을 만들면 팀 채널이 생겨요.</li> : null}
+                        {sections.teams.length === 0 ? <li className="px-2 py-1 text-[length:var(--ui-text-xs)] text-muted-foreground">아직 팀이 없어요.</li> : null}
                         </>
                     )}
             </NavSection>
@@ -114,13 +115,12 @@ export function HomeLayer({ pathname, current, activeSession, sections, onSearch
                         <>
                         {sections.channels.map((channel) =>
                         {
-                            const Mark = channel.closed ? Lock : Hash;
                             const shown = channel.teams.slice(0, BADGES);
 
                             return (
                                 <SidebarMenuItem key={channel.id}>
                                     <SidebarMenuButton render={<Link href={paths.project(channel.id)} />} isActive={current?.kind === "project" && current.id === channel.id}>
-                                        <Mark aria-hidden />
+                                        <ChannelMark visibility={channel.closed ? "private" : "public"} />
                                         <span className="min-w-0 truncate">{channel.name}</span>
                                         <span className="ml-auto flex shrink-0 gap-1" aria-label={channel.teams.length === 0 ? undefined : `참여한 팀 ${channel.teams.map((team) => team.name).join(", ")}`}>
                                             {shown.map((team) => (

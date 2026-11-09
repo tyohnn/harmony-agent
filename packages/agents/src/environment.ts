@@ -1,6 +1,7 @@
 import { Option, Schema } from "effect";
 
 import { Hostings, metadataEntryIssues, Metadata, type Hosting, type MetadataIssueKind } from "./environment-metadata";
+import { RepositorySource, repositoryIssues, type RepositoryIssueKind } from "./environment-repository";
 import { EnvironmentSecretsDraft, type EnvironmentSecretsView, type SecretIssueKind } from "./environment-secrets";
 
 /**
@@ -71,6 +72,8 @@ export type AppCredentialAccess = typeof AppCredentialAccess.Type;
 export const ComputerSpec = Schema.Struct({
     resources: Schema.Struct({ vcpus: Schema.Number }),
     app_credentials: AppCredentialAccess,
+    /** 작업 폴더를 펼칠 저장소(`environment-repository.ts`). 비우면 지금처럼 선다 */
+    repository: Schema.optionalKey(RepositorySource),
 });
 
 export type ComputerSpec = typeof ComputerSpec.Type;
@@ -203,6 +206,7 @@ export type EnvironmentIssueKind =
     | "invalid_app_id"
     | "duplicate_app"
     | "hosting_locked"
+    | RepositoryIssueKind
     | MetadataIssueKind
     | SecretIssueKind;
 
@@ -295,6 +299,7 @@ export const environmentIssues = (draft: EnvironmentDraft): ReadonlyArray<Enviro
         ...networkIssues(draft.config),
         ...packageIssues(draft.config.packages),
         ...computerIssues(draft.computer),
+        ...repositoryIssues(draft.computer.repository),
         ...metadataIssues(draft.metadata),
     ];
 };
