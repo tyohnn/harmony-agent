@@ -12,11 +12,13 @@ import { FileText, Folder, MessageCircle, MoreVertical, SquareCheck, Users } fro
 import { DriveBrowser } from "@/components/drive/DriveBrowser";
 import { RightPanels } from "@/components/panels/RightPanels";
 import { storedOptions } from "@/components/session/useCapabilities";
-import { channelFeed, completeThread, joinChannel, postToChannel, replyInThread, type ChannelFeed, type ChannelKind } from "@/lib/channelApi";
+import { channelFeed, completeThread, joinChannel, postToChannel, replyInThread, type ChannelCandidate, type ChannelFeed, type ChannelKind } from "@/lib/channelApi";
 import { listSpace, type DriveEntry } from "@/lib/driveApi";
+import { paths } from "@/lib/paths";
+import { addMember } from "@/lib/teamsApi";
 import { ErrorText } from "@/components/screen/ErrorText";
 
-import { ChannelComposer } from "./ChannelComposer";
+import { ChannelComposer, type ChannelComposerMentions } from "./ChannelComposer";
 import { ChannelFrame } from "./ChannelFrame";
 import { ChannelSessionLink } from "./ChannelSessionLink";
 import { JoinBar } from "./JoinBar";
@@ -93,7 +95,9 @@ export function ChannelScreen({ kind, id, onTitle, starred, onStar, members, men
         return onMissing;
     }
 
-    const names = feed?.roster.map((member) => member.name) ?? [];
+    const candidates = feed?.mentionable ?? [];
+    // ⚠ 본문에서 강조하는 이름은 구성원(에이전트 · 사람)이다. 채널에 없는 에이전트를 부른 글은 강조하지 않는다
+    const names = [...new Set([...(feed?.roster ?? []).map((member) => member.name), ...candidates.filter((candidate) => candidate.inChannel).map((candidate) => candidate.name)])];
     const agentNames = new Map((feed?.roster ?? []).map((member) => [member.instanceId, member.name]));
     const items: ReadonlyArray<ChannelItem> = [
         ...system,
@@ -113,6 +117,17 @@ export function ChannelScreen({ kind, id, onTitle, starred, onStar, members, men
 
         return sent.ok;
     };
+    // ⚠ 채널에 없는 에이전트는 팀 채널에서만 후보로 서므로(`mentionCandidatesOf`) 더하는 길도 팀원 더하기 하나다
+    const addAgent = async (candidate: ChannelCandidate): Promise<boolean> =>
+    {
+        const sent = await addMember(id, { type: "instance", instanceId: candidate.id });
+
+        setError(sent.ok ? null : sent.error);
+        load();
+
+        return sent.ok;
+    };
+    const composer: ChannelComposerMentions = { candidates, channelName: name, addHref: paths.newAgent(), ...(kind === "team" ? { onAddAgent: addAgent } : {}) };
     const blocked = feed === null || feed.member ? undefined : <JoinBar canJoin={feed.canJoin} onJoin={join} />;
 
     const pane = (
@@ -151,7 +166,7 @@ export function ChannelScreen({ kind, id, onTitle, starred, onStar, members, men
                                 {error === null ? null : <ErrorText size="sm">{error}</ErrorText>}
                                 {blocked ?? <ChannelComposer
                                     placeholder={`#${name}에 메시지 보내기`}
-                                    names={names}
+                                    {...composer}
                                     onSubmit={async (text) =>
                                     {
                                         const sent = await postToChannel(kind, id, text, storedOptions());
@@ -201,6 +216,7 @@ export function ChannelScreen({ kind, id, onTitle, starred, onStar, members, men
                                         key={open.id}
                                         post={open}
                                         names={names}
+                                        composer={composer}
                                         {...(blocked === undefined ? {} : { blocked })}
                                         onReply={async (text) =>
                                         {
@@ -258,7 +274,7 @@ export function ChannelScreenPending({ kind }: { readonly kind: ChannelKind })
                                 <>
                                     <div className="min-h-0 flex-1 overflow-y-auto"><ChannelFeedPending /></div>
                                     <fieldset disabled className="flex flex-col gap-1 px-5 pb-4">
-                                        <ChannelComposer placeholder="" names={[]} onSubmit={refuse} />
+                                        <ChannelComposer placeholder="" candidates={[]} onSubmit={refuse} />
                                     </fieldset>
                                 </>
                             ),

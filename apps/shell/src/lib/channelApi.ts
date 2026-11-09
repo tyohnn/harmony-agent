@@ -18,6 +18,11 @@ export type ThreadStatus = typeof Status.Type;
 
 const Callable = Schema.Struct({ instanceId: Schema.String, name: Schema.String });
 
+/** 입력칸의 `@` 후보. 구성원 에이전트 · 구성원 사람 · 채널에 없는 에이전트(`inChannel: false`, 고르면 더할지 묻는다) 차례다 */
+export const ChannelCandidate = Schema.Struct({ kind: Schema.Literals(["agent", "person"]), id: Schema.String, name: Schema.String, inChannel: Schema.Boolean });
+
+export type ChannelCandidate = typeof ChannelCandidate.Type;
+
 /** 코디네이터의 줄(10c-5)이 스레드에 세우는 말: 사람이 남긴 말 · 에이전트가 전한 말 · 코디네이터의 답 */
 const CoordinatorLine = Schema.Struct({ at: Schema.String, role: Schema.Literals(["human", "relay", "coordinator"]), who: Schema.String, text: Schema.String });
 
@@ -66,6 +71,7 @@ export const ChannelFeed = Schema.Struct({
     channelSession: Schema.optionalKey(ChannelSession),
     coordinator: Schema.optionalKey(Callable),
     roster: Schema.Array(Callable),
+    mentionable: Schema.Array(ChannelCandidate),
     posts: Schema.Array(Post),
 });
 
