@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { checkedLabel, connectorFor, domainBadge, mcpJsonFile, serverFindings, toolAvailability, toolRows, toolsBadge } from "./mcp-tab";
+import { availabilityOf, checkedLabel, connectorFor, domainBadge, mcpJsonFile, serverFindings, toolAvailability, toolRows, toolsBadge } from "./mcp-tab";
 import type { DevConnectorRow, ScanView } from "./store";
 
 const row = (id: string, url: string, status: DevConnectorRow["connector"]["status"] = "registered"): DevConnectorRow => ({
@@ -62,12 +62,15 @@ describe("MCP 탭", () =>
         expect(JSON.parse(mcpJsonFile("todo", "https://cards.example.com/mcp"))).toEqual({ mcpServers: { todo: { type: "streamable-http", url: "https://cards.example.com/mcp" } } });
     });
 
-    it("게시하지 않은 판의 도구는 모두 게시 전이고, 게시한 판에서는 보일 도구만 게시됨이며 나머지는 보류다", () =>
+    it("게시하지 않은 판의 도구는 모두 게시 전이고, 게시한 판에서는 보일 도구만 게시됨이며 나머지는 스토어에 안 보인다", () =>
     {
         expect(toolAvailability("list_cards", { published: false, approvedTools: ["list_cards"] }).label).toBe("게시 전");
         expect(toolAvailability("list_cards", { published: true, approvedTools: ["list_cards"] }).label).toBe("게시됨");
-        expect(toolAvailability("drop_card", { published: true, approvedTools: ["list_cards"] }).label).toBe("보류");
+        expect(toolAvailability("drop_card", { published: true, approvedTools: ["list_cards"] }).label).toBe("스토어에 안 보여요");
         expect(toolAvailability("drop_card", { published: true }).label).toBe("게시됨");
+        expect(availabilityOf("v1", { versionId: "v1", approvedTools: ["list_cards"] })).toEqual({ published: true, approvedTools: ["list_cards"] });
+        expect(availabilityOf("v2", { versionId: "v1" })).toEqual({ published: false });
+        expect(availabilityOf("v1", undefined)).toEqual({ published: false });
     });
 
     it("마지막 확인은 지금과 견주지 않고 그 시각을 적고, 읽지 못하는 시각은 알 수 없음이다", () =>

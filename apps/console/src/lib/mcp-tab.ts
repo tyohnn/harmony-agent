@@ -101,13 +101,19 @@ export interface Availability
     readonly approvedTools?: ReadonlyArray<string>;
 }
 
-/** 도구 하나가 스토어에서 보이는가. 게시하지 않은 판이면 모두 게시 전이고, 게시한 판에서 보일 도구에 없으면 보류다 */
+/** 내 앱 목록의 스토어 목록으로 이 판의 게시 여부를 짓는다 */
+export const availabilityOf = (versionId: string, listing: { readonly versionId: string; readonly approvedTools?: ReadonlyArray<string> } | undefined): Availability =>
+    listing?.versionId === versionId
+        ? { published: true, ...(listing.approvedTools === undefined ? {} : { approvedTools: listing.approvedTools }) }
+        : { published: false };
+
+/** 도구 하나가 스토어에서 보이는가. 게시하지 않은 판이면 모두 게시 전이고, 게시한 판에서 보일 도구에 없으면 스토어에 안 보인다 */
 export const toolAvailability = (name: string, availability: Availability): Badge =>
     !availability.published
         ? { label: "게시 전", tone: "neutral" }
         : availability.approvedTools === undefined || availability.approvedTools.includes(name)
             ? { label: "게시됨", tone: "success" }
-            : { label: "보류", tone: "warning" };
+            : { label: "스토어에 안 보여요", tone: "warning" };
 
 /** 마지막으로 확인한 때. 지금과 견주지 않고 그 시각을 적는다(렌더 중에 지금을 읽지 않는다) */
 export const checkedLabel = (iso: string, timeZone?: string): string =>

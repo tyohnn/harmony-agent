@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 
 import { StatusBadge } from "@os-playground/blocks/status-badge";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@os-playground/ui/components/table";
 
 import type { BundleReadView, CheckView } from "@/lib/store";
 import { skillStatus } from "@/lib/submit-form";
@@ -27,10 +28,10 @@ function Url({ href }: { readonly href: string | undefined })
     return href === undefined ? <span className="text-muted-foreground">없음</span> : <a href={href} target="_blank" rel="noreferrer" className="underline underline-offset-4">{href}</a>;
 }
 
-/** 메타데이터 제목 옆의 배지. 그 무리의 발견한 것이 없으면 초록이다 */
+/** 메타데이터 제목 옆의 배지. 그 무리에 고칠 것이 없으면 초록이다 */
 function FindingsBadge({ count }: { readonly count: number })
 {
-    return <StatusBadge tone={count === 0 ? "success" : "danger"} label={count === 0 ? "발견한 것 없음" : `발견한 것 ${count}개`} />;
+    return <StatusBadge tone={count === 0 ? "success" : "danger"} label={count === 0 ? "문제 없음" : `고칠 것 ${count}개`} />;
 }
 
 export function MetadataPanel({ read, metadataFindings, checks }: { readonly read: BundleReadView; readonly metadataFindings: number; readonly checks: ReadonlyArray<CheckView> })
@@ -62,25 +63,29 @@ export function MetadataPanel({ read, metadataFindings, checks }: { readonly rea
                 {read.skills.length === 0
                     ? <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">스킬이 없어요.</p>
                     : (
-                        <div role="table" aria-label="스킬" className="flex flex-col text-[length:var(--ui-text-sm)]">
-                            <div role="row" className="grid grid-cols-[minmax(0,1fr)_minmax(0,3fr)_minmax(0,1fr)] gap-4 border-b px-1 py-2 text-muted-foreground">
-                                <span role="columnheader">스킬</span>
-                                <span role="columnheader">설명</span>
-                                <span role="columnheader" className="text-right">상태</span>
-                            </div>
-                            {read.skills.map((skill) =>
-                            {
-                                const status = skillStatus(skill.path ?? `skills/${skill.name}/SKILL.md`, checks);
+                        <Table aria-label="스킬" className="text-[length:var(--ui-text-sm)]">
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead className="w-40">스킬</TableHead>
+                                    <TableHead>설명</TableHead>
+                                    <TableHead className="w-28 text-right">상태</TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {read.skills.map((skill) =>
+                                {
+                                    const status = skillStatus(skill.path ?? `skills/${skill.name}/SKILL.md`, checks);
 
-                                return (
-                                    <div role="row" key={skill.name} data-skill={skill.name} className="grid grid-cols-[minmax(0,1fr)_minmax(0,3fr)_minmax(0,1fr)] items-start gap-4 border-b px-1 py-3">
-                                        <code role="cell" className="font-medium break-all">{skill.name}</code>
-                                        <span role="cell" className="text-muted-foreground">{skill.description}</span>
-                                        <span role="cell" className="text-right"><StatusBadge tone={status.ok ? "success" : "danger"} label={status.label} /></span>
-                                    </div>
-                                );
-                            })}
-                        </div>
+                                    return (
+                                        <TableRow key={skill.name} data-skill={skill.name}>
+                                            <TableCell className="align-top"><code className="font-medium">{skill.name}</code></TableCell>
+                                            <TableCell className="whitespace-normal align-top text-muted-foreground">{skill.description}</TableCell>
+                                            <TableCell className="align-top text-right"><StatusBadge tone={status.ok ? "success" : "danger"} label={status.label} /></TableCell>
+                                        </TableRow>
+                                    );
+                                })}
+                            </TableBody>
+                        </Table>
                     )}
             </section>
             {read.prompts.length === 0

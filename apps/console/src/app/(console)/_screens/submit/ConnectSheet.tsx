@@ -44,6 +44,20 @@ function CopyButton({ text, label }: { readonly text: string; readonly label: st
     );
 }
 
+/** 도메인 증명의 한 줄(주소 · 토큰). 값과 복사 단추 */
+function ProofRow({ label, value, slot }: { readonly label: string; readonly value: string; readonly slot?: string })
+{
+    return (
+        <div className="flex items-start gap-2">
+            <div className="flex min-w-0 flex-1 flex-col gap-1">
+                <span className="text-muted-foreground">{label}</span>
+                <code data-slot={slot} className="break-all text-[length:var(--ui-text-xs)]">{value}</code>
+            </div>
+            <CopyButton text={value} label={label} />
+        </div>
+    );
+}
+
 function Section({ title, children }: { readonly title: string; readonly children: ReactNode })
 {
     return (
@@ -115,22 +129,10 @@ export function ConnectSheet({ open, onOpenChange, url, row, busy, note, onScan,
                                             {verified ? <CircleCheck className="size-4 text-success" /> : <X className="size-4 text-destructive" />}
                                             {verified ? "도메인을 확인했어요" : "도메인을 아직 확인하지 않았어요"}
                                         </span>
-                                        <p className="text-muted-foreground">{verified ? "확인에 쓴 증명 토큰이에요. 서버의 파일은 지우지 말고 그대로 두세요." : "서버가 아래 주소에서 토큰을 그대로 내려 주면 확인돼요."}</p>
+                                        <p className="text-muted-foreground">{verified ? "확인에 쓴 값이에요. 아래 주소의 파일은 지우지 말고 그대로 두세요." : "서버가 아래 주소에서 토큰을 그대로 내려 주면 확인돼요."}</p>
                                         <div data-slot="domain-proof" className="flex flex-col gap-3 rounded-xl border px-4 py-3">
-                                            <div className="flex items-start gap-2">
-                                                <div className="flex min-w-0 flex-1 flex-col gap-1">
-                                                    <span className="text-muted-foreground">주소</span>
-                                                    <code className="break-all text-[length:var(--ui-text-xs)]">{row.challenge.url}</code>
-                                                </div>
-                                                <CopyButton text={row.challenge.url} label="주소" />
-                                            </div>
-                                            <div className="flex items-start gap-2">
-                                                <div className="flex min-w-0 flex-1 flex-col gap-1">
-                                                    <span className="text-muted-foreground">토큰</span>
-                                                    <code data-slot="challenge-token" className="break-all text-[length:var(--ui-text-xs)]">{row.challenge.token}</code>
-                                                </div>
-                                                <CopyButton text={row.challenge.token} label="토큰" />
-                                            </div>
+                                            <ProofRow label="주소" value={row.challenge.url} />
+                                            <ProofRow label="토큰" value={row.challenge.token} slot="challenge-token" />
                                         </div>
                                         {verified ? null : <div><Button onClick={onVerify} disabled={busy !== null}>{busy === "verify" ? <Spinner /> : null}도메인 확인</Button></div>}
                                     </Section>

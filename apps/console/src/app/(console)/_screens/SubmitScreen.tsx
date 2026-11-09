@@ -11,6 +11,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@os-playground/ui/comp
 
 import { ErrorText } from "@/components/screen/ErrorText";
 import { TopBar } from "@/components/screen/ScreenFrame";
+import { availabilityOf, type Availability } from "@/lib/mcp-tab";
 import { paths } from "@/lib/paths";
 import { json, read, send } from "@/lib/request";
 import { CheckView, DevBundleView, ReviewDraftView, SUBMISSION_STATUS, VersionView } from "@/lib/store";
@@ -42,9 +43,8 @@ interface Loaded
     readonly version: VersionView;
     readonly checks: ReadonlyArray<CheckView>;
     readonly versions: ReadonlyArray<VersionView>;
-    readonly published: boolean;
-    /** 게시한 판이면 스토어에 보일 도구. 없으면 거르지 않는다 */
-    readonly approvedTools?: ReadonlyArray<string>;
+    /** 스토어의 목록이 이 판을 가리키는가와 보일 도구 */
+    readonly availability: Availability;
 }
 
 const Saved = Schema.Struct({ versionId: Schema.String });
@@ -106,7 +106,7 @@ export function SubmitScreen({ params }: { readonly params: Promise<{ id: string
 
             const row = bundles?.find((entry) => entry.bundle.id === found.version.bundleId);
 
-            setState({ ...found, versions: row?.versions ?? [found.version], published: row?.listing?.versionId === found.version.id, ...(row?.listing?.approvedTools === undefined ? {} : { approvedTools: row.listing.approvedTools }) });
+            setState({ ...found, versions: row?.versions ?? [found.version], availability: availabilityOf(found.version.id, row?.listing) });
         });
     }, [id]);
 
@@ -253,7 +253,7 @@ export function SubmitScreen({ params }: { readonly params: Promise<{ id: string
     const statuses = [
         { label: "MCP 설정", value: ready ? "설정 완료" : "설정이 덜 됐어요", tone: ready ? "success" : "warning" },
         { label: "심사 상태", value: version.submission === undefined ? "제출 전" : SUBMISSION_STATUS[version.submission.status].label, tone: version.submission === undefined ? "neutral" : SUBMISSION_STATUS[version.submission.status].tone },
-        { label: "게시", value: state.published ? "게시됨" : "게시 전", tone: state.published ? "success" : "neutral" },
+        { label: "게시", value: state.availability.published ? "게시됨" : "게시 전", tone: state.availability.published ? "success" : "neutral" },
     ] as const;
 
     return (
@@ -285,7 +285,7 @@ export function SubmitScreen({ params }: { readonly params: Promise<{ id: string
                     <div className="grid lg:grid-cols-[minmax(0,1fr)_minmax(20rem,32%)]">
                         <div className="min-w-0">
                             <TabsContent value="metadata"><MetadataPanel read={version.read} metadataFindings={groupCount(findings, "metadata")} checks={checks} /></TabsContent>
-                            <TabsContent value="mcp"><McpTab version={version} availability={{ published: state.published, ...(state.approvedTools === undefined ? {} : { approvedTools: state.approvedTools }) }} onChanged={recheck} /></TabsContent>
+                            <TabsContent value="mcp"><McpTab version={version} availability={state.availability} onChanged={recheck} /></TabsContent>
                         </div>
                         <FindingsPanel findings={findings} checking={checking} filter={filter} onFilter={setFilter} onCopy={copy} copied={copied} onOpenReview={() => openReview()} />
                     </div>

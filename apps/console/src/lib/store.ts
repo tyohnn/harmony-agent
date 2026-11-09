@@ -164,7 +164,7 @@ export const DevBundleView = Schema.Struct({
 
 export type DevBundleView = typeof DevBundleView.Type;
 
-export const CheckView = Schema.Struct({ name: Schema.String, ok: Schema.Boolean, detail: Schema.optionalKey(Schema.String) });
+export const CheckView = Schema.Struct({ name: Schema.String, ok: Schema.Boolean, detail: Schema.optionalKey(Schema.String), paths: Schema.optionalKey(Schema.Array(Schema.String)) });
 
 export type CheckView = typeof CheckView.Type;
 
