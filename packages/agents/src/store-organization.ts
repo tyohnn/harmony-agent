@@ -22,7 +22,7 @@ export interface OrganizationStore
 {
     /**
      * 조직을 가리지 않는 읽기(12단계). 관문과 사람 없이 도는 길만 쓴다. 조직 모두(일정 · 채널의 하루가 조직마다 깨운다), 사람 하나의
-     * 소속(조직 레일), 줄 하나의 조직(웹훅 · 앱 이벤트), 로컬 어댑터의 계정이다. 목록은 모두 조직 번호 차례다
+     * 소속(조직 고르기), 줄 하나의 조직(웹훅 · 앱 이벤트), 로컬 어댑터의 계정이다. 목록은 모두 조직 번호 차례다
      */
     listTenants(): Promise<ReadonlyArray<Tenant>>;
     listMemberships(userId: string): Promise<ReadonlyArray<Membership>>;

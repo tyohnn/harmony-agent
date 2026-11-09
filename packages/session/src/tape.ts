@@ -24,6 +24,7 @@ export const Scenario = Schema.Struct({
     /** 입력칸의 모델 열쇠(`haiku-5.5`). 새 시나리오는 Haiku 5.5 로 뜬다 */
     model: Schema.String,
     effort: Schema.optionalKey(Schema.String),
+    /** 권한 방식. 없으면 묻는 쪽(`default`)으로 뜨고 재생한다 */
     mode: Schema.optionalKey(Schema.Literals(["auto", "default"])),
     /** 무엇을 세우는가. 첫판은 새 배포와의 DM 과 하모니 DM 둘이다 */
     setup: Schema.Union([Schema.Struct({ kind: Schema.Literal("dm") }), Schema.Struct({ kind: Schema.Literal("harmony") })]),

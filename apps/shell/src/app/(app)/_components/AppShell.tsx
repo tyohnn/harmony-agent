@@ -15,38 +15,32 @@ import type { NavLists } from "@/lib/navLists";
 import { paths } from "@/lib/paths";
 
 import { IconNav } from "./IconNav";
-import { OrgRail, OrgRailFrame } from "./OrgRail";
-import { OrgSwitcher, OrgSwitcherFrame } from "./OrgSwitcher";
+import { OrgMenu } from "./OrgMenu";
 import { SideNav } from "./SideNav";
-import { TopBar } from "./TopBar";
 
 /**
- * 이 앱의 셸. Slack 의 배치를 따른다(2026-11-08 화면 사진): 맨 위 띠(조직 스위처 여닫기 · 뒤로 · 앞으로 · 검색), 그 아래 왼쪽부터
- * 조직 레일(Slack 의 워크스페이스 스위처) · 아이콘 줄(홈 · 내 활동 · 루트 메뉴, 맨 아래 새 대화와 계정) · 판 하나. 판 안에 겹으로 바뀌는
+ * 이 앱의 셸. Slack 의 배치를 따른다(2026-11-08 화면 사진): 맨 위 띠 없이 위까지 꽉 채워, 왼쪽부터
+ * 아이콘 줄(홈 · 내 활동 · 루트 메뉴, 맨 아래 계정) · 판 하나. 판 안에 겹으로 바뀌는
  * 사이드바(맨 위는 조직의 사이드바, 루트 메뉴로 들어가면 그 메뉴의 사이드바)와 본문이 테두리 한 줄을 사이에 두고 선다. 사이드바의 생김새와
  * 규격은 `@os-playground/blocks` 의 `AppShell` 이 갖는다(`frame="framed"`).
  *
  * ⚠ **`layout="full"` 이다.** 화면마다 제 머리를 갖고, 사이드바 여닫기 단추도 그 머리에 둔다.
- * ⚠ **조직 레일은 여닫는다**(맨 위 띠의 단추 · ⌘⇧S). 숨긴 상태는 문서의 `data-org-rail` 이 갖고 CSS 로 숨는다(`orgRailToggle`).
- *    좁은 화면(md 아래)에서는 늘 숨는다.
- * ⚠ 사이드바 머리의 브랜드는 지금 조직의 이름이고 누르면 처음 화면으로 간다. 조직은 레일에서 바꾸고, 레일을 숨기면 아이콘 줄 맨 위의
- *    지금 조직 칸(`OrgSwitcher`)에서 바꾼다.
+ * ⚠ 사이드바 머리의 브랜드는 지금 조직의 이름이고, 누르면 조직 고르기가 펼쳐진다(`OrgMenu`). 처음 화면은 아이콘 줄의 「홈」으로 간다.
  * ⚠ 계정 자리는 아이콘 줄 맨 아래의 얼굴이다. 펼치면 이름 · 조직과 「멤버」(12c) · 「로그아웃」이 선다.
- * ⚠ **들어온 사람과 사이드바 목록은 레이아웃이 서버에서 읽어 약속으로 넘긴다(`loadShell`).** 레일 · 브랜드 · 계정 자리 · 사이드바가 저마다
+ * ⚠ **들어온 사람과 사이드바 목록은 레이아웃이 서버에서 읽어 약속으로 넘긴다(`loadShell`).** 브랜드 · 계정 자리 · 사이드바가 저마다
  *    `<Suspense>` 안에서 `use()` 로 읽고, 기다리는 동안에는 같은 자리 · 같은 크기의 얼굴(막대)이 선다. 셸의 틀은 값을 기다리지 않는다.
  *    세션이 없거나 소속이 없으면 서버의 관문(`Gate`)과 프록시가 로그인 · 온보딩으로 보낸다.
- * ⚠ 레일은 지금 주소로 배지를 다시 세므로 `<Suspense>` 안에 둔다. 기다리는 동안에는 조직 자리에 막대 하나가 선 같은 레일이 선다.
  * ⚠ 토스트는 셸이 한 번 깔아 둔다(`Toaster`). 화면은 `@os-playground/ui/components/toast` 의 `toast.add()` 로 띄운다.
  */
 const GROUPS = [] as const;
 
 const LABELS = { fallbackTitle: "OS Playground" };
 
-const RAIL = { "--org-rail-width": "3.75rem", "--icon-nav-width": "4.5rem" } as CSSProperties;
+const WIDTHS = { "--icon-nav-width": "4.5rem" } as CSSProperties;
 
 /**
  * 계정 자리. 아이콘 줄 맨 아래의 얼굴이고, 펼치면 이름 · 조직과 「멤버」 · 「로그아웃」이 선다. 조직을 바꾸는 것은
- * 레일과 `OrgSwitcher` 가 한다. 들어온 사람이 오기 전(`me` 가 없을 때)에는 얼굴 자리만 막대로 선다
+ * 사이드바 머리의 `OrgMenu` 가 한다. 들어온 사람이 오기 전(`me` 가 없을 때)에는 얼굴 자리만 막대로 선다
  */
 function AccountRow({ me }: { readonly me?: Me })
 {
@@ -90,26 +84,16 @@ export function AppShell({ me, lists, children }: { readonly me: Promise<Me | un
 {
     return (
         <Toaster>
-            <div className="flex h-svh flex-col bg-background" style={RAIL}>
-                <TopBar me={me} />
+            <div className="flex h-svh flex-col bg-background" style={WIDTHS}>
                 <div className="flex min-h-0 flex-1">
-                    {/* 숨긴 레일은 문서의 `data-org-rail` 이 정한다. 좁은 화면에서는 늘 숨는다 */}
-                    <div className="in-data-[org-rail=hidden]:hidden">
-                        <div className="hidden h-full md:flex">
-                            <Suspense fallback={<OrgRailFrame pending />}>
-                                <OrgRail me={me} />
-                            </Suspense>
-                        </div>
-                    </div>
                     <IconNav
-                        switcher={<Suspense fallback={<OrgSwitcherFrame />}><OrgSwitcher me={me} /></Suspense>}
                         account={<Suspense fallback={<AccountRow />}><Account me={me} /></Suspense>} />
-                    <div className="relative mr-2 mb-2 min-w-0 flex-1 overflow-hidden rounded-[var(--surface-radius-lg)] border border-sidebar-border">
+                    <div className="relative my-2 mr-2 min-w-0 flex-1 overflow-hidden rounded-[var(--surface-radius-lg)] border border-sidebar-border">
                         <AppShellBlock
                             brand={{
                                 mark: <Suspense fallback={<PendingText length={1} />}><OrgMark me={me} /></Suspense>,
                                 name: <Suspense fallback={<PendingText length={8} />}><OrgName me={me} /></Suspense>,
-                                render: <Link href={paths.home()} />,
+                                render: <OrgMenu me={me} />,
                             }}
                             groups={GROUPS}
                             nav={<SideNav lists={lists} />}

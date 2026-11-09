@@ -11,7 +11,7 @@ describe("호스트 다리", () =>
     it("ui/initialize 는 화면이 받는 표시 방식과 함께 초기화가 된다", () =>
     {
         expect(readAction(request(1, "ui/initialize", { appInfo: { name: "todo", version: "1" }, appCapabilities: { availableDisplayModes: ["inline", "fullscreen"] }, protocolVersion: "2026-01-26" })))
-            .toEqual({ kind: "initialize", id: 1, displayModes: ["inline", "fullscreen"] });
+            .toEqual({ kind: "initialize", id: 1, displayModes: ["inline", "fullscreen"], selfAnchoring: false });
         expect(readAction(notification("ui/notifications/initialized"))).toEqual({ kind: "initialized" });
     });
 

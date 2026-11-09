@@ -19,6 +19,42 @@ export const composer = (page: Page) => page.getByRole("textbox", { name: "메�
 
 export const transcript = (page: Page) => page.getByRole("region", { name: "대화" });
 
+/** 사이드바 머리의 조직 이름. 「조직 고르기, 지금 <조직>」으로 읽힌다(`OrgMenu`) */
+export const orgMenuTrigger = (page: Page) => page.getByRole("button", { name: /^조직 고르기, 지금 / });
+
+/** 지금 조직이 `name` 인지 잰다 */
+export const expectCurrentOrg = async (page: Page, name: string): Promise<void> =>
+{
+    await expect(orgMenuTrigger(page)).toHaveAccessibleName(`조직 고르기, 지금 ${name}`);
+};
+
+/**
+ * 조직 이름을 눌러 조직 고르기를 펼친다. 서버가 그린 단추는 하이드레이션 전에도 보여서, 그때 누르면 아무 일도 없다.
+ * 펼쳐질 때까지 다시 누른다.
+ */
+export const openOrgMenu = async (page: Page): Promise<void> =>
+{
+    const create = page.getByRole("menuitem", { name: "조직 만들기" });
+
+    await expect(async () =>
+    {
+        if (!(await create.isVisible()))
+        {
+            await orgMenuTrigger(page).click();
+        }
+
+        await expect(create).toBeVisible({ timeout: 1_000 });
+    }).toPass();
+};
+
+/** 조직 고르기에서 다른 조직으로 옮겨 간다. 옮기면 문서를 다시 읽는다 */
+export const switchOrg = async (page: Page, name: string): Promise<void> =>
+{
+    await openOrgMenu(page);
+    await page.getByRole("menuitem", { name, exact: true }).click();
+    await expectCurrentOrg(page, name);
+};
+
 /**
  * 드라이브 칸이 하이드레이션을 마칠 때까지 기다린다. 서버가 그린 단추는 동작이 붙기 전에도 보여서, 그때 누르거나 파일을 올리면 아무 일도 없다.
  * 드라이브의 단추(새 파일 · 링크 붙여 넣기)를 누르거나 파일을 올리기 전에 부른다.
@@ -57,40 +93,68 @@ export const say = async (page: Page, text: string): Promise<void> =>
     await composer(page).press("Enter");
 };
 
-/** 승인 카드가 서는 대로 「허용」을 누르고, 차례가 끝나 입력칸이 쉴 때까지 기다린다 */
-export const approveAll = async (page: Page, count: number): Promise<void> =>
+/** 지금 화면의 세션이 일하는 작업 폴더의 README. 테이프로 돈 차례는 도구가 진짜로 돌아서 파일로 잰다 */
+export const readmeText = async (page: Page): Promise<string> =>
 {
-    for (let index = 0; index < count; index += 1)
+    const id = page.url().split("/").at(-1) ?? "";
+    const body = (await (await page.request.get(`/api/sessions/${id}/files/content?path=README.md`)).json()) as { readonly text?: string };
+
+    return body.text ?? "";
+};
+
+/**
+ * 승인 카드가 몇 번 설지 모를 때. 답하지 않은 카드의 「허용」을 누르고, 입력칸이 쉬면 멈춘다. 답한 카드의 단추는 꺼진 채 남는다.
+ * ⚠ 주소가 막 바뀐 화면은 사건을 받기 전이라 입력칸이 쉬는 것처럼 보인다. 차례가 도는 표시나 카드가 먼저 서기를 기다리고, 쉬는 것도 두 번 이어 볼 때만 믿는다
+ */
+export const approveUntilIdle = async (page: Page): Promise<void> =>
+{
+    const allow = page.getByRole("button", { name: "허용", exact: true, disabled: false });
+
+    await expect(page.getByRole("status").or(allow).first()).toBeVisible({ timeout: 15_000 }).catch(() => undefined);
+
+    let quiet = 0;
+
+    for (let round = 0; round < 120 && quiet < 2; round += 1)
     {
-        await page.getByRole("button", { name: "허용", exact: true }).click();
+        if (await allow.first().isVisible())
+        {
+            await allow.first().click();
+            quiet = 0;
+
+            continue;
+        }
+
+        const resting = (await composer(page).getAttribute("placeholder")) === IDLE && (await page.getByRole("status").count()) === 0;
+
+        quiet = resting ? quiet + 1 : 0;
+        await page.waitForTimeout(500);
     }
 
     await idle(page);
 };
 
-/** 승인 카드가 몇 번 설지 모를 때. 답하지 않은 카드의 「허용」을 누르고, 입력칸이 쉬면 멈춘다. 답한 카드의 단추는 꺼진 채 남는다 */
-export const approveUntilIdle = async (page: Page): Promise<void> =>
+/** 채널 스레드 칸처럼 입력칸이 따로 없는 자리에서, 서는 카드마다 「허용」을 누르고 답(마크다운)이 서면 멈춘다 */
+export const approveIn = async (scope: Locator): Promise<void> =>
 {
-    const allow = page.getByRole("button", { name: "허용", exact: true, disabled: false });
+    const allow = scope.getByRole("button", { name: "허용", exact: true, disabled: false });
+    const answer = scope.locator('[data-slot="markdown"]');
+    let quiet = 0;
 
-    for (let round = 0; round < 60; round += 1)
+    for (let round = 0; round < 120 && quiet < 4; round += 1)
     {
         if (await allow.first().isVisible())
         {
             await allow.first().click();
+            quiet = 0;
 
             continue;
         }
 
-        if ((await composer(page).getAttribute("placeholder")) === IDLE && (await page.getByRole("status").count()) === 0)
-        {
-            return;
-        }
-
-        await page.waitForTimeout(500);
+        quiet = (await answer.count()) > 0 ? quiet + 1 : 0;
+        await scope.page().waitForTimeout(500);
     }
 
-    await idle(page);
+    await expect(answer.last()).toBeVisible();
 };
 
 export const idle = async (page: Page): Promise<void> =>

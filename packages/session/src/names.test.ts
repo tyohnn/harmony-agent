@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { personName, subjectOf } from "./names";
+import { objectOf, personName, subjectOf } from "./names";
 
 describe("화면의 글이 이름을 부르는 법", () =>
 {
@@ -16,5 +16,12 @@ describe("화면의 글이 이름을 부르는 법", () =>
         expect(subjectOf("팀장")).toBe("팀장이");
         expect(subjectOf("Claude")).toBe("Claude가");
         expect(subjectOf(personName("나"))).toBe("나 님이");
+    });
+
+    it("목적격 조사는 이름의 받침을 따른다. 받침이 있으면 「을」, 없거나 한글이 아니면 「를」이다", () =>
+    {
+        expect(objectOf("리서처")).toBe("리서처를");
+        expect(objectOf("카피 봇")).toBe("카피 봇을");
+        expect(objectOf("Claude")).toBe("Claude를");
     });
 });

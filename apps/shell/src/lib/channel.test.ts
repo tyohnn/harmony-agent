@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { applyFormat, applyMention, coordinatorRole, dayLabel, doneLabel, inlineOf, mentionQuery, reactionOf, reactionsOf, segmentsOf, threadFooter, withDays } from "./channel";
+import { applyFormat, applyMention, coordinatorRole, dayLabel, doneLabel, inlineOf, mentionQuery, mentionSuggestions, reactionOf, reactionsOf, segmentsOf, threadFooter, withDays } from "./channel";
 
 /** 이 창의 시간대로 그 날 정오. 시간대가 달라도 같은 날로 읽힌다 */
 const noon = (year: number, month: number, day: number): string => new Date(year, month - 1, day, 12).toISOString();
@@ -140,6 +140,13 @@ describe("메시지 아래 스레드 줄", () =>
 
 describe("입력칸의 멘션", () =>
 {
+    const candidates = [
+        { kind: "agent", id: "a1", name: "수석 리서처", inChannel: true },
+        { kind: "agent", id: "a2", name: "리서처", inChannel: true },
+        { kind: "person", id: "u1", name: "민지", inChannel: true },
+        { kind: "agent", id: "a3", name: "리서치봇", inChannel: false },
+    ] as const;
+
     it("커서 앞이 @ 로 시작하는 글이면 그 자리와 적은 글을 돌려주고, 이름의 띄어쓰기에서 끊지 않는다", () =>
     {
         expect(mentionQuery("안녕 @리서", 6)).toEqual({ start: 3, query: "리서" });
@@ -156,5 +163,16 @@ describe("입력칸의 멘션", () =>
     it("고른 이름으로 멘션을 채우고 뒤에 빈칸 하나를 둔다", () =>
     {
         expect(applyMention("안녕 @리서 뒤", 3, 6, "리서처")).toEqual({ value: "안녕 @리서처  뒤", start: 8, end: 8 });
+    });
+
+    it("@ 만 치면 후보를 모두 세운다", () =>
+    {
+        expect(mentionSuggestions("", candidates)).toEqual(candidates);
+    });
+
+    it("적은 글로 시작하는 이름을 앞에, 든 이름을 뒤에 두되 에이전트 · 사람 · 채널에 없는 에이전트의 차례는 지킨다", () =>
+    {
+        expect(mentionSuggestions("리서", candidates).map((candidate) => candidate.name)).toEqual(["리서처", "수석 리서처", "리서치봇"]);
+        expect(mentionSuggestions("없는", candidates)).toEqual([]);
     });
 });

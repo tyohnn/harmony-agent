@@ -264,7 +264,7 @@ export function Composer(props: ComposerProps)
                     }}
                 />
             </div>
-            <div className="flex items-center justify-end gap-1 text-[length:var(--ui-text-sm)]">
+            <div className="flex items-center justify-end gap-2 border-x border-transparent px-3 text-[length:var(--ui-text-sm)]">
                 {notice === null ? null : <p role="alert" className="mr-auto text-[length:var(--ui-text-xs)] text-destructive">{notice}</p>}
                 <ModelMenu options={options} onChange={props.onOptionsChange} />
                 <ModeMenu options={options} onChange={props.onOptionsChange} />

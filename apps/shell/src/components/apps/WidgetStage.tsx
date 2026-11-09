@@ -9,6 +9,7 @@ import { sessionFiles, type Outcome, type SessionFile, type WidgetResource } fro
 
 import { FilePicker } from "./FilePicker";
 import { LinkConfirm } from "./LinkConfirm";
+import { useWidgetComments, type CommentsHost } from "./useWidgetComments";
 import { WidgetModal } from "./WidgetModal";
 
 /**
@@ -151,6 +152,8 @@ export interface WidgetHost
     readonly setDockHeight: (height: number) => void;
     readonly paneInsets: PaneInsets;
     readonly setPaneInsets: (insets: PaneInsets) => void;
+    /** 화면 댓글(2a). 세션이 없는 무대에는 없다 */
+    readonly comments: CommentsHost | undefined;
 }
 
 const NONE: ReadonlyArray<DisplayMode> = [];
@@ -174,6 +177,7 @@ export function WidgetStage({ sessionId, onPanelChange, children }: { readonly s
     const [frameHeights, setFrameHeights] = useState<ReadonlyMap<string, number>>(new Map());
     const [dockHeight, setDockHeight] = useState(0);
     const [paneInsets, setPaneInsetsState] = useState<PaneInsets>(NO_INSETS);
+    const comments = useWidgetComments(sessionId);
 
     const setFrameHeight = useCallback((toolUseId: string, height: number | undefined) => setFrameHeights((current) => withEntry(current, toolUseId, height)), []);
     const setPaneInsets = useCallback((insets: PaneInsets) => setPaneInsetsState((current) =>
@@ -230,7 +234,8 @@ export function WidgetStage({ sessionId, onPanelChange, children }: { readonly s
         setDockHeight,
         paneInsets,
         setPaneInsets,
-    }), [sessionId, places, onPanelChange, panelWidget, panelRect, setPanelRect, overlay, states, resources, accepted, declare, pickFiles, confirmLink, openInApp, depths, connects, frameHeights, setFrameHeight, dockHeight, paneInsets, setPaneInsets]);
+        comments,
+    }), [comments, sessionId, places, onPanelChange, panelWidget, panelRect, setPanelRect, overlay, states, resources, accepted, declare, pickFiles, confirmLink, openInApp, depths, connects, frameHeights, setFrameHeight, dockHeight, paneInsets, setPaneInsets]);
 
     const finishPicking = (files: ReadonlyArray<SessionFile>): void =>
     {

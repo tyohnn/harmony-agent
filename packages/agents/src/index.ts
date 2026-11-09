@@ -77,6 +77,8 @@ export { admit, normalizeEmail, switchTenant, systemPrincipal } from "./identity
 export type { Admission, Identity, LocalAccount, MemberRole, Membership, Principal, SystemPath } from "./identity";
 export { acceptVerdict, canManageMembers, canManageToolPermissions, INVITATION_TTL_DAYS, invitationExpiry, invitationStatus, inviteVerdict, memberChangeVerdict, ORGANIZATION_NAME_LIMIT, organizationName } from "./organization";
 export type { AcceptVerdict, Invitation, InvitationStatus, InviteVerdict, MemberChange, MemberChangeVerdict, NewInvitation, OrganizationName } from "./organization";
+export { mentionCandidatesOf } from "./mention-candidates";
+export type { CandidateDeployment, CandidateInput, MentionCandidate as ChannelMentionCandidate } from "./mention-candidates";
 export { audienceOf, canApprove, canCallAgents, canJoinChannel, canSeeChannel, canSeeSession, channelVisibility, inAudience, isChannelMember, sameAudience, seesChannel } from "./visibility";
 export type { Audience, SessionSeat } from "./visibility";
 export { agentReadsChannel, agentReadsSpace, audienceSeesChannel, audienceSeesSpace } from "./audience";
@@ -91,6 +93,7 @@ export type { EnvironmentPatch, Instance, InstancePatch, NewEnvironment, NewInst
 export type { BundleSave, ConnectorSave, MarketplaceStore, PublisherSave } from "./store-marketplace";
 export type { ConnectorConnectionStore } from "./store-connector-connections";
 export type { LinkPreferenceStore } from "./store-links";
+export type { NewWidgetComment, NewWidgetThread, WidgetCommentStore, WidgetThreadQuery } from "./store-widget-comments";
 export type { ToolPermissionStore } from "./store-tool-permissions";
 export type { BrowserCommand, BrowserCommandStatus, BrowserHostGrant, BrowserLink, BrowserStore } from "./store-browser";
 export type { AppLedgerStore } from "./store-apps";

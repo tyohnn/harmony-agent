@@ -18,7 +18,6 @@
 - tyohnn 저장소의 GitHub Actions 는 계정 결제 문제로 돌지 않는다. CI 빨강은 코드 실패가 아니다. PR 의 검증 표에 「못 돌림」과 그 까닭을 적는다.
 - john-yeon 은 tyohnn/opic 의 협업자가 아니라 담당 · 리뷰 요청이 실패한다.
 - 쌓인 PR: 머지된 바닥 브랜치를 지우면 그 위에 쌓인 PR 이 저절로 닫힌다. 지우기 전에 다음 PR 의 base 를 main 으로 옮긴다.
-- PR 사진은 `assets/pr-screenshots` 브랜치에 올려 링크한다.
 
 ## 공유 폴더 · 파일
 

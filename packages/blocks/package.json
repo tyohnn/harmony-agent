@@ -26,6 +26,7 @@
         "./google-mark": "./src/google-mark/index.ts",
         "./icons/extra": "./src/icons/extra.tsx",
         "./item-list": "./src/item-list/index.ts",
+        "./mention-popover": "./src/mention-popover/index.ts",
         "./page-header": "./src/page-header/index.ts",
         "./pending": "./src/pending.tsx",
         "./progress-meter": "./src/progress-meter/index.ts",
