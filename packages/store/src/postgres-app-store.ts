@@ -1,4 +1,4 @@
-import type { AppBundle, AppListing, AppSubmission, AppVersion, BundleLogo, BundleRead, CheckResult, ReviewActor, ReviewEvent, ReviewEventKind, ReviewInfo, SubmissionStatus } from "@os-playground/apps";
+import type { AppBundle, AppListing, AppSubmission, AppVersion, BundleLogo, BundleRead, CheckResult, ReviewActor, ReviewDraft, ReviewEvent, ReviewEventKind, ReviewInfo, SubmissionStatus } from "@os-playground/apps";
 import type { MarketplaceStore } from "@os-playground/agents";
 
 import { iso, type Database } from "./postgres-db";
@@ -11,7 +11,7 @@ import { iso, type Database } from "./postgres-db";
  */
 type Methods =
     | "saveBundle" | "getBundle" | "bundleByAppId" | "listBundles"
-    | "addVersion" | "getVersion" | "listVersions"
+    | "addVersion" | "getVersion" | "listVersions" | "deleteVersion" | "getReviewDraft" | "saveReviewDraft" | "listVersionInstallations"
     | "saveSubmission" | "getSubmission" | "submissionOfVersion" | "listSubmissions" | "addReviewEvent" | "listReviewEvents"
     | "saveListing" | "getListing" | "listingBySlug" | "listingOfBundle" | "listListings" | "countListingInstalls";
 
@@ -95,6 +95,21 @@ const toSubmission = (row: SubmissionRow): AppSubmission => ({
     checks: row.checks,
     needsReviewer: row.needs_reviewer,
     createdAt: iso(row.created_at),
+    updatedAt: iso(row.updated_at),
+});
+
+interface DraftRow
+{
+    version_id: string;
+    video_url: string | null;
+    release_notes: string | null;
+    updated_at: Date;
+}
+
+const toDraft = (row: DraftRow): ReviewDraft => ({
+    versionId: row.version_id,
+    ...(row.video_url === null ? {} : { videoUrl: row.video_url }),
+    ...(row.release_notes === null ? {} : { releaseNotes: row.release_notes }),
     updatedAt: iso(row.updated_at),
 });
 
@@ -198,6 +213,48 @@ export const postgresAppStore = ({ rows }: Database): Pick<MarketplaceStore, Met
     },
     listVersions: async (bundleId) =>
         (await rows<VersionRow>("select * from os.app_version where bundle_id = $1 order by created_at desc, id::text collate \"C\"", [bundleId])).map(toVersion),
+    deleteVersion: async (id) =>
+        (await rows<{ id: string }>(
+            `delete from os.app_version v where v.id = $1
+               and not exists (select 1 from os.app_submission s where s.version_id = v.id)
+               and not exists (select 1 from os.app_listing l where l.version_id = v.id)
+             returning v.id`,
+            [id],
+        )).length > 0,
+    getReviewDraft: async (versionId) =>
+    {
+        const [row] = await rows<DraftRow>("select * from os.app_review_draft where version_id = $1", [versionId]);
+
+        return row === undefined ? undefined : toDraft(row);
+    },
+    saveReviewDraft: async (draft) =>
+    {
+        try
+        {
+            const [row] = await rows<DraftRow>(
+                `insert into os.app_review_draft (version_id, video_url, release_notes, updated_at) values ($1, $2, $3, $4)
+                 on conflict (version_id) do update set video_url = excluded.video_url, release_notes = excluded.release_notes, updated_at = excluded.updated_at
+                 returning *`,
+                [draft.versionId, draft.videoUrl ?? null, draft.releaseNotes ?? null, draft.now],
+            );
+
+            return row === undefined ? undefined : toDraft(row);
+        }
+        catch (error)
+        {
+            if (missingParent(error))
+            {
+                return undefined;
+            }
+
+            throw error;
+        }
+    },
+    listVersionInstallations: async (versionId) =>
+        (await rows<{ tenant_id: string; app_id: string }>(
+            "select tenant_id, app_id from os.app_installation where source ->> 'kind' = 'version' and source ->> 'versionId' = $1",
+            [versionId],
+        )).map((row) => ({ tenantId: row.tenant_id, appId: row.app_id })),
 
     saveSubmission: async (submission) =>
     {

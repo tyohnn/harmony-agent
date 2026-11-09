@@ -12,11 +12,13 @@ import type {
     NewAppListing,
     NewAppSubmission,
     NewAppVersion,
+    NewReviewDraft,
     NewConnector,
     NewEvalCase,
     NewPublisher,
     Publisher,
     ReviewEvent,
+    ReviewDraft,
     SubmissionStatus,
 } from "@os-playground/apps";
 
@@ -73,6 +75,16 @@ export interface MarketplaceStore
     getVersion(id: string): Promise<AppVersion | undefined>;
     /** 묶음의 판들. 최근 것이 앞이다 */
     listVersions(bundleId: string): Promise<ReadonlyArray<AppVersion>>;
+    /** 판을 지운다. 그 판의 리뷰 초안도 함께 지운다. 제출이나 스토어의 목록이 가리키는 판은 지우지 않고 `false` 다(심사 기록과 스토어가 그 판을 가리킨다) */
+    deleteVersion(id: string): Promise<boolean>;
+    /** 판의 리뷰 초안(판 하나에 하나) */
+    getReviewDraft(versionId: string): Promise<ReviewDraft | undefined>;
+    /** 리뷰 초안을 적는다. 다시 적으면 받은 칸으로 바꾼다. 없는 판이면 `undefined` 다 */
+    saveReviewDraft(draft: NewReviewDraft): Promise<ReviewDraft | undefined>;
+    /**
+     * 판을 써 보기로 설치한 조직과 그 앱 번호. ⚠ 조직을 가리지 않는 읽기다. 개발자가 최신 판을 지울 때 그 판의 써 보기 설치를 걷는 길만 쓴다
+     */
+    listVersionInstallations(versionId: string): Promise<ReadonlyArray<{ readonly tenantId: string; readonly appId: string }>>;
 
     /** 제출을 적는다(7c-3). 번호마다 한 줄이고 판 하나에 하나다. 다시 적으면 만든 때는 두고 받은 칸으로 바꾼다 */
     saveSubmission(submission: NewAppSubmission): Promise<AppSubmission>;

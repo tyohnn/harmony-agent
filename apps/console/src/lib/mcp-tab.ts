@@ -1,0 +1,95 @@
+import type { Tone } from "@os-playground/blocks/tone";
+
+import { issueText, type DevConnectorRow, type ScanView } from "./store";
+
+/**
+ * 제출 화면 MCP 탭(7c-3)의 순수 규칙. ChatGPT 의 MCP 탭처럼 판의 MCP 서버를 커넥터 등록부의 줄과 잇고, 인증 · 도구 · 도메인 확인의 상태를 짓는다.
+ *
+ * ⚠ 판과 커넥터는 판이 이은 커넥터 번호가 먼저이고, 없으면 정준 주소(끝의 슬래시 · 호스트의 대소문자를 견주지 않는다)로 찾는다. 커널의 `connectorByUrl` 과 같다.
+ */
+const canonical = (url: string): string =>
+{
+    try
+    {
+        const parsed = new URL(url);
+
+        return `${parsed.protocol}//${parsed.host.toLowerCase()}${parsed.pathname.replace(/\/+$/, "")}${parsed.search}`;
+    }
+    catch
+    {
+        return url.trim().replace(/\/+$/, "");
+    }
+};
+
+/** 판의 MCP 서버를 등록한 커넥터 */
+export const connectorFor = (rows: ReadonlyArray<DevConnectorRow>, version: { readonly connectorId?: string; readonly read: { readonly server: { readonly url: string } } }): DevConnectorRow | undefined =>
+    rows.find((row) => row.connector.id === version.connectorId) ?? rows.find((row) => canonical(row.connector.url) === canonical(version.read.server.url));
+
+export interface Badge
+{
+    readonly label: string;
+    readonly tone: Tone;
+}
+
+/** 인증 방식의 이름 */
+export const authName = (type: DevConnectorRow["connector"]["auth"]["type"] | undefined): string =>
+    type === "oauth" ? "OAuth" : type === "api_key" ? "API 키" : "인증 없음";
+
+/** 도구를 읽었는지. 마지막 스캔이 정한다 */
+export const toolsBadge = (scan: ScanView | undefined): Badge =>
+{
+    if (scan === undefined)
+    {
+        return { label: "스캔 전", tone: "neutral" };
+    }
+
+    if (scan.listed)
+    {
+        return { label: "도구 읽음", tone: "success" };
+    }
+
+    return scan.auth === "oauth" ? { label: "로그인 필요", tone: "warning" } : { label: "도구를 읽지 못함", tone: "danger" };
+};
+
+/** 도메인 확인의 상태 */
+export const domainBadge = (row: DevConnectorRow | undefined): Badge =>
+    row === undefined ? { label: "커넥터 등록 필요", tone: "warning" } : row.connector.status === "verified" ? { label: "도메인 확인됨", tone: "success" } : { label: "도메인 확인 필요", tone: "neutral" };
+
+/** 연결 시트에 보일 `mcp.json` 의 서버 한 줄 */
+export const serverJson = (url: string): string => JSON.stringify({ type: "streamable-http", url, headers: {} }, null, 2);
+
+/** 내려받을 `mcp.json` 전체 */
+export const mcpJsonFile = (name: string, url: string): string => `${JSON.stringify({ mcpServers: { [name]: { type: "streamable-http", url } } }, null, 2)}\n`;
+
+export interface ToolRow
+{
+    readonly name: string;
+    readonly title?: string;
+    readonly description?: string;
+    readonly badges: ReadonlyArray<Badge>;
+    /** 이 도구에 걸린 검사 */
+    readonly findings: ReadonlyArray<string>;
+}
+
+/** 도구 목록의 줄. 주석은 읽기 · 쓰기 · 지우는 도구 · 화면으로 붙이고, 스캔이 든 것은 그 도구의 줄에 단다 */
+export const toolRows = (scan: ScanView | undefined): ReadonlyArray<ToolRow> =>
+    (scan?.tools ?? []).map((tool) =>
+    {
+        const hints = tool.annotations;
+        const badges: ReadonlyArray<Badge> = [
+            ...(hints?.readOnlyHint === true ? [{ label: "읽기", tone: "info" as const }] : hints?.readOnlyHint === false ? [{ label: "쓰기", tone: "neutral" as const }] : []),
+            ...(hints?.destructiveHint === true ? [{ label: "지움", tone: "danger" as const }] : []),
+            ...(tool.widget ? [{ label: "화면", tone: "success" as const }] : []),
+        ];
+
+        return {
+            name: tool.name,
+            ...(tool.title === undefined ? {} : { title: tool.title }),
+            ...(tool.description === undefined ? {} : { description: tool.description }),
+            badges,
+            findings: (scan?.issues ?? []).filter((issue) => issue.tool === tool.name).map(issueText),
+        };
+    });
+
+/** 도구에 매이지 않은 스캔의 발견(닿지 않음 · 로그인 정보를 읽지 못함) */
+export const serverFindings = (scan: ScanView | undefined): ReadonlyArray<string> => (scan?.issues ?? []).filter((issue) => issue.tool === undefined).map(issueText);

@@ -1,5 +1,5 @@
 import type { MemoryCapture } from "./memory-capture";
-import type { AppBundle, AppCall, AppCredential, AppGrant, AppInstallation, AppListing, LinkPreference, ToolPermission, AppSubmission, AppSubscription, AppVersion, AppWake, Connector, ConnectorScan, EvalCase, EvalRun, Publisher, ReviewEvent } from "@os-playground/apps";
+import type { AppBundle, AppCall, AppCredential, AppGrant, AppInstallation, AppListing, LinkPreference, ToolPermission, AppSubmission, AppSubscription, AppVersion, AppWake, Connector, ConnectorScan, EvalCase, EvalRun, Publisher, ReviewDraft, ReviewEvent } from "@os-playground/apps";
 import type { RecordingEntry } from "@os-playground/session";
 
 import type { ChannelMessage, ThreadClosure } from "./channel";
@@ -137,6 +137,8 @@ export interface LedgerState
     appBundles: Record<string, AppBundle>;
     appVersions: Record<string, AppVersion>;
     appSubmissions: Record<string, AppSubmission>;
+    /** 판 번호마다 리뷰 초안 */
+    appReviewDrafts: Record<string, ReviewDraft>;
     /** 제출 번호마다 심사의 사건. 덧붙인 차례다 */
     reviewEvents: Record<string, Array<ReviewEvent>>;
     appListings: Record<string, AppListing>;
@@ -208,6 +210,7 @@ export const emptyLedger = (): LedgerState => ({
     appBundles: {},
     appVersions: {},
     appSubmissions: {},
+    appReviewDrafts: {},
     reviewEvents: {},
     appListings: {},
     evalCases: {},

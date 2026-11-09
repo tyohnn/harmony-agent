@@ -109,10 +109,10 @@ export const readEvalCase = (input: unknown): CaseRead =>
     return { ok: true, value: { kind: decoded.value.kind, prompt, expectation, expectTools: tools } };
 };
 
-/** 제출의 테스트 케이스를 평가 케이스의 칸으로. 성공 케이스에 도구가 적혀 있으면 그 도구를 기대한다 */
+/** 제출의 테스트 케이스를 평가 케이스의 칸으로. 성공 케이스에 도구가 적혀 있으면(쉼표로 여럿) 그 도구들을 기대한다. 실패 케이스의 기대는 비면 시나리오다 */
 export const reviewCases = (review: { readonly positive: ReadonlyArray<TestCase>; readonly negative: ReadonlyArray<TestCase> }): ReadonlyArray<Pick<EvalCase, "kind" | "prompt" | "expectation" | "expectTools">> => [
-    ...review.positive.map((entry) => ({ kind: "positive" as const, prompt: entry.prompt.trim(), expectation: entry.expected.trim(), expectTools: entry.tool === undefined || entry.tool.trim() === "" ? [] : [entry.tool.trim()] })),
-    ...review.negative.map((entry) => ({ kind: "negative" as const, prompt: entry.prompt.trim(), expectation: entry.expected.trim(), expectTools: [] })),
+    ...review.positive.map((entry) => ({ kind: "positive" as const, prompt: entry.prompt.trim(), expectation: entry.expected.trim(), expectTools: (entry.tool ?? "").split(/[\s,]+/).filter((name) => name !== "") })),
+    ...review.negative.map((entry) => ({ kind: "negative" as const, prompt: entry.prompt.trim(), expectation: entry.expected.trim() === "" ? (entry.description ?? "").trim() : entry.expected.trim(), expectTools: [] })),
 ];
 
 export const gradeCase = (evalCase: Pick<EvalCase, "kind" | "expectTools">, outcome: EvalOutcome): Pick<EvalResult, "passed" | "reasons"> =>

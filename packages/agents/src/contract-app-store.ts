@@ -153,4 +153,59 @@ export const appStoreContract = (make: () => Promise<Store>): void =>
         await store.saveAppInstallation(tenant, { manifest: { id: appId, name: "할 일 카드", server: { url: "https://todo.example.com/mcp" }, permissions: [] }, source: { kind: "listing", listingId: listing.id, versionId: v2 }, now: "2026-11-05T03:00:00.000Z" });
         expect(await store.countListingInstalls(listing.id)).toBe(1);
     });
+
+    it("리뷰 초안은 판 하나에 하나이고 다시 적으면 받은 칸으로 바꾸며, 없는 판이면 적지 않는다", async () =>
+    {
+        const { store, bundleId, appId } = await ready(make);
+        const versionId = (await store.addVersion(version(bundleId, appId, "d1", "2026-11-05T01:00:00.000Z")))?.version.id ?? "";
+
+        expect(await store.getReviewDraft(versionId)).toBeUndefined();
+        expect(await store.saveReviewDraft({ versionId, videoUrl: "https://v.example.com/a", releaseNotes: "첫 판", now: "2026-11-05T02:00:00.000Z" })).toEqual({ versionId, videoUrl: "https://v.example.com/a", releaseNotes: "첫 판", updatedAt: "2026-11-05T02:00:00.000Z" });
+        expect(await store.saveReviewDraft({ versionId, releaseNotes: "고친 노트", now: "2026-11-05T03:00:00.000Z" })).toEqual({ versionId, releaseNotes: "고친 노트", updatedAt: "2026-11-05T03:00:00.000Z" });
+        expect(await store.getReviewDraft(versionId)).toEqual({ versionId, releaseNotes: "고친 노트", updatedAt: "2026-11-05T03:00:00.000Z" });
+        expect(await store.saveReviewDraft({ versionId: fresh(), releaseNotes: "없는 판", now: "2026-11-05T03:00:00.000Z" })).toBeUndefined();
+    });
+
+    it("판을 지우면 그 초안도 지워지고 판 목록에서 빠진다. 제출이나 스토어의 목록이 가리키는 판은 지우지 않고 false 다", async () =>
+    {
+        const { store, publisherId, bundleId, appId } = await ready(make);
+        const submitted = (await store.addVersion(version(bundleId, appId, "x1", "2026-11-05T01:00:00.000Z")))?.version.id ?? "";
+        const listed = (await store.addVersion(version(bundleId, appId, "x2", "2026-11-05T02:00:00.000Z")))?.version.id ?? "";
+        const draft = (await store.addVersion(version(bundleId, appId, "x3", "2026-11-05T03:00:00.000Z")))?.version.id ?? "";
+
+        await store.saveSubmission(submission(bundleId, submitted, publisherId));
+        await store.saveListing({ id: fresh(), bundleId, slug: appId, publisherId, versionId: listed, now: "2026-11-05T02:00:00.000Z" });
+        await store.saveReviewDraft({ versionId: draft, releaseNotes: "지울 초안", now: "2026-11-05T03:00:00.000Z" });
+
+        expect(await store.deleteVersion(submitted)).toBe(false);
+        expect(await store.deleteVersion(listed)).toBe(false);
+        expect(await store.deleteVersion(draft)).toBe(true);
+        expect(await store.getVersion(draft)).toBeUndefined();
+        expect(await store.getReviewDraft(draft)).toBeUndefined();
+        expect((await store.listVersions(bundleId)).map((row) => row.id)).toEqual([listed, submitted]);
+        expect(await store.deleteVersion(draft)).toBe(false);
+    });
+
+    it("판을 써 보기로 설치한 조직과 앱 번호를 조직을 가리지 않고 찾는다. 스토어의 목록으로 설치한 것은 들지 않는다", async () =>
+    {
+        const { store, bundleId, appId } = await ready(make);
+        const versionId = (await store.addVersion(version(bundleId, appId, "t1", "2026-11-05T01:00:00.000Z")))?.version.id ?? "";
+        const [first, second, third] = [fresh(), fresh(), fresh()];
+        const manifest = { id: appId, name: "할 일 카드", server: { url: "https://todo.example.com/mcp" }, permissions: [] };
+
+        for (const tenant of [first, second, third])
+        {
+            await store.ensureTenant({ id: tenant, name: "조직" });
+        }
+
+        await store.saveAppInstallation(first, { manifest, source: { kind: "version", bundleId, versionId }, now: "2026-11-05T02:00:00.000Z" });
+        await store.saveAppInstallation(second, { manifest, source: { kind: "version", bundleId, versionId }, now: "2026-11-05T02:00:00.000Z" });
+        await store.saveAppInstallation(third, { manifest, source: { kind: "listing", listingId: fresh(), versionId }, now: "2026-11-05T02:00:00.000Z" });
+
+        const found = await store.listVersionInstallations(versionId);
+
+        expect(found.map((row) => row.tenantId).sort()).toEqual([first, second].sort());
+        expect(found.every((row) => row.appId === appId)).toBe(true);
+        expect(await store.listVersionInstallations(fresh())).toEqual([]);
+    });
 };

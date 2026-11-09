@@ -1,0 +1,181 @@
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import { strToU8, zipSync } from "fflate";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
+import { deleteDraftVersion, reviewDraftView, saveReviewDraft } from "./app-drafts";
+import { installOwnVersion, uploadBundle } from "./app-bundles";
+import { submitVersion } from "./app-submissions";
+import { kernelEnv, kernelFor, type KernelConfig } from "./config";
+import { savePublisherProfile } from "./connectors";
+
+/**
+ * 제출 전 판의 리뷰 초안과 최신 판 지우기(7c-3). 서버를 두드리지 않는 주소로 올려, 제출은 리뷰 정보를 지나면 검사(커넥터 등록)에서 422 로 멈춘다.
+ */
+let root = "";
+let tenant = "";
+let other = "";
+
+const person = (tenantId: string, userId: string = crypto.randomUUID()): KernelConfig =>
+    kernelFor(tenantId, { kind: "person", userId, role: "owner", name: "개발자" }, kernelEnv({ PATH: process.env.PATH, KERNEL_MODE: "replay" }, root));
+
+const userOf = (config: KernelConfig): string => (config.principal.kind === "person" ? config.principal.userId : "");
+
+const positive = Array.from({ length: 5 }, (_, index) => ({ description: `장면 ${index}`, prompt: `말 ${index}`, tools_triggered: ["list_cards"], expected_behavior: `보임 ${index}` }));
+
+const negative = Array.from({ length: 3 }, (_, index) => ({ description: `안 부를 장면 ${index}`, prompt: `딴 말 ${index}` }));
+
+const zip = (appId: string, version: string, openai: Readonly<Record<string, unknown>>): Uint8Array => zipSync({
+    "plugin.json": strToU8(JSON.stringify({ name: appId, version, extensions: { "com.openai": openai, "os-playground": { displayName: "할 일 카드", permissions: [] } } })),
+    "mcp.json": strToU8(JSON.stringify({ mcpServers: { todo: { type: "streamable-http", url: `https://${appId}.example.com/mcp` } } })),
+});
+
+/** 프로필을 만들고 판을 올린다. 기본 묶음은 케이스만 있고 릴리스 노트 · 데모 영상이 없다 */
+const developer = async (): Promise<{ readonly config: KernelConfig; readonly appId: string; readonly upload: (version: string, openai?: Readonly<Record<string, unknown>>) => Promise<string> }> =>
+{
+    const config = person(tenant);
+    const appId = `d-${crypto.randomUUID().slice(0, 8)}`;
+
+    await savePublisherProfile({ displayName: "임팩터스" }, config);
+
+    const upload = async (version: string, openai: Readonly<Record<string, unknown>> = { review: { test_cases: { positive, negative } } }): Promise<string> =>
+    {
+        const uploaded = await uploadBundle(zip(appId, version, openai), config);
+
+        if (!uploaded.ok)
+        {
+            throw new Error(uploaded.reason);
+        }
+
+        return uploaded.version.id;
+    };
+
+    return { config, appId, upload };
+};
+
+beforeAll(async () =>
+{
+    root = mkdtempSync(join(tmpdir(), "kernel-app-drafts-"));
+    writeFileSync(join(root, "turbo.json"), "{}");
+
+    const env = kernelEnv({ PATH: process.env.PATH }, root);
+
+    tenant = crypto.randomUUID();
+    other = crypto.randomUUID();
+    await env.store.ensureTenant({ id: tenant, name: "개발사" });
+    await env.store.ensureTenant({ id: other, name: "다른 조직" });
+});
+
+afterAll(() =>
+{
+    rmSync(root, { recursive: true, force: true });
+});
+
+describe("리뷰 초안", () =>
+{
+    it("개발자는 제출 전 판의 리뷰 초안(영상 · 릴리스 노트)을 저장하고 다시 읽는다. 남의 판이면 404 다", async () =>
+    {
+        const dev = await developer();
+        const versionId = await dev.upload("1.0.0", { review: { test_cases: { positive, negative } }, publication: { countries: ["KR"] } });
+
+        expect(await reviewDraftView(versionId, dev.config)).toEqual({ publication: { countries: ["KR"], translations: {} } });
+        expect(await saveReviewDraft(versionId, { videoUrl: "https://v.example.com/demo", releaseNotes: "첫 판이에요." }, dev.config, new Date("2026-11-08T00:00:00.000Z"))).toEqual({
+            ok: true,
+            draft: { versionId, videoUrl: "https://v.example.com/demo", releaseNotes: "첫 판이에요.", updatedAt: "2026-11-08T00:00:00.000Z" },
+        });
+        expect((await reviewDraftView(versionId, dev.config))?.draft?.releaseNotes).toBe("첫 판이에요.");
+
+        const stranger = person(tenant);
+
+        await savePublisherProfile({ displayName: "남" }, stranger);
+        expect(await reviewDraftView(versionId, stranger)).toBeUndefined();
+        expect(await saveReviewDraft(versionId, { releaseNotes: "남의 것" }, stranger)).toMatchObject({ ok: false, status: 404 });
+        expect(await saveReviewDraft(versionId, { videoUrl: "http://v" }, dev.config)).toMatchObject({ ok: false, status: 400 });
+    });
+
+    it("데모 영상이 없으면 제출하지 못하고, 초안에 영상과 릴리스 노트를 적으면 리뷰 정보를 지나 검사로 간다", async () =>
+    {
+        const dev = await developer();
+        const versionId = await dev.upload("1.0.0");
+
+        expect(await submitVersion(versionId, {}, dev.config)).toEqual({ ok: false, status: 400, reason: "릴리스 노트를 적어 주세요." });
+        await saveReviewDraft(versionId, { releaseNotes: "첫 판이에요." }, dev.config);
+        expect(await submitVersion(versionId, {}, dev.config)).toEqual({ ok: false, status: 400, reason: "데모 영상 주소를 적어 주세요." });
+        await saveReviewDraft(versionId, { releaseNotes: "첫 판이에요.", videoUrl: "https://v.example.com/demo" }, dev.config);
+        expect(await submitVersion(versionId, {}, dev.config)).toMatchObject({ ok: false, status: 422 });
+    });
+
+    it("제출한 판의 초안은 고치지 못하고 409 다", async () =>
+    {
+        const dev = await developer();
+        const versionId = await dev.upload("1.0.0");
+        const version = await dev.config.store.getVersion(versionId);
+        const bundle = await dev.config.store.bundleByAppId(dev.appId);
+
+        await dev.config.store.saveSubmission({
+            id: crypto.randomUUID(),
+            bundleId: bundle?.id ?? "",
+            versionId,
+            publisherId: bundle?.publisherId ?? "",
+            status: "submitted",
+            review: { positive: version?.read.review?.positive ?? [], negative: version?.read.review?.negative ?? [], releaseNotes: "n" },
+            checks: [],
+            needsReviewer: true,
+            now: "2026-11-08T00:00:00.000Z",
+        });
+        expect(await saveReviewDraft(versionId, { releaseNotes: "고침" }, dev.config)).toMatchObject({ ok: false, status: 409 });
+    });
+});
+
+describe("초안 지우기", () =>
+{
+    it("최신 판만 지울 수 있고, 지우면 판과 초안이 사라져 판 목록에서 빠진다", async () =>
+    {
+        const dev = await developer();
+        const first = await dev.upload("1.0.0");
+        const latest = await dev.upload("1.1.0");
+        const bundleId = (await dev.config.store.bundleByAppId(dev.appId))?.id ?? "";
+
+        await saveReviewDraft(latest, { releaseNotes: "지울 초안" }, dev.config);
+        expect(await deleteDraftVersion(first, dev.config)).toEqual({ ok: false, status: 409, reason: "최신 버전만 지울 수 있어요." });
+        expect(await deleteDraftVersion(latest, dev.config)).toEqual({ ok: true, uninstalled: 0 });
+        expect(await dev.config.store.getReviewDraft(latest)).toBeUndefined();
+        expect((await dev.config.store.listVersions(bundleId)).map((row) => row.id)).toEqual([first]);
+    });
+
+    it("제출한 판은 지우지 못하고 409 다 — 심사 기록이 그 판을 가리킨다", async () =>
+    {
+        const dev = await developer();
+        const versionId = await dev.upload("1.0.0");
+        const bundle = await dev.config.store.bundleByAppId(dev.appId);
+
+        await dev.config.store.saveSubmission({ id: crypto.randomUUID(), bundleId: bundle?.id ?? "", versionId, publisherId: bundle?.publisherId ?? "", status: "submitted", review: { positive: [], negative: [], releaseNotes: "n" }, checks: [], needsReviewer: true, now: "2026-11-08T00:00:00.000Z" });
+        expect(await deleteDraftVersion(versionId, dev.config)).toEqual({ ok: false, status: 409, reason: "이미 낸 버전은 지울 수 없어요." });
+    });
+
+    it("최신 판을 지우면 그 판을 써 보기로 설치한 조직들의 설치도 함께 걷는다", async () =>
+    {
+        const dev = await developer();
+        const versionId = await dev.upload("1.0.0");
+        const elsewhere = person(other, userOf(dev.config));
+
+        expect(await installOwnVersion(versionId, undefined, dev.config)).toMatchObject({ ok: true });
+        expect(await installOwnVersion(versionId, undefined, elsewhere)).toMatchObject({ ok: true });
+        expect(await deleteDraftVersion(versionId, dev.config)).toEqual({ ok: true, uninstalled: 2 });
+        expect(await dev.config.store.getAppInstallation(tenant, dev.appId)).toBeUndefined();
+        expect(await dev.config.store.getAppInstallation(other, dev.appId)).toBeUndefined();
+    });
+
+    it("남의 판은 지우지 못하고 404 다", async () =>
+    {
+        const dev = await developer();
+        const versionId = await dev.upload("1.0.0");
+        const stranger = person(tenant);
+
+        await savePublisherProfile({ displayName: "남" }, stranger);
+        expect(await deleteDraftVersion(versionId, stranger)).toMatchObject({ ok: false, status: 404 });
+        expect(await dev.config.store.getVersion(versionId)).toBeDefined();
+    });
+});

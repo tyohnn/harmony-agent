@@ -1,6 +1,7 @@
 import { Option, Schema } from "effect";
 
 import type { BundleLogo } from "./bundle-logo";
+import { readReviewPackage, type BundlePublication, type BundleReview, type ReviewPackageIssue } from "./bundle-review";
 import { serverUrlAllowed } from "./connector";
 import { PERMISSIONS, validAppId, WEBHOOK_EVENTS, type AppManifest, type AppPermission, type WebhookEvent } from "./manifest";
 
@@ -48,6 +49,10 @@ export interface BundleRead
     readonly skills: ReadonlyArray<BundleSkill>;
     /** 묶음 안의 로고 경로(있으면) */
     readonly logo?: string;
+    /** 심사자가 해 볼 케이스(`com.openai.review.test_cases`). 이 칸이 생기기 전에 올린 판에는 없다 */
+    readonly review?: BundleReview;
+    /** 받을 나라 · 번역 · 릴리스 노트 · 데모 영상(`com.openai.publication` · `review.demo_recording_url`). 이 칸이 생기기 전에 올린 판에는 없다 */
+    readonly publication?: BundlePublication;
 }
 
 export type BundleIssue =
@@ -324,6 +329,10 @@ export const readBundle = (given: ReadonlyMap<string, string>): BundleResult =>
     const server = isRecord(mcp) ? readServer(mcp, issues) : undefined;
     const skills = readSkills(files, issues);
     const displayName = text(ours.displayName) ?? text(face.displayName) ?? appId;
+    const packageIssues: Array<ReviewPackageIssue> = [];
+    const reviewPackage = readReviewPackage(openai, packageIssues);
+
+    issues.push(...packageIssues.map((issue) => ({ kind: "invalid-field" as const, path: "plugin.json", field: issue.field, reason: issue.reason })));
 
     if (displayName.length > 30)
     {
@@ -361,6 +370,8 @@ export const readBundle = (given: ReadonlyMap<string, string>): BundleResult =>
             webhookEvents: events.filter((event): event is WebhookEvent => EVENT_SET.has(event)),
             skills,
             ...(logo === undefined ? {} : { logo }),
+            review: reviewPackage.review,
+            publication: reviewPackage.publication,
         },
     };
 };

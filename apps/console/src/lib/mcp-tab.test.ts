@@ -1,0 +1,64 @@
+import { describe, expect, it } from "vitest";
+
+import { connectorFor, domainBadge, mcpJsonFile, serverFindings, toolRows, toolsBadge } from "./mcp-tab";
+import type { DevConnectorRow, ScanView } from "./store";
+
+const row = (id: string, url: string, status: DevConnectorRow["connector"]["status"] = "registered"): DevConnectorRow => ({
+    connector: { id, slug: id, name: "카드", url, owner: { kind: "publisher" }, auth: { type: "oauth" }, status },
+    installed: false,
+    mine: true,
+    methods: ["oauth"],
+    challenge: { url: "https://cards.example.com/.well-known/os-playground-challenge", token: "t" },
+});
+
+const scan = (extra: Partial<ScanView> = {}): ScanView => ({ at: "2026-11-08T00:00:00.000Z", reachable: true, auth: "none", listed: true, tools: [], events: false, issues: [], ...extra });
+
+describe("MCP 탭", () =>
+{
+    it("판이 이은 커넥터 번호가 먼저이고, 없으면 끝의 슬래시 · 호스트의 대소문자를 견주지 않은 주소로 찾는다", () =>
+    {
+        const rows = [row("a", "https://Cards.example.com/mcp/"), row("b", "https://other.example.com/mcp")];
+
+        expect(connectorFor(rows, { connectorId: "b", read: { server: { url: "https://cards.example.com/mcp" } } })?.connector.id).toBe("b");
+        expect(connectorFor(rows, { read: { server: { url: "https://cards.example.com/mcp" } } })?.connector.id).toBe("a");
+        expect(connectorFor(rows, { read: { server: { url: "https://none.example.com/mcp" } } })).toBeUndefined();
+    });
+
+    it("도구 상태는 마지막 스캔이 정하고, 로그인해야 읽는 서버는 로그인 필요다", () =>
+    {
+        expect(toolsBadge(undefined).label).toBe("스캔 전");
+        expect(toolsBadge(scan()).label).toBe("도구 읽음");
+        expect(toolsBadge(scan({ listed: false, auth: "oauth" })).label).toBe("로그인 필요");
+        expect(toolsBadge(scan({ listed: false, reachable: false })).label).toBe("도구를 읽지 못함");
+    });
+
+    it("도메인 상태는 등록 필요 · 확인 필요 · 확인됨이다", () =>
+    {
+        expect(domainBadge(undefined).label).toBe("커넥터 등록 필요");
+        expect(domainBadge(row("a", "https://x")).label).toBe("도메인 확인 필요");
+        expect(domainBadge(row("a", "https://x", "verified")).label).toBe("도메인 확인됨");
+    });
+
+    it("도구 줄은 주석을 읽기 · 쓰기 · 지움 · 화면으로 붙이고, 스캔이 든 것은 그 도구에 단다", () =>
+    {
+        const found = scan({
+            tools: [
+                { name: "list_cards", annotations: { readOnlyHint: true }, widget: true },
+                { name: "drop_card", annotations: { readOnlyHint: false, destructiveHint: true }, widget: false },
+            ],
+            issues: [{ kind: "missing-title", tool: "drop_card" }, { kind: "unreachable" }],
+        });
+
+        expect(toolRows(found).map((tool) => [tool.name, tool.badges.map((badge) => badge.label), tool.findings])).toEqual([
+            ["list_cards", ["읽기", "화면"], []],
+            ["drop_card", ["쓰기", "지움"], ["drop_card에 제목이 없어요."]],
+        ]);
+        expect(serverFindings(found)).toEqual(["커넥터 주소에 닿지 않아요."]);
+        expect(toolRows(undefined)).toEqual([]);
+    });
+
+    it("내려받는 mcp.json 은 서버 하나의 streamable-http 다", () =>
+    {
+        expect(JSON.parse(mcpJsonFile("todo", "https://cards.example.com/mcp"))).toEqual({ mcpServers: { todo: { type: "streamable-http", url: "https://cards.example.com/mcp" } } });
+    });
+});

@@ -20,7 +20,17 @@ const bundle = (appId: string, url: string): Buffer => Buffer.from(zipSync({
         version: "1.0.0",
         description: "할 일을 카드로 적고 고릅니다.",
         extensions: {
-            "com.openai": { interface: { displayName: "Cards", defaultPrompt: ["할 일 카드 보여 줘"], logo: "./assets/logo.svg" } },
+            "com.openai": {
+                interface: { displayName: "Cards", defaultPrompt: ["할 일 카드 보여 줘"], logo: "./assets/logo.svg" },
+                // 리뷰 케이스와 나라는 ZIP 이 정한다. 릴리스 노트 · 데모 영상은 비워 두고 화면에서 적는다
+                review: {
+                    test_cases: {
+                        positive: Array.from({ length: 5 }, (_, index) => ({ description: `카드 보기 ${index + 1}`, prompt: `성공 말 ${index + 1}`, tools_triggered: ["list_cards"], expected_behavior: `카드 목록 ${index + 1}` })),
+                        negative: Array.from({ length: 3 }, (_, index) => ({ description: `상관없는 부탁 ${index + 1}`, prompt: `실패 말 ${index + 1}` })),
+                    },
+                },
+                publication: { countries: ["KR"] },
+            },
             "os-playground": { displayName: "할 일 카드 스토어판", permissions: ["conversation.read"], privacyPolicyUrl: "https://example.com/privacy", supportEmail: "help@example.com" },
         },
     })),
@@ -79,21 +89,53 @@ test("개발자가 콘솔에서 묶음을 올려 내고, 심사자가 승인해 
     const app = page.locator(`[data-bundle="${appId}"]`);
 
     await app.getByRole("button", { name: "제출하기" }).click();
-    await expect(page.getByRole("list", { name: "검사" }).locator('[data-check="domain"]')).toContainText("통과");
-    await expect(page.getByRole("list", { name: "검사" })).not.toContainText("고칠 것");
+    await expect(page.locator('[data-status="MCP 설정"]')).toContainText("설정 완료");
+    await expect(page.getByRole("complementary", { name: "발견한 것" }).getByRole("region", { name: "MCP" })).toHaveCount(0);
+    await page.screenshot({ path: test.info().outputPath("console-submit.png") });
 
-    for (const [kind, count] of [["성공 케이스", 5], ["실패 케이스", 3]] as const)
-    {
-        for (let index = 1; index <= count; index += 1)
-        {
-            await page.getByLabel(`${kind} ${index} 사람이 말한 것`).fill(`${kind} 말 ${index}`);
-            await page.getByLabel(`${kind} ${index} 보여야 할 것`).fill(`${kind} 결과 ${index}`);
-        }
-    }
+    // MCP 탭: 서버 카드와 스캔한 도구, 「다시 연결」의 연결 시트
+    await page.getByRole("tab", { name: "MCP" }).click();
+    await expect(page.locator('[data-slot="mcp-card"]')).toContainText("도메인 확인됨");
+    await expect(page.getByRole("list", { name: "도구" }).locator('[data-tool="list_cards"]')).toBeVisible();
+    await page.getByRole("button", { name: "다시 연결" }).click();
 
-    await page.getByLabel("릴리스 노트").fill("첫 버전이에요.");
-    await page.getByLabel("리뷰 계정 (선택)").fill("review@example.com / 시험용");
-    await page.getByRole("button", { name: "제출하기" }).click();
+    const connect = page.getByRole("dialog", { name: "MCP 서버 연결" });
+
+    await expect(connect.getByLabel("MCP 서버 주소")).toHaveValue(url);
+    await expect(connect.locator('[data-slot="domain-status"]')).toHaveText("도메인을 확인했어요");
+    await page.screenshot({ path: test.info().outputPath("console-mcp.png") });
+    await connect.getByRole("button", { name: "닫기" }).click();
+
+    // 리뷰 정보가 덜 된 채 누르면 빠진 단계로 시트가 열린다
+    await page.getByRole("button", { name: "심사 요청하기" }).click();
+
+    const sheet = page.getByRole("dialog", { name: "리뷰 정보" });
+
+    // 케이스는 ZIP 이 정해 다 찼으니 보조 자료부터 연다. 케이스는 읽기만 한다
+    await expect(sheet.locator('[data-step="supporting"]')).toHaveAttribute("data-missing", "true");
+    await expect(sheet.getByRole("heading", { name: "4. 보조 자료" })).toBeVisible();
+    await sheet.getByRole("button", { name: "성공 케이스", exact: true }).click();
+    await expect(sheet.getByRole("tabpanel", { name: "성공 케이스 1" }).getByLabel("말", { exact: true })).toHaveValue("성공 말 1");
+    await expect(sheet.getByRole("tabpanel", { name: "성공 케이스 1" }).getByLabel("말", { exact: true })).not.toBeEditable();
+    await sheet.getByRole("button", { name: "나라와 번역" }).click();
+    await expect(sheet.getByRole("list", { name: "받을 나라" })).toHaveText("KR");
+    await sheet.getByRole("button", { name: "보조 자료" }).click();
+    await sheet.getByLabel("릴리스 노트").fill("첫 버전이에요.");
+    await sheet.getByLabel("데모 영상 주소").fill("https://video.example.com/demo");
+    await sheet.getByLabel("리뷰 계정 (선택)").fill("review@example.com / 시험용");
+    await expect(sheet.locator('[data-missing="true"]')).toHaveCount(0);
+    await sheet.getByRole("button", { name: "저장" }).click();
+    await expect(sheet.getByRole("status")).toHaveText("저장했어요");
+    await page.screenshot({ path: test.info().outputPath("console-review-sheet.png") });
+
+    // 저장한 초안은 서버에 남아 다시 열어도 그대로다
+    await page.reload();
+    await page.getByRole("button", { name: "리뷰 정보 고치기" }).click();
+    await sheet.getByRole("button", { name: "보조 자료" }).click();
+    await expect(sheet.getByLabel("데모 영상 주소")).toHaveValue("https://video.example.com/demo");
+    await sheet.getByLabel("리뷰 계정 (선택)").fill("review@example.com / 시험용");
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "심사 요청하기" }).click();
 
     await expect(page.locator('[data-slot="submission-status"]')).toHaveText("심사 대기");
     await expect(page.getByRole("list", { name: "심사 기록" }).locator('[data-event="agent-note"]')).toContainText("첫 버전이에요.");
@@ -165,7 +207,7 @@ test("개발자가 콘솔에서 묶음을 올려 내고, 심사자가 승인해 
 
     const run = page.locator('[data-slot="eval-run"]');
 
-    await expect(run.locator('[data-slot="eval-summary"]')).toHaveText("통과 4 · 실패 6");
+    await expect(run.locator('[data-slot="eval-summary"]')).toHaveText("통과 9 · 실패 1");
     await expect(run.locator('[data-eval-result="pass"]').filter({ hasText: "카드 보여 줘" })).toContainText("부른 도구 list_cards");
     await expect(run.locator('[data-eval-result="fail"]').filter({ hasText: "카드 보관해 줘" })).toContainText("archive_card가 실패했어요.");
     await expect(run).toContainText("시험 실행기");
