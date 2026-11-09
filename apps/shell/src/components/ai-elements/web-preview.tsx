@@ -19,6 +19,7 @@ import { cn } from "@os-playground/ui/lib/utils";
  *   드라이브 링크 패널의 sandbox 규칙(창과 같은 출처를 싣지 않는다)에 맞춰 따로 들인다.
  * - 콘솔의 글과 시각의 모양은 `labels` · `formatTime` 으로 받는다. 화면의 글을 여기에 적지 않고, 보는 사람 브라우저의 언어를 따르지 않는다.
  * - 크기는 원본의 것(주소 줄 `h-8`)을 둔다. 이 저장소의 `Input` 에는 `size` 가 없다.
+ * - 콘솔을 밖의 메뉴가 여닫도록 `useWebPreview` 를 내보낸다.
  */
 interface WebPreviewContextValue
 {
@@ -30,7 +31,7 @@ interface WebPreviewContextValue
 
 const WebPreviewContext = createContext<WebPreviewContextValue | null>(null);
 
-const useWebPreview = (): WebPreviewContextValue =>
+export const useWebPreview = (): WebPreviewContextValue =>
 {
     const context = use(WebPreviewContext);
 

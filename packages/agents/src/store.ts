@@ -1,6 +1,7 @@
 import type { AgendaStore } from "./store-agenda";
 import type { AppLedgerStore } from "./store-apps";
 import type { AttachmentStore } from "./store-attachments";
+import type { BrowserStore } from "./store-browser";
 import type { CaptureStore } from "./store-captures";
 import type { DefinitionStore } from "./store-definitions";
 import type { DeploymentStore } from "./store-deployments";
@@ -11,6 +12,7 @@ import type { InboxStore } from "./store-inbox";
 import type { LinkPreferenceStore } from "./store-links";
 import type { WidgetCommentStore } from "./store-widget-comments";
 import type { ToolPermissionStore } from "./store-tool-permissions";
+import type { ConnectorConnectionStore } from "./store-connector-connections";
 import type { MarketplaceStore } from "./store-marketplace";
 import type { MemoryLedgerStore } from "./store-memories";
 import type { OrganizationStore } from "./store-organization";
@@ -49,9 +51,11 @@ export interface Store extends
     InboxStore,
     MemoryLedgerStore,
     MarketplaceStore,
+    ConnectorConnectionStore,
     LinkPreferenceStore,
     WidgetCommentStore,
     ToolPermissionStore,
+    BrowserStore,
     AgendaStore,
     DriveDownloadStore,
     CaptureStore,

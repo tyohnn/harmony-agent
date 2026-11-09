@@ -13,9 +13,11 @@ import { memoryDriveDownloads } from "./memory-drive-downloads";
 import { memoryLinkPreferences } from "./memory-link-preferences";
 import { memoryWidgetComments } from "./memory-widget-comments";
 import { memoryToolPermissions } from "./memory-tool-permissions";
+import { memoryBrowser } from "./memory-browser";
 import { memoryCaptures } from "./memory-captures";
 import { memorySystemTurns } from "./memory-system-turns";
 import { memoryTranscripts } from "./memory-transcripts";
+import { memoryConnectorConnections } from "./memory-connector-connections";
 import { memoryMarketplace } from "./memory-marketplace";
 import { memoryAppSubscriptions } from "./memory-app-subscriptions";
 import { memoryChannels } from "./memory-channels";
@@ -188,6 +190,7 @@ export const memoryStore = (state: LedgerState = emptyLedger(), hooks: LedgerHoo
         ...memoryLinkPreferences(state, save),
         ...memoryWidgetComments(state, save),
         ...memoryToolPermissions(state, save),
+        ...memoryBrowser(state, save),
         ...memoryAgenda(state, save),
         ...memoryAttachments(state, save),
         ...memoryDriveDownloads(state, save),
@@ -195,6 +198,7 @@ export const memoryStore = (state: LedgerState = emptyLedger(), hooks: LedgerHoo
         ...memoryTranscripts(state, hooks),
         ...memorySystemTurns(state, hooks.turnShelf),
         ...memoryMarketplace(state, save),
+        ...memoryConnectorConnections(state, save),
         ...memoryEnvironments(state, save),
         ...memoryIdentity(state, save),
         ...memoryMembership(state, save),

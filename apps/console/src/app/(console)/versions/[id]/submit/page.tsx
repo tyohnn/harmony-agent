@@ -5,7 +5,7 @@ import { SubmitPending, SubmitScreen } from "../../../_screens/SubmitScreen";
 
 export const metadata: Metadata = { title: "앱 제출" };
 
-export default function Page({ params }: { readonly params: Promise<{ id: string }> })
+export default function Page({ params, searchParams }: { readonly params: Promise<{ id: string }>; readonly searchParams: Promise<{ tab?: string | ReadonlyArray<string> }> })
 {
-    return <Suspense fallback={<SubmitPending />}><SubmitScreen params={params} /></Suspense>;
+    return <Suspense fallback={<SubmitPending />}><SubmitScreen params={params} searchParams={searchParams} /></Suspense>;
 }

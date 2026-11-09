@@ -1,5 +1,6 @@
 import type { MemoryCapture } from "./memory-capture";
-import type { AppBundle, AppCall, AppCredential, AppGrant, AppInstallation, AppListing, LinkPreference, ToolPermission, AppSubmission, AppSubscription, AppVersion, AppWake, Connector, ConnectorScan, EvalCase, EvalRun, Publisher, ReviewDraft, ReviewEvent } from "@os-playground/apps";
+import type { BrowserCommand, BrowserHostGrant, BrowserLink } from "./store-browser";
+import type { AppBundle, AppCall, AppCredential, AppGrant, AppInstallation, AppListing, LinkPreference, ToolPermission, AppSubmission, AppSubscription, AppVersion, AppWake, Connector, ConnectorConnection, ConnectorScan, EvalCase, EvalRun, Publisher, ReviewDraft, ReviewEvent } from "@os-playground/apps";
 import type { RecordingEntry } from "@os-playground/session";
 
 import type { ChannelMessage, ThreadClosure } from "./channel";
@@ -110,6 +111,12 @@ export interface LedgerState
     widgetThreads: Record<string, StoredWidgetThread>;
     /** `<테넌트>/<앱>/<도구>` 마다 커넥터의 도구 권한(2026-11-08) */
     toolPermissions: Record<string, ToolPermission>;
+    /** 번호마다 사람의 브라우저를 잇는 열쇠(2026-11-09). 사람의 것이라 테넌트가 없다 */
+    browserLinks: Record<string, BrowserLink>;
+    /** 번호마다 그 사람의 확장에 낸 명령(2026-11-09) */
+    browserCommands: Record<string, BrowserCommand>;
+    /** `<사람>/<호스트>` 마다 「항상 허용」한 호스트(2026-11-09) */
+    browserHosts: Record<string, BrowserHostGrant>;
     /** 열쇠(`attachmentKey`)마다 앱 · 독립 스킬을 팀 · 프로젝트 · 배포에 붙인 줄(2026-11-06). 테넌트가 열쇠 앞에 붙는다 */
     attachments: Record<string, Attachment>;
     /** 번호마다 조직의 독립 스킬과, 스킬 번호마다 쌓인 판(2026-11-06) */
@@ -134,6 +141,8 @@ export interface LedgerState
     publishers: Record<string, Publisher>;
     /** 번호마다 커넥터(7c). 조직을 가리지 않는다 */
     connectors: Record<string, Connector>;
+    /** `<커넥터>/<프로필>` 마다 개발자가 콘솔에서 맺은 OAuth 연결(B2). 토큰은 봉인한 글로만 둔다 */
+    connectorConnections: Record<string, ConnectorConnection>;
     /** 커넥터 번호마다 스캔. 덧붙인 차례다 */
     connectorScans: Record<string, Array<ConnectorScan>>;
     /** 번호마다 앱 묶음 · 판 · 제출 · 스토어의 목록(7c). 조직을 가리지 않는다 */
@@ -203,6 +212,9 @@ export const emptyLedger = (): LedgerState => ({
     linkPreferences: {},
     widgetThreads: {},
     toolPermissions: {},
+    browserLinks: {},
+    browserCommands: {},
+    browserHosts: {},
     attachments: {},
     orgSkills: {},
     skillVersions: {},
@@ -211,6 +223,7 @@ export const emptyLedger = (): LedgerState => ({
     publishers: {},
     connectors: {},
     connectorScans: {},
+    connectorConnections: {},
     appBundles: {},
     appVersions: {},
     appSubmissions: {},

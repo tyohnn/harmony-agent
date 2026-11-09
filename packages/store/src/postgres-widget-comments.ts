@@ -4,7 +4,7 @@ import type { WidgetCommentStore } from "@os-playground/agents";
 import { iso, type Database } from "./postgres-db";
 
 /**
- * Postgres 장부의 화면 댓글(`os.widget_comment_thread` · `os.widget_comment`, `20261109002000`). `postgres-store.ts` 가 같은 풀을 넘겨 이 메서드들을
+ * Postgres 장부의 화면 댓글(`os.widget_comment_thread` · `os.widget_comment`, `20261109004000`). `postgres-store.ts` 가 같은 풀을 넘겨 이 메서드들을
  * 장부에 펼친다.
  *
  * ⚠ 모든 질의가 tenant_id 로 좁힌다. 댓글 표에는 tenant_id 가 없어서 스레드를 거쳐 좁힌다. RLS 는 모두 거절이라 누가 무엇을 보는지는 여기와 커널이 정한다.

@@ -25,6 +25,8 @@ const KEEP_SNAPSHOTS = 1;
 export interface VercelSandboxOptions
 {
     readonly credentials?: { readonly token: string; readonly teamId: string; readonly projectId: string };
+    /** 새로 세울 샌드박스의 지역(`select.ts` 의 `sandboxRegion`). 이미 있는 이름은 만든 지역 그대로 켠다 */
+    readonly region?: string;
     /** SDK 가 부를 `fetch`. 프록시 뒤에서 시험할 때만 넣는다 */
     readonly fetch?: typeof fetch;
 }
@@ -89,6 +91,7 @@ export const vercelSandboxes = (options: VercelSandboxOptions = {}): SandboxApi 
             ...(options.credentials ?? {}),
             ...(options.fetch === undefined ? {} : { fetch: options.fetch }),
             name: request.name,
+            ...(options.region === undefined ? {} : { region: options.region }),
             persistent: true,
             runtime: "node24",
             resources: { vcpus: request.vcpus },

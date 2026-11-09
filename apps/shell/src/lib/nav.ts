@@ -174,5 +174,5 @@ export const sidebarSections = (input: {
     };
 };
 
-/** 조직 레일의 배지. 승인을 기다리는 세션의 수다(스레드도 센다) */
+/** 「내 활동」의 배지. 승인을 기다리는 세션의 수다(스레드도 센다) */
 export const waitingCount = (sessions: ReadonlyArray<{ readonly status?: string }>): number => sessions.filter((session) => session.status === "waiting").length;

@@ -46,6 +46,9 @@ export const paths = {
     meOrgApi: (): string => "/api/me/org",
     /** 지금 조직의 구성원과 초대(12c) */
     members: (): string => "/members",
+    browserLink: (): string => "/browser-link",
+    browserLinksApi: (): string => "/api/browser-links",
+    browserLinkApi: (id: string): string => `/api/browser-links/${enc(id)}`,
     /** 초대 링크를 연 자리. 셸 밖이고 로그인하지 않아도 열린다 */
     invite: (token: string): string => `/invite/${enc(token)}`,
     /** 조직 만들기 */
@@ -337,7 +340,7 @@ export const navigation = {
         { label: "개요", href: paths.agentsOverview(), icon: LayoutDashboard },
         { label: "만들기", href: paths.newAgent(), icon: Plus },
         { label: "에이전트", href: paths.agents(), icon: Bot },
-        { label: "세션", href: paths.agentSessions(), icon: MessageSquare },
+        { label: "세션", href: paths.agentSessions(), icon: MessageSquare }, // ux-writing: 실물 Console 의 에이전트 메뉴 이름(Sessions)을 따른다
         { label: "배포", href: paths.deployments(), icon: Rocket },
         { label: "환경", href: paths.environments(), icon: Cpu },
         { label: "메모리", href: paths.memoryStores(), icon: Database },

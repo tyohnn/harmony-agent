@@ -116,6 +116,19 @@ describe("연결하기", () =>
         expect(await config.store.getAppCredential(config.tenantId, "secure-app", "org")).toMatchObject({ status: "pending", pending: expect.stringMatching(/^v1\./) });
     });
 
+    it("다시 연결하면 지난번 동적 등록의 번호를 다시 쓰지 않고 새로 등록한다(인가 서버가 그 번호를 잊었어도 다시 맺어진다)", async () =>
+    {
+        const server = await serve();
+
+        await connect();
+        await connect();
+
+        const [first, second] = server.records.authorize.map((params) => params.get("client_id"));
+
+        expect(server.records.register).toHaveLength(2);
+        expect(second).not.toBe(first);
+    });
+
     it("콜백이 코드를 code_verifier · resource 와 함께 토큰으로 바꾸고, 토큰은 봉인해 금고에 두어 장부에 평문이 없다", async () =>
     {
         const server = await serve();
@@ -312,17 +325,18 @@ describe("갱신과 다시 연결", () =>
         expect(after?.sealed).not.toBe(before?.sealed);
     });
 
-    it("잠금을 얻지 못하면(다른 서버가 오래 붙잡음) 끝나지 않은 토큰은 그대로 쓰고 연결 상태를 바꾸지 않는다", async () =>
+    it("잠금을 얻지 못하면(다른 서버가 오래 붙잡음) 끝나지 않은 토큰은 그대로 쓰고, 장부가 다른 까닭으로 실패하면 잠시 쓸 수 없다고 답하며, 둘 다 연결 상태를 바꾸지 않는다", async () =>
     {
         const server = await serve({ tokenTtlSec: 30 });
 
         await connect();
 
-        const stuck: KernelConfig = { ...config, store: { ...config.store, lockAppCredential: async () => Promise.reject(new Error("canceling statement due to lock timeout")) } };
+        // ⚠ Postgres 의 `lock_timeout` 은 SQLSTATE 55P03 이다
+        const failing = (error: Error): KernelConfig => ({ ...config, store: { ...config.store, lockAppCredential: async () => Promise.reject(error) } });
         const manifest = { id: "secure-app", name: "x", server: { url: server.url }, permissions: [] };
-        const bearer = await bearerFor(manifest, stuck);
 
-        expect(bearer.kind).toBe("token");
+        expect((await bearerFor(manifest, failing(Object.assign(new Error("canceling statement due to lock timeout"), { code: "55P03" })))).kind).toBe("token");
+        expect((await bearerFor(manifest, failing(new Error("connection terminated")))).kind).toBe("unavailable");
         expect(server.records.token.filter((form) => form.get("grant_type") === "refresh_token")).toHaveLength(0);
         expect(await config.store.getAppCredential(config.tenantId, "secure-app", "org")).toMatchObject({ status: "connected" });
     });

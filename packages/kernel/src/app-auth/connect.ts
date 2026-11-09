@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from "node:crypto";
+import { randomBytes } from "node:crypto";
 
 import {
     authorizationUrl,
@@ -11,9 +11,7 @@ import {
     oauthScopesOf,
     protectedByTools,
     readCallback,
-    readRegistration,
     readTokens,
-    registrationRequest,
     requestedScope,
     resourceCovers,
     scopeUnion,
@@ -27,7 +25,6 @@ import {
     type CallbackParams,
     type ConnectionView,
     type CredentialHolder,
-    type RegisteredClient,
 } from "@os-playground/apps";
 import { canConnectHolder } from "@os-playground/agents";
 import { Option, Schema } from "effect";
@@ -38,9 +35,10 @@ import { eachTenant, type KernelConfig, type KernelEnv } from "../config";
 import { publicUrl } from "../grants";
 import { unseal } from "../vault";
 import { agentScopeFor } from "./agents";
-import { credentialFields, openSecrets, openVault, sealJson, storeTokens, TokenSecrets } from "./credentials";
+import { credentialFields, openSecrets, openVault, sealJson, storeTokens } from "./credentials";
+import { CLIENT_NAME, FLOW_TTL_MS, PendingFlow, pkcePair, registerClient, safeReturnTo } from "./flow";
 import { discover, probe, type DiscoveryFailure } from "./discovery";
-import { postForm, postJson } from "./http";
+import { postForm } from "./http";
 import { appConnectMethods } from "../connector-installs";
 import { preRegisteredClient } from "./pre-registered";
 import { connectedAccount } from "./account";
@@ -58,32 +56,10 @@ import { connectedAccount } from "./account";
  * ⚠ **전송은 열려 있어도 도구가 `securitySchemes` 로 `oauth2` 를 적었으면 연결할 것이 있는 앱이다(ChatGPT 의 섞인 인증).** 두드림이 401 이
  *    아니면 도구 목록을 읽어 보고, `oauth2` 도구가 있으면 도전 없이 보호 자원 메타데이터의 잘 알려진 주소로 발견을 잇는다. 처음 청할 범위는
  *    도구들이 적은 범위다.
- * ⚠ 동적 등록으로 받은 클라이언트 번호는 같은 인가 서버 · 같은 콜백일 때만 다시 쓴다. 인가 서버가 바뀌면 다시 등록한다(명세 「Authorization
- *    Server Binding」). 클라이언트 번호는 인가 서버마다 따로라서다.
+ * ⚠ 동적 등록은 연결을 시작할 때마다 새로 한다(`flow.ts` 의 `registerClient`). 인가 서버가 지난 번호를 잊었어도 다시 연결하기로 풀린다.
+ *    클라이언트 번호는 그 흐름의 인가 서버에만 쓴다(명세 「Authorization Server Binding」).
  */
-const FLOW_TTL_MS = 10 * 60 * 1000;
-
-export const CLIENT_NAME = "OS Playground";
-
-const PendingFlow = Schema.Struct({
-    state: Schema.String,
-    codeVerifier: Schema.String,
-    issuer: Schema.String,
-    issParameter: Schema.Boolean,
-    redirectUri: Schema.String,
-    resource: Schema.String,
-    scope: Schema.optionalKey(Schema.String),
-    clientId: Schema.String,
-    clientSecret: Schema.optionalKey(Schema.String),
-    clientAuth: TokenSecrets.fields.clientAuth,
-    registration: TokenSecrets.fields.registration,
-    tokenEndpoint: Schema.String,
-    revocationEndpoint: Schema.optionalKey(Schema.String),
-    returnTo: Schema.String,
-    startedAt: Schema.String,
-});
-
-type PendingFlow = typeof PendingFlow.Type;
+export { CLIENT_NAME, challengeOf, FLOW_TTL_MS, PendingFlow, pkcePair, safeReturnTo } from "./flow";
 
 const decodePending = Schema.decodeUnknownOption(Schema.fromJsonString(PendingFlow));
 
@@ -94,16 +70,6 @@ const openPending = (keys: ReadonlyArray<Buffer>, credential: AppCredential, ten
 
     return Option.isSome(decoded) ? decoded.value : undefined;
 };
-
-/** PKCE 의 code_verifier(43자)와 S256 의 code_challenge(RFC 7636 §4.1 · §4.2) */
-export const pkcePair = (): { readonly verifier: string; readonly challenge: string } =>
-{
-    const verifier = randomBytes(32).toString("base64url");
-
-    return { verifier, challenge: challengeOf(verifier) };
-};
-
-export const challengeOf = (verifier: string): string => createHash("sha256").update(verifier, "ascii").digest("base64url");
 
 /** 앱의 콜백 주소. 창의 라우트 `GET /api/apps/[id]/oauth/callback` 과 같아야 한다 */
 export const oauthCallbackUrl = (appId: string): string => `${publicUrl()}/api/apps/${encodeURIComponent(appId)}/oauth/callback`;
@@ -123,10 +89,6 @@ export const clientMetadata = async (env: KernelEnv) => clientMetadataDocument({
     redirectUris: [...new Set((await eachTenant(env, "oauth-metadata", async (config) => (await listApps(config)).map((app) => oauthCallbackUrl(app.id)))).flat())],
 });
 
-/** 콜백 뒤에 돌아갈 곳. 이 창 안의 경로만 받는다(열린 넘겨주기를 막는다) */
-export const safeReturnTo = (given: string | undefined, fallback = "/apps"): string =>
-    given !== undefined && given.startsWith("/") && !given.startsWith("//") && !given.includes("\\") ? given : fallback;
-
 export type ConnectFailure = "missing-app" | "forbidden" | "vault" | "no-registration" | "registration" | DiscoveryFailure;
 
 /** 부른 사람이 그 주인의 줄을 맺거나 끊을 수 있는가. 주인의 모양이 틀리면 아니다 */
@@ -134,22 +96,6 @@ export const mayConnect = async (holder: string, config: KernelConfig): Promise<
     validHolder(holder) && canConnectHolder(config.principal, holder, await rosterOf(config));
 
 export type ConnectStart = { readonly ok: true; readonly authorizationUrl: string } | { readonly ok: false; readonly reason: ConnectFailure };
-
-/** 동적 등록. 같은 인가 서버 · 같은 콜백으로 받은 번호가 금고에 있으면 다시 쓴다 */
-const dynamicClient = async (endpoint: string, issuer: string, redirectUri: string, existing: { readonly credential?: AppCredential; readonly secrets?: TokenSecrets }, scope: string | undefined): Promise<RegisteredClient | undefined> =>
-{
-    const { credential, secrets } = existing;
-
-    if (credential?.issuer === issuer && credential.clientId !== undefined && secrets?.registration === "dcr" && secrets.redirectUri === redirectUri)
-    {
-        return { clientId: credential.clientId, ...(secrets.clientSecret === undefined ? {} : { clientSecret: secrets.clientSecret }), auth: secrets.clientAuth };
-    }
-
-    const answer = await postJson(endpoint, registrationRequest({ clientName: CLIENT_NAME, clientUri: publicUrl(), redirectUri, ...(scope === undefined ? {} : { scope }) }));
-    const read = answer.status === 200 || answer.status === 201 ? readRegistration(answer.body) : undefined;
-
-    return read?.ok === true ? read.value : undefined;
-};
 
 /** 발견. 두드림이 401 이 아니어도 도구가 `oauth2` 를 적었으면 그 범위를 도전 삼아 잘 알려진 주소로 잇는다 */
 const discoverFor = async (app: AppManifest, config: KernelConfig): ReturnType<typeof discover> =>
@@ -210,7 +156,6 @@ export const startAppConnect = async (appId: string, options: { readonly returnT
 
     const { authorizationServer: server, resource } = found.value;
     const credential = await config.store.getAppCredential(config.tenantId, appId, holder);
-    const secrets = credential === undefined ? undefined : openSecrets(vault.keys, credential.sealed, sealContext(config.tenantId, appId, "tokens", holder));
     const sameResource = credential?.resource !== undefined && resourceCovers(credential.resource, app.server.url) && credential.issuer === server.issuer;
     const requested = requestedScope({
         ...(found.value.challengeScope === undefined ? {} : { challenge: found.value.challengeScope }),
@@ -229,7 +174,7 @@ export const startAppConnect = async (appId: string, options: { readonly returnT
     }
 
     const client = registration.kind === "dcr"
-        ? await dynamicClient(registration.endpoint, server.issuer, redirectUri, { ...(credential === undefined ? {} : { credential }), ...(secrets === undefined ? {} : { secrets }) }, scope)
+        ? await registerClient(registration.endpoint, { clientUri: publicUrl(), redirectUri, ...(scope === undefined ? {} : { scope }) })
         : await preRegisteredClient(appId, registration.clientId, config);
 
     if (client === undefined)

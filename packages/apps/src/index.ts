@@ -42,6 +42,7 @@ export type { AgentRegistration } from "./agent-client";
 export { legacyAppsOf } from "./installation";
 export type { AppInstallation, NewAppInstallation } from "./installation";
 export type { AppCredential, BlockedTool, ConnectionState, ConnectionView, CredentialHolder, CredentialStatus, LegacyScopeRow, NewAppCredential, ReconnectReason, Shortfall } from "./credential";
+export type { ConnectorConnection, NewConnectorConnection } from "./connector-connection";
 export { callHints, oauthScopesOf, PROFILE_META, profileToolOf, protectedByTools, readProfile, resultChallenge, securitySchemesOf, toolAccess, userLocationOf, WIDGET_SESSION_META, withWidgetSession, WWW_AUTHENTICATE_META } from "./openai-tools";
 export type { AppProfile, HintInput, ProfileCandidate, SecuritySchemes, ToolConnection, ToolDescriptor, UserLocation } from "./openai-tools";
 export { externalLink, redirectDomainsOf } from "./external-link";

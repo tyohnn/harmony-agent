@@ -25,17 +25,19 @@ import { OpenProjectDialog } from "./OpenProjectDialog";
  *   팀원은 그 창의 멤버 탭에서 더하고 빼고 팀 코디네이터를 정한다.
  */
 const systemLines = (detail: TeamDetail): ReadonlyArray<ChannelItem> => [
-    { kind: "system", id: "created", at: detail.team.createdAt, body: "팀을 만들었어요." },
+    { kind: "system", id: "created", at: detail.team.createdAt, icon: Users, body: "팀을 만들었어요." },
     ...detail.members.map((member): ChannelItem => ({
         kind: "system",
         id: `joined-${member.type === "user" ? member.userId : member.instanceId}`,
         at: member.joinedAt,
+        icon: UserPlus,
         body: <><span className="font-medium text-foreground">{member.name}</span> 님이 팀에 들어왔어요.</>,
     })),
     ...detail.projects.map((project): ChannelItem => ({
         kind: "system",
         id: `project-${project.id}`,
         at: project.createdAt,
+        icon: Hash,
         body: <><Link href={paths.project(project.id)} className="text-primary hover:underline">#{project.name}</Link> {project.origin ? "프로젝트를 열었어요." : "프로젝트에 함께해요."}</>,
     })),
 ];
