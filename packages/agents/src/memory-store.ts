@@ -15,6 +15,7 @@ import { memoryToolPermissions } from "./memory-tool-permissions";
 import { memoryCaptures } from "./memory-captures";
 import { memorySystemTurns } from "./memory-system-turns";
 import { memoryTranscripts } from "./memory-transcripts";
+import { memoryConnectorConnections } from "./memory-connector-connections";
 import { memoryMarketplace } from "./memory-marketplace";
 import { memoryAppSubscriptions } from "./memory-app-subscriptions";
 import { memoryChannels } from "./memory-channels";
@@ -192,6 +193,7 @@ export const memoryStore = (state: LedgerState = emptyLedger(), hooks: LedgerHoo
         ...memoryTranscripts(state, hooks),
         ...memorySystemTurns(state, hooks.turnShelf),
         ...memoryMarketplace(state, save),
+        ...memoryConnectorConnections(state, save),
         ...memoryEnvironments(state, save),
         ...memoryIdentity(state, save),
         ...memoryMembership(state, save),
