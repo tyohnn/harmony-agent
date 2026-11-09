@@ -12,10 +12,10 @@ import { layerOf } from "@/lib/nav";
 import { navigation, paths } from "@/lib/paths";
 
 /**
- * 아이콘 줄. Slack 의 조직 레일 옆 줄(홈 · DM · 내 활동 · 파일 …)을 따른다(화면 사진): 아이콘 위, 이름 아래의 칸이 세로로 서고,
+ * 아이콘 줄. Slack 의 맨 왼쪽 줄(홈 · DM · 내 활동 · 파일 …)을 따른다(화면 사진): 아이콘 위, 이름 아래의 칸이 세로로 서고,
  * 맨 아래에 「새 대화」와 계정 얼굴이 선다.
  *
- * ⚠ 조직 목록(레일)을 숨기면 맨 위에 지금 조직의 칸이 서고, 마우스를 올리면 조직 고르기가 펼쳐진다(Slack 과 같다).
+ * ⚠ 맨 위에 지금 조직의 칸이 서고, 마우스를 올리면 조직 고르기가 펼쳐진다(Slack 에서 워크스페이스 스위처를 숨긴 모양과 같다).
  * ⚠ 칸은 「홈」 · 「내 활동」 · 루트 메뉴(`navigation.roots`)다. 루트 메뉴를 누르면 사이드바가 그 메뉴의 2차 겹으로 바뀐다(`SideNav`).
  *    「홈」은 맨 위 겹(팀 · 채널 · DM)이다.
  * ⚠ 루트 메뉴의 목록은 「루트 메뉴」로 읽힌다. 칸의 차례와 이름은 `navigation.roots` 가 정한다.
@@ -83,8 +83,8 @@ export function IconNav({ switcher, account }: { readonly switcher: React.ReactN
 {
     return (
         <nav aria-label="메뉴" className="flex w-[var(--icon-nav-width)] shrink-0 flex-col items-center gap-3 pb-3">
-            {/* 조직 목록(레일)을 숨겼거나 좁은 화면이면 맨 위에 지금 조직의 칸이 선다(`OrgSwitcher`) */}
-            <div className="hidden pt-1 pb-3 max-md:flex in-data-[org-rail=hidden]:flex">{switcher}</div>
+            {/* 맨 위에 지금 조직의 칸이 선다(`OrgSwitcher`) */}
+            <div className="flex pt-1 pb-3">{switcher}</div>
             <Suspense fallback={<Tiles pathname="" />}>
                 <LiveTiles />
             </Suspense>

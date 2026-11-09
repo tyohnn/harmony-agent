@@ -21,7 +21,7 @@ import { ErrorText } from "@/components/screen/ErrorText";
  * ⚠ 펼쳐 둔 동안 10초마다 다시 읽는다. 알림은 이 화면이 모르는 사이(앱의 부름 · 에이전트의 차례)에 온다.
  * ⚠ 알림의 글은 보낸 이가 정한 것이라 글로만 그린다. 링크나 HTML 로 읽지 않는다. 에이전트의 보고에 붙는 「스레드 보기」 · 「채널 보기」는
  *    커널이 그 세션에서 찾아 실은 채널 · 스레드 칸으로만 짓는다(`noticeLink`).
- * ⚠ 사이드바에 아직 자리가 없어 `/inbox` 라우트에 홀로 선다. 메뉴나 조직 레일의 배지가 정해지면 그 자리에 이 조각을 끼운다.
+ * ⚠ 사이드바에 아직 자리가 없어 `/inbox` 라우트에 홀로 선다. 메뉴나 조직 칸의 배지가 정해지면 그 자리에 이 조각을 끼운다.
  */
 const Source = Schema.Union([
     Schema.Struct({ type: Schema.Literal("app_actor"), appId: Schema.String, appName: Schema.String, sessionId: Schema.optionalKey(Schema.String), deploymentId: Schema.optionalKey(Schema.String) }),

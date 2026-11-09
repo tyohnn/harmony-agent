@@ -30,7 +30,7 @@ export interface Identity
     readonly email?: string;
 }
 
-/** 사람 하나가 속한 조직 하나. 조직 레일의 칸 하나다 */
+/** 사람 하나가 속한 조직 하나. 조직 고르기의 줄 하나다 */
 export interface Membership
 {
     readonly tenantId: string;

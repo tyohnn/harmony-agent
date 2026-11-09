@@ -19,6 +19,41 @@ export const composer = (page: Page) => page.getByRole("textbox", { name: "메�
 
 export const transcript = (page: Page) => page.getByRole("region", { name: "대화" });
 
+/** 아이콘 줄 맨 위의 지금 조직 칸. 「조직 고르기, 지금 <조직>」으로 읽힌다(조직 레일은 두지 않는다) */
+export const orgSwitcher = (page: Page) => page.getByRole("button", { name: /^조직 고르기, 지금 / });
+
+const literal = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** 지금 조직이 `name` 인지 잰다. 승인을 기다리는 세션이 있으면 이름 뒤에 배지의 수가 붙는다 */
+export const expectCurrentOrg = async (page: Page, name: string): Promise<void> =>
+{
+    await expect(orgSwitcher(page)).toHaveAccessibleName(new RegExp(`^조직 고르기, 지금 ${literal(name)}(,|$)`));
+};
+
+/**
+ * 조직 칸에 마우스를 올려 조직 고르기를 펼친다. 서버가 그린 칸은 하이드레이션 전에도 보여서, 그때 올린 마우스는 아무 일도 하지 않는다.
+ * 펼쳐질 때까지 마우스를 치웠다가 다시 올린다.
+ */
+export const openOrgMenu = async (page: Page): Promise<void> =>
+{
+    const create = page.getByRole("menuitem", { name: "조직 만들기" });
+
+    await expect(async () =>
+    {
+        await page.mouse.move(0, 0);
+        await orgSwitcher(page).hover();
+        await expect(create).toBeVisible({ timeout: 1_000 });
+    }).toPass();
+};
+
+/** 조직 고르기에서 다른 조직으로 옮겨 간다. 옮기면 문서를 다시 읽는다 */
+export const switchOrg = async (page: Page, name: string): Promise<void> =>
+{
+    await openOrgMenu(page);
+    await page.getByRole("menuitem", { name, exact: true }).click();
+    await expectCurrentOrg(page, name);
+};
+
 /**
  * 드라이브 칸이 하이드레이션을 마칠 때까지 기다린다. 서버가 그린 단추는 동작이 붙기 전에도 보여서, 그때 누르거나 파일을 올리면 아무 일도 없다.
  * 드라이브의 단추(새 파일 · 링크 붙여 넣기)를 누르거나 파일을 올리기 전에 부른다.
