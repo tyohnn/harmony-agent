@@ -7,6 +7,7 @@ import { saveAttachments, type Upload } from "./attachments";
 import { startComputer } from "./computers";
 import { ensureTenant, personOf, type KernelConfig, type KernelMode } from "./config";
 import { captureTurn } from "./memory-capture";
+import { bindTape, tapeForPrompt } from "./model-tape";
 import { seatKey } from "./runner/host";
 import { prepareSeat } from "./seats";
 import { openRecorder, recordedTurn, recordsTurns } from "./recordings";
@@ -19,6 +20,7 @@ import { sessionSetting } from "./session-spec";
 import type { RunContext } from "./run";
 import { replayedTools } from "./system-tools/turn";
 import { briefTurn, realTurn } from "./turn-real";
+import { modelUpstream } from "./turn-proxy";
 import { turnOptionsFor } from "./turn-options";
 import { durablePort } from "./durable-port";
 import { handOff, queueRemote, saidOf, turnOpen } from "./durable";
@@ -86,6 +88,25 @@ const prepare = (session: LiveSession, message: OutgoingMessage, config: KernelC
     };
 };
 
+/**
+ * 테이프로 재생할 차례의 설정. 세션의 첫 말에 맞는 테이프가 있으면 그 세션에 묶고, 대리 창구가 모델 길을 열도록 자리 열쇠를 넣는다
+ * (테이프에 묶인 세션의 모델 호출은 위로 가지 않는다, `model-tape.ts`). 대리를 끈 서버에서는 클로드 코드가 모델을 바로 부르므로 테이프를 쓰지 않는다
+ */
+const tapedConfig = (session: LiveSession, config: KernelConfig): KernelConfig | undefined =>
+{
+    const name = process.env.KERNEL_TURN_PROXY === "off" ? undefined : tapeForPrompt(session.prompt, config.root);
+
+    if (name === undefined || !bindTape(session.id, name, config.root))
+    {
+        return undefined;
+    }
+
+    return modelUpstream(config.sdkEnv) === undefined ? { ...config, sdkEnv: { ...config.sdkEnv, ANTHROPIC_API_KEY: TAPE_KEY } } : config;
+};
+
+/** 테이프로 재생하는 차례의 자리 열쇠. 대리 창구의 모델 길을 열기만 하고 위로 보내지 않으므로 어디에도 듣지 않는다 */
+const TAPE_KEY = "tape-replay";
+
 const replayTurn = async (session: LiveSession, config: KernelConfig, context: RunContext, index: number): Promise<void> =>
 {
     const said = session.events.flatMap((timed) => (timed.event.kind === "user.said" ? [timed.event.text] : []));
@@ -144,6 +165,16 @@ const runTurn = (session: LiveSession, config: KernelConfig, sent: PreparedMessa
 
         if (session.mode === "replay")
         {
+            const taped = tapedConfig(session, config);
+
+            // ⚠ 첫 말에 맞는 테이프가 있으면 진짜 차례를 돌리고 모델만 테이프가 답한다(2026-11-09). 없으면 옛 사건 녹취를 재생한다
+            if (taped !== undefined)
+            {
+                await realTurn(session, taped, context, { message, handle, appContext, ...(briefing === undefined ? {} : { briefing }) });
+
+                return;
+            }
+
             await replayTurn(session, config, context, index);
 
             return;

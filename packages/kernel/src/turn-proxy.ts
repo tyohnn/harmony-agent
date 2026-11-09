@@ -316,7 +316,7 @@ export const answerProxy = async (sessionId: string, path: ReadonlyArray<string>
             return Response.json({ error: "모델의 길이 아니에요." }, { status: 404 });
         }
 
-        return forward(`${turn.model.url}/${rest.map(encodeURIComponent).join("/")}${search(request)}`, request, turn.model.headers, tapedSend(send, route));
+        return forward(`${turn.model.url}/${rest.map(encodeURIComponent).join("/")}${search(request)}`, request, turn.model.headers, tapedSend(send, route, sessionId));
     }
 
     const app = kind === "apps" && rest.length === 1 ? turn.apps.get(rest[0] ?? "") : undefined;
