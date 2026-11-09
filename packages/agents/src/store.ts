@@ -9,6 +9,7 @@ import type { DriveDownloadStore } from "./store-drive-downloads";
 import type { EnvironmentStore } from "./store-environments";
 import type { InboxStore } from "./store-inbox";
 import type { LinkPreferenceStore } from "./store-links";
+import type { WidgetCommentStore } from "./store-widget-comments";
 import type { ToolPermissionStore } from "./store-tool-permissions";
 import type { MarketplaceStore } from "./store-marketplace";
 import type { MemoryLedgerStore } from "./store-memories";
@@ -49,6 +50,7 @@ export interface Store extends
     MemoryLedgerStore,
     MarketplaceStore,
     LinkPreferenceStore,
+    WidgetCommentStore,
     ToolPermissionStore,
     AgendaStore,
     DriveDownloadStore,
