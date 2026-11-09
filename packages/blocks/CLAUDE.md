@@ -87,6 +87,7 @@ PLAYWRIGHT_CHROMIUM_PATH=/opt/pw-browsers/chromium-1194/chrome-linux/chrome npx 
 | `FilterBar` | 목록 위의 조건 띠 | 배치(`layout`)와 패싯의 배치(`display`)는 서로 다른 축이고 둘 다 주지 않으면 종전 모양 그대로입니다. 조건 값의 병합과 직렬화는 `filter-state.ts`(vitest)가 갖습니다. 띠 배치의 트리거는 `DataTable` 과 같은 조각(`src/filter-trigger.tsx`)을 씁니다 |
 | `FormSheet` | 등록·편집 폼을 담은 시트 | 폭은 `DetailPanel` 과 같은 토큰을 읽습니다 |
 | `GallerySection` | 갤러리 홈의 묶음 하나. 제목과 「모두 보기」 아래 그림 카드 한 줄, 또는 종류 타일 | 2026-10-17 사용자가 Figma Community · v0 의 템플릿 홈을 보이며 확정했고 hwp-pilot 의 홈이 먼저 썼습니다. 카드 전체가 링크 하나이고 이름은 제목만입니다. 제목 칸은 늘 두 줄 높이라 카드 높이가 같습니다. ⚠ 링크 요소(`render` · `more`)는 **클라이언트 컴포넌트에서** 만들어 넘깁니다. 서버가 만든 `<Link />` 를 넘기면 화면이 떨어집니다(React #130) |
+| `MentionPopover` | 입력칸 위의 `@` 후보 목록 | 2026-11-09 채널 입력칸에서 왔다(사람이 화면 사진으로 확정). 묶음 머리(`startsGroup`, vitest) · 흐린 줄(`tone`) · 키보드로 고른 줄(`highlight`)을 받고 줄마다 `<id>-<차례>` 번호를 달아 입력칸의 `aria-activedescendant` 가 가리킨다. 자리는 감싼 상자 안의 `anchor`(적는 `@` 가 선 줄의 왼쪽 위)이고 그 줄 바로 위에 뜬다. 커서 좌표를 재는 일은 앱의 몫이다 |
 | `ItemList` | 표가 아닌 카드·행 목록 | 누를 수 있는 항목에는 `aria-label` 로 제목만 이름으로 주고 셰브런을 블록이 그립니다 |
 | `PageHeader` | 라우트의 머리 | 제목 크기는 `heading/font-size/lg` |
 | `PromptInput` | 에이전트에게 말을 실어 보내는 칸 | `InputGroup` 한 벌입니다. 보내는 열쇠는 칸에 적힌 ⌘↵ 그대로입니다. Skeleton 을 두지 않습니다 — 데이터를 기다리지 않습니다 |
