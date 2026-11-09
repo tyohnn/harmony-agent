@@ -229,7 +229,7 @@ export const pageOfSnapshot = (text: string, options: { readonly offset?: number
         }
 
         const covered = hits.filter((index) => index <= last).length;
-        const note = covered < hits.length ? `\n(「${options.find?.trim() ?? ""}」이 든 줄 ${String(hits.length)}곳 가운데 앞의 ${String(covered)}곳이에요. 줄 번호를 offset 으로 주면 그 근처를 읽어요)` : "";
+        const note = covered < hits.length ? `\n(「${options.find?.trim() ?? ""}」이 든 줄 ${String(hits.length)}곳 가운데 앞의 ${String(covered)}곳이에요. 줄 번호를 offset 으로 주면 그 근처를 읽어요)` : ""; // ux-writing: 모델이 읽는 도구의 답이다. offset 은 도구 입력의 이름이라 그대로 둔다
 
         return { text: `${picked.join("\n")}${note}`, total, from: shown[0] ?? 0, to: last + 1 };
     }
