@@ -12,6 +12,7 @@ import { systemTurnContract } from "./contract-system-turns";
 import { transcriptContract } from "./contract-transcripts";
 import { driveDownloadContract } from "./contract-drive-downloads";
 import { linkPreferenceContract } from "./contract-link-preferences";
+import { widgetCommentContract } from "./contract-widget-comments";
 import { toolPermissionContract } from "./contract-tool-permissions";
 import { browserContract } from "./contract-browser";
 import { appEvalContract } from "./contract-app-evals";
@@ -300,6 +301,7 @@ export const storeContract = (name: string, make: () => Promise<Store>): void =>
         appCredentialContract(ready, A, B);
         appInstallationContract(ready, A, B);
         linkPreferenceContract(ready, A, B);
+        widgetCommentContract(ready, A, B);
         toolPermissionContract(ready, A, B);
         browserContract(ready, A, B);
         attachmentContract(ready, A, B);

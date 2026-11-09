@@ -13,7 +13,7 @@ export { cspOf, flavorOf, invocationTextOf, MCP_APP_MIME, modelVisible, openAiGl
 export type { CspGuard, DisplayMode, GlobalsInput, WidgetFlavor, WidgetTemplate } from "./widget";
 export { allowOf, DEFAULT_SANDBOX_ORIGIN, labelOfHost, mergeResourceMeta, permissionsOf, prefersBorderOf, resourceReady, SANDBOX_PROXY_READY, SANDBOX_RESOURCE_READY, sandboxLabel, sandboxOrigin, sandboxSuffix, VIEW_SANDBOX, widgetDomainOf } from "./sandbox";
 export type { WidgetPermission } from "./sandbox";
-export { acceptedModes, contextChanged, DISPLAY_MODES, failure, hostContext, initializeResult, navigate, nextMode, notification, progress, PROTOCOL_VERSION, readAction, reply, setGlobals, teardown, toolCancelled, toolInput, toolInputPartial, toolResult } from "./bridge";
+export { acceptedModes, commentMode, COMMENTS_CAPABILITY, contextChanged, DISPLAY_MODES, failure, hostContext, initializeResult, navigate, nextMode, notification, progress, PROTOCOL_VERSION, readAction, reply, setGlobals, showPins, teardown, toolCancelled, toolInput, toolInputPartial, toolResult } from "./bridge";
 export type { HostAction, HostContextInput, RequestId } from "./bridge";
 export { containerDimensionsOf, displayModeOf, nextPlace, switchPlaces, withPlace } from "./place";
 export type { AwayPlace, PlaceOptions, PlaceSize, WidgetPlace } from "./place";
@@ -78,3 +78,5 @@ export type { DriveLink, LinkOpener, PreferenceSubject, LinkPreference, LinkRead
 
 export { agentChoiceWidens, orgLimitOf, orgLimitText, gateOfTools, narrowToolPolicy, TOOL_POLICIES, TOOL_POLICY_LABELS, ToolPolicySchema, toolKind } from "./tool-permission";
 export type { AgentChoice, Narrowed, OrgLimit, ToolHints, ToolGates, ToolKind, ToolPermission, ToolPermissionChange, ToolPolicy } from "./tool-permission";
+export { ANCHOR_LABEL_MAX, ANCHOR_REF_MAX, ANCHOR_TEXT_MAX, COMMENT_MAX, pinsOf, readAnchor, readAnchorRect, readCommentBody, threadsInView } from "./comment";
+export type { AnchorPoint, AnchorRect, CommentBody, ThreadFilter, ThreadScope, WidgetAnchor, WidgetComment, WidgetCommentThread, WidgetPin, WidgetThreadView } from "./comment";

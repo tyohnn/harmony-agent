@@ -56,6 +56,10 @@ export interface Live
     depth?: number;
     /** 이 화면(마운트) 하나의 번호(`openai/widgetSessionId`). 문서를 지을 때 짓고, 다시 뜨면 새로 짓는다 */
     widgetSessionId?: string;
+    /** 화면이 스스로 댓글의 고정점을 고른다고 적었는지(`os-playground/comments`) */
+    selfAnchoring?: boolean;
+    /** 댓글 스크립트가 준비됐는지(`os/comments-ready`). 준비되기 전에 보낸 모드와 핀은 닿지 않는다 */
+    commentsReady?: boolean;
     /** 도는 도구 호출. 화면이 멈추면 끊는다 */
     readonly calls: Map<string, AbortController>;
 }
@@ -79,6 +83,8 @@ export interface ActionContext
     readonly variant: FrameVariant;
     readonly snapshot: () => FrameSnapshot;
     readonly setHeight: (height: number) => void;
+    /** 지금의 댓글 모드와 핀을 화면에 보낸다 */
+    readonly pushComments: () => void;
 }
 
 /** 세션에 하는 일. 드라이브의 링크로 연 화면은 세션이 없어 하지 않는다 */
@@ -174,6 +180,7 @@ export const runAction = async (action: HostAction, context: ActionContext): Pro
     {
         case "initialize":
             live.initModes = action.displayModes;
+            live.selfAnchoring = action.selfAnchoring;
             live.initialized = false;
             host.declare(toolUseId, acceptedModes(action.displayModes, got.meta));
             post(reply(action.id, initializeResult({
@@ -313,6 +320,33 @@ export const runAction = async (action: HostAction, context: ActionContext): Pro
 
             return;
         case "log":
+            return;
+        case "comments-ready":
+            live.commentsReady = true;
+            context.pushComments();
+
+            return;
+        case "anchor":
+            // ⚠ 댓글 모드를 켠 화면이 보낸 고정점만 받는다. 모드가 꺼진 화면이 보낸 것은 버린다
+            if (variant.kind === "main" && host.comments?.modeOf(toolUseId) === true)
+            {
+                host.comments.setDraft({ toolUseId, anchor: action.anchor, rect: action.rect });
+            }
+
+            return;
+        case "pin-open":
+            if (variant.kind === "main" && host.comments !== undefined && host.comments.thread(action.threadId)?.toolUseId === toolUseId)
+            {
+                host.comments.open({ threadId: action.threadId, toolUseId, ...(action.rect === undefined ? {} : { rect: action.rect }) });
+            }
+
+            return;
+        case "pins-offscreen":
+            if (variant.kind === "main")
+            {
+                host.comments?.setOffscreen(toolUseId, action.count);
+            }
+
             return;
         case "invalid":
             post(failure(action.id, -32602, action.message));

@@ -93,6 +93,7 @@ export type { EnvironmentPatch, Instance, InstancePatch, NewEnvironment, NewInst
 export type { BundleSave, ConnectorSave, MarketplaceStore, PublisherSave } from "./store-marketplace";
 export type { ConnectorConnectionStore } from "./store-connector-connections";
 export type { LinkPreferenceStore } from "./store-links";
+export type { NewWidgetComment, NewWidgetThread, WidgetCommentStore, WidgetThreadQuery } from "./store-widget-comments";
 export type { ToolPermissionStore } from "./store-tool-permissions";
 export type { BrowserCommand, BrowserCommandStatus, BrowserHostGrant, BrowserLink, BrowserStore } from "./store-browser";
 export type { AppLedgerStore } from "./store-apps";
