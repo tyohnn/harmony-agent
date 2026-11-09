@@ -171,6 +171,12 @@ const recipient = async () =>
     return deployment.body.id;
 };
 
+/**
+ * 차례가 끝난 뒤에도 사건이 이만큼 조용해야 끝난 것으로 본다. 하위 에이전트 · 백그라운드 작업이 남으면 SDK 는 결과를 낸 뒤에도 흐름을 닫지 않고,
+ * 작업이 끝났다는 알림에 다시 깨어 둘째 결과를 낸다(`docs/findings.md`). 첫 결과에서 멈추면 그 뒤의 모델 호출이 테이프에 남지 않는다
+ */
+const QUIET_MS = 15_000;
+
 /** 한 차례가 끝날 때까지 사건을 읽는다. 승인은 시나리오의 답으로 넘기고, 비용이 상한을 넘으면 멈춘다 */
 const untilFinished = async (sessionId, from) =>
 {
@@ -181,16 +187,28 @@ const untilFinished = async (sessionId, from) =>
     const decoder = new TextDecoder();
     let buffer = "";
     let index = from;
+    let finished;
+    let lastEventAt = Date.now();
 
     try
     {
         while (true)
         {
-            const { value, done } = await reader.read();
+            const read = reader.read();
+            const step = finished === undefined
+                ? await read
+                : await Promise.race([read, new Promise((resolve) => setTimeout(() => resolve({ quiet: true }), Math.max(0, lastEventAt + QUIET_MS - Date.now())))]);
+
+            if (step.quiet === true)
+            {
+                return { ...finished, index };
+            }
+
+            const { value, done } = step;
 
             if (done)
             {
-                return { ok: false, reason: "사건의 흐름이 끊겼어요", index };
+                return finished === undefined ? { ok: false, reason: "사건의 흐름이 끊겼어요", index } : { ...finished, index };
             }
 
             buffer += decoder.decode(value, { stream: true });
@@ -209,6 +227,7 @@ const untilFinished = async (sessionId, from) =>
                 }
 
                 index += 1;
+                lastEventAt = Date.now();
 
                 const event = JSON.parse(data.slice(6)).event;
 
@@ -229,7 +248,13 @@ const untilFinished = async (sessionId, from) =>
                         return { ok: false, reason: `비용 상한($${options.budget})을 넘었어요: $${event.costUsd.toFixed(4)}`, index };
                     }
 
-                    return event.isError ? { ok: false, reason: event.result ?? event.subtype, index } : { ok: true, costUsd: event.costUsd, index };
+                    if (event.isError)
+                    {
+                        return { ok: false, reason: event.result ?? event.subtype, index };
+                    }
+
+                    // ⚠ 둘째 결과가 오면 비용(세션의 누계)을 그것으로 바꾼다
+                    finished = { ok: true, costUsd: event.costUsd };
                 }
             }
         }
