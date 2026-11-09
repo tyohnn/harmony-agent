@@ -8,7 +8,7 @@ export { CWD, decodeRecording, encodeLine, RecordingEntry, RecordingHeader, ROOT
 export { decodeScenario, decodeTape, drifted, mergeDeltas, neutralize, pickCall, placeOf, requestKeys, requestShape, restore, Scenario, scenarioHash, TAPE_PLACE, TapeCall, TapeHeader } from "./tape";
 export type { RequestKeys } from "./tape";
 export type { Places, RecordedTurn, Recording, RecordingResult } from "./recording";
-export { personName, subjectOf } from "./names";
+export { objectOf, personName, subjectOf } from "./names";
 export { THREAD_DONE_TOOL, threadDone } from "./dm-thread";
 export { fold, initialView, isBusy, pendingApproval, pendingQuestion, reduce } from "./view";
 export { Answers, joinAnswer, Question, QuestionOption, QUESTION_TOOL, questionsOf, withAnswers } from "./questions";
