@@ -58,7 +58,7 @@ export const domainState = (row: DevConnectorRow | undefined): "none" | "unverif
     row === undefined ? "none" : row.connector.status === "verified" ? "verified" : row.connector.verifiedAt === undefined || row.connector.status === "broken" ? "unverified" : "lapsed";
 
 const DOMAIN_BADGES: Readonly<Record<ReturnType<typeof domainState>, Badge>> = {
-    none: { label: "커넥터 등록 필요", tone: "warning" },
+    none: { label: "확인 전", tone: "warning" },
     unverified: { label: "도메인 확인 필요", tone: "neutral" },
     lapsed: { label: "도메인 다시 확인 필요", tone: "warning" },
     verified: { label: "도메인 확인됨", tone: "success" },
