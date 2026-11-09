@@ -211,6 +211,8 @@ export interface HostContextInput
     readonly theme: "light" | "dark";
     readonly displayMode: DisplayMode;
     readonly maxHeight: number;
+    /** 칸의 너비. 곁칸에 선 화면이면 싣고, 그때 `containerDimensions` 는 너비와 높이가 정해진 칸이다 */
+    readonly width?: number;
     readonly locale: string;
     readonly timeZone?: string;
     /** 호스트가 iframe 의 `allow` 로 준 권한(`ui.permissions` 에서 아는 것만) */
@@ -222,7 +224,7 @@ export const hostContext = (input: HostContextInput): Readonly<Record<string, un
     theme: input.theme,
     displayMode: input.displayMode,
     availableDisplayModes: DISPLAY_MODES,
-    containerDimensions: { maxHeight: input.maxHeight },
+    containerDimensions: input.width === undefined ? { maxHeight: input.maxHeight } : { width: input.width, height: input.maxHeight },
     locale: input.locale,
     ...(input.timeZone === undefined ? {} : { timeZone: input.timeZone }),
     platform: "web",

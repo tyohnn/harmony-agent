@@ -15,6 +15,8 @@ export { allowOf, DEFAULT_SANDBOX_ORIGIN, labelOfHost, mergeResourceMeta, permis
 export type { WidgetPermission } from "./sandbox";
 export { acceptedModes, contextChanged, DISPLAY_MODES, failure, hostContext, initializeResult, navigate, nextMode, notification, progress, PROTOCOL_VERSION, readAction, reply, setGlobals, switchModes, teardown, toolCancelled, toolInput, toolInputPartial, toolResult } from "./bridge";
 export type { HostAction, HostContextInput, RequestId } from "./bridge";
+export { containerDimensionsOf, displayModeOf, nextPlace, switchPlaces, withPlace } from "./place";
+export type { AwayPlace, PlaceOptions, PlaceSize, WidgetPlace } from "./place";
 export { appEventWake, callbackPath, challengeReply, chooseEvents, EVENTS_EXTENSION, hasEventsCapability, readEventList, readIncoming, subscribeFailureOf, subscribeParams, unsubscribeParams, validEventName } from "./events";
 export type { AppEventSource, AppEventWake, AppSubscription, ChosenEvents, Incoming, ListedEvent, NewAppSubscription, SubscribeFailure, SubscriptionStatus, WakeTarget } from "./events";
 export { APP_APIS, chosenPermissions, consentItems, deniedReason, effectivePermissions, grantedApp, judgeApi, permissionFor, PERMISSION_COPY } from "./consent";

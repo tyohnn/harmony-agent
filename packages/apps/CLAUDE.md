@@ -17,6 +17,7 @@
 | `webhooks.ts` | 장부의 사건을 번호와 종류만 실은 앱 웹훅으로 옮긴다 |
 | `conversation.ts` | 읽기 API 가 돌려주는 범위. 앱의 권한이 정한다 |
 | `widget.ts` · `bridge.ts` | 화면 틀 고르기(MCP Apps · ChatGPT), CSP(창과 화면 출처는 열지 않는 `CspGuard`), 화면의 설명 · 도는 동안의 글, 화면과 호스트 사이 다리의 메시지(파일 · 모달 · 목록 · 진행 · 취소 · `tool-input-partial` · `tool-cancelled` 까지, ChatGPT 의 앱에서 열기 · 화면 안의 이동 · `openExternal` 의 되돌아올 곳). 옛 이름 `openai/visibility: "private"` 도 모델에게 숨긴다 |
+| `place.ts` | 앱 화면이 서는 자리(2026-11-09): 사람이 보는 자리(`WidgetPlace`: 대화 · 곁칸 · 크게 보기 · 작은 창)와 앱에게 알리는 표시 방식의 대응(`displayModeOf`, 곁칸은 `fullscreen`) · 사람이 옮길 수 있는 자리(`switchPlaces`) · 화면이 요청한 방식으로 옮길 자리(`nextPlace`) · 칸의 크기(`containerDimensionsOf`) · 자리마다 화면 하나(`withPlace`) |
 | `sandbox.ts` | 화면의 출처(7b-1): 이름 짓기(`ui.domain` · `openai/widgetDomain` 이나 `app--<앱 번호>`) · 출처의 틀 · Host 에서 이름 읽기, `ui.permissions` → `allow`, 테두리, 목록과 읽은 답의 `_meta` 합치기, 프록시에 보내는 리소스 알림 |
 | `catalog.ts` | 앱 서버의 목록 여러 쪽(`nextCursor`)과 리소스 틀이 주소에 맞는지 |
 | `files.ts` | ChatGPT 의 파일 칸(`openai/fileParams`)을 서버의 파일로 다시 채우는 규칙과, 쓰는 중인 넣은 값을 닫아 읽기(`recoverJson`) |
