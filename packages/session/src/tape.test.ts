@@ -147,6 +147,15 @@ describe("시나리오", () =>
         expect(decodeScenario("{")).toBeUndefined();
     });
 
+    it("시나리오는 새 배포의 이름 · 설치할 본보기 앱 · 앱 화면의 요소에 다는 댓글 단계를 받고, 모르는 앱이나 이름 없는 요소는 거절한다", () =>
+    {
+        const comment = { ...scenario, setup: { kind: "dm", name: "하모니" }, apps: ["sample-todo"], messages: [{ text: "카드를 보여 줘" }, { text: "@하모니 이 카드는?", comment: { label: "우유 사기", ref: "li" } }] };
+
+        expect(decodeScenario(JSON.stringify(comment))).toMatchObject({ setup: { kind: "dm", name: "하모니" }, apps: ["sample-todo"], messages: [{}, { comment: { label: "우유 사기" } }] });
+        expect(decodeScenario(JSON.stringify({ ...comment, apps: ["notion"] }))).toBeUndefined();
+        expect(decodeScenario(JSON.stringify({ ...comment, messages: [{ text: "@하모니", comment: { ref: "li" } }] }))).toBeUndefined();
+    });
+
     it("시나리오를 고치면 지문이 바뀌어 그 테이프는 낡았다. 띄어쓰기와 칸의 차례만 바꾸면 지문이 같다", () =>
     {
         const decoded = decodeScenario(JSON.stringify(scenario));
