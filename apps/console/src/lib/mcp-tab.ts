@@ -1,3 +1,4 @@
+import { challengeUrl, readChallengeBase } from "@os-playground/apps";
 import type { Tone } from "@os-playground/blocks/tone";
 
 import { issueText, type DevConnectorRow, type ScanView } from "./store";
@@ -52,8 +53,36 @@ export const toolsBadge = (scan: ScanView | undefined): Badge =>
 };
 
 /** 도메인 확인의 상태 */
-export const domainBadge = (row: DevConnectorRow | undefined): Badge =>
-    row === undefined ? { label: "커넥터 등록 필요", tone: "warning" } : row.connector.status === "verified" ? { label: "도메인 확인됨", tone: "success" } : { label: "도메인 확인 필요", tone: "neutral" };
+/** 도메인 확인의 처지. 한 번 확인했는데 다시 확인하다 토큰을 찾지 못했으면 `lapsed` 다(커널의 `rescanConnector` 가 상태만 돌리고 확인한 때는 둔다) */
+export const domainState = (row: DevConnectorRow | undefined): "none" | "unverified" | "lapsed" | "verified" =>
+    row === undefined ? "none" : row.connector.status === "verified" ? "verified" : row.connector.verifiedAt === undefined || row.connector.status === "broken" ? "unverified" : "lapsed";
+
+const DOMAIN_BADGES: Readonly<Record<ReturnType<typeof domainState>, Badge>> = {
+    none: { label: "커넥터 등록 필요", tone: "warning" },
+    unverified: { label: "도메인 확인 필요", tone: "neutral" },
+    lapsed: { label: "도메인 다시 확인 필요", tone: "warning" },
+    verified: { label: "도메인 확인됨", tone: "success" },
+};
+
+export const domainBadge = (row: DevConnectorRow | undefined): Badge => DOMAIN_BADGES[domainState(row)];
+
+/**
+ * 도메인 확인 칸이 보일 도전 주소. 적은 도전 주소가 받는 모양이면 그 origin 의 잘 알려진 주소이고, 비웠으면 서버가 준 주소이며, 받지 않는 모양이면
+ * 서버가 준 주소와 함께 까닭을 든다. 판정은 커널이 쓰는 `readChallengeBase` 그대로다.
+ */
+export const challengePreview = (serverUrl: string, base: string, current: string): { readonly url: string; readonly problem?: string } =>
+{
+    const given = base.trim();
+
+    if (given === "")
+    {
+        return { url: challengeUrl(serverUrl) ?? current };
+    }
+
+    const read = readChallengeBase(serverUrl, given);
+
+    return read.ok ? { url: challengeUrl(serverUrl, read.origin) ?? current } : { url: current, problem: read.reason };
+};
 
 /** 연결 시트에 보일 `mcp.json` 의 서버 한 줄 */
 export const serverJson = (url: string): string => JSON.stringify({ type: "streamable-http", url, headers: {} }, null, 2);
