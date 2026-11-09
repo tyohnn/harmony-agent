@@ -122,4 +122,18 @@ describe("자리의 브라우저 열기", () =>
         expect((await openSessionBrowser(dm, { navigate: " https://example.com " }, me, { host: fake.host })).kind).toBe("ready");
         expect(fake.opened[0]?.request.navigate).toBe("https://example.com/");
     });
+    it("곁칸이 시킨 탭 일은 t 번호의 탭만, 새 탭의 주소는 열 주소와 같은 규칙으로 받아 자리의 브라우저에 넘긴다", async () =>
+    {
+        const dm = (await startSession({ text: "나만 보는 일" }, me)).id;
+        const fake = fakeBrowser();
+
+        expect((await openSessionBrowser(dm, { action: { kind: "tab-select", tabId: "--help" } }, me, { host: fake.host })).kind).toBe("invalid");
+        expect((await openSessionBrowser(dm, { action: { kind: "tab-close", tabId: "docs" } }, me, { host: fake.host })).kind).toBe("invalid");
+        expect((await openSessionBrowser(dm, { action: { kind: "tab-new", url: "javascript:alert(1)" } }, me, { host: fake.host })).kind).toBe("invalid");
+        expect(fake.opened).toHaveLength(0);
+        expect((await openSessionBrowser(dm, { action: { kind: "tab-new", url: "HTTPS://Docs.example.com" } }, me, { host: fake.host })).kind).toBe("ready");
+        expect((await openSessionBrowser(dm, { action: { kind: "tab-close", tabId: "t12" } }, me, { host: fake.host })).kind).toBe("ready");
+        expect((await openSessionBrowser(dm, { action: { kind: "back" } }, colleague, { host: fake.host }))).toEqual({ kind: "missing" });
+        expect(fake.opened.map((opened) => opened.request.action)).toEqual([{ kind: "tab-new", url: "https://docs.example.com/" }, { kind: "tab-close", tabId: "t12" }]);
+    });
 });

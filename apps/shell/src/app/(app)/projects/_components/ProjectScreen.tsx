@@ -85,6 +85,7 @@ export function ProjectScreen({ params }: { readonly params: Promise<{ id: strin
             kind: "system",
             id: "opened",
             at: header.createdAt,
+            icon: Hash,
             body: staffing === null || staffing.teams.length === 0 ? "프로젝트를 열었어요." : `${staffing.teams.map((team) => team.name).join(", ")} 팀과 프로젝트를 열었어요.`,
         }];
 

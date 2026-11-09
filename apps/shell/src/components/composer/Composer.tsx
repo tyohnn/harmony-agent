@@ -21,7 +21,7 @@ import { useDictation } from "./useDictation";
  * 입력칸. 실물 클로드 코드 앱의 입력칸을 따른다(화면 사진, 2026-11-04).
  *
  * - 위: 붙인 그림 · 파일 · 발췌. 각각 빼는 단추가 있다
- * - 가운데 줄: 「+」 메뉴 · 글 · (도는 동안) 멈춤 ■ 또는 보내기 ↵ · 받아쓰기
+ * - 가운데 줄: 「+」 메뉴 · 글 · (도는 동안) 멈춤 ■ 또는 보내기 ↵ · 받아쓰기. 보낼 것이 없으면 ↵ 는 서지 않는다
  * - 아래: 모델과 노력 · 권한 방식 · 문맥 고리
  *
  * ⚠ ⌘U 는 파일을 고르고, 그림은 붙여 넣거나 끌어다 놓아도 붙는다. 20MB 가 넘는 파일은 붙이지 않고 알린다.
@@ -130,7 +130,7 @@ export function Composer(props: ComposerProps)
         <div className="flex flex-col gap-1">
             <div
                 data-slot="composer"
-                className="flex flex-col gap-2 rounded-2xl border border-border bg-card px-3 py-2 shadow-sm focus-within:border-ring"
+                className="flex flex-col gap-2 rounded-2xl border border-border bg-card px-3 py-3 shadow-sm focus-within:border-ring"
                 onDragOver={(event: DragEvent) => event.preventDefault()}
                 onDrop={(event: DragEvent) =>
                 {
@@ -177,7 +177,7 @@ export function Composer(props: ComposerProps)
                         value={text}
                         autoFocus={props.autoFocus}
                         placeholder={placeholderFor(busy, hasExtras)}
-                        className="max-h-60 min-h-9 flex-1 resize-none border-0 bg-transparent px-1 py-2 shadow-none focus-visible:ring-0"
+                        className="max-h-60 min-h-[var(--control-height-sm)] flex-1 resize-none border-0 bg-transparent px-1 py-[calc((var(--control-height-sm)-var(--ui-line-height-lg))/2)] text-[length:var(--ui-text-lg)] leading-[var(--ui-line-height-lg)] shadow-none focus-visible:ring-0"
                         onChange={(event) =>
                         {
                             setText(event.target.value);
@@ -237,7 +237,9 @@ export function Composer(props: ComposerProps)
                     />
                     {busy && props.onInterrupt !== undefined && !hasExtras && text === ""
                         ? <Button size="icon-sm" variant="secondary" aria-label="멈추기" onClick={props.onInterrupt}><Square aria-hidden /></Button>
-                        : <Button size="icon-sm" variant="ghost" aria-label={busy ? "대기열에 넣기" : "보내기"} disabled={sending || (text.trim() === "" && !hasExtras)} onClick={() => void submit(busy ? "queue" : "send")}><span aria-hidden>↵</span></Button>}
+                        : text.trim() === "" && !hasExtras
+                            ? null
+                            : <Button size="icon-sm" variant="ghost" aria-label={busy ? "대기열에 넣기" : "보내기"} disabled={sending} onClick={() => void submit(busy ? "queue" : "send")}><span aria-hidden>↵</span></Button>}
                     <Button
                         size="icon-sm"
                         variant={dictation.listening ? "secondary" : "ghost"}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { addressOf, closedReason, CONSOLE_TEXT_LIMIT, consoleClock, devicePoint, incoming, keyInput, mouseInput, openableInTab, pageSize, wheelInput } from "./browserStream";
+import { addressOf, isBlankPage, tabLabel, closedReason, CONSOLE_TEXT_LIMIT, consoleClock, devicePoint, incoming, keyInput, mouseInput, openableInTab, pageSize, wheelInput } from "./browserStream";
 
 const none = { altKey: false, ctrlKey: false, metaKey: false, shiftKey: false };
 
@@ -12,7 +12,13 @@ describe("자리의 브라우저 스트림", () =>
 
         expect(incoming(JSON.stringify(frame))).toEqual({ type: "frame", seq: 3, data: "AAAA", metadata: { deviceWidth: 1280, deviceHeight: 720 } });
         expect(incoming(JSON.stringify({ type: "url", url: "https://example.com/" }))).toEqual({ type: "url", url: "https://example.com/" });
-        expect(incoming(JSON.stringify({ type: "tabs", tabs: [{ active: false, url: "https://a.example/" }, { active: true, url: "https://b.example/", title: "b" }] }))).toEqual({ type: "url", url: "https://b.example/" });
+        expect(incoming(JSON.stringify({ type: "tabs", tabs: [{ active: false, url: "https://a.example/" }, { active: true, url: "https://b.example/", title: "b" }] }))).toEqual({
+            type: "tabs",
+            url: "https://b.example/",
+            tabs: [{ id: undefined, title: "", url: "https://a.example/", active: false }, { id: undefined, title: "b", url: "https://b.example/", active: true }],
+        });
+        expect(incoming(JSON.stringify({ type: "tabs", tabs: [{ active: true, tabId: "t2", title: null, label: null, url: "about:blank" }] })))
+            .toMatchObject({ tabs: [{ id: "t2", title: "", url: "about:blank", active: true }] });
         expect(incoming(JSON.stringify({ type: "tabs", tabs: [] }))).toBeUndefined();
         expect(incoming(JSON.stringify({ type: "status", connected: true }))).toBeUndefined();
         expect(incoming("깨진 글")).toBeUndefined();
@@ -74,5 +80,18 @@ describe("자리의 브라우저 스트림", () =>
         expect(addressOf(" example.com/a ")).toBe("https://example.com/a");
         expect(addressOf("http://example.com")).toBe("http://example.com");
         expect(addressOf("javascript:alert(1)")).toBe("javascript:alert(1)");
+    });
+});
+
+describe("탭 줄", () =>
+{
+    it("탭의 이름은 제목이 먼저이고, 없으면 호스트, 빈 탭이면 새 탭의 이름이다", () =>
+    {
+        expect(tabLabel({ title: " 시작 ", url: "https://docs.example.com/start" }, "새 탭")).toBe("시작");
+        expect(tabLabel({ title: "", url: "https://docs.example.com/start" }, "새 탭")).toBe("docs.example.com");
+        expect(tabLabel({ title: "", url: "about:blank" }, "새 탭")).toBe("새 탭");
+        expect(isBlankPage("")).toBe(true);
+        expect(isBlankPage("about:blank")).toBe(true);
+        expect(isBlankPage("https://example.com/")).toBe(false);
     });
 });

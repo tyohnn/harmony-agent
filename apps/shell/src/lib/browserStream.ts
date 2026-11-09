@@ -19,7 +19,15 @@ const Frame = Schema.Struct({
 
 const Url = Schema.Struct({ type: Schema.Literal("url"), url: Schema.String });
 
-const Tabs = Schema.Struct({ type: Schema.Literal("tabs"), tabs: Schema.Array(Schema.Struct({ active: Schema.Boolean, url: Schema.String })) });
+const Tabs = Schema.Struct({
+    type: Schema.Literal("tabs"),
+    tabs: Schema.Array(Schema.Struct({
+        active: Schema.Boolean,
+        url: Schema.String,
+        tabId: Schema.optionalKey(Schema.NullOr(Schema.String)),
+        title: Schema.optionalKey(Schema.NullOr(Schema.String)),
+    })),
+});
 
 const Console = Schema.Struct({ type: Schema.Literal("console"), level: Schema.String, text: Schema.String, timestamp: Schema.Number });
 
@@ -40,7 +48,35 @@ export interface ConsoleLine
     readonly timestamp: number;
 }
 
-export type Incoming = StreamFrame | { readonly type: "url"; readonly url: string } | ConsoleLine;
+/** 자리의 브라우저의 탭 하나. `id` 는 agent-browser 의 `t1` · `t2` 이고, 없는 탭(옛 판)은 고르거나 닫지 못한다 */
+export interface BrowserTab
+{
+    readonly id: string | undefined;
+    readonly title: string;
+    readonly url: string;
+    readonly active: boolean;
+}
+
+export type Incoming = StreamFrame | { readonly type: "url"; readonly url: string } | { readonly type: "tabs"; readonly tabs: ReadonlyArray<BrowserTab>; readonly url: string } | ConsoleLine;
+
+/** 빈 탭의 주소. 주소 줄에는 비워 두고 곁칸은 빈 화면을 세운다 */
+export const isBlankPage = (url: string): boolean => url === "" || url === "about:blank";
+
+/** 탭 줄에 적을 이름. 제목이 없으면 호스트, 빈 탭이면 `blank` 를 준다 */
+export const tabLabel = (tab: Pick<BrowserTab, "title" | "url">, blank: string): string =>
+{
+    if (tab.title.trim() !== "")
+    {
+        return tab.title.trim();
+    }
+
+    if (isBlankPage(tab.url))
+    {
+        return blank;
+    }
+
+    return URL.canParse(tab.url) ? new URL(tab.url).hostname : tab.url;
+};
 
 /** 콘솔 한 줄의 글은 이만큼에서 자른다. 페이지가 아주 긴 글을 쏟아도 곁칸을 연 사람의 탭이 묶이지 않게 한다 */
 export const CONSOLE_TEXT_LIMIT = 2000;
@@ -72,7 +108,7 @@ const decodeMessage = Schema.decodeUnknownOption(Schema.fromJsonString(Message))
 
 /**
  * 스트림이 보낸 말. 곁칸이 쓰는 프레임 · 주소 · 콘솔만 읽고 나머지(`status` 등)는 `undefined` 다.
- * ⚠ 연결하자마자 오는 것은 `url` 이 아니라 `tabs` 다(2026-11-08 실물). 활성 탭의 주소를 `url` 로 읽는다.
+ * ⚠ 연결하자마자 오는 것은 `url` 이 아니라 `tabs` 다(2026-11-08 실물). 탭 줄과 함께 활성 탭의 주소를 `url` 로 읽는다.
  * ⚠ 콘솔은 agent-browser 의 `console`(`level` · `text` · `timestamp`, 날 CDP 값인 `args` 는 버린다)과 `page_error` 를 한 꼴로 읽고, 글은 `CONSOLE_TEXT_LIMIT` 에서 자른다.
  */
 export const incoming = (text: string): Incoming | undefined =>
@@ -83,9 +119,10 @@ export const incoming = (text: string): Incoming | undefined =>
     {
         case "tabs":
         {
-            const active = decoded.tabs.find((tab) => tab.active);
+            const tabs = decoded.tabs.map((tab) => ({ id: tab.tabId ?? undefined, title: tab.title ?? "", url: tab.url, active: tab.active }));
+            const active = tabs.find((tab) => tab.active);
 
-            return active === undefined ? undefined : { type: "url", url: active.url };
+            return active === undefined ? undefined : { type: "tabs", tabs, url: active.url };
         }
         case "console":
             return { type: "console", level: levelOf(decoded.level), message: clip(decoded.text), timestamp: decoded.timestamp };
