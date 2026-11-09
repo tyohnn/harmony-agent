@@ -9,12 +9,12 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@os-playground/ui/components/table";
 import { ChevronsUpDown, Download, RefreshCw, Search } from "@os-playground/ui/icons";
 
-import { checkedLabel, connectorFor, domainBadge, mcpJsonFile, serverFindings, toolAvailability, toolRows, toolsBadge, type Availability } from "@/lib/mcp-tab";
+import { checkedLabel, connectNote, connectorFor, domainBadge, mcpJsonFile, serverFindings, toolAvailability, toolRows, toolsBadge, type Availability } from "@/lib/mcp-tab";
 import { paths } from "@/lib/paths";
 import { json, read, send } from "@/lib/request";
 import { DevConnectorRow, type VersionView } from "@/lib/store";
 
-import { ConnectSheet } from "./ConnectSheet";
+import { ConnectSheet, type ConnectBusy } from "./ConnectSheet";
 
 /**
  * 제출 화면의 MCP 탭. ChatGPT 의 MCP 탭처럼 서버 고르기 · 서버 카드(주소 · 인증 · 키, 다시 연결 · 다시 스캔 · mcp.json 내려받기) · 도구 목록을 두고,
@@ -32,6 +32,8 @@ interface McpTabProps
 }
 
 const Registered = Schema.Struct({ connector: Schema.Struct({ id: Schema.String }) });
+
+const Authorization = Schema.Struct({ authorizationUrl: Schema.String });
 
 /** 커넥터를 읽는 동안 배지가 설 자리. 같은 높이로 비워 두어 값이 와도 줄이 움직이지 않는다 */
 function BadgeSlot()
@@ -53,7 +55,7 @@ export function McpTab({ version, availability, onChanged }: McpTabProps)
 {
     const [rows, setRows] = useState<ReadonlyArray<DevConnectorRow> | null>(null);
     const [sheet, setSheet] = useState(false);
-    const [busy, setBusy] = useState<"scan" | "verify" | "register" | null>(null);
+    const [busy, setBusy] = useState<ConnectBusy>(null);
     const [note, setNote] = useState<string | null>(null);
     const server = version.read.server;
 
@@ -64,13 +66,28 @@ export function McpTab({ version, availability, onChanged }: McpTabProps)
 
     useEffect(load, [load]);
 
+    // 인가 서버에서 돌아왔으면 그 까닭을 알리고 시트를 연다. 주소의 표시는 지워 새로 고쳐도 다시 뜨지 않게 한다
+    useEffect(() =>
+    {
+        const url = new URL(window.location.href);
+        const returned = connectNote(url.searchParams.get("connector-connect"));
+
+        if (returned !== undefined)
+        {
+            setNote(returned);
+            setSheet(true);
+            url.searchParams.delete("connector-connect");
+            window.history.replaceState(null, "", `${url.pathname}${url.search}`);
+        }
+    }, []);
+
     const row = rows === null ? undefined : connectorFor(rows, version);
     const tools = toolsBadge(row?.scan);
     const domain = domainBadge(row);
     const toolList = toolRows(row?.scan);
     const findings = serverFindings(row?.scan);
 
-    const act = (kind: "scan" | "verify" | "register", run: () => Promise<{ readonly ok: boolean; readonly error?: string }>, done: string, failed: string): void =>
+    const act = (kind: Exclude<ConnectBusy, null>, run: () => Promise<{ readonly ok: boolean; readonly error?: string }>, done: string, failed: string): void =>
     {
         setBusy(kind);
         setNote(null);
@@ -96,6 +113,37 @@ export function McpTab({ version, availability, onChanged }: McpTabProps)
         if (row !== undefined)
         {
             act("verify", () => send(Schema.Unknown, paths.devConnectorVerifyApi(row.connector.id), json("POST", { base: base.trim() })), "도메인을 확인했어요.", "도메인을 확인하지 못했어요. 잠시 뒤 다시 해 주세요.");
+        }
+    };
+
+    const connect = (): void =>
+    {
+        if (row === undefined)
+        {
+            return;
+        }
+
+        setBusy("connect");
+        setNote(null);
+        void send(Authorization, paths.devConnectorConnectApi(row.connector.id), json("POST", { returnTo: `${window.location.pathname}?tab=mcp` })).then((sent) =>
+        {
+            if (sent.ok)
+            {
+                window.location.assign(sent.value.authorizationUrl);
+
+                return;
+            }
+
+            setBusy(null);
+            setNote(sent.error);
+        });
+    };
+
+    const disconnect = (): void =>
+    {
+        if (row !== undefined)
+        {
+            act("disconnect", () => send(Schema.Unknown, paths.devConnectorConnectApi(row.connector.id), { method: "DELETE" }), "연결을 끊었어요.", "연결을 끊지 못했어요. 잠시 뒤 다시 해 주세요.");
         }
     };
 
@@ -194,7 +242,7 @@ export function McpTab({ version, availability, onChanged }: McpTabProps)
                         </Table>
                     )}
             </section>
-            <ConnectSheet key={row?.connector.id ?? "none"} open={sheet} onOpenChange={setSheet} url={server.url} row={row} busy={busy} note={note} onScan={scan} onVerify={verify} onRegister={register} />
+            <ConnectSheet key={row?.connector.id ?? "none"} open={sheet} onOpenChange={setSheet} url={server.url} row={row} busy={busy} note={note} onScan={scan} onVerify={verify} onRegister={register} onConnect={connect} onDisconnect={disconnect} />
         </div>
     );
 }

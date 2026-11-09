@@ -45,6 +45,7 @@ export const paths = {
     devConnectorsApi: (): string => "/api/dev/connectors",
     devConnectorVerifyApi: (id: string): string => `/api/dev/connectors/${enc(id)}/verify`,
     devConnectorScanApi: (id: string): string => `/api/dev/connectors/${enc(id)}/scan`,
+    devConnectorConnectApi: (id: string): string => `/api/dev/connectors/${enc(id)}/connect`,
     devAppsApi: (): string => "/api/dev/apps",
     devVersionInstallApi: (id: string): string => `/api/dev/versions/${enc(id)}/install`,
     devVersionChecksApi: (id: string): string => `/api/dev/versions/${enc(id)}/checks`,

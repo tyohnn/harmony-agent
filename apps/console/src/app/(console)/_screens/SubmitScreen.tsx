@@ -88,6 +88,16 @@ export function SubmitScreen({ params }: { readonly params: Promise<{ id: string
     const [note, setNote] = useState<string | null>(null);
     const [reviewEmail, setReviewEmail] = useState<string | undefined>(undefined);
     const [filter, setFilter] = useState<FindingFilter>("all");
+    const [tab, setTab] = useState("metadata");
+
+    // MCP 탭의 「연결하기」는 인가 서버를 지나 `?tab=mcp` 로 돌아온다. 돌아오면 MCP 탭을 연다
+    useEffect(() =>
+    {
+        if (new URLSearchParams(window.location.search).get("tab") === "mcp")
+        {
+            setTab("mcp");
+        }
+    }, []);
     const [copied, setCopied] = useState(false);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -263,7 +273,7 @@ export function SubmitScreen({ params }: { readonly params: Promise<{ id: string
             <TopBar title={<Crumbs name={version.read.displayName} />} />
             <div className="min-h-0 flex-1 overflow-y-auto">
                 <AppHeading name={version.read.displayName} description={version.read.description} statuses={statuses} />
-                <Tabs defaultValue="metadata" className="gap-0">
+                <Tabs value={tab} onValueChange={(value) => setTab(String(value))} className="gap-0">
                     <TabsList variant="line" className="mx-6 mt-4 mb-1 gap-4">
                         <TabsTrigger value="metadata" className="flex-none px-0 text-[length:var(--ui-text-sm)]">메타데이터와 스킬</TabsTrigger>
                         <TabsTrigger value="mcp" className="flex-none px-0 text-[length:var(--ui-text-sm)]">

@@ -153,3 +153,26 @@ export const checkedLabel = (iso: string, timeZone?: string): string =>
         ? "알 수 없음"
         : new Intl.DateTimeFormat("ko-KR", { month: "long", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23", ...(timeZone === undefined ? {} : { timeZone }) }).format(at);
 };
+
+/** 콘솔에서 맺은 OAuth 연결(B2)의 한 줄과 단추. 지켜지는 서버(인증이 OAuth)에만 선다 */
+export const connectionLine = (row: DevConnectorRow | undefined): { readonly text: string; readonly action: string; readonly ok: boolean } | undefined =>
+{
+    if (row === undefined || (row.connector.auth.type !== "oauth" && (row.connection?.status ?? "none") === "none"))
+    {
+        return undefined;
+    }
+
+    switch (row.connection?.status ?? "none")
+    {
+        case "connected":
+            return { text: "연결했어요. 다시 스캔하면 이 연결로 도구를 읽어요.", action: "다시 연결", ok: true };
+        case "needs-reconnect":
+            return { text: "연결이 끊겼어요. 다시 연결해 주세요.", action: "다시 연결", ok: false };
+        default:
+            return { text: "로그인이 필요한 서버예요. 연결하면 도구를 읽고 검사해요.", action: "연결하기", ok: false };
+    }
+};
+
+/** 콜백에서 돌아왔을 때 주소에 붙은 `connector-connect` 를 알림 한 줄로 */
+export const connectNote = (param: string | null): string | undefined =>
+    param === null ? undefined : param === "connected" ? "MCP 서버에 연결하고 다시 스캔했어요." : param === "access_denied" ? "인가 서버에서 연결을 거절했어요." : "연결하지 못했어요. 다시 해 주세요.";
