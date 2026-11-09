@@ -141,6 +141,34 @@ describe("백그라운드 작업 곁칸 · 백그라운드 작업과 하위 에�
         expect(rows.running).toEqual([{ id: "a1", label: "Review", kind: "agent", status: "running", startedAt: 150, subagentType: "general-purpose", toolUseId: "g1" }]);
         expect(rows.done).toEqual([]);
     });
+    it("백그라운드라고 적지 않고 부른 하위 에이전트도 작업 목록에 오면 줄은 작업 목록의 줄 하나이고 부른 호출의 번호를 든다. 번호가 없으면 같은 설명의 호출로 잇는다. 지금의 Agent 도구는 적지 않아도 백그라운드로 돌아 같은 일이 두 줄로 서지 않게 한다", () =>
+    {
+        const rows = backgroundRows([
+            at(100, { kind: "tool.called", toolUseId: "g1", name: "Agent", input: { description: "src/index.js 실행 요약", prompt: "…" } }),
+            at(150, tasks({ id: "a1", type: "local_agent", description: "src/index.js 실행 요약", subagentType: "general-purpose" })),
+            at(160, returned("g1", "Async agent launched")),
+            at(150, subBash("g1", "b1", { command: "node src/index.js", description: "Run once" })),
+            at(3000, subReturned("g1", "b1", "사용법")),
+            at(4000, tasks()),
+        ]);
+
+        expect(rows.running).toEqual([]);
+        expect(rows.done).toHaveLength(1);
+        expect(rows.done[0]).toMatchObject({ id: "a1", kind: "agent", status: "done", toolUseId: "g1", startedAt: 100, endedAt: 4000 });
+        expect(rows.done[0]?.children?.done).toHaveLength(1);
+    });
+
+    it("작업 목록이 그 하위 에이전트를 부른 호출보다 먼저 와도 줄은 작업 목록의 줄 하나다", () =>
+    {
+        const rows = backgroundRows([
+            at(90, tasks({ id: "a1", type: "local_agent", description: "src/index.js 실행 요약", toolUseId: "g1" })),
+            at(100, { kind: "tool.called", toolUseId: "g1", name: "Agent", input: { description: "src/index.js 실행 요약", prompt: "…" } }),
+            at(160, returned("g1", "Async agent launched")),
+        ]);
+
+        expect(rows.running).toEqual([expect.objectContaining({ id: "a1", kind: "agent", toolUseId: "g1" })]);
+        expect(rows.done).toEqual([]);
+    });
 });
 
 describe("백그라운드 작업 곁칸 · 하위 에이전트의 줄", () =>

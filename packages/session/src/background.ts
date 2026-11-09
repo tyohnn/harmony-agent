@@ -289,7 +289,9 @@ export const backgroundRows = (events: ReadonlyArray<TimedEvent>): BackgroundRow
         {
             case "tool.called":
             {
-                const row = callRow(at, event);
+                const callRowOf = callRow(at, event);
+                // ⚠ 작업 목록이 이 호출의 하위 에이전트를 먼저 알렸으면 그 줄이 이 일을 맡는다(같은 일이 두 줄로 서지 않게)
+                const row = callRowOf?.kind === "agent" && [...tasks.values()].some((task) => task.toolUseId === callRowOf.id) ? undefined : callRowOf;
                 const background = launchedOf(event);
 
                 if (row !== undefined)
@@ -347,6 +349,25 @@ export const backgroundRows = (events: ReadonlyArray<TimedEvent>): BackgroundRow
 
                     const claimed = claim(task);
                     const row = taskRow(at, task, claimed);
+                    // ⚠ 백그라운드라고 적지 않고 부른 하위 에이전트도 작업 목록에 그 호출의 번호로 오면 작업 목록의 줄이 그 일을 맡는다.
+                    //    지금의 Agent 도구는 적지 않아도 백그라운드로 돌아, 호출의 줄을 두면 같은 일이 두 줄로 선다(2026-11-09)
+                    //    작업 목록은 부른 호출의 번호를 싣지 않기도 해서, 그때는 같은 설명의 에이전트 호출로 잇는다(2026-11-09 의 실물)
+                    const called = row.kind !== "agent"
+                        ? undefined
+                        : row.toolUseId !== undefined
+                            ? calls.get(row.toolUseId)
+                            : [...calls.values()].find((candidate) => candidate.kind === "agent" && candidate.label === row.label);
+
+                    if (called?.kind === "agent")
+                    {
+                        calls.delete(called.id);
+                        row.startedAt = called.startedAt;
+                        row.toolUseId = called.id;
+                        parents.set(row, [...new Set([...taskParents(task, claimed), ...(parents.get(called) ?? [])])]);
+                        tasks.set(task.id, row);
+
+                        continue;
+                    }
 
                     tasks.set(task.id, row);
                     parents.set(row, taskParents(task, claimed));
