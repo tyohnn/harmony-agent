@@ -17,6 +17,7 @@ import { postgresWidgetComments } from "./postgres-widget-comments";
 import { postgresToolPermissions } from "./postgres-tool-permissions";
 import { postgresBrowser } from "./postgres-browser";
 import { postgresConnectorConnections } from "./postgres-connector-connections";
+import { postgresGithubInstallations } from "./postgres-github";
 import { postgresMarketplace } from "./postgres-marketplace";
 import { postgresAttachments } from "./postgres-attachments";
 import { postgresAppSubscriptions } from "./postgres-app-subscriptions";
@@ -302,6 +303,7 @@ export const postgresStore = (connectionString: string): PostgresStore =>
         ...postgresWidgetComments(db),
         ...postgresToolPermissions(db),
         ...postgresBrowser(db),
+        ...postgresGithubInstallations(db),
         ...postgresAgenda(db),
         ...postgresAttachments(db),
         ...postgresDriveDownloads(db),

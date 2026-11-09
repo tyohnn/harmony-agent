@@ -1,4 +1,4 @@
-import { hasPackages, memoryOf, PACKAGE_MANAGERS, type AppCredentialAccess, type Hosting, type CloudConfig, type ComputerSpec, type EnvironmentDraft, type EnvironmentIssue, type PackageManager, type Packages, type SpecPart } from "@os-playground/agents";
+import { hasPackages, memoryOf, PACKAGE_MANAGERS, repositoryLabel, type AppCredentialAccess, type Hosting, type CloudConfig, type ComputerSpec, type EnvironmentDraft, type EnvironmentIssue, type PackageManager, type Packages, type SpecPart } from "@os-playground/agents";
 import { Option, Schema } from "effect";
 
 import { metadataIssueText, metadataOf, type MetadataRow } from "./environmentsMetadata";
@@ -46,6 +46,7 @@ const ISSUES: Readonly<Record<EnvironmentIssue["kind"], string>> = {
     invalid_vcpus: "vCPU를 1, 2, 4, 6, 8 가운데서 골라 주세요.",
     invalid_app_id: "앱을 다시 골라 주세요.",
     duplicate_app: "같은 앱을 두 번 골랐어요.",
+    invalid_repository: "저장소를 다시 골라 주세요.",
     hosting_locked: "호스팅은 만든 뒤에 바꿀 수 없어요.",
     empty_metadata_key: metadataIssueText("empty_metadata_key"),
     invalid_metadata_key: metadataIssueText("invalid_metadata_key"),
@@ -63,7 +64,10 @@ const ISSUES: Readonly<Record<EnvironmentIssue["kind"], string>> = {
     too_many_secrets: secretIssueText("too_many_secrets"),
 };
 
-export const issueText = (issue: EnvironmentIssue): string => ISSUES[issue.kind];
+/** 브랜치가 틀렸을 때만 브랜치를 말한다. 저장소 칸(owner · name)은 고르는 칸이라 다시 고르라고 한다 */
+const BRANCH_ISSUE = "브랜치 이름을 확인해 주세요. 예: main, release/1.0";
+
+export const issueText = (issue: EnvironmentIssue): string => (issue.kind === "invalid_repository" && issue.at === "computer.repository.branch" ? BRANCH_ISSUE : ISSUES[issue.kind]);
 
 /** 고칠 곳 가운데 이 자리(`config.networking` 처럼 앞부분)의 문구. 겹치는 문구는 한 번만 준다 */
 export const issuesAt = (issues: ReadonlyArray<EnvironmentIssue>, prefix: string): ReadonlyArray<string> =>
@@ -125,9 +129,9 @@ export const resourcesLabel = (resources: ComputerSpec["resources"]): string => 
 
 /** 컴퓨터 칸의 한 줄: 사양 · 앱 자격 증명 */
 export const computerLabel = (computer: ComputerSpec): string =>
-    [resourcesLabel(computer.resources), `자격 증명 ${vaultLabel(computer.app_credentials)}`].join(" · ");
+    [resourcesLabel(computer.resources), `자격 증명 ${vaultLabel(computer.app_credentials)}`, ...(computer.repository === undefined ? [] : [`저장소 ${repositoryLabel(computer.repository)}`])].join(" · ");
 
-const PARTS: Readonly<Record<SpecPart, string>> = { networking: "네트워크", packages: "패키지", resources: "사양", app_credentials: "앱 자격 증명" };
+const PARTS: Readonly<Record<SpecPart, string>> = { networking: "네트워크", packages: "패키지", resources: "사양", app_credentials: "앱 자격 증명", repository: "저장소" };
 
 /** 「네트워크 · 사양」 */
 export const partsLabel = (parts: ReadonlyArray<SpecPart>): string => parts.map((part) => PARTS[part]).join(" · ");
@@ -147,6 +151,10 @@ export interface EnvironmentForm
     readonly vcpus: number;
     readonly vault: AppCredentialAccess["type"];
     readonly apps: ReadonlyArray<string>;
+    /** 작업 폴더를 펼칠 깃허브 저장소(`owner/name`). 비우면 없다 */
+    readonly repository: string;
+    /** 저장소의 브랜치. 비우면 저장소의 기본 브랜치다 */
+    readonly branch: string;
     /** 환경 변수와 네트워크 시크릿의 줄. 저장한 줄의 값 칸은 비어 있다(`environmentsSecrets.ts`) */
     readonly envVars: ReadonlyArray<EnvVarRow>;
     readonly networkSecrets: ReadonlyArray<NetworkSecretRow>;
@@ -171,9 +179,22 @@ export const formOf = (draft: EnvironmentDraft): EnvironmentForm =>
         vcpus: draft.computer.resources.vcpus,
         vault: credentials.type,
         apps: credentials.type === "listed" ? credentials.app_ids : [],
+        repository: draft.computer.repository === undefined ? "" : `${draft.computer.repository.owner}/${draft.computer.repository.name}`,
+        branch: draft.computer.repository?.branch ?? "",
         envVars: envRowsOf(draft.secrets),
         networkSecrets: networkRowsOf(draft.secrets),
     };
+};
+
+/** 양식의 저장소 칸을 환경의 좌표로. 비었으면 칸이 없다. 브랜치를 비우면 기본 브랜치다 */
+const repositoryOf = (repository: string, branch: string): Pick<ComputerSpec, "repository"> =>
+{
+    const [owner, name, ...rest] = repository.trim().split("/");
+    const chosen = branch.trim();
+
+    return owner === undefined || owner === "" || name === undefined || rest.length > 0
+        ? {}
+        : { repository: { type: "github", owner, name, ...(chosen === "" ? {} : { branch: chosen }) } };
 };
 
 export const draftOf = (form: EnvironmentForm): EnvironmentDraft =>
@@ -204,6 +225,7 @@ export const draftOf = (form: EnvironmentForm): EnvironmentDraft =>
         computer: {
             resources: { vcpus: form.vcpus },
             app_credentials: form.vault === "all" ? { type: "all" } : { type: "listed", app_ids: [...form.apps] },
+            ...repositoryOf(form.repository, form.branch),
         },
         secrets: secretsOf(form.envVars, form.networkSecrets),
     };

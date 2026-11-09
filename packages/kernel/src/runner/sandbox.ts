@@ -7,6 +7,7 @@ import { ensureAgent, ensureRunner, ensureWork, frozenWhileWidened } from "./san
 import { ensurePlugins } from "./sandbox-plugins";
 import { SANDBOX_AGENT, SANDBOX_PATHS, type RunnerBundle, type SandboxApi, type SandboxFile, type SandboxMachine, type SandboxOpenRequest, type SandboxProcess } from "./sandbox-port";
 import { messageQueue, withSeatEnv, type RunnerHost, type RunnerLink, type RunnerSeat } from "./host";
+import { SAMPLE_MESSAGE } from "../workspace";
 import type { TurnSpec } from "./spec";
 import { decodeFromRunner, encodeLine, type FromRunner, type ToRunner } from "./wire";
 
@@ -190,7 +191,7 @@ export const sandboxHost = (options: SandboxHostOptions): RunnerHost => ({
                 await installing.thaw();
             }
 
-            await ensureWork(machine, options.sample);
+            await ensureWork(machine, seat.seed ?? (async () => ({ files: options.sample(), message: SAMPLE_MESSAGE })));
 
             const plugins = await ensurePlugins(machine, spec);
             const started = await machine.spawn("node", [`${SANDBOX_PATHS.runner}/runner.mjs`], { cwd: SANDBOX_PATHS.work, env: withSeatEnv(seat, sandboxEnv(env)), user: SANDBOX_AGENT.name });

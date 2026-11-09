@@ -10,9 +10,9 @@ describe("사이드바의 메뉴", () =>
         expect(navigation.roots.map((item) => item.root)).toEqual(["agents", "customize", "apps", "drive"]);
     });
 
-    it("사용자 지정 메뉴는 스킬 · 커넥터 · 팀 템플릿이다", () =>
+    it("사용자 지정 메뉴는 스킬 · 커넥터 · 깃허브 · 팀 템플릿이다", () =>
     {
-        expect(navigation.customize.map((item) => item.href)).toEqual(["/customize/skills", "/customize/connectors", "/customize/templates"]);
+        expect(navigation.customize.map((item) => item.href)).toEqual(["/customize/skills", "/customize/connectors", "/customize/github", "/customize/templates"]);
     });
 
     it("앱 메뉴는 앱 · 기본 앱 · 개발자 콘솔이고 스토어와 내 연결은 없다", () =>
