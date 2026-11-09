@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { availabilityOf, checkedLabel, connectorFor, domainBadge, mcpJsonFile, serverFindings, toolAvailability, toolRows, toolsBadge } from "./mcp-tab";
+import { availabilityOf, challengePreview, checkedLabel, connectorFor, domainBadge, mcpJsonFile, serverFindings, toolAvailability, toolRows, toolsBadge } from "./mcp-tab";
 import type { DevConnectorRow, ScanView } from "./store";
 
 const row = (id: string, url: string, status: DevConnectorRow["connector"]["status"] = "registered"): DevConnectorRow => ({
@@ -77,5 +77,21 @@ describe("MCP 탭", () =>
     {
         expect(checkedLabel("2026-11-09T00:48:16.000Z", "Asia/Seoul")).toBe("11월 9일 09:48");
         expect(checkedLabel("x")).toBe("알 수 없음");
+    });
+});
+
+describe("도전 주소", () =>
+{
+    const current = "https://api.cards.example.com/.well-known/os-playground-challenge";
+
+    it("비우면 MCP 서버의 origin 이고, 상위 호스트의 https 주소를 적으면 그 origin 의 잘 알려진 주소다", () =>
+    {
+        expect(challengePreview("https://api.cards.example.com/mcp", "", current)).toEqual({ url: current });
+        expect(challengePreview("https://api.cards.example.com/mcp", " https://cards.example.com/docs ", current)).toEqual({ url: "https://cards.example.com/.well-known/os-playground-challenge" });
+    });
+
+    it("받지 않는 도전 주소는 지금 주소를 두고 까닭을 든다", () =>
+    {
+        expect(challengePreview("https://api.cards.example.com/mcp", "https://other.example.com", current)).toMatchObject({ url: current, problem: expect.any(String) });
     });
 });
