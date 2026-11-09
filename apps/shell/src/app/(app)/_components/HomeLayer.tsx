@@ -53,7 +53,7 @@ function DirectItem({ direct, active }: { readonly direct: DirectRow; readonly a
     );
 }
 
-export function HomeLayer({ pathname, current, activeSession, sections, onSearch, onCreateTeam }: {
+export function HomeLayer({ pathname, current, activeSession, sections, onSearch, onCreateTeam, onCreateProject }: {
     readonly pathname: string;
     readonly current: ChannelRef | undefined;
     readonly activeSession: string | undefined;
@@ -61,6 +61,7 @@ export function HomeLayer({ pathname, current, activeSession, sections, onSearch
     /** 비우면 단추가 막힌다(목록이 오기 전) */
     readonly onSearch?: () => void;
     readonly onCreateTeam?: () => void;
+    readonly onCreateProject?: () => void;
 })
 {
     const isActive = (direct: DirectRow): boolean => direct.dmSessionId !== undefined && direct.dmSessionId === activeSession;
@@ -108,7 +109,7 @@ export function HomeLayer({ pathname, current, activeSession, sections, onSearch
                     )}
             </NavSection>
 
-            <NavSection label="프로젝트" action={<Button variant="ghost" size="icon-xs" aria-label="프로젝트 목록" nativeButton={false} render={<Link href={paths.projects()} />}><Plus aria-hidden /></Button>}>
+            <NavSection label="프로젝트" action={<Button variant="ghost" size="icon-xs" aria-label="프로젝트 만들기" onClick={onCreateProject} disabled={onCreateProject === undefined}><Plus aria-hidden /></Button>}>
                 {sections === undefined
                     ? <NavPendingRows />
                     : (
