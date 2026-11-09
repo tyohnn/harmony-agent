@@ -56,9 +56,10 @@ function CreateForm({ onCreated }: { readonly onCreated: () => void })
     return (
         <Card className="flex flex-col gap-3 p-4">
             <ol className="flex list-decimal flex-col gap-1 pl-5 text-[length:var(--ui-text-sm)] text-muted-foreground">
-                <li>Chrome 에 「OS Playground 브라우저 잇기」 확장을 설치해요.</li>
+                <li>Chrome에 「OS Playground 브라우저 잇기」 확장을 설치해요.</li>
                 <li>이 브라우저의 이름을 적고 열쇠를 만들어요.</li>
                 <li>확장의 설정에 창 주소와 열쇠를 붙여 넣어요.</li>
+                <li>처음 가는 사이트는 열기 전에 물어봐요.</li>
             </ol>
             <form
                 className="flex flex-wrap items-center gap-2"
@@ -178,7 +179,7 @@ export function BrowserLinkScreen()
 
     return (
         <ScreenFrame title="브라우저 잇기">
-            <p className="text-muted-foreground">DM 에서 에이전트가 내 Chrome 으로 사이트를 열고 읽을 수 있어요. 처음 가는 사이트는 먼저 물어보고, 「OS Playground」 탭 묶음 밖의 탭은 보지 않아요.</p>
+            <p className="text-muted-foreground">DM에서 에이전트가 내 Chrome으로 사이트를 열고 읽을 수 있어요.</p>
             <CreateForm onCreated={load} />
             {error === null ? null : <ErrorText size="sm">{error}</ErrorText>}
             <Card className="p-0">

@@ -48,7 +48,7 @@ function BlankPage()
             <EmptyHeader>
                 <EmptyMedia variant="icon"><Globe aria-hidden /></EmptyMedia>
                 <EmptyTitle>에이전트와 함께 브라우징하기</EmptyTitle>
-                <EmptyDescription>URL을 입력하거나 에이전트에게 사이트를 열어 달라고 하세요. 에이전트는 읽기, 클릭, 입력을 할 수 있어요.</EmptyDescription>
+                <EmptyDescription>URL을 입력하거나 에이전트에게 열어 달라고 하세요.</EmptyDescription>
             </EmptyHeader>
         </Empty>
     );
