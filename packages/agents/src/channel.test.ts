@@ -90,6 +90,12 @@ describe("채널 본문의 말을 받는 이", () =>
         expect(routeOf("조사해 줘", { kind: "team", roster })).toEqual({ kind: "nobody" });
     });
 
+    it("사람을 부른 말은 받는 이를 바꾸지 않는다", () =>
+    {
+        expect(routeOf("@felix 이것 좀 봐 줘", { kind: "team", roster, coordinator: writer })).toEqual({ kind: "coordinator", agent: writer, text: "@felix 이것 좀 봐 줘" });
+        expect(routeOf("@felix 이것 좀 봐 줘", { kind: "team", roster })).toEqual({ kind: "nobody" });
+    });
+
     it("구성원이 아닌 이름을 부르면 부르지 않은 것과 같다", () =>
     {
         expect(routeOf("@모르는이 조사해 줘", { kind: "team", roster: [researcher], coordinator: researcher }).kind).toBe("coordinator");

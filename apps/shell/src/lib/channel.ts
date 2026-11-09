@@ -1,7 +1,7 @@
 import { mentionOf } from "@os-playground/agents";
 import { personName } from "@os-playground/session";
 
-import type { ChannelKind } from "./channelApi";
+import type { ChannelCandidate, ChannelKind } from "./channelApi";
 
 /**
  * 채널 화면의 순수 규칙. Slack 의 채널을 따른다(화면 사진): 날마다 가운데에 날짜 알약(「10월 23일 금요일」 · 「오늘」)이 서고,
@@ -312,4 +312,29 @@ export const applyMention = (text: string, start: number, cursor: number, name: 
     const at = start + inserted.length;
 
     return { value: `${text.slice(0, start)}${inserted}${text.slice(cursor)}`, start: at, end: at };
+};
+
+/** 후보가 서는 묶음. 구성원 에이전트 · 구성원 사람 · 채널에 없는 에이전트다 */
+export type CandidateGroup = "agent" | "person" | "outside";
+
+export const groupOf = (candidate: ChannelCandidate): CandidateGroup => (!candidate.inChannel ? "outside" : candidate.kind);
+
+const GROUPS: ReadonlyArray<CandidateGroup> = ["agent", "person", "outside"];
+
+/**
+ * 적는 멘션에 맞는 후보. 이름에 적은 글이 든 것만 남기고, 묶음(에이전트 → 사람 → 채널에 없는 에이전트)의 차례는 지키며, 묶음 안에서는 적은 글로
+ * 시작하는 이름을 앞에 둔다. `@` 만 적었으면 모두다.
+ */
+export const mentionSuggestions = (query: string, candidates: ReadonlyArray<ChannelCandidate>): ReadonlyArray<ChannelCandidate> =>
+{
+    const lower = query.toLowerCase();
+    const found = candidates.filter((candidate) => candidate.name.toLowerCase().includes(lower));
+    const starts = (candidate: ChannelCandidate): boolean => candidate.name.toLowerCase().startsWith(lower);
+
+    return GROUPS.flatMap((group) =>
+    {
+        const inGroup = found.filter((candidate) => groupOf(candidate) === group);
+
+        return [...inGroup.filter(starts), ...inGroup.filter((candidate) => !starts(candidate))];
+    });
 };

@@ -29,6 +29,10 @@
     "apps/shell/e2e/channel-access.spec.ts": {
         "tests": 1
     },
+    "apps/shell/e2e/channel-mention.spec.ts": {
+        "tests": 1,
+        "why": "채널 입력칸의 @ 팝오버. 팝오버가 서고 닫히는지 · 키보드의 고른 줄 · 추가를 묻는 대화 상자 · 채운 뒤의 글은 브라우저에서만 보인다. 후보와 차례는 도메인의 `팀 채널의 후보는 구성원 에이전트 · 구성원 사람 · 채널에 없는 조직의 에이전트 차례로 선다` 와 창의 `@ 만 치면 후보를 모두 세운다` 가 잰다"
+    },
     "apps/shell/e2e/channel-plan.spec.ts": {
         "tests": 1
     },
