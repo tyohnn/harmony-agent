@@ -167,6 +167,8 @@ test.describe("앱 화면 7b", () =>
         const overlay = page.locator('[data-slot="app-widget-overlay"]');
 
         await expect(overlay).toHaveAttribute("data-mode", "fullscreen");
+        // 대화에서 층으로 옮기면 iframe 이 다시 뜨므로 화면이 다시 설 때까지 기다린다
+        await expect(viewOf(overlay).getByRole("listitem").filter({ hasText: "우유 사기" })).toBeVisible();
 
         // 화면의 창에 표시를 남긴다. 화면이 다시 뜨면 표시가 사라진다
         const view = await frameOf(overlay);
