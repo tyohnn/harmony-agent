@@ -2,7 +2,7 @@
 
 import { useState, type KeyboardEvent, type ReactNode } from "react";
 
-import type { WidgetAnchor, WidgetComment, WidgetThreadView } from "@os-playground/apps";
+import { completeMention, viaLabel, type WidgetAnchor, type WidgetComment, type WidgetThreadView } from "@os-playground/apps";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@os-playground/ui/components/alert-dialog";
 import { Button } from "@os-playground/ui/components/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@os-playground/ui/components/dropdown-menu";
@@ -40,6 +40,10 @@ export function Face({ name, kind }: { readonly name: string; readonly kind: Wid
     );
 }
 
+/** 댓글을 쓴 이의 이름. 에이전트의 답은 「{에이전트} · {이름} 님을 통해」다(2b) */
+export const authorLabel = (comment: WidgetThreadView["comments"][number]): string =>
+    comment.authorKind === "agent" && comment.viaName !== undefined ? viaLabel(comment.authorName, comment.viaName) : comment.authorName;
+
 /** 스레드가 가리키는 자리를 한 줄로. 점은 사람이 알 수 없는 좌표 대신 「화면의 한 곳」이다 */
 export const anchorText = (anchor: WidgetAnchor): string =>
 {
@@ -54,12 +58,16 @@ export const anchorText = (anchor: WidgetAnchor): string =>
     }
 };
 
-/** Enter 로 보내고 Shift+Enter 로 줄을 바꾸는 글 칸 */
-export function CommentInput({ label, sendLabel, placeholder, initial = "", onSubmit, onCancel, autoFocus = false }: {
+/**
+ * Enter 로 보내고 Shift+Enter 로 줄을 바꾸는 글 칸. 이 대화의 에이전트(`agentName`)가 있으면 끝에 `@` 와 이름의 앞부분을 적었을 때
+ * 그 이름을 채우는 단추가 서고, Tab 으로도 채운다(2b).
+ */
+export function CommentInput({ label, sendLabel, placeholder, initial = "", agentName, onSubmit, onCancel, autoFocus = false }: {
     readonly label: string;
     readonly sendLabel: string;
     readonly placeholder?: string;
     readonly initial?: string;
+    readonly agentName?: string | undefined;
     readonly onSubmit: (body: string) => Promise<boolean>;
     readonly onCancel?: () => void;
     readonly autoFocus?: boolean;
@@ -67,6 +75,7 @@ export function CommentInput({ label, sendLabel, placeholder, initial = "", onSu
 {
     const [body, setBody] = useState(initial);
     const [busy, setBusy] = useState(false);
+    const completed = agentName === undefined ? undefined : completeMention(body, agentName);
 
     const submit = async (): Promise<void> =>
     {
@@ -95,6 +104,12 @@ export function CommentInput({ label, sendLabel, placeholder, initial = "", onSu
             void submit();
         }
 
+        if (event.key === "Tab" && !event.shiftKey && completed !== undefined)
+        {
+            event.preventDefault();
+            setBody(completed);
+        }
+
         if (event.key === "Escape")
         {
             onCancel?.();
@@ -103,6 +118,13 @@ export function CommentInput({ label, sendLabel, placeholder, initial = "", onSu
 
     return (
         <div className="flex flex-col gap-2">
+            {completed === undefined || agentName === undefined
+                ? null
+                : (
+                    <div role="group" aria-label={LABELS.suggest} className="flex">
+                        <Button variant="outline" size="xs" onMouseDown={(event) => event.preventDefault()} onClick={() => setBody(completed)}>@{agentName}</Button>
+                    </div>
+                )}
             <Textarea aria-label={label} {...(placeholder === undefined ? {} : { placeholder })} value={body} autoFocus={autoFocus} rows={2} onChange={(event) => setBody(event.target.value)} onKeyDown={keyDown} />
             <div className="flex items-center justify-end gap-1">
                 {onCancel === undefined ? null : <Button variant="ghost" size="xs" onClick={onCancel}>{LABELS.close}</Button>}

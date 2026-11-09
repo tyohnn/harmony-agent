@@ -6,7 +6,7 @@ import { Filter, X } from "@os-playground/ui/icons";
 
 import { ago } from "@/lib/format";
 
-import { COMMENT_LABELS as LABELS, Face, ThreadActions } from "./CommentParts";
+import { authorLabel, COMMENT_LABELS as LABELS, Face, ThreadActions } from "./CommentParts";
 import type { CommentsHost } from "./useWidgetComments";
 
 /**
@@ -49,7 +49,7 @@ export function CommentsList({ comments, toolUseId, now }: { readonly comments: 
                                 <li key={thread.id} data-resolved={thread.resolvedAt === undefined ? "false" : "true"} className="group mx-1 flex flex-col gap-1 rounded-md px-2 py-2 hover:bg-accent">
                                     <span className="flex items-center gap-2">
                                         <Face name={first.authorName} kind={first.authorKind} />
-                                        <span className="font-medium">{first.authorName}</span>
+                                        <span className="font-medium">{authorLabel(first)}</span>
                                         <span className="text-muted-foreground">{ago(first.createdAt, now)}</span>
                                         <span className="ml-auto opacity-0 group-hover:opacity-100 group-focus-within:opacity-100"><ThreadActions comments={comments} thread={thread} /></span>
                                     </span>

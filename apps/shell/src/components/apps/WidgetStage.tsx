@@ -9,7 +9,7 @@ import { sessionFiles, type Outcome, type SessionFile, type WidgetResource } fro
 
 import { FilePicker } from "./FilePicker";
 import { LinkConfirm } from "./LinkConfirm";
-import { useWidgetComments, type CommentsHost } from "./useWidgetComments";
+import { useWidgetComments, type CommentAgent, type CommentsHost } from "./useWidgetComments";
 import { WidgetModal } from "./WidgetModal";
 
 /**
@@ -160,7 +160,7 @@ const NONE: ReadonlyArray<DisplayMode> = [];
 
 export const WidgetHostContext = createContext<WidgetHost | null>(null);
 
-export function WidgetStage({ sessionId, onPanelChange, children }: { readonly sessionId?: string; readonly onPanelChange?: (panel: StagePanel | null) => void; readonly children: ReactNode })
+export function WidgetStage({ sessionId, agent, onPanelChange, children }: { readonly sessionId?: string; readonly agent?: CommentAgent; readonly onPanelChange?: (panel: StagePanel | null) => void; readonly children: ReactNode })
 {
     const [places, setPlaces] = useState<ReadonlyMap<string, WidgetPlace>>(new Map());
     const [panelRect, setPanelRectState] = useState<PanelRect | undefined>(undefined);
@@ -177,7 +177,7 @@ export function WidgetStage({ sessionId, onPanelChange, children }: { readonly s
     const [frameHeights, setFrameHeights] = useState<ReadonlyMap<string, number>>(new Map());
     const [dockHeight, setDockHeight] = useState(0);
     const [paneInsets, setPaneInsetsState] = useState<PaneInsets>(NO_INSETS);
-    const comments = useWidgetComments(sessionId);
+    const comments = useWidgetComments(sessionId, agent);
 
     const setFrameHeight = useCallback((toolUseId: string, height: number | undefined) => setFrameHeights((current) => withEntry(current, toolUseId, height)), []);
     const setPaneInsets = useCallback((insets: PaneInsets) => setPaneInsetsState((current) =>

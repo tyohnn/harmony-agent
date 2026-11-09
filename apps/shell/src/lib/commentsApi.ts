@@ -18,6 +18,7 @@ const Comment = Schema.Struct({
     authorId: Schema.String,
     authorName: Schema.String,
     viaPerson: Schema.optionalKey(Schema.String),
+    viaName: Schema.optionalKey(Schema.String),
     body: Schema.String,
     createdAt: Schema.String,
     editedAt: Schema.optionalKey(Schema.String),
