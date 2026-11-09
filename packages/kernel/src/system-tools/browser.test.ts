@@ -185,6 +185,7 @@ describe("사람의 브라우저 도구", () =>
         expect((await toolNamed(tools, "browser.type").call({ ref: "e2", text: "보낼 글" }, caller, me)).ok).toBe(false);
         expect(seen.some((each) => each.kind === "type")).toBe(false);
     });
+
     it("browser.snapshot 은 한 번에 실을 글자 수를 확장에 넘기고, offset · find 를 그대로 넘긴다 — 긴 쪽 하나가 컨텍스트를 채우지 않게 한다", async () =>
     {
         const person = crypto.randomUUID();

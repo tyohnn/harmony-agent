@@ -12,8 +12,11 @@ import { axNodesOf, pageOfSnapshot, snapshotText, TabRefs } from "./snapshot";
 const GROUP_TITLE = "OS Playground";
 const POLL_WAIT_MS = 25_000;
 const LOAD_WAIT_MS = 15_000;
-/** 서버가 한도를 주지 않았을 때의 상한(글자) */
-const SNAPSHOT_HARD_LIMIT = 16_000;
+/**
+ * 서버가 한도를 주지 않았을 때의 상한(글자). 서버가 도구 결과를 자르는 `PAGE_TEXT_LIMIT`(16,000, 커널의 `system-tools/browser.ts`)와 짝이다.
+ * ⚠ 그보다 작아야 끝에 붙인 이어 읽기 안내가 서버에서 잘리지 않는다. 한쪽을 바꾸면 다른 쪽도 본다.
+ */
+const SNAPSHOT_HARD_LIMIT = 15_000;
 
 interface Settings
 {

@@ -217,7 +217,7 @@ export const browserTools = (clock: Clock = realClock): ReadonlyArray<SystemTool
 
     const browserSnapshot = defineTool({
         name: "browser.snapshot",
-        description: "사람의 브라우저에서 지금 탭의 쪽을 읽는다. 누를 수 있는 것마다 ref(e1, e2 …)를 단 접근성 트리의 글과 제목 · 주소 · 전체 줄 수(totalLines)를 돌려준다. 한 번에 약 12,000 글자까지만 싣고, 잘렸으면 글 끝에 이어 읽을 offset 을 적는다. 긴 쪽은 처음부터 다 읽지 말고 find 로 필요한 글이 든 줄(줄 번호와 앞뒤 두 줄)을 먼저 찾은 뒤 그 번호를 offset 으로 주어 이어 읽는다. interactive 가 참이면 누르거나 적을 수 있는 요소만 싣는다. 그 사람이 말한 차례이고 확장이 이어져 있을 때만 쓴다.",
+        description: "사람의 브라우저에서 지금 탭의 쪽을 읽는다. 누를 수 있는 것마다 ref(e1, e2 …)를 단 접근성 트리의 글과 제목 · 주소 · 전체 줄 수(totalLines)를 돌려준다. 한 번에 약 12,000 글자까지만 싣고, 잘렸으면 글 끝에 이어 읽을 offset 을 적는다. 긴 쪽은 처음부터 다 읽지 말고 find 로 필요한 글이 든 줄(줄 번호와 앞뒤 두 줄)을 먼저 찾은 뒤 그 번호를 offset 으로 주어 이어 읽는다. find 를 주면 offset 은 보지 않는다. interactive 가 참이면 누르거나 적을 수 있는 요소만 싣는다. 그 사람이 말한 차례이고 확장이 이어져 있을 때만 쓴다.",
         input: Schema.Struct({
             interactive: Schema.optionalKey(Schema.Boolean),
             offset: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)).annotate({ description: "이 줄(0부터)부터 읽는다. 앞선 답의 offset 이나 find 의 줄 번호" })),
