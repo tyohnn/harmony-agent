@@ -27,7 +27,7 @@ export const WIDGET_LABELS = {
         draft: "이 위치에 댓글 남기기…",
         reply: "답글 남기기…",
         send: "남기기",
-        cancel: "취소",
+        cancel: "닫기",
         save: "저장",
         resolve: "해결",
         reopen: "다시 열기",
