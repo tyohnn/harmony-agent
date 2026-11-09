@@ -164,6 +164,8 @@ export const channelFeed = async (channel: ChannelScope, config: KernelConfig): 
         return undefined;
     }
 
+    // ⚠ 입력칸의 후보는 본문과 따로 읽으므로 먼저 띄워 두고 끝에서 받는다
+    const mentionable = channelMentionCandidates(channel, config);
     const messages = await config.store.listChannelMessages(config.tenantId, channel);
     const threads = [...await listSessions(config, { threadIds: messages.map((message) => message.id) })].sort(byStart);
     const closures = new Map((await config.store.listThreadClosures(config.tenantId, messages.map((message) => message.id))).map((closure) => [closure.messageId, closure] as const));
@@ -198,7 +200,7 @@ export const channelFeed = async (channel: ChannelScope, config: KernelConfig): 
         name: context.name,
         ...(lead === undefined ? {} : { channelSession: { sessionId: lead.id, status: lead.status } }),
         roster: context.roster,
-        mentionable: await channelMentionCandidates(channel, config),
+        mentionable: await mentionable,
         ...(context.coordinator === undefined ? {} : { coordinator: context.coordinator }),
         posts: [...posts].sort((left, right) => left.at.localeCompare(right.at)),
     };
