@@ -7,7 +7,7 @@
 |---|---|
 | `src/background.ts` | 서비스 워커. 창의 `/api/browser-links/commands` 에 잇기 열쇠로 긴 폴링을 걸어 명령(`open` · `snapshot` · `click` · `type` · `tabs`)을 꺼내고, 「OS Playground」 탭 묶음에서 한 뒤 답한다. 30초 알람이 끊긴 폴링을 다시 건다 |
 | `src/options.ts` · `static/options.html` | 설정 화면(팝업과 같다). 창 주소와 연결 코드(코드의 잇기 열쇠)를 받아 그 출처 하나에만 닿을 권한을 청하고 열쇠가 맞는지 한 번 물어본 뒤 둔다 |
-| `src/snapshot.ts` | 순수한 조각: 접근성 트리를 ref 를 단 글로(`snapshotText` · `axNodesOf`), 탭 번호(`TabRefs`: `t1` · `t2`, 다시 쓰지 않는다), 창 주소의 확인(`connectionIssue`: https 와 내 컴퓨터의 http 만) |
+| `src/snapshot.ts` | 순수한 조각: 접근성 트리를 ref 를 단 글로(`snapshotText` · `axNodesOf`), 긴 쪽을 한도 안에서 나눠 싣기(`pageOfSnapshot`: `offset` 으로 이어 읽고 `find` 로 그 글이 든 줄과 앞뒤 두 줄을 줄 번호와 함께, `find` 를 주면 `offset` 은 보지 않는다), 탭 번호(`TabRefs`: `t1` · `t2`, 다시 쓰지 않는다), 창 주소의 확인(`connectionIssue`: https 와 내 컴퓨터의 http 만) |
 | `build.mjs` | `dist/` 에 짓는다. `chrome://extensions` 에서 「압축해제된 확장 프로그램을 로드합니다」로 `dist` 를 고른다 |
 
 ## 지키는 것
