@@ -8,11 +8,9 @@ import {
     readCallback,
     readRegistration,
     readTokens,
-    refreshBody,
     registrationRequest,
     requestedScope,
     resourceCovers,
-    tokenErrorOf,
     type AppTokens,
     type CallbackFailure,
     type CallbackParams,
@@ -24,6 +22,7 @@ import { Option, Schema } from "effect";
 
 import { CLIENT_NAME, FLOW_TTL_MS, PendingFlow, pkcePair, safeReturnTo } from "./app-auth/connect";
 import { openSecrets, openVault, sealJson, TokenSecrets, type Bearer, type Vault } from "./app-auth/credentials";
+import { bearerOfLine, type TokenLedger } from "./app-auth/token-refresh";
 import { discover, type DiscoveryFailure } from "./app-auth/discovery";
 import { postForm, postJson } from "./app-auth/http";
 import { personOf, type KernelConfig } from "./config";
@@ -348,57 +347,18 @@ const markReconnect = async (connection: ConnectorConnection, reason: ReconnectR
     return { kind: "reconnect", reason };
 };
 
-const stillUsable = (connection: ConnectorConnection, secrets: TokenSecrets, now: Date): Bearer =>
-    connection.expiresAt === undefined || Date.parse(connection.expiresAt) > now.getTime() ? { kind: "token", token: secrets.accessToken } : { kind: "unavailable" };
-
-const refresh = async (connection: ConnectorConnection, secrets: TokenSecrets, key: Buffer, config: KernelConfig, now: Date): Promise<Bearer> =>
-{
-    if (secrets.refreshToken === undefined || connection.clientId === undefined || connection.resource === undefined)
+/** 커넥터 연결의 줄 하나를 갱신 규칙(`app-auth/token-refresh.ts`)에 넘기는 모양. 조직 금고와 같은 규칙으로 갱신한다 */
+const connectionLedger = (connection: ConnectorConnection, vault: Extract<Vault, { readonly ok: true }>, config: KernelConfig, now: Date): TokenLedger<ConnectorConnection> => ({
+    label: `커넥터 ${connection.connectorId}`,
+    lock: (work) => config.store.lockConnectorConnection(connection.connectorId, connection.publisherId, work),
+    reread: () => config.store.getConnectorConnection(connection.connectorId, connection.publisherId),
+    open: (sealed) => openSecrets(vault.keys, sealed, contextOf(connection.connectorId, connection.publisherId, "tokens")),
+    renew: (line, tokens, rest) => storeTokens(config, vault.key, fieldsOf(line), tokens, rest, now),
+    reconnect: async (line, reason) =>
     {
-        return markReconnect(connection, "expired", config, now);
-    }
-
-    const client = { clientId: connection.clientId, ...(secrets.clientSecret === undefined ? {} : { clientSecret: secrets.clientSecret }), auth: secrets.clientAuth };
-    const answer = await postForm(secrets.tokenEndpoint, refreshBody({ refreshToken: secrets.refreshToken, clientId: connection.clientId, resource: connection.resource }), client);
-    const tokens = answer.status === 200 ? readTokens(answer.body, now, { refreshToken: secrets.refreshToken, ...(connection.scope === undefined ? {} : { scope: connection.scope }) }) : undefined;
-
-    if (tokens?.ok === true)
-    {
-        const { accessToken: _access, refreshToken: _refresh, ...rest } = secrets;
-
-        await storeTokens(config, key, fieldsOf(connection), tokens.value, rest, now);
-
-        return { kind: "token", token: tokens.value.accessToken };
-    }
-
-    return tokenErrorOf(answer.status, answer.body) === "temporary" ? stillUsable(connection, secrets, now) : markReconnect(connection, "revoked", config, now);
-};
-
-/** 잠그고 다시 읽어 갱신한다. 그사이 다른 쪽이 갱신했거나 「다시 연결」로 적었으면 그것을 따른다 */
-const refreshLocked = async (seen: ConnectorConnection, secrets: TokenSecrets, vault: Extract<Vault, { readonly ok: true }>, config: KernelConfig, now: Date): Promise<Bearer> =>
-    config.store.lockConnectorConnection(seen.connectorId, seen.publisherId, async (): Promise<Bearer> =>
-    {
-        const latest = await config.store.getConnectorConnection(seen.connectorId, seen.publisherId);
-
-        if (latest?.sealed === undefined)
-        {
-            return { kind: "absent" };
-        }
-
-        if (latest.status === "needs-reconnect")
-        {
-            return { kind: "reconnect", reason: latest.reason ?? "revoked" };
-        }
-
-        if (latest.sealed === seen.sealed)
-        {
-            return refresh(latest, secrets, vault.key, config, now);
-        }
-
-        const renewed = openSecrets(vault.keys, latest.sealed, contextOf(latest.connectorId, latest.publisherId, "tokens"));
-
-        return renewed === undefined ? { kind: "unavailable" } : { kind: "token", token: renewed.accessToken };
-    }).catch(() => stillUsable(seen, secrets, now));
+        await markReconnect(line, reason, config, now);
+    },
+});
 
 /**
  * 스캔이 실을 커넥터 주인의 접근 토큰. 맺지 않았으면 `absent`, 다시 맺어야 하면 `reconnect` 다. 끝나 가거나(1분) 서버가 거절했으면(`force`) 잠금 안에서
@@ -438,9 +398,7 @@ export const connectorBearer = async (connector: Connector, config: KernelConfig
         return vault.ok ? markReconnect(connection, "unreadable", config, now) : { kind: "unavailable" };
     }
 
-    const expiring = connection.expiresAt !== undefined && Date.parse(connection.expiresAt) - now.getTime() < 60_000;
-
-    return options.force === true || expiring ? refreshLocked(connection, secrets, vault, config, now) : { kind: "token", token: secrets.accessToken };
+    return bearerOfLine(connectionLedger(connection, vault, config, now), connection, secrets, now, options.force === true ? { force: true } : {});
 };
 
 /** 스캔이 서버에 거절당했다(갱신한 토큰으로도 401). 그 연결을 「다시 연결」로 적는다 */
