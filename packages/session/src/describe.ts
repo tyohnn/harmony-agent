@@ -51,6 +51,8 @@ const wideningTitle = (widening: Widening): string =>
             return "조직 공개 기억에 써도 될까요?";
         case "channel-memory":
             return `${widening.name} 채널의 기억에 써도 될까요?`;
+        case "browser-site":
+            return `내 브라우저로 ${widening.name} 사이트를 열어도 될까요?`;
     }
 };
 
@@ -59,6 +61,12 @@ const wideningTitle = (widening: Widening): string =>
  * 화면의 글이라 해요체다.
  */
 export const WIDENING_NOTE = "다른 사람도 볼 수 있는 자리예요.";
+
+/** 사람의 브라우저로 처음 가는 사이트를 물을 때의 한 줄(2026-11-09). 허락하면 그 사이트는 다음부터 묻지 않는다 */
+export const BROWSER_SITE_NOTE = "로그인된 내 브라우저로 들어가요. 허락하면 이 사이트는 다음부터 묻지 않아요.";
+
+/** 승인 카드에 함께 보일 한 줄 */
+export const wideningNote = (widening: Widening): string => (widening.place === "browser-site" ? BROWSER_SITE_NOTE : WIDENING_NOTE);
 
 /**
  * 승인을 물을 때의 제목. 화면의 글이라 해요체다.

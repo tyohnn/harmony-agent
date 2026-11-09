@@ -6,7 +6,7 @@ import { Bubble, BubbleContent } from "@os-playground/ui/components/bubble";
 import { Button } from "@os-playground/ui/components/button";
 import { Card } from "@os-playground/ui/components/card";
 import { Check, ChevronRight, Circle, CircleDashed, FileText, ShieldCheck, Terminal, X } from "@os-playground/ui/icons";
-import { approvalItems, approvalTitle, personName, WIDENING_NOTE, type Activity, type Attachment, type ChangedFile, type Decision, type QueuedMessage, type RelayedBy as RelayedByView, type Todo, type Widening } from "@os-playground/session";
+import { approvalItems, approvalTitle, personName, wideningNote, type Activity, type Attachment, type ChangedFile, type Decision, type QueuedMessage, type RelayedBy as RelayedByView, type Todo, type Widening } from "@os-playground/session";
 
 import { hasFinal } from "@/lib/templates";
 
@@ -121,7 +121,7 @@ export function ApprovalCard({ toolName, input, canAlwaysAllow, pending, onAnswe
                 <ShieldCheck className="size-4 text-warning" aria-hidden />
                 {approvalTitle(toolName, input, widening)}
             </p>
-            {widening === undefined ? null : <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">{WIDENING_NOTE}</p>}
+            {widening === undefined ? null : <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">{wideningNote(widening)}</p>}
             {items.length === 0
                 ? null
                 : (
