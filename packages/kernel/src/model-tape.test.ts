@@ -1,0 +1,156 @@
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+
+import { decodeTape, mergeDeltas, scenarioHash, type Scenario, type TapeCall } from "@os-playground/session";
+
+import type { FetchLike } from "./egress";
+import { bindTape, tapedSend, tapeForPrompt } from "./model-tape";
+
+/**
+ * 모델 테이프(2026-11-09). 대리 창구의 모델 길에 끼운 `send` 를 가짜 위 서버로 잰다. 클로드 코드를 띄우지 않고, 클로드 코드가 보내는 요청의 모양만 흉내 낸다.
+ * 진짜 클로드 코드가 테이프로 도는지는 창의 e2e(`session.spec.ts`)가 잰다.
+ */
+let root = "";
+
+const PROMPT = "README 의 오타를 고쳐 줘";
+const RECORDED_SEAT = "/root/.os-playground/seats/d1/dm-p1";
+const NOW_SEAT = "/root/.os-playground/seats/d2/dm-p1";
+
+const scenario: Scenario = { name: "readme-typo", description: "README 의 오타를 고친다", model: "haiku-5.5", setup: { kind: "dm" }, messages: [{ text: PROMPT }] };
+
+const request = (seat: string, lastUser: string): string => JSON.stringify({
+    model: "claude-haiku-5-5",
+    system: [{ type: "text", text: `# Environment\n - Primary working directory: ${seat}/work` }],
+    messages: [{ role: "user", content: [{ type: "text", text: lastUser }] }],
+});
+
+const stream = (path: string): string =>
+    [
+        `event: content_block_start\ndata: ${JSON.stringify({ type: "content_block_start", index: 0, content_block: { type: "tool_use", id: "toolu_1", name: "Read", input: {} } })}`,
+        `event: content_block_delta\ndata: ${JSON.stringify({ type: "content_block_delta", index: 0, delta: { type: "input_json_delta", partial_json: `{"file_path":"${path.slice(0, 20)}` } })}`,
+        `event: content_block_delta\ndata: ${JSON.stringify({ type: "content_block_delta", index: 0, delta: { type: "input_json_delta", partial_json: `${path.slice(20)}"}` } })}`,
+        `event: content_block_stop\ndata: ${JSON.stringify({ type: "content_block_stop", index: 0 })}`,
+    ].join("\n\n") + "\n\n";
+
+const call = (route: string, lastUser: string, body: string): TapeCall => ({ kind: "call", route, model: "claude-haiku-5-5", lastUser, shape: "", status: 200, contentType: "text/event-stream", body });
+
+const writeScenario = (name: string, first: string, calls: ReadonlyArray<TapeCall>): void =>
+{
+    const dir = join(root, "recordings", name);
+    const own = { ...scenario, name, messages: [{ text: first }] };
+
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, "scenario.json"), JSON.stringify(own));
+    writeFileSync(join(dir, "tape.jsonl"), [JSON.stringify({ kind: "tape", version: 1, scenario: name, scenarioHash: scenarioHash(own), model: "claude-haiku-5-5", recordedAt: "2026-11-09T03:00:00.000Z", costUsd: 0.003 }), ...calls.map((entry) => JSON.stringify(entry))].join("\n") + "\n");
+};
+
+const post = (body: string): RequestInit => ({ method: "POST", body });
+
+const never: FetchLike = vi.fn(() => Promise.reject(new Error("재생은 위로 보내지 않는다")));
+
+beforeAll(() =>
+{
+    root = mkdtempSync(join(tmpdir(), "kernel-tape-"));
+    writeScenario("readme-typo", PROMPT, [
+        call("v1/messages", "<session>\nREADME 의 오타를 고쳐 줘", "event: message_start\n\n"),
+        call("v1/messages", "# Environment", mergeDeltas(stream("{{cwd}}/work/README.md"))),
+        call("v1/messages/count_tokens", "foo", "{\"input_tokens\":12}"),
+    ]);
+    writeScenario("only-title", "제목만 짓기", [call("v1/messages", "<session>", "event: message_start\n\n")]);
+});
+
+afterAll(() =>
+{
+    rmSync(root, { recursive: true, force: true });
+});
+
+describe("모델 테이프", () =>
+{
+    it("뜨는 동안 대리 창구는 모델의 답을 그대로 돌려주고 테이프에 한 줄씩 적는다", async () =>
+    {
+        const file = join(root, "recording.jsonl");
+        const raw = stream(`${RECORDED_SEAT}/work/README.md`);
+        const upstream: FetchLike = vi.fn(() => Promise.resolve(new Response(raw, { headers: { "content-type": "text/event-stream" } })));
+        const answered = await tapedSend(upstream, "v1/messages", "s-record", { KERNEL_MODE: "real", KERNEL_MODEL_TAPE: `record:${file}` })("https://api.anthropic.com/v1/messages", post(request(RECORDED_SEAT, "# Environment")));
+
+        expect(await answered.text()).toBe(raw);
+        expect(upstream).toHaveBeenCalledTimes(1);
+
+        const lines = readFileSync(file, "utf8").trim().split("\n").map((line) => JSON.parse(line) as TapeCall);
+
+        expect(lines).toHaveLength(1);
+        expect(lines[0]).toMatchObject({ kind: "call", route: "v1/messages", model: "claude-haiku-5-5", status: 200 });
+        expect(lines[0]?.body).toContain("{{cwd}}/work/README.md");
+        expect(lines[0]?.body).not.toContain(RECORDED_SEAT);
+        expect(decodeTape([JSON.stringify({ kind: "tape", version: 1, scenario: "x", scenarioHash: "0", model: "m", recordedAt: "t", costUsd: 0 }), ...readFileSync(file, "utf8").trim().split("\n")].join("\n"))?.calls).toHaveLength(1);
+    });
+
+    it("재생하는 동안 대리 창구는 모델을 부르지 않고 테이프의 답을 돌려준다. 재생은 모델 열쇠 없이도 돈다", async () =>
+    {
+        expect(bindTape("s-replay", "readme-typo", root)).toBe(true);
+
+        const answered = await tapedSend(never, "v1/messages", "s-replay", {})("https://api.anthropic.com/v1/messages", post(request(NOW_SEAT, "# Environment\nYou have been invoked")));
+        const text = await answered.text();
+
+        expect(answered.status).toBe(200);
+        expect(text).toContain(`${NOW_SEAT}/work/README.md`);
+        expect(never).not.toHaveBeenCalled();
+    });
+
+    it("세션의 첫 말로 테이프를 고르고, 맞는 테이프가 없으면 고르지 않는다. 그 차례는 옛 사건 녹취의 재생으로 간다", () =>
+    {
+        expect(tapeForPrompt(PROMPT, root)).toBe("readme-typo");
+        expect(tapeForPrompt(`  ${PROMPT}\n`, root)).toBe("readme-typo");
+        expect(tapeForPrompt("녹취가 없을 아무 말", root)).toBeUndefined();
+        expect(bindTape("s-none", "없는-시나리오", root)).toBe(false);
+    });
+
+    it("나란히 도는 두 세션은 서로의 테이프 줄을 가져가지 않는다", async () =>
+    {
+        bindTape("s-left", "readme-typo", root);
+        bindTape("s-right", "readme-typo", root);
+
+        const ask = (sessionId: string): Promise<Response> => tapedSend(never, "v1/messages", sessionId, {})("https://api.anthropic.com/v1/messages", post(request(NOW_SEAT, "# Environment")));
+        const [left, right] = await Promise.all([ask("s-left"), ask("s-right")]);
+
+        expect(left.status).toBe(200);
+        expect(right.status).toBe(200);
+        expect(await left.text()).toBe(await right.text());
+    });
+
+    it("테이프의 답이 떨어지면 다시 보내지 않을 모델 오류(400)로 답하고 그 차례만 멈춘다", async () =>
+    {
+        bindTape("s-short", "only-title", root);
+
+        const ask = (): Promise<Response> => tapedSend(never, "v1/messages", "s-short", {})("https://api.anthropic.com/v1/messages", post(request(NOW_SEAT, "<session>")));
+
+        expect((await ask()).status).toBe(200);
+
+        const exhausted = await ask();
+
+        expect(exhausted.status).toBe(400);
+        expect(await exhausted.json()).toMatchObject({ type: "error", error: { type: "invalid_request_error" } });
+    });
+
+    it("토큰 세기(count_tokens)도 테이프에서 답한다", async () =>
+    {
+        bindTape("s-count", "readme-typo", root);
+
+        const answered = await tapedSend(never, "v1/messages/count_tokens", "s-count", {})("https://api.anthropic.com/v1/messages/count_tokens", post(request(NOW_SEAT, "foo")));
+
+        expect(await answered.json()).toEqual({ input_tokens: 12 });
+    });
+
+    it("테이프에 묶이지 않았고 뜨는 중도 아니면 받은 것을 그대로 쓴다. 뜨기는 실물 모드에서 Vercel 밖일 때만 켜진다(배포한 서버의 디스크에 대화가 남지 않게)", () =>
+    {
+        const upstream: FetchLike = vi.fn();
+        const file = join(root, "never.jsonl");
+
+        expect(tapedSend(upstream, "v1/messages", "s-plain", {})).toBe(upstream);
+        expect(tapedSend(upstream, "v1/messages", "s-plain", { KERNEL_MODEL_TAPE: `record:${file}` })).toBe(upstream);
+        expect(tapedSend(upstream, "v1/messages", "s-plain", { KERNEL_MODE: "real", VERCEL: "1", KERNEL_MODEL_TAPE: `record:${file}` })).toBe(upstream);
+    });
+});

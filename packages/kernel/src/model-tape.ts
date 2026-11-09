@@ -1,0 +1,172 @@
+import { appendFileSync, existsSync, readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+
+import { decodeScenario, decodeTape, drifted, mergeDeltas, neutralize, pickCall, placeOf, requestKeys, requestShape, restore, type Scenario, type TapeCall } from "@os-playground/session";
+
+import type { FetchLike } from "./egress";
+import { recordingsDir } from "./recordings";
+
+/**
+ * 모델 테이프(2026-11-09, `docs/decisions/2026-11-09-녹취는-모델-대리-창구에서-뜨고-재생은-도구를-진짜로-돌린다.md`).
+ * 대리 창구의 모델 길(`turn-proxy.ts` 의 `answerProxy`)에 끼운다. 재생하는 세션은 모델 대신 테이프가 답하고, 뜨는 동안은 모델의 답을 테이프에 적는다.
+ * 짝짓기 · 경로 바꾸기 · 조각 합치기의 규칙은 도메인(`@os-playground/session` 의 `tape.ts`)에 있다.
+ *
+ * ⚠ **재생은 세션마다 따로 짝짓는다.** 테이프는 세션의 첫 말로 고르고(`tapeForPrompt`), 차례를 열 때 그 세션에 묶는다(`bindTape`). 묶음은 이 서버의
+ *    메모리에 있다. 재생은 e2e 와 로컬에서만 돌아 서버가 하나이고, 서버를 다시 띄우면 쓴 줄을 잊고 마지막 말로만 짝짓는다.
+ * ⚠ **재생하는 세션의 모델 호출은 위로 보내지 않는다.** 테이프에 답이 없으면 400 으로 답해 클로드 코드가 다시 보내지 않고 그 차례만 멈춘다.
+ * ⚠ 뜨기는 `KERNEL_MODEL_TAPE=record:<파일>` 이고 실물 모드이며 Vercel 밖일 때 이 서버를 지나는 모든 모델 호출을 그 파일에 적는다. `npm run record` 가 한 시나리오만 돌릴 때 켠다.
+ */
+export const SCENARIO_FILE = "scenario.json";
+
+export const TAPE_FILE = "tape.jsonl";
+
+/** 시나리오 하나와 그 테이프(있으면) */
+export interface ScenarioEntry
+{
+    readonly name: string;
+    readonly scenario: Scenario;
+    readonly tape?: { readonly scenarioHash: string; readonly calls: ReadonlyArray<TapeCall> };
+}
+
+/** `recordings/` 아래 시나리오 폴더 모두. 시나리오 파일을 읽지 못한 폴더는 건너뛴다 */
+export const listScenarios = (root: string): ReadonlyArray<ScenarioEntry> =>
+{
+    const dir = recordingsDir(root);
+
+    if (!existsSync(dir))
+    {
+        return [];
+    }
+
+    return readdirSync(dir, { withFileTypes: true }).filter((entry) => entry.isDirectory()).flatMap((entry): Array<ScenarioEntry> =>
+    {
+        const scenarioPath = join(dir, entry.name, SCENARIO_FILE);
+        const scenario = existsSync(scenarioPath) ? decodeScenario(readFileSync(scenarioPath, "utf8")) : undefined;
+
+        if (scenario === undefined)
+        {
+            return [];
+        }
+
+        const tapePath = join(dir, entry.name, TAPE_FILE);
+        const tape = existsSync(tapePath) ? decodeTape(readFileSync(tapePath, "utf8")) : undefined;
+
+        return [{ name: entry.name, scenario, ...(tape === undefined ? {} : { tape: { scenarioHash: tape.header.scenarioHash, calls: tape.calls } }) }];
+    });
+};
+
+/** 세션의 첫 말로 고른 테이프의 시나리오 이름. 테이프가 있는 시나리오만 고른다 */
+export const tapeForPrompt = (prompt: string, root: string): string | undefined =>
+    listScenarios(root).find((entry) => entry.tape !== undefined && (entry.scenario.messages[0]?.text ?? "").trim() === prompt.trim())?.name;
+
+interface Binding
+{
+    readonly calls: ReadonlyArray<TapeCall>;
+    readonly used: Set<number>;
+    place?: string;
+    drift: number;
+}
+
+// ⚠ `globalThis` 에 둔다. 묶는 쪽(`turns.ts`)과 읽는 쪽(대리 창구의 라우트)이 다른 번들이어도, `next dev` 가 모듈을 다시 읽어도 같은 묶음을 본다
+const holder = globalThis as typeof globalThis & { osPlaygroundTapeBindings?: Map<string, Binding>; osPlaygroundTapePlaces?: Map<string, string> };
+const bindings: Map<string, Binding> = (holder.osPlaygroundTapeBindings ??= new Map());
+
+/** 재생하는 세션에 테이프를 묶는다. 이미 묶였으면 그대로 둔다(이어 말한 차례는 같은 테이프의 남은 줄로 답한다) */
+export const bindTape = (sessionId: string, name: string, root: string): boolean =>
+{
+    if (bindings.has(sessionId))
+    {
+        return true;
+    }
+
+    const entry = listScenarios(root).find((candidate) => candidate.name === name);
+
+    if (entry?.tape === undefined)
+    {
+        return false;
+    }
+
+    bindings.set(sessionId, { calls: entry.tape.calls, used: new Set(), drift: 0 });
+
+    return true;
+};
+
+/** 그 세션에서 테이프와 모양이 달랐던 요청의 수. 묶이지 않았으면 `undefined` 다 */
+export const tapeDrift = (sessionId: string): number | undefined => bindings.get(sessionId)?.drift;
+
+const bodyText = async (init: RequestInit | undefined): Promise<string> =>
+    init?.body === undefined || init.body === null ? "" : new Response(init.body).text();
+
+const replayFrom = (binding: Binding, route: string, requestText: string): Response =>
+{
+    binding.place = placeOf(requestText) ?? binding.place;
+
+    const index = pickCall(binding.calls, binding.used, requestKeys(route, neutralize(requestText, binding.place)));
+    const entry = index === undefined ? undefined : binding.calls[index];
+
+    if (index === undefined || entry === undefined)
+    {
+        return Response.json({ type: "error", error: { type: "invalid_request_error", message: "테이프에 남은 답이 없어요. npm run record 로 이 시나리오를 다시 떠 주세요." } }, { status: 400 });
+    }
+
+    binding.used.add(index);
+
+    if (entry.shape !== "" && drifted(entry.shape, requestShape(requestText)))
+    {
+        binding.drift += 1;
+    }
+
+    return new Response(restore(entry.body, binding.place), { status: entry.status, headers: { "content-type": entry.contentType } });
+};
+
+const recordPlaces: Map<string, string> = (holder.osPlaygroundTapePlaces ??= new Map());
+
+/**
+ * 뜨는 중인가. `KERNEL_MODEL_TAPE=record:<파일>` 이고 실물 모드이며 Vercel 밖일 때만 적는다. 적는 것은 그 서버를 지나는 모든 모델 호출이라,
+ * 배포한 서버에 잘못 들어가면 조직의 대화가 서버의 디스크에 남기 때문이다(보안 리뷰 2026-11-09)
+ */
+const recordingFile = (env: NodeJS.ProcessEnv): string | undefined =>
+    env.KERNEL_MODE === "real" && (env.VERCEL ?? "") === "" ? /^record:(.+)$/.exec(env.KERNEL_MODEL_TAPE ?? "")?.[1] : undefined;
+
+const recordTo = async (file: string, send: FetchLike, url: string | URL, init: RequestInit | undefined, route: string, requestText: string): Promise<Response> =>
+{
+    const place = placeOf(requestText) ?? recordPlaces.get(file);
+
+    if (place !== undefined)
+    {
+        recordPlaces.set(file, place);
+    }
+
+    const { body: _body, ...rest } = init ?? {};
+    const upstream = await send(url, { ...rest, ...(requestText === "" ? {} : { body: requestText }) });
+    const raw = await upstream.text();
+    const contentType = upstream.headers.get("content-type") ?? "application/json";
+    const keys = requestKeys(route, neutralize(requestText, place));
+    const call: TapeCall = { kind: "call", route, model: keys.model, lastUser: keys.lastUser, shape: requestShape(requestText), status: upstream.status, contentType, body: neutralize(mergeDeltas(raw), place) };
+
+    appendFileSync(file, `${JSON.stringify(call)}\n`);
+
+    return new Response(raw, { status: upstream.status, headers: { "content-type": contentType } });
+};
+
+/**
+ * 대리 창구의 모델 길에 끼우는 `send`. 테이프에 묶인 세션이면 테이프가 답하고, `KERNEL_MODEL_TAPE=record:<파일>` 이면 위로 보내고 적으며,
+ * 둘 다 아니면 받은 것을 그대로 돌려준다
+ */
+export const tapedSend = (send: FetchLike, route: string, sessionId: string, env: NodeJS.ProcessEnv = process.env): FetchLike =>
+{
+    const binding = bindings.get(sessionId);
+    const recording = recordingFile(env);
+
+    if (binding === undefined && recording === undefined)
+    {
+        return send;
+    }
+
+    return async (url, init) =>
+    {
+        const requestText = await bodyText(init);
+
+        return binding === undefined ? recordTo(recording ?? "", send, url, init, route, requestText) : replayFrom(binding, route, requestText);
+    };
+};

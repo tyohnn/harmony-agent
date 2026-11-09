@@ -68,7 +68,7 @@ import { changedMigrationReaders, changedSeedReaders, ensureStack, markDbDirty, 
 
 import { config, E2E_APPS, repoRoot, run, RUNNER, VERCEL_NODE_MAJOR, VERCEL_ORG, VERCEL_PROJECTS } from "./pr-check/context.mjs";
 import { e2eApp, STACK_DOWN, stackAlive } from "./pr-check/e2e.mjs";
-import { copyScan, e2eBudgetScan, iconScan } from "./pr-check/scans.mjs";
+import { copyScan, e2eBudgetScan, iconScan, tapeScan } from "./pr-check/scans.mjs";
 import { writeReport } from "./pr-check/report-file.mjs";
 import { codeFingerprint, emptyState, lastRunCopy, readState, writeState } from "./pr-check/state.mjs";
 import { vercelBuild } from "./pr-check/vercel.mjs";
@@ -223,7 +223,7 @@ const remoteCacheEnv = () =>
 const STATE_MARK = { pass: "✓ 통과", fail: "✗ 실패", foreign: "⚑ 남의 빨강", skipped: "◌ 못 돌림" };
 
 /** 표에 서는 칸의 차례다. build 는 e2e 뒤에 돌지만 표에서는 앞에 둔다 */
-const ORDER = ["typecheck", "lint", "test", "build", "e2e", "e2e 장부", "vercel build", "화면 글", "아이콘", "리허설"];
+const ORDER = ["typecheck", "lint", "test", "build", "e2e", "e2e 장부", "녹취", "vercel build", "화면 글", "아이콘", "리허설"];
 
 const main = async () =>
 {
@@ -443,6 +443,7 @@ const main = async () =>
     });
 
     await record("e2e 장부", () => e2eBudgetScan(options.base));
+    await record("녹취", () => tapeScan());
     await record("화면 글", () => copyScan(files));
     await record("아이콘", () => iconScan(options.base, files));
     await record("리허설", () => rehearsalCheck(options.base, files));
