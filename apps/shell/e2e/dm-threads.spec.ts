@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { approveAll, composer, deploy, README, transcript } from "./helpers";
+import { approveUntilIdle, composer, deploy, README, transcript } from "./helpers";
 
 /**
  * DM 의 스레드(2026-11-08). 브라우저에서만 보이는 흐름 하나를 잰다: DM 의 답에서 「스레드에서 답하기」로 스레드를 열고, 스레드 화면의 「완료하기」를
@@ -20,7 +20,7 @@ test.describe("DM 의 스레드", () =>
         await composer(page).fill(README);
         await composer(page).press("Enter");
         await expect(page).toHaveURL(/\/sessions\/[0-9a-f-]{36}$/);
-        await approveAll(page, 1);
+        await approveUntilIdle(page);
 
         const dm = page.url();
 

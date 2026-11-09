@@ -1,7 +1,7 @@
 import { appendFileSync, existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { decodeScenario, decodeTape, drifted, mergeDeltas, neutralize, pickCall, placeOf, requestKeys, requestShape, restore, type Scenario, type TapeCall } from "@os-playground/session";
+import { decodeScenario, decodeTape, drifted, mergeDeltas, neutralize, pickCall, placeOf, requestKeys, requestShape, restore, type Scenario, type TapeCall, type TurnOptions } from "@os-playground/session";
 
 import type { FetchLike } from "./egress";
 import { recordingsDir } from "./recordings";
@@ -61,6 +61,7 @@ export const tapeForPrompt = (prompt: string, root: string): string | undefined 
 
 interface Binding
 {
+    readonly scenario: Scenario;
     readonly calls: ReadonlyArray<TapeCall>;
     readonly used: Set<number>;
     place?: string;
@@ -71,24 +72,37 @@ interface Binding
 const holder = globalThis as typeof globalThis & { osPlaygroundTapeBindings?: Map<string, Binding>; osPlaygroundTapePlaces?: Map<string, string> };
 const bindings: Map<string, Binding> = (holder.osPlaygroundTapeBindings ??= new Map());
 
-/** 재생하는 세션에 테이프를 묶는다. 이미 묶였으면 그대로 둔다(이어 말한 차례는 같은 테이프의 남은 줄로 답한다) */
-export const bindTape = (sessionId: string, name: string, root: string): boolean =>
+/**
+ * 테이프로 도는 차례의 모델 · 노력 · 권한 방식. 시나리오를 뜬 그대로 돈다(2026-11-09). 입력칸에서 고른 것을 따르면 모델이 달라 짝지어지지 않고,
+ * 권한 방식이 달라 뜰 때 섰던 승인 카드가 서지 않는다
+ */
+export const scenarioOptions = (scenario: Scenario): TurnOptions => ({
+    model: scenario.model,
+    ...(scenario.effort === undefined ? {} : { effort: scenario.effort }),
+    // ⚠ 권한 방식을 적지 않은 시나리오는 묻는 쪽(「승인 요청」)으로 돈다. 자동으로 두면 테이프의 도구가 묻지 않고 작업 폴더에서 진짜로 돈다(보안 리뷰 2026-11-09)
+    mode: scenario.mode ?? "default",
+});
+
+/** 재생하는 세션에 테이프를 묶고 그 시나리오를 돌려준다. 이미 묶였으면 그대로 둔다(이어 말한 차례는 같은 테이프의 남은 줄로 답한다) */
+export const bindTape = (sessionId: string, name: string, root: string): Scenario | undefined =>
 {
-    if (bindings.has(sessionId))
+    const bound = bindings.get(sessionId);
+
+    if (bound !== undefined)
     {
-        return true;
+        return bound.scenario;
     }
 
     const entry = listScenarios(root).find((candidate) => candidate.name === name);
 
     if (entry?.tape === undefined)
     {
-        return false;
+        return undefined;
     }
 
-    bindings.set(sessionId, { calls: entry.tape.calls, used: new Set(), drift: 0 });
+    bindings.set(sessionId, { scenario: entry.scenario, calls: entry.tape.calls, used: new Set(), drift: 0 });
 
-    return true;
+    return entry.scenario;
 };
 
 /** 그 세션에서 테이프와 모양이 달랐던 요청의 수. 묶이지 않았으면 `undefined` 다 */

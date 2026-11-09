@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { approveAll, README, send } from "./helpers";
+import { approveUntilIdle, README, send } from "./helpers";
 
 /**
  * 머리와 오른쪽 칸. 연 곁칸이 없으면 세션 레일이 서고, 곁칸은 그 자리에서 한 열에 둘씩 위아래로 나뉘어 서고 넘치면 다음 열로 간다. 제목 메뉴로 이름을 바꾸고 보관하고 지운다.
@@ -12,20 +12,20 @@ test.describe("머리와 곁칸", () =>
     test("세션 정보 레일이 기본으로 서고, 파일 곁칸을 열면 그 자리를 갖다가 닫으면 레일이 돌아오며, 머리의 단추로 레일을 끄고 켠다", async ({ page }) =>
     {
         await send(page, README);
-        await approveAll(page, 1);
+        await approveUntilIdle(page);
 
         const toggle = page.getByRole("button", { name: "세션 정보" });
         const info = page.getByRole("region", { name: "세션 정보" });
         const files = page.getByRole("region", { name: "파일" });
 
-        // 이 녹취(2026-11-04)는 문맥을 재기 전의 판이라 컨텍스트가 비어 있고, 셸 명령으로 고쳐 결과물도 없다
+        // 테이프(`recordings/readme-fix`)로 도는 차례는 클로드 코드가 진짜로 돌아 차례 끝에 문맥을 잰다
         await expect(toggle).toHaveAttribute("aria-pressed", "true");
         await expect(info.getByText("환경", { exact: true })).toBeVisible();
         await expect(info.getByText(/비서 \S+의 홈/)).toBeVisible();
         await expect(info.getByText("컨텍스트", { exact: true })).toBeVisible();
-        await expect(info.getByText("메시지를 보내면 컨텍스트 사용량을 볼 수 있어요.")).toBeVisible();
-        await expect(info.getByText("마지막 차례 · 5턴 · 16.8초 · $0.078")).toBeVisible();
-        await expect(info.getByRole("button", { name: /커넥터/ })).toContainText("0개 연결됨");
+        await expect(info.getByText(/^\d+% 사용됨/)).toBeVisible();
+        await expect(info.getByText(/^마지막 차례 · \d+턴 · [\d.]+초 · \$[\d.]+$/)).toBeVisible();
+        await expect(info.getByRole("button", { name: /커넥터/ })).toContainText(/\d+개 연결됨/);
         await expect(info.getByText("결과물", { exact: true })).toBeVisible();
 
         await page.getByRole("button", { name: "파일", exact: true }).click();
@@ -56,7 +56,7 @@ test.describe("머리와 곁칸", () =>
     test("「더 보기」로 계획과 백그라운드 작업을 켜고 끄며, 계획은 「작업」 아래 목록을, 백그라운드 작업은 실행 중과 완료 묶음을 보이고, 곁칸이 넷이면 2×2 로 선다", async ({ page }) =>
     {
         await send(page, README);
-        await approveAll(page, 1);
+        await approveUntilIdle(page);
 
         await moreMenu(page).click();
         await expect(page.getByRole("menuitemcheckbox")).toHaveText([/백그라운드 작업/, /계획/]);
@@ -100,7 +100,7 @@ test.describe("머리와 곁칸", () =>
     test("제목 메뉴의 트랜스크립트 보기 › 사건과 훅을 열면 오간 사건과 훅이 시각과 함께 선다", async ({ page }) =>
     {
         await send(page, README);
-        await approveAll(page, 1);
+        await approveUntilIdle(page);
 
         await page.getByRole("button", { name: "세션 메뉴" }).click();
         await page.getByRole("menuitem", { name: "트랜스크립트 보기" }).hover();
@@ -115,7 +115,7 @@ test.describe("머리와 곁칸", () =>
     test("제목 메뉴로 이름을 바꾸면 머리에 새 이름이 서고 새로 고쳐도 남으며, R 을 눌러도 이름 바꾸기가 열린다", async ({ page }) =>
     {
         await send(page, README);
-        await approveAll(page, 1);
+        await approveUntilIdle(page);
 
         await page.getByRole("button", { name: "세션 메뉴" }).click();
 
@@ -136,13 +136,13 @@ test.describe("머리와 곁칸", () =>
     test("보관하면 새 세션 화면으로 가고, 삭제는 한 번 더 묻는다", async ({ page }) =>
     {
         await send(page, README);
-        await approveAll(page, 1);
+        await approveUntilIdle(page);
         await page.getByRole("button", { name: "세션 메뉴" }).click();
         await page.getByRole("menuitem", { name: /보관/ }).click();
         await expect(page).toHaveURL(/\/sessions$/);
 
         await send(page, README);
-        await approveAll(page, 1);
+        await approveUntilIdle(page);
         await page.getByRole("button", { name: "세션 메뉴" }).click();
         await page.getByRole("menuitem", { name: /삭제/ }).click();
         await expect(page.getByText("세션을 삭제할까요?")).toBeVisible();

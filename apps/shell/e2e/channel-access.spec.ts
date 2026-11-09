@@ -1,7 +1,7 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
 
 import { COLLEAGUE, ME, SEED_PASSWORD } from "./auth";
-import { README } from "./helpers";
+import { approveIn, README } from "./helpers";
 
 /**
  * 조직 안의 채널 접근(12b). 같은 조직의 두 사람, 「나」(소유자)와 「동료」(구성원)로 잰다.
@@ -100,8 +100,8 @@ test.describe("조직 안의 채널 접근", () =>
 
         // 시작한 사람이 승인하면 차례가 이어지고, 동료의 스레드 칸에도 답이 선다. 서버가 막는 것은 커널 테스트(approvals.test.ts)가 잰다
         await page.goto(`/teams/${open.id}?thread=${posted.id}`);
-        await page.getByRole("region", { name: "스레드" }).getByRole("button", { name: "허용", exact: true }).click();
-        await expect(thread.getByText("의 오타를 고쳤습니다", { exact: false })).toBeVisible({ timeout: 15_000 });
+        await approveIn(page.getByRole("region", { name: "스레드" }));
+        await expect(thread.locator('[data-slot="markdown"]').last()).toBeVisible({ timeout: 15_000 });
 
         await colleague.context().close();
     });
