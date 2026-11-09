@@ -252,6 +252,10 @@ export const paths = {
     widgetFilesApi: (sessionId: string, toolUseId: string): string => `/api/sessions/${enc(sessionId)}/widgets/${enc(toolUseId)}/files`,
     /** 세션의 파일(사람이 붙인 것과 화면이 올린 것) */
     sessionAttachmentsApi: (sessionId: string): string => `/api/sessions/${enc(sessionId)}/attachments`,
+    sessionCommentsApi: (sessionId: string): string => `/api/sessions/${enc(sessionId)}/comments`,
+    commentThreadApi: (threadId: string): string => `/api/comments/${enc(threadId)}`,
+    commentRepliesApi: (threadId: string): string => `/api/comments/${enc(threadId)}/replies`,
+    commentApi: (threadId: string, commentId: string): string => `/api/comments/${enc(threadId)}/${enc(commentId)}`,
     /** 세션의 파일 하나를 내려받는 서명한 주소 */
     attachmentUrlApi: (sessionId: string, fileId: string): string => `/api/sessions/${enc(sessionId)}/attachments/${enc(fileId)}/url`,
     teamsApi: (): string => "/api/teams",

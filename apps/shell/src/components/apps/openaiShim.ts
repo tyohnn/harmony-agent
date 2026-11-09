@@ -1,3 +1,5 @@
+import { COMMENT_SHIM } from "./commentShim";
+
 /**
  * ChatGPT 화면이 기대하는 `window.openai` 를 흉내 내 화면의 문서에 심는다.
  *
@@ -244,7 +246,8 @@ const attribute = (value: string): string => value.replace(/&/g, "&amp;").replac
  */
 export const widgetDocument = (html: string, csp: string, globals: Readonly<Record<string, unknown>>): string =>
 {
-    const head = `<meta http-equiv="Content-Security-Policy" content="${attribute(csp)}"><script>(function (window, initial) {${OPENAI_SHIM}})(window, ${scriptJson(globals)});</script>`;
+    // ⚠ 화면 댓글의 스크립트(`COMMENT_SHIM`)는 흉내와 같은 함수 안에서 돌아 흉내의 `host` · `notify` 를 함께 쓴다
+    const head = `<meta http-equiv="Content-Security-Policy" content="${attribute(csp)}"><script>(function (window, initial) {${OPENAI_SHIM}${COMMENT_SHIM}})(window, ${scriptJson(globals)});</script>`;
     const opening = /<head(\s[^>]*)?>/i.exec(html) ?? /<html(\s[^>]*)?>/i.exec(html);
 
     if (opening === null)

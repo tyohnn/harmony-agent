@@ -10,6 +10,7 @@ import { X } from "@os-playground/ui/icons";
 
 import { WIDGET_LABELS } from "./labels";
 import { StageFrameArea } from "./StageParts";
+import { CommentLayer, CommentsToggle } from "./WidgetComments";
 import { WidgetFrame } from "./WidgetFrame";
 import { WidgetHostContext, type WidgetHost } from "./WidgetStage";
 
@@ -47,6 +48,7 @@ export function FrameTools({ host, toolUseId, place }: { readonly host: WidgetHo
             {others.map((other) => (
                 <Button key={other} variant="ghost" size="xs" onClick={() => host.setPlace(toolUseId, other)}>{TO_PLACE[other]}</Button>
             ))}
+            <CommentsToggle host={host} toolUseId={toolUseId} />
         </>
     );
 }
@@ -106,7 +108,10 @@ function Overlay({ host, toolUseId, place, name, children }: { readonly host: Wi
                     </Button>
                 </div>
             )}
-            <StageFrameArea toolUseId={toolUseId}>{children}</StageFrameArea>
+            <div className="relative flex min-h-0 flex-1 flex-col">
+                <StageFrameArea toolUseId={toolUseId}>{children}</StageFrameArea>
+                <CommentLayer host={host} toolUseId={toolUseId} />
+            </div>
         </div>
     );
 }
