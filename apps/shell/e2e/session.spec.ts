@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { approveAll, idle, README, REMOVE, REMOVE_FOLLOW_UP, say, send, transcript } from "./helpers";
+import { approveAll, approveUntilIdle, composer, idle, newDm, README, REMOVE, REMOVE_FOLLOW_UP, say, send, TAPED_README, transcript } from "./helpers";
 
 /**
  * 세션 하나의 큰 길. 승인 · 마크다운 · 이어 말하기 · 새로 고침. 세션은 테스트마다 새 배포와의 DM 이다(`send`).
@@ -45,15 +45,25 @@ test.describe("세션", () =>
         await idle(page);
     });
 
-    test("녹취가 없는 말로 이어 말하면 그 차례만 멈추고, 입력칸은 다시 쉰다", async ({ page }) =>
+    test("「README 고쳐 줘」를 테이프로 재생하면 승인 카드가 서고, 허용하면 작업 폴더의 README 가 실제로 바뀐다. 재생도 도구를 진짜로 돌린다", async ({ page }) =>
     {
-        await send(page, README);
-        await approveAll(page, 1);
+        // ⚠ 시나리오 `recordings/readme-typo` 를 Haiku 5.5 · 승인 요청으로 떴다. 모델이 다르면 테이프와 짝지어지지 않으므로 입력칸에서 같은 것을 고른다
+        await newDm(page);
+        await page.getByRole("button", { name: "모델과 노력" }).click();
+        await page.getByRole("menuitem", { name: "Haiku 5.5" }).click();
+        await page.getByRole("button", { name: "권한 방식" }).click();
+        await page.getByRole("menuitem", { name: /^승인 요청/ }).click();
+        await composer(page).fill(TAPED_README);
+        await composer(page).press("Enter");
+        await expect(page).toHaveURL(/\/sessions\/[0-9a-f-]{36}$/);
+        await expect(page.locator('[data-slot="approval"]').first()).toBeVisible();
+        await approveUntilIdle(page);
 
-        await say(page, "녹취에 없는 다음 말");
+        const id = page.url().split("/").at(-1) ?? "";
+        const readme = (await (await page.request.get(`/api/sessions/${id}/files/content?path=README.md`)).json()) as { readonly text: string };
 
-        await expect(page.getByRole("alert").filter({ hasText: "이 말의 녹취가 없어요" })).toBeVisible();
-        await idle(page);
+        expect(readme.text).toContain("npm install\n");
+        expect(readme.text).not.toContain("lsit");
     });
 
     test("새로 고쳐도 지난 대화가 돌아온다", async ({ page }) =>

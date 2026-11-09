@@ -9,6 +9,9 @@ export const README = "README 의 오타를 고쳐 줘";
 export const REMOVE = "할 일을 지우는 remove 명령을 더해 줘";
 export const REMOVE_FOLLOW_UP = "README 에도 그 명령을 적어 줘";
 
+/** 테이프 시나리오 `recordings/readme-typo` 의 첫 말. 재생하면 모델만 테이프가 답하고 도구는 진짜로 돈다(2026-11-09) */
+export const TAPED_README = "README 의 오타를 찾아서 고쳐 줘";
+
 export const IDLE = "Claude에게 질문하거나 작업을 시작하세요...";
 export const BUSY = "↵ 키로 보내기, ⌘↵ 키로 대기열에 추가하여 나중에 보내기";
 
@@ -51,6 +54,31 @@ export const approveAll = async (page: Page, count: number): Promise<void> =>
     for (let index = 0; index < count; index += 1)
     {
         await page.getByRole("button", { name: "허용", exact: true }).click();
+    }
+
+    await idle(page);
+};
+
+/** 승인 카드가 몇 번 설지 모를 때. 답하지 않은 카드의 「허용」을 누르고, 입력칸이 쉬면 멈춘다. 답한 카드의 단추는 꺼진 채 남는다 */
+export const approveUntilIdle = async (page: Page): Promise<void> =>
+{
+    const allow = page.getByRole("button", { name: "허용", exact: true, disabled: false });
+
+    for (let round = 0; round < 60; round += 1)
+    {
+        if (await allow.first().isVisible())
+        {
+            await allow.first().click();
+
+            continue;
+        }
+
+        if ((await composer(page).getAttribute("placeholder")) === IDLE && (await page.getByRole("status").count()) === 0)
+        {
+            return;
+        }
+
+        await page.waitForTimeout(500);
     }
 
     await idle(page);
