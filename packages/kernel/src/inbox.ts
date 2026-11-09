@@ -98,5 +98,8 @@ export const readNotification = async (id: string, config: KernelConfig, now: Da
 {
     const found = (await listInbox(config, { limit: 1000 })).find((notification) => notification.id === id);
 
-    return found === undefined ? undefined : config.store.markNotificationRead(config.tenantId, id, now.toISOString(), readerOf(config).reader);
+    const { reader } = readerOf(config);
+
+    // ⚠ 읽음은 사람마다다. 시스템은 읽음을 적지 않는다
+    return found === undefined || reader === undefined ? undefined : config.store.markNotificationRead(config.tenantId, id, now.toISOString(), reader);
 };
