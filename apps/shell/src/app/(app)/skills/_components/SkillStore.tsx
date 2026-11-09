@@ -9,7 +9,7 @@ import { Badge } from "@os-playground/ui/components/badge";
 import { Sparkles } from "@os-playground/ui/icons";
 
 import { ErrorText } from "@/components/screen/ErrorText";
-import { PendingCardRows } from "@/components/screen/Pending";
+import { PendingFlatRows } from "@/components/screen/Pending";
 import { paths } from "@/lib/paths";
 import { read } from "@/lib/request";
 import { StoreAppView } from "@/lib/store";
@@ -42,7 +42,7 @@ export function SkillStore({ query = "" }: { readonly query?: string })
         <section aria-label="스토어의 스킬" className="flex flex-col gap-2">
             <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">스킬은 앱에 담겨 오고, 설치는 앱으로 해요.</p>
             {apps === null
-                ? <ul aria-label="스토어의 스킬 목록" aria-busy className="flex flex-col"><PendingCardRows tile /></ul>
+                ? <ul aria-label="스토어의 스킬 목록" aria-busy className="flex flex-col"><PendingFlatRows /></ul>
                 : all.length === 0
                     ? <EmptyState media={<Sparkles className="size-6" aria-hidden />} title="게시된 앱에 스킬이 없어요" description="앱이 스킬을 담아 게시하면 여기에 모여요." />
                     : skills.length === 0

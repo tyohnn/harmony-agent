@@ -22,7 +22,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { MoreHorizontal, Plus, Sparkles } from "@os-playground/ui/icons";
 
 import { LogoTile } from "@/components/apps/LogoTile";
-import { PendingCardRows } from "@/components/screen/Pending";
+import { PendingFlatRows } from "@/components/screen/Pending";
 import { ScreenFrame } from "@/components/screen/ScreenFrame";
 import { ErrorText } from "@/components/screen/ErrorText";
 import { archiveSkill, listSkills, type SkillRow } from "@/lib/attachApi";
@@ -53,7 +53,7 @@ function Group({ label, count, children }: { readonly label: string; readonly co
         <section aria-label={label} className="flex flex-col gap-2">
             <h2 className="flex items-center gap-2 text-[length:var(--ui-text-sm)] font-medium">
                 {label}
-                {count === null ? null : <span className="rounded-full bg-muted px-2 py-0.5 text-[length:var(--ui-text-xs)] text-muted-foreground">{count}</span>}
+                <span aria-hidden={count === null || undefined} className={`rounded-full bg-muted px-2 py-0.5 text-[length:var(--ui-text-xs)] text-muted-foreground${count === null ? " invisible" : ""}`}>{count ?? 0}</span>
             </h2>
             {children}
         </section>
@@ -110,7 +110,7 @@ export function SkillsScreen({ toolbar }: { readonly toolbar?: ReactNode })
                         ? <EmptyState media={<Sparkles className="size-6" aria-hidden />} title="직접 만든 스킬이 아직 없어요" description="만든 스킬은 팀 · 프로젝트 · 배포에 붙일 수 있어요." action={<Button onClick={() => setCreating(true)}>스킬 만들기</Button>} />
                         : (
                             <ul aria-label="직접 만든 스킬" data-badge-size="sm" aria-busy={skills === null || undefined} data-reveal={skills === null ? undefined : ""} className="flex flex-col">
-                                {skills === null ? <PendingCardRows tile /> : skills.map((skill) => (
+                                {skills === null ? <PendingFlatRows /> : skills.map((skill) => (
                                     <li key={skill.id} data-skill={skill.name}>
                                         <Row
                                             icon={<SkillTile />}
@@ -147,7 +147,7 @@ export function SkillsScreen({ toolbar }: { readonly toolbar?: ReactNode })
                         ? <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">설치한 앱에 스킬이 없어요.</p>
                         : (
                             <ul aria-label="앱의 스킬" data-badge-size="sm" aria-busy={apps === null || undefined} className="flex flex-col">
-                                {apps === null ? <PendingCardRows tile /> : appSkills.map(({ app, skill }) => (
+                                {apps === null ? <PendingFlatRows /> : appSkills.map(({ app, skill }) => (
                                     <li key={`${app.id}/${skill.name}`} data-app-skill={skill.name}>
                                         <Row
                                             icon={<LogoTile name={app.name} src={logoSrc(app.logo)} />}
