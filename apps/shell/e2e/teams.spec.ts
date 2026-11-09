@@ -109,7 +109,7 @@ test.describe("팀 · 채널", () =>
         // 루트 메뉴 「에이전트」로 들어갔다가 「←」로 맨 위 겹으로 돌아온다
         await page.getByRole("list", { name: "루트 메뉴" }).getByRole("link", { name: "에이전트" }).click();
         await expect(page).toHaveURL(/\/agents\/overview$/);
-        await expect(page.getByRole("combobox", { name: "작업 공간" })).toHaveValue("default");
+        await expect(page.getByRole("combobox", { name: "작업 공간" })).toHaveCount(0);
         await expect(page.getByRole("list", { name: "채널", exact: true })).toHaveCount(0);
         await page.getByRole("button", { name: "에이전트", exact: true }).click();
         await expect(page.getByRole("list", { name: "채널", exact: true }).getByRole("link", { name: new RegExp(project) })).toBeVisible();
