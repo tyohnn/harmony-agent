@@ -200,9 +200,10 @@ export function WidgetFrame({ host, toolUseId, widget, place, inputPartial, vari
     useEffect(() => sync(), [theme, place, maxHeight, width, state, widget, inputPartial]);
 
     // ⚠ 화면 댓글(2a)의 모드와 핀은 모달에 보내지 않는다. 댓글 스크립트가 준비된 뒤에만 보내고, 준비되면 그때 다시 보낸다
+    // ⚠ 핀은 앱의 스크립트도 읽으므로 사람이 댓글 모드를 켠 동안만 보낸다(보안 리뷰 2026-11-09). 끄면 빈 목록을 보내 핀을 걷는다
     const comments = variant.kind === "main" ? host.comments : undefined;
     const commenting = comments?.modeOf(toolUseId) === true;
-    const pins = comments?.pinsFor(toolUseId) ?? [];
+    const pins = commenting ? comments?.pinsFor(toolUseId) ?? [] : [];
     const pinsKey = JSON.stringify(pins);
     const pushComments = useEffectEvent((): void =>
     {

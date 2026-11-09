@@ -221,8 +221,8 @@ describe("화면 댓글의 심은 스크립트", () =>
         const page = setup();
 
         page.send("os/pins", { pins: [
-            { threadId: "th1", anchor: { kind: "element", label: "우유 사기", ref: "ul > li:nth-of-type(1)", point: { x: 50, y: 50 } }, faces: ["김", "이"] },
-            { threadId: "lost", anchor: { kind: "element", label: "사라진 카드", ref: "ul > li:nth-of-type(9)" }, faces: ["김"] },
+            { threadId: "th1", anchor: { kind: "element", label: "우유 사기", ref: "ul > li:nth-of-type(1)", point: { x: 50, y: 50 } } },
+            { threadId: "lost", anchor: { kind: "element", label: "사라진 카드", ref: "ul > li:nth-of-type(9)" } },
         ] });
 
         const layer = page.body.children.find((child) => child.getAttribute("data-os-pins") !== null);
@@ -231,7 +231,6 @@ describe("화면 댓글의 심은 스크립트", () =>
         expect(pins.map((pin) => pin.getAttribute("data-os-pin"))).toEqual(["th1"]);
         expect(pins[0]?.style.left).toBe("110px");
         expect(pins[0]?.style.top).toBe("40px");
-        expect(pins[0]?.children.map((face) => face.textContent)).toEqual(["김", "이"]);
 
         (pins[0]?.listeners.get("click") ?? []).forEach((listener) => listener({ preventDefault: () => undefined, stopPropagation: () => undefined }));
 
@@ -243,8 +242,8 @@ describe("화면 댓글의 심은 스크립트", () =>
         const page = setup();
 
         page.send("os/pins", { pins: [
-            { threadId: "near", anchor: { kind: "element", label: "", ref: "ul > li:nth-of-type(1)" }, faces: ["김"] },
-            { threadId: "far", anchor: { kind: "element", label: "", ref: "ul > li:nth-of-type(2)" }, faces: ["김"] },
+            { threadId: "near", anchor: { kind: "element", label: "", ref: "ul > li:nth-of-type(1)" } },
+            { threadId: "far", anchor: { kind: "element", label: "", ref: "ul > li:nth-of-type(2)" } },
         ] });
 
         expect(page.posted.filter((message) => message.method === "os/pins-offscreen").map((message) => message.params)).toEqual([{ count: 1 }]);
@@ -253,7 +252,7 @@ describe("화면 댓글의 심은 스크립트", () =>
     it("스스로 고르는 화면이면 흉내는 고르지도 핀을 세우지도 않고 알림만 전한다", () =>
     {
         const page = setup();
-        const pins = [{ threadId: "th1", anchor: { kind: "point", x: 10, y: 10 }, faces: ["김"] }];
+        const pins = [{ threadId: "th1", anchor: { kind: "point", x: 10, y: 10 } }];
 
         page.send("os/comment-mode", { on: true, self: true });
         page.send("os/pins", { pins });

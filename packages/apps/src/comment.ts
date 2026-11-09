@@ -154,23 +154,18 @@ export const threadsInView = <T extends Pick<WidgetCommentThread, "toolUseId" | 
         .filter((thread) => (filter.scope.kind === "session" || thread.toolUseId === filter.scope.toolUseId) && (filter.showResolved || thread.resolvedAt === undefined))
         .sort((left, right) => right.createdAt.localeCompare(left.createdAt));
 
-/** 화면 안에 세울 핀 하나. 얼굴은 이름의 첫 글자다 */
+/**
+ * 화면 안에 세울 핀 하나. 스레드의 번호와 자리만 싣는다.
+ *
+ * ⚠ **핀은 앱의 화면 안에 서므로 앱의 스크립트가 읽는다**(보안 리뷰 2026-11-09). 그래서 쓴 사람(이름 · 첫 글자)과 댓글의 글은 싣지 않는다. 핀에 무언가를 더하면
+ *    그것은 앱 개발자에게 간다고 보고 정한다. 창은 사람이 댓글 모드를 켠 동안만 핀을 보낸다(`WidgetFrame`).
+ */
 export interface WidgetPin
 {
     readonly threadId: string;
     readonly anchor: WidgetAnchor;
-    readonly faces: ReadonlyArray<string>;
 }
 
-const PIN_FACES = 2;
-
-/** 해결하지 않은 스레드의 핀. 얼굴은 댓글을 단 사람 차례로 둘까지다 */
-export const pinsOf = (threads: ReadonlyArray<WidgetThreadView>): ReadonlyArray<WidgetPin> =>
-    threads
-        .filter((thread) => thread.resolvedAt === undefined)
-        .map((thread) =>
-        {
-            const authors = [...new Map(thread.comments.map((comment) => [`${comment.authorKind}:${comment.authorId}`, comment.authorName])).values()];
-
-            return { threadId: thread.id, anchor: thread.anchor, faces: authors.slice(0, PIN_FACES).map((name) => Array.from(name.trim())[0] ?? "?") };
-        });
+/** 해결하지 않은 스레드의 핀 */
+export const pinsOf = (threads: ReadonlyArray<Pick<WidgetCommentThread, "id" | "anchor" | "resolvedAt">>): ReadonlyArray<WidgetPin> =>
+    threads.filter((thread) => thread.resolvedAt === undefined).map((thread) => ({ threadId: thread.id, anchor: thread.anchor }));

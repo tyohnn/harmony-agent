@@ -103,18 +103,11 @@ describe("화면 댓글의 스레드", () =>
         expect(threadsInView(threads, { scope: { kind: "session" }, showResolved: false }).map((one) => one.id)).toEqual(["b", "a"]);
     });
 
-    it("핀은 해결하지 않은 스레드만 서고, 얼굴은 스레드에 댓글을 단 사람 차례로 둘까지다", () =>
+    it("핀은 해결하지 않은 스레드만 서고 스레드의 번호와 자리만 싣는다 — 핀은 앱의 화면 안에 서서 앱의 스크립트가 읽으므로 쓴 사람과 글을 싣지 않는다", () =>
     {
-        const busy = thread("busy", "2026-11-09T01:00:00Z", {
-            comments: [
-                { id: "c1", threadId: "busy", authorKind: "person", authorId: "u1", authorName: "김지수", body: "하나", createdAt: "2026-11-09T01:00:00Z" },
-                { id: "c2", threadId: "busy", authorKind: "person", authorId: "u2", authorName: "이서연", body: "둘", createdAt: "2026-11-09T01:01:00Z" },
-                { id: "c3", threadId: "busy", authorKind: "person", authorId: "u1", authorName: "김지수", body: "셋", createdAt: "2026-11-09T01:02:00Z" },
-                { id: "c4", threadId: "busy", authorKind: "person", authorId: "u3", authorName: "박민서", body: "넷", createdAt: "2026-11-09T01:03:00Z" },
-            ],
-        });
+        const open = thread("open", "2026-11-09T01:00:00Z");
         const done = thread("done", "2026-11-09T02:00:00Z", { resolvedAt: "2026-11-09T03:00:00Z", resolvedBy: "u1" });
 
-        expect(pinsOf([busy, done])).toEqual([{ threadId: "busy", anchor: busy.anchor, faces: ["김", "이"] }]);
+        expect(pinsOf([open, done])).toEqual([{ threadId: "open", anchor: open.anchor }]);
     });
 });

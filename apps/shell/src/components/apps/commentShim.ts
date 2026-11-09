@@ -6,7 +6,8 @@
  *    켠 동안에는 화면 본래의 누름(링크 · 단추)을 막는다. 고르려고 누른 것이 앱의 일을 하면 안 된다.
  * ⚠ 고정점은 셋이다. 요소를 누르면 이름표(`aria-label` 이나 보이는 글) · 참조(태그와 차례로 지은 선택자) · 누른 자리의 % 를, 글을 고르면 그 글을 보낸다.
  *    입력칸 · 글 상자 · 편집할 수 있는 칸 안의 고르기는 보내지 않는다. 사람이 쓰는 중인 값이 창으로 새지 않게 한다.
- * ⚠ **핀은 화면 안에 세운다.** 창이 보낸 핀(`os/pins`)을 고정점 자리에 문서 좌표로 세워 앱 안에서 스크롤해도 따라가게 한다. 고정점을 찾지 못한 핀은
+ * ⚠ **핀은 화면 안에 세우고 앱의 스크립트도 읽는다.** 그래서 창은 스레드의 번호와 자리만 보내고 쓴 사람은 싣지 않는다(`WidgetPin`).
+ * ⚠ 핀은 화면 안에 세운다. 창이 보낸 핀(`os/pins`)을 고정점 자리에 문서 좌표로 세워 앱 안에서 스크롤해도 따라가게 한다. 고정점을 찾지 못한 핀은
  *    세우지 않는다. 보이는 자리 밖에 선 핀의 수를 알려(`os/pins-offscreen`) 창이 「댓글 더 보기 n」을 세운다.
  * ⚠ **스스로 고르는 화면**(`ui/initialize` 에 `os-playground/comments` 를 적은 화면, 창이 `self` 로 알린다)이면 고르지도 핀을 세우지도 않고
  *    `os:comment-mode` · `os:pins` 사건으로만 전한다. 그런 화면은 고정점(점 · 요소 · 글)을 제가 보낸다.
@@ -232,14 +233,10 @@ function pinButton(pin, spot)
     button.style.left = (spot.x + (window.scrollX || 0)) + "px";
     button.style.top = (spot.y + (window.scrollY || 0)) + "px";
 
-    (pin.faces || []).forEach(function (face, index)
-    {
-        var dot = doc.createElement("span");
+    var dot = doc.createElement("span");
 
-        dot.textContent = face;
-        dot.style.cssText = "display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:999px;font:600 10px/1 system-ui,sans-serif;color:#111;background:" + (index === 0 ? "#facc15" : "#fb923c") + ";";
-        button.appendChild(dot);
-    });
+    dot.style.cssText = "display:block;width:14px;height:14px;border-radius:999px;background:#facc15;";
+    button.appendChild(dot);
 
     button.addEventListener("click", function (event)
     {
