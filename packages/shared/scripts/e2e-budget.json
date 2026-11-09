@@ -49,7 +49,8 @@
         "tests": 4
     },
     "apps/shell/e2e/composer.spec.ts": {
-        "tests": 5
+        "tests": 6,
+        "why": "세션 입력칸의 @ 목록이 상자 밖 · 적는 @ 의 줄 위에 서고 입력칸이 커지지 않는지는 레이아웃이라 브라우저에서만 보인다. 후보를 거르는 규칙은 `lib/mentions.test.ts` 가 잰다"
     },
     "apps/shell/e2e/coordinator-archive.spec.ts": {
         "tests": 1

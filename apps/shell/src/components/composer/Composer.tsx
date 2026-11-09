@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ClipboardEvent, type DragEvent } from "react";
 
 import { Button } from "@os-playground/ui/components/button";
 import { Textarea } from "@os-playground/ui/components/textarea";
@@ -9,7 +9,8 @@ import { modelOf, type TurnOptions } from "@os-playground/session";
 
 import { Excerpts } from "@/components/transcript/turns";
 import { keyAction, MAX_UPLOAD_BYTES, placeholderFor, slashMatches } from "@/lib/composer";
-import { addMention, mentionKey, mentionMatches, withoutQuery, type Mention, type MentionCandidate } from "@/lib/mentions";
+import { caretPoint } from "@/lib/caret";
+import { addMention, mentionKey, mentionMatches, mentionQuery, withoutQuery, type Mention, type MentionCandidate } from "@/lib/mentions";
 
 import { MentionChips, MentionList } from "./MentionParts";
 import { readUpload, type Upload } from "@/lib/sessionApi";
@@ -26,7 +27,7 @@ import { useDictation } from "./useDictation";
  *
  * ⚠ ⌘U 는 파일을 고르고, 그림은 붙여 넣거나 끌어다 놓아도 붙는다. 20MB 가 넘는 파일은 붙이지 않고 알린다.
  * ⚠ 「/」 로 시작하면 슬래시 명령을 찾는다. ↑ ↓ 로 고르고 ↵ 나 Tab 으로 넣는다.
- * ⚠ 「@」 를 치면 파일 · 채널 · 앱을 찾는다(`mentionCandidates` 를 준 입력칸만). 고른 것은 위의 칩으로 서고 말과 함께 보낸다.
+ * ⚠ 「@」 를 치면 파일 · 채널 · 앱을 찾는다(`mentionCandidates` 를 준 입력칸만). 목록은 입력칸 상자 밖, 적는 `@` 가 선 줄 바로 위에 뜬다. 고른 것은 위의 칩으로 서고 말과 함께 보낸다.
  * ⚠ 보낸 뒤에만 비운다. 보내지 못하면 적은 글과 첨부가 그대로 남는다.
  */
 export interface ComposerProps
@@ -55,6 +56,9 @@ interface Attached
     readonly preview?: string;
 }
 
+/** `@` 목록의 폭(`w-80`). 입력칸의 오른쪽 끝을 넘지 않게 자리를 당길 때 쓴다 */
+const MENTION_WIDTH = 320;
+
 export function Composer(props: ComposerProps)
 {
     const { busy, options, excerpts, slashCommands } = props;
@@ -65,12 +69,34 @@ export function Composer(props: ComposerProps)
     const [highlight, setHighlight] = useState(0);
     const [mentions, setMentions] = useState<ReadonlyArray<Mention>>([]);
     const box = useRef<HTMLTextAreaElement>(null);
+    const frame = useRef<HTMLDivElement>(null);
+    const [anchor, setAnchor] = useState<{ readonly left: number; readonly top: number } | undefined>(undefined);
     const picker = useRef<HTMLInputElement>(null);
     const counter = useRef(0);
     const dictation = useDictation((heard) => setText((current) => (current === "" ? heard : `${current} ${heard}`)));
     const matches = slashMatches(text, slashCommands);
     const found = matches === undefined && props.mentionCandidates !== undefined ? mentionMatches(text, props.mentionCandidates, mentions) : undefined;
     const hasExtras = attached.length + excerpts.length + mentions.length > 0;
+
+    // ⚠ `@` 목록은 입력칸 상자 밖, 적는 `@` 가 선 줄 바로 위에 뜬다(채널 입력칸과 같다). 글이 바뀌면 줄이 바뀔 수 있어 다시 잰다
+    const query = found === undefined ? undefined : mentionQuery(text);
+
+    useLayoutEffect(() =>
+    {
+        const node = box.current;
+        const outer = frame.current;
+
+        if (query === undefined || node === null || outer === null)
+        {
+            setAnchor(undefined);
+
+            return;
+        }
+
+        const point = caretPoint(node, text.length - query.length - 1);
+
+        setAnchor({ left: Math.max(0, Math.min(node.offsetLeft + point.left, outer.clientWidth - MENTION_WIDTH)), top: node.offsetTop + point.top });
+    }, [query, text]);
 
     useEffect(() => () => attached.forEach((item) => item.preview !== undefined && URL.revokeObjectURL(item.preview)), [attached]);
 
@@ -129,8 +155,9 @@ export function Composer(props: ComposerProps)
     return (
         <div className="flex flex-col gap-1">
             <div
+                ref={frame}
                 data-slot="composer"
-                className="flex flex-col gap-2 rounded-2xl border border-border bg-card px-3 py-3 shadow-sm focus-within:border-ring"
+                className="relative flex flex-col gap-2 rounded-2xl border border-border bg-card px-3 py-3 shadow-sm focus-within:border-ring"
                 onDragOver={(event: DragEvent) => event.preventDefault()}
                 onDrop={(event: DragEvent) =>
                 {
@@ -167,7 +194,17 @@ export function Composer(props: ComposerProps)
                             ))}
                         </ul>
                     )}
-                {found === undefined ? null : <MentionList found={found} highlight={highlight} onPick={pickMention} />}
+                {found === undefined
+                    ? null
+                    : (
+                        <div
+                            data-slot="mention-popover"
+                            className={`absolute w-80 rounded-lg shadow-md ${anchor === undefined ? "bottom-full left-0 mb-1" : ""}`}
+                            style={anchor === undefined ? undefined : { left: anchor.left, top: anchor.top, transform: "translateY(calc(-100% - 0.25rem))" }}
+                        >
+                            <MentionList found={found} highlight={highlight} onPick={pickMention} />
+                        </div>
+                    )}
                 <div className="flex items-end gap-2">
                     <PlusMenu onAttach={() => picker.current?.click()} onSlash={() => { setText("/"); box.current?.focus(); }} connectors={props.connectors} />
                     <Textarea
