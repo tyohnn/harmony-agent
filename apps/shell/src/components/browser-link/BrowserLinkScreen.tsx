@@ -1,0 +1,199 @@
+"use client";
+
+import { useEffect, useState } from "react";
+
+import { PendingText } from "@os-playground/blocks/pending";
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from "@os-playground/ui/components/alert-dialog";
+import { Badge } from "@os-playground/ui/components/badge";
+import { Button } from "@os-playground/ui/components/button";
+import { Card } from "@os-playground/ui/components/card";
+import { Input } from "@os-playground/ui/components/input";
+
+import { ErrorText } from "@/components/screen/ErrorText";
+import { ScreenFrame } from "@/components/screen/ScreenFrame";
+import { createLink, fetchBrowserLinks, LINK_STATE_LABEL, linkState, revokeLink, type BrowserLinkSummary } from "@/lib/browserLinksApi";
+import { monthDay } from "@/lib/format";
+import { useNow } from "@/lib/useNow";
+
+/**
+ * 「브라우저 잇기」(2026-11-09). 사람이 자기 Chrome 에 깐 확장에 넣을 열쇠를 만들고, 이은 브라우저를 보고 끊는다
+ * (`docs/decisions/2026-11-09-사람이-앉아-있을-때는-그-사람의-브라우저를-확장으로-잇는다.md`).
+ *
+ * ⚠ 열쇠는 만든 직후 한 번만 보인다. 장부에는 해시만 남아 다시 보여 줄 수 없다.
+ * ⚠ 열쇠는 사람의 것이라 조직을 바꿔도 같은 목록이다.
+ * ⚠ 상태(이어짐 · 꺼짐)는 확장이 마지막으로 물은 때로 정한다(`linkState`). 30초마다 다시 셈한다.
+ */
+function CopyRow({ label, value }: { readonly label: string; readonly value: string })
+{
+    const [copied, setCopied] = useState(false);
+
+    return (
+        <div className="flex items-center gap-2">
+            <Input readOnly aria-label={label} value={value} className="flex-1 font-mono text-[length:var(--ui-text-xs)]" onFocus={(event) => event.target.select()} />
+            <Button type="button" variant="outline" onClick={() => void navigator.clipboard?.writeText(value).then(() => setCopied(true)).catch(() => undefined)}>
+                {copied ? "복사했어요" : `${label} 복사`}
+            </Button>
+        </div>
+    );
+}
+
+function CreateForm({ onCreated }: { readonly onCreated: () => void })
+{
+    const [label, setLabel] = useState("");
+    const [token, setToken] = useState<string | null>(null);
+    const [error, setError] = useState<string | null>(null);
+    const [saving, setSaving] = useState(false);
+
+    return (
+        <Card className="flex flex-col gap-3 p-4">
+            <ol className="flex list-decimal flex-col gap-1 pl-5 text-[length:var(--ui-text-sm)] text-muted-foreground">
+                <li>Chrome 에 「OS Playground 브라우저 잇기」 확장을 설치해요.</li>
+                <li>이 브라우저의 이름을 적고 열쇠를 만들어요.</li>
+                <li>확장의 설정에 창 주소와 열쇠를 붙여 넣어요.</li>
+            </ol>
+            <form
+                className="flex flex-wrap items-center gap-2"
+                onSubmit={(event) =>
+                {
+                    event.preventDefault();
+                    setSaving(true);
+                    setError(null);
+                    void createLink(label).then((sent) =>
+                    {
+                        setSaving(false);
+
+                        if (!sent.ok)
+                        {
+                            setError(sent.error);
+
+                            return;
+                        }
+
+                        setLabel("");
+                        setToken(sent.value.token);
+                        onCreated();
+                    });
+                }}
+            >
+                <Input aria-label="브라우저 이름" placeholder="예: 회사 노트북" maxLength={60} className="min-w-64 flex-1" value={label} onChange={(event) => setLabel(event.target.value)} />
+                <Button type="submit" disabled={saving || label.trim() === ""}>열쇠 만들기</Button>
+            </form>
+            {error === null ? null : <ErrorText size="sm">{error}</ErrorText>}
+            {token === null
+                ? null
+                : (
+                    <div className="flex flex-col gap-1.5">
+                        <CopyRow label="창 주소" value={window.location.origin} />
+                        <CopyRow label="열쇠" value={token} />
+                        <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">열쇠는 지금만 보여요. 잃어버리면 새로 만들어요.</p>
+                    </div>
+                )}
+        </Card>
+    );
+}
+
+function LinkRow({ link, now, onRevoked }: { readonly link: BrowserLinkSummary; readonly now: number; readonly onRevoked: (id: string) => void })
+{
+    const [asking, setAsking] = useState(false);
+    const state = linkState(link, now);
+
+    return (
+        <li className="flex items-center gap-3 px-4 py-3">
+            <span className="min-w-0 flex-1 truncate font-medium">{link.label}</span>
+            <Badge variant={state === "live" ? "default" : "secondary"}>{LINK_STATE_LABEL[state]}</Badge>
+            <span className="text-[length:var(--ui-text-sm)] text-muted-foreground">{monthDay(link.createdAt)}</span>
+            {state === "revoked"
+                ? null
+                : (
+                    <>
+                        <Button type="button" variant="ghost" aria-label={`${link.label} 끊기`} onClick={() => setAsking(true)}>끊기</Button>
+                        <AlertDialog open={asking} onOpenChange={setAsking}>
+                            <AlertDialogContent>
+                                <AlertDialogHeader>
+                                    <AlertDialogTitle>{link.label} 브라우저를 끊을까요?</AlertDialogTitle>
+                                    <AlertDialogDescription>에이전트가 이 브라우저를 더 쓰지 못해요. 다시 이으려면 새 열쇠를 만들어요.</AlertDialogDescription>
+                                </AlertDialogHeader>
+                                <AlertDialogFooter>
+                                    <AlertDialogCancel>닫기</AlertDialogCancel>
+                                    <AlertDialogAction
+                                        variant="destructive"
+                                        onClick={() =>
+                                        {
+                                            setAsking(false);
+                                            onRevoked(link.id);
+                                        }}
+                                    >
+                                        끊기
+                                    </AlertDialogAction>
+                                </AlertDialogFooter>
+                            </AlertDialogContent>
+                        </AlertDialog>
+                    </>
+                )}
+        </li>
+    );
+}
+
+export function BrowserLinkScreen()
+{
+    const [links, setLinks] = useState<ReadonlyArray<BrowserLinkSummary> | undefined>(undefined);
+    const [error, setError] = useState<string | null>(null);
+    const now = useNow(30_000, true);
+
+    const load = (): void =>
+    {
+        void fetchBrowserLinks().then((sent) =>
+        {
+            if (sent.ok)
+            {
+                setLinks(sent.value.links);
+            }
+            else
+            {
+                setError(sent.error);
+            }
+        });
+    };
+
+    useEffect(load, []);
+
+    const revoke = (id: string): void =>
+    {
+        setError(null);
+        void revokeLink(id).then((sent) =>
+        {
+            setError(sent.ok ? null : sent.error);
+            load();
+        });
+    };
+
+    return (
+        <ScreenFrame title="브라우저 잇기">
+            <p className="text-muted-foreground">DM 에서 에이전트가 내 Chrome 으로 사이트를 열고 읽을 수 있어요. 처음 가는 사이트는 먼저 물어보고, 「OS Playground」 탭 묶음 밖의 탭은 보지 않아요.</p>
+            <CreateForm onCreated={load} />
+            {error === null ? null : <ErrorText size="sm">{error}</ErrorText>}
+            <Card className="p-0">
+                <ul aria-label="이은 브라우저" aria-busy={links === undefined || undefined} className="divide-y">
+                    {links === undefined || now === undefined
+                        ? [5, 7].map((length) => (
+                            <li key={length} aria-hidden className="flex items-center gap-3 px-4 py-3">
+                                <span className="min-w-0 flex-1 truncate font-medium"><PendingText length={length} /></span>
+                            </li>
+                        ))
+                        : links.length === 0
+                            ? <li className="px-4 py-3 text-muted-foreground">아직 이은 브라우저가 없어요.</li>
+                            : links.map((link) => <LinkRow key={link.id} link={link} now={now} onRevoked={revoke} />)}
+                </ul>
+            </Card>
+        </ScreenFrame>
+    );
+}
