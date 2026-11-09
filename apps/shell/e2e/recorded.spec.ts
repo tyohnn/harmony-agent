@@ -69,7 +69,8 @@ test.describe("실물 녹취", () =>
     {
         // ⚠ 테이프 `recordings/long-command` 는 명령이 도는 동안 「멈추기」를 누르고 떴다. 재생에서도 명령이 진짜로 돌기 시작하면 사람이 누른다
         await send(page, LONG_COMMAND);
-        await expect(transcript(page).getByText("Run 30-second timer script that prints 끝").first()).toBeVisible();
+        // ⚠ 모델이 지은 설명에 기대지 않고, 도구 호출 줄이 서면(명령이 돌기 시작하면) 누른다
+        await expect(transcript(page).getByRole("button", { name: "펼치기" }).first()).toBeVisible({ timeout: 45_000 });
         await page.getByRole("button", { name: "멈추기" }).click();
         await expect(transcript(page).getByText("멈췄어요")).toBeVisible();
         await idle(page);
