@@ -78,7 +78,7 @@ test.describe("팀 · 채널", () =>
         await page.getByRole("button", { name: "만들기", exact: true }).click();
         await expect(page).toHaveURL(/\/projects\/[0-9a-f-]{36}$/);
 
-        const channel = page.getByRole("list", { name: "채널", exact: true }).getByRole("link", { name: new RegExp(project) });
+        const channel = page.getByRole("list", { name: "프로젝트", exact: true }).getByRole("link", { name: new RegExp(project) });
 
         await expect(channel).toContainText(team);
         await page.goto("/sessions");
@@ -110,9 +110,9 @@ test.describe("팀 · 채널", () =>
         await page.getByRole("list", { name: "루트 메뉴" }).getByRole("link", { name: "에이전트" }).click();
         await expect(page).toHaveURL(/\/agents\/overview$/);
         await expect(page.getByRole("combobox", { name: "작업 공간" })).toHaveValue("default");
-        await expect(page.getByRole("list", { name: "채널", exact: true })).toHaveCount(0);
+        await expect(page.getByRole("list", { name: "프로젝트", exact: true })).toHaveCount(0);
         await page.getByRole("button", { name: "에이전트", exact: true }).click();
-        await expect(page.getByRole("list", { name: "채널", exact: true }).getByRole("link", { name: new RegExp(project) })).toBeVisible();
+        await expect(page.getByRole("list", { name: "프로젝트", exact: true }).getByRole("link", { name: new RegExp(project) })).toBeVisible();
         await expect(page).toHaveURL(/\/agents\/overview$/);
     });
 

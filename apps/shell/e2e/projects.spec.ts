@@ -26,7 +26,7 @@ test.describe("프로젝트 채널", () =>
         await page.getByRole("button", { name: "만들기", exact: true }).click();
         await expect(page).toHaveURL(/\/projects\/[0-9a-f-]{36}$/);
         await expect(page.locator('[data-slot="channel-header"]').getByRole("heading", { name })).toBeVisible();
-        await expect(page.getByRole("list", { name: "채널", exact: true }).getByRole("link", { name: new RegExp(name) })).toBeVisible();
+        await expect(page.getByRole("list", { name: "프로젝트", exact: true }).getByRole("link", { name: new RegExp(name) })).toBeVisible();
         await expect(page.getByRole("region", { name: "채널의 시작" })).toContainText(`코디네이터(${lead})`);
 
         await composer(page).fill(ASK);
