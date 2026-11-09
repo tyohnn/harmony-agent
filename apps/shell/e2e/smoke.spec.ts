@@ -1,21 +1,20 @@
 import { expect, test } from "@playwright/test";
 
-import { composer, expectCurrentOrg, IDLE, openOrgMenu } from "./helpers";
+import { composer, expectCurrentOrg, IDLE } from "./helpers";
 
 /**
  * 스모크. 창이 뜨고 Slack 의 배치(맨 위 띠 · 아이콘 줄의 루트 메뉴 · 사이드바 머리의 조직 이름과 팀 · 채널 · DM)와 실물 앱과 같은 입력칸이
- * 서는지를 잰다. 조직 레일은 두지 않고 조직은 사이드바 머리의 조직 이름을 눌러 고른다.
+ * 서는지를 잰다. 조직 고르기는 `orgs.spec.ts` 가 잰다.
  */
 test.describe("창", () =>
 {
-    test("뿌리 주소로 오면 새 세션 화면으로 가고, 사이드바 머리의 조직 이름과 사이드바의 자리와 입력칸이 서며, 조직 레일은 없다", async ({ page }) =>
+    test("뿌리 주소로 오면 새 세션 화면으로 가고, 사이드바 머리의 조직 이름과 사이드바의 자리와 입력칸이 선다", async ({ page }) =>
     {
         await page.goto("/");
 
         await expect(page).toHaveURL(/\/sessions$/);
 
         await expectCurrentOrg(page, "Playground");
-        await expect(page.getByRole("navigation", { name: "조직" })).toHaveCount(0);
         await expect(page.getByRole("link", { name: "새로 만들기" })).toBeVisible();
         await expect(page.getByRole("button", { name: /대화 찾기/ })).toBeVisible();
         await expect(page.getByRole("list", { name: "루트 메뉴" }).getByRole("link")).toHaveText(["에이전트", "사용자 지정", "앱", "드라이브"]);
@@ -29,15 +28,6 @@ test.describe("창", () =>
         await expect(composer(page)).toHaveAttribute("placeholder", IDLE);
         await expect(page.getByRole("button", { name: "모델과 노력" })).toHaveText(/Opus 5\.5\s*중간/);
         await expect(page.getByRole("button", { name: "권한 방식" })).toHaveText("자동");
-    });
-
-    test("사이드바 머리의 조직 이름을 누르면 속한 조직과 「조직 만들기」가 펼쳐진다", async ({ page }) =>
-    {
-        await page.goto("/sessions");
-        await openOrgMenu(page);
-
-        await expect(page.getByRole("menuitem", { name: "Playground", exact: true })).toHaveAttribute("aria-current", "true");
-        await expect(page.getByRole("button", { name: /^조직 목록/ })).toHaveCount(0);
     });
 
     test("예약됨의 옛 주소는 에이전트 › 배포로 간다", async ({ page }) =>

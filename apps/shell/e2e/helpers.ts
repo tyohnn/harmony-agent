@@ -19,13 +19,13 @@ export const composer = (page: Page) => page.getByRole("textbox", { name: "메�
 
 export const transcript = (page: Page) => page.getByRole("region", { name: "대화" });
 
-/** 사이드바 머리의 조직 이름. 「조직 고르기, 지금 <조직>」으로 읽힌다(조직 레일과 아이콘 줄의 조직 칸은 두지 않는다) */
-export const orgSwitcher = (page: Page) => page.getByRole("button", { name: /^조직 고르기, 지금 / });
+/** 사이드바 머리의 조직 이름. 「조직 고르기, 지금 <조직>」으로 읽힌다(`OrgMenu`) */
+export const orgMenuTrigger = (page: Page) => page.getByRole("button", { name: /^조직 고르기, 지금 / });
 
 /** 지금 조직이 `name` 인지 잰다 */
 export const expectCurrentOrg = async (page: Page, name: string): Promise<void> =>
 {
-    await expect(orgSwitcher(page)).toHaveAccessibleName(`조직 고르기, 지금 ${name}`);
+    await expect(orgMenuTrigger(page)).toHaveAccessibleName(`조직 고르기, 지금 ${name}`);
 };
 
 /**
@@ -40,7 +40,7 @@ export const openOrgMenu = async (page: Page): Promise<void> =>
     {
         if (!(await create.isVisible()))
         {
-            await orgSwitcher(page).click();
+            await orgMenuTrigger(page).click();
         }
 
         await expect(create).toBeVisible({ timeout: 1_000 });

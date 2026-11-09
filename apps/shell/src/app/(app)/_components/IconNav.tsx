@@ -71,7 +71,7 @@ function Tile({ href, label, icon: Icon, active, transition = false, badge = 0 }
                 href={href}
                 {...(transition ? { transitionTypes: LAYER_IN } : {})}
                 aria-current={active ? "page" : undefined}
-                {...(badge === 0 ? {} : { "aria-label": `${label}, 승인을 기다리는 세션 ${badge}개` })}
+                {...(badge === 0 ? {} : { "aria-label": `${label}, 승인을 기다리는 요청 ${badge}개` })}
                 className="group/tile flex w-16 flex-col items-center gap-1 text-center text-[length:var(--ui-text-xs)] leading-tight font-medium text-foreground/80 hover:text-foreground"
             >
                 <span
