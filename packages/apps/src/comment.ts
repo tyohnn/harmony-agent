@@ -134,10 +134,10 @@ export interface WidgetCommentThread
     readonly comments: ReadonlyArray<WidgetComment>;
 }
 
-/** 화면에 보일 스레드. 댓글마다 쓴 이의 이름을 붙인다 */
+/** 화면에 보일 스레드. 댓글마다 쓴 이의 이름을 붙이고, 에이전트의 답이면 부른 사람의 이름(`viaName`)도 붙인다 */
 export interface WidgetThreadView extends Omit<WidgetCommentThread, "comments">
 {
-    readonly comments: ReadonlyArray<WidgetComment & { readonly authorName: string }>;
+    readonly comments: ReadonlyArray<WidgetComment & { readonly authorName: string; readonly viaName?: string }>;
 }
 
 export type ThreadScope = { readonly kind: "widget"; readonly toolUseId: string } | { readonly kind: "session" };
