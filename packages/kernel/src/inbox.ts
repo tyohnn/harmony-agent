@@ -67,7 +67,7 @@ const seesSource = async (source: NoticeSource, roster: Roster, config: KernelCo
     return source.type !== "session_actor" || source.channel === undefined || canSeeChannel(config.principal, source.channel, roster);
 };
 
-/** 받은편지함을 읽는 사람. 사람이 부르면 그 사람이고, 시스템이면 없다(조직의 알림 모두 · 옛 읽음) */
+/** 받은편지함을 읽는 사람. 사람이 부르면 그 사람이고, 시스템이면 없다(받는 사람이 정해지지 않은 알림만 보고 읽음은 싣지 않는다) */
 const readerOf = (config: KernelConfig): { readonly reader?: string } => (config.principal.kind === "person" ? { reader: config.principal.userId } : {});
 
 const visible = async (notifications: ReadonlyArray<Notification>, config: KernelConfig): Promise<ReadonlyArray<Notification>> =>
