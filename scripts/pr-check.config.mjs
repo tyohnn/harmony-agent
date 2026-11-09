@@ -15,6 +15,7 @@
  *   skeleton     `skeleton-check.mjs` 가 재는 앱. 키는 `--app` 에 넘기는 이름이고 name · dir · 들어오는 시드 계정(email · password)을 둔다
  *   rehearsal    마이그레이션 리허설(`migration-rehearsal.mjs`). 원격의 가린 데이터에 이번 PR 의 마이그레이션을 미리 붓는다
  *   e2eBudget    e2e 테스트 수의 장부. command: 장부와 견주는 검사, budget: 장부 파일
+ *   tapes        녹취의 테이프가 시나리오와 맞는지. command: 낡은 테이프를 알리는 검사(`scripts/record.mjs --check`)
  *   vercel       Vercel 로 배포하면 프로젝트 id 를 적는다. 쓰지 않으면 null
  *   icons        화면이 디자인 시스템의 아이콘만 쓰게 하려면 직접 부르면 안 되는 라이브러리를 적는다
  *   copy         화면 글 검사기
@@ -51,6 +52,11 @@ export default {
     e2eBudget: {
         command: ["node", "packages/shared/scripts/check-e2e.mjs"],
         budget: "packages/shared/scripts/e2e-budget.json",
+    },
+
+    // 테이프가 시나리오와 맞는지(2026-11-09). 모델을 부르지 않고 지문만 견준다. 낡았으면 에이전트가 `npm run record -- <이름>` 으로 다시 뜬다
+    tapes: {
+        command: ["node", "scripts/record.mjs", "--check"],
     },
 
     // 기다리는 얼굴과 채운 화면의 틀을 견주는 검사(`scripts/skeleton-check.mjs`). pr:check 에는 들지 않고 규약 점검이 부른다
