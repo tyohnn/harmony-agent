@@ -75,6 +75,9 @@ export interface CommentsHost
 
 const WIDGET_FILTER: CommentFilter = { scope: "widget", showResolved: false };
 
+/** 차례가 끝난 뒤 에이전트의 답을 다시 읽는 간격(ms) */
+const ANSWER_RETRIES: ReadonlyArray<number> = [300, 1000, 2000, 4000];
+
 export const useWidgetComments = (sessionId: string | undefined, agent?: CommentAgent): CommentsHost | undefined =>
 {
     const viewer = useViewer();
@@ -104,11 +107,37 @@ export const useWidgetComments = (sessionId: string | undefined, agent?: Comment
     const agentName = agent?.name;
     const busy = agent?.busy === true;
 
-    // 차례가 시작하거나 끝날 때마다 다시 읽는다. 끝난 차례가 댓글에서 부른 것이면 에이전트의 답이 스레드에 서 있다
+    // 차례가 시작하거나 끝날 때마다 다시 읽는다
     useEffect(() =>
     {
         void reload();
     }, [reload, busy]);
+
+    // ⚠ 커널은 차례가 끝났다는 사건을 낸 뒤에 답을 스레드에 단다(`turns.ts` 의 차례 끝). 그래서 차례가 끝났는데 아직 답을 기다리는 스레드가 있으면
+    //    잠시 뒤 몇 번 더 읽는다. 실패한 차례는 답이 오지 않으므로 몇 번에서 멈춘다
+    const awaiting = !busy && agentName !== undefined && threads.some((thread) => awaitingAgent(thread, agentName));
+    const [retries, setRetries] = useState(0);
+
+    useEffect(() =>
+    {
+        setRetries(0);
+    }, [busy]);
+
+    useEffect(() =>
+    {
+        if (!awaiting || retries >= ANSWER_RETRIES.length)
+        {
+            return undefined;
+        }
+
+        const timer = setTimeout(() =>
+        {
+            setRetries((count) => count + 1);
+            void reload();
+        }, ANSWER_RETRIES[retries]);
+
+        return () => clearTimeout(timer);
+    }, [awaiting, retries, reload]);
 
     /** 바꾸고 다시 읽는다. 실패하면 창구의 글을 남긴다 */
     const settle = useCallback(async <T,>(work: Promise<api.CommentResult<T>>): Promise<api.CommentResult<T>> =>
