@@ -103,7 +103,7 @@ export function HomeLayer({ pathname, current, activeSession, sections, onSearch
                                 </SidebarMenuButton>
                             </SidebarMenuItem>
                         ))}
-                        {sections.teams.length === 0 ? <li className="px-2 py-1 text-[length:var(--ui-text-xs)] text-muted-foreground">팀을 만들면 팀 채널이 생겨요.</li> : null}
+                        {sections.teams.length === 0 ? <li className="px-2 py-1 text-[length:var(--ui-text-xs)] text-muted-foreground">아직 팀이 없어요.</li> : null}
                         </>
                     )}
             </NavSection>
