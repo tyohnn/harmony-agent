@@ -3,7 +3,8 @@
    3층 CSS 는 tyohnn 이 소유하고(`src/systems/<system>`), 시스템을 갈아도 살아남아야 하는
    우리 값만 여기 둔다. 진입 CSS 의 `tyohnn:begin system` 블록 **뒤**에서 읽으므로 시스템
    토큰을 덮을 수 있다 — 덮을 생각이 없다면 시스템이 쓰는 이름과 겹치지 말 것
-   (`npx tyohnn doctor` 가 겹친 이름을 경고한다).
+   (`npx tyohnn doctor` 가 겹친 이름을 경고한다). 아래의 작은 배지(`[data-badge-size="sm"]`)는 일부러 시스템의 배지 축을
+   그 자리에서만 덮는다.
 
    ⚠ 종전에는 2층 tokens.css 가 함께 갖고 있었다. 2026-09-21 에 3층 소유를 tyohnn 으로
       넘기면서, 시스템 축에 속하지 않는 이 셋만 남겨 이리로 옮겼다. */
