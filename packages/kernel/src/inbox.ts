@@ -72,7 +72,13 @@ const readerOf = (config: KernelConfig): { readonly reader?: string } => (config
 
 const visible = async (notifications: ReadonlyArray<Notification>, config: KernelConfig): Promise<ReadonlyArray<Notification>> =>
 {
-    if (config.principal.kind === "system" || notifications.length === 0)
+    // ⚠ 받는 사람이 정해진 알림은 그 사람에게만 선다. 시스템으로 읽어도 빼서, 앱 · 에이전트가 남의 멘션 글을 꺼내는 길이 생기지 않게 한다(보안 리뷰 2026-11-09)
+    if (config.principal.kind === "system")
+    {
+        return notifications.filter((notification) => notification.recipient === undefined);
+    }
+
+    if (notifications.length === 0)
     {
         return notifications;
     }

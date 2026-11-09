@@ -4,7 +4,7 @@ import { blankConfig, type Principal } from "@os-playground/agents";
 
 import { COLLEAGUE_USER } from "./auth/seed";
 import { postToChannel, replyInThread } from "./channels";
-import { kernelFor, type KernelConfig } from "./config";
+import { kernelFor, systemKernel, type KernelConfig } from "./config";
 import { listInbox, postToInbox, readNotification } from "./inbox";
 import { createAgent, hire } from "./instances";
 import { addTeamMember, createTeam, removeTeamMember } from "./teams";
@@ -103,6 +103,26 @@ describe("채널 멘션의 알림", () =>
 
         expect(await mentionsTo(colleague, id)).toHaveLength(1);
         await removeTeamMember(cast.secret, { type: "user", userId: COLLEAGUE_USER.id }, me);
+        expect(await mentionsTo(colleague, id)).toEqual([]);
+    });
+
+    it("받는 사람이 정해진 알림은 시스템으로 읽어도 서지 않는다", async () =>
+    {
+        const posted = await postToChannel({ kind: "team", teamId: cast.team }, { text: `@${COLLEAGUE_USER.name} 시스템은 몰라야 해요` }, me);
+        const id = posted.kind === "posted" ? posted.id : "";
+
+        expect(await mentionsTo(colleague, id)).toHaveLength(1);
+        expect(await mentionsTo(systemKernel(me.tenantId, "channel", me), id)).toEqual([]);
+    });
+
+    it("알림을 올리지 못해도 메시지는 남고 보내기는 성공이다", async () =>
+    {
+        const broken: KernelConfig = { ...me, store: { ...me.store, addNotification: () => Promise.reject(new Error("장부가 받지 않아요")) } };
+        const posted = await postToChannel({ kind: "team", teamId: cast.team }, { text: `@${COLLEAGUE_USER.name} 알림이 막혀도 남아요` }, broken);
+        const id = posted.kind === "posted" ? posted.id : "";
+
+        expect(posted.kind).toBe("posted");
+        expect((await me.store.getChannelMessage(me.tenantId, id))?.text).toBe(`@${COLLEAGUE_USER.name} 알림이 막혀도 남아요`);
         expect(await mentionsTo(colleague, id)).toEqual([]);
     });
 });
