@@ -11,7 +11,7 @@ import { iso, type Database } from "./postgres-db";
  * ⚠ 모든 질의가 tenant_id 로 좁힌다. RLS 는 모두 거절이라 누가 무엇을 보는지는 여기서 정한다.
  * ⚠ 다시 깨우기를 끝내는 질의는 `status = 'pending'` 인 행만 고친다. 깨우는 쪽이 둘이어도 먼저 고친 쪽만 행을 받는다.
  * ⚠ 받은편지함을 읽는 사람을 주면 다른 사람이 받는 알림을 빼고, 읽음은 그 사람의 줄이다. 읽는 사람이 없으면 읽음을 싣지 않는다.
- *    조직에 하나였던 옛 읽음 칸(`notification.read_at`)은 `20261109007000_drop_notification_read_at.sql` 에서 지웠다.
+ *    조직에 하나였던 옛 읽음 칸(`notification.read_at`)은 `20261109008000_drop_notification_read_at.sql` 에서 지웠다.
  * ⚠ 앱이 한 일은 덧붙이기만 한다(`os.append_only`). 최근 것이 앞이라 `seq desc` 로 읽는다.
  */
 interface GrantRow
