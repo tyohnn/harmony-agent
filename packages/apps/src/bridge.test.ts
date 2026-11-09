@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { acceptedModes, DISPLAY_MODES, initializeResult, navigate, nextMode, progress, readAction, switchModes, teardown, toolCancelled, toolInput, toolInputPartial, toolResult } from "./bridge";
+import { acceptedModes, DISPLAY_MODES, initializeResult, navigate, nextMode, progress, readAction, teardown, toolCancelled, toolInput, toolInputPartial, toolResult } from "./bridge";
 
 const request = (id: number | string, method: string, params?: unknown) => ({ jsonrpc: "2.0", id, method, ...(params === undefined ? {} : { params }) });
 
@@ -78,14 +78,6 @@ describe("호스트 다리", () =>
         expect(acceptedModes(undefined, undefined)).toEqual([]);
     });
 
-    it("사람이 누르는 표시 방식 단추는 화면이 받는다고 적은 방식만 세운다. 적지 않았으면 대화로 돌리기만 남는다", () =>
-    {
-        expect(switchModes(["inline", "fullscreen", "pip"], "fullscreen")).toEqual(["pip"]);
-        expect(switchModes(["inline", "fullscreen"], "fullscreen")).toEqual([]);
-        expect(switchModes(["inline", "pip"], "inline")).toEqual(["pip"]);
-        expect(switchModes([], "pip")).toEqual([]);
-    });
-
     it("초기화의 답에 호스트가 하는 일과 도구 호출의 맥락과 표시 방식 셋을 싣는다", () =>
     {
         const result = initializeResult({ toolUseId: "t1", tool: { name: "add_card" }, theme: "dark", displayMode: "inline", maxHeight: 560, locale: "ko-KR" });
@@ -93,6 +85,7 @@ describe("호스트 다리", () =>
         expect(result.protocolVersion).toBe("2026-01-26");
         expect(result.hostCapabilities).toMatchObject({ openLinks: {}, serverTools: {}, serverResources: {} });
         expect(result.hostContext).toMatchObject({ toolInfo: { id: "t1", tool: { name: "add_card" } }, displayMode: "inline", availableDisplayModes: DISPLAY_MODES, containerDimensions: { maxHeight: 560 } });
+        expect(initializeResult({ toolUseId: "t1", tool: { name: "add_card" }, theme: "dark", displayMode: "fullscreen", maxHeight: 700, width: 520, locale: "ko-KR" }).hostContext).toMatchObject({ displayMode: "fullscreen", containerDimensions: { width: 520, height: 700 } });
     });
 
     it("화면을 내리기 전에 ui/resource-teardown 요청을 보내고, 화면의 답은 동작이 아니다", () =>

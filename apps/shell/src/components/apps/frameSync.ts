@@ -1,4 +1,4 @@
-import { contextChanged, setGlobals, toolCancelled, toolInput, toolInputPartial, toolResult, type DisplayMode } from "@os-playground/apps";
+import { containerDimensionsOf, contextChanged, displayModeOf, setGlobals, toolCancelled, toolInput, toolInputPartial, toolResult, type WidgetPlace } from "@os-playground/apps";
 
 /**
  * 떠 있는 화면에 바뀐 값을 알리는 규칙. 화면의 문서는 한 번만 짓고, 그 뒤에 바뀐 값은 메시지로 보낸다.
@@ -10,13 +10,17 @@ import { contextChanged, setGlobals, toolCancelled, toolInput, toolInputPartial,
  * ⚠ **화면은 도구의 답을 기다리지 않고 선다(7b).** 넣은 값이 아직 흐르면 `tool-input-partial`, 다 오면 `tool-input` 을 한 번, 답이
  *    오면 `tool-result` 를, 끝나지 못하면 `tool-cancelled` 를 보낸다. 명세의 차례(partial → input → result | cancelled)를 지킨다.
  * ⚠ 화면 상태는 MCP Apps 에 없는 값이라 `window.openai` 에만 알린다.
+ * ⚠ **앱에게는 자리가 아니라 표시 방식을 알린다.** 곁칸과 크게 보기는 둘 다 `fullscreen` 이라, 그 사이를 옮기면 칸의 크기(`containerDimensions`)만 보낸다.
  */
 export interface FrameSnapshot
 {
     readonly theme: "light" | "dark";
-    readonly displayMode: DisplayMode;
-    /** 화면이 받는 높이(`window.openai.maxHeight` · MCP Apps 의 `containerDimensions.maxHeight`) */
+    /** 사람이 보는 자리. 앱에게는 그 자리의 표시 방식(`displayModeOf`)으로 알린다 */
+    readonly place: WidgetPlace;
+    /** 화면이 받는 높이(`window.openai.maxHeight` · MCP Apps 의 `containerDimensions`) */
     readonly maxHeight: number;
+    /** 곁칸의 너비. 곁칸에서만 싣는다 */
+    readonly width?: number;
     readonly state: unknown;
     readonly input: Readonly<Record<string, unknown>>;
     /** 모델이 아직 넣은 값을 쓰는 중이다 */
@@ -62,16 +66,22 @@ export const frameUpdates = (shown: FrameSnapshot, next: FrameSnapshot, initiali
         context.theme = next.theme;
     }
 
-    if (shown.displayMode !== next.displayMode)
+    if (displayModeOf(shown.place) !== displayModeOf(next.place))
     {
-        globals.displayMode = next.displayMode;
-        context.displayMode = next.displayMode;
+        globals.displayMode = displayModeOf(next.place);
+        context.displayMode = displayModeOf(next.place);
     }
 
     if (shown.maxHeight !== next.maxHeight)
     {
         globals.maxHeight = next.maxHeight;
-        context.containerDimensions = { maxHeight: next.maxHeight };
+    }
+
+    const container = containerDimensionsOf(next.place, { height: next.maxHeight, ...(next.width === undefined ? {} : { width: next.width }) });
+
+    if (!sameJson(containerDimensionsOf(shown.place, { height: shown.maxHeight, ...(shown.width === undefined ? {} : { width: shown.width }) }), container))
+    {
+        context.containerDimensions = container;
     }
 
     if (!sameJson(shown.state, next.state))

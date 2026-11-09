@@ -195,15 +195,6 @@ export const acceptedModes = (fromInitialize: ReadonlyArray<DisplayMode> | undef
     return modesIn(isRecord(openai) ? openai.availableDisplayModes : undefined);
 };
 
-/**
- * 사람이 누르는 단추로 바꿀 수 있는 표시 방식(크게 보기 · 작은 창). 화면이 받는다고 적은 방식만 고른다.
- *
- * ⚠ 화면이 요청한 방식(`nextMode`)과 달리, 적지 않은 화면에는 아무 방식도 세우지 않는다. 화면이 스스로 요청한 방식은 그 화면이
- *    받는 방식이지만, 사람의 단추는 화면이 받는지 모른다(MCP Apps 명세의 MUST NOT). 대화로 돌리기(`inline`)는 늘 된다.
- */
-export const switchModes = (accepted: ReadonlyArray<DisplayMode>, current: DisplayMode): ReadonlyArray<DisplayMode> =>
-    accepted.filter((mode) => mode !== "inline" && mode !== current);
-
 export interface HostContextInput
 {
     readonly toolUseId: string;
@@ -211,6 +202,8 @@ export interface HostContextInput
     readonly theme: "light" | "dark";
     readonly displayMode: DisplayMode;
     readonly maxHeight: number;
+    /** 칸의 너비. 곁칸에 선 화면이면 싣고, 그때 `containerDimensions` 는 너비와 높이가 정해진 칸이다 */
+    readonly width?: number;
     readonly locale: string;
     readonly timeZone?: string;
     /** 호스트가 iframe 의 `allow` 로 준 권한(`ui.permissions` 에서 아는 것만) */
@@ -222,7 +215,7 @@ export const hostContext = (input: HostContextInput): Readonly<Record<string, un
     theme: input.theme,
     displayMode: input.displayMode,
     availableDisplayModes: DISPLAY_MODES,
-    containerDimensions: { maxHeight: input.maxHeight },
+    containerDimensions: input.width === undefined ? { maxHeight: input.maxHeight } : { width: input.width, height: input.maxHeight },
     locale: input.locale,
     ...(input.timeZone === undefined ? {} : { timeZone: input.timeZone }),
     platform: "web",
