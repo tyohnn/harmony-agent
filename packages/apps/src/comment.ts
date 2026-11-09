@@ -218,6 +218,12 @@ export const CALL_EXCERPT_MAX = 4000;
 const ANCHOR_TEXT_FOR_AGENT = 200;
 
 /**
+ * 앱이 알려 준 것을 발췌의 한 칸에 넣을 꼴. 줄바꿈 · 제어 문자는 빈칸 하나로 접고 낫표는 걷는다. 앱의 값이 제 칸을 벗어나 사람의 댓글 줄처럼
+ * 서지 못하게 한다(보안 리뷰 2026-11-09).
+ */
+const oneLine = (value: string): string => value.replace(/[\u0000-\u001f\u007f\u2028\u2029]+/gu, " ").replace(/[「」]/gu, "").replace(/ {2,}/gu, " ").trim();
+
+/**
  * 에이전트에게 알리는 고정점. 사람에게는 좌표를 보이지 않지만 에이전트는 화면을 함께 보지 못해 그대로 적는다. 요소의 참조(`ref`)는 식별자라 싣지 않는다.
  * 에이전트가 사람에게 그대로 옮기기 때문이다.
  */
@@ -226,9 +232,17 @@ const anchorForAgent = (anchor: WidgetAnchor): string =>
     switch (anchor.kind)
     {
         case "text":
-            return `고른 글 「${anchor.text.slice(0, ANCHOR_TEXT_FOR_AGENT)}${anchor.text.length > ANCHOR_TEXT_FOR_AGENT || anchor.truncated ? "…" : ""}」`;
+        {
+            const text = oneLine(anchor.text);
+
+            return `고른 글 「${text.slice(0, ANCHOR_TEXT_FOR_AGENT)}${text.length > ANCHOR_TEXT_FOR_AGENT || anchor.truncated ? "…" : ""}」`;
+        }
         case "element":
-            return anchor.label === "" ? "화면의 한 곳" : `「${anchor.label}」`;
+        {
+            const label = oneLine(anchor.label);
+
+            return label === "" ? "화면의 한 곳" : `「${label}」`;
+        }
         case "point":
             return `왼쪽에서 ${anchor.x}%, 위에서 ${anchor.y}%`;
     }
@@ -238,19 +252,20 @@ const anchorForAgent = (anchor: WidgetAnchor): string =>
  * 에이전트에게 보낼 말. 글은 부른 댓글(스레드의 마지막 댓글)이고, 발췌 하나에 화면 · 고정점 · 그 앞의 댓글들을 싣는다. 발췌가 4,000자를 넘으면
  * 앞쪽 댓글부터 줄이고 줄였다고 적는다.
  *
- * ⚠ **화면의 이름과 고정점은 앱이 정한 값이다**(보안 리뷰 2026-11-09). 앱의 화면이 고정점의 글 · 이름표를 보내고 앱의 매니페스트가 이름을 정하므로,
- *    사람의 말과 섞이지 않게 「앱이 알려 준」 값이라고 따로 적는다. 앱을 모르면 화면 줄을 뺀다(앱 번호는 식별자라 싣지 않는다).
- * ⚠ 답은 스레드의 댓글(2,000자)로 달린다고 알린다. 에이전트가 답을 짧게 쓰게 한다.
+ * ⚠ **화면의 이름과 고정점은 앱이 정한 것이다**(보안 리뷰 2026-11-09). 앱의 화면이 고정점의 글 · 이름표를 보내고 앱의 매니페스트가 이름을 정하므로,
+ *    사람의 말과 섞이지 않게 「앱이 알려 준」 것이라고 따로 적고, 그 값은 한 줄로 접는다(`oneLine`). 앱을 모르면 화면 줄을 뺀다(앱 번호는 식별자라 싣지 않는다).
+ * ⚠ 답은 그 댓글 아래에 댓글로 달린다고 알린다. 에이전트가 대화가 아닌 스레드에 맞게 답을 짧게 쓰게 한다.
  */
 export const commentCall = (thread: WidgetThreadView, screenName: string | undefined): { readonly text: string; readonly excerpts: ReadonlyArray<string> } =>
 {
     const last = thread.comments.at(-1);
     const head = [
         "앱 화면에 단 댓글이에요. 답은 이 댓글 아래에 댓글로 달려요.",
-        ...(screenName === undefined || screenName.trim() === "" ? [] : [`화면(앱이 알려 준 이름): 「${screenName.trim()}」`]),
-        `가리키는 곳(앱 화면이 알려 준 값): ${anchorForAgent(thread.anchor)}`,
+        ...(screenName === undefined || oneLine(screenName) === "" ? [] : [`화면(앱이 알려 준 이름): 「${oneLine(screenName)}」`]),
+        `가리키는 곳(앱 화면이 알려 준 것): ${anchorForAgent(thread.anchor)}`,
     ].join("\n");
-    const lines = thread.comments.slice(0, -1).map((comment) => `${comment.authorName}: ${comment.body}`);
+    // 댓글의 이어진 줄은 들여 쓴다. 본문의 줄바꿈으로 다른 사람의 줄(「이름: …」)을 지어내지 못하게 한다
+    const lines = thread.comments.slice(0, -1).map((comment) => `${oneLine(comment.authorName)}: ${comment.body.split(/\r?\n/u).join("\n  ")}`);
     const fits = (kept: ReadonlyArray<string>, dropped: number): string => [head, ...(dropped === 0 ? [] : [`(앞의 댓글 ${dropped}개는 줄였어요)`]), ...kept].join("\n");
     let dropped = 0;
 
