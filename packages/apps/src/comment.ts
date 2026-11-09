@@ -5,7 +5,7 @@
  *    누른 자리의 가로 · 세로 % 다. 심은 스크립트가 글과 요소를 대신 고르고, 스스로 고르는 화면(이미지처럼 점이 맞는 앱)은 제가 보낸다.
  *    어느 쪽이든 같은 알림(`os/anchor`)으로 오고 같은 스레드가 된다.
  * ⚠ 고정점은 어디를 가리키는지만 싣는다. 화면의 픽셀 크기나 화면의 다른 내용은 싣지 않는다.
- * ⚠ 댓글은 사람끼리의 의논이다. 모델과 앱의 웹훅에는 가지 않는다. 에이전트를 부르는 길(@에이전트)은 2b 에서 따로 연다.
+ * ⚠ 댓글은 사람끼리의 의논이다. 모델과 앱의 웹훅에는 가지 않는다. 대화의 에이전트를 `@이름` 으로 부른 댓글만 그 세션에 말로 간다(2b, 아래 `mentionsAgent`).
  */
 export type WidgetAnchor =
     | { readonly kind: "text"; readonly text: string; readonly truncated: boolean }
@@ -110,7 +110,7 @@ export interface WidgetComment
 {
     readonly id: string;
     readonly threadId: string;
-    /** 2a 에서는 늘 사람이다. 에이전트의 답(2b)은 `agent` 이고 부른 사람을 `viaPerson` 에 적는다 */
+    /** 사람이 단 댓글은 `person` 이다. 에이전트의 답(2b)은 `agent` 이고 부른 사람을 `viaPerson` 에 적는다 */
     readonly authorKind: "person" | "agent";
     readonly authorId: string;
     readonly viaPerson?: string;
