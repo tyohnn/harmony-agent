@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { availabilityOf, checkedLabel, connectorFor, domainBadge, mcpJsonFile, serverFindings, toolAvailability, toolRows, toolsBadge } from "./mcp-tab";
+import { availabilityOf, challengePreview, checkedLabel, connectorFor, domainBadge, mcpJsonFile, serverFindings, toolAvailability, toolRows, toolsBadge } from "./mcp-tab";
 import type { DevConnectorRow, ScanView } from "./store";
 
 const row = (id: string, url: string, status: DevConnectorRow["connector"]["status"] = "registered"): DevConnectorRow => ({
@@ -37,6 +37,8 @@ describe("MCP 탭", () =>
         expect(domainBadge(undefined).label).toBe("커넥터 등록 필요");
         expect(domainBadge(row("a", "https://x")).label).toBe("도메인 확인 필요");
         expect(domainBadge(row("a", "https://x", "verified")).label).toBe("도메인 확인됨");
+        // 한 번 확인했는데 다시 확인하다 토큰을 찾지 못했으면 다시 확인할 것이다
+        expect(domainBadge({ ...row("a", "https://x"), connector: { ...row("a", "https://x").connector, verifiedAt: "2026-11-01T00:00:00.000Z" } }).label).toBe("도메인 다시 확인 필요");
     });
 
     it("도구 줄은 주석을 읽기 · 쓰기 · 지움 · 화면으로 붙이고, 스캔이 든 것은 그 도구에 단다", () =>
@@ -77,5 +79,21 @@ describe("MCP 탭", () =>
     {
         expect(checkedLabel("2026-11-09T00:48:16.000Z", "Asia/Seoul")).toBe("11월 9일 09:48");
         expect(checkedLabel("x")).toBe("알 수 없음");
+    });
+});
+
+describe("도전 주소", () =>
+{
+    const current = "https://api.cards.example.com/.well-known/os-playground-challenge";
+
+    it("비우면 MCP 서버의 origin 이고, 상위 호스트의 https 주소를 적으면 그 origin 의 잘 알려진 주소다", () =>
+    {
+        expect(challengePreview("https://api.cards.example.com/mcp", "", current)).toEqual({ url: current });
+        expect(challengePreview("https://api.cards.example.com/mcp", " https://cards.example.com/docs ", current)).toEqual({ url: "https://cards.example.com/.well-known/os-playground-challenge" });
+    });
+
+    it("받지 않는 도전 주소는 지금 주소를 두고 까닭을 든다", () =>
+    {
+        expect(challengePreview("https://api.cards.example.com/mcp", "https://other.example.com", current)).toMatchObject({ url: current, problem: expect.any(String) });
     });
 });

@@ -61,10 +61,11 @@ export const versionChecks = async (version: AppVersion, config: KernelConfig, n
     const scan = connector === undefined ? undefined : await rescanConnector(connector.id, config, now);
     const latest = connector === undefined ? undefined : await config.store.getConnector(connector.id);
 
+    // 서버가 닿지 않아 `broken` 이면 도메인은 탓하지 않는다(닿지 않음은 스캔의 검사가 따로 든다)
     return submissionChecks({
         read: version.read,
         skillFiles: version.skillFiles,
-        ...(latest === undefined ? {} : { connector: { verified: latest.verifiedAt !== undefined || latest.status === "verified", platform: latest.owner.kind === "platform" } }),
+        ...(latest === undefined ? {} : { connector: { verified: latest.status === "verified" || (latest.status === "broken" && latest.verifiedAt !== undefined), platform: latest.owner.kind === "platform" } }),
         ...(scan === undefined ? {} : { scan }),
     });
 };

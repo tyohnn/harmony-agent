@@ -25,6 +25,7 @@ export const ConnectorView = Schema.Struct({
     logo: Schema.optionalKey(Schema.String),
     status: Schema.Literals(["registered", "verified", "broken"]),
     verifiedAt: Schema.optionalKey(Schema.String),
+    challengeBase: Schema.optionalKey(Schema.String),
 });
 
 export type ConnectorView = typeof ConnectorView.Type;
