@@ -108,10 +108,10 @@ describe("모델 테이프", () =>
         expect(bindTape("s-none", "없는-시나리오", root)).toBeUndefined();
     });
 
-    it("테이프로 도는 차례는 시나리오의 모델 · 노력 · 권한 방식으로 돈다. 입력칸에서 고른 것을 따르면 모델이 달라 짝지어지지 않고 뜰 때 섰던 승인 카드가 서지 않는다", () =>
+    it("테이프로 도는 차례는 시나리오의 모델 · 노력 · 권한 방식으로 돈다. 권한 방식을 적지 않았으면 묻는 쪽(승인 요청)이다. 입력칸에서 고른 것을 따르면 모델이 달라 짝지어지지 않고 뜰 때 섰던 승인 카드가 서지 않는다", () =>
     {
         expect(scenarioOptions({ ...scenario, effort: "low", mode: "default" })).toEqual({ model: "haiku-5.5", effort: "low", mode: "default" });
-        expect(scenarioOptions(scenario)).toEqual({ model: "haiku-5.5", mode: "auto" });
+        expect(scenarioOptions(scenario)).toEqual({ model: "haiku-5.5", mode: "default" });
     });
 
     it("나란히 도는 두 세션은 서로의 테이프 줄을 가져가지 않는다", async () =>
