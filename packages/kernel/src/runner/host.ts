@@ -97,8 +97,24 @@ export interface BrowserOpenRequest
     readonly viewer: BrowserViewer;
     /** 열고 나서 바로 갈 주소. 드라이브의 링크 · 패널의 주소 줄이 준다 */
     readonly navigate?: string;
+    /** 열고 나서 할 일(뒤로 · 앞으로 · 탭). 곁칸의 단추와 탭 줄이 준다 */
+    readonly action?: BrowserAction;
     readonly now: number;
 }
+
+/**
+ * 곁칸이 자리의 브라우저에 시키는 일. agent-browser 의 명령 하나씩이다(`back` · `forward` · `tab new` · `tab <번호>` · `tab close <번호>`).
+ * ⚠ 탭 번호는 스트림의 `tabs` 가 보낸 `t1` · `t2` 꼴만 받는다(`isTabId`). 주소는 `navigate` 와 같은 규칙으로 커널이 먼저 고른다.
+ */
+export type BrowserAction =
+    | { readonly kind: "back" }
+    | { readonly kind: "forward" }
+    | { readonly kind: "tab-new"; readonly url?: string }
+    | { readonly kind: "tab-select"; readonly tabId: string }
+    | { readonly kind: "tab-close"; readonly tabId: string };
+
+/** agent-browser 의 탭 번호(`t1` · `t2` …). 이름표나 CDP 의 번호는 받지 않는다 */
+export const isTabId = (value: string): boolean => /^t[1-9][0-9]{0,5}$/u.test(value);
 
 export type BrowserEndpoint =
     | { readonly kind: "ready"; readonly url: string }

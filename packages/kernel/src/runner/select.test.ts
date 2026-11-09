@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 
 import { runnerKind } from "./kind";
-import { requiredHosts, runnerHost, sandboxPrefix } from "./select";
+import { requiredHosts, runnerHost, sandboxPrefix, sandboxRegion } from "./select";
 
 /**
  * 실행기 어댑터 고르기(`KERNEL_RUNNER`)와 샌드박스 어댑터의 배선(실행 구조 C-6).
@@ -58,5 +58,11 @@ describe("실행기 어댑터 고르기", () =>
         expect(sandboxPrefix({ VERCEL_ENV: "production" })).toBe("os-production");
         expect(sandboxPrefix({})).toBe("os-local");
         expect(sandboxPrefix({ VERCEL_ENV: "preview", KERNEL_SANDBOX_PREFIX: "os-pr-51" })).toBe("os-pr-51");
+    });
+    it("샌드박스는 기본으로 서울(icn1)에 세우고 KERNEL_SANDBOX_REGION 으로 바꾼다", () =>
+    {
+        expect(sandboxRegion({})).toBe("icn1");
+        expect(sandboxRegion({ KERNEL_SANDBOX_REGION: "" })).toBe("icn1");
+        expect(sandboxRegion({ KERNEL_SANDBOX_REGION: "hnd1" })).toBe("hnd1");
     });
 });

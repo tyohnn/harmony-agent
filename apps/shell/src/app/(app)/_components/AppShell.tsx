@@ -8,7 +8,7 @@ import { PendingText } from "@os-playground/blocks/pending";
 import { Avatar, AvatarFallback } from "@os-playground/ui/components/avatar";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@os-playground/ui/components/dropdown-menu";
 import { Toaster } from "@os-playground/ui/components/toast";
-import { LogOut, Users } from "@os-playground/ui/icons";
+import { Globe, LogOut, Users } from "@os-playground/ui/icons";
 
 import { initialOf, logout, type Me } from "@/lib/meApi";
 import type { NavLists } from "@/lib/navLists";
@@ -63,6 +63,7 @@ function AccountRow({ me }: { readonly me?: Me })
                 </DropdownMenuGroup>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem render={<Link href={paths.members()} />}><Users aria-hidden />멤버</DropdownMenuItem>
+                <DropdownMenuItem render={<Link href={paths.browserLink()} />}><Globe aria-hidden />브라우저 연결</DropdownMenuItem>
                 <DropdownMenuItem onClick={() => void logout().then(() => window.location.assign(paths.login()))}><LogOut aria-hidden />로그아웃</DropdownMenuItem>
             </DropdownMenuContent>
         </DropdownMenu>

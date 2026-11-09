@@ -1,0 +1,18 @@
+{
+    "name": "@os-playground/extension",
+    "version": "0.0.1",
+    "private": true,
+    "//": "사람의 브라우저를 에이전트에게 잇는 Chrome 확장(2026-11-09). 창이 낸 잇기 열쇠로 명령을 꺼내 「OS Playground」 탭 묶음에서 한다. 규약은 CLAUDE.md.",
+    "scripts": {
+        "build": "node build.mjs",
+        "typecheck": "tsc --noEmit",
+        "lint": "eslint src",
+        "test": "vitest run"
+    },
+    "devDependencies": {
+        "@types/chrome": "0.3.6",
+        "esbuild": "0.28.2",
+        "typescript": "5.9.3",
+        "vitest": "4.1.12"
+    }
+}
