@@ -63,6 +63,7 @@ export function ChannelComposer({ placeholder, label = "메시지", candidates, 
     const open = query !== undefined && query.start !== dismissed;
     const found = open ? mentionSuggestions(query.query, candidates) : [];
     const current = Math.min(highlight, Math.max(found.length - 1, 0));
+    const place = channelName === undefined ? "이 채널" : `#${channelName}`;
 
     const edit = (change: (value: string, start: number, end: number) => Edited): void =>
     {
@@ -224,11 +225,11 @@ export function ChannelComposer({ placeholder, label = "메시지", candidates, 
             <AlertDialog open={pending !== null} onOpenChange={(next) => { if (!next && !adding) { setPending(null); } }}>
                 <AlertDialogContent size="sm">
                     <AlertDialogHeader>
-                        <AlertDialogTitle>{pending === null ? "" : `${objectOf(pending.candidate.name)} ${channelName === undefined ? "이 채널" : `#${channelName}`}에 추가할까요?`}</AlertDialogTitle>
+                        <AlertDialogTitle>{pending === null ? "" : `${objectOf(pending.candidate.name)} ${place}에 추가할까요?`}</AlertDialogTitle>
                         <AlertDialogDescription>추가하면 이 채널의 대화와 파일을 볼 수 있고, 불렀을 때 답해요.</AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
-                        <AlertDialogCancel disabled={adding}>취소</AlertDialogCancel>
+                        <AlertDialogCancel disabled={adding}>닫기</AlertDialogCancel>
                         <AlertDialogAction disabled={adding} onClick={confirmAdd}>추가</AlertDialogAction>
                     </AlertDialogFooter>
                 </AlertDialogContent>
