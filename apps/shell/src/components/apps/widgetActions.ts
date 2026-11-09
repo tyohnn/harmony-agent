@@ -1,14 +1,16 @@
 import {
     acceptedModes,
+    displayModeOf,
     externalLink,
     failure,
     initializeResult,
-    nextMode,
+    nextPlace,
     progress,
     reply,
     type DisplayMode,
     type HostAction,
     type RequestId,
+    type WidgetPlace,
     withWidgetSession,
 } from "@os-playground/apps";
 import type { CallWidget } from "@os-playground/session";
@@ -66,9 +68,12 @@ export interface ActionContext
     readonly toolUseId: string;
     readonly widget: CallWidget;
     readonly got: WidgetResource;
-    readonly mode: DisplayMode;
+    /** 화면이 선 자리. 앱에게는 그 자리의 표시 방식으로 알린다 */
+    readonly place: WidgetPlace;
     /** 화면이 받는 높이. 층에 떴으면 층에서 받은 높이다 */
     readonly maxHeight: number;
+    /** 곁칸의 너비. 곁칸에 선 화면만 받는다 */
+    readonly width?: number;
     readonly theme: "light" | "dark";
     readonly locale: string;
     readonly variant: FrameVariant;
@@ -162,7 +167,7 @@ const openLink = async (context: ActionContext, action: Extract<HostAction, { ki
 
 export const runAction = async (action: HostAction, context: ActionContext): Promise<void> =>
 {
-    const { post, live, host, toolUseId, widget, got, mode, variant } = context;
+    const { post, live, host, toolUseId, widget, got, place, variant } = context;
     const { sessionId } = host;
 
     switch (action.kind)
@@ -175,8 +180,9 @@ export const runAction = async (action: HostAction, context: ActionContext): Pro
                 toolUseId,
                 tool: { name: widget.tool },
                 theme: context.theme,
-                displayMode: mode,
+                displayMode: displayModeOf(place),
                 maxHeight: context.maxHeight,
+                ...(context.width === undefined ? {} : { width: context.width }),
                 locale: context.locale,
                 timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
                 permissions: got.sandbox.permissions,
@@ -231,13 +237,13 @@ export const runAction = async (action: HostAction, context: ActionContext): Pro
             return;
         case "display-mode":
         {
-            const next = variant.kind === "modal" ? mode : nextMode(action.mode, acceptedModes(live.initModes, got.meta), mode);
+            const next = variant.kind === "modal" ? place : nextPlace(action.mode, acceptedModes(live.initModes, got.meta), place);
 
-            post(reply(action.id, { mode: next }));
+            post(reply(action.id, { mode: displayModeOf(next) }));
 
             if (variant.kind === "main")
             {
-                host.setMode(toolUseId, next);
+                host.setPlace(toolUseId, next);
             }
 
             return;
@@ -290,7 +296,7 @@ export const runAction = async (action: HostAction, context: ActionContext): Pro
             }
             else
             {
-                host.setMode(toolUseId, "inline");
+                host.setPlace(toolUseId, "inline");
             }
 
             if (action.id !== undefined)

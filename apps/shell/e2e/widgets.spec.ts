@@ -1,6 +1,6 @@
 import { expect, test, type Frame, type FrameLocator, type Locator, type Page } from "@playwright/test";
 
-import { idle, send, transcript } from "./helpers";
+import { composer, idle, send, transcript } from "./helpers";
 import { E2E_PORT, SAMPLE_APP_URL } from "./ports";
 
 /**
@@ -157,6 +157,59 @@ test.describe("앱 화면 7b", () =>
         expect((await request.get(forged.toString())).status()).toBe(403);
         forged.searchParams.set("expires", "1");
         expect((await request.get(forged.toString())).status()).toBe(403);
+    });
+
+    test("곁칸 · 크게 보기 · 작은 창 사이를 오가도 화면의 iframe 이 다시 뜨지 않고, 곁칸에 선 동안 대화와 입력칸을 그대로 쓰며, 곁칸을 닫으면 화면은 대화로 레일은 제자리로 돌아온다 — iframe 이 다시 뜨는지와 레이아웃은 브라우저에서만 보인다", async ({ page }) =>
+    {
+        await open(page);
+        await viewOf(widgets(page).nth(1)).getByRole("button", { name: "크게 보기" }).click();
+
+        const overlay = page.locator('[data-slot="app-widget-overlay"]');
+
+        await expect(overlay).toHaveAttribute("data-mode", "fullscreen");
+
+        // 화면의 창에 표시를 남긴다. 화면이 다시 뜨면 표시가 사라진다
+        const view = await frameOf(overlay);
+        const marked = async (): Promise<unknown> => view.evaluate(() => (window as Window & { e2eMark?: string }).e2eMark);
+
+        await view.evaluate(() =>
+        {
+            (window as Window & { e2eMark?: string }).e2eMark = "kept";
+        });
+        await overlay.getByRole("button", { name: "곁칸에 열기" }).click();
+
+        const panel = page.getByRole("region", { name: "앱 화면" });
+
+        await expect(overlay).toHaveAttribute("data-mode", "panel");
+        await expect(panel.getByRole("heading", { name: "할 일 카드" })).toBeVisible();
+        expect(await marked()).toBe("kept");
+
+        // 층의 화면은 곁칸의 빈 자리 위에 선다
+        const slot = await panel.locator('[data-slot="widget-stage-panel"]').boundingBox();
+        const shown = await overlay.boundingBox();
+
+        expect(shown).not.toBeNull();
+        expect(Math.abs((shown?.x ?? 0) - (slot?.x ?? -100))).toBeLessThanOrEqual(1);
+        expect(Math.abs((shown?.width ?? 0) - (slot?.width ?? -100))).toBeLessThanOrEqual(1);
+
+        // 곁칸에 선 동안 대화의 입력칸은 가려지지 않는다
+        await composer(page).fill("곁칸 옆에서 써요");
+        await expect(composer(page)).toHaveValue("곁칸 옆에서 써요");
+
+        // 곁칸의 머리에 틀의 도구가 서고, 작은 창으로 옮겨도 다시 뜨지 않는다
+        await panel.getByRole("button", { name: "작은 창" }).click();
+        await expect(overlay).toHaveAttribute("data-mode", "pip");
+        await expect(panel).toHaveCount(0);
+        expect(await marked()).toBe("kept");
+
+        await overlay.getByRole("button", { name: "곁칸에 열기" }).click();
+        await expect(overlay).toHaveAttribute("data-mode", "panel");
+        expect(await marked()).toBe("kept");
+
+        await panel.getByRole("button", { name: "닫기" }).click();
+        await expect(overlay).toHaveCount(0);
+        await expect(widgets(page).nth(1)).toHaveAttribute("data-mode", "inline");
+        await expect(page.getByRole("region", { name: "세션 정보" })).toBeVisible();
     });
 
     test("앱 도구가 끝난 줄은 도구 설명의 openai/toolInvocation/invoked 글로 선다", async ({ page }) =>

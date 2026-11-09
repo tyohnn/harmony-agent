@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { acceptedModes, DISPLAY_MODES, initializeResult, navigate, nextMode, progress, readAction, switchModes, teardown, toolCancelled, toolInput, toolInputPartial, toolResult } from "./bridge";
+import { acceptedModes, DISPLAY_MODES, initializeResult, navigate, nextMode, progress, readAction, teardown, toolCancelled, toolInput, toolInputPartial, toolResult } from "./bridge";
 
 const request = (id: number | string, method: string, params?: unknown) => ({ jsonrpc: "2.0", id, method, ...(params === undefined ? {} : { params }) });
 
@@ -76,14 +76,6 @@ describe("호스트 다리", () =>
         expect(acceptedModes(undefined, meta)).toEqual(["inline", "pip"]);
         expect(acceptedModes([], meta)).toEqual(["inline", "pip"]);
         expect(acceptedModes(undefined, undefined)).toEqual([]);
-    });
-
-    it("사람이 누르는 표시 방식 단추는 화면이 받는다고 적은 방식만 세운다. 적지 않았으면 대화로 돌리기만 남는다", () =>
-    {
-        expect(switchModes(["inline", "fullscreen", "pip"], "fullscreen")).toEqual(["pip"]);
-        expect(switchModes(["inline", "fullscreen"], "fullscreen")).toEqual([]);
-        expect(switchModes(["inline", "pip"], "inline")).toEqual(["pip"]);
-        expect(switchModes([], "pip")).toEqual([]);
     });
 
     it("초기화의 답에 호스트가 하는 일과 도구 호출의 맥락과 표시 방식 셋을 싣는다", () =>

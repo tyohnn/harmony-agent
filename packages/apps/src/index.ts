@@ -13,7 +13,7 @@ export { cspOf, flavorOf, invocationTextOf, MCP_APP_MIME, modelVisible, openAiGl
 export type { CspGuard, DisplayMode, GlobalsInput, WidgetFlavor, WidgetTemplate } from "./widget";
 export { allowOf, DEFAULT_SANDBOX_ORIGIN, labelOfHost, mergeResourceMeta, permissionsOf, prefersBorderOf, resourceReady, SANDBOX_PROXY_READY, SANDBOX_RESOURCE_READY, sandboxLabel, sandboxOrigin, sandboxSuffix, VIEW_SANDBOX, widgetDomainOf } from "./sandbox";
 export type { WidgetPermission } from "./sandbox";
-export { acceptedModes, contextChanged, DISPLAY_MODES, failure, hostContext, initializeResult, navigate, nextMode, notification, progress, PROTOCOL_VERSION, readAction, reply, setGlobals, switchModes, teardown, toolCancelled, toolInput, toolInputPartial, toolResult } from "./bridge";
+export { acceptedModes, contextChanged, DISPLAY_MODES, failure, hostContext, initializeResult, navigate, nextMode, notification, progress, PROTOCOL_VERSION, readAction, reply, setGlobals, teardown, toolCancelled, toolInput, toolInputPartial, toolResult } from "./bridge";
 export type { HostAction, HostContextInput, RequestId } from "./bridge";
 export { containerDimensionsOf, displayModeOf, nextPlace, switchPlaces, withPlace } from "./place";
 export type { AwayPlace, PlaceOptions, PlaceSize, WidgetPlace } from "./place";

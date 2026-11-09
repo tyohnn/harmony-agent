@@ -2,7 +2,7 @@
 
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 
-import { acceptedModes, cspOf, navigate, openAiGlobals, readAction, resourceReady, SANDBOX_PROXY_READY, SESSION_META, teardown, VIEW_SANDBOX, WIDGET_SESSION_META, type DisplayMode } from "@os-playground/apps";
+import { acceptedModes, cspOf, displayModeOf, navigate, openAiGlobals, readAction, resourceReady, SANDBOX_PROXY_READY, SESSION_META, teardown, VIEW_SANDBOX, WIDGET_SESSION_META, type WidgetPlace } from "@os-playground/apps";
 import type { CallWidget } from "@os-playground/session";
 
 import { readResource, type SessionGrant, type WidgetResource } from "@/lib/appsApi";
@@ -77,13 +77,14 @@ export interface FrameProps
     readonly host: WidgetHost;
     readonly toolUseId: string;
     readonly widget: CallWidget;
-    readonly mode: DisplayMode;
+    /** 화면이 선 자리. 앱에게는 그 자리의 표시 방식으로 알린다 */
+    readonly place: WidgetPlace;
     /** 모델이 아직 넣은 값을 쓰는 중이다 */
     readonly inputPartial: boolean;
     readonly variant: FrameVariant;
 }
 
-export function WidgetFrame({ host, toolUseId, widget, mode, inputPartial, variant }: FrameProps)
+export function WidgetFrame({ host, toolUseId, widget, place, inputPartial, variant }: FrameProps)
 {
     const uri = variant.kind === "modal" ? variant.uri : widget.resourceUri;
     const cacheKey = variant.kind === "modal" ? `${toolUseId} ${uri}` : toolUseId;
@@ -95,14 +96,17 @@ export function WidgetFrame({ host, toolUseId, widget, mode, inputPartial, varia
     const theme = useTheme();
     const state = host.states.has(toolUseId) ? host.states.get(toolUseId) : widget.state;
     const { resources, sessionId, declare } = host;
-    // ⚠ 층에 뜬 화면(크게 보기 · 작은 창)은 층에서 받은 높이를, 대화 안과 모달의 화면은 대화 안의 끝 높이를 `maxHeight` 로 받는다
-    const maxHeight = variant.kind === "main" && mode !== "inline" ? host.frameHeightOf(toolUseId) ?? INLINE_MAX : INLINE_MAX;
+    // ⚠ 층에 뜬 화면(곁칸 · 크게 보기 · 작은 창)은 층에서 받은 높이를, 대화 안과 모달의 화면은 대화 안의 끝 높이를 `maxHeight` 로 받는다.
+    //    곁칸의 화면은 곁칸의 너비도 받는다
+    const mode = displayModeOf(place);
+    const maxHeight = variant.kind === "main" && place !== "inline" ? host.frameHeightOf(toolUseId) ?? INLINE_MAX : INLINE_MAX;
+    const width = variant.kind === "main" && place === "panel" ? host.panelRect?.width : undefined;
 
     const snapshotOf = (got: WidgetResource): FrameSnapshot =>
     {
         const result = resultWith(widget, got.grant, live.current.widgetSessionId);
 
-        return { theme, displayMode: mode, maxHeight, state, input: widget.input, inputPartial, ...(result === undefined ? {} : { result }), ...(widget.cancelled === undefined ? {} : { cancelled: widget.cancelled }) };
+        return { theme, place: variant.kind === "main" ? place : "inline", maxHeight, ...(width === undefined ? {} : { width }), state, input: widget.input, inputPartial, ...(result === undefined ? {} : { result }), ...(widget.cancelled === undefined ? {} : { cancelled: widget.cancelled }) };
     };
 
     const post = (message: unknown): void =>
@@ -164,7 +168,7 @@ export function WidgetFrame({ host, toolUseId, widget, mode, inputPartial, varia
 
     // ⚠ 화면 틀이 오면 문서를 한 번 짓는다. 그 뒤로는 `resource` 가 바뀌지 않으므로 다시 짓지 않는다.
     //    층에 뜬 화면은 층이 높이를 잰 뒤에 짓는다. 먼저 지으면 처음 값의 `maxHeight` 가 틀리고, 고친 값은 흉내가 서기 전에 보내져 사라진다
-    const measured = variant.kind !== "main" || mode === "inline" || host.frameHeightOf(toolUseId) !== undefined;
+    const measured = variant.kind !== "main" || place === "inline" || host.frameHeightOf(toolUseId) !== undefined;
 
     useEffect(() =>
     {
@@ -193,7 +197,7 @@ export function WidgetFrame({ host, toolUseId, widget, mode, inputPartial, varia
         live.current.shown = next;
     });
 
-    useEffect(() => sync(), [theme, mode, maxHeight, state, widget, inputPartial]);
+    useEffect(() => sync(), [theme, place, maxHeight, width, state, widget, inputPartial]);
 
     const handle = useEffectEvent(async (data: unknown, got: WidgetResource): Promise<void> =>
     {
@@ -220,8 +224,9 @@ export function WidgetFrame({ host, toolUseId, widget, mode, inputPartial, varia
                 toolUseId,
                 widget,
                 got,
-                mode,
+                place,
                 maxHeight,
+                ...(width === undefined ? {} : { width }),
                 theme,
                 locale: localeNow(),
                 variant,
@@ -327,8 +332,8 @@ export function WidgetFrame({ host, toolUseId, widget, mode, inputPartial, varia
             sandbox={VIEW_SANDBOX}
             {...(sandbox.allow === "" ? {} : { allow: sandbox.allow })}
             data-border={framed ? "true" : "false"}
-            className={mode === "inline" && variant.kind === "main" ? (framed ? "w-full rounded-lg border border-border bg-card" : "w-full") : "min-h-0 w-full flex-1 bg-card"}
-            style={mode === "inline" && variant.kind === "main" ? { height } : undefined}
+            className={place === "inline" && variant.kind === "main" ? (framed ? "w-full rounded-lg border border-border bg-card" : "w-full") : "min-h-0 w-full flex-1 bg-card"}
+            style={place === "inline" && variant.kind === "main" ? { height } : undefined}
         />
     );
 

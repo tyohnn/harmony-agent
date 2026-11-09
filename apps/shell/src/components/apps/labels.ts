@@ -4,8 +4,9 @@
 export const WIDGET_LABELS = {
     loading: "화면을 불러오는 중이에요",
     failed: "앱 화면을 띄우지 못했어요.",
-    away: { fullscreen: "크게 보는 중이에요", pip: "작은 창으로 보는 중이에요" },
+    away: { panel: "곁칸에서 보는 중이에요", fullscreen: "크게 보는 중이에요", pip: "작은 창으로 보는 중이에요" },
     backHere: "여기로 돌리기",
+    toPanel: "곁칸에 열기",
     toPip: "작은 창",
     toFullscreen: "크게 보기",
     close: "닫기",

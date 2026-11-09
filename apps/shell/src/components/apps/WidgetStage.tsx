@@ -1,8 +1,8 @@
 "use client";
 
-import { createContext, useCallback, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 
-import type { DisplayMode } from "@os-playground/apps";
+import { withPlace, type DisplayMode, type WidgetPlace } from "@os-playground/apps";
 import type { CallWidget } from "@os-playground/session";
 
 import { sessionFiles, type Outcome, type SessionFile, type WidgetResource } from "@/lib/appsApi";
@@ -23,7 +23,10 @@ import { WidgetModal } from "./WidgetModal";
  * ⚠ 대화의 스크롤러는 제 안에 고정 위치를 가두므로(`contain`) 화면을 대화 밖의 층으로 옮겨 띄운다. 옮기면 iframe 이 다시 뜨고,
  *    화면은 저장한 상태(`states`)와 도구의 답으로 다시 선다. 크게 본 화면과 작은 창 사이와, 새 사건이 와서 대화를 다시 접을
  *    때는 다시 뜨지 않는다(`AppWidget.tsx`).
- * ⚠ 크게 본 화면과 작은 창은 하나씩만 둔다. 새 화면이 그 자리를 달라고 하면 앞의 것은 대화로 돌아간다.
+ * ⚠ **곁칸도 화면이 서는 자리다.** 화면은 곁칸의 DOM 으로 옮기지 않고 층에 띄워, 곁칸에 둔 빈 자리(`StagePanelSlot`)가 잰 사각형 위에 세운다.
+ *    그래서 곁칸 · 크게 보기 · 작은 창 사이를 오가도 iframe 이 다시 뜨지 않는다. 앱에게는 `fullscreen` 으로 알린다(`@os-playground/apps` 의 `place.ts`).
+ *    곁칸을 열고 닫는 일은 세션 화면이 하므로, 곁칸에 선 화면이 바뀌면 `onPanelChange` 로 알린다. 그 함수가 없는 무대(드라이브)는 곁칸을 세우지 않는다.
+ * ⚠ 곁칸 · 크게 보기 · 작은 창에는 각각 화면 하나만 둔다. 새 화면이 그 자리를 달라고 하면 앞의 것은 대화로 돌아간다(`withPlace`).
  * ⚠ 화면이 받는다고 적은 표시 방식(`acceptedOf`)은 화면이 다시 떠도 남는다. 사람이 누르는 단추가 그 방식만 세운다.
  * ⚠ 화면이 연 모달(`window.openai.requestModal`)과 파일 고르기(`selectFiles`)는 창이 갖는 대화 상자다. 하나씩만 뜬다(7b).
  * ⚠ 화면이 연 바깥 링크가 앱이 적은 되돌아올 곳(`redirect_domains`) 밖이면 창이 사람에게 묻는다(`confirmLink`). 화면마다의 「앱에서 열기」
@@ -85,12 +88,36 @@ export interface PaneInsets
 
 const NO_INSETS: PaneInsets = { right: 0, bottom: 0 };
 
+/** 곁칸의 빈 자리가 층 안에서 차지하는 사각형(px) */
+export interface PanelRect
+{
+    readonly left: number;
+    readonly top: number;
+    readonly width: number;
+    readonly height: number;
+}
+
+/** 곁칸에 선 화면. 세션 화면이 이 값으로 곁칸을 열고, 곁칸의 닫기가 `close` 를 부른다 */
+export interface StagePanel
+{
+    readonly toolUseId: string;
+    readonly close: () => void;
+}
+
 export interface WidgetHost
 {
     /** 화면이 선 세션. 드라이브의 링크로 연 화면이면 없다 */
     readonly sessionId: string | undefined;
-    readonly modeOf: (toolUseId: string) => DisplayMode;
-    readonly setMode: (toolUseId: string, mode: DisplayMode) => void;
+    /** 화면이 선 자리. 앱에게는 그 자리의 표시 방식(`displayModeOf`)으로 알린다 */
+    readonly placeOf: (toolUseId: string) => WidgetPlace;
+    readonly setPlace: (toolUseId: string, place: WidgetPlace) => void;
+    /** 이 무대에 곁칸이 있는가 */
+    readonly panelAvailable: boolean;
+    /** 곁칸에 선 화면 */
+    readonly panelWidget: string | undefined;
+    /** 곁칸의 빈 자리가 잰 사각형. 곁칸이 아직 서지 않았으면 없다 */
+    readonly panelRect: PanelRect | undefined;
+    readonly setPanelRect: (rect: PanelRect | undefined) => void;
     /** 화면이 마지막으로 저장한 상태. 장부에 닿기 전에 다시 띄운 화면도 이 값으로 연다 */
     readonly states: Map<string, unknown>;
     /** 읽어 둔 화면 틀. 화면을 다른 자리로 옮겨 다시 띄울 때 다시 읽지 않는다 */
@@ -130,9 +157,10 @@ const NONE: ReadonlyArray<DisplayMode> = [];
 
 export const WidgetHostContext = createContext<WidgetHost | null>(null);
 
-export function WidgetStage({ sessionId, children }: { readonly sessionId?: string; readonly children: ReactNode })
+export function WidgetStage({ sessionId, onPanelChange, children }: { readonly sessionId?: string; readonly onPanelChange?: (panel: StagePanel | null) => void; readonly children: ReactNode })
 {
-    const [modes, setModes] = useState<ReadonlyMap<string, DisplayMode>>(new Map());
+    const [places, setPlaces] = useState<ReadonlyMap<string, WidgetPlace>>(new Map());
+    const [panelRect, setPanelRectState] = useState<PanelRect | undefined>(undefined);
     const [overlay, setOverlay] = useState<HTMLDivElement | null>(null);
     const [states] = useState(() => new Map<string, unknown>());
     const [resources] = useState(() => new Map<string, Outcome<WidgetResource>>());
@@ -161,22 +189,25 @@ export function WidgetStage({ sessionId, children }: { readonly sessionId?: stri
         return new Promise((resolve) => setPicking({ files, resolve }));
     }, [sessionId]);
 
+    const setPanelRect = useCallback((rect: PanelRect | undefined) => setPanelRectState((current) =>
+        current?.left === rect?.left && current?.top === rect?.top && current?.width === rect?.width && current?.height === rect?.height ? current : rect), []);
+    const panelWidget = [...places].find(([, place]) => place === "panel")?.[0];
+
+    useEffect(() =>
+    {
+        onPanelChange?.(panelWidget === undefined ? null : { toolUseId: panelWidget, close: () => setPlaces((current) => withPlace(current, panelWidget, "inline")) });
+    }, [onPanelChange, panelWidget]);
+
     const confirmLink = useCallback(async (appName: string, url: string): Promise<boolean> => new Promise((resolve) => setConfirming({ appName, url, resolve })), []);
 
     const host = useMemo<WidgetHost>(() => ({
         sessionId,
-        modeOf: (toolUseId) => modes.get(toolUseId) ?? "inline",
-        setMode: (toolUseId, mode) => setModes((current) =>
-        {
-            const next = new Map([...current].filter(([key, value]) => key !== toolUseId && (mode === "inline" || value !== mode)));
-
-            if (mode !== "inline")
-            {
-                next.set(toolUseId, mode);
-            }
-
-            return next;
-        }),
+        placeOf: (toolUseId) => places.get(toolUseId) ?? "inline",
+        setPlace: (toolUseId, place) => setPlaces((current) => withPlace(current, toolUseId, place === "panel" && onPanelChange === undefined ? "fullscreen" : place)),
+        panelAvailable: onPanelChange !== undefined,
+        panelWidget,
+        panelRect,
+        setPanelRect,
         states,
         resources,
         acceptedOf: (toolUseId) => accepted.get(toolUseId) ?? NONE,
@@ -192,14 +223,14 @@ export function WidgetStage({ sessionId, children }: { readonly sessionId?: stri
         setDepth: (toolUseId, depth) => setDepths((current) => withEntry(current, toolUseId, depth === 0 ? undefined : depth)),
         connectNeeded: (toolUseId) => connects.has(toolUseId),
         needConnect: (toolUseId) => setConnects((current) => withEntry(current, toolUseId, true)),
-        fullscreen: [...modes.values()].includes("fullscreen"),
+        fullscreen: [...places.values()].includes("fullscreen"),
         frameHeightOf: (toolUseId) => frameHeights.get(toolUseId),
         setFrameHeight,
         dockHeight,
         setDockHeight,
         paneInsets,
         setPaneInsets,
-    }), [sessionId, modes, overlay, states, resources, accepted, declare, pickFiles, confirmLink, openInApp, depths, connects, frameHeights, setFrameHeight, dockHeight, paneInsets, setPaneInsets]);
+    }), [sessionId, places, onPanelChange, panelWidget, panelRect, setPanelRect, overlay, states, resources, accepted, declare, pickFiles, confirmLink, openInApp, depths, connects, frameHeights, setFrameHeight, dockHeight, paneInsets, setPaneInsets]);
 
     const finishPicking = (files: ReadonlyArray<SessionFile>): void =>
     {
