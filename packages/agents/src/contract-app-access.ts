@@ -141,27 +141,39 @@ export const appAccessContract = (ready: () => Promise<Store>, A: string, B: str
     it("받은편지함은 최근 것이 앞이고, 읽음은 한 번만 적히며, 읽지 않은 것만 골라 읽을 수 있다", async () =>
     {
         const store = await ready();
+        const reader = id();
         const source = { type: "app_actor", appId: "sample-todo", appName: "할 일 카드", sessionId: id() } as const;
         const first = await store.addNotification(A, { id: id(), title: "카드를 끝냈어요", body: "우유 사기", source, createdAt: at(1) });
         const second = await store.addNotification(A, { id: id(), title: "카드를 만들었어요", source, createdAt: at(2) });
 
         expect(first).toEqual({ id: first.id, tenantId: A, title: "카드를 끝냈어요", body: "우유 사기", source, createdAt: at(1) });
-        expect((await store.listNotifications(A)).map((row) => row.id)).toEqual([second.id, first.id]);
-        expect(await store.markNotificationRead(A, first.id, at(3))).toMatchObject({ readAt: at(3) });
-        expect(await store.markNotificationRead(A, first.id, at(4))).toMatchObject({ readAt: at(3) });
-        expect((await store.listNotifications(A, { unread: true })).map((row) => row.id)).toEqual([second.id]);
-        expect(await store.listNotifications(A, { limit: 1 })).toHaveLength(1);
+        expect((await store.listNotifications(A, { reader })).map((row) => row.id)).toEqual([second.id, first.id]);
+        expect(await store.markNotificationRead(A, first.id, at(3), reader)).toMatchObject({ readAt: at(3) });
+        expect(await store.markNotificationRead(A, first.id, at(4), reader)).toMatchObject({ readAt: at(3) });
+        expect((await store.listNotifications(A, { reader, unread: true })).map((row) => row.id)).toEqual([second.id]);
+        expect(await store.listNotifications(A, { reader, limit: 1 })).toHaveLength(1);
+    });
+
+    it("읽는 사람 없이 읽은 받은편지함에는 누구의 읽음도 실리지 않는다", async () =>
+    {
+        const store = await ready();
+        const notice = await store.addNotification(A, { id: id(), title: "카드를 끝냈어요", source: { type: "app_actor", appId: "sample-todo", appName: "할 일 카드" }, createdAt: at(1) });
+
+        await store.markNotificationRead(A, notice.id, at(2), id());
+        expect((await store.listNotifications(A)).find((row) => row.id === notice.id)?.readAt).toBeUndefined();
+        expect((await store.listNotifications(A, { unread: true })).map((row) => row.id)).toContain(notice.id);
     });
 
     it("다른 조직의 받은편지함은 읽지 못하고, 그 알림을 읽음으로 적지도 못한다", async () =>
     {
         const store = await ready();
+        const reader = id();
         const deploymentId = await hireOne(store, A, "보고");
         const mine = await store.addNotification(A, { id: id(), title: "보고", source: { type: "session_actor", sessionId: id(), instanceId: deploymentId }, createdAt: at(1) });
 
-        expect(await store.listNotifications(B)).toEqual([]);
-        expect(await store.markNotificationRead(B, mine.id, at(2))).toBeUndefined();
-        expect((await store.listNotifications(A, { unread: true })).map((row) => row.id)).toEqual([mine.id]);
+        expect(await store.listNotifications(B, { reader })).toEqual([]);
+        expect(await store.markNotificationRead(B, mine.id, at(2), reader)).toBeUndefined();
+        expect((await store.listNotifications(A, { reader, unread: true })).map((row) => row.id)).toEqual([mine.id]);
     });
 
     it("에이전트의 보고는 보낸 세션 · 배포와 그 세션이 선 채널 · 스레드를 그대로 돌려준다", async () =>
