@@ -1,3 +1,4 @@
+import { readAnchor, readAnchorRect, type AnchorRect, type WidgetAnchor, type WidgetPin } from "./comment";
 import type { DisplayMode } from "./widget";
 
 /**
@@ -21,10 +22,13 @@ export const PROTOCOL_VERSION = "2026-01-26";
 
 export const DISPLAY_MODES: ReadonlyArray<DisplayMode> = ["inline", "fullscreen", "pip"];
 
+/** 화면이 댓글의 고정점을 스스로 고른다고 적는 칸(`appCapabilities.experimental` 의 열쇠) */
+export const COMMENTS_CAPABILITY = "os-playground/comments";
+
 export type RequestId = string | number;
 
 export type HostAction =
-    | { readonly kind: "initialize"; readonly id: RequestId; readonly displayModes: ReadonlyArray<DisplayMode> }
+    | { readonly kind: "initialize"; readonly id: RequestId; readonly displayModes: ReadonlyArray<DisplayMode>; readonly selfAnchoring: boolean }
     | { readonly kind: "initialized" }
     | { readonly kind: "ping"; readonly id: RequestId }
     | { readonly kind: "call-tool"; readonly id: RequestId; readonly name: string; readonly arguments: Readonly<Record<string, unknown>>; readonly progressToken?: RequestId }
@@ -47,6 +51,9 @@ export type HostAction =
     | { readonly kind: "close"; readonly id?: RequestId }
     | { readonly kind: "size"; readonly height?: number }
     | { readonly kind: "log" }
+    | { readonly kind: "anchor"; readonly anchor: WidgetAnchor; readonly rect: AnchorRect }
+    | { readonly kind: "pin-open"; readonly threadId: string }
+    | { readonly kind: "pins-offscreen"; readonly count: number }
     | { readonly kind: "invalid"; readonly id: RequestId; readonly message: string }
     | { readonly kind: "unknown"; readonly id?: RequestId; readonly method: string };
 
@@ -72,9 +79,12 @@ const requestAction = (id: RequestId, method: string, params: Readonly<Record<st
     {
         case "ui/initialize":
         {
-            const modes = isRecord(params.appCapabilities) && Array.isArray(params.appCapabilities.availableDisplayModes) ? params.appCapabilities.availableDisplayModes.filter(isMode) : [];
+            const capabilities = isRecord(params.appCapabilities) ? params.appCapabilities : {};
+            const modes = Array.isArray(capabilities.availableDisplayModes) ? capabilities.availableDisplayModes.filter(isMode) : [];
+            // ⚠ 스스로 고르는 화면(os-playground/comments)이면 심은 스크립트가 대신 고르지도 핀을 세우지도 않는다
+            const selfAnchoring = isRecord(capabilities.experimental) && isRecord(capabilities.experimental[COMMENTS_CAPABILITY]);
 
-            return { kind: "initialize", id, displayModes: modes };
+            return { kind: "initialize", id, displayModes: modes, selfAnchoring };
         }
         case "ping":
             return { kind: "ping", id };
@@ -155,6 +165,17 @@ const notificationAction = (method: string, params: Readonly<Record<string, unkn
             return typeof params.href === "string" && WEB_URL.test(params.href) ? { kind: "open-in-app", href: params.href } : { kind: "open-in-app" };
         case "openai/navigation":
             return typeof params.depth === "number" && Number.isInteger(params.depth) && params.depth >= 0 ? { kind: "navigation", depth: params.depth } : { kind: "unknown", method };
+        case "os/anchor":
+        {
+            const anchor = readAnchor(params.anchor);
+            const rect = readAnchorRect(params.rect);
+
+            return anchor === undefined || rect === undefined ? { kind: "unknown", method } : { kind: "anchor", anchor, rect };
+        }
+        case "os/pin-open":
+            return typeof params.threadId === "string" && params.threadId !== "" ? { kind: "pin-open", threadId: params.threadId } : { kind: "unknown", method };
+        case "os/pins-offscreen":
+            return typeof params.count === "number" && Number.isInteger(params.count) && params.count >= 0 ? { kind: "pins-offscreen", count: params.count } : { kind: "unknown", method };
         default:
             return { kind: "unknown", method };
     }
@@ -278,3 +299,9 @@ export const setGlobals = (globals: Readonly<Record<string, unknown>>) => notifi
 
 /** 화면 안의 기록을 그 깊이로 옮긴다. 창의 기록이 뒤로 · 앞으로 움직였을 때(「뒤로」 단추 · 브라우저) 보낸다 */
 export const navigate = (depth: number) => notification("openai/navigate", { depth });
+
+/** 댓글 모드를 켜고 끈다. 켠 동안만 화면에서 고른 자리가 창으로 온다 */
+export const commentMode = (on: boolean) => notification("os/comment-mode", { on });
+
+/** 화면 안에 세울 핀. 해결하지 않은 스레드의 것만 보낸다(`pinsOf`) */
+export const showPins = (pins: ReadonlyArray<WidgetPin>) => notification("os/pins", { pins });
