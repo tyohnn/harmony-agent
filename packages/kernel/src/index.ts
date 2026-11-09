@@ -144,6 +144,8 @@ export { callWidgetTool, widgetList } from "./widget-calls";
 export type { WidgetCall, WidgetList } from "./widget-calls";
 export { challengeToken, ensureCatalog, myPublisher, registerConnector, rescanConnector, savePublisherProfile, verifyConnector } from "./connectors";
 export type { PublisherResult, RegisterResult, VerifyResult } from "./connectors";
+export { connectorCallbackUrl, consoleUrl, disconnectConnector, finishConnectorConnect, startConnectorConnect } from "./connector-auth";
+export type { ConnectorConnectFailure, ConnectorConnectionView, ConnectorFinishFailure } from "./connector-auth";
 export { installConnector, myConnectors, renameConnection, saveAppKey, storeConnector, storeConnectors } from "./connector-installs";
 export type { ConnectorInstall, ConnectorInstallInput, KeyResult, RenameResult, StoreConnector } from "./connector-installs";
 export { appLogos, listingLogoFile } from "./app-logos";
@@ -153,7 +155,7 @@ export type { AppSkills, DevBundle, SkillPlugin, UnzipResult, UploadResult, Vers
 export { approveSubmission, isReviewer, rejectSubmission, reviewQueue, startReview, submissionView, submitVersion, versionChecks, withdrawSubmission } from "./app-submissions";
 export type { DecideResult, SubmissionView, SubmitResult } from "./app-submissions";
 export { deleteDraftVersion, reviewDraftView, saveReviewDraft } from "./app-drafts";
-export type { DraftDelete, DraftSave, DraftView } from "./app-drafts";
+export type { DraftDelete, DraftOut, DraftSave, DraftView } from "./app-drafts";
 export { followListing, grantedFor, installListing, openTarget, publishSubmission, rescanListings, storeApp, storeApps } from "./app-listings";
 export type { ListingInstall, OpenTarget, PublishResult, StoreApp } from "./app-listings";
 export { consoleAnalytics } from "./app-analytics";

@@ -17,6 +17,7 @@ import { installOwnVersion, uploadBundle } from "./app-bundles";
 import { appLogos, listingLogoFile } from "./app-logos";
 import { appSkills } from "./app-skills";
 import { installListing, openTarget, publishSubmission, rescanListings, storeApp, storeApps } from "./app-listings";
+import { saveReviewDraft } from "./app-drafts";
 import { approveSubmission, rejectSubmission, reviewQueue, submissionView, submitVersion } from "./app-submissions";
 import { appToolList, callAppTool, getApp, uninstallApp } from "./apps";
 import { kernelEnv, kernelFor, type KernelConfig } from "./config";
@@ -33,13 +34,7 @@ let root = "";
 let server: HttpServer;
 let base = "";
 let challenge = "";
-interface TestTool
-{
-    readonly name: string;
-    readonly title?: string;
-    readonly inputSchema: { readonly type: "object" };
-    readonly annotations: { readonly readOnlyHint: boolean; readonly destructiveHint?: boolean; readonly openWorldHint?: boolean };
-}
+type TestTool = { readonly name: string; readonly title?: string; readonly inputSchema: { readonly type: "object" }; readonly annotations: { readonly readOnlyHint: boolean; readonly destructiveHint?: boolean; readonly openWorldHint?: boolean } };
 
 const GOOD: ReadonlyArray<TestTool> = [
     { name: "list_cards", title: "카드 목록", inputSchema: { type: "object" }, annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false } },
@@ -85,6 +80,7 @@ const positive = (count: number) => Array.from({ length: count }, (_, index) => 
 const negative = (count: number) => Array.from({ length: count }, (_, index) => ({ description: `안 부를 장면 ${index}`, prompt: `딴 말 ${index}` }));
 
 /** 묶음이 정하는 리뷰 · 게시의 칸(`com.openai.review` · `publication`). 기본은 성공 5 · 실패 3 · 데모 영상 · 릴리스 노트가 모두 있다 */
+const ACCOUNT = { account: "review@example.com / 비밀" }; // 제출에는 리뷰 계정이 있어야 한다(옛 글 한 줄)
 const REVIEWED = {
     review: { test_cases: { positive: positive(5), negative: negative(3) }, demo_recording_url: "https://video.example.com/demo" },
     publication: { release_notes: "첫 판이에요." },
@@ -118,7 +114,7 @@ const developer = async (tenantId: string): Promise<Developer> =>
     const publisherId = (await config.store.publisherOfUser(config.principal.kind === "person" ? config.principal.userId : ""))?.id ?? "";
 
     challenge = challengeToken(publisherId, url);
-    await verifyConnector(registered.ok ? registered.connector.id : "", config);
+    await verifyConnector(registered.ok ? registered.connector.id : "", {}, config);
 
     return { config, appId, url };
 };
@@ -193,20 +189,18 @@ afterAll(async () =>
 
 describe("제출", () =>
 {
-    it("도메인을 확인하지 않은 커넥터의 판은 제출하지 못하고 걸린 검사를 돌려준다", async () =>
+    it("확인한 도메인의 토큰이 사라지면 낼 때 다시 확인해 확인을 풀고, 판은 제출하지 못한 채 걸린 검사를 돌려준다", async () =>
     {
-        const config = person("개발자", tenant);
-        const appId = `n-${tag()}`;
-        const url = `${base}/mcp?app=${appId}`;
+        const dev = await developer(tenant);
 
-        await savePublisherProfile({ displayName: "임팩터스" }, config);
-        await registerConnector({ url, name: "카드", slug: `${appId}-conn` }, config);
+        challenge = "";
 
-        const uploaded = await uploadBundle(bundle(appId, url, "1.0.0", []), config);
-        const submitted = await submitVersion(uploaded.ok ? uploaded.version.id : "", {}, config);
+        const uploaded = await uploadBundle(bundle(dev.appId, dev.url, "1.0.0", []), dev.config);
+        const submitted = await submitVersion(uploaded.ok ? uploaded.version.id : "", ACCOUNT, dev.config);
 
         expect(submitted).toMatchObject({ ok: false, status: 422 });
         expect(submitted.ok ? [] : (submitted.checks ?? []).filter((check) => !check.ok).map((check) => check.name)).toEqual(["domain"]);
+        expect((await dev.config.store.connectorByUrl(dev.url))?.status).toBe("registered");
     });
 
     it("묶음의 테스트 케이스가 성공 5 · 실패 3 이 아니면 제출하지 못한다", async () =>
@@ -214,7 +208,7 @@ describe("제출", () =>
         const dev = await developer(tenant);
         const versionId = await upload(dev, "1.0.0", [], {}, { ...REVIEWED, review: { ...REVIEWED.review, test_cases: { positive: positive(4), negative: negative(3) } } });
 
-        expect(await submitVersion(versionId, {}, dev.config)).toMatchObject({ ok: false, status: 400 });
+        expect(await submitVersion(versionId, ACCOUNT, dev.config)).toMatchObject({ ok: false, status: 400 });
     });
 });
 
@@ -224,7 +218,8 @@ describe("심사와 게시", () =>
     {
         const dev = await developer(tenant);
         const versionId = await upload(dev, "1.0.0", ["conversation.read"]);
-        const submitted = await submitVersion(versionId, { account: "review@example.com / 비밀" }, dev.config);
+        await saveReviewDraft(versionId, { account: { method: "password", loginUrl: "https://cards.example.com/login", username: "review@example.com", password: "비밀" } }, dev.config);
+        const submitted = await submitVersion(versionId, {}, dev.config);
 
         expect(submitted).toMatchObject({ ok: true, submission: { status: "submitted", needsReviewer: true } });
 
@@ -233,7 +228,8 @@ describe("심사와 게시", () =>
 
         expect((await reviewQueue(reviewer))?.map((view) => view.submission.id)).toContain(id);
         expect(await reviewQueue(dev.config)).toBeUndefined();
-        expect((await submissionView(id, reviewer))?.account).toBe("review@example.com / 비밀");
+        expect((await submissionView(id, reviewer))?.account).toBe("로그인 주소: https://cards.example.com/login\n아이디: review@example.com\n비밀번호: 비밀");
+        expect((await dev.config.store.getReviewDraft(versionId))?.sealedAccount).toBeUndefined(); // 제출 번호로 다시 봉인하고 초안은 비운다
         expect((await submissionView(id, dev.config))).toMatchObject({ hasAccount: true });
         expect((await submissionView(id, dev.config))?.account).toBeUndefined();
         expect((await submissionView(id, dev.config))?.events.map((event) => event.kind)).toEqual(["submitted", "agent-note"]);
@@ -251,13 +247,13 @@ describe("심사와 게시", () =>
     {
         const dev = await developer(tenant);
         const versionId = await upload(dev, "1.0.0", []);
-        const submitted = await submitVersion(versionId, {}, dev.config);
+        const submitted = await submitVersion(versionId, ACCOUNT, dev.config);
         const id = submitted.ok ? submitted.submission.id : "";
         const reviewer = person("심사자", tenant, reviewerId);
 
         expect(await rejectSubmission(id, " ", reviewer)).toMatchObject({ ok: false, status: 409 });
         expect(await rejectSubmission(id, "도구가 답하지 않아요.", reviewer)).toMatchObject({ ok: true, submission: { status: "rejected" } });
-        expect(await submitVersion(versionId, {}, dev.config)).toMatchObject({ ok: false, status: 409 });
+        expect(await submitVersion(versionId, ACCOUNT, dev.config)).toMatchObject({ ok: false, status: 409 });
     });
 });
 
@@ -265,7 +261,7 @@ describe("심사와 게시", () =>
 const publishFirst = async (dev: Developer, permissions: ReadonlyArray<string>, skills: Readonly<Record<string, string>> = {}): Promise<void> =>
 {
     const versionId = await upload(dev, "1.0.0", permissions, skills);
-    const submitted = await submitVersion(versionId, {}, dev.config);
+    const submitted = await submitVersion(versionId, ACCOUNT, dev.config);
     const id = submitted.ok ? submitted.submission.id : "";
 
     await approveSubmission(id, undefined, person("심사자", tenant, reviewerId));
@@ -283,7 +279,7 @@ describe("새 판 따라가기", () =>
         expect(await installListing(dev.appId, undefined, customer)).toEqual({ ok: true, appId: dev.appId });
 
         const next = await upload(dev, "1.1.0", ["conversation.read"]);
-        const submitted = await submitVersion(next, {}, dev.config);
+        const submitted = await submitVersion(next, ACCOUNT, dev.config);
 
         expect(submitted).toMatchObject({ ok: true, submission: { status: "approved", needsReviewer: false } });
         expect(await publishSubmission(submitted.ok ? submitted.submission.id : "", dev.config)).toMatchObject({ ok: true, followed: 1, asked: 0 });
@@ -304,7 +300,7 @@ describe("새 판 따라가기", () =>
         await installListing(dev.appId, undefined, customer);
 
         const next = await upload(dev, "2.0.0", ["notify"]);
-        const submitted = await submitVersion(next, {}, dev.config);
+        const submitted = await submitVersion(next, ACCOUNT, dev.config);
         const id = submitted.ok ? submitted.submission.id : "";
 
         expect(submitted).toMatchObject({ ok: true, submission: { status: "submitted", needsReviewer: true } });

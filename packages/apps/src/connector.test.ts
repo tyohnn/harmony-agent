@@ -4,6 +4,7 @@ import {
     authOfStatus,
     challengeMatches,
     challengeUrl,
+    readChallengeBase,
     connectMethods,
     connectorKey,
     connectorManifest,
@@ -163,6 +164,42 @@ describe("도메인 소유 확인", () =>
     it("도전 토큰의 자리는 커넥터 호스트의 뿌리다", () =>
     {
         expect(challengeUrl("https://todo.example.com/v1/mcp")).toBe("https://todo.example.com/.well-known/os-playground-challenge");
+    });
+
+    it("도전 주소는 MCP 호스트이거나 점 경계로 끝이 맞는 상위 호스트의 https origin 이고, 경로는 버린다", () =>
+    {
+        expect(readChallengeBase("https://api.todo.example.com/mcp", "https://todo.example.com/any/path")).toEqual({ ok: true, origin: "https://todo.example.com" });
+        expect(readChallengeBase("https://api.todo.example.com/mcp", "https://api.todo.example.com")).toEqual({ ok: true, origin: "https://api.todo.example.com" });
+        expect(challengeUrl("https://api.todo.example.com/mcp", "https://todo.example.com/x")).toBe("https://todo.example.com/.well-known/os-playground-challenge");
+    });
+
+    it("다른 호스트 · 끝만 같은 호스트 · 점 없는 호스트 · http · IP · localhost 는 도전 주소로 받지 않는다", () =>
+    {
+        const server = "https://api.todo.example.com/mcp";
+
+        for (const base of ["https://other.com", "https://dotodo.example.com", "https://com", "http://todo.example.com", "https://127.0.0.1", "https://localhost", "엉터리"])
+        {
+            expect(readChallengeBase(server, base).ok).toBe(false);
+        }
+
+        expect(readChallengeBase("http://127.0.0.1:3850/mcp", "http://127.0.0.1:3850/x")).toEqual({ ok: true, origin: "http://127.0.0.1:3850" });
+        expect(challengeUrl(server, "https://other.com")).toBe("https://api.todo.example.com/.well-known/os-playground-challenge");
+    });
+
+    it("도전 주소의 포트는 서버 주소와 같아야 하고, 상위 호스트면 기본 포트여도 된다", () =>
+    {
+        expect(readChallengeBase("https://mcp.example.com/mcp", "https://mcp.example.com:9443").ok).toBe(false);
+        expect(readChallengeBase("https://mcp.example.com/mcp", "https://example.com:9443").ok).toBe(false);
+        expect(readChallengeBase("https://mcp.example.com:8443/mcp", "https://example.com")).toEqual({ ok: true, origin: "https://example.com" });
+        expect(readChallengeBase("https://mcp.example.com:8443/mcp", "https://mcp.example.com:8443")).toEqual({ ok: true, origin: "https://mcp.example.com:8443" });
+    });
+
+    it("여럿이 나눠 쓰는 공용 접미사(co.uk · github.io · vercel.app)로는 올라가지 않고, 그 아래의 내 도메인은 받는다", () =>
+    {
+        expect(readChallengeBase("https://victim.github.io/mcp", "https://github.io").ok).toBe(false);
+        expect(readChallengeBase("https://x.y.co.uk/mcp", "https://co.uk").ok).toBe(false);
+        expect(readChallengeBase("https://app.vercel.app/mcp", "https://vercel.app").ok).toBe(false);
+        expect(readChallengeBase("https://x.y.co.uk/mcp", "https://y.co.uk")).toEqual({ ok: true, origin: "https://y.co.uk" });
     });
 
     it("토큰이 다르면 확인되지 않고, 끝의 줄바꿈은 견주지 않는다", () =>

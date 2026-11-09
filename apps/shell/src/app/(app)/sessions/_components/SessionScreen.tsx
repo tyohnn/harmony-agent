@@ -8,9 +8,11 @@ import { ConversationSkeleton } from "@os-playground/blocks/conversation";
 import { Button } from "@os-playground/ui/components/button";
 import { backgroundRows, fold, isBusy, threadDone, type Answers, type Decision, type TurnOptions } from "@os-playground/session";
 
-import { StageDock, StagePane } from "@/components/apps/StageParts";
+import { AppPanelTitle, AppPanelTools } from "@/components/apps/AppWidget";
+import { WIDGET_LABELS } from "@/components/apps/labels";
+import { StageDock, StagePane, StagePanelSlot } from "@/components/apps/StageParts";
 import { DmHeaderExtra, ThreadPanel, useDmThreads, useStartThread } from "@/components/dm/DmThreads";
-import { WidgetStage } from "@/components/apps/WidgetStage";
+import { WidgetStage, type StagePanel } from "@/components/apps/WidgetStage";
 import { Composer } from "@/components/composer/Composer";
 import { useMentionCandidates } from "@/components/composer/useMentionCandidates";
 import { BackgroundPanel, ClearDoneButton } from "@/components/panels/BackgroundPanel";
@@ -96,6 +98,8 @@ export function SessionScreen({ params }: { readonly params: Promise<{ id: strin
     const [environment, setEnvironment] = useState<SessionEnvironment | undefined>(undefined);
     const [layer, setLayer] = useState<{ readonly session: string; readonly agent: string } | null>(null);
     const [dmKind, setDmKind] = useState<DmKind>({ kind: "none" });
+    // 곁칸에 선 앱 화면. 무대가 알리고, 곁칸의 닫기는 그 화면을 대화로 돌린다
+    const [appPanel, setAppPanel] = useState<StagePanel | null>(null);
     const threads = useDmThreads(id, dmKind.kind === "dm", events.length);
     // ⚠ 멘션은 DM 과 DM 스레드에서만 싣는다(커널의 `mention-context.ts`). 다른 세션의 입력칸은 `@` 를 찾지 않는다
     const mentionCandidates = useMentionCandidates(dmKind.kind !== "none");
@@ -221,6 +225,7 @@ export function SessionScreen({ params }: { readonly params: Promise<{ id: strin
     };
 
     const panels: ReadonlyArray<PanelSpec> = [
+        ...(appPanel === null ? [] : [{ key: "app", title: <AppPanelTitle fallback={WIDGET_LABELS.panel.title} />, label: WIDGET_LABELS.panel.label, tools: <AppPanelTools />, body: <StagePanelSlot />, maximizable: false }]),
         ...(open.has("changes") ? [{ key: "changes", title: "변경 사항", body: <ChangesPanel files={shownChanges?.files ?? []} patch={shownChanges?.patch ?? ""} focus={focus} /> }] : []),
         ...(open.has("files") ? [{ key: "files", title: "파일", body: <FilesPanel sessionId={id} openPath={openFile} onOpen={setOpenFile} /> }] : []),
         ...(open.has("browser") ? [{ key: "browser", title: "브라우저", body: <BrowserPanel sessionId={id} /> }] : []),
@@ -268,7 +273,7 @@ export function SessionScreen({ params }: { readonly params: Promise<{ id: strin
         }
     };
     const side = panels.length > 0
-        ? { side: <RightPanels panels={panels} onClose={(key) => toggle(key as PanelKey)} />, defaultWidth: 520 }
+        ? { side: <RightPanels panels={panels} onClose={(key) => (key === "app" ? appPanel?.close() : toggle(key as PanelKey))} />, defaultWidth: 520 }
         : railShown
             ? {
                 side: (
@@ -385,7 +390,7 @@ export function SessionScreen({ params }: { readonly params: Promise<{ id: strin
     );
 
     return (
-        <WidgetStage sessionId={id}>
+        <WidgetStage sessionId={id} onPanelChange={setAppPanel}>
             <ChatSplit pane={pane} {...side} />
         </WidgetStage>
     );

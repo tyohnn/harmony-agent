@@ -137,3 +137,27 @@ export const e2eBudgetScan = (base) =>
 
     return { state: "fail", detail: `장부와 어긋남${delta}. \`check-e2e.mjs\` 출력을 봅니다` };
 };
+
+/**
+ * 「녹취」 칸(2026-11-09). 시나리오가 바뀌었거나 테이프가 없는 이름이 있으면 실패다. 고치는 길은 에이전트가 `npm run record -- <이름>` 으로 다시 뜨는 것이다
+ */
+export const tapeScan = () =>
+{
+    if (config.tapes == null)
+    {
+        return { state: "pass", detail: "이 저장소는 테이프를 쓰지 않음(config.tapes 가 없음)" };
+    }
+
+    const { command } = config.tapes;
+    const { ok, output } = run(command[0], command.slice(1), { quiet: true });
+    const lines = output.trim().split("\n");
+
+    if (ok)
+    {
+        return { state: "pass", detail: lines.at(-1) ?? "" };
+    }
+
+    console.log(`\n── 녹취 ──\n${output.trim()}`);
+
+    return { state: "fail", detail: `${lines.filter((line) => line.startsWith("- ")).map((line) => line.slice(2)).join(" · ")}. npm run record -- <이름> 으로 다시 뜹니다` };
+};

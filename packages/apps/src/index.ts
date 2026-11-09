@@ -13,8 +13,10 @@ export { cspOf, flavorOf, invocationTextOf, MCP_APP_MIME, modelVisible, openAiGl
 export type { CspGuard, DisplayMode, GlobalsInput, WidgetFlavor, WidgetTemplate } from "./widget";
 export { allowOf, DEFAULT_SANDBOX_ORIGIN, labelOfHost, mergeResourceMeta, permissionsOf, prefersBorderOf, resourceReady, SANDBOX_PROXY_READY, SANDBOX_RESOURCE_READY, sandboxLabel, sandboxOrigin, sandboxSuffix, VIEW_SANDBOX, widgetDomainOf } from "./sandbox";
 export type { WidgetPermission } from "./sandbox";
-export { acceptedModes, contextChanged, DISPLAY_MODES, failure, hostContext, initializeResult, navigate, nextMode, notification, progress, PROTOCOL_VERSION, readAction, reply, setGlobals, switchModes, teardown, toolCancelled, toolInput, toolInputPartial, toolResult } from "./bridge";
+export { acceptedModes, contextChanged, DISPLAY_MODES, failure, hostContext, initializeResult, navigate, nextMode, notification, progress, PROTOCOL_VERSION, readAction, reply, setGlobals, teardown, toolCancelled, toolInput, toolInputPartial, toolResult } from "./bridge";
 export type { HostAction, HostContextInput, RequestId } from "./bridge";
+export { containerDimensionsOf, displayModeOf, nextPlace, switchPlaces, withPlace } from "./place";
+export type { AwayPlace, PlaceOptions, PlaceSize, WidgetPlace } from "./place";
 export { appEventWake, callbackPath, challengeReply, chooseEvents, EVENTS_EXTENSION, hasEventsCapability, readEventList, readIncoming, subscribeFailureOf, subscribeParams, unsubscribeParams, validEventName } from "./events";
 export type { AppEventSource, AppEventWake, AppSubscription, ChosenEvents, Incoming, ListedEvent, NewAppSubscription, SubscribeFailure, SubscriptionStatus, WakeTarget } from "./events";
 export { APP_APIS, chosenPermissions, consentItems, deniedReason, effectivePermissions, grantedApp, judgeApi, permissionFor, PERMISSION_COPY } from "./consent";
@@ -40,13 +42,14 @@ export type { AgentRegistration } from "./agent-client";
 export { legacyAppsOf } from "./installation";
 export type { AppInstallation, NewAppInstallation } from "./installation";
 export type { AppCredential, BlockedTool, ConnectionState, ConnectionView, CredentialHolder, CredentialStatus, LegacyScopeRow, NewAppCredential, ReconnectReason, Shortfall } from "./credential";
+export type { ConnectorConnection, NewConnectorConnection } from "./connector-connection";
 export { callHints, oauthScopesOf, PROFILE_META, profileToolOf, protectedByTools, readProfile, resultChallenge, securitySchemesOf, toolAccess, userLocationOf, WIDGET_SESSION_META, withWidgetSession, WWW_AUTHENTICATE_META } from "./openai-tools";
 export type { AppProfile, HintInput, ProfileCandidate, SecuritySchemes, ToolConnection, ToolDescriptor, UserLocation } from "./openai-tools";
 export { externalLink, redirectDomainsOf } from "./external-link";
 export type { LinkOptions } from "./external-link";
 export type { InstallationSource } from "./installation";
-export { authOfStatus, challengeMatches, challengeUrl, connectMethods, connectorKey, connectorManifest, ConnectorAuth, ConnectorOwner, fillUrl, ownsConnector, platformSecretEnv, readConnectorRegistration, scannedTool, serverUrlAllowed, templateVariables, toolIssues, UrlVariable, validConnectorId, validLogoPath } from "./connector";
-export type { Connector, ConnectorScan, ConnectorStatus, FillResult, NewConnector, RegistrationInput, ScanIssue, ScannedTool } from "./connector";
+export { authOfStatus, challengeMatches, challengeUrl, connectMethods, connectorKey, connectorManifest, ConnectorAuth, ConnectorOwner, fillUrl, ownsConnector, platformSecretEnv, readChallengeBase, readConnectorRegistration, scannedTool, serverUrlAllowed, templateVariables, toolIssues, UrlVariable, validConnectorId, validLogoPath } from "./connector";
+export type { ChallengeBaseRead, Connector, ConnectorScan, ConnectorStatus, FillResult, NewConnector, RegistrationInput, ScanIssue, ScannedTool } from "./connector";
 export { connectionAppName, connectionNote, connectionsOf, newConnectionId, randomSuffix, readConnectionLabel } from "./connection";
 export type { Connection, LabelResult } from "./connection";
 export { catalogConnector, CONNECTOR_CATALOG } from "./connector-catalog";
@@ -60,6 +63,8 @@ export type { AppBundle, AppVersion, BundleIssue, BundleRead, BundleResult, Bund
 export { addedPermissions, approveTools, CHECK_LABELS, checksPass, firstReview, move, NEGATIVE_CASES, isReviewerOf, needsReviewer, POSITIVE_CASES, readReviewDraft, RELEASE_NOTES_LIMIT, reviewInfoOf, reviewerList, ReviewInfo, skillFindings, submissionChecks, TestCase } from "./submission";
 export type { AppListing, AppSubmission, CheckName, CheckResult, Move, NewAppListing, NewAppSubmission, ReviewActor, ReviewCaller, ReviewEvent, NewReviewDraft, ReviewDraft, ReviewEventKind, ReviewRead, SubmissionStatus } from "./submission";
 export { SUBTITLE_LIMIT, TRANSLATION_DESCRIPTION_LIMIT } from "./bundle-review";
+export { ACCOUNT_FIELD_LIMIT, ACCOUNT_STEPS_LIMIT, ACCOUNT_URL_LIMIT, accountMissing, accountText, accountView, mergeAccount, readReviewAccount, ReviewAccount } from "./review-account";
+export type { AccountRead, ReviewAccountView } from "./review-account";
 export type { BundlePublication, BundleReview, Translation } from "./bundle-review";
 
 export { appAnalytics, dayOf } from "./analytics";

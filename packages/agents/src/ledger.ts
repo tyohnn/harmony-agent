@@ -1,6 +1,6 @@
 import type { MemoryCapture } from "./memory-capture";
 import type { BrowserCommand, BrowserHostGrant, BrowserLink } from "./store-browser";
-import type { AppBundle, AppCall, AppCredential, AppGrant, AppInstallation, AppListing, LinkPreference, ToolPermission, AppSubmission, AppSubscription, AppVersion, AppWake, Connector, ConnectorScan, EvalCase, EvalRun, Publisher, ReviewDraft, ReviewEvent } from "@os-playground/apps";
+import type { AppBundle, AppCall, AppCredential, AppGrant, AppInstallation, AppListing, LinkPreference, ToolPermission, AppSubmission, AppSubscription, AppVersion, AppWake, Connector, ConnectorConnection, ConnectorScan, EvalCase, EvalRun, Publisher, ReviewDraft, ReviewEvent } from "@os-playground/apps";
 import type { RecordingEntry } from "@os-playground/session";
 
 import type { ChannelMessage, ThreadClosure } from "./channel";
@@ -138,6 +138,8 @@ export interface LedgerState
     publishers: Record<string, Publisher>;
     /** 번호마다 커넥터(7c). 조직을 가리지 않는다 */
     connectors: Record<string, Connector>;
+    /** `<커넥터>/<프로필>` 마다 개발자가 콘솔에서 맺은 OAuth 연결(B2). 토큰은 봉인한 글로만 둔다 */
+    connectorConnections: Record<string, ConnectorConnection>;
     /** 커넥터 번호마다 스캔. 덧붙인 차례다 */
     connectorScans: Record<string, Array<ConnectorScan>>;
     /** 번호마다 앱 묶음 · 판 · 제출 · 스토어의 목록(7c). 조직을 가리지 않는다 */
@@ -217,6 +219,7 @@ export const emptyLedger = (): LedgerState => ({
     publishers: {},
     connectors: {},
     connectorScans: {},
+    connectorConnections: {},
     appBundles: {},
     appVersions: {},
     appSubmissions: {},

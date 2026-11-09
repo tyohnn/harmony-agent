@@ -4,6 +4,7 @@ import type { McpHttpServerConfig } from "@anthropic-ai/claude-agent-sdk";
 
 import { kernelEnv, type KernelConfig, type KernelEnv } from "./config";
 import { guardedFetch, type FetchLike } from "./egress";
+import { tapedSend } from "./model-tape";
 import { claimsOf, publicUrl, signedToken } from "./grants";
 import { seal, unseal, vaultKey } from "./vault";
 
@@ -315,7 +316,7 @@ export const answerProxy = async (sessionId: string, path: ReadonlyArray<string>
             return Response.json({ error: "모델의 길이 아니에요." }, { status: 404 });
         }
 
-        return forward(`${turn.model.url}/${rest.map(encodeURIComponent).join("/")}${search(request)}`, request, turn.model.headers, send);
+        return forward(`${turn.model.url}/${rest.map(encodeURIComponent).join("/")}${search(request)}`, request, turn.model.headers, tapedSend(send, route, sessionId));
     }
 
     const app = kind === "apps" && rest.length === 1 ? turn.apps.get(rest[0] ?? "") : undefined;

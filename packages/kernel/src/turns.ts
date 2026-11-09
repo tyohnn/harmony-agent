@@ -7,6 +7,7 @@ import { saveAttachments, type Upload } from "./attachments";
 import { startComputer } from "./computers";
 import { ensureTenant, personOf, type KernelConfig, type KernelMode } from "./config";
 import { captureTurn } from "./memory-capture";
+import { bindTape, tapeForPrompt } from "./model-tape";
 import { seatKey } from "./runner/host";
 import { prepareSeat } from "./seats";
 import { openRecorder, recordedTurn, recordsTurns } from "./recordings";
@@ -86,6 +87,28 @@ const prepare = (session: LiveSession, message: OutgoingMessage, config: KernelC
     };
 };
 
+/** 테이프로 재생하는 차례의 자리 열쇠. 대리 창구의 모델 길을 열기만 하고, 어디에도 듣지 않는다 */
+const TAPE_KEY = "tape-replay";
+
+/**
+ * 테이프로 재생할 차례의 설정. 세션의 첫 말에 맞는 테이프가 있으면 그 세션에 묶고, 진짜 열쇠가 있어도 자리 열쇠로 바꿔 봉인한다.
+ * 묶음을 잃은 서버로 모델 호출이 가도 위에서 401 로 닫혀, 재생 모드에서 진짜 모델이 진짜 도구를 몰지 않는다(보안 리뷰 2026-11-09).
+ * 대리를 끈 서버에서는 클로드 코드가 모델을 바로 부르므로 테이프를 쓰지 않는다
+ */
+const tapedConfig = (session: LiveSession, config: KernelConfig): KernelConfig | undefined =>
+{
+    const name = process.env.KERNEL_TURN_PROXY === "off" ? undefined : tapeForPrompt(session.prompt, config.root);
+
+    if (name === undefined || !bindTape(session.id, name, config.root))
+    {
+        return undefined;
+    }
+
+    const { ANTHROPIC_AUTH_TOKEN: _token, ANTHROPIC_BASE_URL: _base, ...rest } = config.sdkEnv;
+
+    return { ...config, sdkEnv: { ...rest, ANTHROPIC_API_KEY: TAPE_KEY } };
+};
+
 const replayTurn = async (session: LiveSession, config: KernelConfig, context: RunContext, index: number): Promise<void> =>
 {
     const said = session.events.flatMap((timed) => (timed.event.kind === "user.said" ? [timed.event.text] : []));
@@ -144,6 +167,16 @@ const runTurn = (session: LiveSession, config: KernelConfig, sent: PreparedMessa
 
         if (session.mode === "replay")
         {
+            const taped = tapedConfig(session, config);
+
+            // ⚠ 첫 말에 맞는 테이프가 있으면 진짜 차례를 돌리고 모델만 테이프가 답한다(2026-11-09). 없으면 옛 사건 녹취를 재생한다
+            if (taped !== undefined)
+            {
+                await realTurn(session, taped, context, { message, handle, appContext, ...(briefing === undefined ? {} : { briefing }) });
+
+                return;
+            }
+
             await replayTurn(session, config, context, index);
 
             return;

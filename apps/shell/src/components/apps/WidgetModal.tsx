@@ -26,7 +26,7 @@ export function WidgetModal({ host, request }: { readonly host: WidgetHost; read
                     host={host}
                     toolUseId={request.toolUseId}
                     widget={request.widget}
-                    mode="inline"
+                    place="inline"
                     inputPartial={false}
                     variant={{ kind: "modal", uri: request.uri, ...(request.params === undefined ? {} : { params: request.params }) }}
                 />

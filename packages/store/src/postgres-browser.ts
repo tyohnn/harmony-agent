@@ -3,7 +3,7 @@ import type { BrowserCommand, BrowserCommandStatus, BrowserLink, BrowserStore } 
 import { iso, type Database } from "./postgres-db";
 
 /**
- * Postgres 장부의 사람의 브라우저(`os.browser_link` · `os.browser_command` · `os.browser_host`, `20261109000000`). `postgres-store.ts` 가 같은 풀을 넘긴다.
+ * Postgres 장부의 사람의 브라우저(`os.browser_link` · `os.browser_command` · `os.browser_host`, `20261109003000`). `postgres-store.ts` 가 같은 풀을 넘긴다.
  *
  * ⚠ 열쇠는 사람의 것이라 조직으로 좁히지 않는다. 명령을 조직으로 읽는 질의(`getBrowserCommand` · `expireBrowserCommand`)는 tenant_id 로 좁힌다.
  *    RLS 는 모두 거절이라 누가 무엇을 보는지는 여기와 커널이 정한다.

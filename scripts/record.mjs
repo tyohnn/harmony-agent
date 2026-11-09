@@ -1,0 +1,323 @@
+#!/usr/bin/env node
+/**
+ * 녹취(테이프)를 뜬다(2026-11-09, `docs/decisions/2026-11-09-녹취는-모델-대리-창구에서-뜨고-재생은-도구를-진짜로-돌린다.md`).
+ *
+ *   npm run record -- <시나리오 이름> [--budget <달러>]   창을 실물 모드로 띄워 시나리오를 돌리고, 끝나면 recordings/<이름>/tape.jsonl 을 갈아 끼운다
+ *   npm run record -- --check                            시나리오가 바뀌었거나 테이프가 없는 이름을 알린다(pr:check 의 「녹취」 칸)
+ *
+ * ⚠ **모델을 부른다.** 열쇠(CLAUDE_API_KEY · ANTHROPIC_API_KEY · AI_GATEWAY_API_KEY)가 있어야 하고 돈이 든다. 차례가 끝날 때마다 누계를
+ *   `--budget`(기본 $1)과 견주어, 넘으면 남은 차례를 보내지 않고 옛 테이프를 둔다. 테스트와 pr:check 는 이 명령으로 뜨지 않는다.
+ * ⚠ 창을 `RECORD_PORT`(기본 3870)에 개발 서버로 띄운다. 같은 폴더의 개발 서버(`npm run dev`)가 떠 있으면 내리고 돌린다.
+ * ⚠ 시나리오의 모양과 지문은 도메인이 정한다. 커널과 도메인은 TypeScript 라서 jiti 로 읽는다.
+ */
+import { spawn } from "node:child_process";
+import { existsSync, readFileSync, rmSync } from "node:fs";
+import { join } from "node:path";
+
+import { createJiti } from "jiti";
+
+import { overBudget, parseRecordArgs, replaceTape, staleTapes } from "./record/tape-file.mjs";
+
+const root = join(import.meta.dirname, "..");
+const recordings = join(root, "recordings");
+const jiti = createJiti(import.meta.url);
+const { decodeScenario, MODELS, scenarioHash } = await jiti.import("@os-playground/session");
+
+const hashOf = (text) =>
+{
+    const scenario = decodeScenario(text);
+
+    return scenario === undefined ? undefined : scenarioHash(scenario);
+};
+
+const options = parseRecordArgs(process.argv.slice(2));
+
+if (options.check)
+{
+    const stale = staleTapes(recordings, hashOf);
+
+    if (stale.length === 0)
+    {
+        console.log("테이프가 모두 시나리오와 맞아요.");
+        process.exit(0);
+    }
+
+    for (const entry of stale)
+    {
+        console.log(`- ${entry.name}: ${entry.reason}`);
+    }
+
+    console.log(`다시 뜰 테이프 ${stale.length}개. npm run record -- <이름> 으로 뜹니다.`);
+    process.exit(1);
+}
+
+const dir = join(recordings, options.name);
+const scenarioPath = join(dir, "scenario.json");
+const scenario = existsSync(scenarioPath) ? decodeScenario(readFileSync(scenarioPath, "utf8")) : undefined;
+
+if (scenario === undefined)
+{
+    console.error(`${scenarioPath} 를 읽지 못했어요. 시나리오의 모양은 packages/session/src/tape.ts 의 Scenario 입니다.`);
+    process.exit(2);
+}
+
+const model = MODELS.find((choice) => choice.key === scenario.model);
+
+if (model === undefined)
+{
+    console.error(`모르는 모델이에요: ${scenario.model}. packages/session/src/models.ts 의 열쇠를 씁니다(예: haiku-5.5).`);
+    process.exit(2);
+}
+
+const port = Number(process.env.RECORD_PORT ?? "3870");
+const base = `http://127.0.0.1:${port}`;
+const callsFile = join(dir, "tape.calls.tmp");
+
+rmSync(callsFile, { force: true });
+
+const server = spawn("npx", ["next", "dev", "-p", String(port)], {
+    cwd: join(root, "apps", "shell"),
+    env: { ...process.env, KERNEL_MODE: "real", KERNEL_MODEL_TAPE: `record:${callsFile}`, KERNEL_RECORD: "off", KERNEL_SCHEDULER: "off", OS_PUBLIC_URL: base, PORT: String(port) },
+    stdio: ["ignore", "pipe", "pipe"],
+    detached: true,
+});
+const log = [];
+
+server.stdout.on("data", (chunk) => log.push(String(chunk)));
+server.stderr.on("data", (chunk) => log.push(String(chunk)));
+
+const stop = () =>
+{
+    try
+    {
+        process.kill(-server.pid, "SIGTERM");
+    }
+    catch
+    {
+        // 이미 내려갔다
+    }
+};
+
+// ⚠ 도중에 끊겨도(Ctrl+C · 시간 초과) 띄운 창을 내린다. 남으면 다음 뜨기가 같은 포트를 쓰지 못한다
+for (const signal of ["SIGINT", "SIGTERM"])
+{
+    process.on(signal, () =>
+    {
+        stop();
+        process.exit(130);
+    });
+}
+
+let cookie = "";
+
+const call = async (path, init = {}) =>
+{
+    const response = await fetch(`${base}${path}`, { ...init, headers: { "content-type": "application/json", cookie, ...(init.headers ?? {}) } });
+    const set = response.headers.getSetCookie?.() ?? [];
+
+    if (set.length > 0)
+    {
+        cookie = [...cookie.split("; ").filter(Boolean), ...set.map((line) => line.split(";")[0])].join("; ");
+    }
+
+    const text = await response.text();
+
+    try
+    {
+        return { status: response.status, body: JSON.parse(text) };
+    }
+    catch
+    {
+        return { status: response.status, body: text };
+    }
+};
+
+const ready = async () =>
+{
+    for (let attempt = 0; attempt < 120; attempt += 1)
+    {
+        try
+        {
+            if ((await fetch(`${base}/api/auth`)).status < 500)
+            {
+                return true;
+            }
+        }
+        catch
+        {
+            // 아직 뜨지 않았다
+        }
+
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+    }
+
+    return false;
+};
+
+/** 시나리오가 세우는 받는 이. 새 배포와의 DM 이면 시나리오의 모델로 빈 에이전트를 세운다 */
+const recipient = async () =>
+{
+    if (scenario.setup.kind === "harmony")
+    {
+        const instances = await call("/api/instances");
+
+        return instances.body.find((instance) => instance.harmony === true)?.id;
+    }
+
+    const name = `녹취 ${options.name} ${Date.now()}`;
+    const agent = await call("/api/agents", { method: "POST", body: JSON.stringify({ name, model: { id: model.id }, tools: [{ type: "agent_toolset_20260401", default_config: { enabled: true, permission_policy: { type: "auto" } } }], mcp_servers: [], skills: [], hooks: [] }) });
+    const deployment = await call(`/api/agents/${agent.body.id}/instances`, { method: "POST", body: JSON.stringify({ name }) });
+
+    return deployment.body.id;
+};
+
+/** 한 차례가 끝날 때까지 사건을 읽는다. 승인은 시나리오의 답으로 넘기고, 비용이 상한을 넘으면 멈춘다 */
+const untilFinished = async (sessionId, from) =>
+{
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 10 * 60 * 1000);
+    const response = await fetch(`${base}/api/sessions/${sessionId}/events`, { headers: { cookie, "last-event-id": String(from - 1) }, signal: controller.signal });
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    let index = from;
+
+    try
+    {
+        while (true)
+        {
+            const { value, done } = await reader.read();
+
+            if (done)
+            {
+                return { ok: false, reason: "사건의 흐름이 끊겼어요", index };
+            }
+
+            buffer += decoder.decode(value, { stream: true });
+
+            for (let at = buffer.indexOf("\n\n"); at >= 0; at = buffer.indexOf("\n\n"))
+            {
+                const chunk = buffer.slice(0, at);
+
+                buffer = buffer.slice(at + 2);
+
+                const data = chunk.split("\n").find((line) => line.startsWith("data: "));
+
+                if (data === undefined)
+                {
+                    continue;
+                }
+
+                index += 1;
+
+                const event = JSON.parse(data.slice(6)).event;
+
+                if (event.kind === "permission.asked")
+                {
+                    await call(`/api/sessions/${sessionId}/permissions`, { method: "POST", body: JSON.stringify({ requestId: event.requestId, decision: scenario.approvals === "deny" ? "deny" : "allow" }) });
+                }
+
+                if (event.kind === "session.failed")
+                {
+                    return { ok: false, reason: event.message, index };
+                }
+
+                if (event.kind === "session.finished")
+                {
+                    if (overBudget(event.costUsd, options.budget))
+                    {
+                        return { ok: false, reason: `비용 상한($${options.budget})을 넘었어요: $${event.costUsd.toFixed(4)}`, index };
+                    }
+
+                    return event.isError ? { ok: false, reason: event.result ?? event.subtype, index } : { ok: true, costUsd: event.costUsd, index };
+                }
+            }
+        }
+    }
+    finally
+    {
+        clearTimeout(timer);
+        controller.abort();
+    }
+};
+
+const record = async () =>
+{
+    if (!(await ready()))
+    {
+        return { ok: false, reason: `창이 ${base} 에 뜨지 않았어요` };
+    }
+
+    const login = await call("/api/auth/login", { method: "POST", body: JSON.stringify({ email: "me@playground.local", password: "playground" }) });
+
+    if (login.status !== 200)
+    {
+        return { ok: false, reason: `시드 계정으로 들어가지 못했어요(${login.status})` };
+    }
+
+    const instanceId = await recipient();
+
+    if (instanceId === undefined)
+    {
+        return { ok: false, reason: "받는 이를 세우지 못했어요" };
+    }
+
+    const turnOptions = { model: scenario.model, mode: scenario.mode ?? "auto", ...(scenario.effort === undefined ? {} : { effort: scenario.effort }) };
+    let sessionId;
+    let index = 0;
+    let costUsd = 0;
+
+    for (const [at, message] of scenario.messages.entries())
+    {
+        const sent = at === 0
+            ? await call("/api/sessions", { method: "POST", body: JSON.stringify({ text: message.text, instanceId, options: turnOptions }) })
+            : await call(`/api/sessions/${sessionId}/messages`, { method: "POST", body: JSON.stringify({ text: message.text, options: turnOptions }) });
+
+        sessionId = sessionId ?? sent.body?.id;
+
+        if (sessionId === undefined || sent.status >= 400)
+        {
+            return { ok: false, reason: `말을 보내지 못했어요(${sent.status})` };
+        }
+
+        const turn = await untilFinished(sessionId, index);
+
+        index = turn.index;
+
+        if (!turn.ok)
+        {
+            return turn;
+        }
+
+        // ⚠ 이어 간 차례의 비용은 세션 전체의 누계다(`docs/findings.md`)
+        costUsd = turn.costUsd;
+        console.log(`차례 ${at + 1}/${scenario.messages.length} 끝 · 누계 $${costUsd.toFixed(4)}`);
+    }
+
+    const callsText = existsSync(callsFile) ? readFileSync(callsFile, "utf8") : "";
+
+    if (callsText.trim() === "")
+    {
+        return { ok: false, reason: "모델 호출이 하나도 적히지 않았어요. 대리 창구가 꺼져 있는지(KERNEL_TURN_PROXY) 봅니다" };
+    }
+
+    const header = { kind: "tape", version: 1, scenario: options.name, scenarioHash: scenarioHash(scenario), model: model.id, recordedAt: new Date().toISOString(), costUsd };
+
+    return { ok: true, header, callsText, sessionId };
+};
+
+const started = Date.now();
+const result = await record().catch((error) => ({ ok: false, reason: error instanceof Error ? error.message : String(error) }));
+
+stop();
+replaceTape(dir, result);
+rmSync(callsFile, { force: true });
+
+if (!result.ok)
+{
+    console.error(`뜨지 못했어요: ${result.reason}. 옛 테이프는 그대로예요.`);
+    console.error(log.join("").split("\n").filter((line) => /error|오류|못했/i.test(line)).slice(-10).join("\n"));
+    process.exit(1);
+}
+
+console.log(`${join("recordings", options.name, "tape.jsonl")} 를 갈아 끼웠어요 · 호출 ${result.callsText.trim().split("\n").length}개 · $${result.header.costUsd.toFixed(4)} · ${Math.round((Date.now() - started) / 1000)}초`);

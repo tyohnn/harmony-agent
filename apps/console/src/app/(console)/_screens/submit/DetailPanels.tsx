@@ -2,7 +2,11 @@
 
 import type { ReactNode } from "react";
 
-import type { BundleReadView } from "@/lib/store";
+import { StatusBadge } from "@os-playground/blocks/status-badge";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@os-playground/ui/components/table";
+
+import type { BundleReadView, CheckView } from "@/lib/store";
+import { skillStatus } from "@/lib/submit-form";
 
 /**
  * 제출 화면 왼쪽의 「메타데이터와 스킬」 탭. 묶음 ZIP 이 정한 소개 · 정보 · 스킬을 읽기만 한다. 「MCP」 탭은 `McpTab.tsx` 다.
@@ -24,12 +28,21 @@ function Url({ href }: { readonly href: string | undefined })
     return href === undefined ? <span className="text-muted-foreground">없음</span> : <a href={href} target="_blank" rel="noreferrer" className="underline underline-offset-4">{href}</a>;
 }
 
-export function MetadataPanel({ read }: { readonly read: BundleReadView })
+/** 메타데이터 제목 옆의 배지. 그 무리에 고칠 것이 없으면 초록이다 */
+function FindingsBadge({ count }: { readonly count: number })
+{
+    return <StatusBadge tone={count === 0 ? "success" : "danger"} label={count === 0 ? "문제 없음" : `고칠 것 ${count}개`} />;
+}
+
+export function MetadataPanel({ read, metadataFindings, checks }: { readonly read: BundleReadView; readonly metadataFindings: number; readonly checks: ReadonlyArray<CheckView> })
 {
     return (
         <div className="flex flex-col gap-8 px-6 py-6">
             <section aria-labelledby="metadata-heading" className="flex flex-col gap-4">
-                <h2 id="metadata-heading" className="text-[length:var(--ui-text-lg)] font-medium">메타데이터</h2>
+                <span className="flex items-center gap-2" data-slot="metadata-findings">
+                    <h2 id="metadata-heading" className="text-[length:var(--ui-text-lg)] font-medium">메타데이터</h2>
+                    <FindingsBadge count={metadataFindings} />
+                </span>
                 <div className="flex flex-col gap-1">
                     <span className="text-[length:var(--ui-text-sm)] text-muted-foreground">소개</span>
                     <p className="whitespace-pre-line text-[length:var(--ui-text-sm)]">{read.longDescription ?? read.description ?? "소개가 없어요."}</p>
@@ -50,14 +63,29 @@ export function MetadataPanel({ read }: { readonly read: BundleReadView })
                 {read.skills.length === 0
                     ? <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">스킬이 없어요.</p>
                     : (
-                        <ul aria-label="스킬" className="flex flex-col divide-y rounded-xl border">
-                            {read.skills.map((skill) => (
-                                <li key={skill.name} className="flex flex-col gap-0.5 px-4 py-3 text-[length:var(--ui-text-sm)]">
-                                    <code className="font-medium">{skill.name}</code>
-                                    <span className="text-muted-foreground">{skill.description}</span>
-                                </li>
-                            ))}
-                        </ul>
+                        <Table aria-label="스킬" className="text-[length:var(--ui-text-sm)]">
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead className="w-40">스킬</TableHead>
+                                    <TableHead>설명</TableHead>
+                                    <TableHead className="w-28 text-right">상태</TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {read.skills.map((skill) =>
+                                {
+                                    const status = skillStatus(skill.path ?? `skills/${skill.name}/SKILL.md`, checks);
+
+                                    return (
+                                        <TableRow key={skill.name} data-skill={skill.name}>
+                                            <TableCell className="align-top"><code className="font-medium">{skill.name}</code></TableCell>
+                                            <TableCell className="whitespace-normal align-top text-muted-foreground">{skill.description}</TableCell>
+                                            <TableCell className="align-top text-right"><StatusBadge tone={status.ok ? "success" : "danger"} label={status.label} /></TableCell>
+                                        </TableRow>
+                                    );
+                                })}
+                            </TableBody>
+                        </Table>
                     )}
             </section>
             {read.prompts.length === 0

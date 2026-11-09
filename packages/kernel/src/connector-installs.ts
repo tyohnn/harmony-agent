@@ -26,6 +26,7 @@ import { openVault, sealJson } from "./app-auth/credentials";
 import { rosterOf } from "./access";
 import { getApp } from "./apps";
 import { ensureTenant, type KernelConfig } from "./config";
+import { connectorConnectionView, type ConnectorConnectionView } from "./connector-auth";
 import { challengeToken, ensureCatalog, myPublisher } from "./connectors";
 
 /**
@@ -90,8 +91,8 @@ export const storeConnector = async (slug: string, config: KernelConfig): Promis
     return storeRow(connector, config, publisher);
 };
 
-/** 부른 사람의 커넥터들과 도전 토큰 */
-export const myConnectors = async (config: KernelConfig): Promise<ReadonlyArray<StoreConnector & { readonly challenge: { readonly url: string; readonly token: string } }>> =>
+/** 부른 사람의 커넥터들과 도전 토큰, 콘솔에서 맺은 OAuth 연결(B2) */
+export const myConnectors = async (config: KernelConfig): Promise<ReadonlyArray<StoreConnector & { readonly challenge: { readonly url: string; readonly token: string }; readonly connection: ConnectorConnectionView }>> =>
 {
     const publisher = await myPublisher(config);
 
@@ -102,7 +103,11 @@ export const myConnectors = async (config: KernelConfig): Promise<ReadonlyArray<
 
     const rows = await Promise.all((await config.store.listConnectors({ owner: { kind: "publisher", publisherId: publisher.id } })).map((connector) => storeRow(connector, config, publisher)));
 
-    return rows.map((row) => ({ ...row, challenge: { url: challengeUrl(row.connector.url) ?? "", token: challengeToken(publisher.id, row.connector.url) } }));
+    return Promise.all(rows.map(async (row) => ({
+        ...row,
+        challenge: { url: challengeUrl(row.connector.url, row.connector.challengeBase) ?? "", token: challengeToken(publisher.id, row.connector.url) },
+        connection: await connectorConnectionView(row.connector, publisher.id, config),
+    })));
 };
 
 export type ConnectorInstall =

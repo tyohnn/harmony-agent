@@ -15,6 +15,7 @@ import { postgresDriveDownloads } from "./postgres-drive-downloads";
 import { postgresLinkPreferences } from "./postgres-link-preferences";
 import { postgresToolPermissions } from "./postgres-tool-permissions";
 import { postgresBrowser } from "./postgres-browser";
+import { postgresConnectorConnections } from "./postgres-connector-connections";
 import { postgresMarketplace } from "./postgres-marketplace";
 import { postgresAttachments } from "./postgres-attachments";
 import { postgresAppSubscriptions } from "./postgres-app-subscriptions";
@@ -307,6 +308,7 @@ export const postgresStore = (connectionString: string): PostgresStore =>
         ...postgresSystemTurns(db),
         ...postgresProxyTurns(db),
         ...postgresMarketplace(db),
+        ...postgresConnectorConnections(db),
         ...postgresEnvironments(db),
         ...postgresIdentity(db),
         ...postgresMembership(db),

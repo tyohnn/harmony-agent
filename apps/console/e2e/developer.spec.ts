@@ -96,24 +96,32 @@ test("개발자가 콘솔에서 묶음을 올려 내고, 심사자가 승인해 
     // MCP 탭: 서버 카드와 스캔한 도구, 「다시 연결」의 연결 시트
     await page.getByRole("tab", { name: "MCP" }).click();
     await expect(page.locator('[data-slot="mcp-card"]')).toContainText("도메인 확인됨");
-    await expect(page.getByRole("list", { name: "도구" }).locator('[data-tool="list_cards"]')).toBeVisible();
+    await expect(page.getByRole("table", { name: "도구" }).locator('[data-tool="list_cards"] [data-slot="tool-availability"]')).toHaveText("게시 전");
     await page.getByRole("button", { name: "다시 연결" }).click();
 
     const connect = page.getByRole("dialog", { name: "MCP 서버 연결" });
 
     await expect(connect.getByLabel("MCP 서버 주소")).toHaveValue(url);
-    await expect(connect.locator('[data-slot="domain-status"]')).toHaveText("도메인을 확인했어요");
+    await expect(connect.locator('[data-slot="domain-status"]')).toHaveText("확인했어요");
+    // 확인한 뒤에도 증명 토큰을 보인다(서버의 파일을 그대로 두게)
+    await expect(connect.locator('[data-slot="domain-proof"] [data-slot="challenge-token"]')).not.toBeEmpty();
+    await connect.locator('[data-slot="domain-proof"]').scrollIntoViewIfNeeded();
     await page.screenshot({ path: test.info().outputPath("console-mcp.png") });
     await connect.getByRole("button", { name: "닫기" }).click();
+    await page.getByRole("table", { name: "도구" }).scrollIntoViewIfNeeded();
+    await page.screenshot({ path: test.info().outputPath("console-mcp-tab.png") });
 
     // 리뷰 정보가 덜 된 채 누르면 빠진 단계로 시트가 열린다
     await page.getByRole("button", { name: "심사 요청하기" }).click();
 
     const sheet = page.getByRole("dialog", { name: "리뷰 정보" });
 
-    // 케이스는 ZIP 이 정해 다 찼으니 보조 자료부터 연다. 케이스는 읽기만 한다
+    // 케이스는 ZIP 이 정해 다 찼으니 리뷰 계정부터 연다. 케이스는 읽기만 한다
     await expect(sheet.locator('[data-step="supporting"]')).toHaveAttribute("data-missing", "true");
-    await expect(sheet.getByRole("heading", { name: "4. 보조 자료" })).toBeVisible();
+    await expect(sheet.getByRole("heading", { name: "2. 리뷰 계정" })).toBeVisible();
+    await sheet.getByLabel("로그인 주소").fill("https://cards.example.com/review-login");
+    await sheet.getByLabel("아이디", { exact: true }).fill("review@example.com");
+    await sheet.getByLabel("비밀번호", { exact: true }).fill("시험용-비밀");
     await sheet.getByRole("button", { name: "성공 케이스", exact: true }).click();
     await expect(sheet.getByRole("tabpanel", { name: "성공 케이스 1" }).getByLabel("말", { exact: true })).toHaveValue("성공 말 1");
     await expect(sheet.getByRole("tabpanel", { name: "성공 케이스 1" }).getByLabel("말", { exact: true })).not.toBeEditable();
@@ -122,24 +130,26 @@ test("개발자가 콘솔에서 묶음을 올려 내고, 심사자가 승인해 
     await sheet.getByRole("button", { name: "보조 자료" }).click();
     await sheet.getByLabel("릴리스 노트").fill("첫 버전이에요.");
     await sheet.getByLabel("데모 영상 주소").fill("https://video.example.com/demo");
-    await sheet.getByLabel("리뷰 계정 (선택)").fill("review@example.com / 시험용");
     await expect(sheet.locator('[data-missing="true"]')).toHaveCount(0);
     await sheet.getByRole("button", { name: "저장" }).click();
     await expect(sheet.getByRole("status")).toHaveText("저장했어요");
     await page.screenshot({ path: test.info().outputPath("console-review-sheet.png") });
 
-    // 저장한 초안은 서버에 남아 다시 열어도 그대로다
+    // 저장한 초안은 서버에 남아 다시 열어도 그대로다. 비밀번호는 다시 오지 않고 저장됐다는 것만 보인다
     await page.reload();
     await page.getByRole("button", { name: "리뷰 정보 고치기" }).click();
     await sheet.getByRole("button", { name: "보조 자료" }).click();
     await expect(sheet.getByLabel("데모 영상 주소")).toHaveValue("https://video.example.com/demo");
-    await sheet.getByLabel("리뷰 계정 (선택)").fill("review@example.com / 시험용");
+    await sheet.getByRole("button", { name: "리뷰 계정" }).click();
+    await expect(sheet.getByLabel("비밀번호", { exact: true })).toHaveValue("");
+    await expect(sheet.getByLabel("비밀번호", { exact: true })).toHaveAttribute("placeholder", /저장했어요/);
     await page.keyboard.press("Escape");
     await page.getByRole("button", { name: "심사 요청하기" }).click();
 
     await expect(page.locator('[data-slot="submission-status"]')).toHaveText("심사 대기");
     await expect(page.getByRole("list", { name: "심사 기록" }).locator('[data-event="agent-note"]')).toContainText("첫 버전이에요.");
-    await expect(page.locator('[data-slot="review-account"]')).toHaveText("review@example.com / 시험용");
+    await expect(page.locator('[data-slot="review-account"]')).toContainText("아이디: review@example.com");
+    await expect(page.locator('[data-slot="review-account"]')).toContainText("비밀번호: 시험용-비밀");
 
     const submission = page.url();
 
@@ -276,6 +286,46 @@ test("개발자가 본보기 앱의 주소로 커넥터를 등록해 도메인�
     await page.goto(`${SHELL_URL}/apps`);
     await expect(page.locator(`[data-app="${slug}"]`)).toContainText("할 일 카드");
     await page.request.delete(`${SHELL_URL}/api/apps/${slug}`);
+});
+
+test("지켜지는 본보기 앱을 「MCP 서버 연결」의 연결하기로 맺으면 시험용 인가 서버를 지나 제출 화면으로 돌아와 도구 표가 찬다", async ({ page }) =>
+{
+    test.setTimeout(90_000);
+
+    const tag = Math.random().toString(36).slice(2, 8);
+    const appId = `secure-${tag}`;
+    // ⚠ 보호 자원 메타데이터의 자원이 `/secure/mcp` 그대로라 주소에 꼬리를 달지 못한다. 커넥터는 주소 하나에 하나라 지난 실행이 등록해 두었으면 그것을 쓴다(파일 장부)
+    const url = `${SAMPLE_APP_URL}/secure/mcp`;
+
+    await ensureProfile(page);
+
+    const registered = await page.request.post("/api/dev/connectors", { data: { url, name: "지켜지는 카드", slug: `secure-cards-${tag}` } });
+
+    expect([200, 201, 409]).toContain(registered.status());
+
+    await page.goto("/apps");
+    await page.getByLabel("묶음 ZIP").setInputFiles({ name: `${appId}.zip`, mimeType: "application/zip", buffer: bundle(appId, url) });
+    await page.getByRole("button", { name: "올리기" }).click();
+    await page.locator(`[data-bundle="${appId}"]`).getByRole("button", { name: "제출하기" }).click();
+    await page.getByRole("tab", { name: "MCP" }).click();
+    await page.getByRole("button", { name: "다시 연결" }).click();
+
+    const connect = page.getByRole("dialog", { name: "MCP 서버 연결" });
+
+    await expect(connect.locator('[data-slot="redirect-uri"]')).toContainText("/oauth/callback");
+    await connect.getByRole("button", { name: /^(연결하기|다시 연결)$/ }).click();
+
+    // 개발자의 인가 서버(본보기 앱의 시험용 인가 서버)에서 허용하면 콘솔의 콜백을 지나 제출 화면의 MCP 탭으로 돌아온다
+    await page.getByRole("button", { name: "허용" }).click();
+    await expect(page).toHaveURL(/\/versions\/[^/]+\/submit/);
+
+    const back = page.getByRole("dialog", { name: "MCP 서버 연결" });
+
+    await expect(back.getByRole("status")).toHaveText("연결하고 다시 스캔했어요.");
+    await expect(back.locator('[data-slot="oauth-status"]')).toContainText("연결했어요");
+    await back.getByRole("button", { name: "닫기" }).click();
+    await expect(page.getByRole("table", { name: "도구" }).locator('[data-tool="list_cards"]')).toBeVisible();
+    await page.screenshot({ path: test.info().outputPath("console-oauth-connected.png") });
 });
 
 test("콘솔의 사이드바는 내 앱 · 커넥터 · 개발자 프로필이고, 심사자에게는 심사가 더 선다", async ({ page }) =>

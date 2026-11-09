@@ -17,6 +17,7 @@
 | `webhooks.ts` | 장부의 사건을 번호와 종류만 실은 앱 웹훅으로 옮긴다 |
 | `conversation.ts` | 읽기 API 가 돌려주는 범위. 앱의 권한이 정한다 |
 | `widget.ts` · `bridge.ts` | 화면 틀 고르기(MCP Apps · ChatGPT), CSP(창과 화면 출처는 열지 않는 `CspGuard`), 화면의 설명 · 도는 동안의 글, 화면과 호스트 사이 다리의 메시지(파일 · 모달 · 목록 · 진행 · 취소 · `tool-input-partial` · `tool-cancelled` 까지, ChatGPT 의 앱에서 열기 · 화면 안의 이동 · `openExternal` 의 되돌아올 곳). 옛 이름 `openai/visibility: "private"` 도 모델에게 숨긴다 |
+| `place.ts` | 앱 화면이 서는 자리(2026-11-09): 사람이 보는 자리(`WidgetPlace`: 대화 · 곁칸 · 크게 보기 · 작은 창)와 앱에게 알리는 표시 방식의 대응(`displayModeOf`, 곁칸은 `fullscreen`) · 사람이 옮길 수 있는 자리(`switchPlaces`) · 화면이 요청한 방식으로 옮길 자리(`nextPlace`) · 칸의 크기(`containerDimensionsOf`) · 자리마다 화면 하나(`withPlace`) |
 | `sandbox.ts` | 화면의 출처(7b-1): 이름 짓기(`ui.domain` · `openai/widgetDomain` 이나 `app--<앱 번호>`) · 출처의 틀 · Host 에서 이름 읽기, `ui.permissions` → `allow`, 테두리, 목록과 읽은 답의 `_meta` 합치기, 프록시에 보내는 리소스 알림 |
 | `catalog.ts` | 앱 서버의 목록 여러 쪽(`nextCursor`)과 리소스 틀이 주소에 맞는지 |
 | `files.ts` | ChatGPT 의 파일 칸(`openai/fileParams`)을 서버의 파일로 다시 채우는 규칙과, 쓰는 중인 넣은 값을 닫아 읽기(`recoverJson`) |
@@ -36,6 +37,8 @@
 | `connector-catalog.ts` | 운영이 미리 넣는 기본 커넥터 카탈로그(`CONNECTOR_CATALOG`, 문서로 확인한 공개 MCP 서버, 로고는 svgl 에서 받은 창의 `/connector-logos/` 경로)와 그 줄을 커넥터로 옮기기(`catalogConnector`) |
 | `publisher.ts` | 개발자 프로필(사람 하나에 하나)의 모양과 칸 읽기(`readPublisher`) |
 | `bundle.ts` | 앱 묶음(7c-2): Agent Plugins 포터블 형식의 ZIP 을 풀어 둔 글을 읽고 검사(`readBundle`: 서버 하나 · 훅 없음 · 스킬 머리 · 우리 칸 `extensions["os-playground"]`), 묶음 → 매니페스트, 판의 모양(`AppVersion`) |
+| `bundle-review.ts` | 묶음이 정하는 리뷰와 게시의 칸(ChatGPT 의 제출과 같다): `com.openai.review.test_cases` 의 성공 · 실패 케이스 · 데모 영상과 `publication` 의 나라 · 번역 · 릴리스 노트(`readReviewPackage`). 모자란 케이스는 ZIP 을 막지 않고 제출이 막으며, 리뷰 계정(`test_credentials` · `reviewer_instructions`)은 거절한다 |
+| `review-account.ts` | 리뷰 계정(ChatGPT 의 Reviewer credentials): 아이디 · 비밀번호(로그인 URL https · 아이디 · 비밀번호, 테넌트 · 순서 2000자는 고를 수 있다)와 심사용 메일(`OS_REVIEW_EMAIL`)을 초대해 두는 메일 방식(`readReviewAccount`) · 비워 저장한 비밀번호는 앞서 봉인한 것을 잇기(`mergeAccount`) · 빠진 것(`accountMissing`) · 비밀번호 없는 화면용 모양(`accountView`) · 심사자가 읽는 글(`accountText`). 봉인은 커널이 한다 |
 | `bundle-logo.ts` | 묶음의 로고: 판에 담는 모양(`BundleLogo`) · 바이트 검사(`checkLogo`: 머리로 PNG · JPEG · WebP · SVG, 256KB, 안전하지 않은 SVG 거절) · 화면이 그릴 로고의 자리(`AppLogo`: 정적 파일 · 스토어 목록의 판) |
 | `analytics.ts` | 콘솔의 애널리틱스(7d-2): 설치한 조직들의 쓰임새를 UTC 의 날마다 · 도구마다 · 판마다 모은다(`appAnalytics`). 조직을 가리는 칸은 받지 않는다 |
 | `shared-conversations.ts` | 콘솔의 공유된 대화(7d-3): 세션 거르기(`filterSessions`: 도구 · 실패 · 글)와 요약(`conversationInsights`) |

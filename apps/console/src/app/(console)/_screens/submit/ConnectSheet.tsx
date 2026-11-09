@@ -4,21 +4,24 @@ import { useState, type ReactNode } from "react";
 
 import { StatusBadge } from "@os-playground/blocks/status-badge";
 import { Button } from "@os-playground/ui/components/button";
-import { Field, FieldLabel } from "@os-playground/ui/components/field";
+import { Field, FieldDescription, FieldLabel } from "@os-playground/ui/components/field";
 import { Input } from "@os-playground/ui/components/input";
 import { Sheet, SheetClose, SheetContent, SheetHeader, SheetTitle } from "@os-playground/ui/components/sheet";
 import { Spinner } from "@os-playground/ui/components/spinner";
 import { CircleCheck, Copy, RefreshCw, X } from "@os-playground/ui/icons";
 
-import { authName, domainBadge, serverJson, toolsBadge } from "@/lib/mcp-tab";
+import { ErrorText } from "@/components/screen/ErrorText";
+import { authName, challengePreview, checkedLabel, connectionLine, domainBadge, domainState, serverJson, toolsBadge } from "@/lib/mcp-tab";
 import type { DevConnectorRow } from "@/lib/store";
 
 /**
  * 「MCP 서버 연결」 시트. ChatGPT 의 MCP 탭처럼 서버 주소 · 인증 · `mcp.json` 의 서버 줄을 보이고, 다시 스캔과 도메인 확인을 한다.
- * 커넥터가 아직 없으면 이 서버 주소로 등록하는 단추가 선다.
+ * 커넥터가 아직 없으면 이 서버 주소로 등록하는 단추가 선다. 지켜지는 서버면 「OAuth 연결」로 개발자가 제 서버에 로그인해(B2) 스캔이 그 토큰으로 도구를 읽는다.
  *
  * ⚠ 주소 · 인증 · 고급 인증 설정(CIMD · OAuth 클라이언트)은 묶음의 `mcp.json` 이 정해 여기서 고치지 않는다.
- * ⚠ 도메인 확인은 커넥터 호스트의 잘 알려진 주소에 토큰을 글 그대로 두는 것이다. 도전 주소는 커넥터마다 하나로 정해져 있다.
+ * ⚠ 도메인 확인은 도전 주소(비우면 MCP 서버의 origin, ChatGPT 의 Challenge Base URL 과 같다)의 잘 알려진 주소에 토큰을 글 그대로 두는 것이다.
+ *    도전 주소는 확인하기 전에만 고르고, 확인한 뒤에는 다시 스캔 · 제출이 같은 주소로 다시 확인한다. 화면에서는 「토큰을 둘 주소」라 부른다.
+ * ⚠ 저장한 도전 주소를 입력칸의 처음 값으로 쓰므로, 부르는 쪽은 커넥터가 바뀌면 `key` 로 시트를 새로 세운다.
  */
 interface ConnectSheetProps
 {
@@ -26,12 +29,16 @@ interface ConnectSheetProps
     readonly onOpenChange: (open: boolean) => void;
     readonly url: string;
     readonly row: DevConnectorRow | undefined;
-    readonly busy: "scan" | "verify" | "register" | null;
+    readonly busy: ConnectBusy;
     readonly note: string | null;
     readonly onScan: () => void;
-    readonly onVerify: () => void;
+    readonly onVerify: (base: string) => void;
     readonly onRegister: () => void;
+    readonly onConnect: () => void;
+    readonly onDisconnect: () => void;
 }
+
+export type ConnectBusy = "scan" | "verify" | "register" | "connect" | "disconnect" | null;
 
 function CopyButton({ text, label }: { readonly text: string; readonly label: string })
 {
@@ -41,6 +48,20 @@ function CopyButton({ text, label }: { readonly text: string; readonly label: st
         <Button variant="ghost" size="icon-sm" aria-label={copied ? `${label} 복사했어요` : `${label} 복사하기`} onClick={() => void navigator.clipboard?.writeText(text).then(() => setCopied(true)).catch(() => undefined)}>
             {copied ? <CircleCheck /> : <Copy />}
         </Button>
+    );
+}
+
+/** 도메인 증명의 한 줄(주소 · 토큰). 값과 복사 단추 */
+function ProofRow({ label, value, slot }: { readonly label: string; readonly value: string; readonly slot?: string })
+{
+    return (
+        <div className="flex items-start gap-2">
+            <div className="flex min-w-0 flex-1 flex-col gap-1">
+                <span className="text-muted-foreground">{label}</span>
+                <code data-slot={slot} className="break-all text-[length:var(--ui-text-xs)]">{value}</code>
+            </div>
+            <CopyButton text={value} label={label} />
+        </div>
     );
 }
 
@@ -54,12 +75,47 @@ function Section({ title, children }: { readonly title: string; readonly childre
     );
 }
 
-export function ConnectSheet({ open, onOpenChange, url, row, busy, note, onScan, onVerify, onRegister }: ConnectSheetProps)
+/** 「OAuth 연결」: 연결 상태 · 인가 서버에 적을 리디렉션 주소 · 연결하기와 끊기 */
+function OAuthSection({ row, busy, onConnect, onDisconnect }: { readonly row: DevConnectorRow; readonly busy: ConnectBusy; readonly onConnect: () => void; readonly onDisconnect: () => void })
+{
+    const line = connectionLine(row);
+
+    if (line === undefined)
+    {
+        return null;
+    }
+
+    return (
+        <Section title="OAuth 연결">
+            <span className="flex items-center gap-2 font-medium" data-slot="oauth-status">
+                {line.ok ? <CircleCheck className="size-4 text-success" /> : <X className="size-4 text-destructive" />}
+                {line.text}
+            </span>
+            {row.connection?.redirectUri === undefined
+                ? null
+                : (
+                    <div className="flex flex-col gap-3 rounded-xl border px-4 py-3">
+                        <ProofRow label="리디렉션 주소" value={row.connection.redirectUri} slot="redirect-uri" />
+                        <p className="text-muted-foreground">인가 서버에 등록해 주세요.</p>
+                    </div>
+                )}
+            <span className="flex gap-2">
+                <Button onClick={onConnect} disabled={busy !== null}>{busy === "connect" ? <Spinner /> : null}{line.action}</Button>
+                {row.connection?.status === "connected" ? <Button variant="outline" onClick={onDisconnect} disabled={busy !== null}>{busy === "disconnect" ? <Spinner /> : null}연결 끊기</Button> : null}
+            </span>
+        </Section>
+    );
+}
+
+export function ConnectSheet({ open, onOpenChange, url, row, busy, note, onScan, onVerify, onRegister, onConnect, onDisconnect }: ConnectSheetProps)
 {
     const domain = domainBadge(row);
     const tools = toolsBadge(row?.scan);
     const json = serverJson(url);
-    const verified = row?.connector.status === "verified";
+    const state = domainState(row);
+    const verified = state === "verified";
+    const [base, setBase] = useState(row?.connector.challengeBase ?? "");
+    const preview = row === undefined ? undefined : verified ? { url: row.challenge.url } : challengePreview(url, base, row.challenge.url);
 
     return (
         <Sheet open={open} onOpenChange={(value) => onOpenChange(value)}>
@@ -80,10 +136,10 @@ export function ConnectSheet({ open, onOpenChange, url, row, busy, note, onScan,
                         </Field>
                         <Field>
                             <FieldLabel htmlFor="mcp-auth">인증</FieldLabel>
-                            <Input id="mcp-auth" readOnly value={row === undefined ? "등록하면 스캔해서 알아내요" : authName(row.connector.auth.type)} />
+                            <Input id="mcp-auth" readOnly value={row === undefined ? "등록 전" : authName(row.connector.auth.type)} />
                         </Field>
                         <Section title="인증 설정">
-                            <p className="text-muted-foreground">고급 인증(CIMD · OAuth 클라이언트)은 묶음의 <code className="rounded bg-muted px-1">mcp.json</code>에서 읽어요. 클라이언트 비밀은 묶음에 넣지 마세요.</p>
+                            <p className="text-muted-foreground">클라이언트 비밀은 묶음에 넣지 마세요.</p>
                             <div className="overflow-hidden rounded-xl border">
                                 <div className="flex items-center justify-between border-b px-4 py-2">
                                     <span className="text-muted-foreground">JSON</span>
@@ -95,7 +151,6 @@ export function ConnectSheet({ open, onOpenChange, url, row, busy, note, onScan,
                         {row === undefined
                             ? (
                                 <Section title="등록">
-                                    <p className="text-muted-foreground">등록하면 도구를 읽고 도메인을 확인할 수 있어요.</p>
                                     <div><Button onClick={onRegister} disabled={busy !== null}>{busy === "register" ? <Spinner /> : null}등록하기</Button></div>
                                 </Section>
                             )
@@ -107,38 +162,32 @@ export function ConnectSheet({ open, onOpenChange, url, row, busy, note, onScan,
                                                 {busy === "scan" ? <Spinner /> : <RefreshCw />}
                                                 다시 스캔
                                             </Button>
-                                            {busy === "scan" ? <span role="status" className="text-muted-foreground">도구를 읽는 중이에요</span> : null}
+                                            {busy === "scan" ? <span role="status" className="text-muted-foreground">도구를 읽는 중</span> : null}
                                         </span>
                                     </div>
+                                    <OAuthSection row={row} busy={busy} onConnect={onConnect} onDisconnect={onDisconnect} />
                                     <Section title="도메인 확인">
                                         <span className="flex items-center gap-2 font-medium" data-slot="domain-status">
                                             {verified ? <CircleCheck className="size-4 text-success" /> : <X className="size-4 text-destructive" />}
-                                            {verified ? "도메인을 확인했어요" : "도메인을 아직 확인하지 않았어요"}
+                                            {verified ? "확인했어요" : state === "lapsed" ? "토큰을 찾지 못해 확인이 풀렸어요" : "아직 확인하지 않았어요"}
                                         </span>
+                                        <p className="text-muted-foreground">{verified ? "아래 토큰을 그대로 두세요." : "아래 토큰을 아래 주소에 올리고 「도메인 확인」을 눌러 주세요."}</p>
+                                        {verified && row.connector.verifiedAt !== undefined ? <p className="text-muted-foreground" data-slot="domain-checked">마지막 확인: {checkedLabel(row.connector.verifiedAt)}</p> : null}
                                         {verified
                                             ? null
                                             : (
-                                                <>
-                                                    <p className="text-muted-foreground">서버가 아래 주소에서 토큰을 그대로 내려 주면 확인돼요.</p>
-                                                    <div className="flex flex-col gap-3 rounded-xl border px-4 py-3">
-                                                        <div className="flex items-start gap-2">
-                                                            <div className="flex min-w-0 flex-1 flex-col gap-1">
-                                                                <span className="text-muted-foreground">주소</span>
-                                                                <code className="break-all text-[length:var(--ui-text-xs)]">{row.challenge.url}</code>
-                                                            </div>
-                                                            <CopyButton text={row.challenge.url} label="주소" />
-                                                        </div>
-                                                        <div className="flex items-start gap-2">
-                                                            <div className="flex min-w-0 flex-1 flex-col gap-1">
-                                                                <span className="text-muted-foreground">토큰</span>
-                                                                <code data-slot="challenge-token" className="break-all text-[length:var(--ui-text-xs)]">{row.challenge.token}</code>
-                                                            </div>
-                                                            <CopyButton text={row.challenge.token} label="토큰" />
-                                                        </div>
-                                                    </div>
-                                                    <div><Button onClick={onVerify} disabled={busy !== null}>{busy === "verify" ? <Spinner /> : null}도메인 확인</Button></div>
-                                                </>
+                                                <Field>
+                                                    <FieldLabel htmlFor="challenge-base">토큰을 둘 주소 (선택)</FieldLabel>
+                                                    <Input id="challenge-base" value={base} onChange={(event) => setBase(event.target.value)} placeholder="예: https://example.com" autoComplete="off" />
+                                                    <FieldDescription>서버 주소와 다를 때만 적어 주세요.</FieldDescription>
+                                                    {preview?.problem === undefined ? null : <ErrorText size="sm">{preview.problem}</ErrorText>}
+                                                </Field>
                                             )}
+                                        <div data-slot="domain-proof" className="flex flex-col gap-3 rounded-xl border px-4 py-3">
+                                            <ProofRow label={verified ? "토큰을 둘 주소" : "주소"} value={preview?.url ?? row.challenge.url} />
+                                            <ProofRow label="토큰" value={row.challenge.token} slot="challenge-token" />
+                                        </div>
+                                        {verified ? null : <div><Button onClick={() => onVerify(base)} disabled={busy !== null || preview?.problem !== undefined}>{busy === "verify" ? <Spinner /> : null}도메인 확인</Button></div>}
                                     </Section>
                                 </>
                             )}

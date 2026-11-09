@@ -166,6 +166,15 @@ export const appStoreContract = (make: () => Promise<Store>): void =>
         expect(await store.saveReviewDraft({ versionId: fresh(), releaseNotes: "없는 판", now: "2026-11-05T03:00:00.000Z" })).toBeUndefined();
     });
 
+    it("리뷰 초안은 봉인한 리뷰 계정을 받은 그대로 돌려주고 장부가 풀지 않는다", async () =>
+    {
+        const { store, bundleId, appId } = await ready(make);
+        const versionId = (await store.addVersion(version(bundleId, appId, "d2", "2026-11-05T01:00:00.000Z")))?.version.id ?? "";
+
+        await store.saveReviewDraft({ versionId, releaseNotes: "첫 판", sealedAccount: "v1.k.i.c", now: "2026-11-05T02:00:00.000Z" });
+        expect(await store.getReviewDraft(versionId)).toEqual({ versionId, releaseNotes: "첫 판", sealedAccount: "v1.k.i.c", updatedAt: "2026-11-05T02:00:00.000Z" });
+    });
+
     it("판을 지우면 그 초안도 지워지고 판 목록에서 빠진다. 제출이나 스토어의 목록이 가리키는 판은 지우지 않고 false 다", async () =>
     {
         const { store, publisherId, bundleId, appId } = await ready(make);

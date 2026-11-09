@@ -16,6 +16,7 @@ import { toolPermissionContract } from "./contract-tool-permissions";
 import { browserContract } from "./contract-browser";
 import { appEvalContract } from "./contract-app-evals";
 import { appStoreContract } from "./contract-app-store";
+import { connectorConnectionContract } from "./contract-connector-connections";
 import { marketplaceContract } from "./contract-marketplace";
 import { appSubscriptionContract } from "./contract-app-subscriptions";
 import { channelContract } from "./contract-channels";
@@ -307,6 +308,7 @@ export const storeContract = (name: string, make: () => Promise<Store>): void =>
         transcriptContract(ready, A, B);
         systemTurnContract(ready, A, B);
         marketplaceContract(ready);
+        connectorConnectionContract(ready);
         appStoreContract(make);
         appEvalContract(make);
         environmentContract(ready, A, B);
