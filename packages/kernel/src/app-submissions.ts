@@ -1,4 +1,6 @@
 import {
+    accountMissing,
+    accountText,
     approveTools,
     checksPass,
     firstReview,
@@ -16,6 +18,7 @@ import {
 } from "@os-playground/apps";
 import { Option, Schema } from "effect";
 
+import { draftAccount, reviewEmail } from "./app-drafts";
 import { openVault, sealJson } from "./app-auth/credentials";
 import { myPublisher, rescanConnector } from "./connectors";
 import { personOf, type KernelConfig } from "./config";
@@ -90,11 +93,20 @@ export const submitVersion = async (versionId: string, input: { readonly account
         return { ok: false, status: 409, reason: "이미 낸 판이에요. 고쳤으면 새 판을 올려 주세요." };
     }
 
-    const review = reviewInfoOf(version.read, await config.store.getReviewDraft(versionId));
+    const draft = await config.store.getReviewDraft(versionId);
+    const review = reviewInfoOf(version.read, draft);
 
     if (!review.ok)
     {
         return { ok: false, status: 400, reason: review.reason };
+    }
+
+    const structured = draftAccount(versionId, draft, config);
+    const missing = structured === undefined && (input.account ?? "").trim() !== "" ? undefined : accountMissing(structured);
+
+    if (missing !== undefined)
+    {
+        return { ok: false, status: 400, reason: missing };
     }
 
     const checks = await versionChecks(version, config, now);
@@ -109,7 +121,7 @@ export const submitVersion = async (versionId: string, input: { readonly account
     const human = needsReviewer(version.read, published?.read);
     const id = crypto.randomUUID();
     const vault = openVault(config);
-    const account = (input.account ?? "").trim();
+    const account = structured === undefined ? (input.account ?? "").trim() : accountText(structured, reviewEmail());
     const sealedAccount = account === "" || !vault.ok ? undefined : sealJson(vault.key, { account }, accountContext(id));
     const submission = await config.store.saveSubmission({
         id,

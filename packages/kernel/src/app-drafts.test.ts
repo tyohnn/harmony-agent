@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { strToU8, zipSync } from "fflate";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-import { deleteDraftVersion, reviewDraftView, saveReviewDraft } from "./app-drafts";
+import { deleteDraftVersion, draftAccount, reviewDraftView, saveReviewDraft } from "./app-drafts";
 import { installOwnVersion, uploadBundle } from "./app-bundles";
 import { submitVersion } from "./app-submissions";
 import { kernelEnv, kernelFor, type KernelConfig } from "./config";
@@ -95,7 +95,7 @@ describe("리뷰 초안", () =>
         expect(await saveReviewDraft(versionId, { videoUrl: "http://v" }, dev.config)).toMatchObject({ ok: false, status: 400 });
     });
 
-    it("데모 영상이 없으면 제출하지 못하고, 초안에 영상과 릴리스 노트를 적으면 리뷰 정보를 지나 검사로 간다", async () =>
+    it("데모 영상이 없으면 제출하지 못하고, 초안에 영상 · 릴리스 노트 · 리뷰 계정을 적으면 리뷰 정보를 지나 검사로 간다", async () =>
     {
         const dev = await developer();
         const versionId = await dev.upload("1.0.0");
@@ -104,6 +104,8 @@ describe("리뷰 초안", () =>
         await saveReviewDraft(versionId, { releaseNotes: "첫 판이에요." }, dev.config);
         expect(await submitVersion(versionId, {}, dev.config)).toEqual({ ok: false, status: 400, reason: "데모 영상 주소를 적어 주세요." });
         await saveReviewDraft(versionId, { releaseNotes: "첫 판이에요.", videoUrl: "https://v.example.com/demo" }, dev.config);
+        expect(await submitVersion(versionId, {}, dev.config)).toEqual({ ok: false, status: 400, reason: "리뷰 계정을 적어 주세요." });
+        await saveReviewDraft(versionId, { releaseNotes: "첫 판이에요.", videoUrl: "https://v.example.com/demo", account: { method: "password", loginUrl: "https://x.example.com/login", username: "r", password: "p" } }, dev.config);
         expect(await submitVersion(versionId, {}, dev.config)).toMatchObject({ ok: false, status: 422 });
     });
 
@@ -126,6 +128,59 @@ describe("리뷰 초안", () =>
             now: "2026-11-08T00:00:00.000Z",
         });
         expect(await saveReviewDraft(versionId, { releaseNotes: "고침" }, dev.config)).toMatchObject({ ok: false, status: 409 });
+    });
+});
+
+describe("리뷰 계정", () =>
+{
+    const PASSWORD = { method: "password", loginUrl: "https://app.example.com/review-login", username: "reviewer@example.com", password: "비밀-1" };
+
+    it("리뷰 계정을 저장하면 봉인해 초안에 두고, 다시 읽을 때는 비밀번호 없이 저장됐다는 것만 돌려준다", async () =>
+    {
+        const dev = await developer();
+        const versionId = await dev.upload("1.0.0");
+        const saved = await saveReviewDraft(versionId, { releaseNotes: "첫 판", account: PASSWORD }, dev.config);
+
+        expect(saved).toMatchObject({ ok: true, draft: { account: { method: "password", username: "reviewer@example.com", hasPassword: true } } });
+        expect(JSON.stringify(saved)).not.toContain("비밀-1");
+        expect(JSON.stringify(await reviewDraftView(versionId, dev.config))).not.toContain("비밀-1");
+        expect((await dev.config.store.getReviewDraft(versionId))?.sealedAccount).not.toContain("비밀-1");
+    });
+
+    it("비밀번호를 비워 저장하면 앞서 봉인한 비밀번호를 그대로 두고, 계정을 싣지 않은 저장은 계정을 그대로 둔다", async () =>
+    {
+        const dev = await developer();
+        const versionId = await dev.upload("1.0.0");
+
+        await saveReviewDraft(versionId, { account: PASSWORD }, dev.config);
+        await saveReviewDraft(versionId, { account: { ...PASSWORD, username: "other@example.com", password: "" } }, dev.config);
+        await saveReviewDraft(versionId, { releaseNotes: "노트만" }, dev.config);
+
+        const draft = await dev.config.store.getReviewDraft(versionId);
+
+        expect(draftAccount(versionId, draft, dev.config)).toEqual({ ...PASSWORD, username: "other@example.com" });
+    });
+
+    it("메일 방식은 OS_REVIEW_EMAIL 이 있을 때만 받는다", async () =>
+    {
+        const dev = await developer();
+        const versionId = await dev.upload("1.0.0");
+        const saved = process.env.OS_REVIEW_EMAIL;
+
+        delete process.env.OS_REVIEW_EMAIL;
+        expect(await saveReviewDraft(versionId, { account: { method: "email", invited: true } }, dev.config)).toMatchObject({ ok: false, status: 400 });
+        process.env.OS_REVIEW_EMAIL = "review@os-playground.example";
+        expect(await saveReviewDraft(versionId, { account: { method: "email", invited: true } }, dev.config)).toMatchObject({ ok: true, draft: { account: { method: "email", invited: true } } });
+        expect(await reviewDraftView(versionId, dev.config)).toMatchObject({ reviewEmail: "review@os-playground.example" });
+
+        if (saved === undefined)
+        {
+            delete process.env.OS_REVIEW_EMAIL;
+        }
+        else
+        {
+            process.env.OS_REVIEW_EMAIL = saved;
+        }
     });
 });
 
