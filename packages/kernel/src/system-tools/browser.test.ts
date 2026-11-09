@@ -5,7 +5,7 @@ import { answerBrowserCommand, createBrowserLink, nextBrowserCommand, type Clock
 import { forgetSessions } from "../sessions";
 import type { KernelConfig } from "../config";
 import { tempRoot, type TempRoot } from "../testing/root";
-import { browserTools, PAGE_TEXT_LIMIT } from "./browser";
+import { browserTools, PAGE_TEXT_LIMIT, SNAPSHOT_LIMIT } from "./browser";
 import type { SystemTool, ToolCaller } from "./registry";
 import { toolsFor } from "./registry";
 
@@ -184,5 +184,24 @@ describe("사람의 브라우저 도구", () =>
         expect(seen.slice(kinds).map((each) => each.kind)).toEqual(["tabs"]);
         expect((await toolNamed(tools, "browser.type").call({ ref: "e2", text: "보낼 글" }, caller, me)).ok).toBe(false);
         expect(seen.some((each) => each.kind === "type")).toBe(false);
+    });
+    it("browser.snapshot 은 한 번에 실을 글자 수를 확장에 넘기고, offset · find 를 그대로 넘긴다 — 긴 쪽 하나가 컨텍스트를 채우지 않게 한다", async () =>
+    {
+        const person = crypto.randomUUID();
+        const token = await linkedExtension(person);
+        const seen: Array<{ kind: string; input: unknown }> = [];
+        const tools = browserTools(extensionClock(token, () => ({ text: "쪽" }), seen));
+        const caller: ToolCaller = { sessionId: await sessionWith(person, { dm: true, said: said(person) }), instanceId: "i" };
+        const snapshot = toolNamed(tools, "browser.snapshot");
+
+        await snapshot.call({}, caller, me);
+        await snapshot.call({ offset: 120, find: "결제" }, caller, me);
+
+        expect(seen.filter((each) => each.kind === "snapshot").map((each) => each.input)).toEqual([
+            { interactive: false, limit: SNAPSHOT_LIMIT },
+            { interactive: false, limit: SNAPSHOT_LIMIT, offset: 120, find: "결제" },
+        ]);
+        expect(SNAPSHOT_LIMIT).toBeLessThan(PAGE_TEXT_LIMIT);
+        expect((await snapshot.call({ offset: -1 }, caller, me)).ok).toBe(false);
     });
 });
