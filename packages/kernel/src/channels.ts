@@ -4,6 +4,7 @@ import { canCallAgents, canSeeChannel, CHANNEL_MESSAGE_LIMIT, channelAgents, cha
 
 import { listSessions, type SessionSummary } from "./catalog";
 import { coordinatorThreadsOf, type ChannelInfo } from "./channel-context";
+import { notifyMentions } from "./channel-mention-notice";
 import { channelMentionCandidates } from "./channel-mentions";
 import { sendToChannel } from "./channel-session";
 import { coordinatorReplies } from "./channel-thread";
@@ -287,7 +288,15 @@ const leave = async (channel: ChannelScope, message: OutgoingMessage, config: Ke
         ? undefined
         : await config.store.addChannelMessage(config.tenantId, { id: randomUUID(), channel, author: { type: "user", userId: person.userId }, text: message.text.trim(), at: now.toISOString() });
 
-    return context === undefined || posted === undefined ? { kind: "missing" } : { kind: "left", posted, context, person };
+    if (context === undefined || posted === undefined)
+    {
+        return { kind: "missing" };
+    }
+
+    // ⚠ 본문에서 부른 사람에게 알린다(2026-11-09). 받는 에이전트는 부르는 쪽이 따로 고른다
+    await notifyMentions({ channel, messageId: posted.id, channelName: context.name, text: posted.text, by: person }, config, now);
+
+    return { kind: "left", posted, context, person };
 };
 
 /**
@@ -371,6 +380,12 @@ export const replyInThread = async (messageId: string, message: OutgoingMessage,
 
     // ⚠ 끝난 스레드에 사람이 새 말을 남기면 다시 열린 것으로 본다(10c-5)
     await reopenThread(root.id, config);
+
+    // ⚠ 받는 이가 있어 답글이 남을 때만 그 답글에서 부른 사람에게 알린다. 알림은 뿌리 메시지의 스레드를 가리킨다
+    if (reply.kind !== "nobody" && person !== undefined)
+    {
+        await notifyMentions({ channel: root.channel, messageId: root.id, channelName: context.name, text: message.text, by: person }, config);
+    }
 
     switch (reply.kind)
     {
