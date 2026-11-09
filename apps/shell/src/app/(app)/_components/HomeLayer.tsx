@@ -134,7 +134,7 @@ export function HomeLayer({ pathname, current, activeSession, sections, onSearch
                                 </SidebarMenuItem>
                             );
                         })}
-                        {sections.channels.length === 0 ? <li className="px-2 py-1 text-[length:var(--ui-text-xs)] text-muted-foreground">팀에서 프로젝트를 열면 여기에 생겨요.</li> : null}
+                        {sections.channels.length === 0 ? <li className="px-2 py-1 text-[length:var(--ui-text-xs)] text-muted-foreground">아직 프로젝트가 없어요.</li> : null}
                         </>
                     )}
             </NavSection>

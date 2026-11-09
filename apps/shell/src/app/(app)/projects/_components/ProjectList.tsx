@@ -49,7 +49,7 @@ export function ProjectList()
             </div>
             <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-8">
                 {projects?.length === 0
-                    ? <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">아직 프로젝트가 없어요. 「새 프로젝트」로 첫 프로젝트를 만들어 보세요.</p>
+                    ? <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">아직 프로젝트가 없어요.</p>
                     : (
                         <ul className="flex flex-col" aria-busy={projects === null || undefined} data-reveal={projects === null ? undefined : ""}>
                             {projects === null ? PENDING.map((length) => (

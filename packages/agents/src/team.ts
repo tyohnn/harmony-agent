@@ -210,7 +210,7 @@ export const planProject = (spec: ProjectSpec, teams: ReadonlyArray<Team>): Proj
     if (spec.coordinator !== undefined)
     {
         // ⚠ 팀 없이 여는 프로젝트에는 팀원이 없으므로 에이전트면 맡을 수 있다. 사람은 어느 쪽이든 거절한다
-        const pick = spec.originTeamId === undefined && spec.coordinator.type === "instance"
+        const pick = spec.originTeamId === undefined && spec.teamIds.length === 0 && spec.coordinator.type === "instance"
             ? { kind: "picked" as const, coordinator: { type: "instance" as const, instanceId: spec.coordinator.instanceId } }
             : pickCoordinator({ teamIds, invitees: [] }, teams, spec.coordinator);
 

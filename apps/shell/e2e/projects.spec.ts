@@ -77,6 +77,6 @@ test.describe("프로젝트 채널", () =>
         expect(teamless.status()).toBe(400);
         expect(await teamless.json()).toEqual({ error: "팀 없이 열려면 코디네이터로 맡을 에이전트를 골라 주세요." });
         expect(human.status()).toBe(400);
-        expect(await human.json()).toEqual({ error: "코디네이터는 에이전트만 맡을 수 있어요. 함께하는 팀의 에이전트를 골라 주세요." });
+        expect(await human.json()).toEqual({ error: "코디네이터는 에이전트만 맡을 수 있어요. 에이전트를 골라 주세요." });
     });
 });

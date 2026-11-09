@@ -58,11 +58,11 @@ export const POST = asPerson(async (request, _context: unknown, kernel): Promise
         case "opened":
             return Response.json(opened.project, { status: 201 });
         case "unknown_team":
-            return Response.json({ error: "고른 팀을 찾지 못했어요. 팀 목록을 새로 열어 다시 골라 주세요." }, { status: 404 });
+            return Response.json({ error: "고른 팀을 찾지 못했어요. 창을 다시 열어 팀을 골라 주세요." }, { status: 404 });
         case "outsider_coordinator":
             return Response.json({ error: origin === undefined ? "이 에이전트는 코디네이터를 맡을 수 없어요. 다른 에이전트를 골라 주세요." : "코디네이터는 함께하는 팀의 에이전트 가운데서 골라 주세요." }, { status: 400 });
         case "human_coordinator":
-            return Response.json({ error: "코디네이터는 에이전트만 맡을 수 있어요. 함께하는 팀의 에이전트를 골라 주세요." }, { status: 400 });
+            return Response.json({ error: "코디네이터는 에이전트만 맡을 수 있어요. 에이전트를 골라 주세요." }, { status: 400 });
         case "no_coordinator":
             return Response.json({ error: origin === undefined ? "팀 없이 열려면 코디네이터로 맡을 에이전트를 골라 주세요." : "이 팀에는 팀 코디네이터가 없어요. 코디네이터를 고르거나 팀 코디네이터를 정한 뒤 열어 주세요." }, { status: 400 });
         case "long_purpose":
