@@ -200,7 +200,7 @@ describe("제출", () =>
 
         expect(submitted).toMatchObject({ ok: false, status: 422 });
         expect(submitted.ok ? [] : (submitted.checks ?? []).filter((check) => !check.ok).map((check) => check.name)).toEqual(["domain"]);
-        expect((await dev.config.store.connectorByUrl(dev.url))?.verifiedAt).toBeUndefined();
+        expect((await dev.config.store.connectorByUrl(dev.url))?.status).toBe("registered");
     });
 
     it("묶음의 테스트 케이스가 성공 5 · 실패 3 이 아니면 제출하지 못한다", async () =>

@@ -68,6 +68,9 @@ const withProfile = async (config: KernelConfig): Promise<KernelConfig> =>
     return config;
 };
 
+/** 부른 사람의 개발자 프로필 번호 */
+const ownerOf = async (config: KernelConfig): Promise<string> => (await config.store.publisherOfUser(config.principal.kind === "person" ? config.principal.userId : ""))?.id ?? "";
+
 beforeAll(async () =>
 {
     root = mkdtempSync(join(tmpdir(), "kernel-connectors-"));
@@ -82,6 +85,13 @@ beforeAll(async () =>
 
             if (path === "/.well-known/os-playground-challenge")
             {
+                // 시험용: "!500" 이면 도전 주소가 잠깐 장애인 것처럼 답한다
+                if (challenge === "!500")
+                {
+                    response.writeHead(500).end();
+                    return;
+                }
+
                 response.writeHead(200, { "content-type": "text/plain" }).end(`${challenge}\n`);
 
                 return;
@@ -187,7 +197,7 @@ describe("개발자가 등록하는 커넥터", () =>
 
         if (registered.ok)
         {
-            const owner = (await second.store.publisherOfUser(second.principal.kind === "person" ? second.principal.userId : ""))?.id ?? "";
+            const owner = await ownerOf(second);
 
             challenge = "다른 토큰";
             expect(await verifyConnector(registered.connector.id, {}, second)).toMatchObject({ ok: false, status: 422 });
@@ -199,41 +209,58 @@ describe("개발자가 등록하는 커넥터", () =>
         }
     });
 
-    it("도전 주소를 고르면 그 origin 에서 토큰을 찾고 커넥터에 남기며, 받지 않는 도전 주소는 두드리지 않고 422 다", async () =>
+    it("도전 주소를 고르면 그 origin 에서 토큰을 찾아 남기고 보내지 않으면 잇고 빈 글이면 지우며, 받지 않는 도전 주소는 422 다", async () =>
     {
         const config = await withProfile(person("도전 주소"));
         const slug = `b-${tag()}`;
         const url = `${base}/mcp?b=${slug}`;
         const registered = await registerConnector({ url, name: "카드", slug }, config);
-        const owner = (await config.store.publisherOfUser(config.principal.kind === "person" ? config.principal.userId : ""))?.id ?? "";
         const id = registered.ok ? registered.connector.id : "";
-
-        challenge = challengeToken(owner, url);
+        challenge = challengeToken(await ownerOf(config), url);
         expect(await verifyConnector(id, { base: "https://elsewhere.example.com" }, config)).toMatchObject({ ok: false, status: 422 });
         expect(await verifyConnector(id, { base: `${base}/ignored/path` }, config)).toMatchObject({ ok: true, connector: { challengeBase: base, status: "verified" } });
-        expect((await verifyConnector(id, {}, config)).ok ? (await config.store.getConnector(id))?.challengeBase : "x").toBeUndefined();
+        expect((await verifyConnector(id, {}, config)).ok ? (await config.store.getConnector(id))?.challengeBase : "x").toBe(base);
+        expect((await verifyConnector(id, { base: "" }, config)).ok ? (await config.store.getConnector(id))?.challengeBase : "x").toBeUndefined();
     });
 
-    it("확인한 커넥터를 다시 스캔하면 도메인도 다시 확인해, 토큰이 그대로면 확인한 때를 고치고 사라졌으면 확인을 풀어 registered 로 돌린다", async () =>
+    it("확인한 커넥터를 다시 스캔하면 도메인도 다시 확인해, 토큰이 그대로면 확인한 때를 고치고 지금 읽지 못하면 두며 없으면 registered 로 돌린다", async () =>
     {
         const config = await withProfile(person("다시 확인"));
         const slug = `r-${tag()}`;
         const url = `${base}/mcp?r=${slug}`;
         const registered = await registerConnector({ url, name: "카드", slug }, config);
-        const owner = (await config.store.publisherOfUser(config.principal.kind === "person" ? config.principal.userId : ""))?.id ?? "";
+        const owner = await ownerOf(config);
         const id = registered.ok ? registered.connector.id : "";
 
+        const day = (n: number): string => `2026-11-0${n}T00:00:00.000Z`;
+        const rescan = async (body: string, n: number) => ((challenge = body), await rescanConnector(id, config, new Date(day(n))), await config.store.getConnector(id));
+
         challenge = challengeToken(owner, url);
-        await verifyConnector(id, {}, config, new Date("2026-11-01T00:00:00.000Z"));
-        await rescanConnector(id, config, new Date("2026-11-02T00:00:00.000Z"));
-        expect(await config.store.getConnector(id)).toMatchObject({ status: "verified", verifiedAt: "2026-11-02T00:00:00.000Z" });
+        await verifyConnector(id, {}, config, new Date(day(1)));
+        expect(await rescan(challenge, 2)).toMatchObject({ status: "verified", verifiedAt: day(2) });
+        expect(await rescan("!500", 3)).toMatchObject({ status: "verified", verifiedAt: day(2) });
+        expect(await rescan("", 4)).toMatchObject({ status: "registered", verifiedAt: day(2) });
+        expect(await rescan(challengeToken(owner, url), 5)).toMatchObject({ status: "verified", verifiedAt: day(5) });
+    });
 
-        challenge = "";
-        await rescanConnector(id, config, new Date("2026-11-03T00:00:00.000Z"));
-        const lapsed = await config.store.getConnector(id);
+    it("두 프로필: 한 번 확인한 커넥터는 확인이 풀려도 같은 호스트에 토큰을 둔 남이 가져가지 못하고, 주인은 다시 확인한다", async () =>
+    {
+        const first = await withProfile(person("처음 확인한 이"));
+        const second = await withProfile(person("같은 호스트의 남"));
+        const slug = `o-${tag()}`;
+        const url = `${base}/mcp?o=${slug}`;
+        const registered = await registerConnector({ url, name: "카드", slug }, first);
+        const id = registered.ok ? registered.connector.id : "";
 
-        expect(lapsed?.status).toBe("registered");
-        expect(lapsed?.verifiedAt).toBeUndefined();
+        challenge = challengeToken(await ownerOf(first), url);
+        await verifyConnector(id, {}, first);
+        challenge = challengeToken(await ownerOf(second), url);
+        await rescanConnector(id, first);
+
+        expect((await first.store.getConnector(id))?.status).toBe("registered");
+        expect(await verifyConnector(id, {}, second)).toMatchObject({ ok: false, status: 403 });
+        challenge = challengeToken(await ownerOf(first), url);
+        expect(await verifyConnector(id, {}, first)).toMatchObject({ ok: true, connector: { status: "verified", owner: { publisherId: await ownerOf(first) } } });
     });
 
     it("도메인 소유 확인의 토큰은 프로필마다 다르고, 끝의 슬래시가 다른 같은 주소에는 같다", () =>

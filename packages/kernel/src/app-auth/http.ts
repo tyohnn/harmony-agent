@@ -74,21 +74,30 @@ export const postForm = async (url: string, form: Readonly<Record<string, string
 export const postJson = async (url: string, body: unknown, headers: Readonly<Record<string, string>> = {}): Promise<HttpAnswer> =>
     call(url, { method: "POST", headers: { "content-type": "application/json", accept: "application/json", ...headers }, body: JSON.stringify(body), redirect: "error" });
 
+/** 도전 파일을 읽은 결과. 글이 왔거나(200) · 없거나(넘겨주기 · 4xx) · 지금 읽지 못했다(5xx · 늦음 · 닿지 않음 · 막힌 주소) */
+export type ChallengeFetch = { readonly kind: "body"; readonly body: string } | { readonly kind: "missing" } | { readonly kind: "unreadable" };
+
 /**
- * 글 하나를 읽는다(도메인 소유 확인의 도전, 7c). 닿지 않거나 늦거나 200 이 아니면 빈 글이다.
+ * 도메인 소유 확인의 도전 파일을 읽는다(7c).
  *
- * ⚠ 넘겨주기를 따라가지 않는다. 따라가면 다른 도메인에 둔 토큰으로 그 도메인을 확인하게 된다. 글은 4KB 까지만 본다.
+ * ⚠ 넘겨주기를 따라가지 않고 없는 것으로 본다. 따라가면 다른 도메인에 둔 토큰으로 그 도메인을 확인하게 된다. 글은 4KB 까지만 본다.
+ * ⚠ 「없음」과 「지금 읽지 못함」을 가른다. 다시 확인할 때 잠깐의 장애로 확인을 풀지 않기 위해서다.
  */
-export const getText = async (url: string): Promise<string> =>
+export const getChallenge = async (url: string): Promise<ChallengeFetch> =>
 {
     try
     {
-        const response = await guardedFetch(url, { headers: { accept: "text/plain" }, redirect: "error", signal: AbortSignal.timeout(TIMEOUT_MS) });
+        const response = await guardedFetch(url, { headers: { accept: "text/plain" }, redirect: "manual", signal: AbortSignal.timeout(TIMEOUT_MS) });
 
-        return response.status === 200 ? (await response.text()).slice(0, 4096) : "";
+        if (response.status === 200)
+        {
+            return { kind: "body", body: (await response.text()).slice(0, 4096) };
+        }
+
+        return response.status >= 300 && response.status < 500 ? { kind: "missing" } : { kind: "unreadable" };
     }
     catch
     {
-        return "";
+        return { kind: "unreadable" };
     }
 };

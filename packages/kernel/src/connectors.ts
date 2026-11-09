@@ -27,7 +27,7 @@ import type { Store } from "@os-playground/agents";
 
 import { listAllTools } from "./app-catalog";
 import { probe } from "./app-auth/discovery";
-import { getText } from "./app-auth/http";
+import { getChallenge } from "./app-auth/http";
 import { getApp } from "./apps";
 import { personOf, type KernelConfig } from "./config";
 import { withAppClient } from "./mcp-client";
@@ -178,20 +178,28 @@ export const scanConnector = async (connector: Connector, config: KernelConfig, 
     }
 };
 
-/** 커넥터의 도전 주소에 그 주인의 토큰이 있는가 */
-const challengeHolds = async (connector: Connector, publisherId: string, base: string | undefined): Promise<{ readonly ok: boolean; readonly where: string | undefined }> =>
+type ChallengeCheck = { readonly result: "held" | "missing" | "unreadable"; readonly where: string | undefined };
+
+/** 커넥터의 도전 주소에 그 주인의 토큰이 있는가. 토큰이 다른 글이면 없는 것이고, 지금 읽지 못했으면 그대로 알린다 */
+const checkChallenge = async (connector: Connector, publisherId: string, base: string | undefined): Promise<ChallengeCheck> =>
 {
     const where = challengeUrl(connector.url, base);
-    const body = where === undefined ? "" : await getText(where);
+    const read = where === undefined ? { kind: "missing" as const } : await getChallenge(where);
 
-    return { ok: challengeMatches(body, challengeToken(publisherId, connector.url)), where };
+    if (read.kind !== "body")
+    {
+        return { result: read.kind, where };
+    }
+
+    return { result: challengeMatches(read.body, challengeToken(publisherId, connector.url)) ? "held" : "missing", where };
 };
 
 /**
  * 스캔하고 장부에 덧붙인다. 두드릴 수 없었으면 커넥터를 `broken` 으로, 다시 닿으면 원래 상태로 돌린다.
  *
- * ⚠ 확인한 개발자의 커넥터는 닿을 때마다 도메인도 다시 확인한다(제출할 때 · 하루 한 번의 다시 스캔 · 「다시 스캔」). 토큰이 그대로면 확인한 때를
- *    지금으로 고치고, 사라졌으면 확인을 풀어 `registered` 로 돌린다. 서버가 닿지 않을 때는 도메인을 탓하지 않고 확인을 둔다.
+ * ⚠ 한 번 확인한 개발자의 커넥터는 닿을 때마다 도메인도 다시 확인한다(제출할 때 · 하루 한 번의 다시 스캔 · 「다시 스캔」). 토큰이 그대로면 확인한 때를
+ *    지금으로 고치고, 없으면(넘겨주기 · 4xx · 다른 글) `registered` 로 돌린다. 지금 읽지 못했으면(5xx · 늦음) 확인을 그대로 둔다.
+ * ⚠ 확인이 풀려도 `verifiedAt` 은 남긴다. 한 번 확인한 프로필의 커넥터를 같은 호스트를 쥔 남이 가져가지 못하게 하는 표지다(`verifyConnector`).
  */
 export const rescanConnector = async (connectorId: string, config: KernelConfig, now: Date = new Date()): Promise<ConnectorScan | undefined> =>
 {
@@ -204,15 +212,16 @@ export const rescanConnector = async (connectorId: string, config: KernelConfig,
 
     const scan = await scanConnector(connector, config, now);
     const recheck = scan.reachable && connector.owner.kind === "publisher" && connector.verifiedAt !== undefined
-        ? await challengeHolds(connector, connector.owner.publisherId, connector.challengeBase)
+        ? (await checkChallenge(connector, connector.owner.publisherId, connector.challengeBase)).result
         : undefined;
-    const { verifiedAt, ...rest } = connector;
-    const kept: Connector = recheck === undefined ? connector : recheck.ok ? { ...connector, verifiedAt: now.toISOString() } : rest;
-    const status = !scan.reachable ? "broken" : kept.verifiedAt !== undefined || connector.owner.kind === "platform" ? "verified" : "registered";
+    const status = !scan.reachable
+        ? "broken"
+        : connector.owner.kind === "platform" || recheck === "held" || (recheck === "unreadable" && connector.status !== "registered") ? "verified" : "registered";
+    const verifiedAt = recheck === "held" ? now.toISOString() : connector.verifiedAt;
 
-    if (status !== connector.status || kept.verifiedAt !== verifiedAt)
+    if (status !== connector.status || verifiedAt !== connector.verifiedAt)
     {
-        await config.store.saveConnector({ ...kept, status, now: now.toISOString() });
+        await config.store.saveConnector({ ...connector, status, ...(verifiedAt === undefined ? {} : { verifiedAt }), now: now.toISOString() });
     }
 
     return config.store.addConnectorScan(scan);
@@ -293,7 +302,8 @@ export type VerifyResult = { readonly ok: true; readonly connector: Connector } 
  * 돌려주면 확인됨이다. 도전 주소는 MCP 호스트이거나 그 상위 호스트의 https origin 이어야 한다(`readChallengeBase`). 확인을 지난 도전 주소는 커넥터에
  * 남아 다시 확인할 때도 쓴다.
  *
- * ⚠ 다른 프로필이 확인하지 않은 채 들고 있던 커넥터면 확인한 이 프로필로 주인이 바뀐다. 이미 확인한 남의 커넥터와 운영 커넥터는 가져오지 못한다.
+ * ⚠ 다른 프로필이 확인하지 않은 채 들고 있던 커넥터면 확인한 이 프로필로 주인이 바뀐다. 한 번이라도 확인한 남의 커넥터(확인이 풀렸어도)와 운영 커넥터는
+ *    가져오지 못한다.
  */
 export const verifyConnector = async (connectorId: string, input: { readonly base?: string }, config: KernelConfig, now: Date = new Date()): Promise<VerifyResult> =>
 {
@@ -310,7 +320,8 @@ export const verifyConnector = async (connectorId: string, input: { readonly bas
         return { ok: false, reason: "이 커넥터의 도메인을 확인할 수 없어요.", status: 403 };
     }
 
-    const given = (input.base ?? "").trim();
+    // 도전 주소를 보내지 않으면 저장한 것을 잇고, 빈 글이면 서버 주소로 돌아간다
+    const given = (input.base ?? connector.challengeBase ?? "").trim();
     const base = given === "" ? undefined : readChallengeBase(connector.url, given);
 
     if (base !== undefined && !base.ok)
@@ -319,11 +330,11 @@ export const verifyConnector = async (connectorId: string, input: { readonly bas
     }
 
     const origin = base?.ok === true ? base.origin : undefined;
-    const held = await challengeHolds(connector, publisher.id, origin);
+    const held = await checkChallenge(connector, publisher.id, origin);
 
-    if (!held.ok)
+    if (held.result !== "held")
     {
-        return { ok: false, reason: `${held.where ?? "도전 주소"} 에서 이 프로필의 토큰을 찾지 못했어요.`, status: 422 };
+        return { ok: false, reason: held.result === "unreadable" ? `${held.where ?? "토큰을 둘 주소"}를 읽지 못했어요. 잠시 뒤 다시 해 주세요.` : `${held.where ?? "토큰을 둘 주소"}에서 토큰을 찾지 못했어요. 파일을 올렸는지 확인해 주세요.`, status: 422 };
     }
 
     const { challengeBase: _base, ...rest } = connector;
