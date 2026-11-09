@@ -114,7 +114,7 @@ const developer = async (tenantId: string): Promise<Developer> =>
     const publisherId = (await config.store.publisherOfUser(config.principal.kind === "person" ? config.principal.userId : ""))?.id ?? "";
 
     challenge = challengeToken(publisherId, url);
-    await verifyConnector(registered.ok ? registered.connector.id : "", config);
+    await verifyConnector(registered.ok ? registered.connector.id : "", {}, config);
 
     return { config, appId, url };
 };
@@ -189,20 +189,18 @@ afterAll(async () =>
 
 describe("제출", () =>
 {
-    it("도메인을 확인하지 않은 커넥터의 판은 제출하지 못하고 걸린 검사를 돌려준다", async () =>
+    it("확인한 도메인의 토큰이 사라지면 낼 때 다시 확인해 확인을 풀고, 판은 제출하지 못한 채 걸린 검사를 돌려준다", async () =>
     {
-        const config = person("개발자", tenant);
-        const appId = `n-${tag()}`;
-        const url = `${base}/mcp?app=${appId}`;
+        const dev = await developer(tenant);
 
-        await savePublisherProfile({ displayName: "임팩터스" }, config);
-        await registerConnector({ url, name: "카드", slug: `${appId}-conn` }, config);
+        challenge = "";
 
-        const uploaded = await uploadBundle(bundle(appId, url, "1.0.0", []), config);
-        const submitted = await submitVersion(uploaded.ok ? uploaded.version.id : "", ACCOUNT, config);
+        const uploaded = await uploadBundle(bundle(dev.appId, dev.url, "1.0.0", []), dev.config);
+        const submitted = await submitVersion(uploaded.ok ? uploaded.version.id : "", ACCOUNT, dev.config);
 
         expect(submitted).toMatchObject({ ok: false, status: 422 });
         expect(submitted.ok ? [] : (submitted.checks ?? []).filter((check) => !check.ok).map((check) => check.name)).toEqual(["domain"]);
+        expect((await dev.config.store.connectorByUrl(dev.url))?.verifiedAt).toBeUndefined();
     });
 
     it("묶음의 테스트 케이스가 성공 5 · 실패 3 이 아니면 제출하지 못한다", async () =>

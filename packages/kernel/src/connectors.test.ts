@@ -15,7 +15,7 @@ import { bearerFor } from "./app-auth/credentials";
 import { getApp, installApp, uninstallApp } from "./apps";
 import { kernelEnv, kernelFor, LOCAL_OWNER, LOCAL_TENANT, type KernelConfig } from "./config";
 import { installConnector, platformClientSecret, renameConnection, saveAppKey, storeConnector, storeConnectors } from "./connector-installs";
-import { challengeToken, ensureCatalog, registerConnector, savePublisherProfile, verifyConnector } from "./connectors";
+import { challengeToken, ensureCatalog, registerConnector, rescanConnector, savePublisherProfile, verifyConnector } from "./connectors";
 
 /**
  * 커넥터 등록부와 기본 카탈로그(7c-1). 앱 서버는 이 테스트가 띄우는 작은 서버다. 지켜지지 않는 MCP 서버 · 401 을 주는 서버 · 도전 파일을 함께 낸다.
@@ -190,13 +190,50 @@ describe("개발자가 등록하는 커넥터", () =>
             const owner = (await second.store.publisherOfUser(second.principal.kind === "person" ? second.principal.userId : ""))?.id ?? "";
 
             challenge = "다른 토큰";
-            expect(await verifyConnector(registered.connector.id, second)).toMatchObject({ ok: false, status: 422 });
+            expect(await verifyConnector(registered.connector.id, {}, second)).toMatchObject({ ok: false, status: 422 });
 
             challenge = challengeToken(owner, url);
-            expect(await verifyConnector(registered.connector.id, second)).toMatchObject({ ok: true, connector: { status: "verified", owner: { kind: "publisher", publisherId: owner } } });
-            expect(await verifyConnector(registered.connector.id, first)).toMatchObject({ ok: false, status: 403 });
-            expect(await verifyConnector("conn_notion", second)).toMatchObject({ ok: false, status: 403 });
+            expect(await verifyConnector(registered.connector.id, {}, second)).toMatchObject({ ok: true, connector: { status: "verified", owner: { kind: "publisher", publisherId: owner } } });
+            expect(await verifyConnector(registered.connector.id, {}, first)).toMatchObject({ ok: false, status: 403 });
+            expect(await verifyConnector("conn_notion", {}, second)).toMatchObject({ ok: false, status: 403 });
         }
+    });
+
+    it("도전 주소를 고르면 그 origin 에서 토큰을 찾고 커넥터에 남기며, 받지 않는 도전 주소는 두드리지 않고 422 다", async () =>
+    {
+        const config = await withProfile(person("도전 주소"));
+        const slug = `b-${tag()}`;
+        const url = `${base}/mcp?b=${slug}`;
+        const registered = await registerConnector({ url, name: "카드", slug }, config);
+        const owner = (await config.store.publisherOfUser(config.principal.kind === "person" ? config.principal.userId : ""))?.id ?? "";
+        const id = registered.ok ? registered.connector.id : "";
+
+        challenge = challengeToken(owner, url);
+        expect(await verifyConnector(id, { base: "https://elsewhere.example.com" }, config)).toMatchObject({ ok: false, status: 422 });
+        expect(await verifyConnector(id, { base: `${base}/ignored/path` }, config)).toMatchObject({ ok: true, connector: { challengeBase: base, status: "verified" } });
+        expect((await verifyConnector(id, {}, config)).ok ? (await config.store.getConnector(id))?.challengeBase : "x").toBeUndefined();
+    });
+
+    it("확인한 커넥터를 다시 스캔하면 도메인도 다시 확인해, 토큰이 그대로면 확인한 때를 고치고 사라졌으면 확인을 풀어 registered 로 돌린다", async () =>
+    {
+        const config = await withProfile(person("다시 확인"));
+        const slug = `r-${tag()}`;
+        const url = `${base}/mcp?r=${slug}`;
+        const registered = await registerConnector({ url, name: "카드", slug }, config);
+        const owner = (await config.store.publisherOfUser(config.principal.kind === "person" ? config.principal.userId : ""))?.id ?? "";
+        const id = registered.ok ? registered.connector.id : "";
+
+        challenge = challengeToken(owner, url);
+        await verifyConnector(id, {}, config, new Date("2026-11-01T00:00:00.000Z"));
+        await rescanConnector(id, config, new Date("2026-11-02T00:00:00.000Z"));
+        expect(await config.store.getConnector(id)).toMatchObject({ status: "verified", verifiedAt: "2026-11-02T00:00:00.000Z" });
+
+        challenge = "";
+        await rescanConnector(id, config, new Date("2026-11-03T00:00:00.000Z"));
+        const lapsed = await config.store.getConnector(id);
+
+        expect(lapsed?.status).toBe("registered");
+        expect(lapsed?.verifiedAt).toBeUndefined();
     });
 
     it("도메인 소유 확인의 토큰은 프로필마다 다르고, 끝의 슬래시가 다른 같은 주소에는 같다", () =>
