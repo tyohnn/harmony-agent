@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { readAction } from "./bridge";
-import { pinsOf, readAnchor, readCommentBody, threadsInView, type WidgetThreadView } from "./comment";
+import { commentCall, mentionsAgent, pinsOf, readAnchor, readCommentBody, threadsInView, viaLabel, type WidgetThreadView } from "./comment";
 
 const notify = (method: string, params: unknown) => ({ jsonrpc: "2.0", method, params });
 
@@ -109,5 +109,52 @@ describe("화면 댓글의 스레드", () =>
         const done = thread("done", "2026-11-09T02:00:00Z", { resolvedAt: "2026-11-09T03:00:00Z", resolvedBy: "u1" });
 
         expect(pinsOf([open, done])).toEqual([{ threadId: "open", anchor: open.anchor }]);
+    });
+});
+
+describe("댓글로 에이전트 부르기(2b)", () =>
+{
+    const call = (comments: ReadonlyArray<{ readonly name: string; readonly body: string }>, anchor: WidgetThreadView["anchor"] = { kind: "element", label: "우유 사기", ref: "li" }): WidgetThreadView =>
+        thread("th", "2026-11-09T01:00:00Z", {
+            anchor,
+            comments: comments.map((comment, index) => ({ id: `c${index}`, threadId: "th", authorKind: "person", authorId: `u${index}`, authorName: comment.name, body: comment.body, createdAt: "2026-11-09T01:00:00Z" })),
+        });
+
+    it("댓글에 이 대화의 에이전트를 @이름 으로 적으면 에이전트를 부르는 댓글이다. 다른 이름 · 메일 꼴의 @ 는 부르지 않는다", () =>
+    {
+        expect(mentionsAgent("@하모니 이 카드 이름을 바꿔 줘", "하모니")).toBe(true);
+        expect(mentionsAgent("이 카드는 @하모니, 바꿔 줘", "하모니")).toBe(true);
+        expect(mentionsAgent("@비서 86b596c3 봐 줘", "비서 86b596c3")).toBe(true);
+        expect(mentionsAgent("@하모니야 봐 줘", "하모니")).toBe(false);
+        expect(mentionsAgent("@카피 봐 줘", "하모니")).toBe(false);
+        expect(mentionsAgent("jisu@하모니.com 으로 보내 줘", "하모니")).toBe(false);
+        expect(mentionsAgent("하모니 봐 줘", "하모니")).toBe(false);
+        expect(mentionsAgent("@ 봐 줘", "")).toBe(false);
+    });
+
+    it("에이전트에게 가는 말은 부른 댓글의 글이고, 발췌에 화면 · 고정점 · 스레드의 지금까지(쓴 이와 글)를 싣는다 — 무엇을 가리키는지 모르면 답할 수 없다", () =>
+    {
+        const asked = commentCall(call([{ name: "김지수", body: "이 카드 이름을 바꿔 주세요" }, { name: "이서연", body: "@하모니 「우유 두 통」으로 바꿔 줘" }]), "할 일 카드");
+
+        expect(asked.text).toBe("@하모니 「우유 두 통」으로 바꿔 줘");
+        expect(asked.excerpts).toEqual(["「할 일 카드」 화면에 단 댓글이에요. 가리키는 곳: 「우유 사기」\n김지수: 이 카드 이름을 바꿔 주세요"]);
+        expect(commentCall(call([{ name: "김지수", body: "@하모니 여기" }], { kind: "point", x: 65, y: 50 }), "그림").excerpts).toEqual(["「그림」 화면에 단 댓글이에요. 가리키는 곳: 왼쪽에서 65%, 위에서 50%"]);
+        expect(commentCall(call([{ name: "김지수", body: "@하모니 이 글" }], { kind: "text", text: "우유", truncated: false }), "할 일 카드").excerpts).toEqual(["「할 일 카드」 화면에 단 댓글이에요. 가리키는 곳: 고른 글 「우유」"]);
+    });
+
+    it("발췌는 4,000자에서 앞쪽 댓글부터 줄이고 줄였다고 적는다", () =>
+    {
+        const long = Array.from({ length: 6 }, (_, index) => ({ name: "김지수", body: `${index}${"가".repeat(999)}` }));
+        const [excerpt = ""] = commentCall(call([...long, { name: "김지수", body: "@하모니 정리해 줘" }]), "할 일 카드").excerpts;
+
+        expect(excerpt.length).toBeLessThanOrEqual(4000);
+        expect(excerpt).toContain("(앞의 댓글 3개는 줄였어요)");
+        expect(excerpt).toContain(`김지수: 5${"가".repeat(999)}`);
+        expect(excerpt).not.toContain(`김지수: 0${"가"}`);
+    });
+
+    it("에이전트의 답은 「{에이전트} · {이름} 님을 통해」로 선다", () =>
+    {
+        expect(viaLabel("하모니", "김지수")).toBe("하모니 · 김지수 님을 통해");
     });
 });

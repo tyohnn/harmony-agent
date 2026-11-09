@@ -169,3 +169,63 @@ export interface WidgetPin
 /** 해결하지 않은 스레드의 핀 */
 export const pinsOf = (threads: ReadonlyArray<Pick<WidgetCommentThread, "id" | "anchor" | "resolvedAt">>): ReadonlyArray<WidgetPin> =>
     threads.filter((thread) => thread.resolvedAt === undefined).map((thread) => ({ threadId: thread.id, anchor: thread.anchor }));
+
+/**
+ * 댓글로 에이전트 부르기(2026-11-09, 2b). 댓글이나 답글에 이 대화의 에이전트를 `@이름` 으로 적으면 그 댓글이 그 세션에 사람의 말로 들어가고,
+ * 그 차례의 마지막 답이 스레드에 에이전트의 댓글(「{에이전트} · {이름} 님을 통해」)로 선다.
+ *
+ * ⚠ 부를 수 있는 것은 그 대화의 에이전트(세션의 배포) 하나다. 이름 앞은 글의 처음이나 빈칸이어야 하고(메일 꼴의 @ 는 부르지 않는다),
+ *    이름 뒤에 글자가 이어지면(「@하모니야」) 부르지 않는다.
+ */
+export const mentionsAgent = (body: string, agentName: string): boolean =>
+{
+    const name = agentName.trim();
+
+    if (name === "")
+    {
+        return false;
+    }
+
+    const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+    return new RegExp(`(^|\\s)@${escaped}(?![\\p{L}\\p{N}_@.])`, "u").test(body);
+};
+
+export const CALL_EXCERPT_MAX = 4000;
+
+/** 에이전트에게 알리는 고정점. 사람에게는 좌표를 보이지 않지만 에이전트는 화면을 함께 보지 못해 그대로 적는다 */
+const anchorForAgent = (anchor: WidgetAnchor): string =>
+{
+    switch (anchor.kind)
+    {
+        case "text":
+            return `고른 글 「${anchor.text.slice(0, 200)}」`;
+        case "element":
+            return `「${anchor.label || anchor.ref}」`;
+        case "point":
+            return `왼쪽에서 ${anchor.x}%, 위에서 ${anchor.y}%`;
+    }
+};
+
+/**
+ * 에이전트에게 보낼 말. 글은 부른 댓글(스레드의 마지막 댓글)이고, 발췌 하나에 화면 · 고정점 · 그 앞의 댓글들을 싣는다. 발췌가 4,000자를 넘으면
+ * 앞쪽 댓글부터 줄이고 줄였다고 적는다.
+ */
+export const commentCall = (thread: WidgetThreadView, screenName: string): { readonly text: string; readonly excerpts: ReadonlyArray<string> } =>
+{
+    const last = thread.comments.at(-1);
+    const head = `「${screenName}」 화면에 단 댓글이에요. 가리키는 곳: ${anchorForAgent(thread.anchor)}`;
+    const lines = thread.comments.slice(0, -1).map((comment) => `${comment.authorName}: ${comment.body}`);
+    const fits = (kept: ReadonlyArray<string>, dropped: number): string => [head, ...(dropped === 0 ? [] : [`(앞의 댓글 ${dropped}개는 줄였어요)`]), ...kept].join("\n");
+    let dropped = 0;
+
+    while (dropped < lines.length && fits(lines.slice(dropped), dropped).length > CALL_EXCERPT_MAX)
+    {
+        dropped += 1;
+    }
+
+    return { text: last?.body ?? "", excerpts: [fits(lines.slice(dropped), dropped).slice(0, CALL_EXCERPT_MAX)] };
+};
+
+/** 스레드에 선 에이전트의 답의 이름표 */
+export const viaLabel = (agentName: string, personName: string): string => `${agentName} · ${personName} 님을 통해`;
