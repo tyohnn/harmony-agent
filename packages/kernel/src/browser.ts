@@ -5,7 +5,7 @@ import { checkLink } from "@os-playground/apps";
 import { seatOf, seesSeat } from "./access";
 import type { KernelConfig } from "./config";
 import { viewerHash } from "./runner/browser-gate";
-import { seatKey } from "./runner/host";
+import { isTabId, seatKey, type BrowserAction } from "./runner/host";
 import { runnerHost, type RunnerHost } from "./runner/select";
 import { seatComputer } from "./turn-real";
 
@@ -33,7 +33,35 @@ export interface BrowserChoice
 {
     /** 열고 나서 바로 갈 주소 */
     readonly navigate?: string;
+    /** 열고 나서 할 일(뒤로 · 앞으로 · 탭). 새 탭의 주소는 `navigate` 와 같은 규칙으로, 탭 번호는 `t1` 꼴만 받는다 */
+    readonly action?: BrowserAction;
 }
+
+const INVALID_TAB = "탭을 찾지 못했어요.";
+
+/** 곁칸이 시킨 일을 고른다. 주소는 `checkLink` 가 고친 모양으로 옮기고, 맞지 않으면 까닭을 준다 */
+const checkedAction = (action: BrowserAction): { readonly ok: true; readonly action: BrowserAction } | { readonly ok: false; readonly reason: string } =>
+{
+    switch (action.kind)
+    {
+        case "tab-select":
+        case "tab-close":
+            return isTabId(action.tabId) ? { ok: true, action } : { ok: false, reason: INVALID_TAB };
+        case "tab-new":
+        {
+            if (action.url === undefined)
+            {
+                return { ok: true, action };
+            }
+
+            const link = checkLink({ url: action.url });
+
+            return link.ok ? { ok: true, action: { kind: "tab-new", url: link.link.url } } : { ok: false, reason: link.reason };
+        }
+        default:
+            return { ok: true, action };
+    }
+};
 
 export const UNAVAILABLE_REASON = "이 컴퓨터에서는 브라우저를 쓸 수 없어요.";
 
@@ -66,6 +94,14 @@ export const openSessionBrowser = async (sessionId: string, choice: BrowserChoic
     }
 
     const navigate = link?.ok === true ? link.link.url : undefined;
+    const checked = choice.action === undefined ? undefined : checkedAction(choice.action);
+
+    if (checked !== undefined && !checked.ok)
+    {
+        return { kind: "invalid", reason: checked.reason };
+    }
+
+    const action = checked?.action;
 
     const host = options.host ?? runnerHost(config);
 
@@ -87,7 +123,7 @@ export const openSessionBrowser = async (sessionId: string, choice: BrowserChoic
     const opened = await host.browser.open(
         // ⚠ 자리는 세션 머리에 적힌 것이 먼저다(`registry.ts` 의 `placesOf` 와 같다). 실행기가 일하는 샌드박스와 같은 자리여야 같은 브라우저다
         { key: record.header.seat ?? seatKey(record.id, record.instanceId, seat), ...(computer === undefined ? {} : { computer }) },
-        { viewer: { hash: viewerHash(token), expiresAt }, now, ...(navigate === undefined ? {} : { navigate }) },
+        { viewer: { hash: viewerHash(token), expiresAt }, now, ...(navigate === undefined ? {} : { navigate }), ...(action === undefined ? {} : { action }) },
     );
 
     return opened.kind === "ready" ? { kind: "ready", url: opened.url, token, expiresAt } : opened;

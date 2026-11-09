@@ -3,7 +3,8 @@
    3층 CSS 는 tyohnn 이 소유하고(`src/systems/<system>`), 시스템을 갈아도 살아남아야 하는
    우리 값만 여기 둔다. 진입 CSS 의 `tyohnn:begin system` 블록 **뒤**에서 읽으므로 시스템
    토큰을 덮을 수 있다 — 덮을 생각이 없다면 시스템이 쓰는 이름과 겹치지 말 것
-   (`npx tyohnn doctor` 가 겹친 이름을 경고한다).
+   (`npx tyohnn doctor` 가 겹친 이름을 경고한다). 아래의 작은 배지(`[data-badge-size="sm"]`)는 일부러 시스템의 배지 축을
+   그 자리에서만 덮는다.
 
    ⚠ 종전에는 2층 tokens.css 가 함께 갖고 있었다. 2026-09-21 에 3층 소유를 tyohnn 으로
       넘기면서, 시스템 축에 속하지 않는 이 셋만 남겨 이리로 옮겼다. */
@@ -20,4 +21,16 @@
     /* 좌 목록과 우 본문으로 갈리는 짜임에서 왼쪽 기둥의 폭.
        호출부가 asideWidth 를 주면 그때만 인라인으로 덮는다. */
     --workbench-aside-width: 360px;
+}
+
+/* 한 단 작은 배지. 줄마다 배지가 서는 목록(스킬)에서 배지가 이름보다 눈에 띄지 않게 한다(2026-11-09).
+   배지나 그 조상에 `data-badge-size="sm"` 을 달면 그 안의 배지가 모두 작아진다. 시스템의 배지 축(--badge-*)을 그 자리에서만 덮는다. */
+[data-badge-size="sm"] {
+    --badge-height: 18px;
+    --badge-padding-x: 6px;
+    --badge-padding-x-icon: 4px;
+    --badge-padding-y: 1px;
+    --badge-icon-size: 10px;
+    --badge-font-size: var(--ui-text-xs);
+    --badge-line-height: 14px;
 }

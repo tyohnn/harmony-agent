@@ -1,9 +1,9 @@
 "use client";
 
-import { use, useState } from "react";
+import { Suspense, use, useState, type ReactNode } from "react";
 
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@os-playground/ui/components/dropdown-menu";
-import { Plus } from "@os-playground/ui/icons";
+import { ChevronDown, Plus } from "@os-playground/ui/icons";
 import { cn } from "@os-playground/ui/lib/utils";
 
 import { initialOf, moveToOrg, type Me } from "@/lib/meApi";
@@ -11,40 +11,37 @@ import { initialOf, moveToOrg, type Me } from "@/lib/meApi";
 import { CreateOrgDialog } from "./CreateOrgDialog";
 
 /**
- * 조직 목록을 숨겼을 때의 조직 고르기. Slack 처럼 아이콘 줄 맨 위에 지금 조직의 칸이 서고, 마우스를 올리면(누르거나 키보드로 열어도) 속한
- * 조직들과 「조직 만들기」가 펼쳐진다.
+ * 조직 고르기. 사이드바 머리의 조직 이름이 단추이고, 누르면 속한 조직들과 「조직 만들기」가 펼쳐진다(Slack 의 사이드바 머리를 따른다).
  *
- * ⚠ 조직 목록(레일)이 보일 때는 숨는다. 같은 것이 두 번 서지 않게 문서의 `data-org-rail` 로 CSS 가 고른다(`orgRailToggle`).
- * ⚠ 들어온 사람이 오기 전에는 같은 크기의 막대가 선다(`OrgSwitcherFrame`).
+ * ⚠ 셸 블록이 머리의 요소로 이것을 받아(`brand.render`) 제 모양(`className`)과 네모 글자 · 이름(`children`)을 실어 복제한다.
+ * ⚠ 들어온 사람이 오기 전에는 같은 모양의 누를 수 없는 줄이 선다. 블록의 머리가 값을 기다리지 않게 경계를 여기에 둔다.
+ * ⚠ 다른 조직을 고르면 조직 쿠키를 바꾸고 문서를 통째로 다시 읽는다(`moveToOrg`). 화면의 상태가 앞 조직의 것으로 남지 않는다.
  */
-const TILE = "flex size-9 shrink-0 items-center justify-center rounded-lg font-bold";
+type Shape = { readonly className?: string; readonly children?: ReactNode };
 
-export function OrgSwitcherFrame()
+const TRIGGER = "-mx-1.5 rounded-md px-1.5 py-1 outline-offset-2 hover:bg-sidebar-accent aria-expanded:bg-sidebar-accent";
+
+function Chevron()
 {
-    return <span aria-hidden data-slot="skeleton" className={cn(TILE, "cn-skeleton animate-pulse")} />;
+    return <ChevronDown aria-hidden className="size-4 shrink-0 text-muted-foreground group-data-[collapsible=icon]:hidden" />;
 }
 
-export function OrgSwitcher({ me: loading }: { readonly me: Promise<Me | undefined> })
+function Loaded({ me: loading, className, children }: Shape & { readonly me: Promise<Me | undefined> })
 {
     const me = use(loading);
     const [adding, setAdding] = useState(false);
 
     if (me === undefined)
     {
-        return <OrgSwitcherFrame />;
+        return <span className={cn(className, TRIGGER)}>{children}<Chevron /></span>;
     }
 
     return (
         <>
             <DropdownMenu>
-                <DropdownMenuTrigger
-                    openOnHover
-                    delay={100}
-                    closeDelay={200}
-                    aria-label={`조직 고르기, 지금 ${me.current.name}`}
-                    className={cn(TILE, "bg-primary text-primary-foreground ring-2 ring-foreground/80 ring-offset-2 ring-offset-background")}
-                >
-                    {initialOf(me.current.name)}
+                <DropdownMenuTrigger aria-label={`조직 고르기, 지금 ${me.current.name}`} className={cn(className, TRIGGER)}>
+                    {children}
+                    <Chevron />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="start" side="bottom" className="min-w-64">
                     <DropdownMenuGroup>
@@ -87,5 +84,14 @@ export function OrgSwitcher({ me: loading }: { readonly me: Promise<Me | undefin
             </DropdownMenu>
             <CreateOrgDialog open={adding} onOpenChange={setAdding} />
         </>
+    );
+}
+
+export function OrgMenu({ me, className, children }: Shape & { readonly me: Promise<Me | undefined> })
+{
+    return (
+        <Suspense fallback={<span className={cn(className, TRIGGER)}>{children}<Chevron /></span>}>
+            <Loaded me={me} className={className}>{children}</Loaded>
+        </Suspense>
     );
 }

@@ -1,11 +1,13 @@
 import { createHash, randomBytes } from "node:crypto";
 
+import { readRegistration, registrationRequest, type RegisteredClient } from "@os-playground/apps";
 import { Schema } from "effect";
 
 import { TokenSecrets } from "./credentials";
+import { postJson } from "./http";
 
 /**
- * 인가 코드 흐름의 공용 조각: 클라이언트 이름 · 흐름의 수명 · 봉인해 두는 흐름의 모양 · PKCE · 콜백 뒤에 돌아갈 곳. 조직의 앱 연결(`connect.ts`)과
+ * 인가 코드 흐름의 공용 조각: 클라이언트 이름 · 흐름의 수명 · 봉인해 두는 흐름의 모양 · PKCE · 동적 등록 · 콜백 뒤에 돌아갈 곳. 조직의 앱 연결(`connect.ts`)과
  * 콘솔의 커넥터 연결(`../connector-auth.ts`)이 함께 쓴다. 둘이 서로를 부르지 않게 따로 둔다.
  */
 export const FLOW_TTL_MS = 10 * 60 * 1000;
@@ -46,3 +48,17 @@ export const challengeOf = (verifier: string): string => createHash("sha256").up
 /** 콜백 뒤에 돌아갈 곳. 이 창 안의 경로만 받는다(열린 넘겨주기를 막는다) */
 export const safeReturnTo = (given: string | undefined, fallback = "/apps"): string =>
     given !== undefined && given.startsWith("/") && !given.startsWith("//") && !given.includes("\\") ? given : fallback;
+
+/**
+ * 동적 등록(RFC 7591). 연결을 시작할 때마다 새로 등록한다.
+ *
+ * ⚠ 지난번에 받은 번호를 다시 쓰지 않는다. 인가 서버가 그 번호를 잊으면(지웠거나 다시 떴거나) 인가 화면이 `invalid_request` 로 멈추는데, 그 화면은
+ *    우리 콜백으로 돌아오지 않아 커널이 알아챌 길이 없다. 새로 등록하면 다시 연결하기 한 번으로 풀린다. 등록이 쌓이는 값은 치른다.
+ */
+export const registerClient = async (endpoint: string, input: { readonly clientUri: string; readonly redirectUri: string; readonly scope?: string }): Promise<RegisteredClient | undefined> =>
+{
+    const answer = await postJson(endpoint, registrationRequest({ clientName: CLIENT_NAME, ...input }));
+    const read = answer.status === 200 || answer.status === 201 ? readRegistration(answer.body) : undefined;
+
+    return read?.ok === true ? read.value : undefined;
+};

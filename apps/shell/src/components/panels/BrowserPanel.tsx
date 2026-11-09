@@ -3,10 +3,12 @@
 import { useMemo, useState, type KeyboardEvent, type PointerEvent, type WheelEvent } from "react";
 
 import { Button } from "@os-playground/ui/components/button";
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@os-playground/ui/components/empty";
 import { Spinner } from "@os-playground/ui/components/spinner";
-import { ExternalLink, Info, RefreshCw } from "@os-playground/ui/icons";
+import { ArrowLeft, ArrowRight, ExternalLink, Globe, Info, RefreshCw } from "@os-playground/ui/icons";
 
 import {
+    useWebPreview,
     WebPreview,
     WebPreviewBody,
     WebPreviewConsole,
@@ -16,9 +18,10 @@ import {
     type WebPreviewLog,
 } from "@/components/ai-elements/web-preview";
 import { ErrorText } from "@/components/screen/ErrorText";
-import { openBrowser } from "@/lib/browserApi";
-import { addressOf, consoleClock, keyInput, mouseInput, openableInTab, wheelInput } from "@/lib/browserStream";
+import { browserAction, openBrowser, type BrowserAction } from "@/lib/browserApi";
+import { addressOf, consoleClock, isBlankPage, keyInput, mouseInput, openableInTab, wheelInput } from "@/lib/browserStream";
 
+import { BrowserTabs } from "./BrowserTabs";
 import { useBrowserStream, type StreamPhase } from "./useBrowserStream";
 
 /**
@@ -29,11 +32,35 @@ import { useBrowserStream, type StreamPhase } from "./useBrowserStream";
  * ⚠ 주소 줄 · 띠 · 화면의 틀은 열리는 중에도, 켤 수 없을 때도 같다. 까닭은 화면 자리에 선다.
  * ⚠ 「새 탭으로 열기」는 사람의 브라우저로 여는 것이라 자리의 브라우저의 로그인을 잇지 않는다.
  * ⚠ 스트림 잇기와 입력의 좌표는 `useBrowserStream` 이 한다. 틀은 AI Elements 의 Web Preview 이고 화면 자리에 iframe 대신 캔버스를 둔다.
- * ⚠ 「새로고침」은 지금 주소를 다시 연다. 여는 동안 그 단추의 아이콘이 스피너가 되어 주소 줄의 폭이 바뀌지 않는다. 뒤로 · 앞으로는 스트림에 그런 말이 없어 두지 않는다.
+ * ⚠ 생김새는 클로드 데스크톱 앱의 브라우저 곁칸을 따른다(2026-11-09 화면 사진): 탭 줄 · 뒤로 · 앞으로 · 새로고침 · 「URL 입력」 · 빈 탭의 안내. 콘솔은 ⋯ 메뉴가 연다.
+ * ⚠ 뒤로 · 앞으로 · 탭은 스트림에 그런 말이 없어 창구로 커널에 시킨다(agent-browser 의 `back` · `forward` · `tab`). 하는 동안 새로고침 단추가 스피너가 된다.
+ * ⚠ 「새로고침」은 지금 주소를 다시 연다.
  */
 const NOTICE = "에이전트와 이 대화를 보는 사람이 함께 쓰는 브라우저예요. 여기서 로그인하면 그 계정을 모두 함께 써요.";
 
 const CONSOLE_LABELS = { title: "콘솔", empty: "아직 기록이 없어요." };
+
+/** 빈 탭의 안내. 스트림이 이어졌고 빈 쪽일 때만 화면 자리에 선다 */
+function BlankPage()
+{
+    return (
+        <Empty className="absolute inset-0 bg-background">
+            <EmptyHeader>
+                <EmptyMedia variant="icon"><Globe aria-hidden /></EmptyMedia>
+                <EmptyTitle>브라우저가 비어 있어요</EmptyTitle>
+                <EmptyDescription>주소를 적거나 에이전트에게 열어 달라고 해 보세요.</EmptyDescription>
+            </EmptyHeader>
+        </Empty>
+    );
+}
+
+/** 콘솔. ⋯ 메뉴로 열었을 때만 선다 */
+function BrowserConsole({ logs }: { readonly logs: ReadonlyArray<WebPreviewLog> })
+{
+    const { consoleOpen } = useWebPreview();
+
+    return consoleOpen ? <WebPreviewConsole logs={logs} labels={CONSOLE_LABELS} formatTime={consoleClock} /> : null;
+}
 
 /** 화면 자리에 겹쳐 서는 것. 열리는 중 · 첫 프레임을 기다리는 중 · 닫혔거나 켤 수 없는 까닭 */
 function Overlay({ phase, frames, onReconnect }: { readonly phase: StreamPhase; readonly frames: number; readonly onReconnect: () => void })
@@ -71,7 +98,7 @@ function Overlay({ phase, frames, onReconnect }: { readonly phase: StreamPhase; 
 export function BrowserPanel({ sessionId }: { readonly sessionId: string })
 {
     const stream = useBrowserStream(sessionId);
-    const [navigating, setNavigating] = useState(false);
+    const [busy, setBusy] = useState(false);
     const [notice, setNotice] = useState<string | null>(null);
     const usable = stream.phase.kind !== "unavailable";
     const logs = useMemo<ReadonlyArray<WebPreviewLog>>(
@@ -121,7 +148,7 @@ export function BrowserPanel({ sessionId }: { readonly sessionId: string })
 
     const navigate = async (typed: string): Promise<void> =>
     {
-        if (typed.trim() === "" || navigating)
+        if (typed.trim() === "" || busy)
         {
             return;
         }
@@ -137,11 +164,11 @@ export function BrowserPanel({ sessionId }: { readonly sessionId: string })
             return;
         }
 
-        setNavigating(true);
+        setBusy(true);
 
         const sent = await openBrowser(sessionId, addressOf(typed));
 
-        setNavigating(false);
+        setBusy(false);
 
         if (!sent.ok)
         {
@@ -153,29 +180,72 @@ export function BrowserPanel({ sessionId }: { readonly sessionId: string })
         }
     };
 
+    const act = async (action: BrowserAction): Promise<void> =>
+    {
+        if (stream.phase.kind !== "live" || busy)
+        {
+            return;
+        }
+
+        setNotice(null);
+        setBusy(true);
+
+        const sent = await browserAction(sessionId, action);
+
+        setBusy(false);
+
+        if (!sent.ok)
+        {
+            setNotice(sent.error);
+        }
+        else if (sent.value.kind === "unavailable")
+        {
+            stream.reconnect();
+        }
+    };
+
+    const live = stream.phase.kind === "live";
+    const address = isBlankPage(stream.current) ? "" : stream.current;
+
     return (
         <WebPreview
             data-slot="browser-panel"
-            url={stream.current}
+            url={address}
             onUrlChange={(typed) => void navigate(typed)}
             className="h-full min-h-0 rounded-none border-0 bg-transparent"
         >
-            <WebPreviewNavigation className="shrink-0 border-border px-2 py-1.5">
+            <BrowserTabs
+                tabs={stream.tabs}
+                disabled={!live || busy}
+                onSelect={(tabId) => void act({ kind: "tab-select", tabId })}
+                onClose={(tabId) => void act({ kind: "tab-close", tabId })}
+                onNew={() => void act({ kind: "tab-new" })}
+            />
+            <WebPreviewNavigation className="shrink-0 gap-0.5 border-border px-2 py-1.5">
+                <WebPreviewNavigationButton tooltip="뒤로" disabled={!live || busy} onClick={() => void act({ kind: "back" })}>
+                    <ArrowLeft aria-hidden />
+                </WebPreviewNavigationButton>
+                <WebPreviewNavigationButton tooltip="앞으로" disabled={!live || busy} onClick={() => void act({ kind: "forward" })}>
+                    <ArrowRight aria-hidden />
+                </WebPreviewNavigationButton>
                 <WebPreviewNavigationButton
                     tooltip="새로고침"
-                    disabled={!usable || navigating || stream.current === ""}
+                    disabled={!usable || busy || address === ""}
                     onClick={() => void navigate(stream.current)}
                 >
-                    {navigating ? <Spinner aria-label="페이지를 여는 중" /> : <RefreshCw aria-hidden />}
+                    {busy ? <Spinner aria-label="불러오는 중" /> : <RefreshCw aria-hidden />}
                 </WebPreviewNavigationButton>
-                <WebPreviewUrl aria-label="주소" placeholder="https://" disabled={!usable} />
-                <WebPreviewNavigationButton
-                    tooltip="새 탭으로 열기"
-                    disabled={!openableInTab(stream.current)}
-                    onClick={() => window.open(stream.current, "_blank", "noopener,noreferrer")}
-                >
-                    <ExternalLink aria-hidden />
-                </WebPreviewNavigationButton>
+                <div className="relative ml-1 flex min-w-0 flex-1 items-center">
+                    <WebPreviewUrl aria-label="주소" placeholder="예: https://…" disabled={!usable} className="rounded-md border-transparent bg-muted/60 pr-9 shadow-none focus-visible:bg-background" />
+                    <WebPreviewNavigationButton
+                        tooltip="새 탭으로 열기"
+                        disabled={!openableInTab(address)}
+                        className="absolute right-0.5"
+                        onClick={() => window.open(address, "_blank", "noopener,noreferrer")}
+                    >
+                        <ExternalLink aria-hidden />
+                    </WebPreviewNavigationButton>
+                </div>
             </WebPreviewNavigation>
             <p role="note" className="flex shrink-0 items-start gap-2 border-b border-border bg-muted/40 px-3 py-2 text-[length:var(--ui-text-xs)] text-muted-foreground">
                 <Info className="mt-px size-3.5 shrink-0" aria-hidden />
@@ -197,8 +267,9 @@ export function BrowserPanel({ sessionId }: { readonly sessionId: string })
                     onKeyUp={onKey("keyUp")}
                     onContextMenu={(event) => event.preventDefault()}
                 />
+                {live && stream.frames > 0 && address === "" ? <BlankPage /> : null}
             </WebPreviewBody>
-            <WebPreviewConsole logs={logs} labels={CONSOLE_LABELS} formatTime={consoleClock} />
+            <BrowserConsole logs={logs} />
         </WebPreview>
     );
 }

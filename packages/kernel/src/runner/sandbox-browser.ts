@@ -2,7 +2,7 @@ import { sandboxNetworkPolicy, type Networking } from "@os-playground/agents";
 
 import { GATE_PORT, STREAM_PORT, viewersFileWith } from "./browser-gate";
 import { queued } from "./queued";
-import type { BrowserEndpoint, BrowserHost, BrowserOpenRequest, RunnerSeat } from "./host";
+import type { BrowserAction, BrowserEndpoint, BrowserHost, BrowserOpenRequest, RunnerSeat } from "./host";
 import { BROWSER_DAEMON_ENV, BROWSER_EXECUTABLE, BROWSER_INSTALL_HOME, openRequest, sandboxName, type SandboxHostOptions } from "./sandbox";
 import { ensureAgent, ensureRunner, frozenWhileWidened, NPM_REGISTRY, withHosts } from "./sandbox-install";
 import { ensured, SANDBOX_AGENT, SANDBOX_DEFAULT_HOME, SANDBOX_PATHS, utf8, type SandboxMachine } from "./sandbox-port";
@@ -203,6 +203,26 @@ const streamUrlOf = (domain: string): string => domain.replace(/^http/u, "ws");
 
 export const OLD_SANDBOX_REASON = "이 대화의 컴퓨터에서는 브라우저를 켤 수 없어요. 브라우저가 생기기 전에 세운 컴퓨터예요.";
 
+export const ACTION_FAILED_REASON = "브라우저에서 그 일을 하지 못했어요. 잠시 뒤 다시 해 주세요.";
+
+/** 곁칸이 시킨 일을 agent-browser 의 인자로. 탭 번호와 주소는 커널이 먼저 골랐다 */
+export const actionArgs = (action: BrowserAction): ReadonlyArray<string> =>
+{
+    switch (action.kind)
+    {
+        case "back":
+            return ["back"];
+        case "forward":
+            return ["forward"];
+        case "tab-new":
+            return action.url === undefined ? ["tab", "new"] : ["tab", "new", action.url];
+        case "tab-select":
+            return ["tab", action.tabId];
+        case "tab-close":
+            return ["tab", "close", action.tabId];
+    }
+};
+
 export const OPEN_FAILED_REASON = "브라우저를 켜지 못했어요. 잠시 뒤 다시 연결해 주세요.";
 
 /**
@@ -288,6 +308,19 @@ const openSeat = async (options: SandboxHostOptions, seat: RunnerSeat, request: 
             if (navigated.exitCode !== 0)
             {
                 return { kind: "failed", reason: navigationReason(request.navigate, `${navigated.stderr}\n${navigated.stdout}`) };
+            }
+        }
+
+        if (request.action !== undefined)
+        {
+            const done = await machine.run(BIN, actionArgs(request.action), asAgent);
+
+            if (done.exitCode !== 0)
+            {
+                const url = request.action.kind === "tab-new" ? request.action.url : undefined;
+
+                // ⚠ 오류의 글은 싣지 않는다. 새 탭의 주소가 막혔을 때만 주소 열기와 같은 까닭을 준다
+                return { kind: "failed", reason: url === undefined ? ACTION_FAILED_REASON : navigationReason(url, `${done.stderr}\n${done.stdout}`) };
             }
         }
 

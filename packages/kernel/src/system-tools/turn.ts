@@ -48,6 +48,7 @@ const grantedTools = async (instanceId: string, sessionId: string, config: Kerne
         coordinator: isCoordinator(teams, projects, { type: "instance", instanceId }),
         thread: session?.threadId !== undefined || session?.header.dmThread !== undefined,
         dm: session?.header.dm === true,
+        personal: session?.header.dm === true || session?.header.dmThread !== undefined,
     });
 };
 
