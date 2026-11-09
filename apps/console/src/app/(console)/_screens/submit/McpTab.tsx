@@ -61,14 +61,14 @@ export function McpTab({ version, onChanged }: McpTabProps)
     const toolList = toolRows(row?.scan);
     const findings = serverFindings(row?.scan);
 
-    const act = (kind: "scan" | "verify" | "register", run: () => Promise<{ readonly ok: boolean; readonly error?: string }>, done: string): void =>
+    const act = (kind: "scan" | "verify" | "register", run: () => Promise<{ readonly ok: boolean; readonly error?: string }>, done: string, failed: string): void =>
     {
         setBusy(kind);
         setNote(null);
         void run().then((sent) =>
         {
             setBusy(null);
-            setNote(sent.ok ? done : sent.error ?? "다시 해 주세요.");
+            setNote(sent.ok ? done : sent.error ?? failed);
             load();
             onChanged();
         });
@@ -78,7 +78,7 @@ export function McpTab({ version, onChanged }: McpTabProps)
     {
         if (row !== undefined)
         {
-            act("scan", () => send(Schema.Unknown, paths.devConnectorScanApi(row.connector.id), { method: "POST" }), "다시 스캔했어요.");
+            act("scan", () => send(Schema.Unknown, paths.devConnectorScanApi(row.connector.id), { method: "POST" }), "다시 스캔했어요.", "스캔하지 못했어요. 잠시 뒤 다시 해 주세요.");
         }
     };
 
@@ -86,12 +86,12 @@ export function McpTab({ version, onChanged }: McpTabProps)
     {
         if (row !== undefined)
         {
-            act("verify", () => send(Schema.Unknown, paths.devConnectorVerifyApi(row.connector.id), { method: "POST" }), "도메인을 확인했어요.");
+            act("verify", () => send(Schema.Unknown, paths.devConnectorVerifyApi(row.connector.id), { method: "POST" }), "도메인을 확인했어요.", "도메인을 확인하지 못했어요. 잠시 뒤 다시 해 주세요.");
         }
     };
 
     const register = (): void =>
-        act("register", () => send(Registered, paths.devConnectorsApi(), json("POST", { url: server.url, name: version.read.displayName, slug: version.read.appId })), "커넥터를 등록하고 스캔했어요.");
+        act("register", () => send(Registered, paths.devConnectorsApi(), json("POST", { url: server.url, name: version.read.displayName, slug: version.read.appId })), "커넥터를 등록하고 스캔했어요.", "등록하지 못했어요. 잠시 뒤 다시 해 주세요.");
 
     return (
         <div className="flex flex-col gap-6 px-6 py-6">

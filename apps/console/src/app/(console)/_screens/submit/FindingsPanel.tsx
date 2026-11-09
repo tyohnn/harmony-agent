@@ -35,7 +35,7 @@ function FindingCard({ finding, onOpenReview }: { readonly finding: Finding; rea
             data-blocking={finding.blocking}
             className={cn("flex items-start gap-3 rounded-xl border px-4 py-3 text-[length:var(--ui-text-sm)]", finding.blocking ? "border-destructive/40 bg-destructive-soft" : "")}
         >
-            {finding.blocking ? <TriangleAlert aria-label="막음" className="mt-0.5 size-4 shrink-0 text-destructive" /> : <Info aria-label="권고" className="mt-0.5 size-4 shrink-0 text-muted-foreground" />}
+            {finding.blocking ? <TriangleAlert aria-label="심사를 막아요" className="mt-0.5 size-4 shrink-0 text-destructive" /> : <Info aria-label="권고예요" className="mt-0.5 size-4 shrink-0 text-muted-foreground" />}
             <span className="flex-1">{finding.text}</span>
             {review
                 ? (
@@ -60,7 +60,7 @@ export function FindingsPanel({ findings, checking, filter, onFilter, onCopy, co
                 <h2 className="mr-auto text-[length:var(--ui-text-lg)] font-medium">발견한 것</h2>
                 <Button variant="outline" size="sm" onClick={onCopy} disabled={findings.length === 0}>
                     <Copy />
-                    {copied ? "복사했어요" : "복사"}
+                    {copied ? "복사했어요" : "복사하기"}
                 </Button>
                 <ToggleGroup
                     aria-label="거르기"

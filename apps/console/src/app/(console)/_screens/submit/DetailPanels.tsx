@@ -38,7 +38,7 @@ export function MetadataPanel({ read }: { readonly read: BundleReadView })
                     <Row label="개발자">{read.developerName ?? "없음"}</Row>
                     <Row label="웹사이트"><Url href={read.websiteUrl} /></Row>
                     <Row label="패키지 이름"><code>{read.appId}</code></Row>
-                    <Row label="지원">{read.supportEmail === undefined ? <span className="text-muted-foreground">없음</span> : <a href={`mailto:${read.supportEmail}`} className="underline underline-offset-4">{read.supportEmail}</a>}</Row>
+                    <Row label="지원 메일">{read.supportEmail === undefined ? <span className="text-muted-foreground">없음</span> : <a href={`mailto:${read.supportEmail}`} className="underline underline-offset-4">{read.supportEmail}</a>}</Row>
                     <Row label="카테고리">{read.category ?? "없음"}</Row>
                     <Row label="처리방침"><Url href={read.privacyPolicyUrl} /></Row>
                     <Row label="권한">{read.permissions.length === 0 ? "없음" : read.permissions.join(", ")}</Row>

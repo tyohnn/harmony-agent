@@ -74,8 +74,8 @@ function ReadOnly({ id, label, value, multiline = false }: { readonly id: string
         <Field>
             <FieldLabel htmlFor={id}>{label}</FieldLabel>
             {multiline
-                ? <Textarea id={id} rows={2} readOnly value={value ?? ""} placeholder="비어 있어요" />
-                : <Input id={id} readOnly value={value ?? ""} placeholder="비어 있어요" />}
+                ? <Textarea id={id} rows={2} readOnly value={value ?? ""} />
+                : <Input id={id} readOnly value={value ?? ""} />}
         </Field>
     );
 }
@@ -177,14 +177,14 @@ function SupportingStep({ packaged, form, onChange }: { readonly packaged: Packa
             </Field>
             <Field>
                 <FieldLabel htmlFor="release-notes">릴리스 노트</FieldLabel>
-                <Textarea id="release-notes" rows={3} value={supporting.releaseNotes} readOnly={supporting.releaseNotesFromZip} onChange={(event) => onChange({ ...form, releaseNotes: event.target.value })} placeholder="첫 버전이에요." aria-invalid={supporting.releaseNotes.trim() === ""} />
+                <Textarea id="release-notes" rows={3} value={supporting.releaseNotes} readOnly={supporting.releaseNotesFromZip} onChange={(event) => onChange({ ...form, releaseNotes: event.target.value })} placeholder="예: 처음 내는 버전이에요" aria-invalid={supporting.releaseNotes.trim() === ""} />
                 {supporting.releaseNotes.trim() === "" ? <ErrorText size="sm">릴리스 노트를 적어 주세요.</ErrorText> : null}
                 <FieldDescription>{supporting.releaseNotesFromZip ? "ZIP에서 가져왔어요. " : ""}앱을 쓰는 사람에게 보여요.</FieldDescription>
             </Field>
             <Field>
                 <FieldLabel htmlFor="review-account">리뷰 계정 (선택)</FieldLabel>
-                <Textarea id="review-account" rows={3} value={form.account} onChange={(event) => onChange({ ...form, account: event.target.value })} placeholder="아이디 · 비밀번호 · 로그인 순서" />
-                <FieldDescription>봉인해 두고 심사자에게만 보여요. 저장하지 않고 심사를 요청할 때 함께 보내요.</FieldDescription>
+                <Textarea id="review-account" rows={3} value={form.account} onChange={(event) => onChange({ ...form, account: event.target.value })} placeholder="예: reviewer@example.com / 비밀번호, 이메일로 로그인" />
+                <FieldDescription>심사자에게만 보여요. 저장하지 않으니 심사를 요청할 때 적어 주세요.</FieldDescription>
             </Field>
         </section>
     );

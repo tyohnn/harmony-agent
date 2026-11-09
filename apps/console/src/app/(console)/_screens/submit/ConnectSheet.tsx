@@ -94,9 +94,9 @@ export function ConnectSheet({ open, onOpenChange, url, row, busy, note, onScan,
                         </Section>
                         {row === undefined
                             ? (
-                                <Section title="커넥터 등록">
+                                <Section title="등록">
                                     <p className="text-muted-foreground">등록하면 도구를 읽고 도메인을 확인할 수 있어요.</p>
-                                    <div><Button onClick={onRegister} disabled={busy !== null}>{busy === "register" ? <Spinner /> : null}커넥터 등록</Button></div>
+                                    <div><Button onClick={onRegister} disabled={busy !== null}>{busy === "register" ? <Spinner /> : null}등록하기</Button></div>
                                 </Section>
                             )
                             : (
