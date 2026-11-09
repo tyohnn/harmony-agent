@@ -20,7 +20,7 @@ import {
 } from "@os-playground/apps";
 import { Option, Schema } from "effect";
 
-import { CLIENT_NAME, FLOW_TTL_MS, PendingFlow, pkcePair, safeReturnTo } from "./app-auth/connect";
+import { CLIENT_NAME, FLOW_TTL_MS, PendingFlow, pkcePair, safeReturnTo } from "./app-auth/flow";
 import { openSecrets, openVault, sealJson, TokenSecrets, type Bearer, type Vault } from "./app-auth/credentials";
 import { bearerOfLine, type TokenLedger } from "./app-auth/token-refresh";
 import { discover, type DiscoveryFailure } from "./app-auth/discovery";
@@ -38,15 +38,28 @@ import { unseal } from "./vault";
  *    적을 수 있다. 같은 인가 서버 · 같은 콜백으로 받은 클라이언트 번호는 다시 쓴다.
  * ⚠ 흐름과 토큰은 `KERNEL_VAULT_KEY` 로 봉인한다. 문맥은 (커넥터, 프로필, 쓰임)이라 다른 줄의 봉인한 글을 옮겨 붙여도 풀리지 않는다.
  * ⚠ 흐름은 10분 뒤에 끝나고, state 가 다른 콜백은 흐름을 지우지 않는다(`connect.ts` 와 같다).
+ * ⚠ **프로덕션에서 `OS_CONSOLE_URL` 이 없으면 연결을 열지 않는다**(`unconfigured`). 로컬 주소가 개발자의 인가 서버에 등록되지 않게 한다.
  */
-// ⚠ 처음 쓸 때 짓는다. `connect.ts` → `connector-installs.ts` → `connectors.ts` → 이 모듈의 고리에서 모듈을 읽는 때에는 `PendingFlow` 가 아직 없다
-const decodePending = (text: string) => Schema.decodeUnknownOption(Schema.fromJsonString(PendingFlow))(text);
+
+const decodePending = Schema.decodeUnknownOption(Schema.fromJsonString(PendingFlow));
 
 const contextOf = (connectorId: string, publisherId: string, purpose: "tokens" | "pending"): string => `connector-connection/${connectorId}/${publisherId}/${purpose}`;
 
+/** 콘솔의 바깥 주소. 개발에서만 로컬 주소로 떨어지고, 프로덕션에서 비었으면 `undefined` 다 */
+export const consoleUrl = (env: NodeJS.ProcessEnv = process.env): string | undefined =>
+{
+    const given = (env.OS_CONSOLE_URL ?? "").replace(/\/$/, "");
+
+    return given !== "" ? given : env.NODE_ENV === "production" ? undefined : "http://127.0.0.1:3830";
+};
+
 /** 콘솔이 받는 콜백 주소. 콘솔의 라우트 `GET /api/dev/connectors/[id]/oauth/callback` 과 같아야 한다 */
-export const connectorCallbackUrl = (connectorId: string, env: NodeJS.ProcessEnv = process.env): string =>
-    `${((env.OS_CONSOLE_URL ?? "") === "" ? "http://127.0.0.1:3830" : (env.OS_CONSOLE_URL ?? "")).replace(/\/$/, "")}/api/dev/connectors/${encodeURIComponent(connectorId)}/oauth/callback`;
+export const connectorCallbackUrl = (connectorId: string, env: NodeJS.ProcessEnv = process.env): string | undefined =>
+{
+    const base = consoleUrl(env);
+
+    return base === undefined ? undefined : `${base}/api/dev/connectors/${encodeURIComponent(connectorId)}/oauth/callback`;
+};
 
 /** 맺을 수 있는 커넥터와 부른 사람의 프로필. 커넥터 주인 프로필만 받는다 */
 const ownedConnector = async (connectorId: string, config: KernelConfig): Promise<{ readonly connector: Connector; readonly publisherId: string } | "missing" | "forbidden"> =>
@@ -71,19 +84,19 @@ const fieldsOf = (connection: ConnectorConnection): Omit<ConnectorConnection, "c
     return rest;
 };
 
-export type ConnectorConnectFailure = "missing" | "forbidden" | "vault" | "no-registration" | "registration" | DiscoveryFailure;
+export type ConnectorConnectFailure = "missing" | "forbidden" | "vault" | "unconfigured" | "no-registration" | "registration" | DiscoveryFailure;
 
 export type ConnectorConnectStart = { readonly ok: true; readonly authorizationUrl: string } | { readonly ok: false; readonly reason: ConnectorConnectFailure };
 
 /** 동적 등록. 같은 인가 서버 · 같은 콜백으로 받은 번호가 있으면 다시 쓴다 */
-const registeredClient = async (endpoint: string, issuer: string, redirectUri: string, existing: ConnectorConnection | undefined, secrets: TokenSecrets | undefined, scope: string | undefined) =>
+const registeredClient = async (endpoint: string, issuer: string, redirectUri: string, clientUri: string, existing: ConnectorConnection | undefined, secrets: TokenSecrets | undefined, scope: string | undefined) =>
 {
     if (existing?.issuer === issuer && existing.clientId !== undefined && secrets?.registration === "dcr" && secrets.redirectUri === redirectUri)
     {
         return { clientId: existing.clientId, ...(secrets.clientSecret === undefined ? {} : { clientSecret: secrets.clientSecret }), auth: secrets.clientAuth };
     }
 
-    const answer = await postJson(endpoint, registrationRequest({ clientName: CLIENT_NAME, clientUri: redirectUri, redirectUri, ...(scope === undefined ? {} : { scope }) }));
+    const answer = await postJson(endpoint, registrationRequest({ clientName: CLIENT_NAME, clientUri, redirectUri, ...(scope === undefined ? {} : { scope }) }));
     const read = answer.status === 200 || answer.status === 201 ? readRegistration(answer.body) : undefined;
 
     return read?.ok === true ? read.value : undefined;
@@ -104,10 +117,17 @@ export const startConnectorConnect = async (connectorId: string, options: { read
     }
 
     const vault = openVault(config);
+    const redirectUri = connectorCallbackUrl(owned.connector.id);
+    const clientUri = consoleUrl();
 
     if (!vault.ok)
     {
         return { ok: false, reason: "vault" };
+    }
+
+    if (redirectUri === undefined || clientUri === undefined)
+    {
+        return { ok: false, reason: "unconfigured" };
     }
 
     const { connector, publisherId } = owned;
@@ -126,7 +146,6 @@ export const startConnectorConnect = async (connectorId: string, options: { read
         ...(found.value.scopesSupported === undefined ? {} : { scopesSupported: found.value.scopesSupported }),
         ...(server.scopesSupported === undefined ? {} : { serverScopes: server.scopesSupported }),
     });
-    const redirectUri = connectorCallbackUrl(connector.id);
     const registration = chooseRegistration(server, {});
 
     if (registration.kind !== "dcr")
@@ -134,7 +153,7 @@ export const startConnectorConnect = async (connectorId: string, options: { read
         return { ok: false, reason: "no-registration" };
     }
 
-    const client = await registeredClient(registration.endpoint, server.issuer, redirectUri, existing, secrets, scope);
+    const client = await registeredClient(registration.endpoint, server.issuer, redirectUri, clientUri, existing, secrets, scope);
 
     if (client === undefined)
     {
@@ -316,19 +335,20 @@ export interface ConnectorConnectionView
     readonly reason?: ReconnectReason;
     readonly scope?: string;
     readonly expiresAt?: string;
-    /** 개발자가 제 인가 서버에 적을 콜백 주소 */
-    readonly redirectUri: string;
+    /** 개발자가 제 인가 서버에 적을 콜백 주소. 콘솔의 주소가 정해지지 않았으면 없다 */
+    readonly redirectUri?: string;
 }
 
 /** 커넥터 주인 프로필의 연결 상태. 남의 커넥터면 늘 `none` 이다(장부를 읽지 않는다) */
 export const connectorConnectionView = async (connector: Connector, publisherId: string | undefined, config: KernelConfig): Promise<ConnectorConnectionView> =>
 {
-    const redirectUri = connectorCallbackUrl(connector.id);
+    const callback = connectorCallbackUrl(connector.id);
+    const redirectUri = callback === undefined ? {} : { redirectUri: callback };
     const connection = publisherId === undefined || !ownsConnector(connector, publisherId) ? undefined : await config.store.getConnectorConnection(connector.id, publisherId);
 
     if (connection === undefined || connection.status === "pending")
     {
-        return { status: "none", redirectUri };
+        return { status: "none", ...redirectUri };
     }
 
     return {
@@ -336,7 +356,7 @@ export const connectorConnectionView = async (connector: Connector, publisherId:
         ...(connection.reason === undefined ? {} : { reason: connection.reason }),
         ...(connection.scope === undefined ? {} : { scope: connection.scope }),
         ...(connection.expiresAt === undefined ? {} : { expiresAt: connection.expiresAt }),
-        redirectUri,
+        ...redirectUri,
     };
 };
 

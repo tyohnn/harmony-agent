@@ -91,7 +91,7 @@ function OAuthSection({ row, busy, onConnect, onDisconnect }: { readonly row: De
                 {line.ok ? <CircleCheck className="size-4 text-success" /> : <X className="size-4 text-destructive" />}
                 {line.text}
             </span>
-            {row.connection === undefined
+            {row.connection?.redirectUri === undefined
                 ? null
                 : (
                     <div className="flex flex-col gap-3 rounded-xl border px-4 py-3">

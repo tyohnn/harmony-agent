@@ -7,7 +7,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 
 import { installApp } from "./apps";
 import { kernelFor, localConfig, systemKernel, type KernelConfig } from "./config";
-import { connectorCallbackUrl, connectorConnectionView, disconnectConnector, finishConnectorConnect, startConnectorConnect, type ConnectorConnectFinish } from "./connector-auth";
+import { connectorCallbackUrl, connectorConnectionView, consoleUrl, disconnectConnector, finishConnectorConnect, startConnectorConnect, type ConnectorConnectFinish } from "./connector-auth";
 import { registerConnector, rescanConnector, savePublisherProfile } from "./connectors";
 import { startOAuthApp, type OAuthApp } from "./testing/oauth-app";
 
@@ -111,6 +111,13 @@ describe("커넥터의 연결 맺기", () =>
         expect(url.searchParams.get("redirect_uri")).toBe(callback);
         expect(server.records.register).toEqual([expect.objectContaining({ redirect_uris: [callback] })]);
         expect(await config.store.getConnectorConnection(connectorId, await ownerOf(config))).toMatchObject({ status: "pending", pending: expect.stringMatching(/^v1\./) });
+    });
+
+    it("콘솔의 주소는 OS_CONSOLE_URL 이고, 프로덕션에서 비었으면 로컬 주소로 떨어지지 않아 콜백 주소가 없다", () =>
+    {
+        expect(consoleUrl({ OS_CONSOLE_URL: "https://console.example.com/" })).toBe("https://console.example.com");
+        expect(consoleUrl({})).toBe("http://127.0.0.1:3830");
+        expect(connectorCallbackUrl("conn_x", { NODE_ENV: "production" })).toBeUndefined();
     });
 
     it("커넥터의 주인만 연결을 시작하고, 남의 커넥터 · 운영 커넥터 · 없는 커넥터 · 지켜지지 않는 서버는 거절한다", async () =>

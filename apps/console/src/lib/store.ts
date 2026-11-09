@@ -71,7 +71,7 @@ export const DevConnectorRow = Schema.Struct({
         reason: Schema.optionalKey(Schema.String),
         scope: Schema.optionalKey(Schema.String),
         expiresAt: Schema.optionalKey(Schema.String),
-        redirectUri: Schema.String,
+        redirectUri: Schema.optionalKey(Schema.String),
     })),
 });
 

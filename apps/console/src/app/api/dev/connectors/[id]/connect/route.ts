@@ -13,7 +13,7 @@ import { asPerson } from "../../../../_lib/kernel";
  * | 200 | `{ authorizationUrl }` · 끊었다 |
  * | 404 | 커넥터가 없거나 내 것이 아니다 |
  * | 422 | 지켜지지 않는 서버 · 인가 서버를 찾지 못함 · 동적 등록을 받지 않음 · 등록 실패 |
- * | 503 | 금고의 열쇠가 없다 |
+ * | 503 | 금고의 열쇠가 없거나 콘솔의 바깥 주소(`OS_CONSOLE_URL`)가 정해지지 않았다 |
  */
 type Params = { params: Promise<{ id: string }> };
 
@@ -25,10 +25,10 @@ const REASONS: Partial<Record<ConnectorConnectFailure, string>> = {
     registration: "인가 서버에 등록하지 못했어요. 잠시 뒤 다시 해 주세요.",
 };
 
-const statusOf = (reason: ConnectorConnectFailure): 404 | 422 | 503 => (reason === "missing" || reason === "forbidden" ? 404 : reason === "vault" ? 503 : 422);
+const statusOf = (reason: ConnectorConnectFailure): 404 | 422 | 503 => (reason === "missing" || reason === "forbidden" ? 404 : reason === "vault" || reason === "unconfigured" ? 503 : 422);
 
 const messageOf = (reason: ConnectorConnectFailure): string =>
-    reason === "missing" || reason === "forbidden" ? "커넥터를 찾지 못했어요." : reason === "vault" ? "지금은 연결할 수 없어요. 잠시 뒤 다시 해 주세요." : REASONS[reason] ?? "인가 서버를 찾지 못했어요. 서버의 OAuth 설정을 확인해 주세요.";
+    reason === "missing" || reason === "forbidden" ? "커넥터를 찾지 못했어요." : reason === "vault" || reason === "unconfigured" ? "지금은 연결할 수 없어요. 잠시 뒤 다시 연결해 주세요." : REASONS[reason] ?? "인가 서버를 찾지 못했어요. 서버의 OAuth 설정을 확인해 주세요.";
 
 export const POST = asPerson(async (request, { params }: Params, kernel): Promise<Response> =>
 {

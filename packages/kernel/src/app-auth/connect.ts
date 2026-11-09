@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from "node:crypto";
+import { randomBytes } from "node:crypto";
 
 import {
     authorizationUrl,
@@ -38,7 +38,8 @@ import { eachTenant, type KernelConfig, type KernelEnv } from "../config";
 import { publicUrl } from "../grants";
 import { unseal } from "../vault";
 import { agentScopeFor } from "./agents";
-import { credentialFields, openSecrets, openVault, sealJson, storeTokens, TokenSecrets } from "./credentials";
+import { credentialFields, openSecrets, openVault, sealJson, storeTokens, type TokenSecrets } from "./credentials";
+import { CLIENT_NAME, FLOW_TTL_MS, PendingFlow, pkcePair, safeReturnTo } from "./flow";
 import { discover, probe, type DiscoveryFailure } from "./discovery";
 import { postForm, postJson } from "./http";
 import { appConnectMethods } from "../connector-installs";
@@ -61,30 +62,7 @@ import { connectedAccount } from "./account";
  * ⚠ 동적 등록으로 받은 클라이언트 번호는 같은 인가 서버 · 같은 콜백일 때만 다시 쓴다. 인가 서버가 바뀌면 다시 등록한다(명세 「Authorization
  *    Server Binding」). 클라이언트 번호는 인가 서버마다 따로라서다.
  */
-export const FLOW_TTL_MS = 10 * 60 * 1000;
-
-export const CLIENT_NAME = "OS Playground";
-
-/** 봉인해 두는 진행 중인 흐름. 커넥터의 연결(`connector-auth.ts`)도 같은 모양을 쓴다 */
-export const PendingFlow = Schema.Struct({
-    state: Schema.String,
-    codeVerifier: Schema.String,
-    issuer: Schema.String,
-    issParameter: Schema.Boolean,
-    redirectUri: Schema.String,
-    resource: Schema.String,
-    scope: Schema.optionalKey(Schema.String),
-    clientId: Schema.String,
-    clientSecret: Schema.optionalKey(Schema.String),
-    clientAuth: TokenSecrets.fields.clientAuth,
-    registration: TokenSecrets.fields.registration,
-    tokenEndpoint: Schema.String,
-    revocationEndpoint: Schema.optionalKey(Schema.String),
-    returnTo: Schema.String,
-    startedAt: Schema.String,
-});
-
-export type PendingFlow = typeof PendingFlow.Type;
+export { CLIENT_NAME, challengeOf, FLOW_TTL_MS, PendingFlow, pkcePair, safeReturnTo } from "./flow";
 
 const decodePending = Schema.decodeUnknownOption(Schema.fromJsonString(PendingFlow));
 
@@ -95,16 +73,6 @@ const openPending = (keys: ReadonlyArray<Buffer>, credential: AppCredential, ten
 
     return Option.isSome(decoded) ? decoded.value : undefined;
 };
-
-/** PKCE 의 code_verifier(43자)와 S256 의 code_challenge(RFC 7636 §4.1 · §4.2) */
-export const pkcePair = (): { readonly verifier: string; readonly challenge: string } =>
-{
-    const verifier = randomBytes(32).toString("base64url");
-
-    return { verifier, challenge: challengeOf(verifier) };
-};
-
-export const challengeOf = (verifier: string): string => createHash("sha256").update(verifier, "ascii").digest("base64url");
 
 /** 앱의 콜백 주소. 창의 라우트 `GET /api/apps/[id]/oauth/callback` 과 같아야 한다 */
 export const oauthCallbackUrl = (appId: string): string => `${publicUrl()}/api/apps/${encodeURIComponent(appId)}/oauth/callback`;
@@ -123,10 +91,6 @@ export const clientMetadata = async (env: KernelEnv) => clientMetadataDocument({
     clientUri: publicUrl(),
     redirectUris: [...new Set((await eachTenant(env, "oauth-metadata", async (config) => (await listApps(config)).map((app) => oauthCallbackUrl(app.id)))).flat())],
 });
-
-/** 콜백 뒤에 돌아갈 곳. 이 창 안의 경로만 받는다(열린 넘겨주기를 막는다) */
-export const safeReturnTo = (given: string | undefined, fallback = "/apps"): string =>
-    given !== undefined && given.startsWith("/") && !given.startsWith("//") && !given.includes("\\") ? given : fallback;
 
 export type ConnectFailure = "missing-app" | "forbidden" | "vault" | "no-registration" | "registration" | DiscoveryFailure;
 

@@ -47,7 +47,6 @@ export interface AppSession
 
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> => typeof value === "object" && value !== null && !Array.isArray(value);
 
-/** 금고의 토큰을 싣고, 401 이면 한 번 갱신하는 인증. 금고에 줄이 없던 앱이 401 을 받으면 연결부터 해야 한다 */
 /**
  * 앱 금고 대신 토큰을 대 주는 자리. 콘솔의 커넥터 스캔이 개발자가 맺은 연결(`connector-auth.ts`)로 두드릴 때 쓴다. 이 길은 조직의 금고 줄을
  * 읽지도 적지도 않는다: 서버가 거절하면 `rejected` 를 부르고, 모자란 범위는 적지 않는다.
@@ -63,6 +62,7 @@ const vaultSource = (app: AppManifest, config: KernelConfig): BearerSource => ({
     rejected: async () => undefined,
 });
 
+/** 대 주는 자리의 토큰을 싣고, 401 이면 한 번 갱신하는 인증. 줄이 없던 앱이 401 을 받으면 연결부터 해야 한다 */
 const authFor = (source: BearerSource, first: string | undefined, connected: boolean): AuthProvider =>
 {
     let token = first;
