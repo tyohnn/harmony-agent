@@ -287,7 +287,7 @@ test.describe("앱 화면 7b", () =>
         await expect(draft).toHaveCount(0);
     });
 
-    test("댓글에 @하모니 를 적어 남기면 대화에 발췌와 함께 말이 서고, 답이 오면 스레드에 「하모니 · 김지수 님을 통해」 답이 선다 — 테이프로 재생", async ({ page }) =>
+    test("댓글에 @하모니 를 적어 남기면 대화에 발췌와 함께 말이 서고, 답이 오면 스레드에 「하모니 · 김지수 님이 불러서」 답이 선다 — 테이프로 재생", async ({ page }) =>
     {
         // ⚠ 시나리오 `recordings/comment-call` 을 「하모니」라는 새 배포 · Haiku 5.5 · 자동으로 떴다. 배포의 세션은 붙인 앱만 싣는다
         const deployment = await deploy(page.request, "하모니");
@@ -324,10 +324,10 @@ test.describe("앱 화면 7b", () =>
 
         const thread = overlay.getByRole("region", { name: "이 자리의 댓글" });
 
-        await expect(thread).toContainText("하모니 · 김지수 님을 통해");
-        await expect(thread).toContainText("「우유 사기」는 우유를 사야 한다는 할 일 카드");
+        await expect(thread).toContainText("하모니 · 김지수 님이 불러서");
+        await expect(thread).toContainText("「우유 사기」는 아직 끝내지 않은 할 일 카드예요");
         await expect(transcript(page)).toContainText(TAPED_COMMENT);
-        await expect(transcript(page)).toContainText("「할 일 카드」 화면에 단 댓글이에요");
+        await expect(transcript(page)).toContainText("화면(앱이 알려 준 이름): 「할 일 카드」");
     });
 
     test("앱 도구가 끝난 줄은 도구 설명의 openai/toolInvocation/invoked 글로 선다", async ({ page }) =>
