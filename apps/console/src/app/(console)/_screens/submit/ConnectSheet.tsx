@@ -96,7 +96,7 @@ function OAuthSection({ row, busy, onConnect, onDisconnect }: { readonly row: De
                 : (
                     <div className="flex flex-col gap-3 rounded-xl border px-4 py-3">
                         <ProofRow label="리디렉션 주소" value={row.connection.redirectUri} slot="redirect-uri" />
-                        <p className="text-muted-foreground">인가 서버에 이 주소를 리디렉션 주소로 등록해 주세요.</p>
+                        <p className="text-muted-foreground">인가 서버에 등록해 주세요.</p>
                     </div>
                 )}
             <span className="flex gap-2">
@@ -136,7 +136,7 @@ export function ConnectSheet({ open, onOpenChange, url, row, busy, note, onScan,
                         </Field>
                         <Field>
                             <FieldLabel htmlFor="mcp-auth">인증</FieldLabel>
-                            <Input id="mcp-auth" readOnly value={row === undefined ? "등록하면 알려 줘요" : authName(row.connector.auth.type)} />
+                            <Input id="mcp-auth" readOnly value={row === undefined ? "등록 전" : authName(row.connector.auth.type)} />
                         </Field>
                         <Section title="인증 설정">
                             <p className="text-muted-foreground">클라이언트 비밀은 묶음에 넣지 마세요.</p>
@@ -171,7 +171,7 @@ export function ConnectSheet({ open, onOpenChange, url, row, busy, note, onScan,
                                             {verified ? <CircleCheck className="size-4 text-success" /> : <X className="size-4 text-destructive" />}
                                             {verified ? "확인했어요" : state === "lapsed" ? "토큰을 찾지 못해 확인이 풀렸어요" : "아직 확인하지 않았어요"}
                                         </span>
-                                        <p className="text-muted-foreground">{verified ? "다시 스캔하거나 제출할 때 다시 확인해요. 아래 토큰을 그대로 두세요." : "아래 주소에 아래 토큰을 그대로 올려 두고 도메인 확인을 눌러 주세요."}</p>
+                                        <p className="text-muted-foreground">{verified ? "아래 토큰을 그대로 두세요." : "아래 토큰을 아래 주소에 올리고 「도메인 확인」을 눌러 주세요."}</p>
                                         {verified && row.connector.verifiedAt !== undefined ? <p className="text-muted-foreground" data-slot="domain-checked">마지막 확인: {checkedLabel(row.connector.verifiedAt)}</p> : null}
                                         {verified
                                             ? null
@@ -179,12 +179,12 @@ export function ConnectSheet({ open, onOpenChange, url, row, busy, note, onScan,
                                                 <Field>
                                                     <FieldLabel htmlFor="challenge-base">토큰을 둘 주소 (선택)</FieldLabel>
                                                     <Input id="challenge-base" value={base} onChange={(event) => setBase(event.target.value)} placeholder="예: https://example.com" autoComplete="off" />
-                                                    <FieldDescription>토큰을 둘 주소가 서버 주소와 다를 때만 적어 주세요.</FieldDescription>
+                                                    <FieldDescription>서버 주소와 다를 때만 적어 주세요.</FieldDescription>
                                                     {preview?.problem === undefined ? null : <ErrorText size="sm">{preview.problem}</ErrorText>}
                                                 </Field>
                                             )}
                                         <div data-slot="domain-proof" className="flex flex-col gap-3 rounded-xl border px-4 py-3">
-                                            <ProofRow label="토큰을 둘 주소" value={preview?.url ?? row.challenge.url} />
+                                            <ProofRow label={verified ? "토큰을 둘 주소" : "주소"} value={preview?.url ?? row.challenge.url} />
                                             <ProofRow label="토큰" value={row.challenge.token} slot="challenge-token" />
                                         </div>
                                         {verified ? null : <div><Button onClick={() => onVerify(base)} disabled={busy !== null || preview?.problem !== undefined}>{busy === "verify" ? <Spinner /> : null}도메인 확인</Button></div>}

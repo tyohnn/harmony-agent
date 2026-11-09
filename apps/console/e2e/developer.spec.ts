@@ -321,7 +321,7 @@ test("지켜지는 본보기 앱을 「MCP 서버 연결」의 연결하기로 �
 
     const back = page.getByRole("dialog", { name: "MCP 서버 연결" });
 
-    await expect(back.getByRole("status")).toHaveText("MCP 서버에 연결하고 다시 스캔했어요.");
+    await expect(back.getByRole("status")).toHaveText("연결하고 다시 스캔했어요.");
     await expect(back.locator('[data-slot="oauth-status"]')).toContainText("연결했어요");
     await back.getByRole("button", { name: "닫기" }).click();
     await expect(page.getByRole("table", { name: "도구" }).locator('[data-tool="list_cards"]')).toBeVisible();

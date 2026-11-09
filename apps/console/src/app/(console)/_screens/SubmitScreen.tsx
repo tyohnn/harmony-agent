@@ -75,7 +75,7 @@ export function SubmitPending()
     );
 }
 
-export function SubmitScreen({ params }: { readonly params: Promise<{ id: string }> })
+export function SubmitScreen({ params, searchParams }: { readonly params: Promise<{ id: string }>; readonly searchParams: Promise<{ readonly tab?: string | ReadonlyArray<string> }> })
 {
     const { id } = use(params);
     const router = useRouter();
@@ -88,16 +88,8 @@ export function SubmitScreen({ params }: { readonly params: Promise<{ id: string
     const [note, setNote] = useState<string | null>(null);
     const [reviewEmail, setReviewEmail] = useState<string | undefined>(undefined);
     const [filter, setFilter] = useState<FindingFilter>("all");
-    const [tab, setTab] = useState("metadata");
-
-    // MCP 탭의 「연결하기」는 인가 서버를 지나 `?tab=mcp` 로 돌아온다. 돌아오면 MCP 탭을 연다
-    useEffect(() =>
-    {
-        if (new URLSearchParams(window.location.search).get("tab") === "mcp")
-        {
-            setTab("mcp");
-        }
-    }, []);
+    // MCP 탭의 「연결하기」는 인가 서버를 지나 `?tab=mcp` 로 돌아온다. 처음 그릴 때부터 그 탭을 연다
+    const [tab, setTab] = useState(use(searchParams).tab === "mcp" ? "mcp" : "metadata");
     const [copied, setCopied] = useState(false);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);

@@ -20,15 +20,15 @@ type Params = { params: Promise<{ id: string }> };
 const Body = Schema.Struct({ returnTo: Schema.optionalKey(Schema.String) });
 
 const REASONS: Partial<Record<ConnectorConnectFailure, string>> = {
-    unprotected: "이 서버는 로그인 없이 열려 있어 연결할 것이 없어요.",
-    "no-registration": "인가 서버가 동적 등록을 받지 않아요. 인가 서버에 동적 등록을 켜 주세요.",
-    registration: "인가 서버에 등록하지 못했어요. 잠시 뒤 다시 해 주세요.",
+    unprotected: "이 서버는 로그인이 필요하지 않아요.",
+    "no-registration": "인가 서버가 클라이언트 등록을 받지 않아요. 인가 서버에서 동적 등록을 켜 주세요.",
+    registration: "인가 서버에 등록하지 못했어요. 잠시 뒤 다시 연결해 주세요.",
 };
 
 const statusOf = (reason: ConnectorConnectFailure): 404 | 422 | 503 => (reason === "missing" || reason === "forbidden" ? 404 : reason === "vault" || reason === "unconfigured" ? 503 : 422);
 
 const messageOf = (reason: ConnectorConnectFailure): string =>
-    reason === "missing" || reason === "forbidden" ? "커넥터를 찾지 못했어요." : reason === "vault" || reason === "unconfigured" ? "지금은 연결할 수 없어요. 잠시 뒤 다시 연결해 주세요." : REASONS[reason] ?? "인가 서버를 찾지 못했어요. 서버의 OAuth 설정을 확인해 주세요.";
+    reason === "missing" || reason === "forbidden" ? "커넥터를 찾지 못했어요." : reason === "vault" || reason === "unconfigured" ? "지금은 연결할 수 없어요. 잠시 뒤 다시 연결해 주세요." : REASONS[reason] ?? "인가 서버를 찾지 못했어요. MCP 서버의 로그인 설정을 확인해 주세요.";
 
 export const POST = asPerson(async (request, { params }: Params, kernel): Promise<Response> =>
 {

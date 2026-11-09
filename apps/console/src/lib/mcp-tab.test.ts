@@ -117,7 +117,7 @@ describe("OAuth 연결", () =>
     it("콜백에서 돌아온 까닭을 한 줄로 알린다", () =>
     {
         expect(connectNote(null)).toBeUndefined();
-        expect(connectNote("connected")).toBe("MCP 서버에 연결하고 다시 스캔했어요.");
-        expect(connectNote("state")).toBe("연결하지 못했어요. 다시 해 주세요.");
+        expect(connectNote("connected")).toBe("연결하고 다시 스캔했어요.");
+        expect(connectNote("state")).toBe("연결하지 못했어요. 다시 연결해 주세요.");
     });
 });
