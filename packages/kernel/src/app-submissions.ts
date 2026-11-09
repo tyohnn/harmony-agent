@@ -1,4 +1,6 @@
 import {
+    accountMissing,
+    accountText,
     approveTools,
     checksPass,
     firstReview,
@@ -17,6 +19,7 @@ import {
 import { Option, Schema } from "effect";
 
 import { openVault, sealJson } from "./app-auth/credentials";
+import { draftAccount } from "./app-drafts";
 import { myPublisher, rescanConnector } from "./connectors";
 import { personOf, type KernelConfig } from "./config";
 import { unseal } from "./vault";
@@ -90,11 +93,29 @@ export const submitVersion = async (versionId: string, input: { readonly account
         return { ok: false, status: 409, reason: "이미 낸 판이에요. 고쳤으면 새 판을 올려 주세요." };
     }
 
-    const review = reviewInfoOf(version.read, await config.store.getReviewDraft(versionId));
+    const draft = await config.store.getReviewDraft(versionId);
+    const review = reviewInfoOf(version.read, draft);
 
     if (!review.ok)
     {
         return { ok: false, status: 400, reason: review.reason };
+    }
+
+    // 리뷰 계정은 초안에 봉인한 것이 먼저다. 초안에 없을 때만 옛 글 한 줄(`input.account`)을 받는다
+    const saved = draftAccount(versionId, draft, config);
+    const legacy = (input.account ?? "").trim();
+    const structured = saved.kind === "ok" ? saved.account : undefined;
+
+    if (saved.kind === "unreadable")
+    {
+        return { ok: false, status: 400, reason: "저장한 리뷰 계정을 읽지 못했어요. 리뷰 계정을 다시 적어 주세요." };
+    }
+
+    const missing = structured === undefined && legacy !== "" ? undefined : accountMissing(structured);
+
+    if (missing !== undefined)
+    {
+        return { ok: false, status: 400, reason: missing };
     }
 
     const checks = await versionChecks(version, config, now);
@@ -109,7 +130,7 @@ export const submitVersion = async (versionId: string, input: { readonly account
     const human = needsReviewer(version.read, published?.read);
     const id = crypto.randomUUID();
     const vault = openVault(config);
-    const account = (input.account ?? "").trim();
+    const account = structured === undefined ? legacy : accountText(structured, config.reviewEmail);
     const sealedAccount = account === "" || !vault.ok ? undefined : sealJson(vault.key, { account }, accountContext(id));
     const submission = await config.store.saveSubmission({
         id,
@@ -123,6 +144,14 @@ export const submitVersion = async (versionId: string, input: { readonly account
         needsReviewer: human,
         now: now.toISOString(),
     });
+    // 제출 번호로 다시 봉인했으니 초안의 봉인한 계정은 비운다. 같은 비밀번호가 두 곳에 남지 않게 한다
+    if (draft?.sealedAccount !== undefined)
+    {
+        const { sealedAccount: _cleared, updatedAt: _at, ...kept } = draft;
+
+        await config.store.saveReviewDraft({ ...kept, now: now.toISOString() });
+    }
+
     const scan = version.connectorId === undefined ? undefined : await config.store.latestConnectorScan(version.connectorId);
 
     await config.store.addReviewEvent({ submissionId: id, at: now.toISOString(), actor: { kind: "publisher", userId: person.userId }, kind: "submitted", note: review.value.releaseNotes });

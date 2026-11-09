@@ -112,8 +112,22 @@ export const PublicationView = Schema.Struct({
 
 export type PublicationView = typeof PublicationView.Type;
 
+/** 다시 내보낸 리뷰 계정. 비밀번호는 없고 저장됐는지만 온다 */
+export const AccountView = Schema.Struct({
+    method: Schema.Literals(["password", "email"]),
+    loginUrl: Schema.optionalKey(Schema.String),
+    tenant: Schema.optionalKey(Schema.String),
+    username: Schema.optionalKey(Schema.String),
+    steps: Schema.optionalKey(Schema.String),
+    invited: Schema.optionalKey(Schema.Boolean),
+    hasPassword: Schema.Boolean,
+});
+
+export type AccountView = typeof AccountView.Type;
+
 export const ReviewDraftView = Schema.Struct({
-    draft: Schema.optionalKey(Schema.Struct({ videoUrl: Schema.optionalKey(Schema.String), releaseNotes: Schema.optionalKey(Schema.String) })),
+    draft: Schema.optionalKey(Schema.Struct({ videoUrl: Schema.optionalKey(Schema.String), releaseNotes: Schema.optionalKey(Schema.String), account: Schema.optionalKey(AccountView), accountUnreadable: Schema.optionalKey(Schema.Literal(true)) })),
+    reviewEmail: Schema.optionalKey(Schema.String),
     publication: PublicationView,
 });
 
@@ -133,7 +147,7 @@ export const BundleReadView = Schema.Struct({
     prompts: Schema.Array(Schema.String),
     server: Schema.Struct({ name: Schema.String, url: Schema.String }),
     permissions: Schema.Array(Schema.String),
-    skills: Schema.Array(Schema.Struct({ name: Schema.String, description: Schema.String })),
+    skills: Schema.Array(Schema.Struct({ name: Schema.String, description: Schema.String, path: Schema.optionalKey(Schema.String) })),
     review: Schema.optionalKey(Schema.Struct({ positive: Schema.Array(CaseView), negative: Schema.Array(CaseView) })),
     publication: Schema.optionalKey(PublicationView),
 });
@@ -159,12 +173,12 @@ export type VersionView = typeof VersionView.Type;
 export const DevBundleView = Schema.Struct({
     bundle: Schema.Struct({ id: Schema.String, appId: Schema.String }),
     versions: Schema.Array(VersionView),
-    listing: Schema.optionalKey(Schema.Struct({ slug: Schema.String, versionId: Schema.String })),
+    listing: Schema.optionalKey(Schema.Struct({ slug: Schema.String, versionId: Schema.String, approvedTools: Schema.optionalKey(Schema.Array(Schema.String)) })),
 });
 
 export type DevBundleView = typeof DevBundleView.Type;
 
-export const CheckView = Schema.Struct({ name: Schema.String, ok: Schema.Boolean, detail: Schema.optionalKey(Schema.String) });
+export const CheckView = Schema.Struct({ name: Schema.String, ok: Schema.Boolean, detail: Schema.optionalKey(Schema.String), paths: Schema.optionalKey(Schema.Array(Schema.String)) });
 
 export type CheckView = typeof CheckView.Type;
 

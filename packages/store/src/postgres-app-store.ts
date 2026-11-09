@@ -103,6 +103,7 @@ interface DraftRow
     version_id: string;
     video_url: string | null;
     release_notes: string | null;
+    sealed_account: string | null;
     updated_at: Date;
 }
 
@@ -110,6 +111,7 @@ const toDraft = (row: DraftRow): ReviewDraft => ({
     versionId: row.version_id,
     ...(row.video_url === null ? {} : { videoUrl: row.video_url }),
     ...(row.release_notes === null ? {} : { releaseNotes: row.release_notes }),
+    ...(row.sealed_account === null ? {} : { sealedAccount: row.sealed_account }),
     updatedAt: iso(row.updated_at),
 });
 
@@ -232,10 +234,10 @@ export const postgresAppStore = ({ rows }: Database): Pick<MarketplaceStore, Met
         try
         {
             const [row] = await rows<DraftRow>(
-                `insert into os.app_review_draft (version_id, video_url, release_notes, updated_at) values ($1, $2, $3, $4)
-                 on conflict (version_id) do update set video_url = excluded.video_url, release_notes = excluded.release_notes, updated_at = excluded.updated_at
+                `insert into os.app_review_draft (version_id, video_url, release_notes, sealed_account, updated_at) values ($1, $2, $3, $4, $5)
+                 on conflict (version_id) do update set video_url = excluded.video_url, release_notes = excluded.release_notes, sealed_account = excluded.sealed_account, updated_at = excluded.updated_at
                  returning *`,
-                [draft.versionId, draft.videoUrl ?? null, draft.releaseNotes ?? null, draft.now],
+                [draft.versionId, draft.videoUrl ?? null, draft.releaseNotes ?? null, draft.sealedAccount ?? null, draft.now],
             );
 
             return row === undefined ? undefined : toDraft(row);

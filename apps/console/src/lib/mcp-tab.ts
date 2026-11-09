@@ -93,3 +93,34 @@ export const toolRows = (scan: ScanView | undefined): ReadonlyArray<ToolRow> =>
 
 /** 도구에 매이지 않은 스캔의 발견(닿지 않음 · 로그인 정보를 읽지 못함) */
 export const serverFindings = (scan: ScanView | undefined): ReadonlyArray<string> => (scan?.issues ?? []).filter((issue) => issue.tool === undefined).map(issueText);
+
+/** 스토어의 목록이 이 판을 가리키는가와 보일 도구. 보일 도구가 없으면 거르지 않는다(모두 보인다) */
+export interface Availability
+{
+    readonly published: boolean;
+    readonly approvedTools?: ReadonlyArray<string>;
+}
+
+/** 내 앱 목록의 스토어 목록으로 이 판의 게시 여부를 짓는다 */
+export const availabilityOf = (versionId: string, listing: { readonly versionId: string; readonly approvedTools?: ReadonlyArray<string> } | undefined): Availability =>
+    listing?.versionId === versionId
+        ? { published: true, ...(listing.approvedTools === undefined ? {} : { approvedTools: listing.approvedTools }) }
+        : { published: false };
+
+/** 도구 하나가 스토어에서 보이는가. 게시하지 않은 판이면 모두 게시 전이고, 게시한 판에서 보일 도구에 없으면 스토어에 안 보인다 */
+export const toolAvailability = (name: string, availability: Availability): Badge =>
+    !availability.published
+        ? { label: "게시 전", tone: "neutral" }
+        : availability.approvedTools === undefined || availability.approvedTools.includes(name)
+            ? { label: "게시됨", tone: "success" }
+            : { label: "스토어에 안 보여요", tone: "warning" };
+
+/** 마지막으로 확인한 때. 지금과 견주지 않고 그 시각을 적는다(렌더 중에 지금을 읽지 않는다) */
+export const checkedLabel = (iso: string, timeZone?: string): string =>
+{
+    const at = new Date(iso);
+
+    return Number.isNaN(at.getTime())
+        ? "알 수 없음"
+        : new Intl.DateTimeFormat("ko-KR", { month: "long", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23", ...(timeZone === undefined ? {} : { timeZone }) }).format(at);
+};

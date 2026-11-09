@@ -11,10 +11,11 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@os-playground/ui/comp
 
 import { ErrorText } from "@/components/screen/ErrorText";
 import { TopBar } from "@/components/screen/ScreenFrame";
+import { availabilityOf, type Availability } from "@/lib/mcp-tab";
 import { paths } from "@/lib/paths";
 import { json, read, send } from "@/lib/request";
 import { CheckView, DevBundleView, ReviewDraftView, SUBMISSION_STATUS, VersionView } from "@/lib/store";
-import { blankForm, deletable, draftBody, findingsOf, findingsText, firstMissingStep, mcpReady, packagedOf, submitBody, type ReviewForm, type StepId } from "@/lib/submit-form";
+import { accountFormOf, blankForm, deletable, draftBody, findingsOf, findingsText, firstMissingStep, groupCount, mcpReady, packagedOf, type ReviewForm, type StepId } from "@/lib/submit-form";
 
 import { MetadataPanel } from "./submit/DetailPanels";
 import { FindingsPanel, type FindingFilter } from "./submit/FindingsPanel";
@@ -42,7 +43,8 @@ interface Loaded
     readonly version: VersionView;
     readonly checks: ReadonlyArray<CheckView>;
     readonly versions: ReadonlyArray<VersionView>;
-    readonly published: boolean;
+    /** 스토어의 목록이 이 판을 가리키는가와 보일 도구 */
+    readonly availability: Availability;
 }
 
 const Saved = Schema.Struct({ versionId: Schema.String });
@@ -84,6 +86,7 @@ export function SubmitScreen({ params }: { readonly params: Promise<{ id: string
     const [step, setStep] = useState<StepId>("countries");
     const [saving, setSaving] = useState(false);
     const [note, setNote] = useState<string | null>(null);
+    const [reviewEmail, setReviewEmail] = useState<string | undefined>(undefined);
     const [filter, setFilter] = useState<FindingFilter>("all");
     const [copied, setCopied] = useState(false);
     const [busy, setBusy] = useState(false);
@@ -93,7 +96,8 @@ export function SubmitScreen({ params }: { readonly params: Promise<{ id: string
     {
         void Promise.all([read(Checks, paths.devVersionChecksApi(id)), read(Schema.Array(DevBundleView), paths.devAppsApi()), read(ReviewDraftView, paths.devVersionReviewDraftApi(id))]).then(([found, bundles, drafted]) =>
         {
-            setForm({ ...blankForm(), videoUrl: drafted?.draft?.videoUrl ?? "", releaseNotes: drafted?.draft?.releaseNotes ?? "" });
+            setForm({ ...blankForm(), videoUrl: drafted?.draft?.videoUrl ?? "", releaseNotes: drafted?.draft?.releaseNotes ?? "", account: accountFormOf(drafted?.draft?.account), accountUnreadable: drafted?.draft?.accountUnreadable === true });
+            setReviewEmail(drafted?.reviewEmail);
 
             if (found === undefined)
             {
@@ -104,7 +108,7 @@ export function SubmitScreen({ params }: { readonly params: Promise<{ id: string
 
             const row = bundles?.find((entry) => entry.bundle.id === found.version.bundleId);
 
-            setState({ ...found, versions: row?.versions ?? [found.version], published: row?.listing?.versionId === found.version.id });
+            setState({ ...found, versions: row?.versions ?? [found.version], availability: availabilityOf(found.version.id, row?.listing) });
         });
     }, [id]);
 
@@ -212,7 +216,7 @@ export function SubmitScreen({ params }: { readonly params: Promise<{ id: string
                     return;
                 }
 
-                const response = await fetch(paths.devVersionSubmitApi(id), json("POST", submitBody(form)));
+                const response = await fetch(paths.devVersionSubmitApi(id), json("POST", {}));
                 const body: unknown = await response.json().catch(() => null);
 
                 setBusy(false);
@@ -251,7 +255,7 @@ export function SubmitScreen({ params }: { readonly params: Promise<{ id: string
     const statuses = [
         { label: "MCP 설정", value: ready ? "설정 완료" : "설정이 덜 됐어요", tone: ready ? "success" : "warning" },
         { label: "심사 상태", value: version.submission === undefined ? "제출 전" : SUBMISSION_STATUS[version.submission.status].label, tone: version.submission === undefined ? "neutral" : SUBMISSION_STATUS[version.submission.status].tone },
-        { label: "게시", value: state.published ? "게시됨" : "게시 전", tone: state.published ? "success" : "neutral" },
+        { label: "게시", value: state.availability.published ? "게시됨" : "게시 전", tone: state.availability.published ? "success" : "neutral" },
     ] as const;
 
     return (
@@ -282,14 +286,14 @@ export function SubmitScreen({ params }: { readonly params: Promise<{ id: string
                     {error === null ? null : <div className="px-6 pt-4"><ErrorText size="sm">{error}</ErrorText></div>}
                     <div className="grid lg:grid-cols-[minmax(0,1fr)_minmax(20rem,32%)]">
                         <div className="min-w-0">
-                            <TabsContent value="metadata"><MetadataPanel read={version.read} /></TabsContent>
-                            <TabsContent value="mcp"><McpTab version={version} onChanged={recheck} /></TabsContent>
+                            <TabsContent value="metadata"><MetadataPanel read={version.read} metadataFindings={groupCount(findings, "metadata")} checks={checks} /></TabsContent>
+                            <TabsContent value="mcp"><McpTab version={version} availability={state.availability} onChanged={recheck} /></TabsContent>
                         </div>
                         <FindingsPanel findings={findings} checking={checking} filter={filter} onFilter={setFilter} onCopy={copy} copied={copied} onOpenReview={() => openReview()} />
                     </div>
                 </Tabs>
             </div>
-            <ReviewSheet open={sheet} onOpenChange={setSheet} packaged={packaged} form={form} onChange={edit} step={step} onStep={setStep} onSave={() => void save()} saving={saving} note={note} />
+            <ReviewSheet open={sheet} onOpenChange={setSheet} packaged={packaged} form={form} onChange={edit} step={step} onStep={setStep} onSave={() => void save()} saving={saving} note={note} reviewEmail={reviewEmail} />
         </div>
     );
 }

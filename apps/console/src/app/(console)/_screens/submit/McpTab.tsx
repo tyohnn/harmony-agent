@@ -6,9 +6,10 @@ import { Schema } from "effect";
 import { StatusBadge } from "@os-playground/blocks/status-badge";
 import { Button } from "@os-playground/ui/components/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@os-playground/ui/components/dropdown-menu";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@os-playground/ui/components/table";
 import { ChevronsUpDown, Download, RefreshCw, Search } from "@os-playground/ui/icons";
 
-import { connectorFor, domainBadge, mcpJsonFile, serverFindings, toolRows, toolsBadge } from "@/lib/mcp-tab";
+import { checkedLabel, connectorFor, domainBadge, mcpJsonFile, serverFindings, toolAvailability, toolRows, toolsBadge, type Availability } from "@/lib/mcp-tab";
 import { paths } from "@/lib/paths";
 import { json, read, send } from "@/lib/request";
 import { DevConnectorRow, type VersionView } from "@/lib/store";
@@ -25,10 +26,18 @@ import { ConnectSheet } from "./ConnectSheet";
 interface McpTabProps
 {
     readonly version: VersionView;
+    /** 스토어의 목록이 이 판을 가리키는가와 보일 도구. 도구 표의 「게시 여부」가 읽는다 */
+    readonly availability: Availability;
     readonly onChanged: () => void;
 }
 
 const Registered = Schema.Struct({ connector: Schema.Struct({ id: Schema.String }) });
+
+/** 커넥터를 읽는 동안 배지가 설 자리. 같은 높이로 비워 두어 값이 와도 줄이 움직이지 않는다 */
+function BadgeSlot()
+{
+    return <span aria-hidden className="inline-block h-5 w-16 rounded-full bg-muted" />;
+}
 
 function download(name: string, url: string): void
 {
@@ -40,7 +49,7 @@ function download(name: string, url: string): void
     URL.revokeObjectURL(link.href);
 }
 
-export function McpTab({ version, onChanged }: McpTabProps)
+export function McpTab({ version, availability, onChanged }: McpTabProps)
 {
     const [rows, setRows] = useState<ReadonlyArray<DevConnectorRow> | null>(null);
     const [sheet, setSheet] = useState(false);
@@ -109,20 +118,23 @@ export function McpTab({ version, onChanged }: McpTabProps)
                     <span className="flex items-center gap-3">
                         <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted font-semibold">{version.read.displayName.slice(0, 1)}</span>
                         <span className="font-medium">{version.read.displayName}</span>
-                        <StatusBadge tone={domain.tone} label={domain.label} />
                     </span>
-                    <dl className="grid gap-4 text-[length:var(--ui-text-sm)] sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
+                    <dl className="grid gap-4 text-[length:var(--ui-text-sm)] sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)]">
                         <div className="flex min-w-0 flex-col gap-1">
                             <dt className="text-muted-foreground">MCP 주소</dt>
                             <dd className="break-all">{server.url}</dd>
                         </div>
                         <div className="flex flex-col gap-1">
                             <dt className="text-muted-foreground">인증</dt>
-                            <dd data-slot="mcp-auth">{rows === null ? "…" : <StatusBadge tone={tools.tone} label={row === undefined ? "등록 전" : tools.label} />}</dd>
+                            <dd data-slot="mcp-auth">{rows === null ? <BadgeSlot /> : <StatusBadge tone={tools.tone} label={row === undefined ? "등록 전" : tools.label} />}</dd>
                         </div>
                         <div className="flex flex-col gap-1">
                             <dt className="text-muted-foreground">MCP 키</dt>
                             <dd><code>{server.name}</code></dd>
+                        </div>
+                        <div className="flex flex-col gap-1">
+                            <dt className="text-muted-foreground">도메인 확인</dt>
+                            <dd data-slot="mcp-domain">{rows === null ? <BadgeSlot /> : <StatusBadge tone={domain.tone} label={domain.label} />}</dd>
                         </div>
                     </dl>
                 </div>
@@ -142,24 +154,44 @@ export function McpTab({ version, onChanged }: McpTabProps)
                 </div>
             </section>
             <section aria-labelledby="tools-heading" className="flex flex-col gap-3">
-                <h2 id="tools-heading" className="text-[length:var(--ui-text-lg)] font-medium">도구</h2>
+                <span className="flex flex-wrap items-baseline gap-3">
+                    <h2 id="tools-heading" className="text-[length:var(--ui-text-lg)] font-medium">도구</h2>
+                    {row?.scan === undefined ? null : <span data-slot="last-checked" className="text-[length:var(--ui-text-sm)] text-muted-foreground">마지막 확인 {checkedLabel(row.scan.at)}</span>}
+                </span>
                 {findings.length === 0 ? null : <ul className="flex flex-col gap-1 text-[length:var(--ui-text-sm)] text-destructive">{findings.map((text) => <li key={text}>{text}</li>)}</ul>}
                 {toolList.length === 0
                     ? <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">{row === undefined ? "커넥터를 연결하면 도구를 스캔해요." : "아직 찾은 도구가 없어요."}</p>
                     : (
-                        <ul aria-label="도구" className="flex flex-col divide-y rounded-xl border">
-                            {toolList.map((tool) => (
-                                <li key={tool.name} data-tool={tool.name} className="flex flex-col gap-1 px-4 py-3 text-[length:var(--ui-text-sm)]">
-                                    <span className="flex flex-wrap items-center gap-2">
-                                        <code className="font-medium">{tool.name}</code>
-                                        {tool.title === undefined ? null : <span className="text-muted-foreground">{tool.title}</span>}
-                                        <span className="ml-auto flex gap-1">{tool.badges.map((badge) => <StatusBadge key={badge.label} tone={badge.tone} label={badge.label} />)}</span>
-                                    </span>
-                                    {tool.description === undefined ? null : <span className="text-muted-foreground">{tool.description}</span>}
-                                    {tool.findings.map((text) => <span key={text} className="text-destructive">{text}</span>)}
-                                </li>
-                            ))}
-                        </ul>
+                        <Table aria-label="도구" className="text-[length:var(--ui-text-sm)]">
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead>도구</TableHead>
+                                    <TableHead className="w-40">게시 여부</TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {toolList.map((tool) =>
+                                {
+                                    const shown = toolAvailability(tool.name, availability);
+
+                                    return (
+                                        <TableRow key={tool.name} data-tool={tool.name}>
+                                            <TableCell className="whitespace-normal align-top">
+                                                <span className="flex flex-col gap-1">
+                                                    <span className="flex flex-wrap items-center gap-2">
+                                                        <code className="font-medium">{tool.name}</code>
+                                                        {tool.badges.map((badge) => <StatusBadge key={badge.label} tone={badge.tone} label={badge.label} />)}
+                                                    </span>
+                                                    {tool.description === undefined ? null : <span className="text-muted-foreground">{tool.description}</span>}
+                                                    {tool.findings.map((text) => <span key={text} className="text-destructive">{text}</span>)}
+                                                </span>
+                                            </TableCell>
+                                            <TableCell className="align-top" data-slot="tool-availability"><StatusBadge tone={shown.tone} label={shown.label} /></TableCell>
+                                        </TableRow>
+                                    );
+                                })}
+                            </TableBody>
+                        </Table>
                     )}
             </section>
             <ConnectSheet open={sheet} onOpenChange={setSheet} url={server.url} row={row} busy={busy} note={note} onScan={scan} onVerify={verify} onRegister={register} />
