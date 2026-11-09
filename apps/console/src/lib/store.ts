@@ -126,7 +126,7 @@ export const AccountView = Schema.Struct({
 export type AccountView = typeof AccountView.Type;
 
 export const ReviewDraftView = Schema.Struct({
-    draft: Schema.optionalKey(Schema.Struct({ videoUrl: Schema.optionalKey(Schema.String), releaseNotes: Schema.optionalKey(Schema.String), account: Schema.optionalKey(AccountView) })),
+    draft: Schema.optionalKey(Schema.Struct({ videoUrl: Schema.optionalKey(Schema.String), releaseNotes: Schema.optionalKey(Schema.String), account: Schema.optionalKey(AccountView), accountUnreadable: Schema.optionalKey(Schema.Literal(true)) })),
     reviewEmail: Schema.optionalKey(Schema.String),
     publication: PublicationView,
 });

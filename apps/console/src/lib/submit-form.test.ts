@@ -1,4 +1,7 @@
+import { accountMissing, type ReviewAccountView } from "@os-playground/apps";
 import { describe, expect, it } from "vitest";
+
+import type { AccountView } from "./store";
 
 import { accountFormOf, accountProblem, blankAccount, blankForm, deletable, draftBody, findingsOf, findingsText, firstMissingStep, groupCount, mcpReady, packagedOf, skillStatus, stepMissing, supportingOf, type Packaged } from "./submit-form";
 
@@ -52,17 +55,17 @@ describe("리뷰 정보의 단계", () =>
 
 describe("리뷰 계정 단계", () =>
 {
-    it("아이디 · 비밀번호 방식은 로그인 URL(https) · 아이디 · 비밀번호가 있어야 하고, 저장된 비밀번호가 있으면 비워도 된다", () =>
+    it("아이디 · 비밀번호 방식은 로그인 주소(https) · 아이디 · 비밀번호가 있어야 하고, 저장된 비밀번호가 있으면 비워도 된다", () =>
     {
-        expect(accountProblem(blankAccount())).toBe("로그인 URL · 아이디 · 비밀번호를 적어 주세요.");
-        expect(accountProblem({ ...filled.account, loginUrl: "http://x" })).toBe("로그인 URL 은 https:// 로 시작해야 해요.");
+        expect(accountProblem(blankAccount())).toBe("빈 칸이 있어요: 로그인 주소 · 아이디 · 비밀번호");
+        expect(accountProblem({ ...filled.account, loginUrl: "http://x" })).toBe("로그인 주소는 https:// 로 시작해 주세요.");
         expect(accountProblem({ ...filled.account, password: "", hasPassword: true })).toBeUndefined();
         expect(stepMissing(packaged(), { ...filled, account: blankAccount() }, "account")).toBe(true);
     });
 
     it("메일 방식은 초대했다는 확인이 있어야 한다", () =>
     {
-        expect(accountProblem({ ...blankAccount(), method: "email" })).toBe("심사용 메일을 초대했는지 확인해 주세요.");
+        expect(accountProblem({ ...blankAccount(), method: "email" })).toBe("심사용 메일을 데모 워크스페이스에 초대한 뒤 체크해 주세요.");
         expect(accountProblem({ ...blankAccount(), method: "email", invited: true })).toBeUndefined();
     });
 
@@ -70,6 +73,32 @@ describe("리뷰 계정 단계", () =>
     {
         expect(draftBody(packaged(), { ...filled, account: { ...filled.account, password: "" } }).account).toEqual({ method: "password", loginUrl: "https://app.example.com/login", tenant: "", username: "reviewer", steps: "" });
         expect(draftBody(packaged(), { ...filled, account: { ...blankAccount(), method: "email", invited: true, username: "버림" } }).account).toEqual({ method: "email", invited: true });
+    });
+
+    it("화면의 계정 판정은 커널의 accountMissing 과 같은 때에 빠졌다고 본다 — 한쪽만 고치면 어긋난다", () =>
+    {
+        const forms = [
+            blankAccount(),
+            filled.account,
+            { ...filled.account, password: "", hasPassword: true },
+            { ...filled.account, password: "" },
+            { ...filled.account, username: "" },
+            { ...blankAccount(), method: "email" as const },
+            { ...blankAccount(), method: "email" as const, invited: true },
+        ];
+        const domainOf = (form: typeof filled.account) => (form.method === "email"
+            ? { method: "email" as const, invited: form.invited }
+            : { method: "password" as const, ...(form.loginUrl === "" ? {} : { loginUrl: form.loginUrl }), ...(form.username === "" ? {} : { username: form.username }), ...(form.password === "" ? {} : { password: form.password }), hasPassword: form.hasPassword });
+
+        for (const form of forms)
+        {
+            expect(accountProblem(form) === undefined).toBe(accountMissing(domainOf(form)) === undefined);
+        }
+
+        // 화면이 읽는 모양(AccountView)은 커널이 내보내는 모양(ReviewAccountView)과 같아야 한다
+        const view: ReviewAccountView = { method: "password", username: "r", hasPassword: true } satisfies AccountView;
+
+        expect(accountFormOf(view).username).toBe("r");
     });
 
     it("저장한 계정을 다시 읽으면 비밀번호 칸은 비고 저장됐는지만 남는다", () =>

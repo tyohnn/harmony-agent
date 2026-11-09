@@ -20,6 +20,8 @@ interface AccountStepProps
 {
     readonly account: AccountForm;
     readonly reviewEmail: string | undefined;
+    /** 저장한 계정의 봉인을 풀지 못했다(열쇠가 바뀌었다). 다시 적어야 한다 */
+    readonly unreadable: boolean;
     readonly onChange: (account: AccountForm) => void;
 }
 
@@ -34,7 +36,7 @@ function Text({ id, label, value, onChange, placeholder, hint, type = "text" }: 
     );
 }
 
-export function AccountStep({ account, reviewEmail, onChange }: AccountStepProps)
+export function AccountStep({ account, reviewEmail, unreadable, onChange }: AccountStepProps)
 {
     const problem = accountProblem(account);
     const set = (patch: Partial<AccountForm>): void => onChange({ ...account, ...patch });
@@ -42,25 +44,22 @@ export function AccountStep({ account, reviewEmail, onChange }: AccountStepProps
     return (
         <section aria-labelledby="step-heading" className="flex flex-col gap-4">
             <h3 id="step-heading" className="text-[length:var(--ui-text-md)] font-medium">2. 리뷰 계정</h3>
-            <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">심사자가 들어가 앱을 연결하고 테스트 케이스를 돌릴 데모 계정이에요. 따로 가입하거나 설정하지 않아도 되게 준비해 주세요.</p>
+            {unreadable ? <ErrorText size="sm">저장한 리뷰 계정을 읽지 못했어요. 다시 적어 주세요.</ErrorText> : null}
             <Field>
                 <FieldLabel id="account-method">로그인 방식</FieldLabel>
                 <RadioGroup aria-labelledby="account-method" value={account.method} onValueChange={(value) => set({ method: value === "email" ? "email" : "password" })} className="flex flex-col gap-3">
                     <label className="flex items-start gap-2 text-[length:var(--ui-text-sm)]">
                         <RadioGroupItem value="password" aria-label="아이디와 비밀번호" />
-                        <span className="flex flex-col gap-0.5">
-                            <span>아이디와 비밀번호</span>
-                            <span className="text-muted-foreground">바로 쓸 수 있는 데모 계정의 아이디와 비밀번호를 적어요.</span>
-                        </span>
+                        <span>아이디와 비밀번호</span>
                     </label>
                     {reviewEmail === undefined
                         ? null
                         : (
                             <label className="flex items-start gap-2 text-[length:var(--ui-text-sm)]">
-                                <RadioGroupItem value="email" aria-label="매직 링크나 메일 코드" />
+                                <RadioGroupItem value="email" aria-label="메일로 로그인" />
                                 <span className="flex flex-col gap-0.5">
-                                    <span>매직 링크나 메일 코드 ({reviewEmail})</span>
-                                    <span className="text-muted-foreground">이 메일로 데모 워크스페이스의 계정을 만들거나 초대해 두세요. 권한 · 시험 데이터 · 요금제까지 갖춰야 해요.</span>
+                                    <span>메일로 로그인 ({reviewEmail})</span>
+                                    <span className="text-muted-foreground">이 메일을 데모 워크스페이스에 초대해 주세요.</span>
                                 </span>
                             </label>
                         )}
@@ -69,24 +68,24 @@ export function AccountStep({ account, reviewEmail, onChange }: AccountStepProps
             {account.method === "email"
                 ? (
                     <label className="flex items-center gap-2 text-[length:var(--ui-text-sm)]">
-                        <Checkbox checked={account.invited} onCheckedChange={(checked) => set({ invited: checked === true })} aria-label="심사용 메일을 초대했어요" />
+                        <Checkbox checked={account.invited} onCheckedChange={(checked) => set({ invited: checked === true })} aria-label="심사용 메일을 데모 워크스페이스에 초대했어요" />
                         심사용 메일을 데모 워크스페이스에 초대했어요
                     </label>
                 )
                 : (
                     <>
-                        <Text id="account-login-url" label="로그인 URL" value={account.loginUrl} onChange={(loginUrl) => set({ loginUrl })} placeholder="https://" />
-                        <Text id="account-tenant" label="테넌트 (선택)" value={account.tenant} onChange={(tenant) => set({ tenant })} hint="워크스페이스나 조직을 골라 들어가야 하면 적어 주세요." />
+                        <Text id="account-login-url" label="로그인 주소" value={account.loginUrl} onChange={(loginUrl) => set({ loginUrl })} placeholder="https://" />
+                        <Text id="account-tenant" label="워크스페이스 (선택)" value={account.tenant} onChange={(tenant) => set({ tenant })} />
                         <Text id="account-username" label="아이디" value={account.username} onChange={(username) => set({ username })} placeholder="예: reviewer@example.com" />
-                        <Text id="account-password" label="비밀번호" type="password" value={account.password} onChange={(password) => set({ password })} placeholder={account.hasPassword ? "저장됨 · 바꾸려면 새로 적어 주세요" : "데모 계정의 비밀번호"} />
+                        <Text id="account-password" label="비밀번호" type="password" value={account.password} onChange={(password) => set({ password })} placeholder={account.hasPassword ? "저장했어요. 바꾸려면 새로 적어 주세요" : "데모 계정의 비밀번호"} />
                         <Field>
                             <FieldLabel htmlFor="account-steps">로그인 순서 (선택)</FieldLabel>
-                            <Textarea id="account-steps" rows={3} value={account.steps} onChange={(event) => set({ steps: event.target.value })} placeholder="예: 1. 로그인 URL 로 들어가요 2. 앱을 연결해요" />
+                            <Textarea id="account-steps" rows={3} value={account.steps} onChange={(event) => set({ steps: event.target.value })} placeholder="예: 1. 로그인 주소로 들어가요 2. 앱을 연결해요" />
                         </Field>
                     </>
                 )}
             {problem === undefined ? null : <ErrorText size="sm">{problem}</ErrorText>}
-            <Callout title="심사 전용 데모 계정을 써 주세요" description="실사용자의 계정이나 실데이터는 쓰지 마세요. 심사가 끝난 뒤에도 안전 점검에 쓰일 수 있어요. 비밀번호는 봉인해 두고 심사자에게만 보여요." />
+            <Callout title="심사 전용 데모 계정을 써 주세요" description="실사용자의 계정이나 실데이터는 쓰지 마세요." />
         </section>
     );
 }

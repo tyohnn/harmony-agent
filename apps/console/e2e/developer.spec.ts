@@ -119,7 +119,7 @@ test("개발자가 콘솔에서 묶음을 올려 내고, 심사자가 승인해 
     // 케이스는 ZIP 이 정해 다 찼으니 리뷰 계정부터 연다. 케이스는 읽기만 한다
     await expect(sheet.locator('[data-step="supporting"]')).toHaveAttribute("data-missing", "true");
     await expect(sheet.getByRole("heading", { name: "2. 리뷰 계정" })).toBeVisible();
-    await sheet.getByLabel("로그인 URL").fill("https://cards.example.com/review-login");
+    await sheet.getByLabel("로그인 주소").fill("https://cards.example.com/review-login");
     await sheet.getByLabel("아이디", { exact: true }).fill("review@example.com");
     await sheet.getByLabel("비밀번호", { exact: true }).fill("시험용-비밀");
     await sheet.getByRole("button", { name: "성공 케이스", exact: true }).click();
@@ -142,7 +142,7 @@ test("개발자가 콘솔에서 묶음을 올려 내고, 심사자가 승인해 
     await expect(sheet.getByLabel("데모 영상 주소")).toHaveValue("https://video.example.com/demo");
     await sheet.getByRole("button", { name: "리뷰 계정" }).click();
     await expect(sheet.getByLabel("비밀번호", { exact: true })).toHaveValue("");
-    await expect(sheet.getByLabel("비밀번호", { exact: true })).toHaveAttribute("placeholder", /저장됨/);
+    await expect(sheet.getByLabel("비밀번호", { exact: true })).toHaveAttribute("placeholder", /저장했어요/);
     await page.keyboard.press("Escape");
     await page.getByRole("button", { name: "심사 요청하기" }).click();
 

@@ -28,6 +28,8 @@ export interface ReviewForm
     readonly videoUrl: string;
     readonly releaseNotes: string;
     readonly account: AccountForm;
+    /** 저장한 계정의 봉인을 풀지 못했다. 다시 적으면 거둔다 */
+    readonly accountUnreadable: boolean;
 }
 
 export const blankAccount = (): AccountForm => ({ method: "password", loginUrl: "", tenant: "", username: "", password: "", steps: "", invited: false, hasPassword: false });
@@ -43,18 +45,18 @@ export const accountProblem = (account: AccountForm): string | undefined =>
 {
     if (account.method === "email")
     {
-        return account.invited ? undefined : "심사용 메일을 초대했는지 확인해 주세요.";
+        return account.invited ? undefined : "심사용 메일을 데모 워크스페이스에 초대한 뒤 체크해 주세요.";
     }
 
     if (account.loginUrl.trim() !== "" && !account.loginUrl.trim().startsWith("https://"))
     {
-        return "로그인 URL 은 https:// 로 시작해야 해요.";
+        return "로그인 주소는 https:// 로 시작해 주세요.";
     }
 
-    const missing = [account.loginUrl.trim() === "" ? "로그인 URL" : undefined, account.username.trim() === "" ? "아이디" : undefined, account.password === "" && !account.hasPassword ? "비밀번호" : undefined]
+    const missing = [account.loginUrl.trim() === "" ? "로그인 주소" : undefined, account.username.trim() === "" ? "아이디" : undefined, account.password === "" && !account.hasPassword ? "비밀번호" : undefined]
         .filter((name): name is string => name !== undefined);
 
-    return missing.length === 0 ? undefined : `${missing.join(" · ")}를 적어 주세요.`;
+    return missing.length === 0 ? undefined : `빈 칸이 있어요: ${missing.join(" · ")}`;
 };
 
 /** 묶음이 정한 리뷰 · 게시의 칸. 이 칸이 생기기 전에 올린 판이면 비어 있다 */
@@ -69,7 +71,7 @@ export const POSITIVE_CASES = 5;
 
 export const NEGATIVE_CASES = 3;
 
-export const blankForm = (): ReviewForm => ({ videoUrl: "", releaseNotes: "", account: blankAccount() });
+export const blankForm = (): ReviewForm => ({ videoUrl: "", releaseNotes: "", account: blankAccount(), accountUnreadable: false });
 
 export const packagedOf = (read: Pick<BundleReadView, "review" | "publication">): Packaged => ({
     positive: read.review?.positive ?? [],
@@ -120,7 +122,7 @@ export const stepMissing = (packaged: Packaged, form: ReviewForm, step: StepId):
         case "countries":
             return false;
         case "account":
-            return accountProblem(form.account) !== undefined;
+            return form.accountUnreadable || accountProblem(form.account) !== undefined;
         case "positive":
             return packaged.positive.length !== POSITIVE_CASES || packaged.positive.some((entry) => caseMissing(entry, "positive") !== undefined);
         case "negative":
@@ -153,8 +155,6 @@ export const draftBody = (packaged: Packaged, form: ReviewForm) =>
     };
 };
 
-/** 내기 창구에 실을 본문. 리뷰 계정은 초안에 봉인해 두었으므로 싣지 않는다 */
-export const submitBody = (_form: ReviewForm): Record<string, never> => ({});
 
 export type FindingGroup = "metadata" | "skills" | "mcp" | "review";
 
@@ -185,7 +185,7 @@ export const mcpReady = (checks: ReadonlyArray<CheckView>): boolean => checks.fi
 
 const STEP_FINDING: Readonly<Record<StepId, string>> = {
     countries: "나라와 번역을 확인해 주세요.",
-    account: "심사자가 들어갈 리뷰 계정을 적어 주세요.",
+    account: "리뷰 계정을 적어 주세요.",
     positive: "묶음 ZIP의 성공 케이스 5개에 말 · 불릴 도구 · 기대 결과를 모두 적어 새 버전으로 올려 주세요.",
     negative: "묶음 ZIP의 실패 케이스 3개에 시나리오와 말을 적어 새 버전으로 올려 주세요.",
     supporting: "릴리스 노트와 데모 영상 주소가 있어야 해요.",

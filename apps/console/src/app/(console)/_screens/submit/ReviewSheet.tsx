@@ -12,9 +12,9 @@ import { CircleCheck, TriangleAlert } from "@os-playground/ui/icons";
 import { cn } from "@os-playground/ui/lib/utils";
 
 import { ErrorText } from "@/components/screen/ErrorText";
+import { caseMissing, firstMissingStep, NEGATIVE_CASES, POSITIVE_CASES, REVIEW_STEPS, stepMissing, supportingOf, videoProblem, type Packaged, type ReviewCase, type ReviewForm, type StepId } from "@/lib/submit-form";
 
 import { AccountStep } from "./AccountStep";
-import { caseMissing, firstMissingStep, NEGATIVE_CASES, POSITIVE_CASES, REVIEW_STEPS, stepMissing, supportingOf, videoProblem, type Packaged, type ReviewCase, type ReviewForm, type StepId } from "@/lib/submit-form";
 
 /**
  * 리뷰 정보 시트. ChatGPT 의 제출처럼 다섯 단계(나라와 번역 · 리뷰 계정 · 성공 케이스 · 실패 케이스 · 보조 자료)를 위의 단계 표시로 오가고,
@@ -196,7 +196,7 @@ function StepBody({ packaged, form, step, reviewEmail, onChange }: { readonly pa
         case "countries":
             return <CountriesStep packaged={packaged} />;
         case "account":
-            return <AccountStep account={form.account} reviewEmail={reviewEmail} onChange={(account) => onChange({ ...form, account })} />;
+            return <AccountStep account={form.account} reviewEmail={reviewEmail} unreadable={form.accountUnreadable} onChange={(account) => onChange({ ...form, account, accountUnreadable: false })} />;
         case "positive":
             return (
                 <section aria-labelledby="step-heading" className="flex flex-col gap-4">

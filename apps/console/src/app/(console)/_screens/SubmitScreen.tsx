@@ -15,7 +15,7 @@ import { availabilityOf, type Availability } from "@/lib/mcp-tab";
 import { paths } from "@/lib/paths";
 import { json, read, send } from "@/lib/request";
 import { CheckView, DevBundleView, ReviewDraftView, SUBMISSION_STATUS, VersionView } from "@/lib/store";
-import { blankForm, deletable, draftBody, findingsOf, findingsText, firstMissingStep, groupCount, mcpReady, packagedOf, accountFormOf, type ReviewForm, type StepId } from "@/lib/submit-form";
+import { accountFormOf, blankForm, deletable, draftBody, findingsOf, findingsText, firstMissingStep, groupCount, mcpReady, packagedOf, type ReviewForm, type StepId } from "@/lib/submit-form";
 
 import { MetadataPanel } from "./submit/DetailPanels";
 import { FindingsPanel, type FindingFilter } from "./submit/FindingsPanel";
@@ -96,7 +96,7 @@ export function SubmitScreen({ params }: { readonly params: Promise<{ id: string
     {
         void Promise.all([read(Checks, paths.devVersionChecksApi(id)), read(Schema.Array(DevBundleView), paths.devAppsApi()), read(ReviewDraftView, paths.devVersionReviewDraftApi(id))]).then(([found, bundles, drafted]) =>
         {
-            setForm({ ...blankForm(), videoUrl: drafted?.draft?.videoUrl ?? "", releaseNotes: drafted?.draft?.releaseNotes ?? "", account: accountFormOf(drafted?.draft?.account) });
+            setForm({ ...blankForm(), videoUrl: drafted?.draft?.videoUrl ?? "", releaseNotes: drafted?.draft?.releaseNotes ?? "", account: accountFormOf(drafted?.draft?.account), accountUnreadable: drafted?.draft?.accountUnreadable === true });
             setReviewEmail(drafted?.reviewEmail);
 
             if (found === undefined)
