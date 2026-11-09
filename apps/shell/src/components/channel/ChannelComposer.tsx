@@ -2,17 +2,19 @@
 
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
+import Link from "next/link";
+
+import { MentionPopover, type MentionPopoverItem } from "@os-playground/blocks/mention-popover";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@os-playground/ui/components/alert-dialog";
 import { Button } from "@os-playground/ui/components/button";
 import { objectOf } from "@os-playground/session";
 import { Separator } from "@os-playground/ui/components/separator";
-import { AtSign, Bold, Code, Italic, Link, List, ListOrdered, Quote, Send } from "@os-playground/ui/icons";
+import { AtSign, Bold, Bot, Code, Italic, Link as LinkIcon, List, ListOrdered, Quote, Send } from "@os-playground/ui/icons";
 
 import { caretPoint } from "@/lib/caret";
-import { applyFormat, applyMention, mentionQuery, mentionSuggestions, type Edited, type Format } from "@/lib/channel";
+import { applyFormat, applyMention, groupOf, mentionQuery, mentionSuggestions, type CandidateGroup, type Edited, type Format } from "@/lib/channel";
 import type { ChannelCandidate } from "@/lib/channelApi";
 
-import { ChannelMentionList } from "./ChannelMentionList";
 
 /**
  * 채널의 입력칸. Slack 의 입력칸을 따른다(화면 사진): 위에 서식 줄(굵게 · 기울임 · 취소선 | 링크 · 목록 · 번호 목록 · 인용 · 코드),
@@ -30,19 +32,29 @@ const FORMATS: ReadonlyArray<{ readonly format: Format; readonly label: string; 
     { format: "bold", label: "굵게", icon: <Bold aria-hidden /> },
     { format: "italic", label: "기울임", icon: <Italic aria-hidden /> },
     { format: "strike", label: "취소선", icon: <span aria-hidden className="text-[length:var(--ui-text-sm)] font-semibold line-through">S</span> },
-    { format: "link", label: "링크", icon: <Link aria-hidden />, gap: true },
+    { format: "link", label: "링크", icon: <LinkIcon aria-hidden />, gap: true },
     { format: "bullet", label: "목록", icon: <List aria-hidden /> },
     { format: "number", label: "번호 목록", icon: <ListOrdered aria-hidden /> },
     { format: "quote", label: "인용", icon: <Quote aria-hidden /> },
     { format: "code", label: "코드", icon: <Code aria-hidden /> },
 ];
 
-/** 후보 목록의 폭(`ChannelMentionList` 의 `w-72`). 입력칸의 오른쪽 끝을 넘지 않게 당길 때 쓴다 */
+/** 후보 목록의 폭(블록 `MentionPopover` 의 `w-72`). 입력칸의 오른쪽 끝을 넘지 않게 당길 때 쓴다 */
 const LIST_WIDTH = 288;
 
-export function ChannelComposer({ placeholder, label = "메시지", candidates, channelName, addHref, onAddAgent, onSubmit }: {
-    readonly placeholder: string;
-    readonly label?: string;
+const HEADS: Record<CandidateGroup, string> = { agent: "에이전트", person: "사람", outside: "채널에 없는 에이전트" };
+
+const itemOf = (candidate: ChannelCandidate): MentionPopoverItem => ({
+    key: `${candidate.kind}:${candidate.id}`,
+    label: candidate.name,
+    group: HEADS[groupOf(candidate)],
+    ...(candidate.kind === "agent" ? { icon: <Bot className="size-3.5" /> } : {}),
+    tone: candidate.inChannel ? "default" : "muted",
+});
+
+/** 입력칸의 `@` 에 드는 것. 본문 입력칸과 스레드의 답글 입력칸이 같은 묶음을 받는다 */
+export interface ChannelComposerMentions
+{
     /** `@` 로 부를 수 있는 후보 */
     readonly candidates: ReadonlyArray<ChannelCandidate>;
     /** 더할지 묻는 글에 서는 채널의 이름 */
@@ -51,6 +63,11 @@ export function ChannelComposer({ placeholder, label = "메시지", candidates, 
     readonly addHref?: string;
     /** 채널에 없는 에이전트를 채널에 더한다. 더했으면 `true` 다 */
     readonly onAddAgent?: (candidate: ChannelCandidate) => Promise<boolean>;
+}
+
+export function ChannelComposer({ placeholder, label = "메시지", candidates, channelName, addHref, onAddAgent, onSubmit }: ChannelComposerMentions & {
+    readonly placeholder: string;
+    readonly label?: string;
     readonly onSubmit: (text: string) => Promise<boolean>;
 })
 {
@@ -168,7 +185,23 @@ export function ChannelComposer({ placeholder, label = "메시지", candidates, 
 
     return (
         <div ref={box} data-slot="channel-composer" className="relative flex flex-col rounded-lg border border-border bg-background focus-within:border-ring">
-            {open ? <ChannelMentionList id={listId} found={found} total={candidates.length} highlight={current} {...(anchor === undefined ? {} : { anchor })} {...(addHref === undefined ? {} : { addHref })} onPick={pick} /> : null}
+            {open
+                ? (
+                    <MentionPopover
+                        id={listId}
+                        items={found.map(itemOf)}
+                        highlight={current}
+                        {...(anchor === undefined ? {} : { anchor })}
+                        empty={(
+                            <>
+                                <p className="text-muted-foreground">{candidates.length === 0 ? "부를 수 있는 에이전트가 아직 없어요." : "맞는 이름이 없어요."}</p>
+                                {candidates.length === 0 && addHref !== undefined ? <Link href={addHref} className="font-medium text-primary hover:underline">에이전트 만들기</Link> : null}
+                            </>
+                        )}
+                        onPick={(_item, index) => pick(found[index] ?? found[0])}
+                    />
+                )
+                : null}
             {toolbar
                 ? (
                     <div role="toolbar" aria-label="서식" className="flex items-center gap-0.5 border-b border-border px-1.5 py-1">

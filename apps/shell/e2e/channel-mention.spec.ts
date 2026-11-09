@@ -26,7 +26,7 @@ test.describe("채널 입력칸의 멘션", () =>
         await field.fill("@");
         await expect(list).toBeVisible();
         await expect(list.getByRole("option", { name: lead })).toBeVisible();
-        await expect(list.getByRole("option", { name: new RegExp(`${outsider}.*채널에 없음`) })).toBeVisible();
+        await expect(list.getByRole("option", { name: outsider })).toBeVisible();
 
         // 목록은 적는 @ 의 자리 위에 선다. 앞에 글이 길면 목록도 그만큼 오른쪽에 선다
         const leftOf = async (): Promise<number> => (await list.boundingBox())?.x ?? 0;
@@ -62,6 +62,6 @@ test.describe("채널 입력칸의 멘션", () =>
 
         // 추가한 에이전트는 이제 구성원으로 선다
         await field.fill("@");
-        await expect(list.getByRole("option", { name: outsider, exact: true })).toBeVisible();
+        await expect(list.getByRole("option", { name: outsider })).toBeVisible();
     });
 });

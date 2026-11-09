@@ -18,7 +18,7 @@ import { paths } from "@/lib/paths";
 import { addMember } from "@/lib/teamsApi";
 import { ErrorText } from "@/components/screen/ErrorText";
 
-import { ChannelComposer } from "./ChannelComposer";
+import { ChannelComposer, type ChannelComposerMentions } from "./ChannelComposer";
 import { ChannelFrame } from "./ChannelFrame";
 import { ChannelSessionLink } from "./ChannelSessionLink";
 import { JoinBar } from "./JoinBar";
@@ -127,7 +127,7 @@ export function ChannelScreen({ kind, id, onTitle, starred, onStar, members, men
 
         return sent.ok;
     };
-    const composer = { candidates, channelName: name, addHref: paths.newAgent(), ...(kind === "team" ? { onAddAgent: addAgent } : {}) };
+    const composer: ChannelComposerMentions = { candidates, channelName: name, addHref: paths.newAgent(), ...(kind === "team" ? { onAddAgent: addAgent } : {}) };
     const blocked = feed === null || feed.member ? undefined : <JoinBar canJoin={feed.canJoin} onJoin={join} />;
 
     const pane = (
