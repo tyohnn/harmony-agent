@@ -175,7 +175,7 @@ export function ThreadPane({ post, names, composer, onReply, onComplete, blocked
             <div className="p-3">
                 {post.legacy
                     ? <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">이 스레드는 세션 화면에서 이어 말해요.</p>
-                    : (blocked ?? <ChannelComposer label="답글" placeholder="" {...composer} onSubmit={onReply} />)}
+                    : (blocked ?? <ChannelComposer label="답글" {...composer} onSubmit={onReply} />)}
             </div>
         </div>
     );

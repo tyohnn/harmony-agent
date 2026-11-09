@@ -8,6 +8,9 @@ import { startsGroup } from "./groups";
 import { MENTION_POPOVER_LABELS } from "./labels";
 import type { MentionPopoverProps } from "./types";
 
+/** 목록의 폭(px). 앱이 입력칸의 오른쪽 끝을 넘지 않게 자리를 당길 때 읽는다 */
+export const MENTION_POPOVER_WIDTH = 288;
+
 /**
  * 입력칸 위의 `@` 후보 목록. 묶음마다 머리를 세우고, 적는 `@` 의 자리(`anchor`) 바로 위에 뜬다. 감싼 상자가 `relative` 여야 한다.
  *
@@ -20,7 +23,7 @@ export function MentionPopover({ id, items, highlight, anchor, empty, onPick, la
     return (
         <div
             data-slot="mention-popover"
-            style={anchor === undefined ? undefined : { left: anchor.left, top: anchor.top, transform: "translateY(calc(-100% - 0.25rem))" }}
+            style={anchor === undefined ? undefined : { width: MENTION_POPOVER_WIDTH, left: anchor.left, top: anchor.top, transform: "translateY(calc(-100% - 0.25rem))" }}
             className={cn("absolute flex w-72 flex-col rounded-lg border border-border bg-popover py-1 text-[length:var(--ui-text-sm)] shadow-md", anchor === undefined && "bottom-full left-0 mb-1", className)}
         >
             {items.length === 0

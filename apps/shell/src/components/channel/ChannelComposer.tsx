@@ -4,7 +4,7 @@ import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react"
 
 import Link from "next/link";
 
-import { MentionPopover, type MentionPopoverItem } from "@os-playground/blocks/mention-popover";
+import { MENTION_POPOVER_WIDTH, MentionPopover, type MentionPopoverItem } from "@os-playground/blocks/mention-popover";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@os-playground/ui/components/alert-dialog";
 import { Button } from "@os-playground/ui/components/button";
 import { objectOf } from "@os-playground/session";
@@ -14,7 +14,6 @@ import { AtSign, Bold, Bot, Code, Italic, Link as LinkIcon, List, ListOrdered, Q
 import { caretPoint } from "@/lib/caret";
 import { applyFormat, applyMention, groupOf, mentionQuery, mentionSuggestions, type CandidateGroup, type Edited, type Format } from "@/lib/channel";
 import type { ChannelCandidate } from "@/lib/channelApi";
-
 
 /**
  * 채널의 입력칸. Slack 의 입력칸을 따른다(화면 사진): 위에 서식 줄(굵게 · 기울임 · 취소선 | 링크 · 목록 · 번호 목록 · 인용 · 코드),
@@ -39,9 +38,6 @@ const FORMATS: ReadonlyArray<{ readonly format: Format; readonly label: string; 
     { format: "code", label: "코드", icon: <Code aria-hidden /> },
 ];
 
-/** 후보 목록의 폭(블록 `MentionPopover` 의 `w-72`). 입력칸의 오른쪽 끝을 넘지 않게 당길 때 쓴다 */
-const LIST_WIDTH = 288;
-
 const HEADS: Record<CandidateGroup, string> = { agent: "에이전트", person: "사람", outside: "채널에 없는 에이전트" };
 
 const itemOf = (candidate: ChannelCandidate): MentionPopoverItem => ({
@@ -65,8 +61,8 @@ export interface ChannelComposerMentions
     readonly onAddAgent?: (candidate: ChannelCandidate) => Promise<boolean>;
 }
 
-export function ChannelComposer({ placeholder, label = "메시지", candidates, channelName, addHref, onAddAgent, onSubmit }: ChannelComposerMentions & {
-    readonly placeholder: string;
+export function ChannelComposer({ placeholder = "", label = "메시지", candidates, channelName, addHref, onAddAgent, onSubmit }: ChannelComposerMentions & {
+    readonly placeholder?: string;
     readonly label?: string;
     readonly onSubmit: (text: string) => Promise<boolean>;
 })
@@ -105,7 +101,7 @@ export function ChannelComposer({ placeholder, label = "메시지", candidates, 
 
         const point = caretPoint(node, at);
 
-        setAnchor({ left: Math.max(0, Math.min(node.offsetLeft + point.left, frame.clientWidth - LIST_WIDTH)), top: node.offsetTop + point.top });
+        setAnchor({ left: Math.max(0, Math.min(node.offsetLeft + point.left, frame.clientWidth - MENTION_POPOVER_WIDTH)), top: node.offsetTop + point.top });
     }, [at, text]);
 
     const place = channelName === undefined ? "이 채널" : `#${channelName}`;

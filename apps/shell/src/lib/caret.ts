@@ -36,7 +36,7 @@ export const caretPoint = (field: HTMLTextAreaElement, index: number): CaretPoin
     mirror.style.left = "-9999px";
     mirror.textContent = field.value.slice(0, index);
     // ⚠ 표식에 글자 하나를 두어 줄 끝의 빈칸에서도 높이가 선다
-    marker.textContent = "​";
+    marker.textContent = "\u200b";
     mirror.appendChild(marker);
     document.body.appendChild(mirror);
 
