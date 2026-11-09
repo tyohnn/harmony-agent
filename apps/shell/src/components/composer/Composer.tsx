@@ -130,7 +130,7 @@ export function Composer(props: ComposerProps)
         <div className="flex flex-col gap-1">
             <div
                 data-slot="composer"
-                className="flex flex-col gap-2 rounded-2xl border border-border bg-card px-3 py-2 shadow-sm focus-within:border-ring"
+                className="flex flex-col gap-2 rounded-2xl border border-border bg-card px-3 py-3 shadow-sm focus-within:border-ring"
                 onDragOver={(event: DragEvent) => event.preventDefault()}
                 onDrop={(event: DragEvent) =>
                 {
@@ -177,7 +177,7 @@ export function Composer(props: ComposerProps)
                         value={text}
                         autoFocus={props.autoFocus}
                         placeholder={placeholderFor(busy, hasExtras)}
-                        className="max-h-60 min-h-9 flex-1 resize-none border-0 bg-transparent px-1 py-2 shadow-none focus-visible:ring-0"
+                        className="max-h-60 min-h-[var(--control-height-sm)] flex-1 resize-none border-0 bg-transparent px-1 py-[calc((var(--control-height-sm)-var(--control-line-height-field))/2)] shadow-none focus-visible:ring-0"
                         onChange={(event) =>
                         {
                             setText(event.target.value);
