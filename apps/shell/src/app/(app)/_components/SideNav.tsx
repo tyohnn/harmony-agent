@@ -12,14 +12,13 @@ import type { SearchItem } from "@/lib/search";
 import { CreateTeamDialog } from "../teams/_components/CreateTeamDialog";
 import { DrillLayer } from "./DrillLayer";
 import { HomeLayer } from "./HomeLayer";
-import { onSearchRequest, takeSearchRequest } from "./searchRequest";
 
 /**
  * 사이드바. 겹이 둘이다(`@/lib/nav`): 맨 위 겹(조직의 사이드바)과, 루트 메뉴(에이전트 · 팀 · 앱 · 드라이브)에서 들어가는 2차 겹.
  *
  * ⚠ 어느 겹을 보일지는 주소가 정한다. 「←」로 맨 위 겹을 보이면 그 주소에 있는 동안만 그렇고, 다른 화면으로 가면 다시 주소의 겹이다.
  * ⚠ 주소가 바뀔 때마다 목록을 다시 읽는다. 새 세션 · 새 팀 · 새 프로젝트를 열면 그 화면으로 옮겨 가므로, 그때 다시 읽으면 방금 연 것이 선다.
- * ⚠ 검색(⌘K · 맨 위 띠의 검색칸)은 세션과 프로젝트의 이름에서 찾는다. 창의 모양과 열쇠는 `SearchDialog` 가 갖는다.
+ * ⚠ 검색(⌘K)은 세션과 프로젝트의 이름에서 찾는다. 창의 모양과 열쇠는 `SearchDialog` 가 갖는다.
  * ⚠ **첫 목록은 서버가 읽어 온다**(`loadNavLists`). 오기 전에는 같은 겹이 묶음마다 막대 줄로 서고, 온 뒤에 주소가 바뀌면 브라우저가 다시 읽는다.
  * ⚠ **겹을 바꿀 때 미끄러진다.** 루트 메뉴로 들어가면 새 겹이 오른쪽에서, 「←」로 나오면 왼쪽에서 들어온다(`layer-in` · `layer-out`).
  *    루트 메뉴의 링크가 `layer-in` 을 싣고, 「←」는 같은 갈래를 `startTransition` 안에서 싣는다. 다른 길로 겹이 바뀌면 엷게 바뀐다.
@@ -120,20 +119,11 @@ function LiveNav({ first }: { readonly first: Promise<NavLists> })
             }
         };
 
-        const stop = onSearchRequest(() => setSearching(true));
-
-        // 사이드바가 서기 전에 맨 위 띠의 검색칸을 눌렀으면 지금 연다
-        if (takeSearchRequest())
-        {
-            setSearching(true);
-        }
-
         window.addEventListener("keydown", onKey);
 
         return () =>
         {
             window.removeEventListener("keydown", onKey);
-            stop();
         };
     }, []);
 

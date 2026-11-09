@@ -17,10 +17,9 @@ import { paths } from "@/lib/paths";
 import { IconNav } from "./IconNav";
 import { OrgMenu } from "./OrgMenu";
 import { SideNav } from "./SideNav";
-import { TopBar } from "./TopBar";
 
 /**
- * 이 앱의 셸. Slack 의 배치를 따른다(2026-11-08 화면 사진): 맨 위 띠(뒤로 · 앞으로 · 검색), 그 아래 왼쪽부터
+ * 이 앱의 셸. Slack 의 배치를 따른다(2026-11-08 화면 사진): 맨 위 띠 없이 위까지 꽉 채워, 왼쪽부터
  * 아이콘 줄(홈 · 내 활동 · 루트 메뉴, 맨 아래 계정) · 판 하나. 판 안에 겹으로 바뀌는
  * 사이드바(맨 위는 조직의 사이드바, 루트 메뉴로 들어가면 그 메뉴의 사이드바)와 본문이 테두리 한 줄을 사이에 두고 선다. 사이드바의 생김새와
  * 규격은 `@os-playground/blocks` 의 `AppShell` 이 갖는다(`frame="framed"`).
@@ -86,11 +85,10 @@ export function AppShell({ me, lists, children }: { readonly me: Promise<Me | un
     return (
         <Toaster>
             <div className="flex h-svh flex-col bg-background" style={WIDTHS}>
-                <TopBar me={me} />
                 <div className="flex min-h-0 flex-1">
                     <IconNav
                         account={<Suspense fallback={<AccountRow />}><Account me={me} /></Suspense>} />
-                    <div className="relative mr-2 mb-2 min-w-0 flex-1 overflow-hidden rounded-[var(--surface-radius-lg)] border border-sidebar-border">
+                    <div className="relative my-2 mr-2 min-w-0 flex-1 overflow-hidden rounded-[var(--surface-radius-lg)] border border-sidebar-border">
                         <AppShellBlock
                             brand={{
                                 mark: <Suspense fallback={<PendingText length={1} />}><OrgMark me={me} /></Suspense>,
