@@ -16,7 +16,7 @@ import { join } from "node:path";
 
 import { createJiti } from "jiti";
 
-import { overBudget, parseRecordArgs, replaceTape, staleTapes } from "./record/tape-file.mjs";
+import { mediaTypeOf, overBudget, parseRecordArgs, replaceTape, staleTapes } from "./record/tape-file.mjs";
 
 const root = join(import.meta.dirname, "..");
 const recordings = join(root, "recordings");
@@ -68,9 +68,6 @@ if (model === undefined)
     console.error(`모르는 모델이에요: ${scenario.model}. packages/session/src/models.ts 의 열쇠를 씁니다(예: haiku-5.5).`);
     process.exit(2);
 }
-
-/** 붙일 파일의 형식. 시나리오가 붙이는 것은 그림이라 확장자로 고른다 */
-const mediaTypeOf = (name) => ({ png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp" })[name.split(".").at(-1)?.toLowerCase() ?? ""] ?? "application/octet-stream";
 
 const port = Number(process.env.RECORD_PORT ?? "3870");
 const base = `http://127.0.0.1:${port}`;
@@ -257,8 +254,8 @@ const untilFinished = async (sessionId, from, interrupting = false) =>
                         return { ok: false, reason: `비용 상한($${options.budget})을 넘었어요: $${event.costUsd.toFixed(4)}`, index };
                     }
 
-                    // ⚠ 시나리오가 멈춘 차례는 오류 결과(`error_during_execution`)로 끝난다. 그 차례는 실패가 아니다
-                    if (event.isError && !interrupting)
+                    // ⚠ 시나리오가 멈춘 차례는 오류 결과(`error_during_execution`)로 끝난다. 그 결과만 실패로 세지 않는다
+                    if (event.isError && !(interrupting && event.subtype === "error_during_execution"))
                     {
                         return { ok: false, reason: event.result ?? event.subtype, index };
                     }
@@ -318,12 +315,24 @@ const record = async () =>
             return { ok: false, reason: `말을 보내지 못했어요(${sent.status})` };
         }
 
+        let stopped;
         const stopper = message.interruptAfterMs === undefined
             ? undefined
-            : setTimeout(() => void call(`/api/sessions/${sessionId}/interrupt`, { method: "POST" }), message.interruptAfterMs);
+            : setTimeout(() =>
+            {
+                stopped = call(`/api/sessions/${sessionId}/interrupt`, { method: "POST" });
+            }, message.interruptAfterMs);
         const turn = await untilFinished(sessionId, index, stopper !== undefined);
 
         clearTimeout(stopper);
+
+        const stop = stopped === undefined ? undefined : await stopped;
+
+        // ⚠ 멈추라고 한 차례인데 멈추지 못했으면(이미 끝났거나 창구가 거절했으면) 뜬 장면이 시나리오와 달라 테이프를 갈지 않는다
+        if (stopper !== undefined && (stop === undefined || stop.status !== 204))
+        {
+            return { ok: false, reason: `「멈추기」를 누르지 못했어요(${stop?.status ?? "그 전에 차례가 끝남"}). interruptAfterMs 를 줄여 봅니다` };
+        }
 
         index = turn.index;
 
