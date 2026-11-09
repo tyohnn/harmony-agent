@@ -120,12 +120,12 @@ export const Mention = Schema.Union([
 
 export type Mention = typeof Mention.Type;
 
-/** 사람의 말에 함께 실리는 것. 보낸 말(`user.said`)과 대기열의 말(`user.queued`)이 같은 칸을 갖는다 */
 /** 앱 화면의 댓글 스레드에서 온 말의 출처 */
 export const CommentOrigin = Schema.Struct({ threadId: Schema.String });
 
 export type CommentOrigin = typeof CommentOrigin.Type;
 
+/** 사람의 말에 함께 실리는 것. 보낸 말(`user.said`)과 대기열의 말(`user.queued`)이 같은 칸을 갖는다 */
 export const MessageParts = {
     options: Schema.optionalKey(TurnOptions),
     attachments: Schema.optionalKey(Schema.Array(Attachment)),

@@ -34,7 +34,7 @@ const widgetIn = (session: LiveSession, toolUseId: string): Extract<SessionEvent
         .find((event): event is Extract<SessionEvent, { kind: "app.widget" }> => event.kind === "app.widget" && event.toolUseId === toolUseId);
 
 /** 댓글마다 쓴 이의 이름을 붙인다. 에이전트의 답은 배포의 이름과 부른 사람의 이름이다. 조직에서 빠진 사람은 「알 수 없는 사람」이다 */
-export const viewsOf = async (threads: ReadonlyArray<WidgetCommentThread>, config: KernelConfig): Promise<ReadonlyArray<WidgetThreadView>> =>
+const viewsOf = async (threads: ReadonlyArray<WidgetCommentThread>, config: KernelConfig): Promise<ReadonlyArray<WidgetThreadView>> =>
 {
     if (threads.length === 0)
     {
