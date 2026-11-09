@@ -141,6 +141,8 @@ export { callWidgetTool, widgetList } from "./widget-calls";
 export type { WidgetCall, WidgetList } from "./widget-calls";
 export { challengeToken, ensureCatalog, myPublisher, registerConnector, rescanConnector, savePublisherProfile, verifyConnector } from "./connectors";
 export type { PublisherResult, RegisterResult, VerifyResult } from "./connectors";
+export { connectorCallbackUrl, disconnectConnector, finishConnectorConnect, startConnectorConnect } from "./connector-auth";
+export type { ConnectorConnectFailure, ConnectorConnectionView, ConnectorFinishFailure } from "./connector-auth";
 export { installConnector, myConnectors, renameConnection, saveAppKey, storeConnector, storeConnectors } from "./connector-installs";
 export type { ConnectorInstall, ConnectorInstallInput, KeyResult, RenameResult, StoreConnector } from "./connector-installs";
 export { appLogos, listingLogoFile } from "./app-logos";

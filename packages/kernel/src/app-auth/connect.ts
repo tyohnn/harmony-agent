@@ -61,11 +61,12 @@ import { connectedAccount } from "./account";
  * ⚠ 동적 등록으로 받은 클라이언트 번호는 같은 인가 서버 · 같은 콜백일 때만 다시 쓴다. 인가 서버가 바뀌면 다시 등록한다(명세 「Authorization
  *    Server Binding」). 클라이언트 번호는 인가 서버마다 따로라서다.
  */
-const FLOW_TTL_MS = 10 * 60 * 1000;
+export const FLOW_TTL_MS = 10 * 60 * 1000;
 
 export const CLIENT_NAME = "OS Playground";
 
-const PendingFlow = Schema.Struct({
+/** 봉인해 두는 진행 중인 흐름. 커넥터의 연결(`connector-auth.ts`)도 같은 모양을 쓴다 */
+export const PendingFlow = Schema.Struct({
     state: Schema.String,
     codeVerifier: Schema.String,
     issuer: Schema.String,
@@ -83,7 +84,7 @@ const PendingFlow = Schema.Struct({
     startedAt: Schema.String,
 });
 
-type PendingFlow = typeof PendingFlow.Type;
+export type PendingFlow = typeof PendingFlow.Type;
 
 const decodePending = Schema.decodeUnknownOption(Schema.fromJsonString(PendingFlow));
 
