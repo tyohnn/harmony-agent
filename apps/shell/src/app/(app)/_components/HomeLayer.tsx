@@ -28,7 +28,7 @@ import { NavPendingRows, NavSection } from "./NavSection";
  */
 const BADGES = 2;
 
-/** 사이드바 줄 앞의 둥근 네모 얼굴. 팀과 배포는 이름의 첫 글자다 */
+/** 사이드바 줄 앞의 둥근 네모 얼굴. 배포는 이름의 첫 글자다 */
 function Initial({ name }: { readonly name: string })
 {
     return <span aria-hidden className="flex size-4 shrink-0 items-center justify-center rounded-sm bg-sidebar-accent text-[length:var(--ui-text-xs)] font-semibold text-sidebar-foreground">{name.slice(0, 1)}</span>;
@@ -94,15 +94,19 @@ export function HomeLayer({ pathname, current, activeSession, sections, onSearch
                     ? <NavPendingRows />
                     : (
                         <>
-                        {sections.teams.map((team) => (
-                            <SidebarMenuItem key={team.id}>
-                                <SidebarMenuButton render={<Link href={paths.team(team.id)} />} isActive={current?.kind === "team" && current.id === team.id}>
-                                    <Initial name={team.name} />
-                                    <span className="truncate">{team.name}</span>
-                                    {team.closed ? <Lock aria-label="비공개" className="ml-auto text-muted-foreground" /> : null}
-                                </SidebarMenuButton>
-                            </SidebarMenuItem>
-                        ))}
+                        {sections.teams.map((team) =>
+                        {
+                            const Mark = team.closed ? Lock : Hash;
+
+                            return (
+                                <SidebarMenuItem key={team.id}>
+                                    <SidebarMenuButton render={<Link href={paths.team(team.id)} />} isActive={current?.kind === "team" && current.id === team.id}>
+                                        <Mark aria-hidden />
+                                        <span className="truncate">{team.name}</span>
+                                    </SidebarMenuButton>
+                                </SidebarMenuItem>
+                            );
+                        })}
                         {sections.teams.length === 0 ? <li className="px-2 py-1 text-[length:var(--ui-text-xs)] text-muted-foreground">팀을 만들면 팀 채널이 생겨요.</li> : null}
                         </>
                     )}
