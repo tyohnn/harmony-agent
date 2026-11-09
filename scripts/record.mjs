@@ -69,6 +69,9 @@ if (model === undefined)
     process.exit(2);
 }
 
+/** 붙일 파일의 형식. 시나리오가 붙이는 것은 그림이라 확장자로 고른다 */
+const mediaTypeOf = (name) => ({ png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp" })[name.split(".").at(-1)?.toLowerCase() ?? ""] ?? "application/octet-stream";
+
 const port = Number(process.env.RECORD_PORT ?? "3870");
 const base = `http://127.0.0.1:${port}`;
 const callsFile = join(dir, "tape.calls.tmp");
@@ -178,7 +181,7 @@ const recipient = async () =>
 const QUIET_MS = 15_000;
 
 /** 한 차례가 끝날 때까지 사건을 읽는다. 승인은 시나리오의 답으로 넘기고, 비용이 상한을 넘으면 멈춘다 */
-const untilFinished = async (sessionId, from) =>
+const untilFinished = async (sessionId, from, interrupting = false) =>
 {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 10 * 60 * 1000);
@@ -254,7 +257,8 @@ const untilFinished = async (sessionId, from) =>
                         return { ok: false, reason: `비용 상한($${options.budget})을 넘었어요: $${event.costUsd.toFixed(4)}`, index };
                     }
 
-                    if (event.isError)
+                    // ⚠ 시나리오가 멈춘 차례는 오류 결과(`error_during_execution`)로 끝난다. 그 차례는 실패가 아니다
+                    if (event.isError && !interrupting)
                     {
                         return { ok: false, reason: event.result ?? event.subtype, index };
                     }
@@ -293,16 +297,19 @@ const record = async () =>
         return { ok: false, reason: "받는 이를 세우지 못했어요" };
     }
 
-    const turnOptions = { model: scenario.model, mode: scenario.mode ?? "auto", ...(scenario.effort === undefined ? {} : { effort: scenario.effort }) };
+    // ⚠ 권한 방식이 없으면 묻는 쪽으로 뜬다. 재생(커널의 `scenarioOptions`)과 같아야 테이프와 짝지어진다
+    const turnOptions = { model: scenario.model, mode: scenario.mode ?? "default", ...(scenario.effort === undefined ? {} : { effort: scenario.effort }) };
     let sessionId;
     let index = 0;
     let costUsd = 0;
 
     for (const [at, message] of scenario.messages.entries())
     {
+        const uploads = message.upload === undefined ? [] : [{ name: message.upload, mediaType: mediaTypeOf(message.upload), data: readFileSync(join(dir, message.upload)).toString("base64") }];
+        const body = { text: message.text, options: turnOptions, ...(uploads.length === 0 ? {} : { uploads }) };
         const sent = at === 0
-            ? await call("/api/sessions", { method: "POST", body: JSON.stringify({ text: message.text, instanceId, options: turnOptions }) })
-            : await call(`/api/sessions/${sessionId}/messages`, { method: "POST", body: JSON.stringify({ text: message.text, options: turnOptions }) });
+            ? await call("/api/sessions", { method: "POST", body: JSON.stringify({ ...body, instanceId }) })
+            : await call(`/api/sessions/${sessionId}/messages`, { method: "POST", body: JSON.stringify(body) });
 
         sessionId = sessionId ?? sent.body?.id;
 
@@ -311,7 +318,12 @@ const record = async () =>
             return { ok: false, reason: `말을 보내지 못했어요(${sent.status})` };
         }
 
-        const turn = await untilFinished(sessionId, index);
+        const stopper = message.interruptAfterMs === undefined
+            ? undefined
+            : setTimeout(() => void call(`/api/sessions/${sessionId}/interrupt`, { method: "POST" }), message.interruptAfterMs);
+        const turn = await untilFinished(sessionId, index, stopper !== undefined);
+
+        clearTimeout(stopper);
 
         index = turn.index;
 
