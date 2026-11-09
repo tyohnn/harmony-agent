@@ -17,17 +17,25 @@ import type { ChannelCandidate } from "@/lib/channelApi";
  */
 const HEADS: Record<CandidateGroup, string> = { agent: "에이전트", person: "사람", outside: "채널에 없는 에이전트" };
 
-export function ChannelMentionList({ found, total, highlight, addHref, onPick }: {
+export function ChannelMentionList({ id, found, total, highlight, anchor, addHref, onPick }: {
+    /** 목록의 번호. 줄마다 `<번호>-<차례>` 이고 입력칸의 `aria-activedescendant` 가 가리킨다 */
+    readonly id: string;
     readonly found: ReadonlyArray<ChannelCandidate>;
     /** 거르기 전 후보의 수. 0 이면 「부를 수 있는 에이전트가 아직 없어요」다 */
     readonly total: number;
     readonly highlight: number;
+    /** 적는 `@` 가 선 줄의 왼쪽 위(입력칸 상자 안의 좌표). 목록은 그 줄 바로 위에 선다. 아직 재지 않았으면 입력칸 위 왼쪽이다 */
+    readonly anchor?: { readonly left: number; readonly top: number };
     readonly addHref?: string;
     readonly onPick: (candidate: ChannelCandidate) => void;
 })
 {
     return (
-        <div data-slot="channel-mention-list" className="absolute bottom-full left-0 mb-1 flex w-72 flex-col rounded-lg border border-border bg-popover py-1 text-[length:var(--ui-text-sm)] shadow-md">
+        <div
+            data-slot="channel-mention-list"
+            style={anchor === undefined ? undefined : { left: anchor.left, top: anchor.top, transform: "translateY(calc(-100% - 0.25rem))" }}
+            className={`absolute ${anchor === undefined ? "bottom-full left-0 mb-1" : ""} flex w-72 flex-col rounded-lg border border-border bg-popover py-1 text-[length:var(--ui-text-sm)] shadow-md`}
+        >
             {found.length === 0
                 ? (
                     <div className="flex flex-col gap-2 px-3 py-2">
@@ -38,7 +46,7 @@ export function ChannelMentionList({ found, total, highlight, addHref, onPick }:
                     </div>
                 )
                 : (
-                    <ul role="listbox" aria-label="부를 사람" className="flex max-h-64 flex-col overflow-y-auto">
+                    <ul id={id} role="listbox" aria-label="부를 이름" className="flex max-h-64 flex-col overflow-y-auto">
                         {found.map((candidate, index) =>
                         {
                             const group = groupOf(candidate);
@@ -47,7 +55,7 @@ export function ChannelMentionList({ found, total, highlight, addHref, onPick }:
                             return (
                                 <Fragment key={`${candidate.kind}:${candidate.id}`}>
                                     {head ? <li role="presentation" className="px-3 pb-0.5 pt-1.5 text-[length:var(--ui-text-xs)] text-muted-foreground">{HEADS[group]}</li> : null}
-                                    <li role="option" aria-selected={index === highlight}>
+                                    <li id={`${id}-${index}`} role="option" aria-selected={index === highlight}>
                                         <button
                                             type="button"
                                             className={`flex w-full min-w-0 items-center gap-2 px-3 py-1 text-left ${index === highlight ? "bg-muted" : "hover:bg-muted"} ${candidate.inChannel ? "" : "text-muted-foreground"}`}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type ReactNode } from "react";
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@os-playground/ui/components/alert-dialog";
 import { Button } from "@os-playground/ui/components/button";
@@ -8,6 +8,7 @@ import { objectOf } from "@os-playground/session";
 import { Separator } from "@os-playground/ui/components/separator";
 import { AtSign, Bold, Code, Italic, Link, List, ListOrdered, Quote, Send } from "@os-playground/ui/icons";
 
+import { caretPoint } from "@/lib/caret";
 import { applyFormat, applyMention, mentionQuery, mentionSuggestions, type Edited, type Format } from "@/lib/channel";
 import type { ChannelCandidate } from "@/lib/channelApi";
 
@@ -18,6 +19,7 @@ import { ChannelMentionList } from "./ChannelMentionList";
  * 가운데 「#채널에 메시지 보내기」, 아래 줄(+ · Aa · 😊 · @ · ⋯ | 보내기).
  *
  * ⚠ 서식은 마크다운 표시로 적는다(`applyFormat`). 「Aa」는 서식 줄을 접고 편다. ↵ 는 보내고 ⇧↵ 는 줄을 바꾼다.
+ * ⚠ 후보 목록은 적는 `@` 의 자리(커서가 선 줄) 바로 위에 선다. 입력칸의 오른쪽 끝을 넘으면 안으로 당긴다.
  * ⚠ `@` 를 적으면 후보(구성원 에이전트 · 구성원 사람 · 채널에 없는 에이전트)가 입력칸 위에 선다. ↑↓ 로 옮기고 ↵ · Tab 으로 고르며 Esc 로
  *    닫는다. 고르면 그 이름으로 채운다. 한글을 조합하는 중의 ↵ 는 고르지 않는다.
  * ⚠ 채널에 없는 에이전트를 고르면 채널에 더할지 묻고(`onAddAgent`), 더한 뒤에 이름을 채운다. 더하지 못하면 적던 글을 그대로 둔다.
@@ -35,6 +37,9 @@ const FORMATS: ReadonlyArray<{ readonly format: Format; readonly label: string; 
     { format: "code", label: "코드", icon: <Code aria-hidden /> },
 ];
 
+/** 후보 목록의 폭(`ChannelMentionList` 의 `w-72`). 입력칸의 오른쪽 끝을 넘지 않게 당길 때 쓴다 */
+const LIST_WIDTH = 288;
+
 export function ChannelComposer({ placeholder, label = "메시지", candidates, channelName, addHref, onAddAgent, onSubmit }: {
     readonly placeholder: string;
     readonly label?: string;
@@ -50,6 +55,9 @@ export function ChannelComposer({ placeholder, label = "메시지", candidates, 
 })
 {
     const field = useRef<HTMLTextAreaElement>(null);
+    const box = useRef<HTMLDivElement>(null);
+    const listId = useId();
+    const [anchor, setAnchor] = useState<{ readonly left: number; readonly top: number } | undefined>(undefined);
     const [text, setText] = useState("");
     const [cursor, setCursor] = useState(0);
     const [toolbar, setToolbar] = useState(true);
@@ -63,6 +71,26 @@ export function ChannelComposer({ placeholder, label = "메시지", candidates, 
     const open = query !== undefined && query.start !== dismissed;
     const found = open ? mentionSuggestions(query.query, candidates) : [];
     const current = Math.min(highlight, Math.max(found.length - 1, 0));
+    const at = open ? query.start : undefined;
+
+    // ⚠ 목록을 `@` 의 자리에 세운다. 글이 바뀌면 줄이 바뀔 수 있어 그 `@` 의 자리를 그릴 때마다 다시 잰다
+    useLayoutEffect(() =>
+    {
+        const node = field.current;
+        const frame = box.current;
+
+        if (at === undefined || node === null || frame === null)
+        {
+            setAnchor(undefined);
+
+            return;
+        }
+
+        const point = caretPoint(node, at);
+
+        setAnchor({ left: Math.max(0, Math.min(node.offsetLeft + point.left, frame.clientWidth - LIST_WIDTH)), top: node.offsetTop + point.top });
+    }, [at, text]);
+
     const place = channelName === undefined ? "이 채널" : `#${channelName}`;
 
     const edit = (change: (value: string, start: number, end: number) => Edited): void =>
@@ -139,8 +167,8 @@ export function ChannelComposer({ placeholder, label = "메시지", candidates, 
     };
 
     return (
-        <div data-slot="channel-composer" className="relative flex flex-col rounded-lg border border-border bg-background focus-within:border-ring">
-            {open ? <ChannelMentionList found={found} total={candidates.length} highlight={current} {...(addHref === undefined ? {} : { addHref })} onPick={pick} /> : null}
+        <div ref={box} data-slot="channel-composer" className="relative flex flex-col rounded-lg border border-border bg-background focus-within:border-ring">
+            {open ? <ChannelMentionList id={listId} found={found} total={candidates.length} highlight={current} {...(anchor === undefined ? {} : { anchor })} {...(addHref === undefined ? {} : { addHref })} onPick={pick} /> : null}
             {toolbar
                 ? (
                     <div role="toolbar" aria-label="서식" className="flex items-center gap-0.5 border-b border-border px-1.5 py-1">
@@ -158,6 +186,8 @@ export function ChannelComposer({ placeholder, label = "메시지", candidates, 
             <textarea
                 ref={field}
                 aria-label={label}
+                aria-controls={open ? listId : undefined}
+                aria-activedescendant={open && found.length > 0 ? `${listId}-${current}` : undefined}
                 placeholder={placeholder}
                 rows={2}
                 value={text}
@@ -226,11 +256,11 @@ export function ChannelComposer({ placeholder, label = "메시지", candidates, 
                 <AlertDialogContent size="sm">
                     <AlertDialogHeader>
                         <AlertDialogTitle>{pending === null ? "" : `${objectOf(pending.candidate.name)} ${place}에 추가할까요?`}</AlertDialogTitle>
-                        <AlertDialogDescription>추가하면 이 채널의 대화와 파일을 볼 수 있고, 불렀을 때 답해요.</AlertDialogDescription>
+                        <AlertDialogDescription>추가하면 이 에이전트가 이 채널의 대화와 파일을 보고, 불렀을 때 답해요.</AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
                         <AlertDialogCancel disabled={adding}>닫기</AlertDialogCancel>
-                        <AlertDialogAction disabled={adding} onClick={confirmAdd}>추가</AlertDialogAction>
+                        <AlertDialogAction disabled={adding} onClick={confirmAdd}>추가하기</AlertDialogAction>
                     </AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>
