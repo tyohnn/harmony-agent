@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 
-import { NativeSelect, NativeSelectOption } from "@os-playground/ui/components/native-select";
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@os-playground/ui/components/sidebar";
 import { ArrowLeft, Bot, Folder, Hash, MessageSquare } from "@os-playground/ui/icons";
 
@@ -12,11 +11,10 @@ import { navigation, paths, type NavItem } from "@/lib/paths";
 import { NavPendingRows, NavSection } from "./NavSection";
 
 /**
- * 들어간 겹의 사이드바. Claude Console · Vercel 의 사이드바를 따른다(화면 사진): 「← 에이전트」, 작업 공간 고르기(「Default」),
+ * 들어간 겹의 사이드바. Claude Console · Vercel 의 사이드바를 따른다(화면 사진): 「← 에이전트」와
  * 그 루트 메뉴의 하위 메뉴. 계정 자리는 셸이 맨 아래에 둔다.
  *
  * ⚠ 「←」는 주소를 바꾸지 않고 사이드바만 맨 위 겹으로 돌린다. 보던 화면은 그대로다.
- * ⚠ 작업 공간은 지금 하나(「Default」)다. 조직에 작업 공간이 여럿이 되면 이 칸이 고른다.
  * ⚠ 드라이브 겹은 팀 공간 · 프로젝트 공간 · 에이전트 공간(배포마다) · 다이렉트 메시지(배포마다 나와 그 배포의 DM 공간)가
  *    메뉴 아래에 더 선다. DM 공간은 주소에 사람 번호가 없어 들어온 사람의 것만 연다(2026-11-06).
  * ⚠ 목록이 오기 전(`lists` 가 없을 때)에는 겹의 메뉴는 그대로 서고, 목록으로 서는 묶음 자리에 첫 묶음 하나가 막대 줄로 선다.
@@ -73,9 +71,6 @@ export function DrillLayer({ root, pathname, lists, onBack }: {
                     </SidebarMenuButton>
                 </SidebarMenuItem>
             </SidebarMenu>
-            <NativeSelect aria-label="작업 공간" size="sm" className="w-full" defaultValue="default">
-                <NativeSelectOption value="default">Default</NativeSelectOption>
-            </NativeSelect>
             <SidebarMenu aria-label={`${TITLES[root]} 메뉴`}>
                 <Menu items={items} active={active} />
             </SidebarMenu>
