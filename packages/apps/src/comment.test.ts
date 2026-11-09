@@ -87,7 +87,7 @@ describe("화면 댓글의 스레드", () =>
         expect(readCommentBody(3)).toMatchObject({ ok: false });
     });
 
-    it("목록은 새 스레드부터 서고, 해결한 스레드는 「해결됨 표시」를 켰을 때만 선다", () =>
+    it("목록은 새 스레드부터 서고, 해결한 스레드는 「해결한 댓글 보기」를 켰을 때만 선다", () =>
     {
         const threads = [thread("old", "2026-11-09T01:00:00Z"), thread("done", "2026-11-09T03:00:00Z", { resolvedAt: "2026-11-09T04:00:00Z", resolvedBy: "u1" }), thread("new", "2026-11-09T02:00:00Z")];
 
@@ -95,7 +95,7 @@ describe("화면 댓글의 스레드", () =>
         expect(threadsInView(threads, { scope: { kind: "session" }, showResolved: true }).map((one) => one.id)).toEqual(["done", "new", "old"]);
     });
 
-    it("「현재 화면」은 그 화면의 스레드만, 「모든 화면」은 그 대화에 뜬 모든 화면의 스레드를 보인다", () =>
+    it("「이 화면」은 그 화면의 스레드만, 「모든 화면」은 그 대화에 뜬 모든 화면의 스레드를 보인다", () =>
     {
         const threads = [thread("a", "2026-11-09T01:00:00Z"), thread("b", "2026-11-09T02:00:00Z", { toolUseId: "t2" })];
 

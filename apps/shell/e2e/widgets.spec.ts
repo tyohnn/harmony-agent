@@ -214,7 +214,7 @@ test.describe("앱 화면 7b", () =>
         await expect(page.getByRole("region", { name: "세션 정보" })).toBeVisible();
     });
 
-    test("댓글을 켜고 카드를 눌러 남기면 그 자리에 핀이 서고 「전체 댓글」에 줄이 서며, 핀을 눌러 답하고, 해결하면 핀과 줄이 빠졌다가 「해결됨 표시」로 다시 선다 — 다른 출처 iframe 안의 핀과 누름, 칸의 위치는 브라우저에서만 보인다", async ({ page }) =>
+    test("댓글을 켜고 카드를 눌러 남기면 그 자리에 핀이 서고 「댓글」 목록에 줄이 서며, 핀을 눌러 답하고, 해결하면 핀과 줄이 빠졌다가 「해결한 댓글 보기」로 다시 선다 — 다른 출처 iframe 안의 핀과 누름, 칸의 위치는 브라우저에서만 보인다", async ({ page }) =>
     {
         await open(page);
         await viewOf(widgets(page).nth(1)).getByRole("button", { name: "크게 보기" }).click();
@@ -226,9 +226,9 @@ test.describe("앱 화면 7b", () =>
         await expect(card).toBeVisible();
         await overlay.getByRole("button", { name: "댓글", exact: true }).click();
 
-        const list = overlay.getByRole("region", { name: "전체 댓글" });
+        const list = overlay.getByRole("region", { name: "댓글", exact: true });
 
-        await expect(list).toContainText("아직 댓글이 없어요.");
+        await expect(list).toContainText("아직 댓글이 없어요");
 
         // 댓글 모드에서 카드를 누르면 화면 본래의 누름 대신 그 곁에 댓글 칸이 뜬다
         const box = await card.boundingBox();
@@ -251,7 +251,7 @@ test.describe("앱 화면 7b", () =>
         await draft.getByRole("button", { name: "댓글 남기기" }).click();
 
         // 남기면 스레드 칸이 열리고, 화면 안 그 자리에 핀이 선다
-        const thread = overlay.getByRole("region", { name: "댓글", exact: true });
+        const thread = overlay.getByRole("region", { name: "이 자리의 댓글" });
 
         await expect(thread).toBeVisible();
 
@@ -273,7 +273,7 @@ test.describe("앱 화면 7b", () =>
         await expect(pin).toHaveCount(0);
         await expect(list.getByRole("listitem").filter({ hasText: body })).toHaveCount(0);
         await list.getByRole("button", { name: "댓글 걸러 보기" }).click();
-        await page.getByRole("menuitemcheckbox", { name: "해결됨 표시" }).click();
+        await page.getByRole("menuitemcheckbox", { name: "해결한 댓글 보기" }).click();
         await page.keyboard.press("Escape");
         await expect(list.getByRole("listitem").filter({ hasText: body })).toHaveAttribute("data-resolved", "true");
 

@@ -237,7 +237,7 @@ describe("화면 댓글의 심은 스크립트", () =>
         expect(page.posted.filter((message) => message.method === "os/pin-open")).toMatchObject([{ method: "os/pin-open", params: { threadId: "th1", rect: { left: 0, top: 0 } } }]);
     });
 
-    it("보이는 자리 밖에 선 핀의 수를 알린다 — 창이 「댓글 더 보기 n」을 세운다", () =>
+    it("보이는 자리 밖에 선 핀의 수를 알린다 — 창이 「댓글 n개 더 보기」을 세운다", () =>
     {
         const page = setup();
 

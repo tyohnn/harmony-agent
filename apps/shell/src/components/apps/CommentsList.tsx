@@ -10,9 +10,9 @@ import { COMMENT_LABELS as LABELS, Face, ThreadActions } from "./CommentParts";
 import type { CommentsHost } from "./useWidgetComments";
 
 /**
- * 「전체 댓글」(2026-11-09, 2a). 댓글 모드를 켠 화면의 오른쪽 위에 선다. 줄을 누르면 그 스레드 칸이 열리고, 줄에 올리면 해결과 ⋯ 이 선다.
+ * 「댓글」 목록(2026-11-09, 2a). 댓글 모드를 켠 화면의 오른쪽 위에 선다. 줄을 누르면 그 스레드 칸이 열리고, 줄에 올리면 해결과 ⋯ 이 선다.
  *
- * ⚠ 거르기는 「현재 화면 / 모든 화면」과 「해결됨 표시」다(클로드 아티팩트의 「현재 페이지 / 모든 페이지」를 우리 쪽에 맞췄다).
+ * ⚠ 거르기는 「이 화면 / 모든 화면」과 「해결한 댓글 보기」다(클로드 아티팩트의 「현재 페이지 / 모든 페이지」를 우리 쪽에 맞췄다).
  */
 export function CommentsList({ comments, toolUseId, now }: { readonly comments: CommentsHost; readonly toolUseId: string; readonly now: number })
 {

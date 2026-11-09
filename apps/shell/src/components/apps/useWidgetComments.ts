@@ -41,7 +41,7 @@ export interface CommentsHost
     readonly toggle: (toolUseId: string) => void;
     /** 화면 하나에 설 핀. 해결하지 않은 스레드의 것이다 */
     readonly pinsFor: (toolUseId: string) => ReadonlyArray<WidgetPin>;
-    /** 「전체 댓글」에 설 스레드 */
+    /** 「댓글」 목록에 설 스레드 */
     readonly listFor: (toolUseId: string) => ReadonlyArray<WidgetThreadView>;
     readonly thread: (threadId: string) => WidgetThreadView | undefined;
     readonly filter: CommentFilter;

@@ -148,7 +148,7 @@ export interface ThreadFilter
     readonly showResolved: boolean;
 }
 
-/** 「전체 댓글」에 설 스레드. 새 스레드부터고, 해결한 스레드는 「해결됨 표시」를 켰을 때만 선다 */
+/** 「댓글」 목록에 설 스레드. 새 스레드부터고, 해결한 스레드는 「해결한 댓글 보기」를 켰을 때만 선다 */
 export const threadsInView = <T extends Pick<WidgetCommentThread, "toolUseId" | "createdAt" | "resolvedAt">>(threads: ReadonlyArray<T>, filter: ThreadFilter): ReadonlyArray<T> =>
     [...threads]
         .filter((thread) => (filter.scope.kind === "session" || thread.toolUseId === filter.scope.toolUseId) && (filter.showResolved || thread.resolvedAt === undefined))
