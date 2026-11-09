@@ -18,7 +18,7 @@ export function MentionChips({ mentions, onRemove }: { readonly mentions: Readon
     ));
 }
 
-/** `@` 뒤의 글로 거른 후보 목록. 슬래시 명령 목록과 같은 모양이다 */
+/** `@` 뒤의 글로 거른 후보 목록 */
 export function MentionList({ found, highlight, onPick }: { readonly found: ReadonlyArray<MentionCandidate>; readonly highlight: number; readonly onPick: (candidate: MentionCandidate) => void })
 {
     return (

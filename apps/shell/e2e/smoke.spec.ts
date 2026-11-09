@@ -88,18 +88,18 @@ test.describe("창", () =>
         await expect(trigger).toHaveText(/낮음/);
     });
 
-    test("「+」 메뉴는 파일 또는 사진 추가 · 슬래시 명령어 · 커넥터를 보이고, 「/」 를 적으면 슬래시 명령을 찾는다", async ({ page }) =>
+    test("「+」 메뉴는 파일 또는 사진 추가 · 커넥터만 보이고, 「/」 를 적어도 슬래시 명령 목록은 뜨지 않는다", async ({ page }) =>
     {
         await page.goto("/sessions");
         await page.getByRole("button", { name: "첨부와 도구" }).click();
 
         await expect(page.getByRole("menuitem", { name: /파일 또는 사진 추가/ })).toBeVisible();
-        await expect(page.getByRole("menuitem", { name: /슬래시 명령어/ })).toBeVisible();
         await expect(page.getByRole("menuitem", { name: /커넥터/ })).toBeVisible();
+        await expect(page.getByRole("menuitem", { name: /슬래시 명령어/ })).toHaveCount(0);
 
         await page.keyboard.press("Escape");
         await composer(page).fill("/rev");
-        await expect(page.getByRole("listbox", { name: "슬래시 명령" }).getByRole("option").first()).toContainText("review");
+        await expect(page.getByRole("listbox", { name: "슬래시 명령" })).toHaveCount(0);
     });
 
     test("검색 창은 유형 탭 · 최근 항목 · 작업 · 열쇠 안내를 보이고, ← → 로 유형을 바꾸며, Tab 은 적던 글을 들고 새 세션으로 간다", async ({ page }) =>

@@ -1,48 +1,15 @@
 "use client";
 
-import { useEffect, useState } from "react";
-
 import { DEFAULT_EFFORT, DEFAULT_MODE, DEFAULT_MODEL, type TurnOptions } from "@os-playground/session";
 
-import { paths } from "@/lib/paths";
-
 /**
- * 입력칸이 쓰는 것. 슬래시 명령 · 커넥터(가장 늦은 세션이 SDK 에서 받은 것)와, 고른 모델 · 노력 · 권한 방식의 기본값.
+ * 입력칸이 고른 모델 · 노력 · 권한 방식의 기본값.
  *
  * ⚠ 고른 것은 이 브라우저에 기억한다(`localStorage`). 새 세션을 열 때 지난번에 고른 것으로 시작한다. 읽지 못하면 기본값이다.
  */
-export interface Capabilities
-{
-    readonly slashCommands: ReadonlyArray<string>;
-    readonly mcpServers: ReadonlyArray<{ readonly name: string; readonly status: string }>;
-}
-
 const KEY = "os-playground:turn-options";
 
 export const DEFAULT_OPTIONS: TurnOptions = { model: DEFAULT_MODEL, effort: DEFAULT_EFFORT, mode: DEFAULT_MODE };
-
-const isStrings = (value: unknown): value is ReadonlyArray<string> => Array.isArray(value) && value.every((item) => typeof item === "string");
-
-export const useCapabilities = (): Capabilities =>
-{
-    const [capabilities, setCapabilities] = useState<Capabilities>({ slashCommands: [], mcpServers: [] });
-
-    useEffect(() =>
-    {
-        void fetch(paths.capabilitiesApi())
-            .then(async (response) => (await response.json()) as unknown)
-            .then((body) =>
-            {
-                if (typeof body === "object" && body !== null && "slashCommands" in body && isStrings(body.slashCommands))
-                {
-                    setCapabilities({ slashCommands: body.slashCommands, mcpServers: [] });
-                }
-            })
-            .catch(() => undefined);
-    }, []);
-
-    return capabilities;
-};
 
 export const storedOptions = (): TurnOptions =>
 {
