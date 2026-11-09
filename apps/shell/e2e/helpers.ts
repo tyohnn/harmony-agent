@@ -19,20 +19,18 @@ export const composer = (page: Page) => page.getByRole("textbox", { name: "메�
 
 export const transcript = (page: Page) => page.getByRole("region", { name: "대화" });
 
-/** 아이콘 줄 맨 위의 지금 조직 칸. 「조직 고르기, 지금 <조직>」으로 읽힌다(조직 레일은 두지 않는다) */
+/** 사이드바 머리의 조직 이름. 「조직 고르기, 지금 <조직>」으로 읽힌다(조직 레일과 아이콘 줄의 조직 칸은 두지 않는다) */
 export const orgSwitcher = (page: Page) => page.getByRole("button", { name: /^조직 고르기, 지금 / });
 
-const literal = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-
-/** 지금 조직이 `name` 인지 잰다. 승인을 기다리는 세션이 있으면 이름 뒤에 배지의 수가 붙는다 */
+/** 지금 조직이 `name` 인지 잰다 */
 export const expectCurrentOrg = async (page: Page, name: string): Promise<void> =>
 {
-    await expect(orgSwitcher(page)).toHaveAccessibleName(new RegExp(`^조직 고르기, 지금 ${literal(name)}(,|$)`));
+    await expect(orgSwitcher(page)).toHaveAccessibleName(`조직 고르기, 지금 ${name}`);
 };
 
 /**
- * 조직 칸에 마우스를 올려 조직 고르기를 펼친다. 서버가 그린 칸은 하이드레이션 전에도 보여서, 그때 올린 마우스는 아무 일도 하지 않는다.
- * 펼쳐질 때까지 마우스를 치웠다가 다시 올린다.
+ * 조직 이름을 눌러 조직 고르기를 펼친다. 서버가 그린 단추는 하이드레이션 전에도 보여서, 그때 누르면 아무 일도 없다.
+ * 펼쳐질 때까지 다시 누른다.
  */
 export const openOrgMenu = async (page: Page): Promise<void> =>
 {
@@ -40,8 +38,11 @@ export const openOrgMenu = async (page: Page): Promise<void> =>
 
     await expect(async () =>
     {
-        await page.mouse.move(0, 0);
-        await orgSwitcher(page).hover();
+        if (!(await create.isVisible()))
+        {
+            await orgSwitcher(page).click();
+        }
+
         await expect(create).toBeVisible({ timeout: 1_000 });
     }).toPass();
 };

@@ -36,7 +36,7 @@ export const switchOrg = async (tenantId: string): Promise<Sent<{ readonly id: s
 
 /**
  * 다른 조직으로 옮겨 그 조직의 처음 화면을 새로 연다. 화면의 상태(대화 · 목록)가 앞 조직의 것으로 남지 않게 문서를 통째로 다시 읽는다.
- * 쿠키를 바꾸지 못하면 `false` 이고 그 자리에 머문다. 조직 고르기(`OrgSwitcher`)가 쓴다.
+ * 쿠키를 바꾸지 못하면 `false` 이고 그 자리에 머문다. 조직 고르기(`OrgMenu`)가 쓴다.
  */
 export const moveToOrg = async (tenantId: string): Promise<boolean> =>
 {
@@ -71,6 +71,6 @@ export const fetchAuthInfo = async (): Promise<AuthInfo | undefined> =>
     return sent.ok ? sent.value : undefined;
 };
 
-/** 조직 이름의 첫 글자. 조직 칸의 둥근 네모에 선다 */
+/** 조직 이름의 첫 글자. 조직 이름 앞의 네모와 조직 고르기의 칸에 선다 */
 export const initialOf = (name: string): string => Array.from(name.trim())[0] ?? "·";
 

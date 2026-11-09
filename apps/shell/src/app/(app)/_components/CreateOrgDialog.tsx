@@ -11,7 +11,7 @@ import { paths } from "@/lib/paths";
 import { ErrorText } from "@/components/screen/ErrorText";
 
 /**
- * 조직 만들기(12c). 조직 고르기(`OrgSwitcher`)의 「조직 만들기」가 띄운다. 만들면 만든 사람이 소유자이고, 창구가 실은 조직 쿠키로 그 조직에 들어가 문서를 다시 읽는다.
+ * 조직 만들기(12c). 조직 고르기(`OrgMenu`)의 「조직 만들기」가 띄운다. 만들면 만든 사람이 소유자이고, 창구가 실은 조직 쿠키로 그 조직에 들어가 문서를 다시 읽는다.
  */
 export function CreateOrgDialog({ open, onOpenChange }: { readonly open: boolean; readonly onOpenChange: (open: boolean) => void })
 {

@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense } from "react";
+import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -8,14 +8,15 @@ import { Bell, Home, Plus } from "@os-playground/ui/icons";
 import type { IconComponent } from "@os-playground/ui/icons/names";
 import { cn } from "@os-playground/ui/lib/utils";
 
-import { layerOf } from "@/lib/nav";
+import { layerOf, waitingCount } from "@/lib/nav";
 import { navigation, paths } from "@/lib/paths";
 
 /**
  * 아이콘 줄. Slack 의 맨 왼쪽 줄(홈 · DM · 내 활동 · 파일 …)을 따른다(화면 사진): 아이콘 위, 이름 아래의 칸이 세로로 서고,
  * 맨 아래에 「새 대화」와 계정 얼굴이 선다.
  *
- * ⚠ 맨 위에 지금 조직의 칸이 서고, 마우스를 올리면 조직 고르기가 펼쳐진다(Slack 에서 워크스페이스 스위처를 숨긴 모양과 같다).
+ * ⚠ 조직은 여기서 고르지 않는다. 사이드바 머리의 조직 이름이 조직 고르기를 펼친다(`OrgMenu`).
+ * ⚠ 「내 활동」의 배지는 지금 조직에서 승인을 기다리는 세션의 수다(채널의 스레드도 센다). 주소가 바뀔 때마다 다시 센다.
  * ⚠ 칸은 「홈」 · 「내 활동」 · 루트 메뉴(`navigation.roots`)다. 루트 메뉴를 누르면 사이드바가 그 메뉴의 2차 겹으로 바뀐다(`SideNav`).
  *    「홈」은 맨 위 겹(팀 · 채널 · DM)이다.
  * ⚠ 루트 메뉴의 목록은 「루트 메뉴」로 읽힌다. 칸의 차례와 이름은 `navigation.roots` 가 정한다.
@@ -23,12 +24,45 @@ import { navigation, paths } from "@/lib/paths";
  */
 const LAYER_IN = ["layer-in"];
 
-function Tile({ href, label, icon: Icon, active, transition = false }: {
+const isStatusRow = (value: unknown): value is { readonly status?: string } =>
+    typeof value === "object" && value !== null && (!("status" in value) || typeof value.status === "string");
+
+/** 지금 조직에서 승인을 기다리는 세션의 수. 주소가 바뀔 때마다 다시 센다 */
+function useWaiting(pathname: string): number
+{
+    const [badge, setBadge] = useState(0);
+
+    useEffect(() =>
+    {
+        let current = true;
+
+        void fetch(paths.sessionsApi())
+            .then(async (response): Promise<unknown> => (response.ok ? response.json() : []))
+            .then((body) =>
+            {
+                if (current)
+                {
+                    setBadge(Array.isArray(body) ? waitingCount(body.filter(isStatusRow)) : 0);
+                }
+            })
+            .catch(() => undefined);
+
+        return () =>
+        {
+            current = false;
+        };
+    }, [pathname]);
+
+    return badge;
+}
+
+function Tile({ href, label, icon: Icon, active, transition = false, badge = 0 }: {
     readonly href: string;
     readonly label: string;
     readonly icon: IconComponent;
     readonly active: boolean;
     readonly transition?: boolean;
+    readonly badge?: number;
 })
 {
     return (
@@ -37,16 +71,24 @@ function Tile({ href, label, icon: Icon, active, transition = false }: {
                 href={href}
                 {...(transition ? { transitionTypes: LAYER_IN } : {})}
                 aria-current={active ? "page" : undefined}
+                {...(badge === 0 ? {} : { "aria-label": `${label}, 승인을 기다리는 세션 ${badge}개` })}
                 className="group/tile flex w-16 flex-col items-center gap-1 text-center text-[length:var(--ui-text-xs)] leading-tight font-medium text-foreground/80 hover:text-foreground"
             >
                 <span
                     aria-hidden
                     className={cn(
-                        "flex size-9 items-center justify-center rounded-lg transition-colors group-hover/tile:bg-foreground/10 [&_svg]:size-5",
+                        "relative flex size-9 items-center justify-center rounded-lg transition-colors group-hover/tile:bg-foreground/10 [&_svg]:size-5",
                         active && "bg-foreground/15 group-hover/tile:bg-foreground/15",
                     )}
                 >
                     <Icon />
+                    {badge === 0
+                        ? null
+                        : (
+                            <span className="absolute -top-1 -right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive-soft px-1 text-[length:var(--ui-text-xs)] font-semibold text-destructive ring-2 ring-background">
+                                {badge}
+                            </span>
+                        )}
                 </span>
                 <span className="w-full break-keep">{label}</span>
             </Link>
@@ -54,7 +96,7 @@ function Tile({ href, label, icon: Icon, active, transition = false }: {
     );
 }
 
-function Tiles({ pathname }: { readonly pathname: string })
+function Tiles({ pathname, waiting = 0 }: { readonly pathname: string; readonly waiting?: number })
 {
     const layer = pathname === "" ? undefined : layerOf(pathname);
     const inbox = pathname === paths.inbox() || pathname.startsWith(`${paths.inbox()}/`);
@@ -63,7 +105,7 @@ function Tiles({ pathname }: { readonly pathname: string })
         <>
             <ul className="flex flex-col items-center gap-3">
                 <Tile href={paths.home()} label="홈" icon={Home} active={layer === "home" && !inbox} />
-                <Tile href={paths.inbox()} label="내 활동" icon={Bell} active={inbox} />
+                <Tile href={paths.inbox()} label="내 활동" icon={Bell} active={inbox} badge={waiting} />
             </ul>
             <ul aria-label="루트 메뉴" className="flex flex-col items-center gap-3">
                 {navigation.roots.map((item) => (
@@ -76,15 +118,15 @@ function Tiles({ pathname }: { readonly pathname: string })
 
 function LiveTiles()
 {
-    return <Tiles pathname={usePathname()} />;
+    const pathname = usePathname();
+
+    return <Tiles pathname={pathname} waiting={useWaiting(pathname)} />;
 }
 
-export function IconNav({ switcher, account }: { readonly switcher: React.ReactNode; readonly account: React.ReactNode })
+export function IconNav({ account }: { readonly account: React.ReactNode })
 {
     return (
         <nav aria-label="메뉴" className="flex w-[var(--icon-nav-width)] shrink-0 flex-col items-center gap-3 pb-3">
-            {/* 맨 위에 지금 조직의 칸이 선다(`OrgSwitcher`) */}
-            <div className="flex pt-1 pb-3">{switcher}</div>
             <Suspense fallback={<Tiles pathname="" />}>
                 <LiveTiles />
             </Suspense>

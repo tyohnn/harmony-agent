@@ -3,12 +3,12 @@ import { expect, test } from "@playwright/test";
 import { composer, expectCurrentOrg, IDLE, openOrgMenu } from "./helpers";
 
 /**
- * 스모크. 창이 뜨고 Slack 의 배치(맨 위 띠 · 아이콘 줄 맨 위의 조직 칸과 루트 메뉴 · 사이드바의 팀 · 채널 · DM)와 실물 앱과 같은 입력칸이
- * 서는지를 잰다. 조직 레일은 두지 않고 조직은 아이콘 줄 맨 위의 칸에서 고른다.
+ * 스모크. 창이 뜨고 Slack 의 배치(맨 위 띠 · 아이콘 줄의 루트 메뉴 · 사이드바 머리의 조직 이름과 팀 · 채널 · DM)와 실물 앱과 같은 입력칸이
+ * 서는지를 잰다. 조직 레일은 두지 않고 조직은 사이드바 머리의 조직 이름을 눌러 고른다.
  */
 test.describe("창", () =>
 {
-    test("뿌리 주소로 오면 새 세션 화면으로 가고, 아이콘 줄 맨 위의 조직 칸과 사이드바의 자리와 입력칸이 서며, 조직 레일은 없다", async ({ page }) =>
+    test("뿌리 주소로 오면 새 세션 화면으로 가고, 사이드바 머리의 조직 이름과 사이드바의 자리와 입력칸이 서며, 조직 레일은 없다", async ({ page }) =>
     {
         await page.goto("/");
 
@@ -31,7 +31,7 @@ test.describe("창", () =>
         await expect(page.getByRole("button", { name: "권한 방식" })).toHaveText("자동");
     });
 
-    test("아이콘 줄 맨 위의 지금 조직 칸에 마우스를 올리면 속한 조직과 「조직 만들기」가 펼쳐진다", async ({ page }) =>
+    test("사이드바 머리의 조직 이름을 누르면 속한 조직과 「조직 만들기」가 펼쳐진다", async ({ page }) =>
     {
         await page.goto("/sessions");
         await openOrgMenu(page);

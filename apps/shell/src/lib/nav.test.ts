@@ -104,7 +104,7 @@ describe("맨 위 겹의 묶음", () =>
         expect([...sections.directs, ...(sections.me === undefined ? [] : [sections.me])].map((direct) => direct.dmSessionId)).not.toContain("s-3");
     });
 
-    it("조직 칸의 배지는 승인을 기다리는 세션의 수다", () =>
+    it("「내 활동」의 배지는 승인을 기다리는 세션의 수다", () =>
     {
         expect(waitingCount(sessions)).toBe(4);
     });
