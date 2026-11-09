@@ -288,6 +288,46 @@ test("개발자가 본보기 앱의 주소로 커넥터를 등록해 도메인�
     await page.request.delete(`${SHELL_URL}/api/apps/${slug}`);
 });
 
+test("지켜지는 본보기 앱을 「MCP 서버 연결」의 연결하기로 맺으면 시험용 인가 서버를 지나 제출 화면으로 돌아와 도구 표가 찬다", async ({ page }) =>
+{
+    test.setTimeout(90_000);
+
+    const tag = Math.random().toString(36).slice(2, 8);
+    const appId = `secure-${tag}`;
+    // ⚠ 보호 자원 메타데이터의 자원이 `/secure/mcp` 그대로라 주소에 꼬리를 달지 못한다. 커넥터는 주소 하나에 하나라 지난 실행이 등록해 두었으면 그것을 쓴다(파일 장부)
+    const url = `${SAMPLE_APP_URL}/secure/mcp`;
+
+    await ensureProfile(page);
+
+    const registered = await page.request.post("/api/dev/connectors", { data: { url, name: "지켜지는 카드", slug: `secure-cards-${tag}` } });
+
+    expect([200, 201, 409]).toContain(registered.status());
+
+    await page.goto("/apps");
+    await page.getByLabel("묶음 ZIP").setInputFiles({ name: `${appId}.zip`, mimeType: "application/zip", buffer: bundle(appId, url) });
+    await page.getByRole("button", { name: "올리기" }).click();
+    await page.locator(`[data-bundle="${appId}"]`).getByRole("button", { name: "제출하기" }).click();
+    await page.getByRole("tab", { name: "MCP" }).click();
+    await page.getByRole("button", { name: "다시 연결" }).click();
+
+    const connect = page.getByRole("dialog", { name: "MCP 서버 연결" });
+
+    await expect(connect.locator('[data-slot="redirect-uri"]')).toContainText("/oauth/callback");
+    await connect.getByRole("button", { name: /^(연결하기|다시 연결)$/ }).click();
+
+    // 개발자의 인가 서버(본보기 앱의 시험용 인가 서버)에서 허용하면 콘솔의 콜백을 지나 제출 화면의 MCP 탭으로 돌아온다
+    await page.getByRole("button", { name: "허용" }).click();
+    await expect(page).toHaveURL(/\/versions\/[^/]+\/submit/);
+
+    const back = page.getByRole("dialog", { name: "MCP 서버 연결" });
+
+    await expect(back.getByRole("status")).toHaveText("연결하고 다시 스캔했어요.");
+    await expect(back.locator('[data-slot="oauth-status"]')).toContainText("연결했어요");
+    await back.getByRole("button", { name: "닫기" }).click();
+    await expect(page.getByRole("table", { name: "도구" }).locator('[data-tool="list_cards"]')).toBeVisible();
+    await page.screenshot({ path: test.info().outputPath("console-oauth-connected.png") });
+});
+
 test("콘솔의 사이드바는 내 앱 · 커넥터 · 개발자 프로필이고, 심사자에게는 심사가 더 선다", async ({ page }) =>
 {
     await page.goto("/apps");

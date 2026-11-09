@@ -77,7 +77,8 @@ export default defineConfig({
             url: `${CONSOLE_URL}/login`,
             reuseExistingServer: !process.env.CI,
             timeout: 240_000,
-            env: SERVER_ENV,
+            // ⚠ 커넥터의 OAuth 연결(B2)이 인가 서버에 적는 콜백은 콘솔의 주소다
+            env: { ...SERVER_ENV, OS_CONSOLE_URL: CONSOLE_URL },
         },
     ],
 });

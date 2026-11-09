@@ -32,14 +32,13 @@ const byAppThenHolder = (left: AppCredential, right: AppCredential): number =>
     return app !== 0 ? app : left.holder < right.holder ? -1 : left.holder > right.holder ? 1 : 0;
 };
 
-/** 열쇠마다 앞선 잠금이 풀리는 때. 마지막 잠금이 풀리면 지운다 */
-const lockChain = (): AppCredentialLedger["lockAppCredential"] =>
+/** 열쇠마다 앞선 잠금이 풀리기를 기다리는 사슬. 마지막 잠금이 풀리면 열쇠를 지운다. 커넥터의 연결(`memory-connector-connections.ts`)도 쓴다 */
+export const keyedLock = (): (<T>(key: string, work: () => Promise<T>) => Promise<T>) =>
 {
     const tails = new Map<string, Promise<void>>();
 
-    return async <T>(tenantId: string, appId: string, holder: CredentialHolder, work: () => Promise<T>): Promise<T> =>
+    return async <T>(key: string, work: () => Promise<T>): Promise<T> =>
     {
-        const key = keyOf(tenantId, appId, holder);
         const before = tails.get(key) ?? Promise.resolve();
         let release = (): void => undefined;
         const mine = new Promise<void>((resolve) =>
@@ -65,6 +64,13 @@ const lockChain = (): AppCredentialLedger["lockAppCredential"] =>
             }
         }
     };
+};
+
+const lockChain = (): AppCredentialLedger["lockAppCredential"] =>
+{
+    const lock = keyedLock();
+
+    return async <T>(tenantId: string, appId: string, holder: CredentialHolder, work: () => Promise<T>): Promise<T> => lock(keyOf(tenantId, appId, holder), work);
 };
 
 export const memoryAppCredentials = (state: LedgerState, save: () => void): AppCredentialLedger => ({

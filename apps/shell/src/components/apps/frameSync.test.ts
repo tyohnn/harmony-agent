@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { frameUpdates, initialMessages, type FrameSnapshot } from "./frameSync";
 
 const result = { content: [{ type: "text", text: "만들었어요" }], structuredContent: { cards: [] }, _meta: { size: 1 } };
-const shown: FrameSnapshot = { theme: "dark", displayMode: "inline", maxHeight: 560, state: { cards: [{ id: "c1", done: false }] }, input: { title: "우유 사기" }, inputPartial: false, result };
+const shown: FrameSnapshot = { theme: "dark", place: "inline", maxHeight: 560, state: { cards: [{ id: "c1", done: false }] }, input: { title: "우유 사기" }, inputPartial: false, result };
 const pending: FrameSnapshot = { ...shown, input: { title: "우" }, inputPartial: true, result: undefined };
 
 describe("떠 있는 화면에 바뀐 값 알리기", () =>
@@ -22,7 +22,7 @@ describe("떠 있는 화면에 바뀐 값 알리기", () =>
 
     it("테마나 표시 방식이 바뀌면 window.openai 와, 초기화를 마친 MCP Apps 화면에 host-context-changed 로 알린다", () =>
     {
-        expect(frameUpdates(shown, { ...shown, theme: "light", displayMode: "fullscreen" }, true)).toEqual([
+        expect(frameUpdates(shown, { ...shown, theme: "light", place: "fullscreen" }, true)).toEqual([
             { jsonrpc: "2.0", method: "openai/set_globals", params: { globals: { theme: "light", displayMode: "fullscreen" } } },
             { jsonrpc: "2.0", method: "ui/notifications/host-context-changed", params: { theme: "light", displayMode: "fullscreen" } },
         ]);
@@ -30,9 +30,21 @@ describe("떠 있는 화면에 바뀐 값 알리기", () =>
 
     it("크게 본 화면이 받은 높이가 바뀌면 window.openai 에 maxHeight 를, MCP Apps 화면에 containerDimensions 를 알린다", () =>
     {
-        expect(frameUpdates(shown, { ...shown, displayMode: "fullscreen", maxHeight: 720 }, true)).toEqual([
+        expect(frameUpdates(shown, { ...shown, place: "fullscreen", maxHeight: 720 }, true)).toEqual([
             { jsonrpc: "2.0", method: "openai/set_globals", params: { globals: { displayMode: "fullscreen", maxHeight: 720 } } },
             { jsonrpc: "2.0", method: "ui/notifications/host-context-changed", params: { displayMode: "fullscreen", containerDimensions: { maxHeight: 720 } } },
+        ]);
+    });
+
+    it("곁칸과 크게 보기 사이를 옮기면 displayMode 는 싣지 않고 containerDimensions 만 host-context-changed 로 보낸다 — 앱이 받는 방식은 바뀌지 않았다", () =>
+    {
+        const panel: FrameSnapshot = { ...shown, place: "panel", width: 520, maxHeight: 700 };
+
+        expect(frameUpdates({ ...shown, place: "fullscreen", maxHeight: 700 }, panel, true)).toEqual([
+            { jsonrpc: "2.0", method: "ui/notifications/host-context-changed", params: { containerDimensions: { width: 520, height: 700 } } },
+        ]);
+        expect(frameUpdates(panel, { ...panel, width: 600 }, true)).toEqual([
+            { jsonrpc: "2.0", method: "ui/notifications/host-context-changed", params: { containerDimensions: { width: 600, height: 700 } } },
         ]);
     });
 

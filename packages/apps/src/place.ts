@@ -1,0 +1,69 @@
+import { nextMode } from "./bridge";
+import type { DisplayMode } from "./widget";
+
+/**
+ * 앱 화면이 서는 자리. 사람이 보는 자리(`WidgetPlace`)와 앱에게 알리는 표시 방식(`DisplayMode`)을 나눈다.
+ *
+ * ⚠ **곁칸은 명세에 없는 호스트의 자리다.** MCP Apps · ChatGPT 의 표시 방식은 `inline` · `fullscreen` · `pip` 셋뿐이라, 곁칸은 앱에게
+ *    `fullscreen` 으로 알린다. 곁칸도 주어진 칸을 채우고 안에서 스크롤하므로 앱이 기대하는 모양이 크게 보기와 같다.
+ * ⚠ 그래서 곁칸은 화면이 `fullscreen` 을 받는다고 적었을 때만 고를 수 있다. 사람의 단추는 화면이 받는 방식만 세운다(MCP Apps 명세의 MUST NOT).
+ * ⚠ 자리마다 화면 하나만 선다. 다른 화면이 그 자리를 달라고 하면 앞의 화면은 대화로 돌아간다.
+ */
+export type WidgetPlace = "inline" | "panel" | "fullscreen" | "pip";
+
+/** 대화 밖의 자리. 무대의 층에 뜬다 */
+export type AwayPlace = Exclude<WidgetPlace, "inline">;
+
+/** 사람이 고르는 자리의 차례. 단추도 이 차례로 선다 */
+const MOVABLE: ReadonlyArray<AwayPlace> = ["panel", "fullscreen", "pip"];
+
+export const displayModeOf = (place: WidgetPlace): DisplayMode => (place === "panel" ? "fullscreen" : place);
+
+export interface PlaceOptions
+{
+    /** 이 무대에 곁칸이 있는가. 드라이브에서 연 화면은 곁칸이 없다 */
+    readonly panel?: boolean;
+}
+
+/** 사람이 누르는 단추로 옮길 수 있는 자리. 화면이 받는다고 적은 방식으로 알릴 자리만 고르고, 대화로 돌리기는 늘 따로 선다 */
+export const switchPlaces = (accepted: ReadonlyArray<DisplayMode>, current: WidgetPlace, options: PlaceOptions = {}): ReadonlyArray<AwayPlace> =>
+    MOVABLE.filter((place) => place !== current && (place !== "panel" || options.panel !== false) && accepted.includes(displayModeOf(place)));
+
+/**
+ * 화면이 요청한 표시 방식(`ui/request-display-mode`)으로 옮길 자리. 받지 않는다고 한 방식이면 지금 자리다.
+ *
+ * ⚠ 앱이 받는 값이 이미 그 방식이면 자리를 옮기지 않는다. 곁칸에 선 화면이 `fullscreen` 을 요청해도 곁칸에 남는다.
+ */
+export const nextPlace = (requested: DisplayMode, accepted: ReadonlyArray<DisplayMode>, current: WidgetPlace): WidgetPlace =>
+{
+    const mode = nextMode(requested, accepted, displayModeOf(current));
+
+    return mode === displayModeOf(current) ? current : mode;
+};
+
+export interface PlaceSize
+{
+    readonly width?: number;
+    readonly height: number;
+}
+
+/**
+ * 화면에 알리는 칸의 크기(MCP Apps 의 `containerDimensions`). 곁칸은 너비와 높이가 정해진 칸이고, 나머지는 높이의 끝만 준다.
+ *
+ * ⚠ 크게 보기의 높이는 떠오른 입력칸만큼 비운 높이다. 무대가 층에서 잰 값을 그대로 받는다.
+ */
+export const containerDimensionsOf = (place: WidgetPlace, size: PlaceSize): Readonly<Record<string, number>> =>
+    place === "panel" && size.width !== undefined ? { width: size.width, height: size.height } : { maxHeight: size.height };
+
+/** 화면 하나를 그 자리로 옮긴 새 Map. 그 자리에 있던 다른 화면은 대화로 돌아간다(Map 에서 빠진다). 대화(`inline`)는 적지 않는다 */
+export const withPlace = (current: ReadonlyMap<string, WidgetPlace>, toolUseId: string, place: WidgetPlace): ReadonlyMap<string, WidgetPlace> =>
+{
+    const next = new Map([...current].filter(([key, value]) => key !== toolUseId && (place === "inline" || value !== place)));
+
+    if (place !== "inline")
+    {
+        next.set(toolUseId, place);
+    }
+
+    return next;
+};

@@ -65,6 +65,14 @@ export type StoreConnectorRow = typeof StoreConnectorRow.Type;
 export const DevConnectorRow = Schema.Struct({
     ...StoreConnectorRow.fields,
     challenge: Schema.Struct({ url: Schema.String, token: Schema.String }),
+    /** 콘솔에서 맺은 OAuth 연결(B2). 스캔이 이 토큰으로 지켜지는 서버의 도구를 읽는다 */
+    connection: Schema.optionalKey(Schema.Struct({
+        status: Schema.Literals(["none", "connected", "needs-reconnect"]),
+        reason: Schema.optionalKey(Schema.String),
+        scope: Schema.optionalKey(Schema.String),
+        expiresAt: Schema.optionalKey(Schema.String),
+        redirectUri: Schema.optionalKey(Schema.String),
+    })),
 });
 
 export type DevConnectorRow = typeof DevConnectorRow.Type;
