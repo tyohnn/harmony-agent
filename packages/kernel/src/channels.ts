@@ -1,9 +1,10 @@
 import { randomUUID } from "node:crypto";
 
-import { canCallAgents, canSeeChannel, CHANNEL_MESSAGE_LIMIT, channelAgents, channelKey, coordinatedChannels, coordinatorOf, routeOf, threadReplyOf, type Actor, type Callable, type ChannelMessage, type ChannelScope, type CoordinatorLine, type Project, type Route, type ThreadClosure } from "@os-playground/agents";
+import { canCallAgents, canSeeChannel, CHANNEL_MESSAGE_LIMIT, channelAgents, channelKey, coordinatedChannels, coordinatorOf, routeOf, threadReplyOf, type Actor, type Callable, type ChannelMessage, type ChannelMentionCandidate, type ChannelScope, type CoordinatorLine, type Project, type Route, type ThreadClosure } from "@os-playground/agents";
 
 import { listSessions, type SessionSummary } from "./catalog";
 import { coordinatorThreadsOf, type ChannelInfo } from "./channel-context";
+import { channelMentionCandidates } from "./channel-mentions";
 import { sendToChannel } from "./channel-session";
 import { coordinatorReplies } from "./channel-thread";
 import { reopenThread } from "./channel-wake";
@@ -77,6 +78,8 @@ export interface ChannelFeed
     readonly coordinator?: Callable;
     /** @멘션으로 부를 수 있는 에이전트 구성원 */
     readonly roster: ReadonlyArray<Callable>;
+    /** 입력칸의 `@` 후보. 구성원 에이전트 · 구성원 사람 · 채널에 없는 에이전트 차례다(`channel-mentions.ts`) */
+    readonly mentionable: ReadonlyArray<ChannelMentionCandidate>;
     readonly posts: ReadonlyArray<ChannelPost>;
 }
 
@@ -195,6 +198,7 @@ export const channelFeed = async (channel: ChannelScope, config: KernelConfig): 
         name: context.name,
         ...(lead === undefined ? {} : { channelSession: { sessionId: lead.id, status: lead.status } }),
         roster: context.roster,
+        mentionable: await channelMentionCandidates(channel, config),
         ...(context.coordinator === undefined ? {} : { coordinator: context.coordinator }),
         posts: [...posts].sort((left, right) => left.at.localeCompare(right.at)),
     };
