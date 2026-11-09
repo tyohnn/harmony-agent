@@ -36,9 +36,7 @@
 ## 화면
 
 <!--
-  화면이 바뀌었으면 사진을 겁니다. 사진은 `assets/pr-screenshots` 브랜치에 두고
-  https://github.com/tyohnn/os-playground/blob/assets/pr-screenshots/screenshots/<이름>.png?raw=1
-  꼴로 가리킵니다. 프로덕션 빌드에 시드 계정 「나」로 들어가 찍습니다.
+  화면이 바뀌었으면 사진을 겁니다. 프로덕션 빌드에 시드 계정 「나」로 들어가 찍습니다.
   스키마와 순수 층만 바꾸는 PR 이면 "없음" 이라고 적고 왜 없는지를 한 줄로 밝힙니다.
 -->
 
