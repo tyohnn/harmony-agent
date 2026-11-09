@@ -14,7 +14,7 @@ import { recordingsDir } from "./recordings";
  * ⚠ **재생은 세션마다 따로 짝짓는다.** 테이프는 세션의 첫 말로 고르고(`tapeForPrompt`), 차례를 열 때 그 세션에 묶는다(`bindTape`). 묶음은 이 서버의
  *    메모리에 있다. 재생은 e2e 와 로컬에서만 돌아 서버가 하나이고, 서버를 다시 띄우면 쓴 줄을 잊고 마지막 말로만 짝짓는다.
  * ⚠ **재생하는 세션의 모델 호출은 위로 보내지 않는다.** 테이프에 답이 없으면 400 으로 답해 클로드 코드가 다시 보내지 않고 그 차례만 멈춘다.
- * ⚠ 뜨기는 `KERNEL_MODEL_TAPE=record:<파일>` 일 때 이 서버를 지나는 모든 모델 호출을 그 파일에 적는다. `npm run record` 가 한 시나리오만 돌릴 때 켠다.
+ * ⚠ 뜨기는 `KERNEL_MODEL_TAPE=record:<파일>` 이고 실물 모드이며 Vercel 밖일 때 이 서버를 지나는 모든 모델 호출을 그 파일에 적는다. `npm run record` 가 한 시나리오만 돌릴 때 켠다.
  */
 export const SCENARIO_FILE = "scenario.json";
 
@@ -67,7 +67,9 @@ interface Binding
     drift: number;
 }
 
-const bindings = new Map<string, Binding>();
+// ⚠ `globalThis` 에 둔다. 묶는 쪽(`turns.ts`)과 읽는 쪽(대리 창구의 라우트)이 다른 번들이어도, `next dev` 가 모듈을 다시 읽어도 같은 묶음을 본다
+const holder = globalThis as typeof globalThis & { osPlaygroundTapeBindings?: Map<string, Binding>; osPlaygroundTapePlaces?: Map<string, string> };
+const bindings: Map<string, Binding> = (holder.osPlaygroundTapeBindings ??= new Map());
 
 /** 재생하는 세션에 테이프를 묶는다. 이미 묶였으면 그대로 둔다(이어 말한 차례는 같은 테이프의 남은 줄로 답한다) */
 export const bindTape = (sessionId: string, name: string, root: string): boolean =>
@@ -117,7 +119,14 @@ const replayFrom = (binding: Binding, route: string, requestText: string): Respo
     return new Response(restore(entry.body, binding.place), { status: entry.status, headers: { "content-type": entry.contentType } });
 };
 
-const recordPlaces = new Map<string, string>();
+const recordPlaces: Map<string, string> = (holder.osPlaygroundTapePlaces ??= new Map());
+
+/**
+ * 뜨는 중인가. `KERNEL_MODEL_TAPE=record:<파일>` 이고 실물 모드이며 Vercel 밖일 때만 적는다. 적는 것은 그 서버를 지나는 모든 모델 호출이라,
+ * 배포한 서버에 잘못 들어가면 조직의 대화가 서버의 디스크에 남기 때문이다(보안 리뷰 2026-11-09)
+ */
+const recordingFile = (env: NodeJS.ProcessEnv): string | undefined =>
+    env.KERNEL_MODE === "real" && (env.VERCEL ?? "") === "" ? /^record:(.+)$/.exec(env.KERNEL_MODEL_TAPE ?? "")?.[1] : undefined;
 
 const recordTo = async (file: string, send: FetchLike, url: string | URL, init: RequestInit | undefined, route: string, requestText: string): Promise<Response> =>
 {
@@ -147,7 +156,7 @@ const recordTo = async (file: string, send: FetchLike, url: string | URL, init: 
 export const tapedSend = (send: FetchLike, route: string, sessionId: string, env: NodeJS.ProcessEnv = process.env): FetchLike =>
 {
     const binding = bindings.get(sessionId);
-    const recording = /^record:(.+)$/.exec(env.KERNEL_MODEL_TAPE ?? "")?.[1];
+    const recording = recordingFile(env);
 
     if (binding === undefined && recording === undefined)
     {

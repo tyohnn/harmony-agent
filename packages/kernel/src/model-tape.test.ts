@@ -74,7 +74,7 @@ describe("모델 테이프", () =>
         const file = join(root, "recording.jsonl");
         const raw = stream(`${RECORDED_SEAT}/work/README.md`);
         const upstream: FetchLike = vi.fn(() => Promise.resolve(new Response(raw, { headers: { "content-type": "text/event-stream" } })));
-        const answered = await tapedSend(upstream, "v1/messages", "s-record", { KERNEL_MODEL_TAPE: `record:${file}` })("https://api.anthropic.com/v1/messages", post(request(RECORDED_SEAT, "# Environment")));
+        const answered = await tapedSend(upstream, "v1/messages", "s-record", { KERNEL_MODE: "real", KERNEL_MODEL_TAPE: `record:${file}` })("https://api.anthropic.com/v1/messages", post(request(RECORDED_SEAT, "# Environment")));
 
         expect(await answered.text()).toBe(raw);
         expect(upstream).toHaveBeenCalledTimes(1);
@@ -144,10 +144,13 @@ describe("모델 테이프", () =>
         expect(await answered.json()).toEqual({ input_tokens: 12 });
     });
 
-    it("테이프에 묶이지 않았고 뜨는 중도 아니면 받은 것을 그대로 쓴다", () =>
+    it("테이프에 묶이지 않았고 뜨는 중도 아니면 받은 것을 그대로 쓴다. 뜨기는 실물 모드에서 Vercel 밖일 때만 켜진다(배포한 서버의 디스크에 대화가 남지 않게)", () =>
     {
         const upstream: FetchLike = vi.fn();
+        const file = join(root, "never.jsonl");
 
         expect(tapedSend(upstream, "v1/messages", "s-plain", {})).toBe(upstream);
+        expect(tapedSend(upstream, "v1/messages", "s-plain", { KERNEL_MODEL_TAPE: `record:${file}` })).toBe(upstream);
+        expect(tapedSend(upstream, "v1/messages", "s-plain", { KERNEL_MODE: "real", VERCEL: "1", KERNEL_MODEL_TAPE: `record:${file}` })).toBe(upstream);
     });
 });
