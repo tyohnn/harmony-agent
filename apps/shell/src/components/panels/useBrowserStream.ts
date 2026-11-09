@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 
 import { openBrowser } from "@/lib/browserApi";
-import { ack, closedReason, devicePoint, incoming, pageSize, STREAM_CONFIG, viewerHello, type ConsoleLine, type Device, type StreamFrame } from "@/lib/browserStream";
+import { ack, closedReason, devicePoint, incoming, pageSize, STREAM_CONFIG, viewerHello, type BrowserTab, type ConsoleLine, type Device, type StreamFrame } from "@/lib/browserStream";
 
 /** 곁칸이 들고 있는 콘솔의 줄 수 */
 const CONSOLE_LIMIT = 200;
@@ -29,6 +29,8 @@ export interface BrowserStream
     readonly phase: StreamPhase;
     /** 자리의 브라우저에 지금 떠 있는 주소 */
     readonly current: string;
+    /** 자리의 브라우저의 탭들. 스트림이 `tabs` 로 보낸 차례 그대로다 */
+    readonly tabs: ReadonlyArray<BrowserTab>;
     /** 그린 프레임의 수 */
     readonly frames: number;
     /** 이어진 뒤에 온 콘솔의 줄. 오래된 것부터 */
@@ -54,6 +56,7 @@ export const useBrowserStream = (sessionId: string): BrowserStream =>
 {
     const [phase, setPhase] = useState<StreamPhase>({ kind: "opening" });
     const [current, setCurrent] = useState("");
+    const [tabs, setTabs] = useState<ReadonlyArray<BrowserTab>>([]);
     const [frames, setFrames] = useState(0);
     const [logs, setLogs] = useState<ReadonlyArray<ConsoleLine>>([]);
     const [attempt, setAttempt] = useState(0);
@@ -146,8 +149,15 @@ export const useBrowserStream = (sessionId: string): BrowserStream =>
                 {
                     void draw(message, opened);
                 }
+                else if (message?.type === "tabs")
+                {
+                    setTabs(message.tabs);
+                    setCurrent(message.url);
+                }
                 else if (message?.type === "url")
                 {
+                    // ⚠ `url` 은 활성 탭의 이동에만 온다. 제목은 다음 `tabs` 가 고친다
+                    setTabs((list) => list.map((tab) => (tab.active ? { ...tab, url: message.url } : tab)));
                     setCurrent(message.url);
                 }
                 else if (message?.type === "console")
@@ -193,5 +203,5 @@ export const useBrowserStream = (sessionId: string): BrowserStream =>
         setAttempt((count) => count + 1);
     }, []);
 
-    return { phase, current, frames, logs, canvas, send, pointOf, reconnect };
+    return { phase, current, tabs, frames, logs, canvas, send, pointOf, reconnect };
 };
