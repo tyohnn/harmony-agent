@@ -108,6 +108,11 @@ const memoryConnectors = (state: LedgerState, save: () => void): Omit<Marketplac
 
         delete state.connectors[id];
         delete state.connectorScans[id];
+
+        for (const key of Object.keys(state.connectorConnections).filter((each) => each.startsWith(`${id}/`)))
+        {
+            delete state.connectorConnections[key];
+        }
         save();
 
         return true;
