@@ -107,30 +107,6 @@ const budgetTotal = (budget) => (budget === undefined ? undefined : Object.value
  * 그 고침이 PR 의 차이에 드러난다. 기준 브랜치의 장부와 견준 합계를 함께 적어, 이 PR 이 e2e 를 몇 개 더하거나 걷었는지 표에서 보인다.
  * 기준 브랜치보다 늘린 줄에 `why` 가 없으면 실패한다(`raisedWithoutWhy`).
  */
-/**
- * 「녹취」 칸(2026-11-09). 시나리오가 바뀌었거나 테이프가 없는 이름이 있으면 실패다. 고치는 길은 에이전트가 `npm run record -- <이름>` 으로 다시 뜨는 것이다
- */
-export const tapeScan = () =>
-{
-    if (config.tapes == null)
-    {
-        return { state: "pass", detail: "이 저장소는 테이프를 쓰지 않음(config.tapes 가 없음)" };
-    }
-
-    const { command } = config.tapes;
-    const { ok, output } = run(command[0], command.slice(1), { quiet: true });
-    const lines = output.trim().split("\n");
-
-    if (ok)
-    {
-        return { state: "pass", detail: lines.at(-1) ?? "" };
-    }
-
-    console.log(`\n── 녹취 ──\n${output.trim()}`);
-
-    return { state: "fail", detail: `${lines.filter((line) => line.startsWith("- ")).map((line) => line.slice(2)).join(" · ")}. npm run record -- <이름> 으로 다시 뜹니다` };
-};
-
 export const e2eBudgetScan = (base) =>
 {
     if (config.e2eBudget == null)
@@ -160,4 +136,28 @@ export const e2eBudgetScan = (base) =>
     console.log(`\n── e2e 장부 ──\n${output.trim()}`);
 
     return { state: "fail", detail: `장부와 어긋남${delta}. \`check-e2e.mjs\` 출력을 봅니다` };
+};
+
+/**
+ * 「녹취」 칸(2026-11-09). 시나리오가 바뀌었거나 테이프가 없는 이름이 있으면 실패다. 고치는 길은 에이전트가 `npm run record -- <이름>` 으로 다시 뜨는 것이다
+ */
+export const tapeScan = () =>
+{
+    if (config.tapes == null)
+    {
+        return { state: "pass", detail: "이 저장소는 테이프를 쓰지 않음(config.tapes 가 없음)" };
+    }
+
+    const { command } = config.tapes;
+    const { ok, output } = run(command[0], command.slice(1), { quiet: true });
+    const lines = output.trim().split("\n");
+
+    if (ok)
+    {
+        return { state: "pass", detail: lines.at(-1) ?? "" };
+    }
+
+    console.log(`\n── 녹취 ──\n${output.trim()}`);
+
+    return { state: "fail", detail: `${lines.filter((line) => line.startsWith("- ")).map((line) => line.slice(2)).join(" · ")}. npm run record -- <이름> 으로 다시 뜹니다` };
 };
