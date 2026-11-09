@@ -3,6 +3,8 @@ import { join } from "node:path";
 
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
+import { driveReady } from "./helpers";
+
 /**
  * 드라이브의 바이트(바이트 저장소). 사람이 공용 공간에 글 파일을 쓰고 고치면 지난 판도 그 내용으로 읽히고, 그림 · PDF 를 올리면 바이트
  * 그대로 서며 그림은 미리 보이고 PDF 는 내려받기로만 받는다. e2e 의 서버는 로컬 바이트 저장소(`.sessions/bytes`)로 돈다.
@@ -22,6 +24,7 @@ const OFFICE = {
 /** 파일을 올리고, 그 파일의 미리 보기 틀이 그린 뒤(`data-state="shown"`)의 틀을 돌려준다 */
 const uploadAndPreview = async (page: Page, name: string, mimeType: string, buffer: Buffer): Promise<{ readonly region: Locator; readonly frame: Locator }> =>
 {
+    await driveReady(page);
     await page.getByLabel("올릴 파일").setInputFiles({ name, mimeType, buffer });
 
     const region = page.getByRole("region", { name });
@@ -46,6 +49,7 @@ test.describe("드라이브의 바이트", () =>
         await page.goto("/drive");
 
         // 1. 글 파일: 쓰고 고친 뒤 판 1 을 누르면 첫 판의 글이 선다
+        await driveReady(page);
         await page.getByRole("button", { name: "새 파일" }).first().click();
         await page.getByRole("textbox", { name: "경로" }).fill(note);
         await page.getByRole("textbox", { name: "내용" }).fill("# 첫 판");
@@ -62,6 +66,7 @@ test.describe("드라이브의 바이트", () =>
         await expect(file.getByRole("button", { name: "고치기" })).toHaveCount(0);
 
         // 2. 그림 올리기: 바이트 그대로 서고 미리 보이며, 고치기는 없다
+        await driveReady(page);
         await page.getByLabel("올릴 파일").setInputFiles({ name: cover, mimeType: "image/png", buffer: PNG });
 
         const image = page.getByRole("region", { name: cover });
@@ -79,6 +84,7 @@ test.describe("드라이브의 바이트", () =>
         expect(await (await request.get(`/api/drive/file?space=org&path=${encodeURIComponent(cover)}`)).json()).toMatchObject({ content: null, mediaType: "image/png", size: PNG.length, version: 1 });
 
         // 3. PDF 올리기: 미리 볼 수 없고, 받으면 내려받기(attachment)다
+        await driveReady(page);
         await page.getByLabel("올릴 파일").setInputFiles({ name: report, mimeType: "application/pdf", buffer: PDF });
         await expect(page.getByRole("region", { name: report }).getByLabel("파일 내용")).toContainText("미리 볼 수 없는 파일이에요");
 
@@ -89,6 +95,7 @@ test.describe("드라이브의 바이트", () =>
         expect(Buffer.compare(await pdf.body(), PDF)).toBe(0);
 
         // 4. 같은 이름으로 다시 올리면 덮지 않고 그 파일을 연다
+        await driveReady(page);
         await page.getByLabel("올릴 파일").setInputFiles({ name: cover, mimeType: "image/png", buffer: PDF });
         await expect(page.locator('[data-slot="drive"]').getByRole("alert")).toHaveText("같은 이름의 파일이 이미 있어서 그 파일을 열었어요.");
         expect(Buffer.compare(await (await request.get(raw(cover, 1))).body(), PNG)).toBe(0);
