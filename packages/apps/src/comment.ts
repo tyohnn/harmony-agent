@@ -191,6 +191,28 @@ export const mentionsAgent = (body: string, agentName: string): boolean =>
     return new RegExp(`(^|\\s)@${escaped}(?![\\p{L}\\p{N}_@.])`, "u").test(body);
 };
 
+/** 글 칸의 끝이 `@` 와 에이전트 이름의 앞부분이면 이름을 채운 글. 채울 것이 없으면 없다 */
+export const completeMention = (body: string, agentName: string): string | undefined =>
+{
+    const name = agentName.trim();
+    const typed = /(^|\s)@([^\s@]*)$/u.exec(body);
+
+    if (name === "" || typed === null || !name.startsWith(typed[2] ?? "") || typed[2] === name)
+    {
+        return undefined;
+    }
+
+    return `${body.slice(0, body.length - (typed[2] ?? "").length)}${name} `;
+};
+
+/** 스레드의 마지막 댓글이 사람이 에이전트를 부른 것인가. 창은 그 세션의 차례가 도는 동안 「…가 답하는 중이에요」를 세운다 */
+export const awaitingAgent = (thread: Pick<WidgetCommentThread, "comments">, agentName: string): boolean =>
+{
+    const last = thread.comments.at(-1);
+
+    return last !== undefined && last.authorKind === "person" && mentionsAgent(last.body, agentName);
+};
+
 export const CALL_EXCERPT_MAX = 4000;
 
 /** 에이전트에게 알리는 고정점. 사람에게는 좌표를 보이지 않지만 에이전트는 화면을 함께 보지 못해 그대로 적는다 */

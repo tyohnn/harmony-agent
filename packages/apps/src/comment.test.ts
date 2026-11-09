@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { readAction } from "./bridge";
-import { commentCall, mentionsAgent, pinsOf, readAnchor, readCommentBody, threadsInView, viaLabel, type WidgetThreadView } from "./comment";
+import { awaitingAgent, commentCall, completeMention, mentionsAgent, pinsOf, readAnchor, readCommentBody, threadsInView, viaLabel, type WidgetThreadView } from "./comment";
 
 const notify = (method: string, params: unknown) => ({ jsonrpc: "2.0", method, params });
 
@@ -151,6 +151,26 @@ describe("댓글로 에이전트 부르기(2b)", () =>
         expect(excerpt).toContain("(앞의 댓글 3개는 줄였어요)");
         expect(excerpt).toContain(`김지수: 5${"가".repeat(999)}`);
         expect(excerpt).not.toContain(`김지수: 0${"가"}`);
+    });
+
+    it("글 칸의 끝이 @ 와 에이전트 이름의 앞부분이면 이름을 채워 줄 수 있고, 채우면 뒤에 빈칸을 둔다", () =>
+    {
+        expect(completeMention("@", "하모니")).toBe("@하모니 ");
+        expect(completeMention("이 카드는 @하", "하모니")).toBe("이 카드는 @하모니 ");
+        expect(completeMention("@하모니 ", "하모니")).toBeUndefined();
+        expect(completeMention("@카", "하모니")).toBeUndefined();
+        expect(completeMention("jisu@", "하모니")).toBeUndefined();
+        expect(completeMention("@", "")).toBeUndefined();
+    });
+
+    it("스레드의 마지막 댓글이 사람이 에이전트를 부른 것이면 답을 기다리는 스레드다. 에이전트가 답했으면 기다리지 않는다", () =>
+    {
+        const asked = call([{ name: "김지수", body: "@하모니 바꿔 줘" }]);
+        const answered: WidgetThreadView = { ...asked, comments: [...asked.comments, { id: "a", threadId: "th", authorKind: "agent", authorId: "d1", authorName: "하모니", body: "바꿨어요", createdAt: "2026-11-09T01:01:00Z" }] };
+
+        expect(awaitingAgent(asked, "하모니")).toBe(true);
+        expect(awaitingAgent(answered, "하모니")).toBe(false);
+        expect(awaitingAgent(call([{ name: "김지수", body: "바꿔 줘" }]), "하모니")).toBe(false);
     });
 
     it("에이전트의 답은 「{에이전트} · {이름} 님을 통해」로 선다", () =>
