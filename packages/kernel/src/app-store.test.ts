@@ -17,6 +17,7 @@ import { installOwnVersion, uploadBundle } from "./app-bundles";
 import { appLogos, listingLogoFile } from "./app-logos";
 import { appSkills } from "./app-skills";
 import { installListing, openTarget, publishSubmission, rescanListings, storeApp, storeApps } from "./app-listings";
+import { saveReviewDraft } from "./app-drafts";
 import { approveSubmission, rejectSubmission, reviewQueue, submissionView, submitVersion } from "./app-submissions";
 import { appToolList, callAppTool, getApp, uninstallApp } from "./apps";
 import { kernelEnv, kernelFor, type KernelConfig } from "./config";
@@ -33,13 +34,7 @@ let root = "";
 let server: HttpServer;
 let base = "";
 let challenge = "";
-interface TestTool
-{
-    readonly name: string;
-    readonly title?: string;
-    readonly inputSchema: { readonly type: "object" };
-    readonly annotations: { readonly readOnlyHint: boolean; readonly destructiveHint?: boolean; readonly openWorldHint?: boolean };
-}
+type TestTool = { readonly name: string; readonly title?: string; readonly inputSchema: { readonly type: "object" }; readonly annotations: { readonly readOnlyHint: boolean; readonly destructiveHint?: boolean; readonly openWorldHint?: boolean } };
 
 const GOOD: ReadonlyArray<TestTool> = [
     { name: "list_cards", title: "카드 목록", inputSchema: { type: "object" }, annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false } },
@@ -225,7 +220,8 @@ describe("심사와 게시", () =>
     {
         const dev = await developer(tenant);
         const versionId = await upload(dev, "1.0.0", ["conversation.read"]);
-        const submitted = await submitVersion(versionId, { account: "review@example.com / 비밀" }, dev.config);
+        await saveReviewDraft(versionId, { account: { method: "password", loginUrl: "https://cards.example.com/login", username: "review@example.com", password: "비밀" } }, dev.config);
+        const submitted = await submitVersion(versionId, {}, dev.config);
 
         expect(submitted).toMatchObject({ ok: true, submission: { status: "submitted", needsReviewer: true } });
 
@@ -234,7 +230,8 @@ describe("심사와 게시", () =>
 
         expect((await reviewQueue(reviewer))?.map((view) => view.submission.id)).toContain(id);
         expect(await reviewQueue(dev.config)).toBeUndefined();
-        expect((await submissionView(id, reviewer))?.account).toBe("review@example.com / 비밀");
+        expect((await submissionView(id, reviewer))?.account).toBe("로그인 주소: https://cards.example.com/login\n아이디: review@example.com\n비밀번호: 비밀");
+        expect((await dev.config.store.getReviewDraft(versionId))?.sealedAccount).toBeUndefined(); // 제출 번호로 다시 봉인하고 초안은 비운다
         expect((await submissionView(id, dev.config))).toMatchObject({ hasAccount: true });
         expect((await submissionView(id, dev.config))?.account).toBeUndefined();
         expect((await submissionView(id, dev.config))?.events.map((event) => event.kind)).toEqual(["submitted", "agent-note"]);

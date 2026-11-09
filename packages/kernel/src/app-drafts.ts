@@ -2,11 +2,10 @@ import { accountView, mergeAccount, readReviewAccount, readReviewDraft, ReviewAc
 import { Option, Schema } from "effect";
 
 import { openVault, sealJson } from "./app-auth/credentials";
-import { unseal } from "./vault";
-
 import { removeApp } from "./app-events";
-import { myPublisher } from "./connectors";
 import { systemKernel, type KernelConfig } from "./config";
+import { myPublisher } from "./connectors";
+import { unseal } from "./vault";
 
 /**
  * 제출 전 판의 리뷰 초안과 초안(판) 지우기(7c-3, ChatGPT 의 제출과 같게).
@@ -15,7 +14,8 @@ import { systemKernel, type KernelConfig } from "./config";
  *    초안보다 이긴다(`reviewInfoOf`).
  * ⚠ **리뷰 계정은 봉인해 초안에 둔다**(문맥은 판 번호, `KERNEL_VAULT_KEY`). 화면에는 비밀번호 없이 저장됐는지만 돌려주고, 비밀번호를 비워 저장하면
  *    앞서 봉인한 것을 둔다. 계정을 싣지 않은 저장은 봉인한 계정을 그대로 둔다. 낼 때 제출 번호에 묶어 다시 봉인한다(`app-submissions.ts`).
- * ⚠ 메일 방식은 심사용 메일(`OS_REVIEW_EMAIL`)이 있을 때만 받는다.
+ * ⚠ 메일 방식은 심사용 메일(설정의 `reviewEmail`, `OS_REVIEW_EMAIL`)이 있을 때만 받는다.
+ * ⚠ 봉인을 풀지 못한 계정(열쇠가 바뀌었거나 없다)은 없는 계정과 가른다. 화면은 「다시 적어 주세요」로 알리고, 제출은 막는다.
  * ⚠ **지울 수 있는 판은 그 앱의 맨 최신 판이고 아직 내지 않은 것뿐이다.** 그 판을 써 보기로 설치한 조직이 있으면 그 설치도 함께 걷는다
  *    (`listVersionInstallations`, 조직을 가리지 않는 읽기를 이 길만 쓴다). 제출 · 게시된 판은 심사 기록과 스토어가 가리켜 지우지 않는다.
  * ⚠ **판을 먼저 지우고, 지웠을 때만 설치를 걷는다.** 그사이 제출이 끼면 장부가 지우기를 거절해 설치는 그대로 남는다. 남의 조직의 설치는 부른 사람이
@@ -32,32 +32,38 @@ const ownVersion = async (versionId: string, config: KernelConfig): Promise<Owne
     return publisher === undefined || version === undefined || bundle === undefined || bundle.publisherId !== publisher.id ? { ok: false } : { ok: true, version, bundle };
 };
 
-/** 심사용 메일. 메일 방식의 리뷰 계정은 이 메일을 데모 워크스페이스에 초대해 둔다 */
-export const reviewEmail = (env: NodeJS.ProcessEnv = process.env): string | undefined => ((env.OS_REVIEW_EMAIL ?? "").trim() === "" ? undefined : (env.OS_REVIEW_EMAIL ?? "").trim());
 
 const draftAccountContext = (versionId: string): string => `os-playground/review-draft/${versionId}/account`;
 
 const decodeAccount = Schema.decodeUnknownOption(Schema.fromJsonString(ReviewAccount));
 
-/** 초안에 봉인해 둔 리뷰 계정을 푼다. 없거나 풀지 못하면 `undefined` 다 */
-export const draftAccount = (versionId: string, draft: Pick<ReviewDraft, "sealedAccount"> | undefined, config: KernelConfig): ReviewAccount | undefined =>
+/** 초안의 리뷰 계정: 없음 · 봉인을 풀지 못함 · 푼 계정 */
+export type DraftAccount = { readonly kind: "none" } | { readonly kind: "unreadable" } | { readonly kind: "ok"; readonly account: ReviewAccount };
+
+/** 초안에 봉인해 둔 리뷰 계정을 푼다. 봉인한 글이 있는데 풀지 못하면 `unreadable` 이다 */
+export const draftAccount = (versionId: string, draft: Pick<ReviewDraft, "sealedAccount"> | undefined, config: KernelConfig): DraftAccount =>
 {
+    if (draft?.sealedAccount === undefined)
+    {
+        return { kind: "none" };
+    }
+
     const vault = openVault(config);
-    const opened = draft?.sealedAccount === undefined || !vault.ok ? undefined : unseal(vault.keys, draft.sealedAccount, draftAccountContext(versionId));
+    const opened = vault.ok ? unseal(vault.keys, draft.sealedAccount, draftAccountContext(versionId)) : undefined;
     const decoded = opened === undefined ? Option.none() : decodeAccount(opened);
 
-    return Option.isSome(decoded) ? decoded.value : undefined;
+    return Option.isSome(decoded) ? { kind: "ok", account: decoded.value } : { kind: "unreadable" };
 };
 
-/** 화면에 내보낼 초안. 봉인한 계정은 빼고 비밀번호 없는 모양으로 싣는다 */
-export type DraftOut = Omit<ReviewDraft, "sealedAccount"> & { readonly account?: ReviewAccountView };
+/** 화면에 내보낼 초안. 봉인한 계정은 빼고 비밀번호 없는 모양으로 싣고, 풀지 못했으면 그렇다고 적는다 */
+export type DraftOut = Omit<ReviewDraft, "sealedAccount"> & { readonly account?: ReviewAccountView; readonly accountUnreadable?: true };
 
 const draftOut = (draft: ReviewDraft, config: KernelConfig): DraftOut =>
 {
     const { sealedAccount: _sealed, ...rest } = draft;
     const account = draftAccount(draft.versionId, draft, config);
 
-    return { ...rest, ...(account === undefined ? {} : { account: accountView(account) }) };
+    return { ...rest, ...(account.kind === "ok" ? { account: accountView(account.account) } : account.kind === "unreadable" ? { accountUnreadable: true } : {}) };
 };
 
 export interface DraftView
@@ -84,9 +90,7 @@ export const reviewDraftView = async (versionId: string, config: KernelConfig): 
 
     const draft = await config.store.getReviewDraft(versionId);
 
-    const email = reviewEmail();
-
-    return { ...(draft === undefined ? {} : { draft: draftOut(draft, config) }), ...(email === undefined ? {} : { reviewEmail: email }), publication: owned.version.read.publication ?? EMPTY };
+    return { ...(draft === undefined ? {} : { draft: draftOut(draft, config) }), ...(config.reviewEmail === undefined ? {} : { reviewEmail: config.reviewEmail }), publication: owned.version.read.publication ?? EMPTY };
 };
 
 export type DraftSave = { readonly ok: true; readonly draft: DraftOut } | { readonly ok: false; readonly status: 400 | 404 | 409; readonly reason: string };
@@ -119,7 +123,7 @@ export const saveReviewDraft = async (versionId: string, input: unknown, config:
 
     if (given !== undefined)
     {
-        const account = readReviewAccount(given, reviewEmail());
+        const account = readReviewAccount(given, config.reviewEmail);
         const vault = openVault(config);
 
         if (!account.ok)
@@ -129,10 +133,12 @@ export const saveReviewDraft = async (versionId: string, input: unknown, config:
 
         if (!vault.ok)
         {
-            return { ok: false, status: 400, reason: "리뷰 계정을 봉인할 열쇠가 없어 저장하지 못했어요." };
+            return { ok: false, status: 400, reason: "리뷰 계정을 저장하지 못했어요. 잠시 뒤 다시 저장해 주세요." };
         }
 
-        sealedAccount = sealJson(vault.key, mergeAccount(account.value, draftAccount(versionId, previous, config)), draftAccountContext(versionId));
+        const kept = draftAccount(versionId, previous, config);
+
+        sealedAccount = sealJson(vault.key, mergeAccount(account.value, kept.kind === "ok" ? kept.account : undefined), draftAccountContext(versionId));
     }
 
     const draft = await config.store.saveReviewDraft({ versionId, ...read.value, ...(sealedAccount === undefined ? {} : { sealedAccount }), now: now.toISOString() });

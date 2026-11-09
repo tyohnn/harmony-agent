@@ -158,29 +158,29 @@ describe("리뷰 계정", () =>
 
         const draft = await dev.config.store.getReviewDraft(versionId);
 
-        expect(draftAccount(versionId, draft, dev.config)).toEqual({ ...PASSWORD, username: "other@example.com" });
+        expect(draftAccount(versionId, draft, dev.config)).toEqual({ kind: "ok", account: { ...PASSWORD, username: "other@example.com" } });
     });
 
-    it("메일 방식은 OS_REVIEW_EMAIL 이 있을 때만 받는다", async () =>
+    it("봉인을 풀지 못한 계정은 없는 계정과 갈라 화면에 알리고, 제출은 다시 적을 때까지 막는다", async () =>
+    {
+        const dev = await developer();
+        const versionId = await dev.upload("1.0.0", { review: { test_cases: { positive, negative }, demo_recording_url: "https://v.example.com/demo" }, publication: { release_notes: "첫 판" } });
+
+        await dev.config.store.saveReviewDraft({ versionId, sealedAccount: "v1.풀리지.않는.글", now: "2026-11-09T00:00:00.000Z" });
+        expect((await reviewDraftView(versionId, dev.config))?.draft).toMatchObject({ accountUnreadable: true });
+        expect(await submitVersion(versionId, {}, dev.config)).toEqual({ ok: false, status: 400, reason: "저장한 리뷰 계정을 읽지 못했어요. 리뷰 계정을 다시 적어 주세요." });
+    });
+
+    it("메일 방식은 심사용 메일(OS_REVIEW_EMAIL)이 설정에 있을 때만 받는다", async () =>
     {
         const dev = await developer();
         const versionId = await dev.upload("1.0.0");
-        const saved = process.env.OS_REVIEW_EMAIL;
+        const withEmail: KernelConfig = { ...dev.config, reviewEmail: "review@os-playground.example" };
 
-        delete process.env.OS_REVIEW_EMAIL;
         expect(await saveReviewDraft(versionId, { account: { method: "email", invited: true } }, dev.config)).toMatchObject({ ok: false, status: 400 });
-        process.env.OS_REVIEW_EMAIL = "review@os-playground.example";
-        expect(await saveReviewDraft(versionId, { account: { method: "email", invited: true } }, dev.config)).toMatchObject({ ok: true, draft: { account: { method: "email", invited: true } } });
-        expect(await reviewDraftView(versionId, dev.config)).toMatchObject({ reviewEmail: "review@os-playground.example" });
-
-        if (saved === undefined)
-        {
-            delete process.env.OS_REVIEW_EMAIL;
-        }
-        else
-        {
-            process.env.OS_REVIEW_EMAIL = saved;
-        }
+        expect(await saveReviewDraft(versionId, { account: { method: "email", invited: true } }, withEmail)).toMatchObject({ ok: true, draft: { account: { method: "email", invited: true } } });
+        expect(await reviewDraftView(versionId, withEmail)).toMatchObject({ reviewEmail: "review@os-playground.example" });
+        expect(kernelEnv({ OS_REVIEW_EMAIL: " review@os-playground.example " }, root).reviewEmail).toBe("review@os-playground.example");
     });
 });
 
