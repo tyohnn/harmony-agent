@@ -116,9 +116,12 @@ test("개발자가 콘솔에서 묶음을 올려 내고, 심사자가 승인해 
 
     const sheet = page.getByRole("dialog", { name: "리뷰 정보" });
 
-    // 케이스는 ZIP 이 정해 다 찼으니 보조 자료부터 연다. 케이스는 읽기만 한다
+    // 케이스는 ZIP 이 정해 다 찼으니 리뷰 계정부터 연다. 케이스는 읽기만 한다
     await expect(sheet.locator('[data-step="supporting"]')).toHaveAttribute("data-missing", "true");
-    await expect(sheet.getByRole("heading", { name: "4. 보조 자료" })).toBeVisible();
+    await expect(sheet.getByRole("heading", { name: "2. 리뷰 계정" })).toBeVisible();
+    await sheet.getByLabel("로그인 URL").fill("https://cards.example.com/review-login");
+    await sheet.getByLabel("아이디", { exact: true }).fill("review@example.com");
+    await sheet.getByLabel("비밀번호", { exact: true }).fill("시험용-비밀");
     await sheet.getByRole("button", { name: "성공 케이스", exact: true }).click();
     await expect(sheet.getByRole("tabpanel", { name: "성공 케이스 1" }).getByLabel("말", { exact: true })).toHaveValue("성공 말 1");
     await expect(sheet.getByRole("tabpanel", { name: "성공 케이스 1" }).getByLabel("말", { exact: true })).not.toBeEditable();
@@ -127,24 +130,26 @@ test("개발자가 콘솔에서 묶음을 올려 내고, 심사자가 승인해 
     await sheet.getByRole("button", { name: "보조 자료" }).click();
     await sheet.getByLabel("릴리스 노트").fill("첫 버전이에요.");
     await sheet.getByLabel("데모 영상 주소").fill("https://video.example.com/demo");
-    await sheet.getByLabel("리뷰 계정 (선택)").fill("review@example.com / 시험용");
     await expect(sheet.locator('[data-missing="true"]')).toHaveCount(0);
     await sheet.getByRole("button", { name: "저장" }).click();
     await expect(sheet.getByRole("status")).toHaveText("저장했어요");
     await page.screenshot({ path: test.info().outputPath("console-review-sheet.png") });
 
-    // 저장한 초안은 서버에 남아 다시 열어도 그대로다
+    // 저장한 초안은 서버에 남아 다시 열어도 그대로다. 비밀번호는 다시 오지 않고 저장됐다는 것만 보인다
     await page.reload();
     await page.getByRole("button", { name: "리뷰 정보 고치기" }).click();
     await sheet.getByRole("button", { name: "보조 자료" }).click();
     await expect(sheet.getByLabel("데모 영상 주소")).toHaveValue("https://video.example.com/demo");
-    await sheet.getByLabel("리뷰 계정 (선택)").fill("review@example.com / 시험용");
+    await sheet.getByRole("button", { name: "리뷰 계정" }).click();
+    await expect(sheet.getByLabel("비밀번호", { exact: true })).toHaveValue("");
+    await expect(sheet.getByLabel("비밀번호", { exact: true })).toHaveAttribute("placeholder", /저장됨/);
     await page.keyboard.press("Escape");
     await page.getByRole("button", { name: "심사 요청하기" }).click();
 
     await expect(page.locator('[data-slot="submission-status"]')).toHaveText("심사 대기");
     await expect(page.getByRole("list", { name: "심사 기록" }).locator('[data-event="agent-note"]')).toContainText("첫 버전이에요.");
-    await expect(page.locator('[data-slot="review-account"]')).toHaveText("review@example.com / 시험용");
+    await expect(page.locator('[data-slot="review-account"]')).toContainText("아이디: review@example.com");
+    await expect(page.locator('[data-slot="review-account"]')).toContainText("비밀번호: 시험용-비밀");
 
     const submission = page.url();
 

@@ -112,8 +112,22 @@ export const PublicationView = Schema.Struct({
 
 export type PublicationView = typeof PublicationView.Type;
 
+/** 다시 내보낸 리뷰 계정. 비밀번호는 없고 저장됐는지만 온다 */
+export const AccountView = Schema.Struct({
+    method: Schema.Literals(["password", "email"]),
+    loginUrl: Schema.optionalKey(Schema.String),
+    tenant: Schema.optionalKey(Schema.String),
+    username: Schema.optionalKey(Schema.String),
+    steps: Schema.optionalKey(Schema.String),
+    invited: Schema.optionalKey(Schema.Boolean),
+    hasPassword: Schema.Boolean,
+});
+
+export type AccountView = typeof AccountView.Type;
+
 export const ReviewDraftView = Schema.Struct({
-    draft: Schema.optionalKey(Schema.Struct({ videoUrl: Schema.optionalKey(Schema.String), releaseNotes: Schema.optionalKey(Schema.String) })),
+    draft: Schema.optionalKey(Schema.Struct({ videoUrl: Schema.optionalKey(Schema.String), releaseNotes: Schema.optionalKey(Schema.String), account: Schema.optionalKey(AccountView) })),
+    reviewEmail: Schema.optionalKey(Schema.String),
     publication: PublicationView,
 });
 

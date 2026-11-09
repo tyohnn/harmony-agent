@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { blankForm, deletable, draftBody, findingsOf, findingsText, firstMissingStep, groupCount, mcpReady, packagedOf, skillStatus, stepMissing, submitBody, supportingOf, type Packaged } from "./submit-form";
+import { accountFormOf, accountProblem, blankAccount, blankForm, deletable, draftBody, findingsOf, findingsText, firstMissingStep, groupCount, mcpReady, packagedOf, skillStatus, stepMissing, supportingOf, type Packaged } from "./submit-form";
 
 const positive = Array.from({ length: 5 }, (_, index) => ({ description: `장면 ${index}`, prompt: `말 ${index}`, tool: "list_cards", expected: `보임 ${index}` }));
 
@@ -8,7 +8,7 @@ const negative = Array.from({ length: 3 }, (_, index) => ({ description: `안 �
 
 const packaged = (publication: Partial<Packaged["publication"]> = {}): Packaged => packagedOf({ review: { positive, negative }, publication: { countries: [], translations: {}, ...publication } });
 
-const filled = { ...blankForm(), releaseNotes: "첫 판이에요.", videoUrl: "https://v.example.com/demo" };
+const filled = { ...blankForm(), releaseNotes: "첫 판이에요.", videoUrl: "https://v.example.com/demo", account: { ...blankAccount(), loginUrl: "https://app.example.com/login", username: "reviewer", password: "p" } };
 
 describe("리뷰 정보의 단계", () =>
 {
@@ -43,15 +43,39 @@ describe("리뷰 정보의 단계", () =>
         const fromZip = packaged({ releaseNotes: "ZIP 노트", demoRecordingUrl: "https://v.example.com/zip" });
 
         expect(supportingOf(fromZip, filled)).toEqual({ releaseNotes: "ZIP 노트", videoUrl: "https://v.example.com/zip", releaseNotesFromZip: true, videoFromZip: true });
-        expect(firstMissingStep(fromZip, blankForm())).toBeUndefined();
-        expect(draftBody(fromZip, filled)).toEqual({});
-        expect(draftBody(packaged(), { ...filled, releaseNotes: " 노트 " })).toEqual({ releaseNotes: "노트", videoUrl: "https://v.example.com/demo" });
+        expect(firstMissingStep(fromZip, { ...blankForm(), account: filled.account })).toBeUndefined();
+        expect(Object.keys(draftBody(fromZip, filled))).toEqual(["account"]);
+        expect(draftBody(packaged(), { ...filled, releaseNotes: " 노트 " })).toMatchObject({ releaseNotes: "노트", videoUrl: "https://v.example.com/demo" });
     });
 
-    it("내기 본문은 리뷰 계정만 싣고 비우면 싣지 않는다", () =>
+});
+
+describe("리뷰 계정 단계", () =>
+{
+    it("아이디 · 비밀번호 방식은 로그인 URL(https) · 아이디 · 비밀번호가 있어야 하고, 저장된 비밀번호가 있으면 비워도 된다", () =>
     {
-        expect(submitBody(filled)).toEqual({});
-        expect(submitBody({ ...filled, account: " a / b " })).toEqual({ account: "a / b" });
+        expect(accountProblem(blankAccount())).toBe("로그인 URL · 아이디 · 비밀번호를 적어 주세요.");
+        expect(accountProblem({ ...filled.account, loginUrl: "http://x" })).toBe("로그인 URL 은 https:// 로 시작해야 해요.");
+        expect(accountProblem({ ...filled.account, password: "", hasPassword: true })).toBeUndefined();
+        expect(stepMissing(packaged(), { ...filled, account: blankAccount() }, "account")).toBe(true);
+    });
+
+    it("메일 방식은 초대했다는 확인이 있어야 한다", () =>
+    {
+        expect(accountProblem({ ...blankAccount(), method: "email" })).toBe("심사용 메일을 초대했는지 확인해 주세요.");
+        expect(accountProblem({ ...blankAccount(), method: "email", invited: true })).toBeUndefined();
+    });
+
+    it("초안에 실을 계정은 새로 적은 비밀번호만 싣고, 메일 방식은 초대 확인만 싣는다", () =>
+    {
+        expect(draftBody(packaged(), { ...filled, account: { ...filled.account, password: "" } }).account).toEqual({ method: "password", loginUrl: "https://app.example.com/login", tenant: "", username: "reviewer", steps: "" });
+        expect(draftBody(packaged(), { ...filled, account: { ...blankAccount(), method: "email", invited: true, username: "버림" } }).account).toEqual({ method: "email", invited: true });
+    });
+
+    it("저장한 계정을 다시 읽으면 비밀번호 칸은 비고 저장됐는지만 남는다", () =>
+    {
+        expect(accountFormOf({ method: "password", username: "r", hasPassword: true })).toEqual({ ...blankAccount(), username: "r", hasPassword: true });
+        expect(accountFormOf(undefined)).toEqual(blankAccount());
     });
 });
 

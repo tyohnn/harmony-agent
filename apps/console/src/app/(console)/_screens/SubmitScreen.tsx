@@ -15,7 +15,7 @@ import { availabilityOf, type Availability } from "@/lib/mcp-tab";
 import { paths } from "@/lib/paths";
 import { json, read, send } from "@/lib/request";
 import { CheckView, DevBundleView, ReviewDraftView, SUBMISSION_STATUS, VersionView } from "@/lib/store";
-import { blankForm, deletable, draftBody, findingsOf, findingsText, firstMissingStep, groupCount, mcpReady, packagedOf, submitBody, type ReviewForm, type StepId } from "@/lib/submit-form";
+import { blankForm, deletable, draftBody, findingsOf, findingsText, firstMissingStep, groupCount, mcpReady, packagedOf, accountFormOf, type ReviewForm, type StepId } from "@/lib/submit-form";
 
 import { MetadataPanel } from "./submit/DetailPanels";
 import { FindingsPanel, type FindingFilter } from "./submit/FindingsPanel";
@@ -86,6 +86,7 @@ export function SubmitScreen({ params }: { readonly params: Promise<{ id: string
     const [step, setStep] = useState<StepId>("countries");
     const [saving, setSaving] = useState(false);
     const [note, setNote] = useState<string | null>(null);
+    const [reviewEmail, setReviewEmail] = useState<string | undefined>(undefined);
     const [filter, setFilter] = useState<FindingFilter>("all");
     const [copied, setCopied] = useState(false);
     const [busy, setBusy] = useState(false);
@@ -95,7 +96,8 @@ export function SubmitScreen({ params }: { readonly params: Promise<{ id: string
     {
         void Promise.all([read(Checks, paths.devVersionChecksApi(id)), read(Schema.Array(DevBundleView), paths.devAppsApi()), read(ReviewDraftView, paths.devVersionReviewDraftApi(id))]).then(([found, bundles, drafted]) =>
         {
-            setForm({ ...blankForm(), videoUrl: drafted?.draft?.videoUrl ?? "", releaseNotes: drafted?.draft?.releaseNotes ?? "" });
+            setForm({ ...blankForm(), videoUrl: drafted?.draft?.videoUrl ?? "", releaseNotes: drafted?.draft?.releaseNotes ?? "", account: accountFormOf(drafted?.draft?.account) });
+            setReviewEmail(drafted?.reviewEmail);
 
             if (found === undefined)
             {
@@ -214,7 +216,7 @@ export function SubmitScreen({ params }: { readonly params: Promise<{ id: string
                     return;
                 }
 
-                const response = await fetch(paths.devVersionSubmitApi(id), json("POST", submitBody(form)));
+                const response = await fetch(paths.devVersionSubmitApi(id), json("POST", {}));
                 const body: unknown = await response.json().catch(() => null);
 
                 setBusy(false);
@@ -291,7 +293,7 @@ export function SubmitScreen({ params }: { readonly params: Promise<{ id: string
                     </div>
                 </Tabs>
             </div>
-            <ReviewSheet open={sheet} onOpenChange={setSheet} packaged={packaged} form={form} onChange={edit} step={step} onStep={setStep} onSave={() => void save()} saving={saving} note={note} />
+            <ReviewSheet open={sheet} onOpenChange={setSheet} packaged={packaged} form={form} onChange={edit} step={step} onStep={setStep} onSave={() => void save()} saving={saving} note={note} reviewEmail={reviewEmail} />
         </div>
     );
 }

@@ -12,14 +12,16 @@ import { CircleCheck, TriangleAlert } from "@os-playground/ui/icons";
 import { cn } from "@os-playground/ui/lib/utils";
 
 import { ErrorText } from "@/components/screen/ErrorText";
+
+import { AccountStep } from "./AccountStep";
 import { caseMissing, firstMissingStep, NEGATIVE_CASES, POSITIVE_CASES, REVIEW_STEPS, stepMissing, supportingOf, videoProblem, type Packaged, type ReviewCase, type ReviewForm, type StepId } from "@/lib/submit-form";
 
 /**
- * 리뷰 정보 시트. ChatGPT 의 제출처럼 네 단계(나라와 번역 · 테스트 케이스 · 실패 테스트 케이스 · 보조 자료)를 위의 단계 표시로 오가고,
+ * 리뷰 정보 시트. ChatGPT 의 제출처럼 다섯 단계(나라와 번역 · 리뷰 계정 · 성공 케이스 · 실패 케이스 · 보조 자료)를 위의 단계 표시로 오가고,
  * 아래에서 이전 · 저장 · 다음을 누른다. 어느 단계든 바로 누를 수 있다.
  *
  * ⚠ 나라 · 번역 · 케이스는 묶음 ZIP 이 정해 읽기만 한다. 릴리스 노트 · 데모 영상도 ZIP 에 있으면 읽기만 하고, 없을 때만 적어 리뷰 초안으로 저장한다.
- * ⚠ 리뷰 계정은 저장하지 않는다. 「심사 요청하기」로 낼 때 함께 보내 봉인한다.
+ * ⚠ 리뷰 계정은 저장하면 커널이 봉인해 초안에 둔다(`AccountStep.tsx`).
  */
 interface ReviewSheetProps
 {
@@ -33,6 +35,8 @@ interface ReviewSheetProps
     readonly onSave: () => void;
     readonly saving: boolean;
     readonly note: string | null;
+    /** 심사용 메일. 있으면 리뷰 계정의 메일 방식을 고를 수 있다 */
+    readonly reviewEmail: string | undefined;
 }
 
 const ZIP_NOTE = { title: "읽기만 하는 칸은 묶음 ZIP이 정해요", description: "바꾸려면 묶음 ZIP을 고쳐 새 버전으로 올려 주세요." };
@@ -40,7 +44,7 @@ const ZIP_NOTE = { title: "읽기만 하는 칸은 묶음 ZIP이 정해요", des
 function StepBar({ packaged, form, step, onStep }: { readonly packaged: Packaged; readonly form: ReviewForm; readonly step: StepId; readonly onStep: (step: StepId) => void })
 {
     return (
-        <ol aria-label="리뷰 정보 단계" className="grid grid-cols-4">
+        <ol aria-label="리뷰 정보 단계" className="grid grid-cols-5">
             {REVIEW_STEPS.map((entry, index) =>
             {
                 const missing = stepMissing(packaged, form, entry.id);
@@ -168,7 +172,7 @@ function SupportingStep({ packaged, form, onChange }: { readonly packaged: Packa
 
     return (
         <section aria-labelledby="step-heading" className="flex flex-col gap-4">
-            <Heading>4. 보조 자료</Heading>
+            <Heading>5. 보조 자료</Heading>
             <Field>
                 <FieldLabel htmlFor="video-url">데모 영상 주소</FieldLabel>
                 <Input id="video-url" value={supporting.videoUrl} readOnly={supporting.videoFromZip} onChange={(event) => onChange({ ...form, videoUrl: event.target.value })} placeholder="https://" aria-invalid={video !== undefined} />
@@ -181,25 +185,22 @@ function SupportingStep({ packaged, form, onChange }: { readonly packaged: Packa
                 {supporting.releaseNotes.trim() === "" ? <ErrorText size="sm">릴리스 노트를 적어 주세요.</ErrorText> : null}
                 <FieldDescription>{supporting.releaseNotesFromZip ? "ZIP에서 가져왔어요. " : ""}앱을 쓰는 사람에게 보여요.</FieldDescription>
             </Field>
-            <Field>
-                <FieldLabel htmlFor="review-account">리뷰 계정 (선택)</FieldLabel>
-                <Textarea id="review-account" rows={3} value={form.account} onChange={(event) => onChange({ ...form, account: event.target.value })} placeholder="예: reviewer@example.com / 비밀번호, 이메일로 로그인" />
-                <FieldDescription>심사자에게만 보여요. 저장하지 않으니 심사를 요청할 때 적어 주세요.</FieldDescription>
-            </Field>
         </section>
     );
 }
 
-function StepBody({ packaged, form, step, onChange }: { readonly packaged: Packaged; readonly form: ReviewForm; readonly step: StepId; readonly onChange: (form: ReviewForm) => void })
+function StepBody({ packaged, form, step, reviewEmail, onChange }: { readonly packaged: Packaged; readonly form: ReviewForm; readonly step: StepId; readonly reviewEmail: string | undefined; readonly onChange: (form: ReviewForm) => void })
 {
     switch (step)
     {
         case "countries":
             return <CountriesStep packaged={packaged} />;
+        case "account":
+            return <AccountStep account={form.account} reviewEmail={reviewEmail} onChange={(account) => onChange({ ...form, account })} />;
         case "positive":
             return (
                 <section aria-labelledby="step-heading" className="flex flex-col gap-4">
-                    <Heading>2. 성공 케이스</Heading>
+                    <Heading>3. 성공 케이스</Heading>
                     <Lead>심사자가 그대로 따라 해 볼 케이스예요. 앱의 주요 쓰임새를 고루 담아 주세요.</Lead>
                     <CaseTabs kind="positive" label="성공 케이스" cases={packaged.positive} count={POSITIVE_CASES} />
                 </section>
@@ -207,7 +208,7 @@ function StepBody({ packaged, form, step, onChange }: { readonly packaged: Packa
         case "negative":
             return (
                 <section aria-labelledby="step-heading" className="flex flex-col gap-4">
-                    <Heading>3. 실패 케이스</Heading>
+                    <Heading>4. 실패 케이스</Heading>
                     <Lead>앱이 불리면 안 되는 말이에요. 앱과 비슷해 보이지만 상관없는 말이면 좋아요.</Lead>
                     <CaseTabs kind="negative" label="실패 케이스" cases={packaged.negative} count={NEGATIVE_CASES} />
                 </section>
@@ -217,7 +218,7 @@ function StepBody({ packaged, form, step, onChange }: { readonly packaged: Packa
     }
 }
 
-export function ReviewSheet({ open, onOpenChange, packaged, form, onChange, step, onStep, onSave, saving, note }: ReviewSheetProps)
+export function ReviewSheet({ open, onOpenChange, packaged, form, onChange, step, onStep, onSave, saving, note, reviewEmail }: ReviewSheetProps)
 {
     const at = REVIEW_STEPS.findIndex((entry) => entry.id === step);
     const missing = firstMissingStep(packaged, form);
@@ -236,7 +237,7 @@ export function ReviewSheet({ open, onOpenChange, packaged, form, onChange, step
                     <div className="flex flex-col gap-8 px-6 py-6">
                         <StepBar packaged={packaged} form={form} step={step} onStep={onStep} />
                         <Callout title={ZIP_NOTE.title} description={ZIP_NOTE.description} />
-                        <StepBody packaged={packaged} form={form} step={step} onChange={onChange} />
+                        <StepBody packaged={packaged} form={form} step={step} reviewEmail={reviewEmail} onChange={onChange} />
                     </div>
                 </div>
                 <SheetFooter className="flex-row items-center gap-2 border-t px-6 py-4">
