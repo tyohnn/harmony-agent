@@ -30,8 +30,8 @@ export const Scenario = Schema.Struct({
     setup: Schema.Union([Schema.Struct({ kind: Schema.Literal("dm") }), Schema.Struct({ kind: Schema.Literal("harmony") })]),
     /** 차례마다 보낼 말 */
     messages: Schema.Array(Schema.Struct({ text: Schema.String.check(Schema.isMinLength(1)) })).check(Schema.isMinLength(1)),
-    /** 승인 카드에 할 답. 없으면 허용이다 */
-    approvals: Schema.optionalKey(Schema.Literals(["allow", "deny"])),
+    /** 승인 카드에 할 답. 없으면 허용이다. `always` 는 「항상 허용」이라 같은 명령을 다음 차례에 다시 묻지 않는다 */
+    approvals: Schema.optionalKey(Schema.Literals(["allow", "always", "deny"])),
 });
 
 export type Scenario = typeof Scenario.Type;

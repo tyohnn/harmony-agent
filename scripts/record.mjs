@@ -214,7 +214,7 @@ const untilFinished = async (sessionId, from) =>
 
                 if (event.kind === "permission.asked")
                 {
-                    await call(`/api/sessions/${sessionId}/permissions`, { method: "POST", body: JSON.stringify({ requestId: event.requestId, decision: scenario.approvals === "deny" ? "deny" : "allow" }) });
+                    await call(`/api/sessions/${sessionId}/permissions`, { method: "POST", body: JSON.stringify({ requestId: event.requestId, decision: scenario.approvals ?? "allow" }) });
                 }
 
                 if (event.kind === "session.failed")
