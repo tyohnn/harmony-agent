@@ -126,6 +126,8 @@ export interface ReviewDraft
     readonly versionId: string;
     readonly videoUrl?: string;
     readonly releaseNotes?: string;
+    /** 리뷰 계정(`review-account.ts`). 커널이 봉인한 글이고 장부는 풀지 않는다 */
+    readonly sealedAccount?: string;
     readonly updatedAt: string;
 }
 
