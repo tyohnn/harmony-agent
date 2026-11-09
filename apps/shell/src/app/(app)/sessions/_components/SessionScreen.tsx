@@ -9,6 +9,7 @@ import { Button } from "@os-playground/ui/components/button";
 import { backgroundRows, fold, isBusy, threadDone, type Answers, type Decision, type TurnOptions } from "@os-playground/session";
 
 import { AppPanelTitle, AppPanelTools } from "@/components/apps/AppWidget";
+import { WIDGET_LABELS } from "@/components/apps/labels";
 import { StageDock, StagePane, StagePanelSlot } from "@/components/apps/StageParts";
 import { DmHeaderExtra, ThreadPanel, useDmThreads, useStartThread } from "@/components/dm/DmThreads";
 import { WidgetStage, type StagePanel } from "@/components/apps/WidgetStage";
@@ -224,7 +225,7 @@ export function SessionScreen({ params }: { readonly params: Promise<{ id: strin
     };
 
     const panels: ReadonlyArray<PanelSpec> = [
-        ...(appPanel === null ? [] : [{ key: "app", title: <AppPanelTitle fallback="앱" />, label: "앱 화면", tools: <AppPanelTools />, body: <StagePanelSlot /> }]),
+        ...(appPanel === null ? [] : [{ key: "app", title: <AppPanelTitle fallback={WIDGET_LABELS.panel.title} />, label: WIDGET_LABELS.panel.label, tools: <AppPanelTools />, body: <StagePanelSlot />, maximizable: false }]),
         ...(open.has("changes") ? [{ key: "changes", title: "변경 사항", body: <ChangesPanel files={shownChanges?.files ?? []} patch={shownChanges?.patch ?? ""} focus={focus} /> }] : []),
         ...(open.has("files") ? [{ key: "files", title: "파일", body: <FilesPanel sessionId={id} openPath={openFile} onOpen={setOpenFile} /> }] : []),
         ...(open.has("browser") ? [{ key: "browser", title: "브라우저", body: <BrowserPanel sessionId={id} /> }] : []),

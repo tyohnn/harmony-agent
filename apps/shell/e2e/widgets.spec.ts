@@ -178,7 +178,7 @@ test.describe("앱 화면 7b", () =>
         {
             (window as Window & { e2eMark?: string }).e2eMark = "kept";
         });
-        await overlay.getByRole("button", { name: "곁칸에 열기" }).click();
+        await overlay.getByRole("button", { name: "옆에 열기" }).click();
 
         const panel = page.getByRole("region", { name: "앱 화면" });
 
@@ -204,7 +204,7 @@ test.describe("앱 화면 7b", () =>
         await expect(panel).toHaveCount(0);
         expect(await marked()).toBe("kept");
 
-        await overlay.getByRole("button", { name: "곁칸에 열기" }).click();
+        await overlay.getByRole("button", { name: "옆에 열기" }).click();
         await expect(overlay).toHaveAttribute("data-mode", "panel");
         expect(await marked()).toBe("kept");
 

@@ -3,7 +3,7 @@
 import { use, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 
-import { switchPlaces, type WidgetPlace } from "@os-playground/apps";
+import { displayModeOf, switchPlaces, type WidgetPlace } from "@os-playground/apps";
 import type { CallWidget } from "@os-playground/session";
 import { Button } from "@os-playground/ui/components/button";
 import { X } from "@os-playground/ui/icons";
@@ -13,17 +13,6 @@ import { StageFrameArea } from "./StageParts";
 import { WidgetFrame } from "./WidgetFrame";
 import { WidgetHostContext, type WidgetHost } from "./WidgetStage";
 
-/**
- * 대화 안의 앱 화면 자리. 화면(`WidgetFrame`)을 대화 안에 두거나, 곁칸 · 크게 보기 · 작은 창이면 무대의 층으로 옮긴다.
- *
- * ⚠ **화면을 감싸는 틀의 도구(`FrameTools`)는 하나다.** 크게 보기 · 작은 창은 층의 머리에, 곁칸은 곁칸의 머리에 같은 도구를 세운다.
- *    곁칸은 제 머리에 이름과 닫기가 있어 층에는 머리 없이 화면만 선다.
- * ⚠ 크게 보기는 콘텐츠 칸 전체(대화 칸에서 오른쪽 곁칸까지)를 덮고, 떠오른 입력칸의 높이만큼 아래를 비운다. 작은 창은 대화 칸의
- *    오른쪽 아래에, 곁칸의 화면은 곁칸의 빈 자리(`StagePanelSlot`)가 잰 사각형 위에 선다(`WidgetStage.tsx`).
- *
- * ⚠ 곁칸 · 크게 보기 · 작은 창 사이를 오가도 같은 요소라 iframe 이 다시 뜨지 않는다. 대화와 그 셋 사이를 옮기면 다시 뜬다.
- * ⚠ 답을 기다리는 화면(`widget.pending`)도 같은 자리에 선다. 답이 오면 같은 iframe 에 `tool-result` 를 보낸다(7b).
- */
 /** 작은 창이 대화 칸의 오른쪽 · 아래 끝에서 떨어지는 거리(px). 예전의 `right-4 bottom-4` 와 같다 */
 const PIP_GAP = 16;
 
@@ -38,7 +27,7 @@ const nameOf = (host: WidgetHost, toolUseId: string, tool: string): string =>
 };
 
 /**
- * 화면을 감싸는 틀의 도구. 어느 자리에서나 같은 것이 선다: 화면 안에서 옮겼으면 「뒤로」, 크게 볼 때 화면이 정한 「앱에서 열기」, 화면이 받는 다른 자리.
+ * 화면을 감싸는 틀의 도구. 어느 자리에서나 같은 것이 선다: 화면 안에서 옮겼으면 「뒤로」, 곁칸 · 크게 보기에서 화면이 정한 「앱에서 열기」, 화면이 받는 다른 자리.
  *
  * ⚠ 화면이 받는다고 적은 방식으로 알릴 자리만 단추로 세운다(MCP Apps 명세의 MUST NOT, `switchPlaces`).
  */
@@ -46,7 +35,8 @@ export function FrameTools({ host, toolUseId, place }: { readonly host: WidgetHo
 {
     const others = switchPlaces(host.acceptedOf(toolUseId), place, { panel: host.panelAvailable });
     const canGoBack = host.depthOf(toolUseId) > 0;
-    const openInApp = place === "inline" ? undefined : host.openInAppOf(toolUseId);
+    // ⚠ 「앱에서 열기」는 앱이 fullscreen 으로 받는 자리(곁칸 · 크게 보기)에만 세운다. ChatGPT 의 setOpenInAppUrl 이 크게 볼 때의 주소다
+    const openInApp = displayModeOf(place) === "fullscreen" ? host.openInAppOf(toolUseId) : undefined;
 
     return (
         <>
@@ -121,6 +111,17 @@ function Overlay({ host, toolUseId, place, name, children }: { readonly host: Wi
     );
 }
 
+/**
+ * 대화 안의 앱 화면 자리. 화면(`WidgetFrame`)을 대화 안에 두거나, 곁칸 · 크게 보기 · 작은 창이면 무대의 층으로 옮긴다.
+ *
+ * ⚠ **화면을 감싸는 틀의 도구(`FrameTools`)는 하나다.** 크게 보기 · 작은 창은 층의 머리에, 곁칸은 곁칸의 머리에 같은 도구를 세운다.
+ *    곁칸은 제 머리에 이름과 닫기가 있어 층에는 머리 없이 화면만 선다.
+ * ⚠ 크게 보기는 콘텐츠 칸 전체(대화 칸에서 오른쪽 곁칸까지)를 덮고, 떠오른 입력칸의 높이만큼 아래를 비운다. 작은 창은 대화 칸의
+ *    오른쪽 아래에, 곁칸의 화면은 곁칸의 빈 자리(`StagePanelSlot`)가 잰 사각형 위에 선다(`WidgetStage.tsx`).
+ *
+ * ⚠ 곁칸 · 크게 보기 · 작은 창 사이를 오가도 같은 요소라 iframe 이 다시 뜨지 않는다. 대화와 그 셋 사이를 옮기면 다시 뜬다.
+ * ⚠ 답을 기다리는 화면(`widget.pending`)도 같은 자리에 선다. 답이 오면 같은 iframe 에 `tool-result` 를 보낸다(7b).
+ */
 export function AppWidget({ toolUseId, widget, inputPartial }: { readonly toolUseId: string; readonly widget: CallWidget; readonly inputPartial: boolean })
 {
     const host = use(WidgetHostContext);
