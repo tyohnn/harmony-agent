@@ -9,6 +9,9 @@ import { modelOf, type TurnOptions } from "@os-playground/session";
 
 import { Excerpts } from "@/components/transcript/turns";
 import { keyAction, MAX_UPLOAD_BYTES, placeholderFor, slashMatches } from "@/lib/composer";
+import { addMention, mentionKey, mentionMatches, withoutQuery, type Mention, type MentionCandidate } from "@/lib/mentions";
+
+import { MentionChips, MentionList } from "./MentionParts";
 import { readUpload, type Upload } from "@/lib/sessionApi";
 
 import { ContextRing, ModeMenu, ModelMenu, PlusMenu } from "./menus";
@@ -23,6 +26,7 @@ import { useDictation } from "./useDictation";
  *
  * ⚠ ⌘U 는 파일을 고르고, 그림은 붙여 넣거나 끌어다 놓아도 붙는다. 20MB 가 넘는 파일은 붙이지 않고 알린다.
  * ⚠ 「/」 로 시작하면 슬래시 명령을 찾는다. ↑ ↓ 로 고르고 ↵ 나 Tab 으로 넣는다.
+ * ⚠ 「@」 를 치면 파일 · 채널 · 앱을 찾는다(`mentionCandidates` 를 준 입력칸만). 고른 것은 위의 칩으로 서고 말과 함께 보낸다.
  * ⚠ 보낸 뒤에만 비운다. 보내지 못하면 적은 글과 첨부가 그대로 남는다.
  */
 export interface ComposerProps
@@ -35,7 +39,9 @@ export interface ComposerProps
     readonly slashCommands: ReadonlyArray<string>;
     readonly connectors: ReadonlyArray<{ readonly name: string; readonly status: string }>;
     readonly contextTokens?: number;
-    readonly onSubmit: (draft: { readonly text: string; readonly uploads: ReadonlyArray<Upload> }, how: "send" | "queue") => Promise<boolean>;
+    /** `@` 로 고를 수 있는 것. 주지 않으면 `@` 를 찾지 않는다 */
+    readonly mentionCandidates?: ReadonlyArray<MentionCandidate>;
+    readonly onSubmit: (draft: { readonly text: string; readonly uploads: ReadonlyArray<Upload>; readonly mentions: ReadonlyArray<Mention> }, how: "send" | "queue") => Promise<boolean>;
     readonly onInterrupt?: () => void;
     readonly autoFocus?: boolean;
     /** 처음 입력칸에 담아 둘 글. 검색 창의 「작성」(Tab)이 찾던 글을 넘긴다 */
@@ -57,12 +63,14 @@ export function Composer(props: ComposerProps)
     const [sending, setSending] = useState(false);
     const [notice, setNotice] = useState<string | null>(null);
     const [highlight, setHighlight] = useState(0);
+    const [mentions, setMentions] = useState<ReadonlyArray<Mention>>([]);
     const box = useRef<HTMLTextAreaElement>(null);
     const picker = useRef<HTMLInputElement>(null);
     const counter = useRef(0);
     const dictation = useDictation((heard) => setText((current) => (current === "" ? heard : `${current} ${heard}`)));
     const matches = slashMatches(text, slashCommands);
-    const hasExtras = attached.length + excerpts.length > 0;
+    const found = matches === undefined && props.mentionCandidates !== undefined ? mentionMatches(text, props.mentionCandidates, mentions) : undefined;
+    const hasExtras = attached.length + excerpts.length + mentions.length > 0;
 
     useEffect(() => () => attached.forEach((item) => item.preview !== undefined && URL.revokeObjectURL(item.preview)), [attached]);
 
@@ -90,7 +98,7 @@ export function Composer(props: ComposerProps)
 
         setSending(true);
 
-        const ok = await props.onSubmit({ text: text.trim(), uploads: attached.map((item) => item.upload) }, how);
+        const ok = await props.onSubmit({ text: text.trim(), uploads: attached.map((item) => item.upload), mentions }, how);
 
         setSending(false);
 
@@ -98,6 +106,7 @@ export function Composer(props: ComposerProps)
         {
             setText("");
             setAttached([]);
+            setMentions([]);
             props.onExcerptsChange([]);
         }
     };
@@ -105,6 +114,14 @@ export function Composer(props: ComposerProps)
     const insertSlash = (command: string): void =>
     {
         setText(`/${command} `);
+        setHighlight(0);
+        box.current?.focus();
+    };
+
+    const pickMention = (candidate: MentionCandidate): void =>
+    {
+        setMentions((current) => addMention(current, candidate));
+        setText(withoutQuery);
         setHighlight(0);
         box.current?.focus();
     };
@@ -124,6 +141,7 @@ export function Composer(props: ComposerProps)
                 {hasExtras
                     ? (
                         <div className="flex flex-wrap gap-2 pt-1">
+                            <MentionChips mentions={mentions} onRemove={(mention) => setMentions((current) => current.filter((other) => mentionKey(other) !== mentionKey(mention)))} />
                             {attached.map((item) => (
                                 <div key={item.id} className="relative">
                                     {item.preview === undefined
@@ -149,6 +167,7 @@ export function Composer(props: ComposerProps)
                             ))}
                         </ul>
                     )}
+                {found === undefined ? null : <MentionList found={found} highlight={highlight} onPick={pickMention} />}
                 <div className="flex items-end gap-2">
                     <PlusMenu onAttach={() => picker.current?.click()} onSlash={() => { setText("/"); box.current?.focus(); }} connectors={props.connectors} />
                     <Textarea
@@ -184,17 +203,24 @@ export function Composer(props: ComposerProps)
                                 return;
                             }
 
-                            if (matches !== undefined && matches.length > 0 && ["ArrowDown", "ArrowUp", "Tab", "Enter"].includes(event.key) && !event.shiftKey)
+                            // ⚠ 슬래시 명령 목록과 멘션 목록은 같은 열쇠로 고른다. ↑ ↓ 로 옮기고 ↵ 나 Tab 으로 넣는다
+                            const choices = matches !== undefined && matches.length > 0
+                                ? { count: matches.length, pick: (index: number) => insertSlash(matches[index] ?? matches[0] ?? "") }
+                                : found !== undefined && found.length > 0
+                                    ? { count: found.length, pick: (index: number) => pickMention(found[index] ?? found[0]) }
+                                    : undefined;
+
+                            if (choices !== undefined && ["ArrowDown", "ArrowUp", "Tab", "Enter"].includes(event.key) && !event.shiftKey && !event.nativeEvent.isComposing)
                             {
                                 event.preventDefault();
 
                                 if (event.key === "ArrowDown" || event.key === "ArrowUp")
                                 {
-                                    setHighlight((current) => (current + (event.key === "ArrowDown" ? 1 : matches.length - 1)) % matches.length);
+                                    setHighlight((current) => (current + (event.key === "ArrowDown" ? 1 : choices.count - 1)) % choices.count);
                                 }
                                 else
                                 {
-                                    insertSlash(matches[highlight] ?? matches[0] ?? "");
+                                    choices.pick(highlight);
                                 }
 
                                 return;

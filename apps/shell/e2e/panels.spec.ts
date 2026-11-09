@@ -21,7 +21,7 @@ test.describe("머리와 곁칸", () =>
         // 이 녹취(2026-11-04)는 문맥을 재기 전의 판이라 컨텍스트가 비어 있고, 셸 명령으로 고쳐 결과물도 없다
         await expect(toggle).toHaveAttribute("aria-pressed", "true");
         await expect(info.getByText("환경", { exact: true })).toBeVisible();
-        await expect(info.getByText("sample-todo")).toBeVisible();
+        await expect(info.getByText(/비서 \S+의 홈/)).toBeVisible();
         await expect(info.getByText("컨텍스트", { exact: true })).toBeVisible();
         await expect(info.getByText("메시지를 보내면 컨텍스트 사용량을 볼 수 있어요.")).toBeVisible();
         await expect(info.getByText("마지막 차례 · 5턴 · 16.8초 · $0.078")).toBeVisible();

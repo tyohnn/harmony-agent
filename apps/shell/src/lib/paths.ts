@@ -157,6 +157,7 @@ export const paths = {
     fileContentApi: (id: string, path: string): string => `/api/sessions/${enc(id)}/files/content?path=${enc(path)}`,
     fileRawApi: (id: string, path: string): string => `/api/sessions/${enc(id)}/files/raw?path=${enc(path)}`,
     capabilitiesApi: (): string => "/api/capabilities",
+    mentionsApi: (): string => "/api/mentions",
     projectsApi: (): string => "/api/projects",
     projectApi: (id: string): string => `/api/projects/${enc(id)}`,
     /** 이 인스턴스로 새 세션을 여는 주소 */

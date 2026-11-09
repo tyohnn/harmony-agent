@@ -73,7 +73,10 @@ test.describe("두 조직", () =>
         const team = await json<{ id: string }>(request.post("/api/teams", { data: { name: `이웃 팀 ${stamp}` } }));
         const agent = await json<{ id: string }>(request.post("/api/agents", { data: { name: `이웃 비서 ${stamp}`, ...BLANK } }));
         const deployment = await json<{ id: string }>(request.post(`/api/agents/${agent.id}/instances`, { data: { name: `이웃 비서 ${stamp}` } }));
-        const session = await json<{ id: string }>(request.post("/api/sessions", { data: { text: `이웃의 세션 ${stamp}` } }));
+        const session = await json<{ id: string }>(request.post("/api/sessions", { data: { text: `이웃의 세션 ${stamp}`, instanceId: deployment.id } }));
+
+        // 배포 없이 여는 세션은 없다(2026-11-08)
+        expect((await request.post("/api/sessions", { data: { text: `배포 없는 세션 ${stamp}` } })).status()).toBe(400);
         const appId = `org-app-${stamp}`;
 
         expect((await request.post("/api/apps", { data: { id: appId, name: `이웃의 앱 ${stamp}`, server: { url: `${SAMPLE_APP_URL}/mcp` }, permissions: [] } })).status()).toBe(201);

@@ -73,6 +73,8 @@ export const InstanceChoice = Schema.Struct({
     model: Schema.String,
     effort: Schema.optionalKey(Schema.String),
     mode: Schema.optionalKey(Schema.String),
+    /** 하모니의 배포인가. 「새로 만들기」가 처음 고르는 받는 이다 */
+    harmony: Schema.optionalKey(Schema.Boolean),
 });
 
 export type InstanceChoice = typeof InstanceChoice.Type;

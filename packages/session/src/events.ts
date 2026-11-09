@@ -3,7 +3,7 @@ import { Schema } from "effect";
 import { ChangedFile, Decision, MessageParts, ToolInput, Usage, Widening } from "./events-parts";
 import { Answers, Question } from "./questions";
 
-export { Attachment, ChannelInbound, Decision, Relay, speakerOf, SpeakerRef, TurnOptions, Widening } from "./events-parts";
+export { Attachment, ChannelInbound, Decision, Mention, Relay, speakerOf, SpeakerRef, TurnOptions, Widening } from "./events-parts";
 export type { ChangedFile } from "./events-parts";
 
 /**

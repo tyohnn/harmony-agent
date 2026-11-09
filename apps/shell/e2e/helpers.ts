@@ -16,9 +16,24 @@ export const composer = (page: Page) => page.getByRole("textbox", { name: "메�
 
 export const transcript = (page: Page) => page.getByRole("region", { name: "대화" });
 
+/**
+ * 새 배포 하나와의 DM 을 「새로 만들기」 화면에 연다. 배포 없이 여는 세션은 없고(2026-11-08), DM 은 (배포, 사람)마다 하나라
+ * 테스트마다 새 배포를 세워야 다른 실행의 DM 과 섞이지 않는다.
+ */
+export const newDm = async (page: Page): Promise<string> =>
+{
+    const deployment = await deploy(page.request, `비서 ${crypto.randomUUID().slice(0, 8)}`);
+
+    await page.goto(`/sessions?instance=${deployment}`);
+    await expect(page.getByRole("combobox", { name: "누구에게" })).toHaveValue(deployment);
+
+    return deployment;
+};
+
+/** 새 배포와의 DM 에 첫 말을 보내고 그 DM 의 화면으로 간다 */
 export const send = async (page: Page, text: string): Promise<void> =>
 {
-    await page.goto("/sessions");
+    await newDm(page);
     await composer(page).fill(text);
     await composer(page).press("Enter");
     await expect(page).toHaveURL(/\/sessions\/[0-9a-f-]{36}$/);
