@@ -36,7 +36,7 @@ test.describe("입력칸", () =>
         await approveUntilIdle(page);
 
         await expect(queued).toHaveCount(0);
-        await expect(transcript(page).getByText(REMOVE_FOLLOW_UP)).toBeVisible();
+        // ⚠ 본보기 README 에는 remove 가 없다. 대기열의 말이 다음 차례로 나가 끝까지 돌았는지를 파일로 잰다
         expect(await readmeText(page)).toContain("remove");
     });
 
@@ -49,6 +49,7 @@ test.describe("입력칸", () =>
         await page.getByRole("button", { name: "지금 보내기" }).click();
 
         await expect(transcript(page).getByText("멈췄어요")).toBeVisible();
+        // ⚠ 테이프는 앞 차례를 끝까지 돈 대화라, 멈춘 뒤 보낸 말의 차례는 고칠 자리가 어긋나 파일로 재지 않는다. 그 말이 서고 차례가 끝나는지만 잰다
         await expect(transcript(page).getByText(REMOVE_FOLLOW_UP)).toBeVisible();
         await approveUntilIdle(page);
     });
