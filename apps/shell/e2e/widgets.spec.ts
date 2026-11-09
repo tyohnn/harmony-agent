@@ -325,7 +325,7 @@ test.describe("앱 화면 7b", () =>
         const thread = overlay.getByRole("region", { name: "이 자리의 댓글" });
 
         await expect(thread).toContainText("하모니 · 김지수 님이 불러서");
-        await expect(thread).toContainText("「우유 사기」는 아직 끝내지 않은 할 일 카드예요");
+        await expect(thread).toContainText("「우유 사기」는 아직 끝내지 않은 할 일 카드로, 우유를 사야 한다는 메모입니다.");
         await expect(transcript(page)).toContainText(TAPED_COMMENT);
         await expect(transcript(page)).toContainText("화면(앱이 알려 준 이름): 「할 일 카드」");
     });
