@@ -133,7 +133,7 @@ export const BundleReadView = Schema.Struct({
     prompts: Schema.Array(Schema.String),
     server: Schema.Struct({ name: Schema.String, url: Schema.String }),
     permissions: Schema.Array(Schema.String),
-    skills: Schema.Array(Schema.Struct({ name: Schema.String, description: Schema.String })),
+    skills: Schema.Array(Schema.Struct({ name: Schema.String, description: Schema.String, path: Schema.optionalKey(Schema.String) })),
     review: Schema.optionalKey(Schema.Struct({ positive: Schema.Array(CaseView), negative: Schema.Array(CaseView) })),
     publication: Schema.optionalKey(PublicationView),
 });
@@ -159,7 +159,7 @@ export type VersionView = typeof VersionView.Type;
 export const DevBundleView = Schema.Struct({
     bundle: Schema.Struct({ id: Schema.String, appId: Schema.String }),
     versions: Schema.Array(VersionView),
-    listing: Schema.optionalKey(Schema.Struct({ slug: Schema.String, versionId: Schema.String })),
+    listing: Schema.optionalKey(Schema.Struct({ slug: Schema.String, versionId: Schema.String, approvedTools: Schema.optionalKey(Schema.Array(Schema.String)) })),
 });
 
 export type DevBundleView = typeof DevBundleView.Type;

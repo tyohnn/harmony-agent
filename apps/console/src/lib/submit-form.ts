@@ -171,3 +171,15 @@ export const findingsText = (findings: ReadonlyArray<Finding>): string =>
 /** 지울 수 있는 판인가: 그 앱의 최신 판이고 아직 내지 않았다 */
 export const deletable = (versionId: string, versions: ReadonlyArray<{ readonly id: string; readonly submission?: unknown }>): boolean =>
     versions[0]?.id === versionId && versions[0].submission === undefined;
+
+/** 스킬 하나의 검사 상태. 스킬 검사가 그 스킬의 경로를 짚었으면 고칠 것이다 */
+export const skillStatus = (path: string, checks: ReadonlyArray<CheckView>): { readonly label: string; readonly ok: boolean } =>
+{
+    const skills = checks.find((entry) => entry.name === "skills");
+    const flagged = skills !== undefined && !skills.ok && (skills.detail ?? "").includes(`${path}:`);
+
+    return flagged ? { label: "고칠 것", ok: false } : { label: "검사 통과", ok: true };
+};
+
+/** 한 무리의 발견한 것이 몇 개인가(메타데이터 제목 옆의 배지) */
+export const groupCount = (findings: ReadonlyArray<Finding>, group: FindingGroup): number => findings.filter((entry) => entry.group === group).length;

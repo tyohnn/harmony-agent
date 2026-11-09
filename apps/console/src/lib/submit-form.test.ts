@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { blankForm, deletable, draftBody, findingsOf, findingsText, firstMissingStep, mcpReady, packagedOf, stepMissing, submitBody, supportingOf, type Packaged } from "./submit-form";
+import { blankForm, deletable, groupCount, skillStatus, draftBody, findingsOf, findingsText, firstMissingStep, mcpReady, packagedOf, stepMissing, submitBody, supportingOf, type Packaged } from "./submit-form";
 
 const positive = Array.from({ length: 5 }, (_, index) => ({ description: `장면 ${index}`, prompt: `말 ${index}`, tool: "list_cards", expected: `보임 ${index}` }));
 
@@ -84,5 +84,22 @@ describe("초안 지우기", () =>
         expect(deletable("b", [{ id: "b" }, { id: "a" }])).toBe(true);
         expect(deletable("a", [{ id: "b" }, { id: "a" }])).toBe(false);
         expect(deletable("b", [{ id: "b", submission: { id: "s" } }])).toBe(false);
+    });
+
+    it("스킬 검사가 그 스킬의 경로를 짚었을 때만 고칠 것이다", () =>
+    {
+        const checks = [{ name: "skills", ok: false, detail: "skills/tidy/SKILL.md: 비밀 모양의 글이 있어요." }];
+
+        expect(skillStatus("skills/tidy/SKILL.md", checks)).toEqual({ label: "고칠 것", ok: false });
+        expect(skillStatus("skills/other/SKILL.md", checks)).toEqual({ label: "검사 통과", ok: true });
+        expect(skillStatus("skills/tidy/SKILL.md", [{ name: "skills", ok: true }])).toEqual({ label: "검사 통과", ok: true });
+    });
+
+    it("무리의 발견한 것을 센다", () =>
+    {
+        const found = findingsOf([{ name: "privacy", ok: false }], packaged(), filled);
+
+        expect(groupCount(found, "metadata")).toBe(1);
+        expect(groupCount(found, "skills")).toBe(0);
     });
 });

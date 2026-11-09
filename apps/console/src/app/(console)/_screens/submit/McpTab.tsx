@@ -8,7 +8,7 @@ import { Button } from "@os-playground/ui/components/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@os-playground/ui/components/dropdown-menu";
 import { ChevronsUpDown, Download, RefreshCw, Search } from "@os-playground/ui/icons";
 
-import { connectorFor, domainBadge, mcpJsonFile, serverFindings, toolRows, toolsBadge } from "@/lib/mcp-tab";
+import { checkedLabel, connectorFor, domainBadge, mcpJsonFile, serverFindings, toolAvailability, toolRows, toolsBadge, type Availability } from "@/lib/mcp-tab";
 import { paths } from "@/lib/paths";
 import { json, read, send } from "@/lib/request";
 import { DevConnectorRow, type VersionView } from "@/lib/store";
@@ -25,6 +25,8 @@ import { ConnectSheet } from "./ConnectSheet";
 interface McpTabProps
 {
     readonly version: VersionView;
+    /** 스토어의 목록이 이 판을 가리키는가와 보일 도구. 도구 표의 「게시 여부」가 읽는다 */
+    readonly availability: Availability;
     readonly onChanged: () => void;
 }
 
@@ -40,7 +42,7 @@ function download(name: string, url: string): void
     URL.revokeObjectURL(link.href);
 }
 
-export function McpTab({ version, onChanged }: McpTabProps)
+export function McpTab({ version, availability, onChanged }: McpTabProps)
 {
     const [rows, setRows] = useState<ReadonlyArray<DevConnectorRow> | null>(null);
     const [sheet, setSheet] = useState(false);
@@ -109,9 +111,9 @@ export function McpTab({ version, onChanged }: McpTabProps)
                     <span className="flex items-center gap-3">
                         <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted font-semibold">{version.read.displayName.slice(0, 1)}</span>
                         <span className="font-medium">{version.read.displayName}</span>
-                        <StatusBadge tone={domain.tone} label={domain.label} />
+                        <StatusBadge tone="neutral" label={version.submission === undefined ? "초안" : "제출함"} />
                     </span>
-                    <dl className="grid gap-4 text-[length:var(--ui-text-sm)] sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
+                    <dl className="grid gap-4 text-[length:var(--ui-text-sm)] sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)]">
                         <div className="flex min-w-0 flex-col gap-1">
                             <dt className="text-muted-foreground">MCP 주소</dt>
                             <dd className="break-all">{server.url}</dd>
@@ -123,6 +125,10 @@ export function McpTab({ version, onChanged }: McpTabProps)
                         <div className="flex flex-col gap-1">
                             <dt className="text-muted-foreground">MCP 키</dt>
                             <dd><code>{server.name}</code></dd>
+                        </div>
+                        <div className="flex flex-col gap-1">
+                            <dt className="text-muted-foreground">도메인 확인</dt>
+                            <dd data-slot="mcp-domain">{rows === null ? "…" : <StatusBadge tone={domain.tone} label={domain.label} />}</dd>
                         </div>
                     </dl>
                 </div>
@@ -147,19 +153,32 @@ export function McpTab({ version, onChanged }: McpTabProps)
                 {toolList.length === 0
                     ? <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">{row === undefined ? "커넥터를 연결하면 도구를 스캔해요." : "아직 찾은 도구가 없어요."}</p>
                     : (
-                        <ul aria-label="도구" className="flex flex-col divide-y rounded-xl border">
-                            {toolList.map((tool) => (
-                                <li key={tool.name} data-tool={tool.name} className="flex flex-col gap-1 px-4 py-3 text-[length:var(--ui-text-sm)]">
-                                    <span className="flex flex-wrap items-center gap-2">
-                                        <code className="font-medium">{tool.name}</code>
-                                        {tool.title === undefined ? null : <span className="text-muted-foreground">{tool.title}</span>}
-                                        <span className="ml-auto flex gap-1">{tool.badges.map((badge) => <StatusBadge key={badge.label} tone={badge.tone} label={badge.label} />)}</span>
-                                    </span>
-                                    {tool.description === undefined ? null : <span className="text-muted-foreground">{tool.description}</span>}
-                                    {tool.findings.map((text) => <span key={text} className="text-destructive">{text}</span>)}
-                                </li>
-                            ))}
-                        </ul>
+                        <div role="table" aria-label="도구" className="flex flex-col text-[length:var(--ui-text-sm)]">
+                            <div role="row" className="grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)] gap-4 border-b px-1 py-2 text-muted-foreground">
+                                <span role="columnheader">도구</span>
+                                <span role="columnheader">게시 여부</span>
+                                <span role="columnheader" className="text-right">마지막 확인</span>
+                            </div>
+                            {toolList.map((tool) =>
+                            {
+                                const shown = toolAvailability(tool.name, availability);
+
+                                return (
+                                    <div role="row" key={tool.name} data-tool={tool.name} className="grid grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)] items-start gap-4 border-b px-1 py-3">
+                                        <span role="cell" className="flex min-w-0 flex-col gap-1">
+                                            <span className="flex flex-wrap items-center gap-2">
+                                                <code className="font-medium">{tool.name}</code>
+                                                {tool.badges.map((badge) => <StatusBadge key={badge.label} tone={badge.tone} label={badge.label} />)}
+                                            </span>
+                                            {tool.description === undefined ? null : <span className="text-muted-foreground">{tool.description}</span>}
+                                            {tool.findings.map((text) => <span key={text} className="text-destructive">{text}</span>)}
+                                        </span>
+                                        <span role="cell" data-slot="tool-availability"><StatusBadge tone={shown.tone} label={shown.label} /></span>
+                                        <span role="cell" className="text-right text-muted-foreground">{row?.scan === undefined ? "스캔 전" : checkedLabel(row.scan.at)}</span>
+                                    </div>
+                                );
+                            })}
+                        </div>
                     )}
             </section>
             <ConnectSheet open={sheet} onOpenChange={setSheet} url={server.url} row={row} busy={busy} note={note} onScan={scan} onVerify={verify} onRegister={register} />

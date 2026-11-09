@@ -14,7 +14,7 @@ import { TopBar } from "@/components/screen/ScreenFrame";
 import { paths } from "@/lib/paths";
 import { json, read, send } from "@/lib/request";
 import { CheckView, DevBundleView, ReviewDraftView, SUBMISSION_STATUS, VersionView } from "@/lib/store";
-import { blankForm, deletable, draftBody, findingsOf, findingsText, firstMissingStep, mcpReady, packagedOf, submitBody, type ReviewForm, type StepId } from "@/lib/submit-form";
+import { blankForm, deletable, draftBody, findingsOf, findingsText, firstMissingStep, groupCount, mcpReady, packagedOf, submitBody, type ReviewForm, type StepId } from "@/lib/submit-form";
 
 import { MetadataPanel } from "./submit/DetailPanels";
 import { FindingsPanel, type FindingFilter } from "./submit/FindingsPanel";
@@ -43,6 +43,8 @@ interface Loaded
     readonly checks: ReadonlyArray<CheckView>;
     readonly versions: ReadonlyArray<VersionView>;
     readonly published: boolean;
+    /** 게시한 판이면 스토어에 보일 도구. 없으면 거르지 않는다 */
+    readonly approvedTools?: ReadonlyArray<string>;
 }
 
 const Saved = Schema.Struct({ versionId: Schema.String });
@@ -104,7 +106,7 @@ export function SubmitScreen({ params }: { readonly params: Promise<{ id: string
 
             const row = bundles?.find((entry) => entry.bundle.id === found.version.bundleId);
 
-            setState({ ...found, versions: row?.versions ?? [found.version], published: row?.listing?.versionId === found.version.id });
+            setState({ ...found, versions: row?.versions ?? [found.version], published: row?.listing?.versionId === found.version.id, ...(row?.listing?.approvedTools === undefined ? {} : { approvedTools: row.listing.approvedTools }) });
         });
     }, [id]);
 
@@ -282,8 +284,8 @@ export function SubmitScreen({ params }: { readonly params: Promise<{ id: string
                     {error === null ? null : <div className="px-6 pt-4"><ErrorText size="sm">{error}</ErrorText></div>}
                     <div className="grid lg:grid-cols-[minmax(0,1fr)_minmax(20rem,32%)]">
                         <div className="min-w-0">
-                            <TabsContent value="metadata"><MetadataPanel read={version.read} /></TabsContent>
-                            <TabsContent value="mcp"><McpTab version={version} onChanged={recheck} /></TabsContent>
+                            <TabsContent value="metadata"><MetadataPanel read={version.read} metadataFindings={groupCount(findings, "metadata")} checks={checks} /></TabsContent>
+                            <TabsContent value="mcp"><McpTab version={version} availability={{ published: state.published, ...(state.approvedTools === undefined ? {} : { approvedTools: state.approvedTools }) }} onChanged={recheck} /></TabsContent>
                         </div>
                         <FindingsPanel findings={findings} checking={checking} filter={filter} onFilter={setFilter} onCopy={copy} copied={copied} onOpenReview={() => openReview()} />
                     </div>
