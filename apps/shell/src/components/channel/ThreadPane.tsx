@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, type ComponentProps, type ReactNode } from "react";
 import Link from "next/link";
 
 import { fold, type Decision } from "@os-playground/session";
@@ -98,9 +98,11 @@ function CoordinatorLines({ lines, names }: { readonly lines: ReadonlyArray<Coor
     );
 }
 
-export function ThreadPane({ post, names, onReply, onComplete, blocked }: {
+export function ThreadPane({ post, names, composer, onReply, onComplete, blocked }: {
     readonly post: Post;
     readonly names: ReadonlyArray<string>;
+    /** 답글 입력칸의 `@` 후보와 채널에 없는 에이전트를 더하는 길 */
+    readonly composer: Pick<ComponentProps<typeof ChannelComposer>, "candidates" | "channelName" | "addHref" | "onAddAgent">;
     /** 들어온 사람이 구성원이 아니면 답글 입력칸 대신 서는 것(12b, `JoinBar`) */
     readonly blocked?: ReactNode;
     /** 스레드에 답한다. 보냈으면 `true` */
@@ -173,7 +175,7 @@ export function ThreadPane({ post, names, onReply, onComplete, blocked }: {
             <div className="p-3">
                 {post.legacy
                     ? <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">이 스레드는 세션 화면에서 이어 말해요.</p>
-                    : (blocked ?? <ChannelComposer label="답글" placeholder="답글 보내기…" names={names} onSubmit={onReply} />)}
+                    : (blocked ?? <ChannelComposer label="답글" placeholder="답글 보내기…" {...composer} onSubmit={onReply} />)}
             </div>
         </div>
     );
