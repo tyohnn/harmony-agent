@@ -1,0 +1,274 @@
+import { Option, Schema } from "effect";
+
+import { CWD } from "./recording";
+
+/**
+ * 테이프(2026-11-09, `docs/decisions/2026-11-09-녹취는-모델-대리-창구에서-뜨고-재생은-도구를-진짜로-돌린다.md`).
+ * 실물 세션이 모델 대리 창구로 보낸 호출과 그 답을 차례대로 적은 JSONL 이다. 첫 줄은 머리이고 나머지는 호출 한 줄씩이다.
+ * 재생할 때는 창구가 모델 대신 테이프의 답을 돌려주고, 도구 · 훅 · 승인은 진짜로 돈다.
+ *
+ * ⚠ **답에 박힌 자리의 경로를 `{{cwd}}` 로 바꿔 적는다**(`neutralize`). 모델의 도구 입력에는 녹취를 뜬 자리의 절대 경로가 들어 있어서, 그대로 재생하면
+ *    도구가 옛 자리를 고친다. 자리는 작업 폴더의 부모라 자리의 `drive/` 경로도 함께 옮긴다.
+ * ⚠ **스트림의 조각은 블록마다 하나로 합쳐 적는다**(`mergeDeltas`). 도구 입력이 잘게 나뉘어 와서 경로가 조각 사이에 갈라지기 때문이다.
+ * ⚠ **짝은 마지막 말로 짓는다**(`pickCall`). 클로드 코드는 제목 짓기와 본 차례를 나란히 불러서 차례만으로 짝지으면 바뀐다.
+ * ⚠ 요청을 글자 그대로 견주지 않는다. 남은 토큰 수 · 시각 · 세션 번호가 매번 달라서다. 어긋남은 그것을 걷은 모양(`requestShape`)으로 잰다.
+ */
+export const TAPE_PLACE = CWD;
+
+/** 시나리오의 이름. 폴더 이름이 되므로 소문자 · 숫자 · 붙임표만 받는다 */
+const ScenarioName = Schema.String.check(Schema.isPattern(/^[a-z0-9][a-z0-9-]*$/));
+
+export const Scenario = Schema.Struct({
+    name: ScenarioName,
+    description: Schema.String,
+    /** 입력칸의 모델 열쇠(`haiku-5.5`). 새 시나리오는 Haiku 5.5 로 뜬다 */
+    model: Schema.String,
+    effort: Schema.optionalKey(Schema.String),
+    mode: Schema.optionalKey(Schema.Literals(["auto", "default"])),
+    /** 무엇을 세우는가. 첫판은 새 배포와의 DM 과 하모니 DM 둘이다 */
+    setup: Schema.Union([Schema.Struct({ kind: Schema.Literal("dm") }), Schema.Struct({ kind: Schema.Literal("harmony") })]),
+    /** 차례마다 보낼 말 */
+    messages: Schema.Array(Schema.Struct({ text: Schema.String.check(Schema.isMinLength(1)) })).check(Schema.isMinLength(1)),
+    /** 승인 카드에 할 답. 없으면 허용이다 */
+    approvals: Schema.optionalKey(Schema.Literals(["allow", "deny"])),
+});
+
+export type Scenario = typeof Scenario.Type;
+
+export const TapeHeader = Schema.Struct({
+    kind: Schema.Literal("tape"),
+    version: Schema.Literal(1),
+    scenario: Schema.String,
+    /** 뜬 시나리오의 지문(`scenarioHash`). 지금 시나리오와 다르면 낡은 테이프다 */
+    scenarioHash: Schema.String,
+    model: Schema.String,
+    recordedAt: Schema.String,
+    costUsd: Schema.Number,
+});
+
+export type TapeHeader = typeof TapeHeader.Type;
+
+export const TapeCall = Schema.Struct({
+    kind: Schema.Literal("call"),
+    /** 창구의 `/model` 뒤 길(`v1/messages` · `v1/messages/count_tokens`) */
+    route: Schema.String,
+    model: Schema.String,
+    /** 짝지을 마지막 말(`requestKeys`) */
+    lastUser: Schema.String,
+    /** 어긋남을 잴 요청의 모양(`requestShape`) */
+    shape: Schema.String,
+    status: Schema.Number,
+    contentType: Schema.String,
+    body: Schema.String,
+});
+
+export type TapeCall = typeof TapeCall.Type;
+
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
+
+const parse = (text: string): unknown =>
+{
+    try
+    {
+        return JSON.parse(text);
+    }
+    catch
+    {
+        return undefined;
+    }
+};
+
+/** 시나리오 파일을 읽는다. 모르는 칸이 있거나 모양이 맞지 않으면 `undefined` 다 */
+export const decodeScenario = (text: string): Scenario | undefined =>
+    Option.getOrUndefined(Schema.decodeUnknownOption(Scenario)(parse(text), { onExcessProperty: "error" }));
+
+/** 칸의 차례와 상관없는 JSON 글 */
+const canonical = (value: unknown): string =>
+{
+    if (Array.isArray(value))
+    {
+        return `[${value.map(canonical).join(",")}]`;
+    }
+
+    if (isRecord(value))
+    {
+        return `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${canonical(value[key])}`).join(",")}}`;
+    }
+
+    return JSON.stringify(value);
+};
+
+/** FNV-1a 64비트. 도메인이라 런타임의 해시를 쓰지 않는다. 지문은 보안이 아니라 바뀌었는지만 가린다 */
+const fnv64 = (text: string): string =>
+{
+    let hash = 0xcbf29ce484222325n;
+
+    for (const byte of new TextEncoder().encode(text))
+    {
+        hash ^= BigInt(byte);
+        hash = (hash * 0x100000001b3n) & 0xffffffffffffffffn;
+    }
+
+    return hash.toString(16).padStart(16, "0");
+};
+
+/** 시나리오의 지문. 띄어쓰기와 칸의 차례는 지문을 바꾸지 않는다 */
+export const scenarioHash = (scenario: Scenario): string => fnv64(canonical(scenario));
+
+/** 테이프 파일을 읽는다. 머리가 없거나 줄이 하나라도 맞지 않으면 `undefined` 다 */
+export const decodeTape = (text: string): { readonly header: TapeHeader; readonly calls: ReadonlyArray<TapeCall> } | undefined =>
+{
+    const lines = text.split("\n").filter((line) => line.trim() !== "").map(parse);
+    const header = Option.getOrUndefined(Schema.decodeUnknownOption(TapeHeader)(lines[0]));
+    const calls = lines.slice(1).map((line) => Option.getOrUndefined(Schema.decodeUnknownOption(TapeCall)(line)));
+
+    return header === undefined || calls.some((entry) => entry === undefined) ? undefined : { header, calls: calls.flatMap((entry) => (entry === undefined ? [] : [entry])) };
+};
+
+/** 요청의 시스템 프롬프트(환경 절)에 적힌 작업 폴더의 부모. 작은 호출(토큰 세기 · 제목)은 환경 절이 없어 `undefined` 다 */
+export const placeOf = (requestText: string): string | undefined =>
+    /working directory: (\/[^\s\\"]+)/i.exec(requestText)?.[1]?.replace(/\/work$/, "");
+
+/** 자리의 경로를 `{{cwd}}` 로 바꾼다 */
+export const neutralize = (text: string, place: string | undefined): string => (place === undefined || place === "" ? text : text.split(place).join(TAPE_PLACE));
+
+/** `{{cwd}}` 를 지금 자리로 되돌린다 */
+export const restore = (text: string, place: string | undefined): string => (place === undefined ? text : text.split(TAPE_PLACE).join(place));
+
+const DELTA_KEYS: Readonly<Record<string, string>> = { input_json_delta: "partial_json", text_delta: "text", thinking_delta: "thinking" };
+
+/** 스트림 답의 조각을 블록마다 하나로 합친다. 합친 조각은 그 블록의 `content_block_stop` 바로 앞에 선다. 스트림이 아니면 그대로다 */
+export const mergeDeltas = (body: string): string =>
+{
+    if (!body.includes("event: content_block_delta"))
+    {
+        return body;
+    }
+
+    const pending = new Map<number, { readonly type: string; readonly key: string; readonly text: string }>();
+    const out: Array<string> = [];
+
+    for (const chunk of body.split("\n\n").filter((part) => part.trim() !== ""))
+    {
+        const data = chunk.split("\n").find((line) => line.startsWith("data: "));
+        const parsed = data === undefined ? undefined : parse(data.slice(6));
+
+        if (isRecord(parsed) && parsed.type === "content_block_delta" && typeof parsed.index === "number" && isRecord(parsed.delta) && typeof parsed.delta.type === "string")
+        {
+            const key = DELTA_KEYS[parsed.delta.type];
+            const piece = key === undefined ? undefined : parsed.delta[key];
+
+            if (key !== undefined && typeof piece === "string")
+            {
+                const held = pending.get(parsed.index) ?? { type: parsed.delta.type, key, text: "" };
+
+                pending.set(parsed.index, { ...held, text: held.text + piece });
+
+                continue;
+            }
+        }
+
+        if (isRecord(parsed) && parsed.type === "content_block_stop" && typeof parsed.index === "number")
+        {
+            const held = pending.get(parsed.index);
+
+            if (held !== undefined)
+            {
+                out.push(`event: content_block_delta\ndata: ${JSON.stringify({ type: "content_block_delta", index: parsed.index, delta: { type: held.type, [held.key]: held.text } })}`);
+                pending.delete(parsed.index);
+            }
+        }
+
+        out.push(chunk);
+    }
+
+    return `${out.join("\n\n")}\n\n`;
+};
+
+/** 짝지을 열쇠: 길 · 모델 · 마지막 말. 마지막 말은 글 블록과 도구 결과의 표지를 잇고, 숫자는 걷는다(남은 토큰 수가 매번 달라서다) */
+export interface RequestKeys
+{
+    readonly route: string;
+    readonly model: string;
+    readonly lastUser: string;
+}
+
+const LAST_USER_LIMIT = 200;
+
+export const requestKeys = (route: string, requestText: string): RequestKeys =>
+{
+    const parsed = parse(requestText);
+    const model = isRecord(parsed) && typeof parsed.model === "string" ? parsed.model : "";
+    const messages = isRecord(parsed) && Array.isArray(parsed.messages) ? parsed.messages : [];
+    const last: unknown = messages.at(-1);
+    const content = isRecord(last) ? last.content : undefined;
+    const pieces = typeof content === "string"
+        ? [content]
+        : Array.isArray(content)
+            ? content.map((block: unknown) =>
+            {
+                if (isRecord(block) && block.type === "text" && typeof block.text === "string")
+                {
+                    return block.text;
+                }
+
+                return isRecord(block) && block.type === "tool_result" ? `[tool_result ${String(block.tool_use_id)}]` : "";
+            })
+            : [];
+    const lastUser = pieces.join("\n").replace(/\d+/g, "#").slice(0, LAST_USER_LIMIT);
+
+    return { route, model, lastUser };
+};
+
+const sharedPrefix = (left: string, right: string): number =>
+{
+    let at = 0;
+
+    while (at < left.length && at < right.length && left[at] === right[at])
+    {
+        at += 1;
+    }
+
+    return at;
+};
+
+/** 테이프에서 답할 줄. 같은 길 · 같은 모델의 쓰지 않은 줄 가운데 마지막 말이 가장 길게 같은 줄이고, 같으면 앞선 줄이다 */
+export const pickCall = (calls: ReadonlyArray<TapeCall>, used: ReadonlySet<number>, keys: RequestKeys): number | undefined =>
+{
+    let best: number | undefined;
+    let bestScore = -1;
+
+    calls.forEach((entry, at) =>
+    {
+        if (used.has(at) || entry.route !== keys.route || entry.model !== keys.model)
+        {
+            return;
+        }
+
+        const score = sharedPrefix(entry.lastUser, keys.lastUser);
+
+        if (score > bestScore)
+        {
+            best = at;
+            bestScore = score;
+        }
+    });
+
+    return best;
+};
+
+/** 어긋남을 잴 요청의 모양: 도구 이름 · 메시지의 차례(역할) · 도구 결과의 성공 여부. 바뀌는 값(토큰 수 · 시각 · 번호)은 싣지 않는다 */
+export const requestShape = (requestText: string): string =>
+{
+    const parsed = parse(requestText);
+    const tools = isRecord(parsed) && Array.isArray(parsed.tools) ? parsed.tools.flatMap((tool: unknown) => (isRecord(tool) && typeof tool.name === "string" ? [tool.name] : [])).sort() : [];
+    const messages = isRecord(parsed) && Array.isArray(parsed.messages) ? parsed.messages : [];
+    const roles = messages.map((message: unknown) => (isRecord(message) && typeof message.role === "string" ? message.role : "?"));
+    const results = messages.flatMap((message: unknown) =>
+        (isRecord(message) && Array.isArray(message.content) ? message.content : []).flatMap((block: unknown) => (isRecord(block) && block.type === "tool_result" ? [block.is_error === true ? "error" : "ok"] : [])));
+
+    return canonical({ tools, roles, results });
+};
+
+/** 두 요청의 모양이 다른가 */
+export const drifted = (recorded: string, now: string): boolean => recorded !== now;
