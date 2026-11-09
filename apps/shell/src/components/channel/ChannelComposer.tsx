@@ -13,7 +13,7 @@ import { AtSign, Bold, Bot, Code, Italic, Link as LinkIcon, List, ListOrdered, Q
 
 import { applyFormat, applyMention, groupOf, mentionQuery, mentionSuggestions, type CandidateGroup, type Edited, type Format } from "@/lib/channel";
 import type { ChannelCandidate } from "@/lib/channelApi";
-import { useMentionAnchor } from "@/components/composer/useMentionAnchor";
+import { useMentionAnchor } from "@/lib/useMentionAnchor";
 
 /**
  * 채널의 입력칸. Slack 의 입력칸을 따른다(화면 사진): 위에 서식 줄(굵게 · 기울임 · 취소선 | 링크 · 목록 · 번호 목록 · 인용 · 코드),

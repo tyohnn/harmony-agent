@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent } from "react";
+import { useEffect, useId, useRef, useState, type ClipboardEvent, type DragEvent } from "react";
 
+import { MENTION_POPOVER_WIDTH, MentionPopover } from "@os-playground/blocks/mention-popover";
 import { Button } from "@os-playground/ui/components/button";
 import { Textarea } from "@os-playground/ui/components/textarea";
 import { FileText, Mic, Square, X } from "@os-playground/ui/icons";
@@ -9,13 +10,13 @@ import { modelOf, type TurnOptions } from "@os-playground/session";
 
 import { Excerpts } from "@/components/transcript/turns";
 import { keyAction, MAX_UPLOAD_BYTES, placeholderFor, slashMatches } from "@/lib/composer";
+import { useMentionAnchor } from "@/lib/useMentionAnchor";
 import { addMention, mentionKey, mentionMatches, mentionQuery, withoutQuery, type Mention, type MentionCandidate } from "@/lib/mentions";
 
-import { MentionChips, MentionList } from "./MentionParts";
+import { MentionChips, mentionItem } from "./MentionParts";
 import { readUpload, type Upload } from "@/lib/sessionApi";
 
 import { ContextRing, ModeMenu, ModelMenu, PlusMenu } from "./menus";
-import { anchorPlacement, useMentionAnchor } from "./useMentionAnchor";
 import { useDictation } from "./useDictation";
 
 /**
@@ -56,9 +57,6 @@ interface Attached
     readonly preview?: string;
 }
 
-/** `@` 목록의 폭(`w-80`). 입력칸의 오른쪽 끝을 넘지 않게 자리를 당길 때 쓴다 */
-const MENTION_WIDTH = 320;
-
 export function Composer(props: ComposerProps)
 {
     const { busy, options, excerpts, slashCommands } = props;
@@ -79,7 +77,9 @@ export function Composer(props: ComposerProps)
 
     // ⚠ `@` 목록은 입력칸 상자 밖, 적는 `@` 가 선 줄 바로 위에 뜬다(채널 입력칸과 같다)
     const query = found === undefined ? undefined : mentionQuery(text);
-    const placement = anchorPlacement(useMentionAnchor(box, frame, query === undefined ? undefined : text.length - query.length - 1, text, MENTION_WIDTH));
+    const at = query === undefined ? undefined : text.length - query.length - 1;
+    const anchor = useMentionAnchor(box, frame, at, text, MENTION_POPOVER_WIDTH);
+    const listId = useId();
 
     useEffect(() => () => attached.forEach((item) => item.preview !== undefined && URL.revokeObjectURL(item.preview)), [attached]);
 
@@ -180,15 +180,23 @@ export function Composer(props: ComposerProps)
                 {found === undefined
                     ? null
                     : (
-                        <div data-slot="mention-popover" className={`absolute w-80 rounded-lg shadow-md ${placement.className}`} {...(placement.style === undefined ? {} : { style: placement.style })}>
-                            <MentionList found={found} highlight={highlight} onPick={pickMention} />
-                        </div>
+                        <MentionPopover
+                            id={listId}
+                            items={found.map(mentionItem)}
+                            highlight={highlight}
+                            {...(anchor === undefined ? {} : { anchor })}
+                            empty={<p className="text-muted-foreground">맞는 파일 · 채널 · 앱이 없어요.</p>}
+                            labels={{ list: "멘션" }}
+                            onPick={(_item, index) => pickMention(found[index] ?? found[0])}
+                        />
                     )}
                 <div className="flex items-end gap-2">
                     <PlusMenu onAttach={() => picker.current?.click()} onSlash={() => { setText("/"); box.current?.focus(); }} connectors={props.connectors} />
                     <Textarea
                         ref={box}
                         aria-label="메시지"
+                        aria-controls={found === undefined ? undefined : listId}
+                        aria-activedescendant={found === undefined || found.length === 0 ? undefined : `${listId}-${highlight}`}
                         rows={1}
                         value={text}
                         autoFocus={props.autoFocus}

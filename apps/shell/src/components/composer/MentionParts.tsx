@@ -2,6 +2,8 @@
 
 import { AtSign, Blocks, FileText, Hash, X } from "@os-playground/ui/icons";
 
+import type { MentionPopoverItem } from "@os-playground/blocks/mention-popover";
+
 import { mentionDetail, mentionKey, type Mention, type MentionCandidate } from "@/lib/mentions";
 
 /** 종류마다 줄 왼쪽에 서는 아이콘 */
@@ -21,35 +23,11 @@ export function MentionChips({ mentions, onRemove }: { readonly mentions: Readon
     ));
 }
 
-/** 후보 한 줄. 왼쪽 끝의 아이콘이 종류(파일 · 채널 · 앱)를 말하고, 파일만 오른쪽에 공간 · 경로가 흐리게 선다 */
-function MentionRow({ candidate }: { readonly candidate: MentionCandidate })
+/** 후보 하나를 블록 `MentionPopover` 의 줄로 옮긴다. 왼쪽 아이콘이 종류(파일 · 채널 · 앱)를 말하고, 파일만 오른쪽에 공간 · 경로가 흐리게 선다 */
+export const mentionItem = (candidate: MentionCandidate): MentionPopoverItem =>
 {
     const Icon = KIND_ICON[candidate.kind];
     const detail = mentionDetail(candidate);
 
-    return (
-        <>
-            <Icon aria-hidden className="size-4 shrink-0 self-center text-muted-foreground" />
-            <span className="truncate">{candidate.label}</span>
-            {detail === undefined ? null : <span className="ml-auto min-w-0 truncate text-[length:var(--ui-text-xs)] text-muted-foreground">{detail}</span>}
-        </>
-    );
-}
-
-/** `@` 뒤의 글로 거른 후보 목록. 슬래시 명령 목록과 같은 모양이다 */
-export function MentionList({ found, highlight, onPick }: { readonly found: ReadonlyArray<MentionCandidate>; readonly highlight: number; readonly onPick: (candidate: MentionCandidate) => void })
-{
-    return (
-        <ul role="listbox" aria-label="멘션" className="flex max-h-56 flex-col overflow-y-auto rounded-lg border border-border bg-popover py-1 text-[length:var(--ui-text-sm)]">
-            {found.length === 0
-                ? <li className="px-3 py-1.5 text-muted-foreground">맞는 파일 · 채널 · 앱이 없어요.</li>
-                : found.map((candidate, index) => (
-                    <li key={mentionKey(candidate)} role="option" aria-selected={index === highlight}>
-                        <button type="button" className={`flex w-full min-w-0 items-baseline gap-2 px-3 py-1.5 text-left ${index === highlight ? "bg-muted" : ""}`} onMouseDown={(event) => event.preventDefault()} onClick={() => onPick(candidate)}>
-                            <MentionRow candidate={candidate} />
-                        </button>
-                    </li>
-                ))}
-        </ul>
-    );
-}
+    return { key: mentionKey(candidate), label: candidate.label, icon: <Icon className="size-3.5" />, ...(detail === undefined ? {} : { detail }) };
+};
