@@ -233,10 +233,10 @@ export function BrowserPanel({ sessionId }: { readonly sessionId: string })
                     disabled={!usable || busy || address === ""}
                     onClick={() => void navigate(stream.current)}
                 >
-                    {busy ? <Spinner aria-label="브라우저가 일하는 중" /> : <RefreshCw aria-hidden />}
+                    {busy ? <Spinner aria-label="불러오는 중" /> : <RefreshCw aria-hidden />}
                 </WebPreviewNavigationButton>
                 <div className="relative ml-1 flex min-w-0 flex-1 items-center">
-                    <WebPreviewUrl aria-label="주소" placeholder="URL 입력" disabled={!usable} className="rounded-md border-transparent bg-muted/60 pr-9 shadow-none focus-visible:bg-background" />
+                    <WebPreviewUrl aria-label="주소" placeholder="예: https://…" disabled={!usable} className="rounded-md border-transparent bg-muted/60 pr-9 shadow-none focus-visible:bg-background" />
                     <WebPreviewNavigationButton
                         tooltip="새 탭으로 열기"
                         disabled={!openableInTab(address)}

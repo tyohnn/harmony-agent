@@ -9,5 +9,5 @@ export const DELETE = asSignedIn(async (_request, { params }: { params: Promise<
 
     return (await revokeBrowserLink(person.userId, id, env.store)) === "revoked"
         ? new Response(null, { status: 204 })
-        : Response.json({ error: "이 브라우저 잇기를 찾지 못했어요." }, { status: 404 });
+        : Response.json({ error: "이미 연결을 끊었거나 없는 브라우저예요. 새로고침해 주세요." }, { status: 404 });
 });

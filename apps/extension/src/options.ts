@@ -31,7 +31,7 @@ const load = async (): Promise<void> =>
     const stored: Record<string, unknown> = await chrome.storage.local.get(["server", "token"]);
 
     field("server").value = typeof stored.server === "string" ? stored.server : "";
-    show(typeof stored.token === "string" && stored.token !== "" ? "이어져 있어요." : "아직 잇지 않았어요.");
+    show(typeof stored.token === "string" && stored.token !== "" ? "에이전트가 이 브라우저를 쓸 수 있어요." : "아직 연결하지 않았어요.");
 };
 
 const save = async (): Promise<void> =>
@@ -49,7 +49,7 @@ const save = async (): Promise<void> =>
 
     if (!token.startsWith("osb_"))
     {
-        show("잇기 열쇠는 osb_ 로 시작해요.");
+        show("연결 코드를 다시 복사해 주세요.");
 
         return;
     }
@@ -58,7 +58,7 @@ const save = async (): Promise<void> =>
 
     if (!await chrome.permissions.request({ origins: [origin] }))
     {
-        show("창 주소에 닿을 권한이 있어야 이을 수 있어요.");
+        show("창 주소를 허용해야 연결할 수 있어요.");
 
         return;
     }
@@ -67,7 +67,7 @@ const save = async (): Promise<void> =>
 
     if (response === undefined || response.status === 401)
     {
-        show(response === undefined ? "창에 닿지 못했어요. 주소를 확인해 주세요." : "열쇠가 맞지 않아요. 창에서 새로 만들어 주세요.");
+        show(response === undefined ? "창에 닿지 못했어요. 주소를 확인해 주세요." : "연결 코드가 맞지 않아요. 창에서 새로 만들어 주세요.");
 
         return;
     }
@@ -80,7 +80,7 @@ const save = async (): Promise<void> =>
 const clear = async (): Promise<void> =>
 {
     await chrome.storage.local.remove(["token"]);
-    show("끊었어요.");
+    show("연결을 끊었어요.");
 };
 
 document.getElementById("save")?.addEventListener("click", () => void save());

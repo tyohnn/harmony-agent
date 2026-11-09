@@ -135,7 +135,7 @@ export type { WidgetAction, WidgetActionResult } from "./widgets";
 export { openSandbox, sandboxTemplate, widgetSandbox } from "./widget-sandbox";
 export { browserAvailable, openSessionBrowser } from "./browser";
 export type { BrowserAction } from "./runner/host";
-export { answerBrowserCommand, createBrowserLink, listBrowserLinks, LONG_POLL_MS, nextBrowserCommand, revokeBrowserLink } from "./browser-links";
+export { answerBrowserCommand, browserLinkValid, createBrowserLink, listBrowserLinks, LONG_POLL_MS, nextBrowserCommand, revokeBrowserLink } from "./browser-links";
 export type { BrowserLinkSummary, CreatedLink, OutgoingCommand } from "./browser-links";
 export type { OpenedSandbox, WidgetSandbox } from "./widget-sandbox";
 export { fileDownloadUrl, FILE_LIMIT, openDownload, saveWidgetFile, sessionFileList } from "./app-files";

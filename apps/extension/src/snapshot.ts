@@ -161,7 +161,7 @@ export const connectionIssue = (server: string): string | undefined =>
 {
     if (!URL.canParse(server))
     {
-        return "주소의 모양이 맞지 않아요.";
+        return "주소 형식이 맞지 않아요.";
     }
 
     const url = new URL(server);

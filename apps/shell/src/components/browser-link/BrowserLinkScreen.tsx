@@ -25,7 +25,7 @@ import { monthDay } from "@/lib/format";
 import { useNow } from "@/lib/useNow";
 
 /**
- * 「브라우저 잇기」(2026-11-09). 사람이 자기 Chrome 에 깐 확장에 넣을 열쇠를 만들고, 이은 브라우저를 보고 끊는다
+ * 「브라우저 연결」(2026-11-09). 사람이 자기 Chrome 에 깐 확장에 넣을 연결 코드(잇기 열쇠)를 만들고, 연결한 브라우저를 보고 끊는다
  * (`docs/decisions/2026-11-09-사람이-앉아-있을-때는-그-사람의-브라우저를-확장으로-잇는다.md`).
  *
  * ⚠ 열쇠는 만든 직후 한 번만 보인다. 장부에는 해시만 남아 다시 보여 줄 수 없다.
@@ -34,14 +34,15 @@ import { useNow } from "@/lib/useNow";
  */
 function CopyRow({ label, value }: { readonly label: string; readonly value: string })
 {
-    const [copied, setCopied] = useState(false);
+    const [copied, setCopied] = useState<"copied" | "failed" | null>(null);
 
     return (
         <div className="flex items-center gap-2">
             <Input readOnly aria-label={label} value={value} className="flex-1 font-mono text-[length:var(--ui-text-xs)]" onFocus={(event) => event.target.select()} />
-            <Button type="button" variant="outline" onClick={() => void navigator.clipboard?.writeText(value).then(() => setCopied(true)).catch(() => undefined)}>
-                {copied ? "복사했어요" : `${label} 복사`}
+            <Button type="button" variant="outline" onClick={() => void (navigator.clipboard?.writeText(value) ?? Promise.reject(new Error("클립보드 없음"))).then(() => setCopied("copied")).catch(() => setCopied("failed"))}>
+                {copied === "copied" ? "복사했어요" : `${label} 복사하기`}
             </Button>
+            {copied === "failed" ? <ErrorText size="sm">복사하지 못했어요. 칸을 눌러 직접 복사해 주세요.</ErrorText> : null}
         </div>
     );
 }
@@ -56,9 +57,9 @@ function CreateForm({ onCreated }: { readonly onCreated: () => void })
     return (
         <Card className="flex flex-col gap-3 p-4">
             <ol className="flex list-decimal flex-col gap-1 pl-5 text-[length:var(--ui-text-sm)] text-muted-foreground">
-                <li>Chrome에 「OS Playground 브라우저 잇기」 확장을 설치해요.</li>
-                <li>이 브라우저의 이름을 적고 열쇠를 만들어요.</li>
-                <li>확장의 설정에 창 주소와 열쇠를 붙여 넣어요.</li>
+                <li>Chrome에 확장 「OS Playground 브라우저 연결」을 설치해요.</li>
+                <li>이 브라우저의 이름을 적고 연결 코드를 만들어요.</li>
+                <li>확장의 설정에 창 주소와 연결 코드를 붙여 넣어요.</li>
             </ol>
             <form
                 className="flex flex-wrap items-center gap-2"
@@ -85,16 +86,16 @@ function CreateForm({ onCreated }: { readonly onCreated: () => void })
                 }}
             >
                 <Input aria-label="브라우저 이름" placeholder="예: 회사 노트북" maxLength={60} className="min-w-64 flex-1" value={label} onChange={(event) => setLabel(event.target.value)} />
-                <Button type="submit" disabled={saving || label.trim() === ""}>열쇠 만들기</Button>
+                <Button type="submit" disabled={saving || label.trim() === ""}>연결 코드 만들기</Button>
             </form>
             {error === null ? null : <ErrorText size="sm">{error}</ErrorText>}
             {token === null
                 ? null
                 : (
                     <div className="flex flex-col gap-1.5">
-                        <CopyRow label="창 주소" value={window.location.origin} />
-                        <CopyRow label="열쇠" value={token} />
-                        <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">열쇠는 지금만 보여요. 잃어버리면 새로 만들어요.</p>
+                        <CopyRow key={`origin-${token}`} label="창 주소" value={window.location.origin} />
+                        <CopyRow key={token} label="연결 코드" value={token} />
+                        <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">연결 코드는 지금만 보여요. 잃어버리면 새로 만들어야 해요.</p>
                     </div>
                 )}
         </Card>
@@ -115,12 +116,12 @@ function LinkRow({ link, now, onRevoked }: { readonly link: BrowserLinkSummary; 
                 ? null
                 : (
                     <>
-                        <Button type="button" variant="ghost" aria-label={`${link.label} 끊기`} onClick={() => setAsking(true)}>끊기</Button>
+                        <Button type="button" variant="ghost" aria-label={`${link.label} 연결 끊기`} onClick={() => setAsking(true)}>연결 끊기</Button>
                         <AlertDialog open={asking} onOpenChange={setAsking}>
                             <AlertDialogContent>
                                 <AlertDialogHeader>
-                                    <AlertDialogTitle>{link.label} 브라우저를 끊을까요?</AlertDialogTitle>
-                                    <AlertDialogDescription>에이전트가 이 브라우저를 더 쓰지 못해요. 다시 이으려면 새 열쇠를 만들어요.</AlertDialogDescription>
+                                    <AlertDialogTitle>{link.label} 브라우저의 연결을 끊을까요?</AlertDialogTitle>
+                                    <AlertDialogDescription>에이전트가 이 브라우저를 더 쓰지 못해요. 다시 연결하려면 새 연결 코드를 만들어야 해요.</AlertDialogDescription>
                                 </AlertDialogHeader>
                                 <AlertDialogFooter>
                                     <AlertDialogCancel>닫기</AlertDialogCancel>
@@ -132,7 +133,7 @@ function LinkRow({ link, now, onRevoked }: { readonly link: BrowserLinkSummary; 
                                             onRevoked(link.id);
                                         }}
                                     >
-                                        끊기
+                                        연결 끊기
                                     </AlertDialogAction>
                                 </AlertDialogFooter>
                             </AlertDialogContent>
@@ -177,11 +178,11 @@ export function BrowserLinkScreen()
     };
 
     return (
-        <ScreenFrame title="브라우저 잇기">
+        <ScreenFrame title="브라우저 연결">
             <CreateForm onCreated={load} />
             {error === null ? null : <ErrorText size="sm">{error}</ErrorText>}
             <Card className="p-0">
-                <ul aria-label="이은 브라우저" aria-busy={links === undefined || undefined} className="divide-y">
+                <ul aria-label="연결한 브라우저" aria-busy={links === undefined || undefined} className="divide-y">
                     {links === undefined || now === undefined
                         ? [5, 7].map((length) => (
                             <li key={length} aria-hidden className="flex items-center gap-3 px-4 py-3">
@@ -189,7 +190,7 @@ export function BrowserLinkScreen()
                             </li>
                         ))
                         : links.length === 0
-                            ? <li className="px-4 py-3 text-muted-foreground">아직 이은 브라우저가 없어요.</li>
+                            ? <li className="px-4 py-3 text-muted-foreground">아직 연결한 브라우저가 없어요.</li>
                             : links.map((link) => <LinkRow key={link.id} link={link} now={now} onRevoked={revoke} />)}
                 </ul>
             </Card>

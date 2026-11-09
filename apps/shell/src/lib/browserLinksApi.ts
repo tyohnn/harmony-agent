@@ -6,7 +6,7 @@ import { paths } from "./paths";
 import { json, send, type Sent } from "./request";
 
 /**
- * 「브라우저 잇기」 화면이 부르는 창구와 화면에 서는 상태(2026-11-09). 열쇠의 원문은 만든 답에만 온다.
+ * 「브라우저 연결」 화면이 부르는 창구와 화면에 서는 상태(2026-11-09). 열쇠의 원문은 만든 답에만 온다.
  */
 export const BrowserLinkSummary = Schema.Struct({
     id: Schema.String,
@@ -47,8 +47,8 @@ export const linkState = (link: Pick<BrowserLinkSummary, "lastSeenAt" | "revoked
 };
 
 export const LINK_STATE_LABEL: Readonly<Record<LinkState, string>> = {
-    live: "이어짐",
+    live: "연결됨",
     idle: "꺼짐",
-    never: "기다리는 중",
-    revoked: "끊음",
+    never: "연결 전",
+    revoked: "연결 끊김",
 };

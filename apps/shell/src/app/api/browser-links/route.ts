@@ -21,7 +21,7 @@ export const POST = asSignedIn(async (request, _context: unknown, { env, person 
 
     if (Option.isNone(body))
     {
-        return Response.json({ error: "이 브라우저의 이름을 적어 주세요." }, { status: 400 });
+        return Response.json({ error: "브라우저 이름을 적어 주세요." }, { status: 400 });
     }
 
     const created = await createBrowserLink(person.userId, body.value.label, env.store);

@@ -114,6 +114,9 @@ const linkOfToken = async (token: string, store: Store): Promise<BrowserLink | u
     return link === undefined || link.revokedAt !== undefined ? undefined : link;
 };
 
+/** 확장이 보낸 열쇠가 지금 쓸 수 있는 열쇠인가. 창구가 본문을 읽기 전에 부른다 */
+export const browserLinkValid = async (token: string, store: Store): Promise<boolean> => (await linkOfToken(token, store)) !== undefined;
+
 /** 확장에 건네는 명령의 모양. 조직 · 세션 · 사람의 번호는 싣지 않는다 */
 export interface OutgoingCommand
 {

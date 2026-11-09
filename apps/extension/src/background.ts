@@ -42,13 +42,29 @@ const settings = async (): Promise<Settings | undefined> =>
     return isRecord(stored) && typeof stored.server === "string" && typeof stored.token === "string" && stored.token !== "" ? { server: stored.server, token: stored.token } : undefined;
 };
 
-/** 묶음 안의 탭. 묶음이 없으면 빈 목록이다 */
+/**
+ * 이 확장이 만든 묶음의 번호. 제목으로 찾지 않는다(보안 리뷰 2026-11-09): 사람이 같은 이름의 묶음을 만들어도 그 탭은 다루지 않는다.
+ * 브라우저를 다시 열면 묶음 번호가 바뀌므로 `storage.session` 에 둔다.
+ */
+const ownGroup = async (): Promise<number | undefined> =>
+{
+    const stored: unknown = await chrome.storage.session.get("groupId");
+    const groupId = isRecord(stored) && typeof stored.groupId === "number" ? stored.groupId : undefined;
+
+    if (groupId === undefined)
+    {
+        return undefined;
+    }
+
+    return (await chrome.tabGroups.get(groupId).catch(() => undefined)) === undefined ? undefined : groupId;
+};
+
+/** 이 확장이 만든 묶음 안의 탭. 묶음이 없으면 빈 목록이다 */
 const groupTabs = async (): Promise<ReadonlyArray<chrome.tabs.Tab>> =>
 {
-    const groups = await chrome.tabGroups.query({ title: GROUP_TITLE });
-    const tabs = await Promise.all(groups.map((group) => chrome.tabs.query({ groupId: group.id })));
+    const groupId = await ownGroup();
 
-    return tabs.flat();
+    return groupId === undefined ? [] : chrome.tabs.query({ groupId });
 };
 
 const activeTab = async (): Promise<chrome.tabs.Tab | undefined> =>
@@ -90,6 +106,7 @@ const cdp = async (tabId: number, method: string, params: Record<string, unknown
     }
     catch
     {
+        // 붙어 있지 않으면 sendCommand 가 던진다. 붙인 뒤 한 번만 다시 하고, 그래도 실패하면 그 오류가 명령의 답(error)으로 간다
         await chrome.debugger.attach(target, "1.3");
 
         return chrome.debugger.sendCommand(target, method, params);
@@ -101,6 +118,13 @@ const describeTab = (tab: chrome.tabs.Tab): Result => ({ tabId: tab.id === undef
 const open = async (input: Result): Promise<Result> =>
 {
     const url = typeof input.url === "string" ? input.url : "";
+
+    // ⚠ 서버가 이미 거른 주소지만 열쇠가 신뢰의 경계라 여기서도 http · https 만 연다
+    if (!URL.canParse(url) || !["http:", "https:"].includes(new URL(url).protocol))
+    {
+        return { error: "http · https 주소만 열 수 있어요." };
+    }
+
     const tab = await chrome.tabs.create({ url, active: true });
 
     if (tab.id === undefined)
@@ -108,12 +132,13 @@ const open = async (input: Result): Promise<Result> =>
         return { error: "탭을 열지 못했어요." };
     }
 
-    const [group] = await chrome.tabGroups.query({ title: GROUP_TITLE });
-    const groupId = await chrome.tabs.group({ tabIds: [tab.id], ...(group === undefined ? {} : { groupId: group.id }) });
+    const known = await ownGroup();
+    const groupId = await chrome.tabs.group({ tabIds: [tab.id], ...(known === undefined ? {} : { groupId: known }) });
 
-    if (group === undefined)
+    if (known === undefined)
     {
         await chrome.tabGroups.update(groupId, { title: GROUP_TITLE, color: "blue" });
+        await chrome.storage.session.set({ groupId });
     }
 
     await waitLoaded(tab.id);

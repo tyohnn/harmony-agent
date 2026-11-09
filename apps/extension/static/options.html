@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
     <meta charset="utf-8">
-    <title>OS Playground 브라우저 잇기</title>
+    <title>OS Playground 브라우저 연결</title>
     <style>
         :root { color-scheme: light dark; font-family: system-ui, sans-serif; }
         body { margin: 0; padding: 16px; min-width: 320px; display: flex; flex-direction: column; gap: 12px; }
@@ -14,10 +14,10 @@
     </style>
 </head>
 <body>
-    <label>창 주소<input id="server" type="url" placeholder="https://os-playground-alpha.vercel.app" required></label>
-    <label>잇기 열쇠<input id="token" type="password" placeholder="osb_…" autocomplete="off" required></label>
-    <p>창의 계정 메뉴 › 브라우저 잇기에서 만든 열쇠를 붙여 넣어요. 에이전트는 DM 에서만, 「OS Playground」 탭 묶음 안에서만 움직여요.</p>
-    <div class="row"><button id="save" type="button">잇기</button><button id="clear" type="button">끊기</button></div>
+    <label>창 주소<input id="server" type="url" placeholder="예: https://…" required></label>
+    <label>연결 코드<input id="token" type="password" placeholder="예: osb_…" autocomplete="off" required></label>
+    <p>창의 계정 메뉴 › 브라우저 연결에서 만든 연결 코드를 붙여 넣어요. 에이전트는 DM에서만, 「OS Playground」 탭 묶음 안에서만 쓸 수 있어요.</p>
+    <div class="row"><button id="save" type="button">연결하기</button><button id="clear" type="button">연결 끊기</button></div>
     <div id="status" role="status"></div>
     <script type="module" src="options.js"></script>
 </body>
