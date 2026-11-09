@@ -9,21 +9,11 @@ import { SidebarTrigger } from "@os-playground/ui/components/sidebar";
 import { PendingSection } from "./Pending";
 
 /**
- * 루트 메뉴(에이전트 · 팀 · 앱 · 드라이브) 아래 화면의 틀. 머리 줄(사이드바 여닫기 · 화면 이름)과 본문.
+ * 루트 메뉴(에이전트 · 팀 · 앱 · 드라이브) 아래 화면의 틀. 위쪽 머리 줄 없이 화면 제목(`PageHeader`)과 본문만 선다(2026-11-09).
  *
  * ⚠ 두 모양이다. `ScreenFrame` 은 본문을 가운데로 모으고 머리를 `PageHeader`(제목 · 단추)로 세운다.
- *    `FillScreenFrame` 은 본문을 모으지 않고 여백 없이 판을 다 쓴다(드라이브처럼 칸이 둘로 나뉘는 화면). 본문은 머리 줄 밑의 선에서 시작한다.
+ *    `FillScreenFrame` 은 본문을 모으지 않고 여백 없이 판을 다 쓴다(드라이브처럼 칸이 둘로 나뉘는 화면). 
  */
-function TopBar({ title }: { readonly title: ReactNode })
-{
-    return (
-        <div className="flex h-12 shrink-0 items-center gap-2 px-3">
-            <SidebarTrigger className="-ml-1 text-muted-foreground" aria-label="메뉴 열고 닫기" />
-            <span className="font-medium">{title}</span>
-        </div>
-    );
-}
-
 function CenteredBody({ children }: { readonly children: ReactNode })
 {
     return (
@@ -38,7 +28,6 @@ export function ScreenFrame({ title, actions, toolbar, children }: { readonly ti
 {
     return (
         <div className="flex h-full min-h-0 flex-col">
-            <TopBar title={title} />
             <CenteredBody>
                 <PageHeader title={title} actions={actions} />
                 {toolbar}
@@ -59,7 +48,6 @@ export function ScreenPending({ title, actions, children }: { readonly title?: s
 {
     return (
         <div className="flex h-full min-h-0 flex-col" aria-busy>
-            <TopBar title={title ?? <PendingText length={6} />} />
             <CenteredBody>
                 {title === undefined ? <PageHeader loading actions={actions} /> : <PageHeader title={title} actions={actions} />}
                 {children}
@@ -68,12 +56,11 @@ export function ScreenPending({ title, actions, children }: { readonly title?: s
     );
 }
 
-export function FillScreenFrame({ title, actions, children }: { readonly title: ReactNode; readonly actions?: ReactNode; readonly children: ReactNode })
+export function FillScreenFrame({ actions, children }: { readonly title: ReactNode; readonly actions?: ReactNode; readonly children: ReactNode })
 {
     return (
         <div className="flex h-full min-h-0 flex-col">
-            <TopBar title={title} />
-            <div className="flex min-h-0 flex-1 flex-col border-t border-border">
+            <div className="flex min-h-0 flex-1 flex-col">
                 {actions === undefined ? null : <div className="flex items-center gap-2 px-6 py-2">{actions}</div>}
                 {children}
             </div>
