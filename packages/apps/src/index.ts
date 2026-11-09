@@ -60,7 +60,7 @@ export type { AppBundle, AppVersion, BundleIssue, BundleRead, BundleResult, Bund
 export { addedPermissions, approveTools, CHECK_LABELS, checksPass, firstReview, move, NEGATIVE_CASES, isReviewerOf, needsReviewer, POSITIVE_CASES, readReviewDraft, RELEASE_NOTES_LIMIT, reviewInfoOf, reviewerList, ReviewInfo, skillFindings, submissionChecks, TestCase } from "./submission";
 export type { AppListing, AppSubmission, CheckName, CheckResult, Move, NewAppListing, NewAppSubmission, ReviewActor, ReviewCaller, ReviewEvent, NewReviewDraft, ReviewDraft, ReviewEventKind, ReviewRead, SubmissionStatus } from "./submission";
 export { SUBTITLE_LIMIT, TRANSLATION_DESCRIPTION_LIMIT } from "./bundle-review";
-export { ACCOUNT_FIELD_LIMIT, ACCOUNT_STEPS_LIMIT, accountMissing, accountText, accountView, mergeAccount, readReviewAccount, ReviewAccount } from "./review-account";
+export { ACCOUNT_FIELD_LIMIT, ACCOUNT_STEPS_LIMIT, ACCOUNT_URL_LIMIT, accountMissing, accountText, accountView, mergeAccount, readReviewAccount, ReviewAccount } from "./review-account";
 export type { AccountRead, ReviewAccountView } from "./review-account";
 export type { BundlePublication, BundleReview, Translation } from "./bundle-review";
 
