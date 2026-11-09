@@ -151,4 +151,38 @@ describe("사람의 브라우저 도구", () =>
         expect(await toolNamed(tools, "browser.click").call({ ref: "e9" }, caller, me)).toEqual({ ok: false, message: "브라우저가 실패했어요: e9 를 찾지 못했어요" });
         expect((await toolNamed(tools, "browser.click").call({ ref: "button" }, caller, me)).ok).toBe(false);
     });
+    it("지금 탭이 허락하지 않은 사이트면 읽거나 누르지 않고, 누른 뒤 허락하지 않은 사이트로 넘어가면 그 답을 버린다 — 허락은 처음 연 호스트 하나에만 걸리면 안 된다", async () =>
+    {
+        const person = crypto.randomUUID();
+        const token = await linkedExtension(person);
+        const seen: Array<{ kind: string; input: unknown }> = [];
+        let current = "https://docs.example.com/";
+        const tools = browserTools(extensionClock(token, (kind) =>
+        {
+            if (kind === "click")
+            {
+                current = "https://mail.example.com/inbox";
+            }
+
+            return kind === "tabs" ? { tabs: [{ tabId: "t1", url: current, active: true }] } : { url: current, text: "받은편지함의 글" };
+        }, seen));
+        const caller: ToolCaller = { sessionId: await sessionWith(person, { dm: true, said: said(person) }), instanceId: "i" };
+
+        await me.store.rememberBrowserHost(person, "docs.example.com", new Date(START).toISOString());
+
+        expect((await toolNamed(tools, "browser.snapshot").call({}, caller, me)).ok).toBe(true);
+
+        const clicked = await toolNamed(tools, "browser.click").call({ ref: "e1" }, caller, me);
+
+        expect(clicked).toEqual({ ok: false, message: expect.stringContaining("mail.example.com") });
+        expect(JSON.stringify(clicked)).not.toContain("받은편지함의 글");
+
+        const kinds = seen.length;
+        const read = await toolNamed(tools, "browser.snapshot").call({}, caller, me);
+
+        expect(read).toEqual({ ok: false, message: expect.stringContaining("mail.example.com") });
+        expect(seen.slice(kinds).map((each) => each.kind)).toEqual(["tabs"]);
+        expect((await toolNamed(tools, "browser.type").call({ ref: "e2", text: "보낼 글" }, caller, me)).ok).toBe(false);
+        expect(seen.some((each) => each.kind === "type")).toBe(false);
+    });
 });
