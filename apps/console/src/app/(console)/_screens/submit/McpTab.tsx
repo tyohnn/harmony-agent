@@ -17,7 +17,7 @@ import { ConnectSheet } from "./ConnectSheet";
 import { useConnectorActions } from "./useConnectorActions";
 
 /**
- * 제출 화면의 MCP 탭. ChatGPT 의 MCP 탭처럼 서버 카드(주소 · 인증 · 도메인 확인, 다시 연결 · 다시 스캔 · mcp.json 내려받기) · 도구 목록을 두고,
+ * 제출 화면의 MCP 탭. ChatGPT 의 MCP 탭처럼 서버 카드(주소 · 연결 · 도메인 확인, 다시 연결 · 다시 스캔 · mcp.json 내려받기) · 도구 목록을 두고,
  * 「다시 연결」이 「MCP 서버 연결」 시트를 연다. 커넥터 등록부의 창구(목록 · 스캔 · 도메인 확인 · 등록)를 그대로 쓴다.
  *
  * ⚠ 묶음의 MCP 서버는 하나다(ChatGPT 와 같다). 고를 것이 없어 서버 고르기와 「MCP 키」(서버 이름) 칸은 두지 않는다.
@@ -85,7 +85,7 @@ export function McpTab({ version, availability, onChanged }: McpTabProps)
                             <dd className="break-all">{server.url}</dd>
                         </div>
                         <div className="flex flex-col gap-1">
-                            <dt className="text-muted-foreground">인증</dt>
+                            <dt className="text-muted-foreground">연결</dt>
                             <dd data-slot="mcp-auth">{rows === null ? <BadgeSlot /> : <StatusBadge tone={tools.tone} label={row === undefined ? "등록 전" : tools.label} />}</dd>
                         </div>
                         <div className="flex flex-col gap-1">
