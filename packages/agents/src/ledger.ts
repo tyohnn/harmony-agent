@@ -94,6 +94,8 @@ export interface LedgerState
     appCalls: Array<AppCall>;
     /** 알림 번호마다 받은편지함의 알림 */
     notifications: Record<string, Notification>;
+    /** 사람마다의 읽음(2026-11-09). 알림 번호 → 사람 번호 → 읽은 때. 조직의 알림만 가리킨다 */
+    notificationReads: Record<string, Record<string, string>>;
     /** 번호마다 앱이 청한 다시 깨우기 */
     appWakes: Record<string, AppWake>;
     /** 번호마다 채널의 계획의 작업(2026-11-06) */
@@ -204,6 +206,7 @@ export const emptyLedger = (): LedgerState => ({
     appGrants: {},
     appCalls: [],
     notifications: {},
+    notificationReads: {},
     appWakes: {},
     planItems: {},
     sessionWakes: {},

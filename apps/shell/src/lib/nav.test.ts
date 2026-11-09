@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { activeHref, channelOf, layerOf, sidebarSections, waitingCount } from "./nav";
+import { activeHref, activityBadge, channelOf, layerOf, sidebarSections, waitingCount } from "./nav";
 
 describe("사이드바의 겹", () =>
 {
@@ -104,7 +104,7 @@ describe("맨 위 겹의 묶음", () =>
         expect([...sections.directs, ...(sections.me === undefined ? [] : [sections.me])].map((direct) => direct.dmSessionId)).not.toContain("s-3");
     });
 
-    it("「내 활동」의 배지는 승인을 기다리는 세션의 수다", () =>
+    it("승인을 기다리는 세션의 수를 센다", () =>
     {
         expect(waitingCount(sessions)).toBe(4);
     });
@@ -132,5 +132,15 @@ describe("켜진 메뉴", () =>
 
         expect(activeHref(teams, "/teams")).toBe("/teams");
         expect(activeHref(teams, "/teams/t-1/settings")).toBeUndefined();
+    });
+});
+
+describe("「내 활동」의 배지", () =>
+{
+    it("배지는 승인을 기다리는 요청과 읽지 않은 알림을 더한 수이고, 읽어 주는 이름은 둘을 나눠 적는다", () =>
+    {
+        expect(activityBadge("내 활동", 1, 2)).toEqual({ count: 3, label: "내 활동, 승인을 기다리는 요청 1개, 읽지 않은 알림 2개" });
+        expect(activityBadge("내 활동", 0, 2)).toEqual({ count: 2, label: "내 활동, 읽지 않은 알림 2개" });
+        expect(activityBadge("내 활동", 0, 0)).toEqual({ count: 0, label: "내 활동" });
     });
 });
