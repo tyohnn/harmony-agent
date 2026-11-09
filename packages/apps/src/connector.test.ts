@@ -186,6 +186,22 @@ describe("도메인 소유 확인", () =>
         expect(challengeUrl(server, "https://other.com")).toBe("https://api.todo.example.com/.well-known/os-playground-challenge");
     });
 
+    it("도전 주소의 포트는 서버 주소와 같아야 하고, 상위 호스트면 기본 포트여도 된다", () =>
+    {
+        expect(readChallengeBase("https://mcp.example.com/mcp", "https://mcp.example.com:9443").ok).toBe(false);
+        expect(readChallengeBase("https://mcp.example.com/mcp", "https://example.com:9443").ok).toBe(false);
+        expect(readChallengeBase("https://mcp.example.com:8443/mcp", "https://example.com")).toEqual({ ok: true, origin: "https://example.com" });
+        expect(readChallengeBase("https://mcp.example.com:8443/mcp", "https://mcp.example.com:8443")).toEqual({ ok: true, origin: "https://mcp.example.com:8443" });
+    });
+
+    it("여럿이 나눠 쓰는 공용 접미사(co.uk · github.io · vercel.app)로는 올라가지 않고, 그 아래의 내 도메인은 받는다", () =>
+    {
+        expect(readChallengeBase("https://victim.github.io/mcp", "https://github.io").ok).toBe(false);
+        expect(readChallengeBase("https://x.y.co.uk/mcp", "https://co.uk").ok).toBe(false);
+        expect(readChallengeBase("https://app.vercel.app/mcp", "https://vercel.app").ok).toBe(false);
+        expect(readChallengeBase("https://x.y.co.uk/mcp", "https://y.co.uk")).toEqual({ ok: true, origin: "https://y.co.uk" });
+    });
+
     it("토큰이 다르면 확인되지 않고, 끝의 줄바꿈은 견주지 않는다", () =>
     {
         expect(challengeMatches("abc\n", "abc")).toBe(true);

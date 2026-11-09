@@ -65,7 +65,10 @@ export interface Connector
     /** 로고. 창의 정적 파일 경로(`/connector-logos/<이름>.svg`)이고 운영 카탈로그만 둔다. 없으면 화면은 이름의 첫 글자로 선다 */
     readonly logo?: string;
     readonly status: ConnectorStatus;
-    /** 도메인 소유를 마지막으로 확인한 때(제출의 조건). 다시 확인하다 토큰이 사라졌으면 비운다 */
+    /**
+     * 도메인 소유를 마지막으로 확인한 때. 한 번 서면 비우지 않는다: 다시 확인하다 토큰이 사라지면 상태만 `registered` 로 돌아가고 커넥터는 그 프로필의 것으로
+     * 남는다(남이 가져가지 못한다). 제출의 조건은 상태 `verified` 다
+     */
     readonly verifiedAt?: string;
     /** 도전 토큰을 둘 origin(`readChallengeBase` 를 지난 것). 없으면 서버 주소의 origin 이다 */
     readonly challengeBase?: string;
@@ -325,10 +328,25 @@ export type ChallengeBaseRead = { readonly ok: true; readonly origin: string } |
 const IP_HOST = /^(\d{1,3}(\.\d{1,3}){3}|\[.*\])$/;
 
 /**
+ * 도전 주소로 올라가지 못하는 공용 접미사. 그 아래를 남남이 나눠 쓰는 도메인이라 그 뿌리를 쥐었다는 것이 그 아래 서버의 주인이라는 증명이 되지 않는다.
+ * 공용 접미사 목록(PSL) 전체가 아니라 흔한 국가 2단계와 호스팅의 짧은 목록이다(도메인 패키지에 바깥 라이브러리를 넣지 않는다).
+ */
+const PUBLIC_SUFFIXES: ReadonlySet<string> = new Set([
+    "co.uk", "org.uk", "ac.uk", "gov.uk", "co.jp", "ne.jp", "or.jp", "co.kr", "or.kr", "ne.kr", "go.kr", "ac.kr",
+    "com.au", "net.au", "org.au", "com.br", "com.cn", "com.tw", "co.nz", "co.in",
+    "github.io", "gitlab.io", "vercel.app", "netlify.app", "pages.dev", "workers.dev", "herokuapp.com", "fly.dev", "onrender.com",
+    "web.app", "firebaseapp.com", "appspot.com", "cloudfront.net", "amazonaws.com", "azurewebsites.net", "blogspot.com",
+    "ngrok.io", "ngrok-free.app", "glitch.me", "repl.co", "surge.sh", "now.sh", "deno.dev", "supabase.co",
+]);
+
+const HTTPS_ONLY = "토큰을 둘 주소는 https로 시작해야 해요.";
+
+/**
  * 도전 주소(Challenge Base URL)를 읽는다. ChatGPT 와 같이 MCP 서버의 호스트이거나 점 경계로 끝이 맞는 상위 호스트의 origin 이고 경로는 버린다.
  *
  * ⚠ https 만 받는다. 서버 주소와 같은 호스트일 때만 그 주소의 스킴(개발의 http)을 따른다. IP 주소와 localhost 는 서버와 같은 호스트일 때만 받는다.
- * ⚠ 상위 호스트는 개발자가 그 상위 도메인을 쥐었다는 증명이다. 점이 없는 호스트(공용 접미사 꼴의 `com`)로는 올라가지 않는다.
+ * ⚠ 포트는 서버 주소와 같거나, 상위 호스트면 기본 포트여도 된다. 같은 호스트의 다른 포트를 쥔 사람이 확인을 지나지 못하게 한다.
+ * ⚠ 상위 호스트는 개발자가 그 상위 도메인을 쥐었다는 증명이다. 점이 없는 호스트(`com`)와 공용 접미사(`co.uk` · `github.io`)로는 올라가지 않는다.
  */
 export const readChallengeBase = (serverUrl: string, base: string): ChallengeBaseRead =>
 {
@@ -337,7 +355,7 @@ export const readChallengeBase = (serverUrl: string, base: string): ChallengeBas
 
     if (server === undefined || given === undefined)
     {
-        return { ok: false, reason: "도전 주소의 모양을 확인해 주세요." };
+        return { ok: false, reason: "주소 모양이 맞지 않아요. https://example.com 처럼 적어 주세요." };
     }
 
     const host = given.hostname.toLowerCase();
@@ -345,20 +363,30 @@ export const readChallengeBase = (serverUrl: string, base: string): ChallengeBas
 
     if (host === serverHost)
     {
-        return given.protocol === "https:" || given.protocol === server.protocol ? { ok: true, origin: given.origin } : { ok: false, reason: "도전 주소는 https 로 시작해 주세요." };
+        if (given.protocol !== "https:" && given.protocol !== server.protocol)
+        {
+            return { ok: false, reason: HTTPS_ONLY };
+        }
+
+        return given.port === server.port ? { ok: true, origin: given.origin } : { ok: false, reason: "토큰을 둘 주소의 포트는 서버 주소와 같아야 해요." };
     }
 
     if (given.protocol !== "https:")
     {
-        return { ok: false, reason: "도전 주소는 https 로 시작해 주세요." };
+        return { ok: false, reason: HTTPS_ONLY };
     }
 
     if (IP_HOST.test(host) || host === "localhost" || !host.includes(".") || !serverHost.endsWith(`.${host}`))
     {
-        return { ok: false, reason: "도전 주소는 MCP 서버의 호스트이거나 그 상위 호스트여야 해요." };
+        return { ok: false, reason: "서버 주소와 같은 도메인이거나 그 상위 도메인이어야 해요." };
     }
 
-    return { ok: true, origin: given.origin };
+    if (PUBLIC_SUFFIXES.has(host))
+    {
+        return { ok: false, reason: "여럿이 나눠 쓰는 도메인(예: github.io)에는 둘 수 없어요. 내 도메인을 적어 주세요." };
+    }
+
+    return given.port === "" || given.port === server.port ? { ok: true, origin: given.origin } : { ok: false, reason: "토큰을 둘 주소의 포트는 서버 주소와 같아야 해요." };
 };
 
 /** 도전 토큰을 둘 자리. 고른 도전 주소나 커넥터 호스트의 뿌리다(ChatGPT 의 `/.well-known/openai-apps-challenge` 와 같은 모양) */
