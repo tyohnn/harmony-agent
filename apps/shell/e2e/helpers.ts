@@ -57,15 +57,13 @@ export const say = async (page: Page, text: string): Promise<void> =>
     await composer(page).press("Enter");
 };
 
-/** 승인 카드가 서는 대로 「허용」을 누르고, 차례가 끝나 입력칸이 쉴 때까지 기다린다 */
-export const approveAll = async (page: Page, count: number): Promise<void> =>
+/** 지금 화면의 세션이 일하는 작업 폴더의 README. 테이프로 돈 차례는 도구가 진짜로 돌아서 파일로 잰다 */
+export const readmeText = async (page: Page): Promise<string> =>
 {
-    for (let index = 0; index < count; index += 1)
-    {
-        await page.getByRole("button", { name: "허용", exact: true }).click();
-    }
+    const id = page.url().split("/").at(-1) ?? "";
+    const body = (await (await page.request.get(`/api/sessions/${id}/files/content?path=README.md`)).json()) as { readonly text?: string };
 
-    await idle(page);
+    return body.text ?? "";
 };
 
 /** 승인 카드가 몇 번 설지 모를 때. 답하지 않은 카드의 「허용」을 누르고, 입력칸이 쉬면 멈춘다. 답한 카드의 단추는 꺼진 채 남는다 */

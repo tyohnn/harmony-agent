@@ -1,9 +1,10 @@
 import { expect, test } from "@playwright/test";
 
-import { approveAll, BUSY, composer, idle, README, REMOVE, REMOVE_FOLLOW_UP, say, send, transcript } from "./helpers";
+import { approveUntilIdle, BUSY, composer, idle, README, readmeText, REMOVE, REMOVE_FOLLOW_UP, say, send, transcript } from "./helpers";
 
 /**
  * 도는 동안의 입력칸. 대기열 · 지금 보내기 · 멈춤, 그리고 답글(발췌).
+ * ⚠ 테이프 `recordings/readme-fix` · `remove-command` 로 돈다. 모델의 답만 테이프에서 오고 도구는 진짜로 돌아서, 답의 글이 아니라 작업 폴더의 파일로 잰다.
  */
 test.describe("입력칸", () =>
 {
@@ -32,10 +33,11 @@ test.describe("입력칸", () =>
         await expect(queued).toContainText(REMOVE_FOLLOW_UP);
         await expect(queued).toContainText("대기 중");
 
-        await approveAll(page, 3);
+        await approveUntilIdle(page);
 
         await expect(queued).toHaveCount(0);
-        await expect(transcript(page).getByText("README에는 이미 앞 단계에서 넣어 두었어요", { exact: false })).toBeVisible();
+        await expect(transcript(page).getByText(REMOVE_FOLLOW_UP)).toBeVisible();
+        expect(await readmeText(page)).toContain("remove");
     });
 
     test("대기열의 말을 「지금 보내기」 하면 도는 차례를 멈추고 그 말을 바로 보낸다", async ({ page }) =>
@@ -47,8 +49,8 @@ test.describe("입력칸", () =>
         await page.getByRole("button", { name: "지금 보내기" }).click();
 
         await expect(transcript(page).getByText("멈췄어요")).toBeVisible();
-        await expect(transcript(page).getByText("README에는 이미 앞 단계에서 넣어 두었어요", { exact: false })).toBeVisible();
-        await idle(page);
+        await expect(transcript(page).getByText(REMOVE_FOLLOW_UP)).toBeVisible();
+        await approveUntilIdle(page);
     });
 
     test("대기열에서 뺀 말은 나가지 않는다", async ({ page }) =>
@@ -60,14 +62,14 @@ test.describe("입력칸", () =>
         await page.getByRole("button", { name: "대기열에서 빼기" }).click();
         await expect(page.locator('[data-slot="queued"]')).toHaveCount(0);
 
-        await approveAll(page, 1);
+        await approveUntilIdle(page);
         await expect(transcript(page).getByText("보내지 않을 말")).toHaveCount(0);
     });
 
     test("답의 글을 골라 「답글」을 누르면 입력칸에 발췌로 붙고, 뺄 수 있다", async ({ page }) =>
     {
         await send(page, README);
-        await approveAll(page, 1);
+        await approveUntilIdle(page);
 
         const paragraph = transcript(page).locator('[data-slot="markdown"] p').last();
 
@@ -78,7 +80,7 @@ test.describe("입력칸", () =>
         const excerpt = page.locator('[data-slot="composer"] [data-slot="excerpt"]');
 
         await expect(excerpt).toContainText("발췌");
-        await expect(excerpt).toContainText("커밋");
+        await expect(excerpt).toContainText((await paragraph.innerText()).slice(0, 10));
 
         await page.getByRole("button", { name: "발췌 빼기" }).click();
         await expect(excerpt).toHaveCount(0);
