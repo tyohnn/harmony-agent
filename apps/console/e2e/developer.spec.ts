@@ -102,10 +102,9 @@ test("개발자가 콘솔에서 묶음을 올려 내고, 심사자가 승인해 
     const connect = page.getByRole("dialog", { name: "MCP 서버 연결" });
 
     await expect(connect.getByLabel("MCP 서버 주소")).toHaveValue(url);
-    await expect(connect.locator('[data-slot="domain-status"]')).toHaveText("도메인을 확인했어요");
+    await expect(connect.locator('[data-slot="domain-status"]')).toHaveText("확인했어요");
     // 확인한 뒤에도 증명 토큰을 보인다(서버의 파일을 그대로 두게)
     await expect(connect.locator('[data-slot="domain-proof"] [data-slot="challenge-token"]')).not.toBeEmpty();
-    await expect(connect.locator('[data-slot="domain-checked"]')).toContainText("마지막 확인");
     await connect.locator('[data-slot="domain-proof"]').scrollIntoViewIfNeeded();
     await page.screenshot({ path: test.info().outputPath("console-mcp.png") });
     await connect.getByRole("button", { name: "닫기" }).click();

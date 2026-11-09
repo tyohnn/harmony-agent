@@ -53,8 +53,18 @@ export const toolsBadge = (scan: ScanView | undefined): Badge =>
 };
 
 /** 도메인 확인의 상태 */
-export const domainBadge = (row: DevConnectorRow | undefined): Badge =>
-    row === undefined ? { label: "커넥터 등록 필요", tone: "warning" } : row.connector.status === "verified" ? { label: "도메인 확인됨", tone: "success" } : { label: "도메인 확인 필요", tone: "neutral" };
+/** 도메인 확인의 처지. 한 번 확인했는데 다시 확인하다 토큰을 찾지 못했으면 `lapsed` 다(커널의 `rescanConnector` 가 상태만 돌리고 확인한 때는 둔다) */
+export const domainState = (row: DevConnectorRow | undefined): "none" | "unverified" | "lapsed" | "verified" =>
+    row === undefined ? "none" : row.connector.status === "verified" ? "verified" : row.connector.verifiedAt === undefined || row.connector.status === "broken" ? "unverified" : "lapsed";
+
+const DOMAIN_BADGES: Readonly<Record<ReturnType<typeof domainState>, Badge>> = {
+    none: { label: "커넥터 등록 필요", tone: "warning" },
+    unverified: { label: "도메인 확인 필요", tone: "neutral" },
+    lapsed: { label: "도메인 다시 확인 필요", tone: "warning" },
+    verified: { label: "도메인 확인됨", tone: "success" },
+};
+
+export const domainBadge = (row: DevConnectorRow | undefined): Badge => DOMAIN_BADGES[domainState(row)];
 
 /**
  * 도메인 확인 칸이 보일 도전 주소. 적은 도전 주소가 받는 모양이면 그 origin 의 잘 알려진 주소이고, 비웠으면 서버가 준 주소이며, 받지 않는 모양이면

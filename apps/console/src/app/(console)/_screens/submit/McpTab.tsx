@@ -95,7 +95,7 @@ export function McpTab({ version, availability, onChanged }: McpTabProps)
     {
         if (row !== undefined)
         {
-            act("verify", () => send(Schema.Unknown, paths.devConnectorVerifyApi(row.connector.id), json("POST", base.trim() === "" ? {} : { base: base.trim() })), "도메인을 확인했어요.", "도메인을 확인하지 못했어요. 잠시 뒤 다시 해 주세요.");
+            act("verify", () => send(Schema.Unknown, paths.devConnectorVerifyApi(row.connector.id), json("POST", { base: base.trim() })), "도메인을 확인했어요.", "도메인을 확인하지 못했어요. 잠시 뒤 다시 해 주세요.");
         }
     };
 
@@ -194,7 +194,7 @@ export function McpTab({ version, availability, onChanged }: McpTabProps)
                         </Table>
                     )}
             </section>
-            <ConnectSheet open={sheet} onOpenChange={setSheet} url={server.url} row={row} busy={busy} note={note} onScan={scan} onVerify={verify} onRegister={register} />
+            <ConnectSheet key={row?.connector.id ?? "none"} open={sheet} onOpenChange={setSheet} url={server.url} row={row} busy={busy} note={note} onScan={scan} onVerify={verify} onRegister={register} />
         </div>
     );
 }

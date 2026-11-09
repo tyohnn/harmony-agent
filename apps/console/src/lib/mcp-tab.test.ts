@@ -37,6 +37,8 @@ describe("MCP 탭", () =>
         expect(domainBadge(undefined).label).toBe("커넥터 등록 필요");
         expect(domainBadge(row("a", "https://x")).label).toBe("도메인 확인 필요");
         expect(domainBadge(row("a", "https://x", "verified")).label).toBe("도메인 확인됨");
+        // 한 번 확인했는데 다시 확인하다 토큰을 찾지 못했으면 다시 확인할 것이다
+        expect(domainBadge({ ...row("a", "https://x"), connector: { ...row("a", "https://x").connector, verifiedAt: "2026-11-01T00:00:00.000Z" } }).label).toBe("도메인 다시 확인 필요");
     });
 
     it("도구 줄은 주석을 읽기 · 쓰기 · 지움 · 화면으로 붙이고, 스캔이 든 것은 그 도구에 단다", () =>
