@@ -99,7 +99,7 @@ export function InboxList()
                                 <span className="font-medium">{notice.title}</span>
                                 {notice.body === undefined ? null : <span className="whitespace-pre-wrap text-[length:var(--ui-text-sm)]">{notice.body}</span>}
                                 <span className="text-[length:var(--ui-text-sm)] text-muted-foreground">
-                                    {noticeFrom(notice.source, deployments)} · {wallTimeOf(notice.createdAt)}
+                                    {[noticeFrom(notice.source, deployments), wallTimeOf(notice.createdAt)].filter((part) => part !== undefined).join(" · ")}
                                     {link === undefined ? null : <> · <Link href={link.href} className="text-primary hover:underline" onClick={notice.readAt === undefined ? () => markRead(notice.id) : undefined}>{link.label}</Link></>}
                                 </span>
                             </span>

@@ -56,6 +56,9 @@ function useWaiting(pathname: string): number
     return badge;
 }
 
+/** 읽지 않은 알림을 다시 세는 주기 */
+const UNREAD_MS = 30_000;
+
 /** 지금 조직에서 부른 사람이 읽지 않은 알림의 수. 주소가 바뀔 때와 30초마다 다시 센다(알림은 이 화면이 모르는 사이에 온다) */
 function useUnread(pathname: string): number
 {
@@ -90,8 +93,6 @@ function useUnread(pathname: string): number
 
     return unread;
 }
-
-const UNREAD_MS = 30_000;
 
 function Tile({ href, label, icon: Icon, active, transition = false, badge }: {
     readonly href: string;
