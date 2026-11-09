@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState, type ClipboardEvent, type DragEvent } from "react";
+import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent } from "react";
 
 import { Button } from "@os-playground/ui/components/button";
 import { Textarea } from "@os-playground/ui/components/textarea";
@@ -9,13 +9,13 @@ import { modelOf, type TurnOptions } from "@os-playground/session";
 
 import { Excerpts } from "@/components/transcript/turns";
 import { keyAction, MAX_UPLOAD_BYTES, placeholderFor, slashMatches } from "@/lib/composer";
-import { caretPoint } from "@/lib/caret";
 import { addMention, mentionKey, mentionMatches, mentionQuery, withoutQuery, type Mention, type MentionCandidate } from "@/lib/mentions";
 
 import { MentionChips, MentionList } from "./MentionParts";
 import { readUpload, type Upload } from "@/lib/sessionApi";
 
 import { ContextRing, ModeMenu, ModelMenu, PlusMenu } from "./menus";
+import { anchorPlacement, useMentionAnchor } from "./useMentionAnchor";
 import { useDictation } from "./useDictation";
 
 /**
@@ -70,7 +70,6 @@ export function Composer(props: ComposerProps)
     const [mentions, setMentions] = useState<ReadonlyArray<Mention>>([]);
     const box = useRef<HTMLTextAreaElement>(null);
     const frame = useRef<HTMLDivElement>(null);
-    const [anchor, setAnchor] = useState<{ readonly left: number; readonly top: number } | undefined>(undefined);
     const picker = useRef<HTMLInputElement>(null);
     const counter = useRef(0);
     const dictation = useDictation((heard) => setText((current) => (current === "" ? heard : `${current} ${heard}`)));
@@ -78,25 +77,9 @@ export function Composer(props: ComposerProps)
     const found = matches === undefined && props.mentionCandidates !== undefined ? mentionMatches(text, props.mentionCandidates, mentions) : undefined;
     const hasExtras = attached.length + excerpts.length + mentions.length > 0;
 
-    // ⚠ `@` 목록은 입력칸 상자 밖, 적는 `@` 가 선 줄 바로 위에 뜬다(채널 입력칸과 같다). 글이 바뀌면 줄이 바뀔 수 있어 다시 잰다
+    // ⚠ `@` 목록은 입력칸 상자 밖, 적는 `@` 가 선 줄 바로 위에 뜬다(채널 입력칸과 같다)
     const query = found === undefined ? undefined : mentionQuery(text);
-
-    useLayoutEffect(() =>
-    {
-        const node = box.current;
-        const outer = frame.current;
-
-        if (query === undefined || node === null || outer === null)
-        {
-            setAnchor(undefined);
-
-            return;
-        }
-
-        const point = caretPoint(node, text.length - query.length - 1);
-
-        setAnchor({ left: Math.max(0, Math.min(node.offsetLeft + point.left, outer.clientWidth - MENTION_WIDTH)), top: node.offsetTop + point.top });
-    }, [query, text]);
+    const placement = anchorPlacement(useMentionAnchor(box, frame, query === undefined ? undefined : text.length - query.length - 1, text, MENTION_WIDTH));
 
     useEffect(() => () => attached.forEach((item) => item.preview !== undefined && URL.revokeObjectURL(item.preview)), [attached]);
 
@@ -197,11 +180,7 @@ export function Composer(props: ComposerProps)
                 {found === undefined
                     ? null
                     : (
-                        <div
-                            data-slot="mention-popover"
-                            className={`absolute w-80 rounded-lg shadow-md ${anchor === undefined ? "bottom-full left-0 mb-1" : ""}`}
-                            style={anchor === undefined ? undefined : { left: anchor.left, top: anchor.top, transform: "translateY(calc(-100% - 0.25rem))" }}
-                        >
+                        <div data-slot="mention-popover" className={`absolute w-80 rounded-lg shadow-md ${placement.className}`} {...(placement.style === undefined ? {} : { style: placement.style })}>
                             <MentionList found={found} highlight={highlight} onPick={pickMention} />
                         </div>
                     )}

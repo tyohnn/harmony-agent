@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useId, useRef, useState, type ReactNode } from "react";
 
 import Link from "next/link";
 
@@ -11,9 +11,9 @@ import { objectOf } from "@os-playground/session";
 import { Separator } from "@os-playground/ui/components/separator";
 import { AtSign, Bold, Bot, Code, Italic, Link as LinkIcon, List, ListOrdered, Quote, Send } from "@os-playground/ui/icons";
 
-import { caretPoint } from "@/lib/caret";
 import { applyFormat, applyMention, groupOf, mentionQuery, mentionSuggestions, type CandidateGroup, type Edited, type Format } from "@/lib/channel";
 import type { ChannelCandidate } from "@/lib/channelApi";
+import { useMentionAnchor } from "@/components/composer/useMentionAnchor";
 
 /**
  * 채널의 입력칸. Slack 의 입력칸을 따른다(화면 사진): 위에 서식 줄(굵게 · 기울임 · 취소선 | 링크 · 목록 · 번호 목록 · 인용 · 코드),
@@ -70,7 +70,6 @@ export function ChannelComposer({ placeholder = "", label = "메시지", candida
     const field = useRef<HTMLTextAreaElement>(null);
     const box = useRef<HTMLDivElement>(null);
     const listId = useId();
-    const [anchor, setAnchor] = useState<{ readonly left: number; readonly top: number } | undefined>(undefined);
     const [text, setText] = useState("");
     const [cursor, setCursor] = useState(0);
     const [toolbar, setToolbar] = useState(true);
@@ -86,23 +85,8 @@ export function ChannelComposer({ placeholder = "", label = "메시지", candida
     const current = Math.min(highlight, Math.max(found.length - 1, 0));
     const at = open ? query.start : undefined;
 
-    // ⚠ 목록을 `@` 의 자리에 세운다. 글이 바뀌면 줄이 바뀔 수 있어 그 `@` 의 자리를 그릴 때마다 다시 잰다
-    useLayoutEffect(() =>
-    {
-        const node = field.current;
-        const frame = box.current;
-
-        if (at === undefined || node === null || frame === null)
-        {
-            setAnchor(undefined);
-
-            return;
-        }
-
-        const point = caretPoint(node, at);
-
-        setAnchor({ left: Math.max(0, Math.min(node.offsetLeft + point.left, frame.clientWidth - MENTION_POPOVER_WIDTH)), top: node.offsetTop + point.top });
-    }, [at, text]);
+    // ⚠ 목록을 `@` 의 자리에 세운다(`useMentionAnchor`, 세션 입력칸과 같다)
+    const anchor = useMentionAnchor(field, box, at, text, MENTION_POPOVER_WIDTH);
 
     const place = channelName === undefined ? "이 채널" : `#${channelName}`;
 
