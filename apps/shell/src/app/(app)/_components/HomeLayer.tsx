@@ -20,7 +20,7 @@ import { NavPendingRows, NavSection } from "./NavSection";
  * 그 아래 배포마다 한 줄)가 선다.
  *
  * ⚠ 루트 메뉴(누르면 2차 겹으로 들어간다)는 이 겹이 아니라 셸의 아이콘 줄에 선다(`IconNav`, Slack 의 홈 · DM · 내 활동 줄).
- * ⚠ 채널은 공개면 #, 비공개면 🔒 다(12b). 비공개 팀은 이름 뒤에 🔒 를 단다. 목록에는 들어온 사람이 볼 수 있는 팀과 채널만 선다.
+ * ⚠ 채널은 공개면 #, 비공개면 🔒 다(12b). 팀도 채널처럼 줄 앞에 같은 표시를 단다. 목록에는 들어온 사람이 볼 수 있는 팀과 채널만 선다.
  * ⚠ **DM 한 줄은 그 배포와 나의 대화 하나다**(2026-11-08). DM 세션이 있으면 그 세션으로, 없으면 그 배포에게 첫 말을 보낼 화면으로 간다.
  *    맨 위는 「나」 자리였던 하모니와의 DM 이다. 「최근 세션」 묶음은 걷었다.
  * ⚠ 「팀」 묶음 머리의 돋보기는 「팀 둘러보기」 창(`BrowseTeamsDialog`)을 연다. 창의 상태는 이 겹이 쥔다.
@@ -94,19 +94,14 @@ export function HomeLayer({ pathname, current, activeSession, sections, onSearch
                     ? <NavPendingRows />
                     : (
                         <>
-                        {sections.teams.map((team) =>
-                        {
-                            const Mark = team.closed ? Lock : Hash;
-
-                            return (
-                                <SidebarMenuItem key={team.id}>
-                                    <SidebarMenuButton render={<Link href={paths.team(team.id)} />} isActive={current?.kind === "team" && current.id === team.id}>
-                                        <Mark aria-hidden />
-                                        <span className="truncate">{team.name}</span>
-                                    </SidebarMenuButton>
-                                </SidebarMenuItem>
-                            );
-                        })}
+                        {sections.teams.map((team) => (
+                            <SidebarMenuItem key={team.id}>
+                                <SidebarMenuButton render={<Link href={paths.team(team.id)} />} isActive={current?.kind === "team" && current.id === team.id}>
+                                    {team.closed ? <Lock aria-label="비공개" /> : <Hash aria-hidden />}
+                                    <span className="truncate">{team.name}</span>
+                                </SidebarMenuButton>
+                            </SidebarMenuItem>
+                        ))}
                         {sections.teams.length === 0 ? <li className="px-2 py-1 text-[length:var(--ui-text-xs)] text-muted-foreground">팀을 만들면 팀 채널이 생겨요.</li> : null}
                         </>
                     )}
