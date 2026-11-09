@@ -6,9 +6,7 @@ import {
     codeExchangeBody,
     ownsConnector,
     readCallback,
-    readRegistration,
     readTokens,
-    registrationRequest,
     requestedScope,
     resourceCovers,
     type AppTokens,
@@ -20,11 +18,11 @@ import {
 } from "@os-playground/apps";
 import { Option, Schema } from "effect";
 
-import { CLIENT_NAME, FLOW_TTL_MS, PendingFlow, pkcePair, safeReturnTo } from "./app-auth/flow";
+import { FLOW_TTL_MS, PendingFlow, pkcePair, registerClient, safeReturnTo } from "./app-auth/flow";
 import { openSecrets, openVault, sealJson, TokenSecrets, type Bearer, type Vault } from "./app-auth/credentials";
 import { bearerOfLine, type TokenLedger } from "./app-auth/token-refresh";
 import { discover, type DiscoveryFailure } from "./app-auth/discovery";
-import { postForm, postJson } from "./app-auth/http";
+import { postForm } from "./app-auth/http";
 import { personOf, type KernelConfig } from "./config";
 import { unseal } from "./vault";
 
@@ -34,8 +32,8 @@ import { unseal } from "./vault";
  *
  * ⚠ **연결은 커넥터 주인 프로필 하나의 것이다.** 남의 커넥터와 운영 커넥터는 맺지 못하고, 다시 스캔(사람 · 하루 한 번 · 제출 전 검사)은 커넥터 주인의
  *    연결을 쓴다. 조직의 앱 금고(`app_credential`)와 섞지 않는다.
- * ⚠ **등록은 동적 등록(DCR)뿐이다.** 콜백은 콘솔의 주소(`connectorCallbackUrl`, `OS_CONSOLE_URL`)이고 시트에 보여 개발자가 제 인가 서버에 미리
- *    적을 수 있다. 같은 인가 서버 · 같은 콜백으로 받은 클라이언트 번호는 다시 쓴다.
+ * ⚠ **등록은 동적 등록(DCR)뿐이고 연결을 시작할 때마다 새로 한다**(`registerClient`). 콜백은 콘솔의 주소(`connectorCallbackUrl`, `OS_CONSOLE_URL`)이고
+ *    시트에 보여 개발자가 제 인가 서버에 미리 적을 수 있다.
  * ⚠ 흐름과 토큰은 `KERNEL_VAULT_KEY` 로 봉인한다. 문맥은 (커넥터, 프로필, 쓰임)이라 다른 줄의 봉인한 글을 옮겨 붙여도 풀리지 않는다.
  * ⚠ 흐름은 10분 뒤에 끝나고, state 가 다른 콜백은 흐름을 지우지 않는다(`connect.ts` 와 같다).
  * ⚠ **프로덕션에서 `OS_CONSOLE_URL` 이 없으면 연결을 열지 않는다**(`unconfigured`). 로컬 주소가 개발자의 인가 서버에 등록되지 않게 한다.
@@ -88,20 +86,6 @@ export type ConnectorConnectFailure = "missing" | "forbidden" | "vault" | "uncon
 
 export type ConnectorConnectStart = { readonly ok: true; readonly authorizationUrl: string } | { readonly ok: false; readonly reason: ConnectorConnectFailure };
 
-/** 동적 등록. 같은 인가 서버 · 같은 콜백으로 받은 번호가 있으면 다시 쓴다 */
-const registeredClient = async (endpoint: string, issuer: string, redirectUri: string, clientUri: string, existing: ConnectorConnection | undefined, secrets: TokenSecrets | undefined, scope: string | undefined) =>
-{
-    if (existing?.issuer === issuer && existing.clientId !== undefined && secrets?.registration === "dcr" && secrets.redirectUri === redirectUri)
-    {
-        return { clientId: existing.clientId, ...(secrets.clientSecret === undefined ? {} : { clientSecret: secrets.clientSecret }), auth: secrets.clientAuth };
-    }
-
-    const answer = await postJson(endpoint, registrationRequest({ clientName: CLIENT_NAME, clientUri, redirectUri, ...(scope === undefined ? {} : { scope }) }));
-    const read = answer.status === 200 || answer.status === 201 ? readRegistration(answer.body) : undefined;
-
-    return read?.ok === true ? read.value : undefined;
-};
-
 /**
  * 「연결하기」. 발견 → 동적 등록 → PKCE 와 state 를 지어 흐름을 봉인해 적고, 개발자의 브라우저가 갈 인가 주소를 돌려준다.
  *
@@ -140,7 +124,6 @@ export const startConnectorConnect = async (connectorId: string, options: { read
 
     const { authorizationServer: server, resource } = found.value;
     const existing = await config.store.getConnectorConnection(connector.id, publisherId);
-    const secrets = existing === undefined ? undefined : openSecrets(vault.keys, existing.sealed, contextOf(connector.id, publisherId, "tokens"));
     const scope = requestedScope({
         ...(found.value.challengeScope === undefined ? {} : { challenge: found.value.challengeScope }),
         ...(found.value.scopesSupported === undefined ? {} : { scopesSupported: found.value.scopesSupported }),
@@ -153,7 +136,7 @@ export const startConnectorConnect = async (connectorId: string, options: { read
         return { ok: false, reason: "no-registration" };
     }
 
-    const client = await registeredClient(registration.endpoint, server.issuer, redirectUri, clientUri, existing, secrets, scope);
+    const client = await registerClient(registration.endpoint, { clientUri, redirectUri, ...(scope === undefined ? {} : { scope }) });
 
     if (client === undefined)
     {

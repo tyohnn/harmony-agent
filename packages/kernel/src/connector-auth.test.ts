@@ -113,6 +113,19 @@ describe("커넥터의 연결 맺기", () =>
         expect(await config.store.getConnectorConnection(connectorId, await ownerOf(config))).toMatchObject({ status: "pending", pending: expect.stringMatching(/^v1\./) });
     });
 
+    it("다시 연결하면 지난번 동적 등록의 번호를 다시 쓰지 않고 새로 등록한다(인가 서버가 그 번호를 잊었어도 다시 맺어진다)", async () =>
+    {
+        const { server, connectorId } = await developer();
+
+        await connect(connectorId);
+        await connect(connectorId);
+
+        const [first, second] = server.records.authorize.map((params) => params.get("client_id"));
+
+        expect(server.records.register).toHaveLength(2);
+        expect(second).not.toBe(first);
+    });
+
     it("콘솔의 주소는 OS_CONSOLE_URL 이고, 프로덕션에서 비었으면 로컬 주소로 떨어지지 않아 콜백 주소가 없다", () =>
     {
         expect(consoleUrl({ OS_CONSOLE_URL: "https://console.example.com/" })).toBe("https://console.example.com");
