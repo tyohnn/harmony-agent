@@ -42,7 +42,12 @@ import { bearerOfLine, type TokenLedger } from "./token-refresh";
  */
 const ClientAuthSchema = Schema.Literals(["none", "client_secret_basic", "client_secret_post"]);
 
-/** 봉인한 토큰 묶음. 토큰과 함께 갱신 · 철회에 필요한 끝점과 클라이언트의 밝힘을 둔다 */
+/**
+ * 봉인한 토큰 묶음. 토큰과 함께 갱신 · 철회에 필요한 끝점과 클라이언트의 밝힘을 둔다.
+ *
+ * ⚠ 등록 방식과 콜백은 싣지 않는다. 동적 등록을 연결마다 새로 해 읽는 쪽이 없다. 그 둘을 싣던 지난 줄은 모르는 칸을 버리고 그대로 풀린다
+ *    (Effect Schema 의 기본).
+ */
 export const TokenSecrets = Schema.Struct({
     accessToken: Schema.String,
     refreshToken: Schema.optionalKey(Schema.String),
@@ -50,10 +55,6 @@ export const TokenSecrets = Schema.Struct({
     revocationEndpoint: Schema.optionalKey(Schema.String),
     clientSecret: Schema.optionalKey(Schema.String),
     clientAuth: ClientAuthSchema,
-    /** 클라이언트 번호를 어떻게 얻었나 */
-    registration: Schema.Literals(["pre-registered", "cimd", "dcr"]),
-    /** 등록할 때 적은 콜백. 창의 바깥 주소가 바뀌면 동적 등록을 다시 한다 */
-    redirectUri: Schema.String,
 });
 
 export type TokenSecrets = typeof TokenSecrets.Type;

@@ -1,0 +1,9 @@
+{
+    "name": "npm-link-haiku",
+    "description": "자동 권한 방식에서 Haiku 5.5 · 낮음으로 README 에 npm link 한 줄을 더한다. 묻지 않고 고치고, 세션 정보에 돈 모델과 비용과 문맥이 선다",
+    "model": "haiku-5.5",
+    "effort": "low",
+    "mode": "auto",
+    "setup": { "kind": "dm" },
+    "messages": [{ "text": "README 의 설치 방법 절에 `npm link` 한 줄을 더해 줘" }]
+}

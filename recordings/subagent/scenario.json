@@ -1,0 +1,15 @@
+{
+    "name": "subagent",
+    "description": "하위 에이전트(Task)에게 파일을 읽고 명령을 한 번 돌려 요약하게 시킨다. 하위 에이전트가 부른 도구는 그 에이전트의 페이지에만 선다",
+    "model": "haiku-5.5",
+    "effort": "low",
+    "mode": "auto",
+    "setup": {
+        "kind": "dm"
+    },
+    "messages": [
+        {
+            "text": "하위 에이전트(Agent)에게 src/index.js 를 읽고 `node src/index.js` 를 Bash 로 꼭 한 번 실행해 결과를 요약하게 시켜 줘. 너는 그 요약만 전해 줘"
+        }
+    ]
+}
