@@ -37,7 +37,7 @@ export function ModelMenu({ options, onChange }: { readonly options: TurnOptions
 
     return (
         <DropdownMenu>
-            <DropdownMenuTrigger render={<Button variant="ghost" size="sm" aria-label="모델과 노력" />}>
+            <DropdownMenuTrigger render={<Button variant="ghost" size="sm" className="gap-2 px-1.5" aria-label="모델과 노력" />}>
                 {model.label}
                 <span className="text-muted-foreground">{effort.label}</span>
             </DropdownMenuTrigger>
@@ -98,7 +98,7 @@ export function ModeMenu({ options, onChange }: { readonly options: TurnOptions;
 
     return (
         <DropdownMenu>
-            <DropdownMenuTrigger render={<Button variant="ghost" size="sm" aria-label="권한 방식" />}>{mode.label}</DropdownMenuTrigger>
+            <DropdownMenuTrigger render={<Button variant="ghost" size="sm" className="px-1.5" aria-label="권한 방식" />}>{mode.label}</DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-72">
                 {MODES.map((choice) => (
                     <DropdownMenuItem key={choice.key} className="items-start" onClick={() => onChange({ ...options, mode: choice.key })}>
@@ -165,7 +165,7 @@ export function ContextRing({ used, window }: { readonly used?: number; readonly
 
     return (
         <Tooltip>
-            <TooltipTrigger render={<span role="img" aria-label={label} className="inline-flex size-6 items-center justify-center" />}>
+            <TooltipTrigger render={<span role="img" aria-label={label} className="inline-flex size-[var(--control-height-sm)] items-center justify-center" />}>
                 <svg viewBox="0 0 18 18" className="size-4 -rotate-90" aria-hidden>
                     <circle cx="9" cy="9" r="7" fill="none" stroke="currentColor" strokeWidth="2" className="text-border" />
                     <circle cx="9" cy="9" r="7" fill="none" stroke="currentColor" strokeWidth="2" strokeDasharray={circumference} strokeDashoffset={circumference * (1 - ratio)} className="text-primary" strokeLinecap="round" />
