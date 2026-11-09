@@ -5,7 +5,7 @@ import { GATE_PORT, STREAM_PORT, viewerExpiry } from "./browser-gate";
 import { sandboxEnv, sandboxHost, sandboxName } from "./sandbox";
 import { INSTALL_LOCK, NPM_REGISTRY } from "./sandbox-install";
 import { SANDBOX_AGENT, SANDBOX_DEFAULT_HOME, SANDBOX_PATHS } from "./sandbox-port";
-import { AGENT_BROWSER_VERSION, BROWSER_INSTALL_HOSTS, BROWSER_INSTALL_LOCK, navigationReason, OLD_SANDBOX_REASON, OPEN_FAILED_REASON, sandboxBrowserHost, VIEWERS_FILE } from "./sandbox-browser";
+import { ACTION_FAILED_REASON, actionArgs, AGENT_BROWSER_VERSION, BROWSER_INSTALL_HOSTS, BROWSER_INSTALL_LOCK, navigationReason, OLD_SANDBOX_REASON, OPEN_FAILED_REASON, sandboxBrowserHost, VIEWERS_FILE } from "./sandbox-browser";
 
 /**
  * 자리의 브라우저(13b)의 샌드박스 쪽. 가짜 샌드박스(`../testing/fake-sandbox.ts`)로 잰다. 진짜로 돈 것은 결정 노트
@@ -329,5 +329,28 @@ describe("자리의 브라우저(13b)", () =>
 
         expect(env.AGENT_BROWSER_PROFILE).toBe(SANDBOX_PATHS.browserProfile);
         expect(env.AGENT_BROWSER_STREAM_PORT).toBe(String(STREAM_PORT));
+    });
+    it("곁칸이 시킨 뒤로 · 앞으로 · 탭 일은 agent-browser 의 명령 하나로 에이전트 사용자가 부르고, 실패하면 오류의 글 없이 까닭만 돌려준다", async () =>
+    {
+        const fake = fakeSandboxes();
+        const host = sandboxBrowserHost(optionsWith(fake));
+
+        expect(actionArgs({ kind: "back" })).toEqual(["back"]);
+        expect(actionArgs({ kind: "forward" })).toEqual(["forward"]);
+        expect(actionArgs({ kind: "tab-new" })).toEqual(["tab", "new"]);
+        expect(actionArgs({ kind: "tab-new", url: "https://docs.example.com/" })).toEqual(["tab", "new", "https://docs.example.com/"]);
+        expect(actionArgs({ kind: "tab-select", tabId: "t2" })).toEqual(["tab", "t2"]);
+        expect(actionArgs({ kind: "tab-close", tabId: "t2" })).toEqual(["tab", "close", "t2"]);
+
+        await host.open(seat, { viewer, now: 1_000, action: { kind: "tab-select", tabId: "t2" } });
+
+        const ran = fake.runs.find((run) => run.args[0] === "tab");
+
+        expect(ran?.args).toEqual(["tab", "t2"]);
+        expect(ran?.user).toBe(SANDBOX_AGENT.name);
+
+        fake.answer = (_cmd, args) => (args[0] === "back" ? { exitCode: 1, stderr: "비밀이 섞인 안쪽 사정" } : undefined);
+
+        expect(await host.open(seat, { viewer, now: 2_000, action: { kind: "back" } })).toEqual({ kind: "failed", reason: ACTION_FAILED_REASON });
     });
 });
