@@ -20,6 +20,15 @@ export const composer = (page: Page) => page.getByRole("textbox", { name: "메�
 export const transcript = (page: Page) => page.getByRole("region", { name: "대화" });
 
 /**
+ * 드라이브 칸이 하이드레이션을 마칠 때까지 기다린다. 서버가 그린 단추는 동작이 붙기 전에도 보여서, 그때 누르거나 파일을 올리면 아무 일도 없다.
+ * 드라이브의 단추(새 파일 · 링크 붙여 넣기)를 누르거나 파일을 올리기 전에 부른다.
+ */
+export const driveReady = async (page: Page): Promise<void> =>
+{
+    await expect(page.locator('[data-slot="drive"][data-hydrated]').first()).toBeVisible();
+};
+
+/**
  * 새 배포 하나와의 DM 을 「새로 만들기」 화면에 연다. 배포 없이 여는 세션은 없고(2026-11-08), DM 은 (배포, 사람)마다 하나라
  * 테스트마다 새 배포를 세워야 다른 실행의 DM 과 섞이지 않는다.
  */

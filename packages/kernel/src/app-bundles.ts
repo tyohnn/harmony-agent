@@ -363,7 +363,7 @@ export interface DevBundle
 {
     readonly bundle: AppBundle;
     readonly versions: ReadonlyArray<AppVersion & { readonly submission?: { readonly id: string; readonly status: string } }>;
-    readonly listing?: { readonly slug: string; readonly versionId: string };
+    readonly listing?: { readonly slug: string; readonly versionId: string; readonly approvedTools?: ReadonlyArray<string> };
 }
 
 /** 부른 사람의 묶음들. 판은 최근 것이 앞이고 스킬의 본문은 싣지 않는다 */
@@ -386,6 +386,6 @@ export const myBundles = async (config: KernelConfig): Promise<ReadonlyArray<Dev
             return { ...version, skillFiles: {}, ...(submission === undefined ? {} : { submission: { id: submission.id, status: submission.status } }) };
         }));
 
-        return { bundle, versions: rows, ...(listing === undefined ? {} : { listing: { slug: listing.slug, versionId: listing.versionId } }) };
+        return { bundle, versions: rows, ...(listing === undefined ? {} : { listing: { slug: listing.slug, versionId: listing.versionId, ...(listing.approvedTools === undefined ? {} : { approvedTools: listing.approvedTools }) } }) };
     }));
 };

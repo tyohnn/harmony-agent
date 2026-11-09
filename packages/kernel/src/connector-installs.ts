@@ -102,7 +102,7 @@ export const myConnectors = async (config: KernelConfig): Promise<ReadonlyArray<
 
     const rows = await Promise.all((await config.store.listConnectors({ owner: { kind: "publisher", publisherId: publisher.id } })).map((connector) => storeRow(connector, config, publisher)));
 
-    return rows.map((row) => ({ ...row, challenge: { url: challengeUrl(row.connector.url) ?? "", token: challengeToken(publisher.id, row.connector.url) } }));
+    return rows.map((row) => ({ ...row, challenge: { url: challengeUrl(row.connector.url, row.connector.challengeBase) ?? "", token: challengeToken(publisher.id, row.connector.url) } }));
 };
 
 export type ConnectorInstall =

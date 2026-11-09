@@ -39,6 +39,7 @@ interface ConnectorRow
     logo: string | null;
     status: ConnectorStatus;
     verified_at: Date | null;
+    challenge_base: string | null;
     created_at: Date;
     updated_at: Date;
 }
@@ -75,6 +76,7 @@ const toConnector = (row: ConnectorRow): Connector => ({
     ...(row.logo === null ? {} : { logo: row.logo }),
     status: row.status,
     ...(row.verified_at === null ? {} : { verifiedAt: iso(row.verified_at) }),
+    ...(row.challenge_base === null ? {} : { challengeBase: row.challenge_base }),
     createdAt: iso(row.created_at),
     updatedAt: iso(row.updated_at),
 });
@@ -143,12 +145,12 @@ const postgresConnectors = ({ rows }: Database): Omit<MarketplaceStore, keyof Re
         try
         {
             const [row] = await rows<ConnectorRow>(
-                `insert into os.connector (id, slug, name, description, url, url_key, variables, owner_kind, owner_publisher_id, auth, category, docs_url, logo, status, verified_at, created_at, updated_at)
-                 values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $16)
+                `insert into os.connector (id, slug, name, description, url, url_key, variables, owner_kind, owner_publisher_id, auth, category, docs_url, logo, status, verified_at, challenge_base, created_at, updated_at)
+                 values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $17, $16, $16)
                  on conflict (id) do update set slug = excluded.slug, name = excluded.name, description = excluded.description, url = excluded.url,
                      url_key = excluded.url_key, variables = excluded.variables, owner_kind = excluded.owner_kind, owner_publisher_id = excluded.owner_publisher_id,
                      auth = excluded.auth, category = excluded.category, docs_url = excluded.docs_url, logo = excluded.logo, status = excluded.status, verified_at = excluded.verified_at,
-                     updated_at = excluded.updated_at
+                     challenge_base = excluded.challenge_base, updated_at = excluded.updated_at
                  returning *`,
                 [
                     connector.id,
@@ -167,6 +169,7 @@ const postgresConnectors = ({ rows }: Database): Omit<MarketplaceStore, keyof Re
                     connector.status,
                     connector.verifiedAt ?? null,
                     connector.now,
+                    connector.challengeBase ?? null,
                 ],
             );
 

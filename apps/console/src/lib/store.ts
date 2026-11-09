@@ -25,6 +25,7 @@ export const ConnectorView = Schema.Struct({
     logo: Schema.optionalKey(Schema.String),
     status: Schema.Literals(["registered", "verified", "broken"]),
     verifiedAt: Schema.optionalKey(Schema.String),
+    challengeBase: Schema.optionalKey(Schema.String),
 });
 
 export type ConnectorView = typeof ConnectorView.Type;
@@ -101,6 +102,36 @@ export const issueText = (issue: typeof ScanIssue.Type): string =>
 export const authLabel = (methods: ReadonlyArray<"oauth" | "api_key">): string =>
     methods.length === 0 ? "연결 없이 써요" : methods.length === 2 ? "로그인 · API 키" : methods[0] === "oauth" ? "로그인" : "API 키";
 
+export const CaseView = Schema.Struct({ description: Schema.optionalKey(Schema.String), prompt: Schema.String, tool: Schema.optionalKey(Schema.String), expected: Schema.String });
+
+export const PublicationView = Schema.Struct({
+    countries: Schema.Array(Schema.String),
+    translations: Schema.Record(Schema.String, Schema.Struct({ subtitle: Schema.optionalKey(Schema.String), description: Schema.optionalKey(Schema.String) })),
+    releaseNotes: Schema.optionalKey(Schema.String),
+    demoRecordingUrl: Schema.optionalKey(Schema.String),
+});
+
+export type PublicationView = typeof PublicationView.Type;
+
+/** 다시 내보낸 리뷰 계정. 비밀번호는 없고 저장됐는지만 온다 */
+export const AccountView = Schema.Struct({
+    method: Schema.Literals(["password", "email"]),
+    loginUrl: Schema.optionalKey(Schema.String),
+    tenant: Schema.optionalKey(Schema.String),
+    username: Schema.optionalKey(Schema.String),
+    steps: Schema.optionalKey(Schema.String),
+    invited: Schema.optionalKey(Schema.Boolean),
+    hasPassword: Schema.Boolean,
+});
+
+export type AccountView = typeof AccountView.Type;
+
+export const ReviewDraftView = Schema.Struct({
+    draft: Schema.optionalKey(Schema.Struct({ videoUrl: Schema.optionalKey(Schema.String), releaseNotes: Schema.optionalKey(Schema.String), account: Schema.optionalKey(AccountView), accountUnreadable: Schema.optionalKey(Schema.Literal(true)) })),
+    reviewEmail: Schema.optionalKey(Schema.String),
+    publication: PublicationView,
+});
+
 /** 읽어 둔 묶음(판의 `read`) 가운데 화면에 쓰는 칸 */
 export const BundleReadView = Schema.Struct({
     appId: Schema.String,
@@ -117,7 +148,9 @@ export const BundleReadView = Schema.Struct({
     prompts: Schema.Array(Schema.String),
     server: Schema.Struct({ name: Schema.String, url: Schema.String }),
     permissions: Schema.Array(Schema.String),
-    skills: Schema.Array(Schema.Struct({ name: Schema.String, description: Schema.String })),
+    skills: Schema.Array(Schema.Struct({ name: Schema.String, description: Schema.String, path: Schema.optionalKey(Schema.String) })),
+    review: Schema.optionalKey(Schema.Struct({ positive: Schema.Array(CaseView), negative: Schema.Array(CaseView) })),
+    publication: Schema.optionalKey(PublicationView),
 });
 
 export type BundleReadView = typeof BundleReadView.Type;
@@ -141,16 +174,15 @@ export type VersionView = typeof VersionView.Type;
 export const DevBundleView = Schema.Struct({
     bundle: Schema.Struct({ id: Schema.String, appId: Schema.String }),
     versions: Schema.Array(VersionView),
-    listing: Schema.optionalKey(Schema.Struct({ slug: Schema.String, versionId: Schema.String })),
+    listing: Schema.optionalKey(Schema.Struct({ slug: Schema.String, versionId: Schema.String, approvedTools: Schema.optionalKey(Schema.Array(Schema.String)) })),
 });
 
 export type DevBundleView = typeof DevBundleView.Type;
 
-export const CheckView = Schema.Struct({ name: Schema.String, ok: Schema.Boolean, detail: Schema.optionalKey(Schema.String) });
+export const CheckView = Schema.Struct({ name: Schema.String, ok: Schema.Boolean, detail: Schema.optionalKey(Schema.String), paths: Schema.optionalKey(Schema.Array(Schema.String)) });
 
 export type CheckView = typeof CheckView.Type;
 
-export const CaseView = Schema.Struct({ prompt: Schema.String, tool: Schema.optionalKey(Schema.String), expected: Schema.String });
 
 export const EventView = Schema.Struct({
     at: Schema.String,

@@ -39,6 +39,8 @@ export interface KernelEnv
     readonly route: KeyRoute;
     readonly replaySpeed: number;
     readonly sdkEnv: Readonly<Record<string, string | undefined>>;
+    /** 심사용 메일(`OS_REVIEW_EMAIL`). 메일 방식의 리뷰 계정은 이 메일을 데모 워크스페이스에 초대해 둔다. 없으면 메일 방식을 받지 않는다 */
+    readonly reviewEmail?: string;
 }
 
 /** 한 번 부르는 데 쓰는 설정. 장부의 읽기 · 쓰기는 모두 `tenantId` 로 좁히고, 누가 불렀는지는 `principal` 이 말한다 */
@@ -220,6 +222,7 @@ export const kernelEnv = (env: NodeJS.ProcessEnv = process.env, cwd: string = pr
         route,
         replaySpeed: Number.isFinite(speed) && speed >= 0 ? speed : 4,
         sdkEnv: { ...inherited, ...keyEnv(route, env), CLAUDE_CONFIG_DIR: join(root, ".sessions", ".claude") },
+        ...((env.OS_REVIEW_EMAIL ?? "").trim() === "" ? {} : { reviewEmail: (env.OS_REVIEW_EMAIL ?? "").trim() }),
     };
 };
 

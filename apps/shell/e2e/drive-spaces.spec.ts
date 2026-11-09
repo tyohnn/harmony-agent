@@ -1,7 +1,7 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
 
 import { COLLEAGUE, SEED_PASSWORD } from "./auth";
-import { deploy } from "./helpers";
+import { deploy, driveReady } from "./helpers";
 
 /**
  * 드라이브의 에이전트 공간과 다이렉트 메시지 공간(2026-11-06). 「나」(소유자)와 「동료」(구성원)로 잰다.
@@ -28,6 +28,7 @@ const userIdOf = async (page: Page): Promise<string> => ((await (await page.requ
 /** 지금 공간에 `memory/MEMORY.md` 를 그 글로 만든다 */
 const writeIndex = async (page: Page, text: string): Promise<void> =>
 {
+    await driveReady(page);
     await page.getByRole("button", { name: "새 파일" }).first().click();
     await page.getByRole("textbox", { name: "경로" }).fill("memory/MEMORY.md");
     await page.getByRole("textbox", { name: "내용" }).fill(text);

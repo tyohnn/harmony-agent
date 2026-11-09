@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { expect, test, type FrameLocator, type Locator, type Page } from "@playwright/test";
 
 import { SAMPLE_APP_URL } from "./ports";
+import { driveReady } from "./helpers";
 
 /**
  * 드라이브의 링크(2026-11-06, `docs/decisions/2026-11-06-드라이브의-링크는-앱의-화면으로-열고-앱이-없으면-창-안에서-연다.md`). 사람이 공용 공간에 링크를
@@ -24,6 +25,7 @@ const install = async (page: Page, id: string, name: string): Promise<void> =>
 
 const pasteLink = async (page: Page, url: string, title?: string): Promise<Locator> =>
 {
+    await driveReady(page);
     await page.getByRole("button", { name: "링크 붙여 넣기" }).click();
 
     const form = page.getByRole("form", { name: "링크 붙여 넣기" });
@@ -145,6 +147,7 @@ test.describe("드라이브의 링크", () =>
         expect(installed.status()).toBe(201);
 
         await page.goto("/drive");
+        await driveReady(page);
         await page.getByLabel("올릴 파일").setInputFiles({ name, mimeType: "application/pdf", buffer: pdf });
 
         const file = page.getByRole("region", { name });
@@ -189,6 +192,7 @@ test.describe("드라이브의 링크", () =>
         const name = `메모-${Date.now()}.md`;
 
         await page.goto("/drive");
+        await driveReady(page);
         await page.getByLabel("올릴 파일").setInputFiles({ name, mimeType: "text/markdown", buffer: Buffer.from("# 안녕") });
 
         const file = page.getByRole("region", { name });
@@ -202,6 +206,7 @@ test.describe("드라이브의 링크", () =>
     test("http · https 가 아닌 주소는 링크로 두지 않는다", async ({ page }) =>
     {
         await page.goto("/drive");
+        await driveReady(page);
         await page.getByRole("button", { name: "링크 붙여 넣기" }).click();
 
         const form = page.getByRole("form", { name: "링크 붙여 넣기" });

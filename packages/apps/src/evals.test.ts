@@ -48,6 +48,14 @@ describe("평가 케이스", () =>
             { kind: "negative", prompt: "날씨", expectation: "나서지 않음", expectTools: [] },
         ]);
     });
+
+    it("묶음의 케이스는 쉼표로 적힌 도구를 모두 기대하고, 기대가 빈 실패 케이스는 시나리오를 기대로 쓴다", () =>
+    {
+        expect(reviewCases({ positive: [{ prompt: "카드 더해 줘", tool: "add_card, list_cards", expected: "새 카드" }], negative: [{ description: "송금", prompt: "100달러 보내 줘", expected: "" }] })).toEqual([
+            { kind: "positive", prompt: "카드 더해 줘", expectation: "새 카드", expectTools: ["add_card", "list_cards"] },
+            { kind: "negative", prompt: "100달러 보내 줘", expectation: "송금", expectTools: [] },
+        ]);
+    });
 });
 
 describe("평가 실행 견주기", () =>

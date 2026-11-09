@@ -11,7 +11,7 @@ import type { MarketplaceStore } from "./store-marketplace";
  */
 export type AppStoreMethods =
     | "saveBundle" | "getBundle" | "bundleByAppId" | "listBundles"
-    | "addVersion" | "getVersion" | "listVersions"
+    | "addVersion" | "getVersion" | "listVersions" | "deleteVersion" | "getReviewDraft" | "saveReviewDraft" | "listVersionInstallations"
     | "saveSubmission" | "getSubmission" | "submissionOfVersion" | "listSubmissions" | "addReviewEvent" | "listReviewEvents"
     | "saveListing" | "getListing" | "listingBySlug" | "listingOfBundle" | "listListings" | "countListingInstalls";
 
@@ -69,6 +69,41 @@ export const memoryAppStore = (state: LedgerState, save: () => void): Pick<Marke
     },
     getVersion: async (id) => clone(state.appVersions[id]),
     listVersions: async (bundleId) => Object.values(state.appVersions).filter((row) => row.bundleId === bundleId).sort(newestFirst).map((row) => structuredClone(row)),
+    deleteVersion: async (id) =>
+    {
+        const pointed = Object.values(state.appSubmissions).some((row) => row.versionId === id) || Object.values(state.appListings).some((row) => row.versionId === id);
+
+        if (state.appVersions[id] === undefined || pointed)
+        {
+            return false;
+        }
+
+        delete state.appVersions[id];
+        delete state.appReviewDrafts[id];
+        save();
+
+        return true;
+    },
+    getReviewDraft: async (versionId) => clone(state.appReviewDrafts[versionId]),
+    saveReviewDraft: async (draft) =>
+    {
+        if (state.appVersions[draft.versionId] === undefined)
+        {
+            return undefined;
+        }
+
+        const { now, ...fields } = draft;
+        const record = { ...structuredClone(fields), updatedAt: now };
+
+        state.appReviewDrafts[draft.versionId] = record;
+        save();
+
+        return structuredClone(record);
+    },
+    listVersionInstallations: async (versionId) =>
+        Object.values(state.appInstallations)
+            .filter((row) => row.source?.kind === "version" && row.source.versionId === versionId)
+            .map((row) => ({ tenantId: row.tenantId, appId: row.manifest.id })),
 
     saveSubmission: async (submission) =>
     {

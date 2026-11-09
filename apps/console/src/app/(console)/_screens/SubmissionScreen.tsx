@@ -134,7 +134,7 @@ export function SubmissionScreen({ params }: { readonly params: Promise<{ id: st
                 {submission.review.videoUrl === undefined ? null : <a href={submission.review.videoUrl} target="_blank" rel="noreferrer" className="text-[length:var(--ui-text-sm)] underline-offset-4 hover:underline">데모 영상</a>}
                 {view.account === undefined
                     ? <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">{view.hasAccount ? "리뷰 계정을 넣었어요. 심사자에게만 보여요." : "리뷰 계정이 없어요."}</p>
-                    : <p className="text-[length:var(--ui-text-sm)]"><span className="text-muted-foreground">리뷰 계정</span> <span data-slot="review-account">{view.account}</span></p>}
+                    : <p className="text-[length:var(--ui-text-sm)]"><span className="text-muted-foreground">리뷰 계정</span> <span data-slot="review-account" className="block whitespace-pre-line">{view.account}</span></p>}
             </Card>
             {Object.keys(view.skillFiles).length === 0
                 ? null
