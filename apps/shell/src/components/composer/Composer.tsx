@@ -177,7 +177,7 @@ export function Composer(props: ComposerProps)
                         value={text}
                         autoFocus={props.autoFocus}
                         placeholder={placeholderFor(busy, hasExtras)}
-                        className="max-h-60 min-h-[var(--control-height-sm)] flex-1 resize-none border-0 bg-transparent px-1 py-[calc((var(--control-height-sm)-var(--control-line-height-field))/2)] shadow-none focus-visible:ring-0"
+                        className="max-h-60 min-h-[var(--control-height-sm)] flex-1 resize-none border-0 bg-transparent px-1 py-[calc((var(--control-height-sm)-var(--ui-line-height-lg))/2)] text-[length:var(--ui-text-lg)] leading-[var(--ui-line-height-lg)] shadow-none focus-visible:ring-0"
                         onChange={(event) =>
                         {
                             setText(event.target.value);
