@@ -1,4 +1,4 @@
-import { axNodesOf, snapshotText, TabRefs } from "./snapshot";
+import { axNodesOf, pageOfSnapshot, snapshotText, TabRefs } from "./snapshot";
 
 /**
  * 확장의 서비스 워커(2026-11-09, `docs/decisions/2026-11-09-사람이-앉아-있을-때는-그-사람의-브라우저를-확장으로-잇는다.md`).
@@ -12,6 +12,11 @@ import { axNodesOf, snapshotText, TabRefs } from "./snapshot";
 const GROUP_TITLE = "OS Playground";
 const POLL_WAIT_MS = 25_000;
 const LOAD_WAIT_MS = 15_000;
+/**
+ * 서버가 한도를 주지 않았을 때의 상한(글자). 서버가 도구 결과를 자르는 `PAGE_TEXT_LIMIT`(16,000, 커널의 `system-tools/browser.ts`)와 짝이다.
+ * ⚠ 그보다 작아야 끝에 붙인 이어 읽기 안내가 서버에서 잘리지 않는다. 한쪽을 바꾸면 다른 쪽도 본다.
+ */
+const SNAPSHOT_HARD_LIMIT = 15_000;
 
 interface Settings
 {
@@ -159,7 +164,14 @@ const snapshot = async (input: Result): Promise<Result> =>
 
     lastRefs.set(tab.id, read.refs);
 
-    return { ...describeTab(tab), text: read.text };
+    // ⚠ 쪽 전체를 보내지 않고 서버가 준 한도 안에서 나눠 보낸다. 아주 긴 쪽은 답의 상한(1MB)도 넘는다
+    const page = pageOfSnapshot(read.text, {
+        ...(typeof input.offset === "number" ? { offset: input.offset } : {}),
+        ...(typeof input.find === "string" ? { find: input.find } : {}),
+        limit: typeof input.limit === "number" && input.limit > 0 ? Math.min(input.limit, SNAPSHOT_HARD_LIMIT) : SNAPSHOT_HARD_LIMIT,
+    });
+
+    return { ...describeTab(tab), text: page.text, totalLines: page.total, from: page.from, to: page.to };
 };
 
 /** ref 가 가리키는 요소를 페이지의 객체로 */
