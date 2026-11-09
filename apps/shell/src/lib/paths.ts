@@ -336,7 +336,7 @@ export const navigation = {
         { label: "개요", href: paths.agentsOverview(), icon: LayoutDashboard },
         { label: "만들기", href: paths.newAgent(), icon: Plus },
         { label: "에이전트", href: paths.agents(), icon: Bot },
-        { label: "세션", href: paths.agentSessions(), icon: MessageSquare },
+        { label: "세션", href: paths.agentSessions(), icon: MessageSquare }, // ux-writing: 실물 Console 의 에이전트 메뉴 이름(Sessions)을 따른다
         { label: "배포", href: paths.deployments(), icon: Rocket },
         { label: "환경", href: paths.environments(), icon: Cpu },
         { label: "메모리", href: paths.memoryStores(), icon: Database },
