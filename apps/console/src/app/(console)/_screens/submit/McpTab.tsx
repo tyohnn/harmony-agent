@@ -5,9 +5,8 @@ import { Schema } from "effect";
 
 import { StatusBadge } from "@os-playground/blocks/status-badge";
 import { Button } from "@os-playground/ui/components/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@os-playground/ui/components/dropdown-menu";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@os-playground/ui/components/table";
-import { ChevronsUpDown, Download, RefreshCw, Search } from "@os-playground/ui/icons";
+import { Download, RefreshCw, Search } from "@os-playground/ui/icons";
 
 import { checkedLabel, connectorFor, domainBadge, mcpJsonFile, serverFindings, toolAvailability, toolRows, toolsBadge, type Availability } from "@/lib/mcp-tab";
 import { paths } from "@/lib/paths";
@@ -18,10 +17,10 @@ import { ConnectSheet } from "./ConnectSheet";
 import { useConnectorActions } from "./useConnectorActions";
 
 /**
- * 제출 화면의 MCP 탭. ChatGPT 의 MCP 탭처럼 서버 고르기 · 서버 카드(주소 · 인증 · 키, 다시 연결 · 다시 스캔 · mcp.json 내려받기) · 도구 목록을 두고,
+ * 제출 화면의 MCP 탭. ChatGPT 의 MCP 탭처럼 서버 카드(주소 · 연결 · 도메인 확인, 다시 연결 · 다시 스캔 · mcp.json 내려받기) · 도구 목록을 두고,
  * 「다시 연결」이 「MCP 서버 연결」 시트를 연다. 커넥터 등록부의 창구(목록 · 스캔 · 도메인 확인 · 등록)를 그대로 쓴다.
  *
- * ⚠ 묶음의 MCP 서버는 하나다(ChatGPT 와 같다). 서버 고르기에는 그 하나만 선다.
+ * ⚠ 묶음의 MCP 서버는 하나다(ChatGPT 와 같다). 고를 것이 없어 서버 고르기와 「MCP 키」(서버 이름) 칸은 두지 않는다.
  * ⚠ 스캔 · 도메인 확인 · 등록이 끝나면 제출의 검사도 다시 부른다(`onChanged`). 발견한 것과 머리의 MCP 설정이 함께 바뀐다.
  */
 interface McpTabProps
@@ -74,33 +73,20 @@ export function McpTab({ version, availability, onChanged }: McpTabProps)
 
     return (
         <div className="flex flex-col gap-6 px-6 py-6">
-            <DropdownMenu>
-                <DropdownMenuTrigger render={<Button variant="outline" size="sm" className="w-fit min-w-48 justify-between" aria-label="MCP 서버 고르기" />}>
-                    {server.name}
-                    <ChevronsUpDown className="text-muted-foreground" />
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="start">
-                    <DropdownMenuItem>{server.name}</DropdownMenuItem>
-                </DropdownMenuContent>
-            </DropdownMenu>
             <section aria-label="MCP 서버" data-slot="mcp-card" className="flex flex-col rounded-xl border">
                 <div className="flex flex-col gap-4 px-5 py-4">
                     <span className="flex items-center gap-3">
                         <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted font-semibold">{version.read.displayName.slice(0, 1)}</span>
                         <span className="font-medium">{version.read.displayName}</span>
                     </span>
-                    <dl className="grid gap-4 text-[length:var(--ui-text-sm)] sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)]">
+                    <dl className="grid gap-4 text-[length:var(--ui-text-sm)] sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
                         <div className="flex min-w-0 flex-col gap-1">
                             <dt className="text-muted-foreground">MCP 주소</dt>
                             <dd className="break-all">{server.url}</dd>
                         </div>
                         <div className="flex flex-col gap-1">
-                            <dt className="text-muted-foreground">인증</dt>
+                            <dt className="text-muted-foreground">연결</dt>
                             <dd data-slot="mcp-auth">{rows === null ? <BadgeSlot /> : <StatusBadge tone={tools.tone} label={row === undefined ? "등록 전" : tools.label} />}</dd>
-                        </div>
-                        <div className="flex flex-col gap-1">
-                            <dt className="text-muted-foreground">MCP 키</dt>
-                            <dd><code>{server.name}</code></dd>
                         </div>
                         <div className="flex flex-col gap-1">
                             <dt className="text-muted-foreground">도메인 확인</dt>

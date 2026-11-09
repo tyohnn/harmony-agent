@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { ME } from "./auth";
-import { composer, driveReady, openTeamDetails, README } from "./helpers";
+import { approveIn, composer, driveReady, openTeamDetails, README } from "./helpers";
 
 /**
  * 10b 의 완료 조건. 팀을 만들고 배포를 팀원으로 더해 @멘션하면 그 메시지 아래 스레드로 답하고, 그 배포를 팀장으로 정해 팀과 함께
@@ -61,8 +61,8 @@ test.describe("팀 · 채널", () =>
 
         await expect(message.locator('[data-slot="mention"]')).toHaveText(`@${agent}`);
         await expect(thread.getByRole("group", { name: "답하는 에이전트" }).getByRole("button", { name: new RegExp(agent) })).toBeVisible();
-        await thread.getByRole("button", { name: "허용", exact: true }).click();
-        await expect(thread.getByText("의 오타를 고쳤습니다", { exact: false })).toBeVisible();
+        // ⚠ 스레드의 차례는 README 테이프(`recordings/readme-fix`)로 돈다. 카드가 몇 번 설지는 테이프가 정한다
+        await approveIn(thread);
         await expect(message.getByRole("button", { name: /답글 1개/ })).toContainText(agent, { timeout: 15_000 });
 
         // 그 배포를 팀 코디네이터로 정한다

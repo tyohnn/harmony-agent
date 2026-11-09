@@ -2,13 +2,13 @@ import { createHmac } from "node:crypto";
 
 import { expect, test } from "@playwright/test";
 
-import { approveAll, README, transcript } from "./helpers";
+import { approveUntilIdle, README, transcript } from "./helpers";
 
 /**
  * 깨우기(8단계). 「앱이 먼저 깨우기」: 사람이 부르지 않았는데 들어온 웹훅이 배포의 세션을 연다.
  *
  * ⚠ 서명은 보내는 쪽처럼 Standard Webhooks 로 이 테스트가 직접 만든다. 비밀은 배포 탭의 「비밀 보기」에서 읽는다.
- * ⚠ 웹훅이 연 세션은 README 녹취를 재생하고 첫 승인에서 기다린다. 세션을 열어 「허용」을 눌러야 끝난다.
+ * ⚠ 웹훅이 연 세션은 README 테이프(`recordings/readme-fix`)로 돌고 첫 승인에서 기다린다. 세션을 열어 「허용」을 눌러야 끝난다.
  * ⚠ 일정이 깨우는 길은 시계를 넣어야 재므로 커널 테스트(`packages/kernel/src/wake.test.ts`)가 잰다.
  */
 const sign = (secret: string, id: string, body: string): Record<string, string> =>
@@ -75,6 +75,6 @@ test.describe("깨우기", () =>
         await expect(page).toHaveURL(/\/sessions\/[0-9a-f-]{36}$/);
         await expect(transcript(page)).toContainText(README);
         await expect(transcript(page)).toContainText("webhook.json");
-        await approveAll(page, 1);
+        await approveUntilIdle(page);
     });
 });

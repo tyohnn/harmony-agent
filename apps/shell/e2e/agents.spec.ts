@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { approveAll, README } from "./helpers";
+import { approveUntilIdle, README } from "./helpers";
 
 /**
  * 에이전트(정의)와 배포(인스턴스). Console 의 에이전트 화면을 따른 만들기 · 상세 · 구성 · 배포를 잰다.
@@ -129,7 +129,7 @@ test.describe("에이전트", () =>
         await page.getByRole("table", { name: "실행 기록" }).locator("tbody tr").first().getByRole("link", { name: /^sesn_/ }).click();
         await expect(page).toHaveURL(/\/sessions\/[0-9a-f-]{36}$/);
         await expect(page.locator('[data-slot="session-header"]')).toContainText(`하나 ${stamp} · v2`);
-        await approveAll(page, 1);
+        await approveUntilIdle(page);
 
         await page.goto(path);
         await page.getByRole("button", { name: "세션 시작" }).click();

@@ -164,7 +164,7 @@ function LiveTiles()
 export function IconNav({ account }: { readonly account: React.ReactNode })
 {
     return (
-        <nav aria-label="메뉴" className="flex w-[var(--icon-nav-width)] shrink-0 flex-col items-center gap-3 pb-3">
+        <nav aria-label="메뉴" className="flex w-[var(--icon-nav-width)] shrink-0 flex-col items-center gap-3 py-3">
             <Suspense fallback={<Tiles pathname="" />}>
                 <LiveTiles />
             </Suspense>
