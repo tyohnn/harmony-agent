@@ -5,6 +5,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { PendingText } from "@os-playground/blocks/pending";
 import { personName } from "@os-playground/session";
 import { Bot, FileText } from "@os-playground/ui/icons";
+import type { IconComponent } from "@os-playground/ui/icons/names";
 
 import { clockLabel, dayLabel, reactionsOf, threadFooter, withDays } from "@/lib/channel";
 import type { Thread } from "@/lib/channelApi";
@@ -17,6 +18,7 @@ import { MessageBody } from "./MessageBody";
  *
  * ⚠ 에이전트의 답은 본문에 서지 않고 스레드에만 선다. 스레드 줄을 누르면 오른쪽에 스레드 칸이 열린다.
  * ⚠ 반응은 스레드에서 답하는 세션마다 그 상태의 반응 하나다(👀 보는 중 · ✋ 승인을 기다려요 · ✅ 끝났어요 · ⚠️ 멈췄어요).
+ * ⚠ 시스템 줄은 얼굴 자리에 그 일을 말하는 아이콘을 둔다(Slack 의 참여 · 이름 바꾸기 줄).
  * ⚠ 파일 카드는 그 채널의 공간에서 쓴 판이다. 누르면 「파일 및 링크」 탭에서 그 파일을 연다.
  */
 export type ChannelItem =
@@ -30,7 +32,7 @@ export type ChannelItem =
         readonly threads: ReadonlyArray<Thread>;
     }
     | { readonly kind: "file"; readonly id: string; readonly at: string; readonly author: string; readonly agent: boolean; readonly path: string; readonly version: number }
-    | { readonly kind: "system"; readonly id: string; readonly at: string; readonly body: ReactNode };
+    | { readonly kind: "system"; readonly id: string; readonly at: string; readonly icon: IconComponent; readonly body: ReactNode };
 
 function Face({ name, agent, size = "md" }: { readonly name: string; readonly agent: boolean; readonly size?: "md" | "sm" })
 {
@@ -123,7 +125,12 @@ export function MessageList({ items, names, activeThread, onOpenThread, onOpenFi
                 switch (item.kind)
                 {
                     case "system":
-                        return <p key={item.id} data-slot="system-line" className="py-1 pl-12 text-[length:var(--ui-text-sm)] text-muted-foreground">{item.body}</p>;
+                        return (
+                            <p key={item.id} data-slot="system-line" className="flex items-center gap-3 px-1 py-1 text-[length:var(--ui-text-sm)] text-muted-foreground">
+                                <span aria-hidden className="flex w-9 shrink-0 justify-center"><item.icon className="size-4" /></span>
+                                <span className="min-w-0">{item.body}</span>
+                            </p>
+                        );
                     case "file":
                         return (
                             <article key={item.id} data-slot="message" className="flex gap-3 rounded-md px-1 py-1.5 hover:bg-muted/30">
