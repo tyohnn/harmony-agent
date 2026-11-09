@@ -9,8 +9,9 @@ import { asPerson } from "../_lib/kernel";
 /**
  * 프로젝트 목록과 새 프로젝트.
  *
- * ⚠ 프로젝트는 늘 연 팀(`originTeamId`)과 함께 연다(`openProject`). 함께할 팀과 코디네이터를 고를 수 있고, 코디네이터를 고르지 않으면
- *    연 팀의 팀 코디네이터가 맡는다. 연 팀을 주지 않으면 400 이다(`docs/decisions/2026-11-06-프로젝트의-코디네이터는-에이전트만-맡는다.md`).
+ * ⚠ 프로젝트는 연 팀(`originTeamId`)과 함께 열거나 팀 없이 연다(`openProject`). 함께할 팀과 코디네이터를 고를 수 있고, 코디네이터를 고르지 않으면
+ *    연 팀의 팀 코디네이터가 맡는다. 연 팀 없이 열 때는 코디네이터 에이전트를 꼭 골라야 하고 아니면 400 이다
+ *    (`docs/decisions/2026-11-06-프로젝트의-코디네이터는-에이전트만-맡는다.md` · `2026-11-09-팀-없이도-프로젝트를-열-수-있다.md`).
  * ⚠ 없는 팀이 섞이면 404 이다. 코디네이터로 사람이나 함께하는 팀 밖의 에이전트를 골랐거나, 고르지 않았는데 연 팀에 팀 코디네이터가 없으면 400 이다.
  *    목적(`purpose`)은 비워도 되고 200자를 넘으면 400 이다.
  * ⚠ 목록은 부른 사람이 볼 수 있는 프로젝트만 준다(12b). 공개 여부(`visibility`)를 고르지 않으면 공개이고, 연 사람이 참여한 이가 아니면 초대된다.
@@ -48,12 +49,9 @@ export const POST = asPerson(async (request, _context: unknown, kernel): Promise
         return Response.json({ error: `목적은 ${purpose.limit}자까지 적을 수 있어요.` }, { status: 400 });
     }
 
-    if (originTeamId === undefined || originTeamId === "")
-    {
-        return Response.json({ error: "프로젝트를 열 팀을 골라 주세요." }, { status: 400 });
-    }
-
-    const opened = await openProject({ name, originTeamId, teamIds: teamIds ?? [], purpose: purpose.purpose, ...(coordinator === undefined ? {} : { coordinator }), ...(visibility === undefined ? {} : { visibility }) }, kernel);
+    // ⚠ 연 팀 없이도 열 수 있다(2026-11-09). 그때는 코디네이터 에이전트를 꼭 골라야 한다
+    const origin = originTeamId === undefined || originTeamId === "" ? undefined : originTeamId;
+    const opened = await openProject({ name, ...(origin === undefined ? {} : { originTeamId: origin }), teamIds: teamIds ?? [], purpose: purpose.purpose, ...(coordinator === undefined ? {} : { coordinator }), ...(visibility === undefined ? {} : { visibility }) }, kernel);
 
     switch (opened.kind)
     {
@@ -62,11 +60,11 @@ export const POST = asPerson(async (request, _context: unknown, kernel): Promise
         case "unknown_team":
             return Response.json({ error: "고른 팀을 찾지 못했어요. 팀 목록을 새로 열어 다시 골라 주세요." }, { status: 404 });
         case "outsider_coordinator":
-            return Response.json({ error: "코디네이터는 함께하는 팀의 에이전트 가운데서 골라 주세요." }, { status: 400 });
+            return Response.json({ error: origin === undefined ? "이 에이전트는 코디네이터를 맡을 수 없어요. 다른 에이전트를 골라 주세요." : "코디네이터는 함께하는 팀의 에이전트 가운데서 골라 주세요." }, { status: 400 });
         case "human_coordinator":
             return Response.json({ error: "코디네이터는 에이전트만 맡을 수 있어요. 함께하는 팀의 에이전트를 골라 주세요." }, { status: 400 });
         case "no_coordinator":
-            return Response.json({ error: "이 팀에는 팀 코디네이터가 없어요. 코디네이터를 고르거나 팀 코디네이터를 정한 뒤 열어 주세요." }, { status: 400 });
+            return Response.json({ error: origin === undefined ? "팀 없이 열려면 코디네이터로 맡을 에이전트를 골라 주세요." : "이 팀에는 팀 코디네이터가 없어요. 코디네이터를 고르거나 팀 코디네이터를 정한 뒤 열어 주세요." }, { status: 400 });
         case "long_purpose":
             return Response.json({ error: `목적은 ${opened.limit}자까지 적을 수 있어요.` }, { status: 400 });
     }
