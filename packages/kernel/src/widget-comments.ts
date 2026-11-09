@@ -1,8 +1,10 @@
 import { randomUUID } from "node:crypto";
 
+import { canCallAgents } from "@os-playground/agents";
 import { readAnchor, readCommentBody, threadsInView, type ThreadScope, type WidgetCommentThread, type WidgetThreadView } from "@os-playground/apps";
 import type { SessionEvent } from "@os-playground/session";
 
+import { rosterOf, seatOf } from "./access";
 import { personOf, type KernelConfig } from "./config";
 import { loadSession, type LiveSession } from "./registry";
 
@@ -12,7 +14,9 @@ import { loadSession, type LiveSession } from "./registry";
  * ⚠ **스레드는 그 세션을 볼 수 있는 사람이 함께 본다.** 세션을 읽는 길(`loadSession`)이 판정을 맡으므로, 볼 수 없는 세션(남의 DM · 비공개 채널 ·
  *    다른 조직)은 목록에도 없고 모든 일이 `missing` 이다. 거부와 부재를 구분하지 않는다.
  * ⚠ **어느 앱의 화면인지는 장부가 정한다.** 그 세션의 `app.widget` 사건에서 앱을 찾고, 그 세션에 없는 화면에는 스레드를 열지 않는다.
- * ⚠ 댓글은 쓴 사람만 고치고, 스레드는 첫 댓글을 쓴 사람만 지운다(`forbidden`). 해결과 다시 열기는 그 세션을 보는 누구나 한다.
+ * ⚠ **쓰기는 채널의 구성원만 한다.** 채널에 선 세션이면 스레드를 열고 답하고 해결하는 일은 그 채널의 구성원만 한다(`forbidden`, 도메인의 `canCallAgents`).
+ *    채널 본문에 말을 남기는 것과 같은 규칙이다. 읽기는 그 세션을 보는 누구나 한다(보안 리뷰 2026-11-09).
+ * ⚠ 댓글은 쓴 사람만 고치고, 스레드는 첫 댓글을 쓴 사람만 지운다(`forbidden`). 해결과 다시 열기는 그 세션을 보는 구성원 누구나 한다.
  * ⚠ **댓글은 장부에만 남는다.** 세션의 사건으로 적지 않으므로 모델과 앱의 웹훅에 가지 않는다. 에이전트를 부르는 길은 2b 에서 따로 연다.
  * ⚠ 사람만 댓글을 단다. 시스템이나 에이전트의 부름은 `missing` 이다.
  */
@@ -38,6 +42,17 @@ const viewsOf = async (threads: ReadonlyArray<WidgetCommentThread>, config: Kern
     const names = new Map((await config.store.listMembers(config.tenantId)).map((member) => [member.userId, member.name ?? ""]));
 
     return threads.map((thread) => ({ ...thread, comments: thread.comments.map((comment) => ({ ...comment, authorName: names.get(comment.authorId) || "알 수 없는 사람" })) }));
+};
+
+const NOT_MEMBER = "채널에 들어와야 댓글을 남길 수 있어요.";
+
+/** 그 세션에 댓글을 쓸 수 있는가. 채널에 선 세션이면 그 채널의 구성원이어야 한다 */
+const writes = async (sessionId: string, config: KernelConfig): Promise<boolean> =>
+{
+    const record = await config.store.getSession(config.tenantId, sessionId);
+    const seat = record === undefined ? undefined : await seatOf(record, config);
+
+    return seat !== undefined && (seat.channel === undefined || canCallAgents(config.principal, seat.channel, await rosterOf(config)));
 };
 
 /** 번호의 스레드와, 부른 사람이 그 세션을 볼 수 있을 때만 그 세션 */
@@ -90,6 +105,11 @@ export const openThread = async (sessionId: string, toolUseId: string, input: { 
         return fail("missing");
     }
 
+    if (!await writes(sessionId, config))
+    {
+        return fail("forbidden", NOT_MEMBER);
+    }
+
     const anchor = readAnchor(input.anchor);
     const body = readCommentBody(input.body);
 
@@ -127,6 +147,11 @@ export const replyThread = async (threadId: string, input: { readonly body: unkn
     if (person === undefined || thread === undefined)
     {
         return fail("missing");
+    }
+
+    if (!await writes(thread.sessionId, config))
+    {
+        return fail("forbidden", NOT_MEMBER);
     }
 
     const body = readCommentBody(input.body);
@@ -181,6 +206,11 @@ export const resolveThread = async (threadId: string, resolved: boolean, config:
         return fail("missing");
     }
 
+    if (!await writes(thread.sessionId, config))
+    {
+        return fail("forbidden", NOT_MEMBER);
+    }
+
     return single(await config.store.setWidgetThreadResolved(config.tenantId, threadId, resolved ? { by: person.userId, at: now.toISOString() } : undefined), config);
 };
 
@@ -197,7 +227,7 @@ export const deleteThread = async (threadId: string, config: KernelConfig): Prom
 
     if (thread.createdBy !== person.userId)
     {
-        return fail("forbidden", "스레드를 연 사람만 지울 수 있어요.");
+        return fail("forbidden", "댓글을 처음 쓴 사람만 지울 수 있어요.");
     }
 
     return (await config.store.deleteWidgetThread(config.tenantId, threadId)) ? { ok: true, value: true } : fail("missing");

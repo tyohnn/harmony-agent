@@ -111,6 +111,22 @@ describe("앱 화면 댓글", () =>
         }
     });
 
+    it("공개 채널의 세션은 구성원이 아닌 사람도 스레드를 읽지만, 열기 · 답하기 · 해결은 구성원만 한다 — 채널 본문에 말을 남기는 것과 같다", async () =>
+    {
+        await ready();
+
+        const open = await createTeam("공개 의논", jisu, NOW, { visibility: "public" });
+        const sessionId = await sessionWithWidget(jisu, { header: { channel: { key: `team:${open?.id ?? ""}` } } });
+        const opened = await openThread(sessionId, "toolu_board", { anchor: ANCHOR, body: "구성원의 의논" }, jisu, later(1));
+        const threadId = opened.ok ? opened.value.id : "";
+
+        expect(opened.ok).toBe(true);
+        expect((await widgetThreads(sessionId, { scope: { kind: "session" }, showResolved: false }, seoyeon))?.map((thread) => thread.id)).toEqual([threadId]);
+        expect(await openThread(sessionId, "toolu_board", { anchor: ANCHOR, body: "밖에서" }, seoyeon)).toMatchObject({ ok: false, reason: "forbidden" });
+        expect(await replyThread(threadId, { body: "밖에서" }, seoyeon)).toMatchObject({ ok: false, reason: "forbidden" });
+        expect(await resolveThread(threadId, true, seoyeon)).toMatchObject({ ok: false, reason: "forbidden" });
+    });
+
     it("두 조직: 다른 조직의 사람은 스레드 번호를 알아도 읽거나 답하지 못한다", async () =>
     {
         await ready();
