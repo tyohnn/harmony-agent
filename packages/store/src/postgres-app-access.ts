@@ -10,7 +10,8 @@ import { iso, type Database } from "./postgres-db";
  *
  * ⚠ 모든 질의가 tenant_id 로 좁힌다. RLS 는 모두 거절이라 누가 무엇을 보는지는 여기서 정한다.
  * ⚠ 다시 깨우기를 끝내는 질의는 `status = 'pending'` 인 행만 고친다. 깨우는 쪽이 둘이어도 먼저 고친 쪽만 행을 받는다.
- * ⚠ 받은편지함을 읽는 사람을 주면 다른 사람이 받는 알림을 빼고, 읽음은 그 사람의 줄(없으면 옛 `read_at`)이다. 읽는 사람이 없으면 옛 `read_at` 만 본다.
+ * ⚠ 받은편지함을 읽는 사람을 주면 다른 사람이 받는 알림을 빼고, 읽음은 그 사람의 줄이다. 읽는 사람이 없으면 읽음을 싣지 않는다.
+ *    `notification.read_at`(조직에 하나인 옛 읽음)은 읽지도 쓰지도 않는다. 다음 마이그레이션에서 지운다.
  * ⚠ 앱이 한 일은 덧붙이기만 한다(`os.append_only`). 최근 것이 앞이라 `seq desc` 로 읽는다.
  */
 interface GrantRow
@@ -62,7 +63,7 @@ interface NotificationRow
     source: NoticeSource;
     recipient_user_id: string | null;
     created_at: Date;
-    /** 읽는 사람이 읽은 때(사람마다의 읽음, 없으면 옛 `read_at`) */
+    /** 읽는 사람이 읽은 때(사람마다의 읽음) */
     seen_at: Date | null;
 }
 
@@ -111,7 +112,7 @@ const toNotification = (row: NotificationRow): Notification => ({
  * 읽는 사람(자리 `reader`, 값이 null 이면 아무도 아님)의 받은편지함. 다른 사람이 받는 알림은 빼고, 읽음은 그 사람의 줄이 먼저다. 조직은 `$1` 이다
  */
 const notificationsFor = (where: string, reader: string): string =>
-    `select n.id, n.tenant_id, n.title, n.body, n.source, n.recipient_user_id, n.created_at, coalesce(r.read_at, n.read_at) as seen_at
+    `select n.id, n.tenant_id, n.title, n.body, n.source, n.recipient_user_id, n.created_at, r.read_at as seen_at
      from os.notification n
      left join os.notification_read r on r.tenant_id = n.tenant_id and r.notification_id = n.id and r.user_id = ${reader}::uuid
      where n.tenant_id = $1 and (${reader}::uuid is null or n.recipient_user_id is null or n.recipient_user_id = ${reader}::uuid) and ${where}`;
@@ -219,28 +220,21 @@ export const postgresAppAccess = ({ rows }: Database): Pick<Store, AccessMethods
     },
     listNotifications: async (tenantId, filter = {}) =>
         (await rows<NotificationRow>(
-            `${notificationsFor("(not $2 or coalesce(r.read_at, n.read_at) is null)", "$4")} order by n.created_at desc, n.seq desc limit $3`,
+            `${notificationsFor("(not $2 or r.read_at is null)", "$4")} order by n.created_at desc, n.seq desc limit $3`,
             [tenantId, filter.unread === true, filter.limit ?? null, filter.reader ?? null],
         )).map(toNotification),
     markNotificationRead: async (tenantId, id, now, reader) =>
     {
-        if (reader === undefined)
-        {
-            await rows("update os.notification set read_at = coalesce(read_at, $3) where tenant_id = $1 and id = $2", [tenantId, id, now]);
-        }
-        else
-        {
-            // ⚠ 그 사람이 볼 수 있는 그 조직의 알림일 때만 적는다. 처음 읽은 때를 둔다
-            await rows(
-                `insert into os.notification_read (tenant_id, notification_id, user_id, read_at)
-                 select n.tenant_id, n.id, $3::uuid, $4 from os.notification n
-                 where n.tenant_id = $1 and n.id = $2 and (n.recipient_user_id is null or n.recipient_user_id = $3::uuid)
-                 on conflict (notification_id, user_id) do nothing`,
-                [tenantId, id, reader, now],
-            );
-        }
+        // ⚠ 그 사람이 볼 수 있는 그 조직의 알림일 때만 적는다. 처음 읽은 때를 둔다
+        await rows(
+            `insert into os.notification_read (tenant_id, notification_id, user_id, read_at)
+             select n.tenant_id, n.id, $3::uuid, $4 from os.notification n
+             where n.tenant_id = $1 and n.id = $2 and (n.recipient_user_id is null or n.recipient_user_id = $3::uuid)
+             on conflict (notification_id, user_id) do nothing`,
+            [tenantId, id, reader, now],
+        );
 
-        const [row] = await rows<NotificationRow>(notificationsFor("n.id = $2", "$3"), [tenantId, id, reader ?? null]);
+        const [row] = await rows<NotificationRow>(notificationsFor("n.id = $2", "$3"), [tenantId, id, reader]);
 
         return row === undefined ? undefined : toNotification(row);
     },
