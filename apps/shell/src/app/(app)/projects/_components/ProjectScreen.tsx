@@ -7,9 +7,10 @@ import { PendingText } from "@os-playground/blocks/pending";
 import { EmptyState } from "@os-playground/blocks/empty-state";
 import { Button } from "@os-playground/ui/components/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@os-playground/ui/components/dropdown-menu";
-import { Hash, Lock, MoreVertical, Users } from "@os-playground/ui/icons";
+import { Hash, MoreVertical, Users } from "@os-playground/ui/icons";
 
 import { ChannelConnectionsDialog, connectionsRequested, syncConnectionsParam } from "@/components/apps/ChannelConnectionsDialog";
+import { ChannelMark } from "@/components/channel/ChannelMark";
 import { ChannelScreen } from "@/components/channel/ChannelScreen";
 import type { ChannelItem } from "@/components/channel/MessageList";
 import { paths } from "@/lib/paths";
@@ -117,7 +118,7 @@ export function ProjectScreen({ params }: { readonly params: Promise<{ id: strin
                     return (
                         <section aria-label="채널의 시작" className="flex flex-col gap-2 px-5 pt-8 pb-2">
                             <h2 className="flex items-center gap-2 text-[length:var(--ui-text-2xl)] font-semibold">
-                                {feed.visibility === "private" ? <Lock className="size-6 text-muted-foreground" aria-label="비공개" /> : <Hash className="size-6 text-muted-foreground" aria-hidden />}{feed.name}
+                                <ChannelMark visibility={feed.visibility} className="size-6 text-muted-foreground" />{feed.name}
                             </h2>
                             <p className="text-muted-foreground">
                                 {feed.coordinator === undefined ? "에이전트는 @로 불러요." : `아무도 부르지 않은 말은 코디네이터(${feed.coordinator.name})에게 가요. 다른 에이전트는 @로 불러요.`}

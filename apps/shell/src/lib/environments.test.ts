@@ -66,6 +66,18 @@ describe("환경 화면의 글", () =>
         expect(draftOf(formOf(defaultEnvironmentDraft()))).toEqual({ ...defaultEnvironmentDraft(), hosting: "cloud", secrets: { env_vars: [], network: [] } });
     });
 
+    it("저장소 칸은 owner/name 과 브랜치를 환경의 좌표로 옮기고, 비우면 칸을 빼며 브랜치를 비우면 기본 브랜치다", () =>
+    {
+        const base = { ...formOf(blankEnvironmentDraft()), name: "웹" };
+
+        expect(draftOf({ ...base, repository: "pax-humana/web", branch: " release/1.0 " }).computer.repository).toEqual({ type: "github", owner: "pax-humana", name: "web", branch: "release/1.0" });
+        expect(draftOf({ ...base, repository: "pax-humana/web", branch: "" }).computer.repository).toEqual({ type: "github", owner: "pax-humana", name: "web" });
+        expect(draftOf({ ...base, repository: "", branch: "main" }).computer).not.toHaveProperty("repository");
+        expect(formOf({ ...blankEnvironmentDraft(), computer: { ...blankEnvironmentDraft().computer, repository: { type: "github", owner: "pax-humana", name: "web", branch: "next" } } })).toMatchObject({ repository: "pax-humana/web", branch: "next" });
+        expect(computerLabel({ resources: { vcpus: 2 }, app_credentials: { type: "all" }, repository: { type: "github", owner: "pax-humana", name: "web" } })).toContain("저장소 pax-humana/web");
+        expect(partsLabel(["repository"])).toBe("저장소");
+    });
+
     it("항목 하나에 걸린 고칠 곳은 어느 항목인지 「」로 붙이고, 칸 밖의 고칠 곳과 줄 수를 넘은 자리는 건너뛴다", () =>
     {
         const hosts = ["api.example.com", "https://x.com", "API.example.com"];

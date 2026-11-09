@@ -2,6 +2,7 @@ import { query } from "@anthropic-ai/claude-agent-sdk";
 import type { Networking, SessionSeat } from "@os-playground/agents";
 
 import { executeTurn, type RunnerTurn } from "./execute";
+import type { Seed } from "../workspace";
 import type { SdkQuery } from "./sdk";
 import { decodeFromRunner, decodeToRunner, encodeLine, type FromRunner, type ToRunner } from "./wire";
 
@@ -30,6 +31,11 @@ export interface RunnerSeat
      * ⚠ 값이 든 모양이다. 로그 · 오류 · 사건 · 명세에 싣지 않는다. 실행기의 열쇠(`ANTHROPIC_*` · `OS_PLAYGROUND_*`)는 늘 이것보다 먼저다.
      */
     readonly secrets?: SeatSecrets;
+    /**
+     * 자리의 작업 폴더를 처음 펼칠 원본(2026-11-08, 환경의 저장소). 샌드박스 어댑터만 읽고, 없으면 본보기를 펼친다. 서버가 받은 파일만 들고
+     * 토큰은 들지 않는다(`repository-seed.ts`)
+     */
+    readonly seed?: () => Promise<Seed>;
 }
 
 export interface SeatSecrets

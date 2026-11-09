@@ -14,6 +14,7 @@ import type { DriveDownload } from "./store-drive-downloads";
 import type { TurnShelf } from "./memory-system-turns";
 import type { TranscriptEntry } from "./store-transcripts";
 import type { Environment } from "./environment";
+import type { GithubInstallation } from "./github-installation";
 import type { LocalAccount } from "./identity";
 import type { Notification } from "./inbox";
 import type { Memory, MemoryStore, MemoryVersion } from "./memory";
@@ -94,6 +95,8 @@ export interface LedgerState
     appCalls: Array<AppCall>;
     /** 알림 번호마다 받은편지함의 알림 */
     notifications: Record<string, Notification>;
+    /** 사람마다의 읽음(2026-11-09). 알림 번호 → 사람 번호 → 읽은 때. 조직의 알림만 가리킨다 */
+    notificationReads: Record<string, Record<string, string>>;
     /** 번호마다 앱이 청한 다시 깨우기 */
     appWakes: Record<string, AppWake>;
     /** 번호마다 채널의 계획의 작업(2026-11-06) */
@@ -117,6 +120,8 @@ export interface LedgerState
     browserCommands: Record<string, BrowserCommand>;
     /** `<사람>/<호스트>` 마다 「항상 허용」한 호스트(2026-11-09) */
     browserHosts: Record<string, BrowserHostGrant>;
+    /** 테넌트마다 조직의 깃허브 앱 설치(2026-11-08) */
+    githubInstallations: Record<string, GithubInstallation>;
     /** 열쇠(`attachmentKey`)마다 앱 · 독립 스킬을 팀 · 프로젝트 · 배포에 붙인 줄(2026-11-06). 테넌트가 열쇠 앞에 붙는다 */
     attachments: Record<string, Attachment>;
     /** 번호마다 조직의 독립 스킬과, 스킬 번호마다 쌓인 판(2026-11-06) */
@@ -204,6 +209,7 @@ export const emptyLedger = (): LedgerState => ({
     appGrants: {},
     appCalls: [],
     notifications: {},
+    notificationReads: {},
     appWakes: {},
     planItems: {},
     sessionWakes: {},
@@ -215,6 +221,7 @@ export const emptyLedger = (): LedgerState => ({
     browserLinks: {},
     browserCommands: {},
     browserHosts: {},
+    githubInstallations: {},
     attachments: {},
     orgSkills: {},
     skillVersions: {},
