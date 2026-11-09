@@ -187,7 +187,15 @@ export function Composer(props: ComposerProps)
                             {...(anchor === undefined ? {} : { anchor })}
                             empty={<p className="text-muted-foreground">맞는 파일 · 채널 · 앱이 없어요.</p>}
                             labels={{ list: "멘션" }}
-                            onPick={(_item, index) => pickMention(found[index] ?? found[0])}
+                            onPick={(_item, index) =>
+                            {
+                                const picked = found[index];
+
+                                if (picked !== undefined)
+                                {
+                                    pickMention(picked);
+                                }
+                            }}
                         />
                     )}
                 <div className="flex items-end gap-2">
@@ -195,7 +203,7 @@ export function Composer(props: ComposerProps)
                     <Textarea
                         ref={box}
                         aria-label="메시지"
-                        aria-controls={found === undefined ? undefined : listId}
+                        aria-controls={found === undefined || found.length === 0 ? undefined : listId}
                         aria-activedescendant={found === undefined || found.length === 0 ? undefined : `${listId}-${highlight}`}
                         rows={1}
                         value={text}

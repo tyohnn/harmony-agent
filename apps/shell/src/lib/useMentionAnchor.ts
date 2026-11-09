@@ -35,7 +35,8 @@ export const useMentionAnchor = (field: RefObject<HTMLTextAreaElement | null>, f
         const point = caretPoint(node, at);
 
         setAnchor({ left: Math.max(0, Math.min(node.offsetLeft + point.left, outer.clientWidth - width)), top: node.offsetTop + point.top });
-    }, [field, frame, at, text, width]);
+        // ⚠ ref 객체는 그리는 동안 바뀌지 않아 의존에 넣지 않는다
+    }, [at, text, width]);
 
     return anchor;
 };
