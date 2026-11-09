@@ -83,6 +83,21 @@ export const marketplaceContract = (ready: () => Promise<Store>): void =>
         expect(await store.connectorBySlug(given.slug)).toEqual(verified.ok ? verified.connector : undefined);
     });
 
+    it("커넥터는 고른 도전 주소를 받은 그대로 돌려주고, 다시 확인하다 토큰이 사라지면 확인한 때를 비울 수 있다", async () =>
+    {
+        const store = await ready();
+        const given = connector({ url: `https://api.${tag()}.example.com/mcp` });
+        const based = await store.saveConnector({ ...given, status: "verified", verifiedAt: "2026-11-05T02:00:00.000Z", challengeBase: "https://example.com", now: "2026-11-05T02:00:00.000Z" });
+
+        expect(based).toMatchObject({ ok: true, connector: { challengeBase: "https://example.com", verifiedAt: "2026-11-05T02:00:00.000Z" } });
+
+        const { verifiedAt: _verified, ...rest } = based.ok ? based.connector : given;
+        const lapsed = await store.saveConnector({ ...rest, status: "registered", now: "2026-11-06T00:00:00.000Z" });
+
+        expect(lapsed.ok ? lapsed.connector.verifiedAt : "x").toBeUndefined();
+        expect((await store.getConnector(given.id))?.challengeBase).toBe("https://example.com");
+    });
+
     it("같은 정준 주소나 같은 슬러그는 다른 커넥터가 들지 못하고, 주소는 끝의 슬래시와 호스트의 대소문자를 견주지 않고 찾는다", async () =>
     {
         const store = await ready();
