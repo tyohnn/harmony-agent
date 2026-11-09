@@ -154,7 +154,7 @@ function LiveNav({ first }: { readonly first: Promise<NavLists> })
                 })}
             />
 
-            <SearchDialog open={searching} onOpenChange={setSearching} items={searchItems} onChanged={() => setReload((count) => count + 1)} />
+            <SearchDialog open={searching} onOpenChange={setSearching} items={searchItems} onChanged={() => setReload((count) => count + 1)} onCreateProject={() => setCreatingProject(true)} />
             <CreateTeamDialog open={creatingTeam} onOpenChange={setCreatingTeam} />
             <CreateProjectDialog open={creatingProject} onOpenChange={setCreatingProject} />
         </>

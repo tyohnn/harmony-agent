@@ -35,11 +35,13 @@ function Key({ children }: { readonly children: ReactNode })
     return <kbd className="rounded border border-border px-1.5 font-sans text-[length:var(--ui-text-xs)] text-muted-foreground">{children}</kbd>;
 }
 
-export function SearchDialog({ open, onOpenChange, items, onChanged }: {
+export function SearchDialog({ open, onOpenChange, items, onChanged, onCreateProject }: {
     readonly open: boolean;
     readonly onOpenChange: (open: boolean) => void;
     readonly items: ReadonlyArray<SearchItem>;
     readonly onChanged: () => void;
+    /** 「새 프로젝트」를 고르면 검색 창을 닫고 「새 프로젝트」 창을 연다. 비우면 프로젝트 화면으로 간다 */
+    readonly onCreateProject?: () => void;
 })
 {
     const router = useRouter();
@@ -166,7 +168,7 @@ export function SearchDialog({ open, onOpenChange, items, onChanged }: {
                             ? (
                                 <CommandGroup heading="작업">
                                     <CommandItem value="action:new-session" keywords={["새 세션"]} onSelect={() => go(paths.sessions())}><Plus aria-hidden />새 세션</CommandItem>
-                                    <CommandItem value="action:new-project" keywords={["새 프로젝트"]} onSelect={() => go(paths.projects())}><Folder aria-hidden />새 프로젝트</CommandItem>
+                                    <CommandItem value="action:new-project" keywords={["새 프로젝트"]} onSelect={() => (onCreateProject === undefined ? go(paths.projects()) : (close(), onCreateProject()))}><Folder aria-hidden />새 프로젝트</CommandItem>
                                 </CommandGroup>
                             )
                             : null}
