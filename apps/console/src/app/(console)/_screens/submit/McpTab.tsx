@@ -11,10 +11,11 @@ import { ChevronsUpDown, Download, RefreshCw, Search } from "@os-playground/ui/i
 
 import { checkedLabel, connectorFor, domainBadge, mcpJsonFile, serverFindings, toolAvailability, toolRows, toolsBadge, type Availability } from "@/lib/mcp-tab";
 import { paths } from "@/lib/paths";
-import { json, read, send } from "@/lib/request";
+import { read } from "@/lib/request";
 import { DevConnectorRow, type VersionView } from "@/lib/store";
 
 import { ConnectSheet } from "./ConnectSheet";
+import { useConnectorActions } from "./useConnectorActions";
 
 /**
  * 제출 화면의 MCP 탭. ChatGPT 의 MCP 탭처럼 서버 고르기 · 서버 카드(주소 · 인증 · 키, 다시 연결 · 다시 스캔 · mcp.json 내려받기) · 도구 목록을 두고,
@@ -31,7 +32,6 @@ interface McpTabProps
     readonly onChanged: () => void;
 }
 
-const Registered = Schema.Struct({ connector: Schema.Struct({ id: Schema.String }) });
 
 /** 커넥터를 읽는 동안 배지가 설 자리. 같은 높이로 비워 두어 값이 와도 줄이 움직이지 않는다 */
 function BadgeSlot()
@@ -53,8 +53,6 @@ export function McpTab({ version, availability, onChanged }: McpTabProps)
 {
     const [rows, setRows] = useState<ReadonlyArray<DevConnectorRow> | null>(null);
     const [sheet, setSheet] = useState(false);
-    const [busy, setBusy] = useState<"scan" | "verify" | "register" | null>(null);
-    const [note, setNote] = useState<string | null>(null);
     const server = version.read.server;
 
     const load = useCallback((): void =>
@@ -64,43 +62,15 @@ export function McpTab({ version, availability, onChanged }: McpTabProps)
 
     useEffect(load, [load]);
 
+    const openSheet = useCallback((): void => setSheet(true), []);
+
     const row = rows === null ? undefined : connectorFor(rows, version);
     const tools = toolsBadge(row?.scan);
     const domain = domainBadge(row);
     const toolList = toolRows(row?.scan);
     const findings = serverFindings(row?.scan);
 
-    const act = (kind: "scan" | "verify" | "register", run: () => Promise<{ readonly ok: boolean; readonly error?: string }>, done: string, failed: string): void =>
-    {
-        setBusy(kind);
-        setNote(null);
-        void run().then((sent) =>
-        {
-            setBusy(null);
-            setNote(sent.ok ? done : sent.error ?? failed);
-            load();
-            onChanged();
-        });
-    };
-
-    const scan = (): void =>
-    {
-        if (row !== undefined)
-        {
-            act("scan", () => send(Schema.Unknown, paths.devConnectorScanApi(row.connector.id), { method: "POST" }), "다시 스캔했어요.", "스캔하지 못했어요. 잠시 뒤 다시 해 주세요.");
-        }
-    };
-
-    const verify = (base: string): void =>
-    {
-        if (row !== undefined)
-        {
-            act("verify", () => send(Schema.Unknown, paths.devConnectorVerifyApi(row.connector.id), json("POST", { base: base.trim() })), "도메인을 확인했어요.", "도메인을 확인하지 못했어요. 잠시 뒤 다시 해 주세요.");
-        }
-    };
-
-    const register = (): void =>
-        act("register", () => send(Registered, paths.devConnectorsApi(), json("POST", { url: server.url, name: version.read.displayName, slug: version.read.appId })), "커넥터를 등록하고 스캔했어요.", "등록하지 못했어요. 잠시 뒤 다시 해 주세요.");
+    const { busy, note, scan, verify, connect, disconnect, register } = useConnectorActions({ row, version, reload: load, onChanged, onReturned: openSheet });
 
     return (
         <div className="flex flex-col gap-6 px-6 py-6">
@@ -160,7 +130,7 @@ export function McpTab({ version, availability, onChanged }: McpTabProps)
                 </span>
                 {findings.length === 0 ? null : <ul className="flex flex-col gap-1 text-[length:var(--ui-text-sm)] text-destructive">{findings.map((text) => <li key={text}>{text}</li>)}</ul>}
                 {toolList.length === 0
-                    ? <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">{row === undefined ? "커넥터를 연결하면 도구를 스캔해요." : "아직 찾은 도구가 없어요."}</p>
+                    ? <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">아직 찾은 도구가 없어요.</p>
                     : (
                         <Table aria-label="도구" className="text-[length:var(--ui-text-sm)]">
                             <TableHeader>
@@ -194,7 +164,7 @@ export function McpTab({ version, availability, onChanged }: McpTabProps)
                         </Table>
                     )}
             </section>
-            <ConnectSheet key={row?.connector.id ?? "none"} open={sheet} onOpenChange={setSheet} url={server.url} row={row} busy={busy} note={note} onScan={scan} onVerify={verify} onRegister={register} />
+            <ConnectSheet key={row?.connector.id ?? "none"} open={sheet} onOpenChange={setSheet} url={server.url} row={row} busy={busy} note={note} onScan={scan} onVerify={verify} onRegister={register} onConnect={connect} onDisconnect={disconnect} />
         </div>
     );
 }

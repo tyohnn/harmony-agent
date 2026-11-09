@@ -24,6 +24,8 @@ export interface PanelSpec
     readonly label?: string;
     readonly tools?: ReactNode;
     readonly body: ReactNode;
+    /** 머리의 「크게 보기」(오른쪽 칸을 다 쓰기)를 세울지. 앱 화면처럼 제 「크게 보기」를 머리에 두는 곁칸은 `false` 다 */
+    readonly maximizable?: boolean;
 }
 
 export function RightPanels({ panels, onClose }: { readonly panels: ReadonlyArray<PanelSpec>; readonly onClose: (key: string) => void })
@@ -67,9 +69,11 @@ function PanelBox({ panel, focused, onFocus, onClose }: { readonly panel: PanelS
                 <h2 className="min-w-0 truncate font-medium">{panel.title}</h2>
                 <div className="ml-auto flex shrink-0 items-center gap-0.5">
                     {panel.tools}
-                    <Button variant="ghost" size="icon-sm" aria-label={focused ? "원래 크기로" : "크게 보기"} onClick={onFocus}>
-                        <ExternalLink aria-hidden />
-                    </Button>
+                    {panel.maximizable === false ? null : (
+                        <Button variant="ghost" size="icon-sm" aria-label={focused ? "원래 크기로" : "크게 보기"} onClick={onFocus}>
+                            <ExternalLink aria-hidden />
+                        </Button>
+                    )}
                     <Button variant="ghost" size="icon-sm" aria-label="닫기" onClick={onClose}><X aria-hidden /></Button>
                 </div>
             </header>

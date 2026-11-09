@@ -125,3 +125,34 @@ export function StageFrameArea({ toolUseId, children }: { readonly toolUseId: st
 
     return <div ref={area} data-slot="app-widget-frame-area" className="flex min-h-0 flex-1 flex-col">{children}</div>;
 }
+
+/**
+ * 곁칸 안의 빈 자리. 곁칸에 선 화면은 이 자리에 그려지지 않고, 이 자리가 층 안에서 차지하는 사각형을 재서 무대에 알린다. 화면은 층에서
+ * 그 사각형 위에 선다(`AppWidget`). 곁칸의 손잡이를 끌거나 다른 곁칸이 열려 자리가 바뀌면 다시 잰다.
+ *
+ * ⚠ 화면을 곁칸의 DOM 으로 옮기면 iframe 이 다시 뜬다. 그래서 자리만 잰다.
+ */
+export function StagePanelSlot()
+{
+    const host = use(WidgetHostContext);
+    const slot = useRef<HTMLDivElement>(null);
+    const overlay = host?.overlay ?? null;
+    const setPanelRect = host?.setPanelRect;
+
+    useResize(slot, overlay, () =>
+    {
+        if (host === null || slot.current === null || overlay === null)
+        {
+            return;
+        }
+
+        const inner = slot.current.getBoundingClientRect();
+        const outer = overlay.getBoundingClientRect();
+
+        host.setPanelRect({ left: Math.round(inner.left - outer.left), top: Math.round(inner.top - outer.top), width: Math.round(inner.width), height: Math.round(inner.height) });
+    });
+
+    useEffect(() => () => setPanelRect?.(undefined), [setPanelRect]);
+
+    return <div ref={slot} data-slot="widget-stage-panel" className="h-full min-h-0 w-full" />;
+}

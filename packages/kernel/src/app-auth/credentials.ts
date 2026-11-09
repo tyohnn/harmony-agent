@@ -1,15 +1,11 @@
 import {
     callChain,
     credentialFits,
-    freshness,
     noteShortfall,
     ORG_HOLDER,
     personHolder,
-    readTokens,
-    refreshBody,
     sealContext,
     shortfallAfterGrant,
-    tokenErrorOf,
     type AppCredential,
     type AppManifest,
     type AppTokens,
@@ -22,8 +18,7 @@ import { Option, Schema } from "effect";
 import type { KernelConfig } from "../config";
 import { seal, unseal, vaultKey } from "../vault";
 import { agentBearer } from "./agent-tokens";
-import { postForm } from "./http";
-import { errorText } from "../failure";
+import { bearerOfLine, type TokenLedger } from "./token-refresh";
 
 /**
  * 금고의 토큰을 쓰는 자리(7b-2). 봉인한 글을 풀어 접근 토큰을 꺼내고, 끝나 가면 갱신하고, 갱신이 거절되면 「다시 연결」로 적는다.
@@ -180,81 +175,21 @@ export type Bearer =
     /** 금고의 열쇠가 없거나 인가 서버에 잠시 닿지 않는다 */
     | { readonly kind: "unavailable" };
 
-const refresh = async (config: KernelConfig, key: Buffer, credential: AppCredential, secrets: TokenSecrets, now: Date): Promise<Bearer> =>
-{
-    if (secrets.refreshToken === undefined || credential.clientId === undefined || credential.resource === undefined)
+/** 조직 금고의 줄 하나를 갱신 규칙(`token-refresh.ts`)에 넘기는 모양 */
+const vaultLedger = (app: AppManifest, config: KernelConfig, vault: Extract<Vault, { readonly ok: true }>, holder: CredentialHolder, now: Date): TokenLedger<AppCredential> => ({
+    label: app.id,
+    lock: (work) => config.store.lockAppCredential(config.tenantId, app.id, holder, work),
+    reread: () => config.store.getAppCredential(config.tenantId, app.id, holder),
+    open: (sealed) => openSecrets(vault.keys, sealed, sealContext(config.tenantId, app.id, "tokens", holder)),
+    renew: async (line, tokens, rest) =>
     {
-        await markReconnect(config, credential, "expired", now);
-
-        return { kind: "reconnect", reason: "expired" };
-    }
-
-    const answer = await postForm(secrets.tokenEndpoint, refreshBody({ refreshToken: secrets.refreshToken, clientId: credential.clientId, resource: credential.resource }), {
-        clientId: credential.clientId,
-        ...(secrets.clientSecret === undefined ? {} : { clientSecret: secrets.clientSecret }),
-        auth: secrets.clientAuth,
-    });
-
-    if (answer.status === 200)
+        await storeTokens(config, vault.key, line, tokens, rest, now, false);
+    },
+    reconnect: async (line, reason) =>
     {
-        const tokens = readTokens(answer.body, now, { refreshToken: secrets.refreshToken, ...(credential.scope === undefined ? {} : { scope: credential.scope }) });
-
-        if (tokens.ok)
-        {
-            const { accessToken: _access, refreshToken: _refresh, ...rest } = secrets;
-
-            await storeTokens(config, key, credential, tokens.value, rest, now, false);
-
-            return { kind: "token", token: tokens.value.accessToken };
-        }
-    }
-
-    if (tokenErrorOf(answer.status, answer.body) === "temporary")
-    {
-        return stillUsable(credential, secrets, now);
-    }
-
-    await markReconnect(config, credential, "revoked", now);
-
-    return { kind: "reconnect", reason: "revoked" };
-};
-
-/** 끝나지 않은 접근 토큰이면 그대로 쓰고, 끝났으면 잠시 쓸 수 없다 */
-const stillUsable = (credential: AppCredential, secrets: TokenSecrets, now: Date): Bearer =>
-    credential.expiresAt === undefined || Date.parse(credential.expiresAt) > now.getTime() ? { kind: "token", token: secrets.accessToken } : { kind: "unavailable" };
-
-/**
- * 잠그고 갱신한다. 잠근 뒤에 줄을 다시 읽어, 그사이 다른 쪽이 갱신했거나(봉인한 글이 바뀜) 다시 연결로 적었으면 그것을 따른다.
- */
-const refreshLocked = async (app: AppManifest, config: KernelConfig, vault: Extract<Vault, { readonly ok: true }>, seen: AppCredential, secrets: TokenSecrets, now: Date): Promise<Bearer> =>
-    config.store.lockAppCredential(config.tenantId, app.id, seen.holder, async (): Promise<Bearer> =>
-    {
-        const latest = await config.store.getAppCredential(config.tenantId, app.id, seen.holder);
-
-        if (latest === undefined || latest.sealed === undefined || latest.status === "pending")
-        {
-            return { kind: "absent" };
-        }
-
-        if (latest.status === "needs-reconnect")
-        {
-            return { kind: "reconnect", reason: latest.reason ?? "revoked" };
-        }
-
-        if (latest.sealed === seen.sealed)
-        {
-            return refresh(config, vault.key, latest, secrets, now);
-        }
-
-        const renewed = openSecrets(vault.keys, latest.sealed, sealContext(config.tenantId, app.id, "tokens", latest.holder));
-
-        return renewed === undefined ? { kind: "unavailable" } : { kind: "token", token: renewed.accessToken };
-    }).catch((error: unknown) =>
-    {
-        console.error(`[kernel] 앱의 토큰을 갱신하지 못했어요(${app.id})`, errorText(error));
-
-        return stillUsable(seen, secrets, now);
-    });
+        await markReconnect(config, line, reason, now);
+    },
+});
 
 export interface BearerOptions
 {
@@ -336,21 +271,7 @@ export const bearerFor = async (app: AppManifest, config: KernelConfig, options:
         return { kind: "reconnect", reason: "unreadable" };
     }
 
-    const state = options.force === true ? "refresh" : freshness({ ...(credential.expiresAt === undefined ? {} : { expiresAt: credential.expiresAt }), ...(secrets.refreshToken === undefined ? {} : { refreshToken: secrets.refreshToken }) }, now, options.marginMs ?? 60_000);
-
-    if (state === "fresh")
-    {
-        return { kind: "token", token: secrets.accessToken };
-    }
-
-    if (state === "expired")
-    {
-        await markReconnect(config, credential, "expired", now);
-
-        return { kind: "reconnect", reason: "expired" };
-    }
-
-    return refreshLocked(app, config, vault, credential, secrets, now);
+    return bearerOfLine(vaultLedger(app, config, vault, credential.holder, now), credential, secrets, now, { ...(options.force === undefined ? {} : { force: options.force }), ...(options.marginMs === undefined ? {} : { marginMs: options.marginMs }) });
 };
 
 /**

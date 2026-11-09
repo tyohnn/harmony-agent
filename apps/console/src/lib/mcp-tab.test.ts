@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { availabilityOf, challengePreview, checkedLabel, connectorFor, domainBadge, mcpJsonFile, serverFindings, toolAvailability, toolRows, toolsBadge } from "./mcp-tab";
+import { availabilityOf, challengePreview, checkedLabel, connectionLine, connectNote, connectorFor, domainBadge, mcpJsonFile, serverFindings, toolAvailability, toolRows, toolsBadge } from "./mcp-tab";
 import type { DevConnectorRow, ScanView } from "./store";
 
 const row = (id: string, url: string, status: DevConnectorRow["connector"]["status"] = "registered"): DevConnectorRow => ({
@@ -95,5 +95,29 @@ describe("도전 주소", () =>
     it("받지 않는 도전 주소는 지금 주소를 두고 까닭을 든다", () =>
     {
         expect(challengePreview("https://api.cards.example.com/mcp", "https://other.example.com", current)).toMatchObject({ url: current, problem: expect.any(String) });
+    });
+});
+
+describe("OAuth 연결", () =>
+{
+    const oauth = row("a", "https://x");
+
+    it("지켜지는 서버에만 서고, 맺지 않았으면 「연결하기」 · 맺었으면 「다시 연결」 · 끊겼으면 다시 연결하라고 한다", () =>
+    {
+        const open = { ...oauth, connector: { ...oauth.connector, auth: { type: "none" as const } } };
+        const redirectUri = "https://console.example.com/cb";
+
+        expect(connectionLine(undefined)).toBeUndefined();
+        expect(connectionLine(open)).toBeUndefined();
+        expect(connectionLine(oauth)).toMatchObject({ action: "연결하기", ok: false });
+        expect(connectionLine({ ...oauth, connection: { status: "connected", redirectUri } })).toMatchObject({ action: "다시 연결", ok: true });
+        expect(connectionLine({ ...oauth, connection: { status: "needs-reconnect", redirectUri } })).toMatchObject({ text: "연결이 끊겼어요. 다시 연결해 주세요.", ok: false });
+    });
+
+    it("콜백에서 돌아온 까닭을 한 줄로 알린다", () =>
+    {
+        expect(connectNote(null)).toBeUndefined();
+        expect(connectNote("connected")).toBe("연결하고 다시 스캔했어요.");
+        expect(connectNote("state")).toBe("연결하지 못했어요. 다시 연결해 주세요.");
     });
 });
