@@ -2,8 +2,6 @@ import type { Metadata } from "next";
 
 import "./globals.css";
 
-import { ORG_RAIL_SCRIPT } from "@/lib/orgRailScript";
-
 // tyohnn:begin fonts
 // Fonts of loam: geist · inherit · geist-mono · pretendard (sans · heading · mono · hangul), self-hosted by next/font.
 import { Geist, Geist_Mono } from "next/font/google";
@@ -37,11 +35,7 @@ export default function RootLayout(
 )
 {
     return (
-        // ⚠ `suppressHydrationWarning` 은 첫 그림 전에 스크립트가 `<html>` 에 다는 `data-org-rail` 때문이다(`orgRailScript`)
-        <html className={tyohnnHtmlClassName} lang="ko" suppressHydrationWarning>
-            <head>
-                <script dangerouslySetInnerHTML={{ __html: ORG_RAIL_SCRIPT }} />
-            </head>
+        <html className={tyohnnHtmlClassName} lang="ko">
             <body className="bg-background text-foreground antialiased">
                 {children}
             </body>
