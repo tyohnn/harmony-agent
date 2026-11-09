@@ -195,9 +195,15 @@ const untilFinished = async (sessionId, from) =>
         while (true)
         {
             const read = reader.read();
+            let quietTimer;
             const step = finished === undefined
                 ? await read
-                : await Promise.race([read, new Promise((resolve) => setTimeout(() => resolve({ quiet: true }), Math.max(0, lastEventAt + QUIET_MS - Date.now())))]);
+                : await Promise.race([read, new Promise((resolve) =>
+                {
+                    quietTimer = setTimeout(() => resolve({ quiet: true }), Math.max(0, lastEventAt + QUIET_MS - Date.now()));
+                })]);
+
+            clearTimeout(quietTimer);
 
             if (step.quiet === true)
             {
