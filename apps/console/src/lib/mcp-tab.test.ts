@@ -34,7 +34,7 @@ describe("MCP 탭", () =>
 
     it("도메인 상태는 등록 필요 · 확인 필요 · 확인됨이다", () =>
     {
-        expect(domainBadge(undefined).label).toBe("커넥터 등록 필요");
+        expect(domainBadge(undefined).label).toBe("확인 전");
         expect(domainBadge(row("a", "https://x")).label).toBe("도메인 확인 필요");
         expect(domainBadge(row("a", "https://x", "verified")).label).toBe("도메인 확인됨");
         // 한 번 확인했는데 다시 확인하다 토큰을 찾지 못했으면 다시 확인할 것이다
