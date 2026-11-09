@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { fold, type ChannelInbound, type Relay, type TurnOptions } from "@os-playground/session";
+import { fold, type ChannelInbound, type Mention, type Relay, type TurnOptions } from "@os-playground/session";
 
 import { seatOf } from "./access";
 import { saveAttachments, type Upload } from "./attachments";
@@ -58,6 +58,8 @@ export interface OutgoingMessage
     readonly options?: TurnOptions;
     readonly uploads?: ReadonlyArray<Upload>;
     readonly excerpts?: ReadonlyArray<string>;
+    /** 사람이 `@` 로 고른 파일 · 채널 · 앱(2026-11-08, `mention-context.ts`) */
+    readonly mentions?: ReadonlyArray<Mention>;
     /** 에이전트가 시스템 도구로 전한 말이면 그 꼬리표. 사람의 말에는 없다 */
     readonly relay?: Relay;
     /** 사람이 채널에서 남겨 코디네이터의 채널 세션에 보내는 말이면 그 스레드와 사람(10c-5) */
@@ -77,6 +79,7 @@ const prepare = (session: LiveSession, message: OutgoingMessage, config: KernelC
         ...(message.options === undefined ? {} : { options: message.options }),
         attachments: saveAttachments(session.places.cwd, session.id, message.uploads ?? [], Date.now()),
         excerpts: message.excerpts ?? [],
+        ...(message.mentions === undefined || message.mentions.length === 0 ? {} : { mentions: message.mentions }),
         ...(message.relay === undefined ? {} : { relay: message.relay }),
         ...(by === undefined ? {} : { by }),
         ...(message.inbound === undefined ? {} : { inbound: message.inbound }),
@@ -376,6 +379,7 @@ export const sendMessage = async (id: string, message: OutgoingMessage, config: 
         ...(item.options === undefined ? {} : { options: item.options }),
         ...(item.attachments.length === 0 ? {} : { attachments: item.attachments }),
         ...(item.excerpts.length === 0 ? {} : { excerpts: item.excerpts }),
+        ...(item.mentions === undefined ? {} : { mentions: item.mentions }),
         ...(item.relay === undefined ? {} : { relay: item.relay }),
         ...(item.by === undefined ? {} : { by: item.by }),
         ...(item.inbound === undefined ? {} : { inbound: item.inbound }),

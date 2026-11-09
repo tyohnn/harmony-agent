@@ -42,7 +42,7 @@
 | `GET /api/org/members` · `PATCH` · `DELETE /api/org/members/[userId]` | 구성원과 기다리는 초대(소유자에게만), 역할 바꾸기 · 빼기. 소유자가 아니면 403, 마지막 소유자는 409 |
 | `POST /api/org/invitations` · `DELETE …/[id]` | 초대 만들기(링크는 이 답에만 실린다, 같은 이메일에 기다리는 초대가 있으면 409) · 취소 |
 | `GET /api/invitations/[token]` · `POST …/accept` · `POST …/account` | 링크의 미리 보기(로그인 없이, 틀린 토큰 404) · 받기(세션만 본다, 다른 이메일 403 · 취소 · 만료 · 이미 씀 410) · 링크에서 계정을 만들고 참여하기(로컬 어댑터만, 계정이 있으면 409 · Supabase 면 501) |
-| `GET` · `POST /api/sessions` | 세션 목록(`?project=` · `?archived=1`, 부른 사람의 DM 세션에 `dm: true`)과 첫 말로 세션 열기. `instanceId` 를 주면 그 배포와의 DM 에 잇거나 연다(`sendToDm`, 프로젝트를 주면 그 프로젝트의 스레드) |
+| `GET` · `POST /api/sessions` | 세션 목록(`?project=` · `?archived=1`, 부른 사람의 DM 세션에 `dm: true`)과 첫 말로 세션 열기. `instanceId` 를 주면 그 배포와의 DM 에 잇거나 연다(`sendToDm`, 프로젝트를 주면 그 프로젝트의 스레드). 배포 없이 열면 400 이다(2026-11-08). 「새로 만들기」(`NewSession`)는 주소의 `?instance=` 가 없으면 하모니에게 보낸다 |
 | `GET` · `PATCH` · `DELETE /api/sessions/[id]` | 세션의 요약, 이름 · 보관 · 고정 바꾸기, 지우기. DM 의 스레드(2026-11-08): `GET` · `POST …/threads`(그 DM 의 스레드 · 사람이 제 DM 의 답에서 열기 `{ text, turn? }`, 볼 수 없는 DM · 남의 DM 은 404) · `POST …/done`(스레드의 「완료하기」, DM 에 알림만 붙인다, 남의 스레드는 404). 화면은 `components/dm/DmThreads`(본문의 스레드 카드 · 답 아래 「답글 n개」와 「스레드에서 답하기」(대화 상자는 화면에 하나) · 머리의 「스레드 n」이 여는 곁칸: 내 답변 대기 중 · 진행 중 · 해결됨 · 스레드 화면의 「DM으로 돌아가기」 · 「완료하기」), 규칙과 창구의 모양(Effect Schema)은 `lib/dmThreads.ts` |
 | `POST /api/sessions/[id]/messages` | 이어 말한다. 도는 차례가 있으면 대기열에 서고 `202 · queued` 다 |
 | `POST /api/sessions/[id]/interrupt` | 도는 차례를 멈춘다 |
@@ -51,7 +51,7 @@
 | `POST /api/sessions/[id]/tasks/[taskId]/stop` | 백그라운드 작업 하나를 멈춘다(곁칸의 ■). 멈출 작업이 없으면 404 |
 | `GET /api/sessions/[id]/events` | 사건을 SSE 로 흘린다. 줄의 `id` 가 사건의 차례라 끊겼다 붙으면 그다음부터 받는다. 차례가 끝나도 닫지 않는다 |
 | `GET /api/sessions/[id]/files` · `files/content` · `files/raw` | 작업 폴더의 나무, 파일의 글, 그림의 바이트 |
-| `GET /api/capabilities` | 입력칸의 슬래시 명령과 커넥터 |
+| `GET /api/capabilities` · `GET /api/mentions` | 입력칸의 슬래시 명령과 커넥터, `@` 로 고를 파일 · 채널 · 앱(부른 사람이 읽고 볼 수 있는 것만). 고른 것은 말의 `mentions` 로 가고 커널이 DM 에서만 싣는다. 입력칸은 DM · DM 스레드 · 「새로 만들기」에서만 `@` 를 찾는다(`components/composer/useMentionCandidates`, 규칙은 `lib/mentions.ts`) |
 | `/api/projects` · `/api/projects/[id]` | 프로젝트 목록 · 만들기(연 팀 `originTeamId` 가 없으면 400, 코디네이터로 사람을 고르거나 고르지 않았는데 연 팀에 팀 코디네이터가 없으면 400), 프로젝트와 그 스레드 |
 | `GET` · `POST /api/channels/[kind]/[id]` | 채널(`team` · `project`)의 본문과 메시지마다의 스레드(코디네이터의 줄 `lines` · 끝난 스레드 `done`), 코디네이터의 채널 세션(`channelSession`), 들어온 사람의 처지(`visibility` · `member` · `canJoin`), 본문에 말 남기기. 받는 이(부른 에이전트 · 코디네이터의 채널 세션)는 커널이 고른다. 볼 수 없는 채널은 404, 구성원이 아니면 말을 남기지 못해 403 · `reason: "not-member"` |
 | `POST /api/channels/[kind]/[id]/join` | 공개 채널에 들어온다(팀은 팀원, 프로젝트는 초대). 비공개 채널은 403 |

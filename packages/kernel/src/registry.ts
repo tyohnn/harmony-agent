@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { canApprove, type AgentConfig, type Instance, type SessionRecord, type SessionSeat } from "@os-playground/agents";
-import { speakerOf, type Answers, type Attachment, type ChannelInbound, type Decision, type Places, type RecordingEntry, type Relay, type SessionEvent, type SpeakerRef, type TimedEvent, type TurnOptions } from "@os-playground/session";
+import { speakerOf, type Answers, type Attachment, type ChannelInbound, type Decision, type Mention, type Places, type RecordingEntry, type Relay, type SessionEvent, type SpeakerRef, type TimedEvent, type TurnOptions } from "@os-playground/session";
 
 import { seatOf, seesSeat, type SeatSource } from "./access";
 import { type KernelConfig, type KernelMode } from "./config";
@@ -32,6 +32,8 @@ export interface PreparedMessage
     readonly options?: TurnOptions;
     readonly attachments: ReadonlyArray<Attachment>;
     readonly excerpts: ReadonlyArray<string>;
+    /** 사람이 `@` 로 고른 파일 · 채널 · 앱(2026-11-08) */
+    readonly mentions?: ReadonlyArray<Mention>;
     /** 에이전트가 전한 말이면 그 꼬리표(10c-4) */
     readonly relay?: Relay;
     /** 창의 사람이 보낸 말이면 그 사람(12b). 그 말로 시작한 차례의 승인은 이 사람만 한다 */

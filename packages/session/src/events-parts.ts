@@ -108,12 +108,26 @@ export type ChannelInbound = typeof ChannelInbound.Type;
  */
 export const speakerOf = (message: { readonly by?: SpeakerRef; readonly inbound?: ChannelInbound }): SpeakerRef | undefined => message.by ?? message.inbound?.person;
 
+/**
+ * 사람이 입력칸에서 `@` 로 고른 것(2026-11-08). 파일(공간 번호와 경로) · 채널(`team:<번호>` · `project:<번호>`) · 앱(앱 번호). `label` 은 칩에 서는 이름이다.
+ * 커널은 DM 에서만 그 사람의 범위로 읽어 그 차례의 모델 입력 앞에 붙이고, 앱은 그 차례에 곧바로 싣는다(`mention-context.ts`).
+ */
+export const Mention = Schema.Union([
+    Schema.Struct({ kind: Schema.Literal("file"), space: Schema.String, path: Schema.String, label: Schema.String }),
+    Schema.Struct({ kind: Schema.Literal("channel"), channel: Schema.String, label: Schema.String }),
+    Schema.Struct({ kind: Schema.Literal("app"), appId: Schema.String, label: Schema.String }),
+]);
+
+export type Mention = typeof Mention.Type;
+
 /** 사람의 말에 함께 실리는 것. 보낸 말(`user.said`)과 대기열의 말(`user.queued`)이 같은 칸을 갖는다 */
 export const MessageParts = {
     options: Schema.optionalKey(TurnOptions),
     attachments: Schema.optionalKey(Schema.Array(Attachment)),
     /** 앞선 답에서 골라 답글로 단 글(발췌) */
     excerpts: Schema.optionalKey(Schema.Array(Schema.String)),
+    /** 사람이 `@` 로 고른 파일 · 채널 · 앱(2026-11-08) */
+    mentions: Schema.optionalKey(Schema.Array(Mention)),
     /** 에이전트가 전한 말이면 그 꼬리표. 사람의 말에는 없다 */
     relay: Schema.optionalKey(Relay),
     /** 창의 사람이 보낸 말이면 그 사람 */
