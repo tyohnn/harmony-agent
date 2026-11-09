@@ -21,3 +21,15 @@
        호출부가 asideWidth 를 주면 그때만 인라인으로 덮는다. */
     --workbench-aside-width: 360px;
 }
+
+/* 한 단 작은 배지. 줄마다 배지가 서는 목록(스킬)에서 배지가 이름보다 눈에 띄지 않게 한다(2026-11-09).
+   배지나 그 조상에 `data-badge-size="sm"` 을 달면 그 안의 배지가 모두 작아진다. 시스템의 배지 축(--badge-*)을 그 자리에서만 덮는다. */
+[data-badge-size="sm"] {
+    --badge-height: 18px;
+    --badge-padding-x: 6px;
+    --badge-padding-x-icon: 4px;
+    --badge-padding-y: 1px;
+    --badge-icon-size: 10px;
+    --badge-font-size: var(--ui-text-xs);
+    --badge-line-height: 14px;
+}

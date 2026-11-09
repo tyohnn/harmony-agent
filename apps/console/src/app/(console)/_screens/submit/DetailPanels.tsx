@@ -63,7 +63,7 @@ export function MetadataPanel({ read, metadataFindings, checks }: { readonly rea
                 {read.skills.length === 0
                     ? <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">스킬이 없어요.</p>
                     : (
-                        <Table aria-label="스킬" className="text-[length:var(--ui-text-sm)]">
+                        <Table aria-label="스킬" data-badge-size="sm" className="text-[length:var(--ui-text-sm)]">
                             <TableHeader>
                                 <TableRow>
                                     <TableHead className="w-40">스킬</TableHead>

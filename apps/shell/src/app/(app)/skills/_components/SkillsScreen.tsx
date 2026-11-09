@@ -109,7 +109,7 @@ export function SkillsScreen({ toolbar }: { readonly toolbar?: ReactNode })
                     : skills?.length === 0
                         ? <EmptyState media={<Sparkles className="size-6" aria-hidden />} title="직접 만든 스킬이 아직 없어요" description="만든 스킬은 팀 · 프로젝트 · 배포에 붙일 수 있어요." action={<Button onClick={() => setCreating(true)}>스킬 만들기</Button>} />
                         : (
-                            <ul aria-label="직접 만든 스킬" aria-busy={skills === null || undefined} data-reveal={skills === null ? undefined : ""} className="flex flex-col">
+                            <ul aria-label="직접 만든 스킬" data-badge-size="sm" aria-busy={skills === null || undefined} data-reveal={skills === null ? undefined : ""} className="flex flex-col">
                                 {skills === null ? <PendingCardRows tile /> : skills.map((skill) => (
                                     <li key={skill.id} data-skill={skill.name}>
                                         <Row
@@ -146,7 +146,7 @@ export function SkillsScreen({ toolbar }: { readonly toolbar?: ReactNode })
                     : apps !== null && appSkills.length === 0
                         ? <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">설치한 앱에 스킬이 없어요.</p>
                         : (
-                            <ul aria-label="앱의 스킬" aria-busy={apps === null || undefined} className="flex flex-col">
+                            <ul aria-label="앱의 스킬" data-badge-size="sm" aria-busy={apps === null || undefined} className="flex flex-col">
                                 {apps === null ? <PendingCardRows tile /> : appSkills.map(({ app, skill }) => (
                                     <li key={`${app.id}/${skill.name}`} data-app-skill={skill.name}>
                                         <Row
