@@ -88,6 +88,13 @@ const nextConfig: NextConfig =
             },
             { key: "X-Content-Type-Options", value: "nosniff" },
         ],
+    }, {
+        // 공개 링크로 연 공유 화면(3b). 검색에 싣지 않고, 어느 요청에도 주소(열쇠)를 싣지 않는다
+        source: "/p/:token*",
+        headers: [
+            { key: "X-Robots-Tag", value: "noindex, nofollow" },
+            { key: "Referrer-Policy", value: "no-referrer" },
+        ],
     }],
 
     rewrites: async () => ({

@@ -112,9 +112,26 @@ export const snapshotOf = (widget: SharedWidget, state: unknown, resource: Snaps
 /** 화면이 뜬 세션의 넓이. 조직 전체(배포의 조직 세션) · 공개 채널 · 비공개 채널 · 한 사람(DM) 가운데 하나다 */
 export type ShareSource = "org" | "public-channel" | "private-channel" | "person";
 
-/** 공유를 끝낼 수 있는가. 만든 사람과 조직 소유자다 */
-export const canRevokeShare = (share: { readonly createdBy: string }, viewer: { readonly userId: string; readonly owner: boolean }): boolean =>
+/** 공유를 끝내고 공개 링크를 켜고 끌 수 있는가. 만든 사람과 조직 소유자다 */
+export const canManageShare = (share: { readonly createdBy: string }, viewer: { readonly userId: string; readonly owner: boolean }): boolean =>
     viewer.owner || share.createdBy === viewer.userId;
+
+/** 공개 링크로 보는 화면(2026-11-10, 3b). 로그인하지 않은 사람에게 주는 값이다 */
+export interface PublicWidgetShare
+{
+    readonly appName: string;
+    /** 복사본을 마지막으로 지은 때 */
+    readonly sharedAt: string;
+    readonly snapshot: WidgetSnapshot;
+}
+
+/**
+ * 공유를 공개 링크로 보일 모양으로 옮긴다. 앱 이름 · 공유한 때 · 복사본만 싣는다.
+ *
+ * ⚠ 공유 번호 · 만든 사람 · 세션 · 화면 번호는 싣지 않는다. 조직 밖 사람에게 조직 안의 식별자를 흘리지 않는다(사람이 「앱 이름과 날짜만」을 고름).
+ */
+export const publicShareView = (share: { readonly updatedAt: string; readonly snapshot: WidgetSnapshot }): PublicWidgetShare =>
+    ({ appName: share.snapshot.appName, sharedAt: share.updatedAt, snapshot: share.snapshot });
 
 /** 조직에 공유할 때 사람에게 확인을 받아야 하는가. 그 대화를 볼 수 없는 사람이 생기면 받는다 */
 export const shareNeedsConfirm = (source: ShareSource): boolean => source === "private-channel" || source === "person";
