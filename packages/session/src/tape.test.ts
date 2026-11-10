@@ -247,6 +247,14 @@ describe("시나리오", () =>
         expect(decodeScenario(JSON.stringify({ ...channel, org: undefined }))).toBeUndefined();
     });
 
+    it("팀 채널 시나리오는 프로젝트를 둘 수 있고, 그러면 말은 그 팀으로 연 프로젝트 채널에 남긴다", () =>
+    {
+        const project = { ...channel, setup: { ...channel.setup, project: "가을 캠페인" } };
+
+        expect(decodeScenario(JSON.stringify(project))).toMatchObject({ setup: { kind: "team-channel", project: "가을 캠페인" } });
+        expect(decodeScenario(JSON.stringify({ ...project, setup: { ...project.setup, project: "" } }))).toBeUndefined();
+    });
+
     it("팀 채널 시나리오에서 세션을 여는 말은 코디네이터의 채널 세션이 받는 첫 말과, 팀원을 부른 말에서 멘션을 뗀 글이다", () =>
     {
         const decoded = decodeScenario(JSON.stringify({ ...channel, messages: [{ text: "이번 주 할 일은?" }, { text: "@카피 카피를 한 줄 써 줘" }, { text: "다른 말도 받아 줘" }] }));

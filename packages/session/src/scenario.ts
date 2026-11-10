@@ -27,8 +27,15 @@ export const Scenario = Schema.Struct({
     setup: Schema.Union([
         Schema.Struct({ kind: Schema.Literal("dm"), name: Schema.optionalKey(Schema.String.check(Schema.isMinLength(1))), system: Schema.optionalKey(Schema.String.check(Schema.isMinLength(1))) }),
         Schema.Struct({ kind: Schema.Literal("harmony") }),
-        /** 팀 채널(2026-11-10). 새 조직에 팀을 세우고 팀 코디네이터(`lead`)와 팀원을 배포로 둔다. 말은 그 채널 본문에 남긴다 */
-        Schema.Struct({ kind: Schema.Literal("team-channel"), team: Schema.String.check(Schema.isMinLength(1)), lead: AgentName, members: Schema.Array(AgentName) }),
+        /** 팀 채널(2026-11-10). 새 조직에 팀을 세우고 팀 코디네이터(`lead`)와 팀원을 배포로 둔다. 말은 그 채널(프로젝트가 있으면 프로젝트 채널) 본문에 남긴다 */
+        Schema.Struct({
+            kind: Schema.Literal("team-channel"),
+            team: Schema.String.check(Schema.isMinLength(1)),
+            lead: AgentName,
+            members: Schema.Array(AgentName),
+            /** 그 팀으로 열 프로젝트(2026-11-10). 있으면 말은 프로젝트 채널에 남기고, 팀 코디네이터가 프로젝트의 코디네이터를 맡는다 */
+            project: Schema.optionalKey(Schema.String.check(Schema.isMinLength(1))),
+        }),
     ]),
     /** `fresh` 면 새 조직을 세워 그 조직에서 뜬다(2026-11-10). 재생하는 e2e 도 새 조직에서 같은 이름으로 세워 이름표가 맞게 한다 */
     org: Schema.optionalKey(Schema.Literal("fresh")),
