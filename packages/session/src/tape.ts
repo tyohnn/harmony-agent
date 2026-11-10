@@ -101,7 +101,13 @@ const parse = (text: string): unknown =>
 
 /** 시나리오 파일을 읽는다. 모르는 칸이 있거나 모양이 맞지 않으면 `undefined` 다 */
 export const decodeScenario = (text: string): Scenario | undefined =>
-    Option.getOrUndefined(Schema.decodeUnknownOption(Scenario)(parse(text), { onExcessProperty: "error" }));
+{
+    const scenario = Option.getOrUndefined(Schema.decodeUnknownOption(Scenario)(parse(text), { onExcessProperty: "error" }));
+    const openers = scenario === undefined ? [] : sessionOpeners(scenario).map((opener) => opener.trim());
+
+    // ⚠ 세션을 여는 말이 겹치면 재생이 몇 번째 세션인지 가리지 못해 뒤 세션이 앞 세션의 줄을 가져간다
+    return new Set(openers).size === openers.length ? scenario : undefined;
+};
 
 /** 칸의 차례와 상관없는 JSON 글 */
 const canonical = (value: unknown): string =>

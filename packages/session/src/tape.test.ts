@@ -182,6 +182,11 @@ describe("시나리오", () =>
         expect(plain === undefined ? [] : sessionOpeners(plain)).toEqual(["README 의 오타를 고쳐 줘"]);
     });
 
+    it("새 DM 에서 보내는 말이 앞 세션을 연 말과 같으면 몇 번째 세션인지 가리지 못해 거절한다", () =>
+    {
+        expect(decodeScenario(JSON.stringify({ ...scenario, messages: [{ text: "기억해 둬" }, { text: " 기억해 둬 ", newSession: true }] }))).toBeUndefined();
+    });
+
     it("시나리오를 고치면 지문이 바뀌어 그 테이프는 낡았다. 띄어쓰기와 칸의 차례만 바꾸면 지문이 같다", () =>
     {
         const decoded = decodeScenario(JSON.stringify(scenario));
