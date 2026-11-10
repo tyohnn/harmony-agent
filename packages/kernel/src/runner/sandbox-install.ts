@@ -2,7 +2,8 @@ import { randomUUID } from "node:crypto";
 
 import type { SandboxNetworkPolicy } from "@os-playground/agents";
 
-import { ensured, SANDBOX_AGENT, SANDBOX_PATHS, utf8, type RunnerBundle, type SandboxFile, type SandboxMachine } from "./sandbox-port";
+import type { Seed } from "../workspace";
+import { ensured, SANDBOX_AGENT, SANDBOX_PATHS, utf8, type RunnerBundle, type SandboxMachine } from "./sandbox-port";
 
 /**
  * 자리의 샌드박스에 무엇을 까는 일(C-6). 에이전트 사용자와 그 자리 · 실행기 묶음과 SDK · 작업 폴더를 맞추고, 까는 동안만 정책을 넓힌다.
@@ -157,12 +158,13 @@ export const ensureRunner = async (machine: SandboxMachine, bundle: RunnerBundle
 };
 
 /**
- * 작업 폴더를 펼친다. 이미 git 저장소면 그대로 둔다.
+ * 작업 폴더를 펼친다. 이미 git 저장소면 원본을 읽지 않고 그대로 둔다. 원본은 자리의 것(환경의 저장소)이 있으면 그것이고, 없으면 본보기다.
  *
- * ⚠ 본보기는 기본 사용자가 에이전트의 자리 밖(`sample`)에 쓰고, 에이전트 사용자가 그것을 작업 폴더로 옮겨 git 을 연다. 기본 사용자나 root 는 `seat` 밑에
+ * ⚠ 원본은 기본 사용자가 에이전트의 자리 밖(`sample`)에 쓰고, 에이전트 사용자가 그것을 작업 폴더로 옮겨 git 을 연다. 기본 사용자나 root 는 `seat` 밑에
  *    쓰지 않는다. 에이전트가 `.git` 을 지우고 작업 폴더에 남의 파일을 가리키는 링크 · 하드 링크를 심어 두면, 그 사용자의 쓰기나 `chown -R` 이 링크 너머를 고친다.
+ * ⚠ 원본은 서버가 받은 파일 · 첫 커밋 메시지 · 토큰 없는 원격 주소만 든다(`../repository-seed.ts`). 샌드박스의 환경에는 깃허브 토큰이 가지 않는다.
  */
-export const ensureWork = async (machine: SandboxMachine, sample: () => ReadonlyArray<SandboxFile>): Promise<void> =>
+export const ensureWork = async (machine: SandboxMachine, seed: () => Promise<Seed>): Promise<void> =>
 {
     if (await machine.readFile(`${SANDBOX_PATHS.work}/.git/HEAD`) !== undefined)
     {
@@ -170,18 +172,26 @@ export const ensureWork = async (machine: SandboxMachine, sample: () => Readonly
     }
 
     // ⚠ 운영은 본보기 없이 빈 폴더로 시작한다(`seedsSample`). 파일을 하나도 쓰지 않아도 옮길 자리는 있어야 한다
+    const planted = await seed();
+
     await ensured(machine, "rm", ["-rf", SANDBOX_PATHS.sample], {});
     await ensured(machine, "mkdir", ["-p", SANDBOX_PATHS.sample], {});
-    await machine.writeFiles(sample().map((file) => ({ path: `${SANDBOX_PATHS.sample}/${file.path}`, content: file.content })));
+    await machine.writeFiles(planted.files.map((file) => ({ path: `${SANDBOX_PATHS.sample}/${file.path}`, content: file.content })));
+    // ⚠ 커밋 메시지 · 원격 주소 · 실행 파일은 셸 글에 끼우지 않고 위치 인자로 넘긴다
     await ensured(machine, "bash", ["-c", [
         "set -e",
+        "message=$1",
+        "remote=$2",
+        "shift 2",
         `mkdir -p ${SANDBOX_PATHS.work}`,
         `cp -R ${SANDBOX_PATHS.sample}/. ${SANDBOX_PATHS.work}/`,
         `cd ${SANDBOX_PATHS.work}`,
+        "if [ $# -gt 0 ]; then chmod +x -- \"$@\"; fi",
         "git init -q -b main",
         "printf '\\n.attachments/\\n' >> .git/info/exclude",
         "git add -A",
-        "git -c user.name=os-playground -c user.email=os-playground@localhost commit -q -m '본보기 저장소' --allow-empty",
-    ].join(" && ")], { cwd: SANDBOX_PATHS.seat, user: SANDBOX_AGENT.name });
+        "git -c user.name=os-playground -c user.email=os-playground@localhost commit -q --allow-empty -m \"$message\"",
+        "if [ -n \"$remote\" ]; then git remote add origin \"$remote\"; fi",
+    ].join("; "), "seed", planted.message, planted.remote ?? "", ...planted.files.filter((file) => file.executable === true).map((file) => file.path)], { cwd: SANDBOX_PATHS.seat, user: SANDBOX_AGENT.name });
     await ensured(machine, "rm", ["-rf", SANDBOX_PATHS.sample], {});
 };

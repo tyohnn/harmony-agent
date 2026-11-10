@@ -169,3 +169,97 @@ export const connectionIssue = (server: string): string | undefined =>
 
     return url.protocol === "https:" || (url.protocol === "http:" && local) ? undefined : "https 주소를 적어 주세요. 내 컴퓨터에서 연 창은 http://localhost도 돼요.";
 };
+
+/** 나눠 읽은 쪽. `from` · `to` 는 0부터 센 줄의 범위(끝은 넣지 않음)이고, `text` 끝에 다음에 할 일을 적는다 */
+export interface SnapshotPage
+{
+    readonly text: string;
+    readonly total: number;
+    readonly from: number;
+    readonly to: number;
+}
+
+/** find 로 찾을 때 그 줄의 앞뒤로 함께 싣는 줄 수 */
+const AROUND = 2;
+
+const clipLine = (line: string, room: number): string => (line.length > room ? `${line.slice(0, Math.max(0, room - 1))}…` : line);
+
+/**
+ * 긴 쪽을 한도(`limit` 글자) 안에서 나눠 싣는다(2026-11-09). 모델의 컨텍스트에 쪽 하나가 통째로 들어가지 않게 한다.
+ *
+ * - 기본: `offset` 줄부터 한도까지. 잘렸으면 끝에 전체 줄 수와 이어 읽을 `offset` 을 적는다.
+ * - `find`: 그 글이 든 줄(대소문자를 가리지 않는다)과 앞뒤 두 줄을 줄 번호와 함께 싣는다. 번호는 `offset` 과 같이 0부터 세어, 그대로 `offset` 으로 주면 그 줄부터 읽는다.
+ *
+ * ⚠ 한 줄이 한도보다 길어도 그 줄을 잘라 싣는다. 빈 답을 주면 모델이 같은 `offset` 을 되풀이한다.
+ */
+export const pageOfSnapshot = (text: string, options: { readonly offset?: number; readonly find?: string; readonly limit: number }): SnapshotPage =>
+{
+    const lines = text === "" ? [] : text.split("\n");
+    const total = lines.length;
+    const needle = options.find?.trim().toLowerCase() ?? "";
+
+    if (needle !== "")
+    {
+        const hits = lines.flatMap((line, index) => (line.toLowerCase().includes(needle) ? [index] : []));
+
+        if (hits.length === 0)
+        {
+            return { text: `「${options.find?.trim() ?? ""}」이 든 줄이 없어요. 쪽은 ${String(total)}줄이에요.`, total, from: 0, to: 0 };
+        }
+
+        const shown = [...new Set(hits.flatMap((index) => Array.from({ length: AROUND * 2 + 1 }, (_, step) => index - AROUND + step)))]
+            .filter((index) => index >= 0 && index < total)
+            .sort((a, b) => a - b);
+        const picked: Array<string> = [];
+        let used = 0;
+        let last = -1;
+
+        for (const index of shown)
+        {
+            const line = `${index !== last + 1 && picked.length > 0 ? "…\n" : ""}${String(index)}: ${lines[index] ?? ""}`;
+
+            if (used + line.length > options.limit && picked.length > 0)
+            {
+                break;
+            }
+
+            picked.push(clipLine(line, options.limit - used));
+            used += line.length + 1;
+            last = index;
+        }
+
+        const covered = hits.filter((index) => index <= last).length;
+        const note = covered < hits.length ? `\n(「${options.find?.trim() ?? ""}」이 든 줄 ${String(hits.length)}곳 가운데 앞의 ${String(covered)}곳이에요. 줄 번호를 offset 으로 주면 그 근처를 읽어요)` : ""; // ux-writing: 모델이 읽는 도구의 답이다. offset 은 도구 입력의 이름이라 그대로 둔다
+
+        return { text: `${picked.join("\n")}${note}`, total, from: shown[0] ?? 0, to: last + 1 };
+    }
+
+    const from = Math.max(0, Math.floor(options.offset ?? 0));
+
+    if (from >= total && total > 0)
+    {
+        return { text: `쪽이 ${String(total)}줄이라 offset ${String(from)} 에는 읽을 것이 없어요.`, total, from, to: from };
+    }
+
+    const picked: Array<string> = [];
+    let used = 0;
+    let to = from;
+
+    while (to < total)
+    {
+        const line = lines[to] ?? "";
+
+        if (used + line.length > options.limit && picked.length > 0)
+        {
+            break;
+        }
+
+        picked.push(clipLine(line, options.limit - used));
+        used += line.length + 1;
+        to += 1;
+    }
+
+    const note = to < total ? `\n(줄 ${String(from + 1)}–${String(to)} / ${String(total)}. 이어 읽으려면 offset: ${String(to)}, 찾으려면 find)` : "";
+
+    return { text: `${picked.join("\n")}${note}`, total, from, to };
+};

@@ -138,10 +138,12 @@ describe("시나리오", () =>
 {
     const scenario = { name: "readme-typo", description: "README 의 오타를 고친다", model: "haiku-5.5", setup: { kind: "dm" }, messages: [{ text: "README 의 오타를 고쳐 줘" }] };
 
-    it("시나리오 파일은 Effect Schema 로 읽고, 모르는 칸이나 빈 말 목록은 거절한다", () =>
+    it("시나리오 파일은 Effect Schema 로 읽고, 모르는 칸이나 빈 말 목록은 거절한다. 승인의 답은 허용 · 항상 허용 · 거부 셋이다", () =>
     {
         expect(decodeScenario(JSON.stringify(scenario))).toMatchObject({ name: "readme-typo", setup: { kind: "dm" } });
         expect(decodeScenario(JSON.stringify({ ...scenario, extra: 1 }))).toBeUndefined();
+        expect(decodeScenario(JSON.stringify({ ...scenario, approvals: "always" }))).toMatchObject({ approvals: "always" });
+        expect(decodeScenario(JSON.stringify({ ...scenario, approvals: "sometimes" }))).toBeUndefined();
         expect(decodeScenario(JSON.stringify({ ...scenario, messages: [] }))).toBeUndefined();
         expect(decodeScenario(JSON.stringify({ ...scenario, name: "README 고치기" }))).toBeUndefined();
         expect(decodeScenario("{")).toBeUndefined();

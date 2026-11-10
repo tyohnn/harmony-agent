@@ -156,7 +156,6 @@ export const startConnectorConnect = async (connectorId: string, options: { read
         clientId: client.clientId,
         ...(client.clientSecret === undefined ? {} : { clientSecret: client.clientSecret }),
         clientAuth: client.auth,
-        registration: "dcr",
         tokenEndpoint: server.tokenEndpoint,
         ...(server.revocationEndpoint === undefined ? {} : { revocationEndpoint: server.revocationEndpoint }),
         returnTo: safeReturnTo(options.returnTo, "/connectors"),
@@ -268,8 +267,6 @@ export const finishConnectorConnect = async (connectorId: string, params: Callba
         ...(flow.revocationEndpoint === undefined ? {} : { revocationEndpoint: flow.revocationEndpoint }),
         ...(flow.clientSecret === undefined ? {} : { clientSecret: flow.clientSecret }),
         clientAuth: flow.clientAuth,
-        registration: flow.registration,
-        redirectUri: flow.redirectUri,
     }, now);
 
     return { ok: true, returnTo: flow.returnTo };

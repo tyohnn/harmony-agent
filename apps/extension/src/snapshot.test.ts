@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { axNodesOf, connectionIssue, snapshotText, TabRefs, type AxNode } from "./snapshot";
+import { axNodesOf, connectionIssue, pageOfSnapshot, snapshotText, TabRefs, type AxNode } from "./snapshot";
 
 /**
  * 확장이 쪽을 읽어 에이전트에게 넘기는 글(2026-11-09). CDP 의 접근성 트리를 줄로 옮기고, 누를 수 있는 것에 ref 를 단다.
@@ -80,5 +80,52 @@ describe("창의 주소", () =>
         expect(connectionIssue("http://example.com")).toBeDefined();
         expect(connectionIssue("ftp://example.com")).toBeDefined();
         expect(connectionIssue("주소 아님")).toBeDefined();
+    });
+});
+
+describe("긴 쪽 나눠 읽기", () =>
+{
+    const page = Array.from({ length: 100 }, (_, index) => `- link "항목 ${String(index + 1)}"`).join("\n");
+
+    it("한도 안에서 앞줄부터 싣고, 잘렸으면 전체 줄 수와 이어 읽을 offset 을 알린다", () =>
+    {
+        const read = pageOfSnapshot(page, { limit: 200 });
+
+        expect(read.from).toBe(0);
+        expect(read.to).toBeGreaterThan(0);
+        expect(read.to).toBeLessThan(100);
+        expect(read.total).toBe(100);
+        expect(read.text.split("\n").slice(0, read.to).join("\n").length).toBeLessThanOrEqual(200);
+        expect(read.text).toContain(`offset: ${String(read.to)}`);
+    });
+
+    it("offset 에서 이어 읽고, 끝까지 실었으면 잘렸다고 하지 않는다", () =>
+    {
+        const read = pageOfSnapshot(page, { offset: 95, limit: 10_000 });
+
+        expect(read.text.startsWith("- link \"항목 96\"")).toBe(true);
+        expect(read.to).toBe(100);
+        expect(read.text).not.toContain("offset:");
+        expect(pageOfSnapshot(page, { offset: 500, limit: 10_000 }).text).toContain("쪽이 100줄이라");
+    });
+
+    it("find 는 그 글이 든 줄과 앞뒤 두 줄을 offset 과 같은 줄 번호(0부터)와 함께 싣고, 대소문자를 가리지 않으며, 없으면 없다고 한다", () =>
+    {
+        const read = pageOfSnapshot(page, { find: "항목 50\"", limit: 10_000 });
+
+        expect(read.text).toContain("49: - link \"항목 50\"");
+        expect(read.text).toContain("47: - link \"항목 48\"");
+        expect(read.text).toContain("51: - link \"항목 52\"");
+        expect(read.text).not.toContain("항목 53\"");
+        expect(pageOfSnapshot("- button \"Send\"", { find: "send", limit: 100 }).text).toContain("0: - button \"Send\"");
+        expect(pageOfSnapshot(page, { find: "없는 글", limit: 10_000 }).text).toContain("「없는 글」이 든 줄이 없어요");
+    });
+
+    it("한 줄이 한도보다 길어도 그 줄을 잘라 싣는다 — 빈 답으로 같은 자리를 되풀이하지 않게 한다", () =>
+    {
+        const read = pageOfSnapshot(`- paragraph "${"가".repeat(500)}"\n- link "다음"`, { limit: 100 });
+
+        expect(read.to).toBe(1);
+        expect(read.text.length).toBeGreaterThan(50);
     });
 });

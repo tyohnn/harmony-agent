@@ -38,8 +38,8 @@ export const Scenario = Schema.Struct({
         text: Schema.String.check(Schema.isMinLength(1)),
         comment: Schema.optionalKey(Schema.Struct({ label: Schema.String.check(Schema.isMinLength(1)), ref: Schema.String })),
     })).check(Schema.isMinLength(1)),
-    /** 승인 카드에 할 답. 없으면 허용이다 */
-    approvals: Schema.optionalKey(Schema.Literals(["allow", "deny"])),
+    /** 승인 카드에 할 답. 없으면 허용이다. `always` 는 「항상 허용」이라 같은 명령을 다음 차례에 다시 묻지 않는다 */
+    approvals: Schema.optionalKey(Schema.Literals(["allow", "always", "deny"])),
 });
 
 export type Scenario = typeof Scenario.Type;

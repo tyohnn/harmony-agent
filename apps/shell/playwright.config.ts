@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { defineConfig, devices } from "@playwright/test";
 
 import { STATE } from "./e2e/auth";
-import { BROWSER_STREAM_PORT, BROWSER_STREAM_URL, E2E_PORT, SAMPLE_APP_PORT, SAMPLE_APP_URL } from "./e2e/ports";
+import { BROWSER_STREAM_PORT, BROWSER_STREAM_URL, E2E_PORT, FAKE_GITHUB_INSTALLATION, FAKE_GITHUB_PORT, FAKE_GITHUB_URL, SAMPLE_APP_PORT, SAMPLE_APP_URL } from "./e2e/ports";
 import { E2E_AUTH_SECRET, E2E_CRON_SECRET } from "./e2e/secrets";
 
 /**
@@ -23,6 +23,8 @@ import { E2E_AUTH_SECRET, E2E_CRON_SECRET } from "./e2e/secrets";
  * ⚠ 프로덕션 빌드는 서명 열쇠(`KERNEL_ASSERTION_KEY`)가 없으면 에이전트의 증서를 서명하지 않는다(2026-11-06). e2e 를 띄울 때마다 새 열쇠를 지어 넘긴다.
  *    저장소에 비밀 열쇠를 두지 않으려고 고정값으로 두지 않는다. 본보기 앱은 그 공개 열쇠를 창의 `/oauth/jwks.json` 에서 가져간다.
  * ⚠ 가짜 브라우저 스트림(`e2e/browser-stream.mjs`)을 함께 띄우고 커널이 그 주소를 자리의 브라우저로 돌려주게 한다(13b).
+ * ⚠ 깃허브 앱은 가짜 깃허브(`packages/kernel/src/testing/fake-github-server.ts`)를 가리킨다(2026-11-08). 앱의 열쇠 쌍을 띄울 때마다 지어 비밀 열쇠는 창에,
+ *    공개 열쇠는 가짜 깃허브에 넘긴다. 진짜 깃허브는 부르지 않는다.
  * ⚠ 앱 스토어의 심사자(`OS_REVIEWERS`)는 시드 계정 「나」다(7c-3). 프로덕션 빌드는 심사자를 정하지 않으면 아무도 심사하지 못한다.
  * ⚠ **로그인한 상태로 돈다(12단계).** 프로덕션 빌드는 로컬 어댑터를 `AUTH_ADAPTER=local` 과 `AUTH_SECRET` 이 있을 때만 켠다. 맨 앞의 `setup`
  *    프로젝트가 시드 계정 「나」로 들어가 상태 파일(`e2e/auth.ts` 의 `STATE`)을 두고, 나머지 프로젝트가 그 상태로 돈다.
@@ -33,6 +35,10 @@ const E2E_VAULT_KEY = "ZTJlLW9ubHktdmF1bHQta2V5LW5vdC1hLXNlY3JldCE=";
 const URL = `http://127.0.0.1:${PORT}`;
 /** e2e 를 띄울 때마다 짓는 서명 열쇠(P-256, PEM 을 base64 로) */
 const E2E_ASSERTION_KEY = Buffer.from(generateKeyPairSync("ec", { namedCurve: "P-256" }).privateKey.export({ type: "pkcs8", format: "pem" }).toString(), "utf8").toString("base64");
+/** e2e 를 띄울 때마다 짓는 깃허브 앱의 열쇠 쌍(RSA, PEM) */
+const E2E_GITHUB_KEYS = generateKeyPairSync("rsa", { modulusLength: 2048 });
+const E2E_GITHUB_PRIVATE_KEY = E2E_GITHUB_KEYS.privateKey.export({ type: "pkcs1", format: "pem" }).toString();
+const E2E_GITHUB_PUBLIC_KEY = Buffer.from(E2E_GITHUB_KEYS.publicKey.export({ type: "spki", format: "pem" }).toString(), "utf8").toString("base64");
 /** 시드 계정 「나」의 번호(`packages/kernel/src/config.ts` 의 `LOCAL_USER`) */
 const E2E_REVIEWER = "00000000-0000-4000-8000-000000000101";
 
@@ -86,6 +92,13 @@ export default defineConfig({
             env: { E2E_BROWSER_STREAM_PORT: String(BROWSER_STREAM_PORT) },
         },
         {
+            command: "npx tsx ../../packages/kernel/src/testing/fake-github-server.ts",
+            url: `${FAKE_GITHUB_URL}/health`,
+            reuseExistingServer: !process.env.CI,
+            timeout: 30_000,
+            env: { FAKE_GITHUB_PORT: String(FAKE_GITHUB_PORT), FAKE_GITHUB_CALLBACK: `${URL}/api/github/callback`, FAKE_GITHUB_INSTALLATION: String(FAKE_GITHUB_INSTALLATION), FAKE_GITHUB_PUBLIC_KEY: E2E_GITHUB_PUBLIC_KEY },
+        },
+        {
             command: `npm run build && npx next start -p ${PORT}`,
             url: URL,
             reuseExistingServer: !process.env.CI,
@@ -107,6 +120,14 @@ export default defineConfig({
                 DRIVE_BYTES: "local",
                 // ⚠ 자리의 브라우저(13b)는 가짜 스트림을 비춘다. 열쇠는 확인하지 않는 자리라 e2e 와 로컬에서만 쓴다
                 KERNEL_BROWSER_STREAM_URL: BROWSER_STREAM_URL.replace(/^http/u, "ws"),
+                KERNEL_GITHUB_APP_ID: "424242",
+                KERNEL_GITHUB_APP_PRIVATE_KEY: E2E_GITHUB_PRIVATE_KEY,
+                KERNEL_GITHUB_APP_SLUG: "os-playground-e2e",
+                KERNEL_GITHUB_APP_CLIENT_ID: "Iv1.e2e",
+                KERNEL_GITHUB_APP_CLIENT_SECRET: "client-secret",
+                KERNEL_GITHUB_APP_WEBHOOK_SECRET: "e2e-webhook-secret",
+                KERNEL_GITHUB_API: FAKE_GITHUB_URL,
+                KERNEL_GITHUB_WEB: FAKE_GITHUB_URL,
             },
         },
     ],

@@ -18,7 +18,7 @@ import type { RunContext } from "./run";
 import { seatKey, type RunnerHost, type SeatComputer } from "./runner/host";
 import { runnerHost } from "./runner/select";
 import { seatDrive } from "./seat-drive";
-import { prepareSeat, seatDriveMirrors, seatPlaces } from "./seats";
+import { seatDriveMirrors } from "./seats";
 import { withSessionCredentials } from "./session-spec";
 import type { SliceDeadlines, SliceOutcome } from "./slice";
 import { SYSTEM_TOOLS } from "./system-tools/index";
@@ -26,7 +26,7 @@ import { systemToolNames, systemTurn } from "./system-tools/turn";
 import { turnTranscripts } from "./transcripts";
 import { proxyForTurn } from "./turn-proxy";
 import { wideningGate } from "./widening";
-import { prepareWorkspace } from "./workspace";
+import { prepareTurnFolders } from "./turn-folders";
 
 /**
  * 실물 차례의 몸통(`turns.ts` 에서 떼어 냈다). 서버가 차례를 조합해(자리 · 드라이브 · 앱 · 스킬 · 메모리 · 시스템 도구 · 대리 창구) 실행기를 돌린다.
@@ -100,17 +100,20 @@ export const realTurn = async (session: LiveSession, config: KernelConfig, conte
         return { kind: "finished" };
     }
 
-    if (!session.home)
+    const seat = seatKey(session.id, instance?.record.id, session.seat);
+    // ⚠ 작업 폴더는 처음 설 때 환경의 저장소로 펼친다(`turn-folders.ts`). 받지 못하면 차례를 시작하지 않고 까닭을 알린다
+    const folders = await prepareTurnFolders({ id: session.id, home: session.home === true, cwd: session.places.cwd, seat, ...(instance === undefined ? {} : { instanceId: instance.record.id }) }, config);
+
+    if (folders.kind === "unavailable")
     {
-        prepareWorkspace(config.root, session.id);
+        context.emit({ kind: "session.failed", message: folders.reason });
+
+        return { kind: "finished" };
     }
 
-    const seat = seatKey(session.id, instance?.record.id, session.seat);
-    // ⚠ 배포의 세션은 그 자리의 디스크에 공간을 맞춘다(`seat-drive.ts`). 맞추지 못해도 차례는 돈다(드라이브 없이)
-    //    작업 폴더(머리의 `seat`)와 드라이브의 자리(지금 정한 자리)가 어긋나면 드라이브를 붙이지 않는다. 둘이 다른 자리를 가리키면 안 된다
-    const seated = seatPlaces(seat);
-    const seatDisk = instance === undefined || seated === undefined || seated.work !== session.places.cwd ? undefined : prepareSeat(config.root, seat);
+    const { seatDisk, seed } = folders;
     const host = input.host ?? runnerHost(config);
+    // ⚠ 배포의 세션은 그 자리의 디스크에 공간을 맞춘다(`seat-drive.ts`). 맞추지 못해도 차례는 돈다(드라이브 없이)
     // ⚠ 자리 사이를 막지 않는 호스트(여러 사람이 쓰는 배포)에서는 디스크에 내려받지 않는다(`seatDriveMirrors`, Vercel 보안 리뷰 #28). 자리마다 기계를 나누는 샌드박스는 맞춘다
     const drive = instance === undefined || seatDisk === undefined || !seatDriveMirrors(process.env, host.isolatesSeats === true) ? undefined : await seatDrive(session.id, { id: instance.record.id, name: instance.record.name }, seatDisk, config).catch((error: unknown) =>
     {
@@ -191,6 +194,7 @@ export const realTurn = async (session: LiveSession, config: KernelConfig, conte
             seat,
             ...(secrets === undefined ? {} : { secrets }),
             ...(computer === undefined ? {} : { computer }),
+            ...(seed === undefined ? {} : { seed }),
             onInterrupt: (interrupt) =>
             {
                 handle.interrupt = async () =>
