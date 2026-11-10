@@ -144,3 +144,11 @@ export const OpenTargetView = Schema.Union([
 ]);
 
 export type OpenTargetView = typeof OpenTargetView.Type;
+
+/** 스토어 앱마다 사용 현황. `usage` 는 이 조직의 최근 30일, `popularity` 는 모든 조직의 합이고 열쇠는 앱 번호다 */
+export const StoreSkillUsage = Schema.Struct({
+    usage: Schema.Record(Schema.String, Schema.Struct({ adopters: Schema.Number, runs: Schema.Number })),
+    popularity: Schema.Record(Schema.String, Schema.Number),
+});
+
+export type StoreSkillUsage = typeof StoreSkillUsage.Type;

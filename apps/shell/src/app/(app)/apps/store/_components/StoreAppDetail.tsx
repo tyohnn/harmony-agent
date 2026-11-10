@@ -23,7 +23,7 @@ import { ScreenFrame } from "@/components/screen/ScreenFrame";
 import { removeApp } from "@/lib/appsApi";
 import { paths } from "@/lib/paths";
 import { json, read, send } from "@/lib/request";
-import { logoSrc, StoreAppView } from "@/lib/store";
+import { logoSrc, StoreAppView, StoreSkillUsage } from "@/lib/store";
 import { ErrorText } from "@/components/screen/ErrorText";
 
 import { since } from "@/app/(app)/agents/_components/labels";
@@ -130,15 +130,17 @@ function ConnectorsAside({ row }: { readonly row: StoreAppView })
     );
 }
 
-/** 스킬 개요의 수치 칸: 도입률 · 활동(최근 30일). 집계가 서기 전에는 「—」다 */
-function UsageStats()
+/** 스킬 개요의 수치 칸: 도입률 · 활동(이 조직의 최근 30일). 호출 기록이 없으면 0 이 아니라 「—」다 */
+function UsageStats({ usage }: { readonly usage: { readonly adopters: number; readonly runs: number } | undefined })
 {
+    const values = [usage?.adopters, usage?.runs];
+
     return (
         <dl aria-label="사용 현황" className="grid grid-cols-2 divide-x text-center text-[length:var(--ui-text-sm)]">
-            {[["도입률", "조직 내 사용자 · 30일"], ["활동", "실행 · 30일"]].map(([title, unit]) => (
+            {[["도입률", "조직 내 사용자 · 30일"], ["활동", "실행 · 30일"]].map(([title, unit], index) => (
                 <div key={title} className="flex flex-col items-center gap-1 py-4">
                     <dt className="text-muted-foreground">{title}</dt>
-                    <dd className="text-[length:var(--ui-text-lg)]">—</dd>
+                    <dd className="text-[length:var(--ui-text-lg)]">{values[index] ?? "—"}</dd>
                     <dd className="text-muted-foreground">{unit}</dd>
                 </div>
             ))}
@@ -146,7 +148,7 @@ function UsageStats()
     );
 }
 
-function Overview({ row, install, skillsMode }: { readonly row: StoreAppView; readonly install: InstallState | null; readonly skillsMode: boolean })
+function Overview({ row, install, skillsMode, usage }: { readonly row: StoreAppView; readonly install: InstallState | null; readonly skillsMode: boolean; readonly usage?: { readonly adopters: number; readonly runs: number } | undefined })
 {
     const { read: app } = row;
     const categories = readCategories(app);
@@ -154,7 +156,7 @@ function Overview({ row, install, skillsMode }: { readonly row: StoreAppView; re
     return (
         <div className={skillsMode ? "flex flex-col gap-6 pt-6" : "grid gap-6 pt-6 md:grid-cols-[minmax(0,1fr)_16rem]"}>
             <div className="flex min-w-0 flex-col gap-6">
-                {skillsMode ? <UsageStats /> : null}
+                {skillsMode ? <UsageStats usage={usage} /> : null}
                 {app.description === undefined ? null : <p>{app.description}</p>}
                 {app.longDescription === undefined ? null : <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">{app.longDescription}</p>}
                 {categories.length === 0 && app.category === undefined
@@ -272,6 +274,15 @@ function Detail({ row, reload }: { readonly row: StoreAppView; readonly reload: 
     const [tab, setTab] = useState(search.get("tab") === "skills" ? "skills" : "overview");
     const now = useNowOnce();
     const [copied, setCopied] = useState(false);
+    const [usage, setUsage] = useState<{ readonly adopters: number; readonly runs: number } | undefined>(undefined);
+
+    useEffect(() =>
+    {
+        if (skillsMode)
+        {
+            void read(StoreSkillUsage, paths.storeSkillUsageApi()).then((found) => setUsage(found?.usage[row.listing.slug]));
+        }
+    }, [skillsMode, row.listing.slug]);
     const [managing, setManaging] = useState(false);
     const [removing, setRemoving] = useState(false);
     const settled = row.installed !== undefined && !row.installed.outdated;
@@ -306,7 +317,7 @@ function Detail({ row, reload }: { readonly row: StoreAppView; readonly reload: 
                     <TabsTrigger value="skills">{tabLabel(skillsMode ? "Skills" : "스킬", app.skills.length)}</TabsTrigger>
                     {skillsMode ? null : <TabsTrigger value="connectors">커넥터</TabsTrigger>}
                 </TabsList>
-                <TabsContent value="overview"><Overview row={row} install={settled ? null : install} skillsMode={skillsMode} /></TabsContent>
+                <TabsContent value="overview"><Overview row={row} install={settled ? null : install} skillsMode={skillsMode} usage={usage} /></TabsContent>
                 <TabsContent value="contents">{skillsMode ? <StoreAppFiles slug={row.listing.slug} appName={app.displayName} /> : <Contents row={row} />}</TabsContent>
                 <TabsContent value="skills"><Skills row={row} skillsMode={skillsMode} /></TabsContent>
                 {skillsMode ? null : <TabsContent value="connectors"><Connectors row={row} /></TabsContent>}

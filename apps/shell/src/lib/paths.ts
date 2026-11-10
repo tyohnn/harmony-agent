@@ -238,6 +238,8 @@ export const paths = {
     storeAppsApi: (): string => "/api/store/apps",
     /** 스토어 앱의 지금 판의 파일(스킬마다의 SKILL.md) */
     storeAppFilesApi: (slug: string): string => `/api/store/apps/${enc(slug)}/files`,
+    /** 스토어 앱마다 사용 현황(도입률 · 활동 · 많이 사용됨) */
+    storeSkillUsageApi: (): string => "/api/store/skill-usage",
     storeAppApi: (slug: string): string => `/api/store/apps/${enc(slug)}`,
     /** 스토어 앱의 로고. 판 번호를 붙여 새 판이 게시되면 다시 받는다 */
     storeAppLogoApi: (slug: string, versionId: string): string => `/api/store/apps/${enc(slug)}/logo?v=${enc(versionId)}`,

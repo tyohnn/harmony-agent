@@ -17,11 +17,11 @@ import { ErrorText } from "@/components/screen/ErrorText";
 import { PendingFlatRows } from "@/components/screen/Pending";
 import { paths } from "@/lib/paths";
 import { read } from "@/lib/request";
-import { logoSrc, StoreAppView } from "@/lib/store";
+import { logoSrc, StoreAppView, StoreSkillUsage } from "@/lib/store";
 import { viewQuery, type ViewParams } from "@/components/customize/view";
 
 import { Row, SkillTile } from "./SkillsScreen";
-import { EXPLORE_LIMIT, exploreSections, expandSkills, featured, filterByCategory, filterSkills, sortSkills, type StoreSkill, type StoreSort } from "./storeSkills";
+import { EXPLORE_LIMIT, exploreSections, expandSkills, featured, filterByCategory, filterSkills, sortSkills, withPopularity, type StoreSkill, type StoreSort } from "./storeSkills";
 
 /**
  * 스킬의 「탐색」(실물 Claude 의 Skills › 탐색). 스킬은 앱에 담겨 오므로 게시된 앱들의 스킬을 한 목록으로 펼치고, 「+」는 그 앱의 상세로 간다(설치는 앱으로 한다).
@@ -149,11 +149,13 @@ export function SkillExplorePending()
 export function SkillExplore({ params, pathname }: { readonly params: ViewParams; readonly pathname: string })
 {
     const [apps, setApps] = useState<ReadonlyArray<StoreAppView> | undefined | null>(null);
+    const [popularity, setPopularity] = useState<Readonly<Record<string, number>>>({});
     const sort: StoreSort = params.sort ?? "installs";
 
     useEffect(() =>
     {
         void read(Schema.Array(StoreAppView), paths.storeAppsApi()).then(setApps);
+        void read(StoreSkillUsage, paths.storeSkillUsageApi()).then((found) => setPopularity(found?.popularity ?? {}));
     }, []);
 
     if (apps === undefined)
@@ -166,7 +168,7 @@ export function SkillExplore({ params, pathname }: { readonly params: ViewParams
         return params.section === undefined ? <SkillExplorePending /> : <ul aria-label="스토어의 스킬 목록" aria-busy className="flex flex-col"><PendingFlatRows /></ul>;
     }
 
-    const published = expandSkills(apps);
+    const published = withPopularity(expandSkills(apps), popularity);
     const all = filterByCategory(published, params.category);
     const searching = params.query.trim() !== "" || params.sort !== undefined || params.category !== undefined;
 

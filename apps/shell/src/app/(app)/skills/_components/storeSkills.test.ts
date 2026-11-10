@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { exploreSections, expandSkills, featured, filterByCategory, filterSkills, sortSkills } from "./storeSkills";
+import { exploreSections, expandSkills, featured, filterByCategory, filterSkills, sortSkills, withPopularity } from "./storeSkills";
 
 const app = (slug: string, name: string, skills: ReadonlyArray<readonly [string, string]>, installed?: boolean, installs = 0, publishedAt = "2026-01-01T00:00:00Z", categories?: ReadonlyArray<string>) => ({
     listing: { slug, publishedAt },
@@ -88,5 +88,13 @@ describe("스킬 탐색의 줄", () =>
         expect(featured(list)?.name).toBe("차선작");
         expect(featured(expandSkills([app("a", "인기작", [["x", "x"]], true, 99)]))).toBeUndefined();
         expect(featured([])).toBeUndefined();
+    });
+
+    it("많이 사용됨 정렬은 모든 조직의 호출 수 차례이고 기록이 없으면 뒤에 선다", () =>
+    {
+        const list = withPopularity(expandSkills([app("a", "에이", [["x", "x"]]), app("b", "비", [["y", "y"]]), app("c", "씨", [["z", "z"]])]), { b: 9, c: 3 });
+
+        expect(sortSkills(list, "popular").map((row) => row.name)).toEqual(["비", "씨", "에이"]);
+        expect(list.map((row) => row.runs)).toEqual([undefined, 9, 3]);
     });
 });

@@ -42,13 +42,16 @@ export interface StoreSkill
     readonly installs: number;
     /** 그 앱을 스토어에 게시한 때(ISO) */
     readonly publishedAt: string;
+    /** 모든 조직의 최근 30일 호출 수(`withPopularity` 가 채운다). 기록이 없으면 없다 */
+    readonly runs?: number;
     /** 그 앱의 로고 그림. 없으면 스킬 아이콘이 선다 */
     readonly logo?: AppLogo;
 }
 
-export type StoreSort = "installs" | "recent" | "name";
+export type StoreSort = "popular" | "installs" | "recent" | "name";
 
 export const STORE_SORTS: ReadonlyArray<{ readonly value: StoreSort; readonly label: string }> = [
+    { value: "popular", label: "많이 사용됨" },
     { value: "installs", label: "설치 많은 순" },
     { value: "recent", label: "최근 추가됨" },
     { value: "name", label: "이름" },
@@ -88,7 +91,7 @@ export const sortSkills = (skills: ReadonlyArray<StoreSkill>, sort: StoreSort): 
             return byName;
         }
 
-        const gap = sort === "installs" ? right.installs - left.installs : right.publishedAt.localeCompare(left.publishedAt);
+        const gap = sort === "popular" ? (right.runs ?? 0) - (left.runs ?? 0) : sort === "installs" ? right.installs - left.installs : right.publishedAt.localeCompare(left.publishedAt);
 
         return gap === 0 ? byName : gap;
     });
@@ -115,3 +118,7 @@ export const filterByCategory = (skills: ReadonlyArray<StoreSkill>, category: st
 
 /** 탐색 맨 위 추천 배너에 설 줄: 아직 설치하지 않은 줄 가운데 설치 수 1위. 같으면 이름 차례. 모두 설치했거나 줄이 없으면 배너도 없다 */
 export const featured = (skills: ReadonlyArray<StoreSkill>): StoreSkill | undefined => sortSkills(skills.filter((skill) => !skill.installed), "installs")[0];
+
+/** 줄마다 모든 조직의 호출 수를 붙인다. 열쇠는 앱 번호다 */
+export const withPopularity = (skills: ReadonlyArray<StoreSkill>, popularity: Readonly<Record<string, number>>): ReadonlyArray<StoreSkill> =>
+    skills.map((skill) => (popularity[skill.appSlug] === undefined ? skill : { ...skill, runs: popularity[skill.appSlug] }));
