@@ -12,6 +12,7 @@ import { systemTurnContract } from "./contract-system-turns";
 import { transcriptContract } from "./contract-transcripts";
 import { driveDownloadContract } from "./contract-drive-downloads";
 import { linkPreferenceContract } from "./contract-link-preferences";
+import { skillListingContract } from "./contract-skill-listings";
 import { skillUsageContract } from "./contract-skill-usage";
 import { widgetCommentContract } from "./contract-widget-comments";
 import { toolPermissionContract } from "./contract-tool-permissions";
@@ -304,6 +305,7 @@ export const storeContract = (name: string, make: () => Promise<Store>): void =>
         linkPreferenceContract(ready, A, B);
         widgetCommentContract(ready, A, B);
         skillUsageContract(ready, A, B);
+        skillListingContract(ready, A, B);
         toolPermissionContract(ready, A, B);
         browserContract(ready, A, B);
         attachmentContract(ready, A, B);
