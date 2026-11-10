@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { composeTape, DEFAULT_BUDGET_USD, mediaTypeOf, overBudget, parseRecordArgs, replaceTape, staleTapes } from "./record/tape-file.mjs";
+import { composeTape, DEFAULT_BUDGET_USD, mediaTypeOf, overBudget, parseRecordArgs, replaceTape, sessionsSignature, settled, staleTapes } from "./record/tape-file.mjs";
 
 const header = (scenarioHash) => ({ kind: "tape", version: 1, scenario: "readme-typo", scenarioHash, model: "claude-haiku-5-5", recordedAt: "2026-11-09T03:00:00.000Z", costUsd: 0.003 });
 
@@ -81,4 +81,17 @@ test("말에 붙일 그림의 형식은 확장자로 고르고, 모르는 확장
     assert.equal(mediaTypeOf("PHOTO.JPG"), "image/jpeg");
     assert.equal(mediaTypeOf("notes.txt"), "application/octet-stream");
     assert.equal(mediaTypeOf("README"), "application/octet-stream");
+});
+
+test("뜨기는 조직의 모든 세션이 도는 차례 없이 조용해졌을 때 끝난다", () =>
+{
+    const idle = [{ id: "a", status: "finished", said: 1, updatedAt: "t1" }, { id: "b", status: "finished", said: 2, updatedAt: "t2" }];
+    const running = [{ ...idle[0], status: "running" }, idle[1]];
+
+    assert.equal(settled({ sessions: idle, quietSince: 0, now: 15_000, quietMs: 15_000 }), true);
+    assert.equal(settled({ sessions: idle, quietSince: 1_000, now: 15_000, quietMs: 15_000 }), false);
+    assert.equal(settled({ sessions: running, quietSince: 0, now: 60_000, quietMs: 15_000 }), false);
+    assert.equal(settled({ sessions: [{ ...idle[0], status: "waiting" }], quietSince: 0, now: 60_000, quietMs: 15_000 }), false);
+    assert.notEqual(sessionsSignature(idle), sessionsSignature([idle[0], { ...idle[1], said: 3 }]));
+    assert.equal(sessionsSignature(idle), sessionsSignature([idle[1], idle[0]]));
 });
