@@ -79,6 +79,7 @@ test.describe("앱 이벤트", () =>
 
         expect((await request.post(callbackUrl, { headers: sign(`whsec_${Buffer.alloc(32).toString("base64")}`, `forged_${stamp}`, forged), data: forged })).status()).toBe(401);
 
+        // ⚠ 「우유 사기」로 시작하지 않는 이름이다. 앱 e2e 는 같은 앱 서버의 「우유 사기」 카드를 이름으로 찾는다
         const added = (await (await request.post(`${SAMPLE_APP_URL}/cards`, { data: { title: `달걀 사기 ${stamp}` } })).json()) as { readonly deliveries: ReadonlyArray<{ readonly status: number }> };
 
         expect(added.deliveries.map((delivery) => delivery.status)).toContain(202);

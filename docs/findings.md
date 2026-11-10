@@ -1185,3 +1185,4 @@ C-6 의 샌드박스 어댑터로 자리의 샌드박스에 agent-browser 를 �
 | 도구가 끝나기 전에 화면이 서면 `window.openai.toolOutput` 은 비어 있고, 답은 나중에 `openai:set_globals` 로 온다. 본보기 앱의 목록 화면은 그 사건에서 `toolOutput` 을 읽지 않아 「카드가 없어요.」에 머물렀다. 옛 재생은 답이 온 뒤에 화면을 띄워서 가려졌다 | 같은 재생 · `examples/sample-app/widget.html` |
 | 도는 호출이 있을 때 선 도구 묶음은 펴진 채로 선다. 테이프는 차례 가운데 화면이 서므로, 끝난 묶음을 보려면 다시 읽는다 | 같은 재생 · `CallsGroup` |
 | Haiku 5.5 는 같은 첫 말에 `ToolSearch` 로 두 앱 도구를 불러온 뒤 `add_card` · `list_cards` 를 함께 부른다(옛 녹취에는 도구 검색이 없었다) | 테이프 `recordings/app-cards` |
+| 창은 화면의 문서를 짓고 프록시가 준비됐다고 할 때 넘긴다. 그 사이에 온 도구의 답은 `openai/set_globals` 로 보내도 안쪽 문서가 아직 없어 사라졌고, 넘긴 문서는 지을 때의 빈 답을 실었다. 이제 넘길 때의 값으로 문서를 다시 짓는다(`WidgetFrame`). 프록시는 `document.write` 로 문서를 넣어 흉내가 그 자리에서 서므로, 넘긴 뒤의 메시지는 사라지지 않는다 | 같은 재생을 여러 번 돌려 본 것 · `sandboxProxy.ts` |

@@ -114,14 +114,15 @@ test.describe("앱 화면 7b", () =>
 
         const list = viewOf(widgets(page).nth(1));
         const modal = page.locator('[data-slot="app-widget-modal"]');
+        // ⚠ 모달은 목록의 첫 카드를 연다. 테이프는 도구를 진짜로 돌려 앱 서버에 함께 도는 e2e 의 카드도 있으니, 목록의 첫 카드와 견준다
+        const first = (await list.getByRole("listitem").first().getByRole("button").first().textContent()) ?? "";
 
         await list.getByRole("button", { name: "자세히 보기" }).click();
         await expect(modal).toBeVisible();
 
         const inside = viewOf(modal);
 
-        // ⚠ 모달은 목록의 첫 카드를 연다. 테이프는 도구를 진짜로 돌려 앱 서버에 함께 도는 e2e 의 카드도 있으니, 제목이 실려 왔는지만 본다
-        await expect(inside.getByRole("heading")).toHaveText(/^자세히 보는 중이에요 · \S/);
+        await expect(inside.getByRole("heading")).toHaveText(`자세히 보는 중이에요 · ${first}`);
         await inside.getByRole("button", { name: "닫기" }).click();
         await expect(modal).toHaveCount(0);
 
