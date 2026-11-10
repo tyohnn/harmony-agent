@@ -28,6 +28,13 @@ export type ShareResult<T> = { readonly ok: true; readonly value: T } | { readon
 
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> => typeof value === "object" && value !== null && !Array.isArray(value);
 
+/** 창구의 답을 읽지 못했을 때 자리마다 세우는 글 */
+const UNREAD = {
+    state: "공유 정보를 불러오지 못했어요. 새로고침해 주세요.",
+    share: "공유했는지 확인하지 못했어요. 새로고침해 주세요.",
+    open: "공유한 화면을 열지 못했어요. 새로고침해 주세요.",
+} as const;
+
 const decodeShare = (value: unknown): WidgetShareView | undefined => Option.getOrUndefined(Schema.decodeUnknownOption(Share)(value));
 
 const call = async (url: string, init?: RequestInit): Promise<ShareResult<unknown>> =>
@@ -52,7 +59,7 @@ const call = async (url: string, init?: RequestInit): Promise<ShareResult<unknow
     }
 };
 
-const shaped = <T>(got: ShareResult<unknown>, read: (value: unknown) => T | undefined): ShareResult<T> =>
+const shaped = <T>(got: ShareResult<unknown>, read: (value: unknown) => T | undefined, unread: string): ShareResult<T> =>
 {
     if (!got.ok)
     {
@@ -61,16 +68,16 @@ const shaped = <T>(got: ShareResult<unknown>, read: (value: unknown) => T | unde
 
     const value = read(got.value);
 
-    return value === undefined ? { ok: false, error: "공유한 화면을 열지 못했어요. 새로고침해 주세요." } : { ok: true, value };
+    return value === undefined ? { ok: false, error: unread } : { ok: true, value };
 };
 
 /** 부른 사람이 그 화면을 공유했으면 그 공유. 없으면 `null` 이다 */
 export const myShare = async (sessionId: string, toolUseId: string): Promise<ShareResult<WidgetShareView | null>> =>
-    shaped(await call(paths.widgetShareApi(sessionId, toolUseId)), (value) => (isRecord(value) && value.share === null ? null : isRecord(value) ? decodeShare(value.share) : undefined));
+    shaped(await call(paths.widgetShareApi(sessionId, toolUseId)), (value) => (isRecord(value) && value.share === null ? null : isRecord(value) ? decodeShare(value.share) : undefined), UNREAD.state);
 
 /** 화면을 조직에 공유한다. 이미 공유했으면 복사본을 지금 모습으로 바꾼다 */
 export const shareWidget = async (sessionId: string, toolUseId: string, confirm: boolean): Promise<ShareResult<WidgetShareView>> =>
-    shaped(await call(paths.widgetShareApi(sessionId, toolUseId), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ confirm }) }), decodeShare);
+    shaped(await call(paths.widgetShareApi(sessionId, toolUseId), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ confirm }) }), decodeShare, UNREAD.share);
 
 /** 공유한 화면 하나와 그 화면을 띄울 샌드박스 프록시 주소 */
 export const openShare = async (id: string): Promise<ShareResult<{ readonly share: WidgetShareView; readonly sandbox: WidgetSandbox }>> =>
@@ -80,7 +87,7 @@ export const openShare = async (id: string): Promise<ShareResult<{ readonly shar
         const sandbox = isRecord(value) ? sandboxOf(value.sandbox) : undefined;
 
         return share === undefined || sandbox === undefined ? undefined : { share, sandbox };
-    });
+    }, UNREAD.open);
 
-/** 공유를 거둔다 */
-export const revokeShare = async (id: string): Promise<ShareResult<true>> => shaped(await call(paths.shareApi(id), { method: "DELETE" }), () => true);
+/** 공유를 끝낸다 */
+export const revokeShare = async (id: string): Promise<ShareResult<true>> => shaped(await call(paths.shareApi(id), { method: "DELETE" }), () => true, UNREAD.state);
