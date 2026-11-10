@@ -145,7 +145,7 @@ export const widgetShare = async (shareId: string, config: KernelConfig): Promis
     return shown(personOf(config) === undefined ? undefined : await config.store.getWidgetShare(config.tenantId, shareId), config);
 };
 
-/** 공유를 거둔다. 만든 사람과 조직 소유자만 거둔다 */
+/** 공유를 끝낸다. 만든 사람과 조직 소유자만 끝낸다 */
 export const revokeShare = async (shareId: string, config: KernelConfig): Promise<WidgetShareOutcome<true>> =>
 {
     const person = personOf(config);

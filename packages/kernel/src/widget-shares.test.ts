@@ -186,7 +186,7 @@ describe("앱 화면 공유", () =>
         expect(other.ok && first.ok && other.value.id !== first.value.id).toBe(true);
     });
 
-    it("공유를 만든 사람이나 조직 소유자가 거두면 그 뒤로 404 다. 다른 구성원은 거두지 못한다(forbidden)", async () =>
+    it("공유를 만든 사람이나 조직 소유자가 끝내면 그 뒤로 404 다. 다른 구성원은 끝내지 못한다(forbidden)", async () =>
     {
         const sessionId = await sessionWithWidget();
         const mine = await shareWidget(sessionId, "toolu_board", { confirm: false }, jisu, NOW);
