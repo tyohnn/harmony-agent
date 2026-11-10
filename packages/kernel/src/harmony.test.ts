@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { blankConfig, emptyLedger, isHarmony, MANAGED_KEY, memoryStore, type Principal } from "@os-playground/agents";
+import { blankConfig, emptyLedger, isHarmony, MANAGED_KEY, memoryStore, type Principal, type Team } from "@os-playground/agents";
 
 import { kernelEnv, kernelFor, type KernelConfig, type KernelEnv } from "./config";
 import { setDeploymentEnvironment } from "./environments";
@@ -32,6 +32,8 @@ const founded = async (env: KernelEnv): Promise<KernelConfig> =>
     return kernelFor(created.kind === "created" ? created.tenant.id : "", { kind: "person", userId: OWNER.userId, role: "owner", name: OWNER.name } satisfies Principal, env);
 };
 
+const everyoneOf = async (config: KernelConfig): Promise<Team | undefined> => (await config.store.listTeams(config.tenantId)).find((team) => team.everyone === true);
+
 describe("하모니의 고용", () =>
 {
     it("조직이 처음 서면 하모니가 기본 환경으로 고용된다. 하모니가 없는 조직은 없다", async () =>
@@ -46,15 +48,31 @@ describe("하모니의 고용", () =>
         expect(agent !== undefined && isHarmony(agent.config)).toBe(true);
     });
 
-    it("foundTenant 를 다시 불러도 하모니는 하나다", async () =>
+    it("조직이 처음 서면 하모니가 「전체」 팀의 팀원이자 팀 코디네이터다 — 사람만 있는 첫 채널에도 답할 이가 있다", async () =>
+    {
+        const config = await founded(fresh());
+        const id = (await harmonyOf(config))?.id ?? "";
+        const everyone = await everyoneOf(config);
+
+        expect(id).not.toBe("");
+        expect(everyone?.members).toContainEqual(expect.objectContaining({ type: "instance", instanceId: id }));
+        expect(everyone?.leadInstanceId).toBe(id);
+    });
+
+    it("foundTenant 를 다시 불러도 하모니는 「전체」 팀에 한 번만 서고 코디네이터도 그대로다", async () =>
     {
         const env = fresh();
         const config = await founded(env);
+        const id = (await harmonyOf(config))?.id ?? "";
 
         await foundTenant(env, { id: config.tenantId, name: "새 조직" }, OWNER, NOW);
 
+        const everyone = await everyoneOf(config);
+
         expect((await env.store.listAgents(config.tenantId)).filter((agent) => isHarmony(agent.config))).toHaveLength(1);
         expect((await env.store.listInstances(config.tenantId)).filter((instance) => instance.name === "하모니")).toHaveLength(1);
+        expect(everyone?.members.filter((member) => member.type === "instance" && member.instanceId === id)).toHaveLength(1);
+        expect(everyone?.leadInstanceId).toBe(id);
     });
 });
 
