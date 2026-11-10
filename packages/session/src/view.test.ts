@@ -269,6 +269,35 @@ describe("세션 화면 상태", () =>
         expect(view.turns.at(-1)).toEqual({ kind: "notice", id: "memory:1", text: "메모리에 적었어요 · 핵심 메모리, notes/user, todo" });
     });
 
+    it("메모리 도구로 메모리에 쓰면(만들기 · 바꾸기 · 끼워 넣기 · 이름 바꾸기) 그 자리에서 알림이 서고, 실패하거나 지우거나 읽기만 하면 서지 않는다", () =>
+    {
+        const memoryCall = (id: string, name: string, input: Record<string, unknown>): ReadonlyArray<SessionEvent> => [
+            { kind: "tool.called", toolUseId: id, name: `mcp__os__memory_${name}`, input },
+        ];
+        const view = fold([
+            started,
+            said,
+            ...memoryCall("m1", "create", { path: "/memories/dm/MEMORY.md", file_text: "# 선호" }),
+            { kind: "tool.returned", toolUseId: "m1", output: "만들었어요", isError: false },
+            ...memoryCall("m2", "str_replace", { path: "/memories/team/마케팅-a1b2c3/tone.md", old_str: "a", new_str: "b" }),
+            { kind: "tool.returned", toolUseId: "m2", output: "바꿨어요", isError: false },
+            ...memoryCall("m3", "rename", { old_path: "/memories/agent/a.md", new_path: "/memories/agent/b.md" }),
+            { kind: "tool.returned", toolUseId: "m3", output: "옮겼어요", isError: false },
+            ...memoryCall("m4", "create", { path: "/memories/dm/x.md", file_text: "x" }),
+            { kind: "tool.returned", toolUseId: "m4", output: "frontmatter 가 없어요", isError: true },
+            ...memoryCall("m5", "delete", { path: "/memories/dm/y.md" }),
+            { kind: "tool.returned", toolUseId: "m5", output: "지웠어요", isError: false },
+            ...memoryCall("m6", "view", { path: "/memories/dm/" }),
+            { kind: "tool.returned", toolUseId: "m6", output: "MEMORY.md", isError: false },
+        ]);
+
+        expect(view.turns.filter((turn) => turn.kind === "notice")).toEqual([
+            { kind: "notice", id: "memory:m1", text: "메모리에 적었어요 · 핵심 메모리" },
+            { kind: "notice", id: "memory:m2", text: "메모리에 적었어요 · tone" },
+            { kind: "notice", id: "memory:m3", text: "메모리에 적었어요 · b" },
+        ]);
+    });
+
     it("차례 끝에 드라이브에 올린 파일 · 사본 · 올리지 않은 파일이 까닭마다 알림으로 서고, 폴더는 공간의 이름으로 바뀐다", () =>
     {
         const view = fold([started, said, {
