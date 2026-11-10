@@ -62,11 +62,12 @@ export function ScreenPending({ title, actions, children }: { readonly title?: s
     );
 }
 
-export function FillScreenFrame({ actions, children }: { readonly title: ReactNode; readonly actions?: ReactNode; readonly children: ReactNode })
+export function FillScreenFrame({ title, actions, children }: { readonly title: ReactNode; readonly actions?: ReactNode; readonly children: ReactNode })
 {
     return (
         <div className="flex h-full min-h-0 flex-col">
             <div className="flex min-h-0 flex-1 flex-col">
+                <h1 className="px-6 pt-4 pb-2 text-[length:var(--ui-text-base)] font-medium">{title}</h1>
                 {actions === undefined ? null : <div className="flex items-center gap-2 px-6 py-2">{actions}</div>}
                 {children}
             </div>
