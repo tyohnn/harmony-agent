@@ -1,7 +1,7 @@
-import { expect, test, type APIRequestContext } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 
 import { ME } from "./auth";
-import { transcript } from "./helpers";
+import { deployChannelAgent, transcript } from "./helpers";
 
 /**
  * 10c-5 의 코디네이터의 채널 세션(채널마다 하나). 팀장이 있는 팀 채널에 멘션 없이 남긴 말은 팀장의 채널 세션이 받아 그 메시지의 스레드에 팀장의 말로
@@ -14,23 +14,7 @@ import { transcript } from "./helpers";
  */
 const ASK = "이번 주에 할 일을 한 줄로 정리해 줘";
 const BRIEF = "가을 캠핑 광고 카피를 한 줄만 써서 답해 줘. 다 쓰면 그 한 줄을 결과로 thread_done 을 불러 끝내 줘. 다른 도구는 쓰지 마.";
-const RESULT = "가을 캠핑, 별빛 아래 가장 깊은 쉼을";
-
-const BLANK = {
-    model: { id: "claude-haiku-5-5" },
-    tools: [{ type: "agent_toolset_20260401", default_config: { enabled: true, permission_policy: { type: "auto" } } }],
-    mcp_servers: [],
-    skills: [],
-    hooks: [],
-};
-
-const deploy = async (request: APIRequestContext, name: string): Promise<string> =>
-{
-    const agent = await (await request.post("/api/agents", { data: { name, ...BLANK } })).json() as { id: string };
-    const instance = await (await request.post(`/api/agents/${agent.id}/instances`, { data: { name } })).json() as { id: string };
-
-    return instance.id;
-};
+const RESULT = "단풍 든 숲 속, 모닥불 불빛 아래서";
 
 test.describe("코디네이터의 채널 세션", () =>
 {
@@ -44,8 +28,8 @@ test.describe("코디네이터의 채널 세션", () =>
 
         expect((await request.post("/api/orgs", { data: { name: `채널 세션 ${crypto.randomUUID().slice(0, 8)}` } })).ok()).toBe(true);
 
-        const lead = await deploy(request, "팀장");
-        const copy = await deploy(request, "카피");
+        const lead = await deployChannelAgent(request, "팀장");
+        const copy = await deployChannelAgent(request, "카피");
         const team = await (await request.post("/api/teams", { data: { name: "마케팅", visibility: "public" } })).json() as { id: string };
 
         for (const instanceId of [lead, copy])
@@ -68,7 +52,7 @@ test.describe("코디네이터의 채널 세션", () =>
 
         await expect(thread.getByRole("group", { name: "답하는 에이전트" }).getByRole("button", { name: /^팀장/ })).toBeVisible();
         await expect(lines.locator('li[data-role="human"]')).toContainText(ASK);
-        await expect(lines.locator('li[data-role="coordinator"]')).toContainText("이번 주 할 일은 아직 정해진 것이 없어서");
+        await expect(lines.locator('li[data-role="coordinator"]')).toContainText("이번 주 할 일은 아직 정리된 게 없어서");
         await expect(page.locator('[data-slot="channel-header"]').getByRole("button", { name: "팀 코디네이터 세션 열기", exact: true })).toBeVisible();
 
         // 팀원을 멘션하면 그 스레드 세션이 열리고, 팀원이 thread_done 을 부르면 「완료했어요: …」와 끝난 한 줄이 선다
@@ -103,7 +87,7 @@ test.describe("코디네이터의 채널 세션", () =>
         await expect(transcript(page).locator('[data-slot="left-by"]').first()).toHaveText(ME.name);
         await expect(transcript(page)).toContainText("카피가 ");
         await expect(transcript(page)).toContainText(`${ME.name} 님이 스레드를 완료했어요`);
-        await expect(transcript(page)).toContainText(`이 스레드는 ${ME.name} 님이 완료로 표시했습니다`);
+        await expect(transcript(page)).toContainText(`이번 주 할 일 스레드는 ${ME.name} 님이 완료로 표시했어요`);
 
         // 채널 세션은 DM 과 「최근 세션」에 서지 않는다
         await expect(page.locator(`[data-slot="home-layer"] a[href="/sessions/${channelSession}"]`)).toHaveCount(0);
