@@ -38,6 +38,8 @@ export function NewSession()
     const [error, setError] = useState<string | null>(null);
     const [draft, setDraft] = useState<string | null>(null);
     const [instances, setInstances] = useState<ReadonlyArray<InstanceChoice>>([]);
+    // ⚠ 목록이 오기 전에는 머리의 받는 이 자리에 막대를 세운다. 온 뒤에 받는 이가 없으면 비운다
+    const [listed, setListed] = useState(false);
     const [instanceId, setInstanceId] = useState<string>("");
     const mentionCandidates = useMentionCandidates(true);
     // ⚠ 검색 창이 적던 글을 넘겼는지. 넘겼으면 하모니와의 DM 세션으로 보내지 않고 이 화면에 둔다(`sessionsLanding` 의 `drafting`)
@@ -74,6 +76,7 @@ export function NewSession()
             const landing = sessionsLanding(asked, { deployments: found, sessions }, { drafting: drafting.current });
 
             setInstances(found);
+            setListed(true);
             choose(asked ?? "", found);
 
             if (landing === undefined || window.location.pathname !== paths.sessions())
@@ -117,7 +120,9 @@ export function NewSession()
         <div className="flex h-full min-h-0 flex-col">
             <div className="flex h-12 shrink-0 items-center gap-2 px-3">
                 <SidebarTrigger className="-ml-1 text-muted-foreground" aria-label="메뉴 열고 닫기" />
-                <span className="font-medium">{instance?.name ?? ""}</span>
+                {!listed
+                    ? <span data-slot="skeleton" aria-hidden className="cn-skeleton h-4 w-16 animate-pulse rounded-sm" />
+                    : <span className="font-medium">{instance?.name ?? ""}</span>}
             </div>
             <div className="flex flex-1 flex-col items-center justify-center px-4">
                 <div className="relative flex w-full max-w-2xl flex-col gap-3">
