@@ -1,7 +1,7 @@
 import { appendFileSync, existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { decodeScenario, decodeTape, drifted, mergeDeltas, neutralize, pickCall, placeOf, requestKeys, requestShape, restore, type Scenario, type TapeCall, type TurnOptions } from "@os-playground/session";
+import { decodeScenario, decodeTape, drifted, mergeDeltas, neutralize, pickCall, placeOf, requestKeys, requestShape, restore, sessionOpeners, type Scenario, type TapeCall, type TurnOptions } from "@os-playground/session";
 
 import type { FetchLike } from "./egress";
 import { recordingsDir } from "./recordings";
@@ -55,9 +55,9 @@ export const listScenarios = (root: string): ReadonlyArray<ScenarioEntry> =>
     });
 };
 
-/** 세션의 첫 말로 고른 테이프의 시나리오 이름. 테이프가 있는 시나리오만 고른다 */
+/** 세션의 첫 말로 고른 테이프의 시나리오 이름. 첫 말이 시나리오의 첫 말이나 새 DM 에서 보낸 말(`sessionOpeners`)이면 그 시나리오다. 테이프가 있는 시나리오만 고른다 */
 export const tapeForPrompt = (prompt: string, root: string): string | undefined =>
-    listScenarios(root).find((entry) => entry.tape !== undefined && (entry.scenario.messages[0]?.text ?? "").trim() === prompt.trim())?.name;
+    listScenarios(root).find((entry) => entry.tape !== undefined && sessionOpeners(entry.scenario).some((opener) => opener.trim() === prompt.trim()))?.name;
 
 interface Binding
 {
@@ -69,7 +69,7 @@ interface Binding
 }
 
 // ⚠ `globalThis` 에 둔다. 묶는 쪽(`turns.ts`)과 읽는 쪽(대리 창구의 라우트)이 다른 번들이어도, `next dev` 가 모듈을 다시 읽어도 같은 묶음을 본다
-const holder = globalThis as typeof globalThis & { osPlaygroundTapeBindings?: Map<string, Binding>; osPlaygroundTapePlaces?: Map<string, string> };
+const holder = globalThis as typeof globalThis & { osPlaygroundTapeBindings?: Map<string, Binding>; osPlaygroundTapePlaces?: Map<string, string>; osPlaygroundTapeSessions?: Map<string, Map<string, number>> };
 const bindings: Map<string, Binding> = (holder.osPlaygroundTapeBindings ??= new Map());
 
 /**
@@ -83,8 +83,11 @@ export const scenarioOptions = (scenario: Scenario): TurnOptions => ({
     mode: scenario.mode ?? "default",
 });
 
-/** 재생하는 세션에 테이프를 묶고 그 시나리오를 돌려준다. 이미 묶였으면 그대로 둔다(이어 말한 차례는 같은 테이프의 남은 줄로 답한다) */
-export const bindTape = (sessionId: string, name: string, root: string): Scenario | undefined =>
+/**
+ * 재생하는 세션에 테이프를 묶고 그 시나리오를 돌려준다. 이미 묶였으면 그대로 둔다(이어 말한 차례는 같은 테이프의 남은 줄로 답한다).
+ * 새 DM 을 여는 시나리오는 세션의 첫 말(`prompt`)이 몇 번째 세션을 여는 말인지 보고 그 세션의 줄만 묶는다
+ */
+export const bindTape = (sessionId: string, name: string, root: string, prompt?: string): Scenario | undefined =>
 {
     const bound = bindings.get(sessionId);
 
@@ -100,7 +103,11 @@ export const bindTape = (sessionId: string, name: string, root: string): Scenari
         return undefined;
     }
 
-    bindings.set(sessionId, { scenario: entry.scenario, calls: entry.tape.calls, used: new Set(), drift: 0 });
+    const opened = prompt === undefined ? 0 : sessionOpeners(entry.scenario).findIndex((opener) => opener.trim() === prompt.trim());
+    const session = Math.max(0, opened);
+    const calls = entry.tape.calls.filter((call) => (call.session ?? 0) === session);
+
+    bindings.set(sessionId, { scenario: entry.scenario, calls, used: new Set(), drift: 0 });
 
     return entry.scenario;
 };
@@ -135,6 +142,20 @@ const replayFrom = (binding: Binding, route: string, requestText: string): Respo
 
 const recordPlaces: Map<string, string> = (holder.osPlaygroundTapePlaces ??= new Map());
 
+/** 뜨는 파일마다 처음 본 차례로 매긴 세션의 번호. 새 DM 을 여는 시나리오의 줄에 몇 번째 세션인지 적는다 */
+const recordSessions: Map<string, Map<string, number>> = (holder.osPlaygroundTapeSessions ??= new Map());
+
+const recordSessionOf = (file: string, sessionId: string): number =>
+{
+    const seen = recordSessions.get(file) ?? new Map<string, number>();
+    const index = seen.get(sessionId) ?? seen.size;
+
+    seen.set(sessionId, index);
+    recordSessions.set(file, seen);
+
+    return index;
+};
+
 /**
  * 뜨는 중인가. `KERNEL_MODEL_TAPE=record:<파일>` 이고 실물 모드이며 Vercel 밖일 때만 적는다. 적는 것은 그 서버를 지나는 모든 모델 호출이라,
  * 배포한 서버에 잘못 들어가면 조직의 대화가 서버의 디스크에 남기 때문이다(보안 리뷰 2026-11-09)
@@ -142,7 +163,7 @@ const recordPlaces: Map<string, string> = (holder.osPlaygroundTapePlaces ??= new
 const recordingFile = (env: NodeJS.ProcessEnv): string | undefined =>
     env.KERNEL_MODE === "real" && (env.VERCEL ?? "") === "" ? /^record:(.+)$/.exec(env.KERNEL_MODEL_TAPE ?? "")?.[1] : undefined;
 
-const recordTo = async (file: string, send: FetchLike, url: string | URL, init: RequestInit | undefined, route: string, requestText: string): Promise<Response> =>
+const recordTo = async (file: string, sessionId: string, send: FetchLike, url: string | URL, init: RequestInit | undefined, route: string, requestText: string): Promise<Response> =>
 {
     const place = placeOf(requestText) ?? recordPlaces.get(file);
 
@@ -156,7 +177,8 @@ const recordTo = async (file: string, send: FetchLike, url: string | URL, init: 
     const raw = await upstream.text();
     const contentType = upstream.headers.get("content-type") ?? "application/json";
     const keys = requestKeys(route, neutralize(requestText, place));
-    const call: TapeCall = { kind: "call", route, model: keys.model, lastUser: keys.lastUser, shape: requestShape(requestText), status: upstream.status, contentType, body: neutralize(mergeDeltas(raw), place) };
+    const sessionNumber = recordSessionOf(file, sessionId);
+    const call: TapeCall = { kind: "call", route, model: keys.model, lastUser: keys.lastUser, shape: requestShape(requestText), status: upstream.status, contentType, body: neutralize(mergeDeltas(raw), place), ...(sessionNumber === 0 ? {} : { session: sessionNumber }) };
 
     appendFileSync(file, `${JSON.stringify(call)}\n`);
 
@@ -181,6 +203,6 @@ export const tapedSend = (send: FetchLike, route: string, sessionId: string, env
     {
         const requestText = await bodyText(init);
 
-        return binding === undefined ? recordTo(recording ?? "", send, url, init, route, requestText) : replayFrom(binding, route, requestText);
+        return binding === undefined ? recordTo(recording ?? "", sessionId, send, url, init, route, requestText) : replayFrom(binding, route, requestText);
     };
 };

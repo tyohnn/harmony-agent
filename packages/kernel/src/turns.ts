@@ -99,7 +99,7 @@ const TAPE_KEY = "tape-replay";
 const tapedConfig = (session: LiveSession, config: KernelConfig): { readonly config: KernelConfig; readonly options: TurnOptions } | undefined =>
 {
     const name = process.env.KERNEL_TURN_PROXY === "off" ? undefined : tapeForPrompt(session.prompt, config.root);
-    const scenario = name === undefined ? undefined : bindTape(session.id, name, config.root);
+    const scenario = name === undefined ? undefined : bindTape(session.id, name, config.root, session.prompt);
 
     if (scenario === undefined)
     {
