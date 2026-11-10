@@ -13,6 +13,7 @@ import { File, Plus, X } from "@os-playground/ui/icons";
 import { ErrorText } from "@/components/screen/ErrorText";
 import { createSkill, type SkillSource } from "@/lib/attachApi";
 
+import { LineEditor } from "./LineEditor";
 import { SkillFolderPicker } from "./SkillFolderPicker";
 import { cleanPath, descriptionOf, draftBlob, nextFilePath, pathProblem, SKILL_ENTRY_PATH, skillTemplate, withDescription, withName, type DraftFile } from "./skillText";
 
@@ -108,7 +109,7 @@ export function SkillCreateDialog({ open, onOpenChange, onCreated }: { readonly 
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="sm:max-w-5xl">
+            <DialogContent className="max-h-[calc(100dvh-4rem)] overflow-y-auto sm:max-w-5xl">
                 <DialogHeader><DialogTitle>스킬 만들기</DialogTitle></DialogHeader>
                 <div className="flex flex-col gap-4">
                     <Field>
@@ -145,7 +146,7 @@ export function SkillCreateDialog({ open, onOpenChange, onCreated }: { readonly 
                                     ? (
                                         <Field>
                                             <FieldLabel htmlFor="skill-content">SKILL.md</FieldLabel>
-                                            <Textarea id="skill-content" rows={18} className="font-mono text-[length:var(--ui-text-sm)]" value={text} onChange={(event) => setEntry(event.target.value)} />
+                                            <LineEditor id="skill-content" label="SKILL.md" path={SKILL_ENTRY_PATH} value={text} onChange={setEntry} />
                                         </Field>
                                     )
                                     : (
@@ -158,7 +159,7 @@ export function SkillCreateDialog({ open, onOpenChange, onCreated }: { readonly 
                                                 <Button type="button" variant="ghost" size="icon" aria-label={`${chosen.path} 빼기`} onClick={() => remove(chosen.key)}><X aria-hidden /></Button>
                                             </div>
                                             {problems[extras.indexOf(chosen)] === undefined ? null : <ErrorText size="sm">{problems[extras.indexOf(chosen)]}</ErrorText>}
-                                            <Textarea aria-label={`${chosen.path} 내용`} rows={18} className="font-mono text-[length:var(--ui-text-sm)]" value={chosen.content} onChange={(event) => change(chosen.key, { content: event.target.value })} />
+                                            <LineEditor key={chosen.key} label={`${chosen.path} 내용`} path={chosen.path} value={chosen.content} onChange={(content) => change(chosen.key, { content })} />
                                         </>
                                     )}
                                 <div>
