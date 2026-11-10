@@ -21,7 +21,7 @@
 | `/agents` · `/agents/new` | 에이전트 목록과 만들기(설명 · 템플릿 · 빈 에이전트). Console 의 에이전트 화면을 따른다 |
 | `/agents/[id]` | 에이전트 상세. 구성(버전 · 렌더링됨/원본 · 일반 · 도구 권한 · MCP · Skills · 멀티에이전트 · Agent SDK) · 세션 · 배포(상태 · 다음 실행 · 일시 중지 · 보관 · 메모리 · 웹훅 · 앱 이벤트 · 실행 기록) · 관찰 가능성 |
 | `/agents/[id]/deploy` | 배포 만들기(이름 · 버전 · 환경 · 초기 메시지 · 예산 · 트리거 · 리소스). 배포는 코드 안의 인스턴스다. 환경은 보관하지 않은 것 가운데 고르고 처음에는 기본 환경이다 |
-| `/agents/environments` · `/agents/environments/new` · `/agents/environments/[id]` · `…/[id]/edit` | 환경(Console 의 Environments): 목록, 만들기(이름 · 네트워크 제한/제한 없음과 위험 안내 · 허용 호스트 · 패키지 관리자 · MCP 서버 · 패키지 관리자마다의 패키지, 「OS Playground」 꼬리표의 환경 변수 · 네트워크 시크릿(값은 쓰기만 하고 저장한 값은 다시 보이지 않는다, `docs/decisions/2026-11-08-금고-대신-환경.md`) · 컴퓨터 칸: vCPU · 드라이브 · 앱 자격 증명), 상세가 곧 양식(호스팅은 만든 뒤 바꾸지 못함 · 메타데이터 · 저장 띠 · 원본 · 이 환경을 쓰는 배포 · 보관 · 지우기). `…/[id]/edit` 는 상세로 보낸다 |
+| `/agents/environments` · `/agents/environments/new` · `/agents/environments/[id]` · `…/[id]/edit` | 환경(Console 의 Environments): 목록, 만들기(이름 · 네트워크 제한/제한 없음과 위험 안내 · 허용 호스트 · 패키지 관리자 · MCP 서버 · 패키지 관리자마다의 패키지, 「harmonybot」 꼬리표의 환경 변수 · 네트워크 시크릿(값은 쓰기만 하고 저장한 값은 다시 보이지 않는다, `docs/decisions/2026-11-08-금고-대신-환경.md`) · 컴퓨터 칸: vCPU · 드라이브 · 앱 자격 증명), 상세가 곧 양식(호스팅은 만든 뒤 바꾸지 못함 · 메타데이터 · 저장 띠 · 원본 · 이 환경을 쓰는 배포 · 보관 · 지우기). `…/[id]/edit` 는 상세로 보낸다 |
 | `/agents/deployments` · `/agents/deployments/[id]` | 배포 목록과 배포 상세(구성 · 실행 기록 탭, 지금 실행 · 일시 중지 · 보관, 메모리 · 웹훅 · 앱 이벤트 · 컴퓨터 · 앱과 스킬). 목록들은 공통 틀 `components/list/ResourceTable` 위에 선다 |
 | `/agents/memory` · `/agents/memory/[id]` | 메모리 저장소. 배포마다 드라이브의 `memory/` 폴더가 저장소 하나다(나무 · 보기 · 고치기 · 넣기 · 지우기) |
 | `/scheduled` | 옛 주소. `/agents/deployments` 로 보낸다 |
