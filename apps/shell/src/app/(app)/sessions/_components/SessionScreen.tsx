@@ -24,7 +24,7 @@ import { PlanPanel } from "@/components/panels/PlanPanel";
 import { RightPanels, type PanelSpec } from "@/components/panels/RightPanels";
 import { SubagentPage, SubagentTitle } from "@/components/panels/SubagentPage";
 import { SessionHeader, type PanelKey } from "@/components/session/SessionHeader";
-import { DEFAULT_OPTIONS, storedOptions, storeOptions } from "@/components/session/useCapabilities";
+import { DEFAULT_OPTIONS, storedOptions, storeOptions } from "@/components/session/turnOptions";
 import { Transcript } from "@/components/transcript/Transcript";
 import { instanceMemory } from "@/lib/agentsApi";
 import { sessionEnvironmentOf, type SessionEnvironment } from "@/lib/environments";
