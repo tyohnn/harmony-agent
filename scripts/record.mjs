@@ -165,7 +165,7 @@ const recipient = async () =>
     }
 
     const name = `녹취 ${options.name} ${Date.now()}`;
-    const agent = await call("/api/agents", { method: "POST", body: JSON.stringify({ name, model: { id: model.id }, tools: [{ type: "agent_toolset_20260401", default_config: { enabled: true, permission_policy: { type: "auto" } } }], mcp_servers: [], skills: [], hooks: [] }) });
+    const agent = await call("/api/agents", { method: "POST", body: JSON.stringify({ name, model: { id: model.id }, ...(scenario.setup.system === undefined ? {} : { system: scenario.setup.system }), tools: [{ type: "agent_toolset_20260401", default_config: { enabled: true, permission_policy: { type: "auto" } } }], mcp_servers: [], skills: [], hooks: [] }) });
     const deployment = await call(`/api/agents/${agent.body.id}/instances`, { method: "POST", body: JSON.stringify({ name }) });
 
     return deployment.body.id;
@@ -304,7 +304,21 @@ const record = async () =>
     {
         const uploads = message.upload === undefined ? [] : [{ name: message.upload, mediaType: mediaTypeOf(message.upload), data: readFileSync(join(dir, message.upload)).toString("base64") }];
         const body = { text: message.text, options: turnOptions, ...(uploads.length === 0 ? {} : { uploads }) };
-        const sent = at === 0
+        // ⚠ 새 DM 에서 보내는 말이면 앞 DM 을 보관한다. 그 배포에게 다시 보내면 보관하지 않은 DM 이 없어 새 DM 이 선다(`sendToDm`)
+        if (message.newSession === true && sessionId !== undefined)
+        {
+            const archived = await call(`/api/sessions/${sessionId}`, { method: "PATCH", body: JSON.stringify({ archived: true }) });
+
+            if (archived.status >= 400)
+            {
+                return { ok: false, reason: `앞 DM 을 보관하지 못했어요(${archived.status})` };
+            }
+
+            sessionId = undefined;
+            index = 0;
+        }
+
+        const sent = sessionId === undefined
             ? await call("/api/sessions", { method: "POST", body: JSON.stringify({ ...body, instanceId }) })
             : await call(`/api/sessions/${sessionId}/messages`, { method: "POST", body: JSON.stringify(body) });
 
