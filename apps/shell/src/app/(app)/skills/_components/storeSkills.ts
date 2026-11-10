@@ -11,6 +11,7 @@ interface StoreAppSource
     readonly listing: { readonly slug: string; readonly publishedAt: string };
     readonly read: {
         readonly displayName: string;
+        readonly description?: string;
         readonly skills: ReadonlyArray<{ readonly name: string; readonly description: string }>;
     };
     readonly publisherName: string;
@@ -27,6 +28,10 @@ export interface StoreSkill
     readonly name: string;
     readonly description: string;
     readonly installed: boolean;
+    /** 묶음에 든 스킬의 수 */
+    readonly skillCount: number;
+    /** 묶음에 든 스킬의 이름들. 검색이 함께 본다 */
+    readonly skillNames: ReadonlyArray<string>;
     /** 그 앱의 설치 수. 스킬은 앱으로 설치하므로 앱의 수를 그대로 쓴다 */
     readonly installs: number;
     /** 그 앱을 스토어에 게시한 때(ISO) */
@@ -46,19 +51,24 @@ export const STORE_SORTS: ReadonlyArray<{ readonly value: StoreSort; readonly la
 /** 탐색의 첫 화면에서 묶음마다 보이는 줄 수. 「모두 보기」는 그 묶음 전체다 */
 export const EXPLORE_LIMIT = 6;
 
-/** 앱의 차례를 지키며 스킬마다 한 줄로 펼친다. 스킬이 없는 앱은 줄이 없다 */
+/**
+ * 스킬이 든 앱마다 한 줄이다(실물 Claude 의 카드도 스킬 묶음 하나다). 줄의 이름은 앱 이름이고, 설명은 앱의 설명(없으면 첫 스킬의 설명)이다.
+ * 스킬이 없는 앱은 줄이 없다. 앱의 차례를 지킨다.
+ */
 export const expandSkills = (apps: ReadonlyArray<StoreAppSource>): ReadonlyArray<StoreSkill> =>
-    apps.flatMap((app) => app.read.skills.map((skill) => ({
+    apps.filter((app) => app.read.skills.length > 0).map((app) => ({
         appSlug: app.listing.slug,
         appName: app.read.displayName,
         publisher: app.publisherName,
-        name: skill.name,
-        description: skill.description,
+        name: app.read.displayName,
+        description: app.read.description ?? app.read.skills[0]?.description ?? "",
+        skillCount: app.read.skills.length,
+        skillNames: app.read.skills.map((skill) => skill.name),
         installed: app.installed !== undefined,
         installs: app.installs,
         publishedAt: app.listing.publishedAt,
         ...(app.logo === undefined ? {} : { logo: app.logo }),
-    })));
+    }));
 
 /** 정렬은 새 목록을 준다. 같은 값이면 이름 차례를 따라 늘 같은 순서로 선다 */
 export const sortSkills = (skills: ReadonlyArray<StoreSkill>, sort: StoreSort): ReadonlyArray<StoreSkill> =>
@@ -82,12 +92,12 @@ export const exploreSections = (skills: ReadonlyArray<StoreSkill>): ReadonlyArra
     { key: "popular", title: "가장 많이 설치된 Skills", all: sortSkills(skills, "installs") },
 ];
 
-/** 스킬 이름 · 설명 · 앱 이름에 검색어가 들어 있는 줄만 남긴다(대소문자 무시, 앞뒤 공백 무시) */
+/** 이름 · 설명 · 묶음에 든 스킬 이름에 검색어가 들어 있는 줄만 남긴다(대소문자 무시, 앞뒤 공백 무시) */
 export const filterSkills = (skills: ReadonlyArray<StoreSkill>, query: string): ReadonlyArray<StoreSkill> =>
 {
     const needle = query.trim().toLowerCase();
 
     return needle === ""
         ? skills
-        : skills.filter((skill) => [skill.name, skill.description, skill.appName].some((text) => text.toLowerCase().includes(needle)));
+        : skills.filter((skill) => [skill.name, skill.description, skill.appName, ...skill.skillNames].some((text) => text.toLowerCase().includes(needle)));
 };
