@@ -1208,7 +1208,7 @@ C-6 의 샌드박스 어댑터로 자리의 샌드박스에 agent-browser 를 �
 | 본 것 | 근거 |
 |---|---|
 | DM 의 화면을 조직에 공유한 뒤 공개 링크를 켜면 한 번 더 확인하고 링크가 선다. 로그인하지 않은 브라우저가 그 링크로 로그인 화면을 거치지 않고 앱 이름 · 날짜 · 화면만 본다. 끄면 404 다 | e2e(`apps/shell/e2e/widgets.spec.ts`), 화면 사진 `widget-public-share.png` |
-| 공개 쪽의 응답에 `X-Robots-Tag: noindex, nofollow` 와 `Referrer-Policy: same-origin` 이 실린다 | 같은 e2e |
+| 공개 쪽의 응답에 `X-Robots-Tag: noindex, nofollow` 와 `Referrer-Policy: no-referrer` 가 실린다 | 같은 e2e |
 | 공개 링크로 열 때 앱 서버의 `resources/read` 가 불리지 않는다 | 시나리오(`packages/kernel/src/widget-shares.test.ts` 의 「앱 화면 공유의 공개 링크」) |
 | 로컬의 파일 장부로 앱 e2e 를 돌리면 앱 도구가 「No such tool available」로 실패해 화면이 서지 않았다. 새로 세운 Postgres 위에서는 통과했다. 지난 e2e(OAuth)가 남긴 앱 상태 탓으로 본다 | 같은 e2e 를 두 장부에서 돌려 본 것(추측) |
 | 클로드 아티팩트의 공개 링크가 무엇을 보이는지(만든 사람 · 조직) | 추측. 사진으로 견주지 않았다 |
