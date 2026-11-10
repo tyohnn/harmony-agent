@@ -42,12 +42,12 @@ export function StandaloneSkillDetail({ id }: { readonly id: string })
 
     if (row === null)
     {
-        return <ScreenFrame title="스킬" back={{ label: "Skills", href: paths.skills("store") }}><span aria-busy className="text-[length:var(--ui-text-sm)] text-muted-foreground">불러오는 중이에요.</span></ScreenFrame>;
+        return <ScreenFrame title="스킬" back={{ label: "스킬", href: paths.skills("store") }}><span aria-busy className="text-[length:var(--ui-text-sm)] text-muted-foreground">불러오는 중이에요.</span></ScreenFrame>;
     }
 
     if (row === undefined)
     {
-        return <ScreenFrame title="스킬" back={{ label: "Skills", href: paths.skills("store") }}><ErrorText>이 스킬을 찾을 수 없어요.</ErrorText></ScreenFrame>;
+        return <ScreenFrame title="스킬" back={{ label: "스킬", href: paths.skills("store") }}><ErrorText>이 스킬을 찾을 수 없어요.</ErrorText></ScreenFrame>;
     }
 
     const add = (): void =>
@@ -72,7 +72,7 @@ export function StandaloneSkillDetail({ id }: { readonly id: string })
     return (
         <ScreenFrame
             title={row.name}
-            back={{ label: "Skills", href: paths.skills("store") }}
+            back={{ label: "스킬", href: paths.skills("store") }}
             actions={(
                 <>
                     <Button type="button" variant="ghost" onClick={() => void navigator.clipboard?.writeText(window.location.href).then(() => setCopied(true)).catch(() => undefined)}>
@@ -99,7 +99,7 @@ export function StandaloneSkillDetail({ id }: { readonly id: string })
                     </div>
                 </TabsContent>
                 <TabsContent value="contents">
-                    {files === undefined ? <ErrorText>파일을 읽지 못했어요.</ErrorText> : files === null ? null : <FileBrowser files={files.files} versionLabel={`${files.name} v${files.version} · 현재 버전`} />}
+                    {files === undefined ? <ErrorText>파일을 읽지 못했어요. 새로고침해 주세요.</ErrorText> : files === null ? null : <FileBrowser files={files.files} versionLabel={`${files.name} v${files.version} · 현재 버전`} />}
                 </TabsContent>
             </Tabs>
         </ScreenFrame>

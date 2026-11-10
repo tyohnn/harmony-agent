@@ -52,7 +52,7 @@ export const submitSkillToStore = async (skillId: string, categories: unknown, c
 
     if (version === undefined)
     {
-        return refused("승인한 판이 있어야 올릴 수 있어요.", 400);
+        return refused("승인한 버전이 있어야 올릴 수 있어요.", 400);
     }
 
     const files: Array<SkillListingFile> = [];
@@ -64,7 +64,7 @@ export const submitSkillToStore = async (skillId: string, categories: unknown, c
 
         if (read === undefined)
         {
-            return refused(`글 파일만 올릴 수 있어요. 「${file.path}」은 올리지 못해요.`, 400);
+            return refused(`글 파일만 올릴 수 있어요. 올리지 못하는 파일: ${file.path}`, 400);
         }
 
         bytes += read.bytes.byteLength;
@@ -73,7 +73,7 @@ export const submitSkillToStore = async (skillId: string, categories: unknown, c
 
     if (bytes > LISTING_BYTES_LIMIT)
     {
-        return refused(`합쳐서 ${LISTING_BYTES_LIMIT / 1024}KB 까지 올릴 수 있어요.`, 400);
+        return refused(`합쳐서 ${LISTING_BYTES_LIMIT / 1024}KB까지 올릴 수 있어요.`, 400);
     }
 
     const made = await config.store.submitSkillListing(config.tenantId, {
@@ -104,7 +104,7 @@ export const withdrawListing = async (id: string, config: KernelConfig, now: Dat
 
     const withdrawn = await config.store.withdrawSkillListing(config.tenantId, id, now.toISOString());
 
-    return withdrawn === undefined ? refused("거둘 수 있는 줄을 찾지 못했어요.", 404) : { ok: true, value: withdrawn };
+    return withdrawn === undefined ? refused("올라온 스킬을 찾지 못했어요.", 404) : { ok: true, value: withdrawn };
 };
 
 /** 심사를 기다리는 줄. 심사자만 본다 */
@@ -132,10 +132,10 @@ export const decideListing = async (id: string, decision: { readonly status: "pu
 
     if (decided === undefined)
     {
-        return refused("줄을 찾지 못했어요.", 404);
+        return refused("올라온 스킬을 찾지 못했어요.", 404);
     }
 
-    return decided === "not-submitted" ? refused("이미 정한 줄이에요.", 409) : { ok: true, value: decided };
+    return decided === "not-submitted" ? refused("이미 게시했거나 거절한 스킬이에요.", 409) : { ok: true, value: decided };
 };
 
 /** 탐색에 서는 독립 스킬 한 줄. 게시된 줄과 추가한 조직의 수, 이 조직이 추가했는지다. 파일은 싣지 않는다 */

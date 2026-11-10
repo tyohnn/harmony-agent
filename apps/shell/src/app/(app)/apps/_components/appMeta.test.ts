@@ -31,7 +31,7 @@ describe("앱의 회색 한 줄", () =>
 
     it("스킬 상세 머리는 「만든 곳에서 · 버전 · Skills N개 · 업데이트됨」이고 빈 칸은 뺀다", () =>
     {
-        expect(skillDetailSubtitle({ publisher: "아크미", version: "1.0.0", skills: 3, updated: "33분 전" })).toBe("아크미에서 · 1.0.0 · Skills 3개 · 33분 전 업데이트됨");
+        expect(skillDetailSubtitle({ publisher: "아크미", version: "1.0.0", skills: 3, updated: "33분 전" })).toBe("아크미에서 · 1.0.0 · 스킬 3개 · 33분 전 업데이트됨");
         expect(skillDetailSubtitle({ publisher: "아크미", version: "1.0.0", skills: 0, updated: "" })).toBe("아크미에서 · 1.0.0");
     });
 

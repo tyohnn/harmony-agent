@@ -30,7 +30,7 @@ import { EXPLORE_LIMIT, exploreSections, expandSkills, expandStandalone, feature
  *    `?section=` 이 있으면 그 묶음 하나를 줄 목록으로 펼치며, 검색 · 정렬을 쓰면 묶음 없이 결과 카드 전체다.
  * ⚠ 카드와 줄은 겹쳐 놓은 링크 하나가 카드 전체를 누르게 하고(`after:absolute after:inset-0`), 「+」는 그 뒤에 그려 위로 올린다. 링크 안에 링크를 두지 않는다.
  */
-const sectionTitle = (key: "new" | "popular"): string => (key === "new" ? "새 Skills" : "가장 많이 설치된 Skills");
+const sectionTitle = (key: "new" | "popular"): string => (key === "new" ? "새 스킬" : "가장 많이 설치된 스킬");
 
 /** 줄이 가는 상세. 앱의 스킬은 앱 상세를 스킬의 모양으로, 독립 스킬은 게시 줄의 상세다 */
 const hrefOf = (skill: StoreSkill): string => (skill.kind === "standalone" ? paths.storeStandalone(skill.appSlug) : paths.storeSkill(skill.appSlug));
@@ -179,7 +179,7 @@ export function SkillExplore({ params, pathname }: { readonly params: ViewParams
 
     if (published.length === 0)
     {
-        return <EmptyState media={<Sparkles className="size-6" aria-hidden />} title="게시된 스킬이 없어요" description="앱이나 조직이 스킬을 게시하면 여기에 모여요." />;
+        return <EmptyState media={<Sparkles className="size-6" aria-hidden />} title="게시된 스킬이 없어요" />;
     }
 
     const empty = <EmptyState media={<Sparkles className="size-6" aria-hidden />} title="찾는 스킬이 없어요" description="이름이나 카테고리를 다르게 골라 보세요." />;

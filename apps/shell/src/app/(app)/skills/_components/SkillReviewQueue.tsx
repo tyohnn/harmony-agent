@@ -98,7 +98,7 @@ export function SkillReviewQueue()
             <Dialog open={rejecting !== null} onOpenChange={(open) => { if (!open) { setRejecting(null); } }}>
                 <DialogContent>
                     <DialogHeader><DialogTitle>거절하는 까닭</DialogTitle></DialogHeader>
-                    <Textarea aria-label="거절하는 까닭" rows={4} value={reason} placeholder="올린 조직이 고칠 수 있게 적어 주세요." onChange={(event) => setReason(event.target.value)} />
+                    <Textarea aria-label="거절하는 까닭" rows={4} value={reason} onChange={(event) => setReason(event.target.value)} />
                     <DialogFooter>
                         <Button variant="ghost" onClick={() => setRejecting(null)}>닫기</Button>
                         <Button variant="destructive" disabled={reason.trim() === "" || rejecting === null} onClick={() => { if (rejecting !== null) { decide(rejecting, "rejected", reason.trim()); } }}>거절하기</Button>

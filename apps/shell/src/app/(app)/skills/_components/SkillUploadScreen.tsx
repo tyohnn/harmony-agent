@@ -52,7 +52,7 @@ const upload = async (file: File): Promise<Outcome> =>
 
         if (zip === undefined)
         {
-            return { ok: false, reason: "압축 파일을 열지 못했어요." };
+            return { ok: false, reason: "압축 파일을 열지 못했어요. 파일이 깨졌는지 확인해 주세요." };
         }
 
         const names = Object.values(zip.files).filter((entry) => !entry.dir).map((entry) => entry.name);
@@ -133,7 +133,7 @@ export function SkillUploadScreen()
     };
 
     return (
-        <ScreenFrame title="스킬 업로드" description="조직에 스킬을 더하세요." back={{ label: "Skills", href: paths.skills() }}>
+        <ScreenFrame title="스킬 업로드" back={{ label: "스킬", href: paths.skills() }}>
             <section aria-label="스킬 파일" className="flex flex-col gap-2">
                 <h2 className="text-[length:var(--ui-text-sm)] font-medium">스킬 파일</h2>
                 <div
@@ -152,7 +152,7 @@ export function SkillUploadScreen()
                     <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">
                         스킬 파일을 여기로 끌어 놓거나{" "}
                         <button type="button" className="underline hover:text-foreground" onClick={() => input.current?.click()}>찾아보기</button>
-                        를 눌러 주세요. 여러 개를 한 번에 올릴 수 있어요.
+                        
                     </p>
                     <input
                         ref={input}
@@ -169,7 +169,7 @@ export function SkillUploadScreen()
                     />
                 </div>
                 <ul className="list-disc pl-5 text-[length:var(--ui-text-sm)] text-muted-foreground">
-                    <li>.md 파일 맨 위에 YAML로 스킬 이름(name)과 설명(description)이 있어야 해요.</li>
+                    <li>.md 파일 맨 위에 name과 description을 적어 주세요.</li>
                     <li>.zip · .skill 파일에는 SKILL.md가 들어 있어야 해요.</li>
                 </ul>
             </section>
@@ -190,9 +190,9 @@ export function SkillUploadScreen()
                     </ul>
                 )}
             <div className="flex items-center gap-2">
-                <Button disabled={picked.length === 0 || busy} onClick={send}>업로드</Button>
+                <Button disabled={picked.length === 0 || busy} onClick={send}>업로드하기</Button>
                 <Button variant="ghost" nativeButton={false} render={<Link href={paths.skills()} />}>닫기</Button>
-                {picked.length === 0 ? <span className="text-[length:var(--ui-text-sm)] text-muted-foreground">계속하려면 파일을 선택하세요.</span> : null}
+                {picked.length === 0 ? <span className="text-[length:var(--ui-text-sm)] text-muted-foreground">파일을 골라 주세요.</span> : null}
             </div>
         </ScreenFrame>
     );

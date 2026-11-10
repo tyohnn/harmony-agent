@@ -76,7 +76,7 @@ export function SkillsView({ searchParams }: { readonly searchParams: Search })
         return (
             <ScreenFrame
                 title={sectionTitle(section)}
-                back={{ label: "Skills", href: paths.skills("store") }}
+                back={{ label: "스킬", href: paths.skills("store") }}
                 toolbar={<ViewSwitch params={params} label="스킬" storeLabel="탐색" hideView>{controls}</ViewSwitch>}
             >
                 <SkillExplore params={params} pathname={pathname} />

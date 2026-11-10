@@ -119,8 +119,8 @@ export const sortSkills = (skills: ReadonlyArray<StoreSkill>, sort: StoreSort): 
 
 /** 탐색의 첫 화면의 두 묶음: 「새 Skills」(최근 게시 차례)와 「가장 많이 설치된 Skills」(설치 차례). `more` 는 줄이 한도를 넘어 「모두 보기」가 서는지다 */
 export const exploreSections = (skills: ReadonlyArray<StoreSkill>): ReadonlyArray<{ readonly key: "new" | "popular"; readonly title: string; readonly all: ReadonlyArray<StoreSkill> }> => [
-    { key: "new", title: "새 Skills", all: sortSkills(skills, "recent") },
-    { key: "popular", title: "가장 많이 설치된 Skills", all: sortSkills(skills, "installs") },
+    { key: "new", title: "새 스킬", all: sortSkills(skills, "recent") },
+    { key: "popular", title: "가장 많이 설치된 스킬", all: sortSkills(skills, "installs") },
 ];
 
 /** 이름 · 설명 · 묶음에 든 스킬 이름에 검색어가 들어 있는 줄만 남긴다(대소문자 무시, 앞뒤 공백 무시) */

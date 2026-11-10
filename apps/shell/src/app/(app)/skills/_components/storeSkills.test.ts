@@ -64,8 +64,8 @@ describe("스킬 탐색의 줄", () =>
         const list = expandSkills([app("a", "오래된 인기작", [["x", "x"]], false, 99, "2026-01-01T00:00:00Z"), app("b", "새 것", [["y", "y"]], false, 1, "2026-05-01T00:00:00Z")]);
         const [fresh, popular] = exploreSections(list);
 
-        expect([fresh?.title, fresh?.all[0]?.name]).toEqual(["새 Skills", "새 것"]);
-        expect([popular?.title, popular?.all[0]?.name]).toEqual(["가장 많이 설치된 Skills", "오래된 인기작"]);
+        expect([fresh?.title, fresh?.all[0]?.name]).toEqual(["새 스킬", "새 것"]);
+        expect([popular?.title, popular?.all[0]?.name]).toEqual(["가장 많이 설치된 스킬", "오래된 인기작"]);
     });
 
     it("필터는 고른 카테고리를 가진 줄만 남기고 모든 카테고리는 전부 남긴다", () =>

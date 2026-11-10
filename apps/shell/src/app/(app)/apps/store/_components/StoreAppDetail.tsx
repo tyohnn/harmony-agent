@@ -121,7 +121,7 @@ function ConnectorsAside({ row }: { readonly row: StoreAppView })
     return (
         <aside aria-label="커넥터와 도구" className="flex flex-col gap-3 self-start rounded-xl border px-4 py-4 text-[length:var(--ui-text-sm)]">
             <h2 className="font-medium">커넥터와 도구</h2>
-            <p className="flex items-center gap-1 text-muted-foreground">다른 서비스로 데이터를 보낼 수 있어요<Info className="size-4 shrink-0" aria-label="이 앱으로 대화의 일부가 가요" /></p>
+            <p className="flex items-center gap-1 text-muted-foreground">다른 서비스로 데이터를 보낼 수 있어요<Info className="size-4 shrink-0" aria-label="다른 서비스로 데이터를 보낼 수 있어요" /></p>
             <div className="flex items-center gap-2">
                 <LogoTile name={app.server.name} src={logoSrc(row.logo)} />
                 <span className="min-w-0 truncate">{hostOf(app.server.url)}</span>
@@ -137,7 +137,7 @@ function UsageStats({ usage }: { readonly usage: { readonly adopters: number; re
 
     return (
         <dl aria-label="사용 현황" className="grid grid-cols-2 divide-x text-center text-[length:var(--ui-text-sm)]">
-            {[["도입률", "조직 내 사용자 · 30일"], ["활동", "실행 · 30일"]].map(([title, unit], index) => (
+            {[["사용한 사람", "최근 30일"], ["실행 횟수", "최근 30일"]].map(([title, unit], index) => (
                 <div key={title} className="flex flex-col items-center gap-1 py-4">
                     <dt className="text-muted-foreground">{title}</dt>
                     <dd className="text-[length:var(--ui-text-lg)]">{values[index] ?? "—"}</dd>
@@ -218,7 +218,7 @@ function Skills({ row, skillsMode }: { readonly row: StoreAppView; readonly skil
 
     return (
         <section aria-label="스킬" className="flex flex-col gap-3 pt-6">
-            <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">{skillsMode ? "채팅에서 /를 입력해 부르거나, 에이전트가 관련 작업에 알아서 쓰게 할 수 있어요." : "/ 로 부르거나 Claude가 알아서 써요."}</p>
+            <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">/로 부르거나 에이전트가 알아서 써요.</p>
             {skills.length === 0 ? <span className="text-[length:var(--ui-text-sm)] text-muted-foreground">이 앱에는 스킬이 없어요.</span> : <AppSkillList skills={skills} />}
         </section>
     );
@@ -297,7 +297,7 @@ function Detail({ row, reload }: { readonly row: StoreAppView; readonly reload: 
     return (
         <ScreenFrame
             title={app.displayName}
-            {...(skillsMode ? { back: { label: "Skills", href: paths.skills("store") } } : {})}
+            {...(skillsMode ? { back: { label: "스킬", href: paths.skills("store") } } : {})}
             actions={skillsMode ? <>{copyLink}{main}</> : main}
         >
             <div className="-mt-3 flex items-center gap-3">
@@ -314,7 +314,7 @@ function Detail({ row, reload }: { readonly row: StoreAppView; readonly reload: 
                 <TabsList variant="line">
                     <TabsTrigger value="overview">개요</TabsTrigger>
                     <TabsTrigger value="contents">내용</TabsTrigger>
-                    <TabsTrigger value="skills">{tabLabel(skillsMode ? "Skills" : "스킬", app.skills.length)}</TabsTrigger>
+                    <TabsTrigger value="skills">{tabLabel("스킬", app.skills.length)}</TabsTrigger>
                     {skillsMode ? null : <TabsTrigger value="connectors">커넥터</TabsTrigger>}
                 </TabsList>
                 <TabsContent value="overview"><Overview row={row} install={settled ? null : install} skillsMode={skillsMode} usage={usage} /></TabsContent>

@@ -51,7 +51,7 @@ export function SkillPublishDialog({ skillId, open, onOpenChange, onSent }: { re
             <DialogContent className="sm:max-w-xl">
                 <DialogHeader>
                     <DialogTitle>스토어에 올리기</DialogTitle>
-                    <DialogDescription>지금 판이 심사를 거쳐 게시되면 모든 조직의 탐색에 서고, 다른 조직이 추가하면 복사돼요.</DialogDescription>
+                    <DialogDescription>심사를 거쳐 게시하면 다른 조직이 이 스킬을 추가할 수 있어요.</DialogDescription>
                 </DialogHeader>
                 <fieldset className="flex flex-col gap-2">
                     <legend className="text-[length:var(--ui-text-sm)] font-medium">{`카테고리 (${CATEGORY_LIMIT}개까지)`}</legend>

@@ -115,7 +115,7 @@ export function SkillCreateDialog({ open, onOpenChange, onCreated }: { readonly 
                     </Field>
                     <Field>
                         <FieldLabel htmlFor="skill-description">설명</FieldLabel>
-                        <Textarea id="skill-description" rows={3} value={descriptionOf(text)} placeholder="한국어 커밋 메시지를 쓸 때" onChange={(event) => setEntry(withDescription(text, event.target.value))} />
+                        <Textarea id="skill-description" rows={3} value={descriptionOf(text)} placeholder="예: 한국어 커밋 메시지를 쓸 때" onChange={(event) => setEntry(withDescription(text, event.target.value))} />
                     </Field>
                 </div>
                 <div className="grid gap-3 sm:grid-cols-[minmax(12rem,16rem)_1fr]">
