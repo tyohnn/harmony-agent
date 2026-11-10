@@ -215,6 +215,30 @@ describe("시나리오", () =>
 {
     const scenario = { name: "readme-typo", description: "README 의 오타를 고친다", model: "haiku-5.5", setup: { kind: "dm" }, messages: [{ text: "README 의 오타를 고쳐 줘" }] };
 
+    const channel = { ...scenario, org: "fresh", setup: { kind: "team-channel", team: "마케팅", lead: "팀장", members: ["카피"] } };
+
+    it("팀 채널 시나리오는 새 조직의 팀에 팀 코디네이터와 팀원을 세우고 말은 채널 본문에 남긴다. 새 조직이 아니면 거절한다", () =>
+    {
+        expect(decodeScenario(JSON.stringify(channel))).toMatchObject({ setup: { kind: "team-channel", team: "마케팅", lead: "팀장", members: ["카피"] } });
+        expect(decodeScenario(JSON.stringify({ ...channel, org: undefined }))).toBeUndefined();
+    });
+
+    it("팀 채널 시나리오에서 세션을 여는 말은 코디네이터의 채널 세션이 받는 첫 말과, 팀원을 부른 말에서 멘션을 뗀 글이다", () =>
+    {
+        const decoded = decodeScenario(JSON.stringify({ ...channel, messages: [{ text: "이번 주 할 일은?" }, { text: "@카피 카피를 한 줄 써 줘" }, { text: "다른 말도 받아 줘" }] }));
+
+        expect(decoded === undefined ? [] : sessionOpeners(decoded)).toEqual(["이번 주 할 일은?", "카피를 한 줄 써 줘"]);
+    });
+
+    it("「완료하기」 단계는 앞서 남긴 말의 스레드를 사람이 끝내는 단계라 세션을 열지 않고, 없는 말을 가리키면 거절한다", () =>
+    {
+        const decoded = decodeScenario(JSON.stringify({ ...channel, messages: [{ text: "이번 주 할 일은?" }, { complete: 0 }] }));
+
+        expect(decoded === undefined ? [] : sessionOpeners(decoded)).toEqual(["이번 주 할 일은?"]);
+        expect(decodeScenario(JSON.stringify({ ...channel, messages: [{ text: "이번 주 할 일은?" }, { complete: 1 }] }))).toBeUndefined();
+        expect(decodeScenario(JSON.stringify({ ...channel, messages: [{ complete: 0 }] }))).toBeUndefined();
+    });
+
     it("새 조직에서 뜨는 시나리오는 그 조직에 세울 팀과 팀원(나 · 받는 배포)을 적는다. 팀은 새 조직에서만 세운다(이름이 겹치지 않아야 이름표가 맞는다)", () =>
     {
         const teams = [{ name: "마케팅", members: ["me", "agent"] }];

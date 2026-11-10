@@ -18,6 +18,9 @@ import { ID_MARK, LEDGER_ID } from "./tape-labels";
  */
 export const TAPE_PLACE = CWD;
 
+/** 팀 채널에서 부를 배포의 이름. 멘션(`@이름`)으로 가리키므로 띄어쓰기 없이 한 낱말이다 */
+const AgentName = Schema.String.check(Schema.isPattern(/^\S+$/));
+
 /** 시나리오의 이름. 폴더 이름이 되므로 소문자 · 숫자 · 붙임표만 받는다 */
 const ScenarioName = Schema.String.check(Schema.isPattern(/^[a-z0-9][a-z0-9-]*$/));
 
@@ -35,6 +38,8 @@ export const Scenario = Schema.Struct({
     setup: Schema.Union([
         Schema.Struct({ kind: Schema.Literal("dm"), name: Schema.optionalKey(Schema.String.check(Schema.isMinLength(1))), system: Schema.optionalKey(Schema.String.check(Schema.isMinLength(1))) }),
         Schema.Struct({ kind: Schema.Literal("harmony") }),
+        /** 팀 채널(2026-11-10). 새 조직에 팀을 세우고 팀 코디네이터(`lead`)와 팀원을 배포로 둔다. 말은 그 채널 본문에 남긴다 */
+        Schema.Struct({ kind: Schema.Literal("team-channel"), team: Schema.String.check(Schema.isMinLength(1)), lead: AgentName, members: Schema.Array(AgentName) }),
     ]),
     /** `fresh` 면 새 조직을 세워 그 조직에서 뜬다(2026-11-10). 재생하는 e2e 도 새 조직에서 같은 이름으로 세워 이름표가 맞게 한다 */
     org: Schema.optionalKey(Schema.Literal("fresh")),
@@ -47,14 +52,17 @@ export const Scenario = Schema.Struct({
      * 그 말을 보낸 뒤 그만큼 지나 「멈추기」를 누른다(도는 명령을 멈추는 장면). `comment` 가 있으면 말로 보내지 않고 그 세션의 마지막 앱 화면에서
      * 그 요소(이름표 · 참조)에 댓글로 단다(2b). 댓글이 대화의 에이전트를 부르면 그 차례가 돈다.
      */
-    messages: Schema.Array(Schema.Struct({
+    messages: Schema.Array(Schema.Union([Schema.Struct({
         text: Schema.String.check(Schema.isMinLength(1)),
         upload: Schema.optionalKey(Schema.String.check(Schema.isPattern(/^[\w-][\w.-]*$/))),
         interruptAfterMs: Schema.optionalKey(Schema.Number.check(Schema.isGreaterThan(0))),
         /** 앞 DM 을 보관하고 같은 배포와의 새 DM 에서 이 말을 보낸다. 앞 대화의 맥락 없이 메모리로만 기억하는지 재는 장면이다 */
         newSession: Schema.optionalKey(Schema.Literal(true)),
         comment: Schema.optionalKey(Schema.Struct({ label: Schema.String.check(Schema.isMinLength(1)), ref: Schema.String })),
-    })).check(Schema.isMinLength(1)),
+    }),
+    /** 팀 채널에서 앞서 남긴 말(그 차례)의 스레드를 사람이 「완료하기」로 끝낸다. 말이 아니라 세션을 열지 않는다 */
+    Schema.Struct({ complete: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)) }),
+    ])).check(Schema.isMinLength(1)),
     /** 승인 카드에 할 답. 없으면 허용이다. `always` 는 「항상 허용」이라 같은 명령을 다음 차례에 다시 묻지 않는다 */
     approvals: Schema.optionalKey(Schema.Literals(["allow", "always", "deny"])),
 });
@@ -112,6 +120,17 @@ export const decodeScenario = (text: string): Scenario | undefined =>
     const scenario = Option.getOrUndefined(Schema.decodeUnknownOption(Scenario)(parse(text), { onExcessProperty: "error" }));
     const openers = scenario === undefined ? [] : sessionOpeners(scenario).map((opener) => opener.trim());
 
+    // ⚠ 팀 채널도 새 조직에서만 세운다. 「완료하기」는 앞서 남긴 말만 가리킨다
+    if (scenario !== undefined && scenario.setup.kind === "team-channel" && scenario.org !== "fresh")
+    {
+        return undefined;
+    }
+
+    if (scenario?.messages.some((message, at) => "complete" in message && (message.complete >= at || !("text" in (scenario.messages[message.complete] ?? {})))) === true)
+    {
+        return undefined;
+    }
+
     // ⚠ 팀은 새 조직에서만 세운다. 시드 조직에는 같은 이름의 팀이 쌓여 이름표가 차례로 밀린다
     if (scenario?.teams !== undefined && scenario.org !== "fresh")
     {
@@ -154,7 +173,26 @@ const fnv64 = (text: string): string =>
 
 /** 세션을 여는 말들. 첫 말과 새 DM 에서 보내는 말이다. 재생은 세션의 첫 말이 이 가운데 하나면 이 시나리오의 테이프로 돈다 */
 export const sessionOpeners = (scenario: Scenario): ReadonlyArray<string> =>
-    scenario.messages.flatMap((message, index) => (index === 0 || message.newSession === true ? [message.text] : []));
+{
+    const said = scenario.messages.flatMap((message) => ("text" in message ? [message] : []));
+
+    if (scenario.setup.kind !== "team-channel")
+    {
+        return said.flatMap((message, index) => (index === 0 || message.newSession === true ? [message.text] : []));
+    }
+
+    // ⚠ 팀원을 부른 말은 그 팀원의 스레드 세션을 연다. 그 세션의 첫 말은 멘션을 뗀 글이다. 나머지 말은 팀 코디네이터의 채널 세션 하나로 가서 첫 말만 연다
+    const members = scenario.setup.members;
+    const calledOf = (text: string): string | undefined =>
+    {
+        const mention = /^@(\S+)\s+([\s\S]+)$/.exec(text);
+
+        return mention !== null && members.includes(mention[1] ?? "") ? mention[2] : undefined;
+    };
+    const firstChannel = said.findIndex((message) => calledOf(message.text) === undefined);
+
+    return said.flatMap((message, index) => [calledOf(message.text) ?? (index === firstChannel ? message.text : undefined)].filter((text): text is string => text !== undefined));
+};
 
 /** 시나리오의 지문. 띄어쓰기와 칸의 차례는 지문을 바꾸지 않는다 */
 export const scenarioHash = (scenario: Scenario): string => fnv64(canonical(scenario));
