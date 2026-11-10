@@ -26,8 +26,13 @@ export const Scenario = Schema.Struct({
     effort: Schema.optionalKey(Schema.String),
     /** 권한 방식. 없으면 묻는 쪽(`default`)으로 뜨고 재생한다 */
     mode: Schema.optionalKey(Schema.Literals(["auto", "default"])),
-    /** 무엇을 세우는가. 첫판은 새 배포와의 DM 과 하모니 DM 둘이다 */
-    setup: Schema.Union([Schema.Struct({ kind: Schema.Literal("dm") }), Schema.Struct({ kind: Schema.Literal("harmony") })]),
+    /**
+     * 무엇을 세우는가. 새 배포와의 DM 과 하모니 DM 둘이다. 새 배포는 정의의 지침(`system`)을 함께 세울 수 있다. 하모니의 정의는 조직이 고치지 못해 지침을 받지 않는다
+     */
+    setup: Schema.Union([
+        Schema.Struct({ kind: Schema.Literal("dm"), system: Schema.optionalKey(Schema.String.check(Schema.isMinLength(1))) }),
+        Schema.Struct({ kind: Schema.Literal("harmony") }),
+    ]),
     /**
      * 차례마다 보낼 말. `upload` 는 시나리오 폴더에 둔 파일 하나의 이름이다(폴더 밖을 가리키지 못하게 이름만 받는다). `interruptAfterMs` 를 적으면
      * 그 말을 보낸 뒤 그만큼 지나 「멈추기」를 누른다(도는 명령을 멈추는 장면)
@@ -36,6 +41,8 @@ export const Scenario = Schema.Struct({
         text: Schema.String.check(Schema.isMinLength(1)),
         upload: Schema.optionalKey(Schema.String.check(Schema.isPattern(/^[\w-][\w.-]*$/))),
         interruptAfterMs: Schema.optionalKey(Schema.Number.check(Schema.isGreaterThan(0))),
+        /** 앞 DM 을 보관하고 같은 배포와의 새 DM 에서 이 말을 보낸다. 앞 대화의 맥락 없이 메모리로만 기억하는지 재는 장면이다 */
+        newSession: Schema.optionalKey(Schema.Literal(true)),
     })).check(Schema.isMinLength(1)),
     /** 승인 카드에 할 답. 없으면 허용이다. `always` 는 「항상 허용」이라 같은 명령을 다음 차례에 다시 묻지 않는다 */
     approvals: Schema.optionalKey(Schema.Literals(["allow", "always", "deny"])),
@@ -68,6 +75,8 @@ export const TapeCall = Schema.Struct({
     status: Schema.Number,
     contentType: Schema.String,
     body: Schema.String,
+    /** 몇 번째 세션의 호출인가(0 부터, `sessionOpeners` 의 차례). 새 DM 을 여는 시나리오는 세션마다 그 세션의 줄 안에서만 짝짓는다. 없으면 첫 세션이다 */
+    session: Schema.optionalKey(Schema.Number),
 });
 
 export type TapeCall = typeof TapeCall.Type;
@@ -119,6 +128,10 @@ const fnv64 = (text: string): string =>
 
     return hash.toString(16).padStart(16, "0");
 };
+
+/** 세션을 여는 말들. 첫 말과 새 DM 에서 보내는 말이다. 재생은 세션의 첫 말이 이 가운데 하나면 이 시나리오의 테이프로 돈다 */
+export const sessionOpeners = (scenario: Scenario): ReadonlyArray<string> =>
+    scenario.messages.flatMap((message, index) => (index === 0 || message.newSession === true ? [message.text] : []));
 
 /** 시나리오의 지문. 띄어쓰기와 칸의 차례는 지문을 바꾸지 않는다 */
 export const scenarioHash = (scenario: Scenario): string => fnv64(canonical(scenario));
