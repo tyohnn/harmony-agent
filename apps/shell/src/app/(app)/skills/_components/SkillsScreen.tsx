@@ -32,6 +32,7 @@ import { useNowOnce } from "@/lib/useNow";
 
 import { since } from "../../agents/_components/labels";
 import { SkillCreateDialog } from "./SkillCreateDialog";
+import { SkillReviewQueue } from "./SkillReviewQueue";
 
 /**
  * 스킬. 줄 목록 두 묶음이다(2026-11-08): 「직접 만든 스킬」(앱에 속하지 않은 조직의 스킬, 독립 스킬)과 「앱의 스킬」(설치한 앱이 묶음에 담은 것).
@@ -102,6 +103,7 @@ export function SkillsScreen()
     return (
         <>
             {problem === null ? null : <ErrorText size="sm">{problem}</ErrorText>}
+            <SkillReviewQueue />
             <Group label="직접 만든 스킬" count={skills?.length ?? null}>
                 {skills === undefined
                     ? <ErrorText>스킬을 읽지 못했어요. 새로고침해 주세요.</ErrorText>
