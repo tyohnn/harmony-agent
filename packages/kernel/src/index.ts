@@ -59,7 +59,7 @@ export { coordinatorLines, getProject, inviteToProject, listProjects, openProjec
 export type { CoordinatorLine, OpenedProject, Project, ProjectMessage, ProjectOpening } from "./projects";
 export { callIntoThread, channelFeed, channelMessages, coordinatedBy, postToChannel, replyInThread, UNSTAFFED_NAME } from "./channels";
 export type { ChannelFeed, ChannelSessionRef, ChannelMessage, ChannelPost, ChannelScope, Posted, Replied, ThreadReply } from "./channels";
-export { addTeamMember, createTeam, getTeam, listTeams, removeTeamMember, setTeamLead } from "./teams";
+export { addTeamMember, createTeam, getTeam, listTeams, memberRemovals, removeTeamMember, setTeamLead } from "./teams";
 export { channelStanding, joinChannel } from "./channel-access";
 export { channelPurpose, purposeOf, setChannelPurpose } from "./channel-purpose";
 export { changePlan, channelPlan, completeThreadPlan } from "./plans";
@@ -77,6 +77,7 @@ export type { Injection, InjectionPreview, InjectionRequest, OpenedFromTemplate,
 export { introduceMembers } from "./introductions";
 export { listPeople, membershipsOf } from "./people";
 export { acceptInvitation, acceptRefusal, changeMember, createOrganization, foundTenant, invitationPreview, inviteMember, membersPage, revokeInvitation } from "./organizations";
+export { ensureHarmonies } from "./harmony";
 export { dmSessionOf, sendToDm } from "./dm";
 export { completeDmThread, dmThreadsOf, openDmThread } from "./dm-threads";
 export { mentionCandidates } from "./mention-context";

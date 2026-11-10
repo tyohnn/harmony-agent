@@ -88,10 +88,11 @@ export const openProject = async (spec: ProjectOpening, config: KernelConfig, no
         return plan;
     }
 
-    // ⚠ 하모니는 DM 에서만 일하므로 코디네이터로 고르지 못한다(`inviteToProject` 와 같다). 팀원만 고를 수 있던 길에서는 팀에 들 수 없어 걸렀다
-    if (spec.originTeamId === undefined && await isManagedDeployment(plan.coordinator.instanceId, config))
+    // ⚠ 하모니는 프로젝트의 코디네이터로 고르지 못한다(`inviteToProject` 와 같다). 하모니는 「전체」 팀의 팀 코디네이터라(2026-11-10) 그 팀으로 열면
+    //    고르지 않아도 하모니가 맡게 되므로, 그때는 팀 코디네이터가 없는 팀처럼 `no_coordinator` 로 답한다
+    if (await isManagedDeployment(plan.coordinator.instanceId, config))
     {
-        return { kind: "outsider_coordinator" };
+        return spec.coordinator === undefined ? { kind: "no_coordinator" } : { kind: "outsider_coordinator" };
     }
 
     const project = await config.store.createProject(config.tenantId, {

@@ -8,14 +8,24 @@ import { composer, expectCurrentOrg, IDLE } from "./helpers";
  */
 test.describe("창", () =>
 {
-    test("뿌리 주소로 오면 새 세션 화면으로 가고, 사이드바 머리의 조직 이름과 사이드바의 자리와 입력칸이 선다", async ({ page }) =>
+    test("뿌리 주소로 오면 하모니와의 DM 으로 가고, 사이드바 머리의 조직 이름과 사이드바의 자리와 입력칸이 서며, 사이드바 맨 위의 하모니를 누르면 하모니와의 DM 이 열린다", async ({ page }) =>
     {
+        // ⚠ 하모니와의 DM 세션이 있으면 그 세션, 없으면 하모니에게 첫 말을 보낼 화면이다(`sessionsLanding`). 시드의 장부에 따라 둘 가운데 하나다.
+        //    뿌리 주소에서 온 첫 말 화면은 주소에 받는 이를 적지 않고, 사이드바의 줄은 `?instance=` 로 간다
+        const landed = /\/sessions(\/[0-9a-f-]{36})?$/;
+        const harmonyDm = /\/sessions(\/[0-9a-f-]{36}|\?instance=[0-9a-f-]{36})$/;
+        // ⚠ 다른 e2e 가 「하모니」라는 이름의 배포를 세우므로 이름이 아니라 얼굴 자리로 찾는다
+        const harmony = page.locator('[data-slot="home-layer"] a:has([data-slot="harmony-face"])');
+
         await page.goto("/");
 
-        await expect(page).toHaveURL(/\/sessions$/);
+        await expect(page).toHaveURL(landed);
 
         await expectCurrentOrg(page, "Playground");
-        await expect(page.getByRole("link", { name: "새로 만들기" })).toBeVisible();
+        await expect(harmony).toHaveCount(1);
+        await expect(harmony).toHaveAccessibleName("하모니");
+        await expect(page.getByRole("link", { name: "새로 만들기" })).toHaveCount(0);
+        await expect(page.getByRole("list", { name: "다이렉트 메시지", exact: true }).locator('[data-slot="harmony-face"]')).toHaveCount(0);
         await expect(page.getByRole("button", { name: /대화 찾기/ })).toBeVisible();
         await expect(page.getByRole("list", { name: "루트 메뉴" }).getByRole("link")).toHaveText(["에이전트", "사용자 지정", "앱", "드라이브"]);
 
@@ -28,6 +38,12 @@ test.describe("창", () =>
         await expect(composer(page)).toHaveAttribute("placeholder", IDLE);
         await expect(page.getByRole("button", { name: "모델과 노력" })).toHaveText(/Opus 5\.5\s*중간/);
         await expect(page.getByRole("button", { name: "권한 방식" })).toHaveText("자동");
+
+        await page.goto("/projects");
+        await harmony.click();
+
+        await expect(page).toHaveURL(harmonyDm);
+        await expect(composer(page)).toBeVisible();
     });
 
     test("예약됨의 옛 주소는 에이전트 › 배포로 간다", async ({ page }) =>
@@ -97,7 +113,7 @@ test.describe("창", () =>
         await expect(page.getByRole("menuitem", { name: /커넥터/ })).toBeVisible();
     });
 
-    test("검색 창은 유형 탭 · 최근 항목 · 작업 · 열쇠 안내를 보이고, ← → 로 유형을 바꾸며, Tab 은 적던 글을 들고 새 세션으로 간다", async ({ page }) =>
+    test("검색 창은 유형 탭 · 최근 항목 · 작업 · 열쇠 안내를 보이고, ← → 로 유형을 바꾸며, Tab 은 적던 글을 들고 하모니에게 첫 말을 보낼 화면으로 간다", async ({ page }) =>
     {
         await page.goto("/sessions");
         await page.getByRole("button", { name: /대화 찾기/ }).click();
@@ -106,7 +122,7 @@ test.describe("창", () =>
         const tabs = dialog.getByRole("tablist", { name: "유형" });
 
         await expect(tabs.getByRole("tab")).toHaveText(["전체", "채팅", "프로젝트", "세션", "작업", "예약됨"]);
-        await expect(dialog.getByText("새 세션", { exact: true })).toBeVisible();
+        await expect(dialog.getByText("하모니에게 말하기", { exact: true })).toBeVisible();
         await expect(dialog.getByText("새 프로젝트", { exact: true })).toBeVisible();
         for (const hint of ["닫기 Esc", "유형 변경 ←→", "필터 /", "작업 ⌥↵", "작성 Tab"])
         {
@@ -115,7 +131,7 @@ test.describe("창", () =>
 
         await page.keyboard.press("ArrowRight");
         await expect(tabs.getByRole("tab", { name: "채팅" })).toHaveAttribute("aria-selected", "true");
-        await expect(dialog.getByText("새 세션", { exact: true })).toHaveCount(0);
+        await expect(dialog.getByText("하모니에게 말하기", { exact: true })).toHaveCount(0);
         await page.keyboard.press("ArrowLeft");
         await expect(tabs.getByRole("tab", { name: "전체" })).toHaveAttribute("aria-selected", "true");
 
@@ -123,7 +139,7 @@ test.describe("창", () =>
         await page.keyboard.press("Tab");
 
         await expect(dialog).toHaveCount(0);
-        await expect(page).toHaveURL(/\/sessions$/);
+        await expect(page).toHaveURL(/\/sessions(\?instance=[0-9a-f-]{36})?$/);
         await expect(composer(page)).toHaveValue("검색에서 쓰던 말");
     });
 });

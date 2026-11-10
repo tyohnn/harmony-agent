@@ -27,7 +27,7 @@ import type { Sent } from "@/lib/request";
  *
  * ⚠ 참여하면 창구가 실은 조직 쿠키로 그 조직에 들어가 처음 화면으로 문서를 다시 읽는다.
  */
-const BRAND = { strong: "OS", rest: "Playground" };
+const BRAND = { strong: "harmonybot", rest: "" };
 
 const ENDED: Readonly<Record<Exclude<InvitationPreview["status"], "pending">, string>> = {
     accepted: "이미 쓴 초대예요",

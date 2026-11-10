@@ -25,8 +25,8 @@ const tyohnnHtmlClassName = ["dark", "font-sans", fontGeist.variable, fontGeistM
 
 export const metadata: Metadata =
 {
-    // 탭 제목은 「화면 · OS Playground」 한 모양이다. 화면은 앞말만 적는다
-    title: { default: "OS Playground", template: "%s · OS Playground" },
+    // 탭 제목은 「화면 · harmonybot」 한 모양이다(제품 이름, 2026-11-10). 화면은 앞말만 적는다
+    title: { default: "harmonybot", template: "%s · harmonybot" },
     robots: { index: false, follow: false },
 };
 

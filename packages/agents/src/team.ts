@@ -83,11 +83,24 @@ export const isEveryoneTeam = (team: Pick<Team, "everyone">): boolean => team.ev
 export type TeamRemoval =
     | { readonly kind: "ok" }
     /** 「전체」 팀의 사람이다. 조직에서 빼야 함께 빠진다 */
-    | { readonly kind: "everyone" };
+    | { readonly kind: "everyone" }
+    /** 「전체」 팀의 하모니(운영이 관리하는 배포)다. 「전체」의 자리는 운영이 정한다(2026-11-10) */
+    | { readonly kind: "managed" };
 
-/** 그 팀원을 팀에서 뺄 수 있는가. 「전체」 팀의 사람만 빼지 못한다 */
-export const teamRemoval = (team: Pick<Team, "everyone">, member: Actor): TeamRemoval =>
-    isEveryoneTeam(team) && member.type === "user" ? { kind: "everyone" } : { kind: "ok" };
+/**
+ * 그 팀원을 팀에서 뺄 수 있는가. 「전체」 팀의 사람과 하모니는 빼지 못한다.
+ *
+ * ⚠ 그 배포가 운영이 관리하는 것인지(`managed`)는 부르는 쪽이 장부에서 읽어 넘긴다. 커널의 빼기와 창구의 「팀에서 빼기」 단추가 이 함수 하나로 판정한다.
+ */
+export const teamRemoval = (team: Pick<Team, "everyone">, member: Actor, managed = false): TeamRemoval =>
+{
+    if (!isEveryoneTeam(team))
+    {
+        return { kind: "ok" };
+    }
+
+    return member.type === "user" ? { kind: "everyone" } : managed ? { kind: "managed" } : { kind: "ok" };
+};
 
 export type Invitee = Actor & { readonly invitedAt: string };
 

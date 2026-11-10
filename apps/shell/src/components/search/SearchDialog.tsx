@@ -19,9 +19,9 @@ import { nextTab, recentItems, screenItems, SEARCH_TABS, showsActions, type Sear
  * 맨 아래의 열쇠 안내(닫기 Esc · 유형 변경 ← → · 필터 / · 작업 ⌥↵ · 작성 Tab).
  *
  * ⚠ 열쇠: ← · → 는 검색칸이 비었을 때 유형을 바꾼다. / 는 검색칸이 비었을 때 유형 탭으로 옮겨 간다. ⌥↵ 는 고른 줄의 「…」
- *    메뉴를 연다. Tab 은 적던 글을 들고 새 세션의 입력칸으로 간다(작성).
+ *    메뉴를 연다. Tab 은 적던 글을 들고 하모니와의 DM 입력칸으로 간다(작성).
  * ⚠ 「화면」 묶음(「전체」 유형)은 에이전트 겹의 화면으로 바로 간다(`screenItems`).
- * ⚠ 「작업」 묶음은 실물에서 새 채팅 · 새 작업 · 새 문서 · 새 프레젠테이션이다. 이 창에는 그것이 없어 새 세션 · 새 프로젝트를 둔다.
+ * ⚠ 「작업」 묶음은 실물에서 새 채팅 · 새 작업 · 새 문서 · 새 프레젠테이션이다. 이 창에는 그것이 없어 「하모니에게 말하기」 · 새 프로젝트를 둔다(2026-11-10).
  */
 const ICON: Readonly<Record<SearchItem["kind"], ReactNode>> = {
     session: <Code aria-hidden />,
@@ -167,7 +167,7 @@ export function SearchDialog({ open, onOpenChange, items, onChanged, onCreatePro
                         {showsActions(tab)
                             ? (
                                 <CommandGroup heading="작업">
-                                    <CommandItem value="action:new-session" keywords={["새 세션"]} onSelect={() => go(paths.sessions())}><Plus aria-hidden />새 세션</CommandItem>
+                                    <CommandItem value="action:new-session" keywords={["하모니에게 말하기", "하모니"]} onSelect={() => go(paths.sessions())}><Plus aria-hidden />하모니에게 말하기</CommandItem>
                                     <CommandItem value="action:new-project" keywords={["새 프로젝트"]} onSelect={() => (onCreateProject === undefined ? go(paths.projects()) : (close(), onCreateProject()))}><Folder aria-hidden />새 프로젝트</CommandItem>
                                 </CommandGroup>
                             )
