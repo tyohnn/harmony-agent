@@ -78,6 +78,16 @@ describe("녹취", () =>
         expect(decodeRecording(text, places)).toEqual({ ok: false, reason: "2째 줄을 읽지 못했어요" });
     });
 
+    it("user.said 는 댓글 스레드에서 왔다는 표시(comment.threadId)를 싣고, 녹취를 읽고 쓰고 차례로 자를 때 그대로 둔다", () =>
+    {
+        const said: RecordingEntry = { kind: "event", at: 0, event: { kind: "user.said", text: "@하모니 바꿔 줘", excerpts: ["「할 일 카드」 화면에 단 댓글이에요."], comment: { threadId: "th1" } } };
+        const places = { cwd: "/w", root: "/r" };
+        const read = decodeRecording([encodeLine(header, places), encodeLine(said, places)].join("\n"), places);
+
+        expect(read.ok ? read.recording.entries : []).toEqual([said]);
+        expect(splitTurns({ header, entries: [said] })[0]?.said).toBe("@하모니 바꿔 줘");
+    });
+
     it("사람의 말마다 차례로 자르고, 말은 다음 차례에 넣지 않는다", () =>
     {
         const event = (text: string): RecordingEntry => ({ kind: "event", at: 0, event: { kind: "assistant.text", messageId: text, index: 0, text } });

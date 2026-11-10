@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { Principal } from "./identity";
-import { acceptVerdict, canManageMembers, canManageToolPermissions, invitationExpiry, invitationStatus, inviteVerdict, memberChangeVerdict, organizationName, type Invitation } from "./organization";
+import { acceptVerdict, canManageGithub, canManageMembers, canManageToolPermissions, invitationExpiry, invitationStatus, inviteVerdict, memberChangeVerdict, organizationName, type Invitation } from "./organization";
 import type { Member } from "./team";
 
 const A = "00000000-0000-4000-8000-00000000000a";
@@ -53,6 +53,13 @@ describe("구성원을 다루는 사람", () =>
         expect(canManageToolPermissions(person(OWNER, "owner"))).toBe(true);
         expect(canManageToolPermissions(person(PEER, "member"))).toBe(false);
         expect(canManageToolPermissions({ kind: "system", via: "schedule" })).toBe(false);
+    });
+
+    it("조직의 깃허브 앱 설치는 소유자만 붙이고 푼다. 구성원과 시스템은 설치한 저장소를 고르기만 한다", () =>
+    {
+        expect(canManageGithub(person(OWNER, "owner"))).toBe(true);
+        expect(canManageGithub(person(PEER, "member"))).toBe(false);
+        expect(canManageGithub({ kind: "system", via: "schedule" })).toBe(false);
     });
 });
 

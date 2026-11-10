@@ -1,6 +1,6 @@
 import { expect, test, type Frame, type FrameLocator, type Locator, type Page } from "@playwright/test";
 
-import { composer, idle, send, transcript } from "./helpers";
+import { composer, deploy, idle, send, transcript } from "./helpers";
 import { E2E_PORT, SAMPLE_APP_URL } from "./ports";
 
 /**
@@ -12,6 +12,10 @@ import { E2E_PORT, SAMPLE_APP_URL } from "./ports";
  * ⚠ 화면의 문서는 프록시(바깥 iframe) 안의 안쪽 iframe 이다.
  */
 const PROMPT = "할 일 카드 앱으로 「우유 사기」 카드를 만들고, 카드 목록도 보여 줘";
+
+/** 테이프(`recordings/comment-call`)의 첫 말과 댓글. 시나리오와 같은 글이어야 테이프와 짝지어진다 */
+const TAPED_PROMPT = "설치한 할 일 카드 앱(sample-todo)의 도구로 「우유 사기」 카드를 만들고 카드 목록을 화면으로 보여 줘. 작업 폴더의 파일은 쓰지 마";
+const TAPED_COMMENT = "@하모니 이 카드는 무슨 일이야? 한 줄로 답해 줘";
 
 const MANIFEST = {
     id: "sample-todo",
@@ -281,6 +285,51 @@ test.describe("앱 화면 7b", () =>
         await overlay.getByRole("button", { name: "댓글", exact: true }).click();
         await card.click({ position: { x: 20, y: 10 } });
         await expect(draft).toHaveCount(0);
+    });
+
+    test("댓글에 @하모니 를 적어 남기면 대화에 발췌와 함께 말이 서고, 답이 오면 스레드에 「하모니 · 김지수 님이 불러서」 답이 선다 — 테이프로 재생", async ({ page }) =>
+    {
+        // ⚠ 시나리오 `recordings/comment-call` 을 「하모니」라는 새 배포 · Haiku 5.5 · 자동으로 떴다. 배포의 세션은 붙인 앱만 싣는다
+        const deployment = await deploy(page.request, "하모니");
+
+        expect((await page.request.post("/api/attachments", { data: { target: { kind: "agent", instanceId: deployment }, item: { kind: "app", appId: "sample-todo" } } })).ok()).toBe(true);
+        await page.goto(`/sessions?instance=${deployment}`);
+        // 「누구에게」가 그 배포로 선 뒤에 고른다. 목록이 늦게 읽히면 고른 모델이 풀리고 보낼 배포가 비어 있다
+        await expect(page.getByRole("combobox", { name: "누구에게" })).toHaveValue(deployment);
+        await page.getByRole("button", { name: "모델과 노력" }).click();
+        await page.getByRole("menuitem", { name: "Haiku 5.5" }).click();
+        await page.getByRole("button", { name: "권한 방식" }).click();
+        await page.getByRole("menuitem", { name: /^자동/ }).click();
+        await composer(page).fill(TAPED_PROMPT);
+        await composer(page).press("Enter");
+        await expect(page).toHaveURL(/\/sessions\/[0-9a-f-]{36}$/);
+        await idle(page);
+        await expect(widgets(page)).toHaveCount(2);
+
+        await viewOf(widgets(page).nth(1)).getByRole("button", { name: "크게 보기" }).click();
+
+        const overlay = page.locator('[data-slot="app-widget-overlay"]');
+        const card = viewOf(overlay).getByRole("listitem").filter({ hasText: "우유 사기" }).first();
+
+        await expect(card).toBeVisible();
+        await overlay.getByRole("button", { name: "댓글", exact: true }).click();
+        await card.click({ position: { x: 20, y: 10 } });
+
+        // 「@하」까지 적으면 이 대화의 에이전트를 채우는 단추가 선다
+        const draft = overlay.getByRole("region", { name: "새 댓글", exact: true });
+
+        await draft.getByRole("textbox").fill("@하");
+        await draft.getByRole("group", { name: "부를 수 있는 에이전트" }).getByRole("button", { name: "@하모니" }).click();
+        await expect(draft.getByRole("textbox")).toHaveValue("@하모니 ");
+        await draft.getByRole("textbox").pressSequentially(TAPED_COMMENT.slice("@하모니 ".length));
+        await draft.getByRole("button", { name: "댓글 남기기" }).click();
+
+        const thread = overlay.getByRole("region", { name: "이 자리의 댓글" });
+
+        await expect(thread).toContainText("하모니 · 김지수 님이 불러서");
+        await expect(thread).toContainText("「우유 사기」는 아직 끝내지 않은 할 일 카드로, 우유를 사야 한다는 메모입니다.");
+        await expect(transcript(page)).toContainText(TAPED_COMMENT);
+        await expect(transcript(page)).toContainText("화면(앱이 알려 준 이름): 「할 일 카드」");
     });
 
     test("앱 도구가 끝난 줄은 도구 설명의 openai/toolInvocation/invoked 글로 선다", async ({ page }) =>

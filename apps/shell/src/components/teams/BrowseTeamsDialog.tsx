@@ -8,8 +8,9 @@ import { EmptyState } from "@os-playground/blocks/empty-state";
 import { Button } from "@os-playground/ui/components/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@os-playground/ui/components/dialog";
 import { Input } from "@os-playground/ui/components/input";
-import { Hash, Lock, Users } from "@os-playground/ui/icons";
+import { Users } from "@os-playground/ui/icons";
 
+import { ChannelMark } from "@/components/channel/ChannelMark";
 import { ErrorText } from "@/components/screen/ErrorText";
 import { joinChannel } from "@/lib/channelApi";
 import { paths } from "@/lib/paths";
@@ -94,7 +95,7 @@ function Body({ onOpenChange, onCreate }: { readonly onOpenChange: (open: boolea
                                 <ul aria-label="팀" className="flex flex-col">
                                     {shown?.map(({ team, member }) => (
                                         <li key={team.id} className="flex items-center gap-3 rounded-md px-2 py-2 hover:bg-muted">
-                                            {team.visibility === "private" ? <Lock className="size-4 shrink-0 text-muted-foreground" aria-label="비공개" /> : <Hash className="size-4 shrink-0 text-muted-foreground" aria-hidden />}
+                                            <ChannelMark visibility={team.visibility} className="size-4 shrink-0 text-muted-foreground" />
                                             <div className="flex min-w-0 flex-col">
                                                 <span className="truncate font-medium">{team.name}</span>
                                                 <span className="truncate text-[length:var(--ui-text-xs)] text-muted-foreground">팀원 {team.members}명{team.lead === null ? "" : ` · 팀 코디네이터 ${team.lead}`}</span>

@@ -76,6 +76,7 @@ export const saidOf = (message: PreparedMessage, queueId?: string): Extract<Sess
     ...(message.relay === undefined ? {} : { relay: message.relay }),
     ...(message.by === undefined ? {} : { by: message.by }),
     ...(message.inbound === undefined ? {} : { inbound: message.inbound }),
+    ...(message.comment === undefined ? {} : { comment: message.comment }),
 });
 
 /** 차례를 돌리지 않는 인스턴스가 사건 하나를 장부에 바로 덧붙이고 이어 읽는다 */
@@ -131,6 +132,7 @@ const nextQueued = (events: ReadonlyArray<SessionEvent>): QueuedItem | undefined
         ...(queued.relay === undefined ? {} : { relay: queued.relay }),
         ...(queued.by === undefined ? {} : { by: queued.by }),
         ...(queued.inbound === undefined ? {} : { inbound: queued.inbound }),
+        ...(queued.comment === undefined ? {} : { comment: queued.comment }),
     };
 };
 

@@ -9,6 +9,7 @@ import { bundle, fakeSandboxes, optionsWith, sample, settle, spec } from "../tes
 import { STREAM_PORT } from "./browser-gate";
 import { BROWSER_EXECUTABLE, sandboxEnv, sandboxHost, sandboxName, sandboxSpec } from "./sandbox";
 import { SANDBOX_AGENT, SANDBOX_PATHS, type RunnerBundle, type SandboxApi } from "./sandbox-port";
+import type { Seed } from "../workspace";
 import { decodeToRunner, encodeLine, type FromRunner, type ToRunner } from "./wire";
 
 /**
@@ -211,6 +212,40 @@ describe("샌드박스 실행기 어댑터", () =>
         expect(git[0]?.user).toBe(SANDBOX_AGENT.name);
         expect(git[0]?.args.join(" ")).toContain(`mkdir -p ${SANDBOX_PATHS.work}`);
         expect([...(disk?.keys() ?? [])].filter((path) => path.startsWith(`${SANDBOX_PATHS.work}/`) && !path.startsWith(`${SANDBOX_PATHS.work}/.git/`))).toEqual([]);
+    });
+
+    it("샌드박스 자리는 서버가 받은 파일을 받고 토큰은 샌드박스 환경에 없다", async () =>
+    {
+        const fake = fakeSandboxes();
+        const host = hostWith(fake);
+        let fetched = 0;
+        const seed = async (): Promise<Seed> =>
+        {
+            fetched += 1;
+
+            return {
+                files: [{ path: "src/index.ts", content: new TextEncoder().encode("export {};") }, { path: "scripts/dev.sh", content: new TextEncoder().encode("#!/bin/sh"), executable: true }],
+                message: "저장소 pax-humana/web@main (c0ffee000000)",
+                remote: "https://github.com/pax-humana/web.git",
+            };
+        };
+
+        host.open({ key: "d1/project:p2", seed }, { ANTHROPIC_BASE_URL: "https://os.example.com/proxy" }).send({ type: "start", spec: spec() });
+        await settle();
+        host.open({ key: "d1/project:p2", seed }, {}).send({ type: "start", spec: spec() });
+        await settle();
+
+        const disk = fake.disks.get(sandboxName("os-test", "d1/project:p2"));
+        const mine = fake.runs.filter((run) => run.name === sandboxName("os-test", "d1/project:p2"));
+        const planting = mine.filter((run) => run.cmd === "bash" && run.args.includes("seed"));
+
+        expect(fetched).toBe(1);
+        expect(disk?.get(`${SANDBOX_PATHS.sample}/src/index.ts`)).toBe("export {};");
+        expect(disk?.get(`${SANDBOX_PATHS.sample}/README.md`)).toBeUndefined();
+        // ⚠ 메시지 · 원격 · 실행 파일은 셸 글이 아니라 위치 인자로 간다
+        expect(planting).toHaveLength(1);
+        expect(planting[0]?.args.slice(2)).toEqual(["seed", "저장소 pax-humana/web@main (c0ffee000000)", "https://github.com/pax-humana/web.git", "scripts/dev.sh"]);
+        expect(JSON.stringify([...mine, ...fake.spawned.map((entry) => entry.env)])).not.toMatch(/ghs_|x-access-token/);
     });
 
     it("실행기 묶음이 바뀌면 다시 싣고 SDK 를 다시 깐다", async () =>

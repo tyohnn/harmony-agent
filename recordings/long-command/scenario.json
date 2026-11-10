@@ -1,0 +1,12 @@
+{
+    "name": "long-command",
+    "description": "30초 도는 node 명령을 실행하게 하고 8초 뒤 「멈추기」를 누른 뒤, 이어 말해 방금 멈춘 명령을 기억하는지 묻는다",
+    "model": "haiku-5.5",
+    "effort": "low",
+    "mode": "auto",
+    "setup": { "kind": "dm" },
+    "messages": [
+        { "text": "`node -e \"setTimeout(() => console.log('끝'), 30000)\"` 를 실행해 줘. 끝나면 끝났다고 말해 줘", "interruptAfterMs": 8000 },
+        { "text": "방금 멈춘 명령이 무엇이었는지 한 줄로 말해 줘" }
+    ]
+}

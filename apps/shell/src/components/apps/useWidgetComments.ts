@@ -2,10 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-import { pinsOf, threadsInView, type AnchorRect, type WidgetAnchor, type WidgetPin, type WidgetThreadView } from "@os-playground/apps";
+import { awaitingAgent, pinsOf, threadsInView, type AnchorRect, type WidgetAnchor, type WidgetPin, type WidgetThreadView } from "@os-playground/apps";
 
 import * as api from "@/lib/commentsApi";
 import { useViewer } from "@/lib/useViewer";
+
+import { useAnswerRetries } from "./useAnswerRetries";
 
 /**
  * 무대가 든 화면 댓글의 상태(2026-11-09, 2a). 세션 하나의 스레드를 한 번에 읽어 두고, 화면마다의 댓글 모드 · 새 댓글 칸 · 연 스레드 · 보이지 않는 핀의 수를 든다.
@@ -13,7 +15,15 @@ import { useViewer } from "@/lib/useViewer";
  * ⚠ 스레드는 해결한 것까지 모두 읽고 거르기는 화면에서 한다(`threadsInView`). 바꾼 뒤에는 다시 읽는다. 다른 사람이 단 댓글은 다시 읽을 때 보인다.
  * ⚠ 댓글 모드는 화면 하나에만 켠다. 다른 화면에서 켜면 앞의 화면은 꺼지고, 끄면 새 댓글 칸과 연 스레드도 닫는다.
  * ⚠ 세션이 없는 무대(드라이브에서 연 화면)는 댓글을 두지 않는다(`WidgetStage` 가 이 훅의 값을 싣지 않는다).
+ * ⚠ 이 대화의 에이전트(`agent`)를 `@이름` 으로 부른 스레드는 그 세션의 차례가 도는 동안 답을 기다린다(2b, `awaitingAgent`). 차례가 끝나면(`busy` 가 바뀌면)
+ *    다시 읽어 에이전트의 답을 세우고, 몇 번 읽어도 답이 없으면 답하지 못한 스레드다(`useAnswerRetries`).
  */
+export interface CommentAgent
+{
+    readonly name: string;
+    readonly busy: boolean;
+}
+
 export interface CommentDraft
 {
     readonly toolUseId: string;
@@ -37,6 +47,12 @@ export interface CommentFilter
 export interface CommentsHost
 {
     readonly viewer: string | undefined;
+    /** 이 대화의 에이전트 이름. 댓글 칸이 `@` 뒤에 채워 준다 */
+    readonly agentName: string | undefined;
+    /** 에이전트의 답을 기다리는 스레드인가 */
+    readonly waiting: (thread: WidgetThreadView) => boolean;
+    /** 차례가 끝났는데 에이전트가 답하지 못한 스레드인가 */
+    readonly unanswered: (thread: WidgetThreadView) => boolean;
     readonly modeOf: (toolUseId: string) => boolean;
     readonly toggle: (toolUseId: string) => void;
     /** 화면 하나에 설 핀. 해결하지 않은 스레드의 것이다 */
@@ -63,7 +79,8 @@ export interface CommentsHost
 
 const WIDGET_FILTER: CommentFilter = { scope: "widget", showResolved: false };
 
-export const useWidgetComments = (sessionId: string | undefined): CommentsHost | undefined =>
+
+export const useWidgetComments = (sessionId: string | undefined, agent?: CommentAgent): CommentsHost | undefined =>
 {
     const viewer = useViewer();
     const [threads, setThreads] = useState<ReadonlyArray<WidgetThreadView>>([]);
@@ -89,10 +106,17 @@ export const useWidgetComments = (sessionId: string | undefined): CommentsHost |
         }
     }, [sessionId]);
 
+    const agentName = agent?.name;
+    const busy = agent?.busy === true;
+
+    // 차례가 시작하거나 끝날 때마다 다시 읽는다
     useEffect(() =>
     {
         void reload();
-    }, [reload]);
+    }, [reload, busy]);
+
+    // 차례가 끝났는데 답을 기다리는 스레드가 있으면 몇 번 더 읽는다. 다 읽고도 없으면 답하지 못한 것이다
+    const { gaveUp } = useAnswerRetries(agentName !== undefined && threads.some((thread) => awaitingAgent(thread, agentName)), busy, reload);
 
     /** 바꾸고 다시 읽는다. 실패하면 창구의 글을 남긴다 */
     const settle = useCallback(async <T,>(work: Promise<api.CommentResult<T>>): Promise<api.CommentResult<T>> =>
@@ -126,6 +150,9 @@ export const useWidgetComments = (sessionId: string | undefined): CommentsHost |
 
         return {
             viewer,
+            agentName,
+            waiting: (thread) => busy && agentName !== undefined && awaitingAgent(thread, agentName),
+            unanswered: (thread) => gaveUp && agentName !== undefined && awaitingAgent(thread, agentName),
             modeOf: (toolUseId) => active === toolUseId,
             toggle: (toolUseId) =>
             {
@@ -207,5 +234,5 @@ export const useWidgetComments = (sessionId: string | undefined): CommentsHost |
                 return got.ok;
             },
         };
-    }, [sessionId, viewer, threads, active, filter, draft, opened, offscreen, error, settle, setOffscreen]);
+    }, [sessionId, viewer, agentName, busy, gaveUp, threads, active, filter, draft, opened, offscreen, error, settle, setOffscreen]);
 };

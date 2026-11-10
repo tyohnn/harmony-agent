@@ -180,3 +180,5 @@ export type { DurablePort, DurableTurn } from "./durable-port";
 export type { ParkedAsk, SliceOutcome } from "./slice";
 export { sessionStats, statOf } from "./session-stats";
 export type { SessionStat } from "./session-stats";
+export { completeGithubInstall, githubApp, githubInstallUrl, githubStatus, listInstalledRepositories, removeGithubInstall, type GithubApp, type GithubStatus, type InstallOutcome, type InstalledRepository, type RepositoryList } from "./github-app";
+export { githubWebhook } from "./github-webhook";

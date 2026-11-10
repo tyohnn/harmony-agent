@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { canApprove, type AgentConfig, type Instance, type SessionRecord, type SessionSeat } from "@os-playground/agents";
-import { speakerOf, type Answers, type Attachment, type ChannelInbound, type Decision, type Mention, type Places, type RecordingEntry, type Relay, type SessionEvent, type SpeakerRef, type TimedEvent, type TurnOptions } from "@os-playground/session";
+import { speakerOf, type Answers, type Attachment, type ChannelInbound, type CommentOrigin, type Decision, type Mention, type Places, type RecordingEntry, type Relay, type SessionEvent, type SpeakerRef, type TimedEvent, type TurnOptions } from "@os-playground/session";
 
 import { seatOf, seesSeat, type SeatSource } from "./access";
 import { type KernelConfig, type KernelMode } from "./config";
@@ -40,6 +40,8 @@ export interface PreparedMessage
     readonly by?: SpeakerRef;
     /** 사람이 채널에서 남겨 코디네이터의 채널 세션에 온 말이면 그 스레드와 사람(10c-5) */
     readonly inbound?: ChannelInbound;
+    /** 앱 화면의 댓글에서 에이전트를 부른 말이면 그 스레드(2b) */
+    readonly comment?: CommentOrigin;
 }
 
 export interface QueuedItem extends PreparedMessage

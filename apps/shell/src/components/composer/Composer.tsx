@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent } from "react";
+import { useEffect, useId, useRef, useState, type ClipboardEvent, type DragEvent } from "react";
 
+import { MENTION_POPOVER_WIDTH, MentionPopover } from "@os-playground/blocks/mention-popover";
 import { Button } from "@os-playground/ui/components/button";
 import { Textarea } from "@os-playground/ui/components/textarea";
 import { FileText, Mic, Square, X } from "@os-playground/ui/icons";
@@ -9,9 +10,10 @@ import { modelOf, type TurnOptions } from "@os-playground/session";
 
 import { Excerpts } from "@/components/transcript/turns";
 import { keyAction, MAX_UPLOAD_BYTES, placeholderFor } from "@/lib/composer";
-import { addMention, mentionKey, mentionMatches, withoutQuery, type Mention, type MentionCandidate } from "@/lib/mentions";
+import { useMentionAnchor } from "@/lib/useMentionAnchor";
+import { addMention, mentionKey, mentionMatches, mentionQuery, withoutQuery, type Mention, type MentionCandidate } from "@/lib/mentions";
 
-import { MentionChips, MentionList } from "./MentionParts";
+import { MentionChips, mentionItem } from "./MentionParts";
 import { readUpload, type Upload } from "@/lib/sessionApi";
 
 import { ContextRing, ModeMenu, ModelMenu, PlusMenu } from "./menus";
@@ -26,7 +28,7 @@ import { useDictation } from "./useDictation";
  *
  * ⚠ ⌘U 는 파일을 고르고, 그림은 붙여 넣거나 끌어다 놓아도 붙는다. 20MB 가 넘는 파일은 붙이지 않고 알린다.
  * ⚠ 슬래시 명령 찾기는 걷었다(2026-11-09). 「/」 는 그냥 글자다.
- * ⚠ 「@」 를 치면 파일 · 채널 · 앱을 찾는다(`mentionCandidates` 를 준 입력칸만). 고른 것은 위의 칩으로 서고 말과 함께 보낸다.
+ * ⚠ 「@」 를 치면 파일 · 채널 · 앱을 찾는다(`mentionCandidates` 를 준 입력칸만). 목록은 입력칸 상자 밖, 적는 `@` 가 선 줄 바로 위에 뜬다. 고른 것은 위의 칩으로 서고 말과 함께 보낸다.
  * ⚠ 보낸 뒤에만 비운다. 보내지 못하면 적은 글과 첨부가 그대로 남는다.
  */
 export interface ComposerProps
@@ -64,11 +66,18 @@ export function Composer(props: ComposerProps)
     const [highlight, setHighlight] = useState(0);
     const [mentions, setMentions] = useState<ReadonlyArray<Mention>>([]);
     const box = useRef<HTMLTextAreaElement>(null);
+    const frame = useRef<HTMLDivElement>(null);
     const picker = useRef<HTMLInputElement>(null);
     const counter = useRef(0);
     const dictation = useDictation((heard) => setText((current) => (current === "" ? heard : `${current} ${heard}`)));
     const found = props.mentionCandidates !== undefined ? mentionMatches(text, props.mentionCandidates, mentions) : undefined;
     const hasExtras = attached.length + excerpts.length + mentions.length > 0;
+
+    // ⚠ `@` 목록은 입력칸 상자 밖, 적는 `@` 가 선 줄 바로 위에 뜬다(채널 입력칸과 같다)
+    const query = found === undefined ? undefined : mentionQuery(text);
+    const at = query === undefined ? undefined : text.length - query.length - 1;
+    const anchor = useMentionAnchor(box, frame, at, text, MENTION_POPOVER_WIDTH);
+    const listId = useId();
 
     useEffect(() => () => attached.forEach((item) => item.preview !== undefined && URL.revokeObjectURL(item.preview)), [attached]);
 
@@ -120,8 +129,9 @@ export function Composer(props: ComposerProps)
     return (
         <div className="flex flex-col gap-1">
             <div
+                ref={frame}
                 data-slot="composer"
-                className="flex flex-col gap-2 rounded-2xl border border-border bg-card px-3 py-3 shadow-sm focus-within:border-ring"
+                className="relative flex flex-col gap-2 rounded-2xl border border-border bg-card px-3 py-3 shadow-sm focus-within:border-ring"
                 onDragOver={(event: DragEvent) => event.preventDefault()}
                 onDrop={(event: DragEvent) =>
                 {
@@ -147,12 +157,34 @@ export function Composer(props: ComposerProps)
                         </div>
                     )
                     : null}
-                {found === undefined ? null : <MentionList found={found} highlight={highlight} onPick={pickMention} />}
+                {found === undefined
+                    ? null
+                    : (
+                        <MentionPopover
+                            id={listId}
+                            items={found.map(mentionItem)}
+                            highlight={highlight}
+                            {...(anchor === undefined ? {} : { anchor })}
+                            empty={<p className="text-muted-foreground">맞는 파일 · 채널 · 앱이 없어요.</p>}
+                            labels={{ list: "멘션" }}
+                            onPick={(_item, index) =>
+                            {
+                                const picked = found[index];
+
+                                if (picked !== undefined)
+                                {
+                                    pickMention(picked);
+                                }
+                            }}
+                        />
+                    )}
                 <div className="flex items-end gap-2">
                     <PlusMenu onAttach={() => picker.current?.click()} connectors={props.connectors} />
                     <Textarea
                         ref={box}
                         aria-label="메시지"
+                        aria-controls={found === undefined || found.length === 0 ? undefined : listId}
+                        aria-activedescendant={found === undefined || found.length === 0 ? undefined : `${listId}-${highlight}`}
                         rows={1}
                         value={text}
                         autoFocus={props.autoFocus}

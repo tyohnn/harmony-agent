@@ -16,10 +16,10 @@ import { type OutgoingMessage } from "./turns";
  * ⚠ **코디네이터에게 한 말은 프로젝트 채널의 본문에 서고 코디네이터 에이전트의 채널 세션이 받는다(`tellCoordinator`, 2026-11-06).**
  *    9단계의 규칙 코디네이터(v0)가 말을 위임장으로 삼아 연 배포 없는 세션과 그 말(`os.project_message`)은 지난 장부에만 남고,
  *    채널 본문의 옛 메시지와 `coordinatorLines` 가 그것을 읽는다.
- * ⚠ **프로젝트는 늘 팀과 함께 열고 코디네이터 에이전트를 둔다(`openProject`).** 팀과 프로젝트는 여럿 대 여럿이고, 연 팀은 템플릿을
+ * ⚠ **프로젝트는 늘 코디네이터 에이전트를 둔다(`openProject`).** 팀과 프로젝트는 여럿 대 여럿이고, 연 팀은 템플릿을
  *    고를 출처로만 적는다. 코디네이터는 고르지 않으면 연 팀의 팀장 에이전트이고, 팀장이 없으면 열지 않는다. 사람은 코디네이터를 맡지 못하고,
- *    바꿀 때는 참여한 에이전트 가운데서 고른다. 팀 없이 여는 길은 없다
- *    (`docs/decisions/2026-11-06-프로젝트의-코디네이터는-에이전트만-맡는다.md`).
+ *    바꿀 때는 참여한 에이전트 가운데서 고른다. 팀 없이도 열 수 있고(2026-11-09) 그때는 조직의 에이전트(배포)를 코디네이터로 꼭 골라야 한다
+ *    (`docs/decisions/2026-11-06-프로젝트의-코디네이터는-에이전트만-맡는다.md` · `2026-11-09-팀-없이도-프로젝트를-열-수-있다.md`).
  * ⚠ **프로젝트 채널은 공개이거나 비공개다(12b).** 목록과 상세는 부르는 쪽이 볼 수 있는 프로젝트만 준다(`canSeeChannel`). 사람이 프로젝트를
  *    열었는데 그 사람이 참여한 이가 아니면 따로 초대해 구성원으로 세운다. 채널에서 에이전트를 부르려면 구성원이어야 하기 때문이다.
  */
@@ -88,13 +88,19 @@ export const openProject = async (spec: ProjectOpening, config: KernelConfig, no
         return plan;
     }
 
+    // ⚠ 하모니는 DM 에서만 일하므로 코디네이터로 고르지 못한다(`inviteToProject` 와 같다). 팀원만 고를 수 있던 길에서는 팀에 들 수 없어 걸렀다
+    if (spec.originTeamId === undefined && await isManagedDeployment(plan.coordinator.instanceId, config))
+    {
+        return { kind: "outsider_coordinator" };
+    }
+
     const project = await config.store.createProject(config.tenantId, {
         id: randomUUID(),
         name: spec.name.trim(),
         createdAt: now.toISOString(),
         pinned: true,
         teamIds: plan.teamIds,
-        originTeamId: plan.originTeamId,
+        ...(plan.originTeamId === undefined ? {} : { originTeamId: plan.originTeamId }),
         visibility: spec.visibility ?? "public",
         purpose: purpose.purpose,
         coordinator: plan.coordinator,
@@ -102,8 +108,8 @@ export const openProject = async (spec: ProjectOpening, config: KernelConfig, no
 
     if (project === undefined)
     {
-        // ⚠ 판정과 쓰기 사이에 팀이 사라진 때다. 팀이 없는 것과 같게 답한다
-        return { kind: "unknown_team", teamId: plan.originTeamId };
+        // ⚠ 판정과 쓰기 사이에 팀이 사라진 때다. 팀이 없는 것과 같게 답한다. 팀 없이 열었다면 조직의 배포가 아닌 에이전트를 골랐다
+        return plan.originTeamId === undefined ? { kind: "outsider_coordinator" } : { kind: "unknown_team", teamId: plan.originTeamId };
     }
 
     await config.store.ensureSpace(config.tenantId, { id: randomUUID(), scope: { kind: "project", projectId: project.id }, createdAt: now.toISOString() });

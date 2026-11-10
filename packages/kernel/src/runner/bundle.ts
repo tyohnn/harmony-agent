@@ -1,10 +1,10 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, lstatSync, readdirSync, readFileSync } from "node:fs";
-import { join, relative, sep } from "node:path";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 
 import { Schema } from "effect";
 
-import { SAMPLE_PROJECT } from "../workspace";
+import { SAMPLE_PROJECT, treeFiles } from "../workspace";
 import type { RunnerBundle, SandboxFile } from "./sandbox-port";
 
 /**
@@ -45,23 +45,4 @@ export const runnerBundle = (root: string): RunnerBundle =>
 };
 
 /** 본보기 저장소의 파일. 처음 여는 자리의 작업 폴더에 펼친다. 링크는 따라가지 않는다 */
-export const sampleFiles = (root: string): ReadonlyArray<SandboxFile> =>
-{
-    const base = join(root, SAMPLE_PROJECT);
-
-    const walk = (dir: string): Array<SandboxFile> =>
-        readdirSync(dir).flatMap((name) =>
-        {
-            const path = join(dir, name);
-            const stat = lstatSync(path);
-
-            if (stat.isDirectory())
-            {
-                return name === ".git" || name === "node_modules" ? [] : walk(path);
-            }
-
-            return stat.isFile() ? [{ path: relative(base, path).split(sep).join("/"), content: readFileSync(path) }] : [];
-        });
-
-    return existsSync(base) ? walk(base) : [];
-};
+export const sampleFiles = (root: string): ReadonlyArray<SandboxFile> => treeFiles(join(root, SAMPLE_PROJECT));

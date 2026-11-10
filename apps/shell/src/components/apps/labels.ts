@@ -1,3 +1,5 @@
+import { objectOf, subjectOf } from "@os-playground/session";
+
 /**
  * 앱 화면을 둘러싼 창의 글. 화면 안의 글은 앱이 갖는다.
  */
@@ -45,6 +47,9 @@ export const WIDGET_LABELS = {
         morePins: (count: number) => `댓글 ${count}개 더 보기`,
         edited: "수정됨",
         somewhere: "화면의 한 곳",
+        answering: (agent: string) => `${subjectOf(agent)} 답하는 중이에요`,
+        answerFailed: (agent: string) => `${subjectOf(agent)} 답하지 못했어요. 답글에 @${objectOf(agent)} 다시 적어 불러 주세요.`,
+        suggest: "부를 수 있는 에이전트",
     },
     back: "뒤로",
     openInApp: "앱에서 열기",

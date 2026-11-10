@@ -19,9 +19,9 @@ export function NavSection({ label, action, children }: { readonly label: string
     return (
         <Collapsible defaultOpen className="mt-3">
             <div className="flex items-center">
-                <CollapsibleTrigger nativeButton={false} render={<SidebarGroupLabel className="min-w-0 flex-1 cursor-pointer gap-1" />}>
+                <CollapsibleTrigger nativeButton={false} render={<SidebarGroupLabel className="group/nav min-w-0 flex-1 cursor-pointer gap-1" />}>
                     {label}
-                    <ChevronDown className="size-3" aria-hidden />
+                    <ChevronDown className="size-3 -rotate-90 transition-transform group-data-[panel-open]/nav:rotate-0 motion-reduce:transition-none" aria-hidden />
                 </CollapsibleTrigger>
                 {action}
             </div>
