@@ -48,35 +48,15 @@ const untilSettled = async (call) =>
 const deploy = async (call, name, modelId) =>
 {
     const agent = await call("/api/agents", { method: "POST", body: JSON.stringify({ name, model: { id: modelId }, tools: BLANK_TOOLS, mcp_servers: [], skills: [], hooks: [] }) });
-    const deployment = await call(`/api/agents/${agent.body.id}/instances`, { method: "POST", body: JSON.stringify({ name }) });
 
-    return deployment.body?.id;
-};
-
-/** DM 시나리오의 팀(`teams`). 만든 사람(나)은 늘 팀원이고, `agent` 면 받는 배포도 팀원으로 더한다 */
-export const addTeams = async ({ call, teams, instanceId }) =>
-{
-    for (const team of teams)
+    if (agent.status >= 400)
     {
-        const made = await call("/api/teams", { method: "POST", body: JSON.stringify({ name: team.name, visibility: "public" }) });
-
-        if (made.status >= 400)
-        {
-            return { ok: false, reason: `팀 ${team.name} 을 세우지 못했어요(${made.status})` };
-        }
-
-        if (team.members.includes("agent"))
-        {
-            const joined = await call(`/api/teams/${made.body.id}/members`, { method: "POST", body: JSON.stringify({ member: { type: "instance", instanceId } }) });
-
-            if (joined.status >= 400)
-            {
-                return { ok: false, reason: `받는 이를 팀 ${team.name} 에 넣지 못했어요(${joined.status})` };
-            }
-        }
+        return { ok: false, reason: `에이전트 ${name} 을 만들지 못했어요(${agent.status})` };
     }
 
-    return { ok: true };
+    const deployment = await call(`/api/agents/${agent.body.id}/instances`, { method: "POST", body: JSON.stringify({ name }) });
+
+    return deployment.status >= 400 ? { ok: false, reason: `배포 ${name} 을 세우지 못했어요(${deployment.status})` } : { ok: true, id: deployment.body.id };
 };
 
 export const recordTeamChannel = async ({ call, scenario, modelId }) =>
@@ -86,14 +66,14 @@ export const recordTeamChannel = async ({ call, scenario, modelId }) =>
 
     for (const name of [lead, ...members])
     {
-        const id = await deploy(call, name, modelId);
+        const deployed = await deploy(call, name, modelId);
 
-        if (id === undefined)
+        if (!deployed.ok)
         {
-            return { ok: false, reason: `배포 ${name} 을 세우지 못했어요` };
+            return deployed;
         }
 
-        ids.set(name, id);
+        ids.set(name, deployed.id);
     }
 
     const team = await call("/api/teams", { method: "POST", body: JSON.stringify({ name: teamName, visibility: "public" }) });
@@ -103,12 +83,22 @@ export const recordTeamChannel = async ({ call, scenario, modelId }) =>
         return { ok: false, reason: `팀 ${teamName} 을 세우지 못했어요(${team.status})` };
     }
 
-    for (const id of ids.values())
+    for (const [name, id] of ids)
     {
-        await call(`/api/teams/${team.body.id}/members`, { method: "POST", body: JSON.stringify({ member: { type: "instance", instanceId: id } }) });
+        const joined = await call(`/api/teams/${team.body.id}/members`, { method: "POST", body: JSON.stringify({ member: { type: "instance", instanceId: id } }) });
+
+        if (joined.status >= 400)
+        {
+            return { ok: false, reason: `${name} 을 팀 ${teamName} 에 넣지 못했어요(${joined.status})` };
+        }
     }
 
-    await call(`/api/teams/${team.body.id}/lead`, { method: "PUT", body: JSON.stringify({ instanceId: ids.get(lead) }) });
+    const led = await call(`/api/teams/${team.body.id}/lead`, { method: "PUT", body: JSON.stringify({ instanceId: ids.get(lead) }) });
+
+    if (led.status >= 400)
+    {
+        return { ok: false, reason: `${lead} 을 팀 코디네이터로 두지 못했어요(${led.status})` };
+    }
 
     const posts = [];
 

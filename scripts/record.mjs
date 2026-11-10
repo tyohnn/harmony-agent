@@ -20,8 +20,9 @@ import { join } from "node:path";
 
 import { createJiti } from "jiti";
 
-import { addTeams, recordTeamChannel } from "./record/channel.mjs";
+import { recordTeamChannel } from "./record/channel.mjs";
 import { mediaTypeOf, overBudget, parseRecordArgs, replaceTape, staleTapes } from "./record/tape-file.mjs";
+import { addTeams } from "./record/teams.mjs";
 
 const root = join(import.meta.dirname, "..");
 const recordings = join(root, "recordings");
