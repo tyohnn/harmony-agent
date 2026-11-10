@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 import { approveUntilIdle, BUSY, composer, idle, README, readmeText, REMOVE, REMOVE_FOLLOW_UP, say, send, transcript } from "./helpers";
 
 /**
- * 도는 동안의 입력칸. 대기열 · 지금 보내기 · 멈춤, 그리고 답글(발췌).
+ * 도는 동안의 입력칸. 대기열 · 지금 보내기 · 멈춤, 그리고 답글(발췌)과 `@` 목록의 자리.
  * ⚠ 테이프 `recordings/readme-fix` · `remove-command` 로 돈다. 모델의 답만 테이프에서 오고 도구는 진짜로 돌아서, 답의 글이 아니라 작업 폴더의 파일로 잰다.
  */
 test.describe("입력칸", () =>
@@ -85,5 +85,24 @@ test.describe("입력칸", () =>
 
         await page.getByRole("button", { name: "발췌 빼기" }).click();
         await expect(excerpt).toHaveCount(0);
+    });
+
+    test("「새로 만들기」에서 @ 를 치면 목록이 입력칸 상자 밖, 적는 @ 의 줄 위에 서고 입력칸은 커지지 않는다", async ({ page }) =>
+    {
+        await page.goto("/sessions");
+
+        const frame = page.locator('[data-slot="composer"]');
+        const before = await frame.boundingBox();
+
+        await composer(page).fill("@");
+
+        const list = page.getByRole("listbox", { name: "멘션" });
+
+        await expect(list).toBeVisible();
+
+        const [after, popover, field] = await Promise.all([frame.boundingBox(), list.boundingBox(), composer(page).boundingBox()]);
+
+        expect(after?.height).toBe(before?.height);
+        expect((popover?.y ?? 0) + (popover?.height ?? 0)).toBeLessThanOrEqual(field?.y ?? 0);
     });
 });

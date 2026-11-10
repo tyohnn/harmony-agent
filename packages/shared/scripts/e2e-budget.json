@@ -49,7 +49,8 @@
         "tests": 4
     },
     "apps/shell/e2e/composer.spec.ts": {
-        "tests": 5
+        "tests": 6,
+        "why": "세션 입력칸의 @ 목록이 상자 밖 · 적는 @ 의 줄 위에 서고 입력칸이 커지지 않는지는 레이아웃이라 브라우저에서만 보인다. 후보를 거르는 규칙은 `lib/mentions.test.ts` 가 잰다"
     },
     "apps/shell/e2e/coordinator-archive.spec.ts": {
         "tests": 1
@@ -76,6 +77,10 @@
     "apps/shell/e2e/environments.spec.ts": {
         "tests": 4
     },
+    "apps/shell/e2e/github.spec.ts": {
+        "tests": 1,
+        "why": "환경의 저장소(2026-11-08). 깃허브의 설치 화면을 지나 콜백으로 돌아와 로그인 쿠키를 지킨 채 조직에 설치가 붙고, 환경 양식의 저장소 칸이 그 설치의 목록으로 서는 것은 창 · 가짜 깃허브 · 브라우저의 이동을 함께 띄워야 보인다. 설치를 붙이는 판정은 커널의 github-app.test.ts, 양식의 왕복은 environments.test.ts 가 잰다"
+    },
     "apps/shell/e2e/memory-tab.spec.ts": {
         "tests": 1
     },
@@ -93,7 +98,8 @@
         "tests": 5
     },
     "apps/shell/e2e/projects.spec.ts": {
-        "tests": 2
+        "tests": 3,
+        "why": "사이드바의 「+」가 연 창에서 팀 없음 · 코디네이터 고르기를 거쳐 채널로 가는 브라우저 흐름(창 · 선택 상자 · 주소 상태)은 아래층이 보지 못한다. 규칙은 agents 의 team.test.ts 「팀 없이 코디네이터 에이전트를 골라 프로젝트를 열면…」과 커널의 projects.test.ts 「팀 없이 코디네이터 에이전트를 골라 열면…」이 잰다"
     },
     "apps/shell/e2e/recorded.spec.ts": {
         "tests": 7
@@ -127,7 +133,7 @@
         "tests": 1
     },
     "apps/shell/e2e/widgets.spec.ts": {
-        "tests": 6,
-        "why": "곁칸 · 크게 보기 · 작은 창 사이를 오가도 iframe 이 다시 뜨지 않는지, 층의 화면이 곁칸의 빈 자리 위에 서는지는 브라우저에서만 보인다. 자리와 표시 방식의 대응은 packages/apps 의 place.test.ts 가, 칸의 크기 알림은 frameSync.test.ts 가 잰다. 화면 댓글(2a)의 다른 출처 iframe 안 누름과 핀, 댓글 칸의 자리도 브라우저에서만 보인다. 고정점 · 거르기는 packages/apps 의 comment.test.ts, 판정은 kernel 의 widget-comments.test.ts, 심은 스크립트는 commentShim.test.ts 가 잰다"
+        "tests": 8,
+        "why": "곁칸 · 크게 보기 · 작은 창 사이를 오가도 iframe 이 다시 뜨지 않는지, 층의 화면이 곁칸의 빈 자리 위에 서는지는 브라우저에서만 보인다. 자리와 표시 방식의 대응은 packages/apps 의 place.test.ts 가, 칸의 크기 알림은 frameSync.test.ts 가 잰다. 화면 댓글(2a)의 다른 출처 iframe 안 누름과 핀, 댓글 칸의 자리도 브라우저에서만 보인다. 고정점 · 거르기는 packages/apps 의 comment.test.ts, 판정은 kernel 의 widget-comments.test.ts, 심은 스크립트는 commentShim.test.ts 가 잰다. 댓글로 에이전트 부르기(2b)의 e2e 는 다른 출처 화면 안의 누름에서 단 댓글 · 칸의 @ 이름 채우기 · 차례가 끝난 뒤 스레드 칸에 다시 읽혀 서는 답처럼 브라우저에서만 보이는 것을 잰다. 부르기 · 발췌 · 이름표는 comment.test.ts, 보내기와 답 달기 · 대기열 · 거절은 kernel 의 widget-comment-calls.test.ts 가 잰다. 화면 공유(3a)의 e2e 는 다른 사람의 브라우저 문맥에서 셸 밖 출처의 iframe 안에 복사본이 서는지와 공유를 끝낸 뒤의 빈 화면을 잰다. 복사본 · 확인 · 보기만 하는 다리는 packages/apps 의 share.test.ts, 공유 · 보기 · 끝내기의 판정은 kernel 의 widget-shares.test.ts 가 잰다"
     }
 }

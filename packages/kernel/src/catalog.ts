@@ -1,15 +1,14 @@
-import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { rmSync } from "node:fs";
 import { join, sep } from "node:path";
 
 import { MEMORY_DIR, type SessionRecord } from "@os-playground/agents";
-import { decodeRecording, fold, type SessionEvent, type SessionStatus } from "@os-playground/session";
+import { fold, type SessionEvent, type SessionStatus } from "@os-playground/session";
 
 import { seatOf, seesSeat, visibleRecords } from "./access";
 import { filesOf } from "./app-files";
 import { ATTACHMENTS_DIR } from "./attachments";
 import { personOf, type KernelConfig } from "./config";
 import { fileTree, insideWorkspace, readWorkspaceFile, type FileNode, type FileRead } from "./files";
-import { recordingsDir } from "./recordings";
 import { wakeClock } from "./wake-clock";
 import { sessionEnvironment, type SessionEnvironment } from "./session-spec";
 import { live, loadSession, placesOf } from "./registry";
@@ -18,7 +17,7 @@ import { workspacePath } from "./workspace";
 import { errorText } from "./failure";
 
 /**
- * 세션의 목록과 꼬리표, 작업 폴더의 파일, 입력칸이 쓸 능력(슬래시 명령 · 커넥터).
+ * 세션의 목록과 꼬리표, 작업 폴더의 파일.
  *
  * ⚠ 목록의 행은 장부의 세션이고, 상태와 둘째 줄(마지막 답이나 실패의 까닭)은 그 세션의 사건을 접어(`fold`) 얻는다.
  *    도는 세션은 메모리의 사건을, 아니면 장부의 사건을 읽는다.
@@ -268,47 +267,4 @@ export const sessionFilePath = async (id: string, path: string, config: KernelCo
     const workspace = await workspaceOf(id, config);
 
     return workspace === undefined ? undefined : allowedPath(workspace, path);
-};
-
-export interface Capabilities
-{
-    readonly slashCommands: ReadonlyArray<string>;
-    readonly mcpServers: ReadonlyArray<{ readonly name: string; readonly status: string }>;
-}
-
-const startedOf = (events: ReadonlyArray<SessionEvent>): Capabilities | undefined =>
-{
-    const started = events.flatMap((event) => (event.kind === "session.started" && event.slashCommands !== undefined ? [event] : [])).at(-1);
-
-    return started === undefined ? undefined : { slashCommands: started.slashCommands ?? [], mcpServers: started.mcpServers ?? [] };
-};
-
-/**
- * 입력칸의 슬래시 명령과 커넥터. 세션을 열기 전에도 보여야 해서 가장 최근 세션의 `session.started` 에서 읽고, 그것이 없으면
- * 가장 늦은 녹취에서 읽는다.
- *
- * ⚠ 세션도 녹취도 없으면 빈 목록이다.
- */
-export const capabilities = async (config: KernelConfig): Promise<Capabilities> =>
-{
-    const latest = (await config.store.listSessions(config.tenantId))[0];
-    const fromSession = latest === undefined ? undefined : startedOf(await eventsOf(config, latest.id));
-
-    if (fromSession !== undefined)
-    {
-        return fromSession;
-    }
-
-    const dir = recordingsDir(config.root);
-    const places = { cwd: "/", root: config.root };
-    const recordings = (existsSync(dir) ? readdirSync(dir).filter((name) => name.endsWith(".jsonl")) : [])
-        .flatMap((name) =>
-        {
-            const result = decodeRecording(readFileSync(join(dir, name), "utf8"), places);
-
-            return result.ok ? [result.recording] : [];
-        })
-        .sort((a, b) => b.header.recordedAt.localeCompare(a.header.recordedAt));
-
-    return recordings.map((recording) => startedOf(recording.entries.map((entry) => entry.event))).find((found) => found !== undefined) ?? { slashCommands: [], mcpServers: [] };
 };

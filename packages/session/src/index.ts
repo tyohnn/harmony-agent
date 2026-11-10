@@ -1,11 +1,11 @@
-export { Attachment, ChannelInbound, Decision, Mention, Relay, SessionEvent, speakerOf, SpeakerRef, TimedEvent, TurnOptions, Widening } from "./events";
+export { Attachment, ChannelInbound, CommentOrigin, Decision, Mention, Relay, SessionEvent, speakerOf, SpeakerRef, TimedEvent, TurnOptions, Widening } from "./events";
 export type { ChangedFile } from "./events";
 export { approvalItems, approvalTitle, callsSummary, callTarget, describeCall, eventDetail, formatInput, WIDENING_NOTE, wideningNote, BROWSER_SITE_NOTE } from "./describe";
 export type { ApprovalItem, CallsSummary } from "./describe";
 export { DEFAULT_EFFORT, DEFAULT_MODE, DEFAULT_MODEL, EFFORTS, effortOf, modeOf, MODELS, modelById, modelOf, MODES, retirementNote } from "./models";
 export type { EffortChoice, ModeChoice, ModelChoice } from "./models";
 export { CWD, decodeRecording, encodeLine, RecordingEntry, RecordingHeader, ROOT, samePrompt, splitTurns } from "./recording";
-export { decodeScenario, decodeTape, drifted, mergeDeltas, neutralize, pickCall, placeOf, requestKeys, requestShape, restore, Scenario, scenarioHash, TAPE_PLACE, TapeCall, TapeHeader } from "./tape";
+export { decodeScenario, decodeTape, drifted, mergeDeltas, neutralize, pickCall, placeOf, requestKeys, requestShape, restore, Scenario, scenarioHash, sessionOpeners, TAPE_PLACE, TapeCall, TapeHeader } from "./tape";
 export type { RequestKeys } from "./tape";
 export type { Places, RecordedTurn, Recording, RecordingResult } from "./recording";
 export { objectOf, personName, subjectOf } from "./names";

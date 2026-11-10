@@ -10,6 +10,7 @@ import { X } from "@os-playground/ui/icons";
 
 import { WIDGET_LABELS } from "./labels";
 import { StageFrameArea } from "./StageParts";
+import { ShareWidget } from "./ShareWidget";
 import { CommentLayer, CommentsToggle } from "./WidgetComments";
 import { WidgetFrame } from "./WidgetFrame";
 import { WidgetHostContext, type WidgetHost } from "./WidgetStage";
@@ -28,7 +29,8 @@ const nameOf = (host: WidgetHost, toolUseId: string, tool: string): string =>
 };
 
 /**
- * 화면을 감싸는 틀의 도구. 어느 자리에서나 같은 것이 선다: 화면 안에서 옮겼으면 「뒤로」, 곁칸 · 크게 보기에서 화면이 정한 「앱에서 열기」, 화면이 받는 다른 자리.
+ * 화면을 감싸는 틀의 도구. 어느 자리에서나 같은 것이 선다: 화면 안에서 옮겼으면 「뒤로」, 곁칸 · 크게 보기에서 화면이 정한 「앱에서 열기」, 화면이 받는 다른 자리,
+ * 댓글, 대화 안의 화면이면 「공유」(2026-11-10, 3a).
  *
  * ⚠ 화면이 받는다고 적은 방식으로 알릴 자리만 단추로 세운다(MCP Apps 명세의 MUST NOT, `switchPlaces`).
  */
@@ -49,6 +51,7 @@ export function FrameTools({ host, toolUseId, place }: { readonly host: WidgetHo
                 <Button key={other} variant="ghost" size="xs" onClick={() => host.setPlace(toolUseId, other)}>{TO_PLACE[other]}</Button>
             ))}
             <CommentsToggle host={host} toolUseId={toolUseId} />
+            {host.sessionId === undefined ? null : <ShareWidget sessionId={host.sessionId} toolUseId={toolUseId} />}
         </>
     );
 }

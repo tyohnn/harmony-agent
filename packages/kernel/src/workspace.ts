@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
-import { appendFileSync, cpSync, existsSync, mkdirSync } from "node:fs";
+import { appendFileSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, relative, sep } from "node:path";
 
 import { runnerKind } from "./runner/kind";
 
@@ -12,6 +12,10 @@ import { runnerKind } from "./runner/kind";
  *    읽고, git 의 뿌리를 프로젝트로 삼아 기억을 둔다. 저장소 안의 `.sessions/` 에 두었더니 에이전트가 이 저장소의 CLAUDE.md 를
  *    읽고 `git rev-parse` 가 이 저장소를 가리켰다(2026-11-04 첫 녹취). 본보기는 남의 저장소처럼 따로 서야 한다.
  * ⚠ **작업 폴더를 제 git 저장소로 만든다.** 실제 프로젝트처럼 첫 커밋을 하나 둔다. 에이전트가 `git diff` 로 고친 것을 볼 수 있다.
+ * ⚠ **펼칠 원본(`Seed`)은 본보기이거나 환경이 고른 깃허브 저장소다**(2026-11-08, `repository-seed.ts`). 저장소면 첫 커밋에 저장소와 커밋을 적고,
+ *    원격(origin)은 토큰 없는 주소로 둔다.
+ * ⚠ **처음 세울 때만 펼친다.** 이미 있는 폴더는 원본이 바뀌어도 건드리지 않는다. 옆 폴더에 다 펼친 뒤 이름을 바꿔 세우므로, 펼치다 실패하면
+ *    폴더가 서지 않고 다음에 다시 펼친다.
  * ⚠ 임시 폴더는 컴퓨터가 다시 켜지면 비워질 수 있다. 지난 세션을 이어 갈 때 폴더가 없으면 본보기를 다시 복사한다. 고친 것은
  *    사라지지만 대화는 SDK 의 세션 기록이 기억한다.
  */
@@ -41,18 +45,100 @@ export const workspacesDir = (env: NodeJS.ProcessEnv = process.env): string =>
 
 export const workspacePath = (id: string): string => join(workspacesDir(), id);
 
+/** 작업 폴더에 펼칠 파일 하나. 경로는 `/` 로 잇는다 */
+export interface SeedFile
+{
+    readonly path: string;
+    readonly content: Uint8Array;
+    /** 실행 비트가 있는 파일인지. 스크립트가 펼친 뒤에도 돌게 한다 */
+    readonly executable?: boolean;
+}
+
+/** 작업 폴더를 펼칠 원본. 파일 · 첫 커밋의 메시지 · 원격 주소(토큰 없는) */
+export interface Seed
+{
+    readonly files: ReadonlyArray<SeedFile>;
+    readonly message: string;
+    readonly remote?: string;
+}
+
+/** 폴더 아래의 파일. `.git` 과 `node_modules` 는 건너뛰고 링크는 따라가지 않는다 */
+export const treeFiles = (base: string): ReadonlyArray<SeedFile> =>
+{
+    const walk = (dir: string): Array<SeedFile> =>
+        readdirSync(dir).flatMap((name) =>
+        {
+            const path = join(dir, name);
+            const stat = lstatSync(path);
+
+            if (stat.isDirectory())
+            {
+                return name === ".git" || name === "node_modules" ? [] : walk(path);
+            }
+
+            return stat.isFile() ? [{ path: relative(base, path).split(sep).join("/"), content: readFileSync(path), ...((stat.mode & 0o111) === 0 ? {} : { executable: true }) }] : [];
+        });
+
+    return existsSync(base) ? walk(base) : [];
+};
+
+export const SAMPLE_MESSAGE = "본보기 저장소";
+
+/** 본보기 저장소 */
+export const sampleSeed = (root: string): Seed => ({ files: treeFiles(join(root, SAMPLE_PROJECT)), message: SAMPLE_MESSAGE });
+
 const git = (cwd: string, args: ReadonlyArray<string>): void =>
 {
     execFileSync("git", ["-c", "user.name=OS Playground", "-c", "user.email=playground@localhost", ...args], { cwd, stdio: "ignore" });
 };
 
 /**
- * 폴더에 본보기 저장소를 펼치고(운영은 빈 폴더, `seedsSample`), 샌드박스로 돌지 않으면 제 git 저장소로 만든다. `ignored` 는 git 이 보지 않을 자리다.
+ * 원본을 옆 폴더에 펼친 뒤 `dir` 로 세운다. 샌드박스로 돌지 않으면 제 git 저장소로 만든다.
  *
- * ⚠ **샌드박스로 돌면 서버는 git 저장소를 만들지 않고 본보기만 펼친다.** 에이전트는 샌드박스 디스크에서 일하고 그 저장소는
- *    샌드박스 어댑터가 세운다(`runner/sandbox.ts`). 서버의 폴더는 첨부 같은 서버 쪽 자리일 뿐이라 git 이 필요 없고, Vercel 함수에는
+ * ⚠ **샌드박스로 돌면 서버는 git 저장소를 만들지 않고 파일만 펼친다.** 에이전트는 샌드박스 디스크에서 일하고 그 저장소는
+ *    샌드박스 어댑터가 같은 원본으로 세운다(`runner/sandbox.ts`). 서버의 폴더는 첨부 같은 서버 쪽 자리일 뿐이라 git 이 필요 없고, Vercel 함수에는
  *    git 도 없다(2026-11-08 운영에서 `spawnSync git ENOENT` 로 세션이 열리지 않았다).
  */
+const plant = (dir: string, seed: Seed, ignored: ReadonlyArray<string>, env: NodeJS.ProcessEnv): string =>
+{
+    const staging = `${dir}.seeding-${process.pid}-${Date.now()}`;
+
+    mkdirSync(staging, { recursive: true });
+
+    try
+    {
+        for (const file of seed.files)
+        {
+            const target = join(staging, ...file.path.split("/"));
+
+            mkdirSync(dirname(target), { recursive: true });
+            writeFileSync(target, file.content, { mode: file.executable === true ? 0o755 : 0o644 });
+        }
+
+        if (runnerKind(env) !== "sandbox")
+        {
+            git(staging, ["init", "-q", "-b", "main"]);
+            appendFileSync(join(staging, ".git", "info", "exclude"), ["", ".attachments/", ...ignored, ""].join("\n"));
+            git(staging, ["add", "-A"]);
+            git(staging, ["commit", "-q", "--allow-empty", "-m", seed.message]);
+
+            if (seed.remote !== undefined)
+            {
+                git(staging, ["remote", "add", "origin", seed.remote]);
+            }
+        }
+
+        renameSync(staging, dir);
+    }
+    finally
+    {
+        rmSync(staging, { recursive: true, force: true });
+    }
+
+    return dir;
+};
+
+/** 폴더에 본보기 저장소를 펼친다(운영은 빈 폴더, `seedsSample`). `ignored` 는 git 이 보지 않을 자리다. 이미 있으면 그대로 쓴다 */
 export const seedFolder = (root: string, dir: string, ignored: ReadonlyArray<string> = [], env: NodeJS.ProcessEnv = process.env): string =>
 {
     if (existsSync(dir))
@@ -62,26 +148,29 @@ export const seedFolder = (root: string, dir: string, ignored: ReadonlyArray<str
 
     mkdirSync(dirname(dir), { recursive: true });
 
-    if (seedsSample(env))
-    {
-        cpSync(join(root, SAMPLE_PROJECT), dir, { recursive: true });
-    }
-    else
-    {
-        mkdirSync(dir);
-    }
+    return plant(dir, seedsSample(env) ? sampleSeed(root) : { files: [], message: SAMPLE_MESSAGE }, ignored, env);
+};
 
-    if (runnerKind(env) === "sandbox")
+/**
+ * 폴더에 원본을 펼친다. 이미 있으면 원본을 읽지도 않고 그대로 쓴다. 원본을 읽다 던지면 폴더는 서지 않고 그대로 던진다.
+ */
+export const seedFolderFrom = async (dir: string, seed: () => Promise<Seed>, ignored: ReadonlyArray<string> = [], env: NodeJS.ProcessEnv = process.env): Promise<string> =>
+{
+    if (existsSync(dir))
     {
         return dir;
     }
 
-    git(dir, ["init", "-q", "-b", "main"]);
-    appendFileSync(join(dir, ".git", "info", "exclude"), ["", ".attachments/", ...ignored, ""].join("\n"));
-    git(dir, ["add", "-A"]);
-    git(dir, ["commit", "-q", "--allow-empty", "-m", "본보기 저장소"]);
+    const planted = await seed();
 
-    return dir;
+    if (existsSync(dir))
+    {
+        return dir;
+    }
+
+    mkdirSync(dirname(dir), { recursive: true });
+
+    return plant(dir, planted, ignored, env);
 };
 
 /** 세션의 작업 폴더를 마련한다. 이미 있으면 그대로 쓴다 */

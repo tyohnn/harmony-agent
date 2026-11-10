@@ -79,5 +79,7 @@ export type { DriveLink, LinkOpener, PreferenceSubject, LinkPreference, LinkRead
 
 export { agentChoiceWidens, orgLimitOf, orgLimitText, gateOfTools, narrowToolPolicy, TOOL_POLICIES, TOOL_POLICY_LABELS, ToolPolicySchema, toolKind } from "./tool-permission";
 export type { AgentChoice, Narrowed, OrgLimit, ToolHints, ToolGates, ToolKind, ToolPermission, ToolPermissionChange, ToolPolicy } from "./tool-permission";
-export { ANCHOR_LABEL_MAX, ANCHOR_REF_MAX, ANCHOR_TEXT_MAX, COMMENT_MAX, pinsOf, readAnchor, readAnchorRect, readCommentBody, threadsInView } from "./comment";
+export { ANCHOR_LABEL_MAX, ANCHOR_REF_MAX, ANCHOR_TEXT_MAX, awaitingAgent, CALL_EXCERPT_MAX, COMMENT_MAX, commentCall, completeMention, mentionsAgent, viaLabel, pinsOf, readAnchor, readAnchorRect, readCommentBody, threadsInView } from "./comment";
 export type { AnchorPoint, AnchorRect, CommentBody, ThreadFilter, ThreadScope, WidgetAnchor, WidgetComment, WidgetCommentThread, WidgetPin, WidgetThreadView } from "./comment";
+export { canRevokeShare, readSnapshot, SHARED_VIEW_SANDBOX, SNAPSHOT_MAX, shareNeedsConfirm, sharedViewAllows, snapshotOf, WidgetSnapshotSchema } from "./share";
+export type { SharedWidget, ShareSource, SnapshotOutcome, SnapshotResource, WidgetSnapshot } from "./share";

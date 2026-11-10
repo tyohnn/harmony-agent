@@ -1,23 +1,23 @@
 import { expect, test, type APIRequestContext, type Frame, type FrameLocator, type Locator, type Page } from "@playwright/test";
 
-import { idle, send, transcript } from "./helpers";
+import { idle, sendWithApp, transcript } from "./helpers";
 import { SAMPLE_APP_URL } from "./ports";
 
 /**
- * 7단계(App SDK v0)의 완료 조건. 본보기 앱「할 일 카드」를 설치하고, 그 앱을 부른 실물 녹취를 재생한다.
+ * 7단계(App SDK v0)의 완료 조건. 본보기 앱「할 일 카드」를 설치해 배포에 붙이고, 그 앱을 부른 테이프(`recordings/app-cards`)로 차례를 돌린다.
  *
- * ⚠ 본보기 앱은 Playwright 가 창과 함께 띄운다(`playwright.config.ts`). 앱 서버의 카드는 그 프로세스의 메모리에만 있어서,
- *    녹취에서 모델이 만든 카드가 서버에 없을 수 있다. 화면은 도구의 답(녹취)으로 서고, 카드를 끝내는 도구는 없는 카드를 새로 세운다.
+ * ⚠ 본보기 앱은 Playwright 가 창과 함께 띄운다(`playwright.config.ts`). 테이프는 도구를 진짜로 돌려 모델이 부른 `add_card` 가 그 서버에
+ *    카드를 만들고, 화면은 그 답으로 선다. 카드는 그 프로세스의 메모리에 있어 함께 도는 e2e 의 카드도 보인다.
  * ⚠ 화면이 다시 떴는지는 iframe 의 창에 표시를 남겨 두고 본다. 다시 뜨면 문서가 새로 서서 표시가 사라지고, 요소가 바뀌면 그 창을
  *    더는 읽지 못한다.
- * ⚠ 단언한 글과 수치는 앱 녹취 `recordings/20261105-024210.jsonl`(세 차례 중 앞의 둘)에서 왔다. 다시 뜨면 새 녹취에 맞춰 고친다.
+ * ⚠ 단언한 글과 수치는 테이프 `recordings/app-cards`(두 차례)에서 왔다. 다시 뜨면 새 테이프에 맞춰 고친다.
  * ⚠ 화면은 다른 출처의 샌드박스 프록시 iframe 안의 안쪽 iframe 에 선다(7b). 화면의 문서는 두 겹 아래에 있다.
- * ⚠ 읽기 API 는 그 앱의 도구가 불린 차례만 돌려준다. 녹취의 둘째 차례(화면이 보낸 말)는 앱의 도구를 부르지 않아서, 앱이 읽은
+ * ⚠ 읽기 API 는 그 앱의 도구가 불린 차례만 돌려준다. 테이프의 둘째 차례(화면이 보낸 말)는 앱의 도구를 부르지 않아서, 앱이 읽은
  *    마지막 사람의 말은 첫 말이다.
  * ⚠ 본보기 앱(SDK 2.x 서버)은 MCP 요청마다 SDK 가 고른 시대를 센다(`GET /protocols`). 커널이 2026-07-28 로 붙고 옛 시대(`initialize`)로
  *    돌아가지 않았는지를 그 수로 잰다. 함께 도는 다른 e2e 도 커널을 거쳐 같은 앱을 부르므로, 옛 시대의 수는 그대로인지만 본다.
  */
-const PROMPT = "할 일 카드 앱으로 「우유 사기」 카드를 만들고, 카드 목록도 보여 줘";
+const PROMPT = "할 일 카드 앱으로 「우유 사기」 카드를 만들고, 카드 목록을 화면으로 보여 줘";
 const FOLLOW_UP = "남은 할 일을 한 줄로 정리해 줘";
 
 const MANIFEST = {
@@ -86,7 +86,7 @@ test.describe("앱", () =>
     {
         const eras = await protocols(request);
 
-        await send(page, PROMPT);
+        await sendWithApp(page, PROMPT, "sample-todo");
         await idle(page);
 
         const sessionId = new URL(page.url()).pathname.split("/").at(-1) ?? "";

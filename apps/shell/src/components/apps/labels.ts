@@ -1,3 +1,5 @@
+import { objectOf, subjectOf } from "@os-playground/session";
+
 /**
  * 앱 화면을 둘러싼 창의 글. 화면 안의 글은 앱이 갖는다.
  */
@@ -45,6 +47,29 @@ export const WIDGET_LABELS = {
         morePins: (count: number) => `댓글 ${count}개 더 보기`,
         edited: "수정됨",
         somewhere: "화면의 한 곳",
+        answering: (agent: string) => `${subjectOf(agent)} 답하는 중이에요`,
+        answerFailed: (agent: string) => `${subjectOf(agent)} 답하지 못했어요. 답글에 @${objectOf(agent)} 다시 적어 불러 주세요.`,
+        suggest: "부를 수 있는 에이전트",
+    },
+    share: {
+        open: "공유",
+        title: "화면 공유",
+        body: "링크를 받은 조직 멤버는 이 화면을 보기만 할 수 있어요.",
+        widen: "이 대화를 볼 수 없는 조직 멤버도 이 화면을 볼 수 있어요.",
+        submit: "조직에 공유하기",
+        confirm: "그래도 공유하기",
+        shared: "조직에 공유했어요",
+        link: "공유 링크",
+        copy: "링크 복사하기",
+        copied: "복사했어요",
+        refresh: "다시 공유하기",
+        revoke: "공유 끝내기",
+        close: "닫기",
+        by: (name: string, at: string) => `${name} 님이 ${at}에 공유했어요`,
+        note: "공유한 때의 모습이에요. 보기만 할 수 있어요.",
+        readOnly: "공유한 화면은 보기만 할 수 있어요.",
+        page: "공유한 화면",
+        missing: "이 링크로는 화면을 찾을 수 없어요. 공유한 사람에게 새 링크를 받아 주세요.",
     },
     back: "뒤로",
     openInApp: "앱에서 열기",

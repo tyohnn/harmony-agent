@@ -11,7 +11,7 @@ import { FileText, Folder, MessageCircle, MoreVertical, SquareCheck, Users } fro
 
 import { DriveBrowser } from "@/components/drive/DriveBrowser";
 import { RightPanels } from "@/components/panels/RightPanels";
-import { storedOptions } from "@/components/session/useCapabilities";
+import { storedOptions } from "@/components/session/turnOptions";
 import { channelFeed, completeThread, joinChannel, postToChannel, replyInThread, type ChannelCandidate, type ChannelFeed, type ChannelKind } from "@/lib/channelApi";
 import { listSpace, type DriveEntry } from "@/lib/driveApi";
 import { paths } from "@/lib/paths";

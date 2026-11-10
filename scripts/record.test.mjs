@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { composeTape, DEFAULT_BUDGET_USD, overBudget, parseRecordArgs, replaceTape, staleTapes } from "./record/tape-file.mjs";
+import { composeTape, DEFAULT_BUDGET_USD, mediaTypeOf, overBudget, parseRecordArgs, replaceTape, staleTapes } from "./record/tape-file.mjs";
 
 const header = (scenarioHash) => ({ kind: "tape", version: 1, scenario: "readme-typo", scenarioHash, model: "claude-haiku-5-5", recordedAt: "2026-11-09T03:00:00.000Z", costUsd: 0.003 });
 
@@ -73,4 +73,12 @@ test("--check 는 지문이 다르거나 테이프가 없는 시나리오를 이
     assert.throws(() => parseRecordArgs([]));
     assert.throws(() => parseRecordArgs(["README 고치기"]));
     rmSync(root, { recursive: true, force: true });
+});
+
+test("말에 붙일 그림의 형식은 확장자로 고르고, 모르는 확장자는 바이트 그대로 보낸다", () =>
+{
+    assert.equal(mediaTypeOf("picture.png"), "image/png");
+    assert.equal(mediaTypeOf("PHOTO.JPG"), "image/jpeg");
+    assert.equal(mediaTypeOf("notes.txt"), "application/octet-stream");
+    assert.equal(mediaTypeOf("README"), "application/octet-stream");
 });

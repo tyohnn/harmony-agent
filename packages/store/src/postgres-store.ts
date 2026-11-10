@@ -16,9 +16,11 @@ import { postgresLinkPreferences } from "./postgres-link-preferences";
 import { postgresSkillListings } from "./postgres-skill-listings";
 import { postgresSkillUsage } from "./postgres-skill-usage";
 import { postgresWidgetComments } from "./postgres-widget-comments";
+import { postgresWidgetShares } from "./postgres-widget-shares";
 import { postgresToolPermissions } from "./postgres-tool-permissions";
 import { postgresBrowser } from "./postgres-browser";
 import { postgresConnectorConnections } from "./postgres-connector-connections";
+import { postgresGithubInstallations } from "./postgres-github";
 import { postgresMarketplace } from "./postgres-marketplace";
 import { postgresAttachments } from "./postgres-attachments";
 import { postgresAppSubscriptions } from "./postgres-app-subscriptions";
@@ -304,8 +306,10 @@ export const postgresStore = (connectionString: string): PostgresStore =>
         ...postgresWidgetComments(db),
         ...postgresSkillUsage(db),
         ...postgresSkillListings(db),
+        ...postgresWidgetShares(db),
         ...postgresToolPermissions(db),
         ...postgresBrowser(db),
+        ...postgresGithubInstallations(db),
         ...postgresAgenda(db),
         ...postgresAttachments(db),
         ...postgresDriveDownloads(db),

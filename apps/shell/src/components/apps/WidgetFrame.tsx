@@ -226,7 +226,9 @@ export function WidgetFrame({ host, toolUseId, widget, place, inputPartial, vari
             if (!live.current.delivered && doc !== null)
             {
                 live.current.delivered = true;
-                post(resourceReady(doc, got.sandbox.permissions));
+                // ⚠ 문서는 넘길 때의 값으로 다시 짓는다. 지은 뒤 넘기기 전에 온 값(도구의 답 등)은 안쪽 문서가 아직 없어 메시지로 보내도 사라진다
+                //    (2026-11-10, 테이프로 도구를 진짜로 돌리자 목록 화면이 답 없이 섰다)
+                post(resourceReady(build(got), got.sandbox.permissions));
             }
 
             return;

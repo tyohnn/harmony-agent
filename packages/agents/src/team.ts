@@ -176,12 +176,13 @@ export const pickCoordinator = (project: Pick<ProjectStaffing, "teamIds" | "invi
 export interface ProjectSpec
 {
     readonly teamIds: ReadonlyArray<string>;
-    readonly originTeamId: string;
+    /** 연 팀. 없으면 팀 없이 여는 프로젝트이고 코디네이터를 꼭 골라야 한다 */
+    readonly originTeamId?: string;
     readonly coordinator?: Actor;
 }
 
 export type ProjectPlan =
-    | { readonly kind: "planned"; readonly teamIds: ReadonlyArray<string>; readonly originTeamId: string; readonly coordinator: AgentActor }
+    | { readonly kind: "planned"; readonly teamIds: ReadonlyArray<string>; readonly originTeamId?: string; readonly coordinator: AgentActor }
     | { readonly kind: "unknown_team"; readonly teamId: string }
     | Exclude<CoordinatorPick, { readonly kind: "picked" }>
     /** 코디네이터를 고르지 않았고 연 팀에 팀장도 없다 */
@@ -190,14 +191,16 @@ export type ProjectPlan =
 /**
  * 새 프로젝트의 팀과 코디네이터를 정한다. 연 팀은 참여한 팀의 맨 앞에 서고, 같은 팀은 한 번만 선다.
  * 코디네이터를 고르지 않으면 연 팀의 팀장 에이전트가 맡고, 팀장이 없으면 열지 않는다.
+ * 연 팀 없이도 열 수 있다(2026-11-09). 그때는 코디네이터 에이전트를 꼭 골라야 하고 팀원이 아니어도 된다(조직의 배포인지는 장부가 본다).
  *
  * ⚠ `teams` 는 이 조직의 팀이다. 없는 팀이 하나라도 있으면 열지 않는다.
  * ⚠ 고른 코디네이터는 참여한 팀의 에이전트 팀원이어야 한다. 연 순간에는 초대한 이가 없기 때문이다.
  */
 export const planProject = (spec: ProjectSpec, teams: ReadonlyArray<Team>): ProjectPlan =>
 {
-    const teamIds = [...new Set([spec.originTeamId, ...spec.teamIds])];
+    const teamIds = [...new Set([...(spec.originTeamId === undefined ? [] : [spec.originTeamId]), ...spec.teamIds])];
     const unknown = teamIds.find((teamId) => !teams.some((team) => team.id === teamId));
+    const origin = spec.originTeamId === undefined ? {} : { originTeamId: spec.originTeamId };
 
     if (unknown !== undefined)
     {
@@ -206,12 +209,15 @@ export const planProject = (spec: ProjectSpec, teams: ReadonlyArray<Team>): Proj
 
     if (spec.coordinator !== undefined)
     {
-        const pick = pickCoordinator({ teamIds, invitees: [] }, teams, spec.coordinator);
+        // ⚠ 팀 없이 여는 프로젝트에는 팀원이 없으므로 에이전트면 맡을 수 있다. 사람은 어느 쪽이든 거절한다
+        const pick = spec.originTeamId === undefined && spec.teamIds.length === 0 && spec.coordinator.type === "instance"
+            ? { kind: "picked" as const, coordinator: { type: "instance" as const, instanceId: spec.coordinator.instanceId } }
+            : pickCoordinator({ teamIds, invitees: [] }, teams, spec.coordinator);
 
-        return pick.kind === "picked" ? { kind: "planned", teamIds, originTeamId: spec.originTeamId, coordinator: pick.coordinator } : pick;
+        return pick.kind === "picked" ? { kind: "planned", teamIds, ...origin, coordinator: pick.coordinator } : pick;
     }
 
     const lead = teams.find((team) => team.id === spec.originTeamId)?.leadInstanceId;
 
-    return lead === undefined ? { kind: "no_coordinator" } : { kind: "planned", teamIds, originTeamId: spec.originTeamId, coordinator: { type: "instance", instanceId: lead } };
+    return lead === undefined ? { kind: "no_coordinator" } : { kind: "planned", teamIds, ...origin, coordinator: { type: "instance", instanceId: lead } };
 };

@@ -1,0 +1,16 @@
+{
+    "name": "memory-other-deployment",
+    "description": "같은 정의로 고용한 다른 배포에게 메모리에 선호가 있는지 묻는다. 메모리는 배포마다라 비어 있다",
+    "model": "haiku-5.5",
+    "effort": "low",
+    "mode": "auto",
+    "setup": {
+        "kind": "dm",
+        "system": "너는 할 일 CLI 저장소를 돌보는 관리인이야. 사람이 알려 준 선호와 저장소에서 알아낸 사실은 메모리에 적어 두고, 일을 시작할 때 메모리를 먼저 읽어."
+    },
+    "messages": [
+        {
+            "text": "메모리에 내 선호가 적혀 있는지 봐 줘"
+        }
+    ]
+}

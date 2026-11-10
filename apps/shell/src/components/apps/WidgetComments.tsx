@@ -87,7 +87,7 @@ export function CommentLayer({ host, toolUseId }: { readonly host: WidgetHost; r
             {on && opened === null ? <CommentsList comments={comments} toolUseId={toolUseId} now={now} /> : null}
             {draft === null ? null : (
                 <Floating at={popoverAt(draft.rect, area, DRAFT_SIZE)} size={DRAFT_SIZE} label={LABELS.draftRegion}>
-                    <CommentInput label={LABELS.comment} sendLabel={LABELS.send} placeholder={LABELS.draft} autoFocus onCancel={() => comments.setDraft(null)} onSubmit={comments.submit} />
+                    <CommentInput label={LABELS.comment} sendLabel={LABELS.send} placeholder={LABELS.draft} agentName={comments.agentName} autoFocus onCancel={() => comments.setDraft(null)} onSubmit={comments.submit} />
                     {comments.error === null ? null : <ErrorText size="sm">{comments.error}</ErrorText>}
                 </Floating>
             )}

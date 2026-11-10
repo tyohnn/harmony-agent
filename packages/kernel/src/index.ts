@@ -15,7 +15,6 @@ export type { FileNode, FileRead } from "./files";
 export {
     answer,
     answerQuestion,
-    capabilities,
     deleteSession,
     hasSession,
     interruptSession,
@@ -55,7 +54,7 @@ export type { HookHeaders, HookVerdict } from "./hooks";
 export { signHook } from "./hooks";
 export { onDeploymentEvent } from "./outbound";
 export type { OutboundListener } from "./outbound";
-export type { Capabilities, OutgoingMessage, SendResult, SessionSummary, StartedSession, StartOptions } from "./sessions";
+export type { OutgoingMessage, SendResult, SessionSummary, StartedSession, StartOptions } from "./sessions";
 export { coordinatorLines, getProject, inviteToProject, listProjects, openProject, projectThreads, setProjectCoordinator, tellCoordinator, updateProject } from "./projects";
 export type { CoordinatorLine, OpenedProject, Project, ProjectMessage, ProjectOpening } from "./projects";
 export { callIntoThread, channelFeed, channelMessages, coordinatedBy, postToChannel, replyInThread, UNSTAFFED_NAME } from "./channels";
@@ -122,6 +121,7 @@ export { appApiUrl, appMessages, grantHeaders, grantTenant, messagesUrl, publicU
 export type { MessagesResult, SessionGrant } from "./grants";
 export { widgetAction, widgetGrant } from "./widgets";
 export { deleteThread, editComment, openThread, replyThread, resolveThread, widgetThreads } from "./widget-comments";
+export { myWidgetShare, revokeShare, shareWidget, widgetShare, type WidgetShareFailure, type WidgetShareOutcome, type WidgetShareView } from "./widget-shares";
 export type { CommentFailure, CommentOutcome, ThreadListQuery } from "./widget-comments";
 export { changeToolPermissions, toolPermissionsOf, toolPermissionsOfTenant } from "./tool-permissions";
 export type { ToolPermissionResult, ToolPolicies } from "./tool-permissions";
@@ -185,3 +185,5 @@ export type { DurablePort, DurableTurn } from "./durable-port";
 export type { ParkedAsk, SliceOutcome } from "./slice";
 export { sessionStats, statOf } from "./session-stats";
 export type { SessionStat } from "./session-stats";
+export { completeGithubInstall, githubApp, githubInstallUrl, githubStatus, listInstalledRepositories, removeGithubInstall, type GithubApp, type GithubStatus, type InstallOutcome, type InstalledRepository, type RepositoryList } from "./github-app";
+export { githubWebhook } from "./github-webhook";

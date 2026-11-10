@@ -8,11 +8,13 @@ import type { DeploymentStore } from "./store-deployments";
 import type { DriveStore } from "./store-drive";
 import type { DriveDownloadStore } from "./store-drive-downloads";
 import type { EnvironmentStore } from "./store-environments";
+import type { GithubInstallationStore } from "./store-github";
 import type { InboxStore } from "./store-inbox";
 import type { LinkPreferenceStore } from "./store-links";
 import type { SkillListingStore } from "./store-skill-listings";
 import type { SkillUsageStore } from "./store-skill-usage";
 import type { WidgetCommentStore } from "./store-widget-comments";
+import type { WidgetShareStore } from "./store-widget-shares";
 import type { ToolPermissionStore } from "./store-tool-permissions";
 import type { ConnectorConnectionStore } from "./store-connector-connections";
 import type { MarketplaceStore } from "./store-marketplace";
@@ -48,6 +50,7 @@ export interface Store extends
     DriveStore,
     DefinitionStore,
     EnvironmentStore,
+    GithubInstallationStore,
     DeploymentStore,
     AppLedgerStore,
     InboxStore,
@@ -58,6 +61,7 @@ export interface Store extends
     WidgetCommentStore,
     SkillUsageStore,
     SkillListingStore,
+    WidgetShareStore,
     ToolPermissionStore,
     BrowserStore,
     AgendaStore,

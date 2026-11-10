@@ -9,7 +9,6 @@ import { approveUntilIdle, composer, idle, newDm, readmeText, say, send, transcr
  *
  * ⚠ 테이프(`recordings/<이름>/`)로 도는 테스트는 모델의 답만 테이프에서 오고 도구는 진짜로 돈다(2026-11-09). 모델이 지은 글(명령의 설명 · 답)은 그 테이프에서 왔다.
  *   다시 뜨면(`npm run record -- <이름>`) 바뀌므로 그 글을 테이프에 맞춰 고친다. 우리가 정하는 것(카드 · 칩 · 곁칸의 묶음)은 그대로다.
- * ⚠ 옛 사건 녹취(`recordings/20261105-*.jsonl`)로 도는 테스트(멈추기 · 그림 · 배포의 메모리)는 시나리오에 도중의 멈춤 · 첨부 · 정의 세우기가 들어오면 옮긴다.
  * ⚠ 재생은 녹취를 첫 말로 찾는다. 테이프는 시나리오의 모델 · 권한 방식으로 돌고, 옛 녹취는 뜰 때 고른 것이 사건에 남아 있다.
  */
 const ALWAYS = "`node src/index.js` 를 실행해서 나온 한 줄을 그대로 알려 줘. 다른 명령은 실행하지 마";
@@ -67,7 +66,11 @@ test.describe("실물 녹취", () =>
 
     test("도는 명령을 멈추면 그 호출이 실패로 접히고 「멈췄어요」만 서며, 이어 말하면 멈춘 명령을 기억한다", async ({ page }) =>
     {
+        // ⚠ 테이프 `recordings/long-command` 는 명령이 도는 동안 「멈추기」를 누르고 떴다. 재생에서도 명령이 진짜로 돌기 시작하면 사람이 누른다
         await send(page, LONG_COMMAND);
+        // ⚠ 모델이 지은 설명에 기대지 않고, 도구 호출 줄이 서면(명령이 돌기 시작하면) 누른다
+        await expect(transcript(page).getByRole("button", { name: "펼치기" }).first()).toBeVisible({ timeout: 45_000 });
+        await page.getByRole("button", { name: "멈추기" }).click();
         await expect(transcript(page).getByText("멈췄어요")).toBeVisible();
         await idle(page);
 
@@ -75,8 +78,8 @@ test.describe("실물 녹취", () =>
         await expect(transcript(page).getByText("ede_diagnostic", { exact: false })).toHaveCount(0);
 
         await say(page, WHAT_STOPPED);
-        await idle(page);
-        await expect(transcript(page).getByText("실행 도중 중단되어 출력은 확인하지 못했어요", { exact: false })).toBeVisible();
+        await approveUntilIdle(page);
+        await expect(transcript(page).getByText("방금 멈춘 명령은", { exact: false })).toBeVisible();
     });
 
     test("그림을 붙여 보내면 말의 줄에 그림이 서고, 모델이 그림을 읽은 답이 온다", async ({ page }) =>
@@ -86,10 +89,10 @@ test.describe("실물 녹취", () =>
         await composer(page).fill(PICTURE);
         await composer(page).press("Enter");
         await expect(page).toHaveURL(/\/sessions\/[0-9a-f-]{36}$/);
-        await idle(page);
+        await approveUntilIdle(page);
 
         await expect(transcript(page).getByRole("img", { name: "picture.png" })).toBeVisible();
-        await expect(transcript(page).getByText("파란색 원 옆에 숫자 37이 적혀 있습니다.")).toBeVisible();
+        await expect(transcript(page).getByText("숫자는 37이고, 도형은 파란색 원입니다.")).toBeVisible();
     });
 
     test("「자동」이면 묻지 않고 고치며, 세션 정보에 돈 모델과 비용과 문맥이 선다(Haiku · 낮음과 Opus · 중간)", async ({ page }) =>
@@ -212,7 +215,7 @@ test.describe("실물 녹취", () =>
         await expect(layer).toHaveCount(0);
     });
 
-    test("배포에 기억해 두라고 하면 메모리에 적었다는 알림이 서고, 같은 배포의 다음 세션은 기억하며 다른 배포는 비어 있다", async ({ page }) =>
+    test("배포에 기억해 두라고 하면 메모리에 적었다는 알림이 서고, 그 DM 을 보관한 뒤 같은 배포와의 새 DM 은 메모리로 기억하며 다른 배포는 비어 있다", async ({ page }) =>
     {
         const stamp = Date.now();
         const agent = await (await page.request.post("/api/agents", {
@@ -237,17 +240,23 @@ test.describe("실물 녹취", () =>
             await composer(page).fill(text);
             await composer(page).press("Enter");
             await expect(page).toHaveURL(/\/sessions\/[0-9a-f-]{36}$/);
-            await idle(page);
+            await approveUntilIdle(page);
         };
 
         await ask(first, REMEMBER);
         await expect(page.locator('[data-slot="session-header"]')).toContainText(`관리인 가 ${stamp} · v1`);
-        await expect(transcript(page).getByText("메모리에 적었어요 · 핵심 메모리, korean-commit-messages")).toBeVisible();
+        await expect(transcript(page).getByText(/^메모리에 적었어요 · /)).toBeVisible();
 
+        // ⚠ DM 은 (배포, 사람)마다 대화 하나라 이어 물으면 대화 맥락으로 기억한다. 보관하고 새 DM 을 열어 메모리로만 기억하는지 잰다(테이프 `recordings/deployment-memory`)
+        const remembered = page.url();
+
+        expect((await page.request.patch(`/api/sessions/${remembered.split("/").at(-1) ?? ""}`, { data: { archived: true } })).ok()).toBe(true);
         await ask(first, RECALL);
-        await expect(transcript(page).getByText("2026-11-05에 직접 말씀하신 선호예요", { exact: false })).toBeVisible();
+        expect(page.url()).not.toBe(remembered);
+        await expect(transcript(page).getByText(REMEMBER)).toHaveCount(0);
+        await expect(transcript(page).getByText("커밋 메시지는 한국어로 쓰는 것이 선호", { exact: false })).toBeVisible();
 
         await ask(second, LOOK_UP);
-        await expect(transcript(page).getByText("아직 저장된 선호가 하나도 없습니다", { exact: false })).toBeVisible();
+        await expect(transcript(page).getByText("아직 적혀 있는 선호는 없습니다", { exact: false })).toBeVisible();
     });
 });

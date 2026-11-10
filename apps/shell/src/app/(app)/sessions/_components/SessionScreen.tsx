@@ -24,7 +24,7 @@ import { PlanPanel } from "@/components/panels/PlanPanel";
 import { RightPanels, type PanelSpec } from "@/components/panels/RightPanels";
 import { SubagentPage, SubagentTitle } from "@/components/panels/SubagentPage";
 import { SessionHeader, type PanelKey } from "@/components/session/SessionHeader";
-import { DEFAULT_OPTIONS, storedOptions, storeOptions, useCapabilities } from "@/components/session/useCapabilities";
+import { DEFAULT_OPTIONS, storedOptions, storeOptions } from "@/components/session/turnOptions";
 import { Transcript } from "@/components/transcript/Transcript";
 import { instanceMemory } from "@/lib/agentsApi";
 import { sessionEnvironmentOf, type SessionEnvironment } from "@/lib/environments";
@@ -61,7 +61,6 @@ export function SessionScreen({ params }: { readonly params: Promise<{ id: strin
     const { events, lost } = useSessionEvents(id);
     const viewer = useViewer();
     const view = useMemo(() => fold(events.map((timed) => timed.event)), [events]);
-    const capabilities = useCapabilities();
     const [browser, setBrowser] = useState(false);
     const [options, setOptions] = useState<TurnOptions>(storedOptions);
     const [touched, setTouched] = useState(false);
@@ -94,7 +93,7 @@ export function SessionScreen({ params }: { readonly params: Promise<{ id: strin
     const [changesTurn, setChangesTurn] = useState<string | null>(null);
     const [openFile, setOpenFile] = useState<string | null>(null);
     const [title, setTitle] = useState<string | null>(null);
-    const [instance, setInstance] = useState<{ readonly id: string; readonly note: string } | null>(null);
+    const [instance, setInstance] = useState<{ readonly id: string; readonly name: string | undefined; readonly note: string } | null>(null);
     const [environment, setEnvironment] = useState<SessionEnvironment | undefined>(undefined);
     const [layer, setLayer] = useState<{ readonly session: string; readonly agent: string } | null>(null);
     const [dmKind, setDmKind] = useState<DmKind>({ kind: "none" });
@@ -133,7 +132,7 @@ export function SessionScreen({ params }: { readonly params: Promise<{ id: strin
                     const version = "agentVersion" in body && typeof body.agentVersion === "number" ? ` · v${body.agentVersion}` : "";
                     const memory = await instanceMemory(body.instanceId);
 
-                    setInstance({ id: body.instanceId, note: `${memory?.instance.name ?? "에이전트"}${version}` });
+                    setInstance({ id: body.instanceId, name: memory?.instance.name, note: `${memory?.instance.name ?? "에이전트"}${version}` });
                 }
             })
             .catch(() => undefined);
@@ -366,7 +365,6 @@ export function SessionScreen({ params }: { readonly params: Promise<{ id: strin
                     }}
                     excerpts={excerpts}
                     onExcerptsChange={setExcerpts}
-                    slashCommands={view.slashCommands.length > 0 ? view.slashCommands : capabilities.slashCommands}
                     connectors={view.mcpServers}
                     {...(mentionCandidates === undefined ? {} : { mentionCandidates })}
                     {...(view.contextTokens === undefined ? {} : { contextTokens: view.contextTokens })}
@@ -390,7 +388,7 @@ export function SessionScreen({ params }: { readonly params: Promise<{ id: strin
     );
 
     return (
-        <WidgetStage sessionId={id} onPanelChange={setAppPanel}>
+        <WidgetStage sessionId={id} {...(instance?.name === undefined ? {} : { agent: { name: instance.name, busy } })} onPanelChange={setAppPanel}>
             <ChatSplit pane={pane} {...side} />
         </WidgetStage>
     );
@@ -445,7 +443,6 @@ export function SessionScreenPending()
                             onOptionsChange={ignore}
                             excerpts={[]}
                             onExcerptsChange={ignore}
-                            slashCommands={[]}
                             connectors={[]}
                             onSubmit={refuse}
                         />

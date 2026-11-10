@@ -1,17 +1,19 @@
 "use client";
 
-import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent } from "react";
+import { useEffect, useId, useRef, useState, type ClipboardEvent, type DragEvent } from "react";
 
+import { MENTION_POPOVER_WIDTH, MentionPopover } from "@os-playground/blocks/mention-popover";
 import { Button } from "@os-playground/ui/components/button";
 import { Textarea } from "@os-playground/ui/components/textarea";
 import { FileText, Mic, Square, X } from "@os-playground/ui/icons";
 import { modelOf, type TurnOptions } from "@os-playground/session";
 
 import { Excerpts } from "@/components/transcript/turns";
-import { keyAction, MAX_UPLOAD_BYTES, placeholderFor, slashMatches } from "@/lib/composer";
-import { addMention, mentionKey, mentionMatches, withoutQuery, type Mention, type MentionCandidate } from "@/lib/mentions";
+import { keyAction, MAX_UPLOAD_BYTES, placeholderFor } from "@/lib/composer";
+import { useMentionAnchor } from "@/lib/useMentionAnchor";
+import { addMention, mentionKey, mentionMatches, mentionQuery, withoutQuery, type Mention, type MentionCandidate } from "@/lib/mentions";
 
-import { MentionChips, MentionList } from "./MentionParts";
+import { MentionChips, mentionItem } from "./MentionParts";
 import { readUpload, type Upload } from "@/lib/sessionApi";
 
 import { ContextRing, ModeMenu, ModelMenu, PlusMenu } from "./menus";
@@ -25,8 +27,8 @@ import { useDictation } from "./useDictation";
  * - 아래: 모델과 노력 · 권한 방식 · 문맥 고리
  *
  * ⚠ ⌘U 는 파일을 고르고, 그림은 붙여 넣거나 끌어다 놓아도 붙는다. 20MB 가 넘는 파일은 붙이지 않고 알린다.
- * ⚠ 「/」 로 시작하면 슬래시 명령을 찾는다. ↑ ↓ 로 고르고 ↵ 나 Tab 으로 넣는다.
- * ⚠ 「@」 를 치면 파일 · 채널 · 앱을 찾는다(`mentionCandidates` 를 준 입력칸만). 고른 것은 위의 칩으로 서고 말과 함께 보낸다.
+ * ⚠ 슬래시 명령 찾기는 걷었다(2026-11-09). 「/」 는 그냥 글자다.
+ * ⚠ 「@」 를 치면 파일 · 채널 · 앱을 찾는다(`mentionCandidates` 를 준 입력칸만). 목록은 입력칸 상자 밖, 적는 `@` 가 선 줄 바로 위에 뜬다. 고른 것은 위의 칩으로 서고 말과 함께 보낸다.
  * ⚠ 보낸 뒤에만 비운다. 보내지 못하면 적은 글과 첨부가 그대로 남는다.
  */
 export interface ComposerProps
@@ -36,7 +38,6 @@ export interface ComposerProps
     readonly onOptionsChange: (options: TurnOptions) => void;
     readonly excerpts: ReadonlyArray<string>;
     readonly onExcerptsChange: (excerpts: ReadonlyArray<string>) => void;
-    readonly slashCommands: ReadonlyArray<string>;
     readonly connectors: ReadonlyArray<{ readonly name: string; readonly status: string }>;
     readonly contextTokens?: number;
     /** `@` 로 고를 수 있는 것. 주지 않으면 `@` 를 찾지 않는다 */
@@ -57,7 +58,7 @@ interface Attached
 
 export function Composer(props: ComposerProps)
 {
-    const { busy, options, excerpts, slashCommands } = props;
+    const { busy, options, excerpts } = props;
     const [text, setText] = useState(props.initialText ?? "");
     const [attached, setAttached] = useState<ReadonlyArray<Attached>>([]);
     const [sending, setSending] = useState(false);
@@ -65,12 +66,18 @@ export function Composer(props: ComposerProps)
     const [highlight, setHighlight] = useState(0);
     const [mentions, setMentions] = useState<ReadonlyArray<Mention>>([]);
     const box = useRef<HTMLTextAreaElement>(null);
+    const frame = useRef<HTMLDivElement>(null);
     const picker = useRef<HTMLInputElement>(null);
     const counter = useRef(0);
     const dictation = useDictation((heard) => setText((current) => (current === "" ? heard : `${current} ${heard}`)));
-    const matches = slashMatches(text, slashCommands);
-    const found = matches === undefined && props.mentionCandidates !== undefined ? mentionMatches(text, props.mentionCandidates, mentions) : undefined;
+    const found = props.mentionCandidates !== undefined ? mentionMatches(text, props.mentionCandidates, mentions) : undefined;
     const hasExtras = attached.length + excerpts.length + mentions.length > 0;
+
+    // ⚠ `@` 목록은 입력칸 상자 밖, 적는 `@` 가 선 줄 바로 위에 뜬다(채널 입력칸과 같다)
+    const query = found === undefined ? undefined : mentionQuery(text);
+    const at = query === undefined ? undefined : text.length - query.length - 1;
+    const anchor = useMentionAnchor(box, frame, at, text, MENTION_POPOVER_WIDTH);
+    const listId = useId();
 
     useEffect(() => () => attached.forEach((item) => item.preview !== undefined && URL.revokeObjectURL(item.preview)), [attached]);
 
@@ -111,13 +118,6 @@ export function Composer(props: ComposerProps)
         }
     };
 
-    const insertSlash = (command: string): void =>
-    {
-        setText(`/${command} `);
-        setHighlight(0);
-        box.current?.focus();
-    };
-
     const pickMention = (candidate: MentionCandidate): void =>
     {
         setMentions((current) => addMention(current, candidate));
@@ -129,8 +129,9 @@ export function Composer(props: ComposerProps)
     return (
         <div className="flex flex-col gap-1">
             <div
+                ref={frame}
                 data-slot="composer"
-                className="flex flex-col gap-2 rounded-2xl border border-border bg-card px-3 py-3 shadow-sm focus-within:border-ring"
+                className="relative flex flex-col gap-2 rounded-2xl border border-border bg-card px-3 py-3 shadow-sm focus-within:border-ring"
                 onDragOver={(event: DragEvent) => event.preventDefault()}
                 onDrop={(event: DragEvent) =>
                 {
@@ -156,23 +157,34 @@ export function Composer(props: ComposerProps)
                         </div>
                     )
                     : null}
-                {matches === undefined || matches.length === 0
+                {found === undefined
                     ? null
                     : (
-                        <ul role="listbox" aria-label="슬래시 명령" className="flex max-h-56 flex-col overflow-y-auto rounded-lg border border-border bg-popover py-1 text-[length:var(--ui-text-sm)]">
-                            {matches.map((command, index) => (
-                                <li key={command} role="option" aria-selected={index === highlight}>
-                                    <button type="button" className={`w-full px-3 py-1.5 text-left ${index === highlight ? "bg-muted" : ""}`} onMouseDown={(event) => event.preventDefault()} onClick={() => insertSlash(command)}>/{command}</button>
-                                </li>
-                            ))}
-                        </ul>
+                        <MentionPopover
+                            id={listId}
+                            items={found.map(mentionItem)}
+                            highlight={highlight}
+                            {...(anchor === undefined ? {} : { anchor })}
+                            empty={<p className="text-muted-foreground">맞는 파일 · 채널 · 앱이 없어요.</p>}
+                            labels={{ list: "멘션" }}
+                            onPick={(_item, index) =>
+                            {
+                                const picked = found[index];
+
+                                if (picked !== undefined)
+                                {
+                                    pickMention(picked);
+                                }
+                            }}
+                        />
                     )}
-                {found === undefined ? null : <MentionList found={found} highlight={highlight} onPick={pickMention} />}
                 <div className="flex items-end gap-2">
-                    <PlusMenu onAttach={() => picker.current?.click()} onSlash={() => { setText("/"); box.current?.focus(); }} connectors={props.connectors} />
+                    <PlusMenu onAttach={() => picker.current?.click()} connectors={props.connectors} />
                     <Textarea
                         ref={box}
                         aria-label="메시지"
+                        aria-controls={found === undefined || found.length === 0 ? undefined : listId}
+                        aria-activedescendant={found === undefined || found.length === 0 ? undefined : `${listId}-${highlight}`}
                         rows={1}
                         value={text}
                         autoFocus={props.autoFocus}
@@ -203,12 +215,10 @@ export function Composer(props: ComposerProps)
                                 return;
                             }
 
-                            // ⚠ 슬래시 명령 목록과 멘션 목록은 같은 열쇠로 고른다. ↑ ↓ 로 옮기고 ↵ 나 Tab 으로 넣는다
-                            const choices = matches !== undefined && matches.length > 0
-                                ? { count: matches.length, pick: (index: number) => insertSlash(matches[index] ?? matches[0] ?? "") }
-                                : found !== undefined && found.length > 0
-                                    ? { count: found.length, pick: (index: number) => pickMention(found[index] ?? found[0]) }
-                                    : undefined;
+                            // ⚠ 멘션 목록은 ↑ ↓ 로 옮기고 ↵ 나 Tab 으로 넣는다
+                            const choices = found !== undefined && found.length > 0
+                                ? { count: found.length, pick: (index: number) => pickMention(found[index] ?? found[0]) }
+                                : undefined;
 
                             if (choices !== undefined && ["ArrowDown", "ArrowUp", "Tab", "Enter"].includes(event.key) && !event.shiftKey && !event.nativeEvent.isComposing)
                             {

@@ -36,6 +36,9 @@ export const parseRecordArgs = (argv) =>
     return { check: false, name: rest[0], budget };
 };
 
+/** 말에 붙일 파일의 형식. 시나리오가 붙이는 것은 그림이라 확장자로 고르고, 모르는 확장자는 바이트 그대로(`application/octet-stream`) 보낸다 */
+export const mediaTypeOf = (name) => ({ png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp" })[name.split(".").at(-1)?.toLowerCase() ?? ""] ?? "application/octet-stream";
+
 /** 지금까지 쓴 비용이 상한을 넘었는가 */
 export const overBudget = (costUsd, budget) => costUsd > budget;
 

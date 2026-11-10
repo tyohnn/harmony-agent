@@ -373,6 +373,12 @@
 
             applyTheme(globals && globals.theme);
             remember(globals && globals.toolResponseMetadata, "widgetSession");
+
+            // 도구가 끝나기 전에 화면이 서면 답은 나중에 globals 로 온다(2026-11-10, 테이프로 도구를 진짜로 돌리자 드러났다)
+            if (globals && globals.toolOutput)
+            {
+                absorb(globals.toolOutput, openai.widgetState);
+            }
             measure(globals && globals.maxHeight);
 
             if (globals && globals.displayMode)
