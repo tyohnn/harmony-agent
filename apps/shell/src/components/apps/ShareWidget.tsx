@@ -134,6 +134,7 @@ export function ShareWidget({ sessionId, toolUseId }: { readonly sessionId: stri
                             </div>
                         )
                         : null}
+                    {shown.kind === "shared" && shown.share.publicSince !== undefined ? <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">{LABELS.refreshPublic}</p> : null}
                     {shown.kind === "shared" ? <PublicLink share={shown.share} onChange={(share) => setShown({ kind: "shared", share })} /> : null}
                     {shown.kind === "none" && shown.widen ? <p role="status" data-slot="share-widen" className="rounded-md bg-muted/60 px-3 py-2 text-[length:var(--ui-text-sm)]">{LABELS.widen}</p> : null}
                     {error === null ? null : <ErrorText size="sm">{error}</ErrorText>}

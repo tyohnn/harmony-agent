@@ -42,7 +42,8 @@ const UNREAD = {
     state: "공유 정보를 불러오지 못했어요. 새로고침해 주세요.",
     share: "공유했는지 확인하지 못했어요. 새로고침해 주세요.",
     open: "공유한 화면을 열지 못했어요. 새로고침해 주세요.",
-    publish: "공개 링크를 확인하지 못했어요. 새로고침해 주세요.",
+    publish: "공개 링크를 켜지 못했어요. 새로고침한 뒤 다시 해 주세요.",
+    unpublish: "공개 링크를 끄지 못했어요. 새로고침한 뒤 다시 해 주세요.",
 } as const;
 
 const decodeShare = (value: unknown): WidgetShareView | undefined => Option.getOrUndefined(Schema.decodeUnknownOption(Share)(value));
@@ -111,7 +112,7 @@ export const publishShare = async (id: string, confirm: boolean): Promise<ShareR
     );
 
 /** 공개 링크를 끈다 */
-export const unpublishShare = async (id: string): Promise<ShareResult<WidgetShareView>> => shaped(await call(paths.sharePublicApi(id), { method: "DELETE" }), decodeShare, UNREAD.publish);
+export const unpublishShare = async (id: string): Promise<ShareResult<WidgetShareView>> => shaped(await call(paths.sharePublicApi(id), { method: "DELETE" }), decodeShare, UNREAD.unpublish);
 
 /** 공개 링크로 연 화면과 그 화면을 띄울 샌드박스 프록시 주소. 로그인 없이 부른다 */
 export const openPublicShare = async (token: string): Promise<ShareResult<{ readonly share: PublicShareView; readonly sandbox: WidgetSandbox }>> =>

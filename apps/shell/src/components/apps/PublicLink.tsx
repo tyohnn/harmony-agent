@@ -89,6 +89,7 @@ export function PublicLink({ share, onChange }: { readonly share: WidgetShareVie
         <section data-slot="public-link" aria-label={LABELS.heading} className="flex flex-col gap-2 border-t border-border pt-3">
             <h3 className="text-[length:var(--ui-text-sm)] font-medium">{LABELS.heading}</h3>
             <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">{on && token === null ? LABELS.on : LABELS.body}</p>
+            {on && token === null ? <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">{LABELS.renewNote}</p> : null}
             {on && token !== null
                 ? (
                     <>
@@ -97,6 +98,7 @@ export function PublicLink({ share, onChange }: { readonly share: WidgetShareVie
                             <Button
                                 type="button"
                                 variant="outline"
+                                aria-label={LABELS.copy}
                                 onClick={() => void navigator.clipboard.writeText(link).then(() => setCopied(true), () => setCopied(false))}
                             >
                                 {copied ? WIDGET_LABELS.share.copied : WIDGET_LABELS.share.copy}
