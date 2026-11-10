@@ -293,7 +293,7 @@ export function SessionScreen({ params }: { readonly params: Promise<{ id: strin
             : {};
 
     const first = view.turns.find((turn) => turn.kind === "said");
-    const problem = lost ? "세션을 찾을 수 없어요. 새 세션을 열어 주세요." : (view.error ?? failure);
+    const problem = lost ? "대화를 찾을 수 없어요. 하모니에게 말을 걸어 주세요." : (view.error ?? failure);
 
     const pane = (
         <div className="flex h-full min-h-0 flex-col">

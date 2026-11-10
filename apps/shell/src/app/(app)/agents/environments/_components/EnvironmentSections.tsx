@@ -118,12 +118,12 @@ export function EnvironmentSections({ form, issues, metadataIssues, apps, hostin
                 : null}
 
             <fieldset disabled={secretsLocked} className="min-w-0 border-0 p-0">
-                <Section title="환경 변수" source="OS Playground" description="이 환경을 쓰는 모든 대화에서 에이전트가 읽을 수 있어요. 저장한 값은 다시 보이지 않아요.">
+                <Section title="환경 변수" source="harmonybot" description="이 환경을 쓰는 모든 대화에서 에이전트가 읽을 수 있어요. 저장한 값은 다시 보이지 않아요.">
                     {secretsLocked ? <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">{SECRETS_LOCKED}</p> : null}
                     <EnvVarFields rows={form.envVars} issues={issues} onChange={(envVars) => onChange({ envVars })} />
                 </Section>
 
-                <Section title="네트워크 시크릿" source="OS Playground" description="적은 호스트로 가는 요청에만 붙여요. 에이전트에게는 보이지 않아요.">
+                <Section title="네트워크 시크릿" source="harmonybot" description="적은 호스트로 가는 요청에만 붙여요. 에이전트에게는 보이지 않아요.">
                     <NetworkSecretFields rows={form.networkSecrets} issues={issues} onChange={(networkSecrets) => onChange({ networkSecrets })} />
                 </Section>
             </fieldset>
@@ -132,11 +132,11 @@ export function EnvironmentSections({ form, issues, metadataIssues, apps, hostin
                 <MetadataFields rows={form.metadata} issues={{ rows: rowIssues, ...(total === undefined ? {} : { total }) }} onChange={(metadata) => onChange({ metadata })} />
             </Section>
 
-            <Section title="저장소" source="OS Playground" description="에이전트의 작업 폴더가 처음 설 때 이 저장소로 채워져요.">
+            <Section title="저장소" source="harmonybot" description="에이전트의 작업 폴더가 처음 설 때 이 저장소로 채워져요.">
                 <RepositoryFields form={form} issues={issues} onChange={onChange} />
             </Section>
 
-            <Section title="컴퓨터" source="OS Playground">
+            <Section title="컴퓨터" source="harmonybot">
                 <ComputerFields form={form} apps={apps} issues={issues} onChange={onChange} />
             </Section>
         </>

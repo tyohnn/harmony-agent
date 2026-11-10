@@ -44,7 +44,6 @@ function Layers({ layer, pathname, lists, onSearch, onCreateTeam, onCreateProjec
             {layer === "home"
                 ? (
                     <HomeLayer
-                        pathname={pathname}
                         current={channelOf(pathname)}
                         activeSession={sessionIdOf(pathname)}
                         sections={lists === undefined ? undefined : sidebarSections(lists)}

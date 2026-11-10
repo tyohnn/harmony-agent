@@ -22,7 +22,7 @@ import { paths } from "@/lib/paths";
  * 환경 양식의 단락. Console 의 환경 만들기를 따른다: 일반(이름 · 설명) · 네트워크 · 패키지, 그리고 우리가 더한 컴퓨터(사양 · 앱 자격 증명).
  *
  * ⚠ **양식에서는 어느 칸이 Managed Agents 의 것이고 어느 칸이 우리 것인지 단락 머리의 꼬리표로 보인다.** 네트워크 · 패키지는
- *    「Managed Agents」, 컴퓨터는 「OS Playground」다. 원본에서도 `config` 와 `computer` 로 나뉜다. 상세는 꼬리표를 달지 않는다.
+ *    「Managed Agents」, 컴퓨터는 「harmonybot」이다. 원본에서도 `config` 와 `computer` 로 나뉜다. 상세는 꼬리표를 달지 않는다.
  * ⚠ 단락은 `aria-label` 로 제목을 이름 삼는다. e2e 가 단락을 이름으로 찾는다.
  */
 export type FormChange = (patch: Partial<EnvironmentForm>) => void;
@@ -46,7 +46,7 @@ const EXAMPLES: Readonly<Record<PackageManager, string>> = {
 
 export function Section({ title, source, description, children }: {
     readonly title: string;
-    readonly source?: "Managed Agents" | "OS Playground";
+    readonly source?: "Managed Agents" | "harmonybot";
     readonly description?: string;
     readonly children: ReactNode;
 })
@@ -55,7 +55,7 @@ export function Section({ title, source, description, children }: {
         <section aria-label={title} className="grid gap-6 border-b border-border py-8 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
             <div className="flex flex-col items-start gap-1.5">
                 <h2 className="font-medium">{title}</h2>
-                {source === undefined ? null : <Badge variant={source === "OS Playground" ? "secondary" : "outline"}>{source}</Badge>}
+                {source === undefined ? null : <Badge variant={source === "harmonybot" ? "secondary" : "outline"}>{source}</Badge>}
                 {description === undefined ? null : <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">{description}</p>}
             </div>
             <div className="flex min-w-0 flex-col gap-5">

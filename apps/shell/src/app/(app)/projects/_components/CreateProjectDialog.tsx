@@ -56,7 +56,8 @@ export function CreateProjectDialog({ open, onOpenChange }: { readonly open: boo
                 return;
             }
 
-            const led = (rows ?? []).filter((row) => row.lead !== null);
+            // ⚠ 「전체」 팀의 팀 코디네이터는 하모니라 프로젝트를 맡지 않는다(2026-11-10). 그 팀은 고를 팀에 세우지 않는다
+            const led = (rows ?? []).filter((row) => row.lead !== null && row.everyone !== true);
 
             setTeams(led);
             setTeamId((current) => (led.some((row) => row.id === current) || current === NO_TEAM ? current : (led[0]?.id ?? NO_TEAM)));

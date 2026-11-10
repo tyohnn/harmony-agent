@@ -34,7 +34,7 @@ import { SideNav } from "./SideNav";
  */
 const GROUPS = [] as const;
 
-const LABELS = { fallbackTitle: "OS Playground" };
+const LABELS = { fallbackTitle: "harmonybot" };
 
 const WIDTHS = { "--icon-nav-width": "4.5rem" } as CSSProperties;
 
