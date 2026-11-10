@@ -79,8 +79,11 @@ export const decodeTape = (text: string): { readonly header: TapeHeader; readonl
     };
 };
 
-/** 세션의 첫 말을 견줄 열쇠. 앞뒤 빈칸과 장부 번호는 걷는다 */
-export const promptKey = (prompt: string): string => prompt.trim().replace(LEDGER_ID, ID_MARK);
+/** 첫 말의 절대 경로. 자리의 폴더처럼 뜬 곳마다 다르고, 테이프에 남으면 뜬 사람의 디스크가 저장소에 실린다 */
+const ABSOLUTE_PATH = /(?<![\w.])\/(?:[^\s/"'`]+\/)+[^\s"'`]*/g;
+
+/** 세션의 첫 말을 견줄 열쇠. 앞뒤 빈칸 · 절대 경로 · 장부 번호는 걷는다. 테이프에 적을 때도 이 열쇠로 적는다 */
+export const promptKey = (prompt: string): string => prompt.trim().replace(ABSOLUTE_PATH, "{{path}}").replace(LEDGER_ID, ID_MARK);
 
 /** 첫 말이 같은 테이프의 세션 번호 */
 export const sessionOfPrompt = (sessions: ReadonlyArray<TapeSession>, prompt: string): number | undefined =>

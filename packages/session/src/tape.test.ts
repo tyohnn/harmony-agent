@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { decodeScenario, scenarioHash, sessionOpeners } from "./scenario";
-import { decodeTape, promptKey, sessionOfPrompt, drifted, mergeDeltas, neutralize, pickCall, placeOf, requestKeys, requestShape, restore, TAPE_PLACE, type TapeCall } from "./tape";
+import { decodeTape, drifted, mergeDeltas, neutralize, pickCall, placeOf, promptKey, requestKeys, requestShape, restore, sessionOfPrompt, TAPE_PLACE, type TapeCall } from "./tape";
 import { idLabels, labelIds, unlabelIds } from "./tape-labels";
 
 /**
@@ -176,13 +176,14 @@ describe("테이프의 세션", () =>
         expect(decodeTape([head, call].join("\n"))?.sessions).toEqual([]);
     });
 
-    it("세션의 첫 말이 시나리오에 없어도 테이프에 적힌 세션의 첫 말과 같으면 그 세션의 줄로 짝짓는다. 장부 번호와 앞뒤 빈칸은 견주지 않는다", () =>
+    it("세션의 첫 말이 시나리오에 없어도 테이프에 적힌 세션의 첫 말과 같으면 그 세션의 줄로 짝짓는다. 장부 번호 · 절대 경로 · 앞뒤 빈칸은 견주지 않는다", () =>
     {
         const sessions = [{ kind: "session" as const, session: 2, prompt: "스레드 970c6282-2de5-401a-a850-a3beffc1d4b4 에서 근거를 찾아 주세요." }];
 
         expect(sessionOfPrompt(sessions, "  스레드 252d8464-08a4-46da-8a5c-dc22d032dc7e 에서 근거를 찾아 주세요.\n")).toBe(2);
         expect(sessionOfPrompt(sessions, "다른 말")).toBeUndefined();
         expect(promptKey("a 970c6282-2de5-401a-a850-a3beffc1d4b4 ")).toBe("a {{id}}");
+        expect(promptKey("/home/kim/.sessions/seats/d1/work/README.md 를 봐 줘")).toBe("{{path}} 를 봐 줘");
     });
 });
 
