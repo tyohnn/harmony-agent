@@ -115,20 +115,22 @@ export const removeTeamMember = async (teamId: string, member: Actor, config: Ke
         return { kind: "missing" };
     }
 
-    if (teamRemoval(team, member).kind === "everyone")
-    {
-        return { kind: "everyone" };
-    }
+    const verdict = teamRemoval(team, member, member.type === "instance" && await isManagedDeployment(member.instanceId, config));
 
-    if (isEveryoneTeam(team) && member.type === "instance" && await isManagedDeployment(member.instanceId, config))
+    if (verdict.kind !== "ok")
     {
-        return { kind: "managed" };
+        return verdict;
     }
 
     const removed = await config.store.removeTeamMember(config.tenantId, teamId, member);
 
     return removed === undefined ? { kind: "missing" } : { kind: "removed", team: removed };
 };
+
+/** 팀원마다 팀에서 뺄 수 있는지. 「팀에서 빼기」 단추가 쓰고, 판정은 `removeTeamMember` 와 같은 `teamRemoval` 이다 */
+export const memberRemovals = async (team: Team, config: KernelConfig): Promise<ReadonlyArray<boolean>> =>
+    Promise.all(team.members.map(async (member) =>
+        teamRemoval(team, member, member.type === "instance" && await isManagedDeployment(member.instanceId, config)).kind === "ok"));
 
 /**
  * 팀장을 정하거나 비운다(`null`). 그 팀의 에이전트 팀원이 아니면 `undefined` 다.

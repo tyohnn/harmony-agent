@@ -152,4 +152,12 @@ describe("「전체」 팀에서 빼기", () =>
         expect(teamRemoval({ everyone: true }, agent)).toEqual({ kind: "ok" });
         expect(teamRemoval({}, person)).toEqual({ kind: "ok" });
     });
+
+    it("「전체」 팀의 하모니는 빼지 못한다(managed). 다른 팀이면 관리하는 배포여도 판정이 막지 않는다 — 다른 팀에는 하모니가 처음부터 서지 못한다", () =>
+    {
+        const harmony: Actor = { type: "instance", instanceId: "h" };
+
+        expect(teamRemoval({ everyone: true }, harmony, true)).toEqual({ kind: "managed" });
+        expect(teamRemoval({}, harmony, true)).toEqual({ kind: "ok" });
+    });
 });
