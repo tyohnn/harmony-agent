@@ -25,6 +25,7 @@ import type { Instance, Project, SessionRecord, Tenant } from "./store";
 import type { Actor, Invitee, Member, Team } from "./team";
 import type { StoredEnvironmentSecrets } from "./environment-secrets";
 import type { TeamTemplate, TemplateRecord, TemplateVersion } from "./template";
+import type { StoredSkillCall } from "./memory-skill-usage";
 import type { StoredWidgetThread } from "./memory-widget-comments";
 
 /**
@@ -111,6 +112,8 @@ export interface LedgerState
     linkPreferences: Record<string, LinkPreference>;
     /** 번호마다 앱 화면에 단 댓글의 스레드와 그 조직(2026-11-09) */
     widgetThreads: Record<string, StoredWidgetThread>;
+    /** 스킬을 부른 때마다 한 줄(2026-11-10) */
+    skillCalls: Array<StoredSkillCall>;
     /** `<테넌트>/<앱>/<도구>` 마다 커넥터의 도구 권한(2026-11-08) */
     toolPermissions: Record<string, ToolPermission>;
     /** 번호마다 사람의 브라우저를 잇는 열쇠(2026-11-09). 사람의 것이라 테넌트가 없다 */
@@ -214,6 +217,7 @@ export const emptyLedger = (): LedgerState => ({
     appInstallations: {},
     linkPreferences: {},
     widgetThreads: {},
+    skillCalls: [],
     toolPermissions: {},
     browserLinks: {},
     browserCommands: {},
