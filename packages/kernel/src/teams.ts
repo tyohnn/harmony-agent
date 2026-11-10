@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { canSeeChannel, purposeVerdict, teamRemoval, type Actor, type ChannelVisibility, type Team } from "@os-playground/agents";
+import { canSeeChannel, isEveryoneTeam, purposeVerdict, teamRemoval, type Actor, type ChannelVisibility, type Team } from "@os-playground/agents";
 
 import { rosterOf } from "./access";
 import { ensureTenant, personOf, type KernelConfig } from "./config";
@@ -20,6 +20,14 @@ import { isManagedDeployment } from "./managed";
  *    (`@os-playground/agents` 의 `teamRemoval`).
  */
 export type { Actor, Team } from "@os-playground/agents";
+
+/** 그 조직의 「전체」 팀인가. 없는 팀이면 아니다 */
+const isEveryone = async (teamId: string, config: KernelConfig): Promise<boolean> =>
+{
+    const team = await config.store.getTeam(config.tenantId, teamId);
+
+    return team !== undefined && isEveryoneTeam(team);
+};
 
 /** 부르는 쪽이 볼 수 있는 팀. 만든 차례다 */
 export const listTeams = async (config: KernelConfig): Promise<ReadonlyArray<Team>> =>
@@ -76,10 +84,13 @@ export const createTeam = async (name: string, config: KernelConfig, now: Date =
  * 조직의 사람이나 고용한 에이전트를 팀원으로 더한다. 조직 밖의 이는 `undefined` 다.
  *
  * ⚠ 팀을 볼 수 있는지는 창구가 먼저 판정한다(`getTeam`). 템플릿 넣기는 아직 팀원이 아닌 사람의 이름으로 비공개 팀을 세우므로 여기서 막지 않는다.
- * ⚠ 하모니는 DM 에서만 일하므로 팀원으로 더하지 않는다(`managed`, 2026-11-08). 팀장 · 코디네이터는 팀원 · 초대받은 이 가운데서만 고르므로 여기서 막으면 함께 막힌다.
+ * ⚠ 하모니는 「전체」 팀에만 선다(`managed`, 2026-11-10). 「전체」 팀의 자리는 커널의 `ensureHarmony` 가 맞추고, 여기서 「전체」에 다시 더하면
+ *    이미 팀원이라 바뀌는 것이 없다. 팀장 · 코디네이터는 팀원 · 초대받은 이 가운데서만 고르므로 다른 팀에서 막으면 함께 막힌다.
  */
 export const addTeamMember = async (teamId: string, member: Actor, config: KernelConfig, now: Date = new Date()): Promise<Team | "managed" | undefined> =>
-    member.type === "instance" && await isManagedDeployment(member.instanceId, config) ? "managed" : config.store.addTeamMember(config.tenantId, teamId, member, now.toISOString());
+    member.type === "instance" && await isManagedDeployment(member.instanceId, config) && !await isEveryone(teamId, config)
+        ? "managed"
+        : config.store.addTeamMember(config.tenantId, teamId, member, now.toISOString());
 
 export type TeamMemberRemoval =
     | { readonly kind: "removed"; readonly team: Team }

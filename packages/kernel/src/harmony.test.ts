@@ -177,11 +177,14 @@ describe("조직은 하모니를 깨우는 길을 열지 못한다", () =>
 
 describe("하모니는 DM 에서만 일한다", () =>
 {
-    it("하모니는 팀원으로 더하거나 프로젝트에 초대하지 못한다", async () =>
+    it("하모니는 「전체」 밖의 팀원으로 더하거나 프로젝트에 초대하지 못한다", async () =>
     {
         const config = await founded(fresh());
         const id = (await harmonyOf(config))?.id ?? "";
         const team = await createTeam("마케팅", config, NOW);
+        const everyone = await everyoneOf(config);
+
+        expect(await addTeamMember(everyone?.id ?? "", { type: "instance", instanceId: id }, config, NOW)).toMatchObject({ id: everyone?.id, leadInstanceId: id });
 
         expect(await addTeamMember(team?.id ?? "", { type: "instance", instanceId: id }, config, NOW)).toBe("managed");
         expect((await config.store.listTeams(config.tenantId)).find((each) => each.id === team?.id)?.members).not.toContainEqual({ type: "instance", instanceId: id });
