@@ -5,7 +5,7 @@ export type { ApprovalItem, CallsSummary } from "./describe";
 export { DEFAULT_EFFORT, DEFAULT_MODE, DEFAULT_MODEL, EFFORTS, effortOf, modeOf, MODELS, modelById, modelOf, MODES, retirementNote } from "./models";
 export type { EffortChoice, ModeChoice, ModelChoice } from "./models";
 export { CWD, decodeRecording, encodeLine, RecordingEntry, RecordingHeader, ROOT, samePrompt, splitTurns } from "./recording";
-export { decodeTape, drifted, mergeDeltas, neutralize, pickCall, placeOf, requestKeys, requestShape, restore, TAPE_PLACE, TapeCall, TapeHeader } from "./tape";
+export { decodeTape, drifted, mergeDeltas, neutralize, pickCall, placeOf, requestKeys, requestShape, restore, TAPE_PLACE, TapeCall, TapeHeader, TapeSession, promptKey, sessionOfPrompt } from "./tape";
 export { decodeScenario, Scenario, scenarioHash, sessionOpeners } from "./scenario";
 export { idLabels, labelIds, unlabelIds } from "./tape-labels";
 export type { RequestKeys } from "./tape";

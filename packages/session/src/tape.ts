@@ -50,15 +50,41 @@ export const TapeCall = Schema.Struct({
 
 export type TapeCall = typeof TapeCall.Type;
 
-/** 테이프 파일을 읽는다. 머리가 없거나 줄이 하나라도 맞지 않으면 `undefined` 다 */
-export const decodeTape = (text: string): { readonly header: TapeHeader; readonly calls: ReadonlyArray<TapeCall> } | undefined =>
+/**
+ * 세션 하나의 첫 말(2026-11-10). 뜨는 동안 차례를 연 세션마다 처음 한 번 적는다. 에이전트가 연 세션(전한 말 · 위임)은 첫 말을 모델이 지어
+ * 시나리오에 없으므로, 재생은 이 줄의 첫 말로 그 세션의 줄을 찾는다(`sessionOfPrompt`). 첫 말은 테이프에서 나온 모델의 글이라 재생에서도 같다
+ */
+export const TapeSession = Schema.Struct({ kind: Schema.Literal("session"), session: Schema.Number, prompt: Schema.String });
+
+export type TapeSession = typeof TapeSession.Type;
+
+/** 테이프 파일을 읽는다. 머리가 없거나 줄이 하나라도 맞지 않으면 `undefined` 다. 세션의 첫 말 줄이 없는 옛 테이프도 읽는다 */
+export const decodeTape = (text: string): { readonly header: TapeHeader; readonly calls: ReadonlyArray<TapeCall>; readonly sessions: ReadonlyArray<TapeSession> } | undefined =>
 {
     const lines = text.split("\n").filter((line) => line.trim() !== "").map(parse);
     const header = Option.getOrUndefined(Schema.decodeUnknownOption(TapeHeader)(lines[0]));
-    const calls = lines.slice(1).map((line) => Option.getOrUndefined(Schema.decodeUnknownOption(TapeCall)(line)));
+    const entries = lines.slice(1).map((line) => Option.getOrUndefined(Schema.decodeUnknownOption(Schema.Union([TapeCall, TapeSession]))(line)));
 
-    return header === undefined || calls.some((entry) => entry === undefined) ? undefined : { header, calls: calls.flatMap((entry) => (entry === undefined ? [] : [entry])) };
+    if (header === undefined || entries.some((entry) => entry === undefined))
+    {
+        return undefined;
+    }
+
+    const known = entries.flatMap((entry) => (entry === undefined ? [] : [entry]));
+
+    return {
+        header,
+        calls: known.flatMap((entry) => (entry.kind === "call" ? [entry] : [])),
+        sessions: known.flatMap((entry) => (entry.kind === "session" ? [entry] : [])),
+    };
 };
+
+/** 세션의 첫 말을 견줄 열쇠. 앞뒤 빈칸과 장부 번호는 걷는다 */
+export const promptKey = (prompt: string): string => prompt.trim().replace(LEDGER_ID, ID_MARK);
+
+/** 첫 말이 같은 테이프의 세션 번호 */
+export const sessionOfPrompt = (sessions: ReadonlyArray<TapeSession>, prompt: string): number | undefined =>
+    sessions.find((entry) => promptKey(entry.prompt) === promptKey(prompt))?.session;
 
 /** 요청의 시스템 프롬프트(환경 절)에 적힌 작업 폴더의 부모. 작은 호출(토큰 세기 · 제목)은 환경 절이 없어 `undefined` 다 */
 export const placeOf = (requestText: string): string | undefined =>
