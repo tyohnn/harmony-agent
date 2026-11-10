@@ -1,3 +1,5 @@
+import { paths } from "./paths";
+
 /**
  * 사이드바의 순수 규칙. 맨 위 겹은 조직의 사이드바(Slack 의 채널 사이드바)이고, 루트 메뉴(에이전트 · 사용자 지정 · 앱 · 드라이브)를 누르면
  * 그 메뉴의 2차 사이드바(Claude Console · Vercel)로 들어간다
@@ -172,6 +174,34 @@ export const sidebarSections = (input: {
         ...(harmony === undefined ? {} : { harmony: rowOf(harmony) }),
         directs: input.deployments.filter((deployment) => deployment.harmony !== true).sort(byName).map(rowOf),
     };
+};
+
+/**
+ * 받는 이 없이 연 `/sessions` 가 갈 주소(2026-11-10). 하모니와의 DM 세션이 있으면 그 세션, 없으면 하모니에게 첫 말을 보낼 화면(`?instance=`)이다.
+ * 주소가 이미 받는 이(`?instance=`)를 가리키거나 하모니가 목록에 없으면 `undefined` 로, 그 화면에 그대로 둔다.
+ * 검색 창의 「작성」이 적던 글을 들고 왔으면(`drafting`) DM 세션이 있어도 첫 말 화면으로 보낸다. 그 글은 첫 말 화면의 입력칸만 받는다(`lib/draft.ts`).
+ *
+ * ⚠ DM 은 사이드바 줄과 같은 규칙으로 찾는다(`sidebarSections` 의 `harmony`). DM 전에 하모니와 연 세션 · 채널 세션으로는 가지 않는다.
+ */
+export const sessionsLanding = (
+    instance: string | null,
+    input: { readonly deployments: ReadonlyArray<DeploymentLite>; readonly sessions: ReadonlyArray<SessionLite> },
+    options: { readonly drafting?: boolean } = {},
+): string | undefined =>
+{
+    if (instance !== null && instance !== "")
+    {
+        return undefined;
+    }
+
+    const harmony = sidebarSections({ teams: [], projects: [], ...input }).harmony;
+
+    if (harmony === undefined)
+    {
+        return undefined;
+    }
+
+    return harmony.dmSessionId === undefined || options.drafting === true ? paths.sessionsAs(harmony.id) : paths.session(harmony.dmSessionId);
 };
 
 /** 승인을 기다리는 세션의 수(스레드도 센다). 「내 활동」 배지의 한 몫이다 */

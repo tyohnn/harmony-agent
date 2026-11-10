@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { NativeSelect, NativeSelectOption } from "@os-playground/ui/components/native-select";
@@ -12,15 +12,18 @@ import { useMentionCandidates } from "@/components/composer/useMentionCandidates
 import { storedOptions, storeOptions } from "@/components/session/turnOptions";
 import { listInstances, type InstanceChoice } from "@/lib/agentsApi";
 import { onDraft, takeDraft } from "@/lib/draft";
+import { sessionsLanding } from "@/lib/nav";
+import { fetchNavSessions } from "@/lib/navLists";
 import { paths } from "@/lib/paths";
 import * as api from "@/lib/sessionApi";
 import { ErrorText } from "@/components/screen/ErrorText";
 
 /**
- * 새로 만들기. 가운데에 입력칸 하나가 서고, 첫 말을 보내면 받는 이와의 DM 에 잇고 그 DM 의 화면으로 간다.
+ * 받는 이에게 첫 말을 보낼 화면. 머리에 받는 이의 이름이 서고 가운데에 입력칸 하나가 서며, 첫 말을 보내면 받는 이와의 DM 에 잇고 그 DM 의 화면으로 간다.
  *
  * ⚠ 세션 화면과 같은 입력칸이다. 모델 · 노력 · 권한 방식 · 첨부 · 멘션(`@`)을 여기서도 고른다.
  * ⚠ **받는 이는 늘 배포다(2026-11-08).** 배포 없이 여는 세션은 걷었다. 처음 고르는 받는 이는 주소의 `?instance=<번호>`, 없으면 하모니다.
+ * ⚠ **받는 이 없이 연 `/sessions` 는 하모니와의 DM 으로 보낸다(2026-11-10, `sessionsLanding`).** DM 세션이 있으면 그 세션, 없으면 `?instance=<하모니>` 로 바꾼다.
  *    고르면 입력칸의 모델 · 노력 · 권한 방식을 정의의 값으로 채운다. DM 은 (배포, 사람)마다 하나라 이미 있으면 그 DM 에 잇는다.
  * ⚠ **입력칸 위의 줄(「누구에게」 · 설명)은 흐름에서 빼어 입력칸 위에 띄운다.** 「누구에게」는 배포 목록을 받은 뒤에야 서는데,
  *    흐름 안에 두면 가운데 맞춤이 다시 계산되어 입력칸이 아래로 밀린다. 그때 열어 둔 메뉴는 단추를 따라 움직이지만 마우스는 그
@@ -36,6 +39,8 @@ export function NewSession()
     const [instances, setInstances] = useState<ReadonlyArray<InstanceChoice>>([]);
     const [instanceId, setInstanceId] = useState<string>("");
     const mentionCandidates = useMentionCandidates(true);
+    // ⚠ 검색 창이 적던 글을 넘겼는지. 넘겼으면 하모니와의 DM 세션으로 보내지 않고 이 화면에 둔다(`sessionsLanding` 의 `drafting`)
+    const drafting = useRef(false);
 
     // ⚠ 정의의 모델 · 노력 · 권한 방식은 사람이 받는 이를 골랐을 때(주소의 `?instance=` · 「누구에게」)만 채운다. 저절로 고른 하모니는
     //    입력칸의 값을 그대로 둔다. 목록이 늦게 와서 사람이 그사이 고른 모델을 덮지 않게 한다
@@ -54,10 +59,19 @@ export function NewSession()
 
     useEffect(() =>
     {
-        void listInstances().then((found) =>
+        const asked = new URLSearchParams(window.location.search).get("instance");
+
+        void Promise.all([listInstances(), asked === null || asked === "" ? fetchNavSessions() : Promise.resolve([])]).then(([found, sessions]) =>
         {
+            const landing = sessionsLanding(asked, { deployments: found, sessions }, { drafting: drafting.current });
+
             setInstances(found);
-            choose(new URLSearchParams(window.location.search).get("instance") ?? "", found);
+            choose(asked ?? "", found);
+
+            if (landing !== undefined)
+            {
+                router.replace(landing);
+            }
         });
     }, []);
 
@@ -66,16 +80,24 @@ export function NewSession()
     // ⚠ 검색 창의 「작성」이 넘긴 글을 한 번 읽어 입력칸에 담는다. 읽은 뒤에 입력칸을 다시 세워 그 글로 시작한다
     useEffect(() =>
     {
-        setDraft(takeDraft());
+        const take = (): void =>
+        {
+            const text = takeDraft();
 
-        return onDraft(() => setDraft(takeDraft()));
+            drafting.current = drafting.current || text !== "";
+            setDraft(text);
+        };
+
+        take();
+
+        return onDraft(take);
     }, []);
 
     return (
         <div className="flex h-full min-h-0 flex-col">
             <div className="flex h-12 shrink-0 items-center gap-2 px-3">
                 <SidebarTrigger className="-ml-1 text-muted-foreground" aria-label="메뉴 열고 닫기" />
-                <span className="font-medium">새로 만들기</span>
+                <span className="font-medium">{instance?.name ?? ""}</span>
             </div>
             <div className="flex flex-1 flex-col items-center justify-center px-4">
                 <div className="relative flex w-full max-w-2xl flex-col gap-3">

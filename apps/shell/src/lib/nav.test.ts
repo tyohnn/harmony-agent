@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { activeHref, activityBadge, channelOf, layerOf, sidebarSections, waitingCount } from "./nav";
+import { activeHref, activityBadge, channelOf, layerOf, sessionsLanding, sidebarSections, waitingCount } from "./nav";
 
 describe("사이드바의 겹", () =>
 {
@@ -116,6 +116,29 @@ describe("맨 위 겹의 묶음", () =>
     it("승인을 기다리는 세션의 수를 센다", () =>
     {
         expect(waitingCount(sessions)).toBe(4);
+    });
+});
+
+describe("받는 이 없이 연 /sessions", () =>
+{
+    const deployments = [{ id: "d-1", name: "카피라이터" }, { id: "d-h", name: "하모니", harmony: true }];
+
+    it("받는 이 없이 연 /sessions 는 하모니와의 DM 으로 간다. DM 세션이 없으면 하모니에게 첫 말을 보낼 화면이다", () =>
+    {
+        const sessions = [{ id: "s-1", title: "카피와의 대화", instanceId: "d-1", dm: true }, { id: "s-h", title: "하모니와의 대화", instanceId: "d-h", dm: true }];
+
+        expect(sessionsLanding(null, { deployments, sessions })).toBe("/sessions/s-h");
+        expect(sessionsLanding("", { deployments, sessions })).toBe("/sessions/s-h");
+        expect(sessionsLanding(null, { deployments, sessions: [{ id: "s-2", title: "채널", instanceId: "d-h" }] })).toBe("/sessions?instance=d-h");
+        expect(sessionsLanding("d-1", { deployments, sessions })).toBeUndefined();
+        expect(sessionsLanding(null, { deployments: [{ id: "d-1", name: "카피라이터" }], sessions })).toBeUndefined();
+    });
+
+    it("검색 창에서 적던 글을 들고 온 /sessions 는 DM 세션이 있어도 하모니에게 첫 말을 보낼 화면이다 — 들고 온 글을 잃지 않는다", () =>
+    {
+        const sessions = [{ id: "s-h", title: "하모니와의 대화", instanceId: "d-h", dm: true }];
+
+        expect(sessionsLanding(null, { deployments, sessions }, { drafting: true })).toBe("/sessions?instance=d-h");
     });
 });
 

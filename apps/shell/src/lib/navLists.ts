@@ -27,7 +27,7 @@ export interface Named
     readonly name: string;
 }
 
-/** 배포 한 줄. 하모니면 사이드바의 「나」 자리에 선다 */
+/** 배포 한 줄. 하모니면 사이드바 맨 위 한 줄로 선다 */
 export interface NavDeployment extends Named
 {
     readonly harmony?: boolean;
@@ -113,3 +113,6 @@ export const fetchNavLists = async (): Promise<NavLists> =>
 
     return navListsOf({ sessions, projects, teams, deployments });
 };
+
+/** 브라우저에서 세션 목록만 읽는다. 받는 이 없이 연 `/sessions` 가 하모니와의 DM 을 찾을 때 쓴다(`sessionsLanding`) */
+export const fetchNavSessions = async (): Promise<ReadonlyArray<NavSession>> => listOf(await readBody(paths.sessionsApi()), isSession);
