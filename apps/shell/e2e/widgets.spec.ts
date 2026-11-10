@@ -1,5 +1,6 @@
-import { expect, test, type Frame, type FrameLocator, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Browser, type Frame, type FrameLocator, type Locator, type Page } from "@playwright/test";
 
+import { COLLEAGUE, SEED_PASSWORD } from "./auth";
 import { attachApp, composer, deploy, idle, sendWithApp, transcript } from "./helpers";
 import { E2E_PORT, SAMPLE_APP_URL } from "./ports";
 
@@ -27,6 +28,17 @@ const MANIFEST = {
 
 const BOARD_ORIGIN = `http://sample-todo-example-com--sample-todo.sandbox.localhost:${E2E_PORT}`;
 const LIST_ORIGIN = `http://app--sample-todo.sandbox.localhost:${E2E_PORT}`;
+
+/** 새 브라우저 문맥에 그 계정으로 들어간다. 「나」의 상태를 바꾸지 않는다 */
+const signedIn = async (browser: Browser, email: string): Promise<Page> =>
+{
+    const context = await browser.newContext({ storageState: { cookies: [], origins: [] } });
+    const page = await context.newPage();
+
+    expect((await page.request.post("/api/auth/login", { data: { email, password: SEED_PASSWORD } })).status()).toBe(200);
+
+    return page;
+};
 
 const widgets = (page: Page): Locator => transcript(page).locator('[data-slot="app-widget"]');
 
@@ -332,6 +344,49 @@ test.describe("앱 화면 7b", () =>
         await expect(thread).toContainText("「우유 사기」는 아직 끝내지 않은 할 일 카드로, 우유를 사야 한다는 메모입니다.");
         await expect(transcript(page)).toContainText(TAPED_COMMENT);
         await expect(transcript(page)).toContainText("화면(앱이 알려 준 이름): 「할 일 카드」");
+    });
+
+    test("화면의 「공유」에서 조직에 공유하고 링크를 복사하면, 다른 구성원(이서연)이 그 링크로 보기만 하는 화면을 보고, 공유를 끝내면 404 다 — 다른 출처 iframe 의 읽기 전용 화면은 브라우저에서만 보인다", async ({ page, browser }) =>
+    {
+        // ⚠ 이 화면은 「나」의 DM 에 섰다. DM 의 화면이라 공유하려면 한 번 더 확인한다
+        await open(page);
+        await viewOf(widgets(page).nth(1)).getByRole("button", { name: "크게 보기" }).click();
+
+        const overlay = page.locator('[data-slot="app-widget-overlay"]');
+
+        await overlay.getByRole("button", { name: "공유", exact: true }).click();
+
+        const dialog = page.locator('[data-slot="widget-share"]');
+
+        await dialog.getByRole("button", { name: "조직에 공유하기" }).click();
+        await expect(dialog.locator('[data-slot="share-widen"]')).toHaveText("이 대화를 볼 수 없는 조직 멤버도 이 화면을 볼 수 있어요.");
+        await dialog.getByRole("button", { name: "그래도 공유하기" }).click();
+
+        const link = dialog.getByRole("textbox", { name: "공유 링크" });
+
+        await expect(dialog.getByRole("status")).toHaveText("조직에 공유했어요");
+
+        await expect(link).toHaveValue(/\/shared\/[0-9a-f-]{36}$/);
+
+        const url = new URL(await link.inputValue()).pathname;
+        const colleague = await signedIn(browser, COLLEAGUE.email);
+
+        await colleague.goto(url);
+
+        const shared = colleague.locator('[data-slot="shared-screen"]');
+
+        await expect(shared).toContainText("김지수 님이");
+        await expect(shared).toContainText("공유한 때의 모습이에요. 보기만 할 수 있어요.");
+        await expect(shared.locator("iframe").contentFrame().locator("iframe").contentFrame().getByRole("listitem").filter({ hasText: "우유 사기" }).first()).toBeVisible();
+        expect(await shared.locator("iframe").getAttribute("sandbox")).not.toContain("allow-forms");
+
+        // 공유를 끝내면 그 링크는 찾을 수 없다
+        await dialog.getByRole("button", { name: "공유 끝내기" }).click();
+        await expect(dialog.getByRole("button", { name: "조직에 공유하기" })).toBeVisible();
+        expect((await colleague.request.get(`/api/shares/${url.split("/").at(-1) ?? ""}`)).status()).toBe(404);
+        await colleague.reload();
+        await expect(colleague.getByText("이 링크로는 화면을 찾을 수 없어요.", { exact: false })).toBeVisible();
+        await colleague.context().close();
     });
 
     test("앱 도구가 끝난 줄은 도구 설명의 openai/toolInvocation/invoked 글로 선다", async ({ page }) =>

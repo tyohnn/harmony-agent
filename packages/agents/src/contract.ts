@@ -13,6 +13,7 @@ import { transcriptContract } from "./contract-transcripts";
 import { driveDownloadContract } from "./contract-drive-downloads";
 import { linkPreferenceContract } from "./contract-link-preferences";
 import { widgetCommentContract } from "./contract-widget-comments";
+import { widgetShareContract } from "./contract-widget-shares";
 import { toolPermissionContract } from "./contract-tool-permissions";
 import { browserContract } from "./contract-browser";
 import { githubInstallationContract } from "./contract-github";
@@ -303,6 +304,7 @@ export const storeContract = (name: string, make: () => Promise<Store>): void =>
         appInstallationContract(ready, A, B);
         linkPreferenceContract(ready, A, B);
         widgetCommentContract(ready, A, B);
+        widgetShareContract(ready, A, B);
         toolPermissionContract(ready, A, B);
         browserContract(ready, A, B);
         githubInstallationContract(ready, A, B);
