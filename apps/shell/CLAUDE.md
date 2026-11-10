@@ -103,6 +103,7 @@
 | `GET /api/apps/[id]/sessions/[sessionId]/messages` | 읽기 API. `Authorization: Bearer <토큰>` 이 그 앱 · 그 세션의 것이어야 하고, 범위는 앱의 권한이 정한다 |
 | `GET` · `POST /api/sessions/[id]/comments` · `PATCH` · `DELETE /api/comments/[threadId]` · `POST …/replies` · `PATCH …/[commentId]` | 앱 화면의 댓글(2026-11-09, 2a): 그 세션(`?widget=` 이면 그 화면)의 스레드(`?resolved=1` 이면 해결한 것도) · 화면의 한 자리에 스레드 열기(`{ toolUseId, anchor, body }`) · 해결과 다시 열기(`{ resolved }`) · 스레드 지우기(연 사람만, 남이면 403) · 답하기 · 제 댓글 고치기(남의 것은 403). 볼 수 없는 세션은 404. 세션의 배포를 `@이름` 으로 부른 댓글은 그 세션에 말로 가고 차례의 답이 스레드에 선다(2b, 커널의 `widget-comment-calls.ts`) |
 | `POST /api/sessions/[id]/widgets/[toolUseId]` | 화면이 세션에 하는 일(말 보내기 · 문맥 붙이기 · 화면 상태). 권한을 묻지 않는다 |
+| `GET` · `POST /api/sessions/[id]/widgets/[toolUseId]/share` · `GET` · `DELETE /api/shares/[id]` · `/shared/[id]` | 앱 화면의 공유(2026-11-10, 3a): 내가 그 화면을 공유했는지(`{ share }`, 없으면 `null`) · 조직에 공유하기(`{ confirm? }`, DM · 비공개 채널은 확인 없이 409 · `reason: "needs-confirm"`, 틀을 읽지 못하면 502, 1MB 를 넘으면 413) · 공유 하나와 그 화면의 샌드박스 프록시 주소(같은 조직의 누구나, 장부만 읽는다) · 거두기(만든 사람과 소유자만, 남이면 403). 볼 수 없는 세션 · 다른 조직의 공유는 404. 쪽은 앱 이름 · 「{이름} 님이 …에 공유했어요」 · 보기만 하는 화면(`SharedWidgetFrame`, 다리는 `sharedActions.ts`)이고, 틀의 도구에 「공유」(`ShareWidget`)가 선다 |
 
 주소는 `src/lib/paths.ts` 한 곳에서 만듭니다. 사이드바 메뉴의 정본도 그 파일의 `navigation` 이고, 어느 겹을 보일지는 `src/lib/nav.ts` 의
 `layerOf` 가 주소로 정합니다(`docs/decisions/2026-11-05-사이드바는-조직-먼저-루트-메뉴와-팀-채널-DM-으로-짠다.md`).
