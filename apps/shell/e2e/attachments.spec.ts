@@ -37,7 +37,8 @@ test.describe("스킬 붙이기", () =>
         await page.getByRole("list", { name: "루트 메뉴" }).getByRole("link", { name: "사용자 지정", exact: true }).click();
         await page.getByRole("navigation", { name: "사용자 지정" }).getByRole("link", { name: "스킬", exact: true }).click();
         await expect(page).toHaveURL(/\/customize\/skills$/);
-        await page.getByRole("button", { name: "스킬 만들기" }).first().click();
+        await page.getByRole("button", { name: "추가" }).click();
+        await page.getByRole("menuitem", { name: "스킬 만들기" }).click();
         await page.getByLabel("이름").fill(name);
         await page.getByLabel("SKILL.md").fill(`---\nname: ${name}\ndescription: 한국어 커밋 메시지를 쓴다\n---\n\n본문\n`);
         await page.getByRole("button", { name: "파일 추가" }).click();
@@ -82,7 +83,8 @@ test.describe("스킬 붙이기", () =>
         const name = `e2e-folder-${Date.now()}`;
 
         await page.goto("/customize/skills");
-        await page.getByRole("button", { name: "스킬 만들기" }).first().click();
+        await page.getByRole("button", { name: "추가" }).click();
+        await page.getByRole("menuitem", { name: "스킬 만들기" }).click();
         await page.getByLabel("이름").fill(name);
         await page.getByLabel("스킬 폴더").setInputFiles(skillFolder(name, "echo 첫 판"));
         await expect(page.getByText("파일 2개 · ")).toBeVisible();
