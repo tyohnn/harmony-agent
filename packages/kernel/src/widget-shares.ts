@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import { audienceOf, channelVisibility, type WidgetShare } from "@os-playground/agents";
-import { canRevokeShare, shareNeedsConfirm, snapshotOf, type ShareSource } from "@os-playground/apps";
+import { canManageShare, shareNeedsConfirm, snapshotOf, type ShareSource } from "@os-playground/apps";
 import type { SessionEvent } from "@os-playground/session";
 
 import { rosterOf, seatOf } from "./access";
@@ -20,7 +20,7 @@ import { withSessionCredentials } from "./session-spec";
  * ⚠ **조직보다 좁은 자리(DM · 비공개 채널)의 화면은 확인을 받아야 공유한다**(`needs-confirm`, 도메인의 `shareNeedsConfirm`). 그 대화를 볼 수 없는 사람도
  *    화면의 내용을 보게 되기 때문이다.
  * ⚠ 공유는 같은 조직의 사람 누구나 본다. 다른 조직의 사람에게는 `missing` 이다. 만든 사람이 조직에서 빠지면 `missing` 이다.
- *    끝내는 사람은 만든 사람과 조직 소유자다(도메인의 `canRevokeShare`).
+ *    끝내는 사람은 만든 사람과 조직 소유자다(도메인의 `canManageShare`).
  */
 export type WidgetShareFailure = "missing" | "forbidden" | "needs-confirm" | "too-large" | "unavailable";
 
@@ -156,7 +156,7 @@ export const revokeShare = async (shareId: string, config: KernelConfig): Promis
         return fail("missing");
     }
 
-    if (!canRevokeShare(share, { userId: person.userId, owner: config.principal.kind === "person" && config.principal.role === "owner" }))
+    if (!canManageShare(share, { userId: person.userId, owner: config.principal.kind === "person" && config.principal.role === "owner" }))
     {
         return fail("forbidden");
     }
