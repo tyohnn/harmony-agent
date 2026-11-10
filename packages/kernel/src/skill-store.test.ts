@@ -100,6 +100,7 @@ describe("독립 스킬의 스토어 게시", () =>
         expect(await decideListing(listing, { status: "published" }, me)).toMatchObject({ ok: true, value: { status: "published" } });
         expect(await decideListing(listing, { status: "rejected", reason: "다시" }, me)).toMatchObject({ ok: false, status: 409 });
         expect((await standaloneSkills(neighbor)).map((row) => row.name)).toEqual(["weekly-report"]);
+        expect(typeof (await standaloneSkills(neighbor))[0]?.publisherName).toBe("string");
     });
 
     it("다른 조직의 소유자가 추가하면 그 판이 그 조직의 독립 스킬로 복사되고, 이름이 겹치면 거절하며, 추가한 조직의 수가 선다", async () =>

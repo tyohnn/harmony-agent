@@ -27,39 +27,22 @@ const ListingFiles = Schema.Struct({
 
 type ListingFiles = typeof ListingFiles.Type;
 
-export function StoreAppFiles({ slug, appName }: { readonly slug: string; readonly appName: string })
+/** 판의 파일 나무와 보기. 스토어 앱의 내용 탭과 독립 스킬의 내용 탭이 함께 쓴다 */
+export function FileBrowser({ files, versionLabel }: { readonly files: ReadonlyArray<{ readonly path: string; readonly content: string }>; readonly versionLabel: string })
 {
-    const [found, setFound] = useState<ListingFiles | undefined | null>(null);
     const [open, setOpen] = useState<string | null>(null);
     const [rendered, setRendered] = useState(true);
-
-    useEffect(() =>
-    {
-        void read(ListingFiles, paths.storeAppFilesApi(slug)).then(setFound);
-    }, [slug]);
-
-    const nodes = useMemo(() => buildTree((found?.files ?? []).map((file) => file.path), { memory: false }), [found]);
-
-    if (found === undefined)
-    {
-        return <ErrorText>파일을 읽지 못했어요. 새로고침해 주세요.</ErrorText>;
-    }
-
-    if (found === null)
-    {
-        return <div aria-busy className="pt-4"><PendingLines lines={4} className="flex flex-col gap-2" /></div>;
-    }
-
-    const chosen = found.files.find((file) => file.path === open) ?? found.files[0];
+    const nodes = useMemo(() => buildTree(files.map((file) => file.path), { memory: false }), [files]);
+    const chosen = files.find((file) => file.path === open) ?? files[0];
 
     return (
         <div className="flex flex-col gap-4 pt-4">
-            <span className="w-fit rounded-md border px-3 py-1.5 text-[length:var(--ui-text-sm)]">{`${appName} ${found.version} · 현재 버전`}</span>
+            <span className="w-fit rounded-md border px-3 py-1.5 text-[length:var(--ui-text-sm)]">{versionLabel}</span>
             {chosen === undefined
                 ? <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">올라온 파일이 없어요.</p>
                 : (
                     <div data-slot="store-files" className="grid gap-3 md:grid-cols-[minmax(12rem,18rem)_1fr]">
-                        <nav aria-label={`${found.version} 파일`} className="flex flex-col gap-1 text-[length:var(--ui-text-sm)]">
+                        <nav aria-label="파일" className="flex flex-col gap-1 text-[length:var(--ui-text-sm)]">
                             <FileTree nodes={nodes} open={chosen.path} onOpen={setOpen} memory={false} expandedAtFirst={folderPaths(nodes)} />
                         </nav>
                         <div className="flex min-w-0 flex-col gap-2">
@@ -78,4 +61,26 @@ export function StoreAppFiles({ slug, appName }: { readonly slug: string; readon
                 )}
         </div>
     );
+}
+
+export function StoreAppFiles({ slug, appName }: { readonly slug: string; readonly appName: string })
+{
+    const [found, setFound] = useState<ListingFiles | undefined | null>(null);
+
+    useEffect(() =>
+    {
+        void read(ListingFiles, paths.storeAppFilesApi(slug)).then(setFound);
+    }, [slug]);
+
+    if (found === undefined)
+    {
+        return <ErrorText>파일을 읽지 못했어요. 새로고침해 주세요.</ErrorText>;
+    }
+
+    if (found === null)
+    {
+        return <div aria-busy className="pt-4"><PendingLines lines={4} className="flex flex-col gap-2" /></div>;
+    }
+
+    return <FileBrowser files={found.files} versionLabel={`${appName} ${found.version} · 현재 버전`} />;
 }

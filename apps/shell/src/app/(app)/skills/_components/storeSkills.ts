@@ -26,6 +26,9 @@ interface StoreAppSource
 
 export interface StoreSkill
 {
+    /** 앱의 스킬인지 독립 스킬인지 */
+    readonly kind: "app" | "standalone";
+    /** 앱의 스킬이면 앱 번호(slug), 독립 스킬이면 게시 줄의 번호 */
     readonly appSlug: string;
     readonly appName: string;
     readonly publisher: string;
@@ -66,6 +69,7 @@ export const EXPLORE_LIMIT = 6;
  */
 export const expandSkills = (apps: ReadonlyArray<StoreAppSource>): ReadonlyArray<StoreSkill> =>
     apps.filter((app) => app.read.skills.length > 0).map((app) => ({
+        kind: "app" as const,
         appSlug: app.listing.slug,
         appName: app.read.displayName,
         publisher: app.publisherName,
@@ -78,6 +82,23 @@ export const expandSkills = (apps: ReadonlyArray<StoreAppSource>): ReadonlyArray
         installs: app.installs,
         publishedAt: app.listing.publishedAt,
         ...(app.logo === undefined ? {} : { logo: app.logo }),
+    }));
+
+/** 스토어에 게시된 독립 스킬을 탐색의 줄로 옮긴다. 설치 수는 추가한 조직의 수이고 「설치됨」은 이 조직이 추가한 것이다 */
+export const expandStandalone = (rows: ReadonlyArray<{ readonly id: string; readonly name: string; readonly description: string; readonly categories: ReadonlyArray<string>; readonly publisherName: string; readonly publishedAt: string; readonly adds: number; readonly added: boolean }>): ReadonlyArray<StoreSkill> =>
+    rows.map((row) => ({
+        kind: "standalone" as const,
+        appSlug: row.id,
+        appName: row.name,
+        publisher: row.publisherName,
+        name: row.name,
+        description: row.description,
+        skillCount: 1,
+        skillNames: [row.name],
+        categories: row.categories,
+        installed: row.added,
+        installs: row.adds,
+        publishedAt: row.publishedAt,
     }));
 
 /** 정렬은 새 목록을 준다. 같은 값이면 이름 차례를 따라 늘 같은 순서로 선다 */
@@ -121,4 +142,4 @@ export const featured = (skills: ReadonlyArray<StoreSkill>): StoreSkill | undefi
 
 /** 줄마다 모든 조직의 호출 수를 붙인다. 열쇠는 앱 번호다 */
 export const withPopularity = (skills: ReadonlyArray<StoreSkill>, popularity: Readonly<Record<string, number>>): ReadonlyArray<StoreSkill> =>
-    skills.map((skill) => (popularity[skill.appSlug] === undefined ? skill : { ...skill, runs: popularity[skill.appSlug] }));
+    skills.map((skill) => (skill.kind !== "app" || popularity[skill.appSlug] === undefined ? skill : { ...skill, runs: popularity[skill.appSlug] }));

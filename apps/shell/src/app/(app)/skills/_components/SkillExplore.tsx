@@ -17,11 +17,11 @@ import { ErrorText } from "@/components/screen/ErrorText";
 import { PendingFlatRows } from "@/components/screen/Pending";
 import { paths } from "@/lib/paths";
 import { read } from "@/lib/request";
-import { logoSrc, StoreAppView, StoreSkillUsage } from "@/lib/store";
+import { logoSrc, StandaloneSkillView, StoreAppView, StoreSkillUsage } from "@/lib/store";
 import { viewQuery, type ViewParams } from "@/components/customize/view";
 
 import { Row, SkillTile } from "./SkillsScreen";
-import { EXPLORE_LIMIT, exploreSections, expandSkills, featured, filterByCategory, filterSkills, sortSkills, withPopularity, type StoreSkill, type StoreSort } from "./storeSkills";
+import { EXPLORE_LIMIT, exploreSections, expandSkills, expandStandalone, featured, filterByCategory, filterSkills, sortSkills, withPopularity, type StoreSkill, type StoreSort } from "./storeSkills";
 
 /**
  * 스킬의 「탐색」(실물 Claude 의 Skills › 탐색). 스킬은 앱에 담겨 오므로 게시된 앱들의 스킬을 한 목록으로 펼치고, 「+」는 그 앱의 상세로 간다(설치는 앱으로 한다).
@@ -31,6 +31,9 @@ import { EXPLORE_LIMIT, exploreSections, expandSkills, featured, filterByCategor
  * ⚠ 카드와 줄은 겹쳐 놓은 링크 하나가 카드 전체를 누르게 하고(`after:absolute after:inset-0`), 「+」는 그 뒤에 그려 위로 올린다. 링크 안에 링크를 두지 않는다.
  */
 const sectionTitle = (key: "new" | "popular"): string => (key === "new" ? "새 Skills" : "가장 많이 설치된 Skills");
+
+/** 줄이 가는 상세. 앱의 스킬은 앱 상세를 스킬의 모양으로, 독립 스킬은 게시 줄의 상세다 */
+const hrefOf = (skill: StoreSkill): string => (skill.kind === "standalone" ? paths.storeStandalone(skill.appSlug) : paths.storeSkill(skill.appSlug));
 
 const byline = (skill: StoreSkill): string => (skill.installs > 0 ? `제작: ${skill.publisher} · ${skill.installs.toLocaleString("ko-KR")}회 설치` : `제작: ${skill.publisher}`);
 
@@ -43,7 +46,7 @@ function AddButton({ skill }: { readonly skill: StoreSkill })
 {
     return skill.installed
         ? <span role="img" aria-label="설치됨" className="relative flex size-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground"><Check className="size-4" aria-hidden /></span>
-        : <Button variant="outline" size="icon" className="relative shrink-0" aria-label={`${skill.name} 추가`} nativeButton={false} render={<Link href={paths.storeSkill(skill.appSlug)} />}><Plus aria-hidden /></Button>;
+        : <Button variant="outline" size="icon" className="relative shrink-0" aria-label={`${skill.name} 추가`} nativeButton={false} render={<Link href={hrefOf(skill)} />}><Plus aria-hidden /></Button>;
 }
 
 function SkillCard({ skill }: { readonly skill: StoreSkill })
@@ -53,7 +56,7 @@ function SkillCard({ skill }: { readonly skill: StoreSkill })
             <Card className="relative h-full flex-row items-start gap-3 px-4 py-4 hover:bg-muted/50 focus-within:outline-2 focus-within:outline-ring">
                 <Tile skill={skill} />
                 <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                    <Link href={paths.storeSkill(skill.appSlug)} className="font-medium after:absolute after:inset-0 focus-visible:outline-none">{skill.name}</Link>
+                    <Link href={hrefOf(skill)} className="font-medium after:absolute after:inset-0 focus-visible:outline-none">{skill.name}</Link>
                     <span className="line-clamp-2 text-[length:var(--ui-text-sm)] text-muted-foreground">{skill.description}</span>
                     <span className="truncate text-[length:var(--ui-text-sm)] text-muted-foreground">{byline(skill)}</span>
                 </div>
@@ -67,7 +70,7 @@ function CardGrid({ label, skills }: { readonly label: string; readonly skills: 
 {
     return (
         <ul aria-label={label} data-reveal="" className="grid gap-3 sm:grid-cols-2">
-            {skills.map((skill) => <SkillCard key={`${skill.appSlug}/${skill.name}`} skill={skill} />)}
+            {skills.map((skill) => <SkillCard key={`${skill.kind}/${skill.appSlug}`} skill={skill} />)}
         </ul>
     );
 }
@@ -85,15 +88,15 @@ function RowList({ label, skills }: { readonly label: string; readonly skills: R
     return (
         <ul aria-label={label} data-reveal="" className="flex flex-col">
             {skills.map((skill) => (
-                <li key={`${skill.appSlug}/${skill.name}`} data-store-skill={skill.name} className="relative rounded-lg hover:bg-muted/50 focus-within:outline-2 focus-within:outline-ring">
+                <li key={`${skill.kind}/${skill.appSlug}`} data-store-skill={skill.name} className="relative rounded-lg hover:bg-muted/50 focus-within:outline-2 focus-within:outline-ring">
                     <Row
                         icon={<Tile skill={skill} />}
-                        title={<Link href={paths.storeSkill(skill.appSlug)} className="font-medium after:absolute after:inset-0 focus-visible:outline-none">{skill.name}</Link>}
+                        title={<Link href={hrefOf(skill)} className="font-medium after:absolute after:inset-0 focus-visible:outline-none">{skill.name}</Link>}
                         tags={<CategoryChips categories={skill.categories} />}
                         caption={`${skill.publisher}에서 · ${skill.description}`}
                         trailing={skill.installed
                             ? <span className="px-2 text-[length:var(--ui-text-sm)] text-muted-foreground">설치됨</span>
-                            : <Button variant="secondary" size="sm" className="relative" nativeButton={false} render={<Link href={paths.storeSkill(skill.appSlug)} />}>추가</Button>}
+                            : <Button variant="secondary" size="sm" className="relative" nativeButton={false} render={<Link href={hrefOf(skill)} />}>추가</Button>}
                     />
                 </li>
             ))}
@@ -110,9 +113,9 @@ function FeaturedBanner({ skill }: { readonly skill: StoreSkill })
                 <span className="text-[length:var(--ui-text-sm)] opacity-80">{`From ${skill.publisher}`}</span>
                 <h2 className="text-[length:var(--ui-text-2xl)] font-medium">{skill.name}</h2>
                 <p className="line-clamp-2 max-w-2xl text-[length:var(--ui-text-sm)] opacity-90">{skill.description}</p>
-                <Button variant="secondary" size="sm" className="relative mt-2" nativeButton={false} render={<Link href={paths.storeSkill(skill.appSlug)} />}>추가</Button>
+                <Button variant="secondary" size="sm" className="relative mt-2" nativeButton={false} render={<Link href={hrefOf(skill)} />}>추가</Button>
             </div>
-            <Link href={paths.storeSkill(skill.appSlug)} aria-label={`${skill.name} 보기`} className="absolute inset-0 rounded-2xl focus-visible:outline-2 focus-visible:outline-ring" />
+            <Link href={hrefOf(skill)} aria-label={`${skill.name} 보기`} className="absolute inset-0 rounded-2xl focus-visible:outline-2 focus-visible:outline-ring" />
             <div aria-hidden className="hidden shrink-0 sm:block">{skill.logo === undefined ? <SkillTile /> : <LogoTile name={skill.appName} src={logoSrc(skill.logo)} />}</div>
         </section>
     );
@@ -149,12 +152,14 @@ export function SkillExplorePending()
 export function SkillExplore({ params, pathname }: { readonly params: ViewParams; readonly pathname: string })
 {
     const [apps, setApps] = useState<ReadonlyArray<StoreAppView> | undefined | null>(null);
+    const [standalone, setStandalone] = useState<ReadonlyArray<StandaloneSkillView>>([]);
     const [popularity, setPopularity] = useState<Readonly<Record<string, number>>>({});
     const sort: StoreSort = params.sort ?? "installs";
 
     useEffect(() =>
     {
         void read(Schema.Array(StoreAppView), paths.storeAppsApi()).then(setApps);
+        void read(Schema.Array(StandaloneSkillView), paths.storeStandaloneListApi()).then((found) => setStandalone(found ?? []));
         void read(StoreSkillUsage, paths.storeSkillUsageApi()).then((found) => setPopularity(found?.popularity ?? {}));
     }, []);
 
@@ -168,13 +173,13 @@ export function SkillExplore({ params, pathname }: { readonly params: ViewParams
         return params.section === undefined ? <SkillExplorePending /> : <ul aria-label="스토어의 스킬 목록" aria-busy className="flex flex-col"><PendingFlatRows /></ul>;
     }
 
-    const published = withPopularity(expandSkills(apps), popularity);
+    const published = withPopularity([...expandSkills(apps), ...expandStandalone(standalone)], popularity);
     const all = filterByCategory(published, params.category);
     const searching = params.query.trim() !== "" || params.sort !== undefined || params.category !== undefined;
 
     if (published.length === 0)
     {
-        return <EmptyState media={<Sparkles className="size-6" aria-hidden />} title="게시된 앱에 스킬이 없어요" description="앱이 스킬을 담아 게시하면 여기에 모여요." />;
+        return <EmptyState media={<Sparkles className="size-6" aria-hidden />} title="게시된 스킬이 없어요" description="앱이나 조직이 스킬을 게시하면 여기에 모여요." />;
     }
 
     const empty = <EmptyState media={<Sparkles className="size-6" aria-hidden />} title="찾는 스킬이 없어요" description="이름이나 카테고리를 다르게 골라 보세요." />;

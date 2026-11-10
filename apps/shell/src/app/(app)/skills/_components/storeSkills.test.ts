@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { exploreSections, expandSkills, featured, filterByCategory, filterSkills, sortSkills, withPopularity } from "./storeSkills";
+import { exploreSections, expandSkills, expandStandalone, featured, filterByCategory, filterSkills, sortSkills, withPopularity } from "./storeSkills";
 
 const app = (slug: string, name: string, skills: ReadonlyArray<readonly [string, string]>, installed?: boolean, installs = 0, publishedAt = "2026-01-01T00:00:00Z", categories?: ReadonlyArray<string>) => ({
     listing: { slug, publishedAt },
@@ -96,5 +96,13 @@ describe("스킬 탐색의 줄", () =>
 
         expect(sortSkills(list, "popular").map((row) => row.name)).toEqual(["비", "씨", "에이"]);
         expect(list.map((row) => row.runs)).toEqual([undefined, 9, 3]);
+    });
+
+    it("독립 스킬은 추가한 조직의 수가 설치 수이고 이 조직이 추가했으면 설치됨이다", () =>
+    {
+        const rows = expandStandalone([{ id: "l1", name: "weekly", description: "주간 보고", categories: ["글쓰기"], publisherName: "캠프라인", publishedAt: "2026-01-01T00:00:00Z", adds: 4, added: true }]);
+
+        expect(rows[0]).toMatchObject({ kind: "standalone", appSlug: "l1", name: "weekly", publisher: "캠프라인", installs: 4, installed: true, categories: ["글쓰기"] });
+        expect(withPopularity(rows, { l1: 9 })[0]?.runs).toBeUndefined();
     });
 });

@@ -85,6 +85,15 @@ export const paths = {
     apps: (view?: CustomizeView): string => withView("/apps", view),
     /** 앱 하나(스토어에 게시된 앱의 상세). `skills` 를 주면 스킬 탭이 열린 채로 연다 */
     /** 스킬 탐색에서 들어가는 상세. 같은 앱 상세를 스킬의 모양(「← Skills」 · 「추가」 · 탭 셋)으로 연다 */
+    /** 스토어에 게시된 독립 스킬의 상세 */
+    storeStandalone: (id: string): string => `/customize/skills/store/${enc(id)}`,
+    storeStandaloneApi: (id: string): string => `/api/store/skills/${enc(id)}`,
+    storeStandaloneListApi: (): string => "/api/store/skills",
+    skillPublishApi: (id: string): string => `/api/skills/${enc(id)}/publish`,
+    skillListingsApi: (): string => "/api/skill-listings",
+    skillListingApi: (id: string): string => `/api/skill-listings/${enc(id)}`,
+    skillReviewApi: (): string => "/api/skill-listings/review",
+    skillReviewDecisionApi: (id: string): string => `/api/skill-listings/review/${enc(id)}`,
     storeSkill: (slug: string): string => `/apps/${enc(slug)}?from=skills`,
     app: (slug: string, tab?: "skills"): string => `/apps/${enc(slug)}${tab === undefined ? "" : `?tab=${tab}`}`,
     /** 딥링크 「앱 열기」(ChatGPT 의 `?open_in_app`). 설치했으면 새 세션으로, 아니면 스토어로 간다 */

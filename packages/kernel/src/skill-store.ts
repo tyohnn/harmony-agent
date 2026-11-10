@@ -146,6 +146,8 @@ export interface StandaloneSkill
     readonly description: string;
     readonly categories: ReadonlyArray<string>;
     readonly publisherTenantId: string;
+    /** 올린 조직의 이름 */
+    readonly publisherName: string;
     readonly version: number;
     readonly publishedAt: string;
     readonly adds: number;
@@ -156,7 +158,8 @@ export interface StandaloneSkill
 export const standaloneSkills = async (config: KernelConfig): Promise<ReadonlyArray<StandaloneSkill>> =>
 {
     const published = await config.store.listSkillListings("published");
-    const [adds, mine] = await Promise.all([config.store.countSkillListingAdds(published.map((row) => row.id)), config.store.listTenantSkillAdds(config.tenantId)]);
+    const [adds, mine, tenants] = await Promise.all([config.store.countSkillListingAdds(published.map((row) => row.id)), config.store.listTenantSkillAdds(config.tenantId), config.store.listTenants()]);
+    const names = new Map(tenants.map((tenant) => [tenant.id, tenant.name]));
 
     return published.map((row) => ({
         id: row.id,
@@ -164,6 +167,7 @@ export const standaloneSkills = async (config: KernelConfig): Promise<ReadonlyAr
         description: row.description,
         categories: row.categories,
         publisherTenantId: row.publisherTenantId,
+        publisherName: names.get(row.publisherTenantId) ?? "조직",
         version: row.version,
         publishedAt: row.decidedAt ?? row.submittedAt,
         adds: adds[row.id] ?? 0,

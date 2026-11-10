@@ -152,3 +152,35 @@ export const StoreSkillUsage = Schema.Struct({
 });
 
 export type StoreSkillUsage = typeof StoreSkillUsage.Type;
+
+/** 스토어에 게시된 독립 스킬 한 줄(탐색에 앱의 스킬과 함께 선다). 파일은 싣지 않는다 */
+export const StandaloneSkillView = Schema.Struct({
+    id: Schema.String,
+    name: Schema.String,
+    description: Schema.String,
+    categories: Schema.Array(Schema.String),
+    publisherName: Schema.String,
+    version: Schema.Number,
+    publishedAt: Schema.String,
+    adds: Schema.Number,
+    added: Schema.Boolean,
+    fileCount: Schema.Number,
+});
+
+export type StandaloneSkillView = typeof StandaloneSkillView.Type;
+
+/** 이 조직이 올린 독립 스킬의 줄 */
+export const SkillListingRow = Schema.Struct({
+    id: Schema.String,
+    sourceSkillId: Schema.String,
+    name: Schema.String,
+    description: Schema.String,
+    version: Schema.Number,
+    categories: Schema.Array(Schema.String),
+    status: Schema.Literals(["submitted", "published", "rejected", "withdrawn"]),
+    submittedAt: Schema.String,
+    reason: Schema.optionalKey(Schema.String),
+    fileCount: Schema.Number,
+});
+
+export type SkillListingRow = typeof SkillListingRow.Type;
