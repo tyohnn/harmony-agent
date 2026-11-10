@@ -11,8 +11,11 @@ import { BODIES, droplet, dropletRadius, EXPRESSIONS, step, type Body, type Expr
  *    색(loam 의 `--chart-3` → `--chart-2`)을 칠한다.
  * ⚠ 매 틀은 React 상태가 아니라 ref 로 바로 고친다. 사이드바에서 늘 도는 얼굴이 화면을 다시 그리지 않게 한다.
  * ⚠ 작은 크기(32px 미만)는 사이드바 한 줄이다. 곁 방울과 빛을 빼고 눈 · 입을 굵게 그린다.
- * ⚠ 움직임 줄이기면 흔들림 없이 그 표정의 첫 모양으로 선다. 화면에 보이지 않으면 틀을 돌리지 않는다.
+ * ⚠ 움직임 줄이기면 흔들림 없이 그 표정의 첫 모양으로 선다. 화면에 보이지 않거나 탭이 숨으면 틀을 돌리지 않는다.
+ * ⚠ 흐림 필터는 그릴 때마다 비싸다. 사이드바처럼 늘 보이는 작은 얼굴은 초당 15틀만 그린다(`SMALL_FRAME_MS`).
  */
+const SMALL_FRAME_MS = 66;
+
 export function HarmonyFace({ mood = "idle", size = 20, className, label }: {
     readonly mood?: HarmonyMood;
     readonly size?: number;
@@ -42,6 +45,7 @@ export function HarmonyFace({ mood = "idle", size = 20, className, label }: {
         let body: Body = BODIES[moodRef.current];
         let visible = true;
         let frame = 0;
+        let drawnAt = 0;
         let blinkUntil = 0;
         let nextBlink = performance.now() + 1500 + Math.random() * 2500;
         const observer = new IntersectionObserver(([entry]) =>
@@ -113,8 +117,9 @@ export function HarmonyFace({ mood = "idle", size = 20, className, label }: {
 
         const loop = (now: number): void =>
         {
-            if (visible)
+            if (visible && !document.hidden && (!small || now - drawnAt >= SMALL_FRAME_MS))
             {
+                drawnAt = now;
                 draw(now);
             }
 
