@@ -97,7 +97,7 @@ export const issueText = (issue: typeof ScanIssue.Type): string =>
 
 /** 커넥터의 연결 방식을 한 줄로 */
 export const authLabel = (methods: ReadonlyArray<"oauth" | "api_key">): string =>
-    methods.length === 0 ? "연결 없이 써요" : methods.length === 2 ? "로그인 · API 키" : methods[0] === "oauth" ? "로그인" : "API 키";
+    methods.length === 0 ? "연결 없이 써요" : methods.length === 2 ? "로그인 · API 키" : methods[0] === "oauth" ? "로그인" : "API 키"; // ux-writing: 서비스가 사람에게 요구하는 이름 그대로다(API 키는 사람이 발급받아 넣는 값)
 
 /** 앱에 든 스킬 하나(묶음의 `skills/<이름>/SKILL.md`). 앱 개발자의 것이라 화면은 읽기 전용으로 보인다 */
 export const AppSkillView = Schema.Struct({ name: Schema.String, description: Schema.String });

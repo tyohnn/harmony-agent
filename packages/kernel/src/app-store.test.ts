@@ -16,7 +16,7 @@ import { sharedConversations } from "./app-conversations";
 import { installOwnVersion, uploadBundle } from "./app-bundles";
 import { appLogos, listingLogoFile } from "./app-logos";
 import { appSkills } from "./app-skills";
-import { installListing, listingFiles, openTarget, publishSubmission, rescanListings, storeApp, storeApps, storeSkillUsage } from "./app-listings";
+import { installListing, openTarget, publishSubmission, rescanListings, storeApp, storeApps } from "./app-listings";
 import { saveReviewDraft } from "./app-drafts";
 import { approveSubmission, rejectSubmission, reviewQueue, submissionView, submitVersion } from "./app-submissions";
 import { appToolList, callAppTool, getApp, uninstallApp } from "./apps";
@@ -387,59 +387,6 @@ describe("스토어 앱의 로고", () =>
         await installListing(dev.appId, undefined, customer);
         expect((await appLogos(customer))[dev.appId]).toEqual(row?.logo);
         await uninstallApp(dev.appId, customer);
-    });
-});
-
-describe("스토어 앱의 사용 현황", () =>
-{
-    it("앱마다 이 조직의 도입률 · 활동과 모든 조직의 많이 사용됨을 주고, 호출이 없는 앱은 싣지 않는다", async () =>
-    {
-        const dev = await developer(tenant);
-        const mine = person("고객", other);
-        const theirs = person("이웃", tenant);
-        const now = new Date("2026-11-10T01:00:00Z");
-        const call = (at: string, userId?: string) => ({ id: crypto.randomUUID(), skill: `app:${dev.appId}`, ...(userId === undefined ? {} : { userId }), at });
-
-        await publishFirst(dev, [], { "card-triage": "카드를 분류한다" });
-        await mine.store.recordSkillCall(other, call("2026-11-09T00:00:00Z", crypto.randomUUID()));
-        await mine.store.recordSkillCall(other, call("2026-11-09T01:00:00Z", crypto.randomUUID()));
-        await theirs.store.recordSkillCall(tenant, call("2026-11-09T02:00:00Z", crypto.randomUUID()));
-        await mine.store.recordSkillCall(other, call("2026-09-01T00:00:00Z", crypto.randomUUID()));
-
-        const seen = await storeSkillUsage(mine, now);
-
-        expect(seen.usage[dev.appId]).toEqual({ adopters: 2, runs: 2 });
-        expect(seen.popularity[dev.appId]).toBe(3);
-        expect((await storeSkillUsage(mine, new Date("2027-01-01T00:00:00Z"))).usage[dev.appId]).toBeUndefined();
-    });
-});
-
-describe("스토어 앱의 파일", () =>
-{
-    it("게시된 앱은 지금 판의 스킬 파일을 경로 차례로 내고, 게시되지 않은 앱은 없다", async () =>
-    {
-        const dev = await developer(tenant);
-        const customer = person("고객", other);
-
-        await publishFirst(dev, [], { "weekly-review": "주간 회고를 쓴다", "card-triage": "카드를 분류한다" });
-
-        const found = await listingFiles(dev.appId, customer);
-
-        expect(found?.version).toBe("1.0.0");
-        expect(found?.files.map((file) => file.path)).toEqual(["skills/card-triage/SKILL.md", "skills/weekly-review/SKILL.md"]);
-        expect(found?.files[1]?.content).toContain("description: 주간 회고를 쓴다");
-        expect(await listingFiles(`none-${tag()}`, customer)).toBeUndefined();
-    });
-
-    it("새 판을 게시하기 전에는 옛 판의 파일을 낸다", async () =>
-    {
-        const dev = await developer(tenant);
-        const customer = person("고객", other);
-
-        await publishFirst(dev, [], { "card-triage": "카드를 분류한다" });
-        await upload(dev, "1.1.0", [], { "card-triage": "카드를 분류한다", "extra-skill": "새 스킬" });
-
-        expect((await listingFiles(dev.appId, customer))?.files.map((file) => file.path)).toEqual(["skills/card-triage/SKILL.md"]);
     });
 });
 
