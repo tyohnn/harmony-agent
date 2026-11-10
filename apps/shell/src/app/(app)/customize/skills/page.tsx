@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 
 import { SkillsView } from "@/components/customize/CustomizeViews";
+import { CustomizeTabs } from "@/components/customize/CustomizeTabs";
 import { PageTransition } from "@/components/screen/PageTransition";
 import { ScreenPending } from "@/components/screen/ScreenFrame";
 
@@ -13,5 +14,5 @@ export const metadata: Metadata = { title: "스킬" };
  */
 export default function SkillsPage({ searchParams }: { readonly searchParams: Promise<{ view?: string; q?: string }> })
 {
-    return <PageTransition><Suspense fallback={<ScreenPending title="스킬" />}><SkillsView searchParams={searchParams} /></Suspense></PageTransition>;
+    return <PageTransition><Suspense fallback={<ScreenPending title="사용자 지정"><CustomizeTabs /></ScreenPending>}><SkillsView searchParams={searchParams} /></Suspense></PageTransition>;
 }

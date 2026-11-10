@@ -62,7 +62,7 @@ export function SharedScreen({ params }: { readonly params: Promise<{ id: string
         <ScreenFrame title={share.snapshot.appName}>
             <div data-slot="shared-screen" className="flex flex-col gap-3">
                 <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">{LABELS.by(share.createdByName, monthDay(share.updatedAt))} · {LABELS.note}</p>
-                <SharedWidgetFrame share={share} sandbox={sandbox} />
+                <SharedWidgetFrame snapshot={share.snapshot} frameId={share.toolUseId} sandbox={sandbox} />
             </div>
         </ScreenFrame>
     );

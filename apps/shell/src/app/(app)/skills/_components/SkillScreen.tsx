@@ -1,6 +1,7 @@
 "use client";
 
 import { use, useCallback, useEffect, useState, type ReactNode } from "react";
+import { Schema } from "effect";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
@@ -26,10 +27,13 @@ import { MoreHorizontal, Sparkles } from "@os-playground/ui/icons";
 import { PendingSection } from "@/components/screen/Pending";
 import { archiveSkill, skillDetail, type SkillDetail } from "@/lib/attachApi";
 import { paths } from "@/lib/paths";
+import { read, send } from "@/lib/request";
+import { SkillListingRow } from "@/lib/store";
 import { useNowOnce } from "@/lib/useNow";
 
 import { since } from "../../agents/_components/labels";
 import { SkillContentTab } from "./SkillContentTab";
+import { SkillPublishDialog } from "./SkillPublishDialog";
 import { SkillOverviewTab } from "./SkillOverviewTab";
 import { SkillVersionsTab } from "./SkillVersionsTab";
 import { ErrorText } from "@/components/screen/ErrorText";
@@ -87,13 +91,21 @@ export function SkillScreen({ params }: { readonly params: Promise<{ id: string 
     const [tab, setTab] = useState("overview");
     const [problem, setProblem] = useState<string | null>(null);
     const [archiving, setArchiving] = useState(false);
+    const [publishing, setPublishing] = useState(false);
+    const [listing, setListing] = useState<SkillListingRow | undefined>(undefined);
 
     const load = useCallback((): void =>
     {
         void skillDetail(id).then((sent) => setDetail(sent.ok ? sent.value : sent.status === 404 ? undefined : null));
     }, [id]);
 
+    const loadListing = useCallback((): void =>
+    {
+        void read(Schema.Array(SkillListingRow), paths.skillListingsApi()).then((rows) => setListing(rows?.find((each) => each.sourceSkillId === id && (each.status === "submitted" || each.status === "published"))));
+    }, [id]);
+
     useEffect(load, [load]);
+    useEffect(loadListing, [loadListing]);
 
     if (detail === undefined)
     {
@@ -115,15 +127,22 @@ export function SkillScreen({ params }: { readonly params: Promise<{ id: string 
             actions={detail.archived
                 ? <Badge variant="secondary">보관됨</Badge>
                 : (
-                    <DropdownMenu>
-                        <DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label="더 보기" />}><MoreHorizontal aria-hidden /></DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                            <DropdownMenuItem onClick={() => setArchiving(true)}>보관하기</DropdownMenuItem>
-                        </DropdownMenuContent>
-                    </DropdownMenu>
+                    <>
+                        {listing === undefined ? null : <Badge variant="secondary">{listing.status === "submitted" ? "스토어 심사 중" : "스토어에 게시됨"}</Badge>}
+                        <DropdownMenu>
+                            <DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label="더 보기" />}><MoreHorizontal aria-hidden /></DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                                {listing === undefined
+                                    ? <DropdownMenuItem onClick={() => setPublishing(true)}>스토어에 올리기</DropdownMenuItem>
+                                    : <DropdownMenuItem onClick={() => void send(Schema.Unknown, paths.skillListingApi(listing.id), { method: "DELETE" }).then(loadListing)}>스토어에서 거두기</DropdownMenuItem>}
+                                <DropdownMenuItem onClick={() => setArchiving(true)}>보관하기</DropdownMenuItem>
+                            </DropdownMenuContent>
+                        </DropdownMenu>
+                    </>
                 )}
         >
             {problem === null ? null : <ErrorText size="sm">{problem}</ErrorText>}
+            <SkillPublishDialog skillId={id} open={publishing} onOpenChange={setPublishing} onSent={loadListing} />
             <Tabs value={tab} onValueChange={(next) => setTab(String(next))} className="pt-6">
                 {TABS(false)}
                 <TabsContent value="overview"><SkillOverviewTab detail={detail} onVersions={() => setTab("versions")} /></TabsContent>

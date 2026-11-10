@@ -15,10 +15,11 @@ import { kernelEnv, kernelFor, type KernelConfig, type KernelEnv } from "./confi
 import { createOrganization } from "./organizations";
 import { forgetSessions } from "./sessions";
 import { createTeam } from "./teams";
+import { publicShare, publishShare, unpublishShare } from "./widget-share-links";
 import { myWidgetShare, revokeShare, shareWidget, widgetShare } from "./widget-shares";
 
 /**
- * 앱 화면의 공유(2026-11-10, 3a). 세션은 차례를 돌리지 않고 장부에 `app.widget` 사건을 바로 적어 세운다. 앱 서버는 이 테스트가 띄우는 작은 MCP 서버이고
+ * 앱 화면의 공유(2026-11-10, 3a)와 공개 링크(3b). 세션은 차례를 돌리지 않고 장부에 `app.widget` 사건을 바로 적어 세운다. 앱 서버는 이 테스트가 띄우는 작은 MCP 서버이고
  * 화면의 틀을 몇 번 읽었는지 센다.
  */
 const NOW = new Date("2026-11-10T09:00:00.000Z");
@@ -228,5 +229,125 @@ describe("앱 화면 공유", () =>
         expect(await widgetShare(shareId, seoyeon)).toMatchObject({ ok: true, value: { snapshot: { appName: "할 일 카드", resource: { html: "<html>보드</html>" } } } });
         expect(reads).toBe(before);
         expect(await shareWidget(await sessionWithWidget(), "toolu_board", { confirm: false }, jisu)).toEqual({ ok: false, reason: "unavailable" });
+    });
+});
+
+describe("앱 화면 공유의 공개 링크", () =>
+{
+    beforeAll(async () =>
+    {
+        expect((await installApp({ id: "share-todo", name: "할 일 카드", server: { url: `http://127.0.0.1:${(server.address() as AddressInfo).port}/mcp` }, permissions: [] }, jisu, NOW)).ok).toBe(true);
+    });
+
+    const sharedBy = async (who: KernelConfig, extra: Parameters<typeof sessionWithWidget>[0] = {}): Promise<string> =>
+    {
+        const shared = await shareWidget(await sessionWithWidget(extra), "toolu_board", { confirm: true }, who, NOW);
+
+        return shared.ok ? shared.value.id : "";
+    };
+
+    const tokenOf = async (shareId: string, who: KernelConfig = jisu): Promise<string> =>
+    {
+        const published = await publishShare(shareId, { confirm: true }, who, NOW);
+
+        return published.ok ? published.value.token : "";
+    };
+
+    it("공유를 공개하면 열쇠를 한 번 돌려주고, 그 열쇠로 로그인 없이 복사본을 연다 — 앱 서버를 부르지 않고, 공유 번호 · 만든 사람 · 세션은 싣지 않는다", async () =>
+    {
+        const shareId = await sharedBy(jisu);
+        const published = await publishShare(shareId, { confirm: false }, jisu, NOW);
+        const token = published.ok ? published.value.token : "";
+        const before = reads;
+        const opened = await publicShare(token, env.store);
+
+        expect(published).toMatchObject({ ok: true, value: { share: { id: shareId, publicSince: NOW.toISOString() } } });
+        expect(token).toMatch(/^[A-Za-z0-9_-]{43}$/);
+        expect(opened).toEqual({ ok: true, value: { appName: "할 일 카드", sharedAt: NOW.toISOString(), snapshot: expect.objectContaining({ result: RESULT }) } });
+        expect(JSON.stringify(opened)).not.toContain(shareId);
+        expect(JSON.stringify(opened)).not.toContain(JISU.userId);
+        expect(reads).toBe(before);
+        expect(await widgetShare(shareId, seoyeon)).toMatchObject({ ok: true, value: { publicSince: NOW.toISOString() } });
+    });
+
+    it("공개를 끄면 그 열쇠는 404 이고, 다시 켜면 새 열쇠다 — 옛 링크는 살아나지 않는다", async () =>
+    {
+        const shareId = await sharedBy(jisu);
+        const first = await tokenOf(shareId);
+
+        expect(await unpublishShare(shareId, jisu)).toMatchObject({ ok: true, value: { id: shareId } });
+        expect(await publicShare(first, env.store)).toEqual({ ok: false, reason: "missing" });
+
+        const second = await tokenOf(shareId);
+
+        expect(second).not.toBe(first);
+        expect(await publicShare(first, env.store)).toEqual({ ok: false, reason: "missing" });
+        expect(await publicShare(second, env.store)).toMatchObject({ ok: true });
+    });
+
+    it("공유를 끝내면 공개 링크도 404 다", async () =>
+    {
+        const shareId = await sharedBy(jisu);
+        const token = await tokenOf(shareId);
+
+        await revokeShare(shareId, jisu);
+
+        expect(await publicShare(token, env.store)).toEqual({ ok: false, reason: "missing" });
+    });
+
+    it("만든 사람이 조직에서 빠지면 공개 링크도 404 다 — 조직 안 공유와 같은 수명이다", async () =>
+    {
+        const leaver = { userId: "00000000-0000-4000-8000-0000000006a5", name: "정하람" };
+
+        await env.store.ensureMember(jisu.tenantId, { userId: leaver.userId, role: "member", name: leaver.name }, NOW.toISOString());
+
+        const who = person(jisu.tenantId, leaver);
+        const token = await tokenOf(await sharedBy(who), who);
+
+        expect(await publicShare(token, env.store)).toMatchObject({ ok: true });
+        await env.store.removeMember(jisu.tenantId, leaver.userId, NOW.toISOString());
+        expect(await publicShare(token, env.store)).toEqual({ ok: false, reason: "missing" });
+    });
+
+    it("다른 구성원은 공개를 켜거나 끄지 못하고(forbidden), 다른 조직의 사람에게는 404 다. 조직 소유자는 남의 공유도 끈다", async () =>
+    {
+        const shareId = await sharedBy(seoyeon);
+
+        expect(await publishShare(shareId, { confirm: true }, person(jisu.tenantId, JISU), NOW)).toEqual({ ok: false, reason: "forbidden" });
+        expect(await publishShare(shareId, { confirm: true }, outsider, NOW)).toEqual({ ok: false, reason: "missing" });
+
+        const token = await tokenOf(shareId, seoyeon);
+
+        expect(await unpublishShare(shareId, person(jisu.tenantId, JISU))).toEqual({ ok: false, reason: "forbidden" });
+        expect(await unpublishShare(shareId, outsider)).toEqual({ ok: false, reason: "missing" });
+        expect(await unpublishShare(shareId, jisu)).toMatchObject({ ok: true });
+        expect(await publicShare(token, env.store)).toEqual({ ok: false, reason: "missing" });
+    });
+
+    it("DM · 비공개 채널의 화면은 공개할 때도 확인이 필요하다. 공개 채널과 배포의 조직 세션은 확인 없이 공개한다", async () =>
+    {
+        const secret = await createTeam("공개 전 비공개", jisu, NOW, { visibility: "private" });
+        const open = await createTeam("공개 전 공개", jisu, NOW, { visibility: "public" });
+        const dm = await sharedBy(jisu, { openedBy: JISU.userId, header: { dm: true } });
+        const hidden = await sharedBy(jisu, { header: { channel: { key: `team:${secret?.id ?? ""}` } } });
+
+        for (const shareId of [dm, hidden])
+        {
+            expect(await publishShare(shareId, { confirm: false }, jisu, NOW)).toEqual({ ok: false, reason: "needs-confirm" });
+            expect(await publishShare(shareId, { confirm: true }, jisu, NOW)).toMatchObject({ ok: true });
+        }
+
+        expect(await publishShare(await sharedBy(jisu, { header: { channel: { key: `team:${open?.id ?? ""}` } } }), { confirm: false }, jisu, NOW)).toMatchObject({ ok: true });
+        expect(await publishShare(await sharedBy(jisu), { confirm: false }, jisu, NOW)).toMatchObject({ ok: true });
+    });
+
+    it("틀린 열쇠와 모양이 틀린 열쇠는 404 이고, 어느 조직의 공유인지 말하지 않는다", async () =>
+    {
+        const token = await tokenOf(await sharedBy(jisu));
+
+        for (const wrong of ["", "짧다", `${token}x`, token.replace(/^./, (first) => (first === "A" ? "B" : "A")), "../../etc/passwd"])
+        {
+            expect(await publicShare(wrong, env.store)).toEqual({ ok: false, reason: "missing" });
+        }
     });
 });

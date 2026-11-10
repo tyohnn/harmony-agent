@@ -65,6 +65,8 @@ export const paths = {
     session: (id: string): string => `/sessions/${enc(id)}`,
     /** 공유한 앱 화면 하나(2026-11-10, 3a). 같은 조직의 사람만 연다 */
     sharedWidget: (id: string): string => `/shared/${enc(id)}`,
+    /** 공개 링크로 여는 공유한 화면(3b). 셸 밖이고 로그인 없이 열린다 */
+    publicWidget: (token: string): string => `/p/${enc(token)}`,
     projects: (): string => "/projects",
     project: (id: string): string => `/projects/${enc(id)}`,
     agents: (): string => "/agents",
@@ -86,6 +88,17 @@ export const paths = {
     /** 앱 › 앱. 「내 항목」은 설치한 앱이고 `store` 면 「스토어」(옛 스토어의 앱 탭)다 */
     apps: (view?: CustomizeView): string => withView("/apps", view),
     /** 앱 하나(스토어에 게시된 앱의 상세). `skills` 를 주면 스킬 탭이 열린 채로 연다 */
+    /** 스킬 탐색에서 들어가는 상세. 같은 앱 상세를 스킬의 모양(「← Skills」 · 「추가」 · 탭 셋)으로 연다 */
+    /** 스토어에 게시된 독립 스킬의 상세 */
+    storeStandalone: (id: string): string => `/customize/skills/store/${enc(id)}`,
+    storeStandaloneApi: (id: string): string => `/api/store/skills/${enc(id)}`,
+    storeStandaloneListApi: (): string => "/api/store/skills",
+    skillPublishApi: (id: string): string => `/api/skills/${enc(id)}/publish`,
+    skillListingsApi: (): string => "/api/skill-listings",
+    skillListingApi: (id: string): string => `/api/skill-listings/${enc(id)}`,
+    skillReviewApi: (): string => "/api/skill-listings/review",
+    skillReviewDecisionApi: (id: string): string => `/api/skill-listings/review/${enc(id)}`,
+    storeSkill: (slug: string): string => `/apps/${enc(slug)}?from=skills`,
     app: (slug: string, tab?: "skills"): string => `/apps/${enc(slug)}${tab === undefined ? "" : `?tab=${tab}`}`,
     /** 딥링크 「앱 열기」(ChatGPT 의 `?open_in_app`). 설치했으면 새 세션으로, 아니면 스토어로 간다 */
     openApp: (appId: string, prompt?: string): string => `/apps/open/${enc(appId)}${prompt === undefined ? "" : `?prompt=${enc(prompt)}`}`,
@@ -96,6 +109,8 @@ export const paths = {
     /** 사용자 지정 › 스킬. 「내 항목」은 독립 스킬(판이 쌓인다)과 설치한 앱에 든 스킬이고 `store` 면 「스토어」(게시된 앱에 든 스킬)다 */
     skills: (view?: CustomizeView): string => withView("/customize/skills", view),
     skill: (id: string): string => `/customize/skills/${enc(id)}`,
+    /** 사용자 지정 › 스킬 › 업로드(`.md` · `.zip` · `.skill` 파일로 스킬을 더한다) */
+    skillUpload: (): string => "/customize/skills/upload",
     /** 사용자 지정 › 커넥터. 「내 항목」은 내 연결이고 `store` 면 「스토어」(옛 스토어의 커넥터 탭)다 */
     connectors: (view?: CustomizeView): string => withView("/customize/connectors", view),
     /** 커넥터 하나(스토어에서 고른 카탈로그 커넥터의 상세) */
@@ -238,6 +253,10 @@ export const paths = {
     /** 제출 하나와 상태 옮기기 */
     /** 스토어의 앱 탭과 앱 하나(`GET`) · 설치하기(`POST`) */
     storeAppsApi: (): string => "/api/store/apps",
+    /** 스토어 앱의 지금 판의 파일(스킬마다의 SKILL.md) */
+    storeAppFilesApi: (slug: string): string => `/api/store/apps/${enc(slug)}/files`,
+    /** 스토어 앱마다 사용 현황(도입률 · 활동 · 많이 사용됨) */
+    storeSkillUsageApi: (): string => "/api/store/skill-usage",
     storeAppApi: (slug: string): string => `/api/store/apps/${enc(slug)}`,
     /** 스토어 앱의 로고. 판 번호를 붙여 새 판이 게시되면 다시 받는다 */
     storeAppLogoApi: (slug: string, versionId: string): string => `/api/store/apps/${enc(slug)}/logo?v=${enc(versionId)}`,
@@ -267,6 +286,8 @@ export const paths = {
     commentApi: (threadId: string, commentId: string): string => `/api/comments/${enc(threadId)}/${enc(commentId)}`,
     widgetShareApi: (sessionId: string, toolUseId: string): string => `/api/sessions/${enc(sessionId)}/widgets/${enc(toolUseId)}/share`,
     shareApi: (id: string): string => `/api/shares/${enc(id)}`,
+    sharePublicApi: (id: string): string => `/api/shares/${enc(id)}/public`,
+    publicShareApi: (token: string): string => `/api/public/shares/${enc(token)}`,
     /** 세션의 파일 하나를 내려받는 서명한 주소 */
     attachmentUrlApi: (sessionId: string, fileId: string): string => `/api/sessions/${enc(sessionId)}/attachments/${enc(fileId)}/url`,
     teamsApi: (): string => "/api/teams",

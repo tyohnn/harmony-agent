@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { allowOf, VIEW_SANDBOX } from "./sandbox";
-import { canRevokeShare, readSnapshot, SHARED_VIEW_SANDBOX, SNAPSHOT_MAX, shareNeedsConfirm, sharedViewAllows, snapshotOf, type SharedWidget } from "./share";
+import { canManageShare, publicShareView, readSnapshot, SHARED_VIEW_SANDBOX, SNAPSHOT_MAX, shareNeedsConfirm, sharedViewAllows, snapshotOf, type SharedWidget } from "./share";
 import { cspOf } from "./widget";
 
 const widget: SharedWidget = {
@@ -99,11 +99,27 @@ describe("화면 공유의 판정", () =>
         expect(shareNeedsConfirm("org")).toBe(false);
     });
 
-    it("공유를 끝낼 수 있는 사람은 만든 사람과 조직 소유자다. 다른 구성원은 끝내지 못한다", () =>
+    it("공유를 끝내고 공개 링크를 켜고 끌 수 있는 사람은 만든 사람과 조직 소유자다. 다른 구성원은 하지 못한다", () =>
     {
-        expect(canRevokeShare({ createdBy: "u1" }, { userId: "u1", owner: false })).toBe(true);
-        expect(canRevokeShare({ createdBy: "u1" }, { userId: "u2", owner: true })).toBe(true);
-        expect(canRevokeShare({ createdBy: "u1" }, { userId: "u2", owner: false })).toBe(false);
+        expect(canManageShare({ createdBy: "u1" }, { userId: "u1", owner: false })).toBe(true);
+        expect(canManageShare({ createdBy: "u1" }, { userId: "u2", owner: true })).toBe(true);
+        expect(canManageShare({ createdBy: "u1" }, { userId: "u2", owner: false })).toBe(false);
+    });
+
+    it("공개 링크로 보는 화면에는 앱 이름 · 공유한 때 · 복사본만 실리고 공유 번호 · 만든 사람 · 세션 · 화면 번호는 실리지 않는다 — 조직 밖 사람에게 조직 안의 식별자를 흘리지 않는다", () =>
+    {
+        const made = snapshotOf(widget, { done: [] }, resource, "할 일 카드");
+
+        if (!made.ok)
+        {
+            throw new Error("복사본을 짓지 못했다");
+        }
+
+        const share = { id: "share-1", sessionId: "session-1", toolUseId: "toolu_board", createdBy: "u1", createdAt: "2026-11-09T00:00:00.000Z", updatedAt: "2026-11-10T00:00:00.000Z", snapshot: made.snapshot };
+        const shown = publicShareView(share);
+
+        expect(shown).toEqual({ appName: "할 일 카드", sharedAt: "2026-11-10T00:00:00.000Z", snapshot: made.snapshot });
+        expect(JSON.stringify(shown)).not.toMatch(/share-1|session-1|u1"/);
     });
 
     it("공유한 화면은 도구 부르기 · 상태 저장 · 말 보내기 · 파일 올리기 · 표시 방식 바꾸기를 거절하고, 바깥 링크 열기만 사람에게 묻는다 — 보기만 하는 화면이다", () =>

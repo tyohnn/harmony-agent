@@ -1,0 +1,199 @@
+"use client";
+
+import { useRef, useState, type DragEvent } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import JSZip from "jszip";
+
+import { Button } from "@os-playground/ui/components/button";
+import { File as FileIcon, Upload, X } from "@os-playground/ui/icons";
+
+import { ScreenFrame } from "@/components/screen/ScreenFrame";
+import { createSkill, type SkillSource } from "@/lib/attachApi";
+import { paths } from "@/lib/paths";
+import { sizeLabel } from "@/lib/skillFolder";
+
+import { findSkillRoot, readSkillMd, uploadKind } from "./skillUpload";
+
+/**
+ * 스킬 업로드(실물 Claude 의 같은 화면). 파일을 끌어 놓거나 골라 한 번에 여럿을 올린다. 파일 하나가 스킬 하나이고, 파일마다 결과가 따로 선다.
+ *
+ * ⚠ 하나라도 실패하면 화면에 남아 까닭을 보이고, 올라간 파일은 목록에서 빠진다. 모두 올라가면 스킬 목록으로 간다.
+ */
+interface Picked
+{
+    readonly key: number;
+    readonly file: File;
+    readonly problem?: string;
+}
+
+type Outcome = { readonly ok: true } | { readonly ok: false; readonly reason: string };
+
+const upload = async (file: File): Promise<Outcome> =>
+{
+    const kind = uploadKind(file.name);
+
+    if (kind === undefined)
+    {
+        return { ok: false, reason: ".md · .zip · .skill 파일만 올릴 수 있어요." };
+    }
+
+    let source: SkillSource;
+    let text: string;
+
+    if (kind === "md")
+    {
+        text = await file.text();
+        source = { kind: "text", content: text };
+    }
+    else
+    {
+        const zip = await JSZip.loadAsync(await file.arrayBuffer()).catch(() => undefined);
+
+        if (zip === undefined)
+        {
+            return { ok: false, reason: "압축 파일을 열지 못했어요. 파일이 깨졌는지 확인해 주세요." };
+        }
+
+        const names = Object.values(zip.files).filter((entry) => !entry.dir).map((entry) => entry.name);
+        const root = findSkillRoot(names.map((path) => ({ path, size: 0 })));
+
+        if (!root.ok)
+        {
+            return root;
+        }
+
+        const files = (await Promise.all(root.paths.map(async (path) => ({ path, file: await zip.file(`${root.prefix}${path}`)?.async("blob") }))))
+            .flatMap((each) => (each.file === undefined ? [] : [{ path: each.path, file: each.file }]));
+        // 풀기 전에는 크기를 모르므로, 푼 크기로 한도를 한 번 더 본다
+        const sized = findSkillRoot(files.map((each) => ({ path: each.path, size: each.file.size })));
+
+        if (!sized.ok)
+        {
+            return sized;
+        }
+
+        const entry = files.find((each) => each.path === "SKILL.md");
+
+        text = entry === undefined ? "" : await entry.file.text();
+        source = { kind: "folder", files };
+    }
+
+    const read = readSkillMd(text);
+
+    if (!read.ok)
+    {
+        return read;
+    }
+
+    const sent = await createSkill(read.name, source);
+
+    return sent.ok ? { ok: true } : { ok: false, reason: sent.error };
+};
+
+export function SkillUploadScreen()
+{
+    const router = useRouter();
+    const input = useRef<HTMLInputElement | null>(null);
+    const serial = useRef(0);
+    const [picked, setPicked] = useState<ReadonlyArray<Picked>>([]);
+    const [over, setOver] = useState(false);
+    const [busy, setBusy] = useState(false);
+
+    const add = (list: ReadonlyArray<File>): void =>
+    {
+        setPicked((current) => [...current, ...list.map((file) => ({ key: (serial.current += 1), file }))]);
+    };
+
+    const drop = (event: DragEvent<HTMLDivElement>): void =>
+    {
+        event.preventDefault();
+        setOver(false);
+        add([...event.dataTransfer.files]);
+    };
+
+    const send = (): void =>
+    {
+        setBusy(true);
+        void Promise.all(picked.map(async (each) => ({ each, outcome: await upload(each.file) }))).then((results) =>
+        {
+            const failed = results.flatMap(({ each, outcome }) => (outcome.ok ? [] : [{ ...each, problem: outcome.reason }]));
+
+            setBusy(false);
+
+            if (failed.length === 0)
+            {
+                router.push(paths.skills());
+
+                return;
+            }
+
+            setPicked(failed);
+        });
+    };
+
+    return (
+        <ScreenFrame title="스킬 업로드" back={{ label: "스킬", href: paths.skills() }}>
+            <section aria-label="스킬 파일" className="flex flex-col gap-2">
+                <h2 className="text-[length:var(--ui-text-sm)] font-medium">스킬 파일</h2>
+                <div
+                    data-slot="skill-drop"
+                    data-over={over || undefined}
+                    className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-border px-4 py-10 text-center data-over:border-ring data-over:bg-muted/40"
+                    onDragOver={(event) =>
+                    {
+                        event.preventDefault();
+                        setOver(true);
+                    }}
+                    onDragLeave={() => setOver(false)}
+                    onDrop={drop}
+                >
+                    <Upload className="size-5 text-muted-foreground" aria-hidden />
+                    <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">
+                        스킬 파일을 여기로 끌어 놓거나{" "}
+                        <button type="button" className="underline hover:text-foreground" onClick={() => input.current?.click()}>찾아보기</button>
+                        
+                    </p>
+                    <input
+                        ref={input}
+                        type="file"
+                        hidden
+                        multiple
+                        accept=".md,.zip,.skill"
+                        aria-label="스킬 파일 고르기"
+                        onChange={(event) =>
+                        {
+                            add([...(event.target.files ?? [])]);
+                            event.target.value = "";
+                        }}
+                    />
+                </div>
+                <ul className="list-disc pl-5 text-[length:var(--ui-text-sm)] text-muted-foreground">
+                    <li>.md 파일 맨 위에 name과 description을 적어 주세요.</li>
+                    <li>.zip · .skill 파일에는 SKILL.md가 들어 있어야 해요.</li>
+                </ul>
+            </section>
+            {picked.length === 0
+                ? null
+                : (
+                    <ul aria-label="고른 파일" className="flex flex-col">
+                        {picked.map((each) => (
+                            <li key={each.key} className="flex items-center gap-3 border-b border-border px-1 py-2">
+                                <FileIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+                                <div className="flex min-w-0 flex-1 flex-col">
+                                    <span className="truncate text-[length:var(--ui-text-sm)]">{each.file.name}<span className="text-muted-foreground">{` · ${sizeLabel(each.file.size)}`}</span></span>
+                                    {each.problem === undefined ? null : <span role="alert" className="text-[length:var(--ui-text-sm)] text-destructive">{each.problem}</span>}
+                                </div>
+                                <Button type="button" variant="ghost" size="icon-sm" aria-label={`${each.file.name} 빼기`} disabled={busy} onClick={() => setPicked(picked.filter((other) => other.key !== each.key))}><X aria-hidden /></Button>
+                            </li>
+                        ))}
+                    </ul>
+                )}
+            <div className="flex items-center gap-2">
+                <Button disabled={picked.length === 0 || busy} onClick={send}>업로드하기</Button>
+                <Button variant="ghost" nativeButton={false} render={<Link href={paths.skills()} />}>닫기</Button>
+                {picked.length === 0 ? <span className="text-[length:var(--ui-text-sm)] text-muted-foreground">파일을 골라 주세요.</span> : null}
+            </div>
+        </ScreenFrame>
+    );
+}

@@ -56,6 +56,7 @@ export { catalogConnector, CONNECTOR_CATALOG } from "./connector-catalog";
 export type { CatalogEntry } from "./connector-catalog";
 export { readPublisher } from "./publisher";
 export type { NewPublisher, Publisher, PublisherInput } from "./publisher";
+export { CATEGORY_LIMIT, categoriesOf, categoryChip, readCategories, STORE_CATEGORIES } from "./category";
 export { BUNDLE_TEXT_LIMIT, bundleIssueText, bundleManifest, frontmatter, normalizePaths, OUR_EXTENSION, readBundle, SKILL_LIMIT } from "./bundle";
 export { checkLogo, LOGO_LIMIT } from "./bundle-logo";
 export type { AppLogo, BundleLogo, LogoCheck, LogoType } from "./bundle-logo";
@@ -80,5 +81,5 @@ export { agentChoiceWidens, orgLimitOf, orgLimitText, gateOfTools, narrowToolPol
 export type { AgentChoice, Narrowed, OrgLimit, ToolHints, ToolGates, ToolKind, ToolPermission, ToolPermissionChange, ToolPolicy } from "./tool-permission";
 export { ANCHOR_LABEL_MAX, ANCHOR_REF_MAX, ANCHOR_TEXT_MAX, awaitingAgent, CALL_EXCERPT_MAX, COMMENT_MAX, commentCall, completeMention, mentionsAgent, viaLabel, pinsOf, readAnchor, readAnchorRect, readCommentBody, threadsInView } from "./comment";
 export type { AnchorPoint, AnchorRect, CommentBody, ThreadFilter, ThreadScope, WidgetAnchor, WidgetComment, WidgetCommentThread, WidgetPin, WidgetThreadView } from "./comment";
-export { canRevokeShare, readSnapshot, SHARED_VIEW_SANDBOX, SNAPSHOT_MAX, shareNeedsConfirm, sharedViewAllows, snapshotOf, WidgetSnapshotSchema } from "./share";
-export type { SharedWidget, ShareSource, SnapshotOutcome, SnapshotResource, WidgetSnapshot } from "./share";
+export { canManageShare, publicShareView, readSnapshot, SHARED_VIEW_SANDBOX, SNAPSHOT_MAX, shareNeedsConfirm, sharedViewAllows, snapshotOf, WidgetSnapshotSchema } from "./share";
+export type { PublicWidgetShare, SharedWidget, ShareSource, SnapshotOutcome, SnapshotResource, WidgetSnapshot } from "./share";

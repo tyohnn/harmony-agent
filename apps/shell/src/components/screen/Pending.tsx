@@ -74,6 +74,30 @@ export function PendingCardRows({ tile = false, detail = true }: { readonly tile
     );
 }
 
+/**
+ * 테두리 아래선만 있는 납작한 줄(`SkillsScreen` 의 `Row`)이 오기 전의 줄. 카드가 아니라 같은 줄 틀(`px-1 py-3` · 아래선)에 선다.
+ *
+ * ⚠ 채운 줄과 높이를 맞추려고 타일 · 이름 · 설명 한 줄을 모두 세운다.
+ */
+export function PendingFlatRows()
+{
+    return (
+        <>
+            {[6, 9].map((length) => (
+                <li key={length} aria-hidden>
+                    <div className="flex items-center gap-3 border-b border-border px-1 py-3">
+                        <LogoTilePending />
+                        <div className="flex min-w-0 flex-1 flex-col">
+                            <span className="font-medium"><PendingText length={length} /></span>
+                            <span className="truncate text-[length:var(--ui-text-sm)] text-muted-foreground"><PendingText length={length * 3} /></span>
+                        </div>
+                    </div>
+                </li>
+            ))}
+        </>
+    );
+}
+
 /** 카드 줄 목록 전체가 오기 전의 얼굴. 같은 이름의 목록에 `PendingCardRows` 가 선다 */
 export function PendingCardList({ label, tile = false, detail = true }: { readonly label: string; readonly tile?: boolean; readonly detail?: boolean })
 {

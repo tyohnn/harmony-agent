@@ -34,3 +34,17 @@ export const hostOf = (url: string): string =>
         return url;
     }
 };
+
+/** 스킬로 들어온 상세 머리의 회색 글: 「만든 곳에서 · 버전 · Skills N개 · 3분 전 업데이트됨」. `updated` 는 지금 시각을 모를 때 빈 글이다 */
+export const skillDetailSubtitle = (input: { readonly publisher: string; readonly version: string; readonly skills: number; readonly updated: string }): string =>
+    present([`${input.publisher}에서`, input.version, input.skills === 0 ? undefined : `스킬 ${input.skills}개`, input.updated === "" ? undefined : `${input.updated} 업데이트됨`]).join(DOT);
+
+/** 게시한 지 이레가 안 됐으면 새 것이다. 시각을 모르면(`now` 가 0) 아니다 */
+export const NEW_DAYS = 7;
+
+export const isNewListing = (publishedAt: string, now: number): boolean =>
+{
+    const at = Date.parse(publishedAt);
+
+    return now !== 0 && !Number.isNaN(at) && now - at < NEW_DAYS * 24 * 60 * 60 * 1000;
+};

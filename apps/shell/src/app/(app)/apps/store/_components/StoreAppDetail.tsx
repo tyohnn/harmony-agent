@@ -4,28 +4,32 @@ import { use, useCallback, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Schema } from "effect";
 
-import { AppPermission, consentItems, PERMISSION_COPY } from "@os-playground/apps";
+import { AppPermission, consentItems, PERMISSION_COPY, readCategories } from "@os-playground/apps";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@os-playground/ui/components/alert-dialog";
 import { Badge } from "@os-playground/ui/components/badge";
 import { Button } from "@os-playground/ui/components/button";
 import { Card } from "@os-playground/ui/components/card";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@os-playground/ui/components/dropdown-menu";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@os-playground/ui/components/tabs";
-import { Info, MoreActions, Trash } from "@os-playground/ui/icons";
+import { Info, Link, MoreActions, Trash } from "@os-playground/ui/icons";
 
 import { AppConnection } from "@/components/apps/AppConnection";
 import { AppConsent, ShareConversations, toggled } from "@/components/apps/AppConsent";
 import { AppPermissionsDialog } from "@/components/apps/AppPermissionsDialog";
 import { AppSkillList } from "@/components/apps/AppSkillList";
+import { StoreAppFiles } from "@/components/apps/StoreAppFiles";
 import { LogoTile } from "@/components/apps/LogoTile";
 import { ScreenFrame } from "@/components/screen/ScreenFrame";
 import { removeApp } from "@/lib/appsApi";
 import { paths } from "@/lib/paths";
 import { json, read, send } from "@/lib/request";
-import { logoSrc, StoreAppView } from "@/lib/store";
+import { logoSrc, StoreAppView, StoreSkillUsage } from "@/lib/store";
 import { ErrorText } from "@/components/screen/ErrorText";
 
-import { detailSubtitle, hostOf, tabLabel } from "../../_components/appMeta";
+import { since } from "@/app/(app)/agents/_components/labels";
+import { useNowOnce } from "@/lib/useNow";
+
+import { detailSubtitle, hostOf, isNewListing, skillDetailSubtitle, tabLabel } from "../../_components/appMeta";
 import { StoreDetailPending } from "./StoreCardsPending";
 
 /**
@@ -117,7 +121,7 @@ function ConnectorsAside({ row }: { readonly row: StoreAppView })
     return (
         <aside aria-label="커넥터와 도구" className="flex flex-col gap-3 self-start rounded-xl border px-4 py-4 text-[length:var(--ui-text-sm)]">
             <h2 className="font-medium">커넥터와 도구</h2>
-            <p className="flex items-center gap-1 text-muted-foreground">다른 서비스로 데이터를 보낼 수 있어요<Info className="size-4 shrink-0" aria-label="이 앱의 서버로 대화의 일부가 가요" /></p>
+            <p className="flex items-center gap-1 text-muted-foreground">다른 서비스로 데이터를 보낼 수 있어요<Info className="size-4 shrink-0" aria-label="다른 서비스로 데이터를 보낼 수 있어요" /></p>
             <div className="flex items-center gap-2">
                 <LogoTile name={app.server.name} src={logoSrc(row.logo)} />
                 <span className="min-w-0 truncate">{hostOf(app.server.url)}</span>
@@ -126,16 +130,43 @@ function ConnectorsAside({ row }: { readonly row: StoreAppView })
     );
 }
 
-function Overview({ row, install }: { readonly row: StoreAppView; readonly install: InstallState | null })
+/** 스킬 개요의 수치 칸: 도입률 · 활동(이 조직의 최근 30일). 호출 기록이 없으면 0 이 아니라 「—」다 */
+function UsageStats({ usage }: { readonly usage: { readonly adopters: number; readonly runs: number } | undefined })
 {
-    const { read: app } = row;
+    const values = [usage?.adopters, usage?.runs];
 
     return (
-        <div className="grid gap-6 pt-6 md:grid-cols-[minmax(0,1fr)_16rem]">
+        <dl aria-label="사용 현황" className="grid grid-cols-2 divide-x text-center text-[length:var(--ui-text-sm)]">
+            {[["사용한 사람", "최근 30일"], ["실행 횟수", "최근 30일"]].map(([title, unit], index) => (
+                <div key={title} className="flex flex-col items-center gap-1 py-4">
+                    <dt className="text-muted-foreground">{title}</dt>
+                    <dd className="text-[length:var(--ui-text-lg)]">{values[index] ?? "—"}</dd>
+                    <dd className="text-muted-foreground">{unit}</dd>
+                </div>
+            ))}
+        </dl>
+    );
+}
+
+function Overview({ row, install, skillsMode, usage }: { readonly row: StoreAppView; readonly install: InstallState | null; readonly skillsMode: boolean; readonly usage?: { readonly adopters: number; readonly runs: number } | undefined })
+{
+    const { read: app } = row;
+    const categories = readCategories(app);
+
+    return (
+        <div className={skillsMode ? "flex flex-col gap-6 pt-6" : "grid gap-6 pt-6 md:grid-cols-[minmax(0,1fr)_16rem]"}>
             <div className="flex min-w-0 flex-col gap-6">
+                {skillsMode ? <UsageStats usage={usage} /> : null}
                 {app.description === undefined ? null : <p>{app.description}</p>}
                 {app.longDescription === undefined ? null : <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">{app.longDescription}</p>}
-                {app.category === undefined ? null : <div><Badge variant="secondary">{app.category}</Badge></div>}
+                {categories.length === 0 && app.category === undefined
+                    ? null
+                    : (
+                        <section aria-label="카테고리" className="flex flex-col gap-2">
+                            {skillsMode ? <h2 className="text-[length:var(--ui-text-sm)] text-muted-foreground">카테고리</h2> : null}
+                            <div className="flex flex-wrap gap-2">{(categories.length === 0 && app.category !== undefined ? [app.category] : categories).map((category) => <Badge key={category} variant="secondary">{category}</Badge>)}</div>
+                        </section>
+                    )}
                 {install === null ? null : <Consent row={row} state={install} />}
                 {app.prompts.length === 0
                     ? null
@@ -146,7 +177,7 @@ function Overview({ row, install }: { readonly row: StoreAppView; readonly insta
                         </section>
                     )}
             </div>
-            <ConnectorsAside row={row} />
+            {skillsMode ? null : <ConnectorsAside row={row} />}
         </div>
     );
 }
@@ -181,13 +212,13 @@ function Contents({ row }: { readonly row: StoreAppView })
     );
 }
 
-function Skills({ row }: { readonly row: StoreAppView })
+function Skills({ row, skillsMode }: { readonly row: StoreAppView; readonly skillsMode: boolean })
 {
     const { skills } = row.read;
 
     return (
         <section aria-label="스킬" className="flex flex-col gap-3 pt-6">
-            <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">/ 로 부르거나 Claude가 알아서 써요.</p>
+            <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">/로 부르거나 에이전트가 알아서 써요.</p>
             {skills.length === 0 ? <span className="text-[length:var(--ui-text-sm)] text-muted-foreground">이 앱에는 스킬이 없어요.</span> : <AppSkillList skills={skills} />}
         </section>
     );
@@ -238,17 +269,45 @@ function Detail({ row, reload }: { readonly row: StoreAppView; readonly reload: 
     const router = useRouter();
     const { read: app } = row;
     const install = useInstall(row, reload);
-    const [tab, setTab] = useState(useSearchParams().get("tab") === "skills" ? "skills" : "overview");
+    const search = useSearchParams();
+    const skillsMode = search.get("from") === "skills";
+    const [tab, setTab] = useState(search.get("tab") === "skills" ? "skills" : "overview");
+    const now = useNowOnce();
+    const [copied, setCopied] = useState(false);
+    const [usage, setUsage] = useState<{ readonly adopters: number; readonly runs: number } | undefined>(undefined);
+
+    useEffect(() =>
+    {
+        if (skillsMode)
+        {
+            void read(StoreSkillUsage, paths.storeSkillUsageApi()).then((found) => setUsage(found?.usage[row.listing.slug]));
+        }
+    }, [skillsMode, row.listing.slug]);
     const [managing, setManaging] = useState(false);
     const [removing, setRemoving] = useState(false);
     const settled = row.installed !== undefined && !row.installed.outdated;
-    const installAction = <Button disabled={install.saving} onClick={install.install}>{install.updating ? "업데이트하기" : "조직에 설치하기"}</Button>;
+    const installAction = <Button disabled={install.saving} onClick={install.install}>{install.updating ? "업데이트하기" : skillsMode ? "추가" : "조직에 설치하기"}</Button>;
+    const copyLink = (
+        <Button type="button" variant="ghost" onClick={() => void navigator.clipboard?.writeText(window.location.href).then(() => setCopied(true)).catch(() => undefined)}>
+            <Link data-icon="inline-start" aria-hidden />{copied ? "복사했어요" : "링크 복사"}
+        </Button>
+    );
+    const main = settled ? <InstalledMenu row={row} onPermissions={() => setManaging(true)} onRemove={() => setRemoving(true)} /> : installAction;
 
     return (
-        <ScreenFrame title={app.displayName} actions={settled ? <InstalledMenu row={row} onPermissions={() => setManaging(true)} onRemove={() => setRemoving(true)} /> : installAction}>
+        <ScreenFrame
+            title={app.displayName}
+            {...(skillsMode ? { back: { label: "스킬", href: paths.skills("store") } } : {})}
+            actions={skillsMode ? <>{copyLink}{main}</> : main}
+        >
             <div className="-mt-3 flex items-center gap-3">
                 <LogoTile name={app.displayName} src={logoSrc(row.logo)} />
-                <span className="text-[length:var(--ui-text-sm)] text-muted-foreground">{detailSubtitle({ publisher: row.publisherName, version: app.version, skills: app.skills.length })}</span>
+                <span className="text-[length:var(--ui-text-sm)] text-muted-foreground">
+                    {skillsMode
+                        ? skillDetailSubtitle({ publisher: row.publisherName, version: app.version, skills: app.skills.length, updated: since(row.listing.publishedAt, now) })
+                        : detailSubtitle({ publisher: row.publisherName, version: app.version, skills: app.skills.length })}
+                </span>
+                {skillsMode && isNewListing(row.listing.publishedAt, now) ? <Badge variant="secondary">신규</Badge> : null}
                 {row.installed?.outdated === true ? <Badge variant="outline">업데이트 있음</Badge> : null}
             </div>
             <Tabs value={tab} onValueChange={setTab}>
@@ -256,12 +315,12 @@ function Detail({ row, reload }: { readonly row: StoreAppView; readonly reload: 
                     <TabsTrigger value="overview">개요</TabsTrigger>
                     <TabsTrigger value="contents">내용</TabsTrigger>
                     <TabsTrigger value="skills">{tabLabel("스킬", app.skills.length)}</TabsTrigger>
-                    <TabsTrigger value="connectors">커넥터</TabsTrigger>
+                    {skillsMode ? null : <TabsTrigger value="connectors">커넥터</TabsTrigger>}
                 </TabsList>
-                <TabsContent value="overview"><Overview row={row} install={settled ? null : install} /></TabsContent>
-                <TabsContent value="contents"><Contents row={row} /></TabsContent>
-                <TabsContent value="skills"><Skills row={row} /></TabsContent>
-                <TabsContent value="connectors"><Connectors row={row} /></TabsContent>
+                <TabsContent value="overview"><Overview row={row} install={settled ? null : install} skillsMode={skillsMode} usage={usage} /></TabsContent>
+                <TabsContent value="contents">{skillsMode ? <StoreAppFiles slug={row.listing.slug} appName={app.displayName} /> : <Contents row={row} />}</TabsContent>
+                <TabsContent value="skills"><Skills row={row} skillsMode={skillsMode} /></TabsContent>
+                {skillsMode ? null : <TabsContent value="connectors"><Connectors row={row} /></TabsContent>}
             </Tabs>
             {managing ? <AppPermissionsDialog appId={row.listing.slug} open onOpenChange={setManaging} onSaved={reload} /> : null}
             <AlertDialog open={removing} onOpenChange={setRemoving}>

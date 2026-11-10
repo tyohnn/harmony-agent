@@ -10,6 +10,8 @@ export interface StoredWidgetShare
 {
     readonly tenantId: string;
     readonly share: WidgetShare;
+    /** 공개 링크의 열쇠 해시(3b). 꺼져 있으면 없다 */
+    readonly publicHash?: string;
 }
 
 const copy = (share: WidgetShare): WidgetShare => structuredClone(share);
@@ -40,7 +42,9 @@ export const memoryWidgetShares = (state: LedgerState, save: () => void): Widget
                 ? { id: input.id, sessionId: input.sessionId, toolUseId: input.toolUseId, createdBy: input.createdBy, createdAt: input.now, updatedAt: input.now, snapshot: input.snapshot }
                 : { ...before, updatedAt: input.now, snapshot: input.snapshot };
 
-            state.widgetShares[share.id] = { tenantId, share };
+            const publicHash = state.widgetShares[share.id]?.publicHash;
+
+            state.widgetShares[share.id] = { tenantId, share, ...(publicHash === undefined ? {} : { publicHash }) };
             save();
 
             return copy(share);
@@ -68,6 +72,30 @@ export const memoryWidgetShares = (state: LedgerState, save: () => void): Widget
             save();
 
             return true;
+        },
+        setWidgetSharePublic: async (tenantId, shareId, tokenHash, now) =>
+        {
+            const found = mine(tenantId, shareId);
+            const taken = tokenHash === "" || (tokenHash !== null && Object.values(state.widgetShares).some((stored) => stored.publicHash === tokenHash && stored.share.id !== shareId));
+
+            if (found === undefined || taken)
+            {
+                return undefined;
+            }
+
+            const rest: WidgetShare = { id: found.id, sessionId: found.sessionId, toolUseId: found.toolUseId, createdBy: found.createdBy, createdAt: found.createdAt, updatedAt: found.updatedAt, snapshot: found.snapshot };
+            const share: WidgetShare = tokenHash === null ? rest : { ...rest, publicSince: now };
+
+            state.widgetShares[shareId] = { tenantId, share, ...(tokenHash === null ? {} : { publicHash: tokenHash }) };
+            save();
+
+            return copy(share);
+        },
+        findWidgetShareByPublicHash: async (tokenHash) =>
+        {
+            const stored = tokenHash === "" ? undefined : Object.values(state.widgetShares).find((candidate) => candidate.publicHash === tokenHash);
+
+            return stored === undefined ? undefined : { tenantId: stored.tenantId, share: copy(stored.share) };
         },
     };
 };
