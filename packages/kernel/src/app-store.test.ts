@@ -16,7 +16,7 @@ import { sharedConversations } from "./app-conversations";
 import { installOwnVersion, uploadBundle } from "./app-bundles";
 import { appLogos, listingLogoFile } from "./app-logos";
 import { appSkills } from "./app-skills";
-import { installListing, openTarget, publishSubmission, rescanListings, storeApp, storeApps } from "./app-listings";
+import { installListing, listingFiles, openTarget, publishSubmission, rescanListings, storeApp, storeApps } from "./app-listings";
 import { saveReviewDraft } from "./app-drafts";
 import { approveSubmission, rejectSubmission, reviewQueue, submissionView, submitVersion } from "./app-submissions";
 import { appToolList, callAppTool, getApp, uninstallApp } from "./apps";
@@ -387,6 +387,35 @@ describe("스토어 앱의 로고", () =>
         await installListing(dev.appId, undefined, customer);
         expect((await appLogos(customer))[dev.appId]).toEqual(row?.logo);
         await uninstallApp(dev.appId, customer);
+    });
+});
+
+describe("스토어 앱의 파일", () =>
+{
+    it("게시된 앱은 지금 판의 스킬 파일을 경로 차례로 내고, 게시되지 않은 앱은 없다", async () =>
+    {
+        const dev = await developer(tenant);
+        const customer = person("고객", other);
+
+        await publishFirst(dev, [], { "weekly-review": "주간 회고를 쓴다", "card-triage": "카드를 분류한다" });
+
+        const found = await listingFiles(dev.appId, customer);
+
+        expect(found?.version).toBe("1.0.0");
+        expect(found?.files.map((file) => file.path)).toEqual(["skills/card-triage/SKILL.md", "skills/weekly-review/SKILL.md"]);
+        expect(found?.files[1]?.content).toContain("description: 주간 회고를 쓴다");
+        expect(await listingFiles(`none-${tag()}`, customer)).toBeUndefined();
+    });
+
+    it("새 판을 게시하기 전에는 옛 판의 파일을 낸다", async () =>
+    {
+        const dev = await developer(tenant);
+        const customer = person("고객", other);
+
+        await publishFirst(dev, [], { "card-triage": "카드를 분류한다" });
+        await upload(dev, "1.1.0", [], { "card-triage": "카드를 분류한다", "extra-skill": "새 스킬" });
+
+        expect((await listingFiles(dev.appId, customer))?.files.map((file) => file.path)).toEqual(["skills/card-triage/SKILL.md"]);
     });
 });
 

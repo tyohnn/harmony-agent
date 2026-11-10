@@ -17,6 +17,7 @@ import { AppConnection } from "@/components/apps/AppConnection";
 import { AppConsent, ShareConversations, toggled } from "@/components/apps/AppConsent";
 import { AppPermissionsDialog } from "@/components/apps/AppPermissionsDialog";
 import { AppSkillList } from "@/components/apps/AppSkillList";
+import { StoreAppFiles } from "@/components/apps/StoreAppFiles";
 import { LogoTile } from "@/components/apps/LogoTile";
 import { ScreenFrame } from "@/components/screen/ScreenFrame";
 import { removeApp } from "@/lib/appsApi";
@@ -298,7 +299,7 @@ function Detail({ row, reload }: { readonly row: StoreAppView; readonly reload: 
                     {skillsMode ? null : <TabsTrigger value="connectors">커넥터</TabsTrigger>}
                 </TabsList>
                 <TabsContent value="overview"><Overview row={row} install={settled ? null : install} skillsMode={skillsMode} /></TabsContent>
-                <TabsContent value="contents"><Contents row={row} /></TabsContent>
+                <TabsContent value="contents">{skillsMode ? <StoreAppFiles slug={row.listing.slug} appName={app.displayName} /> : <Contents row={row} />}</TabsContent>
                 <TabsContent value="skills"><Skills row={row} skillsMode={skillsMode} /></TabsContent>
                 {skillsMode ? null : <TabsContent value="connectors"><Connectors row={row} /></TabsContent>}
             </Tabs>

@@ -158,7 +158,8 @@ export { approveSubmission, isReviewer, rejectSubmission, reviewQueue, startRevi
 export type { DecideResult, SubmissionView, SubmitResult } from "./app-submissions";
 export { deleteDraftVersion, reviewDraftView, saveReviewDraft } from "./app-drafts";
 export type { DraftDelete, DraftOut, DraftSave, DraftView } from "./app-drafts";
-export { followListing, grantedFor, installListing, openTarget, publishSubmission, rescanListings, storeApp, storeApps } from "./app-listings";
+export { followListing, grantedFor, installListing, listingFiles, openTarget, publishSubmission, rescanListings, storeApp, storeApps } from "./app-listings";
+export type { ListingFiles } from "./app-listings";
 export type { ListingInstall, OpenTarget, PublishResult, StoreApp } from "./app-listings";
 export { consoleAnalytics } from "./app-analytics";
 export type { ConsoleAnalytics } from "./app-analytics";

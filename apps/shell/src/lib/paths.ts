@@ -236,6 +236,8 @@ export const paths = {
     /** 제출 하나와 상태 옮기기 */
     /** 스토어의 앱 탭과 앱 하나(`GET`) · 설치하기(`POST`) */
     storeAppsApi: (): string => "/api/store/apps",
+    /** 스토어 앱의 지금 판의 파일(스킬마다의 SKILL.md) */
+    storeAppFilesApi: (slug: string): string => `/api/store/apps/${enc(slug)}/files`,
     storeAppApi: (slug: string): string => `/api/store/apps/${enc(slug)}`,
     /** 스토어 앱의 로고. 판 번호를 붙여 새 판이 게시되면 다시 받는다 */
     storeAppLogoApi: (slug: string, versionId: string): string => `/api/store/apps/${enc(slug)}/logo?v=${enc(versionId)}`,

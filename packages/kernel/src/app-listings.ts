@@ -168,6 +168,35 @@ export const storeApp = async (slug: string, config: KernelConfig): Promise<Stor
     return listing === undefined ? undefined : storeRow(listing, config);
 };
 
+/** 스토어 앱의 지금 판에 담긴 파일(스킬마다의 `SKILL.md`). 읽는 사람의 조직과 상관없이 게시된 목록은 모두에게 열려 있다 */
+export interface ListingFiles
+{
+    readonly versionId: string;
+    readonly version: string;
+    /** 경로 차례. 글 파일이고 바이트가 아니다 */
+    readonly files: ReadonlyArray<{ readonly path: string; readonly content: string }>;
+}
+
+/**
+ * 스토어 앱의 파일. 게시되지 않은 앱 · 판이 없는 앱은 없다.
+ *
+ * ⚠ 장부에는 스킬의 글만 있고 묶음의 나머지 파일(README · 설정)은 두지 않는다. 그래서 파일 나무는 스킬의 `SKILL.md` 들이다.
+ * ⚠ 게시해 가리키는 판(`listing.versionId`)만 준다. 올렸지만 게시하지 않은 판의 글은 내지 않는다.
+ */
+export const listingFiles = async (slug: string, config: Pick<KernelConfig, "store">): Promise<ListingFiles | undefined> =>
+{
+    const listing = await config.store.listingBySlug(slug);
+    const version = listing === undefined ? undefined : await config.store.getVersion(listing.versionId);
+
+    return version === undefined
+        ? undefined
+        : {
+            versionId: version.id,
+            version: version.read.version,
+            files: Object.entries(version.skillFiles).sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0)).map(([path, content]) => ({ path, content })),
+        };
+};
+
 export type ListingInstall = { readonly ok: true; readonly appId: string } | { readonly ok: false; readonly status: 400 | 404 | 409; readonly reason: string };
 
 /**
