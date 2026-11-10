@@ -31,7 +31,7 @@ export const PUT = asPerson(async (request, { params }: { params: Promise<{ id: 
 
     if (team === "managed")
     {
-        return Response.json({ error: "「전체」 팀의 코디네이터는 하모니로 정해져 있어요." }, { status: 409 });
+        return Response.json({ error: "「전체」 팀의 코디네이터는 하모니예요." }, { status: 409 });
     }
 
     return team === undefined ? Response.json({ error: "팀의 에이전트 팀원만 팀 코디네이터가 될 수 있어요." }, { status: 400 }) : Response.json(team);

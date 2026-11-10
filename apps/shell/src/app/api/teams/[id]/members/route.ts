@@ -65,7 +65,7 @@ export const DELETE = asPerson(async (request, { params }: Params, kernel): Prom
         case "everyone":
             return Response.json({ error: "「전체」 팀에서는 사람을 뺄 수 없어요. 조직에서 빼면 함께 빠져요." }, { status: 409 });
         case "managed":
-            return Response.json({ error: "하모니는 「전체」 팀에서 빠지지 않아요." }, { status: 409 });
+            return Response.json({ error: "하모니는 「전체」 팀에서 뺄 수 없어요." }, { status: 409 });
         case "removed":
             return Response.json(removal.team);
     }
