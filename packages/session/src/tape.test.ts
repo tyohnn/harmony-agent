@@ -214,6 +214,15 @@ describe("시나리오", () =>
 {
     const scenario = { name: "readme-typo", description: "README 의 오타를 고친다", model: "haiku-5.5", setup: { kind: "dm" }, messages: [{ text: "README 의 오타를 고쳐 줘" }] };
 
+    it("새 조직에서 뜨는 시나리오는 그 조직에 세울 팀과 팀원(나 · 받는 배포)을 적는다. 팀은 새 조직에서만 세운다(이름이 겹치지 않아야 이름표가 맞는다)", () =>
+    {
+        const teams = [{ name: "마케팅", members: ["me", "agent"] }];
+
+        expect(decodeScenario(JSON.stringify({ ...scenario, org: "fresh", teams }))).toMatchObject({ org: "fresh", teams });
+        expect(decodeScenario(JSON.stringify({ ...scenario, teams }))).toBeUndefined();
+        expect(decodeScenario(JSON.stringify({ ...scenario, org: "fresh", teams: [{ name: "마케팅", members: ["someone"] }] }))).toBeUndefined();
+    });
+
     it("시나리오 파일은 Effect Schema 로 읽고, 모르는 칸이나 빈 말 목록은 거절한다. 승인의 답은 허용 · 항상 허용 · 거부 셋이다", () =>
     {
         expect(decodeScenario(JSON.stringify(scenario))).toMatchObject({ name: "readme-typo", setup: { kind: "dm" } });
