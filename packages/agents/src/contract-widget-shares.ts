@@ -80,4 +80,56 @@ export const widgetShareContract = (ready: () => Promise<Store>, A: string, B: s
         expect(await store.deleteWidgetShare(B, shareId)).toBe(false);
         expect(await store.getWidgetShare(A, shareId)).toMatchObject({ snapshot: { result: { structuredContent: { cards: [{ title: "우유 사기" }] } } } });
     });
+
+    it("해시로 공유 하나와 그 조직을 찾고, 공개를 끄면 그 해시로 찾지 못한다. 같은 사람이 다시 공유해도 공개는 그대로다", async () =>
+    {
+        const store = await ready();
+        const sessionId = await sessionIn(store, A);
+        const jisu = id();
+        const shared = await store.saveWidgetShare(A, sharing(sessionId, jisu, 1));
+        const hash = `hash-${id()}`;
+
+        expect(shared?.publicSince).toBeUndefined();
+        expect(await store.setWidgetSharePublic(A, shared?.id ?? "", hash, at(2))).toMatchObject({ id: shared?.id, publicSince: at(2) });
+        expect(await store.findWidgetShareByPublicHash(hash)).toMatchObject({ tenantId: A, share: { id: shared?.id, publicSince: at(2) } });
+
+        await store.saveWidgetShare(A, sharing(sessionId, jisu, 3, "우유 두 통"));
+
+        expect(await store.findWidgetShareByPublicHash(hash)).toMatchObject({ share: { updatedAt: at(3), publicSince: at(2) } });
+        expect(await store.setWidgetSharePublic(A, shared?.id ?? "", null, at(4))).not.toHaveProperty("publicSince");
+        expect(await store.findWidgetShareByPublicHash(hash)).toBeUndefined();
+        expect(await store.findWidgetShareByPublicHash("")).toBeUndefined();
+    });
+
+    it("같은 해시는 두 공유에 서지 못한다. 이미 쓰인 해시로 공개하면 두지 않는다", async () =>
+    {
+        const store = await ready();
+        const sessionId = await sessionIn(store, A);
+        const first = await store.saveWidgetShare(A, sharing(sessionId, id(), 1));
+        const second = await store.saveWidgetShare(A, sharing(sessionId, id(), 2));
+        const hash = `hash-${id()}`;
+
+        await store.setWidgetSharePublic(A, first?.id ?? "", hash, at(3));
+
+        expect(await store.setWidgetSharePublic(A, second?.id ?? "", hash, at(4))).toBeUndefined();
+        expect(await store.findWidgetShareByPublicHash(hash)).toMatchObject({ share: { id: first?.id } });
+        expect(await store.getWidgetShare(A, second?.id ?? "")).not.toHaveProperty("publicSince");
+    });
+
+    it("두 조직: WidgetShareStore.setWidgetSharePublic 은 다른 조직의 공유를 공개하거나 끄지 못하고, 해시로 찾은 공유는 그 공유의 조직을 함께 돌려준다", async () =>
+    {
+        const store = await ready();
+        const sessionA = await sessionIn(store, A);
+        const shared = await store.saveWidgetShare(A, sharing(sessionA, id(), 1));
+        const shareId = shared?.id ?? "";
+        const hash = `hash-${id()}`;
+
+        expect(await store.setWidgetSharePublic(B, shareId, hash, at(2))).toBeUndefined();
+        expect(await store.findWidgetShareByPublicHash(hash)).toBeUndefined();
+
+        await store.setWidgetSharePublic(A, shareId, hash, at(3));
+
+        expect(await store.setWidgetSharePublic(B, shareId, null, at(4))).toBeUndefined();
+        expect(await store.findWidgetShareByPublicHash(hash)).toMatchObject({ tenantId: A, share: { id: shareId } });
+    });
 };
