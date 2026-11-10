@@ -110,6 +110,8 @@ export interface DirectRow extends Named
     readonly dmSessionId?: string;
     /** 그 DM 세션이 승인을 기다린다 */
     readonly waiting: boolean;
+    /** 그 DM 세션의 차례가 돈다. 하모니 줄의 얼굴이 생각하는 얼굴이 된다 */
+    readonly busy: boolean;
 }
 
 /** 「팀」 묶음의 한 줄. 비공개 팀은 🔒 를 단다 */
@@ -151,7 +153,7 @@ export const sidebarSections = (input: {
     {
         const dm = input.sessions.find((session) => session.dm === true && session.instanceId === deployment.id);
 
-        return { id: deployment.id, name: deployment.name, ...(dm === undefined ? {} : { dmSessionId: dm.id }), waiting: dm?.status === "waiting" };
+        return { id: deployment.id, name: deployment.name, ...(dm === undefined ? {} : { dmSessionId: dm.id }), waiting: dm?.status === "waiting", busy: dm?.status === "running" || dm?.status === "starting" };
     };
     const harmony = input.deployments.find((deployment) => deployment.harmony === true);
 

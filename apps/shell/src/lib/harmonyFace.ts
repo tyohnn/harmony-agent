@@ -27,6 +27,10 @@ export const moodOf = (status: SessionStatus | undefined, writing = false): Harm
     }
 };
 
+/** 사이드바 하모니 줄의 표정. 승인을 기다리면 기다리는 얼굴, 차례가 돌면 생각하는 얼굴, 아니면 쉬는 얼굴이다 */
+export const sidebarMood = (direct: { readonly waiting: boolean; readonly busy: boolean }): HarmonyMood =>
+    direct.waiting ? "waiting" : direct.busy ? "thinking" : "idle";
+
 /** 얼굴의 숫자. 눈 뜸 · 시선 · 입꼬리 · 입 벌림 · 기울기 */
 export interface Expression
 {

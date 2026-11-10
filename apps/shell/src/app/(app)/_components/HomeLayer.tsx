@@ -8,7 +8,9 @@ import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@os-playground/
 import { Plus, Search } from "@os-playground/ui/icons";
 
 import { ChannelMark } from "@/components/channel/ChannelMark";
+import { HarmonyFace } from "@/components/harmony/HarmonyFace";
 import { BrowseTeamsDialog } from "@/components/teams/BrowseTeamsDialog";
+import { sidebarMood } from "@/lib/harmonyFace";
 import { type ChannelRef, type DirectRow, type SidebarSections } from "@/lib/nav";
 import { paths } from "@/lib/paths";
 
@@ -36,14 +38,6 @@ function Initial({ name }: { readonly name: string })
     return <span aria-hidden className="flex size-4 shrink-0 items-center justify-center rounded-sm bg-sidebar-accent text-[length:var(--ui-text-xs)] font-semibold text-sidebar-foreground">{name.slice(0, 1)}</span>;
 }
 
-/**
- * 하모니의 얼굴 자리. 지금은 `Initial` 과 같은 크기의 자리이고, 나중에 `HarmonyFace` 컴포넌트로 갈아 끼운다(`data-slot="harmony-face"`).
- */
-function HarmonyFace({ name }: { readonly name: string })
-{
-    return <span aria-hidden data-slot="harmony-face" className="flex size-4 shrink-0 items-center justify-center rounded-sm bg-sidebar-accent text-[length:var(--ui-text-xs)] font-semibold text-sidebar-foreground">{name.slice(0, 1)}</span>;
-}
-
 function Waiting()
 {
     return <span aria-label="승인을 기다려요" className="ml-auto size-2 shrink-0 rounded-full bg-primary" />;
@@ -69,10 +63,23 @@ function DirectItem({ direct, active }: { readonly direct: DirectRow; readonly a
     return <DirectLink direct={direct} active={active} face={<Initial name={direct.name} />} />;
 }
 
-/** 사이드바 맨 위의 하모니와의 DM 한 줄(2026-11-10) */
+/** 사이드바 맨 위의 하모니와의 DM 한 줄(2026-11-10). 얼굴은 두 물방울이고 그 DM 의 상태로 표정을 바꾼다 */
 function HarmonyItem({ direct, active }: { readonly direct: DirectRow; readonly active: boolean })
 {
-    return <DirectLink direct={direct} active={active} face={<HarmonyFace name={direct.name} />} />;
+    return <DirectLink direct={direct} active={active} face={<HarmonyFace mood={sidebarMood(direct)} size={16} />} />;
+}
+
+/** 목록이 오기 전의 하모니 줄. 조직마다 하모니가 있으므로 같은 자리에 같은 얼굴과 막대를 세워 줄이 밀리지 않게 한다 */
+function HarmonyPending()
+{
+    return (
+        <SidebarMenuItem aria-hidden>
+            <SidebarMenuButton render={<div />} className="pointer-events-none">
+                <HarmonyFace size={16} />
+                <span data-slot="skeleton" className="cn-skeleton h-3 w-12 animate-pulse rounded-sm" />
+            </SidebarMenuButton>
+        </SidebarMenuItem>
+    );
 }
 
 export function HomeLayer({ current, activeSession, sections, onSearch, onCreateTeam, onCreateProject }: {
@@ -91,7 +98,7 @@ export function HomeLayer({ current, activeSession, sections, onSearch, onCreate
     return (
         <div data-slot="home-layer" className="flex flex-col">
             <SidebarMenu>
-                {sections?.harmony === undefined ? null : <HarmonyItem direct={sections.harmony} active={isActive(sections.harmony)} />}
+                {sections === undefined ? <HarmonyPending /> : sections.harmony === undefined ? null : <HarmonyItem direct={sections.harmony} active={isActive(sections.harmony)} />}
                 <SidebarMenuItem>
                     <SidebarMenuButton onClick={onSearch} disabled={onSearch === undefined} className="text-muted-foreground">
                         <Search aria-hidden />

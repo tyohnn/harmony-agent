@@ -94,7 +94,7 @@ describe("맨 위 겹의 묶음", () =>
 
     it("하모니와의 DM 은 사이드바 맨 위 한 줄로 서고, 「다이렉트 메시지」 묶음에는 다시 서지 않는다", () =>
     {
-        expect(sections.harmony).toEqual({ id: "d-h", name: "하모니", dmSessionId: "s-8", waiting: false });
+        expect(sections.harmony).toEqual({ id: "d-h", name: "하모니", dmSessionId: "s-8", waiting: false, busy: false });
         expect(sections.directs.map((direct) => direct.id)).not.toContain("d-h");
     });
 
