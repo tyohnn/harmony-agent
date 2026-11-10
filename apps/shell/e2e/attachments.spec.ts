@@ -41,7 +41,9 @@ test.describe("스킬 붙이기", () =>
         await page.getByRole("menuitem", { name: "스킬 만들기" }).click();
         await page.getByLabel("이름").fill(name);
         await page.getByLabel("SKILL.md").fill(`---\nname: ${name}\ndescription: 한국어 커밋 메시지를 쓴다\n---\n\n본문\n`);
-        await page.getByRole("button", { name: "파일 추가" }).click();
+        await page.getByRole("button", { name: "새 파일" }).click();
+        await page.getByLabel("새 파일 이름").fill("notes.md");
+        await page.getByLabel("새 파일 이름").press("Enter");
         await expect(page.getByRole("navigation", { name: "만들 파일" })).toBeVisible();
         await page.getByLabel("notes.md 내용").fill("참고 글");
         await page.getByRole("button", { name: "만들기", exact: true }).click();
@@ -78,7 +80,7 @@ test.describe("스킬 붙이기", () =>
         await expect(page.getByText("붙인 것이 없어요")).toBeVisible();
     });
 
-    test("폴더를 골라 스킬을 만들고, 새 버전의 파일 나무에서 바뀐 파일과 내용을 보며, 버전마다 리뷰어의 점검 결과를 본다", async ({ page }) =>
+    test("파일 나무에서 폴더와 파일을 만들어 스킬을 만들고, 새 버전의 파일 나무에서 바뀐 파일과 내용을 보며, 버전마다 리뷰어의 점검 결과를 본다", async ({ page }) =>
     {
         const name = `e2e-folder-${Date.now()}`;
 
@@ -86,9 +88,14 @@ test.describe("스킬 붙이기", () =>
         await page.getByRole("button", { name: "추가" }).click();
         await page.getByRole("menuitem", { name: "스킬 만들기" }).click();
         await page.getByLabel("이름").fill(name);
-        await page.getByLabel("스킬 폴더").setInputFiles(skillFolder(name, "echo 첫 판"));
-        await expect(page.getByText("파일 2개 · ")).toBeVisible();
-        await expect(page.getByText("숨김 파일 1개는 빼고 올려요.")).toBeVisible();
+        // 나무에서 폴더 → 그 안의 파일을 만든다(VS Code 처럼). 고른 폴더 안에 새 파일이 생긴다
+        await page.getByRole("button", { name: "새 폴더" }).click();
+        await page.getByLabel("새 폴더 이름").fill("scripts");
+        await page.getByLabel("새 폴더 이름").press("Enter");
+        await page.getByRole("button", { name: "새 파일" }).click();
+        await page.getByLabel("새 파일 이름").fill("run.sh");
+        await page.getByLabel("새 파일 이름").press("Enter");
+        await page.getByLabel("scripts/run.sh 내용").fill("echo 첫 판");
         await page.getByRole("button", { name: "만들기", exact: true }).click();
         await expect(page.getByRole("heading", { name })).toBeVisible();
 
@@ -106,7 +113,8 @@ test.describe("스킬 붙이기", () =>
         const second = page.getByRole("navigation", { name: "v2 파일" });
 
         await expect(second).toBeVisible();
-        await expect(second.locator("[data-change=changed]")).toHaveCount(1);
+        // 만들기 창의 본보기 SKILL.md 와 올린 폴더의 SKILL.md 가 달라 둘 다 바뀐 것으로 선다
+        await expect(second.locator("[data-change=changed]")).toHaveCount(2);
         await second.getByRole("button", { name: /run\.sh/ }).click();
         await expect(page.getByLabel("scripts/run.sh 내용")).toHaveText("echo 둘째 판");
         await page.screenshot({ path: test.info().outputPath("skill-folder.png"), fullPage: true });
