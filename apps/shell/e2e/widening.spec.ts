@@ -24,7 +24,7 @@ test.describe("DM 에서 더 넓은 자리에 쓰기", () =>
     test("DM 의 에이전트가 팀 공간에 쓰려 하면 자동 방식이어도 그 공간의 이름으로 묻고, 항상 허용 없이 허용 · 거부만 두며, 허용하면 메모가 그 팀 공간에 선다", async ({ page }) =>
     {
         // ⚠ 새 조직으로 옮긴다(조직 쿠키는 이 테스트의 문맥에만 실린다). 시나리오처럼 「마케팅」 팀에 나와 배포 「카피」를 둔다
-        expect((await page.request.post("/api/orgs", { data: { name: `넓은 쓰기 ${Date.now()}` } })).ok()).toBe(true);
+        expect((await page.request.post("/api/orgs", { data: { name: `넓은 쓰기 ${crypto.randomUUID().slice(0, 8)}` } })).ok()).toBe(true);
 
         const agent = (await (await page.request.post("/api/agents", { data: { name: "카피", ...BLANK } })).json()) as { readonly id: string };
         const deployment = (await (await page.request.post(`/api/agents/${agent.id}/instances`, { data: { name: "카피" } })).json()) as { readonly id: string };

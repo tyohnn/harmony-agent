@@ -13,6 +13,7 @@
  * ⚠ 시나리오의 모양과 지문은 도메인이 정한다. 커널과 도메인은 TypeScript 라서 jiti 로 읽는다.
  */
 import { spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 
@@ -320,7 +321,7 @@ const record = async () =>
     // ⚠ 새 조직에서 뜨면 그 조직으로 옮긴다(조직 쿠키). 팀 · 공간의 이름이 그 조직에서 하나뿐이라 테이프의 이름표가 재생에서도 맞는다
     if (scenario.org === "fresh")
     {
-        const org = await call("/api/orgs", { method: "POST", body: JSON.stringify({ name: `녹취 ${options.name} ${Date.now()}` }) });
+        const org = await call("/api/orgs", { method: "POST", body: JSON.stringify({ name: `녹취 ${randomUUID().slice(0, 8)}` }) });
 
         if (org.status >= 400)
         {
