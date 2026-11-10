@@ -1,7 +1,7 @@
 import { appendFileSync, existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { decodeScenario, decodeTape, drifted, idLabels, labelIds, mergeDeltas, neutralize, pickCall, placeOf, requestKeys, requestShape, restore, sessionOpeners, unlabelIds, type Scenario, type TapeCall, type TurnOptions } from "@os-playground/session";
+import { decodeScenario, decodeTape, drifted, idLabels, labelIds, mergeDeltas, neutralize, pickCall, placeOf, requestKeys, requestShape, restore, sessionOfPrompt, sessionOpeners, unlabelIds, type Scenario, type TapeCall, type TapeSession, type TurnOptions } from "@os-playground/session";
 
 import type { FetchLike } from "./egress";
 import { recordingsDir } from "./recordings";
@@ -27,7 +27,7 @@ export interface ScenarioEntry
 {
     readonly name: string;
     readonly scenario: Scenario;
-    readonly tape?: { readonly scenarioHash: string; readonly calls: ReadonlyArray<TapeCall> };
+    readonly tape?: { readonly scenarioHash: string; readonly calls: ReadonlyArray<TapeCall>; readonly sessions: ReadonlyArray<TapeSession> };
 }
 
 /** `recordings/` 아래 시나리오 폴더 모두. 시나리오 파일을 읽지 못한 폴더는 건너뛴다 */
@@ -53,13 +53,17 @@ export const listScenarios = (root: string): ReadonlyArray<ScenarioEntry> =>
         const tapePath = join(dir, entry.name, TAPE_FILE);
         const tape = existsSync(tapePath) ? decodeTape(readFileSync(tapePath, "utf8")) : undefined;
 
-        return [{ name: entry.name, scenario, ...(tape === undefined ? {} : { tape: { scenarioHash: tape.header.scenarioHash, calls: tape.calls } }) }];
+        return [{ name: entry.name, scenario, ...(tape === undefined ? {} : { tape: { scenarioHash: tape.header.scenarioHash, calls: tape.calls, sessions: tape.sessions } }) }];
     });
 };
 
-/** 세션의 첫 말로 고른 테이프의 시나리오 이름. 첫 말이 시나리오의 첫 말이나 새 DM 에서 보낸 말(`sessionOpeners`)이면 그 시나리오다. 테이프가 있는 시나리오만 고른다 */
+/**
+ * 세션의 첫 말로 고른 테이프의 시나리오 이름. 첫 말이 시나리오의 세션을 여는 말(`sessionOpeners`)이거나, 테이프에 적힌 세션의 첫 말(에이전트가 연 세션,
+ * `sessionOfPrompt`)이면 그 시나리오다. 테이프가 있는 시나리오만 고른다
+ */
 export const tapeForPrompt = (prompt: string, root: string): string | undefined =>
-    listScenarios(root).find((entry) => entry.tape !== undefined && sessionOpeners(entry.scenario).some((opener) => opener.trim() === prompt.trim()))?.name;
+    listScenarios(root).find((entry) => entry.tape !== undefined
+        && (sessionOpeners(entry.scenario).some((opener) => opener.trim() === prompt.trim()) || sessionOfPrompt(entry.tape.sessions, prompt) !== undefined))?.name;
 
 interface Binding
 {
@@ -71,7 +75,7 @@ interface Binding
 }
 
 // ⚠ `globalThis` 에 둔다. 묶는 쪽(`turns.ts`)과 읽는 쪽(대리 창구의 라우트)이 다른 번들이어도, `next dev` 가 모듈을 다시 읽어도 같은 묶음을 본다
-const holder = globalThis as typeof globalThis & { osPlaygroundTapeBindings?: Map<string, Binding>; osPlaygroundTapePlaces?: Map<string, string>; osPlaygroundTapeSessions?: Map<string, Map<string, number>> };
+const holder = globalThis as typeof globalThis & { osPlaygroundTapeBindings?: Map<string, Binding>; osPlaygroundTapePlaces?: Map<string, string>; osPlaygroundTapeSessions?: Map<string, Map<string, number>>; osPlaygroundTapeNoted?: Map<string, Set<string>> };
 const bindings: Map<string, Binding> = (holder.osPlaygroundTapeBindings ??= new Map());
 
 /**
@@ -105,8 +109,10 @@ export const bindTape = (sessionId: string, name: string, root: string, prompt?:
         return undefined;
     }
 
+    // ⚠ 테이프에 적힌 세션의 첫 말이 먼저다. 사람이 연 세션과 에이전트가 연 세션이 섞이면 여는 말의 차례가 세션의 번호와 어긋난다
+    const recorded = prompt === undefined ? undefined : sessionOfPrompt(entry.tape.sessions, prompt);
     const opened = prompt === undefined ? 0 : sessionOpeners(entry.scenario).findIndex((opener) => opener.trim() === prompt.trim());
-    const session = Math.max(0, opened);
+    const session = recorded ?? Math.max(0, opened);
     const calls = entry.tape.calls.filter((call) => (call.session ?? 0) === session);
 
     bindings.set(sessionId, { scenario: entry.scenario, calls, used: new Set(), drift: 0 });
@@ -161,6 +167,28 @@ const recordSessionOf = (file: string, sessionId: string): number =>
     recordSessions.set(file, seen);
 
     return index;
+};
+
+/** 뜨는 파일마다 첫 말을 적은 세션 */
+const notedSessions: Map<string, Set<string>> = (holder.osPlaygroundTapeNoted ??= new Map());
+
+/**
+ * 뜨는 동안 차례를 연 세션의 첫 말을 처음 한 번 적는다(2026-11-10). 세션의 번호는 호출 줄의 번호(`recordSessionOf`)와 같다.
+ * 뜨는 중이 아니면 아무것도 하지 않는다
+ */
+export const noteTapeSession = (sessionId: string, prompt: string, env: NodeJS.ProcessEnv = process.env): void =>
+{
+    const file = recordingFile(env);
+    const noted = file === undefined ? undefined : (notedSessions.get(file) ?? new Set<string>());
+
+    if (file === undefined || noted === undefined || noted.has(sessionId))
+    {
+        return;
+    }
+
+    noted.add(sessionId);
+    notedSessions.set(file, noted);
+    appendFileSync(file, `${JSON.stringify({ kind: "session", session: recordSessionOf(file, sessionId), prompt })}\n`);
 };
 
 /**
