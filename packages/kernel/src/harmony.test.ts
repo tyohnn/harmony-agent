@@ -1,13 +1,19 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { blankConfig, emptyLedger, isHarmony, MANAGED_KEY, memoryStore, type Principal, type Team } from "@os-playground/agents";
 
+import { postToChannel } from "./channels";
 import { kernelEnv, kernelFor, type KernelConfig, type KernelEnv } from "./config";
 import { setDeploymentEnvironment } from "./environments";
 import { ensureHarmonies, harmonyOf } from "./harmony";
 import { archiveAgent, createAgent, hire, updateAgent } from "./instances";
 import { createOrganization, foundTenant } from "./organizations";
 import { inviteToProject } from "./projects";
+import { forgetSessions } from "./registry";
 import { addTeamMember, createTeam, removeTeamMember, setTeamLead } from "./teams";
 import { hireInLedger } from "./testing/fixtures";
 import { hookSecret, runDeployment, setDeploymentStatus, setHookTarget } from "./wake";
@@ -25,6 +31,44 @@ const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
 afterEach(() => errors.mockClear());
 
 const fresh = (): KernelEnv => ({ ...kernelEnv({ PATH: process.env.PATH }, "/"), store: memoryStore(emptyLedger()) });
+
+/**
+ * 세션을 여는 테스트의 환경. 녹취가 없는 임시 저장소라 열린 세션은 곧 「녹취가 없어요」로 멈추고, 여기서는 어느 배포의 세션이 섰는지만 본다.
+ */
+let root = "";
+const previous = { workspaces: process.env.KERNEL_WORKSPACES, homes: process.env.KERNEL_HOMES };
+
+beforeAll(() =>
+{
+    root = mkdtempSync(join(tmpdir(), "kernel-harmony-"));
+    process.env.KERNEL_WORKSPACES = join(root, "workspaces");
+    process.env.KERNEL_HOMES = join(root, "homes");
+    writeFileSync(join(root, "turbo.json"), "{}");
+    mkdirSync(join(root, "examples", "sample-project"), { recursive: true });
+    writeFileSync(join(root, "examples", "sample-project", "README.md"), "# 본보기\n");
+    mkdirSync(join(root, "node_modules", "@anthropic-ai", "claude-agent-sdk"), { recursive: true });
+    writeFileSync(join(root, "node_modules", "@anthropic-ai", "claude-agent-sdk", "package.json"), JSON.stringify({ version: "0.0.0" }));
+});
+
+afterAll(() =>
+{
+    forgetSessions();
+    rmSync(root, { recursive: true, force: true });
+
+    for (const [name, value] of [["KERNEL_WORKSPACES", previous.workspaces], ["KERNEL_HOMES", previous.homes]] as const)
+    {
+        if (value === undefined)
+        {
+            delete process.env[name];
+        }
+        else
+        {
+            process.env[name] = value;
+        }
+    }
+});
+
+const sandboxed = (): KernelEnv => ({ ...kernelEnv({ PATH: process.env.PATH, KERNEL_MODE: "replay", KERNEL_REPLAY_SPEED: "0" }, root), store: memoryStore(emptyLedger()) });
 
 const founded = async (env: KernelEnv): Promise<KernelConfig> =>
 {
@@ -178,6 +222,18 @@ describe("「전체」 팀의 하모니", () =>
         expect(await setTeamLead(everyone?.id ?? "", null, config)).toBe("managed");
         expect(await everyoneOf(config)).toMatchObject({ leadInstanceId: id });
         expect((await everyoneOf(config))?.members).toContainEqual(expect.objectContaining({ type: "instance", instanceId: id }));
+    });
+
+    it("「전체」 채널에 멘션 없이 남긴 말은 하모니의 채널 세션이 받는다", async () =>
+    {
+        const config = await founded(sandboxed());
+        const id = (await harmonyOf(config))?.id ?? "";
+        const teamId = (await everyoneOf(config))?.id ?? "";
+        const posted = await postToChannel({ kind: "team", teamId }, { text: "이번 주 공지를 정리해 줘" }, config, NOW);
+        const session = await config.store.getSession(config.tenantId, posted.kind === "posted" ? (posted.sessionId ?? "") : "");
+
+        expect(posted).toMatchObject({ kind: "posted", route: "coordinator" });
+        expect(session).toMatchObject({ instanceId: id, header: { channel: { key: `team:${teamId}` } } });
     });
 });
 
