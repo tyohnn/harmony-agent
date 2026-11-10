@@ -11,7 +11,15 @@ import { sessionsSignature, settled } from "./tape-file.mjs";
 const QUIET_MS = 15_000;
 const LIMIT_MS = 10 * 60 * 1000;
 
-const BLANK_TOOLS = [{ type: "agent_toolset_20260401", default_config: { enabled: true, permission_policy: { type: "auto" } } }];
+/**
+ * 팀 채널의 배포는 셸과 웹을 끈다(2026-11-10). 셸은 자리의 디스크(드라이브 거울)에 기대어 재생에서 다르게 돌고, 웹은 재생이 바깥 주소를 부르게 한다.
+ * 채널 · 드라이브는 시스템 도구로 본다. e2e 도 같은 정의로 세운다(`apps/shell/e2e/helpers.ts` 의 `CHANNEL_AGENT`)
+ */
+const BLANK_TOOLS = [{
+    type: "agent_toolset_20260401",
+    default_config: { enabled: true, permission_policy: { type: "auto" } },
+    configs: [{ name: "bash", enabled: false }, { name: "web_fetch", enabled: false }, { name: "web_search", enabled: false }],
+}];
 
 /** 조직의 모든 세션이 조용해질 때까지 1초마다 목록을 읽는다 */
 const untilSettled = async (call) =>
@@ -100,13 +108,24 @@ export const recordTeamChannel = async ({ call, scenario, modelId }) =>
         return { ok: false, reason: `${lead} 을 팀 코디네이터로 두지 못했어요(${led.status})` };
     }
 
+    // ⚠ 프로젝트가 있으면 그 팀으로 연 프로젝트 채널에 남긴다. 팀 코디네이터가 프로젝트의 코디네이터를 맡는다
+    const project = scenario.setup.project === undefined
+        ? undefined
+        : await call("/api/projects", { method: "POST", body: JSON.stringify({ name: scenario.setup.project, originTeamId: team.body.id }) });
+
+    if (project !== undefined && project.status >= 400)
+    {
+        return { ok: false, reason: `프로젝트 ${scenario.setup.project} 를 열지 못했어요(${project.status})` };
+    }
+
+    const channel = project === undefined ? `/api/channels/team/${team.body.id}` : `/api/channels/project/${project.body.id}`;
     const posts = [];
 
     for (const [at, step] of scenario.messages.entries())
     {
         const sent = "complete" in step
             ? await call(`/api/threads/${posts[step.complete]}/done`, { method: "POST" })
-            : await call(`/api/channels/team/${team.body.id}`, { method: "POST", body: JSON.stringify({ text: step.text }) });
+            : await call(channel, { method: "POST", body: JSON.stringify({ text: step.text }) });
 
         if (sent.status >= 400)
         {
