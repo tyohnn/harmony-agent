@@ -11,7 +11,7 @@ import { E2E_PORT, SAMPLE_APP_URL } from "./ports";
  *    적지 않아 앱 번호로 지은 이름(`app--sample-todo`)을 받는다.
  * ⚠ 화면의 문서는 프록시(바깥 iframe) 안의 안쪽 iframe 이다.
  */
-const PROMPT = "할 일 카드 앱으로 「우유 사기」 카드를 만들고, 카드 목록도 보여 줘";
+const PROMPT = "할 일 카드 앱으로 「우유 사기」 카드를 만들고, 카드 목록을 화면으로 보여 줘";
 
 /** 테이프(`recordings/comment-call`)의 첫 말과 댓글. 시나리오와 같은 글이어야 테이프와 짝지어진다 */
 const TAPED_PROMPT = "설치한 할 일 카드 앱(sample-todo)의 도구로 「우유 사기」 카드를 만들고 카드 목록을 화면으로 보여 줘. 작업 폴더의 파일은 쓰지 마";

@@ -11,7 +11,7 @@ import { SAMPLE_APP_URL } from "./ports";
  * ⚠ 첫 화면(보드)은 MCP Apps 틀이고, 둘째 화면(목록)은 ChatGPT 틀(`window.openai`)이다. 두 방식 모두 깨지지 않는지 함께 본다.
  * ⚠ 바깥 사이트에는 나가지 않는다. 화면이 여는 두 주소를 브라우저 문맥에서 가로채 빈 문서로 답한다.
  */
-const PROMPT = "할 일 카드 앱으로 「우유 사기」 카드를 만들고, 카드 목록도 보여 줘";
+const PROMPT = "할 일 카드 앱으로 「우유 사기」 카드를 만들고, 카드 목록을 화면으로 보여 줘";
 
 const MANIFEST = {
     id: "sample-todo",

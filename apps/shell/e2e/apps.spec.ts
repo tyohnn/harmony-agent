@@ -17,7 +17,7 @@ import { SAMPLE_APP_URL } from "./ports";
  * ⚠ 본보기 앱(SDK 2.x 서버)은 MCP 요청마다 SDK 가 고른 시대를 센다(`GET /protocols`). 커널이 2026-07-28 로 붙고 옛 시대(`initialize`)로
  *    돌아가지 않았는지를 그 수로 잰다. 함께 도는 다른 e2e 도 커널을 거쳐 같은 앱을 부르므로, 옛 시대의 수는 그대로인지만 본다.
  */
-const PROMPT = "할 일 카드 앱으로 「우유 사기」 카드를 만들고, 카드 목록도 보여 줘";
+const PROMPT = "할 일 카드 앱으로 「우유 사기」 카드를 만들고, 카드 목록을 화면으로 보여 줘";
 const FOLLOW_UP = "남은 할 일을 한 줄로 정리해 줘";
 
 const MANIFEST = {
