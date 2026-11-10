@@ -8,7 +8,8 @@ import { ensureHarmonies, harmonyOf } from "./harmony";
 import { archiveAgent, createAgent, hire, updateAgent } from "./instances";
 import { createOrganization, foundTenant } from "./organizations";
 import { inviteToProject } from "./projects";
-import { addTeamMember, createTeam } from "./teams";
+import { addTeamMember, createTeam, removeTeamMember, setTeamLead } from "./teams";
+import { hireInLedger } from "./testing/fixtures";
 import { hookSecret, runDeployment, setDeploymentStatus, setHookTarget } from "./wake";
 import { subscribeAppEvents } from "./app-events";
 
@@ -158,6 +159,25 @@ describe("조직은 하모니를 고치지 못한다", () =>
         expect(await setHookTarget(id, "latest_session", config, NOW)).toBe("managed");
         expect(await setDeploymentEnvironment(id, environment?.id ?? "", config, NOW)).toBe("managed");
         expect((await harmonyOf(config))?.status).toBe("active");
+    });
+});
+
+describe("「전체」 팀의 하모니", () =>
+{
+    it("「전체」 팀에서 하모니를 빼거나, 코디네이터를 다른 배포로 바꾸거나 비우면 managed 로 거절한다 — 「전체」의 코디네이터는 운영이 정한다", async () =>
+    {
+        const config = await founded(fresh());
+        const id = (await harmonyOf(config))?.id ?? "";
+        const everyone = await everyoneOf(config);
+        const other = await hireInLedger(config, "리서처");
+
+        await config.store.addTeamMember(config.tenantId, everyone?.id ?? "", { type: "instance", instanceId: other }, NOW.toISOString());
+
+        expect(await removeTeamMember(everyone?.id ?? "", { type: "instance", instanceId: id }, config)).toEqual({ kind: "managed" });
+        expect(await setTeamLead(everyone?.id ?? "", other, config)).toBe("managed");
+        expect(await setTeamLead(everyone?.id ?? "", null, config)).toBe("managed");
+        expect(await everyoneOf(config)).toMatchObject({ leadInstanceId: id });
+        expect((await everyoneOf(config))?.members).toContainEqual(expect.objectContaining({ type: "instance", instanceId: id }));
     });
 });
 

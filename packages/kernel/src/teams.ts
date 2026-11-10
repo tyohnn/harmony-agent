@@ -96,10 +96,13 @@ export type TeamMemberRemoval =
     | { readonly kind: "removed"; readonly team: Team }
     /** 「전체」 팀의 사람이다. 조직에서 빼야 빠진다 */
     | { readonly kind: "everyone" }
+    /** 「전체」 팀의 하모니다. 「전체」의 자리는 운영이 정한다(2026-11-10) */
+    | { readonly kind: "managed" }
     | { readonly kind: "missing" };
 
 /**
- * 팀원을 뺀다. 없거나 부르는 쪽이 볼 수 없는 팀이면 `missing` 이다(부재). 「전체」 팀의 사람은 빼지 않는다(`everyone`).
+ * 팀원을 뺀다. 없거나 부르는 쪽이 볼 수 없는 팀이면 `missing` 이다(부재). 「전체」 팀의 사람은 빼지 않고(`everyone`), 「전체」 팀의 하모니도
+ * 빼지 않는다(`managed`).
  *
  * ⚠ **부르는 쪽이 그 팀을 보는지 먼저 판정한다**(12b). 비공개 팀의 번호만 알면 팀원을 빼고, 답으로 팀의 명부까지 읽게 된다.
  */
@@ -117,11 +120,22 @@ export const removeTeamMember = async (teamId: string, member: Actor, config: Ke
         return { kind: "everyone" };
     }
 
+    if (isEveryoneTeam(team) && member.type === "instance" && await isManagedDeployment(member.instanceId, config))
+    {
+        return { kind: "managed" };
+    }
+
     const removed = await config.store.removeTeamMember(config.tenantId, teamId, member);
 
     return removed === undefined ? { kind: "missing" } : { kind: "removed", team: removed };
 };
 
-/** 팀장을 정하거나 비운다(`null`). 그 팀의 에이전트 팀원이 아니면 `undefined` 다 */
-export const setTeamLead = async (teamId: string, instanceId: string | null, config: KernelConfig): Promise<Team | undefined> =>
-    config.store.setTeamLead(config.tenantId, teamId, instanceId);
+/**
+ * 팀장을 정하거나 비운다(`null`). 그 팀의 에이전트 팀원이 아니면 `undefined` 다.
+ *
+ * ⚠ 「전체」 팀의 코디네이터는 하모니이고 운영이 정한다(2026-11-10). 다른 배포로 바꾸거나 비우면 `managed` 다.
+ */
+export const setTeamLead = async (teamId: string, instanceId: string | null, config: KernelConfig): Promise<Team | "managed" | undefined> =>
+    await isEveryone(teamId, config) && (instanceId === null || !await isManagedDeployment(instanceId, config))
+        ? "managed"
+        : config.store.setTeamLead(config.tenantId, teamId, instanceId);

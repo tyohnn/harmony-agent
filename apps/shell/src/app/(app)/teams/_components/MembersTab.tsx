@@ -22,6 +22,7 @@ import { ErrorText } from "@/components/screen/ErrorText";
  *
  * ⚠ 팀원은 이미 있는 배포에서 고른다. 배포가 없으면 에이전트 화면에서 먼저 배포를 만든다.
  * ⚠ 팀 코디네이터는 배포 팀원 가운데 하나다. 팀 코디네이터를 팀에서 빼면 팀 코디네이터 자리가 빈다.
+ * ⚠ 「전체」 팀의 코디네이터는 하모니이고 운영이 정한다(2026-11-10). 그 팀에는 팀 코디네이터를 바꾸는 단추를 두지 않는다.
  * ⚠ 사람은 지금 창의 사람(「나」) 하나다. 로그인이 들어오면 조직의 사람 목록에서 고른다.
  */
 type Member = TeamDetail["members"][number];
@@ -107,7 +108,7 @@ export function MembersTab({ detail, onChanged }: { readonly detail: TeamDetail;
                                         <Badge variant="outline">{member.type === "user" ? "사람" : "배포"}</Badge>
                                         {lead ? <Badge>팀 코디네이터</Badge> : null}
                                         <div className="ml-auto flex gap-1">
-                                            {member.type === "instance"
+                                            {member.type === "instance" && !detail.team.everyone
                                                 ? <Button variant="ghost" size="sm" onClick={() => run(setLead(teamId, lead ? null : member.instanceId))}>{lead ? "팀 코디네이터에서 빼기" : "팀 코디네이터로 정하기"}</Button>
                                                 : null}
                                             {!member.removable
