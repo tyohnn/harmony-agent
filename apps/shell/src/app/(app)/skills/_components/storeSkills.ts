@@ -112,3 +112,6 @@ export const filterSkills = (skills: ReadonlyArray<StoreSkill>, query: string): 
 /** 고른 카테고리를 가진 줄만 남긴다. 고르지 않으면(「모든 카테고리」) 전부다 */
 export const filterByCategory = (skills: ReadonlyArray<StoreSkill>, category: string | undefined): ReadonlyArray<StoreSkill> =>
     category === undefined ? skills : skills.filter((skill) => skill.categories.includes(category));
+
+/** 탐색 맨 위 추천 배너에 설 줄: 아직 설치하지 않은 줄 가운데 설치 수 1위. 같으면 이름 차례. 모두 설치했거나 줄이 없으면 배너도 없다 */
+export const featured = (skills: ReadonlyArray<StoreSkill>): StoreSkill | undefined => sortSkills(skills.filter((skill) => !skill.installed), "installs")[0];

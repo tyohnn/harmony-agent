@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { exploreSections, expandSkills, filterByCategory, filterSkills, sortSkills } from "./storeSkills";
+import { exploreSections, expandSkills, featured, filterByCategory, filterSkills, sortSkills } from "./storeSkills";
 
 const app = (slug: string, name: string, skills: ReadonlyArray<readonly [string, string]>, installed?: boolean, installs = 0, publishedAt = "2026-01-01T00:00:00Z", categories?: ReadonlyArray<string>) => ({
     listing: { slug, publishedAt },
@@ -79,5 +79,14 @@ describe("스킬 탐색의 줄", () =>
         expect(filterByCategory(list, undefined).length).toBe(3);
         expect(filterByCategory(list, "코드").map((row) => row.name)).toEqual(["에이"]);
         expect(filterByCategory(list, "법무")).toEqual([]);
+    });
+
+    it("추천 배너는 설치하지 않은 줄 가운데 설치 수 1위이고 모두 설치했으면 서지 않는다", () =>
+    {
+        const list = expandSkills([app("a", "인기작", [["x", "x"]], true, 99), app("b", "차선작", [["y", "y"]], false, 5), app("c", "꼴찌", [["z", "z"]], false, 1)]);
+
+        expect(featured(list)?.name).toBe("차선작");
+        expect(featured(expandSkills([app("a", "인기작", [["x", "x"]], true, 99)]))).toBeUndefined();
+        expect(featured([])).toBeUndefined();
     });
 });

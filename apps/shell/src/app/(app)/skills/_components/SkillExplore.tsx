@@ -21,7 +21,7 @@ import { logoSrc, StoreAppView } from "@/lib/store";
 import { viewQuery, type ViewParams } from "@/components/customize/view";
 
 import { Row, SkillTile } from "./SkillsScreen";
-import { EXPLORE_LIMIT, exploreSections, expandSkills, filterByCategory, filterSkills, sortSkills, type StoreSkill, type StoreSort } from "./storeSkills";
+import { EXPLORE_LIMIT, exploreSections, expandSkills, featured, filterByCategory, filterSkills, sortSkills, type StoreSkill, type StoreSort } from "./storeSkills";
 
 /**
  * 스킬의 「탐색」(실물 Claude 의 Skills › 탐색). 스킬은 앱에 담겨 오므로 게시된 앱들의 스킬을 한 목록으로 펼치고, 「+」는 그 앱의 상세로 간다(설치는 앱으로 한다).
@@ -101,6 +101,23 @@ function RowList({ label, skills }: { readonly label: string; readonly skills: R
     );
 }
 
+/** 탐색 맨 위의 추천 배너. 설치 수 1위(설치하지 않은 것)를 큰 카드로 보이고 「추가」는 그 앱의 상세로 간다 */
+function FeaturedBanner({ skill }: { readonly skill: StoreSkill })
+{
+    return (
+        <section aria-label="추천" className="relative flex items-center justify-between gap-6 rounded-2xl bg-emerald-950/60 px-8 py-8 text-emerald-50">
+            <div className="flex min-w-0 flex-col items-start gap-2">
+                <span className="text-[length:var(--ui-text-sm)] opacity-80">{`From ${skill.publisher}`}</span>
+                <h2 className="text-[length:var(--ui-text-2xl)] font-medium">{skill.name}</h2>
+                <p className="line-clamp-2 max-w-2xl text-[length:var(--ui-text-sm)] opacity-90">{skill.description}</p>
+                <Button variant="secondary" size="sm" className="relative mt-2" nativeButton={false} render={<Link href={paths.storeSkill(skill.appSlug)} />}>추가</Button>
+            </div>
+            <Link href={paths.storeSkill(skill.appSlug)} aria-label={`${skill.name} 보기`} className="absolute inset-0 rounded-2xl focus-visible:outline-2 focus-visible:outline-ring" />
+            <div aria-hidden className="hidden shrink-0 sm:block">{skill.logo === undefined ? <SkillTile /> : <LogoTile name={skill.appName} src={logoSrc(skill.logo)} />}</div>
+        </section>
+    );
+}
+
 /** 처음 화면이 오기 전의 얼굴. 묶음 머리와 같은 크기의 카드 두 열이 막대로 선다 */
 export function SkillExplorePending()
 {
@@ -175,8 +192,11 @@ export function SkillExplore({ params, pathname }: { readonly params: ViewParams
         return rows.length === 0 ? empty : <CardGrid label="스토어의 스킬 목록" skills={rows} />;
     }
 
+    const banner = featured(all);
+
     return (
         <div className="flex flex-col gap-8">
+            {banner === undefined ? null : <FeaturedBanner skill={banner} />}
             {exploreSections(all).map((section) => (
                 <section key={section.key} aria-label={section.title} className="flex flex-col gap-3">
                     <div className="flex items-center justify-between">
