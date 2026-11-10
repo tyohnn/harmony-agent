@@ -24,7 +24,7 @@ import { tokens } from "@/lib/format";
  * 입력칸 아래의 고르는 단추들과 왼쪽의 「+」 메뉴. 생김새와 이름과 차례는 실물 앱의 화면 사진을 따른다(2026-11-04).
  *
  * ⚠ 모델 메뉴: 모델 넷(1~4) · 「노력 ▸」(설명 · 다섯 단계 · Ultracode 스위치) · 「더 많은 모델 ▸」.
- * ⚠ 「+」 메뉴: 「파일 또는 사진 추가 ⌘U」 · 「슬래시 명령어」 · 「커넥터 ▸」.
+ * ⚠ 「+」 메뉴: 「파일 또는 사진 추가 ⌘U」 · 「커넥터 ▸」. 실물의 「슬래시 명령어」 줄은 사람의 결정으로 걷었다(2026-11-09).
  * ⚠ 권한 방식 메뉴는 실물 사진이 아직 없다. 「자동」 말고는 추측한 이름이다(`docs/findings.md`).
  */
 const EFFORT_NOTE = "노력을 높이면 더 꼼꼼히 답하지만 더 오래 걸리고 한도를 빨리 써요.";
@@ -114,9 +114,8 @@ export function ModeMenu({ options, onChange }: { readonly options: TurnOptions;
     );
 }
 
-export function PlusMenu({ onAttach, onSlash, connectors }: {
+export function PlusMenu({ onAttach, connectors }: {
     readonly onAttach: () => void;
-    readonly onSlash: () => void;
     readonly connectors: ReadonlyArray<{ readonly name: string; readonly status: string }>;
 })
 {
@@ -130,10 +129,6 @@ export function PlusMenu({ onAttach, onSlash, connectors }: {
                     <Paperclip aria-hidden />
                     파일 또는 사진 추가
                     <DropdownMenuShortcut>⌘U</DropdownMenuShortcut>
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={onSlash}>
-                    <span aria-hidden className="w-4 text-center">/</span>
-                    슬래시 명령어
                 </DropdownMenuItem>
                 <DropdownMenuSub>
                     <DropdownMenuSubTrigger>

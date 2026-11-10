@@ -40,22 +40,5 @@ export const keyAction = (key: { readonly key: string; readonly shiftKey: boolea
     return busy ? "queue" : "send";
 };
 
-/** 「/」 로 시작하는 동안의 슬래시 명령 찾기. 「/re」 면 `re` 로 시작하는 명령을 앞에, 들어 있는 명령을 뒤에 둔다 */
-export const slashMatches = (text: string, commands: ReadonlyArray<string>): ReadonlyArray<string> | undefined =>
-{
-    const match = /^\/([\w:-]*)$/.exec(text);
-
-    if (match === null)
-    {
-        return undefined;
-    }
-
-    const query = (match[1] ?? "").toLowerCase();
-    const starts = commands.filter((command) => command.toLowerCase().startsWith(query));
-    const contains = commands.filter((command) => !command.toLowerCase().startsWith(query) && command.toLowerCase().includes(query));
-
-    return [...starts, ...contains].slice(0, 12);
-};
-
 /** 첨부 하나의 크기 한도. 넘으면 붙이지 않고 알린다 */
 export const MAX_UPLOAD_BYTES = 20 * 1024 * 1024;

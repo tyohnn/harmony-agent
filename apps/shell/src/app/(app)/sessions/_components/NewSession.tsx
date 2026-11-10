@@ -9,7 +9,7 @@ import type { TurnOptions } from "@os-playground/session";
 
 import { Composer } from "@/components/composer/Composer";
 import { useMentionCandidates } from "@/components/composer/useMentionCandidates";
-import { storedOptions, storeOptions, useCapabilities } from "@/components/session/useCapabilities";
+import { storedOptions, storeOptions } from "@/components/session/turnOptions";
 import { listInstances, type InstanceChoice } from "@/lib/agentsApi";
 import { onDraft, takeDraft } from "@/lib/draft";
 import { paths } from "@/lib/paths";
@@ -29,7 +29,6 @@ import { ErrorText } from "@/components/screen/ErrorText";
 export function NewSession()
 {
     const router = useRouter();
-    const capabilities = useCapabilities();
     const [options, setOptions] = useState<TurnOptions>(storedOptions);
     const [excerpts, setExcerpts] = useState<ReadonlyArray<string>>([]);
     const [error, setError] = useState<string | null>(null);
@@ -106,8 +105,7 @@ export function NewSession()
                         }}
                         excerpts={excerpts}
                         onExcerptsChange={setExcerpts}
-                        slashCommands={capabilities.slashCommands}
-                        connectors={capabilities.mcpServers}
+                        connectors={[]}
                         mentionCandidates={mentionCandidates ?? []}
                         onSubmit={async (draft) =>
                         {
