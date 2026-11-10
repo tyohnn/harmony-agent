@@ -41,7 +41,7 @@ function AddButton({ skill }: { readonly skill: StoreSkill })
 {
     return skill.installed
         ? <span role="img" aria-label="설치됨" className="relative flex size-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground"><Check className="size-4" aria-hidden /></span>
-        : <Button variant="outline" size="icon" className="relative shrink-0" aria-label={`${skill.name} 추가`} render={<Link href={paths.app(skill.appSlug, "skills")} />}><Plus aria-hidden /></Button>;
+        : <Button variant="outline" size="icon" className="relative shrink-0" aria-label={`${skill.name} 추가`} nativeButton={false} render={<Link href={paths.app(skill.appSlug, "skills")} />}><Plus aria-hidden /></Button>;
 }
 
 function SkillCard({ skill }: { readonly skill: StoreSkill })
@@ -82,7 +82,7 @@ function RowList({ label, skills }: { readonly label: string; readonly skills: R
                         caption={`${skill.publisher}에서 · ${skill.description}`}
                         trailing={skill.installed
                             ? <span className="px-2 text-[length:var(--ui-text-sm)] text-muted-foreground">설치됨</span>
-                            : <Button variant="secondary" size="sm" className="relative" render={<Link href={paths.app(skill.appSlug, "skills")} />}>추가</Button>}
+                            : <Button variant="secondary" size="sm" className="relative" nativeButton={false} render={<Link href={paths.app(skill.appSlug, "skills")} />}>추가</Button>}
                     />
                 </li>
             ))}

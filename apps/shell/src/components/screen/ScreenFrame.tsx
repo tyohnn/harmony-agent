@@ -29,13 +29,13 @@ function CenteredBody({ children }: { readonly children: ReactNode })
  * `toolbar` 는 제목 밑의 한 줄이다(사용자 지정 · 앱 화면의 「내 항목 / 스토어」와 검색, `ViewSwitch`).
  * `back` 이 있으면 제목 위에 「← 이름」 링크가 선다(한 묶음만 펼친 목록처럼 한 겹 들어간 화면).
  */
-export function ScreenFrame({ title, actions, toolbar, back, children }: { readonly title: string; readonly actions?: ReactNode; readonly toolbar?: ReactNode; readonly back?: { readonly label: string; readonly href: string }; readonly children: ReactNode })
+export function ScreenFrame({ title, description, actions, toolbar, back, children }: { readonly title: string; readonly description?: string; readonly actions?: ReactNode; readonly toolbar?: ReactNode; readonly back?: { readonly label: string; readonly href: string }; readonly children: ReactNode })
 {
     return (
         <div className="flex h-full min-h-0 flex-col">
             <CenteredBody>
                 {back === undefined ? null : <Link href={back.href} className="flex w-fit items-center gap-2 text-[length:var(--ui-text-sm)] hover:underline"><ArrowLeft className="size-4" aria-hidden />{back.label}</Link>}
-                <PageHeader title={title} actions={actions} />
+                <PageHeader title={title} {...(description === undefined ? {} : { description })} actions={actions} />
                 {toolbar}
                 {children}
             </CenteredBody>
