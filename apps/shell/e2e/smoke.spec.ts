@@ -10,18 +10,20 @@ test.describe("창", () =>
 {
     test("뿌리 주소로 오면 하모니와의 DM 으로 가고, 사이드바 머리의 조직 이름과 사이드바의 자리와 입력칸이 서며, 사이드바 맨 위의 하모니를 누르면 하모니와의 DM 이 열린다", async ({ page }) =>
     {
-        // ⚠ 하모니와의 DM 세션이 있으면 그 세션, 없으면 하모니에게 첫 말을 보낼 화면이다(`sessionsLanding`). 시드의 장부에 따라 둘 가운데 하나다
+        // ⚠ 하모니와의 DM 세션이 있으면 그 세션, 없으면 하모니에게 첫 말을 보낼 화면이다(`sessionsLanding`). 시드의 장부에 따라 둘 가운데 하나다.
+        //    뿌리 주소에서 온 첫 말 화면은 주소에 받는 이를 적지 않고, 사이드바의 줄은 `?instance=` 로 간다
+        const landed = /\/sessions(\/[0-9a-f-]{36})?$/;
         const harmonyDm = /\/sessions(\/[0-9a-f-]{36}|\?instance=[0-9a-f-]{36})$/;
         // ⚠ 다른 e2e 가 「하모니」라는 이름의 배포를 세우므로 이름이 아니라 얼굴 자리로 찾는다
         const harmony = page.locator('[data-slot="home-layer"] a:has([data-slot="harmony-face"])');
 
         await page.goto("/");
 
-        await expect(page).toHaveURL(harmonyDm);
+        await expect(page).toHaveURL(landed);
 
         await expectCurrentOrg(page, "Playground");
         await expect(harmony).toHaveCount(1);
-        await expect(harmony).toHaveText("하모니");
+        await expect(harmony).toHaveAccessibleName("하모니");
         await expect(page.getByRole("link", { name: "새로 만들기" })).toHaveCount(0);
         await expect(page.getByRole("list", { name: "다이렉트 메시지", exact: true }).locator('[data-slot="harmony-face"]')).toHaveCount(0);
         await expect(page.getByRole("button", { name: /대화 찾기/ })).toBeVisible();

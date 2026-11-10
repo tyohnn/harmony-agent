@@ -23,7 +23,8 @@ import { ErrorText } from "@/components/screen/ErrorText";
  *
  * ⚠ 세션 화면과 같은 입력칸이다. 모델 · 노력 · 권한 방식 · 첨부 · 멘션(`@`)을 여기서도 고른다.
  * ⚠ **받는 이는 늘 배포다(2026-11-08).** 배포 없이 여는 세션은 걷었다. 처음 고르는 받는 이는 주소의 `?instance=<번호>`, 없으면 하모니다.
- * ⚠ **받는 이 없이 연 `/sessions` 는 하모니와의 DM 으로 보낸다(2026-11-10, `sessionsLanding`).** DM 세션이 있으면 그 세션, 없으면 `?instance=<하모니>` 로 바꾼다.
+ * ⚠ **받는 이 없이 연 `/sessions` 는 하모니와의 DM 으로 보낸다(2026-11-10, `sessionsLanding`).** DM 세션이 있으면 그 세션으로 가고, 없으면 이 화면에서
+ *    하모니를 받는 이로 고른다. 주소는 `?instance=` 로 바꾸지 않는다(아래 효과의 주석).
  *    고르면 입력칸의 모델 · 노력 · 권한 방식을 정의의 값으로 채운다. DM 은 (배포, 사람)마다 하나라 이미 있으면 그 DM 에 잇는다.
  * ⚠ **입력칸 위의 줄(「누구에게」 · 설명)은 흐름에서 빼어 입력칸 위에 띄운다.** 「누구에게」는 배포 목록을 받은 뒤에야 서는데,
  *    흐름 안에 두면 가운데 맞춤이 다시 계산되어 입력칸이 아래로 밀린다. 그때 열어 둔 메뉴는 단추를 따라 움직이지만 마우스는 그
@@ -60,19 +61,38 @@ export function NewSession()
     useEffect(() =>
     {
         const asked = new URLSearchParams(window.location.search).get("instance");
+        // ⚠ 목록이 오기 전에 사람이 다른 화면으로 가면 이 화면은 내려간다. 그 뒤에 하모니와의 DM 으로 끌고 가지 않는다
+        let live = true;
 
         void Promise.all([listInstances(), asked === null || asked === "" ? fetchNavSessions() : Promise.resolve([])]).then(([found, sessions]) =>
         {
+            if (!live)
+            {
+                return;
+            }
+
             const landing = sessionsLanding(asked, { deployments: found, sessions }, { drafting: drafting.current });
 
             setInstances(found);
             choose(asked ?? "", found);
 
-            if (landing !== undefined)
+            if (landing === undefined || window.location.pathname !== paths.sessions())
+            {
+                return;
+            }
+
+            // ⚠ DM 세션이 없으면 이 화면이 이미 하모니를 받는 이로 골랐다(`choose`). 주소에 `?instance=` 를 적으려고 이동하면, 그사이 사람이 누른
+            //    다른 화면으로의 이동을 덮으므로 주소는 그대로 둔다. DM 세션이 있을 때만 그 세션으로 간다
+            if (!landing.startsWith(`${paths.sessions()}?`))
             {
                 router.replace(landing);
             }
         });
+
+        return () =>
+        {
+            live = false;
+        };
     }, []);
 
     const instance = instances.find((candidate) => candidate.id === instanceId);
