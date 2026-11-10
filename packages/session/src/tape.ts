@@ -1,6 +1,7 @@
 import { Option, Schema } from "effect";
 
 import { CWD } from "./recording";
+import { ID_MARK, LEDGER_ID } from "./tape-labels";
 
 /**
  * 테이프(2026-11-09, `docs/decisions/2026-11-09-녹취는-모델-대리-창구에서-뜨고-재생은-도구를-진짜로-돌린다.md`).
@@ -10,6 +11,8 @@ import { CWD } from "./recording";
  * ⚠ **답에 박힌 자리의 경로를 `{{cwd}}` 로 바꿔 적는다**(`neutralize`). 모델의 도구 입력에는 녹취를 뜬 자리의 절대 경로가 들어 있어서, 그대로 재생하면
  *    도구가 옛 자리를 고친다. 자리는 작업 폴더의 부모라 자리의 `drive/` 경로도 함께 옮긴다.
  * ⚠ **스트림의 조각은 블록마다 하나로 합쳐 적는다**(`mergeDeltas`). 도구 입력이 잘게 나뉘어 와서 경로가 조각 사이에 갈라지기 때문이다.
+ * ⚠ **답에 박힌 장부 번호를 이름표로 적는다**(`idLabels` · `labelIds` · `unlabelIds`, 2026-11-10). 모델이 도구 결과에서 읽은 팀 · 공간의 번호를 도구 입력에
+ *    실어서다. 이름표는 같은 객체의 이름(`{{id:마케팅}}`)이고, 이름이 없거나 겹치면 요청에 처음 나온 차례(`{{id:#1}}`)다.
  * ⚠ **짝은 마지막 말로 짓는다**(`pickCall`). 클로드 코드는 제목 짓기와 본 차례를 나란히 불러서 차례만으로 짝지으면 바뀐다.
  * ⚠ 요청을 글자 그대로 견주지 않는다. 남은 토큰 수 · 시각 · 세션 번호가 매번 달라서다. 어긋남은 그것을 걷은 모양(`requestShape`)으로 잰다.
  */
@@ -33,6 +36,10 @@ export const Scenario = Schema.Struct({
         Schema.Struct({ kind: Schema.Literal("dm"), name: Schema.optionalKey(Schema.String.check(Schema.isMinLength(1))), system: Schema.optionalKey(Schema.String.check(Schema.isMinLength(1))) }),
         Schema.Struct({ kind: Schema.Literal("harmony") }),
     ]),
+    /** `fresh` 면 새 조직을 세워 그 조직에서 뜬다(2026-11-10). 재생하는 e2e 도 새 조직에서 같은 이름으로 세워 이름표가 맞게 한다 */
+    org: Schema.optionalKey(Schema.Literal("fresh")),
+    /** 뜨기 전에 세울 팀. 만든 사람(나)은 늘 팀원이고, `agent` 면 받는 배포도 팀원이다. 새 조직에서만 세운다 */
+    teams: Schema.optionalKey(Schema.Array(Schema.Struct({ name: Schema.String.check(Schema.isMinLength(1)), members: Schema.Array(Schema.Literals(["me", "agent"])) }))),
     /** 뜨기 전에 설치할 본보기 앱(2026-11-09). 뜨는 명령이 본보기 앱 서버를 함께 띄운다 */
     apps: Schema.optionalKey(Schema.Array(Schema.Literal("sample-todo"))),
     /**
@@ -104,6 +111,12 @@ export const decodeScenario = (text: string): Scenario | undefined =>
 {
     const scenario = Option.getOrUndefined(Schema.decodeUnknownOption(Scenario)(parse(text), { onExcessProperty: "error" }));
     const openers = scenario === undefined ? [] : sessionOpeners(scenario).map((opener) => opener.trim());
+
+    // ⚠ 팀은 새 조직에서만 세운다. 시드 조직에는 같은 이름의 팀이 쌓여 이름표가 차례로 밀린다
+    if (scenario?.teams !== undefined && scenario.org !== "fresh")
+    {
+        return undefined;
+    }
 
     // ⚠ 세션을 여는 말이 겹치면 재생이 몇 번째 세션인지 가리지 못해 뒤 세션이 앞 세션의 줄을 가져간다
     return new Set(openers).size === openers.length ? scenario : undefined;
@@ -226,6 +239,8 @@ export interface RequestKeys
 
 const LAST_USER_LIMIT = 200;
 
+
+
 export const requestKeys = (route: string, requestText: string): RequestKeys =>
 {
     const parsed = parse(requestText);
@@ -246,7 +261,7 @@ export const requestKeys = (route: string, requestText: string): RequestKeys =>
                 return isRecord(block) && block.type === "tool_result" ? `[tool_result ${String(block.tool_use_id)}]` : "";
             })
             : [];
-    const lastUser = pieces.join("\n").replace(/\d+/g, "#").slice(0, LAST_USER_LIMIT);
+    const lastUser = pieces.join("\n").replace(LEDGER_ID, ID_MARK).replace(/\d+/g, "#").slice(0, LAST_USER_LIMIT);
 
     return { route, model, lastUser };
 };
@@ -303,3 +318,4 @@ export const requestShape = (requestText: string): string =>
 
 /** 두 요청의 모양이 다른가 */
 export const drifted = (recorded: string, now: string): boolean => recorded !== now;
+

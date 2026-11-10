@@ -1,17 +1,17 @@
 import { expect, test, type FrameLocator, type Locator, type Page } from "@playwright/test";
 
-import { composer, idle, send, transcript } from "./helpers";
+import { composer, idle, sendWithApp, transcript } from "./helpers";
 import { SAMPLE_APP_URL } from "./ports";
 
 /**
  * ChatGPT Apps SDK 와 견주어 채운 화면의 일: 화면 번호(`openai/widgetSessionId`), 옛 이름 `openai/visibility: "private"` 의 도구, 호출의 힌트,
- * `openExternal` 의 되돌아올 곳과 확인, `setOpenInAppUrl`, 화면 안의 주소 이동과 창의 뒤로, 콘텐츠 칸 전체를 덮는 크게 보기. 7단계와 같은 앱 녹취
- * `recordings/20261105-024210.jsonl` 의 첫 차례를 재생한다.
+ * `openExternal` 의 되돌아올 곳과 확인, `setOpenInAppUrl`, 화면 안의 주소 이동과 창의 뒤로, 콘텐츠 칸 전체를 덮는 크게 보기. 7단계와 같은 앱의 테이프
+ * `recordings/app-cards` 의 첫 차례로 돈다.
  *
  * ⚠ 첫 화면(보드)은 MCP Apps 틀이고, 둘째 화면(목록)은 ChatGPT 틀(`window.openai`)이다. 두 방식 모두 깨지지 않는지 함께 본다.
  * ⚠ 바깥 사이트에는 나가지 않는다. 화면이 여는 두 주소를 브라우저 문맥에서 가로채 빈 문서로 답한다.
  */
-const PROMPT = "할 일 카드 앱으로 「우유 사기」 카드를 만들고, 카드 목록도 보여 줘";
+const PROMPT = "할 일 카드 앱으로 「우유 사기」 카드를 만들고, 카드 목록을 화면으로 보여 줘";
 
 const MANIFEST = {
     id: "sample-todo",
@@ -27,7 +27,7 @@ const viewOf = (outer: Locator): FrameLocator => outer.locator("iframe").content
 
 const open = async (page: Page): Promise<void> =>
 {
-    await send(page, PROMPT);
+    await sendWithApp(page, PROMPT, "sample-todo");
     await idle(page);
     await expect(widgets(page)).toHaveCount(2);
     await expect(viewOf(widgets(page).nth(1)).getByRole("listitem").filter({ hasText: "우유 사기" })).toBeVisible();

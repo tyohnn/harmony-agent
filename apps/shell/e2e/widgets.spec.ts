@@ -1,17 +1,18 @@
-import { expect, test, type Frame, type FrameLocator, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Browser, type Frame, type FrameLocator, type Locator, type Page } from "@playwright/test";
 
-import { composer, deploy, idle, send, transcript } from "./helpers";
+import { COLLEAGUE, SEED_PASSWORD } from "./auth";
+import { attachApp, composer, deploy, idle, sendWithApp, transcript } from "./helpers";
 import { E2E_PORT, SAMPLE_APP_URL } from "./ports";
 
 /**
- * 7b-1 의 화면: 다른 출처의 샌드박스, ChatGPT 의 모달 · 파일 API, 도구가 끝난 뒤의 글. 7단계와 같은 앱 녹취
- * `recordings/20261105-024210.jsonl` 의 첫 차례를 재생한다.
+ * 7b-1 의 화면: 다른 출처의 샌드박스, ChatGPT 의 모달 · 파일 API, 도구가 끝난 뒤의 글. 7단계와 같은 앱의 테이프
+ * `recordings/app-cards` 의 첫 차례로 돈다.
  *
  * ⚠ 화면의 출처는 `<이름>.sandbox.localhost:<창의 포트>` 다. MCP Apps 틀은 `ui.domain` 을 적어 그 주소에서 지은 이름을, ChatGPT 틀은
  *    적지 않아 앱 번호로 지은 이름(`app--sample-todo`)을 받는다.
  * ⚠ 화면의 문서는 프록시(바깥 iframe) 안의 안쪽 iframe 이다.
  */
-const PROMPT = "할 일 카드 앱으로 「우유 사기」 카드를 만들고, 카드 목록도 보여 줘";
+const PROMPT = "할 일 카드 앱으로 「우유 사기」 카드를 만들고, 카드 목록을 화면으로 보여 줘";
 
 /** 테이프(`recordings/comment-call`)의 첫 말과 댓글. 시나리오와 같은 글이어야 테이프와 짝지어진다 */
 const TAPED_PROMPT = "설치한 할 일 카드 앱(sample-todo)의 도구로 「우유 사기」 카드를 만들고 카드 목록을 화면으로 보여 줘. 작업 폴더의 파일은 쓰지 마";
@@ -27,6 +28,17 @@ const MANIFEST = {
 
 const BOARD_ORIGIN = `http://sample-todo-example-com--sample-todo.sandbox.localhost:${E2E_PORT}`;
 const LIST_ORIGIN = `http://app--sample-todo.sandbox.localhost:${E2E_PORT}`;
+
+/** 새 브라우저 문맥에 그 계정으로 들어간다. 「나」의 상태를 바꾸지 않는다 */
+const signedIn = async (browser: Browser, email: string): Promise<Page> =>
+{
+    const context = await browser.newContext({ storageState: { cookies: [], origins: [] } });
+    const page = await context.newPage();
+
+    expect((await page.request.post("/api/auth/login", { data: { email, password: SEED_PASSWORD } })).status()).toBe(200);
+
+    return page;
+};
 
 const widgets = (page: Page): Locator => transcript(page).locator('[data-slot="app-widget"]');
 
@@ -47,7 +59,7 @@ const frameOf = async (widget: Locator): Promise<Frame> =>
 /** 첫 말을 보내고 두 화면이 선 뒤의 세션 번호 */
 const open = async (page: Page): Promise<string> =>
 {
-    await send(page, PROMPT);
+    await sendWithApp(page, PROMPT, "sample-todo");
     await idle(page);
     await expect(widgets(page)).toHaveCount(2);
     await expect(viewOf(widgets(page).nth(1)).getByRole("listitem").filter({ hasText: "우유 사기" })).toBeVisible();
@@ -114,13 +126,15 @@ test.describe("앱 화면 7b", () =>
 
         const list = viewOf(widgets(page).nth(1));
         const modal = page.locator('[data-slot="app-widget-modal"]');
+        // ⚠ 모달은 목록의 첫 카드를 연다. 테이프는 도구를 진짜로 돌려 앱 서버에 함께 도는 e2e 의 카드도 있으니, 목록의 첫 카드와 견준다
+        const first = (await list.getByRole("listitem").first().getByRole("button").first().textContent()) ?? "";
 
         await list.getByRole("button", { name: "자세히 보기" }).click();
         await expect(modal).toBeVisible();
 
         const inside = viewOf(modal);
 
-        await expect(inside.getByRole("heading")).toHaveText("자세히 보는 중이에요 · 우유 사기");
+        await expect(inside.getByRole("heading")).toHaveText(`자세히 보는 중이에요 · ${first}`);
         await inside.getByRole("button", { name: "닫기" }).click();
         await expect(modal).toHaveCount(0);
 
@@ -292,7 +306,7 @@ test.describe("앱 화면 7b", () =>
         // ⚠ 시나리오 `recordings/comment-call` 을 「하모니」라는 새 배포 · Haiku 5.5 · 자동으로 떴다. 배포의 세션은 붙인 앱만 싣는다
         const deployment = await deploy(page.request, "하모니");
 
-        expect((await page.request.post("/api/attachments", { data: { target: { kind: "agent", instanceId: deployment }, item: { kind: "app", appId: "sample-todo" } } })).ok()).toBe(true);
+        await attachApp(page.request, deployment, "sample-todo");
         await page.goto(`/sessions?instance=${deployment}`);
         // 「누구에게」가 그 배포로 선 뒤에 고른다. 목록이 늦게 읽히면 고른 모델이 풀리고 보낼 배포가 비어 있다
         await expect(page.getByRole("combobox", { name: "누구에게" })).toHaveValue(deployment);
@@ -332,9 +346,54 @@ test.describe("앱 화면 7b", () =>
         await expect(transcript(page)).toContainText("화면(앱이 알려 준 이름): 「할 일 카드」");
     });
 
+    test("화면의 「공유」에서 조직에 공유하고 링크를 복사하면, 다른 구성원(이서연)이 그 링크로 보기만 하는 화면을 보고, 공유를 끝내면 404 다 — 다른 출처 iframe 의 읽기 전용 화면은 브라우저에서만 보인다", async ({ page, browser }) =>
+    {
+        // ⚠ 이 화면은 「나」의 DM 에 섰다. DM 의 화면이라 공유하려면 한 번 더 확인한다
+        await open(page);
+        await viewOf(widgets(page).nth(1)).getByRole("button", { name: "크게 보기" }).click();
+
+        const overlay = page.locator('[data-slot="app-widget-overlay"]');
+
+        await overlay.getByRole("button", { name: "공유", exact: true }).click();
+
+        const dialog = page.locator('[data-slot="widget-share"]');
+
+        await dialog.getByRole("button", { name: "조직에 공유하기" }).click();
+        await expect(dialog.locator('[data-slot="share-widen"]')).toHaveText("이 대화를 볼 수 없는 조직 멤버도 이 화면을 볼 수 있어요.");
+        await dialog.getByRole("button", { name: "그래도 공유하기" }).click();
+
+        const link = dialog.getByRole("textbox", { name: "공유 링크" });
+
+        await expect(dialog.getByRole("status")).toHaveText("조직에 공유했어요");
+
+        await expect(link).toHaveValue(/\/shared\/[0-9a-f-]{36}$/);
+
+        const url = new URL(await link.inputValue()).pathname;
+        const colleague = await signedIn(browser, COLLEAGUE.email);
+
+        await colleague.goto(url);
+
+        const shared = colleague.locator('[data-slot="shared-screen"]');
+
+        await expect(shared).toContainText("김지수 님이");
+        await expect(shared).toContainText("공유한 때의 모습이에요. 보기만 할 수 있어요.");
+        await expect(shared.locator("iframe").contentFrame().locator("iframe").contentFrame().getByRole("listitem").filter({ hasText: "우유 사기" }).first()).toBeVisible();
+        expect(await shared.locator("iframe").getAttribute("sandbox")).not.toContain("allow-forms");
+
+        // 공유를 끝내면 그 링크는 찾을 수 없다
+        await dialog.getByRole("button", { name: "공유 끝내기" }).click();
+        await expect(dialog.getByRole("button", { name: "조직에 공유하기" })).toBeVisible();
+        expect((await colleague.request.get(`/api/shares/${url.split("/").at(-1) ?? ""}`)).status()).toBe(404);
+        await colleague.reload();
+        await expect(colleague.getByText("이 링크로는 화면을 찾을 수 없어요.", { exact: false })).toBeVisible();
+        await colleague.context().close();
+    });
+
     test("앱 도구가 끝난 줄은 도구 설명의 openai/toolInvocation/invoked 글로 선다", async ({ page }) =>
     {
         await open(page);
+        // ⚠ 묶음은 설 때 도는 호출이 있으면 펴진 채로 선다. 테이프는 도구를 진짜로 돌려 차례 가운데 서므로, 다시 읽어 끝난 묶음으로 세운다
+        await page.reload();
 
         const group = transcript(page).locator('[data-slot="tool-calls"]').first();
 
