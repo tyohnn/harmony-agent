@@ -1,29 +1,21 @@
 "use client";
 
 import type { ReactNode } from "react";
+import Link from "next/link";
 
 import { PageHeader } from "@os-playground/blocks/page-header";
 import { PendingText } from "@os-playground/blocks/pending";
 import { SidebarTrigger } from "@os-playground/ui/components/sidebar";
+import { ArrowLeft } from "@os-playground/ui/icons";
 
 import { PendingSection } from "./Pending";
 
 /**
- * 루트 메뉴(에이전트 · 팀 · 앱 · 드라이브) 아래 화면의 틀. 머리 줄(사이드바 여닫기 · 화면 이름)과 본문.
+ * 루트 메뉴(에이전트 · 팀 · 앱 · 드라이브) 아래 화면의 틀. 위쪽 머리 줄 없이 화면 제목(`PageHeader`)과 본문만 선다(2026-11-09).
  *
  * ⚠ 두 모양이다. `ScreenFrame` 은 본문을 가운데로 모으고 머리를 `PageHeader`(제목 · 단추)로 세운다.
- *    `FillScreenFrame` 은 본문을 모으지 않고 여백 없이 판을 다 쓴다(드라이브처럼 칸이 둘로 나뉘는 화면). 본문은 머리 줄 밑의 선에서 시작한다.
+ *    `FillScreenFrame` 은 본문을 모으지 않고 여백 없이 판을 다 쓴다(드라이브처럼 칸이 둘로 나뉘는 화면).
  */
-function TopBar({ title }: { readonly title: ReactNode })
-{
-    return (
-        <div className="flex h-12 shrink-0 items-center gap-2 px-3">
-            <SidebarTrigger className="-ml-1 text-muted-foreground" aria-label="메뉴 열고 닫기" />
-            <span className="font-medium">{title}</span>
-        </div>
-    );
-}
-
 function CenteredBody({ children }: { readonly children: ReactNode })
 {
     return (
@@ -33,14 +25,17 @@ function CenteredBody({ children }: { readonly children: ReactNode })
     );
 }
 
-/** `toolbar` 는 제목 밑의 한 줄이다(사용자 지정 · 앱 화면의 「내 항목 / 스토어」와 검색, `ViewSwitch`) */
-export function ScreenFrame({ title, actions, toolbar, children }: { readonly title: string; readonly actions?: ReactNode; readonly toolbar?: ReactNode; readonly children: ReactNode })
+/**
+ * `toolbar` 는 제목 밑의 한 줄이다(사용자 지정 · 앱 화면의 「내 항목 / 스토어」와 검색, `ViewSwitch`).
+ * `back` 이 있으면 제목 위에 「← 이름」 링크가 선다(한 묶음만 펼친 목록처럼 한 겹 들어간 화면).
+ */
+export function ScreenFrame({ title, description, actions, toolbar, back, children }: { readonly title: string; readonly description?: string; readonly actions?: ReactNode; readonly toolbar?: ReactNode; readonly back?: { readonly label: string; readonly href: string }; readonly children: ReactNode })
 {
     return (
         <div className="flex h-full min-h-0 flex-col">
-            <TopBar title={title} />
             <CenteredBody>
-                <PageHeader title={title} actions={actions} />
+                {back === undefined ? null : <Link href={back.href} className="flex w-fit items-center gap-2 text-[length:var(--ui-text-sm)] hover:underline"><ArrowLeft className="size-4" aria-hidden />{back.label}</Link>}
+                <PageHeader title={title} {...(description === undefined ? {} : { description })} actions={actions} />
                 {toolbar}
                 {children}
             </CenteredBody>
@@ -59,7 +54,6 @@ export function ScreenPending({ title, actions, children }: { readonly title?: s
 {
     return (
         <div className="flex h-full min-h-0 flex-col" aria-busy>
-            <TopBar title={title ?? <PendingText length={6} />} />
             <CenteredBody>
                 {title === undefined ? <PageHeader loading actions={actions} /> : <PageHeader title={title} actions={actions} />}
                 {children}
@@ -72,8 +66,8 @@ export function FillScreenFrame({ title, actions, children }: { readonly title: 
 {
     return (
         <div className="flex h-full min-h-0 flex-col">
-            <TopBar title={title} />
-            <div className="flex min-h-0 flex-1 flex-col border-t border-border">
+            <div className="flex min-h-0 flex-1 flex-col">
+                <h1 className="px-6 pt-4 pb-2 text-[length:var(--ui-text-base)] font-medium">{title}</h1>
                 {actions === undefined ? null : <div className="flex items-center gap-2 px-6 py-2">{actions}</div>}
                 {children}
             </div>

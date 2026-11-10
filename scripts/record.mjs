@@ -10,6 +10,7 @@
  * ⚠ 창을 `RECORD_PORT`(기본 3870)에 개발 서버로 띄운다. 같은 폴더의 개발 서버(`npm run dev`)가 떠 있으면 내리고 돌린다.
  * ⚠ 시나리오가 본보기 앱(`apps`)을 청하면 그 서버를 `RECORD_APP_PORT`(기본 3871)에 함께 띄우고 그 주소로 다시 설치한다.
  *   댓글 단계(`comment`)는 그 세션의 마지막 앱 화면에 댓글 창구로 단다(2026-11-09, 2b).
+ * ⚠ 팀 채널 시나리오(`setup.kind: "team-channel"`)는 `record/channel.mjs` 가 뜬다. 비용은 세지 않는다.
  * ⚠ 시나리오의 모양과 지문은 도메인이 정한다. 커널과 도메인은 TypeScript 라서 jiti 로 읽는다.
  */
 import { spawn } from "node:child_process";
@@ -19,7 +20,9 @@ import { join } from "node:path";
 
 import { createJiti } from "jiti";
 
+import { recordTeamChannel } from "./record/channel.mjs";
 import { mediaTypeOf, overBudget, parseRecordArgs, replaceTape, staleTapes } from "./record/tape-file.mjs";
+import { addTeams } from "./record/teams.mjs";
 
 const root = join(import.meta.dirname, "..");
 const recordings = join(root, "recordings");
@@ -304,6 +307,21 @@ const untilFinished = async (sessionId, from, interrupting = false) =>
     }
 };
 
+/** 적힌 호출로 테이프의 머리를 짓는다 */
+const finish = (costUsd, sessionId) =>
+{
+    const callsText = existsSync(callsFile) ? readFileSync(callsFile, "utf8") : "";
+
+    if (callsText.trim() === "")
+    {
+        return { ok: false, reason: "모델 호출이 하나도 적히지 않았어요. 대리 창구가 꺼져 있는지(KERNEL_TURN_PROXY) 봅니다" };
+    }
+
+    const header = { kind: "tape", version: 1, scenario: options.name, scenarioHash: scenarioHash(scenario), model: model.id, recordedAt: new Date().toISOString(), costUsd };
+
+    return { ok: true, header, callsText, sessionId };
+};
+
 const record = async () =>
 {
     if (!(await ready()))
@@ -343,6 +361,14 @@ const record = async () =>
         }
     }
 
+    // ⚠ 팀 채널은 받는 이 하나가 아니라 팀을 세우고 채널에 말을 남긴다(`record/channel.mjs`)
+    if (scenario.setup.kind === "team-channel")
+    {
+        const channel = await recordTeamChannel({ call, scenario, modelId: model.id });
+
+        return channel.ok ? finish(channel.costUsd) : channel;
+    }
+
     const instanceId = await recipient();
 
     if (instanceId === undefined)
@@ -350,25 +376,11 @@ const record = async () =>
         return { ok: false, reason: "받는 이를 세우지 못했어요" };
     }
 
-    // ⚠ 만든 사람(나)은 늘 팀원이다. `agent` 면 받는 배포도 팀원으로 더한다
-    for (const team of scenario.teams ?? [])
+    const teamed = await addTeams({ call, teams: scenario.teams ?? [], instanceId });
+
+    if (!teamed.ok)
     {
-        const made = await call("/api/teams", { method: "POST", body: JSON.stringify({ name: team.name, visibility: "public" }) });
-
-        if (made.status >= 400)
-        {
-            return { ok: false, reason: `팀 ${team.name} 을 세우지 못했어요(${made.status})` };
-        }
-
-        if (team.members.includes("agent"))
-        {
-            const joined = await call(`/api/teams/${made.body.id}/members`, { method: "POST", body: JSON.stringify({ member: { type: "instance", instanceId } }) });
-
-            if (joined.status >= 400)
-            {
-                return { ok: false, reason: `받는 이를 팀 ${team.name} 에 넣지 못했어요(${joined.status})` };
-            }
-        }
+        return teamed;
     }
 
     // ⚠ 배포의 세션은 그 배포에 붙인 앱만 싣는다(`attach-seat.ts`). 설치한 본보기 앱을 받는 이에게 붙인다
@@ -453,16 +465,7 @@ const record = async () =>
         console.log(`차례 ${at + 1}/${scenario.messages.length} 끝 · 누계 $${costUsd.toFixed(4)}`);
     }
 
-    const callsText = existsSync(callsFile) ? readFileSync(callsFile, "utf8") : "";
-
-    if (callsText.trim() === "")
-    {
-        return { ok: false, reason: "모델 호출이 하나도 적히지 않았어요. 대리 창구가 꺼져 있는지(KERNEL_TURN_PROXY) 봅니다" };
-    }
-
-    const header = { kind: "tape", version: 1, scenario: options.name, scenarioHash: scenarioHash(scenario), model: model.id, recordedAt: new Date().toISOString(), costUsd };
-
-    return { ok: true, header, callsText, sessionId };
+    return finish(costUsd, sessionId);
 };
 
 const started = Date.now();

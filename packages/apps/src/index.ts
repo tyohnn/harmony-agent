@@ -56,6 +56,7 @@ export { catalogConnector, CONNECTOR_CATALOG } from "./connector-catalog";
 export type { CatalogEntry } from "./connector-catalog";
 export { readPublisher } from "./publisher";
 export type { NewPublisher, Publisher, PublisherInput } from "./publisher";
+export { CATEGORY_LIMIT, categoriesOf, categoryChip, readCategories, STORE_CATEGORIES } from "./category";
 export { BUNDLE_TEXT_LIMIT, bundleIssueText, bundleManifest, frontmatter, normalizePaths, OUR_EXTENSION, readBundle, SKILL_LIMIT } from "./bundle";
 export { checkLogo, LOGO_LIMIT } from "./bundle-logo";
 export type { AppLogo, BundleLogo, LogoCheck, LogoType } from "./bundle-logo";

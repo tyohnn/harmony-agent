@@ -12,10 +12,16 @@ import { viewQuery, type ViewParams } from "./view";
  * 사용자 지정 · 앱 화면의 공통 위 줄: 「내 항목 / 스토어」 세그먼트 · 검색칸 · 오른쪽의 `+ 추가` 자리(`children`).
  * 보기와 검색은 주소의 `?view=store` · `?q=` 에 둔다. 주소를 바꿀 때 기록을 쌓지 않는다(`replace`).
  */
-export function ViewSwitch({ params, label, children }: {
+export function ViewSwitch({ params, label, storeLabel = "스토어", lead, hideView = false, children }: {
     readonly params: ViewParams;
     /** 검색칸이 찾는 것(「스킬」 · 「커넥터」 · 「앱」) */
     readonly label: string;
+    /** 두 번째 보기의 이름. 사용자 지정은 「탐색」이다 */
+    readonly storeLabel?: string;
+    /** 보기 앞에 서는 것. 있으면 한 줄로 서고(앞 · 보기 · 오른쪽 끝의 검색과 단추), 없으면 보기 · 검색 · 단추 차례다 */
+    readonly lead?: ReactNode;
+    /** 보기 세그먼트를 두지 않고 검색과 단추만 오른쪽에 둔다(한 묶음만 펼친 목록) */
+    readonly hideView?: boolean;
     readonly children?: ReactNode;
 })
 {
@@ -23,28 +29,49 @@ export function ViewSwitch({ params, label, children }: {
     const pathname = usePathname();
     const [text, setText] = useState(params.query);
 
+    // 보기를 바꾸면 펼친 묶음은 접는다. 정렬은 남긴다
     const go = (next: ViewParams): void => router.replace(`${pathname}${viewQuery(next)}`, { scroll: false });
+    const bar = lead !== undefined || hideView;
 
-    return (
-        <div data-slot="view-switch" className="flex flex-wrap items-center gap-2">
-            <SegmentedControl
-                label="보기"
-                options={[{ value: "mine", label: "내 항목" }, { value: "store", label: "스토어" }]}
-                value={params.view}
-                onValueChange={(view) => go({ view, query: text })}
-            />
-            <TableSearch
-                label={`${label} 찾기`}
-                placeholder={`${label} 찾기`}
-                value={text}
-                onValueChange={(next) =>
-                {
-                    setText(next);
-                    go({ view: params.view, query: next });
-                }}
-                className="w-64"
-            />
-            {children === undefined ? null : <div className="ml-auto flex items-center gap-2">{children}</div>}
-        </div>
+    const segmented = (
+        <SegmentedControl
+            label="보기"
+            options={[{ value: "mine", label: "내 항목" }, { value: "store", label: storeLabel }]}
+            value={params.view}
+            onValueChange={(view) => go({ ...params, view, query: text, ...(view === "mine" ? { section: undefined } : {}) })}
+        />
     );
+    const search = (
+        <TableSearch
+            label={`${label} 찾기`}
+            placeholder={bar ? "검색" : `${label} 찾기`}
+            value={text}
+            onValueChange={(next) =>
+            {
+                setText(next);
+                go({ ...params, query: next });
+            }}
+            className={bar ? "w-72" : "w-64"}
+        />
+    );
+
+    return bar
+        ? (
+            <div data-slot="view-switch" className="flex flex-wrap items-center gap-x-2 gap-y-3">
+                {lead}
+                {hideView ? null : <span aria-hidden className="mx-1 h-5 w-px bg-border" />}
+                {hideView ? null : segmented}
+                <div className="ml-auto flex items-center gap-2">
+                    {search}
+                    {children}
+                </div>
+            </div>
+        )
+        : (
+            <div data-slot="view-switch" className="flex flex-wrap items-center gap-2">
+                {segmented}
+                {search}
+                {children === undefined ? null : <div className="ml-auto flex items-center gap-2">{children}</div>}
+            </div>
+        );
 }

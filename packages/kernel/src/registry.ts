@@ -1,3 +1,4 @@
+import { recordSkillCall } from "./skill-calls";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -147,6 +148,8 @@ export const persister = (config: KernelConfig, id: string, chain: () => LiveSes
     session.persisted = session.persisted
         .then(() => config.store.appendEvent(id, entry, new Date().toISOString()))
         .then(() => notifyApps(config, id, entry.event, firstStart))
+        // ⚠ 스킬 호출 기록이 실패해도 세션의 기록은 그대로다. 센 수가 한 번 덜 늘 뿐이라 삼킨다
+        .then(() => recordSkillCall(config, entry.event, new Date().toISOString()).catch(() => undefined))
         .catch((error: unknown) =>
         {
             // ⚠ 메모리와 장부의 사건 수가 어긋났다. 다음 이어 읽기가 장부에서 다시 맞춘다(`catchUp`)

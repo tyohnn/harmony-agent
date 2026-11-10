@@ -38,6 +38,9 @@ const FILES = { channel: "20261105-213334.jsonl", copy: "20261105-213338.jsonl" 
 const ASK = "이번 주에 할 일을 한 줄로 알려 줘";
 const MENTION = "@카피 가을 캠핑 광고 카피를 한 줄만 써서 답해 줘. 다 쓰면 그 한 줄을 결과로 thread_done 을 불러 끝내 줘. 다른 도구는 쓰지 마.";
 
+// ⚠ 옛 사건 녹취의 재생을 잰다. 같은 말로 뜬 테이프(`recordings/channel-coordinator`)가 카피의 스레드를 가로채지 않게 테이프 길을 끈다(2026-11-10)
+vi.stubEnv("KERNEL_TURN_PROXY", "off");
+
 const root = findRoot(process.cwd());
 const places = { cwd: "/tmp/os-playground/homes/test", root };
 

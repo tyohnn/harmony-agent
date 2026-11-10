@@ -40,8 +40,8 @@ function Layers({ layer, pathname, lists, onSearch, onCreateTeam, onCreateProjec
 })
 {
     return (
-        <ViewTransition key={layer} enter={LAYER_ENTER} exit={LAYER_EXIT} default="none">
-            {layer === "home"
+        <ViewTransition key={layer === "customize" ? "home" : layer} enter={LAYER_ENTER} exit={LAYER_EXIT} default="none">
+            {layer === "home" || layer === "customize"
                 ? (
                     <HomeLayer
                         current={channelOf(pathname)}
