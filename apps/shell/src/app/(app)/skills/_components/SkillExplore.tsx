@@ -41,7 +41,7 @@ function AddButton({ skill }: { readonly skill: StoreSkill })
 {
     return skill.installed
         ? <span role="img" aria-label="설치됨" className="relative flex size-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground"><Check className="size-4" aria-hidden /></span>
-        : <Button variant="outline" size="icon" className="relative shrink-0" aria-label={`${skill.name} 추가`} nativeButton={false} render={<Link href={paths.app(skill.appSlug, "skills")} />}><Plus aria-hidden /></Button>;
+        : <Button variant="outline" size="icon" className="relative shrink-0" aria-label={`${skill.name} 추가`} nativeButton={false} render={<Link href={paths.storeSkill(skill.appSlug)} />}><Plus aria-hidden /></Button>;
 }
 
 function SkillCard({ skill }: { readonly skill: StoreSkill })
@@ -51,7 +51,7 @@ function SkillCard({ skill }: { readonly skill: StoreSkill })
             <Card className="relative h-full flex-row items-start gap-3 px-4 py-4 hover:bg-muted/50 focus-within:outline-2 focus-within:outline-ring">
                 <Tile skill={skill} />
                 <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                    <Link href={paths.app(skill.appSlug, "skills")} className="font-medium after:absolute after:inset-0 focus-visible:outline-none">{skill.name}</Link>
+                    <Link href={paths.storeSkill(skill.appSlug)} className="font-medium after:absolute after:inset-0 focus-visible:outline-none">{skill.name}</Link>
                     <span className="line-clamp-2 text-[length:var(--ui-text-sm)] text-muted-foreground">{skill.description}</span>
                     <span className="truncate text-[length:var(--ui-text-sm)] text-muted-foreground">{byline(skill)}</span>
                 </div>
@@ -78,11 +78,11 @@ function RowList({ label, skills }: { readonly label: string; readonly skills: R
                 <li key={`${skill.appSlug}/${skill.name}`} data-store-skill={skill.name} className="relative rounded-lg hover:bg-muted/50 focus-within:outline-2 focus-within:outline-ring">
                     <Row
                         icon={<Tile skill={skill} />}
-                        title={<Link href={paths.app(skill.appSlug, "skills")} className="font-medium after:absolute after:inset-0 focus-visible:outline-none">{skill.name}</Link>}
+                        title={<Link href={paths.storeSkill(skill.appSlug)} className="font-medium after:absolute after:inset-0 focus-visible:outline-none">{skill.name}</Link>}
                         caption={`${skill.publisher}에서 · ${skill.description}`}
                         trailing={skill.installed
                             ? <span className="px-2 text-[length:var(--ui-text-sm)] text-muted-foreground">설치됨</span>
-                            : <Button variant="secondary" size="sm" className="relative" nativeButton={false} render={<Link href={paths.app(skill.appSlug, "skills")} />}>추가</Button>}
+                            : <Button variant="secondary" size="sm" className="relative" nativeButton={false} render={<Link href={paths.storeSkill(skill.appSlug)} />}>추가</Button>}
                     />
                 </li>
             ))}

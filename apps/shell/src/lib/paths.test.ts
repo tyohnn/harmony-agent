@@ -37,6 +37,7 @@ describe("사용자 지정 · 앱의 주소", () =>
 
     it("앱 하나는 앱 아래에 선다", () =>
     {
+        expect(paths.storeSkill("todo cards")).toBe("/apps/todo%20cards?from=skills");
         expect([paths.apps(), paths.app("todo cards"), paths.app("todo cards", "skills")]).toEqual(["/apps", "/apps/todo%20cards", "/apps/todo%20cards?tab=skills"]);
     });
 });

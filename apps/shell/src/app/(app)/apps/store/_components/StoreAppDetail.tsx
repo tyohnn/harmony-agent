@@ -11,7 +11,7 @@ import { Button } from "@os-playground/ui/components/button";
 import { Card } from "@os-playground/ui/components/card";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@os-playground/ui/components/dropdown-menu";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@os-playground/ui/components/tabs";
-import { Info, MoreActions, Trash } from "@os-playground/ui/icons";
+import { Info, Link, MoreActions, Trash } from "@os-playground/ui/icons";
 
 import { AppConnection } from "@/components/apps/AppConnection";
 import { AppConsent, ShareConversations, toggled } from "@/components/apps/AppConsent";
@@ -25,7 +25,10 @@ import { json, read, send } from "@/lib/request";
 import { logoSrc, StoreAppView } from "@/lib/store";
 import { ErrorText } from "@/components/screen/ErrorText";
 
-import { detailSubtitle, hostOf, tabLabel } from "../../_components/appMeta";
+import { since } from "@/app/(app)/agents/_components/labels";
+import { useNowOnce } from "@/lib/useNow";
+
+import { detailSubtitle, hostOf, isNewListing, skillDetailSubtitle, tabLabel } from "../../_components/appMeta";
 import { StoreDetailPending } from "./StoreCardsPending";
 
 /**
@@ -126,13 +129,30 @@ function ConnectorsAside({ row }: { readonly row: StoreAppView })
     );
 }
 
-function Overview({ row, install }: { readonly row: StoreAppView; readonly install: InstallState | null })
+/** 스킬 개요의 수치 칸: 도입률 · 활동(최근 30일). 집계가 서기 전에는 「—」다 */
+function UsageStats()
+{
+    return (
+        <dl aria-label="사용 현황" className="grid grid-cols-2 divide-x text-center text-[length:var(--ui-text-sm)]">
+            {[["도입률", "조직 내 사용자 · 30일"], ["활동", "실행 · 30일"]].map(([title, unit]) => (
+                <div key={title} className="flex flex-col items-center gap-1 py-4">
+                    <dt className="text-muted-foreground">{title}</dt>
+                    <dd className="text-[length:var(--ui-text-lg)]">—</dd>
+                    <dd className="text-muted-foreground">{unit}</dd>
+                </div>
+            ))}
+        </dl>
+    );
+}
+
+function Overview({ row, install, skillsMode }: { readonly row: StoreAppView; readonly install: InstallState | null; readonly skillsMode: boolean })
 {
     const { read: app } = row;
 
     return (
-        <div className="grid gap-6 pt-6 md:grid-cols-[minmax(0,1fr)_16rem]">
+        <div className={skillsMode ? "flex flex-col gap-6 pt-6" : "grid gap-6 pt-6 md:grid-cols-[minmax(0,1fr)_16rem]"}>
             <div className="flex min-w-0 flex-col gap-6">
+                {skillsMode ? <UsageStats /> : null}
                 {app.description === undefined ? null : <p>{app.description}</p>}
                 {app.longDescription === undefined ? null : <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">{app.longDescription}</p>}
                 {app.category === undefined ? null : <div><Badge variant="secondary">{app.category}</Badge></div>}
@@ -146,7 +166,7 @@ function Overview({ row, install }: { readonly row: StoreAppView; readonly insta
                         </section>
                     )}
             </div>
-            <ConnectorsAside row={row} />
+            {skillsMode ? null : <ConnectorsAside row={row} />}
         </div>
     );
 }
@@ -181,13 +201,13 @@ function Contents({ row }: { readonly row: StoreAppView })
     );
 }
 
-function Skills({ row }: { readonly row: StoreAppView })
+function Skills({ row, skillsMode }: { readonly row: StoreAppView; readonly skillsMode: boolean })
 {
     const { skills } = row.read;
 
     return (
         <section aria-label="스킬" className="flex flex-col gap-3 pt-6">
-            <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">/ 로 부르거나 Claude가 알아서 써요.</p>
+            <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">{skillsMode ? "채팅에서 /를 입력해 부르거나, 에이전트가 관련 작업에 알아서 쓰게 할 수 있어요." : "/ 로 부르거나 Claude가 알아서 써요."}</p>
             {skills.length === 0 ? <span className="text-[length:var(--ui-text-sm)] text-muted-foreground">이 앱에는 스킬이 없어요.</span> : <AppSkillList skills={skills} />}
         </section>
     );
@@ -238,30 +258,49 @@ function Detail({ row, reload }: { readonly row: StoreAppView; readonly reload: 
     const router = useRouter();
     const { read: app } = row;
     const install = useInstall(row, reload);
-    const [tab, setTab] = useState(useSearchParams().get("tab") === "skills" ? "skills" : "overview");
+    const search = useSearchParams();
+    const skillsMode = search.get("from") === "skills";
+    const [tab, setTab] = useState(search.get("tab") === "skills" ? "skills" : "overview");
+    const now = useNowOnce();
+    const [copied, setCopied] = useState(false);
     const [managing, setManaging] = useState(false);
     const [removing, setRemoving] = useState(false);
     const settled = row.installed !== undefined && !row.installed.outdated;
-    const installAction = <Button disabled={install.saving} onClick={install.install}>{install.updating ? "업데이트하기" : "조직에 설치하기"}</Button>;
+    const installAction = <Button disabled={install.saving} onClick={install.install}>{install.updating ? "업데이트하기" : skillsMode ? "추가" : "조직에 설치하기"}</Button>;
+    const copyLink = (
+        <Button type="button" variant="ghost" onClick={() => void navigator.clipboard?.writeText(window.location.href).then(() => setCopied(true)).catch(() => undefined)}>
+            <Link data-icon="inline-start" aria-hidden />{copied ? "복사했어요" : "링크 복사"}
+        </Button>
+    );
+    const main = settled ? <InstalledMenu row={row} onPermissions={() => setManaging(true)} onRemove={() => setRemoving(true)} /> : installAction;
 
     return (
-        <ScreenFrame title={app.displayName} actions={settled ? <InstalledMenu row={row} onPermissions={() => setManaging(true)} onRemove={() => setRemoving(true)} /> : installAction}>
+        <ScreenFrame
+            title={app.displayName}
+            {...(skillsMode ? { back: { label: "Skills", href: paths.skills("store") } } : {})}
+            actions={skillsMode ? <>{copyLink}{main}</> : main}
+        >
             <div className="-mt-3 flex items-center gap-3">
                 <LogoTile name={app.displayName} src={logoSrc(row.logo)} />
-                <span className="text-[length:var(--ui-text-sm)] text-muted-foreground">{detailSubtitle({ publisher: row.publisherName, version: app.version, skills: app.skills.length })}</span>
+                <span className="text-[length:var(--ui-text-sm)] text-muted-foreground">
+                    {skillsMode
+                        ? skillDetailSubtitle({ publisher: row.publisherName, version: app.version, skills: app.skills.length, updated: since(row.listing.publishedAt, now) })
+                        : detailSubtitle({ publisher: row.publisherName, version: app.version, skills: app.skills.length })}
+                </span>
+                {skillsMode && isNewListing(row.listing.publishedAt, now) ? <Badge variant="secondary">신규</Badge> : null}
                 {row.installed?.outdated === true ? <Badge variant="outline">업데이트 있음</Badge> : null}
             </div>
             <Tabs value={tab} onValueChange={setTab}>
                 <TabsList variant="line">
                     <TabsTrigger value="overview">개요</TabsTrigger>
                     <TabsTrigger value="contents">내용</TabsTrigger>
-                    <TabsTrigger value="skills">{tabLabel("스킬", app.skills.length)}</TabsTrigger>
-                    <TabsTrigger value="connectors">커넥터</TabsTrigger>
+                    <TabsTrigger value="skills">{tabLabel(skillsMode ? "Skills" : "스킬", app.skills.length)}</TabsTrigger>
+                    {skillsMode ? null : <TabsTrigger value="connectors">커넥터</TabsTrigger>}
                 </TabsList>
-                <TabsContent value="overview"><Overview row={row} install={settled ? null : install} /></TabsContent>
+                <TabsContent value="overview"><Overview row={row} install={settled ? null : install} skillsMode={skillsMode} /></TabsContent>
                 <TabsContent value="contents"><Contents row={row} /></TabsContent>
-                <TabsContent value="skills"><Skills row={row} /></TabsContent>
-                <TabsContent value="connectors"><Connectors row={row} /></TabsContent>
+                <TabsContent value="skills"><Skills row={row} skillsMode={skillsMode} /></TabsContent>
+                {skillsMode ? null : <TabsContent value="connectors"><Connectors row={row} /></TabsContent>}
             </Tabs>
             {managing ? <AppPermissionsDialog appId={row.listing.slug} open onOpenChange={setManaging} onSaved={reload} /> : null}
             <AlertDialog open={removing} onOpenChange={setRemoving}>

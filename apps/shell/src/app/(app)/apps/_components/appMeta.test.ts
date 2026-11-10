@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { detailSubtitle, hostOf, rowSubtitle, tabLabel } from "./appMeta";
+import { detailSubtitle, hostOf, isNewListing, rowSubtitle, skillDetailSubtitle, tabLabel } from "./appMeta";
 
 describe("앱의 회색 한 줄", () =>
 {
@@ -27,5 +27,20 @@ describe("앱의 회색 한 줄", () =>
     {
         expect(hostOf("https://example.com/mcp")).toBe("example.com");
         expect(hostOf("주소 아님")).toBe("주소 아님");
+    });
+
+    it("스킬 상세 머리는 「만든 곳에서 · 버전 · Skills N개 · 업데이트됨」이고 빈 칸은 뺀다", () =>
+    {
+        expect(skillDetailSubtitle({ publisher: "아크미", version: "1.0.0", skills: 3, updated: "33분 전" })).toBe("아크미에서 · 1.0.0 · Skills 3개 · 33분 전 업데이트됨");
+        expect(skillDetailSubtitle({ publisher: "아크미", version: "1.0.0", skills: 0, updated: "" })).toBe("아크미에서 · 1.0.0");
+    });
+
+    it("게시한 지 이레가 안 됐으면 새 것이고, 시각을 모르면 새 것이 아니다", () =>
+    {
+        const now = Date.parse("2026-11-10T00:00:00Z");
+
+        expect(isNewListing("2026-11-05T00:00:00Z", now)).toBe(true);
+        expect(isNewListing("2026-11-01T00:00:00Z", now)).toBe(false);
+        expect(isNewListing("2026-11-09T00:00:00Z", 0)).toBe(false);
     });
 });
