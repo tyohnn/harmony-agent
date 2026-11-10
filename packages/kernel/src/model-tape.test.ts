@@ -169,7 +169,7 @@ describe("모델 테이프", () =>
         expect(await answered.text()).toBe(`{"space":"team:${nowId}"}`);
     });
 
-    it("뜨는 동안 차례를 연 세션의 첫 말을 처음 한 번만 적고, 세션의 번호는 호출의 번호와 같다", async () =>
+    it("뜨는 동안 차례를 연 세션의 첫 말을 처음 한 번만 견줄 열쇠(절대 경로 · 장부 번호를 걷은 글)로 적고, 세션의 번호는 호출의 번호와 같다", async () =>
     {
         const file = join(root, "session-lines.jsonl");
         const env = { KERNEL_MODE: "real", KERNEL_MODEL_TAPE: `record:${file}` };
@@ -178,12 +178,12 @@ describe("모델 테이프", () =>
         noteTapeSession("n-one", "카피를 써 줘", env);
         await tapedSend(upstream, "v1/messages", "n-one", env)("https://api.anthropic.com/v1/messages", post(request(RECORDED_SEAT, "카피를 써 줘")));
         noteTapeSession("n-one", "카피를 써 줘", env);
-        noteTapeSession("n-two", "카피가 전합니다. 근거를 받아 주세요.", env);
+        noteTapeSession("n-two", "카피가 전합니다. /home/kim/seats/d1/drive 에서 근거를 받아 주세요.", env);
         await tapedSend(upstream, "v1/messages", "n-two", env)("https://api.anthropic.com/v1/messages", post(request(RECORDED_SEAT, "카피가 전합니다")));
 
         const lines = readFileSync(file, "utf8").trim().split("\n").map((line) => JSON.parse(line) as { kind: string; session?: number; prompt?: string });
 
-        expect(lines.filter((line) => line.kind === "session")).toEqual([{ kind: "session", session: 0, prompt: "카피를 써 줘" }, { kind: "session", session: 1, prompt: "카피가 전합니다. 근거를 받아 주세요." }]);
+        expect(lines.filter((line) => line.kind === "session")).toEqual([{ kind: "session", session: 0, prompt: "카피를 써 줘" }, { kind: "session", session: 1, prompt: "카피가 전합니다. {{path}} 에서 근거를 받아 주세요." }]);
         expect(lines.filter((line) => line.kind === "call").map((line) => line.session)).toEqual([undefined, 1]);
     });
 

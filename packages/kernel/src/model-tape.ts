@@ -1,7 +1,7 @@
 import { appendFileSync, existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { decodeScenario, decodeTape, drifted, idLabels, labelIds, mergeDeltas, neutralize, pickCall, placeOf, requestKeys, requestShape, restore, sessionOfPrompt, sessionOpeners, unlabelIds, type Scenario, type TapeCall, type TapeSession, type TurnOptions } from "@os-playground/session";
+import { decodeScenario, decodeTape, drifted, idLabels, labelIds, mergeDeltas, neutralize, pickCall, placeOf, promptKey, requestKeys, requestShape, restore, sessionOfPrompt, sessionOpeners, unlabelIds, type Scenario, type TapeCall, type TapeSession, type TurnOptions } from "@os-playground/session";
 
 import type { FetchLike } from "./egress";
 import { recordingsDir } from "./recordings";
@@ -75,7 +75,16 @@ interface Binding
 }
 
 // ⚠ `globalThis` 에 둔다. 묶는 쪽(`turns.ts`)과 읽는 쪽(대리 창구의 라우트)이 다른 번들이어도, `next dev` 가 모듈을 다시 읽어도 같은 묶음을 본다
-const holder = globalThis as typeof globalThis & { osPlaygroundTapeBindings?: Map<string, Binding>; osPlaygroundTapePlaces?: Map<string, string>; osPlaygroundTapeSessions?: Map<string, Map<string, number>>; osPlaygroundTapeNoted?: Map<string, Set<string>> };
+/** 이 서버의 메모리에 둘 테이프의 묶음 · 뜨는 자리 · 세션 번호 · 첫 말을 적은 세션 */
+interface TapeHolder
+{
+    osPlaygroundTapeBindings?: Map<string, Binding>;
+    osPlaygroundTapePlaces?: Map<string, string>;
+    osPlaygroundTapeSessions?: Map<string, Map<string, number>>;
+    osPlaygroundTapeNoted?: Map<string, Set<string>>;
+}
+
+const holder = globalThis as typeof globalThis & TapeHolder;
 const bindings: Map<string, Binding> = (holder.osPlaygroundTapeBindings ??= new Map());
 
 /**
@@ -188,7 +197,8 @@ export const noteTapeSession = (sessionId: string, prompt: string, env: NodeJS.P
 
     noted.add(sessionId);
     notedSessions.set(file, noted);
-    appendFileSync(file, `${JSON.stringify({ kind: "session", session: recordSessionOf(file, sessionId), prompt })}\n`);
+    // ⚠ 첫 말은 견줄 열쇠(`promptKey`)로 적는다. 절대 경로 · 장부 번호가 테이프에 실려 저장소에 들어가지 않게 한다(보안 리뷰 2026-11-10)
+    appendFileSync(file, `${JSON.stringify({ kind: "session", session: recordSessionOf(file, sessionId), prompt: promptKey(prompt) })}\n`);
 };
 
 /**
