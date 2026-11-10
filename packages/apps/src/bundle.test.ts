@@ -230,3 +230,27 @@ describe("묶음이 정하는 리뷰와 게시의 칸", () =>
         expect(readBundle(withOpenai({ review: { demo_recording_url: "http://v.example.com" } })).ok).toBe(false);
     });
 });
+
+describe("묶음의 카테고리", () =>
+{
+    const read = (extension: Record<string, unknown>) => readBundle(files({
+        "plugin.json": plugin({ extensions: { "os-playground": { displayName: "할 일 카드", permissions: [], ...extension } } }),
+        ".mcp.json": mcp(),
+    }));
+
+    it("category 글이나 categories 배열에서 표 안의 값만 categories 로 읽는다", () =>
+    {
+        const one = read({ category: "디자인" });
+        const many = read({ categories: ["마케팅", "없는 것", "코드"] });
+
+        expect(one.ok && one.bundle.categories).toEqual(["디자인"]);
+        expect(many.ok && many.bundle.categories).toEqual(["마케팅", "코드"]);
+    });
+
+    it("표 밖의 값뿐이면 categories 는 두지 않는다", () =>
+    {
+        const none = read({ category: "Productivity" });
+
+        expect(none.ok && none.bundle.categories).toBeUndefined();
+    });
+});

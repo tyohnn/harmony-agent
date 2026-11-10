@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { exploreSections, expandSkills, filterSkills, sortSkills } from "./storeSkills";
+import { exploreSections, expandSkills, filterByCategory, filterSkills, sortSkills } from "./storeSkills";
 
-const app = (slug: string, name: string, skills: ReadonlyArray<readonly [string, string]>, installed?: boolean, installs = 0, publishedAt = "2026-01-01T00:00:00Z") => ({
+const app = (slug: string, name: string, skills: ReadonlyArray<readonly [string, string]>, installed?: boolean, installs = 0, publishedAt = "2026-01-01T00:00:00Z", categories?: ReadonlyArray<string>) => ({
     listing: { slug, publishedAt },
     installs,
-    read: { displayName: name, description: `${name}의 설명`, skills: skills.map(([skill, description]) => ({ name: skill, description })) },
+    read: { displayName: name, description: `${name}의 설명`, ...(categories === undefined ? {} : { categories }), skills: skills.map(([skill, description]) => ({ name: skill, description })) },
     publisherName: "퍼블리셔",
     ...(installed === true ? { installed: { versionId: "v1" } } : {}),
 });
@@ -66,5 +66,18 @@ describe("스킬 탐색의 줄", () =>
 
         expect([fresh?.title, fresh?.all[0]?.name]).toEqual(["새 Skills", "새 것"]);
         expect([popular?.title, popular?.all[0]?.name]).toEqual(["가장 많이 설치된 Skills", "오래된 인기작"]);
+    });
+
+    it("필터는 고른 카테고리를 가진 줄만 남기고 모든 카테고리는 전부 남긴다", () =>
+    {
+        const list = expandSkills([
+            app("a", "에이", [["x", "x"]], false, 0, "2026-01-01T00:00:00Z", ["디자인", "코드"]),
+            app("b", "비", [["y", "y"]], false, 0, "2026-01-01T00:00:00Z", ["마케팅"]),
+            app("c", "씨", [["z", "z"]]),
+        ]);
+
+        expect(filterByCategory(list, undefined).length).toBe(3);
+        expect(filterByCategory(list, "코드").map((row) => row.name)).toEqual(["에이"]);
+        expect(filterByCategory(list, "법무")).toEqual([]);
     });
 });

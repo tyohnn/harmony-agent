@@ -4,7 +4,7 @@ import { use, useCallback, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Schema } from "effect";
 
-import { AppPermission, consentItems, PERMISSION_COPY } from "@os-playground/apps";
+import { AppPermission, consentItems, PERMISSION_COPY, readCategories } from "@os-playground/apps";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@os-playground/ui/components/alert-dialog";
 import { Badge } from "@os-playground/ui/components/badge";
 import { Button } from "@os-playground/ui/components/button";
@@ -149,6 +149,7 @@ function UsageStats()
 function Overview({ row, install, skillsMode }: { readonly row: StoreAppView; readonly install: InstallState | null; readonly skillsMode: boolean })
 {
     const { read: app } = row;
+    const categories = readCategories(app);
 
     return (
         <div className={skillsMode ? "flex flex-col gap-6 pt-6" : "grid gap-6 pt-6 md:grid-cols-[minmax(0,1fr)_16rem]"}>
@@ -156,7 +157,14 @@ function Overview({ row, install, skillsMode }: { readonly row: StoreAppView; re
                 {skillsMode ? <UsageStats /> : null}
                 {app.description === undefined ? null : <p>{app.description}</p>}
                 {app.longDescription === undefined ? null : <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">{app.longDescription}</p>}
-                {app.category === undefined ? null : <div><Badge variant="secondary">{app.category}</Badge></div>}
+                {categories.length === 0 && app.category === undefined
+                    ? null
+                    : (
+                        <section aria-label="카테고리" className="flex flex-col gap-2">
+                            {skillsMode ? <h2 className="text-[length:var(--ui-text-sm)] text-muted-foreground">카테고리</h2> : null}
+                            <div className="flex flex-wrap gap-2">{(categories.length === 0 && app.category !== undefined ? [app.category] : categories).map((category) => <Badge key={category} variant="secondary">{category}</Badge>)}</div>
+                        </section>
+                    )}
                 {install === null ? null : <Consent row={row} state={install} />}
                 {app.prompts.length === 0
                     ? null

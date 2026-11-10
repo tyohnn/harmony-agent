@@ -1,6 +1,7 @@
 import { Option, Schema } from "effect";
 
 import type { BundleLogo } from "./bundle-logo";
+import { categoriesOf } from "./category";
 import { readReviewPackage, type BundlePublication, type BundleReview, type ReviewPackageIssue } from "./bundle-review";
 import { serverUrlAllowed } from "./connector";
 import { PERMISSIONS, validAppId, WEBHOOK_EVENTS, type AppManifest, type AppPermission, type WebhookEvent } from "./manifest";
@@ -37,6 +38,8 @@ export interface BundleRead
     readonly longDescription?: string;
     readonly developerName?: string;
     readonly category?: string;
+    /** 표(`STORE_CATEGORIES`) 안의 카테고리, 네 개까지. 이 칸이 생기기 전에 올린 판에는 없고 `readCategories` 가 `category` 글에서 읽는다 */
+    readonly categories?: ReadonlyArray<string>;
     readonly websiteUrl?: string;
     readonly privacyPolicyUrl?: string;
     readonly termsUrl?: string;
@@ -348,6 +351,7 @@ export const readBundle = (given: ReadonlyMap<string, string>): BundleResult =>
     const longDescription = text(face.longDescription);
     const developerName = text(face.developerName) ?? (isRecord(root.author) ? text(root.author.name) : undefined);
     const category = text(ours.category) ?? text(face.category);
+    const categories = categoriesOf(ours.categories ?? ours.category ?? face.category);
     const logo = text(face.logo)?.replace(/^\.\//, "");
 
     return {
@@ -360,6 +364,7 @@ export const readBundle = (given: ReadonlyMap<string, string>): BundleResult =>
             ...(longDescription === undefined ? {} : { longDescription }),
             ...(developerName === undefined ? {} : { developerName }),
             ...(category === undefined ? {} : { category }),
+            ...(categories.length === 0 ? {} : { categories }),
             ...(websiteUrl === undefined ? {} : { websiteUrl }),
             ...(privacyPolicyUrl === undefined ? {} : { privacyPolicyUrl }),
             ...(termsUrl === undefined ? {} : { termsUrl }),

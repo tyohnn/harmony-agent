@@ -24,4 +24,11 @@ describe("내 항목 / 스토어의 주소", () =>
         expect(viewParamsOf({ sort: "installs", section: "x" })).toEqual({ view: "mine", query: "" });
         expect(viewQuery({ view: "store", query: "", sort: "name", section: "popular" })).toBe("?view=store&sort=name&section=popular");
     });
+
+    it("카테고리는 표 안의 값만 읽고 주소에 적는다", () =>
+    {
+        expect(viewParamsOf({ view: "store", category: "디자인" })).toEqual({ view: "store", query: "", category: "디자인" });
+        expect(viewParamsOf({ category: "아무거나" })).toEqual({ view: "mine", query: "" });
+        expect(viewQuery({ view: "store", query: "", category: "디자인" })).toBe("?view=store&category=%EB%94%94%EC%9E%90%EC%9D%B8");
+    });
 });

@@ -9,6 +9,7 @@ import { AppsScreen } from "@/app/(app)/apps/_components/AppsScreen";
 import { StoreScreen } from "@/app/(app)/apps/store/_components/StoreScreen";
 import { SkillAddMenu } from "@/app/(app)/skills/_components/SkillAddMenu";
 import { SkillExplore, sectionTitle } from "@/app/(app)/skills/_components/SkillExplore";
+import { SkillFilterMenu } from "@/app/(app)/skills/_components/SkillFilterMenu";
 import { SkillSortMenu } from "@/app/(app)/skills/_components/SkillSortMenu";
 import { SkillsScreen } from "@/app/(app)/skills/_components/SkillsScreen";
 import { paths } from "@/lib/paths";
@@ -32,7 +33,7 @@ function CustomizeToolbar({ children }: { readonly children: ReactNode })
     );
 }
 
-type Search = Promise<{ view?: string; q?: string }>;
+type Search = Promise<{ view?: string; q?: string; sort?: string; section?: string; category?: string }>;
 
 export function ConnectorsView({ searchParams }: { readonly searchParams: Search })
 {
@@ -64,6 +65,7 @@ export function SkillsView({ searchParams }: { readonly searchParams: Search })
     const section = store ? params.section : undefined;
     const controls = (
         <>
+            {store ? <SkillFilterMenu params={params} /> : null}
             {store ? <SkillSortMenu params={params} /> : null}
             <SkillAddMenu />
         </>

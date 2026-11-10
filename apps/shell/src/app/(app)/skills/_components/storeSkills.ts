@@ -2,6 +2,8 @@
  * 사용자 지정 › 스킬 › 스토어의 줄. 게시된 앱(`StoreAppView`)마다 담긴 스킬을 한 목록으로 펼치고 검색어로 거른다.
  * 스킬은 앱에 담겨 오므로 줄 하나가 앱 하나를 가리킨다(설치는 앱으로 한다).
  */
+import { readCategories } from "@os-playground/apps";
+
 import type { AppLogoView } from "@/lib/store";
 
 type AppLogo = typeof AppLogoView.Type;
@@ -12,6 +14,8 @@ interface StoreAppSource
     readonly read: {
         readonly displayName: string;
         readonly description?: string;
+        readonly category?: string;
+        readonly categories?: ReadonlyArray<string>;
         readonly skills: ReadonlyArray<{ readonly name: string; readonly description: string }>;
     };
     readonly publisherName: string;
@@ -30,6 +34,8 @@ export interface StoreSkill
     readonly installed: boolean;
     /** 묶음에 든 스킬의 수 */
     readonly skillCount: number;
+    /** 표 안의 카테고리, 네 개까지 */
+    readonly categories: ReadonlyArray<string>;
     /** 묶음에 든 스킬의 이름들. 검색이 함께 본다 */
     readonly skillNames: ReadonlyArray<string>;
     /** 그 앱의 설치 수. 스킬은 앱으로 설치하므로 앱의 수를 그대로 쓴다 */
@@ -63,6 +69,7 @@ export const expandSkills = (apps: ReadonlyArray<StoreAppSource>): ReadonlyArray
         name: app.read.displayName,
         description: app.read.description ?? app.read.skills[0]?.description ?? "",
         skillCount: app.read.skills.length,
+        categories: readCategories(app.read),
         skillNames: app.read.skills.map((skill) => skill.name),
         installed: app.installed !== undefined,
         installs: app.installs,
@@ -101,3 +108,7 @@ export const filterSkills = (skills: ReadonlyArray<StoreSkill>, query: string): 
         ? skills
         : skills.filter((skill) => [skill.name, skill.description, skill.appName, ...skill.skillNames].some((text) => text.toLowerCase().includes(needle)));
 };
+
+/** 고른 카테고리를 가진 줄만 남긴다. 고르지 않으면(「모든 카테고리」) 전부다 */
+export const filterByCategory = (skills: ReadonlyArray<StoreSkill>, category: string | undefined): ReadonlyArray<StoreSkill> =>
+    category === undefined ? skills : skills.filter((skill) => skill.categories.includes(category));

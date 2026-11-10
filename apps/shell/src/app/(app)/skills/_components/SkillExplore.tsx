@@ -6,6 +6,8 @@ import { Schema } from "effect";
 
 import { EmptyState } from "@os-playground/blocks/empty-state";
 import { PendingText } from "@os-playground/blocks/pending";
+import { categoryChip } from "@os-playground/apps";
+import { Badge } from "@os-playground/ui/components/badge";
 import { Button } from "@os-playground/ui/components/button";
 import { Card } from "@os-playground/ui/components/card";
 import { ArrowRight, Check, Plus, Sparkles } from "@os-playground/ui/icons";
@@ -19,7 +21,7 @@ import { logoSrc, StoreAppView } from "@/lib/store";
 import { viewQuery, type ViewParams } from "@/components/customize/view";
 
 import { Row, SkillTile } from "./SkillsScreen";
-import { EXPLORE_LIMIT, exploreSections, expandSkills, filterSkills, sortSkills, type StoreSkill, type StoreSort } from "./storeSkills";
+import { EXPLORE_LIMIT, exploreSections, expandSkills, filterByCategory, filterSkills, sortSkills, type StoreSkill, type StoreSort } from "./storeSkills";
 
 /**
  * 스킬의 「탐색」(실물 Claude 의 Skills › 탐색). 스킬은 앱에 담겨 오므로 게시된 앱들의 스킬을 한 목록으로 펼치고, 「+」는 그 앱의 상세로 간다(설치는 앱으로 한다).
@@ -70,6 +72,14 @@ function CardGrid({ label, skills }: { readonly label: string; readonly skills: 
     );
 }
 
+/** 줄 이름 옆의 카테고리 칩: 첫 카테고리와 나머지 수 */
+function CategoryChips({ categories }: { readonly categories: ReadonlyArray<string> })
+{
+    const chip = categoryChip(categories);
+
+    return chip === undefined ? null : <><Badge variant="outline">{chip.first}</Badge>{chip.more === 0 ? null : <Badge variant="outline">{`+${chip.more}`}</Badge>}</>;
+}
+
 function RowList({ label, skills }: { readonly label: string; readonly skills: ReadonlyArray<StoreSkill> })
 {
     return (
@@ -79,6 +89,7 @@ function RowList({ label, skills }: { readonly label: string; readonly skills: R
                     <Row
                         icon={<Tile skill={skill} />}
                         title={<Link href={paths.storeSkill(skill.appSlug)} className="font-medium after:absolute after:inset-0 focus-visible:outline-none">{skill.name}</Link>}
+                        tags={<CategoryChips categories={skill.categories} />}
                         caption={`${skill.publisher}에서 · ${skill.description}`}
                         trailing={skill.installed
                             ? <span className="px-2 text-[length:var(--ui-text-sm)] text-muted-foreground">설치됨</span>
@@ -138,15 +149,16 @@ export function SkillExplore({ params, pathname }: { readonly params: ViewParams
         return params.section === undefined ? <SkillExplorePending /> : <ul aria-label="스토어의 스킬 목록" aria-busy className="flex flex-col"><PendingFlatRows /></ul>;
     }
 
-    const all = expandSkills(apps);
-    const searching = params.query.trim() !== "" || params.sort !== undefined;
+    const published = expandSkills(apps);
+    const all = filterByCategory(published, params.category);
+    const searching = params.query.trim() !== "" || params.sort !== undefined || params.category !== undefined;
 
-    if (all.length === 0)
+    if (published.length === 0)
     {
         return <EmptyState media={<Sparkles className="size-6" aria-hidden />} title="게시된 앱에 스킬이 없어요" description="앱이 스킬을 담아 게시하면 여기에 모여요." />;
     }
 
-    const empty = <EmptyState media={<Sparkles className="size-6" aria-hidden />} title="찾는 스킬이 없어요" description="스킬 이름이나 앱 이름을 다르게 찾아 보세요." />;
+    const empty = <EmptyState media={<Sparkles className="size-6" aria-hidden />} title="찾는 스킬이 없어요" description="이름이나 카테고리를 다르게 골라 보세요." />;
 
     if (params.section !== undefined)
     {

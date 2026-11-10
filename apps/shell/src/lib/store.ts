@@ -113,6 +113,7 @@ export const BundleReadView = Schema.Struct({
     longDescription: Schema.optionalKey(Schema.String),
     developerName: Schema.optionalKey(Schema.String),
     category: Schema.optionalKey(Schema.String),
+    categories: Schema.optionalKey(Schema.Array(Schema.String)),
     websiteUrl: Schema.optionalKey(Schema.String),
     privacyPolicyUrl: Schema.optionalKey(Schema.String),
     termsUrl: Schema.optionalKey(Schema.String),
