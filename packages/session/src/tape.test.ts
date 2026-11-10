@@ -149,6 +149,15 @@ describe("시나리오", () =>
         expect(decodeScenario("{")).toBeUndefined();
     });
 
+    it("시나리오는 새 배포의 이름 · 설치할 본보기 앱 · 앱 화면의 요소에 다는 댓글 단계를 받고, 모르는 앱이나 이름 없는 요소는 거절한다", () =>
+    {
+        const comment = { ...scenario, setup: { kind: "dm", name: "하모니" }, apps: ["sample-todo"], messages: [{ text: "카드를 보여 줘" }, { text: "@하모니 이 카드는?", comment: { label: "우유 사기", ref: "li" } }] };
+
+        expect(decodeScenario(JSON.stringify(comment))).toMatchObject({ setup: { kind: "dm", name: "하모니" }, apps: ["sample-todo"], messages: [{}, { comment: { label: "우유 사기" } }] });
+        expect(decodeScenario(JSON.stringify({ ...comment, apps: ["notion"] }))).toBeUndefined();
+        expect(decodeScenario(JSON.stringify({ ...comment, messages: [{ text: "@하모니", comment: { ref: "li" } }] }))).toBeUndefined();
+    });
+
     it("말에는 시나리오 폴더의 그림 하나를 붙이고(파일 이름만, 폴더 밖은 거절), 보낸 뒤 몇 ms 에 멈출지 적을 수 있다", () =>
     {
         const message = (extra: Record<string, unknown>): string => JSON.stringify({ ...scenario, messages: [{ text: "이 그림을 봐 줘", ...extra }] });

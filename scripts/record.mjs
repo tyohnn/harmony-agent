@@ -8,6 +8,8 @@
  * ⚠ **모델을 부른다.** 열쇠(CLAUDE_API_KEY · ANTHROPIC_API_KEY · AI_GATEWAY_API_KEY)가 있어야 하고 돈이 든다. 차례가 끝날 때마다 누계를
  *   `--budget`(기본 $1)과 견주어, 넘으면 남은 차례를 보내지 않고 옛 테이프를 둔다. 테스트와 pr:check 는 이 명령으로 뜨지 않는다.
  * ⚠ 창을 `RECORD_PORT`(기본 3870)에 개발 서버로 띄운다. 같은 폴더의 개발 서버(`npm run dev`)가 떠 있으면 내리고 돌린다.
+ * ⚠ 시나리오가 본보기 앱(`apps`)을 청하면 그 서버를 `RECORD_APP_PORT`(기본 3871)에 함께 띄우고 그 주소로 다시 설치한다.
+ *   댓글 단계(`comment`)는 그 세션의 마지막 앱 화면에 댓글 창구로 단다(2026-11-09, 2b).
  * ⚠ 시나리오의 모양과 지문은 도메인이 정한다. 커널과 도메인은 TypeScript 라서 jiti 로 읽는다.
  */
 import { spawn } from "node:child_process";
@@ -75,27 +77,47 @@ const callsFile = join(dir, "tape.calls.tmp");
 
 rmSync(callsFile, { force: true });
 
-const server = spawn("npx", ["next", "dev", "-p", String(port)], {
-    cwd: join(root, "apps", "shell"),
-    env: { ...process.env, KERNEL_MODE: "real", KERNEL_MODEL_TAPE: `record:${callsFile}`, KERNEL_RECORD: "off", KERNEL_SCHEDULER: "off", OS_PUBLIC_URL: base, PORT: String(port) },
-    stdio: ["ignore", "pipe", "pipe"],
-    detached: true,
-});
+const appPort = Number(process.env.RECORD_APP_PORT ?? "3871");
+const appBase = `http://127.0.0.1:${appPort}`;
 const log = [];
 
-server.stdout.on("data", (chunk) => log.push(String(chunk)));
-server.stderr.on("data", (chunk) => log.push(String(chunk)));
+const launch = (command, args, cwd, env) =>
+{
+    const child = spawn(command, args, { cwd, env: { ...process.env, ...env }, stdio: ["ignore", "pipe", "pipe"], detached: true });
+
+    child.stdout.on("data", (chunk) => log.push(String(chunk)));
+    child.stderr.on("data", (chunk) => log.push(String(chunk)));
+
+    return child;
+};
+
+const children = [
+    launch("npx", ["next", "dev", "-p", String(port)], join(root, "apps", "shell"), { KERNEL_MODE: "real", KERNEL_MODEL_TAPE: `record:${callsFile}`, KERNEL_RECORD: "off", KERNEL_SCHEDULER: "off", OS_PUBLIC_URL: base, PORT: String(port) }),
+    ...((scenario.apps ?? []).includes("sample-todo") ? [launch("node", [join(root, "examples", "sample-app", "server.mjs")], root, { SAMPLE_APP_PORT: String(appPort), OS_PUBLIC_URL: base })] : []),
+];
 
 const stop = () =>
 {
-    try
+    for (const child of children)
     {
-        process.kill(-server.pid, "SIGTERM");
+        try
+        {
+            process.kill(-child.pid, "SIGTERM");
+        }
+        catch
+        {
+            // 이미 내려갔다
+        }
     }
-    catch
-    {
-        // 이미 내려갔다
-    }
+};
+
+/** 본보기 앱의 매니페스트. e2e(`widgets.spec.ts`)와 같은 모양이고 주소만 이 뜨기의 것이다 */
+const SAMPLE_TODO = {
+    id: "sample-todo",
+    name: "할 일 카드",
+    server: { url: `${appBase}/mcp` },
+    webhook: { url: `${appBase}/webhooks`, events: ["session.started", "session.turn_finished", "app.tool_called", "session.ended"] },
+    permissions: ["conversation.read"],
 };
 
 // ⚠ 도중에 끊겨도(Ctrl+C · 시간 초과) 띄운 창을 내린다. 남으면 다음 뜨기가 같은 포트를 쓰지 못한다
@@ -164,12 +186,15 @@ const recipient = async () =>
         return instances.body.find((instance) => instance.harmony === true)?.id;
     }
 
-    const name = `녹취 ${options.name} ${Date.now()}`;
+    const name = scenario.setup.name ?? `녹취 ${options.name} ${Date.now()}`;
     const agent = await call("/api/agents", { method: "POST", body: JSON.stringify({ name, model: { id: model.id }, tools: [{ type: "agent_toolset_20260401", default_config: { enabled: true, permission_policy: { type: "auto" } } }], mcp_servers: [], skills: [], hooks: [] }) });
     const deployment = await call(`/api/agents/${agent.body.id}/instances`, { method: "POST", body: JSON.stringify({ name }) });
 
     return deployment.body.id;
 };
+
+/** 지금까지 본 앱 화면(도구 호출 번호). 댓글 단계가 마지막 화면에 단다 */
+const widgets = [];
 
 /**
  * 차례가 끝난 뒤에도 사건이 이만큼 조용해야 끝난 것으로 본다. 하위 에이전트 · 백그라운드 작업이 남으면 SDK 는 결과를 낸 뒤에도 흐름을 닫지 않고,
@@ -237,6 +262,11 @@ const untilFinished = async (sessionId, from, interrupting = false) =>
 
                 const event = JSON.parse(data.slice(6)).event;
 
+                if (event.kind === "app.widget")
+                {
+                    widgets.push(event.toolUseId);
+                }
+
                 if (event.kind === "permission.asked")
                 {
                     await call(`/api/sessions/${sessionId}/permissions`, { method: "POST", body: JSON.stringify({ requestId: event.requestId, decision: scenario.approvals ?? "allow" }) });
@@ -287,11 +317,36 @@ const record = async () =>
         return { ok: false, reason: `시드 계정으로 들어가지 못했어요(${login.status})` };
     }
 
+    for (const app of scenario.apps ?? [])
+    {
+        const manifest = app === "sample-todo" ? SAMPLE_TODO : undefined;
+
+        await call(`/api/apps/${app}`, { method: "DELETE" });
+
+        const installed = await call("/api/apps", { method: "POST", body: JSON.stringify(manifest) });
+
+        if (installed.status >= 400)
+        {
+            return { ok: false, reason: `앱 ${app} 을 설치하지 못했어요(${installed.status})` };
+        }
+    }
+
     const instanceId = await recipient();
 
     if (instanceId === undefined)
     {
         return { ok: false, reason: "받는 이를 세우지 못했어요" };
+    }
+
+    // ⚠ 배포의 세션은 그 배포에 붙인 앱만 싣는다(`attach-seat.ts`). 설치한 본보기 앱을 받는 이에게 붙인다
+    for (const app of scenario.apps ?? [])
+    {
+        const attached = await call("/api/attachments", { method: "POST", body: JSON.stringify({ target: { kind: "agent", instanceId }, item: { kind: "app", appId: app } }) });
+
+        if (attached.status >= 400 && attached.status !== 409)
+        {
+            return { ok: false, reason: `앱 ${app} 을 받는 이에게 붙이지 못했어요(${attached.status})` };
+        }
     }
 
     // ⚠ 권한 방식이 없으면 묻는 쪽으로 뜬다. 재생(커널의 `scenarioOptions`)과 같아야 테이프와 짝지어진다
@@ -306,13 +361,17 @@ const record = async () =>
         const body = { text: message.text, options: turnOptions, ...(uploads.length === 0 ? {} : { uploads }) };
         const sent = at === 0
             ? await call("/api/sessions", { method: "POST", body: JSON.stringify({ ...body, instanceId }) })
-            : await call(`/api/sessions/${sessionId}/messages`, { method: "POST", body: JSON.stringify(body) });
+            : message.comment === undefined
+                ? await call(`/api/sessions/${sessionId}/messages`, { method: "POST", body: JSON.stringify(body) })
+                : await call(`/api/sessions/${sessionId}/comments`, { method: "POST", body: JSON.stringify({ toolUseId: widgets.at(-1), anchor: { kind: "element", ...message.comment }, body: message.text }) });
 
         sessionId = sessionId ?? sent.body?.id;
 
         if (sessionId === undefined || sent.status >= 400)
         {
-            return { ok: false, reason: `말을 보내지 못했어요(${sent.status})` };
+            const detail = typeof sent.body === "object" && sent.body !== null && typeof sent.body.error === "string" ? `: ${sent.body.error}` : "";
+
+            return { ok: false, reason: `말을 보내지 못했어요(${sent.status}${detail}, 지금까지 본 앱 화면 ${widgets.length}개)` };
         }
 
         let stopped;

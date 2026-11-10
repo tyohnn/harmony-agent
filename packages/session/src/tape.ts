@@ -26,16 +26,20 @@ export const Scenario = Schema.Struct({
     effort: Schema.optionalKey(Schema.String),
     /** 권한 방식. 없으면 묻는 쪽(`default`)으로 뜨고 재생한다 */
     mode: Schema.optionalKey(Schema.Literals(["auto", "default"])),
-    /** 무엇을 세우는가. 첫판은 새 배포와의 DM 과 하모니 DM 둘이다 */
-    setup: Schema.Union([Schema.Struct({ kind: Schema.Literal("dm") }), Schema.Struct({ kind: Schema.Literal("harmony") })]),
+    /** 무엇을 세우는가. 새 배포와의 DM(이름을 정할 수 있다)과 하모니 DM 둘이다 */
+    setup: Schema.Union([Schema.Struct({ kind: Schema.Literal("dm"), name: Schema.optionalKey(Schema.String.check(Schema.isMinLength(1))) }), Schema.Struct({ kind: Schema.Literal("harmony") })]),
+    /** 뜨기 전에 설치할 본보기 앱(2026-11-09). 뜨는 명령이 본보기 앱 서버를 함께 띄운다 */
+    apps: Schema.optionalKey(Schema.Array(Schema.Literal("sample-todo"))),
     /**
-     * 차례마다 보낼 말. `upload` 는 시나리오 폴더에 둔 파일 하나의 이름이다(폴더 밖을 가리키지 못하게 이름만 받는다). `interruptAfterMs` 를 적으면
-     * 그 말을 보낸 뒤 그만큼 지나 「멈추기」를 누른다(도는 명령을 멈추는 장면)
+     * 차례마다 보낼 말. `upload` 는 시나리오 폴더에 둔 파일 하나의 이름이다(폴더 밖을 가리키지 못하게 이름만 받는다). `interruptAfterMs` 면
+     * 그 말을 보낸 뒤 그만큼 지나 「멈추기」를 누른다(도는 명령을 멈추는 장면). `comment` 가 있으면 말로 보내지 않고 그 세션의 마지막 앱 화면에서
+     * 그 요소(이름표 · 참조)에 댓글로 단다(2b). 댓글이 대화의 에이전트를 부르면 그 차례가 돈다.
      */
     messages: Schema.Array(Schema.Struct({
         text: Schema.String.check(Schema.isMinLength(1)),
         upload: Schema.optionalKey(Schema.String.check(Schema.isPattern(/^[\w-][\w.-]*$/))),
         interruptAfterMs: Schema.optionalKey(Schema.Number.check(Schema.isGreaterThan(0))),
+        comment: Schema.optionalKey(Schema.Struct({ label: Schema.String.check(Schema.isMinLength(1)), ref: Schema.String })),
     })).check(Schema.isMinLength(1)),
     /** 승인 카드에 할 답. 없으면 허용이다. `always` 는 「항상 허용」이라 같은 명령을 다음 차례에 다시 묻지 않는다 */
     approvals: Schema.optionalKey(Schema.Literals(["allow", "always", "deny"])),

@@ -7,6 +7,7 @@ import type { SessionEvent } from "@os-playground/session";
 import { rosterOf, seatOf } from "./access";
 import { personOf, type KernelConfig } from "./config";
 import { loadSession, type LiveSession } from "./registry";
+import { callFromComment } from "./widget-comment-calls";
 
 /**
  * 앱 화면에 다는 댓글(2026-11-09, 2a, `docs/decisions/2026-11-09-앱-화면의-댓글은-세션을-보는-사람이-함께-보는-스레드다.md`).
@@ -17,7 +18,8 @@ import { loadSession, type LiveSession } from "./registry";
  * ⚠ **쓰기는 채널의 구성원만 한다.** 채널에 선 세션이면 스레드를 열고 답하고 해결하는 일은 그 채널의 구성원만 한다(`forbidden`, 도메인의 `canCallAgents`).
  *    채널 본문에 말을 남기는 것과 같은 규칙이다. 읽기는 그 세션을 보는 누구나 한다(보안 리뷰 2026-11-09).
  * ⚠ 댓글은 쓴 사람만 고치고, 스레드는 첫 댓글을 쓴 사람만 지운다(`forbidden`). 해결과 다시 열기는 그 세션을 보는 구성원 누구나 한다.
- * ⚠ **댓글은 장부에만 남는다.** 세션의 사건으로 적지 않으므로 모델과 앱의 웹훅에 가지 않는다. 에이전트를 부르는 길은 2b 에서 따로 연다.
+ * ⚠ **댓글은 장부에만 남는다.** 세션의 사건으로 적지 않으므로 모델과 앱의 웹훅에 가지 않는다. 다만 이 대화의 에이전트를 `@이름` 으로 부른 댓글은
+ *    그 세션에 말로 들어간다(2b, `widget-comment-calls.ts`).
  * ⚠ 사람만 댓글을 단다. 시스템이나 에이전트의 부름은 `missing` 이다.
  */
 export type CommentFailure = "missing" | "forbidden" | "invalid";
@@ -31,7 +33,7 @@ const widgetIn = (session: LiveSession, toolUseId: string): Extract<SessionEvent
         .map((timed) => timed.event)
         .find((event): event is Extract<SessionEvent, { kind: "app.widget" }> => event.kind === "app.widget" && event.toolUseId === toolUseId);
 
-/** 댓글마다 쓴 이의 이름을 붙인다. 조직에서 빠진 사람은 「알 수 없는 사람」이다 */
+/** 댓글마다 쓴 이의 이름을 붙인다. 에이전트의 답은 배포의 이름과 부른 사람의 이름이다. 조직에서 빠진 사람은 「알 수 없는 사람」이다 */
 const viewsOf = async (threads: ReadonlyArray<WidgetCommentThread>, config: KernelConfig): Promise<ReadonlyArray<WidgetThreadView>> =>
 {
     if (threads.length === 0)
@@ -39,9 +41,20 @@ const viewsOf = async (threads: ReadonlyArray<WidgetCommentThread>, config: Kern
         return [];
     }
 
-    const names = new Map((await config.store.listMembers(config.tenantId)).map((member) => [member.userId, member.name ?? ""]));
+    const agents = threads.some((thread) => thread.comments.some((comment) => comment.authorKind === "agent"));
+    const [members, instances] = await Promise.all([config.store.listMembers(config.tenantId), agents ? config.store.listInstances(config.tenantId) : Promise.resolve([])]);
+    const people = new Map(members.map((member) => [member.userId, member.name ?? ""]));
+    const deployments = new Map(instances.map((instance) => [instance.id, instance.name]));
+    const nameOf = (kind: "person" | "agent", id: string): string => (kind === "agent" ? deployments.get(id) : people.get(id)) || (kind === "agent" ? "에이전트" : "알 수 없는 사람");
 
-    return threads.map((thread) => ({ ...thread, comments: thread.comments.map((comment) => ({ ...comment, authorName: names.get(comment.authorId) || "알 수 없는 사람" })) }));
+    return threads.map((thread) => ({
+        ...thread,
+        comments: thread.comments.map((comment) => ({
+            ...comment,
+            authorName: nameOf(comment.authorKind, comment.authorId),
+            ...(comment.viaPerson === undefined ? {} : { viaName: nameOf("person", comment.viaPerson) }),
+        })),
+    }));
 };
 
 const NOT_MEMBER = "채널에 들어와야 댓글을 남길 수 있어요.";
@@ -68,6 +81,19 @@ const single = async (thread: WidgetCommentThread | undefined, config: KernelCon
     const [view] = thread === undefined ? [] : await viewsOf([thread], config);
 
     return view === undefined ? fail("missing") : { ok: true, value: view };
+};
+
+/**
+ * 남긴 댓글이 이 대화의 에이전트를 부르면 그 세션에 말로 보낸다(2b). 부르지 못해도 댓글은 남는다. 보내지 못한 까닭은 서버의 기록에만 적는다.
+ */
+const calledAfter = async (outcome: CommentOutcome<WidgetThreadView>, config: KernelConfig): Promise<CommentOutcome<WidgetThreadView>> =>
+{
+    if (outcome.ok)
+    {
+        await callFromComment(outcome.value, config).catch((error: unknown) => console.error(`[kernel] 댓글에서 에이전트를 부르지 못했어요(${outcome.value.id})`, error));
+    }
+
+    return outcome;
 };
 
 export interface ThreadListQuery
@@ -135,7 +161,7 @@ export const openThread = async (sessionId: string, toolUseId: string, input: { 
         now: now.toISOString(),
     });
 
-    return single(opened, config);
+    return calledAfter(await single(opened, config), config);
 };
 
 /** 스레드에 답한다 */
@@ -163,7 +189,7 @@ export const replyThread = async (threadId: string, input: { readonly body: unkn
 
     const added = await config.store.addWidgetComment(config.tenantId, { id: randomUUID(), threadId, authorKind: "person", authorId: person.userId, body: body.body, now: now.toISOString() });
 
-    return added === undefined ? fail("missing") : single(await config.store.getWidgetThread(config.tenantId, threadId), config);
+    return added === undefined ? fail("missing") : calledAfter(await single(await config.store.getWidgetThread(config.tenantId, threadId), config), config);
 };
 
 /** 제 댓글을 고친다. 남의 댓글은 `forbidden` 이다 */

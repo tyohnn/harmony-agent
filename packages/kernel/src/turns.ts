@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { fold, type ChannelInbound, type Mention, type Relay, type TurnOptions } from "@os-playground/session";
+import { fold, type ChannelInbound, type CommentOrigin, type Mention, type Relay, type TurnOptions } from "@os-playground/session";
 
 import { seatOf } from "./access";
 import { saveAttachments, type Upload } from "./attachments";
@@ -14,6 +14,7 @@ import { openRecorder, recordedTurn, recordsTurns } from "./recordings";
 import { wakeOnNotes } from "./channel-session";
 import { recordThreadTurn } from "./channel-wake";
 import { recordDmThreadTurn, wakeDmOnNotes } from "./dm-threads";
+import { recordCommentTurn } from "./widget-comment-calls";
 import { bindingOf, contextOf, live, loadSession, persister, placesOf, sdkVersion, type LiveSession, type PreparedMessage, type QueuedItem, type TurnHandle } from "./registry";
 import { runReplay } from "./replay";
 import { sessionSetting } from "./session-spec";
@@ -66,6 +67,8 @@ export interface OutgoingMessage
     readonly relay?: Relay;
     /** 사람이 채널에서 남겨 코디네이터의 채널 세션에 보내는 말이면 그 스레드와 사람(10c-5) */
     readonly inbound?: ChannelInbound;
+    /** 앱 화면의 댓글에서 에이전트를 부른 말이면 그 스레드(2b, `widget-comments.ts`) */
+    readonly comment?: CommentOrigin;
 }
 
 /** 말을 보낸 사람. 창의 사람이 보낸 말에만 싣고, 에이전트가 전한 말에는 싣지 않는다(그 차례는 사람이 시작하지 않았다) */
@@ -85,6 +88,7 @@ const prepare = (session: LiveSession, message: OutgoingMessage, config: KernelC
         ...(message.relay === undefined ? {} : { relay: message.relay }),
         ...(by === undefined ? {} : { by }),
         ...(message.inbound === undefined ? {} : { inbound: message.inbound }),
+        ...(message.comment === undefined ? {} : { comment: message.comment }),
     };
 };
 
@@ -204,6 +208,9 @@ const runTurn = (session: LiveSession, config: KernelConfig, sent: PreparedMessa
 
             return false;
         });
+
+        // ⚠ 댓글에서 부른 차례면 마지막 답을 그 스레드에 에이전트의 댓글로 단다(2026-11-09, 2b)
+        await recordCommentTurn(session.id, turnEvents, instance?.record.id, config).catch((error: unknown) => console.error(`[kernel] 댓글 스레드에 답을 달지 못했어요(${session.id})`, error));
 
         // ⚠ 끝난 차례를 메모리의 날것으로 쌓는다(2026-11-06). 정리는 시계의 정리기가 한다
         await captureTurn({ sessionId: session.id, seat: session.seat, ...(instance === undefined ? {} : { instanceId: instance.record.id }), events: turnEvents, turn: index, closed: closed !== undefined || dmClosed }, config).catch((error: unknown) => console.error(`[kernel] 차례를 메모리의 날것으로 쌓지 못했어요(${session.id})`, error));
@@ -422,6 +429,7 @@ export const sendMessage = async (id: string, message: OutgoingMessage, config: 
         ...(item.relay === undefined ? {} : { relay: item.relay }),
         ...(item.by === undefined ? {} : { by: item.by }),
         ...(item.inbound === undefined ? {} : { inbound: item.inbound }),
+        ...(item.comment === undefined ? {} : { comment: item.comment }),
     } as const;
 
     // ⚠ 워크플로가 도는 차례의 대기열은 장부에 있다. 끝난 차례의 정리(`settleTurn`)가 꺼낸다
