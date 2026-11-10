@@ -230,13 +230,14 @@ describe("시나리오", () =>
         expect(decoded === undefined ? [] : sessionOpeners(decoded)).toEqual(["이번 주 할 일은?", "카피를 한 줄 써 줘"]);
     });
 
-    it("「완료하기」 단계는 앞서 남긴 말의 스레드를 사람이 끝내는 단계라 세션을 열지 않고, 없는 말을 가리키면 거절한다", () =>
+    it("「완료하기」 단계는 앞서 남긴 말의 스레드를 사람이 끝내는 단계라 세션을 열지 않고, 없는 말을 가리키거나 팀 채널이 아니면 거절한다", () =>
     {
         const decoded = decodeScenario(JSON.stringify({ ...channel, messages: [{ text: "이번 주 할 일은?" }, { complete: 0 }] }));
 
         expect(decoded === undefined ? [] : sessionOpeners(decoded)).toEqual(["이번 주 할 일은?"]);
         expect(decodeScenario(JSON.stringify({ ...channel, messages: [{ text: "이번 주 할 일은?" }, { complete: 1 }] }))).toBeUndefined();
         expect(decodeScenario(JSON.stringify({ ...channel, messages: [{ complete: 0 }] }))).toBeUndefined();
+        expect(decodeScenario(JSON.stringify({ ...scenario, messages: [{ text: "README 의 오타를 고쳐 줘" }, { complete: 0 }] }))).toBeUndefined();
     });
 
     it("새 조직에서 뜨는 시나리오는 그 조직에 세울 팀과 팀원(나 · 받는 배포)을 적는다. 팀은 새 조직에서만 세운다(이름이 겹치지 않아야 이름표가 맞는다)", () =>

@@ -120,13 +120,13 @@ export const decodeScenario = (text: string): Scenario | undefined =>
     const scenario = Option.getOrUndefined(Schema.decodeUnknownOption(Scenario)(parse(text), { onExcessProperty: "error" }));
     const openers = scenario === undefined ? [] : sessionOpeners(scenario).map((opener) => opener.trim());
 
-    // ⚠ 팀 채널도 새 조직에서만 세운다. 「완료하기」는 앞서 남긴 말만 가리킨다
+    // ⚠ 팀 채널도 새 조직에서만 세운다. 「완료하기」는 팀 채널에서 앞서 남긴 말만 가리킨다
     if (scenario !== undefined && scenario.setup.kind === "team-channel" && scenario.org !== "fresh")
     {
         return undefined;
     }
 
-    if (scenario?.messages.some((message, at) => "complete" in message && (message.complete >= at || !("text" in (scenario.messages[message.complete] ?? {})))) === true)
+    if (scenario?.messages.some((message, at) => "complete" in message && (scenario.setup.kind !== "team-channel" || message.complete >= at || !("text" in (scenario.messages[message.complete] ?? {})))) === true)
     {
         return undefined;
     }
