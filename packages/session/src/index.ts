@@ -1,4 +1,4 @@
-export { Attachment, ChannelInbound, Decision, Mention, Relay, SessionEvent, speakerOf, SpeakerRef, TimedEvent, TurnOptions, Widening } from "./events";
+export { Attachment, ChannelInbound, CommentOrigin, Decision, Mention, Relay, SessionEvent, speakerOf, SpeakerRef, TimedEvent, TurnOptions, Widening } from "./events";
 export type { ChangedFile } from "./events";
 export { approvalItems, approvalTitle, callsSummary, callTarget, describeCall, eventDetail, formatInput, WIDENING_NOTE, wideningNote, BROWSER_SITE_NOTE } from "./describe";
 export type { ApprovalItem, CallsSummary } from "./describe";

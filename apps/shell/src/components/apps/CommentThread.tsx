@@ -9,7 +9,7 @@ import { Pencil, X } from "@os-playground/ui/icons";
 import { ErrorText } from "@/components/screen/ErrorText";
 import { ago } from "@/lib/format";
 
-import { anchorText, COMMENT_LABELS as LABELS, CommentInput, Face, Floating, ThreadActions, type Spot } from "./CommentParts";
+import { anchorText, authorLabel, COMMENT_LABELS as LABELS, CommentInput, Face, Floating, ThreadActions, type Spot } from "./CommentParts";
 import type { Size } from "./commentPopover";
 import type { CommentsHost } from "./useWidgetComments";
 
@@ -20,6 +20,7 @@ export const THREAD_SIZE: Size = { width: 320, height: 360 };
  * 스레드 칸(2026-11-09, 2a): 가리키는 자리 · 댓글들 · 답글 칸. 핀을 누르거나 「댓글」 목록의 줄을 누르면 선다.
  *
  * ⚠ 첫 댓글은 스레드의 ⋯ 에서, 답글은 그 줄의 연필에서 고친다. 둘 다 쓴 사람에게만 선다.
+ * ⚠ 이 대화의 에이전트를 부른 스레드는 그 세션의 차례가 도는 동안 「…가 답하는 중이에요」를, 끝났는데 답이 없으면 「…가 답하지 못했어요」를 세우고, 답은 「{에이전트} · {이름} 님이 불러서」로 선다(2b).
  */
 export function ThreadPopover({ comments, thread, at, now }: { readonly comments: CommentsHost; readonly thread: WidgetThreadView; readonly at: Spot; readonly now: number })
 {
@@ -38,7 +39,7 @@ export function ThreadPopover({ comments, thread, at, now }: { readonly comments
                     <li key={comment.id} className="flex flex-col gap-1">
                         <span className="flex items-center gap-2">
                             <Face name={comment.authorName} kind={comment.authorKind} />
-                            <span className="font-medium">{comment.authorName}</span>
+                            <span className="font-medium">{authorLabel(comment)}</span>
                             <span className="text-muted-foreground">{ago(comment.createdAt, now)}{comment.editedAt === undefined ? "" : ` · ${LABELS.edited}`}</span>
                             {comment.authorId === comments.viewer && editing !== comment.id && comment.id !== firstId
                                 ? <Button variant="ghost" size="icon-xs" className="ml-auto" aria-label={LABELS.edit} onClick={() => setEditing(comment.id)}><Pencil aria-hidden /></Button>
@@ -69,8 +70,14 @@ export function ThreadPopover({ comments, thread, at, now }: { readonly comments
                     </li>
                 ))}
             </ol>
+            {comments.waiting(thread) && comments.agentName !== undefined
+                ? <p role="status" className="text-muted-foreground">{LABELS.answering(comments.agentName)}</p>
+                : null}
+            {comments.unanswered(thread) && comments.agentName !== undefined
+                ? <ErrorText size="sm">{LABELS.answerFailed(comments.agentName)}</ErrorText>
+                : null}
             {comments.error === null ? null : <ErrorText size="sm">{comments.error}</ErrorText>}
-            <CommentInput label={LABELS.reply} sendLabel={LABELS.sendReply} placeholder={LABELS.replyPlaceholder} onSubmit={(body) => comments.reply(thread.id, body)} />
+            <CommentInput label={LABELS.reply} sendLabel={LABELS.sendReply} placeholder={LABELS.replyPlaceholder} agentName={comments.agentName} onSubmit={(body) => comments.reply(thread.id, body)} />
         </Floating>
     );
 }

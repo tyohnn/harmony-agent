@@ -120,6 +120,11 @@ export const Mention = Schema.Union([
 
 export type Mention = typeof Mention.Type;
 
+/** 앱 화면의 댓글 스레드에서 온 말의 출처 */
+export const CommentOrigin = Schema.Struct({ threadId: Schema.String });
+
+export type CommentOrigin = typeof CommentOrigin.Type;
+
 /** 사람의 말에 함께 실리는 것. 보낸 말(`user.said`)과 대기열의 말(`user.queued`)이 같은 칸을 갖는다 */
 export const MessageParts = {
     options: Schema.optionalKey(TurnOptions),
@@ -134,6 +139,8 @@ export const MessageParts = {
     by: Schema.optionalKey(SpeakerRef),
     /** 코디네이터의 채널 세션에 사람이 채널에서 남긴 말이면 그 스레드와 사람(10c-5) */
     inbound: Schema.optionalKey(ChannelInbound),
+    /** 앱 화면의 댓글에서 에이전트를 부른 말이면 그 스레드(2026-11-09, 2b). 그 차례가 끝나면 마지막 답이 그 스레드에 선다 */
+    comment: Schema.optionalKey(CommentOrigin),
 } as const;
 
 export const ChangedFile = Schema.Struct({

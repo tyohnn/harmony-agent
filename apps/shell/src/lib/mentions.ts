@@ -58,6 +58,12 @@ export const mentionMatches = (text: string, candidates: ReadonlyArray<MentionCa
     return [...starts, ...contains].slice(0, MENTION_LIMIT);
 };
 
+/**
+ * 목록 줄의 오른쪽에 남길 설명. 종류는 줄 왼쪽의 아이콘이 말하므로 채널 · 앱은 비우고(「팀 채널」이 줄마다 되풀이되지 않게, 2026-11-09),
+ * 파일은 이름이 같은 파일을 가르도록 공간 · 경로를 남긴다
+ */
+export const mentionDetail = (candidate: MentionCandidate): string | undefined => (candidate.kind === "file" ? candidate.detail : undefined);
+
 /** 고른 뒤의 글. 글 끝의 `@낱말` 을 걷는다 */
 export const withoutQuery = (text: string): string => text.replace(/(^|\s)@[^\s@]*$/, "$1");
 

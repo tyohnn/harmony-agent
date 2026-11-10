@@ -44,6 +44,7 @@ export function MentionPopover({ id, items, highlight, anchor, empty, onPick, la
                                             {item.icon ?? item.label.slice(0, 1)}
                                         </span>
                                         <span className="truncate">{item.label}</span>
+                                        {item.detail === undefined ? null : <span className="ml-auto max-w-[60%] shrink-0 truncate text-[length:var(--ui-text-xs)] text-muted-foreground">{item.detail}</span>}
                                     </button>
                                 </li>
                             </Fragment>
