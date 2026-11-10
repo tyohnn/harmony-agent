@@ -9,6 +9,7 @@ import {
     type AppVersion,
     type BundleRead,
 } from "@os-playground/apps";
+import { usageSince, type SkillUsage } from "@os-playground/agents";
 
 import { versionManifest } from "./app-bundles";
 import { listingLogo } from "./app-logos";
@@ -195,6 +196,30 @@ export const listingFiles = async (slug: string, config: Pick<KernelConfig, "sto
             version: version.read.version,
             files: Object.entries(version.skillFiles).sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0)).map(([path, content]) => ({ path, content })),
         };
+};
+
+/**
+ * 스토어 앱마다 사용 현황(스킬 상세의 「도입률」 · 「활동」과 탐색의 「많이 사용됨」). 열쇠는 앱 번호(slug)다.
+ *
+ * ⚠ `usage` 는 이 조직의 최근 30일이고, `popularity` 는 모든 조직의 최근 30일 호출 수 합이다. 조직별 값은 내지 않는다.
+ * ⚠ 호출 기록이 없는 앱은 두 칸 모두 없다. 화면은 없음을 0 이 아닌 「—」로 그린다.
+ */
+export interface StoreSkillUsage
+{
+    readonly usage: Readonly<Record<string, SkillUsage>>;
+    readonly popularity: Readonly<Record<string, number>>;
+}
+
+const APP_KEY = "app:";
+
+export const storeSkillUsage = async (config: Pick<KernelConfig, "store" | "tenantId">, now: Date = new Date()): Promise<StoreSkillUsage> =>
+{
+    const since = usageSince(now);
+    const slugs = (await config.store.listListings()).map((listing) => listing.slug);
+    const [usage, popularity] = await Promise.all([config.store.skillUsage(config.tenantId, slugs.map((slug) => `${APP_KEY}${slug}`), since), config.store.skillPopularity(since)]);
+    const bare = <V,>(rows: Readonly<Record<string, V>>): Readonly<Record<string, V>> => Object.fromEntries(Object.entries(rows).filter(([key]) => key.startsWith(APP_KEY)).map(([key, value]) => [key.slice(APP_KEY.length), value]));
+
+    return { usage: bare(usage), popularity: bare(popularity) };
 };
 
 export type ListingInstall = { readonly ok: true; readonly appId: string } | { readonly ok: false; readonly status: 400 | 404 | 409; readonly reason: string };

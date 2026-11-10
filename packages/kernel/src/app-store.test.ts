@@ -16,7 +16,7 @@ import { sharedConversations } from "./app-conversations";
 import { installOwnVersion, uploadBundle } from "./app-bundles";
 import { appLogos, listingLogoFile } from "./app-logos";
 import { appSkills } from "./app-skills";
-import { installListing, listingFiles, openTarget, publishSubmission, rescanListings, storeApp, storeApps } from "./app-listings";
+import { installListing, listingFiles, openTarget, publishSubmission, rescanListings, storeApp, storeApps, storeSkillUsage } from "./app-listings";
 import { saveReviewDraft } from "./app-drafts";
 import { approveSubmission, rejectSubmission, reviewQueue, submissionView, submitVersion } from "./app-submissions";
 import { appToolList, callAppTool, getApp, uninstallApp } from "./apps";
@@ -387,6 +387,30 @@ describe("스토어 앱의 로고", () =>
         await installListing(dev.appId, undefined, customer);
         expect((await appLogos(customer))[dev.appId]).toEqual(row?.logo);
         await uninstallApp(dev.appId, customer);
+    });
+});
+
+describe("스토어 앱의 사용 현황", () =>
+{
+    it("앱마다 이 조직의 도입률 · 활동과 모든 조직의 많이 사용됨을 주고, 호출이 없는 앱은 싣지 않는다", async () =>
+    {
+        const dev = await developer(tenant);
+        const mine = person("고객", other);
+        const theirs = person("이웃", tenant);
+        const now = new Date("2026-11-10T01:00:00Z");
+        const call = (at: string, userId?: string) => ({ id: crypto.randomUUID(), skill: `app:${dev.appId}`, ...(userId === undefined ? {} : { userId }), at });
+
+        await publishFirst(dev, [], { "card-triage": "카드를 분류한다" });
+        await mine.store.recordSkillCall(other, call("2026-11-09T00:00:00Z", crypto.randomUUID()));
+        await mine.store.recordSkillCall(other, call("2026-11-09T01:00:00Z", crypto.randomUUID()));
+        await theirs.store.recordSkillCall(tenant, call("2026-11-09T02:00:00Z", crypto.randomUUID()));
+        await mine.store.recordSkillCall(other, call("2026-09-01T00:00:00Z", crypto.randomUUID()));
+
+        const seen = await storeSkillUsage(mine, now);
+
+        expect(seen.usage[dev.appId]).toEqual({ adopters: 2, runs: 2 });
+        expect(seen.popularity[dev.appId]).toBe(3);
+        expect((await storeSkillUsage(mine, new Date("2027-01-01T00:00:00Z"))).usage[dev.appId]).toBeUndefined();
     });
 });
 
