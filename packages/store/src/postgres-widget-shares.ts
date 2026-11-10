@@ -24,6 +24,9 @@ interface ShareRow
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/** 같은 해시를 두 요청이 함께 쓰면 고유 제약(`widget_share_public_hash`)이 던진다. 두지 않은 것으로 답한다 */
+const hashTaken = (error: unknown): boolean => typeof error === "object" && error !== null && "code" in error && error.code === "23505";
+
 const uuids = (...values: ReadonlyArray<string>): boolean => values.every((value) => UUID.test(value));
 
 /** 장부의 jsonb 는 도메인의 Schema 로 다시 읽는다(`readSnapshot`). 모양이 틀린 행은 돌려주지 않는다 */
@@ -105,14 +108,22 @@ export const postgresWidgetShares = ({ rows }: Database): WidgetShareStore => ({
             return undefined;
         }
 
-        // ⚠ 이미 다른 공유가 쓰는 해시면 그 행을 건드리지 않는다. 고유 제약에 부딪히기 전에 걸러 두지 않고 undefined 로 답한다
-        const [saved] = await rows<ShareRow>(
+        // ⚠ 이미 다른 공유가 쓰는 해시면 그 행을 건드리지 않고 undefined 로 답한다. 동시에 같은 해시를 쓰면 고유 제약이 막고 같은 답이다
+        const saved = await rows<ShareRow>(
             `update os.widget_share set public_token_hash = $3, public_since = case when $3::text is null then null else $4::timestamptz end
              where tenant_id = $1 and id = $2
                and ($3::text is null or not exists (select 1 from os.widget_share other where other.public_token_hash = $3 and other.id <> $2))
              returning *`,
             [tenantId, shareId, tokenHash, now],
-        );
+        ).then(([row]) => row, (error: unknown) =>
+        {
+            if (hashTaken(error))
+            {
+                return undefined;
+            }
+
+            throw error;
+        });
 
         return saved === undefined ? undefined : toShare(saved);
     },
