@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { audienceOf, channelVisibility, type WidgetShare } from "@os-playground/agents";
+import { audienceOf, channelVisibility, type Member, type Store, type WidgetShare } from "@os-playground/agents";
 import { canManageShare, shareNeedsConfirm, snapshotOf, type ShareSource } from "@os-playground/apps";
 import type { SessionEvent } from "@os-playground/session";
 
@@ -35,13 +35,19 @@ export interface WidgetShareView extends WidgetShare
 export const fail = (reason: WidgetShareFailure): WidgetShareOutcome<never> => ({ ok: false, reason });
 
 /**
+ * 공유를 만든 사람이 아직 그 조직의 구성원이면 그 구성원. 공유의 수명을 정하는 한 곳이다. 조직 안 공유(`viewOf`)와 공개 링크(`publicShare`)가 함께 쓴다
+ */
+export const creatorOf = async (store: Store, tenantId: string, share: WidgetShare): Promise<Member | undefined> =>
+    (await store.listMembers(tenantId)).find((each) => each.userId === share.createdBy);
+
+/**
  * 만든 사람의 이름을 붙인 공유. 만든 사람이 조직에서 빠졌으면 없다.
  *
  * ⚠ 공유는 만든 사람이 조직에 있는 동안만 산다(보안 리뷰 2026-11-10). 빠진 사람이 남긴 화면이 그 사람의 범위를 넘어 남지 않게 한다.
  */
 export const viewOf = async (share: WidgetShare, config: KernelConfig): Promise<WidgetShareView | undefined> =>
 {
-    const member = (await config.store.listMembers(config.tenantId)).find((each) => each.userId === share.createdBy);
+    const member = await creatorOf(config.store, config.tenantId, share);
 
     return member === undefined ? undefined : { ...share, createdByName: member.name || "이름 없는 사람" };
 };

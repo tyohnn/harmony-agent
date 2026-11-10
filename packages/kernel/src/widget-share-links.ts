@@ -4,7 +4,7 @@ import type { Store } from "@os-playground/agents";
 import { canManageShare, publicShareView, shareNeedsConfirm, type PublicWidgetShare } from "@os-playground/apps";
 
 import { personOf, type KernelConfig } from "./config";
-import { fail, sourceOf, viewOf, type WidgetShareOutcome, type WidgetShareView } from "./widget-shares";
+import { creatorOf, fail, sourceOf, viewOf, type WidgetShareOutcome, type WidgetShareView } from "./widget-shares";
 
 /**
  * 앱 화면 공유의 공개 링크(2026-11-10, 3b). 조직에 공유한 화면에 딸린 스위치이고, 켜면 링크가 있는 누구나 로그인 없이 복사본을 본다.
@@ -86,7 +86,7 @@ export const unpublishShare = async (shareId: string, config: KernelConfig, now:
 export const publicShare = async (token: string, store: Store): Promise<WidgetShareOutcome<PublicWidgetShare>> =>
 {
     const found = TOKEN.test(token) ? await store.findWidgetShareByPublicHash(hashOf(token)) : undefined;
-    const member = found === undefined ? undefined : (await store.listMembers(found.tenantId)).find((each) => each.userId === found.share.createdBy);
+    const member = found === undefined ? undefined : await creatorOf(store, found.tenantId, found.share);
 
     return found === undefined || member === undefined ? fail("missing") : { ok: true, value: publicShareView(found.share) };
 };
