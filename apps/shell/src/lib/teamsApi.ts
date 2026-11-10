@@ -86,7 +86,8 @@ export const setLead = (teamId: string, instanceId: string | null): Promise<Sent
 export interface ProjectDraft
 {
     readonly name: string;
-    readonly originTeamId: string;
+    /** 연 팀. 없으면 팀 없이 여는 프로젝트이고 `coordinator` 를 꼭 준다 */
+    readonly originTeamId?: string;
     readonly teamIds: ReadonlyArray<string>;
     readonly coordinator?: Actor;
     readonly visibility?: Visibility;

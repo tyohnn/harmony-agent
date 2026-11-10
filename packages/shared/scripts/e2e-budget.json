@@ -97,7 +97,8 @@
         "tests": 5
     },
     "apps/shell/e2e/projects.spec.ts": {
-        "tests": 2
+        "tests": 3,
+        "why": "사이드바의 「+」가 연 창에서 팀 없음 · 코디네이터 고르기를 거쳐 채널로 가는 브라우저 흐름(창 · 선택 상자 · 주소 상태)은 아래층이 보지 못한다. 규칙은 agents 의 team.test.ts 「팀 없이 코디네이터 에이전트를 골라 프로젝트를 열면…」과 커널의 projects.test.ts 「팀 없이 코디네이터 에이전트를 골라 열면…」이 잰다"
     },
     "apps/shell/e2e/recorded.spec.ts": {
         "tests": 7
