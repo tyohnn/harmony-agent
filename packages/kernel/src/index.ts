@@ -160,6 +160,9 @@ export { deleteDraftVersion, reviewDraftView, saveReviewDraft } from "./app-draf
 export type { DraftDelete, DraftOut, DraftSave, DraftView } from "./app-drafts";
 export { followListing, grantedFor, installListing, listingFiles, openTarget, publishSubmission, rescanListings, storeApp, storeApps, storeSkillUsage } from "./app-listings";
 export type { ListingFiles, StoreSkillUsage } from "./app-listings";
+export { addStandaloneSkill, decideListing, myListings, standaloneFiles, standaloneSkills, submitSkillToStore, withdrawListing } from "./skill-store";
+export { reviewQueue as skillReviewQueue } from "./skill-store";
+export type { ListingOutcome, StandaloneSkill } from "./skill-store";
 export type { ListingInstall, OpenTarget, PublishResult, StoreApp } from "./app-listings";
 export { consoleAnalytics } from "./app-analytics";
 export type { ConsoleAnalytics } from "./app-analytics";

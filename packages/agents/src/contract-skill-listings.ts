@@ -82,6 +82,8 @@ export const skillListingContract = (ready: () => Promise<Store>, A: string, B: 
         expect(await store.addSkillListing(B, input.id, at(4))).toBe(false);
         expect(await store.addSkillListing(A, input.id, at(4))).toBe(true);
         expect((await store.countSkillListingAdds([input.id]))[input.id]).toBe(2);
+        expect(await store.listTenantSkillAdds(B)).toContain(input.id);
+        expect(await store.listTenantSkillAdds(crypto.randomUUID())).toEqual([]);
         expect((await store.countSkillListingAdds([id()]))).toEqual({});
     });
 };

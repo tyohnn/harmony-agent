@@ -123,6 +123,7 @@ export const postgresSkillListings = ({ rows }: Database): SkillListingStore => 
 
         return added.length > 0;
     },
+    listTenantSkillAdds: async (tenantId) => (await rows<{ listing_id: string }>("select listing_id from os.skill_listing_add where tenant_id = $1 order by added_at", [tenantId])).map((row) => row.listing_id),
     countSkillListingAdds: async (listingIds) =>
     {
         const ids = listingIds.filter((id) => UUID.test(id));

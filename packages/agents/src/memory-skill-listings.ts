@@ -100,6 +100,7 @@ export const memorySkillListings = (state: LedgerState, save: () => void): Skill
 
             return true;
         },
+        listTenantSkillAdds: async (tenantId) => state.skillListingAdds.filter((add) => add.tenantId === tenantId).map((add) => add.listingId),
         countSkillListingAdds: async (listingIds) =>
         {
             const out: Record<string, number> = {};

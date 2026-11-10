@@ -67,6 +67,8 @@ export interface SkillListingStore
     withdrawSkillListing(tenantId: string, id: string, now: string): Promise<SkillListing | undefined>;
     /** 이 조직이 게시된 줄을 추가했다고 적는다. 조직마다 한 번이고 처음이면 `true` */
     addSkillListing(tenantId: string, listingId: string, now: string): Promise<boolean>;
+    /** 이 조직이 추가한 줄의 번호들 */
+    listTenantSkillAdds(tenantId: string): Promise<ReadonlyArray<string>>;
     /** 줄마다 추가한 조직의 수. 없으면 싣지 않는다 */
     countSkillListingAdds(listingIds: ReadonlyArray<string>): Promise<Readonly<Record<string, number>>>;
 }
