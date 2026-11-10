@@ -12,6 +12,8 @@ export const WIDGET_LABELS = {
     panel: { title: "앱", label: "앱 화면" },
     toPip: "작은 창",
     toFullscreen: "크게 보기",
+    /** 대화 안 화면 위의 도구 줄 이름(4단계). 화면이 여럿이면 화면 읽기 프로그램이 어느 화면의 도구인지 가른다 */
+    toolsOf: (name: string) => `${name} 도구`,
     close: "닫기",
     stateFailed: "화면 상태를 저장하지 못했어요.",
     pick: { title: "파일 고르기", empty: "이 대화에 올린 파일이 없어요.", choose: "고르기", cancel: "닫기" },

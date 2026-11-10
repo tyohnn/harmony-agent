@@ -391,9 +391,10 @@ test.describe("앱 화면 7b", () =>
 
     test("공유한 화면의 공개 링크를 켜면 로그인하지 않은 브라우저가 /p/<열쇠> 로 앱 이름과 날짜만 단 보기만 하는 화면을 보고, 그 쪽은 noindex · no-referrer 이며, 끄면 404 다 — 로그인 관문을 지나지 않는 쪽과 머리는 브라우저에서만 보인다", async ({ page, browser }) =>
     {
+        // ⚠ 대화 안의 화면 위 도구 줄(4단계)에서 연다. 크게 보기의 머리에서 여는 길은 위 테스트가 잰다
         await open(page);
-        await viewOf(widgets(page).nth(1)).getByRole("button", { name: "크게 보기" }).click();
-        await page.locator('[data-slot="app-widget-overlay"]').getByRole("button", { name: "공유", exact: true }).click();
+        await widgets(page).nth(1).screenshot({ path: test.info().outputPath("widget-inline-tools.png") });
+        await widgets(page).nth(1).getByRole("toolbar").getByRole("button", { name: "공유", exact: true }).click();
 
         const dialog = page.locator('[data-slot="widget-share"]');
         const section = dialog.locator('[data-slot="public-link"]');
