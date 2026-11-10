@@ -92,6 +92,10 @@ export const addTeamMember = async (teamId: string, member: Actor, config: Kerne
         ? "managed"
         : config.store.addTeamMember(config.tenantId, teamId, member, now.toISOString());
 
+/** 「전체」 팀의 배포 팀원이 운영이 관리하는 배포(하모니)인가. 다른 팀에서는 판정이 쓰지 않으므로 장부를 읽지 않는다 */
+const managedInEveryone = async (team: Team, member: Actor, config: KernelConfig): Promise<boolean> =>
+    isEveryoneTeam(team) && member.type === "instance" && await isManagedDeployment(member.instanceId, config);
+
 export type TeamMemberRemoval =
     | { readonly kind: "removed"; readonly team: Team }
     /** 「전체」 팀의 사람이다. 조직에서 빼야 빠진다 */
@@ -115,7 +119,7 @@ export const removeTeamMember = async (teamId: string, member: Actor, config: Ke
         return { kind: "missing" };
     }
 
-    const verdict = teamRemoval(team, member, member.type === "instance" && await isManagedDeployment(member.instanceId, config));
+    const verdict = teamRemoval(team, member, await managedInEveryone(team, member, config));
 
     if (verdict.kind !== "ok")
     {
@@ -129,8 +133,7 @@ export const removeTeamMember = async (teamId: string, member: Actor, config: Ke
 
 /** 팀원마다 팀에서 뺄 수 있는지. 「팀에서 빼기」 단추가 쓰고, 판정은 `removeTeamMember` 와 같은 `teamRemoval` 이다 */
 export const memberRemovals = async (team: Team, config: KernelConfig): Promise<ReadonlyArray<boolean>> =>
-    Promise.all(team.members.map(async (member) =>
-        teamRemoval(team, member, member.type === "instance" && await isManagedDeployment(member.instanceId, config)).kind === "ok"));
+    Promise.all(team.members.map(async (member) => teamRemoval(team, member, await managedInEveryone(team, member, config)).kind === "ok"));
 
 /**
  * 팀장을 정하거나 비운다(`null`). 그 팀의 에이전트 팀원이 아니면 `undefined` 다.

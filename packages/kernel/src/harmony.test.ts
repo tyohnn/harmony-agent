@@ -14,7 +14,7 @@ import { archiveAgent, createAgent, hire, updateAgent } from "./instances";
 import { createOrganization, foundTenant } from "./organizations";
 import { inviteToProject, openProject } from "./projects";
 import { forgetSessions } from "./registry";
-import { addTeamMember, createTeam, removeTeamMember, setTeamLead } from "./teams";
+import { addTeamMember, createTeam, memberRemovals, removeTeamMember, setTeamLead } from "./teams";
 import { hireInLedger } from "./testing/fixtures";
 import { hookSecret, runDeployment, setDeploymentStatus, setHookTarget } from "./wake";
 import { subscribeAppEvents } from "./app-events";
@@ -222,6 +222,29 @@ describe("「전체」 팀의 하모니", () =>
         expect(await setTeamLead(everyone?.id ?? "", null, config)).toBe("managed");
         expect(await everyoneOf(config)).toMatchObject({ leadInstanceId: id });
         expect((await everyoneOf(config))?.members).toContainEqual(expect.objectContaining({ type: "instance", instanceId: id }));
+    });
+
+    it("팀원 화면의 「팀에서 빼기」는 빼기와 같은 답이다. 「전체」의 사람과 하모니는 뺄 수 없고 다른 배포는 뺀다", async () =>
+    {
+        const config = await founded(fresh());
+        const id = (await harmonyOf(config))?.id ?? "";
+        const other = await hireInLedger(config, "리서처");
+
+        await config.store.addTeamMember(config.tenantId, (await everyoneOf(config))?.id ?? "", { type: "instance", instanceId: other }, NOW.toISOString());
+
+        const everyone = await everyoneOf(config);
+
+        if (everyone === undefined)
+        {
+            throw new Error("「전체」 팀이 없어요");
+        }
+
+        const removals = await memberRemovals(everyone, config);
+        const removableOf = (match: (member: Team["members"][number]) => boolean): boolean | undefined => removals[everyone.members.findIndex(match)];
+
+        expect(removableOf((member) => member.type === "instance" && member.instanceId === id)).toBe(false);
+        expect(removableOf((member) => member.type === "user")).toBe(false);
+        expect(removableOf((member) => member.type === "instance" && member.instanceId === other)).toBe(true);
     });
 
     it("「전체」 채널에 멘션 없이 남긴 말은 하모니의 채널 세션이 받는다", async () =>
