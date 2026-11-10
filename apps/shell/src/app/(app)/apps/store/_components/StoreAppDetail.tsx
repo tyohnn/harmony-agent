@@ -121,7 +121,7 @@ function ConnectorsAside({ row }: { readonly row: StoreAppView })
     return (
         <aside aria-label="커넥터와 도구" className="flex flex-col gap-3 self-start rounded-xl border px-4 py-4 text-[length:var(--ui-text-sm)]">
             <h2 className="font-medium">커넥터와 도구</h2>
-            <p className="flex items-center gap-1 text-muted-foreground">다른 서비스로 데이터를 보낼 수 있어요<Info className="size-4 shrink-0" aria-label="이 앱의 서버로 대화의 일부가 가요" /></p>
+            <p className="flex items-center gap-1 text-muted-foreground">다른 서비스로 데이터를 보낼 수 있어요<Info className="size-4 shrink-0" aria-label="이 앱으로 대화의 일부가 가요" /></p>
             <div className="flex items-center gap-2">
                 <LogoTile name={app.server.name} src={logoSrc(row.logo)} />
                 <span className="min-w-0 truncate">{hostOf(app.server.url)}</span>

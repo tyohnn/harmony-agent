@@ -191,7 +191,7 @@ export function SkillUploadScreen()
                 )}
             <div className="flex items-center gap-2">
                 <Button disabled={picked.length === 0 || busy} onClick={send}>업로드</Button>
-                <Button variant="ghost" nativeButton={false} render={<Link href={paths.skills()} />}>취소</Button>
+                <Button variant="ghost" nativeButton={false} render={<Link href={paths.skills()} />}>닫기</Button>
                 {picked.length === 0 ? <span className="text-[length:var(--ui-text-sm)] text-muted-foreground">계속하려면 파일을 선택하세요.</span> : null}
             </div>
         </ScreenFrame>
