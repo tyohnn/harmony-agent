@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { decodeScenario, drifted, mergeDeltas, neutralize, pickCall, placeOf, requestKeys, requestShape, restore, scenarioHash, TAPE_PLACE, type TapeCall } from "./tape";
+import { decodeScenario, drifted, mergeDeltas, neutralize, pickCall, placeOf, requestKeys, requestShape, restore, scenarioHash, sessionOpeners, TAPE_PLACE, type TapeCall } from "./tape";
 
 /**
  * 테이프(2026-11-09, `docs/decisions/2026-11-09-녹취는-모델-대리-창구에서-뜨고-재생은-도구를-진짜로-돌린다.md`).
@@ -167,6 +167,24 @@ describe("시나리오", () =>
         expect(decodeScenario(message({ upload: "../secret.png" }))).toBeUndefined();
         expect(decodeScenario(message({ upload: "dir/picture.png" }))).toBeUndefined();
         expect(decodeScenario(message({ interruptAfterMs: 0 }))).toBeUndefined();
+    });
+
+    it("새 배포는 정의의 지침(system)을 함께 세울 수 있고, 말은 앞 DM 을 보관한 뒤 같은 배포와의 새 DM 에서 보낼 수 있다(newSession)", () =>
+    {
+        const decoded = decodeScenario(JSON.stringify({ ...scenario, setup: { kind: "dm", system: "선호는 메모리에 적어" }, messages: [{ text: "기억해 둬" }, { text: "뭐였지?", newSession: true }] }));
+
+        expect(decoded?.setup).toEqual({ kind: "dm", system: "선호는 메모리에 적어" });
+        expect(decoded?.messages[1]).toEqual({ text: "뭐였지?", newSession: true });
+        expect(decodeScenario(JSON.stringify({ ...scenario, setup: { kind: "harmony", system: "고칠 수 없다" } }))).toBeUndefined();
+        const plain = decodeScenario(JSON.stringify(scenario));
+
+        expect(decoded === undefined ? [] : sessionOpeners(decoded)).toEqual(["기억해 둬", "뭐였지?"]);
+        expect(plain === undefined ? [] : sessionOpeners(plain)).toEqual(["README 의 오타를 고쳐 줘"]);
+    });
+
+    it("새 DM 에서 보내는 말이 앞 세션을 연 말과 같으면 몇 번째 세션인지 가리지 못해 거절한다", () =>
+    {
+        expect(decodeScenario(JSON.stringify({ ...scenario, messages: [{ text: "기억해 둬" }, { text: " 기억해 둬 ", newSession: true }] }))).toBeUndefined();
     });
 
     it("시나리오를 고치면 지문이 바뀌어 그 테이프는 낡았다. 띄어쓰기와 칸의 차례만 바꾸면 지문이 같다", () =>

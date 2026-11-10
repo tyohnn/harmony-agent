@@ -26,8 +26,13 @@ export const Scenario = Schema.Struct({
     effort: Schema.optionalKey(Schema.String),
     /** 권한 방식. 없으면 묻는 쪽(`default`)으로 뜨고 재생한다 */
     mode: Schema.optionalKey(Schema.Literals(["auto", "default"])),
-    /** 무엇을 세우는가. 새 배포와의 DM(이름을 정할 수 있다)과 하모니 DM 둘이다 */
-    setup: Schema.Union([Schema.Struct({ kind: Schema.Literal("dm"), name: Schema.optionalKey(Schema.String.check(Schema.isMinLength(1))) }), Schema.Struct({ kind: Schema.Literal("harmony") })]),
+    /**
+     * 무엇을 세우는가. 새 배포와의 DM 과 하모니 DM 둘이다. 새 배포는 이름과 정의의 지침(`system`)을 정할 수 있다. 하모니의 정의는 조직이 고치지 못해 지침을 받지 않는다
+     */
+    setup: Schema.Union([
+        Schema.Struct({ kind: Schema.Literal("dm"), name: Schema.optionalKey(Schema.String.check(Schema.isMinLength(1))), system: Schema.optionalKey(Schema.String.check(Schema.isMinLength(1))) }),
+        Schema.Struct({ kind: Schema.Literal("harmony") }),
+    ]),
     /** 뜨기 전에 설치할 본보기 앱(2026-11-09). 뜨는 명령이 본보기 앱 서버를 함께 띄운다 */
     apps: Schema.optionalKey(Schema.Array(Schema.Literal("sample-todo"))),
     /**
@@ -39,6 +44,8 @@ export const Scenario = Schema.Struct({
         text: Schema.String.check(Schema.isMinLength(1)),
         upload: Schema.optionalKey(Schema.String.check(Schema.isPattern(/^[\w-][\w.-]*$/))),
         interruptAfterMs: Schema.optionalKey(Schema.Number.check(Schema.isGreaterThan(0))),
+        /** 앞 DM 을 보관하고 같은 배포와의 새 DM 에서 이 말을 보낸다. 앞 대화의 맥락 없이 메모리로만 기억하는지 재는 장면이다 */
+        newSession: Schema.optionalKey(Schema.Literal(true)),
         comment: Schema.optionalKey(Schema.Struct({ label: Schema.String.check(Schema.isMinLength(1)), ref: Schema.String })),
     })).check(Schema.isMinLength(1)),
     /** 승인 카드에 할 답. 없으면 허용이다. `always` 는 「항상 허용」이라 같은 명령을 다음 차례에 다시 묻지 않는다 */
@@ -72,6 +79,8 @@ export const TapeCall = Schema.Struct({
     status: Schema.Number,
     contentType: Schema.String,
     body: Schema.String,
+    /** 몇 번째 세션의 호출인가(0 부터, `sessionOpeners` 의 차례). 새 DM 을 여는 시나리오는 세션마다 그 세션의 줄 안에서만 짝짓는다. 없으면 첫 세션이다 */
+    session: Schema.optionalKey(Schema.Number),
 });
 
 export type TapeCall = typeof TapeCall.Type;
@@ -92,7 +101,13 @@ const parse = (text: string): unknown =>
 
 /** 시나리오 파일을 읽는다. 모르는 칸이 있거나 모양이 맞지 않으면 `undefined` 다 */
 export const decodeScenario = (text: string): Scenario | undefined =>
-    Option.getOrUndefined(Schema.decodeUnknownOption(Scenario)(parse(text), { onExcessProperty: "error" }));
+{
+    const scenario = Option.getOrUndefined(Schema.decodeUnknownOption(Scenario)(parse(text), { onExcessProperty: "error" }));
+    const openers = scenario === undefined ? [] : sessionOpeners(scenario).map((opener) => opener.trim());
+
+    // ⚠ 세션을 여는 말이 겹치면 재생이 몇 번째 세션인지 가리지 못해 뒤 세션이 앞 세션의 줄을 가져간다
+    return new Set(openers).size === openers.length ? scenario : undefined;
+};
 
 /** 칸의 차례와 상관없는 JSON 글 */
 const canonical = (value: unknown): string =>
@@ -123,6 +138,10 @@ const fnv64 = (text: string): string =>
 
     return hash.toString(16).padStart(16, "0");
 };
+
+/** 세션을 여는 말들. 첫 말과 새 DM 에서 보내는 말이다. 재생은 세션의 첫 말이 이 가운데 하나면 이 시나리오의 테이프로 돈다 */
+export const sessionOpeners = (scenario: Scenario): ReadonlyArray<string> =>
+    scenario.messages.flatMap((message, index) => (index === 0 || message.newSession === true ? [message.text] : []));
 
 /** 시나리오의 지문. 띄어쓰기와 칸의 차례는 지문을 바꾸지 않는다 */
 export const scenarioHash = (scenario: Scenario): string => fnv64(canonical(scenario));

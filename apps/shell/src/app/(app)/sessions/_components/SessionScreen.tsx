@@ -24,7 +24,7 @@ import { PlanPanel } from "@/components/panels/PlanPanel";
 import { RightPanels, type PanelSpec } from "@/components/panels/RightPanels";
 import { SubagentPage, SubagentTitle } from "@/components/panels/SubagentPage";
 import { SessionHeader, type PanelKey } from "@/components/session/SessionHeader";
-import { DEFAULT_OPTIONS, storedOptions, storeOptions, useCapabilities } from "@/components/session/useCapabilities";
+import { DEFAULT_OPTIONS, storedOptions, storeOptions } from "@/components/session/turnOptions";
 import { Transcript } from "@/components/transcript/Transcript";
 import { instanceMemory } from "@/lib/agentsApi";
 import { sessionEnvironmentOf, type SessionEnvironment } from "@/lib/environments";
@@ -61,7 +61,6 @@ export function SessionScreen({ params }: { readonly params: Promise<{ id: strin
     const { events, lost } = useSessionEvents(id);
     const viewer = useViewer();
     const view = useMemo(() => fold(events.map((timed) => timed.event)), [events]);
-    const capabilities = useCapabilities();
     const [browser, setBrowser] = useState(false);
     const [options, setOptions] = useState<TurnOptions>(storedOptions);
     const [touched, setTouched] = useState(false);
@@ -366,7 +365,6 @@ export function SessionScreen({ params }: { readonly params: Promise<{ id: strin
                     }}
                     excerpts={excerpts}
                     onExcerptsChange={setExcerpts}
-                    slashCommands={view.slashCommands.length > 0 ? view.slashCommands : capabilities.slashCommands}
                     connectors={view.mcpServers}
                     {...(mentionCandidates === undefined ? {} : { mentionCandidates })}
                     {...(view.contextTokens === undefined ? {} : { contextTokens: view.contextTokens })}
@@ -445,7 +443,6 @@ export function SessionScreenPending()
                             onOptionsChange={ignore}
                             excerpts={[]}
                             onExcerptsChange={ignore}
-                            slashCommands={[]}
                             connectors={[]}
                             onSubmit={refuse}
                         />

@@ -15,7 +15,6 @@ export type { FileNode, FileRead } from "./files";
 export {
     answer,
     answerQuestion,
-    capabilities,
     deleteSession,
     hasSession,
     interruptSession,
@@ -55,7 +54,7 @@ export type { HookHeaders, HookVerdict } from "./hooks";
 export { signHook } from "./hooks";
 export { onDeploymentEvent } from "./outbound";
 export type { OutboundListener } from "./outbound";
-export type { Capabilities, OutgoingMessage, SendResult, SessionSummary, StartedSession, StartOptions } from "./sessions";
+export type { OutgoingMessage, SendResult, SessionSummary, StartedSession, StartOptions } from "./sessions";
 export { coordinatorLines, getProject, inviteToProject, listProjects, openProject, projectThreads, setProjectCoordinator, tellCoordinator, updateProject } from "./projects";
 export type { CoordinatorLine, OpenedProject, Project, ProjectMessage, ProjectOpening } from "./projects";
 export { callIntoThread, channelFeed, channelMessages, coordinatedBy, postToChannel, replyInThread, UNSTAFFED_NAME } from "./channels";

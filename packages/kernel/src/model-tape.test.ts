@@ -37,10 +37,10 @@ const stream = (path: string): string =>
 
 const call = (route: string, lastUser: string, body: string): TapeCall => ({ kind: "call", route, model: "claude-haiku-5-5", lastUser, shape: "", status: 200, contentType: "text/event-stream", body });
 
-const writeScenario = (name: string, first: string, calls: ReadonlyArray<TapeCall>): void =>
+const writeScenario = (name: string, first: string, calls: ReadonlyArray<TapeCall>, more: Scenario["messages"] = []): void =>
 {
     const dir = join(root, "recordings", name);
-    const own = { ...scenario, name, messages: [{ text: first }] };
+    const own: Scenario = { ...scenario, name, messages: [{ text: first }, ...more] };
 
     mkdirSync(dir, { recursive: true });
     writeFileSync(join(dir, "scenario.json"), JSON.stringify(own));
@@ -60,6 +60,10 @@ beforeAll(() =>
         call("v1/messages/count_tokens", "foo", "{\"input_tokens\":12}"),
     ]);
     writeScenario("only-title", "제목만 짓기", [call("v1/messages", "<session>", "event: message_start\n\n")]);
+    writeScenario("remember", "기억해 둬", [
+        call("v1/messages", "# Environment", "첫 세션의 답"),
+        { ...call("v1/messages", "# Environment", "둘째 세션의 답"), session: 1 },
+    ], [{ text: "이어서 하는 말" }, { text: "뭐였는지 말해 줘", newSession: true }]);
 });
 
 afterAll(() =>
@@ -100,11 +104,13 @@ describe("모델 테이프", () =>
         expect(never).not.toHaveBeenCalled();
     });
 
-    it("세션의 첫 말로 테이프를 고르고, 맞는 테이프가 없으면 고르지 않는다. 그 차례는 옛 사건 녹취의 재생으로 간다", () =>
+    it("세션의 첫 말로 테이프를 고르고, 맞는 테이프가 없으면 고르지 않는다. 그 차례는 옛 사건 녹취의 재생으로 간다. 새 DM 에서 보낸 말도 세션의 첫 말이라 그 테이프를 고르지만, 이어서 한 말은 고르지 않는다", () =>
     {
         expect(tapeForPrompt(PROMPT, root)).toBe("readme-typo");
         expect(tapeForPrompt(`  ${PROMPT}\n`, root)).toBe("readme-typo");
         expect(tapeForPrompt("녹취가 없을 아무 말", root)).toBeUndefined();
+        expect(tapeForPrompt("뭐였는지 말해 줘", root)).toBe("remember");
+        expect(tapeForPrompt("이어서 하는 말", root)).toBeUndefined();
         expect(bindTape("s-none", "없는-시나리오", root)).toBeUndefined();
     });
 
@@ -112,6 +118,30 @@ describe("모델 테이프", () =>
     {
         expect(scenarioOptions({ ...scenario, effort: "low", mode: "default" })).toEqual({ model: "haiku-5.5", effort: "low", mode: "default" });
         expect(scenarioOptions(scenario)).toEqual({ model: "haiku-5.5", mode: "default" });
+    });
+
+    it("새 DM 을 여는 시나리오는 세션마다 그 세션의 줄 안에서만 답한다. 첫 호출의 마지막 말이 같아도 앞 세션의 답을 가져가지 않는다", async () =>
+    {
+        bindTape("s-first", "remember", root, "기억해 둬");
+        bindTape("s-second", "remember", root, "뭐였는지 말해 줘");
+
+        const ask = (sessionId: string): Promise<Response> => tapedSend(never, "v1/messages", sessionId, {})("https://api.anthropic.com/v1/messages", post(request(NOW_SEAT, "# Environment")));
+
+        expect(await (await ask("s-second")).text()).toBe("둘째 세션의 답");
+        expect(await (await ask("s-first")).text()).toBe("첫 세션의 답");
+    });
+
+    it("뜨는 동안 처음 본 세션부터 차례로 번호를 매겨, 둘째 세션의 줄에만 그 번호를 적는다", async () =>
+    {
+        const file = join(root, "two-sessions.jsonl");
+        const upstream: FetchLike = () => Promise.resolve(new Response("{}", { headers: { "content-type": "application/json" } }));
+        const env = { KERNEL_MODE: "real", KERNEL_MODEL_TAPE: `record:${file}` };
+
+        await tapedSend(upstream, "v1/messages", "r-one", env)("https://api.anthropic.com/v1/messages", post(request(RECORDED_SEAT, "기억해 둬")));
+        await tapedSend(upstream, "v1/messages", "r-two", env)("https://api.anthropic.com/v1/messages", post(request(RECORDED_SEAT, "뭐였는지")));
+        await tapedSend(upstream, "v1/messages", "r-one", env)("https://api.anthropic.com/v1/messages", post(request(RECORDED_SEAT, "또")));
+
+        expect(readFileSync(file, "utf8").trim().split("\n").map((line) => (JSON.parse(line) as TapeCall).session)).toEqual([undefined, 1, undefined]);
     });
 
     it("나란히 도는 두 세션은 서로의 테이프 줄을 가져가지 않는다", async () =>

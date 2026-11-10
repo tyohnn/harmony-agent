@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { keyAction, placeholderFor, slashMatches } from "./composer";
+import { keyAction, placeholderFor } from "./composer";
 import { ago, elapsed, tokens } from "./format";
 
 const key = (over: Partial<Parameters<typeof keyAction>[0]>): Parameters<typeof keyAction>[0] => ({ key: "Enter", shiftKey: false, metaKey: false, ctrlKey: false, isComposing: false, ...over });
@@ -25,12 +25,6 @@ describe("입력칸", () =>
     it("한글을 조합하는 중의 ↵ 는 아무것도 하지 않는다", () =>
     {
         expect(keyAction(key({ isComposing: true }), false)).toBe("none");
-    });
-
-    it("「/」 로 시작하면 슬래시 명령을 찾고, 앞이 맞는 것을 먼저 둔다", () =>
-    {
-        expect(slashMatches("/re", ["code-review", "review", "release"])).toEqual(["review", "release", "code-review"]);
-        expect(slashMatches("안녕 /re", ["review"])).toBeUndefined();
     });
 });
 
