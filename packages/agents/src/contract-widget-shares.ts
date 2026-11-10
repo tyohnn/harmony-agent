@@ -81,7 +81,7 @@ export const widgetShareContract = (ready: () => Promise<Store>, A: string, B: s
         expect(await store.getWidgetShare(A, shareId)).toMatchObject({ snapshot: { result: { structuredContent: { cards: [{ title: "우유 사기" }] } } } });
     });
 
-    it("해시로 공유 하나와 그 조직을 찾고, 공개를 끄면 그 해시로 찾지 못한다. 같은 사람이 다시 공유해도 공개는 그대로다", async () =>
+    it("해시로 공유 하나와 그 조직을 찾고, 공개를 끄면 그 해시로 찾지 못한다. 같은 사람이 다시 공유해도 공개는 그대로다. 빈 해시는 두지도 찾지도 않는다", async () =>
     {
         const store = await ready();
         const sessionId = await sessionIn(store, A);
@@ -99,6 +99,7 @@ export const widgetShareContract = (ready: () => Promise<Store>, A: string, B: s
         expect(await store.setWidgetSharePublic(A, shared?.id ?? "", null, at(4))).not.toHaveProperty("publicSince");
         expect(await store.findWidgetShareByPublicHash(hash)).toBeUndefined();
         expect(await store.findWidgetShareByPublicHash("")).toBeUndefined();
+        expect(await store.setWidgetSharePublic(A, shared?.id ?? "", "", at(5))).toBeUndefined();
     });
 
     it("같은 해시는 두 공유에 서지 못한다. 이미 쓰인 해시로 공개하면 두지 않는다", async () =>

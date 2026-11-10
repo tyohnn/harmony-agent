@@ -76,7 +76,7 @@ export const memoryWidgetShares = (state: LedgerState, save: () => void): Widget
         setWidgetSharePublic: async (tenantId, shareId, tokenHash, now) =>
         {
             const found = mine(tenantId, shareId);
-            const taken = tokenHash !== null && Object.values(state.widgetShares).some((stored) => stored.publicHash === tokenHash && stored.share.id !== shareId);
+            const taken = tokenHash === "" || (tokenHash !== null && Object.values(state.widgetShares).some((stored) => stored.publicHash === tokenHash && stored.share.id !== shareId));
 
             if (found === undefined || taken)
             {
