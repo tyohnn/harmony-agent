@@ -1,12 +1,14 @@
 import type { ReactNode } from "react";
 
-/** 후보 한 줄. 같은 `group` 이 이어지면 한 묶음이고, 묶음의 첫 줄 위에 그 이름이 머리로 선다 */
+/** 후보 한 줄. 같은 `group` 이 이어지면 한 묶음이고, 묶음의 첫 줄 위에 그 이름이 머리로 선다. `group` 이 없으면 머리를 세우지 않는다 */
 export interface MentionPopoverItem
 {
     readonly key: string;
     readonly label: string;
-    /** 묶음의 머리에 서는 이름 */
-    readonly group: string;
+    /** 묶음의 머리에 서는 이름. 없으면 머리가 서지 않는다 */
+    readonly group?: string;
+    /** 줄 오른쪽에 흐리게 서는 설명(이름이 같은 후보를 가르는 경로 등) */
+    readonly detail?: string;
     /** 이름 앞의 작은 그림. 주지 않으면 이름의 첫 글자다 */
     readonly icon?: ReactNode;
     /** `muted` 면 흐리게 선다(고르면 한 걸음 더 묻는 후보 등) */
