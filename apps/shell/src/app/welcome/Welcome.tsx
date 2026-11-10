@@ -23,7 +23,7 @@ import { paths } from "@/lib/paths";
  * ⚠ 이름은 조직을 만들 때 함께 보내 그 조직의 구성원 줄에 남는다(`POST /api/orgs` 의 `ownerName`). 따로 저장하는 창구는 없다.
  * ⚠ 조직에서 빠진 사람도 여기로 온다. 초대를 다시 받았다면 받은 링크로 들어온다. 그래서 「초대 링크」 안내와 「로그아웃」을 늘 둔다.
  */
-const BRAND = { strong: "OS", rest: "Playground" };
+const BRAND = { strong: "harmonybot", rest: "" };
 
 const NAME_LIMIT = 40;
 

@@ -26,7 +26,7 @@ export const Visibility = Schema.Literals(["public", "private"]);
 
 export type Visibility = typeof Visibility.Type;
 
-const TeamRow = Schema.Struct({ id: Schema.String, name: Schema.String, createdAt: Schema.String, visibility: Visibility, members: Schema.Number, lead: Schema.NullOr(Schema.String) });
+const TeamRow = Schema.Struct({ id: Schema.String, name: Schema.String, createdAt: Schema.String, visibility: Visibility, members: Schema.Number, lead: Schema.NullOr(Schema.String), everyone: Schema.optionalKey(Schema.Boolean) });
 
 export type TeamRow = typeof TeamRow.Type;
 

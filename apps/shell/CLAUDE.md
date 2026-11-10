@@ -13,15 +13,15 @@
 | `GET` · `POST /api/browser-links` · `DELETE …/[id]` | 잇기 열쇠의 목록 · 만들기(원문은 이 답에만) · 끊기(남의 열쇠 · 이미 끊은 열쇠는 404). 세션만 본다(`asSignedIn`) |
 | `GET /api/browser-links/commands` · `POST …/commands/[id]` | 확장이 쿠키 없이 잇기 열쇠(`Bearer osb_…`)로 다음 명령을 묻고(`?wait=` 25초까지 긴 폴링) 답한다(202, 남의 명령 · 두 번째 답 409, 열쇠가 맞지 않으면 401) |
 | `/members` | 지금 조직의 구성원(계정 메뉴의 「구성원」). 소유자는 초대 링크를 만들어 복사하고(링크는 만든 직후에만 보인다) 기다리는 초대를 취소하며 구성원의 역할을 바꾸거나 뺀다 |
-| `/sessions` | 새 세션. 첫 말을 보내면 세션을 열고 그 세션의 화면으로 간다 |
+| `/sessions` | 받는 이에게 첫 말을 보낼 화면(머리에 받는 이의 이름). 받는 이 없이 열면 하모니와의 DM 으로 보낸다: DM 세션이 있으면 `/sessions/<번호>` 로 가고, 없으면 주소를 그대로 두고 하모니를 받는 이로 고른다(`sessionsLanding`, 2026-11-10. 주소를 바꾸는 이동은 그사이 사람이 누른 이동을 덮어서 하지 않는다). 첫 말을 보내면 그 DM 에 잇고 그 화면으로 간다 |
 | `/sessions/[id]` | 세션 하나. 사건을 받아 `fold` 로 접어 대화로 그리고, 머리의 단추로 오른쪽 곁칸을 위아래로 나눠 연다 |
 | `/teams/[id]` · `/projects/[id]` | 팀 채널과 프로젝트 채널(공개는 #, 비공개는 🔒, 12b). 구성원이 아니면 입력칸 대신 「참여하기」 막대가 선다. Slack 의 채널: 머리 · 탭(메시지 · 메모리 · 파일 및 링크) · 메시지와 스레드 줄 · 입력칸, 누르면 오른쪽에 스레드 칸. `?thread=<메시지 번호>` 면 그 스레드 칸을 연 채로 연다. 코디네이터의 채널 세션이 있으면 머리의 「팀 코디네이터」 · 「코디네이터」가 그 세션 하나로 간다. 프로젝트 채널은 ⋮ 메뉴의 「연결」 창에서 앱의 연결을 맺고(`?connections=1` 이면 그 창을 연 채로 연다), 「프로젝트 설정」 창에서 채널의 목적을 고친다 |
-| `/projects` | 프로젝트 목록과 머리의 「새 프로젝트」. 만들기는 창(`CreateProjectDialog`, 사이드바 「프로젝트」 묶음의 「+」 · 검색 창의 「새 프로젝트」와 같다, 2026-11-09): 이름 · 목적 · 팀(팀 코디네이터가 있는 팀 또는 「팀 없음」) · 공개 범위. 팀을 고르면 그 팀의 팀 코디네이터가 코디네이터를 맡고, 「팀 없음」이면 코디네이터로 맡을 에이전트를 꼭 고른다 |
+| `/projects` | 프로젝트 목록과 머리의 「새 프로젝트」. 만들기는 창(`CreateProjectDialog`, 사이드바 「프로젝트」 묶음의 「+」 · 검색 창의 「새 프로젝트」와 같다, 2026-11-09): 이름 · 목적 · 팀(팀 코디네이터가 있는 팀 또는 「팀 없음」, 코디네이터가 하모니인 「전체」 팀은 서지 않는다) · 공개 범위. 팀을 고르면 그 팀의 팀 코디네이터가 코디네이터를 맡고, 「팀 없음」이면 코디네이터로 맡을 에이전트를 꼭 고른다 |
 | `/agents/overview` · `/agents/sessions` · `/agents/deployments` | 에이전트 겹의 개요 · 배포로 연 세션 · 모든 배포(일정 · 다음 실행) |
 | `/agents` · `/agents/new` | 에이전트 목록과 만들기(설명 · 템플릿 · 빈 에이전트). Console 의 에이전트 화면을 따른다 |
 | `/agents/[id]` | 에이전트 상세. 구성(버전 · 렌더링됨/원본 · 일반 · 도구 권한 · MCP · Skills · 멀티에이전트 · Agent SDK) · 세션 · 배포(상태 · 다음 실행 · 일시 중지 · 보관 · 메모리 · 웹훅 · 앱 이벤트 · 실행 기록) · 관찰 가능성 |
 | `/agents/[id]/deploy` | 배포 만들기(이름 · 버전 · 환경 · 초기 메시지 · 예산 · 트리거 · 리소스). 배포는 코드 안의 인스턴스다. 환경은 보관하지 않은 것 가운데 고르고 처음에는 기본 환경이다 |
-| `/agents/environments` · `/agents/environments/new` · `/agents/environments/[id]` · `…/[id]/edit` | 환경(Console 의 Environments): 목록, 만들기(이름 · 네트워크 제한/제한 없음과 위험 안내 · 허용 호스트 · 패키지 관리자 · MCP 서버 · 패키지 관리자마다의 패키지, 「OS Playground」 꼬리표의 환경 변수 · 네트워크 시크릿(값은 쓰기만 하고 저장한 값은 다시 보이지 않는다, `docs/decisions/2026-11-08-금고-대신-환경.md`) · 컴퓨터 칸: vCPU · 드라이브 · 앱 자격 증명), 상세가 곧 양식(호스팅은 만든 뒤 바꾸지 못함 · 메타데이터 · 저장 띠 · 원본 · 이 환경을 쓰는 배포 · 보관 · 지우기). `…/[id]/edit` 는 상세로 보낸다 |
+| `/agents/environments` · `/agents/environments/new` · `/agents/environments/[id]` · `…/[id]/edit` | 환경(Console 의 Environments): 목록, 만들기(이름 · 네트워크 제한/제한 없음과 위험 안내 · 허용 호스트 · 패키지 관리자 · MCP 서버 · 패키지 관리자마다의 패키지, 「harmonybot」 꼬리표의 환경 변수 · 네트워크 시크릿(값은 쓰기만 하고 저장한 값은 다시 보이지 않는다, `docs/decisions/2026-11-08-금고-대신-환경.md`) · 컴퓨터 칸: vCPU · 드라이브 · 앱 자격 증명), 상세가 곧 양식(호스팅은 만든 뒤 바꾸지 못함 · 메타데이터 · 저장 띠 · 원본 · 이 환경을 쓰는 배포 · 보관 · 지우기). `…/[id]/edit` 는 상세로 보낸다 |
 | `/agents/deployments` · `/agents/deployments/[id]` | 배포 목록과 배포 상세(구성 · 실행 기록 탭, 지금 실행 · 일시 중지 · 보관, 메모리 · 웹훅 · 앱 이벤트 · 컴퓨터 · 앱과 스킬). 목록들은 공통 틀 `components/list/ResourceTable` 위에 선다 |
 | `/agents/memory` · `/agents/memory/[id]` | 메모리 저장소. 배포마다 드라이브의 `memory/` 폴더가 저장소 하나다(나무 · 보기 · 고치기 · 넣기 · 지우기) |
 | `/scheduled` | 옛 주소. `/agents/deployments` 로 보낸다 |
@@ -46,7 +46,7 @@
 | `GET /api/org/members` · `PATCH` · `DELETE /api/org/members/[userId]` | 구성원과 기다리는 초대(소유자에게만), 역할 바꾸기 · 빼기. 소유자가 아니면 403, 마지막 소유자는 409 |
 | `POST /api/org/invitations` · `DELETE …/[id]` | 초대 만들기(링크는 이 답에만 실린다, 같은 이메일에 기다리는 초대가 있으면 409) · 취소 |
 | `GET /api/invitations/[token]` · `POST …/accept` · `POST …/account` | 링크의 미리 보기(로그인 없이, 틀린 토큰 404) · 받기(세션만 본다, 다른 이메일 403 · 취소 · 만료 · 이미 씀 410) · 링크에서 계정을 만들고 참여하기(로컬 어댑터만, 계정이 있으면 409 · Supabase 면 501) |
-| `GET` · `POST /api/sessions` | 세션 목록(`?project=` · `?archived=1`, 부른 사람의 DM 세션에 `dm: true`)과 첫 말로 세션 열기. `instanceId` 를 주면 그 배포와의 DM 에 잇거나 연다(`sendToDm`, 프로젝트를 주면 그 프로젝트의 스레드). 배포 없이 열면 400 이다(2026-11-08). 「새로 만들기」(`NewSession`)는 주소의 `?instance=` 가 없으면 하모니에게 보낸다 |
+| `GET` · `POST /api/sessions` | 세션 목록(`?project=` · `?archived=1`, 부른 사람의 DM 세션에 `dm: true`)과 첫 말로 세션 열기. `instanceId` 를 주면 그 배포와의 DM 에 잇거나 연다(`sendToDm`, 프로젝트를 주면 그 프로젝트의 스레드). 배포 없이 열면 400 이다(2026-11-08). 첫 말 화면(`NewSession`)은 주소의 `?instance=` 가 없으면 하모니에게 보낸다 |
 | `GET` · `PATCH` · `DELETE /api/sessions/[id]` | 세션의 요약, 이름 · 보관 · 고정 바꾸기, 지우기. DM 의 스레드(2026-11-08): `GET` · `POST …/threads`(그 DM 의 스레드 · 사람이 제 DM 의 답에서 열기 `{ text, turn? }`, 볼 수 없는 DM · 남의 DM 은 404) · `POST …/done`(스레드의 「완료하기」, DM 에 알림만 붙인다, 남의 스레드는 404). 화면은 `components/dm/DmThreads`(본문의 스레드 카드 · 답 아래 「답글 n개」와 「스레드에서 답하기」(대화 상자는 화면에 하나) · 머리의 「스레드 n」이 여는 곁칸: 내 답변 대기 중 · 진행 중 · 해결됨 · 스레드 화면의 「DM으로 돌아가기」 · 「완료하기」), 규칙과 창구의 모양(Effect Schema)은 `lib/dmThreads.ts` |
 | `POST /api/sessions/[id]/messages` | 이어 말한다. 도는 차례가 있으면 대기열에 서고 `202 · queued` 다 |
 | `POST /api/sessions/[id]/interrupt` | 도는 차례를 멈춘다 |
@@ -55,7 +55,7 @@
 | `POST /api/sessions/[id]/tasks/[taskId]/stop` | 백그라운드 작업 하나를 멈춘다(곁칸의 ■). 멈출 작업이 없으면 404 |
 | `GET /api/sessions/[id]/events` | 사건을 SSE 로 흘린다. 줄의 `id` 가 사건의 차례라 끊겼다 붙으면 그다음부터 받는다. 차례가 끝나도 닫지 않는다 |
 | `GET /api/sessions/[id]/files` · `files/content` · `files/raw` | 작업 폴더의 나무, 파일의 글, 그림의 바이트 |
-| `GET /api/mentions` | 입력칸의 `@` 로 고를 파일 · 채널 · 앱(부른 사람이 읽고 볼 수 있는 것만). 고른 것은 말의 `mentions` 로 가고 커널이 DM 에서만 싣는다. 입력칸은 DM · DM 스레드 · 「새로 만들기」에서만 `@` 를 찾는다(`components/composer/useMentionCandidates`, 규칙은 `lib/mentions.ts`) |
+| `GET /api/mentions` | 입력칸의 `@` 로 고를 파일 · 채널 · 앱(부른 사람이 읽고 볼 수 있는 것만). 고른 것은 말의 `mentions` 로 가고 커널이 DM 에서만 싣는다. 입력칸은 DM · DM 스레드 · 첫 말 화면에서만 `@` 를 찾는다(`components/composer/useMentionCandidates`, 규칙은 `lib/mentions.ts`) |
 | `/api/projects` · `/api/projects/[id]` | 프로젝트 목록 · 만들기(연 팀 `originTeamId` 는 선택이고, 없으면 코디네이터 에이전트를 꼭 줘야 한다. 코디네이터로 사람을 고르거나 고르지 않았는데 연 팀에 팀 코디네이터가 없으면 400), 프로젝트와 그 스레드 |
 | `GET` · `POST /api/channels/[kind]/[id]` | 채널(`team` · `project`)의 본문과 메시지마다의 스레드(코디네이터의 줄 `lines` · 끝난 스레드 `done`), 코디네이터의 채널 세션(`channelSession`), 들어온 사람의 처지(`visibility` · `member` · `canJoin`), 본문에 말 남기기. 받는 이(부른 에이전트 · 코디네이터의 채널 세션)는 커널이 고른다. 볼 수 없는 채널은 404, 구성원이 아니면 말을 남기지 못해 403 · `reason: "not-member"` |
 | `POST /api/channels/[kind]/[id]/join` | 공개 채널에 들어온다(팀은 팀원, 프로젝트는 초대). 비공개 채널은 403 |
@@ -112,7 +112,7 @@
 
 | 자리 | 무엇 |
 |---|---|
-| `(app)/_components` | 셸. 관문(`Gate`, `<Suspense>` 안에서 세션 · 소속을 보고 `/login` · `/welcome` 으로 보낸다), 사이드바 머리의 조직 이름(`OrgMenu`: 누르면 속한 조직들이 펼쳐지고, 고르면 조직을 바꾸고 문서를 다시 읽는다, 끝의 「조직 만들기」는 `CreateOrgDialog`)과 겹으로 바뀌는 사이드바(`SideNav`: 맨 위 겹 `HomeLayer` · 들어간 겹 `DrillLayer`), 계정 메뉴(조직 바꾸기 · 로그아웃). 「다이렉트 메시지」는 맨 위 하모니와 배포마다 한 줄이고, 줄은 그 배포와 나의 DM 세션(대화 하나)으로 간다. 「최근 세션」 묶음은 걷었다(`sidebarSections`, 2026-11-08) |
+| `(app)/_components` | 셸. 관문(`Gate`, `<Suspense>` 안에서 세션 · 소속을 보고 `/login` · `/welcome` 으로 보낸다), 사이드바 머리의 조직 이름(`OrgMenu`: 누르면 속한 조직들이 펼쳐지고, 고르면 조직을 바꾸고 문서를 다시 읽는다, 끝의 「조직 만들기」는 `CreateOrgDialog`)과 겹으로 바뀌는 사이드바(`SideNav`: 맨 위 겹 `HomeLayer` · 들어간 겹 `DrillLayer`), 계정 메뉴(조직 바꾸기 · 로그아웃). 사이드바 맨 위(「새로 만들기」가 있던 자리)는 하모니와의 DM 한 줄이고(`harmony`, 하모니가 없으면 서지 않는다, 2026-11-10). 얼굴은 두 물방울 `components/harmony/HarmonyFace` 이고 그 DM 의 상태로 표정을 바꾸며(`sidebarMood`, 규칙은 `lib/harmonyFace.ts`), 목록이 오기 전에도 같은 얼굴이 막대와 함께 선다, 「다이렉트 메시지」는 하모니를 뺀 배포마다 한 줄이다. 줄은 그 배포와 나의 DM 세션(대화 하나)으로 간다. 「최근 세션」 묶음은 걷었다(`sidebarSections`, 2026-11-08) |
 | `(app)/teams/templates/_components` | 템플릿 목록 · 상세(탭마다 한 파일, 탭이 함께 쓰는 줄 상자 · 파일 편집기 · 일정 줄은 `TemplateParts`) · 넣기 마법사와 계획 보기(`PlanReview`) |
 | `src/components/config` | Console 모양 상세의 조각: 화면 틀(이동 경로 · 제목 · 번호 · 마지막 업데이트 · 만든 사람 · 단추, `DetailFrame`) · 「버전」과 「렌더링됨 · 원본」 줄(`VersionBar`) · 왼쪽 제목과 오른쪽 칸의 단락(`ConfigSection` · `ConfigField`). 에이전트 상세와 템플릿 상세가 함께 쓴다 |
 | `src/components/channel` | 채널 화면(`ChannelScreen`)과 그 조각: 머리와 탭 · 메시지 줄과 스레드 줄 · 서식 줄이 있는 입력칸(`@` 를 치면 구성원 에이전트 · 사람 · 채널에 없는 에이전트가 묶음마다 서는 블록 `MentionPopover` 가 적는 `@` 의 자리 위에 뜬다, ↑↓ · ↵ · Tab · Esc, 채널에 없는 에이전트는 「…에 추가할까요?」를 물은 뒤 팀원으로 더한다. 순서의 규칙은 `lib/channel.ts` 의 `mentionSuggestions`) · 스레드 칸(팀원은 그 세션의 대화를 `Transcript` 로, 팀 코디네이터 · 코디네이터는 채널 세션이 그 스레드에서 받은 말과 답을 메시지 줄로 그리고 「완료하기」와 끝난 한 줄 「완료 · …」를 둔다) · 「메모리」 탭(그 채널 공간의 `memory/`: MEMORY.md 와 이름 · 설명으로 서는 메모리 파일, `MemoryTab`, 2026-11-06) · 채널의 목적(만들 때의 `PurposeInput`, 팀 설정 · 「프로젝트 설정」 창의 `PurposeField`) · 머리의 「팀 코디네이터」 · 「코디네이터」(`ChannelSessionLink`, 채널 세션 하나로 간다, 읽어 주는 이름은 「… 세션 열기」). 메모리(`memory/`)와 지난 요약의 층(`.channel/`)은 본문의 파일 카드로 세우지 않는다. 공개 범위 고르기(`VisibilityChoice`)와 구성원이 아닌 사람의 입력칸 자리(`JoinBar`, 12b, 그 자리에는 「완료하기」도 서지 않는다) |

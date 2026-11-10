@@ -96,6 +96,7 @@ export const memoryTeams = (state: LedgerState, save: () => void): TeamLedger =>
                 return undefined;
             }
 
+            // ⚠ 장부는 「전체」 팀의 사람만 지킨다. 하모니를 빼지 않는 판정(`managed`)은 커널이 장부를 부르기 전에 한다
             if (teamRemoval(found, member).kind === "everyone")
             {
                 return read(found);

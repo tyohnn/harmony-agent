@@ -4,7 +4,7 @@ import { PageTransition } from "@/components/screen/PageTransition";
 
 import { NewSession } from "./_components/NewSession";
 
-export const metadata: Metadata = { title: "새 세션" };
+export const metadata: Metadata = { title: "다이렉트 메시지" };
 
 export default function SessionsPage()
 {

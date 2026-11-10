@@ -1,3 +1,5 @@
+import { paths } from "./paths";
+
 /**
  * 사이드바의 순수 규칙. 맨 위 겹은 조직의 사이드바(Slack 의 채널 사이드바)이고, 루트 메뉴(에이전트 · 사용자 지정 · 앱 · 드라이브)를 누르면
  * 그 메뉴의 2차 사이드바(Claude Console · Vercel)로 들어간다
@@ -87,7 +89,7 @@ export interface SessionLite
     readonly status?: string;
 }
 
-/** 「다이렉트 메시지」에 설 배포. 하모니면 「나」 자리에 선다 */
+/** 「다이렉트 메시지」에 설 배포. 하모니면 사이드바 맨 위 한 줄로 선다 */
 export interface DeploymentLite extends Named
 {
     readonly harmony?: boolean;
@@ -108,6 +110,8 @@ export interface DirectRow extends Named
     readonly dmSessionId?: string;
     /** 그 DM 세션이 승인을 기다린다 */
     readonly waiting: boolean;
+    /** 그 DM 세션의 차례가 돈다. 하모니 줄의 얼굴이 생각하는 얼굴이 된다 */
+    readonly busy: boolean;
 }
 
 /** 「팀」 묶음의 한 줄. 비공개 팀은 🔒 를 단다 */
@@ -120,16 +124,16 @@ export interface SidebarSections
 {
     readonly teams: ReadonlyArray<TeamRow>;
     readonly channels: ReadonlyArray<ChannelRow>;
-    /** 「나」 자리. 하모니와의 DM 이다. 하모니가 목록에 없으면(옛 조직) 없다 */
-    readonly me?: DirectRow;
+    /** 사이드바 맨 위 한 줄. 하모니와의 DM 이다(2026-11-10). 하모니가 목록에 없으면 없다 */
+    readonly harmony?: DirectRow;
     readonly directs: ReadonlyArray<DirectRow>;
 }
 
 const byName = (left: Named, right: Named): number => left.name.localeCompare(right.name, "ko");
 
 /**
- * 맨 위 겹의 세 묶음. 「팀」은 팀마다 채널 하나, 「채널」은 프로젝트(고정한 것이 먼저, 그다음 이름 차례), 「다이렉트 메시지」는
- * 맨 위 「나」(하모니와의 DM)와 배포마다 한 줄이다(2026-11-08).
+ * 맨 위 겹의 세 묶음과 맨 위 한 줄. 「팀」은 팀마다 채널 하나, 「채널」은 프로젝트(고정한 것이 먼저, 그다음 이름 차례), 「다이렉트 메시지」는
+ * 하모니를 뺀 배포마다 한 줄이다(2026-11-08). 하모니와의 DM 은 묶음 밖의 사이드바 맨 위 한 줄(`harmony`)이다(2026-11-10).
  *
  * ⚠ **DM 은 (배포, 사람)마다 대화 하나다.** 줄은 그 배포와 나의 DM 세션(`dm`)으로만 간다. DM 전에 그 배포와 연 세션 · 채널의 스레드 ·
  *    코디네이터의 채널 세션으로는 가지 않는다. 세션은 새것이 앞인 차례로 받으므로 겹친 DM 이 있으면 가장 최근 것이다.
@@ -149,7 +153,7 @@ export const sidebarSections = (input: {
     {
         const dm = input.sessions.find((session) => session.dm === true && session.instanceId === deployment.id);
 
-        return { id: deployment.id, name: deployment.name, ...(dm === undefined ? {} : { dmSessionId: dm.id }), waiting: dm?.status === "waiting" };
+        return { id: deployment.id, name: deployment.name, ...(dm === undefined ? {} : { dmSessionId: dm.id }), waiting: dm?.status === "waiting", busy: dm?.status === "running" || dm?.status === "starting" };
     };
     const harmony = input.deployments.find((deployment) => deployment.harmony === true);
 
@@ -169,9 +173,37 @@ export const sidebarSections = (input: {
                 }),
             }))
             .sort((left, right) => Number(right.pinned) - Number(left.pinned) || byName(left, right)),
-        ...(harmony === undefined ? {} : { me: rowOf(harmony) }),
+        ...(harmony === undefined ? {} : { harmony: rowOf(harmony) }),
         directs: input.deployments.filter((deployment) => deployment.harmony !== true).sort(byName).map(rowOf),
     };
+};
+
+/**
+ * 받는 이 없이 연 `/sessions` 가 갈 주소(2026-11-10). 하모니와의 DM 세션이 있으면 그 세션, 없으면 하모니에게 첫 말을 보낼 화면(`?instance=`)이다.
+ * 주소가 이미 받는 이(`?instance=`)를 가리키거나 하모니가 목록에 없으면 `undefined` 로, 그 화면에 그대로 둔다.
+ * 검색 창의 「작성」이 적던 글을 들고 왔으면(`drafting`) DM 세션이 있어도 첫 말 화면으로 보낸다. 그 글은 첫 말 화면의 입력칸만 받는다(`lib/draft.ts`).
+ *
+ * ⚠ DM 은 사이드바 줄과 같은 규칙으로 찾는다(`sidebarSections` 의 `harmony`). DM 전에 하모니와 연 세션 · 채널 세션으로는 가지 않는다.
+ */
+export const sessionsLanding = (
+    instance: string | null,
+    input: { readonly deployments: ReadonlyArray<DeploymentLite>; readonly sessions: ReadonlyArray<SessionLite> },
+    options: { readonly drafting?: boolean } = {},
+): string | undefined =>
+{
+    if (instance !== null && instance !== "")
+    {
+        return undefined;
+    }
+
+    const harmony = sidebarSections({ teams: [], projects: [], ...input }).harmony;
+
+    if (harmony === undefined)
+    {
+        return undefined;
+    }
+
+    return harmony.dmSessionId === undefined || options.drafting === true ? paths.sessionsAs(harmony.id) : paths.session(harmony.dmSessionId);
 };
 
 /** 승인을 기다리는 세션의 수(스레드도 센다). 「내 활동」 배지의 한 몫이다 */

@@ -87,7 +87,7 @@ test.describe("입력칸", () =>
         await expect(excerpt).toHaveCount(0);
     });
 
-    test("「새로 만들기」에서 @ 를 치면 목록이 입력칸 상자 밖, 적는 @ 의 줄 위에 서고 입력칸은 커지지 않는다", async ({ page }) =>
+    test("첫 말을 보낼 화면에서 @ 를 치면 목록이 입력칸 상자 밖, 적는 @ 의 줄 위에 서고 입력칸은 커지지 않는다", async ({ page }) =>
     {
         await page.goto("/sessions");
 
