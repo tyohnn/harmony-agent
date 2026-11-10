@@ -1,5 +1,3 @@
-"use client";
-
 import { DEFAULT_EFFORT, DEFAULT_MODE, DEFAULT_MODEL, type TurnOptions } from "@os-playground/session";
 
 /**
