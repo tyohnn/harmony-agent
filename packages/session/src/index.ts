@@ -6,6 +6,7 @@ export { DEFAULT_EFFORT, DEFAULT_MODE, DEFAULT_MODEL, EFFORTS, effortOf, modeOf,
 export type { EffortChoice, ModeChoice, ModelChoice } from "./models";
 export { CWD, decodeRecording, encodeLine, RecordingEntry, RecordingHeader, ROOT, samePrompt, splitTurns } from "./recording";
 export { decodeScenario, decodeTape, drifted, mergeDeltas, neutralize, pickCall, placeOf, requestKeys, requestShape, restore, Scenario, scenarioHash, sessionOpeners, TAPE_PLACE, TapeCall, TapeHeader } from "./tape";
+export { idLabels, labelIds, unlabelIds } from "./tape-labels";
 export type { RequestKeys } from "./tape";
 export type { Places, RecordedTurn, Recording, RecordingResult } from "./recording";
 export { objectOf, personName, subjectOf } from "./names";
