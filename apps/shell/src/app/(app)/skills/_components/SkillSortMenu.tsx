@@ -1,14 +1,28 @@
 "use client";
 
+import { usePathname, useRouter } from "next/navigation";
+
 import { Button } from "@os-playground/ui/components/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@os-playground/ui/components/dropdown-menu";
 import { ArrowUpDown } from "@os-playground/ui/icons";
 
+import { viewQuery, type ViewParams } from "@/components/customize/view";
+
 import { STORE_SORTS, type StoreSort } from "./storeSkills";
 
-/** 탐색의 정렬 단추. 아이콘만 서므로 이름은 `aria-label` 이 읽는다. 고른 값은 주소의 `?sort=` 가 들고 있다 */
-export function SkillSortMenu({ value, onValueChange }: { readonly value: StoreSort; readonly onValueChange: (value: StoreSort) => void })
+/** 탐색의 정렬 단추. 아이콘만 서므로 이름은 `aria-label` 이 읽는다. 고른 값은 주소의 `?sort=` 가 들고 있고 설치 많은 순은 처음 값이라 적지 않는다 */
+export function SkillSortMenu({ params }: { readonly params: ViewParams })
 {
+    const router = useRouter();
+    const pathname = usePathname();
+    const value: StoreSort = params.sort ?? "installs";
+    const onValueChange = (next: StoreSort): void =>
+    {
+        const { sort: _sort, ...rest } = params;
+
+        router.replace(`${pathname}${viewQuery(next === "installs" ? rest : { ...rest, sort: next })}`, { scroll: false });
+    };
+
     return (
         <DropdownMenu>
             <DropdownMenuTrigger render={<Button variant="ghost" size="icon" aria-label="정렬" />}><ArrowUpDown aria-hidden /></DropdownMenuTrigger>

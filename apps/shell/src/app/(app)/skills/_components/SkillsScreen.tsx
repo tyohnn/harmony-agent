@@ -19,11 +19,10 @@ import {
 import { Badge } from "@os-playground/ui/components/badge";
 import { Button } from "@os-playground/ui/components/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@os-playground/ui/components/dropdown-menu";
-import { MoreHorizontal, Plus, Sparkles } from "@os-playground/ui/icons";
+import { MoreHorizontal, Sparkles } from "@os-playground/ui/icons";
 
 import { LogoTile } from "@/components/apps/LogoTile";
 import { PendingFlatRows } from "@/components/screen/Pending";
-import { ScreenFrame } from "@/components/screen/ScreenFrame";
 import { ErrorText } from "@/components/screen/ErrorText";
 import { archiveSkill, listSkills, type SkillRow } from "@/lib/attachApi";
 import { paths } from "@/lib/paths";
@@ -80,7 +79,7 @@ export function SkillTile()
     return <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground"><Sparkles className="size-4" /></span>;
 }
 
-export function SkillsScreen({ toolbar }: { readonly toolbar?: ReactNode })
+export function SkillsScreen()
 {
     const router = useRouter();
     const now = useNowOnce();
@@ -101,7 +100,7 @@ export function SkillsScreen({ toolbar }: { readonly toolbar?: ReactNode })
     const appSkills = (apps ?? []).flatMap((app) => (app.skills ?? []).map((skill) => ({ app, skill })));
 
     return (
-        <ScreenFrame title="사용자 지정" toolbar={toolbar} actions={<Button onClick={() => setCreating(true)}><Plus data-icon="inline-start" aria-hidden />스킬 만들기</Button>}>
+        <>
             {problem === null ? null : <ErrorText size="sm">{problem}</ErrorText>}
             <Group label="직접 만든 스킬" count={skills?.length ?? null}>
                 {skills === undefined
@@ -197,6 +196,6 @@ export function SkillsScreen({ toolbar }: { readonly toolbar?: ReactNode })
                     </AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>
-        </ScreenFrame>
+        </>
     );
 }

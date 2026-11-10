@@ -1,13 +1,17 @@
 "use client";
 
 import { use, type ReactNode } from "react";
+import { usePathname } from "next/navigation";
 
 import { MyConnectors } from "@/components/apps/MyConnectors";
 import { ScreenFrame } from "@/components/screen/ScreenFrame";
 import { AppsScreen } from "@/app/(app)/apps/_components/AppsScreen";
 import { StoreScreen } from "@/app/(app)/apps/store/_components/StoreScreen";
+import { SkillAddMenu } from "@/app/(app)/skills/_components/SkillAddMenu";
+import { SkillExplore, sectionTitle } from "@/app/(app)/skills/_components/SkillExplore";
+import { SkillSortMenu } from "@/app/(app)/skills/_components/SkillSortMenu";
 import { SkillsScreen } from "@/app/(app)/skills/_components/SkillsScreen";
-import { SkillStore } from "@/app/(app)/skills/_components/SkillStore";
+import { paths } from "@/lib/paths";
 
 import { CustomizeTabs } from "./CustomizeTabs";
 import { ViewSwitch } from "./ViewSwitch";
@@ -55,13 +59,32 @@ export function AppsView({ searchParams }: { readonly searchParams: Search })
 export function SkillsView({ searchParams }: { readonly searchParams: Search })
 {
     const params = viewParamsOf(use(searchParams));
-    const toolbar = <CustomizeToolbar><ViewSwitch params={params} label="스킬" /></CustomizeToolbar>;
+    const pathname = usePathname();
+    const store = params.view === "store";
+    const section = store ? params.section : undefined;
+    const controls = (
+        <>
+            {store ? <SkillSortMenu params={params} /> : null}
+            <SkillAddMenu />
+        </>
+    );
 
-    return params.view === "mine"
-        ? <SkillsScreen toolbar={toolbar} />
-        : (
-            <ScreenFrame title="사용자 지정" toolbar={toolbar}>
-                <SkillStore query={params.query} />
+    if (section !== undefined)
+    {
+        return (
+            <ScreenFrame
+                title={sectionTitle(section)}
+                back={{ label: "Skills", href: paths.skills("store") }}
+                toolbar={<ViewSwitch params={params} label="스킬" storeLabel="탐색" hideView>{controls}</ViewSwitch>}
+            >
+                <SkillExplore params={params} pathname={pathname} />
             </ScreenFrame>
         );
+    }
+
+    return (
+        <ScreenFrame title="사용자 지정" toolbar={<ViewSwitch params={params} label="스킬" storeLabel="탐색" lead={<CustomizeTabs />}>{controls}</ViewSwitch>}>
+            {store ? <SkillExplore params={params} pathname={pathname} /> : <SkillsScreen />}
+        </ScreenFrame>
+    );
 }
