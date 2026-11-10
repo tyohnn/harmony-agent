@@ -79,7 +79,7 @@ test.describe("앱 이벤트", () =>
 
         expect((await request.post(callbackUrl, { headers: sign(`whsec_${Buffer.alloc(32).toString("base64")}`, `forged_${stamp}`, forged), data: forged })).status()).toBe(401);
 
-        const added = (await (await request.post(`${SAMPLE_APP_URL}/cards`, { data: { title: `우유 사기 ${stamp}` } })).json()) as { readonly deliveries: ReadonlyArray<{ readonly status: number }> };
+        const added = (await (await request.post(`${SAMPLE_APP_URL}/cards`, { data: { title: `달걀 사기 ${stamp}` } })).json()) as { readonly deliveries: ReadonlyArray<{ readonly status: number }> };
 
         expect(added.deliveries.map((delivery) => delivery.status)).toContain(202);
 

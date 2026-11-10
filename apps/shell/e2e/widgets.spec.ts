@@ -1,11 +1,11 @@
 import { expect, test, type Frame, type FrameLocator, type Locator, type Page } from "@playwright/test";
 
-import { composer, deploy, idle, send, transcript } from "./helpers";
+import { attachApp, composer, deploy, idle, sendWithApp, transcript } from "./helpers";
 import { E2E_PORT, SAMPLE_APP_URL } from "./ports";
 
 /**
- * 7b-1 의 화면: 다른 출처의 샌드박스, ChatGPT 의 모달 · 파일 API, 도구가 끝난 뒤의 글. 7단계와 같은 앱 녹취
- * `recordings/20261105-024210.jsonl` 의 첫 차례를 재생한다.
+ * 7b-1 의 화면: 다른 출처의 샌드박스, ChatGPT 의 모달 · 파일 API, 도구가 끝난 뒤의 글. 7단계와 같은 앱의 테이프
+ * `recordings/app-cards` 의 첫 차례로 돈다.
  *
  * ⚠ 화면의 출처는 `<이름>.sandbox.localhost:<창의 포트>` 다. MCP Apps 틀은 `ui.domain` 을 적어 그 주소에서 지은 이름을, ChatGPT 틀은
  *    적지 않아 앱 번호로 지은 이름(`app--sample-todo`)을 받는다.
@@ -47,7 +47,7 @@ const frameOf = async (widget: Locator): Promise<Frame> =>
 /** 첫 말을 보내고 두 화면이 선 뒤의 세션 번호 */
 const open = async (page: Page): Promise<string> =>
 {
-    await send(page, PROMPT);
+    await sendWithApp(page, PROMPT, "sample-todo");
     await idle(page);
     await expect(widgets(page)).toHaveCount(2);
     await expect(viewOf(widgets(page).nth(1)).getByRole("listitem").filter({ hasText: "우유 사기" })).toBeVisible();
@@ -120,7 +120,8 @@ test.describe("앱 화면 7b", () =>
 
         const inside = viewOf(modal);
 
-        await expect(inside.getByRole("heading")).toHaveText("자세히 보는 중이에요 · 우유 사기");
+        // ⚠ 모달은 목록의 첫 카드를 연다. 테이프는 도구를 진짜로 돌려 앱 서버에 함께 도는 e2e 의 카드도 있으니, 제목이 실려 왔는지만 본다
+        await expect(inside.getByRole("heading")).toHaveText(/^자세히 보는 중이에요 · \S/);
         await inside.getByRole("button", { name: "닫기" }).click();
         await expect(modal).toHaveCount(0);
 
@@ -292,7 +293,7 @@ test.describe("앱 화면 7b", () =>
         // ⚠ 시나리오 `recordings/comment-call` 을 「하모니」라는 새 배포 · Haiku 5.5 · 자동으로 떴다. 배포의 세션은 붙인 앱만 싣는다
         const deployment = await deploy(page.request, "하모니");
 
-        expect((await page.request.post("/api/attachments", { data: { target: { kind: "agent", instanceId: deployment }, item: { kind: "app", appId: "sample-todo" } } })).ok()).toBe(true);
+        await attachApp(page.request, deployment, "sample-todo");
         await page.goto(`/sessions?instance=${deployment}`);
         // 「누구에게」가 그 배포로 선 뒤에 고른다. 목록이 늦게 읽히면 고른 모델이 풀리고 보낼 배포가 비어 있다
         await expect(page.getByRole("combobox", { name: "누구에게" })).toHaveValue(deployment);
@@ -335,6 +336,8 @@ test.describe("앱 화면 7b", () =>
     test("앱 도구가 끝난 줄은 도구 설명의 openai/toolInvocation/invoked 글로 선다", async ({ page }) =>
     {
         await open(page);
+        // ⚠ 묶음은 설 때 도는 호출이 있으면 펴진 채로 선다. 테이프는 도구를 진짜로 돌려 차례 가운데 서므로, 다시 읽어 끝난 묶음으로 세운다
+        await page.reload();
 
         const group = transcript(page).locator('[data-slot="tool-calls"]').first();
 

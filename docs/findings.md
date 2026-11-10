@@ -1176,3 +1176,12 @@ C-6 의 샌드박스 어댑터로 자리의 샌드박스에 agent-browser 를 �
 | 「메모리에 적었어요」 알림(`memory.written`)을 내는 곳이 커널에 없었다. 메모리를 드라이브의 `memory/` 와 메모리 도구로 옮긴(2026-11-06) 뒤로 실물 세션에서 서지 않았고, 옛 녹취에는 그 사건이 적혀 있어 e2e 가 놓쳤다. 이제 메모리 도구가 쓰기에 성공하면 화면 상태가 그 자리에서 알린다(`packages/session/src/view-notices.ts`) | 테이프 `recordings/deployment-memory` 의 재생 |
 | Haiku 5.5 는 DM 에서 선호를 `/memories/dm/MEMORY.md` 에 적고, 그 DM 을 보관한 뒤 같은 배포와의 새 DM 은 시스템 프롬프트에 실린 그 메모리로 답한다. 같은 정의의 다른 배포는 메모리가 비어 있다 | 테이프 `recordings/deployment-memory` · `memory-other-deployment` |
 | 한 테이프에 두 세션의 호출이 섞이면 첫 호출의 마지막 말이 같아 앞 세션의 답과 짝지어진다. 뜰 때 줄마다 몇 번째 세션인지 적고, 재생은 그 세션의 줄 안에서만 짝짓는다 | 같은 테이프의 첫 재생 |
+
+## 테이프로 옮긴 앱 화면(2026-11-10)
+
+| 본 것 | 근거 |
+|---|---|
+| 배포의 세션은 붙인 앱의 도구만 싣는다. 사건 녹취의 재생은 도구를 돌리지 않아 앱을 붙이지 않은 배포에서도 화면이 섰지만, 테이프로 돌리면 「No such tool available」로 실패한다. 앱 e2e 는 배포에 앱을 붙이고 보낸다(`sendWithApp`) | 테이프 `recordings/app-cards` 의 첫 재생 |
+| 도구가 끝나기 전에 화면이 서면 `window.openai.toolOutput` 은 비어 있고, 답은 나중에 `openai:set_globals` 로 온다. 본보기 앱의 목록 화면은 그 사건에서 `toolOutput` 을 읽지 않아 「카드가 없어요.」에 머물렀다. 옛 재생은 답이 온 뒤에 화면을 띄워서 가려졌다 | 같은 재생 · `examples/sample-app/widget.html` |
+| 도는 호출이 있을 때 선 도구 묶음은 펴진 채로 선다. 테이프는 차례 가운데 화면이 서므로, 끝난 묶음을 보려면 다시 읽는다 | 같은 재생 · `CallsGroup` |
+| Haiku 5.5 는 같은 첫 말에 `ToolSearch` 로 두 앱 도구를 불러온 뒤 `add_card` · `list_cards` 를 함께 부른다(옛 녹취에는 도구 검색이 없었다) | 테이프 `recordings/app-cards` |

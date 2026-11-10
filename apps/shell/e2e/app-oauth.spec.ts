@@ -1,16 +1,16 @@
 import { expect, test, type APIRequestContext, type FrameLocator, type Locator, type Page } from "@playwright/test";
 
-import { idle, openProjectWithTeam, openTeamDetails, send, transcript } from "./helpers";
+import { idle, openProjectWithTeam, openTeamDetails, sendWithApp, transcript } from "./helpers";
 import { SAMPLE_APP_URL } from "./ports";
 
 /**
- * 7b-2 의 완료 조건. OAuth 로 지켜지는 본보기 앱(`/secure/mcp`)을 본보기 앱의 시험용 인가 서버로 연결하고, 앱 녹취를 재생한다.
+ * 7b-2 의 완료 조건. OAuth 로 지켜지는 본보기 앱(`/secure/mcp`)을 본보기 앱의 시험용 인가 서버로 연결하고, 앱의 테이프(`recordings/app-cards`)로 차례를 돌린다.
  *
- * ⚠ 앱 번호는 `sample-todo` 다. 녹취(`recordings/20261105-024210.jsonl`)의 화면이 그 번호를 가리키기 때문이다. 그 번호를 열린 자리(`/mcp`)로
+ * ⚠ 앱 번호는 `sample-todo` 다. 테이프의 도구(`mcp__sample-todo__…`)와 화면이 그 번호를 가리키기 때문이다. 그 번호를 열린 자리(`/mcp`)로
  *    설치해 쓰는 앱 e2e · 앱 권한 e2e 와 함께 돌면 서로 덮으므로, 이 파일은 Playwright 의 따로 선 프로젝트(`oauth`)로 다른 e2e 가 모두
  *    끝난 뒤에 돈다(`playwright.config.ts`). 끝에 열린 자리로 되돌려 둔다.
- * ⚠ 재생은 모델 길로 앱 서버를 부르지 않는다. 녹취의 도구 호출이 서고, 화면 길(화면 틀 · 화면의 도구)이 금고의 토큰으로 지켜지는 자리를 지난다.
- *    모델 길의 머리는 커널 테스트가 잰다.
+ * ⚠ 테이프는 모델의 답만 대신하고 도구는 진짜로 돌아서(2026-11-10), 모델 길도 앱 서버를 부른다. 이 파일이 재는 것은 화면 길(화면 틀 ·
+ *    화면의 도구)이 금고의 토큰으로 지켜지는 자리를 지나는지다. 모델 길의 머리는 커널 테스트가 잰다.
  * ⚠ 테스트들이 같은 앱 번호를 다른 자리로 다시 설치하므로 차례대로 돈다.
  * ⚠ 화면 안에서는 연결하지 않는다. 이 세션은 「나」가 연 세션이라 화면이 「내 연결」로 가는 길을 세우고, 거기서 맺은 연결은 「나」의 대화에만 쓰인다.
  *    설치한 앱 카드의 조직 전체 연결과 비공개 팀의 연결은 따로다(`docs/decisions/2026-11-05-앱의-자격-증명은-청중을-따르고-에이전트는-로그인-대신-신원을-제시한다.md`).
@@ -82,7 +82,7 @@ test.describe("앱 연결", () =>
         try
         {
             // 연결하지 않았으면 녹취가 낸 화면이 서지 못하고, 그 자리에 연결하기가 선다
-            await send(page, PROMPT);
+            await sendWithApp(page, PROMPT, "sample-todo");
             await idle(page);
             await expect(widgets(page)).toHaveCount(2);
             await expect(widgets(page).nth(0)).toContainText("앱에 연결해 주세요.");
@@ -179,7 +179,7 @@ test.describe("앱 연결", () =>
         try
         {
             // 전송은 열려 있어 연결 없이 화면 틀을 읽는다
-            await send(page, PROMPT);
+            await sendWithApp(page, PROMPT, "sample-todo");
             await idle(page);
             await expect(widgets(page)).toHaveCount(2);
 
@@ -324,7 +324,7 @@ test.describe("앱 연결", () =>
             await expect(page).toHaveURL(/\/customize\/connectors\?app-connect=sample-todo%3Aconnected$/);
             await expect(mine.locator('[data-slot="app-connection"]')).toContainText("연결됨");
 
-            await send(page, PROMPT);
+            await sendWithApp(page, PROMPT, "sample-todo");
             await idle(page);
             await expect(widgets(page)).toHaveCount(2);
 
