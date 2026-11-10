@@ -17,4 +17,11 @@ describe("내 항목 / 스토어의 주소", () =>
         expect(viewQuery({ view: "store", query: "" })).toBe("?view=store");
         expect(viewQuery({ view: "mine", query: "a b" })).toBe("?q=a+b");
     });
+
+    it("정렬과 펼친 묶음은 알려진 값만 읽고 처음 값은 적지 않는다", () =>
+    {
+        expect(viewParamsOf({ view: "store", sort: "recent", section: "new" })).toEqual({ view: "store", query: "", sort: "recent", section: "new" });
+        expect(viewParamsOf({ sort: "installs", section: "x" })).toEqual({ view: "mine", query: "" });
+        expect(viewQuery({ view: "store", query: "", sort: "name", section: "popular" })).toBe("?view=store&sort=name&section=popular");
+    });
 });

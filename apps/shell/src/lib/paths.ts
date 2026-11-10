@@ -94,6 +94,8 @@ export const paths = {
     /** 사용자 지정 › 스킬. 「내 항목」은 독립 스킬(판이 쌓인다)과 설치한 앱에 든 스킬이고 `store` 면 「스토어」(게시된 앱에 든 스킬)다 */
     skills: (view?: CustomizeView): string => withView("/customize/skills", view),
     skill: (id: string): string => `/customize/skills/${enc(id)}`,
+    /** 사용자 지정 › 스킬 › 업로드(`.md` · `.zip` · `.skill` 파일로 스킬을 더한다) */
+    skillUpload: (): string => "/customize/skills/upload",
     /** 사용자 지정 › 커넥터. 「내 항목」은 내 연결이고 `store` 면 「스토어」(옛 스토어의 커넥터 탭)다 */
     connectors: (view?: CustomizeView): string => withView("/customize/connectors", view),
     /** 커넥터 하나(스토어에서 고른 카탈로그 커넥터의 상세) */

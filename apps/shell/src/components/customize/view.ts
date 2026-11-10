@@ -3,11 +3,17 @@ export interface ViewParams
 {
     readonly view: "mine" | "store";
     readonly query: string;
+    /** 탐색의 정렬(`?sort=`). 설치 많은 순이 처음이라 적지 않으면 그것이다 */
+    readonly sort?: "recent" | "name";
+    /** 탐색에서 「모두 보기」로 한 묶음만 펼친 것(`?section=`) */
+    readonly section?: "new" | "popular";
 }
 
-export const viewParamsOf = (search: { readonly view?: string | undefined; readonly q?: string | undefined }): ViewParams => ({
+export const viewParamsOf = (search: { readonly view?: string | undefined; readonly q?: string | undefined; readonly sort?: string | undefined; readonly section?: string | undefined }): ViewParams => ({
     view: search.view === "store" ? "store" : "mine",
     query: search.q ?? "",
+    ...(search.sort === "recent" || search.sort === "name" ? { sort: search.sort } : {}),
+    ...(search.section === "new" || search.section === "popular" ? { section: search.section } : {}),
 });
 
 /** 보기와 검색을 주소 뒤의 질의로 접는다. 내 항목 · 빈 검색은 적지 않는다 */
@@ -23,6 +29,16 @@ export const viewQuery = (params: ViewParams): string =>
     if (params.query !== "")
     {
         query.set("q", params.query);
+    }
+
+    if (params.sort !== undefined)
+    {
+        query.set("sort", params.sort);
+    }
+
+    if (params.section !== undefined)
+    {
+        query.set("section", params.section);
     }
 
     const text = query.toString();
