@@ -18,7 +18,7 @@ import { join } from "node:path";
 
 import { createJiti } from "jiti";
 
-import { overBudget, parseRecordArgs, replaceTape, staleTapes } from "./record/tape-file.mjs";
+import { mediaTypeOf, overBudget, parseRecordArgs, replaceTape, staleTapes } from "./record/tape-file.mjs";
 
 const root = join(import.meta.dirname, "..");
 const recordings = join(root, "recordings");
@@ -203,7 +203,7 @@ const widgets = [];
 const QUIET_MS = 15_000;
 
 /** 한 차례가 끝날 때까지 사건을 읽는다. 승인은 시나리오의 답으로 넘기고, 비용이 상한을 넘으면 멈춘다 */
-const untilFinished = async (sessionId, from) =>
+const untilFinished = async (sessionId, from, interrupting = false) =>
 {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 10 * 60 * 1000);
@@ -284,7 +284,8 @@ const untilFinished = async (sessionId, from) =>
                         return { ok: false, reason: `비용 상한($${options.budget})을 넘었어요: $${event.costUsd.toFixed(4)}`, index };
                     }
 
-                    if (event.isError)
+                    // ⚠ 시나리오가 멈춘 차례는 오류 결과(`error_during_execution`)로 끝난다. 그 결과만 실패로 세지 않는다
+                    if (event.isError && !(interrupting && event.subtype === "error_during_execution"))
                     {
                         return { ok: false, reason: event.result ?? event.subtype, index };
                     }
@@ -348,17 +349,20 @@ const record = async () =>
         }
     }
 
-    const turnOptions = { model: scenario.model, mode: scenario.mode ?? "auto", ...(scenario.effort === undefined ? {} : { effort: scenario.effort }) };
+    // ⚠ 권한 방식이 없으면 묻는 쪽으로 뜬다. 재생(커널의 `scenarioOptions`)과 같아야 테이프와 짝지어진다
+    const turnOptions = { model: scenario.model, mode: scenario.mode ?? "default", ...(scenario.effort === undefined ? {} : { effort: scenario.effort }) };
     let sessionId;
     let index = 0;
     let costUsd = 0;
 
     for (const [at, message] of scenario.messages.entries())
     {
+        const uploads = message.upload === undefined ? [] : [{ name: message.upload, mediaType: mediaTypeOf(message.upload), data: readFileSync(join(dir, message.upload)).toString("base64") }];
+        const body = { text: message.text, options: turnOptions, ...(uploads.length === 0 ? {} : { uploads }) };
         const sent = at === 0
-            ? await call("/api/sessions", { method: "POST", body: JSON.stringify({ text: message.text, instanceId, options: turnOptions }) })
+            ? await call("/api/sessions", { method: "POST", body: JSON.stringify({ ...body, instanceId }) })
             : message.comment === undefined
-                ? await call(`/api/sessions/${sessionId}/messages`, { method: "POST", body: JSON.stringify({ text: message.text, options: turnOptions }) })
+                ? await call(`/api/sessions/${sessionId}/messages`, { method: "POST", body: JSON.stringify(body) })
                 : await call(`/api/sessions/${sessionId}/comments`, { method: "POST", body: JSON.stringify({ toolUseId: widgets.at(-1), anchor: { kind: "element", ...message.comment }, body: message.text }) });
 
         sessionId = sessionId ?? sent.body?.id;
@@ -370,7 +374,24 @@ const record = async () =>
             return { ok: false, reason: `말을 보내지 못했어요(${sent.status}${detail}, 지금까지 본 앱 화면 ${widgets.length}개)` };
         }
 
-        const turn = await untilFinished(sessionId, index);
+        let stopped;
+        const stopper = message.interruptAfterMs === undefined
+            ? undefined
+            : setTimeout(() =>
+            {
+                stopped = call(`/api/sessions/${sessionId}/interrupt`, { method: "POST" });
+            }, message.interruptAfterMs);
+        const turn = await untilFinished(sessionId, index, stopper !== undefined);
+
+        clearTimeout(stopper);
+
+        const stop = stopped === undefined ? undefined : await stopped;
+
+        // ⚠ 멈추라고 한 차례인데 멈추지 못했으면(이미 끝났거나 창구가 거절했으면) 뜬 장면이 시나리오와 달라 테이프를 갈지 않는다
+        if (stopper !== undefined && (stop === undefined || stop.status !== 204))
+        {
+            return { ok: false, reason: `「멈추기」를 누르지 못했어요(${stop?.status ?? "그 전에 차례가 끝남"}). interruptAfterMs 를 줄여 봅니다` };
+        }
 
         index = turn.index;
 

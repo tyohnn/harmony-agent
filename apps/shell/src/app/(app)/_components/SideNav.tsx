@@ -9,6 +9,7 @@ import { fetchNavLists, type NavLists } from "@/lib/navLists";
 import { sessionIdOf } from "@/lib/paths";
 import type { SearchItem } from "@/lib/search";
 
+import { CreateProjectDialog } from "../projects/_components/CreateProjectDialog";
 import { CreateTeamDialog } from "../teams/_components/CreateTeamDialog";
 import { DrillLayer } from "./DrillLayer";
 import { HomeLayer } from "./HomeLayer";
@@ -28,12 +29,13 @@ const LAYER_ENTER = { "layer-in": "layer-from-right", "layer-out": "layer-from-l
 const LAYER_EXIT = { "layer-in": "layer-to-left", "layer-out": "layer-to-right", default: "layer-fade-out" } as const;
 
 /** 지금 겹 하나. 겹이 바뀌면 `key` 가 바뀌어 옛 겹은 나가고 새 겹이 들어온다 */
-function Layers({ layer, pathname, lists, onSearch, onCreateTeam, onBack }: {
+function Layers({ layer, pathname, lists, onSearch, onCreateTeam, onCreateProject, onBack }: {
     readonly layer: Layer;
     readonly pathname: string;
     readonly lists: NavLists | undefined;
     readonly onSearch?: () => void;
     readonly onCreateTeam?: () => void;
+    readonly onCreateProject?: () => void;
     readonly onBack?: () => void;
 })
 {
@@ -48,6 +50,7 @@ function Layers({ layer, pathname, lists, onSearch, onCreateTeam, onBack }: {
                         sections={lists === undefined ? undefined : sidebarSections(lists)}
                         {...(onSearch === undefined ? {} : { onSearch })}
                         {...(onCreateTeam === undefined ? {} : { onCreateTeam })}
+                        {...(onCreateProject === undefined ? {} : { onCreateProject })}
                     />
                 )
                 : <DrillLayer root={layer} pathname={pathname} lists={lists} {...(onBack === undefined ? {} : { onBack })} />}
@@ -79,6 +82,7 @@ function LiveNav({ first }: { readonly first: Promise<NavLists> })
     const fresh = useRef(true);
     const [searching, setSearching] = useState(false);
     const [creatingTeam, setCreatingTeam] = useState(false);
+    const [creatingProject, setCreatingProject] = useState(false);
     const [reload, setReload] = useState(0);
     const [shown, setShown] = useState<{ readonly pathname: string; readonly layer: Layer } | null>(null);
 
@@ -142,6 +146,7 @@ function LiveNav({ first }: { readonly first: Promise<NavLists> })
                 lists={lists}
                 onSearch={() => setSearching(true)}
                 onCreateTeam={() => setCreatingTeam(true)}
+                onCreateProject={() => setCreatingProject(true)}
                 onBack={() => startTransition(() =>
                 {
                     addTransitionType("layer-out");
@@ -149,8 +154,9 @@ function LiveNav({ first }: { readonly first: Promise<NavLists> })
                 })}
             />
 
-            <SearchDialog open={searching} onOpenChange={setSearching} items={searchItems} onChanged={() => setReload((count) => count + 1)} />
+            <SearchDialog open={searching} onOpenChange={setSearching} items={searchItems} onChanged={() => setReload((count) => count + 1)} onCreateProject={() => setCreatingProject(true)} />
             <CreateTeamDialog open={creatingTeam} onOpenChange={setCreatingTeam} />
+            <CreateProjectDialog open={creatingProject} onOpenChange={setCreatingProject} />
         </>
     );
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { addMention, mentionMatches, mentionQuery, withoutQuery, type MentionCandidate } from "./mentions";
+import { addMention, mentionDetail, mentionMatches, mentionQuery, withoutQuery, type MentionCandidate } from "./mentions";
 
 const brief: MentionCandidate = { kind: "file", space: "team:t1", path: "brief.md", label: "brief.md", detail: "마케팅 · brief.md" };
 const channel: MentionCandidate = { kind: "channel", channel: "team:t1", label: "마케팅", detail: "팀 채널" };
@@ -28,5 +28,12 @@ describe("멘션", () =>
         expect(mentionMatches("@", all, picked)).toEqual([channel, app]);
         expect(withoutQuery("이거 @bri")).toBe("이거 ");
         expect(withoutQuery("@bri")).toBe("");
+    });
+
+    it("목록 줄의 오른쪽에는 파일의 공간 · 경로만 남기고, 채널 · 앱의 종류 글은 아이콘이 말하므로 비운다", () =>
+    {
+        expect(mentionDetail({ kind: "file", space: "s", path: "기획/요약.md", label: "요약.md", detail: "마케팅 · 기획/요약.md" })).toBe("마케팅 · 기획/요약.md");
+        expect(mentionDetail({ kind: "channel", channel: "team:t", label: "전체", detail: "팀 채널" })).toBeUndefined();
+        expect(mentionDetail({ kind: "app", appId: "a", label: "클라우드플레어", detail: "앱" })).toBeUndefined();
     });
 });

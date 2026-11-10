@@ -129,6 +129,29 @@ describe("팀과 함께 여는 프로젝트", () =>
         expect(await setProjectCoordinator(projectId, agent(outsider), config)).toMatchObject({ coordinator: agent(outsider), invitees: [agent(outsider)] });
     });
 
+    it("팀 없이 코디네이터 에이전트를 골라 열면 그 에이전트가 맡고 연 팀은 없으며, 프로젝트 공간도 선다. 연 사람은 구성원으로 선다", async () =>
+    {
+        const coordinator = await hireInLedger(config, "혼자 맡는 이");
+        const opened = await openProject({ name: "팀 없는 프로젝트", teamIds: [], coordinator: agent(coordinator) }, config);
+        const projectId = opened.kind === "opened" ? opened.project.id : "";
+
+        expect(opened).toMatchObject({ kind: "opened", project: { teamIds: [], coordinator: agent(coordinator) } });
+        expect(opened.kind === "opened" && "originTeamId" in opened.project).toBe(false);
+        expect(await config.store.getSpace(config.tenantId, { kind: "project", projectId })).toMatchObject({ scope: { kind: "project", projectId } });
+        expect(await getProject(projectId, config)).toMatchObject({ invitees: [{ type: "user", userId: personOf(config)?.userId }] });
+    });
+
+    it("팀 없이 코디네이터를 고르지 않으면 열지 않고, 사람이나 조직 밖의 배포를 고르면 거절한다", async () =>
+    {
+        const before = (await listProjects(config)).length;
+        const human: Actor = { type: "user", userId: personOf(config)?.userId ?? "" };
+
+        expect(await openProject({ name: "맡을 이 없음", teamIds: [] }, config)).toEqual({ kind: "no_coordinator" });
+        expect(await openProject({ name: "사람이 맡음", teamIds: [], coordinator: human }, config)).toEqual({ kind: "human_coordinator" });
+        expect(await openProject({ name: "없는 배포", teamIds: [], coordinator: agent("00000000-0000-4000-8000-00000000dead") }, config)).toEqual({ kind: "outsider_coordinator" });
+        expect((await listProjects(config)).length).toBe(before);
+    });
+
     it("조직에 없는 팀으로는 프로젝트를 열지 못한다", async () =>
     {
         expect(await openProject({ name: "유령", teamIds: [], originTeamId: "00000000-0000-4000-8000-00000000dead" }, config)).toEqual({ kind: "unknown_team", teamId: "00000000-0000-4000-8000-00000000dead" });
