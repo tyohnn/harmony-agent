@@ -1,8 +1,7 @@
 import { connection } from "next/server";
 
-import { kernelEnv, publicShare, widgetSandbox } from "@os-playground/kernel";
+import { kernelEnv, publicShare, publicUrl, widgetSandbox } from "@os-playground/kernel";
 
-import { pageOrigin } from "../../../_lib/pageOrigin";
 import { PUBLIC_HEADERS } from "../../../_lib/shares";
 
 /**
@@ -11,10 +10,12 @@ import { PUBLIC_HEADERS } from "../../../_lib/shares";
  *
  * ⚠ 장부만 읽고 앱 서버를 부르지 않는다. 틀린 열쇠 · 끈 링크 · 끝낸 공유 · 만든 사람이 조직에서 빠진 공유는 모두 404 이고 어느 조직인지 말하지 않는다.
  * ⚠ 답은 저장하지 않고(`no-store`) 검색에 싣지 않는다(`noindex`).
+ * ⚠ 프록시 주소의 부모는 Referer 가 아니라 서버가 아는 창의 출처(`publicUrl`)로 서명한다. 열쇠만 가진 누구나 부르는 창구라 Referer 를 속여
+ *    남의 사이트를 부모로 한 서명을 받지 못하게 한다(보안 리뷰 2026-11-10).
  */
 type Params = { params: Promise<{ token: string }> };
 
-export const GET = async (request: Request, { params }: Params): Promise<Response> =>
+export const GET = async (_request: Request, { params }: Params): Promise<Response> =>
 {
     await connection();
 
@@ -22,6 +23,6 @@ export const GET = async (request: Request, { params }: Params): Promise<Respons
     const outcome = await publicShare(token, kernelEnv().store);
 
     return outcome.ok
-        ? Response.json({ share: outcome.value, sandbox: widgetSandbox(outcome.value.snapshot.appId, outcome.value.snapshot.resource.meta, pageOrigin(request)) }, { headers: PUBLIC_HEADERS })
-        : Response.json({ error: "이 링크로는 화면을 찾을 수 없어요. 공유한 사람에게 새 링크를 받아 주세요." }, { status: 404, headers: PUBLIC_HEADERS });
+        ? Response.json({ share: outcome.value, sandbox: widgetSandbox(outcome.value.snapshot.appId, outcome.value.snapshot.resource.meta, new URL(publicUrl()).origin) }, { headers: PUBLIC_HEADERS })
+        : Response.json({ error: "이 링크로는 화면을 찾을 수 없어요. 링크를 보낸 사람에게 새 링크를 받아 주세요." }, { status: 404, headers: PUBLIC_HEADERS });
 };

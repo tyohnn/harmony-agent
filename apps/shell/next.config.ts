@@ -89,12 +89,11 @@ const nextConfig: NextConfig =
             { key: "X-Content-Type-Options", value: "nosniff" },
         ],
     }, {
-        // 공개 링크로 연 공유 화면(3b). 검색에 싣지 않고, 다른 출처(샌드박스의 화면 · 앱의 자산)로 가는 요청에 주소(열쇠)를 싣지 않는다.
-        // 같은 출처의 창구에는 Referer 를 실어 창구가 이 창의 출처를 프록시 주소의 부모로 서명한다(`app/api/_lib/pageOrigin.ts`)
+        // 공개 링크로 연 공유 화면(3b). 검색에 싣지 않고, 어느 요청에도 주소(열쇠)를 싣지 않는다
         source: "/p/:token*",
         headers: [
             { key: "X-Robots-Tag", value: "noindex, nofollow" },
-            { key: "Referrer-Policy", value: "same-origin" },
+            { key: "Referrer-Policy", value: "no-referrer" },
         ],
     }],
 

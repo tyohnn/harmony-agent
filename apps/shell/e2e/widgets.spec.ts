@@ -389,7 +389,7 @@ test.describe("앱 화면 7b", () =>
         await colleague.context().close();
     });
 
-    test("공유한 화면의 공개 링크를 켜면 로그인하지 않은 브라우저가 /p/<열쇠> 로 앱 이름과 날짜만 단 보기만 하는 화면을 보고, 그 쪽은 noindex · same-origin 이며, 끄면 404 다 — 로그인 관문을 지나지 않는 쪽과 머리는 브라우저에서만 보인다", async ({ page, browser }) =>
+    test("공유한 화면의 공개 링크를 켜면 로그인하지 않은 브라우저가 /p/<열쇠> 로 앱 이름과 날짜만 단 보기만 하는 화면을 보고, 그 쪽은 noindex · no-referrer 이며, 끄면 404 다 — 로그인 관문을 지나지 않는 쪽과 머리는 브라우저에서만 보인다", async ({ page, browser }) =>
     {
         await open(page);
         await viewOf(widgets(page).nth(1)).getByRole("button", { name: "크게 보기" }).click();
@@ -408,7 +408,7 @@ test.describe("앱 화면 7b", () =>
         const link = section.getByRole("textbox", { name: "공개 링크" });
 
         await expect(link).toHaveValue(/\/p\/[A-Za-z0-9_-]{43}$/);
-        await expect(section).toContainText("이 링크는 지금만 보여요.");
+        await expect(section).toContainText("이 링크는 지금만 볼 수 있어요.");
 
         const url = new URL(await link.inputValue()).pathname;
         const stranger = await (await browser.newContext({ storageState: { cookies: [], origins: [] } })).newPage();
@@ -416,7 +416,7 @@ test.describe("앱 화면 7b", () =>
 
         expect(new URL(stranger.url()).pathname).toBe(url);
         expect(response?.headers()["x-robots-tag"]).toContain("noindex");
-        expect(response?.headers()["referrer-policy"]).toBe("same-origin");
+        expect(response?.headers()["referrer-policy"]).toBe("no-referrer");
 
         const shown = stranger.locator('[data-slot="public-screen"]');
 
