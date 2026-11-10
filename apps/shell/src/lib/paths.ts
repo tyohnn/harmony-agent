@@ -63,6 +63,8 @@ export const paths = {
     invitationAccountApi: (token: string): string => `/api/invitations/${enc(token)}/account`,
     sessions: (): string => "/sessions",
     session: (id: string): string => `/sessions/${enc(id)}`,
+    /** 공유한 앱 화면 하나(2026-11-10, 3a). 같은 조직의 사람만 연다 */
+    sharedWidget: (id: string): string => `/shared/${enc(id)}`,
     projects: (): string => "/projects",
     project: (id: string): string => `/projects/${enc(id)}`,
     agents: (): string => "/agents",
@@ -264,6 +266,8 @@ export const paths = {
     commentThreadApi: (threadId: string): string => `/api/comments/${enc(threadId)}`,
     commentRepliesApi: (threadId: string): string => `/api/comments/${enc(threadId)}/replies`,
     commentApi: (threadId: string, commentId: string): string => `/api/comments/${enc(threadId)}/${enc(commentId)}`,
+    widgetShareApi: (sessionId: string, toolUseId: string): string => `/api/sessions/${enc(sessionId)}/widgets/${enc(toolUseId)}/share`,
+    shareApi: (id: string): string => `/api/shares/${enc(id)}`,
     /** 세션의 파일 하나를 내려받는 서명한 주소 */
     attachmentUrlApi: (sessionId: string, fileId: string): string => `/api/sessions/${enc(sessionId)}/attachments/${enc(fileId)}/url`,
     teamsApi: (): string => "/api/teams",

@@ -67,7 +67,7 @@ const json = (body: unknown): RequestInit => ({ method: "POST", headers: { "cont
 
 const isGrant = (value: unknown): value is SessionGrant => isRecord(value) && typeof value.id === "string" && typeof value.token === "string" && typeof value.messagesUrl === "string";
 
-const sandboxOf = (value: unknown): WidgetSandbox | undefined =>
+export const sandboxOf = (value: unknown): WidgetSandbox | undefined =>
 {
     if (!isRecord(value) || typeof value.url !== "string" || typeof value.origin !== "string" || typeof value.allow !== "string")
     {
