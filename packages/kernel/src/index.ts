@@ -122,6 +122,7 @@ export type { MessagesResult, SessionGrant } from "./grants";
 export { widgetAction, widgetGrant } from "./widgets";
 export { deleteThread, editComment, openThread, replyThread, resolveThread, widgetThreads } from "./widget-comments";
 export { myWidgetShare, revokeShare, shareWidget, widgetShare, type WidgetShareFailure, type WidgetShareOutcome, type WidgetShareView } from "./widget-shares";
+export { publicShare, publishShare, unpublishShare, type PublishedShare } from "./widget-share-links";
 export type { CommentFailure, CommentOutcome, ThreadListQuery } from "./widget-comments";
 export { changeToolPermissions, toolPermissionsOf, toolPermissionsOfTenant } from "./tool-permissions";
 export type { ToolPermissionResult, ToolPolicies } from "./tool-permissions";

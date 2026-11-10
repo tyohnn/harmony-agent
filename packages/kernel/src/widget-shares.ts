@@ -32,14 +32,14 @@ export interface WidgetShareView extends WidgetShare
     readonly createdByName: string;
 }
 
-const fail = (reason: WidgetShareFailure): WidgetShareOutcome<never> => ({ ok: false, reason });
+export const fail = (reason: WidgetShareFailure): WidgetShareOutcome<never> => ({ ok: false, reason });
 
 /**
  * 만든 사람의 이름을 붙인 공유. 만든 사람이 조직에서 빠졌으면 없다.
  *
  * ⚠ 공유는 만든 사람이 조직에 있는 동안만 산다(보안 리뷰 2026-11-10). 빠진 사람이 남긴 화면이 그 사람의 범위를 넘어 남지 않게 한다.
  */
-const viewOf = async (share: WidgetShare, config: KernelConfig): Promise<WidgetShareView | undefined> =>
+export const viewOf = async (share: WidgetShare, config: KernelConfig): Promise<WidgetShareView | undefined> =>
 {
     const member = (await config.store.listMembers(config.tenantId)).find((each) => each.userId === share.createdBy);
 
@@ -53,8 +53,8 @@ const shown = async (share: WidgetShare | undefined, config: KernelConfig): Prom
     return view === undefined ? fail("missing") : { ok: true, value: view };
 };
 
-/** 그 세션의 넓이. 조직의 세션 · 공개 채널 · 비공개 채널 · 한 사람의 DM 가운데 하나다 */
-const sourceOf = async (sessionId: string, config: KernelConfig): Promise<ShareSource | undefined> =>
+/** 그 세션의 넓이. 조직의 세션 · 공개 채널 · 비공개 채널 · 한 사람의 DM 가운데 하나다. 세션이 지워졌으면 없다 */
+export const sourceOf = async (sessionId: string, config: KernelConfig): Promise<ShareSource | undefined> =>
 {
     const record = await config.store.getSession(config.tenantId, sessionId);
 
