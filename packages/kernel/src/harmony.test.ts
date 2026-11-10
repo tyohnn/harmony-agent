@@ -4,7 +4,7 @@ import { blankConfig, emptyLedger, isHarmony, MANAGED_KEY, memoryStore, type Pri
 
 import { kernelEnv, kernelFor, type KernelConfig, type KernelEnv } from "./config";
 import { setDeploymentEnvironment } from "./environments";
-import { harmonyOf } from "./harmony";
+import { ensureHarmonies, harmonyOf } from "./harmony";
 import { archiveAgent, createAgent, hire, updateAgent } from "./instances";
 import { createOrganization, foundTenant } from "./organizations";
 import { inviteToProject } from "./projects";
@@ -73,6 +73,35 @@ describe("하모니의 고용", () =>
         expect((await env.store.listInstances(config.tenantId)).filter((instance) => instance.name === "하모니")).toHaveLength(1);
         expect(everyone?.members.filter((member) => member.type === "instance" && member.instanceId === id)).toHaveLength(1);
         expect(everyone?.leadInstanceId).toBe(id);
+    });
+});
+
+describe("옛 조직의 하모니", () =>
+{
+    it("하모니가 없거나 「전체」 팀에 없는 옛 조직은 서버가 뜰 때 맞춘다 — 그 전에 만든 조직에도 메인 봇이 있다", async () =>
+    {
+        const env = fresh();
+        const old = "00000000-0000-4000-8000-0000000002b1";
+        const founded2 = await founded(env);
+        const seated = await everyoneOf(founded2);
+        const harmonyId = (await harmonyOf(founded2))?.id ?? "";
+
+        await env.store.ensureTenant({ id: old, name: "옛 조직" }, NOW.toISOString());
+        await env.store.ensureMember(old, { userId: OWNER.userId, role: "owner", name: OWNER.name }, NOW.toISOString());
+        await env.store.removeTeamMember(founded2.tenantId, seated?.id ?? "", { type: "instance", instanceId: harmonyId });
+
+        await ensureHarmonies(env, NOW);
+
+        for (const tenantId of [old, founded2.tenantId])
+        {
+            const config = kernelFor(tenantId, { kind: "person", userId: OWNER.userId, role: "owner", name: OWNER.name }, env);
+            const id = (await harmonyOf(config))?.id ?? "";
+            const everyone = await everyoneOf(config);
+
+            expect(id).not.toBe("");
+            expect(everyone?.members).toContainEqual(expect.objectContaining({ type: "instance", instanceId: id }));
+            expect(everyone?.leadInstanceId).toBe(id);
+        }
     });
 });
 

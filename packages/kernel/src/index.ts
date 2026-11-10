@@ -77,6 +77,7 @@ export type { Injection, InjectionPreview, InjectionRequest, OpenedFromTemplate,
 export { introduceMembers } from "./introductions";
 export { listPeople, membershipsOf } from "./people";
 export { acceptInvitation, acceptRefusal, changeMember, createOrganization, foundTenant, invitationPreview, inviteMember, membersPage, revokeInvitation } from "./organizations";
+export { ensureHarmonies } from "./harmony";
 export { dmSessionOf, sendToDm } from "./dm";
 export { completeDmThread, dmThreadsOf, openDmThread } from "./dm-threads";
 export { mentionCandidates } from "./mention-context";
