@@ -6,7 +6,7 @@ import { iso, type Database } from "./postgres-db";
 /**
  * Postgres 장부의 화면 공유(`os.widget_share`, `20261110001000`). `postgres-store.ts` 가 같은 풀을 넘겨 이 메서드들을 장부에 펼친다.
  *
- * ⚠ 모든 질의가 tenant_id 로 좁힌다. RLS 는 모두 거절이라 누가 무엇을 보는지는 여기와 커널이 정한다.
+ * ⚠ 모든 질의가 tenant_id 로 좁힌다. 공개 링크의 해시로 찾는 길(`findWidgetShareByPublicHash`)만 조직을 묻지 않고, 찾은 행의 조직을 함께 돌려준다. RLS 는 모두 거절이라 누가 무엇을 보는지는 여기와 커널이 정한다.
  * ⚠ 세션에 외래 키가 없어서 두기 전에 그 조직의 세션인지 묻는다. 세션을 지워도 공유는 남는다.
  * ⚠ 번호가 uuid 꼴이 아니면 Postgres 가 던진다. 묻기 전에 걸러 없는 것으로 답한다. 복사본의 모양이 틀린 행은 돌려주지 않는다.
  */
@@ -18,6 +18,7 @@ interface ShareRow
     created_by: string;
     created_at: Date;
     updated_at: Date;
+    public_since: Date | null;
     snapshot: unknown;
 }
 
@@ -32,7 +33,16 @@ const toShare = (row: ShareRow): WidgetShare | undefined =>
 
     return snapshot === undefined
         ? undefined
-        : { id: row.id, sessionId: row.session_id, toolUseId: row.tool_use_id, createdBy: row.created_by, createdAt: iso(row.created_at), updatedAt: iso(row.updated_at), snapshot };
+        : {
+            id: row.id,
+            sessionId: row.session_id,
+            toolUseId: row.tool_use_id,
+            createdBy: row.created_by,
+            createdAt: iso(row.created_at),
+            updatedAt: iso(row.updated_at),
+            ...(row.public_since === null ? {} : { publicSince: iso(row.public_since) }),
+            snapshot,
+        };
 };
 
 export const postgresWidgetShares = ({ rows }: Database): WidgetShareStore => ({
@@ -87,5 +97,35 @@ export const postgresWidgetShares = ({ rows }: Database): WidgetShareStore => ({
         }
 
         return (await rows<{ id: string }>("delete from os.widget_share where tenant_id = $1 and id = $2 returning id", [tenantId, shareId])).length > 0;
+    },
+    setWidgetSharePublic: async (tenantId, shareId, tokenHash, now) =>
+    {
+        if (!uuids(shareId) || tokenHash === "")
+        {
+            return undefined;
+        }
+
+        // ⚠ 이미 다른 공유가 쓰는 해시면 그 행을 건드리지 않는다. 고유 제약에 부딪히기 전에 걸러 두지 않고 undefined 로 답한다
+        const [saved] = await rows<ShareRow>(
+            `update os.widget_share set public_token_hash = $3, public_since = case when $3::text is null then null else $4::timestamptz end
+             where tenant_id = $1 and id = $2
+               and ($3::text is null or not exists (select 1 from os.widget_share other where other.public_token_hash = $3 and other.id <> $2))
+             returning *`,
+            [tenantId, shareId, tokenHash, now],
+        );
+
+        return saved === undefined ? undefined : toShare(saved);
+    },
+    findWidgetShareByPublicHash: async (tokenHash) =>
+    {
+        if (tokenHash === "")
+        {
+            return undefined;
+        }
+
+        const [found] = await rows<ShareRow & { tenant_id: string }>("select * from os.widget_share where public_token_hash = $1", [tokenHash]);
+        const share = found === undefined ? undefined : toShare(found);
+
+        return found === undefined || share === undefined ? undefined : { tenantId: found.tenant_id, share };
     },
 });
