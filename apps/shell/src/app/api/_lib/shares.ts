@@ -6,6 +6,16 @@ import type { WidgetShareOutcome } from "@os-playground/kernel";
  * ⚠ 볼 수 없는 세션 · 남의 조직의 공유는 늘 404 다(`missing`). 거부와 부재를 구분하지 않는다. 남이 만든 공유를 끝내면 403 이다.
  * ⚠ DM · 비공개 채널의 화면을 확인 없이 공유하면 409 와 `reason: "needs-confirm"` 이다. 창이 확인을 받고 `confirm: true` 로 다시 보낸다.
  */
+/**
+ * 공개 링크의 답과 쪽에 거는 머리(3b). 저장하지 않고, 검색에 싣지 않으며, 다른 출처로 가는 요청에 주소(열쇠)를 싣지 않는다.
+ * 쪽(`/p/[token]`)에는 `next.config.ts` 가 같은 값을 건다
+ */
+export const PUBLIC_HEADERS: Readonly<Record<string, string>> = {
+    "Cache-Control": "no-store",
+    "X-Robots-Tag": "noindex, nofollow",
+    "Referrer-Policy": "same-origin",
+};
+
 export const shareResponse = <T>(outcome: WidgetShareOutcome<T>, status = 200): Response =>
 {
     if (outcome.ok)

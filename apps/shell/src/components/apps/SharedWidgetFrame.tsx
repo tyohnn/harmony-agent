@@ -2,10 +2,9 @@
 
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
-import { cspOf, openAiGlobals, readAction, resourceReady, SANDBOX_PROXY_READY, SHARED_VIEW_SANDBOX } from "@os-playground/apps";
+import { cspOf, openAiGlobals, readAction, resourceReady, SANDBOX_PROXY_READY, SHARED_VIEW_SANDBOX, type WidgetSnapshot } from "@os-playground/apps";
 
 import type { WidgetSandbox } from "@/lib/appsApi";
-import type { WidgetShareView } from "@/lib/sharesApi";
 
 import type { FrameSnapshot } from "./frameSync";
 import { LinkConfirm } from "./LinkConfirm";
@@ -14,7 +13,7 @@ import { runSharedAction, type SharedLive } from "./sharedActions";
 import { INLINE_MAX } from "./widgetActions";
 
 /**
- * 공유한 앱 화면 하나(2026-11-10, 3a). 대화의 무대(`WidgetStage`) 없이 복사본만으로 선다.
+ * 공유한 앱 화면 하나(2026-11-10, 3a). 대화의 무대(`WidgetStage`) 없이 복사본만으로 선다. 조직 안 공유(`/shared/[id]`)와 공개 링크(`/p/[token]`, 3b)가 함께 쓴다.
  *
  * ⚠ **화면은 대화 안과 같은 샌드박스 프록시(다른 출처)에 선다.** 프록시 주소는 서버가 이 창의 출처를 부모로 서명해 주고, 창은 그 출처에서 온 메시지만 듣는다.
  * ⚠ **보기만 한다.** 양식은 sandbox 에서 닫는다(`SHARED_VIEW_SANDBOX`). 다리는 `sharedActions.ts` 가 받고, 도구 부르기 · 상태 저장 · 말 보내기 · 파일 올리기는 거절한다. 앱 서버를 부르지 않는다.
@@ -29,7 +28,8 @@ const localeNow = (): string => (navigator.language === "" ? "ko-KR" : navigator
 /** 화면이 높이를 알리기 전의 높이. 기다리는 얼굴(`SharedScreenPending`)도 이 높이로 선다 */
 export const SHARED_FRAME_HEIGHT = 240;
 
-export function SharedWidgetFrame({ share, sandbox }: { readonly share: WidgetShareView; readonly sandbox: WidgetSandbox })
+/** `frameId` 는 화면에 알릴 화면 하나의 번호다. 공개 링크는 조직 안의 번호를 흘리지 않게 고정한 값을 넘긴다 */
+export function SharedWidgetFrame({ snapshot, frameId, sandbox }: { readonly snapshot: WidgetSnapshot; readonly frameId: string; readonly sandbox: WidgetSandbox })
 {
     const frame = useRef<HTMLIFrameElement>(null);
     const live = useRef<SharedLive>({ initialized: false });
@@ -37,7 +37,6 @@ export function SharedWidgetFrame({ share, sandbox }: { readonly share: WidgetSh
     const [doc, setDoc] = useState<string | null>(null);
     const [height, setHeight] = useState(SHARED_FRAME_HEIGHT);
     const [asking, setAsking] = useState<{ readonly url: string; readonly done: (open: boolean) => void } | null>(null);
-    const { snapshot } = share;
 
     const snapshotNow = (): FrameSnapshot => ({
         theme: themeNow(),
@@ -78,7 +77,7 @@ export function SharedWidgetFrame({ share, sandbox }: { readonly share: WidgetSh
             await runSharedAction(action, {
                 post,
                 live: live.current,
-                toolUseId: share.toolUseId,
+                toolUseId: frameId,
                 tool: snapshot.tool,
                 meta: snapshot.resource.meta,
                 permissions: sandbox.permissions,

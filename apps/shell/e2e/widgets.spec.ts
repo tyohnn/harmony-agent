@@ -389,6 +389,52 @@ test.describe("앱 화면 7b", () =>
         await colleague.context().close();
     });
 
+    test("공유한 화면의 공개 링크를 켜면 로그인하지 않은 브라우저가 /p/<열쇠> 로 앱 이름과 날짜만 단 보기만 하는 화면을 보고, 그 쪽은 noindex · same-origin 이며, 끄면 404 다 — 로그인 관문을 지나지 않는 쪽과 머리는 브라우저에서만 보인다", async ({ page, browser }) =>
+    {
+        await open(page);
+        await viewOf(widgets(page).nth(1)).getByRole("button", { name: "크게 보기" }).click();
+        await page.locator('[data-slot="app-widget-overlay"]').getByRole("button", { name: "공유", exact: true }).click();
+
+        const dialog = page.locator('[data-slot="widget-share"]');
+        const section = dialog.locator('[data-slot="public-link"]');
+
+        // ⚠ DM 의 화면이라 조직 공유와 공개 링크 모두 한 번 더 확인한다
+        await dialog.getByRole("button", { name: "조직에 공유하기" }).click();
+        await dialog.getByRole("button", { name: "그래도 공유하기" }).click();
+        await section.getByRole("button", { name: "공개 링크 만들기" }).click();
+        await expect(section.locator('[data-slot="public-widen"]')).toHaveText("이 대화를 볼 수 없는 사람도 이 화면을 볼 수 있어요.");
+        await section.getByRole("button", { name: "그래도 공개하기" }).click();
+
+        const link = section.getByRole("textbox", { name: "공개 링크" });
+
+        await expect(link).toHaveValue(/\/p\/[A-Za-z0-9_-]{43}$/);
+        await expect(section).toContainText("이 링크는 지금만 보여요.");
+
+        const url = new URL(await link.inputValue()).pathname;
+        const stranger = await (await browser.newContext({ storageState: { cookies: [], origins: [] } })).newPage();
+        const response = await stranger.goto(url);
+
+        expect(new URL(stranger.url()).pathname).toBe(url);
+        expect(response?.headers()["x-robots-tag"]).toContain("noindex");
+        expect(response?.headers()["referrer-policy"]).toBe("same-origin");
+
+        const shown = stranger.locator('[data-slot="public-screen"]');
+
+        await expect(stranger.getByRole("heading", { name: "할 일 카드" })).toBeVisible();
+        await expect(shown).toContainText("공유한 모습이에요. 보기만 할 수 있어요.");
+        await expect(shown.locator("iframe").contentFrame().locator("iframe").contentFrame().getByRole("listitem").filter({ hasText: "우유 사기" }).first()).toBeVisible();
+        await expect(stranger.locator("body")).not.toContainText("김지수");
+        await stranger.screenshot({ path: test.info().outputPath("widget-public-share.png") });
+
+        // 공개 링크를 끄면 그 링크는 찾을 수 없다. 조직 안 공유는 그대로다
+        await section.getByRole("button", { name: "공개 링크 끄기" }).click();
+        await expect(section.getByRole("button", { name: "공개 링크 만들기" })).toBeVisible();
+        await stranger.reload();
+        await expect(stranger.getByText("이 링크로는 화면을 찾을 수 없어요.", { exact: false })).toBeVisible();
+        await stranger.context().close();
+        await dialog.getByRole("button", { name: "공유 끝내기" }).click();
+    });
+
     test("앱 도구가 끝난 줄은 도구 설명의 openai/toolInvocation/invoked 글로 선다", async ({ page }) =>
     {
         await open(page);

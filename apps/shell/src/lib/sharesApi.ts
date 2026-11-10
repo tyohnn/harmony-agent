@@ -19,10 +19,19 @@ const Share = Schema.Struct({
     createdByName: Schema.String,
     createdAt: Schema.String,
     updatedAt: Schema.String,
+    publicSince: Schema.optionalKey(Schema.String),
     snapshot: WidgetSnapshotSchema,
 });
 
 export type WidgetShareView = typeof Share.Type;
+
+const Published = Schema.Struct({ share: Share, token: Schema.String });
+
+export type PublishedShare = typeof Published.Type;
+
+const PublicShare = Schema.Struct({ appName: Schema.String, sharedAt: Schema.String, snapshot: WidgetSnapshotSchema });
+
+export type PublicShareView = typeof PublicShare.Type;
 
 export type ShareResult<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly error: string; readonly needsConfirm?: true };
 
@@ -33,6 +42,7 @@ const UNREAD = {
     state: "공유 정보를 불러오지 못했어요. 새로고침해 주세요.",
     share: "공유했는지 확인하지 못했어요. 새로고침해 주세요.",
     open: "공유한 화면을 열지 못했어요. 새로고침해 주세요.",
+    publish: "공개 링크를 확인하지 못했어요. 새로고침해 주세요.",
 } as const;
 
 const decodeShare = (value: unknown): WidgetShareView | undefined => Option.getOrUndefined(Schema.decodeUnknownOption(Share)(value));
@@ -91,3 +101,24 @@ export const openShare = async (id: string): Promise<ShareResult<{ readonly shar
 
 /** 공유를 끝낸다 */
 export const revokeShare = async (id: string): Promise<ShareResult<true>> => shaped(await call(paths.shareApi(id), { method: "DELETE" }), () => true, UNREAD.state);
+
+/** 공개 링크를 켠다(3b). 열쇠는 이 답에만 있다. 이미 켜져 있으면 새 열쇠로 바꾼다 */
+export const publishShare = async (id: string, confirm: boolean): Promise<ShareResult<PublishedShare>> =>
+    shaped(
+        await call(paths.sharePublicApi(id), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ confirm }) }),
+        (value) => Option.getOrUndefined(Schema.decodeUnknownOption(Published)(value)),
+        UNREAD.publish,
+    );
+
+/** 공개 링크를 끈다 */
+export const unpublishShare = async (id: string): Promise<ShareResult<WidgetShareView>> => shaped(await call(paths.sharePublicApi(id), { method: "DELETE" }), decodeShare, UNREAD.publish);
+
+/** 공개 링크로 연 화면과 그 화면을 띄울 샌드박스 프록시 주소. 로그인 없이 부른다 */
+export const openPublicShare = async (token: string): Promise<ShareResult<{ readonly share: PublicShareView; readonly sandbox: WidgetSandbox }>> =>
+    shaped(await call(paths.publicShareApi(token)), (value) =>
+    {
+        const share = isRecord(value) ? Option.getOrUndefined(Schema.decodeUnknownOption(PublicShare)(value.share)) : undefined;
+        const sandbox = isRecord(value) ? sandboxOf(value.sandbox) : undefined;
+
+        return share === undefined || sandbox === undefined ? undefined : { share, sandbox };
+    }, UNREAD.open);
