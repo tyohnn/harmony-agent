@@ -1,7 +1,7 @@
 import { appendFileSync, existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { decodeScenario, decodeTape, drifted, mergeDeltas, neutralize, pickCall, placeOf, requestKeys, requestShape, restore, sessionOpeners, type Scenario, type TapeCall, type TurnOptions } from "@os-playground/session";
+import { decodeScenario, decodeTape, drifted, idLabels, labelIds, mergeDeltas, neutralize, pickCall, placeOf, requestKeys, requestShape, restore, sessionOpeners, unlabelIds, type Scenario, type TapeCall, type TurnOptions } from "@os-playground/session";
 
 import type { FetchLike } from "./egress";
 import { recordingsDir } from "./recordings";
@@ -13,6 +13,8 @@ import { recordingsDir } from "./recordings";
  *
  * ⚠ **재생은 세션마다 따로 짝짓는다.** 테이프는 세션의 첫 말로 고르고(`tapeForPrompt`), 차례를 열 때 그 세션에 묶는다(`bindTape`). 묶음은 이 서버의
  *    메모리에 있다. 재생은 e2e 와 로컬에서만 돌아 서버가 하나이고, 서버를 다시 띄우면 쓴 줄을 잊고 마지막 말로만 짝짓는다.
+ * ⚠ **답에 박힌 장부 번호는 이름표로 적는다**(2026-11-10). 모델은 도구 결과에서 읽은 팀 · 공간의 번호를 도구 입력에 싣는데, 재생하는 장부의 번호는 다르다.
+ *    뜰 때 그 요청의 이름표(`idLabels`)로 바꿔 적고, 재생할 때 지금 요청의 같은 이름표의 번호로 되돌린다.
  * ⚠ **재생하는 세션의 모델 호출은 위로 보내지 않는다.** 테이프에 답이 없으면 400 으로 답해 클로드 코드가 다시 보내지 않고 그 차례만 멈춘다.
  * ⚠ 뜨기는 `KERNEL_MODEL_TAPE=record:<파일>` 이고 실물 모드이며 Vercel 밖일 때 이 서버를 지나는 모든 모델 호출을 그 파일에 적는다. `npm run record` 가 한 시나리오만 돌릴 때 켠다.
  */
@@ -137,7 +139,9 @@ const replayFrom = (binding: Binding, route: string, requestText: string): Respo
         binding.drift += 1;
     }
 
-    return new Response(restore(entry.body, binding.place), { status: entry.status, headers: { "content-type": entry.contentType } });
+    const body = unlabelIds(restore(entry.body, binding.place), idLabels(neutralize(requestText, binding.place)));
+
+    return new Response(body, { status: entry.status, headers: { "content-type": entry.contentType } });
 };
 
 const recordPlaces: Map<string, string> = (holder.osPlaygroundTapePlaces ??= new Map());
@@ -179,9 +183,11 @@ const recordTo = async (file: string, sessionId: string, send: FetchLike, url: s
     const upstream = await send(url, { ...rest, ...(requestText === "" ? {} : { body: requestText }) });
     const raw = await upstream.text();
     const contentType = upstream.headers.get("content-type") ?? "application/json";
-    const keys = requestKeys(route, neutralize(requestText, place));
+    const neutral = neutralize(requestText, place);
+    const keys = requestKeys(route, neutral);
     const sessionNumber = recordSessionOf(file, sessionId);
-    const call: TapeCall = { kind: "call", route, model: keys.model, lastUser: keys.lastUser, shape: requestShape(requestText), status: upstream.status, contentType, body: neutralize(mergeDeltas(raw), place), ...(sessionNumber === 0 ? {} : { session: sessionNumber }) };
+    const body = labelIds(neutralize(mergeDeltas(raw), place), idLabels(neutral));
+    const call: TapeCall = { kind: "call", route, model: keys.model, lastUser: keys.lastUser, shape: requestShape(requestText), status: upstream.status, contentType, body, ...(sessionNumber === 0 ? {} : { session: sessionNumber }) };
 
     appendFileSync(file, `${JSON.stringify(call)}\n`);
 
