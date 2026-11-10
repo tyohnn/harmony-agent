@@ -11,6 +11,8 @@ import type { EnvironmentStore } from "./store-environments";
 import type { GithubInstallationStore } from "./store-github";
 import type { InboxStore } from "./store-inbox";
 import type { LinkPreferenceStore } from "./store-links";
+import type { SkillListingStore } from "./store-skill-listings";
+import type { SkillUsageStore } from "./store-skill-usage";
 import type { WidgetCommentStore } from "./store-widget-comments";
 import type { WidgetShareStore } from "./store-widget-shares";
 import type { ToolPermissionStore } from "./store-tool-permissions";
@@ -57,6 +59,8 @@ export interface Store extends
     ConnectorConnectionStore,
     LinkPreferenceStore,
     WidgetCommentStore,
+    SkillUsageStore,
+    SkillListingStore,
     WidgetShareStore,
     ToolPermissionStore,
     BrowserStore,

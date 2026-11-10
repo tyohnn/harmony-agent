@@ -97,7 +97,7 @@ export const issueText = (issue: typeof ScanIssue.Type): string =>
 
 /** 커넥터의 연결 방식을 한 줄로 */
 export const authLabel = (methods: ReadonlyArray<"oauth" | "api_key">): string =>
-    methods.length === 0 ? "연결 없이 써요" : methods.length === 2 ? "로그인 · API 키" : methods[0] === "oauth" ? "로그인" : "API 키";
+    methods.length === 0 ? "연결 없이 써요" : methods.length === 2 ? "로그인 · API 키" : methods[0] === "oauth" ? "로그인" : "API 키"; // ux-writing: 서비스가 사람에게 요구하는 이름 그대로다(API 키는 사람이 발급받아 넣는 값)
 
 /** 앱에 든 스킬 하나(묶음의 `skills/<이름>/SKILL.md`). 앱 개발자의 것이라 화면은 읽기 전용으로 보인다 */
 export const AppSkillView = Schema.Struct({ name: Schema.String, description: Schema.String });
@@ -113,6 +113,7 @@ export const BundleReadView = Schema.Struct({
     longDescription: Schema.optionalKey(Schema.String),
     developerName: Schema.optionalKey(Schema.String),
     category: Schema.optionalKey(Schema.String),
+    categories: Schema.optionalKey(Schema.Array(Schema.String)),
     websiteUrl: Schema.optionalKey(Schema.String),
     privacyPolicyUrl: Schema.optionalKey(Schema.String),
     termsUrl: Schema.optionalKey(Schema.String),
@@ -143,3 +144,43 @@ export const OpenTargetView = Schema.Union([
 ]);
 
 export type OpenTargetView = typeof OpenTargetView.Type;
+
+/** 스토어 앱마다 사용 현황. `usage` 는 이 조직의 최근 30일, `popularity` 는 모든 조직의 합이고 열쇠는 앱 번호다 */
+export const StoreSkillUsage = Schema.Struct({
+    usage: Schema.Record(Schema.String, Schema.Struct({ adopters: Schema.Number, runs: Schema.Number })),
+    popularity: Schema.Record(Schema.String, Schema.Number),
+});
+
+export type StoreSkillUsage = typeof StoreSkillUsage.Type;
+
+/** 스토어에 게시된 독립 스킬 한 줄(탐색에 앱의 스킬과 함께 선다). 파일은 싣지 않는다 */
+export const StandaloneSkillView = Schema.Struct({
+    id: Schema.String,
+    name: Schema.String,
+    description: Schema.String,
+    categories: Schema.Array(Schema.String),
+    publisherName: Schema.String,
+    version: Schema.Number,
+    publishedAt: Schema.String,
+    adds: Schema.Number,
+    added: Schema.Boolean,
+    fileCount: Schema.Number,
+});
+
+export type StandaloneSkillView = typeof StandaloneSkillView.Type;
+
+/** 이 조직이 올린 독립 스킬의 줄 */
+export const SkillListingRow = Schema.Struct({
+    id: Schema.String,
+    sourceSkillId: Schema.String,
+    name: Schema.String,
+    description: Schema.String,
+    version: Schema.Number,
+    categories: Schema.Array(Schema.String),
+    status: Schema.Literals(["submitted", "published", "rejected", "withdrawn"]),
+    submittedAt: Schema.String,
+    reason: Schema.optionalKey(Schema.String),
+    fileCount: Schema.Number,
+});
+
+export type SkillListingRow = typeof SkillListingRow.Type;

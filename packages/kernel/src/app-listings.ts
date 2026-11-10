@@ -9,6 +9,7 @@ import {
     type AppVersion,
     type BundleRead,
 } from "@os-playground/apps";
+import { usageSince, type SkillUsage } from "@os-playground/agents";
 
 import { versionManifest } from "./app-bundles";
 import { listingLogo } from "./app-logos";
@@ -166,6 +167,59 @@ export const storeApp = async (slug: string, config: KernelConfig): Promise<Stor
     const listing = await config.store.listingBySlug(slug);
 
     return listing === undefined ? undefined : storeRow(listing, config);
+};
+
+/** 스토어 앱의 지금 판에 담긴 파일(스킬마다의 `SKILL.md`). 읽는 사람의 조직과 상관없이 게시된 목록은 모두에게 열려 있다 */
+export interface ListingFiles
+{
+    readonly versionId: string;
+    readonly version: string;
+    /** 경로 차례. 글 파일이고 바이트가 아니다 */
+    readonly files: ReadonlyArray<{ readonly path: string; readonly content: string }>;
+}
+
+/**
+ * 스토어 앱의 파일. 게시되지 않은 앱 · 판이 없는 앱은 없다.
+ *
+ * ⚠ 장부에는 스킬의 글만 있고 묶음의 나머지 파일(README · 설정)은 두지 않는다. 그래서 파일 나무는 스킬의 `SKILL.md` 들이다.
+ * ⚠ 게시해 가리키는 판(`listing.versionId`)만 준다. 올렸지만 게시하지 않은 판의 글은 내지 않는다.
+ */
+export const listingFiles = async (slug: string, config: Pick<KernelConfig, "store">): Promise<ListingFiles | undefined> =>
+{
+    const listing = await config.store.listingBySlug(slug);
+    const version = listing === undefined ? undefined : await config.store.getVersion(listing.versionId);
+
+    return version === undefined
+        ? undefined
+        : {
+            versionId: version.id,
+            version: version.read.version,
+            files: Object.entries(version.skillFiles).sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0)).map(([path, content]) => ({ path, content })),
+        };
+};
+
+/**
+ * 스토어 앱마다 사용 현황(스킬 상세의 「도입률」 · 「활동」과 탐색의 「많이 사용됨」). 열쇠는 앱 번호(slug)다.
+ *
+ * ⚠ `usage` 는 이 조직의 최근 30일이고, `popularity` 는 모든 조직의 최근 30일 호출 수 합이다. 조직별 값은 내지 않는다.
+ * ⚠ 호출 기록이 없는 앱은 두 칸 모두 없다. 화면은 없음을 0 이 아닌 「—」로 그린다.
+ */
+export interface StoreSkillUsage
+{
+    readonly usage: Readonly<Record<string, SkillUsage>>;
+    readonly popularity: Readonly<Record<string, number>>;
+}
+
+const APP_KEY = "app:";
+
+export const storeSkillUsage = async (config: Pick<KernelConfig, "store" | "tenantId">, now: Date = new Date()): Promise<StoreSkillUsage> =>
+{
+    const since = usageSince(now);
+    const slugs = (await config.store.listListings()).map((listing) => listing.slug);
+    const [usage, popularity] = await Promise.all([config.store.skillUsage(config.tenantId, slugs.map((slug) => `${APP_KEY}${slug}`), since), config.store.skillPopularity(since)]);
+    const bare = <V,>(rows: Readonly<Record<string, V>>): Readonly<Record<string, V>> => Object.fromEntries(Object.entries(rows).filter(([key]) => key.startsWith(APP_KEY)).map(([key, value]) => [key.slice(APP_KEY.length), value]));
+
+    return { usage: bare(usage), popularity: bare(popularity) };
 };
 
 export type ListingInstall = { readonly ok: true; readonly appId: string } | { readonly ok: false; readonly status: 400 | 404 | 409; readonly reason: string };
