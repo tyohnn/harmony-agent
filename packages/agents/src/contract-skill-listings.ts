@@ -58,7 +58,7 @@ export const skillListingContract = (ready: () => Promise<Store>, A: string, B: 
         expect(await store.submitSkillListing(A, listing({ sourceSkillId: first.sourceSkillId }))).toMatchObject({ status: "submitted" });
     });
 
-    it("두 조직: SkillListingStore.submitSkillListing · SkillListingStore.withdrawSkillListing 은 올린 조직만 거두고 다른 조직의 줄은 거두지 못한다", async () =>
+    it("두 조직: SkillListingStore.submitSkillListing · SkillListingStore.listTenantSkillListings · SkillListingStore.withdrawSkillListing 은 올린 조직만 거두고 다른 조직의 줄은 싣지도 거두지도 못한다", async () =>
     {
         const store = await ready();
         const input = listing();
@@ -70,7 +70,7 @@ export const skillListingContract = (ready: () => Promise<Store>, A: string, B: 
         expect(await store.withdrawSkillListing(A, input.id, at(3))).toMatchObject({ status: "withdrawn" });
     });
 
-    it("두 조직: SkillListingStore.addSkillListing 은 조직마다 한 번만 적고 추가한 조직의 수를 센다", async () =>
+    it("두 조직: SkillListingStore.addSkillListing · SkillListingStore.listTenantSkillAdds 는 조직마다 한 번만 적고 그 조직이 추가한 줄만 싣고 추가한 조직의 수를 센다", async () =>
     {
         const store = await ready();
         const input = listing();
