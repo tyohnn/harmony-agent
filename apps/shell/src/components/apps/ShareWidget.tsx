@@ -13,9 +13,10 @@ import { myShare, revokeShare, shareWidget, type WidgetShareView } from "@/lib/s
 import { WIDGET_LABELS } from "./labels";
 
 /**
- * 틀의 「공유」(2026-11-10, 3a). 화면 하나를 지금 모습 그대로 조직에 공유하고, 링크를 복사하고, 지금 모습으로 다시 공유하거나 거둔다.
+ * 틀의 「공유」(2026-11-10, 3a). 화면 하나를 지금 모습 그대로 조직에 공유하고, 링크를 복사하고, 지금 모습으로 다시 공유하거나 끝낸다.
  *
- * ⚠ DM · 비공개 채널의 화면이면 창구가 확인을 청하고(`needsConfirm`), 「이 대화를 볼 수 없는 사람도 이 화면을 보게 돼요.」를 세운 뒤 「그래도 공유하기」로 보낸다.
+ * ⚠ DM · 비공개 채널의 화면이면 창구가 확인을 청하고(`needsConfirm`), 「이 대화를 볼 수 없는 조직 사람도 이 화면을 볼 수 있어요.」를 안내로 세운 뒤
+ *    「그래도 공유하기」로 보낸다. 실패가 아니라 확인이라 오류색을 쓰지 않는다.
  * ⚠ 세션 없는 무대(드라이브에서 연 화면)에는 서지 않는다. 공유는 대화 안의 화면에서만 한다.
  */
 const LABELS = WIDGET_LABELS.share;
@@ -116,6 +117,7 @@ export function ShareWidget({ sessionId, toolUseId }: { readonly sessionId: stri
                         <DialogTitle>{LABELS.title}</DialogTitle>
                         <DialogDescription>{LABELS.body}</DialogDescription>
                     </DialogHeader>
+                    {shown.kind === "shared" ? <p role="status" className="text-[length:var(--ui-text-sm)]">{LABELS.shared}</p> : null}
                     {shown.kind === "shared"
                         ? (
                             <div className="flex items-center gap-2">
@@ -130,7 +132,7 @@ export function ShareWidget({ sessionId, toolUseId }: { readonly sessionId: stri
                             </div>
                         )
                         : null}
-                    {shown.kind === "none" && shown.widen ? <p role="alert" className="text-[length:var(--ui-text-sm)] text-destructive">{LABELS.widen}</p> : null}
+                    {shown.kind === "none" && shown.widen ? <p role="status" data-slot="share-widen" className="rounded-md bg-muted/60 px-3 py-2 text-[length:var(--ui-text-sm)]">{LABELS.widen}</p> : null}
                     {error === null ? null : <ErrorText size="sm">{error}</ErrorText>}
                     <DialogFooter>
                         {shown.kind === "shared"
@@ -138,6 +140,7 @@ export function ShareWidget({ sessionId, toolUseId }: { readonly sessionId: stri
                                 <>
                                     <Button type="button" variant="ghost" disabled={busy} onClick={() => void revoke(shown.share.id)}>{LABELS.revoke}</Button>
                                     <Button type="button" variant="outline" disabled={busy} onClick={() => void share(true)}>{LABELS.refresh}</Button>
+                                    <Button type="button" onClick={() => setOpen(false)}>{LABELS.close}</Button>
                                 </>
                             )
                             : (

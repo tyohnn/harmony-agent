@@ -2,7 +2,7 @@ import { externalLink, failure, initializeResult, reply, sharedViewAllows, type 
 
 import { initialMessages, type FrameSnapshot } from "./frameSync";
 import { WIDGET_LABELS } from "./labels";
-import { INLINE_MAX } from "./widgetActions";
+import { INLINE_MAX, INLINE_MIN } from "./widgetActions";
 
 /**
  * 공유한 화면(2026-11-10, 3a)이 다리로 청한 일을 받는 쪽. 대화 안의 화면(`widgetActions.ts`)과 달리 세션도 앱 서버도 없다.
@@ -10,8 +10,6 @@ import { INLINE_MAX } from "./widgetActions";
  * ⚠ **보기만 한다.** 무엇을 받는지는 도메인의 `sharedViewAllows` 가 정한다. 거절하는 요청에는 오류로 답하고, 답이 없는 알림(상태 저장 등)은 버린다.
  * ⚠ 바깥 링크는 앱이 적은 되돌아올 곳이어도 늘 사람에게 묻는다. 공유를 연 사람은 그 화면을 띄운 사람이 아니다.
  */
-const INLINE_MIN = 96;
-
 export interface SharedLive
 {
     initialized: boolean;

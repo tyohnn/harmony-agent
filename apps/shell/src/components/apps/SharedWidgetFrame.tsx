@@ -26,13 +26,16 @@ const themeNow = (): "light" | "dark" => (document.documentElement.classList.con
 
 const localeNow = (): string => (navigator.language === "" ? "ko-KR" : navigator.language);
 
+/** 화면이 높이를 알리기 전의 높이. 기다리는 얼굴(`SharedScreenPending`)도 이 높이로 선다 */
+export const SHARED_FRAME_HEIGHT = 240;
+
 export function SharedWidgetFrame({ share, sandbox }: { readonly share: WidgetShareView; readonly sandbox: WidgetSandbox })
 {
     const frame = useRef<HTMLIFrameElement>(null);
     const live = useRef<SharedLive>({ initialized: false });
     const delivered = useRef(false);
     const [doc, setDoc] = useState<string | null>(null);
-    const [height, setHeight] = useState(240);
+    const [height, setHeight] = useState(SHARED_FRAME_HEIGHT);
     const [asking, setAsking] = useState<{ readonly url: string; readonly done: (open: boolean) => void } | null>(null);
     const { snapshot } = share;
 
@@ -105,7 +108,7 @@ export function SharedWidgetFrame({ share, sandbox }: { readonly share: WidgetSh
 
     if (doc === null)
     {
-        return <div className="h-40 rounded-lg border border-border bg-muted/40" />;
+        return <div className="rounded-lg border border-border bg-muted/40" style={{ height: SHARED_FRAME_HEIGHT }} />;
     }
 
     const framed = sandbox.prefersBorder !== false;

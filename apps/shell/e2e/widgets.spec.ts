@@ -344,7 +344,7 @@ test.describe("앱 화면 7b", () =>
         await expect(transcript(page)).toContainText("화면(앱이 알려 준 이름): 「할 일 카드」");
     });
 
-    test("화면의 「공유」에서 조직에 공유하고 링크를 복사하면, 다른 구성원(이서연)이 그 링크로 보기만 하는 화면을 보고, 거두면 404 다 — 다른 출처 iframe 의 읽기 전용 화면은 브라우저에서만 보인다", async ({ page, browser }) =>
+    test("화면의 「공유」에서 조직에 공유하고 링크를 복사하면, 다른 구성원(이서연)이 그 링크로 보기만 하는 화면을 보고, 공유를 끝내면 404 다 — 다른 출처 iframe 의 읽기 전용 화면은 브라우저에서만 보인다", async ({ page, browser }) =>
     {
         // ⚠ 이 화면은 「나」의 DM 에 섰다. DM 의 화면이라 공유하려면 한 번 더 확인한다
         await open(page);
@@ -357,10 +357,12 @@ test.describe("앱 화면 7b", () =>
         const dialog = page.locator('[data-slot="widget-share"]');
 
         await dialog.getByRole("button", { name: "조직에 공유하기" }).click();
-        await expect(dialog.getByRole("alert")).toHaveText("이 대화를 볼 수 없는 사람도 이 화면을 보게 돼요.");
+        await expect(dialog.locator('[data-slot="share-widen"]')).toHaveText("이 대화를 볼 수 없는 조직 사람도 이 화면을 볼 수 있어요.");
         await dialog.getByRole("button", { name: "그래도 공유하기" }).click();
 
         const link = dialog.getByRole("textbox", { name: "공유 링크" });
+
+        await expect(dialog.getByRole("status")).toHaveText("조직에 공유했어요");
 
         await expect(link).toHaveValue(/\/shared\/[0-9a-f-]{36}$/);
 
@@ -375,8 +377,8 @@ test.describe("앱 화면 7b", () =>
         await expect(shared).toContainText("공유한 때의 모습이에요. 보기만 할 수 있어요.");
         await expect(shared.locator("iframe").contentFrame().locator("iframe").contentFrame().getByRole("listitem").filter({ hasText: "우유 사기" }).first()).toBeVisible();
 
-        // 거두면 그 링크는 찾을 수 없다
-        await dialog.getByRole("button", { name: "공유 거두기" }).click();
+        // 공유를 끝내면 그 링크는 찾을 수 없다
+        await dialog.getByRole("button", { name: "공유 끝내기" }).click();
         await expect(dialog.getByRole("button", { name: "조직에 공유하기" })).toBeVisible();
         expect((await colleague.request.get(`/api/shares/${url.split("/").at(-1) ?? ""}`)).status()).toBe(404);
         await colleague.reload();

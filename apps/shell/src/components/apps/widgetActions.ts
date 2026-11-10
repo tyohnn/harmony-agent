@@ -35,7 +35,7 @@ import type { WidgetHost } from "./WidgetStage";
  */
 export const INLINE_MAX = 560;
 
-const INLINE_MIN = 96;
+export const INLINE_MIN = 96;
 
 const HEARTBEAT_MS = 10_000;
 

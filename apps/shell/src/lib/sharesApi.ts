@@ -1,5 +1,7 @@
 import { Option, Schema } from "effect";
 
+import { WidgetSnapshotSchema } from "@os-playground/apps";
+
 import { sandboxOf, type WidgetSandbox } from "./appsApi";
 import { paths } from "./paths";
 
@@ -7,21 +9,8 @@ import { paths } from "./paths";
  * 앱 화면 공유의 창구를 부르는 길(2026-11-10, 3a). 답은 Effect Schema 로 읽는다.
  *
  * ⚠ 실패하면 창구의 해요체 글을 그대로 돌려준다. DM · 비공개 채널의 화면은 확인이 필요하다는 답(`needsConfirm`)이 따로 온다.
- * ⚠ 공유한 화면의 틀(HTML)과 결과는 앱이 정한 값이라 뼈대만 확인하고, 화면에는 샌드박스 프록시 안에서만 넘긴다.
+ * ⚠ 공유한 화면의 복사본은 도메인의 Schema(`WidgetSnapshotSchema`)로 읽는다. 틀(HTML)과 결과는 앱이 정한 값이라 화면에는 샌드박스 프록시 안에서만 넘긴다.
  */
-const Snapshot = Schema.Struct({
-    appId: Schema.String,
-    appName: Schema.String,
-    tool: Schema.String,
-    resourceUri: Schema.String,
-    flavor: Schema.Literals(["mcp-app", "openai"]),
-    input: Schema.Record(Schema.String, Schema.Unknown),
-    result: Schema.Unknown,
-    toolMeta: Schema.optionalKey(Schema.Unknown),
-    state: Schema.optionalKey(Schema.Unknown),
-    resource: Schema.Struct({ html: Schema.String, mimeType: Schema.optionalKey(Schema.String), meta: Schema.optionalKey(Schema.Unknown) }),
-});
-
 const Share = Schema.Struct({
     id: Schema.String,
     sessionId: Schema.String,
@@ -30,7 +19,7 @@ const Share = Schema.Struct({
     createdByName: Schema.String,
     createdAt: Schema.String,
     updatedAt: Schema.String,
-    snapshot: Snapshot,
+    snapshot: WidgetSnapshotSchema,
 });
 
 export type WidgetShareView = typeof Share.Type;
@@ -53,13 +42,13 @@ const call = async (url: string, init?: RequestInit): Promise<ShareResult<unknow
             return { ok: true, value: body };
         }
 
-        const error = isRecord(body) && typeof body.error === "string" ? body.error : "공유하지 못했어요. 잠시 뒤 다시 해 주세요.";
+        const error = isRecord(body) && typeof body.error === "string" ? body.error : "공유하지 못했어요. 잠시 뒤 다시 공유해 주세요.";
 
         return { ok: false, error, ...(isRecord(body) && body.reason === "needs-confirm" ? { needsConfirm: true as const } : {}) };
     }
     catch
     {
-        return { ok: false, error: "공유하지 못했어요. 연결을 확인해 주세요." };
+        return { ok: false, error: "공유하지 못했어요. 인터넷 연결을 확인해 주세요." };
     }
 };
 
@@ -72,7 +61,7 @@ const shaped = <T>(got: ShareResult<unknown>, read: (value: unknown) => T | unde
 
     const value = read(got.value);
 
-    return value === undefined ? { ok: false, error: "공유한 화면을 읽지 못했어요." } : { ok: true, value };
+    return value === undefined ? { ok: false, error: "공유한 화면을 열지 못했어요. 새로고침해 주세요." } : { ok: true, value };
 };
 
 /** 부른 사람이 그 화면을 공유했으면 그 공유. 없으면 `null` 이다 */
