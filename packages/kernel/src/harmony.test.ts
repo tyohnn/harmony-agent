@@ -12,7 +12,7 @@ import { setDeploymentEnvironment } from "./environments";
 import { ensureHarmonies, harmonyOf } from "./harmony";
 import { archiveAgent, createAgent, hire, updateAgent } from "./instances";
 import { createOrganization, foundTenant } from "./organizations";
-import { inviteToProject } from "./projects";
+import { inviteToProject, openProject } from "./projects";
 import { forgetSessions } from "./registry";
 import { addTeamMember, createTeam, removeTeamMember, setTeamLead } from "./teams";
 import { hireInLedger } from "./testing/fixtures";
@@ -265,5 +265,7 @@ describe("하모니는 DM 에서만 일한다", () =>
         expect(await addTeamMember(team?.id ?? "", { type: "instance", instanceId: id }, config, NOW)).toBe("managed");
         expect((await config.store.listTeams(config.tenantId)).find((each) => each.id === team?.id)?.members).not.toContainEqual({ type: "instance", instanceId: id });
         expect(await inviteToProject("없는-프로젝트", { type: "instance", instanceId: id }, config, NOW)).toBe("managed");
+        expect(await openProject({ name: "공지", teamIds: [], originTeamId: everyone?.id ?? "" }, config, NOW)).toEqual({ kind: "no_coordinator" });
+        expect(await openProject({ name: "공지", teamIds: [], originTeamId: everyone?.id ?? "", coordinator: { type: "instance", instanceId: id } }, config, NOW)).toEqual({ kind: "outsider_coordinator" });
     });
 });

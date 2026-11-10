@@ -1,7 +1,7 @@
 import { connection } from "next/server";
 import { Option, Schema } from "effect";
 
-import { ChannelVisibility, purposeVerdict } from "@os-playground/agents";
+import { ChannelVisibility, isEveryoneTeam, purposeVerdict } from "@os-playground/agents";
 import { createTeam, listTeams } from "@os-playground/kernel";
 
 import { actorNames, leadName } from "../_lib/people";
@@ -22,7 +22,7 @@ export const GET = asPerson(async (_request, _context: unknown, kernel): Promise
 
     const [teams, names] = await Promise.all([listTeams(kernel), actorNames(kernel)]);
 
-    return Response.json(teams.map((team) => ({ id: team.id, name: team.name, createdAt: team.createdAt, visibility: team.visibility ?? "public", members: team.members.length, lead: leadName(team, names) })));
+    return Response.json(teams.map((team) => ({ id: team.id, name: team.name, createdAt: team.createdAt, visibility: team.visibility ?? "public", members: team.members.length, lead: leadName(team, names), everyone: isEveryoneTeam(team) })));
 });
 
 export const POST = asPerson(async (request, _context: unknown, kernel): Promise<Response> =>
