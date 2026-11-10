@@ -12,6 +12,7 @@ import type { GithubInstallationStore } from "./store-github";
 import type { InboxStore } from "./store-inbox";
 import type { LinkPreferenceStore } from "./store-links";
 import type { WidgetCommentStore } from "./store-widget-comments";
+import type { WidgetShareStore } from "./store-widget-shares";
 import type { ToolPermissionStore } from "./store-tool-permissions";
 import type { ConnectorConnectionStore } from "./store-connector-connections";
 import type { MarketplaceStore } from "./store-marketplace";
@@ -56,6 +57,7 @@ export interface Store extends
     ConnectorConnectionStore,
     LinkPreferenceStore,
     WidgetCommentStore,
+    WidgetShareStore,
     ToolPermissionStore,
     BrowserStore,
     AgendaStore,

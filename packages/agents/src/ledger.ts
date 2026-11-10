@@ -27,6 +27,7 @@ import type { Actor, Invitee, Member, Team } from "./team";
 import type { StoredEnvironmentSecrets } from "./environment-secrets";
 import type { TeamTemplate, TemplateRecord, TemplateVersion } from "./template";
 import type { StoredWidgetThread } from "./memory-widget-comments";
+import type { StoredWidgetShare } from "./memory-widget-shares";
 
 /**
  * 메모리 장부의 상태. 계약 테스트의 기준이자 커널 테스트의 장부다.
@@ -112,6 +113,8 @@ export interface LedgerState
     linkPreferences: Record<string, LinkPreference>;
     /** 번호마다 앱 화면에 단 댓글의 스레드와 그 조직(2026-11-09) */
     widgetThreads: Record<string, StoredWidgetThread>;
+    /** 번호마다 앱 화면의 공유와 그 조직(2026-11-10) */
+    widgetShares: Record<string, StoredWidgetShare>;
     /** `<테넌트>/<앱>/<도구>` 마다 커넥터의 도구 권한(2026-11-08) */
     toolPermissions: Record<string, ToolPermission>;
     /** 번호마다 사람의 브라우저를 잇는 열쇠(2026-11-09). 사람의 것이라 테넌트가 없다 */
@@ -217,6 +220,7 @@ export const emptyLedger = (): LedgerState => ({
     appInstallations: {},
     linkPreferences: {},
     widgetThreads: {},
+    widgetShares: {},
     toolPermissions: {},
     browserLinks: {},
     browserCommands: {},
