@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { decodeScenario, drifted, sessionOpeners, mergeDeltas, neutralize, pickCall, placeOf, requestKeys, requestShape, restore, scenarioHash, TAPE_PLACE, type TapeCall } from "./tape";
+import { decodeScenario, drifted, mergeDeltas, neutralize, pickCall, placeOf, requestKeys, requestShape, restore, scenarioHash, sessionOpeners, TAPE_PLACE, type TapeCall } from "./tape";
 
 /**
  * 테이프(2026-11-09, `docs/decisions/2026-11-09-녹취는-모델-대리-창구에서-뜨고-재생은-도구를-진짜로-돌린다.md`).

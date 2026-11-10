@@ -142,7 +142,10 @@ const replayFrom = (binding: Binding, route: string, requestText: string): Respo
 
 const recordPlaces: Map<string, string> = (holder.osPlaygroundTapePlaces ??= new Map());
 
-/** 뜨는 파일마다 처음 본 차례로 매긴 세션의 번호. 새 DM 을 여는 시나리오의 줄에 몇 번째 세션인지 적는다 */
+/**
+ * 뜨는 파일마다 처음 본 차례로 매긴 세션의 번호. 새 DM 을 여는 시나리오의 줄에 몇 번째 세션인지 적는다.
+ * ⚠ 비우지 않는다. `npm run record` 는 시나리오마다 서버를 새로 띄우므로 한 서버에서 같은 파일을 두 번 뜨지 않는다
+ */
 const recordSessions: Map<string, Map<string, number>> = (holder.osPlaygroundTapeSessions ??= new Map());
 
 const recordSessionOf = (file: string, sessionId: string): number =>
