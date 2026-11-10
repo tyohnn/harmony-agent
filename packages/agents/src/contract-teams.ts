@@ -182,6 +182,18 @@ export const teamContract = (ready: () => Promise<Store>, a: string, b: string):
         expect((await store.listProjects(a)).find((row) => row.id === project?.id)).toMatchObject({ teamIds: [marketing.id, design.id] });
     });
 
+    it("연 팀이 없는 프로젝트도 저장하고 읽는다. 팀 목록은 비어 있고 코디네이터는 그대로다", async () =>
+    {
+        const store = await ready();
+        const coordinator = await coordinatorIn(store, a);
+        const project = await store.createProject(a, { id: id(), name: "팀 없는 프로젝트", createdAt: at(2), pinned: false, teamIds: [], coordinator });
+        const read = await store.getProject(a, project?.id ?? "");
+
+        expect(read).toMatchObject({ teamIds: [], coordinator, invitees: [] });
+        expect(read !== undefined && "originTeamId" in read).toBe(false);
+        expect((await store.listProjects(a)).map((row) => row.name)).toContain("팀 없는 프로젝트");
+    });
+
     it("다른 테넌트의 팀이나 에이전트로는 프로젝트를 열지 못하고, 연 팀은 참여한 팀 가운데 하나다", async () =>
     {
         const store = await ready();

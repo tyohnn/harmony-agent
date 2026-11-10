@@ -40,10 +40,14 @@ test.describe("채널의 목적", () =>
         const { teamId } = await ledTeam(request, `목적 연 팀 ${stamp}`);
 
         await page.goto("/projects");
-        await page.getByRole("combobox", { name: "팀", exact: true }).selectOption(teamId);
-        await page.getByRole("textbox", { name: "새 프로젝트 이름" }).fill(project);
-        await page.getByRole("textbox", { name: "목적 (선택)" }).fill("행사 일정을 모아요");
-        await page.getByRole("button", { name: "만들기", exact: true }).click();
+        await page.getByRole("button", { name: "새 프로젝트" }).click();
+
+        const creating = page.getByRole("dialog", { name: "새 프로젝트" });
+
+        await creating.getByRole("combobox", { name: "팀", exact: true }).selectOption(teamId);
+        await creating.getByRole("textbox", { name: "새 프로젝트 이름" }).fill(project);
+        await creating.getByRole("textbox", { name: "목적 (선택)" }).fill("행사 일정을 모아요");
+        await creating.getByRole("button", { name: "만들기", exact: true }).click();
         await expect(page).toHaveURL(/\/projects\/[0-9a-f-]{36}$/);
         await page.getByRole("button", { name: "채널 메뉴" }).click();
         await page.getByRole("menuitem", { name: "프로젝트 설정" }).click();
