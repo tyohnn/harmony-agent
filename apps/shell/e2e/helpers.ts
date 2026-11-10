@@ -65,7 +65,7 @@ export const driveReady = async (page: Page): Promise<void> =>
 };
 
 /**
- * 새 배포 하나와의 DM 을 「새로 만들기」 화면에 연다. 배포 없이 여는 세션은 없고(2026-11-08), DM 은 (배포, 사람)마다 하나라
+ * 새 배포 하나와의 DM 을 첫 말을 보낼 화면(`/sessions?instance=`)에 연다. 배포 없이 여는 세션은 없고(2026-11-08), DM 은 (배포, 사람)마다 하나라
  * 테스트마다 새 배포를 세워야 다른 실행의 DM 과 섞이지 않는다.
  */
 export const newDm = async (page: Page): Promise<string> =>
