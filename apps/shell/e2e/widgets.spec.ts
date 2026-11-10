@@ -294,6 +294,8 @@ test.describe("앱 화면 7b", () =>
 
         expect((await page.request.post("/api/attachments", { data: { target: { kind: "agent", instanceId: deployment }, item: { kind: "app", appId: "sample-todo" } } })).ok()).toBe(true);
         await page.goto(`/sessions?instance=${deployment}`);
+        // 「누구에게」가 그 배포로 선 뒤에 고른다. 목록이 늦게 읽히면 고른 모델이 풀리고 보낼 배포가 비어 있다
+        await expect(page.getByRole("combobox", { name: "누구에게" })).toHaveValue(deployment);
         await page.getByRole("button", { name: "모델과 노력" }).click();
         await page.getByRole("menuitem", { name: "Haiku 5.5" }).click();
         await page.getByRole("button", { name: "권한 방식" }).click();
