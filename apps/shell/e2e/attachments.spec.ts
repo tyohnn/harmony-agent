@@ -40,7 +40,7 @@ test.describe("스킬 붙이기", () =>
         await page.getByRole("button", { name: "스킬 만들기" }).first().click();
         await page.getByLabel("이름").fill(name);
         await page.getByLabel("SKILL.md").fill(`---\nname: ${name}\ndescription: 한국어 커밋 메시지를 쓴다\n---\n\n본문\n`);
-        await page.getByRole("button", { name: "파일 더하기" }).click();
+        await page.getByRole("button", { name: "파일 추가" }).click();
         await expect(page.getByRole("navigation", { name: "만들 파일" })).toBeVisible();
         await page.getByLabel("notes.md 내용").fill("참고 글");
         await page.getByRole("button", { name: "만들기", exact: true }).click();

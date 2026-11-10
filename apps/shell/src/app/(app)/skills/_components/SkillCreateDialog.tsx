@@ -22,7 +22,7 @@ import { cleanPath, descriptionOf, draftBlob, nextFilePath, pathProblem, SKILL_E
  * ⚠ 설명 칸은 `SKILL.md` 앞머리의 `description` 이고, 이름 칸은 앞머리의 `name` 이다. 칸을 고치면 앞머리가 따라 바뀌고,
  *    편집기에서 앞머리를 직접 고쳐도 설명 칸이 따라온다(글이 정본이다). 앞머리 틀은 지우지 않는다.
  * ⚠ `SKILL.md` 하나뿐이면 글 하나로, 파일을 더했으면 폴더로 만든다. 폴더를 고르거나 끌어 놓으면 편집기 대신 그 폴더가 판이 된다.
- * ⚠ `+ 파일 더하기` 를 누르면 왼쪽에 파일 목록이 선다. 더한 파일은 글 파일이다.
+ * ⚠ `+ 파일 추가` 를 누르면 왼쪽에 파일 목록이 선다. 더한 파일은 글 파일이다.
  */
 interface Extra extends DraftFile
 {
@@ -108,9 +108,9 @@ export function SkillCreateDialog({ open, onOpenChange, onCreated }: { readonly 
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="sm:max-w-3xl">
+            <DialogContent className="sm:max-w-5xl">
                 <DialogHeader><DialogTitle>스킬 만들기</DialogTitle></DialogHeader>
-                <div className="grid gap-4 sm:grid-cols-2">
+                <div className="flex flex-col gap-4">
                     <Field>
                         <FieldLabel htmlFor="skill-name">이름</FieldLabel>
                         <Input id="skill-name" value={name} placeholder="korean-commit" onChange={(event) => rename(event.target.value)} />
@@ -118,10 +118,10 @@ export function SkillCreateDialog({ open, onOpenChange, onCreated }: { readonly 
                     </Field>
                     <Field>
                         <FieldLabel htmlFor="skill-description">설명</FieldLabel>
-                        <Input id="skill-description" value={descriptionOf(text)} disabled={folder !== null} placeholder="한국어 커밋 메시지를 쓸 때" onChange={(event) => setEntry(withDescription(text, event.target.value))} />
+                        <Textarea id="skill-description" rows={3} value={descriptionOf(text)} disabled={folder !== null} placeholder="한국어 커밋 메시지를 쓸 때" onChange={(event) => setEntry(withDescription(text, event.target.value))} />
                     </Field>
                 </div>
-                <SkillFolderPicker label="스킬 폴더" folder={folder} onFolder={setFolder} disabled={saving} zone />
+                <SkillFolderPicker label="스킬 폴더" folder={folder} onFolder={setFolder} disabled={saving} />
                 {folder === null
                     ? (
                         <div className={extras.length === 0 ? "flex flex-col gap-2" : "grid gap-3 sm:grid-cols-[minmax(10rem,14rem)_1fr]"}>
@@ -145,7 +145,7 @@ export function SkillCreateDialog({ open, onOpenChange, onCreated }: { readonly 
                                     ? (
                                         <Field>
                                             <FieldLabel htmlFor="skill-content">SKILL.md</FieldLabel>
-                                            <Textarea id="skill-content" rows={12} className="font-mono text-[length:var(--ui-text-sm)]" value={text} onChange={(event) => setEntry(event.target.value)} />
+                                            <Textarea id="skill-content" rows={18} className="font-mono text-[length:var(--ui-text-sm)]" value={text} onChange={(event) => setEntry(event.target.value)} />
                                         </Field>
                                     )
                                     : (
@@ -158,11 +158,11 @@ export function SkillCreateDialog({ open, onOpenChange, onCreated }: { readonly 
                                                 <Button type="button" variant="ghost" size="icon" aria-label={`${chosen.path} 빼기`} onClick={() => remove(chosen.key)}><X aria-hidden /></Button>
                                             </div>
                                             {problems[extras.indexOf(chosen)] === undefined ? null : <ErrorText size="sm">{problems[extras.indexOf(chosen)]}</ErrorText>}
-                                            <Textarea aria-label={`${chosen.path} 내용`} rows={12} className="font-mono text-[length:var(--ui-text-sm)]" value={chosen.content} onChange={(event) => change(chosen.key, { content: event.target.value })} />
+                                            <Textarea aria-label={`${chosen.path} 내용`} rows={18} className="font-mono text-[length:var(--ui-text-sm)]" value={chosen.content} onChange={(event) => change(chosen.key, { content: event.target.value })} />
                                         </>
                                     )}
                                 <div>
-                                    <Button type="button" variant="outline" size="sm" disabled={saving} onClick={addFile}><Plus data-icon="inline-start" aria-hidden />파일 더하기</Button>
+                                    <Button type="button" variant="outline" size="sm" disabled={saving} onClick={addFile}><Plus data-icon="inline-start" aria-hidden />파일 추가</Button>
                                 </div>
                             </div>
                         </div>
