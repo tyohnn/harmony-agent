@@ -317,6 +317,17 @@ const record = async () =>
         return { ok: false, reason: `시드 계정으로 들어가지 못했어요(${login.status})` };
     }
 
+    // ⚠ 새 조직에서 뜨면 그 조직으로 옮긴다(조직 쿠키). 팀 · 공간의 이름이 그 조직에서 하나뿐이라 테이프의 이름표가 재생에서도 맞는다
+    if (scenario.org === "fresh")
+    {
+        const org = await call("/api/orgs", { method: "POST", body: JSON.stringify({ name: `녹취 ${options.name} ${Date.now()}` }) });
+
+        if (org.status >= 400)
+        {
+            return { ok: false, reason: `새 조직을 세우지 못했어요(${org.status})` };
+        }
+    }
+
     for (const app of scenario.apps ?? [])
     {
         const manifest = app === "sample-todo" ? SAMPLE_TODO : undefined;
@@ -336,6 +347,27 @@ const record = async () =>
     if (instanceId === undefined)
     {
         return { ok: false, reason: "받는 이를 세우지 못했어요" };
+    }
+
+    // ⚠ 만든 사람(나)은 늘 팀원이다. `agent` 면 받는 배포도 팀원으로 더한다
+    for (const team of scenario.teams ?? [])
+    {
+        const made = await call("/api/teams", { method: "POST", body: JSON.stringify({ name: team.name, visibility: "public" }) });
+
+        if (made.status >= 400)
+        {
+            return { ok: false, reason: `팀 ${team.name} 을 세우지 못했어요(${made.status})` };
+        }
+
+        if (team.members.includes("agent"))
+        {
+            const joined = await call(`/api/teams/${made.body.id}/members`, { method: "POST", body: JSON.stringify({ member: { type: "instance", instanceId } }) });
+
+            if (joined.status >= 400)
+            {
+                return { ok: false, reason: `받는 이를 팀 ${team.name} 에 넣지 못했어요(${joined.status})` };
+            }
+        }
     }
 
     // ⚠ 배포의 세션은 그 배포에 붙인 앱만 싣는다(`attach-seat.ts`). 설치한 본보기 앱을 받는 이에게 붙인다
