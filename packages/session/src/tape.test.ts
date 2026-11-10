@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { decodeScenario, drifted, mergeDeltas, neutralize, pickCall, placeOf, requestKeys, requestShape, restore, scenarioHash, sessionOpeners, TAPE_PLACE, type TapeCall } from "./tape";
+import { decodeScenario, scenarioHash, sessionOpeners } from "./scenario";
+import { drifted, mergeDeltas, neutralize, pickCall, placeOf, requestKeys, requestShape, restore, TAPE_PLACE, type TapeCall } from "./tape";
 import { idLabels, labelIds, unlabelIds } from "./tape-labels";
 
 /**
