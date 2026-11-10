@@ -54,7 +54,7 @@
 | `POST /api/sessions/[id]/tasks/[taskId]/stop` | 백그라운드 작업 하나를 멈춘다(곁칸의 ■). 멈출 작업이 없으면 404 |
 | `GET /api/sessions/[id]/events` | 사건을 SSE 로 흘린다. 줄의 `id` 가 사건의 차례라 끊겼다 붙으면 그다음부터 받는다. 차례가 끝나도 닫지 않는다 |
 | `GET /api/sessions/[id]/files` · `files/content` · `files/raw` | 작업 폴더의 나무, 파일의 글, 그림의 바이트 |
-| `GET /api/capabilities` · `GET /api/mentions` | 입력칸의 슬래시 명령과 커넥터, `@` 로 고를 파일 · 채널 · 앱(부른 사람이 읽고 볼 수 있는 것만). 고른 것은 말의 `mentions` 로 가고 커널이 DM 에서만 싣는다. 입력칸은 DM · DM 스레드 · 「새로 만들기」에서만 `@` 를 찾는다(`components/composer/useMentionCandidates`, 규칙은 `lib/mentions.ts`) |
+| `GET /api/mentions` | 입력칸의 `@` 로 고를 파일 · 채널 · 앱(부른 사람이 읽고 볼 수 있는 것만). 고른 것은 말의 `mentions` 로 가고 커널이 DM 에서만 싣는다. 입력칸은 DM · DM 스레드 · 「새로 만들기」에서만 `@` 를 찾는다(`components/composer/useMentionCandidates`, 규칙은 `lib/mentions.ts`) |
 | `/api/projects` · `/api/projects/[id]` | 프로젝트 목록 · 만들기(연 팀 `originTeamId` 가 없으면 400, 코디네이터로 사람을 고르거나 고르지 않았는데 연 팀에 팀 코디네이터가 없으면 400), 프로젝트와 그 스레드 |
 | `GET` · `POST /api/channels/[kind]/[id]` | 채널(`team` · `project`)의 본문과 메시지마다의 스레드(코디네이터의 줄 `lines` · 끝난 스레드 `done`), 코디네이터의 채널 세션(`channelSession`), 들어온 사람의 처지(`visibility` · `member` · `canJoin`), 본문에 말 남기기. 받는 이(부른 에이전트 · 코디네이터의 채널 세션)는 커널이 고른다. 볼 수 없는 채널은 404, 구성원이 아니면 말을 남기지 못해 403 · `reason: "not-member"` |
 | `POST /api/channels/[kind]/[id]/join` | 공개 채널에 들어온다(팀은 팀원, 프로젝트는 초대). 비공개 채널은 403 |

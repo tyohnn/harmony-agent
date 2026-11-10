@@ -159,7 +159,6 @@ export const paths = {
     filesApi: (id: string): string => `/api/sessions/${enc(id)}/files`,
     fileContentApi: (id: string, path: string): string => `/api/sessions/${enc(id)}/files/content?path=${enc(path)}`,
     fileRawApi: (id: string, path: string): string => `/api/sessions/${enc(id)}/files/raw?path=${enc(path)}`,
-    capabilitiesApi: (): string => "/api/capabilities",
     mentionsApi: (): string => "/api/mentions",
     projectsApi: (): string => "/api/projects",
     projectApi: (id: string): string => `/api/projects/${enc(id)}`,
