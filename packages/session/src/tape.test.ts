@@ -149,6 +149,17 @@ describe("시나리오", () =>
         expect(decodeScenario("{")).toBeUndefined();
     });
 
+    it("말에는 시나리오 폴더의 그림 하나를 붙이고(파일 이름만, 폴더 밖은 거절), 보낸 뒤 몇 ms 에 멈출지 적을 수 있다", () =>
+    {
+        const message = (extra: Record<string, unknown>): string => JSON.stringify({ ...scenario, messages: [{ text: "이 그림을 봐 줘", ...extra }] });
+
+        expect(decodeScenario(message({ upload: "picture.png" }))?.messages[0]).toEqual({ text: "이 그림을 봐 줘", upload: "picture.png" });
+        expect(decodeScenario(message({ interruptAfterMs: 8000 }))?.messages[0]).toEqual({ text: "이 그림을 봐 줘", interruptAfterMs: 8000 });
+        expect(decodeScenario(message({ upload: "../secret.png" }))).toBeUndefined();
+        expect(decodeScenario(message({ upload: "dir/picture.png" }))).toBeUndefined();
+        expect(decodeScenario(message({ interruptAfterMs: 0 }))).toBeUndefined();
+    });
+
     it("시나리오를 고치면 지문이 바뀌어 그 테이프는 낡았다. 띄어쓰기와 칸의 차례만 바꾸면 지문이 같다", () =>
     {
         const decoded = decodeScenario(JSON.stringify(scenario));
