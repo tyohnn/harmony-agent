@@ -92,16 +92,25 @@ describe("맨 위 겹의 묶음", () =>
         expect(sections.directs.map((direct) => direct.waiting)).toEqual([false, true]);
     });
 
-    it("「나」 자리는 하모니와의 DM 이다. 하모니는 DM 줄에 다시 서지 않는다", () =>
+    it("하모니와의 DM 은 사이드바 맨 위 한 줄로 서고, 「다이렉트 메시지」 묶음에는 다시 서지 않는다", () =>
     {
-        expect(sections.me).toEqual({ id: "d-h", name: "하모니", dmSessionId: "s-8", waiting: false });
+        expect(sections.harmony).toEqual({ id: "d-h", name: "하모니", dmSessionId: "s-8", waiting: false });
         expect(sections.directs.map((direct) => direct.id)).not.toContain("d-h");
+    });
+
+    it("하모니가 목록에 없으면 맨 위 줄은 서지 않는다 — 빈 줄을 그리지 않는다", () =>
+    {
+        const without = sidebarSections({ teams, projects, deployments: deployments.filter((deployment) => deployment.harmony !== true), sessions });
+
+        expect(without.harmony).toBeUndefined();
+        expect(Object.keys(without)).not.toContain("harmony");
+        expect(without.directs.map((direct) => direct.name)).toEqual(["리서처", "카피라이터"]);
     });
 
     it("「최근 세션」 묶음은 없다. 배포 없이 연 세션은 사이드바에 서지 않는다(2026-11-08)", () =>
     {
         expect(Object.keys(sections)).not.toContain("recent");
-        expect([...sections.directs, ...(sections.me === undefined ? [] : [sections.me])].map((direct) => direct.dmSessionId)).not.toContain("s-3");
+        expect([...sections.directs, ...(sections.harmony === undefined ? [] : [sections.harmony])].map((direct) => direct.dmSessionId)).not.toContain("s-3");
     });
 
     it("승인을 기다리는 세션의 수를 센다", () =>

@@ -87,7 +87,7 @@ export interface SessionLite
     readonly status?: string;
 }
 
-/** 「다이렉트 메시지」에 설 배포. 하모니면 「나」 자리에 선다 */
+/** 「다이렉트 메시지」에 설 배포. 하모니면 사이드바 맨 위 한 줄로 선다 */
 export interface DeploymentLite extends Named
 {
     readonly harmony?: boolean;
@@ -120,16 +120,16 @@ export interface SidebarSections
 {
     readonly teams: ReadonlyArray<TeamRow>;
     readonly channels: ReadonlyArray<ChannelRow>;
-    /** 「나」 자리. 하모니와의 DM 이다. 하모니가 목록에 없으면(옛 조직) 없다 */
-    readonly me?: DirectRow;
+    /** 사이드바 맨 위 한 줄. 하모니와의 DM 이다(2026-11-10). 하모니가 목록에 없으면 없다 */
+    readonly harmony?: DirectRow;
     readonly directs: ReadonlyArray<DirectRow>;
 }
 
 const byName = (left: Named, right: Named): number => left.name.localeCompare(right.name, "ko");
 
 /**
- * 맨 위 겹의 세 묶음. 「팀」은 팀마다 채널 하나, 「채널」은 프로젝트(고정한 것이 먼저, 그다음 이름 차례), 「다이렉트 메시지」는
- * 맨 위 「나」(하모니와의 DM)와 배포마다 한 줄이다(2026-11-08).
+ * 맨 위 겹의 세 묶음과 맨 위 한 줄. 「팀」은 팀마다 채널 하나, 「채널」은 프로젝트(고정한 것이 먼저, 그다음 이름 차례), 「다이렉트 메시지」는
+ * 하모니를 뺀 배포마다 한 줄이다(2026-11-08). 하모니와의 DM 은 묶음 밖의 사이드바 맨 위 한 줄(`harmony`)이다(2026-11-10).
  *
  * ⚠ **DM 은 (배포, 사람)마다 대화 하나다.** 줄은 그 배포와 나의 DM 세션(`dm`)으로만 간다. DM 전에 그 배포와 연 세션 · 채널의 스레드 ·
  *    코디네이터의 채널 세션으로는 가지 않는다. 세션은 새것이 앞인 차례로 받으므로 겹친 DM 이 있으면 가장 최근 것이다.
@@ -169,7 +169,7 @@ export const sidebarSections = (input: {
                 }),
             }))
             .sort((left, right) => Number(right.pinned) - Number(left.pinned) || byName(left, right)),
-        ...(harmony === undefined ? {} : { me: rowOf(harmony) }),
+        ...(harmony === undefined ? {} : { harmony: rowOf(harmony) }),
         directs: input.deployments.filter((deployment) => deployment.harmony !== true).sort(byName).map(rowOf),
     };
 };
