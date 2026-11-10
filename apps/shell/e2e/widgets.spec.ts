@@ -357,7 +357,7 @@ test.describe("앱 화면 7b", () =>
         const dialog = page.locator('[data-slot="widget-share"]');
 
         await dialog.getByRole("button", { name: "조직에 공유하기" }).click();
-        await expect(dialog.locator('[data-slot="share-widen"]')).toHaveText("이 대화를 볼 수 없는 조직 사람도 이 화면을 볼 수 있어요.");
+        await expect(dialog.locator('[data-slot="share-widen"]')).toHaveText("이 대화를 볼 수 없는 조직 멤버도 이 화면을 볼 수 있어요.");
         await dialog.getByRole("button", { name: "그래도 공유하기" }).click();
 
         const link = dialog.getByRole("textbox", { name: "공유 링크" });
@@ -376,13 +376,14 @@ test.describe("앱 화면 7b", () =>
         await expect(shared).toContainText("김지수 님이");
         await expect(shared).toContainText("공유한 때의 모습이에요. 보기만 할 수 있어요.");
         await expect(shared.locator("iframe").contentFrame().locator("iframe").contentFrame().getByRole("listitem").filter({ hasText: "우유 사기" }).first()).toBeVisible();
+        expect(await shared.locator("iframe").getAttribute("sandbox")).not.toContain("allow-forms");
 
         // 공유를 끝내면 그 링크는 찾을 수 없다
         await dialog.getByRole("button", { name: "공유 끝내기" }).click();
         await expect(dialog.getByRole("button", { name: "조직에 공유하기" })).toBeVisible();
         expect((await colleague.request.get(`/api/shares/${url.split("/").at(-1) ?? ""}`)).status()).toBe(404);
         await colleague.reload();
-        await expect(colleague.getByText("공유한 화면을 찾을 수 없어요.", { exact: false })).toBeVisible();
+        await expect(colleague.getByText("이 링크로는 화면을 찾을 수 없어요.", { exact: false })).toBeVisible();
         await colleague.context().close();
     });
 

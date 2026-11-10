@@ -2,7 +2,7 @@
 
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
-import { cspOf, openAiGlobals, readAction, resourceReady, SANDBOX_PROXY_READY, VIEW_SANDBOX } from "@os-playground/apps";
+import { cspOf, openAiGlobals, readAction, resourceReady, SANDBOX_PROXY_READY, SHARED_VIEW_SANDBOX } from "@os-playground/apps";
 
 import type { WidgetSandbox } from "@/lib/appsApi";
 import type { WidgetShareView } from "@/lib/sharesApi";
@@ -17,7 +17,7 @@ import { INLINE_MAX } from "./widgetActions";
  * 공유한 앱 화면 하나(2026-11-10, 3a). 대화의 무대(`WidgetStage`) 없이 복사본만으로 선다.
  *
  * ⚠ **화면은 대화 안과 같은 샌드박스 프록시(다른 출처)에 선다.** 프록시 주소는 서버가 이 창의 출처를 부모로 서명해 주고, 창은 그 출처에서 온 메시지만 듣는다.
- * ⚠ **보기만 한다.** 다리는 `sharedActions.ts` 가 받고, 도구 부르기 · 상태 저장 · 말 보내기 · 파일 올리기는 거절한다. 앱 서버를 부르지 않는다.
+ * ⚠ **보기만 한다.** 양식은 sandbox 에서 닫는다(`SHARED_VIEW_SANDBOX`). 다리는 `sharedActions.ts` 가 받고, 도구 부르기 · 상태 저장 · 말 보내기 · 파일 올리기는 거절한다. 앱 서버를 부르지 않는다.
  * ⚠ 문서는 한 번만 짓는다. 테마가 바뀌어도 다시 짓지 않는다(복사본이라 바뀔 값이 없다).
  */
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -65,7 +65,7 @@ export function SharedWidgetFrame({ share, sandbox }: { readonly share: WidgetSh
             if (!delivered.current && doc !== null)
             {
                 delivered.current = true;
-                post(resourceReady(doc, sandbox.permissions));
+                post(resourceReady(doc, sandbox.permissions, SHARED_VIEW_SANDBOX));
             }
 
             return;
@@ -119,7 +119,7 @@ export function SharedWidgetFrame({ share, sandbox }: { readonly share: WidgetSh
                 ref={frame}
                 title={snapshot.appName}
                 src={sandbox.url}
-                sandbox={VIEW_SANDBOX}
+                sandbox={SHARED_VIEW_SANDBOX}
                 {...(sandbox.allow === "" ? {} : { allow: sandbox.allow })}
                 data-slot="shared-widget"
                 className={framed ? "w-full rounded-lg border border-border bg-card" : "w-full"}

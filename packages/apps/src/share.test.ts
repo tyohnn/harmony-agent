@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { allowOf } from "./sandbox";
-import { canRevokeShare, readSnapshot, SNAPSHOT_MAX, shareNeedsConfirm, sharedViewAllows, snapshotOf, type SharedWidget } from "./share";
+import { allowOf, VIEW_SANDBOX } from "./sandbox";
+import { canRevokeShare, readSnapshot, SHARED_VIEW_SANDBOX, SNAPSHOT_MAX, shareNeedsConfirm, sharedViewAllows, snapshotOf, type SharedWidget } from "./share";
 import { cspOf } from "./widget";
 
 const widget: SharedWidget = {
@@ -44,7 +44,7 @@ describe("화면 공유의 복사본", () =>
         });
     });
 
-    it("공유한 화면은 바깥으로 요청하지 못한다 — 복사본의 틀은 연결 · 프레임 도메인과 권한(카메라 등)을 걷고 자산 도메인만 남긴다. 앱을 지워도 누가 언제 열었는지 앱 서버가 알지 못하게", () =>
+    it("공유한 화면은 바깥과 주고받지 못한다 — 복사본의 틀은 연결 · 프레임 도메인과 권한(카메라 등)을 걷어 fetch · iframe 을 막는다. 화면이 그려지도록 자산 도메인(스크립트 · 이미지)은 남긴다", () =>
     {
         const meta = {
             ui: { domain: "https://sample-todo.example.com", csp: { connectDomains: ["https://api.example.com"], resourceDomains: ["https://cdn.example.com"], frameDomains: ["https://embed.example.com"] }, permissions: { camera: {} } },
@@ -59,6 +59,12 @@ describe("화면 공유의 복사본", () =>
         expect(cspOf(shared)).toContain("https://legacy-cdn.example.com");
         expect(allowOf(shared)).toBe("");
         expect(shared).toMatchObject({ ui: { domain: "https://sample-todo.example.com" } });
+    });
+
+    it("공유한 화면은 양식을 보내지 못한다 — sandbox 에서 폼 제출만 빼고 대화 안의 화면과 같게 둔다", () =>
+    {
+        expect(SHARED_VIEW_SANDBOX.split(" ")).not.toContain("allow-forms");
+        expect(VIEW_SANDBOX.split(" ").filter((flag) => flag !== "allow-forms")).toEqual(SHARED_VIEW_SANDBOX.split(" "));
     });
 
     it("장부에서 읽은 복사본은 Effect Schema 로 다시 읽고, 모양이 틀리면 없는 것으로 본다", () =>

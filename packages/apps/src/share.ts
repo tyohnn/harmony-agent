@@ -56,8 +56,8 @@ export type SnapshotOutcome = { readonly ok: true; readonly snapshot: WidgetSnap
 
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> => typeof value === "object" && value !== null && !Array.isArray(value);
 
-const without = (value: unknown, keys: ReadonlyArray<string>): unknown =>
-    (isRecord(value) ? Object.fromEntries(Object.entries(value).filter(([key]) => !keys.includes(key))) : value);
+const without = (value: Readonly<Record<string, unknown>>, keys: ReadonlyArray<string>): Readonly<Record<string, unknown>> =>
+    Object.fromEntries(Object.entries(value).filter(([key]) => !keys.includes(key)));
 
 /**
  * 공유할 틀의 `_meta`. 연결 · 프레임 도메인(`ui.csp.connectDomains` · `frameDomains`, `openai/widgetCSP` 의 `connect_domains` · `frame_domains`)과
@@ -73,7 +73,7 @@ const sharedMeta = (meta: unknown): unknown =>
         return meta;
     }
 
-    const ui = isRecord(meta.ui) ? { ...without(meta.ui, ["permissions"]) as Readonly<Record<string, unknown>>, ...(isRecord(meta.ui.csp) ? { csp: without(meta.ui.csp, ["connectDomains", "frameDomains"]) } : {}) } : undefined;
+    const ui = isRecord(meta.ui) ? { ...without(meta.ui, ["permissions"]), ...(isRecord(meta.ui.csp) ? { csp: without(meta.ui.csp, ["connectDomains", "frameDomains"]) } : {}) } : undefined;
     const legacy = meta["openai/widgetCSP"];
 
     return {
@@ -82,6 +82,13 @@ const sharedMeta = (meta: unknown): unknown =>
         ...(isRecord(legacy) ? { "openai/widgetCSP": without(legacy, ["connect_domains", "frame_domains"]) } : {}),
     };
 };
+
+/**
+ * 공유한 화면의 프록시 iframe 과 화면 iframe 의 sandbox. 대화 안의 화면(`VIEW_SANDBOX`)에서 폼 제출(`allow-forms`)을 뺐다.
+ *
+ * ⚠ CSP 의 `default-src` 는 폼 제출을 막지 않는다. 보기만 하는 화면이 양식으로 바깥에 무엇을 보내지 못하게 sandbox 에서 닫는다(보안 리뷰 2026-11-10).
+ */
+export const SHARED_VIEW_SANDBOX = "allow-scripts allow-same-origin";
 
 /** 공유할 복사본을 짓는다. 틀의 `_meta` 는 바깥 요청을 걷은 것으로 둔다(`sharedMeta`). 상한을 넘으면 짓지 않는다 */
 export const snapshotOf = (widget: SharedWidget, state: unknown, resource: SnapshotResource, appName: string): SnapshotOutcome =>

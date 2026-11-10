@@ -139,5 +139,5 @@ export const mergeResourceMeta = (listing: unknown, content: unknown): unknown =
 };
 
 /** 프록시에 화면의 HTML 을 넘기는 알림. CSP 는 프록시 문서의 HTTP 머리가 이미 걸었고 안쪽 문서가 물려받는다 */
-export const resourceReady = (html: string, permissions: Readonly<Partial<Record<WidgetPermission, Record<string, never>>>>) =>
-    notification(SANDBOX_RESOURCE_READY, { html, sandbox: VIEW_SANDBOX, permissions });
+export const resourceReady = (html: string, permissions: Readonly<Partial<Record<WidgetPermission, Record<string, never>>>>, sandbox: string = VIEW_SANDBOX) =>
+    notification(SANDBOX_RESOURCE_READY, { html, sandbox, permissions });
