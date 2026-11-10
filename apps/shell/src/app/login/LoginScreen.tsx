@@ -18,7 +18,7 @@ import { safeNext } from "@/lib/paths";
  * ⚠ 들어가면 문서를 통째로 다시 읽어 돌아갈 곳(`next`)으로 간다. 앞 사람의 화면 상태가 남지 않게 한다.
  * ⚠ 로컬 어댑터일 때만 시드 계정마다 「{이름} 님으로 들어가기」 단추가 선다(사람은 「{이름} 님」으로 부른다). 로컬 어댑터는 배포한 창에서 켜지지 않는다.
  */
-const BRAND = { strong: "OS", rest: "Playground" };
+const BRAND = { strong: "harmonybot", rest: "" };
 
 const field = (form: FormData, name: string): string =>
 {
