@@ -144,6 +144,31 @@ describe("모델 테이프", () =>
         expect(readFileSync(file, "utf8").trim().split("\n").map((line) => (JSON.parse(line) as TapeCall).session)).toEqual([undefined, 1, undefined]);
     });
 
+    it("뜰 때 응답의 장부 번호를 이름표로 적고, 재생은 번호가 다른 같은 이름으로 되돌려 도구가 지금의 자리에 쓴다", async () =>
+    {
+        const file = join(root, "labels.jsonl");
+        const listed = (id: string): string => JSON.stringify({
+            model: "claude-haiku-5-5",
+            messages: [{ role: "user", content: [{ type: "tool_result", tool_use_id: "toolu_1", content: JSON.stringify({ spaces: [{ space: `team:${id}`, name: "마케팅" }] }) }] }],
+        });
+        const recordedId = "970c6282-2de5-401a-a850-a3beffc1d4b4";
+        const nowId = "252d8464-08a4-46da-8a5c-dc22d032dc7e";
+        const upstream: FetchLike = () => Promise.resolve(new Response(`{"space":"team:${recordedId}"}`, { headers: { "content-type": "application/json" } }));
+
+        await tapedSend(upstream, "v1/messages", "r-labels", { KERNEL_MODE: "real", KERNEL_MODEL_TAPE: `record:${file}` })("https://api.anthropic.com/v1/messages", post(listed(recordedId)));
+
+        const recorded = readFileSync(file, "utf8").trim().split("\n").map((line) => JSON.parse(line) as TapeCall);
+
+        expect(recorded[0]?.body).toBe("{\"space\":\"team:{{id:마케팅}}\"}");
+
+        writeScenario("labels", "마케팅 공간에 써 줘", recorded);
+        bindTape("s-labels", "labels", root);
+
+        const answered = await tapedSend(never, "v1/messages", "s-labels", {})("https://api.anthropic.com/v1/messages", post(listed(nowId)));
+
+        expect(await answered.text()).toBe(`{"space":"team:${nowId}"}`);
+    });
+
     it("나란히 도는 두 세션은 서로의 테이프 줄을 가져가지 않는다", async () =>
     {
         bindTape("s-left", "readme-typo", root);
