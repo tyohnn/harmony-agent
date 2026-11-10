@@ -1,4 +1,4 @@
-import type { WidgetSnapshot } from "@os-playground/apps";
+import { readSnapshot } from "@os-playground/apps";
 import type { WidgetShare, WidgetShareStore } from "@os-playground/agents";
 
 import { iso, type Database } from "./postgres-db";
@@ -25,17 +25,15 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const uuids = (...values: ReadonlyArray<string>): boolean => values.every((value) => UUID.test(value));
 
-const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> => typeof value === "object" && value !== null && !Array.isArray(value);
-
-/** 장부의 jsonb 가 복사본의 모양인지. 둘 때 도메인이 지은 값만 넣으므로 뼈대만 본다 */
-const isSnapshot = (value: unknown): value is WidgetSnapshot =>
-    isRecord(value) && typeof value.appId === "string" && typeof value.appName === "string" && typeof value.tool === "string" && typeof value.resourceUri === "string"
-    && (value.flavor === "mcp-app" || value.flavor === "openai") && isRecord(value.input) && isRecord(value.resource) && typeof value.resource.html === "string";
-
+/** 장부의 jsonb 는 도메인의 Schema 로 다시 읽는다(`readSnapshot`). 모양이 틀린 행은 돌려주지 않는다 */
 const toShare = (row: ShareRow): WidgetShare | undefined =>
-    isSnapshot(row.snapshot)
-        ? { id: row.id, sessionId: row.session_id, toolUseId: row.tool_use_id, createdBy: row.created_by, createdAt: iso(row.created_at), updatedAt: iso(row.updated_at), snapshot: row.snapshot }
-        : undefined;
+{
+    const snapshot = readSnapshot(row.snapshot);
+
+    return snapshot === undefined
+        ? undefined
+        : { id: row.id, sessionId: row.session_id, toolUseId: row.tool_use_id, createdBy: row.created_by, createdAt: iso(row.created_at), updatedAt: iso(row.updated_at), snapshot };
+};
 
 export const postgresWidgetShares = ({ rows }: Database): WidgetShareStore => ({
     saveWidgetShare: async (tenantId, input) =>

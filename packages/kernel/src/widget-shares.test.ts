@@ -201,6 +201,20 @@ describe("앱 화면 공유", () =>
         expect(await widgetShare(theirsId, seoyeon)).toEqual({ ok: false, reason: "missing" });
     });
 
+    it("공유를 만든 사람이 조직에서 빠지면 그 공유는 404 다 — 공유는 만든 사람이 조직에 있는 동안만 산다", async () =>
+    {
+        const leaver = { userId: "00000000-0000-4000-8000-0000000006a4", name: "최하늘" };
+
+        await env.store.ensureMember(jisu.tenantId, { userId: leaver.userId, role: "member", name: leaver.name }, NOW.toISOString());
+
+        const shared = await shareWidget(await sessionWithWidget(), "toolu_board", { confirm: false }, person(jisu.tenantId, leaver), NOW);
+        const shareId = shared.ok ? shared.value.id : "";
+
+        expect(await widgetShare(shareId, seoyeon)).toMatchObject({ ok: true, value: { createdByName: "최하늘" } });
+        await env.store.removeMember(jisu.tenantId, leaver.userId, NOW.toISOString());
+        expect(await widgetShare(shareId, seoyeon)).toEqual({ ok: false, reason: "missing" });
+    });
+
     it("공유한 화면을 열 때 앱 서버를 부르지 않는다 — 보기만 하는 화면이고 공유를 연 사람의 자격으로 앱 서버를 부르지 않는다. 앱을 지워도 공유는 열린다", async () =>
     {
         const shared = await shareWidget(await sessionWithWidget(), "toolu_board", { confirm: false }, jisu, NOW);

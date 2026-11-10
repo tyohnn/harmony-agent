@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import { audienceOf, channelVisibility, type WidgetShare } from "@os-playground/agents";
-import { shareNeedsConfirm, snapshotOf, type ShareSource } from "@os-playground/apps";
+import { canRevokeShare, shareNeedsConfirm, snapshotOf, type ShareSource } from "@os-playground/apps";
 import type { SessionEvent } from "@os-playground/session";
 
 import { rosterOf, seatOf } from "./access";
@@ -19,13 +19,14 @@ import { withSessionCredentials } from "./session-spec";
  *    부르지 않는다. 원래 세션이 이어지거나 지워져도, 앱을 지워도 공유한 모습 그대로다.
  * ⚠ **조직보다 좁은 자리(DM · 비공개 채널)의 화면은 확인을 받아야 공유한다**(`needs-confirm`, 도메인의 `shareNeedsConfirm`). 그 대화를 볼 수 없는 사람도
  *    화면의 내용을 보게 되기 때문이다.
- * ⚠ 공유는 같은 조직의 사람 누구나 본다. 다른 조직의 사람에게는 `missing` 이다. 거두는 사람은 만든 사람과 조직 소유자다.
+ * ⚠ 공유는 같은 조직의 사람 누구나 본다. 다른 조직의 사람에게는 `missing` 이다. 만든 사람이 조직에서 빠지면 `missing` 이다.
+ *    끝내는 사람은 만든 사람과 조직 소유자다(도메인의 `canRevokeShare`).
  */
 export type WidgetShareFailure = "missing" | "forbidden" | "needs-confirm" | "too-large" | "unavailable";
 
 export type WidgetShareOutcome<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly reason: WidgetShareFailure };
 
-/** 화면에 보일 공유. 만든 사람의 이름을 붙인다. 조직에서 빠진 사람은 「알 수 없는 사람」이다 */
+/** 화면에 보일 공유. 만든 사람의 이름을 붙인다 */
 export interface WidgetShareView extends WidgetShare
 {
     readonly createdByName: string;
@@ -33,11 +34,23 @@ export interface WidgetShareView extends WidgetShare
 
 const fail = (reason: WidgetShareFailure): WidgetShareOutcome<never> => ({ ok: false, reason });
 
-const viewOf = async (share: WidgetShare, config: KernelConfig): Promise<WidgetShareView> =>
+/**
+ * 만든 사람의 이름을 붙인 공유. 만든 사람이 조직에서 빠졌으면 없다.
+ *
+ * ⚠ 공유는 만든 사람이 조직에 있는 동안만 산다(보안 리뷰 2026-11-10). 빠진 사람이 남긴 화면이 그 사람의 범위를 넘어 남지 않게 한다.
+ */
+const viewOf = async (share: WidgetShare, config: KernelConfig): Promise<WidgetShareView | undefined> =>
 {
-    const members = await config.store.listMembers(config.tenantId);
+    const member = (await config.store.listMembers(config.tenantId)).find((each) => each.userId === share.createdBy);
 
-    return { ...share, createdByName: members.find((member) => member.userId === share.createdBy)?.name || "알 수 없는 사람" };
+    return member === undefined ? undefined : { ...share, createdByName: member.name || "이름 없는 사람" };
+};
+
+const shown = async (share: WidgetShare | undefined, config: KernelConfig): Promise<WidgetShareOutcome<WidgetShareView>> =>
+{
+    const view = share === undefined ? undefined : await viewOf(share, config);
+
+    return view === undefined ? fail("missing") : { ok: true, value: view };
 };
 
 /** 그 세션의 넓이. 조직의 세션 · 공개 채널 · 비공개 채널 · 한 사람의 DM 가운데 하나다 */
@@ -106,7 +119,7 @@ export const shareWidget = async (sessionId: string, toolUseId: string, input: {
 
     const saved = await config.store.saveWidgetShare(config.tenantId, { id: randomUUID(), sessionId, toolUseId, createdBy: person.userId, snapshot: made.snapshot, now: now.toISOString() });
 
-    return saved === undefined ? fail("missing") : { ok: true, value: await viewOf(saved, config) };
+    return shown(saved, config);
 };
 
 /** 부른 사람이 그 화면을 공유했으면 그 공유. 볼 수 없는 세션이면 `undefined` 다 */
@@ -129,9 +142,7 @@ export const myWidgetShare = async (sessionId: string, toolUseId: string, config
  */
 export const widgetShare = async (shareId: string, config: KernelConfig): Promise<WidgetShareOutcome<WidgetShareView>> =>
 {
-    const share = personOf(config) === undefined ? undefined : await config.store.getWidgetShare(config.tenantId, shareId);
-
-    return share === undefined ? fail("missing") : { ok: true, value: await viewOf(share, config) };
+    return shown(personOf(config) === undefined ? undefined : await config.store.getWidgetShare(config.tenantId, shareId), config);
 };
 
 /** 공유를 거둔다. 만든 사람과 조직 소유자만 거둔다 */
@@ -145,7 +156,7 @@ export const revokeShare = async (shareId: string, config: KernelConfig): Promis
         return fail("missing");
     }
 
-    if (share.createdBy !== person.userId && !(config.principal.kind === "person" && config.principal.role === "owner"))
+    if (!canRevokeShare(share, { userId: person.userId, owner: config.principal.kind === "person" && config.principal.role === "owner" }))
     {
         return fail("forbidden");
     }
