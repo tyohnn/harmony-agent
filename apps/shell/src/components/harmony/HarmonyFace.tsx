@@ -4,6 +4,9 @@ import { useEffect, useId, useRef } from "react";
 
 import { BODIES, droplet, dropletRadius, EXPRESSIONS, step, type Body, type Expression, type HarmonyMood } from "@/lib/harmonyFace";
 
+/** 작은 얼굴이 한 틀을 그리는 간격(초당 약 15틀) */
+const SMALL_FRAME_MS = 66;
+
 /**
  * 하모니의 얼굴(두 물방울). 사람의 방울과 AI 의 방울이 맞닿아 출렁이고, 일을 끝내면 하나로 합쳐진다. 규칙은 `lib/harmonyFace.ts`.
  *
@@ -14,8 +17,6 @@ import { BODIES, droplet, dropletRadius, EXPRESSIONS, step, type Body, type Expr
  * ⚠ 움직임 줄이기면 흔들림 없이 그 표정의 첫 모양으로 선다. 화면에 보이지 않거나 탭이 숨으면 틀을 돌리지 않는다.
  * ⚠ 흐림 필터는 그릴 때마다 비싸다. 사이드바처럼 늘 보이는 작은 얼굴은 초당 15틀만 그린다(`SMALL_FRAME_MS`).
  */
-const SMALL_FRAME_MS = 66;
-
 export function HarmonyFace({ mood = "idle", size = 20, className, label }: {
     readonly mood?: HarmonyMood;
     readonly size?: number;
@@ -36,7 +37,11 @@ export function HarmonyFace({ mood = "idle", size = 20, className, label }: {
     const mouth = useRef<SVGPathElement>(null);
     const moodRef = useRef(mood);
 
-    moodRef.current = mood;
+    // 그리는 틀이 다음 틀부터 새 표정을 읽는다. 렌더 중에는 ref 를 고치지 않는다
+    useEffect(() =>
+    {
+        moodRef.current = mood;
+    }, [mood]);
 
     useEffect(() =>
     {
