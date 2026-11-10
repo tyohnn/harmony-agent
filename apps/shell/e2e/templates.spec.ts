@@ -70,7 +70,7 @@ test.describe("팀 템플릿", () =>
         await expect(page.getByRole("navigation", { name: "이동 경로" })).toContainText(`사용자 지정/템플릿/${team}`);
         await expect(page.getByRole("tab")).toHaveText(["구성", "팀원", "일정", "공간 틀", "버전 기록"]);
         await expect(page.getByRole("combobox", { name: "버전" })).toHaveValue("1");
-        await expect(page.getByRole("list", { name: "사용자 지정 메뉴" }).getByRole("link", { name: "팀 템플릿" })).toHaveAttribute("data-active");
+        await expect(page.getByRole("navigation", { name: "이동 경로" }).getByRole("link", { name: "사용자 지정" })).toBeVisible();
 
         // 구성: 설명 · 채울 칸 · 필요한 앱 · 승인 자리
         const general = page.getByRole("region", { name: "일반" });
@@ -157,7 +157,7 @@ test.describe("팀 템플릿", () =>
         await expect(diff.getByRole("table", { name: "v1 → v2 차이" })).toContainText('"description": "주간 콘텐츠를 기획하고 쓰는 팀"');
 
         // 템플릿 목록에 선다
-        await page.getByRole("list", { name: "사용자 지정 메뉴" }).getByRole("link", { name: "팀 템플릿" }).click();
+        await page.getByRole("navigation", { name: "이동 경로" }).getByRole("link", { name: "템플릿", exact: true }).click();
         await expect(page.getByRole("table", { name: "템플릿" }).getByRole("row", { name: new RegExp(team) })).toContainText("v2");
         await page.goto(templateUrl);
 
