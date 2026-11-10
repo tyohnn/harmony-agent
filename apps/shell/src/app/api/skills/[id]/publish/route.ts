@@ -12,8 +12,14 @@ const Body = Schema.Struct({ categories: Schema.optionalKey(Schema.Array(Schema.
 
 export const POST = asPerson(async (request, { params }: { params: Promise<{ id: string }> }, kernel): Promise<Response> =>
 {
-    const body = Schema.decodeUnknownSync(Body)(await request.json().catch(() => ({})));
-    const made = await submitSkillToStore((await params).id, body.categories ?? [], kernel);
+    const body = Schema.decodeUnknownOption(Body)(await request.json().catch(() => ({})));
+
+    if (body._tag === "None")
+    {
+        return Response.json({ error: "카테고리는 글의 목록으로 보내 주세요." }, { status: 400 });
+    }
+
+    const made = await submitSkillToStore((await params).id, body.value.categories ?? [], kernel);
 
     return made.ok ? Response.json({ id: made.value.id, status: made.value.status }, { status: 201 }) : Response.json({ error: made.reason }, { status: made.status });
 });

@@ -14,7 +14,7 @@ import { PendingSection } from "./Pending";
  * 루트 메뉴(에이전트 · 팀 · 앱 · 드라이브) 아래 화면의 틀. 위쪽 머리 줄 없이 화면 제목(`PageHeader`)과 본문만 선다(2026-11-09).
  *
  * ⚠ 두 모양이다. `ScreenFrame` 은 본문을 가운데로 모으고 머리를 `PageHeader`(제목 · 단추)로 세운다.
- *    `FillScreenFrame` 은 본문을 모으지 않고 여백 없이 판을 다 쓴다(드라이브처럼 칸이 둘로 나뉘는 화면). 
+ *    `FillScreenFrame` 은 본문을 모으지 않고 여백 없이 판을 다 쓴다(드라이브처럼 칸이 둘로 나뉘는 화면).
  */
 function CenteredBody({ children }: { readonly children: ReactNode })
 {
