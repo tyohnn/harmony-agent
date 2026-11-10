@@ -38,6 +38,15 @@ export const relayNotice = (view: SessionView, event: Extract<SessionEvent, { ki
         return { ...view, turns: [...view.turns, { kind: "notice", id: `done:${event.toolUseId}`, text: result === "" ? "완료했어요" : `완료했어요: ${result}` }] };
     }
 
+    // ⚠ 메모리 도구가 메모리에 쓰면 그 자리에서 알린다(2026-11-09). 메모리를 드라이브의 `memory/` 와 메모리 도구로 옮긴 뒤로는 차례 끝의 `memory.written` 을
+    //    내는 곳이 없어, 이 알림이 실물 세션에서 서지 않았다. 지우기 · 읽기는 「적었다」가 아니라 알리지 않는다
+    const written = !event.isError && call?.status === "succeeded" ? memoryWritten(call.name, call.input) : undefined;
+
+    if (written !== undefined)
+    {
+        return { ...view, turns: [...view.turns, { kind: "notice", id: `memory:${event.toolUseId}`, text: `메모리에 적었어요 · ${memoryLabel(written)}` }] };
+    }
+
     if (event.isError || call === undefined || call.status !== "succeeded" || !RELAY_TOOLS.has(call.name))
     {
         return view;
@@ -46,6 +55,23 @@ export const relayNotice = (view: SessionView, event: Extract<SessionEvent, { ki
     const to = relayedTo(event.output);
 
     return { ...view, turns: [...view.turns, { kind: "notice", id: `relayed:${event.toolUseId}`, text: to === undefined ? "말을 전했어요" : `${to}에게 전했어요` }] };
+};
+
+/** 메모리 도구 가운데 메모리에 쓰는 것과 그 경로가 든 입력 칸 */
+const MEMORY_WRITES: Readonly<Record<string, string>> = {
+    mcp__os__memory_create: "path",
+    mcp__os__memory_str_replace: "path",
+    mcp__os__memory_insert: "path",
+    mcp__os__memory_rename: "new_path",
+};
+
+/** 메모리 도구가 쓴 파일의 자리 안 경로(`/memories/<자리>/` 를 뗀 것). 쓰는 도구가 아니면 `undefined` 다 */
+const memoryWritten = (name: string, input: Readonly<Record<string, unknown>>): string | undefined =>
+{
+    const field = MEMORY_WRITES[name];
+    const path = field === undefined ? undefined : input[field];
+
+    return typeof path === "string" ? path.replace(/^\/memories\/(?:team\/[^/]+|[^/]+)\//u, "") : undefined;
 };
 
 /** 대화의 메모리 줄에 서는 이름. `MEMORY.md` 는 「핵심 메모리」, 나머지는 `memory/` 와 확장자 `.md` 를 뗀다 */
