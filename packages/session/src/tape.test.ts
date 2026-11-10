@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { decodeScenario, drifted, mergeDeltas, neutralize, pickCall, placeOf, requestKeys, requestShape, restore, scenarioHash, sessionOpeners, TAPE_PLACE, type TapeCall } from "./tape";
+import { decodeScenario, drifted, idLabels, labelIds, mergeDeltas, neutralize, pickCall, placeOf, requestKeys, requestShape, restore, scenarioHash, sessionOpeners, TAPE_PLACE, unlabelIds, type TapeCall } from "./tape";
 
 /**
  * 테이프(2026-11-09, `docs/decisions/2026-11-09-녹취는-모델-대리-창구에서-뜨고-재생은-도구를-진짜로-돌린다.md`).
@@ -82,6 +82,82 @@ describe("테이프의 경로", () =>
     {
         expect(blocksOf(mergeDeltas(toolStream))).toEqual(blocksOf(toolStream));
         expect(mergeDeltas("{\"type\":\"message\"}")).toBe("{\"type\":\"message\"}");
+    });
+});
+
+describe("테이프의 장부 번호", () =>
+{
+    const MARKETING = "970c6282-2de5-401a-a850-a3beffc1d4b4";
+    const SALES = "1f0d9bde-c084-48d7-a3bd-ed3039262592";
+    const NOW = "252d8464-08a4-46da-8a5c-dc22d032dc7e";
+
+    /** 도구 결과 하나를 마지막 말로 실은 요청 */
+    const withResult = (system: string, result: unknown): string => JSON.stringify({
+        model: "claude-haiku-5-5",
+        system,
+        messages: [
+            { role: "user", content: [{ type: "text", text: "마케팅 팀의 드라이브 공간에 메모를 써 줘" }] },
+            { role: "assistant", content: [{ type: "tool_use", id: "toolu_1", name: "mcp__os__drive_list", input: {} }] },
+            { role: "user", content: [{ type: "tool_result", tool_use_id: "toolu_1", content: [{ type: "text", text: JSON.stringify(result) }] }] },
+        ],
+    });
+    const spaces = (marketing: string, sales: string): unknown => ({ spaces: [{ space: "org", name: "공용" }, { space: `team:${marketing}`, name: "마케팅" }, { space: `team:${sales}`, name: "영업" }] });
+    const write = (id: string): string => sse({ type: "content_block_delta", index: 0, delta: { type: "input_json_delta", partial_json: `{"space":"team:${id}","path":"메모.md"}` } });
+
+    it("응답의 장부 번호를 같은 요청의 도구 결과에서 그 번호와 짝지은 이름으로 바꿔 적는다(team:{{id:마케팅}})", () =>
+    {
+        const labels = idLabels(withResult("", spaces(MARKETING, SALES)));
+
+        expect(labelIds(write(MARKETING), labels)).toContain("team:{{id:마케팅}}");
+        expect(labelIds(write(MARKETING), labels)).not.toContain(MARKETING);
+    });
+
+    it("이름이 없는 번호는 요청에 처음 나온 차례로 적는다({{id:#1}})", () =>
+    {
+        const labels = idLabels(withResult(`채널 team:${NOW} 의 코디네이터다`, spaces(MARKETING, SALES)));
+
+        expect(labelIds(write(NOW), labels)).toContain("team:{{id:#1}}");
+    });
+
+    it("같은 이름이 두 번호에 붙으면 이름 대신 차례로 적는다", () =>
+    {
+        const twins = { spaces: [{ space: `team:${MARKETING}`, name: "마케팅" }, { space: `team:${SALES}`, name: "마케팅" }] };
+        const labels = idLabels(withResult("", twins));
+
+        expect(labelIds(write(SALES), labels)).toContain("team:{{id:#2}}");
+    });
+
+    it("요청에 없던 번호는 바꾸지 않는다(모델이 지어낸 번호)", () =>
+    {
+        const labels = idLabels(withResult("", spaces(MARKETING, SALES)));
+
+        expect(labelIds(write(NOW), labels)).toContain(`team:${NOW}`);
+    });
+
+    it("재생은 지금 요청에서 같은 이름표의 번호로 되돌리고 접두(team: · project:)는 그대로 둔다", () =>
+    {
+        const recorded = labelIds(write(MARKETING), idLabels(withResult("", spaces(MARKETING, SALES))));
+        const replayed = unlabelIds(recorded, idLabels(withResult("", spaces(NOW, SALES))));
+
+        expect(replayed).toBe(write(NOW));
+    });
+
+    it("지금 요청에 그 이름표가 없으면 자리표시를 그대로 두어, 도구가 없는 자리라고 거절하게 한다", () =>
+    {
+        const recorded = labelIds(write(MARKETING), idLabels(withResult("", spaces(MARKETING, SALES))));
+        const replayed = unlabelIds(recorded, idLabels(withResult("", { spaces: [{ space: `team:${SALES}`, name: "영업" }] })));
+
+        expect(replayed).toContain("team:{{id:마케팅}}");
+    });
+
+    it("짝짓기 열쇠(마지막 말)의 장부 번호는 자리표시로 바꿔 견준다", () =>
+    {
+        const recorded = requestKeys("v1/messages", withResult("", spaces(MARKETING, SALES)));
+        const replayed = requestKeys("v1/messages", JSON.stringify({ model: "claude-haiku-5-5", messages: [{ role: "user", content: `team:${NOW} 에 써 줘` }] }));
+        const before = requestKeys("v1/messages", JSON.stringify({ model: "claude-haiku-5-5", messages: [{ role: "user", content: `team:${MARKETING} 에 써 줘` }] }));
+
+        expect(replayed.lastUser).toBe(before.lastUser);
+        expect(recorded.lastUser).not.toContain("970c");
     });
 });
 
