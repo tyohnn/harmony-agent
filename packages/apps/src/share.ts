@@ -1,3 +1,5 @@
+import { Option, Schema } from "effect";
+
 import type { HostAction } from "./bridge";
 
 /**
@@ -28,27 +30,60 @@ export interface SnapshotResource
     readonly meta?: unknown;
 }
 
-/** 공유한 때의 화면 하나 */
-export interface WidgetSnapshot
-{
-    readonly appId: string;
-    readonly appName: string;
-    readonly tool: string;
-    readonly resourceUri: string;
-    readonly flavor: "mcp-app" | "openai";
-    readonly input: Readonly<Record<string, unknown>>;
-    readonly result: unknown;
-    readonly toolMeta?: unknown;
-    readonly state?: unknown;
-    readonly resource: SnapshotResource;
-}
+/** 공유한 때의 화면 하나. 장부에서 읽을 때 이 모양으로 다시 읽는다(`readSnapshot`) */
+export const WidgetSnapshotSchema = Schema.Struct({
+    appId: Schema.String,
+    appName: Schema.String,
+    tool: Schema.String,
+    resourceUri: Schema.String,
+    flavor: Schema.Literals(["mcp-app", "openai"]),
+    input: Schema.Record(Schema.String, Schema.Unknown),
+    result: Schema.Unknown,
+    toolMeta: Schema.optionalKey(Schema.Unknown),
+    state: Schema.optionalKey(Schema.Unknown),
+    resource: Schema.Struct({ html: Schema.String, mimeType: Schema.optionalKey(Schema.String), meta: Schema.optionalKey(Schema.Unknown) }),
+});
+
+export type WidgetSnapshot = typeof WidgetSnapshotSchema.Type;
+
+/** 장부 · 창구에서 읽은 복사본. 모양이 틀리면 없다 */
+export const readSnapshot = (value: unknown): WidgetSnapshot | undefined => Option.getOrUndefined(Schema.decodeUnknownOption(WidgetSnapshotSchema)(value));
 
 /** 복사본의 상한(UTF-8 로 적은 JSON 의 바이트). 공유 표가 앱 결과의 창고가 되지 않게 한다 */
 export const SNAPSHOT_MAX = 1_000_000;
 
 export type SnapshotOutcome = { readonly ok: true; readonly snapshot: WidgetSnapshot } | { readonly ok: false; readonly reason: "too-large" };
 
-/** 공유할 복사본을 짓는다. 상한을 넘으면 짓지 않는다 */
+const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> => typeof value === "object" && value !== null && !Array.isArray(value);
+
+const without = (value: unknown, keys: ReadonlyArray<string>): unknown =>
+    (isRecord(value) ? Object.fromEntries(Object.entries(value).filter(([key]) => !keys.includes(key))) : value);
+
+/**
+ * 공유할 틀의 `_meta`. 연결 · 프레임 도메인(`ui.csp.connectDomains` · `frameDomains`, `openai/widgetCSP` 의 `connect_domains` · `frame_domains`)과
+ * 권한(`ui.permissions`, 카메라 등)을 걷고 자산 도메인과 나머지는 그대로 둔다.
+ *
+ * ⚠ 공유한 화면은 보기만 하므로 바깥으로 요청할 일이 없다. 열어 두면 앱의 스크립트가 누가 언제 공유를 열었는지 앱 서버로 보낼 수 있고, 앱을 지운 뒤에도 그렇다
+ *    (보안 리뷰 2026-11-10). 서버가 서명하는 CSP · allow 와 화면 문서의 CSP 가 모두 이 값에서 나와 한 곳에서 함께 좁아진다.
+ */
+const sharedMeta = (meta: unknown): unknown =>
+{
+    if (!isRecord(meta))
+    {
+        return meta;
+    }
+
+    const ui = isRecord(meta.ui) ? { ...without(meta.ui, ["permissions"]) as Readonly<Record<string, unknown>>, ...(isRecord(meta.ui.csp) ? { csp: without(meta.ui.csp, ["connectDomains", "frameDomains"]) } : {}) } : undefined;
+    const legacy = meta["openai/widgetCSP"];
+
+    return {
+        ...meta,
+        ...(ui === undefined ? {} : { ui }),
+        ...(isRecord(legacy) ? { "openai/widgetCSP": without(legacy, ["connect_domains", "frame_domains"]) } : {}),
+    };
+};
+
+/** 공유할 복사본을 짓는다. 틀의 `_meta` 는 바깥 요청을 걷은 것으로 둔다(`sharedMeta`). 상한을 넘으면 짓지 않는다 */
 export const snapshotOf = (widget: SharedWidget, state: unknown, resource: SnapshotResource, appName: string): SnapshotOutcome =>
 {
     const snapshot: WidgetSnapshot = {
@@ -61,7 +96,7 @@ export const snapshotOf = (widget: SharedWidget, state: unknown, resource: Snaps
         result: widget.result,
         ...(widget.toolMeta === undefined ? {} : { toolMeta: widget.toolMeta }),
         ...(state === undefined ? {} : { state }),
-        resource,
+        resource: { ...resource, ...(resource.meta === undefined ? {} : { meta: sharedMeta(resource.meta) }) },
     };
 
     return new TextEncoder().encode(JSON.stringify(snapshot)).length > SNAPSHOT_MAX ? { ok: false, reason: "too-large" } : { ok: true, snapshot };
@@ -69,6 +104,10 @@ export const snapshotOf = (widget: SharedWidget, state: unknown, resource: Snaps
 
 /** 화면이 뜬 세션의 넓이. 조직 전체(배포의 조직 세션) · 공개 채널 · 비공개 채널 · 한 사람(DM) 가운데 하나다 */
 export type ShareSource = "org" | "public-channel" | "private-channel" | "person";
+
+/** 공유를 끝낼 수 있는가. 만든 사람과 조직 소유자다 */
+export const canRevokeShare = (share: { readonly createdBy: string }, viewer: { readonly userId: string; readonly owner: boolean }): boolean =>
+    viewer.owner || share.createdBy === viewer.userId;
 
 /** 조직에 공유할 때 사람에게 확인을 받아야 하는가. 그 대화를 볼 수 없는 사람이 생기면 받는다 */
 export const shareNeedsConfirm = (source: ShareSource): boolean => source === "private-channel" || source === "person";

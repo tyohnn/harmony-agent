@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { SNAPSHOT_MAX, shareNeedsConfirm, sharedViewAllows, snapshotOf, type SharedWidget } from "./share";
+import { allowOf } from "./sandbox";
+import { canRevokeShare, readSnapshot, SNAPSHOT_MAX, shareNeedsConfirm, sharedViewAllows, snapshotOf, type SharedWidget } from "./share";
+import { cspOf } from "./widget";
 
 const widget: SharedWidget = {
     appId: "sample-todo",
@@ -42,6 +44,34 @@ describe("화면 공유의 복사본", () =>
         });
     });
 
+    it("공유한 화면은 바깥으로 요청하지 못한다 — 복사본의 틀은 연결 · 프레임 도메인과 권한(카메라 등)을 걷고 자산 도메인만 남긴다. 앱을 지워도 누가 언제 열었는지 앱 서버가 알지 못하게", () =>
+    {
+        const meta = {
+            ui: { domain: "https://sample-todo.example.com", csp: { connectDomains: ["https://api.example.com"], resourceDomains: ["https://cdn.example.com"], frameDomains: ["https://embed.example.com"] }, permissions: { camera: {} } },
+            "openai/widgetCSP": { connect_domains: ["https://legacy.example.com"], resource_domains: ["https://legacy-cdn.example.com"], redirect_domains: ["https://back.example.com"] },
+        };
+        const made = snapshotOf(widget, undefined, { html: "<p>보드</p>", meta }, "할 일 카드");
+        const shared = made.ok ? made.snapshot.resource.meta : undefined;
+
+        expect(cspOf(shared)).toContain("connect-src 'none'");
+        expect(cspOf(shared)).toContain("frame-src 'none'");
+        expect(cspOf(shared)).toContain("https://cdn.example.com");
+        expect(cspOf(shared)).toContain("https://legacy-cdn.example.com");
+        expect(allowOf(shared)).toBe("");
+        expect(shared).toMatchObject({ ui: { domain: "https://sample-todo.example.com" } });
+    });
+
+    it("장부에서 읽은 복사본은 Effect Schema 로 다시 읽고, 모양이 틀리면 없는 것으로 본다", () =>
+    {
+        const made = snapshotOf(widget, { selected: "milk" }, resource, "할 일 카드");
+        const snapshot = made.ok ? made.snapshot : undefined;
+
+        expect(readSnapshot(JSON.parse(JSON.stringify(snapshot)))).toEqual(snapshot);
+        expect(readSnapshot({ ...snapshot, flavor: "chatgpt" })).toBeUndefined();
+        expect(readSnapshot({ ...snapshot, resource: {} })).toBeUndefined();
+        expect(readSnapshot("보드")).toBeUndefined();
+    });
+
     it("복사본은 1MB 까지 받고 넘으면 공유하지 않는다 — 공유 표가 앱 결과의 창고가 되지 않게", () =>
     {
         // 「가」는 UTF-8 로 3바이트다
@@ -61,6 +91,13 @@ describe("화면 공유의 판정", () =>
         expect(shareNeedsConfirm("private-channel")).toBe(true);
         expect(shareNeedsConfirm("public-channel")).toBe(false);
         expect(shareNeedsConfirm("org")).toBe(false);
+    });
+
+    it("공유를 끝낼 수 있는 사람은 만든 사람과 조직 소유자다. 다른 구성원은 끝내지 못한다", () =>
+    {
+        expect(canRevokeShare({ createdBy: "u1" }, { userId: "u1", owner: false })).toBe(true);
+        expect(canRevokeShare({ createdBy: "u1" }, { userId: "u2", owner: true })).toBe(true);
+        expect(canRevokeShare({ createdBy: "u1" }, { userId: "u2", owner: false })).toBe(false);
     });
 
     it("공유한 화면은 도구 부르기 · 상태 저장 · 말 보내기 · 파일 올리기 · 표시 방식 바꾸기를 거절하고, 바깥 링크 열기만 사람에게 묻는다 — 보기만 하는 화면이다", () =>
