@@ -1,5 +1,5 @@
 import { readSnapshot } from "@os-playground/apps";
-import type { WidgetShare, WidgetShareStore } from "@os-playground/agents";
+import { WIDGET_SHARE_LIST_MAX, type WidgetShare, type WidgetShareStore } from "@os-playground/agents";
 
 import { iso, type Database } from "./postgres-db";
 
@@ -91,6 +91,12 @@ export const postgresWidgetShares = ({ rows }: Database): WidgetShareStore => ({
         );
 
         return found === undefined ? undefined : toShare(found);
+    },
+    listWidgetShares: async (tenantId) =>
+    {
+        const found = await rows<ShareRow>("select * from os.widget_share where tenant_id = $1 order by updated_at desc, id limit $2", [tenantId, WIDGET_SHARE_LIST_MAX]);
+
+        return found.map(toShare).filter((share): share is WidgetShare => share !== undefined);
     },
     deleteWidgetShare: async (tenantId, shareId) =>
     {
