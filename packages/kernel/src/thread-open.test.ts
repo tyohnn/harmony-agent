@@ -147,7 +147,7 @@ describe("DM 에서 여는 스레드", () =>
         const { dm, deployment } = await openDm();
         const outcome = await threadOpen.call({ title: "카피 맡기기", brief: "가을 카피를 써 줘", member: "카피" }, { sessionId: dm, instanceId: deployment }, config);
 
-        expect(outcome).toEqual({ ok: false, message: expect.stringContaining("DM 의 스레드는") });
+        expect(outcome).toEqual({ ok: false, message: expect.stringContaining("DM의 스레드는") });
         expect(await dmThreadsOf(dm, config)).toEqual([]);
     });
 

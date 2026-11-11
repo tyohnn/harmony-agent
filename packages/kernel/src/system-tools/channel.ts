@@ -27,8 +27,8 @@ import { relayMark, relayOrStop, turnChain } from "./relay-chain";
  *   채우면 그 채널의 팀원에게 맡긴다. 판정은 도메인의 `threadOpenPlan` 이다. 맡길 때 어느 채널을 맡았는지는 부를 때마다 그 채널의 코디네이터인지로 다시 판정한다.
  * - 자기 스레드는 사람이 말한 차례에서만 연다. 스레드 끝 알림 · 시계가 깨운 차례에서 열면 스레드 끝 → 깨우기 → 새 스레드의 고리가 사람 없이 돈다.
  * - 채널 요약을 고치던 `summary.update` 는 걷었다(2026-11-06). 채널의 핵심 메모리(`memory/MEMORY.md`)는 코디네이터가 메모리 도구로 고친다(`./memory.ts`).
- * - `thread.open` 이 보내는 위임장도 에이전트끼리 전하는 말이라 사슬을 센다(10c-4, `relay-chain.ts`). 자기 스레드도 지난 `dm.thread` 처럼 같은 길을 지난다. 세지 않으면 채널 세션이 받은 말마다
- *   새 스레드를 열어 고리를 끊지 못한다.
+ * - `thread.open` 이 팀원에게 보내는 위임장도 에이전트끼리 전하는 말이라 사슬을 센다(10c-4, `relay-chain.ts`). 자기 스레드는 세지 않고 연 차례의 사슬을 그대로 싣는다.
+ *   다른 에이전트에게 넘긴 것이 아니기 때문이다. 자기 스레드의 고리는 사슬이 아니라 「사람이 말한 차례에서만 연다」가 막는다. 전한 말 · 알림으로 깨운 차례는 열지 못한다.
  *
  * ⚠ **구성원이 아닌 채널은 거절이 아니라 「찾지 못했다」로 답한다.** 남의 채널이 있다는 것도 알리지 않는다. 드라이브 도구와 같다.
  * ⚠ **에이전트는 그 대화를 보는 사람이 볼 수 없는 채널을 꺼내지 않는다(12b).** 구성원인 채널 가운데서도 그 세션의 청중이 함께 볼 수 있는
@@ -325,8 +325,8 @@ const seatOfCaller = async (caller: ToolCaller, config: KernelConfig): Promise<{
 };
 
 const NOT_HUMAN_TURN = "사람이 말한 차례에서만 자기 스레드를 열 수 있어요. 결과는 이 대화의 답으로 남겨 주세요.";
-const DM_MEMBER = "DM 의 스레드는 이 에이전트 자신의 것이에요. 자기 스레드를 열려면 member 를 비우고, 팀원에게 맡기려면 channel 에 맡을 채널을 함께 적어 주세요.";
-const DM_CHANNEL = "자기 스레드는 이 DM 에 열려요. channel 을 비우고 다시 불러 주세요. 그 채널의 팀원에게 맡기려면 member 를 함께 적어 주세요.";
+const DM_MEMBER = "DM의 스레드는 이 에이전트 자신의 것이에요. 자기 스레드를 열려면 member 를 비우고, 팀원에게 맡기려면 channel 에 맡을 채널을 함께 적어 주세요.";
+const DM_CHANNEL = "자기 스레드는 이 DM에 열려요. channel 을 비우고 다시 불러 주세요. 그 채널의 팀원에게 맡기려면 member 를 함께 적어 주세요.";
 const REFUSALS = { "dm-member": DM_MEMBER, "dm-channel": DM_CHANNEL, woken: NOT_HUMAN_TURN } as const;
 const NO_CHANNEL_GIVEN = "어느 채널에 열지 몰라요. channel 을 적어 주세요.";
 
