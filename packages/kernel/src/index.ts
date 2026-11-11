@@ -121,7 +121,7 @@ export type { AppEventResult } from "./app-event-inbox";
 export { appApiUrl, appMessages, grantHeaders, grantTenant, messagesUrl, publicUrl, SESSION_META, sessionGrant, verifyGrant } from "./grants";
 export type { MessagesResult, SessionGrant } from "./grants";
 export { widgetAction, widgetGrant } from "./widgets";
-export { deleteThread, editComment, openThread, replyThread, resolveThread, widgetThreads } from "./widget-comments";
+export { deleteThread, editComment, openThread, replyThread, resolveThread, widgetCommentsVersion, widgetThreads } from "./widget-comments";
 export { myWidgetShare, revokeShare, sharedWidgets, shareWidget, widgetShare, type SharedWidgetRow, type WidgetShareFailure, type WidgetShareOutcome, type WidgetShareView } from "./widget-shares";
 export { publicShare, publishShare, setSharePolicy, sharePolicy, unpublishShare, type PublishedShare, type SharePolicyView } from "./widget-share-links";
 export type { CommentFailure, CommentOutcome, ThreadListQuery } from "./widget-comments";
