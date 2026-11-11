@@ -136,8 +136,12 @@
     "apps/shell/e2e/widening.spec.ts": {
         "tests": 1
     },
+    "apps/shell/e2e/widget-shares.spec.ts": {
+        "tests": 2,
+        "why": "화면 공유(3a)의 e2e 는 다른 사람의 브라우저 문맥에서 셸 밖 출처의 iframe 안에 복사본이 서는지와 공유를 끝낸 뒤의 빈 화면을 잰다. 복사본 · 확인 · 보기만 하는 다리는 packages/apps 의 share.test.ts, 공유 · 보기 · 끝내기의 판정은 kernel 의 widget-shares.test.ts 가 잰다. 공개 링크(3b)의 e2e 는 로그인하지 않은 브라우저 문맥이 로그인 관문을 지나지 않고 /p/<열쇠> 를 여는지, 그 쪽의 noindex · Referrer-Policy 머리, 다른 출처 iframe 안의 복사본, 끈 뒤의 빈 화면을 잰다. 켜고 끌 사람 · 보일 모양은 share.test.ts, 열쇠 · 끄기 · 수명 · 확인은 widget-shares.test.ts 의 「앱 화면 공유의 공개 링크」가 잰다. 공개 링크를 막는 조직 설정(7단계)은 같은 공개 링크 테스트 안에서 막은 뒤 켠 링크가 로그인하지 않은 브라우저에서 닫히는지와 대화 상자의 안내를 잰다. 막기 · 걷기 · 다시 허용은 widget-shares.test.ts 의 「공개 링크의 조직 설정」과 계약 contract-widget-shares.ts 가 잰다"
+    },
     "apps/shell/e2e/widgets.spec.ts": {
-        "tests": 9,
-        "why": "곁칸 · 크게 보기 · 작은 창 사이를 오가도 iframe 이 다시 뜨지 않는지, 층의 화면이 곁칸의 빈 자리 위에 서는지는 브라우저에서만 보인다. 자리와 표시 방식의 대응은 packages/apps 의 place.test.ts 가, 칸의 크기 알림은 frameSync.test.ts 가 잰다. 화면 댓글(2a)의 다른 출처 iframe 안 누름과 핀, 댓글 칸의 자리도 브라우저에서만 보인다. 고정점 · 거르기는 packages/apps 의 comment.test.ts, 판정은 kernel 의 widget-comments.test.ts, 심은 스크립트는 commentShim.test.ts 가 잰다. 댓글로 에이전트 부르기(2b)의 e2e 는 다른 출처 화면 안의 누름에서 단 댓글 · 칸의 @ 이름 채우기 · 차례가 끝난 뒤 스레드 칸에 다시 읽혀 서는 답처럼 브라우저에서만 보이는 것을 잰다. 부르기 · 발췌 · 이름표는 comment.test.ts, 보내기와 답 달기 · 대기열 · 거절은 kernel 의 widget-comment-calls.test.ts 가 잰다. 화면 공유(3a)의 e2e 는 다른 사람의 브라우저 문맥에서 셸 밖 출처의 iframe 안에 복사본이 서는지와 공유를 끝낸 뒤의 빈 화면을 잰다. 복사본 · 확인 · 보기만 하는 다리는 packages/apps 의 share.test.ts, 공유 · 보기 · 끝내기의 판정은 kernel 의 widget-shares.test.ts 가 잰다. 공개 링크(3b)의 e2e 는 로그인하지 않은 브라우저 문맥이 로그인 관문을 지나지 않고 /p/<열쇠> 를 여는지, 그 쪽의 noindex · Referrer-Policy 머리, 다른 출처 iframe 안의 복사본, 끈 뒤의 빈 화면을 잰다. 켜고 끌 사람 · 보일 모양은 share.test.ts, 열쇠 · 끄기 · 수명 · 확인은 widget-shares.test.ts 의 「앱 화면 공유의 공개 링크」가 잰다"
+        "tests": 7,
+        "why": "곁칸 · 크게 보기 · 작은 창 사이를 오가도 iframe 이 다시 뜨지 않는지, 층의 화면이 곁칸의 빈 자리 위에 서는지는 브라우저에서만 보인다. 자리와 표시 방식의 대응은 packages/apps 의 place.test.ts 가, 칸의 크기 알림은 frameSync.test.ts 가 잰다. 화면 댓글(2a)의 다른 출처 iframe 안 누름과 핀, 댓글 칸의 자리도 브라우저에서만 보인다. 고정점 · 거르기는 packages/apps 의 comment.test.ts, 판정은 kernel 의 widget-comments.test.ts, 심은 스크립트는 commentShim.test.ts 가 잰다. 댓글로 에이전트 부르기(2b)의 e2e 는 다른 출처 화면 안의 누름에서 단 댓글 · 칸의 @ 이름 채우기 · 차례가 끝난 뒤 스레드 칸에 다시 읽혀 서는 답처럼 브라우저에서만 보이는 것을 잰다. 부르기 · 발췌 · 이름표는 comment.test.ts, 보내기와 답 달기 · 대기열 · 거절은 kernel 의 widget-comment-calls.test.ts 가 잰다."
     }
 }
