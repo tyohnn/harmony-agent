@@ -34,13 +34,15 @@ export const REPLACING: ReadonlySet<HookEvent> = new Set(["WorktreeCreate", "Wor
 export const OBSERVED: ReadonlyArray<HookEvent> = HOOK_EVENTS.filter((name) => !REPLACING.has(name));
 
 /**
- * SDK 가 읽는 설정의 자리. 작업 폴더의 `.claude/settings.json` 과 `.claude/settings.local.json` 이다.
+ * SDK 가 디스크에서 읽는 설정의 자리. 하나도 읽지 않는다(2026-11-11,
+ * `docs/decisions/2026-11-11-차례는-작업-폴더의-설정을-읽지-않고-항상-허용은-장부에-자리와-사람마다-둔다.md`).
  *
- * ⚠ **로컬 설정을 빼면 「항상 허용」이 다음 차례에 사라진다.** SDK 는 그 규칙을 `settings.local.json` 에 적고(2026-11-05 녹취),
- *    우리는 차례마다 `query()` 를 새로 열기 때문에 그 파일을 읽어야 규칙이 이어진다.
- * ⚠ 사람의 `~/.claude` 설정(`user`)은 읽지 않는다.
+ * ⚠ **작업 폴더의 `CLAUDE.md` · `.claude/settings.json` · `.claude/settings.local.json` 을 읽지 않는다.** 작업 폴더는 에이전트가 쓰는 자리라서, 읽으면
+ *    에이전트나 받아 온 저장소가 적은 글이 다음 차례의 지침과 허용 규칙이 된다. 설정은 서버가 조합한 명세의 것(`optionsOf` 의 `settings`)만 쓴다.
+ * ⚠ 「항상 허용」의 규칙도 그 파일에 두지 않는다. 서버가 장부에 적고 명세의 `settings.permissions.allow` 로 싣는다(`../permission-rules.ts`).
+ * ⚠ 사람의 `~/.claude` 설정(`user`)도 읽지 않는다.
  */
-export const SETTING_SOURCES: ReadonlyArray<"project" | "local"> = ["project", "local"];
+export const SETTING_SOURCES: NonNullable<Options["settingSources"]> = [];
 
 /** 드라이브 맞추기의 답을 기다리는 상한 */
 const DRIVE_WAIT_MS = 120_000;
