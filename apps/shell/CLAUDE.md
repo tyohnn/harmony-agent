@@ -55,8 +55,8 @@
 | `POST /api/sessions/[id]/tasks/[taskId]/stop` | 백그라운드 작업 하나를 멈춘다(곁칸의 ■). 멈출 작업이 없으면 404 |
 | `GET /api/sessions/[id]/events` | 사건을 SSE 로 흘린다. 줄의 `id` 가 사건의 차례라 끊겼다 붙으면 그다음부터 받는다. 차례가 끝나도 닫지 않는다 |
 | `GET /api/sessions/[id]/files` · `files/content` · `files/raw` | 작업 폴더의 나무, 파일의 글, 그림의 바이트 |
-| `GET /api/mentions` | 입력칸의 `@` 로 고를 파일 · 채널 · 앱(부른 사람이 읽고 볼 수 있는 것만). 고른 것은 말의 `mentions` 로 가고 커널이 DM 에서만 싣는다. 입력칸은 DM · DM 스레드 · 첫 말 화면에서만 `@` 를 찾는다(`components/composer/useMentionCandidates`, 규칙은 `lib/mentions.ts`) |
-| `GET` · `PUT /api/me/toggles` | 입력칸 「+」 메뉴의 커넥터 · 스킬(2026-11-11). `GET ?instance=` 는 그 배포와의 DM 이 싣는 후보와 부른 사람의 켜짐(주지 않으면 하모니, 없는 배포 404), `PUT { kind, id, on }` 은 부른 사람의 것 하나를 켜고 끈다(설치하지 않은 앱 · 없는 스킬 404). 끈 것은 그 사람의 모든 DM 에 걸린다. 메뉴는 DM · DM 스레드 · 첫 말 화면에만 서고(`components/composer/ToggleMenus` · `useToggles`), 줄의 규칙은 `lib/toggles.ts` 다 |
+| `GET /api/mentions` | 입력칸의 `@` 로 고를 파일 · 채널 · 앱(부른 사람이 읽고 볼 수 있는 것만, 앱은 `?instance=` 의 배포와의 DM 에서 끄지 않은 것). 고른 것은 말의 `mentions` 로 가고 커널이 DM 에서만 싣는다. 입력칸은 DM · DM 스레드 · 첫 말 화면에서만 `@` 를 찾는다(`components/composer/useMentionCandidates`, 규칙은 `lib/mentions.ts`) |
+| `GET` · `PUT /api/me/toggles` | 입력칸 「+」 메뉴의 커넥터 · 스킬(2026-11-11, 세 층 가운데 켜기). `GET ?instance=` 는 그 배포와의 DM 의 후보(조직이 설치한 것 모두)와 부른 사람의 켜짐(주지 않으면 하모니), `PUT { instanceId, kind, id, on }` 은 부른 사람이 그 배포와의 DM 에서 하나를 켜고 끈다. DM 을 열 수 없는 배포 · 설치하지 않은 앱 · 없는 스킬은 404. 끈 것은 그 배포의 DM 과 그 DM 의 스레드에만 걸린다. 메뉴는 DM · DM 스레드 · 첫 말 화면에만 서고(`components/composer/ToggleMenus` · `useToggles`), 줄의 규칙은 `lib/toggles.ts` 다 |
 | `/api/projects` · `/api/projects/[id]` | 프로젝트 목록 · 만들기(연 팀 `originTeamId` 는 선택이고, 없으면 코디네이터 에이전트를 꼭 줘야 한다. 코디네이터로 사람을 고르거나 고르지 않았는데 연 팀에 팀 코디네이터가 없으면 400), 프로젝트와 그 스레드 |
 | `GET` · `POST /api/channels/[kind]/[id]` | 채널(`team` · `project`)의 본문과 메시지마다의 스레드(코디네이터의 줄 `lines` · 끝난 스레드 `done`), 코디네이터의 채널 세션(`channelSession`), 들어온 사람의 처지(`visibility` · `member` · `canJoin`), 본문에 말 남기기. 받는 이(부른 에이전트 · 코디네이터의 채널 세션)는 커널이 고른다. 볼 수 없는 채널은 404, 구성원이 아니면 말을 남기지 못해 403 · `reason: "not-member"` |
 | `POST /api/channels/[kind]/[id]/join` | 공개 채널에 들어온다(팀은 팀원, 프로젝트는 초대). 비공개 채널은 403 |
