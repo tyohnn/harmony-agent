@@ -45,6 +45,16 @@ describe("「바뀌었음」 버스", () =>
         expect(seen).toEqual([A, A, A]);
     });
 
+    it("세션을 만들면 그 세션 줄의 조직으로 알린다", async () =>
+    {
+        const { bus, seen } = watched(A);
+        const store = signalingStore({ ...memoryStore(), createSession: async () => { throw new Error("시험의 가짜 장부"); } }, bus.publish);
+
+        await store.createSession({ tenantId: A } as Parameters<typeof store.createSession>[0]).catch(() => undefined);
+
+        expect(seen).toEqual([A]);
+    });
+
     it("두 조직: 한 조직의 쓰기는 다른 조직의 구독자에게 알리지 않는다", async () =>
     {
         const { bus, seen } = watched(B);

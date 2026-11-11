@@ -63,7 +63,7 @@ export const changeBus = (): ChangeBus =>
 };
 
 /**
- * 채널 화면에 닿는 장부의 쓰기. 첫 인자가 조직 번호다.
+ * 채널 화면에 닿는 장부의 쓰기. 첫 인자가 조직 번호다(세션 만들기는 그 줄의 `tenantId`, `tenantOfCall`).
  *
  * ⚠ 세션의 사건(`appendEvent`)은 넣지 않는다. 차례가 도는 동안 아주 잦고, 채널에 서는 스레드의 상태는 `updateSession` 이 바꾼다.
  */
@@ -92,9 +92,29 @@ export const CHANNEL_WRITES = [
 ] as const satisfies ReadonlyArray<keyof Store>;
 
 /**
+ * 쓰기의 첫 인자에서 조직 번호를 읽는다. 대개 조직 번호 그대로이고, 세션 만들기(`createSession`)처럼 줄 하나를 받으면 그 줄의 `tenantId` 다
+ */
+const tenantOfCall = (first: unknown): string | undefined =>
+{
+    if (typeof first === "string")
+    {
+        return first;
+    }
+
+    if (typeof first !== "object" || first === null || !("tenantId" in first))
+    {
+        return undefined;
+    }
+
+    const value: unknown = first.tenantId;
+
+    return typeof value === "string" ? value : undefined;
+};
+
+/**
  * 장부를 감싸 채널에 닿는 쓰기(`CHANNEL_WRITES`)가 끝나면 그 조직 번호로 알린다. 읽기와 다른 쓰기는 그대로 지난다.
  *
- * ⚠ 쓰기가 실패하거나 바뀐 것이 없어도 알린다. 받는 쪽이 지문을 견줘 바뀐 것이 없으면 화면에 알리지 않으므로 넉넉히 알려도 틀리지 않는다.
+ * ⚠ 쓰기가 실패하거나(던져도) 바뀐 것이 없어도 알린다. 받는 쪽이 지문을 견줘 바뀐 것이 없으면 화면에 알리지 않으므로 넉넉히 알려도 틀리지 않는다.
  */
 export const signalingStore = (store: Store, publish: (tenantId: string) => void): Store =>
 {
@@ -112,15 +132,19 @@ export const signalingStore = (store: Store, publish: (tenantId: string) => void
 
             return async (...args: ReadonlyArray<unknown>): Promise<unknown> =>
             {
-                const result: unknown = await Reflect.apply(value, receiver, args);
-                const tenantId = args[0];
-
-                if (typeof tenantId === "string")
+                try
                 {
-                    publish(tenantId);
+                    return await Reflect.apply(value, receiver, args);
                 }
+                finally
+                {
+                    const tenantId = tenantOfCall(args[0]);
 
-                return result;
+                    if (tenantId !== undefined)
+                    {
+                        publish(tenantId);
+                    }
+                }
             };
         },
     });
