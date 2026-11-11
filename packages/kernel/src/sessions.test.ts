@@ -231,6 +231,25 @@ describe("세션 장부 · 녹취 재생", () =>
         expect(run.events.at(-1)).toEqual({ kind: "session.failed", message: "녹취와 다른 말이에요. 녹취의 이번 차례는 「커밋해 줘」예요." });
     });
 
+    it("옛 사건 녹취의 재생은 커널 시험(KERNEL_EVENT_REPLAY=on)에서만 돈다. 꺼져 있으면 첫 말에 맞는 테이프가 없는 차례를 멈추고 npm run record 로 테이프를 뜨라고 알린다", async () =>
+    {
+        vi.stubEnv("KERNEL_EVENT_REPLAY", "off");
+
+        try
+        {
+            const { id } = await startSession({ text: "고쳐 줘" }, config);
+            const run = await watch(id);
+
+            await run.until((event) => event.kind === "session.failed");
+            expect(run.events.at(-1)).toEqual({ kind: "session.failed", message: "이 말의 테이프가 없어요. 시나리오를 만들고 npm run record 로 떠 주세요." });
+            expect(run.events.some((event) => event.kind === "permission.asked")).toBe(false);
+        }
+        finally
+        {
+            vi.stubEnv("KERNEL_EVENT_REPLAY", "on");
+        }
+    });
+
     it("서버가 다시 떠도 장부에서 목록과 지난 사건이 돌아오고, 이어 말할 수 있다", async () =>
     {
         const { id } = await startSession({ text: "고쳐 줘" }, config);
