@@ -129,9 +129,10 @@ export function NewSession()
                     : <span className="font-medium">{instance?.name ?? ""}</span>}
             </div>
             <div className="flex flex-1 flex-col items-center justify-center px-4">
-                {harmony ? <HarmonyWelcome className="mb-28" /> : null}
                 <div className="relative flex w-full max-w-2xl flex-col gap-3">
+                    {/* ⚠ 인사와 해 볼 말은 받는 이의 목록이 온 뒤에 선다. 흐름에 두면 그때 입력칸이 밀리므로 입력칸의 위 · 아래에 띄운다 */}
                     <div className="absolute inset-x-0 bottom-full flex flex-col gap-3 pb-3">
+                        {harmony ? <HarmonyWelcome className="pb-12" /> : null}
                         {instance === undefined ? null : <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">지난 DM에 이어서 보내요.</p>}
                     </div>
                     <Composer
@@ -169,7 +170,7 @@ export function NewSession()
                         }}
                     />
                     {error === null ? null : <ErrorText size="sm">{error}</ErrorText>}
-                    {harmony ? <HarmonySuggestions onPick={setDraft} /> : null}
+                    {harmony ? <div className="absolute inset-x-0 top-full pt-3"><HarmonySuggestions onPick={setDraft} /></div> : null}
                 </div>
             </div>
         </div>
