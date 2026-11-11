@@ -1,0 +1,63 @@
+import { Schema } from "effect";
+
+import { GET as projectGet } from "@/app/api/projects/[id]/route";
+import { GET as staffingGet } from "@/app/api/projects/[id]/staffing/route";
+import { GET as teamGet } from "@/app/api/teams/[id]/route";
+import { channelSnapshot, type ChannelKind, type RouteCaller } from "@/app/api/_lib/channelSnapshot";
+import { ChannelFeed } from "@/lib/channelApi";
+import { DriveEntry } from "@/lib/driveApi";
+import { paths } from "@/lib/paths";
+import { readSent, type Sent } from "@/lib/request";
+import { Staffing, TeamDetail } from "@/lib/teamsApi";
+
+import { callRoute, readRoute } from "./route";
+
+/**
+ * 채널 화면(팀 · 프로젝트)이 처음 그리는 값. 서버 컴포넌트가 창구를 그대로 불러 읽고 클라이언트 잎에 값으로 넘긴다(`.claude/rules/data-fetching.md`).
+ *
+ * ⚠ 본문과 파일은 「바뀌었다」 신호(`…/changes`)와 같은 길(`channelSnapshot`)로 읽고 그 지문을 함께 넘긴다. 화면은 이 지문으로 신호를 열어,
+ *    그린 뒤에 바뀐 것만 알림으로 받는다.
+ */
+export interface ChannelView
+{
+    /** 404 면 없거나 볼 수 없는 채널이다 */
+    readonly feed: Sent<ChannelFeed>;
+    readonly files: ReadonlyArray<DriveEntry>;
+    readonly digest: string;
+}
+
+const serverCall: RouteCaller = (handler, path, params) => callRoute(handler, path, { params });
+
+const asResponse = (body: { readonly status: number; readonly text: string }): Response => new Response(body.text, { status: body.status });
+
+export const loadChannel = async (kind: ChannelKind, id: string): Promise<ChannelView> =>
+{
+    const snapshot = await channelSnapshot(serverCall, kind, id);
+    const [feed, files] = await Promise.all([readSent(ChannelFeed, asResponse(snapshot.feed)), readSent(Schema.Array(DriveEntry), asResponse(snapshot.files))]);
+
+    return { feed, files: files.ok ? files.value : [], digest: snapshot.digest };
+};
+
+export const loadTeam = (id: string): Promise<Sent<TeamDetail>> => readRoute(TeamDetail, teamGet, paths.teamApi(id), { params: { id } });
+
+/** 프로젝트 채널의 머리(고정 · 연 때). 프로젝트 창구의 답에서 이 둘만 읽는다 */
+const ProjectHeader = Schema.Struct({ project: Schema.Struct({ pinned: Schema.optionalKey(Schema.Boolean), createdAt: Schema.String }) });
+
+export interface ProjectHeader
+{
+    readonly pinned: boolean;
+    readonly createdAt: string;
+}
+
+export const loadProject = async (id: string): Promise<{ readonly header: ProjectHeader | undefined; readonly staffing: Staffing | undefined }> =>
+{
+    const [header, staffing] = await Promise.all([
+        readRoute(ProjectHeader, projectGet, paths.projectApi(id), { params: { id } }),
+        readRoute(Staffing, staffingGet, paths.projectStaffingApi(id), { params: { id } }),
+    ]);
+
+    return {
+        header: header.ok ? { pinned: header.value.project.pinned === true, createdAt: header.value.project.createdAt } : undefined,
+        staffing: staffing.ok ? staffing.value : undefined,
+    };
+};

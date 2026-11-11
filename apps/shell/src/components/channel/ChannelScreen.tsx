@@ -1,10 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { startTransition, useMemo, useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 
-import { CHANNEL_DIR, MEMORY_FOLDER, type SpaceScope } from "@os-playground/agents";
+import { CHANNEL_DIR, MEMORY_FOLDER } from "@os-playground/agents";
 import { ChatSplit } from "@os-playground/blocks/chat-shell";
+import { EmptyState } from "@os-playground/blocks/empty-state";
 import { PendingText } from "@os-playground/blocks/pending";
 import { Button } from "@os-playground/ui/components/button";
 import { FileText, Folder, MessageCircle, MoreVertical, SquareCheck, Users } from "@os-playground/ui/icons";
@@ -12,10 +13,12 @@ import { FileText, Folder, MessageCircle, MoreVertical, SquareCheck, Users } fro
 import { DriveBrowser } from "@/components/drive/DriveBrowser";
 import { RightPanels } from "@/components/panels/RightPanels";
 import { storedOptions } from "@/components/session/turnOptions";
-import { channelFeed, completeThread, joinChannel, postToChannel, replyInThread, type ChannelCandidate, type ChannelFeed, type ChannelKind } from "@/lib/channelApi";
-import { listSpace, type DriveEntry } from "@/lib/driveApi";
+import { addTeamAgentAction, completeThreadAction, joinChannelAction, postToChannelAction, replyInThreadAction } from "@/app/(app)/_lib/channelActions";
+import type { ChannelView } from "@/app/(app)/_lib/loadChannel";
+import { channelSpace } from "@/lib/channel";
+import type { ChannelCandidate, ChannelFeed, ChannelKind } from "@/lib/channelApi";
 import { paths } from "@/lib/paths";
-import { addMember } from "@/lib/teamsApi";
+import type { Sent } from "@/lib/request";
 import { ErrorText } from "@/components/screen/ErrorText";
 
 import { ChannelComposer, type ChannelComposerMentions } from "./ChannelComposer";
@@ -26,13 +29,16 @@ import { ChannelFeedPending, MessageList, type ChannelItem } from "./MessageList
 import { MemoryTab } from "./MemoryTab";
 import { PlanTab } from "./PlanTab";
 import { ThreadPane } from "./ThreadPane";
+import { useChannelLive } from "./useChannelLive";
+import { useRefresh } from "./useRefresh";
 
 /**
  * 채널 화면 하나(팀 채널 · 프로젝트 채널이 함께 쓴다). 머리와 탭(메시지 · 계획 · 메모리 · 파일 및 링크), 본문의 메시지와 입력칸, 오른쪽의 스레드 칸.
  *
  * ⚠ **본문에 말을 남기면 받는 이는 서버가 고른다.** 부른 에이전트는 그 메시지 아래 스레드의 세션으로, 아무도 부르지 않으면 코디네이터(팀 코디네이터 ·
  *    코디네이터)가 채널 세션으로 받는다(10c-5). 받는 이의 답은 본문이 아니라 그 메시지의 스레드에 선다.
- * ⚠ 2초마다 본문을 다시 읽는다. 스레드의 상태(반응 · 답글 수)와 그 채널 공간의 파일 카드가 따라온다.
+ * ⚠ **값은 서버가 읽어 넘긴다(`view`, `(app)/_lib/loadChannel.ts`).** 바꾸기는 Server Action(`channelActions.ts`)이고 끝나면 서버가 다시 그린다.
+ *    스레드의 상태(반응 · 답글 수)와 그 채널 공간의 파일 카드는 「바뀌었다」 신호(`useChannelLive`)가 오면 서버가 다시 그려 따라온다.
  * ⚠ 본문에 남긴 말이 스레드를 열었으면 그 스레드 칸을 바로 연다. 주소에 `?thread=<메시지 번호>` 가 있으면 그 스레드 칸을 연 채로 연다
  *    (받은편지함의 「스레드 보기」, `paths.channel`). `useSearchParams` 를 읽으므로 이 화면은 `<Suspense>` 안에 선다.
  * ⚠ 「파일 및 링크」는 그 채널의 드라이브 공간(팀 공간 · 프로젝트 공간)이고 그 공간이 공유받은 파일도 함께 선다. 「메모리」는 그 공간의 `memory/` 폴더다
@@ -43,14 +49,15 @@ import { ThreadPane } from "./ThreadPane";
  * ⚠ **채널은 공개이거나 비공개다(12b).** 머리의 #/🔒 는 서버가 준 공개 여부를 따른다. 들어온 사람이 구성원이 아니면 본문과 스레드의 입력칸
  *    대신 「채널에 참여」 막대가 선다(`JoinBar`). 에이전트를 부르려면 구성원이어야 해서다.
  */
-const POLL_MS = 2000;
-
 /** ☆ 를 세우는 채널. 프로젝트 채널만 고정한다. 로딩 얼굴(`ChannelScreenPending`)과 채운 얼굴이 함께 읽어 ☆ 의 유무가 어긋나지 않는다 */
 const pinnable = (kind: ChannelKind): boolean => kind === "project";
 
-export function ChannelScreen({ kind, id, onTitle, starred, onStar, members, menu, intro, system, onMissing, onJoined }: {
+interface ChannelScreenProps
+{
     readonly kind: ChannelKind;
     readonly id: string;
+    /** 서버가 읽은 본문 · 파일과 그 지문 */
+    readonly view: ChannelView;
     /** 머리의 채널 이름을 누르면 하는 일(채널 정보 창 열기) */
     readonly onTitle?: () => void;
     readonly starred?: boolean;
@@ -63,80 +70,76 @@ export function ChannelScreen({ kind, id, onTitle, starred, onStar, members, men
     readonly system: ReadonlyArray<ChannelItem>;
     /** 채널이 없을 때 그리는 것 */
     readonly onMissing: ReactNode;
-    /** 들어온 사람이 채널에 참여했다. 구성원 수 같은 머리의 것을 다시 읽는다 */
-    readonly onJoined?: () => void;
-})
+}
+
+/**
+ * 채널 화면. 없거나 볼 수 없는 채널이면 `onMissing` 을, 읽지 못했으면 다시 불러오기를 세운다. 바뀌었다는 신호는 어느 경우에나 구독해,
+ * 다시 볼 수 있게 되거나 장부가 돌아오면 저절로 다시 그린다.
+ */
+export function ChannelScreen(props: ChannelScreenProps)
 {
-    const [feed, setFeed] = useState<ChannelFeed | undefined | null>(null);
-    const [files, setFiles] = useState<ReadonlyArray<DriveEntry>>([]);
+    const { kind, id, view, onMissing } = props;
+    const refresh = useRefresh();
+
+    useChannelLive(kind, id, view.digest);
+
+    if (!view.feed.ok)
+    {
+        return view.feed.status === 404
+            ? onMissing
+            : <EmptyState className="h-full" title="채널을 불러오지 못했어요" action={<Button onClick={refresh}>다시 불러오기</Button>} />;
+    }
+
+    return <ChannelContent {...props} feed={view.feed.value} />;
+}
+
+/** 액션을 transition 안에서 부르고 실패의 까닭을 넘긴다 */
+const inTransition = <A,>(run: () => Promise<Sent<A>>, report: (error: string | null) => void): Promise<Sent<A>> =>
+    new Promise((resolve) =>
+    {
+        startTransition(async () =>
+        {
+            const sent = await run();
+
+            report(sent.ok ? null : sent.error);
+            resolve(sent);
+        });
+    });
+
+function ChannelContent({ kind, id, view, onTitle, starred, onStar, members, menu, intro, system, feed }: ChannelScreenProps & { readonly feed: ChannelFeed })
+{
     const [tab, setTab] = useState("messages");
     const [thread, setThread] = useState<string | null>(useSearchParams().get("thread"));
     const [openPath, setOpenPath] = useState<string | undefined>(undefined);
     const [error, setError] = useState<string | null>(null);
-    const space = useMemo((): SpaceScope => (kind === "team" ? { kind, teamId: id } : { kind, projectId: id }), [kind, id]);
+    const space = useMemo(() => channelSpace(kind, id), [kind, id]);
+    const act = <A,>(run: () => Promise<Sent<A>>): Promise<Sent<A>> => inTransition(run, setError);
 
-    const load = useCallback((): void =>
-    {
-        void channelFeed(kind, id).then((sent) => setFeed(sent.ok ? sent.value : sent.status === 404 ? undefined : null));
-        void listSpace(space).then((sent) => setFiles(sent.ok ? sent.value : []));
-    }, [kind, id, space]);
-
-    useEffect(() =>
-    {
-        load();
-
-        const timer = setInterval(load, POLL_MS);
-
-        return () => clearInterval(timer);
-    }, [load]);
-
-    if (feed === undefined)
-    {
-        return onMissing;
-    }
-
-    const candidates = feed?.mentionable ?? [];
+    const candidates = feed.mentionable;
     // ⚠ 본문에서 강조하는 이름은 구성원(에이전트 · 사람)이다. 채널에 없는 에이전트를 부른 글은 강조하지 않는다
-    const names = [...new Set([...(feed?.roster ?? []).map((member) => member.name), ...candidates.filter((candidate) => candidate.inChannel).map((candidate) => candidate.name)])];
-    const agentNames = new Map((feed?.roster ?? []).map((member) => [member.instanceId, member.name]));
+    const names = [...new Set([...feed.roster.map((member) => member.name), ...candidates.filter((candidate) => candidate.inChannel).map((candidate) => candidate.name)])];
+    const agentNames = new Map(feed.roster.map((member) => [member.instanceId, member.name]));
     const items: ReadonlyArray<ChannelItem> = [
         ...system,
-        ...(feed?.posts ?? []).map((post): ChannelItem => ({ kind: "post", id: post.id, at: post.at, author: post.author.name, agent: post.author.type === "instance", text: post.text, threads: post.threads })),
+        ...feed.posts.map((post): ChannelItem => ({ kind: "post", id: post.id, at: post.at, author: post.author.name, agent: post.author.type === "instance", text: post.text, threads: post.threads })),
         // ⚠ 공유받은 파일은 이 채널에서 쓴 것이 아니라 본문의 카드로 세우지 않는다. 「파일 및 링크」에서 따로 선다
-        ...files.filter((file) => file.shared === undefined && !file.path.startsWith(`${CHANNEL_DIR}/`) && !file.path.startsWith(`${MEMORY_FOLDER}/`)).map((file): ChannelItem => ({ kind: "file", id: `file-${file.path}`, at: file.updatedAt, author: file.by, agent: false, path: file.path, version: file.version })),
+        ...view.files.filter((file) => file.shared === undefined && !file.path.startsWith(`${CHANNEL_DIR}/`) && !file.path.startsWith(`${MEMORY_FOLDER}/`)).map((file): ChannelItem => ({ kind: "file", id: `file-${file.path}`, at: file.updatedAt, author: file.by, agent: false, path: file.path, version: file.version })),
     ].sort((left, right) => left.at.localeCompare(right.at));
-    const open = feed?.posts.find((post) => post.id === thread);
-    const name = feed?.name ?? "";
-    const join = async (): Promise<boolean> =>
-    {
-        const sent = await joinChannel(kind, id);
-
-        setError(sent.ok ? null : sent.error);
-        load();
-        onJoined?.();
-
-        return sent.ok;
-    };
+    const open = feed.posts.find((post) => post.id === thread);
+    const name = feed.name;
+    const join = async (): Promise<boolean> => (await act(() => joinChannelAction(kind, id))).ok;
     // ⚠ 채널에 없는 에이전트는 팀 채널에서만 후보로 서므로(`mentionCandidatesOf`) 더하는 길도 팀원 더하기 하나다
-    const addAgent = async (candidate: ChannelCandidate): Promise<boolean> =>
-    {
-        const sent = await addMember(id, { type: "instance", instanceId: candidate.id });
-
-        setError(sent.ok ? null : sent.error);
-        load();
-
-        return sent.ok;
-    };
+    const addAgent = async (candidate: ChannelCandidate): Promise<boolean> => (await act(() => addTeamAgentAction(id, candidate.id))).ok;
     const composer: ChannelComposerMentions = { candidates, channelName: name, addHref: paths.newAgent(), ...(kind === "team" ? { onAddAgent: addAgent } : {}) };
-    const blocked = feed === null || feed.member ? undefined : <JoinBar canJoin={feed.canJoin} onJoin={join} />;
+    const blocked = feed.member ? undefined : <JoinBar canJoin={feed.canJoin} onJoin={join} />;
 
     const pane = (
         <ChannelFrame
-            closed={feed?.visibility === "private"}
-            name={feed === null ? <PendingText length={8} /> : name}
-            {...(onTitle === undefined || feed === null ? {} : { onTitle })}
+            closed={feed.visibility === "private"}
+            name={name}
+            {...(onTitle === undefined ? {} : { onTitle })}
             {...(pinnable(kind) ? { pin: { ...(starred === undefined ? {} : { starred }), ...(onStar === undefined ? {} : { onStar }) } } : {})}
-            lead={<ChannelSessionLink kind={kind} {...(feed?.channelSession === undefined ? {} : { sessionId: feed.channelSession.sessionId })} />}
+            lead={<ChannelSessionLink kind={kind} {...(feed.channelSession === undefined ? {} : { sessionId: feed.channelSession.sessionId })} />}
             members={members}
             menu={menu}
             value={tab}
@@ -149,8 +152,8 @@ export function ChannelScreen({ kind, id, onTitle, starred, onStar, members, men
                     content: (
                         <>
                             <div className="min-h-0 flex-1 overflow-y-auto">
-                                {feed === null ? <ChannelFeedPending /> : intro(feed)}
-                                {feed === null ? null : <MessageList
+                                {intro(feed)}
+                                <MessageList
                                     items={items}
                                     names={names}
                                     {...(thread === null ? {} : { activeThread: thread })}
@@ -160,7 +163,7 @@ export function ChannelScreen({ kind, id, onTitle, starred, onStar, members, men
                                         setOpenPath(path);
                                         setTab("files");
                                     }}
-                                />}
+                                />
                             </div>
                             <div className="flex flex-col gap-1 px-5 pb-4">
                                 {error === null ? null : <ErrorText size="sm">{error}</ErrorText>}
@@ -169,10 +172,7 @@ export function ChannelScreen({ kind, id, onTitle, starred, onStar, members, men
                                     {...composer}
                                     onSubmit={async (text) =>
                                     {
-                                        const sent = await postToChannel(kind, id, text, storedOptions());
-
-                                        setError(sent.ok ? null : sent.error);
-                                        load();
+                                        const sent = await act(() => postToChannelAction(kind, id, text, storedOptions()));
 
                                         if (sent.ok && sent.value.sessionId !== undefined)
                                         {
@@ -220,19 +220,11 @@ export function ChannelScreen({ kind, id, onTitle, starred, onStar, members, men
                                         {...(blocked === undefined ? {} : { blocked })}
                                         onReply={async (text) =>
                                         {
-                                            const sent = await replyInThread(open.id, text, storedOptions());
-
-                                            setError(sent.ok ? null : sent.error);
-                                            load();
-
-                                            return sent.ok;
+                                            return (await act(() => replyInThreadAction(open.id, text, storedOptions()))).ok;
                                         }}
                                         onComplete={async () =>
                                         {
-                                            const sent = await completeThread(open.id);
-
-                                            setError(sent.ok ? null : sent.error);
-                                            load();
+                                            await act(() => completeThreadAction(open.id));
                                         }}
                                     />
                                 ),

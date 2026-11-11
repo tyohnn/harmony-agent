@@ -304,6 +304,8 @@ export const paths = {
     /** 채널 하나의 본문과 스레드, 본문에 말 남기기 */
     channelApi: (kind: "team" | "project", id: string): string => `/api/channels/${kind}/${enc(id)}`,
     channelJoinApi: (kind: "team" | "project", id: string): string => `/api/channels/${kind}/${enc(id)}/join`,
+    /** 채널이 바뀌었다는 신호(SSE). `since` 는 화면이 그린 값의 지문이고, 그와 다를 때만 알린다 */
+    channelChangesApi: (kind: "team" | "project", id: string, since: string): string => `/api/channels/${kind}/${enc(id)}/changes?since=${enc(since)}`,
     channelPurposeApi: (kind: "team" | "project", id: string): string => `/api/channels/${kind}/${enc(id)}/purpose`,
     channelPlanApi: (kind: "team" | "project", id: string): string => `/api/channels/${kind}/${enc(id)}/plan`,
     /** 채널 스레드에 답하기. 번호는 스레드의 뿌리 메시지다 */
