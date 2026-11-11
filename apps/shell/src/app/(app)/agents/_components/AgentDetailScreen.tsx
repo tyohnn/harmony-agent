@@ -1,6 +1,6 @@
 "use client";
 
-import { use, useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
@@ -14,7 +14,8 @@ import { toast } from "@os-playground/ui/components/toast";
 import { Bot, MoreHorizontal, Send } from "@os-playground/ui/icons";
 
 import { DetailFrame, DetailFramePending } from "@/components/config/DetailFrame";
-import { agentDetail, createAgent, saveAgent, type AgentDetail } from "@/lib/agentsApi";
+import { useRefresh } from "@/components/channel/useRefresh";
+import { createAgent, saveAgent, type AgentDetail } from "@/lib/agentsApi";
 import { paths } from "@/lib/paths";
 import { PendingSection } from "@/components/screen/Pending";
 import { useNowOnce } from "@/lib/useNow";
@@ -57,26 +58,16 @@ export function AgentDetailPending()
     );
 }
 
-export function AgentDetailScreen({ params }: { readonly params: Promise<{ id: string }> })
+/**
+ * ⚠ 에이전트의 상세는 서버가 읽어 넘긴다(`detail`, `_lib/loadAgents.ts`). 고치거나 보관하면 서버가 다시 그린다(`router.refresh()`).
+ */
+export function AgentDetailScreen({ id, detail }: { readonly id: string; readonly detail: AgentDetail | undefined })
 {
-    const { id } = use(params);
     const router = useRouter();
-    const [detail, setDetail] = useState<AgentDetail | undefined | null>(null);
     const [tab, setTab] = useState("config");
     const [confirmArchive, setConfirmArchive] = useState(false);
     const now = useNowOnce();
-
-    const load = useCallback(() => void agentDetail(id).then(setDetail), [id]);
-
-    useEffect(() =>
-    {
-        load();
-    }, [load]);
-
-    if (detail === null)
-    {
-        return <AgentDetailPending />;
-    }
+    const load = useRefresh();
 
     if (detail === undefined)
     {
