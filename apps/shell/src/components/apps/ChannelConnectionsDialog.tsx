@@ -47,7 +47,7 @@ export function ChannelConnectionsDialog({ channel, open, onOpenChange }: {
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="sm:max-w-lg">
+            <DialogContent className="flex max-h-[85vh] flex-col gap-4 overflow-y-auto sm:max-w-lg">
                 <DialogHeader><DialogTitle>연결</DialogTitle></DialogHeader>
                 {open && (kind === "team" || kind === "project") && id !== undefined ? <ChannelTogglePanel kind={kind} id={id} /> : null}
                 {open ? <ConnectionList target={channel} note="이 연결로 가져온 내용은 채널의 멤버 모두가 봐요." orgNote="공개 채널은 조직 전체 연결을 써요." /> : null}
