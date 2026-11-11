@@ -1,7 +1,7 @@
 import { expect, test, type Browser, type Frame, type FrameLocator, type Locator, type Page } from "@playwright/test";
 
 import { COLLEAGUE, SEED_PASSWORD } from "./auth";
-import { attachApp, composer, deploy, idle, sendWithApp, transcript } from "./helpers";
+import { appWidgets, attachApp, composer, deploy, idle, sendWithApp, transcript } from "./helpers";
 import { E2E_PORT, SAMPLE_APP_URL } from "./ports";
 
 /**
@@ -40,7 +40,7 @@ const signedIn = async (browser: Browser, email: string): Promise<Page> =>
     return page;
 };
 
-const widgets = (page: Page): Locator => transcript(page).locator('[data-slot="app-widget"]');
+const widgets = (page: Page): Locator => appWidgets(page);
 
 const viewOf = (outer: Locator): FrameLocator => outer.locator("iframe").contentFrame().locator("iframe").contentFrame();
 
@@ -177,25 +177,27 @@ test.describe("앱 화면 7b", () =>
         expect((await request.get(forged.toString())).status()).toBe(403);
     });
 
-    test("곁칸 · 크게 보기 · 작은 창 사이를 오가도 화면의 iframe 이 다시 뜨지 않고, 곁칸에 선 동안 대화와 입력칸을 그대로 쓰며, 곁칸을 닫으면 화면은 대화로 레일은 제자리로 돌아온다 — iframe 이 다시 뜨는지와 레이아웃은 브라우저에서만 보인다", async ({ page }) =>
+    test("대화 · 곁칸 · 크게 보기 · 작은 창 사이를 오가도 화면의 iframe 이 다시 뜨지 않고, 곁칸에 선 동안 대화와 입력칸을 그대로 쓰며, 곁칸을 닫으면 화면은 대화로 레일은 제자리로 돌아온다 — iframe 이 다시 뜨는지와 레이아웃은 브라우저에서만 보인다", async ({ page }) =>
     {
         await open(page);
-        await viewOf(widgets(page).nth(1)).getByRole("button", { name: "크게 보기" }).click();
-
-        const overlay = page.locator('[data-slot="app-widget-overlay"]');
-
-        await expect(overlay).toHaveAttribute("data-mode", "fullscreen");
-        // 대화에서 층으로 옮기면 iframe 이 다시 뜨므로 화면이 다시 설 때까지 기다린다
-        await expect(viewOf(overlay).getByRole("listitem").filter({ hasText: "우유 사기" })).toBeVisible();
 
         // 화면의 창에 표시를 남긴다. 화면이 다시 뜨면 표시가 사라진다
-        const view = await frameOf(overlay);
+        const view = await frameOf(widgets(page).nth(1));
         const marked = async (): Promise<unknown> => view.evaluate(() => (window as Window & { e2eMark?: string }).e2eMark);
 
         await view.evaluate(() =>
         {
             (window as Window & { e2eMark?: string }).e2eMark = "kept";
         });
+        await viewOf(widgets(page).nth(1)).getByRole("button", { name: "크게 보기" }).click();
+
+        const overlay = page.locator('[data-slot="app-widget-overlay"]');
+
+        await expect(overlay).toHaveAttribute("data-mode", "fullscreen");
+        // 대화에서 층으로 옮겨도 같은 iframe 이다(2026-11-11)
+        await expect(viewOf(overlay).getByRole("listitem").filter({ hasText: "우유 사기" })).toBeVisible();
+        expect(await marked()).toBe("kept");
+
         await overlay.getByRole("button", { name: "옆에 열기" }).click();
 
         const panel = page.getByRole("region", { name: "앱 화면" });
@@ -229,6 +231,7 @@ test.describe("앱 화면 7b", () =>
         await panel.getByRole("button", { name: "닫기" }).click();
         await expect(overlay).toHaveCount(0);
         await expect(widgets(page).nth(1)).toHaveAttribute("data-mode", "inline");
+        expect(await marked()).toBe("kept");
         await expect(page.getByRole("region", { name: "세션 정보" })).toBeVisible();
     });
 

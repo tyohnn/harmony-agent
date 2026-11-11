@@ -1,6 +1,6 @@
 import { expect, test, type APIRequestContext, type FrameLocator, type Locator, type Page } from "@playwright/test";
 
-import { idle, openProjectWithTeam, openTeamDetails, sendWithApp, transcript } from "./helpers";
+import { appWidgets, idle, openProjectWithTeam, openTeamDetails, sendWithApp } from "./helpers";
 import { SAMPLE_APP_URL } from "./ports";
 
 /**
@@ -49,7 +49,7 @@ const BLANK = {
 /** 섞인 인증의 자리(ChatGPT 의 securitySchemes). 토큰 없이도 열리고 도구마다 인증을 적는다 */
 const MIXED = { ...OPEN, server: { url: `${SAMPLE_APP_URL}/mixed/mcp` } };
 
-const widgets = (page: Page): Locator => transcript(page).locator('[data-slot="app-widget"]');
+const widgets = (page: Page): Locator => appWidgets(page);
 
 /** 화면의 문서. 다른 출처의 샌드박스 프록시(바깥 iframe) 안의 안쪽 iframe 이다(7b-1) */
 const viewOf = (widget: Locator): FrameLocator => widget.locator("iframe").contentFrame().locator("iframe").contentFrame();
