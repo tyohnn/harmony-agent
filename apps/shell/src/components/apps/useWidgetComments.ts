@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { awaitingAgent, pinsOf, threadsInView, type AnchorRect, type WidgetAnchor, type WidgetPin, type WidgetThreadView } from "@os-playground/apps";
 
+import { commentPollMs } from "@/lib/commentPoll";
 import * as api from "@/lib/commentsApi";
 import { useViewer } from "@/lib/useViewer";
 
@@ -12,7 +13,8 @@ import { useAnswerRetries } from "./useAnswerRetries";
 /**
  * 무대가 든 화면 댓글의 상태(2026-11-09, 2a). 세션 하나의 스레드를 한 번에 읽어 두고, 화면마다의 댓글 모드 · 새 댓글 칸 · 연 스레드 · 보이지 않는 핀의 수를 든다.
  *
- * ⚠ 스레드는 해결한 것까지 모두 읽고 거르기는 화면에서 한다(`threadsInView`). 바꾼 뒤에는 다시 읽는다. 다른 사람이 단 댓글은 다시 읽을 때 보인다.
+ * ⚠ 스레드는 해결한 것까지 모두 읽고 거르기는 화면에서 한다(`threadsInView`). 바꾼 뒤에는 다시 읽는다. 다른 사람이 단 댓글은 탭이 보이고 화면이 서 있는
+ *    동안 몇 초마다 다시 읽어 세운다(6단계, `commentPollMs`). 화면은 댓글 층이 설 때 `watch` 로 알리고 사라질 때 거둔다.
  * ⚠ 댓글 모드는 화면 하나에만 켠다. 다른 화면에서 켜면 앞의 화면은 꺼지고, 끄면 새 댓글 칸과 연 스레드도 닫는다.
  * ⚠ 세션이 없는 무대(드라이브에서 연 화면)는 댓글을 두지 않는다(`WidgetStage` 가 이 훅의 값을 싣지 않는다).
  * ⚠ 이 대화의 에이전트(`agent`)를 `@이름` 으로 부른 스레드는 그 세션의 차례가 도는 동안 답을 기다린다(2b, `awaitingAgent`). 차례가 끝나면(`busy` 가 바뀌면)
@@ -75,7 +77,27 @@ export interface CommentsHost
     readonly edit: (threadId: string, commentId: string, body: string) => Promise<boolean>;
     readonly resolve: (threadId: string, resolved: boolean) => Promise<boolean>;
     readonly remove: (threadId: string) => Promise<boolean>;
+    /** 댓글 층이 선 화면을 센다. 돌려준 함수로 거둔다. 센 화면이 있고 탭이 보이는 동안 다시 읽는다 */
+    readonly watch: (toolUseId: string) => () => void;
 }
+
+/** 탭이 보이는가(`document.visibilityState`) */
+const useVisible = (): boolean =>
+{
+    const [visible, setVisible] = useState(true);
+
+    useEffect(() =>
+    {
+        const update = (): void => setVisible(document.visibilityState === "visible");
+
+        update();
+        document.addEventListener("visibilitychange", update);
+
+        return () => document.removeEventListener("visibilitychange", update);
+    }, []);
+
+    return visible;
+};
 
 const WIDGET_FILTER: CommentFilter = { scope: "widget", showResolved: false };
 
@@ -90,6 +112,8 @@ export const useWidgetComments = (sessionId: string | undefined, agent?: Comment
     const [opened, open] = useState<OpenedThread | null>(null);
     const [offscreen, setOffscreenMap] = useState<ReadonlyMap<string, number>>(new Map());
     const [error, setError] = useState<string | null>(null);
+    const [watched, setWatched] = useState<ReadonlySet<string>>(new Set());
+    const visible = useVisible();
 
     const reload = useCallback(async (): Promise<void> =>
     {
@@ -114,6 +138,28 @@ export const useWidgetComments = (sessionId: string | undefined, agent?: Comment
     {
         void reload();
     }, [reload, busy]);
+
+    // 보는 동안 몇 초마다 다시 읽어 다른 사람이 단 댓글을 세운다
+    const pollMs = sessionId === undefined ? undefined : commentPollMs({ visible, widgets: watched.size });
+
+    useEffect(() =>
+    {
+        if (pollMs === undefined)
+        {
+            return undefined;
+        }
+
+        const timer = setInterval(() => void reload(), pollMs);
+
+        return () => clearInterval(timer);
+    }, [pollMs, reload]);
+
+    const watch = useCallback((toolUseId: string) =>
+    {
+        setWatched((current) => (current.has(toolUseId) ? current : new Set([...current, toolUseId])));
+
+        return () => setWatched((current) => new Set([...current].filter((each) => each !== toolUseId)));
+    }, []);
 
     // 차례가 끝났는데 답을 기다리는 스레드가 있으면 몇 번 더 읽는다. 다 읽고도 없으면 답하지 못한 것이다
     const { gaveUp } = useAnswerRetries(agentName !== undefined && threads.some((thread) => awaitingAgent(thread, agentName)), busy, reload);
@@ -233,6 +279,7 @@ export const useWidgetComments = (sessionId: string | undefined, agent?: Comment
 
                 return got.ok;
             },
+            watch,
         };
-    }, [sessionId, viewer, agentName, busy, gaveUp, threads, active, filter, draft, opened, offscreen, error, settle, setOffscreen]);
+    }, [sessionId, viewer, agentName, busy, gaveUp, threads, active, filter, draft, opened, offscreen, error, settle, setOffscreen, watch]);
 };
