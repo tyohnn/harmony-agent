@@ -20,7 +20,7 @@
 | AI Gateway 를 지나면 assistant 메시지의 `usage` 가 0 으로 온다. 그래서 문맥 크기는 흐름의 `message_start` 에서 잰다 | 0 은 녹취 `20261104-143902`, `message_start` 의 값은 추측 |
 | 작업 폴더가 다른 저장소 안에 있으면 그 저장소의 CLAUDE.md 를 읽고(`InstructionsLoaded`), git 의 뿌리를 그 저장소로 본다 | 녹취(지운 첫 녹취, 2026-11-04). `packages/kernel/src/workspace.ts` 의 까닭 |
 | `permissionMode` 를 비우면 `auto` 로 시작해 사람에게 묻지 않는다 | 문서(`Options.permissionMode`) |
-| 「항상 허용」으로 `suggestions` 를 `updatedPermissions` 로 돌려주면 SDK 는 그 규칙(`Bash(node src/index.js)`)을 작업 폴더의 `.claude/settings.local.json` 에 적는다. 다음 차례가 그 파일을 읽어야(`settingSources` 의 `local`) 다시 묻지 않는다 | 녹취 `20261105-002404` |
+| 「항상 허용」으로 `suggestions` 를 `updatedPermissions` 로 돌려주면 SDK 는 그 규칙(`Bash(node src/index.js)`)을 작업 폴더의 `.claude/settings.local.json` 에 적는다. 다음 차례가 그 파일을 읽어야(`settingSources` 의 `local`) 다시 묻지 않는다. 2026-11-11 부터는 그 파일에 적지 않고 읽지도 않는다(아래 「장부에 둔 「항상 허용」」) | 녹취 `20261105-002404` |
 | `query.interrupt()` 뒤에 SDK 는 도는 도구에 거절 결과(「The user doesn't want to proceed with this tool use…」)를 주고, `[Request interrupted by user]` 라는 user 메시지를 보낸 뒤, `error_during_execution` 결과(`[ede_diagnostic] …`)로 끝낸다. 이어 말하면 멈춘 명령을 기억한다 | 녹취 `20261105-002531` |
 | 이 판의 클로드 코드는 앞에서 도는 `sleep 30 && …` 을 실행하지 않고 막는다(「Blocked: sleep 30 followed by … use Monitor」) | 실물에서 본 것(녹취는 지웠다) |
 | 그림은 흐름 입력(`SDKUserMessage`)의 `image` 블록으로 보내고, 모델은 도구 없이 바로 읽는다(「파란색 원 옆에 숫자 37」) | 녹취 `20261105-002551` |
@@ -938,7 +938,7 @@ Console 열쇠(`CLAUDE_API_KEY`)로 뜬 아홉 녹취와, 그것으로 도는 e2
 
 | 녹취 | 무엇을 보았나 | 고친 것 |
 |---|---|---|
-| `002404` 항상 허용 두 번 | 처음에는 둘째 차례가 다시 물었다. 규칙이 `settings.local.json` 에 적히는데 읽지 않았다 | 커널이 로컬 설정을 읽는다 |
+| `002404` 항상 허용 두 번 | 처음에는 둘째 차례가 다시 물었다. 규칙이 `settings.local.json` 에 적히는데 읽지 않았다 | 커널이 로컬 설정을 읽는다. 2026-11-11 에 장부로 옮기고 다시 읽지 않게 했다 |
 | `002531` 도는 명령 멈추기 | 위 「`query.interrupt()` 뒤에」 줄 | 없음. 화면은 진단 글을 숨기고 「멈췄어요」만 보인다 |
 | `002551` 그림 | 모델이 그림을 바로 읽는다 | 없음 |
 | `002601` · `002619` 자동 · 모델 · 노력 | 묻지 않고 고친다. Haiku · 낮음 $0.002, Opus · 중간 $0.050 | 없음 |
@@ -1265,6 +1265,21 @@ C-6 의 샌드박스 어댑터로 자리의 샌드박스에 agent-browser 를 �
 | 동료(이서연)의 「공유한 화면」 목록에는 「나」의 DM 화면 공유가 서지 않고, 링크로는 열린다. 만든 「나」의 목록에는 「대화 보기」와 함께 서고, 「공유 끝내기」는 확인 창을 거친다 | e2e(`apps/shell/e2e/widgets.spec.ts` 의 조직 공유 · 공개 링크 테스트), 화면 사진 `drive-shares.png` |
 | 대화의 번호는 볼 수 있는 사람에게만 실리고, 만든 사람이 빠진 공유는 목록에서 빠진다 | 시나리오(`packages/kernel/src/widget-shares.test.ts` 의 「조직의 공유 목록」) |
 | 막 띄운 서버에서 처음 도는 앱 e2e 가 앱 안의 단추로 청한 자리 바꾸기(모달 · 크게 보기)를 놓치는 일이 있다. 같은 테스트를 데운 서버에서 세 번씩 돌리면 통과한다 | e2e 를 여러 번 돌려 본 것(추측) |
+
+## 장부에 둔 「항상 허용」(2026-11-11)
+
+실물 차례가 디스크의 설정을 읽지 않게 하고(`settingSources: []`), 「항상 허용」의 규칙을 장부에 (조직, 자리, 허락한 사람)마다 둔 뒤 시나리오 `always-allow` 를
+다시 떴다(Haiku 5.5 · 낮음 · 승인 요청, 새 배포와의 DM, 두 차례, $0.0043). 결정은
+`docs/decisions/2026-11-11-차례는-작업-폴더의-설정을-읽지-않고-항상-허용은-장부에-자리와-사람마다-둔다.md` 다.
+
+| 본 것 | 근거 |
+|---|---|
+| 첫 차례는 `Bash`(`node src/index.js`)를 한 번 묻고 「항상 허용」의 단추가 섰다. 둘째 차례는 같은 명령을 묻지 않고 돌렸다. 두 차례에 `permission.asked` 는 하나다 | 테이프 `recordings/always-allow` 를 뜬 세션의 사건(파일 장부) |
+| 규칙을 SDK 에 넘긴 길은 인라인 설정이다. 명세의 `settings.permissions.allow` 에 `Bash(node src/index.js)` 를 싣고 `Options.settings` 로 넘기면, `settingSources` 가 비어 있어도 클로드 코드가 그 규칙으로 묻지 않는다. `allowedTools` 는 써 보지 않았다 | 같은 세션 |
+| SDK 의 제안(`addRules` · `allow` · `Bash` · `node src/index.js`)을 `destination: "session"` 으로 바꿔 돌려주면 작업 폴더에 `.claude/` 가 생기지 않는다. 뜬 뒤 자리의 `work/` 에는 `.git` · `README.md` · `package.json` · `src` 뿐이었다 | 뜬 자리의 디스크 |
+| 장부에는 그 자리(`<배포>/dm:<사람>`)와 그 사람의 줄 하나(`Bash` · `node src/index.js`)가 적혔다 | 뜬 뒤의 파일 장부(`permissionRules`) |
+| 클로드 코드는 규칙 글을 `도구(내용)` 으로 읽고, 내용의 `\\` · `\(` · `\)` 를 되돌린다. 내용이 비었거나 `*` 면 그 도구의 호출 모두다 | SDK 0.3.318 의 CLI 바이너리에서 읽은 것(규칙 글을 읽는 함수) |
+| 권한 방식 바꾸기 · 폴더 더하기의 제안도 `session` 으로 돌려주므로 다음 차례에는 이어지지 않을 것이다 | 추측(SDK 의 타입 `PermissionUpdate` 에서 읽었고 실물로 재지 않았다) |
 
 ## 화면 댓글의 실시간 갱신(2026-11-11, 6단계)
 

@@ -73,7 +73,7 @@ export const newDm = async (page: Page): Promise<string> =>
     const deployment = await deploy(page.request, `비서 ${crypto.randomUUID().slice(0, 8)}`);
 
     await page.goto(`/sessions?instance=${deployment}`);
-    await expect(page.getByRole("combobox", { name: "누구에게" })).toHaveValue(deployment);
+    await expect(page.locator('[data-slot="first-message"]')).toHaveAttribute("data-recipient", deployment);
 
     return deployment;
 };
@@ -103,7 +103,7 @@ export const sendWithApp = async (page: Page, text: string, appId: string): Prom
 
     await attachApp(page.request, deployment, appId);
     await page.goto(`/sessions?instance=${deployment}`);
-    await expect(page.getByRole("combobox", { name: "누구에게" })).toHaveValue(deployment);
+    await expect(page.locator('[data-slot="first-message"]')).toHaveAttribute("data-recipient", deployment);
     await composer(page).fill(text);
     await composer(page).press("Enter");
     await expect(page).toHaveURL(/\/sessions\/[0-9a-f-]{36}$/);

@@ -1,5 +1,5 @@
 import { audienceOf, specOf, type Briefing, type Instance } from "@os-playground/agents";
-import type { AppContext } from "@os-playground/session";
+import { speakerOf, type AppContext } from "@os-playground/session";
 
 import { skillPlugins } from "./app-bundles";
 import { appTurn, widgetImages } from "./app-turn";
@@ -12,6 +12,7 @@ import type { KernelConfig } from "./config";
 import { defaultEnvironmentOf, environmentOfDeployment, seatSecrets } from "./environments";
 import { definitionOptions } from "./instances";
 import { memoryPrompt } from "./memory-context";
+import { turnRules } from "./permission-rules";
 import { runReal } from "./real";
 import type { LiveSession, PreparedMessage, TurnHandle } from "./registry";
 import type { RunContext } from "./run";
@@ -167,6 +168,8 @@ export const realTurn = async (session: LiveSession, config: KernelConfig, conte
     const gate = instance === undefined || system === undefined ? undefined : wideningGate({ sessionId: session.id, instanceId: instance.record.id }, audienceOf(session.seat), config, system.approve);
     // ⚠ 모델의 열쇠와 앱 서버의 열쇠는 실행기에 주지 않고 서버의 대리 창구 뒤에 둔다(`turn-proxy.ts`). `os` 서버는 열쇠 없이 실행기의 연결로 잇으므로 넣지 않는다
     const proxy = await proxyForTurn({ sessionId: session.id, sdkEnv: config.sdkEnv, servers: { ...(definition?.mcpServers ?? {}), ...turnApps.servers } }, config, () => system?.release());
+    // ⚠ 「항상 허용」의 규칙은 이 차례를 시작한 사람이 이 자리에서 허락해 둔 것만 싣는다(2026-11-11). 시작한 사람은 그 말을 한 사람이다(`registry.ts` 의 `starterOf` 와 같다)
+    const rules = await turnRules(seat, speakerOf(message)?.userId, config);
     let outcome: SliceOutcome;
 
     // ⚠ 시스템 도구의 차례는 끝나면 창구의 장부에서 지운다. 그 뒤로는 연결에 끼워 넣은 호출도 처리하지 않는다(`system-tools/remote.ts`)
@@ -188,6 +191,7 @@ export const realTurn = async (session: LiveSession, config: KernelConfig, conte
             ...(plugins.length === 0 ? {} : { plugins }),
             ...(briefing === undefined && mentions.text === undefined ? {} : { briefing: [briefing?.text, mentions.text].filter((part): part is string => part !== undefined).join("\n\n") }),
             ...(gate === undefined ? {} : { widening: gate }),
+            ...(rules === undefined ? {} : { rules }),
             ...(drive === undefined ? {} : { drive }),
             ...(input.slice === undefined ? {} : { slice: input.slice }),
             transcripts: turnTranscripts(session.id, config),

@@ -72,7 +72,7 @@ export function Transcript({ view, runningSince, background, actions, viewer, dm
     /** 이번 차례에 띄운 백그라운드 명령의 칩 글(`backgroundChip`). 비우면 칩이 서지 않는다 */
     readonly background?: string;
     readonly actions: TranscriptActions;
-    /** DM 이면 그 DM 의 스레드(2026-11-08). 답 아래에 「n 답글」과 「스레드에서 답하기」가, `dm.thread` 호출 자리에 스레드 카드가 선다 */
+    /** DM 이면 그 DM 의 스레드(2026-11-08). 답 아래에 「n 답글」과 「스레드에서 답하기」가, `thread.open` 호출 자리에 스레드 카드가 선다 */
     readonly dm?: { readonly threads: ReadonlyArray<DmThreadRow>; readonly startThread: (turn: number) => void };
 })
 {

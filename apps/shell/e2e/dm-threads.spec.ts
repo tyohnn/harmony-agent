@@ -16,7 +16,7 @@ test.describe("DM 의 스레드", () =>
         const deployment = await deploy(page.request, `비서 ${Date.now()}`);
 
         await page.goto(`/sessions?instance=${deployment}`);
-        await expect(page.getByRole("combobox", { name: "누구에게" })).toHaveValue(deployment);
+        await expect(page.locator('[data-slot="first-message"]')).toHaveAttribute("data-recipient", deployment);
         await composer(page).fill(README);
         await composer(page).press("Enter");
         await expect(page).toHaveURL(/\/sessions\/[0-9a-f-]{36}$/);

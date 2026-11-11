@@ -15,7 +15,7 @@ import { errorText } from "../failure";
  * 실행기의 몸통(실행 구조 C-1). 차례 명세 하나로 SDK 의 `query()` 를 열고, 흐름과 콜백을 연결의 말로 옮긴다.
  *
  * ⚠ **판정하지 않는다.** 훅과 승인은 서버에 묻고 받은 답을 SDK 에 돌려준다. 실행기가 스스로 하는 것은 디스크 위의 일(SDK 가 도구를
- *    돌린다)과 문맥 재기(SDK 의 손잡이가 실행기에만 있다)뿐이다.
+ *    돌린다)과 문맥 재기(SDK 의 손잡이가 실행기에만 있다)뿐이다. 「항상 허용」의 제안도 물음에 실어 서버로 보내고, 무엇을 장부에 적을지는 서버가 정한다.
  * ⚠ 차례 하나가 끝나면 `end` 를 보내고 끝난다. 실행기 프로세스는 차례마다 새로 뜬다(`local.ts`).
  * ⚠ **명세에 드라이브가 있으면 SDK 를 열기 전에 받고, `end` 를 보내기 전에 올린다**(실행 구조 C-3, `drive.ts`). 멈춘 차례도 올린다. 맞추기가 실패해도
  *    차례는 돈다(드라이브 없이).
@@ -34,13 +34,15 @@ export const REPLACING: ReadonlySet<HookEvent> = new Set(["WorktreeCreate", "Wor
 export const OBSERVED: ReadonlyArray<HookEvent> = HOOK_EVENTS.filter((name) => !REPLACING.has(name));
 
 /**
- * SDK 가 읽는 설정의 자리. 작업 폴더의 `.claude/settings.json` 과 `.claude/settings.local.json` 이다.
+ * SDK 가 디스크에서 읽는 설정의 자리. 하나도 읽지 않는다(2026-11-11,
+ * `docs/decisions/2026-11-11-차례는-작업-폴더의-설정을-읽지-않고-항상-허용은-장부에-자리와-사람마다-둔다.md`).
  *
- * ⚠ **로컬 설정을 빼면 「항상 허용」이 다음 차례에 사라진다.** SDK 는 그 규칙을 `settings.local.json` 에 적고(2026-11-05 녹취),
- *    우리는 차례마다 `query()` 를 새로 열기 때문에 그 파일을 읽어야 규칙이 이어진다.
- * ⚠ 사람의 `~/.claude` 설정(`user`)은 읽지 않는다.
+ * ⚠ **작업 폴더의 `CLAUDE.md` · `.claude/settings.json` · `.claude/settings.local.json` 을 읽지 않는다.** 작업 폴더는 에이전트가 쓰는 자리라서, 읽으면
+ *    에이전트나 받아 온 저장소가 적은 글이 다음 차례의 지침과 허용 규칙이 된다. 설정은 서버가 조합한 명세의 것(`optionsOf` 의 `settings`)만 쓴다.
+ * ⚠ 「항상 허용」의 규칙도 그 파일에 두지 않는다. 서버가 장부에 적고 명세의 `settings.permissions.allow` 로 싣는다(`../permission-rules.ts`).
+ * ⚠ 사람의 `~/.claude` 설정(`user`)도 읽지 않는다.
  */
-export const SETTING_SOURCES: ReadonlyArray<"project" | "local"> = ["project", "local"];
+export const SETTING_SOURCES: NonNullable<Options["settingSources"]> = [];
 
 /** 드라이브 맞추기의 답을 기다리는 상한 */
 const DRIVE_WAIT_MS = 120_000;
@@ -81,6 +83,7 @@ export const optionsOf = (spec: TurnSpec): Options =>
         ...(spec.settings.hooks === undefined ? {} : { hooks: Object.fromEntries(Object.entries(spec.settings.hooks).map(([name, matchers]) => [name, matchers.map((matcher) => ({ hooks: matcher.hooks.map((hook) => ({ ...hook })) }))])) }),
         ...(spec.settings.autoMemoryEnabled === undefined ? {} : { autoMemoryEnabled: spec.settings.autoMemoryEnabled }),
         ...(spec.settings.autoDreamEnabled === undefined ? {} : { autoDreamEnabled: spec.settings.autoDreamEnabled }),
+        ...(spec.settings.permissions === undefined ? {} : { permissions: { allow: [...spec.settings.permissions.allow] } }),
     };
 
     return {
@@ -106,10 +109,18 @@ export const optionsOf = (spec: TurnSpec): Options =>
     };
 };
 
-/** 서버의 승인 답을 SDK 의 답으로 옮긴다. 넣은 값과 「항상 허용」의 규칙은 실행기가 들고 있던 것이다 */
+/**
+ * 「항상 허용」으로 돌려줄 SDK 의 제안. 어디에 적으라는 제안이든 그 차례 안에서만 쓰이는 자리(`session`)로 바꾼다.
+ *
+ * ⚠ **작업 폴더의 설정 파일에 적게 두지 않는다.** 다음 차례는 그 파일을 읽지 않고, 다음 차례에도 쓰일 규칙은 서버가 장부에 적어 명세로 싣는다
+ *    (2026-11-11, `../permission-rules.ts`).
+ */
+export const inTurnOnly = (suggestions: ReadonlyArray<PermissionUpdate>): Array<PermissionUpdate> => suggestions.map((suggestion) => ({ ...suggestion, destination: "session" }));
+
+/** 서버의 승인 답을 SDK 의 답으로 옮긴다. 넣은 값과 「항상 허용」의 제안은 실행기가 들고 있던 것이다 */
 const permissionResult = (answer: PermissionAnswer, input: Record<string, unknown>, suggestions: Array<PermissionUpdate>): PermissionResult =>
     answer.behavior === "allow"
-        ? { behavior: "allow", updatedInput: answer.answers === undefined ? input : { ...input, answers: answer.answers }, ...(answer.keepRules ? { updatedPermissions: suggestions } : {}) }
+        ? { behavior: "allow", updatedInput: answer.answers === undefined ? input : { ...input, answers: answer.answers }, ...(answer.keepRules ? { updatedPermissions: inTurnOnly(suggestions) } : {}) }
         : { behavior: "deny", message: answer.message, ...(answer.interrupt === true ? { interrupt: true } : {}) };
 
 /**
@@ -274,7 +285,7 @@ export const executeTurn = (spec: TurnSpec, env: Readonly<Record<string, string 
                     const answer = await new Promise<PermissionAnswer>((resolve) =>
                     {
                         permissionAnswers.set(id, resolve);
-                        send({ type: "permission", id, toolName, toolUseId: options.toolUseID, input, canAlwaysAllow: suggestions.length > 0 });
+                        send({ type: "permission", id, toolName, toolUseId: options.toolUseID, input, canAlwaysAllow: suggestions.length > 0, ...(suggestions.length === 0 ? {} : { suggestions }) });
                     });
 
                     return permissionResult(answer, input, suggestions);
