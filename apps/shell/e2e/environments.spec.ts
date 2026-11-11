@@ -1,48 +1,19 @@
 import { expect, test } from "@playwright/test";
 
 /**
- * 환경(13단계 가운데 샌드박스 없이 하는 몫). 환경을 만들고, 그 환경으로 배포를 고용하고, 배포 카드에서 환경과 컴퓨터가 뜬 설정을 보고,
- * 환경을 고친 뒤 옛 설정이라는 알림을 본다. 배포의 세션을 열면 곁칸의 환경 줄이 컴퓨터를 띄운 설정을 적는다. 실물 모델은 부르지 않는다(세션은
+ * 환경(13단계 가운데 샌드박스 없이 하는 몫). 환경은 표로 모아 보지 않고 고르개와 대화 상자로 만들고 고친다(2026-11-11). 배포 만들기의
+ * 고르개에서 환경을 만들어 그 환경으로 배포를 고용하고, 배포 카드에서 환경과 컴퓨터가 뜬 설정을 보고, 편집으로 고친 뒤 옛 설정이라는 알림을 본다. 배포의 세션을 열면 곁칸의 환경 줄이 컴퓨터를 띄운 설정을 적는다. 실물 모델은 부르지 않는다(세션은
  * 녹취 없는 말로 열려 곧 멈춘다).
  *
  * ⚠ 이름에 시각을 붙인다. 장부는 e2e 실행마다 쌓이므로 다른 테스트 · 지난 실행의 환경과 섞이지 않게 한다.
  */
 test.describe("환경", () =>
 {
-    test("환경을 만들고 그 환경으로 배포를 고용하면 배포 카드에 환경과 뜬 설정이 서고, 환경을 고치면 옛 설정이라고 알린 뒤 다시 띄우면 사라진다", async ({ page }) =>
+    test("배포 만들기의 환경 고르개에서 새 환경을 만들면 곧장 골라지고, 그 배포의 카드에서 편집으로 환경을 고치면 옛 설정이라고 알린 뒤 다시 띄우면 사라진다", async ({ page }) =>
     {
         const stamp = Date.now();
         const environment = `분석 환경 ${stamp}`;
         const deployment = `분석 배포 ${stamp}`;
-
-        await page.goto("/agents/environments/new");
-        await expect(page.getByRole("radio", { name: "제한", exact: true })).toHaveAttribute("aria-checked", "true");
-        await page.getByRole("textbox", { name: "환경 이름" }).fill(environment);
-        await page.getByRole("textbox", { name: "허용 호스트" }).fill("api.example.com");
-        await page.getByRole("textbox", { name: "pip 패키지" }).fill("pandas");
-        await page.getByRole("button", { name: "환경 만들기" }).click();
-        await expect(page.getByRole("region", { name: "네트워크", exact: true }).getByRole("alert")).toHaveText("패키지를 설치하려면 네트워크에서 패키지 관리자를 허용해 주세요.");
-
-        await page.getByRole("textbox", { name: "pip 패키지" }).fill("");
-        // 비밀은 쓰기만 한다. 넣은 값은 저장한 뒤 화면 어디에도 다시 보이지 않는다(값이 창구의 답에 없는 것은 커널의 environment-secrets.test.ts 가 잰다)
-        await page.getByRole("button", { name: "환경 변수 추가" }).click();
-        await page.getByRole("textbox", { name: "환경 변수 이름 1" }).fill("MY_API_KEY");
-        await page.getByLabel("환경 변수 값 1").fill(`sk-e2e-${stamp}`);
-        await page.getByRole("button", { name: "네트워크 시크릿 추가" }).click();
-        await page.getByRole("textbox", { name: "네트워크 시크릿 호스트 1" }).fill("api.example.com");
-        await page.getByLabel("네트워크 시크릿 값 1").fill(`Bearer tok-e2e-${stamp}`);
-        await page.getByRole("button", { name: "환경 만들기" }).click();
-        await expect(page).toHaveURL(/\/agents\/environments\/[0-9a-f-]{36}$/);
-
-        const environmentPath = new URL(page.url()).pathname;
-
-        // 만들기 양식이 화면 전환으로 잠깐 함께 남으므로, 새로 읽은 상세에서 잰다
-        await page.reload();
-        await expect(page.getByRole("textbox", { name: "허용 호스트" })).toHaveValue("api.example.com");
-        await expect(page.getByRole("textbox", { name: "환경 변수 이름 1" })).toHaveValue("MY_API_KEY");
-        await expect(page.getByLabel("환경 변수 값 1")).toHaveValue("");
-        await expect(page.getByLabel("네트워크 시크릿 값 1")).toHaveAttribute("placeholder", "저장한 값을 그대로 둬요");
-        expect(await page.content()).not.toContain(`e2e-${stamp}`);
 
         await page.goto("/agents/new");
         await page.getByRole("button", { name: "빈 에이전트로 시작" }).click();
@@ -52,7 +23,43 @@ test.describe("환경", () =>
 
         await page.goto(`${agentPath}/deploy`);
         await page.getByRole("textbox", { name: "배포 이름" }).fill(deployment);
-        await page.getByRole("combobox", { name: "환경" }).selectOption({ label: environment });
+        await expect(page.getByRole("combobox", { name: "환경" })).toContainText("(기본)");
+        await page.getByRole("combobox", { name: "환경" }).click();
+        await page.getByRole("option", { name: "새 환경 추가" }).click();
+
+        const dialog = page.getByRole("dialog", { name: "새 환경" });
+
+        await expect(dialog.getByRole("radio", { name: "제한", exact: true })).toHaveAttribute("aria-checked", "true");
+        await dialog.getByRole("textbox", { name: "환경 이름" }).fill(environment);
+        await dialog.getByRole("textbox", { name: "허용 호스트" }).fill("api.example.com");
+        await dialog.getByRole("textbox", { name: "pip 패키지" }).fill("pandas");
+        await dialog.getByRole("button", { name: "환경 만들기" }).click();
+        await expect(dialog.getByRole("region", { name: "네트워크", exact: true }).getByRole("alert")).toHaveText("패키지를 설치하려면 네트워크에서 패키지 관리자를 허용해 주세요.");
+
+        await dialog.getByRole("textbox", { name: "pip 패키지" }).fill("");
+        // 비밀은 쓰기만 한다. 넣은 값은 저장한 뒤 화면 어디에도 다시 보이지 않는다(값이 창구의 답에 없는 것은 커널의 environment-secrets.test.ts 가 잰다)
+        await dialog.getByRole("button", { name: "환경 변수 추가" }).click();
+        await dialog.getByRole("textbox", { name: "환경 변수 이름 1" }).fill("MY_API_KEY");
+        await dialog.getByLabel("환경 변수 값 1").fill(`sk-e2e-${stamp}`);
+        await dialog.getByRole("button", { name: "네트워크 시크릿 추가" }).click();
+        await dialog.getByRole("textbox", { name: "네트워크 시크릿 호스트 1" }).fill("api.example.com");
+        await dialog.getByLabel("네트워크 시크릿 값 1").fill(`Bearer tok-e2e-${stamp}`);
+        await dialog.getByRole("button", { name: "환경 만들기" }).click();
+        await expect(dialog).toHaveCount(0);
+        await expect(page.getByRole("combobox", { name: "환경" })).toHaveText(environment);
+
+        // 고쳐 열면 저장한 값이 서고 비밀의 값은 다시 보이지 않는다
+        await page.getByRole("button", { name: "편집" }).click();
+
+        const editor = page.getByRole("dialog", { name: "환경 편집" });
+
+        await expect(editor.getByRole("textbox", { name: "허용 호스트" })).toHaveValue("api.example.com");
+        await expect(editor.getByRole("textbox", { name: "환경 변수 이름 1" })).toHaveValue("MY_API_KEY");
+        await expect(editor.getByLabel("환경 변수 값 1")).toHaveValue("");
+        await expect(editor.getByLabel("네트워크 시크릿 값 1")).toHaveAttribute("placeholder", "저장한 값을 그대로 둬요");
+        expect(await page.content()).not.toContain(`e2e-${stamp}`);
+        await editor.getByRole("button", { name: "취소" }).click();
+
         await page.getByRole("button", { name: "배포 만들기" }).click();
         await expect(page).toHaveURL(new RegExp(`${agentPath}$`));
         await page.getByRole("tab", { name: "배포" }).click();
@@ -60,36 +67,19 @@ test.describe("환경", () =>
         await page.getByRole("list", { name: "배포" }).getByRole("listitem").filter({ hasText: deployment }).getByRole("link", { name: deployment }).click();
         await expect(page).toHaveURL(/\/agents\/deployments\/[0-9a-f-]{36}$/);
 
-        const detailUrl = page.url();
         const computer = page.getByRole("group", { name: "컴퓨터" });
 
-        await expect(computer.getByRole("link", { name: environment })).toBeVisible();
+        await expect(computer.getByRole("combobox", { name: "배포의 환경" })).toHaveText(environment);
         await expect(computer.getByLabel("뜬 설정")).toContainText("제한 · 호스트 1개");
         await expect(computer).toContainText("실행 중");
         await expect(computer.getByText("환경의 설정이 바뀌었어요")).toHaveCount(0);
 
-        await computer.getByRole("link", { name: environment }).click();
-        await expect(page).toHaveURL(new RegExp(`${environmentPath}$`));
-        await expect(page.getByRole("list", { name: "이 환경을 쓰는 배포" })).toContainText(deployment);
-
-        // 상세가 곧 양식이다: 고치면 저장 띠가 뜨고, 저장하면 그 자리에 남는다. 옛 고치기 주소는 상세로 온다
-        await page.goto(`${environmentPath}/edit`);
-        await expect(page).toHaveURL(new RegExp(`${environmentPath}$`));
-        await expect(page.getByRole("textbox", { name: "환경 이름" })).toHaveValue(environment);
-
-        const bar = page.getByRole("region", { name: "저장하지 않은 변경 사항" });
-
-        await expect(bar).toHaveCount(0);
-        await page.getByRole("checkbox", { name: "패키지 관리자 허용" }).click();
-        await expect(page.getByRole("checkbox", { name: "패키지 관리자 허용" })).toBeChecked();
-        await expect(bar).toBeVisible();
-        await bar.getByRole("button", { name: "저장", exact: true }).click();
+        await computer.getByRole("button", { name: "편집" }).click();
+        await editor.getByRole("checkbox", { name: "패키지 관리자 허용" }).click();
+        await editor.getByRole("button", { name: "변경사항 저장" }).click();
         await expect(page.getByText("환경을 저장했어요")).toBeVisible();
-        await expect(bar).toHaveCount(0);
-        await expect(page).toHaveURL(new RegExp(`${environmentPath}$`));
-        await expect(page.getByRole("checkbox", { name: "패키지 관리자 허용" })).toBeChecked();
+        await expect(editor).toHaveCount(0);
 
-        await page.goto(detailUrl);
         await expect(computer.getByText("환경의 설정이 바뀌었어요")).toBeVisible();
         await expect(computer).toContainText("바뀐 곳: 네트워크.");
         await expect(computer.getByLabel("뜬 설정")).not.toContainText("패키지 관리자");
@@ -118,7 +108,7 @@ test.describe("환경", () =>
         const computer = rail.locator("[data-slot=session-computer]");
 
         await page.goto(`/sessions/${started.id}`);
-        await expect(rail.getByRole("link", { name })).toHaveAttribute("href", `/agents/environments/${environment.id}`);
+        await expect(rail.getByText(name)).toBeVisible();
         await expect(computer).toHaveText(/에 띄운 설정$/);
 
         const before = await computer.textContent();
@@ -131,77 +121,58 @@ test.describe("환경", () =>
         await expect(computer).toContainText(before ?? "");
     });
 
-    test("목록 맨 위 프리셋 넷에서 영상 프리셋을 복사하면 프리셋으로 채운 양식이 열리고, 저장하면 조직의 환경이 되며 프리셋은 그대로다", async ({ page }) =>
-    {
-        const environment = `영상 환경 ${Date.now()}`;
-
-        await page.goto("/agents/environments");
-
-        const presets = page.getByRole("region", { name: "프리셋" });
-
-        await expect(presets.getByRole("listitem")).toHaveCount(4);
-        await expect(presets.getByRole("listitem").filter({ hasText: "영상" })).toContainText("vCPU 8 · 메모리 16GB");
-        await page.screenshot({ path: "test-results/environment-presets.png", fullPage: true });
-        await presets.getByRole("button", { name: "영상 프리셋 복사해서 만들기" }).click();
-        await expect(page).toHaveURL(/\/agents\/environments\/new\?preset=video$/);
-        await expect(page.getByRole("textbox", { name: "환경 이름" })).toHaveValue("영상");
-        await expect(page.getByRole("combobox", { name: "vCPU" })).toHaveValue("8");
-        await expect(page.getByRole("textbox", { name: "apt 패키지" })).toHaveValue(/ffmpeg/);
-        await expect(page.getByText("에이전트에 이 스킬을 함께 붙이면 좋아요: remotion")).toBeVisible();
-        await page.getByRole("textbox", { name: "환경 이름" }).fill(environment);
-        await page.getByRole("button", { name: "환경 만들기" }).click();
-        await expect(page).toHaveURL(/\/agents\/environments\/[0-9a-f-]{36}$/);
-        await page.goto("/agents/environments");
-        await expect(page.getByRole("table", { name: "환경" })).toContainText(environment);
-        await expect(presets.getByRole("listitem")).toHaveCount(4);
-    });
-
-    test("기본 환경은 목록에 늘 서고 보관하거나 지우는 메뉴가 없으며, 직접 호스팅 환경은 호스팅이 글로만 보이고 메타데이터를 저장 띠로 고친 뒤, 쓰는 배포가 없으면 보관한 다음 지울 수 있다", async ({ page }) =>
+    test("기본 환경은 편집해도 보관 단추가 없고, 직접 호스팅으로 만든 환경은 편집에서 호스팅이 글로만 보이며, 보관하면 고르개에서 빠진다", async ({ page }) =>
     {
         const stamp = Date.now();
         const environment = `잠깐 쓸 환경 ${stamp}`;
 
-        await page.goto("/agents/environments");
-        await expect(page.getByRole("table", { name: "환경" }).getByRole("row").filter({ hasText: "기본" }).first()).toBeVisible();
+        await page.goto("/agents/new");
+        await page.getByRole("button", { name: "빈 에이전트로 시작" }).click();
+        await expect(page).toHaveURL(/\/agents\/[0-9a-f-]{36}$/);
+        await page.goto(`${new URL(page.url()).pathname}/deploy`);
 
-        await page.goto("/agents/environments/new");
-        await page.getByRole("radio", { name: "직접 호스팅" }).click();
-        await expect(page.getByRole("region", { name: "네트워크", exact: true })).toHaveCount(0);
-        await expect(page.getByRole("region", { name: "패키지" })).toHaveCount(0);
-        await page.getByRole("textbox", { name: "환경 이름" }).fill(environment);
-        await page.getByRole("button", { name: "메타데이터 추가" }).click();
-        await page.getByRole("button", { name: "메타데이터 추가" }).click();
-        await page.getByRole("textbox", { name: "메타데이터 열쇠 1" }).fill("team");
-        await page.getByRole("textbox", { name: "메타데이터 값 1" }).fill("ops");
-        await page.getByRole("textbox", { name: "메타데이터 열쇠 2" }).fill("Team");
-        await page.getByRole("button", { name: "환경 만들기" }).click();
-        await expect(page.getByRole("region", { name: "메타데이터" }).getByRole("alert")).toHaveText("같은 열쇠를 두 번 적었어요.");
-        await expect(page).toHaveURL(/\/agents\/environments\/new$/);
-        await page.getByRole("button", { name: "메타데이터 2 빼기" }).click();
-        await page.getByRole("button", { name: "환경 만들기" }).click();
-        await expect(page).toHaveURL(/\/agents\/environments\/[0-9a-f-]{36}$/);
+        const picker = page.getByRole("combobox", { name: "환경" });
 
-        await expect(page.getByRole("radio", { name: "직접 호스팅" })).toHaveCount(0);
-        await expect(page.getByRole("region", { name: "일반" })).toContainText("직접 호스팅");
-        await expect(page.getByRole("region", { name: "일반" })).toContainText("만든 뒤에는 바꿀 수 없어요");
-        await expect(page.getByRole("region", { name: "네트워크", exact: true })).toHaveCount(0);
-        await page.getByRole("button", { name: "메타데이터 1 빼기" }).click();
-        await expect(page.getByRole("region", { name: "저장하지 않은 변경 사항" })).toBeVisible();
-        await page.getByRole("button", { name: "되돌리기" }).click();
-        await expect(page.getByRole("textbox", { name: "메타데이터 값 1" })).toHaveValue("ops");
-        await expect(page.getByRole("region", { name: "저장하지 않은 변경 사항" })).toHaveCount(0);
+        await expect(picker).toContainText("(기본)");
+        await page.getByRole("button", { name: "편집" }).click();
+        await expect(page.getByRole("dialog", { name: "환경 편집" }).getByRole("button", { name: "변경사항 저장" })).toBeVisible();
+        await expect(page.getByRole("button", { name: "환경 보관" })).toHaveCount(0);
+        await page.getByRole("button", { name: "취소" }).click();
 
-        await page.getByRole("button", { name: "더 보기" }).click();
-        await page.getByRole("menuitem", { name: "보관하기" }).click();
-        await page.getByRole("button", { name: "보관하기" }).click();
-        await expect(page.getByText("보관됨", { exact: true })).toBeVisible();
-        await expect(page.getByRole("textbox", { name: "환경 이름" })).toBeDisabled();
-        await expect(page.getByRole("link", { name: "고치기" })).toHaveCount(0);
+        await picker.click();
+        await page.getByRole("option", { name: "새 환경 추가" }).click();
 
-        await page.getByRole("button", { name: "더 보기" }).click();
-        await page.getByRole("menuitem", { name: "지우기" }).click();
-        await page.getByRole("button", { name: "지우기" }).click();
-        await expect(page).toHaveURL(/\/agents\/environments$/);
-        await expect(page.getByRole("table", { name: "환경" })).not.toContainText(environment);
+        const dialog = page.getByRole("dialog", { name: "새 환경" });
+
+        await dialog.getByRole("radio", { name: "직접 호스팅" }).click();
+        await expect(dialog.getByRole("region", { name: "네트워크", exact: true })).toHaveCount(0);
+        await expect(dialog.getByRole("region", { name: "패키지" })).toHaveCount(0);
+        await dialog.getByRole("textbox", { name: "환경 이름" }).fill(environment);
+        await dialog.getByRole("button", { name: "메타데이터 추가" }).click();
+        await dialog.getByRole("button", { name: "메타데이터 추가" }).click();
+        await dialog.getByRole("textbox", { name: "메타데이터 열쇠 1" }).fill("team");
+        await dialog.getByRole("textbox", { name: "메타데이터 값 1" }).fill("ops");
+        await dialog.getByRole("textbox", { name: "메타데이터 열쇠 2" }).fill("Team");
+        await dialog.getByRole("button", { name: "환경 만들기" }).click();
+        await expect(dialog.getByRole("region", { name: "메타데이터" }).getByRole("alert")).toHaveText("같은 열쇠를 두 번 적었어요.");
+        await dialog.getByRole("button", { name: "메타데이터 2 빼기" }).click();
+        await dialog.getByRole("button", { name: "환경 만들기" }).click();
+        await expect(picker).toHaveText(environment);
+
+        await page.getByRole("button", { name: "편집" }).click();
+
+        const editor = page.getByRole("dialog", { name: "환경 편집" });
+
+        await expect(editor.getByRole("radio", { name: "직접 호스팅" })).toHaveCount(0);
+        await expect(editor.getByRole("region", { name: "일반" })).toContainText("직접 호스팅");
+        await expect(editor.getByRole("region", { name: "일반" })).toContainText("만든 뒤에는 바꿀 수 없어요");
+        await expect(editor.getByRole("textbox", { name: "메타데이터 값 1" })).toHaveValue("ops");
+        await editor.getByRole("button", { name: "환경 보관" }).click();
+        await page.getByRole("alertdialog").getByRole("button", { name: "보관하기" }).click();
+        await expect(page.getByText("환경을 보관했어요")).toBeVisible();
+
+        await expect(picker).toContainText("(기본)");
+        await picker.click();
+        await expect(page.getByRole("option", { name: environment })).toHaveCount(0);
     });
 });

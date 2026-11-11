@@ -147,11 +147,6 @@ export const paths = {
     deployment: (id: string): string => `/agents/deployments/${enc(id)}`,
     /** 이 정의로 배포를 만드는 화면 */
     deploy: (agentId: string): string => `/agents/${enc(agentId)}/deploy`,
-    /** 환경(Console 의 Environments): 목록 · 만들기 · 하나 · 고치기 */
-    environments: (): string => "/agents/environments",
-    /** 프리셋을 주면 그 프리셋을 복사한 양식으로 열린다 */
-    newEnvironment: (preset?: string): string => (preset === undefined ? "/agents/environments/new" : `/agents/environments/new?preset=${encodeURIComponent(preset)}`),
-    environment: (id: string): string => `/agents/environments/${enc(id)}`,
     /** 새 세션을 열고 목록을 읽는 창구 */
     sessionsApi: (project?: string): string => (project === undefined ? "/api/sessions" : `/api/sessions?project=${enc(project)}`),
     /** 세션 하나의 꼬리표(이름 · 보관 · 고정 · 지우기) */

@@ -1,6 +1,6 @@
 "use client";
 
-import { use, useEffect, useState, type ReactNode } from "react";
+import { use, useCallback, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 
@@ -18,7 +18,7 @@ import { validSchedule } from "@os-playground/agents";
 import { FieldError, invalidProps } from "@/components/form/FieldError";
 import { useUnsavedGuard } from "@/components/form/UnsavedGuard";
 import { agentDetail, createDeployment, type AgentDetail } from "@/lib/agentsApi";
-import { listEnvironments, type EnvironmentRow } from "@/lib/environmentsApi";
+import { EnvironmentPicker } from "@/components/environments/EnvironmentPicker";
 import { FormScreenPending } from "@/components/screen/ScreenFrame";
 import { paths } from "@/lib/paths";
 import { useNowOnce } from "@/lib/useNow";
@@ -31,7 +31,8 @@ import { cronOf, DEFAULT_PICKER } from "./scheduleCron";
  * 리소스(메모리 저장소), 아래의 「닫기 · 배포 만들기」.
  *
  * ⚠ 배포는 코드 안의 인스턴스(고용)다. 만들면 홈 폴더와 메모리 저장소가 새로 선다.
- * ⚠ 환경은 보관하지 않은 것 가운데 고르고, 처음에는 조직의 기본 환경이 골라져 있다. 세션은 그 배포의 홈 폴더에 본보기 저장소를 펼쳐 일한다.
+ * ⚠ 환경은 보관하지 않은 것 가운데 고르개(`EnvironmentPicker`)로 고르고, 처음에는 조직의 기본 환경이 골라져 있다. 고르개의 「편집」 · 「새 환경 추가」가
+ *    환경 대화 상자를 연다(2026-11-11, 환경을 모아 보는 표는 두지 않는다). 세션은 그 배포의 홈 폴더에 본보기 저장소를 펼쳐 일한다.
  *    자격 증명 보관소는 서면 리소스에 칸을 더한다. 쓸 수 없는 칸은 세우지 않는다.
  * ⚠ 칸의 문제는 그 칸 아래에 붉은 글로 알린다(`FieldError`). 이름은 만들기를 눌러 본 뒤부터, 예산 · 일정은 적는 대로 알린다.
  * ⚠ 바꾼 것이 있는 채로 이 화면을 떠나면 확인 창이 묻는다(`useUnsavedGuard`). 만들기가 끝나면 묻지 않고 에이전트로 간다.
@@ -93,25 +94,25 @@ export function DeployForm({ params }: { readonly params: Promise<{ id: string }
     const [error, setError] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
     const now = useNowOnce();
-    const [environments, setEnvironments] = useState<ReadonlyArray<EnvironmentRow>>([]);
     const [environmentId, setEnvironmentId] = useState("");
+    // 고르개가 처음 골라 둔 환경(기본 환경). 이것과 다르면 바꾼 것이다
+    const [firstEnvironment, setFirstEnvironment] = useState("");
     const [attempted, setAttempted] = useState(false);
     const guard = useUnsavedGuard(
         name.trim() !== "" || version !== "" || message.trim() !== "" || budget.trim() !== "" || trigger !== "manual" || cronOf(picker) !== DEFAULT_CRON || timezone !== DEFAULT_TIMEZONE
-        || environmentId !== ((environments.find((row) => row.isDefault) ?? environments[0])?.id ?? ""),
+        || environmentId !== firstEnvironment,
     );
 
     useEffect(() =>
     {
         void agentDetail(id).then(setDetail);
-        void listEnvironments().then((rows) =>
-        {
-            const usable = (rows ?? []).filter((row) => row.archivedAt === undefined);
-
-            setEnvironments(usable);
-            setEnvironmentId((current) => (current !== "" ? current : (usable.find((row) => row.isDefault) ?? usable[0])?.id ?? ""));
-        });
     }, [id]);
+
+    const chooseEnvironment = useCallback((next: string): void =>
+    {
+        setFirstEnvironment((first) => (first === "" ? next : first));
+        setEnvironmentId(next);
+    }, []);
 
     if (detail === null || detail === undefined)
     {
@@ -193,10 +194,8 @@ export function DeployForm({ params }: { readonly params: Promise<{ id: string }
                                 {chosenVersion === latest ? <Badge variant="outline">최신</Badge> : null}
                             </div>
                         </Field>
-                        <Field label="환경" aside={<Link href={paths.environments()} className="flex items-center gap-1 text-[length:var(--ui-text-sm)] text-primary hover:underline">환경 보기<ExternalLink className="size-3" aria-hidden /></Link>}>
-                            <NativeSelect aria-label="환경" value={environmentId} onChange={(event) => setEnvironmentId(event.target.value)}>
-                                {environments.map((environment) => <NativeSelectOption key={environment.id} value={environment.id}>{environment.name}</NativeSelectOption>)}
-                            </NativeSelect>
+                        <Field label="환경" hint="에이전트가 도는 컴퓨터의 설정이에요. 여러 배포가 같은 환경을 쓸 수 있어요.">
+                            <EnvironmentPicker value={environmentId} onValueChange={chooseEnvironment} onArchived={(archived) => (archived.id === environmentId ? setEnvironmentId("") : undefined)} />
                         </Field>
                         <Field label="초기 메시지" optional hint="「지금 실행」할 때마다 에이전트에게 보내요. 비우면 세션에서 말을 직접 적어요.">
                             <Textarea aria-label="초기 메시지" rows={3} placeholder="오늘 고칠 README의 오타를 찾아 고쳐 줘" value={message} onChange={(event) => setMessage(event.target.value)} />
