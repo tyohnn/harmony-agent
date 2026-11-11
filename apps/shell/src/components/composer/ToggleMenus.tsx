@@ -88,7 +88,7 @@ export function ToggleSubmenus({ handle }: { readonly handle: TogglesHandle })
                         커넥터 관리
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
-                    <Rows rows={toggles === undefined || toggles === null ? toggles : toggles.apps} empty="연결된 커넥터가 없어요" onFlip={onFlip} />
+                    <Rows rows={toggles === undefined || toggles === null ? toggles : toggles.apps} empty="설치한 커넥터가 없어요" onFlip={onFlip} />
                 </DropdownMenuSubContent>
             </DropdownMenuSub>
             <DropdownMenuSub>
