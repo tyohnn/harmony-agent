@@ -96,8 +96,7 @@ export function MembersTab({ detail, onChanged }: { readonly detail: TeamDetail;
                 open={deploying}
                 onOpenChange={setDeploying}
                 title="새 에이전트 배포하기"
-                description={`배포하면 ${detail.team.name} 팀의 팀원이 돼요.`}
-                submitLabel="배포하고 팀에 더하기"
+                submitLabel="배포하고 팀에 추가하기"
                 onDeployed={(deployment) => run(addMember(teamId, { type: "instance", instanceId: deployment.id }))}
             />
             {detail.members.length === 0

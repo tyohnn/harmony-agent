@@ -29,7 +29,7 @@ import { TEMPLATES } from "@/lib/agentTemplates";
  */
 const TEMPLATE_ITEMS = exploreItems([], TEMPLATES);
 
-const subtitle = (item: ExploreItem): string => (item.kind === "agent" ? `우리 조직 · 배포 ${item.deployments}개` : "기본 템플릿");
+const subtitle = (item: ExploreItem): string => (item.kind === "agent" ? `배포 ${item.deployments}개` : "템플릿");
 
 function ItemAction({ item, busy, onAdd }: { readonly item: ExploreItem; readonly busy: boolean; readonly onAdd: (item: ExploreItem) => void })
 {
@@ -67,7 +67,7 @@ function ItemRow({ item, busy, onAdd }: { readonly item: ExploreItem; readonly b
             <span className="flex min-w-0 flex-1 flex-col">
                 <span className="truncate">
                     {item.kind === "agent" ? <Link href={paths.agent(item.id)} className="font-medium hover:underline">{item.name}</Link> : <span className="font-medium">{item.name}</span>}
-                    <span className="text-muted-foreground"> · {subtitle(item)}</span>
+                    {item.kind === "agent" ? <span className="text-muted-foreground"> · {subtitle(item)}</span> : null}
                 </span>
                 {item.description === undefined ? null : <span className="truncate text-[length:var(--ui-text-sm)] text-muted-foreground">{item.description}</span>}
             </span>
@@ -124,7 +124,7 @@ export function AgentExplore()
 
             if (created === undefined)
             {
-                setError("에이전트를 추가하지 못했어요. 다시 해 주세요.");
+                setError("에이전트를 추가하지 못했어요. 잠시 뒤 다시 눌러 주세요.");
 
                 return;
             }
@@ -135,7 +135,7 @@ export function AgentExplore()
 
     return (
         <ScreenFrame title="에이전트" actions={<Button nativeButton={false} render={<Link href={paths.newAgent()} />}><Plus data-icon="inline-start" aria-hidden />만들기</Button>}>
-            <div role="group" aria-label="갈래" className="flex flex-wrap gap-2">
+            <div role="group" aria-label="분류" className="flex flex-wrap gap-2">
                 {EXPLORE_TABS.map((entry) => (
                     <Button key={entry.id} type="button" size="sm" className="rounded-full" variant={entry.id === tab ? "default" : "secondary"} aria-pressed={entry.id === tab} onClick={() => setTab(entry.id)}>{entry.label}</Button>
                 ))}
@@ -153,10 +153,10 @@ export function AgentExplore()
 
             {searching
                 ? (
-                    <section aria-label="검색 결과" className="flex flex-col gap-2">
+                    <section className="flex flex-col gap-2">
                         <h2 className="text-[length:var(--ui-text-lg)] font-medium">검색 결과</h2>
                         {found.length === 0
-                            ? <p className="py-6 text-muted-foreground">맞는 에이전트가 없어요. 다른 말로 찾아보세요.</p>
+                            ? <p className="py-6 text-muted-foreground">맞는 에이전트가 없어요.</p>
                             : <ul aria-label="검색 결과" className="grid gap-x-6 md:grid-cols-2">{found.map((item) => <ItemRow key={`${item.kind}-${item.id}`} item={item} busy={busy} onAdd={add} />)}</ul>}
                     </section>
                 )
@@ -164,7 +164,7 @@ export function AgentExplore()
                     <>
                         {tab === "all"
                             ? (
-                                <section aria-label="추천" className="flex flex-col gap-3">
+                                <section className="flex flex-col gap-3">
                                     <h2 className="text-[length:var(--ui-text-lg)] font-medium">추천</h2>
                                     <ul aria-label="추천" className="grid grid-cols-2 gap-4 lg:grid-cols-4">
                                         {featuredItems(items).map((item) => <FeaturedCard key={`${item.kind}-${item.id}`} item={item} busy={busy} onAdd={add} />)}
@@ -173,7 +173,7 @@ export function AgentExplore()
                             )
                             : null}
                         {sections.map((section) => (
-                            <section key={section.category} aria-label={section.label} className="flex flex-col gap-2">
+                            <section key={section.category} className="flex flex-col gap-2">
                                 <div className="flex items-center">
                                     <h2 className="text-[length:var(--ui-text-lg)] font-medium">{section.label}</h2>
                                     {section.more ? <Button variant="ghost" size="sm" className="ml-auto" onClick={() => setTab(section.category)}>모두 보기</Button> : null}
@@ -183,7 +183,7 @@ export function AgentExplore()
                                     : section.items.length === 0
                                         ? (
                                             <p className="py-4 text-muted-foreground">
-                                                아직 조직에서 만든 에이전트가 없어요.{" "}
+                                                아직 에이전트가 없어요.{" "}
                                                 <Link href={paths.newAgent()} className="text-primary underline-offset-4 hover:underline">에이전트 만들기</Link>
                                             </p>
                                         )

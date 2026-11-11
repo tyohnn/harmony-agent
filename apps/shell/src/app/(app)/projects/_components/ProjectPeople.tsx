@@ -137,7 +137,7 @@ export function ProjectPeopleDialog({ projectId, staffing, open, onOpenChange, o
                     open={deploying}
                     onOpenChange={setDeploying}
                     title="새 에이전트 배포하기"
-                    description="배포하면 이 프로젝트에 초대돼 프로젝트의 공간을 함께 읽고 써요."
+                    description="배포하면 이 프로젝트에 초대돼요."
                     submitLabel="배포하고 초대하기"
                     onDeployed={(deployment) => run(invite(projectId, { type: "instance", instanceId: deployment.id }))}
                 />

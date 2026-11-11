@@ -194,7 +194,7 @@ export function DeployForm({ params }: { readonly params: Promise<{ id: string }
                                 {chosenVersion === latest ? <Badge variant="outline">최신</Badge> : null}
                             </div>
                         </Field>
-                        <Field label="환경" hint="에이전트가 도는 컴퓨터의 설정이에요. 여러 배포가 같은 환경을 쓸 수 있어요.">
+                        <Field label="환경" hint="에이전트가 도는 컴퓨터의 설정이에요.">
                             <EnvironmentPicker value={environmentId} onValueChange={chooseEnvironment} onArchived={(archived) => (archived.id === environmentId ? setEnvironmentId("") : undefined)} />
                         </Field>
                         <Field label="초기 메시지" optional hint="「지금 실행」할 때마다 에이전트에게 보내요. 비우면 세션에서 말을 직접 적어요.">

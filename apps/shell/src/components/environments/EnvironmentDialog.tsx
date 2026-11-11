@@ -197,7 +197,7 @@ export function EnvironmentDialog({ open, onOpenChange, environmentId, onSaved, 
                         {environment === undefined || environment.isDefault || archived
                             ? null
                             : <Button type="button" variant="ghost" className="mr-auto text-destructive" onClick={() => setArchiving(true)}>환경 보관</Button>}
-                        <Button type="button" variant="secondary" onClick={() => onOpenChange(false)}>취소</Button>
+                        <Button type="button" variant="secondary" onClick={() => onOpenChange(false)}>닫기</Button>
                         <Button type="submit" disabled={busy || archived || form === undefined}>{editing ? "변경사항 저장" : "환경 만들기"}</Button>
                     </DialogFooter>
                 </form>

@@ -58,7 +58,7 @@ test.describe("환경", () =>
         await expect(editor.getByLabel("환경 변수 값 1")).toHaveValue("");
         await expect(editor.getByLabel("네트워크 시크릿 값 1")).toHaveAttribute("placeholder", "저장한 값을 그대로 둬요");
         expect(await page.content()).not.toContain(`e2e-${stamp}`);
-        await editor.getByRole("button", { name: "취소" }).click();
+        await editor.getByRole("button", { name: "닫기" }).first().click();
 
         await page.getByRole("button", { name: "배포 만들기" }).click();
         await expect(page).toHaveURL(new RegExp(`${agentPath}$`));
@@ -137,7 +137,7 @@ test.describe("환경", () =>
         await page.getByRole("button", { name: "편집" }).click();
         await expect(page.getByRole("dialog", { name: "환경 편집" }).getByRole("button", { name: "변경사항 저장" })).toBeVisible();
         await expect(page.getByRole("button", { name: "환경 보관" })).toHaveCount(0);
-        await page.getByRole("button", { name: "취소" }).click();
+        await page.getByRole("dialog", { name: "환경 편집" }).getByRole("button", { name: "닫기", exact: true }).first().click();
 
         await picker.click();
         await page.getByRole("option", { name: "새 환경 추가" }).click();

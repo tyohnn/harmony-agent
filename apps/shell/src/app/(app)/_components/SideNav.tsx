@@ -164,7 +164,6 @@ function LiveNav({ first }: { readonly first: Promise<NavLists> })
                 open={creatingDm}
                 onOpenChange={setCreatingDm}
                 title="에이전트 배포하기"
-                description="배포한 에이전트와 다이렉트 메시지로 이야기해요. 팀과 프로젝트에도 더할 수 있어요."
                 submitLabel="배포하고 DM 열기"
                 onDeployed={(deployment) =>
                 {
