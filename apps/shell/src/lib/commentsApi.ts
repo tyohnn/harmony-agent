@@ -83,6 +83,17 @@ export const listThreads = async (sessionId: string, options: { readonly toolUse
     return got.ok ? { ok: true, value: list.flatMap((value: unknown) => threadOf(value) ?? []) } : got;
 };
 
+const Version = Schema.Struct({ version: Schema.String });
+
+/** 그 세션 댓글의 버전. 보는 동안 몇 초마다 묻고, 바뀌었을 때만 `listThreads` 로 다시 읽는다 */
+export const commentsVersion = async (sessionId: string): Promise<CommentResult<string>> =>
+{
+    const got = await call(paths.sessionCommentsVersionApi(sessionId));
+    const decoded = got.ok ? Schema.decodeUnknownOption(Version)(got.value) : Option.none();
+
+    return got.ok ? (Option.isSome(decoded) ? { ok: true, value: decoded.value.version } : { ok: false, error: FAILED }) : got;
+};
+
 export const openThread = (sessionId: string, input: { readonly toolUseId: string; readonly anchor: WidgetAnchor; readonly body: string }): Promise<CommentResult<WidgetThreadView>> =>
     one(paths.sessionCommentsApi(sessionId), send("POST", input));
 

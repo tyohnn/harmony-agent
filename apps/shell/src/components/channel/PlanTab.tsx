@@ -1,13 +1,15 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { startTransition, useState, type FormEvent } from "react";
 
 import { EmptyState } from "@os-playground/blocks/empty-state";
 import { Button } from "@os-playground/ui/components/button";
 import { Input } from "@os-playground/ui/components/input";
 import { Check, Circle, CircleDashed, Trash } from "@os-playground/ui/icons";
 
-import { addPlanItem, channelPlan, removePlanItem, updatePlanItem, type ChannelKind, type ChannelPlan, type PlanItem } from "@/lib/channelApi";
+import { addPlanItemAction, removePlanItemAction, updatePlanItemAction } from "@/app/(app)/_lib/channelActions";
+import type { ChannelKind, ChannelPlan, PlanItem } from "@/lib/channelApi";
+import type { Sent } from "@/lib/request";
 import { ErrorText } from "@/components/screen/ErrorText";
 
 /**
@@ -15,10 +17,9 @@ import { ErrorText } from "@/components/screen/ErrorText";
  * 스레드와 짝지은 작업은 그 스레드가 끝나면 끝남이 된다. 세션의 「계획」 곁칸(`PlanPanel`)과 같은 모양으로 그린다.
  *
  * ⚠ 그 채널에 쓸 수 있는 사람(`editable`)만 동그라미를 눌러 상태를 바꾸고(할 일 → 하는 중 → 끝남 → 할 일), 지우고, 더한다.
- * ⚠ 에이전트가 고치므로 5초마다 다시 읽는다.
+ * ⚠ **계획은 서버가 읽어 넘긴다(`plan`, 채널의 `loadChannel`).** 더하기 · 고치기 · 지우기는 Server Action 이고 끝나면 서버가 다시 그린다.
+ *    에이전트가 고친 것은 채널의 「바뀌었음」 신호(지문에 계획이 든다)로 따라온다(`.claude/rules/data-fetching.md`).
  */
-const POLL_MS = 5000;
-
 const NEXT: Readonly<Record<PlanItem["status"], PlanItem["status"]>> = { pending: "in_progress", in_progress: "completed", completed: "pending" };
 
 const LABEL: Readonly<Record<PlanItem["status"], string>> = { pending: "할 일", in_progress: "하는 중", completed: "끝남" };
@@ -36,52 +37,33 @@ function StatusMark({ status }: { readonly status: PlanItem["status"] })
     }
 }
 
-export function PlanTab({ kind, id, names }: { readonly kind: ChannelKind; readonly id: string; readonly names: ReadonlyMap<string, string> })
+export function PlanTab({ kind, id, plan, names }: { readonly kind: ChannelKind; readonly id: string; readonly plan: ChannelPlan; readonly names: ReadonlyMap<string, string> })
 {
-    const [plan, setPlan] = useState<ChannelPlan | undefined>(undefined);
     const [draft, setDraft] = useState("");
     const [error, setError] = useState<string | null>(null);
 
-    const load = useCallback((): void =>
-    {
-        void channelPlan(kind, id).then((sent) => setPlan(sent.ok ? sent.value : { items: [], editable: false }));
-    }, [kind, id]);
-
-    useEffect(() =>
-    {
-        load();
-
-        const timer = setInterval(load, POLL_MS);
-
-        return () => clearInterval(timer);
-    }, [load]);
-
-    const settle = (sent: Awaited<ReturnType<typeof channelPlan>>): boolean =>
-    {
-        setError(sent.ok ? null : sent.error);
-
-        if (sent.ok)
+    /** 액션을 transition 안에서 부르고 실패의 까닭을 남긴다. 성공이면 `true` 다 */
+    const act = (run: () => Promise<Sent<ChannelPlan>>): Promise<boolean> =>
+        new Promise((resolve) =>
         {
-            setPlan(sent.value);
-        }
+            startTransition(async () =>
+            {
+                const sent = await run();
 
-        return sent.ok;
-    };
+                setError(sent.ok ? null : sent.error);
+                resolve(sent.ok);
+            });
+        });
 
     const add = async (event: FormEvent): Promise<void> =>
     {
         event.preventDefault();
 
-        if (draft.trim() !== "" && settle(await addPlanItem(kind, id, draft)))
+        if (draft.trim() !== "" && await act(() => addPlanItemAction(kind, id, draft)))
         {
             setDraft("");
         }
     };
-
-    if (plan === undefined)
-    {
-        return null;
-    }
 
     return (
         <div className="mx-auto flex min-h-0 w-full max-w-xl flex-1 flex-col gap-3 overflow-y-auto px-6 py-6 text-[length:var(--ui-text-md)]">
@@ -94,7 +76,7 @@ export function PlanTab({ kind, id, names }: { readonly kind: ChannelKind; reado
                             <li key={item.id} data-status={item.status} className="group flex items-start gap-2.5">
                                 {plan.editable
                                     ? (
-                                        <button type="button" className="mt-px rounded-sm" aria-label={`${item.title}, ${LABEL[item.status]}. 상태 바꾸기`} onClick={() => void updatePlanItem(kind, id, { id: item.id, status: NEXT[item.status] }).then(settle)}>
+                                        <button type="button" className="mt-px rounded-sm" aria-label={`${item.title}, ${LABEL[item.status]}. 상태 바꾸기`} onClick={() => void act(() => updatePlanItemAction(kind, id, { id: item.id, status: NEXT[item.status] }))}>
                                             <StatusMark status={item.status} />
                                         </button>
                                     )
@@ -107,7 +89,7 @@ export function PlanTab({ kind, id, names }: { readonly kind: ChannelKind; reado
                                 </div>
                                 {plan.editable
                                     ? (
-                                        <Button size="icon-sm" variant="ghost" className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100" aria-label={`${item.title} 지우기`} onClick={() => void removePlanItem(kind, id, item.id).then(settle)}>
+                                        <Button size="icon-sm" variant="ghost" className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100" aria-label={`${item.title} 지우기`} onClick={() => void act(() => removePlanItemAction(kind, id, item.id))}>
                                             <Trash aria-hidden />
                                         </Button>
                                     )

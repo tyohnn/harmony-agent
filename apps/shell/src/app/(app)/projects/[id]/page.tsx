@@ -1,6 +1,8 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 
+import { openedFrom, paramsOf } from "@/lib/driveOpen";
+
 import { PageTransition } from "@/components/screen/PageTransition";
 import { ChannelScreenPending } from "@/components/channel/ChannelScreen";
 
@@ -15,21 +17,21 @@ export const metadata: Metadata = { title: "프로젝트" };
  * ⚠ `params` 는 `<Suspense>` 안의 `ProjectChannel` 이 기다린다. 페이지에서 기다리면 정적 껍데기가 막힌다.
  * ⚠ 화면에 `key` 로 번호를 단다. 다른 프로젝트로 옮기면 연 탭 · 스레드 칸 · 창이 따라오지 않는다.
  */
-export default function ProjectPage({ params }: { readonly params: Promise<{ id: string }> })
+export default function ProjectPage({ params, searchParams }: { readonly params: Promise<{ id: string }>; readonly searchParams: Promise<Record<string, string | string[] | undefined>> })
 {
     return (
         <PageTransition>
             <Suspense fallback={<ChannelScreenPending kind="project" />}>
-                <ProjectChannel params={params} />
+                <ProjectChannel params={params} searchParams={searchParams} />
             </Suspense>
         </PageTransition>
     );
 }
 
-async function ProjectChannel({ params }: { readonly params: Promise<{ id: string }> })
+async function ProjectChannel({ params, searchParams }: { readonly params: Promise<{ id: string }>; readonly searchParams: Promise<Record<string, string | string[] | undefined>> })
 {
-    const { id } = await params;
-    const [view, project] = await Promise.all([loadChannel("project", id), loadProject(id)]);
+    const [{ id }, search] = await Promise.all([params, searchParams]);
+    const [view, project] = await Promise.all([loadChannel("project", id, openedFrom(paramsOf(search))), loadProject(id)]);
 
     return <ProjectScreen key={id} id={id} view={view} header={project.header} staffing={project.staffing} />;
 }

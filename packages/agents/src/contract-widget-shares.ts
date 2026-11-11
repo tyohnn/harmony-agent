@@ -172,4 +172,64 @@ export const widgetShareContract = (ready: () => Promise<Store>, A: string, B: s
         expect((await store.listWidgetShares(B)).map((share) => share.id)).not.toContain(shared?.id);
         expect((await store.listWidgetShares(A)).map((share) => share.id)).toContain(shared?.id);
     });
+
+    it("조직의 공유 설정은 정한 적이 없으면 공개 링크를 허용하고, 막으면 그 조직의 모든 공개 링크의 해시를 걷는다 — 다시 허용해도 옛 링크는 살아나지 않는다", async () =>
+    {
+        const store = await ready();
+        const tenant = id();
+
+        await store.ensureTenant({ id: tenant, name: "설정 조직" }, at(0));
+
+        const sessionId = await sessionIn(store, tenant);
+        const shared = await store.saveWidgetShare(tenant, sharing(sessionId, id(), 1));
+        const hash = `hash-${id()}`;
+        const owner = id();
+
+        expect(await store.getSharePolicy(tenant)).toEqual({ publicLinks: true });
+        await store.setWidgetSharePublic(tenant, shared?.id ?? "", hash, at(2));
+
+        expect(await store.setSharePolicy(tenant, { publicLinks: false, updatedBy: owner, now: at(3) })).toEqual({ publicLinks: false, updatedBy: owner, updatedAt: at(3) });
+        expect(await store.findWidgetShareByPublicHash(hash)).toBeUndefined();
+        expect(await store.getWidgetShare(tenant, shared?.id ?? "")).not.toHaveProperty("publicSince");
+
+        await store.setSharePolicy(tenant, { publicLinks: true, updatedBy: owner, now: at(4) });
+
+        expect(await store.getSharePolicy(tenant)).toMatchObject({ publicLinks: true, updatedAt: at(4) });
+        expect(await store.findWidgetShareByPublicHash(hash)).toBeUndefined();
+    });
+
+    it("막은 조직에서는 setWidgetSharePublic 이 공개 링크를 켜지 않고(undefined) 끄기만 한다 — 막는 사이에 켠 링크가 다시 허용할 때 살아나지 않는다", async () =>
+    {
+        const store = await ready();
+        const session = await sessionIn(store, A);
+        const shared = await store.saveWidgetShare(A, sharing(session, id(), 1));
+        const hash = `hash-${id()}`;
+
+        await store.setSharePolicy(A, { publicLinks: false, updatedBy: id(), now: at(2) });
+
+        expect(await store.setWidgetSharePublic(A, shared?.id ?? "", hash, at(3))).toBeUndefined();
+        expect(await store.findWidgetShareByPublicHash(hash)).toBeUndefined();
+        expect(await store.setWidgetSharePublic(A, shared?.id ?? "", null, at(3))).toMatchObject({ id: shared?.id });
+
+        await store.setSharePolicy(A, { publicLinks: true, updatedBy: id(), now: at(4) });
+
+        expect(await store.findWidgetShareByPublicHash(hash)).toBeUndefined();
+    });
+
+    it("두 조직: WidgetShareStore.getSharePolicy · WidgetShareStore.setSharePolicy 는 다른 조직의 설정을 읽지도 바꾸지도 않고, 한 조직이 막아도 다른 조직의 공개 링크는 그대로다", async () =>
+    {
+        const store = await ready();
+        const sessionB = await sessionIn(store, B);
+        const sharedB = await store.saveWidgetShare(B, sharing(sessionB, id(), 1));
+        const hash = `hash-${id()}`;
+
+        await store.setWidgetSharePublic(B, sharedB?.id ?? "", hash, at(2));
+        await store.setSharePolicy(A, { publicLinks: false, updatedBy: id(), now: at(3) });
+
+        expect(await store.getSharePolicy(A)).toMatchObject({ publicLinks: false });
+        expect((await store.getSharePolicy(B)).publicLinks).toBe(true);
+        expect(await store.findWidgetShareByPublicHash(hash)).toMatchObject({ tenantId: B });
+
+        await store.setSharePolicy(A, { publicLinks: true, updatedBy: id(), now: at(4) });
+    });
 };

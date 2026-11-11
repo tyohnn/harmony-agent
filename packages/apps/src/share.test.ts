@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { allowOf, VIEW_SANDBOX } from "./sandbox";
-import { canManageShare, publicShareView, readSnapshot, SHARED_VIEW_SANDBOX, SNAPSHOT_MAX, shareNeedsConfirm, sharedViewAllows, snapshotOf, type SharedWidget } from "./share";
+import { canManageShare, canSetSharePolicy, publishVerdict, publicShareView, readSnapshot, SHARED_VIEW_SANDBOX, SNAPSHOT_MAX, shareNeedsConfirm, sharedViewAllows, snapshotOf, type SharedWidget } from "./share";
 import { cspOf } from "./widget";
 
 const widget: SharedWidget = {
@@ -137,3 +137,23 @@ describe("화면 공유의 판정", () =>
         }
     });
 });
+
+describe("공개 링크의 조직 설정", () =>
+{
+    it("조직이 공개 링크를 막았으면 만든 사람 · 조직 소유자도 공개 링크를 켜지 못한다 — 조직 설정이 사람의 권한보다 먼저다", () =>
+    {
+        const share = { createdBy: "u1" };
+
+        expect(publishVerdict(share, { userId: "u1", owner: false }, { publicLinks: true })).toBe("ok");
+        expect(publishVerdict(share, { userId: "u2", owner: true }, { publicLinks: false })).toBe("public-links-off");
+        expect(publishVerdict(share, { userId: "u1", owner: false }, { publicLinks: false })).toBe("public-links-off");
+        expect(publishVerdict(share, { userId: "u2", owner: false }, { publicLinks: true })).toBe("forbidden");
+    });
+
+    it("조직 설정을 바꿀 수 있는 사람은 조직 소유자뿐이다", () =>
+    {
+        expect(canSetSharePolicy({ owner: true })).toBe(true);
+        expect(canSetSharePolicy({ owner: false })).toBe(false);
+    });
+});
+

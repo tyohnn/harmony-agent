@@ -5,6 +5,7 @@ import type { WidgetShareOutcome } from "@os-playground/kernel";
  *
  * ⚠ 볼 수 없는 세션 · 남의 조직의 공유는 늘 404 다(`missing`). 거부와 부재를 구분하지 않는다. 남이 만든 공유를 끝내면 403 이다.
  * ⚠ DM · 비공개 채널의 화면을 확인 없이 공유하면 409 와 `reason: "needs-confirm"` 이다. 창이 확인을 받고 `confirm: true` 로 다시 보낸다.
+ * ⚠ 조직 소유자가 공개 링크를 막았으면 켜기는 409 와 `reason: "public-links-off"` 다(7단계).
  */
 export const shareResponse = <T>(outcome: WidgetShareOutcome<T>, status = 200): Response =>
 {
@@ -21,6 +22,8 @@ export const shareResponse = <T>(outcome: WidgetShareOutcome<T>, status = 200): 
             return Response.json({ error: "공유한 사람이나 조직 소유자만 공유를 끝낼 수 있어요." }, { status: 403 });
         case "needs-confirm":
             return Response.json({ error: "이 대화를 볼 수 없는 조직 멤버도 이 화면을 볼 수 있어요.", reason: "needs-confirm" }, { status: 409 });
+        case "public-links-off":
+            return Response.json({ error: "이 조직에서는 공개 링크를 쓸 수 없어요.", reason: "public-links-off" }, { status: 409 });
         case "too-large":
             return Response.json({ error: "화면이 너무 커서 공유하지 못했어요." }, { status: 413 });
         case "unavailable":
