@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { canCallAgents, canSeeChannel, CHANNEL_MESSAGE_LIMIT, channelAgents, channelKey, coordinatedChannels, coordinatorOf, routeOf, threadReplyOf, type Actor, type Callable, type ChannelMessage, type ChannelMentionCandidate, type ChannelScope, type CoordinatorLine, type Project, type Route, type ThreadClosure } from "@os-playground/agents";
 
 import { listSessions, type SessionSummary } from "./catalog";
-import { coordinatorThreadsOf, type ChannelInfo } from "./channel-context";
+import { coordinatorThreadsOf, ownThread, type ChannelInfo } from "./channel-context";
 import { notifyMentionsAfter } from "./channel-mention-notice";
 import { channelMentionCandidates } from "./channel-mentions";
 import { sendToChannel } from "./channel-session";
@@ -232,14 +232,22 @@ const toCoordinator = async (info: ChannelInfo, message: OutgoingMessage, thread
  * 스레드에서 답하는 이들. 연 차례의 스레드 세션에, 코디네이터가 그 스레드의 말을 처음 받은 자리의 코디네이터 줄(채널 세션)을 더한다. 받는 이를
  * 고르는 `threadReplyOf` 가 「마지막으로 부른 이」를 이 차례로 정한다.
  */
-const answerers = async (info: ChannelInfo, messageId: string, config: KernelConfig): Promise<ReadonlyArray<{ readonly sessionId: string; readonly instanceId?: string; readonly at: string }>> =>
+const answerers = async (info: ChannelInfo, root: ChannelMessage, config: KernelConfig): Promise<ReadonlyArray<{ readonly sessionId: string; readonly instanceId?: string; readonly own?: boolean; readonly at: string }>> =>
 {
-    const [sessions, coordinator] = await Promise.all([config.store.listSessions(config.tenantId, { threadIds: [messageId] }), coordinatorThreadsOf(info, config)]);
-    const first = coordinator.threads.get(messageId)?.since;
+    const [sessions, coordinator] = await Promise.all([config.store.listSessions(config.tenantId, { threadIds: [root.id] }), coordinatorThreadsOf(info, config)]);
+    const first = coordinator.threads.get(root.id)?.since;
     const lead = coordinator.sessionId === undefined || first === undefined || info.coordinator === undefined ? [] : [{ sessionId: coordinator.sessionId, instanceId: info.coordinator.instanceId, at: first }];
 
-    return [...sessions.map((session) => ({ sessionId: session.id, ...(session.instanceId === undefined ? {} : { instanceId: session.instanceId }), at: session.createdAt })), ...lead]
-        .sort((left, right) => left.at.localeCompare(right.at));
+    return [
+        ...sessions.map((session) => ({
+            sessionId: session.id,
+            ...(session.instanceId === undefined ? {} : { instanceId: session.instanceId }),
+            // ⚠ 뿌리를 쓴 배포의 스레드 세션은 그 배포의 자기 스레드다(2026-11-11). 코디네이터에게 가는 답을 채널 세션 대신 받는다
+            ...(ownThread(root, session) ? { own: true } : {}),
+            at: session.createdAt,
+        })),
+        ...lead,
+    ].sort((left, right) => left.at.localeCompare(right.at));
 };
 
 export type Posted =
@@ -375,7 +383,7 @@ export const replyInThread = async (messageId: string, message: OutgoingMessage,
     }
 
     const info = infoOf(root.channel, context);
-    const reply = threadReplyOf(message.text, context.roster, await answerers(info, messageId, config), context.coordinator);
+    const reply = threadReplyOf(message.text, context.roster, await answerers(info, root, config), context.coordinator);
     const person = personOf(config);
 
     // ⚠ 끝난 스레드에 사람이 새 말을 남기면 다시 열린 것으로 본다(10c-5)

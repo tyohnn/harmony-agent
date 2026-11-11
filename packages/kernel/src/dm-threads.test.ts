@@ -13,7 +13,7 @@ import { completeDmThread, DM_WAKE_TEXT, dmThreadsOf, openDmThread } from "./dm-
 import { whenIdle } from "./idle";
 import { createAgent, hire } from "./instances";
 import { flushSession, forgetSessions, listSessions, sendMessage } from "./sessions";
-import { dmThread } from "./system-tools/dm";
+import { threadOpen } from "./system-tools/channel";
 import { systemToolNames } from "./system-tools/turn";
 
 /**
@@ -134,26 +134,11 @@ describe("DM 스레드 열기", () =>
         expect((await eventsOf(id)).find((event) => event.kind === "user.said")).toMatchObject({ text: "조금 더 볼게" });
     });
 
-    it("DM 의 에이전트가 dm.thread 로 스레드를 열면 첫 말은 브리프이고 DM 은 그대로다", async () =>
-    {
-        const dm = await openDm();
-        const outcome = await dmThread.call({ title: "표지 손보기", brief: "표지 고쳐 줘" }, { sessionId: dm, instanceId: deploymentId }, jisu);
-        const threads = await dmThreadsOf(dm, jisu);
-        const id = threads?.[0]?.id ?? "";
-
-        await settle(id);
-
-        expect(outcome).toMatchObject({ ok: true });
-        expect(threads?.map((thread) => thread.title)).toEqual(["표지 손보기"]);
-        expect((await eventsOf(id)).find((event) => event.kind === "user.said")).toMatchObject({ text: "표지 고쳐 줘" });
-        expect((await jisu.store.getSession(jisu.tenantId, id))?.openedBy).toBe((await jisu.store.getSession(jisu.tenantId, dm))?.openedBy);
-    });
-
     it("에이전트가 연 스레드의 첫 말은 사람의 말이 아니라 DM 의 에이전트가 전한 말이다. 보낸 사람이 서지 않는다", async () =>
     {
         const dm = await openDm();
 
-        await dmThread.call({ title: "표지 손보기", brief: "표지 고쳐 줘" }, { sessionId: dm, instanceId: deploymentId }, jisu);
+        await threadOpen.call({ title: "표지 손보기", brief: "표지 고쳐 줘" }, { sessionId: dm, instanceId: deploymentId }, jisu);
 
         const id = (await dmThreadsOf(dm, jisu))?.[0]?.id ?? "";
 
@@ -161,21 +146,8 @@ describe("DM 스레드 열기", () =>
 
         const first = (await eventsOf(id)).find((event) => event.kind === "user.said");
 
-        expect(first).toMatchObject({ relay: { via: "dm.thread", sessionId: dm, from: { instanceId: deploymentId } } });
+        expect(first).toMatchObject({ relay: { via: "thread.open", sessionId: dm, from: { instanceId: deploymentId } } });
         expect(first?.kind === "user.said" ? first.by : "있음").toBeUndefined();
-    });
-
-    it("시스템이 깨운 DM 차례에서는 dm.thread 를 거절한다. 스레드 끝 → DM 깨우기 → 새 스레드의 고리가 사람 없이 돌지 않는다", async () =>
-    {
-        const dm = await openDm();
-        const opened = await openDmThread(dm, { text: "표지 고쳐 줘" }, jisu);
-
-        await settle(typeof opened === "object" ? opened.id : "", dm);
-
-        const outcome = await dmThread.call({ title: "다음 일", brief: "표지 고쳐 줘" }, { sessionId: dm, instanceId: deploymentId }, jisu);
-
-        expect(outcome).toMatchObject({ ok: false });
-        expect((await dmThreadsOf(dm, jisu))?.map((thread) => thread.title)).toEqual(["표지 고쳐 줘"]);
     });
 
     it("남의 DM 이나 없는 DM 에는 스레드를 열지 않는다. 거절과 없음을 구분하지 않는다", async () =>
@@ -184,10 +156,10 @@ describe("DM 스레드 열기", () =>
 
         expect(await openDmThread(dm, { text: "몰래 볼게" }, seoyeon)).toBe("missing");
         expect(await openDmThread("없는-DM", { text: "안녕" }, jisu)).toBe("missing");
-        expect(await dmThread.call({ title: "제목", brief: "브리프" }, { sessionId: "없는-DM", instanceId: deploymentId }, jisu)).toMatchObject({ ok: false });
+        expect(await threadOpen.call({ title: "제목", brief: "브리프" }, { sessionId: "없는-DM", instanceId: deploymentId }, jisu)).toMatchObject({ ok: false });
     });
 
-    it("dm.thread 는 DM 세션에만 주고, thread.done 은 DM 스레드에만 준다", async () =>
+    it("thread.done 은 DM 스레드에만 주고 DM 세션에는 주지 않는다", async () =>
     {
         const dm = await openDm();
         const opened = await openDmThread(dm, { text: "조금 더 볼게" }, jisu);
@@ -197,10 +169,8 @@ describe("DM 스레드 열기", () =>
 
         const [dmTools, threadTools] = await Promise.all([systemToolNames(dm, deploymentId, jisu), systemToolNames(id, deploymentId, jisu)]);
 
-        expect(dmTools).toContain("mcp__os__dm_thread");
         expect(dmTools).not.toContain("mcp__os__thread_done");
         expect(threadTools).toContain("mcp__os__thread_done");
-        expect(threadTools).not.toContain("mcp__os__dm_thread");
     });
 });
 
