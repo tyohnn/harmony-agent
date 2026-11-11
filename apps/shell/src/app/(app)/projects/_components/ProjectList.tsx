@@ -5,14 +5,14 @@ import Link from "next/link";
 
 import { PendingText } from "@os-playground/blocks/pending";
 import { Button } from "@os-playground/ui/components/button";
-import { SidebarTrigger } from "@os-playground/ui/components/sidebar";
 import { Folder, Plus } from "@os-playground/ui/icons";
 
+import { ScreenFrame } from "@/components/screen/ScreenFrame";
 import { paths } from "@/lib/paths";
 import { CreateProjectDialog } from "./CreateProjectDialog";
 
 /**
- * 프로젝트 목록. 머리의 「새 프로젝트」는 사이드바의 「+」와 같은 만들기 창을 연다(`CreateProjectDialog`). 목록에는
+ * 프로젝트 목록. 위쪽 머리 줄 없이 `ScreenFrame` 의 제목과 단추로 선다(2026-11-11). 머리의 「새 프로젝트」는 사이드바의 「+」와 같은 만들기 창을 연다(`CreateProjectDialog`). 목록에는
  * 들어온 사람이 볼 수 있는 프로젝트만 선다. 함께할 팀과 코디네이터를 따로 고르려면 팀 화면의 「프로젝트 열기」를 쓴다.
  */
 interface ProjectRow
@@ -41,34 +41,27 @@ export function ProjectList()
     }, []);
 
     return (
-        <div className="flex h-full min-h-0 flex-col">
-            <div className="flex h-12 shrink-0 items-center gap-2 px-3">
-                <SidebarTrigger className="-ml-1 text-muted-foreground" aria-label="메뉴 열고 닫기" />
-                <span className="font-medium">프로젝트</span>
-                <Button className="ml-auto" size="sm" onClick={() => setCreating(true)}><Plus aria-hidden />새 프로젝트</Button>
-            </div>
-            <div className="mx-auto flex w-full max-w-2xl flex-col gap-6 px-4 py-8">
-                {projects?.length === 0
-                    ? <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">아직 프로젝트가 없어요.</p>
-                    : (
-                        <ul className="flex flex-col" aria-busy={projects === null || undefined} data-reveal={projects === null ? undefined : ""}>
-                            {projects === null ? PENDING.map((length) => (
-                                <li key={length} aria-hidden className="flex items-center gap-2 px-2 py-2">
+        <ScreenFrame title="프로젝트" actions={<Button onClick={() => setCreating(true)}><Plus data-icon="inline-start" aria-hidden />새 프로젝트</Button>}>
+            {projects?.length === 0
+                ? <p className="text-[length:var(--ui-text-sm)] text-muted-foreground">아직 프로젝트가 없어요.</p>
+                : (
+                    <ul className="flex flex-col" aria-busy={projects === null || undefined} data-reveal={projects === null ? undefined : ""}>
+                        {projects === null ? PENDING.map((length) => (
+                            <li key={length} aria-hidden className="flex items-center gap-2 px-2 py-2">
+                                <Folder className="size-4 text-muted-foreground" aria-hidden />
+                                <PendingText length={length} />
+                            </li>
+                        )) : projects.map((project) => (
+                            <li key={project.id}>
+                                <Link href={paths.project(project.id)} className="flex items-center gap-2 rounded-md px-2 py-2 hover:bg-muted/60">
                                     <Folder className="size-4 text-muted-foreground" aria-hidden />
-                                    <PendingText length={length} />
-                                </li>
-                            )) : projects.map((project) => (
-                                <li key={project.id}>
-                                    <Link href={paths.project(project.id)} className="flex items-center gap-2 rounded-md px-2 py-2 hover:bg-muted/60">
-                                        <Folder className="size-4 text-muted-foreground" aria-hidden />
-                                        {project.name}
-                                    </Link>
-                                </li>
-                            ))}
-                        </ul>
-                    )}
-            </div>
+                                    {project.name}
+                                </Link>
+                            </li>
+                        ))}
+                    </ul>
+                )}
             <CreateProjectDialog open={creating} onOpenChange={setCreating} />
-        </div>
+        </ScreenFrame>
     );
 }

@@ -1,13 +1,18 @@
 import { describe, expect, it } from "vitest";
 
-import { activeHref, activityBadge, channelOf, layerOf, sessionsLanding, sidebarSections, waitingCount } from "./nav";
+import { activeHref, activityBadge, channelOf, drillsDown, layerOf, sessionsLanding, sidebarSections, waitingCount } from "./nav";
 
 describe("사이드바의 겹", () =>
 {
     it("에이전트 · 앱 · 드라이브 아래의 주소는 그 루트 메뉴의 겹이다", () =>
     {
-        expect(["/agents", "/agents/overview", "/agents/abc/deploy", "/agents/deployments"].map(layerOf)).toEqual(["agents", "agents", "agents", "agents"]);
+        expect(["/agents", "/agents/abc", "/agents/abc/deploy", "/agents/deployments/d-1"].map(layerOf)).toEqual(["agents", "agents", "agents", "agents"]);
         expect(["/apps", "/apps/defaults", "/apps/notion", "/drive"].map(layerOf)).toEqual(["apps", "apps", "apps", "drive"]);
+    });
+
+    it("앱 · 드라이브만 2차 사이드바로 들어가고, 에이전트 · 사용자 지정은 맨 위 겹을 그대로 둔다", () =>
+    {
+        expect((["home", "agents", "customize", "apps", "drive"] as const).map(drillsDown)).toEqual([false, false, false, true, true]);
     });
 
     it("스킬 · 커넥터 · 팀 템플릿은 사용자 지정 겹이고, 상세와 넣기도 그렇다", () =>

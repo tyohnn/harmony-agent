@@ -3,22 +3,33 @@ import type { Metadata } from "next";
 
 import { PageTransition } from "@/components/screen/PageTransition";
 import { ChannelScreenPending } from "@/components/channel/ChannelScreen";
+
+import { loadChannel, loadProject } from "../../_lib/loadChannel";
 import { ProjectScreen } from "../_components/ProjectScreen";
 
 export const metadata: Metadata = { title: "프로젝트" };
 
 /**
- * 프로젝트 하나. 가운데에 코디네이터의 대화, 오른쪽에 스레드 칸이 선다.
+ * 프로젝트 채널. 본문 · 파일 · 머리(고정 · 연 때) · 참여자는 서버가 읽어 넘긴다(`.claude/rules/data-fetching.md`).
  *
- * ⚠ `params` 를 여기서 기다리지 않고 약속 그대로 넘긴다(`cacheComponents`).
+ * ⚠ `params` 는 `<Suspense>` 안의 `ProjectChannel` 이 기다린다. 페이지에서 기다리면 정적 껍데기가 막힌다.
+ * ⚠ 화면에 `key` 로 번호를 단다. 다른 프로젝트로 옮기면 연 탭 · 스레드 칸 · 창이 따라오지 않는다.
  */
 export default function ProjectPage({ params }: { readonly params: Promise<{ id: string }> })
 {
     return (
         <PageTransition>
             <Suspense fallback={<ChannelScreenPending kind="project" />}>
-                <ProjectScreen params={params} />
+                <ProjectChannel params={params} />
             </Suspense>
         </PageTransition>
     );
+}
+
+async function ProjectChannel({ params }: { readonly params: Promise<{ id: string }> })
+{
+    const { id } = await params;
+    const [view, project] = await Promise.all([loadChannel("project", id), loadProject(id)]);
+
+    return <ProjectScreen key={id} id={id} view={view} header={project.header} staffing={project.staffing} />;
 }

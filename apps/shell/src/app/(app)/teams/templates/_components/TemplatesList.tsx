@@ -10,8 +10,6 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Layers } from "@os-playground/ui/icons";
 
 import { PendingTableRows } from "@/components/screen/Pending";
-import { CustomizeTabs } from "@/components/customize/CustomizeTabs";
-import { ScreenFrame } from "@/components/screen/ScreenFrame";
 import { paths } from "@/lib/paths";
 import { listTemplates, type TemplateRow } from "@/lib/templatesApi";
 import { useNowOnce } from "@/lib/useNow";
@@ -37,7 +35,7 @@ export function TemplatesList()
     }, []);
 
     return (
-        <ScreenFrame title="사용자 지정" toolbar={<CustomizeTabs />}>
+        <>
             {templates === undefined
                 ? <ErrorText>템플릿 목록을 읽지 못했어요. 새로고침해 주세요.</ErrorText>
                 : templates?.length === 0
@@ -75,6 +73,6 @@ export function TemplatesList()
                             </TableBody>
                         </Table>
                     )}
-    </ScreenFrame>
+    </>
 );
 }

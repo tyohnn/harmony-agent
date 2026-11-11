@@ -106,13 +106,13 @@ test.describe("팀 · 채널", () =>
         await expect(file.getByRole("list", { name: "버전 기록" }).getByRole("listitem")).toHaveCount(2);
         await expect(file.getByRole("button", { name: /버전 2.*지금 버전/ })).toBeVisible();
 
-        // 루트 메뉴 「에이전트」로 들어갔다가 「←」로 맨 위 겹으로 돌아온다
-        await page.getByRole("list", { name: "루트 메뉴" }).getByRole("link", { name: "에이전트" }).click();
-        await expect(page).toHaveURL(/\/agents\/overview$/);
+        // 루트 메뉴 「드라이브」로 들어갔다가 「←」로 맨 위 겹으로 돌아온다(에이전트는 2026-11-11 부터 2차 겹이 없다)
+        await page.getByRole("list", { name: "루트 메뉴" }).getByRole("link", { name: "드라이브" }).click();
+        await expect(page).toHaveURL(/\/drive$/);
         await expect(page.getByRole("list", { name: "프로젝트", exact: true })).toHaveCount(0);
-        await page.getByRole("button", { name: "에이전트", exact: true }).click();
+        await page.getByRole("button", { name: "드라이브", exact: true }).click();
         await expect(page.getByRole("list", { name: "프로젝트", exact: true }).getByRole("link", { name: new RegExp(project) })).toBeVisible();
-        await expect(page).toHaveURL(/\/agents\/overview$/);
+        await expect(page).toHaveURL(/\/drive$/);
     });
 
     test("조직의 「전체」 팀은 사이드바에 서고, 나는 처음부터 팀원이며, 사람에게는 「팀에서 빼기」가 없다", async ({ page }) =>

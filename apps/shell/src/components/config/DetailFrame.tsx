@@ -5,12 +5,12 @@ import Link from "next/link";
 
 import { PendingText } from "@os-playground/blocks/pending";
 import { Avatar, AvatarFallback } from "@os-playground/ui/components/avatar";
-import { SidebarTrigger } from "@os-playground/ui/components/sidebar";
 
 /**
- * Console 의 상세 화면 틀. 머리 줄의 이동 경로(「에이전트 / 이름」), 아이콘과 큰 제목, 한 줄 설명, 번호(고정폭) · 마지막 업데이트 ·
+ * Console 의 상세 화면 틀. 제목 위 한 줄의 이동 경로(「에이전트 / 이름」), 아이콘과 큰 제목, 한 줄 설명, 번호(고정폭) · 마지막 업데이트 ·
  * 만든 사람, 오른쪽의 단추들, 그 아래 본문(탭)이 선다. 에이전트 상세와 템플릿 상세가 함께 쓴다.
  *
+ * ⚠ 위쪽 머리 줄(사이드바 접기 · 이동 경로)은 두지 않는다(2026-11-11, `ScreenFrame` 과 같다). 이동 경로는 본문 안 제목 위에 선다.
  * ⚠ 이동 경로의 마지막 마디는 지금 화면이라 고리가 없다.
  * ⚠ 만든 사람은 지금 창의 사람(「나」) 하나다. 로그인이 들어오면 정의 · 템플릿을 만든 사람이 된다.
  */
@@ -37,21 +37,18 @@ export function DetailFrame({ crumbs, icon, title, description, id, updated, act
 {
     return (
         <div className="flex h-full min-h-0 flex-col" aria-busy={pending || undefined}>
-            <div className="flex h-12 shrink-0 items-center gap-2 px-3">
-                <SidebarTrigger className="-ml-1 text-muted-foreground" aria-label="메뉴 열고 닫기" />
-                <nav aria-label="이동 경로" className="flex min-w-0 items-center gap-2 text-[length:var(--ui-text-sm)]">
-                    {crumbs.map((crumb, index) => (
-                        <Fragment key={`${crumb.label}-${index}`}>
-                            {index === 0 ? null : <span className="text-muted-foreground">/</span>}
-                            {crumb.href === undefined
-                                ? <span className="truncate">{crumb.label === "" ? <PendingText length={6} /> : crumb.label}</span>
-                                : <Link href={crumb.href} className="shrink-0 text-muted-foreground hover:text-foreground">{crumb.label}</Link>}
-                        </Fragment>
-                    ))}
-                </nav>
-            </div>
             <div className="min-h-0 flex-1 overflow-y-auto">
-                <div className="mx-auto flex w-full max-w-5xl flex-col px-6 pt-4">
+                <div className="mx-auto flex w-full max-w-5xl flex-col px-6 pt-8">
+                    <nav aria-label="이동 경로" className="mb-3 flex min-w-0 items-center gap-2 text-[length:var(--ui-text-sm)]">
+                        {crumbs.map((crumb, index) => (
+                            <Fragment key={`${crumb.label}-${index}`}>
+                                {index === 0 ? null : <span className="text-muted-foreground">/</span>}
+                                {crumb.href === undefined
+                                    ? <span className="truncate">{crumb.label === "" ? <PendingText length={6} /> : crumb.label}</span>
+                                    : <Link href={crumb.href} className="shrink-0 text-muted-foreground hover:text-foreground">{crumb.label}</Link>}
+                            </Fragment>
+                        ))}
+                    </nav>
                     <div className="flex items-start gap-3">
                         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
                             <h1 className="flex items-center gap-2 text-[length:var(--ui-text-2xl)] font-semibold">{icon}{title}</h1>

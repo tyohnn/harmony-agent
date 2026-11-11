@@ -1,22 +1,21 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import { blankConfig, fromDescription, type AgentConfig } from "@os-playground/agents";
 import { Badge } from "@os-playground/ui/components/badge";
 import { Button } from "@os-playground/ui/components/button";
 import { Card } from "@os-playground/ui/components/card";
-import { SidebarTrigger } from "@os-playground/ui/components/sidebar";
 import { Textarea } from "@os-playground/ui/components/textarea";
 import { ArrowUp } from "@os-playground/ui/icons";
 
 import { createAgent } from "@/lib/agentsApi";
 import { paths } from "@/lib/paths";
+import { FormCrumbs } from "@/components/screen/ScreenFrame";
 import { ErrorText } from "@/components/screen/ErrorText";
 
-import { TEMPLATES } from "./templates";
+import { TEMPLATES } from "@/lib/agentTemplates";
 
 /**
  * 만들기. Console 의 만들기 화면을 따른다: 설명 한 칸, 템플릿 카드, 「빈 에이전트로 시작」.
@@ -52,14 +51,11 @@ export function CreateAgent()
 
     return (
         <div className="flex h-full min-h-0 flex-col">
-            <div className="flex h-12 shrink-0 items-center gap-2 px-3">
-                <SidebarTrigger className="-ml-1 text-muted-foreground" aria-label="메뉴 열고 닫기" />
-                <Link href={paths.agents()} className="text-muted-foreground hover:text-foreground">에이전트</Link>
-                <span className="text-muted-foreground">/</span>
-                <span className="font-medium">만들기</span>
-            </div>
             <div className="min-h-0 flex-1 overflow-y-auto">
-                <div className="mx-auto flex w-full max-w-5xl flex-col items-center gap-8 px-6 py-12">
+                <div className="mx-auto flex w-full max-w-5xl flex-col gap-8 px-6 py-8">
+                    <FormCrumbs crumbs={[{ label: "에이전트", href: paths.agents() }, "만들기"]} />
+                </div>
+                <div className="mx-auto flex w-full max-w-5xl flex-col items-center gap-8 px-6 pb-12">
                     <div className="flex flex-col items-center gap-2 text-center">
                         <h1 className="text-[length:var(--ui-text-2xl)] font-semibold">어떤 에이전트를 만들까요?</h1>
                     </div>

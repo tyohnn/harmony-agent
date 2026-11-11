@@ -1,12 +1,13 @@
 "use client";
 
 import { Suspense, addTransitionType, startTransition, use, useEffect, useRef, useState, ViewTransition } from "react";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 
+import { DeployAgentDialog } from "@/components/agents/DeployAgentDialog";
 import { SearchDialog } from "@/components/search/SearchDialog";
-import { channelOf, layerOf, sidebarSections, type Layer } from "@/lib/nav";
+import { channelOf, drillsDown, layerOf, sidebarSections, type Layer } from "@/lib/nav";
 import { fetchNavLists, type NavLists } from "@/lib/navLists";
-import { sessionIdOf } from "@/lib/paths";
+import { paths, sessionIdOf } from "@/lib/paths";
 import type { SearchItem } from "@/lib/search";
 
 import { CreateProjectDialog } from "../projects/_components/CreateProjectDialog";
@@ -15,7 +16,7 @@ import { DrillLayer } from "./DrillLayer";
 import { HomeLayer } from "./HomeLayer";
 
 /**
- * 사이드바. 겹이 둘이다(`@/lib/nav`): 맨 위 겹(조직의 사이드바)과, 루트 메뉴(에이전트 · 팀 · 앱 · 드라이브)에서 들어가는 2차 겹.
+ * 사이드바. 겹이 둘이다(`@/lib/nav`): 맨 위 겹(조직의 사이드바)과, 루트 메뉴(앱 · 드라이브)에서 들어가는 2차 겹.
  *
  * ⚠ 어느 겹을 보일지는 주소가 정한다. 「←」로 맨 위 겹을 보이면 그 주소에 있는 동안만 그렇고, 다른 화면으로 가면 다시 주소의 겹이다.
  * ⚠ 주소가 바뀔 때마다 목록을 다시 읽는다. 새 세션 · 새 팀 · 새 프로젝트를 열면 그 화면으로 옮겨 가므로, 그때 다시 읽으면 방금 연 것이 선다.
@@ -29,25 +30,27 @@ const LAYER_ENTER = { "layer-in": "layer-from-right", "layer-out": "layer-from-l
 const LAYER_EXIT = { "layer-in": "layer-to-left", "layer-out": "layer-to-right", default: "layer-fade-out" } as const;
 
 /** 지금 겹 하나. 겹이 바뀌면 `key` 가 바뀌어 옛 겹은 나가고 새 겹이 들어온다 */
-function Layers({ layer, pathname, lists, onSearch, onCreateTeam, onCreateProject, onBack }: {
+function Layers({ layer, pathname, lists, onSearch, onCreateDm, onCreateTeam, onCreateProject, onBack }: {
     readonly layer: Layer;
     readonly pathname: string;
     readonly lists: NavLists | undefined;
     readonly onSearch?: () => void;
+    readonly onCreateDm?: () => void;
     readonly onCreateTeam?: () => void;
     readonly onCreateProject?: () => void;
     readonly onBack?: () => void;
 })
 {
     return (
-        <ViewTransition key={layer === "customize" ? "home" : layer} enter={LAYER_ENTER} exit={LAYER_EXIT} default="none">
-            {layer === "home" || layer === "customize"
+        <ViewTransition key={drillsDown(layer) ? layer : "home"} enter={LAYER_ENTER} exit={LAYER_EXIT} default="none">
+            {!drillsDown(layer)
                 ? (
                     <HomeLayer
                         current={channelOf(pathname)}
                         activeSession={sessionIdOf(pathname)}
                         sections={lists === undefined ? undefined : sidebarSections(lists)}
                         {...(onSearch === undefined ? {} : { onSearch })}
+                        {...(onCreateDm === undefined ? {} : { onCreateDm })}
                         {...(onCreateTeam === undefined ? {} : { onCreateTeam })}
                         {...(onCreateProject === undefined ? {} : { onCreateProject })}
                     />
@@ -77,9 +80,11 @@ export function SideNav({ lists }: { readonly lists: Promise<NavLists> })
 function LiveNav({ first }: { readonly first: Promise<NavLists> })
 {
     const pathname = usePathname();
+    const router = useRouter();
     const [lists, setLists] = useState<NavLists>(use(first));
     const fresh = useRef(true);
     const [searching, setSearching] = useState(false);
+    const [creatingDm, setCreatingDm] = useState(false);
     const [creatingTeam, setCreatingTeam] = useState(false);
     const [creatingProject, setCreatingProject] = useState(false);
     const [reload, setReload] = useState(0);
@@ -144,6 +149,7 @@ function LiveNav({ first }: { readonly first: Promise<NavLists> })
                 pathname={pathname}
                 lists={lists}
                 onSearch={() => setSearching(true)}
+                onCreateDm={() => setCreatingDm(true)}
                 onCreateTeam={() => setCreatingTeam(true)}
                 onCreateProject={() => setCreatingProject(true)}
                 onBack={() => startTransition(() =>
@@ -154,6 +160,17 @@ function LiveNav({ first }: { readonly first: Promise<NavLists> })
             />
 
             <SearchDialog open={searching} onOpenChange={setSearching} items={searchItems} onChanged={() => setReload((count) => count + 1)} onCreateProject={() => setCreatingProject(true)} />
+            <DeployAgentDialog
+                open={creatingDm}
+                onOpenChange={setCreatingDm}
+                title="에이전트 배포하기"
+                submitLabel="배포하고 DM 열기"
+                onDeployed={(deployment) =>
+                {
+                    setReload((count) => count + 1);
+                    router.push(paths.sessionsAs(deployment.id));
+                }}
+            />
             <CreateTeamDialog open={creatingTeam} onOpenChange={setCreatingTeam} />
             <CreateProjectDialog open={creatingProject} onOpenChange={setCreatingProject} />
         </>
